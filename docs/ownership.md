@@ -115,18 +115,18 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `lfeed:log` | GET | lfeedLogRead_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | SHADOW |  |
 | `limg:history` | GET | limgHistory_ | ListingImages.gs | listing/image-manager.js | listing | Vansh | SHADOW |  |
 | `limg:page` | GET | limgPage_ | ListingImages.gs | listing/image-manager.js, listing/listing-match.js | listing | Vansh | SHADOW |  |
-| `listing:audit` | GET | listingAudit_ | ListingOptimiser.gs | — | listing | Vansh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
-| `listing:keywords` | GET | listingKeywords_ | ListingOptimiser.gs | — | listing | Vansh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
-| `listing:review` | GET | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | listing | Vansh | AS | GET form; the optimiser sends the POST form |
-| `ai:ask` | GET | aiAsk_ | ListingAI.gs | listing/listing-ai.js | listing | Vansh | AS |  |
-| `listing:sqpAsk` | GET | baCreate_ | BrandAnalytics.gs | listing/listing-optimiser.js | listing | Vansh | AS |  |
-| `listing:periods` | GET | baPeriods_ | BrandAnalytics.gs | listing/bought-together.js, listing/listing-optimiser.js | listing | Vansh | AS |  |
-| `listing:sqpGet` | GET | sqpAllCollect_ | ListingOptimiser.gs | listing/listing-optimiser.js | listing | Vansh | AS |  |
-| `listing:basketAsk` | GET | basketAsk_ | MarketBasket.gs | listing/bought-together.js, listing/listing-optimiser.js | listing | Vansh | AS |  |
-| `listing:basketGet` | GET | basketGet_ | MarketBasket.gs | listing/listing-optimiser.js | listing | Vansh | AS |  |
-| `listing:basketAll` | GET | basketAll_ | MarketBasket.gs | listing/bought-together.js | listing | Vansh | AS |  |
-| `sales30:chunk` | GET | sales30Chunk_ | Research.gs | listing/launch.js | listing | Vansh | AS |  |
-| `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | listing | Vansh | AS |  |
+| `listing:audit` | GET | listingAudit_ | ListingOptimiser.gs | — | listing | Vansh | retire | nothing calls it (searched the whole repo) — **not ported** in batch 7c (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
+| `listing:keywords` | GET | listingKeywords_ | ListingOptimiser.gs | — | listing | Vansh | retire | nothing calls it (searched the whole repo) — **not ported** in batch 7c (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
+| `listing:review` | GET | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | listing | Vansh | SHADOW | GET form; the optimiser sends the POST form |
+| `ai:ask` | GET | aiAsk_ | ListingAI.gs | listing/listing-ai.js | listing | Vansh | SHADOW | learn_style is TEMPORARY (answers "still runs on the old backend", replaced in batch 12); parity only with PARITY_AI=1 (it costs money) |
+| `listing:sqpAsk` | GET | baCreate_ | BrandAnalytics.gs | listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
+| `listing:periods` | GET | baPeriods_ | BrandAnalytics.gs | listing/bought-together.js, listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
+| `listing:sqpGet` | GET | sqpAllCollect_ | ListingOptimiser.gs | listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
+| `listing:basketAsk` | GET | basketAsk_ | MarketBasket.gs | listing/bought-together.js, listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
+| `listing:basketGet` | GET | basketGet_ | MarketBasket.gs | listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
+| `listing:basketAll` | GET | basketAll_ | MarketBasket.gs | listing/bought-together.js | listing | Vansh | SHADOW |  |
+| `sales30:chunk` | GET | sales30Chunk_ | Research.gs | listing/launch.js | listing | Vansh | SHADOW | orders store comes in batch 2; parity held until then |
+| `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | listing | Vansh | SHADOW | orders store comes in batch 2; parity held until then |
 | `lh:create` | GET | lhCreate_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
 | `lh:poll` | GET | lhPoll_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
 | `lh:content` | GET | lhContent_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
@@ -139,7 +139,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `POST lfix:patch` | POST | lfixPatch_ | ListingFix.gs | listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/kw-fix.js, listing/listing-ai.js, listing/listing-content.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-send-check.js, listing/season-planner.js, listing/title-fix.js | listing | Vansh | AS |  |
 | `POST lcreate:put` | POST | lcreatePut_ | ListingCreate.gs | listing/create-listing.js | listing | Vansh | AS |  |
 | `POST lfeed:send` | POST | lfeedSend_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | AS |  |
-| `POST listing:review` | POST | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | listing | Vansh | AS |  |
+| `POST listing:review` | POST | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
 | `POST limg:upload` | POST | limgUpload_ | ListingImages.gs | listing/image-manager.js | listing | Vansh | AS |  |
 | `daily:recent` | GET | dailyRecent_ | WeeklyPpc.gs | ads/account-trends.js, sales/sales-dashboard.js | sales | Vansh | AS |  |
 | `live:yoy` | GET | liveYoy_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |

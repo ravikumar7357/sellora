@@ -75,6 +75,87 @@ How a route moves: [docs/migration-plan.md](../../../../docs/migration-plan.md).
 [docs/ownership.md](../../../../docs/ownership.md) (built from Pricing-API/Code.gs doGet / doPost on 4 Dec 2026 — re-read
 Code.gs before porting; it keeps changing until Step 4).
 
+## Ported: batch 7c (7 Dec 2026) — SHADOW
+
+The last Listing reads, line for line: `optimiser.ts` (ListingOptimiser.gs: `listing:review`, GET and its POST form,
+which only reads), `ai.ts` + `ai-prompts.ts` (ListingAI.gs: ✨ `ai:ask`), `reports.ts` (BrandAnalytics.gs,
+the SQP part of ListingOptimiser.gs, MarketBasket.gs: `listing:sqpAsk`, `listing:periods`, `listing:sqpGet`,
+`listing:basketAsk`, `listing:basketGet`, `listing:basketAll`), `sales30.ts` (Research.gs: `sales30`, `sales30:chunk`).
+Tests: `backend/test/listing-7c-review.test.ts`, `listing-7c-reports.test.ts`, `listing-7c-ai.test.ts` (a stand-in
+Claude: no real call, no money).
+
+- **Amazon:** reading a catalog item (getCatalogItem) and asking for the three Brand Analytics reports (Search Query
+  Performance, Search Terms, Market Basket) are READS: named in `SP_KNOWN_READS` / `SP_REPORT_TYPES_READ`
+  (core/amazon/writes.ts) and allowed with `AMAZON_WRITES=0`. Nothing here changes Amazon.
+- **`listing:audit` and `listing:keywords` are not routes:** nothing calls them — **retire**. Their functions stay in
+  `optimiser.ts` as helpers, because `listing:review` and `ai:ask` use them.
+- **✨ `ai:ask`:** the same prompt (AI_SYSTEM, character for character, with its FORMAT and WORDS OF THE TYPE lines), the
+  same tasks, models, limits, prices, texts and answer shape; the test compares them with the read-only ListingAI.gs.
+  - The models are the settings `AI_MODEL` (default `claude-sonnet-5-5`) and `AI_MODEL_FAST` (default `claude-haiku-5-5`),
+    as the Script Properties were. `AI_FALLBACK=1` turns on the fallback beta, as before.
+  - Every Claude call is one row in `sellora.ai_calls` (AiCallStore). This month's spend is the sum of this month's rows
+    (the month starts at midnight India time, SCRIPT_TZ). It is checked **before** any call: at or over
+    `AI_MONTH_LIMIT_USD` (default 50) → "Monthly AI limit reached" and no call.
+  - No `CLAUDE_API_KEY` → "AI not set up yet", the same text as Apps Script, and no call. The key is sent only to
+    api.anthropic.com; it is never in an answer, a log line or an ai_calls row.
+  - No AI log on this backend (no database settings) → "The AI request failed: the AI log (sellora.ai_calls) is not set
+    up on this backend …" and no call: without the log the spend cannot be checked, so nothing is spent.
+  - **`learn_style` is TEMPORARY — replaced in batch 12** (the house-style learning timer moves then). Until then it
+    makes the same checks as Apps Script (key, a learning already running, an empty listing cache, the budget), then
+    answers `{ ok: false, reason: 'Learning the house style still runs on the old backend (batch 12)' }`. It is **kept out
+    of parity** until batch 12 (`tools/parity.ts` refuses it).
+  - Parity for `ai:ask` is **off by default** (every real call costs money): only `task=status` runs, unless
+    `PARITY_AI=1` is set on the droplet.
+- **`sales30`, `sales30:chunk`:** the orders come from an OrdersStore (core/db/orders.ts). **For now there is only its
+  interface and a memory version for the tests; batch 2 adds the Supabase version.** Until then the live server has no
+  orders store: `sales30:chunk` answers "Could not open orders workbook #0: Error: the orders table is not set up on
+  this backend yet (batch 2)" and `sales30` skips both books (as Apps Script does with a workbook it cannot open).
+  Parity holds these two until batch 2.
+
+**Changes under the answers (the answers are the same):**
+
+- The month's AI spend was the `AI_USAGE_<yyyyMM>` property; now it is the sum of `ai_calls`. **The one-time data copy
+  must bring this month's "AI log" rows over**, or the new backend starts the month at $0. During shadow each backend
+  counts only its own calls, so each one alone can go up to the limit.
+- The AI log keeps every row (the sheet was cut to 5,000 rows: the month's sum needs them all) and writes no leading `'`
+  before text that starts with `=` (that guarded the sheet's formulas; a table needs no guard). Migration 0005 adds the
+  sheet's `who` column and the cache-write tokens.
+- The house style (`lmAiStyle`) is not in `sellora.cache_doc` yet: Apps Script's `?cache=` never served that tab, so the
+  mirror cannot copy it. Until batch 12, `style_get` answers `{ guides: {} }` and writing tasks run without a house style
+  (an approved guide the page names is not found, so `style` is `null`).
+- `sales30` reads the orders by Pacific day (`day_pt`); the sheet's dates were read with toMs_ in the script time zone.
+  The ASINs in its answer come in the store's order (day, order id, SKU), not the sheet's row order.
+- Market Basket's SKU list per ASIN (from the catalog table) comes in SKU order, not the ERP sheet's row order.
+
+**Kept the same although odd:**
+
+1. `listing:review` GET reads the catalog item twice (once for the audit, once for the review).
+2. `listing:review`: an ASIN with no ad group in the caches loses the `trust`, `groups`, `nTerms`, `nClean`, `note` and
+   `checked` fields (they are missing from the JSON, not empty).
+3. `listing:review` with no `asin` answers `That is not an ASIN: "undefined"`.
+4. The bullet check's `/\\./` looks for a backslash, so the dot in a size such as 3.75 is never escaped and can split
+   a sentence.
+5. The title suggestion can add the colour twice.
+6. `target` (the title length) is clamped to 30–200 without saying so.
+7. The keyword helper walks every brand in the search-term and ad-group caches, not only the one asked for, and drops
+   search terms that look like an ASIN. An item type that is the shelf (the same as the category, or ending in
+   accessories / products / supplies / sets / items / goods) is not judged: the title check for it is skipped.
+8. The POST form's audit cuts the facts the page sends to fixed lengths, keeps at most 10 bullets (empty ones dropped)
+   and only https pictures in the known slots (MAIN, PT01–PT08, SWCH), before judging them.
+9. With no ads caches, the review's note tells you to run nightlyStatus() (an Apps Script editor function).
+10. `listing:sqpGet` keeps at most 40 search queries per ASIN (SQP_MAX_Q): the listing's orders first, then its clicks,
+    then the query's size; the rest are only counted.
+11. `listing:sqpGet` / `listing:basketGet`: a FATAL or CANCELLED report brings Amazon's reason document (unzipped when
+    it is gzip); "still processing" answers `{ ok: true, status: 'processing', raw }`.
+12. Market Basket's share column is found by its name (`combination…percent`, `percentage` or `share`), whatever Amazon
+    calls it that month.
+13. `sales30:chunk` does not round revenue (it is a partial sum; `sales30` rounds to 2 decimals). Rows are numbered from
+    2 as in the sheet (row 1 was the header), so `start`, `lastRow` and `next` keep their meaning.
+14. `sales30` counts a row with NO sales channel (the column was added part way through), and only amazon.com otherwise.
+15. `ai:ask` answers "Unknown AI task" for `style_notes` and for any name that is not a task (Object's own names too).
+16. `ai:ask`: a refused or cut-off Claude answer is still paid for, logged and counted in the month (as before).
+17. `ai:ask` `fix_first` keeps only SKUs the page sent; any SKU Claude invents is dropped without saying so.
+
 ## Routes to port (39)
 
 | Route | Method | Apps Script function | .gs file | Called from (Pricing-App/src/app) | Status | Notes |
@@ -92,18 +173,18 @@ Code.gs before porting; it keeps changing until Step 4).
 | `lfeed:log` | GET | lfeedLogRead_ | ListingFeed.gs | listing/listing-feed.js | SHADOW |  |
 | `limg:history` | GET | limgHistory_ | ListingImages.gs | listing/image-manager.js | SHADOW |  |
 | `limg:page` | GET | limgPage_ | ListingImages.gs | listing/image-manager.js, listing/listing-match.js | SHADOW |  |
-| `listing:audit` | GET | listingAudit_ | ListingOptimiser.gs | — | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
-| `listing:keywords` | GET | listingKeywords_ | ListingOptimiser.gs | — | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
-| `listing:review` | GET | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | AS | GET form; the optimiser sends the POST form |
-| `ai:ask` | GET | aiAsk_ | ListingAI.gs | listing/listing-ai.js | AS |  |
-| `listing:sqpAsk` | GET | baCreate_ | BrandAnalytics.gs | listing/listing-optimiser.js | AS |  |
-| `listing:periods` | GET | baPeriods_ | BrandAnalytics.gs | listing/bought-together.js, listing/listing-optimiser.js | AS |  |
-| `listing:sqpGet` | GET | sqpAllCollect_ | ListingOptimiser.gs | listing/listing-optimiser.js | AS |  |
-| `listing:basketAsk` | GET | basketAsk_ | MarketBasket.gs | listing/bought-together.js, listing/listing-optimiser.js | AS |  |
-| `listing:basketGet` | GET | basketGet_ | MarketBasket.gs | listing/listing-optimiser.js | AS |  |
-| `listing:basketAll` | GET | basketAll_ | MarketBasket.gs | listing/bought-together.js | AS |  |
-| `sales30:chunk` | GET | sales30Chunk_ | Research.gs | listing/launch.js | AS |  |
-| `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | AS |  |
+| `listing:audit` | GET | listingAudit_ | ListingOptimiser.gs | — | retire | nothing calls it (searched the whole repo) — **not ported** in batch 7c (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
+| `listing:keywords` | GET | listingKeywords_ | ListingOptimiser.gs | — | retire | nothing calls it (searched the whole repo) — **not ported** in batch 7c (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
+| `listing:review` | GET | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | SHADOW | GET form; the optimiser sends the POST form |
+| `ai:ask` | GET | aiAsk_ | ListingAI.gs | listing/listing-ai.js | SHADOW | learn_style is TEMPORARY (answers "still runs on the old backend", replaced in batch 12); parity only with PARITY_AI=1 (it costs money) |
+| `listing:sqpAsk` | GET | baCreate_ | BrandAnalytics.gs | listing/listing-optimiser.js | SHADOW |  |
+| `listing:periods` | GET | baPeriods_ | BrandAnalytics.gs | listing/bought-together.js, listing/listing-optimiser.js | SHADOW |  |
+| `listing:sqpGet` | GET | sqpAllCollect_ | ListingOptimiser.gs | listing/listing-optimiser.js | SHADOW |  |
+| `listing:basketAsk` | GET | basketAsk_ | MarketBasket.gs | listing/bought-together.js, listing/listing-optimiser.js | SHADOW |  |
+| `listing:basketGet` | GET | basketGet_ | MarketBasket.gs | listing/listing-optimiser.js | SHADOW |  |
+| `listing:basketAll` | GET | basketAll_ | MarketBasket.gs | listing/bought-together.js | SHADOW |  |
+| `sales30:chunk` | GET | sales30Chunk_ | Research.gs | listing/launch.js | SHADOW | orders store comes in batch 2; parity held until then |
+| `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | SHADOW | orders store comes in batch 2; parity held until then |
 | `lh:create` | GET | lhCreate_ | ListingHealth.gs | listing/listing-health-data.js | SHADOW |  |
 | `lh:poll` | GET | lhPoll_ | ListingHealth.gs | listing/listing-health-data.js | SHADOW |  |
 | `lh:content` | GET | lhContent_ | ListingHealth.gs | listing/listing-health-data.js | SHADOW |  |
@@ -116,7 +197,7 @@ Code.gs before porting; it keeps changing until Step 4).
 | `POST lfix:patch` | POST | lfixPatch_ | ListingFix.gs | listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/kw-fix.js, listing/listing-ai.js, listing/listing-content.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-send-check.js, listing/season-planner.js, listing/title-fix.js | AS |  |
 | `POST lcreate:put` | POST | lcreatePut_ | ListingCreate.gs | listing/create-listing.js | AS |  |
 | `POST lfeed:send` | POST | lfeedSend_ | ListingFeed.gs | listing/listing-feed.js | AS |  |
-| `POST listing:review` | POST | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | AS |  |
+| `POST listing:review` | POST | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | SHADOW |  |
 | `POST limg:upload` | POST | limgUpload_ | ListingImages.gs | listing/image-manager.js | AS |  |
 
 ## Pricing-API .gs files (12)

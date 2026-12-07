@@ -6,7 +6,7 @@ import { createDb } from '../src/core/db/supabase.ts';
 type Row = Record<string, unknown>;
 
 /** Tables with an "id" made by the database. */
-const IDENTITY = new Set(['job_runs', 'listing_changes', 'live_changes']);
+const IDENTITY = new Set(['job_runs', 'listing_changes', 'live_changes', 'ai_calls']);
 
 function splitTop(s: string): string[] {
   const out: string[] = []; let cur = '', q = false, depth = 0;
@@ -74,11 +74,12 @@ export function supabaseStandIn() {
     const rows = table(m[1]!);
     const prefer = req.headers.get('prefer') ?? '', one = (req.headers.get('accept') ?? '').includes('vnd.pgrst.object');
     const filters: [string, string][] = [];
-    let select = '*', order = '', limit = Infinity, onConflict = '';
+    let select = '*', order = '', limit = Infinity, offset = 0, onConflict = '';
     for (const [k, v] of u.searchParams) {
       if (k === 'select') select = v;
       else if (k === 'order') order = v;
       else if (k === 'limit') limit = Number(v);
+      else if (k === 'offset') offset = Number(v);
       else if (k === 'on_conflict') onConflict = v;
       else filters.push([k, v]);
     }
@@ -107,7 +108,7 @@ export function supabaseStandIn() {
           return 0;
         });
       }
-      return answer(out.slice(0, limit));
+      return answer(out.slice(offset, offset + limit));
     }
     if (req.method === 'POST') {
       const body = JSON.parse(await req.text()) as Row | Row[];

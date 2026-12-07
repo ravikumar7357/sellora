@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { memoryStores, supabaseStores, type DataStores } from '../src/core/data/stores.ts';
 import { MemoryCatalogStore, type CatalogRow } from '../src/core/db/catalog.ts';
 import { MemoryPermsStore } from '../src/core/db/perms.ts';
+import { MemoryOrdersStore } from '../src/core/db/orders.ts';
 import { MemoryJobRunLog } from '../src/core/jobs/runner.ts';
 import { newBlob } from '../src/core/gas/utilities.ts';
 import { supabaseStandIn } from './supabase-standin.ts';
@@ -172,6 +173,30 @@ for (const p of PROVIDERS) {
     assert.deepEqual(await cat.skuAsins('CPC', 50), [{ sku: 'Z-9', asin: 'B0Z0000009' }]);
   });
 
+  test(`[${p.name}] catalog: the whole SKU → ASIN map, past one database page (1,000 rows) — Market Basket's "mine"`, async () => {
+    const u = p.make();
+    u.seedCatalog(Array.from({ length: 2345 }, (_, i) => ({ brand: 'CPC' as const, sku: 'S-' + String(i).padStart(5, '0'), asin: 'B0' + String(i).padStart(8, '0') })));
+    const all = await u.stores.catalog!.skuAsins('CPC', 100000);
+    assert.equal(all.length, 2345);
+    assert.deepEqual([all[0], all[2344]], [{ sku: 'S-00000', asin: 'B000000000' }, { sku: 'S-02344', asin: 'B000002344' }]);
+    assert.equal((await u.stores.catalog!.skuAsins('CPC', 1500)).length, 1500);
+  });
+
+  test(`[${p.name}] ai_calls: every call kept; the spend since a time is the sum of its rows (past one page); empty at first`, async () => {
+    const ai = p.make().stores.aiCalls!;
+    assert.deepEqual(await ai.spentSince('2026-12-01T00:00:00.000Z'), { usd: 0, calls: 0 });
+    const row = (at: string, usd: number, ok = true) => ({ at, route: 'ask title', model: 'claude-sonnet-5-5', brand: 'SP', user_email: null,
+      who: 'page (SP SKU-1)', in_tokens: 1000, out_tokens: 200, cache_tokens: 50, cache_write_tokens: 10, usd, ok, note: ok ? 'ok' : 'The AI is busy — try again in a minute' });
+    await ai.add(row('2026-11-30T18:29:59.000Z', 5));      // the last second of November in India
+    await ai.add(row('2026-11-30T18:30:00.000Z', 0.25));   // the first second of December in India
+    await ai.add(row('2026-12-07T10:00:00.000Z', 0.5, false));
+    const dec = await ai.spentSince('2026-11-30T18:30:00.000Z');
+    assert.deepEqual([Math.round(dec.usd * 1e6) / 1e6, dec.calls], [0.75, 2]);
+    for (let i = 0; i < 1200; i++) await ai.add(row('2026-12-07T11:00:00.000Z', 0.001));
+    const all = await ai.spentSince('2026-12-01T00:00:00.000Z');
+    assert.deepEqual([Math.round(all.usd * 1e6) / 1e6, all.calls], [1.7, 1201]);
+  });
+
   test(`[${p.name}] perms: a row means "may save", any case; no row → no rights`, async () => {
     const u = p.make();
     assert.equal(await u.stores.perms!.hasRights('pat@example.com'), false);
@@ -184,6 +209,23 @@ for (const p of PROVIDERS) {
 
 test('supabase provider without its settings: the stores that need the database are null (as before providers), the job log and signals stay in memory', () => {
   const s = supabaseStores(null, { STORAGE_BUCKET: 'listing-images' });
-  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms']);
+  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders']);
   assert.ok(s.jobLog instanceof MemoryJobRunLog);
+});
+
+/* sellora.orders: batch 7c adds only the interface and the memory version; batch 2 adds the Supabase version to PROVIDERS'
+ * tests (move this test into the loop then). */
+test('[memory] orders (batch 2 adds Supabase): rows per brand in one fixed order (day, order id, SKU); count, slice, since', async () => {
+  const o = memoryStores().orders!;
+  assert.equal(await o.count('SP'), 0);
+  const row = (brand: 'SP' | 'CPC', day: string | null, order_id: string, sku: string) =>
+    ({ brand, order_id, sku, day_pt: day, asin: 'B0ORDER001', units: 1, revenue: 10, status: 'Shipped', channel: 'Amazon.com', mcf: false });
+  (o as MemoryOrdersStore).rows.push(row('SP', '2026-12-02', '113-2', 'B'), row('SP', '2026-12-01', '113-9', 'A'), row('SP', '2026-12-02', '113-2', 'A'),
+    row('CPC', '2026-12-01', '114-1', 'Z'), row('SP', null, '112-0', 'X'));
+  assert.equal(await o.count('SP'), 4);
+  assert.deepEqual((await o.slice('SP', 0, 10)).map(r => r.day_pt + '/' + r.order_id + '/' + r.sku), ['null/112-0/X', '2026-12-01/113-9/A', '2026-12-02/113-2/A', '2026-12-02/113-2/B']);
+  assert.deepEqual((await o.slice('SP', 2, 1)).map(r => r.sku), ['A']);
+  assert.deepEqual(await o.slice('SP', 9, 5), []);
+  assert.deepEqual((await o.since('SP', '2026-12-02')).map(r => r.sku), ['A', 'B']);
+  assert.deepEqual((await o.since('CPC', '2026-12-01')).map(r => r.sku), ['Z']);
 });

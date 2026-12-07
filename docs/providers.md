@@ -60,9 +60,13 @@ place, `backend/src/core/data/stores.ts`.
 | `live_changes` | ChangeStore (`core/live/changes.ts`) | live update signals |
 | `catalog` | CatalogStore (`core/db/catalog.ts`) | SKU → parent ASIN, "any ASIN" for the seller id (read-only) |
 | `perms` | PermsStore (`core/db/perms.ts`) | who may save, with `AUTH_PROVIDER=supabase` |
+| `ai_calls` | AiCallStore (`core/db/ai-calls.ts`) | one row per Claude call (✨ `ai:ask`); this month's spend is the sum of it |
+| `orders` | OrdersStore (`core/db/orders.ts`) | `sales30`, `sales30:chunk` — **memory version only** for now; batch 2 adds the Supabase version |
 
-There is no store yet for `orders`, `ai_calls`, `ai_saved` or `live_snapshot`. The batch that first uses each table
-adds its store, in both versions, plus its tests in the shared store tests.
+There is no store yet for `ai_saved` or `live_snapshot`, and only the memory version of `orders` (batch 2 adds the
+Supabase one: until then the live server has no orders store and `sales30` answers as Apps Script does when it cannot
+open the orders workbook). The batch that first uses each table adds its store, in both versions, plus its tests in the
+shared store tests.
 
 **The rule:** modules (`backend/src/modules/…`) never talk to the database. They don't import the Supabase client, and
 they don't call `.from('<table>')`, `.rpc(` or `.storage`. They go through a store. Two checks enforce this:

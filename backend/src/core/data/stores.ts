@@ -19,6 +19,8 @@ import { MemoryJobRunLog, SupabaseJobRunLog, type JobRunLog } from '../jobs/runn
 import { MemoryChangeStore, SupabaseChangeStore, type ChangeStore } from '../live/changes.ts';
 import { MemoryCatalogStore, SupabaseCatalogStore, type CatalogStore } from '../db/catalog.ts';
 import { MemoryPermsStore, SupabasePermsStore, type PermsStore } from '../db/perms.ts';
+import { MemoryAiCallStore, SupabaseAiCallStore, type AiCallStore } from '../db/ai-calls.ts';
+import { MemoryOrdersStore, type OrdersStore } from '../db/orders.ts';
 
 /** Every table the backend uses, as a store. null = not available (its settings are missing). */
 export interface DataStores {
@@ -31,6 +33,8 @@ export interface DataStores {
   changes: ChangeStore;                // sellora.live_changes (memory when no database)
   catalog: CatalogStore | null;        // sellora.catalog (read-only)
   perms: PermsStore | null;            // sellora.perms (Supabase sign-in)
+  aiCalls: AiCallStore | null;         // sellora.ai_calls (the AI log, the month's Claude spend)
+  orders: OrdersStore | null;          // sellora.orders (read-only). Supabase version: batch 2 — null there until then
 }
 
 export function memoryStores(): DataStores {
@@ -38,6 +42,7 @@ export function memoryStores(): DataStores {
     cacheDocs: new MemoryCacheDocStore(), props: new MemoryPropertyStore(), leases: new MemoryLeaseStore(),
     files: new MemoryFileStore(), listingChanges: new MemoryListingChanges(), jobLog: new MemoryJobRunLog(),
     changes: new MemoryChangeStore(), catalog: new MemoryCatalogStore(), perms: new MemoryPermsStore(),
+    aiCalls: new MemoryAiCallStore(), orders: new MemoryOrdersStore(),
   };
 }
 
@@ -45,14 +50,15 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
   if (!db) {
     return {
       cacheDocs: null, props: null, leases: null, files: null, listingChanges: null,
-      jobLog: new MemoryJobRunLog(), changes: new MemoryChangeStore(), catalog: null, perms: null,
+      jobLog: new MemoryJobRunLog(), changes: new MemoryChangeStore(), catalog: null, perms: null, aiCalls: null, orders: null,
     };
   }
   return {
     cacheDocs: new SupabaseCacheDocStore(db), props: new SupabasePropertyStore(db), leases: new SupabaseLeaseStore(db),
     files: new SupabaseFileStore(db, cfg.STORAGE_BUCKET), listingChanges: new SupabaseListingChanges(db),
     jobLog: new SupabaseJobRunLog(db), changes: new SupabaseChangeStore(db), catalog: new SupabaseCatalogStore(db),
-    perms: new SupabasePermsStore(db),
+    perms: new SupabasePermsStore(db), aiCalls: new SupabaseAiCallStore(db),
+    orders: null,   // batch 2 adds SupabaseOrdersStore (core/db/orders.ts)
   };
 }
 

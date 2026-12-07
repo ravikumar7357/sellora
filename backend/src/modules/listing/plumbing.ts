@@ -14,6 +14,9 @@ import type { ListingChangesStore } from '../../core/db/listing-changes.ts';
 import type { FetchLike } from '../../core/gas/url-fetch.ts';
 import type { Config } from '../../core/config/env.ts';
 import type { CatalogStore } from '../../core/db/catalog.ts';
+import type { CacheDocStore } from '../../core/gas/cache-doc.ts';
+import type { OrdersStore } from '../../core/db/orders.ts';
+import type { AiCallStore } from '../../core/db/ai-calls.ts';
 import { need } from '../../core/services.ts';
 import { brandOf, type Brand } from '../../core/amazon/types.ts';
 
@@ -30,6 +33,13 @@ export interface ListingDeps {
   cache: ScriptCache;
   /** sellora.catalog (read-only); null when the data provider has none (no database settings). */
   catalog: CatalogStore | null;
+  /** The cache tabs (sellora.cache_doc): cacheRead_ ('main': srchTerm, adGroup …) and lmGet_ ('lm': the Listing cache). null
+   *  when the data provider has none: a read then finds nothing, as Apps Script's cacheRead_ with no tab. */
+  docs: CacheDocStore | null;
+  /** sellora.orders, read-only (sales30). null until batch 2 builds its Supabase version. */
+  orders: OrdersStore | null;
+  /** sellora.ai_calls (ai:ask's log and the month's spend). null without a database. */
+  aiCalls: AiCallStore | null;
   fetch: FetchLike;
   sleep: (ms: number) => Promise<void>;
   /** sellora.listing_changes; the routes that need it call changes() (a clear error naming the missing settings). */
@@ -40,12 +50,17 @@ export interface ListingDeps {
 
 export function listingDeps(s: Services, log?: { info(o: object, msg: string): void }): ListingDeps {
   return {
-    config: s.config, sp: s.sp, props: s.props, cache: s.scriptCache, catalog: s.catalog, fetch: s.fetch, sleep: s.sleep,
+    config: s.config, sp: s.sp, props: s.props, cache: s.scriptCache, catalog: s.catalog, docs: s.cacheDocs, orders: s.orders, aiCalls: s.aiCalls, fetch: s.fetch, sleep: s.sleep,
     changes: () => need(s, s.listingChanges, 'The listing change log'),
     log: log ?? { info: () => undefined },
     now: Date.now,
   };
 }
+
+/** Code.gs cacheRead_(name): the main cache tab, or null (not written yet, or no database). */
+export const cacheRead_ = async (d: ListingDeps, name: string): Promise<J> => (d.docs ? d.docs.read('main', name) : null);
+/** ListingMatch.gs lmGet_(name): a Listing cache tab, or null. */
+export const lmGet_ = async (d: ListingDeps, name: string): Promise<J> => (d.docs ? d.docs.read('lm', name) : null);
 
 /** Code.gs setBrand_. */
 export const setBrand_ = (b: unknown): Brand => brandOf(b);

@@ -318,9 +318,12 @@ const KNOWN: Record<string, { read: [string, string]; write: [string, string] }>
     write: ['POST', `/aplus/2020-11-01/contentDocuments/doc%2F1?marketplaceId=${MP}`] },                                            // updateContentDocument
   'listContentDocumentAsinRelations (A+)': { read: ['GET', `/aplus/2020-11-01/contentDocuments/doc%2F1/asins?marketplaceId=${MP}&pageToken=P`],
     write: ['POST', `/aplus/2020-11-01/contentDocuments/doc%2F1/asins?marketplaceId=${MP}`] },                                      // postContentDocumentAsinRelations
+  // batch 7c: listing:review reads the catalog item (the Catalog API has no write; the nearest change is a listing PATCH)
+  'getCatalogItem': { read: ['GET', `/catalog/2022-04-01/items/B0REVIEW01?marketplaceIds=${MP}&includedData=summaries,attributes,images,salesRanks`],
+    write: ['PATCH', `/listings/2021-08-01/items/SELLERSP/SKU-1?marketplaceIds=${MP}`] },
 };
 
-test('known reads: exactly the six report / A+ calls of batch 7b are listed', () => {
+test('known reads: exactly the report / A+ calls of batch 7b and the catalog item of batch 7c are listed', () => {
   assert.deepEqual(SP_KNOWN_READS.map(r => r.name), Object.keys(KNOWN));
 });
 

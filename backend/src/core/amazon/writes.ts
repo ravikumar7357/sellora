@@ -20,6 +20,7 @@ export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegEx
   { name: 'searchContentPublishRecords (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentPublishRecords(\?|$)/ },
   { name: 'getContentDocument (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentDocuments\/[^/?]+(\?|$)/ },
   { name: 'listContentDocumentAsinRelations (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentDocuments\/[^/?]+\/asins(\?|$)/ },
+  { name: 'getCatalogItem', method: 'GET', path: /^\/catalog\/2022-04-01\/items\/[^/?]+(\?|$)/ },  // listing:review (batch 7c)
 ];
 
 /** The known read this call is, if it is one. */
@@ -27,6 +28,15 @@ export function knownRead(method: string, path: string): string | null {
   const m = method.toUpperCase();
   return SP_KNOWN_READS.find(r => r.method === m && r.path.test(path))?.name ?? null;
 }
+
+/** The report types a ported route asks createReport for (createReport is a read whatever the type: Amazon only builds a
+ *  file). Listed by name so a test can show each one is sent with AMAZON_WRITES=0. */
+export const SP_REPORT_TYPES_READ: { type: string; by: string }[] = [
+  { type: 'GET_MERCHANT_LISTINGS_ALL_DATA', by: 'lh:create (batch 7b)' },
+  { type: 'GET_BRAND_ANALYTICS_SEARCH_QUERY_PERFORMANCE_REPORT', by: 'listing:sqpAsk (batch 7c)' },
+  { type: 'GET_BRAND_ANALYTICS_SEARCH_TERMS_REPORT', by: 'baCreate_ type terms (batch 7c helper)' },
+  { type: 'GET_BRAND_ANALYTICS_MARKET_BASKET_REPORT', by: 'listing:basketAsk (batch 7c)' },
+];
 
 const SP_READ_POSTS: RegExp[] = [
   /^\/products\/fees\/v0\/(items|listings)\/[^/]+\/feesEstimate(\?|$)/, // a fee estimate (Lookups.gs, ListingImages.gs)

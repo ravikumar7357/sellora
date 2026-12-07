@@ -23,6 +23,8 @@ import { AdsApi } from './ads/login.ts';
 import { JobRunner, type JobRunLog } from './jobs/runner.ts';
 import type { ListingChangesStore } from './db/listing-changes.ts';
 import type { CatalogStore } from './db/catalog.ts';
+import type { AiCallStore } from './db/ai-calls.ts';
+import type { OrdersStore } from './db/orders.ts';
 import type { PermsStore } from './db/perms.ts';
 import { ChangeHub, cacheDocsWithChanges, listingChangesWithChanges, propsWithChanges } from './live/changes.ts';
 import { createStores } from './data/stores.ts';
@@ -45,6 +47,10 @@ export interface Services {
   catalog: CatalogStore | null;
   /** sellora.perms: who may save, for AUTH_PROVIDER=supabase (core/db/perms.ts). */
   perms: PermsStore | null;
+  /** sellora.ai_calls: one row per Claude call; the month's spend (core/db/ai-calls.ts). */
+  aiCalls: AiCallStore | null;
+  /** sellora.orders, read-only (core/db/orders.ts). Supabase version: batch 2 — null until then. */
+  orders: OrdersStore | null;
   /** The sign-in check for AUTH_PROVIDER: token → { email } or { why } (core/auth/who-is.ts). */
   whoIs: WhoIs;
   scriptCache: ScriptCache;
@@ -96,6 +102,8 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     listingChanges: listingChanges ? listingChangesWithChanges(listingChanges, live) : null,
     catalog: pick('catalog'),
     perms,
+    aiCalls: pick('aiCalls'),
+    orders: pick('orders'),
     whoIs: o.whoIs ?? createWhoIs(config, { perms }),
     scriptCache,
     session: o.session ?? createSession(config),

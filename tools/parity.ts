@@ -7,7 +7,7 @@
  *                                                          backend/test/golden/<route>.json
  *   node tools/parity.ts lh:poll --record --only-apps-script   record without asking the new backend (before it is built)
  *   node tools/parity.ts --examples lfix:get              the route's example requests (EXAMPLES below), one after another
- *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b)
+ *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c)
  *
  * The route is named as backend/src/core/router/route-key.ts names it: "x:v" → ?x=v, "x" → ?x=1, "x=v" → ?x=v.
  * Extra name=value words are added to the question.
@@ -22,10 +22,17 @@
  *                     PARITY_SP_FEED_ID, PARITY_CPC_FEED_ID (a feed each brand sent before),
  *                     PARITY_SP_REPORT_ID, PARITY_CPC_REPORT_ID (a listings report each brand asked for: lh:create's
  *                     reportId, once it is DONE), PARITY_SP_APLUS_DOC, PARITY_CPC_APLUS_DOC (an A+ document key each)
+ *                     batch 7c: PARITY_SP_SQP_ID, PARITY_CPC_SQP_ID (a Search Query Performance report each brand asked
+ *                     for — listing:sqpAsk's reportId, once DONE), PARITY_SP_BASKET_ID, PARITY_CPC_BASKET_ID (a Market
+ *                     Basket report each — listing:basketAsk's reportId, once DONE)
+ *   PARITY_AI         '1' = also run the ai:ask examples that call Claude (they COST MONEY, on both sides). Not set / any
+ *                     other value = only ai:ask task=status (free: no Claude call).
  *
  * GET only. Anything that CHANGES something (POST: listing patches, sends, mail, MCF) is never sent from here — it is
  * checked with test data instead. notify:approval's examples have no valid address, so neither side sends mail.
- * lh:create asks Amazon for a report (a read): each run makes one new report on each side. Exit 0 = same answer, 1 = differences, 2 = not set up. */
+ * lh:create, listing:sqpAsk and listing:basketAsk ask Amazon for a report (a read): each run makes one new report on each side.
+ * ai:ask task=learn_style is never an example (it answers differently here until batch 12); sales30 / sales30:chunk wait for
+ * batch 2 (the orders table): HELD below. Exit 0 = same answer, 1 = differences, 2 = not set up. */
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -45,6 +52,14 @@ const IGNORE: Record<string, string[]> = {
   'lh:aplusdoc': ['readAt'],
   // MailApp.getRemainingDailyQuota(): SMTP has no such number, the new backend answers null
   'notify:approval': ['quotaLeft'],
+  // batch 7c: each side asks Amazon for its own report
+  'listing:sqpAsk': ['reportId'],
+  'listing:basketAsk': ['reportId'],
+  // each side keeps its own AI log (its own month's spend), and Claude never answers the same words twice
+  'ai:ask': ['monthUsd', 'costUsd', 'result', 'why', 'cached', 'model'],
+  // the moment of the scan
+  'sales30': ['at'],
+  'sales30:chunk': ['at'],
 };
 
 /** Two example requests per ported route (batch 7a first). {NAME} = the setting PARITY_NAME. */
@@ -69,10 +84,37 @@ export const EXAMPLES: Record<string, string[][]> = {
   'lh:bsr': [['brand=SP', 'asins={SP_ASIN}'], ['brand=CPC', 'asins={CPC_ASIN},{SP_ASIN}']],
   // no valid address in either: nothing is sent by Apps Script or by the new backend
   'notify:approval': [['to=nobody'], ['brand=CPC', 'to=a@b, c d@e.f', 'subj=parity']],
+  // batch 7c (POST listing:review is never sent from here: checked with test data)
+  'listing:review': [['brand=SP', 'asin={SP_ASIN}'], ['brand=CPC', 'asin={CPC_ASIN}', 'target=120']],
+  'ai:ask': [['task=status'], ['task=title', 'brand=SP', 'sku={SP_SKU}']],           // the second one is PAID: PARITY_AI=1 only
+  'listing:sqpAsk': [['brand=SP', 'asin={SP_ASIN}'], ['brand=CPC', 'period=WEEK', 'asin={CPC_ASIN}', 'back=1']],
+  'listing:periods': [['period=MONTH', 'n=3'], ['period=WEEK', 'n=5']],
+  'listing:sqpGet': [['brand=SP', 'id={SP_SQP_ID}', 'asin={SP_ASIN}'], ['brand=CPC', 'id={CPC_SQP_ID}', 'asin={CPC_ASIN}']],
+  'listing:basketAsk': [['brand=SP'], ['brand=CPC', 'period=QUARTER', 'back=1']],
+  'listing:basketGet': [['brand=SP', 'id={SP_BASKET_ID}'], ['brand=CPC', 'id={CPC_BASKET_ID}']],
+  'listing:basketAll': [['brand=SP', 'id={SP_BASKET_ID}'], ['brand=CPC', 'id={CPC_BASKET_ID}']],
+  'sales30': [[], ['brand=CPC']],
+  'sales30:chunk': [['book=0', 'start=2', 'n=500'], ['book=1', 'start=2', 'n=500']],
 };
+/** Examples that cost money (the index in EXAMPLES[route]): run only with PARITY_AI=1. */
+export const PAID: Record<string, number[]> = { 'ai:ask': [1] };
+/** Routes whose examples wait (why). Still runnable by hand: node tools/parity.ts sales30. */
+export const HELD: Record<string, string> = {
+  'sales30': 'waits for batch 2 (the orders table is empty until then)',
+  'sales30:chunk': 'waits for batch 2 (the orders table is empty until then)',
+};
+
+/** The examples --examples runs for a route: not HELD, and the PAID ones only with PARITY_AI=1. */
+export function runnable(route: string, env: Record<string, string | undefined>): { index: number; words: string[] }[] {
+  if (HELD[route]) return [];
+  return (EXAMPLES[route] ?? []).map((words, index) => ({ index, words }))
+    .filter(x => !(PAID[route] ?? []).includes(x.index) || env.PARITY_AI === '1');
+}
 export const BATCHES: Record<string, string[]> = {
   'batch-7a': ['lfix:get', 'lfix:schema', 'lfix:history', 'lfix:content', 'lfix:cat', 'lfix:comp', 'limg:get', 'limg:history', 'limg:page', 'lfeed:status', 'lfeed:log'],
   'batch-7b': ['lh:create', 'lh:poll', 'lh:content', 'lh:aplusasin', 'lh:aplusdoc', 'lh:bsr', 'notify:approval'],
+  'batch-7c': ['listing:review', 'ai:ask', 'listing:sqpAsk', 'listing:periods', 'listing:sqpGet', 'listing:basketAsk', 'listing:basketGet',
+    'listing:basketAll', 'sales30:chunk', 'sales30'],
 };
 
 /** The example's words with {NAME} filled from PARITY_NAME; the names that are not set, when any. */
@@ -125,14 +167,18 @@ async function examples(target: string): Promise<number> {
   const env = { ...envFile(), ...process.env } as Record<string, string | undefined>;
   const routes = BATCHES[target] ?? (EXAMPLES[target] ? [target] : []);
   if (!routes.length) { console.log('No examples for ' + target + '. Known: ' + [...Object.keys(BATCHES), ...Object.keys(EXAMPLES)].join(', ')); return 2; }
+  for (const r of routes) {
+    if (HELD[r]) console.log('Skipped ' + r + ': ' + HELD[r]);
+    for (const i of PAID[r] ?? []) if (env.PARITY_AI !== '1') console.log('Skipped ' + r + ' example ' + (i + 1) + ': it calls Claude (costs money) — set PARITY_AI=1 to run it');
+  }
   const missing = new Set<string>();
-  for (const r of routes) for (const ex of EXAMPLES[r] ?? []) fillExample(ex, env).missing.forEach(n => missing.add(n));
+  for (const r of routes) for (const { words } of runnable(r, env)) fillExample(words, env).missing.forEach(n => missing.add(n));
   if (!env.APPS_SCRIPT_URL) missing.add('APPS_SCRIPT_URL');
   if (!env.API_KEY) missing.add('API_KEY');
   if (missing.size) { console.log('Not set (shell or .env): ' + [...missing].join(', ')); return 2; }
   let worst = 0;
-  for (const r of routes) for (const ex of EXAMPLES[r]!) {
-    const words = fillExample(ex, env).words;
+  for (const r of routes) for (const ex of runnable(r, env)) {
+    const words = fillExample(ex.words, env).words;
     console.log('\n== ' + r + ' ' + words.map(w => w.replace(/=.*/, '=…')).join(' '));
     const code = await compare(r, words, false, false, env);
     worst = Math.max(worst, code);
@@ -150,7 +196,19 @@ async function main(): Promise<number> {
   const extra = args.filter(a => a !== route && a.includes('=') && !a.startsWith('--'));
   const record = args.includes('--record'), onlyOld = args.includes('--only-apps-script');
   const env = { ...envFile(), ...process.env } as Record<string, string | undefined>;
+  const stop = aiRefusal(route, extra, env);
+  if (stop) { console.log(stop); return 2; }
   return compare(route, extra, record, onlyOld, env);
+}
+
+/** ai:ask by hand: only task=status is free. Any other task calls Claude on BOTH sides (it costs money): PARITY_AI=1 only.
+ *  learn_style is refused until batch 12 (it answers differently here on purpose). null = go ahead. */
+export function aiRefusal(route: string, extra: string[], env: Record<string, string | undefined>): string | null {
+  if (route !== 'ai:ask') return null;
+  const task = questionFor(route, extra).get('task') ?? '';
+  if (task === 'learn_style') return 'ai:ask task=learn_style is not compared until batch 12 (the new backend answers it differently on purpose).';
+  if (task !== 'status' && env.PARITY_AI !== '1') return 'ai:ask task=' + (task || '(none)') + ' calls Claude on both sides and costs money. Set PARITY_AI=1 to run it.';
+  return null;
 }
 
 async function compare(route: string, extra: string[], record: boolean, onlyOld: boolean, env: Record<string, string | undefined>): Promise<number> {

@@ -73,8 +73,11 @@ test('parity: "Same answer.", a difference, and a route not ported yet', async (
 test('parity examples: every ported listing route has 2 example requests; placeholders come from PARITY_* or are named', async () => {
   const { EXAMPLES, BATCHES, fillExample } = await import('../../tools/parity.ts');
   const { routes } = await import('../src/modules/listing/index.ts');
-  for (const r of routes) assert.equal(EXAMPLES[r.key]?.length, 2, r.key);
-  assert.deepEqual([...BATCHES['batch-7a']!, ...BATCHES['batch-7b']!].sort(), routes.map(r => r.key).sort());
+  // POST routes are never sent by parity (POST listing:review only reads, but is checked with test data like every POST)
+  const gets = routes.filter(r => !r.key.startsWith('POST '));
+  assert.deepEqual(routes.filter(r => r.key.startsWith('POST ')).map(r => r.key), ['POST listing:review']);
+  for (const r of gets) assert.equal(EXAMPLES[r.key]?.length, 2, r.key);
+  assert.deepEqual([...BATCHES['batch-7a']!, ...BATCHES['batch-7b']!, ...BATCHES['batch-7c']!].sort(), gets.map(r => r.key).sort());
   // notify:approval's examples must never hold a valid address: parity would make Apps Script send real mail
   for (const ex of EXAMPLES['notify:approval']!) {
     const to = (ex.find(w => w.startsWith('to=')) ?? 'to=').slice(3).split(',').map(s => s.trim());
@@ -82,4 +85,24 @@ test('parity examples: every ported listing route has 2 example requests; placeh
   }
   assert.deepEqual(fillExample(['brand=CPC', 'asins={CPC_ASIN},{SP_ASIN}'], { PARITY_CPC_ASIN: 'B0C', PARITY_SP_ASIN: 'B0S' }), { words: ['brand=CPC', 'asins=B0C,B0S'], missing: [] });
   assert.deepEqual(fillExample(['sku={SP_SKU}', 'x={SP_SKU}'], {}).missing, ['PARITY_SP_SKU']);
+});
+
+test('parity, batch 7c: ai:ask costs money — only task=status runs unless PARITY_AI=1; learn_style is never an example; sales30 waits for batch 2', async () => {
+  const { EXAMPLES, PAID, HELD, runnable } = await import('../../tools/parity.ts');
+  assert.deepEqual(EXAMPLES['ai:ask']![0], ['task=status']);
+  assert.deepEqual(PAID['ai:ask'], [1]);
+  for (const ex of Object.values(EXAMPLES).flat()) assert.ok(!ex.includes('task=learn_style'), 'learn_style stays out of parity until batch 12');
+  assert.deepEqual(runnable('ai:ask', {}).map(x => x.index), [0]);
+  assert.deepEqual(runnable('ai:ask', { PARITY_AI: '0' }).map(x => x.index), [0]);
+  assert.deepEqual(runnable('ai:ask', { PARITY_AI: '1' }).map(x => x.index), [0, 1]);
+  assert.match(runnable('ai:ask', {})[0]!.words.join('&'), /^task=status$/);
+  assert.deepEqual(Object.keys(HELD).sort(), ['sales30', 'sales30:chunk']);
+  assert.deepEqual(runnable('sales30', {}), []);
+  assert.deepEqual(runnable('listing:periods', {}).map(x => x.index), [0, 1]);
+  const { aiRefusal } = await import('../../tools/parity.ts');
+  assert.equal(aiRefusal('ai:ask', ['task=status'], {}), null);
+  assert.match(aiRefusal('ai:ask', ['task=title', 'sku=X'], {})!, /costs money\. Set PARITY_AI=1/);
+  assert.equal(aiRefusal('ai:ask', ['task=title'], { PARITY_AI: '1' }), null);
+  assert.match(aiRefusal('ai:ask', ['task=learn_style'], { PARITY_AI: '1' })!, /not compared until batch 12/);
+  assert.equal(aiRefusal('lh:poll', [], {}), null);
 });

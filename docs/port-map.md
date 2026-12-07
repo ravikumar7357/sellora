@@ -56,6 +56,8 @@ inventory 2, reimbursement 0) and are ported. **22 serve the ERP** (table 1b) an
 **SHADOW** after the module = built in the new backend and ready for `tools/parity.ts`; the pages still call Apps
 Script. Batch 7a (7 Dec): the 11 Listing Fix / Images / Feed reads. Batch 7b (7 Dec): the 7 Listing Health / A+ / BSR
 reads and `notify:approval` (behind `MAIL_OUT`); `lh:aplus` is marked **retire** — nothing calls it, so it is not ported.
+Batch 7c (7 Dec): `listing:review` (GET + POST form), `ai:ask`, the SQP and Market Basket reports, `listing:periods`,
+`sales30`, `sales30:chunk`; `listing:audit` and `listing:keywords` are marked **retire** (nothing calls them).
 
 | Route | .gs function (file:line) | R / W | What it uses | Module | Code.gs line |
 |---|---|---|---|---|---|
@@ -90,23 +92,23 @@ reads and `notify:approval` (behind `MAIL_OUT`); `lh:aplus` is marked **retire**
 | `lfeed:log` | lfeedLogRead_ (ListingFeed.gs:273) | R | SHEET feed log (`LFEED_LOG_ID`) | listing · **SHADOW** (7a) | 245 |
 | `limg:history` | limgHistory_ (ListingImages.gs:377) | R | PROPS `LIMG_LOG` | listing · **SHADOW** (7a) | 246 |
 | `limg:page` | limgPage_ (ListingImages.gs:203) | R | SP listings + catalog | listing · **SHADOW** (7a) | 247 |
-| `listing:audit` | listingAudit_ (ListingOptimiser.gs:28) | R | SP catalog | listing | 248 |
-| `listing:keywords` | listingKeywords_ (ListingOptimiser.gs:285) | R | SHEET `srchTerm`, `adGroup` | listing | 251 |
-| `listing:review` | listingReview_ (ListingOptimiser.gs:1289) | R | SP, SHEET `srchTerm`, `adGroup` | listing | 253 |
-| `ai:ask` | aiAsk_ (ListingAI.gs:336) | SEND + W | CLAUDE, CACHE (6 h answers), PROPS `AI_USAGE_<yyyyMM>`, SHEET Listing cache "AI log" | listing | 254 |
-| `listing:sqpAsk` | baCreate_ (BrandAnalytics.gs:98) | R | SP report (ask) | listing | 256 |
-| `listing:periods` | baPeriods_ (BrandAnalytics.gs:83) | R | nothing (date maths) | listing | 258 |
-| `listing:sqpGet` | sqpAllCollect_ (ListingOptimiser.gs:617) | R | SP report (collect) | listing | 259 |
-| `listing:basketAsk` | basketAsk_ (MarketBasket.gs:24) | R | SP report (ask) | listing | 261 |
-| `listing:basketGet` | basketGet_ (MarketBasket.gs:46) | R | SP report (collect) | listing | 262 |
-| `listing:basketAll` | basketAll_ (MarketBasket.gs:142) | R | SP report (collect) | listing | 263 |
+| `listing:audit` | listingAudit_ (ListingOptimiser.gs:28) | R | SP catalog | listing · **retire** (not ported, 7c) | 248 |
+| `listing:keywords` | listingKeywords_ (ListingOptimiser.gs:285) | R | SHEET `srchTerm`, `adGroup` | listing · **retire** (not ported, 7c) | 251 |
+| `listing:review` | listingReview_ (ListingOptimiser.gs:1289) | R | SP, SHEET `srchTerm`, `adGroup` | listing · **SHADOW** (7c) | 253 |
+| `ai:ask` | aiAsk_ (ListingAI.gs:336) | SEND + W | CLAUDE, CACHE (6 h answers), PROPS `AI_USAGE_<yyyyMM>`, SHEET Listing cache "AI log" | listing · **SHADOW** (7c) | 254 |
+| `listing:sqpAsk` | baCreate_ (BrandAnalytics.gs:98) | R | SP report (ask) | listing · **SHADOW** (7c) | 256 |
+| `listing:periods` | baPeriods_ (BrandAnalytics.gs:83) | R | nothing (date maths) | listing · **SHADOW** (7c) | 258 |
+| `listing:sqpGet` | sqpAllCollect_ (ListingOptimiser.gs:617) | R | SP report (collect) | listing · **SHADOW** (7c) | 259 |
+| `listing:basketAsk` | basketAsk_ (MarketBasket.gs:24) | R | SP report (ask) | listing · **SHADOW** (7c) | 261 |
+| `listing:basketGet` | basketGet_ (MarketBasket.gs:46) | R | SP report (collect) | listing · **SHADOW** (7c) | 262 |
+| `listing:basketAll` | basketAll_ (MarketBasket.gs:142) | R | SP report (collect) | listing · **SHADOW** (7c) | 263 |
 | `weekly:sales` | weeklySalesChunk_ (WeeklyPpc.gs:67) | R | INV orders | ads | 266 |
 | `weekly:keys` | weeklyKeys_ (WeeklyPpc.gs:43) | R | nothing (date maths) | ads | 267 |
 | `traffic:create` | trafficCreate_ (WeeklyPpc.gs:318) | R | SP report (ask) | ads | 268 |
 | `traffic:status` | trafficStatus_ (WeeklyPpc.gs:330) | R | SP report (poll) | ads | 269 |
 | `traffic:fetch` | trafficFetch_ (WeeklyPpc.gs:345) | R | SP report (download) | ads | 270 |
-| `sales30:chunk` | sales30Chunk_ (Research.gs:299) | R | INV orders | listing | 272 |
-| `sales30` | sales30All_ (Research.gs:274) | R | INV orders (whole scan) | listing | 273 |
+| `sales30:chunk` | sales30Chunk_ (Research.gs:299) | R | INV orders | listing · **SHADOW** (7c) | 272 |
+| `sales30` | sales30All_ (Research.gs:274) | R | INV orders (whole scan) | listing · **SHADOW** (7c) | 273 |
 | `research` | researchProducts_ (Research.gs:383) | R | SP catalog search | research | 278 |
 | `dd` | ddProxy_ (Research.gs:12) | R | DD | research | 283 |
 | `ba:check` | baCheck_ (BrandAnalytics.gs:13) | R | SP report (asks one to test access) | sales | 287 |
@@ -134,7 +136,7 @@ reads and `notify:approval` (behind `MAIL_OUT`); `lh:aplus` is marked **retire**
 | `POST lfix:patch` | lfixPatch_ (ListingFix.gs:103) | **AMZ** + W | SP listings PATCH, PROPS `LFIX_LOG` | listing | 395 |
 | `POST lcreate:put` | lcreatePut_ (ListingCreate.gs:21) | **AMZ** | SP listings PUT (new SKU) | listing | 396 |
 | `POST lfeed:send` | lfeedSend_ (ListingFeed.gs:115) | **AMZ** + W | SP feeds (JSON_LISTINGS_FEED), SHEET feed log | listing | 397 |
-| `POST listing:review` | listingReview_ (ListingOptimiser.gs:1289) | R | SP, SHEET (POST only because the text is long) | listing | 400 |
+| `POST listing:review` | listingReview_ (ListingOptimiser.gs:1289) | R | SP, SHEET (POST only because the text is long) | listing · **SHADOW** (7c) | 400 |
 | `POST ai:plan` | aiPlan_ (ListingAI.gs:1097) | SEND + W | CLAUDE, PROPS `AI_PLAN_DAY`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | ads | 403 |
 | `POST ai:sales_insight` | saiInsight_ (SalesAI.gs:93) | SEND + W | CLAUDE, CACHE, PROPS `SAI_KEEP`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | sales | 405 |
 | `POST limg:upload` | limgUpload_ (ListingImages.gs:403) | SEND + W | DRIVE (a public file in the image folder), PROPS `LIMG_FOLDER_ID` | listing | 406 |
@@ -142,6 +144,7 @@ reads and `notify:approval` (behind `MAIL_OUT`); `lh:aplus` is marked **retire**
 Routes nothing in the frontend calls (from ownership.md): `ping`, `cacheState`, `ba:check`, `agNow:ask`, `agNow:get`,
 `adState:build`, `listing:audit`, `listing:keywords`, `lh:aplus`. Confirm, then **retire** them instead of porting.
 `lh:aplus`: decided in Step C2 (7 Dec 2026) — **retire**, not ported.
+`listing:audit`, `listing:keywords`: decided in batch 7c (7 Dec 2026) — **retire**, not ported.
 
 ### 1b. ERP routes in the same Code.gs (22) — not ported
 
@@ -386,7 +389,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | 4 | Inventory reads | `age:create`, `age:poll` | S | Vishesh |
 | 5 | Sales reads | `daily:recent`, `live:yoy`, `live:range`, `live:hist`, `live:months`, `ba:check`, `ba:create`, `ba:poll`, `sales:cat`, `sales:chunk` (10) | M | Vansh |
 | 6 | Ads reads | `ads:profiles`, `ads:ppcCreate/Range/Status/Fetch`, `daily:sales`, `imgs`, `parents`, `weekly:sales`, `weekly:keys`, `traffic:create/status/fetch`, `agNow:ask/get`, `adState:build` (16) | L | Vishesh |
-| 7 | Listing reads (**7a SHADOW 7 Dec**: `lfix:get/schema/history/content/cat/comp`, `limg:get/history/page`, `lfeed:status/log`; **7b SHADOW 7 Dec**: `lh:create/poll/content/aplusasin/aplusdoc/bsr`, `notify:approval`; `lh:aplus` **retire**) | `limg:get/history/page`, `lfix:get/schema/history/content/cat/comp`, `lfeed:status/log`, `listing:audit/keywords/review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`, `lh:create/poll/content/aplusasin/aplusdoc/bsr/aplus`, `notify:approval` (32) | XL | Vansh |
+| 7 | Listing reads (**7a SHADOW 7 Dec**: `lfix:get/schema/history/content/cat/comp`, `limg:get/history/page`, `lfeed:status/log`; **7b SHADOW 7 Dec**: `lh:create/poll/content/aplusasin/aplusdoc/bsr`, `notify:approval`; `lh:aplus` **retire**; **7c SHADOW 7 Dec**: `listing:review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`; `listing:audit/keywords` **retire** — batch 7 done) | `limg:get/history/page`, `lfix:get/schema/history/content/cat/comp`, `lfeed:status/log`, `listing:audit/keywords/review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`, `lh:create/poll/content/aplusasin/aplusdoc/bsr/aplus`, `notify:approval` (32) | XL | Vansh |
 | 8 | Ads writes (ours) | `POST ai:plan` (Claude spend, `ai_calls`) | S | Vishesh |
 | 9 | Sales writes (ours) | `POST lads:put`, `POST lads:drop`, `POST ai:sales_insight` | S | Vansh |
 | 10 | Listing writes (Amazon) | `POST limg:patch`, `POST lfix:patch`, `POST lcreate:put`, `POST lfeed:send`, `POST limg:upload` — behind `AMAZON_WRITES`, tested with test data, never with parity | M | Vansh |

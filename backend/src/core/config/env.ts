@@ -63,6 +63,9 @@ export const ENV_SCHEMA = z.object({
   /* Other outside services (used by the module batches; listed now so every name is in one place) */
   CLAUDE_API_KEY: opt(), DD_API_KEY: opt(), META_TOKEN: opt(), SHOPIFY_TOKEN: opt(), CPC_SHOPIFY_TOKEN: opt(),
   AI_MONTH_LIMIT_USD: opt(),    // Claude spend cap per month for THIS environment (test: small); not set = $50 (SalesAI.gs)
+  AI_MODEL: opt(),              // ai:ask writing tasks' model (ListingAI.gs); not set = claude-sonnet-5-5
+  AI_MODEL_FAST: opt(),         // ai:ask quick tasks' model; not set = claude-haiku-5-5
+  AI_FALLBACK: opt(),           // '1' = Anthropic's server-side refusal fallback on Sonnet / Opus (off by default)
 
   /* Mail (MailApp) — used only when MAIL_OUT = 1 */
   SMTP_HOST: opt(), SMTP_PORT: opt(), SMTP_USER: opt(), SMTP_PASS: opt(), MAIL_FROM: opt(),

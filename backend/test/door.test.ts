@@ -18,7 +18,7 @@ test('GET /health answers', async () => {
   const b = r.json();
   assert.equal(b.ok, true);
   assert.equal(b.service, 'sellora-backend');
-  assert.equal(b.routesPorted, 21, 'the core routes (cache, ping, cacheState) + batch 7a (11 listing reads) + batch 7b (7)');
+  assert.equal(b.routesPorted, 32, 'the core routes (cache, ping, cacheState) + batch 7a (11 listing reads) + batch 7b (7) + batch 7c (10 GET + POST listing:review)');
   assert.deepEqual(b.switches, { AMAZON_WRITES: '0', MAIL_OUT: '0', TIMERS: '0' });
   assert.ok(b.missing['the database (cache, state, job log)'].includes('SUPABASE_URL'));
   assert.deepEqual(b.modules, ['listing', 'sales', 'research', 'ads', 'reimbursement', 'inventory']);

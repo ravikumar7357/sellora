@@ -5,7 +5,10 @@
  * Batch 7a (7 Dec 2026): Listing Fix, Images and Feed — the 11 read routes of ListingFix.gs, ListingImages.gs,
  * ListingCreate.gs (lcreateComp_), ListingFeed.gs and Code.gs's inline ?lfix=cat. Nothing here changes Amazon.
  * Batch 7b (7 Dec 2026): Listing Health, A+ and BSR — ListingHealth.gs (lhAplus_ is not ported: nothing calls it, it is
- * to retire), ListingMatch.gs lmAplusDoc_, Notifications.gs notifyApproval_ (behind MAIL_OUT). Reads only. */
+ * to retire), ListingMatch.gs lmAplusDoc_, Notifications.gs notifyApproval_ (behind MAIL_OUT). Reads only.
+ * Batch 7c (7 Dec 2026): the Listing Optimiser review (GET + its POST form, which only reads), ✨ ai:ask (ListingAI.gs),
+ * Search Query Performance, Brand Analytics periods, Market Basket, and the 30-day sales scan (Research.gs). listing:audit
+ * and listing:keywords are NOT routes (nothing calls them — retire); their functions are helpers of the review and ai:ask. */
 import type { RouteContext, RouteHandler } from '../../core/router/registry.ts';
 import { listingDeps, type ListingDeps } from './plumbing.ts';
 import { limgGet_, limgHistory_, limgPage_ } from './images.ts';
@@ -16,6 +19,10 @@ import { lhAplusAsins_, lhBsr_, lhContent_, lhCreate_, lhPoll_ } from './health.
 import { lmAplusDoc_ } from './aplus.ts';
 import { notifyApproval_ } from './notify.ts';
 import { setBrand_ } from './plumbing.ts';
+import { listingReview_ } from './optimiser.ts';
+import { aiAsk_ } from './ai.ts';
+import { baCreate_, baPeriods_, basketAll_, basketAsk_, basketGet_, sqpAllCollect_ } from './reports.ts';
+import { sales30All_, sales30Chunk_ } from './sales30.ts';
 
 const route = (key: string, replaces: string, run: (d: ListingDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'listing', replaces,
@@ -42,6 +49,18 @@ export const routes: RouteHandler[] = [
   route('lh:aplusdoc', 'lmAplusDoc_ (ListingMatch.gs)', (d, c) => lmAplusDoc_(d, setBrand_(c.query.brand), c.query.doc, c.query.asins)),
   route('lh:bsr', 'lhBsr_ (ListingHealth.gs)', (d, c) => lhBsr_(d, setBrand_(c.query.brand), c.query.asins)),
   route('notify:approval', 'notifyApproval_ (Notifications.gs)', (_d, c) => notifyApproval_(c.services.mail, c.query.to, c.query.subj, c.query.body)),
+  // batch 7c — Code.gs lines 253–273 (GET) and 400 (POST)
+  route('listing:review', 'listingReview_ (ListingOptimiser.gs)', (d, c) => listingReview_(d, setBrand_(c.query.brand), c.query.asin, c.query.target)),
+  route('POST listing:review', 'listingReview_ with facts (ListingOptimiser.gs)', (d, c) => listingReview_(d, setBrand_(c.body.brand), c.body.asin, c.body.target, c.body.facts)),
+  route('ai:ask', 'aiAsk_ (ListingAI.gs)', (d, c) => aiAsk_(d, c.query)),
+  route('listing:sqpAsk', "baCreate_('sqp') (BrandAnalytics.gs)", (d, c) => baCreate_(d, setBrand_(c.query.brand), 'sqp', c.query.period || 'MONTH', c.query.asin, c.query.back)),
+  route('listing:periods', 'baPeriods_ (BrandAnalytics.gs)', async (d, c) => baPeriods_(d.now(), c.query.period, c.query.n)),
+  route('listing:sqpGet', 'sqpAllCollect_ (ListingOptimiser.gs)', (d, c) => sqpAllCollect_(d, setBrand_(c.query.brand), c.query.id, c.query.asin)),
+  route('listing:basketAsk', 'basketAsk_ (MarketBasket.gs)', (d, c) => basketAsk_(d, setBrand_(c.query.brand), c.query.period, c.query.back)),
+  route('listing:basketGet', 'basketGet_ (MarketBasket.gs)', (d, c) => basketGet_(d, setBrand_(c.query.brand), c.query.id)),
+  route('listing:basketAll', 'basketAll_ (MarketBasket.gs)', (d, c) => basketAll_(d, setBrand_(c.query.brand), c.query.id)),
+  route('sales30:chunk', 'sales30Chunk_ (Research.gs)', (d, c) => sales30Chunk_(d, c.query.book, c.query.start, c.query.n)),
+  route('sales30', 'sales30All_ (Research.gs)', d => sales30All_(d)),
 ];
 
 export const MODULE = { name: 'listing', owner: 'Vansh', routes };
