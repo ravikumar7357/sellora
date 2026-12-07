@@ -21,6 +21,11 @@ export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegEx
   { name: 'getContentDocument (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentDocuments\/[^/?]+(\?|$)/ },
   { name: 'listContentDocumentAsinRelations (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentDocuments\/[^/?]+\/asins(\?|$)/ },
   { name: 'getCatalogItem', method: 'GET', path: /^\/catalog\/2022-04-01\/items\/[^/?]+(\?|$)/ },  // listing:review (batch 7c)
+  // batch 3 (research reads: ?asin=, ?children=, ?research=): the catalogue search, the offers and the fee estimate
+  { name: 'searchCatalogItems', method: 'GET', path: /^\/catalog\/2022-04-01\/items(\?|$)/ },        // keywords / up to 20 identifiers
+  { name: 'getItemOffers', method: 'GET', path: /^\/products\/pricing\/v0\/items\/[^/?]+\/offers(\?|$)/ },
+  { name: 'getMyFeesEstimateForASIN', method: 'POST', path: /^\/products\/fees\/v0\/items\/[^/?]+\/feesEstimate(\?|$)/ },  // Amazon only quotes
+  { name: 'getItemOffersBatch', method: 'POST', path: /^\/batches\/products\/pricing\/v0\/itemOffers(\?|$)/ },          // offers for 20 ASINs
 ];
 
 /** The known read this call is, if it is one. */

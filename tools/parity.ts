@@ -7,7 +7,7 @@
  *                                                          backend/test/golden/<route>.json
  *   node tools/parity.ts lh:poll --record --only-apps-script   record without asking the new backend (before it is built)
  *   node tools/parity.ts --examples lfix:get              the route's example requests (EXAMPLES below), one after another
- *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c)
+ *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c, batch-3)
  *
  * The route is named as backend/src/core/router/route-key.ts names it: "x:v" → ?x=v, "x" → ?x=1, "x=v" → ?x=v.
  * Extra name=value words are added to the question.
@@ -27,13 +27,20 @@
  *                     Basket report each — listing:basketAsk's reportId, once DONE)
  *   PARITY_AI         '1' = also run the ai:ask examples that call Claude (they COST MONEY, on both sides). Not set / any
  *                     other value = only ai:ask task=status (free: no Claude call).
+ *   PARITY_DD         '1' = also run the dd example that calls DataDive (it MAY COST DataDive credits, on both sides: not
+ *                     checked yet — look at the DataDive plan before turning it on). Not set / any other value = only the
+ *                     dd example that is refused before DataDive is called (free).
  *
  * GET only. Anything that CHANGES something (POST: listing patches, sends, mail, MCF) is never sent from here — it is
  * checked with test data instead. notify:approval's examples have no valid address, so neither side sends mail.
  * lh:create, listing:sqpAsk and listing:basketAsk ask Amazon for a report (a read): each run makes one new report on each side.
  * ai:ask task=learn_style is never an example (it answers differently here until batch 12).
  * sales30 / sales30:chunk read Sellora's hourly copy of the ERP's orders (batch 2): run `npm run erp-copy --prefix backend`
- * just before, or a month the ERP rewrote in the last hour can differ. Exit 0 = same answer, 1 = differences, 2 = not set up. */
+ * just before, or a month the ERP rewrote in the last hour can differ.
+ * batch 3: asin, children and research read LIVE Amazon data (prices, offers, BSR): a price that moved between the two asks
+ * shows as a difference — ask again. research's batch pricing is heavily rate-limited and both sides use the same keys, so
+ * its dbg.priceErr may differ (ignored). children also reads Sellora's copy of the orders: run erp-copy first, as for sales30.
+ * Exit 0 = same answer, 1 = differences, 2 = not set up. */
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -61,6 +68,8 @@ const IGNORE: Record<string, string[]> = {
   // the moment of the scan
   'sales30': ['at'],
   'sales30:chunk': ['at'],
+  // batch 3: the second side may be rate-limited by the first side's pricing calls (same keys)
+  'research': ['priceErr'],
 };
 
 /** Two example requests per ported route (batch 7a first). {NAME} = the setting PARITY_NAME. */
@@ -96,24 +105,37 @@ export const EXAMPLES: Record<string, string[][]> = {
   'listing:basketAll': [['brand=SP', 'id={SP_BASKET_ID}'], ['brand=CPC', 'id={CPC_BASKET_ID}']],
   'sales30': [[], ['brand=CPC']],
   'sales30:chunk': [['book=0', 'start=2', 'n=500'], ['book=1', 'start=2', 'n=500']],
+  // batch 3 (always Ridhi's keys: brand is ignored by these routes, on both sides)
+  'asin': [['asin={SP_ASIN}'], ['asin=https://www.amazon.com/dp/{CPC_ASIN}?th=1', 'price=29.99']],
+  'children': [['children={SP_ASIN}'], ['children=https://www.amazon.com/dp/{CPC_ASIN}', 'brand=CPC']],
+  'research': [['research=pillow cover', 'count=10'], ['research=cotton cushion cover', 'count=5', 'fo=cotton']],
+  // the first calls DataDive (PARITY_DD=1 only); the second is refused before DataDive is called (free)
+  'dd': [['dd=/v1/niches?pageSize=50'], ['dd=/v2/niches']],
 };
-/** Examples that cost money (the index in EXAMPLES[route]): run only with PARITY_AI=1. */
-export const PAID: Record<string, number[]> = { 'ai:ask': [1] };
+/** Examples that cost money (the index in EXAMPLES[route]): run only when the route's switch (PAID_SWITCH) is '1'. */
+export const PAID: Record<string, number[]> = { 'ai:ask': [1], 'dd': [0] };
+/** The setting that turns a route's paid examples on, and why they are off by default. */
+export const PAID_SWITCH: Record<string, { flag: string; why: string }> = {
+  'ai:ask': { flag: 'PARITY_AI', why: 'it calls Claude (costs money)' },
+  'dd': { flag: 'PARITY_DD', why: 'it calls DataDive (may cost DataDive credits)' },
+};
 /** Routes whose examples wait (why). Still runnable by hand: node tools/parity.ts <route>. None now: batch 2 filled the
  *  orders table, so sales30 / sales30:chunk run again. */
 export const HELD: Record<string, string> = {};
 
-/** The examples --examples runs for a route: not HELD, and the PAID ones only with PARITY_AI=1. */
+/** The examples --examples runs for a route: not HELD, and the PAID ones only when the route's switch is '1'. */
 export function runnable(route: string, env: Record<string, string | undefined>): { index: number; words: string[] }[] {
   if (HELD[route]) return [];
+  const on = PAID_SWITCH[route] ? env[PAID_SWITCH[route].flag] === '1' : false;
   return (EXAMPLES[route] ?? []).map((words, index) => ({ index, words }))
-    .filter(x => !(PAID[route] ?? []).includes(x.index) || env.PARITY_AI === '1');
+    .filter(x => !(PAID[route] ?? []).includes(x.index) || on);
 }
 export const BATCHES: Record<string, string[]> = {
   'batch-7a': ['lfix:get', 'lfix:schema', 'lfix:history', 'lfix:content', 'lfix:cat', 'lfix:comp', 'limg:get', 'limg:history', 'limg:page', 'lfeed:status', 'lfeed:log'],
   'batch-7b': ['lh:create', 'lh:poll', 'lh:content', 'lh:aplusasin', 'lh:aplusdoc', 'lh:bsr', 'notify:approval'],
   'batch-7c': ['listing:review', 'ai:ask', 'listing:sqpAsk', 'listing:periods', 'listing:sqpGet', 'listing:basketAsk', 'listing:basketGet',
     'listing:basketAll', 'sales30:chunk', 'sales30'],
+  'batch-3': ['asin', 'children', 'research', 'dd'],
 };
 
 /** The example's words with {NAME} filled from PARITY_NAME; the names that are not set, when any. */
@@ -168,7 +190,8 @@ async function examples(target: string): Promise<number> {
   if (!routes.length) { console.log('No examples for ' + target + '. Known: ' + [...Object.keys(BATCHES), ...Object.keys(EXAMPLES)].join(', ')); return 2; }
   for (const r of routes) {
     if (HELD[r]) console.log('Skipped ' + r + ': ' + HELD[r]);
-    for (const i of PAID[r] ?? []) if (env.PARITY_AI !== '1') console.log('Skipped ' + r + ' example ' + (i + 1) + ': it calls Claude (costs money) — set PARITY_AI=1 to run it');
+    const sw = PAID_SWITCH[r];
+    for (const i of PAID[r] ?? []) if (sw && env[sw.flag] !== '1') console.log('Skipped ' + r + ' example ' + (i + 1) + ': ' + sw.why + ' — set ' + sw.flag + '=1 to run it');
   }
   const missing = new Set<string>();
   for (const r of routes) for (const { words } of runnable(r, env)) fillExample(words, env).missing.forEach(n => missing.add(n));
@@ -195,7 +218,7 @@ async function main(): Promise<number> {
   const extra = args.filter(a => a !== route && a.includes('=') && !a.startsWith('--'));
   const record = args.includes('--record'), onlyOld = args.includes('--only-apps-script');
   const env = { ...envFile(), ...process.env } as Record<string, string | undefined>;
-  const stop = aiRefusal(route, extra, env);
+  const stop = aiRefusal(route, extra, env) ?? ddRefusal(route, extra, env);
   if (stop) { console.log(stop); return 2; }
   return compare(route, extra, record, onlyOld, env);
 }
@@ -207,6 +230,15 @@ export function aiRefusal(route: string, extra: string[], env: Record<string, st
   const task = questionFor(route, extra).get('task') ?? '';
   if (task === 'learn_style') return 'ai:ask task=learn_style is not compared until batch 12 (the new backend answers it differently on purpose).';
   if (task !== 'status' && env.PARITY_AI !== '1') return 'ai:ask task=' + (task || '(none)') + ' calls Claude on both sides and costs money. Set PARITY_AI=1 to run it.';
+  return null;
+}
+
+/** dd by hand: a /v1/ path calls DataDive on BOTH sides (it may cost credits): PARITY_DD=1 only. Any other path is refused
+ *  by both sides before DataDive is called (free). null = go ahead. */
+export function ddRefusal(route: string, extra: string[], env: Record<string, string | undefined>): string | null {
+  if (route !== 'dd') return null;
+  const path = questionFor(route, extra).get('dd') ?? '';
+  if (path.indexOf('/v1/') === 0 && env.PARITY_DD !== '1') return 'dd ' + path + ' calls DataDive on both sides and may cost DataDive credits. Set PARITY_DD=1 to run it.';
   return null;
 }
 

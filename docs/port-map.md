@@ -62,7 +62,7 @@ Batch 7c (7 Dec): `listing:review` (GET + POST form), `ai:ask`, the SQP and Mark
 | Route | .gs function (file:line) | R / W | What it uses | Module | Code.gs line |
 |---|---|---|---|---|---|
 | `ping` | getToken_ (SpApi.gs:18) | R | SP (login only) | core | 139 |
-| `children` | exploreChildren_ (Research.gs:348) | R | SP catalog, INV orders | research | 146 |
+| `children` | exploreChildren_ (Research.gs:348) | R | SP catalog, INV orders | research · **SHADOW** (3) | 146 |
 | `ads:profiles` | adsProfilesBoth_ (AdsApi.gs:79) | R | ADS profiles, CACHE | ads | 156 |
 | `ads:ppcCreate` | ppcCreate_ (AdsApi.gs:503) | R | ADS report (ask) | ads | 159 |
 | `ads:ppcRange` | ppcCreateRange_ (AdsApi.gs:533) | R | ADS report (ask) | ads | 160 |
@@ -109,8 +109,8 @@ Batch 7c (7 Dec): `listing:review` (GET + POST form), `ai:ask`, the SQP and Mark
 | `traffic:fetch` | trafficFetch_ (WeeklyPpc.gs:345) | R | SP report (download) | ads | 270 |
 | `sales30:chunk` | sales30Chunk_ (Research.gs:299) | R | INV orders | listing · **SHADOW** (7c) | 272 |
 | `sales30` | sales30All_ (Research.gs:274) | R | INV orders (whole scan) | listing · **SHADOW** (7c) | 273 |
-| `research` | researchProducts_ (Research.gs:383) | R | SP catalog search | research | 278 |
-| `dd` | ddProxy_ (Research.gs:12) | R | DD | research | 283 |
+| `research` | researchProducts_ (Research.gs:383) | R | SP catalog search | research · **SHADOW** (3) | 278 |
+| `dd` | ddProxy_ (Research.gs:12) | R | DD | research · **SHADOW** (3) | 283 |
 | `ba:check` | baCheck_ (BrandAnalytics.gs:13) | R | SP report (asks one to test access) | sales | 287 |
 | `ba:create` | baCreate_ (BrandAnalytics.gs:98) | R | SP report (ask) | sales | 290 |
 | `ba:poll` | baPoll_ (BrandAnalytics.gs:118) | R | SP report (poll + download) | sales | 291 |
@@ -129,7 +129,7 @@ Batch 7c (7 Dec): `listing:review` (GET + POST form), `ai:ask`, the SQP and Mark
 | `lh:bsr` | lhBsr_ (ListingHealth.gs:171) | R | SP catalog (sales ranks) | listing · **SHADOW** (7b) | 317 |
 | `notify:approval` | notifyApproval_ (Notifications.gs:37) | SEND | MAIL | listing · **SHADOW** (7b) | 320 |
 | `lh:aplus` | lhAplus_ (ListingHealth.gs:239) | R | SP A+ Content | listing · **retire** (not ported, C2) | 321 |
-| `asin` (the default) | fetchCatalog_, fetchOffers_, fetchFees_ (Lookups.gs:26, 51, 72) | R | SP catalog, pricing, fees | research | 323–342 |
+| `asin` (the default) | fetchCatalog_, fetchOffers_, fetchFees_ (Lookups.gs:26, 51, 72) | R | SP catalog, pricing, fees | research · **SHADOW** (3) | 323–342 |
 | `POST lads:put` | liveAdsPut_ (SalesLive.gs:541) | W | SHEET `monthAds`, `adsDay` | sales | 392 |
 | `POST lads:drop` | liveAdsDrop_ (SalesLive.gs:576) | W | SHEET `monthAds`, `adsDay` | sales | 393 |
 | `POST limg:patch` | limgPatch_ (ListingImages.gs:311) | **AMZ** + W | SP listings PATCH, PROPS `LIMG_LOG` | listing | 394 |
@@ -285,7 +285,7 @@ Names the frontend asks for that **nothing writes yet**: `stD14`, `stD60`, `tgtD
 | `ai_calls` | `id` bigint identity PK, `at` timestamptz, `route` text, `model` text, `brand` text, `user_email` text, `in_tokens` int, `out_tokens` int, `cache_tokens` int, `usd` numeric, `ok` bool, `note` text | "AI log" tab, `AI_USAGE_<yyyyMM>`, `AI_PLAN_DAY` |
 | `ai_saved` | `key` text PK, `kind` text (`sales_insight`/`style`/`style_work`), `data` jsonb, `at` timestamptz | `SAI_KEEP`, `lmAiStyle`, `lmAiStyleWork` |
 | `live_snapshot` | `id` text PK (`snapshot`/`months`), `data` jsonb, `as_of` timestamptz | the live spreadsheet (store 4) |
-| `orders` | `order_id` text, `brand` text, `purchased_at` timestamptz, `day_pt` date, `sku` text, `asin` text, `units` int, `revenue` numeric, `status` text, `channel` text, `mcf` bool — PK (`brand`, `order_id`, `sku`) | INV orders (the Orders Data columns FriBooks.gs gives) |
+| `orders` | `order_id` text, `brand` text, `purchased_at` timestamptz, `day_pt` date, `sku` text, `asin` text, `units` int, `revenue` numeric, `status` text, `channel` text, `mcf` bool, `seq` bigint (the ERP's row order) — PK (`brand`, `seq`) since migration 0006 | INV orders (the Orders Data columns FriBooks.gs gives) |
 | `catalog` | `brand` text, `sku` text, `asin` text, `fnsku` text, `parent_asin` text, `title` text, `brand_name` text, `image_url` text, `color` text, `size` text, `sub_category` text, `listing_type` text, `parent_title` text, `updated_at` timestamptz — PK (`brand`, `sku`) | INV catalog |
 | Storage `listing-images` | public bucket (public read; only the backend writes) | the Drive folder |
 
@@ -385,7 +385,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | 0 | Server | droplet, secrets store, Supabase migrations for table 3d, scheduler, Storage bucket, mail account, monitoring, backups. Starts on day one, in parallel | M | Vishesh |
 | 1 | Core (**built 7 Dec**, Step B) | the door (keys, `writerOf_`, answers) and SP-API gateway with the `AMAZON_WRITES` switch (Vansh); Ads login, job runner + `job_cursor` + locks, Supabase client, settings (Vishesh); `cache_doc` + routes `cache`, `ping`, `cacheState`; the **cache mirror** job (copies Apps Script's `?cache=` into `cache_doc` every 15 min — no Amazon calls) | M | Vansh + Vishesh |
 | 2 | Orders + catalog data (**built 7 Dec**: hourly copy from the ERP's `core.fs_docs`, read-only; `bookOpen_` in `core/data/books.ts`; migration 0006; `sales30` parity on again. The first real copy runs on the droplet) | tables `orders`, `catalog`; first copy from the ERP's data; a `bookOpen_`-shaped reader so the ported readers need no change | M | Vansh |
-| 3 | Research reads | `asin`, `children`, `research`, `dd` | M | Vansh |
+| 3 | Research reads (**SHADOW 7 Dec**: all four; always Ridhi's keys, as Apps Script; `dd` parity only with `PARITY_DD=1`) | `asin`, `children`, `research`, `dd` | M | Vansh |
 | 4 | Inventory reads | `age:create`, `age:poll` | S | Vishesh |
 | 5 | Sales reads | `daily:recent`, `live:yoy`, `live:range`, `live:hist`, `live:months`, `ba:check`, `ba:create`, `ba:poll`, `sales:cat`, `sales:chunk` (10) | M | Vansh |
 | 6 | Ads reads | `ads:profiles`, `ads:ppcCreate/Range/Status/Fetch`, `daily:sales`, `imgs`, `parents`, `weekly:sales`, `weekly:keys`, `traffic:create/status/fetch`, `agNow:ask/get`, `adState:build` (16) | L | Vishesh |

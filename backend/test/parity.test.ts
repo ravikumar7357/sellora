@@ -107,3 +107,24 @@ test('parity, batch 7c: ai:ask costs money — only task=status runs unless PARI
   assert.match(aiRefusal('ai:ask', ['task=learn_style'], { PARITY_AI: '1' })!, /not compared until batch 12/);
   assert.equal(aiRefusal('lh:poll', [], {}), null);
 });
+
+test('parity, batch 3: every research route has 2 examples; dd calls DataDive only with PARITY_DD=1 (it may cost credits)', async () => {
+  const { EXAMPLES, BATCHES, PAID, PAID_SWITCH, runnable, ddRefusal, aiRefusal } = await import('../../tools/parity.ts');
+  const { routes } = await import('../src/modules/research/index.ts');
+  for (const r of routes) assert.equal(EXAMPLES[r.key]?.length, 2, r.key);
+  assert.deepEqual([...BATCHES['batch-3']!].sort(), routes.map(r => r.key).sort());
+  // the DataDive example is off unless PARITY_DD=1; the refused one (not /v1/) never reaches DataDive, so it always runs
+  assert.deepEqual(PAID['dd'], [0]);
+  assert.equal(PAID_SWITCH['dd']!.flag, 'PARITY_DD');
+  assert.deepEqual(runnable('dd', {}).map(x => x.words), [['dd=/v2/niches']]);
+  assert.deepEqual(runnable('dd', { PARITY_AI: '1' }).map(x => x.index), [1], 'PARITY_AI does not turn DataDive on');
+  assert.deepEqual(runnable('dd', { PARITY_DD: '1' }).map(x => x.index), [0, 1]);
+  assert.deepEqual(runnable('ai:ask', { PARITY_DD: '1' }).map(x => x.index), [0], 'PARITY_DD does not turn Claude on');
+  for (const ex of EXAMPLES['dd']!.filter((_, i) => !PAID['dd']!.includes(i))) assert.ok(!ex.some(w => w.startsWith('dd=/v1/')), ex.join('&'));
+  // by hand
+  assert.match(ddRefusal('dd', ['dd=/v1/niches'], {})!, /may cost DataDive credits\. Set PARITY_DD=1/);
+  assert.equal(ddRefusal('dd', ['dd=/v1/niches'], { PARITY_DD: '1' }), null);
+  assert.equal(ddRefusal('dd', ['dd=/v2/x'], {}), null);
+  assert.equal(ddRefusal('children', [], {}), null);
+  assert.equal(aiRefusal('dd', ['dd=/v1/niches'], {}), null);
+});

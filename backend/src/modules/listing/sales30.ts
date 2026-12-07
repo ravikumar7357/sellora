@@ -30,11 +30,15 @@ export function chanOk_(v: unknown): boolean {
   return ORDERS_CHANNELS.indexOf(s) >= 0;
 }
 
-const books = (d: ListingDeps) => openBooks({ orders: d.orders, catalog: d.catalog });
-const tz = (d: ListingDeps) => d.config.SCRIPT_TZ;
+/** What the scan reads: the orders (and the catalog bookOpen_ takes), the clock, the log, SCRIPT_TZ. The research module's
+ *  ?children= uses sales30ByAsin_ too (batch 3), with its own services. */
+export type Sales30Deps = Pick<ListingDeps, 'config' | 'orders' | 'catalog' | 'log' | 'now'>;
+
+const books = (d: Sales30Deps) => openBooks({ orders: d.orders, catalog: d.catalog });
+const tz = (d: Sales30Deps) => d.config.SCRIPT_TZ;
 
 /** sales30ByAsin_(wantSet): every ASIN that sold in the last 30 days, both books (or only the ASINs in wantSet). */
-export async function sales30ByAsin_(d: ListingDeps, wantSet: Record<string, unknown> | null): Promise<Record<string, { qty: number; amt: number }>> {
+export async function sales30ByAsin_(d: Sales30Deps, wantSet: Record<string, unknown> | null): Promise<Record<string, { qty: number; amt: number }>> {
   const all = !wantSet;
   const map: Record<string, { qty: number; amt: number }> = {};
   const todayStr = formatDate(new Date(d.now()), ORDERS_PT, 'yyyy-MM-dd');

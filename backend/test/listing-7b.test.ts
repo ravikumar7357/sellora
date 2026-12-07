@@ -321,9 +321,19 @@ const KNOWN: Record<string, { read: [string, string]; write: [string, string] }>
   // batch 7c: listing:review reads the catalog item (the Catalog API has no write; the nearest change is a listing PATCH)
   'getCatalogItem': { read: ['GET', `/catalog/2022-04-01/items/B0REVIEW01?marketplaceIds=${MP}&includedData=summaries,attributes,images,salesRanks`],
     write: ['PATCH', `/listings/2021-08-01/items/SELLERSP/SKU-1?marketplaceIds=${MP}`] },
+  // batch 3: the research reads (?asin=, ?children=, ?research=). Neither API can change anything; the nearest changes are a
+  // listing PUT (a new listing), a price PATCH, and a feed.
+  'searchCatalogItems': { read: ['GET', `/catalog/2022-04-01/items?marketplaceIds=${MP}&keywords=pillow%20cover&pageSize=20&includedData=summaries`],
+    write: ['PUT', `/listings/2021-08-01/items/SELLERSP/SKU-1?marketplaceIds=${MP}`] },
+  'getItemOffers': { read: ['GET', `/products/pricing/v0/items/B0X0000001/offers?MarketplaceId=${MP}&ItemCondition=New`],
+    write: ['PATCH', `/listings/2021-08-01/items/SELLERSP/SKU-1?marketplaceIds=${MP}`] },
+  'getMyFeesEstimateForASIN': { read: ['POST', '/products/fees/v0/items/B0X0000001/feesEstimate'],
+    write: ['POST', '/feeds/2021-06-30/feeds'] },
+  'getItemOffersBatch': { read: ['POST', '/batches/products/pricing/v0/itemOffers'],
+    write: ['POST', '/feeds/2021-06-30/documents'] },
 };
 
-test('known reads: exactly the report / A+ calls of batch 7b and the catalog item of batch 7c are listed', () => {
+test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c and the research reads of batch 3 are listed', () => {
   assert.deepEqual(SP_KNOWN_READS.map(r => r.name), Object.keys(KNOWN));
 });
 

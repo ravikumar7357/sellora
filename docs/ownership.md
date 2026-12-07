@@ -154,10 +154,10 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `POST lads:put` | POST | liveAdsPut_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
 | `POST lads:drop` | POST | liveAdsDrop_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
 | `POST ai:sales_insight` | POST | saiInsight_ | SalesAI.gs | sales/sales-insight.js | sales | Vansh | AS |  |
-| `children` | GET | exploreChildren_ | Research.gs | inventory/inventory-age.js, listing/bsr-audit.js, listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/image-manager.js, listing/kw-win.js, listing/launch.js, listing/listing-health-data.js, listing/parent-check.js, listing/season-planner.js, research/by-amazon-link.js, sales/forecast.js, sales/sales-alerts.js | research | Vansh | AS |  |
-| `research` | GET | researchProducts_ | Research.gs | core/admin-access.js, core/nav.js, research/product-research.js | research | Vansh | AS |  |
-| `dd` | GET | ddProxy_ | Research.gs | research/keywords.js | research | Vansh | AS |  |
-| `asin` | GET | fetchCatalog_, fetchOffers_, fetchFees_ | Lookups.gs | core/backend.js | research | Vansh | AS |  |
+| `children` | GET | exploreChildren_ | Research.gs | inventory/inventory-age.js, listing/bsr-audit.js, listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/image-manager.js, listing/kw-win.js, listing/launch.js, listing/listing-health-data.js, listing/parent-check.js, listing/season-planner.js, research/by-amazon-link.js, sales/forecast.js, sales/sales-alerts.js | research | Vansh | SHADOW | batch 3; reads orders through bookOpen_ |
+| `research` | GET | researchProducts_ | Research.gs | core/admin-access.js, core/nav.js, research/product-research.js | research | Vansh | SHADOW | batch 3 |
+| `dd` | GET | ddProxy_ | Research.gs | research/keywords.js | research | Vansh | SHADOW | batch 3; parity calls DataDive only with PARITY_DD=1 |
+| `asin` | GET | fetchCatalog_, fetchOffers_, fetchFees_ | Lookups.gs | core/backend.js | research | Vansh | SHADOW | batch 3 |
 | `ads:profiles` | GET | adsProfilesBoth_ | AdsApi.gs | — | ads | Vishesh | AS | no caller in Sellora; R-one Backend/ has a port |
 | `ads:ppcCreate` | GET | ppcCreate_ | AdsApi.gs | listing/launch.js | ads | Vishesh | AS |  |
 | `ads:ppcRange` | GET | ppcCreateRange_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js | ads | Vishesh | AS |  |
@@ -226,7 +226,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | ListingImages.gs | Image Manager: image stack read/patch, Drive uploads | Pricing-API/ListingImages.gs | Sellora | listing | Vansh | AS | Drive folder LIMG_FOLDER_ID (:388) |
 | ListingMatch.gs | Amazon's own listing data → LM cache sheet | Pricing-API/ListingMatch.gs | Sellora | listing | Vansh | AS | lmTick 10 (5) min; LM_CACHE_ID |
 | ListingOptimiser.gs | Listing Optimiser audit, keywords, SQP, suggestions | Pricing-API/ListingOptimiser.gs | Sellora | listing | Vansh | AS | reads srchTerm/adGroup caches |
-| Lookups.gs | ?asin= lookup: catalogue, offers, fees | Pricing-API/Lookups.gs | Sellora | research | Vansh | AS | |
+| Lookups.gs | ?asin= lookup: catalogue, offers, fees | Pricing-API/Lookups.gs | Sellora | research | Vansh | SHADOW | batch 3 |
 | MailPo.gs | Greige purchase orders mailed as PDF | Pricing-API/MailPo.gs | ERP | Replenishment | ERP (not Sellora) | AS | |
 | MarketBasket.gs | Bought Together (Market Basket Analysis) | Pricing-API/MarketBasket.gs | Sellora | listing | Vansh | AS | listing/bought-together.js |
 | Mcf.gs | MCF: ship a Shopify order from FBA | Pricing-API/Mcf.gs | ERP | Shopify/MCF | ERP (not Sellora) | AS | |
@@ -235,7 +235,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | Notifications.gs | Job-failure mail, approval mails, stock-column checks | Pricing-API/Notifications.gs | shared | core/runner + listing | Vishesh (jobAlert_ :14) + Vansh (notifyApproval_ :37, used by listing/launch.js) | AS | stockColsTest/Poll are editor checks |
 | OrderAudits.gs | Editor audits of Orders data and nightly caches | Pricing-API/OrderAudits.gs | Sellora (editor-only) | sales data | Vansh | AS | also holds mcfCheck/shopifyCheck (ERP) and accCheck (nightly scratch) |
 | ReplSnap.gs | Replenish snapshot built from FabriCrush Inventory | Pricing-API/ReplSnap.gs | ERP | Replenishment | ERP (not Sellora) | AS | writes repl*/ Firestore |
-| Research.gs | DataDive proxy, pictures/parents, variation explorer, product research | Pricing-API/Research.gs | Sellora | research | Vansh | AS | |
+| Research.gs | DataDive proxy, pictures/parents, variation explorer, product research | Pricing-API/Research.gs | Sellora | research | Vansh | AS | batch 3: `dd`, `children`, `research` SHADOW (and `sales30*` in 7c); `?imgs=` / `?parents=` still AS |
 | Returns.gs | FBA customer returns into cache "returns" | Pricing-API/Returns.gs | Sellora | sales | Vansh | AS | header says NOT DEPLOYED YET |
 | SalesAI.gs | "This week in plain English" Claude summary | Pricing-API/SalesAI.gs | Sellora | sales | Vansh | AS | |
 | SalesAnalysis.gs | Sales Analysis from Orders workbooks in chunks | Pricing-API/SalesAnalysis.gs | Sellora | sales | Vansh | AS | |
