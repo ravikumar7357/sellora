@@ -89,3 +89,5 @@ The same checks run on GitHub for every push (`.github/workflows/ci.yml`).
    getting changes; Sellora's files leave Pricing-API (Ravi).
 
 Read [docs/migration-plan.md](docs/migration-plan.md) before moving a route.
+[docs/port-map.md](docs/port-map.md) maps every route, timer, data store and key of today's Apps Script backend to
+Node.js + Supabase, with the order to convert them.
