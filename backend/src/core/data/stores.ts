@@ -1,0 +1,62 @@
+/* THE DATA PROVIDER — every store the backend uses, built for the provider chosen in .env (DATA_PROVIDER; docs/providers.md).
+ * core/services.ts calls this once; nothing else chooses. The modules only ever see the store interfaces.
+ *
+ *   supabase (default)   Sellora's Supabase project, schema "sellora". Without SUPABASE_URL + SUPABASE_SERVICE_KEY the
+ *                        stores that need it are null (the parts using them say which names are missing) — as before
+ *                        providers existed; the job log and the change signals then stay in memory.
+ *   memory               everything in this process's memory, empty at start, gone at a restart: a PC with no keys, tests.
+ *
+ * A NEW PROVIDER: write each store's class for it (the interfaces below), add a branch here, add it to the provider list
+ * of test/stores.contract.test.ts — it must pass the same tests as memory and Supabase. */
+import type { Config } from '../config/env.ts';
+import type { Db } from '../db/supabase.ts';
+import { MemoryCacheDocStore, SupabaseCacheDocStore, type CacheDocStore } from '../gas/cache-doc.ts';
+import { MemoryPropertyStore, SupabasePropertyStore, type PropertyStore } from '../gas/properties.ts';
+import { MemoryLeaseStore, SupabaseLeaseStore, type LeaseStore } from '../gas/lock.ts';
+import { MemoryFileStore, SupabaseFileStore, type FileStore } from '../gas/drive.ts';
+import { MemoryListingChanges, SupabaseListingChanges, type ListingChangesStore } from '../db/listing-changes.ts';
+import { MemoryJobRunLog, SupabaseJobRunLog, type JobRunLog } from '../jobs/runner.ts';
+import { MemoryChangeStore, SupabaseChangeStore, type ChangeStore } from '../live/changes.ts';
+import { MemoryCatalogStore, SupabaseCatalogStore, type CatalogStore } from '../db/catalog.ts';
+import { MemoryPermsStore, SupabasePermsStore, type PermsStore } from '../db/perms.ts';
+
+/** Every table the backend uses, as a store. null = not available (its settings are missing). */
+export interface DataStores {
+  cacheDocs: CacheDocStore | null;     // sellora.cache_doc
+  props: PropertyStore | null;         // sellora.job_cursor (stored values)
+  leases: LeaseStore | null;           // sellora.job_cursor (lease rows)
+  files: FileStore | null;             // Storage bucket STORAGE_BUCKET
+  listingChanges: ListingChangesStore | null; // sellora.listing_changes
+  jobLog: JobRunLog;                   // sellora.job_runs (memory when no database)
+  changes: ChangeStore;                // sellora.live_changes (memory when no database)
+  catalog: CatalogStore | null;        // sellora.catalog (read-only)
+  perms: PermsStore | null;            // sellora.perms (Supabase sign-in)
+}
+
+export function memoryStores(): DataStores {
+  return {
+    cacheDocs: new MemoryCacheDocStore(), props: new MemoryPropertyStore(), leases: new MemoryLeaseStore(),
+    files: new MemoryFileStore(), listingChanges: new MemoryListingChanges(), jobLog: new MemoryJobRunLog(),
+    changes: new MemoryChangeStore(), catalog: new MemoryCatalogStore(), perms: new MemoryPermsStore(),
+  };
+}
+
+export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'>): DataStores {
+  if (!db) {
+    return {
+      cacheDocs: null, props: null, leases: null, files: null, listingChanges: null,
+      jobLog: new MemoryJobRunLog(), changes: new MemoryChangeStore(), catalog: null, perms: null,
+    };
+  }
+  return {
+    cacheDocs: new SupabaseCacheDocStore(db), props: new SupabasePropertyStore(db), leases: new SupabaseLeaseStore(db),
+    files: new SupabaseFileStore(db, cfg.STORAGE_BUCKET), listingChanges: new SupabaseListingChanges(db),
+    jobLog: new SupabaseJobRunLog(db), changes: new SupabaseChangeStore(db), catalog: new SupabaseCatalogStore(db),
+    perms: new SupabasePermsStore(db),
+  };
+}
+
+/** The stores for DATA_PROVIDER. `db` is the Supabase client (or null), used only by the supabase provider. */
+export function createStores(cfg: Pick<Config, 'DATA_PROVIDER' | 'STORAGE_BUCKET'>, db: Db | null): DataStores {
+  return cfg.DATA_PROVIDER === 'memory' ? memoryStores() : supabaseStores(db, cfg);
+}

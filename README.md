@@ -92,3 +92,4 @@ Read [docs/migration-plan.md](docs/migration-plan.md) before moving a route.
 [docs/port-map.md](docs/port-map.md) maps every route, timer, data store and key of today's Apps Script backend to
 Node.js + Supabase, with the order to convert them.
 [docs/live-updates.md](docs/live-updates.md): how the page stays fresh with no refresh button (/events, /changes, /version).
+[docs/providers.md](docs/providers.md): the database and the sign-in are chosen in `.env` (DATA_PROVIDER, AUTH_PROVIDER).

@@ -1,0 +1,189 @@
+/* ONE SET OF STORE TESTS FOR EVERY DATA PROVIDER (docs/providers.md). Each provider in PROVIDERS runs the same tests; a new
+ * provider adds one entry here (how to make its stores, how to put catalog / perms rows in, how to see job runs) and must
+ * pass them all. Stand-ins only: "supabase" is the real Supabase client against test/supabase-standin.ts. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { memoryStores, supabaseStores, type DataStores } from '../src/core/data/stores.ts';
+import { MemoryCatalogStore, type CatalogRow } from '../src/core/db/catalog.ts';
+import { MemoryPermsStore } from '../src/core/db/perms.ts';
+import { MemoryJobRunLog } from '../src/core/jobs/runner.ts';
+import { newBlob } from '../src/core/gas/utilities.ts';
+import { supabaseStandIn } from './supabase-standin.ts';
+
+interface UnderTest {
+  stores: DataStores;
+  seedCatalog(rows: CatalogRow[]): void;
+  seedPerms(emails: string[]): void;
+  jobRuns(): { job: string; status: string; rows?: unknown; error?: unknown }[];
+}
+
+const PROVIDERS: { name: string; make(): UnderTest }[] = [
+  {
+    name: 'memory',
+    make() {
+      const stores = memoryStores();
+      return {
+        stores,
+        seedCatalog: rows => { (stores.catalog as MemoryCatalogStore).rows.push(...rows); },
+        seedPerms: emails => { for (const e of emails) (stores.perms as MemoryPermsStore).emails.add(e.toLowerCase()); },
+        jobRuns: () => [...(stores.jobLog as MemoryJobRunLog).runs.values()].map(r => ({ job: r.job, status: r.status, rows: r.rows, error: r.error })),
+      };
+    },
+  },
+  {
+    name: 'supabase',
+    make() {
+      const sb = supabaseStandIn();
+      return {
+        stores: supabaseStores(sb.db, { STORAGE_BUCKET: 'listing-images' }),
+        seedCatalog: rows => { (sb.tables.catalog ??= []).push(...rows.map(r => ({ ...r }))); },
+        seedPerms: emails => { (sb.tables.perms ??= []).push(...emails.map(email => ({ email: email.toLowerCase() }))); },
+        jobRuns: () => (sb.tables.job_runs ?? []).map(r => ({ job: String(r.job), status: String(r.status), rows: r.rows ?? undefined, error: r.error ?? undefined })),
+      };
+    },
+  },
+];
+
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+for (const p of PROVIDERS) {
+  test(`[${p.name}] cache_doc: write, read (key order kept), stamp, list, one store per name, replace`, async () => {
+    const { cacheDocs } = p.make().stores;
+    const c = cacheDocs!;
+    assert.equal(await c.read('main', 'daily'), null);
+    assert.equal(await c.stamp('main', 'daily'), null);
+    assert.equal(await c.write('main', 'daily', { z: 1, a: [1, 2], m: { y: null, b: 'x' } }, { at: new Date('2026-12-07T10:00:00Z'), job: 'nightly' }), 1);
+    assert.equal(JSON.stringify(await c.read('main', 'daily')), '{"z":1,"a":[1,2],"m":{"y":null,"b":"x"}}');
+    const s1 = await c.stamp('main', 'daily');
+    assert.equal(s1!.written_at.slice(0, 19), '2026-12-07T10:00:00');
+    assert.equal(s1!.size_bytes, Buffer.byteLength('{"z":1,"a":[1,2],"m":{"y":null,"b":"x"}}'));
+    assert.equal(await c.read('ads', 'daily'), null, 'the name is in the main store, not ads');
+    assert.equal(await c.write('ads', 'adEntities', 'x'.repeat(50_000)), 2, 'cells of 40,000 characters, as the sheet');
+    await c.write('main', 'daily', { z: 2 }, { at: new Date('2026-12-07T11:00:00Z') });
+    assert.deepEqual(await c.read('main', 'daily'), { z: 2 });
+    assert.notDeepEqual(await c.stamp('main', 'daily'), s1);
+    const all = await c.list();
+    assert.deepEqual(all.map(d => [d.store, d.name]).sort(), [['ads', 'adEntities'], ['main', 'daily']]);
+    assert.deepEqual((await c.list('ads')).map(d => d.name), ['adEntities']);
+    assert.equal((await c.list('main'))[0]!.job, null);
+    await assert.rejects(c.write('main', 'nothing', undefined), /nothing to write/);
+  });
+
+  test(`[${p.name}] job_cursor (stored values): missing → null, set, replace, delete; lease names refused`, async () => {
+    const props = p.make().stores.props!;
+    assert.equal(await props.getProperty('NIGHTLY_STATE'), null);
+    await props.setProperty('NIGHTLY_STATE', '{"phase":"daily"}');
+    assert.equal(await props.getProperty('NIGHTLY_STATE'), '{"phase":"daily"}');
+    await props.setProperty('NIGHTLY_STATE', 'plain text');
+    assert.equal(await props.getProperty('NIGHTLY_STATE'), 'plain text');
+    await props.setProperty('SP_SELLER_ID', 'A1');
+    await props.deleteProperty('NIGHTLY_STATE');
+    assert.equal(await props.getProperty('NIGHTLY_STATE'), null);
+    assert.equal(await props.getProperty('SP_SELLER_ID'), 'A1');
+    await assert.rejects(props.setProperty('lease:x', '1'), /cannot be a property name/);
+  });
+
+  test(`[${p.name}] leases: one holder at a time, freed by release (only by its holder) or when it runs out`, async () => {
+    const { leases, props } = p.make().stores;
+    const l = leases!;
+    const a = await l.tryLock('job:nightly', 60_000);
+    assert.ok(a);
+    assert.equal(await l.tryLock('job:nightly', 60_000), null);
+    assert.ok(await l.tryLock('job:other', 60_000), 'another name is free');
+    await l.release(a!);
+    const b = await l.tryLock('job:nightly', 60_000);
+    assert.ok(b, 'free again after release');
+    const short = await l.tryLock('job:short', 30);
+    assert.ok(short);
+    await wait(60);
+    const taken = await l.tryLock('job:short', 60_000);
+    assert.ok(taken, 'ran out: another can take it');
+    await l.release(short!);
+    assert.equal(await l.tryLock('job:short', 60_000), null, 'the old holder\'s release leaves the new holder alone');
+    assert.equal(await props!.getProperty('SP_SELLER_ID'), null, 'leases are not stored values');
+  });
+
+  test(`[${p.name}] files: a stored picture answers id, name, url, type, size; the same name twice is two files`, async () => {
+    const files = p.make().stores.files!;
+    const blob = newBlob(Buffer.from('PNGDATA'), 'image/png', 'main photo.png');
+    const a = await files.createFile(blob, 'SP');
+    const b = await files.createFile(blob, 'SP');
+    assert.equal(a.name, 'main photo.png');
+    assert.equal(a.contentType, 'image/png');
+    assert.equal(a.size, 7);
+    assert.match(a.id, /^SP\/[0-9a-f-]{36}\/main_photo\.png$/);
+    assert.ok(a.url.endsWith(a.id), a.url);
+    assert.notEqual(a.id, b.id);
+  });
+
+  test(`[${p.name}] listing_changes: each log apart, newest first, the old row exactly`, async () => {
+    const lc = p.make().stores.listingChanges!;
+    await lc.append({ log: 'LIMG_LOG', kind: 'image', row: { at: 1, sku: 'A' }, brand: 'SP', sku: 'A' });
+    await lc.append({ log: 'LFIX_LOG', kind: 'attr', row: { at: 2, paths: ['/x'] } });
+    await lc.append({ log: 'LIMG_LOG', kind: 'image', row: { at: 3, sku: 'B' }, brand: 'CPC' });
+    await lc.append({ log: 'LFEED_SENT', kind: 'feed', row: ['2026-12-07', 'SP', 'F1'] });
+    assert.deepEqual(await lc.recent('LIMG_LOG', 10), [{ at: 3, sku: 'B' }, { at: 1, sku: 'A' }]);
+    assert.deepEqual(await lc.recent('LIMG_LOG', 1), [{ at: 3, sku: 'B' }]);
+    assert.deepEqual(await lc.recent('LFEED_SENT', 10), [['2026-12-07', 'SP', 'F1']]);
+    assert.deepEqual(await lc.recent('LFIX_LOG', 0), []);
+  });
+
+  test(`[${p.name}] job_runs: a run is started, then finished with its status, rows and error`, async () => {
+    const u = p.make();
+    const log = u.stores.jobLog;
+    const id1 = await log.start('nightly', new Date('2026-12-07T01:00:00Z'));
+    const id2 = await log.start('cacheMirror', new Date('2026-12-07T01:00:01Z'));
+    assert.notEqual(id1, id2);
+    await log.finish(id1, { status: 'ok', finishedAt: new Date('2026-12-07T01:05:00Z'), rows: 12 });
+    await log.finish(id2, { status: 'failed', finishedAt: new Date('2026-12-07T01:00:02Z'), error: 'Amazon away' });
+    assert.deepEqual(u.jobRuns(), [
+      { job: 'nightly', status: 'ok', rows: 12, error: undefined },
+      { job: 'cacheMirror', status: 'failed', rows: undefined, error: 'Amazon away' },
+    ]);
+  });
+
+  test(`[${p.name}] live_changes: stored with an id, read since a time (oldest first, a limit), old ones trimmed`, async () => {
+    const ch = p.make().stores.changes;
+    const a = await ch.append({ topic: 'cache:daily', brand: null, at: '2026-12-01T10:00:00.000Z' });
+    await ch.append({ topic: 'job:nightly', brand: 'SP', at: '2026-12-07T10:00:00.000Z' });
+    await ch.append({ topic: 'cache:lmAplus_CPC', brand: 'CPC', at: '2026-12-07T10:00:01.000Z' });
+    assert.ok(a.id);
+    assert.deepEqual((await ch.since(new Date('2026-12-07T10:00:00Z'), 10)).map(c => [c.topic, c.brand, c.at]), [
+      ['job:nightly', 'SP', '2026-12-07T10:00:00.000Z'], ['cache:lmAplus_CPC', 'CPC', '2026-12-07T10:00:01.000Z'],
+    ]);
+    assert.equal((await ch.since(new Date('2026-11-01T00:00:00Z'), 2)).length, 2);
+    await ch.trim(new Date('2026-12-02T00:00:00Z'));
+    assert.deepEqual((await ch.since(new Date('2026-11-01T00:00:00Z'), 10)).map(c => c.topic), ['job:nightly', 'cache:lmAplus_CPC']);
+  });
+
+  test(`[${p.name}] catalog (read-only): parents per brand; SKUs with an ASIN, by SKU, up to a limit; empty at first`, async () => {
+    const u = p.make();
+    const cat = u.stores.catalog!;
+    assert.deepEqual(await cat.skuParents('SP'), []);
+    u.seedCatalog([
+      { brand: 'SP', sku: 'B-2', asin: 'B0B0000002', parent_asin: 'B0PARENT01' },
+      { brand: 'SP', sku: 'A-1', asin: 'B0A0000001', parent_asin: null },
+      { brand: 'SP', sku: 'C-3', asin: null, parent_asin: 'B0PARENT01' },
+      { brand: 'CPC', sku: 'Z-9', asin: 'B0Z0000009', parent_asin: 'B0PARENTZZ' },
+    ]);
+    assert.deepEqual((await cat.skuParents('SP')).map(r => [r.sku, r.parent_asin]).sort(), [['A-1', null], ['B-2', 'B0PARENT01'], ['C-3', 'B0PARENT01']]);
+    assert.deepEqual(await cat.skuAsins('SP', 50), [{ sku: 'A-1', asin: 'B0A0000001' }, { sku: 'B-2', asin: 'B0B0000002' }]);
+    assert.deepEqual(await cat.skuAsins('SP', 1), [{ sku: 'A-1', asin: 'B0A0000001' }]);
+    assert.deepEqual(await cat.skuAsins('CPC', 50), [{ sku: 'Z-9', asin: 'B0Z0000009' }]);
+  });
+
+  test(`[${p.name}] perms: a row means "may save", any case; no row → no rights`, async () => {
+    const u = p.make();
+    assert.equal(await u.stores.perms!.hasRights('pat@example.com'), false);
+    u.seedPerms(['Pat@Example.com']);
+    assert.equal(await u.stores.perms!.hasRights('pat@example.com'), true);
+    assert.equal(await u.stores.perms!.hasRights(' PAT@EXAMPLE.COM '), true);
+    assert.equal(await u.stores.perms!.hasRights('sam@example.com'), false);
+  });
+}
+
+test('supabase provider without its settings: the stores that need the database are null (as before providers), the job log and signals stay in memory', () => {
+  const s = supabaseStores(null, { STORAGE_BUCKET: 'listing-images' });
+  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms']);
+  assert.ok(s.jobLog instanceof MemoryJobRunLog);
+});

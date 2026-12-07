@@ -4,7 +4,8 @@
  *   Code.gs setBrand_(p.brand) set a global ACTIVE_PREFIX; here every function is given its brand (brandOf(p.brand)).
  *   prop_('<B>_SELLER_ID')   the .env setting first (port-map 3c), then the value kept in job_cursor when it was found.
  *   skuAsinMap_()           (SkuPictures.gs) read the ERP's Catalog workbooks for ANY ASIN to ask the Fees API with. Here:
- *                            the first ASIN in sellora.catalog (batch 2 fills it) — SP's rows first, as skuAsinMap_. */
+ *                            the first ASIN in sellora.catalog (batch 2 fills it) — SP's rows first, as skuAsinMap_.
+ *   The catalog is read through the CatalogStore (core/db/catalog.ts): modules never talk to the database directly. */
 import type { Services } from '../../core/services.ts';
 import type { SpApi } from '../../core/amazon/client.ts';
 import type { PropertyStore } from '../../core/gas/properties.ts';
@@ -12,7 +13,7 @@ import type { ScriptCache } from '../../core/gas/script-cache.ts';
 import type { ListingChangesStore } from '../../core/db/listing-changes.ts';
 import type { FetchLike } from '../../core/gas/url-fetch.ts';
 import type { Config } from '../../core/config/env.ts';
-import type { Db } from '../../core/db/supabase.ts';
+import type { CatalogStore } from '../../core/db/catalog.ts';
 import { need } from '../../core/services.ts';
 import { brandOf, type Brand } from '../../core/amazon/types.ts';
 
@@ -27,7 +28,8 @@ export interface ListingDeps {
   sp: SpApi;
   props: PropertyStore | null;
   cache: ScriptCache;
-  db: Db | null;
+  /** sellora.catalog (read-only); null when the data provider has none (no database settings). */
+  catalog: CatalogStore | null;
   fetch: FetchLike;
   sleep: (ms: number) => Promise<void>;
   /** sellora.listing_changes; the routes that need it call changes() (a clear error naming the missing settings). */
@@ -38,7 +40,7 @@ export interface ListingDeps {
 
 export function listingDeps(s: Services, log?: { info(o: object, msg: string): void }): ListingDeps {
   return {
-    config: s.config, sp: s.sp, props: s.props, cache: s.scriptCache, db: s.db, fetch: s.fetch, sleep: s.sleep,
+    config: s.config, sp: s.sp, props: s.props, cache: s.scriptCache, catalog: s.catalog, fetch: s.fetch, sleep: s.sleep,
     changes: () => need(s, s.listingChanges, 'The listing change log'),
     log: log ?? { info: () => undefined },
     now: Date.now,
@@ -81,13 +83,12 @@ export function limgErr_(r: SpAnswer, what: string): J {
 }
 
 /** skuAsinMap_()'s first ASIN — any ASIN will do: the fees answer names the seller who asks. '' when there is none. */
-async function firstCatalogAsin(db: Db | null): Promise<string> {
-  if (!db) return '';
-  for (const brand of ['SP', 'CPC']) {
+async function firstCatalogAsin(catalog: CatalogStore | null): Promise<string> {
+  if (!catalog) return '';
+  for (const brand of ['SP', 'CPC'] as const) {
     try {
-      const { data, error } = await db.from('catalog').select('sku,asin').eq('brand', brand).not('asin', 'is', null).order('sku').limit(50);
-      if (error) continue;
-      for (const r of (data ?? []) as { sku: string; asin: string }[]) {
+      const rows = await catalog.skuAsins(brand, 50);
+      for (const r of rows) {
         const asin = String(r.asin || '').trim().toUpperCase();
         if (String(r.sku || '').trim() && /^[A-Z0-9]{10}$/.test(asin)) return asin;
       }
@@ -101,11 +102,9 @@ async function firstCatalogAsin(db: Db | null): Promise<string> {
  *  blank"), as Apps Script does without Sheets access. */
 export async function catalogParents_(d: ListingDeps, brand: Brand): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
-  if (!d.db) return out;
+  if (!d.catalog) return out;
   try {
-    const { data, error } = await d.db.from('catalog').select('sku,parent_asin').eq('brand', brand);
-    if (error) throw new Error(error.message);
-    for (const row of (data ?? []) as { sku: unknown; parent_asin: unknown }[]) {
+    for (const row of await d.catalog.skuParents(brand) as { sku: unknown; parent_asin: unknown }[]) {
       const sku = String(row.sku || '').trim();
       if (sku) out[sku] = (row.parent_asin || '') as string;
     }
@@ -126,7 +125,7 @@ export async function limgSeller_(d: ListingDeps, brand: Brand, asinHint: string
     || (d.props ? String((await d.props.getProperty(key)) ?? '').trim() : '');
   if (have) return have;
   let asin = asinHint;
-  if (!asin) asin = await firstCatalogAsin(d.db);
+  if (!asin) asin = await firstCatalogAsin(d.catalog);
   if (!asin) throw new Error('No ASIN to ask Amazon for the seller id with. Set Script Property ' + key + '.');
   const r = await limgSp_(d, brand, '/products/fees/v0/items/' + asin + '/feesEstimate', 'post', {
     FeesEstimateRequest: {

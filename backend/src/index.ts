@@ -1,6 +1,6 @@
 /* Start the backend: read the settings (a bad one stops the start, naming it — never its value), say which parts are
  * skipped for missing settings (names only), listen, and — ONLY when TIMERS = 1 — start the scheduled jobs. Stop cleanly. */
-import { loadConfig, describeConfig, switches, ConfigError } from './core/config/env.ts';
+import { loadConfig, describeConfig, providers, switches, ConfigError } from './core/config/env.ts';
 import { createServices } from './core/services.ts';
 import { buildServer } from './server.ts';
 import { createLogger } from './core/lib/logger.ts';
@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   const jobLogger = createLogger(config.LOG_LEVEL);
   const services = createServices(config, { logger: jobLogger });
   const app = await buildServer(config, { services });
-  app.log.info({ settings: describeConfig(config), switches: switches(config) }, 'settings read (names only)');
+  app.log.info({ settings: describeConfig(config), switches: switches(config), providers: providers(config) }, 'settings read (names only)');
   if (!config.API_KEY) app.log.warn('API_KEY is not set: every GET will answer "API_KEY is not set on the backend." (as Code.gs does)');
   for (const [part, names] of Object.entries(services.missing)) app.log.warn({ part, notSet: names }, 'skipped until these are set');
 

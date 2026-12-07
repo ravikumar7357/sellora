@@ -26,6 +26,10 @@ export const ENV_SCHEMA = z.object({
   REQUIRE_SIGNIN: flag('0'),    // 1 = a POST without a valid signed-in person is refused (Script Property REQUIRE_SIGNIN)
   DEBUG_ROUTES: flag('0'),      // 1 = diagnostic GET routes allowed (Script Property DEBUG_ROUTES)
 
+  /* PROVIDERS (docs/providers.md): where the data lives and who checks a sign-in. Chosen here only; the modules never know. */
+  DATA_PROVIDER: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['supabase', 'memory']).default('supabase')),
+  AUTH_PROVIDER: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['firebase', 'supabase', 'none']).default('firebase')),
+
   /* who is writing (writerOf_) */
   FIREBASE_WEB_KEY: opt(),      // the apps' public web key — lets Google say whose ID token it is
   FIREBASE_PROJECT_ID: z.string().default('price-research-48ff3'),
@@ -89,8 +93,9 @@ export const SECRET_NAMES = [
 /** What each part of the backend needs. A part whose names are missing is SKIPPED (and says which names), never fatal. */
 export const NEEDS: Record<string, (cfg: Config) => (keyof Config)[]> = {
   'the door (every GET)': () => ['API_KEY'],
-  'who is writing (POST sign-in check)': () => ['FIREBASE_WEB_KEY'],
-  'the database (cache, state, job log)': () => ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'],
+  'who is writing (POST sign-in check)': cfg => (cfg.AUTH_PROVIDER === 'firebase' ? ['FIREBASE_WEB_KEY']
+    : cfg.AUTH_PROVIDER === 'supabase' ? ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] : []),
+  'the database (cache, state, job log)': cfg => (cfg.DATA_PROVIDER === 'supabase' ? ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] : []),
   'Amazon SP-API, Ridhi (SP)': () => ['SP_CLIENT_ID', 'SP_CLIENT_SECRET', 'SP_REFRESH_TOKEN'],
   'Amazon SP-API, CPC': () => ['CPC_CLIENT_ID', 'CPC_CLIENT_SECRET', 'CPC_REFRESH_TOKEN'],
   'Amazon Ads, Ridhi (SP)': () => ['SP_ADS_CLIENT_ID', 'SP_ADS_CLIENT_SECRET', 'SP_ADS_REFRESH_TOKEN'],
@@ -124,6 +129,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const given = Object.fromEntries(Object.entries(env).filter(([, v]) => typeof v === 'string' && v.trim() !== ''));
   const r = ENV_SCHEMA.safeParse(given);
   if (!r.success) throw new ConfigError(r.error.issues.map(i => `${i.path.join('.') || '(settings)'}: ${i.message}`));
+  if (r.data.DATA_PROVIDER === 'memory' && r.data.NODE_ENV === 'production')
+    throw new ConfigError(['DATA_PROVIDER: memory keeps nothing after a restart — for a PC or tests only, never with NODE_ENV=production']);
   return r.data;
 }
 
@@ -134,6 +141,9 @@ export function describeConfig(cfg: Config): Record<string, 'set' | 'not set'> {
   out.SUPABASE_URL = cfg.SUPABASE_URL ? 'set' : 'not set';
   return out;
 }
+
+/** Which providers are in use, for the start-up log and /health. */
+export const providers = (cfg: Config) => ({ DATA_PROVIDER: cfg.DATA_PROVIDER, AUTH_PROVIDER: cfg.AUTH_PROVIDER });
 
 /** The three switches, for the start-up log and /health. */
 export const switches = (cfg: Config) => ({ AMAZON_WRITES: cfg.AMAZON_WRITES, MAIL_OUT: cfg.MAIL_OUT, TIMERS: cfg.TIMERS });

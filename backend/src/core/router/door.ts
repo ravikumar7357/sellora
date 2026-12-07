@@ -9,6 +9,7 @@
  *      wrong → as Code.gs   4. writerOf(idToken): logged as Code.gs logs it ("POST <action> by <email>");
  *      REQUIRE_SIGNIN = 1 refuses a write with no signed-in person   5. idToken removed from the body   6. the route →
  *      handler, "Unknown POST action." or 501.
+ * AUTH_PROVIDER=none (a PC only, docs/providers.md): every POST is refused first, with SAVING_OFF; GETs are unchanged.
  * Like Code.gs every answer is HTTP 200 with ok:true/false — except 501 for a route not ported yet. A handler that throws
  * answers { ok:false, error } cut to 300 characters (GET) / 400 (POST), as Code.gs does.
  * A GET route marked `etag` (a cache read) answers with an ETag, and 304 Not Modified when the browser has that answer
@@ -18,6 +19,7 @@ import type { Config } from '../config/env.ts';
 import type { Writer } from '../auth/writer-of.ts';
 import { NOT_PORTED_BODY, errorBody, statusOf } from '../lib/errors.ts';
 import { isPrepared, prepared, sendWithEtag } from '../http/fast.ts';
+import { SAVING_OFF } from '../auth/who-is.ts';
 import { hideSecrets } from '../lib/logger.ts';
 import type { Registry } from './registry.ts';
 import type { Services } from '../services.ts';
@@ -71,6 +73,7 @@ export async function door(app: FastifyInstance, deps: DoorDeps): Promise<void> 
   };
 
   const onPost = async (req: FastifyRequest, reply: FastifyReply) => {
+    if (config.AUTH_PROVIDER === 'none') return reply.send({ ok: false, error: SAVING_OFF });
     const q = flatQuery(req.query);
     let parsed: unknown;
     try {

@@ -28,6 +28,17 @@ export default tseslint.config(
     },
   },
   {
+    /* Modules never talk to the database directly: they use the stores in core/ (docs/providers.md). The full check, with
+     * .from(<table>) / .rpc( / .storage, is backend/test/no-db-in-modules.test.ts. */
+    files: ['backend/src/modules/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [
+        { group: ['@supabase/*'], message: 'Modules never import the Supabase client: use a store in core/ (docs/providers.md).' },
+        { group: ['**/core/db/supabase', '**/core/db/supabase.ts'], message: 'Modules never use the database client: use a store in core/ (docs/providers.md).' },
+      ] }],
+    },
+  },
+  {
     files: ['frontend/scripts/**/*.js', 'frontend/tests/sellora-*-test.js'],
     languageOptions: { sourceType: 'commonjs', globals: { ...node, require: 'readonly', module: 'writable', __dirname: 'readonly', __filename: 'readonly' } },
   },
