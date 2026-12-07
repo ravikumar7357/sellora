@@ -11,6 +11,8 @@
  *                     (cacheWrite_'s return value), at least 1.
  *   read(name)        the object, or null when the name was never written (or its JSON does not parse — cacheRead_).
  *   trim()            cacheTrim_ / cacheTrimAll only shrank the sheet grid: nothing to do in a table.
+ *   stamp(name)       (new) when the name was last written and its size, without its data: a cheap check that lets a
+ *                     cache read answer from memory, or with 304 Not Modified (core/http/fast.ts).
  * The routing of ?cache=<name> to a store is Code.gs's own (storeOf below). */
 import type { Db } from '../db/supabase.ts';
 
@@ -34,9 +36,14 @@ export const cellsFor = (text: string) => Math.max(1, Math.ceil(text.length / CA
 
 export interface CacheWriteMeta { job?: string; at?: Date }
 
+/** Changes whenever the document is written. */
+export interface CacheStamp { written_at: string; size_bytes: number; rev?: number }
+
 export interface CacheDocStore {
   read(store: CacheStoreName, name: string): Promise<unknown>;
   write(store: CacheStoreName, name: string, obj: unknown, meta?: CacheWriteMeta): Promise<number>;
+  /** When it was last written (and its size), or null when never written — without reading the data. */
+  stamp(store: CacheStoreName, name: string): Promise<CacheStamp | null>;
   /** When each name was last written, for /health and the mirror. */
   list(store?: CacheStoreName): Promise<{ store: CacheStoreName; name: string; written_at: string; job: string | null; size_bytes: number }[]>;
 }
@@ -48,7 +55,8 @@ function serialise(obj: unknown): string {
 }
 
 export class MemoryCacheDocStore implements CacheDocStore {
-  readonly docs = new Map<string, { store: CacheStoreName; text: string; written_at: string; job: string | null }>();
+  readonly docs = new Map<string, { store: CacheStoreName; text: string; written_at: string; job: string | null; rev: number }>();
+  private rev = 0;
   async read(store: CacheStoreName, name: string): Promise<unknown> {
     const d = this.docs.get(name);
     if (!d || d.store !== store) return null;
@@ -56,8 +64,12 @@ export class MemoryCacheDocStore implements CacheDocStore {
   }
   async write(store: CacheStoreName, name: string, obj: unknown, meta: CacheWriteMeta = {}): Promise<number> {
     const text = serialise(obj);
-    this.docs.set(name, { store, text, written_at: (meta.at ?? new Date()).toISOString(), job: meta.job ?? null });
+    this.docs.set(name, { store, text, written_at: (meta.at ?? new Date()).toISOString(), job: meta.job ?? null, rev: ++this.rev });
     return cellsFor(text);
+  }
+  async stamp(store: CacheStoreName, name: string): Promise<CacheStamp | null> {
+    const d = this.docs.get(name);
+    return d && d.store === store ? { written_at: d.written_at, size_bytes: Buffer.byteLength(d.text), rev: d.rev } : null;
   }
   async list(store?: CacheStoreName) {
     return [...this.docs.entries()].filter(([, d]) => !store || d.store === store)
@@ -83,6 +95,13 @@ export class SupabaseCacheDocStore implements CacheDocStore {
     }, { onConflict: 'name' });
     if (error) throw new Error('cache_doc write: ' + error.message);
     return cellsFor(text);
+  }
+
+  async stamp(store: CacheStoreName, name: string): Promise<CacheStamp | null> {
+    const { data, error } = await this.db.from('cache_doc').select('written_at,size_bytes').eq('name', name).eq('store', store).maybeSingle();
+    if (error) throw new Error('cache_doc read: ' + error.message);
+    const r = data as { written_at: string; size_bytes: number | null } | null;
+    return r ? { written_at: String(r.written_at), size_bytes: Number(r.size_bytes ?? -1) } : null;
   }
 
   async list(store?: CacheStoreName) {

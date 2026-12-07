@@ -36,7 +36,7 @@ jobs:
 
       - name: Images build
         run: |
-          docker build -t sellora-backend:check backend
+          docker build -t sellora-backend:check --build-arg SELLORA_COMMIT=${{ github.sha }} --build-arg SELLORA_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" backend
           docker build -t sellora-frontend:check frontend
 
       - name: Deploy is off — no secrets yet

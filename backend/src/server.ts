@@ -1,4 +1,6 @@
 /* The HTTP server: GET /health, CORS for the Sellora pages, and the same door as Code.gs (core/router/door.ts).
+ * Live updates: GET /events, /changes, /version (core/live/routes.ts). Fast answers on every request: compression,
+ * ETag + 304 on cache reads, one timing line per request (core/http/fast.ts).
  * buildServer() makes it without listening and without starting any timer, so the tests drive it with app.inject().
  * Timers are started by index.ts only, and only when TIMERS = 1. */
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -11,19 +13,30 @@ import { door } from './core/router/door.ts';
 import { Registry } from './core/router/registry.ts';
 import { loggerOptions } from './core/lib/logger.ts';
 import { MODULES, allRoutes } from './modules/index.ts';
+import { fastAnswers } from './core/http/fast.ts';
+import { liveRoutes } from './core/live/routes.ts';
+import { VERSION, type BuildInfo } from './core/live/version.ts';
 
-export const VERSION = '0.2.0-stepB';
+export { VERSION };
 
 export interface ServerDeps {
   registry?: Registry;
   writerOf?: (idToken: unknown) => Promise<Writer>;
   dbConfigured?: boolean;
   services?: Services;
+  /** Tests: where log lines go (JSON lines), even when LOG_LEVEL is silent. */
+  logStream?: { write(line: string): void };
+  /** Tests: a quicker heartbeat on /events, a fixed /version. */
+  heartbeatMs?: number;
+  build?: () => BuildInfo;
 }
 
 export async function buildServer(config: Config, deps: ServerDeps = {}): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: config.LOG_LEVEL === 'silent' ? false : loggerOptions(config.LOG_LEVEL),
+    logger: deps.logStream ? { ...loggerOptions(config.LOG_LEVEL === 'silent' ? 'info' : config.LOG_LEVEL), stream: deps.logStream }
+      : config.LOG_LEVEL === 'silent' ? false : loggerOptions(config.LOG_LEVEL),
+    /* one timing line per request instead (core/http/fast.ts) */
+    disableRequestLogging: true,
     trustProxy: true,
     bodyLimit: 10 * 1024 * 1024,
   });
@@ -42,7 +55,7 @@ export async function buildServer(config: Config, deps: ServerDeps = {}): Promis
     if (origin && (origins.includes('*') || origins.includes(origin))) {
       reply.header('access-control-allow-origin', origins.includes('*') ? '*' : origin);
       reply.header('vary', 'Origin');
-      reply.header('access-control-expose-headers', 'x-sellora-route');
+      reply.header('access-control-expose-headers', 'x-sellora-route, etag');
     }
   });
   app.options('/*', async (req, reply) => {
@@ -65,6 +78,11 @@ export async function buildServer(config: Config, deps: ServerDeps = {}): Promis
     missing: services.missing,
   }));
 
+  fastAnswers(app);
+  await app.register(liveRoutes, {
+    config, hub: services.live, writerOf,
+    ...(deps.heartbeatMs ? { heartbeatMs: deps.heartbeatMs } : {}), ...(deps.build ? { build: deps.build } : {}),
+  });
   await app.register(door, { config, registry, writerOf, services });
   return app;
 }

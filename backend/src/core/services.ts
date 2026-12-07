@@ -19,6 +19,7 @@ import { SpApi } from './amazon/client.ts';
 import { AdsApi } from './ads/login.ts';
 import { JobRunner, MemoryJobRunLog, SupabaseJobRunLog, type JobRunLog } from './jobs/runner.ts';
 import { SupabaseListingChanges, type ListingChangesStore } from './db/listing-changes.ts';
+import { ChangeHub, MemoryChangeStore, SupabaseChangeStore, cacheDocsWithChanges, listingChangesWithChanges, propsWithChanges } from './live/changes.ts';
 
 export interface Services {
   config: Config;
@@ -39,6 +40,9 @@ export interface Services {
   jobLog: JobRunLog;
   runner: JobRunner;
   fetch: FetchLike;
+  /** Live updates: publishChange(topic, brand) — every cache_doc / job_cursor / listing_changes write and every job_runs
+   *  finish signals by itself (core/live/changes.ts); a job writing a table of its own calls live.tableWritten(). */
+  live: ChangeHub;
   /** Utilities.sleep. Tests pass one that does not wait. */
   sleep: (ms: number) => Promise<void>;
 }
@@ -62,23 +66,28 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
   const leases = o.leases !== undefined ? o.leases : db ? new SupabaseLeaseStore(db) : null;
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, Math.max(0, ms))));
   const jobLog = o.jobLog ?? (db ? new SupabaseJobRunLog(db) : new MemoryJobRunLog());
+  const live = o.live ?? new ChangeHub(db ? new SupabaseChangeStore(db) : new MemoryChangeStore(), { log: logger });
+  const cacheDocs = o.cacheDocs !== undefined ? o.cacheDocs : db ? new SupabaseCacheDocStore(db) : null;
+  const props = o.props !== undefined ? o.props : db ? new SupabasePropertyStore(db) : null;
+  const listingChanges = o.listingChanges !== undefined ? o.listingChanges : db ? new SupabaseListingChanges(db) : null;
   return {
     config,
     db,
     missing: missingNames(config),
-    cacheDocs: o.cacheDocs !== undefined ? o.cacheDocs : db ? new SupabaseCacheDocStore(db) : null,
-    props: o.props !== undefined ? o.props : db ? new SupabasePropertyStore(db) : null,
+    cacheDocs: cacheDocs ? cacheDocsWithChanges(cacheDocs, live) : null,
+    props: props ? propsWithChanges(props, live) : null,
     leases,
     files: o.files !== undefined ? o.files : db ? new SupabaseFileStore(db, config.STORAGE_BUCKET) : null,
-    listingChanges: o.listingChanges !== undefined ? o.listingChanges : db ? new SupabaseListingChanges(db) : null,
+    listingChanges: listingChanges ? listingChangesWithChanges(listingChanges, live) : null,
     scriptCache,
     session: o.session ?? createSession(config),
     mail: o.mail ?? new MailApp(config, logger as unknown as MailLog, opts.mailTransport ?? null),
     sp: o.sp ?? new SpApi({ config, fetch: doFetch, cache: scriptCache, log: logger, sleep }),
     ads: o.ads ?? new AdsApi({ config, fetch: doFetch, cache: scriptCache, log: logger }),
     jobLog,
-    runner: o.runner ?? new JobRunner({ log: jobLog, ...(leases ? { leases } : {}), logger }),
+    runner: o.runner ?? new JobRunner({ log: jobLog, ...(leases ? { leases } : {}), logger, publish: (topic: string) => live.publishChange(topic) }),
     fetch: doFetch,
+    live,
     sleep,
   };
 }

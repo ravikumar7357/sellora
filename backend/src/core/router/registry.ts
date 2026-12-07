@@ -26,6 +26,9 @@ export interface RouteHandler {
   module: string;
   /** The Apps Script function it replaces, for the docs and the parity tool. */
   replaces: string;
+  /** A cache read: its answer carries an ETag, and an unchanged answer is 304 Not Modified (core/http/fast.ts). A handler
+   *  may also return a Prepared answer (already JSON, with its ETag) — the cache route does, from its memo. */
+  etag?: boolean;
   handle(ctx: RouteContext): Promise<unknown>;
 }
 

@@ -10,11 +10,14 @@
  *      REQUIRE_SIGNIN = 1 refuses a write with no signed-in person   5. idToken removed from the body   6. the route →
  *      handler, "Unknown POST action." or 501.
  * Like Code.gs every answer is HTTP 200 with ok:true/false — except 501 for a route not ported yet. A handler that throws
- * answers { ok:false, error } cut to 300 characters (GET) / 400 (POST), as Code.gs does. */
+ * answers { ok:false, error } cut to 300 characters (GET) / 400 (POST), as Code.gs does.
+ * A GET route marked `etag` (a cache read) answers with an ETag, and 304 Not Modified when the browser has that answer
+ * already (core/http/fast.ts). */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config/env.ts';
 import type { Writer } from '../auth/writer-of.ts';
 import { NOT_PORTED_BODY, errorBody, statusOf } from '../lib/errors.ts';
+import { isPrepared, prepared, sendWithEtag } from '../http/fast.ts';
 import { hideSecrets } from '../lib/logger.ts';
 import type { Registry } from './registry.ts';
 import type { Services } from '../services.ts';
@@ -42,11 +45,14 @@ export async function door(app: FastifyInstance, deps: DoorDeps): Promise<void> 
   app.addContentTypeParser(['text/plain', 'application/json'], { parseAs: 'string', bodyLimit: 10 * 1024 * 1024 },
     (_req, body, done) => done(null, body));
 
-  const answer = async (reply: FastifyReply, route: string, run: () => Promise<unknown>, max: number) => {
+  const answer = async (reply: FastifyReply, route: string, run: () => Promise<unknown>, max: number, req?: FastifyRequest) => {
     reply.header('x-sellora-route', route);
-    if (!registry.find(route)) return reply.code(501).send(NOT_PORTED_BODY);
+    const h = registry.find(route);
+    if (!h) return reply.code(501).send(NOT_PORTED_BODY);
     try {
-      return reply.code(200).send(await run());
+      const out = await run();
+      if (req && (isPrepared(out) || h.etag)) return sendWithEtag(req, reply, isPrepared(out) ? out : prepared(JSON.stringify(out)));
+      return reply.code(200).send(out);
     } catch (err) {
       const status = statusOf(err);
       return reply.code(status === 501 ? 501 : 200).send(errorBody(err, max));
@@ -61,7 +67,7 @@ export async function door(app: FastifyInstance, deps: DoorDeps): Promise<void> 
     const route = routeKeyGet(q);
     if ((DEBUG_ROUTES as readonly string[]).includes(route) && config.DEBUG_ROUTES !== '1')
       return reply.send({ ok: false, error: 'Diagnostic routes are switched off (Script Property DEBUG_ROUTES).' });
-    return answer(reply, route, () => registry.find(route)!.handle({ route, query: q, body: {}, who: null, config, log: req.log, services }), 300);
+    return answer(reply, route, () => registry.find(route)!.handle({ route, query: q, body: {}, who: null, config, log: req.log, services }), 300, req);
   };
 
   const onPost = async (req: FastifyRequest, reply: FastifyReply) => {

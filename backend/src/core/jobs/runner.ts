@@ -8,6 +8,9 @@
  *                        cannot overlap. A job that finds its lease held is recorded as skipped and does not run.
  *   keepOldIfEmpty()     the rule every cache job follows: when Amazon (or a sheet) answers with NOTHING, keep the last good
  *                        copy rather than replace it with an empty one. The run is then recorded as kept_old.
+ * LIVE UPDATES: every finished job_runs row (ok, failed, kept_old, skipped) publishes job:<name>; its cache_doc writes
+ * publish cache:<name> by themselves. A job that writes a table of its own calls services.live.tableWritten(table, brand)
+ * after the write (core/live/changes.ts).
  * WHEN jobs run is scheduler.ts (behind TIMERS). */
 import type { Logger } from 'pino';
 import type { Db } from '../db/supabase.ts';
@@ -71,6 +74,8 @@ export interface RunnerDeps {
   leases?: LeaseStore;
   logger?: Pick<Logger, 'info' | 'warn' | 'error'>;
   now?: () => Date;
+  /** Live updates: called with job:<name> when a run's row is finished. Never throws (ChangeHub.publishChange). */
+  publish?: (topic: string) => Promise<void>;
 }
 
 export interface RunOptions {
@@ -93,6 +98,7 @@ export class JobRunner {
     try {
       const id = await this.deps.log.start(job, startedAt);
       await this.deps.log.finish(id, { status: 'skipped', finishedAt: startedAt, details: { why } });
+      await this.deps.publish?.('job:' + job);
     } catch { /* the log is best effort for a skip */ }
     return run;
   }
@@ -113,12 +119,16 @@ export class JobRunner {
       const res = await work();
       const run: JobRun = { job, startedAt, finishedAt: now(), status: res.keptOld ? 'kept_old' : 'ok', rows: res.rows, details: res.details };
       await this.deps.log.finish(id, { status: run.status, finishedAt: run.finishedAt!, rows: run.rows, details: run.details });
+      await this.deps.publish?.('job:' + job);
       this.deps.logger?.info({ job, status: run.status, rows: run.rows, ms: run.finishedAt!.getTime() - startedAt.getTime() }, 'job finished');
       return run;
     } catch (e) {
       const error = String(e instanceof Error ? e.message : e).slice(0, 1000);
       const run: JobRun = { job, startedAt, finishedAt: now(), status: 'failed', error };
-      if (id) await this.deps.log.finish(id, { status: 'failed', finishedAt: run.finishedAt!, error }).catch(() => undefined);
+      if (id) {
+        const finished = await this.deps.log.finish(id, { status: 'failed', finishedAt: run.finishedAt!, error }).then(() => true, () => false);
+        if (finished) await this.deps.publish?.('job:' + job);
+      }
       this.deps.logger?.error({ job, error }, 'job failed');
       return run;
     } finally {

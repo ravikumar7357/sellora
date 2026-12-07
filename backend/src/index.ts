@@ -6,6 +6,7 @@ import { buildServer } from './server.ts';
 import { createLogger } from './core/lib/logger.ts';
 import { Scheduler } from './core/jobs/scheduler.ts';
 import { coreJobs } from './core/jobs/jobs.ts';
+import { listenAcrossProcesses, type RealtimeLike } from './core/live/realtime.ts';
 
 async function main(): Promise<void> {
   let config;
@@ -22,6 +23,11 @@ async function main(): Promise<void> {
   if (!config.API_KEY) app.log.warn('API_KEY is not set: every GET will answer "API_KEY is not set on the backend." (as Code.gs does)');
   for (const [part, names] of Object.entries(services.missing)) app.log.warn({ part, notSet: names }, 'skipped until these are set');
 
+  /* Live updates from OTHER server processes (Supabase Realtime), from the first open /events connection on. */
+  const db = services.db;
+  if (db) services.live.listenAcrossProcesses(() => listenAcrossProcesses(db as unknown as RealtimeLike, services.live, jobLogger));
+  else app.log.warn('live updates reach only the pages connected to this process: no database (SUPABASE_URL, SUPABASE_SERVICE_KEY)');
+
   const { jobs, left } = coreJobs(services);
   for (const l of left) app.log.warn({ job: l.job, notSet: l.missing }, 'job left out until these are set');
   const scheduler = new Scheduler({ runner: services.runner, tz: services.session.getScriptTimeZone(), timersOn: config.TIMERS === '1', logger: jobLogger });
@@ -31,6 +37,7 @@ async function main(): Promise<void> {
     app.log.info({ signal }, 'stopping');
     scheduler.stop();
     await app.close();
+    services.live.close();
     process.exit(0);
   };
   process.on('SIGTERM', () => void stop('SIGTERM'));

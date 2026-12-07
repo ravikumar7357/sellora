@@ -91,3 +91,4 @@ The same checks run on GitHub for every push (`.github/workflows/ci.yml`).
 Read [docs/migration-plan.md](docs/migration-plan.md) before moving a route.
 [docs/port-map.md](docs/port-map.md) maps every route, timer, data store and key of today's Apps Script backend to
 Node.js + Supabase, with the order to convert them.
+[docs/live-updates.md](docs/live-updates.md): how the page stays fresh with no refresh button (/events, /changes, /version).

@@ -67,6 +67,10 @@ export const ENV_SCHEMA = z.object({
   /* Files (DriveApp → Supabase Storage) */
   STORAGE_BUCKET: z.string().default('listing-images'),
 
+  /* Which version is running (GET /version): set when the image is built (Dockerfile build args), never by hand */
+  SELLORA_COMMIT: opt(),        // the git commit the image was built from
+  SELLORA_BUILT_AT: opt(),      // when it was built (ISO time)
+
   /* The old backend: tools/parity.ts and the cache mirror read it (GET ?cache= only) */
   APPS_SCRIPT_URL: opt(),
   MIRROR_SKIP: opt(),           // comma-separated cache names the mirror must leave alone (their writer runs here now)
