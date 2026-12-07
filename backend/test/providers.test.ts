@@ -43,7 +43,7 @@ test('ONE PLACE CHOOSES: services build every store from DATA_PROVIDER (memory n
   const none = createServices(loadConfig({}));
   assert.deepEqual([none.db, none.cacheDocs, none.props, none.catalog, none.perms], [null, null, null, null, null], 'no settings: as before providers');
   const over = createServices(loadConfig({ DATA_PROVIDER: 'memory' }), { overrides: { catalog: new MemoryCatalogStore([{ brand: 'SP', sku: 'X' }]) } });
-  assert.ok(over.catalog instanceof MemoryCatalogStore && over.catalog.rows.length === 1, 'tests can still hand in their own store');
+  assert.ok(over.catalog instanceof MemoryCatalogStore && over.catalog.all.length === 1, 'tests can still hand in their own store');
   assert.ok(!(createServices(loadConfig(SB), { overrides: { cacheDocs: new MemoryCacheDocStore() } }).cacheDocs instanceof SupabaseCacheDocStore));
 });
 

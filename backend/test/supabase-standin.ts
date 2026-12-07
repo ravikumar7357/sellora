@@ -35,16 +35,48 @@ function test(row: Row, col: string, cond: string): boolean {
   let v = cond.slice(dot + 1);
   if (v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1);
   const x = colValue(row, col);
+  // numbers compare as numbers (seq …), everything else as text
+  const cmp = (a: unknown, b: string) => (typeof a === 'number' && b !== '' && !Number.isNaN(Number(b)) ? a - Number(b) : String(a) < b ? -1 : String(a) > b ? 1 : 0);
   let ok: boolean;
   switch (op) {
     case 'eq': ok = x != null && String(x) === v; break;
-    case 'gte': ok = x != null && String(x) >= v; break;
-    case 'lt': ok = x != null && String(x) < v; break;
+    case 'gte': ok = x != null && cmp(x, v) >= 0; break;
+    case 'lt': ok = x != null && cmp(x, v) < 0; break;
     case 'is': ok = v === 'null' ? x == null : String(x) === v; break;
     default: throw new Error('stand-in Supabase: no operator ' + op);
   }
   return neg ? !ok : ok;
 }
+
+/* The functions of migration 0006, as the SQL does them (orders_months, orders_replace_month, catalog_replace). */
+const SEQ = 1_000_000;
+const RPC: Record<string, (table: (t: string) => Row[], a: Record<string, unknown>) => unknown> = {
+  orders_months: (table, a) => {
+    const n = new Map<number, number>();
+    for (const r of table('orders')) if (r.brand === a.p_brand) { const m = Math.floor(Number(r.seq) / SEQ); n.set(m, (n.get(m) ?? 0) + 1); }
+    return [...n.entries()].sort((x, y) => x[0] - y[0]).map(([m, c]) => ({ ym: String(Math.floor(m / 100)) + '-' + String(m % 100).padStart(2, '0'), n: c }));
+  },
+  orders_replace_month: (table, a) => {
+    const b = String(a.p_brand), ym = String(a.p_ym), rows = a.p_rows as unknown[][];
+    if (b !== 'SP' && b !== 'CPC') throw new Error('orders_replace_month: brand must be SP or CPC');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error('orders_replace_month: month must be yyyy-MM');
+    const lo = Number(ym.replace('-', '')) * SEQ, t = table('orders');
+    for (let i = t.length - 1; i >= 0; i--) { const s = Number(t[i]!.seq); if (t[i]!.brand === b && s >= lo && s < lo + SEQ) t.splice(i, 1); }
+    rows.forEach((v, i) => t.push({ brand: b, seq: lo + i, order_id: v[0] ?? '', purchased_at: v[1] ?? null, day_pt: v[2] ?? null, sku: v[3] ?? '',
+      asin: v[4] ?? null, units: v[5] == null ? null : Number(v[5]), revenue: v[6] == null ? null : String(v[6]), status: v[7] ?? null, channel: v[8] ?? null, mcf: v[9] ?? null }));
+    return rows.length;
+  },
+  catalog_replace: (table, a) => {
+    const b = String(a.p_brand), rows = a.p_rows as unknown[][];
+    if (b !== 'SP' && b !== 'CPC') throw new Error('catalog_replace: brand must be SP or CPC');
+    const t = table('catalog'), seen = new Set<unknown>();
+    for (const v of rows) { if (seen.has(v[0])) throw new Error('duplicate key value violates unique constraint "catalog_pkey"'); seen.add(v[0]); }
+    for (let i = t.length - 1; i >= 0; i--) if (t[i]!.brand === b) t.splice(i, 1);
+    const k = ['sku', 'asin', 'fnsku', 'parent_asin', 'title', 'brand_name', 'image_url', 'color', 'size', 'sub_category', 'updated_at', 'listing_type', 'parent_title'];
+    rows.forEach((v, pos) => t.push({ brand: b, pos, ...Object.fromEntries(k.map((c, i) => [c, v[i] ?? null])) }));
+    return rows.length;
+  },
+};
 
 export function supabaseStandIn() {
   const tables: Record<string, Row[]> = {};
@@ -67,6 +99,15 @@ export function supabaseStandIn() {
       if (files.has(key)) return json(409, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' });
       files.set(key, { bytes: Buffer.from(await req.arrayBuffer()), type: req.headers.get('content-type') ?? '' });
       return json(200, { Key: key, Id: key });
+    }
+
+    const fn = /^\/rest\/v1\/rpc\/(\w+)$/.exec(u.pathname);
+    if (fn) {
+      if (req.method !== 'POST') return json(405, { message: 'stand-in: rpc is POST' });
+      const args = JSON.parse((await req.text()) || '{}') as Record<string, unknown>;
+      const f = RPC[fn[1]!];
+      if (!f) return json(404, { code: 'PGRST202', message: 'stand-in: no function ' + fn[1] });
+      try { return json(200, f(table, args)); } catch (e) { return json(400, { code: 'P0001', message: String((e as Error).message) }); }
     }
 
     const m = /^\/rest\/v1\/(\w+)$/.exec(u.pathname);

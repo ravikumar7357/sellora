@@ -12,7 +12,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
-    "mirror": "node --env-file-if-exists=../.env src/cli/mirror.ts"
+    "mirror": "node --env-file-if-exists=../.env src/cli/mirror.ts",
+    "erp-copy": "node --env-file-if-exists=../.env src/cli/erp-copy.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

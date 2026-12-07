@@ -6,7 +6,7 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { MemoryCatalogStore } from '../src/core/db/catalog.ts';
-import { MemoryOrdersStore, type OrderRow } from '../src/core/db/orders.ts';
+import { MemoryOrdersStore, type OrderLine } from '../src/core/db/orders.ts';
 import { SP_REPORT_TYPES_READ, guardAmazonWrite, isSpWrite, knownRead } from '../src/core/amazon/writes.ts';
 import { baPeriods_ } from '../src/modules/listing/reports.ts';
 import { MP, errorsBody, same, server, type Answer, type Req } from './listing-standin.ts';
@@ -222,8 +222,17 @@ test('listing:basketAll: bundle pairs (both ours, once), range gaps (ranked by h
 
 /* ================================ sales30 ================================ */
 
-const order = (brand: 'SP' | 'CPC', day: string | null, id: string, asin: string | null, units: number, revenue: number, o: Partial<OrderRow> = {}): OrderRow =>
-  ({ brand, order_id: id, sku: 'SKU-' + id, day_pt: day, asin, units, revenue, status: 'Shipped', channel: 'Amazon.com', mcf: false, ...o });
+type Ord = OrderLine & { brand: 'SP' | 'CPC'; ym: string };
+const order = (brand: 'SP' | 'CPC', day: string | null, id: string, asin: string | null, units: number, revenue: number, o: Partial<Ord> = {}): Ord =>
+  ({ brand, ym: (day ?? '2026-12').slice(0, 7), order_id: id, purchased_at: null, sku: 'SKU-' + id, day_pt: day, asin, units, revenue, status: 'Shipped', channel: 'Amazon.com', mcf: false, ...o });
+/** The ERP's books as the copy job writes them: month by month, in the order given (the ERP's order). */
+async function ordersOf(list: Ord[]): Promise<MemoryOrdersStore> {
+  const st = new MemoryOrdersStore();
+  const groups = new Map<string, Ord[]>();
+  for (const x of list) { const k = x.brand + ' ' + x.ym; groups.set(k, [...(groups.get(k) ?? []), x]); }
+  for (const [k, rows] of groups) { const [b, ym] = k.split(' ') as ['SP' | 'CPC', string]; await st.replaceMonth(b, ym, rows.map(({ brand: _b, ym: _y, ...l }) => l)); }
+  return st;
+}
 /* 7 Dec 2026 10:00 UTC = 7 Dec 02:00 Pacific: the 30 days start on 7 Nov. */
 const ORDERS = [
   order('SP', '2026-11-06', 'old', 'B0ASIN0001', 9, 99),                      // the day before the 30 days: left out
@@ -241,14 +250,14 @@ const ORDERS = [
 
 test('sales30: every ASIN sold in the last 30 days, both books, [units, revenue rounded]; MCF, other channels, cancelled left out', async t => {
   fixClock(); t.after(() => mock.timers.reset());
-  const s = await server(() => undefined, { orders: new MemoryOrdersStore([...ORDERS]) });
+  const s = await server(() => undefined, { orders: await ordersOf(ORDERS) });
   same(await s.get('sales30=1'), { ok: true, days: 30, n: 3, at: '2026-12-07 02:00 PT',
     asins: { B0ASIN0001: [7, 70.75], B0ASIN0002: [1, 5], B0CPC00001: [1, 7.78] } });
   await s.app.close();
-  const empty = await server(() => undefined, { orders: new MemoryOrdersStore([]) });
+  const empty = await server(() => undefined, { orders: await ordersOf([]) });
   same(await empty.get('sales30=1'), { ok: true, days: 30, n: 0, at: '2026-12-07 02:00 PT', asins: {} });
   await empty.app.close();
-  // no orders store yet (batch 2 builds it): both books skipped, as Apps Script skips a workbook it cannot open
+  // no orders store (no database settings): both books skipped, as Apps Script skips a workbook it cannot open
   const none = await server(() => undefined, { orders: null });
   same(await none.get('sales30=1'), { ok: true, days: 30, n: 0, at: '2026-12-07 02:00 PT', asins: {} });
   await none.app.close();
@@ -256,8 +265,8 @@ test('sales30: every ASIN sold in the last 30 days, both books, [units, revenue 
 
 test('sales30:chunk: one slice of one book (rows numbered from 2), revenue NOT rounded; next / done; bad book; no store; empty book', async t => {
   fixClock(); t.after(() => mock.timers.reset());
-  const s = await server(() => undefined, { orders: new MemoryOrdersStore([...ORDERS]) });
-  // SP's 9 rows are sheet rows 2–10, in the fixed order (day, order id, SKU): noday, old, a1, a2, mcf, mx, nochan, cx, noasin
+  const s = await server(() => undefined, { orders: await ordersOf(ORDERS) });
+  // SP's 9 rows are sheet rows 2–10 in the ERP's order, months oldest first: old, a1 | a2, mcf, mx, nochan, cx, noasin, noday
   same(await s.get('sales30=chunk&book=0&start=2&n=4'), { ok: true, book: 0, books: 2, tab: 'Orders', lastRow: 10, read: 4, next: 6, done: false,
     at: '2026-12-07 02:00 PT', asins: { B0ASIN0001: [3, 30.75] } });
   same(await s.get('sales30=chunk&book=0&start=6&n=500'), { ok: true, book: 0, books: 2, tab: 'Orders', lastRow: 10, read: 5, next: 0, done: true,
@@ -266,14 +275,14 @@ test('sales30:chunk: one slice of one book (rows numbered from 2), revenue NOT r
     at: '2026-12-07 02:00 PT', asins: { B0ASIN0001: [4, 40], B0CPC00001: [1, 7.777] } });
   same(await s.get('sales30=chunk&book=0&start=11'), { ok: true, book: 0, lastRow: 10, read: 0, next: 0, done: true, asins: {} });
   same(await s.get('sales30=chunk&book=0&start=0&n=-5'), { ok: true, book: 0, books: 2, tab: 'Orders', lastRow: 10, read: 1, next: 3, done: false,
-    at: '2026-12-07 02:00 PT', asins: {} });   // start < 2 → 2, n < 1 → 1 (the "noday" row)
+    at: '2026-12-07 02:00 PT', asins: {} });   // start < 2 → 2, n < 1 → 1 (the "old" row, before the 30 days)
   same(await s.get('sales30=chunk&book=2'), { ok: false, error: 'No orders workbook #2 (there are 2).' });
   same(await s.get('sales30=chunk&book=x&n=3'), await s.get('sales30=chunk&book=0&n=3'));   // not a number → book 0
   await s.app.close();
-  const empty = await server(() => undefined, { orders: new MemoryOrdersStore([order('SP', '2026-12-01', 'only', 'B0ASIN0001', 1, 1)]) });
+  const empty = await server(() => undefined, { orders: await ordersOf([order('SP', '2026-12-01', 'only', 'B0ASIN0001', 1, 1)]) });
   same(await empty.get('sales30=chunk&book=1&start=2'), { ok: true, book: 1, lastRow: 1, read: 0, next: 0, done: true, asins: {} });
   await empty.app.close();
   const none = await server(() => undefined, { orders: null });
-  same(await none.get('sales30=chunk&book=0'), { ok: false, error: 'Could not open orders workbook #0: Error: the orders table is not set up on this backend yet (batch 2)' });
+  same(await none.get('sales30=chunk&book=0'), { ok: false, error: 'Could not open orders workbook #0: Error: the orders table is not set up on this backend (not set: SUPABASE_URL, SUPABASE_SERVICE_KEY)' });
   await none.app.close();
 });

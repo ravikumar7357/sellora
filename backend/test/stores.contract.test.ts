@@ -4,9 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { memoryStores, supabaseStores, type DataStores } from '../src/core/data/stores.ts';
-import { MemoryCatalogStore, type CatalogRow } from '../src/core/db/catalog.ts';
+import { MemoryCatalogStore, type CatalogLine, type CatalogRow } from '../src/core/db/catalog.ts';
 import { MemoryPermsStore } from '../src/core/db/perms.ts';
-import { MemoryOrdersStore } from '../src/core/db/orders.ts';
+import type { OrderLine } from '../src/core/db/orders.ts';
 import { MemoryJobRunLog } from '../src/core/jobs/runner.ts';
 import { newBlob } from '../src/core/gas/utilities.ts';
 import { supabaseStandIn } from './supabase-standin.ts';
@@ -25,7 +25,7 @@ const PROVIDERS: { name: string; make(): UnderTest }[] = [
       const stores = memoryStores();
       return {
         stores,
-        seedCatalog: rows => { (stores.catalog as MemoryCatalogStore).rows.push(...rows); },
+        seedCatalog: rows => { (stores.catalog as MemoryCatalogStore).all.push(...rows); },
         seedPerms: emails => { for (const e of emails) (stores.perms as MemoryPermsStore).emails.add(e.toLowerCase()); },
         jobRuns: () => [...(stores.jobLog as MemoryJobRunLog).runs.values()].map(r => ({ job: r.job, status: r.status, rows: r.rows, error: r.error })),
       };
@@ -213,19 +213,57 @@ test('supabase provider without its settings: the stores that need the database 
   assert.ok(s.jobLog instanceof MemoryJobRunLog);
 });
 
-/* sellora.orders: batch 7c adds only the interface and the memory version; batch 2 adds the Supabase version to PROVIDERS'
- * tests (move this test into the loop then). */
-test('[memory] orders (batch 2 adds Supabase): rows per brand in one fixed order (day, order id, SKU); count, slice, since', async () => {
-  const o = memoryStores().orders!;
-  assert.equal(await o.count('SP'), 0);
-  const row = (brand: 'SP' | 'CPC', day: string | null, order_id: string, sku: string) =>
-    ({ brand, order_id, sku, day_pt: day, asin: 'B0ORDER001', units: 1, revenue: 10, status: 'Shipped', channel: 'Amazon.com', mcf: false });
-  (o as MemoryOrdersStore).rows.push(row('SP', '2026-12-02', '113-2', 'B'), row('SP', '2026-12-01', '113-9', 'A'), row('SP', '2026-12-02', '113-2', 'A'),
-    row('CPC', '2026-12-01', '114-1', 'Z'), row('SP', null, '112-0', 'X'));
-  assert.equal(await o.count('SP'), 4);
-  assert.deepEqual((await o.slice('SP', 0, 10)).map(r => r.day_pt + '/' + r.order_id + '/' + r.sku), ['null/112-0/X', '2026-12-01/113-9/A', '2026-12-02/113-2/A', '2026-12-02/113-2/B']);
-  assert.deepEqual((await o.slice('SP', 2, 1)).map(r => r.sku), ['A']);
-  assert.deepEqual(await o.slice('SP', 9, 5), []);
-  assert.deepEqual((await o.since('SP', '2026-12-02')).map(r => r.sku), ['A', 'B']);
-  assert.deepEqual((await o.since('CPC', '2026-12-01')).map(r => r.sku), ['Z']);
-});
+/* sellora.orders and sellora.catalog (batch 2): what the ERP copy writes and bookOpen_ reads — on every provider. */
+const line = (order_id: string, sku: string, day: string | null, o: Partial<OrderLine> = {}): OrderLine =>
+  ({ order_id, purchased_at: '2026-12-01T10:00:00.000Z', day_pt: day, sku, asin: 'B0ORDER001', units: 1, revenue: 10.5, status: 'Shipped', channel: 'Amazon.com', mcf: false, ...o });
+for (const p of PROVIDERS) {
+  test(`[${p.name}] orders: whole months replaced in the ERP's order; month counts; rows by position; past one page; brands apart`, async () => {
+    const o = p.make().stores.orders!;
+    assert.deepEqual(await o.monthCounts('SP'), {});
+    // the ERP's order is kept as given (not sorted by day / order / SKU)
+    assert.equal(await o.replaceMonth('SP', '2026-12', [line('113-9', 'B', '2026-12-02'), line('113-1', 'A', '2026-12-01', { mcf: true }), line('', '', null, { mcf: null, asin: null, units: 0, revenue: 0, purchased_at: null, status: null, channel: null })]), 3);
+    await o.replaceMonth('SP', '2026-11', [line('112-0', 'X', '2026-11-30')]);
+    await o.replaceMonth('CPC', '2026-12', [line('114-1', 'Z', '2026-12-05')]);
+    assert.deepEqual(await o.monthCounts('SP'), { '2026-11': 1, '2026-12': 3 });
+    assert.deepEqual(await o.monthCounts('CPC'), { '2026-12': 1 });
+    const dec = await o.monthRows('SP', '2026-12', 0, 10);
+    assert.deepEqual(dec.map(r => [r.seq, r.order_id, r.sku, r.day_pt, r.mcf]), [[202612000000, '113-9', 'B', '2026-12-02', false], [202612000001, '113-1', 'A', '2026-12-01', true], [202612000002, '', '', null, null]]);
+    assert.deepEqual([dec[0]!.units, dec[0]!.revenue, dec[0]!.asin, dec[0]!.status, dec[0]!.channel, dec[0]!.brand], [1, 10.5, 'B0ORDER001', 'Shipped', 'Amazon.com', 'SP']);
+    assert.deepEqual((await o.monthRows('SP', '2026-12', 1, 1)).map(r => r.sku), ['A']);
+    assert.deepEqual(await o.monthRows('SP', '2026-12', 5, 3), []);
+    // replacing a month replaces only that month; an empty list empties it
+    await o.replaceMonth('SP', '2026-12', [line('115-0', 'N', '2026-12-06')]);
+    assert.deepEqual(await o.monthCounts('SP'), { '2026-11': 1, '2026-12': 1 });
+    await o.replaceMonth('SP', '2026-11', []);
+    assert.deepEqual(await o.monthCounts('SP'), { '2026-12': 1 });
+    // a month bigger than one database page (1,000 rows) comes back whole and in order
+    const big = Array.from({ length: 2345 }, (_, i) => line('O-' + i, 'S-' + i, '2026-10-01'));
+    await o.replaceMonth('CPC', '2026-10', big);
+    const back = await o.monthRows('CPC', '2026-10', 0, 2345);
+    assert.equal(back.length, 2345);
+    assert.deepEqual([back[0]!.order_id, back[999]!.order_id, back[1000]!.order_id, back[2344]!.order_id], ['O-0', 'O-999', 'O-1000', 'O-2344']);
+    assert.deepEqual((await o.monthRows('CPC', '2026-10', 1500, 3)).map(r => r.order_id), ['O-1500', 'O-1501', 'O-1502']);
+    await assert.rejects(o.replaceMonth('SP', '2026-13', []), /month must be yyyy-MM/);
+  });
+
+  test(`[${p.name}] catalog: replace a brand in the ERP's order; rows / skuParents / skuAsins read it; a repeated SKU is refused`, async () => {
+    const c = p.make().stores.catalog!;
+    const cl = (sku: string, asin: string | null, parent: string | null, color: string | null = null): CatalogLine => ({ sku, asin, fnsku: null, parent_asin: parent,
+      title: 'T ' + sku, brand_name: 'Ridhi', image_url: null, color, size: null, sub_category: null, updated_at: '2026-12-01T00:00:00.000Z', listing_type: 'Old', parent_title: null });
+    assert.equal(await c.replaceAll('SP', [cl('Z-1', 'B0Z0000001', 'B0P0000001', 'Blue'), cl('A-1', null, null)]), 2);
+    await c.replaceAll('CPC', [cl('C-1', 'B0C0000001', null)]);
+    assert.deepEqual((await c.rows('SP')).map(r => [r.sku, r.asin, r.parent_asin, r.color, r.title, r.updated_at]),
+      [['Z-1', 'B0Z0000001', 'B0P0000001', 'Blue', 'T Z-1', '2026-12-01T00:00:00.000Z'], ['A-1', null, null, null, 'T A-1', '2026-12-01T00:00:00.000Z']]);
+    assert.deepEqual((await c.skuParents('SP')).sort((a, b) => (a.sku < b.sku ? -1 : 1)), [{ sku: 'A-1', parent_asin: null }, { sku: 'Z-1', parent_asin: 'B0P0000001' }]);
+    assert.deepEqual(await c.skuAsins('SP', 10), [{ sku: 'Z-1', asin: 'B0Z0000001' }]);
+    await c.replaceAll('SP', [cl('N-1', 'B0N0000001', null)]);
+    assert.deepEqual((await c.rows('SP')).map(r => r.sku), ['N-1']);
+    assert.deepEqual((await c.rows('CPC')).map(r => r.sku), ['C-1']);
+    await assert.rejects(c.replaceAll('SP', [cl('D', null, null), cl('D', null, null)]), /twice/);
+    assert.deepEqual((await c.rows('SP')).map(r => r.sku), ['N-1'], 'a refused replace changes nothing');
+    // skuParents reads past one page (lh:poll, InventoryAge)
+    await c.replaceAll('CPC', Array.from({ length: 1500 }, (_, i) => cl('K-' + String(i).padStart(4, '0'), null, 'B0PARENT01')));
+    assert.equal((await c.skuParents('CPC')).length, 1500);
+    assert.equal((await c.rows('CPC')).length, 1500);
+  });
+}

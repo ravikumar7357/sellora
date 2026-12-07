@@ -87,7 +87,7 @@ test('parity examples: every ported listing route has 2 example requests; placeh
   assert.deepEqual(fillExample(['sku={SP_SKU}', 'x={SP_SKU}'], {}).missing, ['PARITY_SP_SKU']);
 });
 
-test('parity, batch 7c: ai:ask costs money — only task=status runs unless PARITY_AI=1; learn_style is never an example; sales30 waits for batch 2', async () => {
+test('parity, batch 7c: ai:ask costs money — only task=status runs unless PARITY_AI=1; learn_style is never an example; sales30 runs again (batch 2)', async () => {
   const { EXAMPLES, PAID, HELD, runnable } = await import('../../tools/parity.ts');
   assert.deepEqual(EXAMPLES['ai:ask']![0], ['task=status']);
   assert.deepEqual(PAID['ai:ask'], [1]);
@@ -96,8 +96,9 @@ test('parity, batch 7c: ai:ask costs money — only task=status runs unless PARI
   assert.deepEqual(runnable('ai:ask', { PARITY_AI: '0' }).map(x => x.index), [0]);
   assert.deepEqual(runnable('ai:ask', { PARITY_AI: '1' }).map(x => x.index), [0, 1]);
   assert.match(runnable('ai:ask', {})[0]!.words.join('&'), /^task=status$/);
-  assert.deepEqual(Object.keys(HELD).sort(), ['sales30', 'sales30:chunk']);
-  assert.deepEqual(runnable('sales30', {}), []);
+  assert.deepEqual(Object.keys(HELD), [], 'batch 2: nothing waits any more');
+  assert.deepEqual(runnable('sales30', {}).map(x => x.words), [[], ['brand=CPC']]);
+  assert.deepEqual(runnable('sales30:chunk', {}).length, 2);
   assert.deepEqual(runnable('listing:periods', {}).map(x => x.index), [0, 1]);
   const { aiRefusal } = await import('../../tools/parity.ts');
   assert.equal(aiRefusal('ai:ask', ['task=status'], {}), null);

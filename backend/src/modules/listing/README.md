@@ -58,8 +58,8 @@ lmAplusDoc_ and what it calls; the lmTick timer is batch 12), `notify.ts` (Notif
 4. `lh:poll` puts the report id in Amazon's path as typed (not encoded).
 5. `lh:poll`: a "GZIP" document that does not unzip is read as it is, with no error.
 6. `lh:create`: when Amazon's answer has no `reportId`, the field is missing from the JSON (not `null`).
-7. `lh:poll`'s `parent` comes from the catalog table (`sellora.catalog.parent_asin`, Apps Script: the ERP's catalog): it
-   stays `''` until batch 2 fills the table, so parity shows a difference there until then.
+7. `lh:poll`'s `parent` comes from the catalog table (`sellora.catalog.parent_asin`, Apps Script: the ERP's catalog),
+   which batch 2 fills every hour from the ERP (empty until the first copy runs on the droplet).
 8. `lh:aplusasin` leaves an ASIN whose lookup failed OUT of `map` (only the first 3 errors are listed), and asks only the
    first 10 ASINs, without saying so.
 9. `lh:content` / `lh:bsr` / `lh:aplusasin` keep ASINs as typed (no upper-casing, no check): a lower-case ASIN is
@@ -106,11 +106,11 @@ Claude: no real call, no money).
     of parity** until batch 12 (`tools/parity.ts` refuses it).
   - Parity for `ai:ask` is **off by default** (every real call costs money): only `task=status` runs, unless
     `PARITY_AI=1` is set on the droplet.
-- **`sales30`, `sales30:chunk`:** the orders come from an OrdersStore (core/db/orders.ts). **For now there is only its
-  interface and a memory version for the tests; batch 2 adds the Supabase version.** Until then the live server has no
-  orders store: `sales30:chunk` answers "Could not open orders workbook #0: Error: the orders table is not set up on
-  this backend yet (batch 2)" and `sales30` skips both books (as Apps Script does with a workbook it cannot open).
-  Parity holds these two until batch 2.
+- **`sales30`, `sales30:chunk`** (moved onto `bookOpen_` in batch 2): the orders come through `core/data/books.ts`
+  (FriBooks.gs), from Sellora's hourly copy of the ERP's orders (sellora.orders, `core/jobs/erp-copy.ts`) — the same rows,
+  row numbers and order Apps Script reads. With no database settings, `sales30:chunk` answers "Could not open orders
+  workbook #0: Error: the orders table is not set up on this backend (not set: SUPABASE_URL, SUPABASE_SERVICE_KEY)" and
+  `sales30` skips both books (as Apps Script does with a workbook it cannot open). Parity runs them again (batch 2).
 
 **Changes under the answers (the answers are the same):**
 
@@ -123,8 +123,8 @@ Claude: no real call, no money).
 - The house style (`lmAiStyle`) is not in `sellora.cache_doc` yet: Apps Script's `?cache=` never served that tab, so the
   mirror cannot copy it. Until batch 12, `style_get` answers `{ guides: {} }` and writing tasks run without a house style
   (an approved guide the page names is not found, so `style` is `null`).
-- `sales30` reads the orders by Pacific day (`day_pt`); the sheet's dates were read with toMs_ in the script time zone.
-  The ASINs in its answer come in the store's order (day, order id, SKU), not the sheet's row order.
+- `sales30` reads Sellora's COPY of the ERP's orders, refreshed every hour: a month the ERP rewrote in the last hour can
+  differ from Apps Script until the next copy (run `npm run erp-copy` before parity).
 - Market Basket's SKU list per ASIN (from the catalog table) comes in SKU order, not the ERP sheet's row order.
 
 **Kept the same although odd:**
@@ -183,8 +183,8 @@ Claude: no real call, no money).
 | `listing:basketAsk` | GET | basketAsk_ | MarketBasket.gs | listing/bought-together.js, listing/listing-optimiser.js | SHADOW |  |
 | `listing:basketGet` | GET | basketGet_ | MarketBasket.gs | listing/listing-optimiser.js | SHADOW |  |
 | `listing:basketAll` | GET | basketAll_ | MarketBasket.gs | listing/bought-together.js | SHADOW |  |
-| `sales30:chunk` | GET | sales30Chunk_ | Research.gs | listing/launch.js | SHADOW | orders store comes in batch 2; parity held until then |
-| `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | SHADOW | orders store comes in batch 2; parity held until then |
+| `sales30:chunk` | GET | sales30Chunk_ | Research.gs | listing/launch.js | SHADOW | reads through bookOpen_ (batch 2); parity on |
+| `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | SHADOW | reads through bookOpen_ (batch 2); parity on |
 | `lh:create` | GET | lhCreate_ | ListingHealth.gs | listing/listing-health-data.js | SHADOW |  |
 | `lh:poll` | GET | lhPoll_ | ListingHealth.gs | listing/listing-health-data.js | SHADOW |  |
 | `lh:content` | GET | lhContent_ | ListingHealth.gs | listing/listing-health-data.js | SHADOW |  |

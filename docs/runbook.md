@@ -26,6 +26,7 @@ Anything that needs a real key runs on the droplet, with the droplet's settings:
 |---|---|
 | Health | `curl -s http://127.0.0.1:3000/health`: the version, the providers, the switches, and the NAMES of missing settings (never values) |
 | Copy the caches from Apps Script once (`npm run mirror`) | `docker compose exec backend node dist/cli/mirror.js`, in the folder of the droplet's compose file |
+| Copy the ERP's orders + catalog (`npm run erp-copy`) | `docker compose exec backend node dist/cli/erp-copy.js` — only what changed since the last copy; add `--full` for the FIRST copy (or to copy everything again). Needs `ERP_SUPABASE_URL`, `ERP_SUPABASE_KEY` and migration 0006. Read-only on the ERP; no Amazon call. With `TIMERS=1` the server does it every hour by itself |
 | Parity (`tools/parity.ts`) | from a checkout of this repo, with Node 24: `node --env-file=/opt/sellora/.env tools/parity.ts --examples batch-7a` |
 
 The droplet's layout (its folder, its compose file, Node for `tools/`) is set up in Vishesh's batch 0
@@ -51,7 +52,8 @@ The droplet's layout (its folder, its compose file, Node for `tools/`) is set up
 in `.env.example`:
 `API_KEY`, `WRITE_KEY`, `FIREBASE_WEB_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, and later `SP_CLIENT_ID`,
 `SP_CLIENT_SECRET`, `SP_REFRESH_TOKEN`, `CPC_CLIENT_ID`, `CPC_CLIENT_SECRET`, `CPC_REFRESH_TOKEN`, `SP_ADS_CLIENT_ID`,
-`SP_ADS_CLIENT_SECRET`, `SP_ADS_REFRESH_TOKEN`, `CPC_ADS_CLIENT_ID`, `CPC_ADS_CLIENT_SECRET`, `CPC_ADS_REFRESH_TOKEN`.
+`SP_ADS_CLIENT_SECRET`, `SP_ADS_REFRESH_TOKEN`, `CPC_ADS_CLIENT_ID`, `CPC_ADS_CLIENT_SECRET`, `CPC_ADS_REFRESH_TOKEN`,
+`ERP_SUPABASE_URL`, `ERP_SUPABASE_KEY` (the ERP's Supabase project, for the orders + catalog copy — read-only in the code).
 Copy the values from Apps Script's Script Properties, where the names are the same.
 
 **In GitHub**, Settings → Environments:

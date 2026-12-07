@@ -12,9 +12,9 @@ import { LWA_URL, SP_HOSTS } from '../src/core/amazon/types.ts';
 import type { MailTransport } from '../src/core/gas/mail.ts';
 import type { Db } from '../src/core/db/supabase.ts';
 import type { Writer } from '../src/core/auth/writer-of.ts';
-import type { CatalogStore } from '../src/core/db/catalog.ts';
+import type { CatalogTable } from '../src/core/db/catalog.ts';
 import type { AiCallStore } from '../src/core/db/ai-calls.ts';
-import type { OrdersStore } from '../src/core/db/orders.ts';
+import type { OrdersTable } from '../src/core/db/orders.ts';
 import type { Registry } from '../src/core/router/registry.ts';
 
 export const MP = 'ATVPDKIKX0DER';
@@ -59,7 +59,7 @@ const nobody = async (): Promise<Writer> => ({ why: 'no token sent' });
 export async function server(handler: Handler, opts: { files?: Record<string, Answer>; env?: Record<string, string>; noDb?: boolean;
   db?: Db; mailTransport?: MailTransport; cacheDocs?: MemoryCacheDocStore; registry?: Registry;
   /** batch 7c: the catalog, the AI log, the orders (null = that store is missing, as with no database) */
-  catalog?: CatalogStore | null; aiCalls?: AiCallStore | null; orders?: OrdersStore | null } = {}) {
+  catalog?: CatalogTable | null; aiCalls?: AiCallStore | null; orders?: OrdersTable | null } = {}) {
   const amazon = standIn(handler, opts.files);
   const config = loadConfig({ LOG_LEVEL: 'silent', API_KEY: 'k', ...CREDS, ...SELLERS, ...(opts.env ?? {}) });
   const props = new MemoryPropertyStore(), changes = new MemoryListingChanges(), docs = opts.cacheDocs ?? new MemoryCacheDocStore();

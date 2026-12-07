@@ -31,8 +31,9 @@
  * GET only. Anything that CHANGES something (POST: listing patches, sends, mail, MCF) is never sent from here — it is
  * checked with test data instead. notify:approval's examples have no valid address, so neither side sends mail.
  * lh:create, listing:sqpAsk and listing:basketAsk ask Amazon for a report (a read): each run makes one new report on each side.
- * ai:ask task=learn_style is never an example (it answers differently here until batch 12); sales30 / sales30:chunk wait for
- * batch 2 (the orders table): HELD below. Exit 0 = same answer, 1 = differences, 2 = not set up. */
+ * ai:ask task=learn_style is never an example (it answers differently here until batch 12).
+ * sales30 / sales30:chunk read Sellora's hourly copy of the ERP's orders (batch 2): run `npm run erp-copy --prefix backend`
+ * just before, or a month the ERP rewrote in the last hour can differ. Exit 0 = same answer, 1 = differences, 2 = not set up. */
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -98,11 +99,9 @@ export const EXAMPLES: Record<string, string[][]> = {
 };
 /** Examples that cost money (the index in EXAMPLES[route]): run only with PARITY_AI=1. */
 export const PAID: Record<string, number[]> = { 'ai:ask': [1] };
-/** Routes whose examples wait (why). Still runnable by hand: node tools/parity.ts sales30. */
-export const HELD: Record<string, string> = {
-  'sales30': 'waits for batch 2 (the orders table is empty until then)',
-  'sales30:chunk': 'waits for batch 2 (the orders table is empty until then)',
-};
+/** Routes whose examples wait (why). Still runnable by hand: node tools/parity.ts <route>. None now: batch 2 filled the
+ *  orders table, so sales30 / sales30:chunk run again. */
+export const HELD: Record<string, string> = {};
 
 /** The examples --examples runs for a route: not HELD, and the PAID ones only with PARITY_AI=1. */
 export function runnable(route: string, env: Record<string, string | undefined>): { index: number; words: string[] }[] {

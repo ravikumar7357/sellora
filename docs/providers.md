@@ -58,15 +58,18 @@ place, `backend/src/core/data/stores.ts`.
 | `listing_changes` | ListingChangesStore (`core/db/listing-changes.ts`) | LIMG_LOG, LFIX_LOG, the feed log |
 | `job_runs` | JobRunLog (`core/jobs/runner.ts`) | one row per job run |
 | `live_changes` | ChangeStore (`core/live/changes.ts`) | live update signals |
-| `catalog` | CatalogStore (`core/db/catalog.ts`) | SKU → parent ASIN, "any ASIN" for the seller id (read-only) |
+| `catalog` | CatalogStore (`core/db/catalog.ts`) | the ERP's Catalog (13 columns, hand edits applied), copied every hour; read through `bookOpen_` (`core/data/books.ts`), SKU → parent ASIN, "any ASIN" for the seller id. Only the ERP copy job writes |
 | `perms` | PermsStore (`core/db/perms.ts`) | who may save, with `AUTH_PROVIDER=supabase` |
 | `ai_calls` | AiCallStore (`core/db/ai-calls.ts`) | one row per Claude call (✨ `ai:ask`); this month's spend is the sum of it |
-| `orders` | OrdersStore (`core/db/orders.ts`) | `sales30`, `sales30:chunk` — **memory version only** for now; batch 2 adds the Supabase version |
+| `orders` | OrdersStore (`core/db/orders.ts`) | the ERP's orders books, copied every hour in the ERP's row order (`seq`); read through `bookOpen_` (`core/data/books.ts`): `sales30`, `sales30:chunk`, and the sales / weekly / research readers when they are ported. Only the ERP copy job writes |
 
-There is no store yet for `ai_saved` or `live_snapshot`, and only the memory version of `orders` (batch 2 adds the
-Supabase one: until then the live server has no orders store and `sales30` answers as Apps Script does when it cannot
-open the orders workbook). The batch that first uses each table adds its store, in both versions, plus its tests in the
-shared store tests.
+There is no store yet for `ai_saved` or `live_snapshot`. The batch that first uses each table adds its store, in both
+versions, plus its tests in the shared store tests.
+
+**The ERP is not a provider.** The orders + catalog copy (`core/jobs/erp-copy.ts`) READS the ERP's Supabase copy of the
+FabriCrush Inventory documents (`core.fs_docs`) through `core/erp/fs-docs.ts`, which can only send GET requests; where it
+reads from is the setting `ORDERS_SOURCE` / `CATALOG_SOURCE` (`erp-supabase` or `none`). `test/erp-readonly.test.ts`
+fails if anything writes to the ERP.
 
 **The rule:** modules (`backend/src/modules/…`) never talk to the database. They don't import the Supabase client, and
 they don't call `.from('<table>')`, `.rpc(` or `.storage`. They go through a store. Two checks enforce this:

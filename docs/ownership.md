@@ -125,8 +125,8 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `listing:basketAsk` | GET | basketAsk_ | MarketBasket.gs | listing/bought-together.js, listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
 | `listing:basketGet` | GET | basketGet_ | MarketBasket.gs | listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
 | `listing:basketAll` | GET | basketAll_ | MarketBasket.gs | listing/bought-together.js | listing | Vansh | SHADOW |  |
-| `sales30:chunk` | GET | sales30Chunk_ | Research.gs | listing/launch.js | listing | Vansh | SHADOW | orders store comes in batch 2; parity held until then |
-| `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | listing | Vansh | SHADOW | orders store comes in batch 2; parity held until then |
+| `sales30:chunk` | GET | sales30Chunk_ | Research.gs | listing/launch.js | listing | Vansh | SHADOW | reads through bookOpen_ (batch 2); parity on |
+| `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | listing | Vansh | SHADOW | reads through bookOpen_ (batch 2); parity on |
 | `lh:create` | GET | lhCreate_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
 | `lh:poll` | GET | lhPoll_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
 | `lh:content` | GET | lhContent_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
@@ -214,7 +214,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | CreatorOrders.gs | Creator Setu gift orders in/out (Content Creators) | Pricing-API/CreatorOrders.gs | ERP | Content creators | ERP (not Sellora) | AS | writes Firestore creatorOrders |
 | CreatorProbe.gs | Editor probe: Ads key vs Creator Connections/Attribution | Pricing-API/CreatorProbe.gs | Sellora (editor-only) | ads | Vishesh | AS | **unclear**: may serve ERP Content Creators |
 | FixStatus.gs | Optional daily "Still not fixed on Amazon" email | Pricing-API/FixStatus.gs | Sellora | listing | Vansh | AS | header says NOT DEPLOYED; reads history/fixstatus |
-| FriBooks.gs | Inventory workbooks answered from FabriCrush Inventory Firestore | Pricing-API/FriBooks.gs | shared (data adapter) | inventory data | Vishesh | AS | **unclear**: bookOpen_ feeds the nightly/sales/research readers |
+| FriBooks.gs | Inventory workbooks answered from FabriCrush Inventory Firestore | Pricing-API/FriBooks.gs | shared (data adapter) | inventory data | Vansh | SHADOW | batch 2 (7 Dec): `bookOpen_` is `backend/src/core/data/books.ts`, reading Sellora's hourly copy of the ERP's orders + catalog (`core/jobs/erp-copy.ts`); the Apps Script file stays for the ERP |
 | InvSync.gs | FabriCrush Inventory app backend (Amazon → inventory Firestore) | Pricing-API/InvSync.gs | ERP | FabriCrush Inventory | ERP (not Sellora) | AS | invTick 10 min |
 | InventoryAge.gs | FBA inventory age report | Pricing-API/InventoryAge.gs | Sellora | inventory | Vishesh | AS | |
 | KeywordScout.gs | Weekly bestseller keyword scout (kwScout cache) | Pricing-API/KeywordScout.gs | Sellora | listing | Vansh | AS | kwsTick hourly, runs weekly |

@@ -78,6 +78,13 @@ export const ENV_SCHEMA = z.object({
   SELLORA_COMMIT: opt(),        // the git commit the image was built from
   SELLORA_BUILT_AT: opt(),      // when it was built (ISO time)
 
+  /* Orders + catalog (batch 2): copied every hour from the ERP's Supabase copy of the FabriCrush Inventory documents
+   * (core.fs_docs, READ-ONLY — core/erp/fs-docs.ts). The source can change later without touching any reader. */
+  ORDERS_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-supabase', 'none']).default('erp-supabase')),
+  CATALOG_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-supabase', 'none']).default('erp-supabase')),
+  ERP_SUPABASE_URL: opt(),      // the ERP's Supabase project address
+  ERP_SUPABASE_KEY: opt(),      // its key — it could write, so only core/erp/fs-docs.ts uses it, and only to SELECT
+
   /* The old backend: tools/parity.ts and the cache mirror read it (GET ?cache= only) */
   APPS_SCRIPT_URL: opt(),
   MIRROR_SKIP: opt(),           // comma-separated cache names the mirror must leave alone (their writer runs here now)
@@ -90,7 +97,7 @@ export const SECRET_NAMES = [
   'API_KEY', 'WRITE_KEY', 'FIREBASE_WEB_KEY', 'SUPABASE_SERVICE_KEY',
   'SP_CLIENT_ID', 'SP_CLIENT_SECRET', 'SP_REFRESH_TOKEN', 'CPC_CLIENT_ID', 'CPC_CLIENT_SECRET', 'CPC_REFRESH_TOKEN',
   'SP_ADS_CLIENT_ID', 'SP_ADS_CLIENT_SECRET', 'SP_ADS_REFRESH_TOKEN', 'CPC_ADS_CLIENT_ID', 'CPC_ADS_CLIENT_SECRET', 'CPC_ADS_REFRESH_TOKEN',
-  'CLAUDE_API_KEY', 'DD_API_KEY', 'META_TOKEN', 'SHOPIFY_TOKEN', 'CPC_SHOPIFY_TOKEN', 'SMTP_PASS',
+  'CLAUDE_API_KEY', 'DD_API_KEY', 'META_TOKEN', 'SHOPIFY_TOKEN', 'CPC_SHOPIFY_TOKEN', 'SMTP_PASS', 'ERP_SUPABASE_KEY',
 ] as const;
 
 /** What each part of the backend needs. A part whose names are missing is SKIPPED (and says which names), never fatal. */
@@ -104,6 +111,8 @@ export const NEEDS: Record<string, (cfg: Config) => (keyof Config)[]> = {
   'Amazon Ads, Ridhi (SP)': () => ['SP_ADS_CLIENT_ID', 'SP_ADS_CLIENT_SECRET', 'SP_ADS_REFRESH_TOKEN'],
   'Amazon Ads, CPC': () => ['CPC_ADS_CLIENT_ID', 'CPC_ADS_CLIENT_SECRET', 'CPC_ADS_REFRESH_TOKEN'],
   'the cache mirror (reads old Apps Script)': () => ['APPS_SCRIPT_URL', 'API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'],
+  'the orders + catalog copy (reads the ERP)': cfg => (cfg.ORDERS_SOURCE === 'none' && cfg.CATALOG_SOURCE === 'none' ? []
+    : ['ERP_SUPABASE_URL', 'ERP_SUPABASE_KEY', ...(cfg.DATA_PROVIDER === 'supabase' ? ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] as const : [])]),
   'mail (only when MAIL_OUT = 1)': cfg => (cfg.MAIL_OUT === '1' ? ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM'] : []),
 };
 

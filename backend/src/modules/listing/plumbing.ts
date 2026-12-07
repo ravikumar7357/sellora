@@ -36,7 +36,7 @@ export interface ListingDeps {
   /** The cache tabs (sellora.cache_doc): cacheRead_ ('main': srchTerm, adGroup …) and lmGet_ ('lm': the Listing cache). null
    *  when the data provider has none: a read then finds nothing, as Apps Script's cacheRead_ with no tab. */
   docs: CacheDocStore | null;
-  /** sellora.orders, read-only (sales30). null until batch 2 builds its Supabase version. */
+  /** sellora.orders, read through core/data/books.ts bookOpen_ (sales30). null when the data provider has none. */
   orders: OrdersStore | null;
   /** sellora.ai_calls (ai:ask's log and the month's spend). null without a database. */
   aiCalls: AiCallStore | null;
