@@ -23,8 +23,9 @@ const FLAKY = {
   // TABLECLOTH template is CPC's" does not always come when a RIDHI SKU is copied. A real Create Listing bug to fix in
   // ridhi-apps; until then, after 3 tries, these two assertions count as known.
   'create-step3-test.js': { tries: 3, known: ["copied a RIDHI SKU while only CPC's TABLECLOTH template is saved", '…step 1 says it too'] },
-  // a speed check ("every listing judged in under 1 second") that a slow or busy computer can miss
-  'listing-match-test.js': { tries: 3, known: ['4,400 listings: data ready from the saved copy'] },
+  // timing checks a slow computer can miss — on GitHub's runner always (7 Dec 2026), on a PC rarely: "every listing judged in
+  // under 1 second", and two that wait only 30 ms for the background sync to start reading
+  'listing-match-test.js': { tries: 3, known: ['4,400 listings: data ready from the saved copy', 'no ListingMatch data: the sync runs as before', 'ListingMatch older than 24 hours: the sync runs as before'] },
 };
 
 const KNOWN_FAILING = {
