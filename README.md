@@ -17,7 +17,8 @@ supabase/       database migrations (schema "sellora")
 tools/          parity.ts (does the new backend give the same answer as Apps Script?), check-ownership.js
 infra/          docker-compose.yml: frontend :8081, backend :3000
 docs/           architecture, migration plan, runbook, work split, ownership (who owns every file, route, store, timer)
-.env.example    every setting by NAME only (copy to .env, which git ignores). Never put a key in a file in git.
+.env.example    every setting by NAME only. The values live only in the droplet's environment on DigitalOcean: there
+                is no .env on our PCs. Never put a key in a file in git.
 ```
 
 ## Set up (once)
@@ -40,15 +41,22 @@ npm ci --prefix backend
 
 If ridhi-apps is somewhere else, set `RIDHI_APPS` to its folder.
 
-## Run it on your PC
+## On your PC: build and test only
+
+There is **no `.env` on our PCs**, and nobody fills one in. Every setting and key lives only in the droplet's
+environment on DigitalOcean. On a PC you build and test, with stand-ins (no real Amazon, Supabase, sign-in or mail):
 
 ```
+npm run check                          # lint + typecheck + every test (stand-ins only)
+npm run build --prefix backend         # the backend build (what the Docker image runs)
 node frontend/scripts/assemble.js      # builds frontend/public/index.html
-npm run dev:frontend                   # → http://localhost:8081   (Ctrl+C stops it)
-npm run dev:backend                    # another terminal → http://localhost:3000/health   (Ctrl+C stops it)
+npm run dev:frontend                   # the page → http://localhost:8081   (Ctrl+C stops it)
 ```
 
-Or with Docker Desktop: `docker compose -f infra/docker-compose.yml up --build` (Ctrl+C stops both).
+`npm run dev:backend` (or Docker Desktop: `docker compose -f infra/docker-compose.yml up --build`) still starts on a
+PC, but with no settings: a GET answers "API_KEY is not set on the backend." and `/health` lists the missing names.
+**Real runs happen on the droplet**: `npm run mirror`, `tools/parity.ts`, `/health` with real settings
+([docs/runbook.md](docs/runbook.md)).
 
 **Careful: it is the same app on the same live data.** Sign-in, the database and the Apps Script backend are today's
 ones, so a save here is a real save. Test with screens that only read until a module has moved.
@@ -92,4 +100,4 @@ Read [docs/migration-plan.md](docs/migration-plan.md) before moving a route.
 [docs/port-map.md](docs/port-map.md) maps every route, timer, data store and key of today's Apps Script backend to
 Node.js + Supabase, with the order to convert them.
 [docs/live-updates.md](docs/live-updates.md): how the page stays fresh with no refresh button (/events, /changes, /version).
-[docs/providers.md](docs/providers.md): the database and the sign-in are chosen in `.env` (DATA_PROVIDER, AUTH_PROVIDER).
+[docs/providers.md](docs/providers.md): the database and the sign-in are chosen by settings (DATA_PROVIDER, AUTH_PROVIDER).

@@ -12,7 +12,7 @@ Read first: `README.md`, `docs/port-map.md` (every route, timer, data store and 
 | Vansh | Vishesh |
 |---|---|
 | `core/` (the shared foundation; Vishesh asks Vansh before changing it) | **Batch 0** server: droplet, Caddy, `infra/server/` (setup script, `deploy.sh`), turning on automatic test deploys |
-| Providers (database + sign-in chosen in `.env`) | **Batch 2** orders + catalog data (`orders`, `catalog` tables + a `bookOpen_`-shaped reader) |
+| Providers (database + sign-in chosen by settings, `docs/providers.md`) | **Batch 2** orders + catalog data (`orders`, `catalog` tables + a `bookOpen_`-shaped reader) |
 | Batch 7c listing reads (the rest) | **Batch 4** inventory reads (`age:create`, `age:poll`) |
 | Batch 3 research reads | **Batch 6** ads reads (16 routes) |
 | Batch 5 sales reads | **Batch 8** ads writes (`POST ai:plan`) |
@@ -30,8 +30,10 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
    `backend/src/modules/index.ts`, `backend/src/core/amazon/writes.ts`), keep BOTH people's lines.
 2. **Never edit** ridhi-apps, `frontend/src`, `frontend/public` or the copied frontend tests (the page changes only after
    the freeze). Never touch the live Apps Script: no `clasp push`, ever; `backend/apps-script/` is a read-only copy.
-3. **No key values anywhere**: not in files in git, not in logs, not in chat. Keys live only in `.env` (git-ignored) and
-   on the server. Add NEW names to `.env.example` with no value. A missing key → list its NAME, skip that part, go on.
+3. **No key values anywhere**: not in files in git, not in logs, not in chat. **There is NO `.env` on our PCs**: every
+   setting and key lives only in the droplet's environment on DigitalOcean. Never ask anyone to fill a `.env`.
+   `.env.example` is the list of NAMES: add NEW names there with no value. A missing key → list its NAME, skip that
+   part, go on.
 4. **The three switches stay 0** on PCs and the test server: `AMAZON_WRITES`, `MAIL_OUT`, `TIMERS`. Every call that
    changes Amazon must be refused unless `AMAZON_WRITES=1`; a call that only reads is added to the read-only list in
    `core/amazon/writes.ts` with a test.
@@ -42,13 +44,15 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
 7. **Tests use stand-ins only** (no real Amazon, Supabase, Claude or mail). For each route: normal, empty, error,
    missing parameter, both brands (Ridhi and CPC); reports also "in progress" and FATAL.
 8. **Parity, ready for the end:** add each route to `tools/parity.ts` with 2 example requests (values from `PARITY_*`
-   names in `.env`). Mark ported routes **SHADOW** in `docs/ownership.md` and `docs/port-map.md`.
+   names in the droplet's environment; parity itself runs on the droplet). Mark ported routes **SHADOW** in `docs/ownership.md` and `docs/port-map.md`.
 9. **Migrations:** `git pull` first and take the next free number. Service_role only, RLS on, safe to run twice.
    Never run SQL on Supabase yourself: tell the person to run it in the SQL editor.
 10. **No new npm packages** unless truly needed (the office network may block npm): list them instead.
 11. **No hidden background servers.** A server you start for a check runs in the foreground and is stopped after.
 12. **Timers move in one go** at switch time (off in Apps Script, on here, the same day), never both at once.
+13. **On a PC: build and test only, with stand-ins** (`npm run check`, `npm run build --prefix backend`). **Real runs
+    happen on the droplet**: `npm run mirror`, `tools/parity.ts`, `/health` with real settings (`docs/runbook.md`).
 
 ## Every report ends with, in simple English
 What was built (one line each) · test results (lint, typecheck, tests, build) · odd behaviour kept · Amazon calls added
-to the read-only list · new `.env` names · migrations to run · packages to install later · the commit id.
+to the read-only list · new setting names (added to `.env.example`) · migrations to run · packages to install later · the commit id.

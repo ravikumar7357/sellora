@@ -24,7 +24,7 @@ test/                 node:test — npm test
 
 ```
 npm ci
-npm run dev        # http://localhost:3000/health  (reads ../.env if there is one)
+npm run dev        # http://localhost:3000/health: on a PC there are no settings (no .env), so it lists what is missing
 npm test
 npm run typecheck
 npm run build      # → dist/ (what the Docker image runs)

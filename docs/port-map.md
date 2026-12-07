@@ -295,8 +295,8 @@ Sellora-Backend's (`brands`, `sales_hourly`, `sales_daily`, `shop_breakdown`, `a
 
 ## 4. Keys — Script Properties that are secrets → `.env` names
 
-Names only. Same name as today wherever possible, so a value is copied one for one. They live in `.env` locally
-(git-ignored) and in the server's secret store. **Count: 20 secrets carried over + 2 new (Supabase).**
+Names only. Same name as today wherever possible, so a value is copied one for one. They live only in the droplet's
+environment on DigitalOcean (no `.env` on our PCs); `.env.example` lists the names. **Count: 20 secrets carried over + 2 new (Supabase).**
 
 | Script Property (today) | `.env` name | Used by |
 |---|---|---|

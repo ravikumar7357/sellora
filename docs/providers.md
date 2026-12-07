@@ -1,4 +1,4 @@
-# Providers — the database and the sign-in are chosen in `.env`
+# Providers — the database and the sign-in are chosen by settings
 
 Two settings decide **where the data lives** and **who checks a sign-in**. Changing them changes no module: the
 modules only use the stores and the sign-in check that `backend/src/core/services.ts` hands them. With neither set,
@@ -39,8 +39,7 @@ token's SHA-256, never the token itself.
 
 | Where | `DATA_PROVIDER` | `AUTH_PROVIDER` |
 |---|---|---|
-| A PC with the Supabase keys in `.env` | `supabase` | `firebase` |
-| A PC with no keys (just to look at pages) | `memory` | `none` |
+| A PC: build and test only. There's no `.env` on our PCs, so nothing is set. To click through backend routes with no keys, start it with `DATA_PROVIDER=memory AUTH_PROVIDER=none` in the shell, not in a file | defaults (`supabase` with no keys), or `memory` | defaults, or `none` |
 | Tests (`npm test`) | stand-ins: memory stores, a stand-in Supabase (`backend/test/supabase-standin.ts`) | stand-ins |
 | The test server | `supabase` | `firebase` until the freeze, then `supabase` |
 | The live server | `supabase` | `firebase` until the freeze, then `supabase` |

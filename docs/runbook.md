@@ -1,16 +1,35 @@
 # Runbook
 
-## Run locally
+## Where settings live: only on the droplet
 
-| | With Docker Desktop | Without Docker (Node 24) |
-|---|---|---|
-| Install | — | `cd sellora` · `npm ci` · `npm ci --prefix backend` |
-| Start | `cd sellora` · `docker compose -f infra/docker-compose.yml up --build` | `npm run dev:backend` (terminal 1) · `npm run dev:frontend` (terminal 2) |
-| Page | <http://localhost:8081> | <http://localhost:8081> |
-| Backend | <http://localhost:3000/health> | <http://localhost:3000/health> |
-| Stop | Ctrl+C, then `docker compose -f infra/docker-compose.yml down` | Ctrl+C in each terminal |
+There is **no `.env` on our PCs**. Every setting and key lives only in the droplet's environment on DigitalOcean
+(`/opt/sellora/.env`, readable by the deploy user only, read by the containers). `.env.example` in git is the list of
+names, with no values. Nobody is ever asked to fill a `.env` on a PC.
 
-Settings: copy `.env.example` to `.env`. Both ways read it. Leave a value empty when you don't need it.
+## On a PC: build and test only
+
+| | |
+|---|---|
+| Install | `cd sellora` · `npm ci` · `npm ci --prefix backend` |
+| Check everything | `npm run check` (lint, typecheck, every test, with stand-ins: no real Amazon, Supabase, sign-in or mail) |
+| Build | `npm run build --prefix backend` · `node frontend/scripts/assemble.js` |
+| Look at the page | `npm run dev:frontend` → <http://localhost:8081> (Ctrl+C stops it). It still calls today's Apps Script. |
+
+`npm run dev:backend` (or `docker compose -f infra/docker-compose.yml up --build`) also starts on a PC, but with no
+settings: a GET answers "API_KEY is not set on the backend." and `/health` lists the missing names. That is expected.
+
+## Real runs: on the droplet
+
+Anything that needs a real key runs on the droplet, with the droplet's settings:
+
+| What | How, on the droplet |
+|---|---|
+| Health | `curl -s http://127.0.0.1:3000/health`: the version, the providers, the switches, and the NAMES of missing settings (never values) |
+| Copy the caches from Apps Script once (`npm run mirror`) | `docker compose exec backend node dist/cli/mirror.js`, in the folder of the droplet's compose file |
+| Parity (`tools/parity.ts`) | from a checkout of this repo, with Node 24: `node --env-file=/opt/sellora/.env tools/parity.ts --examples batch-7a` |
+
+The droplet's layout (its folder, its compose file, Node for `tools/`) is set up in Vishesh's batch 0
+(`infra/server/`). Until that's done, these runs wait: they never move to a PC.
 
 ## Health
 
@@ -23,12 +42,13 @@ Settings: copy `.env.example` to `.env`. Both ways read it. Leave a value empty 
 
 1. Switch it back: delete its line in `frontend/config/backend.js`, then build and deploy the page. Apps Script answers
    again at once.
-2. Then look: the backend log (JSON lines; request lines carry query names, never values) and
-   `node tools/parity.ts <route> …`.
+2. Then look, on the droplet: the backend log (JSON lines; request lines carry query names, never values) and
+   `node --env-file=/opt/sellora/.env tools/parity.ts <route> …`.
 
 ## Secrets — names only (values never in git, chat or logs)
 
-**On the server**, in `/opt/sellora/.env`, readable by the deploy user only. The names are in `.env.example`:
+**On the droplet only**, in `/opt/sellora/.env`, readable by the deploy user only. No PC has these values. The names are
+in `.env.example`:
 `API_KEY`, `WRITE_KEY`, `FIREBASE_WEB_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, and later `SP_CLIENT_ID`,
 `SP_CLIENT_SECRET`, `SP_REFRESH_TOKEN`, `CPC_CLIENT_ID`, `CPC_CLIENT_SECRET`, `CPC_REFRESH_TOKEN`, `SP_ADS_CLIENT_ID`,
 `SP_ADS_CLIENT_SECRET`, `SP_ADS_REFRESH_TOKEN`, `CPC_ADS_CLIENT_ID`, `CPC_ADS_CLIENT_SECRET`, `CPC_ADS_REFRESH_TOKEN`.
