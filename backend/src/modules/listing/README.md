@@ -1,8 +1,36 @@
 # Module: listing — owner Vansh
 
-**No code yet (Step 1).** This module will port, one route at a time, what Pricing-API (Apps Script) does today for the
-Listing screens: Listing Health, Listing Rules, Workspace, Fix all, Image Manager, Listing Errors, Create Listing, Listing Optimiser, A+ Content, BSR Audit, Bought Together, launch review. Until a route is ported, this backend answers it with 501 "not ported yet" and the
-pages keep calling Apps Script (`frontend/config/backend.js`).
+This module ports, one route at a time, what Pricing-API (Apps Script) does today for the Listing screens: Listing
+Health, Listing Rules, Workspace, Fix all, Image Manager, Listing Errors, Create Listing, Listing Optimiser, A+ Content,
+BSR Audit, Bought Together, launch review. A route not ported yet answers 501 "not ported yet"; the pages keep calling
+Apps Script (`frontend/config/backend.js`) until a route is switched.
+
+## Ported: batch 7a (7 Dec 2026) — SHADOW
+
+The 11 read routes of Listing Fix, Images and Feed, line for line: `plumbing.ts` (limgSp_, limgErr_, limgSeller_),
+`images.ts` (ListingImages.gs), `fix.ts` (ListingFix.gs + Code.gs's inline `lfix:cat`), `create.ts` (lcreateComp_),
+`feed.ts` (ListingFeed.gs), `logs.ts` (the LIMG_LOG / LFIX_LOG lists, from `listing_changes`); `../research/prices.ts`
+(Research.gs pricesForAsins_, which `lfix:comp` uses). Tests: `backend/test/listing.test.ts`. None of them changes
+Amazon (their only POSTs are a fees estimate and a batch price lookup, both reads).
+
+**Kept the same although odd** (translate, don't redesign — fix them in Apps Script and here together, if at all):
+
+1. `lfix:cat` keeps only UPPER-case 10-character ASINs (lower case is dropped, unlike `lfix:comp`); with none left it
+   still asks Amazon with an empty list and answers Amazon's error.
+2. `lfix:schema` adds `_required` only when at least one attribute was not in its 6-hour cache; a cached entry is cut
+   at 95,000 characters, and a cut one fails to parse on the next read (the route then answers `{ ok: false }`).
+3. `lfix:schema` skips `language_tag` / `marketplace_id` at the first level but not one level down.
+4. `limg:page` / `limg:get`: a value Amazon leaves empty (`size: [{}]`, a `mainImage` with no link) is `undefined`, so
+   the field is missing from the JSON instead of `''`.
+5. `lfeed:status` writes a "feed report" log row every time a finished report is read (`p.log !== false` can never be
+   false on a GET): asking twice writes two rows.
+6. `lfeed:log` takes the last 100 rows of BOTH brands, then keeps one brand's: a brand can see fewer than 100.
+7. `limg:history` / `lfix:history` mix both brands (the logs never had a brand filter).
+8. The seller id: with none known, `limg:get` answers the seller-id error before "Give a SKU or an ASIN."; the error
+   still says "Set Script Property <B>_SELLER_ID" (here: the `.env` setting of that name); any ASIN is used to ask
+   for it (the old map mixed both brands).
+9. `lfix:comp` asks a price one by one (1.8 s apart) also for ASINs Amazon's catalog did not return.
+10. LIMG_LOG / LFIX_LOG keep only what fits in 8,500 characters (about the last 50 changes).
 
 How a route moves: [docs/migration-plan.md](../../../../docs/migration-plan.md). Source of these lists:
 [docs/ownership.md](../../../../docs/ownership.md) (built from Pricing-API/Code.gs doGet / doPost on 4 Dec 2026 — re-read
@@ -14,17 +42,17 @@ Code.gs before porting; it keeps changing until Step 4).
 |---|---|---|---|---|---|---|
 | `kwscout:run` | GET | kwsAsk_ | KeywordScout.gs | listing/kw-win.js | AS |  |
 | `kwscout:status` | GET | kwsStatus_ | KeywordScout.gs | listing/kw-win.js | AS |  |
-| `limg:get` | GET | limgGet_ | ListingImages.gs | listing/image-manager.js, listing/listing-bf.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js | AS |  |
-| `lfix:get` | GET | lfixGet_ | ListingFix.gs | listing/aplus-audit.js, listing/create-listing.js, listing/debug-90244.js, listing/family-check.js, listing/family-format.js, listing/fix-all.js, listing/image-manager.js, listing/kw-fix.js, listing/listing-bf.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js, listing/title-fix.js | AS |  |
-| `lfix:schema` | GET | lfixSchema_ | ListingFix.gs | listing/create-listing.js, listing/create-new.js, listing/listing-errors.js, listing/listing-workspace.js, listing/season-planner.js | AS |  |
-| `lfix:history` | GET | lfixHistory_ | ListingFix.gs | listing/debug-90244.js | AS |  |
-| `lfix:content` | GET | lfixContent_ | ListingFix.gs | listing/fix-all.js, listing/listing-content.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js | AS |  |
-| `lfix:cat` | GET | limgSp_ (inline in Code.gs) | Code.gs → ListingImages.gs | listing/create-new.js, listing/family-check.js, listing/listing-match.js | AS |  |
-| `lfix:comp` | GET | lcreateComp_ | ListingCreate.gs | listing/create-new.js | AS |  |
-| `lfeed:status` | GET | lfeedStatus_ | ListingFeed.gs | listing/listing-feed.js | AS |  |
-| `lfeed:log` | GET | lfeedLogRead_ | ListingFeed.gs | listing/listing-feed.js | AS |  |
-| `limg:history` | GET | limgHistory_ | ListingImages.gs | listing/image-manager.js | AS |  |
-| `limg:page` | GET | limgPage_ | ListingImages.gs | listing/image-manager.js, listing/listing-match.js | AS |  |
+| `limg:get` | GET | limgGet_ | ListingImages.gs | listing/image-manager.js, listing/listing-bf.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js | SHADOW |  |
+| `lfix:get` | GET | lfixGet_ | ListingFix.gs | listing/aplus-audit.js, listing/create-listing.js, listing/debug-90244.js, listing/family-check.js, listing/family-format.js, listing/fix-all.js, listing/image-manager.js, listing/kw-fix.js, listing/listing-bf.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js, listing/title-fix.js | SHADOW |  |
+| `lfix:schema` | GET | lfixSchema_ | ListingFix.gs | listing/create-listing.js, listing/create-new.js, listing/listing-errors.js, listing/listing-workspace.js, listing/season-planner.js | SHADOW |  |
+| `lfix:history` | GET | lfixHistory_ | ListingFix.gs | listing/debug-90244.js | SHADOW |  |
+| `lfix:content` | GET | lfixContent_ | ListingFix.gs | listing/fix-all.js, listing/listing-content.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js | SHADOW |  |
+| `lfix:cat` | GET | limgSp_ (inline in Code.gs) | Code.gs → ListingImages.gs | listing/create-new.js, listing/family-check.js, listing/listing-match.js | SHADOW |  |
+| `lfix:comp` | GET | lcreateComp_ | ListingCreate.gs | listing/create-new.js | SHADOW |  |
+| `lfeed:status` | GET | lfeedStatus_ | ListingFeed.gs | listing/listing-feed.js | SHADOW |  |
+| `lfeed:log` | GET | lfeedLogRead_ | ListingFeed.gs | listing/listing-feed.js | SHADOW |  |
+| `limg:history` | GET | limgHistory_ | ListingImages.gs | listing/image-manager.js | SHADOW |  |
+| `limg:page` | GET | limgPage_ | ListingImages.gs | listing/image-manager.js, listing/listing-match.js | SHADOW |  |
 | `listing:audit` | GET | listingAudit_ | ListingOptimiser.gs | — | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
 | `listing:keywords` | GET | listingKeywords_ | ListingOptimiser.gs | — | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
 | `listing:review` | GET | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | AS | GET form; the optimiser sends the POST form |

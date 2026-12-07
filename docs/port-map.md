@@ -53,6 +53,9 @@ inventory 2, reimbursement 0) and are ported. **22 serve the ERP** (table 1b) an
 
 ### 1a. Sellora's routes (78)
 
+**SHADOW** after the module = built in the new backend and ready for `tools/parity.ts`; the pages still call Apps
+Script. Batch 7a (7 Dec): the 11 Listing Fix / Images / Feed reads.
+
 | Route | .gs function (file:line) | R / W | What it uses | Module | Code.gs line |
 |---|---|---|---|---|---|
 | `ping` | getToken_ (SpApi.gs:18) | R | SP (login only) | core | 139 |
@@ -75,17 +78,17 @@ inventory 2, reimbursement 0) and are ported. **22 serve the ERP** (table 1b) an
 | `cache` (Ads tabs) | adsCacheRead_ (AdsEntities.gs:114) | R | SHEET Ads cache (the 7 `ADS_TABS`) | core | 218–221 |
 | `cache` (other tabs) | cacheRead_ (Nightly.gs:129) · lmCacheRead_ (ListingMatch.gs:168) for `lm(Meta\|Listings_\|Catalog_\|Aplus_)` | R | SHEET main cache · SHEET Listing cache | core | 223–226 |
 | `cacheState` | nState_ (Nightly.gs:139) | R | PROPS `NIGHTLY_STATE` | core | 227 |
-| `limg:get` | limgGet_ (ListingImages.gs:148) | R (+W seller id) | SP listings + catalog, PROPS `<b>_SELLER_ID` | listing | 236 |
-| `lfix:get` | lfixGet_ (ListingFix.gs:20) | R | SP listings (issues, attributes) | listing | 238 |
-| `lfix:schema` | lfixSchema_ (ListingFix.gs:77) | R | SP product type definitions, CACHE | listing | 239 |
-| `lfix:history` | lfixHistory_ (ListingFix.gs:154) | R | PROPS `LFIX_LOG` | listing | 240 |
-| `lfix:content` | lfixContent_ (ListingFix.gs:164) | R | SP listings | listing | 241 |
-| `lfix:cat` | inline → limgSp_ (ListingImages.gs:52) | R | SP catalog | listing | 242 |
-| `lfix:comp` | lcreateComp_ (ListingCreate.gs:74) | R | SP catalog (competitor ASINs) | listing | 243 |
-| `lfeed:status` | lfeedStatus_ (ListingFeed.gs:229) | R | SP feeds (result document) | listing | 244 |
-| `lfeed:log` | lfeedLogRead_ (ListingFeed.gs:273) | R | SHEET feed log (`LFEED_LOG_ID`) | listing | 245 |
-| `limg:history` | limgHistory_ (ListingImages.gs:377) | R | PROPS `LIMG_LOG` | listing | 246 |
-| `limg:page` | limgPage_ (ListingImages.gs:203) | R | SP listings + catalog | listing | 247 |
+| `limg:get` | limgGet_ (ListingImages.gs:148) | R (+W seller id) | SP listings + catalog, PROPS `<b>_SELLER_ID` | listing · **SHADOW** (7a) | 236 |
+| `lfix:get` | lfixGet_ (ListingFix.gs:20) | R | SP listings (issues, attributes) | listing · **SHADOW** (7a) | 238 |
+| `lfix:schema` | lfixSchema_ (ListingFix.gs:77) | R | SP product type definitions, CACHE | listing · **SHADOW** (7a) | 239 |
+| `lfix:history` | lfixHistory_ (ListingFix.gs:154) | R | PROPS `LFIX_LOG` | listing · **SHADOW** (7a) | 240 |
+| `lfix:content` | lfixContent_ (ListingFix.gs:164) | R | SP listings | listing · **SHADOW** (7a) | 241 |
+| `lfix:cat` | inline → limgSp_ (ListingImages.gs:52) | R | SP catalog | listing · **SHADOW** (7a) | 242 |
+| `lfix:comp` | lcreateComp_ (ListingCreate.gs:74) | R | SP catalog (competitor ASINs) | listing · **SHADOW** (7a) | 243 |
+| `lfeed:status` | lfeedStatus_ (ListingFeed.gs:229) | R | SP feeds (result document) | listing · **SHADOW** (7a) | 244 |
+| `lfeed:log` | lfeedLogRead_ (ListingFeed.gs:273) | R | SHEET feed log (`LFEED_LOG_ID`) | listing · **SHADOW** (7a) | 245 |
+| `limg:history` | limgHistory_ (ListingImages.gs:377) | R | PROPS `LIMG_LOG` | listing · **SHADOW** (7a) | 246 |
+| `limg:page` | limgPage_ (ListingImages.gs:203) | R | SP listings + catalog | listing · **SHADOW** (7a) | 247 |
 | `listing:audit` | listingAudit_ (ListingOptimiser.gs:28) | R | SP catalog | listing | 248 |
 | `listing:keywords` | listingKeywords_ (ListingOptimiser.gs:285) | R | SHEET `srchTerm`, `adGroup` | listing | 251 |
 | `listing:review` | listingReview_ (ListingOptimiser.gs:1289) | R | SP, SHEET `srchTerm`, `adGroup` | listing | 253 |
@@ -381,7 +384,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | 4 | Inventory reads | `age:create`, `age:poll` | S | Vishesh |
 | 5 | Sales reads | `daily:recent`, `live:yoy`, `live:range`, `live:hist`, `live:months`, `ba:check`, `ba:create`, `ba:poll`, `sales:cat`, `sales:chunk` (10) | M | Vansh |
 | 6 | Ads reads | `ads:profiles`, `ads:ppcCreate/Range/Status/Fetch`, `daily:sales`, `imgs`, `parents`, `weekly:sales`, `weekly:keys`, `traffic:create/status/fetch`, `agNow:ask/get`, `adState:build` (16) | L | Vishesh |
-| 7 | Listing reads | `limg:get/history/page`, `lfix:get/schema/history/content/cat/comp`, `lfeed:status/log`, `listing:audit/keywords/review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`, `lh:create/poll/content/aplusasin/aplusdoc/bsr/aplus`, `notify:approval` (32) | XL | Vansh |
+| 7 | Listing reads (**7a SHADOW 7 Dec**: `lfix:get/schema/history/content/cat/comp`, `limg:get/history/page`, `lfeed:status/log`) | `limg:get/history/page`, `lfix:get/schema/history/content/cat/comp`, `lfeed:status/log`, `listing:audit/keywords/review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`, `lh:create/poll/content/aplusasin/aplusdoc/bsr/aplus`, `notify:approval` (32) | XL | Vansh |
 | 8 | Ads writes (ours) | `POST ai:plan` (Claude spend, `ai_calls`) | S | Vishesh |
 | 9 | Sales writes (ours) | `POST lads:put`, `POST lads:drop`, `POST ai:sales_insight` | S | Vansh |
 | 10 | Listing writes (Amazon) | `POST limg:patch`, `POST lfix:patch`, `POST lcreate:put`, `POST lfeed:send`, `POST limg:upload` — behind `AMAZON_WRITES`, tested with test data, never with parity | M | Vansh |

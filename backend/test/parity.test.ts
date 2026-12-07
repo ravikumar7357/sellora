@@ -69,3 +69,12 @@ test('parity: "Same answer.", a difference, and a route not ported yet', async (
     fakeAppsScript.close();
   }
 });
+
+test('parity examples: every ported listing route has 2 example requests; placeholders come from PARITY_* or are named', async () => {
+  const { EXAMPLES, BATCHES, fillExample } = await import('../../tools/parity.ts');
+  const { routes } = await import('../src/modules/listing/index.ts');
+  for (const r of routes) assert.equal(EXAMPLES[r.key]?.length, 2, r.key);
+  assert.deepEqual([...BATCHES['batch-7a']!].sort(), routes.map(r => r.key).sort());
+  assert.deepEqual(fillExample(['brand=CPC', 'asins={CPC_ASIN},{SP_ASIN}'], { PARITY_CPC_ASIN: 'B0C', PARITY_SP_ASIN: 'B0S' }), { words: ['brand=CPC', 'asins=B0C,B0S'], missing: [] });
+  assert.deepEqual(fillExample(['sku={SP_SKU}', 'x={SP_SKU}'], {}).missing, ['PARITY_SP_SKU']);
+});

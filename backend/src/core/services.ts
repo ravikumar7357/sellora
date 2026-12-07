@@ -18,6 +18,7 @@ import type { FetchLike } from './gas/url-fetch.ts';
 import { SpApi } from './amazon/client.ts';
 import { AdsApi } from './ads/login.ts';
 import { JobRunner, MemoryJobRunLog, SupabaseJobRunLog, type JobRunLog } from './jobs/runner.ts';
+import { SupabaseListingChanges, type ListingChangesStore } from './db/listing-changes.ts';
 
 export interface Services {
   config: Config;
@@ -28,6 +29,8 @@ export interface Services {
   props: PropertyStore | null;
   leases: LeaseStore | null;
   files: FileStore | null;
+  /** sellora.listing_changes: LIMG_LOG, LFIX_LOG and the feed log sheet (core/db/listing-changes.ts). */
+  listingChanges: ListingChangesStore | null;
   scriptCache: ScriptCache;
   session: Session;
   mail: MailApp;
@@ -36,6 +39,8 @@ export interface Services {
   jobLog: JobRunLog;
   runner: JobRunner;
   fetch: FetchLike;
+  /** Utilities.sleep. Tests pass one that does not wait. */
+  sleep: (ms: number) => Promise<void>;
 }
 
 type Quiet = Pick<Logger, 'info' | 'warn' | 'error'>;
@@ -55,6 +60,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
   const db = o.db !== undefined ? o.db : createDb(config);
   const scriptCache = o.scriptCache ?? new ScriptCache();
   const leases = o.leases !== undefined ? o.leases : db ? new SupabaseLeaseStore(db) : null;
+  const sleep = o.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, Math.max(0, ms))));
   const jobLog = o.jobLog ?? (db ? new SupabaseJobRunLog(db) : new MemoryJobRunLog());
   return {
     config,
@@ -64,14 +70,16 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     props: o.props !== undefined ? o.props : db ? new SupabasePropertyStore(db) : null,
     leases,
     files: o.files !== undefined ? o.files : db ? new SupabaseFileStore(db, config.STORAGE_BUCKET) : null,
+    listingChanges: o.listingChanges !== undefined ? o.listingChanges : db ? new SupabaseListingChanges(db) : null,
     scriptCache,
     session: o.session ?? createSession(config),
     mail: o.mail ?? new MailApp(config, logger as unknown as MailLog, opts.mailTransport ?? null),
-    sp: o.sp ?? new SpApi({ config, fetch: doFetch, cache: scriptCache, log: logger }),
+    sp: o.sp ?? new SpApi({ config, fetch: doFetch, cache: scriptCache, log: logger, sleep }),
     ads: o.ads ?? new AdsApi({ config, fetch: doFetch, cache: scriptCache, log: logger }),
     jobLog,
     runner: o.runner ?? new JobRunner({ log: jobLog, ...(leases ? { leases } : {}), logger }),
     fetch: doFetch,
+    sleep,
   };
 }
 

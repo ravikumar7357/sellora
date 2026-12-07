@@ -104,17 +104,17 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `cacheState` | GET | nState_ | Nightly.gs | — | core (jobs) | Vishesh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
 | `kwscout:run` | GET | kwsAsk_ | KeywordScout.gs | listing/kw-win.js | listing | Vansh | AS |  |
 | `kwscout:status` | GET | kwsStatus_ | KeywordScout.gs | listing/kw-win.js | listing | Vansh | AS |  |
-| `limg:get` | GET | limgGet_ | ListingImages.gs | listing/image-manager.js, listing/listing-bf.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js | listing | Vansh | AS |  |
-| `lfix:get` | GET | lfixGet_ | ListingFix.gs | listing/aplus-audit.js, listing/create-listing.js, listing/debug-90244.js, listing/family-check.js, listing/family-format.js, listing/fix-all.js, listing/image-manager.js, listing/kw-fix.js, listing/listing-bf.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js, listing/title-fix.js | listing | Vansh | AS |  |
-| `lfix:schema` | GET | lfixSchema_ | ListingFix.gs | listing/create-listing.js, listing/create-new.js, listing/listing-errors.js, listing/listing-workspace.js, listing/season-planner.js | listing | Vansh | AS |  |
-| `lfix:history` | GET | lfixHistory_ | ListingFix.gs | listing/debug-90244.js | listing | Vansh | AS |  |
-| `lfix:content` | GET | lfixContent_ | ListingFix.gs | listing/fix-all.js, listing/listing-content.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js | listing | Vansh | AS |  |
-| `lfix:cat` | GET | limgSp_ (inline in Code.gs) | Code.gs → ListingImages.gs | listing/create-new.js, listing/family-check.js, listing/listing-match.js | listing | Vansh | AS |  |
-| `lfix:comp` | GET | lcreateComp_ | ListingCreate.gs | listing/create-new.js | listing | Vansh | AS |  |
-| `lfeed:status` | GET | lfeedStatus_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | AS |  |
-| `lfeed:log` | GET | lfeedLogRead_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | AS |  |
-| `limg:history` | GET | limgHistory_ | ListingImages.gs | listing/image-manager.js | listing | Vansh | AS |  |
-| `limg:page` | GET | limgPage_ | ListingImages.gs | listing/image-manager.js, listing/listing-match.js | listing | Vansh | AS |  |
+| `limg:get` | GET | limgGet_ | ListingImages.gs | listing/image-manager.js, listing/listing-bf.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js | listing | Vansh | SHADOW |  |
+| `lfix:get` | GET | lfixGet_ | ListingFix.gs | listing/aplus-audit.js, listing/create-listing.js, listing/debug-90244.js, listing/family-check.js, listing/family-format.js, listing/fix-all.js, listing/image-manager.js, listing/kw-fix.js, listing/listing-bf.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js, listing/title-fix.js | listing | Vansh | SHADOW |  |
+| `lfix:schema` | GET | lfixSchema_ | ListingFix.gs | listing/create-listing.js, listing/create-new.js, listing/listing-errors.js, listing/listing-workspace.js, listing/season-planner.js | listing | Vansh | SHADOW |  |
+| `lfix:history` | GET | lfixHistory_ | ListingFix.gs | listing/debug-90244.js | listing | Vansh | SHADOW |  |
+| `lfix:content` | GET | lfixContent_ | ListingFix.gs | listing/fix-all.js, listing/listing-content.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js | listing | Vansh | SHADOW |  |
+| `lfix:cat` | GET | limgSp_ (inline in Code.gs) | Code.gs → ListingImages.gs | listing/create-new.js, listing/family-check.js, listing/listing-match.js | listing | Vansh | SHADOW |  |
+| `lfix:comp` | GET | lcreateComp_ | ListingCreate.gs | listing/create-new.js | listing | Vansh | SHADOW |  |
+| `lfeed:status` | GET | lfeedStatus_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | SHADOW |  |
+| `lfeed:log` | GET | lfeedLogRead_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | SHADOW |  |
+| `limg:history` | GET | limgHistory_ | ListingImages.gs | listing/image-manager.js | listing | Vansh | SHADOW |  |
+| `limg:page` | GET | limgPage_ | ListingImages.gs | listing/image-manager.js, listing/listing-match.js | listing | Vansh | SHADOW |  |
 | `listing:audit` | GET | listingAudit_ | ListingOptimiser.gs | — | listing | Vansh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
 | `listing:keywords` | GET | listingKeywords_ | ListingOptimiser.gs | — | listing | Vansh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
 | `listing:review` | GET | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | listing | Vansh | AS | GET form; the optimiser sends the POST form |

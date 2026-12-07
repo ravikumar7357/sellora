@@ -47,6 +47,7 @@ export const ENV_SCHEMA = z.object({
   CPC_CLIENT_ID: opt(), CPC_CLIENT_SECRET: opt(), CPC_REFRESH_TOKEN: opt(),
   SP_REGION: opt(), CPC_REGION: opt(),                 // na | eu | fe; not set = na (spHost_)
   SP_MARKETPLACE_ID: opt(), CPC_MARKETPLACE_ID: opt(), // not set = ATVPDKIKX0DER (marketplaceId_)
+  SP_SELLER_ID: opt(), CPC_SELLER_ID: opt(),           // not set = asked of Amazon once and kept in job_cursor (limgSeller_)
 
   /* Amazon Ads API, per brand — AdsApi.gs reads <brand>_ADS_* the same way */
   SP_ADS_CLIENT_ID: opt(), SP_ADS_CLIENT_SECRET: opt(), SP_ADS_REFRESH_TOKEN: opt(),

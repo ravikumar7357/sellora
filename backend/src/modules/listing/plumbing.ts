@@ -1,0 +1,127 @@
+/* THE LISTING PLUMBING — ListingImages.gs section 2 (limgSp_, limgErr_, limgSeller_) and section 1 (the slots), shared by
+ * ListingImages, ListingFix, ListingCreate and ListingFeed. Translated line for line: same calls, same texts.
+ *
+ *   Code.gs setBrand_(p.brand) set a global ACTIVE_PREFIX; here every function is given its brand (brandOf(p.brand)).
+ *   prop_('<B>_SELLER_ID')   the .env setting first (port-map 3c), then the value kept in job_cursor when it was found.
+ *   skuAsinMap_()           (SkuPictures.gs) read the ERP's Catalog workbooks for ANY ASIN to ask the Fees API with. Here:
+ *                            the first ASIN in sellora.catalog (batch 2 fills it) — SP's rows first, as skuAsinMap_. */
+import type { Services } from '../../core/services.ts';
+import type { SpApi } from '../../core/amazon/client.ts';
+import type { PropertyStore } from '../../core/gas/properties.ts';
+import type { ScriptCache } from '../../core/gas/script-cache.ts';
+import type { ListingChangesStore } from '../../core/db/listing-changes.ts';
+import type { FetchLike } from '../../core/gas/url-fetch.ts';
+import type { Config } from '../../core/config/env.ts';
+import type { Db } from '../../core/db/supabase.ts';
+import { need } from '../../core/services.ts';
+import { brandOf, type Brand } from '../../core/amazon/types.ts';
+
+/* Amazon's JSON, read as the old JavaScript reads it: any field may be missing, any shape. The one place `any` is allowed
+ * in this module — the ports stay line-for-line with the .gs code instead of re-typing Amazon's documents. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+
+/** Everything a listing route uses, from the services. */
+export interface ListingDeps {
+  config: Config;
+  sp: SpApi;
+  props: PropertyStore | null;
+  cache: ScriptCache;
+  db: Db | null;
+  fetch: FetchLike;
+  sleep: (ms: number) => Promise<void>;
+  /** sellora.listing_changes; the routes that need it call changes() (a clear error naming the missing settings). */
+  changes: () => ListingChangesStore;
+  log: { info(o: object, msg: string): void };
+  now: () => number;
+}
+
+export function listingDeps(s: Services, log?: { info(o: object, msg: string): void }): ListingDeps {
+  return {
+    config: s.config, sp: s.sp, props: s.props, cache: s.scriptCache, db: s.db, fetch: s.fetch, sleep: s.sleep,
+    changes: () => need(s, s.listingChanges, 'The listing change log'),
+    log: log ?? { info: () => undefined },
+    now: Date.now,
+  };
+}
+
+/** Code.gs setBrand_. */
+export const setBrand_ = (b: unknown): Brand => brandOf(b);
+
+/* ---- 1. SLOTS ---- */
+export const LIMG_SLOTS = ['MAIN', 'PT01', 'PT02', 'PT03', 'PT04', 'PT05', 'PT06', 'PT07', 'PT08', 'SWCH'] as const;
+export const LIMG_ATTR: Record<string, string> = {
+  MAIN: 'main_product_image_locator',
+  PT01: 'other_product_image_locator_1', PT02: 'other_product_image_locator_2',
+  PT03: 'other_product_image_locator_3', PT04: 'other_product_image_locator_4',
+  PT05: 'other_product_image_locator_5', PT06: 'other_product_image_locator_6',
+  PT07: 'other_product_image_locator_7', PT08: 'other_product_image_locator_8',
+  SWCH: 'swatch_product_image_locator',
+};
+
+/* ---- 2. AMAZON PLUMBING ---- */
+
+export interface SpAnswer { code: number; body: J }
+
+/** limgSp_: status + body, never throws on a status (the write guard and a missing login still throw). */
+export const limgSp_ = (d: ListingDeps, brand: Brand, path: string, method = 'get', payload?: unknown): Promise<SpAnswer> =>
+  d.sp.limgSp_<J>(brand, path, method, payload);
+
+export function limgErr_(r: SpAnswer, what: string): J {
+  const errs: J[] = (r.body && r.body.errors) || [];
+  const msg = errs.map(e => (e.code || '') + ': ' + (e.message || '')).join(' | ')
+    || String(JSON.stringify(r.body)).slice(0, 300);
+  const out: J = { ok: false, status: r.code, error: what + ' — Amazon answered ' + r.code + ': ' + msg };
+  if (r.code === 403) {
+    out.role = false;
+    out.error += ' (403 means the SP-API app does not have the Product Listing role for this brand,'
+      + ' or the refresh token was issued before the role was added and must be re-authorised.)';
+  }
+  return out;
+}
+
+/** skuAsinMap_()'s first ASIN — any ASIN will do: the fees answer names the seller who asks. '' when there is none. */
+async function firstCatalogAsin(db: Db | null): Promise<string> {
+  if (!db) return '';
+  for (const brand of ['SP', 'CPC']) {
+    try {
+      const { data, error } = await db.from('catalog').select('sku,asin').eq('brand', brand).not('asin', 'is', null).order('sku').limit(50);
+      if (error) continue;
+      for (const r of (data ?? []) as { sku: string; asin: string }[]) {
+        const asin = String(r.asin || '').trim().toUpperCase();
+        if (String(r.sku || '').trim() && /^[A-Z0-9]{10}$/.test(asin)) return asin;
+      }
+    } catch { /* skuAsinMap_ notes the error and goes on */ }
+  }
+  return '';
+}
+
+/** limgSeller_: the brand's seller id — the setting / kept value first, otherwise asked of the Fees API once and kept. */
+export async function limgSeller_(d: ListingDeps, brand: Brand, asinHint: string): Promise<string> {
+  const key = brand + '_SELLER_ID';
+  const have = String((d.config as Record<string, unknown>)[key] ?? '').trim()
+    || (d.props ? String((await d.props.getProperty(key)) ?? '').trim() : '');
+  if (have) return have;
+  let asin = asinHint;
+  if (!asin) asin = await firstCatalogAsin(d.db);
+  if (!asin) throw new Error('No ASIN to ask Amazon for the seller id with. Set Script Property ' + key + '.');
+  const r = await limgSp_(d, brand, '/products/fees/v0/items/' + asin + '/feesEstimate', 'post', {
+    FeesEstimateRequest: {
+      MarketplaceId: d.sp.marketplaceId_(brand), IsAmazonFulfilled: true, Identifier: 'seller-id-' + d.now(),
+      PriceToEstimateFees: { ListingPrice: { CurrencyCode: 'USD', Amount: 20 } },
+    },
+  });
+  const id = r.body && r.body.payload && r.body.payload.FeesEstimateResult &&
+    r.body.payload.FeesEstimateResult.FeesEstimateIdentifier &&
+    r.body.payload.FeesEstimateResult.FeesEstimateIdentifier.SellerId;
+  if (!id) throw new Error('Amazon did not name the seller id (fees answered ' + r.code + '). Set Script Property ' + key + '.');
+  if (d.props) await d.props.setProperty(key, id);
+  return id;
+}
+
+/** The answer to `try { seller = limgSeller_(…) } catch (e) { return { ok: false, error: String(e.message || e) } }`. */
+export async function sellerOrError(d: ListingDeps, brand: Brand, asinHint: string): Promise<{ seller: string } | { err: J }> {
+  try { return { seller: await limgSeller_(d, brand, asinHint) }; } catch (e) {
+    return { err: { ok: false, error: String((e as Error)?.message || e) } };
+  }
+}

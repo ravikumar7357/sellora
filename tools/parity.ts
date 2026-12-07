@@ -6,6 +6,8 @@
  *   node tools/parity.ts weekly:keys weeks=8 --record     also saves Apps Script's answer as a golden file:
  *                                                          backend/test/golden/<route>.json
  *   node tools/parity.ts lh:poll --record --only-apps-script   record without asking the new backend (before it is built)
+ *   node tools/parity.ts --examples lfix:get              the route's example requests (EXAMPLES below), one after another
+ *   node tools/parity.ts --examples batch-7a              every example of a batch
  *
  * The route is named as backend/src/core/router/route-key.ts names it: "x:v" → ?x=v, "x" → ?x=1, "x=v" → ?x=v.
  * Extra name=value words are added to the question.
@@ -14,6 +16,10 @@
  *   APPS_SCRIPT_URL   the Pricing-API web app (…/exec)
  *   PARITY_NEW_URL    the new backend (default http://localhost:3000/exec)
  *   API_KEY           the shared read key (the same on both)
+ *   PARITY_<NAME>     what the examples' {NAME} placeholders stand for (real SKUs / ASINs are never written in git):
+ *                     PARITY_SP_SKU, PARITY_CPC_SKU, PARITY_SP_ASIN, PARITY_CPC_ASIN, PARITY_PT (a product type both
+ *                     brands sell, e.g. PILLOW), PARITY_COMP_ASINS (1–5 other sellers' ASINs, comma-separated),
+ *                     PARITY_SP_FEED_ID, PARITY_CPC_FEED_ID (a feed each brand sent before)
  *
  * GET only. Anything that CHANGES something (POST: listing patches, sends, mail, MCF) is never sent from here — it is
  * checked with test data instead. Exit 0 = same answer, 1 = differences, 2 = not set up. */
@@ -28,15 +34,46 @@ const GOLDEN = join(HERE, '..', 'backend', 'test', 'golden');
 /** Fields that change on every call, per route. Add to this as routes move. */
 const IGNORE: Record<string, string[]> = {
   'cache=*': ['at', 'updatedAt', 'built', 'stamp'],
+  // lfixSchema_ adds _required only when something was NOT in its 6-hour cache: the two backends' caches differ
+  'lfix:schema': ['_required'],
 };
 
-/* .env, if there is one — read for the three names above only, never printed. */
+/** Two example requests per ported route (batch 7a first). {NAME} = the setting PARITY_NAME. */
+export const EXAMPLES: Record<string, string[][]> = {
+  'limg:get': [['brand=SP', 'sku={SP_SKU}'], ['brand=CPC', 'asin={CPC_ASIN}']],
+  'lfix:get': [['brand=SP', 'sku={SP_SKU}'], ['brand=CPC', 'sku={CPC_SKU}']],
+  'lfix:schema': [['brand=SP', 'pt={PT}', 'attrs=item_name,bullet_point,color'], ['brand=CPC', 'pt={PT}', 'attrs=size,material,nope_not_an_attribute']],
+  'lfix:history': [[], ['sku={SP_SKU}']],
+  'lfix:content': [['brand=SP', 'skus={SP_SKU}'], ['brand=CPC', 'skus={CPC_SKU},NOT-A-REAL-SKU']],
+  'lfix:cat': [['brand=SP', 'asins={SP_ASIN}'], ['brand=CPC', 'asins={CPC_ASIN},{SP_ASIN}']],
+  'lfix:comp': [['brand=SP', 'asins={COMP_ASINS}'], ['brand=CPC', 'asins={COMP_ASINS}']],
+  'lfeed:status': [['brand=SP', 'feedId={SP_FEED_ID}'], ['brand=CPC', 'feedId={CPC_FEED_ID}']],
+  'lfeed:log': [['brand=SP'], ['brand=CPC']],
+  'limg:history': [[], ['sku={SP_SKU}']],
+  'limg:page': [['brand=SP', 'pages=1'], ['brand=CPC', 'count=1', 'after=2025-01-01T00:00:00Z', 'before=2025-07-01T00:00:00Z']],
+};
+export const BATCHES: Record<string, string[]> = {
+  'batch-7a': ['lfix:get', 'lfix:schema', 'lfix:history', 'lfix:content', 'lfix:cat', 'lfix:comp', 'limg:get', 'limg:history', 'limg:page', 'lfeed:status', 'lfeed:log'],
+};
+
+/** The example's words with {NAME} filled from PARITY_NAME; the names that are not set, when any. */
+export function fillExample(words: string[], env: Record<string, string | undefined>): { words: string[]; missing: string[] } {
+  const missing: string[] = [];
+  const out = words.map(w => w.replace(/\{([A-Z_]+)\}/g, (_m, n: string) => {
+    const v = env['PARITY_' + n];
+    if (!v) { if (!missing.includes('PARITY_' + n)) missing.push('PARITY_' + n); return ''; }
+    return v;
+  }));
+  return { words: out, missing };
+}
+
+/* .env, if there is one — read for the names above only, never printed. */
 function envFile(): Record<string, string> {
   const f = join(HERE, '..', '.env');
   if (!existsSync(f)) return {};
   const out: Record<string, string> = {};
   for (const ln of readFileSync(f, 'utf8').split(/\r?\n/)) {
-    const m = /^(APPS_SCRIPT_URL|PARITY_NEW_URL|API_KEY)=(.*)$/.exec(ln.trim());
+    const m = /^(APPS_SCRIPT_URL|PARITY_NEW_URL|API_KEY|PARITY_[A-Z_]+)=(.*)$/.exec(ln.trim());
     if (m && m[2]) out[m[1]!] = m[2].replace(/^["']|["']$/g, '');
   }
   return out;
@@ -64,14 +101,40 @@ async function ask(base: string, q: URLSearchParams, key: string): Promise<{ ms:
   return { ms: Date.now() - t0, status: r.status, body };
 }
 
+/** --examples <route | batch>: every example request, one after another. Exit 0 = all the same. */
+async function examples(target: string): Promise<number> {
+  const env = { ...envFile(), ...process.env } as Record<string, string | undefined>;
+  const routes = BATCHES[target] ?? (EXAMPLES[target] ? [target] : []);
+  if (!routes.length) { console.log('No examples for ' + target + '. Known: ' + [...Object.keys(BATCHES), ...Object.keys(EXAMPLES)].join(', ')); return 2; }
+  const missing = new Set<string>();
+  for (const r of routes) for (const ex of EXAMPLES[r] ?? []) fillExample(ex, env).missing.forEach(n => missing.add(n));
+  if (!env.APPS_SCRIPT_URL) missing.add('APPS_SCRIPT_URL');
+  if (!env.API_KEY) missing.add('API_KEY');
+  if (missing.size) { console.log('Not set (shell or .env): ' + [...missing].join(', ')); return 2; }
+  let worst = 0;
+  for (const r of routes) for (const ex of EXAMPLES[r]!) {
+    const words = fillExample(ex, env).words;
+    console.log('\n== ' + r + ' ' + words.map(w => w.replace(/=.*/, '=…')).join(' '));
+    const code = await compare(r, words, false, false, env);
+    worst = Math.max(worst, code);
+  }
+  return worst;
+}
+
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
+  const ex = args.indexOf('--examples');
+  if (ex >= 0) return examples(args[ex + 1] ?? '');
   const route = args.find(a => !a.startsWith('--') && (args.indexOf(a) === 0 || !a.includes('=')));
   if (!route) { console.log('Which route? e.g. node tools/parity.ts lh:poll brand=CPC id=123'); return 2; }
   if (route.startsWith('POST')) { console.log('POST routes change things — parity never sends them.'); return 2; }
   const extra = args.filter(a => a !== route && a.includes('=') && !a.startsWith('--'));
   const record = args.includes('--record'), onlyOld = args.includes('--only-apps-script');
   const env = { ...envFile(), ...process.env } as Record<string, string | undefined>;
+  return compare(route, extra, record, onlyOld, env);
+}
+
+async function compare(route: string, extra: string[], record: boolean, onlyOld: boolean, env: Record<string, string | undefined>): Promise<number> {
   const oldUrl = env.APPS_SCRIPT_URL, newUrl = env.PARITY_NEW_URL || 'http://localhost:3000/exec', key = env.API_KEY;
   if (!oldUrl || !key) { console.log('Set APPS_SCRIPT_URL and API_KEY (shell or .env) first.'); return 2; }
 
