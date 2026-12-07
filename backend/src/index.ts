@@ -1,6 +1,11 @@
-/* Start the backend: read the settings (a bad one stops the start, naming it — never its value), listen, stop cleanly. */
-import { loadConfig, describeConfig, ConfigError } from './core/config/env.ts';
+/* Start the backend: read the settings (a bad one stops the start, naming it — never its value), say which parts are
+ * skipped for missing settings (names only), listen, and — ONLY when TIMERS = 1 — start the scheduled jobs. Stop cleanly. */
+import { loadConfig, describeConfig, switches, ConfigError } from './core/config/env.ts';
+import { createServices } from './core/services.ts';
 import { buildServer } from './server.ts';
+import { createLogger } from './core/lib/logger.ts';
+import { Scheduler } from './core/jobs/scheduler.ts';
+import { coreJobs } from './core/jobs/jobs.ts';
 
 async function main(): Promise<void> {
   let config;
@@ -10,12 +15,21 @@ async function main(): Promise<void> {
     console.error(e instanceof ConfigError ? e.message : String(e));
     process.exit(1);
   }
-  const app = await buildServer(config);
-  app.log.info({ settings: describeConfig(config) }, 'settings read (names only)');
+  const jobLogger = createLogger(config.LOG_LEVEL);
+  const services = createServices(config, { logger: jobLogger });
+  const app = await buildServer(config, { services });
+  app.log.info({ settings: describeConfig(config), switches: switches(config) }, 'settings read (names only)');
   if (!config.API_KEY) app.log.warn('API_KEY is not set: every GET will answer "API_KEY is not set on the backend." (as Code.gs does)');
+  for (const [part, names] of Object.entries(services.missing)) app.log.warn({ part, notSet: names }, 'skipped until these are set');
+
+  const { jobs, left } = coreJobs(services);
+  for (const l of left) app.log.warn({ job: l.job, notSet: l.missing }, 'job left out until these are set');
+  const scheduler = new Scheduler({ runner: services.runner, tz: services.session.getScriptTimeZone(), timersOn: config.TIMERS === '1', logger: jobLogger });
+  scheduler.start(jobs);
 
   const stop = async (signal: string) => {
     app.log.info({ signal }, 'stopping');
+    scheduler.stop();
     await app.close();
     process.exit(0);
   };

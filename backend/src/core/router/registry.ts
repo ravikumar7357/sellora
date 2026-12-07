@@ -1,9 +1,10 @@
-/* THE PORTED ROUTES. A module adds a route by listing a RouteHandler in its src/modules/<module>/index.ts; anything not
- * listed answers 501 "not ported yet". In Step 1 every module's list is empty. */
+/* THE PORTED ROUTES. A module adds a route by listing a RouteHandler in its src/modules/<module>/index.ts (the core's own
+ * three are in core/routes.ts); anything not listed answers 501 "not ported yet". */
 import type { FastifyBaseLogger } from 'fastify';
 import type { Config } from '../config/env.ts';
 import type { Writer } from '../auth/writer-of.ts';
 import type { Query } from './route-key.ts';
+import type { Services } from '../services.ts';
 
 export interface RouteContext {
   route: string;
@@ -14,6 +15,8 @@ export interface RouteContext {
   who: Writer | null;
   config: Config;
   log: FastifyBaseLogger;
+  /** The Apps Script services in Node, the Amazon clients, the stores (core/services.ts). */
+  services: Services;
 }
 
 export interface RouteHandler {

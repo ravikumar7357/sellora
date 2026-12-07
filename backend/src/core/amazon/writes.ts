@@ -1,0 +1,63 @@
+/* THE ONE SWITCH FOR AMAZON WRITES: AMAZON_WRITES. Every call to SP-API and the Ads API goes through isSpWrite /
+ * isAdsWrite before it is sent (core/amazon/client.ts, core/ads/login.ts). A call that CHANGES something at Amazon is
+ * refused unless AMAZON_WRITES = 1, with a clear error, and the refusal is logged. Nothing is sent.
+ *
+ * DENY BY DEFAULT: any method other than GET is a write, EXCEPT the POSTs that only read (listed below, each one checked
+ * against every non-GET call in backend/apps-script on 7 Dec 2026) and a listing PUT / PATCH with mode=VALIDATION_PREVIEW
+ * (Amazon's own check: nothing changes). So a call nobody has thought about is refused, not sent.
+ *
+ *   SP-API writes today:  PATCH /listings/… (limg:patch, lfix:patch) · PUT /listings/… (lcreate:put)
+ *                         POST /feeds/2021-06-30/documents + /feeds (lfeed:send)
+ *   Ads writes today:     none — every Ads POST in the code asks for a report or lists (/sp/…/list). */
+import { AppError } from '../lib/errors.ts';
+
+const SP_READ_POSTS: RegExp[] = [
+  /^\/reports\/2021-06-30\/reports(\?|$)/,                         // createReport: Amazon builds a report, nothing changes
+  /^\/products\/fees\/v0\/(items|listings)\/[^/]+\/feesEstimate(\?|$)/, // a fee estimate (Lookups.gs, ListingImages.gs)
+  /^\/products\/fees\/v0\/feesEstimate(\?|$)/,
+  /^\/batches\/products\/pricing\/v0\/(itemOffers|listingOffers)(\?|$)/, // offers for many ASINs (Research.gs)
+  /^\/aplus\/2020-11-01\/contentAsinValidations(\?|$)/,              // A+ validation only
+];
+
+const ADS_READ_POSTS: RegExp[] = [
+  /^\/reporting\/reports(\?|$)/,                                     // v3 report request
+  /^\/(sp|sb|sd)\/[A-Za-z]+\/list(\?|$)/,                            // /sp/campaigns/list … (POST that only lists)
+  /^\/(sp|sb|sd)\/[A-Za-z]+\/[A-Za-z]+\/list(\?|$)/,
+];
+
+const pathOnly = (p: string) => { const i = p.indexOf('?'); return i < 0 ? p : p.slice(0, i); };
+
+/** True when this SP-API call would change something at Amazon. */
+export function isSpWrite(method: string, path: string): boolean {
+  const m = method.toUpperCase(), p = path.startsWith('http') ? new URL(path).pathname + new URL(path).search : path;
+  if (m === 'GET' || m === 'HEAD') return false;
+  if ((m === 'PUT' || m === 'PATCH') && /^\/listings\//.test(p) && /[?&]mode=VALIDATION_PREVIEW(&|$)/.test(p)) return false;
+  if (m === 'POST' && SP_READ_POSTS.some(r => r.test(pathOnly(p)) || r.test(p))) return false;
+  return true;
+}
+
+/** True when this Ads API call would change something at Amazon (a campaign, a bid, a keyword …). */
+export function isAdsWrite(method: string, path: string): boolean {
+  const m = method.toUpperCase();
+  if (m === 'GET' || m === 'HEAD') return false;
+  if (m === 'POST' && ADS_READ_POSTS.some(r => r.test(path))) return false;
+  return true;
+}
+
+export class AmazonWritesOffError extends AppError {
+  constructor(api: string, method: string, path: string) {
+    super(`Amazon writes are off on this server (AMAZON_WRITES is not 1): ${api} ${method.toUpperCase()} ${pathOnly(path)} was not sent.`,
+      { code: 'amazon_writes_off' });
+    this.name = 'AmazonWritesOffError';
+  }
+}
+
+export interface WriteGuardLog { warn(o: object, msg: string): void }
+
+/** Throws AmazonWritesOffError (and logs it) when a write is asked for and AMAZON_WRITES ≠ 1. */
+export function guardAmazonWrite(api: 'SP-API' | 'Ads API', on: boolean, method: string, path: string, log?: WriteGuardLog): void {
+  const write = api === 'SP-API' ? isSpWrite(method, path) : isAdsWrite(method, path);
+  if (!write || on) return;
+  log?.warn({ api, method: method.toUpperCase(), path: pathOnly(path) }, 'Amazon write refused: AMAZON_WRITES is not 1');
+  throw new AmazonWritesOffError(api, method, path);
+}

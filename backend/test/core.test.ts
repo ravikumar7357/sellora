@@ -153,7 +153,7 @@ test('gateway: retries 429 and 5xx with growing waits, not other 4xx', async () 
   assert.equal(c.sent.length, 4, 'one try + 3 retries, then Amazon\'s answer is returned');
 });
 
-test('Step 1 makes no real Amazon call: the SP-API, LWA and Ads stubs refuse', async () => {
+test('the stubs (for tests) make no real Amazon call: the SP-API, LWA and Ads stubs refuse', async () => {
   await assert.rejects(createSpApiGateway().call(REQ), (e: unknown) => e instanceof NotPortedError && /no request was sent/.test(e.message));
   await assert.rejects(new StubLwaTokens().accessToken('SP'), NotPortedError);
   await assert.rejects(new StubAdsLogin().session('CPC'), NotPortedError);
@@ -166,7 +166,7 @@ test('database: no settings → no client (the backend still starts)', () => {
   assert.ok(createDb({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_KEY: 'k' }));
 });
 
-test('jobs: one row per run, failures recorded not thrown, no two copies at once', async () => {
+test('jobs: one row per run (a skipped run too), failures recorded not thrown, no two copies at once', async () => {
   const log = new MemoryJobRunLog();
   const r = new JobRunner({ log });
   assert.equal((await r.runJob('a', async () => ({ rows: 3 }))).status, 'ok');
@@ -179,7 +179,8 @@ test('jobs: one row per run, failures recorded not thrown, no two copies at once
   assert.equal((await slow).status, 'ok');
   const runs = [...log.runs.values()];
   assert.deepEqual(runs.map(x => [x.job, x.status, x.rows ?? null, x.error ?? null]),
-    [['a', 'ok', 3, null], ['b', 'failed', null, 'amazon said no'], ['c', 'kept_old', 5, null], ['d', 'ok', 1, null]]);
+    [['a', 'ok', 3, null], ['b', 'failed', null, 'amazon said no'], ['c', 'kept_old', 5, null], ['d', 'ok', 1, null], ['d', 'skipped', null, null]]);
+  assert.deepEqual(runs[4]!.details, { why: 'already running in this process' });
 });
 
 test('keepOldIfEmpty: an empty answer never wipes a good copy', () => {

@@ -10,7 +10,11 @@ until each route is switched (see [migration-plan.md](migration-plan.md)). Who o
 
 **Read from** the copy in this repo on 7 Dec 2026. The live Apps Script project can differ from this copy (its README
 says so for `Code.gs`): **re-read the live function before porting it.** No key values, spreadsheet IDs or project IDs
-are written here — only names.
+are written here — only names. **Live vs copy, 7 Dec:** the live project was not available to compare on 7 Dec (see
+[the note under section 8](#live-vs-copy-7-dec)), so this map is still read from the copy.
+
+**Who does what in Apps Script.** Where a step needs the live Apps Script project (a `clasp pull`, turning a trigger
+off, exporting a Script Property, saying yes to retiring a piece), this map says **whoever has Apps Script access**.
 
 **Short names used in the tables**
 
@@ -266,7 +270,7 @@ Names the frontend asks for that **nothing writes yet**: `stD14`, `stD60`, `tgtD
 
 | Table | Columns | Replaces |
 |---|---|---|
-| `cache_doc` | `name` text PK, `store` text (`main`/`ads`/`lm`), `data` jsonb, `written_at` timestamptz, `job` text, `size_bytes` int | stores 1–3 (every routed cache name) |
+| `cache_doc` | `name` text PK, `store` text (`main`/`ads`/`lm`), `data` **json** (not jsonb: json keeps the text as written, key order included, so `?cache=` answers the same bytes), `written_at` timestamptz, `job` text, `size_bytes` int | stores 1–3 (every routed cache name) |
 | `job_scratch` | `job` text, `name` text, `seq` int, `rows` jsonb, `written_at` timestamptz — PK (`job`, `name`, `seq`) | `_<name>` tabs, `lmScr_*`, `lmApScr_*`, the v2 scratch spreadsheet |
 | `job_cursor` | `job` text PK, `state` jsonb, `lease_until` timestamptz, `updated_at` timestamptz | the state / lease Script Properties (3c) |
 | `listing_changes` | `id` bigint identity PK, `kind` text (`image`/`attr`/`create`/`feed`), `brand` text, `sku` text, `asin` text, `sent_at` timestamptz, `who_email` text, `request` jsonb, `preview_only` bool, `amazon_status` text, `submission_id` text, `feed_id` text, `issues` jsonb | `LIMG_LOG`, `LFIX_LOG`, the feed log spreadsheet |
@@ -275,7 +279,12 @@ Names the frontend asks for that **nothing writes yet**: `stD14`, `stD60`, `tgtD
 | `live_snapshot` | `id` text PK (`snapshot`/`months`), `data` jsonb, `as_of` timestamptz | the live spreadsheet (store 4) |
 | `orders` | `order_id` text, `brand` text, `purchased_at` timestamptz, `day_pt` date, `sku` text, `asin` text, `units` int, `revenue` numeric, `status` text, `channel` text, `mcf` bool — PK (`brand`, `order_id`, `sku`) | INV orders (the Orders Data columns FriBooks.gs gives) |
 | `catalog` | `brand` text, `sku` text, `asin` text, `fnsku` text, `parent_asin` text, `title` text, `brand_name` text, `image_url` text, `color` text, `size` text, `sub_category` text, `listing_type` text, `parent_title` text, `updated_at` timestamptz — PK (`brand`, `sku`) | INV catalog |
-| Storage `listing-images` | public bucket | the Drive folder |
+| Storage `listing-images` | public bucket (public read; only the backend writes) | the Drive folder |
+
+Written as [`supabase/migrations/0002_tables.sql`](../supabase/migrations/0002_tables.sql) on 7 Dec: every table above, row-level
+security on, rights for `service_role` only (as 0001), safe to run twice, and the bucket. None of the names is one of
+Sellora-Backend's (`brands`, `sales_hourly`, `sales_daily`, `shop_breakdown`, `ads_daily`, `events`, `job_state`,
+`fetch_runs`, `page_data`).
 
 ---
 
@@ -306,7 +315,10 @@ Names only. Same name as today wherever possible, so a value is copied one for o
 `CPC_ADS_REDIRECT_URI`, `SHOPIFY_STORE`, `CPC_SHOPIFY_STORE`, `META_AD_ACCOUNT`, `CPC_META_AD_ACCOUNT`,
 `META_API_VERSION`, `AI_MODEL`, `AI_MODEL_FAST`, `AI_MODEL_PLAN`, `AI_FALLBACK`, `AI_MONTH_LIMIT_USD`, `ALERT_TO`,
 `FIX_EMAIL_TO`, `TEST_ASIN`, `AI_TEST_SKU`, `AUTH_ALWAYS_ALLOW` (replaces the one address `writerOf_` accepts in code).
-New switches: `AMAZON_WRITES` (table 6), `JOBS_ON`, `MAIL_ON`, `SCRIPT_TZ` (= Asia/Kolkata).
+New switches, **0 by default everywhere**: `AMAZON_WRITES` (table 6), `TIMERS` (scheduled jobs run on their own),
+`MAIL_OUT` (mails really sent); and `SCRIPT_TZ` (empty = Asia/Kolkata). New settings for the new backend only:
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (secret), `MAIL_FROM` (mail); `STORAGE_BUCKET` (empty =
+`listing-images`); `APPS_SCRIPT_URL` + `MIRROR_SKIP` (the cache mirror). All are listed by name in `.env.example`.
 
 ---
 
@@ -315,16 +327,16 @@ New switches: `AMAZON_WRITES` (table 6), `JOBS_ON`, `MAIL_ON`, `SCRIPT_TZ` (= As
 | Apps Script | Becomes |
 |---|---|
 | `doGet` / `doPost` | the Fastify door (`core/router/door.ts`), same key check and `{ ok, … }` answers |
-| `UrlFetchApp` | Node's built-in `fetch`. Amazon only through `core/amazon` (token bucket, retry on 429/5xx), Ads only through `core/ads`, others through one small retry helper |
-| `PropertiesService` | secrets and settings → `.env`, checked at start (`core/config/env.ts`); stored values → Supabase (`job_cursor`, `listing_changes`, `ai_calls`, `ai_saved`) |
-| `CacheService` | an in-memory cache with a time limit in the Node process (one droplet, so one copy is enough) |
-| `LockService` | a Postgres advisory lock per job (`pg_try_advisory_lock`), or `lease_until` in `job_cursor` |
-| `MailApp` | SMTP through `nodemailer` (a mail account or provider to choose); `MAIL_ON` = 0 on local and test |
-| `DriveApp` | Supabase Storage, public bucket `listing-images` |
+| `UrlFetchApp` | `core/gas/url-fetch.ts` on Node's built-in `fetch`: the same options, `muteHttpExceptions`, and Apps Script's error texts. The code's own retries are ported as they are (`spRetry_`, `limgSp_` in `core/amazon/client.ts`; `retryOn429`). Amazon only through `core/amazon`, Ads only through `core/ads` |
+| `PropertiesService` | secrets and settings → `.env`, checked at start (`core/config/env.ts`); stored values → `job_cursor` (`core/gas/properties.ts`), and later `listing_changes`, `ai_calls`, `ai_saved` |
+| `CacheService` | `core/gas/script-cache.ts`: in memory in the Node process, with expiry (default 600 s, at most 6 h) and Apps Script's size limits (one droplet, so one copy is enough). The cache sheets (`cacheRead_` / `cacheWrite_` / `cacheTrim_`, `adsPut_`, `lmPut_`) → `cache_doc` (`core/gas/cache-doc.ts`) |
+| `LockService` | a lease in `job_cursor` (`core/gas/lock.ts`: row `lease:<name>`, `lease_until`; taken in one conditional update, so it holds across processes) |
+| `MailApp` | `core/gas/mail.ts`, behind `MAIL_OUT`: off = written to the log only (subject + count). On = SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) through `nodemailer` — **not installed yet** (no network on 7 Dec), so `MAIL_OUT` = 1 refuses loudly until it is |
+| `DriveApp` | `core/gas/drive.ts`: Supabase Storage, public bucket `listing-images` (`STORAGE_BUCKET`) |
 | `SpreadsheetApp` | Supabase tables (table 3d). The only sheet that may need to stay is the published live sheet (table 8) |
-| `Utilities` | `formatDate` → `Intl` / `core/lib/time.ts` with explicit zones; `sleep` → `await` a timer; `computeDigest` / `base64*` → `node:crypto` / `Buffer`; `ungzip` → `node:zlib`; `newBlob` → `Buffer` |
-| `Session` | `getScriptTimeZone()` → setting `SCRIPT_TZ` (Asia/Kolkata); `getEffectiveUser().getEmail()` → setting `ALERT_TO` |
-| `ScriptApp` triggers | the job runner (`core/jobs/runner.ts`) on a scheduler inside the backend (cron times in `SCRIPT_TZ`), every run logged in `sellora.job_runs`; one-off `after()` triggers → "run this job now"; `getOAuthToken()` (FixStatus's Firestore read) → a Google service account, only if that mail is ever turned on |
+| `Utilities` | `core/gas/utilities.ts`: `formatDate` with Java's patterns and explicit zones (the same strings, tested against the patterns the code uses); `sleep` → `await` a timer; `computeDigest` / `base64*` → `node:crypto` / `Buffer`; `ungzip` → `node:zlib`; `newBlob` → `Buffer` |
+| `Session` | `core/gas/session.ts`: `getScriptTimeZone()` → setting `SCRIPT_TZ` (Asia/Kolkata); `getEffectiveUser().getEmail()` → setting `MAIL_FROM` (job alerts go to `ALERT_TO`) |
+| `ScriptApp` triggers | the job runner (`core/jobs/runner.ts`, a lease per job) on a scheduler inside the backend (`core/jobs/scheduler.ts`: Apps Script's trigger kinds, times in `SCRIPT_TZ`, only when `TIMERS` = 1), every run logged in `sellora.job_runs`; one-off `after()` triggers → "run this job now"; `getOAuthToken()` (FixStatus's Firestore read) → a Google service account, only if that mail is ever turned on |
 | `Logger` / `console` | the backend logger (`core/lib/logger.ts`) + `job_runs` |
 
 ---
@@ -334,8 +346,9 @@ New switches: `AMAZON_WRITES` (table 6), `JOBS_ON`, `MAIL_ON`, `SCRIPT_TZ` (= As
 **Count: 4 routes. No timer changes anything on Amazon** (every timer only reads or asks for reports), and nothing
 changes Ads campaigns today (Search Terms downloads a bulk file in the browser).
 
-All four go through **one switch, `AMAZON_WRITES`**, checked in one place (the `core/amazon` gateway refuses any PUT /
-PATCH / DELETE on `/listings` and any POST on `/feeds` when it is not `1`). **Default 0. Set to 1 only on live, on
+All four go through **one switch, `AMAZON_WRITES`**, checked in one place (`core/amazon/writes.ts`, before every SP-API and Ads request — **deny by default**: any
+method but GET is refused when it is not `1`, except the POSTs that only read and Amazon's `mode=VALIDATION_PREVIEW`
+check). Nothing is sent, not even the login; the refusal is logged. **Default 0. Set to 1 only on live, on
 the day we go live.** With the switch off, a route may still run Amazon's own check (`mode=VALIDATION_PREVIEW`, which
 changes nothing) and answers clearly "not sent: Amazon writes are off here".
 
@@ -347,7 +360,7 @@ changes nothing) and answers clearly "not sent: Amazon writes are off here".
 | `POST lfeed:send` | many listings at once (JSON_LISTINGS_FEED, PATCH or UPDATE per SKU) | ListingFeed.gs:171 (per row) | ListingFeed.gs:218–220 (upload + create feed) |
 
 **Other outward effects to keep off or redirected on local / test** (not Amazon, same idea): mails (`notify:approval`,
-`jobAlert_`, `fixStatusDaily`) → `MAIL_ON`; Claude spend (`ai:ask`, `ai:plan`, `ai:sales_insight`,
+`jobAlert_`, `fixStatusDaily`) → `MAIL_OUT`; Claude spend (`ai:ask`, `ai:plan`, `ai:sales_insight`,
 `aiLearnStyleTick`) → its own monthly limit per environment; public image uploads (`limg:upload`) → a test bucket.
 ERP-only Amazon / Shopify writes (`mcf:create`, `shopify:fulfil`) are not ported.
 
@@ -362,7 +375,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | # | Batch | What is in it | Size | Owner |
 |---|---|---|---|---|
 | 0 | Server | droplet, secrets store, Supabase migrations for table 3d, scheduler, Storage bucket, mail account, monitoring, backups. Starts on day one, in parallel | M | Vishesh |
-| 1 | Core | the door (keys, `writerOf_`, answers) and SP-API gateway with the `AMAZON_WRITES` switch (Vansh); Ads login, job runner + `job_cursor` + locks, Supabase client, settings (Vishesh); `cache_doc` + routes `cache`, `ping`, `cacheState`; the **cache mirror** job (copies Apps Script's `?cache=` into `cache_doc` every 15 min — no Amazon calls) | M | Vansh + Vishesh |
+| 1 | Core (**built 7 Dec**, Step B) | the door (keys, `writerOf_`, answers) and SP-API gateway with the `AMAZON_WRITES` switch (Vansh); Ads login, job runner + `job_cursor` + locks, Supabase client, settings (Vishesh); `cache_doc` + routes `cache`, `ping`, `cacheState`; the **cache mirror** job (copies Apps Script's `?cache=` into `cache_doc` every 15 min — no Amazon calls) | M | Vansh + Vishesh |
 | 2 | Orders + catalog data | tables `orders`, `catalog`; first copy from the ERP's data; a `bookOpen_`-shaped reader so the ported readers need no change | M | Vishesh |
 | 3 | Research reads | `asin`, `children`, `research`, `dd` | M | Vansh |
 | 4 | Inventory reads | `age:create`, `age:poll` | S | Vishesh |
@@ -378,10 +391,10 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | 14 | Reimbursement | no routes today: build the missing `reimbPaid`, `reimbLedger`, `reimbInbound` caches; settle the `inv` route its screens call (table 8) | M (new) | Vishesh |
 
 After 14: **retire** what nothing calls (the 9 routes listed under 1a, the `test_*` caches, V2Test.gs, WideTest.gs, the
-editor checks), with a yes from Ravi first.
+editor checks), with a yes from whoever has Apps Script access first.
 
-**A timer moves in one go:** stop the cache mirror for its names → turn its Apps Script trigger off (Umesh, in the
-live project) → turn it on here, the same day. Never both at once (table 8, risk 1).
+**A timer moves in one go:** stop the cache mirror for its names → turn its Apps Script trigger off (whoever has Apps
+Script access, in the live project) → turn it on here, the same day. Never both at once (table 8, risk 1).
 
 ---
 
@@ -389,15 +402,34 @@ live project) → turn it on here, the same day. Never both at once (table 8, ri
 
 | # | Risk / question | Why it matters | What to do |
 |---|---|---|---|
-| 1 | **Double Amazon calls while both systems run** | Both backends use the **same** SP-API and Ads credentials, so they share rate limits and report quotas. A Node timer running next to its Apps Script twin (`nightlyTick`, `lmTick`, `matchTick`, `decTick`…) doubles every report and every listings read, and Sellora-Backend's `selloraLiveTick` is a third caller already. 429s, slow reports, half-done nightly passes | `JOBS_ON` = 0 on local and test; the cache mirror feeds Supabase instead of a second timer; move each timer in one go (section 7). For "shadow" checks of a job, run it **once by hand**, not on a schedule |
+| 1 | **Double Amazon calls while both systems run** | Both backends use the **same** SP-API and Ads credentials, so they share rate limits and report quotas. A Node timer running next to its Apps Script twin (`nightlyTick`, `lmTick`, `matchTick`, `decTick`…) doubles every report and every listings read, and Sellora-Backend's `selloraLiveTick` is a third caller already. 429s, slow reports, half-done nightly passes | `TIMERS` = 0 on local and test; the cache mirror feeds Supabase instead of a second timer; move each timer in one go (section 7). For "shadow" checks of a job, run it **once by hand**, not on a schedule |
 | 2 | **Amazon writes from local or test** | Test uses the real seller account: a `lfix:patch` from a laptop changes the live listing | `AMAZON_WRITES` = 0 everywhere except live (section 6); a test that needs a write uses one agreed test SKU |
-| 3 | **Orders and catalog come from the ERP** | Every sales, weekly, research and nightly reader gets its rows from the ERP's `fabricrush-inventory`, filled by the ERP's `invTick` (InvSync.gs). Sellora has no copy of its own | Decide: (a) Sellora reads the ERP's data read-only, or (b) Sellora syncs its own `orders` / `catalog` from SP-API (one more Amazon caller). Owner: Vishesh, with Ravi |
-| 4 | **The copy is not the live code; half-finished pieces** | The README says the live `Code.gs` differs from this copy. FixStatus.gs is "NOT DEPLOYED", Returns.gs is "NOT DEPLOYED YET", ShopifyCache.gs is "NOT installed". Nine routes have no caller | `clasp pull` of the live project (Umesh) before each batch; port a not-deployed piece only after Ravi says it is wanted |
-| 5 | **The published live sheet** | `public/live.html`, `channels.html` and Sellora-Backend's backfill read the live spreadsheet's **published CSV**. The frontend stays as it is, so if `liveSnapshotJob` moves to Node, nothing writes that CSV any more | Keep the Apps Script job writing the sheet until the pages read Supabase (`live-data.js` already reads `sellora.page_data`), or write the sheet from Node through the Sheets API |
-| 6 | **Time zones** | Schedules are in IST (`NIGHTLY_START_HOUR` 5, `MATCH_START_HOUR` 14, `DEC_START_HOUR` 15, `ENT_HOURS` 7/19, `APM_HOUR` 14, FixStatus 9); Amazon's days are Pacific; in the copy, `Session.getScriptTimeZone` appears 35 times and `Utilities.formatDate` 134 times. A droplet runs in UTC | `SCRIPT_TZ` setting; never use the server's own zone; parity on a day near a DST change |
+| 3 | **Orders and catalog come from the ERP** | Every sales, weekly, research and nightly reader gets its rows from the ERP's `fabricrush-inventory`, filled by the ERP's `invTick` (InvSync.gs). Sellora has no copy of its own | **Settled 7 Dec (8a):** (a) — copied read-only from the ERP's data by one nightly job; no extra Amazon calls. Revisit after the switch |
+| 4 | **The copy is not the live code; half-finished pieces** | The README says the live `Code.gs` differs from this copy. FixStatus.gs is "NOT DEPLOYED", Returns.gs is "NOT DEPLOYED YET", ShopifyCache.gs is "NOT installed". Nine routes have no caller | `clasp pull` of the live project (whoever has Apps Script access) before each batch; port a not-deployed piece only after whoever has Apps Script access says it is wanted |
+| 5 | **The published live sheet** | `public/live.html`, `channels.html` and Sellora-Backend's backfill read the live spreadsheet's **published CSV**. The frontend stays as it is, so if `liveSnapshotJob` moves to Node, nothing writes that CSV any more | **Settled 7 Dec (8a):** Apps Script keeps writing the sheet until the page changes after the freeze; `liveSnapshotJob` moves last |
+| 6 | **Time zones** | Schedules are in IST (`NIGHTLY_START_HOUR` 5, `MATCH_START_HOUR` 14, `DEC_START_HOUR` 15, `ENT_HOURS` 7/19, `APM_HOUR` 14, FixStatus 9); Amazon's days are Pacific; in the copy, `Session.getScriptTimeZone` appears 35 times and `Utilities.formatDate` 134 times. A droplet runs in UTC | **Settled 7 Dec (8a):** schedules in Asia/Kolkata (`SCRIPT_TZ`), Amazon days in Pacific, exactly as the code does; never the server's own zone; parity on a day near a DST change |
 | 7 | **Shared with the ERP** | `json_` lives in MailPo.gs; Shopify helpers (Shopify.gs, ShopifySkuSales.gs) and `bookOpen_` (FriBooks.gs) are ERP files; the nightly's `shopSku` phase writes ERP caches; Sellora's reimbursement screens call the ERP's `inv` route | Port only the functions Sellora uses (README table); the `shopSku` phase stays in Apps Script for the ERP; decide whether `inv` is ported for reimbursement or stays |
 | 8 | **Nightly jobs and first passes** | `matchTick`'s first run reads 2 years; `lmTick`'s full pass takes many ticks. Starting fresh on Node means a burst of Amazon calls | Copy the cache **and** its state (`MATCH_STATE`, `LM_STATE`) together on the day the timer moves |
-| 9 | **Claude budget and mails can double** | Each system has its own `AI_MONTH_LIMIT_USD` count, so the two together can spend twice the cap; approval mails and job alerts can go out twice | One environment spends at a time (test gets a small limit); `MAIL_ON` = 0 off live |
-| 10 | **Which Supabase project, and names** | The README plans a new, empty Supabase project for Sellora, but Sellora-Backend already keeps tables in a `sellora` schema (`job_state`, `sales_daily`, `page_data`…) that `live-data.js` reads | Decide whether the new backend uses that project or a new one; either way use only the names in 3d and check the schema before each migration |
+| 9 | **Claude budget and mails can double** | Each system has its own `AI_MONTH_LIMIT_USD` count, so the two together can spend twice the cap; approval mails and job alerts can go out twice | **Settled 7 Dec (8a):** test has its own small `AI_MONTH_LIMIT_USD`; `MAIL_OUT` = 0 and `TIMERS` = 0 on local and test |
+| 10 | **Which Supabase project, and names** | The README plans a new, empty Supabase project for Sellora, but Sellora-Backend already keeps tables in a `sellora` schema (`job_state`, `sales_daily`, `page_data`…) that `live-data.js` reads | **Settled 7 Dec (8a):** Sellora's own **new** project; only the names in 3d (none of Sellora-Backend's) |
 | 11 | **Image links** | Amazon fetches the uploaded picture from its link; Drive links must keep working for history | New uploads to a public Storage bucket; leave the Drive folder in place |
 | 12 | **Unclear owners** | AmazonMatch.gs (read by ads and sales), FriBooks.gs, CreatorProbe.gs (ownership.md "open questions") | Settle before batches 2 and 13 |
+
+### 8a. Decisions settled on 7 Dec 2026
+
+| Question | Decision |
+|---|---|
+| Which Supabase (risk 10) | **Sellora's own new project** — not the ERP's, and not Sellora-Backend's tables. |
+| Orders + catalog (risk 3) | **Copied read-only from the ERP's data by one nightly job.** No extra Amazon calls; Sellora never writes ERP data. Revisit after the switch. |
+| The published live sheet (risk 5) | **Apps Script keeps writing it** until the page changes after the freeze; `liveSnapshotJob` moves last. |
+| Time (risk 6) | Schedules in **Asia/Kolkata** as today; Amazon days in **Pacific**, exactly as the Apps Script code does. |
+| Claude and mail (risk 9) | Test has its own small `AI_MONTH_LIMIT_USD`. `MAIL_OUT` = 0 and `TIMERS` = 0 on local and test. |
+| Who does the Apps Script steps | Every step this map once gave to a named person is done by **whoever has Apps Script access**. |
+
+### Live vs copy, 7 Dec
+
+The live project's files were to be compared from `C:\Users\User\Desktop\apps-script-live` (a `clasp pull`). **That
+folder was not there on 7 Dec**, so nothing was compared or copied, and this map is still read from the copy in
+`backend/apps-script/`. Risk 4 stands: before each batch, whoever has Apps Script access pulls the live project into that
+folder (never `clasp push`, never `.clasp.json` into this repo), the differing Sellora and shared-with-ERP files are copied
+in, and their differences are listed here.

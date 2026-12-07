@@ -1,31 +1,154 @@
-/* THE SP-API CLIENT — A STUB IN STEP 1. NO REAL CALL TO AMAZON IS MADE FROM THIS BACKEND YET.
+/* THE SP-API CLIENT — the port of SpApi.gs (and ListingImages.gs limgSp_), per brand.
  *
- * Today Pricing-API's SpApi.gs holds the Amazon login (LWA: refresh token → access token, per brand) and sends every
- * request. When the first Amazon route is ported (Step 2), HttpSpApiTransport below is written to do the same, reading
- * SP_* / CPC_* from the settings; until then StubSpApiTransport refuses every request with "not ported yet", so a module
- * that calls Amazon too early fails loudly in tests instead of spending the live quota. */
+ *   Code.gs setBrand_(b) set a global; here every call names its brand ('SP' = Ridhi, 'CPC'), with brandOf() doing
+ *   setBrand_'s rule ("CPC" → CPC, anything else → SP).
+ *
+ *   marketplaceId_(brand)  <brand>_MARKETPLACE_ID, else ATVPDKIKX0DER
+ *   spHost_(brand)         <brand>_REGION na | eu | fe → the SP-API host (na when not set)
+ *   getToken_(brand)       LWA: the refresh token → an access token, kept 3000 s in the script cache, as SpApi.gs does.
+ *                          Errors: "<SP|CPC> credentials missing in Script Properties." · "LWA token failed: <answer>"
+ *   sp_(brand, path, method, payload)       the raw call: JSON in, JSON out; status ≥ 300 throws
+ *                                           "SP-API <code> on <path> :: <answer>"
+ *   spRetry_(…)            sp_ again after 1.5 s, 3 s, 4.5 s, 6 s when the error says 429 or quota; then a last try
+ *   limgSp_(…)             { code, body } — never throws on a status; a 429 is asked again 3 times (1.5 s × try)
+ *
+ * EVERY CALL passes guardAmazonWrite first: a call that changes Amazon is refused unless AMAZON_WRITES = 1 (writes.ts).
+ * Tests give a fake fetch: no test ever reaches Amazon. */
+import type { Config } from '../config/env.ts';
 import { NotPortedError } from '../lib/errors.ts';
+import { ScriptCache } from '../gas/script-cache.ts';
+import { urlFetch, retryOn429, type FetchLike, type HttpResponse } from '../gas/url-fetch.ts';
 import { SpApiGateway } from './gateway.ts';
-import type { Brand, SpApiRequest, SpApiResponse, SpApiTransport } from './types.ts';
+import { guardAmazonWrite, type WriteGuardLog } from './writes.ts';
+import { LWA_URL, SP_HOSTS, type Brand, type SpApiRequest, type SpApiResponse, type SpApiTransport } from './types.ts';
 
-/** Amazon login (LWA). Step 2 swaps the stub for one that posts the refresh token to LWA_URL and keeps the token ~55 min. */
+export const DEFAULT_MARKETPLACE = 'ATVPDKIKX0DER';
+
+type SpConfig = Pick<Config, 'AMAZON_WRITES' | 'SP_CLIENT_ID' | 'SP_CLIENT_SECRET' | 'SP_REFRESH_TOKEN' | 'CPC_CLIENT_ID' |
+  'CPC_CLIENT_SECRET' | 'CPC_REFRESH_TOKEN' | 'SP_REGION' | 'CPC_REGION' | 'SP_MARKETPLACE_ID' | 'CPC_MARKETPLACE_ID'>;
+
+export interface SpApiDeps {
+  config: SpConfig;
+  fetch?: FetchLike;
+  cache?: ScriptCache;
+  log?: WriteGuardLog;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const val = (cfg: SpConfig, brand: Brand, suffix: string) =>
+  String((cfg as Record<string, string | undefined>)[brand + '_' + suffix] ?? '').trim();
+
+export class SpApi {
+  private readonly cfg: SpConfig;
+  private readonly doFetch: FetchLike;
+  private readonly cache: ScriptCache;
+  private readonly log: WriteGuardLog | undefined;
+  private readonly sleep: (ms: number) => Promise<void>;
+
+  constructor(deps: SpApiDeps) {
+    this.cfg = deps.config;
+    this.doFetch = deps.fetch ?? fetch;
+    this.cache = deps.cache ?? new ScriptCache();
+    this.log = deps.log;
+    this.sleep = deps.sleep ?? (ms => new Promise(r => setTimeout(r, ms)));
+  }
+
+  marketplaceId_(brand: Brand): string { return val(this.cfg, brand, 'MARKETPLACE_ID') || DEFAULT_MARKETPLACE; }
+
+  spHost_(brand: Brand): string {
+    const r = (val(this.cfg, brand, 'REGION') || 'na').toLowerCase();
+    return r === 'eu' ? SP_HOSTS.eu : r === 'fe' ? SP_HOSTS.fe : SP_HOSTS.na;
+  }
+
+  async getToken_(brand: Brand): Promise<string> {
+    const key = 'sp_token_' + brand, cached = this.cache.get(key);
+    if (cached) return cached;
+    const id = val(this.cfg, brand, 'CLIENT_ID'), secret = val(this.cfg, brand, 'CLIENT_SECRET'), refresh = val(this.cfg, brand, 'REFRESH_TOKEN');
+    if (!id || !secret || !refresh) throw new Error(brand + ' credentials missing in Script Properties.');
+    const resp = await urlFetch(LWA_URL, {
+      method: 'post', muteHttpExceptions: true,
+      payload: { grant_type: 'refresh_token', refresh_token: refresh, client_id: id, client_secret: secret },
+    }, this.doFetch);
+    let body: { access_token?: string } = {};
+    try { body = JSON.parse(resp.getContentText() || '{}'); } catch { body = {}; }
+    if (resp.getResponseCode() !== 200 || !body.access_token) throw new Error('LWA token failed: ' + resp.getContentText());
+    this.cache.put(key, body.access_token, 3000);
+    return body.access_token;
+  }
+
+  /** One request, after the write guard. Answers Apps Script's HTTPResponse. */
+  async fetchRaw(brand: Brand, path: string, method = 'get', payload?: unknown): Promise<HttpResponse> {
+    guardAmazonWrite('SP-API', this.cfg.AMAZON_WRITES === '1', method, path, this.log);
+    const token = await this.getToken_(brand);
+    return urlFetch(this.spHost_(brand) + path, {
+      method, muteHttpExceptions: true, headers: { 'x-amz-access-token': token }, contentType: 'application/json',
+      ...(payload ? { payload: JSON.stringify(payload) } : {}),
+    }, this.doFetch);
+  }
+
+  /** SpApi.gs sp_. */
+  async sp_<T = unknown>(brand: Brand, path: string, method = 'get', payload?: unknown): Promise<T> {
+    const resp = await this.fetchRaw(brand, path, method, payload);
+    const text = resp.getContentText();
+    if (resp.getResponseCode() >= 300) throw new Error('SP-API ' + resp.getResponseCode() + ' on ' + path + ' :: ' + text);
+    return (text ? JSON.parse(text) : {}) as T;
+  }
+
+  /** SpApi.gs spRetry_. */
+  async spRetry_<T = unknown>(brand: Brand, path: string, method = 'get', payload?: unknown): Promise<T> {
+    for (let a = 0; a < 4; a++) {
+      try { return await this.sp_<T>(brand, path, method, payload); } catch (e) {
+        const m = String((e as Error)?.message ?? '').toLowerCase();
+        if (m.indexOf('429') < 0 && m.indexOf('quota') < 0) throw e;
+        await this.sleep(1500 * (a + 1));
+      }
+    }
+    return this.sp_<T>(brand, path, method, payload);
+  }
+
+  /** ListingImages.gs limgSp_: { code, body }; body is the JSON, or { raw: first 500 characters } when it is not JSON. */
+  async limgSp_<T = Record<string, unknown>>(brand: Brand, path: string, method = 'get', payload?: unknown): Promise<{ code: number; body: T }> {
+    const resp = await retryOn429(() => this.fetchRaw(brand, path, method, payload), 3, this.sleep);
+    const text = resp.getContentText();
+    let body: unknown = {};
+    try { body = text ? JSON.parse(text) : {}; } catch { body = { raw: text.slice(0, 500) }; }
+    return { code: resp.getResponseCode(), body: body as T };
+  }
+}
+
+/** A transport for the rate-limited gateway (gateway.ts), on the real client: same login, same write guard. */
+export class HttpSpApiTransport implements SpApiTransport {
+  private readonly api: SpApi;
+  constructor(api: SpApi) { this.api = api; }
+  async send(req: SpApiRequest): Promise<SpApiResponse> {
+    const r = await this.api.fetchRaw(req.brand, req.path, req.method, req.body);
+    const text = r.getContentText();
+    let body: unknown = {};
+    try { body = text ? JSON.parse(text) : {}; } catch { body = { raw: text.slice(0, 500) }; }
+    return { status: r.getResponseCode(), headers: r.getHeaders(), body };
+  }
+}
+
+/* ---- stubs, for tests that must prove nothing reaches Amazon ---- */
+
+/** Amazon login, as an interface (the gateway's callers can swap it). */
 export interface LwaTokens {
   accessToken(brand: Brand): Promise<string>;
 }
 
 export class StubLwaTokens implements LwaTokens {
   async accessToken(brand: Brand): Promise<string> {
-    throw new NotPortedError(`Amazon login for ${brand} is not ported yet (Pricing-API SpApi.gs getToken_ still does it)`);
+    throw new NotPortedError(`Amazon login for ${brand} is not available in this test`);
   }
 }
 
 export class StubSpApiTransport implements SpApiTransport {
   async send(req: SpApiRequest): Promise<SpApiResponse> {
-    throw new NotPortedError(`SP-API ${req.operation} is not ported yet — no request was sent to Amazon`);
+    throw new NotPortedError(`SP-API ${req.operation} is a stub here — no request was sent to Amazon`);
   }
 }
 
-/** The gateway every module uses. In Step 1 it sits on the stub. */
+/** The rate-limited gateway. Without a transport it sits on the stub (tests). */
 export function createSpApiGateway(transport: SpApiTransport = new StubSpApiTransport()): SpApiGateway {
   return new SpApiGateway({ transport });
 }

@@ -1,14 +1,17 @@
 /* JOBS: the work Apps Script's timers do today (Nightly.gs and friends), run here one job at a time.
  *
- *   runJob(name, work)   runs one job, never two copies of the same job at once, and writes one row to sellora.job_runs:
- *                        started, finished, status (ok / failed / kept_old / skipped), rows, error. A job that throws is
- *                        recorded as failed and the error is returned, not thrown, so one job never stops the others.
+ *   runJob(name, work)   runs one job and writes ONE row to sellora.job_runs: started, finished, status (ok / failed /
+ *                        kept_old / skipped), rows, error. A job that throws is recorded as failed and the error is returned,
+ *                        not thrown, so one job never stops the others.
+ *                        NEVER TWO COPIES AT ONCE: inside this process (a set of running names) AND across processes (a
+ *                        lease "job:<name>" in sellora.job_cursor, gas/lock.ts) — the server's timer and a run by hand
+ *                        cannot overlap. A job that finds its lease held is recorded as skipped and does not run.
  *   keepOldIfEmpty()     the rule every cache job follows: when Amazon (or a sheet) answers with NOTHING, keep the last good
- *                        copy rather than replace it with an empty one — an empty answer is far more often a hiccup than
- *                        the truth. The run is then recorded as kept_old so it is seen.
- * No schedule yet: Step 1 has no jobs. Each module adds its jobs when it ports them. */
+ *                        copy rather than replace it with an empty one. The run is then recorded as kept_old.
+ * WHEN jobs run is scheduler.ts (behind TIMERS). */
 import type { Logger } from 'pino';
 import type { Db } from '../db/supabase.ts';
+import type { LeaseStore } from '../gas/lock.ts';
 
 export type RunStatus = 'running' | 'ok' | 'failed' | 'kept_old' | 'skipped';
 
@@ -62,7 +65,20 @@ export class SupabaseJobRunLog implements JobRunLog {
   }
 }
 
-export interface RunnerDeps { log: JobRunLog; logger?: Logger; now?: () => Date }
+export interface RunnerDeps {
+  log: JobRunLog;
+  /** Without it, only the in-process guard applies (tests, a backend with no database). */
+  leases?: LeaseStore;
+  logger?: Pick<Logger, 'info' | 'warn' | 'error'>;
+  now?: () => Date;
+}
+
+export interface RunOptions {
+  /** How long the lease is held at most (a crashed run frees it after this). Default 30 minutes. */
+  leaseMs?: number;
+}
+
+export const DEFAULT_LEASE_MS = 30 * 60_000;
 
 export class JobRunner {
   private running = new Set<string>();
@@ -71,16 +87,28 @@ export class JobRunner {
 
   isRunning(job: string): boolean { return this.running.has(job); }
 
-  async runJob(job: string, work: () => Promise<JobResult>): Promise<JobRun> {
+  private async skipped(job: string, startedAt: Date, why: string): Promise<JobRun> {
+    this.deps.logger?.warn({ job, why }, 'job skipped');
+    const run: JobRun = { job, status: 'skipped', startedAt, finishedAt: startedAt, details: { why } };
+    try {
+      const id = await this.deps.log.start(job, startedAt);
+      await this.deps.log.finish(id, { status: 'skipped', finishedAt: startedAt, details: { why } });
+    } catch { /* the log is best effort for a skip */ }
+    return run;
+  }
+
+  async runJob(job: string, work: () => Promise<JobResult>, opts: RunOptions = {}): Promise<JobRun> {
     const now = this.deps.now ?? (() => new Date());
     const startedAt = now();
-    if (this.running.has(job)) {
-      this.deps.logger?.warn({ job }, 'job already running — skipped');
-      return { job, status: 'skipped', startedAt, finishedAt: startedAt };
-    }
+    if (this.running.has(job)) return this.skipped(job, startedAt, 'already running in this process');
     this.running.add(job);
+    let lease = null;
     let id: string | null = null;
     try {
+      if (this.deps.leases) {
+        lease = await this.deps.leases.tryLock('job:' + job, opts.leaseMs ?? DEFAULT_LEASE_MS);
+        if (!lease) return await this.skipped(job, startedAt, 'its lease is held (running elsewhere)');
+      }
       id = await this.deps.log.start(job, startedAt);
       const res = await work();
       const run: JobRun = { job, startedAt, finishedAt: now(), status: res.keptOld ? 'kept_old' : 'ok', rows: res.rows, details: res.details };
@@ -94,6 +122,7 @@ export class JobRunner {
       this.deps.logger?.error({ job, error }, 'job failed');
       return run;
     } finally {
+      if (lease && this.deps.leases) await this.deps.leases.release(lease).catch(() => undefined);
       this.running.delete(job);
     }
   }

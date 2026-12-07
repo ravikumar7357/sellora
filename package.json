@@ -19,7 +19,8 @@
     "build": "node frontend/scripts/assemble.js",
     "dev:backend": "npm run dev --prefix backend",
     "dev:frontend": "node frontend/scripts/assemble.js && node frontend/scripts/serve.js",
-    "parity": "node tools/parity.ts"
+    "parity": "node tools/parity.ts",
+    "mirror": "npm run mirror --prefix backend"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

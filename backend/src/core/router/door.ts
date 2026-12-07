@@ -3,8 +3,10 @@
  * GET  1. API_KEY not set → "API_KEY is not set on the backend."     2. ?key wrong → "Unauthorized." (+ " (no key sent)")
  *      3. a diagnostic route while DEBUG_ROUTES ≠ 1 → "Diagnostic routes are switched off (Script Property DEBUG_ROUTES)."
  *      4. the route (route-key.ts) → its handler, or 501 { ok:false, error:"not ported yet" }
- * POST 1. body not JSON → "Body was not JSON."   2. ?creator=order → its handler or 501, before any key (Creator Setu has
- *      its own key in the body)   3. WRITE_KEY (else API_KEY) not set / wrong → as Code.gs   4. writerOf(idToken): logged;
+ * POST 1. body not JSON → "Body was not JSON." (JSON that is not an object is taken as Code.gs takes it: a number or a
+ *      string has no key → "Unauthorized."; null → the same TypeError text Apps Script answers)   2. ?creator=order → its
+ *      handler or 501, before any key (Creator Setu has its own key in the body)   3. WRITE_KEY (else API_KEY) not set /
+ *      wrong → as Code.gs   4. writerOf(idToken): logged as Code.gs logs it ("POST <action> by <email>");
  *      REQUIRE_SIGNIN = 1 refuses a write with no signed-in person   5. idToken removed from the body   6. the route →
  *      handler, "Unknown POST action." or 501.
  * Like Code.gs every answer is HTTP 200 with ok:true/false — except 501 for a route not ported yet. A handler that throws
@@ -15,12 +17,14 @@ import type { Writer } from '../auth/writer-of.ts';
 import { NOT_PORTED_BODY, errorBody, statusOf } from '../lib/errors.ts';
 import { hideSecrets } from '../lib/logger.ts';
 import type { Registry } from './registry.ts';
+import type { Services } from '../services.ts';
 import { DEBUG_ROUTES, routeKeyGet, routeKeyPost, type Query } from './route-key.ts';
 
 export interface DoorDeps {
   config: Config;
   registry: Registry;
   writerOf: (idToken: unknown) => Promise<Writer>;
+  services: Services;
 }
 
 const PATHS = ['/', '/exec'];
@@ -32,7 +36,7 @@ function flatQuery(q: unknown): Query {
 }
 
 export async function door(app: FastifyInstance, deps: DoorDeps): Promise<void> {
-  const { config, registry } = deps;
+  const { config, registry, services } = deps;
 
   /* Code.gs's POSTs arrive as text/plain (no CORS preflight); application/json is taken too. Both are read as text. */
   app.addContentTypeParser(['text/plain', 'application/json'], { parseAs: 'string', bodyLimit: 10 * 1024 * 1024 },
@@ -57,35 +61,37 @@ export async function door(app: FastifyInstance, deps: DoorDeps): Promise<void> 
     const route = routeKeyGet(q);
     if ((DEBUG_ROUTES as readonly string[]).includes(route) && config.DEBUG_ROUTES !== '1')
       return reply.send({ ok: false, error: 'Diagnostic routes are switched off (Script Property DEBUG_ROUTES).' });
-    return answer(reply, route, () => registry.find(route)!.handle({ route, query: q, body: {}, who: null, config, log: req.log }), 300);
+    return answer(reply, route, () => registry.find(route)!.handle({ route, query: q, body: {}, who: null, config, log: req.log, services }), 300);
   };
 
   const onPost = async (req: FastifyRequest, reply: FastifyReply) => {
     const q = flatQuery(req.query);
-    let body: Record<string, unknown>;
+    let parsed: unknown;
     try {
-      const raw = typeof req.body === 'string' && req.body.trim() ? req.body : '{}';
-      const parsed: unknown = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
-      body = parsed as Record<string, unknown>;
+      parsed = JSON.parse(typeof req.body === 'string' && req.body ? req.body : '{}');
     } catch {
       return reply.send({ ok: false, error: 'Body was not JSON.' });
     }
+    /* Code.gs reads p.key straight away: null throws (its catch answers the TypeError's text, cut to 400), and a number,
+     * a string or an array simply has no key. */
+    if (parsed === null) return reply.send({ ok: false, error: "Cannot read properties of null (reading 'key')" });
+    const body: Record<string, unknown> = typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
     if (q.creator === 'order' && !q.route) {
       const route = 'POST ?creator=order';
-      return answer(reply, route, () => registry.find(route)!.handle({ route, query: q, body, who: null, config, log: req.log }), 400);
+      return answer(reply, route, () => registry.find(route)!.handle({ route, query: q, body, who: null, config, log: req.log, services }), 400);
     }
     const wkey = config.WRITE_KEY ?? config.API_KEY;
     if (!wkey) return reply.send({ ok: false, error: 'WRITE_KEY / API_KEY is not set on the backend.' });
     if (String(body.key ?? '').trim() !== wkey) return reply.send({ ok: false, error: 'Unauthorized.' });
     const who = await deps.writerOf(body.idToken);
     const route = routeKeyPost(q, body);
-    req.log.info({ route, by: who.email ?? null, why: who.email ? undefined : who.why }, 'POST');
+    /* Code.gs: console.log('POST ' + act + ' by ' + (who.email || '(no signed-in person: ' + who.why + ')')) */
+    req.log.info({ route }, 'POST ' + route.replace(/^POST /, '') + ' by ' + (who.email || '(no signed-in person: ' + who.why + ')'));
     if (!who.email && config.REQUIRE_SIGNIN === '1')
       return reply.send({ ok: false, error: 'Sign in again before saving — the backend could not confirm who you are (' + who.why + ').' });
     delete body.idToken;
     if (route === 'POST unknown') return reply.send({ ok: false, error: 'Unknown POST action.' });
-    return answer(reply, route, () => registry.find(route)!.handle({ route, query: q, body, who, config, log: req.log }), 400);
+    return answer(reply, route, () => registry.find(route)!.handle({ route, query: q, body, who, config, log: req.log, services }), 400);
   };
 
   for (const p of PATHS) {

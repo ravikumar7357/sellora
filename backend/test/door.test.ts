@@ -1,4 +1,5 @@
-/* The server: /health, the same door as Code.gs, 501 for every route not ported, CORS. Driven with app.inject() — no port. */
+/* The server: /health, the same door as Code.gs, the core routes, 501 for every route not ported, CORS. Driven with
+ * app.inject() — no port, no database (the core routes then say which settings are missing). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from '../src/core/config/env.ts';
@@ -17,7 +18,9 @@ test('GET /health answers', async () => {
   const b = r.json();
   assert.equal(b.ok, true);
   assert.equal(b.service, 'sellora-backend');
-  assert.equal(b.routesPorted, 0);
+  assert.equal(b.routesPorted, 3, 'the core routes: cache, ping, cacheState');
+  assert.deepEqual(b.switches, { AMAZON_WRITES: '0', MAIL_OUT: '0', TIMERS: '0' });
+  assert.ok(b.missing['the database (cache, state, job log)'].includes('SUPABASE_URL'));
   assert.deepEqual(b.modules, ['listing', 'sales', 'research', 'ads', 'reimbursement', 'inventory']);
   assert.equal(b.database, 'not configured');
   assert.ok(!JSON.stringify(b).includes('read-key'));
@@ -38,12 +41,24 @@ test('GET: the key gate answers exactly like Code.gs', async () => {
 
 test('GET: every route not ported answers 501 {ok:false, error:"not ported yet"}', async () => {
   const app = await buildServer(cfg(), { writerOf: nobody });
-  for (const q of ['lh=poll&brand=CPC', 'cache=daily', 'children=B0X', 'asin=B0X', '', 'live=yoy', 'route=lfix:get']) {
+  for (const q of ['lh=poll&brand=CPC', 'children=B0X', 'asin=B0X', '', 'live=yoy', 'route=lfix:get']) {
     const r = await app.inject({ method: 'GET', url: '/exec?key=read-key&' + q });
     assert.equal(r.statusCode, 501, q);
     assert.deepEqual(r.json(), { ok: false, error: 'not ported yet' }, q);
     assert.ok(r.headers['x-sellora-route'], q);
   }
+  await app.close();
+});
+
+test('GET: a core route whose settings are missing answers {ok:false} naming them (no value), status 200', async () => {
+  const app = await buildServer(cfg(), { writerOf: nobody });
+  const r = await app.inject({ method: 'GET', url: '/exec?key=read-key&cache=daily' });
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(r.json(), { ok: false, error: 'The cache is not set up on this backend (not set: SUPABASE_URL, SUPABASE_SERVICE_KEY).' });
+  assert.deepEqual((await app.inject({ method: 'GET', url: '/exec?key=read-key&cacheState=1' })).json(),
+    { ok: false, error: 'The job state is not set up on this backend (not set: SUPABASE_URL, SUPABASE_SERVICE_KEY).' });
+  assert.deepEqual((await app.inject({ method: 'GET', url: '/exec?key=read-key&ping=1' })).json(),
+    { ok: false, error: 'SP credentials missing in Script Properties.' });
   await app.close();
 });
 

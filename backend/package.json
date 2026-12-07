@@ -1,7 +1,7 @@
 {
   "name": "sellora-backend-next",
   "private": true,
-  "description": "The new Sellora backend (Step 1: foundation only). Answers the same door as Pricing-API/Code.gs; every route not ported yet answers 501.",
+  "description": "The new Sellora backend: the same door as Pricing-API/Code.gs, the Apps Script services in Node (core/gas), the core routes (cache, ping, cacheState) and the cache mirror. Module routes not ported yet answer 501.",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -11,7 +11,8 @@
     "start": "node --env-file-if-exists=../.env src/index.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\""
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
+    "mirror": "node --env-file-if-exists=../.env src/cli/mirror.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

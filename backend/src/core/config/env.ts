@@ -35,18 +35,40 @@ export const ENV_SCHEMA = z.object({
   SUPABASE_URL: opt(),
   SUPABASE_SERVICE_KEY: opt(),
 
-  /* Amazon SP-API, per brand (SP = Ridhi, CPC) — Step 1 never uses them: the Amazon client is a stub */
+  /* THE THREE SWITCHES — all 0 unless set. Only the live server ever sets them to 1. */
+  AMAZON_WRITES: flag('0'),     // 1 = calls that CHANGE Amazon (listing patch / put, feeds, Ads changes) are sent
+  MAIL_OUT: flag('0'),          // 1 = mails are really sent (0 = written to the log only)
+  TIMERS: flag('0'),            // 1 = scheduled jobs run on their own (0 = only by hand: npm run mirror …)
+  /* Apps Script's script time zone (appsscript.json): job schedules and Session.getScriptTimeZone() */
+  SCRIPT_TZ: z.string().default('Asia/Kolkata'),
+
+  /* Amazon SP-API, per brand (SP = Ridhi, CPC) — SpApi.gs reads <brand>_CLIENT_ID … the same way */
   SP_CLIENT_ID: opt(), SP_CLIENT_SECRET: opt(), SP_REFRESH_TOKEN: opt(),
   CPC_CLIENT_ID: opt(), CPC_CLIENT_SECRET: opt(), CPC_REFRESH_TOKEN: opt(),
-  SP_REGION: z.enum(['na', 'eu', 'fe']).default('na'),
-  SP_MARKETPLACE_ID: z.string().default('ATVPDKIKX0DER'),
+  SP_REGION: opt(), CPC_REGION: opt(),                 // na | eu | fe; not set = na (spHost_)
+  SP_MARKETPLACE_ID: opt(), CPC_MARKETPLACE_ID: opt(), // not set = ATVPDKIKX0DER (marketplaceId_)
 
-  /* Amazon Ads API, per brand — Step 1 never uses them: the Ads login is a stub */
+  /* Amazon Ads API, per brand — AdsApi.gs reads <brand>_ADS_* the same way */
   SP_ADS_CLIENT_ID: opt(), SP_ADS_CLIENT_SECRET: opt(), SP_ADS_REFRESH_TOKEN: opt(),
   CPC_ADS_CLIENT_ID: opt(), CPC_ADS_CLIENT_SECRET: opt(), CPC_ADS_REFRESH_TOKEN: opt(),
+  SP_ADS_REGION: opt(), CPC_ADS_REGION: opt(),         // not set = <brand>_REGION, then na (adsHost_)
+  SP_ADS_PROFILE_ID: opt(), CPC_ADS_PROFILE_ID: opt(), // not set = found from /v2/profiles (adsProfileId_)
+  SP_ADS_COUNTRY: opt(), CPC_ADS_COUNTRY: opt(),       // not set = US
 
-  /* tools/parity.ts only */
+  /* Other outside services (used by the module batches; listed now so every name is in one place) */
+  CLAUDE_API_KEY: opt(), DD_API_KEY: opt(), META_TOKEN: opt(), SHOPIFY_TOKEN: opt(), CPC_SHOPIFY_TOKEN: opt(),
+  AI_MONTH_LIMIT_USD: opt(),    // Claude spend cap per month for THIS environment (test: small); not set = $50 (SalesAI.gs)
+
+  /* Mail (MailApp) — used only when MAIL_OUT = 1 */
+  SMTP_HOST: opt(), SMTP_PORT: opt(), SMTP_USER: opt(), SMTP_PASS: opt(), MAIL_FROM: opt(),
+  ALERT_TO: opt(),              // job-failure mails (Notifications.gs jobAlert_); not set = MAIL_FROM
+
+  /* Files (DriveApp → Supabase Storage) */
+  STORAGE_BUCKET: z.string().default('listing-images'),
+
+  /* The old backend: tools/parity.ts and the cache mirror read it (GET ?cache= only) */
   APPS_SCRIPT_URL: opt(),
+  MIRROR_SKIP: opt(),           // comma-separated cache names the mirror must leave alone (their writer runs here now)
 });
 
 export type Config = z.infer<typeof ENV_SCHEMA>;
@@ -56,7 +78,31 @@ export const SECRET_NAMES = [
   'API_KEY', 'WRITE_KEY', 'FIREBASE_WEB_KEY', 'SUPABASE_SERVICE_KEY',
   'SP_CLIENT_ID', 'SP_CLIENT_SECRET', 'SP_REFRESH_TOKEN', 'CPC_CLIENT_ID', 'CPC_CLIENT_SECRET', 'CPC_REFRESH_TOKEN',
   'SP_ADS_CLIENT_ID', 'SP_ADS_CLIENT_SECRET', 'SP_ADS_REFRESH_TOKEN', 'CPC_ADS_CLIENT_ID', 'CPC_ADS_CLIENT_SECRET', 'CPC_ADS_REFRESH_TOKEN',
+  'CLAUDE_API_KEY', 'DD_API_KEY', 'META_TOKEN', 'SHOPIFY_TOKEN', 'CPC_SHOPIFY_TOKEN', 'SMTP_PASS',
 ] as const;
+
+/** What each part of the backend needs. A part whose names are missing is SKIPPED (and says which names), never fatal. */
+export const NEEDS: Record<string, (cfg: Config) => (keyof Config)[]> = {
+  'the door (every GET)': () => ['API_KEY'],
+  'who is writing (POST sign-in check)': () => ['FIREBASE_WEB_KEY'],
+  'the database (cache, state, job log)': () => ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'],
+  'Amazon SP-API, Ridhi (SP)': () => ['SP_CLIENT_ID', 'SP_CLIENT_SECRET', 'SP_REFRESH_TOKEN'],
+  'Amazon SP-API, CPC': () => ['CPC_CLIENT_ID', 'CPC_CLIENT_SECRET', 'CPC_REFRESH_TOKEN'],
+  'Amazon Ads, Ridhi (SP)': () => ['SP_ADS_CLIENT_ID', 'SP_ADS_CLIENT_SECRET', 'SP_ADS_REFRESH_TOKEN'],
+  'Amazon Ads, CPC': () => ['CPC_ADS_CLIENT_ID', 'CPC_ADS_CLIENT_SECRET', 'CPC_ADS_REFRESH_TOKEN'],
+  'the cache mirror (reads old Apps Script)': () => ['APPS_SCRIPT_URL', 'API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'],
+  'mail (only when MAIL_OUT = 1)': cfg => (cfg.MAIL_OUT === '1' ? ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM'] : []),
+};
+
+/** Per part: the names it needs that are not set. Parts with nothing missing are left out. Names only, never values. */
+export function missingNames(cfg: Config): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [part, need] of Object.entries(NEEDS)) {
+    const miss = need(cfg).filter(n => !cfg[n]);
+    if (miss.length) out[part] = miss.map(String);
+  }
+  return out;
+}
 
 export class ConfigError extends Error {
   readonly problems: string[];
@@ -83,5 +129,8 @@ export function describeConfig(cfg: Config): Record<string, 'set' | 'not set'> {
   out.SUPABASE_URL = cfg.SUPABASE_URL ? 'set' : 'not set';
   return out;
 }
+
+/** The three switches, for the start-up log and /health. */
+export const switches = (cfg: Config) => ({ AMAZON_WRITES: cfg.AMAZON_WRITES, MAIL_OUT: cfg.MAIL_OUT, TIMERS: cfg.TIMERS });
 
 export const corsOrigins = (cfg: Config) => cfg.CORS_ORIGINS.split(',').map(s => s.trim()).filter(Boolean);
