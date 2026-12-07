@@ -9,6 +9,12 @@
 
 create schema if not exists sellora;
 
+-- Only the backend (service_role) uses this schema. Without USAGE the Data API answers "permission denied for schema
+-- sellora" even when the schema is listed under Exposed schemas. Tables made later in this schema are the backend's too.
+grant usage on schema sellora to service_role;
+alter default privileges in schema sellora grant select, insert, update, delete on tables to service_role;
+alter default privileges in schema sellora grant usage, select on sequences to service_role;
+
 -- One row per run of a job (backend/src/core/jobs/runner.ts): what ran, when, how it ended.
 create table if not exists sellora.job_runs (
   id           bigint generated always as identity primary key,
