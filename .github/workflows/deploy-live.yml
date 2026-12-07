@@ -1,0 +1,82 @@
+# SELLORA → the LIVE server. ONLY BY HAND, ONLY FROM main, ONLY AFTER APPROVAL.
+#
+#   Actions → "Sellora — deploy LIVE" → Run workflow → the commit to deploy (its test images must exist:
+#   deploy-test.yml built them as test-<commit>).
+# The job uses the GitHub environment "sellora-live". Give that environment required reviewers (Settings → Environments →
+# sellora-live → Required reviewers) — the run then waits for one of them to approve before anything happens.
+#
+# DEPLOY IS OFF until the secrets exist (names only — see docs/runbook.md), in the "sellora-live" environment:
+#   SELLORA_DEPLOY_HOST, SELLORA_DEPLOY_SSH_KEY, SELLORA_DEPLOY_KNOWN_HOSTS
+# Moving a route to the new backend is NOT done here: that is frontend/config/backend.js, one route at a time.
+name: Sellora — deploy LIVE
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Full commit SHA whose test images to promote to live'
+        required: true
+        type: string
+
+concurrency:
+  group: sellora-deploy-live
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: sellora-live
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_BACKEND: ghcr.io/${{ github.repository_owner }}/sellora-backend
+      IMAGE_FRONTEND: ghcr.io/${{ github.repository_owner }}/sellora-frontend
+      HAS_KEYS: ${{ secrets.SELLORA_DEPLOY_HOST != '' && secrets.SELLORA_DEPLOY_SSH_KEY != '' && secrets.SELLORA_DEPLOY_KNOWN_HOSTS != '' }}
+    steps:
+      - name: The commit is a full SHA on main
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          echo "$COMMIT" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::Give the full 40-character commit SHA."; exit 1; }
+
+      - name: Deploy is off — no secrets yet
+        if: env.HAS_KEYS != 'true'
+        run: echo "::warning::SELLORA_DEPLOY_HOST / SELLORA_DEPLOY_SSH_KEY / SELLORA_DEPLOY_KNOWN_HOSTS are not set in the sellora-live environment — nothing was deployed."
+
+      - name: Sign in to GitHub's image store
+        if: env.HAS_KEYS == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promote the tested images to live-<commit> (the same bytes that ran on test)
+        if: env.HAS_KEYS == 'true'
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          for I in "$IMAGE_BACKEND" "$IMAGE_FRONTEND"; do
+            I=$(echo "$I" | tr '[:upper:]' '[:lower:]')
+            docker buildx imagetools create -t "$I:live-$COMMIT" "$I:test-$COMMIT"
+          done
+
+      - name: Switch the LIVE server (the droplet's script checks /health and rolls back)
+        if: env.HAS_KEYS == 'true'
+        env:
+          KEY: ${{ secrets.SELLORA_DEPLOY_SSH_KEY }}
+          HOSTS: ${{ secrets.SELLORA_DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.SELLORA_DEPLOY_HOST }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/sellora_deploy && chmod 600 ~/.ssh/sellora_deploy
+          printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts
+          ssh -o BatchMode=yes -i ~/.ssh/sellora_deploy deploy-sellora@"$HOST" "live-$COMMIT"
+          rm -f ~/.ssh/sellora_deploy

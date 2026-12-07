@@ -1,0 +1,90 @@
+/* OUR OWN TEST (never touched by the sync): the backend switch (config/backend.js + runtime/backend-switch.js).
+ *   node tests/sellora-backend-switch-test.js */
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+
+const FRONT = path.join(__dirname, '..');
+const CFG = fs.readFileSync(path.join(FRONT, 'config', 'backend.js'), 'utf8');
+const RUN = fs.readFileSync(path.join(FRONT, 'runtime', 'backend-switch.js'), 'utf8');
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
+
+const AS = 'https://script.google.com/macros/s/AKfyc-test/exec';
+
+/* A page with a recording fetch; `cfg` replaces window.SELLORA_BACKEND after config/backend.js ran (null = as shipped). */
+function page(cfg) {
+  const calls = [];
+  const realFetch = function (...args) { calls.push({ args, self: this }); return Promise.resolve('answer'); };
+  const window = { fetch: realFetch, location: { href: 'http://localhost:8081/' } };
+  const ctx = vm.createContext({ window, URL, URLSearchParams, JSON, String, Object });
+  vm.runInContext(CFG, ctx);
+  if (cfg) window.SELLORA_BACKEND = cfg;
+  vm.runInContext(RUN, ctx);
+  return { window, calls, realFetch };
+}
+
+/* 1. As shipped (Step 1): nothing moves. */
+const shipped = page(null);
+ok('config/backend.js ships with default "apps-script"', shipped.window.SELLORA_BACKEND.default === 'apps-script');
+ok('…no route moved', Object.keys(shipped.window.SELLORA_BACKEND.routes).length === 0);
+ok('…no new backend address', shipped.window.SELLORA_BACKEND.newBackendUrl === '');
+const u1 = new URL(AS); u1.searchParams.set('key', 'k'); u1.searchParams.set('lh', 'poll');
+const init1 = { redirect: 'follow' };
+shipped.window.fetch(u1, init1);
+ok('a GET to Apps Script goes to the real fetch with the SAME arguments (same objects)', shipped.calls.length === 1 && shipped.calls[0].args[0] === u1 && shipped.calls[0].args[1] === init1);
+const body = JSON.stringify({ key: 'w', lfix: 'patch', sku: 'X' });
+shipped.window.fetch(AS, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body });
+ok('a POST to Apps Script goes through untouched', shipped.calls[1].args[0] === AS && shipped.calls[1].args[1].body === body);
+shipped.window.fetch('https://firestore.googleapis.com/v1/x');
+ok('a request to any other address goes through untouched', shipped.calls[2].args[0] === 'https://firestore.googleapis.com/v1/x');
+ok('the real fetch is called on window (no "Illegal invocation")', shipped.calls.every(c => c.self === shipped.window));
+
+/* 2. A route set to "new" without an address still goes to Apps Script. */
+const noAddr = page({ newBackendUrl: '', default: 'apps-script', routes: { 'lh:poll': 'new' } });
+noAddr.window.fetch(u1);
+ok('"new" without newBackendUrl → still Apps Script', noAddr.calls[0].args[0] === u1);
+
+/* 3. Moving routes. */
+const moved = page({ newBackendUrl: 'http://localhost:3000/exec', default: 'apps-script', routes: { 'lh:poll': 'new', 'cache=daily': 'new', 'POST lfix:patch': 'new' } });
+moved.window.fetch(u1, init1);
+const sent = new URL(String(moved.calls[0].args[0]));
+ok('a moved GET goes to the new backend', sent.origin + sent.pathname === 'http://localhost:3000/exec');
+ok('…with the same query (key included)', sent.searchParams.get('lh') === 'poll' && sent.searchParams.get('key') === 'k');
+ok('…and the same init', moved.calls[0].args[1] === init1);
+const u2 = new URL(AS); u2.searchParams.set('lh', 'create');
+moved.window.fetch(u2.toString());
+ok('a route not moved still goes to Apps Script', moved.calls[1].args[0] === u2.toString());
+moved.window.fetch(AS + '?key=k&cache=daily');
+ok('a moved cache route goes to the new backend', String(moved.calls[2].args[0]).startsWith('http://localhost:3000/exec?'));
+moved.window.fetch(AS + '?key=k&cache=weekly');
+ok('…another cache name does not', moved.calls[3].args[0] === AS + '?key=k&cache=weekly');
+moved.window.fetch(AS, { method: 'POST', body });
+ok('a moved POST (by its body) goes to the new backend with the same body', String(moved.calls[4].args[0]).startsWith('http://localhost:3000/exec') && moved.calls[4].args[1].body === body);
+moved.window.fetch(AS, { method: 'POST', body: JSON.stringify({ key: 'w', limg: 'patch' }) });
+ok('…another POST does not', moved.calls[5].args[0] === AS);
+moved.window.fetch(AS, { method: 'POST', body: 'not json' });
+ok('a POST whose body is not JSON goes through untouched', moved.calls[6].args[0] === AS);
+
+/* 4. Route names (the backend's test checks the same names on its side). */
+const rk = moved.window.SELLORA_ROUTE_KEY;
+const q = s => new URLSearchParams(s);
+const cases = [
+  ['GET', 'lh=poll&brand=CPC', null, 'lh:poll'],
+  ['GET', 'children=B0X', null, 'children'],
+  ['GET', 'asin=B0X', null, 'asin'],
+  ['GET', '', null, 'asin'],
+  ['GET', 'ads=act', null, 'asin'],
+  ['GET', 'cache=lmMeta', null, 'cache=lmMeta'],
+  ['GET', 'inv=1&ping=1', null, 'inv'],
+  ['GET', 'sales30=chunk', null, 'sales30:chunk'],
+  ['GET', 'sales30=1', null, 'sales30'],
+  ['GET', 'route=lh:poll&cache=x', null, 'lh:poll'],
+  ['POST', 'creator=order', { lfix: 'patch' }, 'POST ?creator=order'],
+  ['POST', '', { lfix: 'patch' }, 'POST lfix:patch'],
+  ['POST', '', { listing: 'review' }, 'POST listing:review'],
+  ['POST', '', { nope: 1 }, 'POST unknown'],
+];
+for (const [m, qs, b, want] of cases) ok(`route name: ${m} ?${qs} ${b ? JSON.stringify(b) : ''} → ${want}`, rk(m, q(qs), b) === want, rk(m, q(qs), b));
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

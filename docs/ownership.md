@@ -1,0 +1,569 @@
+# Sellora — who owns what
+
+Built from the code by a read-only scan of the ridhi-apps repository on **4 Dec 2026** (branch devA, commit 3bde6360):
+Pricing-App/src, Pricing-App/public, Pricing-API/*.gs (Code.gs doGet / doPost for the routes), Sellora-Backend/, the
+GitHub workflows. Nothing was changed to make it. **Re-check the code before moving a row** — Pricing-App and Pricing-API
+keep changing until Step 4 of [migration-plan.md](migration-plan.md).
+
+**Status** — one per row:
+
+| Status | Means |
+|---|---|
+| **AS** | still served / done by Apps Script or today's code (Pricing-App, Pricing-API, Sellora-Backend) |
+| **SHADOW** | built in the new backend and compared with `tools/parity.ts`; the pages still use Apps Script |
+| **NEW** | only in the new stack (or written by nobody yet) |
+| **retire** | to be deleted, not moved |
+
+**Owners** — Vansh: core (auth, access, rights, nav, settings, dashboard) + listing + sales + research + Sellora-Backend;
+shared backend router, auth and SP-API gateway. Vishesh: ads + reimbursement + inventory + platform / infra; shared backend
+Ads login, job runner, Supabase and settings. Nightly.gs is split by part (table 4b). "ERP (not Sellora)" = serves the
+Replenish / FabriCrush apps; it stays in Pricing-API and is not part of this move.
+
+`node tools/check-ownership.js` (in sellora-ci) fails when any row here has no Owner or an unknown Status.
+
+**Tables:** 1 Frontend file groups · 2 Public pages · 3 Backend routes · 4 Pricing-API .gs files (4b Nightly.gs parts) ·
+5 Sellora-Backend files · 6 Firestore collections and docs · 7 Browser stores · 8 Uploads · 9 Timers and schedules ·
+10 Sheets cache tabs · 11 Platform items · 12 New backend core
+
+## Scan notes (what the scan found)
+
+- Counts (data rows): 1 Frontend file groups **23** (7 groups + 14 core files + index.html + styles.css; 110 .js files in all) · 2 Public pages **16** · 3 Backend routes **100** · 4 Pricing-API .gs files **53** (52 .gs + appsscript.json), plus Nightly.gs parts **12** · 5 Sellora-Backend files **27** · 6 Firestore / RTDB **49** rows · 7 Browser stores **48** rows (71 keys and databases) · 8 Uploads **14** · 9 Timers and schedules **38** · 10 Sheets cache tabs **39** rows (58 tab names or families) · 11 Platform **16** · 12 New backend core **8**.
+- Routes Sellora's pages never send, found by searching the whole repository: `ping`, `cacheState`, `ba:check`, `agNow:ask`, `agNow:get`, `adState:build`, `listing:audit`, `listing:keywords`, `lh:aplus`, `shopSkuBuild`, `shopify:daily` have no caller anywhere (they may be run by hand or from the Apps Script editor — confirm before retiring); `ads:profiles` and `weekly:keys` are used only by R-one's `Backend/` port.
+- **Firestore is not what the live page talks to.** `shared/erp-data/mode.json` is `{ "data": "supabase" }`, and `.github/workflows/sellora-hosting.yml:56-64` runs `shared/erp-data/build.js sellora` on every deploy. That step rewrites every getDoc / getDocs / onSnapshot / setDoc / addDoc / deleteDoc / updateDoc in the **deployed copy** so it goes to ERP data (Supabase). Only `config/*` (the API keys) stays in Firebase (`build.js:8,42,76,101`). Firebase is kept as a backup: the server copies saves back. The paths in table 5 are the logical documents. Status stays **AS** because today's code serves them.
+- Sellora's Live vs Last Year screen and `public/live.html` read **Supabase `sellora.page_data`**, filled by Sellora-Backend every 10 min, through `public/live-data.js`, which `src/index.html:22` loads. It is not Firestore and not a ?cache= tab, so it is listed only here.
+- Cache names the frontend reads that **no .gs file writes**: `stD14`, `stD60`, `tgtD14`, `tgtD60`, `plcD14`, `plcD60` (`ads/search-terms.js:154`, `listing/kw-win.js:391`) and `reimbPaid`, `reimbLedger`, `reimbInbound` (`reimb/reimb-data.js:42`). The code says the backend has not written them yet, so they are marked **NEW**. The stD*/tgtD*/plcD* names are not in `ADS_TABS`, so today they would be read from the main cache sheet and answer "nothing cached".
+- `lmAiStyle` / `lmAiStyleWork` (ListingAI.gs) are written to the LM cache sheet. The `?cache=` regex in `Code.gs:224` (`^lm(Meta$|Listings_|Catalog_|Aplus_)`) does **not** route them there, so they are backend-only.
+- Things the code itself marks as not running: FixStatus.gs "NOT DEPLOYED", Returns.gs "NOT DEPLOYED YET", ShopifyCache.gs "NOT installed". Their Status is still AS, with a note.
+- No GitHub workflow has a schedule that touches Sellora. `sellora-hosting.yml` and `sellora-backend.yml` run on push only. The only cron is `replenish-hosting.yml`, which is ERP.
+- The core files `rights-mirror.js`, `admin-access.js` and `access-design.js` are treated as "rights / access", so they go to Vansh. `stock-doc.js` writes `stock/{brand}` for the Replenish app.
+- Could not settle with certainty (marked "unclear" in Notes): who owns AmazonMatch.gs (read by ads/account-trends and sales/sales-check); FriBooks.gs (an inventory adapter used by sales and research readers); CreatorProbe.gs (an Ads-key probe, maybe for Content Creators); the `soImpFile` Shopify-import markup in `src/index.html` with no handler in src/app; `prime-ads.json`, which nothing references now.
+- No secret values, spreadsheet IDs, project IDs or keys are written here. Only Script Property **names** appear.
+
+
+## 1. Frontend file groups (Pricing-App/src)
+
+| Item | What it is (≤12 words) | Where | Owner | Status | Files | Notes |
+|---|---|---|---|---|---|---|
+| core (group) | Sign-in, rights, nav, settings, dashboard, theme, shared helpers | Pricing-App/src/app/core/ | Vansh | AS | 14: access-design, access, admin-access, auth, backend, dashboard, fx, nav, rights-mirror, settings, setup, stock-doc, theme, version-check | one row per file below |
+| core/setup.js | Firebase SDK imports, config, `app` + `auth` | core/setup.js | Vansh | AS | 1 | first file in ORDER |
+| core/rights-mirror.js | Firestore handle `db`, $/money/pct, rights mirror to RTDB pt_perms | core/rights-mirror.js | Vansh | AS | 1 | writes RTDB pt_perms (table 5) |
+| core/auth.js | Sign-in/out, email confirm, reads config/api | core/auth.js | Vansh | AS | 1 | |
+| core/access.js | Who is signed in, which tabs/brands they see | core/access.js | Vansh | AS | 1 | reads perms/{email} |
+| core/admin-access.js | Settings → Access: grant/revoke rights | core/admin-access.js | Vansh | AS | 1 | |
+| core/access-design.js | "Access by role" page (roles, config/accessRoles) | core/access-design.js | Vansh | AS | 1 | |
+| core/nav.js | Tab list, sidebar menu, switching screens | core/nav.js | Vansh | AS | 1 | |
+| core/theme.js | Light/dark switch (localStorage selloraTheme) | core/theme.js | Vansh | AS | 1 | |
+| core/fx.js | Sign-in screen drifting dots | core/fx.js | Vansh | AS | 1 | |
+| core/settings.js | Settings screen, saving the Access form | core/settings.js | Vansh | AS | 1 | |
+| core/backend.js | Message line plus one Amazon lookup via backend | core/backend.js | Vansh | AS | 1 | |
+| core/stock-doc.js | Saves Amazon stock figures to stock/{brand} for Replenish | core/stock-doc.js | Vansh | AS | 1 | |
+| core/dashboard.js | First screen: business in five seconds | core/dashboard.js | Vansh | AS | 1 | |
+| core/version-check.js | "New version ready" bar, checks every 3 min | core/version-check.js | Vansh | AS | 1 | |
+| listing (group) | Listing Health, rules, workspace, fixes, images, create listing | Pricing-App/src/app/listing/ | Vansh | AS | 48: aplus-audit, bought-together, bsr-audit, bsr-decide, category-check, create-listing, create-new, create-wizard, debug-90244, debug-round, debug-title-fix, family-check, family-format, fix-all, fix-status, flat-file, image-manager, image-quality, ip-guard, kw-fix, kw-win, launch, listing-ai, listing-audit, listing-bf, listing-content, listing-copy, listing-errors, listing-feed, listing-health-data, listing-health, listing-history, listing-kid, listing-match, listing-optimiser, listing-priority, listing-rules-tab, listing-rules, listing-saved, listing-send-check, listing-sync, listing-workspace, new-listings, parent-check, picture-check, season-planner, stock-import, title-fix | 3 debug-* files are console helpers |
+| sales (group) | Sales dashboard, alerts, forecast, tasks, returns, analysis, live YoY | Pricing-App/src/app/sales/ | Vansh | AS | 15: brand-analytics, forecast, live-yoy, parent-listing-review, plr-insights, profit-margin, returns, sales-alerts, sales-analysis-insights, sales-analysis, sales-charts, sales-check, sales-dashboard, sales-insight, tasks | brand-analytics.js holds `baCall`, the GET every screen uses; sales-dashboard.js opens the TikTok Toolkit / Carousel iframes |
+| research (group) | Costing maths, fee tables, keywords, ASIN lookup, product research | Pricing-App/src/app/research/ | Vansh | AS | 6: by-amazon-link, costing-maths, fee-tables, keywords, new-product, product-research | |
+| ads (group) | PPC screens: numbers, search terms, placement, daypart, deals | Pricing-App/src/app/ads/ | Vishesh | AS | 20: account-trends, ads-charts, ads-health, ads-numbers, completed-deals, daypart-cal, daypart-demo, daypart, deal-calendar, hda, inv-guard, ngram, placement-decide, placement, planner, ppc-history, ppc-new, ppc-organic, product-why, search-terms | |
+| reimb (group) | Reimbursement: data, overview, claims, shipments, sample | Pricing-App/src/app/reimb/ | Vishesh | AS | 6: reimb-claim, reimb-core, reimb-data, reimb-overview, reimb-sample, reimb-ship | |
+| inventory (group) | FBA inventory age screen | Pricing-App/src/app/inventory/ | Vishesh | AS | 1: inventory-age | |
+| src/index.html | Page shell: markup of every screen, script tags | Pricing-App/src/index.html (3,241 lines) | Vansh | AS | 1 | shell is core; each screen's markup goes with its module; holds the orphan `soImp*` Shopify-import dialog (table 7) |
+| src/styles.css | One stylesheet for the whole app | Pricing-App/src/styles.css (7,893 lines) | Vansh | AS | 1 | core theme; module sections inside |
+
+## 2. Public pages (Pricing-App/public)
+
+| Item | What it is (≤12 words) | Where | Owner | Status | Module / Notes |
+|---|---|---|---|---|---|
+| apps.html | "Ridhi Apps" launcher: links ERP, Sellora, Creator, Flowmerce | Pricing-App/public/apps.html | Vishesh | AS | platform (cross-app hub); added 024fae8f |
+| bfcm.html | BFCM Sale Tracker: pace strip, day/hour charts | Pricing-App/public/bfcm.html | Vansh | AS | sales; reads a published Google Sheet CSV (bfcm.html:282); byte-identical to prime.html |
+| carousel.html | Carousel Builder (social video/photo slides), iframe tab | Pricing-App/public/carousel.html | Vansh | AS | sales: opened by `ensureCarousel` in sales/sales-dashboard.js:473; nav group "Inventory & social" |
+| channels.html | Sales by Channel standalone page (Amazon vs Shopify) | Pricing-App/public/channels.html | Vansh | AS | sales; reads the live snapshot's published CSV (channels.html:158) written by SalesLive.gs liveSnapshotJob |
+| guide/ (index.html, Sellora-Guide.pdf) | Sellora user guide, HTML and PDF | Pricing-App/public/guide/ | Vansh | AS | core (help) |
+| index.html (generated) | The built single-file Sellora page | Pricing-App/public/index.html | Vishesh | AS | build output of src/ (Replenish-App/tests/assemble.js; firebase.json predeploy check); edit src/, not this |
+| live-data.js | Turns Supabase sellora.page_data into live-page shapes | Pricing-App/public/live-data.js | Vansh | AS | sales; loaded by live.html and Sellora (src/index.html:22); reads Sellora-Backend's Supabase data |
+| live.html | Live vs Last Year standalone page, no sign-in | Pricing-App/public/live.html | Vansh | AS | sales; Supabase via live-data.js, plus the published CSV fallback (live.html:330) |
+| logo.png | Sellora logo image | Pricing-App/public/logo.png | Vansh | AS | core asset |
+| monthly-report.js | live.html month-by-month report card plus Excel download | Pricing-App/public/monthly-report.js | Vansh | AS | sales (live.html only) |
+| msi.js | live.html MSI tab: traffic, inventory, age, SQP, basket | Pricing-App/public/msi.js | Vansh | AS | sales; data from SalesLive.gs liveAmzTick_ (amzPage) |
+| prime-ads.json | One day's SP/CPC ad totals JSON (Prime Day) | Pricing-App/public/prime-ads.json | Vansh | AS | sales; **unclear**: nothing in public/ or src/ references it now (added 4684483f for prime.html); possible retire |
+| prime.html | Same BFCM Sale Tracker page (old Prime Day name) | Pricing-App/public/prime.html | Vansh | AS | sales; identical to bfcm.html (cmp) |
+| products.js | "By product" report, shared by live.html and Sellora | Pricing-App/public/products.js | Vansh | AS | sales; upload controls only in Sellora (products.js:12,261) |
+| roadmap.html | R-one Backend Roadmap standalone page | Pricing-App/public/roadmap.html | Vishesh | AS | platform/infra |
+| toolkit.html | TikTok / Seller Toolkit: title optimizer, captions, specs | Pricing-App/public/toolkit.html | Vansh | AS | sales: opened by `ensureTiktok` in sales/sales-dashboard.js:468 |
+
+## 3. Backend routes
+
+Every route in Pricing-API/Code.gs, in the order doGet / doPost test them, named as `backend/src/core/router/route-key.ts`
+names them (`x:v` = `?x=v`, `x` = `?x` with any value, `POST x:v` = a POST body with `x: 'v'`). "Sellora files" = the
+files under Pricing-App/src/app that send it. Routes Sellora never sends are listed too, with who does.
+Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventory 2 · reimbursement 0 (its screens read the
+`reimb*` cache tabs, table 10) · not Sellora 22.
+
+| Route | Method | Pricing-API function | .gs file | Sellora files that call it | Module | Owner | Status | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `ping` | GET | getToken_ | SpApi.gs | — | core | Vansh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `cache` | GET | cacheRead_ · adsCacheRead_ (ADS_TABS) · lmCacheRead_ (lm*) | Nightly.gs · AdsEntities.gs · ListingMatch.gs | many — see the cache tabs table | core | Vansh | AS | one row per tab, with its owner, in "Sheets cache tabs" |
+| `cacheState` | GET | nState_ | Nightly.gs | — | core (jobs) | Vishesh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `kwscout:run` | GET | kwsAsk_ | KeywordScout.gs | listing/kw-win.js | listing | Vansh | AS |  |
+| `kwscout:status` | GET | kwsStatus_ | KeywordScout.gs | listing/kw-win.js | listing | Vansh | AS |  |
+| `limg:get` | GET | limgGet_ | ListingImages.gs | listing/image-manager.js, listing/listing-bf.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js | listing | Vansh | AS |  |
+| `lfix:get` | GET | lfixGet_ | ListingFix.gs | listing/aplus-audit.js, listing/create-listing.js, listing/debug-90244.js, listing/family-check.js, listing/family-format.js, listing/fix-all.js, listing/image-manager.js, listing/kw-fix.js, listing/listing-bf.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js, listing/title-fix.js | listing | Vansh | AS |  |
+| `lfix:schema` | GET | lfixSchema_ | ListingFix.gs | listing/create-listing.js, listing/create-new.js, listing/listing-errors.js, listing/listing-workspace.js, listing/season-planner.js | listing | Vansh | AS |  |
+| `lfix:history` | GET | lfixHistory_ | ListingFix.gs | listing/debug-90244.js | listing | Vansh | AS |  |
+| `lfix:content` | GET | lfixContent_ | ListingFix.gs | listing/fix-all.js, listing/listing-content.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js | listing | Vansh | AS |  |
+| `lfix:cat` | GET | limgSp_ (inline in Code.gs) | Code.gs → ListingImages.gs | listing/create-new.js, listing/family-check.js, listing/listing-match.js | listing | Vansh | AS |  |
+| `lfix:comp` | GET | lcreateComp_ | ListingCreate.gs | listing/create-new.js | listing | Vansh | AS |  |
+| `lfeed:status` | GET | lfeedStatus_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | AS |  |
+| `lfeed:log` | GET | lfeedLogRead_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | AS |  |
+| `limg:history` | GET | limgHistory_ | ListingImages.gs | listing/image-manager.js | listing | Vansh | AS |  |
+| `limg:page` | GET | limgPage_ | ListingImages.gs | listing/image-manager.js, listing/listing-match.js | listing | Vansh | AS |  |
+| `listing:audit` | GET | listingAudit_ | ListingOptimiser.gs | — | listing | Vansh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `listing:keywords` | GET | listingKeywords_ | ListingOptimiser.gs | — | listing | Vansh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `listing:review` | GET | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | listing | Vansh | AS | GET form; the optimiser sends the POST form |
+| `ai:ask` | GET | aiAsk_ | ListingAI.gs | listing/listing-ai.js | listing | Vansh | AS |  |
+| `listing:sqpAsk` | GET | baCreate_ | BrandAnalytics.gs | listing/listing-optimiser.js | listing | Vansh | AS |  |
+| `listing:periods` | GET | baPeriods_ | BrandAnalytics.gs | listing/bought-together.js, listing/listing-optimiser.js | listing | Vansh | AS |  |
+| `listing:sqpGet` | GET | sqpAllCollect_ | ListingOptimiser.gs | listing/listing-optimiser.js | listing | Vansh | AS |  |
+| `listing:basketAsk` | GET | basketAsk_ | MarketBasket.gs | listing/bought-together.js, listing/listing-optimiser.js | listing | Vansh | AS |  |
+| `listing:basketGet` | GET | basketGet_ | MarketBasket.gs | listing/listing-optimiser.js | listing | Vansh | AS |  |
+| `listing:basketAll` | GET | basketAll_ | MarketBasket.gs | listing/bought-together.js | listing | Vansh | AS |  |
+| `sales30:chunk` | GET | sales30Chunk_ | Research.gs | listing/launch.js | listing | Vansh | AS |  |
+| `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | listing | Vansh | AS |  |
+| `lh:create` | GET | lhCreate_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | AS |  |
+| `lh:poll` | GET | lhPoll_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | AS |  |
+| `lh:content` | GET | lhContent_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | AS |  |
+| `lh:aplusasin` | GET | lhAplusAsins_ | ListingHealth.gs | listing/aplus-audit.js, listing/listing-health-data.js, listing/listing-rules.js, listing/listing-workspace.js | listing | Vansh | AS |  |
+| `lh:aplusdoc` | GET | lmAplusDoc_ | ListingMatch.gs | listing/aplus-audit.js | listing | Vansh | AS |  |
+| `lh:bsr` | GET | lhBsr_ | ListingHealth.gs | listing/bsr-audit.js | listing | Vansh | AS |  |
+| `notify:approval` | GET | notifyApproval_ | Notifications.gs | listing/launch.js | listing | Vansh | AS |  |
+| `lh:aplus` | GET | lhAplus_ | ListingHealth.gs | — | listing | Vansh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `POST limg:patch` | POST | limgPatch_ | ListingImages.gs | listing/image-manager.js, listing/listing-history.js, listing/listing-send-check.js | listing | Vansh | AS |  |
+| `POST lfix:patch` | POST | lfixPatch_ | ListingFix.gs | listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/kw-fix.js, listing/listing-ai.js, listing/listing-content.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-send-check.js, listing/season-planner.js, listing/title-fix.js | listing | Vansh | AS |  |
+| `POST lcreate:put` | POST | lcreatePut_ | ListingCreate.gs | listing/create-listing.js | listing | Vansh | AS |  |
+| `POST lfeed:send` | POST | lfeedSend_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | AS |  |
+| `POST listing:review` | POST | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | listing | Vansh | AS |  |
+| `POST limg:upload` | POST | limgUpload_ | ListingImages.gs | listing/image-manager.js | listing | Vansh | AS |  |
+| `daily:recent` | GET | dailyRecent_ | WeeklyPpc.gs | ads/account-trends.js, sales/sales-dashboard.js | sales | Vansh | AS |  |
+| `live:yoy` | GET | liveYoy_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
+| `live:range` | GET | liveRange_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
+| `live:hist` | GET | liveHist_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
+| `live:months` | GET | liveMonths_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
+| `ba:check` | GET | baCheck_ | BrandAnalytics.gs | — | sales | Vansh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `ba:create` | GET | baCreate_ | BrandAnalytics.gs | sales/brand-analytics.js | sales | Vansh | AS |  |
+| `ba:poll` | GET | baPoll_ | BrandAnalytics.gs | sales/brand-analytics.js | sales | Vansh | AS |  |
+| `sales:cat` | GET | saCatalog_ | SalesAnalysis.gs | listing/listing-rules.js, sales/sales-analysis.js | sales | Vansh | AS |  |
+| `sales:chunk` | GET | saChunk_ | SalesAnalysis.gs | sales/sales-analysis.js | sales | Vansh | AS |  |
+| `POST lads:put` | POST | liveAdsPut_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
+| `POST lads:drop` | POST | liveAdsDrop_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
+| `POST ai:sales_insight` | POST | saiInsight_ | SalesAI.gs | sales/sales-insight.js | sales | Vansh | AS |  |
+| `children` | GET | exploreChildren_ | Research.gs | inventory/inventory-age.js, listing/bsr-audit.js, listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/image-manager.js, listing/kw-win.js, listing/launch.js, listing/listing-health-data.js, listing/parent-check.js, listing/season-planner.js, research/by-amazon-link.js, sales/forecast.js, sales/sales-alerts.js | research | Vansh | AS |  |
+| `research` | GET | researchProducts_ | Research.gs | core/admin-access.js, core/nav.js, research/product-research.js | research | Vansh | AS |  |
+| `dd` | GET | ddProxy_ | Research.gs | research/keywords.js | research | Vansh | AS |  |
+| `asin` | GET | fetchCatalog_, fetchOffers_, fetchFees_ | Lookups.gs | core/backend.js | research | Vansh | AS |  |
+| `ads:profiles` | GET | adsProfilesBoth_ | AdsApi.gs | — | ads | Vishesh | AS | no caller in Sellora; R-one Backend/ has a port |
+| `ads:ppcCreate` | GET | ppcCreate_ | AdsApi.gs | listing/launch.js | ads | Vishesh | AS |  |
+| `ads:ppcRange` | GET | ppcCreateRange_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js | ads | Vishesh | AS |  |
+| `ads:ppcStatus` | GET | ppcStatus_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js, listing/launch.js | ads | Vishesh | AS |  |
+| `ads:ppcFetch` | GET | ppcFetch_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js, listing/launch.js | ads | Vishesh | AS |  |
+| `daily:sales` | GET | dailySalesChunk_ | WeeklyPpc.gs | ads/placement.js | ads | Vishesh | AS |  |
+| `imgs` | GET | lhImages_ | Research.gs | ads/deal-calendar.js, ads/planner.js, listing/flat-file.js, listing/stock-import.js | ads | Vishesh | AS |  |
+| `parents` | GET | catParents_ | Research.gs | ads/placement-decide.js, ads/ppc-new.js, ads/search-terms.js, listing/launch.js, listing/listing-content.js, listing/listing-workspace.js, listing/season-planner.js, listing/title-fix.js | ads | Vishesh | AS |  |
+| `weekly:sales` | GET | weeklySalesChunk_ | WeeklyPpc.gs | ads/ppc-organic.js, core/nav.js | ads | Vishesh | AS |  |
+| `weekly:keys` | GET | weeklyKeys_ | WeeklyPpc.gs | — | ads | Vishesh | AS | no caller in Sellora; R-one Backend/ has a port |
+| `traffic:create` | GET | trafficCreate_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | AS |  |
+| `traffic:status` | GET | trafficStatus_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | AS |  |
+| `traffic:fetch` | GET | trafficFetch_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | AS |  |
+| `agNow:ask` | GET | agNowAsk_ | SearchTerms.gs | — | ads | Vishesh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `agNow:get` | GET | agNowGet_ | SearchTerms.gs | — | ads | Vishesh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `adState:build` | GET | adStateAll_ | SearchTerms.gs | — | ads | Vishesh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `POST ai:plan` | POST | aiPlan_ | ListingAI.gs | ads/search-terms.js | ads | Vishesh | AS |  |
+| `age:create` | GET | ageCreate_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | inventory | Vishesh | AS |  |
+| `age:poll` | GET | agePoll_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | inventory | Vishesh | AS |  |
+| `shoptest` | GET | shopTest_ | SearchTerms.gs | — | not Sellora | ERP (not Sellora) | AS | used by diagnostic, off |
+| `propnames` | GET | (inline) | Code.gs | — | not Sellora | ERP (not Sellora) | AS | used by diagnostic, off |
+| `mcfdiag` | GET | mcfDiag_ | SearchTerms.gs | — | not Sellora | ERP (not Sellora) | AS | used by diagnostic, off |
+| `fuldiag` | GET | fulfilDiag_ | SearchTerms.gs | — | not Sellora | ERP (not Sellora) | AS | used by diagnostic, off |
+| `inv` | GET | invRoute_ | InvSync.gs | reimb/reimb-claim.js, reimb/reimb-core.js, reimb/reimb-ship.js | not Sellora | ERP (not Sellora) | AS | used by Replenish-App (FabriCrush inventory) |
+| `shopify:skus` | GET | shopifySkuList_ | Shopify.gs / ShopifySkuSales.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App Shopify |
+| `shopify:daily` | GET | shopifyDaily_ | Shopify.gs | — | not Sellora | ERP (not Sellora) | AS | used by ERP |
+| `shopify:orders` | GET | shopifyOrders_ | Shopify.gs / ShopifySkuSales.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App Shopify |
+| `shopify:photos` | GET | shopifyPhotos_ | Shopify.gs / ShopifySkuSales.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App Shopify |
+| `shopify:cacheSync` | GET | shopCacheNow_ | ShopifyCache.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App Shopify copy |
+| `shopify:orderIds` | GET | shopifyOrderIds_ | Shopify.gs / ShopifySkuSales.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App Shopify |
+| `shopSkuBuild` | GET | shopSkuBuild_ | Nightly.gs | — | not Sellora | ERP (not Sellora) | AS | used by ERP |
+| `imgsku` | GET | skuImages_ | SkuPictures.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App orders |
+| `piclinks` | GET | pictureLinks_ | SkuPictures.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App orders |
+| `POST ?creator=order` | POST | coOrderIn_ | CreatorOrders.gs | — | not Sellora | ERP (not Sellora) | AS | used by Creator Setu (outside) |
+| `POST mail:po` | POST | mailPo_ | MailPo.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App greige PO |
+| `POST mail:report` | POST | mailReport_ (after writerOf_) | MailPo.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App board report |
+| `POST mcf:preview` | POST | mcfPreview_ | Mcf.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App MCF |
+| `POST mcf:create` | POST | mcfCreate_ | Mcf.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App MCF |
+| `POST mcf:status` | POST | mcfStatus_ | Mcf.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App MCF |
+| `POST creator:report` | POST | coReport_ | CreatorOrders.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App creator orders |
+| `POST shopify:fulfil` | POST | shopifyFulfil_ | Shopify.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App India→USA |
+
+## 4. Pricing-API .gs files
+
+| Item | What it is (≤12 words) | Where | Kind | Module | Owner | Status | Notes |
+|---|---|---|---|---|---|---|---|
+| AdsApi.gs | Amazon Ads API: token, profiles, PPC reports, editor checks | Pricing-API/AdsApi.gs | shared core (Ads login) | ads | Vishesh | AS | |
+| AdsDecide.gs | Search terms/targets split settled vs recent days | Pricing-API/AdsDecide.gs | Sellora | ads | Vishesh | AS | writes stSettled…plcRecent to the Ads cache; decStart/decTick timers |
+| AdsEntities.gs | SP campaigns/ad groups/keywords IDs, bids; Ads cache book | Pricing-API/AdsEntities.gs | Sellora | ads | Vishesh | AS | adsBook_/adsPut_/adsCacheRead_ (:81/:101/:114), ADS_TABS (:77) |
+| AmazonMatch.gs | Amazon's own day totals (matchBiz/matchAds) | Pricing-API/AmazonMatch.gs | Sellora | ads / sales | Vishesh | AS | **unclear**: read by ads/account-trends.js and sales/sales-check.js |
+| AplusModules.gs | Daily read of A+ document modules | Pricing-API/AplusModules.gs | Sellora | listing | Vansh | AS | lmAplus_Mods_<b>; apmTick 15 min |
+| BrandAnalytics.gs | Brand Analytics reports (SQP, top terms) | Pricing-API/BrandAnalytics.gs | Sellora | sales | Vansh | AS | Analytics screen (hidden), also MSI |
+| Code.gs | Router doGet/doPost, setBrand_, writerOf_ auth | Pricing-API/Code.gs (doGet :111, doPost :360, writerOf_ :428) | shared core | core | Vansh | AS | its routes: table 3 |
+| CreatorOrders.gs | Creator Setu gift orders in/out (Content Creators) | Pricing-API/CreatorOrders.gs | ERP | Content creators | ERP (not Sellora) | AS | writes Firestore creatorOrders |
+| CreatorProbe.gs | Editor probe: Ads key vs Creator Connections/Attribution | Pricing-API/CreatorProbe.gs | Sellora (editor-only) | ads | Vishesh | AS | **unclear**: may serve ERP Content Creators |
+| FixStatus.gs | Optional daily "Still not fixed on Amazon" email | Pricing-API/FixStatus.gs | Sellora | listing | Vansh | AS | header says NOT DEPLOYED; reads history/fixstatus |
+| FriBooks.gs | Inventory workbooks answered from FabriCrush Inventory Firestore | Pricing-API/FriBooks.gs | shared (data adapter) | inventory data | Vishesh | AS | **unclear**: bookOpen_ feeds the nightly/sales/research readers |
+| InvSync.gs | FabriCrush Inventory app backend (Amazon → inventory Firestore) | Pricing-API/InvSync.gs | ERP | FabriCrush Inventory | ERP (not Sellora) | AS | invTick 10 min |
+| InventoryAge.gs | FBA inventory age report | Pricing-API/InventoryAge.gs | Sellora | inventory | Vishesh | AS | |
+| KeywordScout.gs | Weekly bestseller keyword scout (kwScout cache) | Pricing-API/KeywordScout.gs | Sellora | listing | Vansh | AS | kwsTick hourly, runs weekly |
+| ListingAI.gs | ✨ AI writing ?ai=ask, style learning | Pricing-API/ListingAI.gs | Sellora | listing | Vansh | AS | lmAiStyle tabs |
+| ListingCreate.gs | Create Listing: new SKU, validation preview first | Pricing-API/ListingCreate.gs | Sellora | listing | Vansh | AS | |
+| ListingFeed.gs | Create Listing "Send to Amazon" JSON feed, status, log | Pricing-API/ListingFeed.gs | Sellora | listing | Vansh | AS | |
+| ListingFix.gs | Listing Errors: issues, allowed values, attribute patches | Pricing-API/ListingFix.gs | Sellora | listing | Vansh | AS | |
+| ListingHealth.gs | Listing Health: merchant listings report | Pricing-API/ListingHealth.gs | Sellora | listing | Vansh | AS | |
+| ListingImages.gs | Image Manager: image stack read/patch, Drive uploads | Pricing-API/ListingImages.gs | Sellora | listing | Vansh | AS | Drive folder LIMG_FOLDER_ID (:388) |
+| ListingMatch.gs | Amazon's own listing data → LM cache sheet | Pricing-API/ListingMatch.gs | Sellora | listing | Vansh | AS | lmTick 10 (5) min; LM_CACHE_ID |
+| ListingOptimiser.gs | Listing Optimiser audit, keywords, SQP, suggestions | Pricing-API/ListingOptimiser.gs | Sellora | listing | Vansh | AS | reads srchTerm/adGroup caches |
+| Lookups.gs | ?asin= lookup: catalogue, offers, fees | Pricing-API/Lookups.gs | Sellora | research | Vansh | AS | |
+| MailPo.gs | Greige purchase orders mailed as PDF | Pricing-API/MailPo.gs | ERP | Replenishment | ERP (not Sellora) | AS | |
+| MarketBasket.gs | Bought Together (Market Basket Analysis) | Pricing-API/MarketBasket.gs | Sellora | listing | Vansh | AS | listing/bought-together.js |
+| Mcf.gs | MCF: ship a Shopify order from FBA | Pricing-API/Mcf.gs | ERP | Shopify/MCF | ERP (not Sellora) | AS | |
+| McfTrack.gs | Nightly MCF order/parcel tracking to own sheet | Pricing-API/McfTrack.gs | ERP | Shopify/MCF | ERP (not Sellora) | AS | MCF_BOOK_ID; mcfStart 3h + mcfTick |
+| Nightly.gs | Nightly pipeline, cache store, accumulators | Pricing-API/Nightly.gs | split | split | split (see sub-table) | AS | |
+| Notifications.gs | Job-failure mail, approval mails, stock-column checks | Pricing-API/Notifications.gs | shared | core/runner + listing | Vishesh (jobAlert_ :14) + Vansh (notifyApproval_ :37, used by listing/launch.js) | AS | stockColsTest/Poll are editor checks |
+| OrderAudits.gs | Editor audits of Orders data and nightly caches | Pricing-API/OrderAudits.gs | Sellora (editor-only) | sales data | Vansh | AS | also holds mcfCheck/shopifyCheck (ERP) and accCheck (nightly scratch) |
+| ReplSnap.gs | Replenish snapshot built from FabriCrush Inventory | Pricing-API/ReplSnap.gs | ERP | Replenishment | ERP (not Sellora) | AS | writes repl*/ Firestore |
+| Research.gs | DataDive proxy, pictures/parents, variation explorer, product research | Pricing-API/Research.gs | Sellora | research | Vansh | AS | |
+| Returns.gs | FBA customer returns into cache "returns" | Pricing-API/Returns.gs | Sellora | sales | Vansh | AS | header says NOT DEPLOYED YET |
+| SalesAI.gs | "This week in plain English" Claude summary | Pricing-API/SalesAI.gs | Sellora | sales | Vansh | AS | |
+| SalesAnalysis.gs | Sales Analysis from Orders workbooks in chunks | Pricing-API/SalesAnalysis.gs | Sellora | sales | Vansh | AS | |
+| SalesLive.gs | Live vs Last Year, snapshot sheet, month/ads caches | Pricing-API/SalesLive.gs | Sellora | sales | Vansh | AS | liveSnapshotJob 15 min; LIVE_SHEET_ID |
+| SbMirror.gs | Double write of Firestore batches to Supabase | Pricing-API/SbMirror.gs | ERP | R-one ERP data | ERP (not Sellora) | AS | for InvSync/ReplSnap/ShopifyCache commits |
+| SearchTerms.gs | Search-term/targeting/ad-group/placement report plumbing | Pricing-API/SearchTerms.gs | Sellora | ads | Vishesh | AS | also holds diagnostics fulfilDiag_/shopTest_/mcfDiag_ (ERP, DEBUG_ROUTES) |
+| Setup.gs | One-time setup helper (API_KEY, checks) | Pricing-API/Setup.gs | shared core (settings) | platform | Vishesh | AS | |
+| Shopify.gs | Shopify tokens, REST, orders, daily totals | Pricing-API/Shopify.gs | shared | sales channel + ERP orders | Vansh | AS | shopifyDaily_ feeds nightly shop phase and SalesLive; shopifyOrders_/photos also serve ERP Shopify Orders |
+| ShopifyCache.gs | Shared Firestore copy of Shopify orders | Pricing-API/ShopifyCache.gs | ERP | Shopify Orders | ERP (not Sellora) | AS | header says NOT installed |
+| ShopifySkuSales.gs | Shopify per-SKU sold/left | Pricing-API/ShopifySkuSales.gs | ERP | Replenishment | ERP (not Sellora) | AS | used by the nightly shopSku phase |
+| SkuPictures.gs | ?imgsku= pictures for a SKU | Pricing-API/SkuPictures.gs | ERP | Orders/packing | ERP (not Sellora) | AS | caller: Replenish-App/src/app/orders/custom-order-skus.js |
+| SpApi.gs | SP-API plumbing: props, marketplace, token, retry | Pricing-API/SpApi.gs | shared core (gateway) | core | Vansh | AS | |
+| SupaJob.gs | Write to ERP data (Supabase) first, Firebase backup | Pricing-API/SupaJob.gs | shared (Supabase) | platform | Vishesh | AS | serves ReplSnap/ShopifyCache/CreatorOrders (ERP); off unless SB_JOB_ON |
+| V2Ads.gs | ORDERS_V2: ad report with units column | Pricing-API/V2Ads.gs | Sellora | ads (PPC new) | Vishesh | AS | |
+| V2Merge.gs | ORDERS_V2: merges keeping extra positions | Pricing-API/V2Merge.gs | Sellora | ads (PPC new) | Vishesh | AS | |
+| V2Nightly.gs | Second nightly worker: v2_* caches | Pricing-API/V2Nightly.gs | Sellora | ads (PPC new) | Vishesh | AS | v2Tick 10 min; scratch V2N_SCRATCH_ID |
+| V2Orders.gs | ORDERS_V2: orders per ASIN chunk reader | Pricing-API/V2Orders.gs | Sellora | ads (PPC new) | Vishesh | AS | |
+| V2Test.gs | Editor checks for ORDERS_V2 (test_* caches) | Pricing-API/V2Test.gs | Sellora (editor-only) | ads | Vishesh | AS | |
+| WeeklyPpc.gs | Weekly PPC & Organic: orders chunks, traffic reports | Pricing-API/WeeklyPpc.gs | Sellora | ads (+ sales) | Vishesh (weeklySalesChunk_, traffic*) + Vansh (dailySalesChunk_ :150, dailyRecent_ :227) | AS | dailyRecent_ serves ?daily=recent for sales-dashboard/account-trends |
+| WideTest.gs | Hand-run test of four 30-day ad reports | Pricing-API/WideTest.gs | Sellora (editor-only) | ads | Vishesh | AS | |
+| appsscript.json | Apps Script manifest | Pricing-API/appsscript.json | platform | platform | Vishesh | AS | |
+
+### 4b. Nightly.gs parts
+
+Phase order (Nightly.gs:425-432): daily → shop → shopSku → weekly → adsAsk → adsGet → sess → done.
+
+| Part | Functions | Where | Writes | Owner | Status | Notes |
+|---|---|---|---|---|---|---|
+| Settings + helpers | NIGHTLY_* vars, CACHE_CELL, nProp_, nSet_, nowStamp_ | Nightly.gs:20-35 | — | Vishesh | AS | runner |
+| Cache store (main cache sheet) | cacheSheet_, cacheWrite_, cacheTrim_, cacheTrimAll, cacheRead_ | Nightly.gs:38-138 | every main-cache tab | Vishesh | AS | shared store; Code.gs ?cache= reads through cacheRead_; Script Property CACHE_SHEET_ID |
+| Run state | nState_, nSaveState_ | Nightly.gs:139-140 | Script Property NIGHTLY_STATE | Vishesh | AS | |
+| Accumulators (scratch tabs `_<name>`) | accStart_, accAppend_, accReadAll_, accReadRaw_, accClear_ | Nightly.gs:168-255 | `_daily`, `_weekly`, `_dayAsin`, `_ads`…`_sessions` | Vishesh | AS | |
+| Scheduling + control | installNightly, removeNightly, nightlyStatus, nightlyRunNow, nightlyTick, nightlyTickLocked_, adsRedo | Nightly.gs:258-455 | trigger nightlyTick every 10 min | Vishesh | AS | adsRedo resets the ad phases |
+| Orders → daily | nPhaseOrders_(st,'daily'), nMergeDaily_ | Nightly.gs:458-486, 540 | (merged with the shop phase into `daily`) | Vansh | AS | sales |
+| Shopify daily totals | nPhaseShop_ | Nightly.gs:753-796 | `daily` (:756) | Vansh | AS | sales: SHOP channel via shopifyDaily_ |
+| Shopify per-SKU | SHOP_SKU_STORES, shopSkuCacheName_, shopSkuBuild_, nPhaseShopSku_ | Nightly.gs:797-842 | `shopSku`, `shopSkuCPC` (:812) | ERP (not Sellora) | AS | read only by Replenish-App |
+| Orders → weekly + per-ASIN days | nPhaseOrders_(st,'weekly'), dayWindowFrom_, nMergeDayAsin_, nMergeWeekly_, nWeekVsDay_ | Nightly.gs:487-535, 674-752 | `weekly` (:504), `dailyAsin` (:505) | Vishesh | AS | feeds PPC & Organic (ads/ppc-organic.js); dailyAsin also read by sales/sales-insight.js |
+| Ads ask | nPhaseAdsAsk_ | Nightly.gs:843-892 | — | Vishesh | AS | ads |
+| Ads get + merges | nPhaseAdsGet_, nMergeAds_, nMergeWide_, nMergeAdsAsin_, nMergeAdsAsinDay_ | Nightly.gs:558-633, 893-965 | `ads`, `adsAsin`, `adsAsinDay`, `srchTerm`, `targeting`, `adGroup`, `placement` (:898-904) | Vishesh | AS | ads |
+| Sessions (Sales & Traffic) | nPhaseSessions_, nMergeSessions_, sessionsRecollect | Nightly.gs:634-673, 966-1034 | `sessions` (:992, :1031) | Vishesh | AS | read by ads/ads-charts.js and ads/ppc-organic.js |
+
+## 5. Sellora-Backend files
+
+All Vansh, Status AS: it runs today as the `selloraLiveTick` scheduled function.
+
+| Item | What it is (≤12 words) | Where | Owner | Status |
+|---|---|---|---|---|
+| .firebaserc | Firebase project alias | Sellora-Backend/.firebaserc | Vansh | AS |
+| .gitignore | Git ignore list | Sellora-Backend/.gitignore | Vansh | AS |
+| firebase.json | Functions codebase "sellora-live", nodejs24, predeploy build | Sellora-Backend/firebase.json | Vansh | AS |
+| package.json | Package, build (tsc) and test scripts | Sellora-Backend/package.json | Vansh | AS |
+| README.md | What the backend does, setup, secrets list | Sellora-Backend/README.md | Vansh | AS |
+| tsconfig.json | TypeScript config | Sellora-Backend/tsconfig.json | Vansh | AS |
+| sql/sellora_live.sql | Supabase schema `sellora`: tables plus page_data() | Sellora-Backend/sql/sellora_live.sql | Vansh | AS |
+| src/index.ts | selloraLiveTick: onSchedule every 10 minutes | Sellora-Backend/src/index.ts | Vansh | AS |
+| src/tick.ts | The 10-minute run: one step per source per brand | Sellora-Backend/src/tick.ts | Vansh | AS |
+| src/amazon.ts | LWA token plus Sales API getOrderMetrics | Sellora-Backend/src/amazon.ts | Vansh | AS |
+| src/ads.ts | Ads API daily SP/SB/SD campaign reports | Sellora-Backend/src/ads.ts | Vansh | AS |
+| src/shopify.ts | Shopify orders folded by Pacific hour/day | Sellora-Backend/src/shopify.ts | Vansh | AS |
+| src/shopbreakdown.ts | Shopify "Total sales breakdown" per store per day | Sellora-Backend/src/shopbreakdown.ts | Vansh | AS |
+| src/meta.ts | Meta Marketing API insights by day | Sellora-Backend/src/meta.ts | Vansh | AS |
+| src/fx.ts | Exchange rates to USD | Sellora-Backend/src/fx.ts | Vansh | AS |
+| src/backfill.ts | One-time history copy from Apps Script's published sheet | Sellora-Backend/src/backfill.ts | Vansh | AS |
+| src/config.ts | Secret names, brands, Supabase address | Sellora-Backend/src/config.ts | Vansh | AS |
+| src/http.ts | Fetch with retries on 429/5xx | Sellora-Backend/src/http.ts | Vansh | AS |
+| src/supabase.ts | Supabase REST client for schema sellora | Sellora-Backend/src/supabase.ts | Vansh | AS |
+| src/time.ts | Pacific time helpers | Sellora-Backend/src/time.ts | Vansh | AS |
+| test/breakdown.test.ts | Tests for Shopify breakdown fold | Sellora-Backend/test/breakdown.test.ts | Vansh | AS |
+| test/fakes.ts | Fakes for Supabase and outside services | Sellora-Backend/test/fakes.ts | Vansh | AS |
+| test/fx-login.test.ts | Tests for FX and LWA login | Sellora-Backend/test/fx-login.test.ts | Vansh | AS |
+| test/real-sheet-check.ts | By-hand read of the real published sheet | Sellora-Backend/test/real-sheet-check.ts | Vansh | AS |
+| test/supabase.test.ts | Tests for the Supabase client | Sellora-Backend/test/supabase.test.ts | Vansh | AS |
+| test/tick.test.ts | Tests for the whole tick | Sellora-Backend/test/tick.test.ts | Vansh | AS |
+| test/units.test.ts | Unit tests: time, metrics parsing | Sellora-Backend/test/units.test.ts | Vansh | AS |
+
+## 6. Firestore collections and docs (plus Realtime Database)
+
+In the deployed page these go to ERP data (Supabase), except `config/*`. See the scan notes. "Rules" = the line of the match block in Pricing-App/firestore.rules.
+
+| Item | What it is (≤12 words) | Where (rules) | Reads | Writes | Which files | Owner | Status | Notes |
+|---|---|---|---|---|---|---|---|---|
+| perms/{email} | A person's rights and tabs | firestore.rules:101 | yes | yes | R core/access.js:69, core/admin-access.js:47 (collection), listing/launch.js:1025 (collection), sales/tasks.js:98 (collection), Pricing-API Code.gs writerOf_ (REST, :445); W core/access-design.js:1081,1092 (+delete :1098), core/settings.js:197, core/admin-access.js:29 (delete) | Vansh | AS | |
+| config/api | Backend address and key for the browser | firestore.rules:110, :399 | yes | no (set by hand) | R core/auth.js:131 | Vansh | AS | stays in Firebase in supabase mode |
+| config/accessRoles | Role definitions for Access by role | firestore.rules:115 | yes | yes | core/access-design.js:1107,1710 | Vansh | AS | |
+| config/adsApply | Ads apply switch/settings | firestore.rules:110 (config/{doc}) | yes | no Sellora writer | R ads/search-terms.js:4083 | Vishesh | AS | |
+| settings/default | Costing settings (rates, categories, tiers) | firestore.rules:121 | yes | yes | R core/settings.js:223; W research/fee-tables.js:132 | Vansh | AS | |
+| stock/{brand} | Amazon stock figures (also for Replenish) | firestore.rules:167 | yes | yes | W core/stock-doc.js:23; R ads/ads-health.js:160, ads/search-terms.js:4913, listing/listing-health-data.js:334, listing/parent-check.js:289, sales/forecast.js:1173, sales/sales-insight.js:344 | Vansh | AS | |
+| age/{brand} | FBA inventory age snapshot | firestore.rules:131 | yes | yes | inventory/inventory-age.js:75,98 | Vishesh | AS | |
+| health/{brand} + healthrows/{brand}_{n} | Listing Health snapshot plus row chunks | firestore.rules:140, :157 | yes | yes | listing/listing-health-data.js:45,52,83,86; R listing/family-check.js:827 | Vansh | AS | |
+| imgsnap/{brand} + imgrows/{brand}_{n} | Image Manager snapshot plus row chunks | firestore.rules:151, :154 | yes | yes | listing/image-manager.js:273,280,344,346; R listing/listing-rules.js:1700,1704, listing/family-check.js:827 | Vansh | AS | |
+| imgsnap/piccheck | Picture Check marks | firestore.rules:151 | yes | yes | listing/picture-check.js:42,89 | Vansh | AS | |
+| listingrules/config | Listing rules settings | firestore.rules:146 | yes | yes | listing/listing-rules-tab.js:490,496; R listing/listing-rules.js:2340 | Vansh | AS | |
+| listingrules/catalog_{brand} | Kept catalogue reads per brand | firestore.rules:146 | yes | yes | listing/listing-rules.js:2369,2384 | Vansh | AS | |
+| listingrules/fixlog | Fix all log | firestore.rules:146 | yes | yes | listing/fix-all.js:635,653 | Vansh | AS | |
+| listingrules/seasonlog | Season planner log (keeps old titles) | firestore.rules:146 | yes | yes | listing/season-planner.js:163,178 | Vansh | AS | |
+| listingrules/aistyle | Approved AI style guides per product type | firestore.rules:146 | yes | yes | listing/listing-ai.js:1126,1184 (lsGet/lsSave) | Vansh | AS | |
+| listingrules/famok_, catok_, ipok_, aplusok_{brand}, aplusstd | "Correct on purpose" marks, A+ standard | firestore.rules:146 | yes | yes | listing/family-check.js:318,330; category-check.js:98,116; ip-guard.js:256,283; aplus-audit.js:321,339,399,417 | Vansh | AS | via lsGet/lsSave (listing-bf.js:68-90) |
+| parentnames/{brand} | Hand-set parent names | firestore.rules:193 | yes | yes | listing/listing-rules-tab.js:579,587 | Vansh | AS | |
+| audit/{brand} | Listing audit attachment index | firestore.rules:174 | yes | yes | listing/launch.js:123,159 | Vansh | AS | |
+| auditmanual/{brand} + auditlaunch/{brand} | Manual parents, launch records | firestore.rules:179, :187 | yes | yes | listing/launch.js:165,173,179,198 | Vansh | AS | |
+| audit/sales30 + audit/ppc30 | 30-day sales/PPC kept for launch audit | firestore.rules:174 (wildcard) | yes | yes | listing/launch.js:203,210,309,376 | Vansh | AS | |
+| audit/weekly + audit/weeklylog + weeklyrows/{n} | PPC & Organic weekly store plus chunks | firestore.rules:202, :205, :209 | yes | yes | ads/ppc-organic.js:128,142,149,161,164,181; R core/dashboard.js:294,299 | Vishesh | AS | sales/listing screens read WEEKLY through ads code |
+| audit/trends | Account Trends saved state | firestore.rules:214 | yes | yes | ads/account-trends.js:58,74 | Vishesh | AS | |
+| audit/deals + dealrows/{n} | Deal calendar plus row chunks | firestore.rules:264, :267 | yes | yes | ads/deal-calendar.js:69,85,98,103 (hda.js import saves through saveDeals); R sales/sales-alerts.js:758 | Vishesh | AS | |
+| audit/costs | Profit & Margin unit costs | firestore.rules:259 | yes | yes | sales/profit-margin.js:57,70 | Vansh | AS | |
+| adsActions/{id} | Search-term change review queue, history | firestore.rules:221 | yes (query + onSnapshot) | yes (set + transaction) | ads/search-terms.js:3411-3491; R ads/ppc-history.js:235 | Vishesh | AS | |
+| adsSettings/{brand} | Search Term Analysis settings | firestore.rules:227 | yes | yes | ads/search-terms.js:380,396 | Vishesh | AS | |
+| adsDaypart/{brand} + adsHourly/{brand}_{n} | Dayparting schedule plus hourly report chunks | firestore.rules:235, :239 | yes | yes (+delete) | ads/daypart.js:194,238,241,254 | Vishesh | AS | |
+| reimbData/{key}_{n} | Uploaded reimbursement report chunks | firestore.rules:253 | yes | yes (+delete) | reimb/reimb-data.js:116,149,152 | Vishesh | AS | |
+| reimbCases/{id} | Reimbursement case records | firestore.rules:247 | yes | yes | reimb/reimb-overview.js:141,167 | Vishesh | AS | |
+| bsr/{brand} + bsrweeks/{brand}__{week}, __D{day}, __days, __acts | BSR audit index, weekly/daily snapshots, actions | firestore.rules:375, :378 | yes | yes | listing/bsr-audit.js:56,64,79,219,224,600-669,709,735 | Vansh | AS | |
+| salesanalysis/{brand} + sarows/{brand}_{n} | Sales Analysis snapshot plus chunks | firestore.rules:348, :351 | yes | yes | sales/sales-analysis.js:54,61,179,182 | Vansh | AS | |
+| history/listing_{day}_{run}-{n} | Listing History log (every listing change) | firestore.rules:126 | yes (query by day) | yes | W listing/listing-send-check.js:473-506 (lhistAdd), listing/listing-history.js:240; R listing/listing-history.js:37, listing/new-listings.js:214 | Vansh | AS | |
+| history/lcache_{brand}_{0..9} | Shared saved copy of live listing reads | firestore.rules:126 | yes | yes | listing/listing-saved.js:80,115 | Vansh | AS | |
+| history/lsync_state + lsync_{brand}_{n} | Listing sync leader lock, state, shards | firestore.rules:126 | yes | yes | listing/listing-sync.js:109-514 | Vansh | AS | |
+| history/bfwait_{brand} | B/F tag waiting list | firestore.rules:126 | yes | yes | listing/listing-bf.js:176,182 | Vansh | AS | |
+| history/fixsc, fixwatch, fixstatus, fixseen_{hash} | Fix status watch, summary, per-user seen | firestore.rules:126 | yes | yes | listing/fix-status.js:296-671; R Pricing-API FixStatus.gs:23 (fixstatus) | Vansh | AS | |
+| history/fyseats | Follow-the-family seating table | firestore.rules:126 | yes | yes | listing/family-format.js:579,687 | Vansh | AS | |
+| history/fftpl_{pt}_{n}, fftpl_index, ffdraft_{me} | Flat-file templates (bytes), index, drafts | firestore.rules:126 | yes | yes | listing/flat-file.js:386-430,1915,1922 | Vansh | AS | |
+| history/forecast + history/forecast_stock | Forecast settings plus fresh-stock lock | firestore.rules:126 | yes | yes | sales/forecast.js:50,506,513,1116,1166,1168 | Vansh | AS | |
+| history/salesalerts | Sales Alerts dismiss/snooze/settings | firestore.rules:126 | yes | yes | sales/sales-alerts.js:59,716,727 | Vansh | AS | |
+| history/tasknames, task_{day}_{rand}, taskseen_{hash} | Action Tracker names, tasks, seen | firestore.rules:126 | yes (query kind=task) | yes (+transaction) | sales/tasks.js:88-173,717,722 | Vansh | AS | |
+| history/returns_{brand}_{n} | Uploaded returns report chunks | firestore.rules:126 | yes (query kind=returns) | yes (+delete) | sales/returns.js:99,122,124 | Vansh | AS | |
+| creatorOrders/{ref} | Content-creator gift orders | firestore.rules:304 | — | yes (REST) | Pricing-API CreatorOrders.gs:116 | ERP (not Sellora) | AS | |
+| repl/*, replrows, replslim(rows), replshop(rows) | Replenish snapshot plus chunks | firestore.rules:408-440 | — | yes (REST) | Pricing-API ReplSnap.gs:297-305, SupaJob.gs:133 | ERP (not Sellora) | AS | |
+| shopify_cache/{doc} + shopify_cache_days/{doc} | Shared copy of Shopify orders | firestore.rules:290, :294 | — | yes (REST) | Pricing-API ShopifyCache.gs:123-257, SupaJob.gs:133 | ERP (not Sellora) | AS | ShopifyCache not installed |
+| fabricrush-inventory project (inv/ship/cat/ord) | Separate Firebase project for inventory | (other project) | yes | yes (REST) | Pricing-API InvSync.gs:61 (W), FriBooks.gs/ReplSnap.gs (R) | ERP (not Sellora) | AS | FriBooks feeds Sellora's nightly/sales reads |
+| All top-level collections (both projects) | Firestore → Supabase mirror read | — | yes | no | Pricing-API SbMirror.gs:102-113 | ERP (not Sellora) | AS | |
+| Rules-only ERP blocks | audit/shoporders, prod/orders, prodorders, prod/notes, shop/imported, shopimp, audit/skumeta, audit/skuloc, config/replapi, repl/projoverride, repl_india, repl_inprod, po, packlist, b2bimg | firestore.rules:279, 332-369, 386, 415, 449-473 | — | — | not used by Pricing-App/src/app | ERP (not Sellora) | AS | the rules file is in Pricing-App but serves the ERP |
+| RTDB pt_perms/{email with dots→commas} | Factory RTDB copy of each person's rights | core/rights-mirror.js:20,34-41 | no | yes (REST PUT/DELETE) | core/rights-mirror.js | Vansh | AS | only RTDB path Sellora touches; Pricing-App/database.rules.json governs it |
+
+## 7. Browser stores
+
+localStorage unless the Kind column says otherwise.
+
+| Item (key / db) | Kind | What it is (≤12 words) | Where | Owner | Status |
+|---|---|---|---|---|---|
+| selloraTheme | localStorage | Light/dark choice | core/theme.js:11 | Vansh | AS |
+| navShut | localStorage | Sidebar closed on wide screens | core/nav.js | Vansh | AS |
+| selloraDashBrand, selloraDashFx, selloraDash.v4, selloraDashNlDays | localStorage | Dashboard brand, ✨ effects, cached figures, new-listing days | core/dashboard.js:34 | Vansh | AS |
+| selloraDash.v3, .v2, selloraDashConfetti | localStorage (removed) | Old dashboard keys, deleted on load | core/dashboard.js:113 | Vansh | retire |
+| staWin | localStorage | Search-term window (7/14/30/60) | ads/search-terms.js:155; ads/ngram.js | Vishesh | AS |
+| staSettings | localStorage | Search Term Analysis settings (local copy) | ads/search-terms.js:373 | Vishesh | AS |
+| staStatOpen | localStorage | Stats box open/closed | ads/search-terms.js:2356 | Vishesh | AS |
+| staReview | localStorage | Review queue kept locally if rule missing | ads/search-terms.js:3405; ads/ppc-history.js:243 | Vishesh | AS |
+| staPlan | localStorage | Search-term plan | ads/search-terms.js:4217 | Vishesh | AS |
+| stSize | localStorage | Search-terms page size | ads/search-terms.js | Vishesh | AS |
+| ngCpFloor, ngSize | localStorage | N-gram floor and page size | ads/ngram.js | Vishesh | AS |
+| ppchSize | localStorage | PPC history page size | ads/ppc-history.js:552 | Vishesh | AS |
+| selloraDeviceId, selloraDeviceName, selloraPerson | localStorage | This device and who is making changes | ads/ppc-history.js:28 | Vishesh | AS |
+| pxState2 | localStorage | PPC (new) remembered choices | ads/ppc-new.js:59 | Vishesh | AS |
+| pxAmzParents | localStorage | PPC (new) Amazon parents copy, 7-day TTL | ads/ppc-new.js:861 | Vishesh | AS |
+| rbPrefs | localStorage | Reimbursement overview prefs | reimb/reimb-overview.js:42 | Vishesh | AS |
+| reimbCases, reimbCasesSample | localStorage | Case records kept in this browser (local/sample) | reimb/reimb-overview.js:48 | Vishesh | AS |
+| rbClaimPrefs | localStorage | Claim screen prefs | reimb/reimb-claim.js:29 | Vishesh | AS |
+| rbShipPrefs | localStorage | Shipment screen prefs | reimb/reimb-ship.js:39 | Vishesh | AS |
+| sellora.aplusMods.v1 | localStorage | A+ module reads kept | listing/aplus-audit.js:92 | Vansh | AS |
+| bsxBrand | localStorage | BSR decide brand choice | listing/bsr-decide.js:47 | Vansh | AS |
+| sellora.cl.tab.{email} | localStorage | Create Listing last tab per person | listing/create-wizard.js:36 | Vansh | AS |
+| fcCat1, fcReads1 | localStorage | Family check catalog reads plus reads | listing/family-check.js:38,41 | Vansh | AS |
+| sellora.fixseen_{hash}, sellora.fsopen.fixseen_{hash} | localStorage | Fix status seen items, panel open | listing/fix-status.js:293 | Vansh | AS |
+| sellora.ff.round, sellora.ff.bysize.{pt} | localStorage | Flat-file round-size choice, per-size memory | listing/flat-file.js:495,1453 | Vansh | AS |
+| sellora.imgclip | localStorage | Image Manager clipboard | listing/image-manager.js:2277 | Vansh | AS |
+| sellora.imgstock | localStorage | Image Manager "Stock > 0 only" switch | listing/image-manager.js:410 | Vansh | AS |
+| sellora.imgdensity | localStorage | Image Manager density | listing/image-manager.js:1430 | Vansh | AS |
+| sellora.imgdims2 | localStorage | Picture id → measured width/height | listing/image-quality.js:27 | Vansh | AS |
+| auditShipLead | localStorage | Launch audit ship lead time | listing/launch.js | Vansh | AS |
+| sellora_ai_ready | sessionStorage | AI status answer for the session | listing/listing-ai.js:48 | Vansh | AS |
+| sellora.ls.{coll}/{id} | localStorage | Local copy of sync/saved docs (test site, refused) | listing/listing-bf.js:51 | Vansh | AS |
+| selloraWsLive | localStorage | Workspace live reads, kept 1 day | listing/listing-workspace.js:32 | Vansh | AS |
+| selloraPicCheck | localStorage | Picture Check marks if shared write refused | listing/picture-check.js:14 | Vansh | AS |
+| selloraOptView, selloraSeasonHelp | localStorage | Optimiser pill; season "How it works" folded | listing/season-planner.js:24,25 | Vansh | AS |
+| foBrand, foStock, forecast.v1 | localStorage | Forecast brand, stock, local settings copy | sales/forecast.js:51 | Vansh | AS |
+| alBrand, salesAlerts.v1 | localStorage | Sales Alerts brand, local settings copy | sales/sales-alerts.js:60; sales/forecast.js | Vansh | AS |
+| yoy.brand, yoy.chan, yoy.period, yoy.trend | localStorage | Live vs LY choices | sales/live-yoy.js | Vansh | AS |
+| sdxMode, sdTablesOpen | localStorage | Sales charts mode, tables open | sales/sales-charts.js:40,43 | Vansh | AS |
+| sd.daily.v1 | localStorage | Sales dashboard daily cache copy | sales/sales-dashboard.js:52 | Vansh | AS |
+| viAi.v1, viOpen | localStorage | Claude weekly summaries kept, box open | sales/sales-insight.js:42,386 | Vansh | AS |
+| tkBrand, tkWw, sellora.taskseen_{hash} | localStorage | Action Tracker brand, view, seen tasks | sales/tasks.js:716 | Vansh | AS |
+| sellora-cache / store `c` | IndexedDB | baCache: browser copy of every ?cache= answer | sales/brand-analytics.js:66 | Vansh | AS |
+| selloraListingMatch / store `copy` (key v1) | IndexedDB | ListingMatch cache copy | listing/listing-match.js:57 | Vansh | AS |
+| sellora-create / store `draft` | IndexedDB | Create Listing draft | listing/create-listing.js:38 | Vansh | AS |
+| selloraDaypart / stores `hourly`, `sched` | IndexedDB | Dayparting hourly data plus schedules (local) | ads/daypart.js:54 | Vishesh | AS |
+| selloraReimb / store `uploads` | IndexedDB | Reimbursement uploads when local | reimb/reimb-data.js:27 | Vishesh | AS |
+| selloraReimbFiles / store `files` | IndexedDB | Invoice / proof-of-delivery files | reimb/reimb-ship.js:822 | Vishesh | AS |
+
+(A line that groups several keys counts as one row: 48 rows cover 71 keys and databases.)
+
+## 8. Uploads
+
+| Item | What is uploaded | Where (file:line) | Ends up in | Owner | Status | Notes |
+|---|---|---|---|---|---|---|
+| Image Manager picture | JPEG/PNG/TIFF/GIF (picker, drag-drop, Replace) | listing/image-manager.js:1951,1995,2013,2046,2057,2139-2144; src/index.html:2849 (#imFile2) | POST limg=upload → Drive folder "Sellora - Amazon listing images" (Script Property LIMG_FOLDER_ID, ListingImages.gs:388-427), public link, then limg=patch to Amazon | Vansh | AS | |
+| Listing Errors bulk file | .xlsx/.csv of filled-in attribute cells | listing/listing-errors.js:582; listing/listing-content.js:448-455 (lcUpload); src/index.html:2868 | Read in browser only; differences sent as lfix patches to Amazon | Vansh | AS | file not stored |
+| Flat-file template | Amazon .xlsm/.xlsx template | listing/flat-file.js:315,2058,2225; listing/create-wizard.js:184,432 (drop) | Firestore history/fftpl_{pt}_{n} (deflated bytes) + history/fftpl_index | Vansh | AS | |
+| Stock file | Manager's replenishment .xlsx | listing/stock-import.js:68,259,304 | Browser memory only (fills Create Listing step 3) | Vansh | AS | |
+| Listing audit backup | JSON backup (kind listing-audit) | listing/launch.js:1276-1315; src/index.html:910 (#aFile) | Merged, then Firestore audit/{brand}, auditmanual/{brand}, auditlaunch/{brand} | Vansh | AS | |
+| Returns report | FBA customer returns .txt/.csv/.tsv | sales/returns.js:446,559-566 | Firestore history/returns_{brand}_{n} | Vansh | AS | until Returns.gs writes cache "returns" |
+| Profit & Margin costs | Unit costs CSV | sales/profit-margin.js:457-473; src/index.html:2616 (#pfImpFile) | Firestore audit/costs | Vansh | AS | |
+| Live vs LY "By product" ad reports | SP/SD/SB monthly ad reports .csv/.xlsx/.txt | public/products.js:264,292-297; sales/live-yoy.js:686-687 | POST lads=put → SalesLive.gs liveAdsPut_ (:541) → cache tabs monthAds (+ adsDay) | Vansh | AS | lads=drop removes |
+| Deal Calendar import | Deals CSV | ads/deal-calendar.js:218-227; src/index.html:2716 (#dFile) | Firestore audit/deals + dealrows/{n} | Vishesh | AS | |
+| HDA import | Deal/discount history CSV | ads/hda.js:490-506,637-665; src/index.html:3013 (#hdaImpFile) | Added to deals, saveDeals → audit/deals + dealrows | Vishesh | AS | |
+| Dayparting hourly report | SP campaign report, hourly, CSV/.xlsx | ads/daypart.js:151-152,712,735,938 | Firestore adsHourly/{brand}_{n} (dpSaveHourly :238); IndexedDB selloraDaypart locally | Vishesh | AS | |
+| Reimbursement Amazon reports | .txt/.csv/.tsv (payouts, ledger, shipment contents) | reimb/reimb-overview.js:547,554,560-571,982 → reimb/reimb-data.js:149 | Firestore reimbData/{key}_{n}; IndexedDB selloraReimb when local | Vishesh | AS | until backend caches reimbPaid/Ledger/Inbound exist |
+| Reimbursement invoice / POD | PDF/images, multiple | reimb/reimb-ship.js:699-700,849,1020 | IndexedDB selloraReimbFiles (this browser only) | Vishesh | AS | |
+| Shopify orders import dialog | CSV (#soImpFile) | src/index.html:2409 | **unclear**: no handler in Pricing-App/src/app | ERP (not Sellora) | AS | looks like leftover ERP markup |
+
+## 9. Timers and schedules
+
+| Item | What it is (≤12 words) | Where | Schedule | Owner | Status | Notes |
+|---|---|---|---|---|---|---|
+| nightlyTick | Nightly pipeline worker | Pricing-API/Nightly.gs:279 (installNightly) | every 10 min; fresh pass after 5:00 script time | Vishesh | AS | |
+| v2Tick | Second nightly worker (v2_* caches) | Pricing-API/V2Nightly.gs:411 (installV2Nightly) | every 10 min | Vishesh | AS | |
+| matchTick | AmazonMatch day totals | Pricing-API/AmazonMatch.gs:81 (matchSetup) | every 10 min | Vishesh | AS | owner unclear, as in table 3 |
+| entTick | Ads entities read | Pricing-API/AdsEntities.gs:146 (entSetup) | daily at 7 and 19 (ENT_HOURS) | Vishesh | AS | |
+| decStart | Starts the AdsDecide pass | Pricing-API/AdsDecide.gs:95 (decSetup) | daily at 15 (DEC_START_HOUR) | Vishesh | AS | |
+| decTick | AdsDecide work, on only while a pass runs | Pricing-API/AdsDecide.gs:185 (decTimerOn_) | every 10 min | Vishesh | AS | |
+| lmTick | ListingMatch reads | Pricing-API/ListingMatch.gs:243 (lmSetup), :1581 (lmTimer_) | every 10 min (5 during a full pass; LM_TIMER_MIN) | Vansh | AS | |
+| apmTick | A+ modules daily read | Pricing-API/AplusModules.gs:33 (apmInstall) | every 15 min | Vansh | AS | |
+| kwsTick | Bestseller keyword scout | Pricing-API/KeywordScout.gs:305 (kwsInstall) | hourly; runs every 7 days | Vansh | AS | |
+| kwsKick | One-off "Run now" scout | Pricing-API/KeywordScout.gs:230 (kwsAsk_) | after 1 s, once | Vansh | AS | |
+| aiLearnStyleTick | AI style learning chain | Pricing-API/ListingAI.gs:817 (aiStyleTrigger_) | after 60 s, chained | Vansh | AS | |
+| fixStatusDaily | "Still not fixed" daily mail | Pricing-API/FixStatus.gs:96 (fixStatusInstall) | daily at FIX_STATUS.hour | Vansh | AS | header: NOT DEPLOYED |
+| returnsTick | FBA returns into cache "returns" | Pricing-API/Returns.gs:87 (returnsInstall) | every 15 min, works after hour 6 | Vansh | AS | header: NOT DEPLOYED YET |
+| liveSnapshotJob | Live snapshot sheet, months, MSI, publish | Pricing-API/SalesLive.gs:424 (liveSnapshotSetup) | every 15 min | Vansh | AS | |
+| invTick | FabriCrush Inventory sync | Pricing-API/InvSync.gs:770 (invInstall) | every 10 min | ERP (not Sellora) | AS | |
+| invKick | One-off inventory sync kick | Pricing-API/InvSync.gs:217 (invKickSoon_) | after N ms, once | ERP (not Sellora) | AS | |
+| mcfStart | Starts MCF tracking pass | Pricing-API/McfTrack.gs:298 (mcfSetup) | daily at 3 (MCF_HOURS) | ERP (not Sellora) | AS | |
+| mcfTick | MCF tracking work | Pricing-API/McfTrack.gs:334 (mcfStart) | every 10 min while running | ERP (not Sellora) | AS | |
+| shopCacheTick | Shopify orders to Firestore copy | Pricing-API/ShopifyCache.gs:299 (shopCacheInstall) | every 5 min, 8 AM–10 PM IST | ERP (not Sellora) | AS | header: NOT installed |
+| sbMirrorAll | Firestore → Supabase full mirror chain | Pricing-API/SbMirror.gs:126 | after 60 s, chained | ERP (not Sellora) | AS | |
+| SupaJob pushBack | Supabase → Firebase copy-back | Pricing-API/SupaJob.gs (header) | "every minute" | Vishesh | AS | **unclear**: no Apps Script trigger in this repo; runs outside Pricing-API |
+| selloraLiveTick | Amazon sales/ads, Shopify, Meta → Supabase | Sellora-Backend/src/index.ts:18-20 | every 10 minutes (onSchedule, PT) | Vansh | AS | |
+| sellora-hosting.yml | Check + deploy Sellora pages | .github/workflows/sellora-hosting.yml:13-17 | on push (main, preview/**), manual; **no cron** | Vishesh | AS | |
+| sellora-backend.yml | Test + deploy Sellora-Backend | .github/workflows/sellora-backend.yml:16-22 | on push / PR, manual; **no cron** | Vansh | AS | |
+| replenish-hosting.yml cron | Replenish twice-daily release | .github/workflows/replenish-hosting.yml:23-25 | 07:47 and 13:17 UTC | ERP (not Sellora) | AS | does not touch Sellora |
+| version check | Looks for a newer deployed Sellora | Pricing-App/src/app/core/version-check.js:43 | every 3 min plus on tab focus | Vansh | AS | |
+| dashWatch | Recomputes dashboard sources whose inputs changed | core/dashboard.js:328 | every 2 s (in memory) | Vansh | AS | |
+| bsrDaily starter | Daily BSR snapshot from the first BSR user's browser | listing/bsr-audit.js:640-650, 614 | polls until signed in, then once a day (lock in bsrweeks/__days) | Vansh | AS | |
+| fcCheckNewer | Family check: newer snapshot saved? | listing/family-check.js:838 | every 5 min while pane on | Vansh | AS | |
+| fsRefresh | Fix status refresh (fixwatch/fixstatus) | listing/fix-status.js:676 | every 30 s when visible | Vansh | AS | |
+| lmRefresh | Newer ListingMatch pass? (lmMeta) | listing/listing-match.js:166 | every 15 min when visible (LM_CHECK_MS) | Vansh | AS | |
+| lmMinute | Re-applies ListingMatch when ok-state changes | listing/listing-match.js:975 | every 60 s | Vansh | AS | |
+| lyBeat / lyCycle | Listing sync leader heartbeat plus 2-hour cycle | listing/listing-sync.js:114, 32-37, 160 | beat 30 s; cycle every 2 h, 9 AM–7 PM | Vansh | AS | |
+| kwScoutPoll | Polls scout status after Run now | listing/kw-win.js:195,218 | every 60 s, at most 20 times | Vansh | AS | |
+| live YoY reload | Reloads today's live figures | sales/live-yoy.js:69 | every 5 min while tab open | Vansh | AS | |
+| task bell | Re-reads tasks for the bell | sales/tasks.js:756 | every 5 min when visible | Vansh | AS | |
+| forecast fresh stock | Auto stock pull if older than 24 h, lock plus poll | sales/forecast.js:1116 (FO_RS) | poll 20 s, beat 10 min, while pulling | Vansh | AS | |
+| report polls (on demand) | Wait for Amazon reports | ads/ppc-organic.js:722 (W_POLL_MS 15 s); listing/launch.js:297 (PPC_POLL_MS 15 s) | every 15 s while waiting | Vishesh (ppc-organic) / Vansh (launch) | AS | |
+
+## 10. Sheets cache tabs
+
+Spreadsheets are named by their Script Property (no IDs): **CACHE_SHEET_ID** = main nightly cache (Nightly.gs cacheSheet_ :38). **ADS_CACHE_ID** = "Sellora Ads Cache" (AdsEntities.gs adsBook_ :81). **LM_CACHE_ID** = "Sellora Listing Cache" (ListingMatch.gs lmBook_ :125). Route: `Code.gs:217-226`. ADS_TABS names go to adsCacheRead_, `^lm(Meta$|Listings_|Catalog_|Aplus_)` goes to lmCacheRead_, and everything else goes to cacheRead_. The frontend reads through `baCall({cache})` (sales/brand-analytics.js:22-25, browser copy in IndexedDB sellora-cache) or `lmNet` (listing/listing-match.js:44, always from the network).
+
+| Tab | What it is (≤12 words) | Spreadsheet | Written by | Read by (Sellora frontend) | Owner | Status | Notes |
+|---|---|---|---|---|---|---|---|
+| daily | Day totals per brand + SHOP, ~800 days | CACHE_SHEET_ID | Nightly.gs:756 (nPhaseShop_) | ads/account-trends.js:265, ads/ads-numbers.js:228, ads/ppc-new.js:346, sales/sales-alerts.js:735, sales/sales-check.js:662,673, sales/sales-dashboard.js:101,125 | Vansh | AS | also read by SalesLive, OrderAudits |
+| weekly | Per-ASIN week units/revenue (Orders) | CACHE_SHEET_ID | Nightly.gs:504 | ads/ppc-organic.js:236 | Vishesh | AS | |
+| dailyAsin | Per-ASIN per-day units, 45 days | CACHE_SHEET_ID | Nightly.gs:505 | ads/ppc-organic.js:347, sales/sales-insight.js:329 | Vishesh | AS | |
+| ads | Ad spend/sales per day per brand | CACHE_SHEET_ID | Nightly.gs:898 | ads/account-trends.js:265, ads/ads-numbers.js:228, sales/sales-check.js:672 | Vishesh | AS | |
+| adsAsin | SP ads per ASIN per week | CACHE_SHEET_ID | Nightly.gs:899 | ads/ppc-organic.js:285, sales/sales-check.js:675 | Vishesh | AS | |
+| adsAsinDay | SP ads per ASIN per day | CACHE_SHEET_ID | Nightly.gs:900 | ads/ppc-organic.js:361, sales/sales-alerts.js:749 | Vishesh | AS | |
+| srchTerm | 30-day search terms | CACHE_SHEET_ID | Nightly.gs:901 | ads/ads-health.js:135, ads/search-terms.js:429, listing/kw-win.js:391 | Vishesh | AS | also ListingOptimiser.gs |
+| targeting | 30-day targets | CACHE_SHEET_ID | Nightly.gs:902 | ads/ads-health.js:143, ads/search-terms.js:429 | Vishesh | AS | |
+| adGroup | 30-day ad groups / advertised products | CACHE_SHEET_ID | Nightly.gs:903; SearchTerms.gs:263,288 (agNow) | ads/ads-charts.js:969, ads/search-terms.js:429, listing/kw-win.js:406 | Vishesh | AS | also ListingOptimiser.gs |
+| placement | 30-day placement report | CACHE_SHEET_ID | Nightly.gs:904 | ads/placement.js:80 | Vishesh | AS | |
+| sessions | Sessions/page views per ASIN week | CACHE_SHEET_ID | Nightly.gs:992,1031 | ads/ads-charts.js:1076, ads/ppc-organic.js:314 | Vishesh | AS | |
+| shopSku, shopSkuCPC | Shopify per-SKU sold/left | CACHE_SHEET_ID | Nightly.gs:812 (shopSkuBuild_) | none (Replenish-App reads) | ERP (not Sellora) | AS | |
+| matchBiz | Seller Central day totals | CACHE_SHEET_ID | AmazonMatch.gs:294 | ads/account-trends.js:159 (also via tMatchEnsure in sales/sales-check.js) | Vishesh | AS | owner unclear |
+| matchAds | Ads console day totals | CACHE_SHEET_ID | AmazonMatch.gs:295 | ads/account-trends.js:163, sales/sales-check.js (via tMatchEnsure) | Vishesh | AS | owner unclear |
+| kwScout | Bestseller keyword scout results | CACHE_SHEET_ID | KeywordScout.gs:292 | listing/kw-win.js:130 | Vansh | AS | |
+| returns | FBA customer returns | CACHE_SHEET_ID | Returns.gs:79 | sales/returns.js:190 | Vansh | AS | writer NOT DEPLOYED YET; uploads used meanwhile |
+| recent | Last days live top-up per brand | CACHE_SHEET_ID | SalesLive.gs:356 | none (backend: SalesLive.gs:336,375) | Vansh | AS | |
+| shopCPC | CPC Shopify store days | CACHE_SHEET_ID | SalesLive.gs:323 | none (backend: SalesLive.gs:309,373) | Vansh | AS | |
+| adsDay | Daily ad archive for live page | CACHE_SHEET_ID | SalesLive.gs:273,571,586 | none (backend) | Vansh | AS | |
+| monthAsin, monthWip | Month-by-product report plus work in progress | CACHE_SHEET_ID | SalesLive.gs:525-529 | none (served by ?live=months) | Vansh | AS | |
+| monthAds | Uploaded monthly ad reports | CACHE_SHEET_ID | SalesLive.gs:559,582 (liveAdsPut_/Drop_) | none (served by ?live=months) | Vansh | AS | written by the By-product upload |
+| amzPage, amzWip | MSI data for live.html | CACHE_SHEET_ID | SalesLive.gs:762-763 (liveAmzTick_) | none (live.html via months) | Vansh | AS | |
+| v2_weekly, v2_dailyAsin | Orders per ASIN, second worker | CACHE_SHEET_ID | V2Nightly.gs:181-182 | ads/ppc-new.js:327,331 | Vishesh | AS | |
+| v2_adsAsin, v2_adsAsinDay | Ad units per ASIN, second worker | CACHE_SHEET_ID | V2Nightly.gs:315-316 | ads/ppc-new.js:336,342 | Vishesh | AS | |
+| test_weekly, test_dailyAsin, test_adsAsinDay | Editor test copies | CACHE_SHEET_ID | V2Test.gs:75-76,214,330-331 | none | Vishesh | AS | ordersTestClean removes them |
+| _{name} scratch tabs | Nightly accumulators (`_daily`…`_sessions`) | CACHE_SHEET_ID | Nightly.gs:177 (accAppend_) | none | Vishesh | AS | |
+| stD14, stD60, tgtD14, tgtD60, plcD14, plcD60 | 14/60-day search-term/target/placement windows | (would be CACHE_SHEET_ID: not in ADS_TABS) | **no writer** | ads/search-terms.js:154,464; listing/kw-win.js:391 (stD60) | Vishesh | NEW | UI says "coming soon — needs the backend" |
+| reimbPaid, reimbLedger, reimbInbound | Reimbursement payouts, ledger, inbound | (would be CACHE_SHEET_ID) | **no writer** | reimb/reimb-data.js:42 | Vishesh | NEW | "once the backend team writes them" (reimb-data.js:3-4) |
+| adEntities | SP campaigns, ad groups, IDs, bids, negatives | ADS_CACHE_ID | AdsEntities.gs:229 | ads/daypart.js:222, ads/search-terms.js:464, ads/inv-guard.js (via staEnt), ads/placement-decide.js | Vishesh | AS | |
+| stSettled, stRecent | Search terms, settled vs recent 7-day sales | ADS_CACHE_ID | AdsDecide.gs:314,429 | ads/search-terms.js:464 | Vishesh | AS | |
+| tgtSettled, tgtRecent | Targets, settled vs recent | ADS_CACHE_ID | AdsDecide.gs:314,429 | ads/search-terms.js:464 | Vishesh | AS | |
+| plcSettled, plcRecent | Placements, settled vs recent | ADS_CACHE_ID | AdsDecide.gs:314,429 | ads/search-terms.js:464, ads/placement-decide.js:395 | Vishesh | AS | |
+| lmMeta | ListingMatch index: parts, passes, A+ tabs | LM_CACHE_ID | ListingMatch.gs:782,879,932,1424,1438 | listing/listing-match.js:206 | Vansh | AS | |
+| lmListings_{b}_{P}_{i} | Our listings (submitted, status, issues), hashed parts | LM_CACHE_ID | ListingMatch.gs:747 (lmWrite_), :978 (lmUpdateParts_) | listing/listing-match.js:192 | Vansh | AS | |
+| lmCatalog_{b}_{P}_{i} | Catalog (what shoppers see), hashed parts | LM_CACHE_ID | ListingMatch.gs:767, :978 | listing/listing-match.js:192 | Vansh | AS | |
+| lmAplus_{b} | A+ documents, status, ASINs | LM_CACHE_ID | ListingMatch.gs:1420 | listing/listing-match.js:351 | Vansh | AS | |
+| lmAplus_Mods_{b} | A+ document modules | LM_CACHE_ID | AplusModules.gs:97 | listing/listing-match.js:384 | Vansh | AS | |
+| lmAiStyle, lmAiStyleWork | Learned AI style guide plus work | LM_CACHE_ID | ListingAI.gs:831-897 | none (not routed by ?cache=) | Vansh | AS | backend-only |
+| lmScr_{b}_{kind}_{n}, lmApScr_{b} | ListingMatch scratch | LM_CACHE_ID | ListingMatch.gs:474-662, 1327,1387 | none | Vansh | AS | |
+
+Other spreadsheets the backend writes (not served by ?cache=): **LIVE_SHEET_ID** "Sellora Live vs Last Year (live.html data)". Its first sheet holds the snapshot and the `months` tab holds the month report (SalesLive.gs:395-420, :593). It is published as CSV for public/live.html, channels.html and Sellora-Backend's one-time backfill. Owner Vansh. **V2N_SCRATCH_ID** "v2 scratch" (V2Nightly.gs) belongs to Vishesh. **MCF_BOOK_ID** (McfTrack.gs) is ERP. The Orders and main workbooks (ORDERS_DATA_IDS, RIDHI_/CPC_SHEET_ID in Code.gs) are now answered by FriBooks.gs from fabricrush-inventory.
+
+## 11. Platform items
+
+| Item | What it is | Where | Owner | Status | Notes |
+|---|---|---|---|---|---|
+| Docker images | Backend (Node 24, non-root) and frontend (nginx, non-root) images | backend/Dockerfile, frontend/Dockerfile | Vishesh | NEW | built in CI; not pushed anywhere until the registry secrets exist |
+| Local stack | docker compose: frontend :8081, backend :3000 | infra/docker-compose.yml | Vishesh | NEW | |
+| CI | lint, typecheck, tests, frontend build, ownership check | .github/workflows/ci.yml | Vishesh | NEW | every push and pull request; checks out ridhi-apps for the copied tests |
+| CD — test | deploy to the test droplet | .github/workflows/deploy-test.yml | Vishesh | NEW | deploy steps off until secrets exist |
+| CD — live | deploy to live, manual approval (environment `sellora-live`) | .github/workflows/deploy-live.yml | Vishesh | NEW | deploy steps off until secrets exist |
+| Today's Sellora hosting deploy | Firebase Hosting from main | .github/workflows/sellora-hosting.yml | Vishesh | AS | untouched; still deploys Pricing-App |
+| Today's Sellora-Backend deploy | Firebase Functions (codebase sellora-live) from main | .github/workflows/sellora-backend.yml | Vishesh | AS | untouched |
+| Droplet | the server the new backend + frontend run on | not created yet | Vishesh | NEW | see runbook.md |
+| nginx / HTTPS | TLS, reverse proxy to backend, static frontend | frontend/nginx.conf (in-container); host TLS not set up yet | Vishesh | NEW | |
+| Supabase | Postgres, schema `sellora` (shared with Sellora-Backend's tables) | supabase/migrations/, Sellora-Backend/sql/ | Vishesh | AS (schema) / NEW (job_runs) | 0001 adds only job_runs |
+| Backups | Supabase backups + the nightly Drive backup of the database | Backup-Script/ (today), Supabase dashboard | Vishesh | AS | new backend adds nothing to back up in Step 1 |
+| Monitoring | /health, job_runs, logs | backend /health; sellora.job_runs | Vishesh | NEW | no alerting yet |
+| Secrets | API_KEY, WRITE_KEY, SP_*/CPC_*, *_ADS_*, SUPABASE_*, FIREBASE_WEB_KEY, deploy keys | .env (local, git-ignored); GitHub secrets (later) | Vishesh | NEW | names only in .env.example; Apps Script Script Properties stay as they are (AS) |
+| Firestore rules | who may read/write which document | Pricing-App/firestore.rules | Vishesh | AS | deployed by hand from the office PC, never from CI |
+| Hosting / domain | price-research-48ff3.web.app today | Firebase Hosting | Vishesh | AS | a domain for the new stack is not chosen yet |
+| CODEOWNERS | who reviews what | .github/CODEOWNERS | Vishesh | NEW | not added yet: needs the real GitHub usernames |
+
+## 12. New backend core (backend/src/core)
+
+| Part | What it is | Where | Owner | Status | Notes |
+|---|---|---|---|---|---|
+| router ("same door") | ?route= / ?cache= / POST bodies like Code.gs; 501 for unported | core/router/ | Vansh | NEW | route-key.ts must follow Code.gs's order (tested) |
+| auth | Firebase ID-token check = Code.gs writerOf_ | core/auth/ | Vansh | NEW | |
+| amazon (SP-API gateway) | client + gateway, rate limits, retries — stub, no real calls | core/amazon/ | Vansh | NEW | |
+| ads (Ads login) | Amazon Ads login — stub | core/ads/ | Vishesh | NEW | |
+| jobs | job runner, job_runs log, keepOldIfEmpty | core/jobs/ | Vishesh | NEW | no jobs scheduled in Step 1 |
+| db | Supabase client (schema sellora) | core/db/ | Vishesh | NEW | |
+| config (settings) | env + zod; names only, never values | core/config/ | Vishesh | NEW | |
+| lib | logger (no secrets), errors, timezones (Pacific day + IST), diff | core/lib/ | Vansh | NEW | shared; either owner may change it with the other's review |

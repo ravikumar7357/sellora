@@ -1,0 +1,27 @@
+/* WHICH BACKEND ANSWERS EACH ROUTE (frontend/config/backend.js).
+ *
+ * The page asks one backend address today: the Apps Script web app named in Firestore config/api ({ url, key }). That does
+ * not change. This file only says, route by route, whether a request goes there ("apps-script", the default for EVERY
+ * route) or to the new Sellora backend ("new"). The build puts this file and runtime/backend-switch.js into the page.
+ *
+ * A route is named the way the backend names it (backend/src/core/router/route-key.ts):
+ *   GET  ?lh=poll&brand=CPC      → "lh:poll"          GET  ?children=B0…        → "children"
+ *   GET  ?cache=daily            → "cache=daily"      GET  ?asin=…  (default)   → "asin"
+ *   POST { lfix: 'patch', … }    → "POST lfix:patch"  (a bare "lfix:patch" means GET and POST alike)
+ *
+ * TO MOVE A ROUTE (Step 3 of docs/migration-plan.md — only after tools/parity.ts says "Same answer"):
+ *   1. set newBackendUrl to the new backend's address, e.g. "https://sellora-api.example.com/exec"
+ *   2. add the route under routes, e.g.  "lh:poll": "new"
+ *   3. node scripts/assemble.js, test, deploy. To go back, delete the line: Apps Script answers again at once.
+ * The new backend checks the same key as Apps Script, so nothing else changes in the page. */
+window.SELLORA_BACKEND = {
+  /* The new backend's address. Empty = not deployed yet: a route set to "new" then still goes to Apps Script. */
+  newBackendUrl: '',
+
+  /* What every route not listed below uses. Keep "apps-script" until Step 4 of the migration plan. */
+  default: 'apps-script',
+
+  /* Route by route: "apps-script" or "new". Empty on purpose — Step 1 moves nothing. */
+  routes: {
+  },
+};

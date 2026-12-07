@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+/* SELLORA'S OWN BUILD: frontend/src → frontend/public/index.html.
+ * A port of Replenish-App/tests/assemble.js (the join Pricing-App uses today), with no dependency on Replenish-App.
+ *
+ *   node scripts/assemble.js            build public/index.html
+ *   node scripts/assemble.js --check    exit 1 when public/index.html is not what src/ + config/ make
+ *   node scripts/assemble.js --plain    the page exactly as Pricing-App builds it (no backend switch, Pricing-App's banner),
+ *                                       printed to stdout — the tests compare it with Pricing-App/public/index.html
+ *
+ * The join is the same as today's:
+ *   src/index.html holds the page; two lines in it are replaced by files:
+ *     <!--@include styles.css-->   src/styles.css                         (inside <style>)
+ *     <!--@include app/-->         every src/app/<group>/*.js in the order src/app/ORDER gives (one module, one scope)
+ *   every file starts with a "FILE:" comment and every group with a "GROUP:" heading; a banner goes before <title>.
+ *
+ * What this build adds (and --plain leaves out): ONE classic <script> just before </head> holding config/backend.js (which
+ * backend answers each route) and runtime/backend-switch.js (sends a route to that backend). With every route on
+ * "apps-script" — the default — the switch passes every request through untouched, so the page works exactly as today.
+ *
+ * Not supported here (Pricing-App's ORDER uses none of them today; this stops loudly if it ever does): "@shared/" and
+ * "@meera/" entries, and .ts files. */
+'use strict';
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+
+const FRONT = path.join(__dirname, '..');
+const SRC = path.join(FRONT, 'src'), PUB = path.join(FRONT, 'public', 'index.html');
+const sha = t => crypto.createHash('sha256').update(t, 'utf8').digest('hex');
+
+function walk(dir, rel = '') {
+  return fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).flatMap(d =>
+    d.isDirectory() ? walk(dir, path.posix.join(rel, d.name)) : (d.name.endsWith('.js') ? [path.posix.join(rel, d.name)] : []));
+}
+
+/* The app files in join order: src/app/ORDER, every .js file under src/app/ listed exactly once. */
+function appFiles(src = SRC) {
+  const APP = path.join(src, 'app'), ORDER = path.join(APP, 'ORDER');
+  const listed = fs.readFileSync(ORDER, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  const odd = listed.filter(f => /^@/.test(f) || f.endsWith('.ts'));
+  if (odd.length) throw new Error('src/app/ORDER lists files this build does not join (@shared/, @meera/ or .ts): ' + odd.join(', '));
+  const there = new Set(walk(APP));
+  const dup = listed.filter((f, i) => listed.indexOf(f) !== i);
+  const missing = listed.filter(f => !there.has(f));
+  const unlisted = [...there].filter(f => !listed.includes(f));
+  if (dup.length || missing.length || unlisted.length)
+    throw new Error('src/app/ORDER does not match the files: '
+      + [dup.length && 'listed twice ' + dup.join(', '), missing.length && 'listed but missing ' + missing.join(', '),
+        unlisted.length && 'not listed ' + unlisted.join(', ')].filter(Boolean).join('; '));
+  return listed;
+}
+
+const fileMark = f => `/* ${'='.repeat(30)} FILE: src/app/${f} ${'='.repeat(30)} */\n`;
+const groupOf = f => f.split('/')[0];
+const groupMark = g => `\n/* ${'#'.repeat(100)}\n * GROUP: src/app/${g}/\n * ${'#'.repeat(100)} */\n`;
+
+function joinApp(files, src) {
+  let last = '', out = '';
+  for (const f of files) {
+    const g = groupOf(f);
+    if (g !== last) { out += groupMark(g); last = g; }
+    out += fileMark(f) + fs.readFileSync(path.join(src, 'app', f), 'utf8');
+  }
+  return out;
+}
+
+/* rootName / rebuild: what the banner names. --plain uses Pricing-App's, so the page is byte for byte Pricing-App's. */
+function banner(files, rootName, rebuild) {
+  const groups = [...new Set(files.map(groupOf))];
+  return `<!-- ${'='.repeat(96)}
+     GENERATED FILE. DO NOT READ OR EDIT THE CODE HERE — it is the ${files.length} files of src/ joined into one page.
+     The real, grouped source: ${rootName}/src/   (map and workflow: src/README.md)
+       src/index.html   page markup        src/styles.css   stylesheet        src/app/ORDER   join order
+       src/app/<group>/ the code, by group: ${groups.join(', ')}
+     Rebuild after editing src/:  ${rebuild}
+     Inside the script below, every source file starts with a "FILE: src/app/..." comment, every group with "GROUP:".
+     ${'='.repeat(96)} -->`;
+}
+
+/* The backend switch, as one classic script. Classic (not a module) so it runs before the app's module script, which
+ * browsers always run after the page is parsed. */
+function switchScript(front = FRONT) {
+  const cfg = fs.readFileSync(path.join(front, 'config', 'backend.js'), 'utf8');
+  const run = fs.readFileSync(path.join(front, 'runtime', 'backend-switch.js'), 'utf8');
+  if (/<\/script/i.test(cfg + run)) throw new Error('config/backend.js or runtime/backend-switch.js contains "</script"');
+  return `<script>/* Sellora backend switch: frontend/config/backend.js + runtime/backend-switch.js */\n${cfg}\n${run}</script>\n`;
+}
+
+function assemble({ plain = false, src = SRC, front = FRONT } = {}) {
+  const shell = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
+  const files = appFiles(src);
+  const parts = {
+    'styles.css': () => fs.readFileSync(path.join(src, 'styles.css'), 'utf8'),
+    'app/': () => joinApp(files, src),
+  };
+  let seen = 0;
+  let out = shell.replace(/^<!--@include ([^>]+?)-->\r?\n/gm, (m, name) => {
+    if (!parts[name]) throw new Error('unknown include: ' + name);
+    seen++;
+    return parts[name]();
+  });
+  if (seen !== 2) throw new Error(`src/index.html should have 2 include lines, it has ${seen}`);
+  const at = out.indexOf('<title');
+  if (at < 0) throw new Error('src/index.html has no <title> to put the banner before');
+  out = out.slice(0, at)
+    + (plain ? banner(files, 'Pricing-App', 'node Replenish-App/tests/assemble.js --root Pricing-App')
+      : banner(files, 'frontend', 'node frontend/scripts/assemble.js'))
+    + out.slice(at);
+  if (plain) return out;
+  const head = out.indexOf('</head>');
+  if (head < 0) throw new Error('src/index.html has no </head> to put the backend switch before');
+  return out.slice(0, head) + switchScript(front) + out.slice(head);
+}
+
+if (require.main === module) {
+  // no process.exit() right after the write: on a pipe it cut the 7 MB page off at 64 KB
+  if (process.argv.includes('--plain')) { process.stdout.write(assemble({ plain: true })); return; }
+  const out = assemble();
+  const cur = fs.existsSync(PUB) ? fs.readFileSync(PUB, 'utf8') : '';
+  if (process.argv.includes('--check')) {
+    if (cur === out) { console.log('public/index.html is what src/ + config/ make'); process.exit(0); }
+    console.error('public/index.html is NOT what src/ + config/ make — run: node scripts/assemble.js');
+    process.exit(1);
+  }
+  fs.mkdirSync(path.dirname(PUB), { recursive: true });
+  fs.writeFileSync(PUB, out);
+  console.log(`public/index.html assembled from src/ (${(Buffer.byteLength(out) / 1024).toFixed(0)} KB, sha256 ${sha(out).slice(0, 16)})`);
+}
+module.exports = { assemble, appFiles };

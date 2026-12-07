@@ -1,0 +1,42 @@
+/* Lint for everything WE write in this repo. Not linted: the copy of Pricing-App (frontend/src, frontend/public and the
+ * copied frontend/tests) — that code is Pricing-App's, copied byte for byte, and is changed there, not here. */
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+
+const node = {
+  process: 'readonly', console: 'readonly', Buffer: 'readonly', URL: 'readonly', URLSearchParams: 'readonly',
+  setTimeout: 'readonly', clearTimeout: 'readonly', setImmediate: 'readonly', fetch: 'readonly', Response: 'readonly',
+};
+
+export default tseslint.config(
+  {
+    ignores: [
+      '**/node_modules/**', '**/dist/**',
+      'frontend/src/**', 'frontend/public/**',
+      'frontend/tests/**', '!frontend/tests/sellora-*-test.js',
+    ],
+  },
+  js.configs.recommended,
+  {
+    files: ['backend/**/*.ts', 'tools/**/*.ts'],
+    extends: [tseslint.configs.recommended],
+    languageOptions: { globals: node },
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-non-null-assertion': 'off',
+    },
+  },
+  {
+    files: ['frontend/scripts/**/*.js', 'frontend/tests/sellora-*-test.js'],
+    languageOptions: { sourceType: 'commonjs', globals: { ...node, require: 'readonly', module: 'writable', __dirname: 'readonly', __filename: 'readonly' } },
+  },
+  {
+    files: ['frontend/config/**/*.js', 'frontend/runtime/**/*.js'],
+    languageOptions: { sourceType: 'script', globals: { window: 'writable', URL: 'readonly' } },
+  },
+  {
+    files: ['tools/**/*.js', 'eslint.config.js'],
+    languageOptions: { sourceType: 'module', globals: node },
+  },
+);

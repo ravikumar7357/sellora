@@ -1,0 +1,14 @@
+{
+  "name": "sellora-frontend",
+  "private": true,
+  "description": "The Sellora page: a one-way copy of ridhi-apps/Pricing-App, built here, with a per-route backend switch. No dependencies.",
+  "scripts": {
+    "sync": "node scripts/sync-from-pricing-app.js",
+    "sync:check": "node scripts/sync-from-pricing-app.js --check",
+    "build": "node scripts/assemble.js",
+    "build:check": "node scripts/assemble.js --check",
+    "pretest": "node scripts/assemble.js",
+    "test": "node scripts/run-tests.js",
+    "serve": "node scripts/serve.js"
+  }
+}

@@ -1,0 +1,72 @@
+# SELLORA → the TEST server. BY HAND ONLY for now (Actions → "Sellora — deploy TEST" → Run workflow); when the test
+# server exists, add a push trigger for the branch the team tests from.
+#
+# DEPLOY IS OFF until the secrets exist. Without them the images are still built (checked) and nothing is pushed or
+# deployed; the run says so. Secrets, in the GitHub environment "sellora-test" (names only — see docs/runbook.md):
+#   SELLORA_DEPLOY_HOST          the test droplet's address
+#   SELLORA_DEPLOY_SSH_KEY       a private key whose public half, on the droplet, may run ONLY the deploy script
+#   SELLORA_DEPLOY_KNOWN_HOSTS   the droplet's host key line (ssh-keyscan), so the connection cannot be redirected
+# The app's own settings (API_KEY, SUPABASE_SERVICE_KEY, …) live on the droplet in /opt/.env, never in GitHub.
+name: Sellora — deploy TEST
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: sellora-deploy-test
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: sellora-test
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_BACKEND: ghcr.io/${{ github.repository_owner }}/sellora-backend
+      IMAGE_FRONTEND: ghcr.io/${{ github.repository_owner }}/sellora-frontend
+      HAS_KEYS: ${{ secrets.SELLORA_DEPLOY_HOST != '' && secrets.SELLORA_DEPLOY_SSH_KEY != '' && secrets.SELLORA_DEPLOY_KNOWN_HOSTS != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Images build
+        run: |
+          docker build -t sellora-backend:check backend
+          docker build -t sellora-frontend:check frontend
+
+      - name: Deploy is off — no secrets yet
+        if: env.HAS_KEYS != 'true'
+        run: echo "::warning::SELLORA_DEPLOY_HOST / SELLORA_DEPLOY_SSH_KEY / SELLORA_DEPLOY_KNOWN_HOSTS are not set in the sellora-test environment — images built, nothing pushed or deployed."
+
+      - name: Sign in to GitHub's image store
+        if: env.HAS_KEYS == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the TEST images (tag test-<commit>, never a live tag)
+        if: env.HAS_KEYS == 'true'
+        run: |
+          IB=$(echo "$IMAGE_BACKEND" | tr '[:upper:]' '[:lower:]'); IF=$(echo "$IMAGE_FRONTEND" | tr '[:upper:]' '[:lower:]')
+          docker tag sellora-backend:check "$IB:test-${{ github.sha }}" && docker push "$IB:test-${{ github.sha }}"
+          docker tag sellora-frontend:check "$IF:test-${{ github.sha }}" && docker push "$IF:test-${{ github.sha }}"
+
+      - name: Switch the TEST server to these images (the droplet's script checks /health and rolls back)
+        if: env.HAS_KEYS == 'true'
+        env:
+          KEY: ${{ secrets.SELLORA_DEPLOY_SSH_KEY }}
+          HOSTS: ${{ secrets.SELLORA_DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.SELLORA_DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/sellora_deploy && chmod 600 ~/.ssh/sellora_deploy
+          printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts
+          ssh -o BatchMode=yes -i ~/.ssh/sellora_deploy deploy-sellora@"$HOST" "test-${{ github.sha }}"
+          rm -f ~/.ssh/sellora_deploy

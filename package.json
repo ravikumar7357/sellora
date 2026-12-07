@@ -1,0 +1,30 @@
+{
+  "name": "sellora",
+  "private": true,
+  "description": "Sellora in its own repo: a copy of today's page (ridhi-apps/Pricing-App) + the new backend, built side by side. See README.md.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "setup": "npm ci && npm ci --prefix backend",
+    "lint": "eslint --max-warnings=0 .",
+    "typecheck": "npm run typecheck --prefix backend",
+    "test": "npm run test:backend && npm run test:frontend && npm run test:ownership",
+    "test:backend": "npm test --prefix backend",
+    "test:frontend": "npm test --prefix frontend",
+    "test:ownership": "node --test \"tools/*.test.js\"",
+    "check": "npm run lint && npm run typecheck && npm test",
+    "sync": "node frontend/scripts/sync-from-pricing-app.js",
+    "build": "node frontend/scripts/assemble.js",
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "node frontend/scripts/assemble.js && node frontend/scripts/serve.js",
+    "parity": "node tools/parity.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

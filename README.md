@@ -1,0 +1,91 @@
+# Sellora — its own repo, built side by side with today's
+
+**Today's Sellora keeps running exactly as it is**, from the `ridhi-apps` repo: the page in `Pricing-App/`, the backend
+in `Pricing-API/` (Apps Script, shared with the ERP). The test site and the live site are not touched by anything here.
+
+**This repo is the new Sellora.** It starts as an exact copy of today's page, and every request still goes to today's
+Apps Script backend, so it works the same from day one. Then the backend moves here **one module at a time** (new Node
+backend + Sellora's own Supabase database), and it gets deployed on DigitalOcean.
+
+```
+frontend/       the page: a one-way copy of ridhi-apps/Pricing-App (src, static pages, tests, docs), its own build,
+                a per-route backend switch (every route → Apps Script for now), nginx + Dockerfile
+                SYNCED-FROM.txt says which ridhi-apps commit the copy came from
+backend/        the new backend: Node 24 + TypeScript + Fastify — the same door as Code.gs, six empty modules
+  apps-script/  a COPY of today's Apps Script files that Sellora uses (reference for porting; nothing here is live)
+supabase/       database migrations (schema "sellora")
+tools/          parity.ts (does the new backend give the same answer as Apps Script?), check-ownership.js
+infra/          docker-compose.yml: frontend :8081, backend :3000
+docs/           architecture, migration plan, runbook, work split, ownership (who owns every file, route, store, timer)
+.env.example    every setting by NAME only (copy to .env, which git ignores). Never put a key in a file in git.
+```
+
+## Set up (once)
+
+Clone this repo **next to ridhi-apps** (same parent folder), because the copy script and some tests read ridhi-apps:
+
+```
+Desktop\
+  ridhi-apps\     today's Sellora (keep pulling it as usual)
+  sellora\        this repo
+```
+
+```
+cd Desktop
+git clone https://github.com/ravikumar7357/sellora.git
+cd sellora
+npm ci
+npm ci --prefix backend
+```
+
+If ridhi-apps is somewhere else, set `RIDHI_APPS` to its folder.
+
+## Run it on your PC
+
+```
+node frontend/scripts/assemble.js      # builds frontend/public/index.html
+npm run dev:frontend                   # → http://localhost:8081   (Ctrl+C stops it)
+npm run dev:backend                    # another terminal → http://localhost:3000/health   (Ctrl+C stops it)
+```
+
+Or with Docker Desktop: `docker compose -f infra/docker-compose.yml up --build` (Ctrl+C stops both).
+
+**Careful: it is the same app on the same live data.** Sign-in, the database and the Apps Script backend are today's
+ones, so a save here is a real save. Test with screens that only read until a module has moved.
+
+## Keep the copy fresh
+
+All listing / sales / ads work still happens in **ridhi-apps** (Pricing-App) until the switch. To bring it over:
+
+```
+cd ..\ridhi-apps
+git pull                                         # the branch you want to copy (usually devA)
+cd ..\sellora
+node frontend/scripts/sync-from-pricing-app.js   # copies, prints what changed, updates SYNCED-FROM.txt
+node frontend/scripts/assemble.js
+```
+
+It never writes into ridhi-apps. Never edit `frontend/src`, `frontend/public` or the copied tests here: change
+Pricing-App in ridhi-apps, then sync.
+
+## Check it
+
+```
+npm run lint                         # ESLint on everything written here (not on the copy)
+npm run typecheck                    # TypeScript strict
+npm test                             # backend tests, the copied frontend tests, the ownership check
+node frontend/scripts/run-tests.js   # only the frontend tests
+```
+
+The same checks run on GitHub for every push (`.github/workflows/ci.yml`).
+
+## Roadmap
+
+1. **Now:** this repo = today's Sellora (copy) + the new backend's foundation. Every route still on Apps Script.
+2. **Test server:** DigitalOcean + a new, empty Supabase project for Sellora (separate from ERP data).
+3. **Move module by module** — Vansh: listing, sales, research; Vishesh: ads, reimbursement, inventory. A route moves
+   only when `tools/parity.ts` shows the same answer as Apps Script (`frontend/config/backend.js`, one route at a time).
+4. **Switch:** when every route runs here and the team has tested it, the team uses the new Sellora; Pricing-App stops
+   getting changes; Sellora's files leave Pricing-API (Ravi).
+
+Read [docs/migration-plan.md](docs/migration-plan.md) before moving a route.

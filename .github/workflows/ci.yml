@@ -1,0 +1,105 @@
+# SELLORA — checks on every push and pull request. Deploys nothing.
+#   lint · typecheck · backend tests · backend build · frontend build + tests · ownership check · both Docker images build
+#
+# The frontend is a copy of today's Sellora (ridhi-apps/Pricing-App). Some copied tests read files that stay in ridhi-apps
+# (the Apps Script files, the database rules, its git history), so CI also checks out ridhi-apps — it is public — at the
+# exact commit the copy was taken from (frontend/SYNCED-FROM.txt, line "commit <sha>").
+name: Sellora — CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: sellora
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: sellora
+
+      - name: Which ridhi-apps commit the copy came from
+        id: src
+        run: echo "sha=$(sed -n 's/^commit //p' frontend/SYNCED-FROM.txt)" >> "$GITHUB_OUTPUT"
+
+      # next to this repo (…/ridhi-apps beside …/sellora), where the copied tests look for it; full history for git show
+      - uses: actions/checkout@v4
+        with:
+          repository: ravikumar7357/ridhi-apps
+          ref: ${{ steps.src.outputs.sha }}
+          path: ridhi-apps
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            sellora/package-lock.json
+            sellora/backend/package-lock.json
+
+      - name: Install (exact versions from the lock files)
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix backend --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck (TypeScript strict)
+        run: npm run typecheck
+
+      - name: Backend tests
+        run: npm run test:backend
+
+      - name: Backend builds (TypeScript → dist/)
+        run: npm run build --prefix backend
+
+      - name: Frontend build (src/ → public/index.html)
+        run: |
+          node frontend/scripts/assemble.js
+          node frontend/scripts/assemble.js --check
+
+      - name: Frontend tests (today's Sellora's suites, on the copy)
+        run: node frontend/scripts/run-tests.js
+
+      - name: Ownership check (every row of docs/ownership.md has an Owner)
+        run: |
+          node tools/check-ownership.js
+          npm run test:ownership
+
+      # Is the copy in step with the ridhi-apps commit it names? (It always should be: the sync writes both together.)
+      - name: The copy matches its ridhi-apps commit
+        run: node frontend/scripts/sync-from-pricing-app.js --check
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Backend image builds
+        run: docker build -t sellora-backend:ci backend
+      - name: Frontend image builds
+        run: docker build -t sellora-frontend:ci frontend
+      - name: The two run together (compose), /health and the page answer
+        run: |
+          docker compose -f infra/docker-compose.yml config -q
+          docker compose -f infra/docker-compose.yml up -d --build
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/health > /tmp/h.json && break; sleep 2; done
+          cat /tmp/h.json; echo
+          grep -q '"ok":true' /tmp/h.json
+          curl -fsS http://localhost:8081/ | grep -q 'Sellora backend switch'
+          code=$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:3000/exec?lh=poll'); echo "unported route without a key → $code"
+          docker compose -f infra/docker-compose.yml down
