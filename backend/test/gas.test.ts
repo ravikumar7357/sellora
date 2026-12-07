@@ -295,15 +295,15 @@ function fakeLog() {
 }
 const mailCfg = (extra: Record<string, string> = {}) => loadConfig({ LOG_LEVEL: 'silent', ...extra });
 
-test('MailApp: MAIL_OUT off = logged only (subject + count, never addresses), the call returns normally', async () => {
+test('MailApp: MAIL_OUT off = logged only ("mail not sent (MAIL_OUT=0)" + the count; never addresses or subject)', async () => {
   const log = fakeLog();
   const sent: MailMessage[] = [];
   const m = new MailApp(mailCfg(), log, async msg => { sent.push(msg); });
   await m.sendEmail('a@x.com, b@x.com', 'Nightly failed', 'body text');
   assert.equal(sent.length, 0);
   assert.equal(m.sentCount.logged, 1);
-  assert.deepEqual(log.lines[0]!.o, { subject: 'Nightly failed', recipients: 2 });
-  assert.ok(!JSON.stringify(log.lines).includes('a@x.com'));
+  assert.deepEqual(log.lines[0], { o: { recipients: 2 }, msg: 'mail not sent (MAIL_OUT=0)' });
+  assert.ok(!JSON.stringify(log.lines).includes('a@x.com') && !JSON.stringify(log.lines).includes('Nightly'));
   await assert.rejects(m.sendEmail('', 's', 'b'), { message: 'Invalid email: ' });
   assert.equal(m.getRemainingDailyQuota(), null);
 });

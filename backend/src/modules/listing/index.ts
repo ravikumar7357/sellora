@@ -3,13 +3,19 @@
  * routes are SHADOW — built here, compared with tools/parity.ts.
  *
  * Batch 7a (7 Dec 2026): Listing Fix, Images and Feed — the 11 read routes of ListingFix.gs, ListingImages.gs,
- * ListingCreate.gs (lcreateComp_), ListingFeed.gs and Code.gs's inline ?lfix=cat. Nothing here changes Amazon. */
+ * ListingCreate.gs (lcreateComp_), ListingFeed.gs and Code.gs's inline ?lfix=cat. Nothing here changes Amazon.
+ * Batch 7b (7 Dec 2026): Listing Health, A+ and BSR — ListingHealth.gs (lhAplus_ is not ported: nothing calls it, it is
+ * to retire), ListingMatch.gs lmAplusDoc_, Notifications.gs notifyApproval_ (behind MAIL_OUT). Reads only. */
 import type { RouteContext, RouteHandler } from '../../core/router/registry.ts';
 import { listingDeps, type ListingDeps } from './plumbing.ts';
 import { limgGet_, limgHistory_, limgPage_ } from './images.ts';
 import { lfixCat_, lfixContent_, lfixGet_, lfixHistory_, lfixSchema_ } from './fix.ts';
 import { lcreateComp_ } from './create.ts';
 import { lfeedLogRead_, lfeedStatus_ } from './feed.ts';
+import { lhAplusAsins_, lhBsr_, lhContent_, lhCreate_, lhPoll_ } from './health.ts';
+import { lmAplusDoc_ } from './aplus.ts';
+import { notifyApproval_ } from './notify.ts';
+import { setBrand_ } from './plumbing.ts';
 
 const route = (key: string, replaces: string, run: (d: ListingDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'listing', replaces,
@@ -28,6 +34,14 @@ export const routes: RouteHandler[] = [
   route('lfeed:log', 'lfeedLogRead_ (ListingFeed.gs)', (d, c) => lfeedLogRead_(d, c.query)),
   route('limg:history', 'limgHistory_ (ListingImages.gs)', (d, c) => limgHistory_(d, c.query.sku)),
   route('limg:page', 'limgPage_ (ListingImages.gs)', (d, c) => limgPage_(d, c.query)),
+  // batch 7b — Code.gs: `if (p.lh === 'x') { setBrand_(p.brand); return json_(fn(p.…)); }`
+  route('lh:create', 'lhCreate_ (ListingHealth.gs)', (d, c) => lhCreate_(d, setBrand_(c.query.brand))),
+  route('lh:poll', 'lhPoll_ (ListingHealth.gs)', (d, c) => lhPoll_(d, setBrand_(c.query.brand), c.query.id)),
+  route('lh:content', 'lhContent_ (ListingHealth.gs)', (d, c) => lhContent_(d, setBrand_(c.query.brand), c.query.asins)),
+  route('lh:aplusasin', 'lhAplusAsins_ (ListingHealth.gs)', (d, c) => lhAplusAsins_(d, setBrand_(c.query.brand), c.query.asins)),
+  route('lh:aplusdoc', 'lmAplusDoc_ (ListingMatch.gs)', (d, c) => lmAplusDoc_(d, setBrand_(c.query.brand), c.query.doc, c.query.asins)),
+  route('lh:bsr', 'lhBsr_ (ListingHealth.gs)', (d, c) => lhBsr_(d, setBrand_(c.query.brand), c.query.asins)),
+  route('notify:approval', 'notifyApproval_ (Notifications.gs)', (_d, c) => notifyApproval_(c.services.mail, c.query.to, c.query.subj, c.query.body)),
 ];
 
 export const MODULE = { name: 'listing', owner: 'Vansh', routes };

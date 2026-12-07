@@ -96,6 +96,29 @@ async function firstCatalogAsin(db: Db | null): Promise<string> {
   return '';
 }
 
+/** InventoryAge.gs catalogParents_: SKU → parent ASIN from the brand's Catalog (the ERP workbook's col A = SKU,
+ *  col D = Parent; here sellora.catalog sku / parent_asin, filled by batch 2). Any failure → {} ("parents just stay
+ *  blank"), as Apps Script does without Sheets access. */
+export async function catalogParents_(d: ListingDeps, brand: Brand): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (!d.db) return out;
+  try {
+    const { data, error } = await d.db.from('catalog').select('sku,parent_asin').eq('brand', brand);
+    if (error) throw new Error(error.message);
+    for (const row of (data ?? []) as { sku: unknown; parent_asin: unknown }[]) {
+      const sku = String(row.sku || '').trim();
+      if (sku) out[sku] = (row.parent_asin || '') as string;
+    }
+  } catch (e) { d.log.info({ error: String((e as Error)?.message ?? e) }, 'catalogParents_'); }
+  return out;
+}
+
+/** ListingMatch.gs lmCut_: whitespace folded to one space; over n → n-1 characters + '…'. */
+export function lmCut_(s: unknown, n: number): string {
+  const t = String(s == null ? '' : s).replace(/\s+/g, ' ');
+  return t.length > n ? t.slice(0, n - 1) + '…' : t;
+}
+
 /** limgSeller_: the brand's seller id — the setting / kept value first, otherwise asked of the Fees API once and kept. */
 export async function limgSeller_(d: ListingDeps, brand: Brand, asinHint: string): Promise<string> {
   const key = brand + '_SELLER_ID';

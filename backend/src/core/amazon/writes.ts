@@ -11,8 +11,24 @@
  *   Ads writes today:     none — every Ads POST in the code asks for a report or lists (/sp/…/list). */
 import { AppError } from '../lib/errors.ts';
 
+/** THE KNOWN READS, by name: Amazon builds or hands back a report, or shows A+ content — nothing on Amazon changes.
+ *  Listed (and tested one by one) so a reader never depends on "it happens to be a GET". Batch 7b (7 Dec 2026). */
+export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegExp }[] = [
+  { name: 'createReport', method: 'POST', path: /^\/reports\/2021-06-30\/reports(\?|$)/ },
+  { name: 'getReport', method: 'GET', path: /^\/reports\/2021-06-30\/reports\/[^/?]+(\?|$)/ },
+  { name: 'getReportDocument', method: 'GET', path: /^\/reports\/2021-06-30\/documents\/[^/?]+(\?|$)/ },
+  { name: 'searchContentPublishRecords (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentPublishRecords(\?|$)/ },
+  { name: 'getContentDocument (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentDocuments\/[^/?]+(\?|$)/ },
+  { name: 'listContentDocumentAsinRelations (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentDocuments\/[^/?]+\/asins(\?|$)/ },
+];
+
+/** The known read this call is, if it is one. */
+export function knownRead(method: string, path: string): string | null {
+  const m = method.toUpperCase();
+  return SP_KNOWN_READS.find(r => r.method === m && r.path.test(path))?.name ?? null;
+}
+
 const SP_READ_POSTS: RegExp[] = [
-  /^\/reports\/2021-06-30\/reports(\?|$)/,                         // createReport: Amazon builds a report, nothing changes
   /^\/products\/fees\/v0\/(items|listings)\/[^/]+\/feesEstimate(\?|$)/, // a fee estimate (Lookups.gs, ListingImages.gs)
   /^\/products\/fees\/v0\/feesEstimate(\?|$)/,
   /^\/batches\/products\/pricing\/v0\/(itemOffers|listingOffers)(\?|$)/, // offers for many ASINs (Research.gs)
@@ -30,6 +46,7 @@ const pathOnly = (p: string) => { const i = p.indexOf('?'); return i < 0 ? p : p
 /** True when this SP-API call would change something at Amazon. */
 export function isSpWrite(method: string, path: string): boolean {
   const m = method.toUpperCase(), p = path.startsWith('http') ? new URL(path).pathname + new URL(path).search : path;
+  if (knownRead(m, p)) return false;
   if (m === 'GET' || m === 'HEAD') return false;
   if ((m === 'PUT' || m === 'PATCH') && /^\/listings\//.test(p) && /[?&]mode=VALIDATION_PREVIEW(&|$)/.test(p)) return false;
   if (m === 'POST' && SP_READ_POSTS.some(r => r.test(pathOnly(p)) || r.test(p))) return false;

@@ -127,14 +127,14 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `listing:basketAll` | GET | basketAll_ | MarketBasket.gs | listing/bought-together.js | listing | Vansh | AS |  |
 | `sales30:chunk` | GET | sales30Chunk_ | Research.gs | listing/launch.js | listing | Vansh | AS |  |
 | `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | listing | Vansh | AS |  |
-| `lh:create` | GET | lhCreate_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | AS |  |
-| `lh:poll` | GET | lhPoll_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | AS |  |
-| `lh:content` | GET | lhContent_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | AS |  |
-| `lh:aplusasin` | GET | lhAplusAsins_ | ListingHealth.gs | listing/aplus-audit.js, listing/listing-health-data.js, listing/listing-rules.js, listing/listing-workspace.js | listing | Vansh | AS |  |
-| `lh:aplusdoc` | GET | lmAplusDoc_ | ListingMatch.gs | listing/aplus-audit.js | listing | Vansh | AS |  |
-| `lh:bsr` | GET | lhBsr_ | ListingHealth.gs | listing/bsr-audit.js | listing | Vansh | AS |  |
-| `notify:approval` | GET | notifyApproval_ | Notifications.gs | listing/launch.js | listing | Vansh | AS |  |
-| `lh:aplus` | GET | lhAplus_ | ListingHealth.gs | — | listing | Vansh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `lh:create` | GET | lhCreate_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
+| `lh:poll` | GET | lhPoll_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
+| `lh:content` | GET | lhContent_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
+| `lh:aplusasin` | GET | lhAplusAsins_ | ListingHealth.gs | listing/aplus-audit.js, listing/listing-health-data.js, listing/listing-rules.js, listing/listing-workspace.js | listing | Vansh | SHADOW |  |
+| `lh:aplusdoc` | GET | lmAplusDoc_ | ListingMatch.gs | listing/aplus-audit.js | listing | Vansh | SHADOW |  |
+| `lh:bsr` | GET | lhBsr_ | ListingHealth.gs | listing/bsr-audit.js | listing | Vansh | SHADOW |  |
+| `notify:approval` | GET | notifyApproval_ | Notifications.gs | listing/launch.js | listing | Vansh | SHADOW |  |
+| `lh:aplus` | GET | lhAplus_ | ListingHealth.gs | — | listing | Vansh | retire | nothing calls it (searched the whole repo) — **not ported** in Step C2 (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
 | `POST limg:patch` | POST | limgPatch_ | ListingImages.gs | listing/image-manager.js, listing/listing-history.js, listing/listing-send-check.js | listing | Vansh | AS |  |
 | `POST lfix:patch` | POST | lfixPatch_ | ListingFix.gs | listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/kw-fix.js, listing/listing-ai.js, listing/listing-content.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-send-check.js, listing/season-planner.js, listing/title-fix.js | listing | Vansh | AS |  |
 | `POST lcreate:put` | POST | lcreatePut_ | ListingCreate.gs | listing/create-listing.js | listing | Vansh | AS |  |

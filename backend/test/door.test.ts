@@ -18,7 +18,7 @@ test('GET /health answers', async () => {
   const b = r.json();
   assert.equal(b.ok, true);
   assert.equal(b.service, 'sellora-backend');
-  assert.equal(b.routesPorted, 14, 'the core routes (cache, ping, cacheState) + batch 7a (11 listing reads)');
+  assert.equal(b.routesPorted, 21, 'the core routes (cache, ping, cacheState) + batch 7a (11 listing reads) + batch 7b (7)');
   assert.deepEqual(b.switches, { AMAZON_WRITES: '0', MAIL_OUT: '0', TIMERS: '0' });
   assert.ok(b.missing['the database (cache, state, job log)'].includes('SUPABASE_URL'));
   assert.deepEqual(b.modules, ['listing', 'sales', 'research', 'ads', 'reimbursement', 'inventory']);
@@ -32,7 +32,7 @@ test('GET: the key gate answers exactly like Code.gs', async () => {
   const get = async (url: string) => (await app.inject({ method: 'GET', url })).json();
   assert.deepEqual(await get('/exec?lh=poll'), { ok: false, error: 'Unauthorized. (no key sent)' });
   assert.deepEqual(await get('/exec?key=nope&lh=poll'), { ok: false, error: 'Unauthorized.' });
-  assert.deepEqual(await get('/?key=%20read-key%0A&lh=poll'), { ok: false, error: 'not ported yet' }, 'the key is trimmed, as Code.gs does');
+  assert.deepEqual(await get('/?key=%20read-key%0A&lh=aplus'), { ok: false, error: 'not ported yet' }, 'the key is trimmed, as Code.gs does');
   await app.close();
   const bare = await buildServer(loadConfig({ LOG_LEVEL: 'silent' }), { writerOf: nobody });
   assert.deepEqual((await bare.inject({ method: 'GET', url: '/exec?key=x' })).json(), { ok: false, error: 'API_KEY is not set on the backend.' });
@@ -41,7 +41,7 @@ test('GET: the key gate answers exactly like Code.gs', async () => {
 
 test('GET: every route not ported answers 501 {ok:false, error:"not ported yet"}', async () => {
   const app = await buildServer(cfg(), { writerOf: nobody });
-  for (const q of ['lh=poll&brand=CPC', 'children=B0X', 'asin=B0X', '', 'live=yoy', 'route=lh:poll', 'listing=audit']) {
+  for (const q of ['lh=aplus&brand=CPC', 'children=B0X', 'asin=B0X', '', 'live=yoy', 'route=lh:aplus', 'listing=audit']) {
     const r = await app.inject({ method: 'GET', url: '/exec?key=read-key&' + q });
     assert.equal(r.statusCode, 501, q);
     assert.deepEqual(r.json(), { ok: false, error: 'not ported yet' }, q);

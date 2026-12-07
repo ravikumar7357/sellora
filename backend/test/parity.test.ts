@@ -74,7 +74,12 @@ test('parity examples: every ported listing route has 2 example requests; placeh
   const { EXAMPLES, BATCHES, fillExample } = await import('../../tools/parity.ts');
   const { routes } = await import('../src/modules/listing/index.ts');
   for (const r of routes) assert.equal(EXAMPLES[r.key]?.length, 2, r.key);
-  assert.deepEqual([...BATCHES['batch-7a']!].sort(), routes.map(r => r.key).sort());
+  assert.deepEqual([...BATCHES['batch-7a']!, ...BATCHES['batch-7b']!].sort(), routes.map(r => r.key).sort());
+  // notify:approval's examples must never hold a valid address: parity would make Apps Script send real mail
+  for (const ex of EXAMPLES['notify:approval']!) {
+    const to = (ex.find(w => w.startsWith('to=')) ?? 'to=').slice(3).split(',').map(s => s.trim());
+    assert.ok(!to.some(a => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)), ex.join('&'));
+  }
   assert.deepEqual(fillExample(['brand=CPC', 'asins={CPC_ASIN},{SP_ASIN}'], { PARITY_CPC_ASIN: 'B0C', PARITY_SP_ASIN: 'B0S' }), { words: ['brand=CPC', 'asins=B0C,B0S'], missing: [] });
   assert.deepEqual(fillExample(['sku={SP_SKU}', 'x={SP_SKU}'], {}).missing, ['PARITY_SP_SKU']);
 });

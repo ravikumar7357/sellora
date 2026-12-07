@@ -32,6 +32,45 @@ Amazon (their only POSTs are a fees estimate and a batch price lookup, both read
 9. `lfix:comp` asks a price one by one (1.8 s apart) also for ASINs Amazon's catalog did not return.
 10. LIMG_LOG / LFIX_LOG keep only what fits in 8,500 characters (about the last 50 changes).
 
+## Ported: batch 7b (7 Dec 2026) — SHADOW
+
+Listing Health, A+ and BSR, line for line: `health.ts` (ListingHealth.gs: `lh:create`, `lh:poll`, `lh:content`,
+`lh:bsr`, `lh:aplusasin`, with InventoryAge.gs parseTsv_ / pick_ and Research.gs attrVal_), `aplus.ts` (ListingMatch.gs
+lmAplusDoc_ and what it calls; the lmTick timer is batch 12), `notify.ts` (Notifications.gs notifyApproval_). Tests:
+`backend/test/listing-7b.test.ts` (stand-ins shared with 7a in `backend/test/listing-standin.ts`).
+
+- **Amazon:** asking for a report (createReport, getReport, getReportDocument) and reading A+ content
+  (searchContentPublishRecords, getContentDocument, listContentDocumentAsinRelations) are READS: they are named in
+  `SP_KNOWN_READS` (core/amazon/writes.ts) and pass with `AMAZON_WRITES=0`. Nothing here changes Amazon.
+- **Mail:** `notify:approval` sends through the Step B mail sender, behind `MAIL_OUT`. With `MAIL_OUT=0` nothing leaves,
+  the answer is the one Apps Script gives after a send, and the log says "mail not sent (MAIL_OUT=0)" with the count of
+  recipients only.
+- **`lh:aplus` (lhAplus_) is not ported:** nothing calls it — **retire**.
+
+**Kept the same although odd:**
+
+1. `lh:aplusdoc` can list a rejection reason twice: once from the document's metadata, then again when the whole record
+   is read (`m.rr.concat(lmAplusReasons_(rec))`).
+2. `lh:aplusdoc` drops a repeated reason by comparing the TRIMMED text with the kept text, which is CUT and
+   whitespace-folded: a long or multi-space reason is not seen as a repeat.
+3. `lh:content`: attrVal_ hands back the attribute ENTRY when it has no `value`, so a description with no value counts
+   as 15 characters ("[object Object]") and `brand` can be an object instead of text.
+4. `lh:poll` puts the report id in Amazon's path as typed (not encoded).
+5. `lh:poll`: a "GZIP" document that does not unzip is read as it is, with no error.
+6. `lh:create`: when Amazon's answer has no `reportId`, the field is missing from the JSON (not `null`).
+7. `lh:poll`'s `parent` comes from the catalog table (`sellora.catalog.parent_asin`, Apps Script: the ERP's catalog): it
+   stays `''` until batch 2 fills the table, so parity shows a difference there until then.
+8. `lh:aplusasin` leaves an ASIN whose lookup failed OUT of `map` (only the first 3 errors are listed), and asks only the
+   first 10 ASINs, without saying so.
+9. `lh:content` / `lh:bsr` / `lh:aplusasin` keep ASINs as typed (no upper-casing, no check): a lower-case ASIN is
+   "missing" in `lh:content` because Amazon answers it in upper case.
+10. `notify:approval`: `quotaLeft` is `null` (Apps Script: MailApp's remaining daily quota, a number; SMTP has no such
+    number). Parity ignores it.
+11. `notify:approval` sends one mail per address, so with `MAIL_OUT=0` it logs one "mail not sent" line per address,
+    each with `recipients: 1`.
+12. `notify:approval` is a GET with the addresses, subject and body in the address bar (the door's log hides query
+    values, but a proxy log would not).
+
 How a route moves: [docs/migration-plan.md](../../../../docs/migration-plan.md). Source of these lists:
 [docs/ownership.md](../../../../docs/ownership.md) (built from Pricing-API/Code.gs doGet / doPost on 4 Dec 2026 — re-read
 Code.gs before porting; it keeps changing until Step 4).
@@ -65,14 +104,14 @@ Code.gs before porting; it keeps changing until Step 4).
 | `listing:basketAll` | GET | basketAll_ | MarketBasket.gs | listing/bought-together.js | AS |  |
 | `sales30:chunk` | GET | sales30Chunk_ | Research.gs | listing/launch.js | AS |  |
 | `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | AS |  |
-| `lh:create` | GET | lhCreate_ | ListingHealth.gs | listing/listing-health-data.js | AS |  |
-| `lh:poll` | GET | lhPoll_ | ListingHealth.gs | listing/listing-health-data.js | AS |  |
-| `lh:content` | GET | lhContent_ | ListingHealth.gs | listing/listing-health-data.js | AS |  |
-| `lh:aplusasin` | GET | lhAplusAsins_ | ListingHealth.gs | listing/aplus-audit.js, listing/listing-health-data.js, listing/listing-rules.js, listing/listing-workspace.js | AS |  |
-| `lh:aplusdoc` | GET | lmAplusDoc_ | ListingMatch.gs | listing/aplus-audit.js | AS |  |
-| `lh:bsr` | GET | lhBsr_ | ListingHealth.gs | listing/bsr-audit.js | AS |  |
-| `notify:approval` | GET | notifyApproval_ | Notifications.gs | listing/launch.js | AS |  |
-| `lh:aplus` | GET | lhAplus_ | ListingHealth.gs | — | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `lh:create` | GET | lhCreate_ | ListingHealth.gs | listing/listing-health-data.js | SHADOW |  |
+| `lh:poll` | GET | lhPoll_ | ListingHealth.gs | listing/listing-health-data.js | SHADOW |  |
+| `lh:content` | GET | lhContent_ | ListingHealth.gs | listing/listing-health-data.js | SHADOW |  |
+| `lh:aplusasin` | GET | lhAplusAsins_ | ListingHealth.gs | listing/aplus-audit.js, listing/listing-health-data.js, listing/listing-rules.js, listing/listing-workspace.js | SHADOW |  |
+| `lh:aplusdoc` | GET | lmAplusDoc_ | ListingMatch.gs | listing/aplus-audit.js | SHADOW |  |
+| `lh:bsr` | GET | lhBsr_ | ListingHealth.gs | listing/bsr-audit.js | SHADOW |  |
+| `notify:approval` | GET | notifyApproval_ | Notifications.gs | listing/launch.js | SHADOW |  |
+| `lh:aplus` | GET | lhAplus_ | ListingHealth.gs | — | retire | nothing calls it (searched the whole repo) — **not ported** in Step C2 (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
 | `POST limg:patch` | POST | limgPatch_ | ListingImages.gs | listing/image-manager.js, listing/listing-history.js, listing/listing-send-check.js | AS |  |
 | `POST lfix:patch` | POST | lfixPatch_ | ListingFix.gs | listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/kw-fix.js, listing/listing-ai.js, listing/listing-content.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-send-check.js, listing/season-planner.js, listing/title-fix.js | AS |  |
 | `POST lcreate:put` | POST | lcreatePut_ | ListingCreate.gs | listing/create-listing.js | AS |  |

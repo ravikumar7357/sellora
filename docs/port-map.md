@@ -54,7 +54,8 @@ inventory 2, reimbursement 0) and are ported. **22 serve the ERP** (table 1b) an
 ### 1a. Sellora's routes (78)
 
 **SHADOW** after the module = built in the new backend and ready for `tools/parity.ts`; the pages still call Apps
-Script. Batch 7a (7 Dec): the 11 Listing Fix / Images / Feed reads.
+Script. Batch 7a (7 Dec): the 11 Listing Fix / Images / Feed reads. Batch 7b (7 Dec): the 7 Listing Health / A+ / BSR
+reads and `notify:approval` (behind `MAIL_OUT`); `lh:aplus` is marked **retire** — nothing calls it, so it is not ported.
 
 | Route | .gs function (file:line) | R / W | What it uses | Module | Code.gs line |
 |---|---|---|---|---|---|
@@ -115,17 +116,17 @@ Script. Batch 7a (7 Dec): the 11 Listing Fix / Images / Feed reads.
 | `sales:chunk` | saChunk_ (SalesAnalysis.gs:54) | R | INV orders | sales | 296 |
 | `age:create` | ageCreate_ (InventoryAge.gs:8) | R | SP report (ask) | inventory | 299 |
 | `age:poll` | agePoll_ (InventoryAge.gs:23) | R | SP report, INV catalog (parent ASIN) | inventory | 300 |
-| `lh:create` | lhCreate_ (ListingHealth.gs:12) | R | SP report (ask) | listing | 305 |
-| `lh:poll` | lhPoll_ (ListingHealth.gs:33) | R | SP report (poll + download) | listing | 306 |
-| `lh:content` | lhContent_ (ListingHealth.gs:111) | R | SP catalog | listing | 307 |
+| `lh:create` | lhCreate_ (ListingHealth.gs:12) | R | SP report (ask) | listing · **SHADOW** (7b) | 305 |
+| `lh:poll` | lhPoll_ (ListingHealth.gs:33) | R | SP report (poll + download) | listing · **SHADOW** (7b) | 306 |
+| `lh:content` | lhContent_ (ListingHealth.gs:111) | R | SP catalog | listing · **SHADOW** (7b) | 307 |
 | `agNow:ask` | agNowAsk_ (SearchTerms.gs:276) | R | ADS report (ask) | ads | 308 |
 | `agNow:get` | agNowGet_ (SearchTerms.gs:281) | W | ADS report (collect), SHEET writes `adGroup` | ads | 309 |
 | `adState:build` | adStateAll_ (SearchTerms.gs:245) | W | ADS `/list` calls, SHEET reads and rewrites `adGroup` | ads | 310 |
-| `lh:aplusasin` | lhAplusAsins_ (ListingHealth.gs:221) | R | SP A+ Content | listing | 313 |
-| `lh:aplusdoc` | lmAplusDoc_ (ListingMatch.gs:1506) | R | SP A+ Content | listing | 315 |
-| `lh:bsr` | lhBsr_ (ListingHealth.gs:171) | R | SP catalog (sales ranks) | listing | 317 |
-| `notify:approval` | notifyApproval_ (Notifications.gs:37) | SEND | MAIL | listing | 320 |
-| `lh:aplus` | lhAplus_ (ListingHealth.gs:239) | R | SP A+ Content | listing | 321 |
+| `lh:aplusasin` | lhAplusAsins_ (ListingHealth.gs:221) | R | SP A+ Content | listing · **SHADOW** (7b) | 313 |
+| `lh:aplusdoc` | lmAplusDoc_ (ListingMatch.gs:1506) | R | SP A+ Content | listing · **SHADOW** (7b) | 315 |
+| `lh:bsr` | lhBsr_ (ListingHealth.gs:171) | R | SP catalog (sales ranks) | listing · **SHADOW** (7b) | 317 |
+| `notify:approval` | notifyApproval_ (Notifications.gs:37) | SEND | MAIL | listing · **SHADOW** (7b) | 320 |
+| `lh:aplus` | lhAplus_ (ListingHealth.gs:239) | R | SP A+ Content | listing · **retire** (not ported, C2) | 321 |
 | `asin` (the default) | fetchCatalog_, fetchOffers_, fetchFees_ (Lookups.gs:26, 51, 72) | R | SP catalog, pricing, fees | research | 323–342 |
 | `POST lads:put` | liveAdsPut_ (SalesLive.gs:541) | W | SHEET `monthAds`, `adsDay` | sales | 392 |
 | `POST lads:drop` | liveAdsDrop_ (SalesLive.gs:576) | W | SHEET `monthAds`, `adsDay` | sales | 393 |
@@ -140,6 +141,7 @@ Script. Batch 7a (7 Dec): the 11 Listing Fix / Images / Feed reads.
 
 Routes nothing in the frontend calls (from ownership.md): `ping`, `cacheState`, `ba:check`, `agNow:ask`, `agNow:get`,
 `adState:build`, `listing:audit`, `listing:keywords`, `lh:aplus`. Confirm, then **retire** them instead of porting.
+`lh:aplus`: decided in Step C2 (7 Dec 2026) — **retire**, not ported.
 
 ### 1b. ERP routes in the same Code.gs (22) — not ported
 
@@ -384,7 +386,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | 4 | Inventory reads | `age:create`, `age:poll` | S | Vishesh |
 | 5 | Sales reads | `daily:recent`, `live:yoy`, `live:range`, `live:hist`, `live:months`, `ba:check`, `ba:create`, `ba:poll`, `sales:cat`, `sales:chunk` (10) | M | Vansh |
 | 6 | Ads reads | `ads:profiles`, `ads:ppcCreate/Range/Status/Fetch`, `daily:sales`, `imgs`, `parents`, `weekly:sales`, `weekly:keys`, `traffic:create/status/fetch`, `agNow:ask/get`, `adState:build` (16) | L | Vishesh |
-| 7 | Listing reads (**7a SHADOW 7 Dec**: `lfix:get/schema/history/content/cat/comp`, `limg:get/history/page`, `lfeed:status/log`) | `limg:get/history/page`, `lfix:get/schema/history/content/cat/comp`, `lfeed:status/log`, `listing:audit/keywords/review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`, `lh:create/poll/content/aplusasin/aplusdoc/bsr/aplus`, `notify:approval` (32) | XL | Vansh |
+| 7 | Listing reads (**7a SHADOW 7 Dec**: `lfix:get/schema/history/content/cat/comp`, `limg:get/history/page`, `lfeed:status/log`; **7b SHADOW 7 Dec**: `lh:create/poll/content/aplusasin/aplusdoc/bsr`, `notify:approval`; `lh:aplus` **retire**) | `limg:get/history/page`, `lfix:get/schema/history/content/cat/comp`, `lfeed:status/log`, `listing:audit/keywords/review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`, `lh:create/poll/content/aplusasin/aplusdoc/bsr/aplus`, `notify:approval` (32) | XL | Vansh |
 | 8 | Ads writes (ours) | `POST ai:plan` (Claude spend, `ai_calls`) | S | Vishesh |
 | 9 | Sales writes (ours) | `POST lads:put`, `POST lads:drop`, `POST ai:sales_insight` | S | Vansh |
 | 10 | Listing writes (Amazon) | `POST limg:patch`, `POST lfix:patch`, `POST lcreate:put`, `POST lfeed:send`, `POST limg:upload` — behind `AMAZON_WRITES`, tested with test data, never with parity | M | Vansh |

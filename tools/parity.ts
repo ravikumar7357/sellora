@@ -7,7 +7,7 @@
  *                                                          backend/test/golden/<route>.json
  *   node tools/parity.ts lh:poll --record --only-apps-script   record without asking the new backend (before it is built)
  *   node tools/parity.ts --examples lfix:get              the route's example requests (EXAMPLES below), one after another
- *   node tools/parity.ts --examples batch-7a              every example of a batch
+ *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b)
  *
  * The route is named as backend/src/core/router/route-key.ts names it: "x:v" → ?x=v, "x" → ?x=1, "x=v" → ?x=v.
  * Extra name=value words are added to the question.
@@ -19,10 +19,13 @@
  *   PARITY_<NAME>     what the examples' {NAME} placeholders stand for (real SKUs / ASINs are never written in git):
  *                     PARITY_SP_SKU, PARITY_CPC_SKU, PARITY_SP_ASIN, PARITY_CPC_ASIN, PARITY_PT (a product type both
  *                     brands sell, e.g. PILLOW), PARITY_COMP_ASINS (1–5 other sellers' ASINs, comma-separated),
- *                     PARITY_SP_FEED_ID, PARITY_CPC_FEED_ID (a feed each brand sent before)
+ *                     PARITY_SP_FEED_ID, PARITY_CPC_FEED_ID (a feed each brand sent before),
+ *                     PARITY_SP_REPORT_ID, PARITY_CPC_REPORT_ID (a listings report each brand asked for: lh:create's
+ *                     reportId, once it is DONE), PARITY_SP_APLUS_DOC, PARITY_CPC_APLUS_DOC (an A+ document key each)
  *
  * GET only. Anything that CHANGES something (POST: listing patches, sends, mail, MCF) is never sent from here — it is
- * checked with test data instead. Exit 0 = same answer, 1 = differences, 2 = not set up. */
+ * checked with test data instead. notify:approval's examples have no valid address, so neither side sends mail.
+ * lh:create asks Amazon for a report (a read): each run makes one new report on each side. Exit 0 = same answer, 1 = differences, 2 = not set up. */
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -36,6 +39,12 @@ const IGNORE: Record<string, string[]> = {
   'cache=*': ['at', 'updatedAt', 'built', 'stamp'],
   // lfixSchema_ adds _required only when something was NOT in its 6-hour cache: the two backends' caches differ
   'lfix:schema': ['_required'],
+  // each side asks Amazon for its own report: the ids differ
+  'lh:create': ['reportId'],
+  // the moment the document was read
+  'lh:aplusdoc': ['readAt'],
+  // MailApp.getRemainingDailyQuota(): SMTP has no such number, the new backend answers null
+  'notify:approval': ['quotaLeft'],
 };
 
 /** Two example requests per ported route (batch 7a first). {NAME} = the setting PARITY_NAME. */
@@ -51,9 +60,19 @@ export const EXAMPLES: Record<string, string[][]> = {
   'lfeed:log': [['brand=SP'], ['brand=CPC']],
   'limg:history': [[], ['sku={SP_SKU}']],
   'limg:page': [['brand=SP', 'pages=1'], ['brand=CPC', 'count=1', 'after=2025-01-01T00:00:00Z', 'before=2025-07-01T00:00:00Z']],
+  // batch 7b
+  'lh:create': [['brand=SP'], ['brand=CPC']],
+  'lh:poll': [['brand=SP', 'id={SP_REPORT_ID}'], ['brand=CPC', 'id={CPC_REPORT_ID}']],
+  'lh:content': [['brand=SP', 'asins={SP_ASIN}'], ['brand=CPC', 'asins={CPC_ASIN},{SP_ASIN}']],
+  'lh:aplusasin': [['brand=SP', 'asins={SP_ASIN}'], ['brand=CPC', 'asins={CPC_ASIN},{SP_ASIN}']],
+  'lh:aplusdoc': [['brand=SP', 'doc={SP_APLUS_DOC}'], ['brand=CPC', 'doc={CPC_APLUS_DOC}', 'asins=1']],
+  'lh:bsr': [['brand=SP', 'asins={SP_ASIN}'], ['brand=CPC', 'asins={CPC_ASIN},{SP_ASIN}']],
+  // no valid address in either: nothing is sent by Apps Script or by the new backend
+  'notify:approval': [['to=nobody'], ['brand=CPC', 'to=a@b, c d@e.f', 'subj=parity']],
 };
 export const BATCHES: Record<string, string[]> = {
   'batch-7a': ['lfix:get', 'lfix:schema', 'lfix:history', 'lfix:content', 'lfix:cat', 'lfix:comp', 'limg:get', 'limg:history', 'limg:page', 'lfeed:status', 'lfeed:log'],
+  'batch-7b': ['lh:create', 'lh:poll', 'lh:content', 'lh:aplusasin', 'lh:aplusdoc', 'lh:bsr', 'notify:approval'],
 };
 
 /** The example's words with {NAME} filled from PARITY_NAME; the names that are not set, when any. */

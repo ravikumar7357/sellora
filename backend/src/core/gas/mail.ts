@@ -1,7 +1,7 @@
 /* Apps Script's MailApp, in Node — BEHIND THE SWITCH MAIL_OUT.
  *
- *   MAIL_OUT ≠ 1 (local, test, and live until it is turned on): nothing is sent. The mail is written to the log (subject and
- *                how many people; never the addresses or the text) and the call returns normally, so the code around it
+ *   MAIL_OUT ≠ 1 (local, test, and live until it is turned on): nothing is sent. The log says "mail not sent (MAIL_OUT=0)"
+ *                with how many people only (never the addresses, the subject or the text) and the call returns normally, so the code around it
  *                carries on exactly as if it had been sent.
  *   MAIL_OUT = 1: sent by SMTP (settings SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM).
  *
@@ -47,7 +47,7 @@ export class MailApp {
     if (!n) throw new Error('Invalid email: ' + String(msg.to ?? ''));
     if (this.cfg.MAIL_OUT !== '1') {
       this.sentCount.logged++;
-      this.log.info({ subject: msg.subject, recipients: n }, 'mail NOT sent: MAIL_OUT is not 1 (logged only)');
+      this.log.info({ recipients: n }, 'mail not sent (MAIL_OUT=0)');
       return;
     }
     const missing = (['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM'] as const).filter(k => !this.cfg[k]);
