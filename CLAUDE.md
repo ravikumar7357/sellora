@@ -2,27 +2,24 @@
 
 This repo is the NEW Sellora: today's page (a copy of ridhi-apps/Pricing-App) + a NEW backend in Node.js (TypeScript),
 data in Sellora's own Supabase, hosted on DigitalOcean. Old Sellora (ridhi-apps + Apps Script) keeps running unchanged
-until the team switches. Two people convert the old Apps Script backend in parallel, on two PCs:
-**Vansh** and **Vishesh**. Explain things to them in simple English; they often ask "what does this do?".
+until the team switches. Two people work on it: **Vansh** writes all the backend code, **Vishesh** owns Supabase.
+Explain things to them in simple English; they often ask "what does this do?".
 
 Read first: `README.md`, `docs/port-map.md` (every route, timer, data store and the 15 batches), `docs/ownership.md`,
 `docs/runbook.md`, `docs/live-updates.md`, and `docs/providers.md` once it exists.
 
-## Who does what (the 50/50 split of the work left on 7 Dec 2026)
-| Vansh | Vishesh |
+## Who does what (from 7 Dec 2026)
+| Vansh: ALL the backend code | Vishesh: Supabase |
 |---|---|
-| `core/` (the shared foundation; Vishesh asks Vansh before changing it) | **Batch 0** server: droplet, Caddy, `infra/server/` (setup script, `deploy.sh`), turning on automatic test deploys |
-| Providers (database + sign-in chosen by settings, `docs/providers.md`) | **Batch 2** orders + catalog data (`orders`, `catalog` tables + a `bookOpen_`-shaped reader) |
-| Batch 7c listing reads (the rest) | **Batch 4** inventory reads (`age:create`, `age:poll`) |
-| Batch 3 research reads | **Batch 6** ads reads (16 routes) |
-| Batch 5 sales reads | **Batch 8** ads writes (`POST ai:plan`) |
-| Batch 9 sales writes, Batch 10 listing writes | **Batch 13** ads timers (`nightlyTick`, `v2Tick`, `matchTick`, `entTick`, `decStart`/`decTick`) |
-| Batch 11 sales timers, Batch 12 listing timers | **Batch 14** reimbursement |
-| After the freeze: the page connection + Supabase sign-in | The one-time data copy at the end, the live server, go-live |
+| Every batch 0–14: `core/`, every module (`backend/src/modules/*`), the timers, `infra/`, `.github/workflows/` | Reviews each migration, then runs it in the Supabase SQL editor |
+| Writes the migrations (`supabase/migrations/`, through his Claude) | Keeps the tables, the project's settings and the backups |
+| The server + deploy to DigitalOcean (droplet, Caddy, `infra/server/`, automatic test deploys) | |
+| The one-time data copy, the page connection + Supabase sign-in (after the freeze), go-live | |
 
-Folders: Vansh works in `backend/src/modules/listing|sales|research` and `core/`; Vishesh in
-`backend/src/modules/ads|inventory|reimbursement`, `infra/`, `supabase/` (data), `.github/workflows/deploy-*`.
-Before starting a batch, check `git log` and `docs/ownership.md`: never redo a route someone else marked SHADOW.
+**Order of the work left:** 7c → 2 → 3 → 5 → 4 → 6 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → server + deploy (batch 0) →
+data copy → page connection. Done: the foundation (Step B), 7a, 7b, live updates, providers.
+
+Before starting a batch, check `git log` and `docs/ownership.md`: never redo a route already marked SHADOW.
 
 ## Rules for every task
 1. **Git:** `git pull` before starting. At the end: run every check, then `git pull --rebase`, then `git push origin main`.
@@ -45,8 +42,9 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
    missing parameter, both brands (Ridhi and CPC); reports also "in progress" and FATAL.
 8. **Parity, ready for the end:** add each route to `tools/parity.ts` with 2 example requests (values from `PARITY_*`
    names in the droplet's environment; parity itself runs on the droplet). Mark ported routes **SHADOW** in `docs/ownership.md` and `docs/port-map.md`.
-9. **Migrations:** `git pull` first and take the next free number. Service_role only, RLS on, safe to run twice.
-   Never run SQL on Supabase yourself: tell the person to run it in the SQL editor.
+9. **Migrations:** Vansh's Claude writes them; Vishesh reviews and runs them in the Supabase SQL editor. `git pull`
+   first and take the next free number. Service_role only, RLS on, safe to run twice. Never run SQL on Supabase
+   yourself: name the file in the report for Vishesh to run.
 10. **No new npm packages** unless truly needed (the office network may block npm): list them instead.
 11. **No hidden background servers.** A server you start for a check runs in the foreground and is stopped after.
 12. **Timers move in one go** at switch time (off in Apps Script, on here, the same day), never both at once.
