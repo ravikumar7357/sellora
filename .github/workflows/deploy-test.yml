@@ -6,7 +6,7 @@
 #   SELLORA_DEPLOY_HOST          the test droplet's address
 #   SELLORA_DEPLOY_SSH_KEY       a private key whose public half, on the droplet, may run ONLY the deploy script
 #   SELLORA_DEPLOY_KNOWN_HOSTS   the droplet's host key line (ssh-keyscan), so the connection cannot be redirected
-# The app's own settings (API_KEY, SUPABASE_SERVICE_KEY, …) live on the droplet in /opt/.env, never in GitHub.
+# The app's own settings (API_KEY, SUPABASE_SERVICE_KEY, …) live on the droplet in /opt/sellora/.env, never in GitHub.
 name: Sellora — deploy TEST
 
 on:

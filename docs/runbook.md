@@ -28,7 +28,7 @@ Settings: copy `.env.example` to `.env`. Both ways read it. Leave a value empty 
 
 ## Secrets — names only (values never in git, chat or logs)
 
-**On the server**, in `/opt/.env`, readable by the deploy user only. The names are in `.env.example`:
+**On the server**, in `/opt/sellora/.env`, readable by the deploy user only. The names are in `.env.example`:
 `API_KEY`, `WRITE_KEY`, `FIREBASE_WEB_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, and later `SP_CLIENT_ID`,
 `SP_CLIENT_SECRET`, `SP_REFRESH_TOKEN`, `CPC_CLIENT_ID`, `CPC_CLIENT_SECRET`, `CPC_REFRESH_TOKEN`, `SP_ADS_CLIENT_ID`,
 `SP_ADS_CLIENT_SECRET`, `SP_ADS_REFRESH_TOKEN`, `CPC_ADS_CLIENT_ID`, `CPC_ADS_CLIENT_SECRET`, `CPC_ADS_REFRESH_TOKEN`.
