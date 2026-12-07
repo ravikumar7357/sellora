@@ -120,7 +120,7 @@ function main() {
   try {
     const git = a => cp.execFileSync('git', a, { cwd: RIDHI, encoding: 'utf8' }).trim();
     from = `ridhi-apps ${git(['rev-parse', '--abbrev-ref', 'HEAD'])} ${git(['log', '-1', '--format=%h %cs %s'])}\ncommit ${git(['rev-parse', 'HEAD'])}`;
-  } catch (e) { from = 'ridhi-apps (git not readable)'; }
+  } catch { from = 'ridhi-apps (git not readable)'; }
   /* line 2 "commit <sha>": CI checks out exactly this ridhi-apps commit for the copied tests */
   if (total || !fs.existsSync(RECORD)) fs.writeFileSync(RECORD, `Copied from ${from}\n`);
   console.log('copied from: ' + from);
