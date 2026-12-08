@@ -32,6 +32,9 @@ export interface TimerDeps extends AdsDeps {
   alert: (job: string, msg: string) => Promise<void>;
   /** The leases (sellora.job_cursor), for the by-hand reset that waits for a running tick. */
   leases: Services['leases'];
+  /** v2 only (13b): where the MAIN nightly's state comes from. Not set = Sellora's NIGHTLY_STATE (through the naming); a
+   *  side run sets it to Apps Script's ?cacheState, because the main pass is still Apps Script's. */
+  mainNightly?: () => Promise<J>;
 }
 
 export function timerDeps(s: Services, nm: Naming, o: { log?: TimerLog; now?: () => number } = {}): TimerDeps {

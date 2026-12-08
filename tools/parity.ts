@@ -75,7 +75,8 @@
  *   A by-hand run (`npm run adsjobs --prefix backend -- nightly --until-done`, on the droplet, AFTER Apps Script's own pass
  *   that day) writes side_<name>; the real <name> stays the mirror's. Both copies must be from the SAME DAY (their `at`),
  *   else nothing is compared (exit 2): yesterday's Apps Script cache against today's side copy differs on purpose.
- *   `at` and `stAt` (when each was built) are ignored; so are the cache=* fields above.
+ *   `at`, `stAt` (when each was built) and `against` (v2's check: when the weekly it checked against was built) are ignored;
+ *   so are the cache=* fields above. Groups: batch-13a (the nightly), batch-13b (v2).
  * batch 14 (Vishesh): NOTHING TO COMPARE. cache=reimbPaid, cache=reimbLedger and cache=reimbInbound are NEW: Apps Script has no
  * writer (it answers "nothing cached" for them), so they are in no batch group here; they are checked with stand-ins
  * (backend/test/reimb-14-*.test.ts) and by `npm run reimb` on the droplet (docs/runbook.md).
@@ -265,9 +266,11 @@ export const BATCHES: Record<string, string[]> = {
  *  side_<name>). The nightly's `daily` is not here: its daily and shop steps are Vansh's batch 11. */
 export const SIDE_BATCHES: Record<string, string[]> = {
   'batch-13a': ['weekly', 'dailyAsin', 'ads', 'adsAsin', 'adsAsinDay', 'srchTerm', 'targeting', 'adGroup', 'placement', 'sessions'],
+  'batch-13b': ['v2_weekly', 'v2_dailyAsin', 'v2_adsAsin', 'v2_adsAsinDay'],
 };
-/** When each copy was built: never the same on the two sides. */
-export const SIDE_IGNORE = [...new Set([...IGNORE['cache=*']!, 'at', 'stAt'])];
+/** When each copy was built: never the same on the two sides. `against` (13b: v2's check) is the time of the weekly copy
+ *  it compared with. */
+export const SIDE_IGNORE = [...new Set([...IGNORE['cache=*']!, 'at', 'stAt', 'against'])];
 
 /** The day a ?cache= answer was built: data.at's 'yyyy-MM-dd' (the timers write 'yyyy-MM-dd HH:mm'); null = none. */
 export function cacheDay(body: unknown): string | null {

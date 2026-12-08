@@ -131,11 +131,12 @@ test('status and state:copy (switch day): live or waiting with the names missing
   const { amazon, t, run } = await setup();
   let r = await run(['status']);
   assert.equal(r.code, 0);
-  same(r.out, [
+  same(r.out.slice(0, 3), [
     'nightly: WAITING (side runs by hand only) · not in MIRROR_SKIP: ' + ALL.join(', ') + ' · steps daily, shop are not in Sellora yet (batch 11): turning off Apps Script\'s nightly would stop them',
     '  real NIGHTLY_STATE: day — · phase idle · queued 0 ad report(s)',
     '  side side_NIGHTLY_STATE: day — · phase idle · queued 0 ad report(s)',
   ]);
+  assert.match(r.out[3]!, /^v2: WAITING /);                                       // batch 13b (ads-13b-v2.test.ts)
   r = await run(['state:copy', 'NIGHTLY_STATE', '--from-apps-script']);
   assert.equal(r.code, 0);
   assert.match(r.out[0]!, /^Saved NIGHTLY_STATE \(\d+ characters\): day 2026-12-08 · phase done · queued 0 ad report\(s\) · finished 2026-12-08 05:20$/);
@@ -147,9 +148,9 @@ test('status and state:copy (switch day): live or waiting with the names missing
   r = await run(['state:copy', 'NIGHTLY_STATE'], { stdin: '[1]' });
   same([r.code, r.out], [2, ['That is not a JSON object; nothing saved.']]);
   r = await run(['state:copy', 'MATCH_STATE']);
-  same([r.code, r.out], [2, ['Which stored value? NIGHTLY_STATE']]);
+  same([r.code, r.out], [2, ['Which stored value? NIGHTLY_STATE, V2N_STATE']]);
   r = await run(['nothing']);
-  same([r.code, r.out], [2, ['Which one? status · state:copy <NAME> · nightly']]);
+  same([r.code, r.out], [2, ['Which one? status · state:copy <NAME> · nightly · v2']]);
   assert.equal(amazon.calls.filter(c => c.api !== 'apps').length, 0);
 
   // once LIVE (every name in MIRROR_SKIP and batch 11's steps in), its own ticks write NIGHTLY_STATE: copying is refused
@@ -197,7 +198,7 @@ test('by hand: --reset (waits for a running tick, at most 8 minutes), --redo-ads
 
 test('settings missing: the timer is left out with the names; by hand it refuses with them', async () => {
   const { t, run } = await setup({ env: { CPC_ADS_REFRESH_TOKEN: '', SP_ADS_PROFILE_ID: '' } });
-  same(adsJobs(t.services), [{ skipped: 'nightly', missing: ['CPC_ADS_REFRESH_TOKEN'] }]);
+  same(adsJobs(t.services), ['nightly', 'v2'].map(skipped => ({ skipped, missing: ['CPC_ADS_REFRESH_TOKEN'] })));
   same(moduleJobs(t.services).left.filter(l => l.job === 'nightly'), [{ job: 'nightly', missing: ['CPC_ADS_REFRESH_TOKEN'] }]);
   const r = await run(['nightly']);
   same([r.code, r.out], [2, ['nightly cannot run: not set: CPC_ADS_REFRESH_TOKEN (they live in the droplet\'s environment).']]);

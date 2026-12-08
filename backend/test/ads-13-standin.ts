@@ -62,7 +62,9 @@ export function defaultAdsRows(a: AdsAsk): J[] {
   const camp = { campaignId: b + '-C1', campaignName: b + ' camp 1' };
   const g1 = { ...camp, adGroupId: b + '-G1', adGroupName: b + ' group 1' }, g2 = { ...camp, adGroupId: b + '-G2', adGroupName: b + ' group 2' };
   if (a.type === 'spAdvertisedProduct' && a.timeUnit === 'DAILY') {
-    return [a.start, a.end].map(date => ({ date, advertisedAsin: asin(b), impressions: 100 * n, clicks: 10 * n, cost: 5.25 * n, purchases30d: n, sales30d: 20 * n }));
+    // v2 (13b) asks for one more column, ad units, LAST
+    const units = a.columns.includes('unitsSoldClicks30d') ? { unitsSoldClicks30d: 3 * n } : {};
+    return [a.start, a.end].map(date => ({ date, advertisedAsin: asin(b), impressions: 100 * n, clicks: 10 * n, cost: 5.25 * n, purchases30d: n, sales30d: 20 * n, ...units }));
   }
   if (a.type === 'spAdvertisedProduct') {
     return [

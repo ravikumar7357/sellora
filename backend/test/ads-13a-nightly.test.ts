@@ -124,9 +124,9 @@ test('nightly: a fresh pass starts at the first tick on a new day at or after 05
 
 test('nightly: daily, shop and shopSku have no code here — skipped to weekly (logged), so it waits; Vansh\'s two phases slot in by name', async () => {
   same(nightlyWaiting(), ['steps daily, shop are not in Sellora yet (batch 11): turning off Apps Script\'s nightly would stop them']);
-  same(NIGHTLY_TIMER.waiting(), nightlyWaiting());
+  same(NIGHTLY_TIMER.waiting([]), nightlyWaiting());
   const all = [...NIGHTLY_TIMER.writes];
-  assert.equal(liveCheck(all, all, NIGHTLY_TIMER.waiting()).live, false, 'never live while a step is missing, even with every name skipped');
+  assert.equal(liveCheck(all, all, NIGHTLY_TIMER.waiting(all)).live, false, 'never live while a step is missing, even with every name skipped');
 
   const amazon = new Amazon13();
   const t = timers13(amazon, { orders: await orders() });

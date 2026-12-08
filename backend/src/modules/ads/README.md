@@ -79,13 +79,14 @@ to Claude. What it writes is Sellora's own:
 
 ## The timers (batch 13)
 
-Apps Script runs five timers for the ads screens. They come here in four parts: **13a the nightly** (built), 13b `v2Tick`,
+Apps Script runs five timers for the ads screens. They come here in four parts: **13a the nightly** (built), **13b `v2Tick`** (built),
 13c `matchTick`, 13d `entTick` + `decStart` / `decTick`. Code: `timers/`; by hand: `npm run adsjobs` (docs/runbook.md
 "Ads timers").
 
 | Timer | When | What it reads | What it writes | Status |
 |---|---|---|---|---|
 | `nightly` (Nightly.gs `nightlyTick`) | every 10 minutes; a fresh pass at the first tick of a new day at or after 05:00 India time (or after `--reset`) | the orders (Sellora's copy of the ERP's); per brand 3 × 31-day PPC reports and one 30-day search-term, targeting, ad-group and placement report; the Sponsored Products lists (product ads, ad groups, campaigns); SP Sales & Traffic per week | caches `weekly`, `dailyAsin`, `ads`, `adsAsin`, `adsAsinDay`, `srchTerm`, `targeting`, `adGroup`, `placement`, `sessions`; state `NIGHTLY_STATE`; scratch job `nightly` | SHADOW (its steps weekly, adsAsk, adsGet, sess) |
+| `v2` (V2Nightly.gs `v2Tick`) | every 10 minutes; a round a day at the first tick at or after 05:00 once the MAIN nightly has started today's pass (or after `--reset`); never while the main nightly is in daily, shop, shopSku, weekly, adsAsk or adsGet | the orders again, now with an orders count; the main `weekly` cache (its check); per brand 3 × 31-day PPC reports WITH ad units (`ppcwu-…`) | caches `v2_weekly`, `v2_dailyAsin`, `v2_adsAsin`, `v2_adsAsinDay`; state `V2N_STATE`; scratch job `v2` | SHADOW |
 
 **The same ticks as Apps Script.** A tick works at most 4.5 minutes, saves where it got to after every step and stops; the
 next tick carries on. Kept on purpose (not one long run that resumes): the state after every step is exactly Apps
@@ -106,6 +107,11 @@ a SIDE RUN: `side_<name>` copies, state `side_NIGHTLY_STATE`, scratch `side_nigh
 Script's own pass is done that day, one side run at a time. `tools/parity.ts --side batch-13a` compares each side copy with
 Apps Script's real one of the same day.
 
+**v2 (13b) follows the main nightly.** It reads where the main pass is (live: Sellora's `NIGHTLY_STATE`; in a side run:
+Apps Script's `?cacheState`, because the main pass of that day ran there) and checks its orders against the main
+`weekly`. So it goes live only together with the nightly (`status` shows it WAITING until then); its side run starts only
+after Apps Script's own v2 round wrote `v2_adsAsin` today. `tools/parity.ts --side batch-13b` compares its four caches.
+
 ## What these routes read, and the read-only list
 
 Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/amazon/writes.ts`), tested by name:
@@ -121,6 +127,7 @@ Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/a
 | Ads `POST /reporting/reports`, types `spAdvertisedProduct` (DAILY; and by ad group), `spSearchTerm`, `spTargeting`, `spCampaigns` | the nightly's adsAsk step (13a) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
 | Ads `POST /sp/productAds/list`, `/sp/adGroups/list`, `/sp/campaigns/list` (a POST that only lists) | the nightly's ad on/off letters (13a) | `ADS_KNOWN_READS` (`listSponsoredProducts…`) |
 | SP `createReport` `GET_SALES_AND_TRAFFIC_REPORT`, `getReport`, `getReportDocument` | the nightly's sessions step (13a) | `SP_REPORT_TYPES_READ`, `SP_KNOWN_READS` |
+| Ads `POST /reporting/reports` type `spAdvertisedProduct` (DAILY, with `unitsSoldClicks30d`), `GET /reporting/reports/{id}` | v2's adsAsk / adsGet (13b) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
 
 The report download links (Ads and SP) are Amazon's own storage, fetched plain with none of our headers, as Apps Script does.
 
@@ -209,3 +216,19 @@ The report download links (Ads and SP) are Amazon's own storage, fetched plain w
 29. **Not ported** (editor-only): `installNightly`, `removeNightly` (both: `MIRROR_SKIP`, docs/runbook.md), `nightlyStatus`
     (→ `adsjobs status`), `nightlyRunNow` (→ `--reset`), `adsRedo` (→ `--redo-ads`), `sessionsRecollect` (→
     `--recollect-sessions N`), `accCheck`, `cacheTrimAll`.
+30. **v2 waits for the main nightly, even mid-round.** Any tick while the main pass is in a heavy step does nothing, also
+    in the middle of v2's own round. A new round also waits until the main pass has started today (at 05:00 its state
+    still says yesterday). A side run that cannot reach Apps Script's `?cacheState` waits the same way (new, side only).
+31. **v2 orders: a failed read skips to the ads** (no new `v2_weekly` / `v2_dailyAsin` that day; yesterday's stay).
+32. **v2 orders are NOT published when more than three finished weeks differ** from the main `weekly` (units, or sales by
+    more than 1). With up to three they ARE published, the differences in `check.bad`. Only weeks that ended more than 8 days
+    before the main cache was written are compared; a main `weekly` with no date compares nothing (`checked: 0`).
+33. **An order counts once per ASIN**: a change of order id for that ASIN is a new order; a line with a blank id adds units
+    and sales but no order. Across a 12,000-row edge it looks back at most 50 rows for the order in progress.
+34. **v2 ads: a refused ask is asked again** on the next ticks (3 tries, then MISSING); a FAILED or CANCELLED report is
+    asked once more as `ppcwur-…` (still failing: MISSING); after 6 hours whatever is still pending is MISSING. The caches
+    are published with `missing` (the page shows "—" there). Slices collected but an empty merge → "ads NOT published".
+35. **v2 never mails** (Apps Script's v2 did not). Its errors are in `V2N_STATE.lastError` and the `v2` rows of
+    `sellora.job_runs`.
+36. **Not ported** (editor-only): `v2RunNow` (→ `v2 --reset`), `v2Status` (→ `adsjobs status`), `v2CleanOldTabs` (no tabs
+    here), `installV2Nightly` / `removeV2Nightly` (→ `MIRROR_SKIP`), the "old V2Merge.gs" guard (one version here).

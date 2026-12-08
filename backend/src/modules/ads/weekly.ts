@@ -34,10 +34,11 @@ export function weeklyKeys_(d: AdsDeps, weeks: unknown): string[] {
   return out;
 }
 
-const atPt = (d: AdsDeps) => formatDate(new Date(d.now()), ORDERS_PT, 'yyyy-MM-dd HH:mm') + ' PT';
+export const atPt = (d: AdsDeps) => formatDate(new Date(d.now()), ORDERS_PT, 'yyyy-MM-dd HH:mm') + ' PT';
 
 /** Open book #ix and find its Orders tab, as both readers do. { err } = the answer to send back. */
-async function ordersTab(d: AdsDeps, ix: number): Promise<{ sh: Sheet | null } | { err: J }> {
+/** The Orders sheet of book `ix` (FriBooks.gs bookOpen_), or the error answer. Also V2Orders.gs's (timers/v2.ts). */
+export async function ordersTab(d: AdsDeps, ix: number): Promise<{ sh: Sheet | null } | { err: J }> {
   const id = IDS[ix];
   if (!id) return { err: { ok: false, error: 'No orders workbook #' + ix + '.' } };
   let ss: Book;

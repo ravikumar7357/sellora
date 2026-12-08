@@ -269,10 +269,10 @@ One SKU goes through `lfeed:send`'s ≤ 20-row way only; the > 20-row way (one J
 | SkuPictures.gs | ?imgsku= pictures for a SKU | Pricing-API/SkuPictures.gs | ERP | Orders/packing | ERP (not Sellora) | AS | caller: Replenish-App/src/app/orders/custom-order-skus.js |
 | SpApi.gs | SP-API plumbing: props, marketplace, token, retry | Pricing-API/SpApi.gs | shared core (gateway) | core | Vansh | AS | |
 | SupaJob.gs | Write to ERP data (Supabase) first, Firebase backup | Pricing-API/SupaJob.gs | shared (Supabase) | platform | Vishesh | AS | serves ReplSnap/ShopifyCache/CreatorOrders (ERP); off unless SB_JOB_ON |
-| V2Ads.gs | ORDERS_V2: ad report with units column | Pricing-API/V2Ads.gs | Sellora | ads (PPC new) | Vishesh | AS | |
-| V2Merge.gs | ORDERS_V2: merges keeping extra positions | Pricing-API/V2Merge.gs | Sellora | ads (PPC new) | Vishesh | AS | |
-| V2Nightly.gs | Second nightly worker: v2_* caches | Pricing-API/V2Nightly.gs | Sellora | ads (PPC new) | Vishesh | AS | v2Tick 10 min; scratch V2N_SCRATCH_ID |
-| V2Orders.gs | ORDERS_V2: orders per ASIN chunk reader | Pricing-API/V2Orders.gs | Sellora | ads (PPC new) | Vishesh | AS | |
+| V2Ads.gs | ORDERS_V2: ad report with units column | Pricing-API/V2Ads.gs | Sellora | ads (PPC new) | Vishesh | SHADOW | batch 13b (8 Dec): `backend/src/modules/ads/timers/v2.ts` (`ppcCreateRangeV2_`, `ppcFetchV2_`) |
+| V2Merge.gs | ORDERS_V2: merges keeping extra positions | Pricing-API/V2Merge.gs | Sellora | ads (PPC new) | Vishesh | SHADOW | batch 13b (8 Dec): `backend/src/modules/ads/timers/v2.ts` (the merges over already-read slices) |
+| V2Nightly.gs | Second nightly worker: v2_* caches | Pricing-API/V2Nightly.gs | Sellora | ads (PPC new) | Vishesh | SHADOW | v2Tick 10 min; scratch V2N_SCRATCH_ID; batch 13b (8 Dec): `backend/src/modules/ads/timers/v2.ts`: scratch in `sellora.job_scratch` (job `v2`), V2N_RUNNING = the lease `job:v2`; v2RunNow / v2Status = `npm run adsjobs -- v2 --reset`, `status`; v2CleanOldTabs not ported (no tabs here) |
+| V2Orders.gs | ORDERS_V2: orders per ASIN chunk reader | Pricing-API/V2Orders.gs | Sellora | ads (PPC new) | Vishesh | SHADOW | batch 13b (8 Dec): `backend/src/modules/ads/timers/v2.ts` (`weeklySalesChunkV2_`, `ordersSeedV2_`) |
 | V2Test.gs | Editor checks for ORDERS_V2 (test_* caches) | Pricing-API/V2Test.gs | Sellora (editor-only) | ads | Vishesh | AS | |
 | WeeklyPpc.gs | Weekly PPC & Organic: orders chunks, traffic reports | Pricing-API/WeeklyPpc.gs | Sellora | ads (+ sales) | Vishesh (weeklySalesChunk_, traffic*) + Vansh (dailySalesChunk_ :150, dailyRecent_ :227) | AS | dailyRecent_ serves ?daily=recent for sales-dashboard/account-trends; batch 6 (8 Dec): weeklyKeys_, weeklySalesChunk_, dailySalesChunk_ (the `daily:sales` route is ads') and traffic* SHADOW in `backend/src/modules/ads/weekly.ts`; dailyRecent_ stays with Vansh (batch 5) |
 | WideTest.gs | Hand-run test of four 30-day ad reports | Pricing-API/WideTest.gs | Sellora (editor-only) | ads | Vishesh | AS | |
@@ -468,7 +468,7 @@ localStorage unless the Kind column says otherwise.
 | Item | What it is (≤12 words) | Where | Schedule | Owner | Status | Notes |
 |---|---|---|---|---|---|---|
 | nightlyTick | Nightly pipeline worker | Pricing-API/Nightly.gs:279 (installNightly) | every 10 min; fresh pass after 5:00 script time | Vishesh | SHADOW (13a: weekly, adsAsk, adsGet, sess) | batch 13a (8 Dec): job `nightly` (`backend/src/modules/ads/timers`), every 10 min, only when LIVE; by hand `npm run adsjobs` (side runs, `side_` names); not live until batch 11 adds daily + shop AND the ERP builds shopSku itself (docs/runbook.md "Ads timers") |
-| v2Tick | Second nightly worker (v2_* caches) | Pricing-API/V2Nightly.gs:411 (installV2Nightly) | every 10 min | Vishesh | AS | |
+| v2Tick | Second nightly worker (v2_* caches) | Pricing-API/V2Nightly.gs:411 (installV2Nightly) | every 10 min | Vishesh | SHADOW (13b) | batch 13b (8 Dec): job `v2` (`backend/src/modules/ads/timers/v2.ts`), every 10 min, only when LIVE; a round a day after 05:00 once the main nightly has started today, never while it is in a heavy step; by hand `npm run adsjobs -- v2` (side runs, `side_` names, only after Apps Script's v2 round that day); goes live the same day as the nightly (docs/runbook.md "Ads timers") |
 | matchTick | AmazonMatch day totals | Pricing-API/AmazonMatch.gs:81 (matchSetup) | every 10 min | Vishesh | AS | owner unclear, as in table 3 |
 | entTick | Ads entities read | Pricing-API/AdsEntities.gs:146 (entSetup) | daily at 7 and 19 (ENT_HOURS) | Vishesh | AS | |
 | decStart | Starts the AdsDecide pass | Pricing-API/AdsDecide.gs:95 (decSetup) | daily at 15 (DEC_START_HOUR) | Vishesh | AS | |
@@ -537,8 +537,8 @@ Spreadsheets are named by their Script Property (no IDs): **CACHE_SHEET_ID** = m
 | monthAsin, monthWip | Month-by-product report plus work in progress | CACHE_SHEET_ID | SalesLive.gs:525-529 | none (served by ?live=months) | Vansh | AS | |
 | monthAds | Uploaded monthly ad reports | CACHE_SHEET_ID | SalesLive.gs:559,582 (liveAdsPut_/Drop_) | none (served by ?live=months) | Vansh | AS | written by the By-product upload (ported in batch 9, SHADOW: Apps Script stays the writer until `lads:*` switch with liveSnapshotJob; then MIRROR_SKIP=monthAds,adsDay) |
 | amzPage, amzWip | MSI data for live.html | CACHE_SHEET_ID | SalesLive.gs:762-763 (liveAmzTick_) | none (live.html via months) | Vansh | AS | |
-| v2_weekly, v2_dailyAsin | Orders per ASIN, second worker | CACHE_SHEET_ID | V2Nightly.gs:181-182 | ads/ppc-new.js:327,331 | Vishesh | AS | |
-| v2_adsAsin, v2_adsAsinDay | Ad units per ASIN, second worker | CACHE_SHEET_ID | V2Nightly.gs:315-316 | ads/ppc-new.js:336,342 | Vishesh | AS | |
+| v2_weekly, v2_dailyAsin | Orders per ASIN, second worker | CACHE_SHEET_ID | V2Nightly.gs:181-182 | ads/ppc-new.js:327,331 | Vishesh | SHADOW | batch 13b: also built here by `v2` as `side_v2_weekly`, `side_v2_dailyAsin` (by hand) until its switch day; `tools/parity.ts --side batch-13b` |
+| v2_adsAsin, v2_adsAsinDay | Ad units per ASIN, second worker | CACHE_SHEET_ID | V2Nightly.gs:315-316 | ads/ppc-new.js:336,342 | Vishesh | SHADOW | batch 13b: also built here by `v2` as `side_v2_adsAsin`, `side_v2_adsAsinDay` (by hand) until its switch day; `tools/parity.ts --side batch-13b` |
 | test_weekly, test_dailyAsin, test_adsAsinDay | Editor test copies | CACHE_SHEET_ID | V2Test.gs:75-76,214,330-331 | none | Vishesh | AS | ordersTestClean removes them |
 | _{name} scratch tabs | Nightly accumulators (`_daily`…`_sessions`) | CACHE_SHEET_ID | Nightly.gs:177 (accAppend_) | none | Vishesh | AS | |
 | stD14, stD60, tgtD14, tgtD60, plcD14, plcD60 | 14/60-day search-term/target/placement windows | (would be CACHE_SHEET_ID: not in ADS_TABS) | **no writer** | ads/search-terms.js:154,464; listing/kw-win.js:391 (stD60) | Vishesh | NEW | UI says "coming soon — needs the backend" |
@@ -555,7 +555,7 @@ Spreadsheets are named by their Script Property (no IDs): **CACHE_SHEET_ID** = m
 | lmAiStyle, lmAiStyleWork | Learned AI style guide plus work | LM_CACHE_ID | ListingAI.gs:831-897 | none (not routed by ?cache=) | Vansh | AS | backend-only |
 | lmScr_{b}_{kind}_{n}, lmApScr_{b} | ListingMatch scratch | LM_CACHE_ID | ListingMatch.gs:474-662, 1327,1387 | none | Vansh | AS | |
 
-Other spreadsheets the backend writes (not served by ?cache=): **LIVE_SHEET_ID** "Sellora Live vs Last Year (live.html data)". Its first sheet holds the snapshot and the `months` tab holds the month report (SalesLive.gs:395-420, :593). It is published as CSV for public/live.html, channels.html and Sellora-Backend's one-time backfill. Owner Vansh. **V2N_SCRATCH_ID** "v2 scratch" (V2Nightly.gs) belongs to Vishesh. **MCF_BOOK_ID** (McfTrack.gs) is ERP. The Orders and main workbooks (ORDERS_DATA_IDS, RIDHI_/CPC_SHEET_ID in Code.gs) are now answered by FriBooks.gs from fabricrush-inventory.
+Other spreadsheets the backend writes (not served by ?cache=): **LIVE_SHEET_ID** "Sellora Live vs Last Year (live.html data)". Its first sheet holds the snapshot and the `months` tab holds the month report (SalesLive.gs:395-420, :593). It is published as CSV for public/live.html, channels.html and Sellora-Backend's one-time backfill. Owner Vansh. **V2N_SCRATCH_ID** "v2 scratch" (V2Nightly.gs) belongs to Vishesh (here: rows in `sellora.job_scratch`, job `v2`, batch 13b; not copied). **MCF_BOOK_ID** (McfTrack.gs) is ERP. The Orders and main workbooks (ORDERS_DATA_IDS, RIDHI_/CPC_SHEET_ID in Code.gs) are now answered by FriBooks.gs from fabricrush-inventory.
 
 ## 11. Platform items
 

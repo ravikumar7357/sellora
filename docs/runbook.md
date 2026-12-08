@@ -63,10 +63,11 @@ A side run uses the SAME Amazon keys as the live Apps Script timers, so it must 
 limits and report quotas). The command enforces these rules; `--force` skips the first two, only when you are sure:
 
 1. **Only after Apps Script's own pass is done that day.** For the nightly: Apps Script's `?cacheState` shows today's
-   date and phase `done`. Otherwise the command refuses (it asks Apps Script, read-only).
+   date and phase `done`. For v2: Apps Script's `?cache=v2_adsAsin` was written today (its v2 round is over). Otherwise
+   the command refuses (it asks Apps Script, read-only).
 2. **One side run at a time, of any job:** a 15-minute slot (`side-run` in `job_cursor`), taken again before every tick.
-3. **It never writes a real name.** It writes `side_<name>` (`side_weekly` …), its state `side_NIGHTLY_STATE` and its
-   scratch `side_nightly`. The real names stay the mirror's. Where a cache adds onto what is already there (sessions),
+3. **It never writes a real name.** It writes `side_<name>` (`side_weekly`, `side_v2_weekly` …), its state
+   `side_NIGHTLY_STATE` / `side_V2N_STATE` and its scratch `side_nightly` / `side_v2`. The real names stay the mirror's. Where a cache adds onto what is already there (sessions),
    the side run starts from the mirror's real copy.
 
 | What | How, on the droplet |
@@ -77,11 +78,14 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | A fresh pass whatever the hour (`nightlyRunNow`) | `… adsjobs.js nightly --reset` (waits up to 8 minutes for a running tick) |
 | Ask for the ad reports again (`adsRedo`) | `… adsjobs.js nightly --redo-ads` |
 | Ask again for the last N weeks of sessions (`sessionsRecollect`) | `… adsjobs.js nightly --recollect-sessions 8` |
-| Compare with Apps Script | `node --env-file=/opt/sellora/.env tools/parity.ts --side batch-13a` (or `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days; `at` and `stAt` are ignored |
+| v2: one tick now · today's round, a tick every 10 minutes · a fresh round now (`v2RunNow`) | `… adsjobs.js v2` · `… adsjobs.js v2 --until-done` · `… adsjobs.js v2 --reset` (the same stop-and-carry-on rules as the nightly) |
+| Compare with Apps Script | `node --env-file=/opt/sellora/.env tools/parity.ts --side batch-13a` (v2: `--side batch-13b`; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days; `at`, `stAt` and `against` are ignored |
 
 The first side run copies `sessHave` (the weeks of sessions Apps Script already holds) from `?cacheState`, so it asks
 only for the weeks Apps Script would. The report names are Apps Script's own, so Amazon answers a repeat with the report
-it already has (425 "duplicate"): a side run after Apps Script's pass mostly reuses Apps Script's reports.
+it already has (425 "duplicate"): a side run after Apps Script's pass mostly reuses Apps Script's reports. v2's side
+run is the same (`ppcwu-` names); it waits whenever Apps Script's MAIN nightly is in a heavy step (it asks `?cacheState`
+each tick), and checks its orders against the mirror's real `weekly`.
 
 ### Switch day, per timer (rule 12: in one go, the same day)
 
@@ -101,7 +105,19 @@ LIVE` or `job is WAITING` with the names still missing.
 6. The next morning: `?cacheState` here shows today's pass with phase `done`, the `nightly` rows in `job_runs` are `ok`,
    and `?cache=weekly` here has today's `at`.
 
-**v2** (13b, the same day as the nightly), **match** (13c), **ent** and **dec** (13d): added with their parts.
+**v2** — the SAME day as the nightly, right after it (v2 follows the main pass here and checks against its `weekly`;
+`status` shows v2 WAITING until the nightly is live):
+1. After Apps Script's v2 round is done that day (`?cache=v2_adsAsin` has today's `at`), run `removeV2Nightly` in the
+   editor (its trigger off). Run the mirror once more.
+2. Optional: in the editor run `v2Status`, then copy the Script property `V2N_STATE` and paste it into
+   `adsjobs.js state:copy V2N_STATE` (Ctrl-D to end). Without it v2 runs one extra round here that day; Amazon answers its
+   asks with Apps Script's reports (425 "duplicate"), so it costs a few report checks, nothing more.
+3. Add `v2_weekly,v2_dailyAsin,v2_adsAsin,v2_adsAsinDay` to `MIRROR_SKIP` together with the nightly's names (step 5
+   above); restart. The log must say `job is LIVE` for `v2` too.
+4. The next morning: `adsjobs.js status` shows v2's round for today with phase `done`, and `?cache=v2_adsAsin` here has
+   today's `at` and `missing: []` (or the windows Amazon would not deliver).
+
+**match** (13c), **ent** and **dec** (13d): added with their parts.
 
 To undo: take the names out of `MIRROR_SKIP` and restart (the timer stops here, the mirror copies again), then turn the
 Apps Script trigger back on.
