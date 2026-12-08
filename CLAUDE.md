@@ -2,23 +2,23 @@
 
 This repo is the NEW Sellora: today's page (a copy of ridhi-apps/Pricing-App) + a NEW backend in Node.js (TypeScript),
 data in Sellora's own Supabase, hosted on DigitalOcean. Old Sellora (ridhi-apps + Apps Script) keeps running unchanged
-until the team switches. Two people work on it: **Vansh** writes all the backend code, **Vishesh** owns Supabase.
+until the team switches. Two people write code on it, in parallel on two PCs: **Vansh** and **Vishesh** (who also owns
+Supabase).
 Explain things to them in simple English; they often ask "what does this do?".
 
 Read first: `README.md`, `docs/port-map.md` (every route, timer, data store and the 15 batches), `docs/ownership.md`,
 `docs/runbook.md`, `docs/live-updates.md`, and `docs/providers.md` once it exists.
 
-## Who does what (from 7 Dec 2026)
-| Vansh: ALL the backend code | Vishesh: Supabase |
+## Who does what (from 8 Dec 2026: two people write code again, in parallel)
+| Vansh | Vishesh |
 |---|---|
-| Every batch 0–14: `core/`, every module (`backend/src/modules/*`), the timers, `infra/`, `.github/workflows/` | Reviews each migration, then runs it in the Supabase SQL editor |
-| Writes the migrations (`supabase/migrations/`, through his Claude) | Keeps the tables, the project's settings and the backups |
-| The server + deploy to DigitalOcean (droplet, Caddy, `infra/server/`, automatic test deploys) | |
-| The one-time data copy, the page connection + Supabase sign-in (after the freeze), go-live | |
+| `core/` (he owns it), the timers, `infra/`, `.github/workflows/` | Batches **4 → 6 → 8 → 14 → 13** (inventory, ads, reimbursement), in that order |
+| Batch **0** (server + deploy to DigitalOcean: droplet, Caddy, `infra/server/`, automatic test deploys) | Runs **every** migration (both people's) in the Supabase SQL editor |
+| Then batches **5 → 9 → 10 → 11 → 12**, in that order | Keeps the tables, the project's settings and the backups |
+| Then the one-time data copy, the page connection + Supabase sign-in (after the freeze), go-live | If his batch needs a change in `core/`, he describes it in his plan and **Vansh decides** |
 
-**Order of the work left:** server + deploy (batch 0, moved up on 8 Dec so real data can be tested early) → 5 → 4 → 6 →
-8 → 9 → 10 → 11 → 12 → 13 → 14 → data copy → page connection. Done: the foundation (Step B), 7a, 7b, 7c, 2, 3, live
-updates, providers.
+Each person's Claude writes the migrations for its own batch (rule 9). Done: the foundation (Step B), 7a, 7b, 7c, 2, 3,
+live updates, providers.
 
 Before starting a batch, check `git log` and `docs/ownership.md`: never redo a route already marked SHADOW.
 
@@ -43,15 +43,28 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
    missing parameter, both brands (Ridhi and CPC); reports also "in progress" and FATAL.
 8. **Parity, ready for the end:** add each route to `tools/parity.ts` with 2 example requests (values from `PARITY_*`
    names in the droplet's environment; parity itself runs on the droplet). Mark ported routes **SHADOW** in `docs/ownership.md` and `docs/port-map.md`.
-9. **Migrations:** Vansh's Claude writes them; Vishesh reviews and runs them in the Supabase SQL editor. `git pull`
-   first and take the next free number. Service_role only, RLS on, safe to run twice. Never run SQL on Supabase
-   yourself: name the file in the report for Vishesh to run.
+9. **Migrations:** each person's Claude writes the migrations for its own batch; Vishesh runs them all in the Supabase
+   SQL editor. Numbers: **Vansh's batches use 0007, 0008, …; Vishesh's batches use 0020, 0021, …**. `git pull` first
+   and take the next free number in your own range. Service_role only, RLS on, safe to run twice. Never run SQL on
+   Supabase yourself: name the file in the report for Vishesh to run.
 10. **No new npm packages** unless truly needed (the office network may block npm): list them instead.
 11. **No hidden background servers.** A server you start for a check runs in the foreground and is stopped after.
 12. **Timers move in one go** at switch time (off in Apps Script, on here, the same day), never both at once.
 13. **On a PC: build and test only, with stand-ins** (`npm run check`, `npm run build --prefix backend`). **Real runs
     happen on the droplet**: `npm run mirror`, `tools/parity.ts`, `/health` with real settings (`docs/runbook.md`).
 
+## Parallel rules (two people pushing to main at the same time)
+14. **After every `git pull --rebase`, run ALL checks again before pushing.** Fix any count or list the other person's
+    batch changed (e.g. the router test's number of ported routes, the parity groups in `tools/parity.ts`), keeping
+    both people's entries. Push only when everything passes on the rebased code.
+15. **Migration numbers are split** (rule 9): Vansh 0007, 0008, …; Vishesh 0020, 0021, …. Never take a number from the
+    other person's range.
+16. **Each person keeps their own test helper files** (stand-ins such as `backend/test/*-standin.ts`). Make a new file
+    for your batch rather than changing one the other person uses. If you must change a shared stand-in, say so in
+    the report.
+17. **Automatic deploys** (from the server batch on) run only after GitHub's checks have passed on that commit.
+
 ## Every report ends with, in simple English
 What was built (one line each) · test results (lint, typecheck, tests, build) · odd behaviour kept · Amazon calls added
-to the read-only list · new setting names (added to `.env.example`) · migrations to run · packages to install later · the commit id.
+to the read-only list · new setting names (added to `.env.example`) · migrations to run · packages to install later ·
+shared stand-ins changed (if any) · the commit id.
