@@ -16,8 +16,9 @@ Read first: `README.md`, `docs/port-map.md` (every route, timer, data store and 
 | The server + deploy to DigitalOcean (droplet, Caddy, `infra/server/`, automatic test deploys) | |
 | The one-time data copy, the page connection + Supabase sign-in (after the freeze), go-live | |
 
-**Order of the work left:** 7c → 2 → 3 → 5 → 4 → 6 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → server + deploy (batch 0) →
-data copy → page connection. Done: the foundation (Step B), 7a, 7b, live updates, providers.
+**Order of the work left:** server + deploy (batch 0, moved up on 8 Dec so real data can be tested early) → 5 → 4 → 6 →
+8 → 9 → 10 → 11 → 12 → 13 → 14 → data copy → page connection. Done: the foundation (Step B), 7a, 7b, 7c, 2, 3, live
+updates, providers.
 
 Before starting a batch, check `git log` and `docs/ownership.md`: never redo a route already marked SHADOW.
 
