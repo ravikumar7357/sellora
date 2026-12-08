@@ -147,10 +147,10 @@ test('status and state:copy (switch day): live or waiting with the names missing
   same([r.code, r.out], [2, ['That is not JSON; nothing saved.']]);
   r = await run(['state:copy', 'NIGHTLY_STATE'], { stdin: '[1]' });
   same([r.code, r.out], [2, ['That is not a JSON object; nothing saved.']]);
-  r = await run(['state:copy', 'MATCH_STATE']);
-  same([r.code, r.out], [2, ['Which stored value? NIGHTLY_STATE, V2N_STATE']]);
+  r = await run(['state:copy', 'LM_STATE']);
+  same([r.code, r.out], [2, ['Which stored value? NIGHTLY_STATE, V2N_STATE, MATCH_STATE']]);
   r = await run(['nothing']);
-  same([r.code, r.out], [2, ['Which one? status · state:copy <NAME> · nightly · v2']]);
+  same([r.code, r.out], [2, ['Which one? status · state:copy <NAME> · nightly · v2 · match']]);
   assert.equal(amazon.calls.filter(c => c.api !== 'apps').length, 0);
 
   // once LIVE (every name in MIRROR_SKIP and batch 11's steps in), its own ticks write NIGHTLY_STATE: copying is refused
@@ -198,7 +198,7 @@ test('by hand: --reset (waits for a running tick, at most 8 minutes), --redo-ads
 
 test('settings missing: the timer is left out with the names; by hand it refuses with them', async () => {
   const { t, run } = await setup({ env: { CPC_ADS_REFRESH_TOKEN: '', SP_ADS_PROFILE_ID: '' } });
-  same(adsJobs(t.services), ['nightly', 'v2'].map(skipped => ({ skipped, missing: ['CPC_ADS_REFRESH_TOKEN'] })));
+  same(adsJobs(t.services), ['nightly', 'v2', 'match'].map(skipped => ({ skipped, missing: ['CPC_ADS_REFRESH_TOKEN'] })));
   same(moduleJobs(t.services).left.filter(l => l.job === 'nightly'), [{ job: 'nightly', missing: ['CPC_ADS_REFRESH_TOKEN'] }]);
   const r = await run(['nightly']);
   same([r.code, r.out], [2, ['nightly cannot run: not set: CPC_ADS_REFRESH_TOKEN (they live in the droplet\'s environment).']]);
@@ -264,8 +264,8 @@ test('read-only list (batch 13a): the three Sponsored Products list reads and th
     assert.equal(isAdsWrite('PUT', p.replace('/list', '')), true, 'changing one is a write');
     assert.equal(isAdsWrite('POST', p.replace('/list', '/delete')), true, 'deleting one is a write');
   }
-  same(ADS_REPORT_TYPES_READ.map(r => r.type), ['spAdvertisedProduct', 'spSearchTerm', 'spTargeting', 'spCampaigns']);
-  for (const r of ADS_REPORT_TYPES_READ.slice(1)) assert.match(r.by, /the nightly adsAsk step: .* \(batch 13a\)$/);
+  same(ADS_REPORT_TYPES_READ.map(r => r.type), ['spAdvertisedProduct', 'spSearchTerm', 'spTargeting', 'spCampaigns', 'sbCampaigns', 'sdCampaigns']);
+  for (const r of ADS_REPORT_TYPES_READ.slice(1, 4)) assert.match(r.by, /the nightly adsAsk step: [^;]* \(batch 13a\)/);
 });
 
 /* ---------------- tools/parity.ts --side ---------------- */

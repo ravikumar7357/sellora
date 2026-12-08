@@ -11,14 +11,15 @@
  *   npm run adsjobs -- nightly --redo-ads           (adsRedo) ask for the ad reports again; nothing else in the pass moves
  *   npm run adsjobs -- nightly --recollect-sessions 8   (sessionsRecollect) ask again for the last 8 finished weeks of sessions
  *   npm run adsjobs -- v2 [--until-done] [--reset]  the second worker (13b), the same way (--reset = v2RunNow)
+ *   npm run adsjobs -- match [--until-done] [--reset]   Amazon's own day totals (13c), the same way (--reset = matchRunNow)
  *   npm run adsjobs -- state:copy MATCH_STATE       SWITCH DAY: the stored value pasted in (JSON, ended by Ctrl-D) is saved
  *                                                   under its REAL name; NIGHTLY_STATE can come from Apps Script itself:
  *                                                   state:copy NIGHTLY_STATE --from-apps-script
  * LIVE OR SIDE (core/jobs/live.ts): a timer whose caches are all in MIRROR_SKIP runs LIVE (real names). Otherwise this is a
  * SIDE RUN: side_ copies, side state, side scratch — never a real name — and it starts ONLY when Apps Script's same pass is
  * done today and no other side run is going (core/jobs/side-run.ts), unless --force.
- * Every tick goes through the runner (one job_runs row: "nightly" or "side_nightly", "v2" or "side_v2"; its lease). Amazon:
- * reads only.
+ * Every tick goes through the runner (one job_runs row: "nightly" or "side_nightly", "v2" or "side_v2", "match" or
+ * "side_match"; its lease). Amazon: reads only.
  * Exit 0 = ok, 1 = a tick failed, 2 = refused / not set up. */
 import type { Services } from '../../../core/services.ts';
 import { liveCheck, mirrorSkipOf, naming } from '../../../core/jobs/live.ts';

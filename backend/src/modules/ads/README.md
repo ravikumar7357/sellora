@@ -80,13 +80,14 @@ to Claude. What it writes is Sellora's own:
 ## The timers (batch 13)
 
 Apps Script runs five timers for the ads screens. They come here in four parts: **13a the nightly** (built), **13b `v2Tick`** (built),
-13c `matchTick`, 13d `entTick` + `decStart` / `decTick`. Code: `timers/`; by hand: `npm run adsjobs` (docs/runbook.md
+**13c `matchTick`** (built), 13d `entTick` + `decStart` / `decTick`. Code: `timers/`; by hand: `npm run adsjobs` (docs/runbook.md
 "Ads timers").
 
 | Timer | When | What it reads | What it writes | Status |
 |---|---|---|---|---|
 | `nightly` (Nightly.gs `nightlyTick`) | every 10 minutes; a fresh pass at the first tick of a new day at or after 05:00 India time (or after `--reset`) | the orders (Sellora's copy of the ERP's); per brand 3 × 31-day PPC reports and one 30-day search-term, targeting, ad-group and placement report; the Sponsored Products lists (product ads, ad groups, campaigns); SP Sales & Traffic per week | caches `weekly`, `dailyAsin`, `ads`, `adsAsin`, `adsAsinDay`, `srchTerm`, `targeting`, `adGroup`, `placement`, `sessions`; state `NIGHTLY_STATE`; scratch job `nightly` | SHADOW (its steps weekly, adsAsk, adsGet, sess) |
 | `v2` (V2Nightly.gs `v2Tick`) | every 10 minutes; a round a day at the first tick at or after 05:00 once the MAIN nightly has started today's pass (or after `--reset`); never while the main nightly is in daily, shop, shopSku, weekly, adsAsk or adsGet | the orders again, now with an orders count; the main `weekly` cache (its check); per brand 3 × 31-day PPC reports WITH ad units (`ppcwu-…`) | caches `v2_weekly`, `v2_dailyAsin`, `v2_adsAsin`, `v2_adsAsinDay`; state `V2N_STATE`; scratch job `v2` | SHADOW |
+| `match` (AmazonMatch.gs `matchTick`) | every 10 minutes; a pass a day at the first tick at or after 14:00 India time (the Pacific day has ended), or after `--reset` | per brand Seller Central's Business Report by date (SP-API Sales & Traffic, PARENT, by day) and the SP, SB and SD campaign reports per day; the last 62 days each pass, the first time two years / as far back as Amazon keeps | caches `matchBiz`, `matchAds` (days replaced, history kept); state `MATCH_STATE` | SHADOW |
 
 **The same ticks as Apps Script.** A tick works at most 4.5 minutes, saves where it got to after every step and stops; the
 next tick carries on. Kept on purpose (not one long run that resumes): the state after every step is exactly Apps
@@ -112,6 +113,11 @@ Apps Script's `?cacheState`, because the main pass of that day ran there) and ch
 `weekly`. So it goes live only together with the nightly (`status` shows it WAITING until then); its side run starts only
 after Apps Script's own v2 round wrote `v2_adsAsin` today. `tools/parity.ts --side batch-13b` compares its four caches.
 
+**match (13c) is ours** (owner settled 8 Dec: ads, Vishesh); sales reads its caches (sales-check.js, sales-charts.js). It
+needs no other timer, so it can move on its own. Its caches ADD UP over time (a day is replaced only by a report that
+arrived), so a side run starts from the mirror's copy; a side run that would be a first fill (two years of reports on
+the same keys as Apps Script) is refused. On switch day `MATCH_STATE` is pasted in (`state:copy MATCH_STATE`).
+
 ## What these routes read, and the read-only list
 
 Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/amazon/writes.ts`), tested by name:
@@ -128,6 +134,7 @@ Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/a
 | Ads `POST /sp/productAds/list`, `/sp/adGroups/list`, `/sp/campaigns/list` (a POST that only lists) | the nightly's ad on/off letters (13a) | `ADS_KNOWN_READS` (`listSponsoredProducts…`) |
 | SP `createReport` `GET_SALES_AND_TRAFFIC_REPORT`, `getReport`, `getReportDocument` | the nightly's sessions step (13a) | `SP_REPORT_TYPES_READ`, `SP_KNOWN_READS` |
 | Ads `POST /reporting/reports` type `spAdvertisedProduct` (DAILY, with `unitsSoldClicks30d`), `GET /reporting/reports/{id}` | v2's adsAsk / adsGet (13b) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
+| Ads `POST /reporting/reports` types `spCampaigns`, `sbCampaigns`, `sdCampaigns` (DAILY, by campaign), `GET /reporting/reports/{id}`; SP `createReport` `GET_SALES_AND_TRAFFIC_REPORT` (by date, PARENT), `getReport`, `getReportDocument` | matchTick (13c) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ`, `SP_REPORT_TYPES_READ`, `SP_KNOWN_READS` |
 
 The report download links (Ads and SP) are Amazon's own storage, fetched plain with none of our headers, as Apps Script does.
 
@@ -232,3 +239,28 @@ The report download links (Ads and SP) are Amazon's own storage, fetched plain w
     `sellora.job_runs`.
 36. **Not ported** (editor-only): `v2RunNow` (→ `v2 --reset`), `v2Status` (→ `adsjobs status`), `v2CleanOldTabs` (no tabs
     here), `installV2Nightly` / `removeV2Nightly` (→ `MIRROR_SKIP`), the "old V2Merge.gs" guard (one version here).
+37. **match: days are only ever REPLACED by a report that arrived**, never zeroed because one failed, and days older than
+    Amazon keeps are never deleted (the ad history grows past Amazon's own). A day of a campaign report with no rows is a
+    real zero. Each pass re-reads the last 62 days up to yesterday (Pacific).
+38. **match Business Reports:** asked a day wider each side, the padding dropped; at most 3 asks a tick. A FATAL or empty
+    answer for a window that starts in the last 3 days is "not published yet" (skipped, no try) — the windows start 62+
+    days back, so in practice this never happens.
+39. **match SB / SD:** "sales / orders" follow the console's rule (vCPM campaigns: every sale; CPC campaigns: sales from
+    clicks only); all sales and clicks-only sales are kept too ([5]–[8]). SP keeps both `cost` [2] and `spend` [9].
+40. **match retention:** when Amazon refuses a start date and names the date it keeps from, the ask moves to it (once);
+    a window wholly older is skipped. A refusal about dates without a date falls back to 60 days back.
+41. **match retries:** a failed report is asked again under the SAME name (v2 uses a new `ppcwur-` name), so Amazon may
+    answer with the report it already has; after 3 tries it is given up (the old figures kept) and the pass mails one
+    alert, "ERP job failed: AmazonMatch" (only when `MAIL_OUT` = 1). A 429 / quota / throttling answer is not a try: it
+    waits for the next tick, and Business Report asks stop for that tick. A refresh that gives up does not undo a first
+    fill; a first fill that gives up anything fills again next pass.
+42. **match state:** done jobs leave the list; the last 8 errors are kept, and errors give way first if the state passes
+    8,800 characters (Script Properties' 9 KB limit, kept so the state looks the same here as there).
+43. **match writes at the end of every tick**, even one that fails part-way; if the write fails, the reports collected
+    count as not collected and are downloaded again next tick.
+44. **New, side runs only:** no Apps Script route shows `MATCH_STATE`, so the side gate reads "Apps Script's pass is
+    over" off its caches: both written today after 14:00 and nothing new for 30 minutes. A side run that would be a first
+    fill is refused.
+45. **Not ported** (editor-only): `matchSetup` (→ `MIRROR_SKIP`; the first fill is the first pass), `matchStop` (→
+    `MIRROR_SKIP`), `matchRunNow` (→ `match --reset`), `matchStatus` (→ `adsjobs status`), `matchDay` / `matchCheck` (→ read
+    `?cache=matchBiz` / `?cache=matchAds`), `matchBizFresh` (asks Amazon live; not needed).

@@ -152,7 +152,7 @@ const DOCS = '/reports/2021-06-30/documents';
 
 test('traffic:create: asks for GET_SALES_AND_TRAFFIC_REPORT (on the read-only list; sent with AMAZON_WRITES=0); per brand; missing dates; errors', async () => {
   const entry = SP_REPORT_TYPES_READ.find(r => r.type === 'GET_SALES_AND_TRAFFIC_REPORT');
-  same(entry, { type: 'GET_SALES_AND_TRAFFIC_REPORT', by: 'traffic:create (batch 6); the nightly sessions step (batch 13a)' });
+  same(entry, { type: 'GET_SALES_AND_TRAFFIC_REPORT', by: 'traffic:create (batch 6); the nightly sessions step (batch 13a); matchTick: Business Reports by date, matchBiz (batch 13c)' });
   assert.equal(knownRead('POST', REPORTS), 'createReport');
   assert.equal(isSpWrite('POST', REPORTS), false);
   assert.doesNotThrow(() => guardAmazonWrite('SP-API', false, 'POST', REPORTS));

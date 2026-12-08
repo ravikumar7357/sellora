@@ -267,6 +267,7 @@ export const BATCHES: Record<string, string[]> = {
 export const SIDE_BATCHES: Record<string, string[]> = {
   'batch-13a': ['weekly', 'dailyAsin', 'ads', 'adsAsin', 'adsAsinDay', 'srchTerm', 'targeting', 'adGroup', 'placement', 'sessions'],
   'batch-13b': ['v2_weekly', 'v2_dailyAsin', 'v2_adsAsin', 'v2_adsAsinDay'],
+  'batch-13c': ['matchBiz', 'matchAds'],                    // matchTick (13c): cumulative — a side copy starts from the mirror's
 };
 /** When each copy was built: never the same on the two sides. `against` (13b: v2's check) is the time of the weekly copy
  *  it compared with. */

@@ -5,7 +5,7 @@
  * Apps Script's SAME pass is done today (a side run by hand starts only then: core/jobs/side-run.ts), and its tick.
  * The scheduler runs a timer only when it is live and TIMERS = 1, always with the REAL names. A timer whose settings are
  * missing is LEFT OUT with the names (both brands' SP-API and Ads logins, and the database).
- *   13a: nightly. 13b: v2. 13c–13d add match, ent, dec here. */
+ *   13a: nightly. 13b: v2. 13c: match. 13d adds ent, dec here. */
 import type { Services } from '../../../core/services.ts';
 import { NEEDS } from '../../../core/config/env.ts';
 import type { JobDef, Schedule } from '../../../core/jobs/scheduler.ts';
@@ -13,8 +13,10 @@ import type { JobResult } from '../../../core/jobs/runner.ts';
 import { naming } from '../../../core/jobs/live.ts';
 import { liveCheck, mirrorSkipOf } from '../../../core/jobs/live.ts';
 import { askAppsScript, type AppsScriptAsk, type SideCheck } from '../../../core/jobs/side-run.ts';
+import { formatDate } from '../../../core/gas/utilities.ts';
 import type { J } from '../plumbing.ts';
 import { timerDeps, todayLocal, type TimerDeps, type TimerLog } from './deps.ts';
+import { MATCH_JOB, MATCH_KEY, MATCH_START_HOUR, matchReset, matchSummary, matchTick, matchWouldFill } from './match.ts';
 import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightlyTick, nightlyWaiting } from './nightly.ts';
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
 
@@ -122,7 +124,46 @@ export const V2_TIMER: AdsTimer = {
     + (st.lastError ? ' · last error [' + (st.lastErrorAt || '?') + '] ' + st.lastError : ''),
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER];
+/** A side match pass starts once Apps Script's pass of the day has gone quiet: MATCH_STATE is not shown by any Apps Script
+ *  route, so "done" is read off its two caches — both written today after 14:00, and nothing new for this long. */
+export const MATCH_SIDE_QUIET_MS = 30 * MIN;
+
+export const MATCH_TIMER: AdsTimer = {
+  name: MATCH_JOB,
+  replaces: 'matchTick (AmazonMatch.gs, every 10 min): Amazon\'s own day totals (matchBiz, matchAds), a pass a day after 14:00',
+  schedule: { everyMinutes: 10 },
+  leaseMs: 7 * MIN,                                   // MATCH_LEASE: another tick within 7 minutes is skipped
+  stateKey: MATCH_KEY,
+  writes: ['matchBiz', 'matchAds'],
+  waiting: () => [],                                  // it needs no other timer: it can move on its own
+  tick: matchTick,
+  async appsScriptDone(ask, d) {
+    // Never a 2-year first fill on the same keys as Apps Script: the side pass must start from Sellora's copy of the caches.
+    const fill = await matchWouldFill(d);
+    if (fill.length) {
+      return { done: false, why: 'a side pass now would be a FIRST FILL for ' + fill.join(', ') + ' (up to 2 years of reports, on the same keys as '
+        + 'Apps Script): Sellora\'s matchBiz / matchAds do not reach back far enough. Run the mirror first' };
+    }
+    const today = todayLocal(d), from = today + ' ' + String(MATCH_START_HOUR).padStart(2, '0') + ':00';
+    const quiet = formatDate(new Date(d.now() - MATCH_SIDE_QUIET_MS), d.tz, 'yyyy-MM-dd HH:mm');
+    const at: string[] = [];
+    for (const n of ['matchBiz', 'matchAds']) {
+      const a = await askAppsScript(ask, { cache: n });
+      at.push(a.ok ? String(((a.data || {}) as J).at || '') : '');
+    }
+    const seen = 'matchBiz written ' + (at[0] || 'never') + ', matchAds ' + (at[1] || 'never');
+    if (at.every(x => x >= from) && at.every(x => x <= quiet)) {
+      return { done: true, why: 'Apps Script\'s match pass for ' + today + ' looks done (' + seen + '; nothing new for 30 minutes)' };
+    }
+    return { done: false, why: 'Apps Script\'s match pass for ' + today + ' is not done yet (' + seen + '): it counts as done once both are from today after '
+      + from.slice(11) + ' and nothing new came for 30 minutes' };
+  },
+  passDone: (st, today) => st.day === today && st.phase === 'done',
+  reset: matchReset,
+  summary: matchSummary,
+};
+
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. */
 export function adsTimerMissing(s: Services): string[] {

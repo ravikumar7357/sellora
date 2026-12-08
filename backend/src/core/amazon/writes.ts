@@ -81,7 +81,7 @@ export const SP_REPORT_TYPES_READ: { type: string; by: string }[] = [
   { type: 'GET_BRAND_ANALYTICS_SEARCH_TERMS_REPORT', by: 'baCreate_ type terms (batch 7c helper)' },
   { type: 'GET_BRAND_ANALYTICS_MARKET_BASKET_REPORT', by: 'listing:basketAsk (batch 7c)' },
   { type: 'GET_FBA_INVENTORY_PLANNING_DATA', by: 'age:create (batch 4)' },
-  { type: 'GET_SALES_AND_TRAFFIC_REPORT', by: 'traffic:create (batch 6); the nightly sessions step (batch 13a)' },
+  { type: 'GET_SALES_AND_TRAFFIC_REPORT', by: 'traffic:create (batch 6); the nightly sessions step (batch 13a); matchTick: Business Reports by date, matchBiz (batch 13c)' },
   { type: 'GET_FBA_REIMBURSEMENTS_DATA', by: 'the reimbPaid job (batch 14)' },
   { type: 'GET_LEDGER_DETAIL_VIEW_DATA', by: 'the reimbLedger job (batch 14)' },
 ];
@@ -110,7 +110,9 @@ export const ADS_REPORT_TYPES_READ: { type: string; by: string }[] = [
   { type: 'spAdvertisedProduct', by: 'ads:ppcCreate (SUMMARY), ads:ppcRange (DAILY) (batch 6); the nightly adsAsk step: PPC and ad groups (batch 13a); v2 adsAsk/adsGet: PPC with ad units, ppcwu-/ppcwur- (batch 13b)' },
   { type: 'spSearchTerm', by: 'the nightly adsAsk step: search terms (batch 13a)' },
   { type: 'spTargeting', by: 'the nightly adsAsk step: targeting (batch 13a)' },
-  { type: 'spCampaigns', by: 'the nightly adsAsk step: placement (batch 13a)' },
+  { type: 'spCampaigns', by: 'the nightly adsAsk step: placement (batch 13a); matchTick: Sponsored Products per day, matchAds (batch 13c)' },
+  { type: 'sbCampaigns', by: 'matchTick: Sponsored Brands per day, matchAds (batch 13c)' },
+  { type: 'sdCampaigns', by: 'matchTick: Sponsored Display per day, matchAds (batch 13c)' },
 ];
 
 const SP_READ_POSTS: RegExp[] = [

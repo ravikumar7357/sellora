@@ -6,7 +6,8 @@
  *                    India (00:00 UTC; 7 Dec 16:00 PT).
  *   Amazon13         Ads API v3 reports (create → status → the gzip file; Amazon's 425 "duplicate of : <id>" for the same
  *                    report asked twice), the Sponsored Products LISTS (POST /sp/…/list, two items a page), SP-API Sales &
- *                    Traffic reports (create → status → document → the gzip file) and the old Apps Script (?cacheState,
+ *                    Traffic reports (create → status → document → the gzip file: per ASIN for the sessions, BY DATE — the
+ *                    Business Report, asinGranularity PARENT — for matchTick, 13c) and the old Apps Script (?cacheState,
  *                    ?cache=). Every request is kept in `calls`; anything it does not know fails the test. No network.
  *   timers13(amazon) a backend on the memory data provider (cache_doc, job_cursor, job_scratch, job_runs, leases in memory, on
  *                    the fake clock), the orders and catalog given, mail never sent (MAIL_OUT = 0; a transport that fails
@@ -50,6 +51,7 @@ export interface Call { api: 'sp' | 'ads' | 'file' | 'apps'; method: string; pat
 export interface AdsAsk { brand: string; name: string; type: string; timeUnit: string; start: string; end: string; id: string; columns: string[] }
 export interface TrafficAsk { brand: string; start: string; end: string; id: string }
 export interface TrafficPlan { status?: 'DONE' | 'FATAL' | 'IN_PROGRESS'; rows?: J[]; createStatus?: number }
+export interface BizAsk { brand: string; start: string; end: string; id: string }
 
 /** The brand's own ASIN / SKU / ids, so the two brands never mix. */
 export const asin = (b: string, n = 1) => 'B0' + b.padEnd(3, '0') + String(n).padStart(5, '0');
@@ -87,6 +89,18 @@ export function defaultAdsRows(a: AdsAsk): J[] {
   return [];
 }
 
+/** A Business Report by date (matchTick): one row a day from start to end; CPC's numbers twice SP's. */
+export function defaultBizRows(a: Omit<BizAsk, 'id'>): J[] {
+  const n = a.brand === 'SP' ? 1 : 2, out: J[] = [];
+  for (let t = Date.parse(a.start + 'T00:00:00Z'); t <= Date.parse(a.end + 'T00:00:00Z'); t += 86400000) {
+    out.push({ date: new Date(t).toISOString().slice(0, 10),
+      salesByDate: { orderedProductSales: { amount: 100.5 * n, currencyCode: 'USD' }, unitsOrdered: 5 * n, totalOrderItems: 4 * n,
+        orderedProductSalesB2B: { amount: 10 * n, currencyCode: 'USD' }, unitsOrderedB2B: n, totalOrderItemsB2B: n },
+      trafficByDate: { sessions: 50 * n, pageViews: 70 * n } });
+  }
+  return out;
+}
+
 /** The Sponsored Products lists, per brand: G1's ad, group and campaign running; G2's ad paused. */
 export function defaultLists(b: string): { productAds: J[]; adGroups: J[]; campaigns: J[] } {
   return {
@@ -101,6 +115,7 @@ export class Amazon13 {
   readonly calls: Call[] = [];
   readonly adsAsked: AdsAsk[] = [];
   readonly trafficAsked: TrafficAsk[] = [];
+  readonly bizAsked: BizAsk[] = [];
   /** An Ads report's status at each check (n = how many times it was checked before): COMPLETED unless this says otherwise. */
   adsStatus: (a: AdsAsk, n: number) => 'COMPLETED' | 'PENDING' | 'PROCESSING' | 'FAILED' = () => 'COMPLETED';
   adsRows: (a: AdsAsk) => J[] = defaultAdsRows;
@@ -113,6 +128,8 @@ export class Amazon13 {
   readonly listFails = new Set<string>();
   /** A Sales & Traffic report: DONE with one row per brand unless this says otherwise. */
   traffic: (a: Omit<TrafficAsk, 'id'>) => TrafficPlan = a => ({ rows: [{ childAsin: asin(a.brand), trafficByAsin: { sessions: 40, pageViews: 50, buyBoxPercentage: 90 } }] });
+  /** A Business Report by date (matchTick): DONE with one row a day unless this says otherwise. */
+  biz: (a: Omit<BizAsk, 'id'>) => TrafficPlan = a => ({ rows: defaultBizRows(a) });
   /** What the old Apps Script answers to ?cacheState (its NIGHTLY_STATE), and its caches for ?cache=. */
   appsState: J = { day: '2026-12-08', phase: 'done', finishedAt: '2026-12-08 05:20' };
   appsDown = false;
@@ -120,7 +137,7 @@ export class Amazon13 {
 
   private readonly ads = new Map<string, { ask: AdsAsk; checks: number }>();
   private readonly byName = new Map<string, string>();
-  private readonly sp = new Map<string, { ask: TrafficAsk; plan: TrafficPlan }>();
+  private readonly sp = new Map<string, { ask: TrafficAsk; plan: TrafficPlan; byDate: boolean }>();
   private n = 0;
 
   /** The fetch every service uses. */
@@ -165,7 +182,9 @@ export class Amazon13 {
     if (m) {
       this.calls.push({ api: 'file', method, path: m[1] + '/' + m[2], brand: '' });
       if (m[1] === 'ads' && this.downloadFails(this.ads.get(m[2]!)!.ask)) return new Response('boom', { status: 500 });
-      const rows = m[1] === 'ads' ? this.adsRows(this.ads.get(m[2]!)!.ask) : { salesAndTrafficByAsin: this.sp.get(m[2]!.replace(/^D/, ''))!.plan.rows ?? [] };
+      const r = m[1] === 'sp' ? this.sp.get(m[2]!.replace(/^D/, ''))! : null;
+      const rows = m[1] === 'ads' ? this.adsRows(this.ads.get(m[2]!)!.ask)
+        : r!.byDate ? { salesAndTrafficByDate: r!.plan.rows ?? [] } : { salesAndTrafficByAsin: r!.plan.rows ?? [] };
       return new Response(gzipSync(JSON.stringify(rows)) as BodyInit, { status: 200 });
     }
     throw new Error('no network in tests: ' + url.split('?')[0]);
@@ -211,11 +230,12 @@ export class Amazon13 {
       const b = c.body as J;
       assert.equal(b.reportType, 'GET_SALES_AND_TRAFFIC_REPORT');
       const a = { brand: c.brand, start: String(b.dataStartTime).slice(0, 10), end: String(b.dataEndTime).slice(0, 10) };
-      const plan = this.traffic(a);
+      const byDate = b.reportOptions?.asinGranularity === 'PARENT';      // matchTick's Business Report by date
+      const plan = byDate ? this.biz(a) : this.traffic(a);
       if (plan.createStatus) return { status: plan.createStatus, json: { errors: [{ code: 'QuotaExceeded', message: 'You exceeded your quota for the requested resource.' }] } };
       const id = 'T' + ++this.n;
-      this.sp.set(id, { ask: { ...a, id }, plan });
-      this.trafficAsked.push({ ...a, id });
+      this.sp.set(id, { ask: { ...a, id }, plan, byDate });
+      (byDate ? this.bizAsked : this.trafficAsked).push({ ...a, id });
       return { status: 202, json: { reportId: id } };
     }
     let m = /^\/reports\/2021-06-30\/reports\/([^/?]+)$/.exec(c.path);
