@@ -26,6 +26,8 @@ export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegEx
   { name: 'getItemOffers', method: 'GET', path: /^\/products\/pricing\/v0\/items\/[^/?]+\/offers(\?|$)/ },
   { name: 'getMyFeesEstimateForASIN', method: 'POST', path: /^\/products\/fees\/v0\/items\/[^/?]+\/feesEstimate(\?|$)/ },  // Amazon only quotes
   { name: 'getItemOffersBatch', method: 'POST', path: /^\/batches\/products\/pricing\/v0\/itemOffers(\?|$)/ },          // offers for 20 ASINs
+  // batch 5 (sales reads: ?live=yoy, ?live=range): the Sales API's order totals by hour / day
+  { name: 'getOrderMetrics', method: 'GET', path: /^\/sales\/v1\/orderMetrics(\?|$)/ },
 ];
 
 /** The known read this call is, if it is one. */

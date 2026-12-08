@@ -141,16 +141,16 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `POST lfeed:send` | POST | lfeedSend_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | AS |  |
 | `POST listing:review` | POST | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
 | `POST limg:upload` | POST | limgUpload_ | ListingImages.gs | listing/image-manager.js | listing | Vansh | AS |  |
-| `daily:recent` | GET | dailyRecent_ | WeeklyPpc.gs | ads/account-trends.js, sales/sales-dashboard.js | sales | Vansh | AS |  |
-| `live:yoy` | GET | liveYoy_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
-| `live:range` | GET | liveRange_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
-| `live:hist` | GET | liveHist_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
-| `live:months` | GET | liveMonths_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
-| `ba:check` | GET | baCheck_ | BrandAnalytics.gs | — | sales | Vansh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
-| `ba:create` | GET | baCreate_ | BrandAnalytics.gs | sales/brand-analytics.js | sales | Vansh | AS |  |
-| `ba:poll` | GET | baPoll_ | BrandAnalytics.gs | sales/brand-analytics.js | sales | Vansh | AS |  |
-| `sales:cat` | GET | saCatalog_ | SalesAnalysis.gs | listing/listing-rules.js, sales/sales-analysis.js | sales | Vansh | AS |  |
-| `sales:chunk` | GET | saChunk_ | SalesAnalysis.gs | sales/sales-analysis.js | sales | Vansh | AS |  |
+| `daily:recent` | GET | dailyRecent_ | WeeklyPpc.gs | ads/account-trends.js, sales/sales-dashboard.js | sales | Vansh | SHADOW | batch 5; orders through bookOpen_; Ridhi's Shopify read-only |
+| `live:yoy` | GET | liveYoy_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | SHADOW | batch 5; **SHADOW: switch only after batch 11** (`ads` stays null until liveAdsTick_ moves) |
+| `live:range` | GET | liveRange_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | SHADOW | batch 5 |
+| `live:hist` | GET | liveHist_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | SHADOW | batch 5; reads the mirrored cache tabs |
+| `live:months` | GET | liveMonths_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | SHADOW | batch 5; reads the mirrored cache tabs |
+| `ba:check` | GET | baCheck_ | BrandAnalytics.gs | — | sales | Vansh | retire | nothing calls it (searched the whole repo) — **not ported** in batch 5 (8 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
+| `ba:create` | GET | baCreate_ | BrandAnalytics.gs | sales/brand-analytics.js | sales | Vansh | SHADOW | batch 5; always Ridhi's keys (as Code.gs) |
+| `ba:poll` | GET | baPoll_ | BrandAnalytics.gs | sales/brand-analytics.js | sales | Vansh | SHADOW | batch 5; always Ridhi's keys (as Code.gs) |
+| `sales:cat` | GET | saCatalog_ | SalesAnalysis.gs | listing/listing-rules.js, sales/sales-analysis.js | sales | Vansh | SHADOW | batch 5; catalog through bookOpen_ |
+| `sales:chunk` | GET | saChunk_ | SalesAnalysis.gs | sales/sales-analysis.js | sales | Vansh | SHADOW | batch 5; orders through bookOpen_ |
 | `POST lads:put` | POST | liveAdsPut_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
 | `POST lads:drop` | POST | liveAdsDrop_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
 | `POST ai:sales_insight` | POST | saiInsight_ | SalesAI.gs | sales/sales-insight.js | sales | Vansh | AS |  |

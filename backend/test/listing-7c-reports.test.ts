@@ -61,10 +61,10 @@ test('listing:sqpAsk: asks for one SQP report (MONTH unless period=, the ASIN up
   const s = await server(r => {
     if (r.method === 'POST' && r.path === REPORTS) return { status: 202, json: { reportId: 'SQP-' + r.brand } };
   });
-  same(await s.get('listing=sqpAsk&brand=SP&asin=b0sqp00001'), { ok: true, reportId: 'SQP-SP', period: 'MONTH', label: 'November 2026', window: '2026-11-01 → 2026-11-30' });
+  same(await s.get('listing=sqpAsk&brand=SP&asin=b0sqp00001'), { ok: true, reportId: 'SQP-SP', period: 'MONTH', label: 'November 2026', window: '2026-11-01 â†’ 2026-11-30' });
   same(s.calls[0]!.body, { reportType: 'GET_BRAND_ANALYTICS_SEARCH_QUERY_PERFORMANCE_REPORT', marketplaceIds: [MP], reportOptions: { reportPeriod: 'MONTH', asin: 'B0SQP00001' },
     dataStartTime: '2026-11-01T00:00:00.000Z', dataEndTime: '2026-11-30T00:00:00.000Z' });
-  same(await s.get('listing=sqpAsk&brand=CPC&period=week&back=1'), { ok: true, reportId: 'SQP-CPC', period: 'WEEK', label: '22 Nov to 28 Nov 2026', window: '2026-11-22 → 2026-11-28' });
+  same(await s.get('listing=sqpAsk&brand=CPC&period=week&back=1'), { ok: true, reportId: 'SQP-CPC', period: 'WEEK', label: '22 Nov to 28 Nov 2026', window: '2026-11-22 â†’ 2026-11-28' });   // BrandAnalytics.gs's own "→" (batch 5)
   same(s.calls[1]!.body, { reportType: 'GET_BRAND_ANALYTICS_SEARCH_QUERY_PERFORMANCE_REPORT', marketplaceIds: [MP], reportOptions: { reportPeriod: 'WEEK' },
     dataStartTime: '2026-11-22T00:00:00.000Z', dataEndTime: '2026-11-28T00:00:00.000Z' });
   assert.deepEqual(s.calls.map(c => c.brand), ['SP', 'CPC']);

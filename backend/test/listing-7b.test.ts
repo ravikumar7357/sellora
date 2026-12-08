@@ -331,9 +331,12 @@ const KNOWN: Record<string, { read: [string, string]; write: [string, string] }>
     write: ['POST', '/feeds/2021-06-30/feeds'] },
   'getItemOffersBatch': { read: ['POST', '/batches/products/pricing/v0/itemOffers'],
     write: ['POST', '/feeds/2021-06-30/documents'] },
+  // batch 5 (live:yoy, live:range)
+  'getOrderMetrics': { read: ['GET', `/sales/v1/orderMetrics?marketplaceIds=${MP}&interval=a--b&granularity=Hour&granularityTimeZone=US%2FPacific`],
+    write: ['PUT', `/listings/2021-08-01/items/SELLERSP/SKU-1?marketplaceIds=${MP}`] },
 };
 
-test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c and the research reads of batch 3 are listed', () => {
+test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c, the research reads of batch 3 and the order totals of batch 5 are listed', () => {
   assert.deepEqual(SP_KNOWN_READS.map(r => r.name), Object.keys(KNOWN));
 });
 

@@ -66,6 +66,12 @@ export const ENV_SCHEMA = z.object({
   AI_MODEL: opt(),              // ai:ask writing tasks' model (ListingAI.gs); not set = claude-sonnet-5-5
   AI_MODEL_FAST: opt(),         // ai:ask quick tasks' model; not set = claude-haiku-5-5
   AI_FALLBACK: opt(),           // '1' = Anthropic's server-side refusal fallback on Sonnet / Opus (off by default)
+  /* Shopify (batch 5, Shopify.gs — READ-ONLY here: core/shopify/shopify.ts): the store's address, Ridhi's and CPC's.
+   * "mystore.myshopify.com" (the admin.shopify.com URL is also understood). Settings, not secrets. */
+  SHOPIFY_STORE: opt(), CPC_SHOPIFY_STORE: opt(),
+  /* Meta ads on Live vs Last Year (batch 5, SalesLive.gs liveMeta_ — READ-ONLY: core/meta/graph.ts). "act_123…" or the
+   * number; not set = the page shows "not configured". META_API_VERSION not set = v23.0. Settings, not secrets. */
+  META_AD_ACCOUNT: opt(), CPC_META_AD_ACCOUNT: opt(), META_API_VERSION: opt(),
 
   /* Mail (MailApp) — used only when MAIL_OUT = 1 */
   SMTP_HOST: opt(), SMTP_PORT: opt(), SMTP_USER: opt(), SMTP_PASS: opt(), MAIL_FROM: opt(),

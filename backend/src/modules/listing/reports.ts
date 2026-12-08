@@ -81,8 +81,10 @@ export async function baCreate_(d: ListingDeps, brand: Brand, type: string, peri
       marketplaceIds: [d.sp.marketplaceId_(brand)], reportOptions: options,
       dataStartTime: w.start.toISOString(), dataEndTime: w.end.toISOString(),
     });
+    /* BrandAnalytics.gs writes this arrow as "â†’" (the live file's own characters; MarketBasket.gs's basketAsk_ has a real
+     * "→"). Kept as Apps Script answers it — found in batch 5, which reuses this for ?ba=create. */
     return { ok: true, reportId: r.reportId, period: per, label: w.label,
-      window: w.start.toISOString().slice(0, 10) + ' → ' + w.end.toISOString().slice(0, 10) };
+      window: w.start.toISOString().slice(0, 10) + ' â†’ ' + w.end.toISOString().slice(0, 10) };
   } catch (e) { return { ok: false, error: msgOf(e).slice(0, 400) }; }
 }
 

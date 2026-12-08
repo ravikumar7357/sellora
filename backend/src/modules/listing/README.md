@@ -87,6 +87,8 @@ Claude: no real call, no money).
 - **Amazon:** reading a catalog item (getCatalogItem) and asking for the three Brand Analytics reports (Search Query
   Performance, Search Terms, Market Basket) are READS: named in `SP_KNOWN_READS` / `SP_REPORT_TYPES_READ`
   (core/amazon/writes.ts) and allowed with `AMAZON_WRITES=0`. Nothing here changes Amazon.
+- **`listing:sqpAsk`'s `window` (changed in batch 5):** BrandAnalytics.gs writes its arrow as "â†’" (the live file's own
+  characters), so `baCreate_` now answers that, as Apps Script does. `listing:basketAsk` keeps a real "→" (MarketBasket.gs).
 - **`listing:audit` and `listing:keywords` are not routes:** nothing calls them — **retire**. Their functions stay in
   `optimiser.ts` as helpers, because `listing:review` and `ai:ask` use them.
 - **✨ `ai:ask`:** the same prompt (AI_SYSTEM, character for character, with its FORMAT and WORDS OF THE TYPE lines), the

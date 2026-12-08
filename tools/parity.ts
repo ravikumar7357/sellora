@@ -7,7 +7,7 @@
  *                                                          backend/test/golden/<route>.json
  *   node tools/parity.ts lh:poll --record --only-apps-script   record without asking the new backend (before it is built)
  *   node tools/parity.ts --examples lfix:get              the route's example requests (EXAMPLES below), one after another
- *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c, batch-3, batch-4)
+ *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c, batch-3, batch-4, batch-5)
  *
  * The route is named as backend/src/core/router/route-key.ts names it: "x:v" → ?x=v, "x" → ?x=1, "x=v" → ?x=v.
  * Extra name=value words are added to the question.
@@ -27,6 +27,8 @@
  *                     Basket report each — listing:basketAsk's reportId, once DONE)
  *                     batch 4: PARITY_SP_AGE_REPORT_ID, PARITY_CPC_AGE_REPORT_ID (an FBA Inventory Planning report each
  *                     brand asked for — age:create's reportId, once DONE)
+ *                     batch 5: PARITY_BA_TERMS_ID, PARITY_BA_SQP_ID (a Brand Analytics report ba:create asked for — Search
+ *                     Terms and SQP, Ridhi's keys — once DONE)
  *   PARITY_AI         '1' = also run the ai:ask examples that call Claude (they COST MONEY, on both sides). Not set / any
  *                     other value = only ai:ask task=status (free: no Claude call).
  *   PARITY_DD         '1' = also run the dd example that calls DataDive (it MAY COST DataDive credits, on both sides: not
@@ -53,7 +55,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const GOLDEN = join(HERE, '..', 'backend', 'test', 'golden');
 
 /** Fields that change on every call, per route. Add to this as routes move. */
-const IGNORE: Record<string, string[]> = {
+export const IGNORE: Record<string, string[]> = {
   'cache=*': ['at', 'updatedAt', 'built', 'stamp'],
   // lfixSchema_ adds _required only when something was NOT in its 6-hour cache: the two backends' caches differ
   'lfix:schema': ['_required'],
@@ -75,6 +77,15 @@ const IGNORE: Record<string, string[]> = {
   'research': ['priceErr'],
   // batch 4: each side asks Amazon for its own report
   'age:create': ['reportId'],
+  // batch 5: the moment of the answer. live:yoy's `ads` is null here until batch 11 moves liveAdsTick_ (LIVE_ADS_<b> is a
+  // stored value Apps Script's 15-minute job writes; the mirror cannot copy it) — "SHADOW: switch only after batch 11".
+  // `at` there is meta.at (when Meta was asked).
+  'live:yoy': ['asOf', 'ads', 'at'],
+  'live:range': ['asOf'],
+  'daily:recent': ['at'],
+  // Apps Script's month pass moves while the examples run (run `sellora mirror` just before, for the rest)
+  'live:months': ['building'],
+  'ba:create': ['reportId'],
 };
 
 /** Two example requests per ported route (batch 7a first). {NAME} = the setting PARITY_NAME. */
@@ -119,6 +130,17 @@ export const EXAMPLES: Record<string, string[][]> = {
   // batch 4 (Vishesh): FBA inventory age, per brand
   'age:create': [['brand=SP'], ['brand=CPC']],
   'age:poll': [['brand=SP', 'id={SP_AGE_REPORT_ID}'], ['brand=CPC', 'id={CPC_AGE_REPORT_ID}']],
+  // batch 5. Finished past days: their figures no longer move (live:yoy, live:range). Run `sellora mirror` (live:hist,
+  // live:months) and `sellora erp-copy` (daily:recent, sales:chunk, sales:cat) just before. ba:* always use Ridhi's keys.
+  'daily:recent': [['days=5'], ['days=30']],
+  'live:yoy': [['brand=SP', 'day=2026-11-27', 'ly=2025-11-28'], ['brand=CPC', 'day=2026-12-01', 'ly=2025-12-02']],
+  'live:range': [['brand=SP', 'from=2026-11-15', 'to=2026-12-01'], ['brand=CPC', 'from=2026-11-20', 'to=2026-11-30', 'shift=365']],
+  'live:hist': [['day=2026-12-01'], []],
+  'live:months': [[], ['brand=CPC']],
+  'ba:create': [['type=terms', 'period=WEEK'], ['type=sqp', 'period=MONTH', 'asin={SP_ASIN}']],
+  'ba:poll': [['id={BA_TERMS_ID}'], ['id={BA_SQP_ID}']],
+  'sales:cat': [['brand=SP'], ['brand=CPC']],
+  'sales:chunk': [['book=0', 'start=2', 'rows=5000'], ['book=1', 'start=2', 'rows=5000']],
 };
 /** Examples that cost money (the index in EXAMPLES[route]): run only when the route's switch (PAID_SWITCH) is '1'. */
 export const PAID: Record<string, number[]> = { 'ai:ask': [1], 'dd': [0] };
@@ -145,6 +167,7 @@ export const BATCHES: Record<string, string[]> = {
     'listing:basketAll', 'sales30:chunk', 'sales30'],
   'batch-3': ['asin', 'children', 'research', 'dd'],
   'batch-4': ['age:create', 'age:poll'],
+  'batch-5': ['daily:recent', 'live:yoy', 'live:range', 'live:hist', 'live:months', 'ba:create', 'ba:poll', 'sales:cat', 'sales:chunk'],
 };
 
 /** The example's words with {NAME} filled from PARITY_NAME; the names that are not set, when any. */
