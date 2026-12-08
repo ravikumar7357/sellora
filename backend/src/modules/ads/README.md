@@ -77,6 +77,35 @@ to Claude. What it writes is Sellora's own:
 - **Side by side with Apps Script** (SHADOW): each backend keeps its own month's spend and its own day count, so together
   they can spend up to twice the limit (port map, risk 9).
 
+## The timers (batch 13)
+
+Apps Script runs five timers for the ads screens. They come here in four parts: **13a the nightly** (built), 13b `v2Tick`,
+13c `matchTick`, 13d `entTick` + `decStart` / `decTick`. Code: `timers/`; by hand: `npm run adsjobs` (docs/runbook.md
+"Ads timers").
+
+| Timer | When | What it reads | What it writes | Status |
+|---|---|---|---|---|
+| `nightly` (Nightly.gs `nightlyTick`) | every 10 minutes; a fresh pass at the first tick of a new day at or after 05:00 India time (or after `--reset`) | the orders (Sellora's copy of the ERP's); per brand 3 × 31-day PPC reports and one 30-day search-term, targeting, ad-group and placement report; the Sponsored Products lists (product ads, ad groups, campaigns); SP Sales & Traffic per week | caches `weekly`, `dailyAsin`, `ads`, `adsAsin`, `adsAsinDay`, `srchTerm`, `targeting`, `adGroup`, `placement`, `sessions`; state `NIGHTLY_STATE`; scratch job `nightly` | SHADOW (its steps weekly, adsAsk, adsGet, sess) |
+
+**The same ticks as Apps Script.** A tick works at most 4.5 minutes, saves where it got to after every step and stops; the
+next tick carries on. Kept on purpose (not one long run that resumes): the state after every step is exactly Apps
+Script's `NIGHTLY_STATE` (the page shows it through `?cacheState`, and it is copied on switch day); a tick that dies loses
+at most one step; and Amazon sees the same pace of calls as today. What changed: the scratch tabs (`_weekly`, `_ads` …) are
+rows in `sellora.job_scratch` (core's scratch store); the script lock is the runner's lease `job:nightly` (9 minutes);
+failures mail through core's `jobAlert_` (only when `MAIL_OUT` = 1, once in 6 hours per problem).
+
+**The steps, in Apps Script's order:** daily → shop → shopSku → weekly → adsAsk → adsGet → sess → done.
+`NIGHTLY_PHASES` (`timers/nightly.ts`) lists the steps that have code here. **Vansh adds `daily` and `shop` there in batch
+11** (two lines; the comment above the list says how). `shopSku` stays with the ERP and is never added. A step with no
+code is skipped (logged) to the next step that has code. `weekly`, `ads` and `sessions` do not need `daily`'s output from
+the same pass: only the weekly CHECK reads the `daily` cache, whatever copy is there (the mirror's until batch 11).
+
+**Live or side (core/jobs/live.ts).** The nightly runs on its own (`TIMERS` = 1, the real caches) only when every cache it
+writes is in `MIRROR_SKIP` and nothing holds it back. Today `daily` and `shop` are missing, so it never does. By hand it is
+a SIDE RUN: `side_<name>` copies, state `side_NIGHTLY_STATE`, scratch `side_nightly`, and it starts only after Apps
+Script's own pass is done that day, one side run at a time. `tools/parity.ts --side batch-13a` compares each side copy with
+Apps Script's real one of the same day.
+
 ## What these routes read, and the read-only list
 
 Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/amazon/writes.ts`), tested by name:
@@ -89,6 +118,9 @@ Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/a
 | SP `createReport` `GET_SALES_AND_TRAFFIC_REPORT` | `traffic:create` | `SP_REPORT_TYPES_READ` |
 | SP `getReport`, `getReportDocument` | `traffic:status`, `traffic:fetch` | `SP_KNOWN_READS` (7b) |
 | SP `searchCatalogItems` | `imgs`, `parents` | `SP_KNOWN_READS` (batch 3) |
+| Ads `POST /reporting/reports`, types `spAdvertisedProduct` (DAILY; and by ad group), `spSearchTerm`, `spTargeting`, `spCampaigns` | the nightly's adsAsk step (13a) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
+| Ads `POST /sp/productAds/list`, `/sp/adGroups/list`, `/sp/campaigns/list` (a POST that only lists) | the nightly's ad on/off letters (13a) | `ADS_KNOWN_READS` (`listSponsoredProducts…`) |
+| SP `createReport` `GET_SALES_AND_TRAFFIC_REPORT`, `getReport`, `getReportDocument` | the nightly's sessions step (13a) | `SP_REPORT_TYPES_READ`, `SP_KNOWN_READS` |
 
 The report download links (Ads and SP) are Amazon's own storage, fetched plain with none of our headers, as Apps Script does.
 
@@ -154,3 +186,26 @@ The report download links (Ads and SP) are Amazon's own storage, fetched plain w
 20. **`ai:plan`'s cost:** a call Claude answered with usage (declined, cut off, not JSON, no usable move) is paid; a call
     refused as busy / down / bad key costs nothing but still has an AI log row ($0). No answer at all: no AI log row, but the
     day's count still went up. The 7th call of a day and the refusals before Claude cost nothing and are not logged.
+21. **Nightly: an orders scan that fails skips ahead.** A failed daily scan jumps to weekly (past shop and shopSku); a failed
+    weekly scan jumps to adsAsk, so there is no new `weekly` / `dailyAsin` that night. Each failure mails (once in 6 hours).
+22. **Nightly: `weekly` is published even when its check finds bad weeks** (over 2% off the `daily` cache). The verdict
+    travels with the cache (`check.bad`) and is logged.
+23. **Nightly ad reports:** a FAILED or CANCELLED report is dropped silently; a download error keeps it queued for the next
+    tick (for ever, if it keeps failing: the pass waits). A wide report accepted with no report id is a `lastError`; a PPC
+    window with no id is just left out. A report that turns not-ready between the status check and the download leaves an
+    empty piece (nothing added).
+24. **Nightly: the ad caches hold only tonight's reports.** If every ask fails they are written empty, and a brand whose
+    report failed is missing from that cache until the next night. A brand's place in a cache follows the order its report
+    was read in.
+25. **Nightly sessions: one report per tick** (SP-API's quota), waiting up to 12 × 10 seconds for it; a 429 or a report
+    still building is asked again next tick. FATAL = "no data that week" (held, never asked again). Weeks older than 26
+    drop off the cache.
+26. **Nightly ad on/off letters** are as fresh as that night's lists; a brand whose lists fail keeps its old letters (and its
+    old `stAt`). An ad, group or campaign not in Amazon's lists is `?`.
+27. **No shared script lock any more.** Apps Script's nightly held the one script lock, so `apmTick`, `kwsTick` and
+    `returnsTick` waited for it. Here each job has its own lease: they no longer wait for the nightly.
+28. **The alert mail's last line** says "The server's log and sellora.job_runs have the full story." (Apps Script: "Apps
+    Script → Executions has the full log.").
+29. **Not ported** (editor-only): `installNightly`, `removeNightly` (both: `MIRROR_SKIP`, docs/runbook.md), `nightlyStatus`
+    (→ `adsjobs status`), `nightlyRunNow` (→ `--reset`), `adsRedo` (→ `--redo-ads`), `sessionsRecollect` (→
+    `--recollect-sessions N`), `accCheck`, `cacheTrimAll`.

@@ -23,9 +23,14 @@ import { LEDGER_HEAD, MP, NOW, PAID_HEAD, StandInAmazon, ledgerRow, paidRow, rei
 const BACKEND = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CREDS = { SP_CLIENT_ID: 'a', SP_CLIENT_SECRET: 'b', SP_REFRESH_TOKEN: 'c', CPC_CLIENT_ID: 'd', CPC_CLIENT_SECRET: 'e', CPC_REFRESH_TOKEN: 'f' };
 const services = (env: Record<string, string>) => createServices(loadConfig({ LOG_LEVEL: 'silent', ...env }));
+/* Only the reimbursement jobs: the ads module's timers (batch 13) are tested in ads-13a-*.test.ts (here they are left out:
+ * no Ads keys). */
+const REIMB = /^reimb/;
+const reimbOf = (m: ReturnType<typeof moduleJobs>) => ({ jobs: m.jobs.filter(j => REIMB.test(j.name)), left: m.left.filter(l => REIMB.test(l.job)) });
 
-test('moduleJobs: the three reimbursement jobs, nightly in India time (06:00, 07:00, 08:00), each with its lease; no other module has jobs yet', () => {
-  const m = moduleJobs(services({ DATA_PROVIDER: 'memory', ...CREDS }));
+test('moduleJobs: the three reimbursement jobs, nightly in India time (06:00, 07:00, 08:00), each with its lease', () => {
+  const all = moduleJobs(services({ DATA_PROVIDER: 'memory', ...CREDS })), m = reimbOf(all);
+  assert.deepEqual(all.jobs.map(j => j.name), m.jobs.map(j => j.name), 'without Ads keys, only these run');
   assert.deepEqual(m.left, []);
   assert.deepEqual(m.jobs.map(j => [j.name, j.schedule, j.leaseMs]), [
     ['reimbPaid', { atHours: [6] }, 60 * 60_000], ['reimbLedger', { atHours: [7] }, 240 * 60_000], ['reimbInbound', { atHours: [8] }, 120 * 60_000]]);
@@ -33,13 +38,13 @@ test('moduleJobs: the three reimbursement jobs, nightly in India time (06:00, 07
 });
 
 test('missing keys → each job LEFT OUT with the names it misses (names only), the same form as coreJobs', () => {
-  const noCpc = moduleJobs(services({ DATA_PROVIDER: 'memory', ...CREDS, CPC_REFRESH_TOKEN: '' }));
+  const noCpc = reimbOf(moduleJobs(services({ DATA_PROVIDER: 'memory', ...CREDS, CPC_REFRESH_TOKEN: '' })));
   assert.deepEqual(noCpc.jobs, []);
   assert.deepEqual(noCpc.left, ['reimbPaid', 'reimbLedger', 'reimbInbound'].map(job => ({ job, missing: ['CPC_REFRESH_TOKEN'] })));
   const noDb = services(CREDS);                     // DATA_PROVIDER supabase, without its settings
-  assert.deepEqual(moduleJobs(noDb).left[0], { job: 'reimbPaid', missing: ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] });
+  assert.deepEqual(reimbOf(moduleJobs(noDb)).left[0], { job: 'reimbPaid', missing: ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] });
   const none = services({});
-  assert.deepEqual(moduleJobs(none).left[0]!.missing, ['SP_CLIENT_ID', 'SP_CLIENT_SECRET', 'SP_REFRESH_TOKEN', 'CPC_CLIENT_ID', 'CPC_CLIENT_SECRET', 'CPC_REFRESH_TOKEN', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY']);
+  assert.deepEqual(reimbOf(moduleJobs(none)).left[0]!.missing, ['SP_CLIENT_ID', 'SP_CLIENT_SECRET', 'SP_REFRESH_TOKEN', 'CPC_CLIENT_ID', 'CPC_CLIENT_SECRET', 'CPC_REFRESH_TOKEN', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY']);
   // the same shape the core's list gives
   const core = coreJobs(none);
   assert.deepEqual(Object.keys(core.left[0]!), Object.keys(moduleJobs(none).left[0]!));

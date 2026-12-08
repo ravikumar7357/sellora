@@ -81,7 +81,7 @@ export const SP_REPORT_TYPES_READ: { type: string; by: string }[] = [
   { type: 'GET_BRAND_ANALYTICS_SEARCH_TERMS_REPORT', by: 'baCreate_ type terms (batch 7c helper)' },
   { type: 'GET_BRAND_ANALYTICS_MARKET_BASKET_REPORT', by: 'listing:basketAsk (batch 7c)' },
   { type: 'GET_FBA_INVENTORY_PLANNING_DATA', by: 'age:create (batch 4)' },
-  { type: 'GET_SALES_AND_TRAFFIC_REPORT', by: 'traffic:create (batch 6)' },
+  { type: 'GET_SALES_AND_TRAFFIC_REPORT', by: 'traffic:create (batch 6); the nightly sessions step (batch 13a)' },
   { type: 'GET_FBA_REIMBURSEMENTS_DATA', by: 'the reimbPaid job (batch 14)' },
   { type: 'GET_LEDGER_DETAIL_VIEW_DATA', by: 'the reimbLedger job (batch 14)' },
 ];
@@ -93,6 +93,10 @@ export const ADS_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegE
   { name: 'listProfiles', method: 'GET', path: /^\/v2\/profiles(\?|$)/ },                         // ads:profiles, adsProfileId_
   { name: 'createAsyncReport', method: 'POST', path: /^\/reporting\/reports(\?|$)/ },             // ads:ppcCreate, ads:ppcRange
   { name: 'getAsyncReport', method: 'GET', path: /^\/reporting\/reports\/[^/?]+(\?|$)/ },         // ads:ppcStatus, ads:ppcFetch
+  // batch 13a (the nightly's ad on/off letters, SearchTerms.gs adStateOf_): Sponsored Products LISTS — a POST that only lists
+  { name: 'listSponsoredProductsProductAds', method: 'POST', path: /^\/sp\/productAds\/list(\?|$)/ },
+  { name: 'listSponsoredProductsAdGroups', method: 'POST', path: /^\/sp\/adGroups\/list(\?|$)/ },
+  { name: 'listSponsoredProductsCampaigns', method: 'POST', path: /^\/sp\/campaigns\/list(\?|$)/ },
 ];
 
 /** The known Ads read this call is, if it is one. */
@@ -103,7 +107,10 @@ export function knownAdsRead(method: string, path: string): string | null {
 
 /** The Ads v3 report types a ported route asks createAsyncReport for (a read whatever the type: Amazon only builds a file). */
 export const ADS_REPORT_TYPES_READ: { type: string; by: string }[] = [
-  { type: 'spAdvertisedProduct', by: 'ads:ppcCreate (SUMMARY), ads:ppcRange (DAILY) (batch 6)' },
+  { type: 'spAdvertisedProduct', by: 'ads:ppcCreate (SUMMARY), ads:ppcRange (DAILY) (batch 6); the nightly adsAsk step: PPC and ad groups (batch 13a)' },
+  { type: 'spSearchTerm', by: 'the nightly adsAsk step: search terms (batch 13a)' },
+  { type: 'spTargeting', by: 'the nightly adsAsk step: targeting (batch 13a)' },
+  { type: 'spCampaigns', by: 'the nightly adsAsk step: placement (batch 13a)' },
 ];
 
 const SP_READ_POSTS: RegExp[] = [

@@ -252,7 +252,7 @@ One SKU goes through `lfeed:send`'s ≤ 20-row way only; the > 20-row way (one J
 | Mcf.gs | MCF: ship a Shopify order from FBA | Pricing-API/Mcf.gs | ERP | Shopify/MCF | ERP (not Sellora) | AS | |
 | McfTrack.gs | Nightly MCF order/parcel tracking to own sheet | Pricing-API/McfTrack.gs | ERP | Shopify/MCF | ERP (not Sellora) | AS | MCF_BOOK_ID; mcfStart 3h + mcfTick |
 | Nightly.gs | Nightly pipeline, cache store, accumulators | Pricing-API/Nightly.gs | split | split | split (see sub-table) | AS | |
-| Notifications.gs | Job-failure mail, approval mails, stock-column checks | Pricing-API/Notifications.gs | shared | core/runner + listing | Vishesh (jobAlert_ :14) + Vansh (notifyApproval_ :37, used by listing/launch.js) | AS | stockColsTest/Poll are editor checks |
+| Notifications.gs | Job-failure mail, approval mails, stock-column checks | Pricing-API/Notifications.gs | shared | core/runner + listing | Vishesh (jobAlert_ :14) + Vansh (notifyApproval_ :37, used by listing/launch.js) | AS | stockColsTest/Poll are editor checks; jobAlert_ is ported to core (core/jobs/alert.ts, batch 13a); notifyApproval_ is notify:approval (7b) |
 | OrderAudits.gs | Editor audits of Orders data and nightly caches | Pricing-API/OrderAudits.gs | Sellora (editor-only) | sales data | Vansh | AS | also holds mcfCheck/shopifyCheck (ERP) and accCheck (nightly scratch) |
 | ReplSnap.gs | Replenish snapshot built from FabriCrush Inventory | Pricing-API/ReplSnap.gs | ERP | Replenishment | ERP (not Sellora) | AS | writes repl*/ Firestore |
 | Research.gs | DataDive proxy, pictures/parents, variation explorer, product research | Pricing-API/Research.gs | Sellora | research | Vansh | AS | batch 3: `dd`, `children`, `research` SHADOW (and `sales30*` in 7c); `?imgs=` / `?parents=` SHADOW in batch 6 (the ads module, `backend/src/modules/ads/catalog.ts`) |
@@ -286,16 +286,16 @@ Phase order (Nightly.gs:425-432): daily → shop → shopSku → weekly → adsA
 |---|---|---|---|---|---|---|
 | Settings + helpers | NIGHTLY_* vars, CACHE_CELL, nProp_, nSet_, nowStamp_ | Nightly.gs:20-35 | — | Vishesh | AS | runner |
 | Cache store (main cache sheet) | cacheSheet_, cacheWrite_, cacheTrim_, cacheTrimAll, cacheRead_ | Nightly.gs:38-138 | every main-cache tab | Vishesh | AS | shared store; Code.gs ?cache= reads through cacheRead_; Script Property CACHE_SHEET_ID |
-| Run state | nState_, nSaveState_ | Nightly.gs:139-140 | Script Property NIGHTLY_STATE | Vishesh | AS | |
-| Accumulators (scratch tabs `_<name>`) | accStart_, accAppend_, accReadAll_, accReadRaw_, accClear_ | Nightly.gs:168-255 | `_daily`, `_weekly`, `_dayAsin`, `_ads`…`_sessions` | Vishesh | AS | |
-| Scheduling + control | installNightly, removeNightly, nightlyStatus, nightlyRunNow, nightlyTick, nightlyTickLocked_, adsRedo | Nightly.gs:258-455 | trigger nightlyTick every 10 min | Vishesh | AS | adsRedo resets the ad phases |
+| Run state | nState_, nSaveState_ | Nightly.gs:139-140 | Script Property NIGHTLY_STATE | Vishesh | SHADOW | batch 13a: `NIGHTLY_STATE` in `job_cursor` (side runs: `side_NIGHTLY_STATE`), same shape |
+| Accumulators (scratch tabs `_<name>`) | accStart_, accAppend_, accReadAll_, accReadRaw_, accClear_ | Nightly.gs:168-255 | `_daily`, `_weekly`, `_dayAsin`, `_ads`…`_sessions` | Vishesh | SHADOW | batch 13a: rows in `sellora.job_scratch` (core/gas/scratch.ts), job `nightly` / `side_nightly` |
+| Scheduling + control | installNightly, removeNightly, nightlyStatus, nightlyRunNow, nightlyTick, nightlyTickLocked_, adsRedo | Nightly.gs:258-455 | trigger nightlyTick every 10 min | Vishesh | SHADOW | adsRedo resets the ad phases; batch 13a: the runner's lease `job:nightly` replaces the script lock; nightlyStatus / nightlyRunNow / adsRedo / sessionsRecollect = `npm run adsjobs -- status`, `nightly --reset`, `--redo-ads`, `--recollect-sessions N`; install/remove = MIRROR_SKIP (runbook) |
 | Orders → daily | nPhaseOrders_(st,'daily'), nMergeDaily_ | Nightly.gs:458-486, 540 | (merged with the shop phase into `daily`) | Vansh | AS | sales |
 | Shopify daily totals | nPhaseShop_ | Nightly.gs:753-796 | `daily` (:756) | Vansh | AS | sales: SHOP channel via shopifyDaily_ |
-| Shopify per-SKU | SHOP_SKU_STORES, shopSkuCacheName_, shopSkuBuild_, nPhaseShopSku_ | Nightly.gs:797-842 | `shopSku`, `shopSkuCPC` (:812) | ERP (not Sellora) | AS | read only by Replenish-App |
-| Orders → weekly + per-ASIN days | nPhaseOrders_(st,'weekly'), dayWindowFrom_, nMergeDayAsin_, nMergeWeekly_, nWeekVsDay_ | Nightly.gs:487-535, 674-752 | `weekly` (:504), `dailyAsin` (:505) | Vishesh | AS | feeds PPC & Organic (ads/ppc-organic.js); dailyAsin also read by sales/sales-insight.js |
-| Ads ask | nPhaseAdsAsk_ | Nightly.gs:843-892 | — | Vishesh | AS | ads |
-| Ads get + merges | nPhaseAdsGet_, nMergeAds_, nMergeWide_, nMergeAdsAsin_, nMergeAdsAsinDay_ | Nightly.gs:558-633, 893-965 | `ads`, `adsAsin`, `adsAsinDay`, `srchTerm`, `targeting`, `adGroup`, `placement` (:898-904) | Vishesh | AS | ads |
-| Sessions (Sales & Traffic) | nPhaseSessions_, nMergeSessions_, sessionsRecollect | Nightly.gs:634-673, 966-1034 | `sessions` (:992, :1031) | Vishesh | AS | read by ads/ads-charts.js and ads/ppc-organic.js |
+| Shopify per-SKU | SHOP_SKU_STORES, shopSkuCacheName_, shopSkuBuild_, nPhaseShopSku_ | Nightly.gs:797-842 | `shopSku`, `shopSkuCPC` (:812) | ERP (not Sellora) | AS | read only by Replenish-App; **the nightly cannot move until the ERP builds these itself** (docs/runbook.md "Ads timers") |
+| Orders → weekly + per-ASIN days | nPhaseOrders_(st,'weekly'), dayWindowFrom_, nMergeDayAsin_, nMergeWeekly_, nWeekVsDay_ | Nightly.gs:487-535, 674-752 | `weekly` (:504), `dailyAsin` (:505) | Vishesh | SHADOW | feeds PPC & Organic (ads/ppc-organic.js); dailyAsin also read by sales/sales-insight.js; batch 13a (8 Dec): `backend/src/modules/ads/timers/nightly.ts` |
+| Ads ask | nPhaseAdsAsk_ | Nightly.gs:843-892 | — | Vishesh | SHADOW | ads; batch 13a (8 Dec): `backend/src/modules/ads/timers/nightly.ts`; the wide reports: `timers/wide.ts` |
+| Ads get + merges | nPhaseAdsGet_, nMergeAds_, nMergeWide_, nMergeAdsAsin_, nMergeAdsAsinDay_ | Nightly.gs:558-633, 893-965 | `ads`, `adsAsin`, `adsAsinDay`, `srchTerm`, `targeting`, `adGroup`, `placement` (:898-904) | Vishesh | SHADOW | ads; batch 13a (8 Dec): `backend/src/modules/ads/timers/nightly.ts`; the ad on/off letters (adStateAll_): `timers/wide.ts` |
+| Sessions (Sales & Traffic) | nPhaseSessions_, nMergeSessions_, sessionsRecollect | Nightly.gs:634-673, 966-1034 | `sessions` (:992, :1031) | Vishesh | SHADOW | read by ads/ads-charts.js and ads/ppc-organic.js; batch 13a (8 Dec): `backend/src/modules/ads/timers/nightly.ts` |
 
 ## 5. Sellora-Backend files
 
@@ -467,7 +467,7 @@ localStorage unless the Kind column says otherwise.
 
 | Item | What it is (≤12 words) | Where | Schedule | Owner | Status | Notes |
 |---|---|---|---|---|---|---|
-| nightlyTick | Nightly pipeline worker | Pricing-API/Nightly.gs:279 (installNightly) | every 10 min; fresh pass after 5:00 script time | Vishesh | AS | |
+| nightlyTick | Nightly pipeline worker | Pricing-API/Nightly.gs:279 (installNightly) | every 10 min; fresh pass after 5:00 script time | Vishesh | SHADOW (13a: weekly, adsAsk, adsGet, sess) | batch 13a (8 Dec): job `nightly` (`backend/src/modules/ads/timers`), every 10 min, only when LIVE; by hand `npm run adsjobs` (side runs, `side_` names); not live until batch 11 adds daily + shop AND the ERP builds shopSku itself (docs/runbook.md "Ads timers") |
 | v2Tick | Second nightly worker (v2_* caches) | Pricing-API/V2Nightly.gs:411 (installV2Nightly) | every 10 min | Vishesh | AS | |
 | matchTick | AmazonMatch day totals | Pricing-API/AmazonMatch.gs:81 (matchSetup) | every 10 min | Vishesh | AS | owner unclear, as in table 3 |
 | entTick | Ads entities read | Pricing-API/AdsEntities.gs:146 (entSetup) | daily at 7 and 19 (ENT_HOURS) | Vishesh | AS | |
@@ -516,16 +516,16 @@ Spreadsheets are named by their Script Property (no IDs): **CACHE_SHEET_ID** = m
 | Tab | What it is (≤12 words) | Spreadsheet | Written by | Read by (Sellora frontend) | Owner | Status | Notes |
 |---|---|---|---|---|---|---|---|
 | daily | Day totals per brand + SHOP, ~800 days | CACHE_SHEET_ID | Nightly.gs:756 (nPhaseShop_) | ads/account-trends.js:265, ads/ads-numbers.js:228, ads/ppc-new.js:346, sales/sales-alerts.js:735, sales/sales-check.js:662,673, sales/sales-dashboard.js:101,125 | Vansh | AS | also read by SalesLive, OrderAudits |
-| weekly | Per-ASIN week units/revenue (Orders) | CACHE_SHEET_ID | Nightly.gs:504 | ads/ppc-organic.js:236 | Vishesh | AS | |
-| dailyAsin | Per-ASIN per-day units, 45 days | CACHE_SHEET_ID | Nightly.gs:505 | ads/ppc-organic.js:347, sales/sales-insight.js:329 | Vishesh | AS | |
-| ads | Ad spend/sales per day per brand | CACHE_SHEET_ID | Nightly.gs:898 | ads/account-trends.js:265, ads/ads-numbers.js:228, sales/sales-check.js:672 | Vishesh | AS | |
-| adsAsin | SP ads per ASIN per week | CACHE_SHEET_ID | Nightly.gs:899 | ads/ppc-organic.js:285, sales/sales-check.js:675 | Vishesh | AS | |
-| adsAsinDay | SP ads per ASIN per day | CACHE_SHEET_ID | Nightly.gs:900 | ads/ppc-organic.js:361, sales/sales-alerts.js:749 | Vishesh | AS | |
-| srchTerm | 30-day search terms | CACHE_SHEET_ID | Nightly.gs:901 | ads/ads-health.js:135, ads/search-terms.js:429, listing/kw-win.js:391 | Vishesh | AS | also ListingOptimiser.gs |
-| targeting | 30-day targets | CACHE_SHEET_ID | Nightly.gs:902 | ads/ads-health.js:143, ads/search-terms.js:429 | Vishesh | AS | |
-| adGroup | 30-day ad groups / advertised products | CACHE_SHEET_ID | Nightly.gs:903; SearchTerms.gs:263,288 (agNow) | ads/ads-charts.js:969, ads/search-terms.js:429, listing/kw-win.js:406 | Vishesh | AS | also ListingOptimiser.gs |
-| placement | 30-day placement report | CACHE_SHEET_ID | Nightly.gs:904 | ads/placement.js:80 | Vishesh | AS | |
-| sessions | Sessions/page views per ASIN week | CACHE_SHEET_ID | Nightly.gs:992,1031 | ads/ads-charts.js:1076, ads/ppc-organic.js:314 | Vishesh | AS | |
+| weekly | Per-ASIN week units/revenue (Orders) | CACHE_SHEET_ID | Nightly.gs:504 | ads/ppc-organic.js:236 | Vishesh | SHADOW | batch 13a: also built here by the nightly as `side_weekly` (by hand) until its switch day; `tools/parity.ts --side` |
+| dailyAsin | Per-ASIN per-day units, 45 days | CACHE_SHEET_ID | Nightly.gs:505 | ads/ppc-organic.js:347, sales/sales-insight.js:329 | Vishesh | SHADOW | batch 13a: also built here by the nightly as `side_dailyAsin` (by hand) until its switch day; `tools/parity.ts --side` |
+| ads | Ad spend/sales per day per brand | CACHE_SHEET_ID | Nightly.gs:898 | ads/account-trends.js:265, ads/ads-numbers.js:228, sales/sales-check.js:672 | Vishesh | SHADOW | batch 13a: also built here by the nightly as `side_ads` (by hand) until its switch day; `tools/parity.ts --side` |
+| adsAsin | SP ads per ASIN per week | CACHE_SHEET_ID | Nightly.gs:899 | ads/ppc-organic.js:285, sales/sales-check.js:675 | Vishesh | SHADOW | batch 13a: also built here by the nightly as `side_adsAsin` (by hand) until its switch day; `tools/parity.ts --side` |
+| adsAsinDay | SP ads per ASIN per day | CACHE_SHEET_ID | Nightly.gs:900 | ads/ppc-organic.js:361, sales/sales-alerts.js:749 | Vishesh | SHADOW | batch 13a: also built here by the nightly as `side_adsAsinDay` (by hand) until its switch day; `tools/parity.ts --side` |
+| srchTerm | 30-day search terms | CACHE_SHEET_ID | Nightly.gs:901 | ads/ads-health.js:135, ads/search-terms.js:429, listing/kw-win.js:391 | Vishesh | SHADOW | also ListingOptimiser.gs; batch 13a: also built here by the nightly as `side_srchTerm` (by hand) until its switch day; `tools/parity.ts --side` |
+| targeting | 30-day targets | CACHE_SHEET_ID | Nightly.gs:902 | ads/ads-health.js:143, ads/search-terms.js:429 | Vishesh | SHADOW | batch 13a: also built here by the nightly as `side_targeting` (by hand) until its switch day; `tools/parity.ts --side` |
+| adGroup | 30-day ad groups / advertised products | CACHE_SHEET_ID | Nightly.gs:903; SearchTerms.gs:263,288 (agNow) | ads/ads-charts.js:969, ads/search-terms.js:429, listing/kw-win.js:406 | Vishesh | SHADOW | also ListingOptimiser.gs; batch 13a: also built here by the nightly as `side_adGroup` (by hand) until its switch day; `tools/parity.ts --side` |
+| placement | 30-day placement report | CACHE_SHEET_ID | Nightly.gs:904 | ads/placement.js:80 | Vishesh | SHADOW | batch 13a: also built here by the nightly as `side_placement` (by hand) until its switch day; `tools/parity.ts --side` |
+| sessions | Sessions/page views per ASIN week | CACHE_SHEET_ID | Nightly.gs:992,1031 | ads/ads-charts.js:1076, ads/ppc-organic.js:314 | Vishesh | SHADOW | batch 13a: also built here by the nightly as `side_sessions` (by hand) until its switch day; `tools/parity.ts --side` |
 | shopSku, shopSkuCPC | Shopify per-SKU sold/left | CACHE_SHEET_ID | Nightly.gs:812 (shopSkuBuild_) | none (Replenish-App reads) | ERP (not Sellora) | AS | |
 | matchBiz | Seller Central day totals | CACHE_SHEET_ID | AmazonMatch.gs:294 | ads/account-trends.js:159 (also via tMatchEnsure in sales/sales-check.js) | Vishesh | AS | owner unclear |
 | matchAds | Ads console day totals | CACHE_SHEET_ID | AmazonMatch.gs:295 | ads/account-trends.js:163, sales/sales-check.js (via tMatchEnsure) | Vishesh | AS | owner unclear |
@@ -588,6 +588,10 @@ Other spreadsheets the backend writes (not served by ?cache=): **LIVE_SHEET_ID**
 | amazon (SP-API gateway) | client + gateway, rate limits, retries — stub, no real calls | core/amazon/ | Vansh | NEW | |
 | ads (Ads login) | Amazon Ads login — stub | core/ads/ | Vishesh | NEW | |
 | jobs | job runner, job_runs log, keepOldIfEmpty | core/jobs/ | Vishesh | NEW | no jobs scheduled in Step 1 |
+| scratch store (job_scratch) | the timers' scratch tabs: append pieces, read them back keyed (a piece read twice counts once), clear | core/gas/scratch.ts, core/data/stores.ts | Vansh | NEW | batch 13a, agreed by Vansh 8 Dec (Vishesh wrote it); memory + Supabase, one contract test (test/stores.contract.test.ts) |
+| job alert mail (jobAlert_) | Notifications.gs jobAlert_: "ERP job failed: <job>" to ALERT_TO (else MAIL_FROM), once in 6 hours per problem, through MailApp (MAIL_OUT) | core/jobs/alert.ts | Vansh | NEW | batch 13a, agreed by Vansh 8 Dec; the nightly and AmazonMatch use it, ListingMatch / FixStatus later |
+| live or side (MIRROR_SKIP rule) | a job that writes mirrored caches is LIVE only when every name is in MIRROR_SKIP and nothing waits; otherwise only side runs by hand (`side_` names); the scheduler logs each at start-up | core/jobs/live.ts, core/jobs/scheduler.ts | Vansh | NEW | batch 13a, agreed by Vansh 8 Dec; for every timer that replaces Apps Script's (batches 11, 12, 13) |
+| side-run gate | a side run by hand starts only when Apps Script's same pass is done today (asked read-only) and no other side run is going (lease `side-run`, 15 min); `--force` overrides | core/jobs/side-run.ts | Vansh | NEW | batch 13a, the team's rule of 8 Dec (docs/runbook.md "Ads timers") |
 | module jobs hook | a module's scheduled jobs (`MODULE.jobs`), left out with the names they miss; started with the core's, only when TIMERS = 1 | modules/index.ts (moduleJobs), src/index.ts | Vansh | NEW | batch 14, agreed 8 Dec; first user: the reimbursement jobs |
 | db | Supabase client (schema sellora) + the catalog, perms and listing_changes stores | core/db/ | Vishesh | NEW | modules never import the client (test/no-db-in-modules.test.ts) |
 | config (settings) | env + zod; names only, never values | core/config/ | Vishesh | NEW | |

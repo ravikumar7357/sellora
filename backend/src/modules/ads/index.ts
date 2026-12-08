@@ -9,13 +9,18 @@
  *
  * Batch 8 (8 Dec 2026): POST ai:plan — Plan my moves (ListingAI.gs aiPlan_, Code.gs line 403). It ONLY WRITES A PLAN: Claude
  * orders the page's own suggestions; nothing here calls Amazon. It comes through the door's WRITE_KEY and sign-in check
- * exactly as Code.gs's doPost, and then needs a signed-in person itself (plan.ts). */
+ * exactly as Code.gs's doPost, and then needs a signed-in person itself (plan.ts).
+ *
+ * Batch 13 (8 Dec 2026): the ads TIMERS (timers/): 13a the nightly pass (Nightly.gs: weekly, adsAsk, adsGet, sess; the wide
+ * reports and the ad on/off letters of SearchTerms.gs). They run on the scheduler only when LIVE (core/jobs/live.ts), and by
+ * hand with npm run adsjobs (side copies until then). Amazon: reads only. */
 import type { RouteContext, RouteHandler } from '../../core/router/registry.ts';
 import { adsDeps, setBrand_, type AdsDeps } from './plumbing.ts';
 import { adsProfilesBoth_, ppcCreate_, ppcCreateRange_, ppcFetch_, ppcStatus_ } from './ppc.ts';
 import { dailySalesChunk_, trafficCreate_, trafficFetch_, trafficStatus_, weeklyKeys_, weeklySalesChunk_ } from './weekly.ts';
 import { catParents_, lhImages_ } from './catalog.ts';
 import { aiPlan_ } from './plan.ts';
+import { adsJobs } from './timers/jobs.ts';
 
 const route = (key: string, replaces: string, run: (d: AdsDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'ads', replaces,
@@ -43,4 +48,4 @@ export const routes: RouteHandler[] = [
     : { ok: false, error: 'Sign in again — the backend could not confirm who you are (' + c.who?.why + ').' })),
 ];
 
-export const MODULE = { name: 'ads', owner: 'Vishesh', routes };
+export const MODULE = { name: 'ads', owner: 'Vishesh', routes, jobs: adsJobs };

@@ -10,6 +10,7 @@ import type { OrderLine } from '../src/core/db/orders.ts';
 import { MemoryJobRunLog } from '../src/core/jobs/runner.ts';
 import { newBlob } from '../src/core/gas/utilities.ts';
 import { supabaseStandIn } from './supabase-standin.ts';
+import { readAll } from '../src/core/gas/scratch.ts';
 
 interface UnderTest {
   stores: DataStores;
@@ -213,6 +214,32 @@ for (const p of PROVIDERS) {
     await st.drop('sales_insight', []);
   });
 
+  test(`[${p.name}] job_scratch (batch 13): pieces in the order added, key order kept, repeats dropped (last wins), jobs apart, cleared; past one page`, async () => {
+    const sc = p.make().stores.scratch!;
+    assert.deepEqual(await sc.readRaw('nightly', 'weekly'), []);
+    await sc.append('nightly', 'weekly', { k: 'weekly|0|2', brand: 'SP', d: { Z: 1, A: 2 } });
+    await sc.append('nightly', 'weekly', { k: 'weekly|0|12002', brand: 'SP', d: {} });
+    await sc.append('nightly', 'weekly', { brand: 'CPC', d: { old: true } });
+    await sc.append('nightly', 'weekly', { k: 'weekly|0|2', brand: 'SP', d: { again: 1 } });
+    await sc.append('side_nightly', 'weekly', { k: 'weekly|0|2', brand: 'SP', d: { side: 1 } });
+    await sc.append('nightly', 'ads', { k: 'ads|1', d: {} });
+    const raw = await sc.readRaw('nightly', 'weekly');
+    assert.equal(raw.length, 4);
+    assert.equal(JSON.stringify(raw[0]), '{"k":"weekly|0|2","brand":"SP","d":{"Z":1,"A":2}}', 'the text comes back as written');
+    assert.deepEqual((await readAll(sc, 'nightly', 'weekly')).map(x => JSON.stringify(x)),
+      ['{"k":"weekly|0|12002","brand":"SP","d":{}}', '{"brand":"CPC","d":{"old":true}}', '{"k":"weekly|0|2","brand":"SP","d":{"again":1}}']);
+    assert.deepEqual(await sc.readRaw('side_nightly', 'weekly'), [{ k: 'weekly|0|2', brand: 'SP', d: { side: 1 } }]);
+    await sc.clear('nightly', 'weekly');
+    assert.deepEqual(await sc.readRaw('nightly', 'weekly'), []);
+    assert.equal((await sc.readRaw('side_nightly', 'weekly')).length, 1, 'another job is not touched');
+    assert.equal((await sc.readRaw('nightly', 'ads')).length, 1, 'another name is not touched');
+    for (let i = 0; i < 230; i++) await sc.append('v2', 'v2_weekly', { k: 'v2w|' + i, d: i });
+    const back = await sc.readRaw('v2', 'v2_weekly');
+    assert.equal(back.length, 230);
+    assert.deepEqual([(back[0] as { d: number }).d, (back[229] as { d: number }).d], [0, 229]);
+    await assert.rejects(sc.append('v2', 'x', undefined), /nothing to append/);
+  });
+
   test(`[${p.name}] perms: a row means "may save", any case; no row → no rights`, async () => {
     const u = p.make();
     assert.equal(await u.stores.perms!.hasRights('pat@example.com'), false);
@@ -225,7 +252,7 @@ for (const p of PROVIDERS) {
 
 test('supabase provider without its settings: the stores that need the database are null (as before providers), the job log and signals stay in memory', () => {
   const s = supabaseStores(null, { STORAGE_BUCKET: 'listing-images' });
-  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders', 'aiSaved']);
+  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders', 'aiSaved', 'scratch']);
   assert.ok(s.jobLog instanceof MemoryJobRunLog);
 });
 

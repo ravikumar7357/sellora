@@ -24,7 +24,7 @@ const ADS_KNOWN: Record<string, { read: [string, string]; write: [string, string
 };
 
 test('read-only list: the 3 Ads calls of batch 6 are named; each goes out with AMAZON_WRITES=0; the nearest change is refused', () => {
-  assert.deepEqual(ADS_KNOWN_READS.map(r => r.name), Object.keys(ADS_KNOWN));
+  assert.deepEqual(ADS_KNOWN_READS.map(r => r.name).slice(0, 3), Object.keys(ADS_KNOWN), 'batch 6 first; later batches add theirs (the whole list: ads-13a-*.test.ts)');
   for (const [name, { read, write }] of Object.entries(ADS_KNOWN)) {
     assert.equal(knownAdsRead(read[0], read[1]), name, name);
     assert.equal(isAdsWrite(read[0], read[1]), false, name);
@@ -35,7 +35,7 @@ test('read-only list: the 3 Ads calls of batch 6 are named; each goes out with A
   }
   assert.equal(knownAdsRead('GET', '/reporting/reports/'), null);
   assert.equal(knownAdsRead('POST', '/reporting/reportsX'), null);
-  assert.deepEqual(ADS_REPORT_TYPES_READ.map(r => r.type), ['spAdvertisedProduct']);
+  assert.equal(ADS_REPORT_TYPES_READ[0]!.type, 'spAdvertisedProduct');
 });
 
 /* ================================ ads:profiles ================================ */

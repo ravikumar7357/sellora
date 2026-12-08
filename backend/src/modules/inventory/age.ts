@@ -127,7 +127,7 @@ export async function agePoll_(d: InventoryDeps, brand: Brand, id: string | unde
 
 /** SKU → Parent ASIN from the brand's Catalog (the ERP workbook's col A = SKU, col D = Parent; here sellora.catalog
  *  sku / parent_asin). Any failure → {} ("parents just stay blank"), as Apps Script does without Sheets access. */
-export async function catalogParents_(d: InventoryDeps, brand: Brand): Promise<Record<string, string>> {
+export async function catalogParents_(d: Pick<InventoryDeps, 'catalog' | 'log'>, brand: Brand): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   if (!d.catalog) return out;
   try {

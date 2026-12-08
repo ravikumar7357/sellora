@@ -13,6 +13,7 @@ import { createDb, type Db } from './db/supabase.ts';
 import type { CacheDocStore } from './gas/cache-doc.ts';
 import type { PropertyStore } from './gas/properties.ts';
 import type { LeaseStore } from './gas/lock.ts';
+import type { ScratchStore } from './gas/scratch.ts';
 import { ScriptCache } from './gas/script-cache.ts';
 import { createSession, type Session } from './gas/session.ts';
 import { MailApp, type MailLog, type MailTransport } from './gas/mail.ts';
@@ -56,6 +57,8 @@ export interface Services {
   /** sellora.orders (core/db/orders.ts). Readers use the read side (through core/data/books.ts); only the ERP copy job
    *  writes. */
   orders: OrdersTable | null;
+  /** sellora.job_scratch: the timers' scratch tabs (core/gas/scratch.ts, batch 13). */
+  scratch: ScratchStore | null;
   /** The sign-in check for AUTH_PROVIDER: token → { email } or { why } (core/auth/who-is.ts). */
   whoIs: WhoIs;
   scriptCache: ScriptCache;
@@ -110,6 +113,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     aiCalls: pick('aiCalls'),
     aiSaved: pick('aiSaved'),
     orders: pick('orders'),
+    scratch: pick('scratch'),
     whoIs: o.whoIs ?? createWhoIs(config, { perms }),
     scriptCache,
     session: o.session ?? createSession(config),

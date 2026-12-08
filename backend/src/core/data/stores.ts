@@ -22,6 +22,7 @@ import { MemoryPermsStore, SupabasePermsStore, type PermsStore } from '../db/per
 import { MemoryAiCallStore, SupabaseAiCallStore, type AiCallStore } from '../db/ai-calls.ts';
 import { MemoryOrdersStore, SupabaseOrdersStore, type OrdersTable } from '../db/orders.ts';
 import { MemoryAiSavedStore, SupabaseAiSavedStore, type AiSavedStore } from '../db/ai-saved.ts';
+import { MemoryScratchStore, SupabaseScratchStore, type ScratchStore } from '../gas/scratch.ts';
 
 /** Every table the backend uses, as a store. null = not available (its settings are missing). */
 export interface DataStores {
@@ -37,6 +38,7 @@ export interface DataStores {
   aiCalls: AiCallStore | null;         // sellora.ai_calls (the AI log, the month's Claude spend)
   orders: OrdersTable | null;          // sellora.orders (readers read; only the ERP copy job writes)
   aiSaved: AiSavedStore | null;        // sellora.ai_saved (kept AI answers: SAI_KEEP)
+  scratch: ScratchStore | null;        // sellora.job_scratch (the timers' scratch tabs: batch 13)
 }
 
 export function memoryStores(): DataStores {
@@ -45,6 +47,7 @@ export function memoryStores(): DataStores {
     files: new MemoryFileStore(), listingChanges: new MemoryListingChanges(), jobLog: new MemoryJobRunLog(),
     changes: new MemoryChangeStore(), catalog: new MemoryCatalogStore(), perms: new MemoryPermsStore(),
     aiCalls: new MemoryAiCallStore(), orders: new MemoryOrdersStore(), aiSaved: new MemoryAiSavedStore(),
+    scratch: new MemoryScratchStore(),
   };
 }
 
@@ -53,6 +56,7 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
     return {
       cacheDocs: null, props: null, leases: null, files: null, listingChanges: null,
       jobLog: new MemoryJobRunLog(), changes: new MemoryChangeStore(), catalog: null, perms: null, aiCalls: null, orders: null, aiSaved: null,
+      scratch: null,
     };
   }
   return {
@@ -60,7 +64,7 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
     files: new SupabaseFileStore(db, cfg.STORAGE_BUCKET), listingChanges: new SupabaseListingChanges(db),
     jobLog: new SupabaseJobRunLog(db), changes: new SupabaseChangeStore(db), catalog: new SupabaseCatalogStore(db),
     perms: new SupabasePermsStore(db), aiCalls: new SupabaseAiCallStore(db), orders: new SupabaseOrdersStore(db),
-    aiSaved: new SupabaseAiSavedStore(db),
+    aiSaved: new SupabaseAiSavedStore(db), scratch: new SupabaseScratchStore(db),
   };
 }
 

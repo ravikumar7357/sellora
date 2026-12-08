@@ -69,6 +69,13 @@
  * batch 3: asin, children and research read LIVE Amazon data (prices, offers, BSR): a price that moved between the two asks
  * shows as a difference — ask again. research's batch pricing is heavily rate-limited and both sides use the same keys, so
  * its dbg.priceErr may differ (ignored). children also reads Sellora's copy of the orders: run erp-copy first, as for sales30.
+ * batch 13 (Vishesh): THE TIMERS' CACHES, compared through a SIDE COPY (docs/runbook.md "Ads timers: side runs"):
+ *   node tools/parity.ts --side cache=weekly          Apps Script's ?cache=weekly against Sellora's ?cache=side_weekly
+ *   node tools/parity.ts --side batch-13a             every cache of a part (SIDE_BATCHES below), one after another
+ *   A by-hand run (`npm run adsjobs --prefix backend -- nightly --until-done`, on the droplet, AFTER Apps Script's own pass
+ *   that day) writes side_<name>; the real <name> stays the mirror's. Both copies must be from the SAME DAY (their `at`),
+ *   else nothing is compared (exit 2): yesterday's Apps Script cache against today's side copy differs on purpose.
+ *   `at` and `stAt` (when each was built) are ignored; so are the cache=* fields above.
  * batch 14 (Vishesh): NOTHING TO COMPARE. cache=reimbPaid, cache=reimbLedger and cache=reimbInbound are NEW: Apps Script has no
  * writer (it answers "nothing cached" for them), so they are in no batch group here; they are checked with stand-ins
  * (backend/test/reimb-14-*.test.ts) and by `npm run reimb` on the droplet (docs/runbook.md).
@@ -254,6 +261,60 @@ export const BATCHES: Record<string, string[]> = {
   'batch-10': ['POST limg:patch', 'POST lfix:patch', 'POST lcreate:put', 'POST lfeed:send', 'POST limg:upload'],
 };
 
+/** batch 13 (Vishesh): the caches each timer part writes, compared with --side (Apps Script's <name> against Sellora's
+ *  side_<name>). The nightly's `daily` is not here: its daily and shop steps are Vansh's batch 11. */
+export const SIDE_BATCHES: Record<string, string[]> = {
+  'batch-13a': ['weekly', 'dailyAsin', 'ads', 'adsAsin', 'adsAsinDay', 'srchTerm', 'targeting', 'adGroup', 'placement', 'sessions'],
+};
+/** When each copy was built: never the same on the two sides. */
+export const SIDE_IGNORE = [...new Set([...IGNORE['cache=*']!, 'at', 'stAt'])];
+
+/** The day a ?cache= answer was built: data.at's 'yyyy-MM-dd' (the timers write 'yyyy-MM-dd HH:mm'); null = none. */
+export function cacheDay(body: unknown): string | null {
+  const at = (body as { data?: { at?: unknown } } | null)?.data?.at;
+  const m = typeof at === 'string' ? /^(\d{4}-\d{2}-\d{2})/.exec(at) : null;
+  return m ? m[1]! : null;
+}
+
+/** --side: Apps Script's ?cache=<name> against Sellora's ?cache=side_<name>, only when both are from the same day.
+ *  0 = same, 1 = differences, 2 = not comparable yet (not set up, a copy missing, or two different days). */
+export async function sideCompare(name: string, env: Record<string, string | undefined>): Promise<number> {
+  const oldUrl = env.APPS_SCRIPT_URL, newUrl = env.PARITY_NEW_URL || 'http://localhost:3000/exec', key = env.API_KEY;
+  if (!oldUrl || !key) { console.log('Set APPS_SCRIPT_URL and API_KEY (shell or .env) first.'); return 2; }
+  const a = await ask(oldUrl, questionFor('cache=' + name, []), key);
+  const b = await ask(newUrl, questionFor('cache=side_' + name, []), key);
+  console.log(`Cache ${name}   Apps Script ${a.ms} ms · Sellora's side_${name} ${b.ms} ms (HTTP ${b.status})`);
+  const okOf = (x: unknown) => (x as { ok?: unknown } | null)?.ok === true;
+  if (!okOf(a.body)) { console.log('Apps Script has no ' + name + ' cache: ' + JSON.stringify(a.body).slice(0, 200)); return 2; }
+  if (!okOf(b.body)) {
+    console.log('Sellora has no side_' + name + ' yet. Run the timer by hand on the droplet first (docs/runbook.md "Ads timers: side runs").');
+    return 2;
+  }
+  const dayA = cacheDay(a.body), dayB = cacheDay(b.body);
+  if (!dayA || !dayB) { console.log('No `at` date on ' + (!dayA ? 'Apps Script\'s copy' : 'the side copy') + ': cannot tell they are from the same day.'); return 2; }
+  if (dayA !== dayB) {
+    console.log('Not the same day: Apps Script\'s ' + name + ' is from ' + dayA + ', the side copy from ' + dayB
+      + '. Run the side copy again after Apps Script\'s pass of the same day, then compare.');
+    return 2;
+  }
+  const mine = { ...(b.body as Record<string, unknown>), name };   // ?cache=side_X answers name: 'side_X'
+  const diffs = diffJson(a.body, mine, { ignore: SIDE_IGNORE, tolerance: 0.005 });
+  console.log(diffs.length ? `${diffs.length} difference(s):\n${describe(diffs)}` : 'Same answer.');
+  return diffs.length ? 1 : 0;
+}
+
+async function sideRun(target: string): Promise<number> {
+  const env = { ...envFile(), ...process.env } as Record<string, string | undefined>;
+  const names = SIDE_BATCHES[target] ?? (target ? [target.replace(/^cache=/, '')] : []);
+  if (!names.length) { console.log('Which cache? e.g. node tools/parity.ts --side cache=weekly   or   --side ' + Object.keys(SIDE_BATCHES).join(' | ')); return 2; }
+  let worst = 0;
+  for (const n of names) {
+    if (names.length > 1) console.log('\n== side ' + n);
+    worst = Math.max(worst, await sideCompare(n, env));
+  }
+  return worst;
+}
+
 /** The example's words with {NAME} filled from PARITY_NAME; the names that are not set, when any. */
 export function fillExample(words: string[], env: Record<string, string | undefined>): { words: string[]; missing: string[] } {
   const missing: string[] = [];
@@ -356,6 +417,8 @@ async function main(): Promise<number> {
   const args = process.argv.slice(2);
   const ex = args.indexOf('--examples');
   if (ex >= 0) return examples(args[ex + 1] ?? '');
+  const side = args.indexOf('--side');
+  if (side >= 0) return sideRun(args[side + 1] ?? '');
   const route = args.find(a => !a.startsWith('--') && (args.indexOf(a) === 0 || !a.includes('=')));
   if (!route) { console.log('Which route? e.g. node tools/parity.ts lh:poll brand=CPC id=123'); return 2; }
   if (route.startsWith('POST')) { console.log('POST routes change things — parity never sends them.'); return 2; }

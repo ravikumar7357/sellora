@@ -43,11 +43,68 @@ Anything that needs a real key runs on the droplet, with the droplet's settings:
 | Copy the caches from Apps Script once (`npm run mirror`) | `docker compose exec backend node dist/cli/mirror.js`, in the folder of the droplet's compose file |
 | Copy the ERP's orders + catalog (`npm run erp-copy`) | `docker compose exec backend node dist/cli/erp-copy.js` — only what changed since the last copy; add `--full` for the FIRST copy (or to copy everything again). Needs `ERP_SUPABASE_URL`, `ERP_SUPABASE_KEY` and migration 0006. Read-only on the ERP; no Amazon call. With `TIMERS=1` the server does it every hour by itself |
 | Build the reimbursement caches (`npm run reimb`, batch 14) | `docker compose exec backend node dist/cli/reimb.js` — all three; or add `paid`, `ledger` or `inbound` for one; `--full` reads 18 months again (the first run does anyway); `--brand SP` (or `CPC`) reads one brand, the other keeps its copy. **Reads only at Amazon; writes only `cache_doc`.** Needs both brands' SP-API keys and the database. It prints each report's header line and row counts, the rows per brand and the bytes: **over 5 MB, tell the team**. A cache is never saved with a brand missing: if one has never been read, the run says why and nothing is saved (the page keeps its uploads). Read the result back with `?cache=reimbPaid` (`reimbLedger`, `reimbInbound`), as the page does. With `TIMERS=1` the server does it every night (06:00, 07:00, 08:00 India time) |
+| Ads timers by hand (`npm run adsjobs`, batch 13) | `docker compose exec backend node dist/cli/adsjobs.js status` (or `nightly`, `nightly --until-done` …): **only by the rules in "Ads timers" below** — a side run starts only after Apps Script's own pass that day, one at a time, and writes `side_` copies only. Reads only at Amazon |
 | Parity (`tools/parity.ts`) | from a checkout of this repo, with Node 24: `node --env-file=/opt/sellora/.env tools/parity.ts --examples batch-7a` |
 | Parity for POSTs (batches 8, 9) | add `PARITY_POST=1` in front: `PARITY_POST=1 node --env-file=/opt/sellora/.env tools/parity.ts --examples batch-9` (or `batch-8`: `POST ai:plan`, both examples refused before Claude, no paid one). Each example is refused before anything is saved. To get past the sign-in, also put `PARITY_ID_TOKEN=<a signed-in person's token>` in front, for that one run only (it stops working within an hour; never save it in a file). `PARITY_AI=1` adds the one example that calls Claude |
 
 The droplet's layout (its folder, its compose file, Node for `tools/`) is set up in Vishesh's batch 0
 (`infra/server/`). Until that's done, these runs wait: they never move to a PC.
+
+## Ads timers (batch 13): side runs by hand, and switch day
+
+**THE BLOCKER, FIRST: the nightly cannot move here until the ERP has its own way to build `shopSku` / `shopSkuCPC`**
+(Replenish-App reads them). Apps Script's nightly builds them in its `shopSku` step and Sellora never will (they are the
+ERP's), so turning Apps Script's nightly off would stop them. The nightly also waits for Vansh's batch 11 (its `daily`
+and `shop` steps). `adsjobs.js status` says what each timer still waits for.
+
+### Side runs (to compare with Apps Script before the switch)
+
+A side run uses the SAME Amazon keys as the live Apps Script timers, so it must never make old Sellora fail (shared rate
+limits and report quotas). The command enforces these rules; `--force` skips the first two, only when you are sure:
+
+1. **Only after Apps Script's own pass is done that day.** For the nightly: Apps Script's `?cacheState` shows today's
+   date and phase `done`. Otherwise the command refuses (it asks Apps Script, read-only).
+2. **One side run at a time, of any job:** a 15-minute slot (`side-run` in `job_cursor`), taken again before every tick.
+3. **It never writes a real name.** It writes `side_<name>` (`side_weekly` …), its state `side_NIGHTLY_STATE` and its
+   scratch `side_nightly`. The real names stay the mirror's. Where a cache adds onto what is already there (sessions),
+   the side run starts from the mirror's real copy.
+
+| What | How, on the droplet |
+|---|---|
+| Each timer: LIVE or WAITING (and why), its real and side state | `docker compose exec backend node dist/cli/adsjobs.js status` |
+| One tick now | `… adsjobs.js nightly` |
+| The whole pass, a tick every 10 minutes (at most 12 hours) | `… adsjobs.js nightly --until-done`, in the foreground. Ctrl-C or a closed SSH stops it politely and frees the slot; **the same command again carries on** from where it got to. A run killed hard keeps the slot for at most 15 minutes |
+| A fresh pass whatever the hour (`nightlyRunNow`) | `… adsjobs.js nightly --reset` (waits up to 8 minutes for a running tick) |
+| Ask for the ad reports again (`adsRedo`) | `… adsjobs.js nightly --redo-ads` |
+| Ask again for the last N weeks of sessions (`sessionsRecollect`) | `… adsjobs.js nightly --recollect-sessions 8` |
+| Compare with Apps Script | `node --env-file=/opt/sellora/.env tools/parity.ts --side batch-13a` (or `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days; `at` and `stAt` are ignored |
+
+The first side run copies `sessHave` (the weeks of sessions Apps Script already holds) from `?cacheState`, so it asks
+only for the weeks Apps Script would. The report names are Apps Script's own, so Amazon answers a repeat with the report
+it already has (425 "duplicate"): a side run after Apps Script's pass mostly reuses Apps Script's reports.
+
+### Switch day, per timer (rule 12: in one go, the same day)
+
+A timer runs here only when every cache it writes is in `MIRROR_SKIP` and nothing else holds it back. So adding its
+names to `MIRROR_SKIP` IS the switch on this side: the mirror stops copying them and (with `TIMERS=1`) the server starts
+the timer — the mirror and a job never both write one cache. The server's start-up log says, for each timer, `job is
+LIVE` or `job is WAITING` with the names still missing.
+
+**nightly** — blocked until the ERP builds `shopSku` itself (above) and batch 11's `daily` + `shop` are in:
+1. `adsjobs.js status`: nothing waiting but the `MIRROR_SKIP` names.
+2. After Apps Script's pass is done that morning (`?cacheState`: phase `done`), whoever has Apps Script access runs
+   `removeNightly` in the editor (its trigger off).
+3. Run the mirror once (`mirror.js`), so the real caches are today's.
+4. Copy its state: `adsjobs.js state:copy NIGHTLY_STATE --from-apps-script` (keeps `sessHave`).
+5. In the droplet's environment add `daily,weekly,dailyAsin,ads,adsAsin,adsAsinDay,srchTerm,targeting,adGroup,placement,sessions`
+   to `MIRROR_SKIP`, `TIMERS=1`; restart. The log must say `job is LIVE` for `nightly`.
+6. The next morning: `?cacheState` here shows today's pass with phase `done`, the `nightly` rows in `job_runs` are `ok`,
+   and `?cache=weekly` here has today's `at`.
+
+**v2** (13b, the same day as the nightly), **match** (13c), **ent** and **dec** (13d): added with their parts.
+
+To undo: take the names out of `MIRROR_SKIP` and restart (the timer stops here, the mirror copies again), then turn the
+Apps Script trigger back on.
 
 ## Health
 
