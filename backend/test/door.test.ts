@@ -18,7 +18,7 @@ test('GET /health answers', async () => {
   const b = r.json();
   assert.equal(b.ok, true);
   assert.equal(b.service, 'sellora-backend');
-  assert.equal(b.routesPorted, 47, 'the core routes (cache, ping, cacheState) + batch 7a (11 listing reads) + batch 7b (7) + batch 7c (10 GET + POST listing:review) + batch 3 (asin, children, research, dd) + batch 4 (age:create, age:poll) + batch 5 (9 sales reads)');
+  assert.equal(b.routesPorted, 60, 'the core routes (cache, ping, cacheState) + batch 7a (11 listing reads) + batch 7b (7) + batch 7c (10 GET + POST listing:review) + batch 3 (asin, children, research, dd) + batch 4 (age:create, age:poll) + batch 5 (9 sales reads) + batch 6 (13 ads reads)');
   assert.deepEqual(b.switches, { AMAZON_WRITES: '0', MAIL_OUT: '0', TIMERS: '0' });
   assert.ok(b.missing['the database (cache, state, job log)'].includes('SUPABASE_URL'));
   assert.deepEqual(b.modules, ['listing', 'sales', 'research', 'ads', 'reimbursement', 'inventory']);
@@ -41,8 +41,9 @@ test('GET: the key gate answers exactly like Code.gs', async () => {
 
 test('GET: every route not ported answers 501 {ok:false, error:"not ported yet"}', async () => {
   const app = await buildServer(cfg(), { writerOf: nobody });
-  // (children, asin — the default, also with no route at all — are ported in batch 3; live=yoy in batch 5; ba=check is retired)
-  for (const q of ['lh=aplus&brand=CPC', 'imgs=B0X', 'parents=B0X', 'ads=ppcStatus', 'ba=check', 'route=lh:aplus', 'listing=audit']) {
+  // (children, asin — the default, also with no route at all — are ported in batch 3; live=yoy in batch 5; ba=check is retired;
+  // imgs, parents and ads=… are ported in batch 6, whose retired agNow / adState routes stand in for them here)
+  for (const q of ['lh=aplus&brand=CPC', 'agNow=ask&brand=SP', 'agNow=get&id=R1', 'adState=build', 'ba=check', 'route=lh:aplus', 'listing=audit']) {
     const r = await app.inject({ method: 'GET', url: '/exec?key=read-key&' + q });
     assert.equal(r.statusCode, 501, q);
     assert.deepEqual(r.json(), { ok: false, error: 'not ported yet' }, q);

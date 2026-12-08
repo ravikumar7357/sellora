@@ -96,7 +96,7 @@ test('parity, batch 7c: ai:ask costs money — only task=status runs unless PARI
   assert.deepEqual(runnable('ai:ask', { PARITY_AI: '0' }).map(x => x.index), [0]);
   assert.deepEqual(runnable('ai:ask', { PARITY_AI: '1' }).map(x => x.index), [0, 1]);
   assert.match(runnable('ai:ask', {})[0]!.words.join('&'), /^task=status$/);
-  assert.deepEqual(Object.keys(HELD), [], 'batch 2: nothing waits any more');
+  assert.deepEqual(Object.keys(HELD), ['ads:ppcCreate'], 'batch 2: sales30 waits no more; batch 6 (Vishesh): ads:ppcCreate is held — Amazon refuses a second identical ask');
   assert.deepEqual(runnable('sales30', {}).map(x => x.words), [[], ['brand=CPC']]);
   assert.deepEqual(runnable('sales30:chunk', {}).length, 2);
   assert.deepEqual(runnable('listing:periods', {}).map(x => x.index), [0, 1]);

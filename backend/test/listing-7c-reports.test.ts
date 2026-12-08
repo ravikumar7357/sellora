@@ -21,7 +21,8 @@ const REPORTS = '/reports/2021-06-30/reports';
 test('report types: SQP, Search Terms and Market Basket are reads — createReport for each passes with AMAZON_WRITES=0', () => {
   assert.deepEqual(SP_REPORT_TYPES_READ.map(r => r.type), ['GET_MERCHANT_LISTINGS_ALL_DATA', 'GET_BRAND_ANALYTICS_SEARCH_QUERY_PERFORMANCE_REPORT',
     'GET_BRAND_ANALYTICS_SEARCH_TERMS_REPORT', 'GET_BRAND_ANALYTICS_MARKET_BASKET_REPORT',
-    'GET_FBA_INVENTORY_PLANNING_DATA']);   // batch 4 (Vishesh): age:create, tested in inventory-4.test.ts
+    'GET_FBA_INVENTORY_PLANNING_DATA',     // batch 4 (Vishesh): age:create, tested in inventory-4.test.ts
+    'GET_SALES_AND_TRAFFIC_REPORT']);      // batch 6 (Vishesh): traffic:create, tested in ads-6-weekly.test.ts
   for (const { type } of SP_REPORT_TYPES_READ) {
     assert.equal(knownRead('POST', REPORTS), 'createReport', type);
     assert.equal(isSpWrite('POST', REPORTS), false, type);

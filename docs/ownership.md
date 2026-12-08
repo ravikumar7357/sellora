@@ -158,22 +158,22 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `research` | GET | researchProducts_ | Research.gs | core/admin-access.js, core/nav.js, research/product-research.js | research | Vansh | SHADOW | batch 3 |
 | `dd` | GET | ddProxy_ | Research.gs | research/keywords.js | research | Vansh | SHADOW | batch 3; parity calls DataDive only with PARITY_DD=1 |
 | `asin` | GET | fetchCatalog_, fetchOffers_, fetchFees_ | Lookups.gs | core/backend.js | research | Vansh | SHADOW | batch 3 |
-| `ads:profiles` | GET | adsProfilesBoth_ | AdsApi.gs | — | ads | Vishesh | AS | no caller in Sellora; R-one Backend/ has a port |
-| `ads:ppcCreate` | GET | ppcCreate_ | AdsApi.gs | listing/launch.js | ads | Vishesh | AS |  |
-| `ads:ppcRange` | GET | ppcCreateRange_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js | ads | Vishesh | AS |  |
-| `ads:ppcStatus` | GET | ppcStatus_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js, listing/launch.js | ads | Vishesh | AS |  |
-| `ads:ppcFetch` | GET | ppcFetch_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js, listing/launch.js | ads | Vishesh | AS |  |
-| `daily:sales` | GET | dailySalesChunk_ | WeeklyPpc.gs | ads/placement.js | ads | Vishesh | AS |  |
-| `imgs` | GET | lhImages_ | Research.gs | ads/deal-calendar.js, ads/planner.js, listing/flat-file.js, listing/stock-import.js | ads | Vishesh | AS |  |
-| `parents` | GET | catParents_ | Research.gs | ads/placement-decide.js, ads/ppc-new.js, ads/search-terms.js, listing/launch.js, listing/listing-content.js, listing/listing-workspace.js, listing/season-planner.js, listing/title-fix.js | ads | Vishesh | AS |  |
-| `weekly:sales` | GET | weeklySalesChunk_ | WeeklyPpc.gs | ads/ppc-organic.js, core/nav.js | ads | Vishesh | AS |  |
-| `weekly:keys` | GET | weeklyKeys_ | WeeklyPpc.gs | — | ads | Vishesh | AS | no caller in Sellora; R-one Backend/ has a port |
-| `traffic:create` | GET | trafficCreate_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | AS |  |
-| `traffic:status` | GET | trafficStatus_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | AS |  |
-| `traffic:fetch` | GET | trafficFetch_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | AS |  |
-| `agNow:ask` | GET | agNowAsk_ | SearchTerms.gs | — | ads | Vishesh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
-| `agNow:get` | GET | agNowGet_ | SearchTerms.gs | — | ads | Vishesh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
-| `adState:build` | GET | adStateAll_ | SearchTerms.gs | — | ads | Vishesh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
+| `ads:profiles` | GET | adsProfilesBoth_ | AdsApi.gs | — | ads | Vishesh | SHADOW | no caller in Sellora (a connection test; R-one Backend/ has a port): ported anyway — the quickest check that the droplet's Ads keys work. batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
+| `ads:ppcCreate` | GET | ppcCreate_ | AdsApi.gs | listing/launch.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
+| `ads:ppcRange` | GET | ppcCreateRange_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
+| `ads:ppcStatus` | GET | ppcStatus_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js, listing/launch.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
+| `ads:ppcFetch` | GET | ppcFetch_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js, listing/launch.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
+| `daily:sales` | GET | dailySalesChunk_ | WeeklyPpc.gs | ads/placement.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
+| `imgs` | GET | lhImages_ | Research.gs | ads/deal-calendar.js, ads/planner.js, listing/flat-file.js, listing/stock-import.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/catalog.ts` |
+| `parents` | GET | catParents_ | Research.gs | ads/placement-decide.js, ads/ppc-new.js, ads/search-terms.js, listing/launch.js, listing/listing-content.js, listing/listing-workspace.js, listing/season-planner.js, listing/title-fix.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/catalog.ts` |
+| `weekly:sales` | GET | weeklySalesChunk_ | WeeklyPpc.gs | ads/ppc-organic.js, core/nav.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
+| `weekly:keys` | GET | weeklyKeys_ | WeeklyPpc.gs | — | ads | Vishesh | SHADOW | no caller in Sellora (R-one Backend/ has a port): ported anyway — weekly:sales uses the same code. batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
+| `traffic:create` | GET | trafficCreate_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
+| `traffic:status` | GET | trafficStatus_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
+| `traffic:fetch` | GET | trafficFetch_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
+| `agNow:ask` | GET | agNowAsk_ | SearchTerms.gs | — | ads | Vishesh | retire | batch 6 (8 Dec): not ported — no caller in the page copy or in any ridhi-apps app (current commit, devA, main, devB); answers 501 here. Delete from Apps Script only with a yes from whoever has Apps Script access |
+| `agNow:get` | GET | agNowGet_ | SearchTerms.gs | — | ads | Vishesh | retire | batch 6 (8 Dec): not ported — no caller in the page copy or in any ridhi-apps app (current commit, devA, main, devB); answers 501 here. Delete from Apps Script only with a yes from whoever has Apps Script access |
+| `adState:build` | GET | adStateAll_ | SearchTerms.gs | — | ads | Vishesh | retire | batch 6 (8 Dec): not ported — no caller in the page copy or in any ridhi-apps app (current commit, devA, main, devB); answers 501 here. Delete from Apps Script only with a yes from whoever has Apps Script access |
 | `POST ai:plan` | POST | aiPlan_ | ListingAI.gs | ads/search-terms.js | ads | Vishesh | AS |  |
 | `age:create` | GET | ageCreate_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | inventory | Vishesh | SHADOW | batch 4 (8 Dec): `backend/src/modules/inventory/age.ts` |
 | `age:poll` | GET | agePoll_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | inventory | Vishesh | SHADOW | batch 4 (8 Dec): `backend/src/modules/inventory/age.ts` |
@@ -204,7 +204,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 
 | Item | What it is (≤12 words) | Where | Kind | Module | Owner | Status | Notes |
 |---|---|---|---|---|---|---|---|
-| AdsApi.gs | Amazon Ads API: token, profiles, PPC reports, editor checks | Pricing-API/AdsApi.gs | shared core (Ads login) | ads | Vishesh | AS | |
+| AdsApi.gs | Amazon Ads API: token, profiles, PPC reports, editor checks | Pricing-API/AdsApi.gs | shared core (Ads login) | ads | Vishesh | SHADOW | the login is core (`core/ads/login.ts`, Step B); batch 6 (8 Dec): the 5 `ads:*` routes in `backend/src/modules/ads/ppc.ts`; the editor checks (adsCheck, adsAuthUrl, adsExchange, spCheck, promoProbe, dayCheck, dailyTest, ppcTest, adsTest) are not ported |
 | AdsDecide.gs | Search terms/targets split settled vs recent days | Pricing-API/AdsDecide.gs | Sellora | ads | Vishesh | AS | writes stSettled…plcRecent to the Ads cache; decStart/decTick timers |
 | AdsEntities.gs | SP campaigns/ad groups/keywords IDs, bids; Ads cache book | Pricing-API/AdsEntities.gs | Sellora | ads | Vishesh | AS | adsBook_/adsPut_/adsCacheRead_ (:81/:101/:114), ADS_TABS (:77) |
 | AmazonMatch.gs | Amazon's own day totals (matchBiz/matchAds) | Pricing-API/AmazonMatch.gs | Sellora | ads / sales | Vishesh | AS | **unclear**: read by ads/account-trends.js and sales/sales-check.js |
@@ -235,13 +235,13 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | Notifications.gs | Job-failure mail, approval mails, stock-column checks | Pricing-API/Notifications.gs | shared | core/runner + listing | Vishesh (jobAlert_ :14) + Vansh (notifyApproval_ :37, used by listing/launch.js) | AS | stockColsTest/Poll are editor checks |
 | OrderAudits.gs | Editor audits of Orders data and nightly caches | Pricing-API/OrderAudits.gs | Sellora (editor-only) | sales data | Vansh | AS | also holds mcfCheck/shopifyCheck (ERP) and accCheck (nightly scratch) |
 | ReplSnap.gs | Replenish snapshot built from FabriCrush Inventory | Pricing-API/ReplSnap.gs | ERP | Replenishment | ERP (not Sellora) | AS | writes repl*/ Firestore |
-| Research.gs | DataDive proxy, pictures/parents, variation explorer, product research | Pricing-API/Research.gs | Sellora | research | Vansh | AS | batch 3: `dd`, `children`, `research` SHADOW (and `sales30*` in 7c); `?imgs=` / `?parents=` still AS |
+| Research.gs | DataDive proxy, pictures/parents, variation explorer, product research | Pricing-API/Research.gs | Sellora | research | Vansh | AS | batch 3: `dd`, `children`, `research` SHADOW (and `sales30*` in 7c); `?imgs=` / `?parents=` SHADOW in batch 6 (the ads module, `backend/src/modules/ads/catalog.ts`) |
 | Returns.gs | FBA customer returns into cache "returns" | Pricing-API/Returns.gs | Sellora | sales | Vansh | AS | header says NOT DEPLOYED YET |
 | SalesAI.gs | "This week in plain English" Claude summary | Pricing-API/SalesAI.gs | Sellora | sales | Vansh | AS | |
 | SalesAnalysis.gs | Sales Analysis from Orders workbooks in chunks | Pricing-API/SalesAnalysis.gs | Sellora | sales | Vansh | AS | |
 | SalesLive.gs | Live vs Last Year, snapshot sheet, month/ads caches | Pricing-API/SalesLive.gs | Sellora | sales | Vansh | AS | liveSnapshotJob 15 min; LIVE_SHEET_ID |
 | SbMirror.gs | Double write of Firestore batches to Supabase | Pricing-API/SbMirror.gs | ERP | R-one ERP data | ERP (not Sellora) | AS | for InvSync/ReplSnap/ShopifyCache commits |
-| SearchTerms.gs | Search-term/targeting/ad-group/placement report plumbing | Pricing-API/SearchTerms.gs | Sellora | ads | Vishesh | AS | also holds diagnostics fulfilDiag_/shopTest_/mcfDiag_ (ERP, DEBUG_ROUTES) |
+| SearchTerms.gs | Search-term/targeting/ad-group/placement report plumbing | Pricing-API/SearchTerms.gs | Sellora | ads | Vishesh | AS | batch 6: `adsAsk_` ported (in `modules/ads/ppc.ts`); `agNow:ask`, `agNow:get`, `adState:build` retired; the wide-report plumbing is the nightly's (batch 13); also holds diagnostics fulfilDiag_/shopTest_/mcfDiag_ (ERP, DEBUG_ROUTES) |
 | Setup.gs | One-time setup helper (API_KEY, checks) | Pricing-API/Setup.gs | shared core (settings) | platform | Vishesh | AS | |
 | Shopify.gs | Shopify tokens, REST, orders, daily totals | Pricing-API/Shopify.gs | shared | sales channel + ERP orders | Vansh | AS | shopifyDaily_ feeds nightly shop phase and SalesLive; shopifyOrders_/photos also serve ERP Shopify Orders |
 | ShopifyCache.gs | Shared Firestore copy of Shopify orders | Pricing-API/ShopifyCache.gs | ERP | Shopify Orders | ERP (not Sellora) | AS | header says NOT installed |
@@ -254,7 +254,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | V2Nightly.gs | Second nightly worker: v2_* caches | Pricing-API/V2Nightly.gs | Sellora | ads (PPC new) | Vishesh | AS | v2Tick 10 min; scratch V2N_SCRATCH_ID |
 | V2Orders.gs | ORDERS_V2: orders per ASIN chunk reader | Pricing-API/V2Orders.gs | Sellora | ads (PPC new) | Vishesh | AS | |
 | V2Test.gs | Editor checks for ORDERS_V2 (test_* caches) | Pricing-API/V2Test.gs | Sellora (editor-only) | ads | Vishesh | AS | |
-| WeeklyPpc.gs | Weekly PPC & Organic: orders chunks, traffic reports | Pricing-API/WeeklyPpc.gs | Sellora | ads (+ sales) | Vishesh (weeklySalesChunk_, traffic*) + Vansh (dailySalesChunk_ :150, dailyRecent_ :227) | AS | dailyRecent_ serves ?daily=recent for sales-dashboard/account-trends |
+| WeeklyPpc.gs | Weekly PPC & Organic: orders chunks, traffic reports | Pricing-API/WeeklyPpc.gs | Sellora | ads (+ sales) | Vishesh (weeklySalesChunk_, traffic*) + Vansh (dailySalesChunk_ :150, dailyRecent_ :227) | AS | dailyRecent_ serves ?daily=recent for sales-dashboard/account-trends; batch 6 (8 Dec): weeklyKeys_, weeklySalesChunk_, dailySalesChunk_ (the `daily:sales` route is ads') and traffic* SHADOW in `backend/src/modules/ads/weekly.ts`; dailyRecent_ stays with Vansh (batch 5) |
 | WideTest.gs | Hand-run test of four 30-day ad reports | Pricing-API/WideTest.gs | Sellora (editor-only) | ads | Vishesh | AS | |
 | appsscript.json | Apps Script manifest | Pricing-API/appsscript.json | platform | platform | Vishesh | AS | |
 

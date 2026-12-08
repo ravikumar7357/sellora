@@ -59,24 +59,26 @@ reads and `notify:approval` (behind `MAIL_OUT`); `lh:aplus` is marked **retire**
 Batch 7c (7 Dec): `listing:review` (GET + POST form), `ai:ask`, the SQP and Market Basket reports, `listing:periods`,
 `sales30`, `sales30:chunk`; `listing:audit` and `listing:keywords` are marked **retire** (nothing calls them).
 Batch 4 (8 Dec): `age:create`, `age:poll` (FBA inventory age; the parent ASIN from the CatalogStore).
+Batch 6 (8 Dec): the 13 ads reads (`ads:profiles`, `ads:ppcCreate/Range/Status/Fetch`, `daily:sales`, `imgs`, `parents`,
+`weekly:sales`, `weekly:keys`, `traffic:create/status/fetch`); `agNow:ask`, `agNow:get`, `adState:build` are marked **retire**.
 
 | Route | .gs function (file:line) | R / W | What it uses | Module | Code.gs line |
 |---|---|---|---|---|---|
 | `ping` | getToken_ (SpApi.gs:18) | R | SP (login only) | core | 139 |
 | `children` | exploreChildren_ (Research.gs:348) | R | SP catalog, INV orders | research · **SHADOW** (3) | 146 |
-| `ads:profiles` | adsProfilesBoth_ (AdsApi.gs:79) | R | ADS profiles, CACHE | ads | 156 |
-| `ads:ppcCreate` | ppcCreate_ (AdsApi.gs:503) | R | ADS report (ask) | ads | 159 |
-| `ads:ppcRange` | ppcCreateRange_ (AdsApi.gs:533) | R | ADS report (ask) | ads | 160 |
-| `ads:ppcStatus` | ppcStatus_ (AdsApi.gs:560) | R | ADS report (poll) | ads | 161 |
-| `ads:ppcFetch` | ppcFetch_ (AdsApi.gs:575) | R | ADS report (download, gunzip) | ads | 162 |
-| `daily:sales` | dailySalesChunk_ (WeeklyPpc.gs:150) | R | INV orders | ads | 164 |
+| `ads:profiles` | adsProfilesBoth_ (AdsApi.gs:79) | R | ADS profiles, CACHE | ads · **SHADOW** (6) | 156 |
+| `ads:ppcCreate` | ppcCreate_ (AdsApi.gs:503) | R | ADS report (ask) | ads · **SHADOW** (6) | 159 |
+| `ads:ppcRange` | ppcCreateRange_ (AdsApi.gs:533) | R | ADS report (ask) | ads · **SHADOW** (6) | 160 |
+| `ads:ppcStatus` | ppcStatus_ (AdsApi.gs:560) | R | ADS report (poll) | ads · **SHADOW** (6) | 161 |
+| `ads:ppcFetch` | ppcFetch_ (AdsApi.gs:575) | R | ADS report (download, gunzip) | ads · **SHADOW** (6) | 162 |
+| `daily:sales` | dailySalesChunk_ (WeeklyPpc.gs:150) | R | INV orders | ads · **SHADOW** (6) | 164 |
 | `daily:recent` | dailyRecent_ (WeeklyPpc.gs:227) | R | INV orders (tail) | sales · **SHADOW** (5) | 166 |
 | `live:yoy` | liveYoy_ (SalesLive.gs:48) | R | SP Sales API, CACHE, PROPS `LIVE_ADS_<b>` (the ads the 15-min job stored — no Ads call here), SHOP, META | sales · **SHADOW** (5): switch only after batch 11 | 168 |
 | `live:range` | liveRange_ (SalesLive.gs:434) | R | SP Sales API, CACHE | sales · **SHADOW** (5) | 169 |
 | `live:hist` | liveHist_ (SalesLive.gs:365) | R | SHEET main cache (`daily`, `ads`, `shopCPC`, `recent`, `adsDay`) | sales · **SHADOW** (5) | 171 |
 | `live:months` | liveMonths_ (SalesLive.gs:532) | R | SHEET main cache (`monthAsin`, `monthWip`, `monthAds`, `amzPage`) | sales · **SHADOW** (5) | 173 |
-| `imgs` | lhImages_ (Research.gs:39) | R | SP catalog | ads | 175 |
-| `parents` | catParents_ (Research.gs:105) | R | SP catalog | ads | 177 |
+| `imgs` | lhImages_ (Research.gs:39) | R | SP catalog | ads · **SHADOW** (6) | 175 |
+| `parents` | catParents_ (Research.gs:105) | R | SP catalog | ads · **SHADOW** (6) | 177 |
 | `kwscout:run` | kwsAsk_ (KeywordScout.gs:223) | W | PROPS `KWS_STATE`/`KWS_EXTRA`, starts a one-off trigger | listing | 215 |
 | `kwscout:status` | kwsStatus_ (KeywordScout.gs:235) | R | PROPS `KWS_STATE` | listing | 216 |
 | `cache` (Ads tabs) | adsCacheRead_ (AdsEntities.gs:114) | R | SHEET Ads cache (the 7 `ADS_TABS`) | core | 218–221 |
@@ -103,11 +105,11 @@ Batch 4 (8 Dec): `age:create`, `age:poll` (FBA inventory age; the parent ASIN fr
 | `listing:basketAsk` | basketAsk_ (MarketBasket.gs:24) | R | SP report (ask) | listing · **SHADOW** (7c) | 261 |
 | `listing:basketGet` | basketGet_ (MarketBasket.gs:46) | R | SP report (collect) | listing · **SHADOW** (7c) | 262 |
 | `listing:basketAll` | basketAll_ (MarketBasket.gs:142) | R | SP report (collect) | listing · **SHADOW** (7c) | 263 |
-| `weekly:sales` | weeklySalesChunk_ (WeeklyPpc.gs:67) | R | INV orders | ads | 266 |
-| `weekly:keys` | weeklyKeys_ (WeeklyPpc.gs:43) | R | nothing (date maths) | ads | 267 |
-| `traffic:create` | trafficCreate_ (WeeklyPpc.gs:318) | R | SP report (ask) | ads | 268 |
-| `traffic:status` | trafficStatus_ (WeeklyPpc.gs:330) | R | SP report (poll) | ads | 269 |
-| `traffic:fetch` | trafficFetch_ (WeeklyPpc.gs:345) | R | SP report (download) | ads | 270 |
+| `weekly:sales` | weeklySalesChunk_ (WeeklyPpc.gs:67) | R | INV orders | ads · **SHADOW** (6) | 266 |
+| `weekly:keys` | weeklyKeys_ (WeeklyPpc.gs:43) | R | nothing (date maths) | ads · **SHADOW** (6) | 267 |
+| `traffic:create` | trafficCreate_ (WeeklyPpc.gs:318) | R | SP report (ask) | ads · **SHADOW** (6) | 268 |
+| `traffic:status` | trafficStatus_ (WeeklyPpc.gs:330) | R | SP report (poll) | ads · **SHADOW** (6) | 269 |
+| `traffic:fetch` | trafficFetch_ (WeeklyPpc.gs:345) | R | SP report (download) | ads · **SHADOW** (6) | 270 |
 | `sales30:chunk` | sales30Chunk_ (Research.gs:299) | R | INV orders | listing · **SHADOW** (7c) | 272 |
 | `sales30` | sales30All_ (Research.gs:274) | R | INV orders (whole scan) | listing · **SHADOW** (7c) | 273 |
 | `research` | researchProducts_ (Research.gs:383) | R | SP catalog search | research · **SHADOW** (3) | 278 |
@@ -122,9 +124,9 @@ Batch 4 (8 Dec): `age:create`, `age:poll` (FBA inventory age; the parent ASIN fr
 | `lh:create` | lhCreate_ (ListingHealth.gs:12) | R | SP report (ask) | listing · **SHADOW** (7b) | 305 |
 | `lh:poll` | lhPoll_ (ListingHealth.gs:33) | R | SP report (poll + download) | listing · **SHADOW** (7b) | 306 |
 | `lh:content` | lhContent_ (ListingHealth.gs:111) | R | SP catalog | listing · **SHADOW** (7b) | 307 |
-| `agNow:ask` | agNowAsk_ (SearchTerms.gs:276) | R | ADS report (ask) | ads | 308 |
-| `agNow:get` | agNowGet_ (SearchTerms.gs:281) | W | ADS report (collect), SHEET writes `adGroup` | ads | 309 |
-| `adState:build` | adStateAll_ (SearchTerms.gs:245) | W | ADS `/list` calls, SHEET reads and rewrites `adGroup` | ads | 310 |
+| `agNow:ask` | agNowAsk_ (SearchTerms.gs:276) | R | ADS report (ask) | ads · **retire** (not ported, 6) | 308 |
+| `agNow:get` | agNowGet_ (SearchTerms.gs:281) | W | ADS report (collect), SHEET writes `adGroup` | ads · **retire** (not ported, 6) | 309 |
+| `adState:build` | adStateAll_ (SearchTerms.gs:245) | W | ADS `/list` calls, SHEET reads and rewrites `adGroup` | ads · **retire** (not ported, 6) | 310 |
 | `lh:aplusasin` | lhAplusAsins_ (ListingHealth.gs:221) | R | SP A+ Content | listing · **SHADOW** (7b) | 313 |
 | `lh:aplusdoc` | lmAplusDoc_ (ListingMatch.gs:1506) | R | SP A+ Content | listing · **SHADOW** (7b) | 315 |
 | `lh:bsr` | lhBsr_ (ListingHealth.gs:171) | R | SP catalog (sales ranks) | listing · **SHADOW** (7b) | 317 |
@@ -147,6 +149,10 @@ Routes nothing in the frontend calls (from ownership.md): `ping`, `cacheState`, 
 `lh:aplus`: decided in Step C2 (7 Dec 2026) — **retire**, not ported.
 `listing:audit`, `listing:keywords`: decided in batch 7c (7 Dec 2026) — **retire**, not ported.
 `ba:check`: decided in batch 5 (8 Dec 2026) — **retire**, not ported.
+`agNow:ask`, `agNow:get`, `adState:build`: decided in batch 6 (8 Dec 2026) — **retire**, not ported (no caller in the page
+copy or in any ridhi-apps app). The `adGroup` cache they rewrote is also written by the nightly ads pass (Nightly.gs:903),
+which moves in batch 13; the nightly also calls `adStateAll_()` itself (Nightly.gs:906), so that FUNCTION is ported in
+batch 13 with the nightly — only the routes are retired.
 
 ### 1b. ERP routes in the same Code.gs (22) — not ported
 
@@ -390,7 +396,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | 3 | Research reads (**SHADOW 7 Dec**: all four; always Ridhi's keys, as Apps Script; `dd` parity only with `PARITY_DD=1`) | `asin`, `children`, `research`, `dd` | M | Vansh |
 | 4 | Inventory reads (**SHADOW 8 Dec**: both; `GET_FBA_INVENTORY_PLANNING_DATA` on the read-only list; parent ASIN from the CatalogStore) | `age:create`, `age:poll` | S | Vishesh |
 | 5 | Sales reads (**SHADOW 8 Dec**: 9 routes — `live:yoy` switches only after batch 11; `ba:check` **retire**) | `daily:recent`, `live:yoy`, `live:range`, `live:hist`, `live:months`, `ba:check`, `ba:create`, `ba:poll`, `sales:cat`, `sales:chunk` (10) | M | Vansh |
-| 6 | Ads reads | `ads:profiles`, `ads:ppcCreate/Range/Status/Fetch`, `daily:sales`, `imgs`, `parents`, `weekly:sales`, `weekly:keys`, `traffic:create/status/fetch`, `agNow:ask/get`, `adState:build` (16) | L | Vishesh |
+| 6 | Ads reads (**SHADOW 8 Dec**: 13 routes; `agNow:ask/get`, `adState:build` **retire**; the Ads reads named on the read-only list: `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ`; `GET_SALES_AND_TRAFFIC_REPORT` in `SP_REPORT_TYPES_READ`) | `ads:profiles`, `ads:ppcCreate/Range/Status/Fetch`, `daily:sales`, `imgs`, `parents`, `weekly:sales`, `weekly:keys`, `traffic:create/status/fetch`, `agNow:ask/get`, `adState:build` (16) | L | Vishesh |
 | 7 | Listing reads (**7a SHADOW 7 Dec**: `lfix:get/schema/history/content/cat/comp`, `limg:get/history/page`, `lfeed:status/log`; **7b SHADOW 7 Dec**: `lh:create/poll/content/aplusasin/aplusdoc/bsr`, `notify:approval`; `lh:aplus` **retire**; **7c SHADOW 7 Dec**: `listing:review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`; `listing:audit/keywords` **retire** — batch 7 done) | `limg:get/history/page`, `lfix:get/schema/history/content/cat/comp`, `lfeed:status/log`, `listing:audit/keywords/review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`, `lh:create/poll/content/aplusasin/aplusdoc/bsr/aplus`, `notify:approval` (32) | XL | Vansh |
 | 8 | Ads writes (ours) | `POST ai:plan` (Claude spend, `ai_calls`) | S | Vishesh |
 | 9 | Sales writes (ours) | `POST lads:put`, `POST lads:drop`, `POST ai:sales_insight` | S | Vansh |

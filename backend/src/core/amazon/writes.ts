@@ -44,6 +44,27 @@ export const SP_REPORT_TYPES_READ: { type: string; by: string }[] = [
   { type: 'GET_BRAND_ANALYTICS_SEARCH_TERMS_REPORT', by: 'baCreate_ type terms (batch 7c helper)' },
   { type: 'GET_BRAND_ANALYTICS_MARKET_BASKET_REPORT', by: 'listing:basketAsk (batch 7c)' },
   { type: 'GET_FBA_INVENTORY_PLANNING_DATA', by: 'age:create (batch 4)' },
+  { type: 'GET_SALES_AND_TRAFFIC_REPORT', by: 'traffic:create (batch 6)' },
+];
+
+/** THE KNOWN ADS READS, by name (batch 6, 8 Dec 2026): the Ads API calls the ported ads routes make. isAdsWrite already
+ *  lets each one through (a GET, or a POST in ADS_READ_POSTS) and does NOT read this list: it is here so every Ads read
+ *  is named and tested one by one, as SP_KNOWN_READS. */
+export const ADS_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegExp }[] = [
+  { name: 'listProfiles', method: 'GET', path: /^\/v2\/profiles(\?|$)/ },                         // ads:profiles, adsProfileId_
+  { name: 'createAsyncReport', method: 'POST', path: /^\/reporting\/reports(\?|$)/ },             // ads:ppcCreate, ads:ppcRange
+  { name: 'getAsyncReport', method: 'GET', path: /^\/reporting\/reports\/[^/?]+(\?|$)/ },         // ads:ppcStatus, ads:ppcFetch
+];
+
+/** The known Ads read this call is, if it is one. */
+export function knownAdsRead(method: string, path: string): string | null {
+  const m = method.toUpperCase();
+  return ADS_KNOWN_READS.find(r => r.method === m && r.path.test(path))?.name ?? null;
+}
+
+/** The Ads v3 report types a ported route asks createAsyncReport for (a read whatever the type: Amazon only builds a file). */
+export const ADS_REPORT_TYPES_READ: { type: string; by: string }[] = [
+  { type: 'spAdvertisedProduct', by: 'ads:ppcCreate (SUMMARY), ads:ppcRange (DAILY) (batch 6)' },
 ];
 
 const SP_READ_POSTS: RegExp[] = [

@@ -7,7 +7,8 @@
  *                                                          backend/test/golden/<route>.json
  *   node tools/parity.ts lh:poll --record --only-apps-script   record without asking the new backend (before it is built)
  *   node tools/parity.ts --examples lfix:get              the route's example requests (EXAMPLES below), one after another
- *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c, batch-3, batch-4, batch-5)
+ *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c, batch-3, batch-4,
+ *                                                          batch-5, batch-6)
  *
  * The route is named as backend/src/core/router/route-key.ts names it: "x:v" → ?x=v, "x" → ?x=1, "x=v" → ?x=v.
  * Extra name=value words are added to the question.
@@ -29,6 +30,12 @@
  *                     brand asked for — age:create's reportId, once DONE)
  *                     batch 5: PARITY_BA_TERMS_ID, PARITY_BA_SQP_ID (a Brand Analytics report ba:create asked for — Search
  *                     Terms and SQP, Ridhi's keys — once DONE)
+ *                     batch 6: PARITY_WEEK_START, PARITY_WEEK_END (a Sunday and the Saturday after it, within the last
+ *                     90 days: ads:ppcRange and traffic:create ask for that week), PARITY_SP_PPC_REPORT_ID,
+ *                     PARITY_CPC_PPC_REPORT_ID (an Ads report each brand asked for with ads:ppcRange, once COMPLETED),
+ *                     PARITY_SP_TRAFFIC_REPORT_ID, PARITY_CPC_TRAFFIC_REPORT_ID (a Sales & Traffic report each —
+ *                     traffic:create's reportId), PARITY_SP_TRAFFIC_DOC, PARITY_CPC_TRAFFIC_DOC (its reportDocumentId,
+ *                     once DONE — traffic:status's doc)
  *   PARITY_AI         '1' = also run the ai:ask examples that call Claude (they COST MONEY, on both sides). Not set / any
  *                     other value = only ai:ask task=status (free: no Claude call).
  *   PARITY_DD         '1' = also run the dd example that calls DataDive (it MAY COST DataDive credits, on both sides: not
@@ -37,8 +44,12 @@
  *
  * GET only. Anything that CHANGES something (POST: listing patches, sends, mail, MCF) is never sent from here — it is
  * checked with test data instead. notify:approval's examples have no valid address, so neither side sends mail.
- * lh:create, listing:sqpAsk, listing:basketAsk and age:create ask Amazon for a report (a read): each run makes one new report
- * on each side.
+ * lh:create, listing:sqpAsk, listing:basketAsk, age:create and traffic:create ask Amazon for a report (a read): each run makes
+ * one new report on each side.
+ * batch 6: the Ads API refuses a second IDENTICAL report request (425). ads:ppcRange answers that with the report it already
+ * has (status DUPLICATE, dup: true: ignored), but ads:ppcCreate does not: whichever side asks second gets an error, so its
+ * examples are HELD (checked with test data; run it by hand on one side). ads:ppcStatus's url is a fresh signed link on
+ * every call (ignored). daily:sales / weekly:sales read Sellora's copy of the orders: run erp-copy first, as for sales30.
  * ai:ask task=learn_style is never an example (it answers differently here until batch 12).
  * sales30 / sales30:chunk read Sellora's hourly copy of the ERP's orders (batch 2): run `npm run erp-copy --prefix backend`
  * just before, or a month the ERP rewrote in the last hour can differ.
@@ -86,6 +97,14 @@ export const IGNORE: Record<string, string[]> = {
   // Apps Script's month pass moves while the examples run (run `sellora mirror` just before, for the rest)
   'live:months': ['building'],
   'ba:create': ['reportId'],
+  // batch 6: each side's own report (ppcRange: the second side gets Amazon's DUPLICATE answer); a fresh signed link;
+  // the moment of the scan
+  'ads:ppcCreate': ['reportId', 'status'],
+  'ads:ppcRange': ['reportId', 'status', 'dup'],
+  'ads:ppcStatus': ['url'],
+  'traffic:create': ['reportId'],
+  'daily:sales': ['at'],
+  'weekly:sales': ['at'],
 };
 
 /** Two example requests per ported route (batch 7a first). {NAME} = the setting PARITY_NAME. */
@@ -141,6 +160,20 @@ export const EXAMPLES: Record<string, string[][]> = {
   'ba:poll': [['id={BA_TERMS_ID}'], ['id={BA_SQP_ID}']],
   'sales:cat': [['brand=SP'], ['brand=CPC']],
   'sales:chunk': [['book=0', 'start=2', 'rows=5000'], ['book=1', 'start=2', 'rows=5000']],
+  // batch 6 (Vishesh): the ads reads
+  'ads:profiles': [[], ['brand=CPC']],                                       // both brands in one answer; brand= is ignored
+  'ads:ppcCreate': [['brand=SP'], ['brand=CPC', 'days=7']],                  // HELD: the second identical ask is refused (425)
+  'ads:ppcRange': [['brand=SP', 'start={WEEK_START}', 'end={WEEK_END}'], ['brand=CPC', 'start={WEEK_START}', 'end={WEEK_END}']],
+  'ads:ppcStatus': [['brand=SP', 'id={SP_PPC_REPORT_ID}'], ['brand=CPC', 'id={CPC_PPC_REPORT_ID}']],
+  'ads:ppcFetch': [['brand=SP', 'id={SP_PPC_REPORT_ID}', 'gran=both'], ['brand=CPC', 'id={CPC_PPC_REPORT_ID}', 'gran=day']],
+  'daily:sales': [['book=0', 'start=2', 'n=500', 'days=60'], ['book=1', 'start=2', 'n=500']],
+  'imgs': [['imgs={SP_ASIN}', 'brand=SP'], ['imgs={CPC_ASIN},{SP_ASIN},N/A', 'brand=CPC']],
+  'parents': [['parents={SP_ASIN}', 'brand=SP'], ['parents={CPC_ASIN},{SP_ASIN}', 'brand=CPC']],
+  'weekly:sales': [['book=0', 'start=2', 'n=500', 'weeks=8'], ['book=1', 'start=2', 'n=500']],
+  'weekly:keys': [[], ['weeks=8']],
+  'traffic:create': [['brand=SP', 'start={WEEK_START}', 'end={WEEK_END}'], ['brand=CPC', 'start={WEEK_START}', 'end={WEEK_END}']],
+  'traffic:status': [['brand=SP', 'id={SP_TRAFFIC_REPORT_ID}'], ['brand=CPC', 'id={CPC_TRAFFIC_REPORT_ID}']],
+  'traffic:fetch': [['brand=SP', 'doc={SP_TRAFFIC_DOC}'], ['brand=CPC', 'doc={CPC_TRAFFIC_DOC}']],
 };
 /** Examples that cost money (the index in EXAMPLES[route]): run only when the route's switch (PAID_SWITCH) is '1'. */
 export const PAID: Record<string, number[]> = { 'ai:ask': [1], 'dd': [0] };
@@ -149,9 +182,12 @@ export const PAID_SWITCH: Record<string, { flag: string; why: string }> = {
   'ai:ask': { flag: 'PARITY_AI', why: 'it calls Claude (costs money)' },
   'dd': { flag: 'PARITY_DD', why: 'it calls DataDive (may cost DataDive credits)' },
 };
-/** Routes whose examples wait (why). Still runnable by hand: node tools/parity.ts <route>. None now: batch 2 filled the
- *  orders table, so sales30 / sales30:chunk run again. */
-export const HELD: Record<string, string> = {};
+/** Routes whose examples wait (why). Still runnable by hand: node tools/parity.ts <route>. Batch 2 filled the orders table,
+ *  so sales30 / sales30:chunk run again. Batch 6: ads:ppcCreate (Amazon refuses the second identical ask). */
+export const HELD: Record<string, string> = {
+  'ads:ppcCreate': 'the Ads API refuses a second identical report request (425), so the side that asks second always fails — '
+    + 'checked with test data (backend/test/ads-6-ppc.test.ts); by hand, ask one side only',
+};
 
 /** The examples --examples runs for a route: not HELD, and the PAID ones only when the route's switch is '1'. */
 export function runnable(route: string, env: Record<string, string | undefined>): { index: number; words: string[] }[] {
@@ -168,6 +204,8 @@ export const BATCHES: Record<string, string[]> = {
   'batch-3': ['asin', 'children', 'research', 'dd'],
   'batch-4': ['age:create', 'age:poll'],
   'batch-5': ['daily:recent', 'live:yoy', 'live:range', 'live:hist', 'live:months', 'ba:create', 'ba:poll', 'sales:cat', 'sales:chunk'],
+  'batch-6': ['ads:profiles', 'ads:ppcCreate', 'ads:ppcRange', 'ads:ppcStatus', 'ads:ppcFetch', 'daily:sales', 'imgs', 'parents',
+    'weekly:sales', 'weekly:keys', 'traffic:create', 'traffic:status', 'traffic:fetch'],
 };
 
 /** The example's words with {NAME} filled from PARITY_NAME; the names that are not set, when any. */
