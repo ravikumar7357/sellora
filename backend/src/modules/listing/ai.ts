@@ -49,7 +49,7 @@ const AI_FETCH_TIMEOUT_MS = 5 * 60000;              // Apps Script stops a run a
 
 /* ----- the tasks: which model, how hard it thinks, the JSON it must answer with ----- */
 const AI_STR = { type: 'string' };
-const aiObj_ = (props: Record<string, unknown>) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
+export const aiObj_ = (props: Record<string, unknown>) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
 export interface AiTask { fast: boolean; effort: string; words?: boolean; page?: boolean; style?: boolean; schema: J }
 export const AI_TASKS: Record<string, AiTask> = {
   title:         { fast: false, effort: 'medium', words: true,  schema: aiObj_({ title: AI_STR, why: AI_STR }) },
@@ -206,7 +206,7 @@ function aiSentenceOf_(text: string, word: string): J {
   return { s: s, e: e, sentence: text.slice(s, e) };
 }
 
-const aiCut_ = (v: unknown, n?: number) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 120);
+export const aiCut_ = (v: unknown, n?: number) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 120);
 const aiNum_ = (v: unknown) => { const n = Number(v); return isFinite(n) ? n : null; };
 
 /** Everything Claude is told about this listing for this task: { ok, facts, sku, image (a picture URL), field, spot } or { ok: false, reason }. */
@@ -291,12 +291,16 @@ async function aiFacts_(d: ListingDeps, task: string, brand: Brand, sku: string,
 
 /* ============================== Claude ============================== */
 
-/** One Messages call: { ok, json, model, usage } or { ok: false, reason }. The key goes only into the x-api-key header. */
-async function aiClaude_(d: ListingDeps, model: string, def: AiTask, user: string, image?: string): Promise<J> {
+/** What the Claude engine needs (ai:ask here; ai:sales_insight in modules/sales/insight.ts, batch 9). */
+export type AiDeps = Pick<ListingDeps, 'config' | 'fetch' | 'aiCalls' | 'now' | 'log'>;
+
+/** One Messages call: { ok, json, model, usage } or { ok: false, reason }. The key goes only into the x-api-key header.
+ *  `system`: ListingAI.gs's 5th argument — another task's own prompt (SalesAI.gs SAI_SYSTEM); AI_SYSTEM when not given. */
+export async function aiClaude_(d: AiDeps, model: string, def: AiTask, user: string, image?: string, system?: string): Promise<J> {
   const content = image ? [{ type: 'image', source: { type: 'url', url: image } }, { type: 'text', text: user }] : user;
   const body = {
     model: model, max_tokens: AI_MAX_TOKENS,
-    system: [{ type: 'text', text: AI_SYSTEM, cache_control: { type: 'ephemeral' } }],
+    system: [{ type: 'text', text: system || AI_SYSTEM, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: content }],
     output_config: { effort: def.effort, format: { type: 'json_schema', schema: def.schema } },
   };
@@ -629,25 +633,26 @@ export function aiMonthStart_(nowMs: number, tz: string): string {
 
 /** This month's spend and the limit: { usd, calls, limit } — the sum of this month's ai_calls rows. No AI log (no
  *  database) → an error: the limit cannot be checked, so nothing is spent. */
-async function aiMonth_(d: ListingDeps): Promise<{ usd: number; calls: number; limit: number }> {
+export async function aiMonth_(d: AiDeps): Promise<{ usd: number; calls: number; limit: number }> {
   if (!d.aiCalls) throw new Error('the AI log (sellora.ai_calls) is not set up on this backend (not set: SUPABASE_URL, SUPABASE_SERVICE_KEY)');
   const u = await d.aiCalls.spentSince(aiMonthStart_(d.now(), d.config.SCRIPT_TZ));
   const lim = Number(d.config.AI_MONTH_LIMIT_USD);
   return { usd: Number(u.usd) || 0, calls: u.calls, limit: lim > 0 ? lim : AI_LIMIT_DEF };
 }
 
-/** One row of the AI log (aiLog_ + aiSpend_ in one): the log never stops an answer — a failed write is logged (no key). */
-async function aiLog_(d: ListingDeps, route: string, model: string, usage: J, usd: number, brand: Brand, who: string, ok: boolean, result: string): Promise<void> {
+/** One row of the AI log (aiLog_ + aiSpend_ in one): the log never stops an answer — a failed write is logged (no key).
+ *  brand: 'SP' / 'CPC' (ai:ask), or 'ALL' (ai:sales_insight); userEmail: the signed-in person, when there is one. */
+export async function aiLog_(d: AiDeps, route: string, model: string, usage: J, usd: number, brand: Brand | 'ALL', who: string, ok: boolean, result: string, userEmail?: string | null): Promise<void> {
   const u = usage || {};
   const cut = (v: unknown, n: number) => String(v == null ? '' : v).replace(/\s+/g, ' ').slice(0, n);
   try {
-    await d.aiCalls!.add({ at: new Date(d.now()).toISOString(), route: cut(route, 60), model: cut(model, 60), brand: brand, user_email: null, who: cut(who, 80),
+    await d.aiCalls!.add({ at: new Date(d.now()).toISOString(), route: cut(route, 60), model: cut(model, 60), brand: brand, user_email: userEmail ? cut(userEmail, 120) : null, who: cut(who, 80),
       in_tokens: Number(u.input_tokens) || 0, out_tokens: Number(u.output_tokens) || 0, cache_tokens: Number(u.cache_read_input_tokens) || 0,
       cache_write_tokens: Number(u.cache_creation_input_tokens) || 0, usd: Math.round((Number(usd) || 0) * 1e6) / 1e6, ok: ok, note: cut(result, 120) });
-  } catch (e) { d.log.info({ route, error: msgOf(e).slice(0, 200) }, 'ai:ask: the AI log row was not written'); }
+  } catch (e) { d.log.info({ route, error: msgOf(e).slice(0, 200) }, 'ai: the AI log row was not written'); }
 }
 
 // A short hash for the cache key.
-function aiHash_(s: string): string {
+export function aiHash_(s: string): string {
   return base64EncodeWebSafe(computeDigest(DigestAlgorithm.SHA_256, String(s))).slice(0, 40);
 }

@@ -4,7 +4,12 @@
  * Batch 5 (8 Dec 2026): the sales reads — ?daily=recent (WeeklyPpc.gs), ?live=yoy / range / hist / months (SalesLive.gs),
  * ?ba=create / poll (BrandAnalytics.gs), ?sales=cat / chunk (SalesAnalysis.gs). Nothing here changes Amazon, Shopify or
  * Meta. ?ba=check is RETIRED (nothing calls it): it keeps answering 501.
- * ?live=yoy is "SHADOW: switch only after batch 11" — its `ads` stays null here until liveAdsTick_ moves (README). */
+ * ?live=yoy is "SHADOW: switch only after batch 11" — its `ads` stays null here until liveAdsTick_ moves (README).
+ *
+ * Batch 9 (8 Dec 2026): the sales writes — ours, not Amazon. POST lads:put / lads:drop (SalesLive.gs: the old Ads console
+ * reports, saved in the cache tabs monthAds and adsDay; "SHADOW: switch only together with liveSnapshotJob") and POST
+ * ai:sales_insight (SalesAI.gs: Claude's 2–3 sentences, kept in sellora.ai_saved). They come through the door's WRITE_KEY
+ * and sign-in check exactly as Code.gs's doPost; nothing here reaches Amazon. */
 import type { RouteContext, RouteHandler } from '../../core/router/registry.ts';
 import { listingDeps } from '../listing/plumbing.ts';
 import { baCreate_, baPoll_ } from '../listing/reports.ts';
@@ -12,6 +17,8 @@ import { salesDeps, type SalesDeps } from './plumbing.ts';
 import { liveHist_, liveMonths_, liveRange_, liveYoy_ } from './live.ts';
 import { dailyRecent_ } from './recent.ts';
 import { saCatalog_, saChunk_ } from './analysis.ts';
+import { liveAdsDrop_, liveAdsPut_ } from './uploads.ts';
+import { saiInsight_ } from './insight.ts';
 
 const route = (key: string, replaces: string, run: (d: SalesDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'sales', replaces,
@@ -36,6 +43,14 @@ export const routes: RouteHandler[] = [
   baRoute('ba:poll', 'baPoll_ (BrandAnalytics.gs)', c => baPoll_(listingDeps(c.services, c.log), BA_BRAND, c.query.id)),
   route('sales:cat', 'saCatalog_ (SalesAnalysis.gs)', (d, c) => saCatalog_(d, c.query.brand)),
   route('sales:chunk', 'saChunk_ (SalesAnalysis.gs)', (d, c) => saChunk_(d, c.query.book, c.query.start, c.query.rows)),
+  // batch 9: POSTs (Code.gs doPost: `if (p.lads === 'put') return json_(liveAdsPut_(p));` …) — the key and the sign-in check are the door's
+  route('POST lads:put', 'liveAdsPut_ (SalesLive.gs)', (d, c) => liveAdsPut_(d, c.body)),
+  route('POST lads:drop', 'liveAdsDrop_ (SalesLive.gs)', (d, c) => liveAdsDrop_(d, c.body)),
+  /* Code.gs: if (p.ai === 'sales_insight') return json_(who.email ? saiInsight_(p, who) : { ok: false, error: 'Sign in again — the
+   * backend could not confirm who you are (' + who.why + ').' }); — it spends the Claude budget, so ONLY for a signed-in person
+   * with rights on record, even while REQUIRE_SIGNIN is not 1. */
+  route('POST ai:sales_insight', 'saiInsight_ (SalesAI.gs)', async (d, c) => (c.who?.email ? saiInsight_(d, c.body, c.who)
+    : { ok: false, error: 'Sign in again — the backend could not confirm who you are (' + c.who?.why + ').' })),
 ];
 
 export const MODULE = { name: 'sales', owner: 'Vansh', routes };

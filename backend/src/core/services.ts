@@ -24,6 +24,7 @@ import { JobRunner, type JobRunLog } from './jobs/runner.ts';
 import type { ListingChangesStore } from './db/listing-changes.ts';
 import type { CatalogTable } from './db/catalog.ts';
 import type { AiCallStore } from './db/ai-calls.ts';
+import type { AiSavedStore } from './db/ai-saved.ts';
 import type { OrdersTable } from './db/orders.ts';
 import type { PermsStore } from './db/perms.ts';
 import { ChangeHub, cacheDocsWithChanges, listingChangesWithChanges, propsWithChanges } from './live/changes.ts';
@@ -50,6 +51,8 @@ export interface Services {
   perms: PermsStore | null;
   /** sellora.ai_calls: one row per Claude call; the month's spend (core/db/ai-calls.ts). */
   aiCalls: AiCallStore | null;
+  /** sellora.ai_saved: kept AI answers — SAI_KEEP (core/db/ai-saved.ts). */
+  aiSaved: AiSavedStore | null;
   /** sellora.orders (core/db/orders.ts). Readers use the read side (through core/data/books.ts); only the ERP copy job
    *  writes. */
   orders: OrdersTable | null;
@@ -105,6 +108,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     catalog: pick('catalog'),
     perms,
     aiCalls: pick('aiCalls'),
+    aiSaved: pick('aiSaved'),
     orders: pick('orders'),
     whoIs: o.whoIs ?? createWhoIs(config, { perms }),
     scriptCache,

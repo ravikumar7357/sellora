@@ -12,3 +12,6 @@ frontend/public/index.html
 
 # parity answers recorded but not yet checked for private data
 .parity/
+
+# each person's editor settings
+.vscode/

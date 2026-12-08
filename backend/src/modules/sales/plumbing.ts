@@ -5,7 +5,11 @@
  *                    a STORED VALUE (LIVE_ADS_<b>) from sellora.job_cursor (core/gas/properties.ts).
  *   cacheRead_(name) the main cache tabs (sellora.cache_doc): daily, ads, recent, shopCPC, adsDay, monthAsin, … — copied
  *                    from Apps Script by the cache mirror until their writers move here (batch 11).
- *   bookOpen_        the orders and the catalog (core/data/books.ts, batch 2), through the stores. */
+ *   bookOpen_        the orders and the catalog (core/data/books.ts, batch 2), through the stores.
+ *   cacheWrite_      (batch 9: lads:put / lads:drop) writes a main cache tab (monthAds, adsDay) through the same store; no
+ *                    database → a clear error naming the missing settings.
+ *   the AI engine    (batch 9: ai:sales_insight) ListingAI.gs's, shared with ai:ask (modules/listing/ai.ts): sellora.ai_calls
+ *                    for the log and the month's spend, sellora.ai_saved for SAI_KEEP. */
 import type { Services } from '../../core/services.ts';
 import type { SpApi } from '../../core/amazon/client.ts';
 import type { Config } from '../../core/config/env.ts';
@@ -14,6 +18,9 @@ import type { ScriptCache } from '../../core/gas/script-cache.ts';
 import type { CacheDocStore } from '../../core/gas/cache-doc.ts';
 import type { CatalogStore } from '../../core/db/catalog.ts';
 import type { OrdersStore } from '../../core/db/orders.ts';
+import type { AiCallStore } from '../../core/db/ai-calls.ts';
+import type { AiSavedStore } from '../../core/db/ai-saved.ts';
+import { need } from '../../core/services.ts';
 import type { FetchLike } from '../../core/gas/url-fetch.ts';
 import { formatDate } from '../../core/gas/utilities.ts';
 import { brandOf, type Brand } from '../../core/amazon/types.ts';
@@ -32,6 +39,11 @@ export interface SalesDeps {
   docs: CacheDocStore | null;
   orders: OrdersStore | null;
   catalog: CatalogStore | null;
+  /** The cache tabs, to write (lads:put / lads:drop): the store, or a clear error naming the missing settings. */
+  writeDocs: () => CacheDocStore;
+  /** sellora.ai_calls (the AI log, the month's spend) and sellora.ai_saved (SAI_KEEP); null without a database. */
+  aiCalls: AiCallStore | null;
+  aiSaved: AiSavedStore | null;
   /** Amazon, Shopify, Meta and the report files all go out through this one fetch (tests: the stand-ins). */
   fetch: FetchLike;
   sleep: (ms: number) => Promise<void>;
@@ -42,6 +54,7 @@ export interface SalesDeps {
 export function salesDeps(s: Services, log?: { info(o: object, msg: string): void }): SalesDeps {
   return {
     config: s.config, sp: s.sp, props: s.props, cache: s.scriptCache, docs: s.cacheDocs, orders: s.orders, catalog: s.catalog,
+    writeDocs: () => need(s, s.cacheDocs, 'The cache (sellora.cache_doc)'), aiCalls: s.aiCalls, aiSaved: s.aiSaved,
     fetch: s.fetch, sleep: s.sleep,
     log: log ?? { info: () => undefined },
     now: Date.now,
@@ -53,6 +66,9 @@ export const setBrand_ = (b: unknown): Brand => brandOf(b);
 
 /** Code.gs cacheRead_(name): the main cache tab, or null (not written yet, or no database). */
 export const cacheRead_ = async (d: SalesDeps, name: string): Promise<J> => (d.docs ? d.docs.read('main', name) : null);
+
+/** Nightly.gs cacheWrite_(name, obj): writes a main cache tab; answers the number of 40,000-character cells. */
+export const cacheWrite_ = (d: SalesDeps, name: string, obj: unknown): Promise<number> => d.writeDocs().write('main', name, obj);
 
 /** SpApi.gs prop_ for a SETTING: its value, '' when not set. */
 export const setting_ = (d: SalesDeps, name: string): string => {

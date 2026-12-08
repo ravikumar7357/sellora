@@ -108,6 +108,10 @@ Claude: no real call, no money).
     of parity** until batch 12 (`tools/parity.ts` refuses it).
   - Parity for `ai:ask` is **off by default** (every real call costs money): only `task=status` runs, unless
     `PARITY_AI=1` is set on the droplet.
+  - **The Claude engine is shared (batch 9):** `ai:sales_insight` (modules/sales/insight.ts) uses `aiClaude_`, `aiMonth_`,
+    `aiLog_`, `aiHash_`, `aiCut_` and `aiObj_` from `ai.ts`, as SalesAI.gs used ListingAI.gs's. `aiClaude_` takes back
+    ListingAI.gs's 5th argument, `system` (another task's own prompt; AI_SYSTEM when not given). `aiLog_` also takes the
+    brand `ALL` and the signed-in person's email. `ai:ask`'s answers do not change (its tests are unchanged).
 - **`sales30`, `sales30:chunk`** (moved onto `bookOpen_` in batch 2): the orders come through `core/data/books.ts`
   (FriBooks.gs), from Sellora's hourly copy of the ERP's orders (sellora.orders, `core/jobs/erp-copy.ts`) — the same rows,
   row numbers and order Apps Script reads. With no database settings, `sales30:chunk` answers "Could not open orders

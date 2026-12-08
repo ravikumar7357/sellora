@@ -197,6 +197,22 @@ for (const p of PROVIDERS) {
     assert.deepEqual([Math.round(all.usd * 1e6) / 1e6, all.calls], [1.7, 1201]);
   });
 
+  test(`[${p.name}] ai_saved (batch 9): one row per key and kind; put replaces a key's data; drop takes keys out; empty at first`, async () => {
+    const st = p.make().stores.aiSaved!;
+    assert.deepEqual(await st.all('sales_insight'), {});
+    await st.put('sales_insight', 'SP|2026-11-15', { h: 'h1', text: 'Revenue fell $9,400.', model: 'claude-haiku-5-5', at: 1 });
+    await st.put('sales_insight', 'CPC|2026-11-15', { h: 'h2', text: 'Revenue rose.', model: 'claude-haiku-5-5', at: 2 });
+    await st.put('style', 'PILLOW', { text: 'another kind' });
+    await st.put('sales_insight', 'SP|2026-11-15', { h: 'h3', text: 'Revenue held.', model: 'claude-haiku-5-5', at: 3 });
+    const all = await st.all('sales_insight');
+    assert.deepEqual(Object.keys(all).sort(), ['CPC|2026-11-15', 'SP|2026-11-15']);
+    assert.deepEqual(all['SP|2026-11-15'], { h: 'h3', text: 'Revenue held.', model: 'claude-haiku-5-5', at: 3 });
+    await st.drop('sales_insight', ['SP|2026-11-15', 'PILLOW', 'never-there']);
+    assert.deepEqual(await st.all('sales_insight'), { 'CPC|2026-11-15': { h: 'h2', text: 'Revenue rose.', model: 'claude-haiku-5-5', at: 2 } });
+    assert.deepEqual(await st.all('style'), { PILLOW: { text: 'another kind' } }, 'drop only takes keys of its own kind');
+    await st.drop('sales_insight', []);
+  });
+
   test(`[${p.name}] perms: a row means "may save", any case; no row → no rights`, async () => {
     const u = p.make();
     assert.equal(await u.stores.perms!.hasRights('pat@example.com'), false);
@@ -209,7 +225,7 @@ for (const p of PROVIDERS) {
 
 test('supabase provider without its settings: the stores that need the database are null (as before providers), the job log and signals stay in memory', () => {
   const s = supabaseStores(null, { STORAGE_BUCKET: 'listing-images' });
-  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders']);
+  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders', 'aiSaved']);
   assert.ok(s.jobLog instanceof MemoryJobRunLog);
 });
 

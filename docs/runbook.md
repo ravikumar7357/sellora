@@ -6,6 +6,12 @@ There is **no `.env` on our PCs**. Every setting and key lives only in the dropl
 (`/opt/sellora/.env`, readable by the deploy user only, read by the containers). `.env.example` in git is the list of
 names, with no values. Nobody is ever asked to fill a `.env` on a PC.
 
+**`WRITE_KEY` and `REQUIRE_SIGNIN` must match old Sellora exactly.** On the droplet, set both exactly as they are in old
+Sellora's Script Properties (Apps Script → Project Settings → Script Properties): the same value, or left empty if it is
+empty there. If they differ, the page's saves are refused after the switch. The ads upload on Live vs Last Year
+(`lads:put`, "By product") sends the read key and no sign-in, so it only works where `WRITE_KEY` is empty (or equal to
+`API_KEY`) and `REQUIRE_SIGNIN` is not 1 — as on Apps Script today. Every other save checks the same two settings.
+
 ## On a PC: build and test only
 
 | | |
@@ -28,6 +34,7 @@ Anything that needs a real key runs on the droplet, with the droplet's settings:
 | Copy the caches from Apps Script once (`npm run mirror`) | `docker compose exec backend node dist/cli/mirror.js`, in the folder of the droplet's compose file |
 | Copy the ERP's orders + catalog (`npm run erp-copy`) | `docker compose exec backend node dist/cli/erp-copy.js` — only what changed since the last copy; add `--full` for the FIRST copy (or to copy everything again). Needs `ERP_SUPABASE_URL`, `ERP_SUPABASE_KEY` and migration 0006. Read-only on the ERP; no Amazon call. With `TIMERS=1` the server does it every hour by itself |
 | Parity (`tools/parity.ts`) | from a checkout of this repo, with Node 24: `node --env-file=/opt/sellora/.env tools/parity.ts --examples batch-7a` |
+| Parity for POSTs (batch 9) | add `PARITY_POST=1` in front: `PARITY_POST=1 node --env-file=/opt/sellora/.env tools/parity.ts --examples batch-9`. Each example is refused before anything is saved. To get past the sign-in, also put `PARITY_ID_TOKEN=<a signed-in person's token>` in front, for that one run only (it stops working within an hour; never save it in a file). `PARITY_AI=1` adds the one example that calls Claude |
 
 The droplet's layout (its folder, its compose file, Node for `tools/`) is set up in Vishesh's batch 0
 (`infra/server/`). Until that's done, these runs wait: they never move to a PC.

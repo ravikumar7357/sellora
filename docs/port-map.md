@@ -133,15 +133,15 @@ Batch 6 (8 Dec): the 13 ads reads (`ads:profiles`, `ads:ppcCreate/Range/Status/F
 | `notify:approval` | notifyApproval_ (Notifications.gs:37) | SEND | MAIL | listing · **SHADOW** (7b) | 320 |
 | `lh:aplus` | lhAplus_ (ListingHealth.gs:239) | R | SP A+ Content | listing · **retire** (not ported, C2) | 321 |
 | `asin` (the default) | fetchCatalog_, fetchOffers_, fetchFees_ (Lookups.gs:26, 51, 72) | R | SP catalog, pricing, fees | research · **SHADOW** (3) | 323–342 |
-| `POST lads:put` | liveAdsPut_ (SalesLive.gs:541) | W | SHEET `monthAds`, `adsDay` | sales | 392 |
-| `POST lads:drop` | liveAdsDrop_ (SalesLive.gs:576) | W | SHEET `monthAds`, `adsDay` | sales | 393 |
+| `POST lads:put` | liveAdsPut_ (SalesLive.gs:541) | W | SHEET `monthAds`, `adsDay` | sales · **SHADOW** (9): switch only together with `liveSnapshotJob` | 392 |
+| `POST lads:drop` | liveAdsDrop_ (SalesLive.gs:576) | W | SHEET `monthAds`, `adsDay` | sales · **SHADOW** (9): switch only together with `liveSnapshotJob` | 393 |
 | `POST limg:patch` | limgPatch_ (ListingImages.gs:311) | **AMZ** + W | SP listings PATCH, PROPS `LIMG_LOG` | listing | 394 |
 | `POST lfix:patch` | lfixPatch_ (ListingFix.gs:103) | **AMZ** + W | SP listings PATCH, PROPS `LFIX_LOG` | listing | 395 |
 | `POST lcreate:put` | lcreatePut_ (ListingCreate.gs:21) | **AMZ** | SP listings PUT (new SKU) | listing | 396 |
 | `POST lfeed:send` | lfeedSend_ (ListingFeed.gs:115) | **AMZ** + W | SP feeds (JSON_LISTINGS_FEED), SHEET feed log | listing | 397 |
 | `POST listing:review` | listingReview_ (ListingOptimiser.gs:1289) | R | SP, SHEET (POST only because the text is long) | listing · **SHADOW** (7c) | 400 |
 | `POST ai:plan` | aiPlan_ (ListingAI.gs:1097) | SEND + W | CLAUDE, PROPS `AI_PLAN_DAY`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | ads | 403 |
-| `POST ai:sales_insight` | saiInsight_ (SalesAI.gs:93) | SEND + W | CLAUDE, CACHE, PROPS `SAI_KEEP`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | sales | 405 |
+| `POST ai:sales_insight` | saiInsight_ (SalesAI.gs:93) | SEND + W | CLAUDE, CACHE, PROPS `SAI_KEEP`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | sales · **SHADOW** (9) | 405 |
 | `POST limg:upload` | limgUpload_ (ListingImages.gs:403) | SEND + W | DRIVE (a public file in the image folder), PROPS `LIMG_FOLDER_ID` | listing | 406 |
 
 Routes nothing in the frontend calls (from ownership.md): `ping`, `cacheState`, `ba:check`, `agNow:ask`, `agNow:get`,
@@ -399,7 +399,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | 6 | Ads reads (**SHADOW 8 Dec**: 13 routes; `agNow:ask/get`, `adState:build` **retire**; the Ads reads named on the read-only list: `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ`; `GET_SALES_AND_TRAFFIC_REPORT` in `SP_REPORT_TYPES_READ`) | `ads:profiles`, `ads:ppcCreate/Range/Status/Fetch`, `daily:sales`, `imgs`, `parents`, `weekly:sales`, `weekly:keys`, `traffic:create/status/fetch`, `agNow:ask/get`, `adState:build` (16) | L | Vishesh |
 | 7 | Listing reads (**7a SHADOW 7 Dec**: `lfix:get/schema/history/content/cat/comp`, `limg:get/history/page`, `lfeed:status/log`; **7b SHADOW 7 Dec**: `lh:create/poll/content/aplusasin/aplusdoc/bsr`, `notify:approval`; `lh:aplus` **retire**; **7c SHADOW 7 Dec**: `listing:review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`; `listing:audit/keywords` **retire** — batch 7 done) | `limg:get/history/page`, `lfix:get/schema/history/content/cat/comp`, `lfeed:status/log`, `listing:audit/keywords/review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`, `lh:create/poll/content/aplusasin/aplusdoc/bsr/aplus`, `notify:approval` (32) | XL | Vansh |
 | 8 | Ads writes (ours) | `POST ai:plan` (Claude spend, `ai_calls`) | S | Vishesh |
-| 9 | Sales writes (ours) | `POST lads:put`, `POST lads:drop`, `POST ai:sales_insight` | S | Vansh |
+| 9 | Sales writes (ours) (**SHADOW 8 Dec**: all three; `lads:*` switch only together with `liveSnapshotJob`; `SAI_KEEP` → `ai_saved`, no migration) | `POST lads:put`, `POST lads:drop`, `POST ai:sales_insight` | S | Vansh |
 | 10 | Listing writes (Amazon) | `POST limg:patch`, `POST lfix:patch`, `POST lcreate:put`, `POST lfeed:send`, `POST limg:upload` — behind `AMAZON_WRITES`, tested with test data, never with parity | M | Vansh |
 | 11 | Sales timers (`liveSnapshotJob`'s `liveAdsTick_` / `liveAdsBackTick_` need batch 6's ads reports first; `live:yoy` switches after this) | `liveSnapshotJob`; the nightly's `daily` and `shop` phases (written as functions the runner calls); `returnsTick` only if it is to be turned on | L | Vansh |
 | 12 | Listing timers | `lmTick`, `apmTick`, `kwsTick` + `kwsKick` with routes `kwscout:run/status`, `aiLearnStyleTick`; `fixStatusDaily` only if wanted | XL | Vansh |

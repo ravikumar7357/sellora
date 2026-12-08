@@ -8,7 +8,7 @@
  *   node tools/parity.ts lh:poll --record --only-apps-script   record without asking the new backend (before it is built)
  *   node tools/parity.ts --examples lfix:get              the route's example requests (EXAMPLES below), one after another
  *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c, batch-3, batch-4,
- *                                                          batch-5, batch-6)
+ *                                                          batch-5, batch-6, batch-9)
  *
  * The route is named as backend/src/core/router/route-key.ts names it: "x:v" → ?x=v, "x" → ?x=1, "x=v" → ?x=v.
  * Extra name=value words are added to the question.
@@ -38,12 +38,22 @@
  *                     once DONE — traffic:status's doc)
  *   PARITY_AI         '1' = also run the ai:ask examples that call Claude (they COST MONEY, on both sides). Not set / any
  *                     other value = only ai:ask task=status (free: no Claude call).
+ *   PARITY_POST       '1' = also send the POST examples (batch 9: "POST lads:put", "POST lads:drop", "POST ai:sales_insight").
+ *                     Each one is REFUSED BEFORE ANYTHING IS SAVED on either side (a brand that is not one, no months, a
+ *                     month never uploaded, a brand that is not SP/CPC/ALL) — except ai:sales_insight's second, which is
+ *                     PAID (PARITY_AI=1 too): saiTest's made-up week (SP, 2000-01-02), which calls Claude once on each side
+ *                     and is then kept there as one of the 12 kept weeks, as running saiTest in the editor does.
+ *                     POSTs carry WRITE_KEY (else API_KEY) — the droplet's own, which must equal old Sellora's — and, when
+ *                     set, PARITY_ID_TOKEN: a signed-in person's Firebase ID token, PASTED IN THE SHELL FOR THAT ONE RUN
+ *                     (never saved anywhere; it stops working within an hour). Without it both sides answer their
+ *                     sign-in refusal. A POST is never sent by hand (node tools/parity.ts "POST …" is refused).
  *   PARITY_DD         '1' = also run the dd example that calls DataDive (it MAY COST DataDive credits, on both sides: not
  *                     checked yet — look at the DataDive plan before turning it on). Not set / any other value = only the
  *                     dd example that is refused before DataDive is called (free).
  *
- * GET only. Anything that CHANGES something (POST: listing patches, sends, mail, MCF) is never sent from here — it is
- * checked with test data instead. notify:approval's examples have no valid address, so neither side sends mail.
+ * GET only, except the vetted POST examples above (PARITY_POST=1). Anything that CHANGES something (POST: listing patches,
+ * sends, mail, MCF, a real ads upload) is never sent from here — it is checked with test data instead. notify:approval's
+ * examples have no valid address, so neither side sends mail.
  * lh:create, listing:sqpAsk, listing:basketAsk, age:create and traffic:create ask Amazon for a report (a read): each run makes
  * one new report on each side.
  * batch 6: the Ads API refuses a second IDENTICAL report request (425). ads:ppcRange answers that with the report it already
@@ -105,6 +115,8 @@ export const IGNORE: Record<string, string[]> = {
   'traffic:create': ['reportId'],
   'daily:sales': ['at'],
   'weekly:sales': ['at'],
+  // batch 9: Claude's own words, the model that answered, and each side's own budget (two separate monthly counts, risk 9)
+  'POST ai:sales_insight': ['text', 'model', 'cached', 'costUsd', 'monthUsd', 'limitUsd'],
 };
 
 /** Two example requests per ported route (batch 7a first). {NAME} = the setting PARITY_NAME. */
@@ -174,14 +186,23 @@ export const EXAMPLES: Record<string, string[][]> = {
   'traffic:create': [['brand=SP', 'start={WEEK_START}', 'end={WEEK_END}'], ['brand=CPC', 'start={WEEK_START}', 'end={WEEK_END}']],
   'traffic:status': [['brand=SP', 'id={SP_TRAFFIC_REPORT_ID}'], ['brand=CPC', 'id={CPC_TRAFFIC_REPORT_ID}']],
   'traffic:fetch': [['brand=SP', 'doc={SP_TRAFFIC_DOC}'], ['brand=CPC', 'doc={CPC_TRAFFIC_DOC}']],
+  // batch 9 (Vansh): POSTs — the words are the body's fields (a value starting with { or [ is JSON). Sent only with
+  // PARITY_POST=1. Each is refused before anything is saved: nothing is written on either side.
+  'POST lads:put': [['brand=X', 'kind=sp'], ['brand=CPC', 'kind=sb', 'months={"2026-1":[["B0X","S",1,2,3,4,5,6]]}']],
+  'POST lads:drop': [['brand=SP', 'kind=sp', 'month=1999-01'], ['brand=CPC', 'kind=sb', 'month=1999-01']],
+  'POST ai:sales_insight': [['brand=XX', 'week=2026-11-15'],          // free: refused before Claude
+    ['brand=SP', 'week=2000-01-02', 'facts={"brand":"Ridhi","week":"Nov 15-21","weekBefore":"Nov 8-14","direction":"fell","change":"$9,400","changePct":"−12.3%","topMoverShare":"41%","movers":[{"name":"Test Napkins Set of 4","change":"−$3,850","changePct":"−62%","driver":"out of stock — 0 FBA units as of 23 Nov; 3 days without a sale"},{"name":"Test Tablecloth","change":"+$1,200","changePct":"+18%","driver":"price −10%"}],"everythingElse":"−$6,750"}']],   // PAID: saiTest's made-up week (PARITY_AI=1 too)
 };
 /** Examples that cost money (the index in EXAMPLES[route]): run only when the route's switch (PAID_SWITCH) is '1'. */
-export const PAID: Record<string, number[]> = { 'ai:ask': [1], 'dd': [0] };
+export const PAID: Record<string, number[]> = { 'ai:ask': [1], 'dd': [0], 'POST ai:sales_insight': [1] };
 /** The setting that turns a route's paid examples on, and why they are off by default. */
 export const PAID_SWITCH: Record<string, { flag: string; why: string }> = {
   'ai:ask': { flag: 'PARITY_AI', why: 'it calls Claude (costs money)' },
   'dd': { flag: 'PARITY_DD', why: 'it calls DataDive (may cost DataDive credits)' },
+  'POST ai:sales_insight': { flag: 'PARITY_AI', why: 'it calls Claude (costs money)' },
 };
+/** POST examples are sent only with PARITY_POST=1 (each is refused before anything is saved). */
+export const POST_SWITCH = { flag: 'PARITY_POST', why: 'a POST (each example is refused before anything is saved)' };
 /** Routes whose examples wait (why). Still runnable by hand: node tools/parity.ts <route>. Batch 2 filled the orders table,
  *  so sales30 / sales30:chunk run again. Batch 6: ads:ppcCreate (Amazon refuses the second identical ask). */
 export const HELD: Record<string, string> = {
@@ -189,9 +210,11 @@ export const HELD: Record<string, string> = {
     + 'checked with test data (backend/test/ads-6-ppc.test.ts); by hand, ask one side only',
 };
 
-/** The examples --examples runs for a route: not HELD, and the PAID ones only when the route's switch is '1'. */
+/** The examples --examples runs for a route: not HELD, a POST only with PARITY_POST=1, and the PAID ones only when the
+ *  route's switch is '1'. */
 export function runnable(route: string, env: Record<string, string | undefined>): { index: number; words: string[] }[] {
   if (HELD[route]) return [];
+  if (route.startsWith('POST ') && env[POST_SWITCH.flag] !== '1') return [];
   const on = PAID_SWITCH[route] ? env[PAID_SWITCH[route].flag] === '1' : false;
   return (EXAMPLES[route] ?? []).map((words, index) => ({ index, words }))
     .filter(x => !(PAID[route] ?? []).includes(x.index) || on);
@@ -206,6 +229,7 @@ export const BATCHES: Record<string, string[]> = {
   'batch-5': ['daily:recent', 'live:yoy', 'live:range', 'live:hist', 'live:months', 'ba:create', 'ba:poll', 'sales:cat', 'sales:chunk'],
   'batch-6': ['ads:profiles', 'ads:ppcCreate', 'ads:ppcRange', 'ads:ppcStatus', 'ads:ppcFetch', 'daily:sales', 'imgs', 'parents',
     'weekly:sales', 'weekly:keys', 'traffic:create', 'traffic:status', 'traffic:fetch'],
+  'batch-9': ['POST lads:put', 'POST lads:drop', 'POST ai:sales_insight'],
 };
 
 /** The example's words with {NAME} filled from PARITY_NAME; the names that are not set, when any. */
@@ -225,7 +249,7 @@ function envFile(): Record<string, string> {
   if (!existsSync(f)) return {};
   const out: Record<string, string> = {};
   for (const ln of readFileSync(f, 'utf8').split(/\r?\n/)) {
-    const m = /^(APPS_SCRIPT_URL|PARITY_NEW_URL|API_KEY|PARITY_[A-Z_]+)=(.*)$/.exec(ln.trim());
+    const m = /^(APPS_SCRIPT_URL|PARITY_NEW_URL|API_KEY|WRITE_KEY|PARITY_(?!ID_TOKEN)[A-Z_]+)=(.*)$/.exec(ln.trim());   // the token: shell only
     if (m && m[2]) out[m[1]!] = m[2].replace(/^["']|["']$/g, '');
   }
   return out;
@@ -239,6 +263,31 @@ export function questionFor(route: string, extra: string[]): URLSearchParams {
   else q.set(route, '1');
   for (const kv of extra) { const i = kv.indexOf('='); if (i > 0) q.set(kv.slice(0, i), kv.slice(i + 1)); }
   return q;
+}
+
+/** A POST example's body: { <name>: <value> } from the route ("POST lads:put" → lads: 'put'), then each word name=value
+ *  (a value starting with { or [ is read as JSON). */
+export function bodyFor(route: string, words: string[]): Record<string, unknown> {
+  const r = route.replace(/^POST /, ''), c = r.indexOf(':');
+  const body: Record<string, unknown> = c > 0 ? { [r.slice(0, c)]: r.slice(c + 1) } : { [r]: '1' };
+  for (const w of words) {
+    const i = w.indexOf('=');
+    if (i <= 0) continue;
+    const v = w.slice(i + 1);
+    body[w.slice(0, i)] = /^[{[]/.test(v) ? JSON.parse(v) : v;
+  }
+  return body;
+}
+
+/** One POST, as the pages send it (text/plain: no CORS preflight; Apps Script answers through a redirect). */
+async function askPost(base: string, body: Record<string, unknown>, key: string, idToken: string | undefined): Promise<{ ms: number; status: number; body: unknown }> {
+  const t0 = Date.now();
+  const r = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, redirect: 'follow',
+    body: JSON.stringify({ key, ...(idToken ? { idToken } : {}), ...body }) });
+  const text = await r.text();
+  let out: unknown;
+  try { out = JSON.parse(text); } catch { out = { notJson: text.slice(0, 200) }; }
+  return { ms: Date.now() - t0, status: r.status, body: out };
 }
 
 async function ask(base: string, q: URLSearchParams, key: string): Promise<{ ms: number; status: number; body: unknown }> {
@@ -261,8 +310,11 @@ async function examples(target: string): Promise<number> {
   for (const r of routes) {
     if (HELD[r]) console.log('Skipped ' + r + ': ' + HELD[r]);
     const sw = PAID_SWITCH[r];
+    if (r.startsWith('POST ') && env[POST_SWITCH.flag] !== '1') { console.log('Skipped ' + r + ': ' + POST_SWITCH.why + ' — set ' + POST_SWITCH.flag + '=1 to send it'); continue; }
     for (const i of PAID[r] ?? []) if (sw && env[sw.flag] !== '1') console.log('Skipped ' + r + ' example ' + (i + 1) + ': ' + sw.why + ' — set ' + sw.flag + '=1 to run it');
   }
+  if (routes.some(r => r.startsWith('POST ')) && env[POST_SWITCH.flag] === '1' && !env.PARITY_ID_TOKEN)
+    console.log('PARITY_ID_TOKEN is not set: the POSTs go without a signed-in person, so both sides may answer their sign-in refusal.');
   const missing = new Set<string>();
   for (const r of routes) for (const { words } of runnable(r, env)) fillExample(words, env).missing.forEach(n => missing.add(n));
   if (!env.APPS_SCRIPT_URL) missing.add('APPS_SCRIPT_URL');
@@ -317,16 +369,18 @@ async function compare(route: string, extra: string[], record: boolean, onlyOld:
   if (!oldUrl || !key) { console.log('Set APPS_SCRIPT_URL and API_KEY (shell or .env) first.'); return 2; }
 
   const q = questionFor(route, extra);
-  const a = await ask(oldUrl, q, key);
+  const post = route.startsWith('POST ');
+  const send = (base: string) => (post ? askPost(base, bodyFor(route, extra), env.WRITE_KEY || key, env.PARITY_ID_TOKEN) : ask(base, q, key));
+  const a = await send(oldUrl);
   console.log(`Route ${route}   Apps Script ${a.ms} ms`);
   if (record) {
     mkdirSync(GOLDEN, { recursive: true });
     const file = join(GOLDEN, route.replace(/[^A-Za-z0-9_-]+/g, '_') + '.json');
-    writeFileSync(file, JSON.stringify({ route, question: Object.fromEntries(q), answer: a.body }, null, 2) + '\n');
+    writeFileSync(file, JSON.stringify({ route, question: post ? bodyFor(route, extra) : Object.fromEntries(q), answer: a.body }, null, 2) + '\n');
     console.log('Apps Script\'s answer saved: ' + file + '   (check it holds nothing private before committing it)');
   }
   if (onlyOld) return 0;
-  const b = await ask(newUrl, q, key);
+  const b = await send(newUrl);
   console.log(`              new backend ${b.ms} ms (HTTP ${b.status})`);
   if (b.status === 501) { console.log('The new backend has not ported this route yet (501).'); return 1; }
   const ignore = IGNORE[route] ?? (route.startsWith('cache=') ? IGNORE['cache=*']! : []);

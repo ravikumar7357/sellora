@@ -151,9 +151,9 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `ba:poll` | GET | baPoll_ | BrandAnalytics.gs | sales/brand-analytics.js | sales | Vansh | SHADOW | batch 5; always Ridhi's keys (as Code.gs) |
 | `sales:cat` | GET | saCatalog_ | SalesAnalysis.gs | listing/listing-rules.js, sales/sales-analysis.js | sales | Vansh | SHADOW | batch 5; catalog through bookOpen_ |
 | `sales:chunk` | GET | saChunk_ | SalesAnalysis.gs | sales/sales-analysis.js | sales | Vansh | SHADOW | batch 5; orders through bookOpen_ |
-| `POST lads:put` | POST | liveAdsPut_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
-| `POST lads:drop` | POST | liveAdsDrop_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | AS |  |
-| `POST ai:sales_insight` | POST | saiInsight_ | SalesAI.gs | sales/sales-insight.js | sales | Vansh | AS |  |
+| `POST lads:put` | POST | liveAdsPut_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | SHADOW | batch 9; **SHADOW: switch only together with `liveSnapshotJob`** (both write `adsDay`), then `MIRROR_SKIP=monthAds,adsDay` |
+| `POST lads:drop` | POST | liveAdsDrop_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | SHADOW | batch 9; switches with `lads:put` |
+| `POST ai:sales_insight` | POST | saiInsight_ | SalesAI.gs | sales/sales-insight.js | sales | Vansh | SHADOW | batch 9; kept answers in `ai_saved`; best switched after the one-time copy of `SAI_KEEP` |
 | `children` | GET | exploreChildren_ | Research.gs | inventory/inventory-age.js, listing/bsr-audit.js, listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/image-manager.js, listing/kw-win.js, listing/launch.js, listing/listing-health-data.js, listing/parent-check.js, listing/season-planner.js, research/by-amazon-link.js, sales/forecast.js, sales/sales-alerts.js | research | Vansh | SHADOW | batch 3; reads orders through bookOpen_ |
 | `research` | GET | researchProducts_ | Research.gs | core/admin-access.js, core/nav.js, research/product-research.js | research | Vansh | SHADOW | batch 3 |
 | `dd` | GET | ddProxy_ | Research.gs | research/keywords.js | research | Vansh | SHADOW | batch 3; parity calls DataDive only with PARITY_DD=1 |
@@ -237,7 +237,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | ReplSnap.gs | Replenish snapshot built from FabriCrush Inventory | Pricing-API/ReplSnap.gs | ERP | Replenishment | ERP (not Sellora) | AS | writes repl*/ Firestore |
 | Research.gs | DataDive proxy, pictures/parents, variation explorer, product research | Pricing-API/Research.gs | Sellora | research | Vansh | AS | batch 3: `dd`, `children`, `research` SHADOW (and `sales30*` in 7c); `?imgs=` / `?parents=` SHADOW in batch 6 (the ads module, `backend/src/modules/ads/catalog.ts`) |
 | Returns.gs | FBA customer returns into cache "returns" | Pricing-API/Returns.gs | Sellora | sales | Vansh | AS | header says NOT DEPLOYED YET |
-| SalesAI.gs | "This week in plain English" Claude summary | Pricing-API/SalesAI.gs | Sellora | sales | Vansh | AS | |
+| SalesAI.gs | "This week in plain English" Claude summary | Pricing-API/SalesAI.gs | Sellora | sales | Vansh | SHADOW (batch 9) | `saiTest` (editor only) not ported |
 | SalesAnalysis.gs | Sales Analysis from Orders workbooks in chunks | Pricing-API/SalesAnalysis.gs | Sellora | sales | Vansh | AS | |
 | SalesLive.gs | Live vs Last Year, snapshot sheet, month/ads caches | Pricing-API/SalesLive.gs | Sellora | sales | Vansh | AS | liveSnapshotJob 15 min; LIVE_SHEET_ID |
 | SbMirror.gs | Double write of Firestore batches to Supabase | Pricing-API/SbMirror.gs | ERP | R-one ERP data | ERP (not Sellora) | AS | for InvSync/ReplSnap/ShopifyCache commits |
@@ -435,7 +435,7 @@ localStorage unless the Kind column says otherwise.
 | Listing audit backup | JSON backup (kind listing-audit) | listing/launch.js:1276-1315; src/index.html:910 (#aFile) | Merged, then Firestore audit/{brand}, auditmanual/{brand}, auditlaunch/{brand} | Vansh | AS | |
 | Returns report | FBA customer returns .txt/.csv/.tsv | sales/returns.js:446,559-566 | Firestore history/returns_{brand}_{n} | Vansh | AS | until Returns.gs writes cache "returns" |
 | Profit & Margin costs | Unit costs CSV | sales/profit-margin.js:457-473; src/index.html:2616 (#pfImpFile) | Firestore audit/costs | Vansh | AS | |
-| Live vs LY "By product" ad reports | SP/SD/SB monthly ad reports .csv/.xlsx/.txt | public/products.js:264,292-297; sales/live-yoy.js:686-687 | POST lads=put → SalesLive.gs liveAdsPut_ (:541) → cache tabs monthAds (+ adsDay) | Vansh | AS | lads=drop removes |
+| Live vs LY "By product" ad reports | SP/SD/SB monthly ad reports .csv/.xlsx/.txt | public/products.js:264,292-297; sales/live-yoy.js:686-687 | POST lads=put → SalesLive.gs liveAdsPut_ (:541) → cache tabs monthAds (+ adsDay) | Vansh | SHADOW (batch 9) | lads=drop removes; switches only together with liveSnapshotJob |
 | Deal Calendar import | Deals CSV | ads/deal-calendar.js:218-227; src/index.html:2716 (#dFile) | Firestore audit/deals + dealrows/{n} | Vishesh | AS | |
 | HDA import | Deal/discount history CSV | ads/hda.js:490-506,637-665; src/index.html:3013 (#hdaImpFile) | Added to deals, saveDeals → audit/deals + dealrows | Vishesh | AS | |
 | Dayparting hourly report | SP campaign report, hourly, CSV/.xlsx | ads/daypart.js:151-152,712,735,938 | Firestore adsHourly/{brand}_{n} (dpSaveHourly :238); IndexedDB selloraDaypart locally | Vishesh | AS | |
@@ -512,7 +512,7 @@ Spreadsheets are named by their Script Property (no IDs): **CACHE_SHEET_ID** = m
 | shopCPC | CPC Shopify store days | CACHE_SHEET_ID | SalesLive.gs:323 | none (backend: SalesLive.gs:309,373) | Vansh | AS | |
 | adsDay | Daily ad archive for live page | CACHE_SHEET_ID | SalesLive.gs:273,571,586 | none (backend) | Vansh | AS | |
 | monthAsin, monthWip | Month-by-product report plus work in progress | CACHE_SHEET_ID | SalesLive.gs:525-529 | none (served by ?live=months) | Vansh | AS | |
-| monthAds | Uploaded monthly ad reports | CACHE_SHEET_ID | SalesLive.gs:559,582 (liveAdsPut_/Drop_) | none (served by ?live=months) | Vansh | AS | written by the By-product upload |
+| monthAds | Uploaded monthly ad reports | CACHE_SHEET_ID | SalesLive.gs:559,582 (liveAdsPut_/Drop_) | none (served by ?live=months) | Vansh | AS | written by the By-product upload (ported in batch 9, SHADOW: Apps Script stays the writer until `lads:*` switch with liveSnapshotJob; then MIRROR_SKIP=monthAds,adsDay) |
 | amzPage, amzWip | MSI data for live.html | CACHE_SHEET_ID | SalesLive.gs:762-763 (liveAmzTick_) | none (live.html via months) | Vansh | AS | |
 | v2_weekly, v2_dailyAsin | Orders per ASIN, second worker | CACHE_SHEET_ID | V2Nightly.gs:181-182 | ads/ppc-new.js:327,331 | Vishesh | AS | |
 | v2_adsAsin, v2_adsAsinDay | Ad units per ASIN, second worker | CACHE_SHEET_ID | V2Nightly.gs:315-316 | ads/ppc-new.js:336,342 | Vishesh | AS | |

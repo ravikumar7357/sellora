@@ -60,10 +60,11 @@ place, `backend/src/core/data/stores.ts`.
 | `live_changes` | ChangeStore (`core/live/changes.ts`) | live update signals |
 | `catalog` | CatalogStore (`core/db/catalog.ts`) | the ERP's Catalog (13 columns, hand edits applied), copied every hour; read through `bookOpen_` (`core/data/books.ts`), SKU → parent ASIN, "any ASIN" for the seller id. Only the ERP copy job writes |
 | `perms` | PermsStore (`core/db/perms.ts`) | who may save, with `AUTH_PROVIDER=supabase` |
-| `ai_calls` | AiCallStore (`core/db/ai-calls.ts`) | one row per Claude call (✨ `ai:ask`); this month's spend is the sum of it |
+| `ai_calls` | AiCallStore (`core/db/ai-calls.ts`) | one row per Claude call (✨ `ai:ask`, `ai:sales_insight`); this month's spend is the sum of it |
+| `ai_saved` | AiSavedStore (`core/db/ai-saved.ts`) | kept AI answers: `ai:sales_insight`'s kept weeks (Script Property `SAI_KEEP` before; one row per brand-week, kind `sales_insight`). Later the house style (batch 12) |
 | `orders` | OrdersStore (`core/db/orders.ts`) | the ERP's orders books, copied every hour in the ERP's row order (`seq`); read through `bookOpen_` (`core/data/books.ts`): `sales30`, `sales30:chunk`, and the sales / weekly / research readers when they are ported. Only the ERP copy job writes |
 
-There is no store yet for `ai_saved` or `live_snapshot`. The batch that first uses each table adds its store, in both
+There is no store yet for `live_snapshot`. The batch that first uses a table adds its store, in both
 versions, plus its tests in the shared store tests.
 
 **The ERP is not a provider.** The orders + catalog copy (`core/jobs/erp-copy.ts`) READS the ERP's Supabase copy of the

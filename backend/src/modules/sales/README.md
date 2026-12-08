@@ -92,13 +92,106 @@ and read them with `ppcStatus_`, `adsWideRows_` and `adsCall_`, which batch 6 (a
 - `ba:poll` needs `PARITY_BA_TERMS_ID` and `PARITY_BA_SQP_ID`.
 - Skipped fields: `asOf`, `at`, `live:yoy`'s `ads`, `live:months`'s `building`, `ba:create`'s `reportId`.
 
+## Batch 9: the sales writes, ours, not Amazon (8 Dec 2026), SHADOW
+
+| Route | Apps Script | File here | What it saves, and where | Status |
+|---|---|---|---|---|
+| `POST lads:put` | liveAdsPut_ (SalesLive.gs) | `uploads.ts` | an old Ads console report, summed by month → cache tab `monthAds`; its days → `adsDay` | **SHADOW: switch only together with `liveSnapshotJob`** |
+| `POST lads:drop` | liveAdsDrop_ (SalesLive.gs) | `uploads.ts` | takes one uploaded month out of `monthAds`, and its uploaded days out of `adsDay` | **SHADOW: switch only together with `liveSnapshotJob`** |
+| `POST ai:sales_insight` | saiInsight_ (SalesAI.gs) | `insight.ts` | Claude's 2–3 sentences → `sellora.ai_saved` (kind `sales_insight`); each call → `sellora.ai_calls` | SHADOW |
+
+**The door is Code.gs's doPost, unchanged:**
+- `AUTH_PROVIDER=none` refuses every POST first.
+- Then WRITE_KEY (else API_KEY) must match.
+- Then the sign-in check; `REQUIRE_SIGNIN=1` refuses a POST with nobody signed in.
+- `ai:sales_insight` also keeps Code.gs's own line: with nobody signed in it answers "Sign in again — the backend could
+  not confirm who you are (…)." even while REQUIRE_SIGNIN is not 1, so the Claude budget is never spent through the key
+  alone.
+
+**Nothing here reaches Amazon** (the tests check that no Amazon request is sent). Nothing was added to the read-only list.
+
+**Where it is saved:**
+- `lads:*`: the main cache tabs, through `cacheWrite_` (`sellora.cache_doc`). Each write sends its own live signal
+  (`cache:monthAds`, `cache:adsDay`).
+- `ai:sales_insight`: the kept weeks were the Script Property `SAI_KEEP`. Now each brand-week is one row of
+  `sellora.ai_saved`, key `SP|2026-11-15` (store: `core/db/ai-saved.ts`). The table has existed since migration 0002, so
+  **no new migration**.
+- The AI log and the month's spend are `sellora.ai_calls`, as for `ai:ask`. The Claude engine is ListingAI.gs's, shared
+  with `ai:ask` (`listing/ai.ts`).
+
+### When they can switch
+- **`lads:put` / `lads:drop` switch only together with `liveSnapshotJob` (batch 11, which moves last).**
+  - Apps Script's 15-minute job also writes `adsDay` (Amazon's own days).
+  - The cache mirror copies `monthAds` and `adsDay` from Apps Script, so an upload saved here is replaced at the next
+    mirror run. On the test server that is harmless.
+  - Apps Script's published live sheet reads its own `monthAds`.
+  - On the switch day: set `MIRROR_SKIP=monthAds,adsDay` on the droplet.
+- **`ai:sales_insight`** can switch once checked. Best after the one-time copy of `SAI_KEEP` into `ai_saved`.
+  Otherwise each brand-week Apps Script already summarised costs one extra Claude call here.
+- **Settings:** on the droplet, `WRITE_KEY` and `REQUIRE_SIGNIN` must be exactly as in old Sellora's Script Properties
+  (docs/runbook.md), or the page's saves are refused after the switch.
+
+### How it is checked
+`test/sales-9.test.ts` runs **the old code itself** (SalesLive.gs, ListingAI.gs, SalesAI.gs, the read-only copies) in a
+sandbox, next to the new routes:
+- the same clock and the same stand-in Claude;
+- every answer, every saved cache tab, the kept weeks and every request sent to Claude must be the same;
+- `SAI_SYSTEM` is compared character for character.
+
+### Odd behaviour kept (Apps Script does the same; don't "fix" it)
+1. **The page's ads upload sends the READ key and no sign-in token.** `live-yoy.js` `yoyPost` sends `key: API.key`
+   and no idToken. So the upload works only where WRITE_KEY is empty (or equal to API_KEY) and REQUIRE_SIGNIN is not 1.
+   Otherwise it answers "Unauthorized." or "Sign in again before saving — …". `ai:sales_insight` (sent with
+   `adsPost`) carries the write key and the token.
+2. **`lads:put` cuts and rounds what it saves:**
+   - at most 6,000 rows a month;
+   - an item that is not a list is dropped;
+   - ASIN upper-cased and cut to 12 characters, SKU cut to 80, the file name to 120;
+   - numbers rounded to cents;
+   - the file list keeps the newest 60.
+   A month key only has to look like `yyyy-MM`, so `2026-13` is accepted. The brand must be `SP` or `CPC` in any case;
+   "Ridhi" is refused.
+3. **`lads:put` with no ad type means `sp`.** `lads:drop` with no ad type, or a brand or type that is not one, just
+   answers "Nothing uploaded for that month.".
+4. **`lads:drop` leaves the file in the file list.** It takes out only that month's uploaded days of that type;
+   Amazon's own days stay.
+5. **An uploaded day never replaces Amazon's own figure for that type.** It does replace an earlier upload.
+   In `adsDay`, five of the day's six numbers are stored, re-ordered (impressions, clicks, spend, ad orders, ad sales);
+   ad units are not kept. SalesLive.gs does the same.
+6. **No lock:** two uploads at the same moment, and the later one wins.
+7. **`ai:sales_insight` makes at most one Claude call per brand per week:**
+   - The same facts again: the kept text, free.
+   - Other facts for a week already written: no call, `{ ok: false, error, kept }`.
+   - Only the newest 12 brand-weeks are kept. That limit came from a Script Property's size; it is kept.
+   - The brand may be `ALL` (Ridhi + CPC).
+8. **An answer with a number that is not in the facts is refused.** It is logged twice: the call with its cost, then a
+   $0 row "refused: a number not in the facts" (Apps Script wrote a second "AI log" line). The $0 row counts in the
+   month's number of calls, not in its dollars.
+9. **A kept week that cannot be read counts as nothing kept** (as a property that did not parse). Saving a new kept
+   week that fails answers "The AI summary failed: …" after Claude was paid, as Apps Script did.
+10. **A Claude call that fails before Claude answers is still one `ai_calls` row, at $0** (e.g. 429 busy). Apps Script
+    only wrote the log line. The dollars are the same.
+
+### Parity (on the droplet)
+POST examples are sent only with `PARITY_POST=1`. **Each one is refused before anything is saved, on both sides:**
+- `lads:put`: brand `X`, and no month in the right form;
+- `lads:drop`: a month never uploaded, for each brand;
+- `ai:sales_insight`: brand `XX` (free).
+
+The second `ai:sales_insight` example is **PAID** (`PARITY_AI=1` too). It is saiTest's made-up week (SP, 2000-01-02),
+which calls Claude once on each side and is then kept as one of the 12 weeks, as running saiTest in the editor does.
+
+How to run them:
+- POSTs carry the droplet's `WRITE_KEY`.
+- To get past the sign-in, add `PARITY_ID_TOKEN=…` (a signed-in person's token) **in the shell for that one run**. It
+  stops working within an hour and is never saved.
+- Skipped fields: `text`, `model`, `cached`, `costUsd`, `monthUsd`, `limitUsd` (Claude's own words, and each side's
+  own budget).
+- By hand, a POST is never sent.
+
 ## Still to port (other batches)
 
-| Route | Method | Apps Script function | .gs file | Called from (Pricing-App/src/app) | Status |
-|---|---|---|---|---|---|
-| `POST lads:put` | POST | liveAdsPut_ | SalesLive.gs | sales/live-yoy.js | AS |
-| `POST lads:drop` | POST | liveAdsDrop_ | SalesLive.gs | sales/live-yoy.js | AS |
-| `POST ai:sales_insight` | POST | saiInsight_ | SalesAI.gs | sales/sales-insight.js | AS |
+No routes: every route of this module is ported (batches 5 and 9). What is left is the timers below (batch 11).
 
 ## Pricing-API .gs files (7)
 
@@ -107,9 +200,9 @@ and read them with `ppcStatus_`, `adsWideRows_` and `adsCall_`, which batch 6 (a
 | BrandAnalytics.gs | Brand Analytics reports (SQP, top terms) | Sellora | SHADOW (batch 5) | `baCheck_` retired |
 | OrderAudits.gs | Editor audits of Orders data and nightly caches | Sellora (editor-only) | AS | also holds mcfCheck/shopifyCheck (ERP) and accCheck (nightly scratch) |
 | Returns.gs | FBA customer returns into cache "returns" | Sellora | AS | header says NOT DEPLOYED YET |
-| SalesAI.gs | "This week in plain English" Claude summary | Sellora | AS |  |
+| SalesAI.gs | "This week in plain English" Claude summary | Sellora | SHADOW (batch 9) | `saiTest` (editor only) not ported |
 | SalesAnalysis.gs | Sales Analysis from Orders workbooks in chunks | Sellora | SHADOW (batch 5) |  |
-| SalesLive.gs | Live vs Last Year, snapshot sheet, month/ads caches | Sellora | routes SHADOW (batch 5); liveSnapshotJob AS (batch 11) | LIVE_SHEET_ID |
+| SalesLive.gs | Live vs Last Year, snapshot sheet, month/ads caches | Sellora | routes SHADOW (batches 5, 9); liveSnapshotJob AS (batch 11) | LIVE_SHEET_ID |
 | Shopify.gs | Shopify tokens, REST, orders, daily totals | shared | read part in `core/shopify` (batch 5) | shopifyDaily_ feeds nightly shop phase and SalesLive; shopifyOrders_/photos also serve ERP Shopify Orders |
 
 ## Cache tabs it reads or writes (8, via `?cache=`)
@@ -122,7 +215,7 @@ and read them with `ppcStatus_`, `adsWideRows_` and `adsCall_`, which batch 6 (a
 | shopCPC | CPC Shopify store days | SalesLive.gs:323 | AS |
 | adsDay | Daily ad archive for live page | SalesLive.gs:273,571,586 | AS |
 | monthAsin, monthWip | Month-by-product report plus work in progress | SalesLive.gs:525-529 | AS |
-| monthAds | Uploaded monthly ad reports | SalesLive.gs:559,582 (liveAdsPut_/Drop_) | AS |
+| monthAds | Uploaded monthly ad reports | SalesLive.gs:559,582 (liveAdsPut_/Drop_) | AS (written here too in batch 9, SHADOW: see above) |
 | amzPage, amzWip | MSI data for live.html | SalesLive.gs:762-763 (liveAmzTick_) | AS |
 
 ## Timers (5)

@@ -246,7 +246,8 @@ test('ba:check is RETIRED (nothing calls it): it answers 501 "not ported yet", a
 
 test('parity, batch 5: every sales route has 2 examples and is in the batch-5 group; ba:check (retired) is not; live:yoy skips `ads` until batch 11', async () => {
   const { EXAMPLES, BATCHES, IGNORE, PAID, HELD, runnable } = await import('../../tools/parity.ts');
-  const { routes } = await import('../src/modules/sales/index.ts');
+  const { routes: all } = await import('../src/modules/sales/index.ts');
+  const routes = all.filter(r => !r.key.startsWith('POST '));     // the GETs; batch 9's POSTs are checked in sales-9.test.ts
   for (const r of routes) assert.equal(EXAMPLES[r.key]?.length, 2, r.key);
   assert.deepEqual([...BATCHES['batch-5']!].sort(), routes.map(r => r.key).sort());
   assert.equal(routes.length, 9);
