@@ -12,6 +12,15 @@ empty there. If they differ, the page's saves are refused after the switch. The 
 (`lads:put`, "By product") sends the read key and no sign-in, so it only works where `WRITE_KEY` is empty (or equal to
 `API_KEY`) and `REQUIRE_SIGNIN` is not 1 — as on Apps Script today. Every other save checks the same two settings.
 
+**`AMAZON_WRITES` stays `0` on the test server** (and on every PC). Batch 10's listing writes (`limg:patch`,
+`lfix:patch`, `lcreate:put`, `lfeed:send`) then run Amazon's check only and answer "Amazon writes are off on this server
+… was not sent." `AMAZON_WRITES=1` is set on live only, on the day those routes go live, by the rule in
+docs/ownership.md ("Batch 10 — the go-live rule"): ONE agreed test SKU through each route once, checked on Amazon,
+before the routes are switched.
+
+**`STORAGE_BUCKET=listing-images-test` on the test server** (after migration 0007), so test pictures from `limg:upload`
+never mix with live ones. Live leaves it empty (= `listing-images`).
+
 ## On a PC: build and test only
 
 | | |
@@ -78,9 +87,14 @@ Docker + compose plugin. A user `deploy-sellora` whose `authorized_keys` line fo
 deploy script (`command="/opt/sellora/deploy.sh",no-pty,no-port-forwarding …`). Given a tag (`test-<sha>` or
 `live-<sha>`), the script pulls `ghcr.io/<owner>/sellora-backend:<tag>` and `…/sellora-frontend:<tag>`, starts them,
 checks `/health`, and goes back to the previous tag if the check fails. HTTPS goes in front of both: Caddy or nginx with
-Let's Encrypt. This is Vishesh's to set up. It follows the same pattern as `rone-backend-test.yml`.
+Let's Encrypt. **Request bodies up to 16 MB must get through** (`limg:upload` sends a picture of up to 10 MB as base64,
+≈ 13.4 MB; the backend's own limit is 16 MB): Caddy has no limit unless a `request_body { max_size … }` is added (keep it
+≥ 16MB); nginx needs `client_max_body_size 16m;` (its default is 1 MB). This is Vishesh's to set up. It follows the same pattern as `rone-backend-test.yml`.
 
 ## Database
+
+Vishesh runs every migration in the Supabase SQL editor, in number order (each is safe to run twice). 0007 (batch 10)
+makes the test picture bucket `listing-images-test`.
 
 Run `supabase/migrations/0001_foundation.sql` in the Supabase SQL editor. It can be run again safely, and it does not
 touch Sellora-Backend's tables. Backups use Supabase's own, plus the nightly Drive backup that runs today.

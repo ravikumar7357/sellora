@@ -17,6 +17,7 @@ import type { CatalogStore } from '../../core/db/catalog.ts';
 import type { CacheDocStore } from '../../core/gas/cache-doc.ts';
 import type { OrdersStore } from '../../core/db/orders.ts';
 import type { AiCallStore } from '../../core/db/ai-calls.ts';
+import type { FileStore } from '../../core/gas/drive.ts';
 import { need } from '../../core/services.ts';
 import { brandOf, type Brand } from '../../core/amazon/types.ts';
 
@@ -44,14 +45,19 @@ export interface ListingDeps {
   sleep: (ms: number) => Promise<void>;
   /** sellora.listing_changes; the routes that need it call changes() (a clear error naming the missing settings). */
   changes: () => ListingChangesStore;
-  log: { info(o: object, msg: string): void };
+  /** The picture storage (Supabase Storage, bucket STORAGE_BUCKET) for limg:upload — DriveApp's folder in Apps Script.
+   *  Called only when a picture is saved (a clear error naming the missing settings). */
+  files: () => FileStore;
+  /** warn: a refused Amazon write (the feed upload's guard) is logged as a warning. */
+  log: { info(o: object, msg: string): void; warn?(o: object, msg: string): void };
   now: () => number;
 }
 
-export function listingDeps(s: Services, log?: { info(o: object, msg: string): void }): ListingDeps {
+export function listingDeps(s: Services, log?: ListingDeps['log']): ListingDeps {
   return {
     config: s.config, sp: s.sp, props: s.props, cache: s.scriptCache, catalog: s.catalog, docs: s.cacheDocs, orders: s.orders, aiCalls: s.aiCalls, fetch: s.fetch, sleep: s.sleep,
     changes: () => need(s, s.listingChanges, 'The listing change log'),
+    files: () => need(s, s.files, 'The picture storage (Supabase Storage)'),
     log: log ?? { info: () => undefined },
     now: Date.now,
   };

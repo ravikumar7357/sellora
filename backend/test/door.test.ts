@@ -18,7 +18,7 @@ test('GET /health answers', async () => {
   const b = r.json();
   assert.equal(b.ok, true);
   assert.equal(b.service, 'sellora-backend');
-  assert.equal(b.routesPorted, 64, 'the core routes (cache, ping, cacheState) + batch 7a (11 listing reads) + batch 7b (7) + batch 7c (10 GET + POST listing:review) + batch 3 (asin, children, research, dd) + batch 4 (age:create, age:poll) + batch 5 (9 sales reads) + batch 6 (13 ads reads) + batch 8 (POST ai:plan) + batch 9 (POST lads:put, lads:drop, ai:sales_insight)');
+  assert.equal(b.routesPorted, 69, 'the core routes (cache, ping, cacheState) + batch 7a (11 listing reads) + batch 7b (7) + batch 7c (10 GET + POST listing:review) + batch 3 (asin, children, research, dd) + batch 4 (age:create, age:poll) + batch 5 (9 sales reads) + batch 6 (13 ads reads) + batch 8 (POST ai:plan) + batch 9 (POST lads:put, lads:drop, ai:sales_insight) + batch 10 (POST limg:patch, lfix:patch, lcreate:put, lfeed:send, limg:upload)');
   assert.deepEqual(b.switches, { AMAZON_WRITES: '0', MAIL_OUT: '0', TIMERS: '0' });
   assert.ok(b.missing['the database (cache, state, job log)'].includes('SUPABASE_URL'));
   assert.deepEqual(b.modules, ['listing', 'sales', 'research', 'ads', 'reimbursement', 'inventory']);
@@ -95,9 +95,9 @@ test('POST: the door answers exactly like Code.gs', async () => {
   const post = async (payload: string, url = '/exec', type = 'text/plain') =>
     app.inject({ method: 'POST', url, headers: { 'content-type': type }, payload });
   assert.deepEqual((await post('{nope')).json(), { ok: false, error: 'Body was not JSON.' });
-  assert.deepEqual((await post(JSON.stringify({ key: 'read-key', lfix: 'patch' }))).json(), { ok: false, error: 'Unauthorized.' }, 'WRITE_KEY set → only it opens a POST');
+  assert.deepEqual((await post(JSON.stringify({ key: 'read-key', shopify: 'fulfil' }))).json(), { ok: false, error: 'Unauthorized.' }, 'WRITE_KEY set → only it opens a POST');
   assert.deepEqual((await post(JSON.stringify({ key: 'write-key', nope: 1 }))).json(), { ok: false, error: 'Unknown POST action.' });
-  const np = await post(JSON.stringify({ key: 'write-key', lfix: 'patch' }), '/exec', 'application/json');
+  const np = await post(JSON.stringify({ key: 'write-key', shopify: 'fulfil' }), '/exec', 'application/json');
   assert.equal(np.statusCode, 501);
   assert.deepEqual(np.json(), { ok: false, error: 'not ported yet' });
   const creator = await post(JSON.stringify({ secret: 'theirs' }), '/exec?creator=order');
@@ -107,13 +107,13 @@ test('POST: the door answers exactly like Code.gs', async () => {
 
 test('POST: WRITE_KEY falls back to API_KEY; REQUIRE_SIGNIN=1 refuses a write with no signed-in person', async () => {
   const a = await buildServer(loadConfig({ LOG_LEVEL: 'silent', API_KEY: 'read-key' }), { writerOf: someone });
-  const r1 = await a.inject({ method: 'POST', url: '/exec', payload: JSON.stringify({ key: 'read-key', lfix: 'patch' }), headers: { 'content-type': 'text/plain' } });
+  const r1 = await a.inject({ method: 'POST', url: '/exec', payload: JSON.stringify({ key: 'read-key', shopify: 'fulfil' }), headers: { 'content-type': 'text/plain' } });
   assert.equal(r1.statusCode, 501);
   await a.close();
   const b = await buildServer(cfg({ REQUIRE_SIGNIN: '1' }), { writerOf: someone });
-  const r2 = await b.inject({ method: 'POST', url: '/exec', payload: JSON.stringify({ key: 'write-key', lfix: 'patch', idToken: 'bad' }), headers: { 'content-type': 'text/plain' } });
+  const r2 = await b.inject({ method: 'POST', url: '/exec', payload: JSON.stringify({ key: 'write-key', shopify: 'fulfil', idToken: 'bad' }), headers: { 'content-type': 'text/plain' } });
   assert.deepEqual(r2.json(), { ok: false, error: 'Sign in again before saving — the backend could not confirm who you are (token not accepted (400)).' });
-  const r3 = await b.inject({ method: 'POST', url: '/exec', payload: JSON.stringify({ key: 'write-key', lfix: 'patch', idToken: 'good' }), headers: { 'content-type': 'text/plain' } });
+  const r3 = await b.inject({ method: 'POST', url: '/exec', payload: JSON.stringify({ key: 'write-key', shopify: 'fulfil', idToken: 'good' }), headers: { 'content-type': 'text/plain' } });
   assert.equal(r3.statusCode, 501);
   await b.close();
   const c = await buildServer(loadConfig({ LOG_LEVEL: 'silent' }), { writerOf: someone });

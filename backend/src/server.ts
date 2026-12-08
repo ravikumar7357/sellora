@@ -39,7 +39,9 @@ export async function buildServer(config: Config, deps: ServerDeps = {}): Promis
     /* one timing line per request instead (core/http/fast.ts) */
     disableRequestLogging: true,
     trustProxy: true,
-    bodyLimit: 10 * 1024 * 1024,
+    /* 16 MB: limg:upload sends a picture of up to 10 MB as base64 text (≈ 13.4 MB) in one POST. Caddy (batch 0) must
+     * let a body this big through too. The door's text parser (core/router/door.ts) has the same limit. */
+    bodyLimit: 16 * 1024 * 1024,
   });
   const registry = deps.registry ?? new Registry([...coreRoutes, ...allRoutes()]);
   const services = deps.services ?? createServices(config, { logger: app.log });

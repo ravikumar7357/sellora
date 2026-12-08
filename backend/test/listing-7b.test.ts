@@ -334,9 +334,17 @@ const KNOWN: Record<string, { read: [string, string]; write: [string, string] }>
   // batch 5 (live:yoy, live:range)
   'getOrderMetrics': { read: ['GET', `/sales/v1/orderMetrics?marketplaceIds=${MP}&interval=a--b&granularity=Hour&granularityTimeZone=US%2FPacific`],
     write: ['PUT', `/listings/2021-08-01/items/SELLERSP/SKU-1?marketplaceIds=${MP}`] },
+  // batch 10: the "is this SKU new?" read (its write twin: deleteListingsItem), and Amazon's CHECK of a change — the write is
+  // THE SAME CALL without mode=VALIDATION_PREVIEW
+  'getListingsItem': { read: ['GET', `/listings/2021-08-01/items/SELLERSP/NEW-1?marketplaceIds=${MP}&includedData=summaries`],
+    write: ['DELETE', `/listings/2021-08-01/items/SELLERSP/NEW-1?marketplaceIds=${MP}`] },
+  'patchListingsItem (mode=VALIDATION_PREVIEW)': { read: ['PATCH', `/listings/2021-08-01/items/SELLERSP/SKU%2F1?marketplaceIds=${MP}&includedData=issues&mode=VALIDATION_PREVIEW`],
+    write: ['PATCH', `/listings/2021-08-01/items/SELLERSP/SKU%2F1?marketplaceIds=${MP}&includedData=issues`] },
+  'putListingsItem (mode=VALIDATION_PREVIEW)': { read: ['PUT', `/listings/2021-08-01/items/SELLERCPC/NEW-1?marketplaceIds=${MP}&includedData=issues&mode=VALIDATION_PREVIEW`],
+    write: ['PUT', `/listings/2021-08-01/items/SELLERCPC/NEW-1?marketplaceIds=${MP}&includedData=issues`] },
 };
 
-test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c, the research reads of batch 3 and the order totals of batch 5 are listed', () => {
+test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c, the research reads of batch 3, the order totals of batch 5 and the listing read + the Amazon check of batch 10 are listed', () => {
   assert.deepEqual(SP_KNOWN_READS.map(r => r.name), Object.keys(KNOWN));
 });
 

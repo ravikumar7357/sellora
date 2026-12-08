@@ -75,7 +75,8 @@ test('parity examples: every ported listing route has 2 example requests; placeh
   const { routes } = await import('../src/modules/listing/index.ts');
   // POST routes are never sent by parity (POST listing:review only reads, but is checked with test data like every POST)
   const gets = routes.filter(r => !r.key.startsWith('POST '));
-  assert.deepEqual(routes.filter(r => r.key.startsWith('POST ')).map(r => r.key), ['POST listing:review']);
+  assert.deepEqual(routes.filter(r => r.key.startsWith('POST ')).map(r => r.key),
+    ['POST listing:review', 'POST limg:patch', 'POST lfix:patch', 'POST lcreate:put', 'POST lfeed:send', 'POST limg:upload']);
   for (const r of gets) assert.equal(EXAMPLES[r.key]?.length, 2, r.key);
   assert.deepEqual([...BATCHES['batch-7a']!, ...BATCHES['batch-7b']!, ...BATCHES['batch-7c']!].sort(), gets.map(r => r.key).sort());
   // notify:approval's examples must never hold a valid address: parity would make Apps Script send real mail
@@ -96,7 +97,8 @@ test('parity, batch 7c: ai:ask costs money — only task=status runs unless PARI
   assert.deepEqual(runnable('ai:ask', { PARITY_AI: '0' }).map(x => x.index), [0]);
   assert.deepEqual(runnable('ai:ask', { PARITY_AI: '1' }).map(x => x.index), [0, 1]);
   assert.match(runnable('ai:ask', {})[0]!.words.join('&'), /^task=status$/);
-  assert.deepEqual(Object.keys(HELD), ['ads:ppcCreate'], 'batch 2: sales30 waits no more; batch 6 (Vishesh): ads:ppcCreate is held — Amazon refuses a second identical ask');
+  assert.deepEqual(Object.keys(HELD), ['ads:ppcCreate', 'POST limg:patch', 'POST lfix:patch', 'POST lcreate:put', 'POST lfeed:send', 'POST limg:upload'],
+    'batch 2: sales30 waits no more; batch 6 (Vishesh): ads:ppcCreate is held — Amazon refuses a second identical ask; batch 10: the listing writes (they change real listings)');
   assert.deepEqual(runnable('sales30', {}).map(x => x.words), [[], ['brand=CPC']]);
   assert.deepEqual(runnable('sales30:chunk', {}).length, 2);
   assert.deepEqual(runnable('listing:periods', {}).map(x => x.index), [0, 1]);

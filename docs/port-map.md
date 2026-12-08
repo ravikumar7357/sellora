@@ -137,14 +137,14 @@ Amazon call.
 | `asin` (the default) | fetchCatalog_, fetchOffers_, fetchFees_ (Lookups.gs:26, 51, 72) | R | SP catalog, pricing, fees | research · **SHADOW** (3) | 323–342 |
 | `POST lads:put` | liveAdsPut_ (SalesLive.gs:541) | W | SHEET `monthAds`, `adsDay` | sales · **SHADOW** (9): switch only together with `liveSnapshotJob` | 392 |
 | `POST lads:drop` | liveAdsDrop_ (SalesLive.gs:576) | W | SHEET `monthAds`, `adsDay` | sales · **SHADOW** (9): switch only together with `liveSnapshotJob` | 393 |
-| `POST limg:patch` | limgPatch_ (ListingImages.gs:311) | **AMZ** + W | SP listings PATCH, PROPS `LIMG_LOG` | listing | 394 |
-| `POST lfix:patch` | lfixPatch_ (ListingFix.gs:103) | **AMZ** + W | SP listings PATCH, PROPS `LFIX_LOG` | listing | 395 |
-| `POST lcreate:put` | lcreatePut_ (ListingCreate.gs:21) | **AMZ** | SP listings PUT (new SKU) | listing | 396 |
-| `POST lfeed:send` | lfeedSend_ (ListingFeed.gs:115) | **AMZ** + W | SP feeds (JSON_LISTINGS_FEED), SHEET feed log | listing | 397 |
+| `POST limg:patch` | limgPatch_ (ListingImages.gs:311) | **AMZ** + W | SP listings PATCH, PROPS `LIMG_LOG` | listing · **SHADOW** (10): behind `AMAZON_WRITES`; HELD from parity; go-live rule in docs/ownership.md | 394 |
+| `POST lfix:patch` | lfixPatch_ (ListingFix.gs:103) | **AMZ** + W | SP listings PATCH, PROPS `LFIX_LOG` | listing · **SHADOW** (10): behind `AMAZON_WRITES`; HELD from parity; go-live rule in docs/ownership.md | 395 |
+| `POST lcreate:put` | lcreatePut_ (ListingCreate.gs:21) | **AMZ** | SP listings PUT (new SKU) | listing · **SHADOW** (10): behind `AMAZON_WRITES`; HELD from parity; go-live rule in docs/ownership.md | 396 |
+| `POST lfeed:send` | lfeedSend_ (ListingFeed.gs:115) | **AMZ** + W | SP feeds (JSON_LISTINGS_FEED), SHEET feed log | listing · **SHADOW** (10): behind `AMAZON_WRITES` (the upload too); HELD from parity; go-live rule in docs/ownership.md | 397 |
 | `POST listing:review` | listingReview_ (ListingOptimiser.gs:1289) | R | SP, SHEET (POST only because the text is long) | listing · **SHADOW** (7c) | 400 |
 | `POST ai:plan` | aiPlan_ (ListingAI.gs:1097) | SEND + W | CLAUDE, PROPS `AI_PLAN_DAY`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | ads · **SHADOW** (8) | 403 |
 | `POST ai:sales_insight` | saiInsight_ (SalesAI.gs:93) | SEND + W | CLAUDE, CACHE, PROPS `SAI_KEEP`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | sales · **SHADOW** (9) | 405 |
-| `POST limg:upload` | limgUpload_ (ListingImages.gs:403) | SEND + W | DRIVE (a public file in the image folder), PROPS `LIMG_FOLDER_ID` | listing | 406 |
+| `POST limg:upload` | limgUpload_ (ListingImages.gs:403) | SEND + W | DRIVE (a public file in the image folder), PROPS `LIMG_FOLDER_ID` | listing · **SHADOW** (10): Supabase Storage `STORAGE_BUCKET` (test: `listing-images-test`, migration 0007); HELD from parity | 406 |
 
 Routes nothing in the frontend calls (from ownership.md): `ping`, `cacheState`, `ba:check`, `agNow:ask`, `agNow:get`,
 `adState:build`, `listing:audit`, `listing:keywords`, `lh:aplus`. Confirm, then **retire** them instead of porting.
@@ -350,7 +350,7 @@ New switches, **0 by default everywhere**: `AMAZON_WRITES` (table 6), `TIMERS` (
 | `CacheService` | `core/gas/script-cache.ts`: in memory in the Node process, with expiry (default 600 s, at most 6 h) and Apps Script's size limits (one droplet, so one copy is enough). The cache sheets (`cacheRead_` / `cacheWrite_` / `cacheTrim_`, `adsPut_`, `lmPut_`) → `cache_doc` (`core/gas/cache-doc.ts`) |
 | `LockService` | a lease in `job_cursor` (`core/gas/lock.ts`: row `lease:<name>`, `lease_until`; taken in one conditional update, so it holds across processes) |
 | `MailApp` | `core/gas/mail.ts`, behind `MAIL_OUT`: off = written to the log only (subject + count). On = SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) through `nodemailer` — **not installed yet** (no network on 7 Dec), so `MAIL_OUT` = 1 refuses loudly until it is |
-| `DriveApp` | `core/gas/drive.ts`: Supabase Storage, public bucket `listing-images` (`STORAGE_BUCKET`) |
+| `DriveApp` | `core/gas/drive.ts`: Supabase Storage, public bucket `listing-images` (`STORAGE_BUCKET`; the test server: `listing-images-test`, migration 0007) |
 | `SpreadsheetApp` | Supabase tables (table 3d). The only sheet that may need to stay is the published live sheet (table 8) |
 | `Utilities` | `core/gas/utilities.ts`: `formatDate` with Java's patterns and explicit zones (the same strings, tested against the patterns the code uses); `sleep` → `await` a timer; `computeDigest` / `base64*` → `node:crypto` / `Buffer`; `ungzip` → `node:zlib`; `newBlob` → `Buffer` |
 | `Session` | `core/gas/session.ts`: `getScriptTimeZone()` → setting `SCRIPT_TZ` (Asia/Kolkata); `getEffectiveUser().getEmail()` → setting `MAIL_FROM` (job alerts go to `ALERT_TO`) |
@@ -366,9 +366,15 @@ changes Ads campaigns today (Search Terms downloads a bulk file in the browser).
 
 All four go through **one switch, `AMAZON_WRITES`**, checked in one place (`core/amazon/writes.ts`, before every SP-API and Ads request — **deny by default**: any
 method but GET is refused when it is not `1`, except the POSTs that only read and Amazon's `mode=VALIDATION_PREVIEW`
-check). Nothing is sent, not even the login; the refusal is logged. **Default 0. Set to 1 only on live, on
-the day we go live.** With the switch off, a route may still run Amazon's own check (`mode=VALIDATION_PREVIEW`, which
-changes nothing) and answers clearly "not sent: Amazon writes are off here".
+check, named on the read-only list since batch 10: that exact listing path and exactly one `mode`, written exactly so).
+The feed upload (a PUT to the address Amazon hands out, not SP-API) has its own guard, `guardAmazonUpload`. Nothing is
+sent, not even the login; the refusal is logged. **Default 0. Set to 1 only on live, on the day we go live.** With the
+switch off, a route still runs Amazon's own check (`mode=VALIDATION_PREVIEW`, which changes nothing) and answers clearly
+"Amazon writes are off on this server (AMAZON_WRITES is not 1): … was not sent."
+
+**Built 8 Dec 2026 (batch 10, SHADOW, `listing/writes.ts`). Go-live rule:** switch these routes only on live, with
+`AMAZON_WRITES=1`, after ONE agreed test SKU has gone through each route once and been checked on Amazon — the steps are
+in docs/ownership.md, "Batch 10 — the go-live rule".
 
 | Route | What it changes on Amazon | Amazon's check first | The real call |
 |---|---|---|---|
@@ -379,7 +385,8 @@ changes nothing) and answers clearly "not sent: Amazon writes are off here".
 
 **Other outward effects to keep off or redirected on local / test** (not Amazon, same idea): mails (`notify:approval`,
 `jobAlert_`, `fixStatusDaily`) → `MAIL_OUT`; Claude spend (`ai:ask`, `ai:plan`, `ai:sales_insight`,
-`aiLearnStyleTick`) → its own monthly limit per environment; public image uploads (`limg:upload`) → a test bucket.
+`aiLearnStyleTick`) → its own monthly limit per environment; public image uploads (`limg:upload`) → a test bucket
+(`STORAGE_BUCKET=listing-images-test` on the test server, migration 0007).
 ERP-only Amazon / Shopify writes (`mcf:create`, `shopify:fulfil`) are not ported.
 
 ---
@@ -392,7 +399,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 
 | # | Batch | What is in it | Size | Owner |
 |---|---|---|---|---|
-| 0 | Server | droplet, secrets store, Supabase migrations for table 3d, scheduler, Storage bucket, mail account, monitoring, backups. Starts on day one, in parallel | M | Vishesh |
+| 0 | Server | droplet, secrets store, Supabase migrations for table 3d, scheduler, Storage bucket, mail account, monitoring, backups. Starts on day one, in parallel. **Caddy must let a request body of 16 MB through** (`limg:upload`, batch 10: a 10 MB picture is ≈ 13.4 MB of base64; the backend's own limit is 16 MB) | M | Vishesh |
 | 1 | Core (**built 7 Dec**, Step B) | the door (keys, `writerOf_`, answers) and SP-API gateway with the `AMAZON_WRITES` switch (Vansh); Ads login, job runner + `job_cursor` + locks, Supabase client, settings (Vishesh); `cache_doc` + routes `cache`, `ping`, `cacheState`; the **cache mirror** job (copies Apps Script's `?cache=` into `cache_doc` every 15 min — no Amazon calls) | M | Vansh + Vishesh |
 | 2 | Orders + catalog data (**built 7 Dec**: hourly copy from the ERP's `core.fs_docs`, read-only; `bookOpen_` in `core/data/books.ts`; migration 0006; `sales30` parity on again. The first real copy runs on the droplet) | tables `orders`, `catalog`; first copy from the ERP's data; a `bookOpen_`-shaped reader so the ported readers need no change | M | Vansh |
 | 3 | Research reads (**SHADOW 7 Dec**: all four; always Ridhi's keys, as Apps Script; `dd` parity only with `PARITY_DD=1`) | `asin`, `children`, `research`, `dd` | M | Vansh |
@@ -402,7 +409,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | 7 | Listing reads (**7a SHADOW 7 Dec**: `lfix:get/schema/history/content/cat/comp`, `limg:get/history/page`, `lfeed:status/log`; **7b SHADOW 7 Dec**: `lh:create/poll/content/aplusasin/aplusdoc/bsr`, `notify:approval`; `lh:aplus` **retire**; **7c SHADOW 7 Dec**: `listing:review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`; `listing:audit/keywords` **retire** — batch 7 done) | `limg:get/history/page`, `lfix:get/schema/history/content/cat/comp`, `lfeed:status/log`, `listing:audit/keywords/review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`, `lh:create/poll/content/aplusasin/aplusdoc/bsr/aplus`, `notify:approval` (32) | XL | Vansh |
 | 8 | Ads writes (ours) (**SHADOW 8 Dec**: it only writes a plan, no Amazon call; the shared AI engine; `AI_PLAN_DAY` in `job_cursor`; new setting `AI_MODEL_PLAN`) | `POST ai:plan` (Claude spend, `ai_calls`) | S | Vishesh |
 | 9 | Sales writes (ours) (**SHADOW 8 Dec**: all three; `lads:*` switch only together with `liveSnapshotJob`; `SAI_KEEP` → `ai_saved`, no migration) | `POST lads:put`, `POST lads:drop`, `POST ai:sales_insight` | S | Vansh |
-| 10 | Listing writes (Amazon) | `POST limg:patch`, `POST lfix:patch`, `POST lcreate:put`, `POST lfeed:send`, `POST limg:upload` — behind `AMAZON_WRITES`, tested with test data, never with parity | M | Vansh |
+| 10 | Listing writes (Amazon) (**SHADOW 8 Dec**: all five; HELD from parity; go-live rule in docs/ownership.md; migration 0007 = the test picture bucket; request bodies up to 16 MB) | `POST limg:patch`, `POST lfix:patch`, `POST lcreate:put`, `POST lfeed:send`, `POST limg:upload` — behind `AMAZON_WRITES`, tested with test data, never with parity | M | Vansh |
 | 11 | Sales timers (`liveSnapshotJob`'s `liveAdsTick_` / `liveAdsBackTick_` need batch 6's ads reports first; `live:yoy` switches after this) | `liveSnapshotJob`; the nightly's `daily` and `shop` phases (written as functions the runner calls); `returnsTick` only if it is to be turned on | L | Vansh |
 | 12 | Listing timers | `lmTick`, `apmTick`, `kwsTick` + `kwsKick` with routes `kwscout:run/status`, `aiLearnStyleTick`; `fixStatusDaily` only if wanted | XL | Vansh |
 | 13 | Ads timers | `nightlyTick` (the runner + `weekly`, `ads`, `sessions` phases), `v2Tick`, `matchTick`, `entTick`, `decStart` + `decTick` | XL | Vishesh |

@@ -43,8 +43,9 @@ function flatQuery(q: unknown): Query {
 export async function door(app: FastifyInstance, deps: DoorDeps): Promise<void> {
   const { config, registry, services } = deps;
 
-  /* Code.gs's POSTs arrive as text/plain (no CORS preflight); application/json is taken too. Both are read as text. */
-  app.addContentTypeParser(['text/plain', 'application/json'], { parseAs: 'string', bodyLimit: 10 * 1024 * 1024 },
+  /* Code.gs's POSTs arrive as text/plain (no CORS preflight); application/json is taken too. Both are read as text.
+   * 16 MB, as server.ts: a 10 MB picture for limg:upload is ≈ 13.4 MB of base64. */
+  app.addContentTypeParser(['text/plain', 'application/json'], { parseAs: 'string', bodyLimit: 16 * 1024 * 1024 },
     (_req, body, done) => done(null, body));
 
   const answer = async (reply: FastifyReply, route: string, run: () => Promise<unknown>, max: number, req?: FastifyRequest) => {

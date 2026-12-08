@@ -8,7 +8,10 @@
  * to retire), ListingMatch.gs lmAplusDoc_, Notifications.gs notifyApproval_ (behind MAIL_OUT). Reads only.
  * Batch 7c (7 Dec 2026): the Listing Optimiser review (GET + its POST form, which only reads), ✨ ai:ask (ListingAI.gs),
  * Search Query Performance, Brand Analytics periods, Market Basket, and the 30-day sales scan (Research.gs). listing:audit
- * and listing:keywords are NOT routes (nothing calls them — retire); their functions are helpers of the review and ai:ask. */
+ * and listing:keywords are NOT routes (nothing calls them — retire); their functions are helpers of the review and ai:ask.
+ * Batch 10 (8 Dec 2026): the listing WRITES to Amazon (writes.ts) — POST limg:patch, lfix:patch, lcreate:put, lfeed:send and
+ * limg:upload. Every call that changes Amazon is refused unless AMAZON_WRITES = 1; Amazon's check (mode=VALIDATION_PREVIEW)
+ * always runs. Parity: NONE (HELD — they change real listings). Go-live rule: docs/ownership.md, "Batch 10". */
 import type { RouteContext, RouteHandler } from '../../core/router/registry.ts';
 import { listingDeps, type ListingDeps } from './plumbing.ts';
 import { limgGet_, limgHistory_, limgPage_ } from './images.ts';
@@ -23,6 +26,7 @@ import { listingReview_ } from './optimiser.ts';
 import { aiAsk_ } from './ai.ts';
 import { baCreate_, baPeriods_, basketAll_, basketAsk_, basketGet_, sqpAllCollect_ } from './reports.ts';
 import { sales30All_, sales30Chunk_ } from './sales30.ts';
+import { lcreatePut_, lfeedSend_, lfixPatch_, limgPatch_, limgUpload_ } from './writes.ts';
 
 const route = (key: string, replaces: string, run: (d: ListingDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'listing', replaces,
@@ -61,6 +65,12 @@ export const routes: RouteHandler[] = [
   route('listing:basketAll', 'basketAll_ (MarketBasket.gs)', (d, c) => basketAll_(d, setBrand_(c.query.brand), c.query.id)),
   route('sales30:chunk', 'sales30Chunk_ (Research.gs)', (d, c) => sales30Chunk_(d, c.query.book, c.query.start, c.query.n)),
   route('sales30', 'sales30All_ (Research.gs)', d => sales30All_(d)),
+  // batch 10 — Code.gs doPost lines 394–397 and 406 (the key and the sign-in check are the door's; lfeed:send also needs `who`)
+  route('POST limg:patch', 'limgPatch_ (ListingImages.gs)', (d, c) => limgPatch_(d, c.body)),
+  route('POST lfix:patch', 'lfixPatch_ (ListingFix.gs)', (d, c) => lfixPatch_(d, c.body)),
+  route('POST lcreate:put', 'lcreatePut_ (ListingCreate.gs)', (d, c) => lcreatePut_(d, c.body)),
+  route('POST lfeed:send', 'lfeedSend_ (ListingFeed.gs)', (d, c) => lfeedSend_(d, c.body, c.who)),
+  route('POST limg:upload', 'limgUpload_ (ListingImages.gs)', (d, c) => limgUpload_(d, c.body)),
 ];
 
 export const MODULE = { name: 'listing', owner: 'Vansh', routes };

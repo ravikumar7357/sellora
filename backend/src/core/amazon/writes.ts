@@ -3,17 +3,25 @@
  * refused unless AMAZON_WRITES = 1, with a clear error, and the refusal is logged. Nothing is sent.
  *
  * DENY BY DEFAULT: any method other than GET is a write, EXCEPT the POSTs that only read (listed below, each one checked
- * against every non-GET call in backend/apps-script on 7 Dec 2026) and a listing PUT / PATCH with mode=VALIDATION_PREVIEW
- * (Amazon's own check: nothing changes). So a call nobody has thought about is refused, not sent.
+ * against every non-GET call in backend/apps-script on 7 Dec 2026) and Amazon's own CHECK of a listing change: the listing
+ * PATCH / PUT with mode=VALIDATION_PREVIEW, named in SP_KNOWN_READS (batch 10): exactly that path, and exactly ONE `mode`
+ * in the query, equal to VALIDATION_PREVIEW. The same call without it (or with any other mode, or two modes) is a write.
+ * So a call nobody has thought about is refused, not sent.
  *
- *   SP-API writes today:  PATCH /listings/… (limg:patch, lfix:patch) · PUT /listings/… (lcreate:put)
- *                         POST /feeds/2021-06-30/documents + /feeds (lfeed:send)
+ *   SP-API writes today:  PATCH /listings/… (limg:patch, lfix:patch, lfeed:send) · PUT /listings/… (lcreate:put, lfeed:send)
+ *                         POST /feeds/2021-06-30/documents (createFeedDocument) + /feeds (createFeed) (lfeed:send)
+ *   Not SP-API, still a write: the feed upload, a PUT of the feed's JSON to the address Amazon hands out
+ *                         (createFeedDocument's `url`) — guardAmazonUpload below (lfeed:send).
  *   Ads writes today:     none — every Ads POST in the code asks for a report or lists (/sp/…/list). */
 import { AppError } from '../lib/errors.ts';
 
+/** One listing: /listings/2021-08-01/items/{sellerId}/{sku} (the SKU encoded, as every caller sends it). */
+const LISTING_ITEM = /^\/listings\/2021-08-01\/items\/[^/?]+\/[^/?]+(\?|$)/;
+
 /** THE KNOWN READS, by name: Amazon builds or hands back a report, or shows A+ content — nothing on Amazon changes.
  *  Listed (and tested one by one) so a reader never depends on "it happens to be a GET". Batch 7b (7 Dec 2026). */
-export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegExp }[] = [
+
+export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST' | 'PATCH' | 'PUT'; path: RegExp; mode?: string }[] = [
   { name: 'createReport', method: 'POST', path: /^\/reports\/2021-06-30\/reports(\?|$)/ },
   { name: 'getReport', method: 'GET', path: /^\/reports\/2021-06-30\/reports\/[^/?]+(\?|$)/ },
   { name: 'getReportDocument', method: 'GET', path: /^\/reports\/2021-06-30\/documents\/[^/?]+(\?|$)/ },
@@ -28,12 +36,35 @@ export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegEx
   { name: 'getItemOffersBatch', method: 'POST', path: /^\/batches\/products\/pricing\/v0\/itemOffers(\?|$)/ },          // offers for 20 ASINs
   // batch 5 (sales reads: ?live=yoy, ?live=range): the Sales API's order totals by hour / day
   { name: 'getOrderMetrics', method: 'GET', path: /^\/sales\/v1\/orderMetrics(\?|$)/ },
+  // batch 10 (limg:patch, lfix:patch, lcreate:put, lfeed:send): one listing read, and Amazon's CHECK of a change — with
+  // mode=VALIDATION_PREVIEW Amazon answers what it WOULD do (status, issues) and changes nothing. Only that exact mode.
+  { name: 'getListingsItem', method: 'GET', path: LISTING_ITEM },                       // "is this SKU new?" (lcreate, lfeed)
+  { name: 'patchListingsItem (mode=VALIDATION_PREVIEW)', method: 'PATCH', path: LISTING_ITEM, mode: 'VALIDATION_PREVIEW' },
+  { name: 'putListingsItem (mode=VALIDATION_PREVIEW)', method: 'PUT', path: LISTING_ITEM, mode: 'VALIDATION_PREVIEW' },
 ];
+
+/** True when the call's query has exactly ONE `mode`, written exactly `mode=<want>` (no encoding: `mode=VALIDATION%5FPREVIEW`
+ *  is not taken). Any other pair that decodes to the name `mode`, a name that cannot be decoded, or a `#` anywhere (the part
+ *  after it is never sent to Amazon) → false: the call counts as a write. */
+function onlyMode(path: string, want: string): boolean {
+  const i = path.indexOf('?');
+  if (i < 0 || path.includes('#')) return false;
+  let modes = 0, exact = false;
+  for (const kv of path.slice(i + 1).split('&')) {
+    const j = kv.indexOf('='), name = j < 0 ? kv : kv.slice(0, j), value = j < 0 ? null : kv.slice(j + 1);
+    let decoded: string;
+    try { decoded = decodeURIComponent(name.replace(/\+/g, ' ')); } catch { return false; }
+    if (decoded !== 'mode' && name !== 'mode') continue;
+    modes++;
+    exact = name === 'mode' && value === want;
+  }
+  return modes === 1 && exact;
+}
 
 /** The known read this call is, if it is one. */
 export function knownRead(method: string, path: string): string | null {
   const m = method.toUpperCase();
-  return SP_KNOWN_READS.find(r => r.method === m && r.path.test(path))?.name ?? null;
+  return SP_KNOWN_READS.find(r => r.method === m && r.path.test(path) && (!r.mode || onlyMode(path, r.mode)))?.name ?? null;
 }
 
 /** The report types a ported route asks createReport for (createReport is a read whatever the type: Amazon only builds a
@@ -87,7 +118,6 @@ export function isSpWrite(method: string, path: string): boolean {
   const m = method.toUpperCase(), p = path.startsWith('http') ? new URL(path).pathname + new URL(path).search : path;
   if (knownRead(m, p)) return false;
   if (m === 'GET' || m === 'HEAD') return false;
-  if ((m === 'PUT' || m === 'PATCH') && /^\/listings\//.test(p) && /[?&]mode=VALIDATION_PREVIEW(&|$)/.test(p)) return false;
   if (m === 'POST' && SP_READ_POSTS.some(r => r.test(pathOnly(p)) || r.test(p))) return false;
   return true;
 }
@@ -116,4 +146,13 @@ export function guardAmazonWrite(api: 'SP-API' | 'Ads API', on: boolean, method:
   if (!write || on) return;
   log?.warn({ api, method: method.toUpperCase(), path: pathOnly(path) }, 'Amazon write refused: AMAZON_WRITES is not 1');
   throw new AmazonWritesOffError(api, method, path);
+}
+
+/** THE FEED UPLOAD (lfeed:send, more than 20 rows): the feed's JSON PUT to the address createFeedDocument handed out. It is
+ *  not an SP-API call, so guardAmazonWrite never sees it: always a write (it is what Amazon will apply), refused unless
+ *  AMAZON_WRITES = 1. The address's query (Amazon's signature) is never logged or shown. */
+export function guardAmazonUpload(on: boolean, url: string, log?: WriteGuardLog): void {
+  if (on) return;
+  log?.warn({ api: 'Feed upload', method: 'PUT', path: pathOnly(url) }, 'Amazon write refused: AMAZON_WRITES is not 1');
+  throw new AmazonWritesOffError('Feed upload', 'PUT', url);
 }

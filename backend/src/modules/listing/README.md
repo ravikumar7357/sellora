@@ -162,6 +162,73 @@ Claude: no real call, no money).
 16. `ai:ask`: a refused or cut-off Claude answer is still paid for, logged and counted in the month (as before).
 17. `ai:ask` `fix_first` keeps only SKUs the page sent; any SKU Claude invents is dropped without saying so.
 
+## Ported: batch 10 (8 Dec 2026) — SHADOW, HELD from parity (they change real listings)
+
+The five listing WRITES, line for line, in ONE file so every Amazon change is easy to review: `writes.ts` —
+`POST limg:patch` (limgPatch_), `POST lfix:patch` (lfixPatch_), `POST lcreate:put` (lcreatePut_), `POST lfeed:send`
+(lfeedSend_ with lfeedConvert_ and the feed log) and `POST limg:upload` (limgUpload_). The key and the sign-in check are
+the door's, as Code.gs doPost. Tests: `backend/test/listing-10-sandbox.test.ts` (THE OLD .gs CODE run side by side with
+the new, against one stand-in Amazon: the same answers, the same requests in the same order, the same feed upload, the
+same pauses and the same log rows) and `listing-10-safety.test.ts` (the switch, the door, no database). Stand-ins:
+`backend/test/listing-10-standin.ts`. No real Amazon call in any test.
+
+**Safety — one switch, `AMAZON_WRITES` (core/amazon/writes.ts).** With it not `1` (every PC, the test server):
+
+- The real listing PATCH / PUT, createFeedDocument and createFeed are refused inside the SP-API client: nothing is sent
+  (not even the login), a warning `Amazon write refused: AMAZON_WRITES is not 1` is logged, and the route answers
+  `{ ok: false, error: 'Amazon writes are off on this server (AMAZON_WRITES is not 1): SP-API PATCH /listings/2021-08-01/items/<seller>/<sku> was not sent.' }`.
+- The feed upload (a PUT to the address createFeedDocument hands out — not SP-API) has its own guard,
+  `guardAmazonUpload`, called first in `lfeedUpload_`. The address's query (Amazon's signature) is never logged.
+- Amazon's CHECK — the same PATCH / PUT with `mode=VALIDATION_PREVIEW` — changes nothing and is sent whatever the switch:
+  it is on the read-only list by name (`patchListingsItem (mode=VALIDATION_PREVIEW)`, `putListingsItem
+  (mode=VALIDATION_PREVIEW)`), for that exact path and exactly ONE `mode`, written exactly so. The same call without it,
+  with two modes, encoded, after a `#`, or on another path, is a write. `getListingsItem` (the "is this SKU new?" read) is
+  named too.
+- So with the switch off, every route still answers Amazon's check (apply false), and `apply: true` answers the refusal
+  after the check passed — never a half-sent change. The old order is kept exactly: the check first; the real send only
+  when `apply` is true and the check passed; ≤ 20 feed rows one by one through the Listings Items API, more as ONE
+  JSON_LISTINGS_FEED; PATCH for a row Amazon already has (Partial update), PUT for a new one or a chosen Full update.
+- **No database** (no change log): a request with `apply: true` is refused BEFORE anything reaches Amazon (the settings
+  are named), so a change Amazon takes is always logged. Amazon's check alone still works. (New: Apps Script always had
+  its Script Properties.)
+- `limg:upload` saves the picture in OUR storage — Supabase Storage, the public bucket `STORAGE_BUCKET`
+  (`listing-images`; the test server uses `listing-images-test`, migration 0007). Nothing there reaches Amazon, so it
+  works with the switch off. The request body may be up to **16 MB** (a 10 MB picture is about 13.4 MB of base64):
+  `server.ts` and the door's text parser — Caddy in front must allow it too (batch 0).
+
+**Go-live rule (agreed 8 Dec 2026):** these five routes switch only on LIVE, with `AMAZON_WRITES=1` there, after ONE
+agreed test SKU has gone through each route once and been checked on Amazon. The steps: docs/ownership.md, "Batch 10 —
+the go-live rule".
+
+**Kept the same although odd** (translate, don't redesign):
+
+1. `limg:patch` stops only on an issue of severity ERROR: an INVALID status with only warnings is still sent.
+   `lfix:patch`, `lcreate:put` and `lfeed:send` also stop on INVALID.
+2. Only `lfeed:send` needs a person the backend confirmed (even with `REQUIRE_SIGNIN` off) and logs THAT person.
+   `limg:patch`, `lfix:patch`, `lcreate:put` and `limg:upload` need only the write key unless `REQUIRE_SIGNIN=1`, and
+   log the `by` the browser sent (empty or anything).
+3. A failing change-log write AFTER Amazon took the change answers that error (the change WAS sent), as Apps Script's
+   setProperty failing would. Only the feed's "Sent" sheet row is swallowed (written to the log instead).
+4. LIMG_LOG / LFIX_LOG: every row is kept in `listing_changes`, but `limg:history` / `lfix:history` read back only what
+   the Script Property held — the newest 200 that fit in 8,500 characters (batch 7a's `cutRows`).
+5. A feed (more than 20 rows) is ONE LFIX_LOG row, under its FIRST SKU; its text names at most 30 SKUs.
+6. `lfeed:send`: `from` (resume a check) is ignored when `apply` is true — a send checks every row again. A check that
+   runs out of time answers `ok: true` with `resume` even when rows have problems (each row has its own `ok`). The
+   4.5-minute limit is kept, though this server has no 6-minute limit.
+7. `lfeed:send`, ≤ 20 rows: the rows are sent one by one; if some fail, the others ARE sent (answer `ok: false`, "N
+   row(s) not accepted — see each row.").
+8. `lfeed:send`: a "put" over a SKU Amazon has is a problem for that row unless the person chose Full update
+   (`replace`); a read error other than 404 makes that row bad, which stops the whole send.
+9. `limg:patch` with `set` as text: its letters become "slots" (`0 is not a slot; 1 is not a slot …`); a built-in name
+   such as `toString` is found as a slot (the old object lookup).
+10. `lfix:patch` with `patches` as text answers the JavaScript error `patches.filter is not a function` (Code.gs's catch).
+11. 220 ms pause after each check and each send (Amazon's 5 a second), as before.
+12. The seller-id error still says "Set Script Property <B>_SELLER_ID" (here: the `.env` setting of that name).
+
+**Different, and why** (unavoidable): `limg:upload`'s `id` and `url` are our storage's (the file's place in the bucket
+and its public address), not Drive's — the page uses only `url`. A `b64` that is not base64 is decoded as far as it goes
+(Apps Script answered "Could not decode string."); the page always sends real base64.
+
 ## Routes to port (39)
 
 | Route | Method | Apps Script function | .gs file | Called from (Pricing-App/src/app) | Status | Notes |
@@ -199,12 +266,12 @@ Claude: no real call, no money).
 | `lh:bsr` | GET | lhBsr_ | ListingHealth.gs | listing/bsr-audit.js | SHADOW |  |
 | `notify:approval` | GET | notifyApproval_ | Notifications.gs | listing/launch.js | SHADOW |  |
 | `lh:aplus` | GET | lhAplus_ | ListingHealth.gs | — | retire | nothing calls it (searched the whole repo) — **not ported** in Step C2 (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
-| `POST limg:patch` | POST | limgPatch_ | ListingImages.gs | listing/image-manager.js, listing/listing-history.js, listing/listing-send-check.js | AS |  |
-| `POST lfix:patch` | POST | lfixPatch_ | ListingFix.gs | listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/kw-fix.js, listing/listing-ai.js, listing/listing-content.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-send-check.js, listing/season-planner.js, listing/title-fix.js | AS |  |
-| `POST lcreate:put` | POST | lcreatePut_ | ListingCreate.gs | listing/create-listing.js | AS |  |
-| `POST lfeed:send` | POST | lfeedSend_ | ListingFeed.gs | listing/listing-feed.js | AS |  |
+| `POST limg:patch` | POST | limgPatch_ | ListingImages.gs | listing/image-manager.js, listing/listing-history.js, listing/listing-send-check.js | SHADOW | batch 10; HELD from parity (changes Amazon); go-live rule above |
+| `POST lfix:patch` | POST | lfixPatch_ | ListingFix.gs | listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/kw-fix.js, listing/listing-ai.js, listing/listing-content.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-send-check.js, listing/season-planner.js, listing/title-fix.js | SHADOW | batch 10; HELD from parity (changes Amazon); go-live rule above |
+| `POST lcreate:put` | POST | lcreatePut_ | ListingCreate.gs | listing/create-listing.js | SHADOW | batch 10; HELD from parity (changes Amazon); go-live rule above |
+| `POST lfeed:send` | POST | lfeedSend_ | ListingFeed.gs | listing/listing-feed.js | SHADOW | batch 10; HELD from parity (changes Amazon); go-live rule above |
 | `POST listing:review` | POST | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | SHADOW |  |
-| `POST limg:upload` | POST | limgUpload_ | ListingImages.gs | listing/image-manager.js | AS |  |
+| `POST limg:upload` | POST | limgUpload_ | ListingImages.gs | listing/image-manager.js | SHADOW | batch 10; our storage (Supabase), not Drive; HELD from parity |
 
 ## Pricing-API .gs files (12)
 

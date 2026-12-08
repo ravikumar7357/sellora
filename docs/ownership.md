@@ -135,12 +135,12 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `lh:bsr` | GET | lhBsr_ | ListingHealth.gs | listing/bsr-audit.js | listing | Vansh | SHADOW |  |
 | `notify:approval` | GET | notifyApproval_ | Notifications.gs | listing/launch.js | listing | Vansh | SHADOW |  |
 | `lh:aplus` | GET | lhAplus_ | ListingHealth.gs | — | listing | Vansh | retire | nothing calls it (searched the whole repo) — **not ported** in Step C2 (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
-| `POST limg:patch` | POST | limgPatch_ | ListingImages.gs | listing/image-manager.js, listing/listing-history.js, listing/listing-send-check.js | listing | Vansh | AS |  |
-| `POST lfix:patch` | POST | lfixPatch_ | ListingFix.gs | listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/kw-fix.js, listing/listing-ai.js, listing/listing-content.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-send-check.js, listing/season-planner.js, listing/title-fix.js | listing | Vansh | AS |  |
-| `POST lcreate:put` | POST | lcreatePut_ | ListingCreate.gs | listing/create-listing.js | listing | Vansh | AS |  |
-| `POST lfeed:send` | POST | lfeedSend_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | AS |  |
+| `POST limg:patch` | POST | limgPatch_ | ListingImages.gs | listing/image-manager.js, listing/listing-history.js, listing/listing-send-check.js | listing | Vansh | SHADOW | batch 10 (`listing/writes.ts`); behind `AMAZON_WRITES`; **HELD from parity** (changes real listings); switch only by the go-live rule below |
+| `POST lfix:patch` | POST | lfixPatch_ | ListingFix.gs | listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/kw-fix.js, listing/listing-ai.js, listing/listing-content.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-send-check.js, listing/season-planner.js, listing/title-fix.js | listing | Vansh | SHADOW | batch 10; behind `AMAZON_WRITES`; **HELD from parity**; switch only by the go-live rule below |
+| `POST lcreate:put` | POST | lcreatePut_ | ListingCreate.gs | listing/create-listing.js | listing | Vansh | SHADOW | batch 10; behind `AMAZON_WRITES`; **HELD from parity**; switch only by the go-live rule below |
+| `POST lfeed:send` | POST | lfeedSend_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | SHADOW | batch 10; behind `AMAZON_WRITES` (listing PATCH / PUT, createFeedDocument, the upload, createFeed); **HELD from parity**; switch only by the go-live rule below |
 | `POST listing:review` | POST | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
-| `POST limg:upload` | POST | limgUpload_ | ListingImages.gs | listing/image-manager.js | listing | Vansh | AS |  |
+| `POST limg:upload` | POST | limgUpload_ | ListingImages.gs | listing/image-manager.js | listing | Vansh | SHADOW | batch 10; Supabase Storage (`STORAGE_BUCKET`; test: `listing-images-test`, migration 0007) instead of Drive; nothing reaches Amazon; **HELD from parity**; switches with `limg:patch` |
 | `daily:recent` | GET | dailyRecent_ | WeeklyPpc.gs | ads/account-trends.js, sales/sales-dashboard.js | sales | Vansh | SHADOW | batch 5; orders through bookOpen_; Ridhi's Shopify read-only |
 | `live:yoy` | GET | liveYoy_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | SHADOW | batch 5; **SHADOW: switch only after batch 11** (`ads` stays null until liveAdsTick_ moves) |
 | `live:range` | GET | liveRange_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | SHADOW | batch 5 |
@@ -199,6 +199,26 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `POST mcf:status` | POST | mcfStatus_ | Mcf.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App MCF |
 | `POST creator:report` | POST | coReport_ | CreatorOrders.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App creator orders |
 | `POST shopify:fulfil` | POST | shopifyFulfil_ | Shopify.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App India→USA |
+
+### Batch 10 — the go-live rule for the five listing writes (agreed 8 Dec 2026)
+
+`POST limg:patch`, `POST lfix:patch`, `POST lcreate:put`, `POST lfeed:send` and `POST limg:upload` change real listings
+(the upload only stores a picture, but it goes with `limg:patch`). Parity never sends them. They switch **only on live,
+with `AMAZON_WRITES=1` there, after ONE agreed test SKU has gone through each route once and been checked on Amazon.**
+On every PC and on the test server `AMAZON_WRITES` stays `0`: there each route runs Amazon's check and answers "not
+sent: Amazon writes are off".
+
+On the day, on live, with the agreed test SKU (one brand), from the new backend:
+
+1. `lcreate:put` — create the test SKU (it must be new: Create Listing never changes an existing SKU); check on Amazon
+   (Seller Central → Inventory) that it exists.
+2. `limg:upload` then `limg:patch` — give it a picture; check the picture on Amazon.
+3. `lfix:patch` — change one attribute (e.g. a bullet); check it on Amazon.
+4. `lfeed:send` — send the same SKU as one row (Partial update); check it on Amazon and in "Sent listings".
+5. Only when all four were right on Amazon: switch the five routes in `frontend/config/backend.js`.
+
+One SKU goes through `lfeed:send`'s ≤ 20-row way only; the > 20-row way (one JSON_LISTINGS_FEED) is proved by the tests
+(`backend/test/listing-10-*.test.ts`) — watch the first big send after the switch with `lfeed:status`.
 
 ## 4. Pricing-API .gs files
 
@@ -428,7 +448,7 @@ localStorage unless the Kind column says otherwise.
 
 | Item | What is uploaded | Where (file:line) | Ends up in | Owner | Status | Notes |
 |---|---|---|---|---|---|---|
-| Image Manager picture | JPEG/PNG/TIFF/GIF (picker, drag-drop, Replace) | listing/image-manager.js:1951,1995,2013,2046,2057,2139-2144; src/index.html:2849 (#imFile2) | POST limg=upload → Drive folder "Sellora - Amazon listing images" (Script Property LIMG_FOLDER_ID, ListingImages.gs:388-427), public link, then limg=patch to Amazon | Vansh | AS | |
+| Image Manager picture | JPEG/PNG/TIFF/GIF (picker, drag-drop, Replace) | listing/image-manager.js:1951,1995,2013,2046,2057,2139-2144; src/index.html:2849 (#imFile2) | POST limg=upload → Drive folder "Sellora - Amazon listing images" (Script Property LIMG_FOLDER_ID, ListingImages.gs:388-427), public link, then limg=patch to Amazon | Vansh | AS | batch 10: the new backend stores it in Supabase Storage (`STORAGE_BUCKET`; test: `listing-images-test`, migration 0007) — SHADOW, switches with `limg:patch` |
 | Listing Errors bulk file | .xlsx/.csv of filled-in attribute cells | listing/listing-errors.js:582; listing/listing-content.js:448-455 (lcUpload); src/index.html:2868 | Read in browser only; differences sent as lfix patches to Amazon | Vansh | AS | file not stored |
 | Flat-file template | Amazon .xlsm/.xlsx template | listing/flat-file.js:315,2058,2225; listing/create-wizard.js:184,432 (drop) | Firestore history/fftpl_{pt}_{n} (deflated bytes) + history/fftpl_index | Vansh | AS | |
 | Stock file | Manager's replenishment .xlsx | listing/stock-import.js:68,259,304 | Browser memory only (fills Create Listing step 3) | Vansh | AS | |

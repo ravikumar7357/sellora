@@ -8,7 +8,7 @@
  *   node tools/parity.ts lh:poll --record --only-apps-script   record without asking the new backend (before it is built)
  *   node tools/parity.ts --examples lfix:get              the route's example requests (EXAMPLES below), one after another
  *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c, batch-3, batch-4,
- *                                                          batch-5, batch-6, batch-8, batch-9)
+ *                                                          batch-5, batch-6, batch-8, batch-9; batch-10 has none: all HELD)
  *
  * The route is named as backend/src/core/router/route-key.ts names it: "x:v" → ?x=v, "x" → ?x=1, "x=v" → ?x=v.
  * Extra name=value words are added to the question.
@@ -208,11 +208,23 @@ export const PAID_SWITCH: Record<string, { flag: string; why: string }> = {
 };
 /** POST examples are sent only with PARITY_POST=1 (each is refused before anything is saved). */
 export const POST_SWITCH = { flag: 'PARITY_POST', why: 'a POST (each example is refused before anything is saved)' };
-/** Routes whose examples wait (why). Still runnable by hand: node tools/parity.ts <route>. Batch 2 filled the orders table,
- *  so sales30 / sales30:chunk run again. Batch 6: ads:ppcCreate (Amazon refuses the second identical ask). */
+const BATCH_10_HELD = 'it changes a real listing on Amazon (both sides would send it) — checked with test data and the old .gs '
+  + 'code side by side (backend/test/listing-10-*.test.ts); goes live only by the rule in docs/ownership.md ("Batch 10")';
+/** Routes whose examples wait (why). A GET is still runnable by hand: node tools/parity.ts <route> (a POST never is).
+ *  Batch 2 filled the orders table, so sales30 / sales30:chunk run again. Batch 6: ads:ppcCreate (Amazon refuses the second
+ *  identical ask). Batch 10: the five listing writes. */
 export const HELD: Record<string, string> = {
   'ads:ppcCreate': 'the Ads API refuses a second identical report request (425), so the side that asks second always fails — '
     + 'checked with test data (backend/test/ads-6-ppc.test.ts); by hand, ask one side only',
+  // batch 10 (Vansh): the listing WRITES to Amazon. No examples, never sent by parity (a by-hand POST is refused too): the
+  // real send would change a real listing on BOTH sides. Proved instead against the old .gs code run side by side, with a
+  // stand-in Amazon (backend/test/listing-10-*.test.ts). Go-live rule: docs/ownership.md, "Batch 10".
+  'POST limg:patch': BATCH_10_HELD,
+  'POST lfix:patch': BATCH_10_HELD,
+  'POST lcreate:put': BATCH_10_HELD,
+  'POST lfeed:send': BATCH_10_HELD,
+  'POST limg:upload': 'it saves a picture in the storage of each side (a Drive file in Apps Script) — checked with test data '
+    + '(backend/test/listing-10-*.test.ts) against the old .gs code',
 };
 
 /** The examples --examples runs for a route: not HELD, a POST only with PARITY_POST=1, and the PAID ones only when the
@@ -236,6 +248,7 @@ export const BATCHES: Record<string, string[]> = {
     'weekly:sales', 'weekly:keys', 'traffic:create', 'traffic:status', 'traffic:fetch'],
   'batch-8': ['POST ai:plan'],
   'batch-9': ['POST lads:put', 'POST lads:drop', 'POST ai:sales_insight'],
+  'batch-10': ['POST limg:patch', 'POST lfix:patch', 'POST lcreate:put', 'POST lfeed:send', 'POST limg:upload'],
 };
 
 /** The example's words with {NAME} filled from PARITY_NAME; the names that are not set, when any. */
@@ -314,7 +327,7 @@ async function examples(target: string): Promise<number> {
   const routes = BATCHES[target] ?? (EXAMPLES[target] ? [target] : []);
   if (!routes.length) { console.log('No examples for ' + target + '. Known: ' + [...Object.keys(BATCHES), ...Object.keys(EXAMPLES)].join(', ')); return 2; }
   for (const r of routes) {
-    if (HELD[r]) console.log('Skipped ' + r + ': ' + HELD[r]);
+    if (HELD[r]) { console.log('Skipped ' + r + ': ' + HELD[r]); continue; }
     const sw = PAID_SWITCH[r];
     if (r.startsWith('POST ') && env[POST_SWITCH.flag] !== '1') { console.log('Skipped ' + r + ': ' + POST_SWITCH.why + ' — set ' + POST_SWITCH.flag + '=1 to send it'); continue; }
     for (const i of PAID[r] ?? []) if (sw && env[sw.flag] !== '1') console.log('Skipped ' + r + ' example ' + (i + 1) + ': ' + sw.why + ' — set ' + sw.flag + '=1 to run it');
