@@ -6,6 +6,7 @@ import { buildServer } from './server.ts';
 import { createLogger } from './core/lib/logger.ts';
 import { Scheduler } from './core/jobs/scheduler.ts';
 import { coreJobs } from './core/jobs/jobs.ts';
+import { moduleJobs } from './modules/index.ts';
 import { listenAcrossProcesses, type RealtimeLike } from './core/live/realtime.ts';
 
 async function main(): Promise<void> {
@@ -28,7 +29,9 @@ async function main(): Promise<void> {
   if (db) services.live.listenAcrossProcesses(() => listenAcrossProcesses(db as unknown as RealtimeLike, services.live, jobLogger));
   else app.log.warn('live updates reach only the pages connected to this process: no database (SUPABASE_URL, SUPABASE_SERVICE_KEY)');
 
-  const { jobs, left } = coreJobs(services);
+  /* The core's jobs and the modules' (batch 14: modules/index.ts moduleJobs), each left out until its settings are set. */
+  const core = coreJobs(services), mods = moduleJobs(services, jobLogger);
+  const jobs = [...core.jobs, ...mods.jobs], left = [...core.left, ...mods.left];
   for (const l of left) app.log.warn({ job: l.job, notSet: l.missing }, 'job left out until these are set');
   const scheduler = new Scheduler({ runner: services.runner, tz: services.session.getScriptTimeZone(), timersOn: config.TIMERS === '1', logger: jobLogger });
   scheduler.start(jobs);

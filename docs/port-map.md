@@ -164,7 +164,7 @@ They stay in the shared Apps Script project. Several of their functions are not 
 | Route | Function | Code.gs line | Note |
 |---|---|---|---|
 | `shoptest`, `propnames`, `mcfdiag`, `fuldiag` | shopTest_, inline, mcfDiag_, fulfilDiag_ (SearchTerms.gs:472, 495, 454) | 128–134 | diagnostics, off unless `DEBUG_ROUTES` = 1 |
-| `inv` | invRoute_ (InvSync.gs:854) | 137 | FabriCrush Inventory app. **Sellora's reimbursement screens call it too** (table 8) |
+| `inv` | invRoute_ (InvSync.gs:854) | 137 | FabriCrush Inventory app (Replenish-App) only. **Checked 8 Dec (batch 14): no Sellora screen calls it** — the reimbursement files once listed were search hits (invoice fields, the 'inv' proof key, an icon name). Not ported (8a) |
 | `shopify:skus`, `shopify:daily`, `shopify:orders`, `shopify:photos`, `shopify:cacheSync`, `shopify:orderIds` | ShopifySkuSales.gs / Shopify.gs / ShopifyCache.gs | 182–210 | ERP Shopify screens |
 | `shopSkuBuild` | shopSkuBuild_ (Nightly.gs:801) | 212 | ERP per-SKU Shopify cache |
 | `imgsku`, `piclinks` | skuImages_, pictureLinks_ (SkuPictures.gs:69, 150) | 231, 233 | ERP orders / packing |
@@ -205,12 +205,18 @@ Every `ScriptApp.newTrigger` in the copy. Hours are in the **script time zone, A
 | `invKick` (ERP) | InvSync.gs:217 | once, soon | an early inventory sync | same | ERP — stays |
 | `shopCacheTick` (ERP) | ShopifyCache.gs:299 | every 5 min, 08:00–22:00 | Shopify orders → Firestore copy. **NOT installed** | Firestore `shopify_cache*` | ERP — stays |
 
+**New jobs with no Apps Script twin** (nothing to switch off; they run only when `TIMERS` = 1, or by hand with
+`npm run reimb`): `reimbPaid` 06:00, `reimbLedger` 07:00, `reimbInbound` 08:00 IST — batch 14, Amazon reads only, write
+`cache_doc` `reimbPaid` / `reimbLedger` / `reimbInbound` (`backend/src/modules/reimbursement`). Started with the core's
+jobs through the modules' jobs hook (`modules/index.ts` `moduleJobs`).
+
 ---
 
 ## 3. Data — where it is kept today, and the Supabase table it becomes
 
 **Count: 12 data stores** — 6 spreadsheets the backend owns, INV, 1 Drive folder, 2 Firestore documents it reads,
-Script Properties (stored values), CacheService. Inside them: **49 cache names** (32 main, 7 Ads, 10 Listing names or
+Script Properties (stored values), CacheService — plus row 13, the reimbursement screens' own Firestore and browser data
+(the page's, not the backend's), which the page's switch must carry. Inside them: **49 cache names** (32 main, 7 Ads, 10 Listing names or
 families) and **42 stored-value Script Properties**.
 
 All new tables are in schema `sellora`, written only by the backend (service role; RLS on, no access for `anon`).
@@ -233,6 +239,7 @@ All new tables are in schema `sellora`, written only by the backend (service rol
 | 10 | FS `history/fixstatus` (read by FixStatus.gs:23) | written by the frontend | **stays in Firebase**; read only if `fixStatusDaily` is ever turned on | — |
 | 11 | Script Properties used as stored values (42, table 3c) | state, leases, logs, AI spend, store IDs | `job_cursor`, `listing_changes`, `ai_calls`, `ai_saved`; the store IDs disappear | see table 3c |
 | 12 | CacheService (`getScriptCache`, ≤ 6 h) | tokens, profile ids, `who_` checks, AI answers, last-year figures, alert dedupe | in-memory TTL cache in the Node process (one droplet) | none |
+| 13 | **The reimbursement screens' own data (the page's, not the backend's)**: the reports a person uploads in FS `reimbData/{brand}_{report}_{n}` (**chunked**, 1,500 rows a document; chunk 0 also holds `of`, `uploadedAt`, `trail`), else in the browser's IndexedDB `selloraReimb`; the case records in FS `reimbCases/{id}` **and** localStorage `reimbCases` (`reimbCasesSample` for the sample); evidence files only in IndexedDB `selloraReimbFiles` | written by the page (reimb-data.js, reimb-overview.js, reimb-ship.js) | wherever the page keeps its data after the Supabase switch | **the one-time data copy and the page connection + Supabase sign-in (after the freeze) must cover them:** every `reimbData` chunk (put back together by `of`) and every `reimbCases` record from Firestore; the localStorage / IndexedDB copies live in each person's browser, so the page must still read them, or offer to send them, after the switch. The backend's `reimb*` caches (batch 14) replace the uploads only once the page reads this backend |
 
 **Firestore written by Sellora's own files: none.** Only ERP files write Firestore (`InvSync.gs` → `fabricrush-inventory`,
 `ShopifyCache.gs` → `shopify_cache*`, and the ERP files not copied).
@@ -270,7 +277,8 @@ hot one into real columns comes later, once it is switched.
 
 Names the frontend asks for that **nothing writes yet**: `stD14`, `stD60`, `tgtD14`, `tgtD60`, `plcD14`, `plcD60`
 (ads) and `reimbPaid`, `reimbLedger`, `reimbInbound` (reimbursement). They are new work, built straight into
-`cache_doc`.
+`cache_doc`. **Batch 14 (8 Dec): the three `reimb*` are built** by the reimbursement jobs (NEW; no Apps Script writer, so
+the cache mirror never copies them).
 
 ### 3c. Script Properties that are stored values (not keys)
 
@@ -413,7 +421,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | 11 | Sales timers (`liveSnapshotJob`'s `liveAdsTick_` / `liveAdsBackTick_` need batch 6's ads reports first; `live:yoy` switches after this) | `liveSnapshotJob`; the nightly's `daily` and `shop` phases (written as functions the runner calls); `returnsTick` only if it is to be turned on | L | Vansh |
 | 12 | Listing timers | `lmTick`, `apmTick`, `kwsTick` + `kwsKick` with routes `kwscout:run/status`, `aiLearnStyleTick`; `fixStatusDaily` only if wanted | XL | Vansh |
 | 13 | Ads timers | `nightlyTick` (the runner + `weekly`, `ads`, `sessions` phases), `v2Tick`, `matchTick`, `entTick`, `decStart` + `decTick` | XL | Vishesh |
-| 14 | Reimbursement | no routes today: build the missing `reimbPaid`, `reimbLedger`, `reimbInbound` caches; settle the `inv` route its screens call (table 8) | M (new) | Vishesh |
+| 14 | Reimbursement (**built 8 Dec, NEW**: the three caches by three nightly jobs, only with `TIMERS` = 1, + `npm run reimb`; Amazon reads only — `GET_FBA_REIMBURSEMENTS_DATA`, `GET_LEDGER_DETAIL_VIEW_DATA`, FBA inbound v0 shipments + items on the read-only list; never saved with a brand missing; the modules' jobs hook; `inv` not ported) | no routes today: build the missing `reimbPaid`, `reimbLedger`, `reimbInbound` caches; settle the `inv` route (table 8: not needed) | M (new) | Vishesh |
 
 After 14: **retire** what nothing calls (the 9 routes listed under 1a, the `test_*` caches, V2Test.gs, WideTest.gs, the
 editor checks), with a yes from whoever has Apps Script access first.
@@ -433,7 +441,7 @@ Script access, in the live project) → turn it on here, the same day. Never bot
 | 4 | **The copy is not the live code; half-finished pieces** | The README says the live `Code.gs` differs from this copy. FixStatus.gs is "NOT DEPLOYED", Returns.gs is "NOT DEPLOYED YET", ShopifyCache.gs is "NOT installed". Nine routes have no caller | `clasp pull` of the live project (whoever has Apps Script access) before each batch; port a not-deployed piece only after whoever has Apps Script access says it is wanted |
 | 5 | **The published live sheet** | `public/live.html`, `channels.html` and Sellora-Backend's backfill read the live spreadsheet's **published CSV**. The frontend stays as it is, so if `liveSnapshotJob` moves to Node, nothing writes that CSV any more | **Settled 7 Dec (8a):** Apps Script keeps writing the sheet until the page changes after the freeze; `liveSnapshotJob` moves last |
 | 6 | **Time zones** | Schedules are in IST (`NIGHTLY_START_HOUR` 5, `MATCH_START_HOUR` 14, `DEC_START_HOUR` 15, `ENT_HOURS` 7/19, `APM_HOUR` 14, FixStatus 9); Amazon's days are Pacific; in the copy, `Session.getScriptTimeZone` appears 35 times and `Utilities.formatDate` 134 times. A droplet runs in UTC | **Settled 7 Dec (8a):** schedules in Asia/Kolkata (`SCRIPT_TZ`), Amazon days in Pacific, exactly as the code does; never the server's own zone; parity on a day near a DST change |
-| 7 | **Shared with the ERP** | `json_` lives in MailPo.gs; Shopify helpers (Shopify.gs, ShopifySkuSales.gs) and `bookOpen_` (FriBooks.gs) are ERP files; the nightly's `shopSku` phase writes ERP caches; Sellora's reimbursement screens call the ERP's `inv` route | Port only the functions Sellora uses (README table); the `shopSku` phase stays in Apps Script for the ERP; decide whether `inv` is ported for reimbursement or stays |
+| 7 | **Shared with the ERP** | `json_` lives in MailPo.gs; Shopify helpers (Shopify.gs, ShopifySkuSales.gs) and `bookOpen_` (FriBooks.gs) are ERP files; the nightly's `shopSku` phase writes ERP caches; (the reimbursement screens were thought to call the ERP's `inv` route: they do not, 8a) | Port only the functions Sellora uses (README table); the `shopSku` phase stays in Apps Script for the ERP; **`inv`: settled 8 Dec (8a) — the reimbursement screens never call it; it stays an ERP route, not ported** |
 | 8 | **Nightly jobs and first passes** | `matchTick`'s first run reads 2 years; `lmTick`'s full pass takes many ticks. Starting fresh on Node means a burst of Amazon calls | Copy the cache **and** its state (`MATCH_STATE`, `LM_STATE`) together on the day the timer moves |
 | 9 | **Claude budget and mails can double** | Each system has its own `AI_MONTH_LIMIT_USD` count, so the two together can spend twice the cap; approval mails and job alerts can go out twice | **Settled 7 Dec (8a):** test has its own small `AI_MONTH_LIMIT_USD`; `MAIL_OUT` = 0 and `TIMERS` = 0 on local and test |
 | 10 | **Which Supabase project, and names** | The README plans a new, empty Supabase project for Sellora, but Sellora-Backend already keeps tables in a `sellora` schema (`job_state`, `sales_daily`, `page_data`…) that `live-data.js` reads | **Settled 7 Dec (8a):** Sellora's own **new** project; only the names in 3d (none of Sellora-Backend's) |
@@ -450,6 +458,7 @@ Script access, in the live project) → turn it on here, the same day. Never bot
 | Time (risk 6) | Schedules in **Asia/Kolkata** as today; Amazon days in **Pacific**, exactly as the Apps Script code does. |
 | Claude and mail (risk 9) | Test has its own small `AI_MONTH_LIMIT_USD`. `MAIL_OUT` = 0 and `TIMERS` = 0 on local and test. |
 | Who does the Apps Script steps | Every step this map once gave to a named person is done by **whoever has Apps Script access**. |
+| The `inv` route (risk 7) | **Not ported** (8 Dec, batch 14): no Sellora screen calls `?inv=` — only Replenish-App (FabriCrush inventory). The reimbursement screens need no inventory route: they read the `reimb*` caches, and ASIN / title come from `sellora.catalog`. |
 
 ### Live vs copy, 7 Dec
 

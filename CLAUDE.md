@@ -18,7 +18,7 @@ Read first: `README.md`, `docs/port-map.md` (every route, timer, data store and 
 | Then the one-time data copy, the page connection + Supabase sign-in (after the freeze), go-live | If his batch needs a change in `core/`, he describes it in his plan and **Vansh decides** |
 
 Each person's Claude writes the migrations for its own batch (rule 9). Done: the foundation (Step B), 7a, 7b, 7c, 2, 3,
-5, 9, 10, live updates, providers.
+4, 5, 6, 8, 9, 10, live updates, providers.
 
 Before starting a batch, check `git log` and `docs/ownership.md`: never redo a route already marked SHADOW.
 

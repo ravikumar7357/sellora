@@ -41,6 +41,12 @@ export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST' | 'PATCH' | 
   { name: 'getListingsItem', method: 'GET', path: LISTING_ITEM },                       // "is this SKU new?" (lcreate, lfeed)
   { name: 'patchListingsItem (mode=VALIDATION_PREVIEW)', method: 'PATCH', path: LISTING_ITEM, mode: 'VALIDATION_PREVIEW' },
   { name: 'putListingsItem (mode=VALIDATION_PREVIEW)', method: 'PUT', path: LISTING_ITEM, mode: 'VALIDATION_PREVIEW' },
+  // batch 14 (the reimbursement caches, Vishesh): FBA inbound shipments and their items — Fulfillment Inbound v0, the same
+  // reads the ERP's InvSync.gs makes. Listing only: the v0 writes are other paths (PUT /fba/inbound/v0/shipments/{id}, POST
+  // /fba/inbound/v0/plans …), still refused.
+  { name: 'getShipments', method: 'GET', path: /^\/fba\/inbound\/v0\/shipments(\?|$)/ },
+  { name: 'getShipmentItemsByShipmentId', method: 'GET', path: /^\/fba\/inbound\/v0\/shipments\/[^/?]+\/items(\?|$)/ },
+  { name: 'getShipmentItems', method: 'GET', path: /^\/fba\/inbound\/v0\/shipmentItems(\?|$)/ },   // the next page of a shipment's items
 ];
 
 /** True when the call's query has exactly ONE `mode`, written exactly `mode=<want>` (no encoding: `mode=VALIDATION%5FPREVIEW`
@@ -76,6 +82,8 @@ export const SP_REPORT_TYPES_READ: { type: string; by: string }[] = [
   { type: 'GET_BRAND_ANALYTICS_MARKET_BASKET_REPORT', by: 'listing:basketAsk (batch 7c)' },
   { type: 'GET_FBA_INVENTORY_PLANNING_DATA', by: 'age:create (batch 4)' },
   { type: 'GET_SALES_AND_TRAFFIC_REPORT', by: 'traffic:create (batch 6)' },
+  { type: 'GET_FBA_REIMBURSEMENTS_DATA', by: 'the reimbPaid job (batch 14)' },
+  { type: 'GET_LEDGER_DETAIL_VIEW_DATA', by: 'the reimbLedger job (batch 14)' },
 ];
 
 /** THE KNOWN ADS READS, by name (batch 6, 8 Dec 2026): the Ads API calls the ported ads routes make. isAdsWrite already

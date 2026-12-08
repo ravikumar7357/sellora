@@ -31,7 +31,7 @@ Replenish / FabriCrush apps; it stays in Pricing-API and is not part of this mov
 - Routes Sellora's pages never send, found by searching the whole repository: `ping`, `cacheState`, `ba:check`, `agNow:ask`, `agNow:get`, `adState:build`, `listing:audit`, `listing:keywords`, `lh:aplus`, `shopSkuBuild`, `shopify:daily` have no caller anywhere (they may be run by hand or from the Apps Script editor — confirm before retiring); `ads:profiles` and `weekly:keys` are used only by R-one's `Backend/` port.
 - **Firestore is not what the live page talks to.** `shared/erp-data/mode.json` is `{ "data": "supabase" }`, and `.github/workflows/sellora-hosting.yml:56-64` runs `shared/erp-data/build.js sellora` on every deploy. That step rewrites every getDoc / getDocs / onSnapshot / setDoc / addDoc / deleteDoc / updateDoc in the **deployed copy** so it goes to ERP data (Supabase). Only `config/*` (the API keys) stays in Firebase (`build.js:8,42,76,101`). Firebase is kept as a backup: the server copies saves back. The paths in table 5 are the logical documents. Status stays **AS** because today's code serves them.
 - Sellora's Live vs Last Year screen and `public/live.html` read **Supabase `sellora.page_data`**, filled by Sellora-Backend every 10 min, through `public/live-data.js`, which `src/index.html:22` loads. It is not Firestore and not a ?cache= tab, so it is listed only here.
-- Cache names the frontend reads that **no .gs file writes**: `stD14`, `stD60`, `tgtD14`, `tgtD60`, `plcD14`, `plcD60` (`ads/search-terms.js:154`, `listing/kw-win.js:391`) and `reimbPaid`, `reimbLedger`, `reimbInbound` (`reimb/reimb-data.js:42`). The code says the backend has not written them yet, so they are marked **NEW**. The stD*/tgtD*/plcD* names are not in `ADS_TABS`, so today they would be read from the main cache sheet and answer "nothing cached".
+- Cache names the frontend reads that **no .gs file writes**: `stD14`, `stD60`, `tgtD14`, `tgtD60`, `plcD14`, `plcD60` (`ads/search-terms.js:154`, `listing/kw-win.js:391`) and `reimbPaid`, `reimbLedger`, `reimbInbound` (`reimb/reimb-data.js:42`). The code says the backend has not written them yet, so they are marked **NEW**. **Batch 14 (8 Dec 2026):** the three `reimb*` caches are now built by the reimbursement module's jobs (`backend/src/modules/reimbursement`), still NEW (nothing to compare with). The stD*/tgtD*/plcD* names are not in `ADS_TABS`, so today they would be read from the main cache sheet and answer "nothing cached".
 - `lmAiStyle` / `lmAiStyleWork` (ListingAI.gs) are written to the LM cache sheet. The `?cache=` regex in `Code.gs:224` (`^lm(Meta$|Listings_|Catalog_|Aplus_)`) does **not** route them there, so they are backend-only.
 - Things the code itself marks as not running: FixStatus.gs "NOT DEPLOYED", Returns.gs "NOT DEPLOYED YET", ShopifyCache.gs "NOT installed". Their Status is still AS, with a note.
 - No GitHub workflow has a schedule that touches Sellora. `sellora-hosting.yml` and `sellora-backend.yml` run on push only. The only cron is `replenish-hosting.yml`, which is ERP.
@@ -95,7 +95,7 @@ Every route in Pricing-API/Code.gs, in the order doGet / doPost test them, named
 names them (`x:v` = `?x=v`, `x` = `?x` with any value, `POST x:v` = a POST body with `x: 'v'`). "Sellora files" = the
 files under Pricing-App/src/app that send it. Routes Sellora never sends are listed too, with who does.
 Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventory 2 · reimbursement 0 (its screens read the
-`reimb*` cache tabs, table 10) · not Sellora 22.
+`reimb*` cache tabs, table 10, built by its jobs since batch 14) · not Sellora 22.
 
 | Route | Method | Pricing-API function | .gs file | Sellora files that call it | Module | Owner | Status | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -181,7 +181,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `propnames` | GET | (inline) | Code.gs | — | not Sellora | ERP (not Sellora) | AS | used by diagnostic, off |
 | `mcfdiag` | GET | mcfDiag_ | SearchTerms.gs | — | not Sellora | ERP (not Sellora) | AS | used by diagnostic, off |
 | `fuldiag` | GET | fulfilDiag_ | SearchTerms.gs | — | not Sellora | ERP (not Sellora) | AS | used by diagnostic, off |
-| `inv` | GET | invRoute_ | InvSync.gs | reimb/reimb-claim.js, reimb/reimb-core.js, reimb/reimb-ship.js | not Sellora | ERP (not Sellora) | AS | used by Replenish-App (FabriCrush inventory) |
+| `inv` | GET | invRoute_ | InvSync.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App (FabriCrush inventory) only. **Checked 8 Dec (batch 14):** no Pricing-App file calls it; the reimbursement files listed here before were search hits (the `data-rbshinv` invoice fields, the 'inv' proof key, an icon name). Not ported |
 | `shopify:skus` | GET | shopifySkuList_ | Shopify.gs / ShopifySkuSales.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App Shopify |
 | `shopify:daily` | GET | shopifyDaily_ | Shopify.gs | — | not Sellora | ERP (not Sellora) | AS | used by ERP |
 | `shopify:orders` | GET | shopifyOrders_ | Shopify.gs / ShopifySkuSales.gs | — | not Sellora | ERP (not Sellora) | AS | used by Replenish-App Shopify |
@@ -481,6 +481,9 @@ localStorage unless the Kind column says otherwise.
 | fixStatusDaily | "Still not fixed" daily mail | Pricing-API/FixStatus.gs:96 (fixStatusInstall) | daily at FIX_STATUS.hour | Vansh | AS | header: NOT DEPLOYED |
 | returnsTick | FBA returns into cache "returns" | Pricing-API/Returns.gs:87 (returnsInstall) | every 15 min, works after hour 6 | Vansh | AS | header: NOT DEPLOYED YET |
 | liveSnapshotJob | Live snapshot sheet, months, MSI, publish | Pricing-API/SalesLive.gs:424 (liveSnapshotSetup) | every 15 min | Vansh | AS | |
+| reimbPaid (job) | Amazon's Reimbursements report → cache reimbPaid | backend/src/modules/reimbursement/jobs.ts | daily at 06:00 IST, only when TIMERS = 1 | Vishesh | NEW | batch 14; by hand: `npm run reimb` |
+| reimbLedger (job) | Inventory Ledger (Adjustments, Receipts) → cache reimbLedger | backend/src/modules/reimbursement/jobs.ts | daily at 07:00 IST, only when TIMERS = 1 | Vishesh | NEW | batch 14 |
+| reimbInbound (job) | FBA inbound shipments → cache reimbInbound | backend/src/modules/reimbursement/jobs.ts | daily at 08:00 IST, only when TIMERS = 1 | Vishesh | NEW | batch 14 |
 | invTick | FabriCrush Inventory sync | Pricing-API/InvSync.gs:770 (invInstall) | every 10 min | ERP (not Sellora) | AS | |
 | invKick | One-off inventory sync kick | Pricing-API/InvSync.gs:217 (invKickSoon_) | after N ms, once | ERP (not Sellora) | AS | |
 | mcfStart | Starts MCF tracking pass | Pricing-API/McfTrack.gs:298 (mcfSetup) | daily at 3 (MCF_HOURS) | ERP (not Sellora) | AS | |
@@ -539,7 +542,7 @@ Spreadsheets are named by their Script Property (no IDs): **CACHE_SHEET_ID** = m
 | test_weekly, test_dailyAsin, test_adsAsinDay | Editor test copies | CACHE_SHEET_ID | V2Test.gs:75-76,214,330-331 | none | Vishesh | AS | ordersTestClean removes them |
 | _{name} scratch tabs | Nightly accumulators (`_daily`…`_sessions`) | CACHE_SHEET_ID | Nightly.gs:177 (accAppend_) | none | Vishesh | AS | |
 | stD14, stD60, tgtD14, tgtD60, plcD14, plcD60 | 14/60-day search-term/target/placement windows | (would be CACHE_SHEET_ID: not in ADS_TABS) | **no writer** | ads/search-terms.js:154,464; listing/kw-win.js:391 (stD60) | Vishesh | NEW | UI says "coming soon — needs the backend" |
-| reimbPaid, reimbLedger, reimbInbound | Reimbursement payouts, ledger, inbound | (would be CACHE_SHEET_ID) | **no writer** | reimb/reimb-data.js:42 | Vishesh | NEW | "once the backend team writes them" (reimb-data.js:3-4) |
+| reimbPaid, reimbLedger, reimbInbound | Reimbursement payouts, ledger, inbound | cache_doc (store main; no sheet) | the backend's jobs reimbPaid / reimbLedger / reimbInbound (backend/src/modules/reimbursement, batch 14) | reimb/reimb-data.js:42 | Vishesh | NEW | built 8 Dec (batch 14): `{ at, d: { SP: { at, rows }, CPC: { at, rows } } }`, never with a brand missing; Apps Script has no writer, so the page sees them only after it switches to the new backend |
 | adEntities | SP campaigns, ad groups, IDs, bids, negatives | ADS_CACHE_ID | AdsEntities.gs:229 | ads/daypart.js:222, ads/search-terms.js:464, ads/inv-guard.js (via staEnt), ads/placement-decide.js | Vishesh | AS | |
 | stSettled, stRecent | Search terms, settled vs recent 7-day sales | ADS_CACHE_ID | AdsDecide.gs:314,429 | ads/search-terms.js:464 | Vishesh | AS | |
 | tgtSettled, tgtRecent | Targets, settled vs recent | ADS_CACHE_ID | AdsDecide.gs:314,429 | ads/search-terms.js:464 | Vishesh | AS | |
@@ -585,6 +588,7 @@ Other spreadsheets the backend writes (not served by ?cache=): **LIVE_SHEET_ID**
 | amazon (SP-API gateway) | client + gateway, rate limits, retries — stub, no real calls | core/amazon/ | Vansh | NEW | |
 | ads (Ads login) | Amazon Ads login — stub | core/ads/ | Vishesh | NEW | |
 | jobs | job runner, job_runs log, keepOldIfEmpty | core/jobs/ | Vishesh | NEW | no jobs scheduled in Step 1 |
+| module jobs hook | a module's scheduled jobs (`MODULE.jobs`), left out with the names they miss; started with the core's, only when TIMERS = 1 | modules/index.ts (moduleJobs), src/index.ts | Vansh | NEW | batch 14, agreed 8 Dec; first user: the reimbursement jobs |
 | db | Supabase client (schema sellora) + the catalog, perms and listing_changes stores | core/db/ | Vishesh | NEW | modules never import the client (test/no-db-in-modules.test.ts) |
 | config (settings) | env + zod; names only, never values | core/config/ | Vishesh | NEW | |
 | lib | logger (no secrets), errors, timezones (Pacific day + IST), diff | core/lib/ | Vansh | NEW | shared; either owner may change it with the other's review |

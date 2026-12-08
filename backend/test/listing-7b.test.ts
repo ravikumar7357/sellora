@@ -342,9 +342,17 @@ const KNOWN: Record<string, { read: [string, string]; write: [string, string] }>
     write: ['PATCH', `/listings/2021-08-01/items/SELLERSP/SKU%2F1?marketplaceIds=${MP}&includedData=issues`] },
   'putListingsItem (mode=VALIDATION_PREVIEW)': { read: ['PUT', `/listings/2021-08-01/items/SELLERCPC/NEW-1?marketplaceIds=${MP}&includedData=issues&mode=VALIDATION_PREVIEW`],
     write: ['PUT', `/listings/2021-08-01/items/SELLERCPC/NEW-1?marketplaceIds=${MP}&includedData=issues`] },
+  // batch 14 (Vishesh, the reimbursement caches; tested again in reimb-14-jobs.test.ts): FBA inbound v0 shipments and items.
+  // Their write twins: updateInboundShipment (PUT), createInboundShipment (POST), putTransportDetails (PUT)
+  'getShipments': { read: ['GET', `/fba/inbound/v0/shipments?MarketplaceId=${MP}&QueryType=DATE_RANGE&ShipmentStatusList=CLOSED&LastUpdatedAfter=2026-01-01T00%3A00%3A00.000Z`],
+    write: ['PUT', `/fba/inbound/v0/shipments/FBA15ABC?MarketplaceId=${MP}`] },
+  'getShipmentItemsByShipmentId': { read: ['GET', `/fba/inbound/v0/shipments/FBA15ABC/items?MarketplaceId=${MP}`],
+    write: ['POST', '/fba/inbound/v0/shipments/FBA15ABC'] },
+  'getShipmentItems': { read: ['GET', `/fba/inbound/v0/shipmentItems?MarketplaceId=${MP}&QueryType=NEXT_TOKEN&NextToken=abc`],
+    write: ['PUT', '/fba/inbound/v0/shipments/FBA15ABC/transport'] },
 };
 
-test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c, the research reads of batch 3, the order totals of batch 5 and the listing read + the Amazon check of batch 10 are listed', () => {
+test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c, the research reads of batch 3, the order totals of batch 5, the listing read + the Amazon check of batch 10 and the inbound shipments of batch 14 are listed', () => {
   assert.deepEqual(SP_KNOWN_READS.map(r => r.name), Object.keys(KNOWN));
 });
 

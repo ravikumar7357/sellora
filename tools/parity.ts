@@ -69,6 +69,9 @@
  * batch 3: asin, children and research read LIVE Amazon data (prices, offers, BSR): a price that moved between the two asks
  * shows as a difference — ask again. research's batch pricing is heavily rate-limited and both sides use the same keys, so
  * its dbg.priceErr may differ (ignored). children also reads Sellora's copy of the orders: run erp-copy first, as for sales30.
+ * batch 14 (Vishesh): NOTHING TO COMPARE. cache=reimbPaid, cache=reimbLedger and cache=reimbInbound are NEW: Apps Script has no
+ * writer (it answers "nothing cached" for them), so they are in no batch group here; they are checked with stand-ins
+ * (backend/test/reimb-14-*.test.ts) and by `npm run reimb` on the droplet (docs/runbook.md).
  * Exit 0 = same answer, 1 = differences, 2 = not set up. */
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
