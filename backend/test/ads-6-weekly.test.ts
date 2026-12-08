@@ -98,6 +98,7 @@ test('weekly:sales: one slice of one book → per ASIN per week [units, revenue]
 test('weekly:sales for the nightly run (withDays, batch 13): asinDays per ASIN per day over the last 45 days; "false" / "0" = none', async t => {
   fixClock(); t.after(() => mock.timers.reset());
   const d: AdsDeps = { config: loadConfig({ LOG_LEVEL: 'silent' }), ads: null as never, sp: null as never, orders: await ordersOf(ORDERS), catalog: null,
+    aiCalls: null, stored: () => { throw new Error('not used'); }, cache: null as never,
     fetch: (() => { throw new Error('no network'); }) as never, log: { info: () => undefined }, now: () => NOW };
   const r = await weeklySalesChunk_(d, 0, 2, 500, 4, true);
   same(r.asinDays, {

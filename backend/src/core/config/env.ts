@@ -65,6 +65,7 @@ export const ENV_SCHEMA = z.object({
   AI_MONTH_LIMIT_USD: opt(),    // Claude spend cap per month for THIS environment (test: small); not set = $50 (SalesAI.gs)
   AI_MODEL: opt(),              // ai:ask writing tasks' model (ListingAI.gs); not set = claude-sonnet-5-5
   AI_MODEL_FAST: opt(),         // ai:ask quick tasks' model; not set = claude-haiku-5-5
+  AI_MODEL_PLAN: opt(),         // POST ai:plan's own model (ListingAI.gs aiPlan_, batch 8); not set = AI_MODEL_FAST, then claude-haiku-5-5
   AI_FALLBACK: opt(),           // '1' = Anthropic's server-side refusal fallback on Sonnet / Opus (off by default)
   /* Shopify (batch 5, Shopify.gs — READ-ONLY here: core/shopify/shopify.ts): the store's address, Ridhi's and CPC's.
    * "mystore.myshopify.com" (the admin.shopify.com URL is also understood). Settings, not secrets. */

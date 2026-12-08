@@ -61,6 +61,8 @@ Batch 7c (7 Dec): `listing:review` (GET + POST form), `ai:ask`, the SQP and Mark
 Batch 4 (8 Dec): `age:create`, `age:poll` (FBA inventory age; the parent ASIN from the CatalogStore).
 Batch 6 (8 Dec): the 13 ads reads (`ads:profiles`, `ads:ppcCreate/Range/Status/Fetch`, `daily:sales`, `imgs`, `parents`,
 `weekly:sales`, `weekly:keys`, `traffic:create/status/fetch`); `agNow:ask`, `agNow:get`, `adState:build` are marked **retire**.
+Batch 8 (8 Dec): `POST ai:plan` (Plan my moves) — it only writes a plan: Claude orders the page's own suggestions, no
+Amazon call.
 
 | Route | .gs function (file:line) | R / W | What it uses | Module | Code.gs line |
 |---|---|---|---|---|---|
@@ -140,7 +142,7 @@ Batch 6 (8 Dec): the 13 ads reads (`ads:profiles`, `ads:ppcCreate/Range/Status/F
 | `POST lcreate:put` | lcreatePut_ (ListingCreate.gs:21) | **AMZ** | SP listings PUT (new SKU) | listing | 396 |
 | `POST lfeed:send` | lfeedSend_ (ListingFeed.gs:115) | **AMZ** + W | SP feeds (JSON_LISTINGS_FEED), SHEET feed log | listing | 397 |
 | `POST listing:review` | listingReview_ (ListingOptimiser.gs:1289) | R | SP, SHEET (POST only because the text is long) | listing · **SHADOW** (7c) | 400 |
-| `POST ai:plan` | aiPlan_ (ListingAI.gs:1097) | SEND + W | CLAUDE, PROPS `AI_PLAN_DAY`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | ads | 403 |
+| `POST ai:plan` | aiPlan_ (ListingAI.gs:1097) | SEND + W | CLAUDE, PROPS `AI_PLAN_DAY`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | ads · **SHADOW** (8) | 403 |
 | `POST ai:sales_insight` | saiInsight_ (SalesAI.gs:93) | SEND + W | CLAUDE, CACHE, PROPS `SAI_KEEP`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | sales · **SHADOW** (9) | 405 |
 | `POST limg:upload` | limgUpload_ (ListingImages.gs:403) | SEND + W | DRIVE (a public file in the image folder), PROPS `LIMG_FOLDER_ID` | listing | 406 |
 
@@ -276,7 +278,7 @@ Names the frontend asks for that **nothing writes yet**: `stD14`, `stD60`, `tgtD
 |---|---|---|
 | `NIGHTLY_STATE`, `V2N_STATE`, `V2N_RUNNING`, `MATCH_STATE`, `MATCH_LEASE`, `LM_STATE`, `LM_LEASE`, `LM_CHECK`, `LM_USAGE`, `LM_TIMER_MIN`, `DEC_STATE`, `DEC_LEASE`, `ENT_LEASE`, `APM_STATE`, `KWS_STATE`, `KWS_EXTRA`, `AI_STYLE_STATE`, `RETURNS_STATE`, `LIVE_ADS_<b>`, `LIVE_ADSB_<b>`, `LIVE_MONTHS_STAMP`, `LIVE_MONTHS_GID`, `SQP_ALL_PENDING`, `MB_PENDING` | where each timer got to, its lease, its pending report | `job_cursor` (one row per job; lease in `lease_until`). `LM_TIMER_MIN`, `LM_USAGE` and `LIVE_MONTHS_GID` are Apps Script limits / sheet ids and are not needed. First copy: none (a fresh pass), **except** jobs whose first pass is long (`MATCH_STATE`, `LM_STATE`): copy their value together with their cache on the day the timer moves |
 | `LIMG_LOG`, `LFIX_LOG` | the last 200 image / attribute changes sent | `listing_changes`. First copy: export both values once from the editor |
-| `AI_USAGE_<yyyyMM>`, `AI_PLAN_DAY` | this month's Claude spend; today's "Plan my moves" count | sums over `ai_calls`. First copy: this month's value as one opening row |
+| `AI_USAGE_<yyyyMM>`, `AI_PLAN_DAY` | this month's Claude spend; today's "Plan my moves" count | `AI_USAGE_<yyyyMM>`: sums over `ai_calls`. First copy: this month's value as one opening row. `AI_PLAN_DAY`: **decided in batch 8 (8 Dec)** — kept as the same stored value in `job_cursor`, counted before the call as the old code does (a call that fails still counts). First copy: none (a new day starts at 0) |
 | `SAI_KEEP` | the kept "This week in plain English" answers | `ai_saved` (kind = `sales_insight`). First copy: the value, once |
 | `<b>_SELLER_ID` | the seller id, asked of Amazon once and kept | `.env` setting `SP_SELLER_ID` / `CPC_SELLER_ID` (not secret) |
 | `CACHE_SHEET_ID`, `ADS_CACHE_ID`, `LM_CACHE_ID`, `LIVE_SHEET_ID`, `V2N_SCRATCH_ID`, `LFEED_LOG_ID`, `LIMG_FOLDER_ID` | which spreadsheet / folder the code made | gone (the tables replace them) |
@@ -290,7 +292,7 @@ Names the frontend asks for that **nothing writes yet**: `stD14`, `stD60`, `tgtD
 | `job_scratch` | `job` text, `name` text, `seq` int, `rows` jsonb, `written_at` timestamptz — PK (`job`, `name`, `seq`) | `_<name>` tabs, `lmScr_*`, `lmApScr_*`, the v2 scratch spreadsheet |
 | `job_cursor` | `job` text PK, `state` jsonb, `lease_until` timestamptz, `updated_at` timestamptz | the state / lease Script Properties (3c) |
 | `listing_changes` | `id` bigint identity PK, `kind` text (`image`/`attr`/`create`/`feed`), `brand` text, `sku` text, `asin` text, `sent_at` timestamptz, `who_email` text, `request` jsonb, `preview_only` bool, `amazon_status` text, `submission_id` text, `feed_id` text, `issues` jsonb | `LIMG_LOG`, `LFIX_LOG`, the feed log spreadsheet |
-| `ai_calls` | `id` bigint identity PK, `at` timestamptz, `route` text, `model` text, `brand` text, `user_email` text, `in_tokens` int, `out_tokens` int, `cache_tokens` int, `usd` numeric, `ok` bool, `note` text | "AI log" tab, `AI_USAGE_<yyyyMM>`, `AI_PLAN_DAY` |
+| `ai_calls` | `id` bigint identity PK, `at` timestamptz, `route` text, `model` text, `brand` text, `user_email` text, `in_tokens` int, `out_tokens` int, `cache_tokens` int, `usd` numeric, `ok` bool, `note` text | "AI log" tab, `AI_USAGE_<yyyyMM>` |
 | `ai_saved` | `key` text PK, `kind` text (`sales_insight`/`style`/`style_work`), `data` jsonb, `at` timestamptz | `SAI_KEEP`, `lmAiStyle`, `lmAiStyleWork` |
 | `live_snapshot` | `id` text PK (`snapshot`/`months`), `data` jsonb, `as_of` timestamptz | the live spreadsheet (store 4) |
 | `orders` | `order_id` text, `brand` text, `purchased_at` timestamptz, `day_pt` date, `sku` text, `asin` text, `units` int, `revenue` numeric, `status` text, `channel` text, `mcf` bool, `seq` bigint (the ERP's row order) — PK (`brand`, `seq`) since migration 0006 | INV orders (the Orders Data columns FriBooks.gs gives) |
@@ -398,7 +400,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | 5 | Sales reads (**SHADOW 8 Dec**: 9 routes — `live:yoy` switches only after batch 11; `ba:check` **retire**) | `daily:recent`, `live:yoy`, `live:range`, `live:hist`, `live:months`, `ba:check`, `ba:create`, `ba:poll`, `sales:cat`, `sales:chunk` (10) | M | Vansh |
 | 6 | Ads reads (**SHADOW 8 Dec**: 13 routes; `agNow:ask/get`, `adState:build` **retire**; the Ads reads named on the read-only list: `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ`; `GET_SALES_AND_TRAFFIC_REPORT` in `SP_REPORT_TYPES_READ`) | `ads:profiles`, `ads:ppcCreate/Range/Status/Fetch`, `daily:sales`, `imgs`, `parents`, `weekly:sales`, `weekly:keys`, `traffic:create/status/fetch`, `agNow:ask/get`, `adState:build` (16) | L | Vishesh |
 | 7 | Listing reads (**7a SHADOW 7 Dec**: `lfix:get/schema/history/content/cat/comp`, `limg:get/history/page`, `lfeed:status/log`; **7b SHADOW 7 Dec**: `lh:create/poll/content/aplusasin/aplusdoc/bsr`, `notify:approval`; `lh:aplus` **retire**; **7c SHADOW 7 Dec**: `listing:review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`; `listing:audit/keywords` **retire** — batch 7 done) | `limg:get/history/page`, `lfix:get/schema/history/content/cat/comp`, `lfeed:status/log`, `listing:audit/keywords/review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`, `lh:create/poll/content/aplusasin/aplusdoc/bsr/aplus`, `notify:approval` (32) | XL | Vansh |
-| 8 | Ads writes (ours) | `POST ai:plan` (Claude spend, `ai_calls`) | S | Vishesh |
+| 8 | Ads writes (ours) (**SHADOW 8 Dec**: it only writes a plan, no Amazon call; the shared AI engine; `AI_PLAN_DAY` in `job_cursor`; new setting `AI_MODEL_PLAN`) | `POST ai:plan` (Claude spend, `ai_calls`) | S | Vishesh |
 | 9 | Sales writes (ours) (**SHADOW 8 Dec**: all three; `lads:*` switch only together with `liveSnapshotJob`; `SAI_KEEP` → `ai_saved`, no migration) | `POST lads:put`, `POST lads:drop`, `POST ai:sales_insight` | S | Vansh |
 | 10 | Listing writes (Amazon) | `POST limg:patch`, `POST lfix:patch`, `POST lcreate:put`, `POST lfeed:send`, `POST limg:upload` — behind `AMAZON_WRITES`, tested with test data, never with parity | M | Vansh |
 | 11 | Sales timers (`liveSnapshotJob`'s `liveAdsTick_` / `liveAdsBackTick_` need batch 6's ads reports first; `live:yoy` switches after this) | `liveSnapshotJob`; the nightly's `daily` and `shop` phases (written as functions the runner calls); `returnsTick` only if it is to be turned on | L | Vansh |

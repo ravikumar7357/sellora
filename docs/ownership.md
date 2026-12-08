@@ -174,7 +174,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `agNow:ask` | GET | agNowAsk_ | SearchTerms.gs | — | ads | Vishesh | retire | batch 6 (8 Dec): not ported — no caller in the page copy or in any ridhi-apps app (current commit, devA, main, devB); answers 501 here. Delete from Apps Script only with a yes from whoever has Apps Script access |
 | `agNow:get` | GET | agNowGet_ | SearchTerms.gs | — | ads | Vishesh | retire | batch 6 (8 Dec): not ported — no caller in the page copy or in any ridhi-apps app (current commit, devA, main, devB); answers 501 here. Delete from Apps Script only with a yes from whoever has Apps Script access |
 | `adState:build` | GET | adStateAll_ | SearchTerms.gs | — | ads | Vishesh | retire | batch 6 (8 Dec): not ported — no caller in the page copy or in any ridhi-apps app (current commit, devA, main, devB); answers 501 here. Delete from Apps Script only with a yes from whoever has Apps Script access |
-| `POST ai:plan` | POST | aiPlan_ | ListingAI.gs | ads/search-terms.js | ads | Vishesh | AS |  |
+| `POST ai:plan` | POST | aiPlan_ | ListingAI.gs | ads/search-terms.js | ads | Vishesh | SHADOW | batch 8 (8 Dec): backend/src/modules/ads/plan.ts — ONLY writes a plan (no Amazon call); the shared AI engine (listing/ai.ts); `ai_calls`; `AI_PLAN_DAY` in `job_cursor`; new setting `AI_MODEL_PLAN`; parity: 2 POST examples, only with PARITY_POST=1, both refused before Claude |
 | `age:create` | GET | ageCreate_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | inventory | Vishesh | SHADOW | batch 4 (8 Dec): `backend/src/modules/inventory/age.ts` |
 | `age:poll` | GET | agePoll_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | inventory | Vishesh | SHADOW | batch 4 (8 Dec): `backend/src/modules/inventory/age.ts` |
 | `shoptest` | GET | shopTest_ | SearchTerms.gs | — | not Sellora | ERP (not Sellora) | AS | used by diagnostic, off |
@@ -218,7 +218,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | InvSync.gs | FabriCrush Inventory app backend (Amazon → inventory Firestore) | Pricing-API/InvSync.gs | ERP | FabriCrush Inventory | ERP (not Sellora) | AS | invTick 10 min |
 | InventoryAge.gs | FBA inventory age report | Pricing-API/InventoryAge.gs | Sellora | inventory | Vishesh | SHADOW | batch 4 (8 Dec): `backend/src/modules/inventory/age.ts` (ageCreate_, agePoll_ and the helpers catalogParents_, parseTsv_, pick_) |
 | KeywordScout.gs | Weekly bestseller keyword scout (kwScout cache) | Pricing-API/KeywordScout.gs | Sellora | listing | Vansh | AS | kwsTick hourly, runs weekly |
-| ListingAI.gs | ✨ AI writing ?ai=ask, style learning | Pricing-API/ListingAI.gs | Sellora | listing | Vansh | AS | lmAiStyle tabs |
+| ListingAI.gs | ✨ AI writing ?ai=ask, style learning | Pricing-API/ListingAI.gs | Sellora | listing | Vansh | AS | lmAiStyle tabs; batch 8 (Vishesh): aiPlan_ (Plan my moves) ported to ads/plan.ts, using the shared engine |
 | ListingCreate.gs | Create Listing: new SKU, validation preview first | Pricing-API/ListingCreate.gs | Sellora | listing | Vansh | AS | |
 | ListingFeed.gs | Create Listing "Send to Amazon" JSON feed, status, log | Pricing-API/ListingFeed.gs | Sellora | listing | Vansh | AS | |
 | ListingFix.gs | Listing Errors: issues, allowed values, attribute patches | Pricing-API/ListingFix.gs | Sellora | listing | Vansh | AS | |

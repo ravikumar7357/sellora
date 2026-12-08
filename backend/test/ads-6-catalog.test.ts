@@ -112,8 +112,9 @@ test('retired in batch 6 (nothing calls them): agNow:ask, agNow:get, adState:bui
 test('parity, batch 6: every ads route has 2 examples (both brands where it has one); ppcCreate held; the changing fields ignored; names in .env.example', async () => {
   const { EXAMPLES, BATCHES, PAID, HELD, fillExample, runnable } = await import('../../tools/parity.ts');
   const { routes } = await import('../src/modules/ads/index.ts');
-  const keys = routes.map(r => r.key);
+  const keys = routes.map(r => r.key).filter(k => !k.startsWith('POST '));          // batch 8's POST ai:plan: ads-8-plan.test.ts
   assert.equal(keys.length, 13);
+  assert.deepEqual(routes.map(r => r.key).filter(k => k.startsWith('POST ')), ['POST ai:plan']);
   for (const k of keys) assert.equal(EXAMPLES[k]?.length, 2, k);
   assert.deepEqual([...BATCHES['batch-6']!].sort(), [...keys].sort());
   for (const k of ['agNow:ask', 'agNow:get', 'adState:build']) assert.equal(EXAMPLES[k], undefined, k + ' is retired');

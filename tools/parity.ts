@@ -8,7 +8,7 @@
  *   node tools/parity.ts lh:poll --record --only-apps-script   record without asking the new backend (before it is built)
  *   node tools/parity.ts --examples lfix:get              the route's example requests (EXAMPLES below), one after another
  *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c, batch-3, batch-4,
- *                                                          batch-5, batch-6, batch-9)
+ *                                                          batch-5, batch-6, batch-8, batch-9)
  *
  * The route is named as backend/src/core/router/route-key.ts names it: "x:v" → ?x=v, "x" → ?x=1, "x=v" → ?x=v.
  * Extra name=value words are added to the question.
@@ -47,6 +47,9 @@
  *                     set, PARITY_ID_TOKEN: a signed-in person's Firebase ID token, PASTED IN THE SHELL FOR THAT ONE RUN
  *                     (never saved anywhere; it stops working within an hour). Without it both sides answer their
  *                     sign-in refusal. A POST is never sent by hand (node tools/parity.ts "POST …" is refused).
+ *                     batch 8 (Vishesh): "POST ai:plan" — both examples are refused BEFORE ANY CLAUDE CALL on either side (a
+ *                     brand that is not SP/CPC/ALL; no rows to plan): nothing is spent or counted. No paid example: a real
+ *                     plan calls Claude and counts towards the 6 plans a brand may have a day (checked with test data).
  *   PARITY_DD         '1' = also run the dd example that calls DataDive (it MAY COST DataDive credits, on both sides: not
  *                     checked yet — look at the DataDive plan before turning it on). Not set / any other value = only the
  *                     dd example that is refused before DataDive is called (free).
@@ -192,6 +195,8 @@ export const EXAMPLES: Record<string, string[][]> = {
   'POST lads:drop': [['brand=SP', 'kind=sp', 'month=1999-01'], ['brand=CPC', 'kind=sb', 'month=1999-01']],
   'POST ai:sales_insight': [['brand=XX', 'week=2026-11-15'],          // free: refused before Claude
     ['brand=SP', 'week=2000-01-02', 'facts={"brand":"Ridhi","week":"Nov 15-21","weekBefore":"Nov 8-14","direction":"fell","change":"$9,400","changePct":"−12.3%","topMoverShare":"41%","movers":[{"name":"Test Napkins Set of 4","change":"−$3,850","changePct":"−62%","driver":"out of stock — 0 FBA units as of 23 Nov; 3 days without a sale"},{"name":"Test Tablecloth","change":"+$1,200","changePct":"+18%","driver":"price −10%"}],"everythingElse":"−$6,750"}']],   // PAID: saiTest's made-up week (PARITY_AI=1 too)
+  // batch 8 (Vishesh): Plan my moves. Sent only with PARITY_POST=1; both are refused before Claude (no paid example).
+  'POST ai:plan': [['brand=XX', 'rows=[{"k":"parity-1","what":"parity test","sp":1}]'], ['brand=SP', 'day=2000-01-02', 'rows=[]']],
 };
 /** Examples that cost money (the index in EXAMPLES[route]): run only when the route's switch (PAID_SWITCH) is '1'. */
 export const PAID: Record<string, number[]> = { 'ai:ask': [1], 'dd': [0], 'POST ai:sales_insight': [1] };
@@ -229,6 +234,7 @@ export const BATCHES: Record<string, string[]> = {
   'batch-5': ['daily:recent', 'live:yoy', 'live:range', 'live:hist', 'live:months', 'ba:create', 'ba:poll', 'sales:cat', 'sales:chunk'],
   'batch-6': ['ads:profiles', 'ads:ppcCreate', 'ads:ppcRange', 'ads:ppcStatus', 'ads:ppcFetch', 'daily:sales', 'imgs', 'parents',
     'weekly:sales', 'weekly:keys', 'traffic:create', 'traffic:status', 'traffic:fetch'],
+  'batch-8': ['POST ai:plan'],
   'batch-9': ['POST lads:put', 'POST lads:drop', 'POST ai:sales_insight'],
 };
 

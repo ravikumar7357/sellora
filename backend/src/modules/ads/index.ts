@@ -5,12 +5,17 @@
  * WeeklyPpc.gs (weekly and daily sales from the orders, week keys, the Sales & Traffic report), Research.gs lhImages_ and
  * catParents_. Nothing here changes Amazon: asking for a report is a read (core/amazon/writes.ts).
  * RETIRED, not ported (nothing calls them): agNow:ask, agNow:get, adState:build (SearchTerms.gs). They answer 501 here.
- * Code.gs lines 156–162, 164, 175–177, 266–270. */
+ * Code.gs lines 156–162, 164, 175–177, 266–270.
+ *
+ * Batch 8 (8 Dec 2026): POST ai:plan — Plan my moves (ListingAI.gs aiPlan_, Code.gs line 403). It ONLY WRITES A PLAN: Claude
+ * orders the page's own suggestions; nothing here calls Amazon. It comes through the door's WRITE_KEY and sign-in check
+ * exactly as Code.gs's doPost, and then needs a signed-in person itself (plan.ts). */
 import type { RouteContext, RouteHandler } from '../../core/router/registry.ts';
 import { adsDeps, setBrand_, type AdsDeps } from './plumbing.ts';
 import { adsProfilesBoth_, ppcCreate_, ppcCreateRange_, ppcFetch_, ppcStatus_ } from './ppc.ts';
 import { dailySalesChunk_, trafficCreate_, trafficFetch_, trafficStatus_, weeklyKeys_, weeklySalesChunk_ } from './weekly.ts';
 import { catParents_, lhImages_ } from './catalog.ts';
+import { aiPlan_ } from './plan.ts';
 
 const route = (key: string, replaces: string, run: (d: AdsDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'ads', replaces,
@@ -31,6 +36,11 @@ export const routes: RouteHandler[] = [
   route('traffic:create', 'trafficCreate_ (WeeklyPpc.gs)', (d, c) => trafficCreate_(d, setBrand_(c.query.brand), c.query.start, c.query.end)),
   route('traffic:status', 'trafficStatus_ (WeeklyPpc.gs)', (d, c) => trafficStatus_(d, setBrand_(c.query.brand), c.query.id)),
   route('traffic:fetch', 'trafficFetch_ (WeeklyPpc.gs)', (d, c) => trafficFetch_(d, setBrand_(c.query.brand), c.query.doc)),
+  /* batch 8 — Code.gs: if (p.ai === 'plan') return json_(who.email ? aiPlan_(p, who) : { ok: false, error: 'Sign in again — the
+   * backend could not confirm who you are (' + who.why + ').' }); — it spends the Claude budget, so ONLY for a signed-in person
+   * with rights on record, never through the key alone, even while REQUIRE_SIGNIN is not 1. */
+  route('POST ai:plan', 'aiPlan_ (ListingAI.gs)', async (d, c) => (c.who?.email ? aiPlan_(d, c.body, c.who)
+    : { ok: false, error: 'Sign in again — the backend could not confirm who you are (' + c.who?.why + ').' })),
 ];
 
 export const MODULE = { name: 'ads', owner: 'Vishesh', routes };

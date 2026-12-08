@@ -7,7 +7,7 @@ switched (`frontend/config/backend.js`); a ported route is **SHADOW**: built her
 How a route moves: [docs/migration-plan.md](../../../../docs/migration-plan.md). Source of these lists:
 [docs/ownership.md](../../../../docs/ownership.md).
 
-## Routes (17): 13 SHADOW (batch 6), 3 retired, 1 to come (batch 8)
+## Routes (17): 14 SHADOW (13 in batch 6, `POST ai:plan` in batch 8), 3 retired
 
 | Route | Method | Apps Script function | .gs file | Called from (Pricing-App/src/app) | Status | Here |
 |---|---|---|---|---|---|---|
@@ -27,7 +27,7 @@ How a route moves: [docs/migration-plan.md](../../../../docs/migration-plan.md).
 | `agNow:ask` | GET | agNowAsk_ | SearchTerms.gs | — | **retire** (6) | not ported: 501 |
 | `agNow:get` | GET | agNowGet_ | SearchTerms.gs | — | **retire** (6) | not ported: 501 |
 | `adState:build` | GET | adStateAll_ | SearchTerms.gs | — | **retire** (6) | not ported: 501 |
-| `POST ai:plan` | POST | aiPlan_ | ListingAI.gs | ads/search-terms.js | AS | batch 8 |
+| `POST ai:plan` | POST | aiPlan_ | ListingAI.gs | ads/search-terms.js | **SHADOW** (8) | `plan.ts`, `plan-prompt.ts` |
 
 `ads:profiles` and `weekly:keys` have no caller in the page either, but are ported: `weekly:sales` needs the same code,
 and `ads:profiles` is the quickest check that the droplet's Ads keys work.
@@ -45,6 +45,37 @@ letter itself (Nightly.gs:906 calls `adStateAll_()`). The nightly moves in **bat
 `adStateOf_`, `adsListAll_` (the `/sp/productAds|adGroups|campaigns/list` reads) and `adsWideFoldAg_` are ported then, as
 part of the nightly; only the ROUTES are retired here. Until batch 13, Apps Script's nightly keeps writing `adGroup` and the
 cache mirror copies it.
+
+## `POST ai:plan` — Plan my moves (batch 8)
+
+**It only writes a plan. It never changes ads.** Search Term Analysis sends its own top ~50 suggestions (`rows`, each with
+a key `k`); Claude groups and orders them into at most 7 moves (title, one sentence why, the keys it covers), and a move
+may only name keys that were sent. The page then ticks those rows; anything that really changes a bid, budget, campaign or
+keyword goes through the page's own review list later, never through this route. **No Amazon call at all**, so there is
+nothing for `AMAZON_WRITES` to block: a test runs it with `AMAZON_WRITES=0` and checks that the only request it sends goes
+to Claude. What it writes is Sellora's own:
+
+| Old (Apps Script) | Here |
+|---|---|
+| the "AI log" tab + `AI_USAGE_<yyyyMM>` | one `sellora.ai_calls` row per Claude call (route `plan SP` / `plan CPC` / `plan ALL`, the signed-in person's email); this month's spend = the sum of its rows |
+| Script Property `AI_PLAN_DAY` (`{ day, n: { SP, CPC, ALL } }`) | the same stored value in `sellora.job_cursor` (`core/gas/properties.ts`), counted BEFORE the call, as the old code |
+| CacheService, 6 hours (`aiplan2_…`) | core's ScriptCache, the same key and time |
+| Script Property `AI_MODEL_PLAN` | the setting `AI_MODEL_PLAN` (new in batch 8, `core/config/env.ts`); not set → `AI_MODEL_FAST` → `claude-haiku-5-5` |
+
+- **The Claude engine is shared**, not copied: `aiClaude_` (with the 5th argument, the plan's own prompt), `aiMonth_`,
+  `aiLog_`, `aiHash_`, `aiCost_`, `aiCut_` from `modules/listing/ai.ts` (exported in batch 9). `aiNum_` is not exported
+  there, so `plan.ts` keeps a one-line copy. The prompt `AI_PLAN_SYSTEM` and the task `AI_PLAN` are copied character for
+  character into `plan-prompt.ts`; the test runs the read-only ListingAI.gs and compares them, every error text, and every
+  answer and every request to Claude, side by side.
+- **Who may ask:** only a signed-in person, even while `REQUIRE_SIGNIN` is not 1 (Code.gs line 403): otherwise "Sign in
+  again — the backend could not confirm who you are (<why>)." It spends the Claude budget, so never through the key alone.
+- **Checks before any Claude call, in the old order:** signed in → `CLAUDE_API_KEY` set ("AI not set up yet") → brand
+  SP / CPC / ALL → at least one usable row → this month's spend under `AI_MONTH_LIMIT_USD` (default 50) → the kept plan →
+  fewer than 6 Claude calls today for this brand.
+- **Parity:** two POST examples, sent only with `PARITY_POST=1`, both refused before Claude on either side (a brand that is
+  not one; no rows). No paid example: a real plan costs money and uses one of the brand's 6 a day.
+- **Side by side with Apps Script** (SHADOW): each backend keeps its own month's spend and its own day count, so together
+  they can spend up to twice the limit (port map, risk 9).
 
 ## What these routes read, and the read-only list
 
@@ -109,3 +140,17 @@ The report download links (Ads and SP) are Amazon's own storage, fetched plain w
     answer `no valid ASINs in the request` when nothing is left.
 15. **`weekly:keys`** goes by the Pacific day: Saturday evening in Pacific time is still the old week even though UTC has
     moved on.
+16. **`ai:plan`: the monthly limit is checked before the kept plan.** Once this month's spend reaches `AI_MONTH_LIMIT_USD`,
+    even a plan already kept for today is refused ("Monthly AI limit reached").
+17. **`ai:plan` counts a call before making it**, so a call that fails (Claude busy, down, the key refused, no answer at all)
+    still uses one of the brand's 6 a day. `ALL` has its own 6, apart from SP's and CPC's. "Today" is the script's day
+    (Asia/Kolkata), but the kept plan goes by the `day` the page sends (the page's UTC date); a `day` that is not
+    `yyyy-MM-dd` → today.
+18. **`ai:plan` and keys every JavaScript object already has** (`constructor`, `toString` …): the old code uses plain objects
+    as sets, so a row with such a key is skipped as "already seen", a rule's key `constructor` passes the "is one of the
+    rows" check and is sent to Claude, and such a key in Claude's answer is always dropped.
+19. **`ai:plan` answers `error`**, where `ai:ask` answers `reason`. Moves that are not a list give the engine's own words:
+    `The AI plan failed: ((reply.json && reply.json.moves) || []).map is not a function`.
+20. **`ai:plan`'s cost:** a call Claude answered with usage (declined, cut off, not JSON, no usable move) is paid; a call
+    refused as busy / down / bad key costs nothing but still has an AI log row ($0). No answer at all: no AI log row, but the
+    day's count still went up. The 7th call of a day and the refusals before Claude cost nothing and are not logged.

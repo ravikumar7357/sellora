@@ -7,7 +7,10 @@
  *   chanOk_, SALES30_CHUNK: Code.gs / Research.gs. The listing module has its own copies (sales30, Vansh); the ads module
  *                    keeps these so neither person's change moves the other's route. One shared place after go-live.
  * The Amazon Ads login and call are core's (core/ads/login.ts: adsCall_, adsProfileId_, adsHost_); the orders come through
- * bookOpen_ (core/data/books.ts). Modules never talk to the database directly. */
+ * bookOpen_ (core/data/books.ts). Modules never talk to the database directly.
+ * Batch 8 (POST ai:plan): the Claude engine is ListingAI.gs's, shared (modules/listing/ai.ts: AiDeps = config, fetch, aiCalls,
+ * now, log); the 6-hour answer cache is core's ScriptCache (CacheService); AI_PLAN_DAY is a stored value in
+ * sellora.job_cursor (core/gas/properties.ts), through stored(). */
 import type { Services } from '../../core/services.ts';
 import type { Config } from '../../core/config/env.ts';
 import type { AdsApi } from '../../core/ads/login.ts';
@@ -15,6 +18,10 @@ import type { SpApi } from '../../core/amazon/client.ts';
 import type { OrdersStore } from '../../core/db/orders.ts';
 import type { CatalogStore } from '../../core/db/catalog.ts';
 import type { FetchLike } from '../../core/gas/url-fetch.ts';
+import type { PropertyStore } from '../../core/gas/properties.ts';
+import type { ScriptCache } from '../../core/gas/script-cache.ts';
+import type { AiCallStore } from '../../core/db/ai-calls.ts';
+import { need } from '../../core/services.ts';
 import { brandOf, type Brand } from '../../core/amazon/types.ts';
 import { PACIFIC } from '../../core/lib/time.ts';
 
@@ -31,13 +38,21 @@ export interface AdsDeps {
   orders: OrdersStore | null;
   /** sellora.catalog: bookOpen_ takes it with the orders. */
   catalog: CatalogStore | null;
+  /** sellora.ai_calls (the AI log, the month's spend: batch 8); null without a database. */
+  aiCalls: AiCallStore | null;
+  /** Script Properties used as stored values (sellora.job_cursor: AI_PLAN_DAY, batch 8): the store, or a clear error naming
+   *  the missing settings. */
+  stored: () => PropertyStore;
+  /** CacheService's script cache (the kept plans, 6 hours). */
+  cache: ScriptCache;
   fetch: FetchLike;
   log: { info(o: object, msg: string): void };
   now: () => number;
 }
 
 export function adsDeps(s: Services, log?: { info(o: object, msg: string): void }): AdsDeps {
-  return { config: s.config, ads: s.ads, sp: s.sp, orders: s.orders, catalog: s.catalog, fetch: s.fetch,
+  return { config: s.config, ads: s.ads, sp: s.sp, orders: s.orders, catalog: s.catalog, aiCalls: s.aiCalls,
+    stored: () => need(s, s.props, 'The stored-values table (sellora.job_cursor)'), cache: s.scriptCache, fetch: s.fetch,
     log: log ?? { info: () => undefined }, now: Date.now };
 }
 
