@@ -175,8 +175,8 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `agNow:get` | GET | agNowGet_ | SearchTerms.gs | — | ads | Vishesh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
 | `adState:build` | GET | adStateAll_ | SearchTerms.gs | — | ads | Vishesh | AS | no caller in Sellora; no caller found in the repo — confirm, then retire |
 | `POST ai:plan` | POST | aiPlan_ | ListingAI.gs | ads/search-terms.js | ads | Vishesh | AS |  |
-| `age:create` | GET | ageCreate_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | inventory | Vishesh | AS |  |
-| `age:poll` | GET | agePoll_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | inventory | Vishesh | AS |  |
+| `age:create` | GET | ageCreate_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | inventory | Vishesh | SHADOW | batch 4 (8 Dec): `backend/src/modules/inventory/age.ts` |
+| `age:poll` | GET | agePoll_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | inventory | Vishesh | SHADOW | batch 4 (8 Dec): `backend/src/modules/inventory/age.ts` |
 | `shoptest` | GET | shopTest_ | SearchTerms.gs | — | not Sellora | ERP (not Sellora) | AS | used by diagnostic, off |
 | `propnames` | GET | (inline) | Code.gs | — | not Sellora | ERP (not Sellora) | AS | used by diagnostic, off |
 | `mcfdiag` | GET | mcfDiag_ | SearchTerms.gs | — | not Sellora | ERP (not Sellora) | AS | used by diagnostic, off |
@@ -216,7 +216,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | FixStatus.gs | Optional daily "Still not fixed on Amazon" email | Pricing-API/FixStatus.gs | Sellora | listing | Vansh | AS | header says NOT DEPLOYED; reads history/fixstatus |
 | FriBooks.gs | Inventory workbooks answered from FabriCrush Inventory Firestore | Pricing-API/FriBooks.gs | shared (data adapter) | inventory data | Vansh | SHADOW | batch 2 (7 Dec): `bookOpen_` is `backend/src/core/data/books.ts`, reading Sellora's hourly copy of the ERP's orders + catalog (`core/jobs/erp-copy.ts`); the Apps Script file stays for the ERP |
 | InvSync.gs | FabriCrush Inventory app backend (Amazon → inventory Firestore) | Pricing-API/InvSync.gs | ERP | FabriCrush Inventory | ERP (not Sellora) | AS | invTick 10 min |
-| InventoryAge.gs | FBA inventory age report | Pricing-API/InventoryAge.gs | Sellora | inventory | Vishesh | AS | |
+| InventoryAge.gs | FBA inventory age report | Pricing-API/InventoryAge.gs | Sellora | inventory | Vishesh | SHADOW | batch 4 (8 Dec): `backend/src/modules/inventory/age.ts` (ageCreate_, agePoll_ and the helpers catalogParents_, parseTsv_, pick_) |
 | KeywordScout.gs | Weekly bestseller keyword scout (kwScout cache) | Pricing-API/KeywordScout.gs | Sellora | listing | Vansh | AS | kwsTick hourly, runs weekly |
 | ListingAI.gs | ✨ AI writing ?ai=ask, style learning | Pricing-API/ListingAI.gs | Sellora | listing | Vansh | AS | lmAiStyle tabs |
 | ListingCreate.gs | Create Listing: new SKU, validation preview first | Pricing-API/ListingCreate.gs | Sellora | listing | Vansh | AS | |

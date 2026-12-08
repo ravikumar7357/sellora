@@ -41,6 +41,7 @@ export const SP_REPORT_TYPES_READ: { type: string; by: string }[] = [
   { type: 'GET_BRAND_ANALYTICS_SEARCH_QUERY_PERFORMANCE_REPORT', by: 'listing:sqpAsk (batch 7c)' },
   { type: 'GET_BRAND_ANALYTICS_SEARCH_TERMS_REPORT', by: 'baCreate_ type terms (batch 7c helper)' },
   { type: 'GET_BRAND_ANALYTICS_MARKET_BASKET_REPORT', by: 'listing:basketAsk (batch 7c)' },
+  { type: 'GET_FBA_INVENTORY_PLANNING_DATA', by: 'age:create (batch 4)' },
 ];
 
 const SP_READ_POSTS: RegExp[] = [

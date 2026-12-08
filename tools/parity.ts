@@ -7,7 +7,7 @@
  *                                                          backend/test/golden/<route>.json
  *   node tools/parity.ts lh:poll --record --only-apps-script   record without asking the new backend (before it is built)
  *   node tools/parity.ts --examples lfix:get              the route's example requests (EXAMPLES below), one after another
- *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c, batch-3)
+ *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c, batch-3, batch-4)
  *
  * The route is named as backend/src/core/router/route-key.ts names it: "x:v" → ?x=v, "x" → ?x=1, "x=v" → ?x=v.
  * Extra name=value words are added to the question.
@@ -25,6 +25,8 @@
  *                     batch 7c: PARITY_SP_SQP_ID, PARITY_CPC_SQP_ID (a Search Query Performance report each brand asked
  *                     for — listing:sqpAsk's reportId, once DONE), PARITY_SP_BASKET_ID, PARITY_CPC_BASKET_ID (a Market
  *                     Basket report each — listing:basketAsk's reportId, once DONE)
+ *                     batch 4: PARITY_SP_AGE_REPORT_ID, PARITY_CPC_AGE_REPORT_ID (an FBA Inventory Planning report each
+ *                     brand asked for — age:create's reportId, once DONE)
  *   PARITY_AI         '1' = also run the ai:ask examples that call Claude (they COST MONEY, on both sides). Not set / any
  *                     other value = only ai:ask task=status (free: no Claude call).
  *   PARITY_DD         '1' = also run the dd example that calls DataDive (it MAY COST DataDive credits, on both sides: not
@@ -33,7 +35,8 @@
  *
  * GET only. Anything that CHANGES something (POST: listing patches, sends, mail, MCF) is never sent from here — it is
  * checked with test data instead. notify:approval's examples have no valid address, so neither side sends mail.
- * lh:create, listing:sqpAsk and listing:basketAsk ask Amazon for a report (a read): each run makes one new report on each side.
+ * lh:create, listing:sqpAsk, listing:basketAsk and age:create ask Amazon for a report (a read): each run makes one new report
+ * on each side.
  * ai:ask task=learn_style is never an example (it answers differently here until batch 12).
  * sales30 / sales30:chunk read Sellora's hourly copy of the ERP's orders (batch 2): run `npm run erp-copy --prefix backend`
  * just before, or a month the ERP rewrote in the last hour can differ.
@@ -70,6 +73,8 @@ const IGNORE: Record<string, string[]> = {
   'sales30:chunk': ['at'],
   // batch 3: the second side may be rate-limited by the first side's pricing calls (same keys)
   'research': ['priceErr'],
+  // batch 4: each side asks Amazon for its own report
+  'age:create': ['reportId'],
 };
 
 /** Two example requests per ported route (batch 7a first). {NAME} = the setting PARITY_NAME. */
@@ -111,6 +116,9 @@ export const EXAMPLES: Record<string, string[][]> = {
   'research': [['research=pillow cover', 'count=10'], ['research=cotton cushion cover', 'count=5', 'fo=cotton']],
   // the first calls DataDive (PARITY_DD=1 only); the second is refused before DataDive is called (free)
   'dd': [['dd=/v1/niches?pageSize=50'], ['dd=/v2/niches']],
+  // batch 4 (Vishesh): FBA inventory age, per brand
+  'age:create': [['brand=SP'], ['brand=CPC']],
+  'age:poll': [['brand=SP', 'id={SP_AGE_REPORT_ID}'], ['brand=CPC', 'id={CPC_AGE_REPORT_ID}']],
 };
 /** Examples that cost money (the index in EXAMPLES[route]): run only when the route's switch (PAID_SWITCH) is '1'. */
 export const PAID: Record<string, number[]> = { 'ai:ask': [1], 'dd': [0] };
@@ -136,6 +144,7 @@ export const BATCHES: Record<string, string[]> = {
   'batch-7c': ['listing:review', 'ai:ask', 'listing:sqpAsk', 'listing:periods', 'listing:sqpGet', 'listing:basketAsk', 'listing:basketGet',
     'listing:basketAll', 'sales30:chunk', 'sales30'],
   'batch-3': ['asin', 'children', 'research', 'dd'],
+  'batch-4': ['age:create', 'age:poll'],
 };
 
 /** The example's words with {NAME} filled from PARITY_NAME; the names that are not set, when any. */

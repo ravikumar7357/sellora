@@ -1,23 +1,49 @@
 # Module: inventory — owner Vishesh
 
-**No code yet (Step 1).** This module will port, one route at a time, what Pricing-API (Apps Script) does today for the
-Inventory screens: Inventory Age (FBA ageing); stock used by Listing Health, Forecast and Parent Listing Review. Until a route is ported, this backend answers it with 501 "not ported yet" and the
-pages keep calling Apps Script (`frontend/config/backend.js`).
+This module ports what Pricing-API (Apps Script) does for the Inventory screens: Inventory Age (FBA ageing), which Listing
+Health, Forecast and Parent Listing Review also call. The pages keep calling Apps Script until a route is switched
+(`frontend/config/backend.js`); a ported route is **SHADOW**: built here, compared with `tools/parity.ts`.
 
 How a route moves: [docs/migration-plan.md](../../../../docs/migration-plan.md). Source of these lists:
-[docs/ownership.md](../../../../docs/ownership.md) (built from Pricing-API/Code.gs doGet / doPost on 4 Dec 2026 — re-read
-Code.gs before porting; it keeps changing until Step 4).
+[docs/ownership.md](../../../../docs/ownership.md).
 
-## Routes to port (2)
+## Routes (2)
 
 | Route | Method | Apps Script function | .gs file | Called from (Pricing-App/src/app) | Status | Notes |
 |---|---|---|---|---|---|---|
-| `age:create` | GET | ageCreate_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | AS |  |
-| `age:poll` | GET | agePoll_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | AS |  |
+| `age:create` | GET | ageCreate_ | InventoryAge.gs | inventory/inventory-age.js, listing/listing-health-data.js, sales/forecast.js, sales/parent-listing-review.js | **SHADOW** (batch 4, 8 Dec) | `age.ts` |
+| `age:poll` | GET | agePoll_ | InventoryAge.gs | same | **SHADOW** (batch 4, 8 Dec) | `age.ts` |
 
-## Pricing-API .gs files (2)
+Both only read: asking Amazon for `GET_FBA_INVENTORY_PLANNING_DATA` builds a file and changes nothing. That report type is
+on the read-only list (`core/amazon/writes.ts` `SP_REPORT_TYPES_READ`), tested in `test/inventory-4.test.ts`.
 
-| File | What it is | Kind | Status | Notes |
-|---|---|---|---|---|
-| FriBooks.gs | Inventory workbooks answered from FabriCrush Inventory Firestore | shared (data adapter) | AS | **unclear**: bookOpen_ feeds the nightly/sales/research readers |
-| InventoryAge.gs | FBA inventory age report | Sellora | AS |  |
+**Where things come from**
+
+- The brand: `brand=CPC` (any case) is CPC, anything else is Ridhi (SP), as Code.gs `setBrand_`.
+- The parent ASIN: the CatalogStore's `skuParents(brand)` (`sellora.catalog`, copied from the ERP every hour by batch 2).
+  Apps Script read the same from the ERP's Catalog tab through `bookOpen_` (col A = SKU, col D = Parent).
+- The helpers `catalogParents_`, `parseTsv_`, `pick_` (InventoryAge.gs) and `num_` (SpApi.gs) have their own copy here in
+  `age.ts`. The listing module has its own copies for Listing Health. They move to one shared place after go-live.
+- Ported from this repo's copy of InventoryAge.gs (it has the 25 Nov "stock on the way" `inb`). The live Apps Script was
+  not compared (`apps-script-live` was not there on 8 Dec): compare before the switch.
+
+## Odd behaviour kept (not fixed)
+
+1. **`age:poll` with no `id`** answers `{ ok: false, error: 'no report id' }` with HTTP 200, as every Apps Script answer.
+2. **Two shapes when DONE.** A report with no data lines gives `{ ok, status, rows: [], ageCols: [], total: 0 }`, without
+   `storageCol`, `availCol`, `inbCols` or `headers`. A report with lines gives all of them.
+3. **A failed download is read as a report.** The document URL is fetched with `muteHttpExceptions`, so an error page
+   (say a 403 XML page) is parsed as TSV: no SKU column, so `rows: []`, `total: 0`, and its first line comes back as
+   `headers`. No error is shown.
+4. **"GZIP" that is not gzip** is read as plain text (the unzip error is swallowed).
+5. **`available`** comes from `afn-fulfillable-quantity` first, then `sellable-quantity`, then `available`. When the
+   preferred column exists but is blank for a row, the row's `available` is 0, even if the `available` column has a number.
+6. **`storage`**: the first column with "storage" and cost/fee/charge that is not long-term; otherwise the first column
+   with "storage" in its name at all, even if it is text (e.g. `storage-type` → 0 for every row).
+7. **`asin` is not trimmed** (only `sku` and `fnsku` are); `product` is cut to 90 characters.
+8. **`inb`** is on a row only when the report has at least one of `inbound-working`, `inbound-shipped`,
+   `inbound-received`/`inbound-receiving`; a missing one of the three reads 0. `inbCols` holds `''` for a missing one.
+9. **Rows** are sorted by `total` (the age columns added up), biggest first, ties in the report's order; only the first
+   3,000 are sent, while `total` counts all of them.
+10. **The catalog failing** (or no database) is not an error: every `parent` is `''`, and a note goes to the log.
+11. **Error texts** are cut: `age:create` at 400 characters, the report at 300, the document at 200 (after `'document: '`).

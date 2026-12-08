@@ -58,6 +58,7 @@ Script. Batch 7a (7 Dec): the 11 Listing Fix / Images / Feed reads. Batch 7b (7 
 reads and `notify:approval` (behind `MAIL_OUT`); `lh:aplus` is marked **retire** — nothing calls it, so it is not ported.
 Batch 7c (7 Dec): `listing:review` (GET + POST form), `ai:ask`, the SQP and Market Basket reports, `listing:periods`,
 `sales30`, `sales30:chunk`; `listing:audit` and `listing:keywords` are marked **retire** (nothing calls them).
+Batch 4 (8 Dec): `age:create`, `age:poll` (FBA inventory age; the parent ASIN from the CatalogStore).
 
 | Route | .gs function (file:line) | R / W | What it uses | Module | Code.gs line |
 |---|---|---|---|---|---|
@@ -116,8 +117,8 @@ Batch 7c (7 Dec): `listing:review` (GET + POST form), `ai:ask`, the SQP and Mark
 | `ba:poll` | baPoll_ (BrandAnalytics.gs:118) | R | SP report (poll + download) | sales | 291 |
 | `sales:cat` | saCatalog_ (SalesAnalysis.gs:24) | R | INV catalog | sales | 295 |
 | `sales:chunk` | saChunk_ (SalesAnalysis.gs:54) | R | INV orders | sales | 296 |
-| `age:create` | ageCreate_ (InventoryAge.gs:8) | R | SP report (ask) | inventory | 299 |
-| `age:poll` | agePoll_ (InventoryAge.gs:23) | R | SP report, INV catalog (parent ASIN) | inventory | 300 |
+| `age:create` | ageCreate_ (InventoryAge.gs:8) | R | SP report (ask) | inventory · **SHADOW** (4) | 299 |
+| `age:poll` | agePoll_ (InventoryAge.gs:23) | R | SP report, INV catalog (parent ASIN) | inventory · **SHADOW** (4) | 300 |
 | `lh:create` | lhCreate_ (ListingHealth.gs:12) | R | SP report (ask) | listing · **SHADOW** (7b) | 305 |
 | `lh:poll` | lhPoll_ (ListingHealth.gs:33) | R | SP report (poll + download) | listing · **SHADOW** (7b) | 306 |
 | `lh:content` | lhContent_ (ListingHealth.gs:111) | R | SP catalog | listing · **SHADOW** (7b) | 307 |
@@ -386,7 +387,7 @@ of Apps Script to port: **S** under 300 lines, **M** 300–1,000, **L** 1,000–
 | 1 | Core (**built 7 Dec**, Step B) | the door (keys, `writerOf_`, answers) and SP-API gateway with the `AMAZON_WRITES` switch (Vansh); Ads login, job runner + `job_cursor` + locks, Supabase client, settings (Vishesh); `cache_doc` + routes `cache`, `ping`, `cacheState`; the **cache mirror** job (copies Apps Script's `?cache=` into `cache_doc` every 15 min — no Amazon calls) | M | Vansh + Vishesh |
 | 2 | Orders + catalog data (**built 7 Dec**: hourly copy from the ERP's `core.fs_docs`, read-only; `bookOpen_` in `core/data/books.ts`; migration 0006; `sales30` parity on again. The first real copy runs on the droplet) | tables `orders`, `catalog`; first copy from the ERP's data; a `bookOpen_`-shaped reader so the ported readers need no change | M | Vansh |
 | 3 | Research reads (**SHADOW 7 Dec**: all four; always Ridhi's keys, as Apps Script; `dd` parity only with `PARITY_DD=1`) | `asin`, `children`, `research`, `dd` | M | Vansh |
-| 4 | Inventory reads | `age:create`, `age:poll` | S | Vishesh |
+| 4 | Inventory reads (**SHADOW 8 Dec**: both; `GET_FBA_INVENTORY_PLANNING_DATA` on the read-only list; parent ASIN from the CatalogStore) | `age:create`, `age:poll` | S | Vishesh |
 | 5 | Sales reads | `daily:recent`, `live:yoy`, `live:range`, `live:hist`, `live:months`, `ba:check`, `ba:create`, `ba:poll`, `sales:cat`, `sales:chunk` (10) | M | Vansh |
 | 6 | Ads reads | `ads:profiles`, `ads:ppcCreate/Range/Status/Fetch`, `daily:sales`, `imgs`, `parents`, `weekly:sales`, `weekly:keys`, `traffic:create/status/fetch`, `agNow:ask/get`, `adState:build` (16) | L | Vishesh |
 | 7 | Listing reads (**7a SHADOW 7 Dec**: `lfix:get/schema/history/content/cat/comp`, `limg:get/history/page`, `lfeed:status/log`; **7b SHADOW 7 Dec**: `lh:create/poll/content/aplusasin/aplusdoc/bsr`, `notify:approval`; `lh:aplus` **retire**; **7c SHADOW 7 Dec**: `listing:review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`; `listing:audit/keywords` **retire** — batch 7 done) | `limg:get/history/page`, `lfix:get/schema/history/content/cat/comp`, `lfeed:status/log`, `listing:audit/keywords/review` (+ POST form), `ai:ask`, `listing:sqpAsk/periods/sqpGet`, `listing:basketAsk/Get/All`, `sales30`, `sales30:chunk`, `lh:create/poll/content/aplusasin/aplusdoc/bsr/aplus`, `notify:approval` (32) | XL | Vansh |
