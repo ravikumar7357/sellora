@@ -281,11 +281,20 @@ function cqKwTopUp(kw, title, pt, o) {
   if (cqBytes(out.join(' ')) < min && typeof cpyTypeWords === 'function') { try { cpyTypeWords(pt, {}).uses.join(' ').split(/\s+/).forEach(add); } catch (e) { /* without */ } }
   if (cqBytes(out.join(' ')) < min && typeof cpyTitleWordsOf === 'function') { try { cpyTitleWordsOf(cqBrandNow(), pt, { f: o.f || {} }).forEach(w => add(w.w)); } catch (e) { /* without */ } }
   if (cqBytes(out.join(' ')) < min && typeof CPY_SYN !== 'undefined' && o.f) { try { CPY_SYN.filter(([re]) => re.test(o.f.prod || '')).forEach(([, fn]) => fn(o.f).filter(Boolean).join(' ').split(/\s+/).forEach(add)); } catch (e) { /* without */ } }
-  if (cqBytes(out.join(' ')) < min && typeof CPY_KW_OCC_ANY !== 'undefined') CPY_KW_OCC_ANY.join(' ').split(/\s+/).forEach(add);
+  // (9 Dec 2026, 2nd) points ticked for a product that is no textile (shoes, a moisture absorber): never our occasion / decor words —
+  // "birthday", "farmhouse", "boho" say nothing of it; the competitors' own words fill instead (create-new.js cnKwTop)
+  const plain = !!(o.f && o.f.truth && o.f.truth.length && !o.f.textile);
+  if (cqBytes(out.join(' ')) < min && plain && typeof cnKwComp === 'function') {
+    try {
+      const T = cnTruthNow(), brand = new Set(cnBrandList().flatMap(b => b.k.split(' ')));
+      cnKwComp().filter(x => !CN_TRUTH_GEN.has(x.w) && !CN_TRUTH_VERB.test(x.w) && !CN_TRUTH_AUD.test(x.w) && !brand.has(x.w) && !/^(?:\S+ed|traps?|pulls?)$/.test(x.w) && !cnTrKey(x.w).split(' ').some(w => T.noWords.has(w)) && !CN_STOP.has(x.w) && !/^(?:without|around|into|onto|over|under|about)$/.test(x.w)).forEach(x => { const k = cnTrKey(x.w); if (!out.some(o => cnTrKey(o) === k)) add(x.w); });   // closets = closet: once
+    } catch (e) { /* without */ }
+  }
+  if (cqBytes(out.join(' ')) < min && !plain && typeof CPY_KW_OCC_ANY !== 'undefined') CPY_KW_OCC_ANY.join(' ').split(/\s+/).forEach(add);
   // (5 Dec 2026) a type none of ours is yet (a stocking): the decor styles our bullets pair it with, then the product word's other number
-  if (cqBytes(out.join(' ')) < min && typeof CPY_STYLE_DEF !== 'undefined') CPY_STYLE_DEF.join(' ').split(/\s+/).forEach(add);
+  if (cqBytes(out.join(' ')) < min && !plain && typeof CPY_STYLE_DEF !== 'undefined') CPY_STYLE_DEF.join(' ').split(/\s+/).forEach(add);
   // (a word whose "s" is its own — christmas, glass, canvas — has no other number: never "christma")
-  if (cqBytes(out.join(' ')) < min && o.f && o.f.prod) String(o.f.prod).toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3 && !/(?:ss|mas|us|is|as)$/.test(w)).forEach(w => add(/s$/.test(w) ? w.replace(/s$/, '') : w + 's'));
+  if (cqBytes(out.join(' ')) < min && o.f && o.f.prod) String(o.f.prod).toLowerCase().split(/[^a-z]+/).filter(Boolean).slice(-1).filter(w => w.length > 3 && !/(?:ss|mas|us|is|as)$/.test(w)).forEach(w => add(/s$/.test(w) ? w.replace(/s$/, '') : w + 's'));
   // (5 Dec 2026) a Christmas product: its everyday names (xmas, festive) — true of every one
   if (cqBytes(out.join(' ')) < min && o.f && /christmas/i.test(String(o.f.prod || '') + ' ' + String(title || ''))) ['xmas', 'festive'].forEach(add);
   return out.join(' ');
@@ -372,7 +381,8 @@ function cqFactSentences(f) {
 function cqSelfFix(gen, ctx) {
   if (!gen || !ctx || !ctx.f || typeof cpySentencePool !== 'function') return [];
   const f = ctx.f, pt = String(f.pt || cqPtNow()).toUpperCase(), log = [];
-  const V = typeof cpyVocFor === 'function' ? cpyVocFor(pt) : null, F = typeof cpyFeatFacts === 'function' ? cpyFeatFacts(f) : null;
+  // (9 Dec 2026, 2nd) with competitors read, their words (brand names out) are the type's words too — the same list cpyCheck judged with
+  const V = typeof cpyVocFor === 'function' ? cpyVocFor(pt, ctx.comps && ctx.comps.length ? { comps: ctx.comps, W: ctx.W } : undefined) : null, F = typeof cpyFeatFacts === 'function' ? cpyFeatFacts(f) : null;
   // (5 Dec 2026, print method) every text to how THIS product is made (print-method.js): the words rewritten where they can be said truly
   const PMm = typeof pmNow === 'function' ? pmNow() : undefined;
   if (typeof pmFixGen === 'function') { try { pmFixGen(gen, { m: PMm, add: !!ctx.add, f, pt }).forEach(l => log.push(l)); } catch (e) { /* the checks below still run */ } }
@@ -383,6 +393,8 @@ function cqSelfFix(gen, ctx) {
     if (v.length) return `"${v[0].said}" is ${v[0].shape ? 'a shape word' : v[0].of + "'s word"}`;
     const c = F && typeof cpyFeatClaims === 'function' ? cpyFeatClaims(s, F) : [];
     if (c.length) return `${c[0]} is not a fact of this product`;
+    const nt = typeof cpyNotTicked === 'function' ? cpyNotTicked(s, f) : [];                       // (9 Dec 2026, 2nd)
+    if (nt.length) return `"${nt[0]}" is not ticked as true for our product`;
     if (typeof cpyXsellOf === 'function' && cpyXsellOf(s, pt).length) return 'a cross-sell sentence';
     const sf = typeof cpySeasonFix === 'function' ? cpySeasonFix(s) : { removed: [] };
     return sf.removed.length ? sf.removed[0].why : '';
@@ -390,19 +402,34 @@ function cqSelfFix(gen, ctx) {
   // every sentence our rules wrote, then (all of them said already) plain sentences of the facts typed — never a made-up claim
   // (a type our rich writer does not write for — facts only — gets nothing added: a sentence that fails only goes)
   const rich = typeof cnRich === 'function' ? cnRich(pt) : !!f.textile;
-  const pool = rich ? cpySentencePool(ctx).concat(cqFactSentences(f)).filter(s => !why(s)) : [];
+  // (9 Dec 2026, 2nd) …and the sentences of the points ticked under "What's true for OUR product?" (any type: a type without our writer
+  // had nothing to make a bullet up from — a bullet was left as its bare heading)
+  const truthPool = typeof cpyTruthSentences === 'function' ? cpyTruthSentences(f) : [];
+  const pool = (rich ? cpySentencePool(ctx).concat(cqFactSentences(f)) : []).concat(truthPool).filter(s => !why(s));
   const said = () => (gen.bullets || []).map(b => b.text).join(' ') + ' ' + ((gen.desc && gen.desc.text) || '');
-  const fill = (txt, min, max, lead) => { let out = txt; const len = x => lead + x.length; for (const s of pool) { if (len(out) >= min) break; if (said().includes(s) || out.includes(s) || len(out) + 1 + s.length > max) continue; out = out ? `${out} ${s}` : s; } return out; };
+  const wordsOf = t => new Set(String(t || '').toLowerCase().split(/[^\p{L}]+/u).filter(w => w.length > 3));
+  // a bullet's own point first ("CUSHIONED INSOLE" → the sentences about the insole), for a type without our writer
+  const poolFor = head => { if (rich || !head) return pool; const hw = wordsOf(head), sc = s => [...wordsOf(s)].filter(w => hw.has(w)).length; return pool.slice().sort((a, z) => sc(z) - sc(a)); };
+  const fill = (txt, min, max, lead, head, skip) => { let out = txt; const len = x => lead + x.length; for (const s of poolFor(head)) { if (len(out) >= min) break; if (said().includes(s) || out.includes(s) || len(out) + 1 + s.length > max || (skip && skip(s))) continue; out = out ? `${out} ${s}` : s; } return out; };
   (gen.bullets || []).forEach((b, i) => {
     if (gen.on && !gen.on[i]) return;
     const h = typeof fyHead === 'function' ? fyHead(b.text) : null, body = h ? h.body : b.text;
     const sents = (typeof fySentences === 'function' ? fySentences(body) : [body]).map(s => s.trim()).filter(Boolean);
     const bad = sents.filter(s => why(s));
-    if (!bad.length && (b.text.length >= 300 || !rich)) return;                       // a bullet under 300 is made up too (the quality gate)
+    const bare = /^[^.!?]{1,60}(?::|\s[-–—])\s*$/.test(cqLine(b.text));
+    if (!bad.length && !bare && (b.text.length >= 300 || !pool.length)) return;      // a bullet under 300 is made up too (the quality gate)
     bad.forEach(s => log.push(`bullet ${i + 1}: "${s.slice(0, 50)}…" — ${why(s)}`));
-    const out = fill(sents.filter(s => !why(s)).join(' '), 300, 450, h ? h.raw.length + 1 : 0), was = b.text;
-    b.text = h ? `${h.raw} ${out}` : out;
-    if (b.text !== was) b.fixed = (b.fixed || []).concat([bad.length ? 'rewritten to pass our own checks' : 'made up to 300+ characters']);
+    const hb = h || (bare ? { raw: cqLine(b.text), word: cqLine(b.text).replace(/\s*(?::|[-–—])$/, '') } : null);
+    const out = fill(bare ? '' : sents.filter(s => !why(s)).join(' '), 300, 450, hb ? hb.raw.length + 1 : 0, hb && hb.word), was = b.text;
+    // (9 Dec 2026, 2nd) NEVER A BARE HEADING: nothing true left to say → the bullet is left unticked, and why (its text kept to edit)
+    if (!cqLine(out)) {
+      if (gen.on) gen.on[i] = false;
+      b.fixed = (b.fixed || []).concat([`Not ticked: ${bad.length ? why(bad[0]) : 'only a heading'} — nothing true is left to say; tick more points under "What's true for OUR product?" or write it yourself`]);
+      log.push(`bullet ${i + 1}: left unticked — nothing true left to say`);
+      return;
+    }
+    b.text = hb ? `${hb.raw} ${out}` : out;
+    if (b.text !== was) b.fixed = (b.fixed || []).concat([bad.length ? 'rewritten to pass our own checks' : bare ? 'written from the points you ticked (it was only a heading)' : 'made up to 300+ characters']);
   });
   if (gen.desc && gen.desc.text) {
     const br = /<br\s*\/?>/i.test(gen.desc.text), sep = br ? '<br><br>' : '\n\n';
@@ -410,9 +437,14 @@ function cqSelfFix(gen, ctx) {
     let changed = false;
     const kept = paras.map(ss => ss.filter(s => { const w = why(s); if (w) { changed = true; log.push(`description: "${s.slice(0, 50)}…" — ${w}`); } return !w; }));
     // (5 Dec 2026) …and a description under 800 (a method with one make sentence) made up from our true sentences too
-    if (changed || (rich && String(gen.desc.text).length < 800)) {
+    if (changed || ((rich || truthPool.length) && String(gen.desc.text).length < 800)) {
       let d = kept.filter(p => p.length).map(p => p.join(' ')).join(sep);
-      if (d.length < 800) { const last = fill('', 800 - d.length, 1500 - d.length, 0); if (last) d = `${d} ${last}`; }
+      // (9 Dec 2026, 2nd) never a sentence a ticked bullet says word for word ("… comes as standard on our white moisture absorbers")
+      const bl = (gen.bullets || []).filter((b, i) => !gen.on || gen.on[i] !== false).map(b => b.text);
+      const copied = s => typeof cnCopied === 'function' && cnCopied(s, [{ asin: 'the bullets', title: '', bullets: bl, desc: '' }]).length > 0;
+      if (d.length < 800) { const last = fill('', 800 - d.length, 1500 - d.length, 0, undefined, truthPool.length ? copied : null); if (last) d = `${d} ${last}`; }
+      // …and the brand once, when the points ticked wrote it ("Our moisture absorber comes from Whimsical Corner.")
+      if (truthPool.length && f.brandFull && !cpyHas(d, f.brandFull)) d = `${d} Our ${f.low || 'product'} comes from ${f.brandFull}.`;
       gen.desc = Object.assign({}, gen.desc, { text: d, fixed: (gen.desc.fixed || []).concat(['rewritten to pass our own checks']) });
     }
   }

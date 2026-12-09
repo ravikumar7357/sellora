@@ -132,7 +132,8 @@ const part = (h, re) => (h.match(re) || [''])[0];
   h = draw();
   const need2 = part(h, /data-ff-need-grid>[\s\S]*?(?=<details)/);
   you = strip(part(h, /<div class="ff-you[^"]*" data-ff-you>[\s\S]*?<\/div>/));
-  ok('Country of Origin "Indiaa" → on top, "not in Amazon\'s list — choose one"; the line says "check Country of Origin"', has(need2, /^country_of_origin/) && /data-ff-odd>not in Amazon/.test(need2) && /check Country of Origin/.test(you), you);
+  // (9 Dec 2026) the note sits UNDER the box and names the value, with the closest allowed one a click away
+  ok('Country of Origin "Indiaa" → on top, "“Indiaa” is not in Amazon\'s list — choose one" under the box, "Use “India”"; the line says "check Country of Origin"', has(need2, /^country_of_origin/) && /data-ff-combo="country_of_origin[^"]*"[^>]*><\/span><small class="ff-fa-note" data-ff-odd>“Indiaa” is not in Amazon's list — choose one<\/small><button[^>]*data-ff-v="India">Use “India”<\/button>/.test(need2) && /check Country of Origin/.test(you), you);
   C.ffInput({ dataset: { ffFill: name(/^country_of_origin/) }, value: '', tagName: 'INPUT' });
 
   console.log('== the folds stay as the person left them ==');

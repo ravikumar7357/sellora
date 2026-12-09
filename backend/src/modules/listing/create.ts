@@ -1,8 +1,9 @@
 /* ListingCreate.gs — the READ route, translated line for line.
  *
  *   GET ?lfix=comp&brand=SP|CPC&asins=A,B,… (1–5 ASINs of OTHER sellers) → { ok, items: [{ asin, title, brand, pt, browse,
- *   path, rank: { r, c }, price, attributes }], notFound: [] } — Catalog Items and the buy-box price (Research.gs
- *   pricesForAsins_, ported in modules/research/prices.ts). Nothing is sent.
+ *   path, rank: { r, c }, price, attributes, imgN, dims: { weight, length, width, height } }], notFound: [] } — Catalog
+ *   Items and the buy-box price (Research.gs pricesForAsins_, ported in modules/research/prices.ts). Nothing is sent.
+ * (9 Dec 2026, ridhi-apps 4328fc1d) + images and dimensions → imgN, dims. Not ported: lcreateCompTest (editor only).
  * POST lcreate=put is batch 10. */
 import type { Query } from '../../core/router/route-key.ts';
 import { pricesForAsins_ } from '../research/prices.ts';
@@ -14,7 +15,7 @@ export async function lcreateComp_(d: ListingDeps, p: Query): Promise<J> {
     .filter((s, i, a) => /^[A-Z0-9]{10}$/.test(s) && a.indexOf(s) === i).slice(0, 5);
   if (!asins.length) return { ok: false, error: 'Give 1 to 5 ASINs.' };
   const r = await limgSp_(d, brand, '/catalog/2022-04-01/items?marketplaceIds=' + d.sp.marketplaceId_(brand) + '&identifiers=' + asins.join(',')
-    + '&identifiersType=ASIN&pageSize=20&includedData=attributes,summaries,salesRanks,productTypes,classifications', 'get');
+    + '&identifiersType=ASIN&pageSize=20&includedData=attributes,summaries,salesRanks,productTypes,classifications,images,dimensions', 'get');
   if (r.code >= 300) return limgErr_(r, 'Reading the competitors');
   let prices: Record<string, number> = {};
   try { prices = (await pricesForAsins_(d.sp, brand, asins, d.sleep, d.log)) || {}; } catch { prices = {}; }
@@ -30,9 +31,15 @@ export async function lcreateComp_(d: ListingDeps, p: Query): Promise<J> {
     for (let n = cl; n && path.length < 8; n = n.parent) path.unshift(n.displayName || '');
     const attrs: J = {};
     Object.keys(it.attributes || {}).forEach(k => { if (!/image|locator/.test(k)) attrs[k] = (it.attributes[k] || []).slice(0, 10); });
+    // (9 Dec 2026) the number of pictures (each variant once: MAIN, PT01 …) and the catalogue's measured weight / dimensions
+    const vs: Record<string, number> = {};
+    ((((it.images || [])[0] || {}).images || []) as J[]).forEach(im => { if (im && im.variant) vs[im.variant] = 1; });
+    const dm = ((it.dimensions || [])[0] || {}).item || {};
     return { asin: it.asin, title: s.itemName || '', brand: s.brand || s.brandName || '', pt: pt,
       browse: (s.browseClassification && s.browseClassification.displayName) || (cl && cl.displayName) || '', path: path.filter(Boolean).join(' › '),
-      rank: rk ? { r: Number(rk.rank) || 0, c: rk.title || '' } : null, price: Number(prices[it.asin]) || 0, attributes: attrs };
+      rank: rk ? { r: Number(rk.rank) || 0, c: rk.title || '' } : null, price: Number(prices[it.asin]) || 0, attributes: attrs,
+      imgN: (it.images || []).length ? Object.keys(vs).length : null,
+      dims: { weight: dm.weight || null, length: dm.length || null, width: dm.width || null, height: dm.height || null } };
   });
   return { ok: true, items: items, notFound: asins.filter(a => !seen[a]) };
 }

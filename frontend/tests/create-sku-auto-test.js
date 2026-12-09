@@ -80,7 +80,7 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
   chk = C.ffCheck();
   ok('…Check rows: red "Rustic Brown: add the colour code (e.g. Rustic Brown = 305)"', chk.errs.filter(e => /^Rustic Brown: add the colour code \(e\.g\. Rustic Brown = 305\)/.test(e.msg)).length === 5, chk.errs.filter(e => e.col === 'SKU').map(e => e.msg)[0]);
   h = html();
-  ok('…red in the rows table and in the SKUs list', /class="ff-bad" title="Rustic Brown: add the colour code \(e\.g\. Rustic Brown = 305\)"/.test(h) && /<span class="err">Rustic Brown: add the colour code \(e\.g\. Rustic Brown = 305\)<\/span>/.test(h));
+  ok('…red in the rows table and in the SKUs list', /class="ff-skuc ff-bad" title="Rustic Brown: add the colour code \(e\.g\. Rustic Brown = 305\)"/.test(h) && /<span class="err">Rustic Brown: add the colour code \(e\.g\. Rustic Brown = 305\)<\/span>/.test(h));
   C.getCL().step = 2;
   h = html();
   ok('…and in Step 2 under Colours: "add the colour code (e.g. Rustic Brown = 305)"', /data-cw-codemiss[^>]*>add the colour code \(e\.g\. Rustic Brown = 305\)/.test(h), (h.match(/data-cw-codemiss[^>]*>[^<]*/) || [])[0]);

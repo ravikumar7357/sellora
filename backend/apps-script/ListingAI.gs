@@ -123,6 +123,9 @@ AI_TASKS.bundle_ideas = { fast: true, effort: 'low', page: true, schema: aiObj_(
 // (3 Dec 2026) THE WRITING: options for Sellora to judge — 3 Item Highlights, 2 options per bullet, 2 descriptions, 1 keyword set
 AI_TASKS.new_listing = { fast: false, effort: 'medium', page: true, style: true, schema: aiObj_({ titles: { type: 'array', items: AI_STR }, bullets: { type: 'array', items: { type: 'array', items: AI_STR } },
   highlights: { type: 'array', items: AI_STR }, descriptions: { type: 'array', items: AI_STR }, kw: AI_STR, why: AI_STR }) };
+// Create Listing — THE MIX (9 Dec 2026): the page's sentences that came out too close to a competitor's, rewritten in new words (one small
+// question, the fast model) — { items: [{ id, text }] } with the ids sent; the page checks each again and uses its own rules' if still close
+AI_TASKS.mix_rewrite = { fast: true, effort: 'low', page: true, schema: aiObj_({ items: { type: 'array', items: aiObj_({ id: AI_STR, text: AI_STR }) }, why: AI_STR }) };
 // Create Listing "Follow the family" (2 Dec 2026): a new child in its family's format — the model sibling's text with only this child's facts
 AI_TASKS.follow_family = { fast: false, effort: 'medium', page: true, schema: aiObj_({ title: AI_STR, bullets: { type: 'array', items: { type: 'array', items: AI_STR } }, descriptions: { type: 'array', items: AI_STR }, kw: AI_STR,
   highlights: { type: 'array', items: AI_STR }, why: AI_STR }) };
@@ -250,6 +253,21 @@ var AI_SYSTEM = [
 '   drape, place setting, seats or plates for a tote bag; zipper or insert for a tablecloth; handle or strap for a pillow cover). Our',
 '   general sentences (craft, material, gift, style) name the product itself ("this tote bag"), never "the table" unless it is a table',
 '   linen. Type-specific facts (handle drop, closure, insert included) only when FACTS gives them. Sellora rejects a text with one.',
+'   THE MIX (FACTS.mix, 9 Dec 2026): FACTS.mix.points are the selling points the competitors make and how many of them make each',
+'   (n of FACTS.mix.of). Build our bullets, highlights and description from the best of ALL of them — the most shared first, then the',
+'   strongest single ones — told in our own words, with FACTS.ours\' facts only. FACTS.competitors also give highlights and the start',
+'   of their description (their brand names already taken out). NEVER repeat a sentence of theirs, never 6 or more of their words in',
+'   a row, never most of a sentence of theirs in another order; never a name in FACTS.mix.never.',
+'   WHAT IS TRUE (9 Dec 2026, 2nd): FACTS.ours.features are the points the person ticked as TRUE of our product — the ONLY',
+'   features to claim (with the typed facts); FACTS.mix.points are then those same points. FACTS.mix.notOurs are points the',
+'   competitors make that are NOT true of ours — never claim them, not even in other words.',
+'',
+'MIX REWRITE (task mix_rewrite, 9 Dec 2026): FACTS.items are sentences Sellora wrote that came out too close to a competitor\'s (text',
+'   = ours, theirs = the competitor\'s, field = bullet / hl / desc). Rewrite each in NEW words: the same meaning and facts, about the',
+'   same length, our warm and clear tone, FACTS.ours\' facts only — never 4 of their words in a row, never a name in FACTS.avoid,',
+'   never a new claim. items = one entry per id given, with the same id; text = the new sentence only (no heading, no quotes).',
+'   An item with drop: those claims are NOT true of ours — rewrite the sentence WITHOUT them, saying a true point from',
+'   FACTS.ours.features instead when it fits; theirs is empty then.',
 '',
 'THE WRITING (tasks new_listing and follow_family, 3 Dec 2026) — Item Highlights, bullet points, description and search keywords',
 '   written like a top Amazon copywriter talking to a real buyer: warm, vivid, sensory ("soft, breathable cotton that drapes',
@@ -341,7 +359,8 @@ function aiAsk_(p) {
     if (task === 'style_notes' || task === 'style_guide') def = null;          // the learning's own steps: never from the page
     if (!def && task !== 'status' && task !== 'style_get' && task !== 'learn_style') return { ok: false, reason: 'Unknown AI task "' + task.slice(0, 30) + '"' };
     // the one cheap status call (no Claude call): is the key set, and this month's spend
-    if (task === 'status') { var st = aiMonth_(); return { ok: true, ready: !!prop_('CLAUDE_API_KEY'), monthUsd: aiRound_(st.usd), limitUsd: st.limit, tasks: Object.keys(AI_TASKS) }; }
+    // (9 Dec 2026) + the models' prices, for the page's "about $0.06" before a mix
+    if (task === 'status') { var st = aiMonth_(); return { ok: true, ready: !!prop_('CLAUDE_API_KEY'), monthUsd: aiRound_(st.usd), limitUsd: st.limit, tasks: Object.keys(AI_TASKS), price: aiPriceNow_() }; }
     if (task === 'style_get') return aiStyleGet_();
     if (task === 'learn_style') return aiLearnStart_(String(p.by || '').slice(0, 80));
     var brand = String(p.brand || '').toUpperCase() === 'CPC' ? 'CPC' : 'SP';
@@ -682,18 +701,33 @@ function aiPageFacts_(task, brand, p) {
     var o = d.ours || {};
     var our = { brand: label, productType: aiCut_(o.productType, 60), product: aiCut_(o.product, 60), colour: aiCut_(o.colour, 60), size: aiCut_(o.size, 40),
       shape: aiCut_(o.shape, 30), material: aiCut_(o.material, 60), design: aiCut_(o.design, 60), pack: aiCut_(o.pack, 40), print: aiCut_(o.print, 40),
-      textile: o.textile !== false };          // the page says whether the product type is one of our textiles (a page from before: a textile)
+      textile: o.textile !== false,          // the page says whether the product type is one of our textiles (a page from before: a textile)
+      features: (o.features || []).slice(0, 20).map(function (x) { return aiCut_(x, 60); }).filter(Boolean) };   // (9 Dec 2026, 2nd) the points ticked as TRUE of ours
     if (our.textile && (!our.productType || !our.colour || !our.size)) return { ok: false, reason: 'Type the product type, colour and size first' };
     if (!our.textile && (!our.productType || !our.product)) return { ok: false, reason: 'Type the product type and the product name first' };
     var comps = (d.competitors || []).slice(0, 5).map(function (c) {
-      return { title: aiCut_(c.t, 160), bullets: (c.b || []).slice(0, 5).map(function (x) { return aiCut_(x, 170); }), attributes: aiCut_(c.a, 240) };
+      // (9 Dec 2026) + their Item Highlights and the start of their description (the page took their brand names out)
+      return { title: aiCut_(c.t, 160), highlights: aiCut_(c.h, 150), bullets: (c.b || []).slice(0, 5).map(function (x) { return aiCut_(x, 170); }), description: aiCut_(c.d, 300), attributes: aiCut_(c.a, 240) };
     });
+    var mix = d.mix ? { of: aiNum_(d.mix.of), points: (d.mix.points || []).slice(0, 12).map(function (x) { return { p: aiCut_(x && x.p, 60), n: aiNum_(x && x.n) }; }).filter(function (x) { return x.p; }),
+      never: (d.mix.never || []).slice(0, 20).map(function (w) { return aiCut_(w, 60); }).filter(Boolean),
+      notOurs: (d.mix.notOurs || []).slice(0, 20).map(function (w) { return aiCut_(w, 60); }).filter(Boolean) } : null;   // (9 Dec 2026, 2nd) not true of ours
     return { ok: true, pt: our.productType, facts: { ours: our, titleOrder: aiCut_(d.order, 200), max: Math.min(200, Math.max(60, Number(d.max) || 75)),
       hlMax: Math.min(500, Math.max(40, Number(d.hlMax) || 125)), kwMax: Math.min(500, Math.max(50, Number(d.kwMax) || 249)),
       words: (d.words || []).slice(0, 20).map(function (w) { return aiCut_(w, 40); }), avoid: (d.avoid || []).slice(0, 30).map(function (w) { return aiCut_(w, 40); }),
       common: (d.common || []).slice(0, 30).map(function (w) { return aiCut_(w, 30); }), win: (d.win || []).slice(0, 25).map(function (w) { return aiCut_(w, 40); }), competitors: comps,
       facts: aiwFacts_(d.facts), ppc: aiwWords_(d.ppc), scout: aiwWords_(d.scout), themes: aiwWords_(d.themes),
-      heads: (d.heads || []).slice(0, 10).map(function (h) { return aiCut_(h, 40); }) } };
+      heads: (d.heads || []).slice(0, 10).map(function (h) { return aiCut_(h, 40); }), mix: mix } };
+  }
+  if (task === 'mix_rewrite') {
+    var mi = (d.items || []).slice(0, 12).map(function (x) { return { id: aiCut_(x && x.id, 10), text: aiCut_(x && x.text, 400), theirs: aiCut_(x && x.theirs, 300), field: aiCut_(x && x.field, 10),
+      drop: ((x && x.drop) || []).slice(0, 6).map(function (w) { return aiCut_(w, 40); }).filter(Boolean) }; })   // (9 Dec 2026, 2nd) claims not true of ours
+      .filter(function (x) { return x.id && x.text; });
+    if (!mi.length) return { ok: false, reason: 'No sentence to rewrite' };
+    var mo = d.ours || {};
+    return { ok: true, pt: '', facts: { brand: label, items: mi, ours: { product: aiCut_(mo.product, 60), colour: aiCut_(mo.colour, 60), size: aiCut_(mo.size, 40), material: aiCut_(mo.material, 60),
+      features: (mo.features || []).slice(0, 20).map(function (x) { return aiCut_(x, 60); }).filter(Boolean) },
+      avoid: (d.avoid || []).slice(0, 30).map(function (w) { return aiCut_(w, 60); }).filter(Boolean) } };
   }
   if (task === 'follow_family') {
     var fm = d.model || {}, fo = d.ours || {}, fw = d.was || {};
@@ -745,6 +779,13 @@ function aiShapePage_(task, j, facts) {
     // (3 Dec 2026) options: Sellora judges each and uses its own rules' text for any that fails
     return { ok: true, result: { titles: titles, bullets: bl, highlights: aiwList_(j.highlights, 600).slice(0, 3), descriptions: aiwTexts_(j.descriptions || j.description).slice(0, 2),
       kw: line(j.kw, 600).replace(/[,;]+/g, ' ').replace(/\s+/g, ' ') } };
+  }
+  if (task === 'mix_rewrite') {
+    var ids = {};
+    (f.items || []).forEach(function (x) { ids[x.id] = 1; });
+    var mx = (j.items || []).filter(function (x) { return x && ids[String(x.id)]; }).slice(0, 12).map(function (x) { return { id: String(x.id), text: line(x.text, 450) }; })
+      .filter(function (x) { return x.text; });
+    return mx.length ? { ok: true, result: { items: mx } } : { ok: false, reason: 'The AI rewrote no sentence' };
   }
   if (task === 'follow_family') {
     var hs = f.heads || [];
@@ -1041,6 +1082,29 @@ function aiTestWords_(brand, sku) {
   return out;
 }
 
+/** (9 Dec 2026) The models' prices now (US $ per million tokens: [input, output, cache read]) — the status reply's, for the page's cost line. */
+function aiPriceNow_() {
+  var main = prop_('AI_MODEL') || 'claude-sonnet-5-5', fast = prop_('AI_MODEL_FAST') || 'claude-haiku-5-5';
+  var at = function (m) { return AI_PRICE[m] || AI_PRICE[String(m).replace(/-\d{8}$/, '')] || AI_PRICE_UNKNOWN; };
+  return { main: at(main), fast: at(fast), models: { main: main, fast: fast } };
+}
+/** (9 Dec 2026) After pasting: the status reply has the prices and mix_rewrite; one small mix_rewrite question (about $0.002). */
+function aiMixTest() {
+  var st = aiAsk_({ task: 'status' });
+  Logger.log('status: tasks include mix_rewrite = ' + (st.tasks || []).indexOf('mix_rewrite') + ' (−1 = NOT pasted) · price = ' + JSON.stringify(st.price));
+  var d = { items: [{ id: '0', text: 'Made from soft and breathable cotton that feels gentle to the touch every day.', theirs: 'Made from soft and breathable cotton that feels gentle to the touch.', field: 'bullet' }],
+    ours: { product: 'Tablecloth', colour: 'Indigo', size: '60x90', material: '100% Cotton' }, avoid: ['Bedsure'] };
+  var r = aiAsk_({ task: 'mix_rewrite', brand: 'SP', d: JSON.stringify(d) });
+  Logger.log(JSON.stringify(r, null, 2));
+}
+/** (9 Dec 2026, 2nd) After pasting: a mix_rewrite with claims to drop (about $0.002) — the new sentence must not say them. */
+function aiTruthTest() {
+  var d = { items: [{ id: '0', text: 'The padded collar and lace-up closure hug the ankle on long walks.', theirs: '', field: 'bullet', drop: ['padded', 'lace-up closure'] }],
+    ours: { product: 'Running Shoes', colour: 'Black', size: '8', material: 'Mesh', features: ['non-slip sole', 'cushioned insole', 'arch support'] }, avoid: [] };
+  var r = aiAsk_({ task: 'mix_rewrite', brand: 'SP', d: JSON.stringify(d) });
+  var t = r && r.ok && r.result && r.result.items && r.result.items[0] ? r.result.items[0].text : '';
+  Logger.log((t && !/padded|lace/i.test(t) ? 'OK — the claims are gone: ' : 'CHECK — ') + JSON.stringify(r, null, 2));
+}
 /** Whether AI is set up, the models, and this month's spend against the limit. */
 function aiStatus() {
   var m = aiMonth_();

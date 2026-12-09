@@ -110,7 +110,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `lfix:history` | GET | lfixHistory_ | ListingFix.gs | listing/debug-90244.js | listing | Vansh | SHADOW |  |
 | `lfix:content` | GET | lfixContent_ | ListingFix.gs | listing/fix-all.js, listing/listing-content.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js | listing | Vansh | SHADOW |  |
 | `lfix:cat` | GET | limgSp_ (inline in Code.gs) | Code.gs → ListingImages.gs | listing/create-new.js, listing/family-check.js, listing/listing-match.js | listing | Vansh | SHADOW |  |
-| `lfix:comp` | GET | lcreateComp_ | ListingCreate.gs | listing/create-new.js | listing | Vansh | SHADOW |  |
+| `lfix:comp` | GET | lcreateComp_ | ListingCreate.gs | listing/create-new.js | listing | Vansh | SHADOW | parity differs until the live Apps Script has the 9 Dec paste (Parts 1 and 2) |
 | `lfeed:status` | GET | lfeedStatus_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | SHADOW |  |
 | `lfeed:log` | GET | lfeedLogRead_ | ListingFeed.gs | listing/listing-feed.js | listing | Vansh | SHADOW |  |
 | `limg:history` | GET | limgHistory_ | ListingImages.gs | listing/image-manager.js | listing | Vansh | SHADOW |  |
@@ -118,7 +118,7 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `listing:audit` | GET | listingAudit_ | ListingOptimiser.gs | — | listing | Vansh | retire | nothing calls it (searched the whole repo) — **not ported** in batch 7c (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
 | `listing:keywords` | GET | listingKeywords_ | ListingOptimiser.gs | — | listing | Vansh | retire | nothing calls it (searched the whole repo) — **not ported** in batch 7c (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
 | `listing:review` | GET | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | listing | Vansh | SHADOW | GET form; the optimiser sends the POST form |
-| `ai:ask` | GET | aiAsk_ | ListingAI.gs | listing/listing-ai.js | listing | Vansh | SHADOW | learn_style is TEMPORARY (answers "still runs on the old backend", replaced in batch 12); parity only with PARITY_AI=1 (it costs money) |
+| `ai:ask` | GET | aiAsk_ | ListingAI.gs | listing/listing-ai.js | listing | Vansh | SHADOW | learn_style is TEMPORARY (answers "still runs on the old backend", replaced in batch 12); parity only with PARITY_AI=1 (it costs money); parity differs until the live Apps Script has the 9 Dec paste (Parts 1 and 2) |
 | `listing:sqpAsk` | GET | baCreate_ | BrandAnalytics.gs | listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
 | `listing:periods` | GET | baPeriods_ | BrandAnalytics.gs | listing/bought-together.js, listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
 | `listing:sqpGet` | GET | sqpAllCollect_ | ListingOptimiser.gs | listing/listing-optimiser.js | listing | Vansh | SHADOW |  |
@@ -477,7 +477,7 @@ localStorage unless the Kind column says otherwise.
 | apmTick | A+ modules daily read | Pricing-API/AplusModules.gs:33 (apmInstall) | every 15 min | Vansh | AS | |
 | kwsTick | Bestseller keyword scout | Pricing-API/KeywordScout.gs:305 (kwsInstall) | hourly; runs every 7 days | Vansh | AS | |
 | kwsKick | One-off "Run now" scout | Pricing-API/KeywordScout.gs:230 (kwsAsk_) | after 1 s, once | Vansh | AS | |
-| aiLearnStyleTick | AI style learning chain | Pricing-API/ListingAI.gs:817 (aiStyleTrigger_) | after 60 s, chained | Vansh | AS | |
+| aiLearnStyleTick | AI style learning chain | Pricing-API/ListingAI.gs:875 (aiStyleTrigger_) | after 60 s, chained | Vansh | AS | |
 | fixStatusDaily | "Still not fixed" daily mail | Pricing-API/FixStatus.gs:96 (fixStatusInstall) | daily at FIX_STATUS.hour | Vansh | AS | header: NOT DEPLOYED |
 | returnsTick | FBA returns into cache "returns" | Pricing-API/Returns.gs:87 (returnsInstall) | every 15 min, works after hour 6 | Vansh | AS | header: NOT DEPLOYED YET |
 | liveSnapshotJob | Live snapshot sheet, months, MSI, publish | Pricing-API/SalesLive.gs:424 (liveSnapshotSetup) | every 15 min | Vansh | AS | |
@@ -552,7 +552,7 @@ Spreadsheets are named by their Script Property (no IDs): **CACHE_SHEET_ID** = m
 | lmCatalog_{b}_{P}_{i} | Catalog (what shoppers see), hashed parts | LM_CACHE_ID | ListingMatch.gs:767, :978 | listing/listing-match.js:192 | Vansh | AS | |
 | lmAplus_{b} | A+ documents, status, ASINs | LM_CACHE_ID | ListingMatch.gs:1420 | listing/listing-match.js:351 | Vansh | AS | |
 | lmAplus_Mods_{b} | A+ document modules | LM_CACHE_ID | AplusModules.gs:97 | listing/listing-match.js:384 | Vansh | AS | |
-| lmAiStyle, lmAiStyleWork | Learned AI style guide plus work | LM_CACHE_ID | ListingAI.gs:831-897 | none (not routed by ?cache=) | Vansh | AS | backend-only |
+| lmAiStyle, lmAiStyleWork | Learned AI style guide plus work | LM_CACHE_ID | ListingAI.gs:892-958 | none (not routed by ?cache=) | Vansh | AS | backend-only |
 | lmScr_{b}_{kind}_{n}, lmApScr_{b} | ListingMatch scratch | LM_CACHE_ID | ListingMatch.gs:474-662, 1327,1387 | none | Vansh | AS | |
 
 Other spreadsheets the backend writes (not served by ?cache=): **LIVE_SHEET_ID** "Sellora Live vs Last Year (live.html data)". Its first sheet holds the snapshot and the `months` tab holds the month report (SalesLive.gs:395-420, :593). It is published as CSV for public/live.html, channels.html and Sellora-Backend's one-time backfill. Owner Vansh. **V2N_SCRATCH_ID** "v2 scratch" (V2Nightly.gs) belongs to Vishesh (here: rows in `sellora.job_scratch`, job `v2`, batch 13b; not copied). **MCF_BOOK_ID** (McfTrack.gs) is ERP. The Orders and main workbooks (ORDERS_DATA_IDS, RIDHI_/CPC_SHEET_ID in Code.gs) are now answered by FriBooks.gs from fabricrush-inventory.

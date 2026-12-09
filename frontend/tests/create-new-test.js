@@ -46,7 +46,7 @@ AIR.answer.new_listing = () => ({ titles: [T1, T2, T3], bullets: B7,
   kw: 'ridhi natural sage hand block print tablecloth rectangle table cover 120x80 cotton dining kitchen etopia christmas fern floral washable' });
 const aiFetch = async url => {
   const q = Object.fromEntries(new URL(String(url)).searchParams.entries());
-  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80, tasks: AIR.tasks !== undefined ? AIR.tasks : ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check', 'fix_first', 'title_template', 'bsr_why', 'category_suggest', 'change_result', 'bundle_ideas', 'new_listing', 'follow_family'] }) };   // (2 Dec 2026) the backend lists its tasks
+  if (q.task === 'status') return { text: async () => JSON.stringify({ ok: true, ready: AIR.status === 'ready', monthUsd: 1, limitUsd: 80, tasks: AIR.tasks !== undefined ? AIR.tasks : ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check', 'fix_first', 'title_template', 'bsr_why', 'category_suggest', 'change_result', 'bundle_ideas', 'new_listing', 'follow_family', 'mix_rewrite'] }) };   // (2 Dec 2026) the backend lists its tasks (9 Dec 2026: + mix_rewrite, the backend after the paste)
   AIR.calls.push(q);
   if (AIR.slow) await new Promise(r => setTimeout(r, AIR.slow));   // an AI that does not answer in time
   if (AIR.status !== 'ready') return { text: async () => JSON.stringify({ ok: false, reason: 'AI not set up yet' }) };
@@ -129,7 +129,8 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     await C.cnFetch();
     const s = C.cnS();
     ok('fetch: ?lfix=comp asked once, with the 4 ASINs, a GET read — nothing sent', C.asked.filter(q => q.lfix === 'comp').length === 1 && C.asked.find(q => q.lfix === 'comp').asins === 'B0COMPAAA1,B0COMPBBB2,B0COMPCCC3,B0NOTHERE9' && sends(C) === 0);
-    ok('…3 read, B0NOTHERE9 said "not on Amazon"', s.comps.length === 3 && s.notFound.join() === 'B0NOTHERE9' && /not on Amazon: B0NOTHERE9/.test(C.getCL().msg), C.getCL().msg);
+    // (9 Dec 2026) our account reads amazon.com: "Read 3 of 4 from amazon.com — B0NOTHERE9 not found on amazon.com"
+    ok('…3 read, B0NOTHERE9 said "not found on amazon.com"', s.comps.length === 3 && s.notFound.join() === 'B0NOTHERE9' && /Read 3 of 4 from amazon\.com — B0NOTHERE9 not found on amazon\.com/.test(C.getCL().msg), C.getCL().msg);
     const a = s.comps[0];
     ok('…A: title, brand, product type, category path, BSR, price, bullets', a.title.startsWith('Maison Rectangle') && a.brand === 'Maison' && a.pt === 'TABLECLOTH' && /Table Linens › Tablecloths/.test(a.path) && a.rank.r === 1520 && a.price === 32.99 && a.bullets.length === 2);
     ok('…key attributes: material, size, shape, colour, care, weight, dimensions (pictures never)', a.attrs.material === 'Cotton' && a.attrs.size === '60 x 120 Inch' && a.attrs.shape === 'Rectangle' && a.attrs.colour === 'Blue' && a.attrs.care === 'Machine Wash'
@@ -172,7 +173,9 @@ const sends = C => C.posts.length + C.asked.filter(q => q.lcreate || q.lfix === 
     const d = q ? JSON.parse(q.d) : {};
     ok('ONE AI question, page task new_listing, no SKU', AIR.calls.length === 1 && q && !q.sku && !q.asin);
     ok('…told our facts (the size as typed, the shape), our order, the limits, the protected words', d.ours.size === '80x120 Inch' && d.ours.shape === 'Rectangle' && d.ours.colour === 'Natural Sage' && d.order === fx.F.order && d.max === 75 && d.kwMax === 249 && d.words.includes('Ridhi'), JSON.stringify(d.ours));
-    ok('…the competitors (trimmed) as inspiration, the common words, ≤ 8,000 characters', d.competitors.length === 3 && d.competitors[0].t.startsWith('Maison') && d.common.includes('tablecloth') && q.d.length <= 8000, q.d.length);
+    // (9 Dec 2026) THE MIX: their brand names taken out before they are sent ("Maison Rectangle Tablecloth …" → "Rectangle Tablecloth …")
+    ok('…the competitors (trimmed, their brand names taken out) as inspiration, the common words, the mix points, ≤ 8,000 characters', d.competitors.length === 3 && d.competitors[0].t.startsWith('Rectangle Tablecloth') && !/Maison|Etopia/.test(JSON.stringify(d.competitors))
+      && d.common.includes('tablecloth') && d.mix && d.mix.of === 3 && d.mix.never.includes('Maison') && q.d.length <= 8000, [q.d.length, d.competitors[0].t, JSON.stringify(d.mix && d.mix.never)]);
     ok('…the bullet maximum read from Amazon\'s schema (?lfix=schema bullet_point, read-only)', C.asked.some(x => x.lfix === 'schema' && x.attrs === 'bullet_point') && s.bmax === 5);
     const g = s.gen;
     ok('3 titles, 7 bullets, Item Highlights, a description, search terms', g.titles.length === 3 && g.bullets.length === 7 && g.hl.text && g.desc.text && g.kw.text);

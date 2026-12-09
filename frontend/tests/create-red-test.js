@@ -139,7 +139,8 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
     const hh = (C.clDraw(), C.el('clPane').innerHTML);
     const n = (hh.match(/>Item Length Unit</g) || []).length + (hh.match(/>[^<>]*Item Length Unit[^<>]*<\/span>/g) || []).length;
     ok('the template has two "Item Length Unit" columns; the page shows the name ONCE', lu.length === 2 && (strip(hh).match(/Item Length Unit/g) || []).length === 1, [lu.length, (strip(hh).match(/Item Length Unit/g) || []).length, n]);
-    const ctlName = (hh.match(/data-ff-fill="([^"]+)" data-ff-fills="([^"]+)"/) || []);
+    // (9 Dec 2026) a column with Amazon's list is a searchable dropdown (data-ff-combo) — still one control for both columns
+    const ctlName = (hh.match(/data-ff-(?:fill|combo)="([^"]+)" data-ff-fills="([^"]+)"/) || []);
     ok('…its control carries both columns', !!ctlName[2] && lu.every(c => ctlName[2].split('|').includes(c.name)), ctlName[2]);
     C.ffInput({ dataset: { ffFill: lu[0].name, ffFills: lu.map(c => c.name).join('|') }, value: 'Centimeters', tagName: 'SELECT' });
     ok('…changed once → both columns on every child', kids.every(r => cellOf(r, /^item_length_width.*length\.unit$/) === 'Centimeters' && cellOf(r, /^item_length\[.*#1\.unit$/) === 'Centimeters'),
@@ -159,7 +160,7 @@ const click = (C, d) => C.cwClick({ dataset: d, disabled: false });
   h = (C.clDraw(), C.el('clPane').innerHTML);
   ok('the row\'s own box is in its open panel ("this row only")', /class="ff-own"/.test(C.ffNeedPanelHtml(now(kids[0].key), C.ffRows())));
   ok('one row changed (click the row) → that row only', cellOf(now(kids[0].key), /^style/) === 'Bohemian' && cellOf(now(kids[1].key), /^style/) === 'Farmhouse', [cellOf(now(kids[0].key), /^style/), cellOf(now(kids[1].key), /^style/)]);
-  ok('… and the folded list shows each row\'s value ("keep each row\'s own"), never "mixed"', st && st.vals.size > 1 && new RegExp(`data-ff-per[^>]*>[^<]*Bohemian[^<]*</small><select data-ff-fill="${name(/^style/).replace(/[[\]().*+?^$|\\]/g, '\\$&')}"><option value="">— keep each row's own —`).test(h) && !/mixed/.test((h.match(/id="ffFillAll"[\s\S]*?<\/details>/) || [''])[0]), st && [...st.vals]);
+  ok('… and the folded list shows each row\'s value ("keep each row\'s own"), never "mixed"', st && st.vals.size > 1 && new RegExp(`data-ff-per[^>]*>[^<]*Bohemian[^<]*</small><span class="ff-combo" data-ff-comboc><input data-ff-combo="${name(/^style/).replace(/[[\]().*+?^$|\\]/g, '\\$&')}" value="[^"]*" placeholder="keep each row's own — type to search"`).test(h) && !/mixed/.test((h.match(/id="ffFillAll"[\s\S]*?<\/details>/) || [''])[0]), st && [...st.vals]);
 
   console.log('== Check rows · the download ==');
   let chk = C.ffCheck();

@@ -108,21 +108,32 @@ async function aiServer(claude: (s: Sent) => Reply | undefined, o: { env?: Recor
 }
 const fixClock = () => mock.timers.enable({ apis: ['Date'], now: NOW });
 const TASKS = Object.keys(AI.AI_TASKS);
+/* (9 Dec 2026) the status answer's prices: the default models */
+const PRICE = { main: [2, 10, 0.10], fast: [0.10, 0.50, 0.01], models: { main: 'claude-sonnet-5-5', fast: 'claude-haiku-5-5' } };
 
 /* ================================ the answers ================================ */
 
-test('ai:ask status (no Claude call): ready = the key is set; this month\'s spend from ai_calls; the limit from AI_MONTH_LIMIT_USD (default 50)', async t => {
+test('ai:ask status (no Claude call): ready = the key is set; this month\'s spend from ai_calls; the limit from AI_MONTH_LIMIT_USD (default 50); the prices', async t => {
   fixClock(); t.after(() => mock.timers.reset());
   const s = await aiServer(() => undefined);
-  same(await s.get('task=status'), { ok: true, ready: true, monthUsd: 0, limitUsd: 50, tasks: TASKS });
+  same(await s.get('task=status'), { ok: true, ready: true, monthUsd: 0, limitUsd: 50, tasks: TASKS, price: PRICE });
+  assert.ok(TASKS.indexOf('mix_rewrite') === TASKS.indexOf('new_listing') + 1, 'mix_rewrite comes right after new_listing');
   await s.aiCalls!.add(row('2026-11-30T18:29:59.000Z', 9));     // November in India: not this month
   await s.aiCalls!.add(row('2026-12-01T08:00:00.000Z', 1.23456));
-  same(await s.get('task=status'), { ok: true, ready: true, monthUsd: 1.2346, limitUsd: 50, tasks: TASKS });
+  same(await s.get('task=status'), { ok: true, ready: true, monthUsd: 1.2346, limitUsd: 50, tasks: TASKS, price: PRICE });
   assert.equal(s.sent.length, 0);
   await s.app.close();
   const off = await aiServer(() => undefined, { env: { CLAUDE_API_KEY: '', AI_MONTH_LIMIT_USD: '5' } });
-  same(await off.get('task=status'), { ok: true, ready: false, monthUsd: 0, limitUsd: 5, tasks: TASKS });
+  same(await off.get('task=status'), { ok: true, ready: false, monthUsd: 0, limitUsd: 5, tasks: TASKS, price: PRICE });
   await off.app.close();
+});
+
+test('ai:ask status prices (9 Dec 2026): a dated model name is priced as its model; a model not in the table at the dearest price', async t => {
+  fixClock(); t.after(() => mock.timers.reset());
+  const s = await aiServer(() => undefined, { env: { AI_MODEL: 'claude-sonnet-5-5-20261101', AI_MODEL_FAST: 'claude-new-thing' } });
+  same((await s.get('task=status')).price, { main: [2, 10, 0.10], fast: AI.AI_PRICE_UNKNOWN, models: { main: 'claude-sonnet-5-5-20261101', fast: 'claude-new-thing' } });
+  assert.equal(s.sent.length, 0);
+  await s.app.close();
 });
 
 function row(at: string, usd: number): AiCallRow {
@@ -325,5 +336,95 @@ test('ai:ask with an approved house style: used only when the page names that gu
   assert.match((s.sent[0]!.body.messages as { content: string }[])[0]!.content, /"houseStyle":"House style for TABLECLOTH:\\nTitle: \{brand\} \{product\} \(\)\./);
   same((await s.get('task=title&brand=SP&sku=SKU-1&style=TABLECLOTH@1700000000000')).style, null);   // a guide learnt again must be approved again
   same((await s.get('task=error_explain&brand=SP&sku=SKU-1&style=TABLECLOTH@1733000000000')).style, null);   // not a style task
+  await s.app.close();
+});
+
+/* ================================ Create Listing — THE MIX (ridhi-apps 4328fc1d + adbedce8, 9 Dec 2026) ================================ */
+
+const facts = (s: Sent) => JSON.parse((s.body.messages as { content: string }[])[0]!.content.split('\nFACTS: ')[1]!);
+const dq = (o: unknown) => 'd=' + encodeURIComponent(JSON.stringify(o));
+/** What the OLD aiPageFacts_ (the read-only ListingAI.gs, run in a sandbox) sends for the same page facts. */
+function gsFacts(task: string, brand: string, d: unknown): unknown {
+  const ctx: Record<string, unknown> = {};
+  vm.createContext(ctx);
+  vm.runInContext(GS, ctx);
+  return JSON.parse(JSON.stringify((vm.runInContext('aiPageFacts_', ctx) as (t: string, b: string, p: object) => { facts: unknown })(task, brand, { d: JSON.stringify(d) }).facts));
+}
+
+test('ai:ask new_listing (Ridhi): competitors\' highlights + description start, THE MIX (points, never, notOurs) and the ticked features, each cut as before', async t => {
+  fixClock(); t.after(() => mock.timers.reset());
+  const s = await aiServer(r => claudeOk({ titles: ['Ridhi Running Shoes'], bullets: [['NON-SLIP SOLE: grips', 'NON-SLIP SOLE: holds']], highlights: ['Light'], descriptions: ['Shoes.'], kw: 'shoes, running;  sneakers', why: 'w' }, { model: String(r.body.model) }));
+  const feats = ['non-slip sole', '', 'x'.repeat(70)].concat(Array.from({ length: 20 }, (_, i) => 'point ' + i));
+  const d = {
+    ours: { productType: 'SHOES', product: 'Running Shoes', textile: false, features: feats },
+    competitors: [{ t: 'Their title', h: 'h'.repeat(200), b: ['their bullet'], d: 'd'.repeat(400), a: 'size: 8' }],
+    mix: { of: '3', points: [{ p: '', n: 3 }].concat(Array.from({ length: 13 }, (_, i) => ({ p: 'mix ' + i, n: 3 - (i % 3) }))), never: ['Bedsure', ''], notOurs: ['padded collar', '', 'lace-up closure'] },
+  };
+  const a = await s.get('task=new_listing&brand=SP&' + dq(d));
+  same([a.ok, a.task, a.model, a.result], [true, 'new_listing', 'claude-sonnet-5-5', { titles: ['Ridhi Running Shoes'], bullets: [['NON-SLIP SOLE: grips', 'NON-SLIP SOLE: holds']],
+    highlights: ['Light'], descriptions: ['Shoes.'], kw: 'shoes running sneakers' }]);
+  const f = facts(s.sent[0]!);
+  // the first 20 are cut to 60 and the blanks dropped (cut first, then dropped: 19 left), after textile
+  same(Object.keys(f.ours), ['brand', 'productType', 'product', 'colour', 'size', 'shape', 'material', 'design', 'pack', 'print', 'textile', 'features']);
+  same(f.ours.brand, 'Ridhi');
+  same(f.ours.features, ['non-slip sole', 'x'.repeat(60)].concat(Array.from({ length: 17 }, (_, i) => 'point ' + i)));
+  same(f.competitors, [{ title: 'Their title', highlights: 'h'.repeat(150), bullets: ['their bullet'], description: 'd'.repeat(300), attributes: 'size: 8' }]);
+  // points: the first 12 (the blank one among them), then the blank dropped → 11; never / notOurs: blanks dropped
+  same(f.mix, { of: 3, points: Array.from({ length: 11 }, (_, i) => ({ p: 'mix ' + i, n: 3 - (i % 3) })), never: ['Bedsure'], notOurs: ['padded collar', 'lace-up closure'] });
+  same(Object.keys(f).slice(-2), ['heads', 'mix']);
+  assert.equal(JSON.stringify(f), JSON.stringify(gsFacts('new_listing', 'SP', d)), 'the same facts as ListingAI.gs sends (key order too)');
+  await s.app.close();
+});
+
+test('ai:ask new_listing (CPC): a page with no mix and no features still sends "mix": null and "features": []; the old checks before any call', async t => {
+  fixClock(); t.after(() => mock.timers.reset());
+  const s = await aiServer(r => claudeOk({ titles: ['CPC Tablecloth'], bullets: [['A']], highlights: [], descriptions: [], kw: '', why: '' }, { model: String(r.body.model) }));
+  const a = await s.get('task=new_listing&brand=CPC&' + dq({ ours: { productType: 'TABLECLOTH', colour: 'Blue', size: '60x90' }, competitors: [{ t: 'T', b: [] }] }));
+  same([a.ok, a.result.titles], [true, ['CPC Tablecloth']]);
+  const f = facts(s.sent[0]!);
+  same([f.ours.brand, f.ours.textile, f.ours.features, f.mix], ['CPC', true, [], null]);
+  same(f.competitors, [{ title: 'T', highlights: '', bullets: [], description: '', attributes: '' }]);
+  same(await s.get('task=new_listing&brand=CPC&' + dq({ ours: { productType: 'TABLECLOTH', features: ['x'] } })), { ok: false, reason: 'Type the product type, colour and size first', monthUsd: a.monthUsd, limitUsd: 50 });
+  assert.equal(s.sent.length, 1);
+  await s.app.close();
+});
+
+test('ai:ask mix_rewrite (Ridhi): the fast model; items cut as before (drop: 6, each 40); only ids it was sent come back, each text cut to 450', async t => {
+  fixClock(); t.after(() => mock.timers.reset());
+  const s = await aiServer(r => claudeOk({ items: [{ id: '0', text: '  Fresh   words here. ' }, { id: '9', text: 'Invented id' }, { id: 2, text: 'y'.repeat(500) }, { id: '3', text: '' }], why: 'ok' }, { model: String(r.body.model) }));
+  const d = {
+    items: [
+      { id: 0, text: 'Our sentence close to theirs.', theirs: 'Their sentence.', field: 'bullet', drop: ['x'.repeat(50), 'a', 'b', '', 'c', 'd', 'e'] },
+      { id: '1', text: '' },                                   // no text: not sent
+      { id: '2', text: 'Second sentence.', field: 'desc' },
+      { id: '3', text: 'Third sentence.', field: 'hl' },
+    ],
+    ours: { product: 'Running Shoes', colour: 'Black', size: '8', material: 'Mesh', features: ['non-slip sole', ''], extra: 'never sent' },
+    avoid: ['Bedsure', ''],
+  };
+  const a = await s.get('task=mix_rewrite&brand=SP&' + dq(d));
+  same([a.ok, a.task, a.model, a.why, a.result], [true, 'mix_rewrite', 'claude-haiku-5-5', 'ok', { items: [{ id: '0', text: 'Fresh words here.' }, { id: '2', text: 'y'.repeat(450) }] }]);
+  same(facts(s.sent[0]!), { brand: 'Ridhi', items: [
+    { id: '0', text: 'Our sentence close to theirs.', theirs: 'Their sentence.', field: 'bullet', drop: ['x'.repeat(40), 'a', 'b', 'c', 'd'] },
+    { id: '2', text: 'Second sentence.', theirs: '', field: 'desc', drop: [] },
+    { id: '3', text: 'Third sentence.', theirs: '', field: 'hl', drop: [] },
+  ], ours: { product: 'Running Shoes', colour: 'Black', size: '8', material: 'Mesh', features: ['non-slip sole'] }, avoid: ['Bedsure'] });
+  assert.equal(JSON.stringify(facts(s.sent[0]!)), JSON.stringify(gsFacts('mix_rewrite', 'SP', d)), 'the same facts as ListingAI.gs sends (key order too)');
+  same(s.aiCalls!.rows.map(r => [r.route, r.model, r.who]), [['ask mix_rewrite', 'claude-haiku-5-5', 'page (SP )']]);
+  await s.app.close();
+});
+
+test('ai:ask mix_rewrite (CPC): empty or missing facts → "No sentence to rewrite" (no call); unreadable → refused; only invented ids → "The AI rewrote no sentence" (still paid)', async t => {
+  fixClock(); t.after(() => mock.timers.reset());
+  const s = await aiServer(() => claudeOk({ items: [{ id: 'nope', text: 'x' }], why: '' }, { model: 'claude-haiku-5-5' }));
+  same(await s.get('task=mix_rewrite&brand=CPC&' + dq({ items: [] })), { ok: false, reason: 'No sentence to rewrite', monthUsd: 0, limitUsd: 50 });
+  same(await s.get('task=mix_rewrite&brand=CPC'), { ok: false, reason: 'No sentence to rewrite', monthUsd: 0, limitUsd: 50 });
+  same(await s.get('task=mix_rewrite&brand=CPC&d=not-json'), { ok: false, reason: 'The page sent facts that could not be read', monthUsd: 0, limitUsd: 50 });
+  assert.equal(s.sent.length, 0);
+  const bad = await s.get('task=mix_rewrite&brand=CPC&' + dq({ items: [{ id: '0', text: 'Our sentence.' }] }));
+  same([bad.ok, bad.reason, bad.model], [false, 'The AI rewrote no sentence', 'claude-haiku-5-5']);
+  assert.ok(bad.costUsd > 0, 'what Claude used is paid');
+  same(facts(s.sent[0]!).brand, 'CPC');
+  same(s.aiCalls!.rows.map(r => [r.route, r.brand, r.ok]), [['ask mix_rewrite', 'CPC', true]]);
   await s.app.close();
 });

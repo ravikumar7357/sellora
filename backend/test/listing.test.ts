@@ -281,7 +281,7 @@ test('lfix:cat: Amazon\'s catalog items as they are; only upper-case 10-characte
 
 /* ================================ lfix:comp (ListingCreate.gs) ================================ */
 
-test('lfix:comp: competitors\' catalog facts + buy-box price, not-found ASINs listed; errors; a price failure = 0', async () => {
+test('lfix:comp: competitors\' catalog facts + buy-box price, not-found ASINs listed; errors; a price failure = 0; (9 Dec) picture count + measured dimensions', async () => {
   const comp = {
     asin: 'B0COMP0001',
     summaries: [{ itemName: 'Rival', brandName: 'Acme', browseClassification: { displayName: 'Throw Pillows' } }],
@@ -289,10 +289,13 @@ test('lfix:comp: competitors\' catalog facts + buy-box price, not-found ASINs li
     salesRanks: [{ classificationRanks: [{ rank: '42', title: 'Throw Pillows' }], displayGroupRanks: [{ rank: 1000, title: 'Home' }] }],
     classifications: [{ classifications: [{ displayName: 'Throw Pillows', parent: { displayName: 'Pillows', parent: { displayName: 'Home', parent: { displayName: '' } } } }] }],
     attributes: { item_name: [{ value: 'Rival' }], main_product_image_locator: [{}], other_product_image_locator_1: [{}], bullet_point: Array.from({ length: 12 }, (_, i) => ({ value: 'b' + i })) },
+    // (9 Dec 2026) pictures: each variant once, the FIRST marketplace's only (MAIN twice + PT01 = 2); dimensions: the item's, never the package's
+    images: [{ marketplaceId: MP, images: [{ variant: 'MAIN', height: 1000 }, { variant: 'MAIN', height: 500 }, { variant: 'PT01' }, {}] }, { marketplaceId: 'other', images: [{ variant: 'PT02' }, { variant: 'PT03' }] }],
+    dimensions: [{ marketplaceId: MP, item: { weight: { unit: 'pounds', value: 1.2 }, length: { unit: 'inches', value: 20 }, width: { unit: 'inches', value: 18 } }, package: { height: { unit: 'inches', value: 2 } } }],
   };
   const s = await server(r => {
-    if (r.path === `/catalog/2022-04-01/items?marketplaceIds=${MP}&identifiers=B0COMP0001,B0COMP0002&identifiersType=ASIN&pageSize=20&includedData=attributes,summaries,salesRanks,productTypes,classifications`)
-      return { json: { items: r.brand === 'SP' ? [comp] : [{ asin: 'B0COMP0001' }] } };
+    if (r.path === `/catalog/2022-04-01/items?marketplaceIds=${MP}&identifiers=B0COMP0001,B0COMP0002&identifiersType=ASIN&pageSize=20&includedData=attributes,summaries,salesRanks,productTypes,classifications,images,dimensions`)
+      return { json: { items: r.brand === 'SP' ? [comp] : [{ asin: 'B0COMP0001' }, { asin: 'B0COMP0002', images: [{ marketplaceId: MP, images: [] }], dimensions: [{ package: { weight: { unit: 'pounds', value: 3 } } }] }] } };
     if (r.path === '/batches/products/pricing/v0/itemOffers') {
       assert.deepEqual((r.body as { requests: { uri: string }[] }).requests.map(q => q.uri), ['/products/pricing/v0/items/B0COMP0001/offers', '/products/pricing/v0/items/B0COMP0002/offers']);
       if (r.brand === 'CPC') return { status: 500, text: 'down' };
@@ -306,13 +309,18 @@ test('lfix:comp: competitors\' catalog facts + buy-box price, not-found ASINs li
     ok: true,
     items: [{ asin: 'B0COMP0001', title: 'Rival', brand: 'Acme', pt: 'PILLOW', browse: 'Throw Pillows', path: 'Home › Pillows › Throw Pillows',
       rank: { r: 42, c: 'Throw Pillows' }, price: 24.99,
-      attributes: { item_name: [{ value: 'Rival' }], bullet_point: Array.from({ length: 10 }, (_, i) => ({ value: 'b' + i })) } }],
+      attributes: { item_name: [{ value: 'Rival' }], bullet_point: Array.from({ length: 10 }, (_, i) => ({ value: 'b' + i })) },
+      imgN: 2, dims: { weight: { unit: 'pounds', value: 1.2 }, length: { unit: 'inches', value: 20 }, width: { unit: 'inches', value: 18 }, height: null } }],
     notFound: ['B0COMP0002'],
   });
   assert.deepEqual(s.calls.filter(c => c.path.startsWith('/products/pricing')).map(c => c.path), [`/products/pricing/v0/items/B0COMP0002/offers?MarketplaceId=${MP}&ItemCondition=New`],
     'only the unpriced one is asked again');
   same(await s.get('lfix=comp&brand=CPC&asins=B0COMP0001,B0COMP0002'), {
-    ok: true, items: [{ asin: 'B0COMP0001', title: '', brand: '', pt: '', browse: '', path: '', rank: null, price: 0, attributes: {} }], notFound: ['B0COMP0002'],
+    // no images block → imgN null; an empty one → 0; no item dimensions (only the package's) → all null
+    ok: true, items: [
+      { asin: 'B0COMP0001', title: '', brand: '', pt: '', browse: '', path: '', rank: null, price: 0, attributes: {}, imgN: null, dims: { weight: null, length: null, width: null, height: null } },
+      { asin: 'B0COMP0002', title: '', brand: '', pt: '', browse: '', path: '', rank: null, price: 0, attributes: {}, imgN: 0, dims: { weight: null, length: null, width: null, height: null } },
+    ], notFound: [],
   });
   same(await s.get('lfix=comp&brand=SP&asins=B0COMPNONE'), { ok: true, items: [], notFound: ['B0COMPNONE'] });
   same(await s.get('lfix=comp&brand=SP&asins=nope'), { ok: false, error: 'Give 1 to 5 ASINs.' });

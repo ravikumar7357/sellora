@@ -77,7 +77,7 @@ function lcreateComp_(p) {
     .filter(function (s, i, a) { return /^[A-Z0-9]{10}$/.test(s) && a.indexOf(s) === i; }).slice(0, 5);
   if (!asins.length) return { ok: false, error: 'Give 1 to 5 ASINs.' };
   var r = limgSp_('/catalog/2022-04-01/items?marketplaceIds=' + marketplaceId_() + '&identifiers=' + asins.join(',')
-    + '&identifiersType=ASIN&pageSize=20&includedData=attributes,summaries,salesRanks,productTypes,classifications', 'get');
+    + '&identifiersType=ASIN&pageSize=20&includedData=attributes,summaries,salesRanks,productTypes,classifications,images,dimensions', 'get');
   if (r.code >= 300) return limgErr_(r, 'Reading the competitors');
   var prices = {};
   try { prices = pricesForAsins_(asins) || {}; } catch (e) { prices = {}; }
@@ -93,9 +93,26 @@ function lcreateComp_(p) {
     for (var n = cl; n && path.length < 8; n = n.parent) path.unshift(n.displayName || '');
     var attrs = {};
     Object.keys(it.attributes || {}).forEach(function (k) { if (!/image|locator/.test(k)) attrs[k] = (it.attributes[k] || []).slice(0, 10); });
+    // (9 Dec 2026) the number of pictures (each variant once: MAIN, PT01 …) and the catalogue's measured weight / dimensions
+    var vs = {};
+    (((it.images || [])[0] || {}).images || []).forEach(function (im) { if (im && im.variant) vs[im.variant] = 1; });
+    var dm = ((it.dimensions || [])[0] || {}).item || {};
     return { asin: it.asin, title: s.itemName || '', brand: s.brand || s.brandName || '', pt: pt,
       browse: (s.browseClassification && s.browseClassification.displayName) || (cl && cl.displayName) || '', path: path.filter(Boolean).join(' › '),
-      rank: rk ? { r: Number(rk.rank) || 0, c: rk.title || '' } : null, price: Number(prices[it.asin]) || 0, attributes: attrs };
+      rank: rk ? { r: Number(rk.rank) || 0, c: rk.title || '' } : null, price: Number(prices[it.asin]) || 0, attributes: attrs,
+      imgN: (it.images || []).length ? Object.keys(vs).length : null,
+      dims: { weight: dm.weight || null, length: dm.length || null, width: dm.width || null, height: dm.height || null } };
   });
   return { ok: true, items: items, notFound: asins.filter(function (a) { return !seen[a]; }) };
+}
+/** (9 Dec 2026) After pasting: one competitor read (READ-ONLY) — its number of pictures and measured weight / dimensions. Any competitor
+ *  ASIN: Script Property COMP_TEST_ASIN, else the example below. */
+function lcreateCompTest() {
+  var asin = prop_('COMP_TEST_ASIN') || 'B07YD4XCT3';
+  var r = lcreateComp_({ brand: 'SP', asins: asin });
+  if (!r.ok) { Logger.log('Not read: ' + JSON.stringify(r)); return; }
+  if (!r.items.length) { Logger.log(asin + ' is not found on amazon.com — set Script Property COMP_TEST_ASIN to a competitor ASIN and run again'); return; }
+  var it = r.items[0];
+  Logger.log(it.asin + ' · ' + it.title.slice(0, 80) + ' · pictures: ' + it.imgN + ' (null = the update is NOT pasted) · dims: ' + JSON.stringify(it.dims)
+    + ' · attributes: ' + Object.keys(it.attributes).length);
 }

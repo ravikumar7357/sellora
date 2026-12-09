@@ -130,7 +130,8 @@ const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
       && at(1, `supplier_declared_dg_hz_regulation${MP}#1.value`) === 'Not Applicable' && !at(1, `supplier_declared_dg_hz_regulation${MP}#2.value`) && at(1, `gpsr_safety_attestation${MP}#1.value`) === 'Yes' && at(1, `compliance_is_handmade${MP}#1.value`) === 'Yes'
       && at(1, `compliance_printing_method${MP}#1.value`) === 'Other Hand Printed' && at(1, `compliance_weave_type${MP}#1.value`) === 'Woven' && at(1, `fabric_type${MP}${LT}#1.value`) === '100% Cotton');
     ok('…the parent row gets only what Excel marks red on a parent (Country of Origin, Dangerous Goods, batteries required), never the weave or batteries included', at(0, `country_of_origin${MP}#1.value`) === 'India' && at(0, `supplier_declared_dg_hz_regulation${MP}#1.value`) === 'Not Applicable' && at(0, `batteries_required${MP}#1.value`) === 'No' && !at(0, `batteries_included${MP}#1.value`) && !at(0, `compliance_weave_type${MP}#1.value`));
-    ok('…shown at the top of step 3 in "Fill for all rows", each a list with its value chosen (changeable)', /id="ffFillAll"/.test(h) && new RegExp(`data-ff-fill="${coo.name.replace(/[[\]]/g, '\\$&')}"><option value="">—</option><option>United States`).test(h) && /<option selected>India<\/option>/.test(h) && /<option selected>Other Hand Printed<\/option>/.test(h));
+    // (9 Dec 2026) a searchable dropdown of the template's list (data-ff-combo), its value in the box
+    ok('…shown at the top of step 3 in "Fill for all rows", each a list with its value chosen (changeable)', /id="ffFillAll"/.test(h) && new RegExp(`data-ff-combo="${coo.name.replace(/[[\]]/g, '\\$&')}" value="India" placeholder="type to search, or choose"`).test(h) && /data-ff-combo="compliance_printing_method[^"]*" value="Other Hand Printed"/.test(h) && N.ffComboList(coo.name).includes('United States'));
     const kid = N.ffRows().find(r => r.size === '90 Round');
     const kn = N.ffNeedOf(kid, N.ffRows()), kw = N.ffNeedWords(kn);
     // counted as Excel shows them: every cell that would be red when empty (Required in Data Definitions / Conditionally Required otherwise)
@@ -179,7 +180,8 @@ const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
     const E = await setup({ tab: 'clone', store: T.store });
     E.getCL().step = 2;
     E.clClone('RTC211-6090');
-    await wait(30);
+    // (9 Dec 2026) the saved template is looked up after the copy (async): wait for its answer, not a fixed 30 ms (flaky under load)
+    for (let i = 0; i < 100 && !/^The saved TABLECLOTH template/.test(E.getCL().msg || ''); i++) await wait(20);
     ok('copied a RIDHI SKU while only CPC\'s TABLECLOTH template is saved: not used — "The saved TABLECLOTH template is CPC\'s — download TABLECLOTH from Ridhi\'s Seller Central and upload it in step 1."', E.getCL().pt === 'TABLECLOTH' && !E.cwStepState().s1 && /^The saved TABLECLOTH template is CPC's — download TABLECLOTH from Ridhi's Seller Central and upload it in step 1\.$/.test(E.getCL().msg), E.getCL().msg);
     E.getCL().step = 1;
     ok('…step 1 says it too (no template of Ridhi\'s yet)', /data-cw-miss>Download <b>TABLECLOTH<\/b> from <b>Ridhi<\/b>'s Seller Central/.test(draw(E)));

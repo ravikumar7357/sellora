@@ -84,15 +84,24 @@ if (base) {
   const outside = t => t.slice(0, t.indexOf('NEW LISTING FROM COMPETITORS')) + t.slice(t.indexOf('READ-ONLY ANSWERS'));
   ok('every other part of the prompt (titles fix, search terms &win= / &now=, every other task) is word for word as in 1aeb341e', outside(B.AI_SYSTEM) === outside(G.AI_SYSTEM));
   // (3 Dec 2026) THE WRITING changed the answer shapes of new_listing and follow_family only (tested above) — every other task as before
-  const others = T => JSON.stringify(Object.fromEntries(Object.entries(T).filter(([k]) => k !== 'follow_family' && k !== 'new_listing')));
-  ok('the task list and every other answer shape unchanged (follow_family added; new_listing / follow_family answer with options)', others(B.AI_TASKS) === others(G.AI_TASKS) && !!G.AI_TASKS.follow_family && Object.keys(B.AI_TASKS).every(k => k in G.AI_TASKS));
+  // (9 Dec 2026) THE MIX added mix_rewrite (create-mix-test.js) — set aside here like follow_family
+  const others = T => JSON.stringify(Object.fromEntries(Object.entries(T).filter(([k]) => k !== 'follow_family' && k !== 'new_listing' && k !== 'mix_rewrite')));
+  ok('the task list and every other answer shape unchanged (follow_family and mix_rewrite added; new_listing / follow_family answer with options)', others(B.AI_TASKS) === others(G.AI_TASKS) && !!G.AI_TASKS.follow_family && !!G.AI_TASKS.mix_rewrite && Object.keys(B.AI_TASKS).every(k => k in G.AI_TASKS));
   // the file outside the new_listing / follow_family prompt, their facts and answer branches, their schemas and THE WRITING's helpers: the same lines
   const strip = t => t.replace(/'NEW LISTING FROM COMPETITORS[\s\S]*?'READ-ONLY ANSWERS/, '').replace(/  if \(task === 'new_listing'\) \{\r?\n    var o = d\.ours[\s\S]*?\} \};\r?\n  \}/, '')
     .replace(/  if \(task === 'new_listing'\) \{\r?\n    var titles[\s\S]*?\r?\n  \}\r?\n/, '')
     .replace(/ \*   follow_family {2,}[^\n]*\n \* {30,}[^\n]*\n/, '').replace(/\/\/ Create Listing "Follow the family"[^\n]*\nAI_TASKS\.follow_family = [\s\S]*?\}\) \};\n/, '')
     .replace(/(\/\/ \(3 Dec 2026\) THE WRITING: options[^\n]*\n)?AI_TASKS\.new_listing = [\s\S]*?\}\) \};\n/, '')
     .replace(/\/\* \(3 Dec 2026\) THE WRITING's helpers[\s\S]*?(?=\/\* =+ PART 2)/, '')
-    .replace(/  if \(task === 'follow_family'\) \{\r?\n[\s\S]*?\r?\n  \}\r?\n/g, '').replace(', tasks: Object.keys(AI_TASKS) }', ' }');
+    .replace(/  if \(task === 'follow_family'\) \{\r?\n[\s\S]*?\r?\n  \}\r?\n/g, '')
+    // (9 Dec 2026) THE MIX: the mix_rewrite task, its facts and answer blocks, the prices in the status reply and their helpers
+    .replace(/\/\/ Create Listing — THE MIX \(9 Dec 2026\)[^\n]*\n[^\n]*\nAI_TASKS\.mix_rewrite = [^\n]*\n/, '')
+    .replace(/  if \(task === 'mix_rewrite'\) \{\n[\s\S]*?\n  \}\n/g, '')
+    .replace(/    \/\/ \(9 Dec 2026\) \+ the models' prices[^\n]*\n/, '').replace(', price: aiPriceNow_() }', ' }')
+    .replace(/\/\*\* \(9 Dec 2026\) The models' prices now[\s\S]*?\n\}\n\/\*\* \(9 Dec 2026\) After pasting[\s\S]*?\n\}\n/, '')
+    // (9 Dec 2026, 2nd) WHAT IS TRUE: its test function after aiMixTest (the prompt / facts lines sit in the blocks set aside above)
+    .replace(/\/\*\* \(9 Dec 2026, 2nd\) After pasting[\s\S]*?\n\}\n/, '')
+    .replace(', tasks: Object.keys(AI_TASKS) }', ' }');
   ok('the rest of the file is line for line the same (only new_listing / follow_family: their prompt, facts, answers and helpers changed)', strip(base) === strip(gsLF), (() => { const a = strip(base).split('\n'), b = strip(gsLF).split('\n'); const i = a.findIndex((x, k) => x !== b[k]); return i < 0 ? '' : `line ${i}: ${a[i]} ≠ ${b[i]}`; })());
   for (const t of ['fix_first', 'title_template', 'bsr_why', 'category_suggest']) {
     const d = { items: [{ sku: 'A', level: 'imp', problems: ['p'] }], pt: 'TABLECLOTH', weekA: {}, weekB: {}, options: [{ id: '123', path: 'x' }] };

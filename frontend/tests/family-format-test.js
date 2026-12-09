@@ -506,7 +506,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
     ok('the answer: a changed heading → that option dropped; all changed or one missing → refused ("The AI changed the family\'s headings"); the same headings → kept', JSON.stringify(ans(['Size: x', 'MATERIAL: x', 'INCLUDES: x', 'CARE: x', 'DESIGN: x']).result.bullets[0]) === '[]'
       && !ans(['Size: x', 'Material: x', 'Includes: x', 'Care: x', 'Design: x']).ok && /changed the family's headings/.test(ans(['Size: x', 'Material: x', 'Includes: x', 'Care: x', 'Design: x']).reason)
       && ans(FAM.map(x => x + ' text')).ok && !ans(FAM.slice(0, 4).map(x => x + ' text')).ok);
-    ok('the status answer lists the tasks (Sellora asks follow_family only when it is there)', /limitUsd: st\.limit, tasks: Object\.keys\(AI_TASKS\) \}/.test(gs));
+    ok('the status answer lists the tasks (Sellora asks follow_family only when it is there)', /limitUsd: st\.limit, tasks: Object\.keys\(AI_TASKS\)(, price: aiPriceNow_\(\))? \}/.test(gs));     // (9 Dec 2026) + the prices (the cost before Mix)
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

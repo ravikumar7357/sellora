@@ -1,6 +1,7 @@
 /* ✨ AI WRITING — ListingAI.gs ?ai=ask, translated line for line (batch 7c, 7 Dec 2026): aiAsk_ and everything it calls
  * (aiList_, aiListing_, aiSearchWords_, aiSentenceOf_, aiFacts_, aiClaude_, aiParse_, aiShape_, aiData_, aiExamples_,
- * aiPageFacts_, aiShapePage_, aiw*, aiStyleGet_, aiStyleFor_, aiGuideText_, aiStyleListings_, aiCost_, aiMonth_, aiHash_).
+ * aiPageFacts_, aiShapePage_, aiw*, aiStyleGet_, aiStyleFor_, aiGuideText_, aiStyleListings_, aiCost_, aiPriceNow_, aiMonth_, aiHash_).
+ * Caught up to ridhi-apps adbedce8 (9 Dec 2026): mix_rewrite, the mix / features facts, prices in status.
  * The prompt is ai-prompts.ts (AI_SYSTEM, copied character for character); the tasks, models, limits, prices, texts and the
  * answer's shape are the old ones — test/listing-7c-ai.test.ts checks them against the read-only ListingAI.gs.
  *
@@ -18,7 +19,7 @@
  *                                    aiLearnStart_ (key, a learning already running, an empty cache, the budget), then
  *                                    LEARN_LATER instead of starting the timer. Not in parity until then.
  * Not ported here: ai:plan (POST, Plan my moves), the house-style learning itself (aiLearnStyle / aiLearnStyleTick — batch 12),
- * aiTest / aiStatus (editor only). */
+ * aiTest / aiStatus / aiMixTest / aiTruthTest (editor only). */
 import { formatDate, computeDigest, base64EncodeWebSafe, DigestAlgorithm } from '../../core/gas/utilities.ts';
 import { urlFetch } from '../../core/gas/url-fetch.ts';
 import { startOfDayUtc } from '../../core/lib/time.ts';
@@ -72,6 +73,9 @@ AI_TASKS.change_result = { fast: true, effort: 'low', page: true, schema: aiObj_
 AI_TASKS.bundle_ideas = { fast: true, effort: 'low', page: true, schema: aiObj_({ pairs: { type: 'array', items: aiObj_({ a: AI_STR, b: AI_STR, why: AI_STR }) }, others: { type: 'array', items: aiObj_({ asin: AI_STR, why: AI_STR }) }, why: AI_STR }) };
 AI_TASKS.new_listing = { fast: false, effort: 'medium', page: true, style: true, schema: aiObj_({ titles: { type: 'array', items: AI_STR }, bullets: { type: 'array', items: { type: 'array', items: AI_STR } },
   highlights: { type: 'array', items: AI_STR }, descriptions: { type: 'array', items: AI_STR }, kw: AI_STR, why: AI_STR }) };
+// Create Listing — THE MIX (9 Dec 2026): the page's sentences that came out too close to a competitor's, rewritten in new words (one small
+// question, the fast model) — { items: [{ id, text }] } with the ids sent; the page checks each again and uses its own rules' if still close
+AI_TASKS.mix_rewrite = { fast: true, effort: 'low', page: true, schema: aiObj_({ items: { type: 'array', items: aiObj_({ id: AI_STR, text: AI_STR }) }, why: AI_STR }) };
 AI_TASKS.follow_family = { fast: false, effort: 'medium', page: true, schema: aiObj_({ title: AI_STR, bullets: { type: 'array', items: { type: 'array', items: AI_STR } }, descriptions: { type: 'array', items: AI_STR }, kw: AI_STR,
   highlights: { type: 'array', items: AI_STR }, why: AI_STR }) };
 // the writing tasks that follow an approved house style guide
@@ -91,7 +95,8 @@ export async function aiAsk_(d: ListingDeps, p: Query): Promise<J> {
     if (task === 'style_notes' || task === 'style_guide') def = null;          // the learning's own steps: never from the page
     if (!def && task !== 'status' && task !== 'style_get' && task !== 'learn_style') return { ok: false, reason: 'Unknown AI task "' + task.slice(0, 30) + '"' };
     // the one cheap status call (no Claude call): is the key set, and this month's spend
-    if (task === 'status') { const st = await aiMonth_(d); return { ok: true, ready: !!d.config.CLAUDE_API_KEY, monthUsd: aiRound_(st.usd), limitUsd: st.limit, tasks: Object.keys(AI_TASKS) }; }
+    // (9 Dec 2026) + the models' prices, for the page's "about $0.06" before a mix
+    if (task === 'status') { const st = await aiMonth_(d); return { ok: true, ready: !!d.config.CLAUDE_API_KEY, monthUsd: aiRound_(st.usd), limitUsd: st.limit, tasks: Object.keys(AI_TASKS), price: aiPriceNow_(d) }; }
     if (task === 'style_get') return await aiStyleGet_(d);
     if (task === 'learn_style') return await aiLearnStart_(d);
     const brand: Brand = String(p.brand || '').toUpperCase() === 'CPC' ? 'CPC' : 'SP';
@@ -438,18 +443,33 @@ async function aiPageFacts_(d0: ListingDeps, task: string, brand: Brand, p: Quer
     const o = d.ours || {};
     const our = { brand: label, productType: aiCut_(o.productType, 60), product: aiCut_(o.product, 60), colour: aiCut_(o.colour, 60), size: aiCut_(o.size, 40),
       shape: aiCut_(o.shape, 30), material: aiCut_(o.material, 60), design: aiCut_(o.design, 60), pack: aiCut_(o.pack, 40), print: aiCut_(o.print, 40),
-      textile: o.textile !== false };          // the page says whether the product type is one of our textiles (a page from before: a textile)
+      textile: o.textile !== false,          // the page says whether the product type is one of our textiles (a page from before: a textile)
+      features: ((o.features || []) as J[]).slice(0, 20).map(x => aiCut_(x, 60)).filter(Boolean) };   // (9 Dec 2026, 2nd) the points ticked as TRUE of ours
     if (our.textile && (!our.productType || !our.colour || !our.size)) return { ok: false, reason: 'Type the product type, colour and size first' };
     if (!our.textile && (!our.productType || !our.product)) return { ok: false, reason: 'Type the product type and the product name first' };
     const comps = ((d.competitors || []) as J[]).slice(0, 5).map(c => {
-      return { title: aiCut_(c.t, 160), bullets: ((c.b || []) as J[]).slice(0, 5).map(x => aiCut_(x, 170)), attributes: aiCut_(c.a, 240) };
+      // (9 Dec 2026) + their Item Highlights and the start of their description (the page took their brand names out)
+      return { title: aiCut_(c.t, 160), highlights: aiCut_(c.h, 150), bullets: ((c.b || []) as J[]).slice(0, 5).map(x => aiCut_(x, 170)), description: aiCut_(c.d, 300), attributes: aiCut_(c.a, 240) };
     });
+    const mix = d.mix ? { of: aiNum_(d.mix.of), points: ((d.mix.points || []) as J[]).slice(0, 12).map(x => ({ p: aiCut_(x && x.p, 60), n: aiNum_(x && x.n) })).filter(x => x.p),
+      never: ((d.mix.never || []) as J[]).slice(0, 20).map(w => aiCut_(w, 60)).filter(Boolean),
+      notOurs: ((d.mix.notOurs || []) as J[]).slice(0, 20).map(w => aiCut_(w, 60)).filter(Boolean) } : null;   // (9 Dec 2026, 2nd) not true of ours
     return { ok: true, pt: our.productType, facts: { ours: our, titleOrder: aiCut_(d.order, 200), max: Math.min(200, Math.max(60, Number(d.max) || 75)),
       hlMax: Math.min(500, Math.max(40, Number(d.hlMax) || 125)), kwMax: Math.min(500, Math.max(50, Number(d.kwMax) || 249)),
       words: ((d.words || []) as J[]).slice(0, 20).map(w => aiCut_(w, 40)), avoid: ((d.avoid || []) as J[]).slice(0, 30).map(w => aiCut_(w, 40)),
       common: ((d.common || []) as J[]).slice(0, 30).map(w => aiCut_(w, 30)), win: ((d.win || []) as J[]).slice(0, 25).map(w => aiCut_(w, 40)), competitors: comps,
       facts: aiwFacts_(d.facts), ppc: aiwWords_(d.ppc), scout: aiwWords_(d.scout), themes: aiwWords_(d.themes),
-      heads: ((d.heads || []) as J[]).slice(0, 10).map(h => aiCut_(h, 40)) } };
+      heads: ((d.heads || []) as J[]).slice(0, 10).map(h => aiCut_(h, 40)), mix: mix } };
+  }
+  if (task === 'mix_rewrite') {
+    const mi = ((d.items || []) as J[]).slice(0, 12).map(x => ({ id: aiCut_(x && x.id, 10), text: aiCut_(x && x.text, 400), theirs: aiCut_(x && x.theirs, 300), field: aiCut_(x && x.field, 10),
+      drop: (((x && x.drop) || []) as J[]).slice(0, 6).map(w => aiCut_(w, 40)).filter(Boolean) }))   // (9 Dec 2026, 2nd) claims not true of ours
+      .filter(x => x.id && x.text);
+    if (!mi.length) return { ok: false, reason: 'No sentence to rewrite' };
+    const mo = d.ours || {};
+    return { ok: true, pt: '', facts: { brand: label, items: mi, ours: { product: aiCut_(mo.product, 60), colour: aiCut_(mo.colour, 60), size: aiCut_(mo.size, 40), material: aiCut_(mo.material, 60),
+      features: ((mo.features || []) as J[]).slice(0, 20).map(x => aiCut_(x, 60)).filter(Boolean) },
+      avoid: ((d.avoid || []) as J[]).slice(0, 30).map(w => aiCut_(w, 60)).filter(Boolean) } };
   }
   if (task === 'follow_family') {
     const fm = d.model || {}, fo = d.ours || {}, fw = d.was || {};
@@ -500,6 +520,13 @@ function aiShapePage_(task: string, j: J, facts: J): J {
     if (!titles.length || !bl.length) return { ok: false, reason: 'The AI gave no titles or no bullets' };
     return { ok: true, result: { titles: titles, bullets: bl, highlights: aiwList_(j.highlights, 600).slice(0, 3), descriptions: aiwTexts_(j.descriptions || j.description).slice(0, 2),
       kw: line(j.kw, 600).replace(/[,;]+/g, ' ').replace(/\s+/g, ' ') } };
+  }
+  if (task === 'mix_rewrite') {
+    const ids: Record<string, number> = {};
+    ((f.items || []) as J[]).forEach(x => { ids[x.id] = 1; });
+    const mx = ((j.items || []) as J[]).filter(x => x && ids[String(x.id)]).slice(0, 12).map(x => ({ id: String(x.id), text: line(x.text, 450) }))
+      .filter(x => x.text);
+    return mx.length ? { ok: true, result: { items: mx } } : { ok: false, reason: 'The AI rewrote no sentence' };
   }
   if (task === 'follow_family') {
     const hs: string[] = f.heads || [];
@@ -623,6 +650,13 @@ function aiCostOne_(model: string, u: J): number {
   const inTok = Number(u.input_tokens) || 0, outTok = Number(u.output_tokens) || 0;
   const write = Number(u.cache_creation_input_tokens) || 0, read = Number(u.cache_read_input_tokens) || 0;
   return (inTok * price[0] + write * price[0] * 1.25 + read * price[2] + outTok * price[1]) / 1e6;
+}
+/** (9 Dec 2026) The models' prices now (US $ per million tokens: [input, output, cache read]) — the status reply's, for the page's
+ *  cost line. The models come from the settings AI_MODEL / AI_MODEL_FAST (Script Properties in ListingAI.gs). */
+function aiPriceNow_(d: AiDeps): J {
+  const main = d.config.AI_MODEL || 'claude-sonnet-5-5', fast = d.config.AI_MODEL_FAST || 'claude-haiku-5-5';
+  const at = (m: string) => AI_PRICE[m] || AI_PRICE[String(m).replace(/-\d{8}$/, '')] || AI_PRICE_UNKNOWN;
+  return { main: at(main), fast: at(fast), models: { main: main, fast: fast } };
 }
 export function aiRound_(usd: unknown): number { return Math.round((Number(usd) || 0) * 10000) / 10000; }
 

@@ -1,2 +1,2 @@
-Copied from ridhi-apps HEAD e23c2c7d 2026-12-07 Create Listing, every product type: say only how THIS product is made (print method)
-commit e23c2c7d0734c7e7c212dc2849a13fc7c7a27671
+Copied from ridhi-apps devA f95debc8 2026-12-09 Merge remote-tracking branch 'origin/dev' into devA
+commit f95debc8faf0d14a2fba3b32f98139b29eba4ef2

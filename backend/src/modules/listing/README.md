@@ -31,6 +31,10 @@ Amazon (their only POSTs are a fees estimate and a batch price lookup, both read
    for it (the old map mixed both brands).
 9. `lfix:comp` asks a price one by one (1.8 s apart) also for ASINs Amazon's catalog did not return.
 10. LIMG_LOG / LFIX_LOG keep only what fits in 8,500 characters (about the last 50 changes).
+11. (9 Dec catch-up) `lfix:comp`'s `imgN` is `null` when Amazon sends no images block at all, but `0` when the block is
+    there and empty; only the FIRST marketplace's pictures are counted (each variant once: MAIN, PT01 …).
+12. (9 Dec catch-up) `lfix:comp`'s `dims` comes from `dimensions[0].item` only (never the package size); Amazon's
+    `{ value, unit }` objects are kept as they are, a missing one is `null`.
 
 ## Ported: batch 7b (7 Dec 2026) — SHADOW
 
@@ -112,6 +116,21 @@ Claude: no real call, no money).
     `aiLog_`, `aiHash_`, `aiCut_` and `aiObj_` from `ai.ts`, as SalesAI.gs used ListingAI.gs's. `aiClaude_` takes back
     ListingAI.gs's 5th argument, `system` (another task's own prompt; AI_SYSTEM when not given). `aiLog_` also takes the
     brand `ALL` and the signed-in person's email. `ai:ask`'s answers do not change (its tests are unchanged).
+  - **Caught up to old Sellora on 9 Dec 2026** (ridhi-apps 4328fc1d + adbedce8, Create Listing's competitor mix and "What's
+    true for OUR product"): the new task `mix_rewrite` (fast model; `{ items: [{ id, text }] }`), `new_listing`'s new
+    facts (competitors' `highlights` + `description`, `mix`, `ours.features`), the AI_SYSTEM lines THE MIX, WHAT IS TRUE
+    and MIX REWRITE, and `price` in the `status` answer (aiPriceNow_). New texts: "No sentence to rewrite", "The AI
+    rewrote no sentence". Not ported (editor only): aiMixTest, aiTruthTest. **Parity differs until the live Apps Script
+    has the 9 Dec paste (Parts 1 and 2)** — `Pricing-App/docs/apps-script-paste-2026-12-09.md`, copied to `frontend/docs/`.
+  - **Kept the same although odd (9 Dec catch-up):**
+    1. Every `new_listing` request now sends `"mix": null` and `"features": []` even from an older page, so the facts —
+       and the 6-hour cache key — changed for every call: answers cached before the change are not reused.
+    2. `ours.features` and `mix.points` are cut first and blanks dropped after (20 sent with one blank → 19); `points`
+       stops at 12, `features`, `never` and `notOurs` at 20.
+    3. `mix_rewrite` takes each text cut to 400 but answers with it cut to 450; an id is cut to 10 characters, and a
+       number id (`0`) comes back as the string `'0'`.
+    4. The `status` answer now shows the model names (`price.models`), and a model not in the price table is shown at
+       the dearest price.
 - **`sales30`, `sales30:chunk`** (moved onto `bookOpen_` in batch 2): the orders come through `core/data/books.ts`
   (FriBooks.gs), from Sellora's hourly copy of the ERP's orders (sellora.orders, `core/jobs/erp-copy.ts`) — the same rows,
   row numbers and order Apps Script reads. With no database settings, `sales30:chunk` answers "Could not open orders
@@ -241,7 +260,7 @@ and its public address), not Drive's — the page uses only `url`. A `b64` that 
 | `lfix:history` | GET | lfixHistory_ | ListingFix.gs | listing/debug-90244.js | SHADOW |  |
 | `lfix:content` | GET | lfixContent_ | ListingFix.gs | listing/fix-all.js, listing/listing-content.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js | SHADOW |  |
 | `lfix:cat` | GET | limgSp_ (inline in Code.gs) | Code.gs → ListingImages.gs | listing/create-new.js, listing/family-check.js, listing/listing-match.js | SHADOW |  |
-| `lfix:comp` | GET | lcreateComp_ | ListingCreate.gs | listing/create-new.js | SHADOW |  |
+| `lfix:comp` | GET | lcreateComp_ | ListingCreate.gs | listing/create-new.js | SHADOW | parity differs until the live Apps Script has the 9 Dec paste (Parts 1 and 2) |
 | `lfeed:status` | GET | lfeedStatus_ | ListingFeed.gs | listing/listing-feed.js | SHADOW |  |
 | `lfeed:log` | GET | lfeedLogRead_ | ListingFeed.gs | listing/listing-feed.js | SHADOW |  |
 | `limg:history` | GET | limgHistory_ | ListingImages.gs | listing/image-manager.js | SHADOW |  |
@@ -249,7 +268,7 @@ and its public address), not Drive's — the page uses only `url`. A `b64` that 
 | `listing:audit` | GET | listingAudit_ | ListingOptimiser.gs | — | retire | nothing calls it (searched the whole repo) — **not ported** in batch 7c (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
 | `listing:keywords` | GET | listingKeywords_ | ListingOptimiser.gs | — | retire | nothing calls it (searched the whole repo) — **not ported** in batch 7c (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
 | `listing:review` | GET | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | SHADOW | GET form; the optimiser sends the POST form |
-| `ai:ask` | GET | aiAsk_ | ListingAI.gs | listing/listing-ai.js | SHADOW | learn_style is TEMPORARY (answers "still runs on the old backend", replaced in batch 12); parity only with PARITY_AI=1 (it costs money) |
+| `ai:ask` | GET | aiAsk_ | ListingAI.gs | listing/listing-ai.js | SHADOW | learn_style is TEMPORARY (answers "still runs on the old backend", replaced in batch 12); parity only with PARITY_AI=1 (it costs money); parity differs until the live Apps Script has the 9 Dec paste (Parts 1 and 2) |
 | `listing:sqpAsk` | GET | baCreate_ | BrandAnalytics.gs | listing/listing-optimiser.js | SHADOW |  |
 | `listing:periods` | GET | baPeriods_ | BrandAnalytics.gs | listing/bought-together.js, listing/listing-optimiser.js | SHADOW |  |
 | `listing:sqpGet` | GET | sqpAllCollect_ | ListingOptimiser.gs | listing/listing-optimiser.js | SHADOW |  |
@@ -300,7 +319,7 @@ and its public address), not Drive's — the page uses only `url`. A `b64` that 
 | lmCatalog_{b}_{P}_{i} | Catalog (what shoppers see), hashed parts | ListingMatch.gs:767, :978 | AS |
 | lmAplus_{b} | A+ documents, status, ASINs | ListingMatch.gs:1420 | AS |
 | lmAplus_Mods_{b} | A+ document modules | AplusModules.gs:97 | AS |
-| lmAiStyle, lmAiStyleWork | Learned AI style guide plus work | ListingAI.gs:831-897 | AS |
+| lmAiStyle, lmAiStyleWork | Learned AI style guide plus work | ListingAI.gs:892-958 | AS |
 | lmScr_{b}_{kind}_{n}, lmApScr_{b} | ListingMatch scratch | ListingMatch.gs:474-662, 1327,1387 | AS |
 
 ## Timers (9)
@@ -308,7 +327,7 @@ and its public address), not Drive's — the page uses only `url`. A `b64` that 
 | Timer | What it does | Where | Status |
 |---|---|---|---|
 | lmTick | ListingMatch reads | Pricing-API/ListingMatch.gs:243 (lmSetup), :1581 (lmTimer_) | AS |
-| aiLearnStyleTick | AI style learning chain | Pricing-API/ListingAI.gs:817 (aiStyleTrigger_) | AS |
+| aiLearnStyleTick | AI style learning chain | Pricing-API/ListingAI.gs:875 (aiStyleTrigger_) | AS |
 | bsrDaily starter | Daily BSR snapshot from the first BSR user's browser | listing/bsr-audit.js:640-650, 614 | AS |
 | fcCheckNewer | Family check: newer snapshot saved? | listing/family-check.js:838 | AS |
 | fsRefresh | Fix status refresh (fixwatch/fixstatus) | listing/fix-status.js:676 | AS |

@@ -92,7 +92,7 @@ Amazon call.
 | `lfix:history` | lfixHistory_ (ListingFix.gs:154) | R | PROPS `LFIX_LOG` | listing · **SHADOW** (7a) | 240 |
 | `lfix:content` | lfixContent_ (ListingFix.gs:164) | R | SP listings | listing · **SHADOW** (7a) | 241 |
 | `lfix:cat` | inline → limgSp_ (ListingImages.gs:52) | R | SP catalog | listing · **SHADOW** (7a) | 242 |
-| `lfix:comp` | lcreateComp_ (ListingCreate.gs:74) | R | SP catalog (competitor ASINs) | listing · **SHADOW** (7a) | 243 |
+| `lfix:comp` | lcreateComp_ (ListingCreate.gs:74) | R | SP catalog (competitor ASINs) | listing · **SHADOW** (7a) — parity differs until the live Apps Script has the 9 Dec paste (Parts 1 and 2) | 243 |
 | `lfeed:status` | lfeedStatus_ (ListingFeed.gs:229) | R | SP feeds (result document) | listing · **SHADOW** (7a) | 244 |
 | `lfeed:log` | lfeedLogRead_ (ListingFeed.gs:273) | R | SHEET feed log (`LFEED_LOG_ID`) | listing · **SHADOW** (7a) | 245 |
 | `limg:history` | limgHistory_ (ListingImages.gs:377) | R | PROPS `LIMG_LOG` | listing · **SHADOW** (7a) | 246 |
@@ -100,7 +100,7 @@ Amazon call.
 | `listing:audit` | listingAudit_ (ListingOptimiser.gs:28) | R | SP catalog | listing · **retire** (not ported, 7c) | 248 |
 | `listing:keywords` | listingKeywords_ (ListingOptimiser.gs:285) | R | SHEET `srchTerm`, `adGroup` | listing · **retire** (not ported, 7c) | 251 |
 | `listing:review` | listingReview_ (ListingOptimiser.gs:1289) | R | SP, SHEET `srchTerm`, `adGroup` | listing · **SHADOW** (7c) | 253 |
-| `ai:ask` | aiAsk_ (ListingAI.gs:336) | SEND + W | CLAUDE, CACHE (6 h answers), PROPS `AI_USAGE_<yyyyMM>`, SHEET Listing cache "AI log" | listing · **SHADOW** (7c) | 254 |
+| `ai:ask` | aiAsk_ (ListingAI.gs:354) | SEND + W | CLAUDE, CACHE (6 h answers), PROPS `AI_USAGE_<yyyyMM>`, SHEET Listing cache "AI log" | listing · **SHADOW** (7c) — parity differs until the live Apps Script has the 9 Dec paste (Parts 1 and 2) | 254 |
 | `listing:sqpAsk` | baCreate_ (BrandAnalytics.gs:98) | R | SP report (ask) | listing · **SHADOW** (7c) | 256 |
 | `listing:periods` | baPeriods_ (BrandAnalytics.gs:83) | R | nothing (date maths) | listing · **SHADOW** (7c) | 258 |
 | `listing:sqpGet` | sqpAllCollect_ (ListingOptimiser.gs:617) | R | SP report (collect) | listing · **SHADOW** (7c) | 259 |
@@ -142,7 +142,7 @@ Amazon call.
 | `POST lcreate:put` | lcreatePut_ (ListingCreate.gs:21) | **AMZ** | SP listings PUT (new SKU) | listing · **SHADOW** (10): behind `AMAZON_WRITES`; HELD from parity; go-live rule in docs/ownership.md | 396 |
 | `POST lfeed:send` | lfeedSend_ (ListingFeed.gs:115) | **AMZ** + W | SP feeds (JSON_LISTINGS_FEED), SHEET feed log | listing · **SHADOW** (10): behind `AMAZON_WRITES` (the upload too); HELD from parity; go-live rule in docs/ownership.md | 397 |
 | `POST listing:review` | listingReview_ (ListingOptimiser.gs:1289) | R | SP, SHEET (POST only because the text is long) | listing · **SHADOW** (7c) | 400 |
-| `POST ai:plan` | aiPlan_ (ListingAI.gs:1097) | SEND + W | CLAUDE, PROPS `AI_PLAN_DAY`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | ads · **SHADOW** (8) | 403 |
+| `POST ai:plan` | aiPlan_ (ListingAI.gs:1161) | SEND + W | CLAUDE, PROPS `AI_PLAN_DAY`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | ads · **SHADOW** (8) | 403 |
 | `POST ai:sales_insight` | saiInsight_ (SalesAI.gs:93) | SEND + W | CLAUDE, CACHE, PROPS `SAI_KEEP`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | sales · **SHADOW** (9) | 405 |
 | `POST limg:upload` | limgUpload_ (ListingImages.gs:403) | SEND + W | DRIVE (a public file in the image folder), PROPS `LIMG_FOLDER_ID` | listing · **SHADOW** (10): Supabase Storage `STORAGE_BUCKET` (test: `listing-images-test`, migration 0007); HELD from parity | 406 |
 
@@ -197,7 +197,7 @@ Every `ScriptApp.newTrigger` in the copy. Hours are in the **script time zone, A
 | `apmTick` | AplusModules.gs:33 | every 15 min; works from 14:00 until today's read is done | Reads the modules of every A+ document | Listing cache `lmAplus_Mods_<b>`; PROPS `APM_STATE`; script lock | listing |
 | `kwsTick` | KeywordScout.gs:305 | hourly; a run every 7 days | Bestseller keyword scout: SP catalog search per product type | main cache `kwScout`; PROPS `KWS_STATE`; script lock | listing |
 | `kwsKick` | KeywordScout.gs:230 | once, 1 s after `kwscout:run` | Same run, started by a person | same as `kwsTick` | listing |
-| `aiLearnStyleTick` | ListingAI.gs:837 | once a minute, chained, while learning | Learns the house style from every listing (CLAUDE). Started by hand (`aiLearnStyle`) | Listing cache `lmAiStyle`, `lmAiStyleWork`, "AI log"; PROPS `AI_STYLE_STATE`, `AI_USAGE_<yyyyMM>` | listing |
+| `aiLearnStyleTick` | ListingAI.gs:878 | once a minute, chained, while learning | Learns the house style from every listing (CLAUDE). Started by hand (`aiLearnStyle`) | Listing cache `lmAiStyle`, `lmAiStyleWork`, "AI log"; PROPS `AI_STYLE_STATE`, `AI_USAGE_<yyyyMM>` | listing |
 | `fixStatusDaily` | FixStatus.gs:96 | daily at 09:00 | Reads FS `history/fixstatus`, mails the "still not fixed" list. **NOT DEPLOYED** | nothing (MAIL only) | listing |
 | `returnsTick` | Returns.gs:87 | every 15 min; works after 06:00 | FBA customer returns report per brand. **NOT DEPLOYED YET** | main cache `returns`; PROPS `RETURNS_STATE`; script lock | sales |
 | `liveSnapshotJob` | SalesLive.gs:424 | every 15 min | Live vs Last Year snapshot, ADS day archive, CPC Shopify days, recent days, month-by-product report, MSI data, publishes the live sheet | live spreadsheet (snapshot + `months` tab, published as CSV); main cache `adsDay`, `shopCPC`, `recent`, `monthAsin`, `monthWip`, `amzPage`, `amzWip`; PROPS `LIVE_ADS_<b>`, `LIVE_ADSB_<b>`, `LIVE_MONTHS_GID`, `LIVE_MONTHS_STAMP` | sales |
@@ -271,9 +271,9 @@ hot one into real columns comes later, once it is switched.
 | lm | `lmListings_<b>_<P>_<i>`, `lmCatalog_<b>_<P>_<i>` | ListingMatch.gs:747, 767, 978 | yes |
 | lm | `lmAplus_<b>` | ListingMatch.gs:1420 | yes |
 | lm | `lmAplus_Mods_<b>` | AplusModules.gs:97 | yes |
-| lm | `lmAiStyle`, `lmAiStyleWork` | ListingAI.gs:851–917 | no (backend only) → `ai_saved` |
+| lm | `lmAiStyle`, `lmAiStyleWork` | ListingAI.gs:892–958 | no (backend only) → `ai_saved` |
 | lm | `lmScr_<b>_<kind>_<n>`, `lmApScr_<b>` | ListingMatch.gs:474–662, 1327, 1387 | no → `job_scratch` |
-| lm | "AI log" tab | ListingAI.gs:1165 (`aiLog_`) | no → `ai_calls` |
+| lm | "AI log" tab | ListingAI.gs:1229 (`aiLog_`) | no → `ai_calls` |
 
 Names the frontend asks for that **nothing writes yet**: `stD14`, `stD60`, `tgtD14`, `tgtD60`, `plcD14`, `plcD60`
 (ads) and `reimbPaid`, `reimbLedger`, `reimbInbound` (reimbursement). They are new work, built straight into

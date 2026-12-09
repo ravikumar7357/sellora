@@ -34,7 +34,8 @@
 const AI_TASKS = ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check',
   'fix_first', 'title_template', 'bsr_why', 'category_suggest', 'change_result', 'bundle_ideas',
   'new_listing',                               // Create Listing B · New — from competitors (create-new.js, 30 Nov 2026)             // PART 2: the page tasks
-  'follow_family'];                            // Create Listing: a new child in its family's format (family-format.js, 2 Dec 2026)
+  'follow_family',                             // Create Listing: a new child in its family's format (family-format.js, 2 Dec 2026)
+  'mix_rewrite'];                              // (9 Dec 2026) Create Listing, the competitor mix: rewrite OUR sentences that are too close to a competitor's
 const AI_STYLED = ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'title_template'];   // follow an approved house style
 const AI_LIMIT_DEF = 80;
 const AI_SCREEN = { lc: 'Listing Errors', send: 'AI suggestion', tt: 'Titles · Fix all', kf: 'Search terms · Fix all', ipg: 'IP & Trademark Guard' };
@@ -44,7 +45,7 @@ const AI_WHAT = { title: 'title', bullets: 'bullet points', description: 'descri
   ip_rewrite: 'rewrite', error_explain: 'explanation', image_check: 'main photo check' };
 // the attribute each field writes, and its name in words
 const AI_ATTR = { title: 'item_name', bullets: 'bullet_point', desc: 'product_description', kw: 'generic_keyword', hl: 'title_differentiation' };
-let AI = { ready: null, status: null, off: false, why: '', month: null, limit: null, memo: new Map(), jobs: new Map(), used: new Map(), calls: 0, n: 0 };
+let AI = { ready: null, status: null, off: false, why: '', month: null, limit: null, price: null, memo: new Map(), jobs: new Map(), used: new Map(), calls: 0, n: 0 };
 const AI_SESSION_KEY = 'sellora_ai_ready';     // the status answer, kept for the browser session (sessionStorage)
 const AI_WAIT_API_MS = 120000;                  // how long the status check waits for the backend address (sign-in reads it)
 
@@ -52,7 +53,7 @@ const AI_WAIT_API_MS = 120000;                  // how long the status check wai
 // true only when the backend said it has the key; until then (and when it is not set up) every ✨ button is hidden.
 const aiOn = () => AI.ready === true;
 function aiSessionGet() { try { const v = JSON.parse(sessionStorage.getItem(AI_SESSION_KEY) || 'null'); return v && typeof v.ready === 'boolean' ? v : null; } catch (e) { return null; } }
-function aiSessionSet(ready) { try { sessionStorage.setItem(AI_SESSION_KEY, JSON.stringify({ ready, at: Date.now(), tasks: AI.tasks || null })); } catch (e) { /* private window: asked again next load */ } }
+function aiSessionSet(ready) { try { sessionStorage.setItem(AI_SESSION_KEY, JSON.stringify({ ready, at: Date.now(), tasks: AI.tasks || null, price: AI.price || null })); } catch (e) { /* private window: asked again next load */ } }
 // Does the backend have this task? Its status answer lists its tasks (ListingAI.gs from 2 Dec 2026); an older backend lists none.
 const aiHas = task => Array.isArray(AI.tasks) && AI.tasks.includes(task);
 // May a screen ask the AI for this task now? Set up AND the backend lists it (Create Listing asks nothing a backend has not listed).
@@ -65,7 +66,7 @@ const AI_NOT_LISTED = 'AI comes after the backend update';
 function aiStatusCheck() {
   if (AI.status) return AI.status;
   const kept = aiSessionGet();
-  if (kept) { AI.ready = kept.ready; AI.tasks = Array.isArray(kept.tasks) ? kept.tasks : null; if (AI.ready) aiStyleOkLoad(); AI.status = Promise.resolve(AI.ready); return AI.status; }
+  if (kept) { AI.ready = kept.ready; AI.tasks = Array.isArray(kept.tasks) ? kept.tasks : null; AI.price = kept.price || null; if (AI.ready) aiStyleOkLoad(); AI.status = Promise.resolve(AI.ready); return AI.status; }
   if (typeof API === 'undefined') { AI.ready = false; AI.status = Promise.resolve(false); return AI.status; }   // a page with no backend at all
   AI.status = (async () => {
     const t0 = Date.now();
@@ -77,6 +78,8 @@ function aiStatusCheck() {
     AI.tasks = reply && Array.isArray(reply.tasks) ? reply.tasks.map(String) : null;
     if (reply && reply.monthUsd != null) AI.month = Number(reply.monthUsd) || 0;
     if (reply && reply.limitUsd != null) AI.limit = Number(reply.limitUsd) || AI_LIMIT_DEF;
+    // (9 Dec 2026) the models' prices, US $ per million tokens { main: [in, out, cache read], fast: […] } — for "about $0.05" before a click
+    AI.price = reply && reply.price && typeof reply.price === 'object' ? reply.price : null;
     if (reply) aiSessionSet(AI.ready);                 // a failed call is not kept: the next page load asks again
     if (AI.ready) aiStyleOkLoad();                     // the approved house style guides (Listing Rules' own store), once
     return AI.ready;

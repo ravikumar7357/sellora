@@ -23,7 +23,10 @@ const CPY_SEP_DEF = ' | ';
 // Claims we never make (Amazon's prohibited / unsupported claims), sale and shipping words, emojis
 const CPY_BANNED = [/\bbest(?:[- ]selling|[- ]seller)?\b/i, /#\s?1\b/, /\bnumber one\b/i, /\beco[- ]?friendly\b/i, /\borganic\b/i, /\banti[- ]?bacterial\b/i, /\bnon[- ]?toxic\b/i,
   /\b100\s?% satisf/i, /\bsatisfaction guarantee/i, /\bguarantee[ds]?\b/i, /\bmoney[- ]back\b/i, /\b(?:free|fast|quick|express) (?:shipping|delivery)\b/i, /\bships? (?:free|fast)\b/i,
-  /\bcheap(?:est)?\b/i, /\blowest price\b/i, /\bon sale\b/i, /\bdiscount\b/i, /\$\s?\d/, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u];
+  /\bcheap(?:est)?\b/i, /\blowest price\b/i, /\bon sale\b/i, /\bdiscount\b/i, /\$\s?\d/, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u,
+  // (9 Dec 2026, 2nd) Amazon's pesticide claims (need an EPA registration — the listing is suppressed): kills / prevents mould, germs …
+  /\b(?:kills?|killing|eliminates?|destroys?|prevents?|preventing|stops?|inhibits?|fights?)\b[^.!?;:]{0,30}\b(?:mou?lds?|mildew|germs?|bacteria|virus(?:es)?|fungus|fungi|spores?|mites?|bed ?bugs?|insects?|pests?)\b/i,
+  /\b(?:mou?ld|mildew)[- ](?:proof|resistant|free|killer|killing)\b/i, /\banti[- ]?(?:microbial|viral|fungal|mou?ld|mildew)\b/i, /\bdisinfect(?:s|ing|ant)?\b/i, /\bsaniti[sz](?:es?|ing|er)\b/i];
 const CPY_FILLER = /\b(?:this product is|it is very good|very good quality|high quality product|top quality|good quality)\b/i;
 // Search keywords: never these (filler, subjective claims) — "decor" / "design" only inside a phrase
 const CPY_KW_NO = /^(?:enhances?|enhancing|charms?|charming|best|#1|cheap|cheapest|perfect|premium|quality|amazing|beautiful|great|nice|elegant|stylish|luxury|luxurious|top|new|sale|gift-ready)$/i;
@@ -90,6 +93,14 @@ function cpyFacts(b) {
   // our hand block printed textiles are made in India (the template's Country of Origin, our default India) — only then the artisans line
   f.india = f.block && (!f.country || /india/i.test(f.country));
   f.wash = /machine[\s-]*wash/i.test(f.care);
+  // (9 Dec 2026, 2nd) WHAT'S TRUE FOR OUR PRODUCT (create-new.js cnTruth): the competitors' points ticked (and our own added) are facts
+  // like the typed ones; the points offered and NOT ticked are claims no text may make (cpyNotTicked)
+  const tr = b.truth && typeof b.truth === 'object' ? b.truth : null;
+  f.truth = tr && Array.isArray(tr.yes) ? tr.yes.map(cpyLine).filter(Boolean) : [];
+  f.notTrue = tr && Array.isArray(tr.no) ? tr.no.map(cpyLine).filter(Boolean) : [];
+  // (9 Dec 2026, 2nd) the words of those points no ticked / typed fact has ("lavender", "rubber") — a text that says one says the point
+  f.notWords = tr && tr.noWords ? [...tr.noWords].filter(w => w.length > 3) : [];
+  if (f.truth.some(p => /machine[\s-]*wash/i.test(p))) f.wash = true;
   f.extra = b.extra && typeof b.extra === 'object' ? b.extra : {};             // (4 Dec 2026, part B) the type's own facts, when known
   f.brandFull = typeof cnBrandFull === 'function' ? cnBrandFull(f.brand) : f.brand;
   const nums = typeof aiNums === 'function' ? aiNums(f.size) : (f.size.match(/\d+(?:\.\d+)?/g) || []).map(Number);
@@ -656,7 +667,7 @@ function cpyKw(f, W, o) {
   if (f.design) add(f.design);
   if (typeof pmKwWords === 'function') pmKwWords(f).forEach(add);
   else if (f.hand) ['handmade', 'block printed', 'artisan', 'indian'].forEach(add);
-  (f.table ? CPY_KW_OCC : CPY_KW_OCC_ANY).forEach(add);
+  if (!(f.truth && f.truth.length && !f.textile)) (f.table ? CPY_KW_OCC : CPY_KW_OCC_ANY).forEach(add);     // (9 Dec 2026, 2nd) not for shoes / a moisture absorber
   return text;
 }
 
@@ -785,6 +796,7 @@ function cpyUntrue(text, f) {
   if (typeof pmBad === 'function') { const pb = pmBad(t, f.pm); if (pb.length) out.push(`says "${pb[0].said}" — ${pmWhy(pb[0], f.pm)}`); }
   else if (!f.hand && /hand[\s-]*(?:block|print)|block[\s-]*print/i.test(t)) out.push('says hand block printed');
   if (!f.wash && /machine[\s-]*wash/i.test(t)) out.push('says machine washable (care not known)');
+  cpyNotTicked(t, f).forEach(p => out.push(`says "${p}" — not ticked as true for our product`));     // (9 Dec 2026, 2nd)
   const mats = ['cotton', 'linen', 'polyester', 'silk', 'wool', 'jute', 'velvet', 'satin', 'vinyl'];
   mats.forEach(m => { if (cpyHas(t, m) && !cpyHas(f.mat, m)) out.push(`says ${m}`); });
   if (f.seats) { const m = t.match(/seats?\s+(\d+)\s*(?:–|-|to)\s*(\d+)/i); if (m && `${m[1]}–${m[2]}` !== f.seats.replace(/-/g, '–')) out.push(`seats ${m[1]}–${m[2]} (the seating table says ${f.seats})`); }
@@ -817,6 +829,7 @@ function cpyCheck(field, value, ctx) {
     if (!bl.length) return ['empty'];
     bl.forEach((b, i) => {
       if (b.length > CPY_B_HARD) add(`bullet ${i + 1}: ${b.length} characters, over ${CPY_B_HARD}`);
+      if (/^[^.!?]{1,60}(?::|\s[-–—])\s*$/.test(b)) add(`bullet ${i + 1}: only a heading — no text after it`);        // (9 Dec 2026, 2nd)
       cpyUntrue(b, f).forEach(x => add(`bullet ${i + 1} ${x}`));
       cpyVocHits(b, ctx.voc).filter(h => h.sev === 'err').forEach(h => add(`bullet ${i + 1} another product type's word: "${h.said}" (${h.shape ? 'a shape word' : h.of + "'s"})`));
       if (cpyXsellOf(b, f.pt).length) add(`bullet ${i + 1} a cross-sell sentence — our tote bags never cross-sell`);   // (5 Dec 2026)
@@ -901,7 +914,8 @@ function cpyCtxNew(fx) {
   const s = typeof cnS === 'function' ? cnS() : { basics: {}, comps: [] }, b = s.basics, F = fx.F;
   const SF = typeof cqSetFacts === 'function' ? cqSetFacts() : null;                // (5 Dec 2026) an assorted set / a set of N
   const f = cpyFacts({ pt: b.pt || CL.pt, product: cpySing(F.product), colour: SF && SF.assorted ? '' : typeof cnCaps === 'function' ? cnCaps(b.colour) : b.colour, size: F.fmt || b.size, shape: F.shape, material: b.material,
-    design: b.design, print: F.print || b.print, method: typeof pmKey === 'function' ? pmKey() : undefined, methodOther: CL.wb && CL.wb.methodOther, pack: SF && SF.n > 1 ? `${SF.word} of ${SF.n}` : b.pack, care: typeof cnCareOf === 'function' ? cnCareOf() : '', brand: F.brand, country: cpyCountry(), textile: F.textile, extra: cpyTypeFacts(cpyAttrsNow()) });
+    design: b.design, print: F.print || b.print, method: typeof pmKey === 'function' ? pmKey() : undefined, methodOther: CL.wb && CL.wb.methodOther, pack: SF && SF.n > 1 ? `${SF.word} of ${SF.n}` : b.pack, care: typeof cnCareOf === 'function' ? cnCareOf() : '', brand: F.brand, country: cpyCountry(), textile: F.textile, extra: cpyTypeFacts(cpyAttrsNow()),
+    truth: typeof cnTruthNow === 'function' ? cnTruthNow() : null });
   if (SF && SF.assorted) f.assorted = SF;
   const W = cpyWords(fx.c, f);
   // (4 Dec 2026) the bullets' headings: the brand + category heading style (learned from our listings, or the team's), always the category
@@ -910,7 +924,9 @@ function cpyCtxNew(fx) {
   // (cpyFmtFor) — its bullet count (7 for a table linen), headings, lengths, description shape, title order
   const fm = cpyFmtFor({ brand: cpyHsBrand(F.brand), pt: b.pt || CL.pt, f, max: s.bmaxSchema || 0 });
   // a product that is not one of our textiles and never listed: its own facts-only bullets (create-new.js cnRulesOther), as before
-  if (!F.textile && fm.from === 'default') return { f, W, themes: cpyThemes(s.comps), comps: s.comps || [], title: F.order, heads: null, fill: false, hs: fm.hs, fmt: fm, kwMax: cpyKwMax(fx.c && fx.c.cfg), cfg: fx.c && fx.c.cfg };
+  // (9 Dec 2026, 2nd) …its words: the competitors' (their brand names out) — no word list of ours yet, so their good sentences pass
+  if (!F.textile && fm.from === 'default') return { f, W, themes: cpyThemes(s.comps), comps: s.comps || [], title: F.order, heads: null, fill: false, hs: fm.hs, fmt: fm, kwMax: cpyKwMax(fx.c && fx.c.cfg), cfg: fx.c && fx.c.cfg,
+    voc: s.comps && s.comps.length ? cpyVocFor(b.pt || CL.pt, { brand: fm.brand, W, comps: s.comps, shapeOk: fm.shapeOk }) : undefined };
   const voc = cpyVocFor(b.pt || CL.pt, { brand: fm.brand, W, comps: s.comps, shapeOk: fm.shapeOk });
   const tw = f.table ? null : cpyTypeWords(b.pt || CL.pt, { W, comps: s.comps, V: voc, f });
   return Object.assign({ f, W, themes: cpyThemes(s.comps), comps: s.comps || [], title: F.order, hs: fm.hs, voc, tw, kwMax: cpyKwMax(fx.c && fx.c.cfg), cfg: fx.c && fx.c.cfg }, cpyFmtCtx(fm));
@@ -986,14 +1002,19 @@ function cpyPick(field, options, rules, ctx) {
 function cpyPickBullets(options, rules, ctx) {
   const opts = (options || []).map(x => (Array.isArray(x) ? x : [x]).map(b => cpyLine(cpySeasonFix(b).text)).filter(Boolean));   // (5 Dec 2026) seasons as cpyPick
   let ai = 0;
-  const one = (b, i) => { const one1 = Object.assign({}, ctx, { heads: ctx.heads ? [ctx.heads[i]] : null }); return !cpyCheck('bullets', [b], one1).length; };
+  const ctxOf = i => Object.assign({}, ctx, { heads: ctx.heads ? [ctx.heads[i]] : null });
+  const one = (b, i) => !cpyCheck('bullets', [b], ctxOf(i)).length;
   const n = ctx.heads && ctx.heads.length ? ctx.heads.length : Math.max(opts.length, rules.length);
-  const out = [];
+  const out = [], whys = [];
   for (let i = 0; i < n; i++) {
     const pick = (opts[i] || []).find(b => one(b, i));
-    if (pick) { out.push(pick); ai++; } else if (rules[i]) out.push(rules[i]);
+    if (pick) { out.push(pick); ai++; } else if (rules[i]) {
+      out.push(rules[i]);
+      // (9 Dec 2026, 2nd) why the AI's bullet was not used (create-new.js "Why it changed")
+      if ((opts[i] || []).length) whys.push(`bullet ${i + 1}: ${(cpyCheck('bullets', [opts[i][0]], ctxOf(i))[0] || 'failed our checks').replace(/^bullet 1:? /, '')} — our rules' bullet used`);
+    }
   }
-  return { text: out, by: ai ? 'ai' : 'rules', ai, n: out.length };
+  return { text: out, by: ai ? 'ai' : 'rules', ai, n: out.length, whys };
 }
 
 /* ============================================================================================
@@ -1154,6 +1175,9 @@ function cpyFeatFacts(f) {
   try { a = cpyAttrsNow(); } catch (e) { a = {}; }
   Object.keys(a).forEach(k => { const v = String(a[k] || '').trim(); if (!v || /^(?:0|no|none|unlined|not applicable)$/i.test(v) || /^(?:item_name|bullet_point|product_description|generic_keywords?|title_differentiation|batteries_\w+|supplier_declared_dg_hz_regulation)$/.test(k)) return; say(`${k.replace(/_/g, ' ')} ${v}`, 'the attributes'); });
   say([wb.product, wb.design].join(' '), 'the product name typed');
+  // (9 Dec 2026, 2nd) the points ticked under "What's true for OUR product?" (New listing with competitors) — "lace-up closure" ticked = a closure
+  const tr = Array.isArray(f.truth) ? f.truth : typeof cnTruthNow === 'function' ? cnTruthNow().yes : [];
+  if (tr.length) say(tr.join(' \u0001 '), 'the points you ticked');
   const ref = typeof cpyRefOn === 'function' && cpyRefOn() ? cl.ref : null;
   if (ref && ref.m) say([ref.m.t].concat(ref.m.bl || [], [ref.m.d]).join(' '), `the Reference ASIN ${ref.asin || ref.sku}`);
   let src = null;
@@ -1227,6 +1251,104 @@ function cpyFeatClaims(text, F) {
   const t = String(text || '');
   if (!t || !F) return [];
   return CPY_FEAT.filter(([k, re]) => !F.has.has(k) && re.test(t)).map(([k, re]) => (t.match(re) || [k])[0].toLowerCase());
+}
+
+/* ----- (9 Dec 2026, 2nd) WHAT'S TRUE FOR OUR PRODUCT — the points ticked under "What's true for OUR product?" (create-new.js cnTruth) are
+ * facts like the typed ones: our rules write sentences from them (a type we never listed has no other true words), and a point offered
+ * and NOT ticked is a claim no text may make (cpyNotTicked — inside cpyUntrue, so every check has it). ----- */
+/** A phrase's comparable form: lower case, words only, plural = singular ("Non-Slip Soles" = "non slip sole"). */
+const cpyTrKey = s => String(s || '').toLowerCase().replace(/[’']/g, '').split(/[^\p{L}\p{N}%]+/u).filter(Boolean).map(w => w.replace(/(?<=\p{L}{2}[^s\d])s$/u, '')).join(' ');
+/** The points NOT ticked a text says: ['rubber sole'] ([] = none). f: cpyFacts (notTrue). */
+function cpyNotTicked(text, f) {
+  const no = (f && f.notTrue) || [];
+  if (!no.length || !text) return [];
+  const t = ' ' + cpyTrKey(text) + ' ';
+  // the whole point, or a word of it no fact of ours has ("a light lavender fragrance" says lavender scent) — never after no / without
+  const nw = new Set(((f && f.notWords) || []).map(cpyTrKey));
+  // ("refillable": refill / refills / refilling too)
+  const said = w => nw.has(w) && new RegExp(`(?<!\\b(?:no|non|without|free of|zero) )\\b${w.length > 7 ? w.replace(/(?:able|ible)$/, '') + '\\w*' : w}\\b`).test(t);
+  return no.filter(p => { const k = cpyTrKey(p); return k && (t.includes(' ' + k + ' ') || k.split(' ').some(said)); });
+}
+const CPY_TRUTH_ADJ = /^(?:non|anti)-\S+$|(?:able|ible|weight|proof|less|ive|ful)$|^(?:soft|cool|warm|dry|flexible|sturdy|durable|light|thick|thin|wide|deep|smooth|quick|stretchy|cushioned|padded|lined|quilted|insulated|adjustable|foldable|portable|reusable|washable|seamless|slip-on|lace-up)$/i;
+const CPY_TRUTH_MASS = /^(?:support|mesh|cushioning|padding|grip|traction|protection|comfort|ventilation|fabric|cotton|foam|rubber|leather|storage|insulation|stretch|airflow|lining|material)$/i;
+// a describing point ("lightweight", "non-slip", "fragrance free", "leak proof") or a thing ("a cushioned insole", "arch support",
+// "hanging bags" — many), or what it needs none of ("no electricity needed" → they need no electricity)
+const cpyTruthAdj = p => { const ws = cpyLine(p).toLowerCase().split(' '); return ws.every(w => CPY_TRUTH_ADJ.test(w)) || (ws.length <= 3 && /^(?:\S+-)?(?:free|proof|resistant|safe|friendly)$/.test(ws[ws.length - 1])); };
+const cpyTruthNo = p => { const m = cpyLine(p).toLowerCase().match(/^(?:no|zero)\s+(.+?)(?:\s+(?:needed|required|necessary))?$/); return m && !/\s(?:and|or)\s/.test(m[1]) ? m[1] : ''; };
+const cpyTruthMany = p => { const last = cpyLine(p).split(' ').pop(); return /s$/i.test(last) && !/(?:ss|us|is)$/i.test(last) && !CPY_TRUTH_MASS.test(last); };
+const cpyTruthA = p => { const last = cpyLine(p).split(' ').pop(); return CPY_TRUTH_MASS.test(last) || cpyTruthMany(p) ? '' : /^[aeiou]/i.test(p) ? 'an ' : 'a '; };
+const cpyTruthThing = p => (cpyTruthNo(p) ? `no ${cpyTruthNo(p)} needed` : cpyTruthAdj(p) ? `a ${cpyLine(p).toLowerCase()} ${/(?:free|safe|friendly)$/i.test(p) ? 'design' : 'build'}` : cpyTruthA(p) + cpyLine(p).toLowerCase());
+/** Five plain sentences of one ticked point — nothing more than the point and the product (0–1 and 4: bullets, 2–3: the description);
+ *  i: the point's place — each place its own wording, so five bullets never read alike. */
+function cpyTruthLines(f, p0, i) {
+  const p = cpyLine(p0).toLowerCase(), low = f.low || 'product', many = /s$/.test(low) ? low : `${low}s`, col = f.colour ? `${f.colour.toLowerCase()} ` : '', a = cpyTruthA(p), A = cpyCap(a + p);
+  const k = Math.abs(Number(i) || 0), at = (l, d) => l[(k + (d || 0)) % l.length];
+  // (9 Dec 2026, 2nd) "no electricity needed": they need no electricity
+  const none = cpyTruthNo(p);
+  if (none) {
+    const vp = `need no ${none}`, ger = `needing no ${none}`;
+    return [at([`Our ${col}${many} ${vp}, one of the first things buyers look for.`, `These ${col}${many} ${vp}, and that makes them easy to use.`, `Ours ${vp}, just as a good ${low} should.`, `Our ${col}${many} ${vp} at all.`]),
+      at([`${cpyCap(ger)} makes them easy to live with, day after day.`, `With no ${none} needed, they are simple to put anywhere.`, `${cpyCap(ger)}, they are easy to reach for every day.`, `No ${none} is needed, so there is nothing extra to sort out.`]),
+      at([`They ${vp}, which you notice from the first time you use them.`, `On top of that, they ${vp}.`, `They ${vp} as well.`, `And they ${vp}.`]),
+      at([`${cpyCap(ger)} is one of the main reasons to choose this ${low}.`, `${cpyCap(ger)} is a quiet strength of this ${low}.`, `Many buyers look for a ${low} that needs no ${none}, and ours is one.`, `${cpyCap(ger)} makes this ${low} an easy pick.`], 1),
+      at([`On a busy weekday or a slow weekend, that stays the same.`, `It is a big part of why they are easy to choose.`, `You notice it every time you use them.`, `It is a simple point that makes everyday use easier.`])];
+  }
+  // a thing of many ("hanging bags", "calcium chloride crystals"): they are / come
+  const pl = cpyTruthMany(p), is = pl ? 'are' : 'is', it = pl ? 'They' : 'It', S = pl ? '' : 's';
+  if (!cpyTruthAdj(p)) return [at([`Every ${low} comes with ${a}${p}, built in from the start.`, `${A} come${S} as standard on our ${col}${many}.`, `Our ${col}${many} have ${a}${p}, right out of the box.`, `You get ${a}${p} with every ${low}.`]),
+      at([`The ${p} ${is} part of the design, not an extra you pay for.`, `${A} ${is} one of the points buyers check first, and ours ${pl ? 'have them' : 'has it'}.`, `Nothing to add or swap: the ${p} ${is} already there.`, `The ${p} ${is} a detail you notice every time you use them.`]),
+      at([`You also get ${a}${p}, so there is nothing to add later.`, `There ${is} ${a}${p} too, ready from day one.`, `${A} ${is} included as standard.`, `On top of that come${S} ${a}${p}.`]),
+      at([`${A} ${is} one of the main reasons to choose this ${low}.`, `Many buyers look for ${a}${p} first, and ours ${pl ? 'have them' : 'has it'}.`, `${A} make${S} this ${low} an easy pick.`, `${A} ${is} a detail you will be glad of every time you use them.`], 1),
+      at([`${it} ${is} there every time you use them, from the first day on.`, `That is a big part of why they are easy to choose.`, `${it} stay${S} part of the ${low} for as long as you use it.`, `From the first day, ${pl ? 'they are' : 'it is'} ready to go.`])];
+  return [
+    at([`Our ${col}${many} are ${p}, one of the first things buyers look for.`, `${cpyCap(p)} by design, our ${col}${many} are easy to love.`, `These ${col}${many} are ${p}, and you can tell from the first use.`, `Ours are ${p}, just as a good ${low} should be.`]),
+      at([`Being ${p} makes them easy to live with, day after day.`, `That ${p} quality is part of every ${low} we make in this style.`, `Being ${p}, they are easy to reach for every day.`, `A ${p} ${low} is simply nicer to use.`]),
+      at([`They are ${p}, which you notice from the first time you use them.`, `On top of that, they are ${p}.`, `They are ${p} as well.`, `And they are ${p}.`]),
+      at([`Being ${p} is one of the main reasons to choose this ${low}.`, `Being ${p} is a quiet strength of this ${low}.`, `Many buyers look for a ${p} ${low} first, and ours is one.`, `Being ${p} makes this ${low} an easy pick.`], 1),
+      at([`On a busy weekday or a slow weekend, they stay ${p}.`, `It is a big part of why they are easy to choose.`, `You notice it every time you use them.`, `It is a simple point that makes everyday use easier.`])];
+}
+const cpyTruthFacts = f => [f.size && `This one is size ${f.size}.`, f.mat && `It is made with ${f.matLow}.`, f.colour && `The colour is ${f.colour}.`, f.care && `Care: ${f.care}.`].filter(Boolean);
+const cpyTruthSum = (f, list) => `It brings together ${cpyList(list.map(cpyTruthThing))} in one ${f.low}.`;
+/** Every sentence our rules can write from the ticked points and the typed facts — the self-check's words for a type without our writer
+ *  (create-quality.js cqSelfFix). [] when nothing is ticked. */
+function cpyTruthSentences(f) {
+  const tr = (f && f.truth) || [];
+  if (!tr.length) return [];
+  const L = tr.map((p, i) => cpyTruthLines(f, p, i)), out = [];
+  // (9 Dec 2026, 2nd) only a sentence that names its point stands alone ("It is one of the points buyers check first" says nothing on its own)
+  const names = (s, p) => { const n = cpyTruthNo(p); return cpyHas(s, cpyLine(p)) || (!!n && cpyHas(s, n)); };
+  [0, 1, 4, 2, 3].forEach(k => L.forEach((l, j) => { if (names(l[k], tr[j]) && !/^(?:On top of that|And they|They|It|That)\b/.test(l[k])) out.push(l[k]); }));
+  // …then the other wordings of the same points (the pool fills a description to 800+ too)
+  [1, 2, 3].forEach(d => tr.forEach((p, j) => cpyTruthLines(f, p, j + d).forEach(s => { if (names(s, p) && !/^(?:On top of that|And they|They|It|That)\b/.test(s)) out.push(s); })));
+  if (tr.length > 1) out.push(cpyTruthSum(f, tr));
+  return [...new Set(out.concat(cpyTruthFacts(f)))];
+}
+/** A bullet per ticked point (its heading, then what it is, the other points, a typed fact) — up to max, each at most 450 characters. */
+function cpyTruthBullets(f, max) {
+  const all = f.truth || [], facts = cpyTruthFacts(f), used = new Set();          // a sentence once across the bullets
+  const lasts = [`It is an easy ${f.low || 'product'} to choose for everyday use.`, 'A simple, honest pick for everyday use.', 'It is made to be used, day in and day out.', 'Easy to like from the very first day.', 'Simple to choose and simple to use.'];
+  return all.slice(0, max || CPY_DEF_N).map((p, i) => {
+    const L = cpyTruthLines(f, p, i), others = all.filter(x => x !== p).slice(0, 4), head = `${cpyLine(p).toUpperCase()} - `;
+    let body = '';
+    // …then, while under 300, the other typed facts and one plain everyday line
+    const more = facts.filter((x, k) => k !== i % facts.length), last = lasts.filter(x => !used.has(x));
+    for (const s of [L[0], L[1], others.length ? `Along with it: ${cpyList(others.map(cpyTruthThing))}.` : '', L[4], facts.length ? facts[i % facts.length] : ''].filter(Boolean).concat(more, last)) {
+      if (head.length + body.length >= CPY_B_MIN && (more.includes(s) || last.includes(s))) break;
+      if (head.length + body.length + 1 + s.length > CPY_B_MAX || (used.has(s) && !/^Along with it:/.test(s))) continue;
+      body = body ? `${body} ${s}` : s;
+      used.add(s);
+    }
+    return head + body;
+  });
+}
+/** A description from the ticked points and the typed facts (800+ characters with 4–5 points): what it is, each point, the facts. */
+function cpyTruthDesc(f) {
+  const tr = f.truth || [];
+  if (!tr.length) return '';
+  // (the points the other way round: never the bullets' "Along with it: …" list word for word)
+  const intro = `Meet our ${f.colour ? f.colour.toLowerCase() + ' ' : ''}${f.low}${f.brandFull ? ` from ${f.brandFull}` : ''}.${tr.length > 1 ? ' ' + cpyTruthSum(f, tr.slice().reverse()) : ''}`;
+  const mid = tr.map((p, i) => { const L = cpyTruthLines(f, p, i); return `${L[2]} ${L[3]}`; }).join(' ');
+  return [intro, mid, cpyTruthFacts(f).concat(['Check the size before you order, so you get the one you need.']).join(' ')].join('\n\n');
 }
 /* ----- the team's style (shared): history/cpyheads { styles: { "CPC|TABLECLOTH": { heads, by, at } } } ----- */
 async function cpyHsLoad() {
@@ -1908,7 +2030,9 @@ function cpyVocFor(pt, o) {
   CPY_HL_PROD.concat(CPY_SYN.map(([re, fn]) => [re, (() => { try { return fn(cpyFacts({ pt })).filter(Boolean); } catch (e) { return []; } })()])).forEach(([re, l]) => { if (re.test(prodName) || re.test(pt.replace(/_/g, ' '))) addOwn(l.join('. ')); });
   if (typeof cnUseOf === 'function') addOwn(cnUseOf(prodName).words.join('. ') + '. ' + cnUseOf(prodName).says);
   addOwn(prodName);
-  (o.comps || []).forEach(cp => addOwn(cpyNoXsell([cp.title].concat(cp.bullets || [], [cp.desc || '']).join('\n'), pt)));
+  // (9 Dec 2026, 2nd) the competitors' words are this type's words too — their brand names out (create-new.js cnScrub)
+  const noBrand = t => { if (typeof cnScrub !== 'function' || typeof cnBrandList !== 'function') return t; try { return cnScrub(t, cnBrandList(o.comps), { ipg: false }).text; } catch (e) { return t; } };
+  (o.comps || []).forEach(cp => addOwn(noBrand(cpyNoXsell([cp.title].concat(cp.bullets || [], [cp.desc || '']).join('\n'), pt))));
   const gen = cpyVocGeneric(), allow = cpyVocAllowOf(brand, pt), never = new Map(), group = cpyVocGroup(pt);
   // (5 Dec 2026) NO FALSE ERRORS: a learned word is a distinctive product word of the other type — never common English or marketing
   // (CPY_VOC_GENERAL), 4+ letters, in 30 %+ of that type's listings AND under 10 % of all our OTHER types' listings, never this type's own —

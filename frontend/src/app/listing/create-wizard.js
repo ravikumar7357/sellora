@@ -184,7 +184,9 @@ function cwStep1Html() {
   const loading = typeof FF !== 'undefined' && CL.pt && FF.loading[String(CL.pt).toUpperCase()] ? '<div class="muted"><span class="spin"></span> Reading the saved template…</div>' : '';
   const miss = typeof FF !== 'undefined' && FF.miss && FF.miss.pt === String(CL.pt || '').toUpperCase() ? FF.miss : null;
   const missHtml = miss ? `<div class="cw-need" data-cw-miss>Download <b>${cwEsc(miss.pt)}</b> from <b>${cwEsc(miss.brand)}</b>'s Seller Central (Catalog → Add Products via Upload) and upload it here — the saved one is ${cwEsc(miss.have.join(' / '))}'s, and Amazon takes a brand only from its own account's template.</div>` : '';
-  return missHtml + `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
+  // (9 Dec 2026) New listing: the competitors first — Fetch reads them, and the product type most of them use picks the saved template
+  const comp = CL.mode === 'new' ? cwCompHtml({ compact: true }) : '';
+  return comp + missHtml + `<label class="cw-drop" data-cw-drop><input type="file" accept=".xlsm,.xlsx" data-ff-file="1" hidden><span class="cw-drop-i" aria-hidden="true">⬆</span>`
     + `<b>${tpl ? 'Upload another template' : "Upload Amazon's flat-file template for this category"}</b><small>.xlsx or .xlsm from Seller Central → Catalog → Add Products via Upload — drop it here or click</small></label>`
     + pend + found + loading + (tpl && typeof cpfViewHtml === 'function' ? cpfViewHtml() : '') + cards
     + (CL.mode === 'clone' ? '<div class="cw-help muted">Existing listing: once you pick the SKU in step 2, the saved template of its product type is chosen by itself.</div>' : '');
@@ -201,6 +203,9 @@ function cwBasicsHtml() {
   const sug = CL.mode === 'new' && typeof cnSuggest === 'function' ? cnSuggest((CL.cn && CL.cn.comps) || []) : {};
   const fill = '<span class="cw-fill">fill this</span>';
   const was = k => (CL.mode === 'clone' && CL.src ? ({ colours: CL.srcColour, sizes: CL.srcSize }[k] || '') : '');
+  // (9 Dec 2026) the material most of the competitors agree on, put in the empty box after Fetch — marked until it is changed
+  const tk = CL.mode === 'new' && CL.cn && CL.cn.took && CL.cn.took.material;
+  const took = tk && String(wb.material || '').trim() === tk.v ? tk : null;
   const use = (k, v, n) => (v ? `<button type="button" class="cw-sug" data-cw="sug" data-cw-k="${k}" data-cw-v="${cwEsc(v)}" title="Most of the competitors">From competitors: ${cwEsc(v)}${n ? ` (${n})` : ''} — use</button>` : '');
   const box = (k, label, ph, o) => {
     o = o || {};
@@ -211,7 +216,7 @@ function cwBasicsHtml() {
   const brand = `<label class="cw-f"><span>Brand</span><select data-cw-in="brandName"><option value="">— choose —</option>${CW_BRANDS.map(b => `<option${wb.brandName === b[0] ? ' selected' : ''}>${b[0]}</option>`).join('')}</select>${wb.brandName ? '' : '<span class="cw-fill">fill this</span>'}</label>`;
   return `<div class="cw-card"><div class="cw-h">Our basics <small class="muted">only what is true for OUR product — empty until you type it</small></div><div class="cw-basics">${brand}`
     + box('product', 'Product name', textile ? 'e.g. Tablecloth' : 'e.g. Moisture Absorber', { need: true })
-    + box('material', 'Material', textile ? 'e.g. 100% Cotton' : 'e.g. Activated Charcoal', { need: !textile, sug: use('material', sug.material && sug.material.v, sug.material && sug.material.n) })
+    + box('material', 'Material', textile ? 'e.g. 100% Cotton' : 'e.g. Activated Charcoal', { need: !textile, sug: took ? `<span class="cn-took" data-cn-took>${took.picked ? 'picked from competitors' : `from competitors (${took.n} of ${took.of})`} — check it</span>` : use('material', sug.material && sug.material.v, sug.material && sug.material.n) })
     + box('colours', 'Colour(s)', 'one per line (add "= 305" for its own SKU code)', { area: true, need: textile, opt: !textile, sug: cwCodeMiss() })
     + box('sizes', 'Size(s)', textile ? 'one per line, e.g. 120x80' : 'one per line, e.g. 10.5 oz', { area: true, need: true, sug: use('sizes', sug.size && sug.size.v, sug.size && sug.size.n) + (textile ? cwRoundHint(wb.sizes) : '') + (typeof ffSwHtml === 'function' ? ffSwHtml() : '') })
     + box('pack', 'Pack / count', 'e.g. Pack of 10', { opt: true, sug: use('pack', sug.pack && sug.pack.v, sug.pack && sug.pack.n) })
@@ -226,22 +231,36 @@ function cwPick(k, label, opts, help) {
   const v = cwWb()[k];
   return `<label class="cw-f"><span>${label}</span><select data-cw-in="${k}"><option value="">— choose —</option>${opts.map(([val, t]) => `<option value="${cwEsc(val)}"${v === val ? ' selected' : ''}>${cwEsc(t)}</option>`).join('')}</select>${v ? '' : '<span class="cw-fill">fill this</span>'}<small class="muted">${cwEsc(help)}</small></label>`;
 }
-function cwCompHtml() {
+/** The competitors' card. o.compact (Step 1): the box, Fetch, each ASIN's read and the product type most of them use; Step 2: + what they
+ *  say, the side-by-side comparison and the attributes' votes (create-new.js). */
+function cwCompHtml(o) {
+  o = o || {};
   const s = typeof cnS === 'function' ? cnS() : null;
   if (!s) return '';
   const p = typeof cnParse === 'function' ? cnParse(s.input) : { asins: [], bad: [] };
   const busy = CL.busy === 'cnfetch';
   const chips = (s.comps || []).map(c => `<span class="cw-cchip" title="${cwEsc(c.title)}"><b>${cwEsc(c.brand || c.asin)}</b> · ${cwEsc(c.title.slice(0, 48))}${c.title.length > 48 ? '…' : ''}${c.attrs.size ? ' · ' + cwEsc(c.attrs.size) : ''}</span>`).join('');
   const common = typeof cnCommon === 'function' ? cnCommon(s.comps) : [];
-  return `<div class="cw-card"><div class="cw-h">Competitors <small class="muted">paste up to 5 ASINs or Amazon links — Fetch only reads them</small></div>`
+  // (9 Dec 2026) the product type most of them use, against the template chosen — one click to switch
+  const pv = typeof cnPtVote === 'function' ? cnPtVote(s.comps || []) : { pt: '' };
+  const ptLine = !pv.pt ? '' : CL.pt && String(CL.pt).toUpperCase() !== pv.pt
+    ? `<div class="cw-warn" data-cw-ptnote>Most of these competitors are <b>${cwEsc(pv.pt)}</b> (${pv.n} of ${pv.of}); your template is ${cwEsc(CL.pt)}. <button type="button" class="ghost im-b" data-cw="tpl" data-cw-pt="${cwEsc(pv.pt)}">Use ${cwEsc(pv.pt)}</button></div>`
+    : `<div class="cw-help muted" data-cw-ptnote>Product type: <b>${cwEsc(pv.pt)}</b> — ${pv.n} of ${pv.of} of them${CL.pt ? '' : ' (choose its template below)'}</div>`;
+  const list = typeof cnFetchListHtml === 'function' ? cnFetchListHtml() : '';
+  const head = `<div class="cw-card${o.compact ? ' cw-comp1' : ''}" data-cw-comp><div class="cw-h">Competitors <small class="muted">paste up to 5 ASINs or Amazon links — Fetch only reads them (amazon.com)</small></div>`
     + `<div class="cw-row"><textarea data-cn-in="input" rows="2" placeholder="B07YD4XCT3, https://www.amazon.com/dp/B0BTK8T3FN">${cwEsc(s.input)}</textarea>`
     + `<button type="button" class="${p.asins.length ? 'sp-main' : 'ghost im-b'}" data-cn="fetch" style="width:auto;padding:5px 14px"${p.asins.length && !busy ? '' : ' disabled'}>${busy ? 'Reading…' : `Fetch ${p.asins.length || ''}`.trim()}</button></div>`
-    + (p.bad.length ? `<div class="err" style="font-size:12px">Not an ASIN or Amazon link: ${cwEsc(p.bad.slice(0, 4).join(', '))}</div>` : '')
-    + (s.ptNote ? `<div class="cw-warn">${cwEsc(s.ptNote)}</div>` : '')
+    + (p.over ? `<div class="err" style="font-size:12px" data-cw-over>${p.over} more than the 5 allowed — only the first 5 are read</div>` : '')
+    + (p.bad.length && !list ? `<div class="err" style="font-size:12px">Not an ASIN or Amazon link: ${cwEsc(p.bad.slice(0, 4).join(', '))}</div>` : '')
+    + list + ptLine;
+  if (o.compact) return head + (s.comps && s.comps.length ? `<div class="cw-help muted">${s.comps.length} read — what they say, the comparison and their attributes are in Step 2.</div>` : '') + '</div>';
+  return head
     + (s.comps && s.comps.length ? `<div class="cw-sub">What competitors say</div><div class="cw-cchips">${chips}<button type="button" class="ghost im-b" data-cw="details" aria-expanded="${CW.details}">${CW.details ? 'Hide details' : 'Show details'}</button></div>`
       + (CW.details ? `<div class="cn-comps">${s.comps.map(cnCompHtml).join('')}</div>` : '')
       + (common.length ? `<div class="cw-sub">Words most of them use</div><div class="cn-row">${common.slice(0, 16).map(x => `<span class="cn-chip">${cwEsc(x.w)}</span>`).join('')}</div>` : '')
-      + (s.via === 'cat' ? '<div class="cw-help muted">Sales rank and price come after the backend update.</div>' : '') : '') + '</div>';
+      + (typeof cnTruthHtml === 'function' ? cnTruthHtml() : '')                         // (9 Dec 2026, 2nd) What's true for OUR product?
+      + (typeof cnSideHtml === 'function' ? cnSideHtml() : '') + (typeof cnVotesHtml === 'function' ? cnVotesHtml() : '')
+      + (s.via === 'cat' ? '<div class="cw-help muted">Sales rank, price and the number of pictures come after the backend update.</div>' : '') : '') + '</div>';
 }
 function cwSkuHtml() {
   const v = CL.src || '';
@@ -265,9 +284,13 @@ function cwWriteHtml() {
     const ready = CL.pt && b.product && (b.size || !cwIsTextile());
     const gen = CL.busy === 'cngen';
     const miss = typeof cnMissing === 'function' ? cnMissing() : [];
-    return `<div class="cw-card"><div class="cw-h">The text <small class="muted">${ai ? '✨ the AI writes it in our style' : 'prepared by our rules from your facts'} — every option checked; copying a competitor is flagged</small></div>`
+    // (9 Dec 2026) ✨ Mix (its cost before the click, or why it cannot run) and Prepare from our rules; every option editable before Use selected
+    const btns = typeof cnMixBtnsHtml === 'function' ? cnMixBtnsHtml(ready, 'Product name and size first')
+      : `<button type="button" class="${ready ? 'sp-main' : 'ghost im-b'} ai-btn" data-cn="gen" style="width:auto;padding:5px 14px"${ready && !gen ? '' : ' disabled'}${ready ? '' : ' title="Product name and size first"'}>${gen ? (ai ? '✨ Writing…' : 'Preparing…') : s.gen ? (ai ? '✨ Generate again' : 'Prepare again') : (ai ? '✨ Generate' : 'Prepare the text')}</button>`;
+    const n = (s.comps || []).length;
+    return `<div class="cw-card"><div class="cw-h">The text <small class="muted">${ai ? `✨ the AI writes it in our style${n ? `, mixing the best points of ${n} competitor${n === 1 ? '' : 's'}` : ''}` : 'prepared by our rules from your facts'} — every option checked and editable; no sentence or brand name of a competitor's</small></div>`
       + (miss.length ? `<div class="cw-gap">Still to fill: ${miss.map(m => `<span class="cw-fill">${cwEsc(m)}</span>`).join(' ')}</div>` : '')
-      + `<button type="button" class="${ready ? 'sp-main' : 'ghost im-b'} ai-btn" data-cn="gen" style="width:auto;padding:5px 14px"${ready && !gen ? '' : ' disabled'}${ready ? '' : ' title="Product name and size first"'}>${gen ? (ai ? '✨ Writing…' : 'Preparing…') : s.gen ? (ai ? '✨ Generate again' : 'Prepare again') : (ai ? '✨ Generate' : 'Prepare the text')}</button>`
+      + btns
       + (typeof cnGenHtml === 'function' ? cnGenHtml() : '') + (s.used && CL.title ? '<div class="cw-found">✓ In the listing — Next for the rows</div>' : '') + '</div>';
   }
   // Existing: the clone's own text with the new colour / size, by our rules (and the AI when set up)
