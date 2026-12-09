@@ -57,8 +57,10 @@ one-off container of the live image, with the droplet's settings and the switche
 
 **THE BLOCKER, FIRST: the nightly cannot move here until the ERP has its own way to build `shopSku` / `shopSkuCPC`**
 (Replenish-App reads them). Apps Script's nightly builds them in its `shopSku` step and Sellora never will (they are the
-ERP's), so turning Apps Script's nightly off would stop them. The nightly also waits for Vansh's batch 11 (its `daily`
-and `shop` steps). `sellora adsjobs status` says what each timer still waits for.
+ERP's), so turning Apps Script's nightly off would stop them. Its `daily` and `shop` steps are in (batch 11a), so the code
+holds the nightly back on purpose: `NIGHTLY_ERP_BUILDS_SHOPSKU = false` in `backend/src/modules/ads/timers/nightly.ts`.
+`sellora adsjobs status` keeps saying WAITING until a commit sets it to true, on the day the ERP builds them itself (it
+also says what each other timer still waits for).
 
 ### Side runs (to compare with Apps Script before the switch)
 
@@ -91,7 +93,7 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | match: the same (`matchRunNow` = `--reset`; `matchStatus` = `status`) | `sellora adsjobs match` · `sellora adsjobs match --until-done` · `sellora adsjobs match --reset` |
 | ent: one read of both brands now (`entRunNow`, `entTest`; there is no pass, so no `--reset`) | `sellora adsjobs ent` |
 | dec: the same as match (`decRunNow` = `--reset`; `decStatus` = `status`) | `sellora adsjobs dec` · `sellora adsjobs dec --until-done` · `sellora adsjobs dec --reset` |
-| Compare with Apps Script | `sellora parity --side batch-13a` (v2: `--side batch-13b`; match: `--side batch-13c`; ent and dec: `--side batch-13d`; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days; `at`, `stAt` and `against` are ignored |
+| Compare with Apps Script | `sellora parity --side batch-13a` (the nightly's `daily`, 11a: `--side batch-11a`; v2: `--side batch-13b`; match: `--side batch-13c`; ent and dec: `--side batch-13d`; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days; `at`, `stAt` and `against` are ignored |
 
 The first side run copies `sessHave` (the weeks of sessions Apps Script already holds) from `?cacheState`, so it asks
 only for the weeks Apps Script would. The report names are Apps Script's own, so Amazon answers a repeat with the report
@@ -111,8 +113,9 @@ names to `MIRROR_SKIP` IS the switch on this side: the mirror stops copying them
 the timer — the mirror and a job never both write one cache. The server's start-up log says, for each timer, `job is
 LIVE` or `job is WAITING` with the names still missing.
 
-**nightly** — blocked until the ERP builds `shopSku` itself (above) and batch 11's `daily` + `shop` are in:
-1. `sellora adsjobs status`: nothing waiting but the `MIRROR_SKIP` names.
+**nightly** — blocked until the ERP builds `shopSku` itself (above):
+1. A commit sets `NIGHTLY_ERP_BUILDS_SHOPSKU = true` (the ERP builds `shopSku` / `shopSkuCPC` itself now) and is deployed.
+   `sellora adsjobs status`: nothing waiting but the `MIRROR_SKIP` names.
 2. After Apps Script's pass is done that morning (`?cacheState`: phase `done`), whoever has Apps Script access runs
    `removeNightly` in the editor (its trigger off).
 3. Run the mirror once (`sellora mirror`), so the real caches are today's.
@@ -134,7 +137,7 @@ LIVE` or `job is WAITING` with the names still missing.
 4. The next morning: `sellora adsjobs status` shows v2's round for today with phase `done`, and `?cache=v2_adsAsin` here has
    today's `at` and `missing: []` (or the windows Amazon would not deliver).
 
-**match** — can move on its own, any day (no ERP or batch 11 blocker):
+**match** — can move on its own, any day (no ERP blocker):
 1. `sellora adsjobs status`: match WAITING only for `matchBiz, matchAds` in `MIRROR_SKIP`.
 2. Before 14:00 India time (when Apps Script's pass starts), or after that day's pass is over: run `matchStop` in the
    editor (its trigger off).
@@ -147,7 +150,7 @@ LIVE` or `job is WAITING` with the names still missing.
 6. After 14:00 the next day plus about an hour: `sellora adsjobs status` shows that day's pass with phase `done`,
    `?cache=matchBiz` here has its `at`, and the `match` rows in `job_runs` are `ok`.
 
-**ent** — can move on its own, any day (no ERP or batch 11 blocker; it keeps no state):
+**ent** — can move on its own, any day (no ERP blocker; it keeps no state):
 1. `sellora adsjobs status`: ent WAITING only for `adEntities` in `MIRROR_SKIP`.
 2. Between two reads (after 07:00 or 19:00, once `?cache=adEntities` shows that read's `at`): run `entStop` in the
    editor (its two triggers off).
@@ -157,7 +160,7 @@ LIVE` or `job is WAITING` with the names still missing.
 5. After the next 07:00 or 19:00: `?cache=adEntities` here has that read's `at` and `err: {}`, and the `ent` rows in
    `job_runs` are `ok`.
 
-**dec** — can move on its own, any day (no ERP or batch 11 blocker):
+**dec** — can move on its own, any day (no ERP blocker):
 1. `sellora adsjobs status`: dec WAITING only for `stSettled, stRecent, tgtSettled, tgtRecent, plcSettled, plcRecent` in
    `MIRROR_SKIP`.
 2. Before 15:00 India time (when Apps Script's `decStart` fires), or after that day's pass is over (its six caches

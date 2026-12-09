@@ -8,14 +8,14 @@ import { liveCheck } from '../src/core/jobs/live.ts';
 import { adsByHand } from '../src/modules/ads/timers/by-hand.ts';
 import { NIGHTLY_TIMER } from '../src/modules/ads/timers/jobs.ts';
 import {
-  NIGHTLY_PHASES, nightlyRedoAds, nightlyReset, nightlyTick, nightlyWaiting, nState_, nSaveState_, type NightlyPhase,
+  NIGHTLY_HOLDS, NIGHTLY_PHASES, nightlyRedoAds, nightlyReset, nightlyTick, nightlyWaiting, nState_, nSaveState_,
 } from '../src/modules/ads/timers/nightly.ts';
 import { adStateAll_, adStateLetter_ } from '../src/modules/ads/timers/wide.ts';
 import { weeklyKeys_ } from '../src/modules/ads/weekly.ts';
 import { order, ordersOf, same } from './ads-standin.ts';
 import { Amazon13, asin, MIN, runsOf, sku, timers13, type J } from './ads-13-standin.ts';
 
-const SIDE_WRITES = NIGHTLY_TIMER.writes.filter(n => n !== 'daily');
+const SIDE_WRITES = NIGHTLY_TIMER.writes;                   // `daily` too, since batch 11a (its daily + shop steps)
 const TODAY = '2026-12-08';
 
 /** Apps Script's sessHave: every finished week of the 26 held as "no data" (2), so a pass asks only the current week. */
@@ -30,7 +30,7 @@ const orders = () => ordersOf([
   order('CPC', '2026-12-01', 'o3', asin('CPC'), 3, 60),
 ]);
 
-test('nightly, side run by hand: a whole pass, both brands — weekly → adsAsk → adsGet → sess → done; only side_ copies; reads only', async () => {
+test('nightly, side run by hand: a whole pass, both brands — daily → shop → weekly → adsAsk → adsGet → sess → done; only side_ copies; reads only', async () => {
   const amazon = new Amazon13();
   const t = timers13(amazon, { orders: await orders(), catalog: [{ brand: 'SP', sku: sku('SP'), parent_asin: 'B0PARENTSP' }] });
   const weeks = weeklyKeys_(t.deps(true), 26);
@@ -39,10 +39,10 @@ test('nightly, side run by hand: a whole pass, both brands — weekly → adsAsk
   const out: string[] = [];
   const code = await adsByHand(t.services, ['nightly', '--until-done'], { out: l => out.push(l) }, { now: t.clock.now, log: t.log });
   assert.equal(code, 0, out.join('\n'));
-  assert.match(out[0]!, /^nightly: SIDE RUN — writes side_ copies only \(side_nightly, side_NIGHTLY_STATE\), never a real name\. Not live: not in MIRROR_SKIP: daily, weekly, .*, sessions; steps daily, shop are not in Sellora yet \(batch 11\)/);
+  assert.match(out[0]!, /^nightly: SIDE RUN — writes side_ copies only \(side_nightly, side_NIGHTLY_STATE\), never a real name\. Not live: not in MIRROR_SKIP: daily, weekly, .*, sessions; the ERP does not build shopSku \/ shopSkuCPC itself yet/);
   assert.equal(out[1], '  Apps Script\'s nightly pass for 2026-12-08 is done (finished 2026-12-08 05:20)');
   assert.equal(out[2], '  copied sessHave (50 brand-weeks) from Apps Script\'s ?cacheState, so the side run does not ask for those weeks again');
-  assert.match(out[3]!, /^tick 1: ok · day 2026-12-08 · phase sess · .* · wrote side_weekly, side_dailyAsin, side_ads, side_adsAsin, side_adsAsinDay, side_srchTerm, side_targeting, side_adGroup, side_placement, side_sessions$/);
+  assert.match(out[3]!, /^tick 1: ok · day 2026-12-08 · phase sess · .* · wrote side_daily, side_weekly, side_dailyAsin, side_ads, side_adsAsin, side_adsAsinDay, side_srchTerm, side_targeting, side_adGroup, side_placement, side_sessions$/);
   assert.match(out[5]!, /^tick 3: ok · day 2026-12-08 · phase done · .* · finished 2026-12-08 05:50 · wrote side_sessions$/);
   assert.equal(out[6], 'The pass is done.');
 
@@ -53,8 +53,8 @@ test('nightly, side run by hand: a whole pass, both brands — weekly → adsAsk
   assert.equal(await t.services.props!.getProperty('NIGHTLY_STATE'), null);
   const st = JSON.parse((await t.services.props!.getProperty('side_NIGHTLY_STATE'))!);
   assert.equal(st.phase, 'done'); assert.equal(st.day, TODAY); same(st.sessCur, { SP: 1, CPC: 1 });
-  assert.deepEqual(runsOf(t.jobLog).map(r => [r.job, r.status, r.rows]), [['side_nightly', 'ok', 10], ['side_nightly', 'ok', 1], ['side_nightly', 'ok', 1]]);
-  for (const n of ['weekly', 'dayAsin', 'ads', 'adsAsin', 'adsAsinDay', 'srchTerm', 'targeting', 'adGroup', 'placement', 'sessions']) {
+  assert.deepEqual(runsOf(t.jobLog).map(r => [r.job, r.status, r.rows]), [['side_nightly', 'ok', 11], ['side_nightly', 'ok', 1], ['side_nightly', 'ok', 1]]);
+  for (const n of ['daily', 'weekly', 'dayAsin', 'ads', 'adsAsin', 'adsAsinDay', 'srchTerm', 'targeting', 'adGroup', 'placement', 'sessions']) {
     assert.deepEqual(await t.services.scratch!.readRaw('side_nightly', n), [], 'scratch ' + n + ' emptied');
   }
 
@@ -122,39 +122,29 @@ test('nightly: a fresh pass starts at the first tick on a new day at or after 05
   assert.ok(t.logs.some(l => l.msg === 'nightly: starting a FRESH pass' && l.o.reset === true));
 });
 
-test('nightly: daily, shop and shopSku have no code here — skipped to weekly (logged), so it waits; Vansh\'s two phases slot in by name', async () => {
-  same(nightlyWaiting(), ['steps daily, shop are not in Sellora yet (batch 11): turning off Apps Script\'s nightly would stop them']);
+test('nightly: shopSku has no code here (the ERP\'s) — skipped to weekly, logged; the ERP hold keeps the nightly waiting until it is lifted', async () => {
+  const hold = 'the ERP does not build shopSku / shopSkuCPC itself yet: turning off Apps Script\'s nightly would stop them (NIGHTLY_ERP_BUILDS_SHOPSKU = false; docs/runbook.md, the blocker)';
+  same(nightlyWaiting(), [hold]);
   same(NIGHTLY_TIMER.waiting([]), nightlyWaiting());
   const all = [...NIGHTLY_TIMER.writes];
-  assert.equal(liveCheck(all, all, NIGHTLY_TIMER.waiting(all)).live, false, 'never live while a step is missing, even with every name skipped');
+  assert.equal(liveCheck(all, all, NIGHTLY_TIMER.waiting(all)).live, false, 'never live while held, even with every name skipped');
 
   const amazon = new Amazon13();
   const t = timers13(amazon, { orders: await orders() });
   const d = t.deps(true);
   await nSaveState_(d, { sessHave: allWeeksHeld(weeklyKeys_(d, 26)) });
   await nightlyTick(d);
-  // a fresh pass starts at daily, which jumps straight to the next step that HAS code (shop and shopSku have none): weekly
-  same(t.logs.filter(l => l.msg === 'nightly: step skipped').map(l => l.o), [{ phase: 'daily', why: 'not in Sellora yet (batch 11, Vansh)', next: 'weekly' }]);
-  assert.ok((await t.services.cacheDocs!.read('main', 'side_weekly')) !== null);
+  same(t.logs.filter(l => l.msg === 'nightly: step skipped').map(l => l.o), [{ phase: 'shopSku', why: 'stays with the ERP', next: 'weekly' }]);
+  assert.ok((await t.services.cacheDocs!.read('main', 'side_weekly')) !== null, 'then weekly ran');
+  assert.equal(NIGHTLY_PHASES.shopSku, undefined);
 
-  // batch 11: Vansh adds daily and shop (two lines in NIGHTLY_PHASES); shopSku is never added
-  const ran: string[] = [];
-  const daily: NightlyPhase = async st => { ran.push('daily'); st.phase = 'shop'; return true; };
-  const shop: NightlyPhase = async st => { ran.push('shop'); st.phase = 'shopSku'; return true; };
-  NIGHTLY_PHASES.daily = daily; NIGHTLY_PHASES.shop = shop;
+  NIGHTLY_HOLDS.NIGHTLY_ERP_BUILDS_SHOPSKU = true;
   try {
     same(nightlyWaiting(), []);
     assert.equal(liveCheck(all, all, nightlyWaiting()).live, true);
     assert.equal(liveCheck(all, all.slice(1), nightlyWaiting()).live, false);
-    const t2 = timers13(new Amazon13(), { orders: await orders() });
-    const d2 = t2.deps(true);
-    await nSaveState_(d2, { sessHave: allWeeksHeld(weeklyKeys_(d2, 26)) });
-    await nightlyTick(d2);
-    same(ran, ['daily', 'shop']);
-    same(t2.logs.filter(l => l.msg === 'nightly: step skipped').map(l => l.o), [{ phase: 'shopSku', why: 'stays with the ERP', next: 'weekly' }]);
-    assert.ok((await t2.services.cacheDocs!.read('main', 'side_weekly')) !== null, 'then weekly ran');
   } finally {
-    delete NIGHTLY_PHASES.daily; delete NIGHTLY_PHASES.shop;
+    NIGHTLY_HOLDS.NIGHTLY_ERP_BUILDS_SHOPSKU = false;
   }
 });
 
@@ -164,7 +154,8 @@ test('nightly weekly: checked against the daily cache (a bad week listed, publis
   const d = t.deps(true);
   const days: J = { '2026-11-29': [10], '2026-11-30': [10], '2026-12-01': [10], '2026-12-02': [10], '2026-12-03': [10], '2026-12-04': [10], '2026-12-05': [10] };
   await t.services.cacheDocs!.write('main', 'daily', { at: 'x', d: { SP: days } });           // the mirror's copy: read, never written
-  await nSaveState_(d, { sessHave: allWeeksHeld(weeklyKeys_(d, 26)) });
+  // from the weekly step (a pass from the start would build side_daily first, and the check would read that)
+  await nSaveState_(d, { day: TODAY, phase: 'weekly', book: 0, row: 2, acc: {}, pending: [], sessHave: allWeeksHeld(weeklyKeys_(d, 26)) });
   await nightlyTick(d);
   const wk = await t.services.cacheDocs!.read('main', 'side_weekly') as J;
   same(wk.check, { checked: 1, bad: [{ brand: 'SP', wk: '2026-11-29', weekly: 61, daily: 70, ratio: 0.87 }], at: '2026-12-08 05:30' });
@@ -176,7 +167,8 @@ test('nightly weekly: checked against the daily cache (a bad week listed, publis
   const a2 = new Amazon13();
   const t2 = timers13(a2, { orders: null });
   const d2 = t2.deps(true);
-  await nSaveState_(d2, { sessHave: allWeeksHeld(weeklyKeys_(d2, 26)) });
+  const weeklyStep = { day: TODAY, phase: 'weekly', book: 0, row: 2, acc: {}, pending: [], sessHave: allWeeksHeld(weeklyKeys_(d2, 26)) };
+  await nSaveState_(d2, weeklyStep);
   await nightlyTick(d2);
   const st = await nState_(d2);
   assert.match(st.lastError, /^Could not open orders workbook #0: /);
@@ -185,7 +177,7 @@ test('nightly weekly: checked against the daily cache (a bad week listed, publis
   assert.equal(await t2.services.cacheDocs!.read('main', 'side_weekly'), null, 'no weekly cache from a failed scan');
   same(t2.services.mail.sentCount, { logged: 1, sent: 0 });
   // the same failure again within 6 hours: no second mail
-  await nightlyReset(d2); await nightlyTick(d2);
+  await nSaveState_(d2, weeklyStep); await nightlyTick(d2);
   same(t2.services.mail.sentCount, { logged: 1, sent: 0 });
 });
 
@@ -289,7 +281,7 @@ test('nightly: a tick that crashes keeps the error in the state and mails (once)
   assert.equal(r.status, 'ok');
   assert.equal(r.details!.lastError, 'scratch table down');
   const st = await nState_(d);
-  assert.equal(st.phase, 'weekly'); assert.equal(st.lastError, 'scratch table down');
+  assert.equal(st.phase, 'daily'); assert.equal(st.lastError, 'scratch table down');          // the first step that appends
   same(t.services.mail.sentCount, { logged: 1, sent: 0 });
 });
 

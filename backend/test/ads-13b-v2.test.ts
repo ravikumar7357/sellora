@@ -9,7 +9,7 @@ import { Scheduler } from '../src/core/jobs/scheduler.ts';
 import { moduleJobs } from '../src/modules/index.ts';
 import { adsByHand } from '../src/modules/ads/timers/by-hand.ts';
 import { NIGHTLY_TIMER, V2_TIMER } from '../src/modules/ads/timers/jobs.ts';
-import { NIGHTLY_PHASES } from '../src/modules/ads/timers/nightly.ts';
+import { NIGHTLY_HOLDS } from '../src/modules/ads/timers/nightly.ts';
 import { ordersSeedV2_, ppcFetchV2_, v2nState_, v2nSave_, v2Reset, v2Tick, weeklySalesChunkV2_ } from '../src/modules/ads/timers/v2.ts';
 import type { Sheet } from '../src/core/data/books.ts';
 import { SIDE_BATCHES, SIDE_IGNORE } from '../../tools/parity.ts';
@@ -248,8 +248,7 @@ test('V2Ads.gs ppcFetchV2_: ad units at [5]; a report without the column keeps f
 test('v2 goes live only with the nightly (it follows its pass and checks against its weekly); --until-done waits for TODAY\'s round', async () => {
   const all = [...NIGHTLY_TIMER.writes, ...V2];
   same(V2_TIMER.waiting(all), ['the nightly is not live here yet: v2 follows its pass and checks against its weekly cache (switch both the same day)']);
-  NIGHTLY_PHASES.daily = async st => { st.phase = 'shop'; return true; };
-  NIGHTLY_PHASES.shop = async st => { st.phase = 'shopSku'; return true; };
+  NIGHTLY_HOLDS.NIGHTLY_ERP_BUILDS_SHOPSKU = true;
   try {
     same(V2_TIMER.waiting(all), []);
     same(V2_TIMER.waiting(V2), ['the nightly is not live here yet: v2 follows its pass and checks against its weekly cache (switch both the same day)']);
@@ -261,7 +260,7 @@ test('v2 goes live only with the nightly (it follows its pass and checks against
     sch.start(moduleJobs(t.services).jobs);
     assert.deepEqual([...sch.planned.keys()].filter(k => k === 'nightly' || k === 'v2'), ['nightly', 'v2']);
     assert.equal(sch.planned.get('v2')!.toISOString(), '2026-12-08T00:10:00.000Z');
-  } finally { delete NIGHTLY_PHASES.daily; delete NIGHTLY_PHASES.shop; }
+  } finally { NIGHTLY_HOLDS.NIGHTLY_ERP_BUILDS_SHOPSKU = false; }
   assert.equal(V2_TIMER.passDone({ day: '2026-12-07', phase: 'done' }, TODAY), false, 'yesterday\'s round: keep waiting for today\'s');
   assert.equal(V2_TIMER.passDone({ day: TODAY, phase: 'adsGet' }, TODAY), false);
   assert.equal(V2_TIMER.passDone({ day: TODAY, phase: 'done' }, TODAY), true);

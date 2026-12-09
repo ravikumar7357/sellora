@@ -85,7 +85,7 @@ Apps Script runs five timers for the ads screens. They come here in four parts: 
 
 | Timer | When | What it reads | What it writes | Status |
 |---|---|---|---|---|
-| `nightly` (Nightly.gs `nightlyTick`) | every 10 minutes; a fresh pass at the first tick of a new day at or after 05:00 India time (or after `--reset`) | the orders (Sellora's copy of the ERP's); per brand 3 × 31-day PPC reports and one 30-day search-term, targeting, ad-group and placement report; the Sponsored Products lists (product ads, ad groups, campaigns); SP Sales & Traffic per week | caches `weekly`, `dailyAsin`, `ads`, `adsAsin`, `adsAsinDay`, `srchTerm`, `targeting`, `adGroup`, `placement`, `sessions`; state `NIGHTLY_STATE`; scratch job `nightly` | SHADOW (its steps weekly, adsAsk, adsGet, sess) |
+| `nightly` (Nightly.gs `nightlyTick`) | every 10 minutes; a fresh pass at the first tick of a new day at or after 05:00 India time (or after `--reset`) | the orders (Sellora's copy of the ERP's); Ridhi's Shopify store (orders, 800 days); per brand 3 × 31-day PPC reports and one 30-day search-term, targeting, ad-group and placement report; the Sponsored Products lists (product ads, ad groups, campaigns); SP Sales & Traffic per week | caches `daily`, `weekly`, `dailyAsin`, `ads`, `adsAsin`, `adsAsinDay`, `srchTerm`, `targeting`, `adGroup`, `placement`, `sessions`; state `NIGHTLY_STATE`; scratch job `nightly` | SHADOW (its steps daily, shop (11a), weekly, adsAsk, adsGet, sess); held until the ERP builds `shopSku` |
 | `v2` (V2Nightly.gs `v2Tick`) | every 10 minutes; a round a day at the first tick at or after 05:00 once the MAIN nightly has started today's pass (or after `--reset`); never while the main nightly is in daily, shop, shopSku, weekly, adsAsk or adsGet | the orders again, now with an orders count; the main `weekly` cache (its check); per brand 3 × 31-day PPC reports WITH ad units (`ppcwu-…`) | caches `v2_weekly`, `v2_dailyAsin`, `v2_adsAsin`, `v2_adsAsinDay`; state `V2N_STATE`; scratch job `v2` | SHADOW |
 | `match` (AmazonMatch.gs `matchTick`) | every 10 minutes; a pass a day at the first tick at or after 14:00 India time (the Pacific day has ended), or after `--reset` | per brand Seller Central's Business Report by date (SP-API Sales & Traffic, PARENT, by day) and the SP, SB and SD campaign reports per day; the last 62 days each pass, the first time two years / as far back as Amazon keeps | caches `matchBiz`, `matchAds` (days replaced, history kept); state `MATCH_STATE` | SHADOW |
 | `ent` (AdsEntities.gs `entTick`) | at 07:00 and 19:00 India time (by hand: `adsjobs ent` = `entRunNow`) | per brand eight Sponsored Products lists: keywords, targets, the four kinds of negative, campaigns, ad groups | cache `adEntities` (the Ads store); no state | SHADOW |
@@ -99,13 +99,13 @@ rows in `sellora.job_scratch` (core's scratch store); the script lock is the run
 failures mail through core's `jobAlert_` (only when `MAIL_OUT` = 1, once in 6 hours per problem).
 
 **The steps, in Apps Script's order:** daily → shop → shopSku → weekly → adsAsk → adsGet → sess → done.
-`NIGHTLY_PHASES` (`timers/nightly.ts`) lists the steps that have code here. **Vansh adds `daily` and `shop` there in batch
-11** (two lines; the comment above the list says how). `shopSku` stays with the ERP and is never added. A step with no
-code is skipped (logged) to the next step that has code. `weekly`, `ads` and `sessions` do not need `daily`'s output from
-the same pass: only the weekly CHECK reads the `daily` cache, whatever copy is there (the mirror's until batch 11).
+`NIGHTLY_PHASES` (`timers/nightly.ts`) lists the steps that have code here: all but `shopSku` (`daily` and `shop` came in
+batch 11a, 9 Dec, when batches 11 and 12 moved to Vishesh). `shopSku` stays with the ERP and is never added: it is skipped
+(logged) to `weekly`. The weekly CHECK reads the `daily` cache the same pass has just written (in a side run `side_daily`).
 
 **Live or side (core/jobs/live.ts).** The nightly runs on its own (`TIMERS` = 1, the real caches) only when every cache it
-writes is in `MIRROR_SKIP` and nothing holds it back. Today `daily` and `shop` are missing, so it never does. By hand it is
+writes is in `MIRROR_SKIP` and nothing holds it back. Today the ERP hold does (`NIGHTLY_ERP_BUILDS_SHOPSKU = false`: the
+ERP still needs Apps Script's `shopSku`), so it never does. By hand it is
 a SIDE RUN: `side_<name>` copies, state `side_NIGHTLY_STATE`, scratch `side_nightly`, and it starts only after Apps
 Script's own pass is done that day, one side run at a time. `tools/parity.ts --side batch-13a` compares each side copy with
 Apps Script's real one of the same day.
@@ -143,6 +143,7 @@ Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/a
 | SP `createReport` `GET_SALES_AND_TRAFFIC_REPORT`, `getReport`, `getReportDocument` | the nightly's sessions step (13a) | `SP_REPORT_TYPES_READ`, `SP_KNOWN_READS` |
 | Ads `POST /reporting/reports` type `spAdvertisedProduct` (DAILY, with `unitsSoldClicks30d`), `GET /reporting/reports/{id}` | v2's adsAsk / adsGet (13b) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
 | Ads `POST /reporting/reports` types `spCampaigns`, `sbCampaigns`, `sdCampaigns` (DAILY, by campaign), `GET /reporting/reports/{id}`; SP `createReport` `GET_SALES_AND_TRAFFIC_REPORT` (by date, PARENT), `getReport`, `getReportDocument` | matchTick (13c) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ`, `SP_REPORT_TYPES_READ`, `SP_KNOWN_READS` |
+| Shopify Admin API `GET /orders.json` (Ridhi's store; core's `shopifyGet_`, which can only GET) | the nightly's shop step (11a) | `test/shopify-readonly.test.ts` |
 | Ads `POST /sp/keywords/list`, `/sp/targets/list`, `/sp/negativeKeywords/list`, `/sp/campaignNegativeKeywords/list`, `/sp/negativeTargets/list`, `/sp/campaignNegativeTargets/list`, `/sp/campaigns/list`, `/sp/adGroups/list` (POSTs that only list) | entTick (13d) | `ADS_KNOWN_READS` (`listSponsoredProducts…`; the first six named in 13d) |
 | Ads `POST /reporting/reports` types `spSearchTerm`, `spTargeting`, `spCampaigns` (SUMMARY; placements = `spCampaigns` by `campaignPlacement`), `GET /reporting/reports/{id}` | decTick (13d) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
 
@@ -319,3 +320,20 @@ The report download links (Ads and SP) are Amazon's own storage, fetched plain w
 58. **Not ported** (editor-only): `entSetup`, `entStop` (→ `MIRROR_SKIP`), `entRunNow` / `entTest` (→ `adsjobs ent`),
     `entStatus` (→ `adsjobs status`); `decSetup`, `decStop` (→ `MIRROR_SKIP`), `decRunNow` (→ `dec --reset`), `decStatus`
     (→ `adsjobs status`), `decCheck` (→ read `?cache=tgtSettled`).
+59. **daily (11a):** the orders, both books, 800 days, 12,000 rows a step (batch 6's `dailySalesChunk_`). If the scan
+    fails, the pass jumps straight to `weekly`: no shop step and no `daily` cache that day, and one alert ("Pricing-API
+    nightly orders scan (daily)", mailed only when `MAIL_OUT` = 1).
+60. **shop (11a): Ridhi's store only** (CPC's store is SalesLive.gs's `shopCPC`), newest first, back 800 days. Each slice
+    reads 61 Pacific days, and the day just before it is never read: `shopTo` is a Pacific date turned back into a time as
+    midnight UTC, which is the day before in Pacific. So SHOP's history misses one day in every 62. Sales = line-item price
+    × quantity (no shipping, no tax), voided orders out, the store's own date.
+61. **shop when things go wrong:** a slice whose page walk runs out of time is asked again on the next step (the later read
+    wins, so it counts once). A Shopify error ends the walk with `lastError` and no mail, and `daily` is written with the
+    SHOP days read so far. No `SHOPIFY_STORE` / `SHOPIFY_TOKEN`: the note `shopNote` (Apps Script's own odd characters,
+    "Shopify skipped â€” …") and `daily` without SHOP. An empty store: `SHOP: {}`.
+62. **`daily` is written once, at the end of the shop step**, with SP and CPC from the orders scan; then `shopSku` (the
+    ERP's) is skipped, logged, to `weekly`.
+63. **New: the ERP hold.** With every step in, nothing would stop the nightly going live once its names are in
+    `MIRROR_SKIP` — and turning Apps Script's nightly off would stop the ERP's `shopSku` / `shopSkuCPC`. So
+    `NIGHTLY_ERP_BUILDS_SHOPSKU = false` (`timers/nightly.ts`) keeps it WAITING (`adsjobs status` says why); a commit sets
+    it to true on the day the ERP builds them itself. v2 waits with it.

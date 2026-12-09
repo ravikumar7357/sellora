@@ -51,11 +51,11 @@ const MIN = 60_000;
 
 export const NIGHTLY_TIMER: AdsTimer = {
   name: NIGHTLY_JOB,
-  replaces: 'nightlyTick (Nightly.gs, every 10 min): weekly, adsAsk, adsGet, sess (+ daily, shop from batch 11)',
+  replaces: 'nightlyTick (Nightly.gs, every 10 min): daily, shop, weekly, adsAsk, adsGet, sess (shopSku stays with the ERP)',
   schedule: { everyMinutes: 10 },
   leaseMs: 9 * MIN,
   stateKey: NIGHTLY_STATE,
-  // `daily` is written by the nightly's shop step (batch 11): it is in the list so the nightly can only go live with it.
+  // `daily` is written at the end of the nightly's shop step (batch 11a).
   writes: ['daily', 'weekly', 'dailyAsin', 'ads', 'adsAsin', 'adsAsinDay', 'srchTerm', 'targeting', 'adGroup', 'placement', 'sessions'],
   waiting: () => nightlyWaiting(),
   tick: nightlyTick,

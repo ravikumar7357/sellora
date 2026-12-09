@@ -12,13 +12,13 @@ Read first: `README.md`, `docs/port-map.md` (every route, timer, data store and 
 ## Who does what (from 8 Dec 2026: two people write code again, in parallel)
 | Vansh | Vishesh |
 |---|---|
-| `core/` (he owns it), the timers, `infra/`, `.github/workflows/` | Batches **4 → 6 → 8 → 14 → 13** (inventory, ads, reimbursement), in that order |
+| `core/` (he owns it), the timers, `infra/`, `.github/workflows/` | Batches **4 → 6 → 8 → 14 → 13 → 11 → 12** (inventory, ads, reimbursement, sales timers, listing timers), in that order; 11 and 12 moved from Vansh (agreed 9 Dec) |
 | Batch **0** (server + deploy to DigitalOcean: droplet, Caddy, `infra/server/`, automatic test deploys) | Runs **every** migration (both people's) in the Supabase SQL editor |
-| Then batches **5 → 9 → 10 → 11 → 12**, in that order | Keeps the tables, the project's settings and the backups |
+| Then batches **5 → 9 → 10**, in that order (11 and 12 moved to Vishesh, 9 Dec) | Keeps the tables, the project's settings and the backups |
 | Then the one-time data copy, the page connection + Supabase sign-in (after the freeze), go-live | If his batch needs a change in `core/`, he describes it in his plan and **Vansh decides** |
 
 Each person's Claude writes the migrations for its own batch (rule 9). Done: the foundation (Step B), 7a, 7b, 7c, 2, 3,
-4, 5, 6, 8, 9, 10, live updates, providers.
+4, 5, 6, 8, 9, 10, 13, 14, live updates, providers.
 
 Before starting a batch, check `git log` and `docs/ownership.md`: never redo a route already marked SHADOW.
 

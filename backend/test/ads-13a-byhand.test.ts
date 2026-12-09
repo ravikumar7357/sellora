@@ -13,7 +13,7 @@ import { buildServer } from '../src/server.ts';
 import { moduleJobs } from '../src/modules/index.ts';
 import { adsByHand } from '../src/modules/ads/timers/by-hand.ts';
 import { adsJobs, NIGHTLY_TIMER } from '../src/modules/ads/timers/jobs.ts';
-import { NIGHTLY_PHASES, nState_, nSaveState_ } from '../src/modules/ads/timers/nightly.ts';
+import { NIGHTLY_HOLDS, nState_, nSaveState_ } from '../src/modules/ads/timers/nightly.ts';
 import { weeklyKeys_ } from '../src/modules/ads/weekly.ts';
 import { cacheDay, SIDE_BATCHES, SIDE_IGNORE, sideCompare } from '../../tools/parity.ts';
 import { order, ordersOf, same } from './ads-standin.ts';
@@ -45,11 +45,10 @@ async function setup(o: { env?: Record<string, string> } = {}) {
   return { amazon, t, weeks, run };
 }
 
-/** Vansh's batch 11 phases, for a test that needs the nightly LIVE. */
-async function withVanshPhases<T>(fn: () => Promise<T>): Promise<T> {
-  NIGHTLY_PHASES.daily = async st => { st.phase = 'shop'; return true; };
-  NIGHTLY_PHASES.shop = async st => { st.phase = 'shopSku'; return true; };
-  try { return await fn(); } finally { delete NIGHTLY_PHASES.daily; delete NIGHTLY_PHASES.shop; }
+/** The day the ERP builds shopSku itself (the hold lifted), for a test that needs the nightly LIVE. */
+async function withErpShopSku<T>(fn: () => Promise<T>): Promise<T> {
+  NIGHTLY_HOLDS.NIGHTLY_ERP_BUILDS_SHOPSKU = true;
+  try { return await fn(); } finally { NIGHTLY_HOLDS.NIGHTLY_ERP_BUILDS_SHOPSKU = false; }
 }
 
 test('side run gate: refused (no Amazon call) unless Apps Script\'s own pass is done TODAY and no other side run is going; --force skips both', async () => {
@@ -132,7 +131,7 @@ test('status and state:copy (switch day): live or waiting with the names missing
   let r = await run(['status']);
   assert.equal(r.code, 0);
   same(r.out.slice(0, 3), [
-    'nightly: WAITING (side runs by hand only) · not in MIRROR_SKIP: ' + ALL.join(', ') + ' · steps daily, shop are not in Sellora yet (batch 11): turning off Apps Script\'s nightly would stop them',
+    'nightly: WAITING (side runs by hand only) · not in MIRROR_SKIP: ' + ALL.join(', ') + ' · the ERP does not build shopSku / shopSkuCPC itself yet: turning off Apps Script\'s nightly would stop them (NIGHTLY_ERP_BUILDS_SHOPSKU = false; docs/runbook.md, the blocker)',
     '  real NIGHTLY_STATE: day — · phase idle · queued 0 ad report(s)',
     '  side side_NIGHTLY_STATE: day — · phase idle · queued 0 ad report(s)',
   ]);
@@ -153,8 +152,8 @@ test('status and state:copy (switch day): live or waiting with the names missing
   same([r.code, r.out], [2, ['Which one? status · state:copy <NAME> · nightly · v2 · match · ent · dec']]);
   assert.equal(amazon.calls.filter(c => c.api !== 'apps').length, 0);
 
-  // once LIVE (every name in MIRROR_SKIP and batch 11's steps in), its own ticks write NIGHTLY_STATE: copying is refused
-  await withVanshPhases(async () => {
+  // once LIVE (every name in MIRROR_SKIP and the ERP hold lifted), its own ticks write NIGHTLY_STATE: copying is refused
+  await withErpShopSku(async () => {
     const live = await setup({ env: { MIRROR_SKIP: ALL.join(',') } });
     const x = await live.run(['state:copy', 'NIGHTLY_STATE', '--from-apps-script']);
     same([x.code, x.out], [2, ['nightly is already LIVE here, so its own ticks write NIGHTLY_STATE: copy it BEFORE its names go into MIRROR_SKIP (or add --force).']]);
@@ -216,10 +215,10 @@ test('scheduler: a waiting job is never planned (logged with the names missing f
   let x = await plan({ MIRROR_SKIP: 'weekly,ads' }, true)();
   assert.equal(x.planned.has('nightly'), false);
   same(x.logs.find(l => l.o.job === 'nightly')!, { o: { job: 'nightly', notInMirrorSkip: ALL.filter(n => n !== 'weekly' && n !== 'ads'),
-    waiting: ['steps daily, shop are not in Sellora yet (batch 11): turning off Apps Script\'s nightly would stop them'] },
+    waiting: ['the ERP does not build shopSku / shopSkuCPC itself yet: turning off Apps Script\'s nightly would stop them (NIGHTLY_ERP_BUILDS_SHOPSKU = false; docs/runbook.md, the blocker)'] },
   m: 'job is WAITING (not live): its timer does not run here; a run by hand writes side_ copies' });
 
-  await withVanshPhases(async () => {
+  await withErpShopSku(async () => {
     x = await plan({ MIRROR_SKIP: ALL.join(',') }, true)();
     same(x.logs.find(l => l.o.job === 'nightly'), { o: { job: 'nightly' }, m: 'job is LIVE: every cache it writes is in MIRROR_SKIP' });
     assert.equal(x.planned.get('nightly')!.toISOString(), '2026-12-08T00:10:00.000Z', 'every 10 minutes: 05:40 India time');

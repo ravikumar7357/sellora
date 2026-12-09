@@ -6,11 +6,13 @@
  * at the first tick on a new day at or after 05:00 on the script's clock (Asia/Kolkata), or when a reset was asked for.
  *
  * THE STEPS, in this order (kept): daily → shop → shopSku → weekly → adsAsk → adsGet → sess → done.
- *   NIGHTLY_ORDER is that order; NIGHTLY_PHASES is the code for each step that is in Sellora. Batch 13a has weekly, adsAsk,
- *   adsGet, sess. VANSH ADDS daily and shop in batch 11 (two lines in NIGHTLY_PHASES: daily = nPhaseOrders_(st, 'daily', x),
- *   which is already here because Nightly.gs scans daily and weekly with ONE function; shop = his nPhaseShop_). shopSku stays
- *   with the ERP and is never added. A step with no code is skipped (logged) to the next step that has code — as the daily
- *   scan's own error path skips to weekly — with the orders cursor back at book 0, row 2.
+ *   NIGHTLY_ORDER is that order; NIGHTLY_PHASES is the code for each step that is in Sellora: weekly, adsAsk, adsGet, sess
+ *   (batch 13a), daily and shop (batch 11a). shopSku stays with the ERP and is never added. A step with no code is skipped
+ *   (logged) to the next step that has code — as the daily scan's own error path skips to weekly — with the orders cursor
+ *   back at book 0, row 2.
+ *   daily    the orders, 12,000 rows a step, both books, 800 days → scratch `daily` (per brand, per day)
+ *   shop     Ridhi's Shopify store, 60 days a step walking back 800 days → scratch `daily` (brand SHOP); then the cache
+ *            `daily` {at, d: {SP, CPC, SHOP}}
  *   weekly   the orders, 12,000 rows a step, both books → caches `weekly` {at, rows, check} and `dailyAsin`
  *   adsAsk   per brand: 3 × 31-day Sponsored Products reports (93 days) + one 30-day search-term, targeting, ad-group and
  *            placement report. Only ids come back.
@@ -27,8 +29,9 @@ import type { Brand } from '../../../core/amazon/types.ts';
 import { dayWindowFrom_, ppcCreateRange_, ppcFetch_, ppcStatus_, weekKeyOf_ } from '../ppc.ts';
 import { dailySalesChunk_, trafficCreate_, trafficFetch_, trafficStatus_, weeklyKeys_, weeklySalesChunk_ } from '../weekly.ts';
 import { ORDERS_PT, msgOf, type J } from '../plumbing.ts';
+import { hasShopSetting, shopifyDaily_ } from '../../../core/shopify/shopify.ts';
 import {
-  accAppend_, accClear_, accReadAll_, accStart_, cacheRead_, cacheWrite_, hourLocal, nowStamp_, stateGet, stateSave, todayLocal,
+  accAppend_, accClear_, accReadAll_, accReadRaw_, accStart_, cacheRead_, cacheWrite_, hourLocal, nowStamp_, stateGet, stateSave, todayLocal,
   type TimerDeps,
 } from './deps.ts';
 import { adStateAll_, adsWideCreate_, adsWideFoldAg_, adsWideFoldPlc_, adsWideFoldSt_, adsWideFoldTgt_, adsWideRows_ } from './wide.ts';
@@ -39,6 +42,7 @@ export const NIGHTLY_START_HOUR = 5;           // script-timezone hour a fresh d
 export const NIGHTLY_BUDGET_MS = 4.5 * 60000;  // work per wake-up
 export const NIGHTLY_ROWS = 12000;             // Orders rows per step
 export const NIGHTLY_DAILY_DAYS = 800;
+export const NIGHTLY_SHOP_STEP = 60;           // days of Shopify orders per step
 
 /** The caches a fresh pass empties the scratch of (Nightly.gs:419-420). */
 const ALL_ACC = ['daily', 'weekly', 'dayAsin', 'ads', 'adsAsin', 'adsAsinDay', 'srchTerm', 'targeting', 'adGroup', 'placement', 'shopSku', 'sessions'];
@@ -50,24 +54,32 @@ export type NightlyStep = (typeof NIGHTLY_ORDER)[number];
 export interface StepCtx { d: TimerDeps; left: () => number; wrote: string[] }
 export type NightlyPhase = (st: J, x: StepCtx) => Promise<boolean>;
 
-/* THE STEPS THAT HAVE CODE IN SELLORA. Vansh (batch 11) adds here:
- *   daily: (st, x) => nPhaseOrders_(st, 'daily', x),
- *   shop:  (st, x) => nPhaseShop_(st, x),            // his: Shopify daily totals, then cacheWrite_('daily', nMergeDaily_())
- * shopSku is never added (it stays with the ERP). */
+/* THE STEPS THAT HAVE CODE IN SELLORA. shopSku is never added (it stays with the ERP). */
 export const NIGHTLY_PHASES: Partial<Record<NightlyStep, NightlyPhase>> = {
+  daily: (st, x) => nPhaseOrders_(st, 'daily', x),
+  shop: (st, x) => nPhaseShop_(st, x),
   weekly: (st, x) => nPhaseOrders_(st, 'weekly', x),
   adsAsk: async (st, x) => { await nPhaseAdsAsk_(st, x); return true; },
   adsGet: (st, x) => nPhaseAdsGet_(st, x),
   sess: (st, x) => nPhaseSessions_(st, x),
 };
 /** Why a step has no code here (for the log). */
-export const NIGHTLY_NOT_HERE: Partial<Record<NightlyStep, string>> = {
-  daily: 'not in Sellora yet (batch 11, Vansh)', shop: 'not in Sellora yet (batch 11, Vansh)', shopSku: 'stays with the ERP',
-};
-/** What keeps the nightly from going live: a step that must run here (all but shopSku) with no code yet. */
+export const NIGHTLY_NOT_HERE: Partial<Record<NightlyStep, string>> = { shopSku: 'stays with the ERP' };
+
+/* THE HOLD (agreed 9 Dec): Apps Script's nightly also builds shopSku / shopSkuCPC for the ERP (Replenish-App reads them), and
+ * Sellora never will. So the nightly may not move here until the ERP builds them itself, whatever MIRROR_SKIP says. Set this
+ * to true, in a commit of its own, on the day the ERP does (docs/runbook.md "Ads timers", the blocker). */
+export const NIGHTLY_HOLDS = { NIGHTLY_ERP_BUILDS_SHOPSKU: false };
+
+/** What keeps the nightly from going live: a step that must run here (all but shopSku) with no code yet, and the ERP hold. */
 export function nightlyWaiting(): string[] {
+  const out: string[] = [];
   const miss = NIGHTLY_ORDER.filter(p => p !== 'shopSku' && !NIGHTLY_PHASES[p]);
-  return miss.length ? ['steps ' + miss.join(', ') + ' are not in Sellora yet (batch 11): turning off Apps Script\'s nightly would stop them'] : [];
+  if (miss.length) out.push('steps ' + miss.join(', ') + ' are not in Sellora yet: turning off Apps Script\'s nightly would stop them');
+  if (!NIGHTLY_HOLDS.NIGHTLY_ERP_BUILDS_SHOPSKU) {
+    out.push('the ERP does not build shopSku / shopSkuCPC itself yet: turning off Apps Script\'s nightly would stop them (NIGHTLY_ERP_BUILDS_SHOPSKU = false; docs/runbook.md, the blocker)');
+  }
+  return out;
 }
 
 const write = async (x: StepCtx, name: string, obj: unknown) => { await cacheWrite_(x.d, NIGHTLY_JOB, name, obj); x.wrote.push(name); };
@@ -75,6 +87,7 @@ const acc = {
   start: (x: StepCtx, st: J, name: string) => accStart_(x.d, NIGHTLY_JOB, st, name),
   append: (x: StepCtx, name: string, obj: unknown) => accAppend_(x.d, NIGHTLY_JOB, name, obj),
   all: (x: StepCtx, name: string) => accReadAll_(x.d, NIGHTLY_JOB, name),
+  raw: (x: StepCtx, name: string) => accReadRaw_(x.d, NIGHTLY_JOB, name),
   clear: (x: StepCtx, name: string) => accClear_(x.d, NIGHTLY_JOB, name),
 };
 export const nState_ = (d: TimerDeps) => stateGet(d, NIGHTLY_STATE);
@@ -182,6 +195,64 @@ export async function nMergeDayAsin_(x: StepCtx): Promise<J> {
     });
   });
   return out;
+}
+
+/** Fold every appended daily slice into { brand: { date: [sales, units, orders] } }. ADDS (one day's orders arrive spread
+ *  over the slices they fell in; the Shopify slices are disjoint runs of days). */
+export async function nMergeDaily_(x: StepCtx): Promise<J> {
+  const out: J = {};
+  // Logged, so a cache that comes out wrong can be traced to what went into it.
+  const raw = await acc.raw(x, 'daily'), kept = await acc.all(x, 'daily');
+  x.d.log.info({ written: raw.length, counted: kept.length, dropped: raw.length - kept.length }, 'merge daily: '
+    + raw.length + ' slice(s) written, ' + kept.length + ' counted, ' + (raw.length - kept.length) + ' dropped as repeats');
+  kept.forEach(part => {
+    const into = out[part.brand] || (out[part.brand] = {});
+    Object.keys(part.d || {}).forEach(day => {
+      const v = part.d[day], b = into[day] || (into[day] = [0, 0, 0]);
+      b[0] = Math.round((b[0] + v[0]) * 100) / 100; b[1] += v[1]; b[2] += v[2];
+    });
+  });
+  return out;
+}
+
+/* Nightly.gs nPhaseShop_ — RIDHI'S SHOPIFY STORE AS ONE MORE CHANNEL of the daily cache (brand SHOP, the same
+ * [sales, units, orders] shape). 60 days a step, newest first, back 800 days; then the `daily` cache is written (the orders
+ * scan's SP and CPC with it) and the pass goes on to shopSku (the ERP's: skipped here) → weekly. Reads only (core's
+ * shopifyGet_ can only GET). CPC's store is not walked here (SalesLive.gs keeps it in shopCPC).
+ * Kept as Apps Script does it:
+ *   - `to` is a Pacific date turned back into a time as midnight UTC, which is the day BEFORE in Pacific: the day just
+ *     before each slice (shopTo) is never read — one day missing every 60 in SHOP's history;
+ *   - a slice the page walk did not finish (`more`) is asked again on the next step;
+ *   - a Shopify error ends the walk: lastError, no mail, and `daily` is written with the SHOP days read so far;
+ *   - no SHOPIFY_STORE / SHOPIFY_TOKEN: a note in the state, `daily` written without SHOP. */
+export async function nPhaseShop_(st: J, x: StepCtx): Promise<boolean> {
+  const d = x.d;
+  const iso = (ms: number) => formatDate(new Date(ms), ORDERS_PT, 'yyyy-MM-dd');
+  const finish = async () => {
+    await write(x, 'daily', { at: nowStamp_(d), d: await nMergeDaily_(x) });
+    await acc.clear(x, 'daily');
+    st.phase = 'shopSku';
+    return true;
+  };
+  if (!hasShopSetting(d.config, 'SHOPIFY_STORE') || !hasShopSetting(d.config, 'SHOPIFY_TOKEN')) {
+    st.shopNote = 'Shopify skipped \u00e2\u20ac\u201d SHOPIFY_STORE / SHOPIFY_TOKEN not set.';   // Nightly.gs's own characters
+    return finish();
+  }
+  const oldest = d.now() - NIGHTLY_DAILY_DAYS * 86400000;
+  const to = st.shopTo ? Date.parse(st.shopTo + 'T00:00:00Z') : d.now();
+  if (to < oldest) return finish();                                  // walked the whole window
+  const from = Math.max(oldest, to - NIGHTLY_SHOP_STEP * 86400000);
+  try {
+    const r = await shopifyDaily_(d, '', iso(from), iso(to), d.now() + Math.max(20000, x.left() - 20000));
+    // Keyed by the slice of dates it covers: the same slice appended twice counts once.
+    await acc.start(x, st, 'daily');
+    await acc.append(x, 'daily', { k: 'shop|' + iso(from) + '|' + iso(to), brand: 'SHOP', d: r.dates || {} });
+    if (!r.more) st.shopTo = iso(from - 86400000);
+  } catch (e) {
+    st.lastErrorAt = nowStamp_(d); st.lastError = 'shopify: ' + msgOf(e).slice(0, 200);
+    return finish();
+  }
+  return x.left() > 30000;
 }
 
 /** Fold every appended ad slice into { brand: { date: [impr, clicks, spend, orders, sales] } }. A later slice for the same

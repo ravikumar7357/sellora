@@ -262,9 +262,10 @@ export const BATCHES: Record<string, string[]> = {
   'batch-10': ['POST limg:patch', 'POST lfix:patch', 'POST lcreate:put', 'POST lfeed:send', 'POST limg:upload'],
 };
 
-/** batch 13 (Vishesh): the caches each timer part writes, compared with --side (Apps Script's <name> against Sellora's
- *  side_<name>). The nightly's `daily` is not here: its daily and shop steps are Vansh's batch 11. */
+/** batches 13 and 11 (Vishesh): the caches each timer part writes, compared with --side (Apps Script's <name> against
+ *  Sellora's side_<name>). */
 export const SIDE_BATCHES: Record<string, string[]> = {
+  'batch-11a': ['daily'],                                    // the nightly's daily + shop steps (a side nightly writes side_daily)
   'batch-13a': ['weekly', 'dailyAsin', 'ads', 'adsAsin', 'adsAsinDay', 'srchTerm', 'targeting', 'adGroup', 'placement', 'sessions'],
   'batch-13b': ['v2_weekly', 'v2_dailyAsin', 'v2_adsAsin', 'v2_adsAsinDay'],
   'batch-13c': ['matchBiz', 'matchAds'],                    // matchTick (13c): cumulative — a side copy starts from the mirror's
