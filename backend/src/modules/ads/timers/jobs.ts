@@ -5,7 +5,7 @@
  * Apps Script's SAME pass is done today (a side run by hand starts only then: core/jobs/side-run.ts), and its tick.
  * The scheduler runs a timer only when it is live and TIMERS = 1, always with the REAL names. A timer whose settings are
  * missing is LEFT OUT with the names (both brands' SP-API and Ads logins, and the database).
- *   13a: nightly. 13b: v2. 13c: match. 13d adds ent, dec here. */
+ *   13a: nightly. 13b: v2. 13c: match. 13d: ent, dec. */
 import type { Services } from '../../../core/services.ts';
 import { NEEDS } from '../../../core/config/env.ts';
 import type { JobDef, Schedule } from '../../../core/jobs/scheduler.ts';
@@ -15,7 +15,9 @@ import { liveCheck, mirrorSkipOf } from '../../../core/jobs/live.ts';
 import { askAppsScript, type AppsScriptAsk, type SideCheck } from '../../../core/jobs/side-run.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
 import type { J } from '../plumbing.ts';
-import { timerDeps, todayLocal, type TimerDeps, type TimerLog } from './deps.ts';
+import { cacheRead_, hourLocal, timerDeps, todayLocal, type TimerDeps, type TimerLog } from './deps.ts';
+import { DEC_JOB, DEC_JOBS, DEC_KEY, DEC_START_HOUR, decReset, decSave_, decState_, decSummary, decTick } from './dec.ts';
+import { ENT_HOURS, ENT_JOB, entSummary, entTick } from './ent.ts';
 import { MATCH_JOB, MATCH_KEY, MATCH_START_HOUR, matchReset, matchSummary, matchTick, matchWouldFill } from './match.ts';
 import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightlyTick, nightlyWaiting } from './nightly.ts';
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
@@ -25,7 +27,10 @@ export interface AdsTimer {
   replaces: string;
   schedule: Schedule;
   leaseMs: number;
-  stateKey: string;
+  /** Its stored value in sellora.job_cursor, or null: it keeps none (ent — each run reads everything). */
+  stateKey: string | null;
+  /** What summary / passDone look at. Not given = its stored value. */
+  readState?: (d: TimerDeps) => Promise<J>;
   writes: readonly string[];
   /** What else holds it back, given MIRROR_SKIP (a timer that needs another timer live first says so). */
   waiting: (skip: readonly string[]) => string[];
@@ -36,8 +41,8 @@ export interface AdsTimer {
   seedSide?: (ask: AppsScriptAsk | null, d: TimerDeps) => Promise<string | null>;
   /** The pass is finished (or there is none to do): --until-done stops. `today` = the script's day. */
   passDone: (st: J, today: string) => boolean;
-  /** The editor's "run now": the next tick starts a fresh pass whatever the hour. */
-  reset: (d: TimerDeps) => Promise<J>;
+  /** The editor's "run now": the next tick starts a fresh pass whatever the hour. Not given = every run is a whole pass. */
+  reset?: (d: TimerDeps) => Promise<J>;
   /** One line about the state, for the screen. */
   summary: (st: J) => string;
 }
@@ -128,6 +133,24 @@ export const V2_TIMER: AdsTimer = {
  *  route, so "done" is read off its two caches — both written today after 14:00, and nothing new for this long. */
 export const MATCH_SIDE_QUIET_MS = 30 * MIN;
 
+/** Apps Script's pass of today is over when every cache it writes was written today at or after `fromHour` (script time)
+ *  and nothing new came for 30 minutes — for the timers whose state no Apps Script route shows (match, dec). */
+async function appsCachesQuiet(ask: AppsScriptAsk, d: TimerDeps, label: string, names: readonly string[], fromHour: number): Promise<SideCheck> {
+  const today = todayLocal(d), from = today + ' ' + String(fromHour).padStart(2, '0') + ':00';
+  const quiet = formatDate(new Date(d.now() - MATCH_SIDE_QUIET_MS), d.tz, 'yyyy-MM-dd HH:mm');
+  const at: string[] = [];
+  for (const n of names) {
+    const a = await askAppsScript(ask, { cache: n });
+    at.push(a.ok ? String(((a.data || {}) as J).at || '') : '');
+  }
+  const seen = names.map((n, i) => n + (i ? ' ' : ' written ') + (at[i] || 'never')).join(', ');
+  if (at.every(x => x >= from) && at.every(x => x <= quiet)) {
+    return { done: true, why: 'Apps Script\'s ' + label + ' for ' + today + ' looks done (' + seen + '; nothing new for 30 minutes)' };
+  }
+  return { done: false, why: 'Apps Script\'s ' + label + ' for ' + today + ' is not done yet (' + seen + '): it counts as done once '
+    + (names.length > 2 ? 'all are' : 'both are') + ' from today after ' + from.slice(11) + ' and nothing new came for 30 minutes' };
+}
+
 export const MATCH_TIMER: AdsTimer = {
   name: MATCH_JOB,
   replaces: 'matchTick (AmazonMatch.gs, every 10 min): Amazon\'s own day totals (matchBiz, matchAds), a pass a day after 14:00',
@@ -144,26 +167,71 @@ export const MATCH_TIMER: AdsTimer = {
       return { done: false, why: 'a side pass now would be a FIRST FILL for ' + fill.join(', ') + ' (up to 2 years of reports, on the same keys as '
         + 'Apps Script): Sellora\'s matchBiz / matchAds do not reach back far enough. Run the mirror first' };
     }
-    const today = todayLocal(d), from = today + ' ' + String(MATCH_START_HOUR).padStart(2, '0') + ':00';
-    const quiet = formatDate(new Date(d.now() - MATCH_SIDE_QUIET_MS), d.tz, 'yyyy-MM-dd HH:mm');
-    const at: string[] = [];
-    for (const n of ['matchBiz', 'matchAds']) {
-      const a = await askAppsScript(ask, { cache: n });
-      at.push(a.ok ? String(((a.data || {}) as J).at || '') : '');
-    }
-    const seen = 'matchBiz written ' + (at[0] || 'never') + ', matchAds ' + (at[1] || 'never');
-    if (at.every(x => x >= from) && at.every(x => x <= quiet)) {
-      return { done: true, why: 'Apps Script\'s match pass for ' + today + ' looks done (' + seen + '; nothing new for 30 minutes)' };
-    }
-    return { done: false, why: 'Apps Script\'s match pass for ' + today + ' is not done yet (' + seen + '): it counts as done once both are from today after '
-      + from.slice(11) + ' and nothing new came for 30 minutes' };
+    return appsCachesQuiet(ask, d, 'match pass', ['matchBiz', 'matchAds'], MATCH_START_HOUR);
   },
   passDone: (st, today) => st.day === today && st.phase === 'done',
   reset: matchReset,
   summary: matchSummary,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER];
+/** The 07:00 / 19:00 read that is due by now: today 19:00, today 07:00, or (before 07:00) yesterday 19:00. */
+export function entSlot(d: TimerDeps): string {
+  const h = hourLocal(d), today = todayLocal(d);
+  const last = [...ENT_HOURS].reverse().find(x => h >= x);
+  if (last != null) return today + ' ' + String(last).padStart(2, '0') + ':00';
+  return formatDate(new Date(d.now() - 86400000), d.tz, 'yyyy-MM-dd') + ' ' + String(ENT_HOURS.at(-1)).padStart(2, '0') + ':00';
+}
+
+export const ENT_TIMER: AdsTimer = {
+  name: ENT_JOB,
+  replaces: 'entTick (AdsEntities.gs, daily at 07:00 and 19:00): the Sponsored Products set-up (ids, bids, negatives) into adEntities',
+  schedule: { atHours: ENT_HOURS },
+  leaseMs: 6 * MIN,                                   // ENT_LEASE: another read within 6 minutes is skipped
+  stateKey: null,
+  writes: ['adEntities'],
+  waiting: () => [],
+  tick: entTick,
+  readState: async d => (await cacheRead_(d, 'adEntities')) || {},
+  async appsScriptDone(ask, d) {
+    // Its read ends by writing adEntities, stamped with the time the read began: done once that is at or after the slot.
+    const slot = entSlot(d);
+    const a = await askAppsScript(ask, { cache: 'adEntities' });
+    const at = a.ok ? String(((a.data || {}) as J).at || '') : '';
+    if (at && at >= slot) return { done: true, why: 'Apps Script\'s ' + slot.slice(11) + ' read of adEntities is done (written ' + at + ')' };
+    return { done: false, why: 'Apps Script\'s read of adEntities due at ' + slot + ' is not done yet (its adEntities: ' + (at ? 'written ' + at : 'none') + ')' };
+  },
+  passDone: () => true,                               // one tick reads everything
+  summary: entSummary,
+};
+
+export const DEC_TIMER: AdsTimer = {
+  name: DEC_JOB,
+  replaces: 'decStart (AdsDecide.gs, daily at 15:00) + decTick (every 10 min while a pass runs): search terms, targets, placements — settled and recent',
+  schedule: { everyMinutes: 10 },
+  leaseMs: 7 * MIN,                                   // DEC_LEASE: another tick within 7 minutes is skipped
+  stateKey: DEC_KEY,
+  writes: Object.keys(DEC_JOBS),
+  waiting: () => [],                                  // it needs no other timer: it can move on its own
+  tick: decTick,
+  appsScriptDone: (ask, d) => appsCachesQuiet(ask, d, 'dec pass', Object.keys(DEC_JOBS), DEC_START_HOUR),
+  async seedSide(ask, d) {
+    // Once Amazon refused the optional columns, Apps Script asks without them for good (DEC_STATE.noOpt, its report names
+    // end -b). Its caches say so (cols: 'without …'): the side run asks the same way, so Amazon hands back the same reports.
+    const st = await decState_(d);
+    if (st.noOpt || !ask) return null;
+    const a = await askAppsScript(ask, { cache: 'stSettled' });
+    const cols = a.ok ? String(((a.data || {}) as J).cols || '') : '';
+    if (!cols.startsWith('without ')) return null;
+    st.noOpt = cols.slice('without '.length);
+    await decSave_(d, st);
+    return 'Apps Script asks without the optional columns (' + st.noOpt + '): so does this side run (the same report names, -b)';
+  },
+  passDone: (st, today) => st.day === today && st.phase === 'done',
+  reset: decReset,
+  summary: decSummary,
+};
+
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, ENT_TIMER, DEC_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. */
 export function adsTimerMissing(s: Services): string[] {

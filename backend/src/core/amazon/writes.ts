@@ -97,6 +97,13 @@ export const ADS_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegE
   { name: 'listSponsoredProductsProductAds', method: 'POST', path: /^\/sp\/productAds\/list(\?|$)/ },
   { name: 'listSponsoredProductsAdGroups', method: 'POST', path: /^\/sp\/adGroups\/list(\?|$)/ },
   { name: 'listSponsoredProductsCampaigns', method: 'POST', path: /^\/sp\/campaigns\/list(\?|$)/ },
+  // batch 13d (entTick, AdsEntities.gs: adEntities — also reads the campaigns and ad groups lists above)
+  { name: 'listSponsoredProductsKeywords', method: 'POST', path: /^\/sp\/keywords\/list(\?|$)/ },
+  { name: 'listSponsoredProductsTargetingClauses', method: 'POST', path: /^\/sp\/targets\/list(\?|$)/ },
+  { name: 'listSponsoredProductsNegativeKeywords', method: 'POST', path: /^\/sp\/negativeKeywords\/list(\?|$)/ },
+  { name: 'listSponsoredProductsCampaignNegativeKeywords', method: 'POST', path: /^\/sp\/campaignNegativeKeywords\/list(\?|$)/ },
+  { name: 'listSponsoredProductsNegativeTargetingClauses', method: 'POST', path: /^\/sp\/negativeTargets\/list(\?|$)/ },
+  { name: 'listSponsoredProductsCampaignNegativeTargetingClauses', method: 'POST', path: /^\/sp\/campaignNegativeTargets\/list(\?|$)/ },
 ];
 
 /** The known Ads read this call is, if it is one. */
@@ -108,9 +115,9 @@ export function knownAdsRead(method: string, path: string): string | null {
 /** The Ads v3 report types a ported route asks createAsyncReport for (a read whatever the type: Amazon only builds a file). */
 export const ADS_REPORT_TYPES_READ: { type: string; by: string }[] = [
   { type: 'spAdvertisedProduct', by: 'ads:ppcCreate (SUMMARY), ads:ppcRange (DAILY) (batch 6); the nightly adsAsk step: PPC and ad groups (batch 13a); v2 adsAsk/adsGet: PPC with ad units, ppcwu-/ppcwur- (batch 13b)' },
-  { type: 'spSearchTerm', by: 'the nightly adsAsk step: search terms (batch 13a)' },
-  { type: 'spTargeting', by: 'the nightly adsAsk step: targeting (batch 13a)' },
-  { type: 'spCampaigns', by: 'the nightly adsAsk step: placement (batch 13a); matchTick: Sponsored Products per day, matchAds (batch 13c)' },
+  { type: 'spSearchTerm', by: 'the nightly adsAsk step: search terms (batch 13a); decTick: stSettled, stRecent (batch 13d)' },
+  { type: 'spTargeting', by: 'the nightly adsAsk step: targeting (batch 13a); decTick: tgtSettled, tgtRecent (batch 13d)' },
+  { type: 'spCampaigns', by: 'the nightly adsAsk step: placement (batch 13a); matchTick: Sponsored Products per day, matchAds (batch 13c); decTick: plcSettled, plcRecent (batch 13d)' },
   { type: 'sbCampaigns', by: 'matchTick: Sponsored Brands per day, matchAds (batch 13c)' },
   { type: 'sdCampaigns', by: 'matchTick: Sponsored Display per day, matchAds (batch 13c)' },
 ];

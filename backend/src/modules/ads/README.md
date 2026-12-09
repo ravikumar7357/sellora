@@ -80,7 +80,7 @@ to Claude. What it writes is Sellora's own:
 ## The timers (batch 13)
 
 Apps Script runs five timers for the ads screens. They come here in four parts: **13a the nightly** (built), **13b `v2Tick`** (built),
-**13c `matchTick`** (built), 13d `entTick` + `decStart` / `decTick`. Code: `timers/`; by hand: `npm run adsjobs` (docs/runbook.md
+**13c `matchTick`** (built), **13d `entTick` + `decStart` / `decTick`** (built). Code: `timers/`; by hand: `npm run adsjobs` (docs/runbook.md
 "Ads timers").
 
 | Timer | When | What it reads | What it writes | Status |
@@ -88,6 +88,8 @@ Apps Script runs five timers for the ads screens. They come here in four parts: 
 | `nightly` (Nightly.gs `nightlyTick`) | every 10 minutes; a fresh pass at the first tick of a new day at or after 05:00 India time (or after `--reset`) | the orders (Sellora's copy of the ERP's); per brand 3 × 31-day PPC reports and one 30-day search-term, targeting, ad-group and placement report; the Sponsored Products lists (product ads, ad groups, campaigns); SP Sales & Traffic per week | caches `weekly`, `dailyAsin`, `ads`, `adsAsin`, `adsAsinDay`, `srchTerm`, `targeting`, `adGroup`, `placement`, `sessions`; state `NIGHTLY_STATE`; scratch job `nightly` | SHADOW (its steps weekly, adsAsk, adsGet, sess) |
 | `v2` (V2Nightly.gs `v2Tick`) | every 10 minutes; a round a day at the first tick at or after 05:00 once the MAIN nightly has started today's pass (or after `--reset`); never while the main nightly is in daily, shop, shopSku, weekly, adsAsk or adsGet | the orders again, now with an orders count; the main `weekly` cache (its check); per brand 3 × 31-day PPC reports WITH ad units (`ppcwu-…`) | caches `v2_weekly`, `v2_dailyAsin`, `v2_adsAsin`, `v2_adsAsinDay`; state `V2N_STATE`; scratch job `v2` | SHADOW |
 | `match` (AmazonMatch.gs `matchTick`) | every 10 minutes; a pass a day at the first tick at or after 14:00 India time (the Pacific day has ended), or after `--reset` | per brand Seller Central's Business Report by date (SP-API Sales & Traffic, PARENT, by day) and the SP, SB and SD campaign reports per day; the last 62 days each pass, the first time two years / as far back as Amazon keeps | caches `matchBiz`, `matchAds` (days replaced, history kept); state `MATCH_STATE` | SHADOW |
+| `ent` (AdsEntities.gs `entTick`) | at 07:00 and 19:00 India time (by hand: `adsjobs ent` = `entRunNow`) | per brand eight Sponsored Products lists: keywords, targets, the four kinds of negative, campaigns, ad groups | cache `adEntities` (the Ads store); no state | SHADOW |
+| `dec` (AdsDecide.gs `decStart` + `decTick`) | every 10 minutes; a pass a day at the first tick at or after 15:00 India time, or after `--reset` | per brand three SUMMARY reports — search terms (`spSearchTerm`), targets (`spTargeting`), placements (`spCampaigns` by placement) — for two windows: settled (37 to 8 days ago) and recent (the last 7 days) | caches `stSettled`, `stRecent`, `tgtSettled`, `tgtRecent`, `plcSettled`, `plcRecent` (the Ads store, one brand replaced per report); state `DEC_STATE` | SHADOW |
 
 **The same ticks as Apps Script.** A tick works at most 4.5 minutes, saves where it got to after every step and stops; the
 next tick carries on. Kept on purpose (not one long run that resumes): the state after every step is exactly Apps
@@ -118,6 +120,12 @@ needs no other timer, so it can move on its own. Its caches ADD UP over time (a 
 arrived), so a side run starts from the mirror's copy; a side run that would be a first fill (two years of reports on
 the same keys as Apps Script) is refused. On switch day `MATCH_STATE` is pasted in (`state:copy MATCH_STATE`).
 
+**ent and dec (13d) need no other timer**, so each can move on its own. ent keeps no state: every run reads everything,
+so a side run is cheap (list calls, no reports) and there is nothing to copy on switch day. dec's reports have Apps
+Script's names (`dec-…`), so a side run after Apps Script's pass is mostly answered with Apps Script's own reports (425
+"duplicate"); when switching after that day's pass, `DEC_STATE` is pasted in so the pass is not run twice.
+`tools/parity.ts --side batch-13d` compares the seven caches.
+
 ## What these routes read, and the read-only list
 
 Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/amazon/writes.ts`), tested by name:
@@ -135,6 +143,8 @@ Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/a
 | SP `createReport` `GET_SALES_AND_TRAFFIC_REPORT`, `getReport`, `getReportDocument` | the nightly's sessions step (13a) | `SP_REPORT_TYPES_READ`, `SP_KNOWN_READS` |
 | Ads `POST /reporting/reports` type `spAdvertisedProduct` (DAILY, with `unitsSoldClicks30d`), `GET /reporting/reports/{id}` | v2's adsAsk / adsGet (13b) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
 | Ads `POST /reporting/reports` types `spCampaigns`, `sbCampaigns`, `sdCampaigns` (DAILY, by campaign), `GET /reporting/reports/{id}`; SP `createReport` `GET_SALES_AND_TRAFFIC_REPORT` (by date, PARENT), `getReport`, `getReportDocument` | matchTick (13c) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ`, `SP_REPORT_TYPES_READ`, `SP_KNOWN_READS` |
+| Ads `POST /sp/keywords/list`, `/sp/targets/list`, `/sp/negativeKeywords/list`, `/sp/campaignNegativeKeywords/list`, `/sp/negativeTargets/list`, `/sp/campaignNegativeTargets/list`, `/sp/campaigns/list`, `/sp/adGroups/list` (POSTs that only list) | entTick (13d) | `ADS_KNOWN_READS` (`listSponsoredProducts…`; the first six named in 13d) |
+| Ads `POST /reporting/reports` types `spSearchTerm`, `spTargeting`, `spCampaigns` (SUMMARY; placements = `spCampaigns` by `campaignPlacement`), `GET /reporting/reports/{id}` | decTick (13d) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
 
 The report download links (Ads and SP) are Amazon's own storage, fetched plain with none of our headers, as Apps Script does.
 
@@ -264,3 +274,48 @@ The report download links (Ads and SP) are Amazon's own storage, fetched plain w
 45. **Not ported** (editor-only): `matchSetup` (→ `MIRROR_SKIP`; the first fill is the first pass), `matchStop` (→
     `MIRROR_SKIP`), `matchRunNow` (→ `match --reset`), `matchStatus` (→ `adsjobs status`), `matchDay` / `matchCheck` (→ read
     `?cache=matchBiz` / `?cache=matchAds`), `matchBizFresh` (asks Amazon live; not needed).
+46. **ent: a brand that fails keeps its last good copy**, marked `stale: true`, its error in `err` (cut to 300
+    characters); the other brand is written anyway. A brand that fails with no copy yet has only its error. An EMPTY
+    answer (an account with nothing set up) is saved as empty: only a failure keeps the old copy.
+47. **ent lists:** keywords, targets, campaigns and ad groups are read when ENABLED or PAUSED (archived ones cannot be
+    changed, so they are not kept); the four kinds of negative only when ENABLED. 1,000 a page; more than 300 pages of one
+    list is an error (that brand fails and keeps its old copy) rather than a list cut short silently.
+48. **ent values:** a bid, budget or default bid of 0 or none is `null` (otherwise 2 decimals). A target is written the
+    way the reports write it (`close-match`, `asin="B0…"`, `price<20` …; an unknown kind in small letters), from Amazon's
+    resolved expression when there is one. When it was made: `extendedData.creationDateTime`, else a campaign's start
+    date, else 0; a time with NO zone is read as India time (Apps Script's `Date.parse` runs in the script's zone).
+49. **ent has no state** and no first fill: each run reads everything. The runner's lease `job:ent` (6 minutes) is
+    `ENT_LEASE`. No mail.
+50. **dec windows (Pacific dates):** recent = the last 7 days up to yesterday; settled = 37 to 8 days ago (30 days). A
+    brand's part of a cache is replaced only by a report that arrived; the cache's `from` / `to` / `at` are those of the
+    last brand written.
+51. **dec search terms:** one row per ad group × term (spellings that differ only in capitals merged, the first spelling
+    kept); `kw` = the keyword, else the target. Settled: a term with no order and fewer than 3 clicks is cut (`dropped`,
+    `dropSpend`), and the cut terms that spent are rolled up into `grams`: every word (3+ letters, no digits, not a
+    stop word) and two-word phrase, kept when it spans 5 terms and $5, biggest spend first, at most 3,000, each with its
+    8 biggest campaigns. Recent: every term with a click or an order (`minClicks` 1), no grams.
+52. **dec targets:** one row per ad group × target × match type, kept even at 0 clicks. **Placements:** one row per
+    campaign × placement, Amazon's own placement names kept ("Unknown" when none; a row with no campaign skipped). Money
+    is rounded to cents after adding up (0.105 + 0.1 → 0.21).
+53. **dec optional columns** (`targeting`, `keywordId`, `attributedSalesSameSku7d`, `purchasesSameSku7d`): asked for until
+    Amazon refuses one (a 400 naming a column); then asked again at once without them, and never again. The state's
+    `noOpt` stays across passes, the report names get `-b`, and the caches say `cols: 'without …'`. `noOpt` names the
+    optional columns of the report that was refused first (search terms, in practice).
+54. **dec retries:** a failed report (Amazon's FAILED / CANCELLED, or an error) is asked again under a NEW name (`-r2`,
+    `-r3`); after 3 tries it is given up: the brand keeps its last copy, marked `stale: true`, the reason in the cache's
+    `err`. A 429 / quota / throttling answer is not a try (next tick). A pass still not finished after 6 hours gives up
+    what is left the same way. No mail (Apps Script's AdsDecide never mails).
+55. **dec state:** done jobs stay in the list (twelve); the last 8 errors are kept (3 carried into the next pass);
+    errors give way first if the state passes 8,800 characters.
+56. **decStart is folded into decTick** (one job `dec`, every 10 minutes; no scheduler change). Apps Script's `decStart`
+    fires once within the 15:00 hour and switches a 10-minute `decTick` on, which switches itself off when the pass is
+    done. Here `dec` ticks every 10 minutes all day and does nothing (a short note) unless a pass is due — the first tick
+    at or after 15:00 India time on a new day, or after `--reset` — or running. The same reports in the same order; the
+    pass may start a few minutes earlier than Apps Script's trigger would.
+57. **New, side runs only:** ent's side run starts only once Apps Script's latest 07:00 / 19:00 read is in (`adEntities`
+    written at or after it). dec's, like match's, once Apps Script's six caches were all written today after 15:00 and
+    nothing new came for 30 minutes (no route shows `DEC_STATE`); when those caches say `cols: 'without …'`, the side
+    run asks without the optional columns too (the same `-b` names).
+58. **Not ported** (editor-only): `entSetup`, `entStop` (→ `MIRROR_SKIP`), `entRunNow` / `entTest` (→ `adsjobs ent`),
+    `entStatus` (→ `adsjobs status`); `decSetup`, `decStop` (→ `MIRROR_SKIP`), `decRunNow` (→ `dec --reset`), `decStatus`
+    (→ `adsjobs status`), `decCheck` (→ read `?cache=tgtSettled`).

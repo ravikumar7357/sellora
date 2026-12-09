@@ -67,10 +67,13 @@ limits and report quotas). The command enforces these rules; `--force` skips the
    Apps Script's `?cache=matchBiz` and `?cache=matchAds` were both written today after 14:00 and nothing new came for 30
    minutes (no Apps Script route shows `MATCH_STATE`, so this is the sign its pass is over). Otherwise the command refuses
    (it asks Apps Script, read-only). A match side run is also refused when it would be a FIRST FILL (two years of reports):
-   run the mirror first, so it starts from Sellora's copy of `matchBiz` / `matchAds`.
+   run the mirror first, so it starts from Sellora's copy of `matchBiz` / `matchAds`. For ent: Apps Script's
+   `?cache=adEntities` was written at or after its latest 07:00 / 19:00 read. For dec: Apps Script's six caches
+   (`stSettled`, `stRecent`, `tgtSettled`, `tgtRecent`, `plcSettled`, `plcRecent`) were all written today after 15:00 and
+   nothing new came for 30 minutes (as for match, no Apps Script route shows `DEC_STATE`).
 2. **One side run at a time, of any job:** a 15-minute slot (`side-run` in `job_cursor`), taken again before every tick.
 3. **It never writes a real name.** It writes `side_<name>` (`side_weekly`, `side_v2_weekly`, `side_matchBiz` …), its
-   state `side_NIGHTLY_STATE` / `side_V2N_STATE` / `side_MATCH_STATE` and its scratch `side_nightly` / `side_v2`. The real names stay the mirror's. Where a cache adds onto what is already there (sessions),
+   state `side_NIGHTLY_STATE` / `side_V2N_STATE` / `side_MATCH_STATE` / `side_DEC_STATE` (ent keeps none) and its scratch `side_nightly` / `side_v2`. The real names stay the mirror's. Where a cache adds onto what is already there (sessions),
    the side run starts from the mirror's real copy.
 
 | What | How, on the droplet |
@@ -83,7 +86,9 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | Ask again for the last N weeks of sessions (`sessionsRecollect`) | `… adsjobs.js nightly --recollect-sessions 8` |
 | v2: one tick now · today's round, a tick every 10 minutes · a fresh round now (`v2RunNow`) | `… adsjobs.js v2` · `… adsjobs.js v2 --until-done` · `… adsjobs.js v2 --reset` (the same stop-and-carry-on rules as the nightly) |
 | match: the same (`matchRunNow` = `--reset`; `matchStatus` = `status`) | `… adsjobs.js match` · `… adsjobs.js match --until-done` · `… adsjobs.js match --reset` |
-| Compare with Apps Script | `node --env-file=/opt/sellora/.env tools/parity.ts --side batch-13a` (v2: `--side batch-13b`; match: `--side batch-13c`; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days; `at`, `stAt` and `against` are ignored |
+| ent: one read of both brands now (`entRunNow`, `entTest`; there is no pass, so no `--reset`) | `… adsjobs.js ent` |
+| dec: the same as match (`decRunNow` = `--reset`; `decStatus` = `status`) | `… adsjobs.js dec` · `… adsjobs.js dec --until-done` · `… adsjobs.js dec --reset` |
+| Compare with Apps Script | `node --env-file=/opt/sellora/.env tools/parity.ts --side batch-13a` (v2: `--side batch-13b`; match: `--side batch-13c`; ent and dec: `--side batch-13d`; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days; `at`, `stAt` and `against` are ignored |
 
 The first side run copies `sessHave` (the weeks of sessions Apps Script already holds) from `?cacheState`, so it asks
 only for the weeks Apps Script would. The report names are Apps Script's own, so Amazon answers a repeat with the report
@@ -91,7 +96,10 @@ it already has (425 "duplicate"): a side run after Apps Script's pass mostly reu
 run is the same (`ppcwu-` names); it waits whenever Apps Script's MAIN nightly is in a heavy step (it asks `?cacheState`
 each tick), and checks its orders against the mirror's real `weekly`. A match side run starts from the mirror's
 `matchBiz` / `matchAds` (their history) and re-reads the last 62 days, as Apps Script's pass does each day; its ad
-reports have Apps Script's names (`amm-…`), so Amazon mostly answers them with the reports it already has.
+reports have Apps Script's names (`amm-…`), so Amazon mostly answers them with the reports it already has. An ent side
+run reads both brands' eight lists afresh (list calls only, no reports). A dec side run asks for twelve reports under
+Apps Script's names (`dec-…`), so Amazon mostly answers them with Apps Script's; when Apps Script's caches say it asks
+without the optional columns (`cols: without …`), the side run does too (the same `-b` names).
 
 ### Switch day, per timer (rule 12: in one go, the same day)
 
@@ -136,7 +144,30 @@ LIVE` or `job is WAITING` with the names still missing.
 6. After 14:00 the next day plus about an hour: `adsjobs.js status` shows that day's pass with phase `done`,
    `?cache=matchBiz` here has its `at`, and the `match` rows in `job_runs` are `ok`.
 
-**ent** and **dec** (13d): added with their part.
+**ent** — can move on its own, any day (no ERP or batch 11 blocker; it keeps no state):
+1. `adsjobs.js status`: ent WAITING only for `adEntities` in `MIRROR_SKIP`.
+2. Between two reads (after 07:00 or 19:00, once `?cache=adEntities` shows that read's `at`): run `entStop` in the
+   editor (its two triggers off).
+3. Run the mirror once, so Sellora's `adEntities` is Apps Script's latest (a brand that fails here keeps that copy).
+4. Add `adEntities` to `MIRROR_SKIP` (and `TIMERS=1`, if it is not 1 yet); restart. The log must say `job is LIVE` for
+   `ent`. There is nothing to copy.
+5. After the next 07:00 or 19:00: `?cache=adEntities` here has that read's `at` and `err: {}`, and the `ent` rows in
+   `job_runs` are `ok`.
+
+**dec** — can move on its own, any day (no ERP or batch 11 blocker):
+1. `adsjobs.js status`: dec WAITING only for `stSettled, stRecent, tgtSettled, tgtRecent, plcSettled, plcRecent` in
+   `MIRROR_SKIP`.
+2. Before 15:00 India time (when Apps Script's `decStart` fires), or after that day's pass is over (its six caches
+   written today and quiet for 30 minutes): run `decStop` in the editor (both its triggers off).
+3. Run the mirror once, so Sellora's six caches are Apps Script's latest.
+4. Only when switching after that day's pass: in the editor, Project Settings → Script properties → copy the value of
+   `DEC_STATE`; then `adsjobs.js state:copy DEC_STATE`, paste, Ctrl-D. Without it the first tick here runs that day's
+   pass again (twelve reports, mostly answered with Apps Script's). It also carries "without the optional columns", if
+   Amazon refused them there. Before 15:00 there is nothing to copy.
+5. Add `stSettled,stRecent,tgtSettled,tgtRecent,plcSettled,plcRecent` to `MIRROR_SKIP` (and `TIMERS=1`); restart. The log
+   must say `job is LIVE` for `dec`.
+6. The next day after about 16:00: `adsjobs.js status` shows that day's pass with phase `done` and 12 reports in, the six
+   caches here have its `at`, and the `dec` rows in `job_runs` are `ok`.
 
 To undo: take the names out of `MIRROR_SKIP` and restart (the timer stops here, the mirror copies again), then turn the
 Apps Script trigger back on.

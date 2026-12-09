@@ -47,7 +47,7 @@ export class Clock {
   set(iso: string): void { this.t = Date.parse(iso); }
 }
 
-export interface Call { api: 'sp' | 'ads' | 'file' | 'apps'; method: string; path: string; brand: string; body?: J }
+export interface Call { api: 'sp' | 'ads' | 'file' | 'apps'; method: string; path: string; brand: string; body?: J; accept?: string }
 export interface AdsAsk { brand: string; name: string; type: string; timeUnit: string; start: string; end: string; id: string; columns: string[] }
 export interface TrafficAsk { brand: string; start: string; end: string; id: string }
 export interface TrafficPlan { status?: 'DONE' | 'FATAL' | 'IN_PROGRESS'; rows?: J[]; createStatus?: number }
@@ -101,8 +101,14 @@ export function defaultBizRows(a: Omit<BizAsk, 'id'>): J[] {
   return out;
 }
 
-/** The Sponsored Products lists, per brand: G1's ad, group and campaign running; G2's ad paused. */
-export function defaultLists(b: string): { productAds: J[]; adGroups: J[]; campaigns: J[] } {
+/** The Sponsored Products lists, per brand: G1's ad, group and campaign running; G2's ad paused. entTick's lists (13d:
+ *  keywords, targets, the four kinds of negative) are empty unless a test sets them. */
+export type Lists = { productAds: J[]; adGroups: J[]; campaigns: J[] } & Partial<Record<'keywords' | 'targets' | 'negativeKeywords'
+  | 'campaignNegativeKeywords' | 'negativeTargets' | 'campaignNegativeTargets', J[]>>;
+/** The key each list's items come back under (Amazon's own names). */
+const LIST_KEY: Record<string, string> = { targets: 'targetingClauses', negativeTargets: 'negativeTargetingClauses',
+  campaignNegativeTargets: 'campaignNegativeTargetingClauses' };
+export function defaultLists(b: string): Lists {
   return {
     productAds: [{ adGroupId: b + '-G1', sku: sku(b), state: 'ENABLED' }, { adGroupId: b + '-G2', sku: sku(b, 2), state: 'PAUSED' },
       { adGroupId: b + '-G9', sku: 'OLD', state: 'ARCHIVED' }],
@@ -123,7 +129,7 @@ export class Amazon13 {
   adsCreate: (a: Omit<AdsAsk, 'id'>) => { status: number; json: J } | 'noId' | undefined = () => undefined;
   /** Reports whose download answers 500. */
   downloadFails: (a: AdsAsk) => boolean = () => false;
-  lists: Record<string, { productAds: J[]; adGroups: J[]; campaigns: J[] }> = { SP: defaultLists('SP'), CPC: defaultLists('CPC') };
+  lists: Record<string, Lists> = { SP: defaultLists('SP'), CPC: defaultLists('CPC') };
   /** Brands whose lists answer 500. */
   readonly listFails = new Set<string>();
   /** A Sales & Traffic report: DONE with one row per brand unless this says otherwise. */
@@ -163,7 +169,7 @@ export class Amazon13 {
     const adsHost = (Object.values(ADS_HOSTS) as string[]).find(x => url.startsWith(x));
     if (adsHost) {
       const path = url.slice(adsHost.length), brand = String(h.Authorization ?? '').replace('Bearer atok-', '');
-      const c: Call = { api: 'ads', method, path, brand, ...(body ? { body: JSON.parse(body) } : {}) };
+      const c: Call = { api: 'ads', method, path, brand, ...(body ? { body: JSON.parse(body) } : {}), ...(h.Accept ? { accept: h.Accept } : {}) };
       this.calls.push(c);
       assert.equal(h['Amazon-Advertising-API-Scope'], brand === 'SP' ? '111' : '222', 'the brand\'s own Ads profile');
       const a = this.adsAnswer(c);
@@ -215,12 +221,14 @@ export class Amazon13 {
       return { json: { reportId: r.ask.id, status, ...(status === 'COMPLETED' ? { url: 'https://files.standin/ads/' + r.ask.id } : {}),
         ...(status === 'FAILED' ? { failureReason: 'stand-in failure' } : {}) } };
     }
-    m = /^\/sp\/(productAds|adGroups|campaigns)\/list$/.exec(c.path);
+    m = /^\/sp\/(productAds|adGroups|campaigns|keywords|targets|negativeKeywords|campaignNegativeKeywords|negativeTargets|campaignNegativeTargets)\/list$/.exec(c.path);
     if (c.method === 'POST' && m) {
-      assert.deepEqual((c.body as J).stateFilter, { include: ['ENABLED', 'PAUSED', 'ARCHIVED'] });
+      const b = c.body as J, ent = b.includeExtendedDataFields === true;    // entTick (13d) asks per state, with extended data
+      if (!ent) assert.deepEqual(b.stateFilter, { include: ['ENABLED', 'PAUSED', 'ARCHIVED'] });   // the nightly's ad letters
       if (this.listFails.has(c.brand)) return { status: 500, json: { code: 'INTERNAL_ERROR', details: 'boom' } };
-      const all = this.lists[c.brand]![m[1] as 'productAds'], at = Number((c.body as J).nextToken ?? 0);
-      return { json: { [m[1]!]: all.slice(at, at + 2), ...(at + 2 < all.length ? { nextToken: String(at + 2) } : {}) } };
+      const all = (this.lists[c.brand]![m[1] as 'productAds'] ?? []).filter((x: J) => !ent || b.stateFilter.include.includes(x.state));
+      const at = Number(b.nextToken ?? 0), key = LIST_KEY[m[1]!] ?? m[1]!;
+      return { json: { [key]: all.slice(at, at + 2), ...(at + 2 < all.length ? { nextToken: String(at + 2) } : {}) } };
     }
     return undefined;
   }

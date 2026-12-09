@@ -12,14 +12,17 @@
  *   npm run adsjobs -- nightly --recollect-sessions 8   (sessionsRecollect) ask again for the last 8 finished weeks of sessions
  *   npm run adsjobs -- v2 [--until-done] [--reset]  the second worker (13b), the same way (--reset = v2RunNow)
  *   npm run adsjobs -- match [--until-done] [--reset]   Amazon's own day totals (13c), the same way (--reset = matchRunNow)
+ *   npm run adsjobs -- ent                          (entRunNow) one read of the Sponsored Products set-up (13d): adEntities
+ *   npm run adsjobs -- dec [--until-done] [--reset] search terms / targets / placements, settled and recent (13d; --reset =
+ *                                                   decRunNow)
  *   npm run adsjobs -- state:copy MATCH_STATE       SWITCH DAY: the stored value pasted in (JSON, ended by Ctrl-D) is saved
  *                                                   under its REAL name; NIGHTLY_STATE can come from Apps Script itself:
  *                                                   state:copy NIGHTLY_STATE --from-apps-script
  * LIVE OR SIDE (core/jobs/live.ts): a timer whose caches are all in MIRROR_SKIP runs LIVE (real names). Otherwise this is a
  * SIDE RUN: side_ copies, side state, side scratch — never a real name — and it starts ONLY when Apps Script's same pass is
  * done today and no other side run is going (core/jobs/side-run.ts), unless --force.
- * Every tick goes through the runner (one job_runs row: "nightly" or "side_nightly", "v2" or "side_v2", "match" or
- * "side_match"; its lease). Amazon: reads only.
+ * Every tick goes through the runner (one job_runs row: "nightly" or "side_nightly", "v2" or "side_v2", "match", "ent",
+ * "dec" or their side_ names; its lease). Amazon: reads only.
  * Exit 0 = ok, 1 = a tick failed, 2 = refused / not set up. */
 import type { Services } from '../../../core/services.ts';
 import { liveCheck, mirrorSkipOf, naming } from '../../../core/jobs/live.ts';
@@ -51,6 +54,11 @@ const RESET_WAIT_MS = 8 * 60_000;
 const appsScriptAsk = (s: Services): AppsScriptAsk | null =>
   (s.config.APPS_SCRIPT_URL && s.config.API_KEY ? { url: s.config.APPS_SCRIPT_URL, apiKey: s.config.API_KEY, fetch: s.fetch } : null);
 
+/** What the timer's summary and passDone look at: its stored value, or (ent) what readState gives. */
+const stateOf = (t: AdsTimer, d: TimerDeps): Promise<J> => (t.readState ? t.readState(d) : stateGet(d, t.stateKey!));
+/** Where that comes from, for the screen: the stored value's name, or the cache it reads. */
+const stateLabel = (t: AdsTimer, d: TimerDeps) => (t.stateKey ? d.nm.state(t.stateKey) : d.nm.cache(t.writes[0]!));
+
 const word = (args: string[]) => args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--recollect-sessions');
 
 export async function adsByHand(s: Services, args: string[], io: HandIo, o: HandOpts = {}): Promise<number> {
@@ -73,7 +81,7 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
   const d = timerDeps(s, nm, { ...(o.log ? { log: o.log } : {}), ...(o.now ? { now: o.now } : {}) });
   if (lc.live) io.out(t.name + ': LIVE — every cache it writes is in MIRROR_SKIP; this writes the REAL caches.');
   else {
-    io.out(t.name + ': SIDE RUN — writes side_ copies only (' + nm.job(t.name) + ', ' + nm.state(t.stateKey) + '), never a real name. Not live: '
+    io.out(t.name + ': SIDE RUN — writes side_ copies only (' + nm.job(t.name) + ', ' + (t.stateKey ? nm.state(t.stateKey) : nm.cache(t.writes[0]!)) + '), never a real name. Not live: '
       + [...(lc.missing.length ? ['not in MIRROR_SKIP: ' + lc.missing.join(', ')] : []), ...lc.waiting].join('; ') + '.');
   }
 
@@ -98,8 +106,10 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
 
   let code = 0;
   try {
-    if (args.includes('--reset')) {
-      const r = await withTickLease(d, 'job:' + nm.job(t.name), () => t.reset(d));
+    if (args.includes('--reset') && !t.reset) io.out(t.name + ' has no pass to reset: every run reads everything.');
+    else if (args.includes('--reset') && t.reset) {
+      const reset = t.reset;
+      const r = await withTickLease(d, 'job:' + nm.job(t.name), () => reset(d));
       if (!r.ok) { io.out('A tick held the lease for the whole wait (8 minutes), so the reset was NOT done. Try again.'); return 1; }
       io.out(r.value?.reset ? 'Reset — the next tick starts a fresh pass.' : 'The reset did NOT stick: ' + JSON.stringify(r.value).slice(0, 200));
     }
@@ -110,7 +120,7 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
     const max = o.maxTicks ?? MAX_TICKS;
     for (let n = 1; ; n++) {
       const run = await s.runner.runJob(nm.job(t.name), () => t.tick(d), { leaseMs: t.leaseMs });
-      const st = await stateGet(d, t.stateKey);
+      const st = await stateOf(t, d);
       io.out('tick ' + n + ': ' + run.status + (run.error ? ' (' + run.error + ')' : '') + ' · ' + t.summary(st)
         + (run.details?.wrote && (run.details.wrote as string[]).length ? ' · wrote ' + (run.details.wrote as string[]).map(nm.cache).join(', ') : '')
         + (run.details?.note ? ' · ' + String(run.details.note) : ''));
@@ -162,7 +172,7 @@ async function status(s: Services, io: HandIo, o: HandOpts): Promise<number> {
       + (lc.missing.length ? ' · not in MIRROR_SKIP: ' + lc.missing.join(', ') : '') + (lc.waiting.length ? ' · ' + lc.waiting.join('; ') : ''));
     for (const side of [false, true]) {
       const d = timerDeps(s, naming(side), o.now ? { now: o.now } : {});
-      io.out('  ' + (side ? 'side' : 'real') + ' ' + d.nm.state(t.stateKey) + ': ' + t.summary(await stateGet(d, t.stateKey)));
+      io.out('  ' + (side ? 'side' : 'real') + ' ' + stateLabel(t, d) + ': ' + t.summary(await stateOf(t, d)));
     }
   }
   return 0;
@@ -170,8 +180,8 @@ async function status(s: Services, io: HandIo, o: HandOpts): Promise<number> {
 
 /** SWITCH DAY: Apps Script's stored value, saved under its REAL name (port-map 3c: MATCH_STATE, LM_STATE …). */
 async function stateCopy(s: Services, key: string, args: string[], io: HandIo, o: HandOpts): Promise<number> {
-  const t = ADS_TIMERS.find(x => x.stateKey === key);
-  if (!t) { io.out('Which stored value? ' + ADS_TIMERS.map(x => x.stateKey).join(', ')); return 2; }
+  const t = ADS_TIMERS.find(x => x.stateKey && x.stateKey === key);
+  if (!t) { io.out('Which stored value? ' + ADS_TIMERS.map(x => x.stateKey).filter(Boolean).join(', ')); return 2; }
   if (!s.props) { io.out('Not set: SUPABASE_URL, SUPABASE_SERVICE_KEY (the stored values live in the database).'); return 2; }
   const skip = mirrorSkipOf(s.config);
   const lc = liveCheck(t.writes, skip, t.waiting(skip));
