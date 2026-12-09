@@ -1,0 +1,3 @@
+# These files run on a Linux server: they must keep Unix line endings (LF), never Windows ones (the infra check fails on a
+# CR). This overrides the top-level "* -text" for this folder only.
+* text eol=lf

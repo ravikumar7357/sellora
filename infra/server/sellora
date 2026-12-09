@@ -1,0 +1,106 @@
+#!/bin/bash
+# THE SELLORA COMMAND on the shared droplet: /opt/sellora/sellora (owned by root). Sellora's real runs, with the droplet's
+# settings, and nothing else. Two ways to run it:
+#   sudo /opt/sellora/sellora <command> …               (anyone with sudo on the droplet)
+#   ssh -t sellora-ops@<droplet> <command> …            (Vansh, Vishesh: the optional sellora-ops login can run only this)
+#
+#   health                                       the version, THE THREE SWITCHES, the database, the missing setting
+#                                                NAMES (never values), both containers and their memory
+#   logs backend|frontend [lines]                the last lines of a container's log (default 200, at most 2000)
+#   erp-copy [--full]                            npm run erp-copy  (lists the missing names: the ERP's database keys are
+#                                                never used here; ERP reads will go through ERP_SYNC_URL + ERP_SYNC_TOKEN)
+#   mirror                                       npm run mirror    (copies Apps Script's ?cache= answers; no Amazon call)
+#   reimb [paid|ledger|inbound] [--full] [--brand SP|CPC]          npm run reimb
+#   adsjobs <job and options>                    npm run adsjobs, e.g. status · nightly --until-done · state:copy MATCH_STATE
+#   parity [--post] [--ai] [--dd] [--id-token] <parity arguments>  tools/parity.ts, e.g. parity --examples batch-7a
+#          --post / --ai / --dd = PARITY_POST=1 / PARITY_AI=1 / PARITY_DD=1 for this run; --id-token asks for a signed-in
+#          person's token on the keyboard (never on the command line, never saved)
+#
+# Each run is a one-off container of the image that is live (/opt/sellora/.last_good), with the same settings, switches
+# (forced to 0 in docker-compose.yml) and memory cap as the backend. Ctrl-C or a closed SSH stops it politely.
+# Every word given is checked: letters, digits and . _ : = , / @ + - only. Nothing is ever passed to a shell.
+set -euo pipefail
+cd /opt/sellora
+
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2; }
+refuse() { echo "sellora: $*" >&2; exit 2; }
+WORD='^[A-Za-z0-9._:=,/@+-]+$'
+
+# Through the sellora-ops key: the words asked arrive as ONE argument; they are split on spaces here (never by a shell).
+if [ "${1:-}" = --ssh ]; then
+  line="${2:-}"
+  [ "${#line}" -le 400 ] || refuse "too long"
+  [[ "$line" =~ ^[A-Za-z0-9._:=,/@+\ -]*$ ]] || refuse "only letters, digits, spaces and . _ : = , / @ + - are allowed"
+  read -r -a words <<< "$line"
+  set -- ${words[@]+"${words[@]}"}
+fi
+[ $# -ge 1 ] || usage
+[ $# -le 20 ] || refuse "too many words"
+for w in "$@"; do [[ "$w" =~ $WORD ]] || refuse "not allowed: $w"; done
+
+cmd="$1"; shift
+[ -s .last_good ] || refuse "nothing is deployed yet (no /opt/sellora/.last_good)"
+IMAGE_TAG="$(cat .last_good)"
+[[ "$IMAGE_TAG" =~ ^(test|live)-[0-9a-f]{40}$ ]] || refuse ".last_good does not hold a test-/live- tag"
+export IMAGE_TAG
+
+# A terminal only when there is one (an SSH run without -t, a pipe): docker would refuse otherwise.
+TT=(); { [ -t 0 ] && [ -t 1 ]; } || TT=(-T)
+backend_up() { docker ps --format '{{.Names}}' | grep -qx sellora-backend || refuse "the sellora-backend container is not running"; }
+# One run, in its own container of the live image (docker compose run: the service's settings, networks, read-only disk,
+# memory cap and forced switches). The backend container itself keeps serving the page meanwhile.
+run() { docker compose run --rm --no-deps "${TT[@]}" "$@"; }
+
+case "$cmd" in
+  health)
+    [ $# -eq 0 ] || refuse "health takes no words"
+    docker ps -a --filter 'name=^sellora-' --format '{{.Names}}  {{.Status}}  {{.Image}}'
+    backend_up
+    docker exec sellora-backend node -e '
+      fetch("http://127.0.0.1:3000/health").then(r => r.json()).then(h => {
+        const s = h.switches || {};
+        console.log("version     " + JSON.stringify(h.version));
+        console.log("switches    AMAZON_WRITES=" + s.AMAZON_WRITES + "  MAIL_OUT=" + s.MAIL_OUT + "  TIMERS=" + s.TIMERS);
+        for (const k of ["AMAZON_WRITES", "MAIL_OUT", "TIMERS"]) if (s[k] !== "0") console.log("WARNING     " + k + " is not 0 on this server");
+        console.log("database    " + h.database);
+        console.log("routes      " + h.routesPorted + " ported");
+        const m = h.missing || {};
+        for (const part of Object.keys(m)) if ((m[part] || []).length) console.log("not set     " + part + ": " + m[part].join(", "));
+      }).catch(e => { console.log("the backend did not answer /health: " + e.message); process.exit(1); });'
+    docker stats --no-stream --format '{{.Name}}  memory {{.MemUsage}} ({{.MemPerc}})  cpu {{.CPUPerc}}' sellora-backend sellora-frontend
+    free -m | sed -n '1,2p'
+    ;;
+  logs)
+    which="${1:-}"; lines="${2:-200}"
+    [[ "$which" =~ ^(backend|frontend)$ ]] || refuse "logs backend|frontend [lines]"
+    [[ "$lines" =~ ^[0-9]{1,4}$ ]] && [ "$lines" -le 2000 ] || refuse "lines: a number up to 2000"
+    docker logs --tail "$lines" "sellora-$which"
+    ;;
+  erp-copy|mirror|reimb|adsjobs)
+    run sellora-backend node "dist/cli/$cmd.js" "$@"
+    ;;
+  parity)
+    envs=(-e PARITY_NEW_URL=http://sellora-backend:3000/exec)
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --post) envs+=(-e PARITY_POST=1) ;;
+        --ai) envs+=(-e PARITY_AI=1) ;;
+        --dd) envs+=(-e PARITY_DD=1) ;;
+        --id-token)
+          if [ -t 0 ]; then read -r -s -p "Paste a signed-in person's token, then Enter (it is not shown): " PARITY_ID_TOKEN; echo
+          else read -r PARITY_ID_TOKEN; fi
+          [[ "$PARITY_ID_TOKEN" =~ ^[A-Za-z0-9._-]{20,4096}$ ]] || refuse "that is not a sign-in token"
+          export PARITY_ID_TOKEN
+          envs+=(-e PARITY_ID_TOKEN) ;;   # the value goes by the environment, never on a command line
+        *) break ;;
+      esac
+      shift
+    done
+    for w in "$@"; do [ "$w" != --record ] || refuse "--record writes golden files into the repository: run it from a checkout, not here"; done
+    backend_up
+    run "${envs[@]}" sellora-backend node parity/tools/parity.ts "$@"
+    ;;
+  *)
+    usage
+    ;;
+esac

@@ -561,19 +561,21 @@ Other spreadsheets the backend writes (not served by ?cache=): **LIVE_SHEET_ID**
 
 | Item | What it is | Where | Owner | Status | Notes |
 |---|---|---|---|---|---|
-| Docker images | Backend (Node 24, non-root) and frontend (nginx, non-root) images | backend/Dockerfile, frontend/Dockerfile | Vishesh | NEW | built in CI; not pushed anywhere until the registry secrets exist |
-| Local stack | docker compose: frontend :8081, backend :3000 | infra/docker-compose.yml | Vishesh | NEW | |
-| CI | lint, typecheck, tests, frontend build, ownership check | .github/workflows/ci.yml | Vishesh | NEW | every push and pull request; checks out ridhi-apps for the copied tests |
-| CD — test | deploy to the test droplet | .github/workflows/deploy-test.yml | Vishesh | NEW | deploy steps off until secrets exist |
-| CD — live | deploy to live, manual approval (environment `sellora-live`) | .github/workflows/deploy-live.yml | Vishesh | NEW | deploy steps off until secrets exist |
+| Docker images | Backend (Node 24, non-root) and frontend (nginx, non-root) images | backend/Dockerfile, frontend/Dockerfile | Vansh | NEW | built in CI (CI checks both have busybox `wget` for the health checks); pushed to ghcr.io by deploy-test/live. The backend image carries `tools/parity.ts` for `sellora parity` |
+| Local stack | docker compose: frontend :8081, backend :3000 | infra/docker-compose.yml | Vansh | NEW | for a PC with Docker; the droplet uses infra/server/docker-compose.yml |
+| CI | lint, typecheck, tests, frontend build, ownership check | .github/workflows/ci.yml | Vansh | NEW | every push and pull request; checks out ridhi-apps for the copied tests; also run by deploy-test before a deploy; the docker job checks the images, the server compose file and the front door (`nginx -t`) |
+| CD — test | deploy `test-<commit>` to the shared Ridhi droplet | .github/workflows/deploy-test.yml | Vansh | NEW | by hand only (no push trigger yet); runs the CI checks first; logs in as `deploy-sellora` |
+| CD — live | deploy `live-<commit>`, manual approval (environment `sellora-live`) | .github/workflows/deploy-live.yml | Vansh | NEW | by hand only; the same droplet and login; the switches stay 0 until go-live |
 | Today's Sellora hosting deploy | Firebase Hosting from main | .github/workflows/sellora-hosting.yml | Vishesh | AS | untouched; still deploys Pricing-App |
 | Today's Sellora-Backend deploy | Firebase Functions (codebase sellora-live) from main | .github/workflows/sellora-backend.yml | Vishesh | AS | untouched |
-| Droplet | the server the new backend + frontend run on | not created yet | Vishesh | NEW | see runbook.md |
-| nginx / HTTPS | TLS, reverse proxy to backend, static frontend | frontend/nginx.conf (in-container); host TLS not set up yet | Vishesh | NEW | |
+| Droplet | the shared Ridhi droplet, `/opt/sellora` (no new droplet) | infra/server/docker-compose.yml, infra/server/.env.example | Vansh | NEW | set up by an ERP teammate with sudo; see infra/server/README.md |
+| Deploy on the droplet | pull, start, health check, roll back; the `deploy-sellora` login | infra/server/deploy-sellora.sh, infra/server/setup-deploy-sellora-user.sh | Vansh | NEW | the login's key can run only deploy-sellora.sh; optional `sellora-ops` login runs only the `sellora` command |
+| `sellora` command | health, logs, erp-copy, mirror, reimb, adsjobs, parity on the droplet | infra/server/sellora | Vansh | NEW | checked arguments only; switches forced to 0 |
+| nginx / HTTPS | the shared front door (edge nginx): own subdomain, page at `/`, backend at `/backend/`, 16 MB bodies; static page in-container | infra/server/front-door-sellora.conf, infra/server/install-front-door.sh, frontend/nginx.conf | Vansh | NEW | no Caddy; the certificate comes from the ERP side's renew script; the subdomain is still a placeholder |
 | Supabase | Postgres, schema `sellora` (shared with Sellora-Backend's tables) | supabase/migrations/, Sellora-Backend/sql/ | Vishesh | AS (schema) / NEW (job_runs) | 0001 adds only job_runs |
 | Backups | Supabase backups + the nightly Drive backup of the database | Backup-Script/ (today), Supabase dashboard | Vishesh | AS | new backend adds nothing to back up in Step 1 |
-| Monitoring | /health, job_runs, logs | backend /health; sellora.job_runs | Vishesh | NEW | no alerting yet |
-| Secrets | API_KEY, WRITE_KEY, SP_*/CPC_*, *_ADS_*, SUPABASE_*, FIREBASE_WEB_KEY, deploy keys | .env (local, git-ignored); GitHub secrets (later) | Vishesh | NEW | names only in .env.example; Apps Script Script Properties stay as they are (AS) |
+| Monitoring | /health, job_runs, logs | backend /health; sellora.job_runs; `sellora health` | Vansh | NEW | no alerting yet |
+| Secrets | API_KEY, WRITE_KEY, SP_*/CPC_*, *_ADS_*, SUPABASE_*, FIREBASE_WEB_KEY, deploy keys | /opt/sellora/.env on the droplet only (mode 600, root only; no .env on PCs); GitHub secrets for the deploy login | Vishesh | NEW | names only in .env.example; Apps Script Script Properties stay as they are (AS) |
 | Firestore rules | who may read/write which document | Pricing-App/firestore.rules | Vishesh | AS | deployed by hand from the office PC, never from CI |
 | Hosting / domain | price-research-48ff3.web.app today | Firebase Hosting | Vishesh | AS | a domain for the new stack is not chosen yet |
 | CODEOWNERS | who reviews what | .github/CODEOWNERS | Vishesh | NEW | not added yet: needs the real GitHub usernames |

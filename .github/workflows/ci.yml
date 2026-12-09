@@ -1,5 +1,8 @@
 # SELLORA — checks on every push and pull request. Deploys nothing.
-#   lint · typecheck · backend tests · backend build · frontend build + tests · ownership check · both Docker images build
+#   lint · typecheck · backend tests · backend build · frontend build + tests · ownership + infra checks · both Docker
+#   images build (with busybox wget for the health checks, and parity inside the backend image) · the shared droplet's
+#   compose file and front-door file pass `docker compose config` and `nginx -t`
+# deploy-test.yml calls this whole workflow first (workflow_call), so nothing is deployed unless these checks pass.
 #
 # The frontend is a copy of today's Sellora (ridhi-apps/Pricing-App). Some copied tests read files that stay in ridhi-apps
 # (the Apps Script files, the database rules, its git history), so CI also checks out ridhi-apps — it is public — at the
@@ -10,9 +13,12 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
+# github.workflow is the CALLER's name when deploy-test.yml calls this, so a deploy's checks never cancel (and are never
+# cancelled by) the CI run of the same push.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -75,7 +81,7 @@ jobs:
       - name: Frontend tests (today's Sellora's suites, on the copy)
         run: node frontend/scripts/run-tests.js
 
-      - name: Ownership check (every row of docs/ownership.md has an Owner)
+      - name: Ownership check (every row of docs/ownership.md has an Owner) + the shared droplet's files (tools/*.test.js)
         run: |
           node tools/check-ownership.js
           npm run test:ownership
@@ -89,10 +95,33 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Backend image builds
-        run: docker build -t sellora-backend:ci backend
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Backend image builds (with tools/parity.ts inside)
+        run: docker build --build-context tools=tools -t sellora-backend:ci backend
       - name: Frontend image builds
         run: docker build -t sellora-frontend:ci frontend
+      - name: Both images have busybox wget (the health checks use it), and the infra checks pass
+        run: INFRA_IMAGES="sellora-backend:ci sellora-frontend:ci" node --test tools/infra-server.test.js
+      - name: Parity runs inside the backend image (it loads and asks for a route)
+        run: |
+          out=$(docker run --rm sellora-backend:ci node parity/tools/parity.ts 2>&1 || true); echo "$out"
+          echo "$out" | grep -q 'Which route?'
+      - name: The shared droplet's compose file is valid (a made-up tag and an empty .env)
+        run: |
+          d=$(mktemp -d); cp infra/server/docker-compose.yml "$d/"; touch "$d/.env"
+          IMAGE_TAG=test-0000000000000000000000000000000000000000 docker compose -f "$d/docker-compose.yml" config -q
+      - name: The front-door file passes nginx -t (a made-up certificate for its name; nothing else changed)
+        run: |
+          d=$(mktemp -d); mkdir -p "$d/conf.d" "$d/acme"
+          name=$(awk '$1 == "server_name" { sub(/;$/, "", $2); print $2; exit }' infra/server/front-door-sellora.conf)
+          mkdir -p "$d/le/live/$name"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$name" \
+            -keyout "$d/le/live/$name/privkey.pem" -out "$d/le/live/$name/fullchain.pem" 2>/dev/null
+          cp infra/server/front-door-sellora.conf "$d/conf.d/sellora.conf"
+          docker run --rm -v "$d/conf.d:/etc/nginx/conf.d:ro" -v "$d/le:/etc/letsencrypt:ro" -v "$d/acme:/var/www/acme:ro" \
+            nginx:1.27-alpine nginx -t
       - name: The two run together (compose), /health and the page answer
         run: |
           docker compose -f infra/docker-compose.yml config -q

@@ -142,12 +142,12 @@ address. That is safe for these reasons:
 
 - **Logs keep names only.** Every log line shows the address as `/events?key&idToken`, never the values (a test checks
   this). The sign-in check keeps only a SHA-256 hash of the token, never the token itself.
-- **It travels encrypted.** The address goes over HTTPS (Caddy), so nobody on the network sees it.
+- **It travels encrypted.** The address goes over HTTPS (the shared droplet's front door), so nobody on the network sees it.
 - **It doesn't show up anywhere else.** The `/events` address is never a page, so it isn't saved in browser history and
   isn't sent to other sites as a Referer.
 - **A leak is worth little.** A sign-in token expires within 1 hour. The key is the same read key every GET already
   sends today. The connection carries only "this changed", never data.
-- **Caddy's own access log** must not record query values. See the server settings below.
+- **The front door's own access log** must not record query values. See the server settings below.
 
 ## Server settings this needs
 
@@ -155,33 +155,15 @@ address. That is safe for these reasons:
    after 0001 and 0002. It is safe to run twice. Until it has run, changes still reach the pages connected to the same
    process, but `/changes` has nothing to catch up from and other processes hear nothing. The log then says "a change
    signal was not stored (has migration 0003 been run?)" at most once every 10 minutes.
-2. **Caddy in front of the backend:** don't buffer or compress `/events`, and don't log query values:
-
-   ```
-   api.example.com {
-       handle /events* {
-           reverse_proxy 127.0.0.1:3000 {
-               flush_interval -1
-           }
-       }
-       handle {
-           encode zstd gzip
-           reverse_proxy 127.0.0.1:3000
-       }
-       # Only if an access log is wanted: drop the query values.
-       log {
-           format filter {
-               request>uri query {
-                   delete key
-                   delete idToken
-               }
-           }
-       }
-   }
-   ```
-
-   Caddy serves HTTP/2 over HTTPS by default. Keep it that way: over HTTP/1.1, a browser allows only 6 open
-   connections to one site across all its tabs, and each open page holds one.
+2. **The front door in front of the backend** (the shared droplet's nginx; Sellora's file is
+   `infra/server/front-door-sellora.conf`, batch 0). The page reaches the backend at `/backend/`, so the stream is
+   `/backend/events`. That file already does what this needs:
+   - `location /backend/events`: `proxy_buffering off`, `proxy_cache off`, `gzip off`, `Connection ""` and 120-second
+     timeouts (the heartbeat comes every 25 seconds), so each "this changed" goes straight through;
+   - every access log line uses `$uri` (the address without `?…`), so neither `key` nor `idToken` is ever written;
+   - `http2 on` for HTTPS. Keep it that way: over HTTP/1.1, a browser allows only 6 open connections to one site across
+     all its tabs, and each open page holds one.
+   CI checks the file with `nginx -t`; `tools/infra-server.test.js` checks these lines are there.
 3. **Anything else in front** (Cloudflare, a load balancer) must allow connections that stay open, and must not
    buffer `text/event-stream`. Idle limits of 100 seconds are fine, because the heartbeat comes every 25 seconds.
 4. **The version:** the deploy workflow now builds the image with `SELLORA_COMMIT` and `SELLORA_BUILT_AT`. Nothing to

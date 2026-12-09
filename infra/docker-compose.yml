@@ -1,4 +1,4 @@
-# The new Sellora, side by side with today's — on one computer.
+# The new Sellora, side by side with today's — on one computer. (The shared droplet's file is infra/server/docker-compose.yml.)
 #   cd sellora && docker compose -f infra/docker-compose.yml up --build
 #   frontend  http://localhost:8081   the Sellora page (every route still answered by Apps Script, as today)
 #   backend   http://localhost:3000/health
@@ -9,6 +9,9 @@ services:
   backend:
     build:
       context: ../backend
+      # tools/parity.ts goes into the image too (backend/Dockerfile, "PARITY INSIDE THE IMAGE")
+      additional_contexts:
+        tools: ../tools
     image: sellora-backend:local
     env_file:
       - path: ../.env

@@ -1,0 +1,85 @@
+# SELLORA on the shared Ridhi droplet (143.244.134.189), next to R-one, the ERP pages, Flowmerce, Creator Setu and
+# RidhiHR360. Added the same way as Flowmerce and Creator Setu (ridhi-apps: flowmerce-main/droplet/, Creator-Setu/droplet/).
+#
+# Two containers, reached ONLY through the shared front door (nginx in /opt/edge, the "edge" network):
+#   https://<subdomain>/          the Sellora page      → sellora-frontend:8080
+#   https://<subdomain>/backend/  the Sellora backend   → sellora-backend:3000 (front-door-sellora.conf)
+# NO "ports:" line, ever: nothing of Sellora is reachable except through the front door.
+#
+# Lives at /opt/sellora/docker-compose.yml next to .env, deploy-sellora.sh, the sellora command and .last_good.
+# Do not run "docker compose up" by hand: there is no "latest" image and IMAGE_TAG must be set. Use deploy-sellora.sh
+# (README.md). Settings come from /opt/sellora/.env (mode 600); the lines under "environment:" below WIN over .env.
+name: sellora
+
+services:
+  sellora-backend:
+    image: ghcr.io/ravikumar7357/sellora-backend:${IMAGE_TAG:?IMAGE_TAG must be test-<commit> or live-<commit>; use deploy-sellora.sh}
+    container_name: sellora-backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      # THE THREE SWITCHES, forced to 0 here (rule 4). A 1 in .env does nothing: these lines win. Turning one on is a
+      # reviewed change to THIS file, on go-live day only (docs/ownership.md, "Batch 10 — the go-live rule").
+      AMAZON_WRITES: "0"
+      MAIL_OUT: "0"
+      TIMERS: "0"
+      # The ERP's database keys are NEVER used on this box (an empty value = not set). ERP reads will go through
+      # ERP_SYNC_URL + ERP_SYNC_TOKEN (a later batch), never through the ERP's database.
+      ERP_SUPABASE_URL: ""
+      ERP_SUPABASE_KEY: ""
+      # Node cleans up well before Docker's cap below.
+      NODE_OPTIONS: --max-old-space-size=768
+    networks: [default, edge]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # MEMORY. The droplet has 4 GB, shared with every other project. memswap_limit = mem_limit, so Sellora can never use
+    # the droplet's swap: if it needs more it is stopped on its own (and restarted), and the other projects are not touched.
+    mem_limit: 1g
+    memswap_limit: 1g
+    stop_grace_period: 30s
+    healthcheck:
+      # busybox wget (the image is Alpine): no second Node process every 30 s. /health always answers 200 (it lists the
+      # missing setting names), so a new box with an empty .env is still "healthy".
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  sellora-frontend:
+    image: ghcr.io/ravikumar7357/sellora-frontend:${IMAGE_TAG:?IMAGE_TAG must be test-<commit> or live-<commit>; use deploy-sellora.sh}
+    container_name: sellora-frontend
+    restart: unless-stopped
+    # The page needs no settings and talks to nobody: it only hands out files. So it is on the front door's network only.
+    networks: [edge]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 128m
+    memswap_limit: 128m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+networks:
+  edge:
+    external: true

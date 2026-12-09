@@ -1,4 +1,7 @@
 # SELLORA → the LIVE server. ONLY BY HAND, ONLY FROM main, ONLY AFTER APPROVAL.
+# The live server is the SAME shared Ridhi droplet as test (/opt/sellora; infra/server/README.md), with the same
+# deploy-sellora login and the same three secrets: a live-<commit> tag replaces whatever runs there. The switches stay 0
+# until a reviewed change to infra/server/docker-compose.yml turns one on (go-live day only).
 #
 #   Actions → "Sellora — deploy LIVE" → Run workflow → the commit to deploy (its test images must exist:
 #   deploy-test.yml built them as test-<commit>).
@@ -6,7 +9,7 @@
 # sellora-live → Required reviewers) — the run then waits for one of them to approve before anything happens.
 #
 # DEPLOY IS OFF until the secrets exist (names only — see docs/runbook.md), in the "sellora-live" environment:
-#   SELLORA_DEPLOY_HOST, SELLORA_DEPLOY_SSH_KEY, SELLORA_DEPLOY_KNOWN_HOSTS
+#   SELLORA_DEPLOY_HOST, SELLORA_DEPLOY_SSH_KEY, SELLORA_DEPLOY_KNOWN_HOSTS (the same values as in sellora-test)
 # Moving a route to the new backend is NOT done here: that is frontend/config/backend.js, one route at a time.
 name: Sellora — deploy LIVE
 

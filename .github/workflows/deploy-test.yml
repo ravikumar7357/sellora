@@ -1,11 +1,18 @@
-# SELLORA → the TEST server. BY HAND ONLY for now (Actions → "Sellora — deploy TEST" → Run workflow); when the test
-# server exists, add a push trigger for the branch the team tests from.
+# SELLORA → the SHARED RIDHI DROPLET (/opt/sellora; infra/server/README.md), as test-<commit>. BY HAND ONLY for now
+# (Actions → "Sellora — deploy TEST" → Run workflow). No push trigger yet; when one is added, the checks below already
+# come first (rule 17: an automatic deploy only after GitHub's checks passed on that commit).
+#   1. checks  the whole of ci.yml (lint, types, every test, both images, the infra checks). Nothing is built if they fail.
+#   2. deploy  builds both images, pushes them as test-<commit> to ghcr.io, and runs deploy-sellora.sh on the droplet as the
+#              deploy-sellora login (its key can run nothing else). The script checks both containers' health and goes
+#              back to the last good tag by itself. The switches stay 0 (forced in infra/server/docker-compose.yml).
 #
 # DEPLOY IS OFF until the secrets exist. Without them the images are still built (checked) and nothing is pushed or
 # deployed; the run says so. Secrets, in the GitHub environment "sellora-test" (names only — see docs/runbook.md):
-#   SELLORA_DEPLOY_HOST          the test droplet's address
-#   SELLORA_DEPLOY_SSH_KEY       a private key whose public half, on the droplet, may run ONLY the deploy script
-#   SELLORA_DEPLOY_KNOWN_HOSTS   the droplet's host key line (ssh-keyscan), so the connection cannot be redirected
+#   SELLORA_DEPLOY_HOST          the shared droplet's address
+#   SELLORA_DEPLOY_SSH_KEY       the private half of the sellora-ci key (Ravi made it on his own PC and pasted it here
+#                                only); its public half, on the droplet, may run ONLY deploy-sellora.sh
+#   SELLORA_DEPLOY_KNOWN_HOSTS   the droplet's host key line (the same as flowmerce-production), so the connection cannot
+#                                be redirected
 # The app's own settings (API_KEY, SUPABASE_SERVICE_KEY, …) live on the droplet in /opt/sellora/.env, never in GitHub.
 name: Sellora — deploy TEST
 
@@ -20,7 +27,11 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: sellora-test
@@ -36,7 +47,7 @@ jobs:
 
       - name: Images build
         run: |
-          docker build -t sellora-backend:check --build-arg SELLORA_COMMIT=${{ github.sha }} --build-arg SELLORA_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" backend
+          docker build --build-context tools=tools -t sellora-backend:check --build-arg SELLORA_COMMIT=${{ github.sha }} --build-arg SELLORA_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" backend
           docker build -t sellora-frontend:check frontend
 
       - name: Deploy is off — no secrets yet
