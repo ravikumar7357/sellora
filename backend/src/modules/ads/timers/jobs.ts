@@ -25,6 +25,9 @@ import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightly
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
 import { LIVE_TIMER } from '../../sales/timers/job.ts';
 
+/** A quiet-gap check (sideGap): SideCheck, plus which Apps Script run the gap follows. */
+export interface GapCheck extends SideCheck { mark: string }
+
 export interface AdsTimer {
   name: string;
   replaces: string;
@@ -42,6 +45,11 @@ export interface AdsTimer {
   tick: (d: TimerDeps) => Promise<JobResult>;
   /** Is Apps Script's same pass done today? Asked read-only, before a side run by hand. */
   appsScriptDone: (ask: AppsScriptAsk, d: TimerDeps) => Promise<SideCheck>;
+  /** For a timer whose Apps Script twin runs all day (live: every 15 minutes) there is no pass to wait for: a side run
+   *  goes only in Apps Script's quiet gap, before EVERY tick. Given, it replaces appsScriptDone; `mark` names the Apps
+   *  Script run the gap follows, so a side run ticks once per Apps Script run, and --until-done waits for the next gap
+   *  instead of 10 minutes. */
+  sideGap?: (ask: AppsScriptAsk, d: TimerDeps) => Promise<GapCheck>;
   /** Other stored values `state:copy` may save (pasted from Apps Script's Script properties; --side: as side_<NAME>). */
   copyKeys?: readonly string[];
   /** One line about such a value, for the screen. */

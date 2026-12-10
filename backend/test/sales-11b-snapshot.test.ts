@@ -178,7 +178,7 @@ test('the job with every snapshot part (the 11b-4 parts left out here): a side r
   amazon.shop.orders.cpc = [shopOrder('2026-12-06', 1, 10)];
   amazon.shop.orders.ridhi = [shopOrder('2026-12-05', 2, 5)];
   const r = await run(['live', '--force']);
-  same([r.code, r.out.at(-1)], [0, 'tick 1: ok · snapshot of ' + DAY + ', made ' + AT0 + ' · wrote side_shopCPC, side_recent, side_liveSnapshot · not in Sellora yet: ' + STILL.join(', ')]);
+  same([r.code, r.out.at(-1)], [0, 'tick 1: ok · snapshot of ' + DAY + ', made ' + AT0 + ' · months done for — · wrote side_shopCPC, side_recent, side_liveSnapshot · not in Sellora yet: ' + STILL.join(', ')]);
   const snap: J = await docs.read('main', 'side_liveSnapshot');
   same(Object.keys(snap), ['asOf', 'day', 'ly', 'lw', 'from', 'to', 'brands', 'hist', 'monthsGid']);
   same([snap.asOf, snap.day, snap.ly, snap.lw, snap.from, snap.to, snap.monthsGid, Object.keys(snap.brands.SP), Object.keys(snap.brands.CPC)],

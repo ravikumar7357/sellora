@@ -7,7 +7,8 @@ full, the month-by-product report and the MSI tab.
 Here it is the timer **`live`**. It runs through the same runner, lease, live-or-side rule and by-hand command as the
 ads timers (`backend/src/modules/ads/timers/`). By hand on the droplet: `sellora adsjobs live`.
 
-It is built in 5 steps. Each step is pushed on its own, and the job stays **held** the whole time.
+It was built in 5 steps (all done, 10 Dec: **SHADOW**). Each step was pushed on its own; the job stays **held** until
+the page reads Sellora (below).
 
 | Step | What | State |
 |---|---|---|
@@ -15,7 +16,7 @@ It is built in 5 steps. Each step is pushed on its own, and the job stays **held
 | 11b-2 | The ad parts: `liveAdsTick_`, `liveAdsBackTick_`; a side run starts from Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*`, copied in first | done (10 Dec) |
 | 11b-3 | The snapshot: `liveYoy_`, `liveRange_`, `liveHist_` (Vansh's functions, reused), `liveShopCpcTick_`, `liveRecentTick_` | done (10 Dec) |
 | 11b-4 | `liveMonthsTick_`, the months copy, `liveAmzTick_` (MSI; its inventory is not in Sellora yet) | done (10 Dec) |
-| 11b-5 | The side-run gate (Apps Script's quiet gap), `--until-done`, `--reset`, parity `--side batch-11`, the switch-day steps | to do |
+| 11b-5 | The side-run gate (Apps Script's quiet gap), `--until-done`, `--reset`, parity `--side batch-11`, the switch-day steps | done (10 Dec) |
 
 ## Files
 
@@ -51,7 +52,7 @@ Since 11b-4 every part is built.
   - **SIDE:** in the cache documents `side_liveSnapshot` / `side_liveMonths`. A side run never writes the table.
 
 A side run (by hand, while the job is not live) writes `side_` copies of the caches and stored values only. It never
-touches a real name (`backend/src/core/jobs/live.ts`).
+touches a real name (`backend/src/core/jobs/live.ts`). How to run one: "Side runs by hand (11b-5)" below.
 
 ## The ad parts (11b-2)
 
@@ -158,6 +159,52 @@ list), `getReport`, `getReportDocument`, and the file's download.
 `ERP_SYNC_TOKEN`. Until then `liveAmzInv_` throws, as Apps Script's does when its read fails. So `amzPage.<b>.inv` keeps
 its last copy (the one mirrored from Apps Script), and `invErr` says `not in Sellora yet: the inventory snapshot (inv_SP)
 waits for ERP_SYNC_URL + ERP_SYNC_TOKEN`. After the switch that copy grows old.
+
+## Side runs by hand (11b-5)
+
+Until the switch, Sellora's live job runs only by hand, as a **side run** (`side_` copies), to compare with Apps Script.
+A side run uses the same Amazon keys as Apps Script's live job, so it must never run at the same time as one (shared rate
+limits and report quotas).
+
+**The quiet gap.** Apps Script's run every 15 minutes writes cache `recent` part-way through. A side run goes only when
+Apps Script's `?cache=recent` (asked read-only) was written **4 to 8 minutes ago**: that run is over (the steps after
+`recent` take under 4 minutes) and the next one is at least 7 minutes away. Otherwise it is refused, and says why. The
+check is made before **every** run, not only the first, and a side run goes at most once per Apps Script run.
+
+**One side run at a time**, of any job: the same 15-minute slot as the ads timers (`side-run` in `job_cursor`).
+
+| What | How, on the droplet |
+|---|---|
+| First, once: Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*` into the side state (11b-2) | `sellora adsjobs state:copy LIVE_ADS_SP --side` (paste, Ctrl-D), the same for `LIVE_ADS_CPC`, `LIVE_ADSB_SP`, `LIVE_ADSB_CPC` |
+| One run now (in a quiet gap) | `sellora adsjobs live` |
+| A fresh months pass, then a run in each quiet gap until it is done | `sellora adsjobs live --reset --until-done` (foreground; Ctrl-C stops politely; the same command again carries on) |
+| What it did | `sellora adsjobs status` (the snapshot's time, where the months pass is) |
+| Compare with Apps Script | `sellora parity --side batch-11` |
+
+- **`--until-done`** waits for the next quiet gap before each run: a check a minute, at most 30 minutes each time (also
+  for the first run). It stops when today's months pass (Pacific) is done, or when no new gap came in 30 minutes (Apps
+  Script stopped).
+- **`--reset`** starts a fresh months pass (Sellora only: Apps Script has no such action). Without it a side run sees
+  Apps Script's finished pass of today (the mirror's `monthAsin`) and reads nothing. It also keeps a side run from carrying
+  on Apps Script's own half-done pass (the mirror's `monthWip`): that pass counts rows of Apps Script's workbooks, and
+  Sellora's orders need not be in the same rows. LIVE it resets the real `monthWip` (switch day, step 6).
+- **`--force`** skips the gap check and the one-at-a-time slot (then `--until-done` waits the usual 10 minutes). Only when
+  you are sure Apps Script's job is not running.
+
+**Parity: `sellora parity --side batch-11`** compares Apps Script's `?cache=<name>` with Sellora's `?cache=side_<name>`
+for `daily` (the nightly's, 11a), `recent`, `shopCPC`, `adsDay`, `monthAsin` and `amzPage`. Both copies must be for the
+same day, else nothing is compared:
+
+- `adsDay` has no `at`: its day is its newest day;
+- `monthAsin`'s day is its `day` (the Pacific day of the pass), not when it ended;
+- the others: the date of their `at`.
+
+Ignored: `at` (when each copy was written) and, in `amzPage`, when each side collected each report (`trAt`, `trLyAt`,
+`ageAt`, `sqpAt`, `baskAt`) and the inventory (`inv`, `invErr`, `invReadAt`: not in Sellora yet, decision B). Each side
+asks Amazon for its own reports, so the newest days can differ a little (late orders, attribution).
+
+**Switch day:** `docs/runbook.md`, "liveSnapshotJob". It moves with the page (after the freeze), together with `live:yoy`
+and `lads:put` / `lads:drop`, by the commit that sets `LIVE_PAGE_READS_SELLORA = true`.
 
 ## Not here (decision 8a)
 
@@ -269,6 +316,14 @@ None of Vansh's files change.
 40. `inv` is read at most once an hour. The hour (`invReadAt`) and `invErr` are stored only when something else changed
     `amzPage`.
 41. Errors keep their first characters: 300 for a report, 200 for the inventory.
+42. The oldest of the three ad types' times is the ad figures' "fresh as of" time (`liveAdsRead_`, Vansh's, reads
+    `LIVE_ADS_<b>` as this job leaves it).
+43. The snapshot's `monthsGid` is `''` here: Sellora has no sheet (`LIVE_MONTHS_GID` stays Apps Script's).
 
-**Sellora-only:** the snapshot is written only once every part in it is built, so the table never gets a half-made
-snapshot. From 11b-3 every part of it is built, so every run writes it.
+**Sellora-only:**
+
+- The snapshot is written only once every part in it is built, so the table never gets a half-made snapshot. From
+  11b-3 every part of it is built, so every run writes it.
+- The side-run gate (the quiet gap), `--until-done` and `--reset` are Sellora's by-hand tools. Apps Script has none.
+- The traffic report's download, `liveAmzDoc_`, sits in `modules/ads/timers/report-doc.ts` (no file in `modules/sales`
+  may fetch by itself).

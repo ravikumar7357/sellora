@@ -156,7 +156,7 @@ test('the whole job, every part in Sellora: WAITING only on LIVE_PAGE_READS_SELL
     + '(LIVE_PAGE_READS_SELLORA = false; decision 8a: set to true in the commit that moves the page to Sellora, after the freeze)']);
   for (const k of LIVE_COPY_KEYS) await t.services.props!.setProperty('side_' + k, '{}');
   const r = await run(['live', '--force']);
-  same([r.code, r.out.at(-1)], [0, 'tick 1: ok · snapshot of ' + DAY + ', made ' + AT0
+  same([r.code, r.out.at(-1)], [0, 'tick 1: ok · snapshot of ' + DAY + ', made ' + AT0 + ' · months done for ' + DAY
     + ' · wrote side_shopCPC, side_recent, side_liveSnapshot, side_monthAsin, side_monthWip, side_amzWip, side_liveMonths']);
   same(Object.keys(await rd('side_liveMonths')), ['ok', 'at', 'from', 'd', 'ads', 'adsAt', 'files', 'building', 'amz']);
   for (const n of ['shopCPC', 'recent', 'monthAsin', 'monthWip', 'amzWip', 'amzPage', 'liveSnapshot', 'liveMonths']) assert.equal(await docs.read('main', n), null, n);

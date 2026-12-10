@@ -77,7 +77,10 @@ limits and report quotas). The command enforces these rules; `--force` skips the
    run the mirror first, so it starts from Sellora's copy of `matchBiz` / `matchAds`. For ent: Apps Script's
    `?cache=adEntities` was written at or after its latest 07:00 / 19:00 read. For dec: Apps Script's six caches
    (`stSettled`, `stRecent`, `tgtSettled`, `tgtRecent`, `plcSettled`, `plcRecent`) were all written today after 15:00 and
-   nothing new came for 30 minutes (as for match, no Apps Script route shows `DEC_STATE`).
+   nothing new came for 30 minutes (as for match, no Apps Script route shows `DEC_STATE`). For live (batch 11b, Apps
+   Script's `liveSnapshotJob`, every 15 minutes, so there is no pass to wait for): only in Apps Script's **quiet gap**,
+   when its `?cache=recent` was written 4 to 8 minutes ago (its run is over, the next one is at least 7 minutes away),
+   checked before EVERY run, at most one side run per Apps Script run.
 2. **One side run at a time, of any job:** a 15-minute slot (`side-run` in `job_cursor`), taken again before every tick.
 3. **It never writes a real name.** It writes `side_<name>` (`side_weekly`, `side_v2_weekly`, `side_matchBiz` …), its
    state `side_NIGHTLY_STATE` / `side_V2N_STATE` / `side_MATCH_STATE` / `side_DEC_STATE` (ent keeps none) and its scratch `side_nightly` / `side_v2`. The real names stay the mirror's. Where a cache adds onto what is already there (sessions),
@@ -95,7 +98,9 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | match: the same (`matchRunNow` = `--reset`; `matchStatus` = `status`) | `sellora adsjobs match` · `sellora adsjobs match --until-done` · `sellora adsjobs match --reset` |
 | ent: one read of both brands now (`entRunNow`, `entTest`; there is no pass, so no `--reset`) | `sellora adsjobs ent` |
 | dec: the same as match (`decRunNow` = `--reset`; `decStatus` = `status`) | `sellora adsjobs dec` · `sellora adsjobs dec --until-done` · `sellora adsjobs dec --reset` |
-| Compare with Apps Script | `sellora parity --side batch-13a` (the nightly's `daily`, 11a: `--side batch-11a`; v2: `--side batch-13b`; match: `--side batch-13c`; ent and dec: `--side batch-13d`; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days; `at`, `stAt` and `against` are ignored |
+| live, first (once): Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*` into its side state (no Apps Script route shows them: editor → Project Settings → Script properties) | `sellora adsjobs state:copy LIVE_ADS_SP --side`, paste, Ctrl-D; the same for `LIVE_ADS_CPC`, `LIVE_ADSB_SP`, `LIVE_ADSB_CPC`. Without them a live side run is refused (unless `--force`) |
+| live: one run now (in a quiet gap) · a fresh months pass, then a run in each quiet gap until it is done | `sellora adsjobs live` · `sellora adsjobs live --reset --until-done` (`--until-done` waits for each gap, the first one too: a check a minute, at most 30 minutes) |
+| Compare with Apps Script | `sellora parity --side batch-13a` (the nightly's `daily`, 11a: `--side batch-11a`; v2: `--side batch-13b`; match: `--side batch-13c`; ent and dec: `--side batch-13d`; the live job and `daily`: `--side batch-11`; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days (`adsDay`: its newest day; `monthAsin`: its pass's `day`); `at`, `stAt` and `against` are ignored, and in `amzPage` the report times and the inventory (not in Sellora yet) |
 
 The first side run copies `sessHave` (the weeks of sessions Apps Script already holds) from `?cacheState`, so it asks
 only for the weeks Apps Script would. The report names are Apps Script's own, so Amazon answers a repeat with the report
@@ -177,8 +182,34 @@ LIVE` or `job is WAITING` with the names still missing.
 6. The next day after about 16:00: `sellora adsjobs status` shows that day's pass with phase `done` and 12 reports in, the six
    caches here have its `at`, and the `dec` rows in `job_runs` are `ok`.
 
+**live** (`liveSnapshotJob`, batch 11b) — moves LAST, with the page, after the freeze. It is held in the code:
+`LIVE_PAGE_READS_SELLORA = false` (`backend/src/modules/sales/timers/job.ts`), because `live.html`, `channels.html` and
+Sellora-Backend's backfill read Apps Script's published live sheet, which only Apps Script's job writes. Before the day:
+`sellora.orders` is full (`sellora erp-copy` works: `ERP_SYNC_URL` + `ERP_SYNC_TOKEN`), or the months report comes out
+empty; and a side run plus `sellora parity --side batch-11` looked right. The MSI tab's inventory (`amzPage.<b>.inv`)
+keeps Apps Script's last copy, with "not in Sellora yet", until the ERP sync is there (decision B).
+1. The commit that moves the page to Sellora sets `LIVE_PAGE_READS_SELLORA = true` and is deployed. `sellora adsjobs
+   status`: live WAITING only for its `MIRROR_SKIP` names.
+2. Right after an Apps Script run (its `?cache=recent` written a minute or two ago), whoever has Apps Script access deletes
+   `liveSnapshotJob`'s trigger in the editor (Triggers page: Apps Script has no stop function for it; `liveSnapshotSetup`
+   only adds one).
+3. Run the mirror once (`sellora mirror`), so the real caches are Apps Script's latest.
+4. Copy its four stored values, BEFORE its names go into `MIRROR_SKIP` (`state:copy` refuses once the job is LIVE): in the
+   editor, Project Settings → Script properties → copy `LIVE_ADS_SP`; then `sellora adsjobs state:copy LIVE_ADS_SP` (no
+   `--side`), paste, Ctrl-D. The same for `LIVE_ADS_CPC`, `LIVE_ADSB_SP`, `LIVE_ADSB_CPC`. Without them the job starts every
+   ad type empty and asks Amazon for the whole archive again.
+5. In the droplet's environment add `adsDay,shopCPC,recent,monthAsin,monthWip,amzPage,amzWip,monthAds` to `MIRROR_SKIP`
+   (`monthAds` because `lads:put` / `lads:drop` move to Sellora the same day: they write `monthAds` and `adsDay`), and
+   `TIMERS=1`; restart. The log must say `job is LIVE` for `live`.
+6. `sellora adsjobs live --reset`: today's months pass from Sellora's own orders (not Apps Script's half-done one).
+7. The same day, with the page change (Vansh's part, after the freeze): `live:yoy`, `live:range`, `live:hist`,
+   `live:months` and `lads:put` / `lads:drop` switch to Sellora, and the page reads the snapshot and the months copy
+   from Sellora (`sellora.live_snapshot`) instead of the published sheet.
+8. After 15 minutes: the `live` rows in `job_runs` are `ok`; `sellora adsjobs status` shows a snapshot made in the last
+   15 minutes; `?cache=recent` here has a fresh `at`. By the end of the day, `status` shows today's months pass done.
+
 To undo: take the names out of `MIRROR_SKIP` and restart (the timer stops here, the mirror copies again), then turn the
-Apps Script trigger back on.
+Apps Script trigger back on (live: run `liveSnapshotSetup` in the editor; it makes a new trigger and writes a snapshot).
 
 ## The one-time data copy (switch day, after the freeze): `sellora copy-once`
 

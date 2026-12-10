@@ -81,26 +81,26 @@ test('the hold: WAITING whatever MIRROR_SKIP says — on LIVE_PAGE_READS_SELLORA
   }, true);
 });
 
-test('by hand: the gate refuses without --force (it comes in 11b-5); with no part, --force writes nothing, asks nothing, says what is missing', async () => {
+test('by hand: the quiet-gap gate refuses without --force (here Apps Script has no recent: it cannot tell when its run was); with no part, --force writes nothing, asks nothing, says what is missing', async () => {
   const { t, run, outside } = setup();
   for (const k of LIVE_COPY_KEYS) await t.services.props!.setProperty('side_' + k, '{}');   // 11b-2: a side run starts from them
   let r = await run(['live']);
   same([r.code, r.out], [2, [
     'live: SIDE RUN — writes side_ copies only (side_live, side_liveSnapshot), never a real name. Not live: not in MIRROR_SKIP: ' + LIVE_WRITES.join(', ') + '; ' + WAIT_HOLD + '.',
-    'Refused: the live job\'s side-run gate (Apps Script\'s quiet gap between its 15-minute runs) is not built yet (batch 11b-5): with --force, run it only just after '
-      + 'Apps Script\'s run — a side run now would share Amazon\'s limits with it. Try again once it is done, or add --force.',
+    'Refused: Apps Script has no cache recent (nothing cached for "recent" yet): cannot tell when its live run was — a side run now would share '
+      + 'Amazon\'s limits with it. Try again once it is done, or add --force.',
   ]]);
   r = await withParts(NO_PARTS, () => run(['live', '--force']));
   same([r.code, r.out.slice(1)], [0, [
     '  --force: NOT checked that Apps Script\'s pass is done, nor that no other side run is going',
-    'tick 1: ok · snapshot never made · ' + NOT_ANY,
+    'tick 1: ok · snapshot never made · months done for — · ' + NOT_ANY,
   ]]);
   same(runsOf(t.jobLog).map(x => [x.job, x.status, x.rows]), [['side_live', 'ok', 0]]);
   same((await t.services.cacheDocs!.list()).map(x => x.name), []);
   assert.equal(await t.services.liveSnapshot!.read('snapshot'), null);
   assert.equal(outside(), 0, 'no Amazon or Shopify call');
   r = await withParts(NO_PARTS, () => run(['live', '--reset', '--force']));
-  assert.equal(r.out.at(-2), 'live has no pass to reset: every run reads everything.');
+  assert.equal(r.out.at(-2), 'Reset — the next tick starts a fresh pass.');   // 11b-5: a fresh months pass (test/sales-11b-side.test.ts)
 });
 
 test('the parts in Apps Script\'s order, each in its own try: SP then CPC (ads, archive, yoy, range), CPC Shopify, recent, hist; then months, MSI, the months copy', async () => {
@@ -150,7 +150,7 @@ test('LIVE (the hold lifted, every name in MIRROR_SKIP): the snapshot goes into 
   const r = await withParts(standIns([], { hist: () => ({ ok: true }) }), () => run(['live']), true);
   same([r.code, r.out], [0, [
     'live: LIVE — every cache it writes is in MIRROR_SKIP; this writes the REAL caches.',
-    'tick 1: ok · snapshot of 2026-12-07, made 2026-12-08T00:00:00.000Z · wrote live_snapshot.snapshot',
+    'tick 1: ok · snapshot of 2026-12-07, made 2026-12-08T00:00:00.000Z · months done for — · wrote live_snapshot.snapshot',
   ]]);
   const row = await t.services.liveSnapshot!.read('snapshot');
   same(row, { data: { asOf: '2026-12-08T00:00:00.000Z', ...DAYS, brands: { SP: {}, CPC: {} }, hist: { ok: true }, monthsGid: '' }, asOf: '2026-12-08T00:00:00.000Z' });
@@ -163,7 +163,8 @@ test('LIVE (the hold lifted, every name in MIRROR_SKIP): the snapshot goes into 
   same([again.status, again.details], ['skipped', { why: 'its lease is held (running elsewhere)' }]);
   await t.leases.release(held!);
   const status = await withParts(standIns([]), () => run(['status']), true);
-  same(status.out.slice(-3), ['live: LIVE', '  real live_snapshot: snapshot of 2026-12-07, made 2026-12-08T00:00:00.000Z', '  side side_liveSnapshot: snapshot never made']);
+  same(status.out.slice(-3), ['live: LIVE', '  real live_snapshot: snapshot of 2026-12-07, made 2026-12-08T00:00:00.000Z · months done for —',
+    '  side side_liveSnapshot: snapshot never made · months done for —']);
 });
 
 test('the side view: Vansh\'s functions read the side copy, else the real (mirrored) one; they write side copies and side_ stored values; live = the real names', async () => {

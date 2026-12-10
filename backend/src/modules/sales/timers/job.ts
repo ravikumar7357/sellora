@@ -15,6 +15,10 @@
  * A SIDE RUN starts from Apps Script's own LIVE_ADS_<b> / LIVE_ADSB_<b>, copied into its side state first (no Apps Script
  * route shows them: they are pasted from its Script properties, `sellora adsjobs state:copy LIVE_ADS_SP --side`). Without
  * them it is refused unless --force: it would start every type empty and ask Amazon for the whole archive again.
+ * A side run NEVER OVERLAPS an Apps Script run (they share Amazon's limits and report quotas): each run goes only in Apps
+ * Script's quiet gap, when its run wrote cache recent 4 to 8 minutes ago (liveAppsGap) — one side run per Apps Script run.
+ * `sellora adsjobs live --until-done` waits for each gap until today's months pass is done; --reset starts a fresh months
+ * pass (in a side run its side copy: else it sees Apps Script's finished pass of today, mirrored, and reads nothing).
  *
  * WHERE IT WRITES: the caches in `writes` (through the naming: side_ copies for a side run), the stored values LIVE_ADS_<b>,
  * LIVE_ADSB_<b>, LIVE_MONTHS_STAMP (side_<NAME> for a side run), and the live page's two rows: sellora.live_snapshot when
@@ -28,13 +32,16 @@
  * Apps Script only logs a failed part (console.error): no mail here either. */
 import type { Brand } from '../../../core/amazon/types.ts';
 import type { JobResult } from '../../../core/jobs/runner.ts';
-import type { AdsTimer } from '../../ads/timers/jobs.ts';
+import { askAppsScript, type AppsScriptAsk } from '../../../core/jobs/side-run.ts';
+import { formatDate } from '../../../core/gas/utilities.ts';
+import type { AdsTimer, GapCheck } from '../../ads/timers/jobs.ts';
 import { cacheRead_, type TimerDeps } from '../../ads/timers/deps.ts';
+import { LIVE_TZ } from '../live.ts';
 import { msgOf } from '../plumbing.ts';
 import { LIVE_JOB, LIVE_SIDE_DOCS, liveCtx, livePut_, type J, type LiveCtx, type LivePartFn } from './deps.ts';
 import { LIVE_COPY_KEYS, liveAdsBackTick_, liveAdsCopySummary, liveAdsTick_ } from './ads.ts';
 import { liveHistPart, liveRangePart, liveRecentTick_, liveShopCpcTick_, liveYoyPart } from './snapshot.ts';
-import { liveMonthsPublish_, liveMonthsTick_ } from './months.ts';
+import { LIVE_MONTHS_V, liveMonthsPublish_, liveMonthsReset, liveMonthsTick_ } from './months.ts';
 import { liveAmzTick_ } from './amz.ts';
 
 const MIN = 60_000;
@@ -133,13 +140,40 @@ export async function liveTick(d: TimerDeps): Promise<JobResult> {
     ...(notHere.length ? { note: 'not in Sellora yet: ' + notHere.map(p => LIVE_PART_INFO[p].gs).join(', ') } : {}) } };
 }
 
-/** The last snapshot made (live: the table's row; side: side_liveSnapshot), for the screen. */
-async function liveState(d: TimerDeps): Promise<J> {
+/** The last snapshot made (live: the table's row; side: side_liveSnapshot) and where the months pass is, for the screen
+ *  and --until-done: `months.day` is the last finished pass's (Pacific) day, `building` the pass under way, `today` Pacific. */
+export async function liveState(d: TimerDeps): Promise<J> {
   let snap: J = null;
   if (d.nm.side) snap = await cacheRead_(d, LIVE_SIDE_DOCS.snapshot);
   else if (d.liveSnapshot) snap = (await d.liveSnapshot.read('snapshot'))?.data ?? null;
-  return { snapshot: snap ? { day: snap.day, asOf: snap.asOf } : null };
+  const wip: J = (await cacheRead_(d, 'monthWip')) || {}, done: J = (await cacheRead_(d, 'monthAsin')) || {};
+  const months: J = { today: formatDate(new Date(d.now()), LIVE_TZ, 'yyyy-MM-dd'), day: done.v === LIVE_MONTHS_V ? done.day || '' : '' };
+  if (wip.day && wip.v === LIVE_MONTHS_V) months.building = { day: wip.day, book: wip.book, row: wip.row };
+  return { snapshot: snap ? { day: snap.day, asOf: snap.asOf } : null, months };
 }
+
+/** The quiet gap: Apps Script's live run wrote cache recent between 4 and 8 minutes ago. recent is written part-way through
+ *  its run; the steps after it (months, MSI, the months copy) take under 4 minutes, and the next run starts 15 minutes after
+ *  this one did: so that run is over and the next one is at least 7 minutes away. */
+export const LIVE_GAP_FROM_MS = 4 * MIN, LIVE_GAP_TO_MS = 8 * MIN;
+
+/** Is now Apps Script's quiet gap? Asks ?cache=recent, read-only. `mark` = that run's recent `at`. */
+export async function liveAppsGap(ask: AppsScriptAsk, d: TimerDeps): Promise<GapCheck> {
+  const a = await askAppsScript(ask, { cache: 'recent' });
+  if (!a.ok) return { done: false, why: 'Apps Script has no cache recent (' + String(a.error || '?').slice(0, 120) + '): cannot tell when its live run was', mark: '' };
+  const at = String(((a.data || {}) as J).at || ''), ms = Date.parse(at);
+  if (!at || isNaN(ms)) return { done: false, why: 'Apps Script\'s cache recent has no time (' + (at || 'none') + '): cannot tell when its live run was', mark: '' };
+  const ago = d.now() - ms, said = 'Apps Script\'s live run wrote recent at ' + at + ' (' + (ago / MIN).toFixed(1) + ' minutes ago)';
+  if (ago >= LIVE_GAP_FROM_MS && ago <= LIVE_GAP_TO_MS) return { done: true, why: 'In Apps Script\'s quiet gap: ' + said + '; its next run is at least 7 minutes away', mark: at };
+  return { done: false, why: 'Not in Apps Script\'s quiet gap: ' + said + '; a side run goes only 4 to 8 minutes after it', mark: at };
+}
+
+/** One line about the months pass, for the screen. */
+const monthsLine = (m: J): string => {
+  if (!m) return '';
+  const b = m.building;
+  return ' · months ' + (b ? 'pass of ' + b.day + ' at ' + (b.book === 1 ? 'CPC' : 'SP') + ' row ' + b.row : 'done for ' + (m.day || '—'));
+};
 
 export const LIVE_TIMER: AdsTimer = {
   name: LIVE_JOB,
@@ -161,10 +195,10 @@ export const LIVE_TIMER: AdsTimer = {
   writes: LIVE_WRITES,
   waiting: () => liveWaiting(),
   tick: liveTick,
-  async appsScriptDone() {
-    return { done: false, why: 'the live job\'s side-run gate (Apps Script\'s quiet gap between its 15-minute runs) is not built yet (batch 11b-5): '
-      + 'with --force, run it only just after Apps Script\'s run' };
-  },
-  passDone: () => true,                                      // every run is a whole run (the months pass: 11b-4 / 11b-5)
-  summary: st => 'snapshot ' + (st.snapshot ? 'of ' + (st.snapshot.day || '—') + ', made ' + (st.snapshot.asOf || '?') : 'never made'),
+  appsScriptDone: liveAppsGap,
+  sideGap: liveAppsGap,
+  // --until-done: today's months pass (Pacific) is done and none is under way
+  passDone: st => !!st.months && !st.months.building && !!st.months.day && st.months.day === st.months.today,
+  reset: liveMonthsReset,
+  summary: st => 'snapshot ' + (st.snapshot ? 'of ' + (st.snapshot.day || '—') + ', made ' + (st.snapshot.asOf || '?') : 'never made') + monthsLine(st.months),
 };

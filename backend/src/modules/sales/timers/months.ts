@@ -10,11 +10,12 @@
  * liveMonthsPublish_  Apps Script copies Vansh's liveMonths_ answer (?live=months: monthAsin, monthAds, monthWip, amzPage)
  *                     into the live sheet's "months" tab, only when its stamp changed. Here the same data goes to the
  *                     sellora.live_snapshot row 'months' (a side run: the cache document side_liveMonths), the stamp to
- *                     LIVE_MONTHS_STAMP. The sheet's tab and LIVE_MONTHS_GID stay Apps Script's (decision 8a). */
+ *                     LIVE_MONTHS_STAMP. The sheet's tab and LIVE_MONTHS_GID stay Apps Script's (decision 8a).
+ * liveMonthsReset     `sellora adsjobs live --reset` (Sellora only: Apps Script has none): a fresh pass on the next run. */
 import { formatDate } from '../../../core/gas/utilities.ts';
 import { ORDERS_DATA_IDS, openBooks, toMs_, type Sheet } from '../../../core/data/books.ts';
 import { chanOk_ } from '../../ads/plumbing.ts';
-import { cacheRead_, cacheWrite_ } from '../../ads/timers/deps.ts';
+import { cacheRead_, cacheWrite_, type TimerDeps } from '../../ads/timers/deps.ts';
 import { LIVE_MONTHS_FROM, LIVE_TZ, liveMonths_ } from '../live.ts';
 import { LIVE_JOB, livePut_, type J, type LiveCtx } from './deps.ts';
 
@@ -25,6 +26,10 @@ export const LIVE_MONTHS_V = 2;
 export const LIVE_MONTHS_SLICE = 15000, LIVE_MONTHS_MS = 60000;
 const BR = ['SP', 'CPC'] as const;
 
+/** A pass not started yet: Ridhi's Orders from their first row, nothing counted. */
+export const liveMonthsFresh_ = (day: string): J => ({ v: LIVE_MONTHS_V, day, book: 0, row: 2, acc: { SP: {}, CPC: {} }, ord: { SP: {}, CPC: {} },
+  aord: { SP: {}, CPC: {} }, lo: {}, loA: {}, lob: '' });
+
 export async function liveMonthsTick_(x: LiveCtx): Promise<void> {
   const d = x.d, today = formatDate(new Date(d.now()), LIVE_TZ, 'yyyy-MM-dd');
   let wip: J = (await cacheRead_(d, 'monthWip')) || {};
@@ -32,7 +37,7 @@ export async function liveMonthsTick_(x: LiveCtx): Promise<void> {
   if (!wip.day) {
     const done: J = (await cacheRead_(d, 'monthAsin')) || {};
     if (done.day === today && done.v === LIVE_MONTHS_V) return;          // today's pass is done
-    wip = { v: LIVE_MONTHS_V, day: today, book: 0, row: 2, acc: { SP: {}, CPC: {} }, ord: { SP: {}, CPC: {} }, aord: { SP: {}, CPC: {} }, lo: {}, loA: {}, lob: '' };
+    wip = liveMonthsFresh_(today);
   }
   const books = openBooks({ orders: d.orders, catalog: d.catalog }), deadline = d.now() + LIVE_MONTHS_MS;
   while (d.now() < deadline && wip.book < ORDERS_DATA_IDS.length) {
@@ -83,6 +88,16 @@ export async function liveMonthsTick_(x: LiveCtx): Promise<void> {
     await cacheWrite_(d, LIVE_JOB, 'monthWip', wip);
   }
   x.wrote.push('monthWip');
+}
+
+/** `sellora adsjobs live --reset`: the next run starts a fresh pass of today, whatever was done. A side run writes its side
+ *  copy (without it, a side run reads Apps Script's finished pass of today from the mirror and does nothing; and a pass
+ *  carried on from Apps Script's mirrored monthWip goes on by row number in Sellora's orders, which need not be in the same
+ *  rows). LIVE it is the real monthWip: on switch day, a pass of Sellora's own orders. */
+export async function liveMonthsReset(d: TimerDeps): Promise<J> {
+  const day = formatDate(new Date(d.now()), LIVE_TZ, 'yyyy-MM-dd');
+  await cacheWrite_(d, LIVE_JOB, 'monthWip', liveMonthsFresh_(day));
+  return { reset: true, day };
 }
 
 /** The stored value that says what the last copy held. */

@@ -15,7 +15,9 @@
  *   npm run adsjobs -- ent                          (entRunNow) one read of the Sponsored Products set-up (13d): adEntities
  *   npm run adsjobs -- dec [--until-done] [--reset] search terms / targets / placements, settled and recent (13d; --reset =
  *                                                   decRunNow)
- *   npm run adsjobs -- live                         ONE run of liveSnapshotJob (batch 11b: modules/sales/timers)
+ *   npm run adsjobs -- live [--until-done] [--reset]   liveSnapshotJob (batch 11b: modules/sales/timers): ONE run now;
+ *                                                   --until-done: a run in each of Apps Script's quiet gaps until today's
+ *                                                   months pass is done; --reset: a fresh months pass (Sellora only)
  *   npm run adsjobs -- state:copy MATCH_STATE       SWITCH DAY: the stored value pasted in (JSON, ended by Ctrl-D) is saved
  *                                                   under its REAL name; NIGHTLY_STATE can come from Apps Script itself:
  *                                                   state:copy NIGHTLY_STATE --from-apps-script. Also a timer's other
@@ -23,7 +25,9 @@
  *                                                   side_<NAME>, for a side run to start from (never a real name)
  * LIVE OR SIDE (core/jobs/live.ts): a timer whose caches are all in MIRROR_SKIP runs LIVE (real names). Otherwise this is a
  * SIDE RUN: side_ copies, side state, side scratch — never a real name — and it starts ONLY when Apps Script's same pass is
- * done today and no other side run is going (core/jobs/side-run.ts), unless --force.
+ * done today and no other side run is going (core/jobs/side-run.ts), unless --force. A timer whose Apps Script twin runs
+ * all day (live, every 15 minutes) goes instead only in Apps Script's quiet gap, before EVERY tick (its sideGap): with
+ * --until-done it waits for a gap — the first one too — a check a minute, at most 30 minutes each time.
  * Every tick goes through the runner (one job_runs row: "nightly" or "side_nightly", "v2" or "side_v2", "match", "ent",
  * "dec" or their side_ names; its lease). Amazon: reads only.
  * Exit 0 = ok, 1 = a tick failed, 2 = refused / not set up. */
@@ -32,7 +36,7 @@ import { liveCheck, mirrorSkipOf, naming } from '../../../core/jobs/live.ts';
 import { askAppsScript, openSideRun, type AppsScriptAsk, type SideSlot } from '../../../core/jobs/side-run.ts';
 import { msgOf, type J } from '../plumbing.ts';
 import { stateGet, timerDeps, todayLocal, type TimerDeps, type TimerLog } from './deps.ts';
-import { ADS_TIMERS, adsTimerMissing, type AdsTimer } from './jobs.ts';
+import { ADS_TIMERS, adsTimerMissing, type AdsTimer, type GapCheck } from './jobs.ts';
 import { nightlyRecollectSessions, nightlyRedoAds } from './nightly.ts';
 
 export interface HandIo {
@@ -48,11 +52,16 @@ export interface HandOpts {
   /** The gap between ticks with --until-done (10 minutes, as the trigger). */
   tickGapMs?: number;
   maxTicks?: number;
+  /** A sideGap timer (live) with --until-done: how often to look for Apps Script's next quiet gap, and for how long. */
+  gapPollMs?: number;
+  gapWaitMs?: number;
 }
 
 export const TICK_GAP_MS = 10 * 60_000;
 export const MAX_TICKS = 72;                       // 12 hours of 10-minute ticks
 const RESET_WAIT_MS = 8 * 60_000;
+export const GAP_POLL_MS = 60_000;
+export const GAP_WAIT_MS = 30 * 60_000;
 
 const appsScriptAsk = (s: Services): AppsScriptAsk | null =>
   (s.config.APPS_SCRIPT_URL && s.config.API_KEY ? { url: s.config.APPS_SCRIPT_URL, apiKey: s.config.API_KEY, fetch: s.fetch } : null);
@@ -88,9 +97,10 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
       + [...(lc.missing.length ? ['not in MIRROR_SKIP: ' + lc.missing.join(', ')] : []), ...lc.waiting].join('; ') + '.');
   }
 
-  let slot: SideSlot | null = null;
+  let slot: SideSlot | null = null, ask: AppsScriptAsk | null = null, mark = '';
+  const gapOf = t.sideGap;
   if (nm.side) {
-    const ask = appsScriptAsk(s);
+    ask = appsScriptAsk(s);
     if (!ask && !force) {
       io.out('A side run first asks Apps Script whether its own pass is done today: not set: '
         + ['APPS_SCRIPT_URL', 'API_KEY'].filter(n => !s.config[n as 'API_KEY']).join(', ') + '. Or add --force.');
@@ -106,8 +116,19 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
       }
       if (miss.length) io.out('  --force: ' + miss.join(', ') + ' not copied: the side run starts them empty');
     }
+    if (gapOf && ask && !force && untilDone) {
+      // --until-done waits for the first quiet gap too (no slot held while waiting)
+      const w = await waitForGap(s, gapOf, ask, d, '', io, null, o, true);
+      if (!w.ok) { io.out(w.why === STOPPED ? w.why : 'Refused: ' + w.why); return 2; }
+    }
     const gate = await openSideRun({ leases: s.leases, force,
-      appsScriptDone: () => (ask ? t.appsScriptDone(ask, d) : Promise.resolve({ done: false, why: 'Apps Script not asked' })) });
+      appsScriptDone: async () => {
+        if (!ask) return { done: false, why: 'Apps Script not asked' };
+        if (!gapOf) return t.appsScriptDone(ask, d);
+        const g = await gapOf(ask, d);
+        mark = g.mark;
+        return g;
+      } });
     if (!gate.ok) { io.out('Refused: ' + gate.why); return 2; }
     gate.notes.forEach(n => io.out('  ' + n));
     slot = gate.slot;
@@ -141,16 +162,47 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
       if (!untilDone) break;
       if (t.passDone(st, todayLocal(d))) { io.out('The pass is done.'); break; }
       if (n >= max) { io.out('Stopped after ' + n + ' ticks; run the same command again to carry on.'); break; }
+      if (slot && gapOf && ask && !force) {
+        const w = await waitForGap(s, gapOf, ask, d, mark, io, slot, o, false);
+        if (!w.ok) { io.out(w.why); break; }
+        mark = w.gap.mark;
+        io.out('  ' + w.gap.why);
+        continue;
+      }
       if (await waitOrStop(s, io.signal, o.tickGapMs ?? TICK_GAP_MS)) {
-        io.out('Stopped. Run the same command again to carry on from where it got to.');
+        io.out(STOPPED);
         break;
       }
-      if (slot && !(await slot.renew())) { io.out('Another side run took the slot; stopping. Run this again once it is done.'); break; }
+      if (slot && !(await slot.renew())) { io.out(SLOT_LOST); break; }
     }
   } finally {
     await slot?.release();
   }
   return code;
+}
+
+const STOPPED = 'Stopped. Run the same command again to carry on from where it got to.';
+const SLOT_LOST = 'Another side run took the slot; stopping. Run this again once it is done.';
+
+/** A sideGap timer (live): look for Apps Script's quiet gap that follows a newer run than `last` (the gap of the last
+ *  tick), now (`now`) and then a check a minute, for at most 30 minutes; the side-run slot is taken again each minute.
+ *  The first wait of --until-done holds no slot yet (`slot` null) and says once what it waits for. */
+async function waitForGap(s: Services, gapOf: NonNullable<AdsTimer['sideGap']>, ask: AppsScriptAsk, d: TimerDeps, last: string,
+  io: HandIo, slot: SideSlot | null, o: HandOpts, now: boolean): Promise<{ ok: true; gap: GapCheck } | { ok: false; why: string }> {
+  const waitMs = o.gapWaitMs ?? GAP_WAIT_MS, until = d.now() + waitMs;
+  for (let n = 0; ; n++) {
+    if (n > 0 || !now) {
+      if (await waitOrStop(s, io.signal, o.gapPollMs ?? GAP_POLL_MS)) return { ok: false, why: STOPPED };
+      if (slot && !(await slot.renew())) return { ok: false, why: SLOT_LOST };
+    }
+    let g: GapCheck;
+    try { g = await gapOf(ask, d); } catch (e) { g = { done: false, why: 'could not ask Apps Script: ' + msgOf(e), mark: last }; }
+    if (g.done && g.mark !== last) return { ok: true, gap: g };
+    if (n === 0 && !slot) io.out('Waiting for Apps Script\'s quiet gap (a check a minute, at most ' + Math.round(waitMs / 60_000) + ' minutes): ' + g.why);
+    if (d.now() >= until) {
+      return { ok: false, why: 'No new quiet gap of Apps Script\'s within ' + Math.round(waitMs / 60_000) + ' minutes (' + g.why + '). Run the same command again to carry on.' };
+    }
+  }
 }
 
 /** Wait between ticks; true = stopped (Ctrl-C, SSH closed). */

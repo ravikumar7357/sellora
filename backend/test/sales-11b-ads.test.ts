@@ -192,7 +192,7 @@ test('side-run addition 2: refused until Apps Script\'s LIVE_ADS_* / LIVE_ADSB_*
   assert.match(r.out[1]!, /Not copied yet: side_LIVE_ADS_CPC, side_LIVE_ADSB_SP\./);
   for (const k of ['LIVE_ADS_CPC', 'LIVE_ADSB_SP']) await run(['state:copy', k, '--side'], '{}');
   r = await run(['live']);
-  assert.match(r.out[1]!, /^Refused: the live job's side-run gate/, 'all copied: now the gate (11b-5) is what refuses');
+  assert.match(r.out[1]!, /^Refused: Apps Script has no cache recent \(nothing cached for "recent" yet\)/, 'all copied: now the quiet-gap gate (11b-5) is what refuses');
 
   const u = setup();
   r = await withParts(NO_PARTS, () => u.run(['live', '--force']));
@@ -227,7 +227,7 @@ test('through the job: SP then CPC — the live reports, then the archive (nothi
   const r = await withParts({ ...NO_PARTS, ads: liveAdsTick_, adsBack: liveAdsBackTick_ }, () => run(['live', '--force']));
   assert.equal(r.code, 0);
   same(amazon.adsAsked.map(a => a.name.replace(/-\d+$/, '')), ['live-sp-SP', 'live-sb-SP', 'live-sd-SP', 'live-sp-CPC', 'live-sb-CPC', 'live-sd-CPC', 'liveback-sd-CPC']);
-  assert.match(r.out.at(-1)!, /^tick 1: ok · snapshot never made · not in Sellora yet: liveYoy_, /);
+  assert.match(r.out.at(-1)!, /^tick 1: ok · snapshot never made · months done for — · not in Sellora yet: liveYoy_, /);
   for (const type of ['spCampaigns', 'sbCampaigns', 'sdCampaigns']) {
     assert.match(ADS_REPORT_TYPES_READ.find(x => x.type === type)!.by, /liveSnapshotJob: liveAdsTick_, liveAdsBackTick_ \(batch 11b-2\)/);
   }

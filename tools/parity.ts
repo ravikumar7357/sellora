@@ -77,6 +77,10 @@
  *   else nothing is compared (exit 2): yesterday's Apps Script cache against today's side copy differs on purpose.
  *   `at`, `stAt` (when each was built) and `against` (v2's check: when the weekly it checked against was built) are ignored;
  *   so are the cache=* fields above. Groups: batch-13a (the nightly), batch-13b (v2).
+ * batch 11 (Vishesh): --side batch-11 = the nightly's daily (11a) and the live job's caches (11b: recent, shopCPC, adsDay,
+ *   monthAsin, amzPage), after `sellora adsjobs live --reset --until-done` (side runs only in Apps Script's quiet gaps). The
+ *   day of a copy is its `at`, except adsDay (no `at`: its newest day) and monthAsin (`day`: the Pacific day of the pass).
+ *   In amzPage, when each report was collected and the inventory (not in Sellora yet, decision B) are ignored.
  * batch 14 (Vishesh): NOTHING TO COMPARE. cache=reimbPaid, cache=reimbLedger and cache=reimbInbound are NEW: Apps Script has no
  * writer (it answers "nothing cached" for them), so they are in no batch group here; they are checked with stand-ins
  * (backend/test/reimb-14-*.test.ts) and by `npm run reimb` on the droplet (docs/runbook.md).
@@ -266,6 +270,7 @@ export const BATCHES: Record<string, string[]> = {
  *  Sellora's side_<name>). */
 export const SIDE_BATCHES: Record<string, string[]> = {
   'batch-11a': ['daily'],                                    // the nightly's daily + shop steps (a side nightly writes side_daily)
+  'batch-11': ['daily', 'recent', 'shopCPC', 'adsDay', 'monthAsin', 'amzPage'],   // 11a's daily and the live job's (11b)
   'batch-13a': ['weekly', 'dailyAsin', 'ads', 'adsAsin', 'adsAsinDay', 'srchTerm', 'targeting', 'adGroup', 'placement', 'sessions'],
   'batch-13b': ['v2_weekly', 'v2_dailyAsin', 'v2_adsAsin', 'v2_adsAsinDay'],
   'batch-13c': ['matchBiz', 'matchAds'],                    // matchTick (13c): cumulative — a side copy starts from the mirror's
@@ -274,12 +279,31 @@ export const SIDE_BATCHES: Record<string, string[]> = {
 /** When each copy was built: never the same on the two sides. `against` (13b: v2's check) is the time of the weekly copy
  *  it compared with. */
 export const SIDE_IGNORE = [...new Set([...IGNORE['cache=*']!, 'at', 'stAt', 'against'])];
+/** batch 11b: fields of ONE cache that differ on purpose. amzPage: when each side collected each report, and the inventory
+ *  (decision B: not in Sellora yet — Sellora keeps the mirrored copy with invErr "not in Sellora yet", Apps Script reads it
+ *  every hour). */
+export const SIDE_IGNORE_OF: Record<string, string[]> = {
+  amzPage: ['trAt', 'trLyAt', 'ageAt', 'sqpAt', 'baskAt', 'inv', 'invErr', 'invReadAt'],
+};
 
 /** The day a ?cache= answer was built: data.at's 'yyyy-MM-dd' (the timers write 'yyyy-MM-dd HH:mm'); null = none. */
 export function cacheDay(body: unknown): string | null {
   const at = (body as { data?: { at?: unknown } } | null)?.data?.at;
   const m = typeof at === 'string' ? /^(\d{4}-\d{2}-\d{2})/.exec(at) : null;
   return m ? m[1]! : null;
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** The day a side copy is for: cacheDay, except adsDay (it has no `at`: its newest day, the day before it was collected)
+ *  and monthAsin (`day`: the Pacific day its pass is for; `at` is when the pass ended). */
+export function sideDay(name: string, body: unknown): string | null {
+  const data = (body as { data?: Record<string, unknown> } | null)?.data;
+  if (name === 'adsDay') {
+    const days = Object.values(data ?? {}).flatMap(b => (b && typeof b === 'object' ? Object.keys(b) : [])).filter(k => DAY_RE.test(k)).sort();
+    return days.at(-1) ?? null;
+  }
+  if (name === 'monthAsin') return typeof data?.day === 'string' && DAY_RE.test(data.day) ? data.day : null;
+  return cacheDay(body);
 }
 
 /** --side: Apps Script's ?cache=<name> against Sellora's ?cache=side_<name>, only when both are from the same day.
@@ -296,7 +320,7 @@ export async function sideCompare(name: string, env: Record<string, string | und
     console.log('Sellora has no side_' + name + ' yet. Run the timer by hand on the droplet first (docs/runbook.md "Ads timers: side runs").');
     return 2;
   }
-  const dayA = cacheDay(a.body), dayB = cacheDay(b.body);
+  const dayA = sideDay(name, a.body), dayB = sideDay(name, b.body);
   if (!dayA || !dayB) { console.log('No `at` date on ' + (!dayA ? 'Apps Script\'s copy' : 'the side copy') + ': cannot tell they are from the same day.'); return 2; }
   if (dayA !== dayB) {
     console.log('Not the same day: Apps Script\'s ' + name + ' is from ' + dayA + ', the side copy from ' + dayB
@@ -304,7 +328,7 @@ export async function sideCompare(name: string, env: Record<string, string | und
     return 2;
   }
   const mine = { ...(b.body as Record<string, unknown>), name };   // ?cache=side_X answers name: 'side_X'
-  const diffs = diffJson(a.body, mine, { ignore: SIDE_IGNORE, tolerance: 0.005 });
+  const diffs = diffJson(a.body, mine, { ignore: [...SIDE_IGNORE, ...(SIDE_IGNORE_OF[name] ?? [])], tolerance: 0.005 });
   console.log(diffs.length ? `${diffs.length} difference(s):\n${describe(diffs)}` : 'Same answer.');
   return diffs.length ? 1 : 0;
 }
