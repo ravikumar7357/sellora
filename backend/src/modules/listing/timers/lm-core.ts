@@ -36,6 +36,19 @@ export type LmRep = keyof typeof LM_REPORTS;
 export const LM_TRIES = 3;
 export const LM_REPORT_WAIT_MS = 50 * 60000;    // a report Amazon has not finished after this is asked for again
 export const LM_TICK_GAP_MIN = 25;              // no tick for this long while the timer is on: Apps Script is skipping it
+// 12a-3, the reading
+export const LM_PAGE = 20;                      // searchListingsItems: SKUs per call (Amazon's maximum)
+export const LM_CAT_BATCH = 20;                 // searchCatalogItems: ASINs per call (Amazon's maximum)
+export const LM_LIST_GAP_MS = 250;              // Listings Items allows 5 requests a second
+export const LM_CAT_GAP_MS = 600;               // Catalog Items allows 2 requests a second
+export const LM_SCR_MAX = 1200000;              // characters per scratch piece: then it is written, a new one started, the reading goes on
+export const LM_TEXT_MAX = 2000;                // Amazon's own limit for a description; bullets are cut at 500
+export const LM_RANKS_MAX = 8;                  // category ranks kept per ASIN (Amazon gives one to three)
+export const LM_VAR_ATTRS = ['color', 'size', 'set_name', 'style', 'pattern', 'pattern_name', 'material', 'item_shape', 'scent',
+  'flavor', 'number_of_items', 'item_package_quantity', 'unit_count', 'size_name', 'color_name', 'style_name', 'team_name'];
+// The spec attributes Sellora's Workspace checks (listing-workspace.js LI_WS_SPECS — keep the two lists the same): `sp` names the filled ones.
+export const LM_SPEC_ATTRS = ['material', 'color', 'size', 'pattern', 'style', 'item_shape', 'number_of_items', 'theme', 'care_instructions',
+  'special_feature', 'item_type_name', 'fabric_type'];
 
 /** What every part of a tick is handed. */
 export interface LmCtx {
@@ -100,6 +113,15 @@ export async function lmScrGet_(x: LmCtx, name: string, n?: number): Promise<J> 
   const all = await readAll<J>(x.d.scratch, x.d.nm.job(LM_JOB), name), k = lmScrK_(n);
   const p = all.filter(q => q && q.k === k).pop();
   return p ? p.v : null;
+}
+/** Every numbered piece of a scratch name (Apps Script's tabs lmScr_<b>_L_<n> / _C_<n>): n → its value (the last copy). */
+export async function lmScrAll_(x: LmCtx, name: string): Promise<Map<number, J>> {
+  const out = new Map<number, J>();
+  for (const p of await readAll<J>(x.d.scratch, x.d.nm.job(LM_JOB), name)) {
+    const m = p && /^n(\d+)$/.exec(String(p.k));
+    if (m) out.set(Number(m[1]), p.v);
+  }
+  return out;
 }
 
 /** lmDropTab_ for a scratch tab (housekeeping only: never fails the tick). */

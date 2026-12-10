@@ -47,6 +47,9 @@ export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST' | 'PATCH' | 
   { name: 'getShipments', method: 'GET', path: /^\/fba\/inbound\/v0\/shipments(\?|$)/ },
   { name: 'getShipmentItemsByShipmentId', method: 'GET', path: /^\/fba\/inbound\/v0\/shipments\/[^/?]+\/items(\?|$)/ },
   { name: 'getShipmentItems', method: 'GET', path: /^\/fba\/inbound\/v0\/shipmentItems(\?|$)/ },   // the next page of a shipment's items
+  // batch 12a-3 (lmTick, Vishesh): up to 20 of a seller's listings by SKU — /listings/2021-08-01/items/{sellerId}?identifiers=…
+  // (one listing, …/items/{sellerId}/{sku}, is getListingsItem above; its PATCH / PUT / DELETE stay writes)
+  { name: 'searchListingsItems', method: 'GET', path: /^\/listings\/2021-08-01\/items\/[^/?]+(\?|$)/ },
 ];
 
 /** True when the call's query has exactly ONE `mode`, written exactly `mode=<want>` (no encoding: `mode=VALIDATION%5FPREVIEW`

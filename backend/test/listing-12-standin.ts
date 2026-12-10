@@ -5,7 +5,11 @@
  *   lmStubs       the same stand-in steps for the .gs and for Sellora's parts (they record what ran, and do the same thing)
  *   withLmParts   lmTick's parts switched for a test (a part not built yet is null in LM_PARTS)
  *   LmReports     (12a-2) Amazon's three listing reports per brand, the same for the .gs sandbox (gsLmAmazon) and for
- *                 Sellora (Amazon12, my batch-13 Amazon13 that also knows them) */
+ *                 Sellora (Amazon12, my batch-13 Amazon13 that also knows them)
+ *   LmReads       (12a-3) Amazon's Listings Items and Catalog Items per brand, the same way; lmListing / lmCatalog make
+ *                 an answer's item as Amazon gives it
+ *   LmBoth        (12a-2, 12a-3) the .gs and Sellora's port side by side: the same LM_STATE, time and Amazon; LM_STATE,
+ *                 the scratch, the calls and the waits compared */
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,8 +17,12 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatDate } from '../src/core/gas/utilities.ts';
-import { SP_HOSTS } from '../src/core/amazon/types.ts';
+import { SP_HOSTS, type Brand } from '../src/core/amazon/types.ts';
 import { LM_PARTS, type LmParts } from '../src/modules/listing/timers/lm.ts';
+import { lmCatalogStep_, lmItems_ } from '../src/modules/listing/timers/lm-read.ts';
+import { lmReports_, lmSkuList_ } from '../src/modules/listing/timers/lm-reports.ts';
+import { LM_BUDGET_MS, lmCtx, lmScr_, lmScrAll_, lmScrGet_, type LmCtx } from '../src/modules/listing/timers/lm-core.ts';
+import { same } from './ads-standin.ts';
 import { Amazon13, Clock, asin, sku, timers13, type J } from './ads-13-standin.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -27,10 +35,14 @@ const NUM_GS = /^function num_\(v\) \{.*\}$/m.exec(readFileSync(join(HERE, '..',
 /** A time in India (the script's time zone): IST('12:30') = 8 Dec 2026 12:30 IST. */
 export const IST = (hhmm: string, day = '2026-12-08'): number => Date.parse(day + 'T' + hhmm + ':00+05:30');
 
-/** The services for lmTick: both brands' SP-API logins, the memory stores, a clock (default 8 Dec 2026 12:00 IST). */
+/** The seller ids the stand-in Amazon knows (Sellora: the settings SP_SELLER_ID / CPC_SELLER_ID; the .gs: limgSeller_). */
+export const LM_SELLERS = { SP_SELLER_ID: 'SELLERSP', CPC_SELLER_ID: 'SELLERCPC' };
+
+/** The services for lmTick: both brands' SP-API logins and seller ids, the memory stores, a clock (default 8 Dec 2026
+ *  12:00 IST). */
 export function timers12(o: { env?: Record<string, string>; clock?: Clock; amazon?: Amazon12 } = {}) {
   const amazon = o.amazon ?? new Amazon12();
-  const t = timers13(amazon, { clock: o.clock ?? new Clock(IST('12:00')), ...(o.env ? { env: o.env } : {}) });
+  const t = timers13(amazon, { clock: o.clock ?? new Clock(IST('12:00')), env: { ...LM_SELLERS, ...(o.env ?? {}) } });
   return { ...t, amazon };
 }
 
@@ -198,9 +210,10 @@ export class LmReports {
   }
 }
 
-/** Amazon13 (my batch-13 stand-in) that also knows lmTick's reports (12a-2). */
+/** Amazon13 (my batch-13 stand-in) that also knows lmTick's reports (12a-2) and its Listings / Catalog reads (12a-3). */
 export class Amazon12 extends Amazon13 {
   readonly lm = new LmReports();
+  readonly reads = new LmReads();
   constructor() {
     super();
     const base13 = this.fetch;
@@ -211,7 +224,8 @@ export class Amazon12 extends Amazon13 {
       const path = url.slice(SP_HOSTS.na.length), h = (init.headers ?? {}) as Record<string, string>;
       const brand = String(h['x-amz-access-token'] ?? '').replace('tok-', ''), method = String(init.method ?? 'GET').toUpperCase();
       const body = typeof init.body === 'string' && init.body ? JSON.parse(init.body) : undefined;
-      const a = this.lm.answer(brand, method, path, body);
+      const a = this.lm.answer(brand, method, path, body) ?? this.reads.answer(brand, method, path);
+      if (a === 'down') throw new Error('stand-in: the network is down');    // urlFetch: "Address unavailable: <url>"
       if (a) {
         this.calls.push({ api: 'sp', method, path, brand, ...(body ? { body } : {}) });
         return new Response(JSON.stringify(a.json), { status: a.status });
@@ -228,10 +242,20 @@ export class Amazon12 extends Amazon13 {
 
 /** The .gs sandbox talks to the same reports: sp_ (Apps Script's own error text), marketplaceId_, UrlFetchApp,
  *  Utilities.ungzip; InventoryAge.gs (ageCreate_, agePoll_, parseTsv_, pick_) loaded beside ListingMatch.gs; the brand is
- *  setBrand_'s ACTIVE_PREFIX; lmGet_ / lmPut_ on `tabs` (the cache book and its scratch tabs). */
-export function gsLmAmazon(ctx: J, lm: LmReports, tabs: Map<string, string>): void {
+ *  setBrand_'s ACTIVE_PREFIX; lmGet_ / lmPut_ on `tabs` (the cache book and its scratch tabs).
+ *  12a-3 (`o.reads`): ListingImages.gs's own limgSp_, limgErr_ and LIMG_ATTR and Research.gs's attrVal_ loaded too, on the
+ *  same Listings / Catalog answers (getToken_, spHost_ and limgSeller_ stand in); no answer → "Address unavailable: <url>",
+ *  as Apps Script; Utilities.sleep is `o.sleep` (the test's clock). */
+export function gsLmAmazon(ctx: J, lm: LmReports, tabs: Map<string, string>, o: { reads?: LmReads; sleep?: (ms: number) => void } = {}): void {
   vm.runInContext(INV_GS, ctx);
   vm.runInContext(NUM_GS, ctx);
+  for (const [file, name] of [['ListingImages.gs', 'LIMG_ATTR'], ['ListingImages.gs', 'limgSp_'], ['ListingImages.gs', 'limgErr_'], ['Research.gs', 'attrVal_']]) {
+    vm.runInContext(gsPiece(file!, name!), ctx);
+  }
+  ctx.getToken_ = () => 'tok-' + ctx.ACTIVE_PREFIX;
+  ctx.spHost_ = () => SP_HOSTS.na;
+  ctx.limgSeller_ = () => 'SELLER' + ctx.ACTIVE_PREFIX;
+  if (o.sleep) ctx.Utilities.sleep = o.sleep;
   const blob = (bytes: Buffer): J => ({ bytes, setContentType() { return this; }, getDataAsString: () => bytes.toString('utf8') });
   ctx.ACTIVE_PREFIX = 'SP';
   ctx.setBrand_ = (b: string) => { ctx.ACTIVE_PREFIX = b; };
@@ -243,7 +267,10 @@ export function gsLmAmazon(ctx: J, lm: LmReports, tabs: Map<string, string>): vo
     if (a.status >= 300) throw new Error('SP-API ' + a.status + ' on ' + path + ' :: ' + text);
     return text ? JSON.parse(text) : {};
   };
-  ctx.UrlFetchApp = { fetch: (url: string) => {
+  ctx.UrlFetchApp = { fetch: (url: string, opt?: J) => {
+    const a = o.reads && url.startsWith(SP_HOSTS.na) ? o.reads.answer(ctx.ACTIVE_PREFIX, String(opt?.method || 'get').toUpperCase(), url.slice(SP_HOSTS.na.length)) : undefined;
+    if (a === 'down') throw new Error('Address unavailable: ' + url);
+    if (a) { const text = JSON.stringify(a.json); return { getResponseCode: () => a.status, getContentText: () => text }; }
     const f = lm.file(url);
     if (!f) throw new Error('no network in tests: ' + url);
     return { getResponseCode: () => f.code, getBlob: () => blob(f.bytes), getContentText: () => f.bytes.toString('utf8') };
@@ -253,4 +280,195 @@ export function gsLmAmazon(ctx: J, lm: LmReports, tabs: Map<string, string>): vo
   ctx.lmPut_ = (n: string, o: J) => { tabs.set(n, JSON.stringify(o)); };
   ctx.lmDropTab_ = (n: string) => { tabs.delete(n); };
   ctx.lmDropScratch_ = (b: string) => { for (const n of [...tabs.keys()]) if (n.indexOf('lmScr_' + b + '_') === 0) tabs.delete(n); };
+}
+
+/* ============================== 12a-3: Listings Items and Catalog ============================== */
+
+/** A top-level piece of a .gs file, as the file has it: `function name(…) {` (or `var name = …`) down to its closing line. */
+export function gsPiece(file: string, name: string): string {
+  const lines = readFileSync(join(HERE, '..', 'apps-script', file), 'utf8').split(/\r?\n/);
+  const i = lines.findIndex(l => l.startsWith('function ' + name + '(') || l.startsWith('var ' + name + ' '));
+  assert.ok(i >= 0, file + ' has no ' + name);
+  if (/^function .*\}\s*$/.test(lines[i]!) || /^var .*;\s*$/.test(lines[i]!)) return lines[i]!;   // one line
+  const j = lines.findIndex((l, k) => k > i && /^\};?\s*$/.test(l));
+  return lines.slice(i, j + 1).join('\n');
+}
+
+/** Amazon's Listings Items (searchListingsItems) and Catalog Items (searchCatalogItems by ASIN), per brand: `items` SKU →
+ *  the listing, `cat` ASIN → the catalog entry; one not there is simply not in the answer. `fail` answers a call with a
+ *  code instead (by its kind, brand, first SKU / ASIN and how many times that call came before; 429 four times = after
+ *  limgSp_'s own three waits). `down`: no answer at all (the network). The .gs sandbox and Sellora (Amazon12) use the
+ *  same; `calls` has every call, in order ('<brand> <L|C> <id> | <id> …'). */
+export class LmReads {
+  items: Record<string, Record<string, J>> = { SP: {}, CPC: {} };
+  cat: Record<string, Record<string, J>> = { SP: {}, CPC: {} };
+  fail: (kind: 'L' | 'C', brand: string, first: string, n: number) => number | undefined = () => undefined;
+  down: (kind: 'L' | 'C', brand: string, first: string) => boolean = () => false;
+  readonly calls: string[] = [];
+  private readonly seen = new Map<string, number>();
+
+  /** One SP call: { status, json }; 'down' (no answer); undefined when it is not one of these reads. */
+  answer(brand: string, method: string, path: string): { status: number; json: J } | 'down' | undefined {
+    if (method !== 'GET') return undefined;
+    const q = path.indexOf('?'), base = q < 0 ? path : path.slice(0, q), query = q < 0 ? '' : path.slice(q + 1);
+    const m = /^\/listings\/2021-08-01\/items\/([^/?]+)$/.exec(base);
+    const kind: 'L' | 'C' | null = m ? 'L' : base === '/catalog/2022-04-01/items' && /(^|&)identifiersType=ASIN(&|$)/.test(query) ? 'C' : null;
+    if (!kind) return undefined;
+    // the identifiers as sent: split on the commas between them, each one decoded (a SKU may hold an encoded comma)
+    const raw = /(?:^|&)identifiers=([^&]*)/.exec(query)?.[1] ?? '', ids = raw.split(',').map(decodeURIComponent);
+    this.calls.push(brand + ' ' + kind + ' ' + ids.join(' | '));
+    if (m) assert.equal(m[1], 'SELLER' + brand, 'each brand reads with its own seller id');
+    assert.match(query, /(^|&)marketplaceIds=ATVPDKIKX0DER(&|$)/);
+    assert.ok(ids.length <= 20, 'at most 20 a call');
+    if (this.down(kind, brand, ids[0]!)) return 'down';
+    const key = brand + kind + ids[0], n = this.seen.get(key) ?? 0;
+    this.seen.set(key, n + 1);
+    const code = this.fail(kind, brand, ids[0]!, n);
+    if (code) return { status: code, json: { errors: [{ code: code === 429 ? 'QuotaExceeded' : 'InternalFailure', message: 'stand-in ' + code }] } };
+    const have = (kind === 'L' ? this.items[brand] : this.cat[brand]) ?? {};
+    const items = ids.filter(i => have[i]).map(i => have[i]);
+    return { status: 200, json: { numberOfResults: items.length, items } };
+  }
+}
+
+/** A listing as Searching Listings Items answers it (summaries, attributes, issues): `parent` makes it a variation child of
+ *  that SKU, `big` makes its description and bullets as long as Amazon allows (so a scratch piece fills). */
+export function lmListing(s: string, a: string, o: { parent?: string; big?: boolean; issues?: J[] } = {}): J {
+  const long = (c: string, n: number) => c.repeat(n);
+  return {
+    sku: s,
+    summaries: [{ marketplaceId: 'ATVPDKIKX0DER', asin: a, productType: 'PILLOW', status: ['BUYABLE', 'DISCOVERABLE'], itemName: 'Pillow ' + s,
+      createdDate: '2025-01-02T00:00:00Z', lastUpdatedDate: '2026-12-01T00:00:00Z' }],
+    attributes: {
+      item_name: [{ value: 'Pillow ' + s, language_tag: 'en_US', marketplace_id: 'ATVPDKIKX0DER' }],
+      bullet_point: o.big ? [1, 2, 3, 4, 5].map(i => ({ value: long(String(i), 600) })) : [{ value: 'Soft' }, { value: 'Washable' }],
+      product_description: [{ value: o.big ? long('d', 2500) : 'A pillow.' }],
+      generic_keyword: [{ value: 'pillow cushion' }],
+      title_differentiation: [{ value: 'Square' }],
+      color: [{ value: 'Blue', language_tag: 'en_US' }], size: [{ value: '18 x 18' }],
+      material: [{ language_tag: 'en_US', marketplace_id: 'ATVPDKIKX0DER' }],                   // tags only: not "filled"
+      care_instructions: [{ value: 'Machine wash' }],
+      main_product_image_locator: [{ media_location: 'https://m.media-amazon.com/images/I/' + s + '-main.jpg' }],
+      other_product_image_locator_1: [{ media_location: 'https://m.media-amazon.com/images/I/' + s + '-1.jpg' }],
+      item_type_keyword: [{ value: 'bed-pillows' }],
+      ...(o.parent ? { parentage_level: [{ value: 'child' }], child_parent_sku_relationship: [{ parent_sku: o.parent, child_relationship_type: 'variation' }],
+        variation_theme: [{ name: 'COLOR' }] } : {}),
+    },
+    issues: o.issues ?? [{ code: '18027', severity: 'ERROR', message: 'Missing main image', attributeNames: ['main_product_image_locator'],
+      enforcements: { actions: [{ action: 'SEARCH_SUPPRESSED' }], exemption: { status: 'NOT_EXEMPT' } } }],
+  };
+}
+
+/** A catalog entry as Search Catalog Items answers it (summaries, images, relationships, attributes, classifications,
+ *  salesRanks). `parents` / `kids`: its variation family. */
+export function lmCatalog(a: string, o: { parents?: string[]; kids?: string[]; theme?: string } = {}): J {
+  return {
+    asin: a,
+    summaries: [{ marketplaceId: 'ATVPDKIKX0DER', itemName: 'Pillow ' + a, brand: 'Ridhi', browseClassification: { displayName: 'Bed Pillows', classificationId: '3732341' } }],
+    images: [{ marketplaceId: 'ATVPDKIKX0DER', images: [
+      { variant: 'MAIN', link: 'https://m.media-amazon.com/images/I/' + a + '-s.jpg', width: 500, height: 500 },
+      { variant: 'MAIN', link: 'https://m.media-amazon.com/images/I/' + a + '-l.jpg', width: 1500, height: 1500 },
+      { variant: 'PT01', link: 'https://m.media-amazon.com/images/I/' + a + '-1.jpg', width: 1000, height: 800 }] }],
+    relationships: [{ marketplaceId: 'ATVPDKIKX0DER', relationships: o.parents || o.kids ? [{ type: 'VARIATION', ...(o.parents ? { parentAsins: o.parents } : {}),
+      ...(o.kids ? { childAsins: o.kids } : {}), variationTheme: { attributes: ['color', 'size'], theme: o.theme ?? 'COLOR/SIZE' } }] : [] }],
+    attributes: { item_name: [{ value: 'Pillow ' + a }], color: [{ value: 'Blue' }], size: [{ value: '18 x 18' }], pattern: [{ language_tag: 'en_US' }] },
+    classifications: [{ marketplaceId: 'ATVPDKIKX0DER', classifications: [{ displayName: 'Bed Pillows', classificationId: '3732341',
+      parent: { displayName: 'Bedding', classificationId: '1063252', parent: { displayName: 'Home & Kitchen', classificationId: '1055398' } } }] }],
+    salesRanks: [{ marketplaceId: 'ATVPDKIKX0DER',
+      classificationRanks: [{ classificationId: '3732341', title: 'Bed Pillows', rank: 42 }, { classificationId: '1063252', title: 'Bedding', rank: 0 }],
+      displayGroupRanks: [{ websiteDisplayGroup: 'home_garden_display_on_website', title: 'Home & Kitchen', rank: 1234 }] }],
+  };
+}
+
+/** The All Listings report (L) for these [SKU, ASIN] rows: every one Active, DEFAULT (merchant) fulfilled. */
+export function lmListText(rows: [string, string][]): string {
+  return ['seller-sku\tasin1\tstatus\tquantity\tprice\tfulfillment-channel',
+    ...rows.map(([s, a], i) => [s, a, 'Active', String(i + 1), '19.99', 'DEFAULT'].join('\t'))].join('\n') + '\n';
+}
+
+/* ============================== the .gs and Sellora side by side ============================== */
+
+/** lmTick's steps both ways, from the same LM_STATE, the same time and the same stand-in Amazon (LmReports: the reports,
+ *  LmReads: Listings Items and Catalog): the .gs itself (sandbox) and Sellora's port. Each step runs the .gs first, then
+ *  Sellora from the same moment; both must end at the same time (the same waits: 250 ms a Listings page, 600 ms a
+ *  Catalog batch, limgSp_'s 429 waits). `same()`: LM_STATE, the scratch (R, K, A and the numbered L / C pieces) and every
+ *  call to Amazon the same. `side`: Sellora runs as a side run. `full`: every scratch write fails on both sides. */
+export class LmBoth {
+  readonly clock: Clock;
+  readonly g: J;
+  readonly tabs = new Map<string, string>();
+  readonly gl = new LmReports();
+  readonly gr = new LmReads();
+  readonly amazon = new Amazon12();
+  readonly t: ReturnType<typeof timers12>;
+  readonly x: LmCtx;
+  readonly gst: J;
+  readonly ost: J;
+  full = false;
+  constructor(at: number, plan: LmReports['plan'] = { SP: {}, CPC: {} }, o: { side?: boolean; reads?: (r: LmReads) => void } = {}) {
+    this.clock = new Clock(at);
+    this.g = gsLm({ now: this.clock.now });
+    gsLmAmazon(this.g, this.gl, this.tabs, { reads: this.gr, sleep: ms => { this.clock.t += ms; } });
+    const put = this.g.lmPut_;
+    this.g.lmPut_ = (n: string, v: J) => { if (this.full) throw new Error('stand-in: the sheet is full'); return put(n, v); };
+    this.gl.plan = plan;
+    this.amazon.lm.plan = this.gl.plan;
+    o.reads?.(this.gr);
+    o.reads?.(this.amazon.reads);
+    this.t = timers12({ clock: this.clock, amazon: this.amazon });
+    const scratch = this.t.services.scratch!, append = scratch.append.bind(scratch);
+    scratch.append = async (job, name, obj) => { if (this.full) throw new Error('stand-in: the sheet is full'); return append(job, name, obj); };
+    this.x = lmCtx(this.t.deps(!!o.side));
+    this.gst = { run: this.g.lmPlanFull_('') };
+    this.ost = JSON.parse(JSON.stringify(this.gst));
+  }
+  private async step(gs: (left: () => number) => void, ours: (left: () => number) => Promise<void>, budget = LM_BUDGET_MS): Promise<void> {
+    const t0 = this.clock.t, left = () => budget - (this.clock.t - t0);
+    gs(left);
+    const gsEnd = this.clock.t;
+    this.clock.t = t0;
+    await ours(left);
+    assert.equal(this.clock.t - t0, gsEnd - t0, 'the same waits on both sides');
+  }
+  reports(b: Brand, budget?: number) {
+    return this.step(l => { this.g.setBrand_(b); this.g.lmReports_(this.gst, b, this.gst.run.B[b], l); },
+      l => lmReports_(this.x, this.ost, b, this.ost.run.B[b], l), budget);
+  }
+  skuList(b: Brand) {
+    return this.step(() => { this.g.setBrand_(b); this.g.lmSkuList_(this.gst, b, this.gst.run.B[b]); }, () => lmSkuList_(this.x, this.ost, b, this.ost.run.B[b]));
+  }
+  items(b: Brand, budget?: number) {
+    return this.step(l => { this.g.setBrand_(b); this.g.lmItems_(this.gst, b, this.gst.run.B[b], l); },
+      l => lmItems_(this.x, this.ost, b, this.ost.run.B[b], l), budget);
+  }
+  catalog(b: Brand, budget?: number) {
+    return this.step(l => { this.g.setBrand_(b); this.g.lmCatalogStep_(this.gst, b, this.gst.run.B[b], l); },
+      l => lmCatalogStep_(this.x, this.ost, b, this.ost.run.B[b], l), budget);
+  }
+  gsTab(n: string): J { return this.tabs.has(n) ? JSON.parse(this.tabs.get(n)!) : null; }
+  /** Sellora's scratch, as the .gs's tabs: { name: value } for R, K, A and each numbered L / C piece of both brands. */
+  async ourScratch(): Promise<Record<string, J>> {
+    const out: Record<string, J> = {};
+    for (const b of ['SP', 'CPC']) {
+      for (const k of ['R', 'K', 'A']) { const v = await lmScrGet_(this.x, lmScr_(b, k)); if (v !== null) out[lmScr_(b, k)] = v; }
+      for (const k of ['L', 'C']) for (const [n, v] of await lmScrAll_(this.x, lmScr_(b, k))) out[lmScr_(b, k) + '_' + n] = v;
+    }
+    return out;
+  }
+  gsScratch(): Record<string, J> {
+    const out: Record<string, J> = {};
+    for (const [n, v] of this.tabs) if (n.startsWith('lmScr_')) out[n] = JSON.parse(v);
+    return out;
+  }
+  /** Both sides the same: LM_STATE (as given and as saved), the scratch, Amazon's calls. */
+  async same(): Promise<void> {
+    same(this.ost, this.gst);
+    const saved = (await this.t.services.props!.getProperty(this.x.d.nm.state('LM_STATE'))) ?? null;
+    same(saved ? JSON.parse(saved) : null, this.g.props.has('LM_STATE') ? JSON.parse(this.g.props.get('LM_STATE')) : null);
+    const sort = (o: Record<string, J>) => Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]]));
+    same(sort(await this.ourScratch()), sort(this.gsScratch()));
+    same(this.amazon.lm.calls, this.gl.calls);
+    same(this.amazon.reads.calls, this.gr.calls);
+  }
+  xb(b: Brand): J { return this.ost.run.B[b]; }
 }

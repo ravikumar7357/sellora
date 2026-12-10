@@ -350,9 +350,13 @@ const KNOWN: Record<string, { read: [string, string]; write: [string, string] }>
     write: ['POST', '/fba/inbound/v0/shipments/FBA15ABC'] },
   'getShipmentItems': { read: ['GET', `/fba/inbound/v0/shipmentItems?MarketplaceId=${MP}&QueryType=NEXT_TOKEN&NextToken=abc`],
     write: ['PUT', '/fba/inbound/v0/shipments/FBA15ABC/transport'] },
+  // batch 12a-3 (Vishesh, lmTick; tested again in listing-12a-3.test.ts): up to 20 of a seller's listings by SKU. A listing
+  // changes one at a time (…/items/{sellerId}/{sku}): its nearest write is a listing PATCH
+  'searchListingsItems': { read: ['GET', `/listings/2021-08-01/items/SELLERSP?marketplaceIds=${MP}&identifiers=SKU-1,SKU-2&identifiersType=SKU&pageSize=20&includedData=summaries,attributes,issues`],
+    write: ['PATCH', `/listings/2021-08-01/items/SELLERSP/SKU-1?marketplaceIds=${MP}`] },
 };
 
-test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c, the research reads of batch 3, the order totals of batch 5, the listing read + the Amazon check of batch 10 and the inbound shipments of batch 14 are listed', () => {
+test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c, the research reads of batch 3, the order totals of batch 5, the listing read + the Amazon check of batch 10, the inbound shipments of batch 14 and the listings search of batch 12a-3 are listed', () => {
   assert.deepEqual(SP_KNOWN_READS.map(r => r.name), Object.keys(KNOWN));
 });
 

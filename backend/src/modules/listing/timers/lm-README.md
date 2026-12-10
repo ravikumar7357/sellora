@@ -13,6 +13,7 @@ Vansh's timers in this folder (`apm.ts`, `kws.ts`, `style.ts`, batches 12b–12d
 |---|---|
 | `lm-core.ts` | the constants, `LM_STATE` (`lmState_`, `lmSave_`), the error and note lines, the time helpers, the tab and scratch names |
 | `lm-reports.ts` | step 1 of a full pass (12a-2): the three reports (`lmReports_`, `lmAsk_`, `lmCollect_`, `lmDoc_`, `lmRepRetry_`, `lmReportsIn_`) and the SKU list (`lmSkuList_`) |
+| `lm-read.ts` | steps 2 and 3 (12a-3): every SKU from Listings Items (`lmItems_`, `lmItem_`) and every ASIN from Catalog Items (`lmCatalogStep_`, `lmAsinsRead_`, `lmCatRead_`, `lmCat_`, `lmPathOf_`, `lmIsAsin_`); `lmListingDeps` hands Vansh's `limgSp_` / `limgSeller_` what they need |
 | `lm.ts` | the tick (`lmTick` / `lmTick_`: the order), a full pass's step (`lmFullStep_`), the rate (`lmTimer_`, `lmRate`), the script minutes (`lmUsageAdd_`), `--reset` (`lmRunNow`), `--aplus-now` (`lmAplusNow`), the screen's summary and `LM_TIMER` |
 
 ## Built in 5 commits
@@ -59,6 +60,29 @@ timer stays WAITING, even with all its names in `MIRROR_SKIP`. It never goes liv
 - The reports wait in scratch `lmScr_<b>_R` (one piece, the last copy kept) until the write; the SKU list in `lmScr_<b>_K`.
   Before the All Listings report is in, the SKU list is the last pass's (the SKUs in `lmMeta`'s part tabs); the very first
   pass waits for the report.
+
+- **Listings Items and Catalog (12a-3).** 20 SKUs a call, 250 ms apart (Amazon allows 5 calls a second); 20 ASINs a call,
+  600 ms apart (2 a second). Both calls are READS (`searchListingsItems`, `searchCatalogItems` on the read-only list).
+  - Amazon slowing us down (429, after `limgSp_`'s own three waits of 1.5, 3 and 4.5 seconds) ends this tick's reading:
+    the next tick goes on from there. Any other failure is tried again on the next two ticks; after 3 tries those 20 are
+    skipped and keep their last good data at the write. No answer at all (the network) → next tick.
+  - A SKU Amazon does not return is left out: it keeps its last good data at the write.
+  - The reading is written to scratch in pieces of 1,200,000 characters (`lmScr_<b>_L` / `_C`, piece n = Apps Script's tab
+    `lmScr_<b>_L_<n>`); a full piece is written and the reading goes on in the same tick. A piece that cannot be written
+    is read again. No call starts with 40 seconds or less left in the tick.
+  - The catalog starts once the SKU list is read, before the report is in. Its ASIN list (`lmScr_<b>_A`) is every ASIN
+    of the listings read so far, and of the All Listings report once it is in. A parent ASIN that Amazon names joins the
+    end of the list and is read in the same pass, in the batch it falls in. The catalog is finished only once the
+    listings are.
+  - The report's new SKUs (not in the last pass's list) are added to the SKU list once the report is in, and read after.
+  - If a scratch piece the reading needs is gone (the SKU list, the report, the ASIN list), that step starts again and
+    says so in `LM_STATE`'s errors.
+  - An error line in `LM_STATE` keeps 180 characters: a long one ("no answer" names the whole address) loses its end.
+  - A catalog attribute with only its language tag (no value) is kept as `[object Object]` in the entry's values
+    (`attrVal_` hands back the entry itself).
+  - The seller id: the setting `SP_SELLER_ID` / `CPC_SELLER_ID`, else the stored one, else asked of Amazon once (a fee
+    estimate, a read) and kept, as the listing routes do (Vansh's `limgSeller_`). A side run reads the stored one and keeps
+    what it learns under `side_` only.
 
 ## Not ported
 

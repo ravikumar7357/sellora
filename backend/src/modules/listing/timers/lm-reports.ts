@@ -12,6 +12,7 @@ import { urlFetch } from '../../../core/gas/url-fetch.ts';
 import { ungzip } from '../../../core/gas/utilities.ts';
 import type { Brand } from '../../../core/amazon/types.ts';
 import { cacheRead_ } from '../../ads/timers/deps.ts';
+import { msgOf } from '../../ads/plumbing.ts';
 import { ageCreate_, agePoll_ } from '../../inventory/age.ts';
 import { parseTsv_, pick_ } from '../health.ts';
 import type { J } from '../plumbing.ts';
@@ -21,7 +22,6 @@ import {
 } from './lm-core.ts';
 
 const KINDS = Object.keys(LM_REPORTS) as LmRep[];
-const msgOf = (e: unknown) => String((e as Error)?.message || e);
 
 /** Step 1: ask for each report not asked yet, collect each one Amazon has finished, keep them in scratch R. */
 export async function lmReports_(x: LmCtx, st: J, b: Brand, xb: J, left: () => number): Promise<void> {
