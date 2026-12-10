@@ -15,6 +15,9 @@
 #   parity [--post] [--ai] [--dd] [--id-token] <parity arguments>  tools/parity.ts, e.g. parity --examples batch-7a
 #          --post / --ai / --dd = PARITY_POST=1 / PARITY_AI=1 / PARITY_DD=1 for this run; --id-token asks for a signed-in
 #          person's token on the keyboard (never on the command line, never saved)
+#   copy-once [--dry-run] [--only <parts>] [--dates dmy|mdy] [--id-token]   npm run copy-once: THE ONE-TIME DATA COPY
+#          (switch day, after the freeze: docs/runbook.md). The hand exports are read from /opt/sellora/copy-in (mounted
+#          read-only); --id-token asks for a signed-in person's token on the keyboard, for Firestore (never saved)
 #
 # Each run is a one-off container of the image that is live (/opt/sellora/.last_good), with the same settings, switches
 # (forced to 0 in docker-compose.yml) and memory cap as the backend. Ctrl-C or a closed SSH stops it politely.
@@ -78,6 +81,24 @@ case "$cmd" in
     ;;
   erp-copy|mirror|reimb|adsjobs)
     run sellora-backend node "dist/cli/$cmd.js" "$@"
+    ;;
+  copy-once)
+    [ -d /opt/sellora/copy-in ] || refuse "make the folder /opt/sellora/copy-in first and put the hand exports in it (docs/runbook.md)"
+    envs=(-v /opt/sellora/copy-in:/copy-in:ro)
+    args=()
+    for w in "$@"; do
+      case "$w" in
+        --from) refuse "--from is fixed here: the hand exports go in /opt/sellora/copy-in" ;;
+        --id-token)
+          if [ -t 0 ]; then read -r -s -p "Paste a signed-in person's token (for Firestore), then Enter (it is not shown): " COPY_ID_TOKEN; echo
+          else read -r COPY_ID_TOKEN; fi
+          [[ "$COPY_ID_TOKEN" =~ ^[A-Za-z0-9._-]{20,4096}$ ]] || refuse "that is not a sign-in token"
+          export COPY_ID_TOKEN
+          envs+=(-e COPY_ID_TOKEN) ;;   # the value goes by the environment, never on a command line
+        *) args+=("$w") ;;
+      esac
+    done
+    run "${envs[@]}" sellora-backend node dist/cli/copy-once.js ${args[@]+"${args[@]}"}
     ;;
   parity)
     envs=(-e PARITY_NEW_URL=http://sellora-backend:3000/exec)

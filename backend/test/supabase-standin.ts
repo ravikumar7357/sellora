@@ -7,6 +7,8 @@ type Row = Record<string, unknown>;
 
 /** Tables with an "id" made by the database. */
 const IDENTITY = new Set(['job_runs', 'listing_changes', 'live_changes', 'ai_calls']);
+/** Columns the database fills with now() when a new row leaves them out (migration 0002: listing_changes.sent_at, ai_calls.at). */
+const NOW_DEFAULT: Record<string, string> = { listing_changes: 'sent_at', ai_calls: 'at' };
 
 function splitTop(s: string): string[] {
   const out: string[] = []; let cur = '', q = false, depth = 0;
@@ -161,7 +163,9 @@ export function supabaseStandIn() {
           if (prefer.includes('resolution=merge-duplicates')) { Object.assign(clash, r); out.push(clash); continue; }
           return json(409, { code: '23505', message: 'duplicate key value violates unique constraint' });
         }
-        const row = IDENTITY.has(m[1]!) ? { id: ++nextId, ...r } : { ...r };
+        const row: Row = IDENTITY.has(m[1]!) ? { id: ++nextId, ...r } : { ...r };
+        const dc = NOW_DEFAULT[m[1]!];
+        if (dc && row[dc] == null) row[dc] = new Date().toISOString();
         rows.push(row); out.push(row);
       }
       return answer(out, 201);

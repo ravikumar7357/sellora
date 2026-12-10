@@ -140,14 +140,18 @@ Claude: no real call, no money).
 **Changes under the answers (the answers are the same):**
 
 - The month's AI spend was the `AI_USAGE_<yyyyMM>` property; now it is the sum of `ai_calls`. **The one-time data copy
-  must bring this month's "AI log" rows over**, or the new backend starts the month at $0. During shadow each backend
-  counts only its own calls, so each one alone can go up to the limit.
+  must bring this month's "AI log" rows over**, or the new backend starts the month at $0: `sellora copy-once` (10 Dec,
+  parts `ailog` + `usage`) copies every "AI log" row and one opening row, so this month adds up to Apps Script's
+  `AI_USAGE_<yyyyMM>` exactly. During shadow each backend counts only its own calls, so each one alone can go up to the
+  limit.
 - The AI log keeps every row (the sheet was cut to 5,000 rows: the month's sum needs them all) and writes no leading `'`
   before text that starts with `=` (that guarded the sheet's formulas; a table needs no guard). Migration 0005 adds the
   sheet's `who` column and the cache-write tokens.
-- The house style (`lmAiStyle`) is not in `sellora.cache_doc` yet: Apps Script's `?cache=` never served that tab, so the
-  mirror cannot copy it. Until batch 12, `style_get` answers `{ guides: {} }` and writing tasks run without a house style
-  (an approved guide the page names is not found, so `style` is `null`).
+- The house style (`lmAiStyle`, `lmAiStyleWork`) lives in `sellora.cache_doc`, store `lm`, where `lmGet_` reads it
+  (decided 10 Dec 2026: not `ai_saved`, so batch 12 needs no change). Apps Script's `?cache=` never served those tabs, so
+  the mirror cannot copy them: `sellora copy-once` does, once, on switch day (parts `style`, `stylework`). Until then
+  `style_get` answers `{ guides: {} }` and writing tasks run without a house style (an approved guide the page names is
+  not found, so `style` is `null`). No style learning may be running in Apps Script at switch time.
 - `sales30` reads Sellora's COPY of the ERP's orders, refreshed every hour: a month the ERP rewrote in the last hour can
   differ from Apps Script until the next copy (run `npm run erp-copy` before parity).
 - Market Basket's SKU list per ASIN (from the catalog table) comes in SKU order, not the ERP sheet's row order.

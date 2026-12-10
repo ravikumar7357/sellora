@@ -455,7 +455,7 @@ test('listing_changes (Supabase): the old row kept whole in request, read back b
   assert.deepEqual(reqs[0]!.body, { kind: 'feed', brand: 'SP', sku: null, who_email: null, request: { log: 'LFEED_SENT', row: ['t', '', 'SP'] },
     preview_only: false, amazon_status: 'DONE', submission_id: null, feed_id: '5' });
   assert.deepEqual(await store.recent('LIMG_LOG', 200), [{ sku: 'S2' }, { sku: 'S1' }]);
-  assert.match(reqs[1]!.url, /select=request&request->>log=eq\.LIMG_LOG&order=id\.desc&limit=200/);
+  assert.match(reqs[1]!.url, /select=request&request->>log=eq\.LIMG_LOG&order=sent_at\.desc,id\.desc&limit=200/);
 });
 
 /* ================================ reads only ================================ */

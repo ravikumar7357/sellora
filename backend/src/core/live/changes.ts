@@ -236,5 +236,11 @@ export function listingChangesWithChanges(store: ListingChangesStore, hub: Chang
       await store.append(e);
       await hub.tableWritten('listing_changes', e.brand === 'SP' || e.brand === 'CPC' ? e.brand : null);
     },
+    copyKeys: () => store.copyKeys(),
+    async copyIn(rows) {
+      const n = await store.copyIn(rows);
+      if (n) await hub.tableWritten('listing_changes', null);
+      return n;
+    },
   };
 }

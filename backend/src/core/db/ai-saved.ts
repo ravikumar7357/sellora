@@ -2,7 +2,9 @@
  *
  *   kind 'sales_insight'   SalesAI.gs's Script Property SAI_KEEP ({ "SP|2026-11-15": { h, text, model, at } }): here ONE
  *                          ROW PER BRAND-WEEK, key = "SP|2026-11-15", data = { h, text, model, at } (batch 9).
- *   kind 'style' / 'style_work'   the house-style learning (lmAiStyle, lmAiStyleWork) — batch 12, not used yet.
+ *   kind 'style' / 'style_work'   allowed by the table (migration 0002) but NOT USED: the house style (lmAiStyle,
+ *                          lmAiStyleWork) lives in sellora.cache_doc, store 'lm', where listing/ai.ts reads it with lmGet_
+ *                          (decided 10 Dec 2026; the one-time copy writes it there). ai_saved keeps only sales_insight.
  *
  *   all(kind)          every row of that kind as { key: data } (in no promised order). A failure throws.
  *   put(kind, k, v)    writes one row (a new key, or replaces that key's data). A failure throws.

@@ -26,7 +26,7 @@ the page still asks Apps Script for everything.
 | `setup-deploy-sellora-user.sh` | run once with sudo: the `deploy-sellora` login (and, optionally, `sellora-ops`) | `/opt/sellora/` |
 | `front-door-sellora.conf` | Sellora's own front-door file (its subdomain) | `/opt/sellora/`, copied to `/opt/edge/conf.d/sellora.conf` by the next one |
 | `install-front-door.sh` | puts that file live, runs `nginx -t`, takes it away again if nginx refuses, reloads only if the test passed | `/opt/sellora/` |
-| `sellora` | the Sellora command: `health`, `logs`, `erp-copy`, `mirror`, `reimb`, `adsjobs`, `parity` | `/opt/sellora/` (root-owned) |
+| `sellora` | the Sellora command: `health`, `logs`, `erp-copy`, `mirror`, `reimb`, `adsjobs`, `copy-once`, `parity` | `/opt/sellora/` (root-owned) |
 | `.env.example` | the list of setting NAMES (no values) | becomes `/opt/sellora/.env` |
 | `../../.github/workflows/deploy-test.yml`, `deploy-live.yml` | checks, build, push to ghcr.io, deploy as `deploy-sellora` (by hand only) | GitHub |
 
@@ -125,6 +125,7 @@ keeps paths only, never the query values (every request carries the key in its a
 | `sellora mirror` | copies Apps Script's caches once (no Amazon call) |
 | `sellora reimb [paid\|ledger\|inbound] [--full] [--brand SP\|CPC]` | the reimbursement caches (reads at Amazon only) |
 | `sellora adsjobs status` (`nightly --until-done`, `state:copy MATCH_STATE`, …) | the ads timers by hand, by the rules in docs/runbook.md |
+| `sellora copy-once [--dry-run] [--only …] [--id-token]` | the one-time data copy, switch day only (docs/runbook.md): hand exports read from `/opt/sellora/copy-in` (read-only); `--id-token` asks for a signed-in person's token, for Firestore |
 | `sellora parity --examples batch-7a` | parity, from inside the live image. `--post`, `--ai`, `--dd` = `PARITY_POST/AI/DD=1` for that run; `--id-token` asks for a signed-in person's token on the keyboard. `--record` is refused here |
 
 Run it as `sudo /opt/sellora/sellora …` or `ssh -t sellora-ops@143.244.134.189 …` (`-t`, so Ctrl-C stops a long run

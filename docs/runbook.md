@@ -46,6 +46,7 @@ Anything that needs a real key runs on the droplet, with the droplet's settings:
 | Build the reimbursement caches (`npm run reimb`, batch 14) | `sellora reimb` — all three; or add `paid`, `ledger` or `inbound` for one; `--full` reads 18 months again (the first run does anyway); `--brand SP` (or `CPC`) reads one brand, the other keeps its copy. **Reads only at Amazon; writes only `cache_doc`.** Needs both brands' SP-API keys and the database. It prints each report's header line and row counts, the rows per brand and the bytes: **over 5 MB, tell the team**. A cache is never saved with a brand missing: if one has never been read, the run says why and nothing is saved (the page keeps its uploads). Read the result back with `?cache=reimbPaid` (`reimbLedger`, `reimbInbound`), as the page does. With `TIMERS=1` the server does it every night (06:00, 07:00, 08:00 India time) |
 | Ads timers by hand (`npm run adsjobs`, batch 13) | `sellora adsjobs status` (or `nightly`, `nightly --until-done` …): **only by the rules in "Ads timers" below** — a side run starts only after Apps Script's own pass that day, one at a time, and writes `side_` copies only. Reads only at Amazon |
 | Parity (`tools/parity.ts`) | `sellora parity --examples batch-7a` — from inside the live backend image (the same commit's examples; no Node or checkout on the droplet). `--record` only from a checkout |
+| The one-time data copy (`npm run copy-once`) | `sellora copy-once [--dry-run] [--id-token]` — **switch day only, after the freeze**: the list in "The one-time data copy" below |
 | Parity for POSTs (batches 8, 9) | `sellora parity --post --examples batch-9` (or `batch-8`: `POST ai:plan`, both examples refused before Claude, no paid one). Each example is refused before anything is saved. To get past the sign-in, add `--id-token`: it asks for a signed-in person's token on the keyboard, for that one run only (it stops working within an hour; never saved). `--ai` adds the one example that calls Claude |
 
 `sellora` is `/opt/sellora/sellora` on the shared Ridhi droplet: run it as `sudo /opt/sellora/sellora …`, or, for Vansh
@@ -177,6 +178,60 @@ LIVE` or `job is WAITING` with the names still missing.
 
 To undo: take the names out of `MIRROR_SKIP` and restart (the timer stops here, the mirror copies again), then turn the
 Apps Script trigger back on.
+
+## The one-time data copy (switch day, after the freeze): `sellora copy-once`
+
+It copies what no other tool copies: the change logs (`LIMG_LOG`, `LFIX_LOG`, the feed log), the kept "This week in
+plain English" answers (`SAI_KEEP`), the house style (`lmAiStyle`, `lmAiStyleWork`), the "AI log" tab and this month's AI
+spend (`AI_USAGE_<yyyyMM>`), and the reimbursement screens' Firestore data (`reimbData`, `reimbCases`). Not here: the
+caches (`sellora mirror`), the timers' stored values (`sellora adsjobs state:copy …`), orders and catalog (`erp-copy`).
+**Read-only on old Sellora**: only the GET routes the page uses, Firestore reads, and files exported by hand. No Amazon
+call, no Claude call. Code: `backend/src/core/jobs/copy-once.ts` (what each part reads and writes is listed at its top).
+
+| Part | Comes from | Goes to |
+|---|---|---|
+| `limg`, `lfix`, `feed` | `?limg=history`, `?lfix=history`, `?lfeed=log` (the feed log's last 100 rows: all `lfeed:log` ever shows; older rows stay in the old "Sent" sheet) | `listing_changes` |
+| `sai` | hand export `SAI_KEEP.json` | `ai_saved` (kind `sales_insight`) |
+| `style` | `?ai=ask&task=style_get` | `cache_doc`, store `lm`, `lmAiStyle` (where `ai.ts` reads it) |
+| `stylework` | hand export `lmAiStyleWork.csv` | `cache_doc`, store `lm`, `lmAiStyleWork` |
+| `ailog` | hand export `ai-log.csv` | `ai_calls`, one row per sheet row |
+| `usage` | `?ai=ask&task=status` (`monthUsd`) | `ai_calls`: ONE opening row = `monthUsd` less this month's rows of `ai-log.csv`, so the month adds up to Apps Script's figure exactly (never counted twice) |
+| `reimbdata`, `reimbcases` | Firestore `reimbData` (each report's newest whole upload, put back together as the page does) and `reimbCases`, read with a signed-in person's token | `reimb_uploads`, `reimb_cases` (migration 0008) |
+
+**Switch-day list** (in this order):
+1. **The freeze is on**: nobody sends listing changes, uploads reimbursement reports, edits a case or asks the AI on old
+   Sellora any more.
+2. **No style learning may be running** (the house-style learning on the Listing Rules page, `aiLearnStyle` /
+   `aiLearnStyleTick`). Check: `sellora copy-once --dry-run --only style` must NOT print `WARNING: a style learning is
+   still running`. If it does, wait until it has finished (or stopped) — a half-done learning cannot be carried over.
+3. **Migration 0008 has been run** (Vishesh, in the Supabase SQL editor).
+4. **The hand exports — they need someone with Apps Script editor access, done on switch day after the freeze** (so they
+   hold the last values). Nothing is run or changed in the editor or the sheet: only looked at and downloaded.
+   - `SAI_KEEP.json`: Apps Script editor → Project Settings → Script properties → `SAI_KEEP` → copy its value exactly
+     (it starts with `{`) into a file named `SAI_KEEP.json`. No property → no file (the part says it was not there).
+   - `ai-log.csv`: open the spreadsheet "Sellora Listing Cache" (its id is the Script property `LM_CACHE_ID`), tab
+     **AI log** → File → Download → Comma-separated values (.csv). Rename the file `ai-log.csv`.
+   - `lmAiStyleWork.csv`: the same spreadsheet, tab **lmAiStyleWork** → File → Download → .csv, renamed
+     `lmAiStyleWork.csv`. No tab → no file.
+5. **Put the files on the droplet**: `sudo mkdir -p /opt/sellora/copy-in`, copy them there (e.g. `scp` to your home
+   folder, then `sudo mv`), `sudo chmod 644 /opt/sellora/copy-in/*`. A missing file only skips its part.
+6. **A token for Firestore** (reimbursement data): a person who can open the Reimbursement screens signs in to the page;
+   `--id-token` asks for their token on the keyboard (as `sellora parity --id-token`; it stops working within an hour,
+   never saved). Without it the two reimbursement parts are skipped and say `COPY_ID_TOKEN`.
+7. **Count first**: `sellora copy-once --dry-run --id-token` — it reads everything and prints per part: found · would
+   add · already there · kept (newer here). Nothing is written. If the AI log's dates cannot be told apart (d/M or M/d),
+   it says so: add `--dates dmy` (India) or `--dates mdy`.
+8. **Copy**: `sellora copy-once --id-token`. Exit 0 = done; a part that failed is named (the others still ran) — fix it
+   and run again. **Running it again is safe**: rows already copied are never added twice; what is newer here is kept.
+   `--only limg,lfix` runs only some parts.
+9. **Check**: `?limg=history`, `?lfix=history` and `?lfeed=log` here answer what Apps Script answered;
+   `?ai=ask&task=status` here shows the same `monthUsd`; `select key, part, parts from sellora.reimb_uploads` lists each
+   report of each brand.
+10. **Delete the hand exports** (they hold people's e-mails and AI answers): `sudo rm /opt/sellora/copy-in/*`.
+
+The reimbursement data people kept only in their own browser (when the Firestore rule was not deployed: IndexedDB
+`selloraReimb`, evidence files in `selloraReimbFiles`, localStorage `reimbCases`) cannot be reached from here: the page
+connection after the freeze must read them, or offer to send them.
 
 ## Health
 

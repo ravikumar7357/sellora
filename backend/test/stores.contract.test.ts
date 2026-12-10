@@ -130,6 +130,50 @@ for (const p of PROVIDERS) {
     assert.deepEqual(await lc.recent('LFIX_LOG', 0), []);
   });
 
+  test(`[${p.name}] listing_changes (one-time copy, 0008): old rows sort by their own time before live rows; a copy_key once`, async () => {
+    const lc = p.make().stores.listingChanges!;
+    await lc.append({ log: 'LIMG_LOG', kind: 'image', row: { at: 'live 1' } });
+    await lc.append({ log: 'LIMG_LOG', kind: 'image', row: { at: 'live 2' } });
+    assert.deepEqual([...await lc.copyKeys()], [], 'live rows have no copy key');
+    const old = (at: string, n: number) => ({ log: 'LIMG_LOG' as const, kind: 'image' as const, row: { at, n }, sentAt: at, copyKey: 'LIMG_LOG:k' + n });
+    assert.equal(await lc.copyIn([old('2026-11-01T10:00:00.000Z', 1), old('2026-11-02T10:00:00.000Z', 2), old('2026-11-02T10:00:00.000Z', 3)]), 3);
+    assert.deepEqual((await lc.recent('LIMG_LOG', 10)).map(r => (r as { at: string; n?: number }).n ?? (r as { at: string }).at),
+      ['live 2', 'live 1', 3, 2, 1], 'newest first; old rows with one time keep the order they were copied in');
+    assert.equal(await lc.copyIn([old('2026-11-01T10:00:00.000Z', 1), old('2026-11-03T10:00:00.000Z', 4)]), 1, 'a key already there is not added again');
+    assert.deepEqual([...await lc.copyKeys()].sort(), ['LIMG_LOG:k1', 'LIMG_LOG:k2', 'LIMG_LOG:k3', 'LIMG_LOG:k4']);
+    assert.equal((await lc.recent('LIMG_LOG', 10)).length, 6);
+  });
+
+  test(`[${p.name}] ai_calls (one-time copy, 0008): copyIn keep / replace by copy_key; the month's sum counts them`, async () => {
+    const ai = p.make().stores.aiCalls!;
+    const row = (k: string, at: string, usd: number) => ({ at, route: 'ask title', model: 'm', brand: 'SP', user_email: null, who: 'page (SP X)',
+      in_tokens: 1, out_tokens: 1, cache_tokens: 0, cache_write_tokens: 0, usd, ok: true, note: 'ok', copy_key: k });
+    assert.equal(await ai.copyIn([row('AILOG:a#0', '2026-12-02T00:00:00.000Z', 1), row('AILOG:b#0', '2026-12-03T00:00:00.000Z', 2)], 'keep'), 2);
+    assert.equal(await ai.copyIn([row('AILOG:a#0', '2026-12-02T00:00:00.000Z', 9)], 'keep'), 0, 'kept as it was');
+    assert.equal(await ai.copyIn([row('AI_USAGE_202612:opening', '2026-11-30T18:30:00.000Z', 3)], 'replace'), 1);
+    assert.equal(await ai.copyIn([row('AI_USAGE_202612:opening', '2026-11-30T18:30:00.000Z', 4)], 'replace'), 1);
+    const s = await ai.spentSince('2026-11-30T18:30:00.000Z');
+    assert.deepEqual([s.usd, s.calls], [7, 3]);
+    assert.deepEqual([...await ai.copyKeys()].sort(), ['AILOG:a#0', 'AILOG:b#0', 'AI_USAGE_202612:opening']);
+  });
+
+  test(`[${p.name}] reimb_uploads + reimb_cases (0008): parts replaced, leftover parts removed, stamps; cases by id`, async () => {
+    const rc = p.make().stores.reimbCopy!;
+    assert.deepEqual([...await rc.uploadStamps()], []);
+    const part = (n: number, of: number, ms: number) => ({ id: 'SP_payouts_' + n, key: 'SP_payouts', part: n, brand: 'SP', report: 'payouts', parts: of,
+      uploaded_ms: ms, rows: [{ n }], trail: n ? null : [{ act: 'uploaded' }], meta: n ? null : {} });
+    await rc.putUpload([part(0, 3, 100), part(1, 3, 100), part(2, 3, 100)]);
+    await rc.putUpload([{ ...part(0, 1, 200), id: 'CPC_ledger_0', key: 'CPC_ledger', brand: 'CPC', report: 'ledger' }]);
+    assert.deepEqual([...await rc.uploadStamps()].sort(), [['CPC_ledger', 200], ['SP_payouts', 100]]);
+    await rc.putUpload([part(0, 2, 300), part(1, 2, 300)]);
+    assert.deepEqual([...await rc.uploadStamps()].sort(), [['CPC_ledger', 200], ['SP_payouts', 300]], 'the shorter, newer upload; its old part 2 is gone');
+    assert.deepEqual([...await rc.caseStamps()], []);
+    await rc.putCases([{ id: 'SP_inbound_FBA1', brand: 'SP', type: 'inbound', item_key: 'FBA1', status: 'draft', up_ms: 5, data: { brand: 'SP', up: 5 } },
+      { id: 'CPC_lost_X', brand: 'CPC', type: 'lost', item_key: 'X', status: 'paid', up_ms: null, data: { brand: 'CPC' } }]);
+    await rc.putCases([{ id: 'SP_inbound_FBA1', brand: 'SP', type: 'inbound', item_key: 'FBA1', status: 'in_case', up_ms: 9, data: { brand: 'SP', up: 9 } }]);
+    assert.deepEqual([...await rc.caseStamps()].sort(), [['CPC_lost_X', null], ['SP_inbound_FBA1', 9]]);
+  });
+
   test(`[${p.name}] job_runs: a run is started, then finished with its status, rows and error`, async () => {
     const u = p.make();
     const log = u.stores.jobLog;
@@ -274,7 +318,7 @@ for (const p of PROVIDERS) {
 
 test('supabase provider without its settings: the stores that need the database are null (as before providers), the job log and signals stay in memory', () => {
   const s = supabaseStores(null, { STORAGE_BUCKET: 'listing-images' });
-  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders', 'aiSaved', 'scratch', 'liveSnapshot']);
+  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders', 'aiSaved', 'scratch', 'liveSnapshot', 'reimbCopy']);
   assert.ok(s.jobLog instanceof MemoryJobRunLog);
 });
 

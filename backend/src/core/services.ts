@@ -29,6 +29,7 @@ import type { AiCallStore } from './db/ai-calls.ts';
 import type { AiSavedStore } from './db/ai-saved.ts';
 import type { OrdersTable } from './db/orders.ts';
 import type { PermsStore } from './db/perms.ts';
+import type { ReimbCopyStore } from './db/reimb-copy.ts';
 import { ChangeHub, cacheDocsWithChanges, listingChangesWithChanges, liveSnapshotWithChanges, propsWithChanges } from './live/changes.ts';
 import { createStores } from './data/stores.ts';
 import { createWhoIs, type WhoIs } from './auth/who-is.ts';
@@ -63,6 +64,9 @@ export interface Services {
   /** sellora.live_snapshot: the live page's snapshot and months rows, written by the live job when it runs LIVE
    *  (core/db/live-snapshot.ts, batch 11b). Every write signals table:live_snapshot. */
   liveSnapshot: LiveSnapshotStore | null;
+  /** sellora.reimb_uploads + reimb_cases: the reimbursement screens' Firestore data, written only by the one-time copy
+   *  (core/db/reimb-copy.ts, migration 0008). */
+  reimbCopy: ReimbCopyStore | null;
   /** The sign-in check for AUTH_PROVIDER: token → { email } or { why } (core/auth/who-is.ts). */
   whoIs: WhoIs;
   scriptCache: ScriptCache;
@@ -120,6 +124,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     orders: pick('orders'),
     scratch: pick('scratch'),
     liveSnapshot: liveSnapshot ? liveSnapshotWithChanges(liveSnapshot, live) : null,
+    reimbCopy: pick('reimbCopy'),
     whoIs: o.whoIs ?? createWhoIs(config, { perms }),
     scriptCache,
     session: o.session ?? createSession(config),
