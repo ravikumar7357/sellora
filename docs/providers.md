@@ -56,7 +56,7 @@ place, `backend/src/core/data/stores.ts`.
 | `job_cursor` (leases) | LeaseStore (`core/gas/lock.ts`) | a job never runs twice at once |
 | Storage bucket | FileStore (`core/gas/drive.ts`) | uploaded listing pictures |
 | `listing_changes` | ListingChangesStore (`core/db/listing-changes.ts`) | LIMG_LOG, LFIX_LOG, the feed log |
-| `job_runs` | JobRunLog (`core/jobs/runner.ts`) | one row per job run |
+| `job_runs` | JobRunLog (`core/jobs/runner.ts`) | one row per job run; `trim` deletes the old ones (the daily `jobRunsTrim` job, `core/jobs/job-runs-trim.ts`; on Supabase one database function, `job_runs_trim`, migration 0009): never a `running` row, never a job's newest row |
 | `live_changes` | ChangeStore (`core/live/changes.ts`) | live update signals |
 | `catalog` | CatalogStore (`core/db/catalog.ts`) | the ERP's Catalog (13 columns, hand edits applied), copied every hour; read through `bookOpen_` (`core/data/books.ts`), SKU → parent ASIN, "any ASIN" for the seller id. Only the ERP copy job writes |
 | `perms` | PermsStore (`core/db/perms.ts`) | who may save, with `AUTH_PROVIDER=supabase` |

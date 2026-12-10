@@ -210,6 +210,14 @@ Every `ScriptApp.newTrigger` in the copy. Hours are in the **script time zone, A
 `cache_doc` `reimbPaid` / `reimbLedger` / `reimbInbound` (`backend/src/modules/reimbursement`). Started with the core's
 jobs through the modules' jobs hook (`modules/index.ts` `moduleJobs`).
 
+**`jobRunsTrim`, a core job with no Apps Script twin (10 Dec)**: every day at 03:00 IST, only when `TIMERS` = 1 (by hand:
+`npm run job-runs -- trim`, on the droplet `sellora job-runs trim [--dry-run] [--days N]`). The timers write about 576
+`job_runs` rows a day, so it deletes the rows older than `JOB_RUNS_KEEP_DAYS` days (not set = 30; never fewer than 7).
+**Never deleted: a row still `running`, and the newest row of each job.** An old `running` row is a crashed run: it is
+kept, counted, and named in the log (at most 20). It reads and writes `job_runs` only (never `job_cursor`), through the
+store (`core/jobs/runner.ts` `trim`) and ONE database function, `sellora.job_runs_trim` (migration 0009; not live
+Sellora's `prune_runs`). Code: `backend/src/core/jobs/job-runs-trim.ts`. No Amazon call, no mail.
+
 ---
 
 ## 3. Data — where it is kept today, and the Supabase table it becomes

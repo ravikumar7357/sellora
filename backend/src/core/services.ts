@@ -82,6 +82,8 @@ export interface Services {
   live: ChangeHub;
   /** Utilities.sleep. Tests pass one that does not wait. */
   sleep: (ms: number) => Promise<void>;
+  /** The logger these services were made with (silent when none was given): for a core job's own warnings. */
+  log: Quiet;
 }
 
 type Quiet = Pick<Logger, 'info' | 'warn' | 'error'>;
@@ -136,6 +138,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     fetch: doFetch,
     live,
     sleep,
+    log: o.log ?? logger,
   };
 }
 

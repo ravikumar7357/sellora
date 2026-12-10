@@ -8,6 +8,13 @@
  *                        cannot overlap. A job that finds its lease held is recorded as skipped and does not run.
  *   keepOldIfEmpty()     the rule every cache job follows: when Amazon (or a sheet) answers with NOTHING, keep the last good
  *                        copy rather than replace it with an empty one. The run is then recorded as kept_old.
+ *   log.trim({ days })   THE TRIM (10 Dec 2026; the daily job core/jobs/job-runs-trim.ts): the timers write about 576 rows a
+ *                        day. A row is deleted only when ALL of: (1) it started more than `days` days ago (7 or more), (2) it
+ *                        is finished (its status is not 'running'), (3) a NEWER row of the same job exists — so each job's
+ *                        newest row always stays ("last run" still shows for a job that runs rarely). A 'running' row is
+ *                        NEVER deleted: the runner finishes a run by updating that very row. An old 'running' row is a
+ *                        crashed run: counted and listed (at most 20) for a person to look at. The trim reads and writes
+ *                        job_runs only — never job_cursor (no lease is looked at). dryRun: the same count, nothing deleted.
  * LIVE UPDATES: every finished job_runs row (ok, failed, kept_old, skipped) publishes job:<name>; its cache_doc writes
  * publish cache:<name> by themselves. A job that writes a table of its own calls services.live.tableWritten(table, brand)
  * after the write (core/live/changes.ts).
@@ -30,15 +37,37 @@ export interface JobRun {
   details?: Record<string, unknown>;
 }
 
+/** The fewest days the trim keeps: a typo (0, 1 …) can never empty the table. The database function refuses less too. */
+export const TRIM_MIN_DAYS = 7;
+/** How many old 'running' rows (crashed runs) the trim lists by name. */
+export const TRIM_STALE_LIST = 20;
+
+export interface TrimOptions { days: number; dryRun?: boolean }
+export interface TrimResult {
+  /** Rows deleted (with dryRun: rows that would be). */
+  deleted: number;
+  /** 'running' rows older than `days` days: never deleted, a crashed run to look at. */
+  staleRunning: number;
+  /** The oldest of them, at most TRIM_STALE_LIST. */
+  stale: { job: string; startedAt: string }[];
+}
+
+const checkDays = (days: number) => {
+  if (!Number.isInteger(days) || days < TRIM_MIN_DAYS) throw new Error(`job_runs_trim: days must be ${TRIM_MIN_DAYS} or more`);
+};
+
 /** Where runs are recorded. */
 export interface JobRunLog {
   start(job: string, at: Date): Promise<string>;
   finish(id: string, run: Omit<JobRun, 'job' | 'startedAt'> & { finishedAt: Date }): Promise<void>;
+  trim(o: TrimOptions): Promise<TrimResult>;
 }
 
 export class MemoryJobRunLog implements JobRunLog {
   readonly runs = new Map<string, JobRun>();
   private n = 0;
+  private readonly now: () => number;
+  constructor(now: () => number = Date.now) { this.now = now; }
   async start(job: string, at: Date): Promise<string> {
     const id = String(++this.n);
     this.runs.set(id, { job, status: 'running', startedAt: at });
@@ -47,6 +76,19 @@ export class MemoryJobRunLog implements JobRunLog {
   async finish(id: string, run: Omit<JobRun, 'job' | 'startedAt'> & { finishedAt: Date }): Promise<void> {
     const r = this.runs.get(id);
     if (r) Object.assign(r, run);
+  }
+  async trim(o: TrimOptions): Promise<TrimResult> {
+    checkDays(o.days);
+    const cut = this.now() - o.days * 86_400_000;
+    const all = [...this.runs.entries()].map(([id, r]) => ({ id: Number(id), key: id, r, t: r.startedAt.getTime() }));
+    // (3) a newer row of the same job: a later start, or the same start and a later id
+    const newest = new Map<string, { t: number; id: number }>();
+    for (const x of all) { const n = newest.get(x.r.job); if (!n || x.t > n.t || (x.t === n.t && x.id > n.id)) newest.set(x.r.job, x); }
+    const gone = all.filter(x => x.t < cut && x.r.status !== 'running' && newest.get(x.r.job)!.id !== x.id);
+    const stale = all.filter(x => x.t < cut && x.r.status === 'running').sort((a, b) => a.t - b.t || a.id - b.id);
+    if (!o.dryRun) for (const x of gone) this.runs.delete(x.key);
+    return { deleted: gone.length, staleRunning: stale.length,
+      stale: stale.slice(0, TRIM_STALE_LIST).map(x => ({ job: x.r.job, startedAt: x.r.startedAt.toISOString() })) };
   }
 }
 
@@ -65,6 +107,15 @@ export class SupabaseJobRunLog implements JobRunLog {
       error: run.error ?? null, details: run.details ?? null,
     }).eq('id', id);
     if (error) throw new Error('job_runs update: ' + error.message);
+  }
+  /** One database function, one statement (migration 0009: sellora.job_runs_trim) — the whole rule at once. */
+  async trim(o: TrimOptions): Promise<TrimResult> {
+    checkDays(o.days);
+    const { data, error } = await this.db.rpc('job_runs_trim', { p_days: o.days, p_dry_run: !!o.dryRun });
+    if (error) throw new Error('job_runs trim: ' + error.message);
+    const d = (data ?? {}) as { deleted?: number | string; stale_running?: number | string; stale?: { job: string; started_at: string }[] };
+    return { deleted: Number(d.deleted) || 0, staleRunning: Number(d.stale_running) || 0,
+      stale: (d.stale ?? []).map(x => ({ job: String(x.job), startedAt: new Date(x.started_at).toISOString() })) };
   }
 }
 

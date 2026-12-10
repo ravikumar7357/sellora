@@ -46,6 +46,7 @@ Anything that needs a real key runs on the droplet, with the droplet's settings:
 | Build the reimbursement caches (`npm run reimb`, batch 14) | `sellora reimb` — all three; or add `paid`, `ledger` or `inbound` for one; `--full` reads 18 months again (the first run does anyway); `--brand SP` (or `CPC`) reads one brand, the other keeps its copy. **Reads only at Amazon; writes only `cache_doc`.** Needs both brands' SP-API keys and the database. It prints each report's header line and row counts, the rows per brand and the bytes: **over 5 MB, tell the team**. A cache is never saved with a brand missing: if one has never been read, the run says why and nothing is saved (the page keeps its uploads). Read the result back with `?cache=reimbPaid` (`reimbLedger`, `reimbInbound`), as the page does. With `TIMERS=1` the server does it every night (06:00, 07:00, 08:00 India time) |
 | Ads timers by hand (`npm run adsjobs`, batch 13) | `sellora adsjobs status` (or `nightly`, `nightly --until-done` …): **only by the rules in "Ads timers" below** — a side run starts only after Apps Script's own pass that day, one at a time, and writes `side_` copies only. Reads only at Amazon |
 | Parity (`tools/parity.ts`) | `sellora parity --examples batch-7a` — from inside the live backend image (the same commit's examples; no Node or checkout on the droplet). `--record` only from a checkout |
+| Trim `job_runs` by hand (`npm run job-runs -- trim`) | `sellora job-runs trim --dry-run` counts; `sellora job-runs trim` deletes; `--days N` for another age (7 or more). The rules are in "Health" below. Needs migration 0009. With `TIMERS=1` the server does it itself every day at 03:00 India time |
 | The one-time data copy (`npm run copy-once`) | `sellora copy-once [--dry-run] [--id-token]` — **switch day only, after the freeze**: the list in "The one-time data copy" below |
 | Parity for POSTs (batches 8, 9) | `sellora parity --post --examples batch-9` (or `batch-8`: `POST ai:plan`, both examples refused before Claude, no paid one). Each example is refused before anything is saved. To get past the sign-in, add `--id-token`: it asks for a signed-in person's token on the keyboard, for that one run only (it stops working within an hour; never saved). `--ai` adds the one example that calls Claude |
 
@@ -239,6 +240,16 @@ connection after the freeze must read them, or offer to send them.
 - Frontend container: `GET /healthz` → `ok`.
 - Jobs (once there are any): `select * from sellora.job_runs order by started_at desc limit 50;`
   `failed` = the job threw. `kept_old` = the source answered with nothing, so the last good copy was kept.
+- **`job_runs` is trimmed** (job `jobRunsTrim`, every day at 03:00 India time, only with `TIMERS=1`): rows older than
+  `JOB_RUNS_KEEP_DAYS` days go (not set = 30; a whole number from 7 to 3650 — anything else is ignored, 30 is used and
+  the log says so). **Never deleted: a row still `running`, and the newest row of each job** (so a job that runs once
+  a year still shows its last run). By hand: `sellora job-runs trim --dry-run` (only counts), then
+  `sellora job-runs trim`; `--days N` for one run (fewer than 7 is refused).
+- **A `running` row older than those days is a run that crashed** (the server stopped in the middle). The trim never
+  deletes it: it counts them and names each one's job and start in the log and in the command's answer (at most 20).
+  Look at it, then close it by hand in the SQL editor if it is truly dead (Vishesh):
+  `update sellora.job_runs set status = 'failed', finished_at = now(), error = 'crashed: closed by hand' where id = <id>;`
+  — the next trim then treats it like any finished row.
 
 ## Something is wrong with a switched route
 

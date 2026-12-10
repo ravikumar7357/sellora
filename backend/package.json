@@ -16,7 +16,8 @@
     "erp-copy": "node --env-file-if-exists=../.env src/cli/erp-copy.ts",
     "reimb": "node --env-file-if-exists=../.env src/cli/reimb.ts",
     "adsjobs": "node --env-file-if-exists=../.env src/cli/adsjobs.ts",
-    "copy-once": "node --env-file-if-exists=../.env src/cli/copy-once.ts"
+    "copy-once": "node --env-file-if-exists=../.env src/cli/copy-once.ts",
+    "job-runs": "node --env-file-if-exists=../.env src/cli/job-runs.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

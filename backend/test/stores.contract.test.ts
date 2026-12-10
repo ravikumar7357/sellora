@@ -174,6 +174,67 @@ for (const p of PROVIDERS) {
     assert.deepEqual([...await rc.caseStamps()].sort(), [['CPC_lost_X', null], ['SP_inbound_FBA1', 9]]);
   });
 
+  test(`[${p.name}] job_runs trim (0009): old finished rows go; new rows, running rows and each job's newest row stay; a dry run deletes nothing`, async () => {
+    const u = p.make(), log = u.stores.jobLog;
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000 - 60_000);
+    // each finished row carries a number in `rows`, to tell them apart
+    const done = async (job: string, days: number, mark: number, status: 'ok' | 'failed' | 'skipped' | 'kept_old' = 'ok') => {
+      const id = await log.start(job, ago(days));
+      await log.finish(id, { status, finishedAt: ago(days), rows: mark });
+    };
+    await done('cacheMirror', 40, 1);
+    await done('cacheMirror', 35, 2, 'failed');
+    await done('cacheMirror', 31, 3, 'skipped');
+    await done('cacheMirror', 29, 4);                  // younger than 30 days
+    await done('cacheMirror', 0, 5);
+    await done('rare', 200, 6);                        // the only row of a job that runs rarely: its newest
+    await done('nightly', 50, 7);
+    const crashedAt = ago(45);
+    await log.start('nightly', crashedAt);             // a crashed run: still 'running'
+    await done('nightly', 33, 8, 'kept_old');          // the newest row of nightly, though old
+    const left = () => u.jobRuns().map(r => (r.status === 'running' ? r.job + ' running' : r.rows)).sort();
+    const all = [1, 2, 3, 4, 5, 6, 7, 8, 'nightly running'];
+
+    const dry = await log.trim({ days: 30, dryRun: true });
+    assert.deepEqual(dry, { deleted: 4, staleRunning: 1, stale: [{ job: 'nightly', startedAt: crashedAt.toISOString() }] });
+    assert.deepEqual(left(), all, 'a dry run deletes nothing');
+
+    const real = await log.trim({ days: 30 });
+    assert.deepEqual([real.deleted, real.staleRunning], [4, 1]);
+    assert.deepEqual(left(), [4, 5, 6, 8, 'nightly running'], '1, 2, 3 and 7 are gone; the running row, the newest rows and the young rows stay');
+    assert.deepEqual([(await log.trim({ days: 30 })).deleted, (await log.trim({ days: 60 })).deleted], [0, 0], 'again: nothing more');
+    assert.equal((await log.trim({ days: 7 })).deleted, 1, 'with 7 days the 29-day-old row goes too');
+    assert.deepEqual(left(), [5, 6, 8, 'nightly running']);
+    for (const days of [6, 0, -1, 7.5]) await assert.rejects(log.trim({ days }), /days must be 7 or more/, String(days));
+    assert.deepEqual(left(), [5, 6, 8, 'nightly running'], 'fewer than 7 days is refused: nothing deleted');
+  });
+
+  test(`[${p.name}] job_runs trim: a job whose lease is HELD and that has a running row still loses its old finished rows; its running row and its newest row stay; the lease is untouched`, async () => {
+    const u = p.make(), log = u.stores.jobLog, leases = u.stores.leases!;
+    const ago = (days: number, ms = 0) => new Date(Date.now() - days * 86_400_000 - 60_000 + ms);
+    const done = async (job: string, at: Date, mark: number, status: 'ok' | 'skipped' = 'ok') => {
+      const id = await log.start(job, at);
+      await log.finish(id, { status, finishedAt: at, rows: mark });
+    };
+    const lease = await leases.tryLock('job:cacheMirror', 600_000);     // as the runner holds it while the job runs
+    assert.ok(lease);
+    await done('cacheMirror', ago(40), 1);
+    await done('cacheMirror', ago(32), 2);
+    const running = await log.start('cacheMirror', ago(0));              // the run going on right now
+    await done('cacheMirror', ago(0, 30_000), 3, 'skipped');             // a tick that found the lease held: the newest row
+    await done('ent', ago(45), 4);
+    await log.start('ent', ago(0));                                      // here the running row IS the newest
+    const r = await log.trim({ days: 30 });
+    assert.deepEqual([r.deleted, r.staleRunning], [3, 0]);
+    assert.deepEqual(u.jobRuns().map(x => [x.job, x.status, x.rows]), [['cacheMirror', 'running', undefined], ['cacheMirror', 'skipped', 3], ['ent', 'running', undefined]]);
+    // the run can still finish its own row, and the lease is still held, then freed by its holder
+    await log.finish(running, { status: 'ok', finishedAt: new Date(), rows: 99 });
+    assert.deepEqual(u.jobRuns()[0], { job: 'cacheMirror', status: 'ok', rows: 99, error: undefined });
+    assert.equal(await leases.tryLock('job:cacheMirror', 1000), null, 'the trim did not free the lease');
+    await leases.release(lease!);
+    assert.ok(await leases.tryLock('job:cacheMirror', 1000), 'and did not change it: its holder can still release it');
+  });
+
   test(`[${p.name}] job_runs: a run is started, then finished with its status, rows and error`, async () => {
     const u = p.make();
     const log = u.stores.jobLog;

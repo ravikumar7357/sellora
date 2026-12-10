@@ -1,4 +1,5 @@
-/* EVERY SCHEDULED JOB OF THE CORE. Module jobs (the nightly, ListingMatch …) are added by their batches.
+/* EVERY SCHEDULED JOB OF THE CORE: the cache mirror, the ERP copy, the job_runs trim (job-runs-trim.ts). Module jobs (the
+ * nightly, ListingMatch …) are added by their batches.
  * A job whose settings are missing is left out, with the names that are missing. */
 import type { Services } from '../services.ts';
 import type { JobDef } from './scheduler.ts';
@@ -6,6 +7,7 @@ import { mirrorCaches, MIRROR_JOB } from './cache-mirror.ts';
 import { copyFromErp, ERP_COPY_JOB } from './erp-copy.ts';
 import { erpDocsFrom, type ErpFetch } from '../erp/fs-docs.ts';
 import { NEEDS } from '../config/env.ts';
+import { jobRunsTrimJob } from './job-runs-trim.ts';
 
 export function cacheMirrorJob(s: Services): JobDef | { skipped: string; missing: string[] } {
   const c = s.config;
@@ -47,9 +49,9 @@ export function erpCopyJob(s: Services, opts: { full?: boolean } = {}): JobDef |
 }
 
 /** The core's jobs that can run, and the ones left out with the names they miss. */
-export function coreJobs(s: Services): { jobs: JobDef[]; left: { job: string; missing: string[] }[] } {
+export function coreJobs(s: Services, logger?: { warn(o: object, msg: string): void }): { jobs: JobDef[]; left: { job: string; missing: string[] }[] } {
   const jobs: JobDef[] = [], left: { job: string; missing: string[] }[] = [];
-  for (const j of [cacheMirrorJob(s), erpCopyJob(s)]) {
+  for (const j of [cacheMirrorJob(s), erpCopyJob(s), jobRunsTrimJob(s, logger)]) {
     if ('skipped' in j) left.push({ job: j.skipped, missing: j.missing }); else jobs.push(j);
   }
   return { jobs, left };

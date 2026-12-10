@@ -43,6 +43,8 @@ export const ENV_SCHEMA = z.object({
   AMAZON_WRITES: flag('0'),     // 1 = calls that CHANGE Amazon (listing patch / put, feeds, Ads changes) are sent
   MAIL_OUT: flag('0'),          // 1 = mails are really sent (0 = written to the log only)
   TIMERS: flag('0'),            // 1 = scheduled jobs run on their own (0 = only by hand: npm run mirror …)
+  /* How many days of sellora.job_runs the daily trim keeps (core/jobs/job-runs-trim.ts). Not set = 30; a whole number, 7 or more. */
+  JOB_RUNS_KEEP_DAYS: opt(),
   /* Apps Script's script time zone (appsscript.json): job schedules and Session.getScriptTimeZone() */
   SCRIPT_TZ: z.string().default('Asia/Kolkata'),
 

@@ -10,6 +10,9 @@
 #   erp-copy [--full]                            npm run erp-copy  (lists the missing names: the ERP's database keys are
 #                                                never used here; ERP reads will go through ERP_SYNC_URL + ERP_SYNC_TOKEN)
 #   mirror                                       npm run mirror    (copies Apps Script's ?cache= answers; no Amazon call)
+#   job-runs trim [--dry-run] [--days N]         npm run job-runs  (deletes job_runs rows older than N days, 7 or more;
+#                                                not given = JOB_RUNS_KEEP_DAYS, else 30. Never a running row, never a
+#                                                job's newest row. --dry-run only counts)
 #   reimb [paid|ledger|inbound] [--full] [--brand SP|CPC]          npm run reimb
 #   adsjobs <job and options>                    npm run adsjobs, e.g. status · nightly --until-done · state:copy MATCH_STATE
 #   parity [--post] [--ai] [--dd] [--id-token] <parity arguments>  tools/parity.ts, e.g. parity --examples batch-7a
@@ -79,7 +82,7 @@ case "$cmd" in
     [[ "$lines" =~ ^[0-9]{1,4}$ ]] && [ "$lines" -le 2000 ] || refuse "lines: a number up to 2000"
     docker logs --tail "$lines" "sellora-$which"
     ;;
-  erp-copy|mirror|reimb|adsjobs)
+  erp-copy|mirror|reimb|adsjobs|job-runs)
     run sellora-backend node "dist/cli/$cmd.js" "$@"
     ;;
   copy-once)

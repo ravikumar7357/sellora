@@ -120,7 +120,7 @@ test('deploy-sellora.sh takes only test-<commit> / live-<commit>; the deploy log
   assert.doesNotMatch(c, /\beval\b/);
   assert.match(c, /WORD='\^\[A-Za-z0-9\._:=,\/@\+-\]\+\$'/);
   assert.match(c, /--record\) \|\| refuse|!= --record \] \|\| refuse/);
-  for (const w of ['health', 'logs', 'erp-copy|mirror|reimb|adsjobs', 'copy-once', 'parity']) assert.match(c, new RegExp('^ {2}' + w.replace(/\|/g, '\\|') + '\\)', 'm'), w);
+  for (const w of ['health', 'logs', 'erp-copy|mirror|reimb|adsjobs|job-runs', 'copy-once', 'parity']) assert.match(c, new RegExp('^ {2}' + w.replace(/\|/g, '\\|') + '\\)', 'm'), w);
   // copy-once: the hand exports mounted READ-ONLY, the folder fixed, the token only through the environment
   assert.ok(c.includes('envs=(-v /opt/sellora/copy-in:/copy-in:ro)'));
   assert.match(c, /--from\) refuse/);

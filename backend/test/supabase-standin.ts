@@ -78,6 +78,20 @@ const RPC: Record<string, (table: (t: string) => Row[], a: Record<string, unknow
     rows.forEach((v, pos) => t.push({ brand: b, pos, ...Object.fromEntries(k.map((c, i) => [c, v[i] ?? null])) }));
     return rows.length;
   },
+  /* The function of migration 0009, as the SQL does it: finished rows older than p_days days that have a NEWER row of the
+   * same job go (p_dry_run: only counted); a running row never; the old running rows are counted and the oldest 20 listed.
+   * It touches job_runs only. */
+  job_runs_trim: (table, a) => {
+    const days = Number(a.p_days), dry = a.p_dry_run === true;
+    if (a.p_days == null || !Number.isInteger(days) || days < 7) throw new Error('job_runs_trim: days must be 7 or more');
+    const t = table('job_runs'), cut = Date.now() - days * 86_400_000;
+    const at = (r: Row) => Date.parse(String(r.started_at));
+    const newer = (r: Row) => t.some(x => x.job === r.job && (at(x) > at(r) || (at(x) === at(r) && Number(x.id) > Number(r.id))));
+    const gone = t.filter(r => at(r) < cut && r.status !== 'running' && newer(r));
+    const stale = t.filter(r => at(r) < cut && r.status === 'running').sort((x, y) => at(x) - at(y) || Number(x.id) - Number(y.id));
+    if (!dry) for (const r of gone) t.splice(t.indexOf(r), 1);
+    return { deleted: gone.length, stale_running: stale.length, stale: stale.slice(0, 20).map(r => ({ job: r.job, started_at: r.started_at })) };
+  },
 };
 
 export function supabaseStandIn() {
