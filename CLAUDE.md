@@ -13,12 +13,12 @@ Read first: `README.md`, `docs/port-map.md` (every route, timer, data store and 
 | Vansh | Vishesh |
 |---|---|
 | `core/` (he owns it), the timers, `infra/`, `.github/workflows/` | Batches **4 → 6 → 8 → 14 → 13 → 11 → 12** (inventory, ads, reimbursement, sales timers, listing timers), in that order; 11 and 12 moved from Vansh (agreed 9 Dec) |
-| Batch **0** (server + deploy to DigitalOcean: droplet, Caddy, `infra/server/`, automatic test deploys) | Runs **every** migration (both people's) in the Supabase SQL editor |
+| Batch **0** (server + deploy: the shared Ridhi droplet, `/opt/sellora`, behind the shared nginx front door, no Caddy; `infra/server/`, automatic test deploys) | Runs **every** migration (both people's) in the Supabase SQL editor |
 | Then batches **5 → 9 → 10**, in that order (11 and 12 moved to Vishesh, 9 Dec) | Keeps the tables, the project's settings and the backups |
 | Then the one-time data copy, the page connection + Supabase sign-in (after the freeze), go-live | If his batch needs a change in `core/`, he describes it in his plan and **Vansh decides** |
 
 Each person's Claude writes the migrations for its own batch (rule 9). Done: the foundation (Step B), 7a, 7b, 7c, 2, 3,
-4, 5, 6, 8, 9, 10, 13, 14, live updates, providers.
+4, 5, 6, 8, 9, 10, 11, 13, 14, live updates, providers, catch-up 1, the one-time data copy tool, the job_runs trim.
 
 Before starting a batch, check `git log` and `docs/ownership.md`: never redo a route already marked SHADOW.
 
@@ -44,7 +44,7 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
 8. **Parity, ready for the end:** add each route to `tools/parity.ts` with 2 example requests (values from `PARITY_*`
    names in the droplet's environment; parity itself runs on the droplet). Mark ported routes **SHADOW** in `docs/ownership.md` and `docs/port-map.md`.
 9. **Migrations:** each person's Claude writes the migrations for its own batch; Vishesh runs them all in the Supabase
-   SQL editor. Numbers: **Vansh's batches use 0007, 0008, …; Vishesh's batches use 0020, 0021, …**. `git pull` first
+   SQL editor. Numbers: **Vansh's next is 0010 (0007–0009 are used), then 0011, …; Vishesh's batches use 0020, 0021, …**. `git pull` first
    and take the next free number in your own range. Service_role only, RLS on, safe to run twice. Never run SQL on
    Supabase yourself: name the file in the report for Vishesh to run.
 10. **No new npm packages** unless truly needed (the office network may block npm): list them instead.
@@ -57,7 +57,7 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
 14. **After every `git pull --rebase`, run ALL checks again before pushing.** Fix any count or list the other person's
     batch changed (e.g. the router test's number of ported routes, the parity groups in `tools/parity.ts`), keeping
     both people's entries. Push only when everything passes on the rebased code.
-15. **Migration numbers are split** (rule 9): Vansh 0007, 0008, …; Vishesh 0020, 0021, …. Never take a number from the
+15. **Migration numbers are split** (rule 9): Vansh's next is 0010 (0007–0009 are used), then 0011, …; Vishesh 0020, 0021, …. Never take a number from the
     other person's range.
 16. **Each person keeps their own test helper files** (stand-ins such as `backend/test/*-standin.ts`). Make a new file
     for your batch rather than changing one the other person uses. If you must change a shared stand-in, say so in
