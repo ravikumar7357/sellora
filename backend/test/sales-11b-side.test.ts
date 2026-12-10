@@ -14,6 +14,7 @@ import { LIVE_COPY_KEYS } from '../src/modules/sales/timers/ads.ts';
 import { LIVE_TIMER, LIVE_WRITES, liveAppsGap } from '../src/modules/sales/timers/job.ts';
 import { liveMonthsTick_ } from '../src/modules/sales/timers/months.ts';
 import { liveCtx } from '../src/modules/sales/timers/deps.ts';
+import { stopWait_ } from '../src/modules/ads/timers/deps.ts';
 import { cacheDay, SIDE_BATCHES, SIDE_IGNORE, SIDE_IGNORE_OF, sideCompare, sideDay } from '../../tools/parity.ts';
 import { same } from './ads-standin.ts';
 import { Clock, MIN, runsOf, T0, type J } from './ads-13-standin.ts';
@@ -154,7 +155,7 @@ test('liveAppsGap: 4 and 8 minutes count (after the 2-minute watch too); Apps Sc
   amazon.appsCaches.recent = { at: iso(t.clock.now() - MIN) };            // not the gap, but --force
   r = await withParts(standIns([]), () => run(['live', '--force']));
   same([r.code, r.out.slice(1)], [0, ['  --force: NOT checked that Apps Script\'s pass is done, nor that no other side run is going',
-    'tick 1: ok · snapshot of 2026-12-07, made 2026-12-08T00:08:00.000Z · months done for — · wrote side_liveSnapshot']]);   // 3 watches of 2 minutes before
+    'tick 1: ok · snapshot of 2026-12-07, made 2026-12-08T00:08:00.000Z · months done for — · wrote side_liveSnapshot']]);   // 4 watches of 2 minutes before (8 minutes)
 });
 
 test('--until-done --reset: waits for the first gap, then a run in each gap after a NEW Apps Script run (never two in one), until today\'s months pass is done; the slot is held and given back', async () => {
@@ -306,6 +307,23 @@ test('12-0 by hand: still changing → refused with why; Ctrl-C during the 2-min
     assert.ok(await s.t.leases.tryLock(SIDE_RUN_LEASE, MIN), 'the slot is free');
   }
 
+  // Ctrl-C just after the watch (on its second read of amzWip): the gap still opens and the gate takes the slot, but no
+  // tick runs; --until-done stops at its own check of the gap
+  const AFTER: [string[], string[]][] = [[['live'], [SIDE_LINE, '  ' + IN_GAP('2026-12-07T23:56:00.000Z', '6.0'), STOPPED]],
+    [['live', '--until-done'], [SIDE_LINE, STOPPED]]];
+  for (const [args, out] of AFTER) {
+    s = setup();
+    await s.copied();
+    appsRuns(s.amazon, s.t.clock.now, T0 - 4 * MIN);
+    const stop = new AbortController(), clock = s.t.clock, from = clock.now();
+    Object.defineProperty(s.amazon.appsCaches, 'amzWip', { enumerable: true, configurable: true,
+      get: () => { if (clock.now() > from) stop.abort(); return { part: 1 }; } });
+    r = await withParts(standIns([]), () => s.run(args, stop.signal));
+    same([r.code, r.out], [2, out]);
+    same([runsOf(s.t.jobLog), clock.now() - from], [[], 2 * MIN]);
+    assert.ok(await s.t.leases.tryLock(SIDE_RUN_LEASE, MIN), 'the slot is given back');
+  }
+
   // --until-done: the first run's gap is refused (still writing at 6 minutes); 7 → 9 minutes closes it; the next run (00:11)
   // is done writing 3 minutes after: its gap opens at 00:17
   s = setup();
@@ -325,6 +343,21 @@ test('12-0 by hand: still changing → refused with why; Ctrl-C during the 2-min
   assert.ok(await s.t.leases.tryLock(SIDE_RUN_LEASE, MIN), 'the slot is given back');
   assert.ok(s.appsAsked().every(p => WATCH.includes(p)));
   assert.equal(s.outside(), 0);
+});
+
+test('12-0 stopWait_: Ctrl-C during the 2-minute wait ends it at once; no Ctrl-C → the whole wait; no signal → a plain wait', { timeout: 5000 }, async () => {
+  const ac = new AbortController();
+  let asked = 0;
+  // a wait that never ends by itself: only Ctrl-C (here 5 ms after it starts) can end it — without that, this test fails (5 s limit)
+  const never = (ms: number) => { asked = ms; setTimeout(() => ac.abort(), 5); return new Promise<void>(() => undefined); };
+  same([await stopWait_({ sleep: never, stop: ac.signal }, 2 * MIN), asked], [true, 2 * MIN]);
+  let n = 0;
+  const sleep = async () => { n++; };
+  same(await stopWait_({ sleep, stop: AbortSignal.abort() }, MIN), true);           // already stopped: no wait at all
+  same(n, 0);
+  same(await stopWait_({ sleep, stop: new AbortController().signal }, MIN), false); // the wait ran to its end
+  same(await stopWait_({ sleep }, MIN), false);                                     // the timer itself: no Ctrl-C
+  same(n, 2);
 });
 
 test('passDone (--until-done): today\'s months pass (Pacific) is done and none is under way; the summary says where the pass is', () => {
