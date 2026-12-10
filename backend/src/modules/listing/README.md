@@ -252,6 +252,53 @@ the go-live rule".
 and its public address), not Drive's — the page uses only `url`. A `b64` that is not base64 is decoded as far as it goes
 (Apps Script answered "Could not decode string."); the page always sends real base64.
 
+## NEW: Create Listing · DataDive (10 Dec 2026) — not a port
+
+A new listing written from a **DataDive niche**: the keywords up to 30 competitors rank for decide what goes in the title,
+item highlights, bullets, description and search terms; Claude writes it in our house style; Sellora scores and checks it
+and hands back the flat-file columns. Nothing in Apps Script does this, so there is **no parity** and the routes are called
+with `?route=…`. Files: `create-dd.ts` (the routes), `create-dd-score.ts` (the keyword maths). Tests:
+`backend/test/listing-dd.test.ts` (a stand-in DataDive and a stand-in Claude: no real call, no money).
+
+| Route | What it does | Costs |
+|---|---|---|
+| `GET ?route=lcreate:ddNiches&search=&asin=&page=` | our DataDive niches, 50 a page | nothing |
+| `POST ?route=lcreate:ddPlan` `{ niche, brand, ours, avoid, max, hlMax, kwMax }` | which keyword goes where (title, highlights, bullets, description, backend), what was left out and why | nothing |
+| `POST ?route=lcreate:ddWrite` `{ …the same…, heads, order, facts, words, style }` | Claude writes 3 titles, 2 options a bullet, 3 highlights, 2 descriptions, the search terms; the best option per field is kept; score, leaderboard, checks, flat file | one Claude call |
+| `POST ?route=lcreate:ddScore` `{ niche, brand, title, highlights, bullets, description, kw }` | the person's edited text scored and checked again | nothing |
+
+`ours` is `new_listing`'s own (`brand, productType, product, colour, size, shape, material, design, pack, print, textile,
+features`). The POSTs need the write key, as every POST; they change nothing (not Amazon, not DataDive).
+
+- **DataDive:** the key is the setting **`DD_API_KEY`** (already there for the Keywords page's `?dd=`), on the droplet only.
+  Only READS: `/v1/niches`, and per niche `/keywords`, `/roots`, `/competitors`, `/ranking-juices`. Nothing starts a dive, so
+  no Dive ASIN credits are spent; the niche must already exist in DataDive (Niche Dive, 30 competitors). A niche is kept 6
+  hours in the script cache. Only Master Keyword List keywords are used (outliers and residue are counted, not used).
+- **Amazon:** one READ (Catalog Items, as `lfix:comp`) for the bullets and description of the 8 best-selling competitors;
+  when it fails they are scored on their titles and the answer says so (`compText`). Nothing is sent to Amazon.
+- **Claude:** the same key, model (`AI_MODEL`), AI log (`sellora.ai_calls`, route `lcreate ddWrite`) and monthly limit as
+  ✨ `ai:ask`. The prompt is `AI_SYSTEM` unchanged + `DD_PROMPT` (the keyword plan's rules). The same question within 6 hours
+  is answered from the cache, free. An approved house style guide is used when the page names it (`style=<PT>@<date>`).
+- **The plan** (`ddPlan_`): highest search volume × relevancy first → title (what fits after our own fixed words, at most 4
+  phrases) → highlights (never a title word, our rule) → 15 bullet phrases → 10 description phrases → the rest's words to
+  the backend (≤ `kwMax` bytes). Left out, with the reason: another brand's name, a colour or material that is not ours, a
+  number that is not our size or pack, a word in `avoid`. Held back as `check`: a claim we did not type (memory foam,
+  waterproof, outdoor, with ties …). Spanish keywords go to the backend only.
+- **The score** (`ddScore_`) is OUR copy of DataDive's Ranking Juice: search volume × match credit (exact 1, plural 0.7,
+  phrase 0.5, broad 0.3) × field weight (title 3, bullets 2, description 1 — DataDive's Help Center; **item highlights 2.5
+  is our guess**), each keyword once, in its most important field. The numbers are on our scale: the leaderboard scores the
+  competitors with the same function. DataDive's own numbers are shown beside it (`ddJuice`) and are not comparable.
+- **The checks** (`ddChecks_`): title length, special symbols, a word 3 times, number words, restricted and sale words,
+  another brand's name, emoji, the highlight / bullet / description / search-term limits.
+- **The flat file** (`flat`): `feed_product_type, brand_name, item_name, title_differentiation, bullet_point1…,
+  product_description, generic_keywords` as columns + one row, as tab-delimited text, and as attributes. Amazon's full
+  template, the colours × sizes rows and the SKUs stay the page's flat-file card (`frontend/src/app/listing/flat-file.js`).
+
+**Not done here:** the PAGE. `frontend/src` is never edited in this repo (rule 2): the Create Listing screen needs a
+"From a DataDive niche" start in ridhi-apps (Pricing-App `create-new.js` / `create-wizard.js`), then a sync. **Not yet run
+against the real DataDive:** the answer shapes come from DataDive's API docs and the Keywords page's own reads; check one
+niche on the droplet (`/health`, then the three routes) before the page uses it.
+
 ## Routes to port (39)
 
 | Route | Method | Apps Script function | .gs file | Called from (Pricing-App/src/app) | Status | Notes |
