@@ -7,7 +7,9 @@
  * missing is LEFT OUT with the names (both brands' SP-API and Ads logins, and the database).
  *   13a: nightly. 13b: v2. 13c: match. 13d: ent, dec.
  *   11b: live — Apps Script's liveSnapshotJob (SalesLive.gs), the sales module's timer: modules/sales/timers/job.ts. It runs
- *        through the same runner, live-or-side rule and by-hand command (sellora adsjobs live). */
+ *        through the same runner, live-or-side rule and by-hand command (sellora adsjobs live).
+ *   12a: lm — ListingMatch.gs's lmTick (the Listing cache), the listing module's timer: modules/listing/timers/lm.ts
+ *        (sellora adsjobs lm). It needs no Ads login (its own `needs`) and keeps its own rate (`rate`: LM_TIMER_MIN). */
 import type { Services } from '../../../core/services.ts';
 import { NEEDS } from '../../../core/config/env.ts';
 import type { JobDef, Schedule } from '../../../core/jobs/scheduler.ts';
@@ -24,6 +26,7 @@ import { MATCH_JOB, MATCH_KEY, MATCH_START_HOUR, matchReset, matchSummary, match
 import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightlyTick, nightlyWaiting } from './nightly.ts';
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
 import { LIVE_TIMER } from '../../sales/timers/job.ts';
+import { LM_TIMER } from '../../listing/timers/lm.ts';
 
 /** A quiet-gap check (sideGap): SideCheck, plus which Apps Script run the gap follows. */
 export interface GapCheck extends SideCheck { mark: string }
@@ -63,6 +66,15 @@ export interface AdsTimer {
   passDone: (st: J, today: string) => boolean;
   /** The editor's "run now": the next tick starts a fresh pass whatever the hour. Not given = every run is a whole pass. */
   reset?: (d: TimerDeps) => Promise<J>;
+  /** The setting names it needs that are not set. Not given = the ads timers' own list (adsTimerMissing). */
+  needs?: (s: Services) => string[];
+  /** A SCHEDULED run's own rate (lm: LM_TIMER_MIN — every 10 minutes, every 5 while a full pass runs): null = run now, else
+   *  why not (the run does nothing and says so). A run by hand always goes. */
+  rate?: (d: TimerDeps) => Promise<string | null>;
+  /** More by-hand flags (lm: --aplus-now = lmAplusNow): each runs under the timer's lease, as --reset, and gives a line. */
+  actions?: Readonly<Record<string, (d: TimerDeps) => Promise<string>>>;
+  /** --until-done: the wait between two ticks (lm: 5 minutes while a full pass runs). Not given = 10 minutes. */
+  tickGapMs?: (st: J) => number;
   /** One line about the state, for the screen. */
   summary: (st: J) => string;
 }
@@ -251,7 +263,7 @@ export const DEC_TIMER: AdsTimer = {
   summary: decSummary,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, ENT_TIMER, DEC_TIMER, LIVE_TIMER];
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, ENT_TIMER, DEC_TIMER, LIVE_TIMER, LM_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
  *  job needs the same (the Sales API, the Ads reports). */
@@ -264,12 +276,23 @@ export function adsTimerMissing(s: Services): string[] {
   return missing;
 }
 
+/** The setting names one timer misses: its own `needs`, else the ads timers' list. */
+export const timerMissing = (t: AdsTimer, s: Services): string[] => (t.needs ? t.needs(s) : adsTimerMissing(s));
+
 /** The ads module's jobs (modules/index.ts moduleJobs): each timer ready, or left out with the names it misses. A timer the
- *  scheduler starts always writes the REAL names (it only starts live ones: core/jobs/scheduler.ts). */
-export function adsJobs(s: Services, log?: TimerLog): (JobDef | { skipped: string; missing: string[] })[] {
-  const missing = adsTimerMissing(s), skip = mirrorSkipOf(s.config);
-  return ADS_TIMERS.map(t => (missing.length ? { skipped: t.name, missing } : {
-    name: t.name, replaces: t.replaces, schedule: t.schedule, leaseMs: t.leaseMs, writes: t.writes, waiting: t.waiting(skip),
-    run: () => t.tick(timerDeps(s, naming(false), log ? { log } : {})),
-  }));
+ *  scheduler starts always writes the REAL names (it only starts live ones: core/jobs/scheduler.ts). A timer with its own
+ *  `rate` does nothing on a run that is not its time (lm: every 10 minutes, every 5 while a full pass runs). */
+export function adsJobs(s: Services, log?: TimerLog, now?: () => number): (JobDef | { skipped: string; missing: string[] })[] {
+  const skip = mirrorSkipOf(s.config);
+  return ADS_TIMERS.map(t => {
+    const missing = timerMissing(t, s);
+    return missing.length ? { skipped: t.name, missing } : {
+      name: t.name, replaces: t.replaces, schedule: t.schedule, leaseMs: t.leaseMs, writes: t.writes, waiting: t.waiting(skip),
+      run: async () => {
+        const d = timerDeps(s, naming(false), { ...(log ? { log } : {}), ...(now ? { now } : {}) });   // `now`: a test's clock
+        const not = t.rate ? await t.rate(d) : null;
+        return not ? { details: { note: not } } : t.tick(d);
+      },
+    };
+  });
 }

@@ -18,6 +18,10 @@
  *   npm run adsjobs -- live [--until-done] [--reset]   liveSnapshotJob (batch 11b: modules/sales/timers): ONE run now;
  *                                                   --until-done: a run in each of Apps Script's quiet gaps until today's
  *                                                   months pass is done; --reset: a fresh months pass (Sellora only)
+ *   npm run adsjobs -- lm [--until-done] [--reset] [--aplus-now]   lmTick (batch 12a: modules/listing/timers): ONE tick
+ *                                                   now; --reset = lmRunNow (a full pass on the next tick), --aplus-now =
+ *                                                   lmAplusNow; --until-done: a tick every 5 minutes during a full pass
+ *                                                   (else 10) until no pass is under way or asked for
  *   npm run adsjobs -- state:copy MATCH_STATE       SWITCH DAY: the stored value pasted in (JSON, ended by Ctrl-D) is saved
  *                                                   under its REAL name; NIGHTLY_STATE can come from Apps Script itself:
  *                                                   state:copy NIGHTLY_STATE --from-apps-script. Also a timer's other
@@ -37,7 +41,7 @@ import { liveCheck, mirrorSkipOf, naming } from '../../../core/jobs/live.ts';
 import { askAppsScript, openSideRun, type AppsScriptAsk, type SideSlot } from '../../../core/jobs/side-run.ts';
 import { msgOf, type J } from '../plumbing.ts';
 import { stateGet, timerDeps, todayLocal, type TimerDeps, type TimerLog } from './deps.ts';
-import { ADS_TIMERS, adsTimerMissing, type AdsTimer, type GapCheck } from './jobs.ts';
+import { ADS_TIMERS, adsTimerMissing, timerMissing, type AdsTimer, type GapCheck } from './jobs.ts';
 import { nightlyRecollectSessions, nightlyRedoAds } from './nightly.ts';
 
 export interface HandIo {
@@ -85,7 +89,7 @@ export async function adsByHand(s: Services, args: string[], io: HandIo, o: Hand
 }
 
 async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o: HandOpts): Promise<number> {
-  const missing = adsTimerMissing(s);
+  const missing = timerMissing(t, s);
   if (missing.length) { io.out(t.name + ' cannot run: not set: ' + missing.join(', ') + ' (they live in the droplet\'s environment).'); return 2; }
   const force = args.includes('--force'), untilDone = args.includes('--until-done');
   const skip = mirrorSkipOf(s.config);
@@ -151,6 +155,12 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
       if (!r.ok) { io.out('A tick held the lease for the whole wait (8 minutes), so the reset was NOT done. Try again.'); return 1; }
       io.out(r.value?.reset ? 'Reset — the next tick starts a fresh pass.' : 'The reset did NOT stick: ' + JSON.stringify(r.value).slice(0, 200));
     }
+    for (const [flag, act] of Object.entries(t.actions ?? {})) {
+      if (!args.includes(flag)) continue;
+      const r = await withTickLease(d, 'job:' + nm.job(t.name), () => act(d));
+      if (!r.ok) { io.out('A tick held the lease for the whole wait (8 minutes), so ' + flag + ' was NOT done. Try again.'); return 1; }
+      io.out(r.value);
+    }
     if (t.name === 'nightly' && args.includes('--redo-ads')) io.out(await nightlyRedoAds(d));
     const ri = args.indexOf('--recollect-sessions');
     if (t.name === 'nightly' && ri >= 0) io.out(await nightlyRecollectSessions(d, args[ri + 1]));
@@ -173,7 +183,7 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
         io.out('  ' + w.gap.why);
         continue;
       }
-      if (await waitOrStop(s, io.signal, o.tickGapMs ?? TICK_GAP_MS)) {
+      if (await waitOrStop(s, io.signal, o.tickGapMs ?? (t.tickGapMs ? t.tickGapMs(st) : TICK_GAP_MS))) {
         io.out(STOPPED);
         break;
       }
@@ -279,6 +289,6 @@ async function stateCopy(s: Services, key: string, args: string[], io: HandIo, o
   const name = d.nm.state(key);
   await s.props.setProperty(name, JSON.stringify(v));
   io.out('Saved ' + name + ' (' + JSON.stringify(v).length + ' characters): '
-    + (t.stateKey === key ? t.summary(await stateGet(d, key)) : t.copySummary ? t.copySummary(key, v) : 'ok'));
+    + (t.stateKey === key ? t.summary(await stateOf(t, d)) : t.copySummary ? t.copySummary(key, v) : 'ok'));
   return 0;
 }

@@ -45,10 +45,10 @@ test('the timer: every 15 minutes, lease job:live 7 minutes, its writes; one of 
   same([LIVE_TIMER.name, LIVE_TIMER.schedule, LIVE_TIMER.leaseMs, LIVE_TIMER.writes], ['live', { everyMinutes: 15 }, 7 * MIN,
     ['adsDay', 'shopCPC', 'recent', 'monthAsin', 'monthWip', 'amzPage', 'amzWip']]);
   same(LIVE_WRITES, LIVE_TIMER.writes);
-  same(ADS_TIMERS.map(x => x.name), ['nightly', 'v2', 'match', 'ent', 'dec', 'live']);
+  same(ADS_TIMERS.map(x => x.name), ['nightly', 'v2', 'match', 'ent', 'dec', 'live', 'lm']);
   same(LIVE_ORDER, ['ads', 'adsBack', 'yoy', 'range', 'shopCpc', 'recent', 'hist', 'months', 'amz', 'monthsCopy']);
   const { t } = setup({ env: { CPC_ADS_REFRESH_TOKEN: '' } });
-  same(adsJobs(t.services).at(-1), { skipped: 'live', missing: ['CPC_ADS_REFRESH_TOKEN'] });
+  same(adsJobs(t.services).find(j => 'skipped' in j && j.skipped === 'live'), { skipped: 'live', missing: ['CPC_ADS_REFRESH_TOKEN'] });
   same(moduleJobs(t.services).left.filter(l => l.job === 'live'), [{ job: 'live', missing: ['CPC_ADS_REFRESH_TOKEN'] }]);
 });
 
@@ -163,7 +163,8 @@ test('LIVE (the hold lifted, every name in MIRROR_SKIP): the snapshot goes into 
   same([again.status, again.details], ['skipped', { why: 'its lease is held (running elsewhere)' }]);
   await t.leases.release(held!);
   const status = await withParts(standIns([]), () => run(['status']), true);
-  same(status.out.slice(-3), ['live: LIVE', '  real live_snapshot: snapshot of 2026-12-07, made 2026-12-08T00:00:00.000Z · months done for —',
+  const at = status.out.indexOf('live: LIVE');
+  same(status.out.slice(at, at + 3), ['live: LIVE', '  real live_snapshot: snapshot of 2026-12-07, made 2026-12-08T00:00:00.000Z · months done for —',
     '  side side_liveSnapshot: snapshot never made · months done for —']);
 });
 
