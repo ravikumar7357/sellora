@@ -15,6 +15,7 @@
  *   npm run adsjobs -- ent                          (entRunNow) one read of the Sponsored Products set-up (13d): adEntities
  *   npm run adsjobs -- dec [--until-done] [--reset] search terms / targets / placements, settled and recent (13d; --reset =
  *                                                   decRunNow)
+ *   npm run adsjobs -- live                         ONE run of liveSnapshotJob (batch 11b: modules/sales/timers)
  *   npm run adsjobs -- state:copy MATCH_STATE       SWITCH DAY: the stored value pasted in (JSON, ended by Ctrl-D) is saved
  *                                                   under its REAL name; NIGHTLY_STATE can come from Apps Script itself:
  *                                                   state:copy NIGHTLY_STATE --from-apps-script
@@ -57,7 +58,7 @@ const appsScriptAsk = (s: Services): AppsScriptAsk | null =>
 /** What the timer's summary and passDone look at: its stored value, or (ent) what readState gives. */
 const stateOf = (t: AdsTimer, d: TimerDeps): Promise<J> => (t.readState ? t.readState(d) : stateGet(d, t.stateKey!));
 /** Where that comes from, for the screen: the stored value's name, or the cache it reads. */
-const stateLabel = (t: AdsTimer, d: TimerDeps) => (t.stateKey ? d.nm.state(t.stateKey) : d.nm.cache(t.writes[0]!));
+const stateLabel = (t: AdsTimer, d: TimerDeps) => (t.stateLabel ? t.stateLabel(d.nm) : t.stateKey ? d.nm.state(t.stateKey) : d.nm.cache(t.writes[0]!));
 
 const word = (args: string[]) => args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--recollect-sessions');
 
@@ -81,7 +82,7 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
   const d = timerDeps(s, nm, { ...(o.log ? { log: o.log } : {}), ...(o.now ? { now: o.now } : {}) });
   if (lc.live) io.out(t.name + ': LIVE — every cache it writes is in MIRROR_SKIP; this writes the REAL caches.');
   else {
-    io.out(t.name + ': SIDE RUN — writes side_ copies only (' + nm.job(t.name) + ', ' + (t.stateKey ? nm.state(t.stateKey) : nm.cache(t.writes[0]!)) + '), never a real name. Not live: '
+    io.out(t.name + ': SIDE RUN — writes side_ copies only (' + nm.job(t.name) + ', ' + stateLabel(t, d) + '), never a real name. Not live: '
       + [...(lc.missing.length ? ['not in MIRROR_SKIP: ' + lc.missing.join(', ')] : []), ...lc.waiting].join('; ') + '.');
   }
 

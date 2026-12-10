@@ -5,12 +5,14 @@
  * Apps Script's SAME pass is done today (a side run by hand starts only then: core/jobs/side-run.ts), and its tick.
  * The scheduler runs a timer only when it is live and TIMERS = 1, always with the REAL names. A timer whose settings are
  * missing is LEFT OUT with the names (both brands' SP-API and Ads logins, and the database).
- *   13a: nightly. 13b: v2. 13c: match. 13d: ent, dec. */
+ *   13a: nightly. 13b: v2. 13c: match. 13d: ent, dec.
+ *   11b: live — Apps Script's liveSnapshotJob (SalesLive.gs), the sales module's timer: modules/sales/timers/job.ts. It runs
+ *        through the same runner, live-or-side rule and by-hand command (sellora adsjobs live). */
 import type { Services } from '../../../core/services.ts';
 import { NEEDS } from '../../../core/config/env.ts';
 import type { JobDef, Schedule } from '../../../core/jobs/scheduler.ts';
 import type { JobResult } from '../../../core/jobs/runner.ts';
-import { naming } from '../../../core/jobs/live.ts';
+import { naming, type Naming } from '../../../core/jobs/live.ts';
 import { liveCheck, mirrorSkipOf } from '../../../core/jobs/live.ts';
 import { askAppsScript, type AppsScriptAsk, type SideCheck } from '../../../core/jobs/side-run.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
@@ -21,6 +23,7 @@ import { ENT_HOURS, ENT_JOB, entSummary, entTick } from './ent.ts';
 import { MATCH_JOB, MATCH_KEY, MATCH_START_HOUR, matchReset, matchSummary, matchTick, matchWouldFill } from './match.ts';
 import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightlyTick, nightlyWaiting } from './nightly.ts';
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
+import { LIVE_TIMER } from '../../sales/timers/job.ts';
 
 export interface AdsTimer {
   name: string;
@@ -31,6 +34,8 @@ export interface AdsTimer {
   stateKey: string | null;
   /** What summary / passDone look at. Not given = its stored value. */
   readState?: (d: TimerDeps) => Promise<J>;
+  /** Where readState reads, for the screen. Not given = its stored value's name, else its first cache. */
+  stateLabel?: (nm: Naming) => string;
   writes: readonly string[];
   /** What else holds it back, given MIRROR_SKIP (a timer that needs another timer live first says so). */
   waiting: (skip: readonly string[]) => string[];
@@ -231,9 +236,10 @@ export const DEC_TIMER: AdsTimer = {
   summary: decSummary,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, ENT_TIMER, DEC_TIMER];
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, ENT_TIMER, DEC_TIMER, LIVE_TIMER];
 
-/** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. */
+/** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
+ *  job needs the same (the Sales API, the Ads reports). */
 export function adsTimerMissing(s: Services): string[] {
   const c = s.config;
   const need = [...NEEDS['Amazon SP-API, Ridhi (SP)']!(c), ...NEEDS['Amazon SP-API, CPC']!(c), ...NEEDS['Amazon Ads, Ridhi (SP)']!(c),

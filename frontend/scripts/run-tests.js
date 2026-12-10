@@ -33,6 +33,10 @@ const KNOWN_FAILING = {
   'core-hash-test.js': ['an account granted nothing: no Dashboard either'],
   // fails on Pricing-App too (checked 4 Dec 2026 on devA 3bde6360): the bell shows Fix status sections next to My tasks
   'tasks-test.js': ['…but the bell shows, with the count of their task items', '…the panel: "My tasks" only (no Fix status sections)', 'mark as seen → one fewer'],
+  // fails on Pricing-App too from 10 Dec 2026 on (checked on ridhi-apps f95debc8): the test's fixed 7-day window, 26 Nov–2 Dec,
+  // is "settled" once it ends 8 or more days before today (page-kit.js), so it no longer says "calendar". The test needs a
+  // window that moves with today: a fix for ridhi-apps.
+  'xl-st-ng-plc-test.js': ['the window chips show their real days'],
 };
 
 const only = process.argv[2] || '';

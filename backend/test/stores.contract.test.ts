@@ -240,6 +240,28 @@ for (const p of PROVIDERS) {
     await assert.rejects(sc.append('v2', 'x', undefined), /nothing to append/);
   });
 
+  test(`[${p.name}] live_snapshot (batch 11b): two rows apart; the text back exactly (key order too); replaced; as_of; another row or nothing refused`, async () => {
+    const ls = p.make().stores.liveSnapshot!;
+    assert.equal(await ls.read('snapshot'), null);
+    assert.equal(await ls.read('months'), null);
+    await ls.write('snapshot', { asOf: '2026-12-10T10:00:00.000Z', day: '2026-12-10', brands: { SP: { yoy: { z: 1, a: [2, null] } }, CPC: {} }, monthsGid: '' },
+      new Date('2026-12-10T10:00:05Z'));
+    const r = await ls.read('snapshot');
+    assert.equal(JSON.stringify(r!.data), '{"asOf":"2026-12-10T10:00:00.000Z","day":"2026-12-10","brands":{"SP":{"yoy":{"z":1,"a":[2,null]}},"CPC":{}},"monthsGid":""}');
+    assert.equal(r!.asOf!.slice(0, 19), '2026-12-10T10:00:05');
+    assert.equal(await ls.read('months'), null, 'the two rows are apart');
+    await ls.write('months', { ok: true, d: null }, new Date('2026-12-10T10:01:00Z'));
+    await ls.write('snapshot', { day: '2026-12-11' }, new Date('2026-12-11T00:00:00Z'));
+    assert.deepEqual((await ls.read('snapshot'))!.data, { day: '2026-12-11' });
+    assert.equal((await ls.read('snapshot'))!.asOf!.slice(0, 19), '2026-12-11T00:00:00');
+    assert.deepEqual((await ls.read('months'))!.data, { ok: true, d: null });
+    await assert.rejects(ls.write('other' as never, {}, new Date()), /snapshot or months/);
+    await assert.rejects(ls.read('other' as never), /snapshot or months/);
+    await assert.rejects(ls.write('months', undefined, new Date()), /nothing to write/);
+    await assert.rejects(ls.write('months', null, new Date()), /nothing to write/);
+    assert.deepEqual((await ls.read('months'))!.data, { ok: true, d: null }, 'a refused write changes nothing');
+  });
+
   test(`[${p.name}] perms: a row means "may save", any case; no row → no rights`, async () => {
     const u = p.make();
     assert.equal(await u.stores.perms!.hasRights('pat@example.com'), false);
@@ -252,7 +274,7 @@ for (const p of PROVIDERS) {
 
 test('supabase provider without its settings: the stores that need the database are null (as before providers), the job log and signals stay in memory', () => {
   const s = supabaseStores(null, { STORAGE_BUCKET: 'listing-images' });
-  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders', 'aiSaved', 'scratch']);
+  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders', 'aiSaved', 'scratch', 'liveSnapshot']);
   assert.ok(s.jobLog instanceof MemoryJobRunLog);
 });
 

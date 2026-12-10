@@ -14,6 +14,7 @@ import type { CacheDocStore } from './gas/cache-doc.ts';
 import type { PropertyStore } from './gas/properties.ts';
 import type { LeaseStore } from './gas/lock.ts';
 import type { ScratchStore } from './gas/scratch.ts';
+import type { LiveSnapshotStore } from './db/live-snapshot.ts';
 import { ScriptCache } from './gas/script-cache.ts';
 import { createSession, type Session } from './gas/session.ts';
 import { MailApp, type MailLog, type MailTransport } from './gas/mail.ts';
@@ -28,7 +29,7 @@ import type { AiCallStore } from './db/ai-calls.ts';
 import type { AiSavedStore } from './db/ai-saved.ts';
 import type { OrdersTable } from './db/orders.ts';
 import type { PermsStore } from './db/perms.ts';
-import { ChangeHub, cacheDocsWithChanges, listingChangesWithChanges, propsWithChanges } from './live/changes.ts';
+import { ChangeHub, cacheDocsWithChanges, listingChangesWithChanges, liveSnapshotWithChanges, propsWithChanges } from './live/changes.ts';
 import { createStores } from './data/stores.ts';
 import { createWhoIs, type WhoIs } from './auth/who-is.ts';
 
@@ -59,6 +60,9 @@ export interface Services {
   orders: OrdersTable | null;
   /** sellora.job_scratch: the timers' scratch tabs (core/gas/scratch.ts, batch 13). */
   scratch: ScratchStore | null;
+  /** sellora.live_snapshot: the live page's snapshot and months rows, written by the live job when it runs LIVE
+   *  (core/db/live-snapshot.ts, batch 11b). Every write signals table:live_snapshot. */
+  liveSnapshot: LiveSnapshotStore | null;
   /** The sign-in check for AUTH_PROVIDER: token → { email } or { why } (core/auth/who-is.ts). */
   whoIs: WhoIs;
   scriptCache: ScriptCache;
@@ -99,6 +103,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
   const jobLog = pick('jobLog');
   const live = o.live ?? new ChangeHub(st.changes, { log: logger });
   const cacheDocs = pick('cacheDocs'), props = pick('props'), listingChanges = pick('listingChanges'), perms = pick('perms');
+  const liveSnapshot = pick('liveSnapshot');
   return {
     config,
     db,
@@ -114,6 +119,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     aiSaved: pick('aiSaved'),
     orders: pick('orders'),
     scratch: pick('scratch'),
+    liveSnapshot: liveSnapshot ? liveSnapshotWithChanges(liveSnapshot, live) : null,
     whoIs: o.whoIs ?? createWhoIs(config, { perms }),
     scriptCache,
     session: o.session ?? createSession(config),

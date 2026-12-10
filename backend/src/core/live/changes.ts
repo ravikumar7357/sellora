@@ -18,6 +18,7 @@ import type { Brand } from '../amazon/types.ts';
 import type { CacheDocStore, CacheStoreName, CacheWriteMeta } from '../gas/cache-doc.ts';
 import type { PropertyStore } from '../gas/properties.ts';
 import type { ChangeEntry, ListingChangesStore } from '../db/listing-changes.ts';
+import type { LiveSnapshotStore } from '../db/live-snapshot.ts';
 
 /** What one signal carries. `at` is an ISO time; `id` is the stored row's id (not sent to the page). */
 export interface Change { topic: string; brand: Brand | null; at: string; id?: string }
@@ -216,6 +217,14 @@ export function propsWithChanges(store: PropertyStore, hub: ChangeHub): Property
     getProperty: k => store.getProperty(k),
     async setProperty(k, v) { await store.setProperty(k, v); await hub.tableWritten('job_cursor'); },
     async deleteProperty(k) { await store.deleteProperty(k); await hub.tableWritten('job_cursor'); },
+  };
+}
+
+/** Every live page row written (the live job, batch 11b) → table:live_snapshot. */
+export function liveSnapshotWithChanges(store: LiveSnapshotStore, hub: ChangeHub): LiveSnapshotStore {
+  return {
+    read: id => store.read(id),
+    async write(id, data, asOf) { await store.write(id, data, asOf); await hub.tableWritten('live_snapshot'); },
   };
 }
 

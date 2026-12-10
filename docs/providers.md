@@ -62,10 +62,12 @@ place, `backend/src/core/data/stores.ts`.
 | `perms` | PermsStore (`core/db/perms.ts`) | who may save, with `AUTH_PROVIDER=supabase` |
 | `ai_calls` | AiCallStore (`core/db/ai-calls.ts`) | one row per Claude call (✨ `ai:ask`, `ai:sales_insight`); this month's spend is the sum of it |
 | `ai_saved` | AiSavedStore (`core/db/ai-saved.ts`) | kept AI answers: `ai:sales_insight`'s kept weeks (Script Property `SAI_KEEP` before; one row per brand-week, kind `sales_insight`). Later the house style (batch 12) |
+| `job_scratch` | ScratchStore (`core/gas/scratch.ts`) | the timers' scratch tabs (`_daily` … `_sessions`, v2's), one row per piece; a side run's pieces under job `side_<job>` (batch 13) |
+| `live_snapshot` | LiveSnapshotStore (`core/db/live-snapshot.ts`) | the live page's two rows, `snapshot` and `months`, written by the live job (`liveSnapshotJob`, batch 11b) only when it runs LIVE; a side run writes the cache documents `side_liveSnapshot` / `side_liveMonths` instead. The JSON goes in as one jsonb string, so its text (key order too) comes back exactly |
 | `orders` | OrdersStore (`core/db/orders.ts`) | the ERP's orders books, copied every hour in the ERP's row order (`seq`); read through `bookOpen_` (`core/data/books.ts`): `sales30`, `sales30:chunk`, and the sales / weekly / research readers when they are ported. Only the ERP copy job writes |
 
-There is no store yet for `live_snapshot`. The batch that first uses a table adds its store, in both
-versions, plus its tests in the shared store tests.
+Every table in `0002_tables.sql` now has a store. A new table gets its store in both versions, plus its tests in the
+shared store tests (`backend/test/stores.contract.test.ts`).
 
 **The ERP is not a provider.** The orders + catalog copy (`core/jobs/erp-copy.ts`) READS the ERP's Supabase copy of the
 FabriCrush Inventory documents (`core.fs_docs`) through `core/erp/fs-docs.ts`, which can only send GET requests; where it
