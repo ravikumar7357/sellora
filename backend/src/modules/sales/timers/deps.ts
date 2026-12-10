@@ -11,10 +11,13 @@
  *          builds what Apps Script built from the same starting point, and never touches a real name. */
 import type { CacheDocStore } from '../../../core/gas/cache-doc.ts';
 import type { PropertyStore } from '../../../core/gas/properties.ts';
-import { readCache, type Naming } from '../../../core/jobs/live.ts';
+import type { LiveSnapshotId } from '../../../core/db/live-snapshot.ts';
+import { readCache, writeCache, type Naming } from '../../../core/jobs/live.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
 import type { Brand } from '../../../core/amazon/types.ts';
 import type { TimerDeps } from '../../ads/timers/deps.ts';
+import type { InventoryDeps } from '../../inventory/age.ts';
+import type { ListingDeps } from '../../listing/plumbing.ts';
 import { LIVE_TZ, liveShift_ } from '../live.ts';
 import type { J, SalesDeps } from '../plumbing.ts';
 
@@ -65,6 +68,35 @@ export function liveSalesDeps(d: TimerDeps): SalesDeps {
     config: d.config, sp: d.sp, props: sideProps(d.props, d.nm), cache: d.cache, docs, orders: d.orders, catalog: d.catalog,
     writeDocs: () => docs, aiCalls: d.aiCalls, aiSaved: null, fetch: d.fetch, sleep: d.sleep, log: d.log, now: d.now,
   };
+}
+
+/** The deps of the readers MSI reuses (liveAmzTick_, 11b-4): ageCreate_ / agePoll_ (modules/inventory/age.ts) and Vansh's
+ *  baCreate_ / sqpAllCollect_ / basketAsk_ / basketAll_ (modules/listing/reports.ts). They read Amazon and the catalog only:
+ *  no stored value, no cache document (props and docs null, so not even a side run could write a real name through them). */
+export const liveInventoryDeps = (d: TimerDeps): InventoryDeps => ({ sp: d.sp, catalog: d.catalog, fetch: d.fetch, log: d.log });
+export function liveListingDeps(d: TimerDeps): ListingDeps {
+  const unused = (what: string) => (): never => { throw new Error('the live job does not use ' + what); };
+  return {
+    config: d.config, sp: d.sp, props: null, cache: d.cache, catalog: d.catalog, docs: null, orders: d.orders, aiCalls: d.aiCalls,
+    fetch: d.fetch, sleep: d.sleep, changes: unused('the listing change log'), files: unused('the picture storage'), log: d.log, now: d.now,
+  };
+}
+
+/** A side run's copies of the live page's two rows (cache documents, never the table). */
+export const LIVE_SIDE_DOCS: Record<LiveSnapshotId, string> = { snapshot: 'liveSnapshot', months: 'liveMonths' };
+
+/** Where liveSnapshotWrite_ / liveMonthsPublish_ wrote the sheet. LIVE: the row of sellora.live_snapshot. SIDE: the cache
+ *  document side_liveSnapshot / side_liveMonths — a side run never writes the table. */
+export async function livePut_(x: LiveCtx, id: LiveSnapshotId, data: J): Promise<void> {
+  const d = x.d;
+  if (d.nm.side) {
+    await writeCache(d.docs, d.nm, LIVE_SIDE_DOCS[id], data, LIVE_JOB);
+    x.wrote.push(LIVE_SIDE_DOCS[id]);
+    return;
+  }
+  if (!d.liveSnapshot) throw new Error('The live page table (sellora.live_snapshot) is not set up on this backend (not set: SUPABASE_URL, SUPABASE_SERVICE_KEY).');
+  await d.liveSnapshot.write(id, data, new Date(d.now()));
+  x.wrote.push('live_snapshot.' + id);
 }
 
 /** liveSnapshot_'s days, from the clock now. */

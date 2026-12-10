@@ -14,7 +14,7 @@ const DOCS = '/reports/2021-06-30/documents';
 /* ================================ the read-only list (core/amazon/writes.ts) ================================ */
 
 test('read-only list: GET_FBA_INVENTORY_PLANNING_DATA is listed for age:create; createReport passes with AMAZON_WRITES=0, a schedule is still refused', () => {
-  assert.deepEqual(SP_REPORT_TYPES_READ.find(r => r.type === 'GET_FBA_INVENTORY_PLANNING_DATA'), { type: 'GET_FBA_INVENTORY_PLANNING_DATA', by: 'age:create (batch 4)' });
+  assert.deepEqual(SP_REPORT_TYPES_READ.find(r => r.type === 'GET_FBA_INVENTORY_PLANNING_DATA'), { type: 'GET_FBA_INVENTORY_PLANNING_DATA', by: 'age:create (batch 4); liveSnapshotJob: liveAmzTick_ age (batch 11b-4)' });
   assert.equal(knownRead('POST', REPORTS), 'createReport');
   assert.equal(isSpWrite('POST', REPORTS), false);
   assert.doesNotThrow(() => guardAmazonWrite('SP-API', false, 'POST', REPORTS));

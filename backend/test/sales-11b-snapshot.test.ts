@@ -14,13 +14,15 @@ import { LIVE_COPY_KEYS } from '../src/modules/sales/timers/ads.ts';
 import { liveRecentTick_, liveShopCpcTick_ } from '../src/modules/sales/timers/snapshot.ts';
 import { same } from './ads-standin.ts';
 import { MIN, T0, type J } from './ads-13-standin.ts';
-import { Amazon11, liveRows, metricOf, shopOrder, timers11 } from './sales-11-standin.ts';
+import { Amazon11, liveRows, metricOf, shopOrder, timers11, withParts } from './sales-11-standin.ts';
 
 // T0 = 2026-12-08 00:00 UTC = 7 Dec 16:00 Pacific
 const DAY = '2026-12-07', LY = '2025-12-08', LW = '2026-11-30', YEST = '2026-12-06';
 const AT0 = new Date(T0).toISOString(), AT15 = new Date(T0 + 15 * MIN).toISOString();
 const WEEK = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'];
+/** The 11b-4 parts: left out of this file's job runs (their own tests: sales-11b-months, sales-11b-msi). */
 const STILL = ['liveMonthsTick_', 'liveAmzTick_', 'liveMonthsPublish_ (the months copy)'];
+const LATER = { months: null, amz: null, monthsCopy: null };
 
 function setup(o: { env?: Record<string, string> } = {}) {
   const amazon = new Amazon11();
@@ -168,7 +170,7 @@ test('liveRecentTick_: a brand that fails (its error, 120 characters) or answers
   same([got.d, got.err, s2.amazon.shop.calls.length], [{ SP: week('SP'), CPC: week('CPC'), SHOP: mirrored.d.SHOP }, '', 0]);
 });
 
-test('the job with every snapshot part: a side run writes side_shopCPC, side_recent, side_liveSnapshot (Apps Script\'s fields; monthsGid \'\'), never a real name; a LIVE run the live_snapshot row, a brand whose Sales API fails with its own error; still WAITING for 11b-4', async () => {
+test('the job with every snapshot part (the 11b-4 parts left out here): a side run writes side_shopCPC, side_recent, side_liveSnapshot (Apps Script\'s fields; monthsGid \'\'), never a real name; a LIVE run the live_snapshot row, a brand whose Sales API fails with its own error', () => withParts(LATER, async () => {
   const { amazon, t, docs, run } = setup();
   assert.ok(LIVE_SNAP_PARTS.every(p => LIVE_PARTS[p]), 'every part of the snapshot is here');
   assert.match(liveWaiting()[0]!, new RegExp('^parts ' + STILL.join(', ').replace(/[()]/g, '\\$&') + ' are not in Sellora yet: '));
@@ -199,4 +201,4 @@ test('the job with every snapshot part: a side run writes side_shopCPC, side_rec
   same([Object.keys(rec.d), rec.err.slice(0, 18)], [['SP', 'SHOP'], 'CPC: SP-API 500 on']);
   assert.ok(amazon.calls.filter(c => c.api === 'sp').every(c => !isSpWrite(c.method, c.path)), 'Amazon: reads only');
   assert.ok(amazon.calls.filter(c => c.api === 'ads').every(c => !isAdsWrite(c.method, c.path)), 'report requests and reads only');
-});
+}));

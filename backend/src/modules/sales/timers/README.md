@@ -14,17 +14,20 @@ It is built in 5 steps. Each step is pushed on its own, and the job stays **held
 | 11b-1 | The store for `sellora.live_snapshot` (core) and the job's shell: the parts' order, each part in its own try, the lease `job:live` (7 minutes), the hold, its `writes` | done (10 Dec) |
 | 11b-2 | The ad parts: `liveAdsTick_`, `liveAdsBackTick_`; a side run starts from Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*`, copied in first | done (10 Dec) |
 | 11b-3 | The snapshot: `liveYoy_`, `liveRange_`, `liveHist_` (Vansh's functions, reused), `liveShopCpcTick_`, `liveRecentTick_` | done (10 Dec) |
-| 11b-4 | `liveMonthsTick_`, the months copy, `liveAmzTick_` (MSI) | to do |
+| 11b-4 | `liveMonthsTick_`, the months copy, `liveAmzTick_` (MSI; its inventory is not in Sellora yet) | done (10 Dec) |
 | 11b-5 | The side-run gate (Apps Script's quiet gap), `--until-done`, `--reset`, parity `--side batch-11`, the switch-day steps | to do |
 
 ## Files
 
 | File | What |
 |---|---|
-| `job.ts` | The job: the parts in Apps Script's order (`LIVE_PARTS`, `LIVE_ORDER`), the snapshot (`liveSnapshot_`), where the live page's rows go (`livePut_`), the hold (`LIVE_HOLDS`), the timer (`LIVE_TIMER`) |
-| `deps.ts` | What each part is handed (`LiveCtx`), and the side view of Vansh's sales functions (`liveSalesDeps`) |
+| `job.ts` | The job: the parts in Apps Script's order (`LIVE_PARTS`, `LIVE_ORDER`), the snapshot (`liveSnapshot_`), the hold (`LIVE_HOLDS`), the timer (`LIVE_TIMER`) |
+| `deps.ts` | What each part is handed (`LiveCtx`), the side view of Vansh's sales functions (`liveSalesDeps`), where the live page's rows go (`livePut_`), and what the MSI part hands to the inventory and listing readers it reuses |
 | `ads.ts` | The ad parts: `liveAdsTick_` (`LIVE_ADS_<b>`) and `liveAdsBackTick_` (`LIVE_ADSB_<b>`, cache `adsDay`) |
 | `snapshot.ts` | The snapshot's parts: Vansh's `liveYoy_` / `liveRange_` / `liveHist_` as they are, `liveShopCpcTick_` (cache `shopCPC`), `liveRecentTick_` (cache `recent`) |
+| `months.ts` | The month-by-product report, `liveMonthsTick_` (caches `monthWip`, `monthAsin`), and the months copy, `liveMonthsPublish_` (the row `months`, `LIVE_MONTHS_STAMP`) |
+| `amz.ts` | The MSI tab's data, `liveAmzTick_` (caches `amzPage`, `amzWip`), and its readers |
+| `modules/ads/timers/report-doc.ts` | `liveAmzDoc_`, the traffic report's download. It sits outside `modules/sales` because no file there may fetch by itself (Vansh's guard in `test/shopify-meta-readonly.test.ts`) |
 
 ## The parts, in Apps Script's order
 
@@ -37,6 +40,7 @@ Each part runs in its own try, so one that fails never stops the others.
 4. The months copy: the data `liveMonthsPublish_` copies into the sheet's `months` tab.
 
 A part that isn't built yet is `null` in `LIVE_PARTS`. It is skipped, the run's note names it, and the job stays WAITING.
+Since 11b-4 every part is built.
 
 ## Where it writes
 
@@ -104,6 +108,56 @@ Shopify store, 3 days. Cache `recent`: `{ at, to: yesterday, d: { SP, CPC, SHOP:
 
 **Reads only.** Amazon: `getOrderMetrics` (`GET /sales/v1/orderMetrics`, on the read-only list since batch 5). Shopify:
 `GET /orders.json` of the two stores, through `core/shopify`. Meta: `liveYoy_`'s own read, only when `META_TOKEN` is set.
+
+## The months report and its copy (11b-4)
+
+**`liveMonthsTick_`** builds the month-by-product report: sales, units and orders per SKU (with its ASIN) per month,
+from January 2025, for both brands. It reads the same Orders rows as every other sales figure and leaves out the same
+rows (MCF, cancelled, other marketplaces). Here the Orders are `sellora.orders` (the ERP's copy), read through
+`core/data/books.ts` exactly as the old workbooks were: Ridhi's `Orders`, then CPC's `CPC Orders`.
+
+- The Orders run to 170–190 thousand rows, so a run reads 15,000 rows at a time for about a minute. The work in
+  progress is cache `monthWip`. A finished pass is cache `monthAsin`:
+  `{ v: 2, at, day, from: '2025-01', d: { SP, CPC: { skus: [[sku, asin]], m: { month: [[SKU index, sales, units, orders]] }, o: { month: orders }, ao: { asin: { month: orders } } } } }`.
+- A new pass starts once a day (Pacific).
+
+**The months copy** (`liveMonthsPublish_`). Vansh's `liveMonths_` (what `?live=months` answers: `monthAsin`,
+`monthAds`, where the pass is, and `amzPage`) goes to the live page's row `months`, only when its stamp changed. The stamp
+is the stored value `LIVE_MONTHS_STAMP`. Apps Script writes the sheet's `months` tab instead; that tab stays there
+(decision 8a).
+
+**Before the job goes LIVE, `sellora.orders` must be full.** It is filled by `sellora erp-copy` (batch 2), which waits
+for `ERP_SYNC_URL` + `ERP_SYNC_TOKEN`. On an empty table the pass finishes with nothing, and the page's months report is
+empty. With no table set up, the part fails every run (`the orders table is not set up on this backend …`).
+
+## MSI: `liveAmzTick_` (11b-4)
+
+The MSI tab's data, per brand, in cache `amzPage`. The page gets it inside the months copy.
+
+| Key | What | Asked |
+|---|---|---|
+| `tr` | Sales & Traffic for the last 30 finished days: per day, and per child ASIN (the top 60 by sales) | once a day |
+| `trLy` | The same 30 days a year back (364 days, so the same weekdays) | once a day |
+| `age` | FBA Inventory Planning: units per age bucket, storage cost, the 25 SKUs with most units in the two oldest buckets | once a day |
+| `sqp` | Brand Analytics Search Query Performance for a full month, per query over the brand's ASINs | once a month |
+| `bask` | Brand Analytics Market Basket for a full month: our own pairs, other sellers' products bought with ours | once a month |
+| `inv` | **Not in Sellora yet** (decision B, 10 Dec): see below | — |
+
+A report is asked in one run and collected in a later one. The state is cache `amzWip`. Each brand's figures keep their
+last good copy when a report fails; the error is kept beside them (`trErr`, `ageErr`, …).
+
+**Reused, not copied:** `trafficCreate_` (`modules/ads/weekly.ts`, batch 6), `ageCreate_` / `agePoll_`
+(`modules/inventory/age.ts`, batch 4), and Vansh's `baCreate_` / `sqpAllCollect_` / `basketAsk_` / `basketAll_` /
+`baPeriodWindow_` (`modules/listing/reports.ts`).
+
+**Reads only.** `createReport` for the four report types (Amazon only builds a file; all four are on the read-only
+list), `getReport`, `getReportDocument`, and the file's download.
+
+**`inv` is not in Sellora yet (decision B).** Apps Script reads the inventory sync's per-SKU snapshot (Firestore
+`inv_<b>`). Sellora does not use the ERP's database keys, so it has no reader for it; it comes with `ERP_SYNC_URL` +
+`ERP_SYNC_TOKEN`. Until then `liveAmzInv_` throws, as Apps Script's does when its read fails. So `amzPage.<b>.inv` keeps
+its last copy (the one mirrored from Apps Script), and `invErr` says `not in Sellora yet: the inventory snapshot (inv_SP)
+waits for ERP_SYNC_URL + ERP_SYNC_TOKEN`. After the switch that copy grows old.
 
 ## Not here (decision 8a)
 
@@ -182,6 +236,39 @@ None of Vansh's files change.
 21. `liveCached_`'s six-hour cache (Amazon's answers for windows that are over) is shared by the routes, side runs and
     live runs, like Apps Script's one script cache. It holds Amazon's own figures, not state. So a brand whose Sales API
     fails can still get its `range` (and last year) from the cache, with only `yoyErr`.
+22. The months pass starts once a day (Pacific), after the last one finished. A pass still running at midnight
+    finishes first, and keeps the day it started (`monthAsin.day`); the next pass then starts at once.
+23. A pass or a finished report of another version (not `v: 2`) is thrown away and built again.
+24. 15,000 rows at a time. The minute is checked before each slice, so a run can read one slice past it.
+25. The month is the order date's month in **UTC** (`yyyy-MM`), as in Apps Script; the day the pass is for is Pacific.
+26. An order is counted when its Order ID differs from the line before. The lines of one order sit together, so it
+    counts once per SKU, once per ASIN and once per brand-month. At a run's end the SKU and ASIN marks are cleared, but
+    not the brand-month one: an order cut across two runs counts once more for its SKU and ASIN only.
+27. Sales are rounded to cents at each line, not at the end.
+28. A line with no Order ID adds its sales and units, but no order.
+29. A SKU keeps the last non-empty ASIN read for it.
+30. The finished report lists SKUs sorted as text; `monthWip` is then written as `{}`.
+31. The months copy is written only when its stamp (`at | adsAt | book:row | amz.at`) moves: a run where nothing moved
+    writes no row.
+32. Brand Analytics is asked for the month before last, by UTC months (`baPeriodWindow_('MONTH', 1)`), so its month
+    moves on at midnight UTC on the 1st.
+33. A report still building is left for 6 hours from its ask, then given up with `report took too long`. A failed report
+    (FATAL, CANCELLED) gives its status as the error. Either way it is not asked again until its next day (or month),
+    and the error is stored only when something else in that run changed `amzPage` (Apps Script writes the page only
+    then).
+34. Any error while asking or collecting (a 429 or 500 on a status read, a failed download) gives the task up until its
+    next day or month: no retry. A refused ask shows its error at once.
+35. A traffic report whose status has no name is read as an empty report (Apps Script's `{ wait: '' }` is false).
+36. The 100 seconds are checked before each task and each brand's inventory read: the rest wait for the next run.
+37. The download's HTTP code is not checked: an error page is read as the report (and fails as JSON).
+38. Traffic: days sorted by date; a child ASIN (else the parent), upper-cased, sums its rows; Buy Box % weighted by page
+    views; unit session % = units ÷ sessions × 100; cents at the end; `nAsins` counts every ASIN before the top 60.
+39. Search Query Performance per query: the largest volume and market figures over the ASINs, the sums of ours; the top
+    40 by orders (then volume), and the 20 biggest with no order. Market Basket: the first 20 pairs and gaps as
+    `basketAll_` gives them, titles cut to 80 characters.
+40. `inv` is read at most once an hour. The hour (`invReadAt`) and `invErr` are stored only when something else changed
+    `amzPage`.
+41. Errors keep their first characters: 300 for a report, 200 for the inventory.
 
 **Sellora-only:** the snapshot is written only once every part in it is built, so the table never gets a half-made
 snapshot. From 11b-3 every part of it is built, so every run writes it.

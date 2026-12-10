@@ -19,10 +19,10 @@ import { same } from './ads-standin.ts';
 import { MIN, runsOf, T0, type J } from './ads-13-standin.ts';
 import { Amazon11, NO_PARTS, standIns, timers11, withParts } from './sales-11-standin.ts';
 
-/** The parts still to come (11b-2 brought the ad parts, 11b-3 the snapshot's). */
-const TO_COME = ['liveMonthsTick_', 'liveAmzTick_', 'liveMonthsPublish_ (the months copy)'];
-const ALL_GS = ['liveAdsTick_', 'liveAdsBackTick_', 'liveYoy_', 'liveRange_', 'liveShopCpcTick_', 'liveRecentTick_', 'liveHist_', ...TO_COME];
-const WAIT_PARTS = 'parts ' + TO_COME.join(', ') + ' are not in Sellora yet: turning off Apps Script\'s liveSnapshotJob would stop them';
+/** Every part is in Sellora from 11b-4. With a part taken out (null: NO_PARTS takes them all), the job waits for it. */
+const ALL_GS = ['liveAdsTick_', 'liveAdsBackTick_', 'liveYoy_', 'liveRange_', 'liveShopCpcTick_', 'liveRecentTick_', 'liveHist_', 'liveMonthsTick_',
+  'liveAmzTick_', 'liveMonthsPublish_ (the months copy)'];
+const WAIT_PARTS = 'parts ' + ALL_GS.join(', ') + ' are not in Sellora yet: turning off Apps Script\'s liveSnapshotJob would stop them';
 const WAIT_HOLD = 'live.html, channels.html and Sellora-Backend\'s backfill still read Apps Script\'s published live sheet, which only its '
   + 'liveSnapshotJob writes (LIVE_PAGE_READS_SELLORA = false; decision 8a: set to true in the commit that moves the page to Sellora, after the freeze)';
 const NOT_ANY = 'not in Sellora yet: ' + ALL_GS.join(', ');
@@ -52,8 +52,8 @@ test('the timer: every 15 minutes, lease job:live 7 minutes, its writes; one of 
   same(moduleJobs(t.services).left.filter(l => l.job === 'live'), [{ job: 'live', missing: ['CPC_ADS_REFRESH_TOKEN'] }]);
 });
 
-test('the hold: WAITING whatever MIRROR_SKIP says — the parts not built, then LIVE_PAGE_READS_SELLORA; never planned until both are lifted', async () => {
-  same(liveWaiting(), [WAIT_PARTS, WAIT_HOLD]);
+test('the hold: WAITING whatever MIRROR_SKIP says — on LIVE_PAGE_READS_SELLORA (every part is in from 11b-4), and on any part taken out; never planned until both are lifted', async () => {
+  same(liveWaiting(), [WAIT_HOLD]);
   const plan = async (skip: string[]) => {
     const { t } = setup({ env: { MIRROR_SKIP: skip.join(',') } });
     const logs: { o: J; m: string }[] = [];
@@ -64,12 +64,12 @@ test('the hold: WAITING whatever MIRROR_SKIP says — the parts not built, then 
   };
   let x = await plan([...LIVE_WRITES]);
   assert.equal(x.planned.has('live'), false, 'every name in MIRROR_SKIP is not enough');
-  same(x.log, { o: { job: 'live', notInMirrorSkip: [], waiting: [WAIT_PARTS, WAIT_HOLD] }, m: 'job is WAITING (not live): its timer does not run here; a run by hand writes side_ copies' });
-  await withParts(standIns([]), async () => {
-    same(liveWaiting(), [WAIT_HOLD]);
+  same(x.log, { o: { job: 'live', notInMirrorSkip: [], waiting: [WAIT_HOLD] }, m: 'job is WAITING (not live): its timer does not run here; a run by hand writes side_ copies' });
+  await withParts(NO_PARTS, async () => {
+    same(liveWaiting(), [WAIT_PARTS]);
     x = await plan([...LIVE_WRITES]);
-    assert.equal(x.planned.has('live'), false, 'every part built: still held until the page reads Sellora');
-  });
+    assert.equal(x.planned.has('live'), false, 'a part missing: never live, even with the hold lifted');
+  }, true);
   await withParts(standIns([]), async () => {
     same(liveWaiting(), []);
     x = await plan(['adsDay', 'recent']);
@@ -86,7 +86,7 @@ test('by hand: the gate refuses without --force (it comes in 11b-5); with no par
   for (const k of LIVE_COPY_KEYS) await t.services.props!.setProperty('side_' + k, '{}');   // 11b-2: a side run starts from them
   let r = await run(['live']);
   same([r.code, r.out], [2, [
-    'live: SIDE RUN — writes side_ copies only (side_live, side_liveSnapshot), never a real name. Not live: not in MIRROR_SKIP: ' + LIVE_WRITES.join(', ') + '; ' + WAIT_PARTS + '; ' + WAIT_HOLD + '.',
+    'live: SIDE RUN — writes side_ copies only (side_live, side_liveSnapshot), never a real name. Not live: not in MIRROR_SKIP: ' + LIVE_WRITES.join(', ') + '; ' + WAIT_HOLD + '.',
     'Refused: the live job\'s side-run gate (Apps Script\'s quiet gap between its 15-minute runs) is not built yet (batch 11b-5): with --force, run it only just after '
       + 'Apps Script\'s run — a side run now would share Amazon\'s limits with it. Try again once it is done, or add --force.',
   ]]);

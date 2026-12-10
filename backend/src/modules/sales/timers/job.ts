@@ -7,10 +7,11 @@
  *   liveMonthsTick_   month by product, a slice of the orders a run (monthWip → monthAsin)
  *   liveAmzTick_      live.html's MSI data (amzPage, amzWip)
  *   the months copy   liveMonthsPublish_'s data (LIVE_MONTHS_STAMP: copied only when it changed)
- * A part not built yet is null in LIVE_PARTS: skipped, named in the run's note, and the job stays WAITING. In: the ad parts
- * (11b-2, ads.ts) and the snapshot's parts (11b-3, snapshot.ts: Vansh's liveYoy_ / liveRange_ / liveHist_ as they are,
- * liveShopCpcTick_, liveRecentTick_). To come: months, MSI and the months copy (11b-4). The snapshot is written only once
- * every part in it is here (never a half-made snapshot).
+ * A part not built yet is null in LIVE_PARTS: skipped, named in the run's note, and the job stays WAITING. Every part is in:
+ * the ad parts (11b-2, ads.ts), the snapshot's parts (11b-3, snapshot.ts: Vansh's liveYoy_ / liveRange_ / liveHist_ as they
+ * are, liveShopCpcTick_, liveRecentTick_), the months report and its copy (11b-4, months.ts) and MSI (11b-4, amz.ts; its
+ * inventory figures are not in Sellora yet: amzPage.<b>.inv keeps its last copy). The snapshot is written only once every
+ * part in it is here (never a half-made snapshot).
  * A SIDE RUN starts from Apps Script's own LIVE_ADS_<b> / LIVE_ADSB_<b>, copied into its side state first (no Apps Script
  * route shows them: they are pasted from its Script properties, `sellora adsjobs state:copy LIVE_ADS_SP --side`). Without
  * them it is refused unless --force: it would start every type empty and ask Amazon for the whole archive again.
@@ -26,15 +27,15 @@
  * commit that moves the page to Sellora (after the freeze) sets it to true. Until then: side runs by hand only.
  * Apps Script only logs a failed part (console.error): no mail here either. */
 import type { Brand } from '../../../core/amazon/types.ts';
-import type { LiveSnapshotId } from '../../../core/db/live-snapshot.ts';
 import type { JobResult } from '../../../core/jobs/runner.ts';
-import { writeCache } from '../../../core/jobs/live.ts';
 import type { AdsTimer } from '../../ads/timers/jobs.ts';
 import { cacheRead_, type TimerDeps } from '../../ads/timers/deps.ts';
 import { msgOf } from '../plumbing.ts';
-import { LIVE_JOB, liveCtx, type J, type LiveCtx, type LivePartFn } from './deps.ts';
+import { LIVE_JOB, LIVE_SIDE_DOCS, liveCtx, livePut_, type J, type LiveCtx, type LivePartFn } from './deps.ts';
 import { LIVE_COPY_KEYS, liveAdsBackTick_, liveAdsCopySummary, liveAdsTick_ } from './ads.ts';
 import { liveHistPart, liveRangePart, liveRecentTick_, liveShopCpcTick_, liveYoyPart } from './snapshot.ts';
+import { liveMonthsPublish_, liveMonthsTick_ } from './months.ts';
+import { liveAmzTick_ } from './amz.ts';
 
 const MIN = 60_000;
 
@@ -58,7 +59,7 @@ export const LIVE_ORDER = Object.keys(LIVE_PART_INFO) as LivePart[];
 /** The code of each part; null = not in Sellora yet. */
 export const LIVE_PARTS: Record<LivePart, LivePartFn | null> = {
   ads: liveAdsTick_, adsBack: liveAdsBackTick_, yoy: liveYoyPart, range: liveRangePart, shopCpc: liveShopCpcTick_, recent: liveRecentTick_,
-  hist: liveHistPart, months: null, amz: null, monthsCopy: null,
+  hist: liveHistPart, months: liveMonthsTick_, amz: liveAmzTick_, monthsCopy: liveMonthsPublish_,
 };
 
 /** What goes into the snapshot JSON: it is written only when every one of these is here. */
@@ -69,8 +70,7 @@ export const LIVE_BRANDS: readonly Brand[] = ['SP', 'CPC'];
 
 /** The mirrored caches it writes (core/jobs/live.ts): LIVE only when every one is in MIRROR_SKIP and nothing waits. */
 export const LIVE_WRITES = ['adsDay', 'shopCPC', 'recent', 'monthAsin', 'monthWip', 'amzPage', 'amzWip'] as const;
-/** A side run's copies of the live page's two rows (cache documents, never the table). */
-export const LIVE_SIDE_DOCS: Record<LiveSnapshotId, string> = { snapshot: 'liveSnapshot', months: 'liveMonths' };
+export { LIVE_SIDE_DOCS, livePut_ };
 
 export const LIVE_HOLDS = { LIVE_PAGE_READS_SELLORA: false };
 
@@ -105,20 +105,6 @@ export async function liveSnapshot_(x: LiveCtx, quiet: (label: string, e: unknow
   if (P.recent) { try { await P.recent(x); } catch (e) { out.recentErr = cut(e); } }
   if (P.hist) { try { out.hist = await P.hist(x); } catch (e) { out.histErr = cut(e); } }
   return out;
-}
-
-/** Where liveSnapshotWrite_ / liveMonthsPublish_ wrote the sheet. LIVE: the row of sellora.live_snapshot. SIDE: the cache
- *  document side_liveSnapshot / side_liveMonths — a side run never writes the table. */
-export async function livePut_(x: LiveCtx, id: LiveSnapshotId, data: J): Promise<void> {
-  const d = x.d;
-  if (d.nm.side) {
-    await writeCache(d.docs, d.nm, LIVE_SIDE_DOCS[id], data, LIVE_JOB);
-    x.wrote.push(LIVE_SIDE_DOCS[id]);
-    return;
-  }
-  if (!d.liveSnapshot) throw new Error('The live page table (sellora.live_snapshot) is not set up on this backend (not set: SUPABASE_URL, SUPABASE_SERVICE_KEY).');
-  await d.liveSnapshot.write(id, data, new Date(d.now()));
-  x.wrote.push('live_snapshot.' + id);
 }
 
 /** liveSnapshotJob: one run. */
