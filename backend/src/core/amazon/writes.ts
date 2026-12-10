@@ -117,9 +117,9 @@ export const ADS_REPORT_TYPES_READ: { type: string; by: string }[] = [
   { type: 'spAdvertisedProduct', by: 'ads:ppcCreate (SUMMARY), ads:ppcRange (DAILY) (batch 6); the nightly adsAsk step: PPC and ad groups (batch 13a); v2 adsAsk/adsGet: PPC with ad units, ppcwu-/ppcwur- (batch 13b)' },
   { type: 'spSearchTerm', by: 'the nightly adsAsk step: search terms (batch 13a); decTick: stSettled, stRecent (batch 13d)' },
   { type: 'spTargeting', by: 'the nightly adsAsk step: targeting (batch 13a); decTick: tgtSettled, tgtRecent (batch 13d)' },
-  { type: 'spCampaigns', by: 'the nightly adsAsk step: placement (batch 13a); matchTick: Sponsored Products per day, matchAds (batch 13c); decTick: plcSettled, plcRecent (batch 13d)' },
-  { type: 'sbCampaigns', by: 'matchTick: Sponsored Brands per day, matchAds (batch 13c)' },
-  { type: 'sdCampaigns', by: 'matchTick: Sponsored Display per day, matchAds (batch 13c)' },
+  { type: 'spCampaigns', by: 'the nightly adsAsk step: placement (batch 13a); matchTick: Sponsored Products per day, matchAds (batch 13c); decTick: plcSettled, plcRecent (batch 13d); liveSnapshotJob: liveAdsTick_, liveAdsBackTick_ (batch 11b-2)' },
+  { type: 'sbCampaigns', by: 'matchTick: Sponsored Brands per day, matchAds (batch 13c); liveSnapshotJob: liveAdsTick_, liveAdsBackTick_ (batch 11b-2)' },
+  { type: 'sdCampaigns', by: 'matchTick: Sponsored Display per day, matchAds (batch 13c); liveSnapshotJob: liveAdsTick_, liveAdsBackTick_ (batch 11b-2)' },
 ];
 
 const SP_READ_POSTS: RegExp[] = [

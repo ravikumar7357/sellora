@@ -7,9 +7,12 @@
  *   liveMonthsTick_   month by product, a slice of the orders a run (monthWip → monthAsin)
  *   liveAmzTick_      live.html's MSI data (amzPage, amzWip)
  *   the months copy   liveMonthsPublish_'s data (LIVE_MONTHS_STAMP: copied only when it changed)
- * A part not built yet is null in LIVE_PARTS: skipped, named in the run's note, and the job stays WAITING. 11b-2 brings
- * the ads parts, 11b-3 the snapshot parts, 11b-4 months, MSI and the months copy. The snapshot is written only once every
- * part in it is here (never a half-made snapshot).
+ * A part not built yet is null in LIVE_PARTS: skipped, named in the run's note, and the job stays WAITING. In: the ad parts
+ * (11b-2, ads.ts). To come: the snapshot parts (11b-3), months, MSI and the months copy (11b-4). The snapshot is written
+ * only once every part in it is here (never a half-made snapshot).
+ * A SIDE RUN starts from Apps Script's own LIVE_ADS_<b> / LIVE_ADSB_<b>, copied into its side state first (no Apps Script
+ * route shows them: they are pasted from its Script properties, `sellora adsjobs state:copy LIVE_ADS_SP --side`). Without
+ * them it is refused unless --force: it would start every type empty and ask Amazon for the whole archive again.
  *
  * WHERE IT WRITES: the caches in `writes` (through the naming: side_ copies for a side run), the stored values LIVE_ADS_<b>,
  * LIVE_ADSB_<b>, LIVE_MONTHS_STAMP (side_<NAME> for a side run), and the live page's two rows: sellora.live_snapshot when
@@ -29,6 +32,7 @@ import type { AdsTimer } from '../../ads/timers/jobs.ts';
 import { cacheRead_, type TimerDeps } from '../../ads/timers/deps.ts';
 import { msgOf } from '../plumbing.ts';
 import { LIVE_JOB, liveCtx, type J, type LiveCtx, type LivePartFn } from './deps.ts';
+import { LIVE_COPY_KEYS, liveAdsBackTick_, liveAdsCopySummary, liveAdsTick_ } from './ads.ts';
 
 const MIN = 60_000;
 
@@ -51,7 +55,7 @@ export const LIVE_ORDER = Object.keys(LIVE_PART_INFO) as LivePart[];
 
 /** The code of each part; null = not in Sellora yet. */
 export const LIVE_PARTS: Record<LivePart, LivePartFn | null> = {
-  ads: null, adsBack: null, yoy: null, range: null, shopCpc: null, recent: null, hist: null, months: null, amz: null, monthsCopy: null,
+  ads: liveAdsTick_, adsBack: liveAdsBackTick_, yoy: null, range: null, shopCpc: null, recent: null, hist: null, months: null, amz: null, monthsCopy: null,
 };
 
 /** What goes into the snapshot JSON: it is written only when every one of these is here. */
@@ -158,6 +162,13 @@ export const LIVE_TIMER: AdsTimer = {
   stateKey: null,
   readState: liveState,
   stateLabel: nm => (nm.side ? nm.cache(LIVE_SIDE_DOCS.snapshot) : 'live_snapshot'),
+  copyKeys: LIVE_COPY_KEYS,
+  copySummary: liveAdsCopySummary,
+  async sideNeeds(d) {
+    const miss: string[] = [];
+    for (const k of LIVE_COPY_KEYS) if (!(await d.props.getProperty(d.nm.state(k)))) miss.push(d.nm.state(k));
+    return miss;
+  },
   writes: LIVE_WRITES,
   waiting: () => liveWaiting(),
   tick: liveTick,

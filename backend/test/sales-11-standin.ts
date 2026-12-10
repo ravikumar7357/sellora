@@ -1,9 +1,12 @@
 /* Batch 11 stand-ins (Vishesh's own file, rule 16): the batch 13 stand-in Amazon (test/ads-13-standin.ts) plus a stand-in
- * Shopify — the two stores' Admin API `GET /orders.json`, paged through the Link header as Shopify does. No real Shopify. */
+ * Shopify — the two stores' Admin API `GET /orders.json`, paged through the Link header as Shopify does. No real Shopify.
+ * 11b: stand-in parts for the live job, and its campaign reports' rows. */
 import assert from 'node:assert/strict';
 import type { MemoryOrdersStore } from '../src/core/db/orders.ts';
 import type { Services } from '../src/core/services.ts';
-import { Amazon13, timers13, type Clock, type J } from './ads-13-standin.ts';
+import { Amazon13, timers13, type AdsAsk, type Clock, type J } from './ads-13-standin.ts';
+import { LIVE_HOLDS, LIVE_ORDER, LIVE_PARTS, type LivePart } from '../src/modules/sales/timers/job.ts';
+import type { LiveCtx, LivePartFn } from '../src/modules/sales/timers/deps.ts';
 
 /** The two stores' settings (names only matter here; the values are stand-ins). */
 export const SHOP_ENV = { SHOPIFY_STORE: 'ridhi', SHOPIFY_TOKEN: 'shp-ridhi', CPC_SHOPIFY_STORE: 'cpc', CPC_SHOPIFY_TOKEN: 'shp-cpc' };
@@ -76,4 +79,39 @@ export class Amazon11 extends Amazon13 {
 export function timers11(amazon: Amazon11, o: { env?: Record<string, string>; clock?: Clock; orders?: MemoryOrdersStore | null;
   overrides?: Partial<Services> } = {}) {
   return timers13(amazon, { ...o, env: { ...SHOP_ENV, ...(o.env ?? {}) } });
+}
+
+/* ---- batch 11b: the live job ---- */
+
+/** Stand-in parts for a test (or null: "not built"), and the hold LIVE_PAGE_READS_SELLORA; both put back as they were after. */
+export async function withParts<T>(parts: Partial<Record<LivePart, LivePartFn | null>>, fn: () => Promise<T>, pageReadsSellora = false): Promise<T> {
+  const before = { ...LIVE_PARTS }, hold = LIVE_HOLDS.LIVE_PAGE_READS_SELLORA;
+  Object.assign(LIVE_PARTS, parts);
+  LIVE_HOLDS.LIVE_PAGE_READS_SELLORA = pageReadsSellora;
+  try { return await fn(); } finally { Object.assign(LIVE_PARTS, before); LIVE_HOLDS.LIVE_PAGE_READS_SELLORA = hold; }
+}
+
+/** Every part a stand-in that says when it ran; `o` overrides some (a throw, an answer). */
+export function standIns(calls: string[], o: Partial<Record<LivePart, (x: LiveCtx, b?: string) => unknown>> = {}): Record<LivePart, LivePartFn> {
+  return Object.fromEntries(LIVE_ORDER.map(p => [p, async (x: LiveCtx, b?: string) => {
+    calls.push(p + (b ? ' ' + b : ''));
+    return o[p] ? o[p]!(x, b) : undefined;
+  }])) as Record<LivePart, LivePartFn>;
+}
+
+/** No part at all (as before 11b-2). */
+export const NO_PARTS = Object.fromEntries(LIVE_ORDER.map(p => [p, null])) as Record<LivePart, null>;
+
+/** The live job's campaign reports (spCampaigns / sbCampaigns / sdCampaigns, DAILY): two campaigns on the last day, one row on
+ *  the first, one with no date (left out). Products, Brands and Display apart (×1, ×2, ×3); CPC's impressions twice SP's.
+ *  Every figure exact in binary, so the sums and roundings are exact: Products' last day 150 · 15 · 3.625 · 3 · 30.125. */
+export function liveRows(a: AdsAsk): J[] {
+  const sp = a.type === 'spCampaigns', o = sp ? 'purchases7d' : 'purchases', s = sp ? 'sales7d' : 'sales';
+  const f = sp ? 1 : a.type === 'sbCampaigns' ? 2 : 3, n = a.brand === 'SP' ? 1 : 2;
+  return [
+    { date: a.end, campaignId: 'C1', impressions: 100 * f * n, clicks: 10 * f, cost: 1.125 * f, [o]: 1, [s]: 20.125 * f, purchases30d: 99, sales30d: 999 },
+    { date: a.end, campaignId: 'C2', impressions: 50, clicks: 5, cost: 2.5, [o]: 2, [s]: 10 },
+    { date: a.start + 'T00:00:00', campaignId: 'C1', impressions: 1, clicks: 0, cost: 0, [o]: 0, [s]: 0 },
+    { date: '', campaignId: 'C9', impressions: 999, clicks: 9, cost: 9, [o]: 9, [s]: 9 },
+  ];
 }

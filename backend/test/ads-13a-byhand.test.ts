@@ -147,7 +147,7 @@ test('status and state:copy (switch day): live or waiting with the names missing
   r = await run(['state:copy', 'NIGHTLY_STATE'], { stdin: '[1]' });
   same([r.code, r.out], [2, ['That is not a JSON object; nothing saved.']]);
   r = await run(['state:copy', 'LM_STATE']);
-  same([r.code, r.out], [2, ['Which stored value? NIGHTLY_STATE, V2N_STATE, MATCH_STATE, DEC_STATE']]);
+  same([r.code, r.out], [2, ['Which stored value? NIGHTLY_STATE, V2N_STATE, MATCH_STATE, DEC_STATE, LIVE_ADS_SP, LIVE_ADS_CPC, LIVE_ADSB_SP, LIVE_ADSB_CPC']]);
   r = await run(['nothing']);
   same([r.code, r.out], [2, ['Which one? status · state:copy <NAME> · nightly · v2 · match · ent · dec · live']]);
   assert.equal(amazon.calls.filter(c => c.api !== 'apps').length, 0);

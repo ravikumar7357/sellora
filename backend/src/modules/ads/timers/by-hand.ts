@@ -18,7 +18,9 @@
  *   npm run adsjobs -- live                         ONE run of liveSnapshotJob (batch 11b: modules/sales/timers)
  *   npm run adsjobs -- state:copy MATCH_STATE       SWITCH DAY: the stored value pasted in (JSON, ended by Ctrl-D) is saved
  *                                                   under its REAL name; NIGHTLY_STATE can come from Apps Script itself:
- *                                                   state:copy NIGHTLY_STATE --from-apps-script
+ *                                                   state:copy NIGHTLY_STATE --from-apps-script. Also a timer's other
+ *                                                   stored values (the live job's LIVE_ADS_SP …). --side: saved as
+ *                                                   side_<NAME>, for a side run to start from (never a real name)
  * LIVE OR SIDE (core/jobs/live.ts): a timer whose caches are all in MIRROR_SKIP runs LIVE (real names). Otherwise this is a
  * SIDE RUN: side_ copies, side state, side scratch — never a real name — and it starts ONLY when Apps Script's same pass is
  * done today and no other side run is going (core/jobs/side-run.ts), unless --force.
@@ -93,6 +95,16 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
       io.out('A side run first asks Apps Script whether its own pass is done today: not set: '
         + ['APPS_SCRIPT_URL', 'API_KEY'].filter(n => !s.config[n as 'API_KEY']).join(', ') + '. Or add --force.');
       return 2;
+    }
+    if (t.sideNeeds) {
+      const miss = await t.sideNeeds(d);
+      if (miss.length && !force) {
+        io.out('Refused: a side run of ' + t.name + ' starts from Apps Script\'s own stored values, copied into its side state first. Not copied yet: '
+          + miss.join(', ') + '. Paste each from Apps Script\'s Script properties (Project Settings): '
+          + miss.map(m => 'sellora adsjobs state:copy ' + m.replace(/^side_/, '') + ' --side').join(' · ') + ' (the value, then Ctrl-D). Or add --force.');
+        return 2;
+      }
+      if (miss.length) io.out('  --force: ' + miss.join(', ') + ' not copied: the side run starts them empty');
     }
     const gate = await openSideRun({ leases: s.leases, force,
       appsScriptDone: () => (ask ? t.appsScriptDone(ask, d) : Promise.resolve({ done: false, why: 'Apps Script not asked' })) });
@@ -181,12 +193,13 @@ async function status(s: Services, io: HandIo, o: HandOpts): Promise<number> {
 
 /** SWITCH DAY: Apps Script's stored value, saved under its REAL name (port-map 3c: MATCH_STATE, LM_STATE …). */
 async function stateCopy(s: Services, key: string, args: string[], io: HandIo, o: HandOpts): Promise<number> {
-  const t = ADS_TIMERS.find(x => x.stateKey && x.stateKey === key);
-  if (!t) { io.out('Which stored value? ' + ADS_TIMERS.map(x => x.stateKey).filter(Boolean).join(', ')); return 2; }
+  const t = ADS_TIMERS.find(x => (x.stateKey && x.stateKey === key) || x.copyKeys?.includes(key));
+  if (!t) { io.out('Which stored value? ' + ADS_TIMERS.flatMap(x => [x.stateKey, ...(x.copyKeys ?? [])]).filter(Boolean).join(', ')); return 2; }
+  const side = args.includes('--side');
   if (!s.props) { io.out('Not set: SUPABASE_URL, SUPABASE_SERVICE_KEY (the stored values live in the database).'); return 2; }
   const skip = mirrorSkipOf(s.config);
   const lc = liveCheck(t.writes, skip, t.waiting(skip));
-  if (lc.live && !args.includes('--force')) {
+  if (!side && lc.live && !args.includes('--force')) {
     io.out(t.name + ' is already LIVE here, so its own ticks write ' + key + ': copy it BEFORE its names go into MIRROR_SKIP (or add --force).');
     return 2;
   }
@@ -205,8 +218,10 @@ async function stateCopy(s: Services, key: string, args: string[], io: HandIo, o
   let v: J;
   try { v = JSON.parse(text); } catch { io.out('That is not JSON; nothing saved.'); return 2; }
   if (!v || typeof v !== 'object' || Array.isArray(v)) { io.out('That is not a JSON object; nothing saved.'); return 2; }
-  const d = timerDeps(s, naming(false), o.now ? { now: o.now } : {});
-  await s.props.setProperty(key, JSON.stringify(v));
-  io.out('Saved ' + key + ' (' + JSON.stringify(v).length + ' characters): ' + t.summary(await stateGet(d, key)));
+  const d = timerDeps(s, naming(side), o.now ? { now: o.now } : {});
+  const name = d.nm.state(key);
+  await s.props.setProperty(name, JSON.stringify(v));
+  io.out('Saved ' + name + ' (' + JSON.stringify(v).length + ' characters): '
+    + (t.stateKey === key ? t.summary(await stateGet(d, key)) : t.copySummary ? t.copySummary(key, v) : 'ok'));
   return 0;
 }

@@ -12,7 +12,7 @@ It is built in 5 steps. Each step is pushed on its own, and the job stays **held
 | Step | What | State |
 |---|---|---|
 | 11b-1 | The store for `sellora.live_snapshot` (core) and the job's shell: the parts' order, each part in its own try, the lease `job:live` (7 minutes), the hold, its `writes` | done (10 Dec) |
-| 11b-2 | The ad parts: `liveAdsTick_`, `liveAdsBackTick_` | to do |
+| 11b-2 | The ad parts: `liveAdsTick_`, `liveAdsBackTick_`; a side run starts from Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*`, copied in first | done (10 Dec) |
 | 11b-3 | The snapshot: `liveYoy_`, `liveRange_`, `liveHist_` (Vansh's functions, reused), `liveShopCpcTick_`, `liveRecentTick_` | to do |
 | 11b-4 | `liveMonthsTick_`, the months copy, `liveAmzTick_` (MSI) | to do |
 | 11b-5 | The side-run gate (Apps Script's quiet gap), `--until-done`, `--reset`, parity `--side batch-11`, the switch-day steps | to do |
@@ -23,6 +23,7 @@ It is built in 5 steps. Each step is pushed on its own, and the job stays **held
 |---|---|
 | `job.ts` | The job: the parts in Apps Script's order (`LIVE_PARTS`, `LIVE_ORDER`), the snapshot (`liveSnapshot_`), where the live page's rows go (`livePut_`), the hold (`LIVE_HOLDS`), the timer (`LIVE_TIMER`) |
 | `deps.ts` | What each part is handed (`LiveCtx`), and the side view of Vansh's sales functions (`liveSalesDeps`) |
+| `ads.ts` | The ad parts: `liveAdsTick_` (`LIVE_ADS_<b>`) and `liveAdsBackTick_` (`LIVE_ADSB_<b>`, cache `adsDay`) |
 
 ## The parts, in Apps Script's order
 
@@ -46,6 +47,38 @@ A part that isn't built yet is `null` in `LIVE_PARTS`. It is skipped, the run's 
 
 A side run (by hand, while the job is not live) writes `side_` copies of the caches and stored values only. It never
 touches a real name (`backend/src/core/jobs/live.ts`).
+
+## The ad parts (11b-2)
+
+**`liveAdsTick_`**, every run, for each brand:
+- It asks Amazon for three DAILY campaign reports, Products, Brands and Display (`spCampaigns`, `sbCampaigns`,
+  `sdCampaigns`), from a week back through today.
+- A report asked last run is collected once Amazon has finished it, then asked again.
+- It keeps them in the stored value `LIVE_ADS_<b>`. Vansh's `liveAdsRead_` (`live:yoy`) adds the three up for the page.
+
+**`liveAdsBackTick_`**, once a day per brand and type:
+- It asks for every day Amazon still hands out: Products 90 days back, Brands 59, Display 64, up to yesterday.
+- It adds them to the cache `adsDay`, so the archive grows past Amazon's window.
+- Its own state is the stored value `LIVE_ADSB_<b>`.
+
+Attribution is the one the Ads console shows a seller: Products uses 7-day (`purchases7d` / `sales7d`); Brands and
+Display use their plain `purchases` / `sales`. These are report requests and reads only; the three report types are on
+the read-only list.
+
+**A side run starts from Apps Script's own stored values.** No Apps Script route shows `LIVE_ADS_*` / `LIVE_ADSB_*`, so
+they are pasted in from its Script properties (Project Settings), one by one:
+
+```
+sellora adsjobs state:copy LIVE_ADS_SP --side      (paste the value, then Ctrl-D)
+sellora adsjobs state:copy LIVE_ADS_CPC --side
+sellora adsjobs state:copy LIVE_ADSB_SP --side
+sellora adsjobs state:copy LIVE_ADSB_CPC --side
+```
+
+`--side` saves them as `side_LIVE_ADS_SP` …, never under a real name. While any is missing, `sellora adsjobs live` is
+refused unless you add `--force`. Without the copies, the side run would start every type empty and ask Amazon for the
+whole archive again (Amazon's report quotas are shared with Apps Script). On switch day the same command **without**
+`--side` saves the real value; that is refused once the job is LIVE.
 
 ## Not here (decision 8a)
 
@@ -86,6 +119,26 @@ None of Vansh's files change.
 3. The snapshot keeps Apps Script's field order:
    `asOf, day, ly, lw, from, to, brands{SP, CPC}, shopCpcErr?, recentErr?, hist | histErr, monthsGid`.
    `asOf` is taken after both brands are done.
+
+4. The live report names carry the time in milliseconds (`live-sp-SP-1796688000000`; the archive's `liveback-…`), so
+   Amazon never hands back an older identical report as a "duplicate".
+5. A live report still building after 90 minutes counts as stuck and is asked again; in the archive, after 3 hours it is
+   dropped and asked again on the next run.
+6. Until it is collected, a live report is left alone: a type still building is not asked again in that run. A failed
+   report (`report FAILED: …`) or one whose status can't be read (`read: …`) is asked again at once.
+7. In the archive:
+   - a failed report marks **the day it was asked** as done;
+   - a refused ask (`ask: …`, `no report id (…)`) marks **today** as done, so it isn't tried again until tomorrow;
+   - a status that can't be read (`read: …`) is asked again on the next run;
+   - a collected report is not followed by a new ask in the same run.
+8. Amazon's own figure replaces an uploaded one (`lads:put`): that type comes out of the day's `u` marks, and an empty
+   `u: {}` stays.
+9. The archive rounds spend and sales to cents per type. `LIVE_ADS_<b>` keeps them unrounded; `liveAdsRead_` rounds the
+   three types' total.
+10. Errors keep their first characters: 140 in `LIVE_ADS_<b>`, 160 in `LIVE_ADSB_<b>`, 120 / 160 for a failed report's
+    reason.
+11. `LIVE_ADS_<b>` without `t` (the Products-only shape of the first day) or that isn't JSON starts afresh as `{ t: {} }`.
+12. A row with no date is left out of the fold.
 
 **Sellora-only (it matters only while parts are missing):** the snapshot is written only once every part in it is
 built, so the table never gets a half-made snapshot.

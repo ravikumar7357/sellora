@@ -9,21 +9,23 @@ import { SupabaseLiveSnapshotStore } from '../src/core/db/live-snapshot.ts';
 import { moduleJobs } from '../src/modules/index.ts';
 import { adsByHand } from '../src/modules/ads/timers/by-hand.ts';
 import { ADS_TIMERS, adsJobs } from '../src/modules/ads/timers/jobs.ts';
-import { LIVE_HOLDS, LIVE_ORDER, LIVE_PARTS, LIVE_TIMER, LIVE_WRITES, liveTick, liveWaiting, type LivePart } from '../src/modules/sales/timers/job.ts';
-import { liveSalesDeps, type LiveCtx, type LivePartFn } from '../src/modules/sales/timers/deps.ts';
+import { LIVE_ORDER, LIVE_TIMER, LIVE_WRITES, liveTick, liveWaiting } from '../src/modules/sales/timers/job.ts';
+import { liveSalesDeps } from '../src/modules/sales/timers/deps.ts';
+import { LIVE_COPY_KEYS } from '../src/modules/sales/timers/ads.ts';
 import { cacheRead_ as salesRead_, cacheWrite_ as salesWrite_, stored_ } from '../src/modules/sales/plumbing.ts';
 import { liveHist_ } from '../src/modules/sales/live.ts';
 import { supabaseStandIn } from './supabase-standin.ts';
 import { same } from './ads-standin.ts';
 import { MIN, runsOf, T0, type J } from './ads-13-standin.ts';
-import { Amazon11, timers11 } from './sales-11-standin.ts';
+import { Amazon11, NO_PARTS, standIns, timers11, withParts } from './sales-11-standin.ts';
 
-const WAIT_PARTS = 'parts liveAdsTick_, liveAdsBackTick_, liveYoy_, liveRange_, liveShopCpcTick_, liveRecentTick_, liveHist_, liveMonthsTick_, '
-  + 'liveAmzTick_, liveMonthsPublish_ (the months copy) are not in Sellora yet: turning off Apps Script\'s liveSnapshotJob would stop them';
+/** The parts still to come (11b-2 brought liveAdsTick_ and liveAdsBackTick_). */
+const TO_COME = ['liveYoy_', 'liveRange_', 'liveShopCpcTick_', 'liveRecentTick_', 'liveHist_', 'liveMonthsTick_', 'liveAmzTick_', 'liveMonthsPublish_ (the months copy)'];
+const ALL_GS = ['liveAdsTick_', 'liveAdsBackTick_', ...TO_COME];
+const WAIT_PARTS = 'parts ' + TO_COME.join(', ') + ' are not in Sellora yet: turning off Apps Script\'s liveSnapshotJob would stop them';
 const WAIT_HOLD = 'live.html, channels.html and Sellora-Backend\'s backfill still read Apps Script\'s published live sheet, which only its '
   + 'liveSnapshotJob writes (LIVE_PAGE_READS_SELLORA = false; decision 8a: set to true in the commit that moves the page to Sellora, after the freeze)';
-const NOT_HERE = 'not in Sellora yet: liveAdsTick_, liveAdsBackTick_, liveYoy_, liveRange_, liveShopCpcTick_, liveRecentTick_, liveHist_, '
-  + 'liveMonthsTick_, liveAmzTick_, liveMonthsPublish_ (the months copy)';
+const NOT_ANY = 'not in Sellora yet: ' + ALL_GS.join(', ');
 // T0 = 2026-12-08 00:00 UTC = 7 Dec 16:00 Pacific
 const DAYS = { day: '2026-12-07', ly: '2025-12-08', lw: '2026-11-30', from: '2026-11-15', to: '2026-12-01' };
 
@@ -37,22 +39,6 @@ function setup(o: { env?: Record<string, string> } = {}) {
   };
   const outside = () => amazon.calls.filter(c => c.api !== 'apps').length + amazon.shop.calls.length;
   return { amazon, t, run, outside };
-}
-
-/** Stand-in parts for a test (the real ones come in 11b-2 … 11b-4), and the hold; both put back as they were after. */
-async function withParts<T>(parts: Partial<Record<LivePart, LivePartFn>>, fn: () => Promise<T>, pageReadsSellora = false): Promise<T> {
-  const before = { ...LIVE_PARTS }, hold = LIVE_HOLDS.LIVE_PAGE_READS_SELLORA;
-  Object.assign(LIVE_PARTS, parts);
-  LIVE_HOLDS.LIVE_PAGE_READS_SELLORA = pageReadsSellora;
-  try { return await fn(); } finally { Object.assign(LIVE_PARTS, before); LIVE_HOLDS.LIVE_PAGE_READS_SELLORA = hold; }
-}
-
-/** Every part a stand-in that says when it ran; `o` overrides some (a throw, an answer). */
-function standIns(calls: string[], o: Partial<Record<LivePart, (x: LiveCtx, b?: string) => unknown>> = {}): Record<LivePart, LivePartFn> {
-  return Object.fromEntries(LIVE_ORDER.map(p => [p, async (x: LiveCtx, b?: string) => {
-    calls.push(p + (b ? ' ' + b : ''));
-    return o[p] ? o[p]!(x, b) : undefined;
-  }])) as Record<LivePart, LivePartFn>;
 }
 
 test('the timer: every 15 minutes, lease job:live 7 minutes, its writes; one of the timers (by hand: live); left out with the names when settings miss', () => {
@@ -95,24 +81,25 @@ test('the hold: WAITING whatever MIRROR_SKIP says — the parts not built, then 
   }, true);
 });
 
-test('no part built yet: a run by hand is refused without --force (its gate comes in 11b-5); with it, writes nothing, asks nothing, says what is missing', async () => {
+test('by hand: the gate refuses without --force (it comes in 11b-5); with no part, --force writes nothing, asks nothing, says what is missing', async () => {
   const { t, run, outside } = setup();
+  for (const k of LIVE_COPY_KEYS) await t.services.props!.setProperty('side_' + k, '{}');   // 11b-2: a side run starts from them
   let r = await run(['live']);
   same([r.code, r.out], [2, [
     'live: SIDE RUN — writes side_ copies only (side_live, side_liveSnapshot), never a real name. Not live: not in MIRROR_SKIP: ' + LIVE_WRITES.join(', ') + '; ' + WAIT_PARTS + '; ' + WAIT_HOLD + '.',
     'Refused: the live job\'s side-run gate (Apps Script\'s quiet gap between its 15-minute runs) is not built yet (batch 11b-5): with --force, run it only just after '
       + 'Apps Script\'s run — a side run now would share Amazon\'s limits with it. Try again once it is done, or add --force.',
   ]]);
-  r = await run(['live', '--force']);
+  r = await withParts(NO_PARTS, () => run(['live', '--force']));
   same([r.code, r.out.slice(1)], [0, [
     '  --force: NOT checked that Apps Script\'s pass is done, nor that no other side run is going',
-    'tick 1: ok · snapshot never made · ' + NOT_HERE,
+    'tick 1: ok · snapshot never made · ' + NOT_ANY,
   ]]);
   same(runsOf(t.jobLog).map(x => [x.job, x.status, x.rows]), [['side_live', 'ok', 0]]);
   same((await t.services.cacheDocs!.list()).map(x => x.name), []);
   assert.equal(await t.services.liveSnapshot!.read('snapshot'), null);
   assert.equal(outside(), 0, 'no Amazon or Shopify call');
-  r = await run(['live', '--reset', '--force']);
+  r = await withParts(NO_PARTS, () => run(['live', '--reset', '--force']));
   assert.equal(r.out.at(-2), 'live has no pass to reset: every run reads everything.');
 });
 

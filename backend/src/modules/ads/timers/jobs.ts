@@ -42,6 +42,13 @@ export interface AdsTimer {
   tick: (d: TimerDeps) => Promise<JobResult>;
   /** Is Apps Script's same pass done today? Asked read-only, before a side run by hand. */
   appsScriptDone: (ask: AppsScriptAsk, d: TimerDeps) => Promise<SideCheck>;
+  /** Other stored values `state:copy` may save (pasted from Apps Script's Script properties; --side: as side_<NAME>). */
+  copyKeys?: readonly string[];
+  /** One line about such a value, for the screen. */
+  copySummary?: (key: string, v: J) => string;
+  /** Before a side run: the side_ stored values that must be copied from Apps Script first (the names missing). The side
+   *  run is refused while any is missing, unless --force. */
+  sideNeeds?: (d: TimerDeps) => Promise<string[]>;
   /** Before a side run: copy what its side state cannot know from Apps Script (a note for the screen, or null). */
   seedSide?: (ask: AppsScriptAsk | null, d: TimerDeps) => Promise<string | null>;
   /** The pass is finished (or there is none to do): --until-done stops. `today` = the script's day. */
