@@ -28,6 +28,7 @@ import type { AdsTimer } from '../../ads/timers/jobs.ts';
 import { nowStamp_, stateGet, todayLocal, type TimerDeps } from '../../ads/timers/deps.ts';
 import { msgOf } from '../../ads/plumbing.ts';
 import type { J } from '../plumbing.ts';
+import { lmReports_, lmReportsIn_, lmSkuList_ } from './lm-reports.ts';
 import {
   LM_BRANDS, LM_BUDGET_MS, LM_EARLY_MIN, LM_FULL_HOURS, LM_JOB, LM_KEY, LM_LABEL, LM_LIGHT_EVERY_MIN, LM_LIGHT_FROM, LM_LIGHT_TO,
   LM_TICK_FULL_MIN, LM_TICK_GAP_MIN, LM_TICK_MIN, LM_TIMER_KEY, LM_USAGE_KEY, lmAddDays_, lmAplusScr_, lmCtx, lmDropScr_, lmDropScratch_,
@@ -63,7 +64,7 @@ export const LM_PART_STEP: Readonly<Record<keyof LmParts, string>> = {
   lmFinishFull_: '12a-4', lmLight_: '12a-5', lmAplusDue_: '12a-5', lmAplusPlan_: '12a-5', lmAplusStep_: '12a-5',
 };
 export const LM_PARTS: LmParts = {
-  lmReports_: null, lmReportsIn_: null, lmSkuList_: null, lmItems_: null, lmCatalogStep_: null, lmWrite_: null, lmFinishFull_: null,
+  lmReports_, lmReportsIn_, lmSkuList_, lmItems_: null, lmCatalogStep_: null, lmWrite_: null, lmFinishFull_: null,
   lmLight_: null, lmAplusDue_: null, lmAplusPlan_: null, lmAplusStep_: null,
 };
 

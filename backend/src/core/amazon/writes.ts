@@ -76,14 +76,15 @@ export function knownRead(method: string, path: string): string | null {
 /** The report types a ported route asks createReport for (createReport is a read whatever the type: Amazon only builds a
  *  file). Listed by name so a test can show each one is sent with AMAZON_WRITES=0. */
 export const SP_REPORT_TYPES_READ: { type: string; by: string }[] = [
-  { type: 'GET_MERCHANT_LISTINGS_ALL_DATA', by: 'lh:create (batch 7b)' },
+  { type: 'GET_MERCHANT_LISTINGS_ALL_DATA', by: 'lh:create (batch 7b); lmTick: the All Listings report (batch 12a-2)' },
   { type: 'GET_BRAND_ANALYTICS_SEARCH_QUERY_PERFORMANCE_REPORT', by: 'listing:sqpAsk (batch 7c); liveSnapshotJob: liveAmzTick_ sqp (batch 11b-4)' },
   { type: 'GET_BRAND_ANALYTICS_SEARCH_TERMS_REPORT', by: 'baCreate_ type terms (batch 7c helper)' },
   { type: 'GET_BRAND_ANALYTICS_MARKET_BASKET_REPORT', by: 'listing:basketAsk (batch 7c); liveSnapshotJob: liveAmzTick_ bask (batch 11b-4)' },
-  { type: 'GET_FBA_INVENTORY_PLANNING_DATA', by: 'age:create (batch 4); liveSnapshotJob: liveAmzTick_ age (batch 11b-4)' },
+  { type: 'GET_FBA_INVENTORY_PLANNING_DATA', by: 'age:create (batch 4); liveSnapshotJob: liveAmzTick_ age (batch 11b-4); lmTick: the FBA stock report (batch 12a-2)' },
   { type: 'GET_SALES_AND_TRAFFIC_REPORT', by: 'traffic:create (batch 6); the nightly sessions step (batch 13a); matchTick: Business Reports by date, matchBiz (batch 13c); liveSnapshotJob: liveAmzTick_ tr / trLy (batch 11b-4)' },
   { type: 'GET_FBA_REIMBURSEMENTS_DATA', by: 'the reimbPaid job (batch 14)' },
   { type: 'GET_LEDGER_DETAIL_VIEW_DATA', by: 'the reimbLedger job (batch 14)' },
+  { type: 'GET_MERCHANTS_LISTINGS_FYP_REPORT', by: 'lmTick: the Suppressed listings report (batch 12a-2)' },
 ];
 
 /** THE KNOWN ADS READS, by name (batch 6, 8 Dec 2026): the Ads API calls the ported ads routes make. isAdsWrite already

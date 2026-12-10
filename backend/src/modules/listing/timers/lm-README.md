@@ -12,6 +12,7 @@ Vansh's timers in this folder (`apm.ts`, `kws.ts`, `style.ts`, batches 12b–12d
 | File | What |
 |---|---|
 | `lm-core.ts` | the constants, `LM_STATE` (`lmState_`, `lmSave_`), the error and note lines, the time helpers, the tab and scratch names |
+| `lm-reports.ts` | step 1 of a full pass (12a-2): the three reports (`lmReports_`, `lmAsk_`, `lmCollect_`, `lmDoc_`, `lmRepRetry_`, `lmReportsIn_`) and the SKU list (`lmSkuList_`) |
 | `lm.ts` | the tick (`lmTick` / `lmTick_`: the order), a full pass's step (`lmFullStep_`), the rate (`lmTimer_`, `lmRate`), the script minutes (`lmUsageAdd_`), `--reset` (`lmRunNow`), `--aplus-now` (`lmAplusNow`), the screen's summary and `LM_TIMER` |
 
 ## Built in 5 commits
@@ -46,6 +47,18 @@ timer stays WAITING, even with all its names in `MIRROR_SKIP`. It never goes liv
 - The script minutes (`LM_USAGE`: today's minutes, runs, the longest run, gaps of over 25 minutes between two ticks) are
   counted as Apps Script does. The daily limit beside them (`lmDailyLimit_`: 90 or 360 minutes, from the account's kind)
   is Apps Script's. Sellora has no such limit, so it is shown on the screen only.
+
+- **The reports (12a-2).** A report Amazon has not finished after 50 minutes is asked for again; a report that fails is
+  asked again up to 3 times, then given up. Without the All Listings report the brand is 'gave' for this pass: nothing of
+  it is touched and the cache keeps the last good data. A Suppressed listings report that ends CANCELLED means "none
+  suppressed" (Amazon cancels a report with nothing in it). An All Listings report with no listings is a failure, never
+  "no listings". A report whose first line does not contain "sku" counts as "came back without its header row" (any
+  first line that contains "sku" counts as the header).
+- **The FBA stock report** comes through Inventory's own `ageCreate_` / `agePoll_` (batch 4), which keep only the 3,000
+  SKUs with the most ageing stock: a SKU past those has no stock number from this pass.
+- The reports wait in scratch `lmScr_<b>_R` (one piece, the last copy kept) until the write; the SKU list in `lmScr_<b>_K`.
+  Before the All Listings report is in, the SKU list is the last pass's (the SKUs in `lmMeta`'s part tabs); the very first
+  pass waits for the report.
 
 ## Not ported
 

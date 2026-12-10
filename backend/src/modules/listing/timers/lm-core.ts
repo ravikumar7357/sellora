@@ -12,6 +12,7 @@
  *   lmBook_() (no spreadsheet: nothing is asked of Amazon)   the database settings, in the timer's needs */
 import type { Brand } from '../../../core/amazon/types.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
+import { readAll } from '../../../core/gas/scratch.ts';
 import { nowStamp_, stateGet, type TimerDeps } from '../../ads/timers/deps.ts';
 import type { J } from '../plumbing.ts';
 
@@ -30,6 +31,10 @@ export const LM_BRANDS: readonly Brand[] = ['SP', 'CPC'];
 export const LM_LABEL: Record<Brand, string> = { SP: 'Ridhi', CPC: 'CPC' };
 export const LM_REPORTS = { L: 'GET_MERCHANT_LISTINGS_ALL_DATA', F: 'GET_MERCHANTS_LISTINGS_FYP_REPORT', S: 'GET_FBA_INVENTORY_PLANNING_DATA' } as const;
 export const LM_REPORT_NAME = { L: 'All Listings report', F: 'Suppressed listings report', S: 'FBA stock report' } as const;
+/** One of a brand's three reports: L All Listings, F Suppressed, S FBA stock. */
+export type LmRep = keyof typeof LM_REPORTS;
+export const LM_TRIES = 3;
+export const LM_REPORT_WAIT_MS = 50 * 60000;    // a report Amazon has not finished after this is asked for again
 export const LM_TICK_GAP_MIN = 25;              // no tick for this long while the timer is on: Apps Script is skipping it
 
 /** What every part of a tick is handed. */
@@ -83,6 +88,19 @@ export const lmAplusScr_ = (b: string): string => 'lmApScr_' + b;
 /** A scratch name (lmScr_(b, kind) — here without Apps Script's tab number: that is the piece's k). */
 export const lmScr_ = (b: string, kind: string): string => 'lmScr_' + b + '_' + kind;
 export const LM_SCR_KINDS = ['R', 'K', 'A', 'L', 'C'] as const;
+
+/** lmPut_ / lmGet_ for a scratch tab: a piece {k, v} appended under the scratch name, the last copy of each k kept. A tab
+ *  Apps Script writes over (R the reports, K the SKU list, A the ASINs) is k 'v'; a numbered tab (lmScr_<b>_L_<n>,
+ *  lmScr_<b>_C_<n>) is k 'n<n>' of lmScr_<b>_L / _C. null = none (lmGet_ of a tab that is not there). */
+const lmScrK_ = (n?: number) => (n == null ? 'v' : 'n' + n);
+export async function lmScrPut_(x: LmCtx, name: string, obj: unknown, n?: number): Promise<void> {
+  await x.d.scratch.append(x.d.nm.job(LM_JOB), name, { k: lmScrK_(n), v: obj });
+}
+export async function lmScrGet_(x: LmCtx, name: string, n?: number): Promise<J> {
+  const all = await readAll<J>(x.d.scratch, x.d.nm.job(LM_JOB), name), k = lmScrK_(n);
+  const p = all.filter(q => q && q.k === k).pop();
+  return p ? p.v : null;
+}
 
 /** lmDropTab_ for a scratch tab (housekeeping only: never fails the tick). */
 export async function lmDropScr_(x: LmCtx, name: string): Promise<void> {
