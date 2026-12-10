@@ -34,12 +34,15 @@ export interface TimerDeps extends AdsDeps {
   leases: Services['leases'];
   /** sellora.live_snapshot (the live job, batch 11b: written only when it runs LIVE); null without a database. */
   liveSnapshot: Services['liveSnapshot'];
+  /** Ctrl-C on a by-hand run (HandIo.signal). Only waits that are safe to cut short use it (stopWait_): the live job's
+   *  2-minute watch of Apps Script's caches (12-0). A tick's own waits never do. */
+  stop?: AbortSignal;
   /** v2 only (13b): where the MAIN nightly's state comes from. Not set = Sellora's NIGHTLY_STATE (through the naming); a
    *  side run sets it to Apps Script's ?cacheState, because the main pass is still Apps Script's. */
   mainNightly?: () => Promise<J>;
 }
 
-export function timerDeps(s: Services, nm: Naming, o: { log?: TimerLog; now?: () => number } = {}): TimerDeps {
+export function timerDeps(s: Services, nm: Naming, o: { log?: TimerLog; now?: () => number; stop?: AbortSignal } = {}): TimerDeps {
   const log = o.log ?? { info: () => undefined };
   const base = adsDeps(s, log);
   const now = o.now ?? base.now;
@@ -54,7 +57,17 @@ export function timerDeps(s: Services, nm: Naming, o: { log?: TimerLog; now?: ()
       log: { warn: (x, m) => (log.warn ?? log.info)(x, m) }, now: () => new Date(now()) }, job, msg),
     leases: s.leases,
     liveSnapshot: s.liveSnapshot,
+    ...(o.stop ? { stop: o.stop } : {}),
   };
+}
+
+/** d.sleep(ms), cut short by Ctrl-C on a by-hand run (d.stop). true = stopped. */
+export async function stopWait_(d: Pick<TimerDeps, 'sleep' | 'stop'>, ms: number): Promise<boolean> {
+  const stop = d.stop;
+  if (stop?.aborted) return true;
+  if (!stop) { await d.sleep(ms); return false; }
+  await Promise.race([d.sleep(ms), new Promise<void>(res => stop.addEventListener('abort', () => res(), { once: true }))]);
+  return stop.aborted;
 }
 
 export const nowStamp_ = (d: Pick<TimerDeps, 'now' | 'tz'>) => formatDate(new Date(d.now()), d.tz, 'yyyy-MM-dd HH:mm');

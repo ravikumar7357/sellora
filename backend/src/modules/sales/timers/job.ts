@@ -16,7 +16,8 @@
  * route shows them: they are pasted from its Script properties, `sellora adsjobs state:copy LIVE_ADS_SP --side`). Without
  * them it is refused unless --force: it would start every type empty and ask Amazon for the whole archive again.
  * A side run NEVER OVERLAPS an Apps Script run (they share Amazon's limits and report quotas): each run goes only in Apps
- * Script's quiet gap, when its run wrote cache recent 4 to 8 minutes ago (liveAppsGap) — one side run per Apps Script run.
+ * Script's quiet gap, when its run wrote cache recent 4 to 8 minutes ago AND its caches amzWip and monthWip (written after
+ * recent) have not changed for 2 minutes (liveAppsGap, 12-0) — one side run per Apps Script run.
  * `sellora adsjobs live --until-done` waits for each gap until today's months pass is done; --reset starts a fresh months
  * pass (in a side run its side copy: else it sees Apps Script's finished pass of today, mirrored, and reads nothing).
  *
@@ -35,7 +36,7 @@ import type { JobResult } from '../../../core/jobs/runner.ts';
 import { askAppsScript, type AppsScriptAsk } from '../../../core/jobs/side-run.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
 import type { AdsTimer, GapCheck } from '../../ads/timers/jobs.ts';
-import { cacheRead_, type TimerDeps } from '../../ads/timers/deps.ts';
+import { cacheRead_, stopWait_, type TimerDeps } from '../../ads/timers/deps.ts';
 import { LIVE_TZ } from '../live.ts';
 import { msgOf } from '../plumbing.ts';
 import { LIVE_JOB, LIVE_SIDE_DOCS, liveCtx, livePut_, type J, type LiveCtx, type LivePartFn } from './deps.ts';
@@ -156,16 +157,54 @@ export async function liveState(d: TimerDeps): Promise<J> {
  *  its run; the steps after it (months, MSI, the months copy) take under 4 minutes, and the next run starts 15 minutes after
  *  this one did: so that run is over and the next one is at least 7 minutes away. */
 export const LIVE_GAP_FROM_MS = 4 * MIN, LIVE_GAP_TO_MS = 8 * MIN;
+/** 12-0: Apps Script's run writes these AFTER recent (liveSnapshotJob: liveMonthsTick_ → monthWip, then liveAmzTick_ →
+ *  amzWip; SalesLive.gs:417-418). The gap opens only once neither has changed for LIVE_QUIET_MS: that run is really over. */
+export const LIVE_QUIET_CACHES = ['amzWip', 'monthWip'] as const;
+export const LIVE_QUIET_MS = 2 * MIN;
+const QUIET_NAMES = LIVE_QUIET_CACHES.join(' and ');
 
-/** Is now Apps Script's quiet gap? Asks ?cache=recent, read-only. `mark` = that run's recent `at`. */
-export async function liveAppsGap(ask: AppsScriptAsk, d: TimerDeps): Promise<GapCheck> {
+/** recent's time, and whether it is 4 to 8 minutes ago. Asks ?cache=recent, read-only. */
+async function liveRecentLook(ask: AppsScriptAsk, d: TimerDeps): Promise<GapCheck & { said?: string }> {
   const a = await askAppsScript(ask, { cache: 'recent' });
   if (!a.ok) return { done: false, why: 'Apps Script has no cache recent (' + String(a.error || '?').slice(0, 120) + '): cannot tell when its live run was', mark: '' };
   const at = String(((a.data || {}) as J).at || ''), ms = Date.parse(at);
   if (!at || isNaN(ms)) return { done: false, why: 'Apps Script\'s cache recent has no time (' + (at || 'none') + '): cannot tell when its live run was', mark: '' };
   const ago = d.now() - ms, said = 'Apps Script\'s live run wrote recent at ' + at + ' (' + (ago / MIN).toFixed(1) + ' minutes ago)';
-  if (ago >= LIVE_GAP_FROM_MS && ago <= LIVE_GAP_TO_MS) return { done: true, why: 'In Apps Script\'s quiet gap: ' + said + '; its next run is at least 7 minutes away', mark: at };
+  if (ago >= LIVE_GAP_FROM_MS && ago <= LIVE_GAP_TO_MS) return { done: true, why: '', mark: at, said };
   return { done: false, why: 'Not in Apps Script\'s quiet gap: ' + said + '; a side run goes only 4 to 8 minutes after it', mark: at };
+}
+
+/** Apps Script's answers for amzWip and monthWip, as text (read-only ?cache=; "nothing cached yet" is an answer too). */
+async function liveQuietLook(ask: AppsScriptAsk): Promise<string[]> {
+  const out: string[] = [];
+  for (const c of LIVE_QUIET_CACHES) out.push(JSON.stringify(await askAppsScript(ask, { cache: c })));
+  return out;
+}
+
+/** Is now Apps Script's quiet gap? Its run wrote recent 4 to 8 minutes ago, and (12-0) amzWip and monthWip, which it writes
+ *  after recent, have not changed for 2 minutes: read, wait 2 minutes, read again — and it is STILL 4 to 8 minutes after
+ *  that same recent. All read-only (?cache=). `mark` = that run's recent `at`. Ctrl-C on a by-hand run (d.stop) ends the
+ *  wait at once: not a gap. */
+export async function liveAppsGap(ask: AppsScriptAsk, d: TimerDeps): Promise<GapCheck> {
+  const first = await liveRecentLook(ask, d);
+  if (!first.done) return { done: false, why: first.why, mark: first.mark };
+  const from = d.now(), before = await liveQuietLook(ask);
+  if ((await stopWait_(d, LIVE_QUIET_MS)) || d.now() - from < LIVE_QUIET_MS) {
+    return { done: false, why: 'Stopped while watching Apps Script\'s ' + QUIET_NAMES + ' for 2 minutes', mark: first.mark };
+  }
+  const after = await liveQuietLook(ask), second = await liveRecentLook(ask, d);
+  if (!second.done) return { done: false, why: second.why, mark: second.mark };
+  if (second.mark !== first.mark) {
+    return { done: false, why: 'Not in Apps Script\'s quiet gap: its live run wrote recent again (at ' + second.mark + ', before at ' + first.mark
+      + ') while ' + QUIET_NAMES + ' were watched', mark: second.mark };
+  }
+  const changed = LIVE_QUIET_CACHES.filter((_, i) => before[i] !== after[i]);
+  if (changed.length) {
+    return { done: false, why: 'Not in Apps Script\'s quiet gap: ' + second.said + ', but its run is still writing: ' + changed.join(' and ')
+      + ' changed within 2 minutes (it writes ' + QUIET_NAMES + ' after recent)', mark: first.mark };
+  }
+  return { done: true, why: 'In Apps Script\'s quiet gap: ' + second.said + ', and ' + QUIET_NAMES + ' have not changed for 2 minutes; '
+    + 'its next run is at least 7 minutes away', mark: first.mark };
 }
 
 /** One line about the months pass, for the screen. */

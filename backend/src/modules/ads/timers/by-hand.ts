@@ -27,7 +27,8 @@
  * SIDE RUN: side_ copies, side state, side scratch — never a real name — and it starts ONLY when Apps Script's same pass is
  * done today and no other side run is going (core/jobs/side-run.ts), unless --force. A timer whose Apps Script twin runs
  * all day (live, every 15 minutes) goes instead only in Apps Script's quiet gap, before EVERY tick (its sideGap): with
- * --until-done it waits for a gap — the first one too — a check a minute, at most 30 minutes each time.
+ * --until-done it waits for a gap — the first one too — a check a minute, at most 30 minutes each time. A gap check may
+ * itself wait (the live job watches two of Apps Script's caches for 2 minutes, 12-0): Ctrl-C cuts that wait short too.
  * Every tick goes through the runner (one job_runs row: "nightly" or "side_nightly", "v2" or "side_v2", "match", "ent",
  * "dec" or their side_ names; its lease). Amazon: reads only.
  * Exit 0 = ok, 1 = a tick failed, 2 = refused / not set up. */
@@ -90,7 +91,7 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
   const skip = mirrorSkipOf(s.config);
   const lc = liveCheck(t.writes, skip, t.waiting(skip));
   const nm = naming(!lc.live);
-  const d = timerDeps(s, nm, { ...(o.log ? { log: o.log } : {}), ...(o.now ? { now: o.now } : {}) });
+  const d = timerDeps(s, nm, { ...(o.log ? { log: o.log } : {}), ...(o.now ? { now: o.now } : {}), ...(io.signal ? { stop: io.signal } : {}) });
   if (lc.live) io.out(t.name + ': LIVE — every cache it writes is in MIRROR_SKIP; this writes the REAL caches.');
   else {
     io.out(t.name + ': SIDE RUN — writes side_ copies only (' + nm.job(t.name) + ', ' + stateLabel(t, d) + '), never a real name. Not live: '
@@ -99,6 +100,7 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
 
   let slot: SideSlot | null = null, ask: AppsScriptAsk | null = null, mark = '';
   const gapOf = t.sideGap;
+  let found: GapCheck | null = null;                  // --until-done's first gap: the gate takes it as it is (no second check)
   if (nm.side) {
     ask = appsScriptAsk(s);
     if (!ask && !force) {
@@ -120,16 +122,17 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
       // --until-done waits for the first quiet gap too (no slot held while waiting)
       const w = await waitForGap(s, gapOf, ask, d, '', io, null, o, true);
       if (!w.ok) { io.out(w.why === STOPPED ? w.why : 'Refused: ' + w.why); return 2; }
+      found = w.gap;
     }
     const gate = await openSideRun({ leases: s.leases, force,
       appsScriptDone: async () => {
         if (!ask) return { done: false, why: 'Apps Script not asked' };
         if (!gapOf) return t.appsScriptDone(ask, d);
-        const g = await gapOf(ask, d);
+        const g = found ?? await gapOf(ask, d);
         mark = g.mark;
         return g;
       } });
-    if (!gate.ok) { io.out('Refused: ' + gate.why); return 2; }
+    if (!gate.ok) { io.out(io.signal?.aborted ? STOPPED : 'Refused: ' + gate.why); return 2; }
     gate.notes.forEach(n => io.out('  ' + n));
     slot = gate.slot;
     if (t.seedSide) {
@@ -140,6 +143,7 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
 
   let code = 0;
   try {
+    if (io.signal?.aborted) { io.out(STOPPED); return 2; }   // Ctrl-C during the gate's check: no tick
     if (args.includes('--reset') && !t.reset) io.out(t.name + ' has no pass to reset: every run reads everything.');
     else if (args.includes('--reset') && t.reset) {
       const reset = t.reset;
@@ -197,6 +201,7 @@ async function waitForGap(s: Services, gapOf: NonNullable<AdsTimer['sideGap']>, 
     }
     let g: GapCheck;
     try { g = await gapOf(ask, d); } catch (e) { g = { done: false, why: 'could not ask Apps Script: ' + msgOf(e), mark: last }; }
+    if (io.signal?.aborted) return { ok: false, why: STOPPED };
     if (g.done && g.mark !== last) return { ok: true, gap: g };
     if (n === 0 && !slot) io.out('Waiting for Apps Script\'s quiet gap (a check a minute, at most ' + Math.round(waitMs / 60_000) + ' minutes): ' + g.why);
     if (d.now() >= until) {

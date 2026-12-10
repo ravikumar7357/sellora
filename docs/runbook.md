@@ -79,8 +79,10 @@ limits and report quotas). The command enforces these rules; `--force` skips the
    (`stSettled`, `stRecent`, `tgtSettled`, `tgtRecent`, `plcSettled`, `plcRecent`) were all written today after 15:00 and
    nothing new came for 30 minutes (as for match, no Apps Script route shows `DEC_STATE`). For live (batch 11b, Apps
    Script's `liveSnapshotJob`, every 15 minutes, so there is no pass to wait for): only in Apps Script's **quiet gap**,
-   when its `?cache=recent` was written 4 to 8 minutes ago (its run is over, the next one is at least 7 minutes away),
-   checked before EVERY run, at most one side run per Apps Script run.
+   when its `?cache=recent` was written 4 to 8 minutes ago (its run is over, the next one is at least 7 minutes away)
+   and (12-0) its `?cache=amzWip` and `?cache=monthWip`, written after `recent`, have not changed for 2 minutes (read,
+   wait 2 minutes, read again; still 4 to 8 minutes after `recent`), checked before EVERY run, at most one side run per
+   Apps Script run.
 2. **One side run at a time, of any job:** a 15-minute slot (`side-run` in `job_cursor`), taken again before every tick.
 3. **It never writes a real name.** It writes `side_<name>` (`side_weekly`, `side_v2_weekly`, `side_matchBiz` …), its
    state `side_NIGHTLY_STATE` / `side_V2N_STATE` / `side_MATCH_STATE` / `side_DEC_STATE` (ent keeps none) and its scratch `side_nightly` / `side_v2`. The real names stay the mirror's. Where a cache adds onto what is already there (sessions),

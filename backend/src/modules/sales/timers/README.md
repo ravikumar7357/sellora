@@ -17,6 +17,7 @@ the page reads Sellora (below).
 | 11b-3 | The snapshot: `liveYoy_`, `liveRange_`, `liveHist_` (Vansh's functions, reused), `liveShopCpcTick_`, `liveRecentTick_` | done (10 Dec) |
 | 11b-4 | `liveMonthsTick_`, the months copy, `liveAmzTick_` (MSI; its inventory is not in Sellora yet) | done (10 Dec) |
 | 11b-5 | The side-run gate (Apps Script's quiet gap), `--until-done`, `--reset`, parity `--side batch-11`, the switch-day steps | done (10 Dec) |
+| 12-0 | The quiet gap also waits until Apps Script's `amzWip` and `monthWip` have not changed for 2 minutes | done (10 Dec) |
 
 ## Files
 
@@ -170,6 +171,13 @@ limits and report quotas).
 Apps Script's `?cache=recent` (asked read-only) was written **4 to 8 minutes ago**: that run is over (the steps after
 `recent` take under 4 minutes) and the next one is at least 7 minutes away. Otherwise it is refused, and says why. The
 check is made before **every** run, not only the first, and a side run goes at most once per Apps Script run.
+
+**12-0: and Apps Script's run has stopped writing.** It writes `monthWip` and `amzWip` AFTER `recent` (its
+`liveSnapshotJob`: the months report, then MSI). So inside those 4 to 8 minutes the check also reads Apps Script's
+`?cache=amzWip` and `?cache=monthWip` (read-only), **waits 2 minutes, reads them again** (and `recent`): the gap opens
+only if neither changed AND it is still 4 to 8 minutes after that same `recent`. Still changing → refused, naming which
+one; `--until-done` keeps checking (a check a minute) and takes the next gap that is quiet. In practice a run starts 6 to
+8 minutes after `recent`. Ctrl-C during the 2-minute wait stops at once.
 
 **One side run at a time**, of any job: the same 15-minute slot as the ads timers (`side-run` in `job_cursor`).
 
