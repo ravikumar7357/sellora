@@ -8,8 +8,9 @@
  *   liveAmzTick_      live.html's MSI data (amzPage, amzWip)
  *   the months copy   liveMonthsPublish_'s data (LIVE_MONTHS_STAMP: copied only when it changed)
  * A part not built yet is null in LIVE_PARTS: skipped, named in the run's note, and the job stays WAITING. In: the ad parts
- * (11b-2, ads.ts). To come: the snapshot parts (11b-3), months, MSI and the months copy (11b-4). The snapshot is written
- * only once every part in it is here (never a half-made snapshot).
+ * (11b-2, ads.ts) and the snapshot's parts (11b-3, snapshot.ts: Vansh's liveYoy_ / liveRange_ / liveHist_ as they are,
+ * liveShopCpcTick_, liveRecentTick_). To come: months, MSI and the months copy (11b-4). The snapshot is written only once
+ * every part in it is here (never a half-made snapshot).
  * A SIDE RUN starts from Apps Script's own LIVE_ADS_<b> / LIVE_ADSB_<b>, copied into its side state first (no Apps Script
  * route shows them: they are pasted from its Script properties, `sellora adsjobs state:copy LIVE_ADS_SP --side`). Without
  * them it is refused unless --force: it would start every type empty and ask Amazon for the whole archive again.
@@ -33,6 +34,7 @@ import { cacheRead_, type TimerDeps } from '../../ads/timers/deps.ts';
 import { msgOf } from '../plumbing.ts';
 import { LIVE_JOB, liveCtx, type J, type LiveCtx, type LivePartFn } from './deps.ts';
 import { LIVE_COPY_KEYS, liveAdsBackTick_, liveAdsCopySummary, liveAdsTick_ } from './ads.ts';
+import { liveHistPart, liveRangePart, liveRecentTick_, liveShopCpcTick_, liveYoyPart } from './snapshot.ts';
 
 const MIN = 60_000;
 
@@ -55,7 +57,8 @@ export const LIVE_ORDER = Object.keys(LIVE_PART_INFO) as LivePart[];
 
 /** The code of each part; null = not in Sellora yet. */
 export const LIVE_PARTS: Record<LivePart, LivePartFn | null> = {
-  ads: liveAdsTick_, adsBack: liveAdsBackTick_, yoy: null, range: null, shopCpc: null, recent: null, hist: null, months: null, amz: null, monthsCopy: null,
+  ads: liveAdsTick_, adsBack: liveAdsBackTick_, yoy: liveYoyPart, range: liveRangePart, shopCpc: liveShopCpcTick_, recent: liveRecentTick_,
+  hist: liveHistPart, months: null, amz: null, monthsCopy: null,
 };
 
 /** What goes into the snapshot JSON: it is written only when every one of these is here. */

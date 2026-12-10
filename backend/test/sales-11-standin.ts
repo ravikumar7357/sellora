@@ -1,7 +1,11 @@
 /* Batch 11 stand-ins (Vishesh's own file, rule 16): the batch 13 stand-in Amazon (test/ads-13-standin.ts) plus a stand-in
  * Shopify — the two stores' Admin API `GET /orders.json`, paged through the Link header as Shopify does. No real Shopify.
- * 11b: stand-in parts for the live job, and its campaign reports' rows. */
+ * 11b: stand-in parts for the live job, and its campaign reports' rows; Amazon's Sales API (getOrderMetrics) by Pacific
+ * hour or day, for liveYoy_, liveRange_ and liveRecentTick_. */
 import assert from 'node:assert/strict';
+import { SP_HOSTS } from '../src/core/amazon/types.ts';
+import { formatDate } from '../src/core/gas/utilities.ts';
+import { PACIFIC } from '../src/core/lib/time.ts';
 import type { MemoryOrdersStore } from '../src/core/db/orders.ts';
 import type { Services } from '../src/core/services.ts';
 import { Amazon13, timers13, type AdsAsk, type Clock, type J } from './ads-13-standin.ts';
@@ -64,14 +68,60 @@ export class Shop11 {
   }
 }
 
-/** The batch 13 Amazon with Shopify beside it. */
+/** One getOrderMetrics call: the brand, the interval asked (as sent) and the granularity. */
+export interface MetricAsk { brand: string; start: string; end: string; gran: string }
+
+/** The stand-in Sales API's figures for one bucket: a Pacific day (hh null) or one hour of it. Exact in binary, so every sum
+ *  and rounding is exact: CPC twice SP; last year 1000 orders more; sales always end in .125 (rounded to cents: .13). */
+export function metricOf(brand: string, day: string, hh: number | null): { orders: number; units: number; items: number; sales: number } {
+  const n = brand === 'SP' ? 1 : 2, dd = Number(day.slice(8, 10));
+  const orders = n * (hh === null ? 100 + dd : dd + hh) + (day < '2026' ? 1000 : 0);
+  return { orders, units: 2 * orders, items: orders + 1, sales: orders * 10 + 0.125 };
+}
+
+/** A bucket's start as Amazon writes it: "2026-12-07T05:00-08:00" (Pacific, no seconds). */
+const bucketAt = (ms: number) => formatDate(new Date(ms), PACIFIC, 'yyyy-MM-dd') + 'T' + formatDate(new Date(ms), PACIFIC, 'HH') + ':00'
+  + formatDate(new Date(ms), PACIFIC, 'XXX');
+
+/** The batch 13 Amazon with Shopify and the Sales API beside it. */
 export class Amazon11 extends Amazon13 {
   readonly shop = new Shop11();
+  readonly metricsAsked: MetricAsk[] = [];
+  /** A getOrderMetrics call answered with this instead (n = the call's number, from 0): a status and its JSON. */
+  metricsAnswer: (m: MetricAsk, n: number) => { status: number; json: J } | undefined = () => undefined;
   constructor() {
     super();
     const fetch13 = this.fetch;
-    this.fetch = async (url: string, init: RequestInit = {}): Promise<Response> =>
-      (/^https:\/\/[a-z0-9-]+\.myshopify\.com\//.test(url) ? this.shop.answer(url, init) : fetch13(url, init));
+    this.fetch = async (url: string, init: RequestInit = {}): Promise<Response> => {
+      if (/^https:\/\/[a-z0-9-]+\.myshopify\.com\//.test(url)) return this.shop.answer(url, init);
+      if (url.startsWith(SP_HOSTS.na + '/sales/v1/orderMetrics?')) return this.metrics(url, init);
+      return fetch13(url, init);
+    };
+  }
+
+  /** GET /sales/v1/orderMetrics: one row per Pacific hour or day from the start up to (not including) the end; a bucket the
+   *  end cuts through is still a row (today so far). The dates the tests use are all in Pacific standard time (-08:00). */
+  private metrics(url: string, init: RequestInit): Response {
+    const h = (init.headers ?? {}) as Record<string, string>, method = String(init.method ?? 'GET').toUpperCase();
+    const path = url.slice(SP_HOSTS.na.length), brand = String(h['x-amz-access-token'] ?? '').replace('tok-', '');
+    this.calls.push({ api: 'sp', method, path, brand });
+    assert.equal(method, 'GET', 'the Sales API is only read');
+    const q = new URL(url).searchParams;
+    assert.equal(q.get('granularityTimeZone'), 'US/Pacific');
+    assert.ok(q.get('marketplaceIds'), 'the brand\'s marketplace');
+    const [start, end] = String(q.get('interval')).split('--') as [string, string];
+    const m: MetricAsk = { brand, start, end, gran: String(q.get('granularity')) };
+    const n = this.metricsAsked.push(m) - 1;
+    const a = this.metricsAnswer(m, n);
+    if (a) return new Response(JSON.stringify(a.json), { status: a.status });
+    assert.ok(m.gran === 'Hour' || m.gran === 'Day', 'granularity Hour or Day');
+    const step = m.gran === 'Day' ? 864e5 : 36e5, payload: J[] = [];
+    for (let t = Date.parse(start); t < Date.parse(end); t += step) {
+      const f = metricOf(brand, formatDate(new Date(t), PACIFIC, 'yyyy-MM-dd'), m.gran === 'Day' ? null : Number(formatDate(new Date(t), PACIFIC, 'H')));
+      payload.push({ interval: bucketAt(t) + '--' + bucketAt(t + step), unitCount: f.units, orderItemCount: f.items, orderCount: f.orders,
+        averageUnitPrice: { amount: 10, currencyCode: 'USD' }, totalSales: { amount: f.sales, currencyCode: 'USD' } });
+    }
+    return new Response(JSON.stringify({ payload }), { status: 200 });
   }
 }
 

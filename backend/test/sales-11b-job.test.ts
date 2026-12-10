@@ -19,9 +19,9 @@ import { same } from './ads-standin.ts';
 import { MIN, runsOf, T0, type J } from './ads-13-standin.ts';
 import { Amazon11, NO_PARTS, standIns, timers11, withParts } from './sales-11-standin.ts';
 
-/** The parts still to come (11b-2 brought liveAdsTick_ and liveAdsBackTick_). */
-const TO_COME = ['liveYoy_', 'liveRange_', 'liveShopCpcTick_', 'liveRecentTick_', 'liveHist_', 'liveMonthsTick_', 'liveAmzTick_', 'liveMonthsPublish_ (the months copy)'];
-const ALL_GS = ['liveAdsTick_', 'liveAdsBackTick_', ...TO_COME];
+/** The parts still to come (11b-2 brought the ad parts, 11b-3 the snapshot's). */
+const TO_COME = ['liveMonthsTick_', 'liveAmzTick_', 'liveMonthsPublish_ (the months copy)'];
+const ALL_GS = ['liveAdsTick_', 'liveAdsBackTick_', 'liveYoy_', 'liveRange_', 'liveShopCpcTick_', 'liveRecentTick_', 'liveHist_', ...TO_COME];
 const WAIT_PARTS = 'parts ' + TO_COME.join(', ') + ' are not in Sellora yet: turning off Apps Script\'s liveSnapshotJob would stop them';
 const WAIT_HOLD = 'live.html, channels.html and Sellora-Backend\'s backfill still read Apps Script\'s published live sheet, which only its '
   + 'liveSnapshotJob writes (LIVE_PAGE_READS_SELLORA = false; decision 8a: set to true in the commit that moves the page to Sellora, after the freeze)';

@@ -13,7 +13,7 @@ It is built in 5 steps. Each step is pushed on its own, and the job stays **held
 |---|---|---|
 | 11b-1 | The store for `sellora.live_snapshot` (core) and the job's shell: the parts' order, each part in its own try, the lease `job:live` (7 minutes), the hold, its `writes` | done (10 Dec) |
 | 11b-2 | The ad parts: `liveAdsTick_`, `liveAdsBackTick_`; a side run starts from Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*`, copied in first | done (10 Dec) |
-| 11b-3 | The snapshot: `liveYoy_`, `liveRange_`, `liveHist_` (Vansh's functions, reused), `liveShopCpcTick_`, `liveRecentTick_` | to do |
+| 11b-3 | The snapshot: `liveYoy_`, `liveRange_`, `liveHist_` (Vansh's functions, reused), `liveShopCpcTick_`, `liveRecentTick_` | done (10 Dec) |
 | 11b-4 | `liveMonthsTick_`, the months copy, `liveAmzTick_` (MSI) | to do |
 | 11b-5 | The side-run gate (Apps Script's quiet gap), `--until-done`, `--reset`, parity `--side batch-11`, the switch-day steps | to do |
 
@@ -24,6 +24,7 @@ It is built in 5 steps. Each step is pushed on its own, and the job stays **held
 | `job.ts` | The job: the parts in Apps Script's order (`LIVE_PARTS`, `LIVE_ORDER`), the snapshot (`liveSnapshot_`), where the live page's rows go (`livePut_`), the hold (`LIVE_HOLDS`), the timer (`LIVE_TIMER`) |
 | `deps.ts` | What each part is handed (`LiveCtx`), and the side view of Vansh's sales functions (`liveSalesDeps`) |
 | `ads.ts` | The ad parts: `liveAdsTick_` (`LIVE_ADS_<b>`) and `liveAdsBackTick_` (`LIVE_ADSB_<b>`, cache `adsDay`) |
+| `snapshot.ts` | The snapshot's parts: Vansh's `liveYoy_` / `liveRange_` / `liveHist_` as they are, `liveShopCpcTick_` (cache `shopCPC`), `liveRecentTick_` (cache `recent`) |
 
 ## The parts, in Apps Script's order
 
@@ -79,6 +80,30 @@ sellora adsjobs state:copy LIVE_ADSB_CPC --side
 refused unless you add `--force`. Without the copies, the side run would start every type empty and ask Amazon for the
 whole archive again (Amazon's report quotas are shared with Apps Script). On switch day the same command **without**
 `--side` saves the real value; that is refused once the job is LIVE.
+
+## The snapshot's parts (11b-3)
+
+**`liveYoy_`, `liveRange_`, `liveHist_`** are Vansh's own functions (`modules/sales/live.ts`: what `?live=yoy`, `range`
+and `hist` answer), called as they are, with the job's days:
+
+- `liveYoy_(b, day, ly)` for each brand: today by hour against the same weekday last year (`ly`, 364 days back) and last
+  week, the week by day, the ad figures `liveAdsTick_` stored a moment before, the brand's Shopify store, Meta.
+- `liveRange_(b, 15 Nov, 1 Dec, 364)` for each brand: this year's Black Friday / Cyber Monday run against last year's.
+- `liveHist_(day)` once, after `shopCPC` and `recent` are written, so it carries this run's.
+
+What they answer goes into the snapshot as `brands.<b>.yoy`, `brands.<b>.range` and `hist`.
+
+**`liveShopCpcTick_`** keeps CPC's Shopify store day by day (the nightly keeps Ridhi's store only). Every run reads the
+last 3 days again (late orders, refunds) and one more 60-day slice further back, until 1 January of last year. Cache
+`shopCPC`: `{ at, back: the oldest day read, d: { date: [sales, units, orders] } }`.
+
+**`liveRecentTick_`** reads the last finished days again whole, because the nightly runs mid-afternoon of the day before
+in Pacific time (its newest day is only part of a day). Amazon's Sales API by day for both brands, 7 days; Ridhi's
+Shopify store, 3 days. Cache `recent`: `{ at, to: yesterday, d: { SP, CPC, SHOP: { date: [sales, units, orders] } }, err }`.
+`liveHist_` lays it over the nightly's figures.
+
+**Reads only.** Amazon: `getOrderMetrics` (`GET /sales/v1/orderMetrics`, on the read-only list since batch 5). Shopify:
+`GET /orders.json` of the two stores, through `core/shopify`. Meta: `liveYoy_`'s own read, only when `META_TOKEN` is set.
 
 ## Not here (decision 8a)
 
@@ -139,6 +164,24 @@ None of Vansh's files change.
     reason.
 11. `LIVE_ADS_<b>` without `t` (the Products-only shape of the first day) or that isn't JSON starts afresh as `{ t: {} }`.
 12. A row with no date is left out of the fold.
+13. `shopCPC`'s walk back stops at 1 January of **last** year, counted from today: on 1 January it moves on a year and the
+    walk stops; the days already read stay. The slice that crosses 1 January is cut there. `shopCPC` is never trimmed.
+14. A Shopify read has Apps Script's own time limit (90 seconds for `shopCPC`, 60 for `recent`'s store). A read cut
+    short is left out whole. `shopCPC` is still written that run, with `back` as it was (today, on a first run).
+15. A Shopify error in either of `shopCPC`'s reads writes nothing that run, not even the 3 days read before it. The
+    snapshot's `shopCpcErr` says why.
+16. `recent`: a brand's days are replaced whole by the 7 just read (an older day drops out, and the nightly's figure
+    stands for it). A brand that fails or answers nothing keeps its last days. Other keys in `d` are kept.
+17. `recent`'s Ridhi store (`SHOP`) is replaced even when it had no order in the 3 days (`{}`). Without `SHOPIFY_TOKEN`
+    it is left as it was, with no error.
+18. `recent`'s errors are `SP: …`, `CPC: …`, `SHOP: …`, 120 characters each, joined with ` · ` (`''` when none). The
+    cache is written even when every read failed.
+19. The checks look at the token only (`CPC_SHOPIFY_TOKEN`, `SHOPIFY_TOKEN`), like Apps Script's `prop_`. A store name
+    that is missing shows up as the read's error (`CPC_SHOPIFY_STORE missing …`).
+20. `at` is when the cache was written (ISO text); `to` is yesterday, Pacific.
+21. `liveCached_`'s six-hour cache (Amazon's answers for windows that are over) is shared by the routes, side runs and
+    live runs, like Apps Script's one script cache. It holds Amazon's own figures, not state. So a brand whose Sales API
+    fails can still get its `range` (and last year) from the cache, with only `yoyErr`.
 
-**Sellora-only (it matters only while parts are missing):** the snapshot is written only once every part in it is
-built, so the table never gets a half-made snapshot.
+**Sellora-only:** the snapshot is written only once every part in it is built, so the table never gets a half-made
+snapshot. From 11b-3 every part of it is built, so every run writes it.
