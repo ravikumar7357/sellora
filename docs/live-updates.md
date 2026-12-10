@@ -69,7 +69,7 @@ data: {"at":"2026-12-07T10:00:25.000Z"}
 | Topic | Sent when | Brand |
 |---|---|---|
 | `cache:<name>` | any cache document is written (`cache_doc`, e.g. `cache:daily`, `cache:lmListings_SP_4_0`) | taken from the name (`_SP_`, `_CPC`), else `null` |
-| `table:<name>` | another table is written: `table:job_cursor` (stored values such as NIGHTLY_STATE, which `?cacheState` reads), `table:listing_changes` (listing change history), `table:live_snapshot` (the live page's snapshot and months rows: the live job, batch 11b), and any table a later job writes (`orders`, `catalog` …) | the rows' brand, else `null` |
+| `table:<name>` | another table is written: `table:job_cursor` (stored values such as NIGHTLY_STATE, which `?cacheState` reads), `table:listing_changes` (listing change history), `table:live_snapshot` (the live page's snapshot and months rows: the live job, batch 11b), and any table a later job writes (`orders`, `catalog`, `erp_stock` …) | the rows' brand, else `null` |
 | `job:<name>` | a job run is finished: ok, failed, kept the old copy, or skipped (`job:cacheMirror`, later `job:nightly` …) | `null` |
 
 **Brand rule for the page:** a screen showing brand X reloads on a change for X **or** for `null`.

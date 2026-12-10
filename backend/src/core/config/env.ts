@@ -87,12 +87,15 @@ export const ENV_SCHEMA = z.object({
   SELLORA_COMMIT: opt(),        // the git commit the image was built from
   SELLORA_BUILT_AT: opt(),      // when it was built (ISO time)
 
-  /* Orders + catalog (batch 2): copied every hour from the ERP's Supabase copy of the FabriCrush Inventory documents
-   * (core.fs_docs, READ-ONLY — core/erp/fs-docs.ts). The source can change later without touching any reader. */
-  ORDERS_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-supabase', 'none']).default('erp-supabase')),
-  CATALOG_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-supabase', 'none']).default('erp-supabase')),
-  ERP_SUPABASE_URL: opt(),      // the ERP's Supabase project address
-  ERP_SUPABASE_KEY: opt(),      // its key — it could write, so only core/erp/fs-docs.ts uses it, and only to SELECT
+  /* Orders, catalog + stock: copied every hour from the FabriCrush Inventory documents through the ERP team's endpoint
+   * ERP_SYNC (docs/erp-sync-endpoint-2026-12-10.md; READ-ONLY — core/erp/sync-docs.ts). `none` = that part is not copied.
+   * The readers never know the source. */
+  ORDERS_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-sync', 'none']).default('erp-sync')),
+  CATALOG_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-sync', 'none']).default('erp-sync')),
+  STOCK_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-sync', 'none']).default('erp-sync')),
+  /* A wrong value here never stops the backend: only the ERP copy is left out, with the NAME (UNUSABLE below). */
+  ERP_SYNC_URL: opt(),          // the endpoint's base, ending in /erp-sync (TEST on the test server, LIVE on live)
+  ERP_SYNC_TOKEN: opt(),        // Sellora's own token for it: only in the Authorization header (core/erp/sync-docs.ts)
 
   /* The old backend: tools/parity.ts and the cache mirror read it (GET ?cache= only) */
   APPS_SCRIPT_URL: opt(),
@@ -106,8 +109,10 @@ export const SECRET_NAMES = [
   'API_KEY', 'WRITE_KEY', 'FIREBASE_WEB_KEY', 'SUPABASE_SERVICE_KEY',
   'SP_CLIENT_ID', 'SP_CLIENT_SECRET', 'SP_REFRESH_TOKEN', 'CPC_CLIENT_ID', 'CPC_CLIENT_SECRET', 'CPC_REFRESH_TOKEN',
   'SP_ADS_CLIENT_ID', 'SP_ADS_CLIENT_SECRET', 'SP_ADS_REFRESH_TOKEN', 'CPC_ADS_CLIENT_ID', 'CPC_ADS_CLIENT_SECRET', 'CPC_ADS_REFRESH_TOKEN',
-  'CLAUDE_API_KEY', 'DD_API_KEY', 'META_TOKEN', 'SHOPIFY_TOKEN', 'CPC_SHOPIFY_TOKEN', 'SMTP_PASS', 'ERP_SUPABASE_KEY',
+  'CLAUDE_API_KEY', 'DD_API_KEY', 'META_TOKEN', 'SHOPIFY_TOKEN', 'CPC_SHOPIFY_TOKEN', 'SMTP_PASS', 'ERP_SYNC_TOKEN',
 ] as const;
+
+export const ERP_COPY_PART = 'the orders, catalog + stock copy (reads the ERP)';
 
 /** What each part of the backend needs. A part whose names are missing is SKIPPED (and says which names), never fatal. */
 export const NEEDS: Record<string, (cfg: Config) => (keyof Config)[]> = {
@@ -120,17 +125,45 @@ export const NEEDS: Record<string, (cfg: Config) => (keyof Config)[]> = {
   'Amazon Ads, Ridhi (SP)': () => ['SP_ADS_CLIENT_ID', 'SP_ADS_CLIENT_SECRET', 'SP_ADS_REFRESH_TOKEN'],
   'Amazon Ads, CPC': () => ['CPC_ADS_CLIENT_ID', 'CPC_ADS_CLIENT_SECRET', 'CPC_ADS_REFRESH_TOKEN'],
   'the cache mirror (reads old Apps Script)': () => ['APPS_SCRIPT_URL', 'API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'],
-  'the orders + catalog copy (reads the ERP)': cfg => (cfg.ORDERS_SOURCE === 'none' && cfg.CATALOG_SOURCE === 'none' ? []
-    : ['ERP_SUPABASE_URL', 'ERP_SUPABASE_KEY', ...(cfg.DATA_PROVIDER === 'supabase' ? ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] as const : [])]),
+  [ERP_COPY_PART]: cfg => (cfg.ORDERS_SOURCE === 'none' && cfg.CATALOG_SOURCE === 'none' && cfg.STOCK_SOURCE === 'none' ? []
+    : ['ERP_SYNC_URL', 'ERP_SYNC_TOKEN', ...(cfg.DATA_PROVIDER === 'supabase' ? ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] as const : [])]),
   'mail (only when MAIL_OUT = 1)': cfg => (cfg.MAIL_OUT === '1' ? ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM'] : []),
 };
 
-/** Per part: the names it needs that are not set. Parts with nothing missing are left out. Names only, never values. */
+/** The endpoint's base from ERP_SYNC_URL (no slash at the end), or null when it cannot be used: it must be https, with
+ *  no login, question mark or # in it, and end in /erp-sync. */
+export function erpSyncBase(url: string | undefined): string | null {
+  let u: URL;
+  try { u = new URL(String(url ?? '').trim()); } catch { return null; }
+  const path = u.pathname.replace(/\/+$/, '');
+  if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash || !path.endsWith('/erp-sync')) return null;
+  return u.origin + path;
+}
+
+/** A name that is SET but cannot be used: why (never the value). Such a name counts as missing for its part — the part is
+ *  left out and /health lists the name with the reason; the backend still starts. */
+export const UNUSABLE: Partial<Record<keyof Config, (cfg: Config) => string | null>> = {
+  ERP_SYNC_URL: cfg => (erpSyncBase(cfg.ERP_SYNC_URL) ? null : 'set, but not usable: it must be https and end in /erp-sync'),
+  ERP_SYNC_TOKEN: cfg => (/^[\x21-\x7e]{1,4096}$/.test(cfg.ERP_SYNC_TOKEN ?? '') ? null : 'set, but not usable: a space or a character a header cannot carry'),
+};
+
+/** One part: the names it needs that are not set, or set but unusable ("NAME (why)"). Names only, never values. */
+export function missingFor(cfg: Config, part: string): string[] {
+  const need = NEEDS[part];
+  if (!need) return [];
+  return need(cfg).flatMap(n => {
+    if (!cfg[n]) return [String(n)];
+    const why = UNUSABLE[n]?.(cfg);
+    return why ? [`${String(n)} (${why})`] : [];
+  });
+}
+
+/** Per part: the names it needs that are not set (or not usable). Parts with nothing missing are left out. Never values. */
 export function missingNames(cfg: Config): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  for (const [part, need] of Object.entries(NEEDS)) {
-    const miss = need(cfg).filter(n => !cfg[n]);
-    if (miss.length) out[part] = miss.map(String);
+  for (const part of Object.keys(NEEDS)) {
+    const miss = missingFor(cfg, part);
+    if (miss.length) out[part] = miss;
   }
   return out;
 }

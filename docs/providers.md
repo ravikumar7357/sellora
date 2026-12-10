@@ -66,13 +66,16 @@ place, `backend/src/core/data/stores.ts`.
 | `live_snapshot` | LiveSnapshotStore (`core/db/live-snapshot.ts`) | the live page's two rows, `snapshot` and `months`, written by the live job (`liveSnapshotJob`, batch 11b) only when it runs LIVE; a side run writes the cache documents `side_liveSnapshot` / `side_liveMonths` instead. The JSON goes in as one jsonb string, so its text (key order too) comes back exactly |
 | `orders` | OrdersStore (`core/db/orders.ts`) | the ERP's orders books, copied every hour in the ERP's row order (`seq`); read through `bookOpen_` (`core/data/books.ts`): `sales30`, `sales30:chunk`, and the sales / weekly / research readers when they are ported. Only the ERP copy job writes |
 
+| `erp_stock` (0010) | ErpStockStore (`core/db/erp-stock.ts`, `services.erpStock`) | the ERP's stock, one row per brand: its index (`idx`, with the column names `cols`) and all its rows, copied every hour and replaced in one write. `get(brand)` → `{ idx, rows }`; readers look columns up by name in `idx.cols` (the month columns move). Read by the live job's MSI part. Only the ERP copy job writes |
+
 Every table in `0002_tables.sql` now has a store. A new table gets its store in both versions, plus its tests in the
 shared store tests (`backend/test/stores.contract.test.ts`).
 
-**The ERP is not a provider.** The orders + catalog copy (`core/jobs/erp-copy.ts`) READS the ERP's Supabase copy of the
-FabriCrush Inventory documents (`core.fs_docs`) through `core/erp/fs-docs.ts`, which can only send GET requests; where it
-reads from is the setting `ORDERS_SOURCE` / `CATALOG_SOURCE` (`erp-supabase` or `none`). `test/erp-readonly.test.ts`
-fails if anything writes to the ERP.
+**The ERP is not a provider.** The orders, catalog + stock copy (`core/jobs/erp-copy.ts`) READS the FabriCrush Inventory
+documents through the ERP team's endpoint ERP_SYNC (`docs/erp-sync-endpoint-2026-12-10.md`), with `core/erp/sync-docs.ts`,
+which can only send GET requests to `ERP_SYNC_URL`, the token only in the Authorization header. Where each part reads
+from is the setting `ORDERS_SOURCE` / `CATALOG_SOURCE` / `STOCK_SOURCE` (`erp-sync` or `none`). Sellora holds no login to
+the ERP's database. `test/erp-readonly.test.ts` fails if anything writes to the ERP, or sends the token anywhere else.
 
 **The rule:** modules (`backend/src/modules/…`) never talk to the database. They don't import the Supabase client, and
 they don't call `.from('<table>')`, `.rpc(` or `.storage`. They go through a store. Two checks enforce this:

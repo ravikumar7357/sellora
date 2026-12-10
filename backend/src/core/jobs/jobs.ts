@@ -5,8 +5,9 @@ import type { Services } from '../services.ts';
 import type { JobDef } from './scheduler.ts';
 import { mirrorCaches, MIRROR_JOB } from './cache-mirror.ts';
 import { copyFromErp, ERP_COPY_JOB } from './erp-copy.ts';
-import { erpDocsFrom, type ErpFetch } from '../erp/fs-docs.ts';
-import { NEEDS } from '../config/env.ts';
+import { erpSyncFrom, type ErpFetch } from '../erp/sync-docs.ts';
+import { ERP_COPY_PART, missingFor } from '../config/env.ts';
+import { jobAlert_ } from './alert.ts';
 import { jobRunsTrimJob } from './job-runs-trim.ts';
 
 export function cacheMirrorJob(s: Services): JobDef | { skipped: string; missing: string[] } {
@@ -26,24 +27,31 @@ export function cacheMirrorJob(s: Services): JobDef | { skipped: string; missing
   };
 }
 
-/** The orders + catalog copy from the ERP (batch 2): every hour, only what changed. `full` copies everything. */
+/** The orders, catalog + stock copy from the ERP (through ERP_SYNC): every hour, only what changed. `full` copies
+ *  everything. Left out — never fatal — when ERP_SYNC_URL / ERP_SYNC_TOKEN are not set or not usable: the names are listed. */
 export function erpCopyJob(s: Services, opts: { full?: boolean } = {}): JobDef | { skipped: string; missing: string[] } {
   const c = s.config;
-  if (c.ORDERS_SOURCE === 'none' && c.CATALOG_SOURCE === 'none') return { skipped: ERP_COPY_JOB, missing: ['(ORDERS_SOURCE and CATALOG_SOURCE are both none)'] };
-  const missing = NEEDS['the orders + catalog copy (reads the ERP)']!(c).filter(n => !c[n]).map(String);
-  const erp = erpDocsFrom(c, s.fetch as unknown as ErpFetch);
-  if (missing.length || !erp || !s.orders || !s.catalog || !s.props) {
+  if (c.ORDERS_SOURCE === 'none' && c.CATALOG_SOURCE === 'none' && c.STOCK_SOURCE === 'none') {
+    return { skipped: ERP_COPY_JOB, missing: ['(ORDERS_SOURCE, CATALOG_SOURCE and STOCK_SOURCE are all none)'] };
+  }
+  const missing = missingFor(c, ERP_COPY_PART);
+  const orders = s.orders, catalog = s.catalog, stock = s.erpStock, props = s.props;
+  if (missing.length || !erpSyncFrom(c) || !orders || !catalog || !stock || !props) {
     return { skipped: ERP_COPY_JOB, missing: missing.length ? missing : ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] };
   }
-  const orders = s.orders, catalog = s.catalog, props = s.props;
   return {
     name: ERP_COPY_JOB,
-    replaces: '(new) FriBooks.gs read the ERP live; Sellora now keeps its own copy of the ERP orders + catalog',
+    replaces: '(new) FriBooks.gs and SalesLive.gs read the ERP live; Sellora now keeps its own copy of the ERP orders, catalog and stock',
     schedule: { everyHours: 1 },
     leaseMs: 50 * 60_000,
     run: () => copyFromErp({
-      ordersSource: c.ORDERS_SOURCE, catalogSource: c.CATALOG_SOURCE, erp, orders, catalog, props,
-      tableWritten: (table, brand) => s.live.tableWritten(table, brand), ...(opts.full ? { full: true } : {}),
+      ordersSource: c.ORDERS_SOURCE, catalogSource: c.CATALOG_SOURCE, stockSource: c.STOCK_SOURCE,
+      // a connection per run: its one-at-a-time queue and its count of waits start fresh
+      erp: erpSyncFrom(c, { fetch: s.fetch as unknown as ErpFetch, sleep: s.sleep })!,
+      orders, catalog, stock, props, log: s.log,
+      tableWritten: (table, brand) => s.live.tableWritten(table, brand),
+      alert: (job, msg) => jobAlert_({ config: c, mail: s.mail, scriptCache: s.scriptCache, session: s.session, log: s.log }, job, msg),
+      ...(opts.full ? { full: true } : {}),
     }),
   };
 }

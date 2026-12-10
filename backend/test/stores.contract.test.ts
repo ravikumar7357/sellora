@@ -157,6 +157,33 @@ for (const p of PROVIDERS) {
     assert.deepEqual([...await ai.copyKeys()].sort(), ['AILOG:a#0', 'AILOG:b#0', 'AI_USAGE_202612:opening']);
   });
 
+  test(`[${p.name}] erp_stock (0010): one row per brand — { idx, rows } back exactly as written; replaced whole; info without the rows; brands apart`, async () => {
+    const st = p.make().stores.erpStock!;
+    assert.deepEqual([await st.get('SP'), await st.info('SP'), await st.get('CPC')], [null, null, null]);
+    const cols = ['SKU', 'fulfillable', "Dec '26 Rec.", 'Last 30 Days'];
+    const idx = { n: 2, count: 3, at: 1796283176510, cols, brand: 'SP', months: ['2026-12'], awdErr: '' };
+    const rows = [['NAP-1', 40, 0, 12], ['NAP "2"', 0, 5, 3.5], ['ü-3', -1, 0, 0]];
+    const info = await st.replace('SP', idx, rows);
+    assert.deepEqual([info.rows, info.erpAt, info.bytes], [3, new Date(1796283176510).toISOString(), Buffer.byteLength(JSON.stringify(idx)) + Buffer.byteLength(JSON.stringify(rows))]);
+    assert.ok(!Number.isNaN(Date.parse(info.copiedAt)));
+    assert.deepEqual(await st.get('SP'), { idx, rows });
+    assert.deepEqual(Object.keys((await st.get('SP'))!.idx), Object.keys(idx), 'the index keeps its keys in order');
+    assert.deepEqual(await st.info('SP'), info);
+    assert.equal(await st.get('CPC'), null, 'the other brand is not touched');
+    await st.replace('CPC', { n: 1, count: 1, cols: ['SKU'] }, [['C-1']]);
+    // replaced whole: fewer rows, other columns, no `at`
+    const cols2 = ['SKU', "Dec '26 Rec.", "Jan '27 Rec.", 'fulfillable'];
+    const info2 = await st.replace('SP', { n: 1, count: 1, cols: cols2 }, [['NAP-1', 0, 9, 41]]);
+    assert.deepEqual([info2.rows, info2.erpAt], [1, null]);
+    assert.deepEqual(await st.get('SP'), { idx: { n: 1, count: 1, cols: cols2 }, rows: [['NAP-1', 0, 9, 41]] });
+    assert.deepEqual([(await st.get('CPC'))!.rows, (await st.info('CPC'))!.rows], [[['C-1']], 1]);
+    await st.replace('CPC', { n: 1, count: 0, cols: ['SKU'] }, []);
+    assert.deepEqual([(await st.get('CPC'))!.rows, (await st.info('CPC'))!.rows], [[], 0]);
+    await assert.rejects(st.get('XX' as never), /not a brand/);
+    await assert.rejects(st.replace('SP', [] as never, []), /the index is not an object/);
+    await assert.rejects(st.replace('SP', {}, 'rows' as never), /the rows are not a list/);
+  });
+
   test(`[${p.name}] reimb_uploads + reimb_cases (0008): parts replaced, leftover parts removed, stamps; cases by id`, async () => {
     const rc = p.make().stores.reimbCopy!;
     assert.deepEqual([...await rc.uploadStamps()], []);
@@ -379,7 +406,7 @@ for (const p of PROVIDERS) {
 
 test('supabase provider without its settings: the stores that need the database are null (as before providers), the job log and signals stay in memory', () => {
   const s = supabaseStores(null, { STORAGE_BUCKET: 'listing-images' });
-  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders', 'aiSaved', 'scratch', 'liveSnapshot', 'reimbCopy']);
+  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders', 'aiSaved', 'scratch', 'liveSnapshot', 'reimbCopy', 'erpStock']);
   assert.ok(s.jobLog instanceof MemoryJobRunLog);
 });
 

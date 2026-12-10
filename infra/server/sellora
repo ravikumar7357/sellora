@@ -7,8 +7,9 @@
 #   health                                       the version, THE THREE SWITCHES, the database, the missing setting
 #                                                NAMES (never values), both containers and their memory
 #   logs backend|frontend [lines]                the last lines of a container's log (default 200, at most 2000)
-#   erp-copy [--full]                            npm run erp-copy  (lists the missing names: the ERP's database keys are
-#                                                never used here; ERP reads will go through ERP_SYNC_URL + ERP_SYNC_TOKEN)
+#   erp-copy [--full]                            npm run erp-copy  (the ERP's orders, catalog and stock through the ERP
+#                                                team's endpoint, GET only: needs ERP_SYNC_URL + ERP_SYNC_TOKEN, else it
+#                                                lists those names and does nothing)
 #   mirror                                       npm run mirror    (copies Apps Script's ?cache= answers; no Amazon call)
 #   job-runs trim [--dry-run] [--days N]         npm run job-runs  (deletes job_runs rows older than N days, 7 or more;
 #                                                not given = JOB_RUNS_KEEP_DAYS, else 30. Never a running row, never a

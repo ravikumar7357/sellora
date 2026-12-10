@@ -28,7 +28,7 @@ function service(name) {
 const code = text => text.split('\n').filter(l => !/^\s*#/.test(l)).join('\n');   // the lines that run (no comments)
 const names = text => text.split('\n').map(l => l.match(/^([A-Z][A-Z0-9_]*)=/)).filter(Boolean).map(m => m[1]);
 
-test('compose: two services, no published port, on the external edge network, the switches and the ERP keys forced', () => {
+test('compose: two services, no published port, on the external edge network, the switches forced', () => {
   assert.doesNotMatch(COMPOSE, /^\s*ports\s*:/m, 'no ports: line, ever');
   assert.match(COMPOSE, /^name: sellora$/m);
   assert.match(COMPOSE, /^networks:\n {2}edge:\n {4}external: true$/m);
@@ -38,7 +38,7 @@ test('compose: two services, no published port, on the external edge network, th
   assert.match(be, /networks: \[default, edge\]/);
   assert.match(fe, /networks: \[edge\]/);
   assert.match(be, /env_file: \.env\n/);
-  for (const [k, v] of [['AMAZON_WRITES', '"0"'], ['MAIL_OUT', '"0"'], ['TIMERS', '"0"'], ['ERP_SUPABASE_URL', '""'], ['ERP_SUPABASE_KEY', '""'], ['NODE_ENV', 'production']]) {
+  for (const [k, v] of [['AMAZON_WRITES', '"0"'], ['MAIL_OUT', '"0"'], ['TIMERS', '"0"'], ['NODE_ENV', 'production']]) {
     assert.match(be, new RegExp('^ {6}' + k + ': ' + v + '$', 'm'), k + ' is forced to ' + v);
   }
   for (const [s, mem] of [[be, '1g'], [fe, '128m']]) {
@@ -78,7 +78,7 @@ test('server .env.example: names only, the same names as the top .env.example ex
   for (const l of server.split('\n')) assert.ok(l === '' || l.startsWith('#') || /^[A-Z][A-Z0-9_]*=$/.test(l), 'not a name-only line: ' + l);
   const ELSEWHERE = ['NODE_ENV', 'HOST', 'PORT', 'AMAZON_WRITES', 'MAIL_OUT', 'TIMERS', 'SELLORA_COMMIT', 'SELLORA_BUILT_AT', 'PARITY_NEW_URL'];
   assert.deepEqual(names(server), names(top).filter(n => !ELSEWHERE.includes(n)));
-  for (const n of ['ERP_SUPABASE_URL', 'ERP_SUPABASE_KEY', 'ERP_SYNC_URL', 'ERP_SYNC_TOKEN']) assert.ok(names(server).includes(n), n);
+  for (const n of ['ERP_SYNC_URL', 'ERP_SYNC_TOKEN', 'STOCK_SOURCE']) assert.ok(names(server).includes(n), n);
 });
 
 test('every server file: Unix line endings; the scripts start with bash and stop on the first error', () => {
@@ -90,10 +90,10 @@ test('every server file: Unix line endings; the scripts start with bash and stop
   }
 });
 
-test('NEVER in a server script: installing Docker, firewall, certbot, upgrades, reboots, another project\'s folder, the ERP\'s database keys', () => {
+test('NEVER in a server script: installing Docker, firewall, certbot, upgrades, reboots, another project\'s folder', () => {
   const NEVER = [
     /\bapt(-get)?\b/, /\bufw\b/, /\biptables\b/, /\bcertbot\b/, /\breboot\b/, /\bshutdown\b/, /\bsystemctl\b/, /get\.docker\.com/,
-    /\bsnap\b/, /\bprune\b/, /docker network (create|rm)/, /ERP_SUPABASE/, /\/opt\/edge\/docker-compose/,
+    /\bsnap\b/, /\bprune\b/, /docker network (create|rm)/, /\/opt\/edge\/docker-compose/,
   ];
   // the only /opt places a script may name: Sellora's own folder, its own front-door file, the front door's folder (to
   // check it is there and that no other file answers our name) and the certificates (to check ours exists)

@@ -1,36 +1,78 @@
-# The ERP's orders + catalog (batch 2, 7 Dec 2026) — owner Vansh
+# The ERP's orders, catalog + stock (batch 2, 7 Dec 2026; through ERP_SYNC since 10 Dec 2026) — owner Vansh
 
-Sellora's sales, weekly, research and nightly readers read the ERP's **orders** and **catalog**. In Apps Script,
-`bookOpen_` (FriBooks.gs) reads them live from the FabriCrush Inventory Firestore. The ERP's `invTick` (InvSync.gs)
-fills that Firestore from Amazon, using Sellora's keys. The new backend keeps **its own copy** instead:
+Sellora's sales, weekly, research and nightly readers read the ERP's **orders** and **catalog**, and the live job's MSI
+part reads its **stock**. In Apps Script, `bookOpen_` (FriBooks.gs) and `liveAmzInv_` (SalesLive.gs) read them live from
+the FabriCrush Inventory Firestore. The ERP's `invTick` (InvSync.gs) fills that Firestore from Amazon, using Sellora's
+keys. The new backend keeps **its own copy** instead, and reads the ERP only through the ERP team's endpoint **ERP_SYNC**
+(the spec, unchanged: `docs/erp-sync-endpoint-2026-12-10.md`). Sellora holds no login to the ERP's database.
 
 | Piece | File | What it does |
 |---|---|---|
-| ERP connection | `fs-docs.ts` | Reads the ERP's Supabase mirror `core.fs_docs` (project `fabricrush-inventory`, rows with no `gone_at`). **Read-only:** GET requests only; no write method exists. |
-| ERP layout | `inventory.ts` | InvSync.gs's documents: `idx/ord_<B>`, `idx/ord_<B>_<yyyy-MM>`, `ord/<B>_<yyyy-MM>_<i>`, `idx/cat_<B>`, `cat/<B>_<i>`, `catedit/<B>`. Reads them with FriBooks.gs's rules. |
-| The copy | `../jobs/erp-copy.ts` (job `erpCopy`) | Every hour, copies only the months and catalogs that changed into `sellora.orders` / `sellora.catalog`. Keeps old rows if the ERP answers empty. Writes a `job_runs` row and sends the signals `table:orders` / `table:catalog`. |
-| The reader | `../data/books.ts` (`bookOpen_`) | Gives the readers the same tabs, columns, row numbers and order as FriBooks.gs, from Sellora's tables. Only change: `getValues()` must be awaited. |
-| By hand | `npm run erp-copy` (`-- --full` copies everything) | Runs **on the droplet**. Runs by itself every hour only with `TIMERS=1`. |
+| ERP connection | `sync-docs.ts` | Two calls, nothing else: `GET <ERP_SYNC_URL>/docs?ids=…[&since=…]` and `GET <ERP_SYNC_URL>/list?set=…&brand=…`. **Read-only:** GET only, only under `ERP_SYNC_URL`, https, no redirect followed. One request at a time, at least 1.2 s apart, at most 10 ids a call. |
+| ERP layout | `inventory.ts` | InvSync.gs's documents: `idx/ord_<B>`, `idx/ord_<B>_<yyyy-MM>`, `ord/<B>_<yyyy-MM>_<i>`, `idx/cat_<B>`, `cat/<B>_<i>`, `catedit/<B>`, `idx/inv_<B>`, `inv/<B>_<i>`. Reads them with FriBooks.gs's rules; the index first, then the chunks. |
+| The copy | `../jobs/erp-copy.ts` (job `erpCopy`) | Every hour, copies only the months, catalogs and stock that changed into `sellora.orders` / `sellora.catalog` / `sellora.erp_stock`. Keeps the old copy if the ERP answers empty, a set is incomplete or a part fails. Writes a `job_runs` row and sends the signals `table:orders` / `table:catalog` / `table:erp_stock`. |
+| The stock table | `../db/erp-stock.ts` (`services.erpStock`) | One row per brand: the ERP's index (`idx`, with `cols`) and all its rows, replaced in one write. `get(brand)` gives `{ idx, rows }`; readers look columns up **by name** in `idx.cols`, because the month columns move. |
+| The reader | `../data/books.ts` (`bookOpen_`) | Gives the readers the same tabs, columns, row numbers and order as FriBooks.gs, from Sellora's tables. Only change: `getValues()` must be awaited. Not changed by ERP_SYNC. |
+| By hand | `npm run erp-copy` (`-- --full` copies everything) | Runs **on the droplet** (`sellora erp-copy`). Runs by itself every hour only with `TIMERS=1`. |
 
-**Settings** (names only): `ERP_SUPABASE_URL`, `ERP_SUPABASE_KEY`; `ORDERS_SOURCE`, `CATALOG_SOURCE` (`erp-supabase`, the
-default, or `none`). A new source later is a new branch in `erp-copy.ts`; no reader changes.
+**Settings** (names only): `ERP_SYNC_URL` (the endpoint's base, ending in `/erp-sync`: the TEST address on the test
+server, the LIVE one on live), `ERP_SYNC_TOKEN` (secret; TEST and LIVE each have their own); `ORDERS_SOURCE`,
+`CATALOG_SOURCE`, `STOCK_SOURCE` (`erp-sync`, the default, or `none` = that part is not copied). A new source later is a
+new branch in `erp-copy.ts`; no reader changes.
 
-**Safety:** `ERP_SUPABASE_KEY` could also write. `test/erp-readonly.test.ts` fails if:
-- any code path sends anything but a GET of `core.fs_docs`;
-- `fs-docs.ts` grows a write;
-- any file other than `fs-docs.ts` (and the settings list) uses the ERP settings.
+**A missing or unusable setting stops only the ERP copy.** The backend starts, every other route works, `/health` lists
+the name under "missing" (with why, when it is set but not usable: not https, not ending in `/erp-sync`, a token with a
+space). `npm run erp-copy` then prints the names and does nothing.
 
-**Migration 0006** (Vishesh runs it) adds:
-- `orders.seq`, which keeps the ERP's row order;
-- a new primary key on orders, `(brand, seq)`;
-- `catalog.pos`, which keeps the ERP's catalog order;
-- the functions `orders_months`, `orders_replace_month` and `catalog_replace`.
+**Safety.** `test/erp-readonly.test.ts` fails if:
+- any code path sends anything but a GET to `<ERP_SYNC_URL>/docs` or `<ERP_SYNC_URL>/list`;
+- the token shows up anywhere but the `Authorization: Bearer` header (an address, a log line, an error, a `job_runs` row);
+- `sync-docs.ts` grows a write, or `Accept-Encoding: gzip` is dropped;
+- any file other than `sync-docs.ts` (and the settings list) uses the two ERP settings;
+- the old way (the ERP's database keys and its reader) comes back anywhere in the repo.
+
+**Migrations** (Vishesh runs them): **0006** (`orders.seq`, the key `(brand, seq)`, `catalog.pos`, the functions
+`orders_months`, `orders_replace_month`, `catalog_replace`) and **0010** (`sellora.erp_stock`).
+
+## How one cycle goes
+
+1. `/list` once per set (`ord`, `cat`, `inv`) per brand: every chunk's update time, no rows.
+2. Each set's **change key** (the index's update time + each chunk's id and update time; for an orders month its chunks
+   only) is compared with the key kept from the last copy (`job_cursor`, `ERP_COPY_STATE`). Same key → nothing is fetched.
+3. A set that moved is read whole: the index first, then its chunks, 10 ids a call. Ids the endpoint could not fit
+   (`notDone`) are asked again, exactly those.
+4. The hand edits (`catedit/<B>`) are in no list yet, so they are asked with `since=` their last update time: an
+   unchanged one costs one small call. (Asked of the ERP team: put `catedit` in `/list`.)
+5. A quiet hour is **8 requests** (3 lists × 2 brands + 2 `catedit` calls). `--full` is the same cycle with the comparison
+   off.
+
+**What can go wrong, and what Sellora does** — in every case the old copy stays:
+
+| What | In the run's details | Then |
+|---|---|---|
+| The endpoint is down, times out (75 s), or answers another status | that part's `error` | the other parts go on; next hour again |
+| 200 with `ok:false` | that part's `error`, with their sentence | same |
+| `401` / `403` | the run fails: "the ERP endpoint refused the token … check ERP_SYNC_TOKEN" (never its value) | fix the token; nothing else would have worked |
+| `429` | waits `Retry-After` (60 s if absent, at most 120 s), 3 tries a request, 6 waits a run; then that part's `error` | next hour again |
+| A broken answer (an id in two lists, in none, one never asked for, `json` not text or not JSON) | that part's `error` | same |
+| A set is **incomplete** (below) | `incomplete`, and a log line with the set and both times | next hour again; after more than 12 hours in a row `jobAlert_` once |
+
+**Incomplete.** The ERP writes a set's chunks first, then its index. A set is incomplete when a chunk the index named is
+missing, or a chunk is **strictly newer** than its index (a rebuild is half way: the index in hand — its count, its
+`cols` — belongs to the old rows). The index is read **once** more and the set started again; still wrong → the set is
+not copied this hour. Equal times are fine. If the same set stays incomplete for more than 12 hours in a row, core's
+`jobAlert_` is called once for it (a mail only with `MAIL_OUT=1`; always a log line).
+
+**Stock size.** Every stock copy logs the brand's rows and bytes (`erp copy: stock copied`) and puts them in the run's
+details (`stock<B>`). A brand over 5 MB also gets `big: 'over 5 MB …: tell the team'` and a warning line: the row still
+copies, but it is time to split it.
+
+**`ship` documents are not used by Sellora.** Nothing is built for them, and `sync-docs.ts` cannot ask for them.
 
 ## Where the copy differs from FriBooks.gs
 
-1. **A half-written month or catalog is kept, not read as blanks.** If a chunk document is missing or gone (the ERP was
-   in the middle of writing it), the copy keeps the old rows and tries again next hour. FriBooks would show the missing
-   rows as blank rows.
+1. **A half-written month, catalog or stock set is kept, not read as blanks.** See "Incomplete" above. FriBooks would
+   show the missing rows as blank rows.
 2. **A month the ERP no longer lists is kept.** If a month disappears from the ERP's summary (or its count drops to 0),
    Sellora's rows for it stay. The run's details list it as `notInErp`. FriBooks would leave that month out, which shifts
    the row numbers after it.
@@ -42,12 +84,19 @@ default, or `none`). A new source later is a new branch in `erp-copy.ts`; no rea
    - `Purchase Date/Time` is a time, or `''` when the ERP's text was not a time. No reader uses this column.
    - Units are whole numbers.
    - Revenue keeps 2 decimals (`numeric(14,2)`), as Amazon gives it.
+   - Stock is kept exactly as the ERP holds it (the index and the rows, as JSON).
 5. **Sellora's copy can be up to an hour behind the ERP**, and the ERP itself refreshes orders every 6 hours. Run
-   `npm run erp-copy` before parity.
+   `npm run erp-copy` before parity. Apps Script's `liveAmzInv_` reads the stock live once an hour; Sellora's reads the
+   hourly copy, so MSI's stock can be up to an hour older than Apps Script's.
 
-## Assumption to check on the first real run
+## To check on the first real run (the endpoint was not built when this was written)
 
-The mirror's `value` column is taken to hold the Firestore document (`{ json: '<text>', at }`). The code also accepts
-Firestore's typed form (`{ json: { stringValue } }`) and a `{ fields: … }` wrapper. If the first run on the droplet
-says `"json" is neither text nor a Firestore string`, the mirror stores something else, and `docJson()` in
-`fs-docs.ts` needs one more case.
+Everything here was built and tested against the spec with a stand-in endpoint (`test/erp-sync-standin.ts`).
+
+1. **The call goes from the `sellora-backend` container to the public https address on the same droplet.** If it cannot
+   connect from inside the box, stop and ask the ERP team. Never switch to http.
+2. **What `/list` answers for a set that does not exist** (a brand with no stock yet). The code takes `index: null` and
+   an empty `docs` as "nothing there" (kept old if Sellora has rows).
+3. **`/list?set=ord`** is taken to name the summary `idx/ord_<B>` as its index and the month chunks `ord/<B>_<yyyy-MM>_<i>`
+   as its docs. Any other id in the list is a broken answer.
+4. **The stock's real size** per brand: read it in the first run's details (`stock<B>.bytes`).

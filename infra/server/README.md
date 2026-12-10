@@ -88,8 +88,10 @@ sent to anyone**: only `.pub` files travel.
      the Amazon, Ads and other keys from the same Script Properties, `APPS_SCRIPT_URL`, the `PARITY_*` values,
      `CORS_ORIGINS=https://<subdomain>`, `STORAGE_BUCKET=listing-images-test`.
    - **Vishesh:** `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`.
-   - **Stays empty:** `ERP_SUPABASE_URL`, `ERP_SUPABASE_KEY` (and the compose file forces them empty anyway). ERP reads will
-     go through `ERP_SYNC_URL` + `ERP_SYNC_TOKEN` in a later batch.
+   - **Vansh, once the ERP team's endpoint is live:** `ERP_SYNC_URL` (on this test server the TEST address, ending in
+     `/test-backend/erp-sync`; https, the public address — never http, even though it is the same droplet) and
+     `ERP_SYNC_TOKEN` (the TEST token, from Umesh / Ravi by hand). Until then they stay empty: only the ERP copy is left
+     out, and `sellora health` names them. Sellora holds no login to the ERP's database.
    - One setting per line, no spaces around `=`, a value with a `$` in single quotes. A changed `.env` takes effect with
      `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
 9. **Vansh:** Actions → "Sellora — deploy TEST" → Run workflow on `main`. The checks run first (about 10 minutes), then
@@ -121,7 +123,7 @@ keeps paths only, never the query values (every request carries the key in its a
 |---|---|
 | `sellora health` | the version, **the three switches**, the database, the missing setting names, both containers and their memory, the droplet's memory |
 | `sellora logs backend 200` | the last lines of a container's log (`frontend` too; at most 2000) |
-| `sellora erp-copy [--full]` | the ERP copy; today it only lists the missing names (the ERP's database keys are never used here) |
+| `sellora erp-copy [--full]` | the ERP's orders, catalog and stock, copied once now through the ERP team's endpoint (GET only). Without `ERP_SYNC_URL` + `ERP_SYNC_TOKEN` it lists those names and does nothing |
 | `sellora mirror` | copies Apps Script's caches once (no Amazon call) |
 | `sellora reimb [paid\|ledger\|inbound] [--full] [--brand SP\|CPC]` | the reimbursement caches (reads at Amazon only) |
 | `sellora adsjobs status` (`nightly --until-done`, `state:copy MATCH_STATE`, …) | the ads timers by hand, by the rules in docs/runbook.md |

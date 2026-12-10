@@ -30,6 +30,7 @@ import type { AiSavedStore } from './db/ai-saved.ts';
 import type { OrdersTable } from './db/orders.ts';
 import type { PermsStore } from './db/perms.ts';
 import type { ReimbCopyStore } from './db/reimb-copy.ts';
+import type { ErpStockStore } from './db/erp-stock.ts';
 import { ChangeHub, cacheDocsWithChanges, listingChangesWithChanges, liveSnapshotWithChanges, propsWithChanges } from './live/changes.ts';
 import { createStores } from './data/stores.ts';
 import { createWhoIs, type WhoIs } from './auth/who-is.ts';
@@ -67,6 +68,9 @@ export interface Services {
   /** sellora.reimb_uploads + reimb_cases: the reimbursement screens' Firestore data, written only by the one-time copy
    *  (core/db/reimb-copy.ts, migration 0008). */
   reimbCopy: ReimbCopyStore | null;
+  /** sellora.erp_stock: the ERP's stock set per brand, { idx, rows } as invReadSet_ gives it (core/db/erp-stock.ts,
+   *  migration 0010). Readers look columns up BY NAME in idx.cols; only the ERP copy job (core/jobs/erp-copy.ts) writes. */
+  erpStock: ErpStockStore | null;
   /** The sign-in check for AUTH_PROVIDER: token → { email } or { why } (core/auth/who-is.ts). */
   whoIs: WhoIs;
   scriptCache: ScriptCache;
@@ -127,6 +131,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     scratch: pick('scratch'),
     liveSnapshot: liveSnapshot ? liveSnapshotWithChanges(liveSnapshot, live) : null,
     reimbCopy: pick('reimbCopy'),
+    erpStock: pick('erpStock'),
     whoIs: o.whoIs ?? createWhoIs(config, { perms }),
     scriptCache,
     session: o.session ?? createSession(config),

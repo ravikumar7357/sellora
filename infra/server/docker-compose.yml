@@ -26,10 +26,8 @@ services:
       AMAZON_WRITES: "0"
       MAIL_OUT: "0"
       TIMERS: "0"
-      # The ERP's database keys are NEVER used on this box (an empty value = not set). ERP reads will go through
-      # ERP_SYNC_URL + ERP_SYNC_TOKEN (a later batch), never through the ERP's database.
-      ERP_SUPABASE_URL: ""
-      ERP_SUPABASE_KEY: ""
+      # ERP reads go ONLY through the ERP team's endpoint (ERP_SYNC_URL + ERP_SYNC_TOKEN in .env; GET only, https).
+      # Sellora holds no login to the ERP's database.
       # Node cleans up well before Docker's cap below.
       NODE_OPTIONS: --max-old-space-size=768
     networks: [default, edge]

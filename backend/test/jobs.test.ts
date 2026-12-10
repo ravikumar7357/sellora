@@ -148,7 +148,7 @@ test('cache mirror job: left out with the missing NAMES; with them, one job_runs
   const bare = createServices(loadConfig({ LOG_LEVEL: 'silent' }));
   assert.deepEqual(cacheMirrorJob(bare), { skipped: 'cacheMirror', missing: ['APPS_SCRIPT_URL', 'API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] });
   assert.deepEqual(coreJobs(bare).left, [{ job: 'cacheMirror', missing: ['APPS_SCRIPT_URL', 'API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] },
-    { job: 'erpCopy', missing: ['ERP_SUPABASE_URL', 'ERP_SUPABASE_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] },   // batch 2
+    { job: 'erpCopy', missing: ['ERP_SYNC_URL', 'ERP_SYNC_TOKEN', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] },         // the ERP copy (through ERP_SYNC)
     { job: 'jobRunsTrim', missing: ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] }]);                                      // the job_runs trim (10 Dec)
 
   const config = loadConfig({
@@ -160,7 +160,7 @@ test('cache mirror job: left out with the missing NAMES; with them, one job_runs
   const cacheDocs = new MemoryCacheDocStore();
   const s = createServices(config, { fetch: apps.f, overrides: { cacheDocs, jobLog, leases: new MemoryLeaseStore(), props: new MemoryPropertyStore() } });
   const { jobs, left } = coreJobs(s);
-  assert.deepEqual(left, [{ job: 'erpCopy', missing: ['ERP_SUPABASE_URL', 'ERP_SUPABASE_KEY'] }]);   // the ERP copy needs its own names
+  assert.deepEqual(left, [{ job: 'erpCopy', missing: ['ERP_SYNC_URL', 'ERP_SYNC_TOKEN'] }]);   // the ERP copy needs its own names
   assert.deepEqual(jobs.map(j => [j.name, j.schedule]), [['cacheMirror', { everyMinutes: 15 }], ['jobRunsTrim', { atHours: [3] }]]);
   const run = await s.runner.runJob(jobs[0]!.name, jobs[0]!.run, jobs[0]!);
   assert.equal(run.status, 'ok');

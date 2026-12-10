@@ -25,6 +25,7 @@ import { MemoryAiSavedStore, SupabaseAiSavedStore, type AiSavedStore } from '../
 import { MemoryScratchStore, SupabaseScratchStore, type ScratchStore } from '../gas/scratch.ts';
 import { MemoryLiveSnapshotStore, SupabaseLiveSnapshotStore, type LiveSnapshotStore } from '../db/live-snapshot.ts';
 import { MemoryReimbCopyStore, SupabaseReimbCopyStore, type ReimbCopyStore } from '../db/reimb-copy.ts';
+import { MemoryErpStockStore, SupabaseErpStockStore, type ErpStockStore } from '../db/erp-stock.ts';
 
 /** Every table the backend uses, as a store. null = not available (its settings are missing). */
 export interface DataStores {
@@ -43,6 +44,7 @@ export interface DataStores {
   scratch: ScratchStore | null;        // sellora.job_scratch (the timers' scratch tabs: batch 13)
   liveSnapshot: LiveSnapshotStore | null; // sellora.live_snapshot (the live page's snapshot and months: batch 11b)
   reimbCopy: ReimbCopyStore | null;    // sellora.reimb_uploads + reimb_cases (the page's Firestore data, copied once: 0008)
+  erpStock: ErpStockStore | null;      // sellora.erp_stock (the ERP's stock per brand; only the ERP copy job writes: 0010)
 }
 
 export function memoryStores(): DataStores {
@@ -52,6 +54,7 @@ export function memoryStores(): DataStores {
     changes: new MemoryChangeStore(), catalog: new MemoryCatalogStore(), perms: new MemoryPermsStore(),
     aiCalls: new MemoryAiCallStore(), orders: new MemoryOrdersStore(), aiSaved: new MemoryAiSavedStore(),
     scratch: new MemoryScratchStore(), liveSnapshot: new MemoryLiveSnapshotStore(), reimbCopy: new MemoryReimbCopyStore(),
+    erpStock: new MemoryErpStockStore(),
   };
 }
 
@@ -60,7 +63,7 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
     return {
       cacheDocs: null, props: null, leases: null, files: null, listingChanges: null,
       jobLog: new MemoryJobRunLog(), changes: new MemoryChangeStore(), catalog: null, perms: null, aiCalls: null, orders: null, aiSaved: null,
-      scratch: null, liveSnapshot: null, reimbCopy: null,
+      scratch: null, liveSnapshot: null, reimbCopy: null, erpStock: null,
     };
   }
   return {
@@ -69,6 +72,7 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
     jobLog: new SupabaseJobRunLog(db), changes: new SupabaseChangeStore(db), catalog: new SupabaseCatalogStore(db),
     perms: new SupabasePermsStore(db), aiCalls: new SupabaseAiCallStore(db), orders: new SupabaseOrdersStore(db),
     aiSaved: new SupabaseAiSavedStore(db), scratch: new SupabaseScratchStore(db), liveSnapshot: new SupabaseLiveSnapshotStore(db), reimbCopy: new SupabaseReimbCopyStore(db),
+    erpStock: new SupabaseErpStockStore(db),
   };
 }
 

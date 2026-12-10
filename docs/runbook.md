@@ -42,7 +42,7 @@ Anything that needs a real key runs on the droplet, with the droplet's settings:
 |---|---|
 | Health | `sellora health`: the version, **the three switches**, the database, the NAMES of missing settings (never values), both containers and their memory |
 | Copy the caches from Apps Script once (`npm run mirror`) | `sellora mirror` |
-| Copy the ERP's orders + catalog (`npm run erp-copy`) | `sellora erp-copy` (`--full` for the first copy). **On the shared droplet it only lists the missing names: the ERP's database keys (`ERP_SUPABASE_URL`, `ERP_SUPABASE_KEY`) are never used there** (forced empty in `infra/server/docker-compose.yml`). ERP reads will go through `ERP_SYNC_URL` + `ERP_SYNC_TOKEN` in a later batch. Read-only on the ERP; no Amazon call |
+| Copy the ERP's orders, catalog + stock (`npm run erp-copy`) | `sellora erp-copy` (`--full` for the first copy, or after a doubt). Reads the ERP only through the ERP team's endpoint (`ERP_SYNC_URL` + `ERP_SYNC_TOKEN`; GET only; no Amazon call). Without those two it lists their names and does nothing. The rules are in "The ERP copy" below |
 | Build the reimbursement caches (`npm run reimb`, batch 14) | `sellora reimb` — all three; or add `paid`, `ledger` or `inbound` for one; `--full` reads 18 months again (the first run does anyway); `--brand SP` (or `CPC`) reads one brand, the other keeps its copy. **Reads only at Amazon; writes only `cache_doc`.** Needs both brands' SP-API keys and the database. It prints each report's header line and row counts, the rows per brand and the bytes: **over 5 MB, tell the team**. A cache is never saved with a brand missing: if one has never been read, the run says why and nothing is saved (the page keeps its uploads). Read the result back with `?cache=reimbPaid` (`reimbLedger`, `reimbInbound`), as the page does. With `TIMERS=1` the server does it every night (06:00, 07:00, 08:00 India time) |
 | Ads timers by hand (`npm run adsjobs`, batch 13) | `sellora adsjobs status` (or `nightly`, `nightly --until-done` …): **only by the rules in "Ads timers" below** — a side run starts only after Apps Script's own pass that day, one at a time, and writes `side_` copies only. Reads only at Amazon |
 | Parity (`tools/parity.ts`) | `sellora parity --examples batch-7a` — from inside the live backend image (the same commit's examples; no Node or checkout on the droplet). `--record` only from a checkout |
@@ -189,7 +189,8 @@ LIVE` or `job is WAITING` with the names still missing.
 Sellora-Backend's backfill read Apps Script's published live sheet, which only Apps Script's job writes. Before the day:
 `sellora.orders` is full (`sellora erp-copy` works: `ERP_SYNC_URL` + `ERP_SYNC_TOKEN`), or the months report comes out
 empty; and a side run plus `sellora parity --side batch-11` looked right. The MSI tab's inventory (`amzPage.<b>.inv`)
-keeps Apps Script's last copy, with "not in Sellora yet", until the ERP sync is there (decision B).
+keeps Apps Script's last copy, with "not in Sellora yet", until `liveAmzInv_` reads Sellora's stock copy
+(`sellora.erp_stock`, filled by the same `sellora erp-copy`; Vishesh's change in `amz.ts`, decision B).
 1. The commit that moves the page to Sellora sets `LIVE_PAGE_READS_SELLORA = true` and is deployed. `sellora adsjobs
    status`: live WAITING only for its `MIRROR_SKIP` names.
 2. Right after an Apps Script run (its `?cache=recent` written a minute or two ago), whoever has Apps Script access deletes
@@ -213,12 +214,60 @@ keeps Apps Script's last copy, with "not in Sellora yet", until the ERP sync is 
 To undo: take the names out of `MIRROR_SKIP` and restart (the timer stops here, the mirror copies again), then turn the
 Apps Script trigger back on (live: run `liveSnapshotSetup` in the editor; it makes a new trigger and writes a snapshot).
 
+## The ERP copy (orders, catalog, stock): `sellora erp-copy`
+
+Sellora reads the ERP **only** through the ERP team's endpoint ERP_SYNC (their spec, unchanged:
+`docs/erp-sync-endpoint-2026-12-10.md`), with GET requests and Sellora's own token. It holds no login to the ERP's
+database. Every hour (with `TIMERS=1`), or by hand with `sellora erp-copy`, it copies what changed into
+`sellora.orders`, `sellora.catalog` and `sellora.erp_stock`. Code and every rule: `backend/src/core/erp/README.md`.
+
+**Settings** (in `/opt/sellora/.env`; names only):
+
+| Name | What |
+|---|---|
+| `ERP_SYNC_URL` | the endpoint's base, ending in `/erp-sync`. **The TEST address on the test server, the LIVE one on live** (both are in the spec). Always https |
+| `ERP_SYNC_TOKEN` | secret, from Umesh / Ravi by hand, never through chat or git. TEST and LIVE each have their own: the TEST token does not work on LIVE |
+| `ORDERS_SOURCE`, `CATALOG_SOURCE`, `STOCK_SOURCE` | leave **empty** (= `erp-sync`), or `none` to switch that part off |
+
+A missing or unusable `ERP_SYNC_URL` / `ERP_SYNC_TOKEN` stops **only the ERP copy**: the backend starts, every other
+route works, and `sellora health` lists the name under "missing" (with why, when it is set but not usable).
+
+**Before the deploy that brings this in:** open `/opt/sellora/.env` and check the lines `ORDERS_SOURCE=` and
+`CATALOG_SOURCE=` are **empty**. The old value (the name of the ERP-database source) is no longer allowed, and a value
+the backend does not know stops it from starting. The two old ERP-database lines can be deleted; they are no longer read.
+Migration `0010_erp_stock.sql` must be run first (Vishesh), or the stock part fails while orders and catalog go on.
+
+**First real run** (once the ERP team says the endpoint is up and has sent the token):
+
+1. Fill `ERP_SYNC_URL` and `ERP_SYNC_TOKEN`, restart, then `sellora health`: neither name is
+   under "missing".
+2. `sellora erp-copy --full`. **The call goes from the `sellora-backend` container to the public https address, which is
+   on this same droplet.** If it cannot connect from inside the box (the details say `the ERP endpoint did not answer`),
+   **stop and ask the ERP team. Never switch to http**, and never point it at an inside address: the token must travel
+   only over https.
+3. Read the printed details: `orders<B>`, `catalog<B>`, `stock<B>` for SP and CPC, and `requests`. Note
+   `stock<B>.bytes` for each brand: **over 5 MB the details say `big` — tell the team** (the row still copies).
+4. `sellora erp-copy` again: every part says `same`, and `requests` is 8.
+
+**Reading a run** (`job_runs`, job `erpCopy`; the same details are printed by `sellora erp-copy`):
+
+| You see | It means | Do |
+|---|---|---|
+| `ok`, parts with `same` | nothing moved in the ERP since the last copy | nothing |
+| `kept_old` with `incomplete` | the ERP was in the middle of rewriting that set (a chunk missing, or a chunk newer than its index). Sellora kept its old copy | nothing: it is tried again next hour. The log line `this set is incomplete in the ERP` has the set and both times |
+| a mail or log line "…has been incomplete for more than 12 hours" | the same set stayed incomplete hour after hour (told once per set) | ask the ERP team: their rebuild did not finish |
+| `kept_old` with a part's `error` | the endpoint was down, answered `ok:false`, stayed busy (429) or sent a broken answer for that part. The other parts went on | next hour again; if it stays, send the ERP team the error text |
+| failed: "the ERP endpoint refused the token … check ERP_SYNC_TOKEN" | 401: a wrong token, or the TEST token with the LIVE address (or the other way round) | fix the setting, restart |
+| `notInErp` | a month Sellora has is no longer in the ERP's summary. Its rows are kept | nothing |
+
+The token is never printed: not in the log, an error or `job_runs`. `ship` documents are not used by Sellora.
+
 ## The one-time data copy (switch day, after the freeze): `sellora copy-once`
 
 It copies what no other tool copies: the change logs (`LIMG_LOG`, `LFIX_LOG`, the feed log), the kept "This week in
 plain English" answers (`SAI_KEEP`), the house style (`lmAiStyle`, `lmAiStyleWork`), the "AI log" tab and this month's AI
 spend (`AI_USAGE_<yyyyMM>`), and the reimbursement screens' Firestore data (`reimbData`, `reimbCases`). Not here: the
-caches (`sellora mirror`), the timers' stored values (`sellora adsjobs state:copy …`), orders and catalog (`erp-copy`).
+caches (`sellora mirror`), the timers' stored values (`sellora adsjobs state:copy …`), orders, catalog and stock (`erp-copy`).
 **Read-only on old Sellora**: only the GET routes the page uses, Firestore reads, and files exported by hand. No Amazon
 call, no Claude call. Code: `backend/src/core/jobs/copy-once.ts` (what each part reads and writes is listed at its top).
 
@@ -298,9 +347,9 @@ in `.env.example`:
 `API_KEY`, `WRITE_KEY`, `FIREBASE_WEB_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, and later `SP_CLIENT_ID`,
 `SP_CLIENT_SECRET`, `SP_REFRESH_TOKEN`, `CPC_CLIENT_ID`, `CPC_CLIENT_SECRET`, `CPC_REFRESH_TOKEN`, `SP_ADS_CLIENT_ID`,
 `SP_ADS_CLIENT_SECRET`, `SP_ADS_REFRESH_TOKEN`, `CPC_ADS_CLIENT_ID`, `CPC_ADS_CLIENT_SECRET`, `CPC_ADS_REFRESH_TOKEN`,
-and later `ERP_SYNC_URL`, `ERP_SYNC_TOKEN` (the ERP's own sync address and token, for the orders + catalog reads; not read
-by the code yet). **`ERP_SUPABASE_URL` and `ERP_SUPABASE_KEY` — the ERP's database keys — are never used on the shared
-droplet**: they stay empty there, and `infra/server/docker-compose.yml` forces them empty.
+and `ERP_SYNC_URL`, `ERP_SYNC_TOKEN` (the ERP team's endpoint and Sellora's token for it, for the orders, catalog and
+stock reads: "The ERP copy" above; the token comes from Umesh / Ravi by hand, not from Script Properties). **Sellora
+holds no login to the ERP's database**, on any server.
 Copy the values from Apps Script's Script Properties, where the names are the same.
 
 **In GitHub**, Settings → Environments:
