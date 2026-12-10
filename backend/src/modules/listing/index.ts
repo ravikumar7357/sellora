@@ -11,7 +11,9 @@
  * and listing:keywords are NOT routes (nothing calls them — retire); their functions are helpers of the review and ai:ask.
  * Batch 10 (8 Dec 2026): the listing WRITES to Amazon (writes.ts) — POST limg:patch, lfix:patch, lcreate:put, lfeed:send and
  * limg:upload. Every call that changes Amazon is refused unless AMAZON_WRITES = 1; Amazon's check (mode=VALIDATION_PREVIEW)
- * always runs. Parity: NONE (HELD — they change real listings). Go-live rule: docs/ownership.md, "Batch 10". */
+ * always runs. Parity: NONE (HELD — they change real listings). Go-live rule: docs/ownership.md, "Batch 10".
+ * NEW (10 Dec 2026), not ports: Create Listing · DataDive (create-dd.ts) — a new listing from a DataDive niche's keywords,
+ * written by Claude in our house style, scored, checked and as a flat file. Called with ?route=… (no Apps Script route). */
 import type { RouteContext, RouteHandler } from '../../core/router/registry.ts';
 import { listingDeps, type ListingDeps } from './plumbing.ts';
 import { limgGet_, limgHistory_, limgPage_ } from './images.ts';
@@ -27,6 +29,7 @@ import { aiAsk_ } from './ai.ts';
 import { baCreate_, baPeriods_, basketAll_, basketAsk_, basketGet_, sqpAllCollect_ } from './reports.ts';
 import { sales30All_, sales30Chunk_ } from './sales30.ts';
 import { lcreatePut_, lfeedSend_, lfixPatch_, limgPatch_, limgUpload_ } from './writes.ts';
+import { ddNiches_, ddPlanRoute_, ddScoreRoute_, ddWrite_ } from './create-dd.ts';
 
 const route = (key: string, replaces: string, run: (d: ListingDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'listing', replaces,
@@ -71,6 +74,11 @@ export const routes: RouteHandler[] = [
   route('POST lcreate:put', 'lcreatePut_ (ListingCreate.gs)', (d, c) => lcreatePut_(d, c.body)),
   route('POST lfeed:send', 'lfeedSend_ (ListingFeed.gs)', (d, c) => lfeedSend_(d, c.body, c.who)),
   route('POST limg:upload', 'limgUpload_ (ListingImages.gs)', (d, c) => limgUpload_(d, c.body)),
+  // NEW (10 Dec 2026) — Create Listing · DataDive: nothing in Apps Script, so no parity; reads DataDive and Amazon, never writes
+  route('lcreate:ddNiches', 'NEW — no Apps Script function', (d, c) => ddNiches_(d, c.query)),
+  route('POST lcreate:ddPlan', 'NEW — no Apps Script function', (d, c) => ddPlanRoute_(d, c.body)),
+  route('POST lcreate:ddWrite', 'NEW — no Apps Script function', (d, c) => ddWrite_(d, c.body, c.who)),
+  route('POST lcreate:ddScore', 'NEW — no Apps Script function', (d, c) => ddScoreRoute_(d, c.body)),
 ];
 
 export const MODULE = { name: 'listing', owner: 'Vansh', routes };
