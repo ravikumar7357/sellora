@@ -266,7 +266,7 @@ test('a side run writes side_ names only, never Apps Script\'s; with no lmMeta o
   same(names.filter(n => n.startsWith('side_')).sort(), ['side_lmMeta', ...BRANDS.flatMap(b => ['side_lmCatalog_' + b + '_1_0', 'side_lmListings_' + b + '_1_0'])].sort());
 });
 
-test('the timer: lmTick at 13:10 does the whole pass in one tick (wrote: the part tabs and lmMeta; LM_TIMER_MIN stays 10); at 13:30 the A+ read and the light pass are 12a-5\'s — not built yet, the timer still waiting for them', async () => {
+test('the timer: lmTick at 13:10 does the whole pass in one tick (wrote: the part tabs and lmMeta; LM_TIMER_MIN stays 10); at 13:30 the A+ read (12a-5: the 13:00 pass is done), at 13:40 a light pass', async () => {
   const t = timers12({ clock: new Clock(IST('13:10')) });
   shop(range(5))(t.amazon.reads);
   t.amazon.lm.plan = reports(range(5));
@@ -277,8 +277,11 @@ test('the timer: lmTick at 13:10 does the whole pass in one tick (wrote: the par
   same([JSON.parse((await t.services.props!.getProperty('LM_STATE'))!).run, await t.services.props!.getProperty('LM_TIMER_MIN')], [null, null]);
   t.clock.t = IST('13:30');
   r = await job.run();
-  same(r, { details: { wrote: [], note: 'not built yet: lmAplusDue_ (12a-5), lmAplusPlan_ (12a-5), lmLight_ (12a-5)' } });
-  same(lmWaiting(), ['parts not built yet: lmLight_ (12a-5), lmAplusDue_ (12a-5), lmAplusPlan_ (12a-5), lmAplusStep_ (12a-5) — turning off Apps Script\'s lmTick would stop them']);
-  same(Object.values(LM_PARTS).filter(Boolean).length, 7);
+  same(r, { details: { wrote: ['lmAplus_SP', 'lmMeta', 'lmAplus_CPC'] } });          // the stand-in Amazon has no A+ documents
+  t.clock.t = IST('13:40');
+  r = await job.run();
+  same(r, { details: { wrote: ['lmMeta'] } });                                      // nothing changed since 13:10: lmMeta says so
+  same((await t.services.cacheDocs!.read('lm', 'lmMeta') as J).kind, 'light');
+  same([lmWaiting(), Object.values(LM_PARTS).filter(Boolean).length], [[], 11]);
   assert.ok(t.amazon.calls.every(c => c.method === 'GET' || c.path === '/reports/2021-06-30/reports'), 'reads only');
 });

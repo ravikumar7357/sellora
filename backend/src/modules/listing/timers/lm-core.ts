@@ -13,7 +13,7 @@
 import type { Brand } from '../../../core/amazon/types.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
 import { readAll } from '../../../core/gas/scratch.ts';
-import { nowStamp_, stateGet, type TimerDeps } from '../../ads/timers/deps.ts';
+import { cacheRead_, cacheWrite_, nowStamp_, stateGet, type TimerDeps } from '../../ads/timers/deps.ts';
 import type { J } from '../plumbing.ts';
 
 /** The runner's job name (job_runs, its lease job:lm) and the scratch job: side_lm for a side run. */
@@ -43,6 +43,8 @@ export const LM_LIST_GAP_MS = 250;              // Listings Items allows 5 reque
 export const LM_CAT_GAP_MS = 600;               // Catalog Items allows 2 requests a second
 export const LM_PART_SKUS = 250;                // records per part when a brand is laid out for the first time
 export const LM_PART_MAX = 1000000;             // characters per part tab (25 cells of 40,000); past this the brand is laid out in twice the parts
+export const LM_LIGHT_MAX = 200;                // listings a light pass reads at most per brand
+export const LM_LIGHT_OVERLAP_MS = 5 * 60000;   // a light pass asks from a little before the last one, so nothing slips between
 export const LM_SCR_MAX = 1200000;              // characters per scratch piece: then it is written, a new one started, the reading goes on
 export const LM_TEXT_MAX = 2000;                // Amazon's own limit for a description; bullets are cut at 500
 export const LM_RANKS_MAX = 8;                  // category ranks kept per ASIN (Amazon gives one to three)
@@ -94,12 +96,27 @@ export const lmHH_ = (h: number): string => (h < 10 ? '0' : '') + h;
 export const lmNow_ = (x: LmCtx): string => nowStamp_(x.d);
 export const lmIso_ = (tz: string, ms: number): string => (ms ? formatDate(new Date(ms), tz, 'yyyy-MM-dd HH:mm') : '');
 export const lmAddDays_ = (iso: string, n: number): string => formatDate(new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400000), 'UTC', 'yyyy-MM-dd');
+/** 1234567 → '1,234,567'. */
+export const lmNf_ = (n: unknown): string => String(Number(n) || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 /* ----- the tabs ----- */
 export const lmTab_ = (base: string, b: string, P: number, i: number): string => base + '_' + b + '_' + P + '_' + i;
 export const lmAplusTab_ = (b: string): string => 'lmAplus_' + b;
 /** A+'s own scratch name: a full pass drops every lmScr_ tab when it starts. */
 export const lmAplusScr_ = (b: string): string => 'lmApScr_' + b;
+
+/** lmGet_ / lmPut_ of a cache tab (lmMeta, the part tabs, lmAplus_<b>), through the timer's naming. A tab written is named
+ *  in the tick's result (its real name). */
+export const lmGet_ = (x: LmCtx, name: string): Promise<J> => cacheRead_(x.d, name);
+export async function lmPut_(x: LmCtx, name: string, obj: unknown): Promise<void> {
+  await cacheWrite_(x.d, LM_JOB, name, obj);
+  if (!x.wrote.includes(name)) x.wrote.push(name);
+}
+/** lmDropTab_ of a cache tab. sellora.cache_doc has no delete (core/gas/cache-doc.ts): the tab is left as it is. No lmMeta
+ *  names it, so nothing reads it (Apps Script deletes it; listed in the README). */
+export function lmDropTab_(x: LmCtx, name: string): void {
+  x.d.log.info({ job: x.d.nm.job(LM_JOB), tab: x.d.nm.cache(name) }, 'lmTick: an older layout\'s tab is kept (no delete in sellora.cache_doc).');
+}
 /** A scratch name (lmScr_(b, kind) — here without Apps Script's tab number: that is the piece's k). */
 export const lmScr_ = (b: string, kind: string): string => 'lmScr_' + b + '_' + kind;
 export const LM_SCR_KINDS = ['R', 'K', 'A', 'L', 'C'] as const;

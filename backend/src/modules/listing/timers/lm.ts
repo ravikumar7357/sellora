@@ -16,12 +16,14 @@
  * SCRIPT MINUTES: lmUsageAdd_ counts them in LM_USAGE after every tick, as Apps Script does; lmDailyLimit_ (the account's
  * daily trigger time in Apps Script) is shown on the screen only — Sellora has no such limit.
  *
- * BUILT IN 5 STEPS (12a-1 … 12a-5): a part not built yet is null in LM_PARTS — skipped, named in the run's note, and the
- * timer stays WAITING (it never goes live half-made). NOT PORTED: the editor tools lmSetup, lmStop, lmStatus (its lines
+ * BUILT IN 5 STEPS (12a-1 … 12a-5), all in: a part not built is null in LM_PARTS — skipped, named in the run's note, and
+ * the timer WAITING (it never goes live half-made). It is LIVE once lmMeta, lmAplus_SP and lmAplus_CPC are in MIRROR_SKIP.
+ * A side run by hand goes only after Apps Script's latest due full pass has finished (lmAppsScriptDone). NOT PORTED: the editor tools lmSetup, lmStop, lmStatus (its lines
  * are the screen's summary), lmSku, lmCheck, lmAplus, lmAplusCheck, lmQuota_, lmUsageLog_. */
 import type { Brand } from '../../../core/amazon/types.ts';
 import type { Services } from '../../../core/services.ts';
 import type { JobResult } from '../../../core/jobs/runner.ts';
+import { askAppsScript, type AppsScriptAsk, type SideCheck } from '../../../core/jobs/side-run.ts';
 import { NEEDS } from '../../../core/config/env.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
 import type { AdsTimer } from '../../ads/timers/jobs.ts';
@@ -30,6 +32,8 @@ import { msgOf } from '../../ads/plumbing.ts';
 import type { J } from '../plumbing.ts';
 import { lmCatalogStep_, lmItems_ } from './lm-read.ts';
 import { lmFinishFull_, lmWrite_ } from './lm-write.ts';
+import { lmLight_ } from './lm-light.ts';
+import { lmAplusDue_, lmAplusPlan_, lmAplusStep_ } from './lm-aplus.ts';
 import { lmReports_, lmReportsIn_, lmSkuList_ } from './lm-reports.ts';
 import {
   LM_BRANDS, LM_BUDGET_MS, LM_EARLY_MIN, LM_FULL_HOURS, LM_JOB, LM_KEY, LM_LABEL, LM_LIGHT_EVERY_MIN, LM_LIGHT_FROM, LM_LIGHT_TO,
@@ -66,8 +70,7 @@ export const LM_PART_STEP: Readonly<Record<keyof LmParts, string>> = {
   lmFinishFull_: '12a-4', lmLight_: '12a-5', lmAplusDue_: '12a-5', lmAplusPlan_: '12a-5', lmAplusStep_: '12a-5',
 };
 export const LM_PARTS: LmParts = {
-  lmReports_, lmReportsIn_, lmSkuList_, lmItems_, lmCatalogStep_, lmWrite_, lmFinishFull_,
-  lmLight_: null, lmAplusDue_: null, lmAplusPlan_: null, lmAplusStep_: null,
+  lmReports_, lmReportsIn_, lmSkuList_, lmItems_, lmCatalogStep_, lmWrite_, lmFinishFull_, lmLight_, lmAplusDue_, lmAplusPlan_, lmAplusStep_,
 };
 
 /** A part, or null (not built yet: named in the tick's note). */
@@ -283,7 +286,32 @@ async function lmReadState(d: TimerDeps): Promise<J> {
   let u: J = {};
   try { u = JSON.parse((await d.props.getProperty(d.nm.state(LM_USAGE_KEY))) || '{}'); } catch { u = {}; }
   if (u.day !== today) u = { day: today, ms: 0, runs: 0, longest: 0, gaps: [] };
-  return { st, usage: u, now: nowStamp_(d), next: lmNextRun_(st, d.now(), d.tz), limit: lmDailyLimit_(String(d.config.MAIL_FROM || '')) };
+  const now = new Date(d.now()), mins = Number(formatDate(now, d.tz, 'H')) * 60 + Number(formatDate(now, d.tz, 'mm'));
+  const apDue = !!LM_PARTS.lmAplusDue_ && await LM_PARTS.lmAplusDue_(lmCtx(d), st, today, mins);
+  return { st, usage: u, now: nowStamp_(d), next: lmNextRun_(st, d.now(), d.tz), limit: lmDailyLimit_(String(d.config.MAIL_FROM || '')), apDue };
+}
+
+/** When the latest full pass that is due began ('yyyy-MM-dd HH:mm'): its reports are asked LM_EARLY_MIN minutes before its
+ *  hour — today 17:30 or 12:30, else yesterday 17:30. */
+export function lmLatestDue_(nowMs: number, tz: string): string {
+  const now = new Date(nowMs), today = formatDate(now, tz, 'yyyy-MM-dd');
+  const mins = Number(formatDate(now, tz, 'H')) * 60 + Number(formatDate(now, tz, 'mm'));
+  const at = (day: string, h: number) => { const m = h * 60 - LM_EARLY_MIN; return day + ' ' + lmHH_(Math.floor(m / 60)) + ':' + lmHH_(m % 60); };
+  const due = LM_FULL_HOURS.filter(h => mins >= h * 60 - LM_EARLY_MIN);
+  return due.length ? at(today, due[due.length - 1]!) : at(lmAddDays_(today, -1), LM_FULL_HOURS[LM_FULL_HOURS.length - 1]!);
+}
+
+/** The side-run check: Apps Script's latest due full pass has finished — its lmMeta (?cache=lmMeta, read-only) has a
+ *  lastFull that started at or after that pass was due, and finished. */
+export async function lmAppsScriptDone(ask: AppsScriptAsk, d: TimerDeps): Promise<SideCheck> {
+  const due = lmLatestDue_(d.now(), d.tz);
+  const a = await askAppsScript(ask, { cache: 'lmMeta' });
+  const lf: J = (((a && a.data) || {}) as J).lastFull || {};
+  if (a.ok && lf.finishedAt && String(lf.startedAt || '') >= due) {
+    return { done: true, why: 'Apps Script\'s latest full pass (due ' + due + ') has finished: started ' + lf.startedAt + ', finished ' + lf.finishedAt };
+  }
+  return { done: false, why: 'Apps Script\'s full pass due ' + due + ' has not finished yet (its lmMeta: '
+    + (a.ok ? 'last full pass started ' + (lf.startedAt || '—') + ', finished ' + (lf.finishedAt || '—') : String(a.error || 'no answer')) + ')' };
 }
 
 /** One line, from what lmStatus printed. */
@@ -322,10 +350,10 @@ export const LM_TIMER: AdsTimer = {
   needs: lmNeeds,
   rate: lmRate,
   tick: lmTick,
-  // 12a-5 brings the gate (Apps Script's latest due full pass finished, from its lmMeta, read-only)
-  appsScriptDone: async () => ({ done: false, why: 'lmTick\'s side-run check (Apps Script\'s latest full pass finished) comes in 12a-5; until then a side run goes only with --force' }),
-  // --until-done: no pass under way or asked for (a part not built yet: one tick, its note says which)
-  passDone: v => lmWaiting().length > 0 || (!v.st?.run && !v.st?.reset && !v.st?.ap && !v.st?.apAsk),
+  appsScriptDone: lmAppsScriptDone,
+  // --until-done: no pass under way, asked for, or due — the A+ read too, when it is due after a full pass (a part not
+  // built: one tick, its note says which)
+  passDone: v => lmWaiting().length > 0 || (!v.st?.run && !v.st?.reset && !v.st?.ap && !v.st?.apAsk && !v.apDue),
   reset: lmReset,
   actions: { '--aplus-now': lmAplusNow },
   tickGapMs: v => (v.st?.run ? LM_TICK_FULL_MIN : LM_TICK_MIN) * MIN,

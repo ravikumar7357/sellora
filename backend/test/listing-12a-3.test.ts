@@ -330,6 +330,6 @@ test('the timer: at 13:10 a full pass goes straight through in one tick (reports
   for (const b of BRANDS) same([meta.counts[b].skus, meta.counts[b].asins, meta.counts[b].noRead], [5, 5, 0]);
   same(t.amazon.reads.calls, ['SP L ' + range(5).map(i => S('SP', i)).join(' | '), 'SP C ' + range(5).map(i => A('SP', i)).join(' | '),
     'CPC L ' + range(5).map(i => S('CPC', i)).join(' | '), 'CPC C ' + range(5).map(i => A('CPC', i)).join(' | ')]);
-  same(Object.values(LM_PARTS).filter(Boolean).length, 7);
+  same(Object.values(LM_PARTS).filter(Boolean).length, 11);
   assert.ok(t.amazon.calls.every(c => c.method === 'GET' || c.path === '/reports/2021-06-30/reports'), 'reads only');
 });

@@ -84,11 +84,19 @@
  * batch 14 (Vishesh): NOTHING TO COMPARE. cache=reimbPaid, cache=reimbLedger and cache=reimbInbound are NEW: Apps Script has no
  * writer (it answers "nothing cached" for them), so they are in no batch group here; they are checked with stand-ins
  * (backend/test/reimb-14-*.test.ts) and by `npm run reimb` on the droplet (docs/runbook.md).
+ * batch 12a (Vishesh): --side batch-12a = lmTick's caches: lmMeta, every part tab Apps Script's own lmMeta names (its last
+ *   full pass's lmListings_<b>_<P>_<i> and lmCatalog_<b>_<P>_<i>: the group is built when it runs) and lmAplus_SP,
+ *   lmAplus_CPC. After `sellora adsjobs lm --reset --until-done` (the side run goes only once Apps Script's latest due full
+ *   pass has finished; after 13:00 it also reads A+). The day of lmMeta is its lastFull.finishedAt; of a part tab or an A+
+ *   tab its `at`. lmTick's times, call counts, errors and notes are ignored (SIDE_IGNORE_LM). Apps Script's light pass keeps
+ *   updating its part tabs every 10 minutes: a listing that changed since the side run shows as a difference — compare soon
+ *   after the side run, and look at that SKU before calling it a bug.
  * Exit 0 = same answer, 1 = differences, 2 = not set up. */
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { diffJson, describe } from '../backend/src/core/lib/diff.ts';
+import { lmNamesFrom } from '../backend/src/core/jobs/cache-mirror.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GOLDEN = join(HERE, '..', 'backend', 'test', 'golden');
@@ -275,7 +283,19 @@ export const SIDE_BATCHES: Record<string, string[]> = {
   'batch-13b': ['v2_weekly', 'v2_dailyAsin', 'v2_adsAsin', 'v2_adsAsinDay'],
   'batch-13c': ['matchBiz', 'matchAds'],                    // matchTick (13c): cumulative — a side copy starts from the mirror's
   'batch-13d': ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'],   // entTick, decTick (the Ads store)
+  // batch 12a (lmTick): the fixed names; the part tabs Apps Script's lmMeta names are added after lmMeta when it runs (lmSideNames)
+  'batch-12a': ['lmMeta', 'lmAplus_SP', 'lmAplus_CPC'],
 };
+/** batch 12a: lmMeta, then the names Apps Script's lmMeta gives as the mirror reads them (core/jobs/cache-mirror.ts
+ *  lmNamesFrom: the part tabs — listings, then catalog — and lmAplus_<b>), without apmTick's lmAplus_Mods_<b> (batch 12b). */
+export function lmSideNames(meta: unknown): string[] {
+  return ['lmMeta', ...lmNamesFrom(meta).filter(n => !/^lmAplus_Mods_/.test(n))];
+}
+/** batch 12a: lmTick's fields that differ on purpose — when each piece was read or written (readAt, rAt, atMs, startedAt,
+ *  finishedAt, upTo, triedAt), the next runs (nextRun), the latest light pass (lastLight, kind), how many calls it took
+ *  (calls: retries and pages differ) and the run's own errors and notes. */
+export const SIDE_IGNORE_LM = ['readAt', 'rAt', 'atMs', 'startedAt', 'finishedAt', 'upTo', 'triedAt', 'nextRun', 'lastLight', 'kind', 'calls', 'errors', 'notes'];
+const LM_NAME = /^lm(Meta$|Listings_|Catalog_|Aplus_)/;
 /** When each copy was built: never the same on the two sides. `against` (13b: v2's check) is the time of the weekly copy
  *  it compared with. */
 export const SIDE_IGNORE = [...new Set([...IGNORE['cache=*']!, 'at', 'stAt', 'against'])];
@@ -285,6 +305,10 @@ export const SIDE_IGNORE = [...new Set([...IGNORE['cache=*']!, 'at', 'stAt', 'ag
 export const SIDE_IGNORE_OF: Record<string, string[]> = {
   amzPage: ['trAt', 'trLyAt', 'ageAt', 'sqpAt', 'baskAt', 'inv', 'invErr', 'invReadAt'],
 };
+/** Everything ignored for one cache: SIDE_IGNORE, its own SIDE_IGNORE_OF, and lmTick's (batch 12a) for its names. */
+export function sideIgnore(name: string): string[] {
+  return [...SIDE_IGNORE, ...(SIDE_IGNORE_OF[name] ?? []), ...(LM_NAME.test(name) ? SIDE_IGNORE_LM : [])];
+}
 
 /** The day a ?cache= answer was built: data.at's 'yyyy-MM-dd' (the timers write 'yyyy-MM-dd HH:mm'); null = none. */
 export function cacheDay(body: unknown): string | null {
@@ -294,8 +318,9 @@ export function cacheDay(body: unknown): string | null {
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-/** The day a side copy is for: cacheDay, except adsDay (it has no `at`: its newest day, the day before it was collected)
- *  and monthAsin (`day`: the Pacific day its pass is for; `at` is when the pass ended). */
+/** The day a side copy is for: cacheDay, except adsDay (it has no `at`: its newest day, the day before it was collected),
+ *  monthAsin (`day`: the Pacific day its pass is for; `at` is when the pass ended) and lmMeta (its last FULL pass's
+ *  finishedAt: `finishedAt` moves on with every light pass, and lmMeta has no `at`). */
 export function sideDay(name: string, body: unknown): string | null {
   const data = (body as { data?: Record<string, unknown> } | null)?.data;
   if (name === 'adsDay') {
@@ -303,6 +328,11 @@ export function sideDay(name: string, body: unknown): string | null {
     return days.at(-1) ?? null;
   }
   if (name === 'monthAsin') return typeof data?.day === 'string' && DAY_RE.test(data.day) ? data.day : null;
+  if (name === 'lmMeta') {
+    const fin = (data?.lastFull as { finishedAt?: unknown } | undefined)?.finishedAt;
+    const m = typeof fin === 'string' ? /^(\d{4}-\d{2}-\d{2})/.exec(fin) : null;
+    return m ? m[1]! : null;
+  }
   return cacheDay(body);
 }
 
@@ -328,14 +358,21 @@ export async function sideCompare(name: string, env: Record<string, string | und
     return 2;
   }
   const mine = { ...(b.body as Record<string, unknown>), name };   // ?cache=side_X answers name: 'side_X'
-  const diffs = diffJson(a.body, mine, { ignore: [...SIDE_IGNORE, ...(SIDE_IGNORE_OF[name] ?? [])], tolerance: 0.005 });
+  const diffs = diffJson(a.body, mine, { ignore: sideIgnore(name), tolerance: 0.005 });
   console.log(diffs.length ? `${diffs.length} difference(s):\n${describe(diffs)}` : 'Same answer.');
   return diffs.length ? 1 : 0;
 }
 
 async function sideRun(target: string): Promise<number> {
   const env = { ...envFile(), ...process.env } as Record<string, string | undefined>;
-  const names = SIDE_BATCHES[target] ?? (target ? [target.replace(/^cache=/, '')] : []);
+  let names = SIDE_BATCHES[target] ?? (target ? [target.replace(/^cache=/, '')] : []);
+  if (target === 'batch-12a') {   // the part tabs: the ones Apps Script's own lmMeta names
+    const oldUrl = env.APPS_SCRIPT_URL, key = env.API_KEY;
+    if (!oldUrl || !key) { console.log('Set APPS_SCRIPT_URL and API_KEY (shell or .env) first.'); return 2; }
+    const m = await ask(oldUrl, questionFor('cache=lmMeta', []), key);
+    if ((m.body as { ok?: unknown } | null)?.ok !== true) { console.log('Apps Script has no lmMeta cache: ' + JSON.stringify(m.body).slice(0, 200)); return 2; }
+    names = lmSideNames((m.body as { data?: unknown }).data);
+  }
   if (!names.length) { console.log('Which cache? e.g. node tools/parity.ts --side cache=weekly   or   --side ' + Object.keys(SIDE_BATCHES).join(' | ')); return 2; }
   let worst = 0;
   for (const n of names) {

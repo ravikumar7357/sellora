@@ -354,9 +354,13 @@ const KNOWN: Record<string, { read: [string, string]; write: [string, string] }>
   // changes one at a time (…/items/{sellerId}/{sku}): its nearest write is a listing PATCH
   'searchListingsItems': { read: ['GET', `/listings/2021-08-01/items/SELLERSP?marketplaceIds=${MP}&identifiers=SKU-1,SKU-2&identifiersType=SKU&pageSize=20&includedData=summaries,attributes,issues`],
     write: ['PATCH', `/listings/2021-08-01/items/SELLERSP/SKU-1?marketplaceIds=${MP}`] },
+  // batch 12a-5 (Vishesh, lmTick's A+ read; tested again in listing-12a-5.test.ts): every A+ document, paged. The same path
+  // with POST makes a new document (createContentDocument)
+  'searchContentDocuments (A+)': { read: ['GET', `/aplus/2020-11-01/contentDocuments?marketplaceId=${MP}&pageToken=t%2F2`],
+    write: ['POST', `/aplus/2020-11-01/contentDocuments?marketplaceId=${MP}`] },
 };
 
-test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c, the research reads of batch 3, the order totals of batch 5, the listing read + the Amazon check of batch 10, the inbound shipments of batch 14 and the listings search of batch 12a-3 are listed', () => {
+test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c, the research reads of batch 3, the order totals of batch 5, the listing read + the Amazon check of batch 10, the inbound shipments of batch 14, the listings search of batch 12a-3 and the A+ document search of batch 12a-5 are listed', () => {
   assert.deepEqual(SP_KNOWN_READS.map(r => r.name), Object.keys(KNOWN));
 });
 

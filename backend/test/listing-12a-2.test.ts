@@ -214,7 +214,7 @@ test('the timer: at 12:30 the 13:00 pass asks both brands\' reports and makes th
   same(r, { details: { wrote: ['lmListings_SP_1_0', 'lmCatalog_SP_1_0', 'lmMeta', 'lmListings_CPC_1_0', 'lmCatalog_CPC_1_0'] } });
   same(JSON.parse((await t.services.props!.getProperty('LM_STATE'))!).run, null);
   same(t.amazon.lm.asked.length, 6);                                       // asked once a pass
-  same(Object.values(LM_PARTS).filter(Boolean).length, 7);
+  same(Object.values(LM_PARTS).filter(Boolean).length, 11);
   assert.ok(t.amazon.calls.every(c => c.method === 'GET' || c.path === '/reports/2021-06-30/reports'), 'reads only');
 });
 

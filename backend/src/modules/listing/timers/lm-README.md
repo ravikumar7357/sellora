@@ -15,7 +15,9 @@ Vansh's timers in this folder (`apm.ts`, `kws.ts`, `style.ts`, batches 12b–12d
 | `lm-reports.ts` | step 1 of a full pass (12a-2): the three reports (`lmReports_`, `lmAsk_`, `lmCollect_`, `lmDoc_`, `lmRepRetry_`, `lmReportsIn_`) and the SKU list (`lmSkuList_`) |
 | `lm-read.ts` | steps 2 and 3 (12a-3): every SKU from Listings Items (`lmItems_`, `lmItem_`) and every ASIN from Catalog Items (`lmCatalogStep_`, `lmAsinsRead_`, `lmCatRead_`, `lmCat_`, `lmPathOf_`, `lmIsAsin_`); `lmListingDeps` hands Vansh's `limgSp_` / `limgSeller_` what they need |
 | `lm-write.ts` | step 4 (12a-4): the caches — the part tabs and `lmMeta` (`lmWrite_`, `lmMerge_`, `lmOldPart_`, `lmDropNew_`, `lmJoin_`, `lmStale_`, `lmSup_`, `lmCounts_`) — and the end of a pass (`lmFinishFull_`) |
-| `lm.ts` | the tick (`lmTick` / `lmTick_`: the order), a full pass's step (`lmFullStep_`), the rate (`lmTimer_`, `lmRate`), the script minutes (`lmUsageAdd_`), `--reset` (`lmRunNow`), `--aplus-now` (`lmAplusNow`), the screen's summary and `LM_TIMER` |
+| `lm-light.ts` | the light pass (12a-5): the listings changed since the last pass (`lmLight_`, `lmChanged_`), written into the parts that hold them (`lmUpdateParts_`) |
+| `lm-aplus.ts` | the daily A+ read (12a-5): `lmAplusDue_`, `lmAplusPlan_`, `lmAplusStep_`, the documents (`lmAplusDocs_`), their ASINs (`lmAplusAsins_`), the tab (`lmAplusWrite_`), a read given up (`lmAplusGave_`) |
+| `lm.ts` | the tick (`lmTick` / `lmTick_`: the order), a full pass's step (`lmFullStep_`), the rate (`lmTimer_`, `lmRate`), the script minutes (`lmUsageAdd_`), `--reset` (`lmRunNow`), `--aplus-now` (`lmAplusNow`), the side-run check (`lmAppsScriptDone`, `lmLatestDue_`), the screen's summary and `LM_TIMER` |
 
 ## Built in 5 commits
 
@@ -27,7 +29,7 @@ Vansh's timers in this folder (`apm.ts`, `kws.ts`, `style.ts`, batches 12b–12d
 | 12a-4 | writing the caches: `lmWrite_` … `lmFinishFull_` |
 | 12a-5 | the light pass and the daily A+ read; the side-run check, parity, the switch-day steps |
 
-A part not built yet is `null` in `LM_PARTS`: the tick skips it and names it in its note ("not built yet: …"), and the
+Every part is built (12a-5). A part not built is `null` in `LM_PARTS` (only in tests now): the tick skips it and names it in its note ("not built yet: …"), and the
 timer stays WAITING, even with all its names in `MIRROR_SKIP`. It never goes live half-made.
 
 ## How it runs here
@@ -41,6 +43,14 @@ timer stays WAITING, even with all its names in `MIRROR_SKIP`. It never goes liv
   gives (10: at :00, :10, :20 …). A run that is not its minute does nothing and says so ("not this minute: …"). A run by
   hand always goes. A run that does nothing is not counted as a tick in `LM_USAGE`.
 - The lease: the runner's `job:lm`, 7 minutes (Apps Script's own `LM_LEASE`). A tick works at most 4.5 minutes.
+- **A side run waits for Apps Script.** It goes only once Apps Script's latest due full pass has finished (12:30 for the
+  13:00 pass, 17:30 for the 18:00 one, before 12:30 yesterday's 17:30). It reads that from Apps Script's own `lmMeta`
+  (`?cache=lmMeta`, read-only): `lastFull` started at or after that time, and finished. Else it is refused ("Apps Script's
+  full pass due … has not finished yet"); `--force` skips the check. `--until-done` stops once no full pass, no reset, no
+  A+ read and no A+ read due is left (so after 13:00 a side run also reads A+, for parity).
+- Apps Script's `apmTick` (AplusModules.gs) reads `lmMeta` and `lmAplus_<b>`, and `aiLearnStyleTick` (ListingAI.gs) reads
+  `lmMeta` and the part tabs, all from Apps Script's own spreadsheet. So `lmTick` moves on the same day as those two
+  (Vansh's 12b, 12d), or after them — never before (docs/runbook.md "Listing cache timer (lmTick)").
 
 ## Odd behaviour kept (as Apps Script)
 
@@ -113,6 +123,37 @@ timer stays WAITING, even with all its names in `MIRROR_SKIP`. It never goes liv
   times) keeps its last parts and counts, and an alert goes out (`jobAlert_`: mailed only with `MAIL_OUT = 1`, else only
   logged; a side run alerts too, as `matchTick` does). If `lmMeta` cannot be written then, the error goes to `LM_STATE`
   and the pass is over all the same. The light passes start from the moment the full pass started.
+
+- **The light pass (`lmLight_`).** 09:00–21:00, 15 minutes or more after the last pass, when no full pass and no A+
+  read is under way. Per brand it asks Amazon for the listings changed since the last pass, from 5 minutes before it
+  (`LM_LIGHT_OVERLAP_MS`), oldest change first, 20 a page, at most 200 (`LM_LIGHT_MAX`); then their catalog entries.
+  - Only the parts that hold a changed SKU are read and written. A part that will not read is left alone, never replaced.
+  - A light-pass record keeps the last full pass's report facts and stock (`rs`, `qty`, `price`, `ch`, `rAt`, `fyp`,
+    `fba` and their `…Stale` marks); everything else is Amazon's Listings answer now. `sup` is worked out again.
+  - More than 200 changed: the next light pass goes on from the last listing read (its change time + 5 minutes; asking
+    from 5 minutes before that again, so a listing may be read twice). Else the next one asks from this one's start.
+  - Amazon will not take the question (400 on its FIRST page only): the 200 listings read longest ago instead, by SKU
+    (`how: 'oldest 200'`). A failed page of those is skipped without an error line.
+  - Any other failure: the error line ("Ridhi light pass: …"), and the brand asks again from the same time next pass
+    (what was read on the earlier pages is dropped). A catalog page that fails: those entries keep their last read.
+  - `lmMeta` says `kind: 'light'`, `lastLight` (what each brand read and how), `finishedAt` / `upTo` of the light pass;
+    `lastFull` stays the full pass's. A brand with no part tabs yet is skipped (not named in `lastLight`).
+- **The daily A+ read (`lmAplusStep_`).** Once a day after today's 13:00 full pass was started (from 13:00, and once
+  `lmMeta` exists), or at once with `--aplus-now`; never while a full pass runs. Every document page by page, then each
+  document's ASINs page by page, into `lmAplus_<b>` (by document, and by ASIN unless that makes the tab too big:
+  Sellora works the ASIN map out from the documents then). `lmMeta.aplus[b]` says when, with the counts.
+  - The scratch `lmApScr_<b>` is not dropped when a full pass starts (only `lmScr_*` is).
+  - The note counts every document Amazon LISTED ("Ridhi 5 documents"), a deleted one too; the tab leaves a deleted
+    one out (its ASIN list answered 404), so its `nDocs` can be smaller.
+  - The document list: 403 = no access to the A+ Content API, given up at once; any other code 3 times in a row = given
+    up (one try a tick); 429 (after the SP-API's own waits) = next tick, no try counted.
+  - A document's ASIN list that fails 3 times keeps that document's last good list (`as: 1`); with none, it counts as
+    `partial`. Out of time inside a long ASIN list: that document is read again next tick, from its first page.
+  - An answer that cannot be right is a failed read, not "no A+": no documents while the last read had some, or approved
+    documents with no ASIN on any. Then and on any give-up the last good tab stays, and `lmMeta.aplus[b]` keeps its
+    counts with `stale: 1`, `err` and `triedAt`.
+  - A read that keeps failing (6 failed ticks, e.g. the tab cannot be written, or 3 hours after it started) is given up
+    for today for every brand not done, so the light passes are not held back all day. Tomorrow's read tries again.
 
 ## Not ported
 

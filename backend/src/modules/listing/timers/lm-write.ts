@@ -12,27 +12,13 @@
  * old records from Apps Script's mirrored copies while it has none of its own). Nothing here calls Amazon. */
 import type { Brand } from '../../../core/amazon/types.ts';
 import { msgOf } from '../../ads/plumbing.ts';
-import { cacheRead_, cacheWrite_ } from '../../ads/timers/deps.ts';
 import { lmHash_ } from '../ai.ts';
 import type { J } from '../plumbing.ts';
 import {
-  LM_BRANDS, LM_JOB, LM_LABEL, LM_PART_MAX, LM_PART_SKUS, LM_TRIES, lmDropScratch_, lmErr_, lmIso_, lmNextRun_, lmNote_, lmNow_,
-  lmScr_, lmScrAll_, lmScrGet_, lmTab_, type LmCtx,
+  LM_BRANDS, LM_JOB, LM_LABEL, LM_PART_MAX, LM_PART_SKUS, LM_TRIES, lmDropScratch_, lmDropTab_, lmErr_, lmGet_, lmIso_, lmNextRun_,
+  lmNote_, lmNow_, lmPut_, lmScr_, lmScrAll_, lmScrGet_, lmTab_, type LmCtx,
 } from './lm-core.ts';
 import { lmIsAsin_ } from './lm-read.ts';
-
-/** lmGet_ / lmPut_ of a cache tab (lmMeta, the part tabs), through the timer's naming. A tab written is named in the
- *  tick's result (its real name). */
-const lmGet_ = (x: LmCtx, name: string): Promise<J> => cacheRead_(x.d, name);
-async function lmPut_(x: LmCtx, name: string, obj: unknown): Promise<void> {
-  await cacheWrite_(x.d, LM_JOB, name, obj);
-  if (!x.wrote.includes(name)) x.wrote.push(name);
-}
-/** lmDropTab_ of a cache tab. sellora.cache_doc has no delete (core/gas/cache-doc.ts): the tab is left as it is. No lmMeta
- *  names it, so nothing reads it (Apps Script deletes it; listed in the README). */
-function lmDropTab_(x: LmCtx, name: string): void {
-  x.d.log.info({ job: x.d.nm.job(LM_JOB), tab: x.d.nm.cache(name) }, 'lmTick: an older layout\'s tab is kept (no delete in sellora.cache_doc).');
-}
 
 /* ----- step 4: the parts ----- */
 export async function lmWrite_(x: LmCtx, st: J, b: Brand, xb: J, left: () => number): Promise<void> {

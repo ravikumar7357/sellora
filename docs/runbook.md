@@ -82,10 +82,12 @@ limits and report quotas). The command enforces these rules; `--force` skips the
    when its `?cache=recent` was written 4 to 8 minutes ago (its run is over, the next one is at least 7 minutes away)
    and (12-0) its `?cache=amzWip` and `?cache=monthWip`, written after `recent`, have not changed for 2 minutes (read,
    wait 2 minutes, read again; still 4 to 8 minutes after `recent`), checked before EVERY run, at most one side run per
-   Apps Script run.
+   Apps Script run. For lm (batch 12a, Apps Script's `lmTick`): Apps Script's latest DUE full pass has finished — its
+   `?cache=lmMeta` has a `lastFull` that started at or after 12:30 (the 13:00 pass) or 17:30 (the 18:00 pass) and has a
+   `finishedAt` (before 12:30: yesterday's 17:30 pass).
 2. **One side run at a time, of any job:** a 15-minute slot (`side-run` in `job_cursor`), taken again before every tick.
 3. **It never writes a real name.** It writes `side_<name>` (`side_weekly`, `side_v2_weekly`, `side_matchBiz` …), its
-   state `side_NIGHTLY_STATE` / `side_V2N_STATE` / `side_MATCH_STATE` / `side_DEC_STATE` (ent keeps none) and its scratch `side_nightly` / `side_v2`. The real names stay the mirror's. Where a cache adds onto what is already there (sessions),
+   state `side_NIGHTLY_STATE` / `side_V2N_STATE` / `side_MATCH_STATE` / `side_DEC_STATE` / `side_LM_STATE` (ent keeps none) and its scratch `side_nightly` / `side_v2` / `side_lm`. The real names stay the mirror's. Where a cache adds onto what is already there (sessions),
    the side run starts from the mirror's real copy.
 
 | What | How, on the droplet |
@@ -102,7 +104,8 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | dec: the same as match (`decRunNow` = `--reset`; `decStatus` = `status`) | `sellora adsjobs dec` · `sellora adsjobs dec --until-done` · `sellora adsjobs dec --reset` |
 | live, first (once): Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*` into its side state (no Apps Script route shows them: editor → Project Settings → Script properties) | `sellora adsjobs state:copy LIVE_ADS_SP --side`, paste, Ctrl-D; the same for `LIVE_ADS_CPC`, `LIVE_ADSB_SP`, `LIVE_ADSB_CPC`. Without them a live side run is refused (unless `--force`) |
 | live: one run now (in a quiet gap) · a fresh months pass, then a run in each quiet gap until it is done | `sellora adsjobs live` · `sellora adsjobs live --reset --until-done` (`--until-done` waits for each gap, the first one too: a check a minute, at most 30 minutes) |
-| Compare with Apps Script | `sellora parity --side batch-13a` (the nightly's `daily`, 11a: `--side batch-11a`; v2: `--side batch-13b`; match: `--side batch-13c`; ent and dec: `--side batch-13d`; the live job and `daily`: `--side batch-11`; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days (`adsDay`: its newest day; `monthAsin`: its pass's `day`); `at`, `stAt` and `against` are ignored, and in `amzPage` the report times and the inventory (not in Sellora yet) |
+| lm (batch 12a): one tick now · a fresh full pass now (`lmRunNow`), then a tick every 10 minutes until it, and (after 13:00) the day's A+ read, are done · A+ now (`lmAplusNow`) | `sellora adsjobs lm` · `sellora adsjobs lm --reset --until-done` · `sellora adsjobs lm --aplus-now` (after the gate above: run it once Apps Script's latest full pass has finished, best after 13:30 so its A+ read of the day is done too) |
+| Compare with Apps Script | `sellora parity --side batch-13a` (the nightly's `daily`, 11a: `--side batch-11a`; v2: `--side batch-13b`; match: `--side batch-13c`; ent and dec: `--side batch-13d`; the live job and `daily`: `--side batch-11`; lm: `--side batch-12a` — `lmMeta`, every part tab Apps Script's `lmMeta` names, `lmAplus_SP`, `lmAplus_CPC`, right after the side run: Apps Script's light pass changes its part tabs every 10 minutes; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days (`adsDay`: its newest day; `monthAsin`: its pass's `day`); `at`, `stAt` and `against` are ignored, and in `amzPage` the report times and the inventory (not in Sellora yet) |
 
 The first side run copies `sessHave` (the weeks of sessions Apps Script already holds) from `?cacheState`, so it asks
 only for the weeks Apps Script would. The report names are Apps Script's own, so Amazon answers a repeat with the report
@@ -211,8 +214,28 @@ keeps Apps Script's last copy, with "not in Sellora yet", until `liveAmzInv_` re
 8. After 15 minutes: the `live` rows in `job_runs` are `ok`; `sellora adsjobs status` shows a snapshot made in the last
    15 minutes; `?cache=recent` here has a fresh `at`. By the end of the day, `status` shows today's months pass done.
 
+**lm** (`lmTick`, batch 12a) — NOT before Vansh's `apmTick` (12b) and `aiLearnStyleTick` (12d): Apps Script's `apmTick`
+reads `lmMeta` and `lmAplus_<b>`, and its `aiLearnStyleTick` reads `lmMeta` and the part tabs, all from Apps Script's own
+Listing Cache spreadsheet. Once `lmTick` stops there, those tabs stop changing. So `lm` moves on the SAME day as those two,
+or after them.
+1. `sellora adsjobs status`: lm WAITING only for `lmMeta, lmAplus_SP, lmAplus_CPC` in `MIRROR_SKIP`; `apm` and `style`
+   are LIVE here, or move today too.
+2. Between 13:30 and 17:30 India time, once Apps Script's 13:00 pass and its A+ read are done (its `?cache=lmMeta`:
+   `lastFull.finishedAt` today, `aplus.SP.at` and `aplus.CPC.at` today): run `lmStop` in the editor (its trigger off).
+3. Run the mirror once (`sellora mirror`): `lmMeta`, every part tab it names and `lmAplus_<b>` are Apps Script's latest.
+4. Copy its state: in the editor, Project Settings → Script properties → copy the value of `LM_STATE`; then
+   `sellora adsjobs state:copy LM_STATE`, paste, Ctrl-D. It carries today's slots (the 13:00 pass done), the A+ day and
+   where the light passes go on from. Without it the first tick here runs today's full pass and A+ read again (the same
+   Amazon reads twice).
+5. Add `lmMeta,lmAplus_SP,lmAplus_CPC` to `MIRROR_SKIP` (the part tabs follow `lmMeta`: the mirror copies only the ones
+   a copied `lmMeta` names); `TIMERS=1`; restart. The log must say `job is LIVE` for `lm`.
+6. Within 15 minutes (09:00–21:00): `?cache=lmMeta` here has `kind: 'light'` and a fresh `finishedAt`; the `lm` rows in
+   `job_runs` are `ok`. After 18:30: its `lastFull` started at 17:30 today. The next day after 13:30: `aplus.<b>.at` is
+   that day.
+
 To undo: take the names out of `MIRROR_SKIP` and restart (the timer stops here, the mirror copies again), then turn the
-Apps Script trigger back on (live: run `liveSnapshotSetup` in the editor; it makes a new trigger and writes a snapshot).
+Apps Script trigger back on (live: run `liveSnapshotSetup` in the editor; it makes a new trigger and writes a snapshot;
+lm: run `lmSetup`).
 
 ## The ERP copy (orders, catalog, stock): `sellora erp-copy`
 

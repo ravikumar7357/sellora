@@ -50,6 +50,9 @@ export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST' | 'PATCH' | 
   // batch 12a-3 (lmTick, Vishesh): up to 20 of a seller's listings by SKU — /listings/2021-08-01/items/{sellerId}?identifiers=…
   // (one listing, …/items/{sellerId}/{sku}, is getListingsItem above; its PATCH / PUT / DELETE stay writes)
   { name: 'searchListingsItems', method: 'GET', path: /^\/listings\/2021-08-01\/items\/[^/?]+(\?|$)/ },
+  // batch 12a-5 (lmTick's daily A+ read, Vishesh): every A+ document of a seller, page by page. Only the GET: a POST on the
+  // same path is createContentDocument, and stays a write
+  { name: 'searchContentDocuments (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentDocuments(\?|$)/ },
 ];
 
 /** True when the call's query has exactly ONE `mode`, written exactly `mode=<want>` (no encoding: `mode=VALIDATION%5FPREVIEW`

@@ -7,10 +7,12 @@
  *   LmReports     (12a-2) Amazon's three listing reports per brand, the same for the .gs sandbox (gsLmAmazon) and for
  *                 Sellora (Amazon12, my batch-13 Amazon13 that also knows them)
  *   LmReads       (12a-3) Amazon's Listings Items and Catalog Items per brand, the same way; lmListing / lmCatalog make
- *                 an answer's item as Amazon gives it
+ *                 an answer's item as Amazon gives it; (12a-5) the listings changed since a time, and the A+ documents
+ *                 and their ASINs
  *   LmBoth        (12a-2, 12a-3) the .gs and Sellora's port side by side: the same LM_STATE, time and Amazon; LM_STATE,
  *                 the scratch, the calls and the waits compared; (12a-4) the write too: the caches (lmMeta, every part
- *                 tab) and the alerts compared, a cache write made slow or failing on both sides
+ *                 tab) and the alerts compared, a cache write made slow or failing on both sides; (12a-5) the light pass
+ *                 and the A+ read too
  *   lmSupText, lmStockText   (12a-4) the Suppressed listings and FBA stock reports for given rows */
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -25,7 +27,11 @@ import { LM_PARTS, lmFullStep_, type LmParts } from '../src/modules/listing/time
 import { lmCatalogStep_, lmItems_ } from '../src/modules/listing/timers/lm-read.ts';
 import { lmReports_, lmSkuList_ } from '../src/modules/listing/timers/lm-reports.ts';
 import { lmFinishFull_, lmWrite_ } from '../src/modules/listing/timers/lm-write.ts';
-import { LM_BUDGET_MS, LM_BRANDS, lmCtx, lmDropScratch_, lmScr_, lmScrAll_, lmScrGet_, type LmCtx } from '../src/modules/listing/timers/lm-core.ts';
+import { lmLight_ } from '../src/modules/listing/timers/lm-light.ts';
+import { lmAplusStep_ } from '../src/modules/listing/timers/lm-aplus.ts';
+import {
+  LM_BUDGET_MS, LM_BRANDS, lmAplusScr_, lmCtx, lmDropScr_, lmDropScratch_, lmScr_, lmScrAll_, lmScrGet_, type LmCtx,
+} from '../src/modules/listing/timers/lm-core.ts';
 import { same } from './ads-standin.ts';
 import { Amazon13, Clock, asin, sku, timers13, type J } from './ads-13-standin.ts';
 
@@ -314,12 +320,25 @@ export class LmReads {
   down: (kind: 'L' | 'C', brand: string, first: string) => boolean = () => false;
   readonly calls: string[] = [];
   private readonly seen = new Map<string, number>();
+  /** 12a-5: a code for the changed-listings question instead (by brand and page), e.g. 400 (Amazon will not take it). */
+  changedFail: (brand: string, page: number) => number | undefined = () => undefined;
+  /** 12a-5: the A+ documents per brand ({ k, name, status?, badges?, asins?, gone?, extra? }), `aplusPage` to a page of
+   *  searchContentDocuments, a document's ASINs `asinPage` to a page of listContentDocumentAsinRelations; `aplusFail`
+   *  answers with a code instead (D: the document list, by its page; A: a document's ASIN list, by its key and page; n: how
+   *  many times that call came before). A document `gone`: its ASIN list answers 404. */
+  aplus: Record<string, J[]> = { SP: [], CPC: [] };
+  aplusPage = 2;
+  asinPage = 3;
+  aplusFail: (kind: 'D' | 'A', brand: string, what: string, n: number) => number | undefined = () => undefined;
 
   /** One SP call: { status, json }; 'down' (no answer); undefined when it is not one of these reads. */
   answer(brand: string, method: string, path: string): { status: number; json: J } | 'down' | undefined {
     if (method !== 'GET') return undefined;
     const q = path.indexOf('?'), base = q < 0 ? path : path.slice(0, q), query = q < 0 ? '' : path.slice(q + 1);
+    const ap = this.aplusAnswer(brand, base, query);
+    if (ap) return ap;
     const m = /^\/listings\/2021-08-01\/items\/([^/?]+)$/.exec(base);
+    if (m && /(^|&)lastUpdatedAfter=/.test(query)) return this.changed(brand, m[1]!, query);
     const kind: 'L' | 'C' | null = m ? 'L' : base === '/catalog/2022-04-01/items' && /(^|&)identifiersType=ASIN(&|$)/.test(query) ? 'C' : null;
     if (!kind) return undefined;
     // the identifiers as sent: split on the commas between them, each one decoded (a SKU may hold an encoded comma)
@@ -337,16 +356,67 @@ export class LmReads {
     const items = ids.filter(i => have[i]).map(i => have[i]);
     return { status: 200, json: { numberOfResults: items.length, items } };
   }
+
+  /** 12a-5: the listings changed after lastUpdatedAfter, the oldest change first, 20 a page (pageToken p<n>: from the n-th). */
+  private changed(brand: string, seller: string, query: string): { status: number; json: J } {
+    const get = (k: string) => { const v = new RegExp('(?:^|&)' + k + '=([^&]*)').exec(query)?.[1]; return v == null ? '' : decodeURIComponent(v); };
+    const since = get('lastUpdatedAfter'), from = Number(get('pageToken').replace(/^p/, '') || 0);
+    this.calls.push(brand + ' L changed since ' + since + (from ? ' from ' + from : ''));
+    assert.equal(seller, 'SELLER' + brand, 'each brand reads with its own seller id');
+    assert.match(query, /(^|&)marketplaceIds=ATVPDKIKX0DER(&|$)/);
+    assert.equal([get('sortBy'), get('sortOrder'), get('pageSize'), get('includedData')].join(' '), 'lastUpdatedDate ASC 20 summaries,attributes,issues');
+    const code = this.changedFail(brand, from / 20);
+    if (code) return { status: code, json: { errors: [{ code: code === 400 ? 'InvalidInput' : 'InternalFailure', message: 'stand-in ' + code }] } };
+    const upd = (it: J) => Date.parse(String(it.summaries?.[0]?.lastUpdatedDate ?? ''));
+    const all = Object.values(this.items[brand] ?? {}).filter(it => upd(it) > Date.parse(since)).sort((p, r) => upd(p) - upd(r));
+    const next = from + 20 < all.length ? 'p' + (from + 20) : '';
+    return { status: 200, json: { numberOfResults: all.length, items: all.slice(from, from + 20), ...(next ? { pagination: { nextToken: next } } : {}) } };
+  }
+
+  /** 12a-5: searchContentDocuments and listContentDocumentAsinRelations (pageToken t<n>: from the n-th). */
+  private aplusAnswer(brand: string, base: string, query: string): { status: number; json: J } | undefined {
+    const tok = Number(/(?:^|&)pageToken=t(\d+)/.exec(query)?.[1] ?? 0);
+    const fail = (kind: 'D' | 'A', what: string) => {
+      const key = brand + kind + what, n = this.seen.get(key) ?? 0;
+      this.seen.set(key, n + 1);
+      const code = this.aplusFail(kind, brand, what, n);
+      return code ? { status: code, json: { errors: [{ code: code === 429 ? 'QuotaExceeded' : code === 403 ? 'Unauthorized' : 'InternalFailure', message: 'stand-in ' + code }] } } : null;
+    };
+    if (base === '/aplus/2020-11-01/contentDocuments') {
+      assert.match(query, /^marketplaceId=ATVPDKIKX0DER(&|$)/);
+      this.calls.push(brand + ' D ' + tok);
+      const f = fail('D', String(tok));
+      if (f) return f;
+      const docs = this.aplus[brand] ?? [], page = docs.slice(tok, tok + this.aplusPage);
+      return { status: 200, json: {
+        contentMetadataRecords: page.map(d => ({ contentReferenceKey: d.k, contentMetadata: { name: d.name, marketplaceId: 'ATVPDKIKX0DER', status: d.status ?? 'APPROVED',
+          badgeSet: d.badges ?? ['STANDARD'], updateTime: '2026-12-01T10:00:00Z' }, ...(d.extra ?? {}) })),
+        ...(tok + this.aplusPage < docs.length ? { nextPageToken: 't' + (tok + this.aplusPage) } : {}) } };
+    }
+    const m = /^\/aplus\/2020-11-01\/contentDocuments\/([^/?]+)\/asins$/.exec(base);
+    if (!m) return undefined;
+    const key = decodeURIComponent(m[1]!);
+    assert.match(query, /^marketplaceId=ATVPDKIKX0DER(&|$)/);
+    this.calls.push(brand + ' A ' + key + ' ' + tok);
+    const f = fail('A', key + ' ' + tok);
+    if (f) return f;
+    const d = (this.aplus[brand] ?? []).find(y => y.k === key);
+    if (!d || d.gone) return { status: 404, json: { errors: [{ code: 'NotFound', message: 'no such document' }] } };
+    const asins: string[] = d.asins ?? [];
+    return { status: 200, json: { asinMetadataSet: asins.slice(tok, tok + this.asinPage).map(a => ({ asin: a, title: 'Pillow ' + a })),
+      ...(tok + this.asinPage < asins.length ? { nextPageToken: 't' + (tok + this.asinPage) } : {}) } };
+  }
 }
 
 /** A listing as Searching Listings Items answers it (summaries, attributes, issues): `parent` makes it a variation child of
- *  that SKU, `big` makes its description and bullets as long as Amazon allows (so a scratch piece fills). */
-export function lmListing(s: string, a: string, o: { parent?: string; big?: boolean; issues?: J[] } = {}): J {
+ *  that SKU, `big` makes its description and bullets as long as Amazon allows (so a scratch piece fills); `upd`: when it
+ *  last changed (12a-5's light pass asks for the ones changed since a time). */
+export function lmListing(s: string, a: string, o: { parent?: string; big?: boolean; issues?: J[]; upd?: string } = {}): J {
   const long = (c: string, n: number) => c.repeat(n);
   return {
     sku: s,
     summaries: [{ marketplaceId: 'ATVPDKIKX0DER', asin: a, productType: 'PILLOW', status: ['BUYABLE', 'DISCOVERABLE'], itemName: 'Pillow ' + s,
-      createdDate: '2025-01-02T00:00:00Z', lastUpdatedDate: '2026-12-01T00:00:00Z' }],
+      createdDate: '2025-01-02T00:00:00Z', lastUpdatedDate: o.upd ?? '2026-12-01T00:00:00Z' }],
     attributes: {
       item_name: [{ value: 'Pillow ' + s, language_tag: 'en_US', marketplace_id: 'ATVPDKIKX0DER' }],
       bullet_point: o.big ? [1, 2, 3, 4, 5].map(i => ({ value: long(String(i), 600) })) : [{ value: 'Soft' }, { value: 'Washable' }],
@@ -502,6 +572,16 @@ export class LmBoth {
     this.gst.run = this.g.lmPlanFull_('');
     this.ost.run = JSON.parse(JSON.stringify(this.gst.run));
   }
+  /** lmLight_ (12a-5). */
+  light(budget?: number) { return this.step(l => this.g.lmLight_(this.gst, l), l => lmLight_(this.x, this.ost, l), budget); }
+  /** The A+ read of `today` started on both sides, as lmTick_ starts it (its scratch dropped, lmAplusPlan_). */
+  async aplusStart(today: string): Promise<void> {
+    for (const b of LM_BRANDS) { this.tabs.delete(lmAplusScr_(b)); await lmDropScr_(this.x, lmAplusScr_(b)); }
+    this.gst.ap = this.g.lmAplusPlan_(today);
+    this.ost.ap = JSON.parse(JSON.stringify(this.gst.ap));
+  }
+  /** One tick of the A+ read (lmAplusStep_, 12a-5). */
+  aplus(budget?: number) { return this.step(l => this.g.lmAplusStep_(this.gst, l), l => lmAplusStep_(this.x, this.ost, l), budget); }
   /** Amazon's Listings and Catalog, changed the same way for both sides. */
   reads(f: (r: LmReads) => void): void { f(this.gr); f(this.amazon.reads); }
   gsTab(n: string): J { return this.tabs.has(n) ? JSON.parse(this.tabs.get(n)!) : null; }
@@ -511,12 +591,14 @@ export class LmBoth {
     for (const b of ['SP', 'CPC']) {
       for (const k of ['R', 'K', 'A']) { const v = await lmScrGet_(this.x, lmScr_(b, k)); if (v !== null) out[lmScr_(b, k)] = v; }
       for (const k of ['L', 'C']) for (const [n, v] of await lmScrAll_(this.x, lmScr_(b, k))) out[lmScr_(b, k) + '_' + n] = v;
+      const ap = await lmScrGet_(this.x, lmAplusScr_(b));
+      if (ap !== null) out[lmAplusScr_(b)] = ap;
     }
     return out;
   }
   gsScratch(): Record<string, J> {
     const out: Record<string, J> = {};
-    for (const [n, v] of this.tabs) if (n.startsWith('lmScr_')) out[n] = JSON.parse(v);
+    for (const [n, v] of this.tabs) if (n.startsWith('lmScr_') || n.startsWith('lmApScr_')) out[n] = JSON.parse(v);
     return out;
   }
   /** Both sides the same: LM_STATE (as given and as saved), the scratch, Amazon's calls; the caches and the alerts. */
