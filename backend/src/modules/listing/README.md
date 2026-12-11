@@ -369,11 +369,14 @@ niche on the droplet (`/health`, then the three routes) before the page uses it.
 | lmListings_{b}_{P}_{i} | Our listings (submitted, status, issues), hashed parts | ListingMatch.gs:747 (lmWrite_), :978 (lmUpdateParts_) | AS |
 | lmCatalog_{b}_{P}_{i} | Catalog (what shoppers see), hashed parts | ListingMatch.gs:767, :978 | AS |
 | lmAplus_{b} | A+ documents, status, ASINs | ListingMatch.gs:1420 | AS |
-| lmAplus_Mods_{b} | A+ document modules | AplusModules.gs:97 | AS |
+| lmAplus_Mods_{b} | A+ document modules | AplusModules.gs:97 | SHADOW (12b: job `apm`, `timers/apm.ts`) |
 | lmAiStyle, lmAiStyleWork | Learned AI style guide plus work | ListingAI.gs:892-958 | AS |
 | lmScr_{b}_{kind}_{n}, lmApScr_{b} | ListingMatch scratch | ListingMatch.gs:474-662, 1327,1387 | AS |
 
 ## Timers (9)
+
+The module's own server timers — `apm` (12b), `kws` (12c), `style` (12d) — are in `timers/README.md`; `lmTick` is Vishesh's
+(`timers/lm-README.md`).
 
 | Timer | What it does | Where | Status |
 |---|---|---|---|

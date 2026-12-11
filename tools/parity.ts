@@ -81,6 +81,9 @@
  *   monthAsin, amzPage), after `sellora adsjobs live --reset --until-done` (side runs only in Apps Script's quiet gaps). The
  *   day of a copy is its `at`, except adsDay (no `at`: its newest day) and monthAsin (`day`: the Pacific day of the pass).
  *   In amzPage, when each report was collected and the inventory (not in Sellora yet, decision B) are ignored.
+ * batch 12b (Vansh): --side batch-12b = apmTick's lmAplus_Mods_SP / _CPC, after `sellora adsjobs apm --until-done` (a side run
+ *   starts only once Apps Script's module read of the day is done). Ignored: when each document was read and the tab finished
+ *   (`at`, `atMs`) and `calls`. A document Amazon failed on for one side only shows as a difference: run it again the next day.
  * batch 14 (Vishesh): NOTHING TO COMPARE. cache=reimbPaid, cache=reimbLedger and cache=reimbInbound are NEW: Apps Script has no
  * writer (it answers "nothing cached" for them), so they are in no batch group here; they are checked with stand-ins
  * (backend/test/reimb-14-*.test.ts) and by `npm run reimb` on the droplet (docs/runbook.md).
@@ -285,6 +288,7 @@ export const SIDE_BATCHES: Record<string, string[]> = {
   'batch-13d': ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'],   // entTick, decTick (the Ads store)
   // batch 12a (lmTick): the fixed names; the part tabs Apps Script's lmMeta names are added after lmMeta when it runs (lmSideNames)
   'batch-12a': ['lmMeta', 'lmAplus_SP', 'lmAplus_CPC'],
+  'batch-12b': ['lmAplus_Mods_SP', 'lmAplus_Mods_CPC'],     // apmTick (Vansh, 12b): the A+ documents' modules, after Apps Script's read of the day
 };
 /** batch 12a: lmMeta, then the names Apps Script's lmMeta gives as the mirror reads them (core/jobs/cache-mirror.ts
  *  lmNamesFrom: the part tabs — listings, then catalog — and lmAplus_<b>), without apmTick's lmAplus_Mods_<b> (batch 12b). */
@@ -304,6 +308,10 @@ export const SIDE_IGNORE = [...new Set([...IGNORE['cache=*']!, 'at', 'stAt', 'ag
  *  every hour). */
 export const SIDE_IGNORE_OF: Record<string, string[]> = {
   amzPage: ['trAt', 'trLyAt', 'ageAt', 'sqpAt', 'baskAt', 'inv', 'invErr', 'invReadAt'],
+  // batch 12b (Vansh): when the tab was finished (atMs; `at` and each document's `at` are ignored for every cache) and how
+  // many calls that side's read took (a retry on one side only)
+  lmAplus_Mods_SP: ['atMs', 'calls'],
+  lmAplus_Mods_CPC: ['atMs', 'calls'],
 };
 /** Everything ignored for one cache: SIDE_IGNORE, its own SIDE_IGNORE_OF, and lmTick's (batch 12a) for its names. */
 export function sideIgnore(name: string): string[] {

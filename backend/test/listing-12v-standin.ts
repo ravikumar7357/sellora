@@ -1,0 +1,177 @@
+/* BATCH 12b–12d (Vansh): the stand-ins for apmTick, kwsTick and the house-style learning. Stand-ins only — no network, no
+ * real Amazon, no real Claude. My own file (CLAUDE.md rule 16); it borrows the clock, the services and the base Amazon
+ * stand-in of Vishesh's ads-13-standin.ts, unchanged.
+ *   IST            a time in India (the script's time zone)
+ *   Aplus12v       Amazon's getContentDocument, per brand and document: the same plan answers the .gs sandbox and Sellora
+ *   Amazon12v      Amazon13 that also knows those calls (each call may take `latencyMs` on the fake clock)
+ *   timers12v      the services: both brands' SP-API logins, the memory stores, a clock
+ *   gsBox          old .gs files in a sandbox: their own clock (Date, Utilities.sleep moves it), Script Properties, the
+ *                  Listing cache tabs (lmGet_ / lmPut_) and the main cache tabs (cacheRead_ / cacheWrite_) as maps,
+ *                  LockService, ScriptApp's triggers, and limgSp_ (ListingImages.gs's own retry loop) on the same Amazon
+ *                  plan: a port is checked against what the .gs gives on the same input */
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { formatDate } from '../src/core/gas/utilities.ts';
+import { SP_HOSTS } from '../src/core/amazon/types.ts';
+import { Amazon13, Clock, timers13, type J } from './ads-13-standin.ts';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+export const GS = (file: string): string => readFileSync(join(HERE, '..', 'apps-script', file), 'utf8');
+
+/** A time in India (the script's time zone): IST('14:00') = 8 Dec 2026 14:00 IST. */
+export const IST = (hhmm: string, day = '2026-12-08'): number => Date.parse(day + 'T' + hhmm + ':00+05:30');
+export const MARKET = 'ATVPDKIKX0DER';
+
+/** An SP-API answer of the stand-in: a status and its JSON. */
+export interface SpReply { status: number; json: J }
+/** One SP-API call as both sides record it. */
+export const callLine = (brand: string, method: string, path: string) => brand + ' ' + method.toUpperCase() + ' ' + path;
+
+/* ============================== A+ documents (12b) ============================== */
+
+/** An A+ document as getContentDocument holds it. */
+export const aplusDoc = (types: (string | null)[], sub = '', ct = 'EBC'): J =>
+  ({ contentModuleList: types.map(t => (t == null ? null : { contentModuleType: t })), contentSubType: sub, contentType: ct });
+
+/** What Amazon answers for one document: the document (200), a status (404, 429, 500 …), or nothing (404). `n` = how many
+ *  times this brand's document was asked before. */
+export type AplusPlan = (brand: string, key: string, n: number) => J | number | undefined;
+
+export class Aplus12v {
+  readonly asked = new Map<string, number>();
+  readonly plan: AplusPlan;
+  constructor(plan: AplusPlan) { this.plan = plan; }
+  answer(brand: string, method: string, path: string): SpReply | undefined {
+    const m = /^\/aplus\/2020-11-01\/contentDocuments\/([^/?]+)\?marketplaceId=([^&]+)&includedDataSet=CONTENTS$/.exec(path);
+    if (!m || method.toUpperCase() !== 'GET') return undefined;
+    const key = decodeURIComponent(m[1]!), k = brand + ' ' + key, n = this.asked.get(k) ?? 0;
+    this.asked.set(k, n + 1);
+    const a = this.plan(brand, key, n);
+    if (a == null) return { status: 404, json: { errors: [{ code: 'NOT_FOUND', message: 'no such document' }] } };
+    if (typeof a === 'number') return { status: a, json: { errors: [{ code: a === 429 ? 'QuotaExceeded' : 'InternalFailure', message: 'stand-in ' + a }] } };
+    return { status: 200, json: { contentRecord: { contentReferenceKey: key, contentDocument: a } } };
+  }
+}
+
+/* ============================== Amazon and the services ============================== */
+
+export class Amazon12v extends Amazon13 {
+  aplus: Aplus12v = new Aplus12v(() => undefined);
+  /** What each SP-API call takes on the fake clock (0 = no time). */
+  latencyMs = 0;
+  clock: Clock | null = null;
+  /** SP-API login broken: every call throws (the network is down). */
+  down = false;
+  constructor() {
+    super();
+    const base13 = this.fetch;
+    this.fetch = async (url, init) => {
+      if (url.startsWith(SP_HOSTS.na)) {
+        const path = url.slice(SP_HOSTS.na.length), h = ((init ?? {}).headers ?? {}) as Record<string, string>;
+        const brand = String(h['x-amz-access-token'] ?? '').replace('tok-', ''), method = String((init ?? {}).method ?? 'GET').toUpperCase();
+        if (this.down) throw new Error('stand-in: the network is down');
+        const a = this.aplus.answer(brand, method, path);
+        if (a) {
+          this.calls.push({ api: 'sp', method, path, brand });
+          if (this.clock) this.clock.t += this.latencyMs;
+          return new Response(JSON.stringify(a.json), { status: a.status });
+        }
+      }
+      return base13(url, init);
+    };
+  }
+  /** The SP-API calls so far, as callLine gives them. */
+  spLines(): string[] { return this.calls.filter(c => c.api === 'sp').map(c => callLine(c.brand, c.method, c.path)); }
+}
+
+/** The services for my timers: both brands' SP-API logins, the memory stores, a clock (default 8 Dec 2026 14:00 IST). */
+export function timers12v(o: { env?: Record<string, string>; clock?: Clock; amazon?: Amazon12v } = {}) {
+  const amazon = o.amazon ?? new Amazon12v(), clock = o.clock ?? new Clock(IST('14:00'));
+  amazon.clock = clock;
+  const t = timers13(amazon, { clock, ...(o.env ? { env: o.env } : {}) });
+  return { ...t, amazon };
+}
+
+/* ============================== the .gs in a sandbox ============================== */
+
+export interface GsBox {
+  ctx: J;
+  props: Map<string, string>;
+  /** The Listing cache tabs (lmGet_ / lmPut_), as JSON text. */
+  lm: Map<string, string>;
+  /** The main cache tabs (cacheRead_ / cacheWrite_), as JSON text. */
+  main: Map<string, string>;
+  /** The SP-API calls it made, as callLine gives them. */
+  calls: string[];
+  /** ScriptApp's triggers: [handler, 'after 1000' | 'every 15 min' …]. */
+  triggers: [string, string][];
+  logs: string[];
+}
+
+/** Old .gs files in a sandbox, on `clock`. `sp` answers its SP-API calls (limgSp_: ListingImages.gs's own loop — a 429 is
+ *  asked again 3 times, 1.5 s × try); each call takes `latencyMs` on the clock. */
+export function gsBox(o: { files: string[]; clock: Clock; props?: Map<string, string>; lm?: Map<string, string>; main?: Map<string, string>;
+  sp?: (brand: string, method: string, path: string) => SpReply | undefined; latencyMs?: number; tz?: string; down?: boolean }): GsBox {
+  const clock = o.clock, RealDate = Date;
+  const props = o.props ?? new Map<string, string>(), lm = o.lm ?? new Map<string, string>(), main = o.main ?? new Map<string, string>();
+  const calls: string[] = [], triggers: [string, string][] = [], logs: string[] = [];
+  class GsDate extends RealDate {
+    constructor(...a: J[]) { super(...((a.length ? a : [clock.now()]) as [])); }
+    static override now(): number { return clock.now(); }
+  }
+  const get = (m: Map<string, string>, name: string): J => { const s = m.get(name); if (s == null) return null; try { return JSON.parse(s); } catch { return null; } };
+  const trigger = (fn: string) => {
+    const t: J = { timeBased: () => t, everyMinutes: (n: number) => { t.when = 'every ' + n + ' min'; return t; }, everyHours: (n: number) => { t.when = 'every ' + n + ' h'; return t; },
+      after: (ms: number) => { t.when = 'after ' + ms; return t; }, create: () => { triggers.push([fn, t.when]); return t; } };
+    return t;
+  };
+  const ctx: J = {
+    Date: GsDate, Math, JSON, String, Number, Object, Array, RegExp, isFinite, encodeURIComponent, decodeURIComponent, console,
+    Logger: { log: (s: unknown) => { logs.push(String(s)); } },
+    Utilities: { formatDate: (d: Date, z: string, f: string) => formatDate(new RealDate(d.getTime()), z, f), sleep: (ms: number) => { clock.t += Math.max(0, ms); } },
+    Session: { getScriptTimeZone: () => o.tz ?? 'Asia/Kolkata' },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k: string) => props.get(k) ?? null,
+        setProperty: (k: string, v: unknown) => { props.set(k, String(v)); },
+        deleteProperty: (k: string) => { props.delete(k); },
+      }),
+    },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => undefined }) },
+    ScriptApp: {
+      getProjectTriggers: () => triggers.map(t => ({ getHandlerFunction: () => t[0], __t: t })),
+      deleteTrigger: (x: J) => { const i = triggers.indexOf(x.__t); if (i >= 0) triggers.splice(i, 1); },
+      newTrigger: (fn: string) => trigger(fn),
+    },
+    LM_BRANDS: ['SP', 'CPC'],
+    lmGet_: (name: string) => get(lm, name),
+    lmPut_: (name: string, obj: unknown) => { lm.set(name, JSON.stringify(obj)); },
+    cacheRead_: (name: string) => get(main, name),
+    cacheWrite_: (name: string, obj: unknown) => { main.set(name, JSON.stringify(obj)); },
+    marketplaceId_: () => MARKET,
+  };
+  ctx.lmNow_ = () => formatDate(new RealDate(clock.now()), o.tz ?? 'Asia/Kolkata', 'yyyy-MM-dd HH:mm');
+  ctx.ACTIVE_PREFIX = 'SP';
+  ctx.setBrand_ = (b: string) => { ctx.ACTIVE_PREFIX = b; };
+  // ListingImages.gs limgSp_, its loop word for word, on the stand-in's answers
+  ctx.limgSp_ = (path: string, method?: string) => {
+    for (let a = 0; a < 4; a++) {
+      if (o.down) throw new Error('Address unavailable: ' + SP_HOSTS.na + path);
+      const r = o.sp?.(ctx.ACTIVE_PREFIX, method || 'get', path);
+      if (!r) throw new Error('the stand-in Amazon does not know sp ' + (method || 'get') + ' ' + path);
+      calls.push(callLine(ctx.ACTIVE_PREFIX, method || 'get', path));
+      clock.t += o.latencyMs ?? 0;
+      if (r.status === 429 && a < 3) { ctx.Utilities.sleep(1500 * (a + 1)); continue; }
+      return { code: r.status, body: JSON.parse(JSON.stringify(r.json)) };
+    }
+    return undefined;
+  };
+  vm.createContext(ctx);
+  for (const f of o.files) vm.runInContext(GS(f), ctx, { filename: f });
+  return { ctx, props, lm, main, calls, triggers, logs };
+}
+
+/** A map's JSON value, parsed (null = not there). */
+export const tabOf = (m: Map<string, string>, name: string): J => { const s = m.get(name); return s == null ? null : JSON.parse(s); };

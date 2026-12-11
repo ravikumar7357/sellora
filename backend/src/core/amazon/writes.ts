@@ -26,6 +26,7 @@ export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST' | 'PATCH' | 
   { name: 'getReport', method: 'GET', path: /^\/reports\/2021-06-30\/reports\/[^/?]+(\?|$)/ },
   { name: 'getReportDocument', method: 'GET', path: /^\/reports\/2021-06-30\/documents\/[^/?]+(\?|$)/ },
   { name: 'searchContentPublishRecords (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentPublishRecords(\?|$)/ },
+  // by: lh:aplusdoc (batch 7b); apmTick — one per A+ document a day, includedDataSet=CONTENTS (batch 12b)
   { name: 'getContentDocument (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentDocuments\/[^/?]+(\?|$)/ },
   { name: 'listContentDocumentAsinRelations (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentDocuments\/[^/?]+\/asins(\?|$)/ },
   { name: 'getCatalogItem', method: 'GET', path: /^\/catalog\/2022-04-01\/items\/[^/?]+(\?|$)/ },  // listing:review (batch 7c)

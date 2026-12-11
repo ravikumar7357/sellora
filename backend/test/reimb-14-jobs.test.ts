@@ -31,7 +31,8 @@ const reimbOf = (m: ReturnType<typeof moduleJobs>) => ({ jobs: m.jobs.filter(j =
 test('moduleJobs: the three reimbursement jobs, nightly in India time (06:00, 07:00, 08:00), each with its lease', () => {
   const all = moduleJobs(services({ DATA_PROVIDER: 'memory', ...CREDS })), m = reimbOf(all);
   // without Ads keys only these run, and lmTick (batch 12a: it needs both brands' SP-API logins and the database, no Ads login)
-  assert.deepEqual(all.jobs.map(j => j.name), ['lm', ...m.jobs.map(j => j.name)], 'without Ads keys, only these run (and lm)');
+  // and Vansh's apm (batch 12b: the same needs)
+  assert.deepEqual(all.jobs.map(j => j.name), ['lm', 'apm', ...m.jobs.map(j => j.name)], 'without Ads keys, only these run (and lm, apm)');
   assert.deepEqual(m.left, []);
   assert.deepEqual(m.jobs.map(j => [j.name, j.schedule, j.leaseMs]), [
     ['reimbPaid', { atHours: [6] }, 60 * 60_000], ['reimbLedger', { atHours: [7] }, 240 * 60_000], ['reimbInbound', { atHours: [8] }, 120 * 60_000]]);

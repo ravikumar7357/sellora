@@ -237,6 +237,46 @@ To undo: take the names out of `MIRROR_SKIP` and restart (the timer stops here, 
 Apps Script trigger back on (live: run `liveSnapshotSetup` in the editor; it makes a new trigger and writes a snapshot;
 lm: run `lmSetup`).
 
+## Listing timers (12b–12d, Vansh): apm, kws, style — side runs and switch day
+
+They use the same command and the same rules as the ads timers above (`sellora adsjobs <name>`: LIVE only when every
+cache the timer writes is in `MIRROR_SKIP`; otherwise a run by hand is a SIDE RUN that writes `side_` names only, one
+side run at a time). What each does and every odd behaviour kept: `backend/src/modules/listing/timers/README.md`.
+
+### apm — the A+ documents' modules (`apmTick`, AplusModules.gs)
+
+| What | How, on the droplet |
+|---|---|
+| Where it is | `sellora adsjobs status` (the `apm` lines: LIVE or WAITING, its real and side `APM_STATE`) |
+| One tick now | `sellora adsjobs apm` |
+| Today's whole read, a tick every 10 minutes | `sellora adsjobs apm --until-done` |
+| Read today's modules again, whatever the hour (`apmNow`) | `sellora adsjobs apm --reset` |
+| Compare with Apps Script | `sellora parity --side batch-12b` |
+
+**A side run** starts only after Apps Script's own module read of the day is done: it asks Apps Script (read-only) for
+`?cache=lmMeta` and `?cache=lmAplus_Mods_<b>`; for every brand that has an A+ read there, the tab must be from today and
+not `partial`. That is some time after 14:00 India time. It reads the A+ read (`lmMeta`, `lmAplus_<b>`) from Sellora's
+mirror copy, so the mirror must have run since Apps Script's 13:00 A+ read (it runs every 15 minutes; `sellora mirror`
+by hand). It writes `side_lmAplus_Mods_SP`, `side_lmAplus_Mods_CPC` and `side_APM_STATE`.
+
+**Switch day for apm** — it can move on its own, any day (best the same day as `lmTick`):
+1. `sellora adsjobs status`: apm WAITING only for `lmAplus_Mods_SP, lmAplus_Mods_CPC` in `MIRROR_SKIP`.
+2. After Apps Script's module read of the day is done (`?cache=lmAplus_Mods_SP` and `_CPC` from today, not partial):
+   whoever has Apps Script access deletes `apmTick`'s trigger in the editor (Triggers page; there is no stop function).
+3. Run the mirror once (`sellora mirror`), so the real tabs are Apps Script's latest (a document that fails here keeps
+   that answer).
+4. Copy its state, BEFORE the names go into `MIRROR_SKIP`: editor → Project Settings → Script properties → copy
+   `APM_STATE`; then `sellora adsjobs state:copy APM_STATE`, paste, Ctrl-D. Without it the first tick reads every
+   document once more that day (harmless, about one call per document).
+5. Add `lmAplus_Mods_SP,lmAplus_Mods_CPC` to `MIRROR_SKIP` (and `TIMERS=1`, if it is not 1 yet); restart. The log must
+   say `job is LIVE` for `apm`.
+6. The next day after about 14:30: `sellora adsjobs status` shows `last finished day` = that day, `?cache=lmAplus_Mods_SP`
+   here has that day's `at`, and the `apm` rows in `job_runs` are `ok`.
+
+While `lmTick` is still Apps Script's, apm here reads the A+ read from the mirror's copy: a brand is read on the first
+tick after the mirror has brought today's `lmMeta`. To undo: take the two names out of `MIRROR_SKIP`, restart, and run
+`apmInstall` in the editor.
+
 ## The ERP copy (orders, catalog, stock): `sellora erp-copy`
 
 Sellora reads the ERP **only** through the ERP team's endpoint ERP_SYNC (their spec, unchanged:
