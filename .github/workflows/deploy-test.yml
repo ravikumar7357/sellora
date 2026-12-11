@@ -77,7 +77,7 @@ jobs:
           HOST: ${{ secrets.SELLORA_DEPLOY_HOST }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/sellora_deploy && chmod 600 ~/.ssh/sellora_deploy
-          printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/sellora_deploy && chmod 600 ~/.ssh/sellora_deploy
+          printf '%s\n' "$HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
           ssh -o BatchMode=yes -i ~/.ssh/sellora_deploy deploy-sellora@"$HOST" "test-${{ github.sha }}"
           rm -f ~/.ssh/sellora_deploy
