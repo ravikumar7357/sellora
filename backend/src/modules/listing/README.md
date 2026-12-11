@@ -106,10 +106,12 @@ Claude: no real call, no money).
     api.anthropic.com; it is never in an answer, a log line or an ai_calls row.
   - No AI log on this backend (no database settings) → "The AI request failed: the AI log (sellora.ai_calls) is not set
     up on this backend …" and no call: without the log the spend cannot be checked, so nothing is spent.
-  - **`learn_style` is TEMPORARY — replaced in batch 12** (the house-style learning timer moves then). Until then it
-    makes the same checks as Apps Script (key, a learning already running, an empty listing cache, the budget), then
-    answers `{ ok: false, reason: 'Learning the house style still runs on the old backend (batch 12)' }`. It is **kept out
-    of parity** until batch 12 (`tools/parity.ts` refuses it).
+  - **`learn_style` (batch 12d)** makes the same checks as Apps Script (key, a learning already running, an empty listing
+    cache, the budget). Until the house-style timer `style` is live here (`lmAiStyle` and `lmAiStyleWork` in
+    `MIRROR_SKIP`) it answers `{ ok: false, reason: 'Learning the house style still runs on the old backend (batch 12)' }`;
+    once live it starts the learning here, answering as Apps Script does, and its first step runs 60 s later through the
+    scheduler (`timers/style.ts`, `timers/README.md`). It is **never in parity** (`tools/parity.ts` refuses it: it starts
+    a paid learning).
   - Parity for `ai:ask` is **off by default** (every real call costs money): only `task=status` runs, unless
     `PARITY_AI=1` is set on the droplet.
   - **The Claude engine is shared (batch 9):** `ai:sales_insight` (modules/sales/insight.ts) uses `aiClaude_`, `aiMonth_`,
@@ -319,7 +321,7 @@ niche on the droplet (`/health`, then the three routes) before the page uses it.
 | `listing:audit` | GET | listingAudit_ | ListingOptimiser.gs | — | retire | nothing calls it (searched the whole repo) — **not ported** in batch 7c (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
 | `listing:keywords` | GET | listingKeywords_ | ListingOptimiser.gs | — | retire | nothing calls it (searched the whole repo) — **not ported** in batch 7c (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
 | `listing:review` | GET | listingReview_ | ListingOptimiser.gs | listing/listing-errors.js, listing/listing-optimiser.js | SHADOW | GET form; the optimiser sends the POST form |
-| `ai:ask` | GET | aiAsk_ | ListingAI.gs | listing/listing-ai.js | SHADOW | learn_style is TEMPORARY (answers "still runs on the old backend", replaced in batch 12); parity only with PARITY_AI=1 (it costs money); parity differs until the live Apps Script has the 9 Dec paste (Parts 1 and 2) |
+| `ai:ask` | GET | aiAsk_ | ListingAI.gs | listing/listing-ai.js | SHADOW | learn_style (12d): "still runs on the old backend" until `style` is live, then starts the learning here; parity only with PARITY_AI=1 (it costs money); parity differs until the live Apps Script has the 9 Dec paste (Parts 1 and 2) |
 | `listing:sqpAsk` | GET | baCreate_ | BrandAnalytics.gs | listing/listing-optimiser.js | SHADOW |  |
 | `listing:periods` | GET | baPeriods_ | BrandAnalytics.gs | listing/bought-together.js, listing/listing-optimiser.js | SHADOW |  |
 | `listing:sqpGet` | GET | sqpAllCollect_ | ListingOptimiser.gs | listing/listing-optimiser.js | SHADOW |  |
@@ -350,7 +352,7 @@ niche on the droplet (`/health`, then the three routes) before the page uses it.
 | AplusModules.gs | Daily read of A+ document modules | Sellora | AS | lmAplus_Mods_<b>; apmTick 15 min |
 | FixStatus.gs | Optional daily "Still not fixed on Amazon" email | Sellora | AS | header says NOT DEPLOYED; reads history/fixstatus |
 | KeywordScout.gs | Weekly bestseller keyword scout (kwScout cache) | Sellora | SHADOW | kwsTick hourly, runs weekly (12c-1: `timers/kws.ts`) |
-| ListingAI.gs | ✨ AI writing ?ai=ask, style learning | Sellora | AS | lmAiStyle tabs |
+| ListingAI.gs | ✨ AI writing ?ai=ask, style learning | Sellora | SHADOW | lmAiStyle tabs; the learning: 12d, `timers/style.ts` |
 | ListingCreate.gs | Create Listing: new SKU, validation preview first | Sellora | AS |  |
 | ListingFeed.gs | Create Listing "Send to Amazon" JSON feed, status, log | Sellora | AS |  |
 | ListingFix.gs | Listing Errors: issues, allowed values, attribute patches | Sellora | AS |  |
@@ -370,7 +372,7 @@ niche on the droplet (`/health`, then the three routes) before the page uses it.
 | lmCatalog_{b}_{P}_{i} | Catalog (what shoppers see), hashed parts | ListingMatch.gs:767, :978 | AS |
 | lmAplus_{b} | A+ documents, status, ASINs | ListingMatch.gs:1420 | AS |
 | lmAplus_Mods_{b} | A+ document modules | AplusModules.gs:97 | SHADOW (12b: job `apm`, `timers/apm.ts`) |
-| lmAiStyle, lmAiStyleWork | Learned AI style guide plus work | ListingAI.gs:892-958 | AS |
+| lmAiStyle, lmAiStyleWork | Learned AI style guide plus work | ListingAI.gs:892-958 | SHADOW (12d: job `style`, `timers/style.ts`) |
 | lmScr_{b}_{kind}_{n}, lmApScr_{b} | ListingMatch scratch | ListingMatch.gs:474-662, 1327,1387 | AS |
 
 ## Timers (9)
@@ -381,7 +383,7 @@ The module's own server timers — `apm` (12b), `kws` (12c), `style` (12d) — a
 | Timer | What it does | Where | Status |
 |---|---|---|---|
 | lmTick | ListingMatch reads | Pricing-API/ListingMatch.gs:243 (lmSetup), :1581 (lmTimer_) | AS |
-| aiLearnStyleTick | AI style learning chain | Pricing-API/ListingAI.gs:875 (aiStyleTrigger_) | AS |
+| aiLearnStyleTick | AI style learning chain | Pricing-API/ListingAI.gs:875 (aiStyleTrigger_) | SHADOW (12d: job `style`) |
 | bsrDaily starter | Daily BSR snapshot from the first BSR user's browser | listing/bsr-audit.js:640-650, 614 | AS |
 | fcCheckNewer | Family check: newer snapshot saved? | listing/family-check.js:838 | AS |
 | fsRefresh | Fix status refresh (fixwatch/fixstatus) | listing/fix-status.js:676 | AS |

@@ -162,6 +162,88 @@ differences in `items`, `r` and the counts are expected. A person compares: the 
 field there), and similar top words for each type (most of the first ten the same). A type with `err` on one side only
 is Amazon's failure that day: compare again after the next run.
 
+## style — the house-style learning (12d)
+
+It reads every listing of both brands from the Listing cache (`lmMeta` and its listing tabs, always under their REAL
+names: the mirror's copy, or `lmTick`'s once that is live), groups them by product type, and asks Claude: the fast model
+(Haiku) writes notes on 60 listings at a time, then the main model (Sonnet) writes ONE draft house-style guide per product
+type. A person approves the guides in Listing Rules; a writing task (`ai:ask`) follows an approved guide only.
+
+**It spends real AI money** from the same monthly limit as `ai:ask` (`AI_MONTH_LIMIT_USD`, default $50). The same Claude
+rules: `aiClaude_` with `AI_SYSTEM`, the schemas `AI_LEARN.notes` / `AI_LEARN.guide` (copied exactly), one
+`sellora.ai_calls` row per call (`learn style`), and the month's spend checked BEFORE every call.
+
+| | Apps Script | Sellora |
+|---|---|---|
+| Start | `aiLearnStyle()` in the editor, or "Learn again" (`?ai=ask&task=learn_style`) | `sellora adsjobs style --start --spend-ok`, or "Learn again" once style is live |
+| Steps | ~4.5 minutes each; a one-off trigger runs the next a minute later | the same; the next step 60 s later through the scheduler (`againInMs`, only with `TIMERS=1` and live) |
+| A lost chain | (none: the one-off trigger always fires) | **Sellora only:** an hourly check resumes it (below) |
+| State | Script Property `AI_STYLE_STATE` | `sellora.job_cursor` `AI_STYLE_STATE` (side run: `side_AI_STYLE_STATE`) |
+| Output | tabs `lmAiStyle`, `lmAiStyleWork` in "Sellora Listing Cache" | `cache_doc`, store `lm`, the same names (side run: `side_lmAiStyle`, `side_lmAiStyleWork`, store main) |
+| The AI log and the spend | "AI log" tab, `AI_USAGE_<yyyyMM>` | `sellora.ai_calls` (one row per call; the month = the sum of its rows) |
+| Never two at once | (one trigger) | the lease `job:style`, 10 minutes (a step ~4.5 minutes plus one Claude call) |
+
+**`--start`** (= `aiLearnStyle`'s start): prints the estimate in US dollars (one notes call per 60 listings at $0.01,
+one guide per product type at $0.06 — Apps Script's safe guesses) and this month's spend, and:
+- **refuses unless `--spend-ok`** is added (nothing saved, no Claude call);
+- refuses when the estimate does not fit in this month's limit (Apps Script's text: "about $… needed, $… left this
+  month — not started.");
+- **refuses while Apps Script's own learning is running** (it asks `?ai=ask&task=style_get`, read-only: not finished,
+  not stopped, a step in the last 30 minutes — `aiLearnStart_`'s rule), unless `--force`;
+- a learning already under way here: nothing new, the tick carries it on.
+A tick always follows (the first step). `--until-done` runs a step a minute until the learning is finished or stopped.
+
+**The hourly check (Sellora only, not in Apps Script):** the scheduler runs `style` every hour; that run does a step
+ONLY when `AI_STYLE_STATE` says a learning is running (not finished, not stopped) and its last step is more than 10
+minutes old — the chain was lost (the server restarted between two steps). Otherwise it does nothing and says why. Steps of
+the server's own chain and "Learn again"'s first step are let through (`styleRate_`, `AI_STYLE_CHAIN`). The AI limit is
+still checked before every call. Only with `TIMERS=1` and live, like every timer; it never starts a learning by itself.
+
+**Live or side**: LIVE only when `lmAiStyle` AND `lmAiStyleWork` are in `MIRROR_SKIP`. Otherwise a run by hand is a
+side run: `side_` names only (store main), only while Apps Script's learning is not running; its first learning starts
+from the real guides (`lmAiStyle` in store `lm`, the copy-once copy) and never writes them.
+
+**"Learn again" (`ai:ask task=learn_style`)**: the same checks as before (key, a learning already running, an empty
+cache, the budget). Until style is live here it answers `LEARN_LATER` ("Learning the house style still runs on the old
+backend (batch 12)"); once live, it starts the learning here and answers as Apps Script does
+(`{ ok, started, estimateUsd, listings, productTypes, monthUsd, limitUsd }`); the first step runs 60 s later through
+`services.kick` (TIMERS=1; otherwise the hourly check picks it up once TIMERS=1).
+
+### Odd behaviour kept (the same as ListingAI.gs)
+
+1. **The biggest product type first** (most listings), ties by name; a listing without a product type counts as `OTHER`.
+   Parents and listings with no title are skipped. "Good" = BUYABLE, in stock (FBA, else quantity) and no ERROR issue; the
+   good ones are read first and give the best titles.
+2. **The budget is checked between calls**: a step starts a call only before 4.5 minutes are up, so a step can run past
+   4.5 minutes by one call. A step that ends early writes everything so far (state, notes, guides).
+3. **A failed Claude call does not stop the learning**: a failed notes call adds no notes but the batch still moves on; a
+   failed guide leaves that type without a new guide (the old guide, if any, stays). Every call has its `ai_calls` row and
+   costs what Claude used.
+4. **At the limit the learning STOPS** (`stopped: 'Monthly AI limit reached — learning stopped at <PT>'`), it does not
+   wait for the next month; start it again next month.
+5. **Each notes answer keeps at most 12 notes of 300 characters; a guide gets at most 150 notes and 10 best titles.**
+   `examples` are kept only when they are our real titles (else the first two best titles); `always` only words found in
+   2 or more of our listings of that type; `never` cut to 40 characters; at most 15 each.
+6. **Guides learnt before stay** until their product type is learnt again; a re-learnt guide is a new draft (it must be
+   approved again). Notes of an older learning are dropped.
+7. **`--start` while a learning runs does not start a new one** (it carries on), as `aiLearnStyle` did.
+
+### Where Sellora differs, on purpose
+
+- **The hourly check that resumes a lost chain** (above), Sellora only.
+- **`--start` refuses without `--spend-ok`**, and while Apps Script's own learning runs (unless `--force`).
+- **The AI log and the spend** are `sellora.ai_calls` rows, as for `ai:ask` (brand `ALL`, route `learn style`).
+- **The tick's answer** (for `job_runs`) is new: the caches written, the progress, the cost so far.
+- **Nothing at Amazon**: the learning reads the Listing cache only. Apps Script is asked only `?ai=ask&task=style_get`
+  (never `learn_style`, which would start a paid learning there).
+
+### Parity
+
+**None** (`learn_style` is never a parity example, and there is no `--side` group): it costs money on each side and
+Claude writes different words every time. It was checked against the old `.gs` with a stand-in Claude, step by step
+(`backend/test/listing-12d-style.test.ts`). After a real learning a person compares `?ai=ask&task=style_get` on both
+sides: the same product types, the same guide shape (every field there), drafts, similar costs.
+
 ### Switch day
 
 In `docs/runbook.md`, "Listing timers (12b–12d)".

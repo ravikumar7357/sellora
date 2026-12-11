@@ -238,7 +238,7 @@ test('the rate: scheduled every 5 minutes, a run goes only on LM_TIMER_MIN\'s mi
 test('held until its names are in MIRROR_SKIP: writes lmMeta, lmAplus_SP, lmAplus_CPC (the part tabs follow lmMeta); every part built (12a-5) — WAITING while any part is not, even with every name in MIRROR_SKIP', async () => {
   const built = Object.values(LM_PARTS).filter(Boolean).length;
   same([LM_TIMER.name, LM_TIMER.writes, LM_TIMER.stateKey, LM_TIMER.leaseMs], ['lm', ['lmMeta', 'lmAplus_SP', 'lmAplus_CPC'], 'LM_STATE', 7 * MIN]);
-  same(ADS_TIMERS.map(x => x.name), ['nightly', 'v2', 'match', 'ent', 'dec', 'live', 'lm', 'apm', 'kws']);
+  same(ADS_TIMERS.map(x => x.name), ['nightly', 'v2', 'match', 'ent', 'dec', 'live', 'lm', 'apm', 'kws', 'style']);
   same([built, lmWaiting()], [ALL_PARTS.length, []]);
   same(liveCheck(LM_TIMER.writes, [...LM_WRITES], LM_TIMER.waiting([...LM_WRITES])), { live: true, missing: [], waiting: [] });
   await withLmParts({ lmLight_: null }, async () => {
@@ -258,7 +258,7 @@ test('settings: lmTick needs both brands\' SP-API logins and the database — no
   const noAds = timers12({ env: { SP_ADS_CLIENT_ID: '', CPC_ADS_REFRESH_TOKEN: '' } });
   same([lmNeeds(noAds.services), adsTimerMissing(noAds.services)], [[], ['SP_ADS_CLIENT_ID', 'CPC_ADS_REFRESH_TOKEN']]);
   const jobs = adsJobs(noAds.services);
-  same(jobs.filter(j => 'skipped' in j).map(j => (j as J).skipped), ['nightly', 'v2', 'match', 'ent', 'dec', 'live']);
+  same(jobs.filter(j => 'skipped' in j).map(j => (j as J).skipped), ['nightly', 'v2', 'match', 'ent', 'dec', 'live', 'style']);   // style (12d, Vansh): no CLAUDE_API_KEY here
   assert.ok(jobs.some(j => 'name' in j && j.name === 'lm'));
   const noCpc = timers12({ env: { CPC_REFRESH_TOKEN: '' } });
   same(adsJobs(noCpc.services).find(j => 'skipped' in j && j.skipped === 'lm'), { skipped: 'lm', missing: ['CPC_REFRESH_TOKEN'] });

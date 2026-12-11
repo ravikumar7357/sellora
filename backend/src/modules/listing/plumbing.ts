@@ -51,6 +51,9 @@ export interface ListingDeps {
   /** warn: a refused Amazon write (the feed upload's guard) is logged as a warning. */
   log: { info(o: object, msg: string): void; warn?(o: object, msg: string): void };
   now: () => number;
+  /** services.kick (batch 12d: learn_style starts the house-style learning's first step through the scheduler). Optional:
+   *  deps built elsewhere (the timers' own) have none — nothing is kicked then. */
+  kick?: (job: string, delayMs: number) => boolean;
 }
 
 export function listingDeps(s: Services, log?: ListingDeps['log']): ListingDeps {
@@ -60,13 +63,14 @@ export function listingDeps(s: Services, log?: ListingDeps['log']): ListingDeps 
     files: () => need(s, s.files, 'The picture storage (Supabase Storage)'),
     log: log ?? { info: () => undefined },
     now: Date.now,
+    kick: (job, ms) => s.kick(job, ms),               // read at the call: src/index.ts connects it after the start
   };
 }
 
 /** Code.gs cacheRead_(name): the main cache tab, or null (not written yet, or no database). */
 export const cacheRead_ = async (d: ListingDeps, name: string): Promise<J> => (d.docs ? d.docs.read('main', name) : null);
 /** ListingMatch.gs lmGet_(name): a Listing cache tab, or null. */
-export const lmGet_ = async (d: ListingDeps, name: string): Promise<J> => (d.docs ? d.docs.read('lm', name) : null);
+export const lmGet_ = async (d: Pick<ListingDeps, 'docs'>, name: string): Promise<J> => (d.docs ? d.docs.read('lm', name) : null);
 
 /** Code.gs setBrand_. */
 export const setBrand_ = (b: unknown): Brand => brandOf(b);

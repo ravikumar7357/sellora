@@ -320,6 +320,39 @@ by eye: the same product types on both sides, the same shape (every field there)
 
 To undo: take `kwScout` out of `MIRROR_SKIP`, restart, and run `kwsInstall` in the editor.
 
+### style — the house-style learning (`aiLearnStyle` / `aiLearnStyleTick`, ListingAI.gs)
+
+It **spends real AI money** from this month's limit (`AI_MONTH_LIMIT_USD`). It never starts by itself.
+
+| What | How, on the droplet |
+|---|---|
+| Where it is | `sellora adsjobs status` (the `style` lines: LIVE or WAITING, its `AI_STYLE_STATE`) |
+| See the estimate (nothing starts) | `sellora adsjobs style --start` |
+| Start a learning | `sellora adsjobs style --start --spend-ok` (refused while Apps Script's learning runs; `--force` to override) |
+| Carry it on in this terminal, a step a minute | `sellora adsjobs style --until-done` |
+| What it learnt | `?ai=ask&task=style_get` (live: here; a side run: `?cache=side_lmAiStyle`) |
+
+**Parity: none** — Claude's words differ each time and each run costs money. After a real learning on each side, compare
+`?ai=ask&task=style_get` by eye: the same product types, the same guide shape, drafts, similar costs.
+
+**"Learn again" on the page** (`aiLearnStart_`): until switch day the page calls Apps Script, and `learn_style` here
+keeps answering "Learning the house style still runs on the old backend (batch 12)". Once `style` is live here (step 4
+below), `learn_style` here starts the learning in this server.
+
+**Switch day for style** — any day after the one-time data copy (best with `lm`, see above):
+1. No learning may be running in Apps Script: `?ai=ask&task=style_get` → `learning` is null, or `finished: true`, or
+   `stopped` (or its `at` is more than 30 minutes old). If one runs, wait for it. (Its one-off trigger
+   `aiLearnStyleTick` exists only while it runs; nothing to delete otherwise.)
+2. The one-time data copy of the house style: `sellora copy-once --only style,stylework` (section "The one-time data
+   copy" above; `lmAiStyleWork.csv` downloaded by hand).
+3. Copy the state: editor → Project Settings → Script properties → copy `AI_STYLE_STATE` (if there is one); then
+   `sellora adsjobs state:copy AI_STYLE_STATE`, paste, Ctrl-D. (It only tells `style_get` about the last learning.)
+4. **Right after the copy**: add `lmAiStyle,lmAiStyleWork` to `MIRROR_SKIP` (and `TIMERS=1`, if it is not 1 yet);
+   restart. The log must say `job is LIVE` for `style`. From now on Sellora writes the house style; copy-once keeps
+   what `style` wrote (it never overwrites another job's copy).
+5. Check: `?ai=ask&task=style_get` here shows the copied guides; `sellora adsjobs status` shows the `style` line.
+To undo: take the two names out of `MIRROR_SKIP` and restart (Apps Script's learning is started again from its editor).
+
 ## The ERP copy (orders, catalog, stock): `sellora erp-copy`
 
 Sellora reads the ERP **only** through the ERP team's endpoint ERP_SYNC (their spec, unchanged:

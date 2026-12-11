@@ -96,7 +96,7 @@ test('parity, batch 7c: ai:ask costs money — only task=status runs unless PARI
   const { EXAMPLES, PAID, HELD, runnable } = await import('../../tools/parity.ts');
   assert.deepEqual(EXAMPLES['ai:ask']![0], ['task=status']);
   assert.deepEqual(PAID['ai:ask'], [1]);
-  for (const ex of Object.values(EXAMPLES).flat()) assert.ok(!ex.includes('task=learn_style'), 'learn_style stays out of parity until batch 12');
+  for (const ex of Object.values(EXAMPLES).flat()) assert.ok(!ex.includes('task=learn_style'), 'learn_style is never a parity example (it starts a paid learning)');
   assert.deepEqual(runnable('ai:ask', {}).map(x => x.index), [0]);
   assert.deepEqual(runnable('ai:ask', { PARITY_AI: '0' }).map(x => x.index), [0]);
   assert.deepEqual(runnable('ai:ask', { PARITY_AI: '1' }).map(x => x.index), [0, 1]);
@@ -110,7 +110,7 @@ test('parity, batch 7c: ai:ask costs money — only task=status runs unless PARI
   assert.equal(aiRefusal('ai:ask', ['task=status'], {}), null);
   assert.match(aiRefusal('ai:ask', ['task=title', 'sku=X'], {})!, /costs money\. Set PARITY_AI=1/);
   assert.equal(aiRefusal('ai:ask', ['task=title'], { PARITY_AI: '1' }), null);
-  assert.match(aiRefusal('ai:ask', ['task=learn_style'], { PARITY_AI: '1' })!, /not compared until batch 12/);
+  assert.match(aiRefusal('ai:ask', ['task=learn_style'], { PARITY_AI: '1' })!, /never compared: it starts a paid house-style learning/);
   assert.equal(aiRefusal('lh:poll', [], {}), null);
 });
 

@@ -19,6 +19,17 @@ import { fileURLToPath } from 'node:url';
 import { formatDate } from '../src/core/gas/utilities.ts';
 import { SP_HOSTS } from '../src/core/amazon/types.ts';
 import { APPS, Amazon13, Clock, timers13, type J } from './ads-13-standin.ts';
+import { AI_URL } from '../src/modules/listing/ai.ts';
+
+/* ============================== a stand-in Claude (12d) ============================== */
+
+/** The answer to one Messages request (its body): the JSON Claude would send, and its status. */
+export type ClaudePlan = (body: J, n: number) => { status?: number; json: J } | undefined;
+/** A Claude answer: the object as its text, the usage, the model. */
+export const claudeSays = (obj: unknown, o: { model?: string; usage?: J; stop?: string } = {}): { json: J } => ({ json: {
+  id: 'msg_1', type: 'message', role: 'assistant', model: o.model ?? 'claude-sonnet-5-5', stop_reason: o.stop ?? 'end_turn',
+  usage: o.usage ?? { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+  content: [{ type: 'text', text: JSON.stringify(obj) }] } });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const GS = (file: string): string => readFileSync(join(HERE, '..', 'apps-script', file), 'utf8');
@@ -109,6 +120,12 @@ export class Amazon12v extends Amazon13 {
   clock: Clock | null = null;
   /** SP-API login broken: every call throws (the network is down). */
   down = false;
+  /** 12d: the stand-in Claude (null = a call is an error), what each call takes on the clock, and the bodies sent. */
+  claude: ClaudePlan | null = null;
+  claudeMs = 0;
+  readonly claudeSent: J[] = [];
+  /** 12d: what the old Apps Script answers to ?ai=ask&task=style_get (its aiStyleGet_). */
+  styleGet: J = { ok: true, style: { guides: {} }, learning: null };
   constructor() {
     super();
     const base13 = this.fetch;
@@ -123,6 +140,21 @@ export class Amazon12v extends Amazon13 {
           if (this.clock) this.clock.t += this.latencyMs;
           return new Response(JSON.stringify(a.json), { status: a.status });
         }
+      }
+      if (url === AI_URL) {
+        const body = JSON.parse(String((init ?? {}).body));
+        this.claudeSent.push(body);
+        if (this.clock) this.clock.t += this.claudeMs;
+        const r = this.claude?.(body, this.claudeSent.length);
+        if (!r) throw new Error('the stand-in Claude has no answer');
+        return new Response(JSON.stringify(r.json), { status: r.status ?? 200 });
+      }
+      if (url.startsWith(APPS) && new URL(url).searchParams.get('ai')) {
+        const u = new URL(url), task = u.searchParams.get('task');
+        this.calls.push({ api: 'apps', method: 'GET', path: u.search.replace(/key=[^&]*/, 'key=…'), brand: '' });
+        if (u.searchParams.get('ai') !== 'ask' || task !== 'style_get') throw new Error('Apps Script was asked ?ai=' + u.searchParams.get('ai') + '&task=' + task + ': only style_get may be asked (learn_style would start a paid learning there)');
+        if (this.appsDown) return new Response('<html>Service unavailable</html>', { status: 503 });
+        return new Response(JSON.stringify(this.styleGet), { status: 200 });
       }
       if (url.startsWith(APPS) && new URL(url).searchParams.get('kwscout')) {
         const u = new URL(url), w = u.searchParams.get('kwscout');
@@ -165,7 +197,9 @@ export interface GsBox {
 /** Old .gs files in a sandbox, on `clock`. `sp` answers its SP-API calls (limgSp_: ListingImages.gs's own loop — a 429 is
  *  asked again 3 times, 1.5 s × try); each call takes `latencyMs` on the clock. */
 export function gsBox(o: { files: string[]; clock: Clock; props?: Map<string, string>; lm?: Map<string, string>; main?: Map<string, string>;
-  sp?: (brand: string, method: string, path: string) => SpReply | undefined; latencyMs?: number; tz?: string; down?: boolean }): GsBox {
+  sp?: (brand: string, method: string, path: string) => SpReply | undefined; latencyMs?: number; tz?: string; down?: boolean;
+  /** 12d: the stand-in Claude (UrlFetchApp to AI_URL), what each call takes on the clock, and the settings prop_ gives. */
+  claude?: ClaudePlan; claudeMs?: number; env?: Record<string, string> }): GsBox {
   const clock = o.clock, RealDate = Date;
   const props = o.props ?? new Map<string, string>(), lm = o.lm ?? new Map<string, string>(), main = o.main ?? new Map<string, string>();
   const calls: string[] = [], triggers: [string, string][] = [], logs: string[] = [];
@@ -203,6 +237,17 @@ export function gsBox(o: { files: string[]; clock: Clock; props?: Map<string, st
     cacheRead_: (name: string) => get(main, name),
     cacheWrite_: (name: string, obj: unknown) => { main.set(name, JSON.stringify(obj)); },
     marketplaceId_: () => MARKET,
+    prop_: (k: string) => String((o.env ?? {})[k] ?? props.get(k) ?? '').trim(),
+  };
+  let claudeN = 0;
+  ctx.UrlFetchApp = {
+    fetch: (url: string, opt: J) => {
+      if (url !== AI_URL || !o.claude) throw new Error('the .gs sandbox has no network: ' + url);
+      const r = o.claude(JSON.parse(opt.payload), ++claudeN);
+      clock.t += o.claudeMs ?? 0;
+      if (!r) throw new Error('the stand-in Claude has no answer');
+      return { getResponseCode: () => r.status ?? 200, getContentText: () => JSON.stringify(r.json) };
+    },
   };
   ctx.lmNow_ = () => formatDate(new RealDate(clock.now()), o.tz ?? 'Asia/Kolkata', 'yyyy-MM-dd HH:mm');
   ctx.ACTIVE_PREFIX = 'SP';

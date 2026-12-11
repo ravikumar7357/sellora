@@ -63,7 +63,7 @@
  * has (status DUPLICATE, dup: true: ignored), but ads:ppcCreate does not: whichever side asks second gets an error, so its
  * examples are HELD (checked with test data; run it by hand on one side). ads:ppcStatus's url is a fresh signed link on
  * every call (ignored). daily:sales / weekly:sales read Sellora's copy of the orders: run erp-copy first, as for sales30.
- * ai:ask task=learn_style is never an example (it answers differently here until batch 12).
+ * ai:ask task=learn_style is never an example: it starts a paid learning (batch 12d: here once the house-style timer is live).
  * sales30 / sales30:chunk read Sellora's hourly copy of the ERP's orders (batch 2): run `npm run erp-copy --prefix backend`
  * just before, or a month the ERP rewrote in the last hour can differ.
  * batch 3: asin, children and research read LIVE Amazon data (prices, offers, BSR): a price that moved between the two asks
@@ -535,11 +535,11 @@ async function main(): Promise<number> {
 }
 
 /** ai:ask by hand: only task=status is free. Any other task calls Claude on BOTH sides (it costs money): PARITY_AI=1 only.
- *  learn_style is refused until batch 12 (it answers differently here on purpose). null = go ahead. */
+ *  learn_style is never sent (batch 12d): it starts a paid learning on each side. null = go ahead. */
 export function aiRefusal(route: string, extra: string[], env: Record<string, string | undefined>): string | null {
   if (route !== 'ai:ask') return null;
   const task = questionFor(route, extra).get('task') ?? '';
-  if (task === 'learn_style') return 'ai:ask task=learn_style is not compared until batch 12 (the new backend answers it differently on purpose).';
+  if (task === 'learn_style') return 'ai:ask task=learn_style is never compared: it starts a paid house-style learning on each side (Claude writes different words each time) — checked with test data (backend/test/listing-12d-style.test.ts).';
   if (task !== 'status' && env.PARITY_AI !== '1') return 'ai:ask task=' + (task || '(none)') + ' calls Claude on both sides and costs money. Set PARITY_AI=1 to run it.';
   return null;
 }

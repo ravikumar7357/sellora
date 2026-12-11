@@ -15,11 +15,14 @@
  *   The key                          CLAUDE_API_KEY from the droplet's environment. Sent only to api.anthropic.com in the
  *                                    x-api-key header; never in an answer, a log line or an ai_calls row.
  *   The 6-hour answer cache          the in-process ScriptCache (CacheService's script cache), same key and time.
- *   learn_style                      TEMPORARY until batch 12 (the house-style learning timer): the same checks as
- *                                    aiLearnStart_ (key, a learning already running, an empty cache, the budget), then
- *                                    LEARN_LATER instead of starting the timer. Not in parity until then.
- * Not ported here: ai:plan (POST, Plan my moves), the house-style learning itself (aiLearnStyle / aiLearnStyleTick — batch 12),
- * aiTest / aiStatus / aiMixTest / aiTruthTest (editor only). */
+ *   learn_style                      (batch 12d) the same checks as aiLearnStart_ (key, a learning already running, an
+ *                                    empty cache, the budget); then, ONCE the house-style timer is live here (lmAiStyle and
+ *                                    lmAiStyleWork in MIRROR_SKIP), it starts the learning (aiStyleNew_) and its first step
+ *                                    60 s later through services.kick — the timer `style` (timers/style.ts). Until then it
+ *                                    answers LEARN_LATER (the learning still runs in Apps Script). Not in parity.
+ * The house-style learning's steps (aiLearnStyle, aiLearnStyleTick, aiStyleWork_): timers/style.ts (batch 12d), with the
+ * helpers here (aiStyleListings_, aiStyleState_, aiStyleEstimate_, aiGuideText_, aiStyleNew_, AI_LEARN).
+ * Not ported here: ai:plan (POST, Plan my moves), aiTest / aiStatus / aiMixTest / aiTruthTest (editor only). */
 import { formatDate, computeDigest, base64EncodeWebSafe, DigestAlgorithm } from '../../core/gas/utilities.ts';
 import { urlFetch } from '../../core/gas/url-fetch.ts';
 import { startOfDayUtc } from '../../core/lib/time.ts';
@@ -28,6 +31,9 @@ import type { Query } from '../../core/router/route-key.ts';
 import { AI_SYSTEM } from './ai-prompts.ts';
 import { listingAuditFrom_, listingKeywords_ } from './optimiser.ts';
 import { lmGet_, type J, type ListingDeps } from './plumbing.ts';
+import { liveCheck, mirrorSkipOf, naming, type Naming } from '../../core/jobs/live.ts';
+import type { PropertyStore } from '../../core/gas/properties.ts';
+import type { CacheDocStore } from '../../core/gas/cache-doc.ts';
 
 export const AI_URL = 'https://api.anthropic.com/v1/messages';
 export const AI_VERSION = '2023-06-01';
@@ -40,11 +46,18 @@ export const AI_PRICE: Record<string, [number, number, number]> = {   // US doll
   'claude-sonnet-5': [2, 10, 0.20], 'claude-opus-5': [5, 25, 0.50], 'claude-opus-4-8': [5, 25, 0.50],
 };
 export const AI_PRICE_UNKNOWN: [number, number, number] = [5, 25, 0.50];   // a model not in the table: the dearest price
-export const AI_STYLE_TAB = 'lmAiStyle', AI_STYLE_STATE = 'AI_STYLE_STATE';
-const AI_STYLE_BATCH = 60;                          // listings Haiku reads per call (the learning's estimate)
-const AI_EST_NOTES = 0.01, AI_EST_GUIDE = 0.06;     // US dollars, a safe guess per call (the budget check)
+export const AI_STYLE_TAB = 'lmAiStyle', AI_STYLE_WORK = 'lmAiStyleWork', AI_STYLE_STATE = 'AI_STYLE_STATE';
+export const AI_STYLE_BATCH = 60;                   // listings Haiku reads per call
+export const AI_STYLE_STEP_MS = 4.5 * 60000;        // one step of the learning (Apps Script stops a run at 6 minutes)
+export const AI_EST_NOTES = 0.01, AI_EST_GUIDE = 0.06;   // US dollars, a safe guess per call (the budget check before each call)
+/** The house-style timer (batch 12d, timers/style.ts): its job and the caches it writes — live when both are in MIRROR_SKIP. */
+export const AI_STYLE_JOB = 'style';
+export const AI_STYLE_WRITES = [AI_STYLE_TAB, AI_STYLE_WORK] as const;
+/** The one-off timer's wait between two steps (aiStyleTrigger_(true): .after(60 * 1000)). */
+export const AI_STYLE_NEXT_MS = 60 * 1000;
 export const AI_TPL_PARTS = ['brand', 'product', 'shape', 'material', 'size', 'pattern', 'color', 'uses'];
-/** The page's answer to learn_style here, until batch 12 moves the house-style learning (TEMPORARY). */
+/** The page's answer to learn_style here, until the house-style timer is live here (batch 12d: lmAiStyle, lmAiStyleWork in
+ *  MIRROR_SKIP). */
 export const LEARN_LATER = 'Learning the house style still runs on the old backend (batch 12)';
 const AI_FETCH_TIMEOUT_MS = 5 * 60000;              // Apps Script stops a run at 6 minutes; Node would wait for ever
 
@@ -98,7 +111,7 @@ export async function aiAsk_(d: ListingDeps, p: Query): Promise<J> {
     // (9 Dec 2026) + the models' prices, for the page's "about $0.06" before a mix
     if (task === 'status') { const st = await aiMonth_(d); return { ok: true, ready: !!d.config.CLAUDE_API_KEY, monthUsd: aiRound_(st.usd), limitUsd: st.limit, tasks: Object.keys(AI_TASKS), price: aiPriceNow_(d) }; }
     if (task === 'style_get') return await aiStyleGet_(d);
-    if (task === 'learn_style') return await aiLearnStart_(d);
+    if (task === 'learn_style') return await aiLearnStart_(d, String(p.by || '').slice(0, 80));
     const brand: Brand = String(p.brand || '').toUpperCase() === 'CPC' ? 'CPC' : 'SP';
     const sku = String(p.sku || '').trim();
     const asin = String(p.asin || '').trim().toUpperCase();
@@ -556,9 +569,37 @@ function aiwOptions_(v: unknown, n: number): string[][] { return (Array.isArray(
 
 /* ============================== PART 2: the house style ============================== */
 
+// The learning's two Claude questions (ListingAI.gs AI_LEARN): notes per 60 listings (the fast model), one guide per product type.
+export const AI_LEARN: Record<'notes' | 'guide', AiTask> = {
+  notes: { fast: true, effort: 'low', schema: aiObj_({ notes: { type: 'array', items: AI_STR } }) },
+  guide: { fast: false, effort: 'medium', schema: aiObj_({ title_pattern: AI_STR, title_length: AI_STR, size_style: AI_STR, colour_shape_material: AI_STR,
+    bullets: { type: 'array', items: AI_STR }, description: AI_STR, always: { type: 'array', items: AI_STR }, never: { type: 'array', items: AI_STR },
+    examples: { type: 'array', items: AI_STR } }) },
+};
+
+/** Where the house style is kept, for the route (the real names: no nm) and the timer (its naming: side_ copies in a side
+ *  run). lmAiStyle / lmAiStyleWork live in the Listing cache's store `lm` (?ai=ask&task=style_get reads it there); a side
+ *  copy is in `main` (?cache=side_lmAiStyle). */
+export interface StyleDeps { props: PropertyStore | null; docs: CacheDocStore | null; now: () => number; nm?: Naming }
+const styleNm_ = (d: StyleDeps): Naming => d.nm ?? naming(false);
+/** lmGet_(AI_STYLE_TAB / AI_STYLE_WORK): a side run reads its side copy, or the real one while it has none. */
+export async function aiStyleGetDoc_(d: StyleDeps, name: string): Promise<J> {
+  if (!d.docs) return null;
+  const nm = styleNm_(d);
+  if (!nm.side) return d.docs.read('lm', name);
+  const own = await d.docs.read('main', nm.cache(name));
+  return own != null ? own : d.docs.read('lm', name);
+}
+/** lmPut_(AI_STYLE_TAB / AI_STYLE_WORK), written as job `style` (side_style in a side run). */
+export async function aiStylePut_(d: StyleDeps, name: string, obj: unknown): Promise<void> {
+  if (!d.docs) throw new Error('The cache (sellora.cache_doc) is not set up on this backend (not set: SUPABASE_URL, SUPABASE_SERVICE_KEY).');
+  const nm = styleNm_(d);
+  await d.docs.write(nm.side ? 'main' : 'lm', nm.cache(name), obj, { job: nm.job(AI_STYLE_JOB) });
+}
+
 /** Every listing of these brands from the ListingMatch cache, in short, grouped by product type: { n, groups: { PT: [listing] } }.
  *  good = live (BUYABLE), in stock, no Amazon ERROR. */
-async function aiStyleListings_(d: ListingDeps, brands?: Brand[]): Promise<{ n: number; groups: Record<string, J[]> }> {
+export async function aiStyleListings_(d: Pick<ListingDeps, 'docs'>, brands?: Brand[]): Promise<{ n: number; groups: Record<string, J[]> }> {
   const meta = await lmGet_(d, 'lmMeta');
   const out: { n: number; groups: Record<string, J[]> } = { n: 0, groups: {} };
   if (!meta || !meta.parts) return out;
@@ -583,7 +624,7 @@ async function aiStyleListings_(d: ListingDeps, brands?: Brand[]): Promise<{ n: 
 }
 
 // The guide in words, for a writing prompt.
-function aiGuideText_(g: J, pt: string): string {
+export function aiGuideText_(g: J, pt: string): string {
   g = g || {};
   const list = (a: J) => ((a || []) as J[]).filter(Boolean).join('; ');
   return ['House style for ' + pt + ':', 'Title: ' + (g.title_pattern || '') + ' (' + (g.title_length || '') + ').', 'Size: ' + (g.size_style || '') + '.',
@@ -591,8 +632,12 @@ function aiGuideText_(g: J, pt: string): string {
     'Always use: ' + list(g.always) + '.', 'Never use: ' + list(g.never) + '.', 'Our best titles: ' + list(g.examples) + '.'].join('\n').slice(0, 3000);
 }
 
-async function aiStyleState_(d: ListingDeps): Promise<J> {
-  try { return JSON.parse((d.props ? await d.props.getProperty(AI_STYLE_STATE) : null) || 'null'); } catch { return null; }
+export async function aiStyleState_(d: Pick<StyleDeps, 'props' | 'nm'>): Promise<J> {
+  try { return JSON.parse((d.props ? await d.props.getProperty((d.nm ?? naming(false)).state(AI_STYLE_STATE)) : null) || 'null'); } catch { return null; }
+}
+export async function aiStyleSaveState_(d: Pick<StyleDeps, 'props' | 'nm'>, st: J): Promise<void> {
+  if (!d.props) throw new Error('The stored-values table (sellora.job_cursor) is not set up on this backend (not set: SUPABASE_URL, SUPABASE_SERVICE_KEY).');
+  await d.props.setProperty((d.nm ?? naming(false)).state(AI_STYLE_STATE), JSON.stringify(st));
 }
 
 /** For style_get: the guides and the learning's state (no Claude call). */
@@ -614,15 +659,39 @@ async function aiStyleFor_(d: ListingDeps, pt: string, given: unknown): Promise<
 }
 
 // What the whole learning would cost, about: one Haiku call per 60 listings, one Sonnet call per product type.
-function aiStyleEstimate_(g: { groups: Record<string, J[]> }): number {
+export function aiStyleEstimate_(g: { groups: Record<string, J[]> }): number {
   let calls = 0;
   Object.keys(g.groups).forEach(pt => { calls += Math.ceil(g.groups[pt]!.length / AI_STYLE_BATCH); });
   return calls * AI_EST_NOTES + Object.keys(g.groups).length * AI_EST_GUIDE;
 }
 
-/** "Learn again" — TEMPORARY until batch 12: aiLearnStart_'s checks, unchanged; where it would start the learning timer,
- *  LEARN_LATER (the learning still runs in Apps Script). */
-async function aiLearnStart_(d: ListingDeps): Promise<J> {
+// A new learning: every product type queued, the biggest first. The guides learnt before stay until their product type is learnt again.
+export async function aiStyleNew_(d: StyleDeps, g: { n: number; groups: Record<string, J[]> }, by: string): Promise<J> {
+  const pts = Object.keys(g.groups).sort((a, b) => g.groups[b]!.length - g.groups[a]!.length || (a < b ? -1 : 1));
+  const st = { run: d.now(), at: d.now(), by: by || '', queue: pts, i: 0, batch: 0, read: g.n, cost: 0, finished: false, stopped: '' };
+  await aiStyleSaveState_(d, st);
+  await aiStylePut_(d, AI_STYLE_WORK, { run: st.run, notes: {} });
+  const tab = (await aiStyleGetDoc_(d, AI_STYLE_TAB)) || { guides: {} };
+  tab.v = 1; tab.run = st.run; tab.startedAt = st.run; tab.status = 'learning'; tab.read = g.n; tab.costUsd = 0; tab.stopped = '';
+  await aiStylePut_(d, AI_STYLE_TAB, tab);
+  return st;
+}
+
+/** The steps this server's scheduler is to run as a chain (aiStyleTrigger_(true)): the job's name → when. The timer's own
+ *  check (timers/style.ts styleRate_) lets such a step through; any other scheduled step only resumes a LOST chain. */
+export const AI_STYLE_CHAIN = new Map<string, number>();
+/** aiStyleTrigger_(true) here: the next step AI_STYLE_NEXT_MS later, through the scheduler (TIMERS=1 and style live only). */
+export function aiStyleNext_(kick: (job: string, ms: number) => boolean, nm: Naming, now: number): boolean {
+  AI_STYLE_CHAIN.set(nm.job(AI_STYLE_JOB), now + AI_STYLE_NEXT_MS);
+  return kick(nm.job(AI_STYLE_JOB), AI_STYLE_NEXT_MS);
+}
+/** Is the house-style timer live here (lmAiStyle and lmAiStyleWork in MIRROR_SKIP)? */
+export const aiStyleLive_ = (d: Pick<ListingDeps, 'config'>): boolean => liveCheck(AI_STYLE_WRITES, mirrorSkipOf(d.config), []).live;
+
+/** "Learn again" from the Listing Rules page: budget-checked, then the learning starts on a timer (the request does not wait
+ *  for it). Here: only once the house-style timer is live (else LEARN_LATER: Apps Script's learning is the one in use); the
+ *  first step is the scheduler's, 60 s later (services.kick: TIMERS=1 and live; otherwise the hourly check resumes it). */
+async function aiLearnStart_(d: ListingDeps, by: string): Promise<J> {
   if (!d.config.CLAUDE_API_KEY) return { ok: false, reason: 'AI not set up yet' };
   const cur = await aiStyleState_(d);
   if (cur && !cur.finished && !cur.stopped && d.now() - (cur.at || 0) < 30 * 60000) return { ok: true, running: true, learning: { done: cur.i, of: (cur.queue || []).length } };
@@ -630,7 +699,10 @@ async function aiLearnStart_(d: ListingDeps): Promise<J> {
   if (!g.n) return { ok: false, reason: 'The listing cache is empty — nothing to learn from yet' };
   const est = aiStyleEstimate_(g), month = await aiMonth_(d);
   if (month.usd + est > month.limit) return { ok: false, reason: 'Monthly AI limit reached — learning would cost about $' + aiRound_(est).toFixed(2) + ', $' + aiRound_(month.limit - month.usd).toFixed(2) + ' is left', monthUsd: aiRound_(month.usd), limitUsd: month.limit };
-  return { ok: false, reason: LEARN_LATER, monthUsd: aiRound_(month.usd), limitUsd: month.limit };
+  if (!aiStyleLive_(d)) return { ok: false, reason: LEARN_LATER, monthUsd: aiRound_(month.usd), limitUsd: month.limit };
+  await aiStyleNew_(d, g, by);
+  aiStyleNext_(d.kick ?? (() => false), naming(false), d.now());
+  return { ok: true, started: true, estimateUsd: aiRound_(est), listings: g.n, productTypes: Object.keys(g.groups).length, monthUsd: aiRound_(month.usd), limitUsd: month.limit };
 }
 
 /* ============================== the money ============================== */
