@@ -74,6 +74,76 @@ For a brand to be read, the mirror must have copied today's `lmMeta` (it runs ev
 tab finished (`at`, `atMs`) and `calls`. Both copies must be from the same day. A document Amazon failed on for one
 side only shows as a difference (its modules are the previous day's there): compare again the next day.
 
+## kws — the bestseller keyword scout (12c)
+
+Once a week (and when a person presses "Run now" on the Winning keywords screen) it searches Amazon's catalogue for each
+of our product types (tablecloth, napkin, placemat, table runner, pillow cover, plus the extra ones Sellora found in our
+listings, `KWS_EXTRA`), keeps the top 25 bestsellers that are not ours, and counts which words and 2–3 word phrases
+their titles and bullet points use. It writes one cache, `kwScout` (store main), which the page reads through
+`?cache=kwScout`.
+
+| | Apps Script | Sellora |
+|---|---|---|
+| When | a trigger every hour; a run every 7 days, or after "Run now" | the scheduler, every hour (only with `TIMERS=1` and live) |
+| State | Script Properties `KWS_STATE`, `KWS_EXTRA` | `sellora.job_cursor` `KWS_STATE`, `KWS_EXTRA` (side run: `side_KWS_STATE`, `side_KWS_EXTRA`) |
+| Output | tab `kwScout` in the nightly cache spreadsheet | `cache_doc`, store `main`, `kwScout` (side run: `side_kwScout`) |
+| Never two at once | the script lock (shared with `apmTick`) | the lease `job:kws`, 7 minutes |
+| Amazon login | Ridhi's (`setBrand_('SP')`: the catalogue is the same for both brands) | Ridhi's SP-API login only (`SP_*`); CPC's and the Ads logins are not needed |
+| By hand | `kwsNow()`, `kwsStatusLog()` in the editor | `sellora adsjobs kws [--until-done] [--reset] [--extra-paste]` (`--reset` = `kwsNow`); `sellora adsjobs status` |
+
+**Live or side**: LIVE only when `kwScout` is in `MIRROR_SKIP`. Otherwise a run by hand is a side run: `side_` names
+only, and only while Apps Script's own scout is NOT running and NOT asked to run (it asks Apps Script's `?kwscout=status`,
+which only reads). A side run never calls `?kwscout=run` (that would start a real scan there). Its first run starts
+from the mirror's `kwScout` (as Apps Script's run starts from its last). Before it, `side_KWS_EXTRA` is filled once
+from the product types in that `kwScout` beyond our five (Apps Script's own `KWS_EXTRA` is not readable from here;
+`--extra-paste` sets it exactly).
+
+**`--extra-paste`** reads a JSON list from the keyboard (paste, then Ctrl-D): `[["type","search","PT"], …]`, at most
+15, each entry three texts. Anything else is refused and nothing is saved. It saves under the timer's naming:
+`KWS_EXTRA` when live, `side_KWS_EXTRA` in a side run. A tick follows it, as with every by-hand run.
+
+### Odd behaviour kept (the same as KeywordScout.gs)
+
+1. **A run is due 7 days after the last one FINISHED** (not started), at any hour; "Run now" starts one at the next tick.
+   `--reset` (`kwsNow`) while a run is under way does nothing: it carries on.
+2. **A failed search is tried on 3 ticks**, not 3 times in a row (each failure ends the tick). After the third, the
+   product type keeps the LAST run's words and items, with `err` saying why and when; it counts in `fail`. A type that
+   never had a record gets an empty one with that `err`.
+3. **A failure on page 2 or 3 keeps the pages already read** (no error). A search with no results is a normal, empty record.
+4. **A 429 ends the tick** (after `limgSp_`'s own three retries) and does not count as a try; the run goes on next tick.
+5. **The budget is checked between product types**: a type is started only with more than 45 s left of 4.5 minutes, so a
+   tick can run past 4.5 minutes by one type's calls. `calls` counts a failed type as at least 1.
+6. **A tick that read anything writes `kwScout` with `partial: true`**; `at`, `ms`, `by`, `top`, `min` are set
+   only when the run is finished. A product type no longer in the run is dropped from `kwScout` only then.
+7. **The same-product-type filter**: when at least 10 results have the product type of the search (e.g. `NAPKIN`), the
+   others are left out and counted in `other`; with fewer than 10, all are kept.
+8. **"Ours" is matched by whole words** in the brand and in the first 4 words of the title (`ridhi`, `whimsical corner`,
+   `cpc`, `cotton print club`). An ASIN seen twice counts once; a result without a rank or a title is skipped.
+9. **The words**: brands of the bestsellers, ASINs, numbers and a fixed list of joining and low-value words are left out;
+   phrases never cross a comma or a dash; a word counts once per bestseller; kept when at least 30 % of them use it (at
+   least 1; 30 % is rounded up), at most 200, most used first.
+10. **If Amazon cannot be reached at all** the tick fails. A run it had just started stays saved (at product type 0).
+
+### Where Sellora differs, on purpose
+
+- **`kws` and `apm` can run at the same time** (see apm above: different Amazon operations, each with its own limit,
+  each keeps Apps Script's pause; `kws` makes at most 2 calls a second, 700 ms apart).
+- **The tick's answer** (for `job_runs`) is new: the tab written and the run's progress. When nothing is due, it says
+  when the next run is.
+- **`kwsInstall` and `kwsStatusLog` are not ported**: the scheduler is the trigger; `sellora adsjobs status` shows the
+  state's line. "Run now" (`kwscout:run`, `kwsKick`) and `kwscout:status` are 12c-2.
+- **The side-run gate also refuses when Apps Script was asked to run** (`asked` in its status): its run would start within
+  the hour and the two would scan at the same time.
+
+### Parity
+
+`sellora parity --side batch-12c` compares Apps Script's `?cache=kwScout` with Sellora's `?cache=side_kwScout`, after
+`sellora adsjobs kws --until-done` (a side run does a run when the last side run is 7 days old or `--reset`). Ignored:
+`at`, `ms`, `by`. **Ranks move by the hour**, so the two scans (made at different times) rarely match exactly: small
+differences in `items`, `r` and the counts are expected. A person compares: the SAME product types, the SAME shape (every
+field there), and similar top words for each type (most of the first ten the same). A type with `err` on one side only
+is Amazon's failure that day: compare again after the next run.
+
 ### Switch day
 
 In `docs/runbook.md`, "Listing timers (12b–12d)".

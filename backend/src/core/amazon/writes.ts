@@ -31,6 +31,8 @@ export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST' | 'PATCH' | 
   { name: 'listContentDocumentAsinRelations (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentDocuments\/[^/?]+\/asins(\?|$)/ },
   { name: 'getCatalogItem', method: 'GET', path: /^\/catalog\/2022-04-01\/items\/[^/?]+(\?|$)/ },  // listing:review (batch 7c)
   // batch 3 (research reads: ?asin=, ?children=, ?research=): the catalogue search, the offers and the fee estimate
+  // by: Product research (batch 3); kwsTick — the keyword scout's search by product word, with Ridhi's login, up to 3 pages a
+  // product type once a week (batch 12c)
   { name: 'searchCatalogItems', method: 'GET', path: /^\/catalog\/2022-04-01\/items(\?|$)/ },        // keywords / up to 20 identifiers
   { name: 'getItemOffers', method: 'GET', path: /^\/products\/pricing\/v0\/items\/[^/?]+\/offers(\?|$)/ },
   { name: 'getMyFeesEstimateForASIN', method: 'POST', path: /^\/products\/fees\/v0\/items\/[^/?]+\/feesEstimate(\?|$)/ },  // Amazon only quotes

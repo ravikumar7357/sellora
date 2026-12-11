@@ -3,7 +3,10 @@
  * stand-in of Vishesh's ads-13-standin.ts, unchanged.
  *   IST            a time in India (the script's time zone)
  *   Aplus12v       Amazon's getContentDocument, per brand and document: the same plan answers the .gs sandbox and Sellora
- *   Amazon12v      Amazon13 that also knows those calls (each call may take `latencyMs` on the fake clock)
+ *   Catalog12v     (12c) Amazon's catalogue search by keywords (searchCatalogItems), per search and page; catItem makes a
+ *                  result as Amazon gives it
+ *   Amazon12v      Amazon13 that also knows those calls (each call may take `latencyMs` on the fake clock), and the old
+ *                  Apps Script's ?kwscout=status (12c: `kws` — any other ?kwscout= call fails the test)
  *   timers12v      the services: both brands' SP-API logins, the memory stores, a clock
  *   gsBox          old .gs files in a sandbox: their own clock (Date, Utilities.sleep moves it), Script Properties, the
  *                  Listing cache tabs (lmGet_ / lmPut_) and the main cache tabs (cacheRead_ / cacheWrite_) as maps,
@@ -15,7 +18,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatDate } from '../src/core/gas/utilities.ts';
 import { SP_HOSTS } from '../src/core/amazon/types.ts';
-import { Amazon13, Clock, timers13, type J } from './ads-13-standin.ts';
+import { APPS, Amazon13, Clock, timers13, type J } from './ads-13-standin.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const GS = (file: string): string => readFileSync(join(HERE, '..', 'apps-script', file), 'utf8');
@@ -55,10 +58,52 @@ export class Aplus12v {
   }
 }
 
+/* ============================== the catalogue search (12c) ============================== */
+
+/** One search result, as searchCatalogItems gives it (summaries, attributes, salesRanks, productTypes). */
+export function catItem(asin: string, o: { brand?: string; title?: string; rank?: number; cls?: number[]; bullets?: string[]; pt?: string; brandKey?: 'brandName' | 'brand' } = {}): J {
+  const s: J = { marketplaceId: MARKET, itemName: o.title ?? '' };
+  s[o.brandKey ?? 'brandName'] = o.brand ?? '';
+  return {
+    asin, summaries: [s],
+    attributes: o.bullets ? { bullet_point: o.bullets.map(v => ({ value: v, language_tag: 'en_US', marketplace_id: MARKET })) } : {},
+    salesRanks: [{ marketplaceId: MARKET, displayGroupRanks: o.rank ? [{ websiteDisplayGroup: 'home_garden_display_on_website', title: 'Home & Kitchen', rank: o.rank }] : [],
+      classificationRanks: (o.cls ?? []).map(r => ({ classificationId: '1', title: 'Tablecloths', rank: r })) }],
+    productTypes: o.pt ? [{ marketplaceId: MARKET, productType: o.pt }] : [],
+  };
+}
+
+/** What Amazon answers for one page of a search: the page's results (an array; more pages follow while the search has
+ *  them), a status (429, 500 …), or nothing (an empty answer). `n` = how many times this page was asked before. */
+export type CatalogPlan = (q: string, page: number, n: number) => J[] | number | undefined;
+
+export class Catalog12v {
+  readonly asked = new Map<string, number>();
+  readonly plan: CatalogPlan;
+  /** Pages per search (a page past the last has no nextToken). */
+  readonly pages: (q: string) => number;
+  constructor(plan: CatalogPlan, pages: (q: string) => number = () => 1) { this.plan = plan; this.pages = pages; }
+  answer(_brand: string, method: string, path: string): SpReply | undefined {
+    const m = /^\/catalog\/2022-04-01\/items\?(.*)$/.exec(path);
+    if (!m || method.toUpperCase() !== 'GET') return undefined;
+    const u = new URLSearchParams(m[1]!), q = u.get('keywords') ?? '', token = u.get('pageToken') ?? '';
+    if (!q) return undefined;
+    const page = token ? Number(token.replace(/^p/, '')) : 0, k = q + ' ' + page, n = this.asked.get(k) ?? 0;
+    this.asked.set(k, n + 1);
+    const a = this.plan(q, page, n);
+    if (typeof a === 'number') return { status: a, json: { errors: [{ code: a === 429 ? 'QuotaExceeded' : 'InvalidInput', message: 'stand-in ' + a }] } };
+    const more = page + 1 < this.pages(q);
+    return { status: 200, json: { numberOfResults: 99, items: a ?? [], ...(more ? { pagination: { nextToken: 'p' + (page + 1) } } : {}) } };
+  }
+}
+
 /* ============================== Amazon and the services ============================== */
 
 export class Amazon12v extends Amazon13 {
   aplus: Aplus12v = new Aplus12v(() => undefined);
+  catalog: Catalog12v = new Catalog12v(() => undefined);
+  /** What the old Apps Script answers to ?kwscout=status (its kwsStatus_). */
+  kwsStatus: J = { ok: true, running: false, asked: 0, last: { ms: 1, at: '2026-12-07 03:10', by: 'weekly', types: 7, fail: 0, calls: 15 }, next: '2026-12-14 03:10', progress: null };
   /** What each SP-API call takes on the fake clock (0 = no time). */
   latencyMs = 0;
   clock: Clock | null = null;
@@ -72,12 +117,19 @@ export class Amazon12v extends Amazon13 {
         const path = url.slice(SP_HOSTS.na.length), h = ((init ?? {}).headers ?? {}) as Record<string, string>;
         const brand = String(h['x-amz-access-token'] ?? '').replace('tok-', ''), method = String((init ?? {}).method ?? 'GET').toUpperCase();
         if (this.down) throw new Error('stand-in: the network is down');
-        const a = this.aplus.answer(brand, method, path);
+        const a = this.aplus.answer(brand, method, path) ?? this.catalog.answer(brand, method, path);
         if (a) {
           this.calls.push({ api: 'sp', method, path, brand });
           if (this.clock) this.clock.t += this.latencyMs;
           return new Response(JSON.stringify(a.json), { status: a.status });
         }
+      }
+      if (url.startsWith(APPS) && new URL(url).searchParams.get('kwscout')) {
+        const u = new URL(url), w = u.searchParams.get('kwscout');
+        this.calls.push({ api: 'apps', method: 'GET', path: u.search.replace(/key=[^&]*/, 'key=…'), brand: '' });
+        if (w !== 'status') throw new Error('Apps Script was asked ?kwscout=' + w + ': a side run must never start Apps Script\'s scout');
+        if (this.appsDown) return new Response('<html>Service unavailable</html>', { status: 503 });
+        return new Response(JSON.stringify(this.kwsStatus), { status: 200 });
       }
       return base13(url, init);
     };

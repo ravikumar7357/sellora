@@ -11,7 +11,9 @@
  *   12a: lm — ListingMatch.gs's lmTick (the Listing cache), the listing module's timer: modules/listing/timers/lm.ts
  *        (sellora adsjobs lm). It needs no Ads login (its own `needs`) and keeps its own rate (`rate`: LM_TIMER_MIN).
  *   12b: apm — AplusModules.gs's apmTick (the A+ documents' modules), Vansh's: modules/listing/timers/apm.ts (sellora adsjobs
- *        apm). No Ads login (its own `needs`). */
+ *        apm). No Ads login (its own `needs`).
+ *   12c: kws — KeywordScout.gs's kwsTick (the bestseller keyword scout), Vansh's: modules/listing/timers/kws.ts (sellora
+ *        adsjobs kws). Ridhi's SP-API login only (its own `needs`). */
 import type { Services } from '../../../core/services.ts';
 import { NEEDS } from '../../../core/config/env.ts';
 import type { JobDef, Schedule } from '../../../core/jobs/scheduler.ts';
@@ -30,6 +32,7 @@ import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
 import { LIVE_TIMER } from '../../sales/timers/job.ts';
 import { LM_TIMER } from '../../listing/timers/lm.ts';
 import { APM_TIMER } from '../../listing/timers/apm.ts';
+import { KWS_TIMER } from '../../listing/timers/kws.ts';
 
 /** A quiet-gap check (sideGap): SideCheck, plus which Apps Script run the gap follows. */
 export interface GapCheck extends SideCheck { mark: string }
@@ -266,7 +269,7 @@ export const DEC_TIMER: AdsTimer = {
   summary: decSummary,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, ENT_TIMER, DEC_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER];
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, ENT_TIMER, DEC_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
  *  job needs the same (the Sales API, the Ads reports). */

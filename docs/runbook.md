@@ -277,6 +277,44 @@ While `lmTick` is still Apps Script's, apm here reads the A+ read from the mirro
 tick after the mirror has brought today's `lmMeta`. To undo: take the two names out of `MIRROR_SKIP`, restart, and run
 `apmInstall` in the editor.
 
+### kws — the bestseller keyword scout (`kwsTick`, KeywordScout.gs)
+
+| What | How, on the droplet |
+|---|---|
+| Where it is | `sellora adsjobs status` (the `kws` lines: LIVE or WAITING, its real and side `KWS_STATE`) |
+| One tick now | `sellora adsjobs kws` |
+| A whole run, a tick every 10 minutes | `sellora adsjobs kws --until-done` |
+| A run now, whatever the week (`kwsNow`) | `sellora adsjobs kws --reset` |
+| Set the extra product types exactly | `sellora adsjobs kws --extra-paste`, paste the JSON list, Ctrl-D |
+| Compare with Apps Script | `sellora parity --side batch-12c` |
+
+**A side run** starts only while Apps Script's scout is not running and not asked to run: it asks Apps Script's
+`?kwscout=status` (read-only). It never calls `?kwscout=run`. It writes `side_kwScout`, `side_KWS_STATE` and
+`side_KWS_EXTRA`; the first one starts from the mirror's `kwScout` and fills `side_KWS_EXTRA` from its product types.
+The first side run is a whole run (about 15–45 calls, a few minutes).
+
+**Comparing kwScout** (`--side batch-12c`): Amazon's ranks move by the hour, so small differences are EXPECTED. Check
+by eye: the same product types on both sides, the same shape (every field there), and similar top words for each type
+(most of the first ten the same). Not a reason to stop: a few items or counts different, a word moving a few places.
+
+**Switch day for kws** — it can move on its own, any day:
+1. `sellora adsjobs status`: kws WAITING only for `kwScout` in `MIRROR_SKIP`.
+2. Check Apps Script's `?kwscout=status` says `running: false` and `asked: 0`. Then whoever has Apps Script access
+   deletes `kwsTick`'s trigger in the editor (Triggers page; also any one-off `kwsKick` trigger there).
+3. Run the mirror once (`sellora mirror`), so the real `kwScout` is Apps Script's latest.
+4. Copy the state, BEFORE `kwScout` goes into `MIRROR_SKIP`: editor → Project Settings → Script properties → copy
+   `KWS_STATE`; then `sellora adsjobs state:copy KWS_STATE`, paste, Ctrl-D. Without it the first tick starts a
+   whole run at once (harmless: one run early).
+5. Add `kwScout` to `MIRROR_SKIP` (and `TIMERS=1`, if it is not 1 yet); restart. The log must say `job is LIVE` for
+   `kws`.
+6. **Prefer the pasted list for the extra product types**: copy `KWS_EXTRA` from the same Script properties, then
+   `sellora adsjobs kws --extra-paste`, paste, Ctrl-D (it saves the real `KWS_EXTRA` now that kws is live, then does
+   one tick, which does nothing unless a run is due). The page's next "Run now" sends the list again anyway.
+7. After the next run: `?cache=kwScout` here has its `at`, `sellora adsjobs status` shows the last run, and the
+   `kws` rows in `job_runs` are `ok`.
+
+To undo: take `kwScout` out of `MIRROR_SKIP`, restart, and run `kwsInstall` in the editor.
+
 ## The ERP copy (orders, catalog, stock): `sellora erp-copy`
 
 Sellora reads the ERP **only** through the ERP team's endpoint ERP_SYNC (their spec, unchanged:

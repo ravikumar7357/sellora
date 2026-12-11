@@ -349,7 +349,7 @@ niche on the droplet (`/health`, then the three routes) before the page uses it.
 |---|---|---|---|---|
 | AplusModules.gs | Daily read of A+ document modules | Sellora | AS | lmAplus_Mods_<b>; apmTick 15 min |
 | FixStatus.gs | Optional daily "Still not fixed on Amazon" email | Sellora | AS | header says NOT DEPLOYED; reads history/fixstatus |
-| KeywordScout.gs | Weekly bestseller keyword scout (kwScout cache) | Sellora | AS | kwsTick hourly, runs weekly |
+| KeywordScout.gs | Weekly bestseller keyword scout (kwScout cache) | Sellora | SHADOW | kwsTick hourly, runs weekly (12c-1: `timers/kws.ts`) |
 | ListingAI.gs | ✨ AI writing ?ai=ask, style learning | Sellora | AS | lmAiStyle tabs |
 | ListingCreate.gs | Create Listing: new SKU, validation preview first | Sellora | AS |  |
 | ListingFeed.gs | Create Listing "Send to Amazon" JSON feed, status, log | Sellora | AS |  |
@@ -364,7 +364,7 @@ niche on the droplet (`/health`, then the three routes) before the page uses it.
 
 | Tab | What it is | Written by | Status |
 |---|---|---|---|
-| kwScout | Bestseller keyword scout results | KeywordScout.gs:292 | AS |
+| kwScout | Bestseller keyword scout results | KeywordScout.gs:292 | SHADOW (12c-1: job `kws`, `timers/kws.ts`) |
 | lmMeta | ListingMatch index: parts, passes, A+ tabs | ListingMatch.gs:782,879,932,1424,1438 | AS |
 | lmListings_{b}_{P}_{i} | Our listings (submitted, status, issues), hashed parts | ListingMatch.gs:747 (lmWrite_), :978 (lmUpdateParts_) | AS |
 | lmCatalog_{b}_{P}_{i} | Catalog (what shoppers see), hashed parts | ListingMatch.gs:767, :978 | AS |

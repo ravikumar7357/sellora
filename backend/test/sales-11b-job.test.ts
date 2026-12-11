@@ -45,7 +45,7 @@ test('the timer: every 15 minutes, lease job:live 7 minutes, its writes; one of 
   same([LIVE_TIMER.name, LIVE_TIMER.schedule, LIVE_TIMER.leaseMs, LIVE_TIMER.writes], ['live', { everyMinutes: 15 }, 7 * MIN,
     ['adsDay', 'shopCPC', 'recent', 'monthAsin', 'monthWip', 'amzPage', 'amzWip']]);
   same(LIVE_WRITES, LIVE_TIMER.writes);
-  same(ADS_TIMERS.map(x => x.name), ['nightly', 'v2', 'match', 'ent', 'dec', 'live', 'lm', 'apm']);
+  same(ADS_TIMERS.map(x => x.name), ['nightly', 'v2', 'match', 'ent', 'dec', 'live', 'lm', 'apm', 'kws']);
   same(LIVE_ORDER, ['ads', 'adsBack', 'yoy', 'range', 'shopCpc', 'recent', 'hist', 'months', 'amz', 'monthsCopy']);
   const { t } = setup({ env: { CPC_ADS_REFRESH_TOKEN: '' } });
   same(adsJobs(t.services).find(j => 'skipped' in j && j.skipped === 'live'), { skipped: 'live', missing: ['CPC_ADS_REFRESH_TOKEN'] });
