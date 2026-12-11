@@ -121,6 +121,32 @@ export async function liveAmzBasket_(d: TimerDeps, b: Brand, id: string): Promis
   return { v: { month: baMonth_(d), pairs, gaps } };
 }
 
+/** The inventory figures from the ERP's stock set { idx, rows } (SalesLive.gs liveAmzInv_, line for line, without its read
+ *  invReadSet_): every column looked up BY NAME in idx.cols (the monthly "Rec." columns move the rest); the totals; the
+ *  SKUs out of stock that still sold in the last 30 days (most sold first) and the low ones (under 21 days of stock by air,
+ *  fewest days first), 30 of each; at = the ERP's idx.at. No rows (or no set) → null. */
+export function liveAmzInvFrom_(set: { idx?: J; rows?: unknown[][] } | null): J | null {
+  const S: J = set || {}, cols: string[] = (S.idx || {}).cols || [], rows: J[] = S.rows || [];
+  if (!rows.length) return null;
+  const ix: J = {}; cols.forEach((c, i) => { ix[c] = i; });
+  const g = (r: J, c: string): number => (ix[c] == null ? 0 : (Number(r[ix[c]]) || 0));
+  const s = (r: J, c: string): string => (ix[c] == null ? '' : String(r[ix[c]] || ''));
+  const T = { skus: 0, total: 0, ful: 0, res: 0, uns: 0, inbound: 0, awd: 0, awdT: 0, l30: 0, l90amt: 0, oos: 0, oosSelling: 0 };
+  const low: J[] = [], out: J[] = [];
+  rows.forEach(r => {
+    T.skus++; T.total += g(r, 'Total Stock'); T.ful += g(r, 'fulfillable'); T.res += g(r, 'reserved'); T.uns += g(r, 'Unsellable');
+    T.inbound += g(r, 'inbound_working') + g(r, 'inbound_shipped') + g(r, 'inbound_receiving');
+    T.awd += g(r, 'AWD Available'); T.awdT += g(r, 'AWD Transit'); T.l30 += g(r, 'Last 30 Days'); T.l90amt += g(r, 'Last 90 Days $');
+    const l30 = g(r, 'Last 30 Days'), ful = g(r, 'fulfillable'), dos = g(r, 'Air DoS');
+    const row = [s(r, 'SKU'), s(r, 'ASIN'), s(r, 'Color'), s(r, 'Size'), ful, g(r, 'inbound_working') + g(r, 'inbound_shipped') + g(r, 'inbound_receiving'), g(r, 'AWD Available') + g(r, 'AWD Transit'), l30, Math.round(dos)];
+    if (ful <= 0) { T.oos++; if (l30 > 0) { T.oosSelling++; out.push(row); } }
+    else if (l30 > 0 && dos > 0 && dos < 21) low.push(row);
+  });
+  out.sort((a, b) => b[7] - a[7]); low.sort((a, b) => a[8] - b[8] || b[7] - a[7]);
+  T.l90amt = Math.round(T.l90amt);
+  return { at: (S.idx || {}).at || 0, t: T, out: out.slice(0, 30), low: low.slice(0, 30) };
+}
+
 /** liveAmzInv_: the inventory sync's per-SKU snapshot. Not in Sellora yet (decision B): see the top of this file. */
 export function liveAmzInv_(b: Brand): J {
   throw new Error('not in Sellora yet: the inventory snapshot (inv_' + b + ') waits for ERP_SYNC_URL + ERP_SYNC_TOKEN');
