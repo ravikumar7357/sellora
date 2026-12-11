@@ -200,7 +200,7 @@ test('reads only: the three report types are on the read-only list ("by" lmTick)
   assert.doesNotThrow(() => guardAmazonWrite('SP-API', false, 'POST', '/reports/2021-06-30/reports'));
 });
 
-test('the timer: at 12:30 the 13:00 pass asks both brands\' reports and makes the SKU lists (the reading waits for 13:00); at 13:05 it reads (12a-3) up to the write', async () => {
+test('the timer: at 12:30 the 13:00 pass asks both brands\' reports and makes the SKU lists (the reading waits for 13:00); at 13:05 it reads (12a-3) and writes (12a-4): the pass is done', async () => {
   const t = timers12({ clock: new Clock(IST('12:30')) });
   const job = adsJobs(t.services, t.log, t.clock.now).find(j => 'name' in j && j.name === 'lm');
   assert.ok(job && 'run' in job);
@@ -211,9 +211,10 @@ test('the timer: at 12:30 the 13:00 pass asks both brands\' reports and makes th
   same(t.amazon.lm.asked.map(a => a.brand + a.kind), ['SPL', 'SPF', 'SPS', 'CPCL', 'CPCF', 'CPCS']);
   t.clock.t = IST('13:05');
   r = await job.run();
-  same(r.details?.note, 'not built yet: lmWrite_ (12a-4)');
+  same(r, { details: { wrote: ['lmListings_SP_1_0', 'lmCatalog_SP_1_0', 'lmMeta', 'lmListings_CPC_1_0', 'lmCatalog_CPC_1_0'] } });
+  same(JSON.parse((await t.services.props!.getProperty('LM_STATE'))!).run, null);
   same(t.amazon.lm.asked.length, 6);                                       // asked once a pass
-  same(Object.values(LM_PARTS).filter(Boolean).length, 5);
+  same(Object.values(LM_PARTS).filter(Boolean).length, 7);
   assert.ok(t.amazon.calls.every(c => c.method === 'GET' || c.path === '/reports/2021-06-30/reports'), 'reads only');
 });
 

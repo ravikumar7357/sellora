@@ -11,9 +11,10 @@ Vansh's timers in this folder (`apm.ts`, `kws.ts`, `style.ts`, batches 12b–12d
 
 | File | What |
 |---|---|
-| `lm-core.ts` | the constants, `LM_STATE` (`lmState_`, `lmSave_`), the error and note lines, the time helpers, the tab and scratch names |
+| `lm-core.ts` | the constants, `LM_STATE` (`lmState_`, `lmSave_`), the error and note lines, the time helpers, the tab and scratch names, what runs next (`lmNextRun_`) |
 | `lm-reports.ts` | step 1 of a full pass (12a-2): the three reports (`lmReports_`, `lmAsk_`, `lmCollect_`, `lmDoc_`, `lmRepRetry_`, `lmReportsIn_`) and the SKU list (`lmSkuList_`) |
 | `lm-read.ts` | steps 2 and 3 (12a-3): every SKU from Listings Items (`lmItems_`, `lmItem_`) and every ASIN from Catalog Items (`lmCatalogStep_`, `lmAsinsRead_`, `lmCatRead_`, `lmCat_`, `lmPathOf_`, `lmIsAsin_`); `lmListingDeps` hands Vansh's `limgSp_` / `limgSeller_` what they need |
+| `lm-write.ts` | step 4 (12a-4): the caches — the part tabs and `lmMeta` (`lmWrite_`, `lmMerge_`, `lmOldPart_`, `lmDropNew_`, `lmJoin_`, `lmStale_`, `lmSup_`, `lmCounts_`) — and the end of a pass (`lmFinishFull_`) |
 | `lm.ts` | the tick (`lmTick` / `lmTick_`: the order), a full pass's step (`lmFullStep_`), the rate (`lmTimer_`, `lmRate`), the script minutes (`lmUsageAdd_`), `--reset` (`lmRunNow`), `--aplus-now` (`lmAplusNow`), the screen's summary and `LM_TIMER` |
 
 ## Built in 5 commits
@@ -83,6 +84,35 @@ timer stays WAITING, even with all its names in `MIRROR_SKIP`. It never goes liv
   - The seller id: the setting `SP_SELLER_ID` / `CPC_SELLER_ID`, else the stored one, else asked of Amazon once (a fee
     estimate, a read) and kept, as the listing routes do (Vansh's `limgSeller_`). A side run reads the stored one and keeps
     what it learns under `side_` only.
+
+- **Writing the caches (12a-4).** Per brand, once its reports are in and its listings and catalog are read:
+  - A SKU goes to part `lmHash_(SKU) % P`, an ASIN to `lmHash_(ASIN) % P` (Sellora's Listing screens use the same sum:
+    "h31" in `lmMeta`). P is the last pass's number of parts, or one part for every 250 SKUs (ASINs) if that is more.
+  - A part that would pass 1,000,000 characters (Apps Script's 25 cells of 40,000; `sellora.cache_doc` has no such
+    limit, the rule is kept so the tabs are the same) lays the brand out again in twice the parts, under new tab names,
+    and says so in `LM_STATE`'s notes ("Ridhi: listings laid out in 6 parts"). P only grows (up to 512).
+  - `lmMeta` names the new parts only once all of them are written (it is read again just before, so the other brand's
+    parts are kept). The scratch of the brand goes then.
+  - **Kept, not deleted (the one difference).** Apps Script deletes the tabs of an older layout once `lmMeta` names the
+    new ones, and the parts already written of a layout that turned out too small. `sellora.cache_doc` has no delete,
+    so here such a tab stays as it was and the log says so ("an older layout's tab is kept"). No `lmMeta` names it, so
+    no screen reads it; a later pass with the same layout writes over it. A delete in core is proposed to Vansh.
+  - A listing's record is this pass's read, else the last good one marked `stale: 1`, else `noRead: 1` (Amazon has never
+    returned it). The report's facts (status, quantity, price, channel) are always this pass's. A Suppressed listings or
+    FBA stock report that was given up leaves the last pass's facts, marked `fypStale` / `fbaStale`.
+  - "Suppressed" (`sup`): a status that is BUYABLE without DISCOVERABLE; else an issue whose enforcement action is
+    SEARCH_SUPPRESSED or LISTING_SUPPRESSED; else the Suppressed listings report. An ERROR alone never is. The counts'
+    `supReport` is everything Amazon's report lists, also a listing suppressed for one of the other reasons first;
+    `supEnforced` is there only when at least one listing is suppressed by enforcement.
+  - Only the ASINs of the report's SKUs and their parents are written: a SKU gone from the report takes its catalog
+    entry with it. An ASIN the catalog did not return this pass keeps its last entry, marked `stale: 1`.
+  - A write goes on only while more than 30 seconds of the tick are left; the next tick goes on from the part it reached.
+    A write that fails ends the tick for both brands (the error in `LM_STATE`); the next tick writes that part again.
+- **The end of a pass (`lmFinishFull_`).** `lmMeta` gets `kind: 'full'`, `lastFull` (the brands done and the brands given
+  up), the pass's last 8 errors and last 6 notes, and what runs next. A brand given up (its All Listings report failed 3
+  times) keeps its last parts and counts, and an alert goes out (`jobAlert_`: mailed only with `MAIL_OUT = 1`, else only
+  logged; a side run alerts too, as `matchTick` does). If `lmMeta` cannot be written then, the error goes to `LM_STATE`
+  and the pass is over all the same. The light passes start from the moment the full pass started.
 
 ## Not ported
 

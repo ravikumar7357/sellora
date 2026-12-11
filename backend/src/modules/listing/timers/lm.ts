@@ -29,11 +29,12 @@ import { nowStamp_, stateGet, todayLocal, type TimerDeps } from '../../ads/timer
 import { msgOf } from '../../ads/plumbing.ts';
 import type { J } from '../plumbing.ts';
 import { lmCatalogStep_, lmItems_ } from './lm-read.ts';
+import { lmFinishFull_, lmWrite_ } from './lm-write.ts';
 import { lmReports_, lmReportsIn_, lmSkuList_ } from './lm-reports.ts';
 import {
   LM_BRANDS, LM_BUDGET_MS, LM_EARLY_MIN, LM_FULL_HOURS, LM_JOB, LM_KEY, LM_LABEL, LM_LIGHT_EVERY_MIN, LM_LIGHT_FROM, LM_LIGHT_TO,
   LM_TICK_FULL_MIN, LM_TICK_GAP_MIN, LM_TICK_MIN, LM_TIMER_KEY, LM_USAGE_KEY, lmAddDays_, lmAplusScr_, lmCtx, lmDropScr_, lmDropScratch_,
-  lmErr_, lmHH_, lmIso_, lmIsNote_, lmNote_, lmNow_, lmSave_, lmState_, type LmCtx,
+  lmErr_, lmHH_, lmIso_, lmIsNote_, lmNextRun_, lmNote_, lmNow_, lmSave_, lmState_, type LmCtx,
 } from './lm-core.ts';
 
 const MIN = 60_000;
@@ -65,7 +66,7 @@ export const LM_PART_STEP: Readonly<Record<keyof LmParts, string>> = {
   lmFinishFull_: '12a-4', lmLight_: '12a-5', lmAplusDue_: '12a-5', lmAplusPlan_: '12a-5', lmAplusStep_: '12a-5',
 };
 export const LM_PARTS: LmParts = {
-  lmReports_, lmReportsIn_, lmSkuList_, lmItems_, lmCatalogStep_, lmWrite_: null, lmFinishFull_: null,
+  lmReports_, lmReportsIn_, lmSkuList_, lmItems_, lmCatalogStep_, lmWrite_, lmFinishFull_,
   lmLight_: null, lmAplusDue_: null, lmAplusPlan_: null, lmAplusStep_: null,
 };
 
@@ -247,20 +248,6 @@ export function lmDailyLimit_(mail: string): { min: number; kind: string } {
   if (/@(gmail|googlemail)\.com$/i.test(mail)) return { min: 90, kind: 'a Gmail account' };
   if (mail) return { min: 360, kind: 'a Google Workspace account' };
   return { min: 90, kind: 'account not known — the stricter Gmail limit assumed' };
-}
-
-/** lmNextRun_: what runs next, for the screen. */
-export function lmNextRun_(st: J, nowMs: number, tz: string): string {
-  const now = new Date(nowMs);
-  const hour = Number(formatDate(now, tz, 'H')), today = formatDate(now, tz, 'yyyy-MM-dd');
-  if (st.run) return 'now (a ' + st.run.kind + ' pass is running)';
-  if (st.reset) return 'a full pass on the next tick';
-  const full = LM_FULL_HOURS.filter(h => !(st.slots || {})[today + '|' + h] && h > hour)[0];
-  const light = hour >= LM_LIGHT_FROM && hour < LM_LIGHT_TO
-    ? lmIso_(tz, (st.lightAt || nowMs) + LM_LIGHT_EVERY_MIN * 60000)
-    : today + ' ' + (hour < LM_LIGHT_FROM ? '' : 'tomorrow ') + LM_LIGHT_FROM + ':00';
-  const early = (h: number) => { const m = h * 60 - LM_EARLY_MIN; return lmHH_(Math.floor(m / 60)) + ':' + lmHH_(m % 60); };
-  return (full != null ? 'full pass at ' + full + ':00 (its reports asked at ' + early(full) + ') · ' : '') + 'light pass from ' + light;
 }
 
 /* ============================== the timer ============================== */

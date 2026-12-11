@@ -8,11 +8,11 @@ import { liveCheck } from '../src/core/jobs/live.ts';
 import { adsByHand } from '../src/modules/ads/timers/by-hand.ts';
 import { adsJobs, adsTimerMissing, ADS_TIMERS } from '../src/modules/ads/timers/jobs.ts';
 import {
-  LM_PART_STEP, LM_PARTS, LM_TIMER, LM_WRITES, lmDailyLimit_, lmFullStep_, lmNeeds, lmNextRun_, lmPlanFull_, lmTick_, lmUsageAdd_, lmWaiting,
+  LM_PART_STEP, LM_PARTS, LM_TIMER, LM_WRITES, lmDailyLimit_, lmFullStep_, lmNeeds, lmPlanFull_, lmTick_, lmUsageAdd_, lmWaiting,
   type LmParts,
 } from '../src/modules/listing/timers/lm.ts';
 import * as CORE from '../src/modules/listing/timers/lm-core.ts';
-import { LM_BUDGET_MS, lmCtx, lmErr_, lmNote_, lmSave_ } from '../src/modules/listing/timers/lm-core.ts';
+import { LM_BUDGET_MS, lmCtx, lmErr_, lmNextRun_, lmNote_, lmSave_ } from '../src/modules/listing/timers/lm-core.ts';
 import { same } from './ads-standin.ts';
 import { Clock, MIN, runsOf, type J } from './ads-13-standin.ts';
 import { IST, gsLm, lmStubs, timers12, withLmParts, type LmEffects } from './listing-12-standin.ts';
@@ -204,6 +204,7 @@ test('the small pieces, against the .gs: the constants, lmPlanFull_, lmSave_ (8,
 
 test('the rate: scheduled every 5 minutes, a run goes only on LM_TIMER_MIN\'s minutes (10, or 5 while a full pass runs); lmTimer_ sets it; by hand always', async () => {
   const t = timers12({ clock: new Clock(IST('13:05')) });
+  t.amazon.lm.plan.SP = { L: { status: ['IN_PROGRESS', 'IN_PROGRESS', 'DONE'] } };   // Ridhi's All Listings report is in at its 3rd check: the pass spans 3 ticks
   const job = adsJobs(t.services, t.log, t.clock.now).find(j => 'name' in j && j.name === 'lm');
   assert.ok(job && 'run' in job);
   same([job.schedule, job.leaseMs, job.writes, job.waiting], [{ everyMinutes: 5 }, 7 * MIN, LM_WRITES, [WAIT]]);
@@ -213,15 +214,16 @@ test('the rate: scheduled every 5 minutes, a run goes only on LM_TIMER_MIN\'s mi
   same(await props.getProperty('LM_STATE'), null);
   t.clock.set('2026-12-08T07:40:00Z');                                       // 13:10: a tick — the 13:00 pass starts
   r = await job.run();
-  same(r, { details: { wrote: [], note: 'not built yet: lmWrite_ (12a-4)' } });   // reading at once (13:10 is past 13:00): read through to the write
+  same(r, { details: { wrote: ['lmListings_CPC_1_0', 'lmCatalog_CPC_1_0', 'lmMeta'] } });   // reading at once (13:10 is past 13:00): CPC read and written; Ridhi waits for its report
   same([JSON.parse((await props.getProperty('LM_STATE'))!).run.startedAt, await props.getProperty('LM_TIMER_MIN')], ['2026-12-08 13:10', '5']);
   t.clock.set('2026-12-08T07:45:00Z');                                       // 13:15: every 5 minutes now
   r = await job.run();
-  assert.equal(r.details?.note, 'not built yet: lmWrite_ (12a-4)');
+  same(r, { details: { wrote: [] } });                                       // Ridhi's report: not in yet
   same(JSON.parse((await props.getProperty('LM_USAGE'))!).runs, 2);       // the run that did nothing is not a tick
-  // the pass finished (a stand-in for the steps): back to every 10 minutes
+  // 13:20: Ridhi's report is in, Ridhi read and written: the pass finished — back to every 10 minutes
   t.clock.set('2026-12-08T07:50:00Z');
-  await withLmParts(lmStubs([], THROUGH, gsLm({ now: t.clock.now }).lmReportsIn_).ours, () => job.run());
+  r = await job.run();
+  same(r, { details: { wrote: ['lmListings_SP_1_0', 'lmCatalog_SP_1_0', 'lmMeta'] } });
   same([JSON.parse((await props.getProperty('LM_STATE'))!).run, await props.getProperty('LM_TIMER_MIN')], [null, '10']);
   t.clock.set('2026-12-08T07:55:00Z');                                       // 13:25
   same((await job.run()).details?.note, 'not this minute: lmTick runs every 10 minutes now (LM_TIMER_MIN; every 5 while a full pass runs)');
@@ -271,12 +273,15 @@ test('by hand: a side run waits for 12a-5\'s gate (refused unless --force); --re
   r = await run(['lm', '--reset', '--force']);
   same([r.code, r.out.slice(1)], [0, ['  --force: NOT checked that Apps Script\'s pass is done, nor that no other side run is going',
     'Reset — the next tick starts a fresh pass.',
-    'tick 1: ok · full pass started 2026-12-08 13:10 · Ridhi write: listings 3/3, catalog 3/3 · CPC write: listings 2/2, catalog 2/2 · next now (a full pass is running)'
+    'tick 1: ok · no pass running · next full pass at 18:00 (its reports asked at 17:30) · light pass from 2026-12-08 13:25'
       + ' · script time today 0 min in 1 run(s) (Apps Script allows 360 a day: a Google Workspace account)'
-      + ' · not built yet: lmWrite_ (12a-4)']]);
+      + ' · wrote side_lmListings_SP_1_0, side_lmCatalog_SP_1_0, side_lmMeta, side_lmListings_CPC_1_0, side_lmCatalog_CPC_1_0']]);
+  // the whole pass in one tick (12a-4): its own side state and side_ caches; Apps Script's names untouched
   const side = JSON.parse((await t.services.props!.getProperty('side_LM_STATE'))!);
-  same([side.run.readFrom, Object.keys(side.run.B), side.reset], ['', ['SP', 'CPC'], false]);
-  same([await t.services.props!.getProperty('LM_STATE'), await t.services.props!.getProperty('side_LM_TIMER_MIN')], [null, '5']);
+  // lightAt: when it finished (after each brand's Listings and Catalog waits, 250 + 600 ms); lightFrom: when it started
+  same([side.run, side.reset, side.lightAt, side.lightFrom], [null, false, IST('13:10') + 2 * (250 + 600), { SP: IST('13:10'), CPC: IST('13:10') }]);
+  same([await t.services.props!.getProperty('LM_STATE'), await t.services.props!.getProperty('side_LM_TIMER_MIN')], [null, null]);
+  same([await t.services.cacheDocs!.read('lm', 'lmMeta'), (await t.services.cacheDocs!.read('main', 'side_lmMeta') as J).lastFull.brands], [null, ['SP', 'CPC']]);
   same(runsOf(t.jobLog).map(x => [x.job, x.status]), [['side_lm', 'ok']]);
   r = await run(['lm', '--aplus-now', '--force']);
   assert.equal(r.out[2], 'A+ is read on the next tick that no full pass is using.');
@@ -286,6 +291,6 @@ test('by hand: a side run waits for 12a-5\'s gate (refused unless --force); --re
   assert.equal(r.code, 0);
   assert.match(r.out[0]!, /^Saved LM_STATE \(\d+ characters\): no pass running · next full pass at 18:00 \(its reports asked at 17:30\) · light pass from 2026-12-08 13:15 · script time today 0 min in 0 run\(s\) /);
   same(JSON.parse((await t.services.props!.getProperty('LM_STATE'))!), { slots: { [DAY + '|13']: 1 }, lightAt: IST('13:00') });
-  // the side run asked Amazon for its reports (12a-2) and read its listings and catalog (12a-3): reads only
+  // the side run asked Amazon for its reports (12a-2), read its listings and catalog (12a-3) and wrote its caches (12a-4): Amazon reads only
   assert.ok(t.amazon.calls.filter(c => c.api !== 'apps').every(c => c.method === 'GET' || c.path === '/reports/2021-06-30/reports'), 'reads only');
 });

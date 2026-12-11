@@ -41,6 +41,8 @@ export const LM_PAGE = 20;                      // searchListingsItems: SKUs per
 export const LM_CAT_BATCH = 20;                 // searchCatalogItems: ASINs per call (Amazon's maximum)
 export const LM_LIST_GAP_MS = 250;              // Listings Items allows 5 requests a second
 export const LM_CAT_GAP_MS = 600;               // Catalog Items allows 2 requests a second
+export const LM_PART_SKUS = 250;                // records per part when a brand is laid out for the first time
+export const LM_PART_MAX = 1000000;             // characters per part tab (25 cells of 40,000); past this the brand is laid out in twice the parts
 export const LM_SCR_MAX = 1200000;              // characters per scratch piece: then it is written, a new one started, the reading goes on
 export const LM_TEXT_MAX = 2000;                // Amazon's own limit for a description; bullets are cut at 500
 export const LM_RANKS_MAX = 8;                  // category ranks kept per ASIN (Amazon gives one to three)
@@ -131,4 +133,19 @@ export async function lmDropScr_(x: LmCtx, name: string): Promise<void> {
 /** lmDropScratch_: every lmScr_<b>_* tab of the brand. */
 export async function lmDropScratch_(x: LmCtx, b: Brand): Promise<void> {
   for (const k of LM_SCR_KINDS) await lmDropScr_(x, lmScr_(b, k));
+}
+
+/* ----- the screen ----- */
+/** lmNextRun_: what runs next, for the screen. */
+export function lmNextRun_(st: J, nowMs: number, tz: string): string {
+  const now = new Date(nowMs);
+  const hour = Number(formatDate(now, tz, 'H')), today = formatDate(now, tz, 'yyyy-MM-dd');
+  if (st.run) return 'now (a ' + st.run.kind + ' pass is running)';
+  if (st.reset) return 'a full pass on the next tick';
+  const full = LM_FULL_HOURS.filter(h => !(st.slots || {})[today + '|' + h] && h > hour)[0];
+  const light = hour >= LM_LIGHT_FROM && hour < LM_LIGHT_TO
+    ? lmIso_(tz, (st.lightAt || nowMs) + LM_LIGHT_EVERY_MIN * 60000)
+    : today + ' ' + (hour < LM_LIGHT_FROM ? '' : 'tomorrow ') + LM_LIGHT_FROM + ':00';
+  const early = (h: number) => { const m = h * 60 - LM_EARLY_MIN; return lmHH_(Math.floor(m / 60)) + ':' + lmHH_(m % 60); };
+  return (full != null ? 'full pass at ' + full + ':00 (its reports asked at ' + early(full) + ') · ' : '') + 'light pass from ' + light;
 }

@@ -317,18 +317,19 @@ test('the seller id: Sellora\'s setting first, else the stored one; a side run r
   same(await limgSeller_(lmListingDeps(timers12().deps(false)), 'CPC', ''), 'SELLERCPC');       // the setting
 });
 
-test('the timer: at 13:10 a full pass reads straight through (reports, SKU lists, listings, catalog) to the write, which comes in 12a-4', async () => {
+test('the timer: at 13:10 a full pass goes straight through in one tick (reports, SKU lists, listings, catalog, then the write of 12a-4)', async () => {
   const t = timers12({ clock: new Clock(IST('13:10')) });
   shop(5)(t.amazon.reads);
   t.amazon.lm.plan = report(5);
   const job = adsJobs(t.services, t.log, t.clock.now).find(j => 'name' in j && j.name === 'lm');
   assert.ok(job && 'run' in job);
   const r = await job.run();
-  same(r, { details: { wrote: [], note: 'not built yet: lmWrite_ (12a-4)' } });
-  const st = JSON.parse((await t.services.props!.getProperty('LM_STATE'))!);
-  for (const b of BRANDS) same([st.run.B[b].ph, st.run.B[b].i, st.run.B[b].ci, st.run.B[b].nL, st.run.B[b].nC], ['write', 5, 5, 1, 1]);
+  same(r, { details: { wrote: ['lmListings_SP_1_0', 'lmCatalog_SP_1_0', 'lmMeta', 'lmListings_CPC_1_0', 'lmCatalog_CPC_1_0'] } });
+  same(JSON.parse((await t.services.props!.getProperty('LM_STATE'))!).run, null);
+  const meta = (await t.services.cacheDocs!.read('lm', 'lmMeta')) as J;
+  for (const b of BRANDS) same([meta.counts[b].skus, meta.counts[b].asins, meta.counts[b].noRead], [5, 5, 0]);
   same(t.amazon.reads.calls, ['SP L ' + range(5).map(i => S('SP', i)).join(' | '), 'SP C ' + range(5).map(i => A('SP', i)).join(' | '),
     'CPC L ' + range(5).map(i => S('CPC', i)).join(' | '), 'CPC C ' + range(5).map(i => A('CPC', i)).join(' | ')]);
-  same(Object.values(LM_PARTS).filter(Boolean).length, 5);
+  same(Object.values(LM_PARTS).filter(Boolean).length, 7);
   assert.ok(t.amazon.calls.every(c => c.method === 'GET' || c.path === '/reports/2021-06-30/reports'), 'reads only');
 });

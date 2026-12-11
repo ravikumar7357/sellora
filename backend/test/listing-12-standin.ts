@@ -9,7 +9,9 @@
  *   LmReads       (12a-3) Amazon's Listings Items and Catalog Items per brand, the same way; lmListing / lmCatalog make
  *                 an answer's item as Amazon gives it
  *   LmBoth        (12a-2, 12a-3) the .gs and Sellora's port side by side: the same LM_STATE, time and Amazon; LM_STATE,
- *                 the scratch, the calls and the waits compared */
+ *                 the scratch, the calls and the waits compared; (12a-4) the write too: the caches (lmMeta, every part
+ *                 tab) and the alerts compared, a cache write made slow or failing on both sides
+ *   lmSupText, lmStockText   (12a-4) the Suppressed listings and FBA stock reports for given rows */
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,10 +20,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatDate } from '../src/core/gas/utilities.ts';
 import { SP_HOSTS, type Brand } from '../src/core/amazon/types.ts';
-import { LM_PARTS, type LmParts } from '../src/modules/listing/timers/lm.ts';
+import { cacheRead_ } from '../src/modules/ads/timers/deps.ts';
+import { LM_PARTS, lmFullStep_, type LmParts } from '../src/modules/listing/timers/lm.ts';
 import { lmCatalogStep_, lmItems_ } from '../src/modules/listing/timers/lm-read.ts';
 import { lmReports_, lmSkuList_ } from '../src/modules/listing/timers/lm-reports.ts';
-import { LM_BUDGET_MS, lmCtx, lmScr_, lmScrAll_, lmScrGet_, type LmCtx } from '../src/modules/listing/timers/lm-core.ts';
+import { lmFinishFull_, lmWrite_ } from '../src/modules/listing/timers/lm-write.ts';
+import { LM_BUDGET_MS, LM_BRANDS, lmCtx, lmDropScratch_, lmScr_, lmScrAll_, lmScrGet_, type LmCtx } from '../src/modules/listing/timers/lm-core.ts';
 import { same } from './ads-standin.ts';
 import { Amazon13, Clock, asin, sku, timers13, type J } from './ads-13-standin.ts';
 
@@ -245,8 +249,11 @@ export class Amazon12 extends Amazon13 {
  *  setBrand_'s ACTIVE_PREFIX; lmGet_ / lmPut_ on `tabs` (the cache book and its scratch tabs).
  *  12a-3 (`o.reads`): ListingImages.gs's own limgSp_, limgErr_ and LIMG_ATTR and Research.gs's attrVal_ loaded too, on the
  *  same Listings / Catalog answers (getToken_, spHost_ and limgSeller_ stand in); no answer → "Address unavailable: <url>",
- *  as Apps Script; Utilities.sleep is `o.sleep` (the test's clock). */
-export function gsLmAmazon(ctx: J, lm: LmReports, tabs: Map<string, string>, o: { reads?: LmReads; sleep?: (ms: number) => void } = {}): void {
+ *  as Apps Script; Utilities.sleep is `o.sleep` (the test's clock).
+ *  12a-4: jobAlert_ (Notifications.gs, not in the sandbox: without it the .gs sends none) records into `o.alerts`; lmDropTab_
+ *  records each tab it deletes into `o.dropped`. */
+export function gsLmAmazon(ctx: J, lm: LmReports, tabs: Map<string, string>,
+  o: { reads?: LmReads; sleep?: (ms: number) => void; alerts?: string[]; dropped?: string[] } = {}): void {
   vm.runInContext(INV_GS, ctx);
   vm.runInContext(NUM_GS, ctx);
   for (const [file, name] of [['ListingImages.gs', 'LIMG_ATTR'], ['ListingImages.gs', 'limgSp_'], ['ListingImages.gs', 'limgErr_'], ['Research.gs', 'attrVal_']]) {
@@ -278,7 +285,8 @@ export function gsLmAmazon(ctx: J, lm: LmReports, tabs: Map<string, string>, o: 
   ctx.Utilities.ungzip = (b: J) => blob(gunzipSync(b.bytes));
   ctx.lmGet_ = (n: string) => (tabs.has(n) ? JSON.parse(tabs.get(n)!) : null);
   ctx.lmPut_ = (n: string, o: J) => { tabs.set(n, JSON.stringify(o)); };
-  ctx.lmDropTab_ = (n: string) => { tabs.delete(n); };
+  ctx.lmDropTab_ = (n: string) => { o.dropped?.push(n); tabs.delete(n); };
+  if (o.alerts) ctx.jobAlert_ = (job: string, msg: string) => { o.alerts!.push(job + ': ' + msg); };
   ctx.lmDropScratch_ = (b: string) => { for (const n of [...tabs.keys()]) if (n.indexOf('lmScr_' + b + '_') === 0) tabs.delete(n); };
 }
 
@@ -386,13 +394,27 @@ export function lmListText(rows: [string, string][]): string {
     ...rows.map(([s, a], i) => [s, a, 'Active', String(i + 1), '19.99', 'DEFAULT'].join('\t'))].join('\n') + '\n';
 }
 
+/** The Suppressed listings report (F) for these [SKU, reason, issue] rows, each changed on 7 Dec. */
+export function lmSupText(rows: [string, string, string][]): string {
+  return ['sku\treason\tissue description\tstatus change date', ...rows.map(r => [...r, '2026-12-07'].join('\t'))].join('\n') + '\n';
+}
+
+/** The FBA stock report (S) for these [SKU, ASIN, units available] rows. */
+export function lmStockText(rows: [string, string, number][]): string {
+  return ['sku\tfnsku\tasin\tproduct-name\tafn-fulfillable-quantity\tinv-age-0-to-90-days\tinv-age-91-to-180-days\testimated-storage-cost-next-month',
+    ...rows.map(([s, a, q]) => [s, 'X' + a.slice(-9), a, 'Pillow ' + s, String(q), String(q), '0', '0.25'].join('\t'))].join('\n') + '\n';
+}
+
 /* ============================== the .gs and Sellora side by side ============================== */
 
 /** lmTick's steps both ways, from the same LM_STATE, the same time and the same stand-in Amazon (LmReports: the reports,
  *  LmReads: Listings Items and Catalog): the .gs itself (sandbox) and Sellora's port. Each step runs the .gs first, then
  *  Sellora from the same moment; both must end at the same time (the same waits: 250 ms a Listings page, 600 ms a
  *  Catalog batch, limgSp_'s 429 waits). `same()`: LM_STATE, the scratch (R, K, A and the numbered L / C pieces) and every
- *  call to Amazon the same. `side`: Sellora runs as a side run. `full`: every scratch write fails on both sides. */
+ *  call to Amazon the same. `side`: Sellora runs as a side run. `full`: every scratch write fails on both sides.
+ *  12a-4: `same()` also compares the caches (every tab of the .gs but its scratch, read through Sellora's naming: a side
+ *  run's side_ copy) and the alerts; Sellora may keep a tab the .gs deleted (sellora.cache_doc has no delete), no other.
+ *  `full` fails the cache writes too; `failTab(name, side)` fails one cache write, `slow` makes each take that long. */
 export class LmBoth {
   readonly clock: Clock;
   readonly g: J;
@@ -404,13 +426,22 @@ export class LmBoth {
   readonly x: LmCtx;
   readonly gst: J;
   readonly ost: J;
+  readonly gsAlerts: string[] = [];
+  readonly ourAlerts: string[] = [];
+  readonly dropped: string[] = [];
   full = false;
+  slow = 0;
+  failTab: (name: string, side: 'gs' | 'ours') => boolean = () => false;
   constructor(at: number, plan: LmReports['plan'] = { SP: {}, CPC: {} }, o: { side?: boolean; reads?: (r: LmReads) => void } = {}) {
     this.clock = new Clock(at);
     this.g = gsLm({ now: this.clock.now });
-    gsLmAmazon(this.g, this.gl, this.tabs, { reads: this.gr, sleep: ms => { this.clock.t += ms; } });
+    gsLmAmazon(this.g, this.gl, this.tabs, { reads: this.gr, sleep: ms => { this.clock.t += ms; }, alerts: this.gsAlerts, dropped: this.dropped });
     const put = this.g.lmPut_;
-    this.g.lmPut_ = (n: string, v: J) => { if (this.full) throw new Error('stand-in: the sheet is full'); return put(n, v); };
+    this.g.lmPut_ = (n: string, v: J) => {
+      if (this.full) throw new Error('stand-in: the sheet is full');
+      if (!/^lm(Scr|ApScr)_/.test(n)) { if (this.failTab(n, 'gs')) throw new Error('stand-in: could not write ' + n); this.clock.t += this.slow; }
+      return put(n, v);
+    };
     this.gl.plan = plan;
     this.amazon.lm.plan = this.gl.plan;
     o.reads?.(this.gr);
@@ -418,7 +449,17 @@ export class LmBoth {
     this.t = timers12({ clock: this.clock, amazon: this.amazon });
     const scratch = this.t.services.scratch!, append = scratch.append.bind(scratch);
     scratch.append = async (job, name, obj) => { if (this.full) throw new Error('stand-in: the sheet is full'); return append(job, name, obj); };
+    const docs = this.t.services.cacheDocs!, write = docs.write.bind(docs);
+    docs.write = async (store, name, obj, meta) => {
+      if (this.full) throw new Error('stand-in: the sheet is full');
+      const n = name.replace(/^side_/, '');
+      if (this.failTab(n, 'ours')) throw new Error('stand-in: could not write ' + n);
+      this.clock.t += this.slow;
+      return write(store, name, obj, meta);
+    };
     this.x = lmCtx(this.t.deps(!!o.side));
+    const alert = this.x.d.alert;
+    this.x.d.alert = async (job, msg) => { this.ourAlerts.push(job + ': ' + msg); return alert(job, msg); };
     this.gst = { run: this.g.lmPlanFull_('') };
     this.ost = JSON.parse(JSON.stringify(this.gst));
   }
@@ -445,6 +486,24 @@ export class LmBoth {
     return this.step(l => { this.g.setBrand_(b); this.g.lmCatalogStep_(this.gst, b, this.gst.run.B[b], l); },
       l => lmCatalogStep_(this.x, this.ost, b, this.ost.run.B[b], l), budget);
   }
+  /** lmWrite_ of brand b (12a-4). */
+  write(b: Brand, budget?: number) {
+    return this.step(l => { this.g.setBrand_(b); this.g.lmWrite_(this.gst, b, this.gst.run.B[b], l); },
+      l => lmWrite_(this.x, this.ost, b, this.ost.run.B[b], l), budget);
+  }
+  /** lmFinishFull_ (12a-4). */
+  finish() { return this.step(() => this.g.lmFinishFull_(this.gst), () => lmFinishFull_(this.x, this.ost)); }
+  /** One tick of the full pass (lmFullStep_): each brand as far as the time allows, then lmFinishFull_ once none is busy. */
+  tick(budget?: number) { return this.step(l => this.g.lmFullStep_(this.gst, l), l => lmFullStep_(this.x, this.ost, l), budget); }
+  /** A new full pass on both sides, as lmTick_ starts one (the scratch dropped, lmPlanFull_); `plan`: its reports. */
+  async again(plan?: LmReports['plan']): Promise<void> {
+    if (plan) { this.gl.plan = plan; this.amazon.lm.plan = plan; }
+    for (const b of LM_BRANDS) { this.g.lmDropScratch_(b); await lmDropScratch_(this.x, b); }
+    this.gst.run = this.g.lmPlanFull_('');
+    this.ost.run = JSON.parse(JSON.stringify(this.gst.run));
+  }
+  /** Amazon's Listings and Catalog, changed the same way for both sides. */
+  reads(f: (r: LmReads) => void): void { f(this.gr); f(this.amazon.reads); }
   gsTab(n: string): J { return this.tabs.has(n) ? JSON.parse(this.tabs.get(n)!) : null; }
   /** Sellora's scratch, as the .gs's tabs: { name: value } for R, K, A and each numbered L / C piece of both brands. */
   async ourScratch(): Promise<Record<string, J>> {
@@ -460,7 +519,7 @@ export class LmBoth {
     for (const [n, v] of this.tabs) if (n.startsWith('lmScr_')) out[n] = JSON.parse(v);
     return out;
   }
-  /** Both sides the same: LM_STATE (as given and as saved), the scratch, Amazon's calls. */
+  /** Both sides the same: LM_STATE (as given and as saved), the scratch, Amazon's calls; the caches and the alerts. */
   async same(): Promise<void> {
     same(this.ost, this.gst);
     const saved = (await this.t.services.props!.getProperty(this.x.d.nm.state('LM_STATE'))) ?? null;
@@ -469,6 +528,11 @@ export class LmBoth {
     same(sort(await this.ourScratch()), sort(this.gsScratch()));
     same(this.amazon.lm.calls, this.gl.calls);
     same(this.amazon.reads.calls, this.gr.calls);
+    const names = [...this.tabs.keys()].filter(n => !/^lm(Scr|ApScr)_/.test(n)).sort();
+    for (const n of names) same([n, await cacheRead_(this.x.d, n)], [n, this.gsTab(n)]);
+    const ours = new Set((await this.t.services.cacheDocs!.list()).map(r => r.name.replace(/^side_/, '')).filter(n => /^lm/.test(n)));
+    assert.deepEqual([...ours].filter(n => !names.includes(n) && !this.dropped.includes(n)), [], 'Sellora keeps only the tabs the .gs deleted');
+    same(this.ourAlerts, this.gsAlerts);
   }
   xb(b: Brand): J { return this.ost.run.B[b]; }
 }
