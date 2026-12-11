@@ -103,7 +103,6 @@ import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { diffJson, describe } from '../backend/src/core/lib/diff.ts';
-import { lmNamesFrom } from '../backend/src/core/jobs/cache-mirror.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GOLDEN = join(HERE, '..', 'backend', 'test', 'golden');
@@ -303,8 +302,23 @@ export const SIDE_BATCHES: Record<string, string[]> = {
   'batch-12b': ['lmAplus_Mods_SP', 'lmAplus_Mods_CPC'],     // apmTick (Vansh, 12b): the A+ documents' modules, after Apps Script's read of the day
   'batch-12c': ['kwScout'],                                 // kwsTick (Vansh, 12c): the keyword scout, after a run of Apps Script's (ranks move: see below)
 };
-/** batch 12a: lmMeta, then the names Apps Script's lmMeta gives as the mirror reads them (core/jobs/cache-mirror.ts
- *  lmNamesFrom: the part tabs — listings, then catalog — and lmAplus_<b>), without apmTick's lmAplus_Mods_<b> (batch 12b). */
+/** The Listing cache's names, from lmMeta: a COPY of core/jobs/cache-mirror.ts lmNamesFrom, line for line. The backend
+ *  image carries only this file and core/lib/diff.ts (backend/Dockerfile), so parity.ts imports nothing else from
+ *  backend/src (backend/test/parity-imports.test.ts checks both: the same names as core's, and the imports). */
+export const PARITY_LM_BRANDS = ['SP', 'CPC'] as const;
+interface LmMeta {
+  parts?: { listings?: Record<string, string[]>; catalog?: Record<string, string[]> };
+  aplus?: Record<string, { tab?: string }>;
+}
+export function lmNamesFrom(meta: unknown): string[] {
+  const m = (meta ?? {}) as LmMeta, out: string[] = [];
+  for (const kind of ['listings', 'catalog'] as const) for (const tabs of Object.values(m.parts?.[kind] ?? {})) if (Array.isArray(tabs)) out.push(...tabs.map(String));
+  for (const a of Object.values(m.aplus ?? {})) if (a?.tab) out.push(String(a.tab));
+  for (const b of PARITY_LM_BRANDS) out.push('lmAplus_' + b, 'lmAplus_Mods_' + b);
+  return [...new Set(out)].filter(n => /^lm(Listings_|Catalog_|Aplus_)/.test(n));
+}
+/** batch 12a: lmMeta, then the names Apps Script's lmMeta gives as the mirror reads them (lmNamesFrom above: the part
+ *  tabs — listings, then catalog — and lmAplus_<b>), without apmTick's lmAplus_Mods_<b> (batch 12b). */
 export function lmSideNames(meta: unknown): string[] {
   return ['lmMeta', ...lmNamesFrom(meta).filter(n => !/^lmAplus_Mods_/.test(n))];
 }
