@@ -88,6 +88,10 @@ export interface Services {
   sleep: (ms: number) => Promise<void>;
   /** The logger these services were made with (silent when none was given): for a core job's own warnings. */
   log: Quiet;
+  /** Batch 12 (Vansh, additive): run a planned job once, delayMs from now (Scheduler.kick; src/index.ts connects it once the
+   *  scheduler has started). false = nothing will happen: TIMERS is not 1 or the job is not live here. Until connected (a
+   *  by-hand command, tests): always false. */
+  kick: (job: string, delayMs: number) => boolean;
 }
 
 type Quiet = Pick<Logger, 'info' | 'warn' | 'error'>;
@@ -144,6 +148,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     live,
     sleep,
     log: o.log ?? logger,
+    kick: o.kick ?? (() => false),
   };
 }
 

@@ -293,6 +293,11 @@ tick after the mirror has brought today's `lmMeta`. To undo: take the two names 
 `side_KWS_EXTRA`; the first one starts from the mirror's `kwScout` and fills `side_KWS_EXTRA` from its product types.
 The first side run is a whole run (about 15–45 calls, a few minutes).
 
+**The routes** (12c-2): `node tools/parity.ts --examples batch-12c` compares `kwscout:status` (2 examples); it is the
+same only after `sellora adsjobs state:copy KWS_STATE` (each side answers from its own state; copy it again if Apps
+Script's state has moved on). `kwscout:run` is HELD: it would start a real scan on both sides. "Run now" here runs the
+scan 1 s later only with `TIMERS=1` and kws live (otherwise the hourly tick starts it once live).
+
 **Comparing kwScout** (`--side batch-12c`): Amazon's ranks move by the hour, so small differences are EXPECTED. Check
 by eye: the same product types on both sides, the same shape (every field there), and similar top words for each type
 (most of the first ten the same). Not a reason to stop: a few items or counts different, a word moving a few places.

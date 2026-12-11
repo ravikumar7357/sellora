@@ -11,7 +11,12 @@
  * Apps Script fires "some time in that minute / hour"; this fires at the start of it.
  * LIVE OR SIDE (batch 13, core/jobs/live.ts): a job that names the mirrored caches it `writes` is planned only when it is
  * LIVE (every one of them in MIRROR_SKIP, nothing `waiting`); otherwise it is not planned at all — its Apps Script twin
- * still runs. start() logs each such job, live or waiting with the names still missing, whatever TIMERS says. */
+ * still runs. start() logs each such job, live or waiting with the names still missing, whatever TIMERS says.
+ * KICK AND CHAIN (batch 12, Vansh; additive): kick(job, ms) runs a PLANNED job once, ms from now — Apps Script's one-off
+ * trigger (kwscout:run → kwsKick 1 s later; aiLearnStyle's next step 60 s later). A run whose result has againInMs is kicked
+ * again that much later ('chain'). Both do nothing unless TIMERS = 1 and the job is planned here (live); a kick replaces
+ * the job's waiting kick (as kwsAsk_ deleted the old kwsKick trigger); every run goes through the runner and its lease
+ * like any run (a held lease = skipped); stop() cancels every waiting kick and chain, so no timer is left behind. */
 import type { JobResult, JobRun, JobRunner, RunOptions } from './runner.ts';
 import { liveReport } from './live.ts';
 
@@ -69,6 +74,9 @@ export interface SchedulerDeps {
 export class Scheduler {
   private readonly deps: SchedulerDeps;
   private timers = new Map<string, unknown>();
+  /** The planned jobs by name (kick looks them up) and each one's waiting kick or chained run (one at most). */
+  private jobs = new Map<string, JobDef>();
+  private kicks = new Map<string, unknown>();
   readonly planned = new Map<string, Date>();
   constructor(deps: SchedulerDeps) { this.deps = deps; }
 
@@ -86,7 +94,7 @@ export class Scheduler {
       this.deps.logger?.info({ jobs: ready.map(j => j.name) }, 'TIMERS is not 1: no job runs on its own (run them by hand)');
       return 0;
     }
-    for (const j of ready) this.plan(j);
+    for (const j of ready) { this.jobs.set(j.name, j); this.plan(j); }
     return ready.length;
   }
 
@@ -96,15 +104,47 @@ export class Scheduler {
     this.planned.set(j.name, at);
     const set = this.deps.setTimer ?? ((fn: () => void, ms: number) => { const t = setTimeout(fn, ms); return t; });
     this.timers.set(j.name, set(() => {
-      void this.deps.runner.runJob(j.name, j.run, j).then((_r: JobRun) => this.timers.has(j.name) && this.plan(j));
+      void this.deps.runner.runJob(j.name, j.run, j).then((r: JobRun) => { if (this.timers.has(j.name)) { this.plan(j); this.chain(j, r); } });
     }, Math.max(0, at.getTime() - now.getTime())));
     this.deps.logger?.info({ job: j.name, next: at.toISOString() }, 'job planned');
   }
 
+  /** Run a planned job once, delayMs from now (its waiting kick, if any, is replaced). false = nothing will happen: TIMERS is
+   *  not 1, or the job is not planned here (not live, left out, or the scheduler stopped). */
+  kick(job: string, delayMs: number, via: 'kick' | 'chain' = 'kick'): boolean {
+    const j = this.jobs.get(job);
+    if (!j || !this.deps.timersOn) {
+      this.deps.logger?.info({ job, via }, 'kick ignored: TIMERS is not 1 or the job is not planned here (its own timer starts it)');
+      return false;
+    }
+    const old = this.kicks.get(job);
+    if (old !== undefined) this.clear(old);
+    const set = this.deps.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
+    const ms = Math.max(0, Math.round(delayMs) || 0);
+    const t = set(() => {
+      if (this.kicks.get(job) === t) this.kicks.delete(job);
+      void this.deps.runner.runJob(j.name, j.run, { ...j, via }).then((r: JobRun) => this.chain(j, r));
+    }, ms);
+    this.kicks.set(job, t);
+    this.deps.logger?.info({ job, via, inMs: ms }, via === 'chain' ? 'job runs again (chained)' : 'job kicked');
+    return true;
+  }
+
+  /** A run that asked to go on (againInMs) is kicked again — only while the scheduler runs. */
+  private chain(j: JobDef, r: JobRun): void {
+    if (r.againInMs && r.againInMs > 0 && this.jobs.has(j.name)) this.kick(j.name, r.againInMs, 'chain');
+  }
+
+  private clear(t: unknown): void {
+    (this.deps.clearTimer ?? ((x: unknown) => clearTimeout(x as ReturnType<typeof setTimeout>)))(t);
+  }
+
   stop(): void {
-    const clear = this.deps.clearTimer ?? ((t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>));
-    for (const t of this.timers.values()) clear(t);
+    for (const t of this.timers.values()) this.clear(t);
+    for (const t of this.kicks.values()) this.clear(t);
     this.timers.clear();
+    this.kicks.clear();
+    this.jobs.clear();
     this.planned.clear();
   }
 }

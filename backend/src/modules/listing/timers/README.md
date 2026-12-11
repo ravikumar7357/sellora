@@ -131,9 +131,27 @@ from the product types in that `kwScout` beyond our five (Apps Script's own `KWS
 - **The tick's answer** (for `job_runs`) is new: the tab written and the run's progress. When nothing is due, it says
   when the next run is.
 - **`kwsInstall` and `kwsStatusLog` are not ported**: the scheduler is the trigger; `sellora adsjobs status` shows the
-  state's line. "Run now" (`kwscout:run`, `kwsKick`) and `kwscout:status` are 12c-2.
+  state's line.
 - **The side-run gate also refuses when Apps Script was asked to run** (`asked` in its status): its run would start within
   the hour and the two would scan at the same time.
+
+### "Run now" and the status: the routes (12c-2)
+
+`?kwscout=run[&types=type~search~PT,…]` (`kwsAsk_`) and `?kwscout=status` (`kwsStatus_`) answer word for word as
+Apps Script's: `{ ok, running, asked, last, next, progress }`. `brand=` is ignored. They always use the REAL
+`KWS_STATE` / `KWS_EXTRA` (as every route does), live or not.
+
+- **run** saves the types (when at least one entry has a `~`; at most 15) as `KWS_EXTRA`, sets `ask` when no run is
+  under way, then asks for a run 1 s later: Apps Script made a one-off `kwsKick` trigger (deleting the old one); here
+  `services.kick('kws', 1000)` asks the scheduler (`core/jobs/scheduler.ts` `kick`), which runs job `kws` once,
+  through the runner and its lease (`job_runs` details `via: kick`). **Only with `TIMERS=1` and kws live**; otherwise
+  nothing more happens and the hourly tick starts the asked run once kws is live. A second "Run now" replaces a waiting
+  kick; stopping the server cancels it.
+- **Odd behaviour kept**: `asked` stays set while a run is under way only if it was set before (a run under way is not
+  asked again); a "Run now" with types but a run under way still replaces `KWS_EXTRA` (used by the NEXT run); types
+  without a `~` are dropped silently, and an empty list leaves `KWS_EXTRA` as it was.
+- **Before switch day** the page still calls Apps Script; a call here (by hand) writes the real `KWS_STATE` here, which
+  switch day's `state:copy KWS_STATE` replaces.
 
 ### Parity
 

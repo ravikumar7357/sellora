@@ -25,7 +25,13 @@ import type { LeaseStore } from '../gas/lock.ts';
 
 export type RunStatus = 'running' | 'ok' | 'failed' | 'kept_old' | 'skipped';
 
-export interface JobResult { rows?: number; keptOld?: boolean; details?: Record<string, unknown> }
+export interface JobResult {
+  rows?: number; keptOld?: boolean; details?: Record<string, unknown>;
+  /** Batch 12 (Vansh, additive): "run me again in this many ms" — a chained step (ListingAI.gs's aiLearnStyle made a
+   *  one-off trigger 60 s on). Only the scheduler acts on it (scheduler.ts kick: TIMERS=1 and the job planned); a run by
+   *  hand ignores it. */
+  againInMs?: number;
+}
 
 export interface JobRun {
   job: string;
@@ -35,6 +41,8 @@ export interface JobRun {
   rows?: number;
   error?: string;
   details?: Record<string, unknown>;
+  /** The work's againInMs, on an ok run (JobResult). */
+  againInMs?: number;
 }
 
 /** The fewest days the trim keeps: a typo (0, 1 …) can never empty the table. The database function refuses less too. */
@@ -132,6 +140,9 @@ export interface RunnerDeps {
 export interface RunOptions {
   /** How long the lease is held at most (a crashed run frees it after this). Default 30 minutes. */
   leaseMs?: number;
+  /** Batch 12 (additive): why this run started off its schedule — 'kick' (services.kick: a person's "Run now") or 'chain'
+   *  (the job's own againInMs). Kept in the run's details as `via`. */
+  via?: 'kick' | 'chain';
 }
 
 export const DEFAULT_LEASE_MS = 30 * 60_000;
@@ -168,7 +179,9 @@ export class JobRunner {
       }
       id = await this.deps.log.start(job, startedAt);
       const res = await work();
-      const run: JobRun = { job, startedAt, finishedAt: now(), status: res.keptOld ? 'kept_old' : 'ok', rows: res.rows, details: res.details };
+      const details = opts.via ? { ...(res.details ?? {}), via: opts.via } : res.details;
+      const run: JobRun = { job, startedAt, finishedAt: now(), status: res.keptOld ? 'kept_old' : 'ok', rows: res.rows, details,
+        ...(res.againInMs && res.againInMs > 0 ? { againInMs: res.againInMs } : {}) };
       await this.deps.log.finish(id, { status: run.status, finishedAt: run.finishedAt!, rows: run.rows, details: run.details });
       await this.deps.publish?.('job:' + job);
       this.deps.logger?.info({ job, status: run.status, rows: run.rows, ms: run.finishedAt!.getTime() - startedAt.getTime() }, 'job finished');

@@ -30,6 +30,9 @@ import { baCreate_, baPeriods_, basketAll_, basketAsk_, basketGet_, sqpAllCollec
 import { sales30All_, sales30Chunk_ } from './sales30.ts';
 import { lcreatePut_, lfeedSend_, lfixPatch_, limgPatch_, limgUpload_ } from './writes.ts';
 import { ddNiches_, ddPlanRoute_, ddScoreRoute_, ddWrite_ } from './create-dd.ts';
+import { kwsAsk_, kwsStatus_ } from './timers/kws.ts';
+import { timerDeps } from '../ads/timers/deps.ts';
+import { naming } from '../../core/jobs/live.ts';
 
 const route = (key: string, replaces: string, run: (d: ListingDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'listing', replaces,
@@ -68,6 +71,9 @@ export const routes: RouteHandler[] = [
   route('listing:basketAll', 'basketAll_ (MarketBasket.gs)', (d, c) => basketAll_(d, setBrand_(c.query.brand), c.query.id)),
   route('sales30:chunk', 'sales30Chunk_ (Research.gs)', (d, c) => sales30Chunk_(d, c.query.book, c.query.start, c.query.n)),
   route('sales30', 'sales30All_ (Research.gs)', d => sales30All_(d)),
+  // batch 12c-2 (Vansh): the keyword scout's two routes (KeywordScout.gs), always the REAL names; run → services.kick
+  route('kwscout:run', 'kwsAsk_ (KeywordScout.gs)', (_d, c) => kwsAsk_(timerDeps(c.services, naming(false)), c.query.types, c.services.kick)),
+  route('kwscout:status', 'kwsStatus_ (KeywordScout.gs)', (_d, c) => kwsStatus_(timerDeps(c.services, naming(false)))),
   // batch 10 — Code.gs doPost lines 394–397 and 406 (the key and the sign-in check are the door's; lfeed:send also needs `who`)
   route('POST limg:patch', 'limgPatch_ (ListingImages.gs)', (d, c) => limgPatch_(d, c.body)),
   route('POST lfix:patch', 'lfixPatch_ (ListingFix.gs)', (d, c) => lfixPatch_(d, c.body)),

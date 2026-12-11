@@ -303,8 +303,8 @@ niche on the droplet (`/health`, then the three routes) before the page uses it.
 
 | Route | Method | Apps Script function | .gs file | Called from (Pricing-App/src/app) | Status | Notes |
 |---|---|---|---|---|---|---|
-| `kwscout:run` | GET | kwsAsk_ | KeywordScout.gs | listing/kw-win.js | AS |  |
-| `kwscout:status` | GET | kwsStatus_ | KeywordScout.gs | listing/kw-win.js | AS |  |
+| `kwscout:run` | GET | kwsAsk_ | KeywordScout.gs | listing/kw-win.js | SHADOW | 12c-2: `timers/kws.ts`; parity HELD (a real scan) |
+| `kwscout:status` | GET | kwsStatus_ | KeywordScout.gs | listing/kw-win.js | SHADOW | 12c-2: `timers/kws.ts` |
 | `limg:get` | GET | limgGet_ | ListingImages.gs | listing/image-manager.js, listing/listing-bf.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js | SHADOW |  |
 | `lfix:get` | GET | lfixGet_ | ListingFix.gs | listing/aplus-audit.js, listing/create-listing.js, listing/debug-90244.js, listing/family-check.js, listing/family-format.js, listing/fix-all.js, listing/image-manager.js, listing/kw-fix.js, listing/listing-bf.js, listing/listing-errors.js, listing/listing-history.js, listing/listing-match.js, listing/listing-rules.js, listing/listing-send-check.js, listing/listing-sync.js, listing/listing-workspace.js, listing/season-planner.js, listing/title-fix.js | SHADOW |  |
 | `lfix:schema` | GET | lfixSchema_ | ListingFix.gs | listing/create-listing.js, listing/create-new.js, listing/listing-errors.js, listing/listing-workspace.js, listing/season-planner.js | SHADOW |  |

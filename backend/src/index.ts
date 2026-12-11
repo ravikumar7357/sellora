@@ -37,6 +37,7 @@ async function main(): Promise<void> {
   const scheduler = new Scheduler({ runner: services.runner, tz: services.session.getScriptTimeZone(), timersOn: config.TIMERS === '1',
     mirrorSkip: mirrorSkipOf(config), logger: jobLogger });
   scheduler.start(jobs);
+  services.kick = (job, ms) => scheduler.kick(job, ms);   // kwscout:run → kws, ai learn_style → style (batch 12)
 
   const stop = async (signal: string) => {
     app.log.info({ signal }, 'stopping');

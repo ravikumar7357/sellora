@@ -25,6 +25,10 @@
  *   LockService.getScriptLock()                  the runner's lease job:kws (7 minutes)
  * By hand: `sellora adsjobs kws [--until-done] [--reset] [--extra-paste]`; --reset = kwsNow (a run now), --extra-paste =
  * KWS_EXTRA pasted from Apps Script's Script Properties (a JSON list, at most KWS_MAX_TYPES).
+ * THE ROUTES (12c-2): kwscout:run (kwsAsk_, "Run now") and kwscout:status (kwsStatus_), answers word for word. They use the
+ * REAL names (KWS_STATE, KWS_EXTRA) always, as every route does. kwsKick (a one-off trigger 1 s later) is services.kick:
+ * the scheduler runs job kws once, 1 s later, only with TIMERS=1 and kws live; otherwise nothing more happens here (the
+ * hourly tick starts the asked run).
  * NOT PORTED: kwsInstall (the trigger: the scheduler), kwsStatusLog (the screen's summary). */
 import type { Services } from '../../../core/services.ts';
 import type { JobResult } from '../../../core/jobs/runner.ts';
@@ -296,6 +300,29 @@ export async function kwsTick(d: TimerDeps): Promise<JobResult> {
 
 /** When the next weekly run is due (kwsStatus_'s `next`): '' before the first run. */
 export const kwsNext_ = (d: Pick<TimerDeps, 'now' | 'tz'>, st: J): string => (st.last && st.last.ms ? kwsStamp_(d, st.last.ms + KWS_EVERY_DAYS * DAY_MS) : '');
+
+/* ============================== the routes (12c-2) ============================== */
+
+/** ?kwscout=run — Sellora's "Run now": ask for a run (the product types it found in our listings with it); it starts
+ *  within seconds. KWS_EXTRA is replaced only when the list has at least one entry ("type~search[~PT]", comma separated).
+ *  kick = services.kick: Apps Script's kwsKick trigger 1 s on (a waiting one replaced); false = the hourly tick starts it. */
+export async function kwsAsk_(d: TimerDeps, typesCsv: unknown, kick: (job: string, ms: number) => boolean): Promise<J> {
+  const st = await kwsState_(d);
+  const extra = kwsParseTypes_(typesCsv);
+  if (extra.length) await d.props.setProperty(d.nm.state(KWS_EXTRA), JSON.stringify(extra.slice(0, KWS_MAX_TYPES)));
+  if (!st.run) { st.ask = d.now(); await kwsSave_(d, st); }
+  try { kick(KWS_JOB, 1000); } catch { /* the hourly tick starts it then */ }
+  return kwsStatus_(d);
+}
+
+/** ?kwscout=status — where the scout is: { ok, running, asked, last, next, progress }. */
+export async function kwsStatus_(d: TimerDeps): Promise<J> {
+  const st = await kwsState_(d);
+  const run = st.run || null;
+  return { ok: true, running: !!run, asked: st.ask || 0, last: st.last || null,
+    next: st.last && st.last.ms ? kwsStamp_(d, st.last.ms + KWS_EVERY_DAYS * DAY_MS) : '',
+    progress: run ? { done: run.i, of: run.types.length, by: run.by, started: run.started, note: run.note || '' } : null };
+}
 
 /** kwsNow: a run now (the by-hand --reset; the tick follows it). A run already under way carries on (no reset). */
 export async function kwsNow(d: TimerDeps): Promise<J> {

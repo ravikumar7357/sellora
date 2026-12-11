@@ -8,7 +8,7 @@
  *   node tools/parity.ts lh:poll --record --only-apps-script   record without asking the new backend (before it is built)
  *   node tools/parity.ts --examples lfix:get              the route's example requests (EXAMPLES below), one after another
  *   node tools/parity.ts --examples batch-7a              every example of a batch (batch-7a, batch-7b, batch-7c, batch-3, batch-4,
- *                                                          batch-5, batch-6, batch-8, batch-9; batch-10 has none: all HELD)
+ *                                                          batch-5, batch-6, batch-8, batch-9, batch-12c; batch-10 has none: all HELD)
  *
  * The route is named as backend/src/core/router/route-key.ts names it: "x:v" → ?x=v, "x" → ?x=1, "x=v" → ?x=v.
  * Extra name=value words are added to the question.
@@ -227,6 +227,10 @@ export const EXAMPLES: Record<string, string[][]> = {
     ['brand=SP', 'week=2000-01-02', 'facts={"brand":"Ridhi","week":"Nov 15-21","weekBefore":"Nov 8-14","direction":"fell","change":"$9,400","changePct":"−12.3%","topMoverShare":"41%","movers":[{"name":"Test Napkins Set of 4","change":"−$3,850","changePct":"−62%","driver":"out of stock — 0 FBA units as of 23 Nov; 3 days without a sale"},{"name":"Test Tablecloth","change":"+$1,200","changePct":"+18%","driver":"price −10%"}],"everythingElse":"−$6,750"}']],   // PAID: saiTest's made-up week (PARITY_AI=1 too)
   // batch 8 (Vishesh): Plan my moves. Sent only with PARITY_POST=1; both are refused before Claude (no paid example).
   'POST ai:plan': [['brand=XX', 'rows=[{"k":"parity-1","what":"parity test","sp":1}]'], ['brand=SP', 'day=2000-01-02', 'rows=[]']],
+  // batch 12c-2 (Vansh): the keyword scout. status: the same only after `sellora adsjobs state:copy KWS_STATE` (each side
+  // answers from its own KWS_STATE; brand= is ignored on both). run is HELD (it would start a real scan on both sides).
+  'kwscout:status': [[], ['brand=CPC']],
+  'kwscout:run': [[], ['types=chair pad~chair pads~CHAIR_PAD']],
 };
 /** Examples that cost money (the index in EXAMPLES[route]): run only when the route's switch (PAID_SWITCH) is '1'. */
 export const PAID: Record<string, number[]> = { 'ai:ask': [1], 'dd': [0], 'POST ai:sales_insight': [1] };
@@ -255,6 +259,9 @@ export const HELD: Record<string, string> = {
   'POST lfeed:send': BATCH_10_HELD,
   'POST limg:upload': 'it saves a picture in the storage of each side (a Drive file in Apps Script) — checked with test data '
     + '(backend/test/listing-10-*.test.ts) against the old .gs code',
+  // batch 12c-2 (Vansh)
+  'kwscout:run': 'it starts a real keyword scan (Amazon catalogue searches) on both sides — checked with test data and the old .gs '
+    + '(backend/test/listing-12c-kws.test.ts); compare kwscout:status and --side batch-12c instead',
 };
 
 /** The examples --examples runs for a route: not HELD, a POST only with PARITY_POST=1, and the PAID ones only when the
@@ -279,6 +286,7 @@ export const BATCHES: Record<string, string[]> = {
   'batch-8': ['POST ai:plan'],
   'batch-9': ['POST lads:put', 'POST lads:drop', 'POST ai:sales_insight'],
   'batch-10': ['POST limg:patch', 'POST lfix:patch', 'POST lcreate:put', 'POST lfeed:send', 'POST limg:upload'],
+  'batch-12c': ['kwscout:status', 'kwscout:run'],             // Vansh, 12c-2 (run: HELD); kwScout itself: --side batch-12c
 };
 
 /** batches 13 and 11 (Vishesh): the caches each timer part writes, compared with --side (Apps Script's <name> against
