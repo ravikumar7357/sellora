@@ -10,7 +10,7 @@
  * A part not built yet is null in LIVE_PARTS: skipped, named in the run's note, and the job stays WAITING. Every part is in:
  * the ad parts (11b-2, ads.ts), the snapshot's parts (11b-3, snapshot.ts: Vansh's liveYoy_ / liveRange_ / liveHist_ as they
  * are, liveShopCpcTick_, liveRecentTick_), the months report and its copy (11b-4, months.ts) and MSI (11b-4, amz.ts; its
- * inventory figures are not in Sellora yet: amzPage.<b>.inv keeps its last copy). The snapshot is written only once every
+ * inventory figures from Sellora's copy of the ERP's stock since 11b-6). The snapshot is written only once every
  * part in it is here (never a half-made snapshot).
  * A SIDE RUN starts from Apps Script's own LIVE_ADS_<b> / LIVE_ADSB_<b>, copied into its side state first (no Apps Script
  * route shows them: they are pasted from its Script properties, `sellora adsjobs state:copy LIVE_ADS_SP --side`). Without

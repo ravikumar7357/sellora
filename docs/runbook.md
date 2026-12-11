@@ -105,7 +105,7 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | live, first (once): Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*` into its side state (no Apps Script route shows them: editor → Project Settings → Script properties) | `sellora adsjobs state:copy LIVE_ADS_SP --side`, paste, Ctrl-D; the same for `LIVE_ADS_CPC`, `LIVE_ADSB_SP`, `LIVE_ADSB_CPC`. Without them a live side run is refused (unless `--force`) |
 | live: one run now (in a quiet gap) · a fresh months pass, then a run in each quiet gap until it is done | `sellora adsjobs live` · `sellora adsjobs live --reset --until-done` (`--until-done` waits for each gap, the first one too: a check a minute, at most 30 minutes) |
 | lm (batch 12a): one tick now · a fresh full pass now (`lmRunNow`), then a tick every 10 minutes until it, and (after 13:00) the day's A+ read, are done · A+ now (`lmAplusNow`) | `sellora adsjobs lm` · `sellora adsjobs lm --reset --until-done` · `sellora adsjobs lm --aplus-now` (after the gate above: run it once Apps Script's latest full pass has finished, best after 13:30 so its A+ read of the day is done too) |
-| Compare with Apps Script | `sellora parity --side batch-13a` (the nightly's `daily`, 11a: `--side batch-11a`; v2: `--side batch-13b`; match: `--side batch-13c`; ent and dec: `--side batch-13d`; the live job and `daily`: `--side batch-11`; lm: `--side batch-12a` — `lmMeta`, every part tab Apps Script's `lmMeta` names, `lmAplus_SP`, `lmAplus_CPC`, right after the side run: Apps Script's light pass changes its part tabs every 10 minutes; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days (`adsDay`: its newest day; `monthAsin`: its pass's `day`); `at`, `stAt` and `against` are ignored, and in `amzPage` the report times and the inventory (not in Sellora yet) |
+| Compare with Apps Script | `sellora parity --side batch-13a` (the nightly's `daily`, 11a: `--side batch-11a`; v2: `--side batch-13b`; match: `--side batch-13c`; ent and dec: `--side batch-13d`; the live job and `daily`: `--side batch-11`; lm: `--side batch-12a` — `lmMeta`, every part tab Apps Script's `lmMeta` names, `lmAplus_SP`, `lmAplus_CPC`, right after the side run: Apps Script's light pass changes its part tabs every 10 minutes; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days (`adsDay`: its newest day; `monthAsin`: its pass's `day`); `at`, `stAt` and `against` are ignored, and in `amzPage` the report times and the inventory (each side reads its own copy of the ERP's stock, at its own time) |
 
 The first side run copies `sessHave` (the weeks of sessions Apps Script already holds) from `?cacheState`, so it asks
 only for the weeks Apps Script would. The report names are Apps Script's own, so Amazon answers a repeat with the report
@@ -192,8 +192,8 @@ LIVE` or `job is WAITING` with the names still missing.
 Sellora-Backend's backfill read Apps Script's published live sheet, which only Apps Script's job writes. Before the day:
 `sellora.orders` is full (`sellora erp-copy` works: `ERP_SYNC_URL` + `ERP_SYNC_TOKEN`), or the months report comes out
 empty; and a side run plus `sellora parity --side batch-11` looked right. The MSI tab's inventory (`amzPage.<b>.inv`)
-keeps Apps Script's last copy, with "not in Sellora yet", until `liveAmzInv_` reads Sellora's stock copy
-(`sellora.erp_stock`, filled by the same `sellora erp-copy`; Vishesh's change in `amz.ts`, decision B).
+comes from Sellora's copy of the ERP's stock (`sellora.erp_stock`, filled every hour by the same `sellora erp-copy`; 11b-6):
+a brand never copied keeps Apps Script's last copy.
 1. The commit that moves the page to Sellora sets `LIVE_PAGE_READS_SELLORA = true` and is deployed. `sellora adsjobs
    status`: live WAITING only for its `MIRROR_SKIP` names.
 2. Right after an Apps Script run (its `?cache=recent` written a minute or two ago), whoever has Apps Script access deletes
@@ -207,12 +207,15 @@ keeps Apps Script's last copy, with "not in Sellora yet", until `liveAmzInv_` re
 5. In the droplet's environment add `adsDay,shopCPC,recent,monthAsin,monthWip,amzPage,amzWip,monthAds` to `MIRROR_SKIP`
    (`monthAds` because `lads:put` / `lads:drop` move to Sellora the same day: they write `monthAds` and `adsDay`), and
    `TIMERS=1`; restart. The log must say `job is LIVE` for `live`.
-6. `sellora adsjobs live --reset`: today's months pass from Sellora's own orders (not Apps Script's half-done one).
+6. First the ERP copy must have run on this server: run `sellora erp-copy` once (it fills `sellora.orders` and
+   `sellora.erp_stock`; it then runs every hour by itself). Then `sellora adsjobs live --reset`: today's months pass from
+   Sellora's own orders (not Apps Script's half-done one), and MSI's inventory from Sellora's stock copy.
 7. The same day, with the page change (Vansh's part, after the freeze): `live:yoy`, `live:range`, `live:hist`,
    `live:months` and `lads:put` / `lads:drop` switch to Sellora, and the page reads the snapshot and the months copy
    from Sellora (`sellora.live_snapshot`) instead of the published sheet.
 8. After 15 minutes: the `live` rows in `job_runs` are `ok`; `sellora adsjobs status` shows a snapshot made in the last
-   15 minutes; `?cache=recent` here has a fresh `at`. By the end of the day, `status` shows today's months pass done.
+   15 minutes; `?cache=recent` here has a fresh `at`. Within the hour, `?cache=amzPage` here has each brand's `inv` with the
+   ERP's `at` and an empty `invErr`. By the end of the day, `status` shows today's months pass done.
 
 **lm** (`lmTick`, batch 12a) — NOT before Vansh's `apmTick` (12b) and `aiLearnStyleTick` (12d): Apps Script's `apmTick`
 reads `lmMeta` and `lmAplus_<b>`, and its `aiLearnStyleTick` reads `lmMeta` and the part tabs, all from Apps Script's own

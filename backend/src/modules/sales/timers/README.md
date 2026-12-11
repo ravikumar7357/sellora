@@ -15,9 +15,10 @@ the page reads Sellora (below).
 | 11b-1 | The store for `sellora.live_snapshot` (core) and the job's shell: the parts' order, each part in its own try, the lease `job:live` (7 minutes), the hold, its `writes` | done (10 Dec) |
 | 11b-2 | The ad parts: `liveAdsTick_`, `liveAdsBackTick_`; a side run starts from Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*`, copied in first | done (10 Dec) |
 | 11b-3 | The snapshot: `liveYoy_`, `liveRange_`, `liveHist_` (Vansh's functions, reused), `liveShopCpcTick_`, `liveRecentTick_` | done (10 Dec) |
-| 11b-4 | `liveMonthsTick_`, the months copy, `liveAmzTick_` (MSI; its inventory is not in Sellora yet) | done (10 Dec) |
+| 11b-4 | `liveMonthsTick_`, the months copy, `liveAmzTick_` (MSI) | done (10 Dec) |
 | 11b-5 | The side-run gate (Apps Script's quiet gap), `--until-done`, `--reset`, parity `--side batch-11`, the switch-day steps | done (10 Dec) |
 | 12-0 | The quiet gap also waits until Apps Script's `amzWip` and `monthWip` have not changed for 2 minutes | done (10 Dec) |
+| 11b-6 | MSI's inventory (`amzPage.<b>.inv`) from Sellora's copy of the ERP's stock (`sellora.erp_stock`): `liveAmzInvFrom_`, `liveStock_` | done (11 Dec) |
 
 ## Files
 
@@ -143,7 +144,7 @@ The MSI tab's data, per brand, in cache `amzPage`. The page gets it inside the m
 | `age` | FBA Inventory Planning: units per age bucket, storage cost, the 25 SKUs with most units in the two oldest buckets | once a day |
 | `sqp` | Brand Analytics Search Query Performance for a full month, per query over the brand's ASINs | once a month |
 | `bask` | Brand Analytics Market Basket for a full month: our own pairs, other sellers' products bought with ours | once a month |
-| `inv` | **Not in Sellora yet** (decision B, 10 Dec): see below | — |
+| `inv` | Stock: the totals, the SKUs out of stock that still sell, the low ones (under 21 days), 30 of each — from Sellora's copy of the ERP's stock (11b-6, below) | once an hour |
 
 A report is asked in one run and collected in a later one. The state is cache `amzWip`. Each brand's figures keep their
 last good copy when a report fails; the error is kept beside them (`trErr`, `ageErr`, …).
@@ -155,11 +156,26 @@ last good copy when a report fails; the error is kept beside them (`trErr`, `age
 **Reads only.** `createReport` for the four report types (Amazon only builds a file; all four are on the read-only
 list), `getReport`, `getReportDocument`, and the file's download.
 
-**`inv` is not in Sellora yet (decision B).** Apps Script reads the inventory sync's per-SKU snapshot (Firestore
-`inv_<b>`). Sellora does not use the ERP's database keys, so it has no reader for it; it comes with `ERP_SYNC_URL` +
-`ERP_SYNC_TOKEN`. Until then `liveAmzInv_` throws, as Apps Script's does when its read fails. So `amzPage.<b>.inv` keeps
-its last copy (the one mirrored from Apps Script), and `invErr` says `not in Sellora yet: the inventory snapshot (inv_SP)
-waits for ERP_SYNC_URL + ERP_SYNC_TOKEN`. After the switch that copy grows old.
+**`inv`: from Sellora's copy of the ERP's stock (11b-6, 11 Dec; decision B done).** Apps Script reads the inventory
+sync's per-SKU snapshot (Firestore `inv_<b>`, `invReadSet_`). Sellora reads its own copy of the same set: one row per
+brand in `sellora.erp_stock` (`{ idx, rows }`), made every hour by `sellora erp-copy` from the ERP's endpoint (Vansh's
+`ERP_SYNC`). The live job reads only that copy (`liveStock_`, through the timer's deps), never the ERP's endpoint.
+`liveAmzInvFrom_` is Apps Script's `liveAmzInv_` line for line, without its read. Odd behaviour kept:
+- Every column is looked up BY NAME in `idx.cols` (the monthly "Rec." columns move the others). A column that is missing
+  counts as 0 (or empty text); a value that is not a number counts as 0.
+- `out`: fulfillable 0 or less and sold in the last 30 days, most sold first. `low`: still in stock, sold, and 0 < days
+  of stock by air < 21, fewest days first (then most sold). 30 of each. Only the row's days of stock are rounded; of the
+  totals only the 90-day sales amount (`l90amt`).
+- `at` is the ERP's own time (`idx.at`), 0 when it has none.
+- A brand that was never copied (no row) has no rows: the answer is nothing, so `inv` keeps its last copy (the one
+  mirrored from Apps Script) and `invErr` is empty, as Apps Script with no rows.
+- A read that fails: `invErr` (its first 200 characters). With no database on the server it says "no stock copy on this
+  server: Sellora's database is not set up here (sellora.erp_stock)". `inv` keeps its last copy.
+- At most once an hour (`invReadAt`). The figures can be up to about two hours old (an hourly copy, read hourly).
+- `amzPage` is written only when something in it changed that run (new figures, a report collected), as in Apps Script.
+  A failed read alone is not saved: its `invErr` and `invReadAt` show up with the next write, and the next run reads again.
+- A side run reads the same real `sellora.erp_stock` as a live run: it is a copy of the ERP's data, not one of the job's
+  caches (the job never writes it).
 
 ## Side runs by hand (11b-5)
 
@@ -208,7 +224,7 @@ same day, else nothing is compared:
 - the others: the date of their `at`.
 
 Ignored: `at` (when each copy was written) and, in `amzPage`, when each side collected each report (`trAt`, `trLyAt`,
-`ageAt`, `sqpAt`, `baskAt`) and the inventory (`inv`, `invErr`, `invReadAt`: not in Sellora yet, decision B). Each side
+`ageAt`, `sqpAt`, `baskAt`) and the inventory (`inv`, `invErr`, `invReadAt`: each side reads its own copy of the ERP's stock, at its own time). Each side
 asks Amazon for its own reports, so the newest days can differ a little (late orders, attribution).
 
 **Switch day:** `docs/runbook.md`, "liveSnapshotJob". It moves with the page (after the freeze), together with `live:yoy`
