@@ -34,6 +34,9 @@ export interface TimerDeps extends AdsDeps {
   leases: Services['leases'];
   /** sellora.live_snapshot (the live job, batch 11b: written only when it runs LIVE); null without a database. */
   liveSnapshot: Services['liveSnapshot'];
+  /** sellora.erp_stock: the ERP's stock, copied every hour by `sellora erp-copy` (the live job's MSI inventory reads it,
+   *  11b-6); null without a database. A copy, not one of the timers' caches: a side run reads the same real rows. */
+  erpStock: Services['erpStock'];
   /** Ctrl-C on a by-hand run (HandIo.signal). Only waits that are safe to cut short use it (stopWait_): the live job's
    *  2-minute watch of Apps Script's caches (12-0). A tick's own waits never do. */
   stop?: AbortSignal;
@@ -57,6 +60,7 @@ export function timerDeps(s: Services, nm: Naming, o: { log?: TimerLog; now?: ()
       log: { warn: (x, m) => (log.warn ?? log.info)(x, m) }, now: () => new Date(now()) }, job, msg),
     leases: s.leases,
     liveSnapshot: s.liveSnapshot,
+    erpStock: s.erpStock,
     ...(o.stop ? { stop: o.stop } : {}),
   };
 }

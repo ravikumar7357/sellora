@@ -12,6 +12,7 @@
 import type { CacheDocStore } from '../../../core/gas/cache-doc.ts';
 import type { PropertyStore } from '../../../core/gas/properties.ts';
 import type { LiveSnapshotId } from '../../../core/db/live-snapshot.ts';
+import type { StockSet } from '../../../core/db/erp-stock.ts';
 import { readCache, writeCache, type Naming } from '../../../core/jobs/live.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
 import type { Brand } from '../../../core/amazon/types.ts';
@@ -103,6 +104,15 @@ export async function livePut_(x: LiveCtx, id: LiveSnapshotId, data: J): Promise
 export function liveCtx(d: TimerDeps): LiveCtx {
   const day = formatDate(new Date(d.now()), LIVE_TZ, 'yyyy-MM-dd'), y = day.slice(0, 4);
   return { d, sd: liveSalesDeps(d), day, ly: liveShift_(day, -364), lw: liveShift_(day, -7), from: y + '-11-15', to: y + '-12-01', wrote: [] };
+}
+
+/** The ERP's stock set of a brand (11b-6): Sellora's copy in sellora.erp_stock, made every hour by `sellora erp-copy` —
+ *  { idx, rows } as Apps Script's invReadSet_('inv', b, 'inv_' + b) gives it; null when that brand was never copied. The
+ *  live job reads this copy, never the ERP's endpoint. A side run reads the same real rows: they are a copy of the ERP's
+ *  data, not one of the job's caches (the job never writes them). No store (no database on this server): it says so. */
+export async function liveStock_(d: TimerDeps, b: Brand): Promise<StockSet | null> {
+  if (!d.erpStock) throw new Error('no stock copy on this server: Sellora\'s database is not set up here (sellora.erp_stock)');
+  return d.erpStock.get(b);
 }
 
 export type { J };

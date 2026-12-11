@@ -1,5 +1,6 @@
 /* Batch 11b-4 (2 of 2): MSI — liveAmzTick_ (cache amzPage, its reports' state in amzWip), translated from SalesLive.gs with
- * its readers; the inventory figures not in Sellora yet (decision B: amzPage.<b>.inv keeps its last copy); then the whole job
+ * its readers; the inventory figures from Sellora's stock copy (11b-6: none copied here, so amzPage.<b>.inv keeps its last
+ * copy; test/sales-11b-inv.test.ts has the rest); then the whole job
  * with every part. Stand-ins only (test/sales-11-standin.ts): no real Amazon, Shopify, ERP, database or mail. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,6 @@ import { Amazon11, liveRows, MSI_CATALOG, MSI_TYPES, orderRows, timers11 } from 
 // T0 = 2026-12-08 00:00 UTC = 7 Dec 16:00 Pacific; Brand Analytics' month: October 2026 (the full month before last)
 const DAY = '2026-12-07', AT0 = new Date(T0).toISOString(), T15 = T0 + 15 * MIN, AT15 = new Date(T15).toISOString();
 const A = (b: string, n: number) => asin(b, n);
-const INV_ERR = (b: string) => 'not in Sellora yet: the inventory snapshot (inv_' + b + ') waits for ERP_SYNC_URL + ERP_SYNC_TOKEN';
 const AGE_COLS = ['inv-age-0-to-90-days', 'inv-age-91-to-180-days', 'inv-age-181-to-270-days', 'inv-age-271-to-365-days', 'inv-age-365-plus-days'];
 
 function setup() {
@@ -61,12 +61,12 @@ test('liveAmzTick_: per brand five reports asked — Sales & Traffic for the las
     age: w('M' + (n + 2), DAY), sqp: w('M' + (n + 3), '2026-10'), bask: w('M' + (n + 4), '2026-10') });
   same(await docs.read('main', 'side_amzWip'), { SP: wips(1), CPC: wips(6) });
   same(x.wrote, ['amzWip']);
-  assert.equal(await docs.read('main', 'side_amzPage'), null, 'nothing changed (the inventory read\'s error alone is not a change)');
+  assert.equal(await docs.read('main', 'side_amzPage'), null, 'nothing changed (no stock copied: no inventory figures)');
   for (const type of MSI_TYPES) assert.match(SP_REPORT_TYPES_READ.find(r => r.type === type)!.by, /liveSnapshotJob: liveAmzTick_ (tr \/ trLy|age|sqp|bask) \(batch 11b-4\)/);
   assert.ok(amazon.calls.filter(c => c.api === 'sp').every(c => !isSpWrite(c.method, c.path)), 'report requests only: on the read-only list');
 });
 
-test('liveAmzTick_: collected the next run — traffic by day and by child ASIN, the age buckets, SQP per query, our pairs and the gaps; each with its time and an empty error; the inventory figures keep their last (mirrored) copy with "not in Sellora yet"; asked again the next day, Brand Analytics the next month', async () => {
+test('liveAmzTick_: collected the next run — traffic by day and by child ASIN, the age buckets, SQP per query, our pairs and the gaps; each with its time and an empty error; the inventory figures keep their last (mirrored) copy while the ERP\'s stock was never copied (no rows, no error); asked again the next day, Brand Analytics the next month', async () => {
   const { amazon, t, docs, rd, ctx } = setup();
   const theirs = { inv: { at: 1796600000000, t: { skus: 2, total: 40 }, out: [], low: [] }, invReadAt: T0 - 2 * 60 * MIN, invErr: '' };
   await docs.write('main', 'amzPage', { SP: theirs, at: '2026-12-07T20:00:00.000Z' });   // Apps Script's, from the mirror
@@ -77,8 +77,8 @@ test('liveAmzTick_: collected the next run — traffic by day and by child ASIN,
   same(x.wrote, ['amzPage', 'amzWip']);
   const page: J = await docs.read('main', 'side_amzPage');
   same(Object.keys(page), ['SP', 'at', 'CPC']);
-  same([page.at, page.SP.inv, page.SP.invReadAt, page.SP.invErr], [AT15, theirs.inv, T15, INV_ERR('SP')]);
-  same(Object.keys(page.CPC), ['invErr', 'invReadAt', 'tr', 'trAt', 'trErr', 'trLy', 'trLyAt', 'trLyErr', 'age', 'ageAt', 'ageErr', 'sqp', 'sqpAt', 'sqpErr', 'bask', 'baskAt', 'baskErr']);
+  same([page.at, page.SP.inv, page.SP.invReadAt, page.SP.invErr], [AT15, theirs.inv, T15, '']);
+  same(Object.keys(page.CPC), ['invReadAt', 'invErr', 'tr', 'trAt', 'trErr', 'trLy', 'trLyAt', 'trLyErr', 'age', 'ageAt', 'ageErr', 'sqp', 'sqpAt', 'sqpErr', 'bask', 'baskAt', 'baskErr']);
   for (const b of ['SP', 'CPC']) {
     const P = page[b];
     same(P.tr, { days: trDays(b, '2026-11-07', 30), asins: trAsins(b), nAsins: 2, from: '2026-11-07', to: '2026-12-06' });

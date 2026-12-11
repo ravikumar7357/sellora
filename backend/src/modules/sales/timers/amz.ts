@@ -3,10 +3,10 @@
  *   tr / trLy  Sales & Traffic (GET_SALES_AND_TRAFFIC_REPORT) for the last 30 finished days and the same 30 days a year back
  *              (364 days, same weekdays): per day sessions, page views, Buy Box %, unit session %, units, ordered sales,
  *              order items, B2B; per child ASIN the same over the 30 days (top 60 by sales).
- *   inv        NOT IN SELLORA YET (decision B, 10 Dec): Apps Script reads the inventory sync's per-SKU snapshot (Firestore
- *              inv_<b>). Sellora has no reader for it — it comes with ERP_SYNC_URL + ERP_SYNC_TOKEN — so liveAmzInv_ throws,
- *              as Apps Script's does when the read fails: amzPage.<b>.inv keeps its last copy (the mirrored one), with
- *              invErr "not in Sellora yet: …".
+ *   inv        the inventory figures, at most once an hour (11b-6, decision B done): Apps Script reads the inventory sync's
+ *              per-SKU snapshot (Firestore inv_<b>); Sellora reads its own hourly copy of the same set (sellora.erp_stock,
+ *              made by `sellora erp-copy` from the ERP's endpoint — the live job never calls that endpoint). No copy yet:
+ *              no rows, so inv keeps its last copy, as Apps Script's does with no rows. A failed read: invErr.
  *   age        FBA Inventory Planning: units per age bucket, storage cost, the oldest stock.
  *   sqp        Brand Analytics Search Query Performance for a full month, summed over the brand's ASINs per query.
  *   bask       Brand Analytics Market Basket for a full month: our own pairs, other sellers' products bought with ours.
@@ -28,7 +28,7 @@ import { ageCreate_, agePoll_ } from '../../inventory/age.ts';
 import { baCreate_, baPeriodWindow_, basketAll_, basketAsk_, sqpAllCollect_ } from '../../listing/reports.ts';
 import { LIVE_TZ, liveShift_ } from '../live.ts';
 import { msgOf } from '../plumbing.ts';
-import { LIVE_JOB, liveInventoryDeps, liveListingDeps, type J, type LiveCtx } from './deps.ts';
+import { LIVE_JOB, liveInventoryDeps, liveListingDeps, liveStock_, type J, type LiveCtx } from './deps.ts';
 
 export const LIVE_AMZ_TASKS = ['tr', 'trLy', 'age', 'sqp', 'bask'] as const;
 export type LiveAmzTask = typeof LIVE_AMZ_TASKS[number];
@@ -147,9 +147,10 @@ export function liveAmzInvFrom_(set: { idx?: J; rows?: unknown[][] } | null): J 
   return { at: (S.idx || {}).at || 0, t: T, out: out.slice(0, 30), low: low.slice(0, 30) };
 }
 
-/** liveAmzInv_: the inventory sync's per-SKU snapshot. Not in Sellora yet (decision B): see the top of this file. */
-export function liveAmzInv_(b: Brand): J {
-  throw new Error('not in Sellora yet: the inventory snapshot (inv_' + b + ') waits for ERP_SYNC_URL + ERP_SYNC_TOKEN');
+/** liveAmzInv_: the inventory figures from Sellora's copy of the ERP's stock (liveStock_). Never copied = no rows → null
+ *  (amzPage.<b>.inv keeps its last copy). No store, or a store that fails: it throws (→ invErr, as in Apps Script). */
+export async function liveAmzInv_(d: TimerDeps, b: Brand): Promise<J | null> {
+  return liveAmzInvFrom_(await liveStock_(d, b));   // never copied (null): no rows → null
 }
 
 export async function liveAmzTick_(x: LiveCtx): Promise<void> {
@@ -160,7 +161,7 @@ export async function liveAmzTick_(x: LiveCtx): Promise<void> {
     const P = page[b] || (page[b] = {}), W = wip[b] || (wip[b] = {});
     // Inventory: from the snapshot, at most once an hour.
     if (d.now() < deadline && (!P.invReadAt || d.now() - P.invReadAt > HOUR)) {
-      try { const iv = liveAmzInv_(b); if (iv) { P.inv = iv; changed = true; } P.invReadAt = d.now(); P.invErr = ''; }
+      try { const iv = await liveAmzInv_(d, b); if (iv) { P.inv = iv; changed = true; } P.invReadAt = d.now(); P.invErr = ''; }
       catch (e) { P.invErr = msgOf(e).slice(0, 200); P.invReadAt = d.now(); }
     }
     for (const t of LIVE_AMZ_TASKS) {

@@ -1,12 +1,16 @@
 /* Batch 11b-6: the live job's MSI inventory (amzPage.<b>.inv) from Sellora's own copy of the ERP's stock (sellora.erp_stock,
  * decision B done). liveAmzInvFrom_ is SalesLive.gs liveAmzInv_ without its read (invReadSet_): each case runs the .gs
- * liveAmzInv_ itself on the same { idx, rows } and must come out the same. Stand-ins only. */
+ * liveAmzInv_ itself on the same { idx, rows } and must come out the same. Then the reading (liveAmzInv_ → liveStock_ →
+ * services.erpStock): a copy, none yet, no store, a store error, the hourly rule, a side run. Stand-ins only. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { liveAmzInvFrom_ } from '../src/modules/sales/timers/amz.ts';
+import { MemoryErpStockStore, type ErpStockStore } from '../src/core/db/erp-stock.ts';
+import { liveAmzInvFrom_, liveAmzTick_ } from '../src/modules/sales/timers/amz.ts';
+import { liveCtx } from '../src/modules/sales/timers/deps.ts';
 import { same } from './ads-standin.ts';
-import type { J } from './ads-13-standin.ts';
+import { MIN, T0, type J } from './ads-13-standin.ts';
 import { gsPiece } from './listing-12-standin.ts';
+import { Amazon11, liveRows, MSI_CATALOG, timers11 } from './sales-11-standin.ts';
 
 /** The .gs liveAmzInv_, run on `set` (its invReadSet_ answers it; the brand it is asked for is only passed on). */
 function gsInv(set: unknown, b = 'SP'): J {
@@ -74,4 +78,93 @@ test('top 30 each; no rows (or no set at all) → null (amzPage keeps its last c
   same(liveAmzInvFrom_(noCols as never), gsInv(noCols));
   same(liveAmzInvFrom_(noCols as never)!.t.oos, 1);
   assert.equal(liveAmzInvFrom_({ rows: [['x']] } as never)!.at, 0);
+});
+
+/* ================================ 11b-6: the reading ================================ */
+
+/** The live job's MSI part on stand-ins; `stock`: the erp_stock store (default: the memory one; null = no database). */
+function msi(stock?: ErpStockStore | null) {
+  const amazon = new Amazon11();
+  amazon.msiOn = true;
+  amazon.adsRows = liveRows;
+  const t = timers11(amazon, { catalog: MSI_CATALOG, ...(stock !== undefined ? { overrides: { erpStock: stock } } : {}) });
+  const page = async (side = true): Promise<J> => (await t.services.cacheDocs!.read('main', (side ? 'side_' : '') + 'amzPage')) as J;
+  const tick = async (side = true) => { const x = liveCtx(t.deps(side)); await liveAmzTick_(x); return x; };
+  return { t, page, tick };
+}
+/** The memory store, counting what is asked of it. */
+function counted(): { store: MemoryErpStockStore; got: string[]; wrote: string[] } {
+  const store = new MemoryErpStockStore(), got: string[] = [], wrote: string[] = [];
+  const get = store.get.bind(store), replace = store.replace.bind(store);
+  store.get = async b => { got.push(b); return get(b); };
+  store.replace = async (b, idx, rows) => { wrote.push(b); return replace(b, idx, rows); };
+  return { store, got, wrote };
+}
+
+test('liveAmzInv_ reads Sellora\'s copy of the ERP\'s stock (sellora.erp_stock, services.erpStock): a brand copied → amzPage.<b>.inv as the .gs works it out, invErr empty; a brand never copied (null) → no rows: inv keeps its last copy, no error', async () => {
+  const c = counted(), { t, page, tick } = msi(c.store);
+  const sp = setOf(mix('SP'));
+  await c.store.replace('SP', sp.idx, sp.rows);
+  c.wrote.length = 0;
+  const theirs = { inv: { at: 1796600000000, t: { skus: 2, total: 40 }, out: [], low: [] }, invReadAt: T0 - 2 * 60 * MIN, invErr: '' };
+  await t.services.cacheDocs!.write('main', 'amzPage', { CPC: theirs, at: '2026-12-07T20:00:00.000Z' });   // Apps Script's, from the mirror
+  await tick();
+  const P = await page();
+  same([P.SP.inv, P.SP.invErr, P.SP.invReadAt], [gsInv(sp, 'SP'), '', T0]);
+  same([P.CPC.inv, P.CPC.invErr, P.CPC.invReadAt], [theirs.inv, '', T0]);
+  same([c.got, c.wrote], [['SP', 'CPC'], []]);
+});
+
+test('no stock store (no database on this server): invErr says so in plain words; a store that fails: invErr, its first 200 characters; the last copy is kept either way — saved with the page once another part changes it (here the reports collected 15 minutes later)', async () => {
+  const none = msi(null);
+  await none.tick();
+  same(await none.page(), null);   // a failed read alone is not a change: amzPage is not written (as the .gs)
+  await none.t.clock.sleep(15 * MIN);
+  await none.tick();
+  const P = await none.page();
+  same([P.SP.invErr, P.CPC.invErr, P.SP.inv], ['no stock copy on this server: Sellora\'s database is not set up here (sellora.erp_stock)',
+    'no stock copy on this server: Sellora\'s database is not set up here (sellora.erp_stock)', undefined]);
+  const bad = new MemoryErpStockStore();
+  bad.get = async () => { throw new Error('erp_stock read: connection refused ' + 'x'.repeat(300)); };
+  const f = msi(bad);
+  await f.t.services.cacheDocs!.write('main', 'amzPage', { SP: { inv: { at: 1, t: { skus: 1 } } } });
+  await f.tick();
+  await f.t.clock.sleep(15 * MIN);
+  await f.tick();
+  const Q = await f.page();
+  same([Q.SP.invErr, Q.SP.invErr.length, Q.SP.inv, Q.SP.invReadAt], [('erp_stock read: connection refused ' + 'x'.repeat(300)).slice(0, 200), 200, { at: 1, t: { skus: 1 } }, T0 + 15 * MIN]);
+});
+
+test('at most once an hour (invReadAt), as Apps Script: a newer copy within the hour is not read; after it, it is. A read that fails when nothing else changes is not saved (invErr, invReadAt): the next run tries again', async () => {
+  const c = counted(), { t, page, tick } = msi(c.store);
+  const one = setOf(mix('SP').slice(0, 3), COLS, 1), two = setOf(mix('SP'), COLS, 2);
+  await c.store.replace('SP', one.idx, one.rows);
+  await tick();
+  same((await page()).SP.inv.at, 1);
+  await c.store.replace('SP', two.idx, two.rows);
+  await t.clock.sleep(30 * MIN);
+  await tick();
+  same([(await page()).SP.inv.at, c.got.length], [1, 2]);
+  await t.clock.sleep(31 * MIN);
+  await tick();
+  same([(await page()).SP.inv, (await page()).SP.invReadAt, c.got.length], [gsInv(two), T0 + 61 * MIN, 4]);
+  let tries = 0;
+  c.store.get = async () => { tries++; throw new Error('erp_stock read: down'); };
+  await t.clock.sleep(61 * MIN);
+  await tick();
+  same([(await page()).SP.invErr, (await page()).SP.inv.at, (await page()).SP.invReadAt, tries], ['', 2, T0 + 61 * MIN, 2]);
+  await t.clock.sleep(15 * MIN);
+  await tick();
+  same(tries, 4);   // tried again: the failed read was not saved
+});
+
+test('a side run reads the same real erp_stock as a live run (a copy of the ERP\'s data, not one of the job\'s caches); it writes side_amzPage only and never the stock', async () => {
+  const c = counted(), { page, tick } = msi(c.store);
+  for (const b of ['SP', 'CPC'] as const) { const s = setOf(mix(b)); await c.store.replace(b, s.idx, s.rows); }
+  c.wrote.length = 0;
+  await tick(true);
+  await tick(false);
+  const side = await page(true), real = await page(false);
+  same([side.SP.inv, side.CPC.inv], [real.SP.inv, real.CPC.inv]);
+  same([side.CPC.inv, c.got, c.wrote], [gsInv(setOf(mix('CPC')), 'CPC'), ['SP', 'CPC', 'SP', 'CPC'], []]);
 });
