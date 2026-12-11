@@ -1,3 +1,4 @@
 # GIT NEVER TOUCHES A LINE ENDING HERE (the same rule as ridhi-apps). frontend/ is a byte-for-byte copy of
 # ridhi-apps/Pricing-App (some files CRLF, some LF): a converted file would build a different page from the one tested.
 * -text
+*.sh text eol=lf

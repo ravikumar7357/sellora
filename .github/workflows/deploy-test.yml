@@ -45,6 +45,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Deploy secrets are readable
+        if: env.HAS_KEYS == 'true'
+        env:
+          KEY: ${{ secrets.SELLORA_DEPLOY_SSH_KEY }}
+          HOSTS: ${{ secrets.SELLORA_DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.SELLORA_DEPLOY_HOST }}
+        run: bash .github/scripts/sellora-ssh.sh
+
       - name: Images build
         run: |
           docker build --build-context tools=tools -t sellora-backend:check --build-arg SELLORA_COMMIT=${{ github.sha }} --build-arg SELLORA_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" backend
@@ -75,9 +83,4 @@ jobs:
           KEY: ${{ secrets.SELLORA_DEPLOY_SSH_KEY }}
           HOSTS: ${{ secrets.SELLORA_DEPLOY_KNOWN_HOSTS }}
           HOST: ${{ secrets.SELLORA_DEPLOY_HOST }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/sellora_deploy && chmod 600 ~/.ssh/sellora_deploy
-          printf '%s\n' "$HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
-          ssh -o BatchMode=yes -i ~/.ssh/sellora_deploy deploy-sellora@"$HOST" "test-${{ github.sha }}"
-          rm -f ~/.ssh/sellora_deploy
+        run: bash .github/scripts/sellora-ssh.sh "test-${{ github.sha }}"

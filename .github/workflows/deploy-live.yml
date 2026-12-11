@@ -42,6 +42,16 @@ jobs:
       IMAGE_FRONTEND: ghcr.io/${{ github.repository_owner }}/sellora-frontend
       HAS_KEYS: ${{ secrets.SELLORA_DEPLOY_HOST != '' && secrets.SELLORA_DEPLOY_SSH_KEY != '' && secrets.SELLORA_DEPLOY_KNOWN_HOSTS != '' }}
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy secrets are readable
+        if: env.HAS_KEYS == 'true'
+        env:
+          KEY: ${{ secrets.SELLORA_DEPLOY_SSH_KEY }}
+          HOSTS: ${{ secrets.SELLORA_DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.SELLORA_DEPLOY_HOST }}
+        run: bash .github/scripts/sellora-ssh.sh
+
       - name: The commit is a full SHA on main
         env:
           COMMIT: ${{ inputs.commit }}
@@ -77,9 +87,4 @@ jobs:
           HOSTS: ${{ secrets.SELLORA_DEPLOY_KNOWN_HOSTS }}
           HOST: ${{ secrets.SELLORA_DEPLOY_HOST }}
           COMMIT: ${{ inputs.commit }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/sellora_deploy && chmod 600 ~/.ssh/sellora_deploy
-          printf '%s\n' "$HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
-          ssh -o BatchMode=yes -i ~/.ssh/sellora_deploy deploy-sellora@"$HOST" "live-$COMMIT"
-          rm -f ~/.ssh/sellora_deploy
+        run: bash .github/scripts/sellora-ssh.sh "live-$COMMIT"

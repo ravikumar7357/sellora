@@ -159,3 +159,26 @@ test('the scripts pass bash -n (where bash is the real one: Linux / CI)', t => {
     assert.equal(r.status, 0, f + ': ' + r.stderr);
   }
 });
+
+test('both deploy workflows do their SSH through .github/scripts/sellora-ssh.sh (checked first, then the deploy)', t => {
+  const SSH = '.github/scripts/sellora-ssh.sh';
+  const s = read('.github', 'scripts', 'sellora-ssh.sh');
+  assert.ok(!s.includes('\r'), SSH + ' has a Windows line ending');
+  assert.ok(s.startsWith('#!/usr/bin/env bash\n'), SSH);
+  assert.match(s, /^set -euo pipefail$/m, SSH);
+  assert.match(s, /^trap 'rm -rf "\$work"' EXIT/m, 'the private key is deleted even when ssh fails');
+  assert.match(s, /-o StrictHostKeyChecking=yes -o UserKnownHostsFile="\$known"/, 'never trusts an unknown host');
+  assert.match(s, /deploy-sellora@"\$HOST" "\$1"/);
+  for (const [f, tag] of [['deploy-test.yml', '"test-${{ github.sha }}"'], ['deploy-live.yml', '"live-$COMMIT"']]) {
+    const w = read('.github', 'workflows', f);
+    const check = w.indexOf('      - name: Deploy secrets are readable\n'), checkout = w.indexOf('      - uses: actions/checkout@v4\n');
+    assert.ok(checkout >= 0 && check > checkout, f + ': the secrets are checked right after the checkout');
+    assert.ok(w.includes('        run: bash ' + SSH + '\n'), f + ': the check step');
+    assert.ok(w.includes('        run: bash ' + SSH + ' ' + tag + '\n'), f + ': the deploy step');
+    assert.equal((w.match(/^ {10}KEY: \$\{\{ secrets\.SELLORA_DEPLOY_SSH_KEY \}\}$/gm) || []).length, 2, f + ': the key reaches only the two script steps');
+    assert.doesNotMatch(w, /~\/\.ssh|\bssh -/, f + ': no ssh of its own');
+  }
+  if (process.platform === 'win32') { t.skip('Windows: CI runs bash -n'); return; }
+  const r = spawnSync('bash', ['-n', join(ROOT, '.github', 'scripts', 'sellora-ssh.sh')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, SSH + ': ' + r.stderr);
+});

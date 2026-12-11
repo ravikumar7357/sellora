@@ -503,6 +503,17 @@ Copy the values from Apps Script's Script Properties, where the names are the sa
 
 Until they exist, the deploy workflows build the images and say "nothing was deployed".
 
+Both deploy workflows do their SSH through `.github/scripts/sellora-ssh.sh`. Its first step, "Deploy secrets are
+readable", checks the three secrets in seconds, before anything is pushed. It prints the key's fingerprint, which must
+match the key in `~deploy-sellora/.ssh/authorized_keys` on the droplet. **How to save `SELLORA_DEPLOY_SSH_KEY`:**
+- Safest: save it as ONE base64 line, which nothing can mangle. Make it on the PC that holds the key with
+  `base64 -w0 <the private key file>` in Git Bash, and paste that line.
+- A pasted key also works. The script undoes Windows line ends, a BOM, literal `\n` and line breaks turned into spaces.
+- It must be the private half, without a passphrase, in OpenSSH format, never the `.pub` half. If it is a PuTTY `.ppk`
+  file, convert it in PuTTYgen with Conversions → Export OpenSSH key.
+
+**How to make `SELLORA_DEPLOY_KNOWN_HOSTS`:** `ssh-keyscan -t ed25519 <the exact address in SELLORA_DEPLOY_HOST>`.
+
 ## The droplet: the shared Ridhi droplet (batch 0, Vansh)
 
 **No new droplet and no Caddy** (the team's decision, 9 Dec 2026). Sellora runs on the shared Ridhi droplet
