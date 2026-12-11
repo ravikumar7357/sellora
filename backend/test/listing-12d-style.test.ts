@@ -275,7 +275,8 @@ test('a SIDE run (not live): only while Apps Script\'s learning is not running (
   u.amazon.styleGet = learning(T0 - 2 * MIN);
   const r = io();
   same(await adsByHand(u.services, ['style'], r, { now: u.clock.now }), 2);
-  assert.match(r.lines.at(-1)!, /^Refused: Apps Script's own house-style learning is running \(1 of 4 product types, \$0\.12\)/);   // (the shared gate adds its own words after it)
+  same(r.lines.at(-1), 'Refused: Apps Script\'s own house-style learning is running (1 of 4 product types, $0.12). Try again once it is done, or add --force.',
+    'style makes no Amazon call (noAmazon): no "would share Amazon\'s limits"');
   same(u.amazon.claudeSent.length, 0);
 });
 

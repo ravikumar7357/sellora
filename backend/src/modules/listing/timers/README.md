@@ -236,6 +236,8 @@ backend (batch 12)"); once live, it starts the learning here and answers as Apps
 - **The tick's answer** (for `job_runs`) is new: the caches written, the progress, the cost so far.
 - **Nothing at Amazon**: the learning reads the Listing cache only. Apps Script is asked only `?ai=ask&task=style_get`
   (never `learn_style`, which would start a paid learning there).
+  Its timer entry says `noAmazon: true`, so a refused side run does not say it "would share Amazon's limits"
+  (`core/jobs/side-run.ts`; every other timer's refusal is unchanged).
 
 ### Parity
 

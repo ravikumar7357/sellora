@@ -86,6 +86,9 @@ export interface AdsTimer {
   tickGapMs?: (st: J) => number;
   /** One line about the state, for the screen. */
   summary: (st: J) => string;
+  /** It makes no Amazon call (style, 12d: Claude only): a refused side run does not say it would share Amazon's limits
+   *  (core/jobs/side-run.ts). Not given = it calls Amazon. */
+  noAmazon?: boolean;
 }
 
 const MIN = 60_000;

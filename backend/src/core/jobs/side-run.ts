@@ -7,7 +7,9 @@
  *   2. no other side run is going: ONE side run at a time, of any job — a lease "side-run" in sellora.job_cursor, held for
  *      15 minutes and taken again before every tick, so a run that was killed (SSH closed hard) frees it within 15 minutes.
  * --force skips both checks (and says so). A side run stopped politely (Ctrl-C, SSH closed: SIGINT / SIGHUP) gives the slot
- * back at once; running it again carries on from its side state. */
+ * back at once; running it again carries on from its side state.
+ * noAmazon (batch 12d, additive): a timer that makes no Amazon call (style: Claude only) is refused with the same words
+ * but WITHOUT "a side run now would share Amazon's limits with it" (it would not); every other timer's text is unchanged. */
 import type { LeaseStore, Lease } from '../gas/lock.ts';
 import { urlFetch, type FetchLike } from '../gas/url-fetch.ts';
 
@@ -42,13 +44,13 @@ export interface SideSlot {
 
 export type SideGate = { ok: true; slot: SideSlot; notes: string[] } | { ok: false; why: string };
 
-export async function openSideRun(o: { leases: LeaseStore | null; force?: boolean; appsScriptDone: () => Promise<SideCheck>; holdMs?: number }): Promise<SideGate> {
+export async function openSideRun(o: { leases: LeaseStore | null; force?: boolean; appsScriptDone: () => Promise<SideCheck>; holdMs?: number; noAmazon?: boolean }): Promise<SideGate> {
   const notes: string[] = [], hold = o.holdMs ?? SIDE_RUN_HOLD_MS;
   if (o.force) notes.push('--force: NOT checked that Apps Script\'s pass is done, nor that no other side run is going');
   else {
     let c: SideCheck;
     try { c = await o.appsScriptDone(); } catch (e) { c = { done: false, why: 'could not ask Apps Script: ' + String(e instanceof Error ? e.message : e) }; }
-    if (!c.done) return { ok: false, why: c.why + ' — a side run now would share Amazon\'s limits with it. Try again once it is done, or add --force.' };
+    if (!c.done) return { ok: false, why: c.why + (o.noAmazon ? '.' : ' — a side run now would share Amazon\'s limits with it.') + ' Try again once it is done, or add --force.' };
     notes.push(c.why);
   }
   let lease: Lease | null = null;

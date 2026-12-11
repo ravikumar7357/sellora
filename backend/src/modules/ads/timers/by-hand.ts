@@ -128,7 +128,7 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
       if (!w.ok) { io.out(w.why === STOPPED ? w.why : 'Refused: ' + w.why); return 2; }
       found = w.gap;
     }
-    const gate = await openSideRun({ leases: s.leases, force,
+    const gate = await openSideRun({ leases: s.leases, force, noAmazon: !!t.noAmazon,
       appsScriptDone: async () => {
         if (!ask) return { done: false, why: 'Apps Script not asked' };
         if (!gapOf) return t.appsScriptDone(ask, d);

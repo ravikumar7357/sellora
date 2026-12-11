@@ -241,5 +241,6 @@ export const STYLE_TIMER: AdsTimer = {
   rate: styleRate_,
   actions: { '--start': styleStart },
   tickGapMs: () => AI_STYLE_NEXT_MS,                  // --until-done: a step a minute, as the chain
+  noAmazon: true,                                     // Claude only: a refused side run does not mention Amazon's limits
   summary: styleSummary,
 };
