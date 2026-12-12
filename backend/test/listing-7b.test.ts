@@ -358,6 +358,15 @@ const KNOWN: Record<string, { read: [string, string]; write: [string, string] }>
   // with POST makes a new document (createContentDocument)
   'searchContentDocuments (A+)': { read: ['GET', `/aplus/2020-11-01/contentDocuments?marketplaceId=${MP}&pageToken=t%2F2`],
     write: ['POST', `/aplus/2020-11-01/contentDocuments?marketplaceId=${MP}`] },
+  // the hourly copy, STOCK_SOURCE=amazon (core/erp/stock-amazon.ts): FBA stock with details, AWD stock and inbound shipments
+  'getInventorySummaries': { read: ['GET', `/fba/inventory/v1/summaries?details=true&granularityType=Marketplace&granularityId=${MP}&marketplaceIds=${MP}&nextToken=a%2Fb`],
+    write: ['POST', `/fba/inventory/v1/summaries?marketplaceIds=${MP}`] },
+  'listInventory (AWD)': { read: ['GET', '/awd/2024-05-09/inventory?details=SHOW&maxResults=200&nextToken=t1'],
+    write: ['PUT', '/awd/2024-05-09/inventory'] },
+  'listInboundShipments (AWD)': { read: ['GET', '/awd/2024-05-09/inboundShipments?maxResults=200&sortBy=UPDATED_AT&sortOrder=DESCENDING'],
+    write: ['POST', '/awd/2024-05-09/inboundShipments'] },
+  'getInboundShipment (AWD)': { read: ['GET', '/awd/2024-05-09/inboundShipments/STAR-ABC123?skuQuantities=SHOW'],
+    write: ['PUT', '/awd/2024-05-09/inboundShipments/STAR-ABC123'] },
 };
 
 test('known reads: exactly the report / A+ calls of batch 7b, the catalog item of batch 7c, the research reads of batch 3, the order totals of batch 5, the listing read + the Amazon check of batch 10, the inbound shipments of batch 14, the listings search of batch 12a-3 and the A+ document search of batch 12a-5 are listed', () => {

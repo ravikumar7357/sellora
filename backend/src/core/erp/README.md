@@ -177,3 +177,66 @@ catalog then goes through `catalogForTable` (no empty SKU, each SKU once: the la
 - The catalog holds only SKUs that are in the stock set (ReplSnap.gs works from it), with the hand edits already applied
   (InvSync.gs's `invCatalogMap_`).
 - Up to an hour behind the snapshot, which is itself as old as old Sellora's last inventory refresh.
+
+## Source amazon: catalog + stock (`CATALOG_SOURCE=amazon`, `STOCK_SOURCE=amazon`; `core/erp/catalog-amazon.ts`, `stock-amazon.ts`)
+Sellora's own build of each brand's catalog and stock set from Amazon, translated from InvSync.gs's `cat`, `ship` and `inv`
+steps (read-only; every call is on the read-only list). It replaces the replrows bridge once its numbers match (the
+runbook: `sellora erp-copy --compare 5`, then the switch). Each is a PartRunner (`'catalog:amazon'`, `'stock:amazon'` in
+`core/jobs/sources.ts`), keeps its place in job_cursor (`AMAZON_CATALOG_STATE`, `AMAZON_STOCK_STATE`) and writes through
+the same stores (`catalog.replaceAll`, `erpStock.replace`). No ERP_SYNC name is needed.
+
+**Catalog** (once a day from 06:00 Asia/Kolkata, `INV.catSlot`): `GET_MERCHANT_LISTINGS_ALL_DATA` (SKU, ASIN, item-name,
+open-date) + `GET_FBA_MYI_UNSUPPRESSED_INVENTORY_DATA` (FNSKU); the listings Sellora knows nothing useful about (no row, or
+no ImageURL, or no ParentASIN) are looked up in `/catalog/2022-04-01/items`, 8 ASINs a call. One row per listing, by SKU,
+the 13 `INV_CAT_COLS`; **a value already held always wins over Amazon's**; FNSKU from the report, else the old one (the
+whole report failing keeps every old FNSKU: `fnErr`); Listing Type New (≤ 90 days since the open-date) / Old / ''; Parent
+Title only ever the old one; UpdatedAt = the build's time. A listing no longer in the report is gone from the catalog.
+- **The ERP's hand edits (`catedit`) are NOT part of this.** "The old row" is `sellora.catalog` as the ERP / repl copy left
+  it, with the hand edits held on switch day already on top, so those stay (an old value always wins). Hand edits made in
+  the ERP app AFTER the switch do not reach Sellora: that is step 5, after switch day.
+- **Guard:** a brand with no catalog rows yet is not built (InvSync.gs: "copy Catalog + Settings from the sheets first"):
+  copy it once with `CATALOG_SOURCE=erp-sync` or `repl`.
+
+**Stock** (every 3 hours, 0, 3 … 21 o'clock Asia/Kolkata, `INV.invSlots`), in one run per brand: FBA inbound v0 shipments
+changed in the last 150 days (kept: Working, Ready to Ship, Shipped, In Transit, Checked In) + their items, AWD inbound
+shipments; FBA inventory summaries with details (every page in one go); AWD inventory; the catalog columns from
+`sellora.catalog`; the sales figures from `sellora.orders` (through the store; filled by `ORDERS_SOURCE=amazon` or the
+ERP copy). The set's columns, names and order are InvSync.gs's exactly (`test/stock-amazon.test.ts` reads them from the
+script): `SKU … reserved`, then one `Mon 'yy Rec.` per selling month, then `inbound_working … Sea Qty`. The index is
+`{ n, count, at, cols, brand, months, fbaSkus, pages, awdErr, ordersAt, checkedInTrimmed }`. The ERP's `meta/settings`
+(Air / Sea / AWD transit days, cutoff day) is the setting `AMAZON_STOCK_SETTINGS` (`air=15,sea=80,awd=7,cutoff=20` when
+empty: the ERP's own defaults).
+
+**Reports:** asked once, the id kept in job_cursor; still being made at the end of the run's time → asked again next
+hour, the same report; not ready after 45 minutes, FATAL or CANCELLED → that part fails with Amazon's reason (the report
+document's text when Amazon gives one), the old rows stay, and it starts again next hour. A brand whose Amazon login is
+not set fails only its own part, naming the settings (`SP_CLIENT_ID`, … never a value).
+
+**Odd behaviour of InvSync.gs, kept:**
+- `Last 7 / 14 / 30 / 90 Days` count from today − N **inclusive**, so they span N + 1 Pacific days; `Last 90 Days $` is
+  rounded to cents; `ads` (the daily rate of the plan) is `Last 30 Days / 30` when the 90-day figure equals the 30-day one,
+  else `Last 90 Days / 90`.
+- A shipment's date in its name ("(MM/DD/YYYY HH:MM)") is read in **India** time (the script's time zone); a name with no
+  date takes the day Sellora first saw it, kept for good (`AMAZON_STOCK_STATE.<B>.seen`, the ERP's `meta/shipseen_<B>`).
+- Mode from the name: "ocean" or the word "sea" → Sea, the word "air" → Air, **anything else → AWD** (7 days).
+- An AWD inbound shipment is treated as "my warehouse → AWD" (only the AWD Transit timing) only when its id or name starts
+  with `STAR-`; any other AWD id is counted as a normal shipment in the `Rec.` months.
+- Listing Type counts days from the open-date's **UTC** midnight to now; the FNSKU of a SKU missing from a report that did
+  arrive is '' unless the old row had one.
+- A failed catalogue look-up call, a failed shipment-items call or a failed AWD call counts as "nothing" (no error); only
+  the FBA list, the shipments list and the listings report fail the part.
+- Rows are sorted best seller first (`Last 30 Days`); ties keep JavaScript's object order (FBA's order, then the catalog's,
+  then the shipments'), so an all-digit SKU comes first among ties, as in Apps Script.
+
+**Different from InvSync.gs, on purpose:**
+- **keep old:** a listings report with no listings, or FBA with no SKU, for a brand that has rows changes nothing (kept_old);
+- **change keys:** a build equal to the last one written is not written again (for the catalog UpdatedAt is left out of
+  the comparison, so UpdatedAt is the time the catalog last changed, not the last build);
+- the shipments are read in the same run as the stock and not kept as a set: a failed shipments list fails the stock part
+  (InvSync.gs would build from its last shipments set); a SKU that only has a hand edit (no catalog row) adds no stock row;
+- both catalog reports are asked at once; `idx.ordersAt` is Sellora's last orders pull (`ORDERS_AMAZON_STATE`), else the
+  ERP copy's orders time, else 0;
+- `--full` builds both now, whatever the clock says.
+
+**The compare:** `sellora erp-copy --compare 5` (`npm run erp-copy -- --compare 5`) builds both from Amazon without
+writing anything and prints them next to what the tables hold now (repl or erp-sync): see `docs/runbook.md`.
