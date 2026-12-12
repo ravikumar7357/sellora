@@ -1,3 +1,3 @@
 Copied from ridhi-apps shared/erp-data (build.js, layer.js, mode.json), byte for byte. NEVER edit these files here.
-Branch erp-data-run-transaction (ridhi-apps PR 311: runTransaction support), commit b479676a62a7c10c3d70effe01bad8ac173acef0
-When PR 311 is merged, copy the three files again from ridhi-apps main and update these two lines.
+ridhi-apps main, commit c0fe807b0c72846c257bf403f64864de55f1add3 (after PR 311: runTransaction support)
+To update: copy the three files again from ridhi-apps main and change the line above.
