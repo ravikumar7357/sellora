@@ -123,6 +123,61 @@ fails. The report type is on the read-only list (`SP_REPORT_TYPES_READ`).
 - the hourly run works at most 20 minutes per brand; `--full` goes on until the history is done and pulls the last 20
   days now.
 
+## Source repl (bridge): catalog + stock (`CATALOG_SOURCE=repl`, `STOCK_SOURCE=repl`, `core/erp/repl.ts`)
+**A bridge**, until Sellora's own Amazon catalog and stock (`amazon`) are built. It reads the Replenish app's snapshot
+that **old Sellora's Apps Script** writes: ReplSnap.gs (ridhi-apps `Pricing-API/ReplSnap.gs`, step `repl` of InvSync.gs's
+job, after every inventory refresh) works one row per SKU out of InvSync.gs's stock set, writes it to Firestore
+(`price-research-48ff3`), and SbMirror.gs copies it into `core.fs_docs`. Sellora reads it through the read-only function
+`sellora.repl_docs(brand)` (migration **0020**, store `core/db/repl-docs.ts`, `services.replDocs`). No ERP_SYNC, no Amazon
+call. **It stops being fresh when old Sellora's Apps Script stops** (or its inventory refresh or its Supabase mirror
+stops): the copy then keeps the last snapshot, and `details.<part><B>.replAt` shows how old it is.
+
+| Document | What it holds |
+|---|---|
+| `repl/<B>` (the header, written after the rows) | `{ chunks, n, at, recCols, catalogSkus, source, histDiag }` |
+| `replrows/<B>_<i>`, i = 0 … chunks-1 | `{ r: [rows] }`, 700 rows a chunk |
+
+**Complete** only when every chunk 0 … `chunks`-1 is there and they hold `n` rows in all. Otherwise nothing is written,
+the old rows stay (kept_old) and the run's details say why (`incomplete`); a log line too. A chunk numbered past `chunks`
+(left over) is not read, only counted (`extraChunks`). **Change key** = `at` + `n`, kept per part and brand in job_cursor
+`REPL_COPY_STATE`: the same key while Sellora has rows → nothing written. `--full` writes again. No header, or a header
+with no rows, while Sellora has rows → kept old. The function failing fails only that part (the other parts go on).
+
+**Field map** (a snapshot row → Sellora):
+
+| Snapshot field | Catalog (`sellora.catalog`) | Stock column (`idx.cols`, the ERP's own name) |
+|---|---|---|
+| `sku` | `sku` | `SKU` |
+| `image` | `image_url` | `Image` |
+| `asin` | `asin` | `ASIN` |
+| `parent` | `parent_asin` | `Parent ASIN` |
+| `color`, `size` | `color`, `size` | `Color`, `Size` |
+| `subcat` | `sub_category` | `Sub-Category` |
+| `totalStock`, `warehouse`, `fulfillable`, `unsellable` | | `Total Stock`, `warehouse`, `fulfillable`, `Unsellable` |
+| `rec["<Mon> '<yy> Rec."]` (the header's `recCols`) | | the same `… Rec.` columns |
+| `inbReceiving`, `resOrders` | | `inbound_receiving`, `reserved_orders` |
+| `awdAvail`, `awdTransit` | | `AWD Available`, `AWD Transit` |
+| `last7`, `last14`, `last30`, `last90`, `l90amt` | | `Last 7 Days`, `Last 14 Days`, `Last 30 Days`, `Last 90 Days`, `Last 90 Days $` |
+| `airDos`, `airQty`, `seaDos`, `seaQty` | | `Air DoS`, `Air Qty`, `Sea DoS`, `Sea Qty` |
+| `status`, `category`, `monthlyAmt`, `lym`, `oosDays`, … (the Replenish app's own figures) | | not used |
+
+The other catalog columns (`fnsku`, `title`, `brand_name`, `updated_at`, `listing_type`, `parent_title`) are null. The
+catalog then goes through `catalogForTable` (no empty SKU, each SKU once: the last), as the ERP copy does. The stock's
+`idx` is `{ n, count, at (ms), cols, brand, months, source: 'repl', replAt }`; `erp_stock.erp_at` is the snapshot's `at`.
+
+**Odd behaviour kept (listed, not "fixed"):**
+- **Columns the snapshot does not have are LEFT OUT of `cols`, never filled with 0:** `reserved` (Amazon's total
+  reserved — the snapshot only has `reserved_orders`), `inbound_working`, `inbound_shipped`, `Yesterday`, `Today`,
+  `This Month`. A reader looking one up finds no column; the live page's MSI part (`liveAmzInv_`) then reads it as 0, so
+  its "reserved" total is 0 and its "inbound" is only `inbound_receiving`. A field no row carries (an older snapshot) is
+  left out the same way; a row missing a field that others carry gets a blank cell. Every stock copy lists the columns
+  left out in its details (`leftOut`).
+- **The snapshot's rows are the stock set's rows less ReplSnap.gs's own filter:** no `TOTAL` row, no SKU starting with
+  `amzn` (InvSync.gs drops `amzn` too).
+- The catalog holds only SKUs that are in the stock set (ReplSnap.gs works from it), with the hand edits already applied
+  (InvSync.gs's `invCatalogMap_`).
+- Up to an hour behind the snapshot, which is itself as old as old Sellora's last inventory refresh.
+
 ## Source amazon: catalog + stock (`CATALOG_SOURCE=amazon`, `STOCK_SOURCE=amazon`; `core/erp/catalog-amazon.ts`, `stock-amazon.ts`)
 Sellora's own build of each brand's catalog and stock set from Amazon, translated from InvSync.gs's `cat`, `ship` and `inv`
 steps (read-only; every call is on the read-only list). It replaces the replrows bridge once its numbers match (the
