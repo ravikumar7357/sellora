@@ -62,7 +62,14 @@ export interface PartRun {
   /** what goes into the run's details for this part and brand */
   details?: Record<string, unknown>;
 }
-export type PartRunner = (brand: Brand, run: { full: boolean; now: () => number }) => Promise<PartRun>;
+/** `deadline` (ms): when this run's work must end, shared by every part and brand of the run (RUN_WORK_MS, or
+ *  FULL_WORK_MS with --full). A runner stops starting new work by then and carries on next run. */
+export type PartRunner = (brand: Brand, run: { full: boolean; now: () => number; deadline?: number }) => Promise<PartRun>;
+/** The work of one hourly run, for every part of both brands together: under the job's 50-minute lease, so a run never
+ *  outlives its lease and two runs never overlap. */
+export const RUN_WORK_MS = 45 * 60_000;
+/** --full (by hand, e.g. the orders history): as long as it takes, up to 12 hours. */
+export const FULL_WORK_MS = 12 * 3600_000;
 const PART_TABLE: Record<PartName, string> = { orders: 'orders', catalog: 'catalog', stock: 'erp_stock' };
 
 interface CopyState {
@@ -114,6 +121,7 @@ export function catalogForTable(rows: CatalogLine[]): { rows: CatalogLine[]; dro
 
 export async function copyFromErp(d: ErpCopyDeps): Promise<JobResult> {
   const now = d.now ?? Date.now;
+  const runDeadline = now() + (d.full ? FULL_WORK_MS : RUN_WORK_MS);
   let state = freshState();
   const raw = await d.props.getProperty(ERP_COPY_STATE);
   if (raw) {
@@ -154,7 +162,7 @@ export async function copyFromErp(d: ErpCopyDeps): Promise<JobResult> {
     try {
       const runner = d.others?.[part];
       if (!runner) throw new Error(`${part} source "${source}" is not built yet`);
-      const r = await runner(b, { full: !!d.full, now });
+      const r = await runner(b, { full: !!d.full, now, deadline: runDeadline });
       Object.assign(o, r.details ?? {}, { rows: r.rows });
       written += r.rows;
       if (r.keptOld) keptOld = true;

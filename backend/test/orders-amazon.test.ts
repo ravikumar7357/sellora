@@ -165,3 +165,13 @@ test('the job: ORDERS_SOURCE=amazon runs with no ERP_SYNC names; the history sta
   assert.ok(!('skipped' in job), JSON.stringify(job));
   assert.equal(addDays('2025-01-31', 29), '2025-03-01');
 });
+
+test('the run\'s shared deadline: the orders pull stops starting reports when the whole run\'s time is used', async () => {
+  const amz = new OrdersAmazon();
+  amz.orders.SP = [order('100-1', '2026-12-11T18:00:00Z', 'NAP-1')];
+  const r = ordersRig(amz);
+  // a deadline 2 minutes away (its own budget is 20): it starts no window in the last minute, each report takes 15 s here
+  const res = await r.runWith('SP', { deadline: r.clock.t + 2 * 60_000 });
+  assert.equal(amz.asked.length, 4, 'four 15-second reports fit before deadline − 1 minute; the history (24 windows) is not finished');
+  assert.match(String(res.details!.history), /^through |^at /);
+});

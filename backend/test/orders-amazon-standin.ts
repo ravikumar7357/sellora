@@ -97,5 +97,6 @@ export function ordersRig(amz: OrdersAmazon, startIso = '2026-12-12T10:00:00Z', 
   const orders = new MemoryOrdersStore(), props = new MemoryPropertyStore();
   const runner = ordersFromAmazon({ sp, fetch: doFetch as never, sleep, orders, props, log });
   const run = (b: Brand, full = false) => runner(b, { full, now: () => clock.t });
-  return { clock, orders, props, run, logs };
+  const runWith = (b: Brand, o: { full?: boolean; deadline?: number }) => runner(b, { full: !!o.full, now: () => clock.t, ...(o.deadline ? { deadline: o.deadline } : {}) });
+  return { clock, orders, props, run, runWith, logs };
 }
