@@ -86,13 +86,13 @@ Amazon call.
 | `cache` (Ads tabs) | adsCacheRead_ (AdsEntities.gs:114) | R | SHEET Ads cache (the 7 `ADS_TABS`) | core | 218–221 |
 | `cache` (other tabs) | cacheRead_ (Nightly.gs:129) · lmCacheRead_ (ListingMatch.gs:168) for `lm(Meta\|Listings_\|Catalog_\|Aplus_)` | R | SHEET main cache · SHEET Listing cache | core | 223–226 |
 | `cacheState` | nState_ (Nightly.gs:139) | R | PROPS `NIGHTLY_STATE` | core | 227 |
-| `limg:get` | limgGet_ (ListingImages.gs:148) | R (+W seller id) | SP listings + catalog, PROPS `<b>_SELLER_ID` | listing · **SHADOW** (7a) | 236 |
-| `lfix:get` | lfixGet_ (ListingFix.gs:20) | R | SP listings (issues, attributes) | listing · **SHADOW** (7a) | 238 |
-| `lfix:schema` | lfixSchema_ (ListingFix.gs:77) | R | SP product type definitions, CACHE | listing · **SHADOW** (7a) | 239 |
+| `limg:get` | limgGet_ (ListingImages.gs:148) | R (+W seller id) | SP listings + catalog, PROPS `<b>_SELLER_ID` | listing · **NEW** (7a, 12 Dec) | 236 |
+| `lfix:get` | lfixGet_ (ListingFix.gs:20) | R | SP listings (issues, attributes) | listing · **NEW** (7a, 12 Dec) | 238 |
+| `lfix:schema` | lfixSchema_ (ListingFix.gs:77) | R | SP product type definitions, CACHE | listing · **NEW** (7a, 12 Dec) | 239 |
 | `lfix:history` | lfixHistory_ (ListingFix.gs:154) | R | PROPS `LFIX_LOG` | listing · **SHADOW** (7a) | 240 |
-| `lfix:content` | lfixContent_ (ListingFix.gs:164) | R | SP listings | listing · **SHADOW** (7a) | 241 |
-| `lfix:cat` | inline → limgSp_ (ListingImages.gs:52) | R | SP catalog | listing · **SHADOW** (7a) | 242 |
-| `lfix:comp` | lcreateComp_ (ListingCreate.gs:74) | R | SP catalog (competitor ASINs) | listing · **SHADOW** (7a) — parity differs until the live Apps Script has the 9 Dec paste (Parts 1 and 2) | 243 |
+| `lfix:content` | lfixContent_ (ListingFix.gs:164) | R | SP listings | listing · **NEW** (7a, 12 Dec) | 241 |
+| `lfix:cat` | inline → limgSp_ (ListingImages.gs:52) | R | SP catalog | listing · **NEW** (7a, 12 Dec) | 242 |
+| `lfix:comp` | lcreateComp_ (ListingCreate.gs:74) | R | SP catalog (competitor ASINs) | listing · **NEW** (7a, 12 Dec) — parity differs until the live Apps Script has the 9 Dec paste (Parts 1 and 2) | 243 |
 | `lfeed:status` | lfeedStatus_ (ListingFeed.gs:229) | R | SP feeds (result document) | listing · **SHADOW** (7a) | 244 |
 | `lfeed:log` | lfeedLogRead_ (ListingFeed.gs:273) | R | SHEET feed log (`LFEED_LOG_ID`) | listing · **SHADOW** (7a) | 245 |
 | `limg:history` | limgHistory_ (ListingImages.gs:377) | R | PROPS `LIMG_LOG` | listing · **SHADOW** (7a) | 246 |

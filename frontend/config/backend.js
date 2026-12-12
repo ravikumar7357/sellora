@@ -30,5 +30,15 @@ window.SELLORA_BACKEND = {
     'asin': 'new',
     'research': 'new',
     'dd': 'new',
+    /* G6a listing reads (12 Dec 2026): parity batch-7a "Same answer" on both brands (CPC once CPC_SELLER_ID was set).
+     * limg:get: Amazon may list a SKU's statuses in either order (BUYABLE,DISCOVERABLE) — the same .join(',') as Apps Script.
+     * NOT yet: limg:page (Amazon gives a new page code each ask, so parity cannot compare it), lfix:history, limg:history,
+     * lfeed:* (the change logs are copied on switch day; lfeed:* is not in the live Apps Script yet). */
+    'limg:get': 'new',
+    'lfix:get': 'new',
+    'lfix:schema': 'new',
+    'lfix:content': 'new',
+    'lfix:cat': 'new',
+    'lfix:comp': 'new',
   },
 };
