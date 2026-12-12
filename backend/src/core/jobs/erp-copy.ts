@@ -45,7 +45,25 @@ export const ERP_COPY_STATE = 'ERP_COPY_STATE';
 /** A set incomplete for longer than this, hour after hour, is told to a person once (jobAlert_). */
 export const INCOMPLETE_ALERT_MS = 12 * 3600_000;
 
-export type ErpSource = 'erp-sync' | 'none';
+export type ErpSource = 'erp-sync' | 'none' | 'repl' | 'amazon';
+
+/* OTHER SOURCES (12 Dec, the hybrid plan). A part whose source is not erp-sync / none is handed to a PartRunner, one per
+ * part and source, registered in core/jobs/sources.ts (each person adds their own line there, so nobody edits this file
+ * for a new source). The runner writes through the same stores (orders.replaceMonth, catalog.replaceAll, stock.replace)
+ * and keeps its own place in job_cursor if it needs one. This file only counts, signals and logs. */
+export type PartName = 'orders' | 'catalog' | 'stock';
+export interface PartRun {
+  /** rows written this run */
+  rows: number;
+  /** Sellora's old rows were kept (the source answered nothing / was incomplete) */
+  keptOld?: boolean;
+  /** something was written: the live signal table:<part> is sent for this brand */
+  changed?: boolean;
+  /** what goes into the run's details for this part and brand */
+  details?: Record<string, unknown>;
+}
+export type PartRunner = (brand: Brand, run: { full: boolean; now: () => number }) => Promise<PartRun>;
+const PART_TABLE: Record<PartName, string> = { orders: 'orders', catalog: 'catalog', stock: 'erp_stock' };
 
 interface CopyState {
   v: 2;
@@ -64,7 +82,10 @@ export interface ErpCopyDeps {
   ordersSource: ErpSource;
   catalogSource: ErpSource;
   stockSource: ErpSource;
-  erp: ErpSync;
+  /** null when no part reads ERP_SYNC */
+  erp: ErpSync | null;
+  /** the runners for the parts whose source is not erp-sync / none (core/jobs/sources.ts) */
+  others?: Partial<Record<PartName, PartRunner>>;
   orders: OrdersTable;
   catalog: CatalogTable;
   stock: ErpStockStore;
@@ -121,15 +142,39 @@ export async function copyFromErp(d: ErpCopyDeps): Promise<JobResult> {
   const complete = (name: string) => { delete state.incomplete[name]; };
   const completeAll = (prefix: string) => { for (const k of Object.keys(state.incomplete)) if (k === prefix || k.startsWith(prefix + ' ')) delete state.incomplete[k]; };
 
+  const sync = (): ErpSync => {
+    if (!d.erp) throw new ErpSyncError('settings', 'ERP_SYNC_URL / ERP_SYNC_TOKEN are not set');
+    return d.erp;
+  };
+  /** A part from another source (sources.ts): counted, signalled and logged here; its error fails only that part. */
+  const other = async (part: PartName, source: ErpSource, b: Brand) => {
+    parts++;
+    const o: Record<string, unknown> = { source, rows: 0 };
+    details[part + b] = o;
+    try {
+      const runner = d.others?.[part];
+      if (!runner) throw new Error(`${part} source "${source}" is not built yet`);
+      const r = await runner(b, { full: !!d.full, now });
+      Object.assign(o, r.details ?? {}, { rows: r.rows });
+      written += r.rows;
+      if (r.keptOld) keptOld = true;
+      if (r.changed) await d.tableWritten(PART_TABLE[part], b);
+    } catch (e) {
+      failedParts++; o.error = msg(e);
+      d.log?.warn({ brand: b, part, source, error: o.error }, `erp copy: ${part} (${source}) failed`);
+    }
+  };
+
   try {
     for (const b of ERP_BRANDS) {
       /* ---- orders ---- */
-      if (d.ordersSource !== 'none') {
+      if (d.ordersSource !== 'erp-sync' && d.ordersSource !== 'none') await other('orders', d.ordersSource, b);
+      else if (d.ordersSource !== 'none') {
         parts++;
         const o: Record<string, unknown> = { copied: [] as string[], same: 0, keptOld: [] as string[], incomplete: [] as string[], notInErp: [] as string[], rows: 0 };
         details['orders' + b] = o;
         try {
-          const list = await d.erp.list('ord', b);
+          const list = await sync().list('ord', b);
           const old = await d.orders.monthCounts(b);
           const st = (state.orders[b] ??= { top: null, months: {} });
           const keys = monthKeys(list);
@@ -138,7 +183,7 @@ export async function copyFromErp(d: ErpCopyDeps): Promise<JobResult> {
               const m = st.months[ym];
               return !!m && m.k === (keys.get(ym) ?? '') && (m.n === 0 || (old[ym] ?? 0) === m.n);
             });
-          const sum = quiet || !list.index ? null : await ordersTop(d.erp, b);
+          const sum = quiet || !list.index ? null : await ordersTop(sync(), b);
           if (quiet) {
             o.same = Object.values(st.months).filter(m => m.n > 0).length;
             completeAll('ord ' + b);
@@ -152,7 +197,7 @@ export async function copyFromErp(d: ErpCopyDeps): Promise<JobResult> {
               if (count <= 0) { st.months[ym] = { k: listKey, n: 0 }; complete(name); continue; }
               const m = st.months[ym];
               if (!d.full && m && m.k === listKey && m.n === count && (old[ym] ?? 0) === count) { (o.same as number)++; complete(name); continue; }
-              const got = await ordersMonth(d.erp, b, ym, count);
+              const got = await ordersMonth(sync(), b, ym, count);
               if (got.state === 'incomplete') {
                 (o.incomplete as string[]).push(ym);
                 if ((old[ym] ?? 0) > 0) keptOld = true;
@@ -185,25 +230,26 @@ export async function copyFromErp(d: ErpCopyDeps): Promise<JobResult> {
       }
 
       /* ---- catalog ---- */
-      if (d.catalogSource !== 'none') {
+      if (d.catalogSource !== 'erp-sync' && d.catalogSource !== 'none') await other('catalog', d.catalogSource, b);
+      else if (d.catalogSource !== 'none') {
         parts++;
         const c: Record<string, unknown> = { rows: 0 };
         details['catalog' + b] = c;
         const name = 'cat ' + b;
         try {
-          const list = await d.erp.list('cat', b);
+          const list = await sync().list('cat', b);
           const oldN = (await d.catalog.rows(b)).length;
           const st = state.catalog[b];
           if (!list.index) {
             if (oldN) { keptOld = true; c.keptOld = 'no catalog in the ERP: kept'; } else c.note = 'the ERP has no catalog for this brand yet';
           } else {
-            let ed = await catalogEdits(d.erp, b, !d.full && st?.edit ? st.edit : undefined);
+            let ed = await catalogEdits(sync(), b, !d.full && st?.edit ? st.edit : undefined);
             const editMoved = ed.state === 'doc' ? ed.updateTime !== (st?.edit ?? '') || !st : ed.state === 'none' ? (st?.edit ?? '') !== '' : false;
             if (!d.full && st && st.k === setKey(list.index.updateTime, list.docs) && !editMoved && oldN) {
               c.same = true;
               complete(name);
             } else {
-              const got = await catalogSet(d.erp, b);
+              const got = await catalogSet(sync(), b);
               if (got.state === 'none') {
                 if (oldN) { keptOld = true; c.keptOld = 'no catalog in the ERP: kept'; } else c.note = 'the ERP has no catalog for this brand yet';
               } else if (got.state === 'incomplete') {
@@ -211,7 +257,7 @@ export async function copyFromErp(d: ErpCopyDeps): Promise<JobResult> {
                 await incomplete(name, got);
               } else {
                 complete(name);
-                if (ed.state === 'unchanged') ed = await catalogEdits(d.erp, b);   // the set moved, the edits did not: their body is needed
+                if (ed.state === 'unchanged') ed = await catalogEdits(sync(), b);   // the set moved, the edits did not: their body is needed
                 const edits = ed.state === 'doc' ? ed.edits : {};
                 const { rows, dropped } = catalogForTable(catalogLines(got.rows, edits));
                 if (!rows.length && oldN) { keptOld = true; c.keptOld = 'the ERP catalog is empty: kept'; }
@@ -233,13 +279,14 @@ export async function copyFromErp(d: ErpCopyDeps): Promise<JobResult> {
       }
 
       /* ---- stock ---- */
-      if (d.stockSource !== 'none') {
+      if (d.stockSource !== 'erp-sync' && d.stockSource !== 'none') await other('stock', d.stockSource, b);
+      else if (d.stockSource !== 'none') {
         parts++;
         const s: Record<string, unknown> = { rows: 0 };
         details['stock' + b] = s;
         const name = 'inv ' + b;
         try {
-          const list = await d.erp.list('inv', b);
+          const list = await sync().list('inv', b);
           const have = await d.stock.info(b);
           const none = () => { if (have) { keptOld = true; s.keptOld = 'no stock in the ERP: kept'; } else s.note = 'the ERP has no stock for this brand yet'; };
           if (have) { s.has = have.rows; s.bytes = have.bytes; s.erpAt = have.erpAt; }
@@ -248,7 +295,7 @@ export async function copyFromErp(d: ErpCopyDeps): Promise<JobResult> {
             s.same = true;
             complete(name);
           } else {
-            const got = await stockSet(d.erp, b);
+            const got = await stockSet(sync(), b);
             if (got.state === 'none') none();
             else if (got.state === 'incomplete') {
               s.incomplete = got.why; if (have) keptOld = true;
@@ -281,8 +328,8 @@ export async function copyFromErp(d: ErpCopyDeps): Promise<JobResult> {
     await save().catch(() => undefined);   // the incomplete streaks and what was copied, whatever happened after
   }
 
-  details.requests = d.erp.sent;
-  d.log?.info({ written, keptOld, failedParts, requests: d.erp.sent }, 'erp copy done');
+  details.requests = d.erp?.sent ?? 0;
+  d.log?.info({ written, keptOld, failedParts, requests: d.erp?.sent ?? 0 }, 'erp copy done');
   if (parts && failedParts === parts) {
     const first = Object.values(details).find(v => v && typeof v === 'object' && 'error' in (v as object)) as { error?: string } | undefined;
     throw new Error('every part failed — first: ' + (first?.error ?? '?'));
