@@ -13,6 +13,7 @@ export default tseslint.config(
     ignores: [
       '**/node_modules/**', '**/dist/**',
       'frontend/src/**', 'frontend/public/**',
+      'frontend/vendor/**',   // copies of ridhi-apps files (frontend/vendor/*/FROM.txt), never edited here
       'frontend/tests/**', '!frontend/tests/sellora-*-test.js',
     ],
   },
