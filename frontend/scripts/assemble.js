@@ -16,6 +16,7 @@
  * What this build adds (and --plain leaves out): ONE classic <script> just before </head> holding config/backend.js (which
  * backend answers each route) and runtime/backend-switch.js (sends a route to that backend). With every route on
  * "apps-script" — the default — the switch passes every request through untouched, so the page works exactly as today.
+ * It also writes the page's few "/…" addresses without the leading "/" (ROOT_PATHS below), so they work under /sellora/.
  *
  * Not supported here (Pricing-App's ORDER uses none of them today; this stops loudly if it ever does): "@shared/" and
  * "@meera/" entries, and .ts files. */
@@ -84,6 +85,28 @@ function switchScript(front = FRONT) {
   return `<script>/* Sellora backend switch: frontend/config/backend.js + runtime/backend-switch.js */\n${cfg}\n${run}</script>\n`;
 }
 
+/* ROOT PATHS → RELATIVE (not with --plain). The page is served at https://erp.ridhiblockprint.info/sellora/, not at the
+ * top of a domain, so an address starting with "/" asks the ERP's site and gets a 404 (products.js, live-data.js, the
+ * logo, the Guide), or reads the ERP's page instead of Sellora's (the "new version is out" check). Written without the
+ * leading "/", each one is asked under /sellora/ — and still works at the top of a domain (the tunnel, a subdomain).
+ * frontend/src is a copy that is never edited here, so the build makes the change. Each string must be found exactly
+ * as often as listed: when a sync from Pricing-App changes one, the build stops instead of quietly shipping a 404. */
+const ROOT_PATHS = [
+  ['src="/products.js', 'src="products.js', 1],     // the "By product" report on Live vs Last Year
+  ['src="/live-data.js', 'src="live-data.js', 1],   // Live vs Last Year's figures from Supabase (sellora.page_data)
+  ['href="/logo.png"', 'href="logo.png"', 2],       // the tab icon and the home-screen icon
+  ["open('/guide/'", "open('guide/'", 1],           // the Guide button
+  ["fetch('/', { method: 'HEAD'", "fetch('./', { method: 'HEAD'", 1],  // "a new version is out": Sellora's page, not the ERP's
+];
+function relativePaths(out) {
+  for (const [from, to, want] of ROOT_PATHS) {
+    const got = out.split(from).length - 1;
+    if (got !== want) throw new Error(`root path ${from}: expected ${want} in the page, found ${got} — update ROOT_PATHS in scripts/assemble.js`);
+    out = out.split(from).join(to);
+  }
+  return out;
+}
+
 function assemble({ plain = false, src = SRC, front = FRONT } = {}) {
   const shell = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
   const files = appFiles(src);
@@ -107,7 +130,7 @@ function assemble({ plain = false, src = SRC, front = FRONT } = {}) {
   if (plain) return out;
   const head = out.indexOf('</head>');
   if (head < 0) throw new Error('src/index.html has no </head> to put the backend switch before');
-  return out.slice(0, head) + switchScript(front) + out.slice(head);
+  return relativePaths(out.slice(0, head) + switchScript(front) + out.slice(head));
 }
 
 if (require.main === module) {
@@ -124,4 +147,4 @@ if (require.main === module) {
   fs.writeFileSync(PUB, out);
   console.log(`public/index.html assembled from src/ (${(Buffer.byteLength(out) / 1024).toFixed(0)} KB, sha256 ${sha(out).slice(0, 16)})`);
 }
-module.exports = { assemble, appFiles };
+module.exports = { assemble, appFiles, ROOT_PATHS };
