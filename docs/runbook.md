@@ -405,6 +405,42 @@ Sellora asks Amazon for the orders report itself (read-only, with the brand's SP
    `select brand, day_pt, count(*), sum(units), sum(revenue) from sellora.orders where day_pt >= '2026-11-01' group by 1, 2 order by 1, 2;`
    against old Sellora's daily sales page for the same days.
 
+**Catalog + stock straight from Amazon (`CATALOG_SOURCE=amazon`, `STOCK_SOURCE=amazon`, 12 Dec, the hybrid plan).** No
+ERP_SYNC and no replrows bridge: Sellora builds each brand's catalog and stock set from Amazon itself (read-only, with the
+brand's SP-API login), by InvSync.gs's rules (`backend/src/core/erp/catalog-amazon.ts`, `stock-amazon.ts`; every rule and
+every difference in `backend/src/core/erp/README.md`, "Source amazon: catalog + stock"). It REPLACES the replrows bridge,
+but only once its numbers match. Until then the droplet stays on `repl` (or `erp-sync`).
+1. **The tables must already hold a copy** (the catalog's hand-typed values exist only there): run with
+   `CATALOG_SOURCE=repl` and `STOCK_SOURCE=repl` (or `erp-sync`) and `sellora erp-copy` at least once. The amazon catalog
+   refuses to build a brand that has no catalog rows yet.
+2. **The ERP's stock settings:** ask Ravi for the ERP app's Settings (Air / Sea / AWD transit days, month cutoff day) and
+   put them in `/opt/sellora/.env` as `AMAZON_STOCK_SETTINGS=air=15,sea=80,awd=7,cutoff=20` (those are the defaults when
+   empty). Restart.
+3. **Compare, writing nothing:** right after a fresh `sellora erp-copy` (so the tables are the repl / ERP copy of this
+   hour), run
+   ```
+   sellora erp-copy --compare 5
+   ```
+   For each brand it builds the stock and the catalog from Amazon NOW (reads only; up to 30 minutes per brand while
+   Amazon makes the two catalog reports) and prints, next to what `sellora.erp_stock` / `sellora.catalog` hold:
+   `columns the same, same order` (must be), the SKU counts and the SKUs only on one side, six column totals, and for the
+   5 best sellers every main column (`Total Stock`, `fulfillable`, `reserved`, `inbound_*`, `AWD *`, `Last 7/30/90 Days`,
+   `Last 90 Days $`, `Air DoS`) and the catalog fields (`asin`, `fnsku`, `parent_asin`, `title`, `image_url`, `color`,
+   `size`, `sub_category`, `listing_type`). Equal values print as `name=value`; a difference as `name: amazon X ≠ held Y`.
+   Nothing is written, no state is kept. (`--compare 10` for 10 SKUs, at most 50.)
+4. **Then old Sellora:** open old Sellora's Inventory page (the FabriCrush Inventory app) for the same 5 SKUs per brand
+   and check `Total Stock`, `inbound_*`, `Last 30 Days`, `Last 90 Days $` and `Air DoS` against the `amazon` values.
+5. **Expected small differences** (not a reason to wait): stock that moved between the two builds (the repl / ERP set is
+   rebuilt every 3 hours: compare right after its build); `Today` / `Yesterday` / `Last 7 Days` when the orders tables
+   differ; `Air DoS` / `Sea DoS` by a few days when the AWD or shipment dates differ by a day.
+6. **Switch** only when, for **both** brands, on two compares on different days: the columns are the same, the SKU counts
+   match (a few new / gone listings at most), the stock figures of the 5 SKUs are equal, and `Last 30 Days` /
+   `Last 90 Days $` match old Sellora. Then in `/opt/sellora/.env`: `CATALOG_SOURCE=amazon`, `STOCK_SOURCE=amazon`;
+   restart; `sellora erp-copy --full`; the details say `stock<B>: rows …` and `catalog<B>: rows …` for SP and CPC.
+7. **Then every hour** (`TIMERS=1`) or by hand `sellora erp-copy`: the stock is built every 3 hours (0, 3 … 21 o'clock
+   India time), the catalog once a day from 06:00; in between the details say `same: built … next …`. A catalog report
+   Amazon is still making says `inProgress: … (goes on next hour)`. To go back: set the two names to `repl` again, restart.
+
 **Reading a run** (`job_runs`, job `erpCopy`; the same details are printed by `sellora erp-copy`):
 
 | You see | It means | Do |

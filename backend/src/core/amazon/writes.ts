@@ -56,6 +56,13 @@ export const SP_KNOWN_READS: { name: string; method: 'GET' | 'POST' | 'PATCH' | 
   // batch 12a-5 (lmTick's daily A+ read, Vishesh): every A+ document of a seller, page by page. Only the GET: a POST on the
   // same path is createContentDocument, and stays a write
   { name: 'searchContentDocuments (A+)', method: 'GET', path: /^\/aplus\/2020-11-01\/contentDocuments(\?|$)/ },
+  // the hourly copy, STOCK_SOURCE=amazon (core/erp/stock-amazon.ts, 12 Dec): InvSync.gs's inv + ship steps. FBA stock with
+  // details, and AWD (Amazon Warehousing and Distribution) stock and inbound shipments — GET only; the AWD POST / PUT paths
+  // (createInbound, updateInbound, confirmInbound …) stay writes. (The FBA inbound v0 reads are batch 14's, above.)
+  { name: 'getInventorySummaries', method: 'GET', path: /^\/fba\/inventory\/v1\/summaries(\?|$)/ },
+  { name: 'listInventory (AWD)', method: 'GET', path: /^\/awd\/2024-05-09\/inventory(\?|$)/ },
+  { name: 'listInboundShipments (AWD)', method: 'GET', path: /^\/awd\/2024-05-09\/inboundShipments(\?|$)/ },
+  { name: 'getInboundShipment (AWD)', method: 'GET', path: /^\/awd\/2024-05-09\/inboundShipments\/[^/?]+(\?|$)/ },
 ];
 
 /** True when the call's query has exactly ONE `mode`, written exactly `mode=<want>` (no encoding: `mode=VALIDATION%5FPREVIEW`
@@ -95,6 +102,8 @@ export const SP_REPORT_TYPES_READ: { type: string; by: string }[] = [
   { type: 'GET_LEDGER_DETAIL_VIEW_DATA', by: 'the reimbLedger job (batch 14)' },
   { type: 'GET_MERCHANTS_LISTINGS_FYP_REPORT', by: 'lmTick: the Suppressed listings report (batch 12a-2)' },
   { type: 'GET_FLAT_FILE_ALL_ORDERS_DATA_BY_ORDER_DATE_GENERAL', by: 'the hourly copy, ORDERS_SOURCE=amazon: Sellora\'s own orders pull (core/erp/orders-amazon.ts, 12 Dec)' },
+  // GET_MERCHANT_LISTINGS_ALL_DATA (first line) is also asked by the hourly copy, CATALOG_SOURCE=amazon (core/erp/catalog-amazon.ts)
+  { type: 'GET_FBA_MYI_UNSUPPRESSED_INVENTORY_DATA', by: 'the hourly copy, CATALOG_SOURCE=amazon: the FNSKUs of Sellora\'s own catalog (core/erp/catalog-amazon.ts, 12 Dec)' },
 ];
 
 /** THE KNOWN ADS READS, by name (batch 6, 8 Dec 2026): the Ads API calls the ported ads routes make. isAdsWrite already

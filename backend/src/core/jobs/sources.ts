@@ -11,11 +11,18 @@
 import type { Services } from '../services.ts';
 import type { PartName, PartRunner } from './erp-copy.ts';
 import { ordersFromAmazon } from '../erp/orders-amazon.ts';
+import { catalogFromAmazon } from '../erp/catalog-amazon.ts';
+import { amazonDeps, stockFromAmazon } from '../erp/stock-amazon.ts';
 
-export type SourceMaker = (s: Services) => PartRunner | { missing: string[] };
+/** `sellora erp-copy --compare` (src/cli/erp-copy.ts): the amazon catalog + stock built now, written nowhere, next to the tables. */
+export { amazonDeps, compareSources } from '../erp/stock-amazon.ts';
+
+export type SourceMaker =(s: Services) => PartRunner | { missing: string[] };
 
 export const SOURCE_RUNNERS: Partial<Record<`${PartName}:${string}`, SourceMaker>> = {
   'orders:amazon': s => (s.orders && s.props
     ? ordersFromAmazon({ sp: s.sp, fetch: s.fetch, sleep: s.sleep, orders: s.orders, props: s.props, log: s.log })
     : { missing: ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] }),
+  'catalog:amazon': s => { const d = amazonDeps(s); return d ? catalogFromAmazon(d) : { missing: ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] }; },
+  'stock:amazon': s => { const d = amazonDeps(s); return d ? stockFromAmazon(d) : { missing: ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] }; },
 };
