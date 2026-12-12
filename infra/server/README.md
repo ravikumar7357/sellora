@@ -28,7 +28,7 @@ the page still asks Apps Script for everything.
 | `install-front-door.sh` | puts that file live, runs `nginx -t`, takes it away again if nginx refuses, reloads only if the test passed | `/opt/sellora/` |
 | `sellora` | the Sellora command: `health`, `logs`, `erp-copy`, `mirror`, `reimb`, `adsjobs`, `job-runs`, `copy-once`, `parity` | `/opt/sellora/` (root-owned) |
 | `.env.example` | the list of setting NAMES (no values) | becomes `/opt/sellora/.env` |
-| `../../.github/workflows/deploy-test.yml`, `deploy-live.yml` | checks, build, push to ghcr.io, deploy as `deploy-sellora` (by hand only) | GitHub |
+| `../../.github/workflows/deploy-test.yml`, `deploy-live.yml` | checks, build, push to ghcr.io, deploy as `deploy-sellora` (TEST: by itself after CI passes on a push to main, or by hand; LIVE: by hand only) | GitHub |
 
 **Never in any of these scripts:** installing Docker, the firewall, certbot, upgrades, reboots, another project's
 folder or its `.env`, or the ERP's database keys. `tools/infra-server.test.js` fails the build if one appears.

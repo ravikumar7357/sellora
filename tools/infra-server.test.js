@@ -169,7 +169,7 @@ test('both deploy workflows do their SSH through .github/scripts/sellora-ssh.sh 
   assert.match(s, /^trap 'rm -rf "\$work"' EXIT/m, 'the private key is deleted even when ssh fails');
   assert.match(s, /-o StrictHostKeyChecking=yes -o UserKnownHostsFile="\$known"/, 'never trusts an unknown host');
   assert.match(s, /deploy-sellora@"\$HOST" "\$1"/);
-  for (const [f, tag] of [['deploy-test.yml', '"test-${{ github.sha }}"'], ['deploy-live.yml', '"live-$COMMIT"']]) {
+  for (const [f, tag] of [['deploy-test.yml', '"test-$COMMIT"'], ['deploy-live.yml', '"live-$COMMIT"']]) {
     const w = read('.github', 'workflows', f);
     const check = w.indexOf('      - name: Deploy secrets are readable\n'), checkout = w.indexOf('      - uses: actions/checkout@v4\n');
     assert.ok(checkout >= 0 && check > checkout, f + ': the secrets are checked right after the checkout');
@@ -181,4 +181,19 @@ test('both deploy workflows do their SSH through .github/scripts/sellora-ssh.sh 
   if (process.platform === 'win32') { t.skip('Windows: CI runs bash -n'); return; }
   const r = spawnSync('bash', ['-n', join(ROOT, '.github', 'scripts', 'sellora-ssh.sh')], { encoding: 'utf8' });
   assert.equal(r.status, 0, SSH + ': ' + r.stderr);
+});
+
+test('deploy TEST starts by itself only after CI passed on a push to main; deploy LIVE stays by hand', () => {
+  const w = read('.github', 'workflows', 'deploy-test.yml');
+  assert.match(w, /^  workflow_dispatch:$/m, 'still runnable by hand');
+  assert.match(w, /^  workflow_run:\n {4}workflows: \['Sellora — CI'\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m, 'after CI, main only');
+  for (const cond of ["github.event.workflow_run.conclusion == 'success'", "github.event.workflow_run.event == 'push'",
+    "github.event.workflow_run.head_branch == 'main'", "needs.checks.result == 'success'"])
+    assert.ok(w.includes(cond), 'deploy runs only when: ' + cond);
+  assert.match(w, /^ {6}COMMIT: \$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}$/m, 'deploys the commit CI checked');
+  assert.match(w, /^ {10}ref: \$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}$/m, '…and checks out that commit');
+  assert.doesNotMatch(w, /test-\$\{\{ github\.sha \}\}/, 'no tag from github.sha (on workflow_run it is main now, not the checked commit)');
+  assert.match(w, /^concurrency:\n {2}group: sellora-deploy-test\n {2}cancel-in-progress: false$/m, 'one deploy at a time, never cut off');
+  const l = read('.github', 'workflows', 'deploy-live.yml');
+  assert.doesNotMatch(l, /^\s+(workflow_run|push|schedule):/m, 'deploy LIVE has no automatic trigger');
 });

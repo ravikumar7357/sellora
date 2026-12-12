@@ -1,7 +1,11 @@
-# SELLORA → the SHARED RIDHI DROPLET (/opt/sellora; infra/server/README.md), as test-<commit>. BY HAND ONLY for now
-# (Actions → "Sellora — deploy TEST" → Run workflow). No push trigger yet; when one is added, the checks below already
-# come first (rule 17: an automatic deploy only after GitHub's checks passed on that commit).
+# SELLORA → the SHARED RIDHI DROPLET (/opt/sellora; infra/server/README.md), as test-<commit>. Two ways it starts:
+#   AUTOMATIC  after "Sellora — CI" finished GREEN on a PUSH to main (workflow_run). The commit deployed is the one CI checked
+#              (workflow_run.head_sha), never "whatever main is now" (rule 17: an automatic deploy only after GitHub's
+#              checks passed on that commit). A red CI, a pull request or another branch deploys nothing.
+#   BY HAND    Actions → "Sellora — deploy TEST" → Run workflow: the checks below run first, as before.
+# deploy-live.yml stays by hand only (and needs a reviewer).
 #   1. checks  the whole of ci.yml (lint, types, every test, both images, the infra checks). Nothing is built if they fail.
+#              Skipped on the automatic run: CI has just passed on that very commit.
 #   2. deploy  builds both images, pushes them as test-<commit> to ghcr.io, and runs deploy-sellora.sh on the droplet as the
 #              deploy-sellora login (its key can run nothing else). The script checks both containers' health and goes
 #              back to the last good tag by itself. The switches stay 0 (forced in infra/server/docker-compose.yml).
@@ -18,7 +22,13 @@ name: Sellora — deploy TEST
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Sellora — CI']
+    types: [completed]
+    branches: [main]
 
+# one deploy at a time; a deploy that has started is never cut off (deploy-sellora.sh is mid-switch). Of the runs waiting,
+# GitHub keeps only the newest, so two quick pushes deploy the later one.
 concurrency:
   group: sellora-deploy-test
   cancel-in-progress: false
@@ -28,10 +38,20 @@ permissions:
 
 jobs:
   checks:
+    if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/ci.yml
 
   deploy:
     needs: checks
+    # by hand: after the checks above passed. Automatic: only when CI passed on a push to main (checks is then skipped).
+    if: >-
+      always() && (
+        (github.event_name == 'workflow_dispatch' && needs.checks.result == 'success') ||
+        (github.event_name == 'workflow_run' && needs.checks.result == 'skipped'
+          && github.event.workflow_run.conclusion == 'success'
+          && github.event.workflow_run.event == 'push'
+          && github.event.workflow_run.head_branch == 'main')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: sellora-test
@@ -41,9 +61,13 @@ jobs:
     env:
       IMAGE_BACKEND: ghcr.io/${{ github.repository_owner }}/sellora-backend
       IMAGE_FRONTEND: ghcr.io/${{ github.repository_owner }}/sellora-frontend
+      # the commit to deploy: the one CI checked (automatic), or the one this run was started on (by hand)
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
       HAS_KEYS: ${{ secrets.SELLORA_DEPLOY_HOST != '' && secrets.SELLORA_DEPLOY_SSH_KEY != '' && secrets.SELLORA_DEPLOY_KNOWN_HOSTS != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Deploy secrets are readable
         if: env.HAS_KEYS == 'true'
@@ -55,7 +79,7 @@ jobs:
 
       - name: Images build
         run: |
-          docker build --build-context tools=tools -t sellora-backend:check --build-arg SELLORA_COMMIT=${{ github.sha }} --build-arg SELLORA_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" backend
+          docker build --build-context tools=tools -t sellora-backend:check --build-arg SELLORA_COMMIT="$COMMIT" --build-arg SELLORA_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" backend
           docker build -t sellora-frontend:check frontend
 
       - name: Deploy is off — no secrets yet
@@ -74,8 +98,8 @@ jobs:
         if: env.HAS_KEYS == 'true'
         run: |
           IB=$(echo "$IMAGE_BACKEND" | tr '[:upper:]' '[:lower:]'); IF=$(echo "$IMAGE_FRONTEND" | tr '[:upper:]' '[:lower:]')
-          docker tag sellora-backend:check "$IB:test-${{ github.sha }}" && docker push "$IB:test-${{ github.sha }}"
-          docker tag sellora-frontend:check "$IF:test-${{ github.sha }}" && docker push "$IF:test-${{ github.sha }}"
+          docker tag sellora-backend:check "$IB:test-$COMMIT" && docker push "$IB:test-$COMMIT"
+          docker tag sellora-frontend:check "$IF:test-$COMMIT" && docker push "$IF:test-$COMMIT"
 
       - name: Switch the TEST server to these images (the droplet's script checks /health and rolls back)
         if: env.HAS_KEYS == 'true'
@@ -83,4 +107,4 @@ jobs:
           KEY: ${{ secrets.SELLORA_DEPLOY_SSH_KEY }}
           HOSTS: ${{ secrets.SELLORA_DEPLOY_KNOWN_HOSTS }}
           HOST: ${{ secrets.SELLORA_DEPLOY_HOST }}
-        run: bash .github/scripts/sellora-ssh.sh "test-${{ github.sha }}"
+        run: bash .github/scripts/sellora-ssh.sh "test-$COMMIT"
