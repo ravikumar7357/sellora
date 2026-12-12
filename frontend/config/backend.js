@@ -23,7 +23,12 @@ window.SELLORA_BACKEND = {
   /* What every route not listed below uses. Keep "apps-script" until Step 4 of the migration plan. */
   default: 'apps-script',
 
-  /* Route by route: "apps-script" or "new". Empty on purpose — Step 1 moves nothing. */
+  /* Route by route: "apps-script" or "new". To undo one, delete its line: Apps Script answers it again on the next load. */
   routes: {
+    /* G1 research (12 Dec 2026): parity batch-3 "Same answer" on both brands. Amazon live reads, no Supabase data needed.
+     * NOT children yet: its 30-day sales (qty30, amt30) come from the orders copy, empty until ERP_SYNC_URL + token are set. */
+    'asin': 'new',
+    'research': 'new',
+    'dd': 'new',
   },
 };

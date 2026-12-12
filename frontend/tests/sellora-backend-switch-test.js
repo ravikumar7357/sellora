@@ -23,10 +23,13 @@ function page(cfg) {
   return { window, calls, realFetch };
 }
 
-/* 1. As shipped (Step 1): nothing moves. */
+/* 1. As shipped: only the routes that passed parity move (docs/ownership.md marks them NEW); everything else is Apps Script. */
 const shipped = page(null);
+const MOVED = ['asin', 'research', 'dd'];   // G1, parity batch-3, 12 Dec 2026 (children waits for the ERP orders copy)
 ok('config/backend.js ships with default "apps-script"', shipped.window.SELLORA_BACKEND.default === 'apps-script');
-ok('…no route moved', Object.keys(shipped.window.SELLORA_BACKEND.routes).length === 0);
+ok('…only the routes that passed parity are moved: ' + MOVED.join(', '),
+  JSON.stringify(Object.keys(shipped.window.SELLORA_BACKEND.routes).sort()) === JSON.stringify([...MOVED].sort())
+  && MOVED.every(r => shipped.window.SELLORA_BACKEND.routes[r] === 'new'));
 ok('…the new backend address is the droplet\'s, over https', shipped.window.SELLORA_BACKEND.newBackendUrl === 'https://erp.ridhiblockprint.info/sellora/backend/exec');
 const u1 = new URL(AS); u1.searchParams.set('key', 'k'); u1.searchParams.set('lh', 'poll');
 const init1 = { redirect: 'follow' };
@@ -38,6 +41,13 @@ ok('a POST to Apps Script goes through untouched', shipped.calls[1].args[0] === 
 shipped.window.fetch('https://firestore.googleapis.com/v1/x');
 ok('a request to any other address goes through untouched', shipped.calls[2].args[0] === 'https://firestore.googleapis.com/v1/x');
 ok('the real fetch is called on window (no "Illegal invocation")', shipped.calls.every(c => c.self === shipped.window));
+const ua = new URL(AS); ua.searchParams.set('key', 'k'); ua.searchParams.set('asin', 'B0TEST');
+shipped.window.fetch(ua);
+const toNew = String(shipped.calls[shipped.calls.length - 1].args[0]);
+ok('as shipped, an ASIN lookup goes to the new backend with the same query', toNew.startsWith('https://erp.ridhiblockprint.info/sellora/backend/exec?') && /asin=B0TEST/.test(toNew) && /key=k/.test(toNew));
+const uc = new URL(AS); uc.searchParams.set('key', 'k'); uc.searchParams.set('children', 'B0P');
+shipped.window.fetch(uc);
+ok('…and children still goes to Apps Script', shipped.calls[shipped.calls.length - 1].args[0] === uc);
 
 /* 2. A route set to "new" without an address still goes to Apps Script. */
 const noAddr = page({ newBackendUrl: '', default: 'apps-script', routes: { 'lh:poll': 'new' } });
