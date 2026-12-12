@@ -114,8 +114,8 @@ Amazon call.
 | `traffic:fetch` | trafficFetch_ (WeeklyPpc.gs:345) | R | SP report (download) | ads · **SHADOW** (6) | 270 |
 | `sales30:chunk` | sales30Chunk_ (Research.gs:299) | R | INV orders | listing · **SHADOW** (7c) | 272 |
 | `sales30` | sales30All_ (Research.gs:274) | R | INV orders (whole scan) | listing · **SHADOW** (7c) | 273 |
-| `research` | researchProducts_ (Research.gs:383) | R | SP catalog search | research · **SHADOW** (3) | 278 |
-| `dd` | ddProxy_ (Research.gs:12) | R | DD | research · **SHADOW** (3) | 283 |
+| `research` | researchProducts_ (Research.gs:383) | R | SP catalog search | research · **NEW** (3, 12 Dec) | 278 |
+| `dd` | ddProxy_ (Research.gs:12) | R | DD | research · **NEW** (3, 12 Dec) | 283 |
 | `ba:check` | baCheck_ (BrandAnalytics.gs:13) | R | SP report (asks one to test access) | sales · **retire** (not ported, batch 5) | 287 |
 | `ba:create` | baCreate_ (BrandAnalytics.gs:98) | R | SP report (ask) | sales · **SHADOW** (5) | 290 |
 | `ba:poll` | baPoll_ (BrandAnalytics.gs:118) | R | SP report (poll + download) | sales · **SHADOW** (5) | 291 |
@@ -134,7 +134,7 @@ Amazon call.
 | `lh:bsr` | lhBsr_ (ListingHealth.gs:171) | R | SP catalog (sales ranks) | listing · **SHADOW** (7b) | 317 |
 | `notify:approval` | notifyApproval_ (Notifications.gs:37) | SEND | MAIL | listing · **SHADOW** (7b) | 320 |
 | `lh:aplus` | lhAplus_ (ListingHealth.gs:239) | R | SP A+ Content | listing · **retire** (not ported, C2) | 321 |
-| `asin` (the default) | fetchCatalog_, fetchOffers_, fetchFees_ (Lookups.gs:26, 51, 72) | R | SP catalog, pricing, fees | research · **SHADOW** (3) | 323–342 |
+| `asin` (the default) | fetchCatalog_, fetchOffers_, fetchFees_ (Lookups.gs:26, 51, 72) | R | SP catalog, pricing, fees | research · **NEW** (3, 12 Dec) | 323–342 |
 | `POST lads:put` | liveAdsPut_ (SalesLive.gs:541) | W | SHEET `monthAds`, `adsDay` | sales · **SHADOW** (9): switch only together with `liveSnapshotJob` | 392 |
 | `POST lads:drop` | liveAdsDrop_ (SalesLive.gs:576) | W | SHEET `monthAds`, `adsDay` | sales · **SHADOW** (9): switch only together with `liveSnapshotJob` | 393 |
 | `POST limg:patch` | limgPatch_ (ListingImages.gs:311) | **AMZ** + W | SP listings PATCH, PROPS `LIMG_LOG` | listing · **SHADOW** (10): behind `AMAZON_WRITES`; HELD from parity; go-live rule in docs/ownership.md | 394 |

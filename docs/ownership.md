@@ -155,9 +155,9 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `POST lads:drop` | POST | liveAdsDrop_ | SalesLive.gs | sales/live-yoy.js | sales | Vansh | SHADOW | batch 9; switches with `lads:put` |
 | `POST ai:sales_insight` | POST | saiInsight_ | SalesAI.gs | sales/sales-insight.js | sales | Vansh | SHADOW | batch 9; kept answers in `ai_saved`; best switched after the one-time copy of `SAI_KEEP` (`sellora copy-once`, part `sai`) |
 | `children` | GET | exploreChildren_ | Research.gs | inventory/inventory-age.js, listing/bsr-audit.js, listing/create-listing.js, listing/family-check.js, listing/fix-all.js, listing/image-manager.js, listing/kw-win.js, listing/launch.js, listing/listing-health-data.js, listing/parent-check.js, listing/season-planner.js, research/by-amazon-link.js, sales/forecast.js, sales/sales-alerts.js | research | Vansh | SHADOW | batch 3; reads orders through bookOpen_ |
-| `research` | GET | researchProducts_ | Research.gs | core/admin-access.js, core/nav.js, research/product-research.js | research | Vansh | SHADOW | batch 3 |
-| `dd` | GET | ddProxy_ | Research.gs | research/keywords.js | research | Vansh | SHADOW | batch 3; parity calls DataDive only with PARITY_DD=1 |
-| `asin` | GET | fetchCatalog_, fetchOffers_, fetchFees_ | Lookups.gs | core/backend.js | research | Vansh | SHADOW | batch 3 |
+| `research` | GET | researchProducts_ | Research.gs | core/admin-access.js, core/nav.js, research/product-research.js | research | Vansh | NEW | batch 3; NEW 12 Dec (page switched after parity) |
+| `dd` | GET | ddProxy_ | Research.gs | research/keywords.js | research | Vansh | NEW | batch 3; parity calls DataDive only with PARITY_DD=1; NEW 12 Dec (page switched after parity) |
+| `asin` | GET | fetchCatalog_, fetchOffers_, fetchFees_ | Lookups.gs | core/backend.js | research | Vansh | NEW | batch 3; NEW 12 Dec (page switched after parity) |
 | `ads:profiles` | GET | adsProfilesBoth_ | AdsApi.gs | — | ads | Vishesh | SHADOW | no caller in Sellora (a connection test; R-one Backend/ has a port): ported anyway — the quickest check that the droplet's Ads keys work. batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
 | `ads:ppcCreate` | GET | ppcCreate_ | AdsApi.gs | listing/launch.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
 | `ads:ppcRange` | GET | ppcCreateRange_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
