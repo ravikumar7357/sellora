@@ -68,11 +68,11 @@ Amazon call.
 |---|---|---|---|---|---|
 | `ping` | getToken_ (SpApi.gs:18) | R | SP (login only) | core | 139 |
 | `children` | exploreChildren_ (Research.gs:348) | R | SP catalog, INV orders | research · **SHADOW** (3) | 146 |
-| `ads:profiles` | adsProfilesBoth_ (AdsApi.gs:79) | R | ADS profiles, CACHE | ads · **SHADOW** (6) | 156 |
+| `ads:profiles` | adsProfilesBoth_ (AdsApi.gs:79) | R | ADS profiles, CACHE | ads · **NEW** (6, 12 Dec) | 156 |
 | `ads:ppcCreate` | ppcCreate_ (AdsApi.gs:503) | R | ADS report (ask) | ads · **SHADOW** (6) | 159 |
-| `ads:ppcRange` | ppcCreateRange_ (AdsApi.gs:533) | R | ADS report (ask) | ads · **SHADOW** (6) | 160 |
-| `ads:ppcStatus` | ppcStatus_ (AdsApi.gs:560) | R | ADS report (poll) | ads · **SHADOW** (6) | 161 |
-| `ads:ppcFetch` | ppcFetch_ (AdsApi.gs:575) | R | ADS report (download, gunzip) | ads · **SHADOW** (6) | 162 |
+| `ads:ppcRange` | ppcCreateRange_ (AdsApi.gs:533) | R | ADS report (ask) | ads · **NEW** (6, 12 Dec) | 160 |
+| `ads:ppcStatus` | ppcStatus_ (AdsApi.gs:560) | R | ADS report (poll) | ads · **NEW** (6, 12 Dec) | 161 |
+| `ads:ppcFetch` | ppcFetch_ (AdsApi.gs:575) | R | ADS report (download, gunzip) | ads · **NEW** (6, 12 Dec) | 162 |
 | `daily:sales` | dailySalesChunk_ (WeeklyPpc.gs:150) | R | INV orders | ads · **SHADOW** (6) | 164 |
 | `daily:recent` | dailyRecent_ (WeeklyPpc.gs:227) | R | INV orders (tail) | sales · **SHADOW** (5) | 166 |
 | `live:yoy` | liveYoy_ (SalesLive.gs:48) | R | SP Sales API, CACHE, PROPS `LIVE_ADS_<b>` (the ads the 15-min job stored — no Ads call here), SHOP, META | sales · **SHADOW** (5): switch only after batch 11 | 168 |
@@ -109,9 +109,9 @@ Amazon call.
 | `listing:basketAll` | basketAll_ (MarketBasket.gs:142) | R | SP report (collect) | listing · **SHADOW** (7c) | 263 |
 | `weekly:sales` | weeklySalesChunk_ (WeeklyPpc.gs:67) | R | INV orders | ads · **SHADOW** (6) | 266 |
 | `weekly:keys` | weeklyKeys_ (WeeklyPpc.gs:43) | R | nothing (date maths) | ads · **SHADOW** (6) | 267 |
-| `traffic:create` | trafficCreate_ (WeeklyPpc.gs:318) | R | SP report (ask) | ads · **SHADOW** (6) | 268 |
-| `traffic:status` | trafficStatus_ (WeeklyPpc.gs:330) | R | SP report (poll) | ads · **SHADOW** (6) | 269 |
-| `traffic:fetch` | trafficFetch_ (WeeklyPpc.gs:345) | R | SP report (download) | ads · **SHADOW** (6) | 270 |
+| `traffic:create` | trafficCreate_ (WeeklyPpc.gs:318) | R | SP report (ask) | ads · **NEW** (6, 12 Dec) | 268 |
+| `traffic:status` | trafficStatus_ (WeeklyPpc.gs:330) | R | SP report (poll) | ads · **NEW** (6, 12 Dec) | 269 |
+| `traffic:fetch` | trafficFetch_ (WeeklyPpc.gs:345) | R | SP report (download) | ads · **NEW** (6, 12 Dec) | 270 |
 | `sales30:chunk` | sales30Chunk_ (Research.gs:299) | R | INV orders | listing · **SHADOW** (7c) | 272 |
 | `sales30` | sales30All_ (Research.gs:274) | R | INV orders (whole scan) | listing · **SHADOW** (7c) | 273 |
 | `research` | researchProducts_ (Research.gs:383) | R | SP catalog search | research · **NEW** (3, 12 Dec) | 278 |
