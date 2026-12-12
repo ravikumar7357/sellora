@@ -185,8 +185,8 @@ test('both deploy workflows do their SSH through .github/scripts/sellora-ssh.sh 
 
 test('deploy TEST starts by itself only after CI passed on a push to main; deploy LIVE stays by hand', () => {
   const w = read('.github', 'workflows', 'deploy-test.yml');
-  assert.match(w, /^  workflow_dispatch:$/m, 'still runnable by hand');
-  assert.match(w, /^  workflow_run:\n {4}workflows: \['Sellora — CI'\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m, 'after CI, main only');
+  assert.match(w, /^ {2}workflow_dispatch:$/m, 'still runnable by hand');
+  assert.match(w, /^ {2}workflow_run:\n {4}workflows: \['Sellora — CI'\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m, 'after CI, main only');
   for (const cond of ["github.event.workflow_run.conclusion == 'success'", "github.event.workflow_run.event == 'push'",
     "github.event.workflow_run.head_branch == 'main'", "needs.checks.result == 'success'"])
     assert.ok(w.includes(cond), 'deploy runs only when: ' + cond);
