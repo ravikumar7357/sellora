@@ -11,6 +11,14 @@ COPY runtime ./runtime
 COPY src ./src
 COPY public ./public
 RUN node scripts/assemble.js
+# The page's own documents (settings, rules, tasks, …) read and saved in Supabase, the way old Sellora is deployed: the same
+# step as ridhi-apps' sellora-hosting.yml "ERP data mode", with its files copied into vendor/erp-data/ (see FROM.txt).
+# Only the built copy changes. build.js stops the build when the page changed in a way it cannot rewrite exactly.
+# ERP_DATA_REF: empty (the default) = PREVIEW: a "TEST LINK" badge, and every POST to Apps Script is stopped, so nothing
+# can be sent from the page while it is checked. "refs/heads/main" = LIVE (nothing stopped) — a later, reviewed change.
+COPY vendor ./vendor
+ARG ERP_DATA_REF=""
+RUN GITHUB_REF="$ERP_DATA_REF" GITHUB_SHA="" node vendor/erp-data/build.js sellora public/index.html
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
