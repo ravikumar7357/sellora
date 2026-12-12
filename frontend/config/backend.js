@@ -15,8 +15,10 @@
  *   3. node scripts/assemble.js, test, deploy. To go back, delete the line: Apps Script answers again at once.
  * The new backend checks the same key as Apps Script, so nothing else changes in the page. */
 window.SELLORA_BACKEND = {
-  /* The new backend's address. Empty = not deployed yet: a route set to "new" then still goes to Apps Script. */
-  newBackendUrl: '',
+  /* The new backend's address (Stage 1 of the plan, 12 Dec 2026: the droplet, behind the ERP's front door at /sellora/backend/).
+   * Same site as the page, so no CORS. Setting it moves NOTHING: only the routes listed below go there.
+   * Empty = a route set to "new" still goes to Apps Script. */
+  newBackendUrl: 'https://erp.ridhiblockprint.info/sellora/backend/exec',
 
   /* What every route not listed below uses. Keep "apps-script" until Step 4 of the migration plan. */
   default: 'apps-script',

@@ -2,7 +2,7 @@
  *   node tests/sellora-assemble-test.js */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
-const { assemble } = require('../scripts/assemble.js');
+const { assemble, ROOT_PATHS } = require('../scripts/assemble.js');
 
 const FRONT = path.join(__dirname, '..');
 /* today's Sellora: ridhi-apps next to this repo, or RIDHI_APPS (the same rule as scripts/sync-from-pricing-app.js) */
@@ -28,7 +28,17 @@ ok('the built page has exactly one backend-switch script', sw.length === 1, sw.l
 ok('…placed just before </head>', sw.length === 1 && built.indexOf(sw[0]) + sw[0].length === built.indexOf('</head>'));
 ok('…and it comes before the app\'s module script', sw.length === 1 && built.indexOf(sw[0]) < built.indexOf('<script type="module"'));
 const strip = s => s.replace(/<!-- =+\n {5}GENERATED FILE[\s\S]*?=+ -->/, '<!--banner-->');
-ok('apart from the switch and the banner, the built page is the plain page', strip(built.replace(sw[0] || '', '')) === strip(plain));
+/* the build writes the root paths relative (ROOT_PATHS); undo that to compare with the plain page */
+const unroot = s => ROOT_PATHS.reduce((t, [from, to]) => t.split(to).join(from), s);
+ok('apart from the switch, the banner and the relative paths, the built page is the plain page',
+  strip(unroot(built.replace(sw[0] || '', ''))) === strip(plain));
+
+/* 2b. No address in the built page starts at the domain's root: under /sellora/ it would ask the ERP's site (404). */
+for (const [from, to, want] of ROOT_PATHS) {
+  ok(`built page: no ${from} left`, !built.includes(from));
+  ok(`built page: ${to} found ${want}×`, built.split(to).length - 1 >= want);
+}
+ok('built page: no src="/ or href="/ address (other than //…)', !/(?:src|href)="\/(?!\/)/.test(built));
 ok('the banner says where the source is (frontend/src)', /The real, grouped source: frontend\/src\//.test(built));
 
 /* 3. public/index.html is what the build makes. */

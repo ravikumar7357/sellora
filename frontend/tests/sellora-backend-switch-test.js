@@ -27,7 +27,7 @@ function page(cfg) {
 const shipped = page(null);
 ok('config/backend.js ships with default "apps-script"', shipped.window.SELLORA_BACKEND.default === 'apps-script');
 ok('…no route moved', Object.keys(shipped.window.SELLORA_BACKEND.routes).length === 0);
-ok('…no new backend address', shipped.window.SELLORA_BACKEND.newBackendUrl === '');
+ok('…the new backend address is the droplet\'s, over https', shipped.window.SELLORA_BACKEND.newBackendUrl === 'https://erp.ridhiblockprint.info/sellora/backend/exec');
 const u1 = new URL(AS); u1.searchParams.set('key', 'k'); u1.searchParams.set('lh', 'poll');
 const init1 = { redirect: 'follow' };
 shipped.window.fetch(u1, init1);
