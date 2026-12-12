@@ -310,7 +310,7 @@ export function catalogFromAmazon(d: CatalogAmazonDeps): PartRunner {
     }
     let got;
     try {
-      got = await build(d, b, st, prevLines, now, t0 + CAT_RUN_BUDGET_MS, save);
+      got = await build(d, b, st, prevLines, now, Math.min(t0 + CAT_RUN_BUDGET_MS, run.deadline ?? Infinity), save);
     } catch (e) {
       delete st.r; delete st.pending; delete st.info; await save();   // a failed build starts again from the reports
       throw e;

@@ -109,6 +109,10 @@ stock only, `repl` (the Replenish snapshot in `core.fs_docs`, a bridge). These a
 ERP_SYNC_TOKEN are needed only while some part is still `erp-sync`. A source with no line yet leaves the copy out, naming
 `<PART>_SOURCE=<source> (not built yet)`.
 
+**One deadline per run** (`RUN_WORK_MS`, 45 minutes; `FULL_WORK_MS`, 12 hours with `--full`): every part and brand of a run
+gets the same `deadline` and stops starting new work by then (each runner also keeps its own smaller budget), so an
+hourly run always ends inside the job's 50-minute lease and two runs never overlap.
+
 ## Source amazon: orders (`ORDERS_SOURCE=amazon`, `core/erp/orders-amazon.ts`)
 Sellora's own pull of `GET_FLAT_FILE_ALL_ORDERS_DATA_BY_ORDER_DATE_GENERAL`, translated from InvSync.gs's `ord` + `hist`
 steps: Pacific-day windows; the 10 ERP columns (MCF = 1 for a Non-Amazon sales channel); history from 2025-01-01 in

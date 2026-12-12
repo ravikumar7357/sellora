@@ -136,7 +136,7 @@ type Got = { text: string } | { notYet: true };
 
 export function ordersFromAmazon(d: OrdersAmazonDeps): PartRunner {
   return async (b: Brand, run): Promise<PartRun> => {
-    const now = run.now, t0 = now(), deadline = t0 + (run.full ? FULL_BUDGET_MS : RUN_BUDGET_MS);
+    const now = run.now, t0 = now(), deadline = Math.min(t0 + (run.full ? FULL_BUDGET_MS : RUN_BUDGET_MS), run.deadline ?? Infinity);
     const state = await getJson<State>(d.props, ORDERS_AMAZON_STATE, {});
     const st: BrandState = (state[b] ??= {});
     const save = () => setJson(d.props, ORDERS_AMAZON_STATE, state);

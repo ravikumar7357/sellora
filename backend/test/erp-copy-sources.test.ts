@@ -94,3 +94,17 @@ test('the job: a source not built yet is left out with its name; a built one nee
     assert.deepEqual('missing' in left ? left.missing : null, ['SP_REFRESH_TOKEN']);
   } finally { if (had) SOURCE_RUNNERS[key] = had; else delete SOURCE_RUNNERS[key]; }
 });
+
+test('one deadline for the whole run: every part and brand gets the same one, 45 minutes from the start (12 hours with --full)', async () => {
+  const { RUN_WORK_MS, FULL_WORK_MS } = await import('../src/core/jobs/erp-copy.ts');
+  const seen: number[] = [];
+  const r: PartRunner = async (_b, run) => { seen.push(run.deadline!); return { rows: 0 }; };
+  const { d } = deps({ ordersSource: 'amazon', stockSource: 'repl', others: { orders: r, stock: r } });
+  await copyFromErp(d);
+  const t = Date.parse('2026-12-12T10:00:00Z');
+  assert.deepEqual(seen, [t + RUN_WORK_MS, t + RUN_WORK_MS, t + RUN_WORK_MS, t + RUN_WORK_MS], 'SP orders, SP stock, CPC orders, CPC stock');
+  assert.ok(RUN_WORK_MS < 50 * 60_000, 'inside the job\'s 50-minute lease');
+  seen.length = 0;
+  await copyFromErp({ ...d, full: true });
+  assert.equal(seen[0], t + FULL_WORK_MS);
+});
