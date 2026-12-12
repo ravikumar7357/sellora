@@ -108,3 +108,17 @@ stock only, `repl` (the Replenish snapshot in `core.fs_docs`, a bridge). These a
 `core/jobs/erp-copy.ts` hands the part to it and does the counting, the live signal and the log. ERP_SYNC_URL /
 ERP_SYNC_TOKEN are needed only while some part is still `erp-sync`. A source with no line yet leaves the copy out, naming
 `<PART>_SOURCE=<source> (not built yet)`.
+
+## Source amazon: orders (`ORDERS_SOURCE=amazon`, `core/erp/orders-amazon.ts`)
+Sellora's own pull of `GET_FLAT_FILE_ALL_ORDERS_DATA_BY_ORDER_DATE_GENERAL`, translated from InvSync.gs's `ord` + `hist`
+steps: Pacific-day windows; the 10 ERP columns (MCF = 1 for a Non-Amazon sales channel); history from 2025-01-01 in
+30-day windows, oldest first, before any rolling pull; then the last 20 Pacific days every 6 hours; per month the rows
+outside the window stay, Order ID + SKU de-duplicated (new wins), sorted by purchase time; a report not ready is asked
+again next run (its id kept in job_cursor `ORDERS_AMAZON_STATE`), CANCELLED = no orders, FATAL or 45 minutes = that part
+fails. The report type is on the read-only list (`SP_REPORT_TYPES_READ`).
+
+**Different from InvSync.gs, on purpose:**
+- **keep old:** a report with no rows for a window where Sellora has rows leaves them (InvSync.gs would empty the window);
+- a row whose Date is not `yyyy-MM-dd` is left out and counted in the details (`badDate`) — InvSync.gs made a month `""`;
+- the hourly run works at most 20 minutes per brand; `--full` goes on until the history is done and pulls the last 20
+  days now.

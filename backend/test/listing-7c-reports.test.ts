@@ -24,7 +24,8 @@ test('report types: SQP, Search Terms and Market Basket are reads — createRepo
     'GET_FBA_INVENTORY_PLANNING_DATA',     // batch 4 (Vishesh): age:create, tested in inventory-4.test.ts
     'GET_SALES_AND_TRAFFIC_REPORT',        // batch 6 (Vishesh): traffic:create, tested in ads-6-weekly.test.ts
     'GET_FBA_REIMBURSEMENTS_DATA', 'GET_LEDGER_DETAIL_VIEW_DATA',     // batch 14 (Vishesh): the reimbursement jobs, reimb-14-jobs.test.ts
-    'GET_MERCHANTS_LISTINGS_FYP_REPORT']);   // batch 12a-2 (Vishesh): lmTick's Suppressed listings report, listing-12a-2.test.ts
+    'GET_MERCHANTS_LISTINGS_FYP_REPORT',   // batch 12a-2 (Vishesh): lmTick's Suppressed listings report, listing-12a-2.test.ts
+    'GET_FLAT_FILE_ALL_ORDERS_DATA_BY_ORDER_DATE_GENERAL']);   // ORDERS_SOURCE=amazon (12 Dec): orders-amazon.test.ts
   for (const { type } of SP_REPORT_TYPES_READ) {
     assert.equal(knownRead('POST', REPORTS), 'createReport', type);
     assert.equal(isSpWrite('POST', REPORTS), false, type);

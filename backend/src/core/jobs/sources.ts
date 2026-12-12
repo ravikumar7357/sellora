@@ -10,8 +10,12 @@
  * A source with no line yet: the copy is left out, naming "<PART>_SOURCE=<source> (not built yet)". */
 import type { Services } from '../services.ts';
 import type { PartName, PartRunner } from './erp-copy.ts';
+import { ordersFromAmazon } from '../erp/orders-amazon.ts';
 
 export type SourceMaker = (s: Services) => PartRunner | { missing: string[] };
 
 export const SOURCE_RUNNERS: Partial<Record<`${PartName}:${string}`, SourceMaker>> = {
+  'orders:amazon': s => (s.orders && s.props
+    ? ordersFromAmazon({ sp: s.sp, fetch: s.fetch, sleep: s.sleep, orders: s.orders, props: s.props, log: s.log })
+    : { missing: ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] }),
 };

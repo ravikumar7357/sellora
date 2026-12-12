@@ -391,6 +391,20 @@ Migration `0010_erp_stock.sql` must be run first (Vishesh), or the stock part fa
    `stock<B>.bytes` for each brand: **over 5 MB the details say `big` — tell the team** (the row still copies).
 4. `sellora erp-copy` again: every part says `same`, and `requests` is 8.
 
+**Orders straight from Amazon (`ORDERS_SOURCE=amazon`, 12 Dec, the hybrid plan).** No ERP_SYNC needed for orders:
+Sellora asks Amazon for the orders report itself (read-only, with the brand's SP-API login), by InvSync.gs's rules
+(`backend/src/core/erp/orders-amazon.ts`; `backend/src/core/erp/README.md`).
+1. In `/opt/sellora/.env`: `ORDERS_SOURCE=amazon`. While the ERP endpoint is not there, set `CATALOG_SOURCE` and
+   `STOCK_SOURCE` to `none` (or `repl` once the replrows bridge is merged), or the job waits for `ERP_SYNC_URL`. Restart.
+2. **The history (once):** `sellora erp-copy --full`. It loads every order from 2025-01-01, 30 days per Amazon report, for
+   SP then CPC (about 24 reports per brand; roughly 1–2 minutes each). It keeps its place: if it stops, run it again and
+   it carries on. The details say `history: done: N order lines, 2025-01-01 → <today>` for each brand when finished.
+3. **Then every hour** (`TIMERS=1`) or by hand `sellora erp-copy`: the last 20 Pacific days are pulled again every 6 hours
+   (`rolling: N order lines, …`); in between, `same: next pull after …`.
+4. **Check:** compare one month of `sellora.orders` with old Sellora for both brands, e.g. in the SQL editor
+   `select brand, day_pt, count(*), sum(units), sum(revenue) from sellora.orders where day_pt >= '2026-11-01' group by 1, 2 order by 1, 2;`
+   against old Sellora's daily sales page for the same days.
+
 **Reading a run** (`job_runs`, job `erpCopy`; the same details are printed by `sellora erp-copy`):
 
 | You see | It means | Do |

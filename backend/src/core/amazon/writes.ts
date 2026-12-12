@@ -94,6 +94,7 @@ export const SP_REPORT_TYPES_READ: { type: string; by: string }[] = [
   { type: 'GET_FBA_REIMBURSEMENTS_DATA', by: 'the reimbPaid job (batch 14)' },
   { type: 'GET_LEDGER_DETAIL_VIEW_DATA', by: 'the reimbLedger job (batch 14)' },
   { type: 'GET_MERCHANTS_LISTINGS_FYP_REPORT', by: 'lmTick: the Suppressed listings report (batch 12a-2)' },
+  { type: 'GET_FLAT_FILE_ALL_ORDERS_DATA_BY_ORDER_DATE_GENERAL', by: 'the hourly copy, ORDERS_SOURCE=amazon: Sellora\'s own orders pull (core/erp/orders-amazon.ts, 12 Dec)' },
 ];
 
 /** THE KNOWN ADS READS, by name (batch 6, 8 Dec 2026): the Ads API calls the ported ads routes make. isAdsWrite already
