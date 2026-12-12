@@ -125,13 +125,13 @@ Amazon call.
 | `age:poll` | agePoll_ (InventoryAge.gs:23) | R | SP report, INV catalog (parent ASIN) | inventory · **SHADOW** (4) | 300 |
 | `lh:create` | lhCreate_ (ListingHealth.gs:12) | R | SP report (ask) | listing · **SHADOW** (7b) | 305 |
 | `lh:poll` | lhPoll_ (ListingHealth.gs:33) | R | SP report (poll + download) | listing · **SHADOW** (7b) | 306 |
-| `lh:content` | lhContent_ (ListingHealth.gs:111) | R | SP catalog | listing · **SHADOW** (7b) | 307 |
+| `lh:content` | lhContent_ (ListingHealth.gs:111) | R | SP catalog | listing · **NEW** (7b, 12 Dec) | 307 |
 | `agNow:ask` | agNowAsk_ (SearchTerms.gs:276) | R | ADS report (ask) | ads · **retire** (not ported, 6) | 308 |
 | `agNow:get` | agNowGet_ (SearchTerms.gs:281) | W | ADS report (collect), SHEET writes `adGroup` | ads · **retire** (not ported, 6) | 309 |
 | `adState:build` | adStateAll_ (SearchTerms.gs:245) | W | ADS `/list` calls, SHEET reads and rewrites `adGroup` | ads · **retire** (not ported, 6) | 310 |
-| `lh:aplusasin` | lhAplusAsins_ (ListingHealth.gs:221) | R | SP A+ Content | listing · **SHADOW** (7b) | 313 |
-| `lh:aplusdoc` | lmAplusDoc_ (ListingMatch.gs:1506) | R | SP A+ Content | listing · **SHADOW** (7b) | 315 |
-| `lh:bsr` | lhBsr_ (ListingHealth.gs:171) | R | SP catalog (sales ranks) | listing · **SHADOW** (7b) | 317 |
+| `lh:aplusasin` | lhAplusAsins_ (ListingHealth.gs:221) | R | SP A+ Content | listing · **NEW** (7b, 12 Dec) | 313 |
+| `lh:aplusdoc` | lmAplusDoc_ (ListingMatch.gs:1506) | R | SP A+ Content | listing · **NEW** (7b, 12 Dec) | 315 |
+| `lh:bsr` | lhBsr_ (ListingHealth.gs:171) | R | SP catalog (sales ranks) | listing · **NEW** (7b, 12 Dec) | 317 |
 | `notify:approval` | notifyApproval_ (Notifications.gs:37) | SEND | MAIL | listing · **SHADOW** (7b) | 320 |
 | `lh:aplus` | lhAplus_ (ListingHealth.gs:239) | R | SP A+ Content | listing · **retire** (not ported, C2) | 321 |
 | `asin` (the default) | fetchCatalog_, fetchOffers_, fetchFees_ (Lookups.gs:26, 51, 72) | R | SP catalog, pricing, fees | research · **NEW** (3, 12 Dec) | 323–342 |
