@@ -31,6 +31,7 @@ import type { OrdersTable } from './db/orders.ts';
 import type { PermsStore } from './db/perms.ts';
 import type { ReimbCopyStore } from './db/reimb-copy.ts';
 import type { ErpStockStore } from './db/erp-stock.ts';
+import type { ReplDocsStore } from './db/repl-docs.ts';
 import { ChangeHub, cacheDocsWithChanges, listingChangesWithChanges, liveSnapshotWithChanges, propsWithChanges } from './live/changes.ts';
 import { createStores } from './data/stores.ts';
 import { createWhoIs, type WhoIs } from './auth/who-is.ts';
@@ -71,6 +72,9 @@ export interface Services {
   /** sellora.erp_stock: the ERP's stock set per brand, { idx, rows } as invReadSet_ gives it (core/db/erp-stock.ts,
    *  migration 0010). Readers look columns up BY NAME in idx.cols; only the ERP copy job (core/jobs/erp-copy.ts) writes. */
   erpStock: ErpStockStore | null;
+  /** sellora.repl_docs(): the Replenish snapshot (repl / replrows) in core.fs_docs, read-only (core/db/repl-docs.ts,
+   *  migration 0020). Only the repl bridge of the ERP copy (core/erp/repl.ts) reads it. */
+  replDocs: ReplDocsStore | null;
   /** The sign-in check for AUTH_PROVIDER: token → { email } or { why } (core/auth/who-is.ts). */
   whoIs: WhoIs;
   scriptCache: ScriptCache;
@@ -136,6 +140,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     liveSnapshot: liveSnapshot ? liveSnapshotWithChanges(liveSnapshot, live) : null,
     reimbCopy: pick('reimbCopy'),
     erpStock: pick('erpStock'),
+    replDocs: pick('replDocs'),
     whoIs: o.whoIs ?? createWhoIs(config, { perms }),
     scriptCache,
     session: o.session ?? createSession(config),
