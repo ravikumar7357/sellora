@@ -40,5 +40,12 @@ window.SELLORA_BACKEND = {
     'lfix:content': 'new',
     'lfix:cat': 'new',
     'lfix:comp': 'new',
+    /* G6b Listing Health / A+ / BSR reads (12 Dec 2026): parity batch-7b "Same answer" on both brands. Live Amazon reads.
+     * NOT yet: lh:create + lh:poll (the report pair: they move together, after lh:poll matches), notify:approval (sends
+     * mail: waits for MAIL_OUT=1, Stage 6). */
+    'lh:content': 'new',
+    'lh:aplusasin': 'new',
+    'lh:aplusdoc': 'new',
+    'lh:bsr': 'new',
   },
 };

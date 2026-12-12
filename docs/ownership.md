@@ -129,10 +129,10 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `sales30` | GET | sales30All_ | Research.gs | listing/launch.js | listing | Vansh | SHADOW | reads through bookOpen_ (batch 2); parity on |
 | `lh:create` | GET | lhCreate_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
 | `lh:poll` | GET | lhPoll_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
-| `lh:content` | GET | lhContent_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | SHADOW |  |
-| `lh:aplusasin` | GET | lhAplusAsins_ | ListingHealth.gs | listing/aplus-audit.js, listing/listing-health-data.js, listing/listing-rules.js, listing/listing-workspace.js | listing | Vansh | SHADOW |  |
-| `lh:aplusdoc` | GET | lmAplusDoc_ | ListingMatch.gs | listing/aplus-audit.js | listing | Vansh | SHADOW |  |
-| `lh:bsr` | GET | lhBsr_ | ListingHealth.gs | listing/bsr-audit.js | listing | Vansh | SHADOW |  |
+| `lh:content` | GET | lhContent_ | ListingHealth.gs | listing/listing-health-data.js | listing | Vansh | NEW |  |
+| `lh:aplusasin` | GET | lhAplusAsins_ | ListingHealth.gs | listing/aplus-audit.js, listing/listing-health-data.js, listing/listing-rules.js, listing/listing-workspace.js | listing | Vansh | NEW |  |
+| `lh:aplusdoc` | GET | lmAplusDoc_ | ListingMatch.gs | listing/aplus-audit.js | listing | Vansh | NEW |  |
+| `lh:bsr` | GET | lhBsr_ | ListingHealth.gs | listing/bsr-audit.js | listing | Vansh | NEW |  |
 | `notify:approval` | GET | notifyApproval_ | Notifications.gs | listing/launch.js | listing | Vansh | SHADOW |  |
 | `lh:aplus` | GET | lhAplus_ | ListingHealth.gs | — | listing | Vansh | retire | nothing calls it (searched the whole repo) — **not ported** in Step C2 (7 Dec 2026); delete it from Apps Script when Code.gs is cleaned up |
 | `POST limg:patch` | POST | limgPatch_ | ListingImages.gs | listing/image-manager.js, listing/listing-history.js, listing/listing-send-check.js | listing | Vansh | SHADOW | batch 10 (`listing/writes.ts`); behind `AMAZON_WRITES`; **HELD from parity** (changes real listings); switch only by the go-live rule below |
