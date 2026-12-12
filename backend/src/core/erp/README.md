@@ -100,3 +100,11 @@ Everything here was built and tested against the spec with a stand-in endpoint (
 3. **`/list?set=ord`** is taken to name the summary `idx/ord_<B>` as its index and the month chunks `ord/<B>_<yyyy-MM>_<i>`
    as its docs. Any other id in the list is a broken answer.
 4. **The stock's real size** per brand: read it in the first run's details (`stock<B>.bytes`).
+
+## Other sources (12 Dec, the hybrid plan)
+`ORDERS_SOURCE` / `CATALOG_SOURCE` / `STOCK_SOURCE` can also be `amazon` (Sellora asks Amazon itself) or, for catalog and
+stock only, `repl` (the Replenish snapshot in `core.fs_docs`, a bridge). These are not read through ERP_SYNC: each is a
+**PartRunner** in its own file, registered with ONE line in `core/jobs/sources.ts` (`'orders:amazon'`, `'stock:repl'`, …).
+`core/jobs/erp-copy.ts` hands the part to it and does the counting, the live signal and the log. ERP_SYNC_URL /
+ERP_SYNC_TOKEN are needed only while some part is still `erp-sync`. A source with no line yet leaves the copy out, naming
+`<PART>_SOURCE=<source> (not built yet)`.

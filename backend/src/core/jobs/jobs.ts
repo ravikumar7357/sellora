@@ -9,6 +9,8 @@ import { erpSyncFrom, type ErpFetch } from '../erp/sync-docs.ts';
 import { ERP_COPY_PART, missingFor } from '../config/env.ts';
 import { jobAlert_ } from './alert.ts';
 import { jobRunsTrimJob } from './job-runs-trim.ts';
+import { SOURCE_RUNNERS } from './sources.ts';
+import type { PartName, PartRunner } from './erp-copy.ts';
 
 export function cacheMirrorJob(s: Services): JobDef | { skipped: string; missing: string[] } {
   const c = s.config;
@@ -27,16 +29,26 @@ export function cacheMirrorJob(s: Services): JobDef | { skipped: string; missing
   };
 }
 
-/** The orders, catalog + stock copy from the ERP (through ERP_SYNC): every hour, only what changed. `full` copies
- *  everything. Left out — never fatal — when ERP_SYNC_URL / ERP_SYNC_TOKEN are not set or not usable: the names are listed. */
+/** The orders, catalog + stock copy (through ERP_SYNC, or another source from sources.ts): every hour, only what changed.
+ *  `full` copies everything. Left out — never fatal — when a name it needs is not set or not usable (ERP_SYNC_URL /
+ *  ERP_SYNC_TOKEN only when a part reads ERP_SYNC), or a chosen source is not built yet: the names are listed. */
 export function erpCopyJob(s: Services, opts: { full?: boolean } = {}): JobDef | { skipped: string; missing: string[] } {
   const c = s.config;
   if (c.ORDERS_SOURCE === 'none' && c.CATALOG_SOURCE === 'none' && c.STOCK_SOURCE === 'none') {
     return { skipped: ERP_COPY_JOB, missing: ['(ORDERS_SOURCE, CATALOG_SOURCE and STOCK_SOURCE are all none)'] };
   }
   const missing = missingFor(c, ERP_COPY_PART);
+  const usesSync = [c.ORDERS_SOURCE, c.CATALOG_SOURCE, c.STOCK_SOURCE].includes('erp-sync');
+  const others: Partial<Record<PartName, PartRunner>> = {};
+  for (const [part, name, source] of [['orders', 'ORDERS_SOURCE', c.ORDERS_SOURCE], ['catalog', 'CATALOG_SOURCE', c.CATALOG_SOURCE], ['stock', 'STOCK_SOURCE', c.STOCK_SOURCE]] as const) {
+    if (source === 'erp-sync' || source === 'none') continue;
+    const make = SOURCE_RUNNERS[`${part}:${source}`];
+    if (!make) { missing.push(`${name}=${source} (not built yet)`); continue; }
+    const r = make(s);
+    if ('missing' in r) missing.push(...r.missing.filter(n => !missing.includes(n))); else others[part] = r;
+  }
   const orders = s.orders, catalog = s.catalog, stock = s.erpStock, props = s.props;
-  if (missing.length || !erpSyncFrom(c) || !orders || !catalog || !stock || !props) {
+  if (missing.length || (usesSync && !erpSyncFrom(c)) || !orders || !catalog || !stock || !props) {
     return { skipped: ERP_COPY_JOB, missing: missing.length ? missing : ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] };
   }
   return {
@@ -47,7 +59,8 @@ export function erpCopyJob(s: Services, opts: { full?: boolean } = {}): JobDef |
     run: () => copyFromErp({
       ordersSource: c.ORDERS_SOURCE, catalogSource: c.CATALOG_SOURCE, stockSource: c.STOCK_SOURCE,
       // a connection per run: its one-at-a-time queue and its count of waits start fresh
-      erp: erpSyncFrom(c, { fetch: s.fetch as unknown as ErpFetch, sleep: s.sleep })!,
+      erp: usesSync ? erpSyncFrom(c, { fetch: s.fetch as unknown as ErpFetch, sleep: s.sleep })! : null,
+      others,
       orders, catalog, stock, props, log: s.log,
       tableWritten: (table, brand) => s.live.tableWritten(table, brand),
       alert: (job, msg) => jobAlert_({ config: c, mail: s.mail, scriptCache: s.scriptCache, session: s.session, log: s.log }, job, msg),

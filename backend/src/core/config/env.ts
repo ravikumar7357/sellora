@@ -89,10 +89,13 @@ export const ENV_SCHEMA = z.object({
 
   /* Orders, catalog + stock: copied every hour from the FabriCrush Inventory documents through the ERP team's endpoint
    * ERP_SYNC (docs/erp-sync-endpoint-2026-12-10.md; READ-ONLY — core/erp/sync-docs.ts). `none` = that part is not copied.
-   * The readers never know the source. */
-  ORDERS_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-sync', 'none']).default('erp-sync')),
-  CATALOG_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-sync', 'none']).default('erp-sync')),
-  STOCK_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-sync', 'none']).default('erp-sync')),
+   * The readers never know the source. Other sources (12 Dec, the hybrid plan) plug in through core/jobs/sources.ts:
+   *   amazon  Sellora asks Amazon itself (orders, catalog, stock)
+   *   repl    the Replenish snapshot (repl/replrows in core.fs_docs) — a BRIDGE for catalog + stock until `amazon` is built
+   * A source that is not built yet leaves the copy out, with the name (never fatal). */
+  ORDERS_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-sync', 'none', 'amazon']).default('erp-sync')),
+  CATALOG_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-sync', 'none', 'repl', 'amazon']).default('erp-sync')),
+  STOCK_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['erp-sync', 'none', 'repl', 'amazon']).default('erp-sync')),
   /* A wrong value here never stops the backend: only the ERP copy is left out, with the NAME (UNUSABLE below). */
   ERP_SYNC_URL: opt(),          // the endpoint's base, ending in /erp-sync (TEST on the test server, LIVE on live)
   ERP_SYNC_TOKEN: opt(),        // Sellora's own token for it: only in the Authorization header (core/erp/sync-docs.ts)
@@ -126,7 +129,8 @@ export const NEEDS: Record<string, (cfg: Config) => (keyof Config)[]> = {
   'Amazon Ads, CPC': () => ['CPC_ADS_CLIENT_ID', 'CPC_ADS_CLIENT_SECRET', 'CPC_ADS_REFRESH_TOKEN'],
   'the cache mirror (reads old Apps Script)': () => ['APPS_SCRIPT_URL', 'API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'],
   [ERP_COPY_PART]: cfg => (cfg.ORDERS_SOURCE === 'none' && cfg.CATALOG_SOURCE === 'none' && cfg.STOCK_SOURCE === 'none' ? []
-    : ['ERP_SYNC_URL', 'ERP_SYNC_TOKEN', ...(cfg.DATA_PROVIDER === 'supabase' ? ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] as const : [])]),
+    : [...([cfg.ORDERS_SOURCE, cfg.CATALOG_SOURCE, cfg.STOCK_SOURCE].includes('erp-sync') ? ['ERP_SYNC_URL', 'ERP_SYNC_TOKEN'] as const : []),
+      ...(cfg.DATA_PROVIDER === 'supabase' ? ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] as const : [])]),
   'mail (only when MAIL_OUT = 1)': cfg => (cfg.MAIL_OUT === '1' ? ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM'] : []),
 };
 

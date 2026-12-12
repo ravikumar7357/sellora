@@ -21,7 +21,8 @@ async function main(): Promise<number> {
     console.error('The orders, catalog + stock copy cannot run: not set: ' + job.missing.join(', ') + ' (they live in the droplet\'s environment).');
     return 2;
   }
-  console.log(`Copying the ERP's orders, catalog and stock into Sellora${full ? ' (everything)' : ' (only what changed)'}… read-only on the ERP (GET only); no Amazon call`);
+  const c = s.config;
+  console.log(`Copying orders (${c.ORDERS_SOURCE}), catalog (${c.CATALOG_SOURCE}) and stock (${c.STOCK_SOURCE}) into Sellora${full ? ' (everything)' : ' (only what changed)'}… read-only on every source`);
   const run = await s.runner.runJob(job.name, job.run, job);
   console.log(`status: ${run.status} · rows written ${run.rows ?? 0}` + (run.error ? ` · ${run.error}` : ''));
   for (const [part, d] of Object.entries(run.details ?? {})) if (d && typeof d === 'object') console.log(`  ${part}: ${JSON.stringify(d)}`);
