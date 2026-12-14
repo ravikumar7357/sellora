@@ -47,5 +47,17 @@ window.SELLORA_BACKEND = {
     'lh:aplusasin': 'new',
     'lh:aplusdoc': 'new',
     'lh:bsr': 'new',
+    /* G5 ads + traffic reads (12 Dec 2026): parity batch-6 "Same answer" (ads profile ids left empty, as old Sellora: the
+     * US profile is picked by itself). traffic:fetch answers 5 values per ASIN where the LIVE Apps Script (ridhi-apps main)
+     * gives 4: the 5th (buy-box page views) is in WeeklyPpc.gs on devA, which this page is copied from — the new answer is
+     * the one this page expects. NOT yet: ads:ppcCreate (Amazon refuses a 2nd identical ask, so parity cannot compare it),
+     * daily:sales / weekly:sales (they read the orders copy), imgs / parents. */
+    'ads:profiles': 'new',
+    'ads:ppcRange': 'new',
+    'ads:ppcStatus': 'new',
+    'ads:ppcFetch': 'new',
+    'traffic:create': 'new',
+    'traffic:status': 'new',
+    'traffic:fetch': 'new',
   },
 };

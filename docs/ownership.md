@@ -158,19 +158,19 @@ Per module: core 3 · listing 39 · sales 13 · research 4 · ads 17 · inventor
 | `research` | GET | researchProducts_ | Research.gs | core/admin-access.js, core/nav.js, research/product-research.js | research | Vansh | NEW | batch 3; NEW 12 Dec (page switched after parity) |
 | `dd` | GET | ddProxy_ | Research.gs | research/keywords.js | research | Vansh | NEW | batch 3; parity calls DataDive only with PARITY_DD=1; NEW 12 Dec (page switched after parity) |
 | `asin` | GET | fetchCatalog_, fetchOffers_, fetchFees_ | Lookups.gs | core/backend.js | research | Vansh | NEW | batch 3; NEW 12 Dec (page switched after parity) |
-| `ads:profiles` | GET | adsProfilesBoth_ | AdsApi.gs | — | ads | Vishesh | SHADOW | no caller in Sellora (a connection test; R-one Backend/ has a port): ported anyway — the quickest check that the droplet's Ads keys work. batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
+| `ads:profiles` | GET | adsProfilesBoth_ | AdsApi.gs | — | ads | Vishesh | NEW | no caller in Sellora (a connection test; R-one Backend/ has a port): ported anyway — the quickest check that the droplet's Ads keys work. batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
 | `ads:ppcCreate` | GET | ppcCreate_ | AdsApi.gs | listing/launch.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
-| `ads:ppcRange` | GET | ppcCreateRange_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
-| `ads:ppcStatus` | GET | ppcStatus_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js, listing/launch.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
-| `ads:ppcFetch` | GET | ppcFetch_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js, listing/launch.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
+| `ads:ppcRange` | GET | ppcCreateRange_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js | ads | Vishesh | NEW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
+| `ads:ppcStatus` | GET | ppcStatus_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js, listing/launch.js | ads | Vishesh | NEW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
+| `ads:ppcFetch` | GET | ppcFetch_ | AdsApi.gs | ads/placement.js, ads/ppc-organic.js, listing/launch.js | ads | Vishesh | NEW | batch 6 (8 Dec): `backend/src/modules/ads/ppc.ts` |
 | `daily:sales` | GET | dailySalesChunk_ | WeeklyPpc.gs | ads/placement.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
 | `imgs` | GET | lhImages_ | Research.gs | ads/deal-calendar.js, ads/planner.js, listing/flat-file.js, listing/stock-import.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/catalog.ts` |
 | `parents` | GET | catParents_ | Research.gs | ads/placement-decide.js, ads/ppc-new.js, ads/search-terms.js, listing/launch.js, listing/listing-content.js, listing/listing-workspace.js, listing/season-planner.js, listing/title-fix.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/catalog.ts` |
 | `weekly:sales` | GET | weeklySalesChunk_ | WeeklyPpc.gs | ads/ppc-organic.js, core/nav.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
 | `weekly:keys` | GET | weeklyKeys_ | WeeklyPpc.gs | — | ads | Vishesh | SHADOW | no caller in Sellora (R-one Backend/ has a port): ported anyway — weekly:sales uses the same code. batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
-| `traffic:create` | GET | trafficCreate_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
-| `traffic:status` | GET | trafficStatus_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
-| `traffic:fetch` | GET | trafficFetch_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | SHADOW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
+| `traffic:create` | GET | trafficCreate_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | NEW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
+| `traffic:status` | GET | trafficStatus_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | NEW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
+| `traffic:fetch` | GET | trafficFetch_ | WeeklyPpc.gs | ads/ppc-organic.js | ads | Vishesh | NEW | batch 6 (8 Dec): `backend/src/modules/ads/weekly.ts` |
 | `agNow:ask` | GET | agNowAsk_ | SearchTerms.gs | — | ads | Vishesh | retire | batch 6 (8 Dec): not ported — no caller in the page copy or in any ridhi-apps app (current commit, devA, main, devB); answers 501 here. Delete from Apps Script only with a yes from whoever has Apps Script access |
 | `agNow:get` | GET | agNowGet_ | SearchTerms.gs | — | ads | Vishesh | retire | batch 6 (8 Dec): not ported — no caller in the page copy or in any ridhi-apps app (current commit, devA, main, devB); answers 501 here. Delete from Apps Script only with a yes from whoever has Apps Script access |
 | `adState:build` | GET | adStateAll_ | SearchTerms.gs | — | ads | Vishesh | retire | batch 6 (8 Dec): not ported — no caller in the page copy or in any ridhi-apps app (current commit, devA, main, devB); answers 501 here. Delete from Apps Script only with a yes from whoever has Apps Script access |

@@ -29,7 +29,8 @@ const NEW = 'https://erp.ridhiblockprint.info/sellora/backend/exec';
 const shipped = page(null);
 const MOVED = ['asin', 'research', 'dd',   // G1, parity batch-3, 12 Dec 2026 (children waits for the ERP orders copy)
   'limg:get', 'lfix:get', 'lfix:schema', 'lfix:content', 'lfix:cat', 'lfix:comp',   // G6a, parity batch-7a, 12 Dec 2026
-  'lh:content', 'lh:aplusasin', 'lh:aplusdoc', 'lh:bsr'];   // G6b, parity batch-7b, 12 Dec 2026
+  'lh:content', 'lh:aplusasin', 'lh:aplusdoc', 'lh:bsr',   // G6b, parity batch-7b, 12 Dec 2026
+  'ads:profiles', 'ads:ppcRange', 'ads:ppcStatus', 'ads:ppcFetch', 'traffic:create', 'traffic:status', 'traffic:fetch'];   // G5, batch-6
 ok('config/backend.js ships with default "new" (manual testing on the test server, 14 Dec 2026)', shipped.window.SELLORA_BACKEND.default === 'new');
 ok('…only the routes that passed parity are listed: ' + MOVED.join(', '),
   JSON.stringify(Object.keys(shipped.window.SELLORA_BACKEND.routes).sort()) === JSON.stringify([...MOVED].sort())
