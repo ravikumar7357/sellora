@@ -23,34 +23,51 @@ function page(cfg) {
   return { window, calls, realFetch };
 }
 
-/* 1. As shipped: only the routes that passed parity move (docs/ownership.md marks them NEW); everything else is Apps Script. */
+/* 1. As shipped (14 Dec 2026: default "new" for manual testing on the test server): EVERY Apps Script request goes to the
+ *    new backend. The routes listed are the ones that passed parity (docs/ownership.md marks them NEW). */
+const NEW = 'https://erp.ridhiblockprint.info/sellora/backend/exec';
 const shipped = page(null);
 const MOVED = ['asin', 'research', 'dd',   // G1, parity batch-3, 12 Dec 2026 (children waits for the ERP orders copy)
   'limg:get', 'lfix:get', 'lfix:schema', 'lfix:content', 'lfix:cat', 'lfix:comp',   // G6a, parity batch-7a, 12 Dec 2026
   'lh:content', 'lh:aplusasin', 'lh:aplusdoc', 'lh:bsr',   // G6b, parity batch-7b, 12 Dec 2026
   'ads:profiles', 'ads:ppcRange', 'ads:ppcStatus', 'ads:ppcFetch', 'traffic:create', 'traffic:status', 'traffic:fetch'];   // G5, batch-6
-ok('config/backend.js ships with default "apps-script"', shipped.window.SELLORA_BACKEND.default === 'apps-script');
-ok('…only the routes that passed parity are moved: ' + MOVED.join(', '),
+ok('config/backend.js ships with default "new" (manual testing on the test server, 14 Dec 2026)', shipped.window.SELLORA_BACKEND.default === 'new');
+ok('…only the routes that passed parity are listed: ' + MOVED.join(', '),
   JSON.stringify(Object.keys(shipped.window.SELLORA_BACKEND.routes).sort()) === JSON.stringify([...MOVED].sort())
   && MOVED.every(r => shipped.window.SELLORA_BACKEND.routes[r] === 'new'));
-ok('…the new backend address is the droplet\'s, over https', shipped.window.SELLORA_BACKEND.newBackendUrl === 'https://erp.ridhiblockprint.info/sellora/backend/exec');
+ok('…the new backend address is the droplet\'s, over https', shipped.window.SELLORA_BACKEND.newBackendUrl === NEW);
 const u1 = new URL(AS); u1.searchParams.set('key', 'k'); u1.searchParams.set('lh', 'poll');
 const init1 = { redirect: 'follow' };
 shipped.window.fetch(u1, init1);
-ok('a GET to Apps Script goes to the real fetch with the SAME arguments (same objects)', shipped.calls.length === 1 && shipped.calls[0].args[0] === u1 && shipped.calls[0].args[1] === init1);
+const s1 = new URL(String(shipped.calls[0].args[0]));
+ok('as shipped, a route not listed (lh:poll) goes to the new backend with the same query and the same init',
+  s1.origin + s1.pathname === NEW && s1.searchParams.get('lh') === 'poll' && s1.searchParams.get('key') === 'k' && shipped.calls[0].args[1] === init1);
 const body = JSON.stringify({ key: 'w', lfix: 'patch', sku: 'X' });
 shipped.window.fetch(AS, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body });
-ok('a POST to Apps Script goes through untouched', shipped.calls[1].args[0] === AS && shipped.calls[1].args[1].body === body);
+ok('…and so does a POST (lfix:patch), with the same body', String(shipped.calls[1].args[0]).startsWith(NEW) && shipped.calls[1].args[1].body === body);
 shipped.window.fetch('https://firestore.googleapis.com/v1/x');
 ok('a request to any other address goes through untouched', shipped.calls[2].args[0] === 'https://firestore.googleapis.com/v1/x');
 ok('the real fetch is called on window (no "Illegal invocation")', shipped.calls.every(c => c.self === shipped.window));
 const ua = new URL(AS); ua.searchParams.set('key', 'k'); ua.searchParams.set('asin', 'B0TEST');
 shipped.window.fetch(ua);
 const toNew = String(shipped.calls[shipped.calls.length - 1].args[0]);
-ok('as shipped, an ASIN lookup goes to the new backend with the same query', toNew.startsWith('https://erp.ridhiblockprint.info/sellora/backend/exec?') && /asin=B0TEST/.test(toNew) && /key=k/.test(toNew));
+ok('as shipped, an ASIN lookup goes to the new backend with the same query', toNew.startsWith(NEW + '?') && /asin=B0TEST/.test(toNew) && /key=k/.test(toNew));
 const uc = new URL(AS); uc.searchParams.set('key', 'k'); uc.searchParams.set('children', 'B0P');
 shipped.window.fetch(uc);
-ok('…and children still goes to Apps Script', shipped.calls[shipped.calls.length - 1].args[0] === uc);
+const toNewC = String(shipped.calls[shipped.calls.length - 1].args[0]);
+ok('…and so does children (not listed: the default sends it)', toNewC.startsWith(NEW + '?') && /children=B0P/.test(toNewC));
+
+/* 1b. The same routes with default "apps-script" (as before 14 Dec 2026): a route not listed goes to Apps Script untouched. */
+const asDef = page(Object.assign({}, shipped.window.SELLORA_BACKEND, { default: 'apps-script' }));
+asDef.window.fetch(u1, init1);
+ok('default "apps-script": a GET to Apps Script goes to the real fetch with the SAME arguments (same objects)', asDef.calls.length === 1 && asDef.calls[0].args[0] === u1 && asDef.calls[0].args[1] === init1);
+asDef.window.fetch(AS, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body });
+ok('…a POST to Apps Script goes through untouched', asDef.calls[1].args[0] === AS && asDef.calls[1].args[1].body === body);
+asDef.window.fetch(ua);
+ok('…a listed route (asin) still goes to the new backend', String(asDef.calls[2].args[0]).startsWith(NEW + '?'));
+asDef.window.fetch(uc);
+ok('…and children goes to Apps Script', asDef.calls[3].args[0] === uc);
+ok('…the real fetch is called on window (no "Illegal invocation")', asDef.calls.every(c => c.self === asDef.window));
 
 /* 2. A route set to "new" without an address still goes to Apps Script. */
 const noAddr = page({ newBackendUrl: '', default: 'apps-script', routes: { 'lh:poll': 'new' } });

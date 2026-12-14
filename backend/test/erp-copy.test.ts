@@ -455,7 +455,7 @@ test('the job: one job_runs row, signals table:orders / catalog / erp_stock; pla
   same(erpCopyJob(createServices(loadConfig({ ...ENV, ORDERS_SOURCE: 'none', CATALOG_SOURCE: 'none', STOCK_SOURCE: 'none' }))), { skipped: 'erpCopy', missing: ['(ORDERS_SOURCE, CATALOG_SOURCE and STOCK_SOURCE are all none)'] });
   same(erpCopyJob(createServices(loadConfig({ LOG_LEVEL: 'silent', SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_KEY: 'k' }))), { skipped: 'erpCopy', missing: ['ERP_SYNC_URL', 'ERP_SYNC_TOKEN'] });
   same(erpCopyJob(createServices(loadConfig({ LOG_LEVEL: 'silent', ERP_SYNC_URL: SYNC_URL, ERP_SYNC_TOKEN: SYNC_TOKEN }))), { skipped: 'erpCopy', missing: ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] });
-  assert.throws(() => loadConfig({ ORDERS_SOURCE: 'amazon' }), /ORDERS_SOURCE/);
+  assert.throws(() => loadConfig({ ORDERS_SOURCE: 'shopify' }), /ORDERS_SOURCE/, 'an unknown source');
   assert.throws(() => loadConfig({ STOCK_SOURCE: 'erp-' + 'supabase' }), /STOCK_SOURCE/, 'the old source is gone');
   same([loadConfig({}).ORDERS_SOURCE, loadConfig({}).CATALOG_SOURCE, loadConfig({}).STOCK_SOURCE], ['erp-sync', 'erp-sync', 'erp-sync']);
 });

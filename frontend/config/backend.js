@@ -20,8 +20,8 @@ window.SELLORA_BACKEND = {
    * Empty = a route set to "new" still goes to Apps Script. */
   newBackendUrl: 'https://erp.ridhiblockprint.info/sellora/backend/exec',
 
-  /* What every route not listed below uses. Keep "apps-script" until Step 4 of the migration plan. */
-  default: 'apps-script',
+  /* 14 Dec 2026: 'new' for manual testing on the test server */
+  default: 'new',
 
   /* Route by route: "apps-script" or "new". To undo one, delete its line: Apps Script answers it again on the next load. */
   routes: {
