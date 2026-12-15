@@ -193,6 +193,9 @@ The report download links (Ads and SP) are Amazon's own storage, fetched plain w
 12. **`traffic:create` with no `start` / `end`** sends `undefinedT00:00:00Z` to Amazon, and its answer has no `start` / `end`.
 13. **`traffic:fetch`**: a document that says GZIP but is not → `Could not decompress gzip.` (no plain-text fallback here,
     unlike `ads:ppcFetch`). Buy Box page views = `buyBoxPercentage × pageViews / 100`, rounded to a whole number.
+    That 5th number per ASIN is **ahead of the live Apps Script on purpose** (parity 14 Dec, decided 15 Dec): the live one
+    runs ridhi-apps `main`, which still gives 4; devA added it on 12 Nov and the new page reads it. `tools/parity.ts`
+    (`AHEAD`) compares only the 4 numbers the live answer has, until main catches up.
 14. **`imgs` / `parents`** drop anything that is not a 10-character ASIN (`N/A`…) before asking, keep at most 20, and
     answer `no valid ASINs in the request` when nothing is left.
 15. **`weekly:keys`** goes by the Pacific day: Saturday evening in Pacific time is still the old week even though UTC has

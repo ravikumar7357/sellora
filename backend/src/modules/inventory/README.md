@@ -26,6 +26,10 @@ on the read-only list (`core/amazon/writes.ts` `SP_REPORT_TYPES_READ`), tested i
   `age.ts`. The listing module has its own copies for Listing Health. They move to one shared place after go-live.
 - Ported from this repo's copy of InventoryAge.gs (it has the 25 Nov "stock on the way" `inb`). The live Apps Script was
   not compared (`apps-script-live` was not there on 8 Dec): compare before the switch.
+- **Ahead of the live Apps Script on purpose (parity 14 Dec, decided 15 Dec):** the live Apps Script runs ridhi-apps
+  `main`, which has no `inb` / `inbCols` yet (only devA did). They are Amazon's real inbound numbers and the new page reads
+  them (sales/forecast.js, core/stock-doc.js), so they stay; `tools/parity.ts` ignores them for `age:poll` until main
+  catches up.
 
 ## Odd behaviour kept (not fixed)
 

@@ -147,9 +147,34 @@ export const IGNORE: Record<string, string[]> = {
   'traffic:create': ['reportId'],
   'daily:sales': ['at'],
   'weekly:sales': ['at'],
+  // AHEAD OF THE LIVE APPS SCRIPT (15 Dec 2026, decided with Vishesh: "correct, not just the same"). New Sellora answers
+  // from ridhi-apps devA (25 Nov: Amazon's stock on the way, per row); the live Apps Script still runs main, which has
+  // not got it. The extra fields are real Amazon numbers that the new page reads (sales/forecast.js, core/stock-doc.js),
+  // so they stay. Drop this line once ridhi-apps main has devA's InventoryAge.gs.
+  'age:poll': ['inb', 'inbCols'],
   // batch 9: Claude's own words, the model that answered, and each side's own budget (two separate monthly counts, risk 9)
   'POST ai:sales_insight': ['text', 'model', 'cached', 'costUsd', 'monthUsd', 'limitUsd'],
 };
+
+/** New Sellora's answer made comparable with the live Apps Script where new Sellora is AHEAD of it on purpose (a field
+ *  the ridhi-apps devA code added that main, which the live Apps Script runs, has not got yet). Only what the old answer
+ *  lacks is dropped; every value both sides have is still compared. Drop an entry once ridhi-apps main catches up.
+ *  traffic:fetch — devA (12 Nov 2026) adds a 5th number per ASIN, buyBoxPageViews (Amazon's buyBoxPercentage ×
+ *  pageViews); main still gives 4 [sessions, pageViews, unitsOrdered, orderedProductSales]. The page reads the 5th
+ *  (Product Performance "Why did it move?"), so new Sellora keeps it. */
+export const AHEAD: Record<string, (oldBody: unknown, newBody: unknown) => unknown> = {
+  'traffic:fetch': (oldBody, newBody) => {
+    const o = obj(obj(oldBody).asins), n = obj(newBody), na = obj(n.asins);
+    if (!Object.keys(na).length) return newBody;
+    const asins: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(na)) {
+      const len = Array.isArray(o[k]) ? (o[k] as unknown[]).length : 4;
+      asins[k] = Array.isArray(v) && v.length > len ? v.slice(0, len) : v;
+    }
+    return { ...n, asins };
+  },
+};
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
 
 /** Two example requests per ported route (batch 7a first). {NAME} = the setting PARITY_NAME. */
 export const EXAMPLES: Record<string, string[][]> = {
@@ -573,7 +598,9 @@ async function compare(route: string, extra: string[], record: boolean, onlyOld:
   console.log(`              new backend ${b.ms} ms (HTTP ${b.status})`);
   if (b.status === 501) { console.log('The new backend has not ported this route yet (501).'); return 1; }
   const ignore = IGNORE[route] ?? (route.startsWith('cache=') ? IGNORE['cache=*']! : []);
-  const diffs = diffJson(a.body, b.body, { ignore, tolerance: 0.005 });
+  const ahead = AHEAD[route] as ((o: unknown, n: unknown) => unknown) | undefined;
+  const diffs = diffJson(a.body, ahead ? ahead(a.body, b.body) : b.body, { ignore, tolerance: 0.005 });
+  if (ahead) console.log('(new Sellora is ahead of the live Apps Script here on purpose: AHEAD in tools/parity.ts)');
   console.log(diffs.length ? `${diffs.length} difference(s):\n${describe(diffs)}` : 'Same answer.');
   return diffs.length ? 1 : 0;
 }
