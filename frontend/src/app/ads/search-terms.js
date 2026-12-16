@@ -61,7 +61,9 @@
 
 // The three caches and the optional five (each null until the backend writes it); costErr when unit costs could not be read.
 // wx: the 14- and 60-day caches (stD14, stD60, tgtD14, tgtD60) by name, once the backend writes them (THE DATE WINDOW).
-let ST = { at: '', terms: {}, tgts: {}, ag: {}, loaded: false, extra: false,
+// extra: every optional one read (or not written yet); one that could not be read leaves it false — extraErr says why — and
+// the next try reads them again (staLoadSure).
+let ST = { at: '', terms: {}, tgts: {}, ag: {}, loaded: false, extra: false, extraErr: '',
   ent: null, set: null, rec: null, tset: null, trec: null, wx: {}, costs: true, costErr: '', src: {} };
 // The view, Burning money's sub-view (term / target / word), the rows of the last draw (for the export), the page and its
 // size, the sort ({ k: column, d: 1 / -1 }), the ticked rows by key, the open groups of All terms.
@@ -488,7 +490,8 @@ async function staLoad_() {
     }
     if (!ST.extra) {
       const ok = x => (x && x.d ? x : null);
-      jobs.push(Promise.all(['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'].concat(STA_WIN_MORE).map(grab)).then(([e, s, r, ts, tr, ps, pr, ...more]) => {
+      const names = ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'].concat(STA_WIN_MORE);
+      jobs.push(Promise.all(names.map(grab)).then(([e, s, r, ts, tr, ps, pr, ...more]) => {
         ST.ent = ok(e);
         ST.set = ok(s);
         ST.rec = ok(r);
@@ -498,7 +501,13 @@ async function staLoad_() {
         ST.plcr = ok(pr);
         ST.wx = {};
         STA_WIN_MORE.forEach((n, i) => { if (ok(more[i])) ST.wx[n] = more[i]; });
-        ST.extra = true;
+        // Done only when every one was read or is not written yet (16 Dec 2026: they failed, were marked done anyway and said
+        // "could not be read" until a reload; a read made before the backend's address is known now waits for it in baCallNet).
+        // What was read is used meanwhile; one that could not be read leaves this undone, so the next try reads them again
+        // (staLoadSure, as the three: 21 Nov).
+        const bad = names.find(n => ST.src[n] && !ST.src[n].ok && !ST.src[n].off);
+        ST.extra = !bad;
+        ST.extraErr = bad ? String(ST.src[bad].err || '') : '';
         Object.keys(STA_ENTX).forEach(k => delete STA_ENTX[k]);
       }));
       jobs.push(cpLoadBasics().catch(() => { /* break-even and stock stay unknown */ }));
@@ -517,8 +526,9 @@ async function staLoad_() {
 // Is there search-term data to draw — loaded now, read before (kept on screen while newer data loads), or handed over by
 // the Overview (ads-health.js)?
 const staHave = () => !!(ST.loaded || ST.had);
-// The load, tried again by itself while the nightly caches cannot be read: after 2, 4, 6 and 8 seconds (about 20 s in all).
-// Each try redraws the screens on view (they say which try it is); true once the data is here, false when every try failed
+// The load, tried again by itself while the nightly caches — or the optional ones (16 Dec 2026) — cannot be read: after 2, 4,
+// 6 and 8 seconds (about 20 s in all). Each try redraws the screens on view (they say which try it is, or draw what is read);
+// true once the three are here (with the optional ones, or without them after the last try), false when every try failed
 // (ST.loadErr says why). Nothing is kept from a failure: the next call starts again. Callers share one run.
 const STA_RETRY_WAITS = [2000, 4000, 6000, 8000];
 let STA_SURE = null, STA_TRY = 0;
@@ -529,8 +539,8 @@ function staLoadSure() {
       for (let i = 0; ; i++) {
         STA_TRY = i + 1;
         try { await staLoad(); } catch (e) { ST.loadErr = String((e && (e.message || e.code)) || e); }
-        if (ST.loaded) return true;
-        if (i >= STA_RETRY_WAITS.length) return false;
+        if (ST.loaded && ST.extra) return true;
+        if (i >= STA_RETRY_WAITS.length) return ST.loaded;
         staRedrawAds();
         await new Promise(res => setTimeout(res, STA_RETRY_WAITS[i]));
       }
