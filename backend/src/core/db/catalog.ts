@@ -115,8 +115,13 @@ export class SupabaseCatalogStore implements CatalogTable {
     return this.pages<{ sku: string; parent_asin: string | null }>('sku,parent_asin', brand, ['sku']);
   }
   async skuAsins(brand: Brand, limit: number) {
-    /* Page by page: skuAsinMap_ (batch 7c, Market Basket) reads them all. */
-    return this.pages<{ sku: string; asin: string }>('sku,asin', brand, ['sku'], limit, 'asin');
+    /* Page by page: skuAsinMap_ (batch 7c, Market Basket) reads them all.
+     * BY SKU IN CHARACTER-CODE ORDER, as the Catalog sheet (and MemoryCatalogStore) has them: "RTC177-48102" before
+     * "amzn.gr.RTC177-48102-…" (capitals come first). The database's own text order ignores case and put the amzn.gr
+     * resale SKU first, so Market Basket named it as the ASIN's SKU (parity 7c, 16 Dec 2026). So: read every row,
+     * sort here, then cut to the limit. */
+    const all = await this.pages<{ sku: string; asin: string }>('sku,asin', brand, ['sku'], Infinity, 'asin');
+    return all.sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0)).slice(0, limit);
   }
   async replaceAll(brand: Brand, rows: CatalogLine[]) {
     checkRows(brand, rows);
