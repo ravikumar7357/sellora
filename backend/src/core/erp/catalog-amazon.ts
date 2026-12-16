@@ -4,6 +4,9 @@
  *
  * THE RULES ARE InvSync.gs's (ridhi-apps Pricing-API/InvSync.gs, INV_STEPS.cat; translated, not redesigned):
  *   listings     GET_MERCHANT_LISTINGS_ALL_DATA → [seller-sku|sku, asin1|asin, item-name, open-date]; rows with no SKU dropped
+ *                Amazon's own resale SKUs ("amzn…": AMZN.GR.… Grade & Resell) are dropped too (16 Dec, Vishesh): they share
+ *                an ASIN with our real SKU and, sorting first, became "the SKU" of that ASIN (Market Basket). Old Sellora's
+ *                catalog never had them; InvSync.gs drops "amzn…" SKUs from its stock set the same way
  *   FNSKU        GET_FBA_MYI_UNSUPPRESSED_INVENTORY_DATA → sku|seller-sku → fnsku. If it fails (FATAL, 45 minutes …) the
  *                FNSKUs already held are kept ("FNSKU report unavailable — old FNSKUs kept", details.fnErr)
  *   look-ups     only listings Amazon gave an ASIN for and whose old row is missing or has no ImageURL or no ParentASIN:
@@ -171,9 +174,13 @@ type Listing = [string, string, string, string];
 /** What the catalogue look-up gives an ASIN: [itemName, brand, image, parent, color, size, category]. */
 type Info = [string, string, string, string, string, string, string];
 
+/** Amazon's own resale SKUs (AMZN.GR.… Grade & Resell): "amzn…", the same rule as InvSync.gs's stock set. Not
+ *  "Amazon.Found.…": old Sellora's catalog has those (they carry sales of their own). */
+export const isAmazonSku = (sku: string) => String(sku).trim().toLowerCase().indexOf('amzn') === 0;
+
 export function parseListings(text: string): Listing[] {
   return invTsv(text).map(r => [invPick(r, ['seller-sku', 'sku']), invPick(r, ['asin1', 'asin']), invPick(r, ['item-name']),
-    String(invPick(r, ['open-date']) || '')] as Listing).filter(r => r[0]);
+    String(invPick(r, ['open-date']) || '')] as Listing).filter(r => r[0] && !isAmazonSku(r[0]));
 }
 
 export function parseFnskus(text: string): Record<string, string> {

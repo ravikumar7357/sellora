@@ -144,6 +144,11 @@ FriBooks.gs), so with `CATALOG_SOURCE=repl` Market Basket counted 5,035 of our A
 `CATALOG_SOURCE=amazon` builds the catalog from the same listings report as old Sellora, keeping the values the bridge
 already wrote (parents, pictures), so the catalog part moves to `amazon` while the stock stays on `repl`.
 
+**Amazon's own resale SKUs are left out of the Amazon catalog (16 Dec).** The listings report also lists Amazon's Grade &
+Resell SKUs (`AMZN.GR.<our SKU>-…-VG`) on our ASINs; sorted by SKU they came first and became "the SKU" of the ASIN in
+Market Basket. `catalog-amazon.ts` drops every SKU starting with `amzn` (any case), the rule InvSync.gs already uses for
+the stock set. `Amazon.Found.…` SKUs stay: old Sellora's catalog has them.
+
 | Document | What it holds |
 |---|---|
 | `repl/<B>` (the header, written after the rows) | `{ chunks, n, at, recCols, catalogSkus, source, histDiag }` |
