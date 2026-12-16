@@ -132,7 +132,7 @@ $('saveSettings').onclick = async () => {
     await setDoc(doc(db, 'settings', 'default'), SET);
     $('setMsg').textContent = 'Saved ✅';
   } catch (e) {
-    $('setMsg').textContent = 'Save failed: ' + e.message;
+    $('setMsg').textContent = saveErrWords(e);
   }
   setTimeout(() => $('setMsg').textContent = '', 2500);
 };

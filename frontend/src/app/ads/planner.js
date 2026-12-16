@@ -653,7 +653,7 @@ async function dPlanSave(clear) {
   try {
     await saveDeals(false);
     dMsg('Saved.');
-  } catch (e) { dMsg('Could not save: ' + (e.message || e), true); }
+  } catch (e) { dMsg(saveErrWords(e), true); }
 }
 // The deal box's buttons: Save, Clear (removes the deal) and Cancel.
 $('dpSave').onclick = () => dPlanSave(false);
@@ -730,5 +730,5 @@ $('devSave').onclick = async () => {
   try {
     await saveDeals(false);
     $('devMsg').textContent = `Saved — ${n} is now ${s} → ${e2}.`;
-  } catch (err) { $('devMsg').textContent = 'Could not save: ' + (err.message || err); }
+  } catch (err) { $('devMsg').textContent = saveErrWords(err); }
 };

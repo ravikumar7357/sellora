@@ -825,7 +825,7 @@ async function rbshSave(act, o) {
   const extra = Object.assign({ part: part.n }, ['stage', 'filed', 'payment-confirmed'].includes(act) ? { from: from === 'none' ? 'draft' : from, to } : {},
     act === 'draft-saved' ? { items: items.length } : {}, act === 'filed' ? { caseId: patch.caseId } : {}, o.extra || {});
   try { await rbCaseSave(rec, patch, act, extra); }
-  catch (e) { st.msg = `<span class="sta-bad">Not saved: ${rbEsc((e && e.message) || e)}</span>`; rbshDrDraw(); return false; }
+  catch (e) { st.msg = `<span class="sta-bad">${rbEsc(saveErrWords(e))}</span>`; rbshDrDraw(); return false; }
   const n = part.n, key = sh.key;
   RBSH.note = `Saved: ${rbEsc(sh.id)}${parts.length > 1 ? ` case ${n}` : ''} · ${rbEsc(RBSH_STAGE[to].t)}.`;
   rbRedrawAll();

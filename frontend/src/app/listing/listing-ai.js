@@ -1235,7 +1235,7 @@ async function aiStyleApprove(pt, at, box) {
   const by = (typeof ME !== 'undefined' && ME && ME.email) || '';
   const name = typeof sqName === 'function' ? sqName(by) : by;
   const item = { at: Number(at), approvedAt: Date.now(), by, name };
-  try { if (typeof lsSave === 'function') await lsSave('listingrules', AI_STYLE_DOC, { items: { [pt]: item } }); } catch (e) { if (box) box.insertAdjacentHTML('beforeend', `<div class="err">Not saved: ${aiEsc(e.message || e)}</div>`); return null; }
+  try { if (typeof lsSave === 'function') await lsSave('listingrules', AI_STYLE_DOC, { items: { [pt]: item } }); } catch (e) { if (box) box.insertAdjacentHTML('beforeend', `<div class="err">${aiEsc(saveErrWords(e))}</div>`); return null; }
   AI.styleOk = Object.assign({}, AI.styleOk || {}, { [pt]: item });
   if (box) box.innerHTML = aiStyleBodyHtml(AI.styleTab, '');
   return item;

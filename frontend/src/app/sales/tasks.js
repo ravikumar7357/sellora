@@ -114,7 +114,7 @@ async function tkNamesSave(patch) {
   if (patch.extra) Object.assign(TK.dir.extra, patch.extra);
   if (patch.users) Object.keys(patch.users).forEach(h => { TK.dir.users[h] = Object.assign({}, TK.dir.users[h], patch.users[h]); });
   if (!tkWritable()) return;
-  try { await setDoc(doc(db, TK_DOC_NAMES[0], TK_DOC_NAMES[1]), patch, { merge: true }); } catch (e) { TK.msg = 'The names list could not be saved (' + ((e && e.code) || 'no access') + ').'; }
+  try { await setDoc(doc(db, TK_DOC_NAMES[0], TK_DOC_NAMES[1]), patch, { merge: true }); } catch (e) { TK.msg = 'The names list could not be saved (' + saveErrWhy(e) + ').'; }
 }
 const tkExtraList = () => Object.entries(TK.dir.extra || {}).filter(([, x]) => x && !x.del).map(([id, x]) => ({ id, name: x.name, by: x.by }))
   .sort((a, b) => a.name.localeCompare(b.name));
@@ -131,7 +131,7 @@ async function tkLoad(force) {
         const out = {};
         snap.forEach(d => { const t = d.data(); if (t && t.id) out[t.id] = t; });
         TK.tasks = out; TK.err = '';
-      } catch (e) { TK.err = 'The tasks could not be read (' + ((e && e.code) || (e && e.message) || 'no access') + ').'; }
+      } catch (e) { TK.err = 'The tasks could not be read (' + readErrWhy(e) + ').'; }
     })());
     await Promise.all(jobs);
     TK.loaded = true;
@@ -162,7 +162,7 @@ async function tkCreate(o) {
   TK.tasks[t.id] = t;
   if (tkWritable()) {
     try { await setDoc(doc(db, 'history', t.id), t); }
-    catch (e) { delete TK.tasks[t.id]; return { err: 'The task could not be saved (' + ((e && e.code) || 'no access') + ').' }; }
+    catch (e) { delete TK.tasks[t.id]; return { err: 'The task could not be saved (' + saveErrWhy(e) + ').' }; }
   }
   return { t };
 }
@@ -213,7 +213,7 @@ async function tkComment(id, text) {
   if (!t) return;
   const me = tkMe(), now = Date.now();
   try { await tkUpdate(id, x => { x.comments = (x.comments || []).concat([{ by: me, at: now, t }]); x.upd = now; return x; }); }
-  catch (e) { TK.msg = 'The comment was not saved: ' + ((e && e.message) || e); }
+  catch (e) { TK.msg = 'The comment was not saved: ' + saveErrWhy(e) + '.'; }
   tkRepaint();
 }
 async function tkDelete(id, undo) {

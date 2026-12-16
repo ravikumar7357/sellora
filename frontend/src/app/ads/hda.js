@@ -318,7 +318,7 @@ async function hdaSave() {
   try {
     await saveDeals(false);
     dMsg('Saved.');
-  } catch (err) { dMsg('Could not save: ' + (err.message || err), true); }
+  } catch (err) { dMsg(saveErrWords(err), true); }
 }
 
 // Delete the record open in the box, after a confirm; then redraw and save the calendar.
@@ -333,7 +333,7 @@ async function hdaDelete() {
   try {
     await saveDeals(false);
     dMsg('Deleted.');
-  } catch (err) { dMsg('Could not save: ' + (err.message || err), true); }
+  } catch (err) { dMsg(saveErrWords(err), true); }
 }
 
 // The record box's buttons, + Add ASIN, and a click on a table row (a typed record opens here, a planner row in the planner).
@@ -361,7 +361,7 @@ $('dHdaMin').addEventListener('change', async () => {
   // Saved, because "high" has to mean the same thing to everyone looking at this tab.
   try {
     await saveDeals(false);
-  } catch (err) { dMsg('Could not save the threshold: ' + (err.message || err), true); }
+  } catch (err) { dMsg('Could not save the threshold: ' + saveErrWhy(err) + '.', true); }
 });
 
 /* ---------- importing HDA records from a sheet =========================================

@@ -310,7 +310,7 @@ async function pullPpc30() {
       aMsg(`PPC updated — ${n.toLocaleString('en-US')} advertised ASINs, ${window_}.`
         + (failed.length ? ` (${failed.join(' · ')})` : ''), failed.length > 0);
     } catch (e) {
-      aMsg(`PPC pulled, but could not be saved for others: ${e.message || e}`, true);
+      aMsg(`PPC pulled, but could not be saved for others: ${saveErrWhy(e)}.`, true);
     }
   } catch (e) {
     aMsg('Could not pull PPC: ' + (e.message || e), true);
@@ -377,7 +377,7 @@ async function pullSales30() {
       aMsg(`Sales updated — ${n.toLocaleString('en-US')} ASINs, as at ${SALES30.at}.`);
     } catch (e) {
       // The numbers are already on screen and usable; only sharing them with everyone else failed.
-      aMsg(`Sales pulled, but could not be saved for others: ${e.message || e}`, true);
+      aMsg(`Sales pulled, but could not be saved for others: ${saveErrWhy(e)}.`, true);
     }
   } catch (e) {
     const msg = String(e.message || e);
@@ -761,7 +761,7 @@ async function removeManualParent(brand, id) {
     await saveManualParents(brand);
     aMsg(`Removed ${id}.`);
   } catch (e) {
-    aMsg('Could not save: ' + (e.message || e), true);
+    aMsg(saveErrWords(e), true);
   }
 }
 
@@ -879,7 +879,7 @@ async function saveSlotOwner() {
     aMsg(own ? `Assigned to ${own}.` : 'Owner cleared.');
     renderAudit();
   } catch (e) {
-    $('aModalErr').textContent = 'Could not save: ' + (e.message || e);
+    $('aModalErr').textContent = saveErrWords(e);
     $('aModalErr').classList.remove('hide');
   }
 }
@@ -1005,7 +1005,7 @@ async function versionAction(idx, what) {
     await saveAuditCache(brand);
     if (what === 'send') await notifyApprovers(brand, parent, docKey, version);
   } catch (e) {
-    aMsg('Could not save: ' + (e.message || e), true);
+    aMsg(saveErrWords(e), true);
   }
 }
 
@@ -1090,7 +1090,7 @@ async function addVersion(send) {
       setTimeout(() => aMsg(''), 1500);
     }
   } catch (e) {
-    aMsg('Could not save: ' + (e.message || e), true);
+    aMsg(saveErrWords(e), true);
   }
 }
 $('aSave').onclick = () => addVersion(false);
@@ -1180,7 +1180,7 @@ $('alSave').onclick = async () => {
     aMsg('Launch details saved.');
     setTimeout(() => aMsg(''), 1500);
   } catch (e) {
-    aMsg('Could not save: ' + (e.message || e), true);
+    aMsg(saveErrWords(e), true);
   }
 };
 // Clear: forget every launch detail for this parent (after a confirm).
@@ -1196,7 +1196,7 @@ $('alClear').onclick = async () => {
     aMsg('Launch details cleared.');
     setTimeout(() => aMsg(''), 1500);
   } catch (e) {
-    aMsg('Could not save: ' + (e.message || e), true);
+    aMsg(saveErrWords(e), true);
   }
 };
 
@@ -1267,7 +1267,7 @@ $('amSave').onclick = async () => {
     await saveManualParents(brand);
     aMsg(`Added ${id}. Attach its documents from the row.`);
   } catch (e) {
-    aMsg('Could not save the parent: ' + (e.message || e), true);
+    aMsg('Could not save the parent: ' + saveErrWhy(e) + '.', true);
   }
 };
 

@@ -725,7 +725,7 @@ async function alStoreSave(patch) {
   if (patch.settings) local.settings = patch.settings;
   alLsSet(local);
   try { await setDoc(doc(db, AL_DOC[0], AL_DOC[1]), patch, { merge: true }); AL.storeNote = ''; }
-  catch (e) { AL.storeNote = 'Saved in this browser only — the shared copy could not be written (' + ((e && e.code) || 'no access') + ').'; }
+  catch (e) { AL.storeNote = 'Saved in this browser only — the shared copy could not be written (' + saveErrWhy(e) + ').'; }
 }
 const alWho = () => (typeof ME !== 'undefined' && ME && ME.email) || 'this browser';
 /** The Sales Dashboard's history — last year for the season (as Numbers Check reads it): in memory, else this browser's copy, else ONE read

@@ -338,7 +338,7 @@ async function apcStdSave(v) {
   try {
     const saved = typeof lsSave === 'function' ? await lsSave(FC_OK_COLL, APC_STD_ID, { kind: APC_STD_ID, items: { std: rec } }) : false;
     if (!saved) APC.stdNote = fcIsTest() ? 'Test site — the standard is kept on this page only, not saved.' : 'Not saved — the standard is kept on this page only.';
-  } catch (e) { APC.stdNote = 'Could not save the standard (' + ((e && e.message) || e) + ') — it is kept on this page only.'; }
+  } catch (e) { APC.stdNote = 'Could not save the standard (' + saveErrWhy(e) + ') — it is kept on this page only.'; }
   if (APC.stdNote) apcDrawKeep();
   return rec;
 }
@@ -417,7 +417,7 @@ async function apcOkWrite(brand, entries) {
     const saved = typeof lsSave === 'function' ? await lsSave(FC_OK_COLL, APC_OK_DOC(brand), { kind: 'aplusok', items: entries }) : false;
     if (!saved) APC.okNote = fcIsTest() ? 'Test site — the mark is kept on this page only, not saved.' : 'Not saved — the mark is kept on this page only.';
   } catch (e) {
-    APC.okNote = 'Could not save the mark (' + ((e && e.message) || e) + ') — it is kept on this page only and will show again after a reload.';
+    APC.okNote = 'Could not save the mark (' + saveErrWhy(e) + ') — it is kept on this page only and will show again after a reload.';
   }
   if (APC.okNote) apcDrawKeep();
   return entries;

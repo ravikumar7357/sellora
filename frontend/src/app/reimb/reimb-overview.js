@@ -676,7 +676,7 @@ async function rbUpSave(k) {
   const up = RBX.uploads[b + '_' + k], m = rbMerge(k, up ? up.rows : [], r.rows);
   const dates = m.rows.map(x => x.date).sort();
   try { await rbUploadSave(b, k, m.rows, { from: dates[0] || '', to: dates[dates.length - 1] || '', file: r.file || '', kept: r.kept }); }
-  catch (e) { RB_UP.res[k] = { err: 'Not saved: ' + (e.message || e) }; rbUpDraw(); return; }
+  catch (e) { RB_UP.res[k] = { err: saveErrWords(e) }; rbUpDraw(); return; }
   RB_UP.res[k] = { saved: `${staInt(m.rows.length)} rows kept for ${RB_BRANDS[b]} (${staInt(m.replaced)} replaced, ${staInt(m.added)} added).` };
   RBD = null;
   try { await rbLoadAll(); } catch (e) { RB_ERR = String((e && e.message) || e); }
@@ -834,7 +834,7 @@ async function rbCaseDone() {
       await rbCaseSave(rbRecOf(it), Object.assign({ status: 'in_case', caseId: id, estimate: Math.round((it.value || 0) * 100) / 100 }, batch ? { batch } : {}),
         'case-created', Object.assign({ caseId: id }, batch ? { items: batch.length } : {}));
     }
-  } catch (e) { $('rbDlgNote').innerHTML = `<span class="sta-bad">Not saved: ${rbEsc(e.message || e)}</span>`; return; }
+  } catch (e) { $('rbDlgNote').innerHTML = `<span class="sta-bad">${rbEsc(saveErrWords(e))}</span>`; return; }
   rbDlgClose();
   RB_NOTE = list.length > 1 ? `Saved: ${list.length} items are in case ${rbEsc(id)}.` : `Saved: ${rbEsc(list[0].itemKey)} is in case ${rbEsc(id)}.`;
   if (typeof rbqCaseMade === 'function') rbqCaseMade(list.map(i => i.key));
@@ -844,7 +844,7 @@ async function rbCheck(k, on) {
   const list = rbDlgItems();
   if (!list.length) return;
   try { for (const it of list) await rbCaseSave(rbRecOf(it), { checks: { [k]: on } }, on ? 'proof-ticked' : 'proof-unticked', { check: k }); }
-  catch (e) { $('rbDlgNote').innerHTML = `<span class="sta-bad">The tick was not saved: ${rbEsc(e.message || e)}</span>`; }
+  catch (e) { $('rbDlgNote').innerHTML = `<span class="sta-bad">The tick was not saved: ${rbEsc(saveErrWhy(e))}.</span>`; }
 }
 // Save the inbound proof (the fields of rbProofHtml) on the item's record, with one trail step; the case text follows it.
 async function rbProofSave() {
@@ -856,7 +856,7 @@ async function rbProofSave() {
   const proof = { invoiceNo: v('rbPfInv').slice(0, 60), supplier: v('rbPfSup').slice(0, 80), invoiceLink: link.url, carrier: v('rbPfCar').slice(0, 40),
     tracking: rbTrackList(v('rbPfTrk')), deliveredOn: /^\d{4}-\d{2}-\d{2}$/.test(v('rbPfDel')) ? v('rbPfDel') : '', podAttached: !!$('rbPfPod').checked };
   try { await rbCaseSave(rbRecOf(it), { proof }, 'proof-saved', { fields: Object.keys(proof).filter(k => (Array.isArray(proof[k]) ? proof[k].length : proof[k])) }); }
-  catch (e) { $('rbPfMsg').innerHTML = `<span class="sta-bad">Not saved: ${rbEsc(e.message || e)}</span>`; return; }
+  catch (e) { $('rbPfMsg').innerHTML = `<span class="sta-bad">${rbEsc(saveErrWords(e))}</span>`; return; }
   // Redraw the dialog with the saved proof (the case text names it), keeping the case ID typed so far.
   const typed = $('rbCaseId').value, copied = RB_DLG.copied;
   rbOpen(it.key);
@@ -885,7 +885,7 @@ async function rbArchDo() {
   const note = String($('rbArchNote').value || '').trim().slice(0, 200);
   if (why === 'Other' && !note) { $('rbArchMsg').innerHTML = '<span class="sta-bad">Say why in the note.</span>'; $('rbArchNote').focus(); return; }
   try { await rbCaseSave(rbRecOf(it), { status: 'archived', reason: why, note }, 'archived', { reason: why, note }); }
-  catch (e) { $('rbArchMsg').innerHTML = `<span class="sta-bad">Not saved: ${rbEsc(e.message || e)}</span>`; return; }
+  catch (e) { $('rbArchMsg').innerHTML = `<span class="sta-bad">${rbEsc(saveErrWords(e))}</span>`; return; }
   $('rbArchDlg').classList.add('hide');
   RB_ARCH = null;
   RB_NOTE = `Archived: ${rbEsc(it.itemKey)} (${rbEsc(why)}). "Show archived" lists it, with Restore.`;
@@ -895,7 +895,7 @@ async function rbRestore(key) {
   const it = rbItemNow(key);
   if (!it) return;
   try { await rbCaseSave(rbRecOf(it), { status: 'draft', reason: '', note: '' }, 'restored'); }
-  catch (e) { RB_NOTE = `<span class="sta-bad">Not restored: ${rbEsc(e.message || e)}</span>`; rbRedrawAll(); return; }
+  catch (e) { RB_NOTE = `<span class="sta-bad">Not restored: ${rbEsc(saveErrWhy(e))}.</span>`; rbRedrawAll(); return; }
   RB_NOTE = `Restored: ${rbEsc(it.itemKey)} is back on the list.`;
   rbRedrawAll();
 }

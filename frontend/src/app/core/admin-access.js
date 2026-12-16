@@ -72,7 +72,7 @@ async function loadAccessList() {
   } catch (e) {
     box.innerHTML = `<tr><td colspan="4" class="err">Could not reach the access list, so it is not shown — nobody's access has changed. `
       + `This usually means Sellora's database cannot be reached from this network right now; try again in a moment, or from another connection. `
-      + `<span class="muted">(${String(e && (e.code || e.message) || e).replace(/[<>&]/g, '')})</span></td></tr>`;
+      + `<span class="muted">(${readErrWhy(e).replace(/[<>&]/g, '')})</span></td></tr>`;
   }
 }
 

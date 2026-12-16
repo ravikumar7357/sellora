@@ -330,7 +330,7 @@ async function fcOkWrite(brand, entries) {
     const saved = typeof lsSave === 'function' ? await lsSave(FC_OK_COLL, FC_OK_DOC(brand), { kind: 'famok', items: entries }) : false;
     if (!saved) FC.okNote = fcIsTest() ? 'Test site — the mark is kept on this page only, not saved.' : 'Not saved — the mark is kept on this page only.';
   } catch (e) {
-    FC.okNote = 'Could not save the mark (' + ((e && e.message) || e) + ') — it is kept on this page only and will show again after a reload.';
+    FC.okNote = 'Could not save the mark (' + saveErrWhy(e) + ') — it is kept on this page only and will show again after a reload.';
   }
   fcDrawAll();
   return entries;

@@ -2965,7 +2965,7 @@ async function staQuickNeg(key, phrase, btn) {
     items = [staNegItem(r, 'negativePhrase', lvl)];
   }
   if (btn) btn.disabled = true;
-  try { for (const it of items) await staRlSave(it); } catch (e) { stFoot(`<span>Could not add it: ${staEsc(e.message || e)}</span>`, true); return; }
+  try { for (const it of items) await staRlSave(it); } catch (e) { stFoot(`<span>Could not add it: ${staEsc(saveErrWhy(e))}.</span>`, true); return; }
   STM = null;
   renderSt();
   staAddedFoot(items, `Added a ${phrase ? 'negative phrase' : r.asin ? 'negative ASIN target' : 'negative exact'} for "${staEsc(r.term)}" to the review list.`);
@@ -3604,7 +3604,7 @@ async function staDlgOk() {
     staAddedFoot(items, `Added ${items.length === 1 ? staEsc(staKindName(items[0])) + ' · ' + staEsc(items[0].term || items[0].target) : items.length + ' changes'} to the review list.`);
   } catch (e) {
     $('stDlgOk').disabled = false;
-    $('stDlgChecks').insertAdjacentHTML('beforeend', staCheck('bad', 'Could not save: ' + staEsc(e.message || e)));
+    $('stDlgChecks').insertAdjacentHTML('beforeend', staCheck('bad', staEsc(saveErrWords(e))));
   }
 }
 
@@ -3698,7 +3698,7 @@ async function staRlMove(x, from, patch, extra) {
     const ev = ppchMoveEvent(x.status, patch, extra);
     Object.assign(x, patch);
     x.trail = (x.trail || []).concat(ev);
-    try { await staRlSave(x, true); return ''; } catch (e) { return 'could not save: ' + (e.message || e); }
+    try { await staRlSave(x, true); return ''; } catch (e) { return 'could not save: ' + saveErrWhy(e); }
   }
   try {
     const ref = doc(db, 'adsActions', x.id);
@@ -3717,7 +3717,7 @@ async function staRlMove(x, from, patch, extra) {
     if (!res) Object.assign(x, patch, { up: Date.now(), trail });
     ST_RL.stamp++;
     return res;
-  } catch (e) { return 'could not save: ' + String((e && (e.code || e.message)) || e); }
+  } catch (e) { return 'could not save: ' + saveErrWhy(e); }
 }
 // The name of the person behind an email: the part before @ (it@ is the shared office login).
 // Only the first part, capitalised: "vishesh.gyanchandani@…" → "Vishesh" (cut at ".", "_", "+" or "@"). The one place an email
@@ -5041,7 +5041,7 @@ async function staSetOk() {
     // kept on every save (the whole document is written): Inventory Guard's thresholds from their fields
     ig: typeof igSetRead === 'function' ? igSetRead(staSet(STS_B)) : (staSet(STS_B).ig || null) });
   } catch (e) {
-    $('stSetNote').innerHTML = `<span class="sta-bad">Not saved: ${staEsc(String((e && (e.code || e.message)) || e))}. Nothing changed; try again, or tell your Sellora admin if it keeps failing.</span>`;
+    $('stSetNote').innerHTML = `<span class="sta-bad">${staEsc(saveErrWords(e))} Nothing changed.</span>`;
     return;
   }
   STS.stamp = (STS.stamp || 0) + 1;
@@ -5232,7 +5232,7 @@ $('stSelAdd').addEventListener('click', async () => {
     if (q.skip) { skipped.push(`"${r.term}" (${q.skip})`); continue; }
     try {
       for (const it of q.items) { await staRlSave(it); added.push(it); }
-    } catch (e) { skipped.push(`"${r.term}" (could not save: ${e.message || e})`); }
+    } catch (e) { skipped.push(`"${r.term}" (could not save: ${saveErrWhy(e)})`); }
   }
   ST_SEL.clear();
   STM = null;

@@ -238,7 +238,7 @@ async function ppchLoad() {
     PPCH.err = '';
   } catch (e) {
     PPCH.where = 'local';
-    PPCH.err = String((e && (e.code || e.message)) || e);
+    PPCH.err = readErrWhy(e);
     let xs = [];
     try { xs = JSON.parse(localStorage.getItem(STA_LOCAL) || '[]'); } catch (x) { xs = []; }
     PPCH.items = (Array.isArray(xs) ? xs : []).filter(x => x && (x.at || 0) >= from);

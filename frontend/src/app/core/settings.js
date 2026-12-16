@@ -211,7 +211,7 @@ $('accessSave').onclick = async () => {
     fillAccessForm(null);
     loadAccessList();
   } catch (e) {
-    $('accessMsg').textContent = 'Could not save: ' + (e.message || e);
+    $('accessMsg').textContent = saveErrWords(e);
   }
 };
 

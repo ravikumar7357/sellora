@@ -401,7 +401,7 @@ async function ffTemplateKeep(pt, t, bytes, fileName) {
       const b64 = ffB64(bytes), of = Math.max(1, Math.ceil(b64.length / FF_CHUNK));
       for (let i = 0; i < of; i++) await setDoc(doc(db, 'history', ffDocId('fftpl', acct ? pt + '_' + acct : pt, i)), Object.assign({ kind: 'fftpl', pt, n: i, of, at: meta.at, part: b64.slice(i * FF_CHUNK, (i + 1) * FF_CHUNK) }, i === 0 ? { meta } : {}));
       FF.msg = `Template saved for ${pt}${forWho} (shared${t.ptFrom ? ', product type from ' + t.ptFrom : ''}): ${t.cols.length} columns, ${t.nReq} required, ${t.nValid} with a list of values.`;
-    } catch (e) { FF.msg = `Template read, but it could not be saved for the team (${(e && (e.code || e.message)) || 'no access'}) — kept in this browser.`; }
+    } catch (e) { FF.msg = `Template read, but it could not be saved for the team (${saveErrWhy(e)}) — kept in this browser.`; }
   }
   ffRedraw();
   return pt;
@@ -448,7 +448,7 @@ async function ffTemplateLoadOne(pt, acct) {
       const t = await ffParseTemplate(bytes, h.meta && h.meta.file);
       if (t.ok) { const a = ffTplAcct(t), key = pt + '|' + a; FF.tplBy[key] = Object.assign(t, { meta: h.meta || { pt, at: h.at }, _key: key, _acct: a }); FF.bytesBy[key] = bytes; }
     }
-  } catch (e) { FF.msg = 'The saved template could not be read (' + ((e && (e.code || e.message)) || 'no access') + ').'; }
+  } catch (e) { FF.msg = 'The saved template could not be read (' + readErrWhy(e) + ').'; }
 }
 
 /* ============================================================================================

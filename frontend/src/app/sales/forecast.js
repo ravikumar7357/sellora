@@ -511,7 +511,7 @@ async function foStoreLoad() {
 async function foStoreSave(patch) {
   foLsSet({ settings: patch.settings || {} });
   try { await setDoc(doc(db, FO_DOC[0], FO_DOC[1]), patch, { merge: true }); FO.storeNote = ''; }
-  catch (e) { FO.storeNote = 'Saved in this browser only — the shared copy could not be written (' + ((e && e.code) || 'no access') + ').'; }
+  catch (e) { FO.storeNote = 'Saved in this browser only — the shared copy could not be written (' + saveErrWhy(e) + ').'; }
 }
 /** Load once per visit (force: Refresh): the per-product weeks and days and the stock (viLoad), last year (alSdLoad), the Inventory Age
  *  snapshot (a fallback for stock), the settings. */

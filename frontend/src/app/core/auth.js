@@ -144,7 +144,7 @@ onAuthStateChanged(auth, async user => {
     // screen for a moment and then scrolled away from the person reading the error.
     API_ERR = e.code === 'permission-denied'
       ? 'this account may not read the backend\'s address; ask your Sellora admin for access to a page that uses the backend'
-      : (e.message || String(e));
+      : readErrWhy(e);
     showMsg('⚠️ Backend not configured — ' + API_ERR, true);
   }
   // --- settings (core/settings.js): the costing numbers, category fees and size tiers, New Product defaults ---

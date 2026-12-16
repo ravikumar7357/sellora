@@ -501,7 +501,7 @@ $('lrSave').onclick = async () => {
     renderLrules();
     lrMsg('Saved. Listing Health now flags listings by these rules.');
   } catch (e) {
-    lrMsg('Not saved: ' + (e.message || e), true);
+    lrMsg(saveErrWords(e), true);
   }
   $('lrSave').disabled = false;
 };
@@ -663,7 +663,7 @@ $('pnSave').onclick = async () => {
   try {
     await saveParentNames(brand);
   } catch (e) {
-    alert('Could not save the name: ' + (e.message || e));
+    alert('Could not save the name: ' + saveErrWhy(e) + '.');
   }
 };
 // Reset: drop the typed name so Amazon's shows again, redraw, then write.
@@ -677,7 +677,7 @@ $('pnReset').onclick = async () => {
   try {
     await saveParentNames(brand);
   } catch (e) {
-    alert('Could not save: ' + (e.message || e));
+    alert(saveErrWords(e));
   }
 };
 

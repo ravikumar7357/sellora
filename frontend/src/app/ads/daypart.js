@@ -767,7 +767,7 @@ async function dpUpSave() {
     DPX.brand = U.brand;
     $('dpUpDlg').classList.add('hide');
     renderDaypart();
-  } catch (e) { $('dpUpNote').textContent = 'Could not save: ' + (e.message || e); }
+  } catch (e) { $('dpUpNote').textContent = saveErrWords(e); }
 }
 // The Apply confirm dialog: every rule (days, hours, %, campaigns), the campaigns Amazon may refuse, the dry run first.
 function dpApOpen() {
@@ -950,7 +950,7 @@ function dpWire() {
   if (DPX.wired) return;
   DPX.wired = true;
   const pane = $('paneDaypart');
-  const say = async (p) => { try { DPX.msg = await p; } catch (e) { DPX.msg = 'Could not save: ' + (e.message || e); } renderDaypart(); };
+  const say = async (p) => { try { DPX.msg = await p; } catch (e) { DPX.msg = saveErrWords(e); } renderDaypart(); };
   $('dpBrand').addEventListener('change', e => { DPX.brand = e.target.value; DPX.draft = null; DPX.sel = null; renderDaypart(); });
   // Stage 5: the brand, period and measure in the address ("#daypart?brand=ALL&period=14") and the saved views.
   DP_F = (typeof pkFilters === 'function') ? pkFilters('daypart', {

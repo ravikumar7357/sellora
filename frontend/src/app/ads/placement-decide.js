@@ -700,7 +700,7 @@ async function plxSend(rows) {
   const errs = [];
   for (const r of rows) {
     if (!r.can || open.has(r.key)) { skip++; continue; }
-    try { await staRlSave(plxItem(r)); n++; open.add(r.key); } catch (e) { skip++; errs.push(String((e && (e.code || e.message)) || e)); }
+    try { await staRlSave(plxItem(r)); n++; open.add(r.key); } catch (e) { skip++; errs.push(saveErrWhy(e)); }
     PLX_SEL.delete(r.key);
   }
   staRlBadge();
@@ -970,7 +970,7 @@ $('plxTable').addEventListener('click', async e => {
     const it = Object.assign(plxItem(r), { status: 'approved', approvedBy: String(ME.email || ''), approvedAt: Date.now(), note: 'Apply now from Placement' });
     it.trail.push(ppchEvent('approved'));
     let msg;
-    try { await staRlSave(it); msg = await staApply([it]); } catch (x) { msg = 'Could not save it: ' + (x.message || x); }
+    try { await staRlSave(it); msg = await staApply([it]); } catch (x) { msg = 'Could not save it: ' + saveErrWhy(x) + '.'; }
     renderPlx();
     $('plxFoot').insertAdjacentHTML('afterbegin', `<span class="plx-note">${staEsc(msg)}</span>`);
     return;

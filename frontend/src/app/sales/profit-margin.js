@@ -347,7 +347,7 @@ $('pfTable').addEventListener('click', e => {
     COST[asin] = { ...(COST[asin] || {}), c: Math.round(value * 100) / 100, at: sdToday(), by: ME.email };
   }
   renderProfit();
-  saveCosts().then(() => pfMsg('Saved.')).catch(err => pfMsg('Could not save: ' + (err.message || err), true));
+  saveCosts().then(() => pfMsg('Saved.')).catch(err => pfMsg(saveErrWords(err), true));
 });
 
 // The pickers redraw at once; the filter box waits a quarter of a second after the last keystroke.
@@ -398,7 +398,7 @@ $('pmSave').onclick = async () => {
     await saveCosts();
     pfMsg('Cost model saved — every row is costed on it.');
   } catch (err) {
-    pfMsg('Could not save the model: ' + (err.message || err), true);
+    pfMsg('Could not save the model: ' + saveErrWhy(err) + '.', true);
   }
 };
 
@@ -577,7 +577,7 @@ $('pfImpSave').onclick = async () => {
     await saveCosts();
     pfMsg(`Imported — ${added} new, ${updated} updated.`);
   } catch (err) {
-    pfMsg('Could not save the import: ' + (err.message || err), true);
+    pfMsg('Could not save the import: ' + saveErrWhy(err) + '.', true);
   }
 };
 

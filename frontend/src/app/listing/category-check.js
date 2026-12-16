@@ -116,7 +116,7 @@ async function ccOkWrite(brand, entries) {
     const saved = typeof lsSave === 'function' ? await lsSave(FC_OK_COLL, CC_OK_DOC(brand), { kind: 'catok', items: entries }) : false;
     if (!saved) CC.okNote = fcIsTest() ? 'Test site — the mark is kept on this page only, not saved.' : 'Not saved — the mark is kept on this page only.';
   } catch (e) {
-    CC.okNote = 'Could not save the mark (' + ((e && e.message) || e) + ') — it is kept on this page only and will show again after a reload.';
+    CC.okNote = 'Could not save the mark (' + saveErrWhy(e) + ') — it is kept on this page only and will show again after a reload.';
   }
   ccDraw();
   return entries;
