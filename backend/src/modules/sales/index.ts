@@ -9,7 +9,11 @@
  * Batch 9 (8 Dec 2026): the sales writes — ours, not Amazon. POST lads:put / lads:drop (SalesLive.gs: the old Ads console
  * reports, saved in the cache tabs monthAds and adsDay; "SHADOW: switch only together with liveSnapshotJob") and POST
  * ai:sales_insight (SalesAI.gs: Claude's 2–3 sentences, kept in sellora.ai_saved). They come through the door's WRITE_KEY
- * and sign-in check exactly as Code.gs's doPost; nothing here reaches Amazon. */
+ * and sign-in check exactly as Code.gs's doPost; nothing here reaches Amazon.
+ *
+ * NEW (16 Dec 2026, no Apps Script original): POST ai:variation_insight (variation-ai.ts) — Claude's 3–6 points for Sales →
+ * Variation Insights, from the findings the page sends. Signed-in people only, as ai:sales_insight. Not in parity (nothing to
+ * compare with). */
 import type { RouteContext, RouteHandler } from '../../core/router/registry.ts';
 import { listingDeps } from '../listing/plumbing.ts';
 import { baCreate_, baPoll_ } from '../listing/reports.ts';
@@ -19,6 +23,7 @@ import { dailyRecent_ } from './recent.ts';
 import { saCatalog_, saChunk_ } from './analysis.ts';
 import { liveAdsDrop_, liveAdsPut_ } from './uploads.ts';
 import { saiInsight_ } from './insight.ts';
+import { vaiInsight_ } from './variation-ai.ts';
 
 const route = (key: string, replaces: string, run: (d: SalesDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'sales', replaces,
@@ -50,6 +55,9 @@ export const routes: RouteHandler[] = [
    * backend could not confirm who you are (' + who.why + ').' }); — it spends the Claude budget, so ONLY for a signed-in person
    * with rights on record, even while REQUIRE_SIGNIN is not 1. */
   route('POST ai:sales_insight', 'saiInsight_ (SalesAI.gs)', async (d, c) => (c.who?.email ? saiInsight_(d, c.body, c.who)
+    : { ok: false, error: 'Sign in again — the backend could not confirm who you are (' + c.who?.why + ').' })),
+  // NEW (16 Dec 2026): Sales → Variation Insights' "✨ Ask AI" — the same door and sign-in rule as ai:sales_insight
+  route('POST ai:variation_insight', 'NEW — no Apps Script function', async (d, c) => (c.who?.email ? vaiInsight_(d, c.body, c.who)
     : { ok: false, error: 'Sign in again — the backend could not confirm who you are (' + c.who?.why + ').' })),
 ];
 
