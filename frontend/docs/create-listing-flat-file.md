@@ -396,7 +396,7 @@ when different) change.
 
 **SKUs** (`flat-file.js`, `ffSeq*`)
 - **Round sizes** box only when a row has a round size (tablecloth / table cover).
-- **Starting SKU + Apply:** CPC-DH-003 → the child rows, in their order, get 003, 004, 005 … The number keeps its width (099 → 100); the
+- **Starting SKU + Apply:** CPCDH-003 → the child rows, in their order, get 003, 004, 005 … The number keeps its width (099 → 100); the
   last run of digits counts (CPC043-5R → CPC043-6R). The SKUs go into "Your own SKUs", so every existing check still runs.
 - **After a SKU typed by hand** in a row that ends in a number: "Continue this sequence for the N rows below" (or No thanks).
 - **Clashes before anything changes:** the preview line under Starting SKU and under the offer names each clash — "CPC043-6R is already a
@@ -473,3 +473,291 @@ fabric, colour and size (Quality 35, title 36 characters, a bullet left as "SIZE
 points and the unticked ones in `avoid`; a rewrite that still says a dropped claim is checked again and the sentence taken out.
 
 - Tests: `tests/create-shoes-test.js` (83 — section 10 is the moisture absorber).
+
+## Colour + size blocks (11 Dec 2026, `src/app/listing/colour-blocks.js`)
+
+Step 2, under Colour(s) / Size(s), the card **Colour + size** asks "does every colour come in every size?":
+
+- **All combinations** (the default, as before): every colour × every size.
+- **Pick sizes per colour**: blocks, ONE colour per block (11 Dec 2026, 2nd). Block N = the Nth colour typed at the top, shown as a label.
+  Every block shows ALL sizes as chips, none ticked (only the one size when one is typed); a click changes only its own block. **+ Add
+  block** adds the next colour that has no block; when every colour has one it is greyed: "Every colour has a block". A colour typed at
+  the top later gets its own block (open); one taken out at the top leaves its block — an empty block goes, with the note "Blue was taken
+  out at the top — its block was removed"; a colour renamed (or typed letter by letter) keeps its block and ticks. "+ share these sizes
+  with another colour" adds a colour that has no block of its own (its own ✕). A size typed in a block joins Size(s) and that block.
+  Optional price and qty per block (a row's own price wins, then the block's, then the size's, then the basics'). ↑ ↓ reorder, ✕ removes.
+  One block open at a time, the others one line ("White · 60x60 Inch · 1 row"). Under each block its rows at once: colour · size → SKU,
+  with clashes in red (our SKUs of both brands, another block's SKU, no colour code).
+- The same colour + size in two blocks (an older draft) = one row (the first block's) and a warning; a block with no colour or no size is not counted.
+- Step 3's rows = the blocks' rows in block order; "Prices and stock" asks only the sizes used; the variation theme follows what the rows
+  vary in (Color/Size, Color or Size). Starting SKU + Apply, "continue this sequence", Check rows, the download work as before; a SKU
+  typed for a row stays with its colour + size when blocks change or the switch is flipped.
+- **Existing listing / add children**: the family's children Sellora holds (listing cache under the parent SKU, Listing Health under the
+  parent ASIN, the copied SKU) are listed read only; a colour + size the family already has is never a row — in blocks and in All
+  combinations — greyed "already in the family" in step 2 and step 3.
+- Nothing is sent to Amazon; no backend change. Test: `tests/create-colour-blocks-test.js` (77).
+
+## Each row's own text (11 Dec 2026, 2nd, `src/app/listing/row-text.js`)
+
+The writing is not changed: ✨ Mix, Prepare from our rules, Follow the family, the Reference ASIN's format, the heading style and the
+prompts write the text once (for the first colour and size). Each row's version is that text with ITS colour, size and shape, by our
+rules (`ffContent`, no AI call per row — step 2 says "no extra AI cost per row"). Added at the end of each row's version (`rxGuard`):
+
+- **Only what we sell.** "Sold" = the rows + (Existing listing) the family's children, per colour. A sentence listing sizes keeps its
+  words, with the sizes its colour comes in ("Choose from 60x90 Inch and 70 Inch Round sizes."). A sentence naming another colour, or a
+  size this row is not, is taken out and refilled from our own sentences (turned to the row first). The parent names no single colour or
+  size: such sentences (and one size's seating) go, and "Available in Green: 60x60, 60x90 and 60x120 Inch; Blue: 60x90 Inch and 70 Inch
+  Round; Red: 90 Inch Round." takes their place in the bullets and the description.
+- **Checks per row.** Check rows runs every row's own text through the checks of step 2 (New listing: `cnJudge` — house style,
+  competitor sentences, brand names; Existing: `aiCheck` on the set + the highlights check), ticks / true facts, claims we never make,
+  word rules, the lengths its own colour / size changed, and any colour / size we do not sell — warnings in the column "Text" (the family
+  check's same line is not said twice). Each row: "Text ✓" or "Text ⚠ N" in the Check column.
+- **✨ Rewrite the failing sentences** under the check summary: only on a click, its cost first ("1 sentence in 1 row — under $0.01, one
+  small question per row"); greyed with the reason when the AI or `mix_rewrite` is missing. One `mix_rewrite` question per failing row
+  (the sentence, what to leave out, the row's colour and size); an answer that still fails a check is not used; asked again, it is a new
+  question. A text edited by hand in a row is checked, never rewritten by itself.
+- Test: `tests/create-row-text-test.js` (39). No backend change; nothing is sent to Amazon.
+
+## The Parent SKU box, the family's measurements, the SKU rule (11–12 Dec 2026, `src/app/listing/family-parent.js`)
+
+**1. Parent SKU (Existing listing)** — a box beside "Copy from this SKU".
+- Only the parent's SKU is taken from it. The text, the attributes and everything else still come from the SKU in "Copy from".
+- Prefilled with the copied SKU's own parent; changeable. Checked against our listings, both brands (the listing cache, Listing Health):
+  "✓ RTC-148-P — a parent in our Ridhi listings · variation type Size & colour · 14 children"; another brand's parent, a child SKU, or a
+  SKU we don't have are said in words. RTC148-P finds RTC-148-P.
+- An existing parent: every new row goes under it — Parent SKU column, Child, Variation, the parent's variation type — and **no parent
+  row** is made (it is on Amazon). Step 3 shows it read only. A colour + size the family already has is skipped (as before).
+- No parent, or a new one (not in our listings): step 3 makes the parent row. An empty box is never filled by itself: step 3 offers
+  "Use RTCMARIGOLD-P?" (prefix + design + -P); with no design "Use RTCP?" and "type a design name for a clearer parent SKU
+  (e.g. RTCMARIGOLD-P)".
+
+**2. The family's measurements, by majority vote.**
+- When step 3 opens under an existing parent, its children of the sizes being made (and those whose size Sellora doesn't know) are read
+  with `?lfix=get` — the read-only route Sellora already uses; one at a time, at most 30 per parent, with the line "Reading the family's
+  measurements 7/14 (read only)…". A child read before is kept in this browser for a week (`sellora.fp.kids`). No new backend read.
+- Per size (60x90 = 90x60) and per measurement — item length / width / height / weight, package length / width / height / weight — the
+  value most children of that size have, number and unit voted together. Under each size's box in Fill for all rows: "from the family:
+  7 of 10 (60x60)".
+- A tie, or no child of that size: nothing is guessed (not from the size, not package weight = item weight) — the box is asked, with the
+  family's values: "the family is split — type it: 25 Pounds (2) · 26 Pounds (2) of 4 (60x90)" / "no 60x150 Inch child in the family —
+  the family has: 20 Pounds (60x60) · …".
+- Units only as the template's own words ("pounds" → Pounds); a unit the template doesn't list, or a number in a unit, is never used
+  (that child's value doesn't decide). A value typed in this draft (the size's box, Fill for all rows, the row's cell) always wins.
+
+**3. The SKU rule — every product, category and brand: no "-" right after the prefix.**
+- RTC-148-6090 → RTC148-6090 · RTC-305-6R → RTC305-6R · CPC-1691 → CPC1691 · CPC-909-17295 → CPC909-17295. The prefix: RTC, CPC, the one
+  in Prefix, or (another prefix) the letters before a number (RCTB-507-1516 → RCTB507-1516). Letters that run on past our prefix
+  already follow the rule and keep their dash: RTCDH-052, a parent named by its design (RTCMARIGOLD-P).
+- Every SKU Sellora makes: automatic, blocks, all combinations, Starting SKU + Apply, Continue this sequence, the one-SKU suggestion.
+- A SKU typed by hand the old way is kept as typed and offered "Use RTC148-6090?" (rows list, Starting SKU, Parent SKU, Check rows) —
+  never changed by itself. SKUs on Amazon, a family's children and the stock file's keep theirs.
+- Every clash check treats RTC-148-6090 and RTC148-6090 as the SAME SKU, both brands (`ffSkuKey`).
+- Tests: `tests/create-family-parent-test.js` (52); old-form expectations updated in the blocks, flat-file, category and quality tests.
+  Nothing is sent to Amazon; no backend change.
+
+## Typing never interrupted + every child's text a ditto copy of a good model + the Category profile follows the brand (12 Dec 2026)
+
+**Typing (`type-guard.js`, `tg*`).** The cause: step 3 was drawn again 400 ms after every key (`ffChanged` → `ffRedraw` replaces
+`#ffBox`), and reads finishing (the family's measurements, the category profile, the draft) drew the page while a box was typed in. A
+box that became complete moved into the closed "Filled automatically" fold: the focus fell to the page, the next keys were lost, the
+page jumped. Now, for every Create Listing box (price, measurements, "Fill for all rows", a row's own boxes, a block's price / qty, the
+wizard's boxes):
+- nothing is drawn while a key was pressed in the last 600 ms; every draw asked for (`clDraw`, `cwDraw`, `ffRedraw`, the family read's
+  progress) waits and runs once when typing stops, the box is left (after the click), or Enter;
+- every draw gives the box back its focus, cursor and place on the screen (the page scrolls by what moved above it);
+- the entry being typed in stays in its part of the panel ("needs you" / "Filled automatically") and in its order until it is left;
+- "12." / ".5" are allowed while typing and tidied when the box is left (12, 0.5).
+
+**The model (`text-model.js`, `tm*`).** Every child's title, bullets, description, Item Highlights and search terms are the model's,
+part for part, with only our values swapped in (the swap every row already had). The model is "Copy from this SKU" (Existing listing,
+Follow the family) or the Reference ASIN (New listing). It is judged by our rules first (`tmBreaks`: `cqQuality` lengths and format,
+the title rules of `aiCheck`, claims we never make, another brand, another product's sentence). If it breaks them, the sibling of its
+family that follows them all is used ("Model: RTC501-6060 — RTC500-6060 broke 2 rules (…)", on the family card and above step 3's
+rows); none does → the usual model, each child fixed by our rules. A model picked by hand stays.
+- Item Highlights: the model's own first (its parts in its order, our values swapped). Its format decides two points of the Item
+  Highlights house style — a size / number and the separators — when the model's own Item Highlights have them.
+- Every child's lengths (`tmFitRow`, after its own values are swapped in): title 60–75 (`tmTitleFit`: a claim we never make goes; over
+  75 the least important words go from the end, never the brand, product, colour, shape or size; under 60 how it is made, its material,
+  its design after the colour), bullets 300–450, Item Highlights 100–125, description 800+ — only true sentences that pass every row
+  check (print method, word rules, seating, wrong product, seasons, cross-sell). Check rows judges every child's own lengths.
+
+**The Category profile follows the listing's brand (`cpfBrand`).** The Brand chosen in the steps (also right after a CPC SKU is copied);
+else the account; none chosen: the template in use's account. The card says "Category profile · CPC · tablecloth — learned from N CPC
+tablecloth listings", is read again for another brand, and Manufacturer comes from the brand (CPC → Cotton Print Club, Ridhi → Ridhi).
+
+Tests: `tests/create-ditto-test.js` (45); real typing in headless Chrome (15 checks). Nothing is sent to Amazon; no backend change.
+
+## The hard title rule + every child's text = the model's own (12 Dec 2026, 2nd, `src/app/listing/text-model.js`)
+
+**The model** is the family's model sibling (Follow the family) or the copied SKU / ASIN. It is judged by our rules except lengths
+(`tmHard`): a length is fitted in each child, so it is never a reason not to copy. A model with too little text (fewer than 3 bullets,
+or bullets of a few words — `tmThin`) or another product type's word is not copied.
+
+**Title parts follow the model only (`tmModel`, `tmParts`, `tmTitleParts`).** Shape only if the model's title has a shape, size only if
+it has a size, colour only if it has a colour, in the model's order. A part the model's title does not have is never added (the shape
+the size says is not put in — `cpyTitleShape(…, { add: false })`) and is taken out if something put it there.
+
+**Never over 75 (`TM_MAX` = 74).**
+- Over 75: cut to 74 or less. The least important words go first, from the end; a phrase ("Hand Block Print", "100% Cotton") goes whole.
+  Never cut: the brand, the product, a "Set of N", or a part the model has (colour, shape, size, unit).
+- Then shorter in the model's style: "Inch" → "In" only when the model writes "In".
+- Still over 75: a red error in Check rows, "Title over 75 (N characters) — choose what to drop", with up to 4 one-click choices that
+  each give 74 or less (`tmDropChoices`, e.g. "Drop “Rectangle” (→ 70)"; never the product). It blocks the download until chosen.
+- Under 60: true words (how it is made, its material, its design) after the colour, up to 74. `cqShortenTitle`, `cpyTitleRowLong` and
+  the Step 1 title also stop at 74.
+
+**"Blocked by the safety check" always comes with a fix (`ffSafeAct`).**
+- A row of another colour or size than Step 1 no longer "would lose" Step 1's colour, size or shape words: those are swapped, not lost.
+- What is left gets [Put “X” back] (where the old title had it, when it fits in 74 and is not a part the model lacks — `ffPutBack`)
+  and [Leave it out] (the words OK'd for this listing, `ffS().ttlOk`).
+
+**Bullets, description, Item Highlights and search terms = the model's own text.**
+- Prepare copies them (`clAiWrite({ ditto })`, `fyPrepare`, `tmDittoSrc`) with only our values swapped (colour, size, shape, pack): the
+  same words, order, headings and paragraphs. A field the model has none of is written by our rules.
+- With a model to copy, Prepare does not ask the AI. "✨ Ask the AI" still asks it on its own button.
+- The cards say "Copied from the model RTC…'s own text — only our colour, size and shape swapped".
+- A size is found however the text spaces it, and is written the model's way ("15.7 x 11.8 x 5.9" → "19.7 x 14.6 x 6.7").
+- A decimal point is not a sentence end (`fySentences`), so "19.7 x 14.6" is never split.
+- The model's search terms get no shape words added where they name none.
+- Sentences are added only where the model's own text is under our lengths (bullets 300, description 800, Item Highlights 100). Each
+  one added is listed on the row: "Fixed for this row: description: 166 → 834 characters with true sentences — added: “…” “…”"
+  (`base.added`).
+
+Tests: `tests/create-ditto-test.js` section 7 (79 checks in all):
+- tablecloth, rug, cushion: word for word;
+- basket: "Strawberry Pink" 19.7x14.6x6.7, 82 → 73;
+- a model without shape;
+- 82 → 74 and 52 → 60–74;
+- a short description, with its added sentences listed;
+- "Inch" → "In" only after a model with "In";
+- the over-75 choices;
+- the safety check with its fixes.
+
+`tests/create-prepare-test.js`: Prepare copies the model; the AI questions are asked with the ✨ button.
+
+## Copied values in the template's words + every red error has a box + the family's SKU pattern (12 Dec 2026, 3rd, `src/app/listing/template-words.js`, `src/app/listing/sku-pattern.js`)
+
+**Copied values are written in the template's own words (`tpwWord`, `tpwOwn`).** An Existing listing copied with "Read every
+attribute" holds Amazon's internal form (`CL.attrs`). Every copied column now goes through one converter before it reaches a cell:
+- true / false → the template's own Yes / No words (Skip Offer `false` → No; Batteries required, gift message / wrap the same);
+- an enum → the template's label (ffPick: label, or the code in brackets);
+- a unit → the template's unit word ("pounds" → Pounds);
+- a country code → its name (IN → India);
+- anything else that is in the template's list, or a column without a list, is kept as it is.
+
+**Amazon's internal ids are never copied (`tpwIsId`).** Shipping Template (merchant_shipping_group) and the other shipping-group columns:
+a UUID, a long hex string or a value like "legacy-template-id" is Amazon's own id, never one of the template's values.
+- The family's value is used when most of the family (at least 2, strictly ahead) has one of the template's values:
+  "from the family: 4 of 6" (`tpwFamily`; family-parent.js keeps those words per child, `tpwKeep`).
+- Else the choice made last time for this brand and product type: "as chosen last time" (`tpwPickOf`). It can be changed; the new
+  choice is remembered (`tpwChosen`). Kept in localStorage `sellora.tpw.picks` and the shared document `history/tplwords`
+  (`{ kind, picks, by, at }`; not written by the test site).
+- Else it is asked in "Fill for all rows" with the template's list: "The copied listing has “legacy-template-id” — Amazon's own id,
+  not one of these: choose one (remembered for Ridhi tote bags)".
+
+**A copied value not in the template's list** goes to "Fill for all rows" with the list and a "Use “closest”" button
+("Copied “X” is not in Amazon's list — choose one"). Until chosen, Check rows has a red error: "Shipping Template (US): the copied
+listing's "legacy-template-id" is Amazon's own id, not one of the template's values — choose one in "Fill for all rows"".
+
+**Every red error has a box to fix it (`ffBoxOf`, `ffGoBox`, `ffNoBox`).** Each red error in Check rows says where its box is and has a
+"Go to the box" button: the box in "Fill for all rows" (opened from "Filled automatically" when it is there), the row, the SKUs, prices,
+UPCs, the parent, Step 2, the pictures or the table. Skip Offer and Shipping Template now have a box when they are red or copied wrongly
+(`ffOddVal`; older templates get the column too, `ffExtraCols`). `ffNoBox()` lists any red error without a box: the tests check it is
+empty.
+
+**New SKUs continue the family's own pattern (`skpDetect`, `skpPattern`).** Only for an Existing listing in an existing family. The
+pattern is read from the children's SKUs (the live family and the colour/size blocks):
+- a running number ("R-TBG-508": the same stem, numbers ≥ 60% of the children) → the highest + 1, same width, in row order, skipping
+  every number already used by either brand (`skpRunner`, `ffTaken`);
+- prefix + colour code + size ("RTC-148-6060": ≥ 60% end in their own size code) → the family's form, its dashes kept (`skpCsSku`);
+- no clear pattern → our automatic SKUs, and the line says so.
+
+It is shown above the SKUs: "Family pattern: R-TBG-### (last R-TBG-508; 6 of 6 children) → new: R-TBG-509, R-TBG-511 … R-TBG-515".
+A typed SKU or a Starting SKU still wins. In an existing family the family's form is kept (R-TBG-509 keeps its dash; no "Use …?"
+offer). The "no “-” after the prefix" rule is for new families and new listings only. Step 2's SKU suggestion follows the same
+pattern.
+
+No backend change; nothing is sent to Amazon.
+
+Tests:
+- `tests/create-template-words-test.js` (79 checks):
+  - Skip Offer false → No; legacy-template-id → the family's value, the remembered choice, or asked;
+  - five more boolean / enum / unit / country columns;
+  - every red error has a box, and the negative check;
+  - R-TBG-508 → R-TBG-509 …, with a gap (numbers used by CPC and Ridhi skipped);
+  - a colour-size family (CPC tablecloth), a rug with no pattern, both brands;
+  - a new listing: no pattern.
+- `tests/create-family-parent-test.js` section 3: an existing family keeps its own form (RTC-148-6060); the new-form checks run for a
+  new family.
+
+## The model = the "Copy from this SKU" listing: SKUs, title, highlights, bullets (13 Dec 2026, `src/app/listing/sku-pattern.js`, `src/app/listing/text-model.js`)
+
+This applies to every category and both brands. In an Existing listing the model is the SKU in "Copy from this SKU", read with "Read
+every attribute". In a New listing the Reference ASIN plays the same part.
+
+**The SKU is built from the Copy-from SKU (`skpParse`, `skpPattern`, `skpSku`).**
+- The prefix is the letters before the first number: CPCRU-078-60120 → "CPCRU"; RTC-148-6090 → "RTC".
+- The dash rule: a new child SKU is prefix + our colour code + "-" + our size code, with no "-" right after the prefix. The size is
+  written the way the Copy-from SKU writes sizes; a round size follows the family's round sizes. Examples:
+  - CPCRU-078-60120, colour 305, 60x90 → CPCRU305-6090;
+  - RTC-148-6090, colour 101, 60x60 → RTC101-6060;
+  - colour 305, 90 Round → RTC305-6R.
+- A Copy-from SKU with a running number and no colour or size in it (R-TBG-508) → the family's numbers continue in the family's form:
+  R-TBG-509, skipping every number used by either brand.
+- A prefix typed in step 3 wins over a running number (`skpPfxTyped`): our rule with that prefix ("the prefix you typed wins").
+- The line above the SKUs names the rule used, for example "Built like CPCRU-078-60120 — prefix CPCRU + our colour code + “-” + the size
+  the way it writes its 60x120 → 60120 · the dash rule: no “-” after the prefix → new: CPCRU305-6090, …".
+- Parent: under an existing parent (the Parent SKU box), that parent is used. A new family's parent is offered as prefix + design name +
+  "-P" (CPCRUMARIGOLD-P), one click; it is never filled by itself.
+- Clashes are checked against both brands and the file; RTC-148-6090 = RTC148-6090. A typed SKU or Starting SKU still wins, with
+  "Use <dash-rule SKU>?" in one click. Existing SKUs on Amazon are never renamed.
+
+This reverses the 12 Dec 2026 (3rd) rule above that an existing family keeps its own dashes (RTC-148-6060): the dash rule now applies
+in existing families too, and the running-number form is kept only for families that number their children.
+
+**The text is a ditto of the model (`tmSrc`, `tmOurs`, `tmFive`; create-listing.js `clAiWrite` ditto, create-new.js `cnDitto`).**
+- Title: the model's title word for word, with only our values changed: colour, size, shape, pack ("Set of 6") and design name
+  (`tmDesignIn` reads it from the parent SKU, e.g. CPCRULOTUS-P → "Lotus"). It is cut to 74 or less only when our values make it longer.
+  A title under 60 is never made longer by itself: Check rows offers "Make it longer (true words)" (`ffTitleKept`).
+- Parent row: the model's title without colour and size; its bullets, Item Highlights, description and search terms are the first child's.
+- Item Highlights: the model's, the same for every row, with only our values changed.
+- Bullets: exactly 5 for every category, linens too, in the model's headings and order.
+  - More than 5 → its first 5 ("the model has 7 bullets — its first 5 kept; left out: …").
+  - Fewer → its own bullets, plus ours written in its heading style for the topics it lacks, and the note says which ones were added.
+- Description and search terms: copied, with only our values changed.
+- "Prepare" (Existing) and "Prepare from <SKU>" (New) both do this. ✨ Ask the AI is a separate button. With Follow the family on,
+  "✨ AI write" asks the AI in the family's format (`clPrepare({ ai: true })`).
+- Print method: when step 2's "How is it made?" is answered, only the title's method words follow the answer (`clPmTitle`). Sentences
+  that name another method are listed in Check rows with "Change to …".
+
+**Checks stay; nothing is rewritten silently.** A sentence that fails a check is shown in Check rows with its fix:
+- a claim we never make ("best") → "Take it out";
+- another product → "Replace this sentence";
+- an out-of-season word → "Fix".
+Lengths are fitted only after their button (`ffS().fit`, `tmFitOk`):
+- "Add true sentences": bullets under 300, a description under 800;
+- "Shorten": bullets over 450;
+- "Fit to 100–125": Item Highlights;
+- "Make it longer": a title under 60.
+Only colours and sizes we sell are named (row-text.js, as before).
+
+**A better sibling is only an offer (`tmPick`, `tmRefPick`).** When the Copy-from SKU breaks one of our rules, it stays the model. A
+sibling that follows every rule is offered with "Use <SKU> as the model?". If no sibling follows every rule, the one that breaks fewer
+rules is offered, never one with thinner text. The click makes it the model ("picked by you").
+
+No backend change; nothing is sent to Amazon.
+
+Tests:
+- `tests/create-copyfrom-test.js` (74 checks):
+  - SKUs: CPCRU-078-60120 → CPCRU305-6090 for 3 colours × 2 sizes; RTC-148-6090 → RTC101-6060 and a round RTC305-6R; R-TBG-508 →
+    R-TBG-509 / R-TBG-511; a typed prefix wins;
+  - parents and clashes: the existing parent used; CPCRUMARIGOLD-P offered and taken in one click; the clash RTC-148-6090 = RTC148-6090
+    and a clash across brands;
+  - text: title ditto and parent title; Item Highlights identical except our values; 7 bullets → its first 5; 3 bullets → 5 (2 filled,
+    listed); "best" shown with "Take it out";
+  - every category: tablecloth, rug, cushion, tote bag, basket;
+  - the New listing with a Reference ASIN; nothing sent.
+- Updated to these rules: `create-ditto-test.js`, `family-format-test.js`, `create-row-text-test.js`, `create-family-parent-test.js`,
+  `create-template-words-test.js`, `create-sku-seq-test.js` and the create-* tests that now expect 5 bullets.
+- `tests/fixtures/tablecloth-writing-golden.json` is regenerated: its bullets are now 5; the titles, highlights, description and
+  keywords are unchanged.

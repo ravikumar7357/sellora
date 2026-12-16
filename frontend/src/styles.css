@@ -5600,6 +5600,16 @@
   .jf-feed{margin-top:8px;font-size:12.5px}
   .ff-fillall{position:sticky;top:0;z-index:6;margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.08);max-height:46vh;overflow:auto}
   .ff-fa-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:12.5px;margin-bottom:6px}
+  /* (14 Dec 2026) folded once it sticks: one line, Show only then; what is below is scrolled clear of it */
+  .ff-fa-pin,.ff-fa-gap{height:0}
+  .ff-fa-tog{display:none;width:auto;min-height:0;padding:1px 10px;font-size:11.5px;margin-left:auto}
+  .ff-fillall.is-stuck .ff-fa-tog{display:inline-block}
+  .ff-fillall.is-fold{max-height:42px;overflow:hidden}
+  .ff-fillall.is-fold .ff-fa-h{flex-wrap:nowrap;white-space:nowrap;align-items:center}
+  .ff-fillall.is-fold .ff-fa-h small{display:none}
+  .ff-fillall.is-fold>:not(.ff-fa-h){opacity:0;pointer-events:none}
+  .ff-fillall.is-open{box-shadow:0 10px 28px rgba(0,0,0,.18)}
+  #ffBox :is(button,input,select,textarea,summary,[tabindex]):not(#ffFillAll *){scroll-margin-top:96px}
   .ff-fa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 12px}
   .ff-fa-i{display:flex;flex-direction:column;gap:2px;font-size:12px;min-width:0}
   .ff-fa-i input,.ff-fa-i select{width:100%;min-height:0;padding:3px 6px;font-size:12px}
@@ -5614,6 +5624,10 @@
   .ff-fa-per{font-size:11.5px;color:var(--ink);word-break:break-word}.ff-fa-sub{font-size:11.5px;margin:8px 0 4px}
   /* (9 Dec 2026) Fill for all rows: a note UNDER its box (never in the label line, never over the box); the searchable dropdown */
   .ff-fa-note{display:block;font-size:11.5px;line-height:1.35;color:var(--bad-ink,var(--bad));margin-top:1px}
+  /* (14 Dec 2026) my hand edits always win: a typed value not in Amazon's list is kept (orange), Undo my edit; the download never blocked */
+  .ff-fa-note.ff-fa-kept{color:var(--warn-ink,var(--warn))}
+  .ff-undo{width:auto;min-height:0;padding:1px 8px;font-size:11px;margin-top:2px;align-self:flex-start}
+  button.ghost.ff-dl-any,button.ghost.ff-dl-any:hover{color:var(--warn-ink,var(--warn));box-shadow:inset 0 0 0 1px var(--warn)}
   .ff-fa-i.is-red .ff-combo input{border-color:var(--bad,#d33)}
   .ff-combo{position:relative;display:block;min-width:0}
   .ff-combo input{width:100%;min-height:0;padding:3px 22px 3px 6px;font-size:12px}
@@ -5634,6 +5648,55 @@
   .ff-sq-offer button{min-height:0}.ff-sq-offer small{flex-basis:100%}
   .ff-tr>span.ff-skuc{display:flex;align-items:center;gap:4px}
   .ff-skuc input{flex:1 1 0;width:0;min-width:0}
+  /* Create Listing — Colour + size blocks (colour-blocks.js, 11 Dec 2026) */
+  .bk-switch{margin:4px 0 8px}
+  .bk-block{border:1px solid var(--line);border-radius:10px;margin:0 0 8px;background:var(--soft)}
+  .bk-block.is-open{background:var(--card);padding:0 10px 8px}
+  .bk-bh{display:flex;align-items:center;gap:6px}
+  .bk-block.is-open .bk-bh{margin:0 -10px 4px;border-bottom:1px solid var(--line)}
+  .bk-open{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;width:auto;min-height:0;margin:0;padding:7px 10px;border:0;background:transparent;color:var(--ink);text-align:left;font-size:12.5px;cursor:pointer}
+  .bk-sum{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bk-tools{display:flex;gap:3px;padding-right:6px}.bk-tools button{min-height:0;padding:1px 8px}
+  .bk-sub{font-weight:600;font-size:12px;margin:8px 0 4px;display:flex;gap:8px;align-items:center}
+  .bk-sub .cw-link{margin:0}
+  .bk-chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .bk-chip{width:auto;min-height:0;margin:0;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12px;cursor:pointer}
+  .bk-chip.is-on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent-ink);font-weight:600}
+  .bk-new{display:inline-flex;gap:4px;align-items:center}.bk-new input{width:200px;min-height:0;margin:0;font-size:12px}.bk-new button{min-height:0}
+  .bk-pq{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px;font-size:12px}
+  .bk-pq input{width:80px;min-height:0;margin:0 0 0 4px}
+  .bk-note{font-size:11.5px;margin-top:6px}
+  .bk-rows{list-style:none;margin:8px 0 0;padding:6px 8px;border-radius:8px;background:var(--hover);font-size:12px;max-height:220px;overflow:auto}
+  .bk-rows li{padding:1px 0}.bk-rows li.is-bad{color:var(--bad-ink,var(--bad))}
+  .bk-rows li.is-fam,.bk-skipli{color:var(--faint);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--faint) 60%,transparent)}
+  .bk-skip{font-size:11.5px;color:var(--faint);margin-top:4px}
+  .bk-fam{font-size:12px;margin:0 0 8px;color:var(--faint)}
+  .bk-fam summary{cursor:pointer;color:var(--muted)}
+  .bk-fam ul{list-style:none;margin:4px 0 0;padding:6px 8px;border-radius:8px;background:var(--hover);max-height:160px;overflow:auto}
+  .bk-foot{align-items:center;margin-top:4px;font-size:12px}
+  .bk-col{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:var(--hover);font-size:12.5px;margin-right:4px}
+  .bk-colx{border:0;background:none;color:var(--faint);cursor:pointer;padding:0 2px;font-size:12px}.bk-colx:hover{color:var(--danger,#c33)}
+  .bk-share{font-size:12px;margin-left:6px}
+  .bk-sharel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px;font-size:12px}
+  .rx-tag{margin-left:6px;font-size:11px;white-space:nowrap}
+  .rx-fix{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 2px}
+  /* (11 Dec 2026, 3rd) the Parent SKU box, the family's measurements, "Use RTC148-6090?" (family-parent.js, flat-file.js) */
+  .fp-box{margin-top:8px;align-items:center;gap:6px 10px}.fp-box .fp-l{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}
+  .fp-box small{font-size:11px}
+  .fp-st{margin-top:4px;line-height:1.45}.fp-st .ok{color:var(--ok)}.fp-st .err{color:var(--bad-ink,var(--bad))}
+  .fp-prog{font-size:12px;margin:0 0 6px}
+  .ff-fa-sz label:has(.fp-src){width:180px}
+  .fp-src{display:block;font-size:10.5px;line-height:1.3;color:var(--muted);margin-top:1px}
+  .fp-src.fp-ask{color:var(--warn-ink,var(--warn))}
+  .ff-usesku{display:inline-flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-left:4px}
+  /* (12 Dec 2026) Create Listing — the model every child's text copies (text-model.js) */
+  .tm-why{font-size:12px;margin:4px 0;padding:4px 8px;border-radius:6px;background:var(--panel-2,rgba(0,0,0,.03))}
+  /* (13 Dec 2026) the SKU rule line and the model line: a full row above the SKU boxes (sku-pattern.js, text-model.js) */
+  .ff-sk-grid>.ff-skp,.ff-sk-grid>.tm-why{flex-basis:100%;font-size:12px}
+  .tm-why.ff-ok{color:var(--ok)}
+  .tm-why.ff-warn{color:var(--warn-ink,var(--warn))}
+  .ff-usesku button,[data-ff-paroffer]{min-height:0;padding:1px 8px;font-size:11.5px}
+  [data-ff-parnote]{display:block;font-size:11px;margin-top:2px}
   .ff-skuc .ff-auto{flex:none;font-size:10.5px;padding:0 5px;border-radius:8px;border:1px solid var(--line);line-height:16px}
   /* Create Listing — Follow the family (family-format.js, 2 Dec 2026): the skeleton, the models side by side, the row marks, Compare with siblings */
   .fy-card .fy-sum{font-size:12.5px;margin:4px 0 6px}

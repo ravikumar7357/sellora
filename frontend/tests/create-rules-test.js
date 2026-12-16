@@ -79,8 +79,9 @@ const set = async (C, re, v) => { const c = colOf(C, re); if (v == null) delete 
     ok('our defaults where nothing else says (India, No, Not Applicable, Woven, Yes, Other Hand Printed, Inches / Pounds)', val(/^country_of_origin/) === 'India' && val(/^item_package_weight.*unit$/) === 'Pounds' && val(/^item_package_dimensions.*length\.unit$/) === 'Inches' && n.req[0] === n.req[1]);
     ok('the package numbers are never invented (empty until typed) — they were the only things missing', !val(/^item_package_dimensions.*length\.value$/) || val(/^item_package_dimensions.*length\.value$/) === '18');
     await set(C, /^country_of_origin/, 'Indai');
-    const chk = C.ffCheck(), e = chk.errs.find(x => /Indai/.test(x.msg));
-    ok('a value not in the list ("Indai"): error "… the closest allowed value is "India"" — not changed by itself', e && /"Indai" is not one of the template's values for Country of Origin — the closest allowed value is "India"/.test(e.msg) && C.ffMatrix(tpl)[1][tpl.cols.findIndex(c => /^country_of_origin/.test(c.name))] === 'Indai', e && e.msg);
+    const chk = C.ffCheck(), e = chk.warns.find(x => /Indai/.test(x.msg));
+    // (14 Dec 2026) typed by hand: kept as typed and written to the file — a warning, never an error; the close value is offered
+    ok('a value typed not in the list ("Indai"): kept as typed — a WARNING "… kept as you typed" (never an error), the closest allowed value "India" offered, not changed by itself', e && /^"Indai" is not in Amazon's list for Country of Origin — kept as you typed$/.test(e.msg) && e.fix && e.fix.v === 'India' && !chk.errs.some(x => /Indai/.test(x.msg)) && C.ffMatrix(tpl)[1][tpl.cols.findIndex(c => /^country_of_origin/.test(c.name))] === 'Indai', e && e.msg);
     C.clDraw();
     const h = C.el('clPane').innerHTML;
     ok('…a button "Use "India"" beside it; clicking it puts India in', /data-ff="usev" data-ff-c="country_of_origin[^"]*" data-ff-v="India">Use "India"/.test(h));
@@ -98,7 +99,15 @@ const set = async (C, re, v) => { const c = colOf(C, re); if (v == null) delete 
     const tpl = C.getFF().tpl.TABLECLOTH;
     C.getCL().desc = 'Short description.'; C.getCL().bullets = ['One.', 'Two.', 'Three.', '', '']; C.getCL().kw = 'tablecloth '.repeat(30).trim(); C.ffChanged(); await wait(10);
     const chk = C.ffCheck(), msgs = [...new Set(chk.errs.concat(chk.warns).map(x => x.msg))];
-    ok('3 bullets → "Listing Rules: 3 bullet points — 5 or more"; a short description → "… 200 or more" (warnings)', msgs.includes('Listing Rules: 3 bullet points — 5 or more') && msgs.some(m => /^Listing Rules: description 18 characters — 200 or more$/.test(m)), msgs.join(' | '));
+    ok('3 bullets → "Listing Rules: 3 bullet points — 5 or more" (a warning)', msgs.includes('Listing Rules: 3 bullet points — 5 or more'), msgs.join(' | '));
+    // (13 Dec 2026) a short description is never made up by itself: Check rows shows it with "Add true sentences" (one click for every row)
+    const dw = chk.warns.filter(x => x.act && x.act.fit && x.act.fit.some(b => b.k === 'desc'));
+    ok('a short description → a "Text" warning with "Add true sentences" (never padded by itself)', dw.length > 0 && C.ffRows().filter(r => !r.parent).every(r => C.ffContent(r).desc === 'Short description.'), dw.map(x => x.msg).join(' | ') || msgs.join(' | '));
+    C.ffClick({ dataset: { ff: 'fit', ffV: 'desc' } }); await wait(10);
+    // (12 Dec 2026) …clicked: every row's own is made up to 800+ with our true sentences (text-model.js) — no "200 or more" left
+    const kidsD = C.ffRows().filter(r => !r.parent).map(r => C.ffContent(r));
+    const chkD = C.ffCheck(), msgsD = [...new Set(chkD.errs.concat(chkD.warns).map(x => x.msg))];
+    ok('…clicked: a short description (18 characters) → every row\'s own 800+ with true sentences, said in its "fixed" list; no "200 or more" warning', kidsD.length && kidsD.every(c => c.desc.length >= 800 && c.desc.startsWith('Short description.') && (c.fixed || []).some(f => /^description: 18 → \d+ characters/.test(f))) && !msgsD.some(m => /description 18 characters/.test(m)), kidsD.map(c => c.desc.length + ' ' + (c.fixed || []).join(', ')).concat(msgsD.filter(m => /description/.test(m))).join(' | '));
     ok('search terms over 250 bytes → an error "Search terms 329 bytes — Amazon\'s limit is 250"', chk.errs.some(x => /^Search terms \d+ bytes — Amazon's limit is 250$/.test(x.msg)));
     ok('a new listing (no ASIN): "Main image needed — add it in the Image Manager once the listing exists" — said, not blocking', chk.warns.some(x => /^Main image needed/.test(x.msg)));
     C.clDraw();

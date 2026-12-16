@@ -76,6 +76,10 @@ const PIC = n => `https://m.media-amazon.com/images/I/cpc043-6r-${n}.jpg`;
 async function setup(o) {
   o = o || {};
   const now = Date.now(), store = o.store ? JSON.parse(JSON.stringify(o.store)) : {}, local = o.local || new Map(), errors = [];   // o.local: this browser's storage kept from another page load
+  // (14 Dec 2026) the team answered once how a ROUND tablecloth size is written in a SKU when the Copy-from SKU cannot show it: our Round
+  // sizes codes (90 Round → 6R) — the way every test written before sku-size.js expects. o.sizeway: false → a browser that never answered
+  // (tests/create-sku-size-test.js); an object → those answers.
+  if (o.sizeway !== false && !local.has('sellora.ff.sizeway')) local.set('sellora.ff.sizeway', JSON.stringify(o.sizeway || Object.fromEntries(['Ridhi', 'Whimsical Corner', 'CPC'].map(b => [`${b}|TABLECLOTH|round`, { st: { t: 'T' }, ex: '90 Round → 6R', at: 1 }]))));
   const meta = { v: 2, kind: 'full', startedAt: IST(now), finishedAt: IST(now), upTo: IST(now), lastFull: { finishedAt: IST(now), brands: ['SP', 'CPC'], gaveUp: [] }, hash: 'h1',
     parts: { listings: { SP: ['lmListings_SP_1_0'], CPC: ['lmListings_CPC_1_0'] }, catalog: { SP: ['lmCatalog_SP_1_0'], CPC: ['lmCatalog_CPC_1_0'] } } };
   const it = (sku, asin, b, pt, x) => Object.assign({ sku, asin, b, pt, t: '', bl: [], d: '', hl: [], kw: '', lvl: 'child', psku: '', theme: '', va: {}, img: {}, iss: [], readAt: now, rAt: now }, x || {});
@@ -98,10 +102,11 @@ async function setup(o) {
   const document = { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, createElement: () => ({ click() {} }), activeElement: null,
     getElementById: id => (boxOf(pane().innerHTML, id) ? { scrollTop: 0, set outerHTML(v) { const h = pane().innerHTML, b = boxOf(h, id); pane().innerHTML = h.slice(0, b[0]) + v + h.slice(b[1]); } } : null) };
   // o.post: the backend's answer to a POST (imPost); o.ba: its answer to any other GET; o.window: the page's window (the test site's flag)
-  C = load({ lm: true, ws: true, sp: true, ai: true, pr: true, cl: true, le: true, wizard: true, post: o.post, window: o.window, files: o.files,
+  // o.fa: + Fix all / Title Fix (title-fix.js ttCheck — the title safety check the page runs)
+  C = load({ lm: true, ws: true, sp: true, ai: true, pr: true, cl: true, le: true, wizard: true, fa: !!o.fa, post: o.post, window: o.window, files: o.files,
     baCall: async q => { if (q.cache) return { ok: true, name: q.cache, data: JSON.parse(JSON.stringify(tabs[q.cache])) }; if (q.lfix === 'schema') return { ok: true, productType: q.pt, attrs: {} }; return o.ba ? o.ba(q) : {}; },
     setDoc: async (ref, v) => { store[ref.path] = JSON.parse(JSON.stringify(v)); }, getDoc: async ref => ({ exists: () => !!store[ref.path], data: () => JSON.parse(JSON.stringify(store[ref.path])) }),
-    ctx: { document, fetch: async () => ({ text: async () => '{"ok":false}' }), API: { url: 'https://backend.test/exec', key: 'k' }, sessionStorage: { getItem: () => null, setItem() {} }, ME: { email: 'vee@example.com' },
+    ctx: { document, fetch: o.fetch || (async () => ({ text: async () => '{"ok":false}' })), API: { url: 'https://backend.test/exec', key: 'k' }, sessionStorage: { getItem: () => null, setItem() {} }, ME: { email: 'vee@example.com' },
       localStorage: { getItem: k => (local.has(k) ? local.get(k) : null), setItem: (k, v) => local.set(k, String(v)), removeItem: k => local.delete(k) },
       console: { log() {}, warn() {}, info() {}, error: (...a) => errors.push(a.map(String).join(' ')) } } });
   C.errors = errors; C.store = store; C.local = local;

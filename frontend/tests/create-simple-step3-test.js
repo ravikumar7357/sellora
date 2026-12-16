@@ -33,7 +33,7 @@ const part = (h, re) => (h.match(re) || [''])[0];
   const draw = () => (C.clDraw(), C.el('clPane').innerHTML);
   let h = draw();
   const rows = C.ffRows(), kids = rows.filter(r => !r.parent);
-  ok('a parent and 4 children, the children\'s SKUs automatic', rows.some(r => r.parent) && kids.length === 4 && kids.every(r => r.auto && /^CPC-04[03]-/.test(r.sku)), rows.map(r => r.sku).join(' '));
+  ok('a parent and 4 children, the children\'s SKUs automatic', rows.some(r => r.parent) && kids.length === 4 && kids.every(r => r.auto && /^CPC04[03]-/.test(r.sku)), rows.map(r => r.sku).join(' '));
 
   console.log('== 1 · SKUs: Parent SKU + the rows on screen; the rest folded ==');
   const skuStep = part(h, /<div class="cn-sh">SKUs<\/div>[\s\S]*?<\/details><\/div>/);
@@ -45,7 +45,7 @@ const part = (h, re) => (h.match(re) || [''])[0];
     && !/data-ff-in="(prefix|round|skus)"/.test(shown), adv.slice(0, 200));
   ok('…folded (closed) while every child has its SKU', /<details class="ff-adv" data-ff-open="adv">/.test(adv));
   C.ffInput({ dataset: { ffIn: 'prefix' }, value: 'CPX', type: 'text' });
-  ok('the Prefix box still works from inside the fold (CPX → CPX-043-…)', C.ffRows().filter(r => !r.parent).every(r => /^CPX-04[03]-/.test(r.sku)), C.ffRows().map(r => r.sku).join(' '));
+  ok('the Prefix box still works from inside the fold (CPX → CPX043-…)', C.ffRows().filter(r => !r.parent).every(r => /^CPX04[03]-/.test(r.sku)), C.ffRows().map(r => r.sku).join(' '));
   C.ffInput({ dataset: { ffIn: 'prefix' }, value: 'CPC', type: 'text' });
 
   console.log('== 2 · Fill for all rows: only what needs the person ==');
@@ -126,14 +126,14 @@ const part = (h, re) => (h.match(re) || [''])[0];
   const chk = C.ffCheck();
   ok('Check rows: no error, 0 red cells', !chk.errs.length && chk.red === 0, chk.errs.map(e => e.msg).slice(0, 4).join(' | ') + ' red ' + chk.red);
 
-  console.log('== a value not in Amazon\'s list comes back on top ==');
+  console.log('== a value typed that is not in Amazon\'s list: kept as typed (14 Dec 2026) ==');
   C.ffInput({ dataset: { ffFill: name(/^country_of_origin/) }, value: 'Indiaa', tagName: 'INPUT' });
   await wait(450);
   h = draw();
   const need2 = part(h, /data-ff-need-grid>[\s\S]*?(?=<details)/);
   you = strip(part(h, /<div class="ff-you[^"]*" data-ff-you>[\s\S]*?<\/div>/));
-  // (9 Dec 2026) the note sits UNDER the box and names the value, with the closest allowed one a click away
-  ok('Country of Origin "Indiaa" → on top, "“Indiaa” is not in Amazon\'s list — choose one" under the box, "Use “India”"; the line says "check Country of Origin"', has(need2, /^country_of_origin/) && /data-ff-combo="country_of_origin[^"]*"[^>]*><\/span><small class="ff-fa-note" data-ff-odd>“Indiaa” is not in Amazon's list — choose one<\/small><button[^>]*data-ff-v="India">Use “India”<\/button>/.test(need2) && /check Country of Origin/.test(you), you);
+  // (14 Dec 2026) MY HAND EDITS ALWAYS WIN: kept exactly as typed — only an orange note under the box; never on top, never asked again
+  ok('Country of Origin "Indiaa" typed → kept: "“Indiaa” is not in Amazon\'s list — kept as you typed" (orange) under the box, not on top; the line does not ask for it', !has(need2, /^country_of_origin/) && /data-ff-combo="country_of_origin[^"]*"[^>]*><\/span><small class="ff-fa-note ff-fa-kept" data-ff-kept>“Indiaa” is not in Amazon's list — kept as you typed<\/small>/.test(h) && !/check Country of Origin/.test(you) && !/choose one/.test(h), you);
   C.ffInput({ dataset: { ffFill: name(/^country_of_origin/) }, value: '', tagName: 'INPUT' });
 
   console.log('== the folds stay as the person left them ==');
