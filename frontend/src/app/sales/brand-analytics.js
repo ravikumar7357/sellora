@@ -24,7 +24,14 @@ async function baCall(params) {
   if (keys.length === 1 && keys[0] === 'cache') return baCache(String(params.cache));
   return baCallNet(params);
 }
+// The backend's address and key arrive a moment after sign-in (core/auth.js reads config/api). A screen that opens straight
+// away (the Ads pages' "Data as of" bar, Search Term Analysis's extra reads) asked before they arrived and showed "config/api
+// was not read" until the next visit (16 Dec 2026). So wait for them, at most 15 s, unless the read has already failed.
+async function baApiWait() {
+  for (let i = 0; i < 300 && !(API && API.url) && !API_ERR; i++) await new Promise(r => setTimeout(r, 50));
+}
 async function baCallNet(params, keepText) {
+  await baApiWait();
   if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'config/api was not read'));
   const url = new URL(API.url);
   url.searchParams.set('key', API.key);
