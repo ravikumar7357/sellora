@@ -121,5 +121,6 @@ sales/sales-alerts.js
 sales/forecast.js
 sales/tasks.js
 sales/returns.js
+sales/variation-calc.js
 core/dashboard.js
 core/version-check.js
