@@ -42,8 +42,9 @@ the copy as the base, only when it is in step (used once, on 16 Dec 2026, right 
 |---|---|---|
 | Sales → 1 · Overview → **Variation Insights** (16 Dec 2026). Reads only, saves nothing: the backend's caches, the catalogue, the stock record and Sales Dashboard's own figures; the only POST is the ✨ Ask AI click (`ai:variation_insight`) | `src/app/sales/variation-calc.js` (the maths, no page), `variation-data.js` (the reads), `variation-insights.js` (the screen); `#paneVins` in `index.html`; the `VARIATION INSIGHTS` block in `styles.css` (before the page kit's block) | `tests/sellora-variation-insights-test.js` (the maths), `tests/sellora-variation-chrome-test.js` (real clicks) |
 
-`sellora-variation-chrome-test.js` opens the plain page in **headless Chrome** (or Edge) with a stand-in backend and an
-in-memory Firebase: nothing real is reached. Without Chrome it says SKIP; in CI (`CI` set) a missing Chrome fails it.
+`sellora-variation-chrome-test.js` opens the page as the build makes it (the PPC layout on, as people see it) minus the
+backend switch, in **headless Chrome** (or Edge), with a stand-in backend and an in-memory Firebase: nothing real is
+reached (it stops if the switch is still in the page). Without Chrome it says SKIP; in CI (`CI` set) a missing Chrome fails it.
 `CHROME` (or `CHROME_BIN`) names a browser that is not in the usual place; `VINS_SHOTS` names a folder for its
 screenshots (else a temp folder). Both are for test runs only, not droplet settings.
 

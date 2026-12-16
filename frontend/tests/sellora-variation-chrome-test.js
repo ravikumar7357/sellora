@@ -1,6 +1,7 @@
 /* OUR OWN TEST (never touched by the sync): Sales → Variation Insights in a real browser (headless Chrome), with real clicks.
- * The plain built page (scripts/assemble.js plain: no backend switch, so nothing can reach a real backend) is served by THIS
- * process on 127.0.0.1 with a stand-in backend (made-up figures, every call logged) and Firebase replaced by an in-memory
+ * The page as the Sellora build makes it (scripts/assemble.js: Sellora's PPC layout and its read-only hook included, as
+ * people see it) WITHOUT the backend switch, so nothing can reach a real backend (the test stops if the switch is still
+ * there). It is served by THIS process on 127.0.0.1 with a stand-in backend (made-up figures, every call logged) and Firebase replaced by an in-memory
  * stand-in (one admin test account). Nothing goes to Amazon, Supabase, Firebase, Claude or mail. The server and Chrome are
  * started here and both stopped at the end (also on a failure).
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
@@ -142,7 +143,13 @@ export const serverTimestamp = () => new Date();
 export const onSnapshot = (ref, cb) => { setTimeout(() => { try { cb(ref && ref.id !== undefined && String(ref.path).split('/').length % 2 === 0 ? snapOf(ref.path, STORE.get(ref.path)) : qsnap()); } catch (e) { /* the page's own */ } }, 10); return () => {}; };
 export const runTransaction = async (db, fn) => fn({ get: getDoc, set: (r, v) => setDoc(r, v), update: (r, v) => setDoc(r, v, { merge: true }), delete: r => deleteDoc(r) });
 `;
-let PAGE = assemble({ plain: true });
+/* the real build, minus the backend switch: every call goes to the stand-in below, never to a real backend */
+const SWITCH = /<script>\/\* Sellora backend switch:[\s\S]*?<\/script>\n/g;
+const BUILT = assemble();
+if ((BUILT.match(SWITCH) || []).length !== 1) { console.log('FAIL the built page should have exactly one backend switch to take out'); process.exit(1); }
+let PAGE = BUILT.replace(SWITCH, '');
+if (/Sellora backend switch:/.test(PAGE)) { console.log('FAIL the backend switch is still in the page: stopped before anything runs'); process.exit(1); }
+const LAYOUT = PAGE.includes('Sellora PPC layout');
 const nFb = (PAGE.match(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-(app|auth|firestore)\.js/g) || []).length;
 PAGE = PAGE.replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-(app|auth|firestore)\.js/g, '/fb.js')
   .replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>\r?\n?/g, '');                 // no outside fonts: the check stays offline
@@ -261,6 +268,10 @@ process.on('exit', () => { stopAll(); try { fs.rmSync(PROF, { recursive: true, f
   await loaded();
   eq('the page title', await txt('#pageTitle'), 'Variation Insights');
   ok('the address says #vins', (await ev('location.hash')) === '#vins', await ev('location.hash'));
+  ok('Sellora\'s PPC layout is on (as people see the page) and leaves this Sales screen alone: header, data line and footer show',
+    LAYOUT && await ev(`document.documentElement.classList.contains('sx-on') && !document.body.classList.contains('sx-ads')
+      && ['#vinsPane .pk-hdr', '#vinsDl', '#vinsPane .pk-foot'].every(s => { const e = document.querySelector(s); return e && e.getClientRects().length > 0; })`),
+    await ev(`JSON.stringify({ layout: ${LAYOUT}, on: document.documentElement.className, ads: document.body.classList.contains('sx-ads') })`));
 
   console.log('== the headline: Sales Dashboard\'s total, the split under it, the gap shown ==');
   const wkFrom = LAST, wkTo = add(LAST, 6), split = sum(P, p => weekOf(p, LAST)[0]);
