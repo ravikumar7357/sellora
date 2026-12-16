@@ -627,3 +627,30 @@ function vinsAiCost(facts, price) {
   return (tin * (+p[0] || 0) + tout * (+p[1] || 0)) / 1e6;
 }
 const vinsCostTxt = usd => (usd == null ? 'under a cent' : usd < 0.001 ? 'under $0.001' : 'about $' + (Math.ceil(usd * 1000) / 1000).toFixed(3));
+
+/* ---------- how old the figures are: the page kit's data-line rule (core/page-kit.js pkDataLine, PK_OLD_H) ----------
+ * A source is OUT OF DATE when it could not be read (bad), or when it is older than its limit: 24 hours, or its own (stock: 36).
+ * A source never read, or not connected (none), is grey, not out of date. The screen shows only an orange dot on Refresh and
+ * one short line (vinsStaleLine) when any source is out of date; the full list is under "Last refreshed". */
+const VINS_OLD_H = 24;   // the page kit's PK_OLD_H
+const vinsDayOf = ms => { const d = new Date(ms); return d.getDate() + ' ' + VINS_MON[d.getMonth()]; };
+/** srcs: [{ name, at (ms, ISO or ''), bad, none, oldH, txt, fix }] → the same, each with h (its age in hours), lim, old and none. */
+function vinsStale(srcs, now) {
+  const t0 = now == null ? Date.now() : now;
+  return (srcs || []).filter(Boolean).map(s => {
+    const lim = s.oldH > 0 ? s.oldH : VINS_OLD_H;
+    const t = typeof s.at === 'number' ? s.at : Date.parse(s.at || '');
+    const h = isFinite(t) && t > 0 ? (t0 - t) / 3600000 : null;
+    const old = !!s.bad || (!s.none && h != null && h > lim);
+    return Object.assign({}, s, { t: h == null ? null : t, h, lim, old, none: !old && (!!s.none || (h == null && !s.txt)) });
+  });
+}
+/** The one short line under Refresh: the worst source first (one that could not be read, else the oldest), "+N more" for the rest;
+ *  '' when nothing is out of date. list: vinsStale's answer. */
+function vinsStaleLine(list) {
+  const old = (list || []).filter(x => x.old).sort((a, b) => (b.bad ? 1 : 0) - (a.bad ? 1 : 0) || (b.h || 0) - (a.h || 0));
+  if (!old.length) return '';
+  const x = old[0];
+  const head = x.bad || x.t == null ? x.name + ' could not be read' : x.name + ' is from ' + vinsDayOf(x.t);
+  return head + (x.fix ? ', ' + x.fix : '') + (old.length > 1 ? ' · ' + (old.length - 1) + ' more' : '');
+}
