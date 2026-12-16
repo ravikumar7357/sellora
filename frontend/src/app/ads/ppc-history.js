@@ -197,7 +197,7 @@ function ppchDlgOpen(mode, res, rej) {
     : 'Shown with every change made from this device, in place of "' + ppchDevLabel() + '".';
   $('ppchDlgLbl').textContent = person ? 'Your name' : 'Device name';
   $('ppchDlgIn').value = person ? ppchGet(PPCH_K.person) : ppchGet(PPCH_K.name);
-  $('ppchDlgIn').placeholder = person ? 'For example: Ravi' : 'For example: Office PC';
+  $('ppchDlgIn').placeholder = person ? 'For example: your name' : 'For example: Office PC';
   $('ppchDlgHelp').textContent = person ? 'Remembered on this device. You can change it on PPC History.'
     : 'Kept on this device only. Leave it empty for no name.';
   $('ppchDlgNote').textContent = '';
@@ -420,7 +420,7 @@ function ppchDataLine(n) {
   const parts = [];
   parts.push(`Sellora's record · last ${staInt(PPCH.days)} days${PPCH.busy ? ' · loading…' : PPCH.at ? ` · <b>${staInt(n)} change${n === 1 ? '' : 's'}</b>` : ''}`);
   if (PPCH.where === 'fs') parts.push('<span class="sta-ok">✓ Shared: everyone with Search Term Analysis sees the same record</span>');
-  else if (PPCH.where === 'local') parts.push(`<span class="sta-bad" title="${staEsc(PPCH.err)}">Kept in this browser only: the shared record needs its database rule (adsActions in firestore.rules)</span>`);
+  else if (PPCH.where === 'local') parts.push(`<span class="sta-bad" title="${staEsc(PPCH.err)}">Kept in this browser only: the shared record needs its database rule (ask your Sellora admin to allow this)</span>`);
   const d = ppchDevice();
   parts.push(`This device: <b>${staEsc(d.name || 'Device ' + ppchDevShort(d.id))}</b> <span class="sta-dash" title="Device id ${staEsc(d.id)}">(id …${staEsc(ppchDevShort(d.id))} · now ${staEsc(d.label)})</span> · <button type="button" class="sta-linkbtn" data-ppchname="dev">${d.name ? 'Rename' : 'Name it'}</button>`);
   if (ppchShared(ppchMe())) {
@@ -610,7 +610,7 @@ function ppchXlSpec() {
   return {
     page: 'PPC History', brand: f.brand === 'ALL' ? 'All' : staBrandName(f.brand), from, to,
     winNote: `the last ${PPCH.days} days: changes added from ${from} (every step of them, newest first)`,
-    sources: [['Sellora\'s record of ad changes (adsActions)', `${ppchStamp(PPCH.at)} · ${PPCH.where === 'fs' ? 'shared' : 'this browser only'}`]],
+    sources: [['Sellora\'s record of ad changes', `${ppchStamp(PPCH.at)} · ${PPCH.where === 'fs' ? 'shared' : 'this browser only'}`]],
     filters: [['Brand', f.brand === 'ALL' ? '' : staBrandName(f.brand)], ['Search', String(($('ppchFilter') || {}).value || '').trim()], ['Person', f.person],
       ['Action', f.act ? PPCH_VERB[f.act] || f.act : ''], ['Change type', f.kind ? ppchKindLabel(f.kind) : ''], ['Only changes that reached Amazon', f.amz ? 'on' : ''],
       ['View on screen', PPCH.view === 'step' ? 'Every step' : 'By change']],

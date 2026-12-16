@@ -494,7 +494,7 @@ function yoyRenderShop(V, live, frac, amzToday, amzLySame, amzLwSame, amzAds) {
     set('yoyMetaRoas', M.spend ? (shMeta / M.spend).toFixed(2) : '—', 'Shopify sales ÷ Meta spend · Meta counts ' + yoyInt(M.purchases) + ' purchases, ' + yoyMoney(M.value));
     set('yoyShTacos', pc(M.spend, shMeta), 'Meta spend ÷ Shopify sales');
   } else {
-    const why = metaErr ? 'Meta: ' + metaErr : metas.length && metas.every(m => m.configured === false) ? 'Not connected yet: add META_TOKEN and META_AD_ACCOUNT in the backend’s Script Properties' : 'waiting for Meta';
+    const why = metaErr ? 'Meta: ' + metaErr : metas.length && metas.every(m => m.configured === false) ? 'Not connected yet: ask your Sellora admin to connect the Meta ad account' : 'waiting for Meta';
     set('yoyMetaSpend', '—', 'not connected'); set('yoyMetaRoas', '—', 'needs Meta'); set('yoyShTacos', '—', 'needs Meta');
     $('yoyMetaSpend').closest('.sd-card').title = why;
   }
@@ -688,7 +688,7 @@ function yoyRenderPeriod(V, tot, lySame, lyDay) {
  * every ten minutes; redrawn only when the data changed, so a search or scroll survives the five-minute refresh. */
 let YOY_PROD = null, YOY_PROD_AT = 0, YOY_PROD_BUSY = false, YOY_PROD_ERR = '', YOY_PROD_DRAWN = '';
 async function yoyPost(body) {
-  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'config/api was not read'));
+  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'its address could not be read'));
   // text/plain keeps it a simple request: Apps Script cannot answer a CORS preflight.
   const res = await fetch(API.url, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
     body: JSON.stringify(Object.assign({ key: API.key }, body)), redirect: 'follow' });
@@ -1142,7 +1142,7 @@ function yoyXlSpec() {
   return {
     page: 'Live vs Last Year', brand: YOY_BRAND === 'ALL' ? 'All' : YOY_BRANDS[YOY_BRAND] || YOY_BRAND, from: V.day, to: V.day,
     winNote: `${live ? `today to ${yoyTime(V.asOf)} PT` : 'the whole day'} (Amazon.com's day, Pacific) · compared with ${V.ly} (${mode}) and ${V.lw} (last week)${live ? ', both by the same time' : ''}${runTxt}`,
-    sources: [['Amazon sales (Sales API)', V.asOf || ''], ['Amazon ad report', adAt], ['Read from', YOY_PD ? 'Sellora backend' : 'Apps Script']],
+    sources: [['Amazon sales (Sales API)', V.asOf || ''], ['Amazon ad report', adAt], ['Read from', YOY_PD ? 'Sellora backend' : 'old backend']],
     filters: [['Brand', YOY_BRAND === 'ALL' ? 'Ridhi + CPC' : YOY_BRANDS[YOY_BRAND] || YOY_BRAND], ['Compared with', mode], ['Run', `${$('yoyFrom').value} to ${$('yoyTo').value}`],
       ['Period on screen', YOY_PERIOD === 'day' ? '' : YOY_PERIOD], ['Channel on screen', ($('paneYoy').dataset || {}).view || '']],
     totals,

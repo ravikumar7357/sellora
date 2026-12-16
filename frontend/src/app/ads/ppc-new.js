@@ -1751,7 +1751,7 @@ function pxBrandCards(span, dates) {
         + `<small>In Listing Health</small><b>${x.lhPar.toLocaleString('en-US')} parents · ${x.lhKid.toLocaleString('en-US')} children (${x.lhAct.toLocaleString('en-US')} active)</b></span>`
       + (x.solo ? `<span class="px-bc-l" title="ASINs Amazon lists with no parent (no sizes) that are in Listing Health or sold / were advertised in the last 30 days. Each has its own row; they are not counted as parents.">`
         + `<small>Stand-alone listings</small><b>${x.solo.toLocaleString('en-US')} · ${x.soloSold.toLocaleString('en-US')} sold</b></span>` : '')
-      + (x.disc ? `<span class="px-bc-l px-bc-old" title="Products the team has discontinued (PX_DISC in ads/ppc-new.js): shown last in the table, never counted as parents; their sales stay in the totals."><small>Discontinued</small><b>${pxDiscTxt(x.disc, x.discFam)}</b></span>` : '')
+      + (x.disc ? `<span class="px-bc-l px-bc-old" title="Products the team has discontinued: shown last in the table, never counted as parents; their sales stay in the totals."><small>Discontinued</small><b>${pxDiscTxt(x.disc, x.discFam)}</b></span>` : '')
       + (x.old ? `<span class="px-bc-l px-bc-old" title="ASINs with stored figures that are in no family: stand-alone listings with no sales or ads in 30 days and not in Listing Health, or ASINs Amazon no longer knows. Their sales are in every total; they are not counted as parents or children.">`
         + `<small>Inactive or deleted listings</small><b>${x.old.toLocaleString('en-US')} ASINs · ${x.oldSold.toLocaleString('en-US')} sold</b></span>` : '')
       + '</span></span></div>';

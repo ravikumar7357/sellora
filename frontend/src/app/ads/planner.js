@@ -242,7 +242,7 @@ async function dFetchImages() {
     // The credentials message is worth saying once in plain words rather than three times as a raw
     // API error — it is a setup problem, not something retrying will ever fix.
     const credGap = fails.some(f => /credentials missing/i.test(f))
-      ? ['CPC has no SP-API credentials in Script Properties, so its own account cannot be asked at all — '
+      ? ['CPC has no SP-API credentials set up (ask your Sellora admin), so its own account cannot be asked at all — '
         + 'those photos came from Ridhi\'s credentials instead']
       : [];
     dMsg([summary, ...note, ...credGap, ...fails.filter(f => !/credentials missing/i.test(f)).slice(0, 2)].join(' · '),

@@ -292,7 +292,7 @@ function render() {
       + kpi('Meta ROAS', M.spend ? (sT.sales / M.spend).toFixed(2) : '—', 'Shopify sales ÷ Meta spend')
       + kpi('Shopify TACoS', pc(M.spend, sT.sales), 'Meta spend ÷ Shopify sales')
       + kpi('Meta purchases', int(M.purchases), 'as Meta counts them · ' + usd(M.value))
-    : kpi('Meta ad spend', '—', V.metaErr ? 'Meta: ' + V.metaErr : V.metaOff ? 'Not connected yet: add META_TOKEN and META_AD_ACCOUNT in the backend’s Script Properties' : 'waiting for Meta', { lead: true });
+    : kpi('Meta ad spend', '—', V.metaErr ? 'Meta: ' + V.metaErr : V.metaOff ? 'Not connected yet: ask your Sellora admin to connect the Meta ad account' : 'waiting for Meta', { lead: true });
 
   // --- all channels together ---
   const tot = aT.sales + sT.sales, totLy = aLy.sales + 0, totLw = aLw.sales + sLw.sales, spend = (ad ? ad.spend : 0) + (M ? M.spend : 0);

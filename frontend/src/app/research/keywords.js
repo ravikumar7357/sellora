@@ -12,7 +12,7 @@
 // One DataDive GET through the backend (?dd=<path>): throws when the backend is not configured or answers
 // ok:false, otherwise returns the reply's data.
 async function ddGet(path) {
-  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'config/api was not read'));
+  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'its address could not be read'));
   const url = new URL(API.url);
   url.searchParams.set('key', API.key);
   url.searchParams.set('dd', path);

@@ -260,7 +260,7 @@ async function dpSaveSched(brand, patch, act, extra) {
 }
 // Where the uploads and schedules are kept, for the data line ('' when shared).
 function dpWhereNote() {
-  if (DPX.where === 'local') return '<span class="sta-bad">Kept in this browser only</span> — the shared copy needs its database rules (Ravi: adsHourly and adsDaypart in firestore.rules). Until then nobody else sees the uploads or the schedule.';
+  if (DPX.where === 'local') return '<span class="sta-bad">Kept in this browser only</span> — the shared copy needs its database rules (ask your Sellora admin to allow this). Until then nobody else sees the uploads or the schedule.';
   if (DPX.where === 'mem') return '<span class="sta-bad">Kept for this visit only</span> — this browser refused to store it, and the shared copy needs its database rules.';
   return '';
 }
@@ -792,7 +792,7 @@ function dpApDraw() {
   const dryOk = P.dry && P.dry.results.length && P.dry.results.every(x => x.ok);
   $('dpApDry').disabled = !!left.length || P.busy || !P.rules.length;
   $('dpApReal').disabled = !!left.length || P.busy || !dryOk || ADS_CFG.dryRun;
-  $('dpApReal').title = ADS_CFG.dryRun ? 'The Apply switch is set to dry run (config/adsApply dryRun): only "would"' : dryOk ? 'Creates the rules at Amazon now, with an Undo that pauses each one' : 'Run the dry run first';
+  $('dpApReal').title = ADS_CFG.dryRun ? 'The Apply switch is set to dry run: only "would"' : dryOk ? 'Creates the rules at Amazon now, with an Undo that pauses each one' : 'Run the dry run first';
   $('dpApNote').textContent = P.msg || (left.length ? '' : 'Dry run first: Amazon is asked, nothing changes. Then Apply for real.');
 }
 async function dpApRun(dry) {
@@ -1139,7 +1139,7 @@ function dpXlSpec() {
   const up = DPX.hourly[b] || {}, ent = typeof ST !== 'undefined' && ST.ent ? ST.ent.at : '';
   const nUp = P.list.filter(x => x.kind === 'strong').length, acos = dpAcos(A.tot);
   const sources = [['Hourly report (uploaded)', up.uploadedAt ? `${new Date(up.uploadedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC · data to ${dpLast(b)}${DPX.demo ? ' · demo data' : ''}` : ''],
-    ['Campaign record (budgets, states)', ent || ''], ['Advertised products (adGroup cache)', (pkAgPack(b) || {}).stAt || '']];
+    ['Campaign record (budgets, states)', ent || ''], ['Advertised products', (pkAgPack(b) || {}).stAt || '']];
   if (M && M.rows) sources.push(['Sales calendar (Amazon daily sales)', (dscData() || {}).at || '']);
   return {
     page: 'Dayparting', brand: staBrandName(b), from: sp.from, to: sp.to, demo: !!DPX.demo,

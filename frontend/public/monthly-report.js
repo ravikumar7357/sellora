@@ -190,7 +190,7 @@
       [W("Amazon's Ads API only gives about the last 95 days, so per-ASIN ad figures for these months cannot be fetched by any tool. They appear here for the months where an Ads console 'Advertised product' report was uploaded in Sellora (Live vs Last Year → By product).")],
       [''], [B('Sheets')],
       [W('Ridhi monthly / CPC monthly — one row per month. By ASIN / By SKU — one row per product, each month\'s sales, units and orders, totals and share of sales, sorted by sales. All rows — one row per brand, month and SKU, for pivot tables.')],
-      [''], [W('Downloaded ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC from live.html · report built ' + String(M.at || '').slice(0, 16).replace('T', ' ') + ' UTC.')]];
+      [''], [W('Downloaded ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC from the Live vs Last Year page · report built ' + String(M.at || '').slice(0, 16).replace('T', ' ') + ' UTC.')]];
     return pack([{ name: 'Read me', rows: notes, opt: { widths: [140] } }].concat(sheets, [{ name: 'All rows', rows: flat, opt: { widths: [8, 11, 14, 26, 12, 9, 15], freeze: [0, 1] } }]));
   }
   window.MonthlyReport = { render, workbook };

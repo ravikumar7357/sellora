@@ -36,7 +36,7 @@ async function prSearch() {
   prMsg('Searching Amazon…');
   // --- ask the backend and draw ---
   try {
-    if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'config/api was not read'));
+    if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'its address could not be read'));
     const url = new URL(API.url);
     url.searchParams.set('key', API.key);
     url.searchParams.set('research', query);

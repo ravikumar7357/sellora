@@ -397,7 +397,7 @@ $('lrLevels').onclick = () => {
 };
 // Reset: back to the built-in lists (LR_DEFAULT) in memory; nothing is saved until Save.
 $('lrReset').onclick = () => {
-  if (!confirm("Put back Ravi's original lists, templates and calendar? Your edits are lost once you save.")) return;
+  if (!confirm("Put back the original lists, templates and calendar? Your edits are lost once you save.")) return;
   LR = JSON.parse(JSON.stringify(LR_DEFAULT));
   LR_DIRTY = true;
   H_CTX = null;

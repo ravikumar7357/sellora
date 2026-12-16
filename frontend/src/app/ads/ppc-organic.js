@@ -824,8 +824,8 @@ function wRenderCheck() {
     + (bad.length === 1 ? '' : 's') + '.</b> The nightly run\'s own figures for '
     + bad.map(b => esc((BRAND_NAME[b.brand] || b.brand) + ' ' + wLabel(b.wk))).join(', ')
     + ' disagreed with the account daily totals, so they were not loaded — what you see for those'
-    + ' weeks is the last set that did agree. Run <code>weeklyAudit(0)</code> /'
-    + ' <code>weeklyAudit(1)</code> in the Apps Script editor to see which ASINs, then Refresh here'
+    + ' weeks is the last set that did agree. Ask your Sellora admin to run the weekly audit'
+    + ' to see which ASINs, then Refresh here'
     + ' to rebuild straight from the Orders workbook.';
   ['wCheckBanner', 'plCheckBanner'].forEach(id => {
     const el = $(id);

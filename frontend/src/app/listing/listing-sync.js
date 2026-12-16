@@ -451,7 +451,7 @@ function lyLineHtml(now) {
     parts.push(`Synced ${when ? when + ' ' : ''}from the Amazon auto refresh`);
     if (changed) parts.push(changed);
     parts.push(`next refresh ~${typeof lmNextFull === 'function' ? lmNextFull(now) : '13:00'}`);
-    const line = `<button type="button" class="ly-line" data-ly-open aria-expanded="${LY.open}" title="What changed today · Amazon's data comes from the Amazon auto refresh (ListingMatch), so this browser reads nothing itself">${lrEsc(parts.join(' · '))}</button>`;
+    const line = `<button type="button" class="ly-line" data-ly-open aria-expanded="${LY.open}" title="What changed today · Amazon's data comes from the Amazon auto refresh, so this browser reads nothing itself">${lrEsc(parts.join(' · '))}</button>`;
     const btn = `<button type="button" class="ghost ly-now" data-ly-now title="Look for a newer Amazon auto refresh now">Sync now</button>`;
     return line + btn + lyListHtml(today);
   }

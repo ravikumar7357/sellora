@@ -23,7 +23,7 @@ const read = f => fs.readFileSync(path.join(APP, f), 'utf8');
 const SRC = FILES.map(f => `/* ${f} */\n` + read(f)).join('\n;\n');
 const HTML = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'src', 'styles.css'), 'utf8');
-const TIP = 'Kept in this browser until the adsActions database rule is deployed.';
+const TIP = 'Kept in this browser until the shared review list is switched on.';
 
 // One item of every kind, made by the pages' own functions; an unknown kind and one stored before the trail by hand.
 const MAKE = `(() => {

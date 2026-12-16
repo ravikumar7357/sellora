@@ -171,7 +171,7 @@ console.log('== 24 Nov: the same bar, filters, date window, target warning and h
   C.renderPlx();
   const seg = () => $('plcWinSeg').innerHTML;
   const btn = k => (new RegExp(`<button[^>]*data-win="${k}"[^>]*>`).exec(seg()) || [''])[0];
-  ok('14 and 60 days: greyed "coming soon (needs the backend: plcD14 / plcD60)"', / disabled/.test(btn('14')) && /needs the backend: plcD14/.test(btn('14')) && / disabled/.test(btn('60')) && /plcD60/.test(btn('60'))
+  ok('14 and 60 days: greyed "coming soon (needs the backend: the 14-day / 60-day placement report)"', / disabled/.test(btn('14')) && /needs the backend: the 14-day placement report/.test(btn('14')) && / disabled/.test(btn('60')) && /the 60-day placement report/.test(btn('60'))
     && !/ disabled/.test(btn('30')) && !/ disabled/.test(btn('7')), btn('14'));
   ST.wx = Object.assign(ST.wx || {}, { plcD14: { from: '2026-10-28', to: '2026-11-10', d: { SP: { rows: ST.plc.d.SP.rows.map(r => Object.assign({}, r)) } } } });
   C.renderPlx();

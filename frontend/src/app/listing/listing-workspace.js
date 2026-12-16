@@ -144,7 +144,7 @@ function liWsSrc(kind, at, brand) {
   const now = Date.now();
   // the snapshots' answers (status, stock, pictures, Amazon's issues) come from ListingMatch while its data is fresh: its label
   const lm = brand && (kind === 'iml' || kind === 'health') && typeof lmDataLabel === 'function' ? lmDataLabel([brand]) : null;
-  if (lm) return { s: 'ListingMatch auto refresh', when: lm.text, upd: 'update: the next refresh (~' + (typeof lmNextFull === 'function' ? lmNextFull() : '13:00') + ')' };
+  if (lm) return { s: 'Amazon auto refresh', when: lm.text, upd: 'update: the next refresh (~' + (typeof lmNextFull === 'function' ? lmNextFull() : '13:00') + ')' };
   if (kind === 'live') return { s: 'Amazon Listings API', when: at ? 'read ' + liWsAgo(now - at) : 'not read yet', upd: 'update: “Read again from Amazon”' };
   if (kind === 'cat') return { s: "Amazon's catalogue (what shoppers see)", when: at ? 'read ' + liWsAgo(now - at) : 'not read yet', upd: 'update: “Read again from Amazon”' };
   if (kind === 'iml') return { s: 'Image Manager snapshot', when: at ? liWsAgo(now - at) : 'no snapshot', upd: 'update: Image Manager → refresh from Amazon' };
@@ -1170,7 +1170,7 @@ function liWsData(p) {
         : dot('') + 'Amazon: not checked yet';
   const refresh = 'Full refresh: ' + (d.snapAge >= 0 ? liWsAgoWords(d.snapAge) : 'none yet');
   return `<div class="li-ws-when" title="When Sellora last read these listings from Amazon, on this screen">${amazon}</div>`
-    + `<div class="li-ws-when2" title="${lrEsc(d.lm ? "ListingMatch's full refresh: every listing read from Amazon (13:00 and 18:00); the updates in between read the changed ones."
+    + `<div class="li-ws-when2" title="${lrEsc(d.lm ? "Sellora's full refresh: every listing read from Amazon (13:00 and 18:00); the updates in between read the changed ones."
       : "Stock, A+ and Live / Not live come from the last 'Refresh both brands' on live Sellora.")}">${lrEsc(refresh)}</div>`
     + (d.why ? `<div class="li-ws-err">${lrEsc(liWsCut(d.why, 160))}</div>` : '');
 }

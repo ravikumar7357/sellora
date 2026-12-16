@@ -180,7 +180,7 @@ async function rbCaseSave(rec, patch, act, extra) {
 // Where the records are kept, in the bar's small line.
 function rbStoreNote() {
   if (RBC.where === 'sample') return '<span class="sta-dash">Sample data: case records made here are kept in this browser only and never reach the shared list.</span>';
-  if (RBC.where === 'local') return '<span class="sta-bad">Kept in this browser only.</span> <span>The shared case list needs its database rule (Ravi: reimbCases in firestore.rules). Until then nobody else sees these, and clearing the browser loses them.</span>';
+  if (RBC.where === 'local') return '<span class="sta-bad">Kept in this browser only.</span> <span>The shared case list needs its database rule (ask your Sellora admin to allow this). Until then nobody else sees these, and clearing the browser loses them.</span>';
   return '';
 }
 
@@ -659,7 +659,7 @@ function rbUpDraw() {
       + `<p class="rb-muted">${last}</p>`
       + `<label class="sta-btn dim rb-file${b ? '' : ' is-off'}"><input type="file" accept=".txt,.csv,.tsv,text/plain,text/csv" data-upk="${k}"${b ? '' : ' disabled'}> Choose the file…</label>${res}</section>`;
   }).join('');
-  $('rbUpNote').innerHTML = !b ? '<b>Pick the brand first.</b>' : RBX.where === 'fs' ? 'Saved to the shared copy, with who and when.' : 'Kept in this browser only until the shared copy is switched on (reimbData in firestore.rules).';
+  $('rbUpNote').innerHTML = !b ? '<b>Pick the brand first.</b>' : RBX.where === 'fs' ? 'Saved to the shared copy, with who and when.' : 'Kept in this browser only until the shared copy is switched on.';
 }
 async function rbUpFile(k, file) {
   if (!file || !RB_UP.brand) return;
@@ -930,7 +930,7 @@ function rbFixOpen() {
 function rbLegendHtml() {
   const dl = k => `${RB.DEADLINE[k].t} <span class="rb-tag">not confirmed yet — check in Seller Central</span>`;
   return '<h4>What is counted</h4><ul>'
-    + `<li><b>Inbound shortage</b> (shipped comes from Amazon's shipment data: the backend's <i>reimbInbound</i>, else the shipment contents uploaded). Per SKU, missing = shipped − received − the units Amazon already paid for it by itself (Inbound payouts of that FNSKU dated on or after the start, given to its shipments oldest first). Received: Amazon's shipment data; without it, the Inventory Ledger's Receipts for that shipment (the row's tooltip says which); with both, the larger (Amazon may have received more since); without either, the SKU is not judged. The start: the delivery date, else the close date, else the first check-in in the ledger. One shipment is one case. <b>Wait</b> while the shipment is not closed and until ${RB.WAIT.inbound} days after the start (Amazon may still be counting); then <b>Claim now</b>. Deadline: ${dl('inbound')}.</li>`
+    + `<li><b>Inbound shortage</b> (shipped comes from Amazon's shipment data: read by the backend, else the shipment contents uploaded). Per SKU, missing = shipped − received − the units Amazon already paid for it by itself (Inbound payouts of that FNSKU dated on or after the start, given to its shipments oldest first). Received: Amazon's shipment data; without it, the Inventory Ledger's Receipts for that shipment (the row's tooltip says which); with both, the larger (Amazon may have received more since); without either, the SKU is not judged. The start: the delivery date, else the close date, else the first check-in in the ledger. One shipment is one case. <b>Wait</b> while the shipment is not closed and until ${RB.WAIT.inbound} days after the start (Amazon may still be counting); then <b>Claim now</b>. Deadline: ${dl('inbound')}.</li>`
     + `<li><b>Lost in the warehouse</b>: one item per ledger event (its transaction ID), units = |quantity|. Still owed per FNSKU = lost − found again − units Amazon paid as lost in the warehouse, those covering the oldest event first (each only an event on or before its own date). When the ledger row has Amazon's own <b>Unreconciled Quantity</b>, that is what is still owed. <b>Wait</b> ${RB.WAIT.warehouse} days after the event (Amazon usually pays these itself), then <b>Claim now</b>. Deadline: ${dl('warehouse')}.</li>`
     + `<li><b>Damaged / destroyed in the warehouse</b>: the same, covered by Amazon's damaged (or destroyed) payouts of that FNSKU, with the same wait and deadline.</li>`
     + `<li><b>Underpaid</b>: a payout below our <b>sourcing</b> cost per unit (never the landed cost, never Amazon's own rate). Gap = (cost − paid per unit) × units. Re-check window: ${dl('recheck')}. Re-checked from Overview.</li>`
@@ -1029,7 +1029,7 @@ function rbXlSources(brand) {
   return [part('Shipment contents', 'inbound', (RBD.inbound || []).filter(inB).map(s => s.lastRecvAt || s.closedAt || s.createdAt)),
     part('Reimbursements report', 'payouts', (RBD.payouts || []).filter(inB).map(p => p.date)),
     part('Inventory Ledger', 'ledger', (RBD.ledger || []).filter(inB).map(l => l.date)),
-    ['Case records', RBC.where === 'fs' ? 'the shared case list (reimbCases)' : RBC.where === 'sample' ? 'this browser (demo data)' : 'this browser only']];
+    ['Case records', RBC.where === 'fs' ? 'the shared case list' : RBC.where === 'sample' ? 'this browser (demo data)' : 'this browser only']];
 }
 // An item's product for the first four columns (pkProdCols): an inbound shipment's short SKUs, joined, as its row shows them.
 function rbXlProd(it) {

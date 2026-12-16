@@ -499,7 +499,7 @@ function tkRender() {
       + `<span class="tk-chips-sep" aria-hidden="true"></span>${chip('worked', '✅ Worked')}${chip('nochange', '➖ No change')}${chip('didnt', '❌ Didn\'t work')}</div>`
       + `<div class="tk-tabs" role="tablist">${Object.keys(TK_ST).map(s => `<button type="button" role="tab" data-tk-tab="${s}" aria-selected="${TK.tab === s}">${TK_ST[s]} <b>${shown.filter(t => t.status === s).length}</b></button>`).join('')}</div>`
       + `<div class="tk-cols">${col('todo')}${col('doing')}${col('done')}</div>`
-      + `<p class="tk-how">Tasks come from the "+ Task" buttons on Sales Alerts, the Forecast and "This week, explained". After Done, Sellora checks the product's sales: an early check from day ${TK_M.early}, the verdict from day ${TK_M.final} (or day ${TK_M.early} when the task's maker chose 7) — against its 4 normal weeks before the task (out-of-stock weeks skipped). Sales weeks are US Pacific; times are IST. <code>taskCheck('name')</code> in the console shows every number.</p>`;
+      + `<p class="tk-how">Tasks come from the "+ Task" buttons on Sales Alerts, the Forecast and "This week, explained". After Done, Sellora checks the product's sales: an early check from day ${TK_M.early}, the verdict from day ${TK_M.final} (or day ${TK_M.early} when the task's maker chose 7) — against its 4 normal weeks before the task (out-of-stock weeks skipped). Sales weeks are US Pacific; times are IST.</p>`;
   }
   root.innerHTML = `<div class="tk">${tkBarHtml()}${body}</div>`;
   try {                                                                  // the bar sticks under the app's menu bar when that one is sticky

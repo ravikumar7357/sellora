@@ -167,7 +167,7 @@ function rbKnownBrands() {
 // Where the uploads are kept, for the bar's small note ('' when shared).
 function rbDataNote() {
   if (!Object.keys(RBX.uploads).length) return '';
-  if (RBX.where === 'local') return '<span class="sta-bad">The uploaded reports are kept in this browser only.</span> <span>The shared copy needs its database rule (Ravi: reimbData in firestore.rules). Until then nobody else sees them.</span>';
+  if (RBX.where === 'local') return '<span class="sta-bad">The uploaded reports are kept in this browser only.</span> <span>The shared copy needs its database rule (ask your Sellora admin to allow this). Until then nobody else sees them.</span>';
   if (RBX.where === 'mem') return '<span class="sta-bad">The uploaded reports are kept for this visit only</span> <span>(this browser refused to store them, and the shared copy needs its database rule).</span>';
   return '';
 }

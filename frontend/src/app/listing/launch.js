@@ -154,7 +154,7 @@ async function saveAuditCache(brand) {
   });
   const size = JSON.stringify(docs).length;
   if (size > 800000) {
-    aMsg(`Attachment index for ${BRAND_NAME[brand]} is ${Math.round(size / 1024)} KB — close to Firestore's 1 MB limit. Export a backup and tell me; it needs splitting across documents.`, true);
+    aMsg(`Attachment index for ${BRAND_NAME[brand]} is ${Math.round(size / 1024)} KB — close to the database's 1 MB limit. Export a backup and tell your Sellora admin; it needs splitting across documents.`, true);
   }
   await setDoc(doc(db, 'audit', brand), { docs, n: Object.keys(docs).length, at: serverTimestamp() });
 }
@@ -382,7 +382,7 @@ async function pullSales30() {
   } catch (e) {
     const msg = String(e.message || e);
     aMsg('Could not pull sales: ' + msg
-      + (/failed to fetch|networkerror/i.test(msg) ? ' — the backend did not answer. Check that Settings → the API URL points at the current Apps Script deployment.' : ''), true);
+      + (/failed to fetch|networkerror/i.test(msg) ? ' — the backend did not answer. Ask your Sellora admin to check the backend\'s address.' : ''), true);
   }
   btn.disabled = false;
   btn.textContent = 'Pull sales';

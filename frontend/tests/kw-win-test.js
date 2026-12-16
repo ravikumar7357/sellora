@@ -105,7 +105,7 @@ const keysOf = t => String(t).toLowerCase().split(/\s+/).filter(Boolean);
     ok('…then where it is (?kwscout=status): done → the new words read again from the backend (?cache=kwScout), every screen works them out again', done && calls.some(q => q.kwscout === 'status') && calls.some(q => q.cache === 'kwScout') && !R.KW.running && /^Done: 6 product types read/.test(R.KW.runMsg), R.KW.runMsg);
     const U = setup({ data: false, baCall: async q => { if (q.kwscout) throw new Error('The backend sent something that is not data: <html>'); return {}; } });
     await U.kwScoutRun();
-    ok('the backend not deployed yet: Run now says so — nothing else happens', !U.KW.running && /does not have the scout yet \(KeywordScout\.gs is waiting to be deployed\)/.test(U.KW.runMsg), U.KW.runMsg);
+    ok('the backend not deployed yet: Run now says so — nothing else happens', !U.KW.running && /does not have the scout yet \(your Sellora admin needs to switch it on\)/.test(U.KW.runMsg), U.KW.runMsg);
   }
 
   console.log('== rule 0: our brands, important words, duplicates (search terms only) ==');

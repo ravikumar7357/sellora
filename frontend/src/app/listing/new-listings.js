@@ -281,7 +281,7 @@ function nlHealthDefs(multiBrand) {
       cell: row => `<span class="nl-st is-${row._nl.state}">${nlEsc(NL_STATE[row._nl.state])}</span><div class="nl-src">${nlEsc(row._nl.status || '—')}</div>` },
     { k: 'qty', t: 'Stock', num: 1 },
     { k: 'nlUnits', t: 'Units since listed', num: 1, map: row => row._nl.units,
-      tip: 'From the nightly per-day sales (dailyAsin) when it reaches back to the listed day, else the PPC & Organic weekly store (weeks from the listed week on).' },
+      tip: 'From the nightly per-day sales when it reaches back to the listed day, else the PPC & Organic weekly store (weeks from the listed week on).' },
     { k: 'nlRev', t: '$ since listed', num: 1, map: row => row._nl.rev, cell: row => money(row._nl.rev) },
     { k: 'nlPics', t: 'Images', num: 1, noTotal: 1, map: row => row._nlPics, tip: 'Pictures on the listing, as Listing Health counts them (— = not read yet).' },
     { k: 'nlAplus', t: 'A+', noTotal: 1, map: row => (row._h && row._h.aplus && row._h.aplus.v === true ? 'Yes' : row._h && row._h.aplus && row._h.aplus.v === false ? 'No' : '—') },

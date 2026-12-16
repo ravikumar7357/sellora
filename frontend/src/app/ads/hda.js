@@ -478,7 +478,7 @@ $('hdaImpTemplate').onclick = () => {
   // Two examples: one filled in completely, one with only what is required — so it is obvious which
   // columns may be left empty. The dates are written the one way that can never be misread.
   const ex = [
-    ['B0CR91CFCJ', 'PED', '40', '2026-07-06', '2026-07-12', 'Ravi', 'Prime Day. BSR 12k → 3k, held two weeks.'],
+    ['B0CR91CFCJ', 'PED', '40', '2026-07-06', '2026-07-12', 'Ads team', 'Prime Day. BSR 12k → 3k, held two weeks.'],
     ['B0C625C9RP', 'COUPON', '25', '2026-08-03', '2026-08-16', '', ''],
   ];
   const lines = [HDA_IMP_COLS.map(c => c.t).map(cell).join(',')].concat(ex.map(r => r.map(cell).join(',')));
@@ -881,7 +881,7 @@ function dXlSpec() {
   const commonF = [modeF, ['Brand', brand === 'ALL' ? '' : bName(brand)], ['Search', q]];
   const healthSrc = ['Listing Health snapshot (parents, names, brands)', health];
   const bsrSrc = ['BSR snapshot (the Planner\'s parents and rank)', bsr];
-  const planSrc = ['Plans and HDA records (audit/deals)', `${Object.keys(D_PLAN).length} plans · ${D_HDA.length} typed records, read when the tab opened`];
+  const planSrc = ['Plans and HDA records', `${Object.keys(D_PLAN).length} plans · ${D_HDA.length} typed records, read when the tab opened`];
 
   // --- Events: the named windows and their recommendation rows (not cut by brand or text, as on screen) ---
   if (mode === 'events') {

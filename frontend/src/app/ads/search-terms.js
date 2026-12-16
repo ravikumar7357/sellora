@@ -2428,7 +2428,7 @@ function staSrcState() {
     if (!xs.length) return '';
     const bad = xs.find(x => !x.ok && !x.off);
     if (bad) { notes++; block = true; return `<span class="sta-bad" title="${staEsc(bad.err)}">✗ ${label}: could not be read</span>`; }
-    if (xs.every(x => x.off)) return `<span class="sta-dash" title="The Ads backend has not written it yet (Ravi switches it on)">${label}: not switched on yet</span>`;
+    if (xs.every(x => x.off)) return `<span class="sta-dash" title="The Ads backend has not written it yet (your Sellora admin switches it on)">${label}: not switched on yet</span>`;
     const ok = xs.filter(x => x.ok);
     const at0 = ok.map(x => x.at).filter(Boolean).sort()[0] || '';
     const t0 = staStamp(at0);
@@ -3536,8 +3536,8 @@ function staApplySteps() {
   const c = ADS_CFG;
   return [
     { ok: !!(c.editor || c.on), s: 'Amazon edit permission (Editor role on the Ads login)', t: 'Amazon lets Sellora edit ads (the Ads login gets the Editor role)', who: 'Amazon Ads account admin' },
-    { ok: !!(c.route || c.on), s: 'the backend Apply route', t: 'The backend\'s Apply and Undo route', who: 'Pricing-API team' },
-    { ok: !!c.on, s: 'the Apply switch', t: 'Apply switched on (config/adsApply)', who: 'Ravi' },
+    { ok: !!(c.route || c.on), s: 'the backend Apply route', t: 'The backend\'s Apply and Undo route', who: 'your Sellora admin' },
+    { ok: !!c.on, s: 'the Apply switch', t: 'Apply switched on', who: 'your Sellora admin' },
     { ok: !!(ME.admin || ME.adsApply === true), s: 'your Apply right', t: 'Your Apply right (Access screen)', who: 'an admin' },
   ];
 }
@@ -3746,7 +3746,7 @@ const STA_RL_VIEWS = ['all'].concat(STA_RL_PAGES.map(p => p[0]));
 const STA_RL_OPEN = ['review', 'approved', 'failed'];
 // Each page's button and its count.
 const STA_RL_BTN = { st: ['stRlBtn', 'stRlN'], ngram: ['ngRlBtn', 'ngRlN'], plc: ['plxRlBtn', 'plxRlN'], daypart: ['dpRlBtn', 'dpRlN'], invguard: ['igRlBtn', 'igRlN'] };
-const STA_RL_TIP_LOCAL = 'Kept in this browser until the adsActions database rule is deployed.';
+const STA_RL_TIP_LOCAL = 'Kept in this browser until the shared review list is switched on.';
 const STA_RL_TIP_FS = 'The shared review list: changes from every Ads page, waiting to be approved, then applied or downloaded as an Amazon bulk file. Opens on this page\'s changes.';
 function staRlPage(x) {
   if (!x || typeof x !== 'object') return 'other';
@@ -4054,7 +4054,7 @@ function staRlDraw() {
       : '<b>Apply at Amazon is locked</b> — waiting for ' + staApplySteps().filter(s => !s.ok).map(s => staEsc(s.s) + ' (' + staEsc(s.who) + ')').join(', ') + '. Until then approved changes download';
   } catch (e) { tail = 'Approved changes download'; }
   note.innerHTML = (ST_RL.where === 'local'
-    ? '<b>Kept in this browser only.</b> The shared review list needs its database rule (Ravi: adsActions in firestore.rules). Until then nobody else sees these, and clearing the browser loses them. '
+    ? '<b>Kept in this browser only.</b> The shared review list needs its database rule (ask your Sellora admin to allow this). Until then nobody else sees these, and clearing the browser loses them. '
     : '') + (tab === 'done' ? 'A change counts as done when Amazon\'s own record shows it (read twice a day) — a download alone is not an upload. "Undo this file" builds a bulk file that puts every change in it back.'
     : tail + ' as an Amazon bulk file, one per brand, to upload in the Ads console (Campaign manager → Bulk operations). You see every row before it downloads.'
       + (pn ? ` Approve, remove, the bulk file and Apply take the ticked rows of this view (${staEsc(pn)}); with none ticked, the file and Apply take its approved ones.` : ''));
@@ -4451,7 +4451,7 @@ function staBulkRow(x) {
         : { 'Entity': 'Product Targeting', 'Product Targeting Expression': 'asin="' + String(x.term).toUpperCase() + '"' }) };
   }
   const hit = staEntOf(x.brand, x.ag, x.kw, x.mt) || (x.kid ? { id: x.kid, kind: staKwMt(x.mt) ? 'kw' : 'tg' } : null);
-  if (!hit) return { skip: ST.ent ? "Not found in Amazon's record of keywords and targets (it may have been archived)." : "Amazon's keyword and target IDs are not read yet (backend step 1)." };
+  if (!hit) return { skip: ST.ent ? "Not found in Amazon's record of keywords and targets (it may have been archived)." : "Amazon's keyword and target IDs are not read yet." };
   const kwRow = hit.kind === 'kw';
   return { row: Object.assign(base, { 'Entity': kwRow ? 'Keyword' : 'Product Targeting', 'Operation': 'Update', 'Ad Group ID': x.ag,
     [kwRow ? 'Keyword ID' : 'Product Targeting ID']: hit.id }, x.kind === 'pause' ? { 'State': 'paused' } : { 'Bid': x.bid.to }) };
@@ -4703,7 +4703,7 @@ function staApiPlcFold(items) {
 }
 // One POST to the backend with the signed-in person's token (the same path image and fix writes use).
 async function adsPost(body) {
-  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'config/api was not read'));
+  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'its address could not be read'));
   let idToken = '';
   try { if (auth.currentUser) idToken = await auth.currentUser.getIdToken(); } catch (e) { /* the backend says so */ }
   const res = await fetch(API.url, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
@@ -5029,7 +5029,7 @@ function staSetDraw() {
     <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Both blank: profit verdicts stay off for products without a unit cost.</small>
     <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`
     + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '');   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
-  $('stSetNote').textContent = STS.where === 'local' ? 'Kept in this browser until the lists are switched on for everyone (adsSettings in firestore.rules).' : 'Shared with everyone who has this tab.';
+  $('stSetNote').textContent = STS.where === 'local' ? 'Kept in this browser until the lists are switched on for everyone.' : 'Shared with everyone who has this tab.';
 }
 async function staSetOk() {
   const lines = id => $(id).value.split(/\n|,/).map(s => s.trim()).filter(Boolean);
@@ -5041,7 +5041,7 @@ async function staSetOk() {
     // kept on every save (the whole document is written): Inventory Guard's thresholds from their fields
     ig: typeof igSetRead === 'function' ? igSetRead(staSet(STS_B)) : (staSet(STS_B).ig || null) });
   } catch (e) {
-    $('stSetNote').innerHTML = `<span class="sta-bad">Not saved: ${staEsc(String((e && (e.code || e.message)) || e))}. Nothing changed; try again, or tell Ravi if it keeps failing.</span>`;
+    $('stSetNote').innerHTML = `<span class="sta-bad">Not saved: ${staEsc(String((e && (e.code || e.message)) || e))}. Nothing changed; try again, or tell your Sellora admin if it keeps failing.</span>`;
     return;
   }
   STS.stamp = (STS.stamp || 0) + 1;
@@ -6014,9 +6014,9 @@ function staXlSrc(list) {
 // The sources of Search Term Analysis and N-Gram Analysis.
 function staXlStSrc() {
   const w = staWin();
-  return staXlSrc([['Search terms, nightly', ['srchTerm'], ST.at], ['Keywords and targets, nightly', ['targeting'], ST.at], ['Advertised products (adGroup)', ['adGroup'], ST.at],
+  return staXlSrc([['Search terms, nightly', ['srchTerm'], ST.at], ['Keywords and targets, nightly', ['targeting'], ST.at], ['Advertised products', ['adGroup'], ST.at],
     ['Settled 7-day reports', ['stSettled', 'tgtSettled'], ST.set && ST.set.at], ['Last 7 days', ['stRecent', 'tgtRecent'], ST.rec && ST.rec.at],
-    ['IDs, bids and states at Amazon (adEntities)', ['adEntities'], ST.ent && ST.ent.at]].concat(w === '14' || w === '60' ? [[`${w} days`, ['stD' + w, 'tgtD' + w], '']] : []));
+    ['IDs, bids and states at Amazon', ['adEntities'], ST.ent && ST.ent.at]].concat(w === '14' || w === '60' ? [[`${w} days`, ['stD' + w, 'tgtD' + w], '']] : []));
 }
 const STA_XL_SORT = { stake: 'Money at stake / burned', sp: 'Spend', s: 'Sales', acos: 'ACoS', o: 'Orders', c: 'Clicks', cvr: 'CVR', cpc: 'CPC', i: 'Impressions', term: 'Search term' };
 // The workbook of the view on screen (pkExportReg 'st'); null while nothing is read.
@@ -6044,7 +6044,7 @@ function staXlSpec() {
   if (isCp) {
     const x = brands.map(b => ST.terms[b]).find(y => y && y.from) || brands.map(b => ST.ag[b]).find(y => y && y.from) || {};
     // its own sources: the ad status (adGroup cache) and the FBA stock as saved
-    more = [['Ad status (adGroup)', brands.map(b => (ST.ag[b] || {}).stAt).filter(Boolean)[0] || ''],
+    more = [['Ad status', brands.map(b => (ST.ag[b] || {}).stAt).filter(Boolean)[0] || ''],
       ['FBA stock as saved', brands.filter(b => CP.stockAt[b]).map(b => `${staBrandName(b)} ${staXlDay(CP.stockAt[b].getTime ? CP.stockAt[b].getTime() : CP.stockAt[b]) || ''}`).join(', ')]];
     from = x.from || ''; to = x.to || '';
     winNote = 'Campaign × Product: its own 30-day advertised-product report, whatever the date window';

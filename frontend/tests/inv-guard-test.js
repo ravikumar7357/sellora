@@ -313,7 +313,7 @@ if (require.main === module) (async () => {
   const E2 = app();
   E2.run(`VI.data = { stock: {} }; $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
   ok('no stock readable: the empty state, with Demo data', /needs the stock data/.test(E2.els.igMain.innerHTML) && /data-igdemo="1"/.test(E2.els.igMain.innerHTML));
-  ok('How Sellora decides names the sources, the formulas, what is never automatic and why stock pauses are kept', ['viLoad', 'pxSumAsin', 'Velocity', 'Never automatic', 'Why Sellora remembers stock pauses'].every(w => R.run('igLegendHtml()').includes(w)));
+  ok('How Sellora decides names the sources, the formulas, what is never automatic and why stock pauses are kept', ['read of the saved stock', 'own sums (over the nightly per-day caches', 'Velocity', 'Never automatic', 'Why Sellora remembers stock pauses'].every(w => R.run('igLegendHtml()').includes(w)));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8'), nav = fs.readFileSync(path.join(APP, 'core', 'nav.js'), 'utf8');
   const inherit = new Function(nav.slice(nav.indexOf('const TAB_INHERIT'), nav.indexOf(';', nav.indexOf('const TAB_INHERIT')) + 1) + '\nreturn TAB_INHERIT;')();
   ok('invguard inherits Search Term Analysis\'s right; its title; its loader', inherit.invguard === 'st' && /invguard: 'Advertising · Inventory Guard'/.test(nav) && /which === 'invguard'\) ensureInvGuard\(\)/.test(nav));

@@ -515,7 +515,7 @@ const rowOf = (C, sku) => ['SP', 'CPC'].map(b => C.HEALTH[b].rows.find(r => r.sk
     ok('a parent row: "Full refresh: 2 hours ago" from ListingMatch\'s full pass, not the day-old snapshot', p.data.lm === true && Math.abs(p.data.snapAge - (Date.now() - full)) < 60000 && /Full refresh: 2 hours ago/.test(cell), cell);
     ok('…"Amazon: 20 min ago" — the listings are current as of the last update (the records were read at the full pass)', p.data.state === 'live' && Math.abs(p.data.age - (Date.now() - light)) < 60000 && /Amazon: 2[01] min ago/.test(cell), cell);
     const src = C.liWsSrc('health', C.HEALTH.SP.at.getTime(), 'SP');
-    ok('the status / stock / picture answers name their source: "ListingMatch auto refresh · Full refresh: …"', src.s === 'ListingMatch auto refresh' && src.when === C.lmDataLabel(['SP']).text, JSON.stringify(src));
+    ok('the status / stock / picture answers name their source: "Amazon auto refresh · Full refresh: …"', src.s === 'Amazon auto refresh' && src.when === C.lmDataLabel(['SP']).text, JSON.stringify(src));
     setMeta({ full: Date.now() - 30 * H });
     const q = C.liWsParents(['SP', 'CPC']).find(x => x.key === 'SP|P1');
     ok('ListingMatch older than 24 hours: the old labels — the snapshot\'s "Full refresh: 1 day ago", the snapshot as the source', q.data.lm === false && Math.abs(q.data.snapAge - 26 * H) < 60000

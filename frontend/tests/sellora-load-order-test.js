@@ -123,7 +123,7 @@ function page(st) {
   {
     const N = net({});
     const out = await settle(N.baCallNet({ cache: 'srchTerm' }), N.T);
-    ok('the address never arrives: it gives up after 15 s (300 × 50 ms) with "Backend not configured"', N.T.ms() === 15000 && /^Backend not configured/.test(out.e || '') && !N.asked.length, JSON.stringify([N.T.ms(), out]));
+    ok('the address never arrives: it gives up after 15 s (300 × 50 ms): "Backend not configured — its address could not be read"', N.T.ms() === 15000 && out.e === 'Backend not configured — its address could not be read' && !N.asked.length, JSON.stringify([N.T.ms(), out]));
   }
   {
     const N = net({ api: ADDRESS });
@@ -152,12 +152,16 @@ function page(st) {
     await A.run();
     const got = await settle(A.seen.screenRead, A.T);
     ok('the address refused (permission): the waiting read fails with sign-in\'s reason, without waiting 15 s', /^Backend not configured — /.test(got.e || '') && got.e.endsWith(A.C.apiErr()) && A.T.ms() < 15000, JSON.stringify([got, A.T.ms()]));
+    ok('…in words, with no internal names: "this account may not read the backend\'s address; ask your Sellora admin …"',
+      /^Backend not configured — this account may not read the backend's address; ask your Sellora admin/.test(got.e || '') && !/config\/api|perms\//.test(got.e) && !/config\/api|perms\//.test(A.seen.msg || ''), JSON.stringify([got, A.seen.msg]));
   }
   {
     const A = signIn({ tabs: ['st'], cfg: 'missing' });
     await A.run();
     const got = await settle(A.seen.screenRead, A.T);
     ok('no address saved: the waiting read fails with sign-in\'s reason', /^Backend not configured — /.test(got.e || '') && got.e.endsWith(A.C.apiErr()) && !!A.C.apiErr(), JSON.stringify(got));
+    ok('…in words, with no internal names: "its address is not saved yet; ask your Sellora admin"',
+      /its address is not saved yet; ask your Sellora admin/.test(got.e || '') && !/config\/api|Firestore/.test(got.e + ' ' + (A.seen.msg || '')), JSON.stringify([got, A.seen.msg]));
   }
 
   console.log('== 3. Search Term Analysis: the optional reads are done only when read ==');

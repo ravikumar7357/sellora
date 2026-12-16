@@ -212,7 +212,7 @@ if (require.main === module) (async () => {
     L.run(`$('paneDaypart').classList.remove('hide'); renderDaypart();`);
     const amz = L.els.dpMain.innerHTML;
     ok('Apply locked: the button disabled, and every missing step named (Search Term Analysis\'s staApplySteps)', /data-dpamz="1" disabled/.test(amz) && /Apply to Amazon is locked/.test(amz)
-      && /Apply switched on \(config\/adsApply\)/.test(amz) && /Your Apply right \(Access screen\)/.test(amz) && /Amazon lets Sellora edit ads/.test(amz));
+      && /Apply switched on/.test(amz) && !/adsApply/.test(amz) && /Your Apply right \(Access screen\)/.test(amz) && /Amazon lets Sellora edit ads/.test(amz));
     const lr = await L.run(`dpApply(dpRules('SP', dpSched('SP').cells, dpTicked('SP', dpSched('SP')), 'up'), true)`);
     ok('…and dpApply sends nothing', /Apply is not switched on yet/.test(lr.msg) && L.posts.length === 0, lr.msg);
     ok('the steps to set it by hand work with no switch: days, hours (Pacific), %, campaigns', /Sat 01:00 to 03:00|Sat · from 01:00 to 03:00/.test(strip(amz)) || /Days: Sat · from 01:00 to 03:00/.test(amz), strip(amz).slice(strip(amz).indexOf('Set it in Amazon'), strip(amz).indexOf('Set it in Amazon') + 300));
@@ -357,7 +357,7 @@ if (require.main === module) (async () => {
     C.run(`DSC.sel = '2026-11-23'; dscPaint();`);
     ok('a day clicked: the strip shows it per brand', /Monday, 23 Nov 2026/.test(strip(C.els.dpCal.innerHTML)) && /Ridhi \$1,000/.test(strip(C.els.dpCal.innerHTML)) && /CPC \$300/.test(strip(C.els.dpCal.innerHTML)));
     ok('"How Sellora decides" names the source, the brands, "no data", the spike rule and the weekday average',
-      C.run('dscLegendHtml()').map(x => x.join(' ')).join(' ').match(/audit\/trends|Both|never read as zero|★|average/g).length >= 5);
+      C.run('dscLegendHtml()').map(x => x.join(' ')).join(' ').match(/as the Advertising Overview holds them|Both|never read as zero|★|average/g).length >= 5);
     // The Sales page's calendar still lays out and says a day as before (the shared pieces).
     ok('the shared pieces: sdcCalWeeks (Sun–Sat, ending this week) and the day line "Wed, Sep 30 · $14,855 · 376 units"',
       C.run('sdcCalWeeks')('2026-12-01', 2).map(w => w.start).join() === '2026-11-22,2026-11-29' && C.run('sdcCalHead')('2026-09-30') === 'Wed, Sep 30'

@@ -364,7 +364,7 @@ async function lcContentFor(brand, skus, say) {
       reply = await baCall({ lfix: 'content', brand, skus: skus.slice(i, i + 20).join(',') });
     } catch (e) {
       throw new Error(/No ASIN found/.test(e.message || '')
-        ? 'the backend is not updated for this yet (lfix=content) — it needs a clasp push'
+        ? 'the backend is not updated for this yet — ask your Sellora admin to update it'
         : (e.message || e));
     }
     Object.assign(got, reply.items || {});

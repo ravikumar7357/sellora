@@ -227,7 +227,7 @@ console.log('== Search Term Analysis: All terms ==');
   const Sm = B.sheets.Summary;
   ok('the Summary\'s From and To are date cells (14 Oct and 12 Nov 2026)', sumOf(Sm, 'From') === xlDay('2026-10-14') && sumCell(Sm, 'From').s === 6 && sumOf(Sm, 'To') === xlDay('2026-11-12'), JSON.stringify(sumCell(Sm, 'From')));
   ok('…its window says its days and which report (settled, the last 7 days beside it)', /^14 Oct.12 Nov · settled 14 Oct – 12 Nov \(30 days\)/.test(String(sumOf(Sm, 'Window'))), sumOf(Sm, 'Window'));
-  ok('…the sources with their times', Sm.some(r => r[0] && /^Data as of · Search terms, nightly/.test(r[0].v)) && Sm.some(r => r[0] && /adEntities/.test(r[0].v)));
+  ok('…the sources with their times', Sm.some(r => r[0] && /^Data as of · Search terms, nightly/.test(r[0].v)) && Sm.some(r => r[0] && /^Data as of · IDs, bids and states at Amazon/.test(r[0].v)));
   ok('…the filters: brand and view', /Brand: Ridhi/.test(sumOf(Sm, 'Filters applied')) && /View: All terms/.test(sumOf(Sm, 'Filters applied')), sumOf(Sm, 'Filters applied'));
   const L = C.staLists(), sp = L.all.reduce((t, r) => t + r.sp, 0);
   ok('…totals: the rows\' spend, and the boxes as the page counts them (Burning money = staBurnSum, Worth scaling, Competing paths)', near(sumOf(Sm, 'Spend'), sp)

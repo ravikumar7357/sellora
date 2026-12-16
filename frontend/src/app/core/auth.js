@@ -135,18 +135,17 @@ onAuthStateChanged(auth, async user => {
       const cfg = snap.data();
       API = { url: String(cfg.url || '').trim(), key: String(cfg.key || '').trim(), writeKey: String(cfg.writeKey || '').trim() };
     } else {
-      API_ERR = 'the Firestore document config/api does not exist';
-      showMsg('⚠️ Backend not configured — create the Firestore doc config/api with {url, key}.', true);
+      API_ERR = 'its address is not saved yet; ask your Sellora admin';
+      showMsg('⚠️ Backend not configured — its address is not saved yet; ask your Sellora admin.', true);
     }
   } catch (e) {
     // KEPT, not just shown. showMsg puts this at the top of the page, and every tab that later
     // fails says only "Backend not configured" — so the one sentence that explains why was on
     // screen for a moment and then scrolled away from the person reading the error.
     API_ERR = e.code === 'permission-denied'
-      ? `this account may not read config/api — its perms/${ME.email} document needs one of the`
-        + ' tabs that call the backend (shop, sales, plaudit, weekly, trends, deals, health, age, new)'
+      ? 'this account may not read the backend\'s address; ask your Sellora admin for access to a page that uses the backend'
       : (e.message || String(e));
-    showMsg('Could not read config: ' + API_ERR, true);
+    showMsg('⚠️ Backend not configured — ' + API_ERR, true);
   }
   // --- settings (core/settings.js): the costing numbers, category fees and size tiers, New Product defaults ---
   await loadSettings();

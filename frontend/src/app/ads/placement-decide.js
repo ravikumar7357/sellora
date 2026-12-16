@@ -391,7 +391,7 @@ function plxBar(P) {
   staTgtWarn('plcTgtWarn', P.brands, 'placements get no Raise or Lower beyond "no orders", and campaigns with enough orders show "' + STA_NOTGT + '"');
   adsAsOfPaint('plcAsOf', P.brands, P.brands.length > 1 ? 'ALL' : P.brands[0]);   // the "Data as of" bar (ads/ads-numbers.js)
   // days: each chip's own days, from Placement's report for that window (the first brand holding it).
-  staWinBar('plcWinSeg', { on: plxWinOn, cur: P.win || '30', need: k => 'plcD' + k, days: plxWinDays,
+  staWinBar('plcWinSeg', { on: plxWinOn, cur: P.win || '30', need: k => `the ${k}-day placement report`, days: plxWinDays,
     seven: 'The last 7 days. Sales are still coming in, so no placement is raised or lowered from it: Watch only.' });
   if (M) staPfBar('plcPf', 'plc', M, P.brands);
   const ex = [];
@@ -451,8 +451,8 @@ function plxDataLine(P) {
   parts.push('Amazon data: ' + [one('plcSettled', '7-day placement reports'), one('adEntities', 'current adjustments'),
     PLC.at ? `<span class="sta-ok">✓ nightly placements ${staEsc(PLC.at)}</span>` : ''].filter(Boolean).join(' · '));
   const warn = [];
-  if (!P.settled) warn.push('<b>No decisions yet:</b> they need the Ads backend\'s 7-day placement reports (AdsDecide.gs → plcSettled), which Ravi switches on. The chart and tables below are from the nightly run.');
-  if (P.settled && !P.ent) warn.push('Amazon\'s current adjustments are not read yet (AdsEntities.gs): decisions show the direction, and cannot go into a bulk file until they are.');
+  if (!P.settled) warn.push('<b>No decisions yet:</b> they need the Ads backend\'s 7-day placement reports, which your Sellora admin switches on. The chart and tables below are from the nightly run.');
+  if (P.settled && !P.ent) warn.push('Amazon\'s current adjustments are not read yet: decisions show the direction, and cannot go into a bulk file until they are.');
   // No unit costs and no target: the warning at the top of the page says so (staTgtWarn); a brand with its own target is judged on it.
   if (P.settled && !ST.costs && staNoTgtBrands(P.brands).length) warn.push('No unit costs and no target ACoS for ' + staNoTgtBrands(P.brands).map(staBrandName).join(' and ') + ': see the warning at the top.');
   // Per brand: how many campaigns have no target, or a target from the setting rather than unit costs.
@@ -735,7 +735,7 @@ function plxLegend() {
   const L = (t, items) => `<section><h4>${t}</h4><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul></section>`;
   $('plxLegendBody').innerHTML = L('What it is judged on', [
     'Each campaign × placement over the <b>settled days</b> (8–37 days ago), with <b>7-day sales</b> as in the Ads console. The last 7 days show under the spend and are not counted.',
-    'The <b>date window</b> is the one picked on Search Term Analysis and N-Gram too (remembered on this device). 30 days is the default. 7 days: sales still coming in — no Raise or Lower from it, Watch with the reason. 14 and 60 days switch on by themselves once the backend writes those reports (plcD14 / plcD60).',
+    'The <b>date window</b> is the one picked on Search Term Analysis and N-Gram too (remembered on this device). 30 days is the default. 7 days: sales still coming in — no Raise or Lower from it, Watch with the reason. 14 and 60 days switch on by themselves once the backend writes those reports.',
     '<b>Filters</b> (parent product, child SKU / ASIN, campaign, out of stock / under 15 days) pick campaigns through their ad groups: a campaign matches when any of its ad groups advertises the product. Placement figures are per campaign, so they cover every product in it. Filters only narrow what is shown: every decision is judged on the whole campaign.',
     'The <b>target ACoS</b> is the one every page reads: unit costs, else the brand\'s target in Lists & settings. With neither, the warning at the top says so — never a hidden default.',
     'The chart and the two tables under the decisions come from a different report — the nightly one, the <b>last 30 days with 30-day sales</b> — so their totals differ slightly from the cards and decisions. Each part says its window.',
@@ -859,8 +859,8 @@ function plxXlSpec() {
   filters.push(...staXlPf());
   const lowWin = typeof PLC_WIN === 'string' ? PLC_WIN : 'Last 30 days · 30-day sales';
   const sortK = { c: 'Clicks', sp: 'Spend', s: 'Sales', o: 'Orders', acos: 'ACoS' };
-  const sources = staXlSrc([['7-day placement reports (plcSettled)', ['plcSettled'], ST.plc && ST.plc.at], ['Last 7 days (plcRecent)', ['plcRecent'], ST.plcr && ST.plcr.at],
-    ['Current adjustments, budgets and states (adEntities)', ['adEntities'], ST.ent && ST.ent.at], ['Advertised products (adGroup)', ['adGroup'], ST.at]]
+  const sources = staXlSrc([['7-day placement reports', ['plcSettled'], ST.plc && ST.plc.at], ['Last 7 days', ['plcRecent'], ST.plcr && ST.plcr.at],
+    ['Current adjustments, budgets and states', ['adEntities'], ST.ent && ST.ent.at], ['Advertised products', ['adGroup'], ST.at]]
     .concat(win === '14' || win === '60' ? [[`${win}-day placement report`, ['plcD' + win], '']] : [])).concat([['Nightly placements', nightly ? PLC.at || '' : '']]);
   return { page: 'Placement', brand: pick === 'ALL' ? 'All' : staBrandName(pick),
     from: String((P.settled ? P.from : A && A.first) || '').slice(0, 10), to: String((P.settled ? P.to : A && A.last) || '').slice(0, 10),
