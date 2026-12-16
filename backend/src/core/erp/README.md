@@ -136,6 +136,14 @@ job, after every inventory refresh) works one row per SKU out of InvSync.gs's st
 call. **It stops being fresh when old Sellora's Apps Script stops** (or its inventory refresh or its Supabase mirror
 stops): the copy then keeps the last snapshot, and `details.<part><B>.replAt` shows how old it is.
 
+**Use it for the stock only, not the catalog (parity 14 Dec, decided 15 Dec).** The snapshot's SKUs are InvSync.gs's
+stock set, i.e. every SKU in Amazon's **FBA inventory list**, including dead ones (a test SKU `ABC123`, SKUs named after
+their ASIN such as `B0BL9Q36WM`). Old Sellora's Catalog is the **listings report** (InvSync.gs `cat`, read through
+FriBooks.gs), so with `CATALOG_SOURCE=repl` Market Basket counted 5,035 of our ASINs against old's 4,293, and the
+"first SKU of an ASIN" (sorted by SKU) became `ABC123` or the ASIN-named SKU instead of the real one (`CPC003-08`).
+`CATALOG_SOURCE=amazon` builds the catalog from the same listings report as old Sellora, keeping the values the bridge
+already wrote (parents, pictures), so the catalog part moves to `amazon` while the stock stays on `repl`.
+
 | Document | What it holds |
 |---|---|
 | `repl/<B>` (the header, written after the rows) | `{ chunks, n, at, recCols, catalogSkus, source, histDiag }` |
