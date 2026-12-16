@@ -8,17 +8,39 @@
 | `config/backend.js` | Which backend answers each route. All on Apps Script in Step 1 | Yes, one route at a time (Step 3) |
 | `runtime/backend-switch.js` | Sends a route set to `"new"` to the new backend. Everything else goes to the browser's fetch untouched | Yes |
 | `runtime/ppc-layout.js`, `.css` | Sellora's layout for the Advertising pages: slim filter bar, drawers, freshness dot, account menu (below) | Yes |
-| `scripts/sync-from-pricing-app.js` | Switched off 16 Dec 2026. `--check` lists files that differ from Pricing-App (for copying a fix by hand) | Yes |
+| `scripts/sync-from-pricing-app.js` | Switched off 16 Dec 2026: a plain run refuses. `--check` lists what Pricing-App changed since the last copy (for copying a fix by hand); `--copy` (only if both agreed) never overwrites our work (below) | Yes |
+| `SYNCED-FROM.txt`, `SYNCED-FILES.json` | The ridhi-apps commit last copied, and a fingerprint of each file as copied then | Only through the sync |
 | `scripts/assemble.js` | This page's own build. A port of the current join, with no dependency on Replenish-App | Yes |
 | `scripts/run-tests.js` | Runs every suite and summarises | Yes |
 | `scripts/serve.js` | Serves `public/` on :8081 without Docker | Yes |
 | `nginx.conf`, `Dockerfile` | Serves `public/` the way Firebase Hosting does today, as a non-root user | Yes |
 
-## Same page as today
+## The sync and our page work (from 16 Dec 2026)
+
+New Sellora owns its page: it is edited here, by PR. The sync is **switched off**: a plain run refuses and writes
+nothing, and a fix made later in ridhi-apps is copied over by hand. `--check` only reads. Only if Vansh and Vishesh agreed,
+`--copy` runs it, and even then it never overwrites or deletes our work. (The old `--overwrite-page` full copy, which
+wiped the page edits, is gone: it refuses too.) `SYNCED-FILES.json` keeps a fingerprint of each file as it was last
+copied (the base). For each file the sync compares ours, Pricing-App's and the base:
+
+| What changed since the last copy | What the sync does |
+|---|---|
+| Only Pricing-App's file | Copies it (or removes ours, if Pricing-App removed it) |
+| Only ours (changed, made or removed here) | Keeps ours. Never overwritten, never deleted |
+| Both | A **clash**: copies NOTHING at all, puts Pricing-App's version in `.sync-incoming/` (not in git), exits 1 |
+
+After a clash: open both files, put Pricing-App's change into ours by hand, then
+`node scripts/sync-from-pricing-app.js --copy --merged src/app/core/nav.js` (one `--merged` per file). That file then counts
+as ours with their change in it, and the rest is copied. `--check` says what would be copied and lists our own files;
+it fails only when something would be copied or clashes. Files named `sellora-*` are never touched. `--init` records
+the copy as the base, only when it is in step (used once, on 16 Dec 2026, right after the last sync from dev d7bcd89b).
+`tests/sellora-sync-test.js` tests every case on a made-up copy.
+
+## Same page as today (until our first page change)
 
 `node scripts/assemble.js --plain` builds the page without the switch. `tests/sellora-assemble-test.js` checks that it is
-byte for byte `Pricing-App/public/index.html` whenever the copy is in step (skipped once the page is edited here, which is
-expected since 16 Dec 2026). The real build adds one classic `<script>`
+byte for byte `Pricing-App/public/index.html` whenever the copy is in step and no page file has been changed here (skipped,
+with the reason, once the page is edited here, which is expected since 16 Dec 2026). The real build adds one classic `<script>`
 before `</head>` (config + switch). With every route on `"apps-script"`, that script hands every request to the
 browser's own fetch with the same arguments, so the page behaves exactly as today. It also adds the PPC layout (below):
 how the Advertising pages look, not what they do.

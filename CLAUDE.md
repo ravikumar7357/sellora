@@ -28,8 +28,10 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
    `backend/src/modules/index.ts`, `backend/src/core/amazon/writes.ts`), keep BOTH people's lines.
 2. **Never edit ridhi-apps.** Never touch the live Apps Script: no `clasp push`, ever; `backend/apps-script/` is a
    read-only copy. **New Sellora owns its page (decided 16 Dec 2026):** `frontend/src`, `frontend/public` and
-   `frontend/tests` ARE edited here, on a branch, as a PR into `main`. The sync from ridhi-apps is switched off: never
-   run it with `--overwrite-page` (it wipes the page edits). A fix made later in ridhi-apps is copied over by hand.
+   `frontend/tests` ARE edited here, on a branch, as a PR into `main`. The sync from ridhi-apps is switched off (a plain
+   run refuses); a fix made later in ridhi-apps is copied over by hand. If both agree to run it (`--copy`), it never
+   overwrites or deletes a file changed or made here (`frontend/SYNCED-FILES.json`; a file changed on both sides stops
+   it for a merge by hand: `frontend/README.md`). The old `--overwrite-page` (it wiped the page edits) is gone.
 3. **No key values anywhere**: not in files in git, not in logs, not in chat. **There is NO `.env` on our PCs**: every
    setting and key lives only in the droplet's environment on DigitalOcean. Never ask anyone to fill a `.env`.
    `.env.example` is the list of NAMES: add NEW names there with no value. A missing key → list its NAME, skip that

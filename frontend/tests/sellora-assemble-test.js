@@ -4,6 +4,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const { assemble, ROOT_PATHS, LAYOUT_HOOK } = require('../scripts/assemble.js');
+const { status: syncStatus } = require('../scripts/sync-from-pricing-app.js');
 
 const FRONT = path.join(__dirname, '..');
 /* today's Sellora: ridhi-apps next to this repo, or RIDHI_APPS (the same rule as scripts/sync-from-pricing-app.js) */
@@ -14,14 +15,18 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 const plain = assemble({ plain: true });
 const built = assemble();
 
-/* 1. The plain page is Pricing-App's page, byte for byte — only while frontend/ has no edits of its own. Since 16 Dec 2026
- *    new Sellora owns its page, so once the page is edited here this check is skipped (that is expected). */
-const sync = cp.spawnSync(process.execPath, [path.join(FRONT, 'scripts', 'sync-from-pricing-app.js'), '--check'], { encoding: 'utf8' });
+/* 1. The plain page is Pricing-App's page, byte for byte — when the copy is in step with Pricing-App AND no page file
+ *    (src/, public/) has been changed or made here. New Sellora owns its page since 16 Dec 2026, so once the page is
+ *    edited here it differs on purpose: the check is skipped (that is expected), with the reason. */
+const st = syncStatus();
 const paPage = path.join(RIDHI, 'Pricing-App', 'public', 'index.html');
-if (sync.status === 0 && fs.existsSync(paPage)) {
+const mine = st ? st.ours.filter(k => /^(src|public)\//.test(k)) : [];
+if (st && !st.take.length && !st.clash.length && !mine.length && fs.existsSync(paPage)) {
   ok('the page made here (without the switch) is byte for byte Pricing-App/public/index.html', plain === fs.readFileSync(paPage, 'utf8'));
+} else if (!st || st.take.length || st.clash.length) {
+  console.log('  SKIP the byte-for-byte check: the copy is not in step with Pricing-App (run node frontend/scripts/sync-from-pricing-app.js --check)');
 } else {
-  console.log('  SKIP the byte-for-byte check: the copy is not in step with Pricing-App (expected: new Sellora owns its page since 16 Dec 2026)');
+  console.log(`  SKIP the byte-for-byte check: ${mine.length} page file(s) changed or made here (ours, kept by the sync), e.g. ${mine.slice(0, 3).join(', ')}`);
 }
 
 /* 2. The built page = the plain page + the PPC layout + one switch script before </head> + our banner. */
