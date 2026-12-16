@@ -106,7 +106,7 @@ function fixture(C, o) {
   const trendD = {};
   for (let k = 1; k <= 10; k++) trendD[day(k)] = [1000, 40, 38, 9000, 300, 150 + k, 3, 600 + k];
   const stockAt = new Date(Date.parse('2026-12-02T20:00:00Z') - (o.stockH || 2) * 3600000).toISOString();
-  C.run(`VI.data = { stock: { SP: ${JSON.stringify({ m, in: inn, rsv: o.noFc ? null : rsv, at: stockAt, skuOf })} } };
+  C.run(`IG.brand = 'SP'; VI.data = { stock: { SP: ${JSON.stringify({ m, in: inn, rsv: o.noFc ? null : rsv, at: stockAt, skuOf })} } };
     WDAY = ${JSON.stringify({ rows, from: day(45), at: TODAY + ' 05:12' })}; WEEKLY.rows = ${JSON.stringify(weekly)}; WEEKLY.weeks = [];
     ST.ag = ${JSON.stringify({ SP: { rows: agRows, stAt: TODAY + ' 05:00' } })}; ST.ent = ${JSON.stringify({ at: TODAY + ' 07:00', d: { SP: { kw, tg: [], neg: [], cp, ag } } })};
     for (const k in STA_ENTX) delete STA_ENTX[k];
@@ -515,12 +515,12 @@ if (require.main === module) (async () => {
     fixture(G);
     G.URLSearchParams = URLSearchParams; G.decodeURIComponent = decodeURIComponent;
     G.run(`globalThis.TAB_NOW = 'invguard'; location.pathname = '/'; globalThis.history = { state: null, replaceState(s, t, u) { location.hash = u.slice(u.indexOf('#')); } };`);
-    G.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; IG.f.cover = 'low'; IG.f.act = false; IG.q = 'runner'; renderInvGuard();`);
+    G.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; IG.brand = 'ALL'; IG.f.cover = 'low'; IG.f.act = false; IG.q = 'runner'; renderInvGuard();`);
     ok('Stage 5 · the address holds the filters that differ from the defaults ("#invguard?q=runner&cover=low&act=0")', G.run('location.hash') === '#invguard?q=runner&cover=low&act=0', G.run('location.hash'));
     G.run(`pkViewSave('invguard', 'Low, all'); location.hash = '#invguard?brand=CPC&cmin=30&deal=1'; IG_F.read();`);
     ok('…read back on opening: brand, cover range, deal soon; the rest kept', G.run('IG.brand') === 'CPC' && G.run('IG.f.cmin') === '30' && G.run('IG.f.deal') === true && G.run('IG.f.cover') === 'low');
     G.run(`IG.brand = 'SP'; pkViewPick('invguard', 'v:Low, all')`);
-    ok('…the saved view picked: exactly its filters (deal and the range back to the defaults)', G.run('IG.f.cover') === 'low' && G.run('IG.f.act') === false && G.run('IG.q') === 'runner' && G.run('IG.f.deal') === false && G.run('IG.f.cmin') === '' && G.run('IG.brand') === 'SP');
+    ok('…the saved view picked: exactly its filters (deal and the range back to the defaults)', G.run('IG.f.cover') === 'low' && G.run('IG.f.act') === false && G.run('IG.q') === 'runner' && G.run('IG.f.deal') === false && G.run('IG.f.cmin') === '' && G.run('IG.brand') === 'ALL');
   }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

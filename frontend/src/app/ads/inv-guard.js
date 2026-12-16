@@ -47,7 +47,7 @@ const IG_CARDS = [
 const IG_CT = { ad: 'application/vnd.spProductAd.v3+json', cp: 'application/vnd.spCampaign.v3+json', ag: 'application/vnd.spAdGroup.v3+json' };
 // f: the filter row (IG_F_DEF); shown: recommendations shown per card; open: the change lists opened; touched: the person ticked
 // or unticked something (the selection bar shows only then — the default ticks live on each recommendation's own buttons).
-const IG = { brand: 'SP', q: '', box: '', sort: { k: 'cover', dir: 1 }, ticks: {}, sel: '', fday: -1, msg: '', demo: false, loaded: false, loading: null, err: '',
+const IG = { brand: 'ALL', q: '', box: '', sort: { k: 'cover', dir: 1 }, ticks: {}, sel: '', fday: -1, msg: '', demo: false, loaded: false, loading: null, err: '',
   f: { ads: '', cover: '', cmin: '', cmax: '', sell: '', act: true, deal: false, sort: 'out', parent: '' }, shown: {}, open: {}, touched: false };
 let IG_M = null;   // the model of the last draw
 
@@ -692,7 +692,7 @@ const IG_F_DEF = { ads: '', cover: '', cmin: '', cmax: '', sell: '', act: true, 
 const IG_F = (typeof pkFilters === 'function') ? pkFilters('invguard', {
   get: () => Object.assign({ brand: IG.brand, q: IG.q, box: IG.box }, IG.f, { act: IG.f.act ? '1' : '0', deal: IG.f.deal ? '1' : '' }),
   set: (o, reset) => {
-    if ('brand' in o || reset) IG.brand = ['SP', 'CPC', 'ALL'].includes(o.brand) ? o.brand : 'SP';
+    if ('brand' in o || reset) IG.brand = ['SP', 'CPC', 'ALL'].includes(o.brand) ? o.brand : 'ALL';
     if ('q' in o || reset) { IG.q = String(o.q || ''); if ($('igQ')) $('igQ').value = IG.q; }
     if ('box' in o || reset) IG.box = String(o.box || '');
     const f = Object.assign({}, reset ? IG_F_DEF : IG.f);
@@ -703,7 +703,7 @@ const IG_F = (typeof pkFilters === 'function') ? pkFilters('invguard', {
     IG.f = f;
     IG.shown = {};
   },
-  def: { brand: 'SP', act: '1', sort: 'out' }, views: 'igViews', redraw: () => renderInvGuard(),
+  def: { brand: 'ALL', act: '1', sort: 'out' }, views: 'igViews', redraw: () => renderInvGuard(),
 }) : null;
 // Stage 5: Cover as a number range — more than cmin and under cmax days (either left empty: no bound). The presets (< low,
 // < watch, > over days) fill it; typed days replace the preset. { gt, lt } (null: no bound), or null when there is none.

@@ -369,7 +369,7 @@ if (require.main === module) (async () => {
       D.setDoc = async () => { writes++; };
       D.run(`DPX.where = 'fs'; DPX.loaded = true; TREND = ${JSON.stringify(T)};`);
       const realRows = sample(() => [5, 2, 10, 1]);
-      D.run(`DPX.hourly.SP = { key: 'SP', brand: 'SP', uploadedAt: 1, of: 1, trail: [], rows: ${JSON.stringify(realRows)} }; DPX.sched.SP = { key: 'SP', brand: 'SP', cells: { '0|3': -20 }, cids: null, mode: 'review', status: 'saved', trail: [] };`);
+      D.run(`DPX.brand = 'SP'; DPX.hourly.SP = { key: 'SP', brand: 'SP', uploadedAt: 1, of: 1, trail: [], rows: ${JSON.stringify(realRows)} }; DPX.sched.SP = { key: 'SP', brand: 'SP', cells: { '0|3': -20 }, cids: null, mode: 'review', status: 'saved', trail: [] };`);
       const trendBefore = JSON.stringify(D.run('TREND'));
       D.run(`$('paneDaypart').classList.remove('hide'); DSC.ready = true;`);
       await D.run('dpDemoSet(true)');
