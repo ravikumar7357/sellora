@@ -2,12 +2,12 @@
 
 | Folder / file | What it is | Edit here? |
 |---|---|---|
-| `src/` | **A copy** of `Pricing-App/src` (page, styles, `src/app/<group>/*.js`, `ORDER`) | No. Edit Pricing-App, then sync |
-| `public/` | A copy of Pricing-App's static files. `public/index.html` is built here and is not in git | No |
-| `tests/` | A copy of Pricing-App's tests. Files named `sellora-*-test.js` are ours | Only `sellora-*` |
+| `src/` | The page's source (page, styles, `src/app/<group>/*.js`, `ORDER`). Started as a copy of `Pricing-App/src`; ours since 16 Dec 2026 | Yes, by PR |
+| `public/` | Static files (started as Pricing-App's). `public/index.html` is built here and is not in git | Yes, by PR (not index.html) |
+| `tests/` | The page's tests (started as Pricing-App's). Files named `sellora-*-test.js` were ours from the start | Yes, by PR |
 | `config/backend.js` | Which backend answers each route. All on Apps Script in Step 1 | Yes, one route at a time (Step 3) |
 | `runtime/backend-switch.js` | Sends a route set to `"new"` to the new backend. Everything else goes to the browser's fetch untouched | Yes |
-| `scripts/sync-from-pricing-app.js` | One-way copy Pricing-App → here, printing every file it changes | Yes |
+| `scripts/sync-from-pricing-app.js` | Switched off 16 Dec 2026. `--check` lists files that differ from Pricing-App (for copying a fix by hand) | Yes |
 | `scripts/assemble.js` | This page's own build. A port of the current join, with no dependency on Replenish-App | Yes |
 | `scripts/run-tests.js` | Runs every suite and summarises | Yes |
 | `scripts/serve.js` | Serves `public/` on :8081 without Docker | Yes |
@@ -16,7 +16,8 @@
 ## Same page as today
 
 `node scripts/assemble.js --plain` builds the page without the switch. `tests/sellora-assemble-test.js` checks that it is
-byte for byte `Pricing-App/public/index.html` whenever the copy is in step. The real build adds one classic `<script>`
+byte for byte `Pricing-App/public/index.html` whenever the copy is in step (skipped once the page is edited here, which is
+expected since 16 Dec 2026). The real build adds one classic `<script>`
 before `</head>` (config + switch). With every route on `"apps-script"`, that script hands every request to the
 browser's own fetch with the same arguments, so the page behaves exactly as today.
 

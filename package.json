@@ -15,7 +15,7 @@
     "test:frontend": "npm test --prefix frontend",
     "test:ownership": "node --test \"tools/*.test.js\"",
     "check": "npm run lint && npm run typecheck && npm test",
-    "sync": "node frontend/scripts/sync-from-pricing-app.js",
+    "sync": "node frontend/scripts/sync-from-pricing-app.js --check",
     "build": "node frontend/scripts/assemble.js",
     "dev:backend": "npm run dev --prefix backend",
     "dev:frontend": "node frontend/scripts/assemble.js && node frontend/scripts/serve.js",

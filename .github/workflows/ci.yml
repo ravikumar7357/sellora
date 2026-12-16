@@ -86,9 +86,9 @@ jobs:
           node tools/check-ownership.js
           npm run test:ownership
 
-      # Is the copy in step with the ridhi-apps commit it names? (It always should be: the sync writes both together.)
-      - name: The copy matches its ridhi-apps commit
-        run: node frontend/scripts/sync-from-pricing-app.js --check
+      # (Until 16 Dec a step here checked that frontend/ was an exact copy of ridhi-apps. Removed: new Sellora owns its
+      #  page now, so frontend/ is edited here. ridhi-apps is still checked out above, because some copied tests read
+      #  its Pricing-API/*.gs and rules files at the commit in frontend/SYNCED-FROM.txt.)
 
   docker:
     runs-on: ubuntu-latest
