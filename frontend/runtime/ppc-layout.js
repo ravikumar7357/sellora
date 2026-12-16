@@ -1,11 +1,12 @@
 /* SELLORA'S PPC LAYOUT (frontend/runtime/ppc-layout.js + ppc-layout.css), joined into the page by scripts/assemble.js — the
- * Sellora build only: `assemble.js --plain` leaves it out, so that page stays byte for byte Pricing-App's.
+ * Sellora build only: `assemble.js --plain` leaves it out.
  *
- * WHY A LAYER AND NOT AN EDIT OF src/: frontend/src is a copy of Pricing-App that is never edited in this repo (CLAUDE.md
- * rule 2), and its copied tests check the very words hidden here. So, like the backend switch and the ERP data step, the build
- * lays this over the finished page. It MOVES the page's own controls (never copies them: every id, handler and saved view
- * keeps working) and hides clutter with CSS. No figure, filter, verdict or next step is worked out here: every number on
- * screen is still the page's own.
+ * WHY A LAYER AND NOT AN EDIT OF src/: since 16 Dec 2026 src/ may be edited in this repo too (CLAUDE.md rule 2), but this
+ * stays a layer on purpose. The page's code and its tests (which check the very words hidden here) stay as they are, so
+ * every number on screen is plainly still the page's own, and one browser can switch the layout off (below). So, like the
+ * backend switch and the ERP data step, the build lays this over the finished page. It MOVES the page's own controls (every
+ * id, handler and saved view keeps working), shows COPIES of its notes, legends and data dates in pop-ups (a click on a copy
+ * is passed to the original), and hides clutter with CSS. No figure, filter, verdict or next step is worked out here.
  *
  * On the Advertising pages (the Ads menu, without the retired PPC & Organic view):
  *   1. one slim bar (about 56 px, pinned) in place of the big filter card: brand, dates, search, Filters, saved views, the

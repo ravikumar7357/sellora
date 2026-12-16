@@ -88,8 +88,8 @@ function switchScript(front = FRONT) {
 }
 
 /* SELLORA'S PPC LAYOUT (not with --plain): the Advertising pages' layout — one slim filter bar, the filters and help in
- * side drawers, one freshness dot, the account menu (what and why: the top of runtime/ppc-layout.js). frontend/src stays
- * Pricing-App's copy: the build lays a stylesheet and a classic script over the page, like the switch. They go just before
+ * side drawers, one freshness dot, the account menu (what and why: the top of runtime/ppc-layout.js). The page's own code
+ * is left as it is: the build lays a stylesheet and a classic script over the page, like the switch. They go just before
  * the switch, so the switch stays the last thing in <head>. Off in one browser: localStorage 'sellora.layout' = 'classic'. */
 function layoutParts(front = FRONT) {
   const css = fs.readFileSync(path.join(front, 'runtime', 'ppc-layout.css'), 'utf8');

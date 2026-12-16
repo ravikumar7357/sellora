@@ -1,8 +1,9 @@
-/* OUR OWN TEST (never touched by the sync): Sellora's PPC layout (runtime/ppc-layout.js + ppc-layout.css), laid over the
- * Advertising pages by scripts/assemble.js.
+/* OUR OWN TEST: Sellora's PPC layout (runtime/ppc-layout.js + ppc-layout.css), laid over the Advertising pages by
+ * scripts/assemble.js.
  *   1. its pure helpers (freshness level, the target ACoS line, the "not judged" sentences, placeholders);
- *   2. THE CONTRACT WITH THE PAGE: every id, class and sentence the layout finds the page by is still in frontend/src. A sync
- *      from Pricing-App that renames one fails here, instead of quietly leaving a control where the layout cannot find it;
+ *   2. THE CONTRACT WITH THE PAGE: every id, class and sentence the layout finds the page by is still in frontend/src. An
+ *      edit to src/ (or a fix copied over from Pricing-App) that renames one fails here, instead of quietly leaving a
+ *      control where the layout cannot find it;
  *   3. it is safe to inline: a classic script that parses, no "</script" / "</style", none of the build's root paths, and
  *      every CSS rule under html.sx-on (so the off switch, 'sellora.layout' = 'classic', leaves the page exactly as it was).
  *   node tests/sellora-ppc-layout-test.js */
