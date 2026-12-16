@@ -286,7 +286,7 @@ $('hRaw').onclick = async () => {
   for (const brand of ['SP', 'CPC']) {
     let line = `<b>${BRAND_NAME[brand]} stock doc</b> — `;
     try {
-      const snap = await getDoc(doc(db, 'stock', brand));
+      const snap = await stockSnap(brand);
       if (!snap.exists()) line += '<span style="color:var(--bad-ink)">does not exist yet</span> — run “Refresh both brands”.';
       else {
         const data = snap.data();

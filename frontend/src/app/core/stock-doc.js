@@ -11,6 +11,28 @@
 // STOCK ON THE WAY (25 Nov 2026): `inMap` (from stockInMap below) is saved as one EXTRA field, in = { sku: [working,
 // shipped, receiving] }. m, n and at are written exactly as before, and the Replenish app reads only those. With no
 // inMap (a backend that does not send inbound yet) the field is left out, so the Forecast says "Inbound: unknown".
+/* NEW SELLORA'S OWN STOCK (16 Dec 2026). On new Sellora's backend the stock comes from new Sellora's Supabase, kept fresh by
+ * its hourly copy (Amazon → Supabase → backend → page), through the read-only route stock:get — not from the shared saved copy
+ * stock/{brand}, which the Replenish app reads and which the page must not write from here. stockSnap(b) answers exactly as
+ * getDoc(doc(db, 'stock', b)) does (exists(), data() with m, in, n and at.toDate()), so every reader stays as it was. */
+// Does this route go to new Sellora's backend (frontend/config/backend.js: the route, else the default, set to "new")? The
+// routes made for new Sellora (stock:get, daypart:*) have no Apps Script twin: a page on Apps Script never asks them.
+function onNewBackend(route) {
+  try {
+    const c = (typeof window !== 'undefined' && window.SELLORA_BACKEND) || null;
+    return !!(c && c.newBackendUrl) && ((c.routes || {})[route] || c['default']) === 'new';
+  } catch (e) { return false; }
+}
+const stockFromSellora = () => onNewBackend('stock:get');
+// One brand's stock as a getDoc snapshot: from new Sellora's backend there, else the shared saved copy.
+async function stockSnap(brand) {
+  if (!stockFromSellora()) return getDoc(doc(db, 'stock', brand));
+  const r = await baCallNet({ route: 'stock:get', brand });
+  const at = r && r.at ? new Date(r.at) : null;
+  const d = r && !r.none ? { m: r.m || {}, n: r.n || 0, at: at && !isNaN(at.getTime()) ? { toDate: () => at } : null } : null;
+  if (d && r.in && typeof r.in === 'object') d.in = r.in;
+  return { exists: () => !!d, data: () => d, fromSellora: true };
+}
 async function saveStockDoc(brand, map, inMap) {
   const n = Object.keys(map || {}).length;
   if (!n) {
@@ -20,7 +42,9 @@ async function saveStockDoc(brand, map, inMap) {
   }
   const data = { m: map, n, at: serverTimestamp() };
   if (inMap && typeof inMap === 'object') data.in = inMap;
-  await setDoc(doc(db, 'stock', brand), data);
+  // On new Sellora's backend the stock is new Sellora's own (stockSnap): the shared copy the Replenish app reads is never
+  // written from here. What was just read from Amazon is used on this page until the next visit.
+  if (!stockFromSellora()) await setDoc(doc(db, 'stock', brand), data);
   stockDocInMemory(brand, map, inMap);
   return n;
 }

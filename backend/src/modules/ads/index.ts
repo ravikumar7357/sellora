@@ -21,6 +21,7 @@ import { dailySalesChunk_, trafficCreate_, trafficFetch_, trafficStatus_, weekly
 import { catParents_, lhImages_ } from './catalog.ts';
 import { aiPlan_ } from './plan.ts';
 import { adsJobs } from './timers/jobs.ts';
+import { daypartGet, daypartPut } from './daypart.ts';
 
 const route = (key: string, replaces: string, run: (d: AdsDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'ads', replaces,
@@ -46,6 +47,11 @@ export const routes: RouteHandler[] = [
    * with rights on record, never through the key alone, even while REQUIRE_SIGNIN is not 1. */
   route('POST ai:plan', 'aiPlan_ (ListingAI.gs)', async (d, c) => (c.who?.email ? aiPlan_(d, c.body, c.who)
     : { ok: false, error: 'Sign in again — the backend could not confirm who you are (' + c.who?.why + ').' })),
+  /* 16 Dec 2026, NEW routes (no Apps Script ones): Dayparting's hourly upload and schedule kept in new Sellora's Supabase
+   * (daypart.ts), asked as ?route=daypart:get / POST ?route=daypart:hourly / ?route=daypart:sched. No Amazon call. */
+  { key: 'daypart:get', module: 'ads', replaces: 'NEW — no Apps Script function', handle: c => daypartGet(c.services.cacheDocs) },
+  { key: 'POST daypart:hourly', module: 'ads', replaces: 'NEW — no Apps Script function', handle: c => daypartPut(c.services.cacheDocs, 'hourly', c.body, c.who) },
+  { key: 'POST daypart:sched', module: 'ads', replaces: 'NEW — no Apps Script function', handle: c => daypartPut(c.services.cacheDocs, 'sched', c.body, c.who) },
 ];
 
 export const MODULE = { name: 'ads', owner: 'Vishesh', routes, jobs: adsJobs };

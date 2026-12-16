@@ -51,3 +51,12 @@ on the read-only list (`core/amazon/writes.ts` `SP_REPORT_TYPES_READ`), tested i
    3,000 are sent, while `total` counts all of them.
 10. **The catalog failing** (or no database) is not an error: every `parent` is `''`, and a note goes to the log.
 11. **Error texts** are cut: `age:create` at 400 characters, the report at 300, the document at 200 (after `'document: '`).
+
+## NEW (16 Dec 2026): `stock:get` — new Sellora's own stock for the page
+
+`?route=stock:get&brand=SP|CPC` answers the stock new Sellora keeps in `sellora.erp_stock` (refreshed by the hourly copy) in
+the page's `stock/{brand}` shape: `{ ok, brand, m: { sku: fulfillable }, in: { sku: [working, shipped, receiving] } | null, n,
+at, copiedAt }`; nothing stored yet → `{ ok: true, none: true }`. Read only, no Amazon call. No Apps Script twin, so no
+parity. On the new backend the page reads every `stock/{brand}` through it (`core/stock-doc.js` `stockSnap`), and the
+Forecast's / Inventory Guard's "Refresh stock now" reads it again instead of pulling Amazon's report and writing the shared
+copy (which the Replenish app reads). Code: `stock.ts`; tests: `test/vishesh-stock-daypart.test.ts`.

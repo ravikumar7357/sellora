@@ -193,6 +193,17 @@ async function dpLoad_() {
   DPX.hourly = {};
   DPX.sched = {};
   try {
+    if (dpFromSellora()) {
+      // New Sellora's backend (16 Dec 2026): the uploads and schedules are kept in new Sellora's Supabase (daypart:get).
+      const r = await baCallNet({ route: 'daypart:get' });
+      ['SP', 'CPC'].forEach(b => {
+        const h = r.hourly && r.hourly[b], s = r.sched && r.sched[b];
+        if (h && Array.isArray(h.rows)) DPX.hourly[b] = Object.assign({}, h, { key: b, brand: b });
+        if (s) DPX.sched[b] = Object.assign({}, s, { key: b, brand: b });
+      });
+      DPX.where = 'be';
+      DPX.err = '';
+    } else {
     const [h, s] = await Promise.all([getDocs(collection(db, 'adsHourly')), getDocs(collection(db, 'adsDaypart'))]);
     const by = {};
     h.docs.forEach(d => { const v = d.data() || {}; (by[v.brand] = by[v.brand] || []).push(v); });
@@ -206,6 +217,7 @@ async function dpLoad_() {
     s.docs.forEach(d => { const v = d.data() || {}; if (v.brand) DPX.sched[v.brand] = Object.assign({ key: v.brand }, v); });
     DPX.where = 'fs';
     DPX.err = '';
+    }
   } catch (e) {
     DPX.err = String((e && (e.code || e.message)) || e);
     try {
@@ -235,6 +247,7 @@ async function dpSaveHourly(brand, rows, meta) {
   const clean = JSON.parse(JSON.stringify(rows));
   const rec = { key: brand, brand, uploadedAt: at, of, trail, meta: meta || {}, rows: clean };
   if (DPX.demo) { /* demo data (ads/daypart-demo.js): this page's memory only, never stored */ }
+  else if (DPX.where === 'be') await dpPost('daypart:hourly', { brand, rec: Object.assign({}, rec, { key: undefined }) });
   else if (DPX.where === 'fs') {
     for (let i = 0; i < of; i++) {
       await setDoc(doc(db, 'adsHourly', `${brand}_${i}`), Object.assign({ brand, n: i, of, uploadedAt: at, rows: clean.slice(i * DP.CHUNK, (i + 1) * DP.CHUNK) },
@@ -253,10 +266,29 @@ async function dpSaveSched(brand, patch, act, extra) {
   next.trail = (cur.trail || []).concat(ppchEvent(act, extra)).slice(-60);
   const clean = JSON.parse(JSON.stringify(next));
   if (DPX.demo) { /* demo data: this page's memory only, never stored */ }
+  else if (DPX.where === 'be') { const c = Object.assign({}, clean); delete c.key; await dpPost('daypart:sched', { brand, rec: c }); }
   else if (DPX.where === 'fs') { const c = Object.assign({}, clean); delete c.key; await setDoc(doc(db, 'adsDaypart', brand), c); }
   else if (DPX.where === 'local') await dpIdb('sched', 'put', clean);
   DPX.sched[brand] = next;
   return next;
+}
+// NEW SELLORA'S OWN STORE (16 Dec 2026): on new Sellora's backend the uploads and schedules are saved and read there
+// (backend/src/modules/ads/daypart.ts, sellora.cache_doc) — never in the shared data store. Amazon is not called.
+const dpFromSellora = () => typeof onNewBackend === 'function' && onNewBackend('daypart:get');
+async function dpPost(route, body) {
+  await baApiWait();   // the backend's address may still be on its way after sign-in (brand-analytics.js)
+  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'its address could not be read'));
+  let idToken = '';
+  try { if (auth.currentUser) idToken = await auth.currentUser.getIdToken(); } catch (e) { /* the backend says so */ }
+  const u = new URL(API.url);
+  u.searchParams.set('route', route);
+  const res = await fetch(u.toString(), { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(Object.assign({ key: API.writeKey || API.key, idToken }, body)), redirect: 'follow' });
+  const text = await res.text();
+  let r;
+  try { r = JSON.parse(text); } catch (e) { throw new Error('The backend did not answer with data: ' + text.slice(0, 120)); }
+  if (!r || !r.ok) throw new Error((r && r.error) || 'Not saved.');
+  return r;
 }
 // Where the uploads and schedules are kept, for the data line ('' when shared).
 function dpWhereNote() {

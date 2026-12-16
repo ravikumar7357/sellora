@@ -215,7 +215,8 @@ test('age:poll DONE: at most 3,000 rows (total counts them all); no catalog, or 
 
 test('parity, batch 4: both inventory routes have 2 examples (one per brand); the report id is ignored on age:create; poll ids from PARITY_*', async () => {
   const { EXAMPLES, BATCHES, PAID, fillExample, runnable } = await import('../../tools/parity.ts');
-  const { routes } = await import('../src/modules/inventory/index.ts');
+  const { routes: all } = await import('../src/modules/inventory/index.ts');
+  const routes = all.filter(r => !r.replaces.startsWith('NEW'));   // new-only (stock:get, 16 Dec): no Apps Script answer to compare
   for (const r of routes) assert.equal(EXAMPLES[r.key]?.length, 2, r.key);
   assert.deepEqual([...BATCHES['batch-4']!].sort(), routes.map(r => r.key).sort());
   for (const r of routes) {

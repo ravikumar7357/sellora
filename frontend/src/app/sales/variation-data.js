@@ -57,7 +57,7 @@ async function vinsCatRead(b) {
 async function vinsStockRead(b) {
   try {
     if (typeof getDoc !== 'function' || typeof db === 'undefined') return { m: null, at: '', err: 'no database on this page' };
-    const snap = await getDoc(doc(db, 'stock', b));
+    const snap = await stockSnap(b);
     if (!snap.exists()) return { m: null, at: '', err: 'none saved yet' };
     const d = snap.data() || {};
     return { m: d.m || {}, at: vinsAtIso(d.at), err: '' };

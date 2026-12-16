@@ -174,7 +174,8 @@ console.log('== number formats ==');
 console.log('== no new calls ==');
 {
   // lmNet (listing-match.js, 23 Nov): its reads of the listing cache go straight to the backend — each is a backend call, as baCall was
-  const calls = s => (s.match(/\b(baCall|lmNet|imPost|fetch|getDoc|getDocs|setDoc|lsGet|lsSave)\(/g) || []).length;
+  // stockSnap (core/stock-doc.js, 16 Dec 2026) is the stock read: the shared copy, or new Sellora's own through the backend
+  const calls = s => (s.match(/\b(baCall|lmNet|imPost|fetch|getDoc|getDocs|setDoc|lsGet|lsSave|stockSnap)\(/g) || []).length;
   // listing-ai.js (the ✨ AI file) is set aside: its calls run only on a click, or once per page load for the status — its own test
   // (listing-ai-test.js) proves no call on page open; its only new database calls are the house style approvals (lsGet / lsSave, Listing Rules' store)
   // fix-status.js (the Fix status bell, 24 Nov 2026) is set aside too: it never calls Amazon or the backend, and its database calls are

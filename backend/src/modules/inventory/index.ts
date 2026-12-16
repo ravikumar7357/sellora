@@ -6,6 +6,7 @@
  * Code.gs: `if (p.age === 'create') { setBrand_(p.brand); return json_(ageCreate_()); }` and the same for 'poll' (p.id). */
 import type { RouteContext, RouteHandler } from '../../core/router/registry.ts';
 import { ageCreate_, agePoll_, inventoryDeps, setBrand_, type InventoryDeps } from './age.ts';
+import { stockGet } from './stock.ts';
 
 const route = (key: string, replaces: string, run: (d: InventoryDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'inventory', replaces,
@@ -15,6 +16,9 @@ const route = (key: string, replaces: string, run: (d: InventoryDeps, ctx: Route
 export const routes: RouteHandler[] = [
   route('age:create', 'ageCreate_ (InventoryAge.gs)', (d, c) => ageCreate_(d, setBrand_(c.query.brand))),
   route('age:poll', 'agePoll_ (InventoryAge.gs)', (d, c) => agePoll_(d, setBrand_(c.query.brand), c.query.id)),
+  /* 16 Dec 2026, a NEW route (no Apps Script one): new Sellora's own stored stock for the Forecast and Inventory Guard, read
+   * only (stock.ts). Asked as ?route=stock:get&brand=SP. */
+  { key: 'stock:get', module: 'inventory', replaces: 'NEW — no Apps Script function', handle: ctx => stockGet(ctx.services.erpStock, ctx.query.brand) },
 ];
 
 export const MODULE = { name: 'inventory', owner: 'Vishesh', routes };
