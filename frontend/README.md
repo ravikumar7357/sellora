@@ -40,13 +40,26 @@ the copy as the base, only when it is in step (used once, on 16 Dec 2026, right 
 
 | Screen | Files | Tests |
 |---|---|---|
-| Sales → 1 · Overview → **Variation Insights** (16 Dec 2026). Reads only, saves nothing: the backend's caches, the catalogue, the stock record and Sales Dashboard's own figures; the only POST is the ✨ Ask AI click (`ai:variation_insight`) | `src/app/sales/variation-calc.js` (the maths, no page), `variation-data.js` (the reads), `variation-insights.js` (the screen); `#paneVins` in `index.html`; the `VARIATION INSIGHTS` block in `styles.css` (before the page kit's block) | `tests/sellora-variation-insights-test.js` (the maths), `tests/sellora-variation-chrome-test.js` (real clicks) |
+| Sales → 1 · Overview → **Variation Insights** (16 Dec 2026). Reads only, saves nothing: the backend's caches, the catalogue, the stock record and Sales Dashboard's own figures; the only POST is the ✨ Ask AI click (`ai:variation_insight`) | `src/app/sales/variation-calc.js` (the maths, no page), `variation-data.js` (the reads), `variation-insights.js` (the screen), `variation-motion.js` (its motion); `#paneVins` in `index.html`; the `VARIATION INSIGHTS` block in `styles.css` (before the page kit's block), and Sales Dashboard's own `sdx` block, which it shares | `tests/sellora-variation-insights-test.js` (the maths), `tests/sellora-variation-chrome-test.js` (real clicks), with its helper `tests/sellora-variation-harness.js` |
 
 `sellora-variation-chrome-test.js` opens the page as the build makes it (the PPC layout on, as people see it) minus the
 backend switch, in **headless Chrome** (or Edge), with a stand-in backend and an in-memory Firebase: nothing real is
 reached (it stops if the switch is still in the page). Without Chrome it says SKIP; in CI (`CI` set) a missing Chrome fails it.
 `CHROME` (or `CHROME_BIN`) names a browser that is not in the usual place; `VINS_SHOTS` names a folder for its
 screenshots (else a temp folder). Both are for test runs only, not droplet settings.
+
+**The look (Story view, 16 Dec 2026):** Variation Insights wears Sales Dashboard's own look: the `sdx` rules in
+`styles.css` are written `:is(#paneSales, #paneVins)` (same weight as `#paneSales`, so Sales Dashboard is unchanged), and
+`variation-motion.js` makes the same motion from `sales-charts.js`'s own helpers (`sdcLoadMotion`, `sdcWords`, …) without
+touching that file: title words rising, cards sliding in, the slow drift, the background lines and dots, smooth
+scrolling, plus numbers counting up and bars and the trend line drawing in. The motion libraries come from jsDelivr, as for
+Sales Dashboard; the Chrome test blocks every outside address, so it checks the path where they never load: nothing may
+stay hidden. One long page, every section open (What to do now → Overview → Colours → Sizes → Categories → Products →
+Stock → Period table → Data checks), a jump row at the top, long lists show 10 then "Show more". No "Data as of" strip:
+"Last refreshed HH:MM" beside Refresh; a source older than 24 h (stock 36 h) or not read puts an orange dot on Refresh and
+one short line under the bar; a click on either lists every source. `sales-charts-test.js` (a copied file) reads the
+widened rules as `#paneSales` (one small, marked change). `eslint.config.js` now really lints `tests/sellora-*.js` (the old
+`frontend/tests/**` ignored the whole folder, so the `!` exception did nothing).
 
 ## Same page as today (until our first page change)
 
