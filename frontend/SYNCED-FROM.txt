@@ -1,2 +1,2 @@
-Copied from ridhi-apps devA f95debc8 2026-12-09 Merge remote-tracking branch 'origin/dev' into devA
-commit f95debc8faf0d14a2fba3b32f98139b29eba4ef2
+Copied from ridhi-apps dev d7bcd89b 2026-12-16 Merge pull request #400 from ravikumar7357/back-right
+commit d7bcd89b35dde94c307df9a2d0904a1c972202ad

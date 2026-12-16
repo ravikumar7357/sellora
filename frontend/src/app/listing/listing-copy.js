@@ -675,7 +675,7 @@ function cpyKw(f, W, o) {
  *  "rectangular" on a Round row), its own shape's words the title does not say in (Round: circle circular; Rectangle: rectangular
  *  oblong — Square: "square" is in its title already), each once, within the byte limit (the last words go first). */
 const CPY_KW_SHAPE = { rectangle: ['rectangular', 'oblong'], round: ['circle', 'circular'], square: [], oval: [] };
-function cpyKwShape(kw, shape, title, max) {
+function cpyKwShape(kw, shape, title, max, o) {
   const keyOf = w => (typeof aiShapeKey === 'function' ? aiShapeKey(w) : '');
   const key = keyOf(shape);
   if (!key) return String(kw || '');
@@ -692,6 +692,8 @@ function cpyKwShape(kw, shape, title, max) {
   });
   // its own shape's words only while they fit (the person's own words are never cut here — Check rows says when they are too long)
   const add = [];
+  // (12 Dec 2026, 2nd) the model's own search terms (copied): its shape words become ours — none added where it names none
+  if (o && o.model && at < 0) return words.join(' ');
   (CPY_KW_SHAPE[key] || []).filter(w => !inTitle.has(w) && !seen.has(w)).forEach(w => { if (cpyBytes(words.concat(add, [w]).join(' ')) <= max) add.push(w); });
   words.splice(at < 0 ? words.length : Math.min(at, words.length), 0, ...add);
   return words.join(' ');
@@ -779,7 +781,8 @@ function cpyTitleRowLong(title, row, hl) {
   const t = cpyLine(title);
   let lim = {};
   try { lim = typeof ttLimits === 'function' ? ttLimits() || {} : {}; } catch (e) { lim = {}; }
-  const min = lim.min || 60, max = lim.max || 75;
+  // (12 Dec 2026, 2nd) never over 75: a title we grow ends at 74 or less (text-model.js TM_MAX)
+  const min = lim.min || 60, max = Math.min(lim.max || 75, typeof TM_MAX === 'number' ? TM_MAX : 74);
   if (!t || t.length >= min || !row) return t;
   const cl = typeof CL !== 'undefined' && CL ? CL : {}, wb = cl.wb || {};
   const f = cpyFacts({ pt: cl.pt, product: wb.product || (typeof cnProductOf === 'function' ? cnProductOf(cl.pt) : ''), colour: row.colour, size: row.size, material: wb.material || (cl.fields || {}).material || '',
@@ -817,8 +820,10 @@ function cpyCheck(field, value, ctx) {
     if (rep.length) add(`repeats title words: ${rep.join(', ')}`);
     cpyUntrue(t, f).forEach(add);
     // (3 Dec 2026, 2nd) ONE generic keyword phrase: no separators or bullets, no colour, size, seats, brand or gift line
-    if (/[|•·]/.test(t)) add('one phrase — no "|" separators');
-    if (/\d/.test(t)) add('names a size or a number');
+    // (12 Dec 2026) …unless the model every child copies writes them so (its own Item Highlights: separators, a size) — text-model.js
+    const hf = typeof tmHlFmt === 'function' ? tmHlFmt() : null;
+    if (/[|•·]/.test(t) && !(hf && hf.sep)) add('one phrase — no "|" separators');
+    if (/\d/.test(t) && !(hf && hf.num)) add('names a size or a number');
     if (/\bseats?\b|\bseater|\bpeople\b/i.test(t)) add('names the seating');
     if (/\bgifts?\b/i.test(t)) add('a gift line — keep it generic');
     cpyVocHits(t, ctx.voc).filter(h => h.sev === 'err').forEach(h => add(`another product type's word: "${h.said}" (${h.shape ? 'a shape word' : h.of + "'s"})`));
@@ -1439,7 +1444,7 @@ function cpyRefHtml(fm) {
 /** "Format: 5 bullets · "Heading: paragraph" · about 220 characters each · description 2 paragraphs · title Brand · Product · Colour …" */
 function cpyFmtLineHtml(fm) {
   if (!fm) return '';
-  const w = fm.write || {}, parts = [`${fm.count} bullet${fm.count === 1 ? '' : 's'}${fm.linen ? ' (a table linen: always 7)' : ''}`];
+  const w = fm.write || {}, parts = [`${fm.count} bullet${fm.count === 1 ? '' : 's'}${fm.count === CPY_DEF_N ? ' (always 5)' : ''}`];
   const h = (fm.heads || []).find(Boolean);
   if (h) parts.push(/:$/.test(h) ? '"Heading: paragraph"' : /\s[-–—]$/.test(h) ? '"HEADING - …"' : `"${h.replace(/^\s*[\p{L}\p{N}&' ]+/u, 'Heading')} …"`);
   if (w.bmax) parts.push(`about ${Math.round(((w.bmin || w.bmax) + w.bmax) / 2)} characters each`);
@@ -1546,7 +1551,8 @@ function cpyTitleShapeProblems(title, size, o) {
  *   The reference: the listing cache → its SKU → a live read (?lfix=get, read-only) when the backend answers. CL.ref.
  * ============================================================================================ */
 const CPY_LINEN_RE = /TABLECLOTH|TABLE_?RUNNER|NAPKIN|PLACE_?MAT|TABLE_COVER/;
-const CPY_LINEN_N = 7, CPY_DEF_N = 5;
+// (13 Dec 2026) EXACTLY 5 BULLETS for every category, table linens too (they were 7)
+const CPY_LINEN_N = 5, CPY_DEF_N = 5;
 const cpyIsLinen = pt => CPY_LINEN_RE.test(String(pt || '').toUpperCase());
 // (5 Dec 2026) a bundle of two products ("Tree Skirt & … Tissue Box Cover"): never teaches a type its words, headings or format
 const cpyBundle = m => /\b(?:bundle|combo)\b/i.test(String((m && m.t) || ''));
@@ -1742,6 +1748,8 @@ async function cpyRefUse(input) {
   }
   hit = cpyRefChild(hit);
   Object.assign(R, { asin: hit.asin || (hit.m && String(hit.m.asin || '').toUpperCase()) || '', sku: hit.sku, acct: hit.acct, via: hit.via || '', m: cpyRefTake(hit.m || {}), live: false, err: '' });
+  // (12 Dec 2026) a model that breaks our rules: its family's sibling that follows them all, said which (text-model.js tmRefPick)
+  if (typeof tmRefPick === 'function') { try { tmRefPick(R, hit); } catch (e) { /* the listing given */ } }
   R.what = (typeof cnProductOf === 'function' ? cnProductOf(R.m.pt) : R.m.pt).toLowerCase();
   if (!R.m.bl.length) R.err = `${R.asin || R.sku} has no bullet points in our listing cache — pick a listing with its text.`;
   R.busy = false;
@@ -1781,23 +1789,23 @@ function cpyFmtFor(o) {
   const sizeHeads = l => { const x = sizeHeads0(l); return typeof pmHead === 'function' && Array.isArray(x) ? x.map(h => (h ? pmHead(h, typeof pmNow === 'function' ? pmNow() : null) : h)) : x; };
   if (ref) {
     own = src.heads.filter(Boolean).length;
-    if (!own) { noHeads = true; count = linen ? CPY_LINEN_N : Math.min(cap, src.count); }
+    if (!own) { noHeads = true; count = Math.min(cap, CPY_DEF_N); }
     else {
       // (5 Dec 2026) every heading filled: a reference bullet whose heading cannot be read gets ours in the same style — and why it was not read
       const gap = cpyRefGaps(src.heads, f, (ref.m && ref.m.bl) || []);
-      heads = sizeHeads(linen ? cpyHsFull(gap.heads, f, CPY_LINEN_N) : gap.heads.slice(0, cap));
+      heads = sizeHeads(cpyHsFull(gap.heads, f, Math.min(cap, CPY_DEF_N)));
       fitLog = gap.log;
     }
   } else if (from === 'saved' || from === 'learned') {
     own = hs.heads.length;
     // a table linen: 7 always; any other type: the count our listings use (the saved style: its own count)
-    const n = linen ? Math.min(CPY_LINEN_N, cap) : Math.min(cap, from === 'saved' ? hs.heads.length : Math.max(hs.heads.length, (agg && agg.count) || 0));
+    const n = Math.min(cap, CPY_DEF_N);
     heads = cpyHsFull(hs.heads, f, n);
     // (5 Dec 2026) a heading naming a feature this product does not have (or a set heading for one item): the next one that fits
     learnedHeads = heads.slice();
     const fit = cpyHeadsFit(heads, f, L);
     heads = sizeHeads(fit.heads); fitLog = fit.log;
-  } else if (!linen && agg && agg.noHeads && agg.count) { from = 'learned'; noHeads = true; count = Math.min(cap, agg.count); }
+  } else if (!linen && agg && agg.noHeads && agg.count) { from = 'learned'; noHeads = true; count = Math.min(cap, CPY_DEF_N); }
   else if (!linen) heads = cpyFmtDefault(f, Math.min(cap, CPY_DEF_N));
   count = heads ? heads.length : count || Math.min(cap, linen ? CPY_LINEN_N : CPY_DEF_N);
   // the shape of the text: the reference's; else (not a table linen — those stay as they were) what our listings of the type do
@@ -2394,6 +2402,8 @@ function cpyClick(el) {
   }
   // (4 Dec 2026, format) the Reference ASIN
   if (act === 'refuse') return cpyRefUse(CPY_HS.refIn != null ? CPY_HS.refIn : ((CL.ref && CL.ref.input) || '')).then(R => { CL.msg = R && !R.err && R.m ? `Format from ${R.asin || R.sku} (our ${R.what}) — Prepare the text again to use it.` : CL.msg; if (typeof clDraftSoon === 'function') clDraftSoon(); if (typeof clDraw === 'function') clDraw(); return R; });
+  // (13 Dec 2026) "Use RTC148-6090 as the model?" (text-model.js): that sibling becomes the Reference ASIN
+  if (act === 'refpick') { CPY_HS.refIn = el.dataset.cpyV || ''; return cpyClick({ dataset: { cpy: 'refuse' } }); }
   if (act === 'refclear') { CL.ref = null; CPY_HS.refIn = null; cpyHsChanged(false); CL.msg = 'Reference ASIN cleared — the format is our listings\' again. Prepare the text again to use it.'; if (typeof clDraftSoon === 'function') clDraftSoon(); if (typeof clDraw === 'function') clDraw(); return true; }
   return null;
 }

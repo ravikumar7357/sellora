@@ -172,8 +172,10 @@ if (require.main === module) (async () => {
     ok('round sizes in SKUs, our style: 60 Round → CPC305-4R · 90 → 6R · 110 → 8R · 132 → 12R · 72 → 72 · 120 → 120 (never 120120)',
       rs('60 Round') === 'CPC305-4R' && rs('90 Inch Round') === 'CPC305-6R' && rs('110 Round') === 'CPC305-8R' && rs('132" Round') === 'CPC305-12R' && rs('72 Round') === 'CPC305-72' && rs('120 Round') === 'CPC305-120',
       ['60 Round', '90 Inch Round', '110 Round', '132" Round', '72 Round', '120 Round'].map(rs).join());
-    ok('…"120x120 Round" and {SIZE}: one code too (CPC305-120, CPC-4R-IND); a diameter not listed: its number (70 Round → 70); rectangles unchanged',
-      rs('120x120 Round') === 'CPC305-120' && C.ffSku('{PREFIX}-{SIZE}-{COLOR_CODE}', { prefix: 'CPC', size: '60 Round', colour: 'Indigo' }) === 'CPC-4R-IND' && rs('70 Round') === 'CPC305-70' && rs('120x80') === 'CPC305-12080' && rs('54x54') === 'CPC305-5454' && rs('10.5 oz') === 'CPC305-105');
+    ok('…"120x120 Round" and {SIZE}: one code too (CPC305-120, CPC4R-IND, no "-" after the prefix); a diameter not listed: its number (70 Round → 70); rectangles unchanged',
+      rs('120x120 Round') === 'CPC305-120' && C.ffSku('{PREFIX}-{SIZE}-{COLOR_CODE}', { prefix: 'CPC', size: '60 Round', colour: 'Indigo' }) === 'CPC4R-IND' && rs('70 Round') === 'CPC305-70' && rs('120x80') === 'CPC305-12080' && rs('54x54') === 'CPC305-5454' && rs('10.5 oz') === 'CPC305-105');
+    // (14 Dec 2026) the box shows only while round sizes ARE written in its codes: here the team's answer for round sizes (sku-size.js)
+    C.skzPick('round', { t: 'T' }, '90 Round'); C.getFF().memo.k = '';
     ok('…the "Round sizes" box in the SKUs step, our codes as its placeholder', /data-ff-in="round" value="" placeholder="60=4R, 90=6R, 110=8R, 132=12R, 72=72, 120=120"/.test(C.ffHtml()));
     C.ffInput({ dataset: { ffIn: 'round' }, value: '60=4R, 70=5R, 120=10R', type: 'text' }); C.ffMakeSkus();     // Make SKUs for me again
     ok('…edited ("70=5R, 120=10R"): 70 Round → CPC305-5R, 120 Round → CPC305-10R; the rows follow', rs('70 Round') === 'CPC305-5R' && rs('120 Round') === 'CPC305-10R' && (C.getFF().memo.k = '', C.ffRows().find(r => r.size === '70 Round').sku.endsWith('-5R')), rs('70 Round'));
@@ -216,18 +218,22 @@ if (require.main === module) (async () => {
     const msgs = col => chk.errs.filter(e => e.col === col);
     ok('errors: Color Map required (every child), Product ID (no UPC, not exempt); Country of Origin filled by our default (India)', msgs('color_map').length === 120 && msgs('country_of_origin').length === 0 && msgs('external_product_id').length === 120 && /Required: Color Map/.test(msgs('color_map')[0].msg), JSON.stringify(chk.errs.slice(0, 3)));
     ok('…the parent is not asked for a colour, UPC or price', !chk.errs.some(e => e.key === 'parent'), JSON.stringify(chk.errs.filter(e => e.key === 'parent').slice(0, 3)));
-    ok('…download blocked: the button disabled, ffDownload refuses with the count', /data-ff="dl"[^>]*disabled/.test(C.ffHtml()) && (await C.ffDownload('xlsx')) === null && /errors? to fix first/.test(C.getFF().msg));
+    // (14 Dec 2026) the download is never blocked: "Download anyway — N errors", both buttons work, the file is made
+    const hDl = C.ffHtml(), nDl = chk.errs.length;
+    ok('…download NOT blocked: "Download anyway — N errors" on the button, .txt too, the file made with "N errors still in it"', new RegExp(`data-ff="dl"[^>]*>Download anyway — ${nDl} errors</button>`).test(hDl) && !/data-ff="dl"[^>]*disabled/.test(hDl) && !/data-ff="dltxt"[^>]*disabled/.test(hDl)
+      && !!((await C.ffDownload('xlsx')) || {}).name && new RegExp(`${nDl} errors still in it \\(downloaded anyway\\)`).test(C.getFF().msg) && !!((await C.ffDownload('txt')) || {}).name, C.getFF().msg);
     require('fs').writeFileSync(require('path').join(require('os').tmpdir(), 'ff-errors.html'), C.ffHtml());
     ok('…Quantity required too (every child, the box is empty)', msgs('quantity').length === 120);
     s.fills.color_map = 'blue'; s.fills.country_of_origin = 'India'; s.exempt = true; s.qty = '10';
     C.getFF().memo.k = '';
     chk = C.ffCheck();
-    ok('a value not exactly in the template\'s list: "blue" → error "… the closest allowed value is "Blue"" with a one-click fix (never changed by itself)', chk.errs.length === 120 && /"blue" is not one of the template's values for Color Map — the closest allowed value is "Blue"/.test(chk.errs[0].msg) && chk.errs[0].fix && chk.errs[0].fix.v === 'Blue', JSON.stringify(chk.errs.slice(0, 2)));
+    // (14 Dec 2026) MY HAND EDITS ALWAYS WIN: a typed value not exactly in the list is written as typed — a warning, never an error
+    ok('a value typed not exactly in the template\'s list: "blue" → kept as typed, a WARNING on every child (never an error, never changed by itself)', chk.errs.length === 0 && chk.warns.filter(w => w.col === 'color_map' && /^"blue" is not in Amazon's list for Color Map — kept as you typed$/.test(w.msg)).length === 120 && C.ffMatrix(tpl)[1][ATTRS.indexOf('color_map')] === 'blue', JSON.stringify(chk.errs.slice(0, 2)));
     s.fills.color_map = 'Blue';
     s.over[C.ffRows()[5].key] = { cells: { item_shape: 'Rectangular' } };
     C.getFF().memo.k = '';
     chk = C.ffCheck();
-    ok('…a row\'s own cell outside the list (Rectangular): one error on that row, the list named', chk.errs.length === 1 && /"Rectangular" is not one of the template's values for Shape \(Oval, Rectangle, Round, Square\)/.test(chk.errs[0].msg), JSON.stringify(chk.errs));
+    ok('…a row\'s own cell outside the list (Rectangular): kept as typed — one warning on that row, no error', chk.errs.length === 0 && chk.warns.filter(w => /^"Rectangular" is not in Amazon's list for Shape — kept as you typed$/.test(w.msg)).length === 1, JSON.stringify(chk.errs));
     delete s.over[C.ffRows()[5].key]; C.getFF().memo.k = '';
     chk = C.ffCheck();
     ok('fixed: no errors (warnings allowed) → Download enabled', chk.errs.length === 0 && !/data-ff="dl"[^>]*disabled/.test(C.ffHtml()), JSON.stringify(chk.errs.slice(0, 3)));

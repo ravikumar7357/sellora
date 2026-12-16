@@ -189,6 +189,30 @@ How to run them:
   own budget).
 - By hand, a POST is never sent.
 
+## NEW: `POST ai:variation_insight` (16 Dec 2026, Vansh), no Apps Script original
+
+The "✨ Ask AI" button of Sales → Variation Insights (`frontend/src/app/sales/variation-insights.js`). The page works out
+its own findings (restock, ad money wasted, growing, shrinking, a missing size, dead stock, the colour / size / category
+mix), writes each as one plain sentence with its numbers, and sends only those. Claude writes 3–6 short points.
+
+| Route | Code | What it does | Status |
+|---|---|---|---|
+| `POST ?route=ai:variation_insight` | `variation-ai.ts` (vaiInsight_) | `{ ai, brand: SP \| CPC \| ALL, facts: { brand, period, window, compare, totals, findings } }` → `{ ok, points, model, cached, costUsd, monthUsd, limitUsd }` or `{ ok: false, error }` | NEW |
+
+- **Sent with `?route=` in the address.** Code.gs has no such POST, so the POST list in `core/router/route-key.ts` (and the
+  page's switch) stays exactly as Code.gs's: a plain POST `{ ai: 'variation_insight' }` answers "Unknown POST action.",
+  as Apps Script would.
+- **The same Claude rules as `ai:sales_insight`:** signed-in people only (index.ts); no `CLAUDE_API_KEY` → "AI not set up
+  yet", no call; the monthly limit (`AI_MONTH_LIMIT_USD`, default 50) is checked before any call; one `ai_calls` row per
+  call; AI_MODEL_FAST (default `claude-haiku-5-5`).
+- **The number check:** an answer that names a number not in the facts is refused ("…Sellora's own points are shown")
+  and logged as its own $0 row. The page checks the same again and always shows its own points.
+- **Kept 6 hours only** (the shared cache, as `ai:ask`): the same facts again → the same points, free, even at the limit.
+  Nothing goes into `ai_saved`: the page asks only when someone clicks, after seeing the price.
+- **No parity** (nothing to compare with), no migration, no new setting.
+- Tests: `backend/test/sales-variation-ai.test.ts` (stand-in Claude; both brands and both together; every error before
+  Claude; AI off; the limit; the number check; every Claude failure; points cut to 6).
+
 ## Still to port (other batches)
 
 No routes: every route of this module is ported (batches 5 and 9). What is left is the timers below (batch 11).

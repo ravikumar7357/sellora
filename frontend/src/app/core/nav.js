@@ -13,7 +13,7 @@
 // 'reimb' (24 Nov 2026): Reimbursement › Overview (reimb/reimb-overview.js), its own menu group and its own right;
 // 'rbclaim': Reimbursement › To Claim (reimb/reimb-claim.js), with the same right (TAB_INHERIT).
 // 'reimbShip' (1 Dec 2026): Reimbursement › Shipments (reimb/reimb-ship.js), with the same right (TAB_INHERIT).
-const TABS = ['dash', 'link', 'new', 'pr', 'sales', 'yoy', 'profit', 'sa', 'plaudit', 'ncheck', 'salert', 'fcast', 'atrack', 'shop', 'adj', 'kw', 'ba', 'age', 'reimb', 'rbclaim', 'reimbShip', 'health',
+const TABS = ['dash', 'link', 'new', 'pr', 'sales', 'vins', 'yoy', 'profit', 'sa', 'plaudit', 'ncheck', 'salert', 'fcast', 'atrack', 'shop', 'adj', 'kw', 'ba', 'age', 'reimb', 'rbclaim', 'reimbShip', 'health',
   'lrules', 'audit', 'bsr', 'weekly', 'ppcn', 'trends', 'st', 'ngram', 'plc', 'daypart', 'ppch', 'deals', 'invguard', 'tiktok', 'carousel', 'opt', 'img',
   'lerr', 'basket', 'lhist', 'fam', 'aplus', 'ipg', 'create'];
 // 'health' → 'Health': a tab key as it appears inside element ids.
@@ -22,7 +22,7 @@ const capId = t => t[0].toUpperCase() + t.slice(1);
 const TAB_TITLE = { dash: 'Dashboard', link: 'By Amazon Link', new: 'New Product', pr: 'Product Research', kw: 'Keywords', ba: 'Analytics',
   age: 'Inventory Age', reimb: 'Reimbursement · Overview', rbclaim: 'Reimbursement · To Claim', reimbShip: 'Reimbursement · Shipments', health: 'Listing Health', lrules: 'Listing Rules', audit: 'Listing Audit', bsr: 'BSR Audit',
   weekly: 'PPC & Organic (old view)', ppcn: 'Product Performance',
-  trends: 'Overview', st: 'Search Term Analysis', ngram: 'N-Gram Analysis', plc: 'Placement', daypart: 'Advertising · Dayparting', invguard: 'Advertising · Inventory Guard', ppch: 'PPC History', deals: 'Deal Calendar', sales: 'Sales Dashboard', yoy: 'Live vs Last Year',
+  trends: 'Overview', st: 'Search Term Analysis', ngram: 'N-Gram Analysis', plc: 'Placement', daypart: 'Advertising · Dayparting', invguard: 'Advertising · Inventory Guard', ppch: 'PPC History', deals: 'Deal Calendar', sales: 'Sales Dashboard', vins: 'Variation Insights', yoy: 'Live vs Last Year',
   profit: 'Profit & Margin', sa: 'Sales Analysis', plaudit: 'Parent Listing Review', ncheck: 'Numbers Check', salert: 'Sales Alerts', fcast: 'Forecast', atrack: 'Action Tracker', shop: 'Shopify Orders',
   adj: 'Adjustments', tiktok: 'TikTok Toolkit', carousel: 'Carousel Builder', opt: 'Listing Optimiser',
   img: 'Image Manager', lerr: 'Listing Errors', basket: 'Bought Together', lhist: 'Listing History',
@@ -40,7 +40,7 @@ HIDDEN_TABS.forEach(t => $('tab' + capId(t)).classList.add('hide'));
 // Tabs nobody is granted on their own: they come with another tab. Product Performance reads exactly
 // the documents PPC & Organic reads, and the Firestore rules gate those on `weekly` — so granting the
 // new tab by itself would only ever open an empty screen. Kept out of the Access form for that reason.
-const TAB_INHERIT = { ppcn: 'weekly', yoy: ['weekly', 'sales'], lhist: 'health', fam: 'health', aplus: 'health', ipg: 'health', create: 'health', ppch: 'st', ngram: 'st', daypart: 'st', invguard: 'st', ncheck: 'sales', salert: 'sales', fcast: 'sales', atrack: 'sales', rbclaim: 'reimb', reimbShip: 'reimb' };   // Listing History: with Listing Health (Image Manager, Listing Errors, Listing Rules: listing/listing-history.js); Family & Category Check: with Listing Health (listing/family-check.js); A+ Content: with Listing Health (listing/aplus-audit.js); PPC History and N-Gram Analysis: with Search Term Analysis (ads/ppc-history.js, ads/ngram.js); Numbers Check, Sales Alerts, Forecast and Action Tracker: with the Sales Dashboard (sales/sales-check.js, sales/sales-alerts.js, sales/forecast.js, sales/tasks.js); Reimbursement › To Claim and Shipments: with Reimbursement › Overview (reimb/reimb-claim.js, reimb/reimb-ship.js)
+const TAB_INHERIT = { ppcn: 'weekly', yoy: ['weekly', 'sales'], lhist: 'health', fam: 'health', aplus: 'health', ipg: 'health', create: 'health', ppch: 'st', ngram: 'st', daypart: 'st', invguard: 'st', vins: 'sales', ncheck: 'sales', salert: 'sales', fcast: 'sales', atrack: 'sales', rbclaim: 'reimb', reimbShip: 'reimb' };   // Listing History: with Listing Health (Image Manager, Listing Errors, Listing Rules: listing/listing-history.js); Family & Category Check: with Listing Health (listing/family-check.js); A+ Content: with Listing Health (listing/aplus-audit.js); PPC History and N-Gram Analysis: with Search Term Analysis (ads/ppc-history.js, ads/ngram.js); Numbers Check, Sales Alerts, Forecast and Action Tracker: with the Sales Dashboard (sales/sales-check.js, sales/sales-alerts.js, sales/forecast.js, sales/tasks.js); Reimbursement › To Claim and Shipments: with Reimbursement › Overview (reimb/reimb-claim.js, reimb/reimb-ship.js)
 
 /* ---------- sidebar: collapsible groups + the 3-line menu button ---------- */
 // Read straight off the markup, so adding a group is an HTML edit and nothing here changes.
@@ -221,6 +221,7 @@ function showTab(which) {
   if (which === 'ppch') ensurePpch();
   if (which === 'deals') ensureDeals();
   if (which === 'sales') ensureSales();
+  if (which === 'vins') ensureVins();     // Variation Insights (sales/variation-insights.js): reads only, nothing saved
   if (which === 'yoy') ensureYoy();
   if (which === 'profit') ensureProfit();
   if (which === 'sa') ensureSa();

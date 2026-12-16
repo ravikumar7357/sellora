@@ -15,3 +15,6 @@ frontend/public/index.html
 
 # each person's editor settings
 .vscode/
+
+# Pricing-App's version of a file that clashes with ours (frontend/scripts/sync-from-pricing-app.js): merge by hand
+frontend/.sync-incoming/

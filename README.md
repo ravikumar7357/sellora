@@ -69,8 +69,13 @@ keeps serving old Sellora until the switch. A fix made later in ridhi-apps is co
 differ from Pricing-App:
 
 ```
-node frontend/scripts/sync-from-pricing-app.js --check   # only lists; never copies
+node frontend/scripts/sync-from-pricing-app.js --check   # only lists what Pricing-App changed since the last copy; never copies
 ```
+
+A plain run refuses. Only if Vansh and Vishesh agreed, `--copy` copies what ONLY Pricing-App changed: it never writes
+into ridhi-apps, never overwrites or deletes a file changed or made here, and stops on a file changed on both sides
+(`frontend/README.md`, "The sync and our page work"). The old `--overwrite-page` full copy, which wiped the page edits,
+is gone.
 
 ## Check it
 

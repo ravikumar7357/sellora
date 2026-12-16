@@ -144,6 +144,7 @@ Amazon call.
 | `POST listing:review` | listingReview_ (ListingOptimiser.gs:1289) | R | SP, SHEET (POST only because the text is long) | listing · **SHADOW** (7c) | 400 |
 | `POST ai:plan` | aiPlan_ (ListingAI.gs:1161) | SEND + W | CLAUDE, PROPS `AI_PLAN_DAY`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | ads · **SHADOW** (8) | 403 |
 | `POST ai:sales_insight` | saiInsight_ (SalesAI.gs:93) | SEND + W | CLAUDE, CACHE, PROPS `SAI_KEEP`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | sales · **SHADOW** (9) | 405 |
+| `POST ai:variation_insight` | **NEW** (16 Dec 2026, no Apps Script original): vaiInsight_ (`backend/src/modules/sales/variation-ai.ts`) | SEND + W | CLAUDE (AI_MODEL_FAST), CACHE (6 h), `ai_calls` | sales · **NEW**: not in Code.gs, so not in the counts above; never in parity | — |
 | `POST limg:upload` | limgUpload_ (ListingImages.gs:403) | SEND + W | DRIVE (a public file in the image folder), PROPS `LIMG_FOLDER_ID` | listing · **SHADOW** (10): Supabase Storage `STORAGE_BUCKET` (test: `listing-images-test`, migration 0007); HELD from parity | 406 |
 
 Routes nothing in the frontend calls (from ownership.md): `ping`, `cacheState`, `ba:check`, `agNow:ask`, `agNow:get`,
@@ -404,7 +405,7 @@ in docs/ownership.md, "Batch 10 — the go-live rule".
 
 **Other outward effects to keep off or redirected on local / test** (not Amazon, same idea): mails (`notify:approval`,
 `jobAlert_`, `fixStatusDaily`) → `MAIL_OUT`; Claude spend (`ai:ask`, `ai:plan`, `ai:sales_insight`,
-`aiLearnStyleTick`) → its own monthly limit per environment; public image uploads (`limg:upload`) → a test bucket
+`ai:variation_insight` (NEW), `aiLearnStyleTick`) → its own monthly limit per environment; public image uploads (`limg:upload`) → a test bucket
 (`STORAGE_BUCKET=listing-images-test` on the test server, migration 0007).
 ERP-only Amazon / Shopify writes (`mcf:create`, `shopify:fulfil`) are not ported.
 

@@ -533,6 +533,7 @@
   #tabBasket{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 1 1 0 10h-2M8 12h8'/%3E%3C/svg%3E")}
   #tabLhist{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E")}
   /* The Sales drop-down (21 Nov 2026) uses these same rules: Sales Dashboard · Profit & Margin · Sales Analysis · Parent Listing Review. */
+  #tabVins{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1.5'/%3E%3Ccircle cx='17.5' cy='17.5' r='3.5'/%3E%3C/svg%3E")}
   #tabSales{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18'/%3E%3Cpath d='m19 9-5 5-4-4-3 3'/%3E%3C/svg%3E")}
   #tabProfit{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 18V6'/%3E%3C/svg%3E")}
   #tabSa{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='13.5' cy='6.5' r='.5'/%3E%3Ccircle cx='17.5' cy='10.5' r='.5'/%3E%3Ccircle cx='8.5' cy='7.5' r='.5'/%3E%3Ccircle cx='6.5' cy='12.5' r='.5'/%3E%3Cpath d='M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1a1.6 1.6 0 0 1 1.6-1.7h2c3 0 5.6-2.5 5.6-5.6C22 6 17.5 2 12 2z'/%3E%3C/svg%3E")}
@@ -5600,6 +5601,16 @@
   .jf-feed{margin-top:8px;font-size:12.5px}
   .ff-fillall{position:sticky;top:0;z-index:6;margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.08);max-height:46vh;overflow:auto}
   .ff-fa-h{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:12.5px;margin-bottom:6px}
+  /* (14 Dec 2026) folded once it sticks: one line, Show only then; what is below is scrolled clear of it */
+  .ff-fa-pin,.ff-fa-gap{height:0}
+  .ff-fa-tog{display:none;width:auto;min-height:0;padding:1px 10px;font-size:11.5px;margin-left:auto}
+  .ff-fillall.is-stuck .ff-fa-tog{display:inline-block}
+  .ff-fillall.is-fold{max-height:42px;overflow:hidden}
+  .ff-fillall.is-fold .ff-fa-h{flex-wrap:nowrap;white-space:nowrap;align-items:center}
+  .ff-fillall.is-fold .ff-fa-h small{display:none}
+  .ff-fillall.is-fold>:not(.ff-fa-h){opacity:0;pointer-events:none}
+  .ff-fillall.is-open{box-shadow:0 10px 28px rgba(0,0,0,.18)}
+  #ffBox :is(button,input,select,textarea,summary,[tabindex]):not(#ffFillAll *){scroll-margin-top:96px}
   .ff-fa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 12px}
   .ff-fa-i{display:flex;flex-direction:column;gap:2px;font-size:12px;min-width:0}
   .ff-fa-i input,.ff-fa-i select{width:100%;min-height:0;padding:3px 6px;font-size:12px}
@@ -5614,6 +5625,10 @@
   .ff-fa-per{font-size:11.5px;color:var(--ink);word-break:break-word}.ff-fa-sub{font-size:11.5px;margin:8px 0 4px}
   /* (9 Dec 2026) Fill for all rows: a note UNDER its box (never in the label line, never over the box); the searchable dropdown */
   .ff-fa-note{display:block;font-size:11.5px;line-height:1.35;color:var(--bad-ink,var(--bad));margin-top:1px}
+  /* (14 Dec 2026) my hand edits always win: a typed value not in Amazon's list is kept (orange), Undo my edit; the download never blocked */
+  .ff-fa-note.ff-fa-kept{color:var(--warn-ink,var(--warn))}
+  .ff-undo{width:auto;min-height:0;padding:1px 8px;font-size:11px;margin-top:2px;align-self:flex-start}
+  button.ghost.ff-dl-any,button.ghost.ff-dl-any:hover{color:var(--warn-ink,var(--warn));box-shadow:inset 0 0 0 1px var(--warn)}
   .ff-fa-i.is-red .ff-combo input{border-color:var(--bad,#d33)}
   .ff-combo{position:relative;display:block;min-width:0}
   .ff-combo input{width:100%;min-height:0;padding:3px 22px 3px 6px;font-size:12px}
@@ -5634,6 +5649,55 @@
   .ff-sq-offer button{min-height:0}.ff-sq-offer small{flex-basis:100%}
   .ff-tr>span.ff-skuc{display:flex;align-items:center;gap:4px}
   .ff-skuc input{flex:1 1 0;width:0;min-width:0}
+  /* Create Listing — Colour + size blocks (colour-blocks.js, 11 Dec 2026) */
+  .bk-switch{margin:4px 0 8px}
+  .bk-block{border:1px solid var(--line);border-radius:10px;margin:0 0 8px;background:var(--soft)}
+  .bk-block.is-open{background:var(--card);padding:0 10px 8px}
+  .bk-bh{display:flex;align-items:center;gap:6px}
+  .bk-block.is-open .bk-bh{margin:0 -10px 4px;border-bottom:1px solid var(--line)}
+  .bk-open{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;width:auto;min-height:0;margin:0;padding:7px 10px;border:0;background:transparent;color:var(--ink);text-align:left;font-size:12.5px;cursor:pointer}
+  .bk-sum{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bk-tools{display:flex;gap:3px;padding-right:6px}.bk-tools button{min-height:0;padding:1px 8px}
+  .bk-sub{font-weight:600;font-size:12px;margin:8px 0 4px;display:flex;gap:8px;align-items:center}
+  .bk-sub .cw-link{margin:0}
+  .bk-chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .bk-chip{width:auto;min-height:0;margin:0;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12px;cursor:pointer}
+  .bk-chip.is-on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent-ink);font-weight:600}
+  .bk-new{display:inline-flex;gap:4px;align-items:center}.bk-new input{width:200px;min-height:0;margin:0;font-size:12px}.bk-new button{min-height:0}
+  .bk-pq{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px;font-size:12px}
+  .bk-pq input{width:80px;min-height:0;margin:0 0 0 4px}
+  .bk-note{font-size:11.5px;margin-top:6px}
+  .bk-rows{list-style:none;margin:8px 0 0;padding:6px 8px;border-radius:8px;background:var(--hover);font-size:12px;max-height:220px;overflow:auto}
+  .bk-rows li{padding:1px 0}.bk-rows li.is-bad{color:var(--bad-ink,var(--bad))}
+  .bk-rows li.is-fam,.bk-skipli{color:var(--faint);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--faint) 60%,transparent)}
+  .bk-skip{font-size:11.5px;color:var(--faint);margin-top:4px}
+  .bk-fam{font-size:12px;margin:0 0 8px;color:var(--faint)}
+  .bk-fam summary{cursor:pointer;color:var(--muted)}
+  .bk-fam ul{list-style:none;margin:4px 0 0;padding:6px 8px;border-radius:8px;background:var(--hover);max-height:160px;overflow:auto}
+  .bk-foot{align-items:center;margin-top:4px;font-size:12px}
+  .bk-col{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:var(--hover);font-size:12.5px;margin-right:4px}
+  .bk-colx{border:0;background:none;color:var(--faint);cursor:pointer;padding:0 2px;font-size:12px}.bk-colx:hover{color:var(--danger,#c33)}
+  .bk-share{font-size:12px;margin-left:6px}
+  .bk-sharel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px;font-size:12px}
+  .rx-tag{margin-left:6px;font-size:11px;white-space:nowrap}
+  .rx-fix{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 2px}
+  /* (11 Dec 2026, 3rd) the Parent SKU box, the family's measurements, "Use RTC148-6090?" (family-parent.js, flat-file.js) */
+  .fp-box{margin-top:8px;align-items:center;gap:6px 10px}.fp-box .fp-l{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}
+  .fp-box small{font-size:11px}
+  .fp-st{margin-top:4px;line-height:1.45}.fp-st .ok{color:var(--ok)}.fp-st .err{color:var(--bad-ink,var(--bad))}
+  .fp-prog{font-size:12px;margin:0 0 6px}
+  .ff-fa-sz label:has(.fp-src){width:180px}
+  .fp-src{display:block;font-size:10.5px;line-height:1.3;color:var(--muted);margin-top:1px}
+  .fp-src.fp-ask{color:var(--warn-ink,var(--warn))}
+  .ff-usesku{display:inline-flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-left:4px}
+  /* (12 Dec 2026) Create Listing — the model every child's text copies (text-model.js) */
+  .tm-why{font-size:12px;margin:4px 0;padding:4px 8px;border-radius:6px;background:var(--panel-2,rgba(0,0,0,.03))}
+  /* (13 Dec 2026) the SKU rule line and the model line: a full row above the SKU boxes (sku-pattern.js, text-model.js) */
+  .ff-sk-grid>.ff-skp,.ff-sk-grid>.tm-why{flex-basis:100%;font-size:12px}
+  .tm-why.ff-ok{color:var(--ok)}
+  .tm-why.ff-warn{color:var(--warn-ink,var(--warn))}
+  .ff-usesku button,[data-ff-paroffer]{min-height:0;padding:1px 8px;font-size:11.5px}
+  [data-ff-parnote]{display:block;font-size:11px;margin-top:2px}
   .ff-skuc .ff-auto{flex:none;font-size:10.5px;padding:0 5px;border-radius:8px;border:1px solid var(--line);line-height:16px}
   /* Create Listing — Follow the family (family-format.js, 2 Dec 2026): the skeleton, the models side by side, the row marks, Compare with siblings */
   .fy-card .fy-sum{font-size:12.5px;margin:4px 0 6px}
@@ -8016,6 +8080,167 @@
     .nc-kpi .val{font-size:20px}
   }
   @media (prefers-reduced-motion:reduce){ .nc-rules summary::before{transition:none} }
+  /* ============ VARIATION INSIGHTS (Sales → 1 · Overview; sales/variation-insights.js draws all of #vinsPane) ============
+   * Our own page work (16 Dec 2026), scoped to #paneVins, on the theme's tokens (light, dark and the system setting).
+   * Two chart colours, checked with the dataviz palette validator: sales = the brand blue, ad spend = orange
+   * (light on #fff: #2F6FED / #EA580C; dark on #121826: #6B9BF2 / #EC7A35). Bars are one hue; a swatch dot carries a colour. */
+  #paneVins{--vins-s:#2F6FED;--vins-a:#EA580C}
+  :root[data-theme="dark"] #paneVins{--vins-s:#6B9BF2;--vins-a:#EC7A35}
+  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) #paneVins{--vins-s:#6B9BF2;--vins-a:#EC7A35} }
+  #vinsPane.is-busy :is(.vins-kpis,.vins-cards,.vins-ins,.vins-view){opacity:.55;transition:opacity .2s}
+  #paneVins .vins-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+  #paneVins .vins-ctl select{width:auto;max-width:200px}
+  #paneVins .vins-sp{flex:1 1 0}
+  #paneVins .vins-note{font-size:12px;color:var(--faint)}
+  #paneVins .sd-toggle button:disabled{opacity:.42;cursor:not-allowed}
+  #paneVins .vins-prog{display:flex;flex-direction:column;gap:2px;margin:6px 0 10px;font-size:12.5px;color:var(--muted)}
+  #paneVins .vins-prog:empty{display:none}
+  #paneVins .vins-note-line{margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+  #paneVins .vins-small{margin:6px 0 0;font-size:12px}
+  #paneVins .vins-bad{color:var(--bad-ink)}
+  #paneVins .vins-link{background:none;border:0;padding:0;color:var(--brand-ink);font-size:12.5px;text-decoration:underline;cursor:pointer;width:auto;box-shadow:none}
+  /* the filters in force */
+  #paneVins .vins-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  #paneVins .vins-chip{width:auto;border:0;border-radius:var(--r-pill);padding:4px 10px;background:var(--brand-bg);color:var(--brand-ink);font-size:12.5px;font-weight:600;cursor:pointer;box-shadow:none}
+  #paneVins .vins-chip-all{background:transparent;color:var(--muted);text-decoration:underline}
+  /* the headline */
+  #paneVins .vins-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:0 0 14px}
+  #paneVins .vins-kpi{display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 16px;background:var(--card);border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--sh-1)}
+  #paneVins .vins-kpi-main{grid-column:span 2}
+  #paneVins .vins-kpi-l{font-size:12.5px;font-weight:600;color:var(--muted)}
+  #paneVins .vins-kpi-v{font-size:24px;font-weight:700;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  #paneVins .vins-kpi-c{font-size:12.5px;color:var(--muted)}
+  #paneVins .vins-kpi-s{font-size:12px;line-height:1.5;color:var(--muted)}
+  #paneVins .vins-kpi-s .ui-badge{margin-right:4px}
+  #paneVins .vins-ch{margin-left:6px;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+  #paneVins .vins-ch.up{color:var(--accent-ink)}
+  #paneVins .vins-ch.dn{color:var(--bad-ink)}
+  /* the action cards: a tone bar on the left, an icon and the label say what kind (never colour alone) */
+  #paneVins .vins-cards{display:grid;grid-template-columns:repeat(var(--vins-cn,4),minmax(0,1fr));gap:12px;margin:0 0 14px}
+  #paneVins .vins-card{--tone:var(--brand);display:flex;flex-direction:column;min-width:0;background:var(--card);border:1px solid var(--card-line);
+    border-left:3px solid var(--tone);border-radius:var(--r-card);box-shadow:var(--sh-1)}
+  #paneVins .vins-card.vins-bad{--tone:var(--bad)} #paneVins .vins-card.vins-act{--tone:var(--act)}
+  #paneVins .vins-card.vins-good{--tone:var(--accent)} #paneVins .vins-card.vins-info{--tone:var(--brand)}
+  #paneVins .vins-card.on{outline:2px solid var(--tone);outline-offset:-1px}
+  #paneVins .vins-card-main{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;padding:12px 14px 8px;margin:0;background:none;border:0;
+    color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:none;border-radius:var(--r-card)}
+  #paneVins .vins-card-main:hover{background:var(--hover)}
+  #paneVins .vins-card-l{font-size:12px;font-weight:700;color:var(--muted)}
+  #paneVins .vins-card-h{font-size:14px;line-height:1.35;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #paneVins .vins-card-n{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  #paneVins .vins-card-more{width:auto;align-self:flex-start;margin:0 0 10px 14px;padding:0;background:none;border:0;box-shadow:none;color:var(--brand-ink);font-size:12px;font-weight:600;cursor:pointer}
+  #paneVins .vins-cards-none{display:flex;flex-wrap:wrap;gap:6px}
+  #paneVins .vins-more-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+  #paneVins .vins-more-h b{flex:1 1 auto}
+  #paneVins .vins-more ol{margin:0;padding-left:22px;font-size:13px;line-height:1.55;max-height:320px;overflow:auto}
+  /* ✨ Insights */
+  #paneVins .vins-ins-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  #paneVins .vins-ins-h .ui-card-title{margin:0}
+  #paneVins .vins-ins-h small{font-weight:500;margin-left:6px}
+  #paneVins .vins-ai-btn{width:auto;padding:7px 14px;border:0;border-radius:var(--r-ctl);background:var(--brand);color:var(--on-brand);font-size:13px;font-weight:600;cursor:pointer}
+  #paneVins .vins-ai-btn:disabled{opacity:.6;cursor:progress}
+  #paneVins .vins-pts{margin:0;padding-left:20px;font-size:13.5px;line-height:1.55;color:var(--ink)}
+  #paneVins .vins-pts li{margin:3px 0}
+  #paneVins .vins-ins-f{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:8px;font-size:12px;color:var(--muted)}
+  /* the views */
+  #paneVins .vins-tabs{display:flex;gap:2px;margin:4px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
+  #paneVins .vins-tabs button{width:auto;flex:none;margin:0 0 -1px;padding:9px 14px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;box-shadow:none;
+    color:var(--muted);font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+  #paneVins .vins-tabs button:hover{color:var(--ink)}
+  #paneVins .vins-tabs button.on{color:var(--ink);border-bottom-color:var(--brand)}
+  #paneVins .vins-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+  #paneVins .vins-chart{margin:0;min-width:0}
+  #paneVins .vins-wide{grid-column:1/-1}
+  #paneVins .vins-ch-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  #paneVins .vins-ch-h .ui-card-title{margin:0}
+  #paneVins .vins-ch-h select{width:auto;max-width:220px}
+  #paneVins .vins-sel{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+  #paneVins .vins-take{margin:10px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+  #paneVins .vins-take b{color:var(--ink)}
+  /* ranked bars: thin, one hue, the data end rounded; the whole row is the hover and click target */
+  #paneVins .vins-bars{display:flex;flex-direction:column;gap:1px}
+  #paneVins .vins-bar{display:grid;grid-template-columns:minmax(90px,32%) minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;margin:0;padding:5px 6px;
+    background:none;border:0;border-radius:var(--r-sm);box-shadow:none;color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+  #paneVins .vins-bar:hover{background:var(--hover)}
+  #paneVins .vins-bar.on{background:var(--brand-bg)}
+  #paneVins .vins-bl{display:flex;align-items:center;gap:6px;min-width:0}
+  #paneVins .vins-bl>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #paneVins .vins-sw{display:inline-block;flex:none;width:10px;height:10px;margin-right:6px;border-radius:50%;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+  #paneVins .vins-bl .vins-sw{margin-right:0}
+  #paneVins .vins-bt{position:relative;height:10px;background:color-mix(in srgb,var(--ink) 5%,var(--card));border-radius:0 4px 4px 0;overflow:hidden}
+  #paneVins .vins-bt>i{display:block;height:100%;background:var(--vins-s);border-radius:0 4px 4px 0}
+  #paneVins .vins-bv{min-width:64px;font-size:12.5px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  /* share of sales vs share of ad spend: two dots on one line */
+  #paneVins .vins-dbt{position:relative;height:16px;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat}
+  #paneVins .vins-dbl{position:absolute;top:50%;height:2px;transform:translateY(-50%);background:var(--faint)}
+  #paneVins .vins-dbl.bad{background:var(--bad)}
+  #paneVins .vins-dt{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--card)}
+  #paneVins .vins-dt.s{background:var(--vins-s)} #paneVins .vins-dt.a{background:var(--vins-a)}
+  #paneVins .vins-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 8px;font-size:12px;color:var(--muted)}
+  #paneVins .vins-legend i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:50%;vertical-align:-1px}
+  #paneVins .vins-k-s{background:var(--vins-s)} #paneVins .vins-k-a{background:var(--vins-a)}
+  #paneVins .vins-legend i.vins-k-h1{border-radius:2px;background:color-mix(in srgb,var(--vins-s) 15%,var(--card))}
+  #paneVins .vins-legend i.vins-k-h2{border-radius:2px;background:color-mix(in srgb,var(--vins-s) 88%,var(--card))}
+  /* the trend */
+  #paneVins .vins-plot{overflow-x:auto}
+  #paneVins .vins-plot svg{display:block;max-width:none;touch-action:pan-y}
+  #paneVins .vins-plot text{font-size:10.5px;fill:var(--faint);font-variant-numeric:tabular-nums}
+  #paneVins .vins-plot text.vins-xl-on{fill:var(--ink);font-weight:600}
+  #paneVins .vins-gl{stroke:var(--line)}
+  #paneVins .vins-ln{fill:none;stroke:var(--vins-s);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+  #paneVins .vins-ln-thin{stroke-dasharray:4 4}
+  #paneVins .vins-dot{fill:var(--vins-s);stroke:var(--card);stroke-width:2}
+  #paneVins .vins-dot-thin{fill:var(--card);stroke:var(--vins-s);stroke-width:1.5}
+  #paneVins .vins-band{fill:var(--brand);opacity:.09}
+  #paneVins .vins-band2{fill:var(--ink);opacity:.045}
+  #paneVins .vins-xh{stroke:var(--faint);stroke-dasharray:3 3}
+  #paneVins .vins-hit{fill:transparent;cursor:crosshair}
+  /* the hover tip */
+  #paneVins .vins-tip{position:fixed;z-index:1000;max-width:300px;padding:8px 10px;background:var(--card);color:var(--ink);border:1px solid var(--card-line);
+    border-radius:8px;box-shadow:var(--sh-2);font-size:12px;line-height:1.5;pointer-events:none;font-variant-numeric:tabular-nums}
+  /* the tables */
+  #paneVins .vins-tscroll{overflow:auto;max-height:560px;border-radius:var(--r-sm)}
+  #paneVins .vins-table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+  #paneVins .vins-table th,#paneVins .vins-table td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  #paneVins .vins-table thead th{position:sticky;top:0;z-index:1;background:var(--card)}
+  #paneVins .vins-table .num{text-align:right}
+  #paneVins .vins-th{width:auto;padding:0;margin:0;background:none;border:0;box-shadow:none;color:var(--muted);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+  #paneVins .vins-table tr[data-f]{cursor:pointer}
+  #paneVins .vins-table tbody tr:hover{background:var(--hover)}
+  #paneVins .vins-table tr.on{background:var(--brand-bg)}
+  #paneVins .vins-table .win{background:color-mix(in srgb,var(--brand) 8%,transparent)}
+  #paneVins .vins-table .cmp{background:color-mix(in srgb,var(--ink) 3.5%,transparent)}
+  #paneVins .vins-ptable tbody th{position:sticky;left:0;background:var(--card);font-weight:600}
+  #paneVins .vins-ptable tr.tot th,#paneVins .vins-ptable tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+  /* colour × size: one hue, darker = more sales */
+  #paneVins .vins-heat{width:auto;border-collapse:separate;border-spacing:2px;font-size:12px;font-variant-numeric:tabular-nums}
+  #paneVins .vins-heat th{padding:4px 6px;font-weight:600;color:var(--muted);text-align:left;white-space:nowrap}
+  #paneVins .vins-hc{min-width:64px;padding:6px 4px;text-align:center;border-radius:4px;color:var(--ink);
+    background:color-mix(in srgb,var(--vins-s) var(--h,0%),var(--card));cursor:pointer}
+  #paneVins .vins-hc.dark{color:var(--on-brand)}
+  #paneVins .vins-hc.zero{background:color-mix(in srgb,var(--ink) 4%,var(--card));color:var(--faint);cursor:default}
+  #paneVins .vins-hc.gap{background:transparent;border:1px dashed var(--line);color:var(--faint);cursor:default}
+  #paneVins .vins-hc.add{background:var(--accent-bg);color:var(--accent-ink);border:1px dashed var(--accent);font-weight:600;cursor:default}
+  /* data checks */
+  #paneVins .vins-checks summary{cursor:pointer;display:flex;align-items:center;gap:8px}
+  #paneVins .vins-checks ul{margin:10px 0 0;padding:0;list-style:none}
+  #paneVins .vins-checks li{margin:6px 0;font-size:13px;line-height:1.5}
+  /* the first load */
+  #paneVins .vins-skel-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:12px}
+  #paneVins .vins-skel i,#paneVins .vins-skel-big{display:block;height:84px;border-radius:var(--r-card);
+    background:linear-gradient(90deg,var(--hover),color-mix(in srgb,var(--hover) 40%,var(--card)),var(--hover));background-size:200% 100%;animation:vinsShim 1.3s linear infinite}
+  #paneVins .vins-skel-big{height:240px;margin-bottom:12px}
+  @keyframes vinsShim{from{background-position:200% 0}to{background-position:0 0}}
+  @media (max-width:900px){ #paneVins .vins-grid{grid-template-columns:minmax(0,1fr)} #paneVins .vins-cards{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  @media (max-width:560px){ #paneVins .vins-cards{grid-template-columns:minmax(0,1fr)} }
+  @media (max-width:640px){
+    #paneVins .vins-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #paneVins .vins-kpi-v{font-size:20px}
+    #paneVins .vins-kpi:nth-child(even):last-child{grid-column:1/-1}
+    #paneVins .vins-bar{grid-template-columns:minmax(80px,38%) minmax(0,1fr) auto;gap:8px}
+    #paneVins .vins-note{flex-basis:100%}
+  }
+  @media (prefers-reduced-motion:reduce){ #paneVins .vins-skel i,#paneVins .vins-skel-big{animation:none} }
   /* ================= THE PAGE KIT (core/page-kit.js, 3 Dec 2026) =================
    * One look for every Advertising and Reimbursement page: the product (picture, title, ASIN linked + copy, SKU + copy),
    * the details drawer on the right, "Where it runs", the action bar (Apply · Send to review · Add to bulk file), the

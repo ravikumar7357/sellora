@@ -54,6 +54,7 @@ listing/aplus-audit.js
 listing/ip-guard.js
 listing/listing-ai.js
 listing/listing-priority.js
+listing/type-guard.js
 listing/create-listing.js
 listing/create-new.js
 listing/flat-file.js
@@ -64,6 +65,13 @@ listing/listing-copy.js
 listing/category-profile.js
 listing/create-quality.js
 listing/print-method.js
+listing/colour-blocks.js
+listing/row-text.js
+listing/text-model.js
+listing/family-parent.js
+listing/template-words.js
+listing/sku-size.js
+listing/sku-pattern.js
 listing/create-wizard.js
 research/keywords.js
 research/by-amazon-link.js
@@ -113,5 +121,8 @@ sales/sales-alerts.js
 sales/forecast.js
 sales/tasks.js
 sales/returns.js
+sales/variation-calc.js
+sales/variation-data.js
+sales/variation-insights.js
 core/dashboard.js
 core/version-check.js

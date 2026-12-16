@@ -140,10 +140,16 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     const sg2 = C.clSkuSuggest();
     ok('…a size the family already has (60x90 → RTC211-6090) is warned: "already a listing of ours"', sg2.sku === 'RTC211-6090' && sg2.taken && /already a listing of ours/.test(html(C)), JSON.stringify(sg2));
     L.size = '70 Round';
-    ok('…a round size: RTC211-70, shape Round', C.clSkuSuggest().sku === 'RTC211-70' && C.clAttributes().item_shape[0].value === 'Round');
-    // (2 Dec 2026) round: our code for the diameter (60 Round → 4R), never the diameter twice
+    // (14 Dec 2026) the copied SKU writes 120x80 — it cannot show how a ROUND size is written: asked once in step 3 (sku-size.js), never
+    // our Round sizes code by itself; no suggestion until then
+    ok('…a round size the copied SKU cannot show: no suggestion yet (asked in step 3); shape Round', C.clSkuSuggest() === null && C.skzOf('70 Round').ask === 'round' && C.clAttributes().item_shape[0].value === 'Round', JSON.stringify(C.clSkuSuggest()));
+    C.skzPick('round', { t: 'N', pre: '', suf: '', sel: 'two', ord: 'asc', sep: '', dec: 'drop', one: false, cnt: null }, '70 Round');
+    ok('…answered "the number": RTC211-70', (C.clSkuSuggest() || {}).sku === 'RTC211-70', JSON.stringify(C.clSkuSuggest()));
+    // (2 Dec 2026) round: our code for the diameter (60 Round → 4R), never the diameter twice — now only when it is the answer chosen
+    C.skzPick('round', { t: 'T' }, '60 Round');
     L.size = '60 Round';
-    ok('…60 Round: RTC211-4R (our round code); 120 Round: RTC211-120 (never RTC211-120120)', C.clSkuSuggest().sku === 'RTC211-4R' && (L.size = '120 Round', C.clSkuSuggest().sku === 'RTC211-120'), C.clSkuSuggest().sku);
+    ok('…answered "our Round sizes code": 60 Round → RTC211-4R; 120 Round → RTC211-120 (never RTC211-120120)', (C.clSkuSuggest() || {}).sku === 'RTC211-4R' && (L.size = '120 Round', (C.clSkuSuggest() || {}).sku === 'RTC211-120'), JSON.stringify(C.clSkuSuggest()));
+    C.skzForget('round');
     L.size = '54x54';
   }
 
@@ -161,6 +167,12 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     ok('…care instructions: the clone has it (Machine Wash) — from family; never invented where the family disagrees', by('care_instructions').filled && by('care_instructions').fam && C.clAttributes().care_instructions[0].value === 'Machine Wash');
     ok('…the new colour and size are NOT "from family"; the UPC stays Missing', by('color').filled && !by('color').fam && !by('size').fam && !by('externally_assigned_product_identifier').filled);
     ok('…shown "from family" on the screen', (html(C).match(/class="cl-fam"/g) || []).length >= 6);
+    // (12 Dec 2026, 2nd) the model follows our rules: Prepare copies its own bullets, description and search terms (only our values swapped),
+    // never an AI rewrite — the AI is asked with its own button (✨ Ask the AI)
+    ok('(12 Dec 2026, 2nd) Prepare copies the model\'s own text: no AI question; bullets, description, search terms "Copied from the model"', AIR.calls.length === 0 && ['bullets', 'desc', 'kw'].every(k => L.ai[k] && L.ai[k].by === 'model')
+      && /this square tablecloth measures 54 x 54 inches/.test(L.ai.bullets.text[1]) && /Copied from the model RTC211-80120's own text/.test(html(C)), AIR.calls.map(q => q.task).join() + ' ' + ['bullets', 'desc', 'kw'].map(k => L.ai[k] && L.ai[k].by));
+    AIR.calls.length = 0;
+    await C.clAiWrite();
     ok('four AI questions: title, bullets, description, search terms — the search terms with the CURRENT ones (clone\'s, new colour / size / shape in)', AIR.calls.map(q => q.task).join() === 'title,bullets,description,kw'
       && AIR.calls[3].now === 'square tablecloth indigo garden hand block print table cover 54x54 cotton dining linen', JSON.stringify(AIR.calls[3]));
     ok('title fixed and listed: "Ridhi Indigo Garden Hand Block Print Square Tablecloth 54x54 Inch" · Fixed: Rectangle → Square · 54 × 54 Inch → 54x54 Inch',
@@ -214,9 +226,10 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     AIR.calls.length = 0;
     await D.clPrepare();
     const L = D.getCL();
+    // (12 Dec 2026, 2nd) the model follows our rules: its own bullets / description / search terms, only our values swapped
     ok('no AI call; title / bullets / description / search terms prepared from the clone, fixed (Natural Spring → Indigo Garden, Rectangle → Square, 80x120 Inch → 54x54 Inch)', AIR.calls.length === 0
-      && L.ai.title.by === 'rules' && L.ai.title.text === 'Ridhi Indigo Garden Hand Block Print Square Tablecloth 54x54 Inch' && L.ai.kw.by === 'rules' && L.ai.kw.written && /^table cover/.test(L.ai.kw.text)
-      && !L.ai.kw.text.split(' ').some(w => /^(ridhi|indigo|garden|hand|block|print|square|tablecloth|54x54|inch)$/.test(w)) && L.ai.bullets.written && L.ai.hl && L.ai.hl.text
+      && L.ai.title.by === 'model' && L.ai.title.text === 'Ridhi Indigo Garden Hand Block Print Square Tablecloth 54x54 Inch' && L.ai.kw.by === 'model' && /hand block print/.test(L.ai.kw.text) && !/natural spring/.test(L.ai.kw.text)
+      && L.ai.bullets.by === 'model' && /this square tablecloth measures 54 x 54 inches/.test(L.ai.bullets.text[1]) && L.ai.hl && L.ai.hl.text
       && /Prepared suggestion/.test(html(D)), L.ai.title.text + ' | ' + L.ai.kw.text);
   }
 
@@ -255,7 +268,8 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     const N = await setup();
     pmYes(N).clClone('RTC211-6090');
     N.getCL().src = 'XYZ-12'; N.getCL().cloned = 'XYZ-12'; Object.assign(N.getCL(), { colour: 'Blue', size: '54x54' });
-    ok('…a clone SKU with no size in it: no suggestion at all (never +1)', N.clSkuSuggest() === null);
+    // (13 Dec 2026) built like the Copy-from SKU: a running number in it (no colour / size) → the next free number of its family (R-TBG-508 → R-TBG-509)
+    ok('…a clone SKU with no size in it (XYZ-12): the next running number, XYZ-13 — built like it', (N.clSkuSuggest() || {}).sku === 'XYZ-13' && /built like XYZ-12: a running number/.test(N.clSkuSuggest().why), JSON.stringify(N.clSkuSuggest()));
     ok('…nothing is ever sent: only reads (cache, ?lfix=get)', K.posts.length === 0 && K.asked.every(q => q.cache || q.lfix === 'get' || q.lfix === 'schema'));
   }
 
@@ -269,7 +283,8 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     AIR.answer.kw = q => ({ kw: q.now + ' seater fall holiday' });
     pmYes(K).clClone('RTC211-80120');
     Object.assign(K.getCL(), { sku: 'RTC210-80120', colour: 'Moss Green', size: '120x80', price: '39.99' });
-    await K.clPrepare();
+    // (13 Dec 2026) Prepare copies the model (the ditto); the AI's answers come from ✨ Ask the AI after it — the same fixes on them
+    await K.clPrepare(); await K.clAiWrite();
     const L = K.getCL();
     ok('title "…Tablecloth 120x80 Inch" — the size AS TYPED (120x80), the AI\'s own 80x120 put back to it (2 Dec 2026: the typed size is the source)', L.ai.title.text === 'Ridhi Moss Green Hand Block Print Rectangle Tablecloth 120x80 Inch' && L.ai.title.fixed.includes('80x120 Inch → 120x80 Inch'), L.ai.title.text + ' :: ' + L.ai.title.fixed.join(' · '));
     ok('search terms keep "120x80" (never 80x120); "seater" alone and the seasons its title does not say (fall, holiday) are gone', /\b120x80\b/.test(L.ai.kw.text) && !/80x120|seater|\bfall\b|holiday/.test(L.ai.kw.text), L.ai.kw.text);
@@ -303,7 +318,8 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     const K = await setup();
     AIR.calls.length = 0;
     await pmYes(K).clClone('RTC211-80120');
-    Object.assign(K.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99' });
+    // (13 Dec 2026) a copied SKU with no text to copy (and the family switch off): Prepare writes it, asking the AI
+    Object.assign(K.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99', fyOn: false, bullets: ['One.', '', '', '', ''], srcText: { t: '', bl: [], d: '', kw: '', hl: '' } });
     await K.clPrepare();
     let L = K.getCL();
     ok('a backend that lists no tasks: NO AI question; all 4 texts by our rules; "Prepared by our rules (AI comes after the backend update)"; not busy',
@@ -318,7 +334,7 @@ const cardOf = (h, f) => { const i = h.indexOf(`data-cl-ai="${f}"`); if (i < 0) 
     AIR.slow = 400;
     AIR.calls.length = 0;
     await pmYes(K2).clClone('RTC211-80120');
-    Object.assign(K2.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99' });
+    Object.assign(K2.getCL(), { colour: 'Indigo Garden', size: '54x54', price: '39.99', fyOn: false, bullets: ['One.', '', '', '', ''], srcText: { t: '', bl: [], d: '', kw: '', hl: '' } });
     const t0 = Date.now();
     await K2.clPrepare();
     const took = Date.now() - t0;
