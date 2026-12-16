@@ -114,8 +114,10 @@ const sdDays = ch => DAYS[ch] || {};
     ok('the libraries are not on the page: loaded only when the Sales Dashboard opens', !/<script[^>]+(echarts|lenis|ScrollTrigger)/i.test(html));
     const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
     const block = css.slice(css.lastIndexOf('/*', css.indexOf('THE SALES DASHBOARD AS CHAPTERS')), css.indexOf('@media (prefers-reduced-motion: reduce) { #paneSales'));
-    const sels = [...block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(^|[{}])\s*([^{}@]+?)\s*\{/g)].map(m => m[2].trim()).filter(s => s && !/^(from|to|\d)/.test(s));
-    ok('the styles are the Sales page\'s only: every rule is under #paneSales (or the page behind it while it is open)',
+    // Sellora (16 Dec 2026): Variation Insights (#paneVins) wears the same look, so a rule may be :is(#paneSales, #paneVins) — read as #paneSales here
+    const one = s => s.replace(/:is\(#paneSales, #paneVins\)/g, '#paneSales').replace(/:is\(#sdxDots, #vinsDots\)/g, '#sdxDots');
+    const sels = [...one(block).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(^|[{}])\s*([^{}@]+?)\s*\{/g)].map(m => m[2].trim()).filter(s => s && !/^(from|to|\d)/.test(s));
+    ok('the styles are the Sales page\'s only (and Variation Insights\', which shares them): every rule is under #paneSales (or the page behind it while it is open)',
       sels.length > 50 && sels.every(sel => sel.split(',').every(p => /#paneSales|body:has\(#paneSales:not\(\.hide\)\)/.test(p))), sels.filter(sel => !sel.split(',').every(p => /#paneSales|body:has\(#paneSales/.test(p))).slice(0, 3).join(' | '));
   }
   console.log(`\n${pass} passed, ${fail} failed`);

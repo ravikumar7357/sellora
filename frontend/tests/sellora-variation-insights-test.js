@@ -13,7 +13,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'sales', 'v
 const ctx = vm.createContext({ console });
 vm.runInContext(SRC + `;this.V = { VINS_CFG, vinsBuild, vinsWindow, vinsCtx, vinsRows, vinsMask, vinsKnown, vinsVal, vinsGroup, vinsCards, vinsSizeGaps,
   vinsHeadline, vinsChecks, vinsPoints, vinsFacts, vinsNumsOk, vinsAiCost, vinsCostTxt, vinsColor, vinsFamily, vinsSize, vinsCat, vinsSwatch, vinsLabel,
-  vinsSpan, vinsSunday, vinsMoney, vinsMoneyShort, vinsPct, vinsChg, vinsInt, vinsDaysTxt, vinsStockBy };`, ctx, { filename: 'variation-calc.js' });
+  vinsSpan, vinsSunday, vinsMoney, vinsMoneyShort, vinsPct, vinsChg, vinsInt, vinsDaysTxt, vinsStockBy, vinsStale, vinsStaleLine, VINS_OLD_H };`, ctx, { filename: 'variation-calc.js' });
 const V = ctx.V;
 
 /* ---------------- made-up figures: today is Wednesday 16 Dec 2026 (US Pacific) ---------------- */
@@ -256,12 +256,28 @@ console.log(`  (2,500 products: built in ${tBuild} ms, one redraw's numbers in $
 ok('the first build of 2,500 products takes under 2 s', tBuild < 2000, tBuild + ' ms');
 ok('a redraw\'s numbers (every view, the cards) take well under a second', tRedraw < 500, Math.round(tRedraw) + ' ms');
 
+console.log('== how old the figures are: an orange dot only when a source is out of date (the page kit\'s rule) ==');
+{
+  const NOW = Date.parse('2026-12-16T14:28:00');
+  const hAgo = h => NOW - h * 3600e3;
+  const st = V.vinsStale([{ name: 'Weekly sales', at: hAgo(5) }, { name: 'Stock', at: hAgo(30), oldH: 36, fix: 'refresh Inventory Age' }, { name: 'Sales Dashboard', at: '', txt: 'not loaded' }], NOW);
+  eq('fresh sources: nothing out of date, no line', [st.map(x => x.old), V.vinsStaleLine(st)], [[false, false, false], '']);
+  ok('…the limit is the page kit\'s 24 h', V.VINS_OLD_H === 24 && !V.vinsStale([{ name: 'A', at: hAgo(24) }], NOW)[0].old && V.vinsStale([{ name: 'A', at: hAgo(24.1) }], NOW)[0].old);
+  const old = V.vinsStale([{ name: 'Weekly sales', at: hAgo(5) }, { name: 'Stock', at: Date.parse('2026-12-02T09:00:00'), oldH: 36, fix: 'refresh Inventory Age' }, { name: 'Sales Dashboard', at: hAgo(50), fix: 'refresh Sales Dashboard' }], NOW);
+  eq('stock from 2 Dec (over its 36 h) and Sales Dashboard 50 h old: both out of date', old.map(x => x.old), [false, true, true]);
+  eq('…one short line: the oldest first, with its fix, and how many more', V.vinsStaleLine(old), 'Stock is from 2 Dec, refresh Inventory Age · 1 more');
+  const bad = V.vinsStale([{ name: 'Stock', at: hAgo(100), oldH: 36, fix: 'refresh Inventory Age' }, { name: 'Weekly ads', bad: true, fix: 'check the nightly run' }], NOW);
+  eq('a source that could not be read comes first', V.vinsStaleLine(bad), 'Weekly ads could not be read, check the nightly run · 1 more');
+  const grey = V.vinsStale([{ name: 'Stock', none: true, txt: 'not read' }, { name: 'Monthly orders', at: 0 }], NOW);
+  eq('not read, or no time: grey, never out of date', [grey.map(x => [x.old, x.none]), V.vinsStaleLine(grey)], [[[false, true], [false, true]], '']);
+}
+
 console.log('== reads only: the screen\'s files never write or save ==');
-const SCREEN = ['variation-calc.js', 'variation-data.js', 'variation-insights.js'].map(f => [f, fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'sales', f), 'utf8')]);
+const SCREEN = ['variation-calc.js', 'variation-data.js', 'variation-insights.js', 'variation-motion.js'].map(f => [f, fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'sales', f), 'utf8')]);
 const WRITES = /\b(setDoc|addDoc|updateDoc|deleteDoc|runTransaction|writeBatch|baSave|localStorage\.setItem|sessionStorage\.setItem)\s*\(|\bindexedDB\.open\s*\(/;
 SCREEN.forEach(([f, s]) => ok(f + ': no Firestore write, no saved copy (no setDoc/addDoc/updateDoc/deleteDoc, no local storage)', !WRITES.test(s), (s.match(WRITES) || [])[0]));
 const posts = SCREEN.map(([f, s]) => [f, (s.match(/method:\s*'POST'/g) || []).length]);
-ok('one POST in all three files: the ✨ Ask AI call (variation-data.js)', posts.every(([f, n]) => n === (f === 'variation-data.js' ? 1 : 0)), JSON.stringify(posts));
+ok('one POST in all four files: the ✨ Ask AI call (variation-data.js)', posts.every(([f, n]) => n === (f === 'variation-data.js' ? 1 : 0)), JSON.stringify(posts));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

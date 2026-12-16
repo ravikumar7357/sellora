@@ -124,5 +124,6 @@ sales/returns.js
 sales/variation-calc.js
 sales/variation-data.js
 sales/variation-insights.js
+sales/variation-motion.js
 core/dashboard.js
 core/version-check.js
