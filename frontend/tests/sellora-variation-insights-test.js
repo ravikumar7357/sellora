@@ -151,6 +151,10 @@ const quiet = raw();
 quiet.stock.SP['TC-SAGE-6090'] = 400; quiet.stock.SP['TC-RED-6090'] = 40; quiet.stock.SP['NP-MUSTARD'] = 99;
 quiet.cat.SP['TC-IVORY-70R'] = { asin: 'B0IVOR070R', color: 'ivory', size: '70 Round', subcat: 'Round Tablecloth' };
 const Dq = V.vinsBuild(quiet);
+const unk = raw(); delete unk.stock.SP['TC-SAGE-6090']; delete unk.stock.SP['TC-RED-6090'];
+const Du = V.vinsBuild(unk);
+ok('a product that sells but is not in the stock record: stock not known, never "out of stock" (no Restock, no Cap ads)',
+  !Du.stock.has(Du.items.findIndex(it => it.asin === 'B0SAGE6090')) && !V.vinsCards(Du, S0()).some(c => c.kind === 'restock' || c.kind === 'cap'));
 eq('no card when no rule is met (stock fine, under a year of stock, 99 units, the size in the catalogue)', V.vinsCards(Dq, S0()).map(c => c.kind).filter(k => ['restock', 'cap', 'dead', 'size'].includes(k)), []);
 eq('no stock figures: no stock cards, the rest still come', V.vinsCards(V.vinsBuild(raw({ noStock: true })), S0()).map(c => c.kind), ['waste', 'shrink', 'grow', 'size']);
 
@@ -251,6 +255,13 @@ const tRedraw = (Date.now() - t0) / 3;
 console.log(`  (2,500 products: built in ${tBuild} ms, one redraw's numbers in ${Math.round(tRedraw)} ms)`);
 ok('the first build of 2,500 products takes under 2 s', tBuild < 2000, tBuild + ' ms');
 ok('a redraw\'s numbers (every view, the cards) take well under a second', tRedraw < 500, Math.round(tRedraw) + ' ms');
+
+console.log('== reads only: the screen\'s files never write or save ==');
+const SCREEN = ['variation-calc.js', 'variation-data.js', 'variation-insights.js'].map(f => [f, fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'sales', f), 'utf8')]);
+const WRITES = /\b(setDoc|addDoc|updateDoc|deleteDoc|runTransaction|writeBatch|baSave|localStorage\.setItem|sessionStorage\.setItem)\s*\(|\bindexedDB\.open\s*\(/;
+SCREEN.forEach(([f, s]) => ok(f + ': no Firestore write, no saved copy (no setDoc/addDoc/updateDoc/deleteDoc, no local storage)', !WRITES.test(s), (s.match(WRITES) || [])[0]));
+const posts = SCREEN.map(([f, s]) => [f, (s.match(/method:\s*'POST'/g) || []).length]);
+ok('one POST in all three files: the ✨ Ask AI call (variation-data.js)', posts.every(([f, n]) => n === (f === 'variation-data.js' ? 1 : 0)), JSON.stringify(posts));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -254,7 +254,8 @@ function vinsBuild(raw) {
       Object.entries(days || {}).forEach(([d, v]) => { const u = +v[0] || 0; if (d >= d30 && d <= dEnd) t += u; if (u > 0 && d <= dEnd && d > last) last = d; });
       const s = stock.get(i);
       if (s) { s.l30 = t; s.last = last; }
-      else if (raw.stock) stock.set(i, { q: 0, l30: t, last, noStock: true });
+      // a product that sells but is not in the stock record has no known stock (merchant-fulfilled, or not in the report):
+      // left out, never counted as "out of stock" (that would raise a false Restock or Cap ads)
     });
   });
   stock.forEach((s, i) => {

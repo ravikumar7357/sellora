@@ -82,7 +82,7 @@
       <button id="tabKw" class="nav">Keywords</button>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpSales" type="button" aria-controls="secSales" data-grp="sales" data-tabs="sales,profit,sa,plaudit,ncheck,salert,fcast,atrack,shop,adj,ba">
+    <div class="navwrap"><button class="navgrp" id="grpSales" type="button" aria-controls="secSales" data-grp="sales" data-tabs="sales,profit,sa,plaudit,ncheck,salert,fcast,atrack,shop,adj,ba,vins">
       <span class="caret">&#9656;</span> Sales</button>
     <div class="navsec" id="secSales">
       <!-- THE SALES DROP-DOWN (21 Nov 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups.
@@ -92,7 +92,8 @@
            (plus its key in data-tabs above, its pane and its TABS / TAB_TITLE entry in nav.js, as for every screen,
            and one #tabSalert{--ic:…} icon line in styles.css). -->
       <div class="navcol"><div class="navcol-h num">Overview</div>
-      <button id="tabSales" class="nav">Sales Dashboard</button></div>
+      <button id="tabSales" class="nav">Sales Dashboard</button>
+      <button id="tabVins" class="nav">Variation Insights</button></div>
       <div class="navcol"><div class="navcol-h num">Check &amp; alerts</div>
       <button id="tabNcheck" class="nav">Numbers Check</button>
       <button id="tabSalert" class="nav">Sales Alerts</button>
@@ -2087,6 +2088,9 @@
   <!-- ============ Sales Dashboard ============ -->
   <!-- NUMBERS CHECK (21 Nov 2026, app/sales/sales-check.js): the rule book for every sales / ads / stock number, and the same number
        compared across screens. Drawn by the script; reads only what is loaded or cached. -->
+  <!-- ============ Variation Insights (Sales → 1 · Overview, our own page work, 16 Dec 2026): sales/variation-insights.js draws all of it into
+       #vinsPane (the reads: sales/variation-data.js; the sums: sales/variation-calc.js); styles: styles.css "VARIATION INSIGHTS" ============ -->
+  <div id="paneVins" class="hide"><div id="vinsPane"></div></div>
   <div id="paneNcheck" class="hide"><div id="ncPane"></div></div>
   <!-- ============ Sales Alerts (sales/sales-alerts.js draws all of it into #alPane; styles: styles.css "SALES ALERTS") ============ -->
   <div id="paneSalert" class="hide"><div id="alPane"></div></div>

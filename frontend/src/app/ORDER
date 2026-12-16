@@ -122,5 +122,7 @@ sales/forecast.js
 sales/tasks.js
 sales/returns.js
 sales/variation-calc.js
+sales/variation-data.js
+sales/variation-insights.js
 core/dashboard.js
 core/version-check.js
