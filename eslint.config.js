@@ -14,7 +14,7 @@ export default tseslint.config(
       '**/node_modules/**', '**/dist/**',
       'frontend/src/**', 'frontend/public/**',
       'frontend/vendor/**',   // copies of ridhi-apps files (frontend/vendor/*/FROM.txt), never edited here
-      'frontend/tests/**', '!frontend/tests/sellora-*-test.js',
+      'frontend/tests/**/*', '!frontend/tests/sellora-*.js',   // our own tests and their helpers ARE linted
     ],
   },
   js.configs.recommended,
@@ -40,7 +40,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['frontend/scripts/**/*.js', 'frontend/tests/sellora-*-test.js'],
+    files: ['frontend/scripts/**/*.js', 'frontend/tests/sellora-*.js'],
     languageOptions: { sourceType: 'commonjs', globals: { ...node, require: 'readonly', module: 'writable', __dirname: 'readonly', __filename: 'readonly' } },
   },
   {
