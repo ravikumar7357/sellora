@@ -56,7 +56,7 @@ const DP_METRICS = [['sp', 'Spend'], ['s', 'Sales'], ['o', 'Orders'], ['acos', '
 const DP_IDB = { name: 'selloraDaypart', stores: ['hourly', 'sched'] };
 // The page's state. hourly / sched: brand → the upload / the saved schedule; where: 'fs' shared, 'local' this browser, 'mem'
 // this visit only. draft: the schedule being edited (cells, cids) until Save or Discard. sel: the slot of the strip.
-const DPX = { loaded: false, loading: null, where: '', err: '', hourly: {}, sched: {}, brand: 'SP', period: 30, metric: 'sp',
+const DPX = { loaded: false, loading: null, where: '', err: '', hourly: {}, sched: {}, brand: 'ALL', period: 30, metric: 'sp',
   sel: null, draft: null, chip: 'P', drag: false, minSpend: DP.MIN_SPEND, lift: DP.LIFT, up: null, ap: null, wired: false, msg: '' };
 
 /* ---------- small helpers ---------- */
@@ -260,7 +260,7 @@ async function dpSaveSched(brand, patch, act, extra) {
 }
 // Where the uploads and schedules are kept, for the data line ('' when shared).
 function dpWhereNote() {
-  if (DPX.where === 'local') return '<span class="sta-bad">Kept in this browser only</span> — the shared copy needs its database rules (Ravi: adsHourly and adsDaypart in firestore.rules). Until then nobody else sees the uploads or the schedule.';
+  if (DPX.where === 'local') return '<span class="sta-bad">Kept in this browser only</span> — the shared copy needs its database rules (ask your Sellora admin to allow this). Until then nobody else sees the uploads or the schedule.';
   if (DPX.where === 'mem') return '<span class="sta-bad">Kept for this visit only</span> — this browser refused to store it, and the shared copy needs its database rules.';
   return '';
 }
@@ -575,12 +575,12 @@ function renderDaypart() {
     + ' <span>· hours and days are Amazon\'s marketplace time (US Pacific)</span>' + (dpWhereNote() ? ` <span>· ${dpWhereNote()}</span>` : '');
   $('dpDemoBtn').textContent = DPX.demo ? 'Back to real data' : 'Demo data';
   $('dpDemoBtn').setAttribute('aria-pressed', String(!!DPX.demo));
-  $('dpUpBtn').disabled = !!DPX.demo || b === 'ALL';
+  $('dpUpBtn').disabled = !!DPX.demo;
   $('dpDemoNote').classList.toggle('hide', !DPX.demo);
   $('dpDemoNote').innerHTML = DPX.demo ? '<b>Demo data</b> — made-up hours, schedule and daily sales, to see the page. Kept on this page only: nothing is saved, uploaded, sent to the review list or to Amazon.'
     + (DPX.demoMsg ? ` <span class="sta-bad">${dpEsc(DPX.demoMsg)}</span>` : '') + ' <button type="button" class="sta-linkbtn" data-dpdemo="0">Back to real data</button>' : '';
   dscPaint();
-  if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b === 'ALL' ? 'SP' : b); return; }
+  if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b); return; }
   if (b === 'ALL') {
     // Both brands: the hours of both uploads together (the boxes, the heatmap, an hour's figures). ACoS has no one target to
     // colour by, and a schedule, its proposals and Amazon's rules are each brand's own.
@@ -599,7 +599,7 @@ function renderDaypart() {
   if (typeof pkTableKit === 'function') pkTableKit('dpPropTable', { page: 'daypart', act: ['Change'] });   // Stage 6: the proposals' frame
 }
 function dpEmptyHtml(b) {
-  return `<div class="card dp-empty"><h3>Connect hourly data</h3><p>Dayparting reads Amazon's hourly campaign report for ${dpEsc(staBrandName(b))}. Nothing is shown until one is uploaded — Sellora makes up no hours.</p>`
+  return `<div class="card dp-empty"><h3>Connect hourly data</h3><p>Dayparting reads Amazon's hourly campaign report for ${b === 'ALL' ? 'each brand' : dpEsc(staBrandName(b))}. Nothing is shown until one is uploaded — Sellora makes up no hours.</p>`
     + '<ol><li>Amazon Ads console → <b>Reports</b> (Report Center) → <b>Create report</b>.</li><li>Ad product <b>Sponsored Products</b>, report category <b>Campaign</b>.</li>'
     + '<li><b>Time unit → Hourly</b>, the last 30 days (Amazon keeps hourly data for a limited time), CSV.</li><li>Download it, then <b>Upload hourly report</b> here, brand first.</li></ol>'
     + '<p><b>What it unlocks:</b> the hour-of-week heatmap (spend, sales, orders, ACoS, CVR, clicks), the hours worth bidding down or up, a saved schedule, and the increases sent to Amazon as schedule bid rules.</p>'
@@ -731,7 +731,8 @@ function dpStepsText(b, up) {
 /* ---------- 8. the dialogs ---------- */
 function dpUpOpen() {
   if (DPX.demo) { dpDemoRefuse('Uploading'); renderDaypart(); return; }
-  DPX.up = { brand: DPX.brand, res: null, file: '' };
+  // a report is one brand's: on Both brands (the page's default) the dialog asks for it first ("Pick the brand first.")
+  DPX.up = { brand: DPX.brand === 'ALL' ? '' : DPX.brand, res: null, file: '' };
   $('dpUpDlg').classList.remove('hide');
   dpUpDraw();
 }
@@ -766,7 +767,7 @@ async function dpUpSave() {
     DPX.brand = U.brand;
     $('dpUpDlg').classList.add('hide');
     renderDaypart();
-  } catch (e) { $('dpUpNote').textContent = 'Could not save: ' + (e.message || e); }
+  } catch (e) { $('dpUpNote').textContent = saveErrWords(e); }
 }
 // The Apply confirm dialog: every rule (days, hours, %, campaigns), the campaigns Amazon may refuse, the dry run first.
 function dpApOpen() {
@@ -791,7 +792,7 @@ function dpApDraw() {
   const dryOk = P.dry && P.dry.results.length && P.dry.results.every(x => x.ok);
   $('dpApDry').disabled = !!left.length || P.busy || !P.rules.length;
   $('dpApReal').disabled = !!left.length || P.busy || !dryOk || ADS_CFG.dryRun;
-  $('dpApReal').title = ADS_CFG.dryRun ? 'The Apply switch is set to dry run (config/adsApply dryRun): only "would"' : dryOk ? 'Creates the rules at Amazon now, with an Undo that pauses each one' : 'Run the dry run first';
+  $('dpApReal').title = ADS_CFG.dryRun ? 'The Apply switch is set to dry run: only "would"' : dryOk ? 'Creates the rules at Amazon now, with an Undo that pauses each one' : 'Run the dry run first';
   $('dpApNote').textContent = P.msg || (left.length ? '' : 'Dry run first: Amazon is asked, nothing changes. Then Apply for real.');
 }
 async function dpApRun(dry) {
@@ -949,7 +950,7 @@ function dpWire() {
   if (DPX.wired) return;
   DPX.wired = true;
   const pane = $('paneDaypart');
-  const say = async (p) => { try { DPX.msg = await p; } catch (e) { DPX.msg = 'Could not save: ' + (e.message || e); } renderDaypart(); };
+  const say = async (p) => { try { DPX.msg = await p; } catch (e) { DPX.msg = saveErrWords(e); } renderDaypart(); };
   $('dpBrand').addEventListener('change', e => { DPX.brand = e.target.value; DPX.draft = null; DPX.sel = null; renderDaypart(); });
   // Stage 5: the brand, period and measure in the address ("#daypart?brand=ALL&period=14") and the saved views.
   DP_F = (typeof pkFilters === 'function') ? pkFilters('daypart', {
@@ -960,7 +961,7 @@ function dpWire() {
       if (DP.PERIODS.includes(Number(o.period))) DPX.period = Number(o.period); else if (reset) DPX.period = 30;
       if (DP_METRICS.some(m => m[0] === o.metric)) DPX.metric = o.metric;
     },
-    def: { brand: 'SP', period: '30', metric: 'sp' },
+    def: { brand: 'ALL', period: '30', metric: 'sp' },
     views: 'dpViews', redraw: renderDaypart,
   }) : null;
   $('dpUpBtn').addEventListener('click', dpUpOpen);
@@ -1138,7 +1139,7 @@ function dpXlSpec() {
   const up = DPX.hourly[b] || {}, ent = typeof ST !== 'undefined' && ST.ent ? ST.ent.at : '';
   const nUp = P.list.filter(x => x.kind === 'strong').length, acos = dpAcos(A.tot);
   const sources = [['Hourly report (uploaded)', up.uploadedAt ? `${new Date(up.uploadedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC · data to ${dpLast(b)}${DPX.demo ? ' · demo data' : ''}` : ''],
-    ['Campaign record (budgets, states)', ent || ''], ['Advertised products (adGroup cache)', (pkAgPack(b) || {}).stAt || '']];
+    ['Campaign record (budgets, states)', ent || ''], ['Advertised products', (pkAgPack(b) || {}).stAt || '']];
   if (M && M.rows) sources.push(['Sales calendar (Amazon daily sales)', (dscData() || {}).at || '']);
   return {
     page: 'Dayparting', brand: staBrandName(b), from: sp.from, to: sp.to, demo: !!DPX.demo,

@@ -283,7 +283,7 @@ async function ipgOkWrite(brand, entries) {
     const saved = typeof lsSave === 'function' ? await lsSave(FC_OK_COLL, IPG_OK_DOC(brand), { kind: 'ipok', items: entries }) : false;
     if (!saved) IPG.okNote = fcIsTest() ? 'Test site — the mark is kept on this page only, not saved.' : 'Not saved — the mark is kept on this page only.';
   } catch (e) {
-    IPG.okNote = 'Could not save the mark (' + ((e && e.message) || e) + ') — it is kept on this page only and will show again after a reload.';
+    IPG.okNote = 'Could not save the mark (' + saveErrWhy(e) + ') — it is kept on this page only and will show again after a reload.';
   }
   if (IPG.okNote) ipgDrawKeep();
   if (typeof faRedraw === 'function') faRedraw();

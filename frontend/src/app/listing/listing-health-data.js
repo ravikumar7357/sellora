@@ -143,7 +143,7 @@ function hMetaRender(brands, view) {
   const lm = typeof lmDataLabel === 'function' ? lmDataLabel(brands) : null;
   if (lm) {
     const amz = Math.max(read, lm.updateAt);
-    el.innerHTML = `<span title="Read from Amazon by ListingMatch: the full refresh reads every listing, the updates in between the changed ones. A read on this page (Check now, Read again, a send) is newer when it shows."><b>${lrEsc(view || 'Listing Health')}</b> · Amazon read ${amz ? ago(Math.max(0, now - amz)) : 'not yet'}`
+    el.innerHTML = `<span title="Read from Amazon by the auto refresh: the full refresh reads every listing, the updates in between the changed ones. A read on this page (Check now, Read again, a send) is newer when it shows."><b>${lrEsc(view || 'Listing Health')}</b> · Amazon read ${amz ? ago(Math.max(0, now - amz)) : 'not yet'}`
       + ` · Full refresh ${lm.fullAt ? ago(Math.max(0, now - lm.fullAt)) : 'not in the last pass'}</span><span>${lrEsc(lm.text)}</span>`;
     return;
   }

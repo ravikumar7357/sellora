@@ -552,7 +552,7 @@ function lmOldHtml(brand, sku) {
   const m = sku ? lmGet(sku, brand) : null;
   if (!m || !m.stale || m.live) return '';
   const when = m.readAt ? new Date(m.readAt + LM_IST_MS).toISOString().replace(/^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d).*$/, '$1-$2-$3 $4') : '';
-  return `<span class="lm-old" title="Amazon could not be read for this listing in the last ListingMatch pass — this is its earlier read${when ? ' (' + lmFmt(when) + ')' : ''}">old data</span>`;
+  return `<span class="lm-old" title="Amazon could not be read for this listing in the last auto refresh — this is its earlier read${when ? ' (' + lmFmt(when) + ')' : ''}">old data</span>`;
 }
 
 /* ----- the Image Manager list (IML): Image Manager, Listing Errors, Family check, the picture rules' fallback ----- */
@@ -902,8 +902,8 @@ function lmAgeHtml() {
     return `<span class="lm-age-t">Amazon data: ${why}</span>`;
   }
   const old = Date.now() - at > LM_MAX_AGE;
-  const tip = old ? 'Older than 24 hours — this screen uses its own reads until the next ListingMatch pass.'
-    : `Read from Amazon by ListingMatch (${LM.meta.kind === 'light' ? 'the changed listings' : 'every listing'}). A live read on this page (a send, Check now, Read again) shows until a newer pass.`;
+  const tip = old ? 'Older than 24 hours — this screen uses its own reads until the next auto refresh.'
+    : `Read from Amazon by the auto refresh (${LM.meta.kind === 'light' ? 'the changed listings' : 'every listing'}). A live read on this page (a send, Check now, Read again) shows until a newer pass.`;
   // the backend could not be read just now: said here (never silently the old date), with when it is asked again
   const fail = LM.nextTry && LM.err ? ` · could not read the newer data — trying again ~${lmClock(LM.nextTry, false)}` : '';
   const why = fail ? ` (${String(LM.err).replace(/[<>&"]/g, '').slice(0, 160)})` : '';

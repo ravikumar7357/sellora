@@ -11,7 +11,7 @@
 $('go').onclick = async () => {
   const linkOrAsin = $('link').value.trim();
   if (!linkOrAsin) return showMsg('Paste an Amazon link or ASIN first.', true);
-  if (!API || !API.url) return showMsg('Backend not configured (Firestore config/api).', true);
+  if (!API || !API.url) return showMsg('Backend not configured — its address could not be read.', true);
 
   // --- busy ---
   $('go').disabled = true;

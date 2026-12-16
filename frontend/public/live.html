@@ -317,7 +317,7 @@ body.anim .chart .draw { stroke-dasharray: 1000; animation: drawl .9s ease-out b
     </section>
   </div>
 
-  <p class="foot">Source: Amazon Sales API (order metrics) per brand — every order placed on Amazon.com, including pending ones, by Pacific hour. Sales are what buyers were charged for the items. Sellora's backend reads Amazon, Shopify and Meta every 10 minutes into Supabase; this page re-reads every 5. Meta spend is in US dollars at the day's ECB rate.</p>
+  <p class="foot">Source: Amazon Sales API (order metrics) per brand — every order placed on Amazon.com, including pending ones, by Pacific hour. Sales are what buyers were charged for the items. Sellora's backend reads Amazon, Shopify and Meta every 10 minutes into the database; this page re-reads every 5. Meta spend is in US dollars at the day's ECB rate.</p>
 </div>
 <div class="tip" id="tip" hidden></div>
 <script src="products.js?v=3"></script>
@@ -530,7 +530,7 @@ function renderShop(live, frac, amz, amzLy, amzLw, amzAds) {
   let M = null;
   metas.filter(m => m.configured && m.days).forEach(m => { const r = m.days[DATA.day]; if (r) { M = M || { spend: 0, clicks: 0, impressions: 0, purchases: 0, value: 0 }; for (const f in M) M[f] += Number(r[f]) || 0; } });
   const shMeta = on.filter(k => { const m = DATA.brands[k].yoy.meta; return m && m.configured && m.days; }).reduce((t, k) => t + ((DATA.brands[k].yoy.shop || {}).now || []).reduce((s, r) => s + (r.sales || 0), 0), 0);
-  const metaWhy = metaErr ? 'Meta: ' + metaErr : metas.length && metas.every(m => m.configured === false) ? 'Not connected yet: add META_TOKEN and META_AD_ACCOUNT in the backend’s Script Properties' : 'waiting for Meta';
+  const metaWhy = metaErr ? 'Meta: ' + metaErr : metas.length && metas.every(m => m.configured === false) ? 'Not connected yet: ask your Sellora admin to connect the Meta ad account' : 'waiting for Meta';
   const [cLy, kLy] = vsZero(sh.sales, shLy.sales), [cLw, kLw] = change(sh.sales, shLw.sales);
   const G = '#95BF47';
   $('shopNote').textContent = 'Shopify Admin API · Pacific day' + (M ? ' · Meta Marketing API (ad account’s own day)' : '') + (errs.length ? ' · ' + errs.join(' · ') : '');

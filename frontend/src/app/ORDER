@@ -3,6 +3,7 @@
 # src/app/ must be listed exactly once.
 core/setup.js
 core/rights-mirror.js
+core/save-errors.js
 research/costing-maths.js
 core/auth.js
 core/access.js

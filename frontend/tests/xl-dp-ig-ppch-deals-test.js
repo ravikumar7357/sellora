@@ -223,7 +223,7 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     // DEMO DATA: DEMO in the file name and first in the Summary.
     const D = DPT.app({ cfg: { on: true, dryRun: false, editor: true, route: true } });
     const dl = capture(D);
-    D.run(`$('paneDaypart').classList.remove('hide'); DSC.ready = true;`);
+    D.run(`$('paneDaypart').classList.remove('hide'); DSC.ready = true; DPX.brand = 'SP';`);   // the page opens on Both brands (16 Dec): this file is Ridhi's
     await D.run('dpDemoSet(true)');
     const B = download(D.run, dl, 'daypart'), S = B.sheets.Summary ? summary(B) : {};
     ok('Demo data: DEMO in the file name (Sellora_Dayparting_DEMO_Ridhi_…)', /^Sellora_Dayparting_DEMO_Ridhi_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.xlsx$/.test(B.file || ''), B.file || B.ret);
@@ -367,7 +367,7 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     ok('totals = the summary strip: Changes, Reached Amazon, Waiting, steps', new RegExp(`Changes ${S.Changes.v} ${S['Steps in those changes'].v} steps`).test(strip0)
       && new RegExp(`Reached Amazon ${S['Reached Amazon'].v} `).test(strip0) && new RegExp(`Waiting ${S.Waiting.v} `).test(strip0) && S.Changes.s === 4, [strip0, S.Changes.v, S['Reached Amazon'].v]);
     ok('Summary: window = the range\'s dates (From / To as dates), the source with its time', isDate(S.From, from) && isDate(S.To, to) && /the last 90 days/.test(S.Window.v)
-      && /this browser only/.test(S['Data as of · Sellora\'s record of ad changes (adsActions)'].v), S.Window.v);
+      && /this browser only/.test(S['Data as of · Sellora\'s record of ad changes'].v), S.Window.v);
     ok('the ASIN on screen: linked under the change (By change and Every step)', /ASIN <a class="pk-asin"[^>]*>B0STOCK001<\/a> · SKU SKU-1/.test($('ppchTable').innerHTML)
       && (C.PPCH.view = 'step', C.renderPpch(), /<a class="pk-asin"[^>]*>B0ABCDEFGH<\/a>/.test($('ppchTable').innerHTML)));
     const B2 = download(code => run(code), dl, 'ppch');
@@ -564,7 +564,7 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     ok('Both brands: Ad spend is the two uploads\' hours together (Ridhi $2,820 + Cotton Print Club half of it)', spOne && both && Number(both[1].replace(/,/g, '')) === Math.round(Number(spOne[1].replace(/,/g, '')) * 1.5), [spOne && spOne[1], both && both[1]].join(' / '));
     ok('…the heatmap is drawn; ACoS has no one target to colour by; proposals are each brand\'s own ("—")', /data-dpd="0" data-dph="0"/.test(C.els.dpMain.innerHTML) && /Proposed hour changes — Each brand's own: pick one/.test(main)
       && /Each brand has its own target, schedule and proposals/.test(main) && !/data-dped/.test(C.els.dpMain.innerHTML), main.slice(0, 400));
-    ok('…Observe / Review off (a schedule is one brand\'s), Upload off; the data line names both uploads', /data-dpmode="review"[^>]*disabled title="A schedule is one brand's/.test(C.els.dpModeSeg.innerHTML) && C.els.dpUpBtn.disabled === true
+    ok('…Observe / Review off (a schedule is one brand\'s), Upload on (it asks for the brand first, 16 Dec); the data line names both uploads', /data-dpmode="review"[^>]*disabled title="A schedule is one brand's/.test(C.els.dpModeSeg.innerHTML) && C.els.dpUpBtn.disabled === false
       && /Ridhi: to <b>1 Dec<\/b>[\s\S]*Cotton Print Club: to <b>1 Dec<\/b>/.test(C.els.dpDataLine.innerHTML));
     const X = C.run(`dpXlSpec()`);
     ok('…Download Excel: both brands\' files as one ("Ridhi + Cotton Print Club"), a Brand column first', X && X.brand === 'Ridhi + Cotton Print Club' && X.sheets.every(s => !s.cols || s.cols[0].h === 'Brand' || s.cols.some(c => c.h === 'Brand'))

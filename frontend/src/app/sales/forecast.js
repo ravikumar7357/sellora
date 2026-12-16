@@ -511,7 +511,7 @@ async function foStoreLoad() {
 async function foStoreSave(patch) {
   foLsSet({ settings: patch.settings || {} });
   try { await setDoc(doc(db, FO_DOC[0], FO_DOC[1]), patch, { merge: true }); FO.storeNote = ''; }
-  catch (e) { FO.storeNote = 'Saved in this browser only — the shared copy could not be written (' + ((e && e.code) || 'no access') + ').'; }
+  catch (e) { FO.storeNote = 'Saved in this browser only — the shared copy could not be written (' + saveErrWhy(e) + ').'; }
 }
 /** Load once per visit (force: Refresh): the per-product weeks and days and the stock (viLoad), last year (alSdLoad), the Inventory Age
  *  snapshot (a fallback for stock), the settings. */
@@ -709,7 +709,7 @@ function foTrustHtml(r) {
     + `<li>Last year's same weeks for the brand lift or lower it (never more than 2× or under ½×), plus a small, damped trend; every product is first tested blind on its last 8 weeks, and that test sets how wide its range is.</li>`
     + `<li>Stock (available + on the way, when the stock data has it) is used up at the HIGH end of the range: 🔴 when it lasts less than the lead time (Ridhi ${Number(r.settings.leadSP)} days, CPC ${Number(r.settings.leadCPC)} days), 🟡 within ${Number(r.settings.soon)} days after.</li></ol>`
     + `<p class="fo-acc">Accuracy last 8 weeks: <b class="num">${r.acc == null ? '—' : foPct(r.acc)}</b> <span class="muted">(a family's 30-day total against what it really sold, tested blind)${r.head.blocks ? ` · whole ${FO_BRAND[r.brand]} ${foPct(r.head.e)}` : ''}</span></p>`
-    + `<p class="fo-asof">Sales up to ${alDay(r.last)} · weekly history ${alDay(r.weeks[0])}–${alDay(alAdd(r.L, 6))}${r.seasonHeld ? '' : ' · last year not held: no season'} · Shopify is not in the forecast · forecastCheck('name') in the console shows every number</p></footer>`;
+    + `<p class="fo-asof">Sales up to ${alDay(r.last)} · weekly history ${alDay(r.weeks[0])}–${alDay(alAdd(r.L, 6))}${r.seasonHeld ? '' : ' · last year not held: no season'} · Shopify is not in the forecast</p></footer>`;
 }
 function foSkelHtml() {
   const rows = Array.from({ length: 8 }, () => '<div class="fo-sk fo-sk-row"></div>').join('');

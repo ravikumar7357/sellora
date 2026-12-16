@@ -404,7 +404,7 @@ async function fyAiAsk(sk, heads) {
   if (typeof pmNever === 'function') { const pm = pmNow(); d.ours.method = pm ? pm.label : 'not given — write no print or make words at all'; d.never = pmNever(pm); }
   const r = await aiAsk('follow_family', CL.brand, '', { d });
   if (r && !r.ok && r.timeout) CL.aiNote = "AI didn't answer";     // (2 Dec 2026) no answer in 25 s: said as such on the screen
-  if (!r || !r.ok) return { ok: false, why: `✨ follow_family did not answer (${(r && r.reason) || 'no answer'}) — written by our rules from ${md.sku}.` };
+  if (!r || !r.ok) return { ok: false, why: `✨ The AI did not answer (${(r && r.reason) || 'no answer'}) — written by our rules from ${md.sku}.` };
   const v = Object.assign({}, r.result || {});
   // options → one text per field: each bullet the first of its options that passes our checks (else the rules' bullet), the first passing
   // description and Item Highlights (else the rules'); an answer of the old shape (one text each) is taken as one option

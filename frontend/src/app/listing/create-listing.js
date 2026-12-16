@@ -632,7 +632,7 @@ async function clAmazonCheck() {
   clDraw();
   let r;
   try { r = await imPost({ lcreate: 'put', brand: CL.brand, sku: CL.sku, productType: CL.pt, attributes: clAttributes(), apply: false, by: (typeof ME !== 'undefined' && ME && ME.email) || '' }); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
-  if (r && /Unknown POST action/i.test(String(r.error || ''))) r.error = 'The backend has no Create Listing yet — ListingCreate.gs and its Code.gs line are not deployed';
+  if (r && /Unknown POST action/i.test(String(r.error || ''))) r.error = 'The backend has no Create Listing yet — ask your Sellora admin to set it up';
   CL.amz = r && r.ok ? { ok: true, text: '✓ Amazon will accept it' + ((r.issues || []).length ? ` (${r.issues.length} warning${r.issues.length === 1 ? '' : 's'}: ${r.issues.map(i => i.message).slice(0, 3).join(' · ')})` : '') }
     : { ok: false, text: '✕ Amazon says no: ' + (typeof sqPlain === 'function' ? sqPlain(String((r && r.error) || 'no answer').replace(/^Amazon would reject this:\s*/i, '')) : String((r && r.error) || '')) };
   CL.busy = '';

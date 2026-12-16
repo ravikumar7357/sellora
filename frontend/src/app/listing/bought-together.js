@@ -106,8 +106,8 @@ function renderBasketAll() {
   if (!report.rows) {
     $('mbBody').innerHTML = `<div class="card" style="padding:14px"><div class="muted">
       Amazon returned ${report.total || 0} row(s) and none of them could be read as an ASIN pair.
-      If that is every row, the report's field names are not what this expects — run
-      <b>basketTest</b> in the Apps Script editor, which prints a raw row.</div></div>`;
+      If that is every row, the report's field names are not what this expects — ask
+      your Sellora admin to check a raw row of the report.</div></div>`;
     mbMsg('');
     return;
   }

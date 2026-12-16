@@ -1079,7 +1079,7 @@ async function acxWrite(email, a, roleKey) {
   if (SIDE === 'erp' && email === String(ME.email || '').toLowerCase() && !a.admin) throw new Error('you cannot take away your own admin rights');
   const rec = acxRecord(acxOld(email), a, roleKey);
   await setDoc(doc(db, 'perms', email), Object.assign({}, rec, { at: serverTimestamp(), by: ME.email }));
-  try { await permMirror(email, rec); } catch (e) { throw new Error('saved, but NOT in the production database copy (' + (e.message || e) + ') — do it again'); }
+  try { await permMirror(email, rec); } catch (e) { throw new Error('saved, but NOT in the production database copy (' + saveErrWhy(e) + ') — do it again'); }
 }
 /** Remove: this side's half only. When nothing is left anywhere, the record goes too. */
 async function acxRemoveSide(email) {
@@ -1090,7 +1090,7 @@ async function acxRemoveSide(email) {
   const rec = acxRecord(old, { admin: false, sellora: [], erp: [], rights: [] }, '');
   if (acxBare(rec)) return acxDel(email);
   await setDoc(doc(db, 'perms', email), Object.assign({}, rec, { at: serverTimestamp(), by: ME.email }));
-  try { await permMirror(email, rec); } catch (e) { throw new Error('saved, but NOT in the production database copy (' + (e.message || e) + ') — do it again'); }
+  try { await permMirror(email, rec); } catch (e) { throw new Error('saved, but NOT in the production database copy (' + saveErrWhy(e) + ') — do it again'); }
 }
 async function acxDel(email) {
   if (!acxCanEdit()) throw new Error('view only — only an admin can change access');
@@ -1109,7 +1109,7 @@ async function acxSaveRoles() {
 /** Ask, do it, say so, read the list again. */
 async function acxDo(ask, fn, ok) {
   if (ask && typeof confirm === 'function' && !confirm(ask)) return false;
-  try { await fn(); } catch (e) { toast('Not saved: ' + (e.message || e)); await loadAccessList(); return false; }
+  try { await fn(); } catch (e) { toast(saveErrWords(e)); await loadAccessList(); return false; }
   toast(ok); await loadAccessList(); return true;
 }
 const acxRoleName = k => k === '__special' ? 'Special cases' : (roleByKey(k) || {}).name || k;
@@ -1433,7 +1433,7 @@ function renderRoleDrawer() {
       const next = withOther(readBoxes(), a), d = accessDiff(next, a), key = D.key, was = S.roles[key];
       acxDo(m.length ? `Save ${r.name}: +${d.plus.length} / −${d.minus.length}. This changes the access of ${m.length === 1 ? '1 person' : m.length + ' people'} now:\n` + m.map(p => p.email).join('\n') : `Save ${r.name}?`,
         async () => { S.roles[key] = next; try { await acxSaveRoles(); } catch (e) { S.roles[key] = was; throw e; }
-          const bad = []; for (const p of m) { try { await acxWrite(p.email, next, key); } catch (e) { bad.push(p.email + ': ' + (e.message || e)); } }
+          const bad = []; for (const p of m) { try { await acxWrite(p.email, next, key); } catch (e) { bad.push(p.email + ': ' + saveErrWhy(e)); } }
           if (bad.length) throw new Error('the role is saved, but ' + bad.length + ' of its people are not — ' + bad.join('; ')); },
         `${r.name} saved: +${d.plus.length} / −${d.minus.length} · ${m.length === 1 ? '1 member follows' : m.length + ' members follow'} it`).then(done => { if (done && D) D.editing = false; if (D) renderDrawer(); });
     };
@@ -1708,7 +1708,7 @@ $('search').addEventListener('input', () => {
 
   return async rows => {
     try { const snap = await getDoc(doc(db, 'config', 'accessRoles')); ACX_ROLES_DOC = snap.exists() ? snap.data() : null; }
-    catch (e) { ACX_ROLES_DOC = null; toast('The saved roles could not be read (' + (e.code || e.message || e) + ') — showing the role plan.'); }
+    catch (e) { ACX_ROLES_DOC = null; toast('The saved roles could not be read (' + readErrWhy(e) + ') — showing the role plan.'); }
     /* an access viewer sees the page without one button that changes anything (styles .acx.ro) */
     $('root').classList.toggle('ro', !acxCanEdit());
     ACX_DEPTS.length = 0; acxDepts().forEach(d => ACX_DEPTS.push(d));

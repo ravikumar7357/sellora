@@ -108,7 +108,7 @@ async function rsUploadsLoad() {
     });
     RS.uploads = next;
     RS.err = '';
-  } catch (e) { RS.err = 'The uploaded returns could not be read (' + ((e && e.code) || (e && e.message) || 'no access') + ').'; }
+  } catch (e) { RS.err = 'The uploaded returns could not be read (' + readErrWhy(e) + ').'; }
 }
 /** Save one brand's rows (already merged): the chunks, then any chunk left from a longer upload is removed. Nothing on the test site. */
 async function rsSave(brand, rows, meta) {
@@ -135,7 +135,7 @@ async function rsUpload(brand, text, file) {
   const kept = (RS.uploads[brand] && RS.uploads[brand].rows) || [];
   const mg = rsMerge(kept, p.rows);
   try { await rsSave(brand, mg.rows, { file, added: mg.added, replaced: mg.replaced }); }
-  catch (e) { return 'Not saved: ' + ((e && (e.code || e.message)) || e); }
+  catch (e) { return saveErrWords(e); }
   return `${({ SP: 'Ridhi', CPC: 'CPC' })[brand]}: ${p.rows.length} returns read (${rsDay(p.from)}–${rsDay(p.to)}) · ${mg.added} new, ${mg.replaced} already there${mg.replaced ? ' (replaced, not counted twice)' : ''}${p.skipped ? ` · ${p.skipped} rows without a date / SKU / quantity skipped` : ''}${rsTest() ? ' · test site: kept in this visit only' : ''}.`;
 }
 /** The returns rows per brand and how far they reach: the backend cache when it exists, else the uploads. */

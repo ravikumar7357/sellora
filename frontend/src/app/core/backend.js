@@ -15,7 +15,7 @@ function showMsg(text, bad) {
 
 /** One Amazon lookup through the backend. Throws on any failure (incl. `ok:false` in the payload). */
 async function callApi(asinOrUrl, priceOverride) {
-  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'config/api was not read'));
+  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'its address could not be read'));
   const url = new URL(API.url);
   url.searchParams.set('key', API.key);
   url.searchParams.set('asin', asinOrUrl);

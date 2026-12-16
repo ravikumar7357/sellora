@@ -202,7 +202,7 @@ $('accessSave').onclick = async () => {
     // --- say what was saved ---
     const factoryOnly = replTabs.length && !repl;
     $('accessMsg').textContent = `Saved. ${email} ${admin ? 'is an admin.' : 'now has what the list below shows.'}`
-      + (factoryOnly ? ' Factory sections only, so this account reads nothing else in Firestore —'
+      + (factoryOnly ? ' Factory sections only, so this account reads nothing else in Sellora\'s database —'
         + ' no replenishment data, no purchase orders, no backend key.' : '')
       + (replTabs.includes('vend') ? ' The Vendor Portal shows that person only their own vendor\u2019s orders.' : '')
       + (brands.length ? ` · ${brands.map(b => BRAND_NAME[b]).join(' and ')} only.` : '');
@@ -211,7 +211,7 @@ $('accessSave').onclick = async () => {
     fillAccessForm(null);
     loadAccessList();
   } catch (e) {
-    $('accessMsg').textContent = 'Could not save: ' + (e.message || e);
+    $('accessMsg').textContent = saveErrWords(e);
   }
 };
 

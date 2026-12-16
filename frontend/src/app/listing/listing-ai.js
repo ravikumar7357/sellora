@@ -1216,7 +1216,7 @@ function aiStyleBodyHtml(r, err) {
   const guides = Object.values(tab.guides || {}).sort((a, b) => (b.n || 0) - (a.n || 0));
   const L = r && r.learning;
   const state = L && !L.finished && !L.stopped ? `Learning now: ${L.done} of ${L.of} product types done` : tab.stopped ? aiEsc(tab.stopped)
-    : tab.finishedAt ? `Learnt ${aiDay(tab.finishedAt)} from ${Number(tab.read || 0).toLocaleString('en-US')} listings · ${aiUsd(tab.costUsd || 0)}` : 'Not learnt yet — Umesh runs aiLearnStyle() once in the Apps Script editor';
+    : tab.finishedAt ? `Learnt ${aiDay(tab.finishedAt)} from ${Number(tab.read || 0).toLocaleString('en-US')} listings · ${aiUsd(tab.costUsd || 0)}` : 'Not learnt yet — your Sellora admin runs the house style learning once';
   const head = `<div class="ai-style-h"><span class="muted">${state}</span> <button type="button" class="ghost im-b" data-ai-style-act="learn" title="Reads every listing again and writes new draft guides (checked against the month's AI limit first)">Learn again</button></div>`;
   if (!guides.length) return head;
   return head + guides.map(g => {
@@ -1235,7 +1235,7 @@ async function aiStyleApprove(pt, at, box) {
   const by = (typeof ME !== 'undefined' && ME && ME.email) || '';
   const name = typeof sqName === 'function' ? sqName(by) : by;
   const item = { at: Number(at), approvedAt: Date.now(), by, name };
-  try { if (typeof lsSave === 'function') await lsSave('listingrules', AI_STYLE_DOC, { items: { [pt]: item } }); } catch (e) { if (box) box.insertAdjacentHTML('beforeend', `<div class="err">Not saved: ${aiEsc(e.message || e)}</div>`); return null; }
+  try { if (typeof lsSave === 'function') await lsSave('listingrules', AI_STYLE_DOC, { items: { [pt]: item } }); } catch (e) { if (box) box.insertAdjacentHTML('beforeend', `<div class="err">${aiEsc(saveErrWords(e))}</div>`); return null; }
   AI.styleOk = Object.assign({}, AI.styleOk || {}, { [pt]: item });
   if (box) box.innerHTML = aiStyleBodyHtml(AI.styleTab, '');
   return item;

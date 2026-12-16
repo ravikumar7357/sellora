@@ -137,7 +137,7 @@ const imEsc = str => String(str == null ? '' : str).replace(/[<>&"]/g, ch => ({ 
 
 // POST to the backend: the write key and the signed-in person's token go with the body; the answer is parsed as JSON.
 async function imPost(body) {
-  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'config/api was not read'));
+  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'its address could not be read'));
   // text/plain keeps it a simple request: Apps Script cannot answer a CORS preflight.
   /* A write carries its own key (config/api writeKey, once set) and the signed-in person's token (2026-10-17). */
   let idToken = '';

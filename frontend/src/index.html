@@ -484,7 +484,7 @@
       <section class="accg" data-accg="other"><header><h4>Other</h4><span class="accg-n"></span><span class="accg-app"></span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
         <div class="accg-boxes"></div>
         <div class="accg-rights">
-          <label class="accg-right" title="For the production team's own app, which lives in a different Firebase project. It may READ the published order list and WRITE only its own Production column — nothing else in this project, not an order, not a status."><input id="accessProd" type="checkbox"> <b>Old production app</b> <span class="muted">— read orders, write the Production column</span></label>
+          <label class="accg-right" title="For the production team's own app, which lives in a different project. It may READ the published order list and WRITE only its own Production column — nothing else in this project, not an order, not a status."><input id="accessProd" type="checkbox"> <b>Old production app</b> <span class="muted">— read orders, write the Production column</span></label>
         </div></section>
     </div>
     <div class="row" style="margin-top:14px">
@@ -1108,7 +1108,7 @@
           <div class="sta-pf" id="stPf" role="group" aria-label="Filter by product and campaign"></div></div>
         <div class="sta-acts">
           <button id="stPlanBtn" class="ghost sta-planbtn" type="button" title="The 5–7 moves worth making first, from Sellora's top suggestions; one click ticks each move's rows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Plan my moves</button>
-          <button id="stRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the adsActions database rule is deployed.">Review list<span id="stRlN" class="sta-n hide">0</span></button>
+          <button id="stRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the shared review list is switched on.">Review list<span id="stRlN" class="sta-n hide">0</span></button>
           <button id="stCsv" class="ghost" type="button" title="Every row of the view on screen, under the filters and the date window, as a CSV">Export</button><button id="stXl" class="ghost pk-xl" type="button" data-pkxl="st" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
           <button id="stSetBtn" class="ghost" type="button" title="Brand terms, product words, blocked words, competitor brands, break-even">Lists &amp; settings</button>
         </div>
@@ -1258,7 +1258,7 @@
         <div class="sta-fld sta-pff"><span class="sta-lab" title="A search term belongs to an ad group, so it shows under every product in that ad group.">Filter by product and campaign</span>
           <div class="sta-pf" id="ngPf" role="group" aria-label="Filter by product and campaign"></div></div>
         <div class="sta-acts">
-          <button id="ngRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the adsActions database rule is deployed.">Review list<span id="ngRlN" class="sta-n hide">0</span></button>
+          <button id="ngRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the shared review list is switched on.">Review list<span id="ngRlN" class="sta-n hide">0</span></button>
           <button id="ngCsv" class="ghost" type="button" title="Every row after the filters and the date window, as a CSV">Export</button><button id="ngXl" class="ghost pk-xl" type="button" data-pkxl="ngram" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
           <button id="ngXlsx" class="ghost hide" type="button" title="The Waste patterns on screen and the campaigns each would be negated in, as an Excel file">Download Excel</button>
         </div>
@@ -1333,7 +1333,7 @@
         <div class="sta-fld sta-pff"><span class="sta-lab" title="Placement figures are per campaign, so they cover every product in it.">Filter by product and campaign</span>
           <div class="sta-pf" id="plcPf" role="group" aria-label="Filter by product and campaign"></div></div>
         <div class="sta-acts">
-          <button id="plxRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the adsActions database rule is deployed.">Review list<span id="plxRlN" class="sta-n hide">0</span></button>
+          <button id="plxRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the shared review list is switched on.">Review list<span id="plxRlN" class="sta-n hide">0</span></button>
           <button id="plcCsv" class="ghost" type="button" title="The decisions table, the placement totals and the spend with no orders, as one CSV">Export</button><button id="plcXl" class="ghost pk-xl" type="button" data-pkxl="plc" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
       </div>
@@ -1417,7 +1417,7 @@
     <div class="card sta-barcard pk-controls">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
-          <select id="dpBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option><option value="ALL">Both brands</option></select></div>
+          <select id="dpBrand" class="sta-brandsel" aria-label="Brand"><option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
         <div class="sta-fld"><span class="sta-lab" title="The last 7, 14 or 30 days of the uploaded hourly data, ending on its last day">Period</span>
           <div class="seg" id="dpPeriod" role="group" aria-label="Period"></div></div>
         <div class="sta-fld"><span class="sta-lab" title="Observe: look only. Review: save, send to review, apply. Auto: Sellora's hourly job (locked)">Mode</span>
@@ -1427,7 +1427,7 @@
         <div class="sta-acts">
           <button id="dpDemoBtn" class="ghost" type="button" aria-pressed="false" title="The whole page on made-up figures, to see it without an upload. Nothing is saved or sent while it is on.">Demo data</button>
           <button id="dpUpBtn" class="ghost" type="button" aria-haspopup="dialog" title="The Sponsored Products campaign report, Time unit Hourly, from the Ads console's Report Center">Upload hourly report</button>
-          <button id="dpRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the adsActions database rule is deployed.">Review list<span id="dpRlN" class="sta-n hide">0</span></button>
+          <button id="dpRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the shared review list is switched on.">Review list<span id="dpRlN" class="sta-n hide">0</span></button>
           <button id="dpLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
           <button id="dpCsv" class="ghost" type="button" title="Every hour of the week on screen, with the schedule and the proposal, as a CSV">Export</button><button id="dpXl" class="ghost pk-xl" type="button" data-pkxl="daypart" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
@@ -1478,7 +1478,7 @@
     <div class="card sta-barcard pk-controls">
       <div class="toolbar sta-top">
         <div class="sta-fld"><span class="sta-lab">Brand</span>
-          <select id="igBrand" class="sta-brandsel" aria-label="Brand"><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option><option value="ALL">Both brands</option></select></div>
+          <select id="igBrand" class="sta-brandsel" aria-label="Brand"><option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
         <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
           <input id="igQ" type="search" placeholder="SKU, ASIN, title or campaign" aria-label="Search the products" autocomplete="off"></label>
         <div class="sta-fld"><span class="sta-lab" title="The filters on screen, kept under a name in this browser (ten at most). The address holds them too.">Views</span>
@@ -1486,7 +1486,7 @@
         <div class="sta-acts">
           <button id="igDemoBtn" class="ghost" type="button" aria-pressed="false" title="The page on made-up figures. Nothing is saved, sent or applied while it is on.">Demo data</button>
           <button id="igBulkBtn" class="ghost" type="button" title="Amazon's bulk file for the ticked rows: works today, with no switch">Download bulk file</button>
-          <button id="igRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the adsActions database rule is deployed.">Review list<span id="igRlN" class="sta-n hide">0</span></button>
+          <button id="igRlBtn" class="ghost sta-rl" type="button" title="Kept in this browser until the shared review list is switched on.">Review list<span id="igRlN" class="sta-n hide">0</span></button>
           <button id="igLegendBtn" class="ghost" type="button" aria-haspopup="dialog">How Sellora decides</button>
           <button id="igCsv" class="ghost" type="button" title="Every product on this page, as a CSV">Export</button><button id="igXl" class="ghost pk-xl" type="button" data-pkxl="invguard" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
@@ -3056,7 +3056,7 @@
           </select></div>
       </div>
       <label style="margin-top:10px">Run by <span style="font-weight:400">— whose job this is</span></label>
-      <input id="dpBy" list="dpByList" placeholder="e.g. Ravi" maxlength="40">
+      <input id="dpBy" list="dpByList" placeholder="e.g. your name" maxlength="40">
       <datalist id="dpByList"></datalist>
       <div class="row" style="margin-top:14px;gap:8px">
         <button id="dpClear" class="ghost" style="flex:0 0 90px;color:var(--bad)">Clear</button>
@@ -3091,7 +3091,7 @@
       <div class="muted" id="hdaSpan" style="font-size:12px;margin-top:4px"></div>
       <div class="row" style="gap:8px;margin-top:10px">
         <div style="flex:1"><label>Discount %</label><input id="hdaVal" type="number" min="1" max="90" step="1" placeholder="40"></div>
-        <div style="flex:1"><label>Run by</label><input id="hdaBy" list="hdaByList" placeholder="e.g. Ravi" maxlength="40"><datalist id="hdaByList"></datalist></div>
+        <div style="flex:1"><label>Run by</label><input id="hdaBy" list="hdaByList" placeholder="e.g. your name" maxlength="40"><datalist id="hdaByList"></datalist></div>
       </div>
       <label style="margin-top:10px">Note <span style="font-weight:400">— why, and what it did</span></label>
       <textarea id="hdaNote" rows="2" maxlength="300" placeholder="Cleared 300 units before the new print landed. BSR 12k → 3k, held for two weeks."></textarea>

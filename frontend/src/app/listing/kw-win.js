@@ -184,7 +184,7 @@ async function kwScoutRun() {
   catch (e) {
     const m = String((e && e.message) || e);
     KW.running = false; KW.runErr = true;
-    KW.runMsg = /not data|did not return|Unknown|kwsAsk_/i.test(m) ? 'Run now did not start: the backend does not have the scout yet (KeywordScout.gs is waiting to be deployed).' : 'Run now did not start: ' + m;
+    KW.runMsg = /not data|did not return|Unknown|kwsAsk_/i.test(m) ? 'Run now did not start: the backend does not have the scout yet (your Sellora admin needs to switch it on).' : 'Run now did not start: ' + m;
     kwPanelDraw();
     return null;
   }

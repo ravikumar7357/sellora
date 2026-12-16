@@ -32,7 +32,7 @@ async function baApiWait() {
 }
 async function baCallNet(params, keepText) {
   await baApiWait();
-  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'config/api was not read'));
+  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'its address could not be read'));
   const url = new URL(API.url);
   url.searchParams.set('key', API.key);
   Object.entries(params).forEach(([key, value]) => {
@@ -52,8 +52,7 @@ async function baCallNet(params, keepText) {
   } catch (e) {
     if (/^\s*</.test(text)) {
       throw new Error('The backend answered with a Google web page instead of data — this account '
-        + 'is not allowed to run it. In the Apps Script editor: Deploy → Manage deployments '
-        + '→ edit → "Who has access" must be Anyone, and "Execute as" must be Me. '
+        + 'is not allowed to run it. Ask your Sellora admin to check who has access to the backend. '
         + '(HTTP ' + res.status + ')');
     }
     throw new Error('The backend sent something that is not data: ' + text.slice(0, 120));

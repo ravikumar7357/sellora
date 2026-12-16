@@ -762,7 +762,7 @@ function rbshDrDraw() {
     + `<div class="rb-cols"><section><h4 class="rb-h4">File it in Seller Central <small>verify the menu names the first time</small></h4><ol class="rb-steps">${RBSH_STEPS.map(s => `<li>${rbEsc(s)}</li>`).join('')}</ol></section>`
     + `<section><h4 class="rb-h4">Still missing</h4>${miss.length ? `<ul class="rb-steps">${miss.map(x => `<li>${rbEsc(x.t)}</li>`).join('')}</ul>` : '<p class="rb-muted">Nothing: the invoice and the proof of delivery (or tracking) are there.</p>'}</section></div></section>`;
   $('rbshDrBody').innerHTML = head + items + ev + txt + rbshTrackHtml(c);
-  $('rbshDrNote').innerHTML = st.msg || (RBC.where === 'fs' ? 'Saved to the shared case list (reimbCases), with who and when.' : RBC.where === 'sample' ? 'Sample data: kept in this browser only.' : 'Kept in this browser only until the shared case list is switched on.');
+  $('rbshDrNote').innerHTML = st.msg || (RBC.where === 'fs' ? 'Saved to the shared case list, with who and when.' : RBC.where === 'sample' ? 'Sample data: kept in this browser only.' : 'Kept in this browser only until the shared case list is switched on.');
   $('rbshDrSave').textContent = I.locked ? 'Save' : 'Save draft';
   $('rbshDrFile').classList.toggle('hide', I.locked);
   $('rbshDrFile').disabled = !I.list.length;
@@ -825,7 +825,7 @@ async function rbshSave(act, o) {
   const extra = Object.assign({ part: part.n }, ['stage', 'filed', 'payment-confirmed'].includes(act) ? { from: from === 'none' ? 'draft' : from, to } : {},
     act === 'draft-saved' ? { items: items.length } : {}, act === 'filed' ? { caseId: patch.caseId } : {}, o.extra || {});
   try { await rbCaseSave(rec, patch, act, extra); }
-  catch (e) { st.msg = `<span class="sta-bad">Not saved: ${rbEsc((e && e.message) || e)}</span>`; rbshDrDraw(); return false; }
+  catch (e) { st.msg = `<span class="sta-bad">${rbEsc(saveErrWords(e))}</span>`; rbshDrDraw(); return false; }
   const n = part.n, key = sh.key;
   RBSH.note = `Saved: ${rbEsc(sh.id)}${parts.length > 1 ? ` case ${n}` : ''} · ${rbEsc(RBSH_STAGE[to].t)}.`;
   rbRedrawAll();
@@ -920,7 +920,7 @@ async function rbshOpenFile(id) {
 function rbshLegendHtml() {
   const D = RB.DEADLINE.inbound;
   return '<h4>The numbers, per SKU</h4><ul>'
-    + '<li><b>Shipped</b> and <b>received</b>: Amazon\'s shipment data (the backend\'s <i>reimbInbound</i>, else the shipment contents uploaded). No received count: the Inventory Ledger\'s Receipts for that shipment and FNSKU. Both there and different: both are shown and the <b>larger</b> is used (Amazon may have received more since the export).</li>'
+    + '<li><b>Shipped</b> and <b>received</b>: Amazon\'s shipment data (read by the backend, else the shipment contents uploaded). No received count: the Inventory Ledger\'s Receipts for that shipment and FNSKU. Both there and different: both are shown and the <b>larger</b> is used (Amazon may have received more since the export).</li>'
     + '<li><b>Difference</b> = received − shipped: red short, amber over, green match. <b>Found later</b>: the units the ledger shows beyond the export\'s count; they come off the shortage.</li>'
     + '<li><b>Already reimbursed</b>: Amazon\'s Inbound payouts for that FNSKU (Reimbursements report), dated on or after the start, given to the oldest shipment first.</li>'
     + '<li><b>Overages</b> are shown, never claimed. Amazon may offset them against the shortages of the same shipment.</li></ul>'

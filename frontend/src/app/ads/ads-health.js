@@ -955,7 +955,7 @@ const ADSH = (() => {
   function staWarm(c) {
     if (HS.sta.st !== 'idle' || typeof staLoad !== 'function' || !(ST.loaded || (c && c.st === 'ready' && HS.st === 'ready'))) return;
     HS.sta.st = 'loading';
-    staLoad().then(() => { HS.sta.st = ST.loaded && ST.extra ? 'ready' : 'failed'; HS.sta.err = ST.loadErr || ''; },
+    staLoad().then(() => { HS.sta.st = ST.loaded && ST.extra ? 'ready' : 'failed'; HS.sta.err = ST.loadErr || ST.extraErr || ''; },
       e => { HS.sta.st = 'failed'; HS.sta.err = String((e && e.message) || e); })
       .then(() => { HS.ver++; paint(); });
   }

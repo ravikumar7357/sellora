@@ -1177,7 +1177,7 @@ $('ngSelAdd').addEventListener('click', async () => {
     if (!g) continue;
     const q = ngQuick(g, dayUsed);
     if (q.skip) { skipped.push(`"${g.term}" (${q.skip})`); continue; }
-    try { for (const it of q.items) { await staRlSave(it); added.push(it); } } catch (x) { skipped.push(`"${g.term}" (could not save: ${x.message || x})`); }
+    try { for (const it of q.items) { await staRlSave(it); added.push(it); } } catch (x) { skipped.push(`"${g.term}" (could not save: ${saveErrWhy(x)})`); }
   }
   NGS.sel.clear();
   STM = null;

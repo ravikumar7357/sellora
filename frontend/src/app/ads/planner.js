@@ -242,7 +242,7 @@ async function dFetchImages() {
     // The credentials message is worth saying once in plain words rather than three times as a raw
     // API error — it is a setup problem, not something retrying will ever fix.
     const credGap = fails.some(f => /credentials missing/i.test(f))
-      ? ['CPC has no SP-API credentials in Script Properties, so its own account cannot be asked at all — '
+      ? ['CPC has no SP-API credentials set up (ask your Sellora admin), so its own account cannot be asked at all — '
         + 'those photos came from Ridhi\'s credentials instead']
       : [];
     dMsg([summary, ...note, ...credGap, ...fails.filter(f => !/credentials missing/i.test(f)).slice(0, 2)].join(' · '),
@@ -653,7 +653,7 @@ async function dPlanSave(clear) {
   try {
     await saveDeals(false);
     dMsg('Saved.');
-  } catch (e) { dMsg('Could not save: ' + (e.message || e), true); }
+  } catch (e) { dMsg(saveErrWords(e), true); }
 }
 // The deal box's buttons: Save, Clear (removes the deal) and Cancel.
 $('dpSave').onclick = () => dPlanSave(false);
@@ -730,5 +730,5 @@ $('devSave').onclick = async () => {
   try {
     await saveDeals(false);
     $('devMsg').textContent = `Saved — ${n} is now ${s} → ${e2}.`;
-  } catch (err) { $('devMsg').textContent = 'Could not save: ' + (err.message || err); }
+  } catch (err) { $('devMsg').textContent = saveErrWords(err); }
 };

@@ -180,7 +180,7 @@ async function rbCaseSave(rec, patch, act, extra) {
 // Where the records are kept, in the bar's small line.
 function rbStoreNote() {
   if (RBC.where === 'sample') return '<span class="sta-dash">Sample data: case records made here are kept in this browser only and never reach the shared list.</span>';
-  if (RBC.where === 'local') return '<span class="sta-bad">Kept in this browser only.</span> <span>The shared case list needs its database rule (Ravi: reimbCases in firestore.rules). Until then nobody else sees these, and clearing the browser loses them.</span>';
+  if (RBC.where === 'local') return '<span class="sta-bad">Kept in this browser only.</span> <span>The shared case list needs its database rule (ask your Sellora admin to allow this). Until then nobody else sees these, and clearing the browser loses them.</span>';
   return '';
 }
 
@@ -659,7 +659,7 @@ function rbUpDraw() {
       + `<p class="rb-muted">${last}</p>`
       + `<label class="sta-btn dim rb-file${b ? '' : ' is-off'}"><input type="file" accept=".txt,.csv,.tsv,text/plain,text/csv" data-upk="${k}"${b ? '' : ' disabled'}> Choose the file…</label>${res}</section>`;
   }).join('');
-  $('rbUpNote').innerHTML = !b ? '<b>Pick the brand first.</b>' : RBX.where === 'fs' ? 'Saved to the shared copy, with who and when.' : 'Kept in this browser only until the shared copy is switched on (reimbData in firestore.rules).';
+  $('rbUpNote').innerHTML = !b ? '<b>Pick the brand first.</b>' : RBX.where === 'fs' ? 'Saved to the shared copy, with who and when.' : 'Kept in this browser only until the shared copy is switched on.';
 }
 async function rbUpFile(k, file) {
   if (!file || !RB_UP.brand) return;
@@ -676,7 +676,7 @@ async function rbUpSave(k) {
   const up = RBX.uploads[b + '_' + k], m = rbMerge(k, up ? up.rows : [], r.rows);
   const dates = m.rows.map(x => x.date).sort();
   try { await rbUploadSave(b, k, m.rows, { from: dates[0] || '', to: dates[dates.length - 1] || '', file: r.file || '', kept: r.kept }); }
-  catch (e) { RB_UP.res[k] = { err: 'Not saved: ' + (e.message || e) }; rbUpDraw(); return; }
+  catch (e) { RB_UP.res[k] = { err: saveErrWords(e) }; rbUpDraw(); return; }
   RB_UP.res[k] = { saved: `${staInt(m.rows.length)} rows kept for ${RB_BRANDS[b]} (${staInt(m.replaced)} replaced, ${staInt(m.added)} added).` };
   RBD = null;
   try { await rbLoadAll(); } catch (e) { RB_ERR = String((e && e.message) || e); }
@@ -834,7 +834,7 @@ async function rbCaseDone() {
       await rbCaseSave(rbRecOf(it), Object.assign({ status: 'in_case', caseId: id, estimate: Math.round((it.value || 0) * 100) / 100 }, batch ? { batch } : {}),
         'case-created', Object.assign({ caseId: id }, batch ? { items: batch.length } : {}));
     }
-  } catch (e) { $('rbDlgNote').innerHTML = `<span class="sta-bad">Not saved: ${rbEsc(e.message || e)}</span>`; return; }
+  } catch (e) { $('rbDlgNote').innerHTML = `<span class="sta-bad">${rbEsc(saveErrWords(e))}</span>`; return; }
   rbDlgClose();
   RB_NOTE = list.length > 1 ? `Saved: ${list.length} items are in case ${rbEsc(id)}.` : `Saved: ${rbEsc(list[0].itemKey)} is in case ${rbEsc(id)}.`;
   if (typeof rbqCaseMade === 'function') rbqCaseMade(list.map(i => i.key));
@@ -844,7 +844,7 @@ async function rbCheck(k, on) {
   const list = rbDlgItems();
   if (!list.length) return;
   try { for (const it of list) await rbCaseSave(rbRecOf(it), { checks: { [k]: on } }, on ? 'proof-ticked' : 'proof-unticked', { check: k }); }
-  catch (e) { $('rbDlgNote').innerHTML = `<span class="sta-bad">The tick was not saved: ${rbEsc(e.message || e)}</span>`; }
+  catch (e) { $('rbDlgNote').innerHTML = `<span class="sta-bad">The tick was not saved: ${rbEsc(saveErrWhy(e))}.</span>`; }
 }
 // Save the inbound proof (the fields of rbProofHtml) on the item's record, with one trail step; the case text follows it.
 async function rbProofSave() {
@@ -856,7 +856,7 @@ async function rbProofSave() {
   const proof = { invoiceNo: v('rbPfInv').slice(0, 60), supplier: v('rbPfSup').slice(0, 80), invoiceLink: link.url, carrier: v('rbPfCar').slice(0, 40),
     tracking: rbTrackList(v('rbPfTrk')), deliveredOn: /^\d{4}-\d{2}-\d{2}$/.test(v('rbPfDel')) ? v('rbPfDel') : '', podAttached: !!$('rbPfPod').checked };
   try { await rbCaseSave(rbRecOf(it), { proof }, 'proof-saved', { fields: Object.keys(proof).filter(k => (Array.isArray(proof[k]) ? proof[k].length : proof[k])) }); }
-  catch (e) { $('rbPfMsg').innerHTML = `<span class="sta-bad">Not saved: ${rbEsc(e.message || e)}</span>`; return; }
+  catch (e) { $('rbPfMsg').innerHTML = `<span class="sta-bad">${rbEsc(saveErrWords(e))}</span>`; return; }
   // Redraw the dialog with the saved proof (the case text names it), keeping the case ID typed so far.
   const typed = $('rbCaseId').value, copied = RB_DLG.copied;
   rbOpen(it.key);
@@ -885,7 +885,7 @@ async function rbArchDo() {
   const note = String($('rbArchNote').value || '').trim().slice(0, 200);
   if (why === 'Other' && !note) { $('rbArchMsg').innerHTML = '<span class="sta-bad">Say why in the note.</span>'; $('rbArchNote').focus(); return; }
   try { await rbCaseSave(rbRecOf(it), { status: 'archived', reason: why, note }, 'archived', { reason: why, note }); }
-  catch (e) { $('rbArchMsg').innerHTML = `<span class="sta-bad">Not saved: ${rbEsc(e.message || e)}</span>`; return; }
+  catch (e) { $('rbArchMsg').innerHTML = `<span class="sta-bad">${rbEsc(saveErrWords(e))}</span>`; return; }
   $('rbArchDlg').classList.add('hide');
   RB_ARCH = null;
   RB_NOTE = `Archived: ${rbEsc(it.itemKey)} (${rbEsc(why)}). "Show archived" lists it, with Restore.`;
@@ -895,7 +895,7 @@ async function rbRestore(key) {
   const it = rbItemNow(key);
   if (!it) return;
   try { await rbCaseSave(rbRecOf(it), { status: 'draft', reason: '', note: '' }, 'restored'); }
-  catch (e) { RB_NOTE = `<span class="sta-bad">Not restored: ${rbEsc(e.message || e)}</span>`; rbRedrawAll(); return; }
+  catch (e) { RB_NOTE = `<span class="sta-bad">Not restored: ${rbEsc(saveErrWhy(e))}.</span>`; rbRedrawAll(); return; }
   RB_NOTE = `Restored: ${rbEsc(it.itemKey)} is back on the list.`;
   rbRedrawAll();
 }
@@ -930,7 +930,7 @@ function rbFixOpen() {
 function rbLegendHtml() {
   const dl = k => `${RB.DEADLINE[k].t} <span class="rb-tag">not confirmed yet — check in Seller Central</span>`;
   return '<h4>What is counted</h4><ul>'
-    + `<li><b>Inbound shortage</b> (shipped comes from Amazon's shipment data: the backend's <i>reimbInbound</i>, else the shipment contents uploaded). Per SKU, missing = shipped − received − the units Amazon already paid for it by itself (Inbound payouts of that FNSKU dated on or after the start, given to its shipments oldest first). Received: Amazon's shipment data; without it, the Inventory Ledger's Receipts for that shipment (the row's tooltip says which); with both, the larger (Amazon may have received more since); without either, the SKU is not judged. The start: the delivery date, else the close date, else the first check-in in the ledger. One shipment is one case. <b>Wait</b> while the shipment is not closed and until ${RB.WAIT.inbound} days after the start (Amazon may still be counting); then <b>Claim now</b>. Deadline: ${dl('inbound')}.</li>`
+    + `<li><b>Inbound shortage</b> (shipped comes from Amazon's shipment data: read by the backend, else the shipment contents uploaded). Per SKU, missing = shipped − received − the units Amazon already paid for it by itself (Inbound payouts of that FNSKU dated on or after the start, given to its shipments oldest first). Received: Amazon's shipment data; without it, the Inventory Ledger's Receipts for that shipment (the row's tooltip says which); with both, the larger (Amazon may have received more since); without either, the SKU is not judged. The start: the delivery date, else the close date, else the first check-in in the ledger. One shipment is one case. <b>Wait</b> while the shipment is not closed and until ${RB.WAIT.inbound} days after the start (Amazon may still be counting); then <b>Claim now</b>. Deadline: ${dl('inbound')}.</li>`
     + `<li><b>Lost in the warehouse</b>: one item per ledger event (its transaction ID), units = |quantity|. Still owed per FNSKU = lost − found again − units Amazon paid as lost in the warehouse, those covering the oldest event first (each only an event on or before its own date). When the ledger row has Amazon's own <b>Unreconciled Quantity</b>, that is what is still owed. <b>Wait</b> ${RB.WAIT.warehouse} days after the event (Amazon usually pays these itself), then <b>Claim now</b>. Deadline: ${dl('warehouse')}.</li>`
     + `<li><b>Damaged / destroyed in the warehouse</b>: the same, covered by Amazon's damaged (or destroyed) payouts of that FNSKU, with the same wait and deadline.</li>`
     + `<li><b>Underpaid</b>: a payout below our <b>sourcing</b> cost per unit (never the landed cost, never Amazon's own rate). Gap = (cost − paid per unit) × units. Re-check window: ${dl('recheck')}. Re-checked from Overview.</li>`
@@ -1029,7 +1029,7 @@ function rbXlSources(brand) {
   return [part('Shipment contents', 'inbound', (RBD.inbound || []).filter(inB).map(s => s.lastRecvAt || s.closedAt || s.createdAt)),
     part('Reimbursements report', 'payouts', (RBD.payouts || []).filter(inB).map(p => p.date)),
     part('Inventory Ledger', 'ledger', (RBD.ledger || []).filter(inB).map(l => l.date)),
-    ['Case records', RBC.where === 'fs' ? 'the shared case list (reimbCases)' : RBC.where === 'sample' ? 'this browser (demo data)' : 'this browser only']];
+    ['Case records', RBC.where === 'fs' ? 'the shared case list' : RBC.where === 'sample' ? 'this browser (demo data)' : 'this browser only']];
 }
 // An item's product for the first four columns (pkProdCols): an inbound shipment's short SKUs, joined, as its row shows them.
 function rbXlProd(it) {

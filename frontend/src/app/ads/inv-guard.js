@@ -47,7 +47,7 @@ const IG_CARDS = [
 const IG_CT = { ad: 'application/vnd.spProductAd.v3+json', cp: 'application/vnd.spCampaign.v3+json', ag: 'application/vnd.spAdGroup.v3+json' };
 // f: the filter row (IG_F_DEF); shown: recommendations shown per card; open: the change lists opened; touched: the person ticked
 // or unticked something (the selection bar shows only then — the default ticks live on each recommendation's own buttons).
-const IG = { brand: 'SP', q: '', box: '', sort: { k: 'cover', dir: 1 }, ticks: {}, sel: '', fday: -1, msg: '', demo: false, loaded: false, loading: null, err: '',
+const IG = { brand: 'ALL', q: '', box: '', sort: { k: 'cover', dir: 1 }, ticks: {}, sel: '', fday: -1, msg: '', demo: false, loaded: false, loading: null, err: '',
   f: { ads: '', cover: '', cmin: '', cmax: '', sell: '', act: true, deal: false, sort: 'out', parent: '' }, shown: {}, open: {}, touched: false };
 let IG_M = null;   // the model of the last draw
 
@@ -692,7 +692,7 @@ const IG_F_DEF = { ads: '', cover: '', cmin: '', cmax: '', sell: '', act: true, 
 const IG_F = (typeof pkFilters === 'function') ? pkFilters('invguard', {
   get: () => Object.assign({ brand: IG.brand, q: IG.q, box: IG.box }, IG.f, { act: IG.f.act ? '1' : '0', deal: IG.f.deal ? '1' : '' }),
   set: (o, reset) => {
-    if ('brand' in o || reset) IG.brand = ['SP', 'CPC', 'ALL'].includes(o.brand) ? o.brand : 'SP';
+    if ('brand' in o || reset) IG.brand = ['SP', 'CPC', 'ALL'].includes(o.brand) ? o.brand : 'ALL';
     if ('q' in o || reset) { IG.q = String(o.q || ''); if ($('igQ')) $('igQ').value = IG.q; }
     if ('box' in o || reset) IG.box = String(o.box || '');
     const f = Object.assign({}, reset ? IG_F_DEF : IG.f);
@@ -703,7 +703,7 @@ const IG_F = (typeof pkFilters === 'function') ? pkFilters('invguard', {
     IG.f = f;
     IG.shown = {};
   },
-  def: { brand: 'SP', act: '1', sort: 'out' }, views: 'igViews', redraw: () => renderInvGuard(),
+  def: { brand: 'ALL', act: '1', sort: 'out' }, views: 'igViews', redraw: () => renderInvGuard(),
 }) : null;
 // Stage 5: Cover as a number range — more than cmin and under cmax days (either left empty: no bound). The presets (< low,
 // < watch, > over days) fill it; typed days replace the preset. { gt, lt } (null: no bound), or null when there is none.
@@ -832,7 +832,7 @@ function igItemHtml(k, c, M, locked) {
 // What fixes a card that offers no action.
 function igFixHtml(block) {
   if (/old|time unknown|time is unknown/.test(block)) return igRsHtml();
-  if (/FC transfer/.test(block)) return '<small>Needs the FC transfer in Sellora\'s stock data (backend: stock/{brand}.rsv).</small>';
+  if (/FC transfer/.test(block)) return '<small>Needs the FC transfer in Sellora\'s stock data.</small>';
   if (/Ads entities/.test(block)) return '<button type="button" class="sta-btn sm" data-iggo="st">Open Search Term Analysis (reads the ads)</button>';
   return '';
 }
@@ -1167,10 +1167,10 @@ function igCsv() {
 function igLegendHtml() {
   const s = IG_M ? IG_M.set : IG_DEF;
   return [
-    ['The data — every number from a store another page uses', 'Stock: the Forecast\'s read of stock/{brand} (viLoad): fulfillable and inbound per SKU, with its time. FC transfer is not stored there: shown "—", and the cards that need it offer no action. Units, sales, ad spend and ad sales per ASIN: Product Performance\'s own sums (pxSumAsin over WDAY, the nightly per-day caches; 45 days kept). Product ads, their state and 30-day impressions: Search Term Analysis\'s ad-group store (Amazon\'s advertised-product report). Campaigns, bids: the ads entities. Brand 7-day totals: the Overview. Old stock: Inventory Age. Deals: the Deal Calendar. The join SKU ↔ ASIN: Listing Health\'s snapshot; rows that do not join are listed, never guessed.'],
+    ['The data — every number from a store another page uses', 'Stock: the Forecast\'s read of the saved stock: fulfillable and inbound per SKU, with its time. FC transfer is not stored there: shown "—", and the cards that need it offer no action. Units, sales, ad spend and ad sales per ASIN: Product Performance\'s own sums (over the nightly per-day caches; 45 days kept). Product ads, their state and 30-day impressions: Search Term Analysis\'s ad-group store (Amazon\'s advertised-product report). Campaigns, bids: the ads entities. Brand 7-day totals: the Overview. Old stock: Inventory Age. Deals: the Deal Calendar. The join SKU ↔ ASIN: Listing Health\'s snapshot; rows that do not join are listed, never guessed.'],
     ['The numbers', `Velocity = units in the ${s.win}-day window ÷ its days (Sellora keeps no daily stock history, so days at 0 stock cannot be taken out). Cover = (fulfillable + FC transfer) ÷ velocity; with inbound (shipped + receiving) too. Runs out = today + cover. Spend at risk = the 7-day ad spend ÷ 7 × the days out of stock in the next 7.`],
     ['The cards', `Out of stock & advertised: fulfillable 0, none in FC transfer, a product ad running → pause. In FC transfer: few fulfillable but units in transfer → keep / enable (never paused). Low cover: under ${s.low} days → pause or bids −30% (only where it is the only product); watch under ${s.watch}. Back in stock: Sellora's own stock pauses whose cover is back ≥ ${s.low} days → enable. Ready to advertise: ≥ ${s.ready} fulfillable and 0 impressions in Amazon's 30-day report → enable / create an Auto campaign (review first). Overstock: cover > ${s.over} days → enable, bids +15% only under target. Campaign safety: a running campaign whose every product is out of stock or paused for stock → pause. One product in one card.`],
-    ['Never automatic', `Nothing here changes Amazon by itself. Apply works only with Search Term Analysis's switches (config/adsApply and your Apply right), dry run first, each change with an undo; a pause rests on stock no older than ${IG_STALE_H} hours. Launch / ranking campaigns and changes already in the review list are not pre-ticked; a deal in the next 7 days is flagged.`],
+    ['Never automatic', `Nothing here changes Amazon by itself. Apply works only with Search Term Analysis's switches (the Apply switch and your Apply right), dry run first, each change with an undo; a pause rests on stock no older than ${IG_STALE_H} hours. Launch / ranking campaigns and changes already in the review list are not pre-ticked; a deal in the next 7 days is flagged.`],
     ['Why Sellora remembers stock pauses', 'Every stock change is a review item (kind "stock") in PPC History, so "Back in stock" knows what Sellora paused — and enables only those, never a pause someone made for another reason.'],
   ].map(([t, x]) => `<h4>${t}</h4><p>${staEsc(x)}</p>`).join('');
 }
@@ -1249,7 +1249,7 @@ function igXlSpec() {
     page: IG_NAME, brand: staBrandName(b), from: lo, to: hi, demo: !!IG.demo,
     winNote: `velocity: units over the ${set.win}-day window${cut ? ` (cut to the ${Math.round((Date.parse(hi) - Date.parse(lo)) / 864e5) + 1} days held)` : ''} · ad spend and sales: 7 days ${pkRange(sdShift(S.today, -7), hi)} · impressions: Amazon's 30-day advertised-product report · stock as saved`,
     sources: [['Stock (the Forecast\'s store)', st.at ? `${st.at}${h != null ? ` (${Math.round(h)} h old)` : ''}` : 'read · its time unknown'],
-      ['Units & ad figures (PPC & Organic\'s daily figures)', S.wAt ? `${S.wAt} · from ${S.wFrom || S.today}` : ''], ['Product ads (adGroup cache)', (S.ag[b] || {}).stAt || ''], ['Campaigns (ads entities)', S.entAt || '']],
+      ['Units & ad figures (PPC & Organic\'s daily figures)', S.wAt ? `${S.wAt} · from ${S.wFrom || S.today}` : ''], ['Product ads (Amazon\'s advertised-product report)', (S.ag[b] || {}).stAt || ''], ['Campaigns (ads entities)', S.entAt || '']],
     filters: [['Search', IG.q.trim()], ['Show', IG.box === 'watch' ? 'Watch' : IG.box === 'risk' ? 'Spend at risk' : IG.box ? cardName(IG.box) : ''],
       ['Ads', F.ads ? lab([['run', 'Running'], ['paused', 'Paused'], ['none', 'In no campaign']], F.ads) : ''],
       ['Cover', igCoverTxt(igCoverRange(F, set))],

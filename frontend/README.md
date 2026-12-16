@@ -85,6 +85,18 @@ exactly as before; `localStorage.removeItem('sellora.layout')` brings the layout
 checks that every id, class and sentence the layout finds the page by is still in `src/`: an edit to `src/` (or a fix
 copied over from Pricing-App) that renames one fails there.
 
+## Save errors in plain words
+
+A failed save never shows the database's code or its English ("Not saved: permission-denied."). `core/save-errors.js`
+puts it in words; use it for every new message about a failed save or read:
+
+- `saveErrWords(e)`: the whole sentence, one full stop: "You don't have permission to save this." or "Not saved: …."
+- `saveErrWhy(e)`: the reason alone, to go inside a sentence: `'Could not save the mark (' + saveErrWhy(e) + ').'`
+- `readErrWhy(e)`: the same for a failed read ("you don't have permission to see this").
+
+Our own messages are shown as they are, without their last full stop (so "… not saved.." cannot happen). A code is never
+shown. `tests/sellora-save-errors-test.js` fails when a screen shows a failed save's `e.message` or `e.code` as it is.
+
 ## The copied tests
 
 They pass on the copy exactly as they do on Pricing-App. On 4 Dec 2026 (devA `3bde6360`): 91 suites pass, and

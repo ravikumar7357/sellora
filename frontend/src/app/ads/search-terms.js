@@ -61,7 +61,9 @@
 
 // The three caches and the optional five (each null until the backend writes it); costErr when unit costs could not be read.
 // wx: the 14- and 60-day caches (stD14, stD60, tgtD14, tgtD60) by name, once the backend writes them (THE DATE WINDOW).
-let ST = { at: '', terms: {}, tgts: {}, ag: {}, loaded: false, extra: false,
+// extra: every optional one read (or not written yet); one that could not be read leaves it false — extraErr says why — and
+// the next try reads them again (staLoadSure).
+let ST = { at: '', terms: {}, tgts: {}, ag: {}, loaded: false, extra: false, extraErr: '',
   ent: null, set: null, rec: null, tset: null, trec: null, wx: {}, costs: true, costErr: '', src: {} };
 // The view, Burning money's sub-view (term / target / word), the rows of the last draw (for the export), the page and its
 // size, the sort ({ k: column, d: 1 / -1 }), the ticked rows by key, the open groups of All terms.
@@ -488,7 +490,8 @@ async function staLoad_() {
     }
     if (!ST.extra) {
       const ok = x => (x && x.d ? x : null);
-      jobs.push(Promise.all(['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'].concat(STA_WIN_MORE).map(grab)).then(([e, s, r, ts, tr, ps, pr, ...more]) => {
+      const names = ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'].concat(STA_WIN_MORE);
+      jobs.push(Promise.all(names.map(grab)).then(([e, s, r, ts, tr, ps, pr, ...more]) => {
         ST.ent = ok(e);
         ST.set = ok(s);
         ST.rec = ok(r);
@@ -498,7 +501,13 @@ async function staLoad_() {
         ST.plcr = ok(pr);
         ST.wx = {};
         STA_WIN_MORE.forEach((n, i) => { if (ok(more[i])) ST.wx[n] = more[i]; });
-        ST.extra = true;
+        // Done only when every one was read or is not written yet (16 Dec 2026: they failed, were marked done anyway and said
+        // "could not be read" until a reload; a read made before the backend's address is known now waits for it in baCallNet).
+        // What was read is used meanwhile; one that could not be read leaves this undone, so the next try reads them again
+        // (staLoadSure, as the three: 21 Nov).
+        const bad = names.find(n => ST.src[n] && !ST.src[n].ok && !ST.src[n].off);
+        ST.extra = !bad;
+        ST.extraErr = bad ? String(ST.src[bad].err || '') : '';
         Object.keys(STA_ENTX).forEach(k => delete STA_ENTX[k]);
       }));
       jobs.push(cpLoadBasics().catch(() => { /* break-even and stock stay unknown */ }));
@@ -517,8 +526,9 @@ async function staLoad_() {
 // Is there search-term data to draw — loaded now, read before (kept on screen while newer data loads), or handed over by
 // the Overview (ads-health.js)?
 const staHave = () => !!(ST.loaded || ST.had);
-// The load, tried again by itself while the nightly caches cannot be read: after 2, 4, 6 and 8 seconds (about 20 s in all).
-// Each try redraws the screens on view (they say which try it is); true once the data is here, false when every try failed
+// The load, tried again by itself while the nightly caches — or the optional ones (16 Dec 2026) — cannot be read: after 2, 4,
+// 6 and 8 seconds (about 20 s in all). Each try redraws the screens on view (they say which try it is, or draw what is read);
+// true once the three are here (with the optional ones, or without them after the last try), false when every try failed
 // (ST.loadErr says why). Nothing is kept from a failure: the next call starts again. Callers share one run.
 const STA_RETRY_WAITS = [2000, 4000, 6000, 8000];
 let STA_SURE = null, STA_TRY = 0;
@@ -529,8 +539,8 @@ function staLoadSure() {
       for (let i = 0; ; i++) {
         STA_TRY = i + 1;
         try { await staLoad(); } catch (e) { ST.loadErr = String((e && (e.message || e.code)) || e); }
-        if (ST.loaded) return true;
-        if (i >= STA_RETRY_WAITS.length) return false;
+        if (ST.loaded && ST.extra) return true;
+        if (i >= STA_RETRY_WAITS.length) return ST.loaded;
         staRedrawAds();
         await new Promise(res => setTimeout(res, STA_RETRY_WAITS[i]));
       }
@@ -2418,7 +2428,7 @@ function staSrcState() {
     if (!xs.length) return '';
     const bad = xs.find(x => !x.ok && !x.off);
     if (bad) { notes++; block = true; return `<span class="sta-bad" title="${staEsc(bad.err)}">✗ ${label}: could not be read</span>`; }
-    if (xs.every(x => x.off)) return `<span class="sta-dash" title="The Ads backend has not written it yet (Ravi switches it on)">${label}: not switched on yet</span>`;
+    if (xs.every(x => x.off)) return `<span class="sta-dash" title="The Ads backend has not written it yet (your Sellora admin switches it on)">${label}: not switched on yet</span>`;
     const ok = xs.filter(x => x.ok);
     const at0 = ok.map(x => x.at).filter(Boolean).sort()[0] || '';
     const t0 = staStamp(at0);
@@ -2955,7 +2965,7 @@ async function staQuickNeg(key, phrase, btn) {
     items = [staNegItem(r, 'negativePhrase', lvl)];
   }
   if (btn) btn.disabled = true;
-  try { for (const it of items) await staRlSave(it); } catch (e) { stFoot(`<span>Could not add it: ${staEsc(e.message || e)}</span>`, true); return; }
+  try { for (const it of items) await staRlSave(it); } catch (e) { stFoot(`<span>Could not add it: ${staEsc(saveErrWhy(e))}.</span>`, true); return; }
   STM = null;
   renderSt();
   staAddedFoot(items, `Added a ${phrase ? 'negative phrase' : r.asin ? 'negative ASIN target' : 'negative exact'} for "${staEsc(r.term)}" to the review list.`);
@@ -3526,8 +3536,8 @@ function staApplySteps() {
   const c = ADS_CFG;
   return [
     { ok: !!(c.editor || c.on), s: 'Amazon edit permission (Editor role on the Ads login)', t: 'Amazon lets Sellora edit ads (the Ads login gets the Editor role)', who: 'Amazon Ads account admin' },
-    { ok: !!(c.route || c.on), s: 'the backend Apply route', t: 'The backend\'s Apply and Undo route', who: 'Pricing-API team' },
-    { ok: !!c.on, s: 'the Apply switch', t: 'Apply switched on (config/adsApply)', who: 'Ravi' },
+    { ok: !!(c.route || c.on), s: 'the backend Apply route', t: 'The backend\'s Apply and Undo route', who: 'your Sellora admin' },
+    { ok: !!c.on, s: 'the Apply switch', t: 'Apply switched on', who: 'your Sellora admin' },
     { ok: !!(ME.admin || ME.adsApply === true), s: 'your Apply right', t: 'Your Apply right (Access screen)', who: 'an admin' },
   ];
 }
@@ -3594,7 +3604,7 @@ async function staDlgOk() {
     staAddedFoot(items, `Added ${items.length === 1 ? staEsc(staKindName(items[0])) + ' · ' + staEsc(items[0].term || items[0].target) : items.length + ' changes'} to the review list.`);
   } catch (e) {
     $('stDlgOk').disabled = false;
-    $('stDlgChecks').insertAdjacentHTML('beforeend', staCheck('bad', 'Could not save: ' + staEsc(e.message || e)));
+    $('stDlgChecks').insertAdjacentHTML('beforeend', staCheck('bad', staEsc(saveErrWords(e))));
   }
 }
 
@@ -3688,7 +3698,7 @@ async function staRlMove(x, from, patch, extra) {
     const ev = ppchMoveEvent(x.status, patch, extra);
     Object.assign(x, patch);
     x.trail = (x.trail || []).concat(ev);
-    try { await staRlSave(x, true); return ''; } catch (e) { return 'could not save: ' + (e.message || e); }
+    try { await staRlSave(x, true); return ''; } catch (e) { return 'could not save: ' + saveErrWhy(e); }
   }
   try {
     const ref = doc(db, 'adsActions', x.id);
@@ -3707,7 +3717,7 @@ async function staRlMove(x, from, patch, extra) {
     if (!res) Object.assign(x, patch, { up: Date.now(), trail });
     ST_RL.stamp++;
     return res;
-  } catch (e) { return 'could not save: ' + String((e && (e.code || e.message)) || e); }
+  } catch (e) { return 'could not save: ' + saveErrWhy(e); }
 }
 // The name of the person behind an email: the part before @ (it@ is the shared office login).
 // Only the first part, capitalised: "vishesh.gyanchandani@…" → "Vishesh" (cut at ".", "_", "+" or "@"). The one place an email
@@ -3736,7 +3746,7 @@ const STA_RL_VIEWS = ['all'].concat(STA_RL_PAGES.map(p => p[0]));
 const STA_RL_OPEN = ['review', 'approved', 'failed'];
 // Each page's button and its count.
 const STA_RL_BTN = { st: ['stRlBtn', 'stRlN'], ngram: ['ngRlBtn', 'ngRlN'], plc: ['plxRlBtn', 'plxRlN'], daypart: ['dpRlBtn', 'dpRlN'], invguard: ['igRlBtn', 'igRlN'] };
-const STA_RL_TIP_LOCAL = 'Kept in this browser until the adsActions database rule is deployed.';
+const STA_RL_TIP_LOCAL = 'Kept in this browser until the shared review list is switched on.';
 const STA_RL_TIP_FS = 'The shared review list: changes from every Ads page, waiting to be approved, then applied or downloaded as an Amazon bulk file. Opens on this page\'s changes.';
 function staRlPage(x) {
   if (!x || typeof x !== 'object') return 'other';
@@ -4044,7 +4054,7 @@ function staRlDraw() {
       : '<b>Apply at Amazon is locked</b> — waiting for ' + staApplySteps().filter(s => !s.ok).map(s => staEsc(s.s) + ' (' + staEsc(s.who) + ')').join(', ') + '. Until then approved changes download';
   } catch (e) { tail = 'Approved changes download'; }
   note.innerHTML = (ST_RL.where === 'local'
-    ? '<b>Kept in this browser only.</b> The shared review list needs its database rule (Ravi: adsActions in firestore.rules). Until then nobody else sees these, and clearing the browser loses them. '
+    ? '<b>Kept in this browser only.</b> The shared review list needs its database rule (ask your Sellora admin to allow this). Until then nobody else sees these, and clearing the browser loses them. '
     : '') + (tab === 'done' ? 'A change counts as done when Amazon\'s own record shows it (read twice a day) — a download alone is not an upload. "Undo this file" builds a bulk file that puts every change in it back.'
     : tail + ' as an Amazon bulk file, one per brand, to upload in the Ads console (Campaign manager → Bulk operations). You see every row before it downloads.'
       + (pn ? ` Approve, remove, the bulk file and Apply take the ticked rows of this view (${staEsc(pn)}); with none ticked, the file and Apply take its approved ones.` : ''));
@@ -4441,7 +4451,7 @@ function staBulkRow(x) {
         : { 'Entity': 'Product Targeting', 'Product Targeting Expression': 'asin="' + String(x.term).toUpperCase() + '"' }) };
   }
   const hit = staEntOf(x.brand, x.ag, x.kw, x.mt) || (x.kid ? { id: x.kid, kind: staKwMt(x.mt) ? 'kw' : 'tg' } : null);
-  if (!hit) return { skip: ST.ent ? "Not found in Amazon's record of keywords and targets (it may have been archived)." : "Amazon's keyword and target IDs are not read yet (backend step 1)." };
+  if (!hit) return { skip: ST.ent ? "Not found in Amazon's record of keywords and targets (it may have been archived)." : "Amazon's keyword and target IDs are not read yet." };
   const kwRow = hit.kind === 'kw';
   return { row: Object.assign(base, { 'Entity': kwRow ? 'Keyword' : 'Product Targeting', 'Operation': 'Update', 'Ad Group ID': x.ag,
     [kwRow ? 'Keyword ID' : 'Product Targeting ID']: hit.id }, x.kind === 'pause' ? { 'State': 'paused' } : { 'Bid': x.bid.to }) };
@@ -4693,7 +4703,7 @@ function staApiPlcFold(items) {
 }
 // One POST to the backend with the signed-in person's token (the same path image and fix writes use).
 async function adsPost(body) {
-  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'config/api was not read'));
+  if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'its address could not be read'));
   let idToken = '';
   try { if (auth.currentUser) idToken = await auth.currentUser.getIdToken(); } catch (e) { /* the backend says so */ }
   const res = await fetch(API.url, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
@@ -5019,7 +5029,7 @@ function staSetDraw() {
     <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Both blank: profit verdicts stay off for products without a unit cost.</small>
     <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`
     + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '');   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
-  $('stSetNote').textContent = STS.where === 'local' ? 'Kept in this browser until the lists are switched on for everyone (adsSettings in firestore.rules).' : 'Shared with everyone who has this tab.';
+  $('stSetNote').textContent = STS.where === 'local' ? 'Kept in this browser until the lists are switched on for everyone.' : 'Shared with everyone who has this tab.';
 }
 async function staSetOk() {
   const lines = id => $(id).value.split(/\n|,/).map(s => s.trim()).filter(Boolean);
@@ -5031,7 +5041,7 @@ async function staSetOk() {
     // kept on every save (the whole document is written): Inventory Guard's thresholds from their fields
     ig: typeof igSetRead === 'function' ? igSetRead(staSet(STS_B)) : (staSet(STS_B).ig || null) });
   } catch (e) {
-    $('stSetNote').innerHTML = `<span class="sta-bad">Not saved: ${staEsc(String((e && (e.code || e.message)) || e))}. Nothing changed; try again, or tell Ravi if it keeps failing.</span>`;
+    $('stSetNote').innerHTML = `<span class="sta-bad">${staEsc(saveErrWords(e))} Nothing changed.</span>`;
     return;
   }
   STS.stamp = (STS.stamp || 0) + 1;
@@ -5222,7 +5232,7 @@ $('stSelAdd').addEventListener('click', async () => {
     if (q.skip) { skipped.push(`"${r.term}" (${q.skip})`); continue; }
     try {
       for (const it of q.items) { await staRlSave(it); added.push(it); }
-    } catch (e) { skipped.push(`"${r.term}" (could not save: ${e.message || e})`); }
+    } catch (e) { skipped.push(`"${r.term}" (could not save: ${saveErrWhy(e)})`); }
   }
   ST_SEL.clear();
   STM = null;
@@ -6004,9 +6014,9 @@ function staXlSrc(list) {
 // The sources of Search Term Analysis and N-Gram Analysis.
 function staXlStSrc() {
   const w = staWin();
-  return staXlSrc([['Search terms, nightly', ['srchTerm'], ST.at], ['Keywords and targets, nightly', ['targeting'], ST.at], ['Advertised products (adGroup)', ['adGroup'], ST.at],
+  return staXlSrc([['Search terms, nightly', ['srchTerm'], ST.at], ['Keywords and targets, nightly', ['targeting'], ST.at], ['Advertised products', ['adGroup'], ST.at],
     ['Settled 7-day reports', ['stSettled', 'tgtSettled'], ST.set && ST.set.at], ['Last 7 days', ['stRecent', 'tgtRecent'], ST.rec && ST.rec.at],
-    ['IDs, bids and states at Amazon (adEntities)', ['adEntities'], ST.ent && ST.ent.at]].concat(w === '14' || w === '60' ? [[`${w} days`, ['stD' + w, 'tgtD' + w], '']] : []));
+    ['IDs, bids and states at Amazon', ['adEntities'], ST.ent && ST.ent.at]].concat(w === '14' || w === '60' ? [[`${w} days`, ['stD' + w, 'tgtD' + w], '']] : []));
 }
 const STA_XL_SORT = { stake: 'Money at stake / burned', sp: 'Spend', s: 'Sales', acos: 'ACoS', o: 'Orders', c: 'Clicks', cvr: 'CVR', cpc: 'CPC', i: 'Impressions', term: 'Search term' };
 // The workbook of the view on screen (pkExportReg 'st'); null while nothing is read.
@@ -6034,7 +6044,7 @@ function staXlSpec() {
   if (isCp) {
     const x = brands.map(b => ST.terms[b]).find(y => y && y.from) || brands.map(b => ST.ag[b]).find(y => y && y.from) || {};
     // its own sources: the ad status (adGroup cache) and the FBA stock as saved
-    more = [['Ad status (adGroup)', brands.map(b => (ST.ag[b] || {}).stAt).filter(Boolean)[0] || ''],
+    more = [['Ad status', brands.map(b => (ST.ag[b] || {}).stAt).filter(Boolean)[0] || ''],
       ['FBA stock as saved', brands.filter(b => CP.stockAt[b]).map(b => `${staBrandName(b)} ${staXlDay(CP.stockAt[b].getTime ? CP.stockAt[b].getTime() : CP.stockAt[b]) || ''}`).join(', ')]];
     from = x.from || ''; to = x.to || '';
     winNote = 'Campaign × Product: its own 30-day advertised-product report, whatever the date window';

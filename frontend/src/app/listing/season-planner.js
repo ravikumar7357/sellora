@@ -178,7 +178,7 @@ async function spLogAdd(rows) {
     await setDoc(doc(db, 'listingrules', 'seasonlog'), { rows: SP.log, at: serverTimestamp() });
     return '';
   } catch (e) {
-    return String((e && e.message) || e);
+    return saveErrWhy(e);
   }
 }
 
