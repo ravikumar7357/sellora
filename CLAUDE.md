@@ -26,8 +26,10 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
 1. **Git:** `git pull` before starting. At the end: run every check, then `git pull --rebase`, then `git push origin main`.
    Small batches, pushed often. On a clash in a shared file (`docs/ownership.md`, `docs/port-map.md`, `tools/parity.ts`,
    `backend/src/modules/index.ts`, `backend/src/core/amazon/writes.ts`), keep BOTH people's lines.
-2. **Never edit** ridhi-apps, `frontend/src`, `frontend/public` or the copied frontend tests (the page changes only after
-   the freeze). Never touch the live Apps Script: no `clasp push`, ever; `backend/apps-script/` is a read-only copy.
+2. **Never edit ridhi-apps.** Never touch the live Apps Script: no `clasp push`, ever; `backend/apps-script/` is a
+   read-only copy. **New Sellora owns its page (decided 16 Dec 2026):** `frontend/src`, `frontend/public` and
+   `frontend/tests` ARE edited here, on a branch, as a PR into `main`. The sync from ridhi-apps is switched off: never
+   run it with `--overwrite-page` (it wipes the page edits). A fix made later in ridhi-apps is copied over by hand.
 3. **No key values anywhere**: not in files in git, not in logs, not in chat. **There is NO `.env` on our PCs**: every
    setting and key lives only in the droplet's environment on DigitalOcean. Never ask anyone to fill a `.env`.
    `.env.example` is the list of NAMES: add NEW names there with no value. A missing key → list its NAME, skip that

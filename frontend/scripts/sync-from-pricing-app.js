@@ -1,5 +1,13 @@
 #!/usr/bin/env node
-/* ONE-WAY COPY: ridhi-apps/Pricing-App (today's Sellora) → this repo's frontend/. Never writes anything in ridhi-apps.
+/* SWITCHED OFF (16 Dec 2026): new Sellora owns its page now (decision "New Sellora owns its page (DevB)"). frontend/src,
+ * frontend/public and frontend/tests are edited HERE, and a fix made later in ridhi-apps is copied over BY HAND.
+ * A plain run therefore refuses: copying would overwrite the page edits made in this repo.
+ *   node frontend/scripts/sync-from-pricing-app.js --check        still works: lists the files that differ from
+ *                                                                  Pricing-App (handy when copying a fix by hand)
+ *   node frontend/scripts/sync-from-pricing-app.js --overwrite-page   the old full copy. Do NOT use it unless both
+ *                                                                  Vansh and Vishesh agreed: it wipes this repo's page edits.
+ *
+ * ONE-WAY COPY (how it worked until 16 Dec): ridhi-apps/Pricing-App (today's Sellora) → this repo's frontend/. Never writes anything in ridhi-apps.
  *
  *   node frontend/scripts/sync-from-pricing-app.js            copy, and print what changed
  *   node frontend/scripts/sync-from-pricing-app.js --check    only say what WOULD change; exit 1 if anything would
@@ -85,6 +93,12 @@ function plan(srcDir, dstDir, { skip = () => false, transform = null } = {}) {
 
 function main() {
   const check = process.argv.includes('--check');
+  if (!check && !process.argv.includes('--overwrite-page')) {
+    console.error('The page sync is switched off (16 Dec 2026): new Sellora owns its page, and frontend/ is edited here.\n' +
+      'Copy a ridhi-apps fix BY HAND instead. To only see what differs from Pricing-App: add --check.\n' +
+      '(--overwrite-page forces the old full copy and WIPES this repo\'s page edits: only if Vansh and Vishesh agreed.)');
+    process.exit(1);
+  }
   if (!fs.existsSync(path.join(PA, 'src', 'app', 'ORDER'))) {
     console.error(`Pricing-App/src/app/ORDER not found in ${RIDHI} — clone ridhi-apps next to this repo, or set RIDHI_APPS.`);
     process.exit(2);
@@ -113,7 +127,7 @@ function main() {
   }
   console.log('test path fixes: ' + Object.entries(counts).map(([k, n]) => `${k} ×${n}`).join(', '));
   if (check) {
-    console.log(total ? `${total} file(s) differ from Pricing-App — run: node frontend/scripts/sync-from-pricing-app.js` : 'frontend/ is in step with Pricing-App');
+    console.log(total ? `${total} file(s) differ from Pricing-App — the page is ours now: copy what you need BY HAND` : 'frontend/ is in step with Pricing-App');
     process.exit(total ? 1 : 0);
   }
   let from = '';

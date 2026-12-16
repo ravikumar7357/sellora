@@ -63,18 +63,14 @@ ones, so a save here is a real save. Test with screens that only read until a mo
 
 ## Keep the copy fresh
 
-All listing / sales / ads work still happens in **ridhi-apps** (Pricing-App) until the switch. To bring it over:
+**New Sellora owns its page (since 16 Dec 2026).** Edit `frontend/src`, `frontend/public` and `frontend/tests` here,
+on a branch, as a PR into `main`. The copy from ridhi-apps (Pricing-App) is switched off; ridhi-apps stays untouched and
+keeps serving old Sellora until the switch. A fix made later in ridhi-apps is copied over by hand. To see which files
+differ from Pricing-App:
 
 ```
-cd ..\ridhi-apps
-git pull                                         # the branch you want to copy (usually devA)
-cd ..\sellora
-node frontend/scripts/sync-from-pricing-app.js   # copies, prints what changed, updates SYNCED-FROM.txt
-node frontend/scripts/assemble.js
+node frontend/scripts/sync-from-pricing-app.js --check   # only lists; never copies
 ```
-
-It never writes into ridhi-apps. Never edit `frontend/src`, `frontend/public` or the copied tests here: change
-Pricing-App in ridhi-apps, then sync.
 
 ## Check it
 

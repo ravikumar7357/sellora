@@ -13,13 +13,14 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 const plain = assemble({ plain: true });
 const built = assemble();
 
-/* 1. The plain page is Pricing-App's page, byte for byte — when the copy is in step with Pricing-App. */
+/* 1. The plain page is Pricing-App's page, byte for byte — only while frontend/ has no edits of its own. Since 16 Dec 2026
+ *    new Sellora owns its page, so once the page is edited here this check is skipped (that is expected). */
 const sync = cp.spawnSync(process.execPath, [path.join(FRONT, 'scripts', 'sync-from-pricing-app.js'), '--check'], { encoding: 'utf8' });
 const paPage = path.join(RIDHI, 'Pricing-App', 'public', 'index.html');
 if (sync.status === 0 && fs.existsSync(paPage)) {
   ok('the page made here (without the switch) is byte for byte Pricing-App/public/index.html', plain === fs.readFileSync(paPage, 'utf8'));
 } else {
-  console.log('  SKIP the byte-for-byte check: the copy is not in step with Pricing-App (run node frontend/scripts/sync-from-pricing-app.js)');
+  console.log('  SKIP the byte-for-byte check: the copy is not in step with Pricing-App (expected: new Sellora owns its page since 16 Dec 2026)');
 }
 
 /* 2. The built page = the plain page + one switch script before </head> + our banner. */
