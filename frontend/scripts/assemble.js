@@ -17,6 +17,8 @@
  * backend answers each route) and runtime/backend-switch.js (sends a route to that backend). With every route on
  * "apps-script" — the default — the switch passes every request through untouched, so the page works exactly as today.
  * It also writes the page's few "/…" addresses without the leading "/" (ROOT_PATHS below), so they work under /sellora/.
+ * And it lays Sellora's PPC layout over the Advertising pages (runtime/ppc-layout.css + .js, just before the switch; see
+ * layoutParts below): how those pages look, never what they work out.
  *
  * Not supported here (Pricing-App's ORDER uses none of them today; this stops loudly if it ever does): "@shared/" and
  * "@meera/" entries, and .ts files. */
@@ -85,6 +87,36 @@ function switchScript(front = FRONT) {
   return `<script>/* Sellora backend switch: frontend/config/backend.js + runtime/backend-switch.js */\n${cfg}\n${run}</script>\n`;
 }
 
+/* SELLORA'S PPC LAYOUT (not with --plain): the Advertising pages' layout — one slim filter bar, the filters and help in
+ * side drawers, one freshness dot, the account menu (what and why: the top of runtime/ppc-layout.js). The page's own code
+ * is left as it is: the build lays a stylesheet and a classic script over the page, like the switch. They go just before
+ * the switch, so the switch stays the last thing in <head>. Off in one browser: localStorage 'sellora.layout' = 'classic'. */
+function layoutParts(front = FRONT) {
+  const css = fs.readFileSync(path.join(front, 'runtime', 'ppc-layout.css'), 'utf8');
+  const js = fs.readFileSync(path.join(front, 'runtime', 'ppc-layout.js'), 'utf8');
+  if (/<\/style/i.test(css)) throw new Error('runtime/ppc-layout.css contains "</style"');
+  if (/<\/script/i.test(js)) throw new Error('runtime/ppc-layout.js contains "</script"');
+  return `<style>/* Sellora PPC layout: frontend/runtime/ppc-layout.css */\n${css}</style>\n`
+    + `<script>/* Sellora PPC layout: frontend/runtime/ppc-layout.js */\n${js}</script>\n`;
+}
+/* The layout reads a few of the page's own values (the page on screen, last night's data dates, the page kit's words for a
+ * page, whether a page is loading, who is signed in) through window.__sxApp. Those names live in the app's one module scope,
+ * so this hook goes at its end. It only reads, and copies what it returns. One expression, no top-level name (the module's
+ * names must not clash: tests/global-names-test.js). */
+const LAYOUT_HOOK = `
+/* Sellora PPC layout (frontend/scripts/assemble.js): a read-only window onto a few of the page's values, for runtime/ppc-layout.js */
+;(() => { try { Object.defineProperty(window, '__sxApp', { configurable: true, value: Object.freeze({
+  tab: () => (typeof TAB_NOW !== 'undefined' ? TAB_NOW : ''),
+  email: () => (typeof auth !== 'undefined' && auth && auth.currentUser ? String(auth.currentUser.email || '') : ''),
+  asof: () => (typeof ADS_ASOF !== 'undefined' ? { st: ADS_ASOF.st, err: ADS_ASOF.err, d: JSON.parse(JSON.stringify(ADS_ASOF.d || {})),
+    bars: Object.fromEntries([...ADS_ASOF.bars].map(([id, x]) => [id, (x.brands || []).slice()])),
+    old: typeof ADS_ASOF_OLD !== 'undefined' ? ADS_ASOF_OLD : 2, today: typeof sdToday === 'function' ? sdToday() : '' } : null),
+  page: p => (typeof PK_PAGES !== 'undefined' && PK_PAGES[p] ? JSON.parse(JSON.stringify(PK_PAGES[p])) : null),
+  busy: () => ({ sta: typeof STA_LOADING !== 'undefined' && !!STA_LOADING, px: typeof PX !== 'undefined' && !!(PX && PX.loading),
+    asof: typeof ADS_ASOF !== 'undefined' && ADS_ASOF.st === 'loading' }),
+}) }); } catch (e) { /* the layout works without it */ } })();
+`;
+
 /* ROOT PATHS → RELATIVE (not with --plain). The page is served at https://erp.ridhiblockprint.info/sellora/, not at the
  * top of a domain, so an address starting with "/" asks the ERP's site and gets a 404 (products.js, live-data.js, the
  * logo, the Guide), or reads the ERP's page instead of Sellora's (the "new version is out" check). Written without the
@@ -112,7 +144,7 @@ function assemble({ plain = false, src = SRC, front = FRONT } = {}) {
   const files = appFiles(src);
   const parts = {
     'styles.css': () => fs.readFileSync(path.join(src, 'styles.css'), 'utf8'),
-    'app/': () => joinApp(files, src),
+    'app/': () => joinApp(files, src) + (plain ? '' : LAYOUT_HOOK),
   };
   let seen = 0;
   let out = shell.replace(/^<!--@include ([^>]+?)-->\r?\n/gm, (m, name) => {
@@ -130,7 +162,7 @@ function assemble({ plain = false, src = SRC, front = FRONT } = {}) {
   if (plain) return out;
   const head = out.indexOf('</head>');
   if (head < 0) throw new Error('src/index.html has no </head> to put the backend switch before');
-  return relativePaths(out.slice(0, head) + switchScript(front) + out.slice(head));
+  return relativePaths(out.slice(0, head) + layoutParts(front) + switchScript(front) + out.slice(head));
 }
 
 if (require.main === module) {
@@ -147,4 +179,4 @@ if (require.main === module) {
   fs.writeFileSync(PUB, out);
   console.log(`public/index.html assembled from src/ (${(Buffer.byteLength(out) / 1024).toFixed(0)} KB, sha256 ${sha(out).slice(0, 16)})`);
 }
-module.exports = { assemble, appFiles, ROOT_PATHS };
+module.exports = { assemble, appFiles, ROOT_PATHS, LAYOUT_HOOK };

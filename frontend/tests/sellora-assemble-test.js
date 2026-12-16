@@ -1,8 +1,9 @@
-/* OUR OWN TEST (never touched by the sync): frontend builds the same page as Pricing-App, plus the backend switch.
+/* OUR OWN TEST (never touched by the sync): frontend builds the same page as Pricing-App, plus the backend switch and
+ * Sellora's PPC layout (runtime/ppc-layout.*; its own test: tests/sellora-ppc-layout-test.js).
  *   node tests/sellora-assemble-test.js */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
-const { assemble, ROOT_PATHS } = require('../scripts/assemble.js');
+const { assemble, ROOT_PATHS, LAYOUT_HOOK } = require('../scripts/assemble.js');
 
 const FRONT = path.join(__dirname, '..');
 /* today's Sellora: ridhi-apps next to this repo, or RIDHI_APPS (the same rule as scripts/sync-from-pricing-app.js) */
@@ -23,16 +24,29 @@ if (sync.status === 0 && fs.existsSync(paPage)) {
   console.log('  SKIP the byte-for-byte check: the copy is not in step with Pricing-App (expected: new Sellora owns its page since 16 Dec 2026)');
 }
 
-/* 2. The built page = the plain page + one switch script before </head> + our banner. */
+/* 2. The built page = the plain page + the PPC layout + one switch script before </head> + our banner. */
 const sw = built.match(/<script>\/\* Sellora backend switch:[\s\S]*?<\/script>\n/g) || [];
 ok('the built page has exactly one backend-switch script', sw.length === 1, sw.length + ' found');
 ok('…placed just before </head>', sw.length === 1 && built.indexOf(sw[0]) + sw[0].length === built.indexOf('</head>'));
 ok('…and it comes before the app\'s module script', sw.length === 1 && built.indexOf(sw[0]) < built.indexOf('<script type="module"'));
+/* the PPC layout: its stylesheet and its classic script, once, just before the switch; its read-only hook ends the module */
+const lay = built.match(/<style>\/\* Sellora PPC layout: frontend\/runtime\/ppc-layout\.css \*\/\n[\s\S]*?<\/style>\n<script>\/\* Sellora PPC layout: frontend\/runtime\/ppc-layout\.js \*\/\n[\s\S]*?<\/script>\n/g) || [];
+ok('the built page has the PPC layout once (its stylesheet, then its script)', lay.length === 1, lay.length + ' found');
+ok('…just before the backend switch, so the switch stays the last thing in <head>', lay.length === 1 && sw.length === 1 && built.indexOf(lay[0]) + lay[0].length === built.indexOf(sw[0]));
+ok('…with runtime/ppc-layout.css and .js as they are on disk',
+  lay.length === 1 && lay[0].includes(fs.readFileSync(path.join(FRONT, 'runtime', 'ppc-layout.css'), 'utf8'))
+  && lay[0].includes(fs.readFileSync(path.join(FRONT, 'runtime', 'ppc-layout.js'), 'utf8')));
+const modAt = built.indexOf('<script type="module"'), modEnd = built.indexOf('</script>', modAt);
+ok('the layout\'s read-only hook (window.__sxApp) is in the page once, at the very end of the app\'s module',
+  built.split(LAYOUT_HOOK).length - 1 === 1 && built.indexOf(LAYOUT_HOOK) + LAYOUT_HOOK.length === modEnd);
+ok('…one expression on lines of its own: it declares no name in the module\'s one scope',
+  /^\n\/\*[^\n]*\*\/\n;\(\(\) => \{/.test(LAYOUT_HOOK) && LAYOUT_HOOK.endsWith('})();\n'));
+ok('the plain page (Pricing-App\'s) has no layout and no hook', !plain.includes('Sellora PPC layout') && !plain.includes('__sxApp'));
 const strip = s => s.replace(/<!-- =+\n {5}GENERATED FILE[\s\S]*?=+ -->/, '<!--banner-->');
 /* the build writes the root paths relative (ROOT_PATHS); undo that to compare with the plain page */
 const unroot = s => ROOT_PATHS.reduce((t, [from, to]) => t.split(to).join(from), s);
-ok('apart from the switch, the banner and the relative paths, the built page is the plain page',
-  strip(unroot(built.replace(sw[0] || '', ''))) === strip(plain));
+ok('apart from the layout, the switch, the banner and the relative paths, the built page is the plain page',
+  strip(unroot(built.replace(sw[0] || '', '').replace(lay[0] || '', '').replace(LAYOUT_HOOK, ''))) === strip(plain));
 
 /* 2b. No address in the built page starts at the domain's root: under /sellora/ it would ask the ERP's site (404). */
 for (const [from, to, want] of ROOT_PATHS) {

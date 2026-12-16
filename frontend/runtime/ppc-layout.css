@@ -1,0 +1,242 @@
+/* SELLORA'S PPC LAYOUT, the look (frontend/runtime/ppc-layout.css; what it does: runtime/ppc-layout.js). Every rule is under
+ * html.sx-on, which that script sets — with the layout off ('sellora.layout' = 'classic') none of this applies. The rules for
+ * the Advertising pages are also under body.sx-ads (one of them is on screen). Only the page's own colours and sizes are used. */
+
+/* ================================================================ 3. the account menu (every page) */
+html.sx-on .sx-acct{position:relative;flex:none;margin-left:2px}
+html.sx-on .sx-acct-btn{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 6px 0 4px;border:0;border-radius:var(--r-pill);
+  background:transparent;color:var(--muted);cursor:pointer;box-shadow:none}
+html.sx-on .sx-acct-btn:hover,html.sx-on .sx-acct-btn[aria-expanded="true"]{background:var(--hover);color:var(--ink)}
+html.sx-on .sx-acct-btn:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on .sx-av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  background:var(--brand-bg);color:var(--brand-ink);font-weight:700;font-size:13px;line-height:1}
+html.sx-on .sx-caret{font-style:normal;font-size:10px;line-height:1;opacity:.75}
+html.sx-on .sx-pop{position:absolute;z-index:75;background:var(--card);color:var(--ink);border:1px solid var(--line);
+  border-radius:12px;box-shadow:var(--sh-2)}
+html.sx-on .sx-pop[hidden]{display:none}
+html.sx-on .sx-acct-menu{top:calc(100% + 8px);right:0;width:250px;padding:6px;display:flex;flex-direction:column;gap:2px;text-align:left}
+html.sx-on .sx-acct-who{padding:7px 10px 8px;font-size:12px;color:var(--muted);word-break:break-all;border-bottom:1px solid var(--line);margin-bottom:4px}
+html.sx-on .sx-acct-who.hide{display:none}
+html.sx-on .sx-acct-menu :is(#guideBtn,#toggleSettings,#logoutBtn,.setmenu .nav),html.sx-on .sx-acct-dev{
+  display:flex;align-items:center;justify-content:flex-start;width:100%;height:36px;min-height:0;margin:0;padding:0 10px;
+  border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;font-weight:500;text-align:left;cursor:pointer;box-shadow:none}
+html.sx-on .sx-acct-menu :is(#guideBtn,#toggleSettings,#logoutBtn,.setmenu .nav):hover,html.sx-on .sx-acct-dev:hover{background:var(--hover)}
+html.sx-on .sx-acct-menu #toggleSettings .caret{margin-left:auto}
+html.sx-on .sx-acct-menu .setwrap{position:static}
+html.sx-on .sx-acct-menu .setmenu.open{position:static;display:flex;min-width:0;margin:0 0 2px 12px;padding:0 0 0 8px;
+  border-left:2px solid var(--line);border-radius:0;box-shadow:none;background:transparent}
+html.sx-on .sx-acct-dev{flex-direction:column;align-items:flex-start;justify-content:center;height:auto;padding:7px 10px;gap:1px}
+html.sx-on .sx-acct-dev small{padding-left:34px;font-size:11px;color:var(--faint);font-weight:400}
+/* a small switch before the words: knob on the left = off, on the right (brand colour) = on */
+html.sx-on .sx-acct-dev span{display:flex;align-items:center;gap:8px}
+html.sx-on .sx-acct-dev span::before{content:"";flex:none;width:26px;height:14px;border-radius:999px;
+  background:radial-gradient(circle at 7px 50%,var(--card) 4px,transparent 4.5px),var(--line)}
+html.sx-on .sx-acct-dev[aria-checked="true"] span::before{background:radial-gradient(circle at 19px 50%,var(--on-brand) 4px,transparent 4.5px),var(--brand)}
+html.sx-on .sx-sep{height:1px;margin:4px 2px;background:var(--line)}
+/* one row from 1280 px wide: the menu groups a little tighter between the phone layout and wide screens (only the spacing) */
+@media (min-width:861px) and (max-width:1399px){
+  html.sx-on .side .navgrp{padding:0 9px;gap:5px}
+}
+@media (max-width:860px){
+  /* the menu bar is a drawer on a phone: the account menu opens in place, under its button */
+  html.sx-on .sx-acct{width:100%;margin:0}
+  html.sx-on .sx-acct-menu{position:static;width:auto;border:0;box-shadow:none;padding:4px 0}
+}
+
+/* ================================================================ 4 + 6. the header: freshness dot and ⓘ */
+html.sx-on .sx-hdr{display:none;position:relative;align-items:center;gap:4px;margin-left:2px}
+html.sx-on body.sx-ads .sx-hdr{display:inline-flex}
+html.sx-on body.sx-ads .main>.topbar{margin-bottom:12px}
+html.sx-on .sx-dot-btn{width:28px;height:28px;padding:0;border:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;cursor:pointer;box-shadow:none}
+html.sx-on .sx-dot-btn.hide{display:none}
+html.sx-on .sx-dot-btn:hover,html.sx-on .sx-dot-btn[aria-expanded="true"]{background:var(--hover)}
+html.sx-on .sx-dot-btn:focus-visible,html.sx-on .sx-help-btn:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on .sx-dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--faint)}
+html.sx-on :is(.sx-dot-btn.is-green .sx-dot,.sx-dot.is-green){background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+html.sx-on :is(.sx-dot-btn.is-amber .sx-dot,.sx-dot.is-amber){background:var(--rev);box-shadow:0 0 0 3px color-mix(in srgb,var(--rev) 24%,transparent)}
+html.sx-on :is(.sx-dot-btn.is-red .sx-dot,.sx-dot.is-red){background:var(--bad);box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 22%,transparent)}
+html.sx-on :is(.sx-dot-btn.is-wait .sx-dot,.sx-dot.is-wait){background:var(--faint);animation:sx-pulse 1.2s ease-in-out infinite}
+@keyframes sx-pulse{50%{opacity:.35}}
+html.sx-on .sx-fresh-pop{top:calc(100% + 8px);left:0;width:min(560px,calc(100vw - 40px));max-height:min(70vh,560px);overflow:auto;padding:12px 14px;font-size:12.5px}
+html.sx-on .sx-fresh-h{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:13.5px}
+html.sx-on .sx-fresh-pop .sx-copy>*{margin:0 0 8px}
+html.sx-on .sx-fresh-pop .ads-asofs{margin:0}
+html.sx-on .sx-fresh-pop :is(.ads-asof,.pk-dline,.adt-asof){border:1px solid var(--line);box-shadow:none}
+html.sx-on .sx-fresh-msg{margin:0 0 8px;color:var(--muted)}
+html.sx-on .sx-fresh-key{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line);color:var(--faint);font-size:11.5px}
+html.sx-on .sx-help-btn{width:22px;height:22px;padding:0;border:1.5px solid var(--faint);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;color:var(--muted);font:700 12px/1 Georgia,"Times New Roman",serif;cursor:pointer;box-shadow:none}
+html.sx-on .sx-help-btn:hover,html.sx-on .sx-help-btn[aria-expanded="true"]{border-color:var(--brand);color:var(--brand-ink);background:var(--brand-bg)}
+
+/* ================================================================ hidden on the Advertising pages (the dot, the ⓘ and the bar say it)
+ * Not in the drawers: they live inside the page, and the help drawer shows copies of some of these. */
+html.sx-on body.sx-ads .main>[id^="pane"] :is([data-pkhead],.pk-head):not(.sx-drawer *),
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.ads-asofs,.adt-asof,.dp-dataline,.pk-dline,.pk-scope):not(.sx-drawer *),
+html.sx-on body.sx-ads #yoyDataLine,html.sx-on body.sx-ads #dDataLine,
+html.sx-on body.sx-ads #tMsg.sx-quiet,
+html.sx-on body.sx-ads #panePpcn :is(.px-note,.px-fresh.px-stale):not(.sx-drawer *),
+html.sx-on body.sx-ads .sx-tohelp,
+html.sx-on body.sx-ads .sx-off,
+html.sx-on body.sx-ads .sx-gone{display:none !important}
+html.sx-on body.sx-ads #panePpcn .px-ph:not(:has(.px-busy)){display:none}
+
+/* ================================================================ 7. test leftovers: with the developer setting only */
+html.sx-on:not(.sx-dev) .sx-devonly,
+html.sx-on:not(.sx-dev) body.sx-ads .main>[id^="pane"] :is(.pk-foot,.pk-coming,.sx-soon),
+html.sx-on:not(.sx-dev) body.sx-ads :is(#dpDemoBtn,#igDemoBtn)[aria-pressed="false"],
+html.sx-on:not(.sx-dev) body.sx-ads :is([data-dpdemo],[data-igdemo]){display:none !important}
+
+/* ================================================================ 1. the slim bar */
+html.sx-on .sx-bar{position:sticky;top:var(--pk-top,0px);z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  min-height:56px;margin:0 0 10px;padding:8px 10px;background:var(--card);border:1px solid var(--card-line);border-radius:14px;box-shadow:var(--sh-1)}
+html.sx-on .sx-bar-l,html.sx-on .sx-bar-r{display:flex;align-items:center;gap:8px;min-width:0}
+html.sx-on .sx-bar-l{flex:1 1 auto;flex-wrap:wrap}   /* wraps only when a narrow window leaves no room: never overlaps */
+html.sx-on .sx-bar-r{flex:0 0 auto}
+html.sx-on .sx-bar .sta-lab{display:none}
+/* a field keeps its own width (never squeezed under its content: the bar wraps first); only the search stretches */
+html.sx-on .sx-bar .sta-fld{display:flex;flex-direction:row;align-items:center;gap:6px;flex:none;margin:0}
+html.sx-on .sx-bar :is(select,input:not([type=checkbox]):not([type=radio])){height:36px;min-height:36px;margin:0}
+html.sx-on .sx-bar :is(.sx-brand,.sx-dateinl) select,html.sx-on .sx-bar>.sx-bar-l>select{width:auto;flex:0 0 auto;max-width:260px}
+html.sx-on .sx-bar .sx-search{flex:1 1 160px;min-width:130px;max-width:420px}
+html.sx-on .sx-bar .sx-search input{width:100%;min-width:0}
+html.sx-on .sx-bar .seg{flex:none}
+html.sx-on .sx-bar .seg .segbtn,html.sx-on .sx-bar .sd-toggle button{min-height:30px}
+html.sx-on .sx-bar>.sx-bar-l .seg .segbtn{padding-left:10px;padding-right:10px}
+html.sx-on .sx-bar :is(.sx-act,.sx-more-btn,.sx-fbtn,.sx-date-btn){height:36px;min-height:36px}
+html.sx-on .sx-bar .sx-act{flex:none;white-space:nowrap}
+/* saved views: the page's select and its Save view button, side by side */
+html.sx-on .sx-bar .sx-views{flex:none}
+html.sx-on .sx-bar .sx-views .pk-views{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+html.sx-on .sx-bar .sx-views select{width:auto;max-width:160px}
+html.sx-on .sx-bar .sx-views .pk-viewsave{height:36px;min-height:36px;margin:0;white-space:nowrap}
+html.sx-on .sx-bar #dpModeNote{display:none}
+/* the pop-ups keep the fields' own names, as small headings */
+html.sx-on .sx-bar .sx-pop .sta-lab{display:block}
+html.sx-on .sx-bar .sx-pop .sta-fld{flex-direction:column;align-items:flex-start}
+/* The layer's own buttons. ":is(body, #panePpcn)" gives these rules an id's weight: Product Performance resets every button
+ * in its page (#panePpcn button{all:unset}), and its pieces of this layout (the dates, Filters, ⋯, the help drawer) live there. */
+html.sx-on :is(body,#panePpcn) :is(.sx-date-btn,.sx-fbtn,.sx-more-btn){display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;
+  height:36px;padding:0 11px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--input);color:var(--ink);
+  font:inherit;font-size:13px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:var(--sh-btn)}
+html.sx-on :is(body,#panePpcn) :is(.sx-date-btn,.sx-fbtn,.sx-more-btn):is(:hover,[aria-expanded="true"]){background:var(--hover)}
+html.sx-on :is(body,#panePpcn) :is(.sx-date-btn,.sx-fbtn,.sx-more-btn):focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on :is(.sx-date-btn,.sx-fbtn) svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+html.sx-on .sx-date{position:relative;flex:0 1 auto;min-width:0}
+html.sx-on :is(body,#panePpcn) .sx-date-btn{max-width:340px;min-width:0}
+html.sx-on .sx-date-btn span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+html.sx-on .sx-date-pop{top:calc(100% + 6px);left:0;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:max-content;
+  min-width:280px;max-width:min(820px,calc(100vw - 48px));padding:12px}
+html.sx-on .sx-pop-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+html.sx-on .sx-pop-row .toolbar{margin:0;padding:0;flex-wrap:wrap}
+html.sx-on .sx-date-pop .sta-win,html.sx-on .sx-date-pop .seg{flex-wrap:wrap}
+html.sx-on .sx-fbtn .sx-n,html.sx-on .sx-px .sx-n{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--brand);color:var(--on-brand);
+  font-size:11px;font-weight:700;line-height:18px;text-align:center}
+html.sx-on .sx-n.hide{display:none}
+html.sx-on .sx-more{position:relative;flex:none}
+html.sx-on :is(body,#panePpcn) .sx-more-btn{justify-content:center;width:36px;padding:0;font-size:18px}
+html.sx-on .sx-menu{top:calc(100% + 6px);right:0;min-width:220px;padding:6px;display:flex;flex-direction:column;gap:2px}
+html.sx-on :is(body,#panePpcn) .sx-menu>button{display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;width:100%;height:36px;min-height:0;
+  margin:0;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;
+  white-space:nowrap;box-shadow:none;cursor:pointer}
+html.sx-on :is(body,#panePpcn) .sx-menu>button:hover{background:var(--hover)}
+html.sx-on :is(body,#panePpcn) .sx-menu>button:is(.hide,[hidden]){display:none}
+html.sx-on .sx-under{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}
+html.sx-on .sx-under.is-empty{margin:0}
+html.sx-on .sx-under>*{margin-top:0;margin-bottom:0}
+@media (max-width:1100px){
+  html.sx-on .sx-bar{flex-wrap:wrap}
+}
+@media (max-width:860px){
+  html.sx-on .sx-bar{position:relative;top:auto}
+}
+
+/* what the page hides (its .hide class, the hidden attribute) stays hidden in the bar, the pop-ups and the drawers — the
+ * rules above set display on the page's fields. Not the two "more filters" boxes: in the drawer they are always open. */
+html.sx-on :is(.sx-bar,.sx-pop,.sx-drawer,.sx-under) :is(.hide,[hidden]):not(#stMore):not(#ppchMore){display:none !important}
+html.sx-on .sx-pop-row:not(:has(> :not(.hide):not([hidden]))){display:none}
+
+/* ================================================================ 1. the filters drawer, and the help drawer */
+html.sx-on .sx-scrim{display:none;position:fixed;inset:0;z-index:64;background:rgba(10,14,22,.32)}
+html.sx-on.sx-dr-open .sx-scrim{display:block}
+html.sx-on .sx-drawer{position:fixed;top:0;right:0;bottom:0;z-index:66;width:min(440px,100vw);display:flex;flex-direction:column;
+  background:var(--card);color:var(--ink);border-left:1px solid var(--line);box-shadow:var(--sh-3);animation:sx-in .18s ease-out}
+html.sx-on .sx-drawer[hidden]{display:none}
+@keyframes sx-in{from{transform:translateX(24px);opacity:0}}
+html.sx-on .sx-dr-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+html.sx-on .sx-dr-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+html.sx-on .sx-dr-t b{font-size:16px}
+html.sx-on .sx-dr-t small{color:var(--muted);font-size:12.5px}
+html.sx-on :is(body,#panePpcn) .sx-x{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:32px;height:32px;
+  padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:15px;cursor:pointer;box-shadow:none}
+html.sx-on :is(body,#panePpcn) .sx-x:hover{background:var(--hover);color:var(--ink)}
+html.sx-on :is(body,#panePpcn) .sx-x:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on .sx-dr-b{flex:1 1 auto;overflow:auto;overscroll-behavior:contain;padding:14px 18px 18px;display:flex;flex-direction:column;gap:14px}
+html.sx-on .sx-dr-f{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+html.sx-on .sx-dr-f:empty{display:none}
+html.sx-on .sx-dr-filters .sx-dr-b .sta-fld{display:flex;flex-direction:column;align-items:stretch;gap:5px;margin:0;min-width:0}
+html.sx-on .sx-dr-filters .sx-dr-b .sta-lab{display:block}
+html.sx-on .sx-dr-filters .sx-dr-b :is(select,input:not([type=checkbox]):not([type=radio])){width:100%;max-width:none;flex:none}
+html.sx-on .sx-dr-filters .sx-dr-b .sta-rng{display:flex;align-items:center;gap:6px;min-width:0}
+html.sx-on .sx-dr-filters .sx-dr-b .sta-rng :is(input:not([type=checkbox]):not([type=radio])){flex:1 1 0;width:auto;min-width:0}
+html.sx-on .sx-dr-filters .sx-dr-b .toolbar{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin:0;padding:0}
+html.sx-on .sx-dr-filters .sx-dr-b .toolbar>*{flex:none;max-width:none}
+html.sx-on .sx-dr-filters .sx-dr-b :is(#stMore,#ppchMore).hide{display:flex !important}
+html.sx-on .sx-dr-filters .sx-dr-b .sta-pf{flex-wrap:wrap}
+html.sx-on .sx-dr-filters .sx-dr-b .ig-filters{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+html.sx-on .sx-dr-filters .sx-dr-b .sd-toggle{width:max-content;max-width:100%}
+html.sx-on :is(body,#panePpcn) .sx-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;width:auto;height:36px;
+  margin:0;padding:0 14px;border:0;border-radius:var(--r-ctl);background:var(--brand);color:var(--on-brand);font:inherit;font-size:13px;font-weight:600;
+  line-height:1;white-space:nowrap;cursor:pointer;box-shadow:var(--sh-btn)}
+html.sx-on :is(body,#panePpcn) .sx-btn.sx-ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+html.sx-on :is(body,#panePpcn) .sx-btn.sx-sm{height:26px;padding:0 10px;font-size:12px}
+html.sx-on :is(body,#panePpcn) .sx-btn:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on .sx-help-sec h4{margin:0 0 8px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+html.sx-on .sx-help-sec p{margin:0 0 10px;font-size:13px;line-height:1.55}
+html.sx-on .sx-help-sec ul{margin:0;padding-left:18px;font-size:13px;line-height:1.55}
+html.sx-on .sx-help-sec .sx-copy>*{margin:0 0 10px;max-width:100%}
+html.sx-on .sx-help-sec .sx-copy small{display:block;font-size:12.5px;color:var(--muted)}
+
+/* ================================================================ 2. only the page scrolls; column headers pinned under the bar */
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.sta-wrap,.xlwrap,.px-tw,.ag-wrap){max-height:none}
+html.sx-on body.sx-ads .main>[id^="pane"] table.sx-pinned>thead{position:relative;z-index:8;transform:translateY(var(--sx-ty,0px))}
+html.sx-on body.sx-ads .main>[id^="pane"] table.sx-pinned>thead>tr>*{box-shadow:inset 0 -1px 0 var(--line),0 6px 8px -6px rgba(16,24,40,.18)}
+
+/* ================================================================ 5. one line for the missing target ACoS; "Not judged" chips */
+html.sx-on body.sx-ads .sta-tgtwarns{margin:0}
+html.sx-on body.sx-ads .sta-tgtwarns>.sta-tgtwarn{display:none}
+html.sx-on .sx-tgt{display:flex;align-items:center;gap:8px;width:fit-content;max-width:100%;padding:5px 6px 5px 10px;border-radius:10px;
+  background:var(--rev-bg);color:var(--rev-ink);font-size:12.5px;font-weight:600;line-height:1.3}
+html.sx-on .sx-tgt.hide{display:none}
+html.sx-on .sx-tgt svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html.sx-on :is(body,#panePpcn) .sx-tgt .sx-btn{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+html.sx-on body.sx-ads .sx-nj{display:inline-block !important;font-size:0 !important;line-height:0 !important;padding:0 !important;margin:2px 0 0 !important;
+  background:none !important;border:0 !important;box-shadow:none !important;white-space:nowrap;cursor:help}
+html.sx-on body.sx-ads .sx-nj::before{content:"Not judged";display:inline-block;padding:2px 9px;border-radius:999px;background:var(--chip);color:var(--chip-ink);
+  font-size:11.5px;font-weight:600;line-height:1.5;letter-spacing:0}
+
+/* ================================================================ 8. skeletons while a page loads */
+html.sx-on .sx-skel{position:relative;display:inline-block;min-width:3.2em;border-radius:6px;color:transparent !important;
+  background:linear-gradient(90deg,var(--hover) 25%,var(--line) 40%,var(--hover) 60%) 0 0/400% 100% !important;animation:sx-shine 1.4s ease infinite}
+html.sx-on .sx-skel *{visibility:hidden}
+@keyframes sx-shine{from{background-position:100% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){html.sx-on .sx-skel,html.sx-on .sx-dot,html.sx-on .sx-drawer{animation:none}}
+
+/* ================================================================ Product Performance: its own bar, made slim (nothing of it is moved) */
+html.sx-on body.sx-ads #panePpcn .px-toolbar{padding-top:8px;padding-bottom:8px}
+html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb{flex-wrap:nowrap;gap:8px}
+html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb :is([data-px="csv"],#pxXl){display:none}
+html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb .px-search{min-width:140px}
+html.sx-on body.sx-ads #panePpcn .sx-px{display:inline-flex;align-items:center;gap:8px;flex:none;margin-left:auto}
+html.sx-on body.sx-ads #panePpcn .sx-px .sx-n{display:inline-block;box-sizing:border-box}
+html.sx-on body.sx-ads #panePpcn .sx-px .sx-n.hide{display:none}
+html.sx-on body.sx-ads #panePpcn :is(.sx-pxd,.sx-px .sx-fbtn,.sx-px .sx-more-btn){height:34px}
+html.sx-on body.sx-ads #panePpcn .sx-pxd{flex:0 1 auto;min-width:0;max-width:300px}
+html.sx-on body.sx-ads #panePpcn:not(.sx-pxf-open) .px-toolbar>.px-row2{display:none}
+html.sx-on body.sx-ads #panePpcn.sx-pxf-open .px-toolbar>.px-row2{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:5;margin:0;padding:12px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-2)}
+html.sx-on body.sx-ads #panePpcn .px-card.px-flush>.px-hbar{display:none}
+html.sx-on body.sx-ads #panePpcn.sx-pxd-open .px-card.px-flush>.px-hbar{display:flex;flex-wrap:wrap;position:fixed;z-index:62;
+  top:var(--sx-pxd-top,120px);left:var(--sx-pxd-left,24px);width:min(760px,calc(100vw - 40px));margin:0;padding:12px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-2)}
+@media (max-width:1100px){html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb{flex-wrap:wrap}}
