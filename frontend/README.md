@@ -36,6 +36,17 @@ it fails only when something would be copied or clashes. Files named `sellora-*`
 the copy as the base, only when it is in step (used once, on 16 Dec 2026, right after the last sync from dev d7bcd89b).
 `tests/sellora-sync-test.js` tests every case on a made-up copy.
 
+## Our own screens
+
+| Screen | Files | Tests |
+|---|---|---|
+| Sales → 1 · Overview → **Variation Insights** (16 Dec 2026). Reads only, saves nothing: the backend's caches, the catalogue, the stock record and Sales Dashboard's own figures; the only POST is the ✨ Ask AI click (`ai:variation_insight`) | `src/app/sales/variation-calc.js` (the maths, no page), `variation-data.js` (the reads), `variation-insights.js` (the screen); `#paneVins` in `index.html`; the `VARIATION INSIGHTS` block in `styles.css` (before the page kit's block) | `tests/sellora-variation-insights-test.js` (the maths), `tests/sellora-variation-chrome-test.js` (real clicks) |
+
+`sellora-variation-chrome-test.js` opens the plain page in **headless Chrome** (or Edge) with a stand-in backend and an
+in-memory Firebase: nothing real is reached. Without Chrome it says SKIP; in CI (`CI` set) a missing Chrome fails it.
+`CHROME` (or `CHROME_BIN`) names a browser that is not in the usual place; `VINS_SHOTS` names a folder for its
+screenshots (else a temp folder). Both are for test runs only, not droplet settings.
+
 ## Same page as today (until our first page change)
 
 `node scripts/assemble.js --plain` builds the page without the switch. `tests/sellora-assemble-test.js` checks that it is
