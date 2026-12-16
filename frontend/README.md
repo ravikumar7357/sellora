@@ -7,6 +7,7 @@
 | `tests/` | The page's tests (started as Pricing-App's). Files named `sellora-*-test.js` were ours from the start | Yes, by PR |
 | `config/backend.js` | Which backend answers each route. All on Apps Script in Step 1 | Yes, one route at a time (Step 3) |
 | `runtime/backend-switch.js` | Sends a route set to `"new"` to the new backend. Everything else goes to the browser's fetch untouched | Yes |
+| `runtime/ppc-layout.js`, `.css` | Sellora's layout for the Advertising pages: slim filter bar, drawers, freshness dot, account menu (below) | Yes |
 | `scripts/sync-from-pricing-app.js` | Switched off 16 Dec 2026. `--check` lists files that differ from Pricing-App (for copying a fix by hand) | Yes |
 | `scripts/assemble.js` | This page's own build. A port of the current join, with no dependency on Replenish-App | Yes |
 | `scripts/run-tests.js` | Runs every suite and summarises | Yes |
@@ -19,7 +20,36 @@
 byte for byte `Pricing-App/public/index.html` whenever the copy is in step (skipped once the page is edited here, which is
 expected since 16 Dec 2026). The real build adds one classic `<script>`
 before `</head>` (config + switch). With every route on `"apps-script"`, that script hands every request to the
-browser's own fetch with the same arguments, so the page behaves exactly as today.
+browser's own fetch with the same arguments, so the page behaves exactly as today. It also adds the PPC layout (below):
+how the Advertising pages look, not what they do.
+
+## The PPC layout (the Advertising pages)
+
+The build lays Sellora's own layout over the finished page, like the switch. Since 16 Dec 2026 `src/` may be edited
+here too, but the layout is kept as its own layer on purpose: the page's code and its tests stay exactly as they were (so
+every number on screen is still worked out by the page's own code), and one browser can switch the layout off.
+`runtime/ppc-layout.css` and `runtime/ppc-layout.js` go in just before the switch, and a small read-only hook
+(`window.__sxApp`: the page on screen, last night's data dates, whether a page is loading) goes at the end of the app's
+module. `--plain` leaves all three out. The layout changes how the pages look, never what they work out. It moves the
+page's own controls (same ids, same handlers, saved views included) and hides clutter with CSS:
+
+- one slim bar per page (about 56 px, pinned): brand, dates, search, Filters, Saved views, the page's main actions, and a
+  ⋯ menu (Export, Excel, settings). Every other filter is in a side drawer; the active filters stay under the bar as chips.
+- only the page scrolls: tables lose their inner scroll box, and their column headers stay pinned under the bar.
+- the menu bar fits on one row: Guide, Settings and Sign out are in an account menu (every page).
+- one dot beside the title for data freshness (green fresh, amber getting stale, red out of date; the details in its
+  pop-up) in place of the "Data as of" strips, the "Up to date" line, the "Also read" row and the date notes on cards.
+- one "Set target ACoS for N brands · N term rows not judged [Set]" line in place of the no-target banners, and a
+  "Not judged" chip in table rows (the full sentence in its tip).
+- one ⓘ per page: a help drawer with How Sellora decides, the report notes and the colour legends.
+- test leftovers (Demo data, "Coming", greyed "coming soon" dates, test-site notes, the TEST LINK pill) only with the
+  **developer setting** (account menu; off by default; kept in this browser as `sellora.dev`).
+- skeletons in place of "—" and "$0" while a page loads.
+
+Off switch, for one browser: in the console, `localStorage.setItem('sellora.layout', 'classic')`, then reload (the page
+exactly as before; `localStorage.removeItem('sellora.layout')` brings the layout back). `tests/sellora-ppc-layout-test.js`
+checks that every id, class and sentence the layout finds the page by is still in `src/`: an edit to `src/` (or a fix
+copied over from Pricing-App) that renames one fails there.
 
 ## The copied tests
 
