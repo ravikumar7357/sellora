@@ -267,14 +267,16 @@ function plcChartSvg(A, esc, money) {
   const bw = (W - PAD_L - PAD_R) / keys.length;
   const tot = k => A.names.reduce((s, p) => s + ((A.buckets.get(k)[p] || [])[2] || 0), 0);
   const max = Math.max(...keys.map(tot), 1);
-  // A clean step and a top that is a whole number of steps above the tallest bar.
-  const step = plcNiceStep(max, 5);
-  const top = Math.ceil(max / step) * step;
+  // A clean step and a top four steps above the axis, at or over the tallest bar (UI 4: the same four-step grid as every chart).
+  const raw = Math.max(max, 1) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(m => m * mag).find(m => m >= raw - 1e-9);
+  const top = 4 * step;
   const y = v => PAD_T + (H - PAD_T - PAD_B) * (1 - v / top);
-  // --- grid lines and the y axis ---
+  // --- grid lines and the y axis: faint, horizontal only, four steps (page-kit.js pkGrid) ---
   let g = '';
-  for (let t = 0; t <= top + step / 2; t += step) {
-    g += `<line class="ad-ch-grid" x1="${PAD_L}" x2="${W - PAD_R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/>`
+  for (let i = 0; i <= 4; i++) {
+    const t = top * i / 4;
+    g += `<line class="ck-gl ad-ch-grid" x1="${PAD_L}" x2="${W - PAD_R}" y1="${y(t)}" y2="${y(t)}"/>`
       + `<text x="${PAD_L - 8}" y="${y(t) + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${plcAxis(t)}</text>`;
   }
   // --- the bars and their labels ---
@@ -288,22 +290,38 @@ function plcChartSvg(A, esc, money) {
     let acc = 0;
     const box = A.buckets.get(k);
     const part = plcPartial(k, i, keys, A.first, A.last);
-    const tip = A.names.filter(p => (box[p] || [])[2] > 0)
-      .map(p => `${p} ${money(box[p][2])}`).join('\n') + `\nTotal ${money(tot(k))}` + (part ? `\n(${part}: not all of it is in yet)` : '');
     A.names.forEach(p => {
       const v = (box[p] || [])[2] || 0;
       if (!v) return;
       const h = (H - PAD_T - PAD_B) * v / top;
       acc += h;
-      bars += `<rect x="${x}" y="${y(0) - acc}" width="${w}" height="${h}" fill="${plcColor(p)}"${part ? ' fill-opacity=".45"' : ''}>`
-        + `<title>${esc(label(k) + '\n' + tip)}</title></rect>`;
+      bars += `<rect x="${x}" y="${y(0) - acc}" width="${w}" height="${h}" fill="${plcColor(p)}"${part ? ' fill-opacity=".45"' : ''}/>`;
     });
     if (part) bars += `<text class="plc-part" x="${x + w / 2}" y="${Math.max(10, y(0) - acc - 4)}" text-anchor="middle" font-size="9.5" fill="var(--muted)">${part}</text>`;
     if (i % every === 0) {
       bars += `<text x="${x + w / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(label(k))}</text>`;
     }
   });
-  $('plcChart').innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spend by placement, ${esc(PLC_WIN)}">${g}${bars}</svg>`;
+  $('plcChart').innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spend by placement, ${esc(PLC_WIN)}">`
+    + `<rect class="ck-slot hide" y="${PAD_T}" width="${bw.toFixed(1)}" height="${H - PAD_T - PAD_B}"/>${g}${bars}</svg>`;
+  // --- the hover tip (page-kit.js, the one tip of every chart): the period, every placement's spend ("no data" where it had
+  // none in the figures), the total; reachable by keyboard ---
+  const svg = $('plcChart').firstChild, slot = svg && svg.querySelector ? svg.querySelector('.ck-slot') : null;
+  pkChartWire($('plcChart'), {
+    svg, n: keys.length, W, at: i => PAD_L + i * bw + bw / 2,
+    html: i => {
+      const k = keys[i], box = A.buckets.get(k), part = plcPartial(k, i, keys, A.first, A.last);
+      return pkTipHtml(label(k) + (part ? ' · ' + part : ''),
+        A.names.map(p => ({ c: plcColor(p), t: p, v: box[p] && box[p][2] != null ? money(box[p][2]) : null, sq: true }))
+          .concat([{ c: 'var(--ink)', t: 'Total', v: money(tot(k)) }]),
+        part ? 'Not all of it is in yet.' : '');
+    },
+    mark: i => {
+      if (!slot) return;
+      slot.classList.toggle('hide', i < 0);
+      if (i >= 0) slot.setAttribute('x', (PAD_L + i * bw).toFixed(1));
+    },
+  });
 }
 // A new card width (window resized, the menu opened or closed): the chart drawn again at that width, once per frame.
 (function plcWatchWidth() {
@@ -758,6 +776,40 @@ const T_ROWS = [
   { k: 'cvr', get t() { return 'CVR' + tAdTag(); }, pct: 1, ad: 1, get: v => (v[T_I.clicks] ? v[T_I.adOrders] / v[T_I.clicks] * 100 : null) },
 ];
 
+/* "VS PREVIOUS" ROWS (UI 4, 17 Dec 2026): under Sales, Ad Spend, ACOS, Order items and CVR, each period against the one just
+ * before it — from the periods the page already holds, never a new read. A ratio moves in points, the rest in per cent; coloured
+ * good or bad (a fall in ACOS is green, spend is neither). No figure for the running period (it is not over), for a period whose
+ * one before is not held (the first of a custom range) or, on an ad row, where either period has no ad figures. */
+const T_CHG = { sales: 'up', spend: '', acos: 'down', orders: 'up', cvr: 'up' };
+// One change as a coloured cell's inside ('' when nothing to compare): good = 'up' / 'down' / '' (neither).
+function tChg(row, a, b, good) {
+  if (a == null || b == null) return '';
+  const v = row.pct ? a - b : b ? (a - b) / b * 100 : null;
+  if (v == null) return '';
+  const txt = Math.abs(v).toFixed(1) + (row.pct ? ' pt' : '%');
+  if (Math.abs(v) < 0.05) return `<span class="t-chg-0">${txt}</span>`;
+  const cls = !good ? 't-chg-0' : (good === 'up') === (v > 0) ? 't-chg-up' : 't-chg-dn';
+  return `<span class="${cls}">${v > 0 ? '▲' : '▼'} ${txt}</span>`;
+}
+// The period just before k when the page holds it (the next one after it is k), else ''.
+function tPrevKey(k, agg) {
+  const all = Object.keys(agg).sort(), i = all.indexOf(k), p = i > 0 ? all[i - 1] : '';
+  return p && tPeriodKey(sdShift(tKeyEnd(p), 1)) === k ? p : '';
+}
+// The "vs prev" row under a T_ROWS row of the Performance Overview table, or '' for a row that has none.
+function tChgRow(row, keys, agg, adKnown) {
+  if (!(row.k in T_CHG)) return '';
+  const today = sdToday();
+  const cells = keys.map(k => {
+    const p = tPrevKey(k, agg), run = tKeyEnd(k) >= today;
+    const ok = p && !run && (!row.ad || (adKnown[k] && adKnown[p]));
+    const h = ok ? tChg(row, row.get(agg[k]), row.get(agg[p]), T_CHG[row.k]) : '';
+    const tip = run ? 'Still running: compared once it is over' : !p ? 'The period before is not on this page' : !ok ? 'No ad figures for one of the two periods' : 'Against the ' + T_GRAN + ' just before';
+    return `<td class="num" title="${tip}">${h || '<span class="muted">—</span>'}</td>`;
+  }).join('');
+  return `<tr class="t-chg"><td class="frz">vs prev</td><td class="num"></td>${cells}</tr>`;
+}
+
 // Format one table value by its row's kind; null is a muted dash.
 function tFmt(row, v) {
   if (v == null) return '<span class="muted">—</span>';
@@ -879,7 +931,7 @@ function renderTrends() {
           : '';
         return `<td class="num"${tip}>${tFmt(row, v)}</td>`;
       }).join('')
-      + '</tr>';
+      + '</tr>' + tChgRow(row, keys, agg, adKnown);
   }).join('');
   if (typeof pkTableKit === 'function') setTimeout(() => pkTableKit('tTable', { page: 'trends' }), 0);   // Stage 6: the table's frame (sticky header and first column)
   $('tTable').innerHTML = head + '<tbody>' + (body

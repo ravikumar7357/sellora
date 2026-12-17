@@ -326,7 +326,7 @@ function pwWaterfall(P, C, Z) {
   bars.forEach((b, i) => {
     const x = pl + i * sw + (sw - bw) / 2, hh = Math.max(2, Y(b.lo) - Y(b.hi));
     const cls = b.abs ? (b.k === 'end' ? 'pw-wf-end' : 'pw-wf-abs') : b.v < -0.5 ? 'pw-wf-dn' : b.v > 0.5 ? 'pw-wf-up' : 'pw-wf-0';
-    h += `<rect class="pw-wf ${cls}" x="${x.toFixed(1)}" y="${Y(b.hi).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="6" style="animation-delay:${i * 70}ms"><title>${pxEsc(b.t)}: ${b.abs ? pxMoney(b.v) : (b.v < 0 ? '−' : '+') + pxMoney(Math.abs(b.v))}</title></rect>`;
+    h += `<rect class="pw-wf ${cls}" x="${x.toFixed(1)}" y="${Y(b.hi).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="6" style="animation-delay:${i * 70}ms"/>`;
     if (i < n - 1) {
       const nx = pl + (i + 1) * sw + (sw - bw) / 2;
       h += `<line class="pw-wf-link" x1="${(x + bw).toFixed(1)}" x2="${nx.toFixed(1)}" y1="${Y(b.lvl).toFixed(1)}" y2="${Y(b.lvl).toFixed(1)}"/>`;
@@ -338,7 +338,28 @@ function pwWaterfall(P, C, Z) {
       h += `<text class="pw-wf-s" x="${(x + bw / 2).toFixed(1)}" y="${H - 11}" text-anchor="middle">${Math.round(Math.abs(b.v) / gross * 100)}%</text>`;
     }
   });
+  PW_WF = { bars, W, at: i => pl + i * sw + sw / 2, gross, dS };
   return `<svg class="pw-wf-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Where the change in sales came from">${h}</svg>`;
+}
+// The waterfall drawn last (pwWaterfall), for its hover tip; and the tip itself (page-kit.js, the same tip as every other chart):
+// the step, then what it added or took away, sales after it, and its share of the change — a step with nothing says so.
+let PW_WF = null;
+function pwWfTip(i) {
+  const w = PW_WF, b = w && w.bars[i];
+  if (!b) return '';
+  const col = b.abs ? (b.k === 'end' ? 'var(--brand)' : 'var(--muted)') : b.v < -0.5 ? 'var(--bad)' : b.v > 0.5 ? 'var(--accent)' : 'var(--muted)';
+  return pkTipHtml(b.t, [
+    { c: col, t: b.abs ? 'Sales' : 'This cause', v: b.abs ? pxMoney(b.v) : Math.abs(b.v) < 0.5 ? null : (b.v < 0 ? '−' : '+') + pxMoney(Math.abs(b.v)), sq: true },
+    { c: 'var(--muted)', t: 'Sales after it', v: pxMoney(b.lvl) },
+    { c: col, t: 'Share of the change', v: b.abs || !w.dS || Math.abs(b.v) < 0.5 ? null : Math.round(Math.abs(b.v) / w.gross * 100) + '%' }]);
+}
+// Wire the waterfall's tip and keyboard once it is on the page (ppc-new.js pxRender calls it after every drawing).
+function pwWfWire(root) {
+  const wrap = root && root.querySelector('.pw-wf-wrap'), svg = wrap && wrap.querySelector('svg.pw-wf-svg');
+  if (!svg || !PW_WF) return;
+  const rects = [...svg.querySelectorAll('rect.pw-wf')];
+  pkChartWire(wrap, { svg, n: PW_WF.bars.length, W: PW_WF.W, at: PW_WF.at, html: pwWfTip, label: 'Where the change in sales came from',
+    mark: i => rects.forEach((r, j) => r.classList.toggle('pw-wf-on', j === i)) });
 }
 
 // The whole panel for PX.why, or '' when it is closed.

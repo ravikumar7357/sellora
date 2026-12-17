@@ -182,7 +182,7 @@ const runAll = async (C, r) => { await C.SQ.run.checked; await C.sqApprove(); C.
     const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8');
     ok('nav.js: one tab "lhist", "Listing History", given with Listing Health (TAB_INHERIT)', /'basket', 'lhist', 'fam', 'aplus', 'ipg'(, 'create')?\]/.test(nav) && /lhist: 'Listing History'/.test(nav) && /lhist: 'health'/.test(nav));
     ok('index.html: the menu entry LAST in the Listing menu (its own column "4 · Records"), and its page', /data-tabs="opt,img,lerr,(create,)?basket,health,lrules,audit,bsr,fam,aplus,ipg,lhist"/.test(html)
-      && /<div class="navcol"><div class="navcol-h">4 · Records<\/div>\r\n\s*<button id="tabLhist" class="nav">Listing History<\/button><\/div>\r\n\s*<\/div><\/div>/.test(html) && /<div id="paneLhist" class="hide"><div id="lhPane"><\/div><\/div>/.test(html));
+      && /<div class="navcol"><div class="navcol-h">4 · Records<\/div>\r\n\s*<a id="tabLhist" class="nav" href="#lhist">Listing History<\/a><\/div>\r\n\s*<\/div><\/div>/.test(html) && /<div id="paneLhist" class="hide"><div id="lhPane"><\/div><\/div>/.test(html));
     // the Listing drop-down (13 Nov 2026): four columns, every Listing screen once, in this order; the other menus untouched
     const sec = (html.match(/<div class="navsec" id="secListing">([^]*?)\r\n    <\/div><\/div>/) || ['', ''])[1];
     const cols = [...sec.matchAll(/<div class="navcol"><div class="navcol-h">([^<]+)<\/div>([^]*?)<\/div>(?=\r\n|$)/g)].map(m => [m[1], [...m[2].matchAll(/id="tab(\w+)"/g)].map(x => x[1]).join(',')]);

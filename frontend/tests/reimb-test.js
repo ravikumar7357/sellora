@@ -219,7 +219,7 @@ console.log('== the sample ==');
   ok('every element the page reaches for is in src/index.html (or drawn by the page itself, inside a dialog)', ids.length > 30 && !missing.length, missing.join(', '));
   const iInv = html.indexOf('id="grpInv"'), iR = html.indexOf('id="grpReimb"'), iSoc = html.indexOf('id="grpSocial"');
   ok('the menu group after Inventory and before Social, its Overview button, the pane in the sta-scope look',
-    iInv > 0 && iR > iInv && iSoc > iR && /data-grp="reimb" data-tabs="reimb,rbclaim,reimbShip"/.test(html) && /<button id="tabReimb" class="nav">Overview<\/button>/.test(html)
+    iInv > 0 && iR > iInv && iSoc > iR && /data-grp="reimb" data-tabs="reimb,rbclaim,reimbShip"/.test(html) && /<a id="tabReimb" class="nav" href="#reimb">Overview<\/a>/.test(html)
     && /<div id="paneReimb" class="hide sta-scope rb-scope">/.test(html) && /data-accg="reimb"/.test(html));
   const order = read('ORDER').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
   const oi = f => order.indexOf(f);
@@ -605,7 +605,7 @@ console.log('== the sample ==');
   console.log('== To Claim: the wiring ==');
   {
     const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8');
-    ok('the To Claim button after Overview, the pane in the same look', /<button id="tabReimb" class="nav">Overview<\/button>\s*<button id="tabRbclaim" class="nav">To Claim<\/button>/.test(html)
+    ok('the To Claim button after Overview, the pane in the same look', /<a id="tabReimb" class="nav" href="#reimb">Overview<\/a>\s*<a id="tabRbclaim" class="nav" href="#rbclaim">To Claim<\/a>/.test(html)
       && /<div id="paneRbclaim" class="hide sta-scope rb-scope">/.test(html) && /<!-- =+ Reimbursement · To Claim/.test(html));
     const ip = html.indexOf('<!-- /paneReimb -->'), ic = html.indexOf('<!-- /paneRbclaim -->'), iD = html.indexOf('<div id="rbDialogs"'), iDe = html.indexOf('<!-- /rbDialogs -->');
     const dlgs = ['rbUpDlg', 'rbDlg', 'rbAsk', 'rbArchDlg', 'rbCasesDlg', 'rbFixDlg', 'rbLegend'];

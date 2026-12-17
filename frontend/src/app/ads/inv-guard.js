@@ -618,7 +618,8 @@ function igRsHtml(inDrawer) {
   const pull = `<button type="button" class="sta-btn sm" data-igrs="pull"${R.off || R.busy ? ' disabled' : ''} title="${staEsc(R.off || (typeof stockFromSellora === 'function' && stockFromSellora() ? 'Reads new Sellora\'s stored stock again (as fresh as its last copy from Amazon: the time is shown above)' : 'Amazon\'s FBA stock report, the Forecast\'s Refresh stock: 1–3 minutes, one browser at a time for the team'))}">`
     + `${R.busy ? `Getting today's stock…${R.by ? ' (started by ' + staEsc(R.by) + ')' : ''}` : staEsc(R.off ? R.btn || 'Refresh stock now' : 'Refresh stock now')}</button>`;
   const again = `<button type="button" class="sta-btn sm dim" data-igrs="read"${IG.demo || R.busy ? ' disabled' : ''} title="Read the saved stock again: picks up a refresh made in Listing Health, Parent Listing Review or another browser">Read saved stock again</button>`;
-  const go = `<button type="button" class="sta-linkbtn" ${go1}="fcast">Forecast →</button><button type="button" class="sta-linkbtn" ${go1}="health">Listing Health →</button>`;
+  // real links (UI 4): Ctrl / middle click opens the screen in a new tab
+  const go = `<a class="sta-linkbtn" href="#fcast" ${go1}="fcast">Forecast →</a><a class="sta-linkbtn" href="#health" ${go1}="health">Listing Health →</a>`;
   const say = (IG.rsMsg ? `<small class="ig-rsmsg" role="status">${staEsc(IG.rsMsg)}</small>` : '') + (R.off ? `<small class="ig-rsmsg ig-rsoff">${staEsc(R.todo || R.off)}</small>` : '');
   return `<span class="ig-rsrow">${pull}${again}${go}${say}</span>`;
 }
@@ -1022,7 +1023,7 @@ function igDrawerOpen(asin) {
       ['Units a day', p.v === 0 ? `no sales in ${M.set.win} d` : `${igVel(p.v)} · 7 d ${igVel(p.v7)}`], ['Cover · with inbound', p.outNow ? 'Out now' : `${igDays(p.cover)} · ${igDays(p.coverIn)}`], ['Runs out', p.outNow ? 'Out now' : p.outDate ? staShortDay(p.outDate) : '—']])
       + `<h5 class="pk-h5">Units, the last 60 days <small>${S.wFrom ? 'held from ' + staShortDay(S.wFrom) : ''}; daily stock is not stored, so only today's is known</small></h5><div class="ig-spark">${bars}</div>`
       // where to act on the stock itself: its forecast (reorder, lead time) and, overstocked, a deal
-      + (IG.demo ? '' : `<p class="ig-dract">${typeof foDrawerOpen === 'function' ? `<button type="button" class="sta-linkbtn" data-igfo="${staEsc(asin)}">Open its forecast (reorder, lead time) →</button>` : ''}${p.card === 'over' ? ' <button type="button" class="sta-linkbtn" data-pkgo="deals">Plan a deal →</button>' : ''}</p>`),
+      + (IG.demo ? '' : `<p class="ig-dract">${typeof foDrawerOpen === 'function' ? `<button type="button" class="sta-linkbtn" data-igfo="${staEsc(asin)}">Open its forecast (reorder, lead time) →</button>` : ''}${p.card === 'over' ? ' <a class="sta-linkbtn" href="#deals" data-pkgo="deals">Plan a deal →</a>' : ''}</p>`),
     history: pkHistoryHtml(x => x.kind === 'stock' && x.stock && x.stock.asin === asin, 'No stock change by Sellora for it yet.'),
     done: () => { IG_M = null; renderInvGuard(); } });
 }
@@ -1118,7 +1119,11 @@ function igWire() {
     else if (d.igday != null) { IG.fday = IG.fday === Number(d.igday) ? -1 : Number(d.igday); renderInvGuard(); }
     else if (d.igopen) igDrawerOpen(d.igopen);
     else if (d.igdemo != null) igDemoSet(d.igdemo === '1');
-    else if (d.iggo) showTab(d.iggo);
+    else if (d.iggo) {   // a real link: Ctrl / middle click is the browser's (a new tab)
+      if (typeof navPlainClick === 'function' && !navPlainClick(e)) return;
+      if (e.preventDefault) e.preventDefault();
+      showTab(d.iggo);
+    }
     else if (d.igact === 'apply') igConfirmOpen();
     else if (d.igact === 'review') { IG.msg = await igSend(igTicked()); renderInvGuard(); }
     else if (d.igact === 'bulk') { IG.msg = await igBulk(igTicked()); renderInvGuard(); }

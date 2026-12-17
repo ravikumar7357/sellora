@@ -43,7 +43,7 @@ let H = null;
   console.log('== the menu ==');
   await send('Page.navigate', { url: BASE + '/' });
   await signedIn();
-  const optimise = await ev(`[...document.querySelectorAll('#secAds button.nav, [data-tabs] ~ * button.nav, button.nav')].map(b => b.id)`);
+  const optimise = await ev(`[...document.querySelectorAll('#secAds .nav, [data-tabs] ~ * .nav, .nav')].map(b => b.id)`);
   ok('Campaigns sits right after Search Term Analysis', optimise.indexOf('tabCamp') === optimise.indexOf('tabSt') + 1, optimise.join(','));
   // the listing sync's first heartbeat (history/lsync_state, its leader lock) can land just after sign-in on a slow
   // machine: count this page's saves only once that beat is done

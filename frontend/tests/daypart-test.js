@@ -279,7 +279,7 @@ if (require.main === module) (async () => {
     const inherit = new Function(NAV.slice(NAV.indexOf('const TAB_INHERIT'), NAV.indexOf(';', NAV.indexOf('const TAB_INHERIT')) + 1) + '\nreturn TAB_INHERIT;')();
     ok('Dayparting inherits Search Term Analysis\'s right (TAB_INHERIT daypart: \'st\')', inherit.daypart === 'st');
     ok('TABS: daypart right after plc; TAB_TITLE "Advertising · Dayparting"; showTab → ensureDaypart', /'plc', 'daypart', 'ppch'/.test(NAV) && /daypart: 'Advertising · Dayparting'/.test(NAV) && /which === 'daypart'\) ensureDaypart\(\)/.test(NAV));
-    ok('the menu: Dayparting after Placement; the pane hidden, sta-scope', /id="tabPlc"[^\n]*\n\s*<button id="tabDaypart" class="nav">Dayparting<\/button>/.test(HTML) && /<div id="paneDaypart" class="hide sta-scope">/.test(HTML) && /,plc,daypart,ppch,/.test(HTML));
+    ok('the menu: Dayparting after Placement; the pane hidden, sta-scope', /id="tabPlc"[^\n]*\n\s*<a id="tabDaypart" class="nav" href="#daypart">Dayparting<\/a>/.test(HTML) && /<div id="paneDaypart" class="hide sta-scope">/.test(HTML) && /,plc,daypart,ppch,/.test(HTML));
     ok('ORDER: ads/daypart.js after the Placement files', ORDER.indexOf('ads/daypart.js') === ORDER.indexOf('ads/placement-decide.js') + 1 && ORDER.indexOf('ads/placement.js') < ORDER.indexOf('ads/daypart.js'));
     ok('firestore.rules: adsDaypart and adsHourly, read and write with st or audit, never deleted', /match \/adsDaypart\/\{id\} \{\s*allow read, create, update: if can\('st'\) \|\| can\('audit'\);\s*allow delete: if false;/.test(RULES)
       && /match \/adsHourly\/\{id\} \{\s*allow read, create, update: if can\('st'\) \|\| can\('audit'\);\s*allow delete: if false;/.test(RULES));

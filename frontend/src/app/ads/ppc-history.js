@@ -465,7 +465,11 @@ const ppchVerb = e => PPCH_VERB[e.act] || e.act || '';
 function ppchGoBtn(m) {
   const plc = m.kind === 'plc';
   if (plc ? $('tabPlc').classList.contains('hide') : $('tabSt').classList.contains('hide')) return '';
-  return `<button type="button" class="sta-btn sm" data-go="${staEsc(m.id)}" title="${plc ? 'Placement, filtered to this campaign' : 'Search Term Analysis, filtered to this ' + (m.x.term ? 'search term' : 'campaign')}">${plc ? 'Open in Placement' : 'Open in Search Term Analysis'}</button>`;
+  // A real link (UI 4, 17 Dec 2026): Ctrl / middle click opens it in a new tab — Search Term Analysis with the brand and the term
+  // or campaign in its address (#st?brand=SP&q=…); Placement keeps no filters in its address, so its link is the page.
+  const x = m.x || {}, b = x.brand || m.brand || '';
+  const href = plc || typeof pkHref !== 'function' ? (plc ? '#plc' : '#st') : pkHref('st', { brand: b && b !== 'ALL' ? b : '', q: x.term || x.cn || '' });
+  return `<a class="sta-btn sm" href="${staEsc(href)}" data-go="${staEsc(m.id)}" title="${plc ? 'Placement, filtered to this campaign' : 'Search Term Analysis, filtered to this ' + (m.x.term ? 'search term' : 'campaign')}">${plc ? 'Open in Placement' : 'Open in Search Term Analysis'}</a>`;
 }
 const ppchCampCell = x => staPathCell({ cn: x.cn, cid: x.cid, agn: x.agn, kw: x.kw, mt: x.mt }, true);
 // The empty table, in the same quiet line as Search Term Analysis.
@@ -697,8 +701,13 @@ $('ppchMsg').addEventListener('click', e => {
 $('ppchTable').addEventListener('click', e => {
   const cp = e.target.closest('button[data-copy]');
   if (cp) { staCopyText(cp.dataset.copy, cp); return; }
-  const go = e.target.closest('button[data-go]');
-  if (go) { ppchGo(go.dataset.go); return; }
+  const go = e.target.closest('[data-go]');
+  if (go) {
+    if (typeof navPlainClick === 'function' && !navPlainClick(e)) return;   // Ctrl / middle click: the browser's new tab
+    if (e.preventDefault) e.preventDefault();
+    ppchGo(go.dataset.go);
+    return;
+  }
   const op = e.target.closest('[data-open]') || (e.target.closest('a,button,input,select,label') ? null : e.target.closest('tr[data-row]'));
   if (!op) return;
   if (!op.dataset.open && typeof window.getSelection === 'function' && String(window.getSelection() || '')) return;   // selecting text, not opening

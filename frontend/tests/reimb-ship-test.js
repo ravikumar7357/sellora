@@ -309,7 +309,7 @@ if (require.main === module) (async () => {
       ['15 days', 'not confirmed yet', 'Found later', 'Already reimbursed', 'Overages', 'sourcing', 'Nothing here is sent to Amazon'].every(w => C.rbshLegendHtml().includes(w)));
     // The wiring.
     const html = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8'), nav = read('core/nav.js');
-    ok('the Shipments button after To Claim, in the Reimbursement group; the pane with its comment header', /<button id="tabRbclaim" class="nav">To Claim<\/button>\s*<button id="tabReimbShip" class="nav">Shipments<\/button>/.test(html)
+    ok('the Shipments button after To Claim, in the Reimbursement group; the pane with its comment header', /<a id="tabRbclaim" class="nav" href="#rbclaim">To Claim<\/a>\s*<a id="tabReimbShip" class="nav" href="#reimbShip">Shipments<\/a>/.test(html)
       && /data-grp="reimb" data-tabs="reimb,rbclaim,reimbShip"/.test(html) && /<!-- =+ Reimbursement · Shipments/.test(html) && /<div id="paneReimbShip" class="hide sta-scope rb-scope">/.test(html));
     ok('nav: \'reimbShip\' after \'rbclaim\', its title, inherits reimb, its loader', /'rbclaim', 'reimbShip'/.test(nav) && /reimbShip: 'Reimbursement · Shipments'/.test(nav)
       && /TAB_INHERIT = \{[^}]*reimbShip: 'reimb'/.test(nav) && /if \(which === 'reimbShip'\) ensureReimbShip\(\);/.test(nav));

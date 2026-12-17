@@ -7854,6 +7854,70 @@
   .dashfx[aria-pressed="false"] span{opacity:.35;filter:grayscale(1)}
   @media (prefers-reduced-motion:reduce){ .navdash,.dashfx span{transition:none} }
 
+  /* ===== UI 4 (17 Dec 2026): THE MENU AS REAL LINKS, AND ONE CHART KIT =====
+     Every menu item is an <a class="nav" href="#st"> (same id and class): it looks exactly like the button it was; a plain click
+     opens the screen as before (core/nav.js), Ctrl / Cmd / middle click opens it in a new tab. */
+  a.nav,a.navdash{text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  a.nav:hover,a.navdash:hover,a.nav:visited,a.navdash:visited{text-decoration:none}
+  a.nav:visited{color:var(--ink)}
+  a.nav.on:visited{color:var(--brand-ink)}
+  a.navdash:visited{color:var(--muted)}
+  a.navdash.on:visited{color:var(--brand-ink)}
+  /* A link between pages that keeps its button look (Open in Search Term Analysis, Old view …). */
+  a.sta-btn,a.sta-linkbtn,a.adh-link,a.px-link,a.ck-golink{text-decoration:none;cursor:pointer}
+  a.sta-btn:hover,a.sta-linkbtn:hover,a.adh-link:hover,a.px-link:hover{text-decoration:none}
+  /* THE CHART KIT (ads/page-kit.js): the one hover tip of every chart on the Advertising pages and Live vs Last Year — the
+     period, then every series with its colour, a gap as "no data" — the faint four-step grid, and a target range as a soft
+     coloured band with its label inside. Tokens only, so light and dark both follow the theme. */
+  .ck-host{position:relative}
+  .ck-tip{position:absolute;top:6px;z-index:6;pointer-events:none;min-width:190px;max-width:320px;padding:10px 12px;
+    border-radius:10px;background:var(--card);border:1px solid var(--card-line);box-shadow:var(--sh-2);
+    font-size:12.5px;line-height:1.35;color:var(--ink);display:grid;gap:5px}
+  .ck-tip[hidden]{display:none}
+  .ck-tip-h{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:1px;white-space:nowrap}
+  .ck-tip-r{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;white-space:nowrap}
+  .ck-tip-r span{color:var(--muted)}
+  .ck-tip-r b{color:var(--ink);font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+  .ck-tip-r b.ck-nd{color:var(--faint);font-weight:500;font-style:italic}
+  .ck-key{display:inline-block;width:14px;height:3px;border-radius:2px;background:var(--c)}
+  .ck-key.ck-sq{width:10px;height:10px;border-radius:3px}
+  .ck-tip-n{font-size:11.5px;color:var(--muted);white-space:normal;margin-top:2px;max-width:290px}
+  svg .ck-gl{stroke:color-mix(in srgb,var(--line) 80%,transparent)!important;stroke-width:1!important;stroke-dasharray:none!important;shape-rendering:crispEdges}
+  svg.ck-host,svg[tabindex]{outline:none}
+  svg[tabindex]:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:6px}
+  .ck-band{stroke:none;pointer-events:none}
+  .ck-band.ck-band-good{fill:var(--accent);opacity:.14}
+  .ck-band.ck-band-tacos{fill:var(--adx-tacos);opacity:.10}
+  :root[data-theme="dark"] .ck-band.ck-band-good{opacity:.2}
+  :root[data-theme="dark"] .ck-band.ck-band-tacos{opacity:.16}
+  text.ck-band-t{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+  text.ck-band-t.ck-band-good{fill:var(--accent-ink)}
+  text.ck-band-t.ck-band-tacos{fill:color-mix(in srgb,var(--adx-tacos) 78%,var(--ink))}
+  .ck-band-key{display:inline-block;width:14px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .ck-band-key.ck-band-good{background:color-mix(in srgb,var(--accent) 32%,transparent)}
+  .ck-band-key.ck-band-tacos{background:color-mix(in srgb,var(--adx-tacos) 26%,transparent)}
+  .ck-slot{fill:var(--ink);opacity:.05}
+  #paneYoy .yoy-hit.on{fill:color-mix(in srgb,var(--ink) 5%,transparent)}
+  .pw-wf.pw-wf-on{stroke:var(--ink);stroke-opacity:.3;stroke-width:1.5}
+  /* Product Performance's Summary (ppc-new.js pxRender): the brand cards, period cards and totals strip, under the table,
+     folding; open or shut is remembered in this browser (localStorage 'pxSummaryOpen'). */
+  .px-sum{display:grid;gap:14px;min-width:0}
+  .px-sum>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;padding:4px 2px;font-weight:600;color:var(--ink)}
+  .px-sum>summary::-webkit-details-marker{display:none}
+  .px-sum>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s ease;margin:0 2px}
+  .px-sum[open]>summary::before{transform:rotate(45deg)}
+  .px-sum>summary span{font-weight:400;color:var(--muted);font-size:13px}
+  .px-sum-in{display:grid;gap:14px;min-width:0}
+  /* The change columns ("vs prev" for Sales, SP ad spend, SP ACoS, Order items, SP conv. rate): narrow, the pill only. */
+  .px-tbl td.px-chg{white-space:nowrap}
+  .px-tbl td.px-chg .px-dl{font-size:12px}
+  /* Overview's Performance Overview table: a "vs prev" row under Sales, Ad Spend, ACOS, Order items and CVR. */
+  #tTable tr.t-chg td{font-size:12px;padding-top:0}
+  #tTable tr.t-chg td.frz{font-weight:400;color:var(--muted)}
+  .t-chg-up{color:var(--accent-ink);font-weight:600}
+  .t-chg-dn{color:var(--bad-ink);font-weight:600}
+  .t-chg-0{color:var(--muted)}
+
   /* --- THE PAGE (24 Nov 2026 redesign): calm and premium — the greeting, one line, four numbers, one chart, small cards. One blue for
      this year (--brand), green / red only on ▲ / ▼, no error badges. Cards: 16px corners, a soft border, a shadow in light mode only.
      .dash-gs = GSAP moves it; .dash-fx = the CSS motion below; neither = ✨ off / reduced motion: nothing moves. --- */
