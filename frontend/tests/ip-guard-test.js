@@ -527,7 +527,7 @@ const patches = (C, apply) => C.calls.filter(c => c.lfix === 'patch' && c.apply 
   {
     const src = p => fs.readFileSync(path.join(__dirname, '..', 'src', p), 'utf8');
     const html = src('index.html'), nav = src('app/core/nav.js'), css = src('styles.css'), order = src('app/ORDER'), tab = src('app/listing/listing-rules-tab.js');
-    ok('"IP & Trademark Guard" in the Listing menu under "2 · Check", after A+ Content', /<button id="tabAplus" class="nav">A\+ Content<\/button>\s*<button id="tabIpg" class="nav">IP &amp; Trademark Guard<\/button><\/div>/.test(html)
+    ok('"IP & Trademark Guard" in the Listing menu under "2 · Check", after A+ Content', /<a id="tabAplus" class="nav" href="#aplus">A\+ Content<\/a>\s*<a id="tabIpg" class="nav" href="#ipg">IP &amp; Trademark Guard<\/a><\/div>/.test(html)
       && /data-tabs="[^"]*fam,aplus,ipg,lhist"/.test(html) && /<div id="paneIpg" class="hide"><div id="ipgPane"><\/div><\/div>/.test(html));
     ok('the tab is known to the app: TABS, its title, and it comes with Listing Health', /'aplus', 'ipg'(, 'create')?\];/.test(nav) && /ipg: 'IP & Trademark Guard'/.test(nav) && /TAB_INHERIT = \{[^}]*ipg: 'health'/.test(nav));
     ok('ip-guard.js joined after aplus-audit.js', /listing\/aplus-audit\.js\r?\nlisting\/ip-guard\.js\r?\n/.test(order));

@@ -847,14 +847,18 @@ function yoyRenderEvents(V, tot, lySame, lyDay, H) {
     let svg = `<svg viewBox="0 0 ${W2} ${H2 + 14}" role="img" aria-label="${ev.name} day by day">`;
     for (let i = 0; i < m; i++) {
       const x = 5 + slot * i + slot / 2, hL = lv[i] != null ? lv[i] / mx * H2 : 0, hT = vals[i] != null ? vals[i] / mx * H2 : 0;
-      const tip = (i < n ? yoyDate(all[i], false) : 'Day ' + (i + 1)) + (vals[i] != null ? '\nThis year: ' + yoyMoney(vals[i]) : '') + (lv[i] != null ? '\nLast year (' + yoyDate(ly[i], false) + '): ' + yoyMoney(lv[i]) : '');
       if (lv[i] != null) svg += `<rect class="yoy-bar" x="${x - bw - 1}" y="${H2 - hL}" width="${bw}" height="${hL}" rx="2" fill="var(--yoy-ly)" opacity=".55"/>`;
       if (vals[i] != null) svg += `<rect class="yoy-bar" x="${x + 1}" y="${H2 - hT}" width="${bw}" height="${hT}" rx="2" fill="${state === 'live' && i === k - 1 ? 'var(--live)' : 'var(--yoy-now)'}"/>`;
-      svg += `<rect x="${x - slot / 2}" y="0" width="${slot}" height="${H2}" fill="transparent" class="yoy-hit" data-tip="${tip}"/>`;
+      svg += `<rect x="${x - slot / 2}" y="0" width="${slot}" height="${H2}" fill="transparent" class="yoy-hit"/>`;
       if (m <= 14 && i < n) svg += `<text x="${x}" y="${H2 + 12}" text-anchor="middle">${yoyDate(all[i], false).split(' ')[1]}</text>`;
     }
     svg += '</svg>';
-    return { state, a, html: `<article class="yoy-evcard ${state}">
+    // The mini chart's hover tip (page-kit.js, the same tip as every chart): the day, this year and last year, a gap as "no data".
+    const tip = i => pkTipHtml(i < n ? yoyDate(all[i], false) : 'Day ' + (i + 1), [
+      { c: state === 'live' && i === k - 1 ? '#E11D48' : 'var(--yoy-now)', t: 'This year', v: vals[i] != null ? yoyMoney(vals[i]) : null, sq: true },
+      { c: 'var(--yoy-ly)', t: 'Last year' + (ly[i] ? ' (' + yoyDate(ly[i], false) + ')' : ''), v: lv[i] != null ? yoyMoney(lv[i]) : null, sq: true }]);
+    const wire = { n: m, W: W2, at: i => 5 + slot * i + slot / 2, html: tip, label: ev.name + ' day by day' };
+    return { state, a, wire, html: `<article class="yoy-evcard ${state}">
       <div class="yoy-ev-h"><h3>${ev.name}</h3><span class="yoy-ev-pill">${pill}</span></div>
       <p class="yoy-ev-what">${yoyDate(a, false)} – ${yoyDate(b)} · ${ev.what}</p>
       <div class="yoy-ev-nums">${nums}</div>
@@ -865,6 +869,11 @@ function yoyRenderEvents(V, tot, lySame, lyDay, H) {
   const order = { live: 0, soon: 1, done: 2 };
   cards.sort((x, y) => order[x.state] - order[y.state] || (x.state === 'done' ? y.a.localeCompare(x.a) : x.a.localeCompare(y.a)));
   $('yoyEvents').innerHTML = cards.map(c => c.html).join('');
+  const arts = [...$('yoyEvents').querySelectorAll('.yoy-evcard')];
+  cards.forEach((c, j) => {
+    const box = arts[j] && arts[j].querySelector('.yoy-ev-mini'), svg = box && box.querySelector('svg');
+    if (svg) yoyWire(box, svg, c.wire);
+  });
   $('yoyPnote').innerHTML = `<b>Amazon shopping events ${Y}</b> · ${amzOn && shopOn ? 'Amazon + Shopify' : amzOn ? 'Amazon' : 'Shopify'} · `
     + (live ? `today to ${yoyTime(V.asOf)} PT · ` : '') + `history to ${H.through ? yoyDate(H.through, false) : '—'} · lift = sales a day during the event ÷ the 14 days before it`;
 }
@@ -885,7 +894,7 @@ function yoyFrame(host, max) {
   const y = v => YOY_T + (YOY_H - YOY_T - YOY_B) * (1 - v / max);
   for (let i = 0; i <= 4; i++) {
     const v = max * i / 4;
-    yoyEl('line', { x1: YOY_L, x2: YOY_W - YOY_RM, y1: y(v), y2: y(v), class: 'yoy-grid', 'stroke-width': 1 }, svg);
+    yoyEl('line', { x1: YOY_L, x2: YOY_W - YOY_RM, y1: y(v), y2: y(v), class: 'ck-gl yoy-grid', 'stroke-width': 1 }, svg);
     yoyEl('text', { x: YOY_L - 8, y: y(v) + 4, 'text-anchor': 'end' }, svg, yoyK(v));
   }
   return { svg, y };
@@ -917,20 +926,32 @@ function yoyBars(host, labels, groups, line, tipLabel, marks) {
       opacity: i === g.part ? 0.55 : 1, class: 'yoy-bar', style: `animation-delay:${Math.min(i * 14, 400)}ms` }, svg);
   }));
   if (line) {
-    const pts = line.vals.map((v, i) => `${xc(i)},${y(v || 0)}`).join(' ');
-    yoyEl('polyline', { points: pts, fill: 'none', stroke: line.stroke || 'var(--yoy-lw)', 'stroke-width': 1.8, 'stroke-dasharray': '4 3' }, svg);
+    // A gap breaks the line (UI 4: never a dive to 0): one polyline per run of known values.
+    const runs = [[]];
+    line.vals.forEach((v, i) => { if (v == null) runs.push([]); else runs[runs.length - 1].push(`${xc(i)},${y(v)}`); });
+    runs.filter(r => r.length).forEach(r => yoyEl('polyline', { points: r.join(' '), fill: 'none', stroke: line.stroke || 'var(--yoy-lw)', 'stroke-width': 1.8, 'stroke-dasharray': '4 3' }, svg));
   }
   // The hour (or day) running now: a small "now" over its slot.
   const part = groups.map(g => g.part).find(p => p != null && p >= 0);
   if (part != null && part >= 0) yoyEl('text', { x: xc(part), y: YOY_T + 2, 'text-anchor': 'middle', class: 'yoy-now' }, svg, 'now');
-  // One hover area per slot, telling every series at once (2026-11-20: "make charts more readable").
+  // One hover area per slot, telling every series at once (2026-11-20: "make charts more readable"); since UI 4 (17 Dec 2026)
+  // the one tip of every chart (page-kit.js): every series listed, a missing one as "no data", and the keyboard reaches it.
   labels.forEach((l, i) => {
-    const when = groups[0].dates && groups[0].dates[i] ? yoyDate(groups[0].dates[i], false) : (tipLabel ? tipLabel(i) : String(l).replace('\n', ' '));
-    const lines = groups.map(g => (g.vals[i] == null ? null : `${g.name}${g.dates && g.dates[i] && g !== groups[0] ? ' (' + yoyDate(g.dates[i], false) + ')' : ''}: ${yoyMoney(g.vals[i])}${i === g.part ? ' so far' : ''}`)).filter(Boolean);
-    if (line && line.vals[i] != null) lines.push(`${line.name}: ${yoyMoney(line.vals[i])}`);
-    yoyEl('rect', { x: xc(i) - slot / 2, y: YOY_T, width: slot, height: y(0) - YOY_T, fill: 'transparent', class: 'yoy-hit', 'data-tip': when + '\n' + lines.join('\n') }, svg);
+    yoyEl('rect', { x: xc(i) - slot / 2, y: YOY_T, width: slot, height: y(0) - YOY_T, fill: 'transparent', class: 'yoy-hit' }, svg);
   });
   yoyXLabels(svg, labels, xc, labels.length > 16 ? 2 : 1);
+  yoyWire(host, svg, { n: labels.length, W: YOY_W, at: xc, html: i => {
+    const when = groups[0].dates && groups[0].dates[i] ? yoyDate(groups[0].dates[i], false) : (tipLabel ? tipLabel(i) : String(labels[i]).replace('\n', ' '));
+    const rows = groups.map(g => ({ c: g.fill, sq: true, t: g.name + (g.dates && g.dates[i] && g !== groups[0] ? ' (' + yoyDate(g.dates[i], false) + ')' : ''),
+      v: g.vals[i] == null ? null : yoyMoney(g.vals[i]) + (i === g.part ? ' so far' : '') }));
+    if (line) rows.push({ c: line.stroke || 'var(--yoy-lw)', t: line.name, v: line.vals[i] == null ? null : yoyMoney(line.vals[i]) });
+    return pkTipHtml(when, rows);
+  } });
+}
+// The shared tip on one of this page's charts (page-kit.js pkChartWire); the slot under it is shaded, as the mouse used to.
+function yoyWire(host, svg, o) {
+  const hits = svg && svg.querySelectorAll ? [...svg.querySelectorAll('.yoy-hit')] : [];
+  pkChartWire(host, Object.assign({ svg, mark: i => hits.forEach((h, j) => h.classList.toggle('on', j === i)) }, o));
 }
 // Running-total lines; a null ends a line (today stops at the hour it has reached). Each line is labelled at its end.
 function yoyLines(host, labels, lines) {
@@ -953,12 +974,13 @@ function yoyLines(host, labels, lines) {
   ends.sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14 && Math.abs(ends[i].x - ends[i - 1].x) < 120) ends[i].y = ends[i - 1].y + 14;
   ends.forEach(e => yoyEl('text', { x: e.x, y: e.y, class: 'yoy-lbl', style: 'fill:' + e.fill }, svg, e.text));
-  // One hover area per hour with every line's running total at that hour.
+  // One hover area per hour with every line's running total at that hour (page-kit.js: a line not there yet says "no data").
   labels.forEach((l, i) => {
-    const rows = lines.filter(x => x.vals[i] != null).map(x => `${x.name}: ${yoyMoney(x.vals[i])}`);
-    if (rows.length) yoyEl('rect', { x: xc(i) - step / 2, y: YOY_T, width: step, height: YOY_H - YOY_T - YOY_B, fill: 'transparent', class: 'yoy-hit', 'data-tip': 'By the end of ' + l + '\n' + rows.join('\n') }, svg);
+    yoyEl('rect', { x: xc(i) - step / 2, y: YOY_T, width: step, height: YOY_H - YOY_T - YOY_B, fill: 'transparent', class: 'yoy-hit' }, svg);
   });
   yoyXLabels(svg, labels, xc, 3);
+  yoyWire(host, svg, { n: labels.length, W: YOY_W, at: xc,
+    html: i => pkTipHtml('By the end of ' + labels[i], lines.map(x => ({ c: x.stroke, t: x.name, v: x.vals[i] == null ? null : yoyMoney(x.vals[i]) }))) });
 }
 
 /* ---------- the numbers ---------- */

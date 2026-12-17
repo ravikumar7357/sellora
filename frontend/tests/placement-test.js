@@ -104,7 +104,8 @@ console.log('== the lower half: its window, one name for the spend with no order
   const svg = $('plcChart').innerHTML;
   ok('the chart takes the card\'s full width (1180 px here), not 640', /<svg width="1180"/.test(svg), svg.slice(0, 80));
   const ticks = [...svg.matchAll(/text-anchor="end"[^>]*>([^<]+)</g)].map(m => m[1]);
-  ok(`clean y-axis steps, at most 6 lines: ${ticks.join(' ')}`, ticks.join(' ') === '$0 $2k $4k $6k $8k $10k', ticks.join(' '));
+  // UI 4 (17 Dec 2026): the one grid of every chart — four equal steps from $0, on a round top.
+  ok(`clean y-axis steps, four of them: ${ticks.join(' ')}`, ticks.join(' ') === '$0 $2.5k $5k $7.5k $10k', ticks.join(' '));
   ok('plcNiceStep: 1 / 2 / 5 × 10^n', C.plcNiceStep(9400, 5) === 2000 && C.plcNiceStep(4200, 5) === 1000 && C.plcNiceStep(23000, 5) === 5000 && C.plcNiceStep(130, 5) === 50 && C.plcNiceStep(0.5, 5) === 0.2);
   ok('the last bar is a full day (yesterday, Amazon\'s date): no "partial day" mark', !/partial day/.test(svg));
   C.setPlc(Object.assign(nightly(true), { loaded: true }));

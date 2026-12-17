@@ -1,0 +1,102 @@
+/* OUR OWN TEST (UI 4, 17 Dec 2026): the page fixes in a real browser (headless Chrome), with real clicks.
+ * The stand-ins are tests/sellora-variation-harness.js's: the page as the Sellora build makes it (its PPC layout included) without
+ * the backend switch, on 127.0.0.1, with a stand-in backend and an in-memory Firebase (one admin test account); every outside
+ * address is blocked, nothing is saved. (The look PR brings tests/sellora-ads-harness.js with made-up ads caches; once it is in,
+ * these checks can move onto it.)
+ * What it checks: a link opened straight (#ppcn, #st?brand=SP) shows the right page with its filters; the menu items are real
+ * links — a plain click opens the screen here as one Back step, Ctrl and middle click open it in a new tab and leave this one
+ * alone; Product Performance shows its table (with its dates) first, the Summary under it, folding, remembered.
+ * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
+ *   node tests/sellora-page-fixes-chrome-test.js */
+'use strict';
+const { canRun, start, sleep } = require('./sellora-variation-harness.js');
+
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 400) : '')); } };
+
+const why = canRun();
+if (why) {
+  if (process.env.CI) { console.log('  FAIL the real-browser check cannot run: ' + why + ' — it is required in CI'); console.log('\n0 passed, 1 failed'); process.exit(1); }
+  console.log('  SKIP the real-browser check: ' + why);
+  console.log('\n0 passed, 0 failed (skipped)');
+  process.exit(0);
+}
+
+let H = null;
+(async () => {
+  H = await start();
+  const { BASE, LOG, errs, blocked, send, ev, until, txt, click, signedIn, fresh } = H;
+  const shown = id => ev(`!document.getElementById(${JSON.stringify(id)}).classList.contains('hide')`);
+  const open = async hash => { await send('Page.navigate', { url: 'about:blank' }); await sleep(200); await send('Page.navigate', { url: BASE + '/' + hash }); await signedIn(); await sleep(400); };
+  const pages = async () => ((await send('Target.getTargets')).result || { targetInfos: [] }).targetInfos.filter(t => t.type === 'page').map(t => t.url);
+  const writes0 = () => ev('window.__FB.writes.length');
+
+  await fresh();
+  console.log('== a link opened straight shows the right page ==');
+  await open('#ppcn');
+  await until(`!document.getElementById('panePpcn').classList.contains('hide')`, 15000, 'Product Performance shown');
+  ok('#ppcn: Product Performance, its title, the address kept', (await txt('#pageTitle')) === 'Product Performance' && (await ev('location.hash')) === '#ppcn', await txt('#pageTitle'));
+  const w0 = await writes0();
+  await open('#st?brand=SP');
+  await until(`!document.getElementById('paneSt').classList.contains('hide')`, 15000, 'Search Term Analysis shown');
+  await sleep(600);
+  ok('#st?brand=SP: Search Term Analysis on Ridhi (the filter from the address)', (await txt('#pageTitle')) === 'Search Term Analysis' && (await ev(`document.getElementById('stBrand').value`)) === 'SP',
+    await ev(`document.getElementById('stBrand').value + ' ' + location.hash`));
+
+  console.log('== the menu: real links ==');
+  await open('#trends');
+  ok('every menu item is a link with its screen\'s address', await ev(`[...document.querySelectorAll('.navsec .nav, #tabDash')].every(a => a.tagName === 'A' && a.getAttribute('href') === '#' + a.id.slice(3, 4).toLowerCase() + a.id.slice(4))`));
+  ok('…and a tab this account may not open stays hidden (Keywords, Analytics, PPC & Organic, By Amazon Link)', await ev(`['tabKw', 'tabBa', 'tabWeekly', 'tabLink'].every(id => document.getElementById(id).classList.contains('hide') && !document.getElementById(id).getClientRects().length)`));
+  const h0 = await ev('history.length');
+  await click('#grpAds');
+  await click('#tabPpcn');
+  await until(`!document.getElementById('panePpcn').classList.contains('hide')`, 10000, 'Product Performance after the click');
+  ok('a plain click opens the screen here: #ppcn, one more history entry (not two)', (await ev('location.hash')) === '#ppcn' && (await ev('history.length')) === h0 + 1, `${await ev('location.hash')} ${h0} → ${await ev('history.length')}`);
+  await ev('history.back()');
+  await until(`!document.getElementById('paneTrends').classList.contains('hide')`, 10000, 'Overview after Back');
+  ok('…one Back goes back to Overview', (await ev('location.hash')) === '#trends');
+
+  const before = (await pages()).length;
+  await click('#grpAds');
+  const b = await ev(`(() => { const r = document.getElementById('tabPlc').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  const mod = process.platform === 'darwin' ? 4 : 2;   // Cmd on a Mac, Ctrl elsewhere
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: b.x, y: b.y, button: 'left', clickCount: 1, modifiers: mod });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: b.x, y: b.y, button: 'left', clickCount: 1, modifiers: mod });
+  await sleep(1500);
+  ok('Ctrl-click: this tab stays on Overview', (await ev('location.hash')) === '#trends' && await shown('paneTrends'), await ev('location.hash'));
+  const after = await pages();
+  ok('…and the browser opens Placement in a new tab (#plc; the table may add its sort to the address)', after.length === before + 1 && after.some(u => /#plc($|\?)/.test(u)), JSON.stringify(after));
+  await click('#grpAds');
+  const m = await ev(`(() => { const r = document.getElementById('tabSt').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: m.x, y: m.y, button: 'middle', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: m.x, y: m.y, button: 'middle', clickCount: 1 });
+  await sleep(1500);
+  const after2 = await pages();
+  ok('a middle click: a new tab too (#st), this one unchanged', (await ev('location.hash')) === '#trends' && after2.some(u => /#st($|\?)/.test(u)), JSON.stringify(after2));
+
+  console.log('== Product Performance: the table first, the Summary under it ==');
+  await open('#ppcn');
+  await until(`!!document.querySelector('#panePpcn .px-tcard')`, 20000, 'the table card');
+  await sleep(800);
+  const order = await ev(`(() => { const p = document.getElementById('panePpcn'), q = s => p.querySelector(s);
+    const at = e => e ? [...p.querySelectorAll('*')].indexOf(e) : -1;
+    return { bar: at(q('.px-toolbar')), table: at(q('.px-tcard')), dates: at(q('.px-tcard .px-hbar')), sum: at(q('#pxSum')), end: at(q('.px-end')), open: q('#pxSum') ? q('#pxSum').open : null }; })()`);
+  ok('the bar, then the table with its date picker, then the Summary', order.bar >= 0 && order.table > order.bar && order.dates > order.table && order.sum > order.table && (order.end < 0 || order.end > order.sum), JSON.stringify(order));
+  ok('…the Summary open the first time', order.open === true);
+  await click('#pxSum > summary');
+  await sleep(300);
+  ok('…it folds on a click', (await ev(`document.getElementById('pxSum').open`)) === false);
+  await open('#ppcn');
+  await until(`!!document.getElementById('pxSum')`, 20000, 'the Summary again');
+  ok('…and stays shut after a reload (remembered in this browser)', (await ev(`document.getElementById('pxSum').open`)) === false && (await ev(`localStorage.getItem('pxSummaryOpen')`)) === '0');
+
+  console.log('== nothing saved, nothing outside ==');
+  ok('no write to the database from any of this', (await writes0()) === w0 || (await writes0()) === 0, await writes0());
+  ok('no change sent to the backend (reads only)', !LOG.some(x => x.method === 'POST' && x.body && /save|apply|send|upload/i.test(JSON.stringify(x.body).slice(0, 200))), JSON.stringify(LOG.filter(x => x.method === 'POST').slice(0, 3)));
+  ok('no page error', !errs.length, errs.join(' | '));
+  ok('every outside address blocked', blocked.every(u => !/^http:\/\/127\.0\.0\.1/.test(u)));
+})().catch(e => { fail++; console.log('  FAIL ' + (e && e.stack || e)); }).finally(() => {
+  try { if (H) H.stop(); } catch { /* gone */ }
+  console.log(`\n${pass} passed, ${fail} failed`);
+  setTimeout(() => process.exit(fail ? 1 : 0), 400);
+});

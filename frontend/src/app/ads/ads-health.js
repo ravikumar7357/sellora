@@ -798,9 +798,14 @@ const ADSH = (() => {
   }
   const pill = sev => `<span class="adh-pill adh-${sev}">${sev === 'crit' || sev === 'high' ? TRI : ''}${SEV[sev].t}</span>`;
   const tags = list => list.map(k => `<span class="adh-src adh-src-${k.toLowerCase()}" title="${esc(SRC[k])}">${k}</span>`).join('');
-  // The link to the screen where the finding is acted on; only for a tab this account can open.
-  const linkOf = l => (l && can(l.tab.toLowerCase()) && $('tab' + l.tab) && !$('tab' + l.tab).classList.contains('hide')
-    ? `<button type="button" class="adh-link" data-tab="${esc(l.tab)}" data-v="${esc(l.v || '')}">${esc(l.t)} →</button>` : '');
+  // The link to the screen where the finding is acted on; only for a tab this account can open. A real link since UI 4 (17 Dec
+  // 2026): its address carries the brand and the view (#st?brand=SP&view=burn), so Ctrl / middle click opens it in a new tab.
+  const linkOf = l => {
+    if (!(l && can(l.tab.toLowerCase()) && $('tab' + l.tab) && !$('tab' + l.tab).classList.contains('hide'))) return '';
+    const key = l.tab[0].toLowerCase() + l.tab.slice(1), b = $('tBrand') ? $('tBrand').value : '';
+    const href = typeof pkHref !== 'function' ? '#' + key : key === 'st' ? pkHref('st', { brand: b && b !== 'ALL' ? b : '', view: l.v || '' }) : pkHref(key);
+    return `<a class="adh-link" href="${esc(href)}" data-tab="${esc(l.tab)}" data-v="${esc(l.v || '')}">${esc(l.t)} →</a>`;
+  };
 
   // The key to the stock tints, under a table that uses them.
   const TINT_KEY = `<div class="adh-tkey"><span><i class="adh-k0"></i>Out of stock</span><span><i class="adh-k7"></i>Under ${TINT.soon} days</span>`
@@ -1176,7 +1181,7 @@ const ADSH = (() => {
     const history = pkHistoryHtml(x => x.brand === b && ((x.stock && (keys.has(String(x.stock.asin || '').toUpperCase()) || keys.has(x.stock.sku))) || (!isProd && cids.includes(String(x.cid)))),
       'No change by Sellora here yet.');
     const why = `<p><b>${esc(f.title)}</b></p><p>${f.act}</p><p class="pk-dim">${esc(f.why)}</p>`
-      + (f.link && f.link.tab === 'St' ? '<p><button type="button" class="sta-linkbtn" data-pkgo="st">Open Search Term Analysis → its keyword bids and negatives</button></p>' : '');
+      + (f.link && f.link.tab === 'St' ? '<p><a class="sta-linkbtn" href="#st" data-pkgo="st">Open Search Term Analysis → its keyword bids and negatives</a></p>' : '');
     // a product: its full listing title (Listing Health's), the SKU only when no title is known (3 Dec 2026: the SKU stood as the title)
     const name = all ? f.title : isProd ? ((asins.length === 1 && title(asins[0])) || d0.sku || d0.a) : fid === 'burn' ? `"${d0.t}"` : (d0.name || cnameOf(b, d0.cid));
     return pkRecOpen({ key: `adh:${fid}|${idx}`, brand: b, reason: 'overview', title: name, sub: `${esc(BRAND_NAME[b] || b)} · ${esc(f.cat)} · ${win}${isProd && !all && d0.sku ? ' · SKU ' + esc(d0.sku) : ''}`,
@@ -1242,7 +1247,7 @@ const ADSH = (() => {
         goTile(tile);
         return;
       }
-      const t = e.target.closest('button');
+      const t = e.target.closest('button, a.adh-link');
       if (!t || !el.contains(t)) return;
       if (t.classList.contains('adh-evmore')) {
         const box = t.closest('.adh-ev'), on = !box.classList.contains('is-open');
@@ -1264,6 +1269,8 @@ const ADSH = (() => {
       } else if (t.classList.contains('adh-go')) {
         try { ADSX.focus(String(t.dataset.keys || '').split(','), t.dataset.t || 'Recommendation'); } catch (x) { /* Campaign performance is not there */ }
       } else if (t.classList.contains('adh-link')) {
+        if (typeof navPlainClick === 'function' && !navPlainClick(e)) return;   // Ctrl / Cmd click: the browser opens its address in a new tab
+        if (e.preventDefault) e.preventDefault();
         const tab = $('tab' + t.dataset.tab);
         if (!tab) return;
         tab.click();

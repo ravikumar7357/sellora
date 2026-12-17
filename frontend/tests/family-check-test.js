@@ -517,7 +517,7 @@ const ready = async opts => { const C = setup(opts); await C.fcOpen(); await flu
     const allowed = ['Pricing-App/src/styles.css', 'Pricing-App/src/app/listing/family-check.js'];
     ok('only this screen\'s file and its CSS changed — no backend, no rules, no other screen', changed.every(f => allowed.includes(f)), changed.join(', '));
     const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8');
-    ok('menu: column 2 · Check, right after BSR Audit (A+ Content and IP & Trademark Guard follow it since 18 Nov 2026)', /<button id="tabBsr" class="nav">BSR Audit<\/button>\r\n      <button id="tabFam" class="nav">Family &amp; Category Check<\/button>\r\n      <button id="tabAplus" class="nav">A\+ Content<\/button>\r\n      <button id="tabIpg" class="nav">IP &amp; Trademark Guard<\/button><\/div>/.test(html));
+    ok('menu: column 2 · Check, right after BSR Audit (A+ Content and IP & Trademark Guard follow it since 18 Nov 2026)', /<a id="tabBsr" class="nav" href="#bsr">BSR Audit<\/a>\r\n      <a id="tabFam" class="nav" href="#fam">Family &amp; Category Check<\/a>\r\n      <a id="tabAplus" class="nav" href="#aplus">A\+ Content<\/a>\r\n      <a id="tabIpg" class="nav" href="#ipg">IP &amp; Trademark Guard<\/a><\/div>/.test(html));
     ok('the file is CRLF', !/(^|[^\r])\n/.test(SRC));
   }
 

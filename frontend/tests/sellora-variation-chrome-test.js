@@ -46,7 +46,7 @@ let H = null;
   await send('Page.navigate', { url: BASE + '/' });
   await signedIn();
   await theme('light');
-  eq('the Overview column: Sales Dashboard, then Variation Insights', await ev(`[...document.querySelector('#secSales .navcol').querySelectorAll('button.nav')].map(b => b.id + ':' + b.textContent)`),
+  eq('the Overview column: Sales Dashboard, then Variation Insights', await ev(`[...document.querySelector('#secSales .navcol').querySelectorAll('.nav')].map(b => b.id + ':' + b.textContent)`),
     ['tabSales:Sales Dashboard', 'tabVins:Variation Insights']);
   ok('…and the Sales menu lists it (data-tabs), so it opens with the Sales Dashboard right', /(^|,)vins(,|$)/.test(await ev(`document.getElementById('grpSales').dataset.tabs`)));
   const writes0 = await ev('window.__FB.writes.length'), log0 = LOG.length;

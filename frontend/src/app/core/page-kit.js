@@ -314,6 +314,16 @@ function pkHashSet(tab, o) {
   } catch (e) { /* no address to write */ }
 }
 
+// The same address as a link's href (UI 4, 17 Dec 2026: links between pages are real links): pkHref('st', { brand: 'SP', win: 30 })
+// → '#st?brand=SP&win=30', written exactly as pkHashSet writes it, so the page opened from it in a new tab reads its filters back.
+function pkHref(tab, o) {
+  const kv = Object.entries(o || {}).filter(([, v]) => v != null && v !== '' && v !== false).map(([k, v]) => [k, String(v)]);
+  /* the same text pkHashSet writes; a bare test sandbox without URLSearchParams gets the plain encoding */
+  const q = typeof URLSearchParams === 'function' ? new URLSearchParams(kv).toString()
+    : kv.map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v).replace(/%20/g, '+')).join('&');
+  return '#' + tab + (q ? '?' + q : '');
+}
+
 /* A page's filters held in its own inputs and lists, map = { key: element id }: read as { key: value }, and set back — only
  * the keys given (an address link), or every key with a blank for the missing ones (reset: a saved view). A list's value
  * that is not one of its choices is left alone. */
@@ -787,7 +797,7 @@ function pkHistoryHtml(f, emptyText) {
   try { items = (typeof ST_RL !== 'undefined' && ST_RL.items ? ST_RL.items : []).filter(f).sort((a, z) => (z.at || 0) - (a.at || 0)); } catch (e) { items = []; }
   const when = t => (t ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
   return (items.length ? `<ul class="pk-hist">${items.slice(0, 12).map(x => `<li><b>${pkEsc(x.what || x.kind)}</b> · ${pkEsc(x.status || '')}<small>${pkEsc(x.by || '')} · ${when(x.at)}${x.appliedAt ? ' · applied ' + when(x.appliedAt) : ''}</small></li>`).join('')}</ul>${items.length > 12 ? `<p class="pk-dim">${items.length - 12} more in PPC History.</p>` : ''}`
-    : `<p class="pk-dim">${pkEsc(emptyText || 'No change by Sellora yet.')}</p>`) + '<p><button type="button" class="sta-linkbtn" data-pkgo="ppch">Open PPC History →</button></p>';
+    : `<p class="pk-dim">${pkEsc(emptyText || 'No change by Sellora yet.')}</p>`) + '<p><a class="sta-linkbtn" href="#ppch" data-pkgo="ppch">Open PPC History →</a></p>';
 }
 // The ASINs some campaigns advertise (the adGroup cache), each with its spend and ad sales there in the window and, from
 // PPC & Organic's daily figures when they are loaded, the product's last 7 days (all its campaigns).
@@ -1579,6 +1589,131 @@ function pkStickTop() {
   return top;
 }
 
+/* ---------- THE CHART KIT: one hover tip, one grid and one target band for every chart (UI 4, 17 Dec 2026) ----------
+ * Screens: the charts on Overview (ads/ads-charts.js: the two line charts and the bar chart), Product Performance
+ * (ads/ppc-new.js pxChartSvg), "Why did it move?" (ads/product-why.js pwWaterfall), Placement (ads/placement.js plcChartSvg)
+ * and Live vs Last Year (sales/live-yoy.js yoyBars, yoyLines and the event cards).
+ * Does: the same hover tip everywhere — the period on top, then EVERY series at that point (colour dot, name, value; a gap
+ * says "no data", never 0) — reachable by keyboard as well as by mouse (Tab onto the chart, ← → to move, Home / End, Esc);
+ * the faint horizontal grid in four steps; a target range drawn as a soft filled band with its label inside, in place of a
+ * dashed "over N%" line. Draws and reads nothing else: every figure is the chart's own.
+ * Main functions: pkTipHtml, pkChartWire, pkChartGrid, pkBand. (Its styles: styles.css "THE CHART KIT", classes ck-….) */
+
+/**
+ * The tip's inside: the period, then one line per series — every series, in the order given, whether or not it has a value.
+ * head: the period ("Week of 8 Dec"); rows: [{ c: a CSS colour, t: its name, v: the value already written out, or null for a gap,
+ * sq: true for a bar's square key }]; note: an optional line under them (plain text).
+ */
+function pkTipHtml(head, rows, note) {
+  return `<div class="ck-tip-h">${pkEsc(head)}</div>`
+    + (rows || []).map(r => `<div class="ck-tip-r"><i class="ck-key${r.sq ? ' ck-sq' : ''}" style="--c:${pkEsc(r.c || 'var(--muted)')}"></i>`
+      + `<span>${pkEsc(r.t)}</span><b${r.v == null ? ' class="ck-nd"' : ''}>${r.v == null ? 'no data' : pkEsc(r.v)}</b></div>`).join('')
+    + (note ? `<div class="ck-tip-n">${pkEsc(note)}</div>` : '');
+}
+
+/**
+ * Wire one chart's tip: hover anywhere over the plot snaps to the nearest point; the keyboard does the same once the chart has
+ * the focus. host: the element holding the svg (the tip is placed inside it); o = { svg, n: points, W: the svg's viewBox width,
+ * at(i): point i's x in viewBox units, html(i): the tip's inside for point i (pkTipHtml), mark(i): draw the crosshair / band on
+ * point i, or hide it when i is -1 (optional), label: what the chart shows, for screen readers }.
+ * Returns { show(i), hide() } (the tests use it).
+ */
+function pkChartWire(host, o) {
+  const svg = o.svg, n = o.n;
+  // (a page drawn without a real DOM — the tests' stand-ins — gets no tip, and nothing breaks)
+  if (!host || !svg || !(n > 0) || typeof svg.addEventListener !== 'function' || typeof host.appendChild !== 'function'
+    || typeof document === 'undefined' || typeof document.createElement !== 'function') return { show() {}, hide() {} };
+  host.classList.add('ck-host');
+  let tip = host.querySelector(':scope > .ck-tip');
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.className = 'ck-tip';
+    tip.setAttribute('role', 'status');
+    tip.setAttribute('aria-live', 'polite');
+    host.appendChild(tip);
+  }
+  tip.hidden = true;
+  let cur = -1;
+  const near = px => {
+    let best = 0, d = Infinity;
+    for (let i = 0; i < n; i++) {
+      const e = Math.abs(o.at(i) - px);
+      if (e < d) { d = e; best = i; }
+    }
+    return best;
+  };
+  function show(i) {
+    cur = Math.max(0, Math.min(n - 1, i));
+    tip.innerHTML = o.html(cur);
+    tip.hidden = false;
+    if (o.mark) o.mark(cur);
+    // Placed beside the point, on whichever side has room; inside a scrolling box, against what is in view.
+    const hb = host.getBoundingClientRect(), sb = svg.getBoundingClientRect();
+    const scale = sb.width && o.W ? sb.width / o.W : 1;
+    const at = sb.left - hb.left + (host.scrollLeft || 0) + o.at(cur) * scale;
+    const seen = at - (host.scrollLeft || 0), w = tip.offsetWidth || 180;
+    tip.style.left = Math.round(seen > (host.clientWidth || hb.width) / 2 ? at - w - 14 : at + 14) + 'px';
+  }
+  function hide() {
+    tip.hidden = true;
+    if (o.mark) o.mark(-1);
+  }
+  svg.setAttribute('tabindex', '0');
+  svg.setAttribute('focusable', 'true');
+  if (o.label && !svg.getAttribute('aria-label')) svg.setAttribute('aria-label', o.label);
+  svg.setAttribute('aria-roledescription', 'chart: use the left and right arrow keys to read each point');
+  svg.addEventListener('pointermove', ev => {
+    const b = svg.getBoundingClientRect();
+    if (!b.width) return;
+    show(near((ev.clientX - b.left) * o.W / b.width));
+  });
+  svg.addEventListener('pointerleave', () => { if (document.activeElement !== svg) hide(); });
+  svg.addEventListener('focus', () => show(cur < 0 ? n - 1 : cur));
+  svg.addEventListener('blur', hide);
+  svg.addEventListener('keydown', ev => {
+    const k = ev.key;
+    let i = cur < 0 ? n - 1 : cur;
+    if (k === 'ArrowLeft' || k === 'ArrowDown') i--;
+    else if (k === 'ArrowRight' || k === 'ArrowUp') i++;
+    else if (k === 'Home') i = 0;
+    else if (k === 'End') i = n - 1;
+    else if (k === 'Escape') { hide(); return; }
+    else return;
+    ev.preventDefault();
+    show(i);
+  });
+  return { show, hide };
+}
+
+/**
+ * The grid: faint horizontal hairlines only, at 0 and four equal steps up to top. y(v) maps a value to the svg; x1 / x2 the plot's
+ * edges; fmt(v) the axis label at the left (x1 - 8), or null for none; extra(cls) more classes (each page keeps its own class too).
+ * Returns the svg markup.
+ */
+function pkChartGrid(y, x1, x2, top, fmt, cls) {
+  let g = '';
+  for (let i = 0; i <= 4; i++) {
+    const v = top * i / 4, yy = y(v).toFixed(1);
+    g += `<line class="ck-gl${cls ? ' ' + cls : ''}" x1="${x1}" x2="${x2}" y1="${yy}" y2="${yy}"/>`
+      + (fmt ? `<text class="ck-axis" x="${x1 - 8}" y="${(+yy + 3.5).toFixed(1)}" text-anchor="end">${pkEsc(fmt(v))}</text>` : '');
+  }
+  return g;
+}
+
+/**
+ * A target range as a soft filled band with a small label inside its top left corner: { lo, hi } in the chart's values, y(v) its
+ * scale, x1 / x2 the plot's edges, t the label ("Target 25–35%"), cls its colour class (ck-band-good, ck-band-tacos). The label
+ * moves under the band's top when the band is thin. Returns the svg markup; nothing when the band is off the scale.
+ */
+function pkBand(b, y, x1, x2, t, cls) {
+  if (!b || !(b.hi > b.lo)) return '';
+  const y1 = y(b.hi), y2 = y(b.lo), h = Math.max(0, y2 - y1);
+  if (!(h > 0)) return '';
+  const ty = h >= 16 ? y1 + 12 : y1 - 4;
+  return `<rect class="ck-band ${cls || 'ck-band-good'}" x="${x1}" y="${y1.toFixed(1)}" width="${Math.max(0, x2 - x1).toFixed(1)}" height="${h.toFixed(1)}" rx="3"/>`
+    + `<text class="ck-band-t ${cls || 'ck-band-good'}" x="${(x1 + 8).toFixed(1)}" y="${ty.toFixed(1)}">${pkEsc(t)}</text>`;
+}
+
 /* ---------- wiring: once, for every page ---------- */
 function pkClick(e) {
   const t = e.target && e.target.closest ? e.target : null;
@@ -1606,7 +1741,14 @@ function pkClick(e) {
   if (t.closest('[data-pkclose]') || t.closest('#pkDrClose')) { pkDrawerClose(); return; }
   if (t.closest('[data-pktoastx]')) { $('pkToast').classList.add('hide'); return; }
   const go = t.closest('[data-pkgo]');
-  if (go) { pkDrawerClose(); if (typeof showTab === 'function') showTab(go.dataset.pkgo); return; }
+  if (go) {
+    // a real link (UI 4): Ctrl / Cmd / middle click opens its address in a new tab; a plain click opens the screen here
+    if (typeof navPlainClick === 'function' && !navPlainClick(e)) return;
+    if (e.preventDefault) e.preventDefault();
+    pkDrawerClose();
+    if (typeof showTab === 'function') showTab(go.dataset.pkgo);
+    return;
+  }
   const cf = t.closest('[data-pkconf]');
   if (cf) { const k = cf.dataset.pkconf; if (k === 'cancel') pkConfClose(); else pkConfGo(k === 'dry'); return; }
   const a = t.closest('[data-pkact]');

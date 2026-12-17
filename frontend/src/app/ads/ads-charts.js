@@ -425,7 +425,7 @@ const ADSX = (() => {
     d.open = true;
     d.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const i = T_ROWS.findIndex(r => r.k === k);
-    const tr = $('tTable').querySelectorAll('tbody tr')[i];
+    const tr = $('tTable').querySelectorAll('tbody tr:not(.t-chg)')[i];   // (the "vs prev" rows are not measures)
     if (!tr) return;
     tr.classList.remove('adx-flash');
     void tr.offsetWidth;
@@ -547,9 +547,11 @@ const ADSX = (() => {
   /**
    * One line chart into el, sized to el's own width so its text stays readable on a phone.
    * series = [{ c: colour, t: name, v: one value per key (null = a gap, never a zero), area }]; opt.money for a $ axis;
-   * opt.refs = [{ v, t, cls }] for dashed reference lines; opt.band = { lo, hi } for a shaded range; opt.label for screen
-   * readers; opt.short / opt.lab = each key's axis name and tip name, and opt.unit its period, when the chart has its own.
-   * One axis, never two.
+   * opt.refs = [{ v, t, cls }] for dashed reference lines; opt.bands = [{ lo, hi, t, cls }] for target ranges, each a soft
+   * filled band with its label inside (page-kit.js pkBand — UI 4, 17 Dec 2026: in place of the red dashed "Over 35%" line);
+   * opt.label for screen readers; opt.short / opt.lab = each key's axis name and tip name, and opt.unit its period, when the
+   * chart has its own. One axis, never two. The hover tip (page-kit.js pkChartWire) names every series at the point, a gap as
+   * "no data", and the keyboard reaches it too.
    */
   function lineChart(el, keys, series, opt) {
     const W = Math.round(el.clientWidth);
@@ -560,31 +562,24 @@ const ADSX = (() => {
     }
     // --- the scales ---
     const H = W < 520 ? 210 : 240, L = 50, R = 58, T = 14, B = 26;
-    const refs = opt.refs || [];
-    const vals = series.flatMap(s => s.v).filter(v => v != null).concat(refs.map(r => r.v));
+    const refs = opt.refs || [], bands = opt.bands || [];
+    const vals = series.flatMap(s => s.v).filter(v => v != null).concat(refs.map(r => r.v), bands.map(b => b.hi));
     const top = niceTop(Math.max(...vals) * 1.04);
     const x = i => L + i * (W - L - R) / (keys.length - 1);
     const y = v => T + (1 - v / top) * (H - T - B);
     const fmt = opt.money ? dollarsShort : v => (Math.round(v * 10) / 10) + '%';
     const full = opt.money ? dollars : v => v.toFixed(1) + '%';
     let g = '';
-    // --- four solid hairlines and the y labels ---
-    for (let i = 0; i <= 4; i++) {
-      const yy = y(top * i / 4);
-      g += `<line class="adx-gl" x1="${L}" x2="${W - R}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}"/>`
-        + `<text x="${L - 8}" y="${(yy + 3.5).toFixed(1)}" text-anchor="end">${fmt(top * i / 4)}</text>`;
-    }
+    // --- four faint hairlines and the y labels (page-kit.js pkChartGrid: the one grid of every chart) ---
+    g += pkChartGrid(y, L, W - R, top, fmt, 'adx-gl');
     // --- x labels, counted back from the newest so it is always named, never closer than ~64px ---
     const every = Math.max(1, Math.ceil(keys.length / Math.max(2, Math.floor((W - L - R) / 64))));
     keys.forEach((k, i) => {
       if ((keys.length - 1 - i) % every) return;
       g += `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(opt.short ? opt.short[k] : shortName(k))}</text>`;
     });
-    // --- a shaded range (the good ACoS range), under the reference lines and the series ---
-    if (opt.band) {
-      const y1 = y(opt.band.hi), y2 = y(opt.band.lo);
-      g += `<rect class="adx-rng" x="${L}" y="${y1.toFixed(1)}" width="${Math.max(0, W - L - R)}" height="${Math.max(0, y2 - y1).toFixed(1)}"/>`;
-    }
+    // --- the target ranges (the good ACoS range, the TACoS goal): soft filled bands, labelled inside, under the series ---
+    bands.forEach(b => { g += pkBand(b, y, L, W - R, b.t, b.cls); });
     // --- reference lines (dashed: a threshold, not a grid): the top one named above its line, the rest below ---
     // (one marked mid is named above its line in the middle instead, clear of the labels at the left and the line ends)
     refs.slice().sort((p, q) => q.v - p.v).forEach((r, i) => {
@@ -624,38 +619,31 @@ const ADSX = (() => {
       const v = s.v[s.v.length - 1];
       if (v != null) g += `<circle class="adx-dot" style="--c:var(--adx-${s.c})" cx="${x(keys.length - 1).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3.5"/>`;
     });
-    // --- the hover layer: a crosshair that snaps to the nearest period, one dot per line, one tip for all ---
+    // --- the hover layer: a crosshair that snaps to the nearest period, one dot per line, one tip for all (page-kit.js) ---
     const dots = series.map(s => `<circle class="adx-dot hide" style="--c:var(--adx-${s.c})" r="4.5"/>`).join('');
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(opt.label)}">${g}`
-      + `<line class="adx-xh hide" y1="${T}" y2="${H - B}"/>${dots}<rect class="adx-hit" x="${L}" y="0" width="${Math.max(0, W - L - R)}" height="${H}"/></svg>`
-      + '<div class="adx-tip hide"></div>';
-    const svg = el.firstChild, tip = el.lastChild, xh = svg.querySelector('.adx-xh');
+      + `<line class="adx-xh hide" y1="${T}" y2="${H - B}"/>${dots}<rect class="adx-hit" x="${L}" y="0" width="${Math.max(0, W - L - R)}" height="${H}"/></svg>`;
+    const svg = el.firstChild, xh = svg.querySelector('.adx-xh');
     const marks = [...svg.querySelectorAll('circle.adx-dot.hide')];
-    svg.addEventListener('pointermove', ev => {
-      const box = svg.getBoundingClientRect();
-      const px = (ev.clientX - box.left) * W / box.width;
-      const i = Math.max(0, Math.min(keys.length - 1, Math.round((px - L) / ((W - L - R) / (keys.length - 1)))));
-      xh.setAttribute('x1', x(i));
-      xh.setAttribute('x2', x(i));
-      xh.classList.remove('hide');
-      series.forEach((s, j) => {
-        const v = s.v[i];
-        marks[j].classList.toggle('hide', v == null);
-        if (v != null) {
-          marks[j].setAttribute('cx', x(i));
-          marks[j].setAttribute('cy', y(v));
+    pkChartWire(el, {
+      svg, n: keys.length, W, at: x,
+      html: i => pkTipHtml(opt.lab ? opt.lab[keys[i]] : tPeriodLabel(keys[i]),
+        series.map(s => ({ c: `var(--adx-${s.c})`, t: s.t, v: s.v[i] == null ? null : full(s.v[i]) }))),
+      mark: i => {
+        xh.classList.toggle('hide', i < 0);
+        if (i >= 0) {
+          xh.setAttribute('x1', x(i));
+          xh.setAttribute('x2', x(i));
         }
-      });
-      tip.innerHTML = `<div class="adx-tip-h">${esc(opt.lab ? opt.lab[keys[i]] : tPeriodLabel(keys[i]))}</div>`
-        + series.map(s => `<div><i style="--c:var(--adx-${s.c})"></i><b>${s.v[i] == null ? '—' : full(s.v[i])}</b> ${esc(s.t)}</div>`).join('');
-      tip.classList.remove('hide');
-      const at = x(i) * box.width / W;
-      tip.style.left = Math.round(at > box.width / 2 ? at - tip.offsetWidth - 12 : at + 12) + 'px';
-    });
-    svg.addEventListener('pointerleave', () => {
-      xh.classList.add('hide');
-      tip.classList.add('hide');
-      marks.forEach(m => m.classList.add('hide'));
+        series.forEach((s, j) => {
+          const v = i < 0 ? null : s.v[i];
+          marks[j].classList.toggle('hide', v == null);
+          if (v != null) {
+            marks[j].setAttribute('cx', x(i));
+            marks[j].setAttribute('cy', y(v));
+          }
+        });
+      },
     });
   }
 
@@ -740,8 +728,8 @@ const ADSX = (() => {
     chFollow();
     const el = $('tCharts');
     const pctKey = legendBtn('pct', 'acos', 'ACoS') + legendBtn('pct', 'tacos', 'TACoS')
-      + `<span><i class="adx-rng"></i>ACoS ${BAND.low}–${BAND.high}% range</span><span><i class="adx-be"></i>${BAND.high}% high</span>`
-      + `<span><i class="adx-tacr"></i>TACoS ${TACOS_T}% goal</span>`;
+      + `<span><i class="ck-band-key ck-band-good"></i>Target ACoS ${BAND.low}–${BAND.high}%</span>`
+      + `<span><i class="ck-band-key ck-band-tacos"></i>TACoS goal under ${TACOS_T}%</span>`;
     el.innerHTML = `<div class="card adx-chart">${chartHead('money', 'Spend &amp; ad sales', legendBtn('money', 'spend', 'Ad spend') + legendBtn('money', 'adsales', 'Ad sales'))}`
       + `<div class="adx-plot" id="${PLOT.money}"></div></div>`
       + `<div class="card adx-chart">${chartHead('pct', 'ACoS &amp; TACoS', pctKey)}<div class="adx-plot" id="${PLOT.pct}"></div></div>`;
@@ -797,10 +785,12 @@ const ADSX = (() => {
     lineChart(el, keys, on([
       { c: 'acos', t: 'ACoS', v: vals('acos') },
       { c: 'tacos', t: 'TACoS', v: vals('tacos') }]),
+    // The target ACoS range and the TACoS goal as soft filled bands, each labelled inside (UI 4, 17 Dec 2026): they replace the
+    // red dashed "Over 35% · high ACoS" line and the dashed "Under 25%" and "TACoS 20% goal" lines. A gap still breaks a line.
     Object.assign(opt, {
-      refs: [{ v: BAND.high, t: `Over ${BAND.high}% · high ACoS`, cls: 'adx-be' }, { v: BAND.low, t: `Under ${BAND.low}% · room to grow`, cls: 'adx-lowr' },
-        { v: TACOS_T, t: `TACoS ${TACOS_T}% goal`, cls: 'adx-tacr', mid: true }],
-      band: { lo: BAND.low, hi: BAND.high }, label: `ACoS and TACoS per ${st.g}, ${first} to ${last}` }));
+      bands: [{ lo: BAND.low, hi: BAND.high, t: `Target ${BAND.low}–${BAND.high}%`, cls: 'ck-band-good' },
+        { lo: 0, hi: TACOS_T, t: `TACoS goal under ${TACOS_T}%`, cls: 'ck-band-tacos' }],
+      label: `ACoS and TACoS per ${st.g}, ${first} to ${last}` }));
   }
 
   // A chart's period or stretch changed: that chart alone redraws.
@@ -852,7 +842,7 @@ const ADSX = (() => {
     // --- grid, the two axes and their titles ---
     for (let i = 0; i <= 4; i++) {
       const yy = yM(topM * i / 4);
-      g += `<line class="adx-gl" x1="${L}" x2="${W - R}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}"/>`
+      g += `<line class="ck-gl adx-gl" x1="${L}" x2="${W - R}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}"/>`
         + `<text x="${L - 8}" y="${(yy + 3.5).toFixed(1)}" text-anchor="end">${kShort(topM * i / 4)}</text>`
         + `<text class="adx-pct" x="${W - R + 8}" y="${(yy + 3.5).toFixed(1)}">${Math.round(topP * i / 4)}%</text>`;
     }
@@ -915,28 +905,22 @@ const ADSX = (() => {
       if (i % every) return;
       g += `<text x="${x(i).toFixed(1)}" y="${H - 9}" text-anchor="middle">${esc(a.lab[k])}</text>`;
     });
-    // --- the hover layer: a band on the period, one tip with its three figures ---
+    // --- the hover layer: a band on the period, one tip naming all four figures (page-kit.js; a gap says "no data") ---
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(`Sales and ad spend per ${a.g} with ACoS and TACOS, ${n ? a.lab[keys[0]] : ''} to ${n ? a.lab[keys[n - 1]] : ''}`)}">`
       + `<rect class="adx-band hide" y="${T}" height="${H - T - B}" width="${Math.max(0, slot).toFixed(1)}"/>${g}`
-      + `<rect class="adx-hit" x="${L}" y="0" width="${Math.max(0, W - L - R)}" height="${H}"/></svg><div class="adx-tip hide"></div>`;
-    const svg = el.firstChild, tip = el.lastChild, band = svg.querySelector('.adx-band');
-    svg.addEventListener('pointermove', ev => {
-      const box = svg.getBoundingClientRect();
-      const i = Math.max(0, Math.min(n - 1, Math.floor(((ev.clientX - box.left) * W / box.width - L) / slot)));
-      band.setAttribute('x', (L + i * slot).toFixed(1));
-      band.classList.remove('hide');
-      tip.innerHTML = `<div class="adx-tip-h">${esc(a.lab[keys[i]])}${i === running && !cut[keys[i]] ? ' · so far' : ''}</div>`
-        + `<div><i class="adx-sq" style="--c:var(--adx-bsales)"></i>Sales: <b>${kShort(sales[i])}</b></div>`
-        + `<div><i class="adx-sq" style="--c:var(--adx-spend)"></i>Ad spend: <b>${spend[i] == null ? 'no ad figures' : kShort(spend[i])}</b></div>`
-        + (acos[i] == null ? '' : `<div><i style="--c:var(--adx-acos)"></i>ACoS: <b>${acos[i].toFixed(1)}%</b></div>`)
-        + (tac[i] == null ? '' : `<div><i style="--c:var(--adx-tacos)"></i>TACOS: <b>${tac[i].toFixed(1)}%</b></div>`);
-      tip.classList.remove('hide');
-      const at = x(i) * box.width / W;
-      tip.style.left = Math.round(at > box.width / 2 ? at - tip.offsetWidth - 14 : at + 14) + 'px';
-    });
-    svg.addEventListener('pointerleave', () => {
-      band.classList.add('hide');
-      tip.classList.add('hide');
+      + `<rect class="adx-hit" x="${L}" y="0" width="${Math.max(0, W - L - R)}" height="${H}"/></svg>`;
+    const svg = el.firstChild, band = svg.querySelector('.adx-band');
+    pkChartWire(el, {
+      svg, n, W, at: x,
+      html: i => pkTipHtml(a.lab[keys[i]] + (i === running && !cut[keys[i]] ? ' · so far' : ''), [
+        { c: 'var(--adx-bsales)', t: 'Sales', v: kShort(sales[i]), sq: true },
+        { c: 'var(--adx-spend)', t: 'Ad spend', v: spend[i] == null ? null : kShort(spend[i]), sq: true },
+        { c: 'var(--adx-acos)', t: 'ACoS', v: acos[i] == null ? null : acos[i].toFixed(1) + '%' },
+        { c: 'var(--adx-tacos)', t: 'TACOS', v: tac[i] == null ? null : tac[i].toFixed(1) + '%' }]),
+      mark: i => {
+        band.classList.toggle('hide', i < 0);
+        if (i >= 0) band.setAttribute('x', (L + i * slot).toFixed(1));
+      },
     });
   }
 

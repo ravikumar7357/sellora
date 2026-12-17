@@ -245,5 +245,22 @@ function showTab(which) {
  * Adjustments tab shipped without one: the button was there, styled and permitted, and did nothing
  * at all — which reads as a broken app rather than a missing line. Driving it off TABS makes a new
  * tab clickable by existing. */
-TABS.forEach(t => { $('tab' + capId(t)).onclick = () => showTab(t); });
+/* REAL LINKS (UI 4, 17 Dec 2026). Every menu item is <a class="nav" href="#st">. A plain click opens the screen here exactly as
+ * the button did — showTab writes the address once, so it is one Back step and the browser's own jump to the hash is stopped (no
+ * second history entry); Ctrl / Cmd / Shift click, and a middle click (auxclick, never a click), are left to the browser, which
+ * opens the address in a new tab — that page opens on it as any deep link does (core/access.js applyPerms). A hidden or
+ * not-allowed tab stays hidden: applyPerms still sets .hide on the same element. */
+// Is this a plain left click (open here), not one asking for a new tab or window?
+function navPlainClick(e) {
+  return !(e && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || (e.button != null && e.button !== 0)));
+}
+// A click on a link to another screen: open it in place (go() does what the old button did) unless a new tab was asked for.
+// (A link's address with the page's filters: page-kit.js pkHref.)
+function navClick(e, go) {
+  if (!navPlainClick(e)) return false;
+  if (e && e.preventDefault) e.preventDefault();
+  go();
+  return true;
+}
+TABS.forEach(t => { $('tab' + capId(t)).onclick = e => { navClick(e, () => showTab(t)); }; });
 

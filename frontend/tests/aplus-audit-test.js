@@ -822,7 +822,7 @@ const csvRows = text => text.replace(/^﻿/, '').trim().split('\r\n').map(line =
     const nav = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'core', 'nav.js'), 'utf8');
     const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
     const order = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'ORDER'), 'utf8');
-    ok('"A+ Content" in the Listing menu under "2 · Check", right after Family & Category Check', /<div class="navcol-h">2 · Check<\/div>[\s\S]*?<button id="tabFam" class="nav">Family &amp; Category Check<\/button>\s*<button id="tabAplus" class="nav">A\+ Content<\/button>\s*<button id="tabIpg" class="nav">IP &amp; Trademark Guard<\/button><\/div>/.test(html)   // (IP & Trademark Guard follows it since 18 Nov 2026)
+    ok('"A+ Content" in the Listing menu under "2 · Check", right after Family & Category Check', /<div class="navcol-h">2 · Check<\/div>[\s\S]*?<a id="tabFam" class="nav" href="#fam">Family &amp; Category Check<\/a>\s*<a id="tabAplus" class="nav" href="#aplus">A\+ Content<\/a>\s*<a id="tabIpg" class="nav" href="#ipg">IP &amp; Trademark Guard<\/a><\/div>/.test(html)   // (IP & Trademark Guard follows it since 18 Nov 2026)
       && /data-tabs="[^"]*fam,aplus,ipg,lhist"/.test(html) && /<div id="paneAplus" class="hide"><div id="apcPane"><\/div><\/div>/.test(html));
     ok('the tab is known to the app: TABS, its title, and it comes with Listing Health', /'fam', 'aplus', 'ipg'(, 'create')?\];/.test(nav) && /aplus: 'A\+ Content'/.test(nav) && /TAB_INHERIT = \{[^}]*aplus: 'health'/.test(nav));
     ok('the file is joined after category-check.js', /listing\/category-check\.js\r?\nlisting\/aplus-audit\.js/.test(order));

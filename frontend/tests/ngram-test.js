@@ -822,7 +822,7 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     // 2. Every Waste pattern opens its popup: "Campaigns & Excel" where there is no Negate button.
     C.renderNg();
     const rowAt = gram => { const h = $('ngTable').innerHTML, i = h.indexOf('"' + gram + '"'); return h.slice(i, h.indexOf('</tr>', i)); };
-    ok('sells in every campaign (jute): "Lower bids where it sells →" and "Campaigns & Excel"', /data-ngact="st"[^>]*>Lower bids where it sells →<\/button><button[^>]*data-ngact="cps"[^>]*>Campaigns &amp; Excel</.test(rowAt('jute')), strip(rowAt('jute')));
+    ok('sells in every campaign (jute): "Lower bids where it sells →" and "Campaigns & Excel"', /<a [^>]*href="#st\?[^"]*"[^>]*data-ngact="st"[^>]*>Lower bids where it sells →<\/a><button[^>]*data-ngact="cps"[^>]*>Campaigns &amp; Excel</.test(rowAt('jute')), strip(rowAt('jute')));
     ok('a protected pattern (ridhi): "Lower bids instead →" and "Campaigns & Excel"', /data-ngact="low"[^>]*>Lower bids instead →<\/button><button[^>]*data-ngact="cps"/.test(rowAt('ridhi')), strip(rowAt('ridhi')));
     ok('a row with a Negate button needs no second way in', !/data-ngact="cps"/.test(rowAt('vinyl')));
     const clickAct = (act, key) => $('ngTable').listeners.click.forEach(f => f({ target: { closest: s => (s === 'button[data-ngact]' ? { dataset: { ngact: act, k: key } } : null) } }));
@@ -867,7 +867,7 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
       && /sells in 1 campaign: lower bids there, negate where it never sold/.test(vn.text), JSON.stringify(vn));
     ngSetAll(C, 'waste');
     const vr = (() => { const h = $('ngTable').innerHTML, i = h.indexOf('"vinyl"'); return h.slice(i, h.indexOf('</tr>', i)); })();
-    ok('…drawn as the line, the Negate button, then the link', /<small>Sells in 1 campaign: lower bids there, negate where it never sold<\/small><button[^>]*data-ngact="neg"[^>]*>Negate in 2 campaigns<\/button><button[^>]*data-ngact="st"[^>]*>Lower bids where it sells →/.test(vr), strip(vr));
+    ok('…drawn as the line, the Negate button, then the link', /<small>Sells in 1 campaign: lower bids there, negate where it never sold<\/small><button[^>]*data-ngact="neg"[^>]*>Negate in 2 campaigns<\/button><a [^>]*data-ngact="st"[^>]*>Lower bids where it sells →/.test(vr), strip(vr));
 
     // 6. No-order spend, and the Waste view's first sort.
     ok('No-order spend (24 Nov): every pattern\'s spend on search terms with no order — Waste, Winner and Mixed alike', ['vinyl', 'plastic', 'linen'].every(x => C.ngNos(g(x)) === g(x).zsp)

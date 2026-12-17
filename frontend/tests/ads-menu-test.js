@@ -15,7 +15,7 @@ const nav = fs.readFileSync(path.join(ROOT, 'src', 'app', 'core', 'nav.js'), 'ut
 
 const sec = (html.match(/<div class="navsec" id="secAds">([^]*?)\r\n    <\/div><\/div>/) || ['', ''])[1];
 const cols = [...sec.matchAll(/<div class="navcol"><div class="navcol-h num">([^<]+)<\/div>([^]*?)<\/div>(?=\r?\n|$)/g)]
-  .map(m => ({ h: m[1], tabs: [...m[2].matchAll(/<button id="tab(\w+)" class="nav">([^<]+)<\/button>/g)].map(x => [x[1], x[2]]) }));
+  .map(m => ({ h: m[1], tabs: [...m[2].matchAll(/<a id="tab(\w+)" class="nav" href="#\w+">([^<]+)<\/a>/g)].map(x => [x[1], x[2]]) }));
 console.log('== the groups ==');
 ok('four groups in this order: Results · Optimise · Plan · Records (numbered by the browser, class "num")', cols.map(c => c.h).join() === 'Results,Optimise,Plan,Records', cols.map(c => c.h));
 ok('1 · Results: Overview, PPC & Organic, Product Performance, Live vs Last Year', JSON.stringify(cols[0].tabs) === JSON.stringify([['Trends', 'Overview'], ['Weekly', 'PPC &amp; Organic'], ['Ppcn', 'Product Performance'], ['Yoy', 'Live vs Last Year']]), cols[0].tabs);
@@ -54,7 +54,9 @@ ok('the icon, the columns and the lines between them: the Listing rules, now wit
   ':is(#secListing,#secSales,#secAds) .navcol:has(> .nav:not(.hide)) ~ .navcol{border-left:1px solid var(--line)}'].every(k => css.includes(k)));
 ok('narrow screens: the plain list, headings hidden, as Listing', css.includes('@media (max-width:860px){ :is(#secListing,#secSales,#secAds) .navcol-h{display:none} }'));
 ok('opens under its own button, like Sales (NAV_FIT, --nav-left)', /const NAV_FIT = \['secSales', 'secAds'\];/.test(nav) && css.includes(':is(#secSales,#secAds).open{left:var(--nav-left,0px)}'));
-ok('keyboard: every item is a real button (Tab reaches it; Escape closes the menu, as for every group)', !/<(a|div) [^>]*class="nav"/.test(sec) && /e\.key === 'Escape'\) NAV_GROUPS\.forEach/.test(nav));
+// UI 4 (17 Dec 2026): every item is a real link to its screen's address (Tab reaches it, Enter opens it, Ctrl / middle click a new tab).
+ok('keyboard: every item is a real link with its address (Tab reaches it; Escape closes the menu, as for every group)', !/<(button|div) [^>]*class="nav"/.test(sec)
+  && [...sec.matchAll(/<a id="tab(\w+)" class="nav" href="#(\w+)">/g)].every(m => m[2] === m[1][0].toLowerCase() + m[1].slice(1)) && /e\.key === 'Escape'\) NAV_GROUPS\.forEach/.test(nav));
 ok('nothing else in the menu bar changed: Listing still 4 columns with its own numbers, Sales 4', (html.match(/<div class="navcol"><div class="navcol-h">\d · /g) || []).length === 4
   && ((html.match(/<div class="navsec" id="secSales">([^]*?)\r\n    <\/div><\/div>/) || ['', ''])[1].match(/class="navcol"/g) || []).length === 4);
 

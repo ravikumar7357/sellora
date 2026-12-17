@@ -643,12 +643,12 @@ function ngDraw(rows, f, M, solo) {
       : nx.act === 'harvest' ? `<button type="button" class="sta-btn sm" data-ngact="harvest" data-k="${staEsc(g.key)}" title="${tip}">${staEsc(nx.short)}</button>`
         : nx.act === 'low' || nx.act === 'tgt' ? `<button type="button" class="sta-btn dim sm" data-ngact="${nx.act}" data-k="${staEsc(g.key)}" title="${tip}">${staEsc(nx.short)}</button>` : '';
     // Over break-even and it sells somewhere: also "Lower bids where it sells →" (its terms in Search Term Analysis).
-    const lowSell = nx.low ? `<button type="button" class="sta-btn dim sm ng-gost" data-ngact="st" data-k="${staEsc(g.key)}" title="Its search terms in Search Term Analysis, where each keyword's bid can be lowered">Lower bids where it sells →</button>` : '';
+    const lowSell = nx.low ? `<a class="sta-btn dim sm ng-gost" href="${staEsc(ngStHref(g.brand, g.gram))}" data-ngact="st" data-k="${staEsc(g.key)}" title="Its search terms in Search Term Analysis, where each keyword's bid can be lowered">Lower bids where it sells →</a>` : '';
     // A Waste row with no Negate button: its campaigns in the same popup (every campaign, each one's reason, the Excel).
     const pop = nx.pop ? `<button type="button" class="sta-btn dim sm ng-gost" data-ngact="cps" data-k="${staEsc(g.key)}" title="Every campaign it spent in, what happens in each, and its Excel file">Campaigns &amp; Excel</button>` : '';
     // Waste with nothing to negate: the exact reason, and its terms in Search Term Analysis.
     const nextCell = btn ? `<td class="sta-next">${nx.sellTxt ? `<small>${staEsc(nx.sellTxt)}</small>` : ''}${btn}${lowSell}${pop}</td>`
-      : nx.act === 'st' ? `<td class="sta-next"><span class="sta-hold" title="${tip}">${staEsc(nx.short)}</span>${lowSell || `<button type="button" class="sta-btn dim sm ng-gost" data-ngact="st" data-k="${staEsc(g.key)}">Open in Search Term Analysis →</button>`}${pop}</td>`
+      : nx.act === 'st' ? `<td class="sta-next"><span class="sta-hold" title="${tip}">${staEsc(nx.short)}</span>${lowSell || `<a class="sta-btn dim sm ng-gost" href="${staEsc(ngStHref(g.brand, g.gram))}" data-ngact="st" data-k="${staEsc(g.key)}">Open in Search Term Analysis →</a>`}${pop}</td>`
         : `<td class="sta-next"><span class="sta-hold" title="${tip}">${staEsc(nx.short)}</span></td>`;
     const same = g.same && g.same.length ? `<div class="sta-s ng-same" title="${staEsc(g.same.join(', '))}">same terms: ${staEsc(g.same.slice(0, 3).map(x => '"' + x + '"').join(', '))}${g.same.length > 3 ? ` +${g.same.length - 3}` : ''}</div>` : '';
     const nos = ngNos(g), why = ngWhy(g, f.min);
@@ -673,7 +673,7 @@ function ngDraw(rows, f, M, solo) {
     // The filter text found n-grams of a single search term: not patterns — pointed to where each is judged.
     + (f.q && soloTerms.length && NGS.pg === pages - 1 ? `<tr class="ng-solo"><td colspan="${COLS}"><span class="sta-s">Also ${staInt(solo.length)} n-gram${solo.length === 1 ? '' : 's'} of a single search term — not a pattern, judged as that term in Search Term Analysis: `
       + soloTerms.slice(0, 5).map(t => `"${staEsc(t)}"`).join(', ') + (soloTerms.length > 5 ? ` and ${staInt(soloTerms.length - 5)} more` : '')
-      + `</span> <button type="button" class="sta-btn dim sm" data-ngst="1">Open in Search Term Analysis →</button></td></tr>` : '')
+      + `</span> <a class="sta-btn dim sm" href="${staEsc(ngStHref($('ngBrand').value || 'ALL', $('ngFilter').value.trim()))}" data-ngst="1">Open in Search Term Analysis →</a></td></tr>` : '')
     + '</tbody>';
   staPager(rows.length, 'patterns', 'a term counts once for every pattern it holds, so the rows do not add up to the account', { pg: NGS.pg, size: NGS.pgSize, foot: ngFoot });
   staHeadTips('ngTable');
@@ -693,7 +693,7 @@ function ngSubRow(g, f, nx, cols) {
   const tr = top.map(r => `<tr><td><span class="sta-term">${staEsc(r.term)}</span></td><td class="ng-cp" title="${staEsc(r.cn + (r.agn ? ' · ' + r.agn : ''))}">${staEsc(r.cn)}</td>
       <td class="num">${staInt(r.c)}</td><td class="num">${staMoney(r.sp)}</td><td class="num">${staInt(r.o)}</td><td class="num">${r.acos != null ? staPct(r.acos) : staDash}</td>
       <td>${(r.badges || [])[0] ? staBadge(r.badges[0][0], r.badges[0][1], r.badges[0][2]) : ''}</td>
-      <td><button type="button" class="sta-btn dim sm" data-ngterm="${staEsc(r.key)}">Open in Search Term Analysis</button></td></tr>`).join('');
+      <td><a class="sta-btn dim sm" href="${staEsc(ngStHref(r.brand, r.term))}" data-ngterm="${staEsc(r.key)}">Open in Search Term Analysis</a></td></tr>`).join('');
   const left = `<div class="ng-col"><h5 class="sta-actl">Terms behind it</h5><table class="xl ng-mini"><thead><tr><th>Search term</th><th>Campaign</th><th class="num">Clicks</th><th class="num">Spend</th><th class="num">Orders</th><th class="num">ACoS</th><th>Verdict</th><th></th></tr></thead>`
     + `<tbody>${tr || '<tr><td colspan="8" class="muted">Only terms too small to list one by one.</td></tr>'}</tbody></table>`
     + `<small class="sta-s ng-more">${more > 0 ? `${staInt(more)} more term${more === 1 ? '' : 's'} · ` : ''}${g.tn ? `${staInt(g.tn)} small term${g.tn === 1 ? '' : 's'} not listed one by one (${staMoney(g.sp - g.terms.reduce((t, r) => t + r.sp, 0))})` : ''}${g.negN ? `${g.tn ? ' · ' : ''}${staInt(g.negN)} already negated, left out` : ''}</small></div>`;
@@ -802,6 +802,19 @@ function ngToSt(brand, text) {
   $('stFilter').value = text;
   STM = null;
   showTab('st');
+}
+
+// The address ngToSt opens (UI 4: the jump is a real link, so Ctrl / middle click opens it in a new tab): Search Term Analysis
+// with the brand, the filter text and the window, as its own address keeps them (#st?brand=SP&win=30&q=runner).
+function ngStHref(brand, text) {
+  const o = { brand: brand && brand !== 'ALL' ? brand : '', win: typeof staWin === 'function' ? staWin() : '', q: text || '' };
+  return typeof pkHref === 'function' ? pkHref('st', o) : '#st';
+}
+// A plain click on one of those links opens it here (the old button's ngToSt); Ctrl / Cmd / middle click is left to the browser.
+function ngLinkClick(e) {
+  if (typeof navPlainClick === 'function' && !navPlainClick(e)) return false;
+  if (e.preventDefault) e.preventDefault();
+  return true;
 }
 
 // Lists & settings, on the brand given (a pattern's, or the one picked here), on its target ACoS field.
@@ -1125,8 +1138,9 @@ $('ngTable').addEventListener('click', e => {
     if (again) again.focus();
     return;
   }
-  const act = e.target.closest('button[data-ngact]');
+  const act = e.target.closest('a[data-ngact]') || e.target.closest('button[data-ngact]');
   if (act) {
+    if (act.tagName === 'A' && !ngLinkClick(e)) return;
     const g = ngOf(act.dataset.k);
     if (!g) return;
     const nx = ngNext(g, NGS.min);
@@ -1137,12 +1151,13 @@ $('ngTable').addEventListener('click', e => {
     return;
   }
   // The n-grams of a single search term the filter found: those terms in Search Term Analysis, by the same filter text.
-  if (e.target.closest('button[data-ngst]')) { ngToSt($('ngBrand').value || 'ALL', $('ngFilter').value.trim()); return; }
+  if (e.target.closest('a[data-ngst]') || e.target.closest('button[data-ngst]')) { if (ngLinkClick(e)) ngToSt($('ngBrand').value || 'ALL', $('ngFilter').value.trim()); return; }
   // An opened row's "Download Excel".
   const xl = e.target.closest('button[data-ngxl]');
   if (xl) { const g = ngOf(xl.dataset.ngxl); if (g) ngXlsxPattern(g); return; }
-  const term = e.target.closest('button[data-ngterm]');
+  const term = e.target.closest('a[data-ngterm]') || e.target.closest('button[data-ngterm]');
   if (term) {
+    if (!ngLinkClick(e)) return;
     const r = NGX && NGX.M.byKey.get(term.dataset.ngterm);
     if (r) ngToSt(r.brand, r.term);
     return;

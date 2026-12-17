@@ -561,8 +561,9 @@ function plxDecCell(r) {
   const B = PLX_DEC[r.dec] || ['—', ''];
   const move = r.dec === 'raise' || r.dec === 'lower'
     ? `<span class="plx-move">${r.cur == null ? (r.dec === 'raise' ? '+' : '−') + PLX.STEP + ' points' : `${plxPct(r.cur)} → <b>${plxPct(r.to)}</b>`}</span>` : '';
-  const link = r.dec === 'keep0' ? `<button type="button" class="sta-btn dim sm" data-gost="${staEsc(r.key)}">Lower keyword bids →</button>`
-    : r.pk === 'off' && r.sp > 0 ? `<button type="button" class="sta-btn dim sm" data-gost="${staEsc(r.key)}" data-view="all">Its search terms →</button>` : '';
+  // Real links (UI 4, 17 Dec 2026): the address plxGoSt opens, so Ctrl / middle click opens it in a new tab.
+  const link = r.dec === 'keep0' ? `<a class="sta-btn dim sm" href="${staEsc(plxStHref(r, ''))}" data-gost="${staEsc(r.key)}">Lower keyword bids →</a>`
+    : r.pk === 'off' && r.sp > 0 ? `<a class="sta-btn dim sm" href="${staEsc(plxStHref(r, 'all'))}" data-gost="${staEsc(r.key)}" data-view="all">Its search terms →</a>` : '';
   return `<td class="sta-ev plx-dec">${staBadge(B[0], B[1])}${move}<div class="sta-why">${staEsc(r.why || '')}</div>${link}<button type="button" class="sta-linkbtn pk-dlink" data-plxdr="${staEsc(r.key)}">Details</button></td>`;
 }
 // The action cell: Apply now (off until Sellora may change Amazon), Send to review.
@@ -719,6 +720,11 @@ function plxSelBar() {
   $('plxSelAdd').textContent = `Send ${sel.length} to review`;
 }
 
+// The address plxGoSt opens: Search Term Analysis on the brand, the view and the campaign (#st?brand=SP&view=burn&sub=target&q=…).
+function plxStHref(r, view) {
+  const o = { brand: r.brand, view: view || 'burn', sub: view ? '' : 'target', q: r.cn || '' };
+  return typeof pkHref === 'function' ? pkHref('st', o) : '#st';
+}
 // "Lower keyword bids": Search Term Analysis → Burning money → By target, filtered to this campaign.
 function plxGoSt(r, view) {
   ST_VIEW = view || 'burn';
@@ -958,6 +964,8 @@ $('plxTable').addEventListener('click', async e => {
   }
   const go = e.target.closest('[data-gost]');
   if (go) {
+    if (typeof navPlainClick === 'function' && !navPlainClick(e)) return;   // Ctrl / middle click: the browser's new tab
+    if (e.preventDefault) e.preventDefault();
     const r = plxRowOf(go.dataset.gost);
     if (r) plxGoSt(r, go.dataset.view || '');
     return;

@@ -71,15 +71,18 @@
          hide itself when every tab under it is hidden or not permitted, so there is no second list
          to keep in step when a tab moves between groups. -->
     <!-- THE DASHBOARD (20 Nov 2026, app/core/dashboard.js): the first screen after sign-in, one button with no menu under it.
-         Not a .navgrp (nav.js reads every .navgrp as a menu group); TABS in nav.js wires its click like every tab's. -->
-    <div class="navwrap"><button id="tabDash" class="navdash" type="button">Dashboard</button></div>
+         Not a .navgrp (nav.js reads every .navgrp as a menu group); TABS in nav.js wires its click like every tab's.
+         EVERY MENU ITEM IS A REAL LINK (UI 4, 17 Dec 2026): an <a class="nav" href="#st"> with the id it had — the same id and class, so
+         nav.js, access.js and the layout layer work as before; a plain click opens the screen in place (nav.js navClick, one Back
+         step), Ctrl / Cmd / middle click opens it in a new tab at that address. -->
+    <div class="navwrap"><a id="tabDash" class="navdash" href="#dash">Dashboard</a></div>
     <div class="navwrap"><button class="navgrp" id="grpResearch" type="button" aria-controls="secResearch" data-grp="research" data-tabs="link,new,pr,kw">
       <span class="caret">&#9656;</span> Research</button>
     <div class="navsec" id="secResearch">
-      <button id="tabLink" class="nav">By Amazon Link</button>
-      <button id="tabNew" class="nav">New Product</button>
-      <button id="tabPr" class="nav">Product Research</button>
-      <button id="tabKw" class="nav">Keywords</button>
+      <a id="tabLink" class="nav" href="#link">By Amazon Link</a>
+      <a id="tabNew" class="nav" href="#new">New Product</a>
+      <a id="tabPr" class="nav" href="#pr">Product Research</a>
+      <a id="tabKw" class="nav" href="#kw">Keywords</a>
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpSales" type="button" aria-controls="secSales" data-grp="sales" data-tabs="sales,profit,sa,plaudit,ncheck,salert,fcast,atrack,shop,adj,ba,vins">
@@ -88,50 +91,50 @@
       <!-- THE SALES DROP-DOWN (21 Nov 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups.
            A group with no screen this account can open hides, and the numbers count only the groups on show (class "num").
            To add a screen: one button line inside its group, e.g. in Check & alerts
-             <button id="tabSalert" class="nav">Sales Alerts</button>
+             <a id="tabSalert" class="nav" href="#salert">Sales Alerts</a>
            (plus its key in data-tabs above, its pane and its TABS / TAB_TITLE entry in nav.js, as for every screen,
            and one #tabSalert{--ic:…} icon line in styles.css). -->
       <div class="navcol"><div class="navcol-h num">Overview</div>
-      <button id="tabSales" class="nav">Sales Dashboard</button>
-      <button id="tabVins" class="nav">Variation Insights</button></div>
+      <a id="tabSales" class="nav" href="#sales">Sales Dashboard</a>
+      <a id="tabVins" class="nav" href="#vins">Variation Insights</a></div>
       <div class="navcol"><div class="navcol-h num">Check &amp; alerts</div>
-      <button id="tabNcheck" class="nav">Numbers Check</button>
-      <button id="tabSalert" class="nav">Sales Alerts</button>
-      <button id="tabFcast" class="nav">Forecast</button>
-      <button id="tabAtrack" class="nav">Action Tracker</button></div>
+      <a id="tabNcheck" class="nav" href="#ncheck">Numbers Check</a>
+      <a id="tabSalert" class="nav" href="#salert">Sales Alerts</a>
+      <a id="tabFcast" class="nav" href="#fcast">Forecast</a>
+      <a id="tabAtrack" class="nav" href="#atrack">Action Tracker</a></div>
       <div class="navcol"><div class="navcol-h num">Analyse</div>
-      <button id="tabProfit" class="nav">Profit &amp; Margin</button>
-      <button id="tabSa" class="nav">Sales Analysis</button>
-      <button id="tabPlaudit" class="nav">Parent Listing Review</button></div>
+      <a id="tabProfit" class="nav" href="#profit">Profit &amp; Margin</a>
+      <a id="tabSa" class="nav" href="#sa">Sales Analysis</a>
+      <a id="tabPlaudit" class="nav" href="#plaudit">Parent Listing Review</a></div>
       <div class="navcol"><div class="navcol-h num">Act</div></div>
       <!-- MOVED to the Replenishment app, which is where these two are worked now. Hidden rather
            than deleted: the code below still runs, so anything that turns out to have been missed in
            the move can be checked against the original before it is finally removed. -->
-      <button id="tabShop" class="nav" style="display:none">Shopify Orders</button>
-      <button id="tabAdj" class="nav" style="display:none">Adjustments</button>
-      <button id="tabBa" class="nav">Analytics</button>
+      <a id="tabShop" class="nav" href="#shop" style="display:none">Shopify Orders</a>
+      <a id="tabAdj" class="nav" href="#adj" style="display:none">Adjustments</a>
+      <a id="tabBa" class="nav" href="#ba">Analytics</a>
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpListing" type="button" aria-controls="secListing" data-grp="listing" data-tabs="opt,img,lerr,create,basket,health,lrules,audit,bsr,fam,aplus,ipg,lhist">
       <span class="caret">&#9656;</span> Listing</button>
     <div class="navsec" id="secListing">
       <div class="navcol"><div class="navcol-h">1 · Fix &amp; improve</div>
-      <button id="tabOpt" class="nav">Listing Optimiser</button>
-      <button id="tabLerr" class="nav">Listing Errors</button>
-      <button id="tabImg" class="nav">Image Manager</button>
-      <button id="tabCreate" class="nav">Create Listing</button></div>
+      <a id="tabOpt" class="nav" href="#opt">Listing Optimiser</a>
+      <a id="tabLerr" class="nav" href="#lerr">Listing Errors</a>
+      <a id="tabImg" class="nav" href="#img">Image Manager</a>
+      <a id="tabCreate" class="nav" href="#create">Create Listing</a></div>
       <div class="navcol"><div class="navcol-h">2 · Check</div>
-      <button id="tabHealth" class="nav">Listing Health</button>
-      <button id="tabAudit" class="nav">Listing Audit</button>
-      <button id="tabBsr" class="nav">BSR Audit</button>
-      <button id="tabFam" class="nav">Family &amp; Category Check</button>
-      <button id="tabAplus" class="nav">A+ Content</button>
-      <button id="tabIpg" class="nav">IP &amp; Trademark Guard</button></div>
+      <a id="tabHealth" class="nav" href="#health">Listing Health</a>
+      <a id="tabAudit" class="nav" href="#audit">Listing Audit</a>
+      <a id="tabBsr" class="nav" href="#bsr">BSR Audit</a>
+      <a id="tabFam" class="nav" href="#fam">Family &amp; Category Check</a>
+      <a id="tabAplus" class="nav" href="#aplus">A+ Content</a>
+      <a id="tabIpg" class="nav" href="#ipg">IP &amp; Trademark Guard</a></div>
       <div class="navcol"><div class="navcol-h">3 · Rules &amp; ideas</div>
-      <button id="tabLrules" class="nav">Listing Rules</button>
-      <button id="tabBasket" class="nav">Bought Together</button></div>
+      <a id="tabLrules" class="nav" href="#lrules">Listing Rules</a>
+      <a id="tabBasket" class="nav" href="#basket">Bought Together</a></div>
       <div class="navcol"><div class="navcol-h">4 · Records</div>
-      <button id="tabLhist" class="nav">Listing History</button></div>
+      <a id="tabLhist" class="nav" href="#lhist">Listing History</a></div>
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,ppch,deals,invguard">
@@ -141,27 +144,27 @@
            numbered like the Sales menu's (class "num": a group with no screen this account can open hides, and the numbers count
            only the groups on show). Every tab id, address, title and right is as before; PPC &amp; Organic sits with the results. -->
       <div class="navcol"><div class="navcol-h num">Results</div>
-      <button id="tabTrends" class="nav">Overview</button>
-      <button id="tabWeekly" class="nav">PPC &amp; Organic</button>
-      <button id="tabPpcn" class="nav">Product Performance</button>
-      <button id="tabYoy" class="nav">Live vs Last Year</button></div>
+      <a id="tabTrends" class="nav" href="#trends">Overview</a>
+      <a id="tabWeekly" class="nav" href="#weekly">PPC &amp; Organic</a>
+      <a id="tabPpcn" class="nav" href="#ppcn">Product Performance</a>
+      <a id="tabYoy" class="nav" href="#yoy">Live vs Last Year</a></div>
       <div class="navcol"><div class="navcol-h num">Optimise</div>
-      <button id="tabSt" class="nav">Search Term Analysis</button>
-      <button id="tabCamp" class="nav">Campaigns</button>
-      <button id="tabNgram" class="nav">N-Gram Analysis</button>
-      <button id="tabPlc" class="nav">Placement</button>
-      <button id="tabDaypart" class="nav">Dayparting</button></div>
+      <a id="tabSt" class="nav" href="#st">Search Term Analysis</a>
+      <a id="tabCamp" class="nav" href="#camp">Campaigns</a>
+      <a id="tabNgram" class="nav" href="#ngram">N-Gram Analysis</a>
+      <a id="tabPlc" class="nav" href="#plc">Placement</a>
+      <a id="tabDaypart" class="nav" href="#daypart">Dayparting</a></div>
       <div class="navcol"><div class="navcol-h num">Plan</div>
-      <button id="tabInvguard" class="nav">Inventory Guard</button>
-      <button id="tabDeals" class="nav">Deal Calendar</button></div>
+      <a id="tabInvguard" class="nav" href="#invguard">Inventory Guard</a>
+      <a id="tabDeals" class="nav" href="#deals">Deal Calendar</a></div>
       <div class="navcol"><div class="navcol-h num">Records</div>
-      <button id="tabPpch" class="nav">PPC History</button></div>
+      <a id="tabPpch" class="nav" href="#ppch">PPC History</a></div>
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpInv" type="button" aria-controls="secInv" data-grp="inv" data-tabs="age">
       <span class="caret">&#9656;</span> Inventory</button>
     <div class="navsec" id="secInv">
-      <button id="tabAge" class="nav">Inventory Age</button>
+      <a id="tabAge" class="nav" href="#age">Inventory Age</a>
     </div></div>
 
     <!-- Reimbursement (24 Nov 2026): its own group and its own right ('reimb'). Overview, To Claim and Shipments (they come
@@ -169,16 +172,16 @@
     <div class="navwrap"><button class="navgrp" id="grpReimb" type="button" aria-controls="secReimb" data-grp="reimb" data-tabs="reimb,rbclaim,reimbShip">
       <span class="caret">&#9656;</span> Reimbursement</button>
     <div class="navsec" id="secReimb">
-      <button id="tabReimb" class="nav">Overview</button>
-      <button id="tabRbclaim" class="nav">To Claim</button>
-      <button id="tabReimbShip" class="nav">Shipments</button>
+      <a id="tabReimb" class="nav" href="#reimb">Overview</a>
+      <a id="tabRbclaim" class="nav" href="#rbclaim">To Claim</a>
+      <a id="tabReimbShip" class="nav" href="#reimbShip">Shipments</a>
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpSocial" type="button" aria-controls="secSocial" data-grp="social" data-tabs="tiktok,carousel">
       <span class="caret">&#9656;</span> Social</button>
     <div class="navsec" id="secSocial">
-      <button id="tabTiktok" class="nav">TikTok Toolkit</button>
-      <button id="tabCarousel" class="nav">Carousel Builder</button>
+      <a id="tabTiktok" class="nav" href="#tiktok">TikTok Toolkit</a>
+      <a id="tabCarousel" class="nav" href="#carousel">Carousel Builder</a>
     </div></div>
 
     <div class="sidefoot">
