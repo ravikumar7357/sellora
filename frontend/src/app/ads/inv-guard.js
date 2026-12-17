@@ -639,7 +639,7 @@ async function igRsGo(how) {
   IG.rsBusy = true;
   try {
     if (how === 'pull') { const p = foRsGo(true); IG_M = null; renderInvGuard(); await p; }
-    else if (typeof foRsReadStock === 'function') await foRsReadStock(b);
+    else if (typeof foRsReadStock === 'function') { if (typeof stockSnapForget === 'function') stockSnapForget(); await foRsReadStock(b); }
     const F = typeof foRsS === 'function' ? foRsS() : {}, now = at();
     IG.rsMsg = how === 'pull' && F.err ? `Could not get today's stock: ${F.err}` : now && now !== before ? `Stock now read ${igWhen(now)}.`
       : (how === 'pull' && F.note) || 'The saved stock has not changed since it was read.';

@@ -1201,6 +1201,7 @@ async function foRsGo(manual) {
   // Refresh reads it again from there. No pull from this browser, no lock, nothing written to the shared copy (16 Dec 2026).
   if (typeof stockFromSellora === 'function' && stockFromSellora()) {
     S.err = ''; S.note = ''; S.run = true; foRsPaint();
+    if (typeof stockSnapForget === 'function') stockSnapForget();   // Refresh: read again, not the 5-minute shared answer
     try {
       const failed = [];
       await Promise.all(foRsBrandsAll().map(b => foRsReadStock(b).catch(e => failed.push(`${FO_BRAND[b] || b}: ${(e && e.message) || e}`))));

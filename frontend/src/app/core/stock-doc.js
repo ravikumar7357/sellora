@@ -25,12 +25,22 @@ function onNewBackend(route) {
 }
 const stockFromSellora = () => onNewBackend('stock:get');
 // One brand's stock as a getDoc snapshot: from new Sellora's backend there, else the shared saved copy.
+// FAST (17 Dec 2026): several tabs read the same brand's stock. One answer per brand is shared for 5 minutes (and one call in
+// flight is shared too), so opening tab after tab asks the backend once; Refresh (stockSnapForget) reads it again.
+const STOCK_SNAP_MS = 5 * 60 * 1000;
+const STOCK_SNAP = {};
+function stockSnapForget() { Object.keys(STOCK_SNAP).forEach(k => delete STOCK_SNAP[k]); }
 async function stockSnap(brand) {
   if (!stockFromSellora()) return getDoc(doc(db, 'stock', brand));
-  const r = await baCallNet({ route: 'stock:get', brand });
+  const hit = STOCK_SNAP[brand];
+  if (!hit || Date.now() - hit.t > STOCK_SNAP_MS) STOCK_SNAP[brand] = { t: Date.now(), p: baCallNet({ route: 'stock:get', brand }) };
+  const e = STOCK_SNAP[brand];
+  let r;
+  try { r = await e.p; } catch (x) { if (STOCK_SNAP[brand] === e) delete STOCK_SNAP[brand]; throw x; }
+  if (!r || r.ok === false) { if (STOCK_SNAP[brand] === e) delete STOCK_SNAP[brand]; }
   const at = r && r.at ? new Date(r.at) : null;
-  const d = r && !r.none ? { m: r.m || {}, n: r.n || 0, at: at && !isNaN(at.getTime()) ? { toDate: () => at } : null } : null;
-  if (d && r.in && typeof r.in === 'object') d.in = r.in;
+  const d = r && !r.none ? { m: Object.assign({}, r.m), n: r.n || 0, at: at && !isNaN(at.getTime()) ? { toDate: () => at } : null } : null;
+  if (d && r.in && typeof r.in === 'object') d.in = Object.assign({}, r.in);   // copies: a reader may change its own
   return { exists: () => !!d, data: () => d, fromSellora: true };
 }
 async function saveStockDoc(brand, map, inMap) {
