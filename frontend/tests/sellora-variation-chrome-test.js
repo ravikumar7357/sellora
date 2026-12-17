@@ -270,8 +270,11 @@ let H = null;
   await size(1366, 900);
 
   console.log('== this screen saves nothing and changes nothing ==');
-  // history/lsync_state: the Listing sync's own record, written by that screen's background run (listing/listing-bf.js), not this one
-  eq('no Firestore write since the screen opened (other than the Listing sync\'s own background record)', (await ev('window.__FB.writes')).slice(writes0).filter(p => p !== 'history/lsync_state'), []);
+  // history/lsync_state: the Listing sync's own record, written by that screen's background run (listing/listing-bf.js), not this one.
+  // bsrweeks/…: the BSR daily snapshot's lock and day (listing/bsr-audit.js bsrDailyStart), a background job of the BSR screen that
+  // starts 30 s after sign-in in any screen — a run that takes a little longer reaches it; it is not this screen's.
+  const others = p => p === 'history/lsync_state' || p.startsWith('bsrweeks/');
+  eq('no Firestore write since the screen opened (other than the Listing sync\'s and the BSR daily snapshot\'s own background records)', (await ev('window.__FB.writes')).slice(writes0).filter(p => !others(p)), []);
   const posts = LOG.slice(log0).filter(x => x.method !== 'GET');
   eq('the only POST is the ✨ Ask AI click', posts.map(x => x.q.route), ['ai:variation_insight']);
 
