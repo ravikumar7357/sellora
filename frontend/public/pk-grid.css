@@ -34,7 +34,7 @@ table.pkg-src { display: none !important; }
 .pkg .tabulator-row { background: var(--card, #fff); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--line, #E8ECF3); }
 .pkg .tabulator-row.tabulator-row-even { background: var(--card, #fff); }
 .pkg .tabulator-row .tabulator-cell { border-right: 0; padding: 0 10px; }
-.pkg .tabulator-row .tabulator-cell.tabulator-frozen { background: inherit; }
+.pkg .tabulator-row .tabulator-cell.tabulator-frozen { background: inherit; box-shadow: inset 0 -1px 0 var(--line, #E8ECF3); }
 .pkg .tabulator-row .tabulator-cell.tabulator-frozen.tabulator-frozen-left,
 .pkg.tabulator .tabulator-header .tabulator-frozen.tabulator-frozen-left { border-right: 1px solid var(--line, #E8ECF3); }
 .pkg .tabulator-row:hover { background: var(--hover, #F1F4F9); }
