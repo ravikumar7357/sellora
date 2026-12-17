@@ -7,7 +7,17 @@
  *   header). Search Term Analysis needs the ids, bids and negatives the reports do not carry.
  * A brand that fails KEEPS its last good copy (marked stale: true), its error in err — never written as empty.
  * Every call is a POST to a /sp/…/list endpoint, which only reads. Its own lease ENT_LEASE (6 minutes) is the runner's lease
- * `job:ent`. It keeps no stored value: each run reads everything. No mail. */
+ * `job:ent`. It keeps no stored value: each run reads everything. No mail.
+ *
+ * PORTFOLIOS (UI 5, the Campaigns page, 17 Dec 2026 — Sellora's own, no Apps Script twin): adEntities does not keep a
+ * campaign's portfolioId, and its shape must NOT change (parity compares it with Apps Script's). So the same run writes a
+ * small cache of its own beside it, `adPortfolios` (the main store, as ?cache= reads it):
+ *   { v, at, err: { brand: message }, d: { SP: { at, pf: { portfolioId: name }, cp: { campaignId: portfolioId } }, CPC: … } }
+ * cp comes from the campaigns list adEntities already reads (a campaign with no portfolio is left out of cp); pf from ONE more
+ * list a brand, POST /portfolios/list (Amazon Ads API v3, application/vnd.spPortfolio.v3+json, a read). A brand whose
+ * campaigns or portfolio names fail keeps its last good copy (stale: true), its error in err — like adEntities, never
+ * written empty. A portfolio failure never touches adEntities. Live run: `adPortfolios`; side run: `side_adPortfolios`
+ * (the page reads either). Not in the timer's `writes`: the cache mirror never copies it (Apps Script has none). */
 import type { JobResult } from '../../../core/jobs/runner.ts';
 import type { Brand } from '../../../core/amazon/types.ts';
 import { msgOf, type J } from '../plumbing.ts';
@@ -29,6 +39,10 @@ export const ENT_LIST: Record<string, [string, string, string]> = {
   cp: ['/sp/campaigns/list', 'application/vnd.spCampaign.v3+json', 'campaigns'],
   ag: ['/sp/adGroups/list', 'application/vnd.spAdGroup.v3+json', 'adGroups'],
 };
+// The portfolio names (UI 5): Amazon Ads API v3 ListPortfolios. Not a Sponsored Products list (portfolios hold SP, SB and SD
+// campaigns): no maxResults or state filter in its request (Amazon documents neither as needed), pages by nextToken.
+export const PF_LIST: [string, string, string] = ['/portfolios/list', 'application/vnd.spPortfolio.v3+json', 'portfolios'];
+export const PF_CACHE = 'adPortfolios';
 // Auto targeting, as Amazon's list names it → as the reports (and Sellora) write it.
 const ENT_AUTO: Record<string, string> = {
   QUERY_HIGH_REL_MATCHES: 'close-match', QUERY_BROAD_REL_MATCHES: 'loose-match',
@@ -47,20 +61,52 @@ export async function entTick(d: TimerDeps): Promise<JobResult> {
   const t0 = d.now();
   const old: J = (await cacheRead_(d, 'adEntities')) || {};
   const out: J = { v: 1, at: nowStamp_(d), d: old.d || {}, err: {} };
+  const oldPf: J = (await cacheRead_(d, PF_CACHE)) || {};
+  const pf: J = { v: 1, at: out.at, d: oldPf.d || {}, err: {} };
   for (const b of ENT_BRANDS) {
+    const cpPf: Record<string, string> = {};
+    let cpOk = false;
     try {
-      out.d[b] = await entReadBrand_(d, b);
+      out.d[b] = await entReadBrand_(d, b, cpPf);
+      cpOk = true;
     } catch (e) {
       out.err[b] = msgOf(e).slice(0, 300);
       if (out.d[b]) out.d[b].stale = true;
     }
+    // The portfolios: only with this run's campaigns (never names over an old campaign list); a failure keeps the last copy.
+    try {
+      if (!cpOk) throw new Error('campaigns not read: ' + out.err[b]);
+      pf.d[b] = { at: out.at, pf: await pfNames_(d, b), cp: cpPf };
+    } catch (e) {
+      pf.err[b] = msgOf(e).slice(0, 300);
+      if (pf.d[b]) pf.d[b].stale = true;
+    }
   }
   await cacheWrite_(d, ENT_JOB, 'adEntities', out);
+  await cacheWrite_(d, ENT_JOB, PF_CACHE, pf);
   const sum: J = { at: out.at, secs: Math.round((d.now() - t0) / 1000) };
   ENT_BRANDS.forEach(b => { sum[b] = out.err[b] ? 'FAILED: ' + out.err[b] : (out.d[b] || {}).n; });
-  d.log.info({ side: d.nm.side, ...sum }, 'entTick: adEntities written');
-  return { rows: 1, details: { ...sum, wrote: ['adEntities'] } };
+  sum.portfolios = Object.fromEntries(ENT_BRANDS.map(b => [b, pf.err[b] ? 'FAILED: ' + pf.err[b] : pfCount_(pf.d[b])]));
+  d.log.info({ side: d.nm.side, ...sum }, 'entTick: adEntities and adPortfolios written');
+  return { rows: 1, details: { ...sum, wrote: ['adEntities', PF_CACHE] } };
 }
+
+/** One brand's portfolio names, { portfolioId: name }, every page. More than 300 pages: an error (never cut short). */
+export async function pfNames_(d: TimerDeps, brand: Brand): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  let token: string | null = null, guard = 0;
+  do {
+    const body: J = token ? { nextToken: token } : {};
+    const r: J = await d.ads.adsCall_<J>(brand, PF_LIST[0], 'post', body, await d.ads.adsProfileId_(brand), PF_LIST[1]);
+    (r[PF_LIST[2]] || []).forEach((x: J) => { if (x && x.portfolioId != null && x.portfolioId !== '') out[String(x.portfolioId)] = String(x.name == null ? '' : x.name); });
+    token = r.nextToken || null;
+  } while (token && ++guard < ENT_MAX_PAGES);
+  if (token) throw new Error(PF_LIST[0] + ' had more than ' + guard + ' pages — stopped, so the list is not cut short silently.');
+  return out;
+}
+
+/** { pf: names, cp: campaigns in a portfolio } of one brand's adPortfolios, for the run's summary. */
+const pfCount_ = (x: J) => ({ pf: Object.keys((x || {}).pf || {}).length, cp: Object.keys((x || {}).cp || {}).length });
 
 /** Every page of one list for this brand. More than 300 pages: an error, so the list is never cut short silently. */
 export async function entList_(d: TimerDeps, brand: Brand, k: string, states: string[]): Promise<J[]> {
@@ -107,8 +153,10 @@ export function scriptTimeMs_(s: string, tz: string): number {
   return asUtc - offset;
 }
 
-/** One brand: keywords, targets, the four kinds of negative, campaigns and ad groups. */
-export async function entReadBrand_(d: TimerDeps, brand: Brand): Promise<J> {
+/** One brand: keywords, targets, the four kinds of negative, campaigns and ad groups. cpPf (UI 5), when given, is filled
+ *  with each campaign's portfolioId from the same campaigns list ({ campaignId: portfolioId }, campaigns with one only): the
+ *  answer itself stays exactly as Apps Script's. */
+export async function entReadBrand_(d: TimerDeps, brand: Brand, cpPf?: Record<string, string>): Promise<J> {
   const S = (v: unknown) => String(v == null ? '' : v);
   const N = (v: unknown) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? Math.round(x * 100) / 100 : null; };
   // When it was made: extendedData.creationDateTime (ISO), else a start date 'YYYY-MM-DD' / 'YYYYMMDD'; 0 when neither.
@@ -132,6 +180,7 @@ export async function entReadBrand_(d: TimerDeps, brand: Brand): Promise<J> {
     (db.placementBidding || []).forEach((p: J) => { if (p && p.placement in pct) pct[p.placement] = Number(p.percentage) || 0; });
     cp[S(x.campaignId)] = [S(x.name), S(x.state), N((x.budget || {}).budget), S(db.strategy),
       pct.PLACEMENT_TOP, pct.PLACEMENT_REST_OF_SEARCH, pct.PLACEMENT_PRODUCT_PAGE, S(x.targetingType), made(x, x.startDate)];
+    if (cpPf && x.portfolioId != null && x.portfolioId !== '') cpPf[S(x.campaignId)] = S(x.portfolioId);
   });
   const ag: J = {};
   (await entList_(d, brand, 'ag', ENT_LIVE)).forEach(x => { ag[S(x.adGroupId)] = [S(x.campaignId), S(x.name), N(x.defaultBid), S(x.state)]; });
