@@ -509,6 +509,13 @@ The reimbursement data people kept only in their own browser (when the Firestore
 `selloraReimb`, evidence files in `selloraReimbFiles`, localStorage `reimbCases`) cannot be reached from here: the page
 connection after the freeze must read them, or offer to send them.
 
+## Live vs Last Year: page_data closed to anonymous callers (switch day)
+New Sellora's page reads Live vs Last Year through the backend (`?route=live:page`, 17 Dec 2026), never with the public
+key. Old Sellora (ridhi-apps) and the public `live.html` still call `sellora.page_data()` straight from the browser, so the
+anonymous right stays until they stop. **On switch day, after old Sellora has stopped:** Vishesh runs
+`supabase/migrations/0021_page_data_private.sql` in the Supabase SQL editor. Check afterwards: Live vs Last Year still loads
+on new Sellora, and a call with only the publishable key answers "permission denied".
+
 ## Health
 
 - `GET /health` → `{ ok, service, version, uptimeSec, routesPorted, modules, database }`. No settings and no values.

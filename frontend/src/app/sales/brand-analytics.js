@@ -30,6 +30,11 @@ async function baCall(params) {
 async function baApiWait() {
   for (let i = 0; i < 300 && !(API && API.url) && !API_ERR; i++) await new Promise(r => setTimeout(r, 50));
 }
+// Live vs Last Year's figures (public/live-data.js) through this backend on new Sellora, never with the public key (17 Dec 2026).
+if (typeof window !== 'undefined') {
+  window.LIVE_DATA_VIA = (day, days) => (typeof onNewBackend === 'function' && onNewBackend('live:page')
+    ? baCallNet({ route: 'live:page', day: day || '', days }) : null);
+}
 async function baCallNet(params, keepText) {
   await baApiWait();
   if (!API || !API.url) throw new Error('Backend not configured — ' + (API_ERR || 'its address could not be read'));
