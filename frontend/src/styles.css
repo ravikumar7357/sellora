@@ -577,6 +577,7 @@
   #tabPpcn{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8 12 3 3 8v8l9 5 9-5z'/%3E%3Cpath d='M3 8l9 5 9-5M12 13v8'/%3E%3C/svg%3E")}
   #tabYoy{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 7l-8.5 8.5-5-5L2 17'/%3E%3Cpath d='M16 7h6v6'/%3E%3C/svg%3E")}
   #tabSt{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E")}
+  #tabCamp{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='3' width='8' height='5' rx='1'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1'/%3E%3Crect x='14' y='16' width='7' height='5' rx='1'/%3E%3Cpath d='M12 8v4M6.5 16v-4h11v4'/%3E%3C/svg%3E")}
   #tabNgram{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7V4h16v3M9 20h6M12 4v16'/%3E%3C/svg%3E")}
   #tabPlc{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Cpath d='M3 9h18M9 21V9'/%3E%3C/svg%3E")}
   #tabDaypart{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")}
@@ -8567,3 +8568,71 @@
     .pk-dr-esc{display:none}
   }
   @media (prefers-reduced-motion:reduce){ .pk-dr-panel,.pk-spin{animation:none} }
+
+  /* ================= CAMPAIGNS (UI 5, 17 Dec 2026): Advertising › Campaigns, ads/campaigns.js — the read-only drill-down
+     Portfolio → Campaign → Ad group → Target → Search term. Tokens only, so dark mode follows. One colour per level (the
+     breadcrumb's chips, the share bar under each name): portfolio violet, campaign blue, ad group green, target orange,
+     search term amber. Text on a tint is mixed toward --ink so it stays readable. ================= */
+  #paneCamp{--cmp-pf:var(--violet-ink);--cmp-cp:var(--brand);--cmp-ag:var(--accent);--cmp-tg:var(--act);--cmp-st:var(--rev)}
+  #paneCamp :is(.camps-lvl,.camps-bar).is-pf{--c:var(--cmp-pf)}
+  #paneCamp :is(.camps-lvl,.camps-bar).is-cp{--c:var(--cmp-cp)}
+  #paneCamp :is(.camps-lvl,.camps-bar).is-ag{--c:var(--cmp-ag)}
+  #paneCamp :is(.camps-lvl,.camps-bar).is-tg{--c:var(--cmp-tg)}
+  #paneCamp :is(.camps-lvl,.camps-bar).is-st{--c:var(--cmp-st)}
+  .camps-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px 4px;margin:16px 0 12px;font-size:13px}
+  .camps-crumb{display:inline-flex;align-items:center;gap:8px;max-width:360px;padding:6px 12px;border-radius:var(--r-pill);background:var(--card);
+    border:1px solid var(--card-line);color:var(--brand-ink);font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:var(--sh-btn)}
+  a.camps-crumb:hover{background:var(--brand-bg)}
+  a.camps-crumb:focus-visible{outline:0;box-shadow:var(--ring)}
+  .camps-crumb.is-on{color:var(--ink);background:var(--soft);box-shadow:none}
+  .camps-sep{color:var(--faint);padding:0 2px;font-size:15px}
+  .camps-lvl{font-style:normal;font-size:12px;font-weight:700;letter-spacing:.02em;padding:2px 8px;border-radius:var(--r-pill);
+    background:color-mix(in srgb,var(--c) 14%,var(--card));color:color-mix(in srgb,var(--c) 62%,var(--ink))}
+  .camps-sum{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px;margin:0 0 16px}
+  .camps-tile{--c:var(--faint);background:var(--card);border:1px solid var(--card-line);border-top:3px solid var(--c);border-radius:var(--r-row);padding:10px 14px;box-shadow:var(--sh-1)}
+  .camps-tile small{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+  .camps-tile b{display:block;margin-top:4px;font-size:22px;font-weight:700;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums}
+  .camps-tile.is-sp{--c:var(--brand)} .camps-tile.is-s{--c:var(--accent)} .camps-tile.is-acos{--c:var(--act)} .camps-tile.is-o{--c:var(--violet-ink)}
+  .camps-tile.is-cpc{--c:var(--rev)} .camps-tile.is-cvr{--c:var(--accent)} .camps-tile.is-i,.camps-tile.is-c{--c:color-mix(in srgb,var(--brand) 45%,var(--card))}
+  .camps-tile.tone-good b{color:var(--accent-ink)} .camps-tile.tone-warn b{color:var(--act-ink)} .camps-tile.tone-bad b{color:var(--bad-ink)}
+  @media (max-width:1180px){ .camps-sum{grid-template-columns:repeat(4,minmax(0,1fr))} }
+  @media (max-width:560px){ .camps-sum{grid-template-columns:repeat(2,minmax(0,1fr))} .camps-crumb{max-width:100%} }
+  .sta-scope table.xl.camps-tbl td.sta-stick.camps-name{position:sticky;min-width:280px;max-width:420px;padding-bottom:10px}
+  .camps-nm{display:flex;flex-direction:column;gap:2px}
+  a.camps-down{color:var(--ink);font-weight:600;text-decoration:none}
+  a.camps-down:hover{color:var(--brand-ink);text-decoration:underline}
+  a.camps-down:focus-visible{outline:0;box-shadow:var(--ring);border-radius:4px}
+  .camps-leaf{color:var(--ink);font-weight:600}
+  .camps-sub{font-size:12px;color:var(--muted);font-weight:400}
+  .camps-bar{position:absolute;left:12px;bottom:4px;max-width:calc(100% - 24px);height:3px;border-radius:3px;background:color-mix(in srgb,var(--c) 60%,transparent)}
+  table.camps-tbl tr.camps-go{cursor:pointer}
+  table.camps-tbl tbody tr.camps-go:hover td{background:color-mix(in srgb,var(--brand) 5%,var(--card))}
+  table.camps-tbl tr.camps-rest td{background:var(--soft);color:var(--muted)}
+  table.camps-tbl tr.camps-rest .camps-leaf{color:var(--muted);font-style:italic}
+  table.camps-tbl td.camps-good{color:var(--accent-ink);font-weight:600}
+  table.camps-tbl td.camps-warn{color:var(--act-ink);font-weight:600}
+  table.camps-tbl td.camps-bad{color:var(--bad-ink);font-weight:600}
+  .camps-sortbtn{all:unset;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}
+  .camps-sortbtn:focus-visible{box-shadow:var(--ring);border-radius:4px}
+  th.camps-sort.on{color:var(--ink)}
+  .camps-state{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:var(--r-pill);background:var(--chip);color:var(--chip-ink)}
+  .camps-state.is-enabled{background:var(--accent-bg);color:var(--accent-ink)}
+  .camps-state.is-paused{background:var(--act-bg);color:var(--act-ink)}
+  .camps-next{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+  .camps-act{font-size:12px;font-weight:700;color:var(--muted)}
+  .camps-act.is-neg,.camps-act.is-pause{color:var(--bad-ink)}
+  .camps-act.is-reduce{color:var(--act-ink)}
+  .camps-act.is-exact,.camps-act.is-raise{color:var(--accent-ink)}
+  .camps-act.is-review{color:var(--brand-ink)}
+  a.camps-stlink{display:inline-block;margin-top:4px;font-size:12px;font-weight:600;color:var(--brand-ink);text-decoration:none}
+  a.camps-stlink:hover{text-decoration:underline}
+  .camps-foot{display:flex;flex-direction:column;gap:8px}
+  .camps-split{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:13px;color:var(--muted)}
+  .camps-split b{color:var(--ink);font-weight:600}
+  .camps-sp::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--c)}
+  .camps-sp.is-list{--c:var(--brand)} .camps-sp.is-small{--c:var(--rev)} .camps-sp.is-diff{--c:var(--faint)}
+  .camps-note{color:var(--act-ink);font-weight:600}
+  .camps-ro{font-size:12px;font-weight:700;padding:1px 8px;border-radius:var(--r-pill);background:var(--brand-bg);color:var(--brand-ink)}
+  .camps-skel{height:14px;margin:12px 0;border-radius:6px;background:var(--hover);animation:camps-pulse 1.2s ease-in-out infinite}
+  @keyframes camps-pulse{50%{opacity:.45}}
+  @media (prefers-reduced-motion:reduce){ .camps-skel{animation:none} }
