@@ -227,8 +227,10 @@ async function start(o = {}) {
   const Hm = code => ev(`Promise.resolve(window.__H(${JSON.stringify(code)}))`);
   const until = async (code, ms, what) => { const t0 = Date.now(); while (Date.now() - t0 < (ms || 10000)) { try { if (await ev(code)) return true; } catch { /* not yet */ } await sleep(100); } throw new Error('timed out waiting for ' + (what || code)); };
   const txt = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : null; })()`);
-  // wait until the page stops scrolling (a click may scroll smoothly to a section)
-  const settle = async () => { let y = -1; for (let i = 0; i < 40; i++) { await sleep(80); const n = await ev('window.scrollY'); if (n === y) return; y = n; } };
+  // wait until the page stops scrolling (a click may scroll smoothly to a section). STILL FOR 4 READS IN A ROW (~320 ms), not
+  // 2: on a slow machine (CI) a smooth scroll can start a frame or two after the click, and two equal reads before it starts
+  // ended the wait too early, so "lands just under the bar" was checked mid-scroll and failed now and then.
+  const settle = async () => { let y = -1, same = 0; for (let i = 0; i < 60; i++) { await sleep(80); const n = await ev('window.scrollY'); same = n === y ? same + 1 : 0; if (same >= 3) return; y = n; } };
   // a REAL click: the mouse moved to the element's middle, pressed and released there (Chrome hit-tests it like a person's click)
   const box = async sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
   const click = async sel => {
