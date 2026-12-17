@@ -567,11 +567,13 @@ function staNotLoaded(ids) {
     const n = STA_RETRY_WAITS.length + 1;
     staStatus(ids.msg, { summary: STA_TRY > 1 ? `Loading the search terms — trying again (${STA_TRY} of ${n})…` : 'Loading the search terms, targets and lists…', notes: 0, block: false,
       html: STA_TRY > 1 ? `<span class="sta-dash">The last try: ${staEsc(err)}</span>` : '<span>Reading the nightly search terms, targets and ad groups.</span>' });
-    $(ids.table).innerHTML = `<tbody><tr><td class="muted" style="padding:14px">${STA_TRY > 1 ? `Could not read the search terms yet — trying again (${STA_TRY} of ${n})…` : 'Loading the search terms…'}</td></tr></tbody>`;
+    $(ids.table).innerHTML = `<tbody><tr><td class="sta-state">${adsKit(() => pkLoading(STA_TRY > 1 ? `Could not read the search terms yet — trying again (${STA_TRY} of ${n})…` : 'Loading the search terms…', 4))
+      || (STA_TRY > 1 ? `Could not read the search terms yet — trying again (${STA_TRY} of ${n})…` : 'Loading the search terms…')}</td></tr></tbody>`;
   } else {
     staStatus(ids.msg, { summary: '<span class="sta-bad">✗ The search terms could not be read</span>', notes: 1, block: true,
       html: `<span class="sta-bad">${staEsc(err)}</span><span>${retry}</span>` + (staSrcLine() ? `<span>${staSrcLine()}</span>` : '') });
-    $(ids.table).innerHTML = `<tbody><tr><td class="muted" style="padding:14px">The search terms could not be read: ${staEsc(err)}. ${retry}</td></tr></tbody>`;
+    $(ids.table).innerHTML = `<tbody><tr><td class="sta-state">${adsKit(() => pkError({ title: 'Could not load the search terms', why: err.replace(/\.?$/, '.'), retry: 'data-staretry="1"' }))
+      || `The search terms could not be read: ${staEsc(err)}. ${retry}`}</td></tr></tbody>`;
   }
 }
 // Newer data behind a screen opened from this browser's copy (baCache): read again and redraw — not while a dialog is open
@@ -2128,6 +2130,7 @@ function renderSt() {
     || (ST.set && ST.set.d && ST.set.d[b]));
   if (!haveAny && !isCp) {
     ['stBoxes', 'stSum', 'stTable'].forEach(id => { $(id).innerHTML = ''; });
+    $('stTable').innerHTML = `<tbody><tr><td class="sta-state">${adsKit(() => pkEmpty({ title: 'No search terms yet', why: 'The nightly run has not collected any search-term data yet. Nothing is suggested until it does.', acts: [['Try again', 'data-staretry="1"']] }))}</td></tr></tbody>`;
     $('stTitle').textContent = 'No search terms yet';
     $('stSub').textContent = '';
     staStatus('stMsg', { summary: '<span class="sta-bad">✗ No search terms yet</span>', notes: 1, block: true,
@@ -2534,8 +2537,10 @@ function staSummary(L) {
   // Window and scope on each money cell (Stage 4): "Money at stake · settled 14 Oct–12 Nov · both brands", "filtered" under
   // the product, campaign and stock filters. Beside Money at stake, the small terms' spend not judged yet (when known).
   const sc = adsScope(M, V.on ? 'filtered' : '');
-  const stakeSub = [provStake >= 1 ? `+ ${staMoney0(provStake)} provisional` : 'each term counted once', !V.on && tail >= 1 ? `+ ${staMoney0(tail)} in small terms not judged yet` : ''].filter(Boolean).join(' · ');
-  $('stSum').innerHTML = cell('Money at stake' + sc, staMoney0(atStake), stakeTip, 'sta-stake', stakeSub)
+  // One big figure and two small chips (the page kit's Money at stake, the same on the Overview): "+ $X provisional" and
+  // "+ $Y not judged" (the small terms; not under the filters, where they cannot be split). The figures as before.
+  const stakeSub = adsKit(() => pkStakeChips(provStake, !V.on ? tail : 0));
+  $('stSum').innerHTML = cell('Money at stake' + sc, adsKit(() => pkShort(atStake)) || staMoney0(atStake), stakeTip, 'sta-stake', stakeSub)
     + cell('Ad spend' + sc, staMoney0(sp), `Ad spend of ${scope}, this window`)
     + cell('Ad sales' + sc, staMoney0(s), `Sales Amazon credits to the ads of ${scope}, this window.`
       + (osN ? ` Same SKU: ${staMoney0(osS)} of the ${staMoney0(osAll)} sales of the listed search terms that report it were the advertised product itself; the rest are other products bought after the click.` : ''),

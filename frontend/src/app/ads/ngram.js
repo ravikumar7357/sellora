@@ -465,7 +465,7 @@ function renderNg() {
         + (staSrcLine() ? '<span>' + staSrcLine() + '</span>' : '') });
     ['ngBoxes', 'ngActBar'].forEach(id => { $(id).innerHTML = ''; });
     $('ngSub').textContent = '';
-    $('ngTable').innerHTML = '<tbody><tr><td class="muted" style="padding:14px">No search terms yet.</td></tr></tbody>';
+    $('ngTable').innerHTML = `<tbody><tr><td class="sta-state">${adsKit(() => pkEmpty({ title: 'No search terms yet.', why: 'Patterns show once the nightly run has collected search terms.', acts: [['Try again', 'data-staretry="1"']] })) || 'No search terms yet.'}</td></tr></tbody>`;
     $('ngFoot').innerHTML = '';
     ngSelBar();
     return;

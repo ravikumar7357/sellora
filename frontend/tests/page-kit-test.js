@@ -111,6 +111,39 @@ function wellFormed(xml) {
   ok('empty, loading and error say so in words (role status / alert), the error with Try again', /role="status"/.test(C.run(`pkEmpty('No rows', '<b>fix</b>')`)) && /aria-busy="true"/.test(C.run(`pkLoading()`))
     && /role="alert"[^]*Try again/.test(C.run(`pkError('timeout', 'data-x="1"')`)));
 
+  console.log('== the calmer look (UI 1): change badges, short money, Money at stake, the states ==');
+  // pkDiff: coloured good or bad, not up or down; the arrow still shows the direction
+  const dAcos = C.run(`pkDiffOf(28.4, 31.2, { pts: true, good: 'acos' })`), dSales = C.run(`pkDiffOf(1100, 1000, { good: 'sales' })`), dSpend = C.run(`pkDiffOf(1200, 1000, { good: 'spend' })`);
+  ok('pkDiff: ACoS down is GOOD (green), in points with the ▼ arrow', dAcos.tone === 'good' && dAcos.txt === '▼ 2.8 pts', dAcos);
+  ok('…sales up is good, sales down is bad; CPC and TACoS up are bad', dSales.tone === 'good' && dSales.txt === '▲ 10.0%' && C.run(`pkDiffOf(900, 1000, { good: 'sales' }).tone`) === 'bad'
+    && C.run(`pkDiffOf(1.1, 1, { good: 'cpc' }).tone`) === 'bad' && C.run(`pkDiffOf(21, 20, { pts: true, good: 'tacos' }).tone`) === 'bad', dSales);
+  ok('…spend is neither: grey (neutral), the arrow still there', dSpend.tone === 'neutral' && dSpend.txt === '▲ 20.0%', dSpend);
+  ok('…no previous figure (or a previous 0 for a per-cent change): no badge', C.run(`pkDiff(5, null, { good: 'sales' })`) === '' && C.run(`pkDiff(5, 0, { good: 'sales' })`) === '' && C.run(`pkDiff(null, 5)`) === ''
+    && C.run(`pkDiff(5, 0, { pts: true, good: 'acos' })`) !== '');
+  ok('…a flat change has no arrow and is grey', C.run(`pkDiffOf(1000.2, 1000, { good: 'sales' }).tone`) === 'flat' && C.run(`pkDiffOf(1000.2, 1000, { good: 'sales' }).txt`) === '0.0%');
+  const badge = C.run(`pkDiff(28.4, 31.2, { pts: true, good: 'down', cls: { good: 'ui-badge is-ok', bad: 'ui-badge is-bad' }, tip: 'Week 2 against week 1' })`);
+  ok('…the badge HTML: the page\'s own classes kept beside pk-chg-<tone>, the tip', badge === '<span class="pk-chg pk-chg-good ui-badge is-ok" title="Week 2 against week 1">▼ 2.8 pts</span>', badge);
+  ok('pkMove: a change the page already worked out (Product Performance\'s "vs prev")', /pk-chg-bad[^>]*>▼ 5.4%</.test(C.run(`pkMove(-5.4, { good: 'up' })`)) && C.run(`pkMove(null)`) === '');
+  // pkShort: large values short, the exact figure in the tip
+  ok('pkShort: $3,692,118 → "$3.69M", the exact figure in its tip', C.run(`pkShort(3692118)`) === '<span class="pk-short" title="$3,692,118">$3.69M</span>' && C.run(`pkShortTxt(412300)`) === '$412k', C.run(`pkShort(3692118)`));
+  ok('…under $100,000 exact (whole dollars, as the tiles write it), no tip', C.run(`pkShort(99999)`) === '$99,999' && C.run(`pkShort(86.4)`) === '$86' && C.run(`pkShort(100000)`) === '<span class="pk-short" title="$100,000">$100k</span>');
+  ok('…negatives with a real minus (−, not -)', C.run(`pkShortTxt(-3692118)`) === '−$3.69M' && C.run(`pkShortTxt(-500)`) === '−$500' && /title="−\$412,300"/.test(C.run(`pkShort(-412300)`)));
+  ok('…no figure: "—", never $0', C.run(`pkShort(null)`) === '—' && C.run(`pkShortTxt('')`) === '—');
+  // Money at stake: one big number and two chips
+  const skBoth = C.run(`pkStake(1234, 109, 13)`), skOne = C.run(`pkStake(1234, 109, 0.4)`), skNone = C.run(`pkStake(1234, 0, null)`);
+  ok('pkStake: both chips, "+ $109 provisional" and "+ $13 not judged", each with what it is in its tip', /<b class="pk-stake-v">\$1,234<\/b>/.test(skBoth)
+    && /class="pk-stake-chip pk-stake-prov" title="Provisional: [^"]+">\+ \$109 provisional</.test(skBoth) && /class="pk-stake-chip pk-stake-nj" title="Not judged: [^"]+">\+ \$13 not judged</.test(skBoth), skBoth);
+  ok('…one chip (the other under $1 is not shown)', /provisional/.test(skOne) && !/not judged/.test(skOne), skOne);
+  ok('…none: the figure alone', !/pk-stake-chip/.test(skNone) && /\$1,234/.test(skNone), skNone);
+  ok('…a large stake is short, the exact one in its tip; chips too', /title="\$3,692,118">\$3.69M</.test(C.run(`pkStake(3692118, 412300, 0)`)) && /\+ <span class="pk-short" title="\$412,300">\$412k<\/span> provisional/.test(C.run(`pkStake(3692118, 412300, 0)`)));
+  // the states in one look
+  const em = C.run(`pkEmpty({ title: 'No 14-day data yet', why: 'The backend fills it from the next run.', acts: [['Show 30 days', 'data-win="30"'], ['Show 7 days', 'data-win="7"']] })`);
+  ok('pkEmpty({ title, why, acts }): a title, one sentence why, then buttons that offer data', /role="status"/.test(em) && /<b class="pk-state-t">No 14-day data yet<\/b><p class="pk-state-why">The backend fills it from the next run.<\/p>/.test(em)
+    && /<button type="button" class="sta-btn sm" data-win="30">Show 30 days<\/button> <button type="button" class="ghost sm" data-win="7">Show 7 days<\/button>/.test(em), em);
+  const er = C.run(`pkError({ title: 'Could not load the search terms', why: 'Timeout.', retry: 'data-staretry="1"' })`);
+  ok('pkError({ … retry }): role alert, "Try again" first', /role="alert"/.test(er) && /data-staretry="1">Try again<\/button>/.test(er) && /pk-state pk-error pk-state-card/.test(er), er);
+  ok('pkLoading: skeleton lines (never "$0" or "—") and the words', /class="pk-skels"/.test(C.run(`pkLoading('Loading…', 4)`)) && (C.run(`pkLoading('Loading…', 4)`).match(/class="pk-skel"/g) || []).length === 4 && !/\$0|—/.test(C.run(`pkLoading()`)));
+
   console.log('== the product ==');
   const pr = C.run(`pkProduct('b0abc12345', ['SKU-1', 'SKU-2'], 'Linen <tablecloth>', '', { parent: 'B0PARENT01' })`);
   ok('picture (a lettered tile without one), title, then ASIN · SKU', /class="pk-pic pk-nopic"/.test(pr) && strip(pr).startsWith('L Linen <tablecloth> ASIN B0ABC12345'), strip(pr));

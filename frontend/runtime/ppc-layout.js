@@ -23,6 +23,7 @@
  *   7. test leftovers (the TEST LINK pill, "Coming", greyed "coming soon" dates, test-site notes, Demo data) show only with
  *      the developer setting (account menu; off by default).
  *   8. skeletons in place of "—" and "$0" while a page loads; the dot never says "out of date" before loading has finished.
+ *   9. keyboard shortcuts: "/" the page's search, "f" the Filters drawer, "?" the list of shortcuts, Esc closes what is open.
  *
  * Off switch: localStorage 'sellora.layout' = 'classic', then reload: the page exactly as before.
  * The page's own values are read (never written) through window.__sxApp, which the build adds at the end of the app's module. */
@@ -825,6 +826,53 @@
     if (t === 'ppcn') pxPlace(pane);
   }
 
+  /* ---------------------------------------------------------------- 9. keyboard shortcuts (UI 1, 17 Dec 2026)
+   * On the Advertising pages: "/" puts the cursor in the page's search, "f" opens the Filters drawer, "?" shows the list of
+   * shortcuts, Esc closes what is open (the existing Escape handler, and this list). Never while typing in a field, never
+   * with Ctrl, Cmd or Alt, and not while one of the page's own dialogs is open. */
+  const KEY_LIST = [['/', 'Search this page'], ['f', 'Open the filters'], ['?', 'Show these shortcuts'], ['Esc', 'Close what is open']];
+  let keysPop = null;
+  const keysOpen = () => !!(keysPop && !keysPop.hidden);
+  function keysClose() {
+    if (!keysOpen()) return;
+    keysPop.hidden = true;
+    if (keysPop.__from && keysPop.__from.isConnected) keysPop.__from.focus({ preventScroll: true });
+  }
+  function keysShow() {
+    if (!keysPop) {
+      keysPop = mk('div', 'sx-keys', '<div class="sx-keys-h" data-sx><b data-sx>Keyboard shortcuts</b></div><ul data-sx>'
+        + KEY_LIST.map(([k, t]) => `<li data-sx><kbd data-sx>${esc(k)}</kbd><span data-sx>${esc(t)}</span></li>`).join('') + '</ul>');
+      keysPop.setAttribute('role', 'dialog');
+      keysPop.setAttribute('aria-label', 'Keyboard shortcuts');
+      keysPop.tabIndex = -1;
+      keysPop.hidden = true;
+      const x = btn('sx-x', '✕', 'Close');
+      x.addEventListener('click', keysClose);
+      keysPop.firstChild.appendChild(x);
+      document.body.appendChild(keysPop);
+    }
+    if (keysOpen()) { keysClose(); return; }
+    keysPop.__from = document.activeElement;
+    keysPop.hidden = false;
+    keysPop.focus({ preventScroll: true });
+  }
+  const typing = el => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  function keys(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || typing(e.target)) return;
+    if (!document.body.classList.contains('sx-ads') || q('.modal:not(.hide)')) return;
+    const t = curTab(), C = PAGES[t] || {};
+    if (e.key === '?') { e.preventDefault(); popClose(); keysShow(); return; }
+    if (e.key === '/') {
+      const f = C.search ? q(C.search) : null;
+      if (f && shown(f)) { e.preventDefault(); keysClose(); popClose(); if (drOpen) drawerClose(true); f.focus(); if (f.select) f.select(); }
+      return;
+    }
+    if (e.key === 'f' || e.key === 'F') {
+      const B = BUILT[t], fb = B && B.fbtn;
+      if (fb && shown(fb)) { e.preventDefault(); keysClose(); if (drOpen !== t + ':filters') drawerOpen(t + ':filters', fb); }
+    }
+  }
+
   /* ---------------------------------------------------------------- the pass: everything above, for the page on screen */
   let lastTab = null, pending = false, burst = 0, burstAt = 0, warned = false;
   function pass() {
@@ -885,8 +933,10 @@
         schedule();
       }
     }, true);
+    document.addEventListener('keydown', keys);
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
+      if (keysOpen()) { keysClose(); return; }
       if (openPop) { const b = openPop.btn; popClose(); if (b) b.focus({ preventScroll: true }); return; }
       if (drOpen && !q('.modal:not(.hide)')) { drawerClose(); return; }
       const pp = $('panePpcn');
