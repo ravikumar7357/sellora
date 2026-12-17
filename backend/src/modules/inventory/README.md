@@ -60,3 +60,11 @@ at, copiedAt }`; nothing stored yet → `{ ok: true, none: true }`. Read only, n
 parity. On the new backend the page reads every `stock/{brand}` through it (`core/stock-doc.js` `stockSnap`), and the
 Forecast's / Inventory Guard's "Refresh stock now" reads it again instead of pulling Amazon's report and writing the shared
 copy (which the Replenish app reads). Code: `stock.ts`; tests: `test/vishesh-stock-daypart.test.ts`.
+
+### 17 Dec 2026: `stock:get` also gives `a` and `rsv`
+- `a` = `{ sku: ASIN }` from the stock set's own ASIN column (Amazon's pairing). Inventory Guard joins a stock SKU to its
+  product with it when Listing Health's snapshot does not list the SKU. Only real ASINs (10 letters/digits).
+- `rsv` = `{ sku: [fcTransfer, 0] }` = `reserved − reserved_orders`, only SKUs above 0; `null` when the set lacks either
+  column. The Replenish snapshot (`STOCK_SOURCE=repl`) has no `reserved`, so FC transfer stays unknown until the stock comes
+  from Amazon's FBA inventory (`STOCK_SOURCE=amazon`, Vansh) or the ERP's set. Nothing new is stored: both come from the
+  same one row per brand.

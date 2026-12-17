@@ -41,6 +41,9 @@ async function stockSnap(brand) {
   const at = r && r.at ? new Date(r.at) : null;
   const d = r && !r.none ? { m: Object.assign({}, r.m), n: r.n || 0, at: at && !isNaN(at.getTime()) ? { toDate: () => at } : null } : null;
   if (d && r.in && typeof r.in === 'object') d.in = Object.assign({}, r.in);   // copies: a reader may change its own
+  // a: Amazon's ASIN per SKU; rsv: FC transfer per SKU (null on the backend = unknown: left off, as the shared copy has none)
+  if (d && r.a && typeof r.a === 'object') d.a = Object.assign({}, r.a);
+  if (d && r.rsv && typeof r.rsv === 'object') d.rsv = Object.assign({}, r.rsv);
   return { exists: () => !!d, data: () => d, fromSellora: true };
 }
 async function saveStockDoc(brand, map, inMap) {
