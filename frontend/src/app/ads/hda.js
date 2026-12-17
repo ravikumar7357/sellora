@@ -175,10 +175,10 @@ function renderHda() {
     + '<th>Product</th><th>Brand</th><th>Type</th><th class="num">Disc %</th><th>Where from</th>'
     + '<th>Run by</th><th>Note</th></tr></thead>';
   const body = rows.slice(0, 400).map(r => {
-    const [bg, fg] = (D_PLAN_COLOUR[r.t] || '#f1f5f9|#334155').split('|');
+    const [bg, fg] = (D_PLAN_COLOUR[r.t] || D_PLAN_PLAIN).split('|');
     const img = D_IMG[r.parent];
     const st = dHdaStatus(r.start, r.end);
-    const stCol = st === 'Running' ? '#166534' : (st === 'Upcoming' ? '#92400e' : '');
+    const stCol = st === 'Running' ? 'var(--accent-ink)' : (st === 'Upcoming' ? 'var(--act-ink)' : '');
     const attr = r.src === 'typed' ? `data-hda="${esc(r.id)}"` : `data-hdaplan="${esc(r.key)}"`;
     const tip = r.src === 'typed'
       ? 'Typed here. Click to edit or delete it.'

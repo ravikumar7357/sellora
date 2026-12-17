@@ -922,18 +922,18 @@ function tChart(keys, agg, adKnown) {
   let g = '';
   for (let i = 0; i <= 4; i++) {
     const y = padT + ih - (i / 4) * ih;
-    g += `<line class="ad-ch-grid" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#eef2f6"/>`
-      + `<text class="ad-ch-axis" x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#94a3b8">${money(maxMoney * i / 4)}</text>`
-      + `<text class="ad-ch-pct" x="${W - padR + 8}" y="${y + 4}" font-size="10" fill="#ea580c">${(maxPct * i / 4).toFixed(0)}%</text>`;
+    g += `<line class="ad-ch-grid" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--line)"/>`
+      + `<text class="ad-ch-axis" x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${money(maxMoney * i / 4)}</text>`
+      + `<text class="ad-ch-pct" x="${W - padR + 8}" y="${y + 4}" font-size="10" fill="var(--act-ink)">${(maxPct * i / 4).toFixed(0)}%</text>`;
   }
   // --- the bars ---
   keys.forEach((k, i) => {
     const v = agg[k];
-    g += `<rect class="ad-ch-sales" x="${x(i) - bw}" y="${yM(v[T_I.sales])}" width="${bw}" height="${Math.max(0, padT + ih - yM(v[T_I.sales]))}" fill="#94a3b8" rx="1.5">`
+    g += `<rect class="ad-ch-sales" x="${x(i) - bw}" y="${yM(v[T_I.sales])}" width="${bw}" height="${Math.max(0, padT + ih - yM(v[T_I.sales]))}" fill="var(--series-grey)" rx="1.5">`
       + `<title>${esc(tPeriodLabel(k))} — Sales ${money(v[T_I.sales])}</title></rect>`;
     // No spend bar where the ad figures are not known: the table shows a dash there, and a bar would say how much.
     if (!adOk(k)) return;
-    g += `<rect class="ad-ch-spend" x="${x(i)}" y="${yM(v[T_I.spend])}" width="${bw}" height="${Math.max(0, padT + ih - yM(v[T_I.spend]))}" fill="#6366f1" rx="1.5">`
+    g += `<rect class="ad-ch-spend" x="${x(i)}" y="${yM(v[T_I.spend])}" width="${bw}" height="${Math.max(0, padT + ih - yM(v[T_I.spend]))}" fill="var(--series-indigo)" rx="1.5">`
       + `<title>${esc(tPeriodLabel(k))} — Ad spend ${money(v[T_I.spend])}</title></rect>`;
   });
   // --- the TACOS line and its points ---
@@ -949,18 +949,18 @@ function tChart(keys, agg, adKnown) {
     path += (started ? ' L' : ' M') + x(i) + ' ' + yP(t);
     started = true;
   });
-  g += `<path class="ad-ch-tacos" d="${path}" fill="none" stroke="#ea580c" stroke-width="2"/>`;
+  g += `<path class="ad-ch-tacos" d="${path}" fill="none" stroke="var(--act)" stroke-width="2"/>`;
   keys.forEach((k, i) => {
     const t = tac(k);
     if (t == null) return;
-    g += `<circle class="ad-ch-dot" cx="${x(i)}" cy="${yP(t)}" r="2.6" fill="#ea580c"><title>${esc(tPeriodLabel(k))} — TACOS ${t.toFixed(1)}%</title></circle>`;
+    g += `<circle class="ad-ch-dot" cx="${x(i)}" cy="${yP(t)}" r="2.6" fill="var(--act)"><title>${esc(tPeriodLabel(k))} — TACOS ${t.toFixed(1)}%</title></circle>`;
   });
   // --- the x axis labels ---
   // Labels thin out rather than overlap once the periods get tight.
   const step = Math.ceil(keys.length / 14);
   keys.forEach((k, i) => {
     if (i % step) return;
-    g += `<text class="ad-ch-label" x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#64748b">${esc(tPeriodLabel(k))}</text>`;
+    g += `<text class="ad-ch-label" x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(tPeriodLabel(k))}</text>`;
   });
   $('tChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:none">${g}</svg>`;
 }

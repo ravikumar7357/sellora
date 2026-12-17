@@ -361,12 +361,13 @@ function dPlanTypes(parent) {
 
 // Deal type → 'background|text' colours of its cell and badge.
 const D_PLAN_COLOUR = {
-  PED: '#dbeafe|#1e40af',
-  COUPON: '#dcfce7|#166534',
-  DEAL: '#fef9c3|#854d0e',
-  'BEST DEAL': '#fde68a|#92400e',
-  LIGHTNING: '#ffedd5|#9a3412',
-  'PRICE DISC': '#ede9fe|#5b21b6' };
+  PED: 'var(--deal-ped-bg)|var(--deal-ped)',
+  COUPON: 'var(--deal-coupon-bg)|var(--deal-coupon)',
+  DEAL: 'var(--deal-deal-bg)|var(--deal-deal)',
+  'BEST DEAL': 'var(--deal-best-bg)|var(--deal-best)',
+  LIGHTNING: 'var(--deal-light-bg)|var(--deal-light)',
+  'PRICE DISC': 'var(--deal-disc-bg)|var(--deal-disc)' };   // the tints and inks are tokens in styles.css, with dark values
+const D_PLAN_PLAIN = 'var(--chip)|var(--chip-ink)';   // a plan type not listed above
 
 // Draw the summary card (dKpis): parents per brand, how many have a plan in the weeks shown, and one tile per type.
 function renderPlannerKpis(rows, weeks) {
@@ -476,13 +477,13 @@ function renderPlanner() {
         // A continuation cell is the SAME colour but hollow, and clicking it opens the week it
         // started in — editing the tail of a deal separately from its head is how you end up with
         // two plans that disagree.
-        const [cbg, cfg] = (D_PLAN_COLOUR[cont.p.t] || '#f1f5f9|#334155').split('|');
+        const [cbg, cfg] = (D_PLAN_COLOUR[cont.p.t] || D_PLAN_PLAIN).split('|');
         return `<td class="num dplan" data-dp="${esc(r.parent)}|${esc(cont.from)}"`
           + ` title="${esc(cont.p.t + ' running ' + cont.span.start + ' → ' + cont.span.end)}"`
           + ` style="cursor:pointer;background:${cbg};color:${cfg};opacity:.55;font-weight:700;font-size:11.5px">`
           + `→ ${esc(cont.p.t)}</td>`;
       }
-      const [bg, fg] = (D_PLAN_COLOUR[p.t] || '#f1f5f9|#334155').split('|');
+      const [bg, fg] = (D_PLAN_COLOUR[p.t] || D_PLAN_PLAIN).split('|');
       const span = dPlanSpan(w, p);
       const odd = span.days !== 7 || span.start !== w;
       // The owner is printed under the plan, not hidden in a tooltip — the whole point of recording

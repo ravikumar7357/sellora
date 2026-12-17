@@ -123,7 +123,7 @@ function renderDone() {
   const head = '<thead><tr><th>Ran</th><th class="num">Days</th><th>Parent ASIN</th><th>Image</th>'
     + '<th>Product</th><th>Brand</th><th>Type</th><th class="num">Disc %</th><th>Run by</th></tr></thead>';
   const body = rows.slice(0, 400).map(r => {
-    const [bg, fg] = (D_PLAN_COLOUR[r.p.t] || '#f1f5f9|#334155').split('|');
+    const [bg, fg] = (D_PLAN_COLOUR[r.p.t] || D_PLAN_PLAIN).split('|');
     const img = D_IMG[r.parent];
     return `<tr data-dd="${esc(r.key)}" style="cursor:pointer" title="Click to open this deal — the same box as the planner, so a wrong entry can still be corrected.">`
       + `<td style="white-space:nowrap">${esc(r.span.start)} → ${esc(r.span.end)}</td>`
