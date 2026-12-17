@@ -134,7 +134,7 @@
       <button id="tabLhist" class="nav">Listing History</button></div>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,ngram,plc,daypart,ppch,deals,invguard">
+    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,ppch,deals,invguard">
       <span class="caret">&#9656;</span> Advertising</button>
     <div class="navsec" id="secAds">
       <!-- THE ADVERTISING DROP-DOWN (1 Dec 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups,
@@ -147,6 +147,7 @@
       <button id="tabYoy" class="nav">Live vs Last Year</button></div>
       <div class="navcol"><div class="navcol-h num">Optimise</div>
       <button id="tabSt" class="nav">Search Term Analysis</button>
+      <button id="tabCamp" class="nav">Campaigns</button>
       <button id="tabNgram" class="nav">N-Gram Analysis</button>
       <button id="tabPlc" class="nav">Placement</button>
       <button id="tabDaypart" class="nav">Dayparting</button></div>
@@ -1238,6 +1239,43 @@
     </div></div>
   </div><!-- /staModals -->
 
+  <!-- ============ Campaigns (UI 5, 17 Dec 2026): Portfolio → Campaign → Ad group → Target → Search term, READ ONLY (ads/campaigns.js,
+       its maths in ads/campaigns-calc.js). No bid, budget or on/off control, no Apply, no review list, no bulk file: editing
+       comes after switch day. It reads Search Term Analysis's loaded data (one load, shared) and the backend's adPortfolios. -->
+  <div id="paneCamp" class="hide sta-scope camps-scope">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="camp"></div>
+    <!-- The "Data as of" bar (ads/ads-numbers.js): one look on every Ads page. -->
+    <div id="campsAsOf" class="ads-asofs"></div>
+    <div class="card sta-barcard pk-controls">
+      <div class="toolbar sta-top">
+        <div class="sta-fld"><span class="sta-lab">Brand</span>
+          <select id="campsBrand" class="sta-brandsel" aria-label="Brand">
+            <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option>
+          </select></div>
+        <div class="sta-fld"><span class="sta-lab" title="The days every figure is summed over: Search Term Analysis's 7- and 30-day reports.">Date window</span>
+          <div class="seg sta-win" id="campsWin" role="group" aria-label="Date window"></div></div>
+        <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
+          <input id="campsFilter" type="search" placeholder="Search this level by name" aria-label="Search this level by name"></label>
+        <div class="sta-acts">
+          <button id="campsXl" class="ghost pk-xl" type="button" data-pkxl="camp" title="The level on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
+        </div>
+      </div>
+      <div id="campsMsg" class="sta-msg"></div>
+    </div>
+    <nav id="campsCrumbs" class="camps-crumbs" aria-label="Where you are"></nav>
+    <div id="campsSum" class="camps-sum"></div>
+    <div class="card sta-tcard camps-card">
+      <div class="sta-thead">
+        <div class="tt"><b id="campsTitle">Campaigns</b><small id="campsSub"></small></div>
+        <span id="campsCols" class="pk-colhost"></span>
+      </div>
+      <div id="campsBody" class="sta-wrap"><table id="campsTable" class="xl camps-tbl"></table></div>
+      <div id="campsFoot" class="sta-more camps-foot"></div>
+    </div>
+    <div class="pk-foot" data-pkfoot="camp"></div>
+  </div><!-- /paneCamp -->
+
   <!-- ============ N-Gram Analysis: word patterns across the search terms, and the action each supports (ads/ngram.js) ============ -->
   <div id="paneNgram" class="hide sta-scope">
     <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
@@ -2048,7 +2086,7 @@
     <div class="yoy-two">
       <div class="sd-panel">
         <h2 class="sd-h2">Hour by hour</h2>
-        <div class="yoy-legend"><span><i style="background:#5E8E3E"></i><b id="yoyShLgNow">Today</b></span><span><i style="background:#C3DE96"></i><b id="yoyShLgLw">Last week</b></span><span><i class="yoy-dash" style="border-color:#8A94A3"></i><b id="yoyShLg4w">4 weeks ago</b></span></div>
+        <div class="yoy-legend"><span><i style="background:var(--shop-now)"></i><b id="yoyShLgNow">Today</b></span><span><i style="background:var(--shop-lw-bar)"></i><b id="yoyShLgLw">Last week</b></span><span><i class="yoy-dash" style="border-color:var(--shop-old)"></i><b id="yoyShLg4w">4 weeks ago</b></span></div>
         <div class="yoy-chart" id="yoyShHours"></div>
       </div>
       <div class="sd-panel yoy-tcard" id="yoyShTbl"></div>

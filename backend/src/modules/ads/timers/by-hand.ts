@@ -12,7 +12,8 @@
  *   npm run adsjobs -- nightly --recollect-sessions 8   (sessionsRecollect) ask again for the last 8 finished weeks of sessions
  *   npm run adsjobs -- v2 [--until-done] [--reset]  the second worker (13b), the same way (--reset = v2RunNow)
  *   npm run adsjobs -- match [--until-done] [--reset]   Amazon's own day totals (13c), the same way (--reset = matchRunNow)
- *   npm run adsjobs -- ent                          (entRunNow) one read of the Sponsored Products set-up (13d): adEntities
+ *   npm run adsjobs -- ent                          (entRunNow) one read of the Sponsored Products set-up (13d): adEntities,
+ *                                                   and the portfolio names: adPortfolios (UI 5; side_adPortfolios on a side run)
  *   npm run adsjobs -- dec [--until-done] [--reset] search terms / targets / placements, settled and recent (13d; --reset =
  *                                                   decRunNow)
  *   npm run adsjobs -- live [--until-done] [--reset]   liveSnapshotJob (batch 11b: modules/sales/timers): ONE run now;

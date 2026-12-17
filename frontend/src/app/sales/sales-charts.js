@@ -176,9 +176,10 @@ function sdcSparks(today) {
 /* ----- the charts (ECharts), each made when its card comes into view ----- */
 const sdcCss = n => getComputedStyle(sdcPane()).getPropertyValue(n).trim();
 const sdcColours = () => ({ ink: sdcCss('--sx-ink'), muted: sdcCss('--sx-muted'), line: sdcCss('--sx-line'), blue: sdcCss('--sx-blue'), ly: sdcCss('--sx-ly'),
-  card: sdcCss('--sx-card'), up: sdcCss('--sx-up'), down: sdcCss('--sx-down'), chip: sdcCss('--sx-chip'), font: sdcCss('--sx-font') });
+  card: sdcCss('--sx-card'), up: sdcCss('--sx-up'), down: sdcCss('--sx-down'), chip: sdcCss('--sx-chip'), font: sdcCss('--sx-font'),
+  violet: sdcCss('--series-violet'), amber: sdcCss('--series-amber'), shadow: 'color-mix(in srgb,' + sdcCss('--shade') + ' 14%,transparent)' });
 const sdcBase = c => ({ animation: sdcMotion(), textStyle: { fontFamily: c.font, color: c.muted },
-  tooltip: { backgroundColor: c.card, borderColor: c.line, textStyle: { color: c.ink, fontSize: 12 }, extraCssText: 'border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.14);' } });
+  tooltip: { backgroundColor: c.card, borderColor: c.line, textStyle: { color: c.ink, fontSize: 12 }, extraCssText: 'border-radius:12px;box-shadow:0 8px 28px ' + c.shadow + ';' } });
 const sdcAxisY = (c, fmt) => ({ type: 'value', splitNumber: 4, axisLabel: { color: c.muted, formatter: fmt }, splitLine: { lineStyle: { color: c.line } }, axisLine: { show: false }, axisTick: { show: false } });
 const sdcPct = (a, b) => (a != null && b ? (a - b) / b * 100 : null);
 const sdcPctHtml = (c, p) => `<b style="color:${p == null ? c.muted : p < 0 ? c.down : c.up}">${p == null ? '—' : (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p).toFixed(1) + '%'}</b>`;
@@ -314,7 +315,7 @@ const SDC_MAKERS = {
   donut(c, today) {
     const mS = today.slice(0, 8) + '01';
     const part = ch => { const m = sdDays(ch); let s = 0; Object.keys(m).forEach(d => { if (d >= mS && d <= today) s += Number(m[d][0]) || 0; }); return Math.round(s * 100) / 100; };
-    const parts = [['Amazon · Ridhi', part('SP'), c.blue], ['Amazon · CPC', part('CPC'), '#8b5cf6'], ['Shopify', part('SHOP'), '#f59e0b']];
+    const parts = [['Amazon · Ridhi', part('SP'), c.blue], ['Amazon · CPC', part('CPC'), c.violet], ['Shopify', part('SHOP'), c.amber]];
     const total = parts.reduce((s, p) => s + p[1], 0);
     if (!total) return { empty: 'No sales this month yet.' };
     return Object.assign(sdcBase(c), {

@@ -469,15 +469,15 @@ function yoyRenderShop(V, live, frac, amzToday, amzLySame, amzLwSame, amzAds) {
     const lwName = yoyDate(V.lw, false), m4Name = m4Day ? yoyDate(m4Day, false) : '4 weeks ago';
     $('yoyShLgNow').textContent = live ? 'Today' : yoyDate(V.day, false); $('yoyShLgLw').textContent = lwName + ' (last week)'; $('yoyShLg4w').textContent = m4Name + ' (4 weeks ago)';
     yoyBars($('yoyShHours'), hours.map(yoyHour), [
-      { vals: hours.map(h => (now[h] ? now[h].sales : null)), fill: '#5E8E3E', name: live ? 'Today' : yoyDate(V.day, false), part: live ? n - 1 : -1 },
-      { vals: hours.map(h => (lw[h] ? lw[h].sales : 0)), fill: '#C3DE96', name: lwName },
-    ], m4.length ? { vals: hours.map(h => (m4[h] ? m4[h].sales : 0)), name: m4Name, stroke: '#8A94A3' } : null, tip);
+      { vals: hours.map(h => (now[h] ? now[h].sales : null)), fill: 'var(--shop-now)', name: live ? 'Today' : yoyDate(V.day, false), part: live ? n - 1 : -1 },
+      { vals: hours.map(h => (lw[h] ? lw[h].sales : 0)), fill: 'var(--shop-lw-bar)', name: lwName },
+    ], m4.length ? { vals: hours.map(h => (m4[h] ? m4[h].sales : 0)), name: m4Name, stroke: 'var(--shop-old)' } : null, tip);
     const cum = rows => { let t = 0; return hours.map(h => (rows[h] ? (t += rows[h].sales) : null)); };
     const cLw = cum(lw), c4 = cum(m4);
     yoyLines($('yoyShCum'), hours.map(yoyHour), [
-      { vals: cLw, stroke: '#A8CF6A', name: lwName, end: yoyK(cLw.filter(v => v != null).pop() || 0) + ' last week' },
-      ...(m4.length ? [{ vals: c4, stroke: '#8A94A3', dash: true, name: m4Name, end: yoyK(c4.filter(v => v != null).pop() || 0) + ' 4 wks ago' }] : []),
-      { vals: cum(now), stroke: '#5E8E3E', width: 3, name: live ? 'Today' : yoyDate(V.day, false), end: yoyK(sh.sales) + (live ? ' so far' : '') },
+      { vals: cLw, stroke: 'var(--shop-lw)', name: lwName, end: yoyK(cLw.filter(v => v != null).pop() || 0) + ' last week' },
+      ...(m4.length ? [{ vals: c4, stroke: 'var(--shop-old)', dash: true, name: m4Name, end: yoyK(c4.filter(v => v != null).pop() || 0) + ' 4 wks ago' }] : []),
+      { vals: cum(now), stroke: 'var(--shop-now)', width: 3, name: live ? 'Today' : yoyDate(V.day, false), end: yoyK(sh.sales) + (live ? ' so far' : '') },
     ]);
   }
   // --- Meta ---
@@ -849,7 +849,7 @@ function yoyRenderEvents(V, tot, lySame, lyDay, H) {
       const x = 5 + slot * i + slot / 2, hL = lv[i] != null ? lv[i] / mx * H2 : 0, hT = vals[i] != null ? vals[i] / mx * H2 : 0;
       const tip = (i < n ? yoyDate(all[i], false) : 'Day ' + (i + 1)) + (vals[i] != null ? '\nThis year: ' + yoyMoney(vals[i]) : '') + (lv[i] != null ? '\nLast year (' + yoyDate(ly[i], false) + '): ' + yoyMoney(lv[i]) : '');
       if (lv[i] != null) svg += `<rect class="yoy-bar" x="${x - bw - 1}" y="${H2 - hL}" width="${bw}" height="${hL}" rx="2" fill="var(--yoy-ly)" opacity=".55"/>`;
-      if (vals[i] != null) svg += `<rect class="yoy-bar" x="${x + 1}" y="${H2 - hT}" width="${bw}" height="${hT}" rx="2" fill="${state === 'live' && i === k - 1 ? '#E11D48' : 'var(--yoy-now)'}"/>`;
+      if (vals[i] != null) svg += `<rect class="yoy-bar" x="${x + 1}" y="${H2 - hT}" width="${bw}" height="${hT}" rx="2" fill="${state === 'live' && i === k - 1 ? 'var(--live)' : 'var(--yoy-now)'}"/>`;
       svg += `<rect x="${x - slot / 2}" y="0" width="${slot}" height="${H2}" fill="transparent" class="yoy-hit" data-tip="${tip}"/>`;
       if (m <= 14 && i < n) svg += `<text x="${x}" y="${H2 + 12}" text-anchor="middle">${yoyDate(all[i], false).split(' ')[1]}</text>`;
     }

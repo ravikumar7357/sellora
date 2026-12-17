@@ -23,7 +23,9 @@
 const SAI_M = { top: 15, bars: 10, trendMax: 5, trendDef: 3, minUnits: 30, seasonPeak: 1.5, seasonUnits: 30 };
 const SAI = { key: '', model: null, all: false, only: '', reveal: new Set(), trend: null, charts: {}, flash: '' };
 const SAI_WORD = { color: ['colour', 'colours'], article: ['article', 'articles'], sku: ['SKU', 'SKUs'] };
-const SAI_COLORS = ['#0071e3', '#e8590c', '#2f9e44', '#ae3ec9', '#c2255c'];
+// the trend's series colours: tokens in styles.css (--series-1 … --series-5), read when drawn, so each theme has its own
+const SAI_COLORS = ['--series-1', '--series-2', '--series-3', '--series-4', '--series-5'];
+const saiCss = n => (typeof getComputedStyle === 'function' ? getComputedStyle(saiEl('paneSa') || document.documentElement).getPropertyValue(n).trim() : '');
 const saiEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
 const SAI_NUM = new Intl.NumberFormat('en-US');
 const saiMonNames = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -227,7 +229,7 @@ function saiTrendData() {
   for (let i = m.L + 11; i >= m.L; i--) if (i < data.months.length) idx.push(i);
   const rows = data[SA.view] || [];
   const series = (SAI.trend || []).map(name => rows.find(r => r.name === name)).filter(Boolean).map((row, k) => ({
-    name: saiLabel(row, SA.view), color: SAI_COLORS[k % SAI_COLORS.length], now: idx.map(i => saiVal((row.m || [])[i], SA.metric)),
+    name: saiLabel(row, SA.view), color: saiCss(SAI_COLORS[k % SAI_COLORS.length]), now: idx.map(i => saiVal((row.m || [])[i], SA.metric)),
     ly: idx.map(i => (i + 12 < data.months.length ? saiVal((row.m || [])[i + 12], SA.metric) : null)) }));
   return { labels: idx.map(i => saiMonNames[+data.months[i].slice(5, 7)] + " '" + data.months[i].slice(2, 4)), series };
 }
@@ -243,8 +245,7 @@ function saiCharts() {
   const load = typeof sdcLoadCharts === 'function' ? sdcLoadCharts() : Promise.resolve(!!(typeof window !== 'undefined' && window.echarts));
   Promise.resolve(load).then(ok => {
     if (!ok || typeof window === 'undefined' || !window.echarts || !bars.isConnected) { if (bars.isConnected !== false) plain(); return; }
-    const css = n => getComputedStyle(saiEl('paneSa') || document.documentElement).getPropertyValue(n).trim();
-    const c = { ink: css('--ink') || '#1d1d1f', muted: css('--muted') || '#6e6e73', line: css('--card-line') || css('--line') || '#e6e6eb', card: css('--card') || '#fff', bar: css('--brand') || '#0071e3' };
+    const c = { ink: saiCss('--ink'), muted: saiCss('--muted'), line: saiCss('--card-line'), card: saiCss('--card'), bar: saiCss('--brand') };
     const anim = saiFx();
     const fmt = v => saiFmt(v, SA.metric, true);
     try {
@@ -302,8 +303,12 @@ function saiToggleTrend(name) {
   if (i >= 0) t.splice(i, 1);
   else { t.push(name); if (t.length > SAI_M.trendMax) t.shift(); }
   if (typeof renderSa === 'function') renderSa();
-  const css = n => getComputedStyle(saiEl('paneSa') || document.documentElement).getPropertyValue(n).trim();
-  if (SAI.charts.trend) saiTrendDraw({ ink: css('--ink') || '#1d1d1f', muted: css('--muted') || '#6e6e73', line: css('--card-line') || '#e6e6eb', card: css('--card') || '#fff' }, saiFx());
+  if (SAI.charts.trend) saiTrendDraw({ ink: saiCss('--ink'), muted: saiCss('--muted'), line: saiCss('--card-line'), card: saiCss('--card') }, saiFx());
+}
+// light / dark (the app's switch, or the computer's): the charts on screen are drawn again in the new colours
+if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+  new MutationObserver(() => { if (Object.keys(SAI.charts || {}).length && SAI.model && saiEl('saiBars')) setTimeout(saiCharts, 30); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', e => {

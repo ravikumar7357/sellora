@@ -19,22 +19,22 @@ const cols = [...sec.matchAll(/<div class="navcol"><div class="navcol-h num">([^
 console.log('== the groups ==');
 ok('four groups in this order: Results · Optimise · Plan · Records (numbered by the browser, class "num")', cols.map(c => c.h).join() === 'Results,Optimise,Plan,Records', cols.map(c => c.h));
 ok('1 · Results: Overview, PPC & Organic, Product Performance, Live vs Last Year', JSON.stringify(cols[0].tabs) === JSON.stringify([['Trends', 'Overview'], ['Weekly', 'PPC &amp; Organic'], ['Ppcn', 'Product Performance'], ['Yoy', 'Live vs Last Year']]), cols[0].tabs);
-ok('2 · Optimise: Search Term Analysis, N-Gram Analysis, Placement, Dayparting', cols[1].tabs.map(t => t[1]).join() === 'Search Term Analysis,N-Gram Analysis,Placement,Dayparting');
+ok('2 · Optimise: Search Term Analysis, Campaigns (UI 5, 17 Dec 2026: right after it), N-Gram Analysis, Placement, Dayparting', cols[1].tabs.map(t => t[1]).join() === 'Search Term Analysis,Campaigns,N-Gram Analysis,Placement,Dayparting', cols[1].tabs);
 ok('3 · Plan: Inventory Guard (2 Dec 2026), then Deal Calendar · 4 · Records: PPC History', cols[2].tabs.map(t => t[1]).join() === 'Inventory Guard,Deal Calendar' && cols[3].tabs.map(t => t[1]).join() === 'PPC History');
 
 console.log('== every Advertising tab still there, unchanged ==');
 const dataTabs = (/data-grp="ads" data-tabs="([^"]+)"/.exec(html) || [])[1].split(',');
 const cap = t => t[0].toUpperCase() + t.slice(1);
 const inMenu = cols.flatMap(c => c.tabs.map(t => t[0]));
-ok('the group owns the same ten tabs plus Inventory Guard (data-tabs)', dataTabs.join() === 'trends,weekly,ppcn,yoy,st,ngram,plc,daypart,ppch,deals,invguard', dataTabs);
+ok('the group owns the same ten tabs plus Inventory Guard and Campaigns (data-tabs)', dataTabs.join() === 'trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,ppch,deals,invguard', dataTabs);
 ok('each of them in the menu exactly once, under its own id', dataTabs.every(t => inMenu.filter(x => x === cap(t)).length === 1) && inMenu.length === dataTabs.length
   && dataTabs.every(t => (html.match(new RegExp(`id="tab${cap(t)}"`, 'g')) || []).length === 1), inMenu);
 const TABS = new Function(nav.slice(nav.indexOf('const TABS'), nav.indexOf(';', nav.indexOf('const TABS')) + 1) + '\nreturn TABS;')();
 const title = new Function(nav.slice(nav.indexOf('const TAB_TITLE'), nav.indexOf('};', nav.indexOf('const TAB_TITLE')) + 2) + '\nreturn TAB_TITLE;')();
 const inherit = new Function(nav.slice(nav.indexOf('const TAB_INHERIT'), nav.indexOf(';', nav.indexOf('const TAB_INHERIT')) + 1) + '\nreturn TAB_INHERIT;')();
 ok('every one still a screen with its address and title (TABS, TAB_TITLE)', dataTabs.every(t => TABS.includes(t) && title[t]), dataTabs.filter(t => !TABS.includes(t) || !title[t]));
-ok('…and its right as before (Product Performance with PPC & Organic; N-Gram, Dayparting, PPC History with Search Term Analysis)',
-  inherit.ppcn === 'weekly' && inherit.invguard === 'st' && inherit.ngram === 'st' && inherit.daypart === 'st' && inherit.ppch === 'st' && JSON.stringify(inherit.yoy) === '["weekly","sales"]' && !inherit.trends && !inherit.st && !inherit.deals);
+ok('…and its right as before (Product Performance with PPC & Organic; N-Gram, Dayparting, PPC History and Campaigns with Search Term Analysis)',
+  inherit.ppcn === 'weekly' && inherit.invguard === 'st' && inherit.camp === 'st' && inherit.ngram === 'st' && inherit.daypart === 'st' && inherit.ppch === 'st' && JSON.stringify(inherit.yoy) === '["weekly","sales"]' && !inherit.trends && !inherit.st && !inherit.deals);
 
 console.log('== hidden screens and empty groups ==');
 // What the browser shows: a screen the account cannot open is hidden (applyPerms), a group with none left is hidden by the shared

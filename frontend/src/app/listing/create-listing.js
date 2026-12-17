@@ -1036,7 +1036,7 @@ function clDraw() {
       : '<button type="button" class="ghost im-b" disabled title="Sellora keeps no saved research or costing record yet">No research records yet</button>') + '</div></div>');
   // --- the new listing ---
   // the clone's colour / size: only a grey placeholder — an empty box says so, and no check or AI reads the placeholder
-  const need = t => `<div class="cl-need" style="font-size:11.5px;color:var(--warn, #b45309)">Type the new ${t}</div>`;
+  const need = t => `<div class="cl-need" style="font-size:11.5px;color:var(--warn-ink)">Type the new ${t}</div>`;
   const sg = CL.src ? clSkuSuggest() : null;
   const skuTip = sg && sg.sku !== CL.sku ? `<div style="font-size:11.5px"><button type="button" class="ghost im-b" data-cl="skuuse" data-cl-v="${clEsc(sg.sku)}" title="${clEsc(sg.why)}">Use ${clEsc(sg.sku)}</button>${sg.taken ? ' <span class="err">already a listing of ours</span>' : ''}</div>`
     : sg && sg.sku === CL.sku ? `<div class="muted" style="font-size:11.5px">From ${clEsc(sg.why)}${sg.taken ? ' — <span class="err">already a listing of ours</span>' : ''}</div>` : '';

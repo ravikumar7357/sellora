@@ -41,6 +41,7 @@ the copy as the base, only when it is in step (used once, on 16 Dec 2026, right 
 | Screen | Files | Tests |
 |---|---|---|
 | Sales → 1 · Overview → **Variation Insights** (16 Dec 2026). Reads only, saves nothing: the backend's caches, the catalogue, the stock record and Sales Dashboard's own figures; the only POST is the ✨ Ask AI click (`ai:variation_insight`) | `src/app/sales/variation-calc.js` (the maths, no page), `variation-data.js` (the reads), `variation-insights.js` (the screen), `variation-motion.js` (its motion); `#paneVins` in `index.html`; the `VARIATION INSIGHTS` block in `styles.css` (before the page kit's block), and Sales Dashboard's own `sdx` block, which it shares | `tests/sellora-variation-insights-test.js` (the maths), `tests/sellora-variation-chrome-test.js` (real clicks), with its helper `tests/sellora-variation-harness.js` |
+| Advertising › Optimise → **Campaigns** (17 Dec 2026). Reads only, saves nothing: Search Term Analysis's shared load (no second read) and the `adPortfolios` cache; a drill-down Portfolio → Campaign → Ad group → Target → Search term, the level in the address (`#camp?brand=&win=&pf=&cp=&ag=&tg=`), each level's total = the row above, the next step read from Search Term Analysis with a link to it | `src/app/ads/campaigns-calc.js` (the maths, no page), `src/app/ads/campaigns.js` (the screen); `#paneCamp` in `index.html`; the `CAMPAIGNS (UI 5…)` block at the end of `styles.css`; `PAGES.camp` in `runtime/ppc-layout.js` | `tests/sellora-campaigns-test.js` (maths and page), `tests/sellora-campaigns-chrome-test.js` (real clicks, four levels down and back), with its helper `tests/sellora-campaigns-harness.js` |
 
 `sellora-variation-chrome-test.js` opens the page as the build makes it (the PPC layout on, as people see it) minus the
 backend switch, in **headless Chrome** (or Edge), with a stand-in backend and an in-memory Firebase: nothing real is
@@ -160,6 +161,32 @@ puts it in words; use it for every new message about a failed save or read:
 
 Our own messages are shown as they are, without their last full stop (so "… not saved.." cannot happen). A code is never
 shown. `tests/sellora-save-errors-test.js` fails when a screen shows a failed save's `e.message` or `e.code` as it is.
+
+## Colours and dark mode
+
+Every colour comes from a token. The tokens are at the top of `src/styles.css` in **three lists**: light (`:root`), dark
+(`:root[data-theme="dark"]`, the sun / moon button in the top bar, `core/theme.js`), and the same dark list again for a
+computer set to dark when nobody has chosen (`@media (prefers-color-scheme:dark)`). Keep the two dark lists identical.
+A screen with its own palette (Sales Dashboard's `--sx-*`, Sales Alerts' `--al-*`, Forecast's `--fo-*`, …) has the same
+three lists for its own names.
+
+- **A new colour is a token**, added to all three lists under one name, never a `#hex` or `rgb()` in a rule, in the
+  markup or in a screen's code. Code that draws (an SVG chart, an ECharts option) writes `var(--name)` into the SVG, or
+  reads the token when it draws and draws again when `data-theme` changes on `<html>` (sales-charts.js, the Sales
+  Analysis charts and the Parent Listing Review / BSR panels do this).
+- Text is `--ink`, `--muted` or `--faint` (each at least 4.5:1 on the cards, in both themes), or a status `-ink`
+  (`--accent-ink`, `--bad-ink`, `--act-ink`, `--rev-ink`) on its own `-bg` tint. Text on a filled colour: `--on-brand`
+  on `--brand`, `--on-bad` on `--bad-ink`.
+- A shadow or a scrim mixes down `--shade`: `color-mix(in srgb,var(--shade) 18%,transparent)`. A product photo sits on
+  `--pic-bg` (white in both themes: photos are shot on white).
+- The theme switch is instant (`.theme-swap` turns transitions off while it flips): Chrome otherwise left some elements
+  in the old theme's colour until a reload.
+
+`tests/sellora-theme-tokens-test.js` checks the lists (the two dark lists identical, every light colour with a dark
+value) and that the fixed colours in `styles.css`, `runtime/ppc-layout.css` and `src/app/ads/*.js` never go up (today:
+0). `tests/sellora-dark-chrome-test.js` opens every screen in the menu in headless Chrome, switches the theme with the
+real button, and fails on text under 4.5:1 (3:1 for large text), a white card or table in dark, or a chart left in the
+old colours; screenshots go to `DARK_SHOTS` (or the OS temp folder).
 
 ## The copied tests
 

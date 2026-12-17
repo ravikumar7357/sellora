@@ -132,6 +132,10 @@ export class Amazon13 {
   lists: Record<string, Lists> = { SP: defaultLists('SP'), CPC: defaultLists('CPC') };
   /** Brands whose lists answer 500. */
   readonly listFails = new Set<string>();
+  /** UI 5: each brand's portfolios for POST /portfolios/list (two a page, as the other lists), and brands whose portfolio
+   *  list answers 500. A brand not set answers an empty list. */
+  portfolios: Record<string, J[]> = {};
+  readonly pfFails = new Set<string>();
   /** A Sales & Traffic report: DONE with one row per brand unless this says otherwise. */
   traffic: (a: Omit<TrafficAsk, 'id'>) => TrafficPlan = a => ({ rows: [{ childAsin: asin(a.brand), trafficByAsin: { sessions: 40, pageViews: 50, buyBoxPercentage: 90 } }] });
   /** A Business Report by date (matchTick): DONE with one row a day unless this says otherwise. */
@@ -220,6 +224,11 @@ export class Amazon13 {
       const status = this.adsStatus(r.ask, r.checks++);
       return { json: { reportId: r.ask.id, status, ...(status === 'COMPLETED' ? { url: 'https://files.standin/ads/' + r.ask.id } : {}),
         ...(status === 'FAILED' ? { failureReason: 'stand-in failure' } : {}) } };
+    }
+    if (c.method === 'POST' && c.path === '/portfolios/list') {
+      if (this.pfFails.has(c.brand)) return { status: 500, json: { code: 'INTERNAL_ERROR', details: 'boom' } };
+      const all = this.portfolios[c.brand] ?? [], at = Number((c.body as J).nextToken ?? 0);
+      return { json: { portfolios: all.slice(at, at + 2), totalResults: all.length, ...(at + 2 < all.length ? { nextToken: String(at + 2) } : {}) } };
     }
     m = /^\/sp\/(productAds|adGroups|campaigns|keywords|targets|negativeKeywords|campaignNegativeKeywords|negativeTargets|campaignNegativeTargets)\/list$/.exec(c.path);
     if (c.method === 'POST' && m) {

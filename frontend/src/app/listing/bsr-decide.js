@@ -931,4 +931,6 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     }
   });
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => { if (BSX.chart) { try { BSX.chart.resize(); } catch (e) { /* gone */ } } });
+  // light / dark: the open panel's chart is drawn again in the new colours
+  if (typeof MutationObserver === 'function') new MutationObserver(() => { if (BSX.panel && BSX.chart) setTimeout(bsxPanelDraw, 30); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 }

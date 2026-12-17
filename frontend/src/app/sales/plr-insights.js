@@ -316,7 +316,7 @@ function plrxChart(row) {
   Promise.resolve(load).then(ok => {
     if (!ok || typeof window === 'undefined' || !window.echarts || !el.isConnected || PLRX.panel !== row.brand + '|' + row.parent) { if (el.isConnected !== false && !el.firstChild) plain(); return; }
     const css = n => getComputedStyle(plrxEl('plrxPanel') || document.documentElement).getPropertyValue(n).trim();
-    const c = { ink: css('--ink') || '#1d1d1f', muted: css('--muted') || '#6e6e73', line: css('--card-line') || '#e6e6eb', card: css('--card') || '#fff', brand: css('--brand') || '#2f6fed', warn: css('--warn') || '#e8590c' };
+    const c = { ink: css('--ink'), muted: css('--muted'), line: css('--card-line'), card: css('--card'), brand: css('--brand'), warn: css('--warn') };   // tokens: styles.css, light and dark
     try {
       if (PLRX.chart) { try { PLRX.chart.dispose(); } catch (e) { /* gone */ } }
       el.innerHTML = '';
@@ -373,4 +373,6 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     plrxPanelClose();
   }, true);
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => { if (PLRX.chart) { try { PLRX.chart.resize(); } catch (e) { /* gone */ } } });
+  // light / dark: the open panel's chart is drawn again in the new colours
+  if (typeof MutationObserver === 'function') new MutationObserver(() => { if (PLRX.panel && PLRX.chart) setTimeout(plrxPanelDraw, 30); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 }

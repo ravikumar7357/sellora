@@ -214,7 +214,7 @@ function renderOpt() {
       <a href="${loEsc(im.link)}" target="_blank" rel="noopener">
         <img src="${loEsc(im.link)}" alt="${slot}" loading="lazy" decoding="async"
              style="width:104px;height:104px;object-fit:contain;border:1px solid var(--line);
-                    border-radius:6px;background:#fff"></a>
+                    border-radius:6px;background:var(--pic-bg)"></a>
       <div style="font-size:11px;font-weight:600;margin-top:2px">${slot}</div>
       <div class="muted" style="font-size:10.5px${small ? ';color:var(--bad-ink)' : ''}">${im.w}${'×'}${im.h}${small ? ' · no zoom' : ''}</div>
     </div>`;
