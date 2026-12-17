@@ -286,7 +286,7 @@ html.sx-on body.sx-ads .main>[id^="pane"] .segbtn{color:var(--muted);opacity:1}
 html.sx-on body.sx-ads .main>[id^="pane"] .segbtn.on{color:var(--ink)}
 html.sx-on body.sx-ads .main>[id^="pane"] :is(button,.sta-btn)[disabled]{opacity:1;color:var(--muted)}
 /* Dayparting's calendar: the dark cells (white figures) stay dark enough for white text at every value */
-html.sx-on body.sx-ads #paneDaypart td.dsc-c.is-hi{background:color-mix(in srgb,var(--brand),#0B1F4D calc(var(--h,0) * 45%))}
+html.sx-on body.sx-ads #paneDaypart td.dsc-c.is-hi{background:color-mix(in srgb,var(--heat-hi),var(--heat-deep) calc(var(--h,0) * 45%));color:var(--on-heat)}
 html.sx-on body.sx-ads #paneDaypart .dsc-n{opacity:1}
 
 /* ---- cards: plain, one border, no glow, no gradient ---- */
@@ -301,7 +301,7 @@ html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard)[aria-pressed="true"]{b
 html.sx-on body.sx-ads .main>[id^="pane"] .adh-ico{background:var(--act-bg)}
 html.sx-on body.sx-ads .main>[id^="pane"] .adx-fold-ic{background:var(--brand-bg)}
 html.sx-on body.sx-ads .main>[id^="pane"] .adh-urgent{background:color-mix(in srgb,var(--sev) 7%,var(--card))}
-html.sx-on body.sx-ads #panePpcn .px-why{background:var(--bad);color:#fff;box-shadow:none}
+html.sx-on body.sx-ads #panePpcn .px-why{background:var(--bad-ink);color:var(--on-bad);box-shadow:none}
 /* fewer borders inside a card where spacing does the job */
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,.sta-box) :is(.sta-foot,.adx-foot){border-top:0}
 

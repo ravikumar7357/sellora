@@ -85,7 +85,7 @@
        behind Sales Dashboard's family of pages; --series-1..5 the chart series that are not a status; --deal-* the
        Deal Calendar's six deal types (a tint and its ink). */
     --shade:#101828; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#fff; --amazon:#FF9900; --shopify:#95BF47; --live:#E11D48; --on-live:#fff;
-    --heat:#5B8DEF; --story-page:#f5f5f7; --story-dot:rgba(29,29,31,.045); --warm:#f6b26b; --warm-ink:#3b2400;
+    --heat:#5B8DEF; --heat-hi:#2F6FED; --heat-deep:#0B1F4D; --on-heat:#fff; --story-page:#f5f5f7; --story-dot:rgba(29,29,31,.045); --warm:#f6b26b; --warm-ink:#3b2400;
     --series-1:#0071e3; --series-2:#e8590c; --series-3:#2f9e44; --series-4:#ae3ec9; --series-5:#c2255c;
     --series-grey:#94a3b8; --series-indigo:#6366f1; --series-violet:#8b5cf6; --series-amber:#f59e0b;
     --deal-ped-bg:#dbeafe; --deal-ped:#1e40af; --deal-coupon-bg:#dcfce7; --deal-coupon:#166534; --deal-deal-bg:#fef9c3; --deal-deal:#854d0e;
@@ -109,7 +109,7 @@
     --aur-1:rgba(59,108,246,.18); --aur-2:rgba(124,92,255,.14); --aur-3:rgba(34,195,238,.18);
     --fx-dot:rgba(169,196,245,.70); --fx-line:rgba(169,196,245,.14);
     --shade:#000; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#0B0F17; --amazon:#FF9900; --shopify:#95BF47; --live:#FB7185; --on-live:#0B0F17;
-    --heat:#2F5BBF; --story-page:#0a0f1e; --story-dot:rgba(255,255,255,.05); --warm:#5C3A12; --warm-ink:#FED7AA;
+    --heat:#2F5BBF; --heat-hi:#2F5BBF; --heat-deep:#0B1F4D; --on-heat:#E8ECF4; --story-page:#0a0f1e; --story-dot:rgba(255,255,255,.05); --warm:#5C3A12; --warm-ink:#FED7AA;
     --series-1:#4c9dff; --series-2:#FB923C; --series-3:#4ADE80; --series-4:#D08CF0; --series-5:#F472B6;
     --series-grey:#7C8AA0; --series-indigo:#818CF8; --series-violet:#A78BFA; --series-amber:#FBBF24;
     --deal-ped-bg:#1E2B4A; --deal-ped:#93C5FD; --deal-coupon-bg:#15302A; --deal-coupon:#86EFAC; --deal-deal-bg:#33301C; --deal-deal:#FDE047;
@@ -135,7 +135,7 @@
       --aur-1:rgba(59,108,246,.18); --aur-2:rgba(124,92,255,.14); --aur-3:rgba(34,195,238,.18);
       --fx-dot:rgba(169,196,245,.70); --fx-line:rgba(169,196,245,.14);
       --shade:#000; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#0B0F17; --amazon:#FF9900; --shopify:#95BF47; --live:#FB7185; --on-live:#0B0F17;
-      --heat:#2F5BBF; --story-page:#0a0f1e; --story-dot:rgba(255,255,255,.05); --warm:#5C3A12; --warm-ink:#FED7AA;
+      --heat:#2F5BBF; --heat-hi:#2F5BBF; --heat-deep:#0B1F4D; --on-heat:#E8ECF4; --story-page:#0a0f1e; --story-dot:rgba(255,255,255,.05); --warm:#5C3A12; --warm-ink:#FED7AA;
       --series-1:#4c9dff; --series-2:#FB923C; --series-3:#4ADE80; --series-4:#D08CF0; --series-5:#F472B6;
       --series-grey:#7C8AA0; --series-indigo:#818CF8; --series-violet:#A78BFA; --series-amber:#FBBF24;
       --deal-ped-bg:#1E2B4A; --deal-ped:#93C5FD; --deal-coupon-bg:#15302A; --deal-coupon:#86EFAC; --deal-deal-bg:#33301C; --deal-deal:#FDE047;
