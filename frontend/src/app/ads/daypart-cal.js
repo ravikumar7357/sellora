@@ -217,6 +217,9 @@ function dscModelNow() {
   const from = sdShift(today, -sdcDowOf(today) - 7 * DSC.weeks), to = sdShift(today, 6 - sdcDowOf(today));
   return dscModel({ T: dscData(), brand, metric: DSC.metric, weeks: DSC.weeks, today, events: dscEvents(from, to, brand, dscEventSrc()) });
 }
+// The week's change coloured good or bad (the page kit's pkMove): lower is good for ACoS and TACoS, spend is neither.
+const DSC_GOOD = m => (m === 'tacos' || m === 'acos' || m === 'cpc' ? 'down' : m === 'spend' ? '' : 'up');
+const DSC_CHG = { good: 'dsc-up', bad: 'dsc-dn', neutral: 'dsc-flat', flat: 'dsc-flat' };
 function dscPaint() {
   const el = $('dpCal');
   if (!el || !$('paneDaypart') || $('paneDaypart').classList.contains('hide')) return;
@@ -245,7 +248,7 @@ function dscPaint() {
       + `<span class="dsc-n">${+x.d.slice(8, 10)}</span>${first ? `<span class="dsc-mo">${DSC_MON[+x.d.slice(5, 7) - 1]}</span>` : ''}`
       + (x.future ? '' : `<span class="dsc-v">${x.x ? dscFmt(x.v, m, true) : 'no data'}</span>`)
       + (x.spike ? '<span class="dsc-star" aria-hidden="true">★</span>' : '') + (x.event ? '<span class="dsc-ev" aria-hidden="true"></span>' : '') + '</td>';
-  }).join('') + `<td class="dsc-tot"><b>${dscFmt(r.tot, m, true)}</b>${r.chg != null ? `<small class="${(m === 'tacos' ? -r.chg : r.chg) >= 0 ? 'dsc-up' : 'dsc-dn'}">${r.chg >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(r.chg))}%</small>` : '<small class="sta-dash">—</small>'}</td></tr>`).join('');
+  }).join('') + `<td class="dsc-tot"><b>${dscFmt(r.tot, m, true)}</b>${r.chg != null ? pkMove(r.chg, { good: DSC_GOOD(m), dp: 0, cls: DSC_CHG }) : '<small class="sta-dash">—</small>'}</td></tr>`).join('');
   const avgRow = `<tr class="dsc-avg"><th scope="row" class="dsc-wk">Weekday average</th>${M.avg.map((v, k) => `<td class="${k === M.best ? 'is-best' : k === M.weak ? 'is-weak' : ''}${DSC.col === k ? ' is-col' : ''}">${dscFmt(v, m, true)}</td>`).join('')}<td class="dsc-tot"></td></tr>`;
   const sum = M.best >= 0 ? `Best day: ${SDC_DOW[M.best]} (avg ${dscFmt(M.avg[M.best], m)})${M.weak >= 0 ? ` · Weakest: ${SDC_DOW[M.weak]} (avg ${dscFmt(M.avg[M.weak], m)})` : ''}${M.share != null ? ` · Weekend share ${Math.round(M.share)}%` : ''}` : '';
   const link = M.weakLine ? `<p class="dsc-link"><button type="button" class="sta-linkbtn" data-dscgo="${M.weakLine.weak}">${dpEsc(dscWeakText(M.weakLine))}</button></p>` : '';

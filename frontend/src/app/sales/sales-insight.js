@@ -346,6 +346,12 @@ function viLoad(force) {
           const s = snap.data();
           const skuOf = {};
           ((HEALTH[b] && HEALTH[b].rows) || []).forEach(r => { const a = String(r.asin || '').toUpperCase(); if (a && r.sku) (skuOf[a] || (skuOf[a] = [])).push(r.sku); });
+          // a: { sku: ASIN } from new Sellora's stock (Amazon's own ASIN for that SKU, in its stock report): joins the stock SKUs
+          // Listing Health's snapshot does not list. Listing Health's pairing comes first; this only fills the gaps (17 Dec 2026).
+          if (s.a && typeof s.a === 'object') {
+            const have = new Set(Object.values(skuOf).flat());
+            Object.entries(s.a).forEach(([sku, a]) => { if (a && !have.has(sku)) (skuOf[a] || (skuOf[a] = [])).push(sku); });
+          }
           // in: units on the way per SKU when the document carries them (the Forecast adds them to the cover; absent = unknown)
           // rsv: { sku: [fcTransfer, fcProcessing] } when the document carries it (Inventory Guard's FC transfer; absent = not stored)
           data.stock[b] = { m: s.m || {}, in: s.in && typeof s.in === 'object' ? s.in : null, rsv: s.rsv && typeof s.rsv === 'object' ? s.rsv : null,

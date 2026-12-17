@@ -11,6 +11,13 @@
  *   in   the three inbound columns, only SKUs with units on the way (as core/stock-doc.js stockInMap); null when the set has
  *        none of the three columns ("Inbound: unknown", never 0)
  *   at   when the stock itself was read (the set's own time, idx.at); copiedAt when Sellora stored it
+ *   a    (17 Dec) { sku: ASIN } from the set's own ASIN column — Amazon's ASIN for that SKU, as the stock report gives it — for
+ *        the SKUs that have one; null when the set has no ASIN column. The page joins a stock SKU to its product with it
+ *        when Listing Health's snapshot does not list that SKU (it is Amazon's own pairing, not a guess).
+ *   rsv  (17 Dec) { sku: [fcTransfer, 0] } — the units Amazon holds back between its warehouses: "reserved" minus
+ *        "reserved_orders" (Amazon's total reserved minus the part kept for customer orders = FC transfer + FC processing,
+ *        both coming back to fulfillable within days). Only SKUs with such units are listed (a missing SKU = 0). null when
+ *        the set lacks either column (the Replenish snapshot, STOCK_SOURCE=repl, has no "reserved"): FC transfer unknown.
  * Nothing stored for the brand yet: { ok: true, brand, none: true, note } (the page's "none saved yet").
  * Errors (ok:false): no brand / another brand; no database; the set has no SKU or fulfillable column, or no SKU at all. Columns are found BY NAME in idx.cols, never by position (as SalesLive.gs liveAmzInv_ does). */
 import type { Brand } from '../../core/amazon/types.ts';
@@ -37,25 +44,33 @@ export function isoOf(v: unknown): string {
 const num = (v: unknown) => { const f = parseFloat(String(v)); return isNaN(f) ? 0 : f; };
 
 /** { idx, rows } as sellora.erp_stock holds them → the page's stock/{brand} shape. */
-export function stockDocOf(idx: J, rows: unknown[][]): { m: Record<string, number>; in: Record<string, [number, number, number]> | null; n: number } | { error: string } {
+export interface StockDoc {
+  m: Record<string, number>; in: Record<string, [number, number, number]> | null; n: number;
+  a: Record<string, string> | null; rsv: Record<string, [number, number]> | null;
+}
+export function stockDocOf(idx: J, rows: unknown[][]): StockDoc | { error: string } {
   const cols = (Array.isArray(idx.cols) ? idx.cols : []).map(c => String(c ?? '').trim().toLowerCase());
   const at = (name: string) => cols.indexOf(name);
   const iSku = at('sku'), iFul = at('fulfillable');
   if (iSku < 0 || iFul < 0) return { error: `the stored stock has no ${iSku < 0 ? 'SKU' : 'fulfillable'} column` };
   const iIn = ['inbound_working', 'inbound_shipped', 'inbound_receiving'].map(at);
   const hasIn = iIn.some(i => i >= 0);
+  const iAsin = at('asin'), iRes = at('reserved'), iResO = at('reserved_orders'), hasRsv = iRes >= 0 && iResO >= 0;
   const m: Record<string, number> = {}, inMap: Record<string, [number, number, number]> = {};
+  const asins: Record<string, string> = {}, rsv: Record<string, [number, number]> = {};
   for (const r of rows) {
     if (!Array.isArray(r)) continue;
     const sku = String(r[iSku] ?? '').trim();
     if (!sku || sku.toUpperCase() === 'TOTAL') continue;
     m[sku] = num(r[iFul]);
+    if (iAsin >= 0) { const a = String(r[iAsin] ?? '').trim().toUpperCase(); if (/^[A-Z0-9]{10}$/.test(a)) asins[sku] = a; }
+    if (hasRsv) { const fc = Math.max(0, num(r[iRes]) - num(r[iResO])); if (fc) rsv[sku] = [fc, 0]; }
     if (hasIn) {
       const v = iIn.map(i => (i >= 0 ? num(r[i]) : 0)) as [number, number, number];
       if (v[0] || v[1] || v[2]) inMap[sku] = v;
     }
   }
-  return { m, in: hasIn ? inMap : null, n: Object.keys(m).length };
+  return { m, in: hasIn ? inMap : null, n: Object.keys(m).length, a: iAsin >= 0 ? asins : null, rsv: hasRsv ? rsv : null };
 }
 
 export async function stockGet(store: ErpStockStore | null, brandIn: unknown): Promise<J> {
@@ -67,5 +82,5 @@ export async function stockGet(store: ErpStockStore | null, brandIn: unknown): P
   const doc = stockDocOf(set.idx, set.rows);
   if ('error' in doc) return { ok: false, error: `The stored stock for ${BRAND_NAME[brand]} cannot be read: ${doc.error}.` };
   if (!doc.n) return { ok: false, error: `The stored stock for ${BRAND_NAME[brand]} has no SKUs.` };
-  return { ok: true, brand, m: doc.m, in: doc.in, n: doc.n, at: isoOf(set.idx.at) || isoOf(info?.erpAt) || isoOf(info?.copiedAt), copiedAt: isoOf(info?.copiedAt) };
+  return { ok: true, brand, m: doc.m, in: doc.in, a: doc.a, rsv: doc.rsv, n: doc.n, at: isoOf(set.idx.at) || isoOf(info?.erpAt) || isoOf(info?.copiedAt), copiedAt: isoOf(info?.copiedAt) };
 }

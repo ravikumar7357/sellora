@@ -1114,18 +1114,13 @@ const pxFmtM = (m, v) => (v == null ? '—'
 /* A change, as a small pill: ▲ / ▼ and the size. kind 'pt' = percentage points (for a ratio), else per cent.
  * good: 'up' (a rise is good), 'down' (a fall is good) or '' (neither — spend going up is a choice, not a
  * result). Empty when either side is unknown: no pill says more than a made-up one. */
+// Coloured good or bad through the page kit's pkDiff (px-dl-up is the good colour, px-dl-dn the bad one, px-dl-0 grey).
+const PX_DL = { good: 'px-dl px-dl-up', bad: 'px-dl px-dl-dn', neutral: 'px-dl px-dl-0', flat: 'px-dl px-dl-0' };
+// Which way is good for one of the page's measures: lower for ACoS, TACoS and CPC, neither for spend, higher for the rest.
+const pxGood = m => (pxLowGood(m) ? 'down' : m === 'spend' ? '' : 'up');
 function pxDelta(a, b, kind, good) {
   if (a == null || b == null) return '';
-  let v;
-  if (kind === 'pt') v = a - b;
-  else {
-    if (!b) return '';
-    v = (a - b) / b * 100;
-  }
-  const txt = Math.abs(v).toFixed(1) + (kind === 'pt' ? ' pt' : '%');
-  if (Math.abs(v) < 0.05) return `<span class="px-dl px-dl-0">${txt}</span>`;
-  const cls = !good ? 'px-dl-0' : (good === 'up') === (v > 0) ? 'px-dl-up' : 'px-dl-dn';
-  return `<span class="px-dl ${cls}">${v > 0 ? '▲' : '▼'} ${txt}</span>`;
+  return pkDiff(a, b, { pts: kind === 'pt', good: good || '', cls: PX_DL });
 }
 
 /* ---------- little pictures: sparklines and mini bars (12 Nov) ---------- */
@@ -1373,7 +1368,7 @@ function pxRangeCells(o, tot, e) {
     op: `<td>${pxObar(o.op)}</td>`,
     acos: `<td>${tot ? pxPct(o.acos) : pxAcos(o.acos)}</td>`,
     tacos: `<td class="${tot ? '' : pxTacC(o.tacos)}">${pxPct(o.tacos)}</td>`,
-    vp: `<td class="${tot ? '' : o.vp == null ? 'px-dim' : o.vp < 0 ? 'px-neg' : 'px-pos'}">${o.vp == null ? '—' : (o.vp < 0 ? '▼ ' : '▲ ') + Math.abs(o.vp).toFixed(1) + '%'}${why}</td>`,
+    vp: `<td class="${tot ? '' : o.vp == null ? 'px-dim' : 'px-vp'}">${o.vp == null ? '—' : pkMove(o.vp, { good: 'up', cls: PX_DL })}${why}</td>`,
   };
   return PX_RCOLS.filter(x => pxShown(x[0])).map(x => c[x[0]]).join('');
 }
@@ -1488,7 +1483,7 @@ function pxColTable(rows, ctx) {
     let chg = '';
     if (cs.length > 1) {
       const c = pxChange(e, ctx);
-      chg = '<td>' + (c ? `<span class="px-chg ${Math.abs(c.v) < 0.05 ? 'px-dim' : (pxLowGood(m) ? c.v < 0 : c.v > 0) ? 'px-pos' : 'px-neg'}">${c.v > 0 ? '▲ ' : '▼ '}${Math.abs(c.v).toFixed(1)}${c.pt ? ' pt' : '%'}</span>` : '<span class="px-dim">—</span>') + '</td>';
+      chg = '<td>' + (c ? pkMove(c.v, { pts: !!c.pt, good: pxGood(m), cls: PX_DL }) : '<span class="px-dim">—</span>') + '</td>';
     }
     const first = cls === 'px-total'
       ? pxAllLabel(ctx)
@@ -2003,8 +1998,8 @@ function pxAlertsCard(ctx) {
   const wks = pxAlertWeeks(), wk = wks[Math.min(PX.alertWk, wks.length - 1)];
   const live = ctx.found.filter(e => !e.old && !e.disc);         // What moved leaves out discontinued and inactive
   const rows = pxAlertRows(live, wk), shown = PX.alertAll ? rows : rows.slice(0, 8);
-  const d = v => (v == null ? '<span class="px-dim">—</span>'
-    : `<span class="${v < 0 ? 'px-neg' : 'px-pos'}">${v < 0 ? '▼' : '▲'} ${Math.abs(v)}%</span>`);
+  // each change coloured good or bad (pkMove): sales, organic share and sessions up are good; spend is neither
+  const d = (v, good) => (v == null ? '<span class="px-dim">—</span>' : pkMove(v, { good: good == null ? 'up' : good, cls: PX_DL, dp: 0 }));
   const body = shown.map(x => {
     // The cause from the same six-way split as "Why did it move?", so the two can never disagree (12 Nov — the old
     // wCause knew nothing of Buy Box or stock and called the Reversible Quilt's lost Buy Box "conversion").
@@ -2012,7 +2007,7 @@ function pxAlertsCard(ctx) {
     const org = wOrganic(x.c), op = org != null && x.c.rev ? Math.round(org / x.c.rev * 100) : null;
     return `<tr><td class="l stick">${pxProd(x.e, false, true)}</td>`
       + `<td><span class="px-dim">${pxMoney(x.p.rev)} →</span> <b>${pxMoney(x.c.rev)}</b></td><td>${d(x.dSales)}</td>`
-      + `<td>${x.c.spend == null ? '<span class="px-dim">—</span>' : pxMoney(x.c.spend)} <small class="px-sm2">${x.dSpend == null ? '' : d(x.dSpend)}</small></td>`
+      + `<td>${x.c.spend == null ? '<span class="px-dim">—</span>' : pxMoney(x.c.spend)} <small class="px-sm2">${x.dSpend == null ? '' : d(x.dSpend, '')}</small></td>`
       + `<td>${org == null ? '<span class="px-dim">—</span>' : pxMoney(org)}${op == null ? '' : ` <small class="px-dim">${op}%</small>`} <small class="px-sm2">${x.dOrg == null ? '' : d(x.dOrg)}</small></td>`
       + `<td>${x.c.sessions == null ? '<span class="px-dim">—</span>' : pxN(x.c.sessions)} <small class="px-sm2">${x.dSess == null ? '' : d(x.dSess)}</small></td>`
       + `<td>${x.acos == null ? '<span class="px-dim">—</span>' : pxAcos(x.acos)}</td>`
@@ -2033,7 +2028,7 @@ function pxAlertsCard(ctx) {
   const mvRow = x => `<button class="px-mv${x.d < 0 ? ' px-mv-dn' : ' px-mv-up'}" data-pxwhy="${pxEsc(x.e.key)}" title="Why did it move?">`
     + `${pxPic([x.e.key].concat(x.e.asins), x.e.title, true)}<span class="px-mv-n">${pxEsc(String(x.e.title || x.e.key).replace(/^~\s*/, ''))}</span>`
     + `<span class="px-mv-bar"><i style="--w:${(Math.abs(x.d) / big * 100).toFixed(1)}%"></i></span>`
-    + `<b>${x.d < 0 ? '−' : '+'}${pxShort(Math.abs(x.d))}</b><small>${x.pc == null ? 'new' : (x.pc < 0 ? '▼ ' : '▲ ') + Math.abs(x.pc).toFixed(0) + '%'}</small></button>`;
+    + `<b>${x.d < 0 ? '−' : '+'}${pxShort(Math.abs(x.d))}</b><small>${x.pc == null ? 'new' : pkMove(x.pc, { good: 'up', cls: PX_DL, dp: 0 })}</small></button>`;
   const movers = falls.length || gains.length
     ? `<div class="px-movers"><div><h4><i class="px-dot px-dot-dn"></i>Biggest falls</h4>${falls.map(mvRow).join('') || '<div class="px-dim">None</div>'}</div>`
       + `<div><h4><i class="px-dot px-dot-up"></i>Biggest gains</h4>${gains.map(mvRow).join('') || '<div class="px-dim">None</div>'}</div></div>` : '';

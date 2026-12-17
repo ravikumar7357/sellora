@@ -492,7 +492,7 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     await A2.C.ensureNgram();
     const t2 = A2.$('ngTable').innerHTML;
     ok('a lasting failure: five tries over about 20 s', st2.calls === 5 && st2.waits.reduce((t, w) => t + w[0], 0) === 20000, `calls ${st2.calls}`);
-    ok('…then the real error text and "Try again", in the quiet style', new RegExp(NOT_READY).test(t2) && /data-staretry="1"[^>]*>Try again</.test(t2) && /class="muted"/.test(t2), strip(t2));
+    ok('…then the real error text and "Try again", in the quiet style', new RegExp(NOT_READY).test(t2) && /data-staretry="1"[^>]*>Try again</.test(t2) && /class="pk-state pk-error/.test(t2), strip(t2));   // UI 1: the kit's error card
     ok('…the status line red, with the error', /is-bad/.test(A2.$('ngMsg').innerHTML) && /could not be read/.test(A2.$('ngMsg').innerHTML) && new RegExp(NOT_READY).test(A2.$('ngMsg').innerHTML));
     ok('…and the failure is not kept as loaded', !A2.C.ST.loaded);
     st2.fail = 0;

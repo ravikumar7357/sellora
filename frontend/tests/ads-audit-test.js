@@ -265,7 +265,7 @@ if (require.main === module) (async () => {
     C.run(`$('tSpan').value = '13'; renderTrends()`);
     const meta = strip(C.els.tBoxes.innerHTML);
     ok('the boxes\' change compares 15–21 Nov with 8–14 Nov, never the part week', /the last complete week against the one before \(Nov 15-21 against Nov 8-14\)/.test(meta) && /every one of its days has sales data/.test(meta), meta.slice(0, 260));
-    const pill = /Sales i \$[\d,]+ (▲|▼) ([\d.]+)%/.exec(meta);
+    const pill = /Sales i \$[\d.,]+[kMB]? (▲|▼) ([\d.]+)%/.exec(meta);   // UI 1: a large figure is short on its tile ($3.32M)
     ok('…so no ▼60%-style fall from a part week', pill && Number(pill[2]) < 20, pill ? pill[0] : meta.slice(0, 300));
     // Up to date: no note.
     const D = ads({ vals: { tSpan: '1' } });
@@ -280,7 +280,9 @@ if (require.main === module) (async () => {
     const fig = C => {
       const b = strip(C.els.tBoxes.innerHTML), o = strip((C.els.tBarsOverall || {}).innerHTML || '');
       const g = (s, re) => (re.exec(s) || [])[1];
-      return { bS: g(b, /Sales i (\$[\d,]+)/), bA: g(b, /Ad Spend[^$]*(\$[\d,]+)/), bC: g(b, /ACOS[^%]*? ([\d.]+%)/), oS: g(o, /Sales (\$[\d,]+)/), oA: g(o, /Ad spend (\$[\d,]+)/), oC: g(o, /ACoS ([\d.]+%)/), o };
+      // UI 1: a tile shows a large figure short ($3.58M), the exact one in its tip — read the exact one
+      const exact = k => { const m = new RegExp(`data-k="${k}"[\\s\\S]*?<div class="adx-v"><b[^>]*>([\\s\\S]*?)</b>`).exec(C.els.tBoxes.innerHTML); if (!m) return undefined; const t = /title="([^"]+)"/.exec(m[1]); return t ? t[1] : strip(m[1]); };
+      return { bS: exact('sales'), bA: exact('spend'), bC: g(b, /ACOS[^%]*? ([\d.]+%)/), oS: g(o, /Sales (\$[\d,]+)/), oA: g(o, /Ad spend (\$[\d,]+)/), oC: g(o, /ACoS ([\d.]+%)/), o };
     };
     const C = ads();
     trendStore(C, '2026-11-29', '2026-11-28');
@@ -357,8 +359,10 @@ if (require.main === module) (async () => {
     const sk = strip(C.els.tStake.innerHTML);
     const N2 = C.run(`staNumbers('ALL')`);
     ok('the Overview\'s big figure = Search Term Analysis\'s Money at stake', Math.abs(N2.stake - N.stake) < 0.005 && new RegExp(`Money at stake(?: · [^$]*?)? i ${money0(N.stake).replace('$', '\\$')}`).test(sk), sk.slice(0, 300));
-    ok('…named and dated as there: "Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov"', /Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov/.test(sk), sk.slice(0, 300));
-    ok('the Recommendation\'s own figure stays, under its own name and dates', /Named by the suggestions below ·/.test(sk));
+    // UI 1: the long line is in the tip of the short one ("From Search Term Analysis"), and the Recommendation's in its own
+    const skh = C.els.tStake.innerHTML;
+    ok('…named and dated as there: "Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov"', /From Search Term Analysis/.test(sk) && /title="Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov/.test(skh), sk.slice(0, 300));
+    ok('the Recommendation\'s own figure stays, under its own name and dates', /Named below: /.test(sk) && /title="Named by the suggestions below ·/.test(skh));
     // DETAILS (3 Dec 2026, the page kit): every suggestion row Sellora knows the campaign or product of has "Details", and
     // the suggestion itself "Details and actions"; each opens the drawer with Where it runs and the action bar.
     const O = ads();

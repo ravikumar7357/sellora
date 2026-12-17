@@ -429,7 +429,8 @@ function yoySandbox(now) {
     const sk = O.els.tStake.innerHTML, F = O.run('ADS_FIG.v');
     ok('Overview: Money at stake says its window and scope ("settled 14 Oct–12 Nov · both brands"), the same days as Search Term Analysis',
       /Money at stake<span class="pk-scope"> · settled 14 Oct–12 Nov · both brands<\/span>/.test(sk) && F.from === '2026-10-14' && F.to === '2026-11-12', (/Money at stake.{0,120}/.exec(sk) || [''])[0]);
-    ok(`…and "+ $100 in small terms not judged yet" (Search Term Analysis's small terms: $${F.small})`, F.small === 100 && /<small class="adt-sk-small"[^>]*>\+ \$100 in small terms not judged yet<\/small>/.test(sk));
+    // UI 1: the page kit's Money at stake chip, "+ $100 not judged", what it is in its tip
+    ok(`…and "+ $100 not judged" (Search Term Analysis's small terms: $${F.small})`, F.small === 100 && /<span class="pk-stake-chip pk-stake-nj" title="Not judged: [^"]*">\+ \$100 not judged<\/span>/.test(sk));
     ok('…the "Data as of" bar says it beside Money at stake', /<b class="ads-asof-stake">\$121<\/b> <span class="ads-asof-small"[^>]*>\+ \$100 in small terms not judged yet<\/span>/.test(O.els.tAsOf.innerHTML));
     const f = O.run('(() => { const f = ADSH.list().find(f => f.id === "oosSpend"); return f && { st: f.st, v: f.money.v }; })()');
     ok('Out of stock, still spending: its chip has an "i"; the figure the "i" explains = the suggestion\'s ($70, 1 SKU)', !!f && f.st === 'found' && f.v === 70

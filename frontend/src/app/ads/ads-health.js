@@ -983,8 +983,9 @@ const ADSH = (() => {
     const tip = 'Search Term Analysis\'s Money at stake, exactly as that page shows it: what Burning money and Competing paths would save, each search term counted once (the larger of the two), '
       + 'over its 30-day window — settled, days 8 to 37 ago, so every sale is in. Overlap against a provisional lead (no unit cost or target to prove it profitable) is shown apart. '
       + 'The figure under it, "named by the suggestions below", is the Recommendation\'s own: its checks over the nightly 30 days, a different window and a different measure.';
-    const big = N ? `<b class="adt-sk-v">${dollars(N.stake)}</b>${N.prov >= 1 ? `<small>+ ${dollars(N.prov)} provisional</small>` : ''}`
-      + (N.small >= 1 ? `<small class="adt-sk-small" title="Search terms with fewer than 3 clicks and no order: the backend keeps them only as a total per brand, so no verdict can be drawn for them yet.">+ ${dollars(N.small)} in small terms not judged yet</small>` : '')
+    // One big figure and two small chips, "+ $X provisional" and "+ $Y not judged" (the page kit's Money at stake, the same on
+    // Search Term Analysis); the figures exactly as before.
+    const big = N ? `<b class="adt-sk-v">${adsKit(() => pkShort(N.stake)) || dollars(N.stake)}</b>${adsKit(() => pkStakeChips(N.prov, N.small))}`
       : F.st === 'failed' ? `<b class="adt-sk-v">—</b><small>Search Term Analysis's figures could not be read${F.err ? ': ' + esc(F.err) : ''}</small>`
       : '<b class="adt-sk-v"><span class="adh-skel adh-skel-w"></span></b>';
     const sub = N ? `Search Term Analysis · ${esc(N.win)} · ${esc(winTxt)} · ${brandTxt} · Burning money ${dollars(N.burn)} on ${cnt(N.burnN)} term row${N.burnN === 1 ? '' : 's'}`
@@ -1000,8 +1001,8 @@ const ADSH = (() => {
       + (waiting ? '<span class="adt-sk-wait">still adding up…</span>' : '');
     el.innerHTML = `<div class="adt-sk-row"><div class="adt-sk-main" role="button" tabindex="0" data-go="list">`
       + `<span class="adt-sk-l">Money at stake${skScope}<span class="adx-i" title="${esc(tip)}">i</span></span>`
-      + `<span class="adt-sk-vw">${big}</span><span class="adt-sk-sub">${sub}</span></div>`
-      + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="What the Recommendation's suggestions below name as waste, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window.">Named by the suggestions below · ${esc(recWin)}: ${rec}</span>${chips}</div></div>${asOfHtml(c)}`;
+      + `<span class="adt-sk-vw">${big}</span><span class="adt-sk-sub" title="${esc(sub.replace(/<[^>]+>/g, ''))}">${N ? 'From Search Term Analysis' : sub}</span></div>`
+      + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="Named by the suggestions below · ${esc(recWin)}. What the Recommendation's suggestions below name as waste, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window.">Named below: ${rec}</span>${chips}</div></div>${asOfHtml(c)}`;
     if (!el.dataset.wired) {
       el.dataset.wired = '1';
       const go = id => {

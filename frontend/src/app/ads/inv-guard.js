@@ -9,8 +9,11 @@
  *   stock      VI.data.stock[brand] — viLoad (sales/sales-insight.js), the Forecast's and Sales Alerts' read of Firestore
  *              stock/{brand}: m = fulfillable per SKU, in = inbound [working, shipped, receiving] per SKU (absent = unknown),
  *              at = when it was saved, skuOf = ASIN → SKUs (the Listing Health snapshot: THE JOIN, see igJoin).
- *              FC TRANSFER is NOT in that document: shown "—" and the cards that need it offer no action, until the stock
- *              document carries rsv = { sku: [fcTransfer, fcProcessing] } (viLoad passes it through when it is there).
+ *              FC TRANSFER: rsv = { sku: [fcTransfer, fcProcessing] } when the stock carries it (viLoad passes it through).
+ *              On new Sellora's backend (17 Dec 2026, stock:get) it is Amazon's reserved minus reserved-for-orders, when the
+ *              stock was read from Amazon's FBA inventory (STOCK_SOURCE amazon or the ERP's set); not stored (the Replenish
+ *              snapshot) → shown "—" and the cards that need it offer no action. The join also takes Amazon's own ASIN per
+ *              SKU from the stock (a) for SKUs Listing Health does not list.
  *   units      WDAY (filled by PPC & Organic's wNightly from the nightly 'dailyAsin' and 'adsAsinDay' caches), summed with
  *   ad figures Product Performance's own pxPlan + pxSumAsin (ads/ppc-new.js): units, sales, ad spend, ad sales per ASIN, the
  *              same days, the same Pacific day, the same attribution. 45 days are kept: a longer window is cut to them.
@@ -682,7 +685,7 @@ function igLostHtml(M) {
   const L = M.lost, n = L.stockNoAsin.length + L.adNoStock.length;
   if (!n) return '';
   const list = (t, l) => (l.length ? `<span>${staInt(l.length)} ${t}${l.length ? ` (${staEsc(l.slice(0, 6).join(', '))}${l.length > 6 ? '…' : ''})` : ''}</span>` : '');
-  return `<div class="sta-msg ig-lost" role="note"><b>Not joined, never guessed:</b> ${list('stock SKUs with no ASIN in Listing Health', L.stockNoAsin)} ${list('SKUs in ads with no stock record', L.adNoStock)}</div>`;
+  return `<div class="sta-msg ig-lost" role="note"><b>Not joined, never guessed:</b> ${list('stock SKUs with no ASIN in Listing Health or Amazon\'s stock report', L.stockNoAsin)} ${list('SKUs in ads with no stock record', L.adNoStock)}</div>`;
 }
 const IG_ACT_TXT = { 'pause-ad': 'Pause product ad', 'enable-ad': 'Enable product ad', 'pause-cp': 'Pause campaign', 'enable-cp': 'Enable campaign', bid: 'Bid', create: 'Create auto campaign' };
 const IG_PAGE = 8;   // recommendations shown per card before "Show more"
@@ -1168,7 +1171,7 @@ function igCsv() {
 function igLegendHtml() {
   const s = IG_M ? IG_M.set : IG_DEF;
   return [
-    ['The data — every number from a store another page uses', 'Stock: the Forecast\'s read of the saved stock: fulfillable and inbound per SKU, with its time. FC transfer is not stored there: shown "—", and the cards that need it offer no action. Units, sales, ad spend and ad sales per ASIN: Product Performance\'s own sums (over the nightly per-day caches; 45 days kept). Product ads, their state and 30-day impressions: Search Term Analysis\'s ad-group store (Amazon\'s advertised-product report). Campaigns, bids: the ads entities. Brand 7-day totals: the Overview. Old stock: Inventory Age. Deals: the Deal Calendar. The join SKU ↔ ASIN: Listing Health\'s snapshot; rows that do not join are listed, never guessed.'],
+    ['The data — every number from a store another page uses', 'Stock: the Forecast\'s read of the saved stock: fulfillable and inbound per SKU, with its time. FC transfer: Amazon\'s reserved units minus those kept for customer orders, when the stock was read from Amazon\'s FBA inventory; when it is not stored, shown "—", and the cards that need it offer no action. Units, sales, ad spend and ad sales per ASIN: Product Performance\'s own sums (over the nightly per-day caches; 45 days kept). Product ads, their state and 30-day impressions: Search Term Analysis\'s ad-group store (Amazon\'s advertised-product report). Campaigns, bids: the ads entities. Brand 7-day totals: the Overview. Old stock: Inventory Age. Deals: the Deal Calendar. The join SKU ↔ ASIN: Listing Health\'s snapshot, then Amazon\'s own ASIN in the stock report for the SKUs it does not list; rows that do not join are listed, never guessed.'],
     ['The numbers', `Velocity = units in the ${s.win}-day window ÷ its days (Sellora keeps no daily stock history, so days at 0 stock cannot be taken out). Cover = (fulfillable + FC transfer) ÷ velocity; with inbound (shipped + receiving) too. Runs out = today + cover. Spend at risk = the 7-day ad spend ÷ 7 × the days out of stock in the next 7.`],
     ['The cards', `Out of stock & advertised: fulfillable 0, none in FC transfer, a product ad running → pause. In FC transfer: few fulfillable but units in transfer → keep / enable (never paused). Low cover: under ${s.low} days → pause or bids −30% (only where it is the only product); watch under ${s.watch}. Back in stock: Sellora's own stock pauses whose cover is back ≥ ${s.low} days → enable. Ready to advertise: ≥ ${s.ready} fulfillable and 0 impressions in Amazon's 30-day report → enable / create an Auto campaign (review first). Overstock: cover > ${s.over} days → enable, bids +15% only under target. Campaign safety: a running campaign whose every product is out of stock or paused for stock → pause. One product in one card.`],
     ['Never automatic', `Nothing here changes Amazon by itself. Apply works only with Search Term Analysis's switches (the Apply switch and your Apply right), dry run first, each change with an undo; a pause rests on stock no older than ${IG_STALE_H} hours. Launch / ranking campaigns and changes already in the review list are not pre-ticked; a deal in the next 7 days is flagged.`],
@@ -1263,7 +1266,7 @@ function igXlSpec() {
       ['Next 14 days: products running out', sum(M.forecast.map(d => d.out.length)), 'int'], ['Next 14 days: spend at risk', sum(M.forecast.map(d => d.spend)), 'money'],
       ['Next 14 days: sales at risk', sum(M.forecast.map(d => d.sales)), 'money']]
       .concat(IG_CARDS.filter(([k]) => igCardShown(k)).map(([k, t]) => [`Card · ${t}`, V[k].items.length + V[k].nospend.length + V[k].idle.length, 'int'])),
-    note: L.stockNoAsin.length || L.adNoStock.length ? `Not joined, never guessed: ${L.stockNoAsin.length} stock SKUs with no ASIN in Listing Health${L.stockNoAsin.length ? ` (${L.stockNoAsin.join(', ')})` : ''}; ${L.adNoStock.length} SKUs in ads with no stock record${L.adNoStock.length ? ` (${L.adNoStock.join(', ')})` : ''}.` : '',
+    note: L.stockNoAsin.length || L.adNoStock.length ? `Not joined, never guessed: ${L.stockNoAsin.length} stock SKUs with no ASIN in Listing Health or Amazon's stock report${L.stockNoAsin.length ? ` (${L.stockNoAsin.join(', ')})` : ''}; ${L.adNoStock.length} SKUs in ads with no stock record${L.adNoStock.length ? ` (${L.adNoStock.join(', ')})` : ''}.` : '',
     sheets: cardSheets.concat([fc, prods]),
   };
 }

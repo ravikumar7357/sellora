@@ -240,3 +240,126 @@ html.sx-on body.sx-ads #panePpcn.sx-pxd-open .px-card.px-flush>.px-hbar{display:
   top:var(--sx-pxd-top,120px);left:var(--sx-pxd-left,24px);width:min(760px,calc(100vw - 40px));margin:0;padding:12px;
   background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-2)}
 @media (max-width:1100px){html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb{flex-wrap:wrap}}
+
+/* ================================================================ 10. THE CALMER LOOK (UI 1, 17 Dec 2026)
+ * Look only: every figure, verdict, filter and next step stays as the page works it out. Under html.sx-on body.sx-ads, so
+ * 'classic' still shows the old page. Calm, not grey: each tile keeps its coloured icon, changes are coloured good or bad,
+ * the brands keep their colours; gone are the pastel gradients and the glow circles.
+ *   text   nothing under 12 px (labels 12, body and tables 13–14, page titles 24); text from --ink or --muted only, so
+ *          --faint (3.2:1 on white) reads as --muted on these pages; every figure in tabular numbers
+ *   cards  plain --card with a 1 px --card-line border; no glow, no gradient
+ *   tiles  one style: a 12 px grey label, the number about 28 px bold, one short caption; sparklines in --brand
+ *   grid   8 px: 24 between sections, 16 inside cards, 8 between controls; table rows a little tighter */
+html.sx-on body.sx-ads .main{--faint:var(--muted);--adx-glow:0;--sx-gap:24px}
+html.sx-on body.sx-ads .main>[id^="pane"]{font-variant-numeric:tabular-nums}
+html.sx-on body.sx-ads .main>.topbar :is(h1,h2,#pageTitle){font-size:24px;letter-spacing:-.015em}
+
+/* ---- text: nothing under 12 px ---- */
+/* every small text class of these pages (styles.css writes several under the page's id, so this rule names the panes too) */
+html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneNgram,#panePlc,#paneDaypart,#paneInvguard,#paneDeals,#panePpch) :is(small,.ui-badge,.pk-chg,th,.lbl,.sta-lab,.sta-actl,.sta-pt,.sta-s,.sta-sumsub,.sta-dash,.sta-chip,.sta-segn,
+  .pk-why,.adx-i,.adx-note,.adx-none,.adx-good,.adx-st,.adt-sk-sub,.adh-urgl,.adh-pill,.kpiwhen,.px-th,.px-dim,
+  .px-neg,.px-pos,.px-dl,.px-sizes,.px-allold,.px-sm2,.plx-win,.dsc-dh,.dsc-up,.dsc-dn,.dsc-flat,.dsc-n,.dsc-mo,
+  .dsc-v,.pk-scope,.pk-chipd,.pk-soon,.pk-copy,.pk-stake-chip,.adx-chip,.adh-evnote,.adh-foot,.adh-sevs,.adh-sl,
+  .adh-sn,.adh-src,.adh-srcs,.adh-tkey,.adh-uf,.ads-asof-h,.adt-asof,.adx-cfoot,.adx-ckeys,.adx-clegend,
+  .adx-ctags,.adx-hint,.adx-legend,.adx-note-t,.adx-tip-h,.dp-legend,.dp-modenote,.dp-steps,.dp-sv,.dsc-legend,
+  .ig-dowhat,.ig-isub,.ng-wk,.pk-dl-h,.pk-dr-esc,.pk-locked,.px-adto,.px-ch-key,.px-cz,.px-dsec,.px-flag,
+  .px-oldtag,.px-pc-adto,.px-pill,.px-testtag,.px-var,.px-why,.rb-count,.rb-st,.sta-n,.sta-pfc,.sta-rlpg,
+  .sta-rlvn,.sta-sellwarn,.sta-stat-c,.sta-tchip,.yoy-ev-pill,.yoy-evtxt,.yoy-now){font-size:12px}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(td,.sta-q,.sta-big span,.px-pc-l){font-size:13px}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.sta-chip,.adh-sevs,.adh-rest,.adh-srcs,.adx-ctags,.adx-ckeys,.adx-cfoot,.px-ch-key,.plx-key,.plx-tags,.adx-clegend) span{font-size:12px}
+html.sx-on body.sx-ads #paneDaypart :is(.dsc-n,.dsc-mo,.dsc-v,.dsc-dh,table.dsc-cal th){font-size:12px}
+html.sx-on body.sx-ads #paneYoy .sd-card .lbl{font-size:12px}
+html.sx-on body.sx-ads #panePpcn :is(.px-sizes,.px-sizes i){font-size:12px}
+html.sx-on body.sx-ads #paneNgram .sta-chip,html.sx-on body.sx-ads #paneSt .sta-chip{font-size:12px}
+html.sx-on body.sx-ads .main>[id^="pane"] .sta-segn{color:var(--muted);opacity:1}
+html.sx-on body.sx-ads .main>[id^="pane"] .adx-i{width:16px;height:16px}
+html.sx-on body.sx-ads .main>[id^="pane"] .pk-why{min-width:16px;height:16px}
+/* the badges for brands, verdicts and changes: one height, one weight */
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.ui-badge,.pk-chg){line-height:18px;font-weight:600}
+html.sx-on body.sx-ads .pk-chg-neutral,html.sx-on body.sx-ads .pk-chg-flat{color:var(--muted)}
+html.sx-on body.sx-ads .dsc-flat{color:var(--muted)}
+html.sx-on body.sx-ads #panePpcn .px-vp .pk-chg{white-space:nowrap}
+
+/* ---- text: contrast (4.5:1 on its own background) ---- */
+html.sx-on body.sx-ads #panePpcn :is(.px-sizes,.px-sizes i){color:var(--brand-ink)}
+html.sx-on body.sx-ads .main>[id^="pane"] .segbtn{color:var(--muted);opacity:1}
+html.sx-on body.sx-ads .main>[id^="pane"] .segbtn.on{color:var(--ink)}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(button,.sta-btn)[disabled]{opacity:1;color:var(--muted)}
+/* Dayparting's calendar: the dark cells (white figures) stay dark enough for white text at every value */
+html.sx-on body.sx-ads #paneDaypart td.dsc-c.is-hi{background:color-mix(in srgb,var(--brand),#0B1F4D calc(var(--h,0) * 45%))}
+html.sx-on body.sx-ads #paneDaypart .dsc-n{opacity:1}
+
+/* ---- cards: plain, one border, no glow, no gradient ---- */
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,.adh-stat,.sta-box)::after{display:none}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.sd-card,.kpi,.yoy-sec,.px-pcard,.px-bcard,.adx-box,.sta-box){background:var(--card);border:1px solid var(--card-line)}
+html.sx-on body.sx-ads #paneYoy .yoy-sec{border-top:3px solid var(--sec);background:var(--card)}
+html.sx-on body.sx-ads #paneYoy .sd-card{background:var(--card)}
+html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard){background:var(--card);border-color:var(--card-line);box-shadow:var(--sh-1)}
+html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard)::before{height:3px;background:var(--k)}
+html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard):hover{background:var(--hover);transform:none}
+html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard)[aria-pressed="true"]{background:var(--brand-bg)}
+html.sx-on body.sx-ads .main>[id^="pane"] .adh-ico{background:var(--act-bg)}
+html.sx-on body.sx-ads .main>[id^="pane"] .adx-fold-ic{background:var(--brand-bg)}
+html.sx-on body.sx-ads .main>[id^="pane"] .adh-urgent{background:color-mix(in srgb,var(--sev) 7%,var(--card))}
+html.sx-on body.sx-ads #panePpcn .px-why{background:var(--bad);color:#fff;box-shadow:none}
+/* fewer borders inside a card where spacing does the job */
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,.sta-box) :is(.sta-foot,.adx-foot){border-top:0}
+
+/* ---- KPI tiles: one neutral style on every page ---- */
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,button.adx-box.sta-box,.sd-card,.px-pcard,.kpi){padding:16px;border-radius:var(--r-card)}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-l,.sd-card .lbl,.px-pc-l small,.kpi .k,.metric .k){font-size:12px;font-weight:600;color:var(--muted)}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-v>b,.sta-big b,.sd-card .val,.px-pc-big,.metric .v){font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+html.sx-on body.sx-ads #paneYoy .sd-card .val{font-size:clamp(22px,1.9vw,28px)}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-note,.sta-q,.sd-card .sub){font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}
+html.sx-on body.sx-ads .main>[id^="pane"] .adx-v{margin:8px 0 0;gap:8px}
+html.sx-on body.sx-ads .main>[id^="pane"] .adx-ic{width:26px;height:26px}
+/* sparklines in ONE accent colour: the line in --brand, a faint fill under it */
+html.sx-on body.sx-ads .main>[id^="pane"] .adx-spark{margin-top:8px}
+html.sx-on body.sx-ads .main>[id^="pane"] .adx-spark path{stroke:var(--brand)}
+html.sx-on body.sx-ads .main>[id^="pane"] .adx-spark path.adx-a{stroke:none;fill:color-mix(in srgb,var(--brand) 10%,transparent)}
+html.sx-on body.sx-ads #panePpcn svg.px-spark,html.sx-on body.sx-ads #panePpcn [class*="px-sp-"]{color:var(--brand)}
+/* Overview: the ten boxes in two rows of five, fewer on narrow screens */
+html.sx-on body.sx-ads #tBoxes .adx-boxes{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+@media (max-width:1180px){html.sx-on body.sx-ads #tBoxes .adx-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){html.sx-on body.sx-ads #tBoxes .adx-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){html.sx-on body.sx-ads #tBoxes .adx-boxes{grid-template-columns:1fr}}
+/* a chip in place of a sentence when the data is incomplete ("12 of 13 weeks"; the sentence in its tip) */
+html.sx-on body.sx-ads .adx-chip{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--r-pill);
+  background:var(--rev-bg);color:var(--rev-ink);font-weight:600;white-space:nowrap}
+
+/* ---- Money at stake: one big number, two small chips (the same on the Overview and Search Term Analysis) ---- */
+html.sx-on body.sx-ads .pk-stake-chips{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center}
+html.sx-on body.sx-ads .pk-stake-chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--r-pill);
+  background:var(--chip);color:var(--chip-ink);font-weight:600;white-space:nowrap;cursor:help}
+html.sx-on body.sx-ads .pk-stake-chip.pk-stake-prov{background:var(--rev-bg);color:var(--rev-ink)}
+html.sx-on body.sx-ads .adt-sk-v{font-size:28px}
+html.sx-on body.sx-ads .adt-sk-vw{align-items:center;gap:8px;flex-wrap:wrap}
+html.sx-on body.sx-ads .adt-sk-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.sx-on body.sx-ads #stSum .sta-stake b{font-size:22px}
+html.sx-on body.sx-ads #stSum .sta-stake em.sta-sumsub{margin-top:4px;white-space:normal}
+html.sx-on body.sx-ads #stSum small{font-size:12px;letter-spacing:.02em;color:var(--muted)}
+html.sx-on body.sx-ads #stSum>div>b{font-size:17px}
+html.sx-on body.sx-ads #stSum .sta-stake .pk-stake-chip{height:auto;min-height:22px;white-space:normal}
+
+/* ---- spacing on an 8 px grid: 24 between sections, 16 inside cards, 8 between controls ---- */
+html.sx-on body.sx-ads .main>[id^="pane"]>:is(.card,.sta-sec,section,.sx-under,#tBoxes,#tStake,#tHealth)+*{margin-top:var(--sx-gap)}
+html.sx-on body.sx-ads .main>[id^="pane"] .card{padding:16px}
+html.sx-on body.sx-ads .sx-bar-l,html.sx-on body.sx-ads .sx-bar-r{gap:8px}
+html.sx-on body.sx-ads :is(.sta-boxes,.adx-boxes,.sd-grid,.px-pcards){gap:16px}
+/* tables: a little tighter (Tabulator comes in a later PR) */
+html.sx-on body.sx-ads .main>[id^="pane"] table:not(.dsc-cal) :is(td,th){padding-top:8px;padding-bottom:8px}
+
+/* ---- empty, loading and error: one look (the kit's pkEmpty / pkLoading / pkError, like Dayparting's "Connect hourly data") ---- */
+html.sx-on body.sx-ads .pk-state{padding:24px 16px;border:1px solid var(--card-line);border-style:solid;background:var(--card);text-align:left}
+html.sx-on body.sx-ads td.sta-state{padding:16px}
+
+/* ---- 9. keyboard shortcuts: the "?" list ---- */
+html.sx-on .sx-keys{position:fixed;z-index:90;right:24px;bottom:24px;width:280px;padding:12px 16px 16px;background:var(--card);color:var(--ink);
+  border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-3);font-size:13px}
+html.sx-on .sx-keys[hidden]{display:none}
+html.sx-on .sx-keys:focus{outline:none;box-shadow:var(--sh-3),var(--ring)}
+html.sx-on .sx-keys-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+html.sx-on .sx-keys ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+html.sx-on .sx-keys li{display:flex;align-items:center;gap:12px}
+html.sx-on .sx-keys kbd{min-width:32px;height:24px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);
+  border-bottom-width:2px;border-radius:6px;background:var(--soft);font:600 12px/1 inherit;color:var(--ink)}
