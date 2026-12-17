@@ -63,6 +63,8 @@ export interface SchedulerDeps {
   runner: JobRunner;
   tz: string;
   timersOn: boolean;
+  /** With timersOn false: the only jobs that still run on their own (TIMERS_ONLY: cacheMirror, jobRunsTrim). */
+  only?: readonly string[];
   /** MIRROR_SKIP as a list (core/jobs/live.ts mirrorSkipOf). */
   mirrorSkip?: readonly string[];
   logger?: { info(o: object, msg: string): void };
@@ -91,8 +93,11 @@ export class Scheduler {
     const waiting = new Set(report.filter(r => !r.live).map(r => r.job));
     const ready = jobs.filter(j => !waiting.has(j.name));
     if (!this.deps.timersOn) {
-      this.deps.logger?.info({ jobs: ready.map(j => j.name) }, 'TIMERS is not 1: no job runs on its own (run them by hand)');
-      return 0;
+      const only = ready.filter(j => (this.deps.only ?? []).includes(j.name));
+      this.deps.logger?.info({ jobs: ready.filter(j => !only.includes(j)).map(j => j.name), only: only.map(j => j.name) },
+        only.length ? 'TIMERS is not 1: only the TIMERS_ONLY jobs run on their own' : 'TIMERS is not 1: no job runs on its own (run them by hand)');
+      for (const j of only) this.plan(j);   // planned, but not kickable: kick() still needs TIMERS = 1
+      return only.length;
     }
     for (const j of ready) { this.jobs.set(j.name, j); this.plan(j); }
     return ready.length;

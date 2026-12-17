@@ -117,6 +117,13 @@ switch copies the query string; the front door takes `/backend` off, so the back
 `/backend/events` (the live connection, docs/live-updates.md) is never buffered or compressed, and the front door's log
 keeps paths only, never the query values (every request carries the key in its address).
 
+## The cache copy every 15 minutes (17 Dec 2026)
+`TIMERS` stays `0` (forced in `docker-compose.yml`). One line in `/opt/sellora/.env`,
+`TIMERS_ONLY=cacheMirror,jobRunsTrim`, lets the backend run **only** two jobs on its own: the cache copy from Apps Script
+every 15 minutes (`sellora.cache_doc`; reads Apps Script only, no Amazon call, and an answer that has not changed is not
+written again) and the daily `job_runs` trim. The backend refuses to start with any other name there. It takes effect at the
+next deploy. Check: `sudo /opt/sellora/sellora logs backend 300 | grep -i mirror`. Off again: empty that line and redeploy.
+
 ## The `sellora` command
 
 | | |

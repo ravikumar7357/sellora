@@ -43,6 +43,12 @@ export const ENV_SCHEMA = z.object({
   AMAZON_WRITES: flag('0'),     // 1 = calls that CHANGE Amazon (listing patch / put, feeds, Ads changes) are sent
   MAIL_OUT: flag('0'),          // 1 = mails are really sent (0 = written to the log only)
   TIMERS: flag('0'),            // 1 = scheduled jobs run on their own (0 = only by hand: npm run mirror …)
+  /* 17 Dec 2026: with TIMERS = 0, these jobs ONLY still run on their own schedule. Allowed: cacheMirror (Apps Script's caches
+   * → sellora.cache_doc every 15 min; reads Apps Script only) and jobRunsTrim (daily). Nothing else may be named: a job that
+   * calls Amazon, mails or copies the ERP needs TIMERS = 1. Comma-separated; not set = none. */
+  TIMERS_ONLY: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().regex(/^\s*(cacheMirror|jobRunsTrim)\s*(,\s*(cacheMirror|jobRunsTrim)\s*)*$/,
+      'TIMERS_ONLY may only name cacheMirror and jobRunsTrim (comma-separated)').optional()),
   /* How many days of sellora.job_runs the daily trim keeps (core/jobs/job-runs-trim.ts). Not set = 30; a whole number, 7 or more. */
   JOB_RUNS_KEEP_DAYS: opt(),
   /* Apps Script's script time zone (appsscript.json): job schedules and Session.getScriptTimeZone() */
@@ -213,5 +219,7 @@ export const providers = (cfg: Config) => ({ DATA_PROVIDER: cfg.DATA_PROVIDER, A
 
 /** The three switches, for the start-up log and /health. */
 export const switches = (cfg: Config) => ({ AMAZON_WRITES: cfg.AMAZON_WRITES, MAIL_OUT: cfg.MAIL_OUT, TIMERS: cfg.TIMERS });
+/** TIMERS_ONLY as a list (only the two allowed names can be in it: the setting is checked when read). */
+export const timersOnlyOf = (cfg: Config): string[] => (cfg.TIMERS_ONLY ?? '').split(',').map(s => s.trim()).filter(Boolean);
 
 export const corsOrigins = (cfg: Config) => cfg.CORS_ORIGINS.split(',').map(s => s.trim()).filter(Boolean);

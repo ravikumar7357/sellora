@@ -7,11 +7,18 @@
  *            lmAplus_Mods_<b>. Names in MIRROR_SKIP are left alone (their writer runs here now).
  *   answer   { ok: true, data } → written to cache_doc (the store Code.gs reads it from), the same JSON.
  *            "nothing cached for … yet" → left as it is (nothing to copy). Anything else → recorded as failed.
- *   result   one job_runs row: rows = names copied; details = which were empty, failed, skipped. Every name failing
+ *   same     (17 Dec 2026) an answer exactly the same as this process last wrote for that name is NOT written again
+ *            (unchanged): Supabase gets no repeat write, the pages' answer memo and ETag stay valid. Kept in this process's
+ *            memory (a restart writes each name once more).
+ *   result   one job_runs row: rows = names copied; details = which were empty, failed, skipped, unchanged. Every name failing
  *            (Apps Script down, wrong key) fails the run. The key never appears in a log or a stored error. */
 import type { JobResult } from './runner.ts';
 import { ADS_TABS, storeOf, type CacheDocStore } from '../gas/cache-doc.ts';
 import { urlFetch, type FetchLike } from '../gas/url-fetch.ts';
+import { createHash } from 'node:crypto';
+
+/** name → the hash of the answer this process last wrote for it (the same answer is not written twice). */
+const LAST_WRITTEN = new Map<string, string>();
 
 export const MIRROR_JOB = 'cacheMirror';
 
@@ -46,6 +53,8 @@ export interface MirrorDeps {
   timeoutMs?: number;
   now?: () => Date;
   log?: { info(o: object, msg: string): void };
+  /** What was last written, by name (tests give their own; the server keeps one for the process). */
+  seen?: Map<string, string>;
 }
 
 type Got = { kind: 'data'; data: unknown } | { kind: 'nothing' } | { kind: 'failed'; error: string };
@@ -70,12 +79,16 @@ export async function mirrorCaches(d: MirrorDeps): Promise<JobResult> {
     }
   };
 
-  const written: string[] = [], nothing: string[] = [], skipped: string[] = [], failed: Record<string, string> = {};
+  const written: string[] = [], nothing: string[] = [], skipped: string[] = [], unchanged: string[] = [], failed: Record<string, string> = {};
+  const seen = d.seen ?? LAST_WRITTEN;
   const copy = async (name: string): Promise<unknown> => {
     if (skip.has(name)) { skipped.push(name); return null; }
     const g = await ask(name);
     if (g.kind === 'data') {
+      const h = createHash('sha1').update(JSON.stringify(g.data)).digest('hex');
+      if (seen.get(name) === h) { unchanged.push(name); return g.data; }
       await d.store.write(storeOf(name), name, g.data, { job: MIRROR_JOB, ...(d.now ? { at: d.now() } : {}) });
+      seen.set(name, h);
       written.push(name);
       return g.data;
     }
@@ -88,7 +101,7 @@ export async function mirrorCaches(d: MirrorDeps): Promise<JobResult> {
   for (const n of lmNamesFrom(meta)) await copy(n);
 
   const nFailed = Object.keys(failed).length;
-  d.log?.info({ written: written.length, nothing: nothing.length, failed: nFailed, skipped: skipped.length }, 'cache mirror done');
-  if (nFailed && !written.length && !nothing.length) throw new Error('every cache failed — first: ' + Object.entries(failed)[0]!.join(': '));
-  return { rows: written.length, details: { written: written.length, nothing, skipped, failed } };
+  d.log?.info({ written: written.length, unchanged: unchanged.length, nothing: nothing.length, failed: nFailed, skipped: skipped.length }, 'cache mirror done');
+  if (nFailed && !written.length && !unchanged.length && !nothing.length) throw new Error('every cache failed — first: ' + Object.entries(failed)[0]!.join(': '));
+  return { rows: written.length, details: { written: written.length, unchanged: unchanged.length, nothing, skipped, failed } };
 }
