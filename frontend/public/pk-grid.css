@@ -59,6 +59,11 @@ table.pkg-src { display: none !important; }
 .pkg .pkg-first .pkg-c > :is(div, span):not(.ui-badge) { display: block; flex: 1 1 auto; }
 .pkg .pkg-first .pkg-c > :is(div, span):not(.ui-badge) > * { display: block; overflow: hidden; text-overflow: ellipsis; margin: 0; }
 .pkg .pkg-first .pkg-c .sta-under { display: flex; gap: 4px; margin: 2px 0 0; }
+.pkg .pkg-first .pkg-c > :is(div, span):not(.ui-badge) > :nth-child(n+3) { display: none; }
+/* a title line and a small line beside a button (Inventory Guard's product): two lines, the button on the right */
+.pkg .pkg-first .pkg-c:has(> small) { display: block; position: relative; padding-right: 64px; }
+.pkg .pkg-first .pkg-c:has(> small) > :is(div, small) { display: block; overflow: hidden; text-overflow: ellipsis; }
+.pkg .pkg-first .pkg-c:has(> small) > button { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
 .pkg .pkg-first .pkg-c .ui-badge { line-height: 14px; }
 .pkg .pkg-first .pkg-c > input { margin: 0 2px 0 0; }
 .pkg .pkg-first .pk-prod { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -67,6 +72,10 @@ table.pkg-src { display: none !important; }
 .pkg .pkg-first .pk-pmid > div { display: block; overflow: hidden; text-overflow: ellipsis; }
 .pkg .pkg-first .pk-ptitle { font-weight: 600; }
 .pkg .pkg-first .pk-pids { font-size: 12px; color: var(--muted, #4D5A70); }
+
+/* a cell the page spans over two or three columns: in its first, running over the empty ones */
+.pkg .tabulator-row .tabulator-cell.pkg-over { overflow: visible; z-index: 2; }
+.pkg .pkg-c.pkg-span { max-width: none; width: max-content; }
 
 /* rows drawn across the width (a group heading, "Nothing matches.") */
 .pkg .tabulator-row.pkg-row-full > .tabulator-cell { visibility: hidden; }

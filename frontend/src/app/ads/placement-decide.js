@@ -629,7 +629,8 @@ function plxTable(P) {
        <span class="sta-pages"><button type="button" class="ghost" data-pg="-1"${PLX_PG ? '' : ' disabled'}>← Previous</button><button type="button" class="ghost" data-pg="1"${PLX_PG < pages - 1 ? '' : ' disabled'}>Next →</button></span>`
     : camps.length ? `<span>${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'}${PLX_ACT ? ' with a matching placement' : ''}</span>` : '';
   staHeadTips('plxTable');
-  if (typeof pkTableKit === 'function') pkTableKit('plxTable', { page: 'plc', act: ['Action'], picker: 'plxCols' });   // Stage 6: the table's frame
+  // Stage 6: the table's frame; UI 3: its totals row, every campaign after the filters (all pages), ACoS / CPC / CVR from the sums
+  if (typeof pkTableKit === 'function') pkTableKit('plxTable', { page: 'plc', act: ['Action'], picker: 'plxCols', totals: Object.assign(pkSumFigs(camps), { n: camps.length, what: camps.length === 1 ? 'campaign' : 'campaigns' }) });
 }
 
 /* ---------- actions ---------- */

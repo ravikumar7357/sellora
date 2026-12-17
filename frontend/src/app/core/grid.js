@@ -35,7 +35,7 @@ const pkGridOff = () => pkgLs.get(PKG_OFF_KEY) === 'off' || pkgLs.get('sellora.l
 /* ---------- the agreed column order ---------- */
 // The figures, in order, by their heading (Ad sales = Sales; "Impr." = Impressions).
 const PKG_FIGS = [/^(ad )?spend\b/i, /^(ad )?sales\b/i, /^acos\b/i, /^(ad )?orders\b/i, /^cpc\b/i, /^cvr\b/i, /^impr(\.|essions)?\b/i];
-const PKG_VERDICT = /^verdict\b/i;
+const PKG_VERDICT = /^(verdict|decision|classification)\b/i;
 const PKG_NEXT = /^(next step|what to do|action|change|recommendation)$/i;
 /**
  * The columns' order on screen: indexes into heads. lead: how many leading columns are the name (frozen; 1, or 2 when the first
@@ -164,9 +164,13 @@ function pkgRead(G, t, n) {
       return;
     }
     const d = { _i: r, _cls: tr.className || '', _sel: tr.classList.contains('sel') || !!tr.querySelector('input[type=checkbox][data-sel]:checked,input[type=checkbox][data-pkwtick]:checked') };
-    if (cells.length !== n || spans.some(s => s > 1)) {
+    if (whole !== n || cells.length === 1 || Math.max(...spans) > n / 2) {
       d._full = '<div class="pkg-full">' + cells.map((td, k) => pkgWrap(td, r + ':' + k, false, 'pkg-fc').replace('class="pkg-c', `style="flex:${spans[k]} 1 0" class="pkg-c`)).join('') + '</div>';
-    } else cells.forEach((td, k) => { d['c' + k] = pkgWrap(td, r + ':' + k, k === 0); });
+    } else {
+      // a few cells spanning two or three columns (a campaign's own row): each in its first column, running over the empty ones
+      let col = 0;
+      cells.forEach((td, k) => { d['c' + col] = pkgWrap(td, r + ':' + k, col === 0, spans[k] > 1 ? 'pkg-span' : ''); if (spans[k] > 1) d['s' + col] = spans[k]; col += spans[k]; });
+    }
     data.push(d);
   });
   return { data, tot: hasTot ? tot : null };
@@ -310,7 +314,7 @@ function pkgOptions(G, heads, hc, order, hidden, lead, mode, hasTot) {
       minWidth: pos < lead ? (heads[ci] ? 220 : 40) : 64, maxWidth: pos < lead ? 340 : act.includes(ci) ? 420 : 300,
       cssClass: [num ? 'pkg-num' : '', pos === lead - 1 ? 'pkg-first' : ''].filter(Boolean).join(' ') || undefined,
       titleFormatter: () => `<div class="pkg-h" data-pkg="h:${ci}">${c ? c.innerHTML : ''}</div>`,
-      formatter: cell => cell.getValue() || '',
+      formatter: cell => { const el = cell.getElement(), wide = (cell.getData() || {})['s' + ci] > 1; el.classList.toggle('pkg-over', !!wide); return cell.getValue() || ''; },
     };
     if (hasTot) { col.bottomCalc = () => (G.tot && G.tot[ci] != null ? G.tot[ci] : ''); col.bottomCalcFormatter = cell => cell.getValue() || ''; }
     return col;
@@ -395,7 +399,8 @@ function pkGridPin() {
     const r = host.getBoundingClientRect(), hh = head ? head.offsetHeight : 0, fh = foot ? foot.offsetHeight : 0, room = Math.max(0, r.height - hh - fh);
     const line = pkgLine(host);
     const down = r.top < line && r.bottom - hh > line ? Math.min(line - r.top, room) : 0;
-    const up = r.bottom > vh && r.top + hh + fh < vh ? Math.min(r.bottom - vh, room - down) : 0;
+    // the totals come up only once a few rows of the table are on screen (never over its first row)
+    const up = r.bottom > vh && r.top + hh + fh + 3 * PKG_H[pkGridRowsMode()] < vh ? Math.min(r.bottom - vh, room - down) : 0;
     if (head) { head.style.transform = down > 0 ? `translateY(${Math.round(down)}px)` : ''; head.classList.toggle('pkg-pinned', down > 0); }
     if (foot) { foot.style.transform = up > 0 ? `translateY(${-Math.round(up)}px)` : ''; foot.classList.toggle('pkg-pinned', up > 0); }
   });

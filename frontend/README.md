@@ -98,6 +98,31 @@ exactly as before; `localStorage.removeItem('sellora.layout')` brings the layout
 checks that every id, class and sentence the layout finds the page by is still in `src/`: an edit to `src/` (or a fix
 copied over from Pricing-App) that renames one fails there.
 
+## The tables (Tabulator)
+
+The Advertising tables are drawn with **Tabulator 6.7.1** (MIT), a copied file served from our own site:
+`public/vendor/tabulator-6.7.1/` (where it came from, sizes and sha256: `FROM.txt`; never npm, never a CDN). It loads
+only when a page with a table opens. `src/app/core/grid.js` (`pkGrid`) is the one wrapper; `pkTableKit` hands it every
+table it frames, so a page needs no change to get it. **The page still makes every row and every figure:** it draws its
+own `<table>` as before (its tests read that), the grid draws the same rows in its place, and the page's table stays in
+the page, hidden, as the one that works. A click, tick or choice in the grid is passed to the same element of the page's
+table, so the page's own handlers run; a redraw of the page's table is followed on the next frame.
+
+- rows 36 px (compact) or 40 px (comfortable): a switch in the ⋯ menu and the Columns menu, kept as `sellora.grid.rows`;
+- the first column frozen; a long campaign name keeps its end ("…" in the middle), the whole text on hover;
+- the column order: name, verdict, next step, Spend, Sales, ACoS, Orders, CPC, CVR, Impressions, then the rest;
+- a totals row pinned at the bottom, in view while the table runs past the screen: the page passes its rows' figures
+  after filters as `pkTableKit(id, { totals: { sp, s, o, c, i, n, what } })` (ACoS, CPC and CVR from the sums), and a
+  `tr.tot` row the page draws is pinned too. Only where rows add up (not N-Gram or By word: a term holds several words);
+- the Columns picker is pkTableKit's (same key, `sellora.cols.<page>`); the header sort is the page's own, written to the
+  address as `sort=<column>~asc|desc` (`pkHashSet` keeps it) and read back when a link opens the page;
+- only the page scrolls: the header sticks under the bar, no scroll box inside the table, 500 rows a page as before.
+
+If the library does not load or throws, the page's own table shows as today: nothing is ever blank. Off switch for one
+browser: `localStorage.setItem('sellora.grid', 'off')` (the layout's `classic` switch turns it off too). Our look for
+it is `public/pk-grid.css` (tokens only, so dark mode follows). Tests: `tests/sellora-grid-test.js` and
+`tests/sellora-grid-chrome-test.js` (headless Chrome, served and blocked).
+
 ## Save errors in plain words
 
 A failed save never shows the database's code or its English ("Not saved: permission-denied."). `core/save-errors.js`
