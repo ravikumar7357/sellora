@@ -570,8 +570,8 @@ const ADSX = (() => {
     const fmt = opt.money ? dollarsShort : v => (Math.round(v * 10) / 10) + '%';
     const full = opt.money ? dollars : v => v.toFixed(1) + '%';
     let g = '';
-    // --- four faint hairlines and the y labels (page-kit.js pkGrid: the one grid of every chart) ---
-    g += pkGrid(y, L, W - R, top, fmt, 'adx-gl');
+    // --- four faint hairlines and the y labels (page-kit.js pkChartGrid: the one grid of every chart) ---
+    g += pkChartGrid(y, L, W - R, top, fmt, 'adx-gl');
     // --- x labels, counted back from the newest so it is always named, never closer than ~64px ---
     const every = Math.max(1, Math.ceil(keys.length / Math.max(2, Math.floor((W - L - R) / 64))));
     keys.forEach((k, i) => {

@@ -65,14 +65,14 @@ let H = null;
   await sleep(1500);
   ok('Ctrl-click: this tab stays on Overview', (await ev('location.hash')) === '#trends' && await shown('paneTrends'), await ev('location.hash'));
   const after = await pages();
-  ok('…and the browser opens Placement in a new tab (#plc)', after.length === before + 1 && after.some(u => /#plc$/.test(u)), JSON.stringify(after));
+  ok('…and the browser opens Placement in a new tab (#plc; the table may add its sort to the address)', after.length === before + 1 && after.some(u => /#plc($|\?)/.test(u)), JSON.stringify(after));
   await click('#grpAds');
   const m = await ev(`(() => { const r = document.getElementById('tabSt').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: m.x, y: m.y, button: 'middle', clickCount: 1 });
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: m.x, y: m.y, button: 'middle', clickCount: 1 });
   await sleep(1500);
   const after2 = await pages();
-  ok('a middle click: a new tab too (#st), this one unchanged', (await ev('location.hash')) === '#trends' && after2.some(u => /#st$/.test(u)), JSON.stringify(after2));
+  ok('a middle click: a new tab too (#st), this one unchanged', (await ev('location.hash')) === '#trends' && after2.some(u => /#st($|\?)/.test(u)), JSON.stringify(after2));
 
   console.log('== Product Performance: the table first, the Summary under it ==');
   await open('#ppcn');

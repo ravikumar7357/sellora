@@ -38,6 +38,8 @@ let H = null;
   for (const [tab, pane, title] of ADS_PAGES) {
     await open(tab, 8000);
     await sleep(900);
+    // the tiles rise in (a short fade) once the page has drawn: measure the colours after it ends, not half-faded
+    for (let i = 0; i < 20 && await ev(`document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity)`); i++) await sleep(150);
     ok(`${title}: on screen, the layout on (sx-on, sx-ads)`, await ev(`document.documentElement.classList.contains('sx-on') && document.body.classList.contains('sx-ads') && !document.getElementById('${pane}').classList.contains('hide')`));
     const m = await measure('#' + pane);
     const small = m.filter(x => x.size < 12), low = m.filter(x => x.ratio != null && x.ratio < x.need);

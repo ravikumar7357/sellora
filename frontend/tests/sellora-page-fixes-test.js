@@ -4,7 +4,7 @@
  *   1. the chart tip (core/page-kit.js pkTipHtml / pkChartWire): every series listed at the point, a gap as "no data" (never 0),
  *      the period on top; the mouse and the keyboard (focus, ← →, Home / End, Esc) move the same tip; every chart on these
  *      pages uses it (Overview's line and bar charts, Product Performance, "Why did it move?", Placement, Live vs Last Year);
- *   2. the grid (pkGrid: faint, horizontal only, four steps) and the target band (pkBand: a soft fill with its label inside) —
+ *   2. the grid (pkChartGrid: faint, horizontal only, four steps) and the target band (pkBand: a soft fill with its label inside) —
  *      Overview's ACoS & TACoS chart draws the target ACoS range and the TACoS goal as bands, and no red dashed "high ACoS" line;
  *   3. the "vs previous" columns: the previous range is the days just before (pxPrevPlan); each change column right after its
  *      figure, Sales and ACoS on by default; ACoS down = good (green), spend neither; Overview's Performance table gets a
@@ -64,8 +64,8 @@ function el(tag) {
 }
 const doc = { activeElement: null, createElement: tag => el(tag) };
 const K = vm.createContext({ document: doc, Math, String, Object, Array, Number, URLSearchParams });
-vm.runInContext(cut(KIT, 'pkEsc') + '\n' + kitPart + '\n;this.K = { pkTipHtml, pkChartWire, pkGrid, pkBand };', K);
-const { pkTipHtml, pkChartWire, pkGrid, pkBand } = K.K;
+vm.runInContext(cut(KIT, 'pkEsc') + '\n' + kitPart + '\n;this.K = { pkTipHtml, pkChartWire, pkChartGrid, pkBand };', K);
+const { pkTipHtml, pkChartWire, pkChartGrid, pkBand } = K.K;
 
 console.log('== 1. one tip: every series at the point, a gap as "no data" ==');
 {
@@ -122,7 +122,7 @@ console.log('== 1. one tip: every series at the point, a gap as "no data" ==');
 
 console.log('== 2. the grid and the target band ==');
 {
-  const y = v => 200 - v * 5, g = pkGrid(y, 50, 950, 40, v => v + '%', 'adx-gl');
+  const y = v => 200 - v * 5, g = pkChartGrid(y, 50, 950, 40, v => v + '%', 'adx-gl');
   ok('the grid: five hairlines (0 and four equal steps), horizontal only, with their labels', (g.match(/<line class="ck-gl adx-gl" x1="50" x2="950"/g) || []).length === 5
     && [0, 10, 20, 30, 40].every(v => g.includes(`>${v}%</text>`)) && !/y1="([\d.]+)" y2="(?!\1)/.test(g), g);
   const b = pkBand({ lo: 25, hi: 35 }, y, 50, 950, 'Target 25–35%', 'ck-band-good');
@@ -217,7 +217,7 @@ console.log('== 4. real links: the menu and the links between pages ==');
 }
 {
   const C = vm.createContext({ URLSearchParams, Object, String, location: { hash: '', pathname: '/', search: '' }, history: { state: null, replaceState(s, t, u) { C.location.hash = u.slice(u.indexOf('#')); } } });
-  vm.runInContext(cut(KIT, 'pkHref') + '\n' + cut(KIT, 'pkHashSet') + '\nthis.H = { pkHref, pkHashSet };', C);
+  vm.runInContext(cut(KIT, 'pkHref') + '\n' + cut(KIT, 'pkHashGet') + '\n' + cut(KIT, 'pkHashSet') + '\nthis.H = { pkHref, pkHashSet };', C);
   const o = { brand: 'SP', win: 30, q: 'table runner', view: '' };
   C.H.pkHashSet('st', o);
   ok('a link\'s address is written exactly as the page writes its own (pkHref = pkHashSet): #st?brand=SP&win=30&q=table+runner', C.H.pkHref('st', o) === '#st?brand=SP&win=30&q=table+runner' && C.location.hash === C.H.pkHref('st', o), C.H.pkHref('st', o));

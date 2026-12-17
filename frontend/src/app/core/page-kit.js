@@ -1597,7 +1597,7 @@ function pkStickTop() {
  * says "no data", never 0) — reachable by keyboard as well as by mouse (Tab onto the chart, ← → to move, Home / End, Esc);
  * the faint horizontal grid in four steps; a target range drawn as a soft filled band with its label inside, in place of a
  * dashed "over N%" line. Draws and reads nothing else: every figure is the chart's own.
- * Main functions: pkTipHtml, pkChartWire, pkGrid, pkBand. (Its styles: styles.css "THE CHART KIT", classes ck-….) */
+ * Main functions: pkTipHtml, pkChartWire, pkChartGrid, pkBand. (Its styles: styles.css "THE CHART KIT", classes ck-….) */
 
 /**
  * The tip's inside: the period, then one line per series — every series, in the order given, whether or not it has a value.
@@ -1690,7 +1690,7 @@ function pkChartWire(host, o) {
  * edges; fmt(v) the axis label at the left (x1 - 8), or null for none; extra(cls) more classes (each page keeps its own class too).
  * Returns the svg markup.
  */
-function pkGrid(y, x1, x2, top, fmt, cls) {
+function pkChartGrid(y, x1, x2, top, fmt, cls) {
   let g = '';
   for (let i = 0; i <= 4; i++) {
     const v = top * i / 4, yy = y(v).toFixed(1);
