@@ -150,6 +150,32 @@ browser: `localStorage.setItem('sellora.grid', 'off')` (the layout's `classic` s
 it is `public/pk-grid.css` (tokens only, so dark mode follows). Tests: `tests/sellora-grid-test.js` and
 `tests/sellora-grid-chrome-test.js` (headless Chrome, served and blocked).
 
+### Paging: the first page at once, the next two in the background, the rest when reached (17 Dec 2026)
+
+Tabulator measures every row it draws. Handed a whole page of the table at once (100 rows on Search Term Analysis, up to
+500 elsewhere) it took seconds to appear, and again on every page (in headless Chrome with 1,200 made-up search terms:
+18 s for 100 rows, 87 s for 250). Two causes, two fixes:
+
+- **The look had `:has()` rules**, and Chrome checked the whole page again for every row it measured. `pk-grid.css` has none
+  now: `grid.js` marks the same cells with classes as it reads them (`pkg-sorts` a sortable heading, `pkg-ctlbox` /
+  `pkg-ctl` a part holding a button, a choice or a tick box, `pkg-two` a name with a small line under it). The marks go on a
+  copy of the cell, never on the page's table. Screenshots of every Advertising page are the same as before.
+- **The grid draws a page of 25 rows at a time** (`PKG_PAGE`, about one screen): the first page as the table opens (or the
+  rows down to the bottom of the screen, when redrawn while scrolled down), the next two pages (`PKG_AHEAD`) right after,
+  in the background, one page per idle moment, and any later page only when the person scrolls to within two pages of
+  the last row drawn. Rows drawn stay drawn: a tick or an opened row never shortens the table, and while Tabulator empties
+  and refills it the table's place is held, so the screen no longer jumps to the top after a tick far down (it did since
+  UI 3).
+
+Same test data after: the first rows show in about 2 s (100 or 250 a page), the next page in under 2 s. Nothing is read
+again for it: every row is already in the page, made by the page's own code from the data it read once (each cache is
+read once per visit, shared by every screen that needs it, kept in this browser, and the backend only asks Supabase
+whether it changed). The totals row is still the page's own figure for every row after its filters, never the rows
+drawn so far. The page's own pager (100 or 500 a page) is unchanged; each of its pages opens the same way. Tests:
+`tests/sellora-grid-paging-test.js` (no `:has()`, how many rows, the plan in the code) and
+`tests/sellora-grid-paging-chrome-test.js` (headless Chrome, 1,218 terms: 25 → 75 → 100 rows, totals, a tick far down,
+Next, 250 a page).
+
 ## Save errors in plain words
 
 A failed save never shows the database's code or its English ("Not saved: permission-denied."). `core/save-errors.js`
