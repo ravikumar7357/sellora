@@ -184,8 +184,8 @@ three lists for its own names.
 
 `tests/sellora-theme-tokens-test.js` checks the lists (the two dark lists identical, every light colour with a dark
 value) and that the fixed colours in `styles.css`, `runtime/ppc-layout.css` and `src/app/ads/*.js` never go up (today:
-0). `tests/sellora-dark-chrome-test.js` opens every screen in the menu in headless Chrome, switches the theme with the
-real button, and fails on text under 4.5:1 (3:1 for large text), a white card or table in dark, or a chart left in the
+0). `tests/sellora-dark-chrome-test.js` opens every screen in the menu in headless Chrome (the Advertising pages on
+`tests/sellora-ads-harness.js`'s made-up ads data, the others on the sales stand-ins), switches the theme with the real button, and fails on text under 4.5:1 (3:1 for large text), a white card or table in dark, or a chart left in the
 old colours; screenshots go to `DARK_SHOTS` (or the OS temp folder).
 
 ## The copied tests
