@@ -1846,7 +1846,7 @@ function imCard(slot, url, opts) {
   const label = slot === 'SWCH' ? 'Swatch' : slot === 'MAIN' ? 'Main' : slot;
   const pic = url
     ? `<img src="${imEsc(url)}" alt="${label}" loading="lazy" draggable="false"
-         style="width:100%;height:100%;object-fit:contain;background:#fff">`
+         style="width:100%;height:100%;object-fit:contain;background:var(--pic-bg)">`
     : `<div class="muted" style="font-size:11px">empty</div>`;
   const tools = opt.edit ? `<div style="display:flex;gap:4px;justify-content:center;margin-top:4px;flex-wrap:wrap">
       ${slot !== 'SWCH' && slot !== 'MAIN' ? `<button class="ghost im-b" data-act="left" data-slot="${slot}" title="Move left">◀</button>` : ''}
