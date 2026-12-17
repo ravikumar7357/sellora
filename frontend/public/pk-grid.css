@@ -1,0 +1,94 @@
+/* Sellora's look for the Advertising tables drawn with Tabulator (src/app/core/grid.js, UI 3). Loaded with the library, only
+ * when a page with a table opens. Every colour is a token of src/styles.css (light and dark), so the theme switch follows.
+ * Calm and clear, a little colour: a brand-tinted header with a brand line under it, a soft hover, a ticked row in --brand-bg,
+ * a tinted totals row, figures in tabular numbers, the page's own good / bad colours kept on every cell. */
+
+/* the page's own table: kept (it still works), not shown while the grid draws its rows */
+table.pkg-src { display: none !important; }
+.pkg.hide { display: none; }
+
+.pkg.tabulator {
+  background: var(--card, #fff); border: 1px solid var(--card-line, #EDF0F6); border-radius: 12px; font-size: 13px; color: var(--ink, #101828);
+  font-variant-numeric: tabular-nums;
+}
+/* the header: a brand tint, a brand line, clear 12px headings */
+.pkg.tabulator .tabulator-header {
+  background: color-mix(in srgb, var(--brand, #2F6FED) 6%, var(--card, #fff)); color: var(--muted, #4D5A70); font-weight: 600;
+  border-bottom: 2px solid color-mix(in srgb, var(--brand, #2F6FED) 45%, var(--card-line, #EDF0F6)); z-index: 20;
+}
+.pkg.tabulator .tabulator-header.pkg-pinned { box-shadow: 0 6px 10px -6px rgba(16, 24, 40, .22); }
+.pkg.tabulator .tabulator-header .tabulator-col {
+  background: transparent; border-right: 0;
+}
+.pkg.tabulator .tabulator-header .tabulator-frozen { background: color-mix(in srgb, var(--brand, #2F6FED) 6%, var(--card, #fff)); }
+.pkg.tabulator .tabulator-header .tabulator-col .tabulator-col-content { padding: 8px 10px; }
+.pkg.tabulator .tabulator-header .tabulator-col .tabulator-col-title { white-space: normal; font-size: 12px; line-height: 15px; }
+.pkg .pkg-h { cursor: default; }
+.pkg .pkg-h:has([data-sort]), .pkg .tabulator-col:has(th), .pkg .pkg-h .sta-sort { cursor: pointer; }
+.pkg .pkg-h button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.pkg.tabulator .tabulator-header .tabulator-col:hover { background: color-mix(in srgb, var(--brand, #2F6FED) 10%, var(--card, #fff)); }
+
+/* rows: 36 or 40 px (the row height is Tabulator's rowHeight), one line each, the whole text on hover */
+.pkg .tabulator-row { background: var(--card, #fff); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--line, #E8ECF3); }
+.pkg .tabulator-row.tabulator-row-even { background: var(--card, #fff); }
+.pkg .tabulator-row .tabulator-cell { border-right: 0; padding: 0 10px; }
+.pkg .tabulator-row .tabulator-cell.tabulator-frozen { background: inherit; }
+.pkg .tabulator-row .tabulator-cell.tabulator-frozen.tabulator-frozen-left,
+.pkg.tabulator .tabulator-header .tabulator-frozen.tabulator-frozen-left { border-right: 1px solid var(--line, #E8ECF3); }
+.pkg .tabulator-row:hover { background: var(--hover, #F1F4F9); }
+.pkg .tabulator-row.pkg-sel, .pkg .tabulator-row.pkg-sel:hover { background: var(--brand-bg, #EAF1FE); box-shadow: inset 3px 0 0 var(--brand, #2F6FED), inset 0 -1px 0 var(--line, #E8ECF3); }
+.pkg .tabulator-row:focus-within { outline: 2px solid var(--brand, #2F6FED); outline-offset: -2px; }
+.pkg :is(button, a, input, select, summary):focus-visible { outline: 2px solid var(--brand, #2F6FED); outline-offset: 1px; border-radius: 4px; }
+
+.pkg .pkg-c {
+  display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; max-height: 100%; overflow: hidden; white-space: nowrap; line-height: 18px;
+}
+.pkg .pkg-c * { white-space: nowrap !important; }
+.pkg .pkg-c br { display: none; }
+/* text gives way ("…", the whole text on hover); badges, buttons, ticks and choices always show whole */
+.pkg .pkg-c > * { margin-top: 0 !important; margin-bottom: 0 !important; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.pkg .pkg-c > :is(button, input, select, label, .ui-badge, .pk-t, .sta-btn), .pkg .pkg-c > :has(button, input, select) { flex: none; overflow: visible; }
+.pkg .pkg-c > :has(button, select) { display: inline-flex; align-items: center; gap: 4px; }
+.pkg .pkg-c > small, .pkg .pkg-c small { font-size: 12px; color: var(--muted, #4D5A70); }
+.pkg .pkg-c :is(button, .sta-btn) { vertical-align: middle; }
+.pkg .pkg-num .pkg-c, .pkg .pkg-c.num { justify-content: flex-end; text-align: right; }
+.pkg .pkg-c.sta-next { min-width: 0; }
+
+/* the first column: a name (and its product or brand line) on two lines, each cut with "…", the whole name on hover */
+.pkg .pkg-first .pkg-c { line-height: 16px; }
+.pkg .pkg-first .pkg-c > :is(div, span):not(.ui-badge) { display: block; flex: 1 1 auto; }
+.pkg .pkg-first .pkg-c > :is(div, span):not(.ui-badge) > * { display: block; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+.pkg .pkg-first .pkg-c .sta-under { display: flex; gap: 4px; margin: 2px 0 0; }
+.pkg .pkg-first .pkg-c .ui-badge { line-height: 14px; }
+.pkg .pkg-first .pkg-c > input { margin: 0 2px 0 0; }
+.pkg .pkg-first .pk-prod { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pkg .pkg-first .pk-pic, .pkg .pkg-first .pk-pic img { width: 28px; height: 28px; flex: none; }
+.pkg .pkg-first .pk-pmid { min-width: 0; display: block; }
+.pkg .pkg-first .pk-pmid > div { display: block; overflow: hidden; text-overflow: ellipsis; }
+.pkg .pkg-first .pk-ptitle { font-weight: 600; }
+.pkg .pkg-first .pk-pids { font-size: 12px; color: var(--muted, #4D5A70); }
+
+/* rows drawn across the width (a group heading, "Nothing matches.") */
+.pkg .tabulator-row.pkg-row-full > .tabulator-cell { visibility: hidden; }
+.pkg .pkg-full { position: absolute; inset: 0; display: flex; align-items: center; gap: 0; padding: 0 10px; background: inherit; z-index: 12; }
+.pkg .pkg-full .pkg-fc { min-width: 0; }
+.pkg .tabulator-row.grp, .pkg .tabulator-row.sta-grprow { background: color-mix(in srgb, var(--brand, #2F6FED) 4%, var(--card, #fff)); }
+.pkg .tabulator-row.sta-subrow { background: var(--soft, #FBFCFE); }
+
+/* the totals row: pinned at the bottom of the table, in view while the table runs past the screen */
+.pkg.tabulator .tabulator-footer { background: var(--card, #fff); border-top: 0; color: var(--ink, #101828); position: relative; z-index: 20; }
+.pkg.tabulator .tabulator-footer.pkg-pinned { box-shadow: 0 -6px 10px -6px rgba(16, 24, 40, .22); }
+.pkg.tabulator .tabulator-footer .tabulator-calcs-holder,
+.pkg.tabulator .tabulator-footer .tabulator-calcs-holder .tabulator-row {
+  background: color-mix(in srgb, var(--brand, #2F6FED) 9%, var(--card, #fff)) !important; border: 0; border-top: 2px solid color-mix(in srgb, var(--brand, #2F6FED) 45%, var(--card-line, #EDF0F6));
+}
+.pkg.tabulator .tabulator-footer .tabulator-calcs-holder:only-child { margin-bottom: 0; }
+.pkg.tabulator .tabulator-footer .tabulator-row .tabulator-cell { font-weight: 700; }
+.pkg.tabulator .tabulator-footer .tabulator-row .tabulator-cell small { font-weight: 500; color: var(--muted, #4D5A70); }
+.pkg.tabulator .tabulator-footer-contents:empty { display: none; }
+
+/* the rows switch in the ⋯ menu */
+.sx-menu .pkg-rowsbtn { display: block; width: 100%; text-align: left; }
+
+/* being drawn: off screen at the table's width, the page's own table still showing */
+.pkg.pkg-wait { position: absolute !important; left: -100000px; top: 0; visibility: hidden; }

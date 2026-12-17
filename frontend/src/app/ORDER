@@ -17,6 +17,7 @@ research/fee-tables.js
 core/backend.js
 core/stock-doc.js
 core/page-kit.js
+core/grid.js
 sales/brand-analytics.js
 inventory/inventory-age.js
 reimb/reimb-core.js

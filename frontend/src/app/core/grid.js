@@ -1,0 +1,426 @@
+/* ================= CORE · THE GRID (UI 3, 17 Dec 2026) =================
+ * Screens: none of its own. The Advertising pages' tables drawn with Tabulator 6.7.1 (MIT, a copied file served from our own
+ * site: public/vendor/tabulator-6.7.1/, never npm, never a CDN). THE PAGE'S OWN CODE STILL MAKES EVERY ROW AND EVERY FIGURE:
+ * it draws its <table> exactly as before (the tests read it), pkTableKit frames it, and pkGrid draws the same rows with
+ * Tabulator in its place. The page's table stays in the page, hidden (class pkg-src), and stays the one that works:
+ *   - every click, tick, choice and typing in the grid is passed to the same place in the page's table (pkGridEv), so the
+ *     page's own handlers run exactly as they did (Next step, ticks, Show paths, Details, the side panel, sort);
+ *   - any redraw or change of the page's table is seen (a MutationObserver) and the grid follows on the next frame.
+ * What the grid adds: rows 36 px (compact) or 40 px (comfortable), one switch in the ⋯ menu and the Columns menu, kept in this
+ * browser (localStorage sellora.grid.rows); the first column frozen (a product: name and ASIN on two lines; a long campaign
+ * name keeps its END, "…" in the middle; the full text on hover); the agreed column order (name, verdict, next step, Spend,
+ * Sales, ACoS, Orders, CPC, CVR, Impressions, then the page's other columns); a totals row pinned at the bottom (the page's
+ * figures of the rows after filters, pkTableKit's o.totals: sums, ACoS / CPC / CVR from the sums, never averaged; and the
+ * page's own "Total" row, when it draws one); pkTableKit's column picker (same key, sellora.cols.<page>); row hover, a ticked
+ * row tinted, keyboard focus visible; header sort (the page's own: a header click is the page's header click), saved in the
+ * address (#st?…&sort=ACoS~desc) and read back when the page opens. Only the page scrolls: the header sticks under the bar and
+ * the totals row stays in view while the table runs past the bottom of the screen; long tables keep the page's 500-row pages.
+ * NEVER BLANK: the library loads only when a page with a table opens; if it does not load (blocked, offline) or throws, the
+ * page's own table is shown as today. Off switch: localStorage 'sellora.grid' = 'off' (or the layout's 'classic').
+ * Main names: pkGrid (called by pkTableKit), pkGridOrder, pkGridTotals, pkGridMid, pkGridLoad. Tests: tests/sellora-grid-test.js
+ * (the wrapper and the pages' totals) and tests/sellora-grid-chrome-test.js (headless Chrome: served and blocked). */
+
+const PKG_LIB = { v: '6.7.1', js: 'vendor/tabulator-6.7.1/tabulator.min.js', css: 'vendor/tabulator-6.7.1/tabulator.min.css', own: 'pk-grid.css' };
+const PKG_ROWS_KEY = 'sellora.grid.rows';   // 'compact' (36 px, the default) | 'comfortable' (40 px)
+const PKG_OFF_KEY = 'sellora.grid';         // 'off': every table as the page draws it
+const PKG_H = { compact: 36, comfortable: 40 };
+const PKG = { lib: null, grids: {}, open: '', openN: 0, pinT: 0, warned: false, wired: false };
+const pkgLs = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* this visit only */ } } };
+const pkGridRowsMode = () => (pkgLs.get(PKG_ROWS_KEY) === 'comfortable' ? 'comfortable' : 'compact');
+// Off: switched off, or no browser to draw in (a test's stub page).
+const pkGridOff = () => pkgLs.get(PKG_OFF_KEY) === 'off' || pkgLs.get('sellora.layout') === 'classic'
+  || typeof window === 'undefined' || typeof document === 'undefined' || !document.head || typeof document.createElement !== 'function'
+  || typeof MutationObserver !== 'function' || typeof requestAnimationFrame !== 'function';
+
+/* ---------- the agreed column order ---------- */
+// The figures, in order, by their heading (Ad sales = Sales; "Impr." = Impressions).
+const PKG_FIGS = [/^(ad )?spend\b/i, /^(ad )?sales\b/i, /^acos\b/i, /^(ad )?orders\b/i, /^cpc\b/i, /^cvr\b/i, /^impr(\.|essions)?\b/i];
+const PKG_VERDICT = /^verdict\b/i;
+const PKG_NEXT = /^(next step|what to do|action|change|recommendation)$/i;
+/**
+ * The columns' order on screen: indexes into heads. lead: how many leading columns are the name (frozen; 1, or 2 when the first
+ * heading is only a tick box); act: pkTableKit's action columns (o.act). Name, verdict, next step, Spend, Sales, ACoS, Orders,
+ * CPC, CVR, Impressions, then every other column in the page's own order. A page without one of these just skips it.
+ */
+function pkGridOrder(heads, act, lead) {
+  const n = heads.length, out = [], used = new Set();
+  const take = i => { if (i >= 0 && i < n && !used.has(i)) { used.add(i); out.push(i); } };
+  const L = Math.max(1, Math.min(n, lead || (n > 1 && !heads[0] ? 2 : 1)));
+  for (let i = 0; i < L; i++) take(i);
+  const ax = typeof pkActIx === 'function' ? pkActIx(heads, act) : [];
+  const next = ax.length ? ax : heads.map((h, i) => (i >= L && PKG_NEXT.test(h) ? i : -1)).filter(i => i >= 0);
+  heads.forEach((h, i) => { if (i >= L && PKG_VERDICT.test(h) && next.length) take(i); });
+  next.forEach(take);
+  PKG_FIGS.forEach(re => take(heads.findIndex((h, i) => i >= L && re.test(h))));
+  heads.forEach((h, i) => take(i));
+  return out;
+}
+
+/* ---------- the totals row ---------- */
+// Each figure from the sums (pkFigs: ACoS = spend ÷ sales, CPC = spend ÷ clicks, CVR = orders ÷ clicks), by heading.
+const PKG_TOT = [
+  [/^(ad )?spend\b/i, f => pkMoney(f.sp)], [/^(ad )?sales\b/i, f => pkMoney(f.s)], [/^acos\b/i, f => pkPct(f.acos)], [/^(ad )?orders\b/i, f => pkInt(f.o)],
+  [/^clicks\b/i, f => pkInt(f.c)], [/^cpc\b/i, f => pkMoney(f.cpc)], [/^cvr\b/i, f => pkPct(f.cvr)], [/^impr(\.|essions)?\b/i, f => pkInt(f.i)],
+  [/^ctr\b/i, f => pkPct(f.ctr)], [/^roas\b/i, f => (f.sp > 0 && f.s != null ? (f.s / f.sp).toFixed(2) : PK_NA)], [/^units\b/i, f => pkInt(f.u)],
+];
+/**
+ * The totals row's cells, by column index: { i: html }. t = { sp, s, o, c, i, u (sums; null = not read), n (rows), what } — the
+ * page's rows after its filters (every row, not only the 500 shown). The first column says what it adds up.
+ */
+function pkGridTotals(heads, t) {
+  if (!t) return null;
+  const f = pkFigs(t) || {}, out = {};
+  heads.forEach((h, i) => {
+    const m = i > 0 && PKG_TOT.find(([re]) => re.test(h));
+    if (m) out[i] = pkEsc(m[1](f));
+  });
+  out[0] = `<b>Total</b>${pkHas(t.n) ? ` <small>· ${pkInt(t.n)} ${pkEsc(t.what || 'rows')}</small>` : ''}`;
+  return out;
+}
+
+/* ---------- names: a campaign keeps its end ---------- */
+// "SP - Runner - Broad - Launch Q4 2026 - exact" → "SP - Runner…Launch Q4 2026 - exact": the part that tells campaigns apart stays.
+function pkGridMid(s, max) {
+  const t = String(s == null ? '' : s), m = Math.max(12, max || 44);
+  if (t.length <= m) return t;
+  const end = Math.ceil((m - 1) * 0.62), start = m - 1 - end;
+  return t.slice(0, start).trimEnd() + '…' + t.slice(t.length - end).trimStart();
+}
+
+/* ---------- sort in the address ---------- */
+// The column the page sorts by, from its heading: the arrow it shows (▲ ↑ ascending, ▼ ↓ descending) or aria-sort.
+function pkGridSortOf(heads, cells) {
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i];
+    if (!c) continue;
+    const a = c.getAttribute ? c.getAttribute('aria-sort') : '';
+    const txt = String(c.textContent || '').trim();
+    const dir = a === 'ascending' || /[▲↑]$/.test(txt) ? 'asc' : a === 'descending' || /[▼↓]$/.test(txt) ? 'desc' : '';
+    if (dir) return { name: heads[i], dir };
+  }
+  return null;
+}
+const pkGridSortTxt = s => (s ? s.name + '~' + s.dir : '');
+function pkGridSortRead(v) {
+  const m = /^(.+)~(asc|desc)$/.exec(String(v || ''));
+  return m ? { name: m[1], dir: m[2], tries: 0 } : null;
+}
+// What a header click does: the page's own sort control in that heading.
+const pkGridSortEl = th => (th && th.matches && th.matches('[data-sort]') ? th : th && th.querySelector ? th.querySelector('[data-sort],[data-igsort],[data-sk],button') || th : th);
+
+/* ---------- the library: only when a page with a table opens ---------- */
+function pkGridLoad() {
+  if (typeof window !== 'undefined' && window.Tabulator) return Promise.resolve(true);
+  if (PKG.lib) return PKG.lib;
+  const one = (tag, attrs) => new Promise(res => {
+    let done = false;
+    const end = ok => { if (!done) { done = true; res(ok); } };
+    try {
+      const el = document.createElement(tag);
+      Object.assign(el, attrs);
+      el.onload = () => end(true);
+      el.onerror = () => end(false);
+      document.head.appendChild(el);
+    } catch (e) { end(false); }
+    setTimeout(() => end(false), 15000);
+  });
+  PKG.lib = Promise.all([one('script', { src: PKG_LIB.js, async: true }), one('link', { rel: 'stylesheet', href: PKG_LIB.css }), one('link', { rel: 'stylesheet', href: PKG_LIB.own })])
+    .then(r => r[0] && r[1] && !!window.Tabulator);
+  return PKG.lib;
+}
+
+/* ---------- reading the page's table ---------- */
+// A cell's look carried over: its classes (not the frame's), its tooltip.
+const pkgCls = el => String(el.className || '').split(/\s+/).filter(c => c && !/^(pk-colx|pk-pin|sta-stick)$/.test(c)).join(' ');
+const pkgTip = (el, first) => {
+  const t = el.getAttribute && el.getAttribute('title');
+  if (t) return t;
+  if (!first) return '';
+  return String(el.textContent || '').replace(/\s+/g, ' ').trim();
+};
+function pkgWrap(el, key, first, extra) {
+  let html = el.innerHTML;
+  // a long plain name (a campaign): its end kept, the whole name on hover
+  if (first && !/[<>]/.test(html) && html.length > 44) html = pkEsc(pkGridMid(el.textContent, 44));
+  const tip = pkgTip(el, first);
+  return `<div class="pkg-c ${pkgCls(el)}${extra ? ' ' + extra : ''}" data-pkg="${key}"${tip ? ` title="${pkEsc(tip)}"` : ''}>${html}</div>`;
+}
+// The body's rows → the grid's data. A row whose cells do not match the columns one to one (a group heading, "Nothing
+// matches.", a row spanning columns) is drawn across the whole width, as the page draws it. The page's own "Total" row
+// (tr.tot) goes to the pinned totals row.
+function pkgRead(G, t, n) {
+  const trs = t.tBodies ? [...t.tBodies].flatMap(b => [...b.rows]) : [];
+  const data = [], tot = {};
+  let hasTot = false;
+  G.trs = trs;
+  trs.forEach((tr, r) => {
+    const cells = [...tr.cells];
+    const spans = cells.map(td => Number((td.dataset || {}).pkspan) || td.colSpan || 1);
+    const whole = spans.reduce((a, b) => a + b, 0);
+    if (tr.classList.contains('tot') && whole === n) {
+      let col = 0;
+      cells.forEach((td, k) => { tot[col] = pkgWrap(td, r + ':' + k, false); col += spans[k]; });
+      hasTot = true;
+      return;
+    }
+    const d = { _i: r, _cls: tr.className || '', _sel: tr.classList.contains('sel') || !!tr.querySelector('input[type=checkbox][data-sel]:checked,input[type=checkbox][data-pkwtick]:checked') };
+    if (cells.length !== n || spans.some(s => s > 1)) {
+      d._full = '<div class="pkg-full">' + cells.map((td, k) => pkgWrap(td, r + ':' + k, false, 'pkg-fc').replace('class="pkg-c', `style="flex:${spans[k]} 1 0" class="pkg-c`)).join('') + '</div>';
+    } else cells.forEach((td, k) => { d['c' + k] = pkgWrap(td, r + ':' + k, k === 0); });
+    data.push(d);
+  });
+  return { data, tot: hasTot ? tot : null };
+}
+
+/* ---------- the grid ---------- */
+/**
+ * pkGrid(id, o): the page's table (element id), framed by pkTableKit, drawn with Tabulator. o = pkTableKit's options:
+ * { page, act, picker, totals: { sp, s, o, c, i, u, n, what } (the rows after filters), lead (leading name columns) }.
+ * Called by pkTableKit after each draw; later changes to the table are followed on their own. → the grid's record, or null
+ * (off, or the library not loaded yet: the page's own table shows meanwhile).
+ */
+function pkGrid(id, o) {
+  if (pkGridOff()) return null;
+  const t = typeof $ === 'function' ? $(id) : null;
+  if (!t || !t.tagName || !t.parentElement) return null;
+  pkgWire();
+  let G = PKG.grids[id];
+  if (!G || G.t !== t) {
+    if (G) pkgDrop(id);
+    G = PKG.grids[id] = { id, t, o: o || {}, tab: null, built: false, dead: false, sig: '', want: null };
+    G.obs = new MutationObserver(() => pkgSoon(G));
+    G.obs.observe(t, { childList: true, subtree: true, attributes: true, characterData: true });
+  }
+  G.o = o || G.o || {};
+  // the sort the page was opened with (its address: pkHashSet keeps "sort" while the page rewrites its filters), once per opening
+  const tab = typeof TAB_NOW !== 'undefined' ? TAB_NOW : '';
+  if (tab && PKG.open !== tab) { PKG.open = tab; PKG.openN++; }
+  if (G.openN !== PKG.openN) { G.openN = PKG.openN; G.want = tab && typeof pkHashGet === 'function' ? pkGridSortRead(pkHashGet(tab).sort) : null; }
+  if (G.dead) return null;
+  if (typeof window !== 'undefined' && window.Tabulator) pkgSync(G);
+  else pkGridLoad().then(ok => { if (ok) pkgSync(G); else { G.dead = true; pkgShowOwn(G); } });
+  return G;
+}
+function pkgSoon(G) {
+  if (G.soon) return;
+  G.soon = true;
+  requestAnimationFrame(() => { G.soon = false; if (PKG.grids[G.id] === G && !G.dead && window.Tabulator) pkgSync(G); });
+}
+// The page's own table back on screen (no library, an error, nothing to draw).
+function pkgShowOwn(G) {
+  if (G.t.classList.contains('pkg-src')) G.t.classList.remove('pkg-src');
+  if (G.host) G.host.classList.add('hide');
+  if (G.obs) G.obs.takeRecords();
+}
+function pkgDrop(id) {
+  const G = PKG.grids[id];
+  if (!G) return;
+  try { if (G.obs) G.obs.disconnect(); if (G.tab) G.tab.destroy(); } catch (e) { /* gone */ }
+  if (G.host && G.host.parentElement) G.host.remove();
+  if (G.t && G.t.classList) G.t.classList.remove('pkg-src');
+  delete PKG.grids[id];
+}
+function pkgSync(G) {
+  const t = G.t;
+  if (!t.isConnected) { pkgDrop(G.id); return; }
+  try {
+    const hc = pkHeadCols(t), heads = pkHeads(t), n = heads.length;
+    if (n < 2 || !t.tBodies || !t.tBodies.length) { pkgShowOwn(G); return; }
+    // the sort asked for by the address: the page's own header clicked (at most twice: once for the column, once for the way)
+    const now = pkGridSortOf(heads, hc);
+    if (G.want) {
+      const w = G.want, i = heads.indexOf(w.name);
+      if (i < 0 || w.tries >= 2 || (now && now.name === w.name && now.dir === w.dir)) G.want = null;
+      else { w.tries++; const el = pkGridSortEl(hc[i]); if (el && el.click) { el.click(); return; } G.want = null; }
+    }
+    const lead = G.o.lead || (n > 1 && !heads[0] ? 2 : 1);
+    const order = pkGridOrder(heads, G.o.act, lead);
+    const hidden = hc.map((c, i) => (c && c.classList && c.classList.contains('pk-colx') ? i : -1)).filter(i => i >= 0);
+    const read = pkgRead(G, t, n);
+    const figs = pkGridTotals(heads, G.o.totals);
+    const tot = figs || read.tot ? Object.assign({}, read.tot || {}, figs || {}) : null;
+    if (tot && figs && read.tot && read.tot[0]) tot[0] = read.tot[0];   // the page's own words for its total
+    G.tot = tot;
+    const mode = pkGridRowsMode();
+    const sig = JSON.stringify([heads, order, hidden, lead, mode, !!tot]);
+    if (!G.host) {
+      G.host = document.createElement('div');
+      G.host.className = 'pkg';
+      G.host.addEventListener('click', e => pkGridEv(G, e), true);
+      G.host.addEventListener('change', e => pkGridEv(G, e), true);
+      G.host.addEventListener('input', e => pkGridEv(G, e), true);
+      t.parentElement.insertBefore(G.host, t.nextSibling);
+    }
+    if (G.host.previousElementSibling !== t) t.parentElement.insertBefore(G.host, t.nextSibling);   // the page moved its table
+    G.hc = hc;
+    G.host.dataset.rows = mode;
+    if (sig !== G.sig || !G.tab) {
+      if (G.tab) { try { G.tab.destroy(); } catch (e) { /* rebuilt below */ } }
+      G.sig = sig;
+      G.built = false;
+      G.data = read.data;
+      // built off screen at the table's width; the page's table stays until the grid is drawn (an error: it simply stays)
+      G.host.classList.add('pkg-wait');
+      G.host.style.width = t.parentElement.clientWidth + 'px';
+      const tab = G.tab = new window.Tabulator(G.host, pkgOptions(G, heads, hc, order, hidden, lead, mode, !!tot));
+      tab.on('tableBuilt', () => {
+        if (G.tab !== tab) return;
+        G.built = true;
+        G.host.classList.remove('pkg-wait');
+        G.host.style.width = '';
+        if (!G.t.classList.contains('pkg-src')) G.t.classList.add('pkg-src');
+        G.obs.takeRecords();
+        if (G.data !== read.data) tab.replaceData(G.data);
+        tab.redraw(true);
+        pkgAfter(G);
+      });
+      setTimeout(() => { if (G.tab === tab && !G.built) { G.dead = true; pkgShowOwn(G); } }, 5000);
+    } else {
+      // the headings' own content (a sort arrow, the tick-all box), then the rows
+      G.host.querySelectorAll('.pkg-h[data-pkg]').forEach(el => { const c = hc[Number(el.dataset.pkg.slice(2))]; if (c && el.innerHTML !== c.innerHTML) el.innerHTML = c.innerHTML; });
+      G.data = read.data;
+      if (G.built) G.tab.replaceData(read.data).then(() => pkgAfter(G));
+    }
+    if (G.built && !t.classList.contains('pkg-src')) t.classList.add('pkg-src');
+    G.host.classList.remove('hide');
+    // the address: the column the page sorts by
+    pkgSortSave(now);
+    G.obs.takeRecords();
+  } catch (e) {
+    if (!PKG.warned) { PKG.warned = true; console.warn('Sellora grid: the page\'s own table is shown', e); }
+    G.dead = true;
+    pkgShowOwn(G);
+  }
+}
+function pkgSortSave(now) {
+  const tab = typeof TAB_NOW !== 'undefined' ? TAB_NOW : '';
+  if (!tab || typeof pkHashGet !== 'function') return;
+  const h = pkHashGet(tab), v = pkGridSortTxt(now);
+  if ((h.sort || '') === v) return;
+  if (v) h.sort = v; else delete h.sort;
+  pkHashSet(tab, h);
+}
+function pkgOptions(G, heads, hc, order, hidden, lead, mode, hasTot) {
+  const act = typeof pkActIx === 'function' ? pkActIx(heads, G.o.act) : [];
+  const columns = order.map((ci, pos) => {
+    const c = hc[ci], num = !!(c && c.classList && c.classList.contains('num'));
+    const col = {
+      title: heads[ci] || ' ', field: 'c' + ci, headerSort: false, resizable: true, frozen: pos < lead, visible: !hidden.includes(ci),
+      hozAlign: num ? 'right' : 'left', headerHozAlign: num ? 'right' : 'left', vertAlign: 'middle',
+      minWidth: pos < lead ? (heads[ci] ? 220 : 40) : 64, maxWidth: pos < lead ? 340 : act.includes(ci) ? 420 : 300,
+      cssClass: [num ? 'pkg-num' : '', pos === lead - 1 ? 'pkg-first' : ''].filter(Boolean).join(' ') || undefined,
+      titleFormatter: () => `<div class="pkg-h" data-pkg="h:${ci}">${c ? c.innerHTML : ''}</div>`,
+      formatter: cell => cell.getValue() || '',
+    };
+    if (hasTot) { col.bottomCalc = () => (G.tot && G.tot[ci] != null ? G.tot[ci] : ''); col.bottomCalcFormatter = cell => cell.getValue() || ''; }
+    return col;
+  });
+  return {
+    data: G.data, columns, index: '_i', layout: 'fitDataStretch', renderVertical: 'basic', rowHeight: PKG_H[mode],
+    columnHeaderVertAlign: 'bottom', placeholder: '', movableColumns: false, headerVisible: true,
+    rowFormatter: row => {
+      const el = row.getElement(), d = row.getData();
+      el.className = String(el.className).split(/\s+/).filter(x => /^tabulator-/.test(x)).join(' ') + ' ' + (d._cls || '') + (d._sel ? ' pkg-sel' : '') + (d._full ? ' pkg-row-full' : '');
+      const had = el.querySelector(':scope > .pkg-full');
+      if (had) had.remove();
+      if (d._full) el.insertAdjacentHTML('beforeend', d._full);
+    },
+  };
+}
+// After a draw: the rows switch in the ⋯ menu, the header and the totals placed.
+function pkgAfter(G) {
+  pkgMenu(G);
+  pkGridPin();
+}
+
+/* ---------- the grid's controls are the page's ---------- */
+// The page's element at the same place: data-pkg="h:<column>" a heading, "<row>:<cell>" a body cell; then the same child path.
+function pkgOrig(G, root) {
+  const k = root.dataset.pkg;
+  if (k.startsWith('h:')) return (G.hc || [])[Number(k.slice(2))] || null;
+  const [r, c] = k.split(':').map(Number), tr = (G.trs || [])[r];
+  return tr && tr.cells ? tr.cells[c] || null : null;
+}
+function pkgPath(root, el) {
+  const p = [];
+  while (el && el !== root) { const par = el.parentElement; if (!par) return null; p.unshift([...par.children].indexOf(el)); el = par; }
+  return el === root ? p : null;
+}
+const pkgWalk = (el, p) => p.reduce((x, i) => (x && x.children ? x.children[i] : null), el);
+// The fields of a cell as the page's: ticks, choices, typed values, what is disabled.
+function pkgFields(root, orig) {
+  const a = root.querySelectorAll('input,select,textarea'), b = orig.querySelectorAll('input,select,textarea');
+  if (a.length !== b.length) return;
+  a.forEach((x, i) => { const y = b[i]; if ('checked' in y) x.checked = y.checked; if (x.value !== y.value && x.type !== 'checkbox' && x.type !== 'radio') x.value = y.value; x.disabled = y.disabled; });
+}
+function pkGridEv(G, e) {
+  const tg = e.target, root = tg && tg.closest ? tg.closest('[data-pkg]') : null;
+  if (!root || !G.host.contains(root)) return;
+  const orig = pkgOrig(G, root);
+  if (!orig) return;
+  const p = pkgPath(root, tg), o = (p && pkgWalk(orig, p)) || orig;
+  e.stopPropagation();
+  const box = tg.matches('input[type=checkbox],input[type=radio]');
+  const field = tg.matches('select,option,textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])');
+  if (e.type === 'click') {
+    if (field) return;                                   // a choice or typing: passed on as its change / input
+    if (!box) e.preventDefault();                        // the page's element does it (a link, a button, a row click)
+    if (root.dataset.pkg.startsWith('h:') && !box && !tg.closest('a,button,input,label')) { const s = pkGridSortEl(orig); if (s && s.click) s.click(); }
+    else if (o.click) o.click();
+    pkgFields(root, orig);
+    return;
+  }
+  if (box) return;                                       // a tick went over as its click
+  if ('value' in o && 'value' in tg) o.value = tg.value;
+  o.dispatchEvent(new Event(e.type, { bubbles: true }));
+}
+
+/* ---------- only the page scrolls: the header under the bar, the totals at the bottom of the screen ---------- */
+function pkgLine(host) {
+  let line = 0;
+  const side = document.querySelector('.side');
+  if (side && getComputedStyle(side).position === 'sticky') line = side.getBoundingClientRect().bottom;
+  const pane = host.closest('[id^="pane"]');
+  const bar = pane && (pane.querySelector('.sx-bar') || pane.querySelector('.px-toolbar'));
+  if (bar && getComputedStyle(bar).position === 'sticky') line = Math.max(line, bar.getBoundingClientRect().bottom);
+  return line;
+}
+function pkGridPin() {
+  if (typeof document === 'undefined') return;
+  const vh = window.innerHeight || 0;
+  Object.values(PKG.grids).forEach(G => {
+    const host = G.host;
+    if (!host || G.dead || host.classList.contains('hide') || !host.offsetParent) return;
+    const head = host.querySelector('.tabulator-header'), foot = host.querySelector('.tabulator-footer');
+    const r = host.getBoundingClientRect(), hh = head ? head.offsetHeight : 0, fh = foot ? foot.offsetHeight : 0, room = Math.max(0, r.height - hh - fh);
+    const line = pkgLine(host);
+    const down = r.top < line && r.bottom - hh > line ? Math.min(line - r.top, room) : 0;
+    const up = r.bottom > vh && r.top + hh + fh < vh ? Math.min(r.bottom - vh, room - down) : 0;
+    if (head) { head.style.transform = down > 0 ? `translateY(${Math.round(down)}px)` : ''; head.classList.toggle('pkg-pinned', down > 0); }
+    if (foot) { foot.style.transform = up > 0 ? `translateY(${-Math.round(up)}px)` : ''; foot.classList.toggle('pkg-pinned', up > 0); }
+  });
+}
+const pkgPinSoon = () => { if (!PKG.pinT) PKG.pinT = requestAnimationFrame(() => { PKG.pinT = 0; pkGridPin(); }); };
+
+/* ---------- rows: compact or comfortable ---------- */
+const pkGridRowsTxt = () => (pkGridRowsMode() === 'compact' ? 'Rows: compact · make them taller' : 'Rows: comfortable · make them compact');
+const pkGridRowsHtml = role => `<button type="button" class="sta-linkbtn pkg-rowsbtn" data-pkgrows="1"${role ? ' role="menuitem"' : ''} title="The tables' row height (36 or 40 px), kept in this browser">${pkGridRowsTxt()}</button>`;
+function pkGridRowsFlip() {
+  pkgLs.set(PKG_ROWS_KEY, pkGridRowsMode() === 'compact' ? 'comfortable' : 'compact');
+  document.querySelectorAll('[data-pkgrows]').forEach(b => { b.textContent = pkGridRowsTxt(); });
+  Object.values(PKG.grids).forEach(G => { if (!G.dead && window.Tabulator) pkgSync(G); });
+}
+// The switch in the page's ⋯ menu (Sellora's layout), after its downloads.
+function pkgMenu(G) {
+  const pane = G.host && G.host.closest('[id^="pane"]'), menu = pane && pane.querySelector('.sx-menu');
+  if (menu && !menu.querySelector('[data-pkgrows]')) menu.insertAdjacentHTML('beforeend', pkGridRowsHtml(true));
+}
+
+/* ---------- wiring: once ---------- */
+function pkgWire() {
+  if (PKG.wired || typeof window === 'undefined') return;
+  PKG.wired = true;
+  window.addEventListener('scroll', pkgPinSoon, { passive: true });
+  window.addEventListener('resize', pkgPinSoon);
+  document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-pkgrows]') : null; if (b) { e.preventDefault(); pkGridRowsFlip(); } });
+}

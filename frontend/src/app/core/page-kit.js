@@ -232,6 +232,9 @@ function pkHashGet(tab) {
 function pkHashSet(tab, o) {
   try {
     if (typeof TAB_NOW !== 'undefined' && TAB_NOW && TAB_NOW !== tab) return;
+    // the table's sort (core/grid.js writes it) stays when a page rewrites only its filters
+    const was = pkHashGet(tab).sort;
+    if (was && !Object.prototype.hasOwnProperty.call(o || {}, 'sort')) o = Object.assign({}, o, { sort: was });
     const q = new URLSearchParams(Object.entries(o || {}).filter(([, v]) => v != null && v !== '' && v !== false).map(([k, v]) => [k, String(v)])).toString();
     const want = '#' + tab + (q ? '?' + q : '');
     if (location.hash !== want) history.replaceState(history.state, '', location.pathname + location.search + want);
@@ -1454,6 +1457,8 @@ function pkTableKit(id, o) {
   if (heads.length) pkColsMark(t, hide, pin, w);
   const host = o.picker && typeof $ === 'function' ? $(o.picker) : null;
   if (host && heads.length > 2) host.innerHTML = pkColsPicker(page, id, heads, hidden, ax);
+  // UI 3: the same rows drawn with Tabulator (core/grid.js); the table above stays the page's, and shows when it cannot load
+  if (typeof pkGrid === 'function') pkGrid(id, Object.assign({}, o, { page }));
   return { heads, hidden, hide, pin, w };
 }
 // The picker: a "Columns" menu with a tick per column; the first and the action columns are not in it.
@@ -1461,7 +1466,8 @@ function pkColsPicker(page, id, heads, hidden, ax) {
   const can = heads.map((h, i) => [h, i]).filter(([h, i]) => h && i > 0 && !ax.includes(i));
   return `<details class="pk-colpick"><summary class="ghost" title="Show or hide columns (kept in this browser)">Columns${hidden.length ? ` <span class="sta-n">${hidden.length} hidden</span>` : ''}</summary>`
     + `<div class="pk-colmenu" role="group" aria-label="Columns">${can.map(([h]) => `<label><input type="checkbox" data-pkcol="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}" data-pkcolh="${pkEsc(h)}"${hidden.includes(h) ? '' : ' checked'}> ${pkEsc(h)}</label>`).join('')}`
-    + `<button type="button" class="sta-linkbtn" data-pkcolall="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}">Show every column</button></div></details>`;
+    + `<button type="button" class="sta-linkbtn" data-pkcolall="${pkEsc(page)}" data-pkcoltbl="${pkEsc(id)}">Show every column</button>`
+    + (typeof pkGridRowsHtml === 'function' ? pkGridRowsHtml() : '') + '</div></details>';
 }
 // A tick in the picker: the column shown or hidden, at once, and remembered; the table keeps the options it was framed with.
 function pkColPick(el) {

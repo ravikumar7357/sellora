@@ -2168,8 +2168,19 @@ function renderSt() {
   staHeadTips('stTable');
   // Stage 6: the table's frame — sticky header, first column and the action column (Next step / What to do: never hidden),
   // the Columns picker beside the title.
-  if (typeof pkTableKit === 'function') pkTableKit('stTable', { page: 'st', act: ['Next step', 'What to do'], picker: 'stCols' });
+  if (typeof pkTableKit === 'function') pkTableKit('stTable', { page: 'st', act: ['Next step', 'What to do'], picker: 'stCols', totals: staGridTot(), lead: ST_VIEW === 'paths' ? 2 : 1 });
   staSelBar();
+}
+// UI 3: the totals row of the table (core/grid.js) — every row of the view after the filters (all pages, not only the 500
+// shown), added up; ACoS, CPC and CVR from the sums (pkFigs). Only where the rows add up: not By word (a term holds several
+// words), not Competing paths, New or Campaign × Product.
+function staGridTot() {
+  if (ST_VIEW === 'all') return Object.assign(pkSumFigs(ST_LAST), { n: STA_ALLG.length, what: STA_ALLG.length === 1 ? 'search term' : 'search terms' });
+  if (ST_VIEW === 'scale' || (ST_VIEW === 'burn' && ST_SUB !== 'word')) {
+    const what = ST_VIEW === 'burn' && ST_SUB === 'target' ? 'keywords and targets' : 'term rows';
+    return Object.assign(pkSumFigs(ST_LAST), { n: ST_LAST.length, what });
+  }
+  return null;
 }
 // The bar's parts that need the model: the filter lists, the chips (every active filter, Search Term Analysis's own
 // included), the 7-day note, and the line under "At a glance".
@@ -2771,7 +2782,7 @@ function staDrawAll(L) {
       ${staTermCell(Object.assign({}, lead, { term: g.term, act: false, tags: lead.tags }), { caret, noTick: false })}
       <td class="sta-ev sta-ev-s">${g.nAct ? staBadge(`${g.nAct} to act on`, 'bad') : staBadge('No change', '')}${staDrLink(g.key)}<div class="sta-why">${staInt(g.paths.length)} paths · ${staInt(new Set(g.paths.map(r => r.cid)).size)} campaign${new Set(g.paths.map(r => r.cid)).size === 1 ? '' : 's'}</div></td>
       <td class="sta-next"><button type="button" class="sta-btn dim" data-open="${staEsc(g.key)}">${open ? 'Hide paths' : 'Show paths'}</button></td>
-      ${staFigCells(g)}<td class="sta-path"><b>${staInt(g.paths.length)} paths</b><small>${staEsc(g.paths.slice(0, 2).map(r => r.cn).join(', '))}${g.paths.length > 2 ? '…' : ''}</small></td>
+      ${staFigCells(g)}<td class="sta-path"><button type="button" class="sta-linkbtn sta-paths" data-stdr="${staEsc(g.key)}" title="Open the ${staInt(g.paths.length)} paths in the side panel"><b>${staInt(g.paths.length)} paths</b> →</button><small>${staEsc(g.paths.slice(0, 2).map(r => r.cn).join(', '))}${g.paths.length > 2 ? '…' : ''}</small></td>
       <td class="num ui-dim">${staInt(g.i)}</td></tr>`;
     if (open) staSorted(g.paths, 'sp').forEach(r => { body += pathRow(r, true); });
   });
