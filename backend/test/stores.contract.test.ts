@@ -402,11 +402,33 @@ for (const p of PROVIDERS) {
     assert.equal(await u.stores.perms!.hasRights(' PAT@EXAMPLE.COM '), true);
     assert.equal(await u.stores.perms!.hasRights('sam@example.com'), false);
   });
+
+  test(`[${p.name}] ddCache (sellora.dd_cache, 17 Dec): keep, read back, replace, forget; kinds and names checked`, async () => {
+    const dd = p.make().stores.ddCache!;
+    assert.equal(await dd.get('niche', 'Qwzs3IAmGs'), null, 'never kept → null');
+    const at = Date.parse('2026-12-10T08:00:00.000Z');
+    await dd.put('niche', 'Qwzs3IAmGs', { keywords: [{ kw: 'tablecloth', sv: 9000, rel: 0.8 }], note: 'ñ ü' }, { at, by: null });
+    const got = await dd.get('niche', 'Qwzs3IAmGs');
+    assert.deepEqual(got, { data: { keywords: [{ kw: 'tablecloth', sv: 9000, rel: 0.8 }], note: 'ñ ü' }, readAt: at, by: null });
+    assert.equal(await dd.get('find', 'Qwzs3IAmGs'), null, 'the same name in another kind is another row');
+    await dd.put('niche', 'Qwzs3IAmGs', { keywords: [] }, { at: at + 1000 });
+    assert.deepEqual(await dd.get('niche', 'Qwzs3IAmGs'), { data: { keywords: [] }, readAt: at + 1000, by: null }, 'a second put replaces');
+    await dd.put('pick', 'SP|B0PICK0001', { id: 'NicheA' }, { by: 'pat@example.com' });
+    assert.equal((await dd.get('pick', 'SP|B0PICK0001'))!.by, 'pat@example.com');
+    await dd.drop('niche', 'Qwzs3IAmGs');
+    assert.equal(await dd.get('niche', 'Qwzs3IAmGs'), null);
+    await dd.drop('niche', 'never-kept');
+    await assert.rejects(dd.get('nope' as never, 'x'), /not a kind/);
+    await assert.rejects(dd.put('niche', '', {}), /1–200/);
+    await assert.rejects(dd.put('niche', 'x'.repeat(201), {}), /1–200/);
+    await assert.rejects(dd.put('niche', 'x', undefined), /nothing to keep/);
+    assert.equal(dd.where, p.name === 'memory' ? 'memory' : 'database');
+  });
 }
 
 test('supabase provider without its settings: the stores that need the database are null (as before providers), the job log and signals stay in memory', () => {
   const s = supabaseStores(null, { STORAGE_BUCKET: 'listing-images' });
-  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders', 'aiSaved', 'scratch', 'liveSnapshot', 'reimbCopy', 'erpStock', 'replDocs']);
+  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'aiCalls', 'orders', 'aiSaved', 'scratch', 'liveSnapshot', 'reimbCopy', 'erpStock', 'replDocs', 'ddCache']);
   assert.ok(s.jobLog instanceof MemoryJobRunLog);
 });
 

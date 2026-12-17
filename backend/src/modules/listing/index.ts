@@ -13,7 +13,8 @@
  * limg:upload. Every call that changes Amazon is refused unless AMAZON_WRITES = 1; Amazon's check (mode=VALIDATION_PREVIEW)
  * always runs. Parity: NONE (HELD — they change real listings). Go-live rule: docs/ownership.md, "Batch 10".
  * NEW (10 Dec 2026), not ports: Create Listing · DataDive (create-dd.ts) — a new listing from a DataDive niche's keywords,
- * written by Claude in our house style, scored, checked and as a flat file. Called with ?route=… (no Apps Script route). */
+ * written by Claude in our house style, scored, checked and as a flat file. Called with ?route=… (no Apps Script route).
+ * NEW (17 Dec 2026), not ports: search terms from DataDive (st-dd.ts) — st:status, st:index, POST st:terms, st:check, st:pick. */
 import type { RouteContext, RouteHandler } from '../../core/router/registry.ts';
 import { listingDeps, type ListingDeps } from './plumbing.ts';
 import { limgGet_, limgHistory_, limgPage_ } from './images.ts';
@@ -30,6 +31,7 @@ import { baCreate_, baPeriods_, basketAll_, basketAsk_, basketGet_, sqpAllCollec
 import { sales30All_, sales30Chunk_ } from './sales30.ts';
 import { lcreatePut_, lfeedSend_, lfixPatch_, limgPatch_, limgUpload_ } from './writes.ts';
 import { ddNiches_, ddPlanRoute_, ddScoreRoute_, ddWrite_ } from './create-dd.ts';
+import { stCheckRoute_, stIndexRoute_, stPickRoute_, stStatus_, stTermsRoute_ } from './st-dd.ts';
 import { kwsAsk_, kwsStatus_ } from './timers/kws.ts';
 import { timerDeps } from '../ads/timers/deps.ts';
 import { naming } from '../../core/jobs/live.ts';
@@ -85,6 +87,12 @@ export const routes: RouteHandler[] = [
   route('POST lcreate:ddPlan', 'NEW — no Apps Script function', (d, c) => ddPlanRoute_(d, c.body)),
   route('POST lcreate:ddWrite', 'NEW — no Apps Script function', (d, c) => ddWrite_(d, c.body, c.who)),
   route('POST lcreate:ddScore', 'NEW — no Apps Script function', (d, c) => ddScoreRoute_(d, c.body)),
+  // NEW (17 Dec 2026) — search terms from DataDive (st-dd.ts): reads DataDive only; SEARCH_TERMS_SOURCE=legacy (the default) = no DataDive call
+  route('st:status', 'NEW — no Apps Script function', d => stStatus_(d)),
+  route('st:index', 'NEW — no Apps Script function', (d, c) => stIndexRoute_(d, c.query)),
+  route('POST st:terms', 'NEW — no Apps Script function', (d, c) => stTermsRoute_(d, c.body)),
+  route('POST st:check', 'NEW — no Apps Script function', (d, c) => stCheckRoute_(d, c.body)),
+  route('POST st:pick', 'NEW — no Apps Script function', (d, c) => stPickRoute_(d, c.body, c.who)),
 ];
 
 export const MODULE = { name: 'listing', owner: 'Vansh', routes };

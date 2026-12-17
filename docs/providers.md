@@ -68,6 +68,8 @@ place, `backend/src/core/data/stores.ts`.
 
 | `erp_stock` (0010) | ErpStockStore (`core/db/erp-stock.ts`, `services.erpStock`) | the ERP's stock, one row per brand: its index (`idx`, with the column names `cols`) and all its rows, copied every hour and replaced in one write. `get(brand)` → `{ idx, rows }`; readers look columns up by name in `idx.cols` (the month columns move). Read by the live job's MSI part. Only the ERP copy job writes |
 
+| `dd_cache` (0011) | DdCacheStore (`core/db/dd-cache.ts`, `services.ddCache`) | what Sellora keeps of its DataDive READS (a niche's keywords, the ASIN index, an ASIN search; 7 days) and the niche a person picked; one row per `<kind>:<name>`. Without the database it is kept in memory (`where: 'memory'`), like the job log. Used by Create Listing · DataDive and the search terms from DataDive (`st:*`, `sellora keywords`) |
+
 Every table in `0002_tables.sql` now has a store. A new table gets its store in both versions, plus its tests in the
 shared store tests (`backend/test/stores.contract.test.ts`).
 
