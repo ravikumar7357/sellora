@@ -1197,7 +1197,7 @@ async function foRsAuto() {
 async function foRsGo(manual) {
   const S = foRsS();
   if (S.run || S.wait) return;
-  // On new Sellora's backend the stock is new Sellora's own, copied from Amazon every hour (core/stock-doc.js stockSnap):
+  // On new Sellora's backend the stock is new Sellora's own, as stored by its copy from Amazon (core/stock-doc.js stockSnap):
   // Refresh reads it again from there. No pull from this browser, no lock, nothing written to the shared copy (16 Dec 2026).
   if (typeof stockFromSellora === 'function' && stockFromSellora()) {
     S.err = ''; S.note = ''; S.run = true; foRsPaint();
@@ -1205,7 +1205,7 @@ async function foRsGo(manual) {
       const failed = [];
       await Promise.all(foRsBrandsAll().map(b => foRsReadStock(b).catch(e => failed.push(`${FO_BRAND[b] || b}: ${(e && e.message) || e}`))));
       if (failed.length) S.err = failed.join('; ');
-      else S.note = 'Stock read again from new Sellora (it copies Amazon\'s stock every hour).';
+      else S.note = 'Stock read again from new Sellora\'s stored copy.';
     } finally { S.run = false; if (foShown()) foRender(); else foRsPaint(); }
     return;
   }

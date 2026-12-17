@@ -2,8 +2,8 @@
  *
  * WHY: the Forecast and Inventory Guard read the stock from the shared saved copy stock/{brand}, which the Replenish app
  * reads too, so the test site may not refresh it (on the test site it was last written on 2 Dec). New Sellora already keeps
- * each brand's stock in its own Supabase (sellora.erp_stock), refreshed by the hourly copy (STOCK_SOURCE: repl, erp-sync or
- * amazon). This route hands the page that stock in the shape of stock/{brand}, so the page reads Amazon's stock the rule's
+ * each brand's stock in its own Supabase (sellora.erp_stock), refreshed by each run of its copy (sellora erp-copy: every hour once
+ * TIMERS=1 or a cron runs it; by hand until then; STOCK_SOURCE: repl, erp-sync or amazon). This route hands the page that stock in the shape of stock/{brand}, so the page reads Amazon's stock the rule's
  * way: Amazon → Supabase → backend → page. READ ONLY: no Amazon call, nothing written anywhere.
  *
  * Answer: { ok: true, brand, m: { sku: fulfillable }, in: { sku: [working, shipped, receiving] } | null, n, at, copiedAt }
@@ -63,7 +63,7 @@ export async function stockGet(store: ErpStockStore | null, brandIn: unknown): P
   if (!brand) return { ok: false, error: 'Missing or unknown brand: use brand=SP or brand=CPC.' };
   if (!store) return { ok: false, error: 'Sellora\'s database is not connected on this server, so there is no stored stock.' };
   const [set, info] = await Promise.all([store.get(brand), store.info(brand)]);
-  if (!set) return { ok: true, brand, none: true, note: `No stock is stored for ${BRAND_NAME[brand]} yet: the hourly copy has not copied it.` };
+  if (!set) return { ok: true, brand, none: true, note: `No stock is stored for ${BRAND_NAME[brand]} yet: its copy from Amazon (sellora erp-copy) has not run.` };
   const doc = stockDocOf(set.idx, set.rows);
   if ('error' in doc) return { ok: false, error: `The stored stock for ${BRAND_NAME[brand]} cannot be read: ${doc.error}.` };
   if (!doc.n) return { ok: false, error: `The stored stock for ${BRAND_NAME[brand]} has no SKUs.` };

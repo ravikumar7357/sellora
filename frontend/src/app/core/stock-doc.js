@@ -12,7 +12,7 @@
 // shipped, receiving] }. m, n and at are written exactly as before, and the Replenish app reads only those. With no
 // inMap (a backend that does not send inbound yet) the field is left out, so the Forecast says "Inbound: unknown".
 /* NEW SELLORA'S OWN STOCK (16 Dec 2026). On new Sellora's backend the stock comes from new Sellora's Supabase, kept fresh by
- * its hourly copy (Amazon → Supabase → backend → page), through the read-only route stock:get — not from the shared saved copy
+ * its copy (sellora erp-copy) (Amazon → Supabase → backend → page), through the read-only route stock:get — not from the shared saved copy
  * stock/{brand}, which the Replenish app reads and which the page must not write from here. stockSnap(b) answers exactly as
  * getDoc(doc(db, 'stock', b)) does (exists(), data() with m, in, n and at.toDate()), so every reader stays as it was. */
 // Does this route go to new Sellora's backend (frontend/config/backend.js: the route, else the default, set to "new")? The

@@ -54,7 +54,7 @@ on the read-only list (`core/amazon/writes.ts` `SP_REPORT_TYPES_READ`), tested i
 
 ## NEW (16 Dec 2026): `stock:get` — new Sellora's own stock for the page
 
-`?route=stock:get&brand=SP|CPC` answers the stock new Sellora keeps in `sellora.erp_stock` (refreshed by the hourly copy) in
+`?route=stock:get&brand=SP|CPC` answers the stock new Sellora keeps in `sellora.erp_stock` (refreshed by each `sellora erp-copy` run: hourly once it runs on a timer, by hand until then) in
 the page's `stock/{brand}` shape: `{ ok, brand, m: { sku: fulfillable }, in: { sku: [working, shipped, receiving] } | null, n,
 at, copiedAt }`; nothing stored yet → `{ ok: true, none: true }`. Read only, no Amazon call. No Apps Script twin, so no
 parity. On the new backend the page reads every `stock/{brand}` through it (`core/stock-doc.js` `stockSnap`), and the

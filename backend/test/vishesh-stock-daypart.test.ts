@@ -33,7 +33,7 @@ test('stock:get — normal, both brands: fulfillable per SKU, inbound only where
 
 test('stock:get — empty: nothing stored yet answers none (the page: "none saved yet"); a set with no SKU rows is an error', async () => {
   const s = new MemoryErpStockStore();
-  assert.deepEqual(await stockGet(s, 'SP'), { ok: true, brand: 'SP', none: true, note: 'No stock is stored for Ridhi yet: the hourly copy has not copied it.' });
+  assert.deepEqual(await stockGet(s, 'SP'), { ok: true, brand: 'SP', none: true, note: 'No stock is stored for Ridhi yet: its copy from Amazon (sellora erp-copy) has not run.' });
   await s.replace('CPC', { cols: COLS, at: AT }, []);
   assert.deepEqual(await stockGet(s, 'CPC'), { ok: false, error: 'The stored stock for Cotton Print Club has no SKUs.' });
 });

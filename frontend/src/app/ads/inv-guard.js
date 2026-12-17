@@ -612,7 +612,7 @@ function igRsState() {
 }
 function igRsHtml(inDrawer) {
   const R = igRsState(), go1 = inDrawer ? 'data-pkgo' : 'data-iggo';   // (the drawer sits outside the page: the kit's own links there)
-  const pull = `<button type="button" class="sta-btn sm" data-igrs="pull"${R.off || R.busy ? ' disabled' : ''} title="${staEsc(R.off || (typeof stockFromSellora === 'function' && stockFromSellora() ? 'Reads new Sellora\'s stock again: it copies Amazon\'s stock every hour' : 'Amazon\'s FBA stock report, the Forecast\'s Refresh stock: 1–3 minutes, one browser at a time for the team'))}">`
+  const pull = `<button type="button" class="sta-btn sm" data-igrs="pull"${R.off || R.busy ? ' disabled' : ''} title="${staEsc(R.off || (typeof stockFromSellora === 'function' && stockFromSellora() ? 'Reads new Sellora\'s stored stock again (as fresh as its last copy from Amazon: the time is shown above)' : 'Amazon\'s FBA stock report, the Forecast\'s Refresh stock: 1–3 minutes, one browser at a time for the team'))}">`
     + `${R.busy ? `Getting today's stock…${R.by ? ' (started by ' + staEsc(R.by) + ')' : ''}` : staEsc(R.off ? R.btn || 'Refresh stock now' : 'Refresh stock now')}</button>`;
   const again = `<button type="button" class="sta-btn sm dim" data-igrs="read"${IG.demo || R.busy ? ' disabled' : ''} title="Read the saved stock again: picks up a refresh made in Listing Health, Parent Listing Review or another browser">Read saved stock again</button>`;
   const go = `<button type="button" class="sta-linkbtn" ${go1}="fcast">Forecast →</button><button type="button" class="sta-linkbtn" ${go1}="health">Listing Health →</button>`;
