@@ -490,6 +490,7 @@ function fakeFs(pullMs) {
       Object.assign(P.ctx, {
         db: {}, doc: (d, a, b) => a + '/' + b, HEALTH: {}, myBrands: () => ['SP', 'CPC'],
         getDoc: async k => ({ exists: () => k in docs, data: () => { const v = clone(docs[k]); if (k.startsWith('stock/')) v.at = { toDate: () => new Date(v.atMs) }; return v; } }),
+        stockSnap: async b => P.ctx.getDoc('stock/' + b),   // core/stock-doc.js: the shared copy here (not on new Sellora's backend)
         setDoc: async (k, v) => { docs[k] = clone(v); },
         pollReport: async c => { calls.pull.push(who + ':' + c.brand); await new Promise(r => setTimeout(r, pullMs)); return { rows: [{ sku: 'K1-SKU', available: 320, reserved: 20, onhand: 344, total: 999, inb: [0, 5, 0] }] }; },
         stockInMap: rows => { const o = {}; rows.forEach(r => { if (r.inb) o[r.sku] = r.inb; }); return o; },

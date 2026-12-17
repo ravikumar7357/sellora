@@ -1170,7 +1170,7 @@ const foRsSleep = ms => new Promise(r => setTimeout(r, ms));
 /** One brand's stock document read again into the Forecast's data (its SKU list kept). */
 async function foRsReadStock(b) {
   if (typeof VI === 'undefined' || !VI.data) return;
-  const snap = await getDoc(doc(db, 'stock', b));
+  const snap = await stockSnap(b);
   if (!snap.exists()) return;
   const s = snap.data(), old = (VI.data.stock || {})[b];
   foRsPut(b, { m: s.m || {}, in: s.in && typeof s.in === 'object' ? s.in : null, at: s.at && s.at.toDate ? s.at.toDate().toISOString() : '', rs: s.rs || null, oh: s.oh || null }, old);
@@ -1189,7 +1189,7 @@ const foRsRecent = (L, now) => !!L && L.state === 'done' && now - (Number(L.at) 
 async function foRsAuto() {
   const S = foRsS();
   if (!S.lock) { S.lock = await foRsLockRead(); foRsPaint(); }
-  if (foRsTest() || S.run || S.wait || typeof VI === 'undefined' || !VI.data || !foRsStale().length) return;
+  if ((typeof stockFromSellora === 'function' && stockFromSellora()) || foRsTest() || S.run || S.wait || typeof VI === 'undefined' || !VI.data || !foRsStale().length) return;
   if (!foRsMay()) return foRsBusy(S.lock, Date.now()) ? foRsWait() : undefined;   // may not pull: only wait for a colleague's run
   return foRsGo(false);
 }
@@ -1197,6 +1197,18 @@ async function foRsAuto() {
 async function foRsGo(manual) {
   const S = foRsS();
   if (S.run || S.wait) return;
+  // On new Sellora's backend the stock is new Sellora's own, as stored by its copy from Amazon (core/stock-doc.js stockSnap):
+  // Refresh reads it again from there. No pull from this browser, no lock, nothing written to the shared copy (16 Dec 2026).
+  if (typeof stockFromSellora === 'function' && stockFromSellora()) {
+    S.err = ''; S.note = ''; S.run = true; foRsPaint();
+    try {
+      const failed = [];
+      await Promise.all(foRsBrandsAll().map(b => foRsReadStock(b).catch(e => failed.push(`${FO_BRAND[b] || b}: ${(e && e.message) || e}`))));
+      if (failed.length) S.err = failed.join('; ');
+      else S.note = 'Stock read again from new Sellora\'s stored copy.';
+    } finally { S.run = false; if (foShown()) foRender(); else foRsPaint(); }
+    return;
+  }
   if (foRsTest()) { S.note = FO_RS_TEST; foRsPaint(); return; }
   if (!foRsMay()) return;
   S.err = ''; S.note = '';

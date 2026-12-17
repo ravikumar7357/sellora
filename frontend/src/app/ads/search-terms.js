@@ -5489,7 +5489,7 @@ function cpLoadBasics() {
   if (CP.basics) return CP.basics;
   const stockOf = async b => {
     try {
-      const snap = await getDoc(doc(db, 'stock', b));
+      const snap = await stockSnap(b);
       if (!snap.exists()) return;
       const d = snap.data();
       CP.stock[b] = d.m || {};

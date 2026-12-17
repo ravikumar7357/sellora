@@ -340,3 +340,11 @@ The report download links (Ads and SP) are Amazon's own storage, fetched plain w
     `MIRROR_SKIP` — and turning Apps Script's nightly off would stop the ERP's `shopSku` / `shopSkuCPC`. So
     `NIGHTLY_ERP_BUILDS_SHOPSKU = false` (`timers/nightly.ts`) keeps it WAITING (`adsjobs status` says why); a commit sets
     it to true on the day the ERP builds them itself. v2 waits with it.
+
+## NEW (16 Dec 2026): Dayparting's data in new Sellora's Supabase
+
+`?route=daypart:get` and `POST ?route=daypart:hourly` / `?route=daypart:sched` (`{ brand, rec }`, a signed-in person) keep
+Dayparting's uploaded hourly report and its schedule as cache documents `dpHourly_<B>` / `dpSched_<B>` in the `ads` store
+(`sellora.cache_doc`, no new table). On the new backend the page saves and reads them here instead of the shared data store
+(`adsHourly`, `adsDaypart`). No Amazon call: sending a schedule to Amazon is still the page's own Apply. No Apps Script twin,
+so no parity. Code: `daypart.ts`; tests: `test/vishesh-stock-daypart.test.ts`.

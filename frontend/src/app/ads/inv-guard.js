@@ -604,6 +604,7 @@ function igRsState() {
   if (typeof foRsGo !== 'function' || typeof foRsS !== 'function') return { off: 'The Forecast\'s stock refresh is not loaded', btn: 'Refresh not loaded: reload the page', todo: 'Reload the page to load it. ' + READ };
   const F = foRsS();
   if (F.run || F.wait) return { busy: true, by: F.wait && F.lock && F.lock.by ? F.lock.by : '' };
+  if (typeof stockFromSellora === 'function' && stockFromSellora()) return {};   // new Sellora's own stock: Refresh reads it again (forecast.js foRsGo)
   if (foRsTest()) return { off: 'Test site: stock refreshes on live Sellora', btn: 'Refresh runs on live Sellora only', todo: 'This is the test site (no backend calls): refresh on live Sellora. ' + READ };
   if (!foRsMay()) return { off: 'Needs Listing Health or Inventory Age access (an admin adds it on the Access page)', btn: 'Refresh needs Listing Health access',
     todo: 'Refreshing saves the stock for the whole team, which needs Listing Health or Inventory Age access: ask an admin to add it on the Access page — or ask a colleague who has it to refresh. ' + READ };
@@ -611,7 +612,7 @@ function igRsState() {
 }
 function igRsHtml(inDrawer) {
   const R = igRsState(), go1 = inDrawer ? 'data-pkgo' : 'data-iggo';   // (the drawer sits outside the page: the kit's own links there)
-  const pull = `<button type="button" class="sta-btn sm" data-igrs="pull"${R.off || R.busy ? ' disabled' : ''} title="${staEsc(R.off || 'Amazon\'s FBA stock report, the Forecast\'s Refresh stock: 1–3 minutes, one browser at a time for the team')}">`
+  const pull = `<button type="button" class="sta-btn sm" data-igrs="pull"${R.off || R.busy ? ' disabled' : ''} title="${staEsc(R.off || (typeof stockFromSellora === 'function' && stockFromSellora() ? 'Reads new Sellora\'s stored stock again (as fresh as its last copy from Amazon: the time is shown above)' : 'Amazon\'s FBA stock report, the Forecast\'s Refresh stock: 1–3 minutes, one browser at a time for the team'))}">`
     + `${R.busy ? `Getting today's stock…${R.by ? ' (started by ' + staEsc(R.by) + ')' : ''}` : staEsc(R.off ? R.btn || 'Refresh stock now' : 'Refresh stock now')}</button>`;
   const again = `<button type="button" class="sta-btn sm dim" data-igrs="read"${IG.demo || R.busy ? ' disabled' : ''} title="Read the saved stock again: picks up a refresh made in Listing Health, Parent Listing Review or another browser">Read saved stock again</button>`;
   const go = `<button type="button" class="sta-linkbtn" ${go1}="fcast">Forecast →</button><button type="button" class="sta-linkbtn" ${go1}="health">Listing Health →</button>`;

@@ -331,7 +331,7 @@ $('hGo').onclick = async () => {
       let stock = null;
       let stockSrc = '';
       const readStockDoc = async () => {
-        const snap = await getDoc(doc(db, 'stock', brand));
+        const snap = await stockSnap(brand);
         if (!snap.exists()) return null;
         const data = snap.data();
         const at = data.at && data.at.toDate ? data.at.toDate() : null;

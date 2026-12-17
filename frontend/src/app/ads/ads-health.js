@@ -157,7 +157,7 @@ const ADSH = (() => {
       HS.src.stock = 'loading';
       jobs.push(Promise.all(['SP', 'CPC'].map(async b => {
         try {
-          const snap = await getDoc(doc(db, 'stock', b));
+          const snap = await stockSnap(b);
           if (!snap.exists()) return null;
           const d = snap.data();
           return [b, d.m || {}, d.at && d.at.toDate ? d.at.toDate() : null];

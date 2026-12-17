@@ -341,7 +341,7 @@ function viLoad(force) {
     if (viCan('health') || viCan('age') || viCan('shop')) {
       await Promise.all(['SP', 'CPC'].map(async b => {
         try {
-          const snap = await getDoc(doc(db, 'stock', b));
+          const snap = await stockSnap(b);
           if (!snap.exists()) return;
           const s = snap.data();
           const skuOf = {};
