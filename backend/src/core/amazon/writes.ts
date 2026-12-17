@@ -12,7 +12,7 @@
  *                         POST /feeds/2021-06-30/documents (createFeedDocument) + /feeds (createFeed) (lfeed:send)
  *   Not SP-API, still a write: the feed upload, a PUT of the feed's JSON to the address Amazon hands out
  *                         (createFeedDocument's `url`) — guardAmazonUpload below (lfeed:send).
- *   Ads writes today:     none — every Ads POST in the code asks for a report or lists (/sp/…/list). */
+ *   Ads writes today:     none — every Ads POST in the code asks for a report or lists (/sp/…/list, /portfolios/list). */
 import { AppError } from '../lib/errors.ts';
 
 /** One listing: /listings/2021-08-01/items/{sellerId}/{sku} (the SKU encoded, as every caller sends it). */
@@ -124,6 +124,10 @@ export const ADS_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegE
   { name: 'listSponsoredProductsCampaignNegativeKeywords', method: 'POST', path: /^\/sp\/campaignNegativeKeywords\/list(\?|$)/ },
   { name: 'listSponsoredProductsNegativeTargetingClauses', method: 'POST', path: /^\/sp\/negativeTargets\/list(\?|$)/ },
   { name: 'listSponsoredProductsCampaignNegativeTargetingClauses', method: 'POST', path: /^\/sp\/campaignNegativeTargets\/list(\?|$)/ },
+  // UI 5 (Campaigns page, Vishesh, 17 Dec 2026): entTick also reads the portfolio names into adPortfolios. Amazon Ads API v3
+  // ListPortfolios: POST /portfolios/list, media type application/vnd.spPortfolio.v3+json — it only lists. Creating or changing
+  // a portfolio (POST / PUT /portfolios) stays a write.
+  { name: 'listPortfolios', method: 'POST', path: /^\/portfolios\/list(\?|$)/ },
 ];
 
 /** The known Ads read this call is, if it is one. */
@@ -153,6 +157,7 @@ const ADS_READ_POSTS: RegExp[] = [
   /^\/reporting\/reports(\?|$)/,                                     // v3 report request
   /^\/(sp|sb|sd)\/[A-Za-z]+\/list(\?|$)/,                            // /sp/campaigns/list … (POST that only lists)
   /^\/(sp|sb|sd)\/[A-Za-z]+\/[A-Za-z]+\/list(\?|$)/,
+  /^\/portfolios\/list(\?|$)/,                                      // ListPortfolios (v3): a POST that only lists (UI 5)
 ];
 
 const pathOnly = (p: string) => { const i = p.indexOf('?'); return i < 0 ? p : p.slice(0, i); };

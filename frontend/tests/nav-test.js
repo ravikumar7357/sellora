@@ -74,5 +74,17 @@ function page(hash) {
   ok('opening Reimbursement › To Claim calls its loader (ensureRbclaim), and not Overview\'s', seen.join() === 'rbclaim' && known.TAB_NOW === 'rbclaim');
 }
 
+{
+  // Advertising › Campaigns (UI 5, 17 Dec 2026): its own tab and loader (read only), with Search Term Analysis's right.
+  const { run, known } = page('#camp?brand=SP&cp=SP%3A1');
+  const seen = [];
+  known.TABS = ['st', 'camp'];
+  known.ensureSt = () => seen.push('st');
+  known.ensureCamps = () => seen.push('camp');
+  run.showTab('camp');
+  ok('opening Campaigns calls its loader (ensureCamps), and not Search Term Analysis\'s', seen.join() === 'camp' && known.TAB_NOW === 'camp');
+  ok('…and an address with its level (#camp?brand=SP&cp=…) is the screen, not an anchor', run.navAnchorHash() === false);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

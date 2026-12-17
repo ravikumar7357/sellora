@@ -95,7 +95,7 @@ test('ent, side run by hand: both brands\' keywords, targets, negatives, campaig
     'ent: SIDE RUN — writes side_ copies only (side_ent, side_adEntities), never a real name. Not live: not in MIRROR_SKIP: adEntities.',
     '  Apps Script\'s 07:00 read of adEntities is done (written 2026-12-08 07:05)',
     'ent has no pass to reset: every run reads everything.',
-    'tick 1: ok · adEntities written 2026-12-08 07:30 · SP {"kw":2,"tg":2,"neg":4,"cp":2,"ag":2} read 2026-12-08 07:30 · CPC {"kw":2,"tg":2,"neg":4,"cp":2,"ag":2} read 2026-12-08 07:30 · wrote side_adEntities',
+    'tick 1: ok · adEntities written 2026-12-08 07:30 · SP {"kw":2,"tg":2,"neg":4,"cp":2,"ag":2} read 2026-12-08 07:30 · CPC {"kw":2,"tg":2,"neg":4,"cp":2,"ag":2} read 2026-12-08 07:30 · wrote side_adEntities, side_adPortfolios',
     'The pass is done.',
   ]);
   same(await docs.read('ads', 'adEntities'), OLD_ENT());                            // the real one is the mirror's
@@ -106,7 +106,9 @@ test('ent, side run by hand: both brands\' keywords, targets, negatives, campaig
   same([at, n], ['2026-12-08 07:30', { kw: 2, tg: 2, neg: 4, cp: 2, ag: 2 }]);
   same(c.d.CPC.kw[0].slice(0, 4), ['CPCK1', 'CPCG1', 'CPCC1', 'pillow']);
   // eight lists a brand, each POST …/list with its own media type, 1,000 a page, the states asked for (the archived keyword never comes)
-  const ads = amazon.calls.filter(x => x.api === 'ads');
+  // (UI 5: then one more read a brand, the portfolio names for adPortfolios — tested in ads-ui5-portfolios.test.ts)
+  const ads = amazon.calls.filter(x => x.api === 'ads' && x.path !== '/portfolios/list');
+  same(amazon.calls.filter(x => x.api === 'ads' && x.path === '/portfolios/list').map(x => x.brand), ['SP', 'CPC']);
   same(ads.filter(x => x.brand === 'SP').map(x => x.path.split('/')[2] + (x.body.nextToken ? '+' + x.body.nextToken : '')),
     ['keywords', 'targets','negativeKeywords', 'campaignNegativeKeywords', 'negativeTargets', 'campaignNegativeTargets', 'campaigns', 'adGroups']);
   for (const x of ads) {
@@ -378,7 +380,7 @@ test('dec folds: placements per campaign × placement (Unknown when none); grams
 
 test('13d on the read-only list: the six newly named Sponsored Products list reads; dec\'s report types; a made-up write still refused; parity --side batch-13d', () => {
   const names = ['Keywords', 'TargetingClauses', 'NegativeKeywords', 'CampaignNegativeKeywords', 'NegativeTargetingClauses', 'CampaignNegativeTargetingClauses'].map(n => 'listSponsoredProducts' + n);
-  same(ADS_KNOWN_READS.slice(-6).map(r => r.name), names);
+  same(ADS_KNOWN_READS.slice(6, 12).map(r => r.name), names);   // after batch 6's three and 13a's three (UI 5 adds listPortfolios after them)
   same(['keywords', 'targets', 'negativeKeywords', 'campaignNegativeKeywords', 'negativeTargets', 'campaignNegativeTargets', 'campaigns', 'adGroups']
     .map(l => knownAdsRead('POST', '/sp/' + l + '/list')), [...names, 'listSponsoredProductsCampaigns', 'listSponsoredProductsAdGroups']);
   same([isAdsWrite('PUT', '/sp/keywords'), isAdsWrite('POST', '/sp/keywords'), isAdsWrite('POST', '/sp/negativeKeywords/delete')], [true, true, true]);

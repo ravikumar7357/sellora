@@ -104,6 +104,11 @@
       chips: '#stChips', clear: ['#stChips [data-fx="all"]', '#stFClear'], hide: ['#stMoreBtn', '#stLegendBtn', '#stFClear'],
       notes: ['#paneSt .sta-h small'], busy: ['#stMsg'], values: ['#stSum b', '#stBoxes b'],
     },
+    // Campaigns (UI 5, 17 Dec 2026: ads/campaigns.js): read only — brand, the 7 / 30-day window as it is, the search, Excel.
+    camp: {
+      card: '#paneCamp > .pk-controls', brand: ['#campsBrand'], date: { inline: ['#campsWin'] }, search: '#campsFilter',
+      menu: ['#campsXl'], under: ['#campsMsg'], busy: ['#campsMsg'], values: ['#campsSum b'],
+    },
     ngram: {
       card: '#paneNgram > .pk-controls', brand: ['#ngBrand'], date: { pop: ['#ngWin'], label: segLabel('#ngWin') },
       inline: ['#ngSize'], search: '#ngFilter', views: '#ngViews', actions: ['#ngRlBtn'], menu: ['#ngCsv', '#ngXl', '#ngXlsx'],
