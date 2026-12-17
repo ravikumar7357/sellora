@@ -98,6 +98,32 @@ exactly as before; `localStorage.removeItem('sellora.layout')` brings the layout
 checks that every id, class and sentence the layout finds the page by is still in `src/`: an edit to `src/` (or a fix
 copied over from Pricing-App) that renames one fails there.
 
+**The calmer look (UI 1, 17 Dec 2026):** the 10 Advertising pages read calmer, look only (every figure, verdict, filter
+and next step is still the page's own). Sizes, colours, spacing and borders are in `runtime/ppc-layout.css` ("10. THE
+CALMER LOOK", under `html.sx-on body.sx-ads`, so `'classic'` still shows the old page): nothing under 12 px, text from
+`--ink` or `--muted` only (`--faint` reads as `--muted` there), tabular numbers, plain cards (no glow, no pastel
+gradient), one tile style (12 px label, ~28 px number, one short caption; sparklines in `--brand`; each tile keeps its
+coloured icon), Overview's ten tiles in two rows of five, an 8 px grid. How a figure is written goes through ONE helper
+each in `core/page-kit.js` (tested in `tests/page-kit-test.js`):
+
+- `pkDiff(now, was, { pts, good, cls, tip })` / `pkMove(d, …)`: every ▲/▼ change, coloured GOOD or BAD (not up or down):
+  higher is good for sales, orders, ROAS, CVR, clicks, sessions, organic share; lower for ACoS, TACoS, CPC; spend is grey.
+  (`pkChange` was already the kit's change-event handler, so the badge is `pkDiff`.)
+- `pkShort(v)`: $3.69M / $412k on tiles, chips and summary lines, the exact figure in the tip; under $100,000 the whole
+  dollars. Tables and Excel keep the exact figure.
+- `pkStake(v, prov, nj)` / `pkStakeChips(prov, nj)`: Money at stake as one big number and the chips "+ $X provisional" and
+  "+ $Y not judged", the same on the Overview and Search Term Analysis.
+- `pkEmpty({ title, why, acts })`, `pkError({ title, why, retry })`, `pkLoading(text, rows)`: one look for empty, error and
+  loading (like Dayparting's "Connect hourly data"), a button that offers something with data; skeletons while loading.
+
+Keyboard on these pages (`ppc-layout.js`, 9): `/` the page's search, `f` the Filters drawer, `?` the list of shortcuts, Esc
+closes what is open; never while typing in a field.
+
+`tests/sellora-ads-look-chrome-test.js` opens each of the 10 pages in headless Chrome and fails on visible text under 12 px
+or under 4.5:1 contrast, a glow or pastel gradient on a card, Overview not showing five tiles a row, and checks the badges,
+Money at stake and the shortcuts. Its stand-ins are in **`tests/sellora-ads-harness.js`** (made-up ads caches for Ridhi and
+CPC, outside addresses blocked; `ADS_SHOTS` names a folder for screenshots): the next Advertising checks reuse it.
+
 ## Save errors in plain words
 
 A failed save never shows the database's code or its English ("Not saved: permission-denied."). `core/save-errors.js`

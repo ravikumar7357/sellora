@@ -218,13 +218,12 @@ const ADSX = (() => {
   }
 
   // The coloured change of a box: a ratio moves in points (31.2% → 30.1% is −1.1 pts); money and counts move in per cent.
+  // Coloured good or bad (the page kit's pkDiff, as every change on the Advertising pages): up is good for sales, orders…, down
+  // for ACoS and TACoS, and spend (up null) is neither, grey.
+  const PILL_CLS = { good: 'ui-badge is-ok', bad: 'ui-badge is-bad', neutral: 'ui-badge', flat: 'ui-badge' };
   function pillOf(now, was, pct, up, kNow, kWas) {
-    if (now == null || was == null || !(pct || was !== 0)) return '';
-    const d = pct ? now - was : (now / was - 1) * 100;
-    const flat = Math.abs(d) < 0.05;
-    const cls = flat || up == null ? '' : (d > 0) === up ? ' is-ok' : ' is-bad';
-    return `<span class="ui-badge${cls}" title="${esc(tPeriodLabel(kNow))} against ${esc(tPeriodLabel(kWas))}">`
-      + `${flat ? '' : d > 0 ? '▲ ' : '▼ '}${Math.abs(d).toFixed(1)}${pct ? ' pts' : '%'}</span>`;
+    if (now == null || was == null) return '';
+    return pkDiff(now, was, { pts: pct, good: up == null ? '' : up ? 'up' : 'down', cls: PILL_CLS, tip: `${tPeriodLabel(kNow)} against ${tPeriodLabel(kWas)}` });
   }
   // The first day of period k under T_GRAN, as yyyy-MM-dd.
   function periodStart(k) {
@@ -274,9 +273,9 @@ const ADSX = (() => {
   }
   // The Sessions box. Not one of the table's measures, so it opens nothing.
   function sessBox(b, a, finished, firstPartial, span) {
-    const box = (v, pill, note, sp) => `<div class="adx-box adx-static" style="--c:var(--adx-${b.c})">`
+    const box = (v, pill, note, sp, cap) => `<div class="adx-box adx-static" style="--c:var(--adx-${b.c})">`
       + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.sessions}</svg></span>Sessions<span class="adx-i" title="${esc(b.tip)}">i</span></div>`
-      + `<div class="adx-v"><b>${v}</b>${pill}</div><div class="adx-note" title="${esc(note)}">${esc(note)}</div>${sp}</div>`;
+      + `<div class="adx-v"><b>${v}</b>${pill}</div><div class="adx-note" title="${esc(note)}">${cap || esc(note)}</div>${sp}</div>`;
     const blank = note => box('—', '', note, spark([]));
     if (!sessRight()) return blank('needs the Product Performance right');
     // Amazon's daily sessions, once loaded, answer every view; without them it is the weekly cache, which has no Day view.
@@ -296,7 +295,8 @@ const ADSX = (() => {
     const pill = cmp ? pillOf(s.per[pts[pts.length - 1]], s.per[pts[pts.length - 2]], false, b.up, pts[pts.length - 1], pts[pts.length - 2]) : '';
     const note = (known.length === a.keys.length ? tSpanName(a.keys.length) : `over ${known.length} of ${span(a.keys.length)} with sessions`)
       + (s.missing.length ? ` · none for ${s.missing.map(x => BRAND_NAME[x] || x).join(', ')}` : '');
-    return box(Math.round(known.reduce((t, k) => t + s.per[k], 0)).toLocaleString('en-US'), pill, note, spark(pts.map(k => s.per[k])));
+    const cap = known.length === a.keys.length ? '' : `<span class="adx-chip">${known.length} of ${esc(span(a.keys.length))}</span>`;
+    return box(Math.round(known.reduce((t, k) => t + s.per[k], 0)).toLocaleString('en-US'), pill, note, spark(pts.map(k => s.per[k])), cap);
   }
 
   // The ten boxes, and the line above them (the old card's own heading, so the two can never disagree).
@@ -336,9 +336,14 @@ const ADSX = (() => {
       const was = cmp ? r.get(agg[pts[pts.length - 2]]) : null;
       const pill = cmp ? pillOf(now, was, r.pct, b.up, pts[pts.length - 1], pts[pts.length - 2]) : '';
       // --- the line under the value ---
+      // One short line (UI 1): the stretch, or for ad figures that miss some periods a small chip ("12 of 13 weeks"); the
+      // full sentence, the window and the brands are in its tip.
+      const part = r.ad && !adAll && adAny;
       const note = (!r.ad || adAll ? tSpanName(keys.length)
         : adAny ? `over ${covered.length} of ${span(keys.length)} with ad figures`
         : 'no ad figures in this span') + (scopeTxt ? ' · ' + scopeTxt : '');
+      const cap = part ? `<span class="adx-chip">${covered.length} of ${esc(span(keys.length))}</span>`
+        : esc(!r.ad || adAll ? tSpanName(keys.length) : 'no ad figures in this span');
       // The ACOS box names the campaigns' break-even once Campaign performance has worked it out (last 30 days).
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
@@ -346,8 +351,8 @@ const ADSX = (() => {
       return `<div class="adx-box" style="--c:var(--adx-${b.c})" data-k="${b.k}" role="button" tabindex="0" aria-label="${esc(r.t)}: show it week by week">`
         + `<span class="adx-hint">${esc(T_GRAN)} by ${esc(T_GRAN)} ↓</span>`
         + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span>${esc(r.t)}<span class="adx-i" title="${esc(b.tip)}">i</span></div>`
-        + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : tFmt(r, v)}</b>${pill}</div>`
-        + `<div class="adx-note" title="${esc(beNote || note)}">${esc(beNote || note)}</div>${spark(pts.map(k => r.get(agg[k])).filter(x => x != null))}</div>`;
+        + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b>${pill}</div>`
+        + `<div class="adx-note" title="${esc(beNote ? beNote + ' · ' + note : note)}">${beNote ? esc(beNote) : cap}</div>${spark(pts.map(k => r.get(agg[k])).filter(x => x != null))}</div>`;
     }).join('');
     const head = $('tKpis').querySelector('.kpihead');
     const name = head && head.querySelector('.kpiname'), when = head && head.querySelector('.kpiwhen');
@@ -397,14 +402,15 @@ const ADSX = (() => {
   function countUp() {
     const els = [...document.querySelectorAll('#tBoxes .adx-v>b[data-v]')].map(b => {
       const r = rowOf(b.closest('.adx-box').dataset.k);
-      return { b, r, v: Number(b.dataset.v), end: b.textContent };
+      return { b, r, v: Number(b.dataset.v), end: b.innerHTML };
     });
     const t0 = performance.now();
     const step = now => {
       const k = Math.min(1, (now - t0) / 450), e = 1 - Math.pow(1 - k, 3);
       els.forEach(x => {
         if (!x.b.isConnected) return;
-        x.b.textContent = k < 1 ? tFmt(x.r, x.v * e) : x.end;
+        if (k < 1) x.b.textContent = x.r.money ? pkShortTxt(x.v * e) : tFmt(x.r, x.v * e);
+        else x.b.innerHTML = x.end;
       });
       if (k < 1) requestAnimationFrame(step);
     };

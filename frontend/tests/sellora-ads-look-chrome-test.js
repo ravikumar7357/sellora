@@ -1,0 +1,116 @@
+/* OUR OWN TEST (never touched by the sync): the calmer look of the 10 Advertising pages (UI 1, 17 Dec 2026), in a real browser
+ * (headless Chrome), with real key presses. The stand-ins are in tests/sellora-ads-harness.js: the page as the Sellora build
+ * makes it (the PPC layout on, as people see it) WITHOUT the backend switch, served on 127.0.0.1 with a stand-in backend
+ * (made-up ads caches for Ridhi and CPC) and an in-memory Firebase. Every outside address is blocked: nothing goes to Amazon,
+ * Supabase, Firebase, Claude, mail or any other site. Nothing is clicked that saves.
+ * What it checks, on each of the 10 pages (Overview, Product Performance, Live vs Last Year, Search Term Analysis, N-Gram
+ * Analysis, Placement, Dayparting, Inventory Guard, Deal Calendar, PPC History):
+ *   - no visible text under 12 px, and every text at least 4.5:1 against what is behind it (3:1 for large text), in light;
+ *   - the cards plain: no glow circle, no pastel gradient on a tile;
+ * and: Overview's ten tiles in rows of five, sparklines in one colour (--brand), the change badges coloured good or bad
+ * (spend grey), Money at stake in one look on the Overview and Search Term Analysis, the keyboard shortcuts ("/", "f", "?",
+ * Esc, never while typing), and the off switch ('sellora.layout' = 'classic') still gives the old page.
+ * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
+ * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.
+ *   node tests/sellora-ads-look-chrome-test.js */
+'use strict';
+const { canRun, start, sleep, ADS_PAGES } = require('./sellora-ads-harness.js');
+
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 600) : '')); } };
+
+const why = canRun();
+if (why) {
+  if (process.env.CI) { console.log('  FAIL the real-browser check cannot run: ' + why + ' — it is required in CI'); console.log('\n0 passed, 1 failed'); process.exit(1); }
+  console.log('  SKIP the real-browser check: ' + why);
+  console.log('\n0 passed, 0 failed (skipped)');
+  process.exit(0);
+}
+
+let H = null;
+(async () => {
+  H = await start();
+  const { LAYOUT, LOG, errs, blocked, ev, open, measure, key, shot, OUT } = H;
+  const fmt = l => l.slice(0, 6).map(x => `${x.sel} "${x.text}" ${x.size}px ${x.ratio != null ? x.ratio + ':1' : ''} (${x.color} on ${x.bg})`).join(' | ');
+
+  console.log('== every page: no text under 12 px, every text 4.5:1, plain cards ==');
+  ok('the build has Sellora\'s PPC layout (as people see the pages)', LAYOUT);
+  for (const [tab, pane, title] of ADS_PAGES) {
+    await open(tab, 8000);
+    await sleep(900);
+    ok(`${title}: on screen, the layout on (sx-on, sx-ads)`, await ev(`document.documentElement.classList.contains('sx-on') && document.body.classList.contains('sx-ads') && !document.getElementById('${pane}').classList.contains('hide')`));
+    const m = await measure('#' + pane);
+    const small = m.filter(x => x.size < 12), low = m.filter(x => x.ratio != null && x.ratio < x.need);
+    ok(`${title}: ${m.length} pieces of text read, none under 12 px`, m.length > 5 && !small.length, fmt(small));
+    ok(`${title}: every one at least 4.5:1 against its background (3:1 when large)`, !low.length, fmt(low));
+    const glow = await ev(`[...document.querySelectorAll('#${pane} *')].filter(e => e.getClientRects().length).flatMap(e => [null, '::after', '::before'].map(p => [e, p, getComputedStyle(e, p)]))
+      .filter(([e, p, s]) => !(p && (s.display === 'none' || s.content === 'none')))
+      .filter(([e, p, s]) => /radial-gradient/.test(s.backgroundImage) || (/linear-gradient/.test(s.backgroundImage) && !/repeating/.test(s.backgroundImage) && e.matches('.adx-box, .sta-box, .sd-card, .px-pcard, .px-bcard, .kpi, .yoy-sec, .adh-stat')))
+      .map(([e, p]) => e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0] + (p || '')).slice(0, 8)`);
+    ok(`${title}: plain cards — no glow circle, no pastel gradient on a tile or card`, !glow.length, glow.join(', '));
+    await shot('look-' + tab, true);
+  }
+
+  console.log('== Overview: tiles, sparklines, change badges, Money at stake ==');
+  await open('trends', 8000);
+  await sleep(800);
+  const tiles = await ev(`(() => { const b = [...document.querySelectorAll('#tBoxes .adx-box')]; const tops = b.map(x => Math.round(x.getBoundingClientRect().top)); const first = tops.filter(t => t === tops[0]).length;
+    const v = getComputedStyle(document.querySelector('#tBoxes .adx-v>b')), l = getComputedStyle(document.querySelector('#tBoxes .adx-l'));
+    return { n: b.length, first, rows: new Set(tops).size, big: parseFloat(v.fontSize), weight: Number(v.fontWeight), label: parseFloat(l.fontSize) }; })()`);
+  ok('ten tiles in two rows of five', tiles.n === 10 && tiles.first === 5 && tiles.rows === 2, JSON.stringify(tiles));
+  ok('…each a 12 px label and a number about 28 px, bold', tiles.label === 12 && tiles.big >= 26 && tiles.big <= 30 && tiles.weight >= 600, JSON.stringify(tiles));
+  const sp = await ev(`(() => { const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(); const probe = document.createElement('i'); probe.style.color = brand; document.body.appendChild(probe); const want = getComputedStyle(probe).color; probe.remove();
+    return { want, got: [...new Set([...document.querySelectorAll('#tBoxes .adx-spark path:not(.adx-a)')].map(p => getComputedStyle(p).stroke))] }; })()`);
+  ok('sparklines in ONE accent colour (--brand), not each tile\'s own', sp.got.length === 1 && sp.got[0] === sp.want, JSON.stringify(sp));
+  const pills = await ev(`[...document.querySelectorAll('#tBoxes .adx-box')].map(b => { const p = b.querySelector('.pk-chg'); return { k: b.dataset.k || 'sessions', t: p ? p.textContent : '', c: p ? p.className : '' }; })`);
+  const pillOf = k => pills.find(p => p.k === k) || {};
+  ok('change badges: Spend is grey (neither good nor bad)', /pk-chg-(neutral|flat)/.test(pillOf('spend').c), JSON.stringify(pillOf('spend')));
+  ok('…ACoS and TACoS: down is good (green), up is bad (red)', ['acos', 'tacos'].every(k => { const p = pillOf(k); return !p.t || (/▼/.test(p.t) ? /pk-chg-good/.test(p.c) : /▲/.test(p.t) ? /pk-chg-bad/.test(p.c) : true); }), JSON.stringify([pillOf('acos'), pillOf('tacos')]));
+  ok('…Sales and Orders: up is good, down is bad', ['sales', 'orders'].every(k => { const p = pillOf(k); return !p.t || (/▲/.test(p.t) ? /pk-chg-good/.test(p.c) : /▼/.test(p.t) ? /pk-chg-bad/.test(p.c) : true); }), JSON.stringify([pillOf('sales'), pillOf('orders')]));
+  const big = await ev(`(() => { const s = document.querySelector('#tBoxes [data-k="sales"] .adx-v>b'); const sh = s.querySelector('.pk-short'); return { t: s.textContent, tip: sh ? sh.title : '', v: Number(s.dataset.v) }; })()`);
+  ok('large values short on a tile ("$856k"), the exact figure in its tip', /^\$[\d.]+[kMB]$/.test(big.t) && big.tip === '$' + Math.round(big.v).toLocaleString('en-US'), JSON.stringify(big));
+  const stakeOv = await ev(`(() => { const c = document.querySelector('#tStake .pk-stake-chip'); return c ? { t: c.textContent, bg: getComputedStyle(c).backgroundColor, h: Math.round(c.getBoundingClientRect().height), tip: c.title } : null; })()`);
+  ok('Money at stake on the Overview: one big number and a small chip ("+ $X provisional"), what it is in its tip', stakeOv && /^\+ \$[\d,.kM]+ provisional$/.test(stakeOv.t) && /Provisional/.test(stakeOv.tip), JSON.stringify(stakeOv));
+
+  // what the page itself writes as it loads (its own audit and history records) goes to the in-memory stand-in; from here on,
+  // nothing may be written at all
+  const writes0 = await ev('window.__FB.writes.length');
+  console.log('== Search Term Analysis: Money at stake in the same look; the keyboard ==');
+  await open('st', 8000);
+  await sleep(800);
+  const stakeSt = await ev(`(() => { const c = document.querySelector('#stSum .pk-stake-chip'); return c ? { t: c.textContent, bg: getComputedStyle(c).backgroundColor } : null; })()`);
+  ok('Money at stake on Search Term Analysis: the same chip, the same colours', stakeSt && stakeOv && /provisional/.test(stakeSt.t) && stakeSt.bg === stakeOv.bg, JSON.stringify([stakeSt, stakeOv]));
+  await ev(`document.activeElement && document.activeElement.blur && document.activeElement.blur()`);
+  await key('/');
+  ok('"/" puts the cursor in the page\'s search', (await ev('document.activeElement && document.activeElement.id')) === 'stFilter', await ev('document.activeElement && document.activeElement.id'));
+  await key('f');
+  ok('…typing "f" in the search types it, and opens nothing', !(await ev(`document.documentElement.classList.contains('sx-dr-open')`)) && /f$/.test(await ev(`document.getElementById('stFilter').value`)), await ev(`document.getElementById('stFilter').value`));
+  await ev(`(() => { const f = document.getElementById('stFilter'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); f.blur(); })()`);
+  await sleep(300);
+  await key('f');
+  ok('"f" opens the Filters drawer', await ev(`document.documentElement.classList.contains('sx-dr-open') && !document.querySelector('#paneSt .sx-dr-filters').hidden`));
+  await key('Escape');
+  ok('…Esc closes it', !(await ev(`document.documentElement.classList.contains('sx-dr-open')`)));
+  await key('?');
+  ok('"?" shows the list of shortcuts', await ev(`(() => { const k = document.querySelector('.sx-keys'); return !!k && !k.hidden && /Search this page/.test(k.textContent) && /Open the filters/.test(k.textContent); })()`));
+  await shot('look-keys');
+  await key('Escape');
+  ok('…Esc closes it', await ev(`document.querySelector('.sx-keys').hidden`));
+
+  console.log('== nothing saved, nothing outside, the off switch ==');
+  ok('the shortcuts and the checks wrote nothing (Firebase stand-in)', (await ev('window.__FB.writes.length')) === writes0, await ev('JSON.stringify(window.__FB.writes)'));
+  ok('the backend was only read (no POST, no apply, no save)', LOG.every(l => l.method === 'GET' && !/apply|save|upload|send/i.test(JSON.stringify(l.q))), JSON.stringify(LOG.filter(l => l.method !== 'GET').slice(0, 3)));
+  console.log(`  (${blocked.length} outside address${blocked.length === 1 ? '' : 'es'} asked for and blocked)`);
+  ok('no error on any page', !errs.length, errs.slice(0, 4).join(' | '));
+  await ev(`localStorage.setItem('sellora.layout', 'classic')`);
+  await H.send('Page.reload');
+  await H.signedIn();
+  await sleep(600);
+  ok('the off switch: with \'sellora.layout\' = \'classic\' the layout and its look are off', !(await ev(`document.documentElement.classList.contains('sx-on')`)));
+  await ev(`localStorage.removeItem('sellora.layout')`);
+  console.log('  (screenshots in ' + OUT + ')');
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  H.stop();
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); if (H) H.stop(); console.log(`\n${pass} passed, ${fail + 1} failed`); process.exit(1); });

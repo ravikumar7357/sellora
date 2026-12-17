@@ -73,6 +73,79 @@ const pkNa = why => `<span class="pk-t pk-na" title="${pkEsc(why || 'No data')}"
 // A figure in a cell: "—" (hatched) when it does not exist, else formatted.
 const pkCell = (t, v, why) => (pkHas(v) || v === Infinity || (t === 'date' && v) ? pkFmt(t, v) : pkNa(why));
 
+/* ---------- the calmer look (UI 1, 17 Dec 2026): one helper each for a change badge, a short money figure, Money at stake ---------- */
+/* A CHANGE IS GOOD OR BAD, NOT UP OR DOWN. The badge's colour says whether the move is good for the business; the arrow still
+ * shows the direction. Higher is good: sales, ad sales, orders, ROAS, CVR, clicks, sessions, organic share. Lower is good:
+ * ACoS, TACoS, CPC (a falling ACoS is green). Spend is neither: grey. */
+const PK_GOOD = { sales: 'up', adSales: 'up', orders: 'up', units: 'up', roas: 'up', cvr: 'up', clicks: 'up', sessions: 'up', organicPct: 'up',
+  acos: 'down', tacos: 'down', cpc: 'down', spend: '' };
+/* The change from was to now, worked out once for every badge: null when there is nothing to compare (no previous figure, or a
+ * previous 0 for a per-cent change). o.pts: a ratio (ACoS, CVR…) moves in points (31.2% → 30.1% is −1.1 pts), anything else
+ * in per cent. o.good: 'up' | 'down' | '' (neither), or a figure's key in PK_GOOD. tone: good / bad / neutral (spend) / flat
+ * (under 0.05 either way). */
+function pkDiffOf(now, was, o) {
+  o = o || {};
+  if (!pkHas(now) || !pkHas(was)) return null;
+  const a = Number(now), b = Number(was);
+  if (!o.pts && b === 0) return null;
+  return pkMoveOf(o.pts ? a - b : (a / b - 1) * 100, o);
+}
+// The same for a change already worked out by the page (d: per cent, or points with o.pts): Product Performance's 'vs prev'.
+function pkMoveOf(d, o) {
+  o = o || {};
+  if (!pkHas(d)) return null;
+  d = Number(d);
+  const good = o.good in PK_GOOD ? PK_GOOD[o.good] : o.good || '';
+  const flat = Math.abs(d) < 0.05;
+  const tone = flat ? 'flat' : !good ? 'neutral' : (d > 0) === (good === 'up') ? 'good' : 'bad';
+  const txt = (flat ? '' : d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(o.dp == null ? 1 : o.dp) + (o.pts ? ' pts' : '%');
+  return { d, tone, txt };
+}
+/* pkDiff(now, was, { pts, good, tip, cls }) / pkMove(d, { … }): the change badge, as HTML ('' when there is nothing to compare). Every ▲/▼ change on
+ * the Advertising pages is drawn here. cls: { good, bad, neutral, flat } → the page's own classes for each tone (so its CSS and
+ * its click handlers keep working); every badge also carries pk-chg and pk-chg-<tone>. */
+function pkChgHtml(x, o) {
+  if (!x) return '';
+  const own = ((o || {}).cls || {})[x.tone] || '';
+  return `<span class="pk-chg pk-chg-${x.tone}${own ? ' ' + own : ''}"${o && o.tip ? ` title="${pkEsc(o.tip)}"` : ''}>${x.txt}</span>`;
+}
+const pkDiff = (now, was, o) => pkChgHtml(pkDiffOf(now, was, o), o);
+const pkMove = (d, o) => pkChgHtml(pkMoveOf(d, o), o);
+/* LARGE VALUES SHORT. $3,692,118 → "$3.69M", $412,300 → "$412k" on tiles, chips, chart axes and summary lines, the exact
+ * figure in the tip; under $100,000 the figure in whole dollars, as the tiles write it ($99,999). Tables and Excel downloads
+ * keep the exact figure (pkMoney). Negative: a real minus. */
+function pkShortTxt(v, sym) {
+  if (!pkHas(v)) return PK_NA;
+  const n = Number(v), a = Math.abs(n), s = n < 0 ? '−' : '', c = sym == null ? '$' : sym;
+  if (a < 1e5) return s + c + Math.round(a).toLocaleString('en-US');   // whole dollars, as the tiles always wrote them
+  const t = a >= 1e9 ? (a / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : Math.round(a / 1e3) + 'k';
+  return s + c + t;
+}
+// The short figure with the exact one in its tip, as HTML: <span class="pk-short" title="$3,692,118">$3.69M</span>; exact
+// figures (under $100,000) need no tip.
+function pkShort(v, sym) {
+  const t = pkShortTxt(v, sym);
+  if (!pkHas(v) || Math.abs(Number(v)) < 1e5) return pkEsc(t);
+  const n = Number(v), x = (n < 0 ? '−' : '') + (sym == null ? '$' : sym) + Math.round(Math.abs(n)).toLocaleString('en-US');
+  return `<span class="pk-short" title="${pkEsc(x)}">${pkEsc(t)}</span>`;
+}
+/* MONEY AT STAKE, ONE LOOK on the Overview (ads-health.js stakePaint) and Search Term Analysis (#stSum's first cell): the
+ * figure each page works out, then up to two small chips: "+ $X provisional" (overlap cost against a lead that no unit cost or
+ * target proves profitable yet) and "+ $Y not judged" (small terms, fewer than 3 clicks and no order, kept only as a total).
+ * A chip under $1 is not shown. o.provTip / o.njTip: the chips' tips (each says what it is). */
+const PK_STAKE_TIPS = {
+  prov: 'Provisional: overlap cost against a lead path that no unit cost or target ACoS proves profitable yet. It firms up once costs or a target are set.',
+  nj: 'Not judged: search terms with fewer than 3 clicks and no order. The report keeps them only as a total per brand, so no verdict can be drawn for them yet.',
+};
+function pkStakeChips(prov, nj, o) {
+  o = o || {};
+  const chip = (v, w, k, tip) => (pkHas(v) && Number(v) >= 1 ? `<span class="pk-stake-chip pk-stake-${k}" title="${pkEsc(tip)}">+ ${pkShort(v)} ${w}</span>` : '');
+  const c = chip(prov, 'provisional', 'prov', o.provTip || PK_STAKE_TIPS.prov) + chip(nj, 'not judged', 'nj', o.njTip || PK_STAKE_TIPS.nj);
+  return c ? `<span class="pk-stake-chips">${c}</span>` : '';
+}
+// The whole figure: the big number (short, the exact one in its tip) and its chips.
+const pkStake = (v, prov, nj, o) => `<span class="pk-stake"><b class="pk-stake-v">${pkShort(v)}</b>${pkStakeChips(prov, nj, o)}</span>`;
+
 /* ---------- "coming": greyed, "soon", says what it waits for; never hidden, never clickable ---------- */
 const pkComing = (label, waits, cls) => `<button type="button" class="pk-coming${cls ? ' ' + cls : ''}" aria-disabled="true" data-pkcoming="1" title="${pkEsc('Coming: waits for ' + waits)}">${pkEsc(label)} <span class="pk-soon">soon</span></button>`;
 
@@ -355,9 +428,24 @@ function pkViewPick(page, v) {
   return v.startsWith('v:') ? pkViewApply(page, v.slice(2)) : false;
 }
 /* ---------- empty · loading · error ---------- */
-const pkEmpty =(text, fix) => `<div class="pk-state pk-empty" role="status"><b>${pkEsc(text || 'Nothing here.')}</b>${fix ? `<div class="pk-fix">${fix}</div>` : ''}</div>`;
-const pkLoading = text => `<div class="pk-state pk-loading" role="status" aria-busy="true"><span class="pk-spin" aria-hidden="true"></span>${pkEsc(text || 'Loading…')}</div>`;
-const pkError = (text, retry) => `<div class="pk-state pk-error" role="alert"><b>Could not load.</b> ${pkEsc(text || '')}${retry ? ` <button type="button" class="sta-linkbtn" ${retry}>Try again</button>` : ''}</div>`;
+/* ONE LOOK FOR EMPTY, LOADING AND ERROR (UI 1, 17 Dec 2026), modelled on Dayparting's "Connect hourly data" card: a title,
+ * one sentence why, then a button that offers something that HAS data ("Show 30 days", "Show both brands", "Try again").
+ * Loading shows skeleton lines, never "$0" or "—". The old forms still work: pkEmpty(text, fix), pkError(text, retryAttrs).
+ *   pkEmpty({ title, why, acts: [[label, attrs], …] })   pkError({ title, why, retry: attrs, acts })   pkLoading(text, rows) */
+const pkStateActs = acts => ((acts || []).filter(a => a && a[0]).length
+  ? `<div class="pk-fix pk-state-acts">${acts.filter(a => a && a[0]).map((a, i) => `<button type="button" class="${i ? 'ghost' : 'sta-btn'} sm"${a[1] ? ' ' + a[1] : ''}>${pkEsc(a[0])}</button>`).join(' ')}</div>` : '');
+function pkStateCard(kind, o) {
+  const role = kind === 'error' ? 'alert' : 'status';
+  return `<div class="pk-state pk-${kind} pk-state-card" role="${role}"><b class="pk-state-t">${pkEsc(o.title || (kind === 'error' ? 'Could not load.' : 'Nothing here.'))}</b>`
+    + `${o.why ? `<p class="pk-state-why">${pkEsc(o.why)}</p>` : ''}${pkStateActs(o.acts)}</div>`;
+}
+const pkEmpty = (text, fix) => (text && typeof text === 'object' ? pkStateCard('empty', text)
+  : `<div class="pk-state pk-empty" role="status"><b>${pkEsc(text || 'Nothing here.')}</b>${fix ? `<div class="pk-fix">${fix}</div>` : ''}</div>`);
+const pkLoading = (text, rows) => `<div class="pk-state pk-loading" role="status" aria-busy="true"><span class="pk-skels" aria-hidden="true">${'<span class="pk-skel"></span>'.repeat(rows || 3)}</span>`
+  + `<span class="pk-state-why">${pkEsc(text || 'Loading…')}</span></div>`;
+const pkError = (text, retry) => (text && typeof text === 'object'
+  ? pkStateCard('error', Object.assign({}, text, { acts: [text.retry ? ['Try again', text.retry] : null].concat(text.acts || []) }))
+  : `<div class="pk-state pk-error" role="alert"><b>Could not load.</b> ${pkEsc(text || '')}${retry ? ` <button type="button" class="sta-btn sm" ${retry}>Try again</button>` : ''}</div>`);
 
 /* ---------- the product ---------- */
 // The picture: the one given, else Image Manager's snapshot (Product Performance loads it), else a lettered tile.
@@ -1493,6 +1581,9 @@ function pkClick(e) {
   if (rg && !rg.disabled) pkRangeSet(rg.dataset.pkr);   // the page's own handler switches; the kit keeps the pick for the next page
   const vs = t.closest('[data-pkviewsave]');
   if (vs) { pkViewSaveAsk(vs.dataset.pkviewsave); return; }
+  // An empty state's "Show both brands": the page's own brand picker set to both, and its own change handler does the rest.
+  const ab = t.closest('[data-pkallbrands]');
+  if (ab) { const sel = $(ab.dataset.pkallbrands); if (sel && sel.value !== 'ALL') { sel.value = 'ALL'; sel.dispatchEvent(new Event('change', { bubbles: true })); } return; }
   const hw = t.closest('[data-pkhow]');
   if (hw) { pkHowOpen(hw.dataset.pkhow, hw); return; }
   const ca = t.closest('[data-pkcolall]');

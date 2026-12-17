@@ -449,7 +449,8 @@ console.log('== Stage 4: window and scope on the money tiles, dated chips, small
   const sum = strip($('stSum').innerHTML), win = ' · settled 14 Oct–12 Nov · Ridhi ';
   ok('STA strip: Money at stake, Ad spend, Ad sales and Not listed say their window and brand ("settled 14 Oct–12 Nov · Ridhi")',
     ['Money at stake', 'Ad spend', 'Ad sales', 'Not listed'].every(k => sum.includes(k + win + '$')), sum.slice(0, 300));
-  ok('…Money at stake adds "+ $13 in small terms not judged yet" (the report\'s small terms, $12.50)', /Money at stake · [^$]*\$122 each term counted once · \+ \$13 in small terms not judged yet/.test(sum), sum.slice(0, 200));
+  // UI 1: the page kit's Money at stake chips ("each term counted once" is in the tip)
+  ok('…Money at stake adds "+ $13 not judged" (the report\'s small terms, $12.50)', /Money at stake · [^$]*\$122 \+ \$13 not judged/.test(sum) && /each search term counted once/i.test($('stSum').innerHTML), sum.slice(0, 200));
   ok('…and the "Data as of" bar says it beside the figure', /Money at stake \$122 \+ \$13 in small terms not judged yet/.test(strip($('stAsOf').innerHTML)), strip($('stAsOf').innerHTML));
   const chip = k => (new RegExp(`data-win="${k}"[^>]*>([\\s\\S]*?)</button>`).exec($('stWin').innerHTML) || [])[1] || '';
   ok('the window chips show their real days: 30 days "settled 14 Oct–12 Nov", 7 days "calendar 26 Nov–2 Dec"',

@@ -62,7 +62,8 @@ function barFigs(C, id) {
   const $121 = '$' + Math.round(N.stake).toLocaleString('en-US');
   // Each page's own figure.
   const stSum = strip(C.els.stSum.innerHTML), stBox = strip(C.els.stBoxes.innerHTML), stSub = strip(C.els.stSumSub.textContent || C.els.stSumSub.innerHTML);
-  const ov = strip(C.els.tStake.innerHTML), ng = strip(C.els.ngSub.innerHTML || C.els.ngSub.textContent);
+  // UI 1: the Overview's long line ("Search Term Analysis · settled … · Burning money …") is the tip of its short one
+  const ov = strip(C.els.tStake.innerHTML) + ' ' + ((/class="adt-sk-sub" title="([^"]*)"/.exec(C.els.tStake.innerHTML) || [])[1] || ''), ng = strip(C.els.ngSub.innerHTML || C.els.ngSub.textContent);
   const own = {
     'Search Term Analysis · Money at stake': (/Money at stake(?: · [^$]*?)? (\$[\d,]+)/.exec(stSum) || [])[1],
     'Search Term Analysis · Burning money': (/Burning money(?: · [^$]*?)?(?: i)? (\$[\d,]+) on (\d+) term rows?/.exec(stBox) || []).slice(1).join(' on '),
@@ -98,8 +99,9 @@ function barFigs(C, id) {
     tgt: 'Target ACoS: Ridhi 30% · Cotton Print Club no target →' };
   ok('staNumbers: every field as before the move', ['stake', 'prov', 'burn', 'burnN', 'from', 'to', 'settled', 'win'].every(k => N[k] === BEFORE[k]), JSON.stringify(N));
   const unscope = t => t.replace(/ · (?:settled|calendar|last 30 days|today)[^$]*?(?= (?:i )?\$)/g, '').replace(/ i (?=\$)/g, ' ');
-  const small = ' · + $100 in small terms not judged yet';   // Stage 4: the small terms beside Money at stake
-  ok('Search Term Analysis\'s strip, box, chips and target line: as before the move', unscope(stSum).startsWith(BEFORE.stSum.replace('each term counted once', 'each term counted once' + small)) && unscope(stBox).startsWith(BEFORE.box)
+  // Stage 4: the small terms beside Money at stake; UI 1: as a chip, "+ $100 not judged" ("each term counted once" is in the tip)
+  const small = ' + $100 not judged';
+  ok('Search Term Analysis\'s strip, box, chips and target line: as before the move', unscope(stSum).startsWith(BEFORE.stSum.replace(' each term counted once', small)) && unscope(stBox).startsWith(BEFORE.box)
     && strip(C.els.stActBar.innerHTML) === BEFORE.chips && strip(C.els.stCpTarget.textContent || '') === BEFORE.tgt, `${stSum.slice(0, 120)} | ${stBox.slice(0, 80)} | ${strip(C.els.stActBar.innerHTML)} | ${C.els.stCpTarget.textContent}`);
 
   console.log('== 3. the "Data as of" bar ==');
