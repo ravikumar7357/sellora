@@ -77,3 +77,17 @@ test('daypart:orders is a registered NEW route of the ads module', () => {
   const r = allRoutes().find(x => x.key === 'daypart:orders');
   assert.ok(r); assert.equal(r!.module, 'ads'); assert.match(r!.replaces, /^NEW/);
 });
+
+test('daypart:orders — kept in memory for an hour: a second ask does not read the orders again; nothing is stored', async () => {
+  const { ScriptCache } = await import('../src/core/gas/script-cache.ts');
+  const s = await store();
+  let reads = 0;
+  const counting = { monthCounts: (b: 'SP' | 'CPC') => { reads++; return s.monthCounts(b); }, monthRows: s.monthRows.bind(s) };
+  const cache = new ScriptCache(NOW);
+  const a = await daypartOrders(counting, 'SP', 30, NOW, cache);
+  const b = await daypartOrders(counting, 'SP', 30, NOW, cache);
+  assert.deepEqual(a, b);
+  assert.equal(reads, 1);
+  await daypartOrders(counting, 'CPC', 30, NOW, cache);
+  assert.equal(reads, 2);
+});

@@ -55,7 +55,7 @@ export const routes: RouteHandler[] = [
   { key: 'POST daypart:sched', module: 'ads', replaces: 'NEW — no Apps Script function', handle: c => daypartPut(c.services.cacheDocs, 'sched', c.body, c.who) },
   /* 17 Dec 2026, NEW route: when customers buy, by Pacific weekday × hour, from the orders in new Sellora's Supabase
    * (daypart-orders.ts) — Dayparting's data until Amazon Marketing Stream brings ad spend by hour. Read only. */
-  { key: 'daypart:orders', module: 'ads', replaces: 'NEW — no Apps Script function', handle: c => daypartOrders(c.services.orders, c.query.brand, c.query.days) },
+  { key: 'daypart:orders', module: 'ads', replaces: 'NEW — no Apps Script function', handle: c => daypartOrders(c.services.orders, c.query.brand, c.query.days, Date.now, c.services.scriptCache) },
 ];
 
 export const MODULE = { name: 'ads', owner: 'Vishesh', routes, jobs: adsJobs };
