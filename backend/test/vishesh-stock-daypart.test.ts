@@ -22,7 +22,7 @@ async function stockStore() {
 test('stock:get — normal, both brands: fulfillable per SKU, inbound only where units are on the way, the stock\'s own time', async () => {
   const s = await stockStore();
   const sp = await stockGet(s, 'SP');
-  assert.deepEqual(sp, { ok: true, brand: 'SP', m: { 'RTC177-48102': 12, 'RBLS-9': 0 }, in: { 'RTC177-48102': [0, 5, 0] }, n: 2,
+  assert.deepEqual(sp, { ok: true, brand: 'SP', m: { 'RTC177-48102': 12, 'RBLS-9': 0 }, in: { 'RTC177-48102': [0, 5, 0] }, a: {}, rsv: null, n: 2,
     at: new Date(AT).toISOString(), copiedAt: new Date(AT + 60000).toISOString() });
   const cpc = await stockGet(s, 'cpc');
   assert.equal(cpc.ok, true);
@@ -50,7 +50,7 @@ test('stock:get — errors and a missing parameter', async () => {
 
 test('stock:get — no inbound columns → in: null (unknown, never 0); columns found by name; times in any form', () => {
   const d = stockDocOf({ cols: ['fulfillable', 'Sku'] }, [[3, 'A'], [0, 'B']]);
-  assert.deepEqual(d, { m: { A: 3, B: 0 }, in: null, n: 2 });
+  assert.deepEqual(d, { m: { A: 3, B: 0 }, in: null, n: 2, a: null, rsv: null });
   assert.equal(isoOf(1765864800), new Date(1765864800 * 1000).toISOString());
   assert.equal(isoOf('2026-12-16T06:00:00.000Z'), '2026-12-16T06:00:00.000Z');
   assert.equal(isoOf('not a time'), '');
@@ -100,4 +100,15 @@ test('daypart — errors and missing parameters: nothing is written', async () =
 test('the four routes are registered under the names the page asks (?route=…)', () => {
   const keys = new Set(allRoutes().map(r => r.key));
   for (const k of ['stock:get', 'daypart:get', 'POST daypart:hourly', 'POST daypart:sched']) assert.ok(keys.has(k), k);
+});
+
+test('stock:get — a: Amazon\'s own ASIN per SKU from the set (only real ASINs); rsv: FC transfer = reserved − reserved_orders, only where > 0', () => {
+  const cols = ['SKU', 'ASIN', 'fulfillable', 'reserved', 'reserved_orders'];
+  const d = stockDocOf({ cols }, [['RBLS-9', 'b0d9253yzj', 0, 7, 2], ['RBLS-11', '', 4, 1, 1], ['X-1', 'not-an-asin', 2, 0, 0], ['X-2', 'B0HRVH9T4H', 1, 3, 5]]);
+  assert.ok(!('error' in d));
+  if ('error' in d) return;
+  assert.deepEqual(d.a, { 'RBLS-9': 'B0D9253YZJ', 'X-2': 'B0HRVH9T4H' });
+  assert.deepEqual(d.rsv, { 'RBLS-9': [5, 0] });                 // X-2: 3 − 5 is never below 0
+  const noRes = stockDocOf({ cols: ['SKU', 'ASIN', 'fulfillable', 'reserved_orders'] }, [['A', 'B0D9253YZJ', 1, 0]]);
+  assert.ok(!('error' in noRes) && noRes.rsv === null);         // the Replenish snapshot: FC transfer unknown, never 0
 });
