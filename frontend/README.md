@@ -84,14 +84,15 @@ page's own controls (same ids, same handlers, saved views included) and hides cl
 - one slim bar per page (about 56 px, pinned): brand, dates, search, Filters, Saved views, the page's main actions, and a
   ⋯ menu (Export, Excel, settings). Every other filter is in a side drawer; the active filters stay under the bar as chips.
 - only the page scrolls: tables lose their inner scroll box, and their column headers stay pinned under the bar.
-- the menu bar fits on one row: Guide, Settings and Sign out are in an account menu (every page).
+- the developer setting is a row of the page's own profile menu, above Sign out (since UI 6, below; the layout once built an
+  account menu of its own for Guide, Settings and Sign out).
 - one dot beside the title for data freshness (green fresh, amber getting stale, red out of date; the details in its
   pop-up) in place of the "Data as of" strips, the "Up to date" line, the "Also read" row and the date notes on cards.
 - one "Set target ACoS for N brands · N term rows not judged [Set]" line in place of the no-target banners, and a
   "Not judged" chip in table rows (the full sentence in its tip).
 - one ⓘ per page: a help drawer with How Sellora decides, the report notes and the colour legends.
 - test leftovers (Demo data, "Coming", greyed "coming soon" dates, test-site notes, the TEST LINK pill) only with the
-  **developer setting** (account menu; off by default; kept in this browser as `sellora.dev`).
+  **developer setting** (profile menu; off by default; kept in this browser as `sellora.dev`).
 - skeletons in place of "—" and "$0" while a page loads.
 
 Off switch, for one browser: in the console, `localStorage.setItem('sellora.layout', 'classic')`, then reload (the page
@@ -124,6 +125,45 @@ closes what is open; never while typing in a field.
 or under 4.5:1 contrast, a glow or pastel gradient on a card, Overview not showing five tiles a row, and checks the badges,
 Money at stake and the shortcuts. Its stand-ins are in **`tests/sellora-ads-harness.js`** (made-up ads caches for Ridhi and
 CPC, outside addresses blocked; `ADS_SHOTS` names a folder for screenshots): the next Advertising checks reuse it.
+
+## The sidebar and the top bar (UI 6, 17 Dec 2026)
+
+The menu is a column down the left on every page (`src/index.html` `#sideNav`; the looks in `src/styles.css` "THE
+SIDEBAR (UI 6"; the moves in `src/app/core/sidebar.js`; what opens is still decided by `core/nav.js`):
+
+- the logo, then the modules with their icons: Dashboard, Research, Sales, Listing, Advertising, Inventory, Reimbursement,
+  Social. A module's screens slide open under it, one module at a time, today's groups as small grey labels ("1 ·
+  Overview"); the module of the screen on view opens by itself. The module and the screen on view are dark pills (the
+  screen with a ›); a module opened only to look in has the soft tint. Rights hide modules and screens as before
+  (`applyPerms` puts `.hide` on them; `#sideNav .hide` always wins).
+- « / » folds it to icons (76 px): the name in a tooltip on hover, a module's screens in a floating panel beside its icon
+  (closed by a pick, a click elsewhere or Escape). The choice is kept in this browser (`localStorage selloraNav` =
+  `mini` / `open`); with no choice yet, folded on a window under 1280 px wide.
+- count badges on Sales Alerts (the products to watch: `alFor('ALL')`, the Dashboard's number) and Action Tracker (new on
+  your tasks: the bell's `tkBellUnseen()`); a shut module shows the sum (a red dot when folded). Nothing is loaded for them.
+- at the foot, the Light / Dark pill: the same switch as the sun / moon in the top bar (a press presses `#themeBtn`; the
+  pill follows its `aria-pressed`).
+- on a phone (860 px and under) it is the ☰ drawer, shut after a pick.
+
+The top bar is pinned on every page (`.main > .topbar`, 64 px): the trail (module › group) over the page title; on the
+right the TEST LINK pill (the ERP data preview's, moved in from the corner), 🌙 / ☀️, ✨, 🔔 and the profile avatar ▾
+(who is signed in, Settings, Access for admins and Access viewers, Guide, the layout's Developer setting, Sign out). Every
+button keeps its id and its handler (`theme.js`, `dashboard.js`, `fix-status.js`, `settings.js`, `nav.js`, `auth.js`).
+The bottom-right corner stays free for the test site's ⏱ Speed button (not in this repo).
+
+**A page's own sticky bar** starts under the top bar: ask `navTopH()` (`core/nav.js`), never measure `.side` (the
+sidebar takes no height). The PPC layout measures the same bar.
+
+**Motion** (spring-like fold and slide, the pill gliding to the screen picked, the floating panel fading in, the sun and
+the bell on hover, cards rising into view as you scroll: `core/reveal.js`, one helper for every page but the Dashboard,
+the Sales Dashboard and Variation Insights) only with ✨ on and no reduced-motion setting: `html.sb-still` turns it all
+off. It is only ever a look: if the code fails, everything is simply there (the rising cards move only, never fade, so
+their text keeps full contrast; they only say where they come FROM, and the class comes off by itself within 1.4 s).
+
+Tests: `tests/sellora-sidebar-test.js` (the markup, the order, `navTopH`, the remembered fold, the badges) and
+`tests/sellora-sidebar-chrome-test.js` (real clicks in headless Chrome on every screen, with names and folded; the
+rights, the 4 controls, the pill, reduced motion, the animation code failing, a stand-in ⏱ Speed button, the phone;
+screenshots in `SIDEBAR_SHOTS` or the OS temp folder).
 
 ## The tables (Tabulator)
 

@@ -64,6 +64,11 @@
         <path class="logo-tip" d="M78 20 l-1.5 7.5 l7 -4.5 z"/>
       </svg></span>
       <span class="brandname">Sellora</span>
+      <!-- « / » (UI 6, 17 Dec 2026): the menu with its names, or as icons only (core/sidebar.js; remembered in this browser,
+           localStorage selloraNav). Not on a phone, where the menu is the drawer the ☰ opens. -->
+      <button id="navMini" class="navmini-btn" type="button" aria-label="Collapse the menu" aria-pressed="false" title="Collapse the menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/></svg>
+      </button>
       <button id="navClose" class="navclose" type="button" aria-label="Close menu">&#8249;</button>
     </div>
 
@@ -75,9 +80,9 @@
          EVERY MENU ITEM IS A REAL LINK (UI 4, 17 Dec 2026): an <a class="nav" href="#st"> with the id it had — the same id and class, so
          nav.js, access.js and the layout layer work as before; a plain click opens the screen in place (nav.js navClick, one Back
          step), Ctrl / Cmd / middle click opens it in a new tab at that address. -->
-    <div class="navwrap"><a id="tabDash" class="navdash" href="#dash">Dashboard</a></div>
+    <div class="navwrap"><a id="tabDash" class="navdash" href="#dash"><span class="navlbl">Dashboard</span></a></div>
     <div class="navwrap"><button class="navgrp" id="grpResearch" type="button" aria-controls="secResearch" data-grp="research" data-tabs="link,new,pr,kw">
-      <span class="caret">&#9656;</span> Research</button>
+      <span class="caret">&#9656;</span> <span class="navlbl">Research</span></button>
     <div class="navsec" id="secResearch">
       <a id="tabLink" class="nav" href="#link">By Amazon Link</a>
       <a id="tabNew" class="nav" href="#new">New Product</a>
@@ -86,7 +91,7 @@
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpSales" type="button" aria-controls="secSales" data-grp="sales" data-tabs="sales,profit,sa,plaudit,ncheck,salert,fcast,atrack,shop,adj,ba,vins">
-      <span class="caret">&#9656;</span> Sales</button>
+      <span class="caret">&#9656;</span> <span class="navlbl">Sales</span></button>
     <div class="navsec" id="secSales">
       <!-- THE SALES DROP-DOWN (21 Nov 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups.
            A group with no screen this account can open hides, and the numbers count only the groups on show (class "num").
@@ -116,7 +121,7 @@
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpListing" type="button" aria-controls="secListing" data-grp="listing" data-tabs="opt,img,lerr,create,basket,health,lrules,audit,bsr,fam,aplus,ipg,lhist">
-      <span class="caret">&#9656;</span> Listing</button>
+      <span class="caret">&#9656;</span> <span class="navlbl">Listing</span></button>
     <div class="navsec" id="secListing">
       <div class="navcol"><div class="navcol-h">1 · Fix &amp; improve</div>
       <a id="tabOpt" class="nav" href="#opt">Listing Optimiser</a>
@@ -138,7 +143,7 @@
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,ppch,deals,invguard">
-      <span class="caret">&#9656;</span> Advertising</button>
+      <span class="caret">&#9656;</span> <span class="navlbl">Advertising</span></button>
     <div class="navsec" id="secAds">
       <!-- THE ADVERTISING DROP-DOWN (1 Dec 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups,
            numbered like the Sales menu's (class "num": a group with no screen this account can open hides, and the numbers count
@@ -162,7 +167,7 @@
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpInv" type="button" aria-controls="secInv" data-grp="inv" data-tabs="age">
-      <span class="caret">&#9656;</span> Inventory</button>
+      <span class="caret">&#9656;</span> <span class="navlbl">Inventory</span></button>
     <div class="navsec" id="secInv">
       <a id="tabAge" class="nav" href="#age">Inventory Age</a>
     </div></div>
@@ -170,7 +175,7 @@
     <!-- Reimbursement (24 Nov 2026): its own group and its own right ('reimb'). Overview, To Claim and Shipments (they come
          with the same right: TAB_INHERIT in core/nav.js); Paid, Cases, Fee Check later. -->
     <div class="navwrap"><button class="navgrp" id="grpReimb" type="button" aria-controls="secReimb" data-grp="reimb" data-tabs="reimb,rbclaim,reimbShip">
-      <span class="caret">&#9656;</span> Reimbursement</button>
+      <span class="caret">&#9656;</span> <span class="navlbl">Reimbursement</span></button>
     <div class="navsec" id="secReimb">
       <a id="tabReimb" class="nav" href="#reimb">Overview</a>
       <a id="tabRbclaim" class="nav" href="#rbclaim">To Claim</a>
@@ -178,13 +183,41 @@
     </div></div>
 
     <div class="navwrap"><button class="navgrp" id="grpSocial" type="button" aria-controls="secSocial" data-grp="social" data-tabs="tiktok,carousel">
-      <span class="caret">&#9656;</span> Social</button>
+      <span class="caret">&#9656;</span> <span class="navlbl">Social</span></button>
     <div class="navsec" id="secSocial">
       <a id="tabTiktok" class="nav" href="#tiktok">TikTok Toolkit</a>
       <a id="tabCarousel" class="nav" href="#carousel">Carousel Builder</a>
     </div></div>
 
     <div class="sidefoot">
+      <!-- THE LIGHT / DARK PILL (UI 6): the same switch as the sun / moon in the top bar. A press here presses #themeBtn
+           (core/theme.js), and the pill follows that button's aria-pressed (core/sidebar.js): change one, both change. -->
+      <div class="ldpill" id="ldPill" role="group" aria-label="Theme">
+        <button type="button" class="ldbtn" data-ld="light" aria-pressed="true" title="Light theme"><svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><span class="navlbl">Light</span></button>
+        <button type="button" class="ldbtn" data-ld="dark" aria-pressed="false" title="Dark theme"><svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span class="navlbl">Dark</span></button>
+      </div>
+    </div>
+  </aside>
+  <div id="navScrim"></div>
+
+  <main class="main">
+  <!-- THE TOP BAR (UI 6, 17 Dec 2026): pinned on every page. The trail (module › group, core/sidebar.js) over the page title;
+       on the right, in this order, the test pill (when there is one), 🌙 / ☀️, ✨, 🔔 and the profile menu. The buttons are the
+       ones the menu bar had, with the same ids, so theme.js, dashboard.js, fix-status.js, settings.js and auth.js wire them as
+       before. A page's own sticky bar sits under this one: navTopH() in core/nav.js is its height. -->
+  <div class="topbar">
+    <button id="hambBtn" class="hamb" type="button" aria-label="Menu" aria-expanded="true" aria-controls="sideNav">
+      <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true">
+        <path d="M1 1h16M1 7h16M1 13h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <div class="pagehead-box">
+      <div class="pagecrumb" id="pageCrumb"></div>
+      <div class="pagehead-row"><h2 class="pagehead" id="pageTitle">By Amazon Link</h2></div>
+    </div>
+    <div class="topright" id="topRight">
+      <!-- the test pill: the ERP data preview's "TEST LINK · …" (vendor/erp-data/layer.js) is moved here by core/sidebar.js -->
+      <span class="envslot" id="envSlot"></span>
       <!-- Light / dark. Wired by app/core/theme.js, which keeps aria-pressed (dark = pressed) in step. -->
       <button id="themeBtn" class="themesw" type="button" aria-label="Dark theme" aria-pressed="false" title="Switch to dark theme">
         <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -205,30 +238,30 @@
         <span aria-hidden="true">&#128276;</span><span class="fs-badge" hidden></span>
       </button>
       <div id="fsPanel" class="fs-panel" role="dialog" aria-label="Not accepted by Amazon" hidden></div>
-      <!-- THE GUIDE, on every screen: opens /guide/ at the part about the screen you are on. -->
-      <button id="guideBtn" class="ghost" type="button"
-            title="How this screen works, step by step — English and Hindi">Guide · गाइड</button>
-      <!-- SETTINGS IS A MENU (Ravi, 3 Nov): Settings and Access are two pages; Access (admins only) is no longer under Settings. -->
-      <div class="setwrap">
-        <button id="toggleSettings" class="nav" type="button" aria-haspopup="true" aria-expanded="false">Settings <span class="caret">&#9662;</span></button>
-        <div id="setMenu" class="setmenu" role="menu">
+      <span class="topsep" aria-hidden="true"></span>
+      <!-- THE PROFILE MENU (UI 6): everything the account menu had — Settings, Access, the Guide, Sign out — and the
+           layout's Developer setting (runtime/ppc-layout.js adds it before the line above Sign out). Opened and closed by
+           core/sidebar.js; each item keeps its own handler (settings.js, nav.js, auth.js). -->
+      <div class="profwrap">
+        <button id="profBtn" class="profbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="profMenu" title="Account: Settings, Access, Guide, Sign out">
+          <span class="prof-av" aria-hidden="true">·</span><span class="prof-car" aria-hidden="true"></span>
+        </button>
+        <div id="profMenu" class="profmenu" role="menu" aria-label="Account" hidden>
+          <div class="prof-who" id="profWho"><span class="prof-av prof-av-lg" aria-hidden="true">·</span><div class="prof-who-t"><b id="profName"></b><small id="profMail"></small></div></div>
           <button id="openSettings" class="nav" type="button" role="menuitem">Settings</button>
           <button id="openAccess" class="nav" type="button" role="menuitem">Access</button>
+          <button id="guideBtn" class="ghost" type="button" role="menuitem"
+                title="How this screen works, step by step — English and Hindi">Guide · गाइड</button>
+          <div class="prof-sep" role="separator"></div>
+          <button id="logoutBtn" class="nav" type="button" role="menuitem">Sign out</button>
+          <!-- Settings' old small menu (settings.js still wires #toggleSettings and #setMenu): kept, never shown -->
+          <div class="setwrap hide" aria-hidden="true">
+            <button id="toggleSettings" class="nav" type="button" tabindex="-1" aria-haspopup="true" aria-expanded="false">Settings</button>
+            <div id="setMenu" class="setmenu"></div>
+          </div>
         </div>
       </div>
-      <button id="logoutBtn" class="nav">Sign out</button>
     </div>
-  </aside>
-  <div id="navScrim"></div>
-
-  <main class="main">
-  <div class="topbar">
-    <button id="hambBtn" class="hamb" type="button" aria-label="Menu" aria-expanded="true" aria-controls="sideNav">
-      <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true">
-        <path d="M1 1h16M1 7h16M1 13h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-    </button>
-    <h2 class="pagehead" id="pageTitle">By Amazon Link</h2>
   </div>
 
   <div id="verifyBox" class="card hide vf-box">

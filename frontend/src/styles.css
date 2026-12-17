@@ -158,26 +158,38 @@
     -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
   .wrap{max-width:1320px;margin:0 auto;padding:14px 16px}
 
-  /* ---------- THE APP SHELL ----------
-     The menu is a bar across the top, sticky and lightly frosted — the only glass inside the app. It
-     stays position:sticky on a wide screen: ppc-new.js measures it only while it is, to park its own
-     toolbar underneath. On a phone (860px and under, the width nav.js calls NARROW) the same bar is
-     the drawer the ☰ button opens. `min-width:0` on .main stops wide tables pushing the layout. */
-  .shell{display:flex;flex-direction:column;align-items:stretch;min-height:100vh}
-  .side{flex:0 0 auto;position:sticky;top:0;z-index:60;width:100%;min-height:60px;display:flex;
-    flex-direction:row;align-items:center;flex-wrap:wrap;gap:2px 4px;padding:12px 24px;
-    background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(14px);backdrop-filter:saturate(180%) blur(14px);
-    border-bottom:1px solid var(--line)}
-  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.side{background:var(--card)}}
-  /* The mark: the orange swoosh in a rounded tile, then the name. */
-  .brand{display:flex;align-items:center;gap:10px;padding:0 16px 0 0;font-size:16px;font-weight:700;
-    letter-spacing:-.01em;line-height:1;white-space:nowrap;color:var(--ink)}
-  .brandtile{flex:none;width:32px;height:32px;border-radius:9px;display:inline-flex;align-items:center;
+  /* ---------- THE SIDEBAR (UI 6, 17 Dec 2026) ----------
+     The menu is a column down the left, on every page: the logo and « / » at the top, the modules (each opens its screens
+     under it, today's groups as small grey labels), the Light / Dark pill at the foot. It is position:fixed on a wide screen,
+     so it never scrolls away and never moves the page: the page (.main) starts --side-w from the left — 256px with the names,
+     76px as icons only (html.sb-mini, core/sidebar.js; remembered in this browser). On a phone (860px and under, NARROW in
+     nav.js) it is the drawer the ☰ opens, over the page. Colours: tokens only — the module holding the screen on view and the
+     screen itself are a filled --ink pill with --card text (dark in light, bright in dark); hover is the soft --hover tint.
+     A page's own sticky bar sits under the top bar, never under the menu: navTopH() in core/nav.js measures the top bar.
+     Motion (sliding, gliding, fading) only with ✨ on and no reduced motion: html.sb-still turns every move off. */
+  :root{--side-w:256px}
+  :root.sb-mini{--side-w:76px}
+  .shell{min-height:100vh}
+  .side{position:fixed;top:0;left:0;bottom:0;z-index:60;width:var(--side-w);display:flex;flex-direction:column;
+    overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+    scrollbar-color:color-mix(in srgb,var(--ink) 18%,transparent) transparent;
+    background:var(--card);border-right:1px solid var(--line);transition:width .4s cubic-bezier(.32,1.16,.52,1)}
+  /* The mark: the orange swoosh in a rounded tile, then the name; « / » at the end of the row. */
+  .side .brand{position:sticky;top:0;z-index:3;flex:none;display:flex;align-items:center;gap:10px;height:64px;padding:0 12px 0 18px;
+    background:var(--card);font-size:16px;font-weight:700;letter-spacing:-.01em;line-height:1;white-space:nowrap;color:var(--ink)}
+  .brandtile{flex:none;width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;
     justify-content:center;background:color-mix(in srgb,var(--amazon) 13%,var(--card));
     box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--amazon) 22%,transparent)}
   .brandtile svg{width:22px;height:8px;overflow:visible}
   .logo-arc{stroke:var(--amazon)}
   .logo-tip{fill:var(--amazon)}
+  .side .brandname{transition:opacity .2s ease}
+  .navmini-btn{flex:none;margin-left:auto;width:30px;height:30px;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;
+    border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--muted);box-shadow:none;cursor:pointer;
+    transition:background-color .15s ease,color .15s ease}
+  .navmini-btn:hover{background:var(--hover);color:var(--ink)}
+  .navmini-btn svg{width:15px;height:15px;transition:transform .32s cubic-bezier(.22,1,.36,1)}
+  :root.sb-mini .navmini-btn svg{transform:scaleX(-1)}
   .side .navclose{display:none}
   /* the Settings menu (3 Nov): Settings · Access */
   .setwrap{position:relative}
@@ -503,51 +515,68 @@
   .acx .topbar{position:static;height:60px}
   .acx .sidenav{position:static;height:auto;top:auto}
   .acx .prev{margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:13px}
-  .navwrap{position:relative}
-  /* GROUPS: soft pills, an icon drawn in CSS (one per data-grp), the label, then a chevron that turns
-     when the group is open. The group holding the screen on view (.here, set by nav.js) is tinted. */
-  .navgrp{display:inline-flex;align-items:center;gap:7px;width:auto;height:36px;padding:0 12px;
-    text-align:left;background:transparent;border:0;border-radius:var(--r-pill);box-shadow:none;min-height:0;
-    cursor:pointer;font:inherit;font-size:13.5px;font-weight:500;letter-spacing:0;text-transform:none;
-    color:var(--muted);white-space:nowrap;transition:background-color .15s ease,color .15s ease}
-  .navgrp::before{content:"";flex:none;width:16px;height:16px;background:currentColor;
-    mask:var(--ic) center/contain no-repeat}
+  .navwrap{position:relative;flex:none;padding:0 12px}
+  .side .brand + .navwrap{margin-top:6px}
+  /* A MODULE: its icon (one per data-grp; the Dashboard's on #tabDash), its name, then a chevron that turns when its screens
+     are open. The module holding the screen on view (.here, set by nav.js; the Dashboard: .on) is the filled pill. */
+  .side :is(.navgrp,.navdash){position:relative;display:flex;align-items:center;gap:11px;width:100%;height:40px;min-height:0;margin:1px 0;
+    padding:0 12px;overflow:hidden;text-align:left;background:transparent;border:0;border-radius:12px;box-shadow:none;cursor:pointer;
+    font:inherit;font-size:14px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted);white-space:nowrap;
+    transition:background-color .2s ease,color .2s ease,box-shadow .2s ease}
+  .side :is(.navgrp,.navdash)::before{content:"";flex:none;width:18px;height:18px;background:currentColor;
+    mask:var(--ic) center/contain no-repeat;-webkit-mask:var(--ic) center/contain no-repeat;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+  .side :is(.navgrp,.navdash):hover{background:var(--hover);color:var(--ink)}
+  .side :is(.navgrp,.navdash):hover::before{transform:translateY(-1.5px)}
+  .side :is(.navgrp,.navdash):focus-visible{outline:none;box-shadow:var(--ring)}
+  .side .navlbl{min-width:0;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s ease}
   .navgrp[data-grp="research"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E")}
   .navgrp[data-grp="sales"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17l6-6 4 4 8-8'/%3E%3Cpath d='M15 7h6v6'/%3E%3C/svg%3E")}
   .navgrp[data-grp="listing"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11'/%3E%3Cpath d='M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E")}
   .navgrp[data-grp="ads"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10v4a1 1 0 0 0 1 1h3l5 4V5L7 9H4a1 1 0 0 0-1 1z'/%3E%3Cpath d='M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12'/%3E%3C/svg%3E")}
   .navgrp[data-grp="inv"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8l-9-5-9 5 9 5 9-5z'/%3E%3Cpath d='M3 8v8l9 5 9-5V8M12 13v8'/%3E%3C/svg%3E")}
   .navgrp[data-grp="social"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='5' r='3'/%3E%3Ccircle cx='6' cy='12' r='3'/%3E%3Ccircle cx='18' cy='19' r='3'/%3E%3Cpath d='m8.6 13.5 6.8 4M15.4 6.5l-6.8 4'/%3E%3C/svg%3E")}
-  /* The chevron: the ▸ in the markup is hidden and a drawn one put after the label. */
-  .navgrp .caret{order:1;flex:none;width:12px;height:12px;font-size:0;line-height:0;background:currentColor;opacity:.7;
+  /* The chevron: the ▸ in the markup is hidden and a drawn one put at the end of the row. */
+  .side .navgrp .caret{order:3;margin-left:auto;flex:none;width:14px;height:14px;font-size:0;line-height:0;background:currentColor;opacity:.7;
     mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;
-    transition:transform .15s ease}
-  .navgrp:hover{background:var(--hover);color:var(--ink)}
-  .navgrp.open{background:var(--hover);color:var(--ink)}
-  .navgrp.open .caret{transform:rotate(180deg)}
-  .navgrp.here,.navgrp.here:hover,.navgrp.here.open{background:var(--brand-bg);color:var(--brand-ink);font-weight:600}
-  /* THE DROP-DOWN: a clean card under the bar, the group's screens as rows. It fades in from 4px up;
-     only FROM is given, so it always ends fully shown. */
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;
+    transition:transform .32s cubic-bezier(.22,1,.36,1)}
+  .side .navgrp.open .caret{transform:rotate(180deg)}
+  /* a module opened to look in (not the one on view): the soft tint; the one on view: the filled pill */
+  .side .navgrp.open:not(.here){background:var(--hover);color:var(--ink)}
+  .side :is(.navgrp.here,.navdash.on),.side :is(.navgrp.here,.navdash.on):hover{background:var(--ink);color:var(--card);font-weight:600;
+    box-shadow:0 8px 18px -10px color-mix(in srgb,var(--shade) 60%,transparent)}
+  /* COUNT BADGES (core/sidebar.js sets data-n): on a screen, and on its module while the module is shut */
+  .side :is(.navgrp,.nav)[data-n]::after{content:attr(data-n);flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:var(--r-pill);
+    background:var(--bad-ink);color:var(--on-bad);font-size:12px;font-weight:700;line-height:20px;text-align:center;letter-spacing:0}
+  .side .navgrp[data-n]::after{order:2;margin-left:auto}
+  .side .navgrp[data-n] .caret{margin-left:8px}
+  .side .navgrp.open[data-n]::after{display:none}
+  .side .navgrp.open .caret{margin-left:auto}
+  /* THE SCREENS OF A MODULE, under it: a thin line down their left, today's groups as small grey labels. Shut: not shown (and
+     not reachable with Tab). core/sidebar.js slides them open and shut (height only, then back to the page's own sizes). */
   .navsec{display:none}
-  .navsec.open{display:block;position:absolute;top:calc(100% + 14px);left:0;z-index:70;min-width:240px;padding:8px;
-    background:var(--card);border:1px solid var(--card-line);border-radius:12px;box-shadow:var(--sh-2);
-    animation:navIn .12s ease-out}
-  @keyframes navIn{from{opacity:0;transform:translateY(-4px)}}
-  .navwrap:nth-last-child(-n+2) .navsec.open{left:auto;right:0}
-  .nav{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:7px 12px;margin:0 0 2px;
-    text-align:left;background:transparent;color:var(--ink);border:0;border-radius:8px;box-shadow:none;
-    font-weight:500;font-size:13.5px;line-height:1.35;transition:background-color .12s ease}
-  .navsec .nav:last-child{margin-bottom:0}
-  .nav:hover{background:var(--hover)}
-  .nav.on,.nav.on:hover{background:var(--brand-bg);color:var(--brand-ink);font-weight:600}
-  /* THE LISTING DROP-DOWN (13 Nov 2026): a wide panel of four columns — 1 Fix & improve · 2 Check · 3 Rules & ideas · 4 Records —
-     each screen with a small line icon. Scoped to #secListing: every other menu is untouched. The buttons, their ids, clicks and
-     access are the same (a hidden screen stays hidden; a column with none left hides). In the phone drawer it stays the plain list.
-     SALES (21 Nov 2026) is the second menu on these same rules, ADVERTISING (1 Dec 2026) the third — :is(#secListing,#secSales,#secAds);
-     another menu joins by adding its id. */
-  :is(#secListing,#secSales,#secAds) .nav::before{content:"";flex:none;width:16px;height:16px;background:var(--muted);mask:var(--ic) center/contain no-repeat;-webkit-mask:var(--ic) center/contain no-repeat}
-  :is(#secListing,#secSales,#secAds) .nav:hover::before{background:var(--ink)}
-  :is(#secListing,#secSales,#secAds) .nav.on::before{background:var(--brand-ink)}
+  .side .navsec{position:relative;margin:2px 0 8px 21px;padding:0 0 0 12px;border-left:1.5px solid var(--line)}
+  .side .navsec.open,.side .navsec.is-closing{display:block}
+  .side .navsec.is-sliding,.side .navsec.is-closing{overflow:hidden}
+  .nav{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;margin:1px 0;padding:6px 10px;
+    text-align:left;background:transparent;color:var(--muted);border:0;border-radius:10px;box-shadow:none;
+    font:inherit;font-weight:500;font-size:13.5px;line-height:1.3;cursor:pointer;transition:background-color .2s ease,color .2s ease}
+  .side .nav{position:relative;z-index:1}
+  .side a.nav:visited,.side a.navdash:visited{color:var(--muted)}   /* the menu's links (UI 4) look the same visited or not */
+  .side .nav:hover{background:var(--hover);color:var(--ink)}
+  .side .nav:focus-visible{outline:none;box-shadow:var(--ring)}
+  /* the screen on view: the filled pill and a › at its end */
+  .side .nav.on,.side .nav.on:hover{background:var(--ink);color:var(--card);font-weight:600}
+  .side .nav.on::before{content:"";order:3;margin-left:auto;flex:none;width:14px;height:14px;background:currentColor;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat}
+  .side .nav[data-n]::after{order:2;margin-left:auto}
+  .side .nav.on[data-n]::before{margin-left:6px}
+  /* the pill gliding from the screen left to the screen picked (core/sidebar.js): a copy of the pill moves, the picked screen's
+     own pill shows the moment it arrives */
+  .nav-ghost{position:absolute;z-index:0;border-radius:10px;background:var(--ink);pointer-events:none}
+  .side .nav.on.nav-glide{background:transparent;color:var(--ink)}
+  /* Every screen keeps its line icon (by id). The sidebar does not draw them: the menu reads as a list of names under its module. */
   #tabOpt{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5'/%3E%3C/svg%3E")}
   #tabLerr{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E")}
   #tabImg{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-5-5L5 21'/%3E%3C/svg%3E")}
@@ -561,7 +590,6 @@
   #tabLrules{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'/%3E%3C/svg%3E")}
   #tabBasket{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 1 1 0 10h-2M8 12h8'/%3E%3C/svg%3E")}
   #tabLhist{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E")}
-  /* The Sales drop-down (21 Nov 2026) uses these same rules: Sales Dashboard · Profit & Margin · Sales Analysis · Parent Listing Review. */
   #tabVins{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1.5'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1.5'/%3E%3Ccircle cx='17.5' cy='17.5' r='3.5'/%3E%3C/svg%3E")}
   #tabSales{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18'/%3E%3Cpath d='m19 9-5 5-4-4-3 3'/%3E%3C/svg%3E")}
   #tabProfit{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 18V6'/%3E%3C/svg%3E")}
@@ -571,7 +599,6 @@
   #tabSalert{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/%3E%3Cpath d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/%3E%3C/svg%3E")}
   #tabFcast{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18'/%3E%3Cpath d='M7 15l4-4 3 3 3-4'/%3E%3Cpath d='M17 10l3-3' stroke-dasharray='2 2'/%3E%3C/svg%3E")}
   #tabAtrack{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M8 2v4M16 2v4M7.5 13l3 3 6-6'/%3E%3C/svg%3E")}
-  /* The Advertising drop-down (1 Dec 2026) uses these same rules: 1 Results · 2 Optimise · 3 Plan · 4 Records. */
   #tabTrends{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1'/%3E%3C/svg%3E")}
   #tabWeekly{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v18M7 21h10M5 7h14'/%3E%3Cpath d='M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z'/%3E%3C/svg%3E")}
   #tabPpcn{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8 12 3 3 8v8l9 5 9-5z'/%3E%3Cpath d='M3 8l9 5 9-5M12 13v8'/%3E%3C/svg%3E")}
@@ -584,102 +611,197 @@
   #tabDeals{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3C/svg%3E")}
   #tabPpch{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E")}
   #tabInvguard{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8 12 3 3 8v8l9 5 9-5z'/%3E%3Cpath d='M12 8v4M12 15h.01'/%3E%3C/svg%3E")}
+  /* GROUP LABELS inside a module ("1 · Overview", "2 · Check & alerts"…). A group with no screen this account can open hides,
+     and the numbers count only the groups on show (class "num"; the Listing labels carry theirs in the text). */
   :is(#secListing,#secSales,#secAds) .navcol:not(:has(> .nav:not(.hide))){display:none}
-  :is(#secListing,#secSales,#secAds) .navcol-h{padding:6px 12px 8px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
-  /* A heading marked .num is numbered by the browser: a hidden group (no screen this account can open) is not counted, so the
-     numbers on show never skip — 1 · Overview, 2 · Analyse. The Listing headings carry their numbers in the text, as before. */
+  :is(#secListing,#secSales,#secAds) .navcol-h{padding:10px 10px 4px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
+  :is(#secListing,#secSales,#secAds) .navcol:first-child .navcol-h{padding-top:4px}
   :is(#secListing,#secSales,#secAds){counter-reset:navcol}
   :is(#secListing,#secSales,#secAds) .navcol{counter-increment:navcol}
   :is(#secListing,#secSales,#secAds) .navcol-h.num::before{content:counter(navcol) " · "}
-  @media (min-width:861px){
-    .navwrap:has(> :is(#secListing,#secSales,#secAds)){position:static}        /* the wide panel hangs from the whole bar, so it never runs off the screen */
-    :is(#secListing,#secSales,#secAds).open{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,220px);top:calc(100% + 6px);right:auto;
-      width:max-content;max-width:calc(100vw - 32px);padding:12px;overflow-x:auto}
-    #secListing.open{left:50%;transform:translateX(-50%);animation:navInX .12s ease-out}
-    /* SALES opens just under the bar like Listing, but left-aligned with its own button: nav.js (fitNavPanel) sets --nav-left from
-       the button, moved left just enough when the panel would pass the right edge of the screen (never past the left edge). */
-    :is(#secSales,#secAds).open{left:var(--nav-left,0px)}
-    :is(#secListing,#secSales,#secAds) .navcol{min-width:0;padding:0 6px}
-    /* the line goes between groups ON SHOW: a hidden group never leaves a line before the first one */
-    :is(#secListing,#secSales,#secAds) .navcol:has(> .nav:not(.hide)) ~ .navcol{border-left:1px solid var(--line)}
-    :is(#secListing,#secSales,#secAds) .nav{white-space:nowrap}
-  }
-  @keyframes navInX{from{opacity:0;transform:translate(-50%,-4px)}}
-  @media (max-width:860px){ :is(#secListing,#secSales,#secAds) .navcol-h{display:none} }
-  @media (prefers-reduced-motion:reduce){ :is(#secListing,#secSales,#secAds).open{animation:none} }
   /* The TEST tag on a menu row: a small amber pill with a dot. */
   .navtag{display:inline-flex;align-items:center;gap:5px;margin-left:4px;padding:1px 7px 1px 6px;
     border-radius:var(--r-pill);background:var(--act-bg);color:var(--act-ink);font-size:10px;font-weight:700;
     letter-spacing:.06em;line-height:16px}
   .navtag::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--act)}
-  /* RIGHT OF THE BAR: the theme switch, the guide, Settings and Sign out. */
-  .sidefoot{margin:0 0 0 auto;padding:0;border:0;display:flex;align-items:center;gap:2px}
-  .sidefoot .nav{width:auto;height:36px;min-height:0;margin:0;padding:0 12px;border-radius:var(--r-pill);
-    color:var(--muted);white-space:nowrap}
-  .sidefoot .nav:hover{color:var(--ink)}
-  .sidefoot .nav.on{color:var(--brand-ink)}
-  .side #guideBtn{flex:none;height:36px;padding:0 12px;border-radius:var(--r-pill);background:transparent;
-    color:var(--muted);box-shadow:none;font-size:13.5px;font-weight:500;white-space:nowrap}
-  .side #guideBtn:hover{background:var(--hover);color:var(--ink)}
-  /* THE THEME SWITCH (app/core/theme.js): an icon button showing the theme in use — the sun in
-     light, the moon in dark. theme.js keeps aria-pressed in step, and the icon follows it. */
-  .themesw{flex:none;width:36px;height:36px;padding:0;display:inline-flex;align-items:center;
-    justify-content:center;background:transparent;color:var(--muted);border:0;border-radius:var(--r-pill);
-    box-shadow:none;min-height:0;transition:background-color .15s ease,color .15s ease}
-  .themesw:hover{background:var(--hover);color:var(--ink)}
-  .themesw svg{width:18px;height:18px;flex:none}
+  /* THE FOOT: the Light / Dark pill, pinned at the bottom of the menu. The same switch as the sun / moon in the top bar
+     (core/sidebar.js presses #themeBtn and follows it); the raised half slides to the theme in use. */
+  .side .sidefoot{position:sticky;bottom:0;z-index:3;flex:none;margin-top:auto;padding:12px;background:var(--card)}
+  .ldpill{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--hover)}
+  .ldpill::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:var(--raise);
+    box-shadow:0 1px 3px color-mix(in srgb,var(--shade) 16%,transparent);transition:transform .38s cubic-bezier(.34,1.3,.64,1)}
+  .ldpill[data-on="dark"]::before{transform:translateX(100%)}
+  .ldbtn{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:7px;height:34px;min-height:0;padding:0;
+    border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;
+    transition:color .2s ease}
+  .ldbtn:hover{color:var(--ink);background:transparent}     /* not the app's button:hover brand fill: the raised half is the state */
+  .ldbtn[aria-pressed="true"]{color:var(--ink)}
+  .ldbtn:focus-visible{outline:none;box-shadow:var(--ring)}
+  .ldbtn svg{flex:none;width:16px;height:16px;transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
+  .ldbtn:hover svg{transform:rotate(-14deg)}
+  /* THE THEME SWITCH and the ✨ / 🔔 beside it (the top bar): icon buttons; the sun in light, the moon in dark (theme.js keeps
+     aria-pressed in step, the icon follows it). A small lift on hover; the bell rings, the sun turns. */
+  .themesw{position:relative;flex:none;width:40px;height:40px;padding:0;display:inline-flex;align-items:center;
+    justify-content:center;background:transparent;color:var(--muted);border:0;border-radius:12px;
+    box-shadow:none;min-height:0;transition:background-color .15s ease,color .15s ease,transform .3s cubic-bezier(.34,1.56,.64,1)}
+  .themesw:hover{background:var(--hover);color:var(--ink);transform:translateY(-1.5px)}
+  .themesw:focus-visible{outline:none;box-shadow:var(--ring)}
+  .themesw svg{width:19px;height:19px;flex:none;transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
+  #themeBtn:hover svg{transform:rotate(25deg)}
   .themesw .ic-moon,.themesw[aria-pressed="true"] .ic-sun{display:none}
   .themesw[aria-pressed="true"] .ic-moon{display:block}
+  .topright .fs-bell>span:first-child{width:19px;height:19px;font-size:0;line-height:0;background:currentColor;transform-origin:50% 10%;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/%3E%3Cpath d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/%3E%3C/svg%3E") center/contain no-repeat;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/%3E%3Cpath d='M10.3 21a1.94 1.94 0 0 0 3.4 0'/%3E%3C/svg%3E") center/contain no-repeat}
+  .topright .fs-bell:hover>span:first-child{animation:sbRing .6s ease}
+  @keyframes sbRing{20%{transform:rotate(14deg)}40%{transform:rotate(-11deg)}60%{transform:rotate(7deg)}80%{transform:rotate(-4deg)}}
+  .topright .fs-bell .fs-badge{top:3px;right:2px;box-shadow:0 0 0 2px var(--card)}
+  .topright .dashfx span{transition:opacity .15s ease,transform .4s cubic-bezier(.34,1.56,.64,1)}
+  .topright .dashfx:hover span{transform:scale(1.15) rotate(-8deg)}
   .navclose{flex:none;width:32px;height:32px;padding:0;display:inline-flex;align-items:center;
     justify-content:center;background:transparent;color:var(--muted);border:0;border-radius:var(--r-pill);
     box-shadow:none;font-size:20px;line-height:1}
   .navclose:hover{background:var(--hover);color:var(--ink)}
-  /* A narrower desktop: the group icons go before anything wraps. */
-  @media (min-width:861px) and (max-width:1199px){
-    .side{padding:12px 16px}
-    .navgrp{padding:0 10px}
-    .navgrp::before{display:none}
-  }
-  /* THE CONTENT. Every screen and dialog reads at 14px on 1.5, and every figure lines up: tabular
-     digits throughout, so a total ticking from 145,539 to 146,002 does not shift the tile beside it. */
-  .main{flex:1;min-width:0;padding:24px 28px;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
-  /* The title row: the ☰ (phones only) and the page title. */
-  .topbar{display:flex;align-items:center;gap:12px;margin:0 0 20px}
+  /* THE CONTENT: right of the menu, filling the rest. Every screen and dialog reads at 14px on 1.5, and every figure lines up:
+     tabular digits throughout, so a total ticking from 145,539 to 146,002 does not shift the tile beside it. */
+  .main{min-width:0;margin-left:var(--side-w);padding:0 28px 24px;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+  /* THE TOP BAR, pinned on every page: the ☰ (phones only), the trail and the page title; on the right the test pill, 🌙, ✨, 🔔
+     and the profile menu. Lightly frosted — the only glass inside the app. */
+  .main>.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:12px;height:64px;margin:0 -28px 20px;padding:0 20px 0 28px;
+    background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(14px);backdrop-filter:saturate(180%) blur(14px);
+    border-bottom:1px solid var(--line)}
+  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.main>.topbar{background:var(--card)}}
   .hamb{display:none;flex:none;width:40px;height:40px;padding:0;align-items:center;justify-content:center;
     background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-ctl);box-shadow:none}
   .hamb:hover{background:var(--hover)}
-  .pagehead{font-size:21px;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.25}
+  .pagehead-box{min-width:0;display:flex;flex-direction:column;justify-content:center}
+  .pagecrumb{font-size:12px;font-weight:500;line-height:1.3;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pagecrumb:empty{display:none}
+  .pagecrumb .crumb-sep{font-style:normal;color:var(--faint)}
+  .pagehead-row{display:flex;align-items:center;gap:6px;min-width:0}
+  .pagehead{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topright{flex:none;margin-left:auto;display:flex;align-items:center;gap:4px}
+  .envslot{display:contents}
+  /* the ERP data preview's test pill (vendor/erp-data/layer.js), moved into the bar: "TEST LINK", its whole line in its tip */
+  .env-pill{display:inline-flex;align-items:center;gap:6px;height:26px;margin-right:8px;padding:0 10px;border-radius:var(--r-pill);
+    background:var(--act-bg);color:var(--act-ink);font-size:0;line-height:1;white-space:nowrap;cursor:default}
+  .env-pill::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--act)}
+  .env-pill::after{content:"TEST LINK";font-size:12px;font-weight:700;letter-spacing:.05em}
+  .topsep{flex:none;width:1px;height:24px;margin:0 6px;background:var(--line)}
+  /* THE PROFILE MENU: the avatar ▾; the account's name and e-mail at the top, then Settings, Access, the Guide, the layout's
+     Developer setting, Sign out. */
+  .profwrap{position:relative;flex:none}
+  .profbtn{display:inline-flex;align-items:center;gap:6px;height:40px;min-height:0;padding:0 8px 0 4px;border:0;border-radius:var(--r-pill);
+    background:transparent;box-shadow:none;color:var(--muted);cursor:pointer;transition:background-color .15s ease,color .15s ease}
+  .profbtn:hover,.profbtn[aria-expanded="true"]{background:var(--hover);color:var(--ink)}
+  .profbtn:focus-visible{outline:none;box-shadow:var(--ring)}
+  .prof-av{flex:none;width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+    background:var(--brand);color:var(--on-brand);font-size:14px;font-weight:700;line-height:1;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+  .profbtn:hover .prof-av{transform:translateY(-1.5px) scale(1.05)}
+  .prof-car{flex:none;width:10px;height:10px;background:currentColor;transition:transform .3s cubic-bezier(.22,1,.36,1);
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat}
+  .profbtn[aria-expanded="true"] .prof-car{transform:rotate(180deg)}
+  .profmenu{position:absolute;top:calc(100% + 10px);right:0;z-index:90;width:272px;padding:6px;display:flex;flex-direction:column;gap:2px;
+    background:var(--card);color:var(--ink);border:1px solid var(--card-line);border-radius:16px;box-shadow:var(--sh-2);transform-origin:top right;
+    animation:sbPop .2s cubic-bezier(.22,1,.36,1)}
+  .profmenu[hidden]{display:none}
+  #profMenu>[hidden]{display:none}                /* Access for an account that may not see it (core/sidebar.js) */
+  @keyframes sbPop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+  .prof-who{display:flex;align-items:center;gap:10px;padding:8px 10px 12px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+  .prof-av-lg{width:36px;height:36px;font-size:15px}
+  .prof-who-t{min-width:0;display:flex;flex-direction:column}
+  .prof-who b{font-size:13.5px;color:var(--ink)}
+  .prof-who small{font-size:12px;color:var(--muted);word-break:break-all}
+  .prof-who b:empty,.prof-who small:empty{display:none}
+  .profmenu>button:not(.sx-acct-dev){display:flex;align-items:center;gap:10px;width:100%;height:38px;min-height:0;margin:0;padding:0 10px;
+    border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--ink);font:inherit;font-size:13.5px;font-weight:500;
+    text-align:left;cursor:pointer;transition:background-color .15s ease}
+  .profmenu>button:hover{background:var(--hover)}
+  .profmenu>button:focus-visible{outline:none;box-shadow:var(--ring)}
+  #profMenu>button[id]::before{content:"";flex:none;width:17px;height:17px;margin:0;vertical-align:0;background:var(--muted);
+    mask:var(--ic) center/contain no-repeat;-webkit-mask:var(--ic) center/contain no-repeat}
+  #openSettings{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'/%3E%3C/svg%3E")}
+  #openAccess{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'/%3E%3C/svg%3E")}
+  #logoutBtn{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'/%3E%3C/svg%3E")}
+  #profMenu>#logoutBtn{color:var(--bad-ink)}
+  #profMenu>#logoutBtn::before{background:var(--bad-ink)}
+  .prof-sep{height:1px;margin:4px 6px;background:var(--line)}
   /* The shade behind the phone drawer; tapping it closes the menu. */
   #navScrim{display:none;position:fixed;inset:0;background:color-mix(in srgb,var(--shade) 45%,transparent);z-index:55}
-  /* THE PHONE DRAWER. Same markup, same buttons, same nav.js: the bar becomes a panel down the left that
-     slides in when navshut comes off #appView. On a wide screen navshut changes nothing — the bar is the
-     only way to the screens there, and there is no ☰ to bring it back. */
+  /* Bars centred at the bottom of the screen (a toast, a selection bar) are centred on the page, not across the menu. */
+  #paneImg .im-onebar,.pk-toast{left:calc(50% + var(--side-w) / 2)}
+  /* FOLDED TO ICONS (« / », a wide screen only): the names fade, the module icons stay, a module's screens open in a floating
+     panel beside it (core/sidebar.js places it and gives it the module's name), its badges as a red dot on the icon. */
+  @media (min-width:861px){
+    :root.sb-mini .side .brand{flex-direction:column;justify-content:center;gap:10px;height:104px;padding:0}
+    :root.sb-mini .side .brandname{display:none}
+    :root.sb-mini .navmini-btn{margin:0}
+    :root.sb-mini .navwrap{padding:0 15px}
+    :root.sb-mini .side :is(.navgrp,.navdash){width:46px;height:44px;padding:0 14px;gap:0}
+    :root.sb-mini .side .navlbl{opacity:0}
+    :root.sb-mini .side .navgrp .caret{display:none}
+    :root.sb-mini .side .navgrp.open:not(.here){background:var(--hover)}
+    :root.sb-mini .side .navgrp[data-n]::after,:root.sb-mini .side .navgrp.open[data-n]::after{content:"";display:block;position:absolute;top:9px;left:27px;
+      min-width:0;width:8px;height:8px;padding:0;margin:0;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--card)}
+    :root.sb-mini .side .navgrp.here[data-n]::after{box-shadow:0 0 0 2px var(--ink)}
+    :root.sb-mini .side .navsec{position:fixed;left:calc(var(--side-w) + 8px);top:var(--fly-top,80px);z-index:80;width:264px;
+      max-height:calc(100vh - 24px);overflow-y:auto;margin:0;padding:8px 10px 10px;border:1px solid var(--card-line);border-radius:16px;
+      background:var(--card);box-shadow:var(--sh-2)}
+    :root.sb-mini .side .navsec.open{animation:sbFly .24s cubic-bezier(.22,1,.36,1)}
+    :root.sb-mini .side .navsec.is-closing{display:none}
+    :root.sb-mini .side .navsec::before{content:attr(data-title);display:block;padding:6px 10px 6px;font-size:13.5px;font-weight:700;color:var(--ink)}
+    :root.sb-mini .side .sidefoot{padding:12px 0}
+    :root.sb-mini .ldpill{grid-template-columns:1fr;width:44px;margin:0 auto;padding:3px}
+    :root.sb-mini .ldpill::before{top:3px;left:3px;right:3px;bottom:auto;width:auto;height:calc(50% - 3px)}
+    :root.sb-mini .ldpill[data-on="dark"]::before{transform:translateY(100%)}
+    :root.sb-mini .ldbtn{height:36px}
+    :root.sb-mini .ldbtn .navlbl{display:none}
+  }
+  @keyframes sbFly{from{opacity:0;transform:translateX(-6px) scale(.98)}}
+  /* THE RIGHTS WIN: a module or screen this account may not open (.hide, core/access.js applyPerms) stays out of the menu,
+     whatever the menu's own rules above say (they are more specific than the app's plain .hide) */
+  #sideNav .hide{display:none!important}
+  /* the name of a module in the folded menu, beside its icon (core/sidebar.js) */
+  .navtip{position:fixed;z-index:85;left:0;top:0;padding:5px 10px;border-radius:8px;background:var(--ink);color:var(--card);
+    font-size:12.5px;font-weight:600;line-height:1.35;white-space:nowrap;pointer-events:none;opacity:0;transform:translateX(-4px);
+    transition:opacity .15s ease,transform .25s cubic-bezier(.22,1,.36,1)}
+  .navtip.on{opacity:1;transform:none}
+  .navtip::before{content:"";position:absolute;left:-4px;top:50%;width:8px;height:8px;margin-top:-4px;background:inherit;transform:rotate(45deg);border-radius:1px}
+  /* THE PHONE DRAWER. Same markup, same buttons, same nav.js: the menu is a panel down the left that slides in when navshut
+     comes off #appView; the page has the whole width. On a wide screen navshut changes nothing. */
   @media(max-width:860px){
-    .side{position:fixed;top:0;left:0;bottom:0;z-index:60;width:min(300px,86vw);height:100vh;height:100dvh;
-      min-height:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:2px;padding:14px 12px;
-      overflow-y:auto;background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none;
-      border-bottom:0;border-right:1px solid var(--line);box-shadow:var(--sh-3);
-      transition:transform .2s ease,visibility .2s}
+    :root,:root.sb-mini{--side-w:0px}
+    .side{width:min(300px,86vw);box-shadow:var(--sh-3);transition:transform .28s cubic-bezier(.22,1,.36,1),visibility .28s}
     .shell.navshut .side{transform:translateX(-100%);visibility:hidden;box-shadow:none}
     .shell:not(.navshut) #navScrim{display:block;animation:fadeIn .15s ease-out}
-    .brand{padding:2px 4px 12px}
     .side .navclose{display:inline-flex;margin-left:auto}
-    .navwrap{width:100%}
-    .navgrp{width:100%;height:40px;border-radius:var(--r-ctl)}
-    .navgrp .caret{margin-left:auto}
-    /* A group opens in place under its heading, not as a card over the drawer. */
-    .navsec.open{position:static;min-width:0;margin:2px 0 6px;padding:0 0 0 14px;border:0;border-radius:0;
-      background:transparent;box-shadow:none;animation:none}
-    .nav{min-height:38px}
-    .sidefoot{margin:auto 0 0;padding:10px 0 0;border-top:1px solid var(--line);flex-wrap:wrap}
-    .sidefoot .nav{height:38px}
+    .navmini-btn{display:none}
+    .side .nav{min-height:38px}
     .hamb{display:inline-flex}
-    .main{padding:16px}
+    .main{padding:0 16px 16px}
+    .main>.topbar{height:56px;margin:0 -16px 14px;padding:0 8px 0 12px;gap:8px}
+    .pagecrumb{display:none}
+    .pagehead{font-size:17px}
+    .topright{gap:0}
+    .themesw{width:36px;height:36px}
+    .topsep,.prof-car,.env-pill::after{display:none}
+    .env-pill{margin-right:4px;padding:0 8px}
+    .profbtn{padding:0 2px}
+    .profmenu{position:fixed;top:60px;right:8px;width:min(272px,calc(100vw - 16px))}
   }
   @keyframes fadeIn{from{opacity:0}}
+  /* CARDS RISING INTO VIEW (core/reveal.js): a card below the fold rises and settles once as it scrolls in. Movement only, never
+     a fade: its text keeps its full contrast at every moment and nothing is ever hidden. Only a FROM: without the class, or if
+     the script never runs, the card is simply in place. */
+  @keyframes rvIn{from{transform:translateY(22px) scale(.985)}}
+  .rv-in{animation:rvIn .6s cubic-bezier(.2,1.12,.4,1) var(--rv-d,0s) backwards}
+  /* NO MOTION with ✨ off or reduced motion (html.sb-still, core/sidebar.js; and the computer's own setting) */
+  html.sb-still .side,html.sb-still .side *,html.sb-still .side *::before,html.sb-still .side *::after,
+  html.sb-still .navtip,html.sb-still .topright *,html.sb-still .topright *::before,html.sb-still .topright *::after,
+  html.sb-still .profmenu,html.sb-still .ldpill::before,html.sb-still .nav-ghost,html.sb-still .rv-in{transition:none!important;animation:none!important}
   @media (prefers-reduced-motion:reduce){
-    .navsec.open,.shell:not(.navshut) #navScrim{animation:none}
-    .side,.navgrp,.navgrp .caret,.nav,.themesw{transition:none}
+    .side,.side *,.side *::before,.side *::after,.navtip,.topright *,.topright *::before,.topright *::after,.profmenu,.ldpill::before,.nav-ghost,#navScrim,.rv-in{transition:none!important;animation:none!important}
   }
   /* Euka-style filter chip + metric block */
   .chip{display:inline-flex;align-items:center;gap:8px;background:var(--chip);color:var(--chip-ink);
@@ -1926,7 +2048,7 @@
   button:hover{background:var(--brand-ink)}
   /* It moves when it is pressed. One pixel, and it is the difference between a picture of a button
      and a button. Not on the sign-in screen, in PPC-new or in the menu bar: those keep their own. */
-  button:where(:not(#loginView *,#panePpcn *,.side *)):active{transform:translateY(1px);box-shadow:none}
+  button:where(:not(#loginView *,#panePpcn *,.side *,.topright *)):active{transform:translateY(1px);box-shadow:none}
   /* Everything else on a bar: the surface with a hairline outline (an inset shadow, so it takes no
      room and the button is the same size as a filled one). */
   button.ghost{background:var(--card);color:var(--ink);border:0;font-weight:500;
@@ -1936,7 +2058,7 @@
      cover it, and named for the controls whose own shadow outranks it. The sign-in screen and
      PPC-new keep their own focus. */
   button:where(:not(#loginView *,#panePpcn *)):focus-visible,.segbtn.on:focus-visible,.sd-toggle button.on:focus-visible,
-  .side #guideBtn:focus-visible{outline:none;box-shadow:var(--ring)}
+  #profMenu #guideBtn:focus-visible{outline:none;box-shadow:var(--ring)}
   button:disabled{opacity:.5;cursor:not-allowed}
   /* A disabled button does not darken under the mouse. :where() holds this at the weight of
      button:hover, so a component's own :hover (.ghost, .xbtn, the menu) still wins. */
@@ -7836,23 +7958,14 @@
      reduced motion: nothing moves. .dash-paused (another screen, a hidden tab) stops every CSS loop. Intro animations give only their
      FROM state with fill backwards, so anything not animated is simply shown. Only transform, opacity, stroke and filter move.
      Tokens only: light and dark follow the theme. ===== */
-  /* THE MENU BUTTON: looks like a menu group heading, with no chevron and no menu under it. */
-  .navdash{display:inline-flex;align-items:center;gap:7px;width:auto;height:36px;padding:0 12px;
-    text-align:left;background:transparent;border:0;border-radius:var(--r-pill);box-shadow:none;min-height:0;
-    cursor:pointer;font:inherit;font-size:13.5px;font-weight:500;letter-spacing:0;text-transform:none;
-    color:var(--muted);white-space:nowrap;transition:background-color .15s ease,color .15s ease;
-    --ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1.5'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1.5'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1.5'/%3E%3C/svg%3E")}
-  .navdash::before{content:"";flex:none;width:16px;height:16px;background:currentColor;mask:var(--ic) center/contain no-repeat;-webkit-mask:var(--ic) center/contain no-repeat}
-  .navdash:hover{background:var(--hover);color:var(--ink)}
-  .navdash.on,.navdash.on:hover{background:var(--brand-bg);color:var(--brand-ink);font-weight:600}
-  @media (min-width:861px) and (max-width:1199px){ .navdash{padding:0 10px} .navdash::before{display:none} }
-  @media (max-width:860px){ .navdash{width:100%;height:40px;border-radius:var(--r-ctl)} }
+  /* THE MENU BUTTON (the Dashboard): its icon. The sidebar (UI 6, "THE SIDEBAR") draws it like a module, with no screens under it. */
+  .navdash{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1.5'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1.5'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1.5'/%3E%3C/svg%3E")}
   /* The logo opens the Dashboard (dashboard.js). */
   .side .brandtile,.side .brandname{cursor:pointer}
   /* ✨ — the Dashboard's animation switch, beside the theme switch: dimmed when off. */
   .dashfx span{font-size:16px;line-height:1;transition:opacity .15s ease}
   .dashfx[aria-pressed="false"] span{opacity:.35;filter:grayscale(1)}
-  @media (prefers-reduced-motion:reduce){ .navdash,.dashfx span{transition:none} }
+  @media (prefers-reduced-motion:reduce){ .dashfx span{transition:none} }
 
   /* ===== UI 4 (17 Dec 2026): THE MENU AS REAL LINKS, AND ONE CHART KIT =====
      Every menu item is an <a class="nav" href="#st"> (same id and class): it looks exactly like the button it was; a plain click

@@ -503,8 +503,8 @@ function tkRender() {
   }
   root.innerHTML = `<div class="tk">${tkBarHtml()}${body}</div>`;
   try {                                                                  // the bar sticks under the app's menu bar when that one is sticky
-    const side = document.querySelector('.side'), pane = document.getElementById('paneAtrack');
-    if (pane && pane.style && typeof getComputedStyle === 'function') pane.style.setProperty('--tk-top', (side && getComputedStyle(side).position === 'sticky' ? side.offsetHeight : 0) + 'px');
+    const pane = document.getElementById('paneAtrack');            // the app's pinned top bar (core/nav.js navTopH)
+    if (pane && pane.style) pane.style.setProperty('--tk-top', (typeof navTopH === 'function' ? navTopH() : 0) + 'px');
   } catch (e) { /* the bar sits at the top */ }
   if (TK.dr) tkDrawerPaint();
 }

@@ -597,8 +597,7 @@ function sdcApplyState() {
   p.dataset.mode = SDC.mode;
   p.classList.toggle('sdx-still', !sdcBgMotion());
   document.querySelectorAll('#sdxMode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === SDC.mode)));
-  const side = document.querySelector('.side');
-  const top = side && getComputedStyle(side).position === 'sticky' ? side.offsetHeight : 0;
+  const top = (typeof navTopH === 'function' ? navTopH() : 0);                     // the app's pinned top bar (core/nav.js navTopH)
   p.style.setProperty('--sdx-top', top + 'px');
   sdcEdges();
 }

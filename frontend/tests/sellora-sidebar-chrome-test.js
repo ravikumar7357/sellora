@@ -1,0 +1,542 @@
+/* OUR OWN TEST: the sidebar and the top bar (UI 6, 17 Dec 2026) in a real browser (headless Chrome), with REAL clicks (the mouse
+ * moved to the button, pressed and released), on EVERY screen in the menu. Two sets of stand-ins, as in
+ * tests/sellora-dark-chrome-test.js (imported, not changed): the Advertising pages on tests/sellora-ads-harness.js, every
+ * other screen on tests/sellora-variation-harness.js. Every outside address is blocked: nothing goes to Amazon, Supabase,
+ * Firebase, Claude, mail or any other site; the only "saves" are the stand-in's own memory.
+ *
+ * Checked:
+ *   - every screen opens from the menu (its module's heading, then its own button): the right page, title and trail; its
+ *     button is the dark pill, its module the dark pill; the page sits right of the menu; no sticky bar of the page hides
+ *     under the top bar (scrolled down); a screenshot of each;
+ *   - the same for every screen with the menu folded to icons (the floating panel beside the icon, closed after the pick);
+ *   - folding: « / », the width, the tooltips, the floating panel (Escape, a click elsewhere), remembered across a reload,
+ *     folded by default under 1280 px wide;
+ *   - the rights: an account with one screen sees only its module (and the Dashboard), folded or not;
+ *   - the 4 controls as before: 🌙 / ☀️, ✨, 🔔 (its panel), the profile menu (Settings, Access, Guide, Sign out, the
+ *     layout's Developer setting); the Light / Dark pill and 🌙 always agree;
+ *   - the badges: Sales Alerts' and Action Tracker's numbers are the page's own; the module shows the sum while shut;
+ *   - motion: the slide, the glide and the rising cards happen with ✨ on; nothing moves with ✨ off or reduced motion;
+ *     with the animation code failing (no Web Animations, no IntersectionObserver) every menu and card still shows;
+ *     nothing in the fold takes a long frame;
+ *   - a ⏱ Speed button at the bottom right (a stand-in: the real one is added by the test site, not by this repo) is never
+ *     covered, wide, folded or on a phone;
+ *   - the phone (390 × 844): the ☰ drawer, closed after a pick; the top bar's controls all on screen and working.
+ * Screenshots (SIDEBAR_SHOTS=<dir>, else <OS temp>/sellora-sidebar-chrome): expanded, collapsed (+ the floating panel),
+ * light, dark, phone (drawer shut and open), and every screen.
+ * Without Chrome (or a Node without WebSocket): SKIP, exit 0, except in CI (CI=true), where it is required.
+ *   node tests/sellora-sidebar-chrome-test.js            everything
+ *   node tests/sellora-sidebar-chrome-test.js sales,st   only these screens in the every-screen part */
+'use strict';
+const os = require('os'), path = require('path');
+const SALES = require('./sellora-variation-harness.js'), ADSH = require('./sellora-ads-harness.js');
+const { canRun, sleep } = SALES;
+const { SCREENS } = require('./sellora-theme-audit.js');
+const ADS_TABS = ADSH.ADS_PAGES.map(p => p[0]);
+
+let passed = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { passed++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 900) : '')); } };
+
+const why = canRun();
+if (why) {
+  if (process.env.CI) { console.log('  FAIL the real-browser check cannot run: ' + why + ' — it is required in CI'); console.log('\n0 passed, 1 failed'); process.exit(1); }
+  console.log('  SKIP the real-browser check: ' + why);
+  console.log('\n0 passed, 0 failed (skipped)');
+  process.exit(0);
+}
+
+const SHOTS = process.env.SIDEBAR_SHOTS || path.join(os.tmpdir(), 'sellora-sidebar-chrome');
+const only = (process.argv[2] || '').split(',').filter(Boolean);
+const cap = t => t[0].toUpperCase() + t.slice(1);
+const J = JSON.stringify;
+const checked = { open: [], mini: [] };
+let H = null;
+const offTabs = new Set();                                                                 // switched off in the markup: not in the menu
+
+/* ---------- in-page measurements (run in the page's module scope through the harness's hook) ---------- */
+// where things are: the menu, the page, the top bar, the title, the trail, the pills
+const STATE = `(() => {
+  const $ = id => document.getElementById(id);
+  const side = $('sideNav').getBoundingClientRect(), main = document.querySelector('#appView .main').getBoundingClientRect();
+  const bar = document.querySelector('#appView .main > .topbar').getBoundingClientRect();
+  const on = [...document.querySelectorAll('#sideNav .nav.on, #sideNav .navdash.on')].map(b => b.id);
+  const here = [...document.querySelectorAll('#sideNav .navgrp.here')].map(b => b.id);
+  const open = [...document.querySelectorAll('#sideNav .navsec.open')].map(s => s.id);
+  return { tab: TAB_NOW, title: $('pageTitle').textContent.trim(), want: TAB_TITLE[TAB_NOW] || '', crumb: $('pageCrumb').textContent.replace(/\\s+/g, ' ').trim(),
+    mini: document.documentElement.classList.contains('sb-mini'), still: document.documentElement.classList.contains('sb-still'),
+    sideW: Math.round(side.width), sideR: Math.round(side.right), mainL: Math.round(main.left), barH: Math.round(bar.height), barTop: Math.round(bar.top),
+    barSticky: getComputedStyle(document.querySelector('#appView .main > .topbar')).position, on, here, open,
+    pane: !!$('pane' + capId(TAB_NOW)) && !$('pane' + capId(TAB_NOW)).classList.contains('hide'), navTopH: navTopH(),
+    wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+})()`;
+// the page's own sticky bars (those sticking to the page, not inside a box of their own): none may sit under the top bar
+const STICKY = pane => `(() => {
+  const bar = document.querySelector('#appView .main > .topbar').getBoundingClientRect();
+  const pane = document.getElementById(${J(pane)});
+  if (!pane) return [];
+  const boxed = el => { for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) { const o = getComputedStyle(p); if (/(auto|scroll|hidden|clip)/.test(o.overflowX + ' ' + o.overflowY)) return true; } return false; };
+  const out = [];
+  const all = pane.querySelectorAll('*');
+  for (let i = 0; i < Math.min(all.length, 25000); i++) {
+    const el = all[i], cs = getComputedStyle(el);
+    if (cs.position !== 'sticky' || cs.top === 'auto' || boxed(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.height || r.bottom <= 0 || r.top >= innerHeight) continue;
+    if (parseFloat(cs.top) < bar.height - 1 && r.top < bar.bottom - 1) out.push((el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0]) + ' top:' + cs.top + ' at ' + Math.round(r.top));
+  }
+  return out;
+})()`;
+// is this point free for the element (nothing of ours over it)?
+const FREE = sel => `(() => { const e = document.querySelector(${J(sel)}); if (!e) return 'missing'; const r = e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const top = document.elementFromPoint(x, y); return top === e || e.contains(top) ? true : (top ? (top.id || top.className || top.tagName) : 'nothing'); })()`;
+// a ⏱ Speed button where the test site puts its own: fixed, bottom right (the real one is not in this repo)
+const SPEED = `(() => { if (document.getElementById('sxSpeedStandin')) return true; const b = document.createElement('button'); b.id = 'sxSpeedStandin'; b.type = 'button';
+  b.textContent = '⏱ Speed'; b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:40;padding:8px 12px'; window.__speed = 0; b.onclick = () => { window.__speed++; }; document.body.appendChild(b); return true; })()`;
+
+/** Open a screen the way a person does: its module's heading (when its screens are not showing), then its own button. */
+async function openByMenu(s) {
+  const { Hm, ev, click, until } = H;
+  if (s.tab === 'dash') await click('#tabDash');
+  else {
+    const g = await Hm(`(NAV_GROUPS.find(g => g.tabs.includes(${J(s.tab)})) || {}).key || ''`);
+    const head = '#grp' + cap(g);
+    if (!(await ev(`document.querySelector(${J(head)}).classList.contains('open')`))) { await click(head); await sleep(560); }
+    await click('#tab' + cap(s.tab));
+  }
+  await until(`(() => { const p = document.getElementById(${J(s.pane)}); return !!p && !p.classList.contains('hide'); })()`, 12000, s.title + ' shown');
+}
+
+/** Every screen of one set, opened from the menu with real clicks; mini = with the menu folded to icons. */
+async function everyScreen(pick, mini, label) {
+  const { Hm, ev, shot } = H;
+  // a screen whose button is switched off in the markup (style="display:none": Shopify Orders, Adjustments) is not in the menu, as before
+  const off = await Hm(`TABS.filter(t => document.getElementById('tab' + capId(t)) && document.getElementById('tab' + capId(t)).style.display === 'none')`);
+  off.forEach(t => offTabs.add(t));
+  const screens = (await Hm(SCREENS)).filter(pick).filter(s => !off.includes(s.tab)).filter(s => !only.length || only.includes(s.tab));
+  const offHere = (await Hm(SCREENS)).filter(pick).filter(s => off.includes(s.tab));
+  if (offHere.length) console.log(`  (not in the menu, switched off in the markup as before: ${offHere.map(s => s.title).join(', ')})`);
+  console.log(`== ${label}: every screen from the menu, ${mini ? 'folded to icons' : 'with names'} (${screens.length}) ==`);
+  for (const s of screens) {
+    let st = null;
+    try {
+      await openByMenu(s);
+      await sleep(mini ? 500 : 1300);                                                            // its first reads and drawing
+      st = await Hm(STATE);
+    } catch (e) { ok(`${s.title}: opens from the menu`, false, e.message); continue; }
+    const g = await Hm(`(() => { const g = NAV_GROUPS.find(g => g.tabs.includes(${J(s.tab)})); return g ? { key: g.key } : null; })()`);
+    const modName = g ? await ev(`document.querySelector('#grp${cap(g.key)} .navlbl').textContent.trim()`) : '';
+    const right = st.tab === s.tab && st.pane && st.title === st.want && st.title === s.title;
+    const pill = st.on.length === 1 && st.on[0] === 'tab' + cap(s.tab) && (s.tab === 'dash' ? !st.here.length : st.here.length === 1 && st.here[0] === 'grp' + cap(g.key));
+    const trail = s.tab === 'dash' ? st.crumb === 'Home' : st.crumb.startsWith(modName);
+    const menu = mini ? !st.open.length : s.tab === 'dash' || (st.open.length === 1 && st.open[0] === 'sec' + cap(g.key));
+    const place = st.mainL >= st.sideR - 1 && st.sideW === (mini ? 76 : 256) && st.barSticky === 'sticky' && st.barTop === 0 && st.navTopH === st.barH;
+    // scrolled down: no sticky bar of the page under the top bar
+    await ev('window.scrollTo(0, 900)');
+    await sleep(450);
+    const under = await ev(STICKY(s.pane));
+    await ev('window.scrollTo(0, 0)');
+    ok(`${s.title}${mini ? ' (folded)' : ''}: opens from the menu — title "${st.title}", trail "${st.crumb}"`, right && trail, st);
+    ok(`${s.title}${mini ? ' (folded)' : ''}: its button and its module are the dark pills; ${mini ? 'the floating panel closed after the pick' : 'its module open under its name, the others shut'}`, pill && menu, { on: st.on, here: st.here, open: st.open });
+    ok(`${s.title}${mini ? ' (folded)' : ''}: right of the menu (${st.mainL} ≥ ${st.sideR}), under the pinned top bar (${st.barH}px), no sticky bar hidden under it, no sideways scroll`, place && !under.length && st.wide <= 1,
+      { place, under, wide: st.wide });
+    if (!mini) await shot(`screen-${s.tab}`);
+    checked[mini ? 'mini' : 'open'].push(s.title);
+  }
+}
+
+async function runSales() {
+  H = await SALES.start({ out: SHOTS });
+  const { send, ev, Hm, shot, click, hover, size, fresh, signedIn, errs, blocked, LOG } = H;
+  const load = async () => { await send('Page.navigate', { url: H.BASE + '/' }); await signedIn(); await sleep(1500); };
+  await load();
+  const writes0 = await ev('window.__FB.writes.length');
+
+  console.log('== the look on a wide screen (1366 px) ==');
+  let st = await Hm(STATE);
+  ok('with names by default from 1280 px wide: the menu 256 px, the page right of it', !st.mini && st.sideW === 256 && st.mainL === 256, st);
+  ok('the top bar is pinned at the top (sticky, 64 px) and every page measures it (navTopH)', st.barSticky === 'sticky' && st.barH === 64 && st.navTopH === 64, st);
+  ok('the top bar\'s right side in this order: 🌙 / ☀️, ✨, 🔔, the profile avatar', await ev(`(() => { const ids = [...document.querySelectorAll('#topRight > button, #topRight > .profwrap > button')].map(b => b.id); return ids.join(); })()`) === 'themeBtn,fxBtn,fsBell,profBtn');
+  ok('no Management module in the menu; Settings and Access are not in the menu', await ev(`![...document.querySelectorAll('#sideNav button')].some(b => /^(Settings|Access|Management)$/.test(b.textContent.trim()))`));
+  await ev(SPEED);
+  ok('the ⏱ Speed stand-in at the bottom right is not covered (wide, with names)', (await ev(FREE('#sxSpeedStandin'))) === true, await ev(FREE('#sxSpeedStandin')));
+  await click('#sxSpeedStandin');
+  ok('…and a real click reaches it', (await ev('window.__speed')) === 1);
+  await shot('expanded-light');
+
+  // every screen but the Advertising ones, with names
+  await everyScreen(s => !ADS_TABS.includes(s.tab), false, 'the sales stand-ins');
+
+  console.log('== motion: the slide, the glide (✨ on) ==');
+  await Hm(`showTab('sales')`);
+  await sleep(600);
+  // the slide: Listing's heading pressed, its screens slide open
+  const lst = await ev(`(() => { const b = document.querySelector('#grpListing'); return !!b && !b.classList.contains('hide'); })()`);
+  if (lst) {
+    const b = await H.box('#grpListing');
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: b.x, y: b.y });
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: b.x, y: b.y, button: 'left', clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: b.x, y: b.y, button: 'left', clickCount: 1 });
+    const mid = await ev(`(() => { const s = document.getElementById('secListing'); return { sliding: s.classList.contains('is-sliding'), anims: s.getAnimations().length, h: s.getBoundingClientRect().height, full: s.scrollHeight }; })()`);
+    ok('a module\'s heading: its screens slide open (a Web Animation on its height)', mid.sliding && mid.anims >= 1, mid);
+    await sleep(900);
+    const end = await ev(`(() => { const s = document.getElementById('secListing'); return { sliding: s.classList.contains('is-sliding'), open: s.classList.contains('open'), h: Math.round(s.getBoundingClientRect().height), full: s.scrollHeight, style: s.getAttribute('style') || '' }; })()`);
+    ok('…then it is simply open, at its own height, with nothing left on it', !end.sliding && end.open && Math.abs(end.h - end.full) <= 1 && !/height/.test(end.style), end);
+    ok('…and only one module is open at a time', (await ev(`document.querySelectorAll('#sideNav .navsec.open').length`)) === 1);
+  }
+  // the glide: Sales Dashboard → Profit & Margin, in the same module (Sales opened again: Listing was opened above)
+  await Hm(`showTab('sales')`);
+  if (!(await ev(`document.getElementById('grpSales').classList.contains('open')`))) await click('#grpSales');
+  await sleep(700);
+  {
+    const b = await H.box('#tabProfit');
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: b.x, y: b.y });
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: b.x, y: b.y, button: 'left', clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: b.x, y: b.y, button: 'left', clickCount: 1 });
+    const g1 = await ev(`(() => ({ ghost: document.querySelectorAll('#secSales .nav-ghost').length, glide: document.getElementById('tabProfit').classList.contains('nav-glide') }))()`);
+    ok('picking a screen in the same module: the dark pill glides from the old screen to it', g1.ghost === 1 && g1.glide, g1);
+    await sleep(900);
+    const g2 = await ev(`(() => ({ ghost: document.querySelectorAll('.nav-ghost').length, glide: document.querySelectorAll('.nav-glide').length, on: document.getElementById('tabProfit').classList.contains('on'), bg: getComputedStyle(document.getElementById('tabProfit')).backgroundColor }))()`);
+    ok('…and lands: the copy gone, the screen\'s own pill showing', !g2.ghost && !g2.glide && g2.on && g2.bg !== 'rgba(0, 0, 0, 0)', g2);
+  }
+
+  console.log('== the rising cards (core/reveal.js) ==');
+  await Hm(`showTab('profit')`);                                                         // a screen with no motion of its own
+  await sleep(600);
+  // cards added below the fold of the screen on view (as a page draws them) rise once as they scroll in
+  const addCards = `(() => { const p = document.getElementById('pane' + capId(TAB_NOW)); const box = document.createElement('div'); box.id = 'rvTestBox'; box.style.cssText = 'padding-top:1400px';
+    for (let i = 0; i < 5; i++) { const c = document.createElement('div'); c.className = 'card rv-test'; c.style.height = '220px'; c.textContent = 'test card ' + i; box.appendChild(c); }
+    p.appendChild(box); window.__rv = 0; new MutationObserver(ms => ms.forEach(m => { if (m.target.classList && m.target.classList.contains('rv-in')) window.__rv++; })).observe(box, { attributes: true, subtree: true, attributeFilter: ['class'] }); return true; })()`;
+  await Hm(addCards);
+  await sleep(900);                                                                              // the scan runs when the page is idle
+  await ev(`document.querySelector('#rvTestBox .rv-test').scrollIntoView({ block: 'center' })`);
+  await sleep(250);
+  ok('a card below the fold rises as it scrolls into view (✨ on)', (await ev('window.__rv')) >= 1, await ev('window.__rv'));
+  await sleep(1600);
+  ok('…and ends as a plain card: the class off, in place', await ev(`[...document.querySelectorAll('#rvTestBox .rv-test')].every(c => !c.classList.contains('rv-in') && getComputedStyle(c).transform === 'none')`));
+  await ev(`document.getElementById('rvTestBox').remove(); window.scrollTo(0, 0)`);
+  // a stuck animation (paused at its start) cannot keep a card hidden: the class comes off by itself
+  await Hm(`(() => { const p = document.getElementById('pane' + capId(TAB_NOW)); const c = document.createElement('div'); c.className = 'card'; c.id = 'rvStuck'; c.textContent = 'x'; p.prepend(c); rvIn(c, 0); c.getAnimations().forEach(a => a.pause()); return true; })()`);
+  ok('a rising card is never faded, even stuck at its start (full contrast)…', await ev(`(() => { const c = document.getElementById('rvStuck'); return getComputedStyle(c).opacity === '1' && getComputedStyle(c).transform !== 'none'; })()`));
+  await sleep(1600);
+  ok('…and is back in place within 1.4 s anyway', await ev(`(() => { const c = document.getElementById('rvStuck'); const t = getComputedStyle(c).transform; c.remove(); return t === 'none'; })()`));
+
+  console.log('== folding to icons ==');
+  await Hm(`showTab('sales')`);
+  await sleep(500);
+  const longest = `(() => new Promise(res => { let last = performance.now(), worst = 0, n = 0; const t0 = last; const f = now => { worst = Math.max(worst, now - last); last = now; n++; if (now - t0 < 520) requestAnimationFrame(f); else res({ worst: Math.round(worst), frames: n }); }; requestAnimationFrame(f); }))()`;
+  const pFrames = ev(longest);
+  await click('#navMini');
+  const frames = await pFrames;
+  await sleep(500);
+  st = await Hm(STATE);
+  ok('« folds the menu to icons: 76 px, the page right of it', st.mini && st.sideW === 76 && st.mainL === 76, st);
+  ok('…remembered in this browser (selloraNav = mini); the button says what it does now', (await ev(`localStorage.getItem('selloraNav')`)) === 'mini'
+    && (await ev(`document.getElementById('navMini').getAttribute('aria-pressed')`)) === 'true' && (await ev(`document.getElementById('navMini').getAttribute('aria-label')`)) === 'Expand the menu');
+  ok(`…smoothly: no long frame while it folds (longest ${frames.worst} ms over ${frames.frames} frames)`, frames.worst < 100, frames);
+  ok('…the names hidden (still read out), the icons there', await ev(`[...document.querySelectorAll('#sideNav .navgrp:not(.hide) .navlbl')].every(l => getComputedStyle(l).opacity === '0') && [...document.querySelectorAll('#sideNav .navgrp:not(.hide)')].every(b => b.getBoundingClientRect().width <= 50)`));
+  ok('the ⏱ Speed stand-in is still not covered (folded)', (await ev(FREE('#sxSpeedStandin'))) === true);
+  await hover('#grpListing');
+  await sleep(250);
+  const tip = await ev(`(() => { const t = document.getElementById('navTip'); const b = document.getElementById('grpListing').getBoundingClientRect(); const r = t ? t.getBoundingClientRect() : null; return t ? { on: t.classList.contains('on'), text: t.textContent, beside: r.left >= b.right, mid: Math.abs((r.top + r.height / 2) - (b.top + b.height / 2)) <= 2 } : null; })()`);
+  ok('hovering an icon shows its name beside it', tip && tip.on && /^Listing/.test(tip.text) && tip.beside && tip.mid, tip);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 700, y: 400 });
+  await sleep(200);
+  ok('…and moving away hides it', !(await ev(`document.getElementById('navTip').classList.contains('on')`)));
+  await click('#grpListing');
+  await sleep(400);
+  const fly = await ev(`(() => { const s = document.getElementById('secListing'), r = s.getBoundingClientRect(), cs = getComputedStyle(s); return { open: s.classList.contains('open'), fixed: cs.position === 'fixed', left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom), title: getComputedStyle(s, '::before').content, inView: r.top >= 0 && r.bottom <= innerHeight }; })()`);
+  ok('a click on a module\'s icon: its screens in a floating panel beside it, titled with its name, inside the window', fly.open && fly.fixed && fly.left >= 76 && fly.left <= 90 && fly.title === '"Listing"' && fly.inView, fly);
+  await shot('collapsed-flyout');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await sleep(250);
+  ok('Escape closes the floating panel', !(await ev(`document.getElementById('secListing').classList.contains('open')`)));
+  await click('#grpListing');
+  await sleep(300);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 800, y: 500, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 800, y: 500, button: 'left', clickCount: 1 });
+  await sleep(250);
+  ok('a click on the page closes it too', !(await ev(`document.getElementById('secListing').classList.contains('open')`)));
+  await shot('collapsed-light');
+
+  // every screen again, folded: the floating panel, then the screen
+  await everyScreen(s => !ADS_TABS.includes(s.tab), true, 'the sales stand-ins');
+
+  console.log('== remembered across a reload ==');
+  await load();
+  st = await Hm(STATE);
+  ok('reloaded: still folded (the choice is kept in this browser)', st.mini && st.sideW === 76, st);
+  await click('#navMini');
+  await sleep(600);
+  ok('» unfolds it: names back, the module of the screen on view open under its name, remembered (selloraNav = open)', !(await Hm(STATE)).mini && (await ev(`localStorage.getItem('selloraNav')`)) === 'open'
+    && (await Hm(`(() => { const g = NAV_GROUPS.find(g => g.tabs.includes(TAB_NOW)); return !g || g.sec.classList.contains('open'); })()`)));
+  await load();
+  ok('reloaded: with names again', !(await Hm(STATE)).mini);
+  await fresh();
+  await size(1200, 860);
+  await load();
+  ok('no choice yet and a window under 1280 px wide: folded by default', (await Hm(STATE)).mini && (await ev(`localStorage.getItem('selloraNav')`)) === null);
+  await size(1366, 900);
+  await ev(`localStorage.setItem('selloraNav', 'open')`);
+  await load();
+  await ev(SPEED);
+
+  console.log('== the 4 controls, as before ==');
+  const theme = () => ev(`document.documentElement.getAttribute('data-theme') || 'light'`);
+  const pill = () => ev(`(() => { const p = document.getElementById('ldPill'); return p.dataset.on + '|' + [...p.querySelectorAll('.ldbtn')].map(b => b.dataset.ld + ':' + b.getAttribute('aria-pressed')).join(','); })()`);
+  ok('light to start: the pill says Light', (await theme()) === 'light' && (await pill()) === 'light|light:true,dark:false');
+  await click('#ldPill .ldbtn[data-ld="dark"]');
+  await sleep(500);
+  ok('the pill\'s Dark: the page dark, remembered, and 🌙 says so (the same switch)', (await theme()) === 'dark' && (await ev(`localStorage.getItem('selloraTheme')`)) === 'dark'
+    && (await ev(`document.getElementById('themeBtn').getAttribute('aria-pressed')`)) === 'true' && (await pill()) === 'dark|light:false,dark:true');
+  await shot('expanded-dark');
+  await click('#navMini');
+  await sleep(600);
+  await shot('collapsed-dark');
+  await click('#navMini');
+  await sleep(600);
+  await click('#themeBtn');
+  await sleep(500);
+  ok('☀️ in the top bar: light again, and the pill follows', (await theme()) === 'light' && (await pill()) === 'light|light:true,dark:false');
+  await click('#ldPill .ldbtn[data-ld="light"]');
+  await sleep(200);
+  ok('the pill\'s Light while already light: nothing changes', (await theme()) === 'light' && (await ev(`localStorage.getItem('selloraTheme')`)) === 'light');
+  // ✨
+  await click('#fxBtn');
+  await sleep(200);
+  ok('✨ off: remembered (selloraDashFx = 0), the button says so, and the menu stops moving (html.sb-still)', (await ev(`localStorage.getItem('selloraDashFx')`)) === '0'
+    && (await ev(`document.getElementById('fxBtn').getAttribute('aria-pressed')`)) === 'false' && (await Hm(STATE)).still);
+  await click('#grpListing');
+  ok('…a module opens at once: no slide', await ev(`(() => { const s = document.getElementById('secListing'); return s.classList.contains('open') && !s.classList.contains('is-sliding') && !s.getAnimations().length; })()`));
+  await click('#fxBtn');
+  await sleep(200);
+  ok('✨ on again: moving again', (await ev(`localStorage.getItem('selloraDashFx')`)) === '1' && !(await Hm(STATE)).still);
+  // 🔔
+  const bellShown = await ev(`!document.getElementById('fsBell').hidden`);
+  if (bellShown) {
+    await click('#fsBell');
+    await sleep(300);
+    ok('🔔 opens its panel, as before', await ev(`!document.getElementById('fsPanel').hidden && document.getElementById('fsBell').getAttribute('aria-expanded') === 'true'`));
+    await click('#fsBell');
+    await sleep(200);
+    ok('…and a second press closes it', await ev(`document.getElementById('fsPanel').hidden`));
+  } else ok('🔔 is shown only to Listing users and anyone with tasks, as before (hidden for this account)', await Hm(`!FS.on && !(typeof tkBellOn === 'function' && tkBellOn())`));
+  // the profile menu
+  await click('#profBtn');
+  await sleep(250);
+  const pm = await ev(`(() => { const m = document.getElementById('profMenu'); return { open: !m.hidden, exp: document.getElementById('profBtn').getAttribute('aria-expanded'),
+    items: [...m.children].filter(c => c.tagName === 'BUTTON' && c.getClientRects().length).map(c => c.id || c.className), name: document.getElementById('profName').textContent, mail: document.getElementById('profMail').textContent,
+    av: document.querySelector('#profBtn .prof-av').textContent }; })()`);
+  ok('the avatar opens the profile menu: who is signed in, then Settings, Access, Guide, the Developer setting, Sign out', pm.open && pm.exp === 'true' && pm.mail === 'tester@example.com' && pm.name === 'Tester' && pm.av === 'T'
+    && pm.items.join() === (H.LAYOUT ? 'openSettings,openAccess,guideBtn,sx-acct-dev,logoutBtn' : 'openSettings,openAccess,guideBtn,logoutBtn'), pm);
+  await shot('profile-menu');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
+  ok('↓ moves to the next item', (await ev('document.activeElement && document.activeElement.id')) === 'openSettings' || (await ev('document.activeElement && document.activeElement.id')) === 'openAccess');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await sleep(150);
+  ok('Escape closes it and gives the focus back to the avatar', await ev(`document.getElementById('profMenu').hidden && document.activeElement === document.getElementById('profBtn')`));
+  await click('#profBtn');
+  await click('#openSettings');
+  await sleep(400);
+  st = await Hm(STATE);
+  ok('Settings: its page opens (settings.js, as before), the menu closes, the trail says Account, no module marked', (await ev(`!document.getElementById('settingsCard').classList.contains('hide')`)) && st.title === 'Settings'
+    && (await ev(`document.getElementById('profMenu').hidden`)) && st.crumb === 'Account' && !st.here.length, st);
+  await click('#profBtn');
+  await click('#openAccess');
+  await sleep(500);
+  ok('Access: its page opens (an admin here), the menu closes', (await ev(`!document.getElementById('accessCard').classList.contains('hide')`)) && (await ev(`document.getElementById('pageTitle').textContent`)) === 'Access' && (await ev(`document.getElementById('profMenu').hidden`)));
+  await ev(`window.__opened = []; window.open = (u, t) => { window.__opened.push(u + ' ' + t); return null; }`);
+  await Hm(`showTab('profit')`);
+  await sleep(500);
+  await click('#profBtn');
+  await click('#guideBtn');
+  ok('Guide: the guide at the screen on view, in a new tab (nav.js, as before)', /^\/?guide\/#profit _blank$/.test(await ev(`window.__opened.join()`)), await ev(`window.__opened.join()`));
+  if (H.LAYOUT) {
+    await click('#profBtn');
+    await click('#profMenu .sx-acct-dev');
+    ok('the Developer setting switches on (the layout\'s, as before) and the menu stays open to show it', (await ev(`document.documentElement.classList.contains('sx-dev') && localStorage.getItem('sellora.dev') === '1'`))
+      && (await ev(`document.querySelector('#profMenu .sx-acct-dev').getAttribute('aria-checked')`)) === 'true' && !(await ev(`document.getElementById('profMenu').hidden`)));
+    await click('#profMenu .sx-acct-dev');
+    ok('…and off again', !(await ev(`document.documentElement.classList.contains('sx-dev')`)) && (await ev(`document.querySelector('#profMenu .sx-acct-dev').getAttribute('aria-checked')`)) === 'false');
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 700, y: 500, button: 'left', clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 700, y: 500, button: 'left', clickCount: 1 });
+    await sleep(150);
+    ok('a click elsewhere closes the menu', await ev(`document.getElementById('profMenu').hidden`));
+  }
+  ok('Sign out keeps auth.js\'s own handler', await ev(`typeof document.getElementById('logoutBtn').onclick === 'function'`));
+
+  console.log('== the badges ==');
+  const bad = await Hm(`(() => { const r = typeof AL !== 'undefined' && AL.data ? alFor('ALL') : null; const al = r && r.ok ? r.alerts.length : 0; const tk = tkBellOn() ? tkBellUnseen().length : 0;
+    const n = id => document.getElementById(id).dataset.n || ''; const v = x => (x > 99 ? '99+' : x ? String(x) : '');
+    return { al, tk, salert: n('tabSalert'), atrack: n('tabAtrack'), others: [...document.querySelectorAll('#sideNav .nav[data-n]')].map(b => b.id).filter(id => id !== 'tabSalert' && id !== 'tabAtrack'), want: [v(al), v(tk)] }; })()`);
+  ok(`Sales Alerts and Action Tracker show the page's own numbers (${bad.al} to watch, ${bad.tk} new on tasks); no other screen has a badge`, bad.salert === bad.want[0] && bad.atrack === bad.want[1] && !bad.others.length, bad);
+  // a number forced on Sales Alerts: its own badge, the module's sum while it is shut, a dot when folded
+  await Hm(`showTab('profit')`);
+  await sleep(500);
+  // Sales Alerts' own result made to say 7 products (its alFor, for this part only): the sidebar's real count does the rest
+  await Hm(`(() => { window.__alFor = alFor; window.__alData = AL.data; alFor = () => ({ ok: true, alerts: new Array(7).fill({}) }); AL.data = AL.data || {}; sbBadges(); return true; })()`);
+  const b1 = await ev(`(() => ({ tab: getComputedStyle(document.getElementById('tabSalert'), '::after').content, open: getComputedStyle(document.getElementById('grpSales'), '::after').display }))()`);
+  ok('a count shows on its screen ("7"); the open module does not repeat it', b1.tab === '"7"' && b1.open === 'none', b1);
+  await click('#grpSales');
+  await sleep(500);
+  ok('…shut, the module carries it', (await ev(`getComputedStyle(document.getElementById('grpSales'), '::after').content`)) === '"7"');
+  await shot('badge-shut');
+  await click('#navMini');
+  await sleep(600);
+  ok('…folded, a red dot on the module\'s icon', await ev(`(() => { const a = getComputedStyle(document.getElementById('grpSales'), '::after'); return a.content === '""' && a.width === '8px'; })()`));
+  await hover('#grpSales');
+  await sleep(250);
+  ok('…and its tooltip says the number', (await ev(`document.getElementById('navTip').textContent`)) === 'Sales · 7 products to watch (Ridhi + CPC)', await ev(`document.getElementById('navTip').textContent`));
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 700, y: 400 });
+  await click('#navMini');
+  await sleep(600);
+  await Hm(`(() => { alFor = window.__alFor; AL.data = window.__alData; sbBadges(); return true; })()`);
+  ok('…and with the real result back, the badges are the page\'s own again', (await ev(`document.getElementById('tabSalert').dataset.n || ''`)) === bad.want[0]);
+
+  console.log('== the rights: an account with only Search Term Analysis ==');
+  await Hm(`(() => { window.__ME = JSON.stringify(ME); ME.admin = false; ME.accessView = false; ME.tabs = ['st']; applyPerms(); return true; })()`);
+  await sleep(500);
+  const seen = `(() => [...document.querySelectorAll('#sideNav .navgrp, #sideNav .navdash')].filter(b => b.getClientRects().length).map(b => b.id))()`;
+  const r1 = await ev(seen);
+  // (a local test copy opens the Reimbursement menu to anyone: core/access.js accLocalOpen, as before)
+  const local = await Hm(`typeof accLocalOpen === 'function' && accLocalOpen('reimb')`);
+  const want = 'tabDash,grpAds' + (local ? ',grpReimb' : '');
+  ok('only the Dashboard and Advertising are in the menu' + (local ? ' (and Reimbursement, open to all on a local copy)' : ''), r1.join() === want, r1);
+  const r2 = await ev(`[...document.querySelectorAll('#secAds .nav')].filter(b => !b.classList.contains('hide')).map(b => b.id).join()`);
+  ok('…and under Advertising only what comes with it (Placement has its own right)', r2 === 'tabSt,tabCamp,tabNgram,tabDaypart,tabInvguard,tabPpch', r2);
+  await click('#navMini');
+  await sleep(600);
+  ok('…folded too', (await ev(seen)).join() === want);
+  await click('#profBtn');
+  ok('…and Access is not in the profile menu (as the old Settings button: it opened Settings straight away)', await ev(`document.getElementById('openAccess').hidden`));
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await click('#navMini');
+  await sleep(600);
+  await Hm(`(() => { Object.assign(ME, JSON.parse(window.__ME)); applyPerms(); return true; })()`);
+  await sleep(500);
+  ok('back to the admin: every module again', (await ev(seen)).length >= 7);
+
+  console.log('== reduced motion ==');
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await sleep(300);
+  ok('the computer asks for reduced motion: html.sb-still', (await Hm(STATE)).still);
+  await Hm(`showTab('sales')`);
+  await sleep(300);
+  await click('#grpListing');
+  ok('…a module opens at once (no slide)', await ev(`(() => { const s = document.getElementById('secListing'); return s.classList.contains('open') && !s.classList.contains('is-sliding') && !s.getAnimations().length; })()`));
+  await click('#grpSales');
+  await click('#tabProfit');
+  ok('…no glide', await ev(`!document.querySelector('.nav-ghost')`));
+  const pf = ev(`new Promise(r => setTimeout(() => r(document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#sideNav, #topRight')).length), 120))`);
+  await click('#navMini');
+  ok('…the fold is instant (nothing animates in the menu or the top bar)', (await pf) === 0 && (await ev(`Math.round(document.getElementById('sideNav').getBoundingClientRect().width)`)) === 76);
+  await click('#navMini');
+  await Hm(addCards);
+  await sleep(900);
+  await ev(`document.querySelector('#rvTestBox .rv-test').scrollIntoView({ block: 'center' })`);
+  await sleep(300);
+  ok('…and no card rises', (await ev('window.__rv')) === 0);
+  await ev(`document.getElementById('rvTestBox').remove(); window.scrollTo(0, 0)`);
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  await sleep(300);
+
+  console.log('== the phone (390 × 844) ==');
+  await size(390, 844, true);
+  await sleep(600);
+  const ph = await ev(`(() => { const s = document.getElementById('sideNav').getBoundingClientRect(); const ctl = ['hambBtn', 'themeBtn', 'fxBtn', 'profBtn'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return { id, in: r.left >= 0 && r.right <= innerWidth && r.width > 0 }; });
+    return { drawerOut: s.right <= 0 || getComputedStyle(document.getElementById('sideNav')).visibility === 'hidden', mainL: Math.round(document.querySelector('#appView .main').getBoundingClientRect().left), ctl, wide: document.documentElement.scrollWidth - innerWidth }; })()`);
+  ok('the menu is a drawer, shut; the page takes the whole width', ph.drawerOut && ph.mainL === 0, ph);
+  ok('☰, 🌙, ✨ and the avatar are all on screen', ph.ctl.every(c => c.in), ph.ctl);
+  ok('the ⏱ Speed stand-in is not covered on a phone', (await ev(FREE('#sxSpeedStandin'))) === true, await ev(FREE('#sxSpeedStandin')));
+  await shot('phone');
+  await click('#hambBtn');
+  await sleep(500);
+  ok('☰ slides the drawer in', await ev(`(() => { const s = document.getElementById('sideNav').getBoundingClientRect(); return s.left >= 0 && s.right > 200 && getComputedStyle(document.getElementById('sideNav')).visibility === 'visible'; })()`));
+  await shot('phone-drawer');
+  const phoneTab = (await ev(`!document.getElementById('grpListing').classList.contains('open')`)) ? '#grpListing' : null;
+  if (phoneTab) { await click('#grpListing'); await sleep(500); }
+  await click('#tabImg');
+  await sleep(700);
+  ok('a pick opens the screen and closes the drawer', (await Hm('TAB_NOW')) === 'img' && (await ev(`document.getElementById('appView').classList.contains('navshut')`)));
+  await click('#themeBtn');
+  await sleep(300);
+  ok('🌙 works on a phone (and the drawer\'s pill follows)', (await theme()) === 'dark' && (await pill()).startsWith('dark|'));
+  await click('#themeBtn');
+  await click('#profBtn');
+  await sleep(250);
+  ok('the profile menu opens inside the screen', await ev(`(() => { const r = document.getElementById('profMenu').getBoundingClientRect(); return !document.getElementById('profMenu').hidden && r.left >= 0 && r.right <= innerWidth; })()`));
+  await shot('phone-profile');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await size(1366, 900);
+  await sleep(500);
+
+  console.log('== the animation code failing: everything still shows ==');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `delete window.IntersectionObserver; window.requestIdleCallback = undefined; Element.prototype.animate = function () { throw new Error('no Web Animations here'); };` });
+  const errs0 = errs.length;
+  await load();
+  await Hm(`showTab('sales')`);
+  await sleep(500);
+  await click('#grpListing');
+  await sleep(300);
+  ok('a module still opens (no slide, nothing stuck)', await ev(`(() => { const s = document.getElementById('secListing'); return s.classList.contains('open') && !s.classList.contains('is-sliding') && s.getBoundingClientRect().height > 100; })()`));
+  await click('#tabImg');
+  await sleep(500);
+  ok('a screen still opens, its button the dark pill', (await Hm('TAB_NOW')) === 'img' && (await ev(`document.getElementById('tabImg').classList.contains('on') && !document.querySelector('.nav-glide')`)));
+  await click('#navMini');
+  await sleep(500);
+  await click('#grpListing');
+  await sleep(300);
+  ok('folded, the floating panel still opens', await ev(`document.getElementById('secListing').classList.contains('open') && document.getElementById('secListing').getBoundingClientRect().width > 200`));
+  await click('#navMini');
+  await Hm(addCards);
+  await sleep(600);
+  await ev(`document.querySelector('#rvTestBox .rv-test').scrollIntoView({ block: 'center' })`);
+  await sleep(300);
+  ok('cards below the fold are simply there (nothing waiting for an animation)', await ev(`[...document.querySelectorAll('#rvTestBox .rv-test')].every(c => getComputedStyle(c).opacity === '1' && getComputedStyle(c).transform === 'none' && !c.classList.contains('rv-in'))`));
+  ok('…and the menu threw nothing on the page', !errs.slice(errs0).some(e => !/no Web Animations here/.test(e)), errs.slice(errs0).slice(0, 4).join(' | '));
+
+  console.log('== the sales stand-ins: nothing saved, nothing outside reached ==');
+  console.log('  (written by the screens themselves, to the in-memory stand-in only: ' + (await ev('[...new Set(window.__FB.writes)].join(", ")')) + ')');
+  ok('no backend call that changes anything', !LOG.some(l => /^(apply|put|drop|act|undo)$/.test(l.q.ads || '') || /save|write|set/i.test(l.q.action || '')), JSON.stringify(LOG.filter(l => l.method === 'POST').map(l => l.q)).slice(0, 300));
+  ok('no page error (but the injected failure above)', !errs.some(e => !/no Web Animations here/.test(e)), errs.slice(0, 5).join(' | '));
+  console.log(`  (outside addresses blocked: ${blocked.length}; stand-in writes since sign-in: ${(await ev('window.__FB.writes.length')) - writes0})`);
+  H.stop();
+  H = null;
+}
+
+async function runAds() {
+  H = await ADSH.start({ out: SHOTS });
+  const { send, Hm, ev, click, errs, blocked, LOG, shot } = H;
+  await send('Page.navigate', { url: H.BASE + '/' });
+  await H.signedIn();
+  await sleep(1500);
+  await ev(`localStorage.setItem('selloraNav', 'open')`);
+  await everyScreen(s => ADS_TABS.includes(s.tab), false, 'the Advertising pages (ads stand-ins, 1440 px)');
+  // the layout's slim bar sticks under the top bar
+  await Hm(`showTab('st')`);
+  await sleep(1500);
+  await ev('window.scrollTo(0, 900)');
+  await sleep(500);
+  const bar = await ev(`(() => { const b = document.querySelector('#paneSt .sx-bar'); if (!b) return null; const r = b.getBoundingClientRect(); return { top: Math.round(r.top), sticky: getComputedStyle(b).position }; })()`);
+  ok('the Advertising slim bar (the layout\'s) sticks right under the top bar', !bar || (bar.sticky === 'sticky' && bar.top === 64), bar);
+  await shot('ads-scrolled');
+  await ev('window.scrollTo(0, 0)');
+  await click('#navMini');
+  await sleep(600);
+  await shot('ads-collapsed');
+  await everyScreen(s => ADS_TABS.includes(s.tab), true, 'the Advertising pages (ads stand-ins, 1440 px)');
+  console.log('== the ads stand-ins: nothing saved, nothing outside reached ==');
+  ok('no backend call that changes anything', !LOG.some(l => /^(apply|put|drop|act|undo)$/.test(l.q.ads || '') || /save|write|set/i.test(l.q.action || '')), JSON.stringify(LOG.filter(l => l.method === 'POST').map(l => l.q)).slice(0, 300));
+  ok('no page error', !errs.length, errs.slice(0, 5).join(' | '));
+  console.log(`  (outside addresses blocked: ${blocked.length})`);
+  H.stop();
+  H = null;
+}
+
+(async () => {
+  await runSales();
+  if (!only.length || only.some(t => ADS_TABS.includes(t))) await runAds();
+  ok('every screen in the menu was opened from it, with names and folded', only.length ? checked.open.length === only.filter(t => !offTabs.has(t)).length : checked.open.length >= 40 && checked.mini.length === checked.open.length, [checked.open.length, checked.mini.length]);
+  console.log(`\nScreens opened from the menu (${checked.open.length}, and ${checked.mini.length} folded): ${checked.open.join(', ')}`);
+  console.log(`Screenshots: ${SHOTS}`);
+})().catch(e => { fail++; console.log('  FAIL the check stopped: ' + (e && e.stack || e)); })
+  .finally(() => { if (H) H.stop(); console.log(`\n${passed} passed, ${fail} failed`); process.exitCode = fail ? 1 : 0; });

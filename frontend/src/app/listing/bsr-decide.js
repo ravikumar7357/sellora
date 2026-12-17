@@ -280,8 +280,7 @@ const bsxEl = id => (typeof document !== 'undefined' && document.getElementById 
 // The menu bar's height (sticky on wide screens): the toolbar and the panel start below it.
 function bsxTop() {
   try {
-    const side = document.querySelector('.side');
-    const top = side && getComputedStyle(side).position === 'sticky' ? Math.round(side.getBoundingClientRect().height) : 0;
+    const top = (typeof navTopH === 'function' ? navTopH() : 0);                   // the app's pinned top bar (core/nav.js navTopH)
     const pane = bsxEl('paneBsr');
     if (pane) pane.style.setProperty('--bsx-top', top + 'px');
   } catch (e) { /* no layout */ }

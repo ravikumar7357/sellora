@@ -225,8 +225,7 @@ const plrxRowOf = key => ((typeof PL_RENDER !== 'undefined' && PL_RENDER.rows) |
 // The menu bar's height: the sticky toolbar and the panel start under it.
 function plrxTop() {
   try {
-    const side = document.querySelector('.side');
-    const top = side && getComputedStyle(side).position === 'sticky' ? Math.round(side.getBoundingClientRect().height) : 0;
+    const top = (typeof navTopH === 'function' ? navTopH() : 0);                   // the app's pinned top bar (core/nav.js navTopH)
     const pane = plrxEl('panePlaudit');
     if (pane && pane.style) pane.style.setProperty('--plrx-top', top + 'px');
   } catch (e) { /* no layout */ }

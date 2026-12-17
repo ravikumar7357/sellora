@@ -1106,8 +1106,7 @@ async function bsrPanelOpen(brand, parent) {
   BSR_PANEL = { brand, parent };
   // The panel starts under Sellora's menu bar (measured: it wraps on narrow screens, and is a drawer on phones).
   try {
-    const side = document.querySelector('.side');
-    const top = side && getComputedStyle(side).position === 'sticky' ? Math.round(side.getBoundingClientRect().height) : 0;
+    const top = (typeof navTopH === 'function' ? navTopH() : 0);                   // the app's pinned top bar (core/nav.js navTopH)
     $('paneBsr').style.setProperty('--bs-top', top + 'px');
   } catch (e) { /* no layout (a test page) */ }
   document.querySelectorAll('#bTable tr.is-open').forEach(tr => tr.classList.remove('is-open'));
