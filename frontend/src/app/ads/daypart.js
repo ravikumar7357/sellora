@@ -612,7 +612,7 @@ function renderDaypart() {
   $('dpDemoNote').innerHTML = DPX.demo ? '<b>Demo data</b> — made-up hours, schedule and daily sales, to see the page. Kept on this page only: nothing is saved, uploaded, sent to the review list or to Amazon.'
     + (DPX.demoMsg ? ` <span class="sta-bad">${dpEsc(DPX.demoMsg)}</span>` : '') + ' <button type="button" class="sta-linkbtn" data-dpdemo="0">Back to real data</button>' : '';
   dscPaint();
-  if (!dpHas(b)) { $('dpMain').innerHTML = dpEmptyHtml(b); return; }
+  if (!dpHas(b)) { $('dpMain').innerHTML = dpFromSellora() ? dpOrdHtml(b) : dpEmptyHtml(b); return; }
   if (b === 'ALL') {
     // Both brands: the hours of both uploads together (the boxes, the heatmap, an hour's figures). ACoS has no one target to
     // colour by, and a schedule, its proposals and Amazon's rules are each brand's own.
@@ -629,6 +629,54 @@ function renderDaypart() {
   $('dpMain').innerHTML = dpBoxesHtml(A, L, P) + dpHeatHtml(A, L, P, sp) + dpStripHtml(A, L, sp)
     + dpEditorHtml(b) + dpPropHtml(b, P) + dpAmazonHtml(b);
   if (typeof pkTableKit === 'function') pkTableKit('dpPropTable', { page: 'daypart', act: ['Change'] });   // Stage 6: the proposals' frame
+}
+/* WHEN CUSTOMERS BUY (17 Dec 2026). On new Sellora's backend, with no hourly ad data yet, the tab shows the orders already in
+ * new Sellora's Supabase by Pacific weekday × hour (?route=daypart:orders: backend/src/modules/ads/daypart-orders.ts). They
+ * are ALL Amazon orders (MCF, other marketplaces and cancelled left out), not only the ones from ads: the card says so. Ad
+ * spend and clicks by hour come with Amazon Marketing Stream. Read only: nothing is saved. */
+const DPO = { by: {}, busy: {}, err: {}, metric: 'o' };
+const DPO_METRICS = [['o', 'Orders'], ['u', 'Units'], ['s', 'Sales']];
+function dpOrdLoad(b) {
+  if (DPO.by[b] || DPO.busy[b]) return;
+  DPO.busy[b] = true;
+  baCallNet({ route: 'daypart:orders', brand: b, days: 30 })
+    .then(r => { if (!r || !r.ok) throw new Error((r && r.error) || 'No answer.'); DPO.by[b] = r; DPO.err[b] = ''; })
+    .catch(e => { DPO.err[b] = String((e && e.message) || e); })
+    .then(() => { DPO.busy[b] = false; renderDaypart(); });
+}
+// One brand's answer, or both brands added together; null while loading.
+function dpOrdOf(b) {
+  const bs = b === 'ALL' ? ['SP', 'CPC'] : [b];
+  bs.forEach(dpOrdLoad);
+  if (bs.some(x => !DPO.by[x])) return null;
+  const add = k => Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => bs.reduce((t, x) => t + (DPO.by[x][k][d][h] || 0), 0)));
+  const one = DPO.by[bs[0]];
+  return { o: add('o'), u: add('u'), s: add('s'), from: one.from, to: one.to, days: one.days,
+    orders: bs.reduce((t, x) => t + DPO.by[x].orders, 0), units: bs.reduce((t, x) => t + DPO.by[x].units, 0), sales: bs.reduce((t, x) => t + DPO.by[x].sales, 0) };
+}
+function dpOrdHtml(b) {
+  const bs = b === 'ALL' ? ['SP', 'CPC'] : [b];
+  const errs = bs.filter(x => DPO.err[x]);
+  const note = '<div class="card dp-empty"><h3>Ad spend by hour is not connected yet</h3><p>Spend, clicks and ACoS by hour come from Amazon Marketing Stream, which is being set up for new Sellora. Until then this tab shows <b>when customers buy</b>, from the orders already in new Sellora.</p></div>';
+  if (errs.length) return `<div class="card sta-msg"><span class="sta-bad">The orders by hour could not be read: ${dpEsc(errs.map(x => staBrandName(x) + ': ' + DPO.err[x]).join(' · '))}</span></div>` + note;
+  const A = dpOrdOf(b);
+  if (!A) return '<div class="sta-msg">Loading the orders by hour…</div>' + note;
+  const m = DPO.metric, fmt = v => (m === 's' ? staMoney0(v) : staInt(v));
+  // the backend's rows are Sunday-first (0 = Sunday); the page's are Monday-first (DP_DAYS)
+  const row = d => A[m][(d + 1) % 7];
+  let max = 0;
+  for (let d = 0; d < 7; d++) row(d).forEach(v => { if (v > max) max = v; });
+  const head = '<tr><th class="dp-hd"></th>' + Array.from({ length: 24 }, (_, h) => `<th class="dp-hh">${dpHH(h)}</th>`).join('') + '</tr>';
+  const rows = DP_DAYS.map((day, d) => `<tr><th class="dp-hd" scope="row">${day}</th>` + row(d).map((v, h) => {
+    const tip = `${day} ${dpHH(h)}:00–${dpHH((h + 1) % 24)}:00 Pacific · ${DPO_METRICS.find(y => y[0] === m)[1]} ${fmt(v)}`;
+    return `<td class="dp-c ${v > 0 && max > 0 ? 'dp-amt' : 'dp-na'}"${v > 0 && max > 0 ? ` style="--h:${(v / max).toFixed(3)}"` : ''} title="${dpEsc(tip)}"></td>`;
+  }).join('') + '</tr>').join('');
+  const who = b === 'ALL' ? 'both brands' : staBrandName(b);
+  return `<div class="card sta-tcard dp-heatcard" data-dpord="1"><div class="sta-thead"><div class="tt"><b>When customers buy</b><small>${staShortDay(A.from)} – ${staShortDay(A.to)} · ${dpEsc(who)} · all Amazon orders, not only ads (MCF, other marketplaces and cancelled left out) · Mon–Sun × 00–23, US Pacific</small></div>`
+    + `<div class="seg" role="group" aria-label="Metric">${DPO_METRICS.map(([k, x]) => `<button class="segbtn${m === k ? ' on' : ''}" type="button" data-dpom="${k}" aria-pressed="${m === k}">${x}</button>`).join('')}</div></div>`
+    + `<div class="dp-wrap"><table class="dp-heat" aria-label="Orders by hour of the week">${head}${rows}</table></div>`
+    + `<div class="dp-legend"><span><i class="dp-amt" style="--h:.15"></i>less</span><span><i class="dp-amt" style="--h:1"></i>more</span><span><i class="dp-na"></i>none</span>`
+    + `<span class="sta-dash">${staInt(A.orders)} orders · ${staInt(A.units)} units · ${staMoney0(A.sales)} in ${staInt(A.days)} days, from new Sellora's stored orders</span></div></div>` + note;
 }
 function dpEmptyHtml(b) {
   return `<div class="card dp-empty"><h3>Connect hourly data</h3><p>Dayparting reads Amazon's hourly campaign report for ${b === 'ALL' ? 'each brand' : dpEsc(staBrandName(b))}. Nothing is shown until one is uploaded — Sellora makes up no hours.</p>`
@@ -1006,8 +1054,9 @@ function dpWire() {
     const prow = !e.target.closest('a,button,input,select,label,summary,th') && e.target.closest('table.dp-prop tbody tr');
     const dr = e.target.closest('[data-dpdr]') || (prow ? prow.querySelector('[data-dpdr]') : null);
     if (dr) { dpDrOpen(dr.dataset.dpdr); return; }
-    const t = e.target.closest('[data-dpp],[data-dpm],[data-dpmode],[data-dpd],[data-dpchip],[data-dped-save],[data-dped-discard],[data-dpprop],[data-dpamz],[data-dpappr],[data-dpcopy],[data-dpundo],[data-dpup],[data-dpdemo]');
+    const t = e.target.closest('[data-dpp],[data-dpm],[data-dpmode],[data-dpd],[data-dpchip],[data-dped-save],[data-dped-discard],[data-dpprop],[data-dpamz],[data-dpappr],[data-dpcopy],[data-dpundo],[data-dpup],[data-dpdemo],[data-dpom]');
     if (!t) return;
+    if (t.dataset.dpom) { DPO.metric = t.dataset.dpom; renderDaypart(); return; }
     if (t.dataset.dpdemo != null) { dpDemoSet(t.dataset.dpdemo === '1'); return; }
     if (t.dataset.dpp) { DPX.period = Number(t.dataset.dpp); renderDaypart(); }
     else if (t.dataset.dpm) { DPX.metric = t.dataset.dpm; renderDaypart(); }

@@ -22,6 +22,7 @@ import { catParents_, lhImages_ } from './catalog.ts';
 import { aiPlan_ } from './plan.ts';
 import { adsJobs } from './timers/jobs.ts';
 import { daypartGet, daypartPut } from './daypart.ts';
+import { daypartOrders } from './daypart-orders.ts';
 
 const route = (key: string, replaces: string, run: (d: AdsDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'ads', replaces,
@@ -52,6 +53,9 @@ export const routes: RouteHandler[] = [
   { key: 'daypart:get', module: 'ads', replaces: 'NEW — no Apps Script function', handle: c => daypartGet(c.services.cacheDocs) },
   { key: 'POST daypart:hourly', module: 'ads', replaces: 'NEW — no Apps Script function', handle: c => daypartPut(c.services.cacheDocs, 'hourly', c.body, c.who) },
   { key: 'POST daypart:sched', module: 'ads', replaces: 'NEW — no Apps Script function', handle: c => daypartPut(c.services.cacheDocs, 'sched', c.body, c.who) },
+  /* 17 Dec 2026, NEW route: when customers buy, by Pacific weekday × hour, from the orders in new Sellora's Supabase
+   * (daypart-orders.ts) — Dayparting's data until Amazon Marketing Stream brings ad spend by hour. Read only. */
+  { key: 'daypart:orders', module: 'ads', replaces: 'NEW — no Apps Script function', handle: c => daypartOrders(c.services.orders, c.query.brand, c.query.days) },
 ];
 
 export const MODULE = { name: 'ads', owner: 'Vishesh', routes, jobs: adsJobs };

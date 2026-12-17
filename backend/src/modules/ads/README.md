@@ -348,3 +348,11 @@ Dayparting's uploaded hourly report and its schedule as cache documents `dpHourl
 (`sellora.cache_doc`, no new table). On the new backend the page saves and reads them here instead of the shared data store
 (`adsHourly`, `adsDaypart`). No Amazon call: sending a schedule to Amazon is still the page's own Apply. No Apps Script twin,
 so no parity. Code: `daypart.ts`; tests: `test/vishesh-stock-daypart.test.ts`.
+
+### NEW (17 Dec 2026): when customers buy, by hour — `daypart:orders`
+`?route=daypart:orders&brand=SP|CPC[&days=30]` adds up the orders already in new Sellora's Supabase (`sellora.orders`) by
+US Pacific weekday × hour: `o` (orders), `u` (units), `s` (sales), each 7 × 24 with **0 = Sunday**. The same orders as every
+sales figure (no MCF, only amazon.com, no Cancelled); whole Pacific days before today (1–90, default 30); an order counts
+once. It is ALL Amazon orders, not only ad orders: Dayparting shows it, labelled so, until Amazon Marketing Stream brings
+ad spend by hour. Read only, no Amazon call, no Apps Script function, so no parity. Code: `daypart-orders.ts`; tests:
+`test/vishesh-daypart-orders.test.ts`.
