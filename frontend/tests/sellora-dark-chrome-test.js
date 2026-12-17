@@ -1,8 +1,11 @@
 /* OUR OWN TEST (never touched by the sync): EVERY screen in the menu, in light and in dark, in a real browser (headless Chrome).
- * The stand-ins are tests/sellora-variation-harness.js's: the page as the Sellora build makes it WITHOUT the backend switch,
- * served by this process on 127.0.0.1 with a stand-in backend (made-up figures, every call logged) and an in-memory Firebase
- * (one admin test account). Every outside address is blocked: nothing goes to Amazon, Supabase, Firebase, Claude, mail or any
- * other site. Nothing is clicked but the sun / moon button (it only remembers the theme in this browser), and nothing is saved.
+ * Two sets of stand-ins, each the page as the Sellora build makes it WITHOUT the backend switch, served by this process on
+ * 127.0.0.1 with a stand-in backend (made-up figures, every call logged) and an in-memory Firebase (one admin test account):
+ *   - the 10 Advertising pages on tests/sellora-ads-harness.js (made-up ads caches for both brands, so the tables, tiles
+ *     and charts are drawn);
+ *   - every other screen on tests/sellora-variation-harness.js (made-up sales figures).
+ * Every outside address is blocked: nothing goes to Amazon, Supabase, Firebase, Claude, mail or any other site. Nothing is
+ * clicked but the sun / moon button (it only remembers the theme in this browser), and nothing is saved.
  * The colour checks themselves are in tests/sellora-theme-audit.js.
  *
  * For each screen (the page's own TABS, less the hidden ones), opened the way the menu opens it (showTab):
@@ -18,11 +21,13 @@
  *   node tests/sellora-dark-chrome-test.js trends,st  only these tabs */
 'use strict';
 const os = require('os'), path = require('path');
-const { canRun, start, sleep } = require('./sellora-variation-harness.js');
+const SALES = require('./sellora-variation-harness.js'), ADSH = require('./sellora-ads-harness.js');
+const { canRun, sleep } = SALES;
+const ADS_TABS = ADSH.ADS_PAGES.map(p => p[0]);
 const { AUDIT, CHART, SCREENS } = require('./sellora-theme-audit.js');
 
-let pass = 0, fail = 0;
-const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 900) : '')); } };
+let passed = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { passed++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 900) : '')); } };
 
 const why = canRun();
 if (why) {
@@ -39,12 +44,15 @@ const many = (list, line) => list.length + ': ' + list.slice(0, 6).map(line).joi
 // the same failure repeated down a column counts once in the message, not 80 times
 const uniq = (list, key) => { const seen = new Set(); return list.filter(f => { const k = key(f); if (seen.has(k)) return false; seen.add(k); return true; }); };
 
+const SHOTS = process.env.DARK_SHOTS || path.join(os.tmpdir(), 'sellora-dark-chrome');
+const only = (process.argv[2] || '').split(',').filter(Boolean);
+const checked = [];
 let H = null;
-(async () => {
-  H = await start({ out: process.env.DARK_SHOTS || path.join(os.tmpdir(), 'sellora-dark-chrome') });
-  const { send, ev, Hm, until, shot, LOG, errs, blocked } = H;
-  const only = (process.argv[2] || '').split(',').filter(Boolean);
 
+/** One set of stand-ins: open the page, check the button once, then every screen `pick` keeps. */
+async function runSet(harness, label, pick) {
+  H = await harness.start({ out: SHOTS });
+  const { send, ev, Hm, until, shot, LOG, errs, blocked } = H;
   await send('Page.navigate', { url: H.BASE + '/' });
   await H.signedIn();
   await sleep(1500);                                                                        // the first screen's own reads and writes
@@ -52,7 +60,7 @@ let H = null;
   // the real sun / moon button (core/theme.js): it flips the theme and remembers the choice in this browser
   const flip = async () => { await ev(`document.getElementById('themeBtn').click()`); await sleep(700); };
 
-  console.log('== the sun / moon button ==');
+  console.log(`== ${label}: the sun / moon button ==`);
   const writes0 = await ev('window.__FB.writes.length');
   ok('the computer is set to light here: the page starts light', (await theme()) === 'light');
   await flip();
@@ -63,19 +71,19 @@ let H = null;
   ok('a second press: light again', (await theme()) === 'light');
   ok('…and the switch saved nothing (only the choice, in this browser)', (await ev('window.__FB.writes.length')) === writes0, await ev('JSON.stringify(window.__FB.writes.slice(' + writes0 + '))'));
 
-  const screens = (await Hm(SCREENS)).filter(s => !only.length || only.includes(s.tab));
-  ok('the menu lists the screens to check', screens.length >= (only.length || 30), screens.length);
-  const checked = [];
+  const screens = (await Hm(SCREENS)).filter(pick).filter(s => !only.length || only.includes(s.tab));
   for (const s of screens) {
     console.log(`== ${s.title} (#${s.tab}) ==`);
-    await Hm(`showTab(${JSON.stringify(s.tab)})`);
-    await until(`!!document.getElementById(${JSON.stringify(s.pane)}) && !document.getElementById(${JSON.stringify(s.pane)}).classList.contains('hide')`, 8000, s.title + ' shown').catch(() => {});
-    await sleep(1800);                                                                      // its first reads and drawing
+    if (H.open && ADS_TABS.includes(s.tab)) await H.open(s.tab, 8000);                      // the ads harness: by its address, until loaded
+    else {
+      await Hm(`showTab(${JSON.stringify(s.tab)})`);
+      await until(`!!document.getElementById(${JSON.stringify(s.pane)}) && !document.getElementById(${JSON.stringify(s.pane)}).classList.contains('hide')`, 8000, s.title + ' shown').catch(() => {});
+      await sleep(1800);                                                                    // its first reads and drawing
+    }
     const root = (await ev(`!!document.getElementById(${JSON.stringify(s.pane)})`)) ? '#' + s.pane : 'body';
-    const seen = {};
+    let before = null;
     for (let k = 0; k < 2; k++) {
       const th = await theme();
-      const before = k ? seen.charts : null;
       const a = await ev(`(${AUDIT})({ root: ${JSON.stringify(root)}, dark: ${th === 'dark'} })`);
       const charts = await ev(`(${CHART})(${JSON.stringify(root)})`);
       const text = uniq(a.text, f => f.el + f.fg + f.bg);
@@ -85,21 +93,29 @@ let H = null;
         const stuck = charts.filter(c => c.n > 3 && before.some(b => b.id === c.id && b.cols === c.cols));
         ok(`${s.title}: ${charts.length} chart(s) took the ${th} colours when the theme switched`, !stuck.length, stuck.map(c => c.id).join(', '));
       }
-      seen.charts = charts;
+      before = charts;
       await shot(`${s.tab}-${th}`);
       if (!k) await flip();
     }
     checked.push(s.title);
   }
 
-  console.log('== nothing saved, nothing outside reached ==');
+  console.log(`== ${label}: nothing saved, nothing outside reached ==`);
   // opening a screen keeps its own bookkeeping (the last sync, the week read): only in the in-memory stand-in, listed here
   console.log('  (written by the screens themselves, to the in-memory stand-in only: ' + (await ev('[...new Set(window.__FB.writes)].join(", ")')) + ')');
   ok('no backend call that changes anything (apply, put, drop, act, undo, save)', !LOG.some(l => /^(apply|put|drop|act|undo)$/.test(l.q.ads || '') || /save|write|set/i.test(l.q.action || '')),
     JSON.stringify(LOG.filter(l => l.method === 'POST').map(l => l.q)).slice(0, 400));
   ok('no page error', !errs.length, errs.slice(0, 5).join(' | '));
   console.log(`  (outside addresses blocked: ${blocked.length})`);
+  H.stop();
+  H = null;
+}
+
+(async () => {
+  if (!only.length || only.some(t => ADS_TABS.includes(t))) await runSet(ADSH, 'the Advertising pages (ads stand-ins)', s => ADS_TABS.includes(s.tab));
+  if (!only.length || only.some(t => !ADS_TABS.includes(t))) await runSet(SALES, 'every other screen (sales stand-ins)', s => !ADS_TABS.includes(s.tab));
+  ok('every screen in the menu was checked', only.length ? checked.length === only.length : checked.length >= 40, checked.length);
   console.log(`\nScreens checked in light and dark (${checked.length}): ${checked.join(', ')}`);
-  console.log(`Screenshots: ${H.OUT}`);
+  console.log(`Screenshots: ${SHOTS}`);
 })().catch(e => { fail++; console.log('  FAIL the check stopped: ' + (e && e.stack || e)); })
-  .finally(() => { if (H) H.stop(); console.log(`\n${pass} passed, ${fail} failed`); process.exitCode = fail ? 1 : 0; });
+  .finally(() => { if (H) H.stop(); console.log(`\n${passed} passed, ${fail} failed`); process.exitCode = fail ? 1 : 0; });
