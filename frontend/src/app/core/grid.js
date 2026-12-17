@@ -24,6 +24,9 @@ const PKG_LIB = { v: '6.7.1', js: 'vendor/tabulator-6.7.1/tabulator.min.js', css
 const PKG_ROWS_KEY = 'sellora.grid.rows';   // 'compact' (36 px, the default) | 'comfortable' (40 px)
 const PKG_OFF_KEY = 'sellora.grid';         // 'off': every table as the page draws it
 const PKG_H = { compact: 36, comfortable: 40 };
+// Tables that keep the page's own drawing: Campaigns (UI 5) is its own drill-down table, with its own totals, sort
+// buttons and 500-row pages, and its links are clicked in place.
+const PKG_OWN = ['campsTable'];
 const PKG = { lib: null, grids: {}, open: '', openN: 0, pinT: 0, warned: false, wired: false };
 const pkgLs = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* this visit only */ } } };
 const pkGridRowsMode = () => (pkgLs.get(PKG_ROWS_KEY) === 'comfortable' ? 'comfortable' : 'compact');
@@ -184,7 +187,7 @@ function pkgRead(G, t, n) {
  * (off, or the library not loaded yet: the page's own table shows meanwhile).
  */
 function pkGrid(id, o) {
-  if (pkGridOff()) return null;
+  if (pkGridOff() || PKG_OWN.includes(id)) return null;
   const t = typeof $ === 'function' ? $(id) : null;
   if (!t || !t.tagName || !t.parentElement) return null;
   pkgWire();

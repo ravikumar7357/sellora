@@ -130,7 +130,7 @@ CPC, outside addresses blocked; `ADS_SHOTS` names a folder for screenshots): the
 The Advertising tables are drawn with **Tabulator 6.7.1** (MIT), a copied file served from our own site:
 `public/vendor/tabulator-6.7.1/` (where it came from, sizes and sha256: `FROM.txt`; never npm, never a CDN). It loads
 only when a page with a table opens. `src/app/core/grid.js` (`pkGrid`) is the one wrapper; `pkTableKit` hands it every
-table it frames, so a page needs no change to get it. **The page still makes every row and every figure:** it draws its
+table it frames, so a page needs no change to get it. (One exception: **Campaigns** keeps its own drill-down table from UI 5, `PKG_OWN` in `grid.js`.) **The page still makes every row and every figure:** it draws its
 own `<table>` as before (its tests read that), the grid draws the same rows in its place, and the page's table stays in
 the page, hidden, as the one that works. A click, tick or choice in the grid is passed to the same element of the page's
 table, so the page's own handlers run; a redraw of the page's table is followed on the next frame.

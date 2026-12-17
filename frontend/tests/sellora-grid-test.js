@@ -133,6 +133,7 @@ console.log('\n== 4. names, the sort in the address, the rows switch ==');
   const Y = sandbox({ window: {}, document: { head: {}, createElement() {} }, MutationObserver: function () {}, requestAnimationFrame() {} });
   ok('…in a browser it is on, unless switched off (sellora.grid = off, or the layout\'s classic)', Y.run('pkGridOff')() === false
     && (Y.store['sellora.grid'] = 'off', Y.run('pkGridOff')()) === true && (delete Y.store['sellora.grid'], Y.store['sellora.layout'] = 'classic', Y.run('pkGridOff')()) === true);
+  ok('Campaigns keeps its own drill-down table (UI 5): pkGrid leaves campsTable alone', JSON.stringify(Y.run('PKG_OWN')) === '["campsTable"]' && Y.pkGrid('campsTable', {}) === null);
 }
 
 /* ---------- 5. the pages' totals = the page's own ---------- */

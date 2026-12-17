@@ -11,7 +11,7 @@ table.pkg-src { display: none !important; }
   background: var(--card, #fff); border: 1px solid var(--card-line, #EDF0F6); border-radius: 12px; font-size: 13px; color: var(--ink, #101828);
   font-variant-numeric: tabular-nums;
 }
-/* Tabulator's own body is white with #333 text: take the page's colours instead (dark mode too) */
+/* Tabulator's own table body is white with grey text: take the page's colours instead (dark mode too) */
 .pkg.tabulator .tabulator-tableholder .tabulator-table { background: var(--card, #fff); color: var(--ink, #101828); }
 /* the header: a brand tint, a brand line, clear 12px headings */
 .pkg.tabulator .tabulator-header {
