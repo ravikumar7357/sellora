@@ -71,6 +71,9 @@ async function loadTrends() {
 }
 // Write the whole of TREND to Firestore audit/trends, stamped with who saved it and when.
 async function saveTrends() {
+  // New Sellora's backend (17 Dec 2026): nothing is saved to the shared store old Sellora reads (audit/trends). The tab still
+  // reads it, and folds last night's caches and the live figures in on every visit, in this browser only.
+  if (typeof onNewBackend === 'function' && onNewBackend('cache=*')) return;
   await setDoc(doc(db, 'audit', 'trends'), {
     SP: TREND.d.SP,
     CPC: TREND.d.CPC,
@@ -261,8 +264,10 @@ async function tNightly_() {
     }
   };
   // --- every call first, at the same time ---
-  const [rDaily, rAds, rLive] = await Promise.all([
-    get({ cache: 'daily' }, 'daily sales'), get({ cache: 'ads' }, 'ad figures'), get({ daily: 'recent', days: 5 }, 'the last five days')]);
+  const [rDaily, rAds, rLive, pdLive] = await Promise.all([
+    get({ cache: 'daily' }, 'daily sales'), get({ cache: 'ads' }, 'ad figures'), get({ daily: 'recent', days: 5 }, 'the last five days'),
+    // the live ad figures every Advertising page shares (ads/ads-numbers.js adsLiveLoad: one read, at most every 10 minutes)
+    typeof adsLiveLoad === 'function' ? adsLiveLoad().catch(() => null) : null]);
   try { await tMatchLoad(); } catch (e) { errs.push('Amazon\'s own totals: ' + String((e && e.message) || e)); }
   // The same two caches are what the "Data as of" bar reads (ads/ads-numbers.js): handed over, not read twice.
   if (rDaily || rAds) adsAsOfTake(rDaily, rAds);
@@ -314,6 +319,26 @@ async function tNightly_() {
   }
   // Amazon's own day totals, last, so they win on every day they hold.
   try { if (tMatchApply()) changed = true; } catch (e) { errs.push('Amazon\'s own totals: ' + String((e && e.message) || e)); }
+  // The last days' ad figures as Sellora-Backend reads them from Amazon every 10 minutes (all ad types, the same as Amazon's
+  // own totals above), laid over them: the nightly caches stop at the last run, these are minutes old (17 Dec 2026).
+  if (pdLive && typeof LiveData !== 'undefined') {
+    const days = [];
+    brands.forEach(b => {
+      let y = null;
+      try { y = LiveData.brandYoy(pdLive, b); } catch (e) { y = null; }
+      Object.entries((y && y.ads && y.ads.days) || {}).forEach(([day, x]) => {
+        const c = tCell(b, day);
+        c[T_I.impr] = Number(x.impressions) || 0;
+        c[T_I.clicks] = Number(x.clicks) || 0;
+        c[T_I.spend] = Math.round((Number(x.spend) || 0) * 100) / 100;
+        c[T_I.adOrders] = Number(x.orders) || 0;
+        c[T_I.adSales] = Math.round((Number(x.sales) || 0) * 100) / 100;
+        days.push(day);
+        changed = true;
+      });
+    });
+    if (days.length) tWidenAdWindow(days);
+  }
   T_NIGHT_ERR = errs;
 
   // --- save and report ---
