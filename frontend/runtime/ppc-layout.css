@@ -255,10 +255,16 @@ html.sx-on body.sx-ads .main>[id^="pane"]{font-variant-numeric:tabular-nums}
 html.sx-on body.sx-ads .main>.topbar :is(h1,h2,#pageTitle){font-size:24px;letter-spacing:-.015em}
 
 /* ---- text: nothing under 12 px ---- */
-html.sx-on body.sx-ads .main>[id^="pane"] :is(small,.ui-badge,.pk-chg,th,.lbl,.sta-lab,.sta-actl,.sta-pt,.sta-s,.sta-sumsub,.sta-dash,
-  .sta-chip,.sta-segn,.pk-why,.adx-i,.adx-note,.adx-none,.adx-good,.adx-st,.adt-sk-sub,.adh-urgl,.adh-pill,.kpiwhen,
-  .px-th,.px-dim,.px-neg,.px-pos,.px-dl,.px-sizes,.px-allold,.px-sm2,.plx-win,.dsc-dh,.dsc-up,.dsc-dn,.dsc-flat,.dsc-n,.dsc-mo,.dsc-v,
-  .pk-scope,.pk-chipd,.pk-soon,.pk-copy,.pk-stake-chip,.adx-chip){font-size:12px}
+/* every small text class of these pages (styles.css writes several under the page's id, so this rule names the panes too) */
+html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneNgram,#panePlc,#paneDaypart,#paneInvguard,#paneDeals,#panePpch) :is(small,.ui-badge,.pk-chg,th,.lbl,.sta-lab,.sta-actl,.sta-pt,.sta-s,.sta-sumsub,.sta-dash,.sta-chip,.sta-segn,
+  .pk-why,.adx-i,.adx-note,.adx-none,.adx-good,.adx-st,.adt-sk-sub,.adh-urgl,.adh-pill,.kpiwhen,.px-th,.px-dim,
+  .px-neg,.px-pos,.px-dl,.px-sizes,.px-allold,.px-sm2,.plx-win,.dsc-dh,.dsc-up,.dsc-dn,.dsc-flat,.dsc-n,.dsc-mo,
+  .dsc-v,.pk-scope,.pk-chipd,.pk-soon,.pk-copy,.pk-stake-chip,.adx-chip,.adh-evnote,.adh-foot,.adh-sevs,.adh-sl,
+  .adh-sn,.adh-src,.adh-srcs,.adh-tkey,.adh-uf,.ads-asof-h,.adt-asof,.adx-cfoot,.adx-ckeys,.adx-clegend,
+  .adx-ctags,.adx-hint,.adx-legend,.adx-note-t,.adx-tip-h,.dp-legend,.dp-modenote,.dp-steps,.dp-sv,.dsc-legend,
+  .ig-dowhat,.ig-isub,.ng-wk,.pk-dl-h,.pk-dr-esc,.pk-locked,.px-adto,.px-ch-key,.px-cz,.px-dsec,.px-flag,
+  .px-oldtag,.px-pc-adto,.px-pill,.px-testtag,.px-var,.px-why,.rb-count,.rb-st,.sta-n,.sta-pfc,.sta-rlpg,
+  .sta-rlvn,.sta-sellwarn,.sta-stat-c,.sta-tchip,.yoy-ev-pill,.yoy-evtxt,.yoy-now){font-size:12px}
 html.sx-on body.sx-ads .main>[id^="pane"] :is(td,.sta-q,.sta-big span,.px-pc-l){font-size:13px}
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.sta-chip,.adh-sevs,.adh-rest,.adh-srcs,.adx-ctags,.adx-ckeys,.adx-cfoot,.px-ch-key,.plx-key,.plx-tags,.adx-clegend) span{font-size:12px}
 html.sx-on body.sx-ads #paneDaypart :is(.dsc-n,.dsc-mo,.dsc-v,.dsc-dh,table.dsc-cal th){font-size:12px}
