@@ -274,8 +274,9 @@ features`). The POSTs need the write key, as every POST; they change nothing (no
 
 - **DataDive:** the key is the setting **`DD_API_KEY`** (already there for the Keywords page's `?dd=`), on the droplet only.
   Only READS: `/v1/niches`, and per niche `/keywords`, `/roots`, `/competitors`, `/ranking-juices`. Nothing starts a dive, so
-  no Dive ASIN credits are spent; the niche must already exist in DataDive (Niche Dive, 30 competitors). A niche is kept 6
-  hours in the script cache. Only Master Keyword List keywords are used (outliers and residue are counted, not used).
+  no Dive ASIN credits are spent; the niche must already exist in DataDive (Niche Dive, 30 competitors). A niche is kept 7
+  days in `sellora.dd_cache` (17 Dec, migration 0011; before: 6 hours in the script cache), read again on Refresh; DataDive down
+  with a kept copy → the kept copy, with a warning. Only Master Keyword List keywords are used (outliers and residue are counted, not used).
 - **Amazon:** one READ (Catalog Items, as `lfix:comp`) for the bullets and description of the 8 best-selling competitors;
   when it fails they are scored on their titles and the answer says so (`compText`). Nothing is sent to Amazon.
 - **Claude:** the same key, model (`AI_MODEL`), AI log (`sellora.ai_calls`, route `lcreate ddWrite`) and monthly limit as
@@ -296,10 +297,66 @@ features`). The POSTs need the write key, as every POST; they change nothing (no
   product_description, generic_keywords` as columns + one row, as tab-delimited text, and as attributes. Amazon's full
   template, the colours × sizes rows and the SKUs stay the page's flat-file card (`frontend/src/app/listing/flat-file.js`).
 
-**Not done here:** the PAGE. `frontend/src` is never edited in this repo (rule 2): the Create Listing screen needs a
-"From a DataDive niche" start in ridhi-apps (Pricing-App `create-new.js` / `create-wizard.js`), then a sync. **Not yet run
+**Not done here:** the PAGE. The Create Listing screen still needs a "From a DataDive niche" start (`frontend/src/app/listing/
+create-new.js` / `create-wizard.js`; since 16 Dec New Sellora edits its own page, on a branch, as a PR). **Not yet run
 against the real DataDive:** the answer shapes come from DataDive's API docs and the Keywords page's own reads; check one
 niche on the droplet (`/health`, then the three routes) before the page uses it.
+
+## NEW: Search terms from DataDive (17 Dec 2026) — not a port; PR 1 of 2 (backend + `sellora keywords`)
+
+The **search terms** (the hidden backend keywords, ≤ 249 bytes) from the product's **DataDive niche**, for every place
+Sellora makes or checks them: Listing Health, the Listing Optimiser, Create Listing (an existing listing and a new one).
+Only the search terms: title, bullets and the rest stay as they are, and in Create Listing the ditto copies everything else.
+Nothing in Apps Script does this, so there is **no parity** and the routes are called with `?route=…`. PR 1 is the backend
+and the by-hand command; **the screens come in PR 2**, after real DataDive answers have been checked on the droplet.
+Files: `st-dd-terms.ts` (the maths), `st-dd.ts` (the routes, finding the niche, the ASIN index, the quota), `st-dd-hand.ts`
+(`sellora keywords`). Tests: `backend/test/search-terms-dd.test.ts` with its own stand-ins (`search-terms-dd-standin.ts`: a
+stand-in DataDive that answers GET only; no real call).
+
+**The setting `SEARCH_TERMS_SOURCE`** = `legacy` (the default) or `datadive`. With `legacy` every screen stays as today and
+the st:* routes answer `{ ok: true, source: 'legacy', note }` without asking DataDive. A wrong value stops the backend at start.
+
+| Route | What it does | Writes |
+|---|---|---|
+| `GET ?route=st:status` | the setting, where things are kept, DataDive's quota (Dive tokens used / left, kept 10 minutes), the ASIN index | — |
+| `GET ?route=st:index[&refresh=1]` | one step of reading our niches into the ASIN index (the list, then 25 niches' competitors a step); call again while `done` is false | `dd_cache` |
+| `POST ?route=st:terms` `{ brand, sku \| asin, parent?, asins? (competitors), niche?, productType?, title?, bullets?, now?, ours?, avoid?, keep?, kwMax?, refresh? }` | the search terms for one product: `{ niche, kw, bytes, kwMax, kept, used, left, held, warnings, quota }` | `dd_cache` |
+| `POST ?route=st:check` `{ brand, items: [{ sku, asin?, parent?, title?, bullets?, kw? }] (≤ 50), top?, missing?, waste?, kwMax? }` | Listing Health's "Search terms vs DataDive": per listing the missing top keywords, the wasted bytes, fail / pass, and a suggestion | `dd_cache` |
+| `POST ?route=st:pick` `{ brand, asin, niche ('' = forget), label? }` | the niche a person picked for a product (per brand + parent ASIN, else ASIN) | `dd_cache` |
+
+- **DataDive, READ ONLY:** every call is a GET through `ddRead_` → `ddProxy_` (the Keywords page's `?dd=` client; no second
+  client): `/v1/quota`, `/v1/niches` (the list, `?searchAsin=`), `/v1/niches/<id>/competitors`, and `ddNiche_`'s four reads.
+  Sellora never starts a dive, re-dives or adds keywords (those spend Dive tokens). The key is **`DD_API_KEY`**, on the
+  droplet only.
+- **Finding the niche** (the first that answers wins; several → the one researched most recently, the others listed):
+  the niche given (Create Listing's pick) → a person's pick (`st:pick`) → the ASIN index: this ASIN, its parent, a sibling,
+  a competitor's ASIN (a new listing) → DataDive's own `?searchAsin=` (one product at a time; never in Listing Health's
+  bulk check) → **our niche rule, one niche per product type**: the niche that holds one of our ASINs of the same Amazon
+  product type. No niche → `{ niche: null, fallback: 'legacy', note: 'No DataDive niche for this product.', how }`, where
+  `how` is our niche rule (17 Dec): "Make a Niche Dive in DataDive: 15 competitors for big sellers (tablecloths, cushion
+  covers), 10 for others; always include one of our own ASINs; one niche per product type; it uses Dive tokens (X left)".
+- **Kept** in `sellora.dd_cache` (migration 0011; `DdCacheStore`, `core/db/dd-cache.ts`; memory only without the database):
+  a niche's keywords 7 days (shared with Create Listing · DataDive), the ASIN index 7 days, an ASIN search 7 days (1 day
+  when no niche holds it), a pick until changed. A second ask is free. Refresh reads again. DataDive down → a kept copy is
+  used (with a warning), else `{ ok: false, fallback: 'legacy', error }` and the screen keeps today's search terms.
+- **The search terms** (`stTerms_`): the niche's Master Keyword List ranked as `ddPlan_` (search volume × (0.5 + relevancy),
+  English before Spanish); our protected words in today's search terms first, once each (our brands, the hand-block-print
+  words: listing-rules.js LR_KW_OURS / LR_SW_IDENTITY); only keywords true for our product (`ddWhyNot_`: no other brand —
+  the niche's competitors' brands and the ones the team watches —, no colour / material / number that is not ours, no
+  restricted word; a claim our own text does not make is held back); never a title or bullet word, never a word twice, no
+  joining word, number or ASIN; whole keywords while they fit in 249 bytes (Amazon's count: spaces and ; , . do not count).
+  Everything left out says why. What the request sends (title, bullets, today's terms, facts) wins over Sellora's copy, so
+  a hand edit on the screen is what is checked.
+- **Listing Health's check** (`stCheck_`): DataDive's top 15 keywords true for us (English) that have a word in none of the
+  title, bullets or search terms, and the bytes wasted (a title / bullet word, a word said twice, another brand, a joining
+  word). Fails at 3 or more missing, or 20 or more wasted bytes (Listing Rules' params, editable there in PR 2).
+- **By hand on the droplet:** `sellora keywords <SKU|ASIN> [--brand SP|CPC] [--niche <id>] [--refresh] [--raw]` prints the
+  quota, the product, how the niche was found (or our niche rule), the top 30 keywords and the search terms it would write
+  (`docs/runbook.md`). `--raw` prints DataDive's own field names: **the answer shapes come from DataDive's API spec and the
+  Keywords page and are not yet checked against real answers — check them before `SEARCH_TERMS_SOURCE=datadive`.**
+- **Odd things kept on purpose:** `st:check` never searches DataDive per listing (50 searches at once); read the index first
+  (`needIndex: true` says so). The quota is shown only as DataDive gives it (`features.DIVED_ASINS`); another shape is said,
+  never guessed.
 
 ## Routes to port (39)
 

@@ -73,9 +73,10 @@ test('parity: "Same answer.", a difference, and a route not ported yet', async (
 test('parity examples: every ported listing route has 2 example requests; placeholders come from PARITY_* or are named', async () => {
   const { EXAMPLES, BATCHES, fillExample } = await import('../../tools/parity.ts');
   const { routes: all } = await import('../src/modules/listing/index.ts');
-  // NEW routes (Create Listing · DataDive, 10 Dec 2026) have nothing in Apps Script to compare with: never in parity
+  // NEW routes (Create Listing · DataDive, 10 Dec 2026; search terms from DataDive, 17 Dec) have nothing in Apps Script to compare with: never in parity
   const routes = all.filter(r => !r.replaces.startsWith('NEW'));
-  assert.deepEqual(all.filter(r => r.replaces.startsWith('NEW')).map(r => r.key), ['lcreate:ddNiches', 'POST lcreate:ddPlan', 'POST lcreate:ddWrite', 'POST lcreate:ddScore']);
+  assert.deepEqual(all.filter(r => r.replaces.startsWith('NEW')).map(r => r.key), ['lcreate:ddNiches', 'POST lcreate:ddPlan', 'POST lcreate:ddWrite', 'POST lcreate:ddScore',
+    'st:status', 'st:index', 'POST st:terms', 'POST st:check', 'POST st:pick']);
   for (const r of all.filter(x => x.replaces.startsWith('NEW'))) assert.equal(EXAMPLES[r.key], undefined, r.key + ' has no parity example');
   // POST routes are never sent by parity (POST listing:review only reads, but is checked with test data like every POST)
   const gets = routes.filter(r => !r.key.startsWith('POST '));

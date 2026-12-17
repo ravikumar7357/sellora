@@ -145,6 +145,11 @@ Amazon call.
 | `POST ai:plan` | aiPlan_ (ListingAI.gs:1161) | SEND + W | CLAUDE, PROPS `AI_PLAN_DAY`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | ads · **SHADOW** (8) | 403 |
 | `POST ai:sales_insight` | saiInsight_ (SalesAI.gs:93) | SEND + W | CLAUDE, CACHE, PROPS `SAI_KEEP`, `AI_USAGE_<yyyyMM>`, SHEET "AI log" | sales · **SHADOW** (9) | 405 |
 | `POST ai:variation_insight` | **NEW** (16 Dec 2026, no Apps Script original): vaiInsight_ (`backend/src/modules/sales/variation-ai.ts`) | SEND + W | CLAUDE (AI_MODEL_FAST), CACHE (6 h), `ai_calls` | sales · **NEW**: not in Code.gs, so not in the counts above; never in parity | — |
+| `st:status` | **NEW** (17 Dec 2026, no Apps Script original): stStatus_ (`backend/src/modules/listing/st-dd.ts`) | R | DD (`/v1/quota`), CACHE (10 min) | listing · **NEW**: search terms from DataDive (PR 1 of 2); `SEARCH_TERMS_SOURCE=legacy` → no DataDive call; not in Code.gs, so not in the counts above; never in parity | — |
+| `st:index` | **NEW** (17 Dec 2026, no Apps Script original): stIndexRoute_ (`backend/src/modules/listing/st-dd.ts`) | R + W | DD (`/v1/niches`, `/competitors`), `dd_cache` | listing · **NEW**: search terms from DataDive (PR 1 of 2); `SEARCH_TERMS_SOURCE=legacy` → no DataDive call; not in Code.gs, so not in the counts above; never in parity | — |
+| `POST st:terms` | **NEW** (17 Dec 2026, no Apps Script original): stTermsRoute_ (`backend/src/modules/listing/st-dd.ts`) | R + W | DD (GET only), `dd_cache`, the lm cache, `catalog` | listing · **NEW**: search terms from DataDive (PR 1 of 2); `SEARCH_TERMS_SOURCE=legacy` → no DataDive call; not in Code.gs, so not in the counts above; never in parity | — |
+| `POST st:check` | **NEW** (17 Dec 2026, no Apps Script original): stCheckRoute_ (`backend/src/modules/listing/st-dd.ts`) | R + W | DD (GET only), `dd_cache`, the lm cache, `catalog` | listing · **NEW**: search terms from DataDive (PR 1 of 2); `SEARCH_TERMS_SOURCE=legacy` → no DataDive call; not in Code.gs, so not in the counts above; never in parity | — |
+| `POST st:pick` | **NEW** (17 Dec 2026, no Apps Script original): stPickRoute_ (`backend/src/modules/listing/st-dd.ts`) | W | `dd_cache` only | listing · **NEW**: search terms from DataDive (PR 1 of 2); `SEARCH_TERMS_SOURCE=legacy` → no DataDive call; not in Code.gs, so not in the counts above; never in parity | — |
 | `POST limg:upload` | limgUpload_ (ListingImages.gs:403) | SEND + W | DRIVE (a public file in the image folder), PROPS `LIMG_FOLDER_ID` | listing · **SHADOW** (10): Supabase Storage `STORAGE_BUCKET` (test: `listing-images-test`, migration 0007); HELD from parity | 406 |
 
 Routes nothing in the frontend calls (from ownership.md): `ping`, `cacheState`, `ba:check`, `agNow:ask`, `agNow:get`,
@@ -316,6 +321,7 @@ the cache mirror never copies them).
 | `live_snapshot` | `id` text PK (`snapshot`/`months`), `data` jsonb, `as_of` timestamptz | the live spreadsheet (store 4) |
 | `orders` | `order_id` text, `brand` text, `purchased_at` timestamptz, `day_pt` date, `sku` text, `asin` text, `units` int, `revenue` numeric, `status` text, `channel` text, `mcf` bool, `seq` bigint (the ERP's row order) — PK (`brand`, `seq`) since migration 0006 | INV orders (the Orders Data columns FriBooks.gs gives) |
 | `catalog` | `brand` text, `sku` text, `asin` text, `fnsku` text, `parent_asin` text, `title` text, `brand_name` text, `image_url` text, `color` text, `size` text, `sub_category` text, `listing_type` text, `parent_title` text, `updated_at` timestamptz — PK (`brand`, `sku`) | INV catalog |
+| `dd_cache` (0011, 17 Dec) | `key` text PK (`<kind>:<name>`), `kind` text (`niche`/`index`/`find`/`pick`), `data` json, `read_at` timestamptz, `by` text, `size_bytes` int | nothing (NEW): what Sellora keeps of its DataDive reads — a niche's keywords, the ASIN index, an ASIN search (7 days) — and a person's niche pick. Before: a niche 6 hours in the script cache (Create Listing · DataDive) |
 | Storage `listing-images` | public bucket (public read; only the backend writes) | the Drive folder |
 
 Written as [`supabase/migrations/0002_tables.sql`](../supabase/migrations/0002_tables.sql) on 7 Dec: every table above, row-level
@@ -341,7 +347,7 @@ environment on DigitalOcean (no `.env` on our PCs); `.env.example` lists the nam
 | `SP_ADS_CLIENT_ID`, `SP_ADS_CLIENT_SECRET`, `SP_ADS_REFRESH_TOKEN` | same | Ads API, Ridhi |
 | `CPC_ADS_CLIENT_ID`, `CPC_ADS_CLIENT_SECRET`, `CPC_ADS_REFRESH_TOKEN` | same | Ads API, CPC |
 | `CLAUDE_API_KEY` | `CLAUDE_API_KEY` | ListingAI.gs, SalesAI.gs |
-| `DD_API_KEY` | `DD_API_KEY` | `dd` (DataDive) |
+| `DD_API_KEY` | `DD_API_KEY` | `dd` (DataDive); NEW: Create Listing · DataDive (`lcreate:dd*`), the search terms from DataDive (`st:*`, `sellora keywords`) — GET only |
 | `META_TOKEN` | `META_TOKEN` | SalesLive.gs (Meta spend) |
 | `SHOPIFY_TOKEN`, `CPC_SHOPIFY_TOKEN` | same | Shopify (live page, nightly shop phase) |
 | — (new) | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | the new backend only |
@@ -356,7 +362,7 @@ environment on DigitalOcean (no `.env` on our PCs); `.env.example` lists the nam
 New switches, **0 by default everywhere**: `AMAZON_WRITES` (table 6), `TIMERS` (scheduled jobs run on their own),
 `MAIL_OUT` (mails really sent); and `SCRIPT_TZ` (empty = Asia/Kolkata). New settings for the new backend only:
 `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (secret), `MAIL_FROM` (mail); `STORAGE_BUCKET` (empty =
-`listing-images`); `APPS_SCRIPT_URL` + `MIRROR_SKIP` (the cache mirror). All are listed by name in `.env.example`.
+`listing-images`); `APPS_SCRIPT_URL` + `MIRROR_SKIP` (the cache mirror); `SEARCH_TERMS_SOURCE` (`legacy` = today's rules, the default; `datadive` = the search terms from the product's DataDive niche, 17 Dec). All are listed by name in `.env.example`.
 
 ---
 

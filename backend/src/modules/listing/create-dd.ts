@@ -16,7 +16,7 @@
  * DATADIVE: the key is DD_API_KEY (the same setting the Keywords page's ?dd= pass-through uses; a setting on the droplet,
  * never in a file). Only READS: GET /v1/niches, /v1/niches/<id>/keywords, /roots, /competitors, /ranking-juices. Nothing
  * here starts a dive, so no Dive ASIN credits are spent (DataDive's docs name credits only for dives, Fast Keywords and AI
- * copy). A niche is kept 6 hours in the script cache. Create the niche in DataDive first (Niche Dive, 30 competitors).
+ * copy). A niche is kept 7 days in sellora.dd_cache (17 Dec; before: 6 hours in the script cache). Create the niche in DataDive first (Niche Dive, 30 competitors).
  * AMAZON: one READ — Catalog Items for the 8 best-selling competitors (their bullets and description, as lfix:comp reads
  * them). Nothing is sent to Amazon. The finished text goes into the flat file / lcreate:put as before.
  * CLAUDE: the same key, models, AI log (sellora.ai_calls) and monthly limit as ✨ ai:ask (ai.ts). */
@@ -27,6 +27,7 @@ import type { Writer } from '../../core/auth/writer-of.ts';
 import { AI_SYSTEM } from './ai-prompts.ts';
 import { AI_CACHE_S, AI_STYLE_TAB, aiClaude_, aiCost_, aiCut_, aiHash_, aiLog_, aiMonth_, aiObj_, aiRound_, type AiTask } from './ai.ts';
 import { limgSp_, lmGet_, setBrand_, type J, type ListingDeps } from './plumbing.ts';
+import { MemoryDdCacheStore, type DdCacheStore } from '../../core/db/dd-cache.ts';
 import {
   ddChecks_, ddFlat_, ddPlan_, ddScore_, ddTokens_,
   type DdCheck, type DdFields, type DdKeyword, type DdLimits, type DdOurs, type DdPlan, type DdRoot,
@@ -72,16 +73,16 @@ export const DD_PROMPT = [
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const msgOf = (e: unknown) => String((e as Error)?.message || e);
 const enc = encodeURIComponent;
-const ID_RE = /^[A-Za-z0-9_-]{4,40}$/;
+export const ID_RE = /^[A-Za-z0-9_-]{4,40}$/;
 
 /** DataDive's answer without its wrapper: { data: X } → X; a one-item list of the result → the result. */
-function unwrap_(b: J): J {
+export function unwrap_(b: J): J {
   let x = b && typeof b === 'object' && 'data' in b ? b.data : b;
   if (Array.isArray(x) && x.length === 1 && x[0] && typeof x[0] === 'object' && !Array.isArray(x[0])) x = x[0];
   return x;
 }
 
-async function ddRead_(d: ListingDeps, path: string): Promise<{ ok: true; data: J } | { ok: false; error: string }> {
+export async function ddRead_(d: ListingDeps, path: string): Promise<{ ok: true; data: J } | { ok: false; error: string }> {
   const r = await ddProxy_(d as unknown as ResearchDeps, path);
   return r.ok ? { ok: true, data: r.data } : { ok: false, error: String(r.error || 'DataDive call failed') };
 }
@@ -94,15 +95,33 @@ export interface DdNiche {
   warnings: string[];
 }
 
-/** Everything Create Listing needs from one niche, read once and kept 6 hours. The keywords are required; roots, competitors
- *  and DataDive's own Ranking Juice are added when DataDive gives them (a missing one is a warning). */
-export async function ddNiche_(d: ListingDeps, id: string): Promise<{ ok: true; niche: DdNiche } | { ok: false; error: string }> {
-  const ck = 'dd1_niche_' + id;
-  const hit = d.cache.get(ck);
-  if (hit) { try { return { ok: true, niche: JSON.parse(hit) }; } catch { /* read again */ } }
+/** (17 Dec 2026) A niche is kept 7 days in sellora.dd_cache (migration 0011), then read again; Refresh reads it at once. A niche
+ *  only changes when somebody dives it again in DataDive, so a week-old copy is the same list. */
+export const DD_KEEP_MS = 7 * 24 * 3600 * 1000;
+const DD_FALLBACK = new MemoryDdCacheStore();
+/** The DataDive store: the server's (sellora.dd_cache, or its memory without a database). */
+export const ddStore_ = (d: Pick<ListingDeps, 'ddCache'>): DdCacheStore => d.ddCache ?? DD_FALLBACK;
+const day_ = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+export interface DdNicheGot { ok: true; niche: DdNiche; cached: boolean; readAt: number; stale?: boolean }
+
+/** Everything Create Listing (and the search terms from DataDive) needs from one niche: read once and kept 7 days (before 17 Dec:
+ *  6 hours in the script cache). The keywords are required; roots, competitors and DataDive's own Ranking Juice are added when
+ *  DataDive gives them (a missing one is a warning). o.refresh = read DataDive again now. DataDive down (the keywords cannot be
+ *  read) with a kept copy → the kept copy, with a warning and stale: true. Reads only (GET): never a dive. */
+export async function ddNiche_(d: ListingDeps, id: string, o: { refresh?: boolean } = {}): Promise<DdNicheGot | { ok: false; error: string }> {
+  const store = ddStore_(d);
+  let kept: { data: unknown; readAt: number } | null = null;
+  try { kept = await store.get('niche', id); } catch { kept = null; }       // the store cannot be read: DataDive is read instead
+  const keptNiche = kept && kept.data && Array.isArray((kept.data as DdNiche).keywords) ? kept.data as DdNiche : null;
+  if (keptNiche && !o.refresh && d.now() - kept!.readAt < DD_KEEP_MS) return { ok: true, niche: keptNiche, cached: true, readAt: kept!.readAt };
   const base = '/v1/niches/' + enc(id);
   const [kwR, rootR, compR, rjR] = await Promise.all(['/keywords', '/roots', '/competitors', '/ranking-juices'].map(p => ddRead_(d, base + p)));
-  if (!kwR!.ok) return { ok: false, error: kwR!.error };
+  if (!kwR!.ok) {
+    if (keptNiche) return { ok: true, niche: { ...keptNiche, warnings: [...keptNiche.warnings, 'DataDive could not be read (' + kwR!.error.slice(0, 120) + ') — the copy kept on ' + day_(kept!.readAt) + ' is used'] },
+      cached: true, readAt: kept!.readAt, stale: true };
+    return { ok: false, error: kwR!.error };
+  }
   const warnings: string[] = [];
   const kwB = unwrap_(kwR!.data) || {};
   const all: J[] = Array.isArray(kwB.keywords) ? kwB.keywords : (Array.isArray(kwB) ? kwB : []);
@@ -140,8 +159,9 @@ export async function ddNiche_(d: ListingDeps, id: string): Promise<{ ok: true; 
     ddJuice = { optimized: num(jb.optimizedListing && jb.optimizedListing.rankingJuice), best: vals.length ? Math.max(...vals) : 0, byAsin };
   } else warnings.push('Ranking Juice: ' + rjR!.error);
   const niche: DdNiche = { id, label, researched: String(kwB.latestResearchDate || ''), marketplace, keywords: kws, roots, outliers, competitors, ddJuice, warnings };
-  try { d.cache.put(ck, JSON.stringify(niche), DD_CACHE_S); } catch { /* too big to keep: read again next time */ }
-  return { ok: true, niche };
+  const at = d.now();
+  try { await store.put('niche', id, niche, { at }); } catch { /* cannot be kept: read again next time */ }
+  return { ok: true, niche, cached: false, readAt: at };
 }
 
 /** GET lcreate:ddNiches — one page of our DataDive niches (50 at a time), newest dive first. */

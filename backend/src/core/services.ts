@@ -32,6 +32,7 @@ import type { PermsStore } from './db/perms.ts';
 import type { ReimbCopyStore } from './db/reimb-copy.ts';
 import type { ErpStockStore } from './db/erp-stock.ts';
 import type { ReplDocsStore } from './db/repl-docs.ts';
+import { MemoryDdCacheStore, type DdCacheStore } from './db/dd-cache.ts';
 import { ChangeHub, cacheDocsWithChanges, listingChangesWithChanges, liveSnapshotWithChanges, propsWithChanges } from './live/changes.ts';
 import { createStores } from './data/stores.ts';
 import { createWhoIs, type WhoIs } from './auth/who-is.ts';
@@ -75,6 +76,9 @@ export interface Services {
   /** sellora.repl_docs(): the Replenish snapshot (repl / replrows) in core.fs_docs, read-only (core/db/repl-docs.ts,
    *  migration 0020). Only the repl bridge of the ERP copy (core/erp/repl.ts) reads it. */
   replDocs: ReplDocsStore | null;
+  /** sellora.dd_cache: what Sellora keeps of its DataDive reads and the niches people picked (core/db/dd-cache.ts, migration
+   *  0011). Never null: without database settings it is kept in this process's memory (gone at a restart; `where` says so). */
+  ddCache: DdCacheStore;
   /** The sign-in check for AUTH_PROVIDER: token → { email } or { why } (core/auth/who-is.ts). */
   whoIs: WhoIs;
   scriptCache: ScriptCache;
@@ -141,6 +145,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     reimbCopy: pick('reimbCopy'),
     erpStock: pick('erpStock'),
     replDocs: pick('replDocs'),
+    ddCache: pick('ddCache') ?? new MemoryDdCacheStore(),
     whoIs: o.whoIs ?? createWhoIs(config, { perms }),
     scriptCache,
     session: o.session ?? createSession(config),

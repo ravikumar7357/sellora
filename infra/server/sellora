@@ -15,6 +15,9 @@
 #                                                not given = JOB_RUNS_KEEP_DAYS, else 30. Never a running row, never a
 #                                                job's newest row. --dry-run only counts)
 #   reimb [paid|ledger|inbound] [--full] [--brand SP|CPC]          npm run reimb
+#   keywords <SKU|ASIN> [--brand SP|CPC] [--niche <id>] [--refresh] [--raw]   npm run keywords: a product's DataDive niche,
+#                                                its top 30 keywords and the search terms Sellora would write. Reads only
+#                                                (DataDive GET, never a dive); writes only sellora.dd_cache
 #   adsjobs <job and options>                    npm run adsjobs, e.g. status · nightly --until-done · state:copy MATCH_STATE
 #   parity [--post] [--ai] [--dd] [--id-token] <parity arguments>  tools/parity.ts, e.g. parity --examples batch-7a
 #          --post / --ai / --dd = PARITY_POST=1 / PARITY_AI=1 / PARITY_DD=1 for this run; --id-token asks for a signed-in
@@ -83,7 +86,7 @@ case "$cmd" in
     [[ "$lines" =~ ^[0-9]{1,4}$ ]] && [ "$lines" -le 2000 ] || refuse "lines: a number up to 2000"
     docker logs --tail "$lines" "sellora-$which"
     ;;
-  erp-copy|mirror|reimb|adsjobs|job-runs)
+  erp-copy|mirror|reimb|adsjobs|job-runs|keywords)
     run sellora-backend node "dist/cli/$cmd.js" "$@"
     ;;
   copy-once)

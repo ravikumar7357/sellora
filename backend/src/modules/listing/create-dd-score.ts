@@ -52,6 +52,12 @@ const RESTRICTED = ['organic', 'eco friendly', 'eco-friendly', 'non toxic', 'non
   'free shipping', 'cheap'];
 const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'twelve'];
 const OUR_BRANDS = ['ridhi', 'cpc', 'cotton print club', 'whimsical corner'];
+// (17 Dec 2026) the same lists for the search terms from DataDive (st-dd-terms.ts): one set of word rules, not two
+export { STOP as DD_STOP, CLAIMS as DD_CLAIMS, FOREIGN as DD_FOREIGN, FOREIGN_STOP as DD_FOREIGN_STOP, RESTRICTED as DD_RESTRICTED, OUR_BRANDS as DD_OUR_BRANDS };
+
+/** A keyword's value, highest first: search volume × (0.5 + relevancy), relevancy as a 0–1 share. The plan (ddPlan_) and the
+ *  search terms from DataDive (st-dd-terms.ts) rank with this one number, so they agree. */
+export const ddValue_ = (k: Pick<DdKeyword, 'sv' | 'rel'>): number => k.sv * (0.5 + Math.min(1, Math.max(0, k.rel)));
 
 /* ============================== words ============================== */
 
@@ -176,7 +182,7 @@ export function ddPlan_(kws: DdKeyword[], o: DdPlanOpts): DdPlan {
     if (why.startsWith('check:')) { check.push(item); continue; }
     if (why) { dropped.push({ ...item, why }); continue; }
     if (isForeign_(k.kw)) { foreign.push(item); continue; }
-    good.push({ ...item, v: k.sv * (0.5 + Math.min(1, Math.max(0, k.rel))) });
+    good.push({ ...item, v: ddValue_(k) });
   }
   good.sort((a, b) => b.v - a.v);
   const fixed = ddFixed_(o.ours);

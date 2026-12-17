@@ -18,6 +18,7 @@ import type { CacheDocStore } from '../../core/gas/cache-doc.ts';
 import type { OrdersStore } from '../../core/db/orders.ts';
 import type { AiCallStore } from '../../core/db/ai-calls.ts';
 import type { FileStore } from '../../core/gas/drive.ts';
+import type { DdCacheStore } from '../../core/db/dd-cache.ts';
 import { need } from '../../core/services.ts';
 import { brandOf, type Brand } from '../../core/amazon/types.ts';
 
@@ -54,6 +55,9 @@ export interface ListingDeps {
   /** services.kick (batch 12d: learn_style starts the house-style learning's first step through the scheduler). Optional:
    *  deps built elsewhere (the timers' own) have none — nothing is kicked then. */
   kick?: (job: string, delayMs: number) => boolean;
+  /** sellora.dd_cache (17 Dec 2026): what Sellora keeps of its DataDive reads and the niches people picked (create-dd.ts,
+   *  st-dd.ts). Optional: deps built elsewhere (the timers' own) have none — they never read DataDive. */
+  ddCache?: DdCacheStore;
 }
 
 export function listingDeps(s: Services, log?: ListingDeps['log']): ListingDeps {
@@ -64,6 +68,7 @@ export function listingDeps(s: Services, log?: ListingDeps['log']): ListingDeps 
     log: log ?? { info: () => undefined },
     now: Date.now,
     kick: (job, ms) => s.kick(job, ms),               // read at the call: src/index.ts connects it after the start
+    ddCache: s.ddCache,
   };
 }
 

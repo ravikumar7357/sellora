@@ -170,7 +170,7 @@ function aiList_(s: unknown, n?: number, each?: number): string[] {
 /** ListingMatch.gs lmHash_: the part tab a SKU / ASIN lives in. */
 export function lmHash_(s: unknown): number { const t = String(s); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h; }
 
-async function aiListing_(d: ListingDeps, b: Brand, sku: string, asin?: string): Promise<{ rec: J; cat: J }> {
+export async function aiListing_(d: ListingDeps, b: Brand, sku: string, asin?: string): Promise<{ rec: J; cat: J }> {
   const meta = await lmGet_(d, 'lmMeta');
   if (!meta || !meta.parts) return { rec: null, cat: null };
   const tabs: string[] = (meta.parts.listings || {})[b] || [];

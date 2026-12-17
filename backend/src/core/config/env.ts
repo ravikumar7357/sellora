@@ -99,6 +99,11 @@ export const ENV_SCHEMA = z.object({
   /* STOCK_SOURCE=amazon: the ERP's meta/settings for the stock's selling months and Air / Sea plan, e.g.
    * "air=15,sea=80,awd=7,cutoff=20" (transit days, cutoff day). Empty or a part missing = the ERP's defaults (those). */
   AMAZON_STOCK_SETTINGS: opt(),
+  /* Where the screens' search terms (Amazon's hidden generic_keyword) come from (17 Dec 2026, modules/listing/st-dd.ts):
+   *   legacy    today's rules on every screen; the st:* routes make no DataDive call (the default, until checked)
+   *   datadive  the product's DataDive niche (read only); no niche or DataDive down → today's rules, said on the screen
+   * `sellora keywords` shows the DataDive answer whatever this says. */
+  SEARCH_TERMS_SOURCE: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.enum(['legacy', 'datadive']).default('legacy')),
   /* A wrong value here never stops the backend: only the ERP copy is left out, with the NAME (UNUSABLE below). */
   ERP_SYNC_URL: opt(),          // the endpoint's base, ending in /erp-sync (TEST on the test server, LIVE on live)
   ERP_SYNC_TOKEN: opt(),        // Sellora's own token for it: only in the Authorization header (core/erp/sync-docs.ts)
