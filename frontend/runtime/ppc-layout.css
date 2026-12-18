@@ -217,6 +217,9 @@ html.sx-on body.sx-ads #panePpcn.sx-pxd-open .px-card.px-flush>.px-hbar{display:
   top:var(--sx-pxd-top,120px);left:var(--sx-pxd-left,24px);width:min(760px,calc(100vw - 40px));margin:0;padding:12px;
   background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-2)}
 @media (max-width:1100px){html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb{flex-wrap:wrap}}
+/* …and on any window when even the shrunk row does not fit (ppcnFit sets sx-pxwrap): beside the sidebar the page column is
+ * 256 px narrower than the window, so the row ran past it at 1280–1440 px (UI 6, 18 Dec 2026) */
+html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb.sx-pxwrap{flex-wrap:wrap}
 
 /* ================================================================ 10. THE CALMER LOOK (UI 1, 17 Dec 2026)
  * Look only: every figure, verdict, filter and next step stays as the page works it out. Under html.sx-on body.sx-ads, so

@@ -7,8 +7,13 @@
  * Checked:
  *   - every screen opens from the menu (its module's heading, then its own button): the right page, title and trail; its
  *     button is the dark pill, its module the dark pill; the page sits right of the menu; no sticky bar of the page hides
- *     under the top bar (scrolled down); a screenshot of each;
- *   - the same for every screen with the menu folded to icons (the floating panel beside the icon, closed after the pick);
+ *     under the top bar (scrolled down); the page no wider than the window (else the failure names the element that sticks
+ *     out); a screenshot of each. With names at 1280 px: the narrowest window that shows them by default, so the page
+ *     column has the least room (a page that only just fits there on Windows' fonts can stick out on Linux's, as CI found);
+ *   - the same for every screen with the menu folded to icons (the floating panel beside the icon, closed after the pick),
+ *     at 1366 px (the sales stand-ins) and 1440 px (the Advertising ones);
+ *   - Product Performance's bar (runtime/ppc-layout.js ppcnFit): one row while it fits, a second row when even the shrunk
+ *     row does not, never past the window — wrapped at 1280 px with names, one row again with the menu folded;
  *   - folding: « / », the width, the tooltips, the floating panel (Escape, a click elsewhere), remembered across a reload,
  *     folded by default under 1280 px wide;
  *   - the rights: an account with one screen sees only its module (and the Dashboard), folded or not;
@@ -27,6 +32,11 @@
  *   - the phone (390 × 844): the ☰ drawer, closed after a pick; the top bar's controls all on screen and working.
  * Screenshots (SIDEBAR_SHOTS=<dir>, else <OS temp>/sellora-sidebar-chrome): expanded, collapsed (+ the floating panel),
  * light, dark, the Listing groups, phone (drawer shut, open, with the Listing groups), and every screen.
+ * Speed (18 Dec 2026: 5¾ → 2½ minutes, no check removed): every click here is on the menu, the top bar or a fixed button,
+ * so it is a real click that waits for the menu and the top bar to be still and checks that nothing covers the button —
+ * not the harness's ≥ 0.64 s waits for a page to stop scrolling (the menu never scrolls the page smoothly). A screen is
+ * read once it has stopped changing (not after a fixed 1.3 s); after a scroll, two frames; one reload fewer (a click on »
+ * does the same). The harnesses are shared and stay as they are.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0, except in CI (CI=true), where it is required.
  *   node tests/sellora-sidebar-chrome-test.js            everything
  *   node tests/sellora-sidebar-chrome-test.js sales,st   only these screens in the every-screen part */
@@ -89,6 +99,27 @@ const STICKY = pane => `(() => {
   }
   return out;
 })()`;
+// what makes the page wider than the window: from the page column down, the child reaching furthest right at each step
+// (asked only when the page is wider; so a failure says which element, e.g. a toolbar that cannot wrap)
+const STICKS = `(() => {
+  const W = document.documentElement.clientWidth, name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\\s+/).slice(0, 2).join('.') : '');
+  const out = []; let el = document.querySelector('#appView .main');
+  while (el && out.length < 12) {
+    const r = el.getBoundingClientRect(); out.push(name(el) + ' →' + Math.round(Math.max(r.right, r.left + el.scrollWidth)));
+    let best = null, far = W + 0.5;
+    for (const c of el.children) { if (!c.getClientRects().length || getComputedStyle(c).position === 'fixed') continue; const cr = c.getBoundingClientRect(), right = Math.max(cr.right, cr.left + c.scrollWidth); if (right > far) { far = right; best = c; } }
+    el = best;
+  }
+  return 'window ' + W + ': ' + out.join(' › ');
+})()`;
+// Product Performance's own bar: one row while it fits, a second row only when even the shrunk row does not fit (the
+// layout's ppcnFit sets sx-pxwrap and keeps the width it needed), never past the window, its ⋯ on screen and on top
+const PXBAR = `(() => { const tb = document.querySelector('#panePpcn .px-toolbar > .px-tb'); if (!tb) return null;
+  const wrap = tb.classList.contains('sx-pxwrap'), more = document.querySelector('#panePpcn .sx-px .sx-more-btn'), r = more.getBoundingClientRect(), W = document.documentElement.clientWidth;
+  const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return { wrap, need: tb.sxNeed || 0, room: tb.clientWidth, overflow: tb.scrollWidth - tb.clientWidth, wide: document.documentElement.scrollWidth - W,
+    moreIn: r.left >= 0 && r.right <= W, moreTop: top === more || more.contains(top) }; })()`;
+const pxBarOk = p => !!p && p.wide <= 1 && p.overflow <= 1 && p.moreIn && p.moreTop && (p.wrap ? p.need > p.room : true);
 // is this point free for the element (nothing of ours over it)?
 const FREE = sel => `(() => { const e = document.querySelector(${J(sel)}); if (!e) return 'missing'; const r = e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2;
   const top = document.elementFromPoint(x, y); return top === e || e.contains(top) ? true : (top ? (top.id || top.className || top.tagName) : 'nothing'); })()`;
@@ -124,15 +155,46 @@ const SLIDE = grp => `(() => { const g = NAV_GROUPS.find(x => x.key === ${J(grp)
 const slideOk = m => m.open && m.sliding && m.ms === 200 && m.labels.length >= 2 && m.labels.every(l => l && l[0] === 0 && l[1] === 120) && m.pages.every(d => d != null)
   && m.pages.slice(1, 9).every((d, i) => d - m.pages[i] === 28) && Math.max(...m.labels.map(l => l[0])) < Math.min(...m.pages);
 
+/* ---------- waits: for the thing itself, not a fixed time (the test ran 5½ minutes on fixed sleeps) ---------- */
+// the menu, the top bar and the floating panel still (no animation or transition running in them; a never-ending one, such
+// as the freshness dot's pulse while a page loads, does not count), at most 2 s
+const MENU_STILL = `new Promise(res => { const t0 = performance.now(); const f = () => {
+  const moving = document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime !== Infinity && a.effect.target && a.effect.target.closest && a.effect.target.closest('#sideNav, .topbar'));
+  if (!moving || performance.now() - t0 > 2000) res(!moving); else requestAnimationFrame(f); }; f(); })`;
+// a screen drawn: the page's size and the screen's number of elements unchanged for 300 ms, at least min ms after it showed
+// (its first reads come from the stand-ins at once), at most 3 s
+const QUIET = (pane, min) => `new Promise(res => { const t0 = performance.now(); let last = '', since = t0; const f = () => {
+  const p = document.getElementById(${J(pane)}), d = document.documentElement, now = performance.now();
+  const k = d.scrollWidth + ',' + d.scrollHeight + ',' + (p ? p.getElementsByTagName('*').length : 0);
+  if (k !== last) { last = k; since = now; }
+  if ((now - since >= 300 && now - t0 >= ${min}) || now - t0 >= 3000) res(Math.round(now - t0)); else setTimeout(f, 50); }; f(); })`;
+// two frames and a little more: what a scroll handler that waits for the next frame (the layout's pins) needs
+const FRAMES = `new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60))))`;
+
+/** A REAL click on a menu button (the mouse moved to its middle, pressed and released there), once the menu is still. The
+ *  menu never scrolls the page smoothly, so the harness's waits for a page to stop scrolling (≥ 0.64 s a click) are not
+ *  needed here; the harness's own click stays for the page's buttons. */
+async function menuClick(sel) {
+  await H.ev(MENU_STILL);
+  // in the middle of the menu's own scroll box, as the harness does (at its very bottom a button sits under the Light / Dark pill)
+  const b = await H.ev(`(() => { const e = document.querySelector(${J(sel)}); if (!e) return null; e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const top = document.elementFromPoint(x, y); return { x, y, hit: !!top && (top === e || e.contains(top)), over: top ? (top.id || String(top.className) || top.tagName) : 'nothing' }; })()`);
+  if (!b) throw new Error('nothing to click: ' + sel);
+  if (!b.hit) throw new Error(`${sel} is covered by ${b.over} where it would be clicked`);
+  await H.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: b.x, y: b.y });
+  await H.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: b.x, y: b.y, button: 'left', clickCount: 1 });
+  await H.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: b.x, y: b.y, button: 'left', clickCount: 1 });
+}
+
 /** Open a screen the way a person does: its module's heading (when its screens are not showing), then its own button. */
 async function openByMenu(s) {
-  const { Hm, ev, click, until } = H;
-  if (s.tab === 'dash') await click('#tabDash');
+  const { Hm, ev, until } = H;
+  if (s.tab === 'dash') await menuClick('#tabDash');
   else {
     const g = await Hm(`(NAV_GROUPS.find(g => g.tabs.includes(${J(s.tab)})) || {}).key || ''`);
     const head = '#grp' + cap(g);
-    if (!(await ev(`document.querySelector(${J(head)}).classList.contains('open')`))) { await click(head); await sleep(400); }
-    await click('#tab' + cap(s.tab));
+    if (!(await ev(`document.querySelector(${J(head)}).classList.contains('open')`))) await menuClick(head);
+    await menuClick('#tab' + cap(s.tab));                                                    // waits for the slide (or the panel) to end
   }
   await until(`(() => { const p = document.getElementById(${J(s.pane)}); return !!p && !p.classList.contains('hide'); })()`, 12000, s.title + ' shown');
 }
@@ -151,7 +213,7 @@ async function everyScreen(pick, mini, label) {
     let st = null;
     try {
       await openByMenu(s);
-      await sleep(mini ? 500 : 1300);                                                            // its first reads and drawing
+      await ev(QUIET(s.pane, mini ? 300 : 600));                                                 // its first reads and drawing
       st = await Hm(STATE);
     } catch (e) { ok(`${s.title}: opens from the menu`, false, e.message); continue; }
     const g = await Hm(`(() => { const g = NAV_GROUPS.find(g => g.tabs.includes(${J(s.tab)})); return g ? { key: g.key } : null; })()`);
@@ -163,13 +225,13 @@ async function everyScreen(pick, mini, label) {
     const place = st.mainL >= st.sideR - 1 && st.sideW === (mini ? 76 : 256) && st.barSticky === 'sticky' && st.barTop === 0 && st.navTopH === st.barH;
     // scrolled down: no sticky bar of the page under the top bar
     await ev('window.scrollTo(0, 900)');
-    await sleep(450);
+    await ev(FRAMES);
     const under = await ev(STICKY(s.pane));
     await ev('window.scrollTo(0, 0)');
     ok(`${s.title}${mini ? ' (folded)' : ''}: opens from the menu — title "${st.title}", trail "${st.crumb}"`, right && trail, st);
     ok(`${s.title}${mini ? ' (folded)' : ''}: its button and its module are the dark pills; ${mini ? 'the floating panel closed after the pick' : 'its module open under its name, the others shut'}`, pill && menu, { on: st.on, here: st.here, open: st.open });
     ok(`${s.title}${mini ? ' (folded)' : ''}: right of the menu (${st.mainL} ≥ ${st.sideR}), under the pinned top bar (${st.barH}px), no sticky bar hidden under it, no sideways scroll`, place && !under.length && st.wide <= 1,
-      { place, under, wide: st.wide });
+      { place, under, wide: st.wide, ...(st.wide > 1 ? { sticksOut: await ev(STICKS) } : {}) });
     if (!mini) await shot(`screen-${s.tab}`);
     checked[mini ? 'mini' : 'open'].push(s.title);
   }
@@ -177,8 +239,9 @@ async function everyScreen(pick, mini, label) {
 
 async function runSales() {
   H = await SALES.start({ out: SHOTS });
-  const { send, ev, Hm, shot, click, hover, size, fresh, signedIn, errs, blocked, LOG } = H;
-  const load = async () => { await send('Page.navigate', { url: H.BASE + '/' }); await signedIn(); await sleep(1500); };
+  const { send, ev, Hm, shot, hover, size, fresh, signedIn, errs, blocked, LOG } = H;
+  const click = menuClick;                                         // every click here is on the menu, the top bar or a fixed button
+  const load = async () => { await send('Page.navigate', { url: H.BASE + '/' }); await signedIn(); await ev(QUIET(await Hm(`'pane' + capId(TAB_NOW)`), 600)); };
   await load();
   const writes0 = await ev('window.__FB.writes.length');
 
@@ -194,8 +257,10 @@ async function runSales() {
   ok('…and a real click reaches it', (await ev('window.__speed')) === 1);
   await shot('expanded-light');
 
-  // every screen but the Advertising ones, with names
-  await everyScreen(s => !ADS_TABS.includes(s.tab), false, 'the sales stand-ins');
+  // every screen but the Advertising ones, with names, at 1280 px: the narrowest window that shows names by default
+  await size(1280, 900);
+  await everyScreen(s => !ADS_TABS.includes(s.tab), false, 'the sales stand-ins, 1280 px');
+  await size(1366, 900);
 
   console.log('== motion: the slide, the glide (✨ on) ==');
   await Hm(`showTab('sales')`);
@@ -381,8 +446,10 @@ async function runSales() {
   await load();
   ok('no choice yet and a window under 1280 px wide: folded by default', (await Hm(STATE)).mini && (await ev(`localStorage.getItem('selloraNav')`)) === null);
   await size(1366, 900);
-  await ev(`localStorage.setItem('selloraNav', 'open')`);
-  await load();
+  if ((await Hm(STATE)).mini) await menuClick('#navMini');                                    // names again, remembered (no reload needed)
+  await ev(MENU_STILL);
+  await sleep(300);                                                                            // the pages measure again after the fold
+  ok('…unfolded again on a wide window: names, remembered (selloraNav = open)', !(await Hm(STATE)).mini && (await ev(`localStorage.getItem('selloraNav')`)) === 'open');
   await ev(SPEED);
 
   console.log('== the 4 controls, as before ==');
@@ -655,12 +722,33 @@ async function runSales() {
 
 async function runAds() {
   H = await ADSH.start({ out: SHOTS });
-  const { send, Hm, ev, click, errs, blocked, LOG, shot } = H;
+  const { send, Hm, ev, errs, blocked, LOG, shot } = H;
+  const click = menuClick;                                         // every click here is on the menu
   await send('Page.navigate', { url: H.BASE + '/' });
   await H.signedIn();
-  await sleep(1500);
+  await ev(QUIET(await Hm(`'pane' + capId(TAB_NOW)`), 600));
   await ev(`localStorage.setItem('selloraNav', 'open')`);
-  await everyScreen(s => ADS_TABS.includes(s.tab), false, 'the Advertising pages (ads stand-ins, 1440 px)');
+  // with names at 1280 px, the narrowest window that shows them by default: the page column has the least room there
+  await H.size(1280, 900);
+  await everyScreen(s => ADS_TABS.includes(s.tab), false, 'the Advertising pages (ads stand-ins, 1280 px)');
+  console.log('== Product Performance\'s bar: one row while it fits, else a second row, never past the window ==');
+  await Hm(`showTab('ppcn')`);
+  await H.until(`!!document.querySelector('#panePpcn .px-toolbar > .px-tb .sx-px')`, 8000, 'the bar of Product Performance');
+  await sleep(300);
+  const px1 = await ev(PXBAR);
+  ok('1280 px with names: the row does not fit, so it wraps (as on a narrow window); nothing past the window, the ⋯ on screen and on top', pxBarOk(px1) && px1.wrap, px1);
+  await click('#navMini');
+  await sleep(500);
+  const px2 = await ev(PXBAR);
+  ok('…the menu folded (more room): back to one row, nothing past the window', pxBarOk(px2) && !px2.wrap, px2);
+  await click('#navMini');
+  await sleep(500);
+  const px3 = await ev(PXBAR);
+  ok('…names again: wrapped again', pxBarOk(px3) && px3.wrap, px3);
+  await H.size(1440, 900);
+  await sleep(500);
+  const px4 = await ev(PXBAR);
+  ok('1440 px with names: one row if the shrunk row fits these fonts, else wrapped; never past the window', pxBarOk(px4), px4);
   // the layout's slim bar sticks under the top bar
   await Hm(`showTab('st')`);
   await sleep(1500);

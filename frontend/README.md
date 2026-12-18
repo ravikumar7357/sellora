@@ -157,6 +157,14 @@ The bottom-right corner stays free for the test site's ⏱ Speed button (not in 
 **A page's own sticky bar** starts under the top bar: ask `navTopH()` (`core/nav.js`), never measure `.side` (the
 sidebar takes no height). The PPC layout measures the same bar.
 
+**A page is never wider than the window.** Beside the sidebar the page column is 256 px (folded 76 px) narrower than the
+window, so a rule that keeps a row on one line "above an N px window" can push the page past the window. Product
+Performance's bar did (18 Dec 2026): one line above 1100 px, it needed about 1150 px and had 1184 px at a 1440 px window,
+fine on Windows' fonts and 32 px too wide on Linux's (DejaVu Sans is about 15 % wider than Segoe UI). Now the PPC layout's
+`ppcnFit` wraps it (`.sx-pxwrap`, the same look as on a narrow window) only when even its shrunk row does not fit, and
+back to one row once there is room. Every screen is checked with names at 1280 px, the narrowest window that shows them by
+default; a failure names the element that sticks out.
+
 **Motion** — all in one shared helper, `core/reveal.js` — has ONE switch, ✨ in the top bar (`localStorage
 selloraDashFx`). ✨ on: it always plays, on every PC; the computer's own reduced-motion setting (Windows: "Animation
 effects") is not read (decided 18 Dec 2026). ✨ off: nothing moves, `html.sb-still` turns every transition and animation
@@ -171,10 +179,12 @@ keeps full contrast; every move only says where it comes FROM and has a time lim
 
 Tests: `tests/sellora-sidebar-test.js` (the markup, the order, `navTopH`, the remembered fold, the badges, ✨ as the one
 switch, the times, the labels-first slide, the groups' CSS) and `tests/sellora-sidebar-chrome-test.js` (real clicks in
-headless Chrome on every screen, with names and folded; the groups with names, folded and on a phone; the times; clicks
-while things move; the rights, the 4 controls, the pill; motion still on with the computer's reduced-motion setting and
-off with ✨ off; the animation code failing; a stand-in ⏱ Speed button; the phone; screenshots in `SIDEBAR_SHOTS` or the
-OS temp folder).
+headless Chrome on every screen, with names at 1280 px and folded; no page wider than the window; Product Performance's
+bar wrapping only when it must; the groups with names, folded and on a phone; the times; clicks while things move; the
+rights, the 4 controls, the pill; motion still on with the computer's reduced-motion setting and off with ✨ off; the
+animation code failing; a stand-in ⏱ Speed button; the phone; screenshots in `SIDEBAR_SHOTS` or the OS temp folder). It
+waits for the thing itself (the menu still, a screen done drawing), not for fixed times. On GitHub, `scripts/run-tests.js`
+also writes each failed check as an annotation on the run, readable without the log (which needs admin rights).
 
 ## The tables (Tabulator)
 

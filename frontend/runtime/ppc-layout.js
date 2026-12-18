@@ -694,6 +694,11 @@
     setText(nb, n ? String(n) : '');
     toggle(nb, 'hide', !n);
     setAttr(f, 'aria-expanded', pane.classList.contains('sx-pxf-open') ? 'true' : 'false');
+    // one row while it fits; when even the shrunk row does not fit it wraps, as on a narrow window (UI 6, 18 Dec 2026: beside
+    // the sidebar the page column is narrower than the window, and a row past it scrolled the whole page sideways). Written
+    // only when it changes; the width it needed is kept, so it goes back to one row once there is room for it.
+    if (tb.classList.contains('sx-pxwrap') && tb.clientWidth >= (tb.sxNeed || 0)) tb.classList.remove('sx-pxwrap');
+    if (!tb.classList.contains('sx-pxwrap') && tb.scrollWidth > tb.clientWidth + 1) { tb.sxNeed = tb.scrollWidth; tb.classList.add('sx-pxwrap'); }
     pxPlace(pane);
   }
   function pxPlace(pane) {

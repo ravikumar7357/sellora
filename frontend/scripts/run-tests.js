@@ -66,6 +66,9 @@ for (const f of files) {
   if (verdict === 'FAIL') {
     console.log(`\n--- ${f} (exit ${r.status}${r.signal ? ', ' + r.signal : ''}) ---`);
     console.log((failed.length ? failed.map(l => '  FAIL ' + l) : out.split(/\r?\n/).slice(-15)).join('\n'));
+    // on GitHub: each failed check also as an annotation on the run, which anyone can read (the log needs admin rights)
+    const esc = s => s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    if (process.env.GITHUB_ACTIONS) (failed.length ? failed : [`exit ${r.status}${r.signal ? ', ' + r.signal : ''}`]).slice(0, 8).forEach(l => console.log(`::error title=${f}::${esc(l)}`));
   }
 }
 console.log(rows.join('\n'));
