@@ -740,7 +740,9 @@ async function runAds() {
   await click('#navMini');
   await sleep(500);
   const px2 = await ev(PXBAR);
-  ok('…the menu folded (more room): back to one row, nothing past the window', pxBarOk(px2) && !px2.wrap, px2);
+  // (one row on Windows' fonts; Linux's need more than the folded column has, so there it stays wrapped — either way only
+  // when the row needs more than its room: pxBarOk)
+  ok('…the menu folded (more room): one row again where the row fits, still wrapped only if it needs more than its room; nothing past the window', pxBarOk(px2) && px2.room > px1.room, px2);
   await click('#navMini');
   await sleep(500);
   const px3 = await ev(PXBAR);
