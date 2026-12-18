@@ -84,14 +84,15 @@ page's own controls (same ids, same handlers, saved views included) and hides cl
 - one slim bar per page (about 56 px, pinned): brand, dates, search, Filters, Saved views, the page's main actions, and a
   ⋯ menu (Export, Excel, settings). Every other filter is in a side drawer; the active filters stay under the bar as chips.
 - only the page scrolls: tables lose their inner scroll box, and their column headers stay pinned under the bar.
-- the menu bar fits on one row: Guide, Settings and Sign out are in an account menu (every page).
+- the developer setting is a row of the page's own profile menu, above Sign out (since UI 6, below; the layout once built an
+  account menu of its own for Guide, Settings and Sign out).
 - one dot beside the title for data freshness (green fresh, amber getting stale, red out of date; the details in its
   pop-up) in place of the "Data as of" strips, the "Up to date" line, the "Also read" row and the date notes on cards.
 - one "Set target ACoS for N brands · N term rows not judged [Set]" line in place of the no-target banners, and a
   "Not judged" chip in table rows (the full sentence in its tip).
 - one ⓘ per page: a help drawer with How Sellora decides, the report notes and the colour legends.
 - test leftovers (Demo data, "Coming", greyed "coming soon" dates, test-site notes, the TEST LINK pill) only with the
-  **developer setting** (account menu; off by default; kept in this browser as `sellora.dev`).
+  **developer setting** (profile menu; off by default; kept in this browser as `sellora.dev`).
 - skeletons in place of "—" and "$0" while a page loads.
 
 Off switch, for one browser: in the console, `localStorage.setItem('sellora.layout', 'classic')`, then reload (the page
@@ -124,6 +125,68 @@ closes what is open; never while typing in a field.
 or under 4.5:1 contrast, a glow or pastel gradient on a card, Overview not showing five tiles a row, and checks the badges,
 Money at stake and the shortcuts. Its stand-ins are in **`tests/sellora-ads-harness.js`** (made-up ads caches for Ridhi and
 CPC, outside addresses blocked; `ADS_SHOTS` names a folder for screenshots): the next Advertising checks reuse it.
+
+## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
+
+The menu is a column down the left on every page (`src/index.html` `#sideNav`; the looks in `src/styles.css` "THE
+SIDEBAR (UI 6"; when things open, fold and glide in `src/app/core/sidebar.js`; every move itself in `core/reveal.js`;
+what opens is still decided by `core/nav.js`):
+
+- the logo, then the modules with their icons: Dashboard, Research, Sales, Listing, Advertising, Inventory, Reimbursement,
+  Social. A module's screens slide open under it, one module at a time; the module of the screen on view opens by itself.
+  The module and the screen on view are dark pills (the screen with a ›); a module opened only to look in has the soft
+  tint. Rights hide modules and screens as before (`applyPerms` puts `.hide` on them; `#sideNav .hide` always wins).
+- in a module with groups (Sales, Listing, Advertising) each group's small grey label ("1 · Fix & improve") stays at the
+  left edge as a heading, and its screens sit one step (14 px) in, with a thin guide line down their left — the same
+  folded and in the phone drawer. A module without groups keeps one line down its screens.
+- « / » folds it to icons (76 px): the name in a tooltip on hover, a module's screens in a floating panel beside its icon
+  (closed by a pick, a click elsewhere or Escape). The choice is kept in this browser (`localStorage selloraNav` =
+  `mini` / `open`); with no choice yet, folded on a window under 1280 px wide.
+- count badges on Sales Alerts (the products to watch: `alFor('ALL')`, the Dashboard's number) and Action Tracker (new on
+  your tasks: the bell's `tkBellUnseen()`); a shut module shows the sum (a red dot when folded). Nothing is loaded for them.
+- at the foot, the Light / Dark pill: the same switch as the sun / moon in the top bar (a press presses `#themeBtn`; the
+  pill follows its `aria-pressed`).
+- on a phone (860 px and under) it is the ☰ drawer, shut after a pick.
+
+The top bar is pinned on every page (`.main > .topbar`, 64 px): the trail (module › group) over the page title; on the
+right the TEST LINK pill (the ERP data preview's, moved in from the corner), 🌙 / ☀️, ✨, 🔔 and the profile avatar ▾
+(who is signed in, Settings, Access for admins and Access viewers, Guide, the layout's Developer setting, Sign out). Every
+button keeps its id and its handler (`theme.js`, `dashboard.js`, `fix-status.js`, `settings.js`, `nav.js`, `auth.js`).
+The bottom-right corner stays free for the test site's ⏱ Speed button (not in this repo).
+
+**A page's own sticky bar** starts under the top bar: ask `navTopH()` (`core/nav.js`), never measure `.side` (the
+sidebar takes no height). The PPC layout measures the same bar.
+
+**A page is never wider than the window.** Beside the sidebar the page column is 256 px (folded 76 px) narrower than the
+window, so a rule that keeps a row on one line "above an N px window" can push the page past the window. Product
+Performance's bar did (18 Dec 2026): one line above 1100 px, it needed about 1150 px and had 1184 px at a 1440 px window,
+fine on Windows' fonts and 32 px too wide on Linux's (DejaVu Sans is about 15 % wider than Segoe UI). Now the PPC layout's
+`ppcnFit` wraps it (`.sx-pxwrap`, the same look as on a narrow window) only when even its shrunk row does not fit, and
+back to one row once there is room. Every screen is checked with names at 1280 px, the narrowest window that shows them by
+default; a failure names the element that sticks out.
+
+**Motion** — all in one shared helper, `core/reveal.js` — has ONE switch, ✨ in the top bar (`localStorage
+selloraDashFx`). ✨ on: it always plays, on every PC; the computer's own reduced-motion setting (Windows: "Animation
+effects") is not read (decided 18 Dec 2026). ✨ off: nothing moves, `html.sb-still` turns every transition and animation
+of the menu, the top bar and the cards off and everything is there at once. Fast and snappy, the times in one table
+(`RV_MS`, written on `<html>` as `--mv-*` for the CSS): hover and the dark pill gliding to the screen picked 120 ms, a
+chevron 150 ms, the fold 190 ms, a module opening 200 ms with its group labels fading in first and its screens following
+28 ms apart. The moves: the slide, the glide, the floating panel, the Light / Dark pill, the sun and the bell on hover,
+cards rising into view as you scroll (every page but the Dashboard, the Sales Dashboard and Variation Insights, which move
+by their own code and still follow the computer's setting). It is only ever a look: nothing waits for it, a click works
+while it moves, and if the code fails everything is simply there (the rising cards move only, never fade, so their text
+keeps full contrast; every move only says where it comes FROM and has a time limit).
+
+Tests: `tests/sellora-sidebar-test.js` (the markup, the order, `navTopH`, the remembered fold, the badges, ✨ as the one
+switch, the times, the labels-first slide, the groups' CSS) and `tests/sellora-sidebar-chrome-test.js` (real clicks in
+headless Chrome on every screen, with names at 1280 px and folded; no page wider than the window; Product Performance's
+bar wrapping only when it must; the groups with names, folded and on a phone; the times; clicks while things move; the
+rights, the 4 controls, the pill; motion still on with the computer's reduced-motion setting and off with ✨ off; the
+animation code failing; a stand-in ⏱ Speed button; the phone; screenshots in `SIDEBAR_SHOTS` or the OS temp folder). It
+waits for the thing itself (the menu still, a screen done drawing), not for fixed times. A check that measures time (a
+frame's length, an animation's duration, a timer, a click landing mid-move) is strict on a PC but only a WARN on CI
+(`CI` set): GitHub's small shared runner cannot time frames reliably. What is on screen stays strict everywhere. On GitHub, `scripts/run-tests.js`
+also writes each failed check as an annotation on the run, readable without the log (which needs admin rights).
 
 ## The tables (Tabulator)
 

@@ -385,8 +385,7 @@ function pkGridEv(G, e) {
 /* ---------- only the page scrolls: the header under the bar, the totals at the bottom of the screen ---------- */
 function pkgLine(host) {
   let line = 0;
-  const side = document.querySelector('.side');
-  if (side && getComputedStyle(side).position === 'sticky') line = side.getBoundingClientRect().bottom;
+  line = (typeof navTopH === 'function' ? navTopH() : 0);                          // the app's pinned top bar (core/nav.js navTopH)
   const pane = host.closest('[id^="pane"]');
   const bar = pane && (pane.querySelector('.sx-bar') || pane.querySelector('.px-toolbar'));
   if (bar && getComputedStyle(bar).position === 'sticky') line = Math.max(line, bar.getBoundingClientRect().bottom);

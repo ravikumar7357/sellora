@@ -168,8 +168,7 @@ function hStickNow() {
     const pane = $('paneHealth');
     const bar = $('hToolbar');
     if (!pane || !bar || !bar.getBoundingClientRect || typeof getComputedStyle !== 'function' || !pane.style || !pane.style.setProperty) return;
-    const side = document.querySelector('.side');
-    const top = side && getComputedStyle(side).position === 'sticky' ? Math.round(side.getBoundingClientRect().height) : 0;
+    const top = (typeof navTopH === 'function' ? navTopH() : 0);                   // the app's pinned top bar (core/nav.js navTopH)
     pane.style.setProperty('--ls-top', top + 'px');
     bar.classList.toggle('ls-stuck', Math.round(bar.getBoundingClientRect().top) <= top + 1 && window.scrollY > 0);
   } catch (e) { /* no layout to measure (a test page) */ }

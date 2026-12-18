@@ -1172,8 +1172,7 @@ function apcStickNow() {
   try {
     const pane = $('paneAplus');
     if (!pane || !pane.style || !pane.style.setProperty || typeof getComputedStyle !== 'function' || typeof document === 'undefined' || !document.querySelector) return;
-    const side = document.querySelector('.side');
-    pane.style.setProperty('--apc-top', (side && getComputedStyle(side).position === 'sticky' ? Math.round(side.getBoundingClientRect().height) : 0) + 'px');
+    pane.style.setProperty('--apc-top', (typeof navTopH === 'function' ? navTopH() : 0) + 'px');   // the app's pinned top bar (core/nav.js navTopH)
   } catch (e) { /* no layout to measure (a test page) */ }
 }
 /** A tick changes only what a tick changes: the boxes, their rows' look, the family buttons and the bar (not the whole table). */

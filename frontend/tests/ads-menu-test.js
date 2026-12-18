@@ -1,6 +1,9 @@
 /* THE ADVERTISING MENU (1 Dec 2026): grouped like the Listing menu — numbered columns 1 · Results, 2 · Optimise, 3 · Plan,
  * 4 · Records, an icon per screen, lines between the groups — on the same rules (styles.css "THE LISTING DROP-DOWN",
  * :is(#secListing,#secSales,#secAds)), opening under its own button like Sales (nav.js NAV_FIT).
+ * UI 6 (17 Dec 2026): the menu is the sidebar down the left. The groups, their numbers and the icons stay; the screens open
+ * under the Advertising heading (one module at a time), the group names are small grey labels, and folded to icons they
+ * open in a floating panel that Escape closes (nav.js navFly).
  *   node tests/ads-menu-test.js
  * Covers: the groups in this order with their screens; every Advertising tab still in the menu once, with its id, address
  * (TABS), title and right unchanged; a screen the account may not open hidden, a group with none left hidden and the numbers
@@ -47,16 +50,19 @@ ok('the shared rule hides a group with no screen on show, and numbers only the g
   && css.includes(':is(#secListing,#secSales,#secAds) .navcol-h.num::before{content:counter(navcol) " · "}') && css.includes(':is(#secListing,#secSales,#secAds) .navcol{counter-increment:navcol}'));
 ok('no screen allowed at all: the whole Advertising heading goes (syncNavGroups reads data-tabs, unchanged)', /const dead = !g\.tabs\.some\(/.test(nav));
 
-console.log('== the look and behaviour of the Listing menu ==');
+console.log('== the look and behaviour of the Listing menu (the sidebar, UI 6) ==');
 const icon = id => new RegExp(`#tab${id}\\{--ic:url\\("data:image/svg\\+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'`).test(css);
 ok('an icon for every Advertising screen, in the Listing icons\' form (24 × 24 line icons)', inMenu.every(icon), inMenu.filter(id => !icon(id)));
-ok('the icon, the columns and the lines between them: the Listing rules, now with #secAds', [':is(#secListing,#secSales,#secAds) .nav::before{', ':is(#secListing,#secSales,#secAds).open{display:grid;grid-auto-flow:column',
-  ':is(#secListing,#secSales,#secAds) .navcol:has(> .nav:not(.hide)) ~ .navcol{border-left:1px solid var(--line)}'].every(k => css.includes(k)));
-ok('narrow screens: the plain list, headings hidden, as Listing', css.includes('@media (max-width:860px){ :is(#secListing,#secSales,#secAds) .navcol-h{display:none} }'));
-ok('opens under its own button, like Sales (NAV_FIT, --nav-left)', /const NAV_FIT = \['secSales', 'secAds'\];/.test(nav) && css.includes(':is(#secSales,#secAds).open{left:var(--nav-left,0px)}'));
+ok('the group names are small grey labels in the sidebar, the Listing rules, now with #secAds',
+  css.includes(':is(#secListing,#secSales,#secAds) .navcol-h{padding:10px 10px 4px;font-size:12px;') && /--faint\);white-space:nowrap\}/.test(css));
+ok('the screens open under their module in the sidebar (no drop-down columns any more)', css.includes('.side .navsec.open,.side .navsec.is-closing{display:block}')
+  && !css.includes(':is(#secListing,#secSales,#secAds).open{display:grid;grid-auto-flow:column'));
+ok('narrow screens (the ☰ drawer): the same list with its group labels, nothing hidden', !/\.navcol-h\{display:none\}/.test(css));
+ok('one module open at a time, under its own heading (the drop-down placing, NAV_FIT, is gone)', !/NAV_FIT/.test(nav)
+  && /NAV_GROUPS\.forEach\(grp => setGroupOpen\(grp, grp === g \? opening : false\)\)/.test(nav));
 // UI 4 (17 Dec 2026): every item is a real link to its screen's address (Tab reaches it, Enter opens it, Ctrl / middle click a new tab).
-ok('keyboard: every item is a real link with its address (Tab reaches it; Escape closes the menu, as for every group)', !/<(button|div) [^>]*class="nav"/.test(sec)
-  && [...sec.matchAll(/<a id="tab(\w+)" class="nav" href="#(\w+)">/g)].every(m => m[2] === m[1][0].toLowerCase() + m[1].slice(1)) && /e\.key === 'Escape'\) NAV_GROUPS\.forEach/.test(nav));
+ok('keyboard: every item is a real link with its address (Tab reaches it; Escape closes the floating panel of the folded menu)', !/<(button|div) [^>]*class="nav"/.test(sec)
+  && [...sec.matchAll(/<a id="tab(\w+)" class="nav" href="#(\w+)">/g)].every(m => m[2] === m[1][0].toLowerCase() + m[1].slice(1)) && /e\.key === 'Escape' && navFly\(\)\) NAV_GROUPS\.forEach/.test(nav));
 ok('nothing else in the menu bar changed: Listing still 4 columns with its own numbers, Sales 4', (html.match(/<div class="navcol"><div class="navcol-h">\d · /g) || []).length === 4
   && ((html.match(/<div class="navsec" id="secSales">([^]*?)\r\n    <\/div><\/div>/) || ['', ''])[1].match(/class="navcol"/g) || []).length === 4);
 

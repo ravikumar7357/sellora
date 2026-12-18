@@ -13,7 +13,8 @@
  *      page's main actions and a ⋯ menu (Export, Excel, settings). Every other filter goes in a side drawer; the active
  *      filters stay under the bar as chips, each with its ✕.
  *   2. only the page scrolls: tables lose their inner scroll box, and their column headers stay pinned under the bar.
- *   3. the menu bar fits on one row: Guide, Settings and Sign out go in an account menu (on every page).
+ *   3. the developer setting (below) is a row in the page's own profile menu at the top right (src/index.html #profMenu,
+ *      since UI 6 the sidebar look: Settings, Access, Guide and Sign out live there; core/sidebar.js opens it).
  *   4. one dot beside the page title for data freshness (green fresh, amber getting stale, red out of date), the details in
  *      its pop-up; the "Data as of" strips, "Up to date" lines, "Also read" row and the date notes on cards are hidden.
  *   5. the no-target banners become one line, "Set target ACoS for N brands · N term rows not judged [Set]"; in tables, a
@@ -21,7 +22,7 @@
  *   6. one ⓘ per page: a help drawer with How Sellora decides, the report notes and the colour legends; the second page
  *      title is hidden.
  *   7. test leftovers (the TEST LINK pill, "Coming", greyed "coming soon" dates, test-site notes, Demo data) show only with
- *      the developer setting (account menu; off by default).
+ *      the developer setting (profile menu; off by default). The TEST LINK pill sits in the top bar (#envSlot) since UI 6.
  *   8. skeletons in place of "—" and "$0" while a page loads; the dot never says "out of date" before loading has finished.
  *   9. keyboard shortcuts: "/" the page's search, "f" the Filters drawer, "?" the list of shortcuts, Esc closes what is open.
  *
@@ -341,46 +342,28 @@
     orig.click();
   }
 
-  /* ---------------------------------------------------------------- 3. the account menu (every page) */
+  /* ---------------------------------------------------------------- 3. the developer setting, in the profile menu (every page)
+   * UI 6 (17 Dec 2026): the page has its own profile menu at the top right (src/index.html #profMenu: who, Settings, Access,
+   * Guide, Sign out; core/sidebar.js opens and closes it). This layer no longer builds an account menu of its own: it only
+   * adds its Developer setting row there, just above Sign out, with a line under it. The setting itself is unchanged. */
   function account() {
-    const foot = q('.side .sidefoot');
-    if (!foot || q('.sx-acct', foot)) return;
-    const wrap = mk('div', 'sx-acct');
-    const b = btn('sx-acct-btn', '<span class="sx-av" data-sx>·</span><i class="sx-caret" data-sx aria-hidden="true">▾</i>', 'Account: Guide, Settings, Sign out');
-    b.setAttribute('aria-haspopup', 'menu');
-    b.setAttribute('aria-expanded', 'false');
-    const menu = mk('div', 'sx-pop sx-acct-menu');
-    menu.setAttribute('role', 'menu');
-    menu.hidden = true;
-    menu.appendChild(mk('div', 'sx-acct-who'));
-    const guide = $('guideBtn'), set = q('.side .setwrap'), out = $('logoutBtn');
-    if (guide) { guide.setAttribute('role', 'menuitem'); menu.appendChild(guide); }
-    if (set) menu.appendChild(set);
-    menu.appendChild(mk('div', 'sx-sep'));
+    const menu = $('profMenu'), out = $('logoutBtn');
+    if (!menu || q('.sx-acct-dev', menu)) return;
     const dev = btn('sx-acct-dev', '<span data-sx>Developer setting</span><small data-sx>Shows Demo data, "Coming", test notes</small>');
     dev.setAttribute('role', 'menuitemcheckbox');
     dev.addEventListener('click', () => {
       const on = !devOn();
       store(DEV_KEY, on ? '1' : null);
       ROOT.classList.toggle('sx-dev', on);
+      accountFill();
       schedule();
     });
-    menu.appendChild(dev);
-    menu.appendChild(mk('div', 'sx-sep'));
-    if (out) { out.setAttribute('role', 'menuitem'); menu.appendChild(out); }
-    b.addEventListener('click', e => { e.stopPropagation(); popOpen(menu, b); });
-    // A choice made: the menu closes (Settings' own small menu opens inside it, so that click keeps it open).
-    menu.addEventListener('click', e => { if (e.target.closest('#guideBtn, #openSettings, #openAccess, #logoutBtn')) popClose(); });
-    wrap.append(b, menu);
-    foot.appendChild(wrap);
+    const sep = mk('div', 'sx-sep');
+    sep.setAttribute('role', 'separator');
+    if (out && out.parentElement === menu) { menu.insertBefore(dev, out); menu.insertBefore(sep, out); } else menu.append(dev, sep);
   }
   function accountFill() {
-    const av = q('.sx-acct .sx-av'), who = q('.sx-acct-who'), dev = q('.sx-acct-dev');
-    const mail = String(app('email') || '');
-    setText(av, mail ? mail.charAt(0).toUpperCase() : '·');
-    setText(who, mail ? 'Signed in as ' + mail : '');
-    toggle(who, 'hide', !mail);
-    setAttr(dev, 'aria-checked', devOn() ? 'true' : 'false');
+    setAttr(q('#profMenu .sx-acct-dev'), 'aria-checked', devOn() ? 'true' : 'false');
   }
 
   /* ---------------------------------------------------------------- 4 + 6. the header: freshness dot and ⓘ */
@@ -711,6 +694,11 @@
     setText(nb, n ? String(n) : '');
     toggle(nb, 'hide', !n);
     setAttr(f, 'aria-expanded', pane.classList.contains('sx-pxf-open') ? 'true' : 'false');
+    // one row while it fits; when even the shrunk row does not fit it wraps, as on a narrow window (UI 6, 18 Dec 2026: beside
+    // the sidebar the page column is narrower than the window, and a row past it scrolled the whole page sideways). Written
+    // only when it changes; the width it needed is kept, so it goes back to one row once there is room for it.
+    if (tb.classList.contains('sx-pxwrap') && tb.clientWidth >= (tb.sxNeed || 0)) tb.classList.remove('sx-pxwrap');
+    if (!tb.classList.contains('sx-pxwrap') && tb.scrollWidth > tb.clientWidth + 1) { tb.sxNeed = tb.scrollWidth; tb.classList.add('sx-pxwrap'); }
     pxPlace(pane);
   }
   function pxPlace(pane) {
@@ -765,7 +753,9 @@
 
   /* ---------------------------------------------------------------- 7. test leftovers */
   function devMarks(pane) {
-    [...document.body.children].forEach(el => {
+    // the ERP data preview's TEST LINK pill: on the page itself, or in the top bar's slot (UI 6, core/sidebar.js moves it there)
+    const envSlot = $('envSlot');
+    [...document.body.children, ...(envSlot ? envSlot.children : [])].forEach(el => {
       if (el.tagName === 'DIV' && !el.hasAttribute('data-sx') && /^TEST LINK · /.test(el.textContent || '')) toggle(el, 'sx-devonly', true);
     });
     // the greyed date chips that cannot be used: the page kit's ranges that are not on this page (pk-roff: their days, "not
@@ -800,18 +790,23 @@
 
   /* ---------------------------------------------------------------- 2. pinned column headers (only the page scrolls) */
   const WRAPS = '.sta-wrap, .xlwrap, .px-tw, .ag-wrap';
+  // UI 6: the app's top bar (page title + the controls on the right) is pinned at the top of the page (main > .topbar,
+  // sticky); the sidebar sits on the left and takes no height. Measured as core/nav.js navTopH measures it.
+  function topBar() {
+    const bar = q('#appView .main > .topbar');
+    return bar && getComputedStyle(bar).position === 'sticky' ? bar : null;
+  }
   function stickTops() {
-    // the bars stick under the menu bar: its height, measured as page-kit.js pkStickTop and ppc-new.js pxStick measure it
-    const side = q('.side');
-    const top = side && getComputedStyle(side).position === 'sticky' ? Math.round(side.getBoundingClientRect().height) : 0;
+    // the bars stick under the top bar: its height, as page-kit.js pkStickTop and ppc-new.js pxStick measure it
+    const bar = topBar();
+    const top = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
     setVar(ROOT, '--pk-top', top + 'px');
     const pp = $('panePpcn');
     if (pp) setVar(pp, '--px-top', top + 'px');
   }
   function pinLine(pane) {
-    let line = 0;
-    const side = q('.side');
-    if (side && getComputedStyle(side).position === 'sticky') line = side.getBoundingClientRect().bottom;
+    const top = topBar();
+    let line = top ? Math.max(0, top.getBoundingClientRect().bottom) : 0;
     const bar = q('.sx-bar', pane) || q('.px-toolbar', pane);
     if (bar && getComputedStyle(bar).position === 'sticky') line = Math.max(line, bar.getBoundingClientRect().bottom);
     return line;

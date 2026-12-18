@@ -741,8 +741,8 @@ function foRender() {
 function foStick() {
   const pane = document.getElementById('paneFcast');
   if (!pane || !pane.style || typeof getComputedStyle !== 'function') return;
-  const side = document.querySelector('.side'), bar = pane.querySelector('.fo-bar');
-  const top = side && getComputedStyle(side).position === 'sticky' ? side.offsetHeight : 0;
+  const bar = pane.querySelector('.fo-bar');
+  const top = (typeof navTopH === 'function' ? navTopH() : 0);                     // the app's pinned top bar (core/nav.js navTopH)
   pane.style.setProperty('--fo-top', top + 'px');
   if (bar && bar.offsetHeight) pane.style.setProperty('--fo-bar', bar.offsetHeight + 'px');
   foSx(pane);

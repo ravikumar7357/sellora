@@ -1583,8 +1583,7 @@ function pkColPick(el) {
 // not sticky, so 0). --pk-top on the page root; at load, on resize and when a page opens.
 function pkStickTop() {
   if (typeof document === 'undefined' || !document.querySelector || !document.documentElement || typeof getComputedStyle !== 'function') return 0;
-  const side = document.querySelector('.side');
-  const top = side && getComputedStyle(side).position === 'sticky' ? Math.round(side.getBoundingClientRect().height) : 0;
+  const top = (typeof navTopH === 'function' ? navTopH() : 0);                     // the app's pinned top bar (core/nav.js navTopH)
   document.documentElement.style.setProperty('--pk-top', top + 'px');
   return top;
 }

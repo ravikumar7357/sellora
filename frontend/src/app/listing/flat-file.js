@@ -2219,8 +2219,7 @@ function ffFaStick() {
   const y0 = typeof window !== 'undefined' ? window.scrollY : 0;
   let top = 0;
   try {
-    const side = document.querySelector('.side'), r = side && side.getBoundingClientRect();
-    if (r && getComputedStyle(side).position === 'sticky' && r.top <= 1 && r.width > r.height) top = Math.max(0, Math.round(r.bottom));
+    top = Math.max(0, (typeof navTopH === 'function' ? navTopH() : 0));            // the app's pinned top bar (core/nav.js navTopH)
   } catch (e) { top = 0; }
   box.style.top = top + 'px';
   FF_FA.top = top;

@@ -2,46 +2,23 @@
  * html.sx-on, which that script sets — with the layout off ('sellora.layout' = 'classic') none of this applies. The rules for
  * the Advertising pages are also under body.sx-ads (one of them is on screen). Only the page's own colours and sizes are used. */
 
-/* ================================================================ 3. the account menu (every page) */
-html.sx-on .sx-acct{position:relative;flex:none;margin-left:2px}
-html.sx-on .sx-acct-btn{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 6px 0 4px;border:0;border-radius:var(--r-pill);
-  background:transparent;color:var(--muted);cursor:pointer;box-shadow:none}
-html.sx-on .sx-acct-btn:hover,html.sx-on .sx-acct-btn[aria-expanded="true"]{background:var(--hover);color:var(--ink)}
-html.sx-on .sx-acct-btn:focus-visible{outline:none;box-shadow:var(--ring)}
-html.sx-on .sx-av{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
-  background:var(--brand-bg);color:var(--brand-ink);font-weight:700;font-size:13px;line-height:1}
-html.sx-on .sx-caret{font-style:normal;font-size:10px;line-height:1;opacity:.75}
+/* ================================================================ 3. the developer setting, in the profile menu (every page)
+ * UI 6: the profile menu is the page's own (src/index.html #profMenu, styled in src/styles.css); only this row is the layer's. */
 html.sx-on .sx-pop{position:absolute;z-index:75;background:var(--card);color:var(--ink);border:1px solid var(--line);
   border-radius:12px;box-shadow:var(--sh-2)}
 html.sx-on .sx-pop[hidden]{display:none}
-html.sx-on .sx-acct-menu{top:calc(100% + 8px);right:0;width:250px;padding:6px;display:flex;flex-direction:column;gap:2px;text-align:left}
-html.sx-on .sx-acct-who{padding:7px 10px 8px;font-size:12px;color:var(--muted);word-break:break-all;border-bottom:1px solid var(--line);margin-bottom:4px}
-html.sx-on .sx-acct-who.hide{display:none}
-html.sx-on .sx-acct-menu :is(#guideBtn,#toggleSettings,#logoutBtn,.setmenu .nav),html.sx-on .sx-acct-dev{
-  display:flex;align-items:center;justify-content:flex-start;width:100%;height:36px;min-height:0;margin:0;padding:0 10px;
-  border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;font-weight:500;text-align:left;cursor:pointer;box-shadow:none}
-html.sx-on .sx-acct-menu :is(#guideBtn,#toggleSettings,#logoutBtn,.setmenu .nav):hover,html.sx-on .sx-acct-dev:hover{background:var(--hover)}
-html.sx-on .sx-acct-menu #toggleSettings .caret{margin-left:auto}
-html.sx-on .sx-acct-menu .setwrap{position:static}
-html.sx-on .sx-acct-menu .setmenu.open{position:static;display:flex;min-width:0;margin:0 0 2px 12px;padding:0 0 0 8px;
-  border-left:2px solid var(--line);border-radius:0;box-shadow:none;background:transparent}
-html.sx-on .sx-acct-dev{flex-direction:column;align-items:flex-start;justify-content:center;height:auto;padding:7px 10px;gap:1px}
-html.sx-on .sx-acct-dev small{padding-left:34px;font-size:11px;color:var(--faint);font-weight:400}
+html.sx-on #profMenu .sx-acct-dev{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;width:100%;
+  min-height:0;margin:0;padding:7px 10px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;
+  font-size:13.5px;font-weight:500;text-align:left;cursor:pointer;box-shadow:none}
+html.sx-on #profMenu .sx-acct-dev:hover{background:var(--hover)}
+html.sx-on #profMenu .sx-acct-dev:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on #profMenu .sx-acct-dev small{padding-left:34px;font-size:11px;color:var(--faint);font-weight:400}
 /* a small switch before the words: knob on the left = off, on the right (brand colour) = on */
-html.sx-on .sx-acct-dev span{display:flex;align-items:center;gap:8px}
-html.sx-on .sx-acct-dev span::before{content:"";flex:none;width:26px;height:14px;border-radius:999px;
+html.sx-on #profMenu .sx-acct-dev span{display:flex;align-items:center;gap:8px}
+html.sx-on #profMenu .sx-acct-dev span::before{content:"";flex:none;width:26px;height:14px;border-radius:999px;
   background:radial-gradient(circle at 7px 50%,var(--card) 4px,transparent 4.5px),var(--line)}
-html.sx-on .sx-acct-dev[aria-checked="true"] span::before{background:radial-gradient(circle at 19px 50%,var(--on-brand) 4px,transparent 4.5px),var(--brand)}
+html.sx-on #profMenu .sx-acct-dev[aria-checked="true"] span::before{background:radial-gradient(circle at 19px 50%,var(--on-brand) 4px,transparent 4.5px),var(--brand)}
 html.sx-on .sx-sep{height:1px;margin:4px 2px;background:var(--line)}
-/* one row from 1280 px wide: the menu groups a little tighter between the phone layout and wide screens (only the spacing) */
-@media (min-width:861px) and (max-width:1399px){
-  html.sx-on .side .navgrp{padding:0 9px;gap:5px}
-}
-@media (max-width:860px){
-  /* the menu bar is a drawer on a phone: the account menu opens in place, under its button */
-  html.sx-on .sx-acct{width:100%;margin:0}
-  html.sx-on .sx-acct-menu{position:static;width:auto;border:0;box-shadow:none;padding:4px 0}
-}
 
 /* ================================================================ 4 + 6. the header: freshness dot and ⓘ */
 html.sx-on .sx-hdr{display:none;position:relative;align-items:center;gap:4px;margin-left:2px}
@@ -240,6 +217,9 @@ html.sx-on body.sx-ads #panePpcn.sx-pxd-open .px-card.px-flush>.px-hbar{display:
   top:var(--sx-pxd-top,120px);left:var(--sx-pxd-left,24px);width:min(760px,calc(100vw - 40px));margin:0;padding:12px;
   background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-2)}
 @media (max-width:1100px){html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb{flex-wrap:wrap}}
+/* …and on any window when even the shrunk row does not fit (ppcnFit sets sx-pxwrap): beside the sidebar the page column is
+ * 256 px narrower than the window, so the row ran past it at 1280–1440 px (UI 6, 18 Dec 2026) */
+html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb.sx-pxwrap{flex-wrap:wrap}
 
 /* ================================================================ 10. THE CALMER LOOK (UI 1, 17 Dec 2026)
  * Look only: every figure, verdict, filter and next step stays as the page works it out. Under html.sx-on body.sx-ads, so

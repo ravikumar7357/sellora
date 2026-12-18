@@ -860,8 +860,7 @@ function ipgStickNow() {
   try {
     const pane = $('paneIpg');
     if (!pane || !pane.style || !pane.style.setProperty || typeof getComputedStyle !== 'function' || typeof document === 'undefined' || !document.querySelector) return;
-    const side = document.querySelector('.side');
-    pane.style.setProperty('--ipg-top', (side && getComputedStyle(side).position === 'sticky' ? Math.round(side.getBoundingClientRect().height) : 0) + 'px');
+    pane.style.setProperty('--ipg-top', (typeof navTopH === 'function' ? navTopH() : 0) + 'px');   // the app's pinned top bar (core/nav.js navTopH)
   } catch (e) { /* no layout to measure (a test page) */ }
 }
 /** Open or close one family; the clicked line stays where it was on the screen. */

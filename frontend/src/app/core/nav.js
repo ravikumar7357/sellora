@@ -4,7 +4,11 @@
  * Does: names every tab (TABS, TAB_TITLE, HIDDEN_TABS, TAB_INHERIT); reads the menu groups off the markup
  * (NAV_GROUPS) and opens and closes them; shows and hides the sidebar (setNavOpen); and switches screens
  * (showTab), which also calls each screen's ensure… loader so a screen loads when first opened.
- * Main functions: capId, setGroupOpen, syncNavGroups, setNavOpen, showTab. */
+ * THE SIDEBAR (UI 6, 17 Dec 2026): the menu is a column down the left again. A module's screens open UNDER it, one module
+ * at a time, and the module of the screen on view opens by itself; folded to icons (html.sb-mini, core/sidebar.js) its
+ * screens open in a floating panel beside it instead, which closes on a pick, a click elsewhere or Escape (navFly).
+ * navTopH() is the height of the pinned top bar: every page's own sticky bar sits under it.
+ * Main functions: capId, setGroupOpen, syncNavGroups, setNavOpen, navFly, navTopH, showTab. */
 
 /* ---------- tabs ---------- */
 // Every tab by key. Button id = 'tab' + capId(key), pane id = 'pane' + capId(key). The order matters only
@@ -55,56 +59,36 @@ const NAV_GROUPS = [...document.querySelectorAll('.navgrp')].map(heading => ({
   sec: $('sec' + capId(heading.dataset.grp)),        // the section under it, holding the tab buttons
   tabs: heading.dataset.tabs.split(',') }));         // the tab keys inside the group
 
-// Open or close one menu group (the heading and its section together).
+// Open or close one menu group (the heading and its section together). core/sidebar.js slides it (navSlide) or, with the menu
+// folded to icons, places it beside its button (navFlyPlace); both are only looks: the classes below are the state.
 function setGroupOpen(g, open) {
+  const was = g.sec.classList.contains('open');
   g.head.classList.toggle('open', open);
   g.head.setAttribute('aria-expanded', String(open));
   g.sec.classList.toggle('open', open);
-  fitNavPanel(g.sec);
+  if (was !== !!open && typeof navSlide === 'function') navSlide(g, !!open);
 }
-/* PANELS LINED UP WITH THEIR BUTTON (21 Nov 2026). The Sales panel opens just under the bar, like Listing's, with its left
- * edge under the Sales button (styles.css #secSales.open uses --nav-left). When that would run past the right edge of the screen
- * it moves left just enough, and never past the left edge. Only the panels named here: every other menu places itself as before.
- * Nothing to do in the phone drawer, where the panel is a plain list. */
-// Advertising (1 Dec 2026) opens the same way, under its own button.
-const NAV_FIT = ['secSales', 'secAds'];
-function fitNavPanel(sec) {
-  if (!NAV_FIT.includes(sec.id)) return;
-  sec.style.removeProperty('--nav-left');
-  if (!sec.classList.contains('open') || window.matchMedia('(max-width:860px)').matches) return;
-  const head = document.querySelector('[aria-controls="' + sec.id + '"]'), bar = sec.offsetParent;   // its button; the top bar it hangs from
-  if (!head || !bar) return;
-  const room = document.documentElement.clientWidth - 16, width = sec.getBoundingClientRect().width;
-  const left = Math.max(16, Math.min(head.getBoundingClientRect().left, room - width));                 // screen position wanted
-  sec.style.setProperty('--nav-left', Math.round(left - bar.getBoundingClientRect().left - bar.clientLeft) + 'px');
-}
-// A window made narrower (or wider) while the panel is open: place it again.
-window.addEventListener('resize', () => document.querySelectorAll('.navsec.open').forEach(fitNavPanel));
 // Empty on purpose: the open groups were once remembered across visits and are not any more. Nothing calls it.
 function saveGroups() { /* a menu is not a shape to remember */ }
-/* ONE MENU OPEN AT A TIME, and it closes as soon as something is picked, the page is clicked, or
- * Escape is pressed. A panel hangs over the work, so it does not linger. */
+/* ONE MODULE OPEN AT A TIME (UI 6). Its screens open under it and stay open while you work (they hang over nothing); the
+ * module of the screen on view opens by itself (showTab). Folded to icons, the screens are a floating panel over the page:
+ * it closes as soon as something is picked, the page is clicked, or Escape is pressed. */
 // Click a heading: open its group (closing the others), or close it when it was the open one.
 NAV_GROUPS.forEach(g => g.head.onclick = e => {
   e.stopPropagation();
   const opening = !g.head.classList.contains('open');
   NAV_GROUPS.forEach(grp => setGroupOpen(grp, grp === g ? opening : false));
 });
-// Picking a tab inside a group closes every group.
-NAV_GROUPS.forEach(g => g.sec.addEventListener('click', e => {
-  if (e.target.closest('.nav')) NAV_GROUPS.forEach(grp => setGroupOpen(grp, false));
-}));
-// So does a click anywhere else on the page …
+// The floating panel (folded menu only) closes on a click anywhere else on the page …
 document.addEventListener('click', e => {
-  if (e.target.closest('.navgrp') || e.target.closest('.navsec')) return;
+  if (!navFly() || e.target.closest('.navgrp') || e.target.closest('.navsec')) return;
   NAV_GROUPS.forEach(grp => setGroupOpen(grp, false));
 });
-// … and the Escape key.
+// … and on the Escape key.
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') NAV_GROUPS.forEach(grp => setGroupOpen(grp, false));
+  if (e.key === 'Escape' && navFly()) NAV_GROUPS.forEach(grp => setGroupOpen(grp, false));
 });
-/* NOTHING IS RESTORED ON LOAD. A sidebar's open groups were worth remembering; a dropdown that
- * opened by itself would be a panel over the work nobody asked for. */
+// Nothing open before the first screen is shown: showTab then opens the module of that screen.
 NAV_GROUPS.forEach(g => setGroupOpen(g, false));
 
 // Drop a heading and its section once nothing inside them can be reached. Called with no argument
@@ -118,8 +102,8 @@ function syncNavGroups(allowed) {
 }
 syncNavGroups(null);
 
-// The hamburger hides the sidebar outright on a wide screen and slides it over the page on a narrow
-// one — same button, and the CSS decides which. Only the wide-screen choice is worth remembering.
+// The hamburger slides the sidebar over the page on a narrow screen (on a wide one it is not shown: the sidebar is always
+// there, and « / » folds it to icons — core/sidebar.js). navshut changes nothing on a wide screen (styles.css).
 // Is this the narrow (phone) layout, where the sidebar slides over the page?
 const NARROW = () => window.matchMedia('(max-width:860px)').matches;
 // Show or hide the sidebar. On a wide screen the choice is remembered (localStorage navShut) unless remember is false.
@@ -170,10 +154,26 @@ function navAnchorHash() {
   try { h = decodeURIComponent(String(location.hash || '').slice(1).split('?')[0]); } catch (e) { h = ''; }
   return !!h && !TABS.includes(h) && !!document.getElementById(h);
 }
+// Is the menu folded to icons on a wide screen? Then a module's screens open in a floating panel (styles.css, html.sb-mini).
+function navFly() {
+  try { return !!document.documentElement && document.documentElement.classList.contains('sb-mini') && !NARROW(); } catch (e) { return false; }
+}
+/* THE PINNED TOP BAR'S HEIGHT (UI 6): a page's own sticky bar (a toolbar, a side panel, a table's header) starts under it.
+ * Every page asks this one function (it used to measure the menu bar across the top, .side, itself). 0 when the bar is not
+ * pinned, or there is no app on the page (a test page). */
+function navTopH() {
+  try {
+    if (typeof document === 'undefined' || !document.querySelector || typeof getComputedStyle !== 'function') return 0;
+    const bar = document.querySelector('#appView .main > .topbar');
+    if (!bar || getComputedStyle(bar).position !== 'sticky') return 0;
+    return Math.round(bar.getBoundingClientRect().height);
+  } catch (e) { return 0; }
+}
 function showTab(which) {
   // A new screen opens at the top (22 Nov review: it opened at the old screen's scroll); the same screen drawn again keeps
   // its place, and so does an address pointing inside the page.
   const changed = TAB_NOW !== which;
+  const prev = TAB_NOW;
   TAB_NOW = which;
   if (changed && !navAnchorHash() && typeof window.scrollTo === 'function') window.scrollTo(0, 0);
   // (TAB_HASH is still undefined during the load-time showTab above: only 'replace' / 'push' write the address)
@@ -190,16 +190,19 @@ function showTab(which) {
   if ($('setMenu')) $('setMenu').classList.remove('open');
   $('pageTitle').textContent = TAB_TITLE[which] || '';
   // --- the menu ---
-  // Never leave the open tab sitting inside a collapsed group, and on a phone get the drawer out of
-  // the way now that a choice has been made.
-  /* The menu that holds this screen is MARKED, not opened: opening it would drop a panel over the
-   * screen somebody has just asked for. */
+  /* The module that holds this screen is MARKED (.here, the filled pill) and, in the sidebar, OPENED under its heading, the
+   * others shut (UI 6: the screens under it hang over nothing). Folded to icons, every floating panel closes instead: a panel
+   * would sit over the screen somebody has just asked for. The same screen drawn again leaves the menu as it is. On a phone,
+   * get the drawer out of the way now that a choice has been made. */
   const grp = NAV_GROUPS.find(g => g.tabs.includes(which));
   NAV_GROUPS.forEach(g => {
-    setGroupOpen(g, false);
+    if (navFly()) setGroupOpen(g, false);
+    else if (changed) setGroupOpen(g, g === grp);
     g.head.classList.toggle('here', g === grp);
   });
   if (NARROW()) setNavOpen(false, false);
+  // the trail over the title, the pill gliding to the screen picked, the cards rising into view (core/sidebar.js, core/reveal.js)
+  if (typeof sbAfterShow === 'function') sbAfterShow(which, prev);
   // --- the screen's own loader: each ensure… lives in that screen's file and loads it on the first visit ---
   if (which === 'dash') ensureDash();     // the Dashboard: what the other screens already hold, no Amazon call
   if (which === 'kw') loadNiches();       // lazy-load the niche list the first time

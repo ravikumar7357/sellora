@@ -208,8 +208,7 @@ function imStick() {
   try {
     const pane = $('paneImg');
     if (!pane || !pane.style || !pane.style.setProperty || typeof getComputedStyle !== 'function' || !document.querySelector) return;
-    const side = document.querySelector('.side');
-    const top = side && getComputedStyle(side).position === 'sticky' ? Math.round(side.getBoundingClientRect().height) : 0;
+    const top = (typeof navTopH === 'function' ? navTopH() : 0);                   // the app's pinned top bar (core/nav.js navTopH)
     pane.style.setProperty('--im-top', top + 'px');
   } catch (e) { /* no layout to measure (a test page) */ }
 }

@@ -76,11 +76,20 @@ const PIECES = [
   ['the verdict\'s reason', 'sta-why'], ['the next step\'s hold', 'sta-hold'], ['the tables\' scroll boxes', 'sta-wrap'], ['', 'xlwrap'], ['', 'px-tw'],
   ['Product Performance\'s bar', 'px-toolbar'], ['…its quick filters', 'px-row2'], ['…its date bar', 'px-hbar'], ['…its dates in words', 'px-rlabel'],
   ['…its note', 'px-note'], ['…its busy pill', 'px-busy'], ['…its stale pill', 'px-stale'], ['…its Download', 'data-px="csv"'], ['…its old view link', 'data-px="old"'],
-  ['the menu bar\'s foot', 'sidefoot'], ['Settings\' menu', 'setwrap'], ['the Guide', 'id="guideBtn"'], ['Sign out', 'id="logoutBtn"'],
+  ['the profile menu (UI 6)', 'id="profMenu"'], ['the top bar\'s test pill slot (UI 6)', 'id="envSlot"'], ['the Guide', 'id="guideBtn"'], ['Sign out', 'id="logoutBtn"'],
   ['the page title', 'id="pageTitle"'], ['the top bar', 'class="topbar"'], ['the Demo data switches', 'data-dpdemo'], ['', 'data-igdemo'],
   ['the page kit\'s explainer', 'data-pkhow'], ['the kit\'s header', 'data-pkhead'], ['the export to Excel', 'pkExportBtn'],
 ];
 PIECES.forEach(([what, s]) => ok(`the page still has ${what || s} (${s})`, SRC.includes(s)));
+// UI 6 (the sidebar): the layer's Developer setting goes into the page's own profile menu, above Sign out; its sticky bars
+// and pinned table headers measure the pinned top bar (main > .topbar), not the old menu bar across the top (.side)
+ok('the Developer setting is a row of the profile menu (#profMenu), put before Sign out',
+  /const menu = \$\('profMenu'\), out = \$\('logoutBtn'\)/.test(layJs) && /menu\.insertBefore\(dev, out\)/.test(layJs) && !/sx-acct-btn/.test(layJs));
+ok('…and the layer no longer builds an account menu of its own (no .sx-acct button, menu or who line in its CSS)',
+  !/\.sx-acct(?:-btn|-menu|-who)?\b(?!-dev)/.test(layCss) && /#profMenu \.sx-acct-dev/.test(layCss));
+ok('the sticky bars and pinned headers measure the top bar (main > .topbar), never the sidebar',
+  /q\('#appView \.main > \.topbar'\)/.test(layJs) && !/q\('\.side'\)/.test(layJs) && !/\.side \.navgrp/.test(layCss));
+ok('the TEST LINK pill is found in the top bar\'s slot too (#envSlot)', /\$\('envSlot'\)/.test(layJs));
 const WORDS = [
   ["the no-target sentence (search-terms.js STA_NOTGT)", "const STA_NOTGT = 'Has orders · not judged (no target)'"],
   ['the no-unit-cost hold (search-terms.js r.hold)', "r.hold = 'No unit cost: profit not judged'"],
