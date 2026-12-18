@@ -160,7 +160,7 @@ const slideOk = m => m.open && m.sliding && m.ms === 200 && m.labels.length >= 2
 // as the freshness dot's pulse while a page loads, does not count), at most 2 s
 const MENU_STILL = `new Promise(res => { const t0 = performance.now(); const f = () => {
   const moving = document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime !== Infinity && a.effect.target && a.effect.target.closest && a.effect.target.closest('#sideNav, .topbar'));
-  if (!moving || performance.now() - t0 > 2000) res(!moving); else requestAnimationFrame(f); }; f(); })`;
+  if (!moving || performance.now() - t0 > 2000) res(!moving); else requestAnimationFrame(f); }; f(); setTimeout(() => res(false), 2200); })`;
 // a screen drawn: the page's size and the screen's number of elements unchanged for 300 ms, at least min ms after it showed
 // (its first reads come from the stand-ins at once), at most 3 s
 const QUIET = (pane, min) => `new Promise(res => { const t0 = performance.now(); let last = '', since = t0; const f = () => {
@@ -168,8 +168,9 @@ const QUIET = (pane, min) => `new Promise(res => { const t0 = performance.now();
   const k = d.scrollWidth + ',' + d.scrollHeight + ',' + (p ? p.getElementsByTagName('*').length : 0);
   if (k !== last) { last = k; since = now; }
   if ((now - since >= 300 && now - t0 >= ${min}) || now - t0 >= 3000) res(Math.round(now - t0)); else setTimeout(f, 50); }; f(); })`;
-// two frames and a little more: what a scroll handler that waits for the next frame (the layout's pins) needs
-const FRAMES = `new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60))))`;
+// two frames and a little more: what a scroll handler that waits for the next frame (the layout's pins) needs (at most
+// 300 ms: every wait here also ends on a timer, so a browser that stops drawing frames cannot hold the test)
+const FRAMES = `new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60))); setTimeout(r, 300); })`;
 
 /** A REAL click on a menu button (the mouse moved to its middle, pressed and released there), once the menu is still. The
  *  menu never scrolls the page smoothly, so the harness's waits for a page to stop scrolling (≥ 0.64 s a click) are not
@@ -352,7 +353,7 @@ async function runSales() {
   // as soon as Listing Optimiser has slid into sight (not a fixed wait: the slide's own time limit runs in real time, so
   // on a busy machine a fixed 250 ms could land after it)
   await ev(`new Promise(res => { const t0 = performance.now(); const f = () => { const s = document.getElementById('secListing').getBoundingClientRect(), b = document.getElementById('tabOpt').getBoundingClientRect();
-    if (b.top + b.height / 2 + 4 < s.bottom || performance.now() - t0 > 500) res(true); else requestAnimationFrame(f); }; f(); })`);
+    if (b.top + b.height / 2 + 4 < s.bottom || performance.now() - t0 > 500) res(true); else requestAnimationFrame(f); }; f(); setTimeout(() => res(true), 600); })`);
   await rawClick('#tabOpt');
   await sleep(400);
   const c1 = await ev(`window.__during.filter(x => x.on === 'tabOpt')`);
