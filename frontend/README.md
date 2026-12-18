@@ -183,7 +183,9 @@ headless Chrome on every screen, with names at 1280 px and folded; no page wider
 bar wrapping only when it must; the groups with names, folded and on a phone; the times; clicks while things move; the
 rights, the 4 controls, the pill; motion still on with the computer's reduced-motion setting and off with ✨ off; the
 animation code failing; a stand-in ⏱ Speed button; the phone; screenshots in `SIDEBAR_SHOTS` or the OS temp folder). It
-waits for the thing itself (the menu still, a screen done drawing), not for fixed times. On GitHub, `scripts/run-tests.js`
+waits for the thing itself (the menu still, a screen done drawing), not for fixed times. A check that measures time (a
+frame's length, an animation's duration, a timer, a click landing mid-move) is strict on a PC but only a WARN on CI
+(`CI` set): GitHub's small shared runner cannot time frames reliably. What is on screen stays strict everywhere. On GitHub, `scripts/run-tests.js`
 also writes each failed check as an annotation on the run, readable without the log (which needs admin rights).
 
 ## The tables (Tabulator)
