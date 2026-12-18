@@ -184,6 +184,7 @@ async function menuClick(sel) {
   await H.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: b.x, y: b.y });
   await H.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: b.x, y: b.y, button: 'left', clickCount: 1 });
   await H.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: b.x, y: b.y, button: 'left', clickCount: 1 });
+  await H.ev(MENU_STILL);                    // and what the click started in the menu has ended (a check mid-move uses rawClick)
 }
 
 /** Open a screen the way a person does: its module's heading (when its screens are not showing), then its own button. */
@@ -282,6 +283,7 @@ async function runSales() {
   console.log('== the groups: a label at the left edge, its screens one step in ==');
   await Hm(`showTab('health')`);
   await sleep(700);
+  await ev(MENU_STILL);                                                  // the screens have ended their slide in (measured where they stay)
   const gOpen = await ev(GROUPS('secListing'));
   ok('with names: in every Listing group the label stays at the left edge, its screens sit 14 px in, a thin guide line down their left (from under the label to the last screen, left of the pills)', groupsOk(gOpen), gOpen);
   ok('…and Listing (a module with groups) has no line of its own; Reimbursement (no groups) keeps its line', gOpen.own === 'rgba(0, 0, 0, 0)'
@@ -347,7 +349,10 @@ async function runSales() {
   await send('Animation.enable');
   await send('Animation.setPlaybackRate', { playbackRate: 0.2 });
   await rawClick('#grpListing');
-  await sleep(250);
+  // as soon as Listing Optimiser has slid into sight (not a fixed wait: the slide's own time limit runs in real time, so
+  // on a busy machine a fixed 250 ms could land after it)
+  await ev(`new Promise(res => { const t0 = performance.now(); const f = () => { const s = document.getElementById('secListing').getBoundingClientRect(), b = document.getElementById('tabOpt').getBoundingClientRect();
+    if (b.top + b.height / 2 + 4 < s.bottom || performance.now() - t0 > 500) res(true); else requestAnimationFrame(f); }; f(); })`);
   await rawClick('#tabOpt');
   await sleep(400);
   const c1 = await ev(`window.__during.filter(x => x.on === 'tabOpt')`);
@@ -411,8 +416,10 @@ async function runSales() {
   ok('…and moving away hides it', !(await ev(`document.getElementById('navTip').classList.contains('on')`)));
   await click('#grpListing');
   await sleep(400);
+  await ev(MENU_STILL);                                                  // the screens have ended their slide in (measured where they stay)
   const fly = await ev(`(() => { const s = document.getElementById('secListing'), r = s.getBoundingClientRect(), cs = getComputedStyle(s); return { open: s.classList.contains('open'), fixed: cs.position === 'fixed', left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom), title: getComputedStyle(s, '::before').content, inView: r.top >= 0 && r.bottom <= innerHeight }; })()`);
   ok('a click on a module\'s icon: its screens in a floating panel beside it, titled with its name, inside the window', fly.open && fly.fixed && fly.left >= 76 && fly.left <= 90 && fly.title === '"Listing"' && fly.inView, fly);
+  await ev(MENU_STILL);                                                  // the screens have ended their slide in (measured where they stay)
   const gFly = await ev(GROUPS('secListing'));
   ok('…the same groups there: each label at the left edge, its screens 14 px in with the guide line; the panel keeps its whole border', groupsOk(gFly) && gFly.panel && gFly.own !== 'rgba(0, 0, 0, 0)', gFly);
   await shot('collapsed-flyout');
@@ -668,6 +675,7 @@ async function runSales() {
   await shot('phone-drawer');
   const phoneTab = (await ev(`!document.getElementById('grpListing').classList.contains('open')`)) ? '#grpListing' : null;
   if (phoneTab) { await click('#grpListing'); await sleep(500); }
+  await ev(MENU_STILL);                                                  // the screens have ended their slide in (measured where they stay)
   const gPhone = await ev(GROUPS('secListing'));
   ok('the drawer shows the same groups: each label at the left edge, its screens 14 px in with the guide line', groupsOk(gPhone) && !gPhone.panel, gPhone);
   await shot('phone-drawer-groups');
