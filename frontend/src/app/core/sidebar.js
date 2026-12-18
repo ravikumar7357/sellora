@@ -8,29 +8,22 @@
  * Does, in the top bar: the trail over the page title (module › group); the profile menu (who is signed in, Settings,
  * Access, Guide, Sign out — each button keeps the handler settings.js, nav.js and auth.js give it); the TEST LINK pill of
  * the ERP data preview, moved into the bar.
- * Decides NOTHING about what is open or shown: core/nav.js does (showTab, setGroupOpen; the classes are the state). Every
- * move here is only a look: with ✨ off, reduced motion, an old browser or an error, everything is simply there at once.
+ * Decides NOTHING about what is open or shown: core/nav.js does (showTab, setGroupOpen; the classes are the state).
+ * MOVES NOTHING ITSELF: every move (the slide, the glide, the pill's half, the timings, the ✨ switch) is in the one shared
+ * helper, core/reveal.js (rvSlide, rvCascade, rvGlide, rvSlidePseudo, rvOn, RV_MS); this file only says when. With ✨ off, an
+ * old browser or an error, everything is simply there at once.
  * The badge counts are the page's own: Sales Alerts' "products to watch" (sales/sales-alerts.js alFor, the number the
  * Dashboard shows) and the bell's "new on your tasks" (sales/tasks.js tkBellUnseen). Nothing is loaded for them.
- * Main functions: sbMotion, sbSetMini, navSlide, navFlyPlace, sbTipShow, sbAfterShow, sbCrumb, sbGlide, sbLdSync, sbProfOpen,
+ * Main functions: sbSetMini, navSlide, navFlyPlace, sbTipShow, sbAfterShow, sbCrumb, sbGlide, sbLdSync, sbProfOpen,
  * sbProfFill, sbBadges, sbEnvMove. */
 
 /* var, not const: nav.js calls navSlide and sbAfterShow while the page is still being set up, before this file has run (they
    are function declarations, so they exist; everything they use does not yet). Until SB_READY both do nothing. */
 var SB_READY = false;
-const SB_LS = { nav: 'selloraNav', fx: 'selloraDashFx' };
-const SB = { quiet: false, tip: null, tipFor: null, flyHead: null, wasNarrow: false, glide: null };
+const SB_LS = { nav: 'selloraNav' };
+const SB = { quiet: false, tip: null, tipFor: null, flyHead: null, wasNarrow: false };
 const sbGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const sbSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* a private window: not remembered */ } };
-const sbReduce = () => { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
-// Moves only with ✨ on (the same choice as the Dashboard's, core/dashboard.js) and no reduced-motion setting on the computer.
-const sbMotion = () => sbGet(SB_LS.fx) !== '0' && !sbReduce();
-const sbStillSync = () => document.documentElement.classList.toggle('sb-still', !sbMotion());
-// A soft spring: quick out, a touch past the mark, settled. Where the browser has no linear() easing, a plain ease-out.
-const SB_EASE = (() => {
-  const spring = 'linear(0, 0.06 3%, 0.24 8%, 0.5 15%, 0.76 24%, 0.92 33%, 1.01 43%, 1.025 52%, 1.015 62%, 1.004 76%, 1)';
-  try { return window.CSS && CSS.supports && CSS.supports('animation-timing-function', spring) ? spring : 'cubic-bezier(.22,1,.36,1)'; } catch (e) { return 'cubic-bezier(.22,1,.36,1)'; }
-})();
 const sbName = el => { const l = el && el.querySelector('.navlbl'); return ((l || el || {}).textContent || '').replace(/\s+/g, ' ').trim(); };
 const sbGroupOf = t => NAV_GROUPS.find(g => g.tabs.includes(t)) || null;
 const sbShown = el => !!(el && el.getClientRects().length);
@@ -68,60 +61,25 @@ function sbSetMini(on, remember) {
     if (g && !g.head.classList.contains('hide')) setGroupOpen(g, true);
   } finally { SB.quiet = false; }
   // the pages' own sticky bars and charts measure again once the width has settled
-  setTimeout(() => { try { window.dispatchEvent(new Event('resize')); } catch (e) { /* an old browser: they measure on the next scroll */ } }, sbMotion() ? 360 : 0);
+  setTimeout(() => { try { window.dispatchEvent(new Event('resize')); } catch (e) { /* an old browser: they measure on the next scroll */ } }, rvOn() ? RV_MS.fold + 40 : 0);
 }
 
 /* ---------- a module's screens: sliding open and shut, or the floating panel ---------- */
-function sbSlideStop(sec) {
-  const a = sec.__sbAnim;
-  if (!a) return -1;
-  const h = sec.getBoundingClientRect().height;
-  sec.__sbAnim = null;
-  clearTimeout(sec.__sbT);
-  try { a.cancel(); } catch (e) { /* already over */ }
-  (sec.__sbKids || []).forEach(k => { try { k.cancel(); } catch (e) { /* over */ } });
-  sec.__sbKids = null;
-  sec.classList.remove('is-sliding', 'is-closing');
-  return h;
-}
-/* Called by core/nav.js setGroupOpen each time a group opens or shuts (the classes are already set). With names: the section
-   slides (its height, then back to the page's own sizes). Folded: the floating panel is placed beside its icon. */
+/* Called by core/nav.js setGroupOpen each time a group opens or shuts (the classes are already set). With names (and in the
+   phone drawer): the section slides (core/reveal.js rvSlide). Folded: the floating panel is placed beside its icon, and its
+   labels and screens come in the same way (rvCascade). */
 function navSlide(g, open) {
   if (!SB_READY || !g || !g.sec) return;
   const sec = g.sec;
   try {
-    const from = sbSlideStop(sec);
-    if (navFly()) { if (open) navFlyPlace(g); else if (SB.flyHead === g.head) SB.flyHead = null; return; }
-    if (SB.quiet || !sbMotion() || typeof sec.animate !== 'function' || NARROW() && !sbShown($('sideNav'))) return;
-    if (open) sbTipHide();
-    const cs = getComputedStyle(sec);
-    const mt = cs.marginTop, mb = cs.marginBottom;
-    if (!open) sec.classList.add('is-closing');          // keeps it on screen while it shuts (styles.css)
-    sec.classList.add('is-sliding');
-    const full = sec.scrollHeight;
-    const h0 = from >= 0 ? from : open ? 0 : sec.getBoundingClientRect().height;
-    const shut = { height: '0px', marginTop: '0px', marginBottom: '0px', opacity: 0 };
-    const whole = { height: full + 'px', marginTop: mt, marginBottom: mb, opacity: 1 };
-    const start = from >= 0 ? { height: h0 + 'px', marginTop: mt, marginBottom: mb, opacity: 1 } : open ? shut : whole;
-    const ms = open ? 420 : 260;
-    const anim = sec.animate([start, open ? whole : shut], { duration: ms, easing: open ? SB_EASE : 'cubic-bezier(.4,0,.2,1)' });
-    sec.__sbAnim = anim;
-    // opening, the screens come in one after another (a dozen at most: a big menu never waits)
-    if (open) {
-      sec.__sbKids = [...sec.querySelectorAll('.nav:not(.hide), .navcol-h')].filter(sbShown).slice(0, 14).map((k, i) =>
-        k.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }],
-          { duration: 260, delay: 30 + i * 16, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
+    if (navFly()) {
+      rvSlideStop(sec);
+      if (open) { navFlyPlace(g); if (!SB.quiet) rvCascade(sec); } else if (SB.flyHead === g.head) SB.flyHead = null;
+      return;
     }
-    const done = () => {
-      if (sec.__sbAnim !== anim) return;
-      sec.__sbAnim = null;
-      sec.__sbKids = null;
-      clearTimeout(sec.__sbT);
-      sec.classList.remove('is-sliding', 'is-closing');
-    };
-    anim.onfinish = done;
-    anim.oncancel = done;
-    sec.__sbT = setTimeout(() => { try { anim.cancel(); } catch (e) { /* over */ } done(); }, ms + 400);   // a frozen tab never leaves it half-open
+    if (SB.quiet || NARROW() && !sbShown($('sideNav'))) { rvSlideStop(sec); return; }
+    if (open) sbTipHide();
+    rvSlide(sec, open);                                  // from where a slide in progress was (it stops that one itself)
   } catch (e) {
     sec.classList.remove('is-sliding', 'is-closing');
   }
@@ -207,35 +165,14 @@ function sbCrumbSet(parts) {
     box.appendChild(s);
   });
 }
-// The dark pill glides from the screen left to the screen picked (in the same module, the menu with names, ✨ on).
+// The dark pill glides from the screen left to the screen picked (in the same open module, the menu with names; core/reveal.js
+// rvGlide moves it, with ✨ on).
 function sbGlide(which, prev) {
-  if (!prev || prev === which || !sbMotion() || navFly() || NARROW()) return;
+  if (!prev || prev === which || !rvOn() || navFly() || NARROW()) return;
   const a = $('tab' + capId(prev)), b = $('tab' + capId(which));
   const sec = b && b.closest('.navsec');
-  if (!a || !sec || sec !== a.closest('.navsec') || !sec.classList.contains('open') || sec.__sbAnim || typeof sec.animate !== 'function') return;
-  const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(), rs = sec.getBoundingClientRect();
-  if (!ra.height || !rb.height) return;
-  sbGlideStop();
-  const gh = document.createElement('div');
-  gh.className = 'nav-ghost';
-  gh.setAttribute('aria-hidden', 'true');
-  gh.style.cssText = `left:${rb.left - rs.left - sec.clientLeft}px;top:${rb.top - rs.top - sec.clientTop + sec.scrollTop}px;width:${rb.width}px;height:${rb.height}px`;
-  sec.appendChild(gh);
-  b.classList.add('nav-glide');
-  const anim = gh.animate([{ transform: `translate(${ra.left - rb.left}px,${ra.top - rb.top}px)`, width: ra.width + 'px', height: ra.height + 'px' },
-    { transform: 'none', width: rb.width + 'px', height: rb.height + 'px' }], { duration: 380, easing: SB_EASE });
-  const done = () => { if (SB.glide && SB.glide.gh === gh) sbGlideStop(); };
-  SB.glide = { gh, b, anim, t: setTimeout(done, 800) };
-  anim.onfinish = done;
-}
-function sbGlideStop() {
-  const g = SB.glide;
-  if (!g) return;
-  SB.glide = null;
-  clearTimeout(g.t);
-  try { g.anim.cancel(); } catch (e) { /* over */ }
-  g.gh.remove();
-  g.b.classList.remove('nav-glide');
+  if (!a || !sec || sec !== a.closest('.navsec') || !sec.classList.contains('open') || sec.__rvAnim) return;
+  rvGlide(sec, a, b);
 }
 // Settings and Access are pages of the profile menu (settings.js openSetPage): no module is "here" then; the trail says Account.
 function sbSetPageSync() {
@@ -254,16 +191,13 @@ function sbLdSync() {
   const want = dark ? 'dark' : 'light';
   pill.querySelectorAll('.ldbtn').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.ld === 'dark') === dark)));
   if (pill.dataset.on === want) return;
-  // the raised half slides across even while theme.js holds every transition still for the colour swap (a Web Animation)
+  // the raised half slides across even while theme.js holds every transition still for the colour swap (core/reveal.js)
   let before = '';
   try { before = getComputedStyle(pill, '::before').transform; } catch (e) { before = ''; }
   const first = !pill.dataset.on;
   pill.dataset.on = want;
-  if (first || !sbMotion() || typeof pill.animate !== 'function') return;
-  try {
-    const after = getComputedStyle(pill, '::before').transform;
-    if (before && after && before !== after) pill.animate([{ transform: before }, { transform: after }], { duration: 420, easing: SB_EASE, pseudoElement: '::before' });
-  } catch (e) { /* it is simply there */ }
+  if (first) return;
+  try { rvSlidePseudo(pill, '::before', before, getComputedStyle(pill, '::before').transform); } catch (e) { /* it is simply there */ }
 }
 
 /* ---------- the profile menu ---------- */
@@ -336,15 +270,7 @@ function sbEnvMove() {
 /* ---------- set up once ---------- */
 (() => {
   try {
-    sbStillSync();
-    const fx = $('fxBtn');
-    if (fx) fx.addEventListener('click', () => setTimeout(sbStillSync, 0));
-    try {
-      const mq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
-      if (mq && mq.addEventListener) mq.addEventListener('change', sbStillSync);
-    } catch (e) { /* read again on the next ✨ press */ }
-    window.addEventListener('storage', e => { if (e.key === SB_LS.fx) sbStillSync(); });
-
+    // (✨, the one motion switch, is wired in core/reveal.js, which runs just before this file)
     // « / »
     if ($('navMini')) $('navMini').addEventListener('click', e => {
       e.stopPropagation();

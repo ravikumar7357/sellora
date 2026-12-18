@@ -857,13 +857,14 @@ async function ensureDash() {
   const settle = () => { if (!dashShown() || document.visibilityState === 'hidden') { dashStop(); dashKillAll(); } };
   if (pane && typeof MutationObserver === 'function') new MutationObserver(settle).observe(pane, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', settle);
-  // ✨: aria-pressed = the choice; the title also says when the computer's reduced-motion setting keeps it still.
+  // ✨: aria-pressed = the choice. It is the one motion switch of the menu, the top bar and the cards too (core/reveal.js, which
+  // does not read the computer's reduced-motion setting); the title says when the Dashboard's and Sales' own charts still do.
   const btn = $('fxBtn');
   const sync = () => {
     if (!btn) return;
     const on = dashFxSaved();
     btn.setAttribute('aria-pressed', String(on));
-    btn.title = 'Animation (Dashboard and Sales): ' + (on ? (dashReduce() ? 'on, but your computer asks for reduced motion' : 'on') : 'off');
+    btn.title = 'Animation: ' + (on ? 'on' + (dashReduce() ? ' (the Dashboard and Sales charts stay still: your computer asks for reduced motion)' : '') : 'off');
   };
   if (btn) btn.addEventListener('click', async () => {
     dashSet(DASH_LS.fx, dashFxSaved() ? '0' : '1');

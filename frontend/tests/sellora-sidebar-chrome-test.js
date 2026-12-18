@@ -1,4 +1,4 @@
-/* OUR OWN TEST: the sidebar and the top bar (UI 6, 17 Dec 2026) in a real browser (headless Chrome), with REAL clicks (the mouse
+/* OUR OWN TEST: the sidebar and the top bar (UI 6, 17–18 Dec 2026) in a real browser (headless Chrome), with REAL clicks (the mouse
  * moved to the button, pressed and released), on EVERY screen in the menu. Two sets of stand-ins, as in
  * tests/sellora-dark-chrome-test.js (imported, not changed): the Advertising pages on tests/sellora-ads-harness.js, every
  * other screen on tests/sellora-variation-harness.js. Every outside address is blocked: nothing goes to Amazon, Supabase,
@@ -15,14 +15,18 @@
  *   - the 4 controls as before: 🌙 / ☀️, ✨, 🔔 (its panel), the profile menu (Settings, Access, Guide, Sign out, the
  *     layout's Developer setting); the Light / Dark pill and 🌙 always agree;
  *   - the badges: Sales Alerts' and Action Tracker's numbers are the page's own; the module shows the sum while shut;
- *   - motion: the slide, the glide and the rising cards happen with ✨ on; nothing moves with ✨ off or reduced motion;
- *     with the animation code failing (no Web Animations, no IntersectionObserver) every menu and card still shows;
- *     nothing in the fold takes a long frame;
+ *   - the groups: in a module with groups the label stays at the left edge and its screens sit one step (14 px) in, with a
+ *     thin guide line down their left — with names, in the floating panel (folded) and in the phone drawer;
+ *   - motion: ✨ is the ONE switch. ✨ on: the slide (the group labels fade in first, then the screens 28 ms apart), the
+ *     glide, the fold and the rising cards happen, at the times of core/reveal.js (hover 120 ms, chevron 150, fold 190) —
+ *     and still with the computer's reduced-motion setting on; ✨ off: nothing moves. Clicks work while things move (the
+ *     animations slowed down for that check). With the animation code failing (no Web Animations, no
+ *     IntersectionObserver) every menu and card still shows; nothing in the fold takes a long frame;
  *   - a ⏱ Speed button at the bottom right (a stand-in: the real one is added by the test site, not by this repo) is never
  *     covered, wide, folded or on a phone;
  *   - the phone (390 × 844): the ☰ drawer, closed after a pick; the top bar's controls all on screen and working.
  * Screenshots (SIDEBAR_SHOTS=<dir>, else <OS temp>/sellora-sidebar-chrome): expanded, collapsed (+ the floating panel),
- * light, dark, phone (drawer shut and open), and every screen.
+ * light, dark, the Listing groups, phone (drawer shut, open, with the Listing groups), and every screen.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0, except in CI (CI=true), where it is required.
  *   node tests/sellora-sidebar-chrome-test.js            everything
  *   node tests/sellora-sidebar-chrome-test.js sales,st   only these screens in the every-screen part */
@@ -92,6 +96,34 @@ const FREE = sel => `(() => { const e = document.querySelector(${J(sel)}); if (!
 const SPEED = `(() => { if (document.getElementById('sxSpeedStandin')) return true; const b = document.createElement('button'); b.id = 'sxSpeedStandin'; b.type = 'button';
   b.textContent = '⏱ Speed'; b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:40;padding:8px 12px'; window.__speed = 0; b.onclick = () => { window.__speed++; }; document.body.appendChild(b); return true; })()`;
 
+// a module's groups: each label, its screens and its guide line (with names, in the floating panel, in the phone drawer)
+const GROUPS = sec => `(() => { const s = document.getElementById(${J(sec)}); const shown = e => !!e.getClientRects().length;
+  const cols = [...s.querySelectorAll(':scope > .navcol')].filter(shown).map(c => {
+    const h = c.querySelector('.navcol-h').getBoundingClientRect(), pages = [...c.querySelectorAll(':scope > .nav')].filter(shown).map(p => p.getBoundingClientRect());
+    const be = getComputedStyle(c, '::before'), cr = c.getBoundingClientRect();
+    const x = cr.left + parseFloat(be.left), top = cr.top + parseFloat(be.top), bottom = cr.bottom - parseFloat(be.bottom);
+    return { label: Math.round(h.left), step: Math.round(pages[0].left - h.left), line: be.content !== 'none' && be.width === '1.5px', under: top >= h.bottom - 0.5,
+      reaches: Math.abs(bottom - pages[pages.length - 1].bottom) <= 4, leftOf: x >= h.left && x + 1.5 <= pages[0].left - 2 };
+  });
+  return { cols, own: getComputedStyle(s).borderLeftColor, panel: getComputedStyle(s).position === 'fixed' }; })()`;
+const groupsOk = g => !!g && g.cols.length >= 2 && g.cols.every(c => c.step === 14 && c.line && c.under && c.reaches && c.leftOf) && g.cols.every(c => c.label === g.cols[0].label);
+// how long the menu's and the top bar's own transitions take (0s each with ✨ off)
+const DURS = `(() => { const d = (sel, pseudo) => getComputedStyle(document.querySelector(sel), pseudo || null).transitionDuration;
+  return { fold: d('#sideNav'), chevron: d('#grpListing .caret'), screen: d('#tabOpt'), module: d('#grpListing'), theme: d('#themeBtn'), profile: d('#profBtn'), pill: d('#ldPill', '::before') }; })()`;
+const DURS_ON = { fold: '0.19s', chevron: '0.15s', screen: '0.12s, 0.12s', module: '0.12s, 0.12s, 0.12s', theme: '0.12s, 0.12s, 0.12s', profile: '0.12s, 0.12s', pill: '0.18s' };
+const dursAre = (d, want) => Object.keys(want).every(k => d[k] === want[k]);
+const dursOff = d => Object.values(d).every(v => /^0s(, 0s)*$/.test(v));
+// a module opening, pressed from a script so nothing has ended before it is read: the section's slide, each label's and screen's
+const SLIDE = grp => `(() => { const g = NAV_GROUPS.find(x => x.key === ${J(grp)}); const s = g.sec, shown = e => !!e.getClientRects().length, t = a => a.effect.getTiming();
+  const web = e => e.getAnimations().find(a => !(a instanceof CSSTransition) && !(a instanceof CSSAnimation));     // ours, not a hover's
+  g.head.click();
+  const own = web(s);
+  const labels = [...s.querySelectorAll('.navcol-h')].filter(shown).map(h => { const a = web(h); return a ? [t(a).delay, t(a).duration] : null; });
+  const pages = [...s.querySelectorAll('.nav:not(.hide)')].filter(shown).map(p => { const a = web(p); return a ? t(a).delay : null; });
+  return { open: s.classList.contains('open'), sliding: s.classList.contains('is-sliding'), ms: own ? t(own).duration : null, labels, pages }; })()`;
+const slideOk = m => m.open && m.sliding && m.ms === 200 && m.labels.length >= 2 && m.labels.every(l => l && l[0] === 0 && l[1] === 120) && m.pages.every(d => d != null)
+  && m.pages.slice(1, 9).every((d, i) => d - m.pages[i] === 28) && Math.max(...m.labels.map(l => l[0])) < Math.min(...m.pages);
+
 /** Open a screen the way a person does: its module's heading (when its screens are not showing), then its own button. */
 async function openByMenu(s) {
   const { Hm, ev, click, until } = H;
@@ -99,7 +131,7 @@ async function openByMenu(s) {
   else {
     const g = await Hm(`(NAV_GROUPS.find(g => g.tabs.includes(${J(s.tab)})) || {}).key || ''`);
     const head = '#grp' + cap(g);
-    if (!(await ev(`document.querySelector(${J(head)}).classList.contains('open')`))) { await click(head); await sleep(560); }
+    if (!(await ev(`document.querySelector(${J(head)}).classList.contains('open')`))) { await click(head); await sleep(400); }
     await click('#tab' + cap(s.tab));
   }
   await until(`(() => { const p = document.getElementById(${J(s.pane)}); return !!p && !p.classList.contains('hide'); })()`, 12000, s.title + ' shown');
@@ -182,21 +214,92 @@ async function runSales() {
     ok('…then it is simply open, at its own height, with nothing left on it', !end.sliding && end.open && Math.abs(end.h - end.full) <= 1 && !/height/.test(end.style), end);
     ok('…and only one module is open at a time', (await ev(`document.querySelectorAll('#sideNav .navsec.open').length`)) === 1);
   }
+  console.log('== the groups: a label at the left edge, its screens one step in ==');
+  await Hm(`showTab('health')`);
+  await sleep(700);
+  const gOpen = await ev(GROUPS('secListing'));
+  ok('with names: in every Listing group the label stays at the left edge, its screens sit 14 px in, a thin guide line down their left (from under the label to the last screen, left of the pills)', groupsOk(gOpen), gOpen);
+  ok('…and Listing (a module with groups) has no line of its own; Reimbursement (no groups) keeps its line', gOpen.own === 'rgba(0, 0, 0, 0)'
+    && (await ev(`getComputedStyle(document.getElementById('secReimb')).borderLeftColor`)) !== 'rgba(0, 0, 0, 0)');
+  ok('…the screen on view keeps its dark pill (the › at its end)', await ev(`(() => { const b = document.getElementById('tabHealth'); return b.classList.contains('on') && getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)' && getComputedStyle(b, '::before').width === '14px'; })()`));
+  await shot('groups-listing');
+
+  console.log('== motion with ✨ on: the times (core/reveal.js) ==');
+  await Hm(`showTab('sales')`);
+  await sleep(500);
+  const d1 = await ev(DURS);
+  ok('hover and colour changes 120 ms, the chevron 150 ms, the fold 190 ms, the Light / Dark pill 180 ms', dursAre(d1, DURS_ON), d1);
+  // shut again while it is still opening (its slide held 80 ms in, so a busy page cannot change the moment): it turns back
+  // from the height it had reached
+  const rev = await Hm(`(() => { const g = NAV_GROUPS.find(x => x.key === 'listing'), web = e => e.getAnimations().find(x => !(x instanceof CSSTransition) && !(x instanceof CSSAnimation));
+    g.head.click(); const a = web(g.sec); a.pause(); a.currentTime = 80;
+    const full = g.sec.scrollHeight, at = g.sec.getBoundingClientRect().height;
+    g.head.click(); const b = web(g.sec); const k = b ? b.effect.getKeyframes() : [];
+    return { closing: g.sec.classList.contains('is-closing'), at: Math.round(at), from: k[0] ? Math.round(parseFloat(k[0].height)) : -1, to: k[1] ? parseFloat(k[1].height) : -1, full }; })()`);
+  ok('a module shut again while it is still opening turns back from where it was (no jump)', rev.closing && rev.from > 0 && rev.from === rev.at && rev.from < rev.full + 40 && rev.to === 0, rev);
+  await sleep(500);
+  const m1 = await Hm(SLIDE('listing'));
+  ok('a module opening: its section slides open in 200 ms; every group label fades in first (120 ms), then its screens one after another, 28 ms apart', slideOk(m1), m1);
+  await sleep(700);
+  const f1 = await Hm(`(() => { document.getElementById('navMini').click(); return document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.id === 'sideNav' && a.transitionProperty === 'width').map(a => a.effect.getTiming().duration); })()`);
+  ok('the menu folds in 190 ms (a transition of its width)', f1.length === 1 && f1[0] === 190, f1);
+  await sleep(500);
+  await Hm(`document.getElementById('navMini').click()`);
+  await sleep(500);
+
   // the glide: Sales Dashboard → Profit & Margin, in the same module (Sales opened again: Listing was opened above)
   await Hm(`showTab('sales')`);
   if (!(await ev(`document.getElementById('grpSales').classList.contains('open')`))) await click('#grpSales');
   await sleep(700);
-  {
-    const b = await H.box('#tabProfit');
+  // every copy of the pill that glides is noted the moment it is made (it lands in 120 ms: too quick to catch by asking after)
+  const watchGlide = `(() => { window.__ghost = []; const s = document.getElementById('secSales'); if (window.__ghostMo) window.__ghostMo.disconnect();
+    window.__ghostMo = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('nav-ghost')) { const a = n.getAnimations()[0]; window.__ghost.push({ ms: a ? a.effect.getTiming().duration : 0, glide: document.querySelectorAll('#secSales .nav-glide').length }); } })));
+    window.__ghostMo.observe(s, { childList: true }); return true; })()`;
+  const rawClick = async sel => {
+    const b = await H.box(sel);
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: b.x, y: b.y });
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: b.x, y: b.y, button: 'left', clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: b.x, y: b.y, button: 'left', clickCount: 1 });
-    const g1 = await ev(`(() => ({ ghost: document.querySelectorAll('#secSales .nav-ghost').length, glide: document.getElementById('tabProfit').classList.contains('nav-glide') }))()`);
-    ok('picking a screen in the same module: the dark pill glides from the old screen to it', g1.ghost === 1 && g1.glide, g1);
-    await sleep(900);
+  };
+  {
+    await ev(watchGlide);
+    await rawClick('#tabProfit');
+    await sleep(60);
+    const g1 = await ev(`window.__ghost`);
+    ok('picking a screen in the same module: the dark pill glides from the old screen to it, in 120 ms', g1.length === 1 && g1[0].ms === 120 && g1[0].glide === 1, g1);
+    await sleep(500);
     const g2 = await ev(`(() => ({ ghost: document.querySelectorAll('.nav-ghost').length, glide: document.querySelectorAll('.nav-glide').length, on: document.getElementById('tabProfit').classList.contains('on'), bg: getComputedStyle(document.getElementById('tabProfit')).backgroundColor }))()`);
     ok('…and lands: the copy gone, the screen\'s own pill showing', !g2.ghost && !g2.glide && g2.on && g2.bg !== 'rgba(0, 0, 0, 0)', g2);
   }
+
+  console.log('== clicks work while things move (every animation slowed 5× for this check) ==');
+  await Hm(`showTab('dash')`);                                                              // no module open above Listing: nothing above it shuts while it opens
+  await sleep(600);
+  // the moment of each click, as the page saw it: was the menu still moving?
+  await ev(`(() => { window.__during = []; document.addEventListener('click', e => { const s = document.getElementById('secListing');
+    window.__during.push({ on: (e.target.closest('[id]') || {}).id || '', sliding: s.classList.contains('is-sliding'),
+      folding: document.getAnimations().some(a => a.effect && a.effect.target && a.effect.target.id === 'sideNav' && a.playState === 'running') }); }, true); return true; })()`);
+  await send('Animation.enable');
+  await send('Animation.setPlaybackRate', { playbackRate: 0.2 });
+  await rawClick('#grpListing');
+  await sleep(250);
+  await rawClick('#tabOpt');
+  await sleep(400);
+  const c1 = await ev(`window.__during.filter(x => x.on === 'tabOpt')`);
+  ok('a click on a screen while its module is still sliding open opens it (Listing Optimiser)', c1.length === 1 && c1[0].sliding && (await Hm('TAB_NOW')) === 'opt', { c1, now: await Hm('TAB_NOW') });
+  await sleep(600);
+  await rawClick('#navMini');
+  await sleep(200);
+  await rawClick('#tabDash');
+  await sleep(400);
+  const c2 = await ev(`window.__during.filter(x => x.on === 'tabDash')`);
+  ok('a click on the Dashboard while the menu is still folding opens it', c2.length === 1 && c2[0].folding && (await Hm('TAB_NOW')) === 'dash', { c2, now: await Hm('TAB_NOW') });
+  await sleep(1200);
+  await send('Animation.setPlaybackRate', { playbackRate: 1 });
+  await send('Animation.disable');
+  await click('#navMini');
+  await sleep(400);
+  ok('…and the menu is back with names, nothing left half-way', !(await Hm(STATE)).mini && (await ev(`!document.querySelector('#sideNav .is-sliding, .nav-ghost')`)));
 
   console.log('== the rising cards (core/reveal.js) ==');
   await Hm(`showTab('profit')`);                                                         // a screen with no motion of its own
@@ -245,6 +348,8 @@ async function runSales() {
   await sleep(400);
   const fly = await ev(`(() => { const s = document.getElementById('secListing'), r = s.getBoundingClientRect(), cs = getComputedStyle(s); return { open: s.classList.contains('open'), fixed: cs.position === 'fixed', left: Math.round(r.left), top: Math.round(r.top), bottom: Math.round(r.bottom), title: getComputedStyle(s, '::before').content, inView: r.top >= 0 && r.bottom <= innerHeight }; })()`);
   ok('a click on a module\'s icon: its screens in a floating panel beside it, titled with its name, inside the window', fly.open && fly.fixed && fly.left >= 76 && fly.left <= 90 && fly.title === '"Listing"' && fly.inView, fly);
+  const gFly = await ev(GROUPS('secListing'));
+  ok('…the same groups there: each label at the left edge, its screens 14 px in with the guide line; the panel keeps its whole border', groupsOk(gFly) && gFly.panel && gFly.own !== 'rgba(0, 0, 0, 0)', gFly);
   await shot('collapsed-flyout');
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
@@ -288,6 +393,8 @@ async function runSales() {
   await sleep(500);
   ok('the pill\'s Dark: the page dark, remembered, and 🌙 says so (the same switch)', (await theme()) === 'dark' && (await ev(`localStorage.getItem('selloraTheme')`)) === 'dark'
     && (await ev(`document.getElementById('themeBtn').getAttribute('aria-pressed')`)) === 'true' && (await pill()) === 'dark|light:false,dark:true');
+  await Hm(`showTab('health')`);                                                            // the Listing groups in the picture
+  await sleep(700);
   await shot('expanded-dark');
   await click('#navMini');
   await sleep(600);
@@ -301,15 +408,18 @@ async function runSales() {
   await sleep(200);
   ok('the pill\'s Light while already light: nothing changes', (await theme()) === 'light' && (await ev(`localStorage.getItem('selloraTheme')`)) === 'light');
   // ✨
+  await Hm(`showTab('sales')`);                                                             // Listing shut, to open it below
+  await sleep(500);
   await click('#fxBtn');
   await sleep(200);
   ok('✨ off: remembered (selloraDashFx = 0), the button says so, and the menu stops moving (html.sb-still)', (await ev(`localStorage.getItem('selloraDashFx')`)) === '0'
     && (await ev(`document.getElementById('fxBtn').getAttribute('aria-pressed')`)) === 'false' && (await Hm(STATE)).still);
+  ok('…no transition left in the menu or the top bar (hover, chevron, fold, pill: 0 s)', dursOff(await ev(DURS)), await ev(DURS));
   await click('#grpListing');
   ok('…a module opens at once: no slide', await ev(`(() => { const s = document.getElementById('secListing'); return s.classList.contains('open') && !s.classList.contains('is-sliding') && !s.getAnimations().length; })()`));
   await click('#fxBtn');
   await sleep(200);
-  ok('✨ on again: moving again', (await ev(`localStorage.getItem('selloraDashFx')`)) === '1' && !(await Hm(STATE)).still);
+  ok('✨ on again: moving again', (await ev(`localStorage.getItem('selloraDashFx')`)) === '1' && !(await Hm(STATE)).still && dursAre(await ev(DURS), DURS_ON));
   // 🔔
   const bellShown = await ev(`!document.getElementById('fsBell').hidden`);
   if (bellShown) {
@@ -415,17 +525,51 @@ async function runSales() {
   await sleep(500);
   ok('back to the admin: every module again', (await ev(seen)).length >= 7);
 
-  console.log('== reduced motion ==');
+  console.log('== the computer asks for reduced motion (Windows: "Animation effects" off): ✨ on still moves ==');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
   await sleep(300);
-  ok('the computer asks for reduced motion: html.sb-still', (await Hm(STATE)).still);
+  ok('the setting is on in this browser, and with ✨ on the menu still moves (no html.sb-still)', (await ev(`matchMedia('(prefers-reduced-motion: reduce)').matches`)) === true && !(await Hm(STATE)).still);
+  ok('…every transition of the menu and the top bar at its time (hover 120 ms, chevron 150, fold 190, pill 180)', dursAre(await ev(DURS), DURS_ON), await ev(DURS));
+  await Hm(`showTab('sales')`);
+  await sleep(500);
+  const m2 = await Hm(SLIDE('listing'));
+  ok('…a module still slides open: the labels fade in first, then its screens 28 ms apart', slideOk(m2), m2);
+  await sleep(700);
+  if (!(await ev(`document.getElementById('grpSales').classList.contains('open')`))) await click('#grpSales');   // Sales open again (Listing was opened above)
+  await sleep(600);
+  await ev(watchGlide);
+  await rawClick('#tabProfit');
+  await sleep(60);
+  const g3 = await ev('window.__ghost');
+  ok('…the dark pill still glides to the screen picked', g3.length === 1 && g3[0].ms === 120, g3);
+  await sleep(400);
+  const f2 = await Hm(`(() => { document.getElementById('navMini').click(); return document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.id === 'sideNav' && a.transitionProperty === 'width').map(a => a.effect.getTiming().duration); })()`);
+  ok('…the menu still folds over 190 ms', f2.length === 1 && f2[0] === 190, f2);
+  await sleep(500);
+  await Hm(`document.getElementById('navMini').click()`);
+  await sleep(500);
+  await Hm(`showTab('profit')`);                                                            // a screen with no motion of its own
+  await sleep(500);
+  await Hm(addCards);
+  await sleep(900);
+  await ev(`document.querySelector('#rvTestBox .rv-test').scrollIntoView({ block: 'center' })`);
+  await sleep(250);
+  ok('…and a card below the fold still rises as it scrolls in', (await ev('window.__rv')) >= 1, await ev('window.__rv'));
+  await sleep(800);
+  await ev(`document.getElementById('rvTestBox').remove(); window.scrollTo(0, 0)`);
+
+  console.log('== ✨ off (the reduced-motion setting still on): nothing moves ==');
+  await click('#fxBtn');
+  await sleep(200);
+  ok('✨ off: html.sb-still, and no transition left in the menu or the top bar', (await Hm(STATE)).still && dursOff(await ev(DURS)), await ev(DURS));
   await Hm(`showTab('sales')`);
   await sleep(300);
   await click('#grpListing');
   ok('…a module opens at once (no slide)', await ev(`(() => { const s = document.getElementById('secListing'); return s.classList.contains('open') && !s.classList.contains('is-sliding') && !s.getAnimations().length; })()`));
   await click('#grpSales');
+  await ev(watchGlide);
   await click('#tabProfit');
-  ok('…no glide', await ev(`!document.querySelector('.nav-ghost')`));
+  ok('…no glide', (await ev('window.__ghost')).length === 0 && (await ev(`!document.querySelector('.nav-ghost')`)));
   const pf = ev(`new Promise(r => setTimeout(() => r(document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#sideNav, #topRight')).length), 120))`);
   await click('#navMini');
   ok('…the fold is instant (nothing animates in the menu or the top bar)', (await pf) === 0 && (await ev(`Math.round(document.getElementById('sideNav').getBoundingClientRect().width)`)) === 76);
@@ -436,6 +580,9 @@ async function runSales() {
   await sleep(300);
   ok('…and no card rises', (await ev('window.__rv')) === 0);
   await ev(`document.getElementById('rvTestBox').remove(); window.scrollTo(0, 0)`);
+  await click('#fxBtn');
+  await sleep(200);
+  ok('✨ on again: moving again', !(await Hm(STATE)).still && (await ev(`localStorage.getItem('selloraDashFx')`)) === '1');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
   await sleep(300);
 
@@ -454,6 +601,9 @@ async function runSales() {
   await shot('phone-drawer');
   const phoneTab = (await ev(`!document.getElementById('grpListing').classList.contains('open')`)) ? '#grpListing' : null;
   if (phoneTab) { await click('#grpListing'); await sleep(500); }
+  const gPhone = await ev(GROUPS('secListing'));
+  ok('the drawer shows the same groups: each label at the left edge, its screens 14 px in with the guide line', groupsOk(gPhone) && !gPhone.panel, gPhone);
+  await shot('phone-drawer-groups');
   await click('#tabImg');
   await sleep(700);
   ok('a pick opens the screen and closes the drawer', (await Hm('TAB_NOW')) === 'img' && (await ev(`document.getElementById('appView').classList.contains('navshut')`)));

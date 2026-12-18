@@ -1,5 +1,6 @@
-/* OUR OWN TEST: the sidebar (UI 6, 17 Dec 2026) without a browser — the markup, the order the files run in, and the logic of
- * core/nav.js (navTopH, navFly) and core/sidebar.js (the remembered fold, the badges), run on stand-ins.
+/* OUR OWN TEST: the sidebar (UI 6, 17–18 Dec 2026) without a browser — the markup, the order the files run in, the logic of
+ * core/nav.js (navTopH, navFly), core/sidebar.js (the remembered fold, the badges) and core/reveal.js (✨ the one motion switch,
+ * the times, the labels-first cascade), run on stand-ins; the CSS of the groups (screens one step in, the guide line).
  * The real clicks on every screen are in tests/sellora-sidebar-chrome-test.js.
  *   node tests/sellora-sidebar-test.js */
 'use strict';
@@ -34,7 +35,7 @@ ok('the names sit in .navlbl (hidden, still read out, when folded)', (html.match
 console.log('== the order the files run in ==');
 const order = read('src/app/ORDER').split(/\r?\n/).filter(l => l && !l.startsWith('#'));
 const pos = f => order.indexOf(f);
-ok('core/sidebar.js and core/reveal.js run after core/dashboard.js (dashWho, the ✨ button) and the Sales files (the badges)', pos('core/sidebar.js') > pos('core/dashboard.js') && pos('core/reveal.js') === pos('core/sidebar.js') + 1
+ok('core/reveal.js (the motion) then core/sidebar.js run after core/dashboard.js (dashWho, the ✨ button) and the Sales files (the badges)', pos('core/reveal.js') > pos('core/dashboard.js') && pos('core/sidebar.js') === pos('core/reveal.js') + 1
   && pos('core/sidebar.js') > pos('sales/sales-alerts.js') && pos('core/sidebar.js') > pos('sales/tasks.js') && pos('core/sidebar.js') > pos('listing/fix-status.js'));
 ok('…and nav.js may call them before they have run: both wait for their own var READY flag', /^var SB_READY = false;/m.test(sb) && /^var RV_READY = false;/m.test(rv)
   && /function navSlide\(g, open\) \{\n {2}if \(!SB_READY/.test(sb) && /function sbAfterShow\(which, prev\) \{\n {2}if \(!SB_READY\) return;/.test(sb) && /function revealScan\(\) \{\n {2}if \(!RV_READY\) return;/.test(rv));
@@ -92,18 +93,72 @@ ok('a module hidden by the rights gets no badge', !E.grpSales.dataset.n);
 ok('the bell itself is not touched: its count stays fix-status.js\'s (fsBellDraw)', !/fs-badge/.test(sb) && /fsBellDraw/.test(read('src/app/listing/fix-status.js')));
 ok('the counts are the page\'s own: Sales Alerts\' alFor(\'ALL\') (the Dashboard\'s number) and the bell\'s tkBellUnseen()', /const r = alFor\('ALL'\);/.test(sb) && /tk = tkBellUnseen\(\)\.length/.test(sb) && !/alLoad\(/.test(sb));
 
-console.log('== motion: only with ✨ on and no reduced motion; nothing hidden if it fails ==');
-ok('html.sb-still with ✨ off (selloraDashFx = 0) or reduced motion', /const sbMotion = \(\) => sbGet\(SB_LS\.fx\) !== '0' && !sbReduce\(\);/.test(sb) && /toggle\('sb-still', !sbMotion\(\)\)/.test(sb));
-ok('…which stops every transition and animation of the sidebar, the top bar\'s buttons, the menus and the rising cards',
-  css.includes('html.sb-still .profmenu,html.sb-still .ldpill::before,html.sb-still .nav-ghost,html.sb-still .rv-in{transition:none!important;animation:none!important}')
+const NEW_CSS = css.slice(css.indexOf('---------- THE SIDEBAR (UI 6'), css.indexOf('/* the Settings menu (3 Nov)')) + css.slice(css.indexOf('  .navwrap{position:relative;'), css.indexOf('Euka-style filter chip'));
+// one top-level const of a file, by name (a one-line one, or an object literal ending in "\n};")
+const constSrc = (src, name) => { const m = src.match(new RegExp('\\nconst ' + name + ' = (?:\\{[^]*?\\n\\};|[^\\n]*)')); return m ? m[0].slice(1) + '\n' : ''; };
+const RV_MS = new Function(constSrc(rv, 'RV_MS') + 'return RV_MS;')();
+
+console.log('== motion: ✨ is the one switch (the computer\'s reduced-motion setting is not read) ==');
+const rvOnOf = v => new Function('localStorage', constSrc(rv, 'rvOn') + 'return rvOn();')({ getItem: k => (k === 'selloraDashFx' ? v : null) });
+ok('✨ on (selloraDashFx = 1) or never chosen → it moves; ✨ off (0) → it does not', rvOnOf('1') === true && rvOnOf(null) === true && rvOnOf('0') === false);
+ok('…and nothing else decides: no reduced-motion check in core/reveal.js, core/sidebar.js or the sidebar / top bar CSS', !/prefers-reduced-motion|matchMedia/.test(rv) && !/prefers-reduced-motion|matchMedia/.test(sb) && !/prefers-reduced-motion/.test(NEW_CSS)
+  && !/@media \(prefers-reduced-motion:reduce\)\{ \.dashfx span/.test(css), [/prefers-reduced-motion|matchMedia/.test(rv), /prefers-reduced-motion|matchMedia/.test(sb), /prefers-reduced-motion/.test(NEW_CSS)]);
+ok('html.sb-still exactly when ✨ is off (core/reveal.js rvSync, on load, on ✨ and from another tab)', /const rvSync = \(\) => document\.documentElement\.classList\.toggle\('sb-still', !rvOn\(\)\);/.test(rv)
+  && /fx\.addEventListener\('click', \(\) => setTimeout\(rvSync, 0\)\)/.test(rv) && /e\.key === 'selloraDashFx'\) rvSync\(\)/.test(rv));
+ok('…which stops every transition and animation of the sidebar, the top bar, the menus, the phone drawer\'s shade and the rising cards',
+  css.includes('html.sb-still .profmenu,html.sb-still .ldpill::before,html.sb-still .nav-ghost,html.sb-still #navScrim,html.sb-still .rv-in{transition:none!important;animation:none!important}')
   && css.includes('html.sb-still .side,html.sb-still .side *,html.sb-still .side *::before,html.sb-still .side *::after,'));
-ok('…and the computer\'s reduced-motion setting does the same in CSS alone', /@media \(prefers-reduced-motion:reduce\)\{\s*\.side,\.side \*,[^}]*\.rv-in\{transition:none!important;animation:none!important\}/.test(css));
-ok('the rising cards only move (no fade: full contrast all along) and only say where they come FROM: without the class (or the script) they are simply in place', /@keyframes rvIn\{from\{transform:translateY\(22px\) scale\(\.985\)\}\}/.test(css) && !/@keyframes rvIn\{[^}]*opacity/.test(css) && /\.rv-in\{animation:rvIn [^}]*backwards\}/.test(css)
+
+console.log('== motion: all in the one shared helper (core/reveal.js), fast and snappy ==');
+ok('core/sidebar.js moves nothing itself (no Web Animation of its own): it asks core/reveal.js', !/\.animate\(/.test(sb) && /rvSlide\(sec, open\);/.test(sb) && /rvGlide\(sec, a, b\);/.test(sb) && /rvSlidePseudo\(pill, '::before'/.test(sb) && /if \(!SB\.quiet\) rvCascade\(sec\);/.test(sb));
+ok('a slide stopped half-way (a module pressed again) turns back from where it was: only rvSlide stops it, then starts from that height', /function rvSlide\(sec, open\) \{\n[^]*?if \(!open && sec && sec\.__rvAnim\) sec\.classList\.add\('is-closing'\);\n {2}const from = rvSlideStop\(sec\);/.test(rv)
+  && (fnSrc(sb, 'navSlide').match(/rvSlideStop\(sec\)/g) || []).length === 2 && /\{ rvSlideStop\(sec\); return; \}\n {4}if \(open\) sbTipHide\(\);\n {4}rvSlide\(sec, open\);/.test(fnSrc(sb, 'navSlide')));
+ok(`the times (RV_MS): hover / pill ${RV_MS.hover} ms, chevron ${RV_MS.chevron} ms, fold ${RV_MS.fold} ms, screens ${RV_MS.stagger} ms apart`, RV_MS.hover >= 100 && RV_MS.hover <= 130 && RV_MS.chevron >= 140 && RV_MS.chevron <= 160
+  && RV_MS.fold >= 180 && RV_MS.fold <= 200 && RV_MS.stagger >= 25 && RV_MS.stagger <= 30 && RV_MS.open <= 220 && RV_MS.shut <= RV_MS.open && RV_MS.pop <= 160 && RV_MS.ld <= 200 && RV_MS.card <= 400, RV_MS);
+const cssVars = [...css.matchAll(/var\(--mv-(\w+),(\d+)ms\)/g)].map(m => [m[1], Number(m[2])]);
+ok(`the CSS takes every time from it (--mv-<name>, written on <html> by core/reveal.js; ${cssVars.length} uses), each fall-back the same number`, cssVars.length >= 25 && cssVars.every(([k, v]) => RV_MS[k] === v)
+  && /root\.style\.setProperty\('--mv-' \+ k, RV_MS\[k\] \+ 'ms'\)/.test(rv), cssVars.filter(([k, v]) => RV_MS[k] !== v));
+const literal = [...NEW_CSS.matchAll(/(?:transition|animation)\s*:[^;}]*/g)].map(m => m[0]).filter(d => !/^\s*\.acx/.test(d))
+  .map(d => d.replace(/var\(--mv-\w+,\d+ms\)/g, '').replace(/var\(--rv-d,0s\)/g, '')).filter(d => /\d\s*m?s\b/.test(d));
+ok('…and no time is written anywhere else in the sidebar and top bar CSS', !literal.length, literal.slice(0, 4));
+ok('the chevrons turn in the chevron time, the menu folds in the fold time, hovers and the pill in the hover time', css.includes('.side .navgrp .caret{') && /transition:transform var\(--mv-chevron,150ms\)/.test(css)
+  && /\.side\{position:fixed;[^}]*transition:width var\(--mv-fold,190ms\)/.test(css) && /\.nav\{display:flex;[^}]*transition:background-color var\(--mv-hover,120ms\) ease,color var\(--mv-hover,120ms\) ease\}/.test(css)
+  && /duration: RV_MS\.hover, easing: RV_OUT \}\);/.test(fnSrc(rv, 'rvGlide')));
+// a module opening: the group labels fade in first, then the screens 28 ms apart (stand-in elements record what they are asked)
+const RVK = ['RV_MS', 'RV_STAGGER_MAX', 'RV_OUT', 'rvOn', 'rvShown'].map(n => constSrc(rv, n)).join('') + fnSrc(rv, 'rvAnim') + fnSrc(rv, 'rvCascade');
+function cascadeRun(fx, nLabels, nPages) {
+  const made = [];
+  const el = kind => ({ kind, getClientRects: () => [1], animate(frames, opts) { made.push({ kind, frames, opts }); return { cancel() {} }; } });
+  const labels = Array.from({ length: nLabels }, () => el('label')), pages = Array.from({ length: nPages }, () => el('page'));
+  const sec = { querySelectorAll: s => (s === '.navcol-h' ? labels : s === '.nav:not(.hide)' ? pages : []) };
+  new Function('localStorage', 'sec', RVK + '\nrvCascade(sec);')({ getItem: () => fx }, sec);
+  return { made, kids: sec.__rvKids };
+}
+const cas = cascadeRun('1', 4, 13);
+const lab = cas.made.filter(m => m.kind === 'label'), pg = cas.made.filter(m => m.kind === 'page'), dl = pg.map(m => m.opts.delay);
+ok('a module opening (Listing: 4 labels, 13 screens): every label fades in first, before any screen', lab.length === 4 && lab.every(m => !m.opts.delay && m.opts.duration === RV_MS.label && m.frames[0].opacity === 0 && m.opts.fill === 'backwards')
+  && Math.min(...dl) > 0, lab.map(m => m.opts));
+ok(`…then the screens slide in one after another, ${RV_MS.stagger} ms apart (from the 9th on together: a long list never waits)`, pg.length === 13 && dl.slice(1, 9).every((d, i) => d - dl[i] === RV_MS.stagger)
+  && dl.slice(8).every(d => d === dl[8]) && Math.max(...dl) + RV_MS.item <= 500 && pg.every(m => /translateX/.test(m.frames[0].transform) && m.opts.fill === 'backwards'), dl);
+ok('…each an animation that only says where it comes FROM (fill backwards), so the screen is in place the moment it ends or fails', cas.kids.length === 17);
+ok('✨ off: nothing animates', cascadeRun('0', 4, 13).made.length === 0);
+ok('the animation code failing (a browser that throws): nothing is hidden, nothing throws', new Function('localStorage', constSrc(rv, 'rvOn') + fnSrc(rv, 'rvAnim') + 'return rvAnim({ animate() { throw new Error("no Web Animations"); } }, [], {});')({ getItem: () => '1' }) === null);
+ok('every slide has a time limit (a frozen tab never leaves a module half-open) and the sliding classes come off on any end', /sec\.__rvT = setTimeout\(/.test(rv) && /anim\.oncancel = done;/.test(rv) && /sec\.classList\.remove\('is-sliding', 'is-closing'\);\n {4}return false;\n {2}\}\n\}/.test(rv));
+ok('nothing blocks a click while it moves: the moves set no pointer-events, and the gliding copy of the pill lets clicks through', !/pointer-events:|pointerEvents/.test(rv) && /\.nav-ghost\{[^}]*pointer-events:none/.test(css));
+ok('the rising cards only move (no fade: full contrast all along) and only say where they come FROM: without the class (or the script) they are simply in place', /@keyframes rvIn\{from\{transform:translateY\(22px\) scale\(\.985\)\}\}/.test(css) && !/@keyframes rvIn\{[^}]*opacity/.test(css) && /\.rv-in\{animation:rvIn [^}]*backwards!important\}/.test(css)
   && !/\.rv-(?:wait|hide|pre)/.test(css) && /const t = setTimeout\(off, 1400\);/.test(rv));
 ok('…only cards below the fold, never a table, a dialog, a fixed or sticky box, or one taller than 1.5 screens', /r\.top < vh \|\| r\.height > vh \* 1\.5/.test(rv) && /table, dialog/.test(rv) && /cs\.position === 'sticky'/.test(rv));
 ok('the Dashboard, the Sales Dashboard and Variation Insights keep their own motion', /const RV_SKIP = \['paneDash', 'paneSales', 'paneVins'\];/.test(rv));
-ok('every slide has a time limit (a frozen tab never leaves a module half-open) and the sliding classes come off on any end', /sec\.__sbT = setTimeout\(/.test(sb) && /anim\.oncancel = done;/.test(sb) && /sec\.classList\.remove\('is-sliding', 'is-closing'\);\n {2}\}\n\}/.test(sb));
-const NEW_CSS = css.slice(css.indexOf('---------- THE SIDEBAR (UI 6'), css.indexOf('/* the Settings menu (3 Nov)')) + css.slice(css.indexOf('  .navwrap{position:relative;'), css.indexOf('Euka-style filter chip'));
+
+console.log('== a group\'s screens are its children ==');
+ok('the group label stays at the left edge (its own rule unchanged; only its line height pinned)', css.includes(':is(#secListing,#secSales,#secAds) .navcol-h{padding:10px 10px 4px;font-size:12px;') && css.includes('  .side .navcol-h{line-height:18px}')
+  && !/\.side \.navcol-h\{[^}]*(margin|padding)/.test(css));
+ok('its screens one step (14 px) to the right, the dark pill and › moving with them', css.includes('  .side .navsec:has(> .navcol) > .nav,.side .navcol > .nav{width:auto;margin-left:14px}'));
+ok('a thin guide line down their left, from under the label to the last screen, left of the pills (8 px < 14 px)', css.includes('  .side .navcol::before{content:"";position:absolute;left:8px;top:var(--gl-top);bottom:2px;width:1.5px;border-radius:1px;background:var(--line);pointer-events:none}')
+  && css.includes('  .side .navcol{position:relative;--gl-top:34px}') && css.includes('  .side .navcol:first-child{--gl-top:28px}'));
+ok('a module with groups drops its own line (one line per group); a module without groups keeps it', css.includes('  .side .navsec:has(> .navcol){border-left-color:transparent}') && /\.side \.navsec\{position:relative;margin:2px 0 8px 21px;padding:0 0 0 12px;border-left:1\.5px solid var\(--line\)\}/.test(css));
+ok('the screen on view keeps its white text on the dark pill even once visited (UI 4\'s a.nav.on:visited blue does not reach the menu)', css.includes('  .side a.nav.on:visited,.side a.navdash.on:visited{color:var(--card)}')
+  && css.includes('  .side a.nav:visited:hover,.side a.navdash:visited:hover{color:var(--ink)}') && css.indexOf('.side a.nav.on:visited') > css.indexOf('.side a.nav:visited:hover'));
 ok('no colour value in the new CSS (tokens only)', NEW_CSS.length > 20000 && !/#[0-9a-f]{3,8}\b|rgba?\(/i.test(NEW_CSS), (NEW_CSS.match(/.{30}(?:#[0-9a-f]{3,8}\b|rgba?\().{10}/gi) || []).slice(0, 3));
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -126,16 +126,19 @@ or under 4.5:1 contrast, a glow or pastel gradient on a card, Overview not showi
 Money at stake and the shortcuts. Its stand-ins are in **`tests/sellora-ads-harness.js`** (made-up ads caches for Ridhi and
 CPC, outside addresses blocked; `ADS_SHOTS` names a folder for screenshots): the next Advertising checks reuse it.
 
-## The sidebar and the top bar (UI 6, 17 Dec 2026)
+## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 
 The menu is a column down the left on every page (`src/index.html` `#sideNav`; the looks in `src/styles.css` "THE
-SIDEBAR (UI 6"; the moves in `src/app/core/sidebar.js`; what opens is still decided by `core/nav.js`):
+SIDEBAR (UI 6"; when things open, fold and glide in `src/app/core/sidebar.js`; every move itself in `core/reveal.js`;
+what opens is still decided by `core/nav.js`):
 
 - the logo, then the modules with their icons: Dashboard, Research, Sales, Listing, Advertising, Inventory, Reimbursement,
-  Social. A module's screens slide open under it, one module at a time, today's groups as small grey labels ("1 ·
-  Overview"); the module of the screen on view opens by itself. The module and the screen on view are dark pills (the
-  screen with a ›); a module opened only to look in has the soft tint. Rights hide modules and screens as before
-  (`applyPerms` puts `.hide` on them; `#sideNav .hide` always wins).
+  Social. A module's screens slide open under it, one module at a time; the module of the screen on view opens by itself.
+  The module and the screen on view are dark pills (the screen with a ›); a module opened only to look in has the soft
+  tint. Rights hide modules and screens as before (`applyPerms` puts `.hide` on them; `#sideNav .hide` always wins).
+- in a module with groups (Sales, Listing, Advertising) each group's small grey label ("1 · Fix & improve") stays at the
+  left edge as a heading, and its screens sit one step (14 px) in, with a thin guide line down their left — the same
+  folded and in the phone drawer. A module without groups keeps one line down its screens.
 - « / » folds it to icons (76 px): the name in a tooltip on hover, a module's screens in a floating panel beside its icon
   (closed by a pick, a click elsewhere or Escape). The choice is kept in this browser (`localStorage selloraNav` =
   `mini` / `open`); with no choice yet, folded on a window under 1280 px wide.
@@ -154,16 +157,24 @@ The bottom-right corner stays free for the test site's ⏱ Speed button (not in 
 **A page's own sticky bar** starts under the top bar: ask `navTopH()` (`core/nav.js`), never measure `.side` (the
 sidebar takes no height). The PPC layout measures the same bar.
 
-**Motion** (spring-like fold and slide, the pill gliding to the screen picked, the floating panel fading in, the sun and
-the bell on hover, cards rising into view as you scroll: `core/reveal.js`, one helper for every page but the Dashboard,
-the Sales Dashboard and Variation Insights) only with ✨ on and no reduced-motion setting: `html.sb-still` turns it all
-off. It is only ever a look: if the code fails, everything is simply there (the rising cards move only, never fade, so
-their text keeps full contrast; they only say where they come FROM, and the class comes off by itself within 1.4 s).
+**Motion** — all in one shared helper, `core/reveal.js` — has ONE switch, ✨ in the top bar (`localStorage
+selloraDashFx`). ✨ on: it always plays, on every PC; the computer's own reduced-motion setting (Windows: "Animation
+effects") is not read (decided 18 Dec 2026). ✨ off: nothing moves, `html.sb-still` turns every transition and animation
+of the menu, the top bar and the cards off and everything is there at once. Fast and snappy, the times in one table
+(`RV_MS`, written on `<html>` as `--mv-*` for the CSS): hover and the dark pill gliding to the screen picked 120 ms, a
+chevron 150 ms, the fold 190 ms, a module opening 200 ms with its group labels fading in first and its screens following
+28 ms apart. The moves: the slide, the glide, the floating panel, the Light / Dark pill, the sun and the bell on hover,
+cards rising into view as you scroll (every page but the Dashboard, the Sales Dashboard and Variation Insights, which move
+by their own code and still follow the computer's setting). It is only ever a look: nothing waits for it, a click works
+while it moves, and if the code fails everything is simply there (the rising cards move only, never fade, so their text
+keeps full contrast; every move only says where it comes FROM and has a time limit).
 
-Tests: `tests/sellora-sidebar-test.js` (the markup, the order, `navTopH`, the remembered fold, the badges) and
-`tests/sellora-sidebar-chrome-test.js` (real clicks in headless Chrome on every screen, with names and folded; the
-rights, the 4 controls, the pill, reduced motion, the animation code failing, a stand-in ⏱ Speed button, the phone;
-screenshots in `SIDEBAR_SHOTS` or the OS temp folder).
+Tests: `tests/sellora-sidebar-test.js` (the markup, the order, `navTopH`, the remembered fold, the badges, ✨ as the one
+switch, the times, the labels-first slide, the groups' CSS) and `tests/sellora-sidebar-chrome-test.js` (real clicks in
+headless Chrome on every screen, with names and folded; the groups with names, folded and on a phone; the times; clicks
+while things move; the rights, the 4 controls, the pill; motion still on with the computer's reduced-motion setting and
+off with ✨ off; the animation code failing; a stand-in ⏱ Speed button; the phone; screenshots in `SIDEBAR_SHOTS` or the
+OS temp folder).
 
 ## The tables (Tabulator)
 
