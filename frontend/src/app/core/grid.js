@@ -17,8 +17,11 @@
  * the totals row stays in view while the table runs past the bottom of the screen; long tables keep the page's 500-row pages.
  * NEVER BLANK: the library loads only when a page with a table opens; if it does not load (blocked, offline) or throws, the
  * page's own table is shown as today. Off switch: localStorage 'sellora.grid' = 'off' (or the layout's 'classic').
- * Main names: pkGrid (called by pkTableKit), pkGridOrder, pkGridTotals, pkGridMid, pkGridLoad. Tests: tests/sellora-grid-test.js
- * (the wrapper and the pages' totals) and tests/sellora-grid-chrome-test.js (headless Chrome: served and blocked). */
+ * BIG TABLES (PAGING, 17 Dec 2026): the rows are handed to Tabulator a page of 25 at a time: the first page at once, the next
+ * two in the background, later ones when scrolled to; and the look has no :has() rule (grid.js marks the cells instead).
+ * Main names: pkGrid (called by pkTableKit), pkGridOrder, pkGridTotals, pkGridMid, pkGridLoad, pkGridNeed. Tests:
+ * tests/sellora-grid-test.js (the wrapper and the pages' totals), tests/sellora-grid-chrome-test.js (headless Chrome: served
+ * and blocked), tests/sellora-grid-paging-test.js and tests/sellora-grid-paging-chrome-test.js (paging). */
 
 const PKG_LIB = { v: '6.7.1', js: 'vendor/tabulator-6.7.1/tabulator.min.js', css: 'vendor/tabulator-6.7.1/tabulator.min.css', own: 'pk-grid.css' };
 const PKG_ROWS_KEY = 'sellora.grid.rows';   // 'compact' (36 px, the default) | 'comfortable' (40 px)
@@ -108,6 +111,9 @@ function pkGridSortRead(v) {
   const m = /^(.+)~(asc|desc)$/.exec(String(v || ''));
   return m ? { name: m[1], dir: m[2], tries: 0 } : null;
 }
+// Can the page sort by this heading (a pointer over it)? Its own sort mark, or a control inside it that has one.
+const PKG_SORT_SEL = '[data-sort],[data-igsort],[data-sk]';
+const pkgSorts = th => !!(th && th.matches && (th.matches(PKG_SORT_SEL) || th.querySelector(PKG_SORT_SEL)));
 // What a header click does: the page's own sort control in that heading.
 const pkGridSortEl = th => (th && th.matches && th.matches('[data-sort]') ? th : th && th.querySelector ? th.querySelector('[data-sort],[data-igsort],[data-sk],button') || th : th);
 
@@ -141,12 +147,26 @@ const pkgTip = (el, first) => {
   if (!first) return '';
   return String(el.textContent || '').replace(/\s+/g, ' ').trim();
 };
+// The cell's content, its parts that hold a button, a choice or a tick box marked (pk-grid.css lets them show whole: pkg-ctlbox
+// a button or a choice, pkg-ctl a tick box). These marks replace pk-grid.css's :has() rules (PAGING below: with them Chrome
+// re-checked the whole page for every row Tabulator measured). The marks are classes only: the parts keep their places, so a
+// click still finds the same element of the page's table (pkgPath).
+function pkgMarked(el) {
+  const kids = el.children ? [...el.children] : [];
+  const marks = kids.map(k => (!k.querySelector ? '' : k.querySelector('button,select') ? 'pkg-ctlbox' : k.querySelector('input') ? 'pkg-ctl' : ''));
+  if (!marks.some(Boolean) || typeof el.cloneNode !== 'function') return el.innerHTML;
+  const c = el.cloneNode(true);
+  [...c.children].forEach((k, i) => { if (marks[i]) k.classList.add(marks[i]); });
+  return c.innerHTML;
+}
 function pkgWrap(el, key, first, extra) {
-  let html = el.innerHTML;
+  let html = pkgMarked(el);
   // a long plain name (a campaign): its end kept, the whole name on hover
   if (first && !/[<>]/.test(html) && html.length > 44) html = pkEsc(pkGridMid(el.textContent, 44));
   const tip = pkgTip(el, first);
-  return `<div class="pkg-c ${pkgCls(el)}${extra ? ' ' + extra : ''}" data-pkg="${key}"${tip ? ` title="${pkEsc(tip)}"` : ''}>${html}</div>`;
+  // a title line with a small line under it (Inventory Guard's product): pkg-two
+  const two = el.children && [...el.children].some(k => k.tagName === 'SMALL') ? ' pkg-two' : '';
+  return `<div class="pkg-c ${pkgCls(el)}${two}${extra ? ' ' + extra : ''}" data-pkg="${key}"${tip ? ` title="${pkEsc(tip)}"` : ''}>${html}</div>`;
 }
 // The body's rows → the grid's data. A row whose cells do not match the columns one to one (a group heading, "Nothing
 // matches.", a row spanning columns) is drawn across the whole width, as the page draws it. The page's own "Total" row
@@ -177,6 +197,71 @@ function pkgRead(G, t, n) {
     data.push(d);
   });
   return { data, tot: hasTot ? tot : null };
+}
+
+/* ---------- PAGING (17 Dec 2026): the first page of rows at once, the next two in the background, the rest when reached ----------
+ * Tabulator measures every row it draws, so a table handed all its rows at once (100 a page on Search Term Analysis, 500 on
+ * others) took seconds to appear, and again on every page. Now the grid hands them over a page at a time (PKG_PAGE rows,
+ * about one screen):
+ *   - the first page as the table opens (or the rows down to the bottom of the screen, when it is redrawn while scrolled down);
+ *   - the next PKG_AHEAD pages right after, in the background, so scrolling on finds them drawn;
+ *   - any later page only when the person scrolls to within PKG_AHEAD pages of the last row drawn.
+ * Nothing is read again for it: every row is already in the page (its own code made them from the data it read once), and a
+ * row drawn stays drawn until the page draws its table again. The totals row stays the page's own figure for EVERY row after its
+ * filters (pkTableKit's o.totals, or the page's own Total row), never a sum of the rows drawn so far. The page's own pager (100 or
+ * 500 rows a page) is unchanged: each of its pages opens the same way. Main names: pkGridNeed, pkgRowsTop, pkgMore. */
+const PKG_PAGE = 25, PKG_AHEAD = 2;
+/**
+ * How many rows to draw: the rows from the top of the rows down to the bottom of the screen (one page at least), plus `ahead`
+ * pages, never more than there are. top: where the rows start on screen (px; negative once scrolled past), vh: the screen's
+ * height, rowH: one row's height, total: the rows the page has.
+ */
+function pkGridNeed(top, vh, rowH, total, ahead) {
+  const onScreen = Math.max(0, Math.ceil((vh - top) / Math.max(1, rowH || 36)));
+  return Math.max(0, Math.min(total, Math.max(PKG_PAGE, onScreen) + (ahead || 0) * PKG_PAGE));
+}
+// Where the grid's rows start on screen (the page's own table's place while the grid is still being built off screen).
+function pkgRowsTop(G) {
+  const hold = G.built && G.host ? G.host.querySelector('.tabulator-tableholder') : null;
+  const el = hold || (G.t && G.t.parentElement);
+  return el && el.getBoundingClientRect ? el.getBoundingClientRect().top + (hold ? 0 : 48) : 0;
+}
+const pkgNeedNow = (G, ahead) => pkGridNeed(pkgRowsTop(G), window.innerHeight || 800, PKG_H[pkGridRowsMode()], (G.all || []).length, ahead);
+// The next pages, while the screen is within PKG_AHEAD pages of the last row drawn: added below the rows drawn, one page at a
+// time (each in its own moment, so scrolling stays smooth) — or, when the screen is already past the last row drawn (a jump to
+// the end), every row down to it at once, so no empty space shows.
+function pkgMore(G) {
+  if (!G.built || G.dead || G.adding || !G.tab || !G.all || G.shown >= G.all.length || !G.host || G.host.classList.contains('hide') || !G.host.offsetParent) return;
+  const ahead = pkgNeedNow(G, PKG_AHEAD);
+  if (ahead <= G.shown) return;
+  const want = Math.max(Math.min(ahead, G.shown + PKG_PAGE), pkgNeedNow(G, 0));
+  const add = G.all.slice(G.shown, want), tab = G.tab;
+  G.shown = want;
+  G.data = G.all.slice(0, want);
+  G.adding = true;
+  pkgHold(G);
+  tab.addData(add, false).then(() => { G.adding = false; pkgFree(G); if (G.tab === tab) { pkgAfter(G); pkgMoreSoon(G); } }, () => { G.adding = false; pkgFree(G); });
+}
+// Hold the table's place while Tabulator empties and fills it again (a redraw, a rebuild, rows added): the page never gets
+// shorter for a moment, so the browser never pulls the screen up (17 Dec 2026: ticking a row far down Search Term Analysis
+// sent the screen back to the top of the page). Freed once the rows are back.
+function pkgHold(G) {
+  const el = G.t && G.t.parentElement;
+  if (!el || !el.style || el.dataset.pkghold != null) return;
+  el.dataset.pkghold = el.style.minHeight || '';
+  el.style.minHeight = el.offsetHeight + 'px';
+}
+function pkgFree(G) {
+  const el = G.t && G.t.parentElement;
+  if (!el || !el.style || el.dataset.pkghold == null) return;
+  el.style.minHeight = el.dataset.pkghold;
+  delete el.dataset.pkghold;
+}
+// In the background: when the browser has a moment (at most half a second later).
+function pkgMoreSoon(G) {
+  if (G.moreT) return;
+  const go = () => { G.moreT = 0; if (PKG.grids[G.id] === G) pkgMore(G); };
+  G.moreT = typeof requestIdleCallback === 'function' ? requestIdleCallback(go, { timeout: 500 }) : setTimeout(go, 30);
 }
 
 /* ---------- the grid ---------- */
@@ -215,6 +300,7 @@ function pkgSoon(G) {
 }
 // The page's own table back on screen (no library, an error, nothing to draw).
 function pkgShowOwn(G) {
+  pkgFree(G);
   if (G.t.classList.contains('pkg-src')) G.t.classList.remove('pkg-src');
   if (G.host) G.host.classList.add('hide');
   if (G.obs) G.obs.takeRecords();
@@ -222,6 +308,7 @@ function pkgShowOwn(G) {
 function pkgDrop(id) {
   const G = PKG.grids[id];
   if (!G) return;
+  pkgFree(G);
   try { if (G.obs) G.obs.disconnect(); if (G.tab) G.tab.destroy(); } catch (e) { /* gone */ }
   if (G.host && G.host.parentElement) G.host.remove();
   if (G.t && G.t.classList) G.t.classList.remove('pkg-src');
@@ -262,10 +349,13 @@ function pkgSync(G) {
     G.hc = hc;
     G.host.dataset.rows = mode;
     if (sig !== G.sig || !G.tab) {
-      if (G.tab) { try { G.tab.destroy(); } catch (e) { /* rebuilt below */ } }
+      if (G.tab) { pkgHold(G); try { G.tab.destroy(); } catch (e) { /* rebuilt below */ } }
       G.sig = sig;
       G.built = false;
-      G.data = read.data;
+      G.all = read.data;
+      G.shown = pkgNeedNow(G, 0);   // PAGING: the first page (the rows down to the screen's bottom), the rest after
+      G.data = G.all.slice(0, G.shown);
+      const first = G.data;
       // built off screen at the table's width; the page's table stays until the grid is drawn (an error: it simply stays)
       G.host.classList.add('pkg-wait');
       G.host.style.width = t.parentElement.clientWidth + 'px';
@@ -277,16 +367,26 @@ function pkgSync(G) {
         G.host.style.width = '';
         if (!G.t.classList.contains('pkg-src')) G.t.classList.add('pkg-src');
         G.obs.takeRecords();
-        if (G.data !== read.data) tab.replaceData(G.data);
+        if (G.data !== first) tab.replaceData(G.data);   // the page drew its table again while the grid was being built
         tab.redraw(true);
+        pkgFree(G);
         pkgAfter(G);
+        pkgMoreSoon(G);   // the next pages, in the background
       });
       setTimeout(() => { if (G.tab === tab && !G.built) { G.dead = true; pkgShowOwn(G); } }, 5000);
     } else {
       // the headings' own content (a sort arrow, the tick-all box), then the rows
       G.host.querySelectorAll('.pkg-h[data-pkg]').forEach(el => { const c = hc[Number(el.dataset.pkg.slice(2))]; if (c && el.innerHTML !== c.innerHTML) el.innerHTML = c.innerHTML; });
-      G.data = read.data;
-      if (G.built) G.tab.replaceData(read.data).then(() => pkgAfter(G));
+      // PAGING: the rows drawn before stay drawn (a tick or an opened row never shortens the table under the person), and at
+      // least the rows down to the bottom of the screen; the next pages in the background
+      G.all = read.data;
+      G.shown = Math.min(G.all.length, Math.max(G.shown || 0, pkgNeedNow(G, 0)));
+      G.data = G.all.slice(0, G.shown);
+      if (G.built) {
+        const tab = G.tab;
+        pkgHold(G);
+        tab.replaceData(G.data).then(() => { pkgFree(G); if (G.tab === tab) { pkgAfter(G); pkgMoreSoon(G); } }, () => pkgFree(G));
+      }
     }
     if (G.built && !t.classList.contains('pkg-src')) t.classList.add('pkg-src');
     G.host.classList.remove('hide');
@@ -316,7 +416,7 @@ function pkgOptions(G, heads, hc, order, hidden, lead, mode, hasTot) {
       hozAlign: num ? 'right' : 'left', headerHozAlign: num ? 'right' : 'left', vertAlign: 'middle',
       minWidth: pos < lead ? (heads[ci] ? 220 : 40) : 64, maxWidth: pos < lead ? 340 : act.includes(ci) ? 420 : 300,
       cssClass: [num ? 'pkg-num' : '', pos === lead - 1 ? 'pkg-first' : ''].filter(Boolean).join(' ') || undefined,
-      titleFormatter: () => `<div class="pkg-h" data-pkg="h:${ci}">${c ? c.innerHTML : ''}</div>`,
+      titleFormatter: () => `<div class="pkg-h${pkgSorts(c) ? ' pkg-sorts' : ''}" data-pkg="h:${ci}">${c ? c.innerHTML : ''}</div>`,
       formatter: cell => { const el = cell.getElement(), wide = (cell.getData() || {})['s' + ci] > 1; el.classList.toggle('pkg-over', !!wide); return cell.getValue() || ''; },
     };
     if (hasTot) { col.bottomCalc = () => (G.tot && G.tot[ci] != null ? G.tot[ci] : ''); col.bottomCalcFormatter = cell => cell.getValue() || ''; }
@@ -405,6 +505,8 @@ function pkGridPin() {
     const up = r.bottom > vh && r.top + hh + fh + 3 * PKG_H[pkGridRowsMode()] < vh ? Math.min(r.bottom - vh, room - down) : 0;
     if (head) { head.style.transform = down > 0 ? `translateY(${Math.round(down)}px)` : ''; head.classList.toggle('pkg-pinned', down > 0); }
     if (foot) { foot.style.transform = up > 0 ? `translateY(${-Math.round(up)}px)` : ''; foot.classList.toggle('pkg-pinned', up > 0); }
+    // PAGING: scrolled near the last row drawn → the next pages (never in the same moment as a draw: the screen first)
+    if (G.all && G.shown < G.all.length) pkgMoreSoon(G);
   });
 }
 const pkgPinSoon = () => { if (!PKG.pinT) PKG.pinT = requestAnimationFrame(() => { PKG.pinT = 0; pkGridPin(); }); };
