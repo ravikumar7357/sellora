@@ -21,11 +21,15 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: "3000"
-      # THE THREE SWITCHES, forced to 0 here (rule 4). A 1 in .env does nothing: these lines win. Turning one on is a
-      # reviewed change to THIS file, on go-live day only (docs/ownership.md, "Batch 10 — the go-live rule").
+      # THE THREE SWITCHES, forced here (rule 4). A different value in .env does nothing: these lines win. Changing one is a
+      # reviewed change to THIS file (docs/ownership.md, "Batch 10 — the go-live rule").
+      # AMAZON_WRITES and MAIL_OUT stay 0: every Amazon call is a read, every mail only logged.
+      # TIMERS is 1 (19 Dec 2026, agreed with the team, docs/runbook.md "Fill from Amazon"): the jobs run by themselves and
+      # FILL_FROM_AMAZON in .env decides which — 1 = every Amazon job fills Sellora's caches (reads only); anything else =
+      # the kill switch, no job calls Amazon. The soft kill switch, no restart: sellora fill pause.
       AMAZON_WRITES: "0"
       MAIL_OUT: "0"
-      TIMERS: "0"
+      TIMERS: "1"
       # ERP reads go ONLY through the ERP team's endpoint (ERP_SYNC_URL + ERP_SYNC_TOKEN in .env; GET only, https).
       # Sellora holds no login to the ERP's database.
       # Node cleans up well before Docker's cap below.

@@ -17,6 +17,7 @@ import { readCache, writeCache, type Naming } from '../../../core/jobs/live.ts';
 import { jobAlert_ } from '../../../core/jobs/alert.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
 import { adsDeps, type AdsDeps, type J } from '../plumbing.ts';
+import { timerConfig } from '../../../core/jobs/fill.ts';
 
 export interface TimerLog { info(o: object, msg: string): void; warn?(o: object, msg: string): void }
 
@@ -50,7 +51,8 @@ export function timerDeps(s: Services, nm: Naming, o: { log?: TimerLog; now?: ()
   const base = adsDeps(s, log);
   const now = o.now ?? base.now;
   return {
-    ...base, now, nm,
+    // fill mode (core/jobs/fill.ts): the Shopify settings are blank for a timer, so no part asks Shopify
+    ...base, config: timerConfig(base.config), now, nm,
     docs: need(s, s.cacheDocs, 'The cache (sellora.cache_doc)'),
     props: need(s, s.props, 'The stored-values table (sellora.job_cursor)'),
     scratch: need(s, s.scratch, 'The scratch table (sellora.job_scratch)'),

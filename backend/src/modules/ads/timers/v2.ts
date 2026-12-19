@@ -28,11 +28,12 @@ import {
   accAppend_, accClear_, accReadAll_, cacheRead_, cacheWrite_, hourLocal, nowStamp_, stateGet, stateSave, todayLocal, type TimerDeps,
 } from './deps.ts';
 import { NIGHTLY_BUDGET_MS, NIGHTLY_ROWS, NIGHTLY_STATE } from './nightly.ts';
+import { KEEP_WEEKS, keepOlderWeeks } from './keep-weeks.ts';
 
 export const V2_JOB = 'v2';
 export const V2N_START_HOUR = 5;
 export const V2N_KEY = 'V2N_STATE';
-export const V2N_WEEKS = 26;
+export const V2N_WEEKS = KEEP_WEEKS;          // 53, not 26 (keep-weeks.ts, a change on purpose)
 export const V2N_ADS_BACK = 93;              // same margin as nPhaseAdsAsk_: Amazon keeps ~95 days
 export const V2N_ADS_GIVE_UP_MS = 6 * 3600000;
 export const V2N_MAIN_HEAVY: Record<string, number> = { daily: 1, shop: 1, shopSku: 1, weekly: 1, adsAsk: 1, adsGet: 1 };
@@ -183,6 +184,7 @@ async function v2nAdsAsk_(d: TimerDeps, st: J): Promise<void> {
   st.pending = [];
   for (const brand of ['SP', 'CPC'] as Brand[]) {
     const oldest = new Date(end0.getTime() - V2N_ADS_BACK * 86400000);
+    st.adsFrom = iso(oldest);                              // keep-weeks.ts
     for (let off = 0; off < V2N_ADS_BACK; off += 31) {
       const e = new Date(end0.getTime() - off * 86400000);
       let s = new Date(e.getTime() - Math.min(30, V2N_ADS_BACK - off - 1) * 86400000);
@@ -260,7 +262,9 @@ async function v2nAdsGet_(d: TimerDeps, st: J, left: () => number, wrote: string
     return true;
   }
   // `missing`: windows Amazon would not deliver — the page shows "—" for that brand on those dates.
-  await cacheWrite_(d, V2_JOB, 'v2_adsAsin', { at: nowStamp_(d), d: adRows, missing: st.missing || [] }); wrote.push('v2_adsAsin');
+  // 53 weeks (keep-weeks.ts, a change on purpose): the weeks Amazon no longer gives stay from the cache already there
+  const oldAsin = ((await cacheRead_(d, 'v2_adsAsin')) || {}).d || {};
+  await cacheWrite_(d, V2_JOB, 'v2_adsAsin', { at: nowStamp_(d), d: keepOlderWeeks(adRows, oldAsin, weeklyKeys_(d, V2N_WEEKS), st.adsFrom), missing: st.missing || [] }); wrote.push('v2_adsAsin');
   await cacheWrite_(d, V2_JOB, 'v2_adsAsinDay', { at: nowStamp_(d), from: dayWindowFrom_(d), d: v2nMergeAdsAsinDay_(await v2nReadAll_(d, 'v2_adsAsinDay')),
     missing: st.missing || [] });
   wrote.push('v2_adsAsinDay');

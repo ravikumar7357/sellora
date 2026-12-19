@@ -21,8 +21,9 @@ import { NEEDS } from '../../../core/config/env.ts';
 import type { JobDef, Schedule } from '../../../core/jobs/scheduler.ts';
 import type { JobResult } from '../../../core/jobs/runner.ts';
 import { naming, type Naming } from '../../../core/jobs/live.ts';
-import { liveCheck, mirrorSkipOf } from '../../../core/jobs/live.ts';
+import { liveCheck, mirrorSkipOf, type LiveCheck } from '../../../core/jobs/live.ts';
 import { askAppsScript, type AppsScriptAsk, type SideCheck } from '../../../core/jobs/side-run.ts';
+import { FILL_LEFT_OUT, fillOn } from '../../../core/jobs/fill.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
 import type { J } from '../plumbing.ts';
 import { cacheRead_, hourLocal, timerDeps, todayLocal, type TimerDeps, type TimerLog } from './deps.ts';
@@ -286,6 +287,17 @@ export function adsTimerMissing(s: Services): string[] {
   const missing = need.filter(n => !c[n]).map(String);
   if (!missing.length && (!s.cacheDocs || !s.props || !s.scratch)) missing.push('SUPABASE_URL', 'SUPABASE_SERVICE_KEY');
   return missing;
+}
+
+/** Is a timer LIVE here (real names)? Fill mode (FILL_FROM_AMAZON = 1, core/jobs/fill.ts): every timer but the ones fill
+ *  leaves out (style). Otherwise the MIRROR_SKIP rule (core/jobs/live.ts). For the by-hand command. */
+export function timerLive(t: AdsTimer, s: Services): LiveCheck & { fill: boolean } {
+  if (fillOn(s.config)) {
+    const out = FILL_LEFT_OUT[t.name];
+    return out ? { live: false, missing: [], waiting: ['FILL_FROM_AMAZON=1 leaves it out: ' + out], fill: true } : { live: true, missing: [], waiting: [], fill: true };
+  }
+  const skip = mirrorSkipOf(s.config);
+  return { ...liveCheck(t.writes, skip, t.waiting(skip)), fill: false };
 }
 
 /** The setting names one timer misses: its own `needs`, else the ads timers' list. */

@@ -21,12 +21,12 @@ the page still asks Apps Script for everything.
 
 | File | What it is | On the droplet |
 |---|---|---|
-| `docker-compose.yml` | the two containers: no published port, memory caps, health checks, read-only, the three switches **forced to 0**, the ERP's database keys **forced empty** | `/opt/sellora/` |
+| `docker-compose.yml` | the two containers: no published port, memory caps, health checks, read-only, the three switches **forced** (`AMAZON_WRITES` / `MAIL_OUT` 0; `TIMERS` 1 since 19 Dec, with `FILL_FROM_AMAZON` in `.env`), the ERP's database keys **forced empty** | `/opt/sellora/` |
 | `deploy-sellora.sh` | switches to `test-<commit>` or `live-<commit>`, waits until both are healthy, goes back to the last good tag by itself (root-owned) | `/opt/sellora/` |
 | `setup-deploy-sellora-user.sh` | run once with sudo: the `deploy-sellora` login (and, optionally, `sellora-ops`) | `/opt/sellora/` |
 | `front-door-sellora.conf` | Sellora's own front-door file (its subdomain) | `/opt/sellora/`, copied to `/opt/edge/conf.d/sellora.conf` by the next one |
 | `install-front-door.sh` | puts that file live, runs `nginx -t`, takes it away again if nginx refuses, reloads only if the test passed | `/opt/sellora/` |
-| `sellora` | the Sellora command: `health`, `logs`, `erp-copy`, `mirror`, `reimb`, `adsjobs`, `job-runs`, `keywords`, `copy-once`, `parity` | `/opt/sellora/` (root-owned) |
+| `sellora` | the Sellora command: `health`, `logs`, `erp-copy`, `mirror`, `reimb`, `adsjobs`, `job-runs`, `keywords`, `fill`, `copy-once`, `parity` | `/opt/sellora/` (root-owned) |
 | `.env.example` | the list of setting NAMES (no values) | becomes `/opt/sellora/.env` |
 | `../../.github/workflows/deploy-test.yml`, `deploy-live.yml` | checks, build, push to ghcr.io, deploy as `deploy-sellora` (TEST: by itself after CI passes on a push to main, or by hand; LIVE: by hand only) | GitHub |
 
@@ -99,7 +99,8 @@ sent to anyone**: only `.pub` files travel.
    both to be healthy. If they never come up on the first try they are stopped, so they can't eat the droplet's memory.
 10. **Check (ERP teammate with sudo, or Vansh / Vishesh through `sellora-ops`):** `sudo /opt/sellora/sellora health`
     (or `ssh -t sellora-ops@143.244.134.189 health`). It must show both containers `(healthy)` and
-    **`switches AMAZON_WRITES=0  MAIL_OUT=0  TIMERS=0`**.
+    **`switches AMAZON_WRITES=0  MAIL_OUT=0  TIMERS=1`** and the `fill` line (since 19 Dec: docs/runbook.md "Fill from
+    Amazon"; with `FILL_FROM_AMAZON` not 1 it says KILL SWITCH and no job calls Amazon).
 11. **ERP teammate (sudo):** the certificate for the subdomain, issued the same way as for `erp.ridhiblockprint.info`
     (the `/opt/edge` process; never a Sellora script; the DNS record from step 0 must answer first). Then
     `sudo bash /opt/sellora/install-front-door.sh`, and open `https://<subdomain>/backend/health` and
@@ -124,7 +125,8 @@ keeps paths only, never the query values (every request carries the key in its a
 | `sellora health` | the version, **the three switches**, the database, the missing setting names, both containers and their memory, the droplet's memory |
 | `sellora logs backend 200` | the last lines of a container's log (`frontend` too; at most 2000) |
 | `sellora erp-copy [--full]` | the ERP's orders, catalog and stock, copied once now through the ERP team's endpoint (GET only). Without `ERP_SYNC_URL` + `ERP_SYNC_TOKEN` it lists those names and does nothing |
-| `sellora mirror` | copies Apps Script's caches once (no Amazon call) |
+| `sellora mirror` | copies Apps Script's caches once (no Amazon call). **Off while `FILL_FROM_AMAZON=1`** (it refuses) |
+| `sellora fill status\|start\|pause\|resume\|old` | Fill from Amazon (docs/runbook.md): the waves and each cache (how far back); the clean start, once; the soft kill switch; old Sellora's `lastError`, read only |
 | `sellora reimb [paid\|ledger\|inbound] [--full] [--brand SP\|CPC]` | the reimbursement caches (reads at Amazon only) |
 | `sellora adsjobs status` (`nightly --until-done`, `state:copy MATCH_STATE`, …) | the ads timers by hand, by the rules in docs/runbook.md |
 | `sellora job-runs trim [--dry-run] [--days N]` | deletes `job_runs` rows older than N days (7 or more; not given = `JOB_RUNS_KEEP_DAYS`, else 30). Never a running row, never a job's newest row. `--dry-run` only counts. With `TIMERS=1` the server does it itself every day at 03:00 India time |
@@ -150,8 +152,10 @@ one-off container of the live image with the same settings, forced switches and 
 
 - Never add `ports:` to the compose file. Never edit `/opt/edge/docker-compose.yml`, `rone.conf` or another project's
   folder. Sellora's front-door file is its own, `conf.d/sellora.conf`.
-- The three switches stay forced to `0` in `docker-compose.yml`. Turning one on is a reviewed change to that file, on
-  go-live day only (docs/ownership.md, "Batch 10 — the go-live rule"). `.env` cannot turn them on.
+- The three switches stay forced in `docker-compose.yml`: `AMAZON_WRITES` and `MAIL_OUT` to `0`; `TIMERS` to `1` since 19 Dec
+  2026 (agreed with the team: "Fill from Amazon", docs/runbook.md — `FILL_FROM_AMAZON=1` in `.env` lets the Amazon jobs
+  run, reads only; anything else is the kill switch). Changing one is a reviewed change to that file (docs/ownership.md,
+  "Batch 10 — the go-live rule"). `.env` cannot change them.
 - `SELLORA_COMMIT`, `SELLORA_BUILT_AT`, `NODE_ENV`, `HOST` and `PORT` are not put in `.env` (an empty line there would hide
   the image's own value).
 

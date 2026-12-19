@@ -18,6 +18,7 @@ import { SIDE_BATCHES } from '../../tools/parity.ts';
 import { order, ordersOf, same } from './ads-standin.ts';
 import { MIN, T0, asin, runsOf, type J } from './ads-13-standin.ts';
 import { Amazon11, shopOrder, timers11 } from './sales-11-standin.ts';
+import { KEEP_WEEKS } from '../src/modules/ads/timers/keep-weeks.ts';
 
 const TODAY = '2026-12-08';
 const HOLD = 'the ERP does not build shopSku / shopSkuCPC itself yet: turning off Apps Script\'s nightly would stop them (NIGHTLY_ERP_BUILDS_SHOPSKU = false; docs/runbook.md, the blocker)';
@@ -46,7 +47,7 @@ async function setup(o: { env?: Record<string, string>; noOrders?: boolean } = {
   shopOrders(amazon);
   const t = timers11(amazon, { orders: o.noOrders ? null : await orders(), ...(o.env ? { env: o.env } : {}) });
   const d = t.deps(true);
-  amazon.appsState = { ...amazon.appsState, sessHave: allWeeksHeld(weeklyKeys_(d, 26)) };
+  amazon.appsState = { ...amazon.appsState, sessHave: allWeeksHeld(weeklyKeys_(d, KEEP_WEEKS)) };
   const ctx = (): StepCtx => ({ d, left: () => 4.5 * MIN - (t.clock.now() - start), wrote: [] });
   let start = t.clock.now();
   const restart = () => { start = t.clock.now(); };
@@ -129,7 +130,7 @@ test('11a shop: a slice the page walk could not finish in time is asked again (t
 
 test('11a daily: the orders scan fails → straight to weekly (no shop, no `daily` cache that day), one mail; a crash inside a step stays in the state', async () => {
   const x = await setup({ noOrders: true });
-  await nSaveState_(x.d, { sessHave: allWeeksHeld(weeklyKeys_(x.d, 26)) });
+  await nSaveState_(x.d, { sessHave: allWeeksHeld(weeklyKeys_(x.d, KEEP_WEEKS)) });
   await nightlyTick(x.d);
   const st = await nState_(x.d);
   assert.match(st.lastError, /^Could not open orders workbook #0: /);

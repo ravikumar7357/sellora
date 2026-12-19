@@ -76,7 +76,9 @@ test('the server starts the modules\' jobs with the core\'s, through the same sc
   const src = readFileSync(join(BACKEND, 'src', 'index.ts'), 'utf8');
   assert.match(src, /import \{ moduleJobs \} from '\.\/modules\/index\.ts';/);
   assert.match(src, /const core = coreJobs\(services\), mods = moduleJobs\(services, jobLogger\);/);
-  assert.match(src, /const jobs = \[\.\.\.core\.jobs, \.\.\.mods\.jobs\], left = \[\.\.\.core\.left, \.\.\.mods\.left\];/);
+  // 19 Dec (Fill from Amazon): both lists go through planJobs (core/jobs/fill.ts) before the scheduler
+  assert.match(src, /const plan = planJobs\(\[\.\.\.core\.jobs, \.\.\.mods\.jobs\], \{ config, props: services\.props \}\);/);
+  assert.match(src, /const jobs = plan\.jobs, left = \[\.\.\.core\.left, \.\.\.mods\.left, \.\.\.plan\.left\];/);
   assert.match(src, /timersOn: config\.TIMERS === '1'/);
   assert.match(src, /scheduler\.start\(jobs\);/);
 });

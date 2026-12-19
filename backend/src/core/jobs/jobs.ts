@@ -1,4 +1,5 @@
-/* EVERY SCHEDULED JOB OF THE CORE: the cache mirror, the ERP copy, the job_runs trim (job-runs-trim.ts). Module jobs (the
+/* EVERY SCHEDULED JOB OF THE CORE: the cache mirror, the ERP copy, the job_runs trim (job-runs-trim.ts). The server keeps
+ * only what core/jobs/fill.ts planJobs allows (19 Dec: fill mode never plans the mirror; the kill switch only the trim). Module jobs (the
  * nightly, ListingMatch …) are added by their batches.
  * A job whose settings are missing is left out, with the names that are missing. */
 import type { Services } from '../services.ts';
@@ -22,6 +23,7 @@ export function cacheMirrorJob(s: Services): JobDef | { skipped: string; missing
     replaces: '(new) copies Apps Script\'s ?cache= answers into cache_doc while both backends run',
     schedule: { everyMinutes: 15 },
     leaseMs: 14 * 60_000,
+    noAmazon: true,                 // it asks Apps Script only; and FILL_FROM_AMAZON leaves it out (core/jobs/fill.ts)
     run: () => mirrorCaches({
       appsScriptUrl: c.APPS_SCRIPT_URL!, apiKey: c.API_KEY!, store, fetch: s.fetch,
       skip: (c.MIRROR_SKIP ?? '').split(','),

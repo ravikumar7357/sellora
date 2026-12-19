@@ -356,3 +356,25 @@ sales figure (no MCF, only amazon.com, no Cancelled); whole Pacific days before 
 once. It is ALL Amazon orders, not only ad orders: Dayparting shows it, labelled so, until Amazon Marketing Stream brings
 ad spend by hour. Read only, no Amazon call, no Apps Script function, so no parity. Code: `daypart-orders.ts`; tests:
 `test/vishesh-daypart-orders.test.ts`.
+
+## Changed on purpose (19 Dec 2026): Fill from Amazon and 53 weeks
+
+New Sellora now builds its own data from Amazon on the test server (`FILL_FROM_AMAZON=1`, `core/jobs/fill.ts`,
+docs/runbook.md "Fill from Amazon"). For the timers here (Vishesh's nightly, v2, match, ent, dec; the sales module's live
+and the listing module's lm / apm / kws ride the same list) that means:
+- **Every timer is LIVE in fill mode**: the scheduler and `sellora adsjobs <timer>` write the REAL names, whatever
+  `MIRROR_SKIP` says and whatever `waiting` says — including the two switch-day holds (`NIGHTLY_ERP_BUILDS_SHOPSKU`,
+  `LIVE_PAGE_READS_SELLORA`), which only guard the day Apps Script's timers are turned OFF. `style` is left out (Claude).
+  `timerLive` in `timers/jobs.ts` answers this for the by-hand command. Without fill mode nothing changed.
+- **No Shopify in fill mode**: `timerDeps` blanks `SHOPIFY_TOKEN`, `SHOPIFY_STORE`, `CPC_SHOPIFY_TOKEN`,
+  `CPC_SHOPIFY_STORE` for every timer (`timerConfig`), so the nightly's `shop` step writes `daily` without `SHOP` (its
+  own "not set" path) and the live job's `shopCPC` / `recent.SHOP` parts ask nothing.
+- **53 weeks, not 26** (`timers/keep-weeks.ts` `KEEP_WEEKS`, asked by the team for "week vs last year"), in fill mode and
+  out of it: `weekly`, `dailyAsin`, `sessions` (nightly) and `v2_weekly`, `v2_dailyAsin` (v2: `V2N_WEEKS`). They come from
+  Sellora's own orders (from 2025-01-01) and the Sales & Traffic report (2 years), so all 53 weeks are there from the first
+  pass. `sessionsRecollect` takes up to 53. The page routes (`weekly=keys|sales`, default 26) are unchanged.
+- **Ads per product per week keep their history** (`adsAsin`, `v2_adsAsin`): Amazon gives only ~95 days, and Apps
+  Script's cache, replaced every night, never held more. Now the weeks Amazon no longer gives stay from the cache, up to 53
+  weeks (`keepOlderWeeks`); a week only partly inside tonight's 93-day window keeps the cached, fuller figure. The window
+  start is kept in the state as `adsFrom` (a NEW field in `NIGHTLY_STATE` and `V2N_STATE`).
+- Parity with Apps Script on these caches (`tools/parity.ts --side`) now shows the extra weeks: compare the last 26.

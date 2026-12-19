@@ -5,7 +5,7 @@
  * Timers are started by index.ts only, and only when TIMERS = 1. */
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Config } from './core/config/env.ts';
-import { corsOrigins, providers, switches } from './core/config/env.ts';
+import { corsOrigins, fillMode, providers, switches } from './core/config/env.ts';
 import { createServices, type Services } from './core/services.ts';
 import { coreRoutes } from './core/routes.ts';
 import type { Writer } from './core/auth/writer-of.ts';
@@ -75,6 +75,8 @@ export async function buildServer(config: Config, deps: ServerDeps = {}): Promis
       : (deps.dbConfigured ?? Boolean(config.SUPABASE_URL && config.SUPABASE_SERVICE_KEY)) ? 'configured' : 'not configured',
     providers: providers(config),
     switches: switches(config),
+    /* FILL_FROM_AMAZON (core/jobs/fill.ts): '1' = with TIMERS = 1 the jobs fill every cache from Amazon; else the kill switch */
+    fill: fillMode(config),
     /* per part, the setting NAMES that are not set (never a value) */
     missing: services.missing,
   }));

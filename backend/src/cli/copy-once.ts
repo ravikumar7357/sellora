@@ -4,7 +4,9 @@
  *   npm run copy-once -- --dry-run                     read everything, count, write nothing
  *   npm run copy-once                                  copy every part
  *   npm run copy-once -- --only limg,lfix,feed         only these parts (limg lfix feed sai style stylework ailog usage
- *                                                      reimbdata reimbcases)
+ *                                                      reimbdata reimbcases adhist)
+ *   npm run copy-once -- --only adhist                 old Sellora's ad history (matchAds, adsDay, monthAds), merged — only
+ *                                                      when named; run it while old Sellora still runs (Fill from Amazon)
  *   npm run copy-once -- --from /copy-in               where the hand exports are (default /copy-in, the droplet's
  *                                                      /opt/sellora/copy-in mounted read-only)
  *   npm run copy-once -- --dates dmy                   the AI log's dates are d/M/yyyy (or mdy), when the file cannot tell

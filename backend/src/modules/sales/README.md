@@ -251,3 +251,12 @@ No routes: every route of this module is ported (batches 5 and 9). What is left 
 | live YoY reload | Reloads today's live figures | sales/live-yoy.js:69 | AS |
 | task bell | Re-reads tasks for the bell | sales/tasks.js:756 | AS |
 | forecast fresh stock | Auto stock pull if older than 24 h, lock plus poll | sales/forecast.js:1116 (FO_RS) | AS |
+
+## Fill from Amazon (19 Dec 2026)
+
+On the test server the live job (`liveSnapshotJob`, `timers/`) runs by itself with `FILL_FROM_AMAZON=1`
+(`core/jobs/fill.ts`; docs/runbook.md "Fill from Amazon"), writing the real names, though `LIVE_PAGE_READS_SELLORA` is
+still false (that hold only guards turning Apps Script's job off). Shopify is not in new Sellora: in fill mode the timers
+see no Shopify setting, so `shopCPC` stays empty (the clean start empties it) and `recent` has no `SHOP` part.
+`monthAds` keeps coming from people's uploads (`lads:put`, as old Sellora); old Sellora's uploads, `adsDay` and `matchAds`
+history are copied once by `sellora copy-once --only adhist` (`core/jobs/ad-history.ts`).

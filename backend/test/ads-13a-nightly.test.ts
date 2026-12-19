@@ -14,11 +14,12 @@ import { adStateAll_, adStateLetter_ } from '../src/modules/ads/timers/wide.ts';
 import { weeklyKeys_ } from '../src/modules/ads/weekly.ts';
 import { order, ordersOf, same } from './ads-standin.ts';
 import { Amazon13, asin, MIN, runsOf, sku, timers13, type J } from './ads-13-standin.ts';
+import { KEEP_WEEKS } from '../src/modules/ads/timers/keep-weeks.ts';
 
 const SIDE_WRITES = NIGHTLY_TIMER.writes;                   // `daily` too, since batch 11a (its daily + shop steps)
 const TODAY = '2026-12-08';
 
-/** Apps Script's sessHave: every finished week of the 26 held as "no data" (2), so a pass asks only the current week. */
+/** Apps Script's sessHave: every finished week of the KEEP_WEEKS (53) held as "no data" (2), so a pass asks only the current week. */
 function allWeeksHeld(weeks: string[], but: string[] = []): Record<string, number> {
   const have: Record<string, number> = {};
   for (const w of weeks.slice(0, -1)) for (const b of ['SP', 'CPC']) if (!but.includes(b + '|' + w)) have[b + '|' + w] = 2;
@@ -33,15 +34,15 @@ const orders = () => ordersOf([
 test('nightly, side run by hand: a whole pass, both brands — daily → shop → weekly → adsAsk → adsGet → sess → done; only side_ copies; reads only', async () => {
   const amazon = new Amazon13();
   const t = timers13(amazon, { orders: await orders(), catalog: [{ brand: 'SP', sku: sku('SP'), parent_asin: 'B0PARENTSP' }] });
-  const weeks = weeklyKeys_(t.deps(true), 26);
-  assert.equal(weeks[25], '2026-12-06');
+  const weeks = weeklyKeys_(t.deps(true), KEEP_WEEKS);
+  assert.equal(weeks[KEEP_WEEKS - 1], '2026-12-06');
   amazon.appsState = { ...amazon.appsState, sessHave: allWeeksHeld(weeks) };
   const out: string[] = [];
   const code = await adsByHand(t.services, ['nightly', '--until-done'], { out: l => out.push(l) }, { now: t.clock.now, log: t.log });
   assert.equal(code, 0, out.join('\n'));
   assert.match(out[0]!, /^nightly: SIDE RUN — writes side_ copies only \(side_nightly, side_NIGHTLY_STATE\), never a real name\. Not live: not in MIRROR_SKIP: daily, weekly, .*, sessions; the ERP does not build shopSku \/ shopSkuCPC itself yet/);
   assert.equal(out[1], '  Apps Script\'s nightly pass for 2026-12-08 is done (finished 2026-12-08 05:20)');
-  assert.equal(out[2], '  copied sessHave (50 brand-weeks) from Apps Script\'s ?cacheState, so the side run does not ask for those weeks again');
+  assert.equal(out[2], '  copied sessHave (104 brand-weeks) from Apps Script\'s ?cacheState, so the side run does not ask for those weeks again');
   assert.match(out[3]!, /^tick 1: ok · day 2026-12-08 · phase sess · .* · wrote side_daily, side_weekly, side_dailyAsin, side_ads, side_adsAsin, side_adsAsinDay, side_srchTerm, side_targeting, side_adGroup, side_placement, side_sessions$/);
   assert.match(out[5]!, /^tick 3: ok · day 2026-12-08 · phase done · .* · finished 2026-12-08 05:50 · wrote side_sessions$/);
   assert.equal(out[6], 'The pass is done.');
@@ -97,7 +98,7 @@ test('nightly: a fresh pass starts at the first tick on a new day at or after 05
   const amazon = new Amazon13();
   const t = timers13(amazon, { orders: await orders() });
   const d = t.deps(true);
-  const held = allWeeksHeld(weeklyKeys_(d, 26));
+  const held = allWeeksHeld(weeklyKeys_(d, KEEP_WEEKS));
   await nSaveState_(d, { day: '2026-12-07', phase: 'done', sessHave: held });
   t.clock.set('2026-12-07T23:29:00Z');                                   // 04:59 on 8 Dec in India
   same(await nightlyTick(d), { rows: 0, details: { day: '2026-12-07', phase: 'done', note: 'nothing to do' } });
@@ -132,7 +133,7 @@ test('nightly: shopSku has no code here (the ERP\'s) — skipped to weekly, logg
   const amazon = new Amazon13();
   const t = timers13(amazon, { orders: await orders() });
   const d = t.deps(true);
-  await nSaveState_(d, { sessHave: allWeeksHeld(weeklyKeys_(d, 26)) });
+  await nSaveState_(d, { sessHave: allWeeksHeld(weeklyKeys_(d, KEEP_WEEKS)) });
   await nightlyTick(d);
   same(t.logs.filter(l => l.msg === 'nightly: step skipped').map(l => l.o), [{ phase: 'shopSku', why: 'stays with the ERP', next: 'weekly' }]);
   assert.ok((await t.services.cacheDocs!.read('main', 'side_weekly')) !== null, 'then weekly ran');
@@ -155,7 +156,7 @@ test('nightly weekly: checked against the daily cache (a bad week listed, publis
   const days: J = { '2026-11-29': [10], '2026-11-30': [10], '2026-12-01': [10], '2026-12-02': [10], '2026-12-03': [10], '2026-12-04': [10], '2026-12-05': [10] };
   await t.services.cacheDocs!.write('main', 'daily', { at: 'x', d: { SP: days } });           // the mirror's copy: read, never written
   // from the weekly step (a pass from the start would build side_daily first, and the check would read that)
-  await nSaveState_(d, { day: TODAY, phase: 'weekly', book: 0, row: 2, acc: {}, pending: [], sessHave: allWeeksHeld(weeklyKeys_(d, 26)) });
+  await nSaveState_(d, { day: TODAY, phase: 'weekly', book: 0, row: 2, acc: {}, pending: [], sessHave: allWeeksHeld(weeklyKeys_(d, KEEP_WEEKS)) });
   await nightlyTick(d);
   const wk = await t.services.cacheDocs!.read('main', 'side_weekly') as J;
   same(wk.check, { checked: 1, bad: [{ brand: 'SP', wk: '2026-11-29', weekly: 61, daily: 70, ratio: 0.87 }], at: '2026-12-08 05:30' });
@@ -167,7 +168,7 @@ test('nightly weekly: checked against the daily cache (a bad week listed, publis
   const a2 = new Amazon13();
   const t2 = timers13(a2, { orders: null });
   const d2 = t2.deps(true);
-  const weeklyStep = { day: TODAY, phase: 'weekly', book: 0, row: 2, acc: {}, pending: [], sessHave: allWeeksHeld(weeklyKeys_(d2, 26)) };
+  const weeklyStep = { day: TODAY, phase: 'weekly', book: 0, row: 2, acc: {}, pending: [], sessHave: allWeeksHeld(weeklyKeys_(d2, KEEP_WEEKS)) };
   await nSaveState_(d2, weeklyStep);
   await nightlyTick(d2);
   const st = await nState_(d2);
@@ -188,7 +189,7 @@ test('nightly adsGet: still building waits; FAILED is dropped (the brand vanishe
   amazon.adsStatus = (a, n) => (a.brand === 'SP' && a.name.startsWith('ppcw-SP-2026-11-06') && n < 1 ? 'PENDING'
     : a.brand === 'CPC' && a.type === 'spSearchTerm' ? 'FAILED' : 'COMPLETED');
   amazon.adsCreate = a => (a.brand === 'CPC' && a.type === 'spCampaigns' ? 'noId' : undefined);
-  await nSaveState_(d, { day: TODAY, phase: 'adsAsk', pending: [], acc: {}, sessHave: allWeeksHeld(weeklyKeys_(d, 26)) });
+  await nSaveState_(d, { day: TODAY, phase: 'adsAsk', pending: [], acc: {}, sessHave: allWeeksHeld(weeklyKeys_(d, KEEP_WEEKS)) });
   // tick 1: 13 asked (CPC placement came back with no id); all collected but SP's newest PPC window (still building)
   await nightlyTick(d);
   const st1 = await nState_(d);
@@ -221,7 +222,7 @@ test('nightly adsGet: a report whose download fails stays queued and is read on 
   const amazon = new Amazon13();
   const t = timers13(amazon, { orders: await orders() });
   const d = t.deps(true);
-  await nSaveState_(d, { day: TODAY, phase: 'adsAsk', pending: [], acc: {}, sessHave: allWeeksHeld(weeklyKeys_(d, 26)) });
+  await nSaveState_(d, { day: TODAY, phase: 'adsAsk', pending: [], acc: {}, sessHave: allWeeksHeld(weeklyKeys_(d, KEEP_WEEKS)) });
   let fail = true;
   amazon.downloadFails = a => fail && a.brand === 'SP' && a.type === 'spTargeting';
   await nightlyTick(d);
@@ -239,7 +240,7 @@ test('nightly sessions: one report a tick; in progress = asked again next tick; 
   const amazon = new Amazon13();
   const t = timers13(amazon, { orders: await orders() });
   const d = t.deps(true);
-  const weeks = weeklyKeys_(d, 26), prev = weeks[24]!;
+  const weeks = weeklyKeys_(d, KEEP_WEEKS), prev = weeks[KEEP_WEEKS - 2]!;
   // the mirror's copy of sessions (the real name): a week still in the 26 is kept, one older is dropped
   await t.services.cacheDocs!.write('main', 'sessions', { at: 'x', d: { SP: { [asin('SP')]: { [weeks[3]!]: [1, 2, 3], '2020-01-05': [9, 9, 9] } } } });
   await nSaveState_(d, { day: TODAY, phase: 'sess', pending: [], acc: {}, sessHave: allWeeksHeld(weeks, ['SP|' + prev]) });
@@ -248,8 +249,8 @@ test('nightly sessions: one report a tick; in progress = asked again next tick; 
     const k = a.brand + ' ' + a.start;
     seen.push(k);
     const n = seen.filter(x => x === k).length;
-    if (k === 'SP ' + weeks[25] && n === 1) return { status: 'IN_PROGRESS' };
-    if (k === 'CPC ' + weeks[25] && n === 1) return { createStatus: 429 };
+    if (k === 'SP ' + weeks[KEEP_WEEKS - 1] && n === 1) return { status: 'IN_PROGRESS' };
+    if (k === 'CPC ' + weeks[KEEP_WEEKS - 1] && n === 1) return { createStatus: 429 };
     if (k === 'SP ' + prev) return { status: 'FATAL' };
     return { rows: [{ childAsin: asin(a.brand), trafficByAsin: { sessions: 7, pageViews: 9, buyBoxPercentage: 50 } }] };
   };
@@ -266,9 +267,9 @@ test('nightly sessions: one report a tick; in progress = asked again next tick; 
   assert.equal(st.sessHave['SP|' + prev], 2);
   st = await tick();                                            // nothing left → done
   assert.equal(st.phase, 'done');
-  same(seen, ['SP ' + weeks[25], 'SP ' + weeks[25], 'CPC ' + weeks[25], 'CPC ' + weeks[25], 'SP ' + prev]);
+  same(seen, ['SP ' + weeks[KEEP_WEEKS - 1], 'SP ' + weeks[KEEP_WEEKS - 1], 'CPC ' + weeks[KEEP_WEEKS - 1], 'CPC ' + weeks[KEEP_WEEKS - 1], 'SP ' + prev]);
   const s = await t.services.cacheDocs!.read('main', 'side_sessions') as J;
-  same(s.d, { SP: { [asin('SP')]: { [weeks[3]!]: [1, 2, 3], [weeks[25]!]: [7, 9, 5] } }, CPC: { [asin('CPC')]: { [weeks[25]!]: [7, 9, 5] } } });
+  same(s.d, { SP: { [asin('SP')]: { [weeks[3]!]: [1, 2, 3], [weeks[KEEP_WEEKS - 1]!]: [7, 9, 5] } }, CPC: { [asin('CPC')]: { [weeks[KEEP_WEEKS - 1]!]: [7, 9, 5] } } });
   same(await t.services.cacheDocs!.read('main', 'sessions'), { at: 'x', d: { SP: { [asin('SP')]: { [weeks[3]!]: [1, 2, 3], '2020-01-05': [9, 9, 9] } } } });
 });
 

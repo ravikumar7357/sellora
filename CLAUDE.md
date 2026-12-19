@@ -36,9 +36,11 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
    setting and key lives only in the droplet's environment on DigitalOcean. Never ask anyone to fill a `.env`.
    `.env.example` is the list of NAMES: add NEW names there with no value. A missing key → list its NAME, skip that
    part, go on.
-4. **The three switches stay 0** on PCs and the test server: `AMAZON_WRITES`, `MAIL_OUT`, `TIMERS`. Every call that
-   changes Amazon must be refused unless `AMAZON_WRITES=1`; a call that only reads is added to the read-only list in
-   `core/amazon/writes.ts` with a test.
+4. **The three switches stay 0** on PCs: `AMAZON_WRITES`, `MAIL_OUT`, `TIMERS`. On the test server (agreed 19 Dec 2026,
+   "Fill from Amazon" in `docs/runbook.md`) `AMAZON_WRITES` and `MAIL_OUT` stay 0 and `TIMERS=1`, **only together with
+   `FILL_FROM_AMAZON=1`**: every Amazon job fills Sellora's caches by itself, reads only (`TIMERS=1` without it = the kill
+   switch, no Amazon job runs). Every call that changes Amazon must be refused unless `AMAZON_WRITES=1`; a call that only
+   reads is added to the read-only list in `core/amazon/writes.ts` with a test.
 5. **Translate, don't redesign.** Each route keeps the old request parameters, calculations, JSON answer (field names,
    order, types) and error texts. Odd old behaviour is kept and listed in the module's `README.md`, never "fixed".
 6. **Modules never talk to the database directly**: they go through the stores in `core/` (once Providers lands, a lint
@@ -53,7 +55,9 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
    Supabase yourself: name the file in the report for Vishesh to run.
 10. **No new npm packages** unless truly needed (the office network may block npm): list them instead.
 11. **No hidden background servers.** A server you start for a check runs in the foreground and is stopped after.
-12. **Timers move in one go** at switch time (off in Apps Script, on here, the same day), never both at once.
+12. **Timers move in one go** at switch time (off in Apps Script, the same day). Since 19 Dec 2026 ("Fill from Amazon")
+    both backends read Amazon with the same keys until then, on purpose: new Sellora's first fills are spread in waves,
+    `sellora fill pause` stops it at once, and old Sellora is watched (`sellora fill old`). The cache mirror is off.
 13. **On a PC: build and test only, with stand-ins** (`npm run check`, `npm run build --prefix backend`). **Real runs
     happen on the droplet**: `npm run mirror`, `tools/parity.ts`, `/health` with real settings (`docs/runbook.md`).
 

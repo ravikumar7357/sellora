@@ -23,6 +23,11 @@
  *   reimbdata   Firestore reimbData (chunks, put back together as      reimb_uploads (migration 0008)
  *               the page's rbUploadsLoad does)
  *   reimbcases  Firestore reimbCases                                  reimb_cases (migration 0008)
+ *   adhist      ?cache=matchAds, ?cache=adsDay, ?cache=monthAds        cache_doc, the same names, MERGED (19 Dec 2026, Fill from
+ *               (old Sellora's ad history: Amazon keeps only ~95 days) Amazon; core/jobs/ad-history.ts): Sellora's own days win,
+ *                                                                     old Sellora's fill the rest. Run it NOW, before old Sellora
+ *                                                                     is turned off: sellora copy-once --only adhist (only when
+ *                                                                     named: a plain copy-once leaves it out)
  *
  * SAFE TO RUN TWICE: an old log row gets a copy_key (<log>:<hash of the row>#<how many identical rows came before it>); a
  * key that is there is never written again. A kept answer, a style, an upload or a case record already here and NEWER (or
@@ -40,10 +45,14 @@ import type { ReimbCopyStore, ReimbUploadPart, ReimbCaseRow } from '../db/reimb-
 import { listDocuments, type FirestoreRead } from '../lib/firestore-rest.ts';
 import { parseCsv } from '../lib/csv.ts';
 import { dayIn, startOfDayUtc } from '../lib/time.ts';
+import { AD_HISTORY, mergeAdHistory } from './ad-history.ts';
+import { MIRROR_JOB } from './cache-mirror.ts';
 
 export const COPY_ONCE_JOB = 'copyOnce';
-export const COPY_PARTS = ['limg', 'lfix', 'feed', 'sai', 'style', 'stylework', 'ailog', 'usage', 'reimbdata', 'reimbcases'] as const;
+export const COPY_PARTS = ['limg', 'lfix', 'feed', 'sai', 'style', 'stylework', 'ailog', 'usage', 'reimbdata', 'reimbcases', 'adhist'] as const;
 export type CopyPart = (typeof COPY_PARTS)[number];
+/** What a plain `sellora copy-once` copies: every part but adhist, which runs only when named (--only adhist). */
+export const DEFAULT_PARTS: readonly CopyPart[] = COPY_PARTS.filter(p => p !== 'adhist');
 /** The hand exports, by part (their names in the copy-in folder). */
 export const COPY_FILES = { sai: 'SAI_KEEP.json', stylework: 'lmAiStyleWork.csv', ailog: 'ai-log.csv' } as const;
 /** The token for Firestore: typed at the keyboard for one run (sellora copy-once --id-token), never kept. */
@@ -96,7 +105,7 @@ const round4 = (n: number) => Math.round(n * 10000) / 10000;
 const ms = (v: unknown): number => (typeof v === 'number' ? v : Number.isFinite(Number(v)) && String(v).trim() !== '' ? Number(v) : Date.parse(String(v ?? '')));
 
 export async function copyOnce(d: CopyDeps): Promise<CopyResult> {
-  const want = new Set(d.only?.length ? d.only : COPY_PARTS);
+  const want = new Set<CopyPart>(d.only?.length ? d.only : DEFAULT_PARTS);
   const out: PartResult[] = [];
   const csvCache = new Map<string, string | null>();
   const file = async (name: string) => { if (!csvCache.has(name)) csvCache.set(name, await d.readFile(name)); return csvCache.get(name)!; };
@@ -119,10 +128,10 @@ export async function copyOnce(d: CopyDeps): Promise<CopyResult> {
 
 function missingFor(part: CopyPart, d: CopyDeps): string[] {
   const m: string[] = [];
-  const route = ['limg', 'lfix', 'feed', 'style', 'usage'].includes(part);
+  const route = ['limg', 'lfix', 'feed', 'style', 'usage', 'adhist'].includes(part);
   if (route && !d.ask) m.push(...ASK_NAMES);
   const store = { limg: d.changes, lfix: d.changes, feed: d.changes, sai: d.aiSaved, style: d.docs, stylework: d.docs, ailog: d.aiCalls,
-    usage: d.aiCalls, reimbdata: d.reimb, reimbcases: d.reimb }[part];
+    usage: d.aiCalls, reimbdata: d.reimb, reimbcases: d.reimb, adhist: d.docs }[part];
   if (!store) m.push(...DB_NAMES);
   if ((part === 'reimbdata' || part === 'reimbcases') && !d.firestore) m.push(ID_TOKEN_NAME);
   return m;
@@ -140,6 +149,7 @@ const PARTS: Record<CopyPart, (d: CopyDeps, r: PartResult, file: FileRead) => Pr
   usage: usage,
   reimbdata: reimbData,
   reimbcases: reimbCases,
+  adhist: adHistory,
 };
 
 /* ------------------------------------------------------------------ the change logs */
@@ -439,4 +449,26 @@ async function reimbCases(d: CopyDeps, r: PartResult) {
   r.added = write.length;
   if (!d.dryRun && write.length) await d.reimb!.putCases(write);
   if (!docs.length) r.notes.push('nothing in Firestore reimbCases');
+}
+
+/* ------------------------------------------------------------------ the old ad history (19 Dec 2026, Fill from Amazon) */
+
+/** matchAds, adsDay, monthAds from old Sellora, merged into Sellora's (core/jobs/ad-history.ts). found / added / there / kept
+ *  count day (month) × ad type cells; the notes say how far back each one goes now. */
+async function adHistory(d: CopyDeps, r: PartResult) {
+  const list = await d.docs!.list('main');
+  for (const name of AD_HISTORY) {
+    const a = await askAppsScript(d.ask!, { cache: name }) as J;
+    if (a.ok !== true) {
+      if (/^nothing cached for /.test(String(a.error ?? ''))) { r.notes.push(`${name}: nothing in old Sellora`); continue; }
+      throw new Error(`Apps Script answered for ${name}: ` + String(a.error ?? JSON.stringify(a)).slice(0, 200));
+    }
+    const doc = list.find(x => x.name === name);
+    const here = doc ? await d.docs!.read('main', name) : null;
+    const m = mergeAdHistory(name, a.data, here, doc?.job ?? null, [MIRROR_JOB, COPY_ONCE_JOB]);
+    r.found += m.found; r.added += m.added; r.there += m.there; r.kept += m.kept;
+    if (m.changed && !d.dryRun) await d.docs!.write('main', name, m.value, { job: m.ours ? doc!.job! : COPY_ONCE_JOB });
+    r.notes.push(`${name}: ${m.changed ? (d.dryRun ? 'would write' : 'written') : 'nothing new'} (old ${m.found} cells: added ${m.added}, same ${m.there}, Sellora's kept ${m.kept})`);
+    for (const s of m.span) r.notes.push('  ' + s);
+  }
 }

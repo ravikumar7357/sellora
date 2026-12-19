@@ -38,7 +38,9 @@ test('compose: two services, no published port, on the external edge network, th
   assert.match(be, /networks: \[default, edge\]/);
   assert.match(fe, /networks: \[edge\]/);
   assert.match(be, /env_file: \.env\n/);
-  for (const [k, v] of [['AMAZON_WRITES', '"0"'], ['MAIL_OUT', '"0"'], ['TIMERS', '"0"'], ['NODE_ENV', 'production']]) {
+  // TIMERS is 1 since 19 Dec 2026 (Fill from Amazon: FILL_FROM_AMAZON in .env decides which jobs; anything but 1 = the
+  // kill switch). AMAZON_WRITES and MAIL_OUT stay forced to 0.
+  for (const [k, v] of [['AMAZON_WRITES', '"0"'], ['MAIL_OUT', '"0"'], ['TIMERS', '"1"'], ['NODE_ENV', 'production']]) {
     assert.match(be, new RegExp('^ {6}' + k + ': ' + v + '$', 'm'), k + ' is forced to ' + v);
   }
   for (const [s, mem] of [[be, '1g'], [fe, '128m']]) {
@@ -120,9 +122,10 @@ test('deploy-sellora.sh takes only test-<commit> / live-<commit>; the deploy log
   assert.doesNotMatch(c, /\beval\b/);
   assert.match(c, /WORD='\^\[A-Za-z0-9\._:=,\/@\+-\]\+\$'/);
   assert.match(c, /--record\) \|\| refuse|!= --record \] \|\| refuse/);
-  for (const w of ['health', 'logs', 'erp-copy|mirror|reimb|adsjobs|job-runs|keywords', 'copy-once', 'parity']) assert.match(c, new RegExp('^ {2}' + w.replace(/\|/g, '\\|') + '\\)', 'm'), w);
+  for (const w of ['health', 'logs', 'erp-copy|mirror|reimb|adsjobs|job-runs|keywords|fill', 'copy-once', 'parity']) assert.match(c, new RegExp('^ {2}' + w.replace(/\|/g, '\\|') + '\\)', 'm'), w);
   // copy-once: the hand exports mounted READ-ONLY, the folder fixed, the token only through the environment
   assert.ok(c.includes('envs=(-v /opt/sellora/copy-in:/copy-in:ro)'));
+  assert.ok(c.includes('elif [ "$only_adhist" != 1 ]; then refuse'), 'without the folder only --only adhist runs (no file needed)');
   assert.match(c, /--from\) refuse/);
   assert.ok(c.includes('envs+=(-e COPY_ID_TOKEN)'));
 });

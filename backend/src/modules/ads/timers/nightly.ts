@@ -30,6 +30,7 @@ import { dayWindowFrom_, ppcCreateRange_, ppcFetch_, ppcStatus_, weekKeyOf_ } fr
 import { dailySalesChunk_, trafficCreate_, trafficFetch_, trafficStatus_, weeklyKeys_, weeklySalesChunk_ } from '../weekly.ts';
 import { ORDERS_PT, msgOf, type J } from '../plumbing.ts';
 import { hasShopSetting, shopifyDaily_ } from '../../../core/shopify/shopify.ts';
+import { KEEP_WEEKS, keepOlderWeeks } from './keep-weeks.ts';
 import {
   accAppend_, accClear_, accReadAll_, accReadRaw_, accStart_, cacheRead_, cacheWrite_, hourLocal, nowStamp_, stateGet, stateSave, todayLocal,
   type TimerDeps,
@@ -142,7 +143,7 @@ export async function nPhaseOrders_(st: J, kind: 'daily' | 'weekly', x: StepCtx)
   const d = x.d;
   const r: J = kind === 'daily'
     ? await dailySalesChunk_(d, st.book, st.row, NIGHTLY_ROWS, NIGHTLY_DAILY_DAYS)
-    : await weeklySalesChunk_(d, st.book, st.row, NIGHTLY_ROWS, 26, true);   // true: also bucket by day
+    : await weeklySalesChunk_(d, st.book, st.row, NIGHTLY_ROWS, KEEP_WEEKS, true);   // true: also bucket by day
   if (!r.ok) {
     st.lastErrorAt = nowStamp_(d); st.lastError = r.error;
     await d.alert('Pricing-API nightly orders scan (' + kind + ')', r.error);
@@ -306,10 +307,10 @@ export async function nMergeAdsAsinDay_(x: StepCtx): Promise<J> {
 }
 
 /** Fold every appended session slice ON TOP OF WHAT THE CACHE ALREADY HOLDS: { brand: { asin: { week: [sessions, pageViews,
- *  buyBoxPageViews] } } }; weeks older than the 26-week window drop off. */
+ *  buyBoxPageViews] } } }; weeks older than the KEEP_WEEKS (53) window drop off. */
 export async function nMergeSessions_(x: StepCtx): Promise<J> {
   const d = x.d;
-  const keep: Record<string, number> = {}; weeklyKeys_(d, 26).forEach(w => { keep[w] = 1; });
+  const keep: Record<string, number> = {}; weeklyKeys_(d, KEEP_WEEKS).forEach(w => { keep[w] = 1; });
   const out: J = {}, old = ((await cacheRead_(d, 'sessions')) || {}).d || {};
   Object.keys(old).forEach(brand => {
     Object.keys(old[brand] || {}).forEach(asin => {
@@ -400,6 +401,7 @@ export async function nPhaseAdsAsk_(st: J, x: StepCtx): Promise<void> {
     // ADS_BACK is 93, not 95: Amazon refuses a report that starts even a day before its retention start (two days' margin).
     const ADS_BACK = 93;
     const oldest = new Date(end0.getTime() - ADS_BACK * 86400000);
+    st.adsFrom = iso(oldest);                              // keep-weeks.ts: weeks before this one's first full week keep the cached figure
     for (let off = 0; off < ADS_BACK; off += 31) {
       const e = new Date(end0.getTime() - off * 86400000);
       let s = new Date(e.getTime() - Math.min(30, ADS_BACK - off - 1) * 86400000);
@@ -434,7 +436,9 @@ export async function nPhaseAdsGet_(st: J, x: StepCtx): Promise<boolean> {
   // One download, two shapes, two caches (whole account per day; per ASIN per week), written together.
   const finish = async () => {
     await write(x, 'ads', { at: nowStamp_(d), d: await nMergeAds_(x) });
-    await write(x, 'adsAsin', { at: nowStamp_(d), d: await nMergeAdsAsin_(x) });
+    // 53 weeks (keep-weeks.ts, a change on purpose): the weeks Amazon no longer gives stay from the cache already there
+    const oldAsin = ((await cacheRead_(d, 'adsAsin')) || {}).d || {};
+    await write(x, 'adsAsin', { at: nowStamp_(d), d: keepOlderWeeks(await nMergeAdsAsin_(x), oldAsin, weeklyKeys_(d, KEEP_WEEKS), st.adsFrom) });
     await write(x, 'adsAsinDay', { at: nowStamp_(d), from: dayWindowFrom_(d), d: await nMergeAdsAsinDay_(x) });
     await write(x, 'srchTerm', { at: nowStamp_(d), d: await nMergeWide_(x, 'srchTerm') });
     await write(x, 'targeting', { at: nowStamp_(d), d: await nMergeWide_(x, 'targeting') });
@@ -496,13 +500,13 @@ export async function nPhaseAdsGet_(st: J, x: StepCtx): Promise<boolean> {
 
 /**
  * Sessions: one SP-API report per brand per week, ONE per wake-up (SP-API's report quota). Each brand's CURRENT week once
- * per pass (st.sessCur, emptied by a fresh pass); then every week of the last 26 the cache does not hold yet, brands
+ * per pass (st.sessCur, emptied by a fresh pass); then every week of the last KEEP_WEEKS (53) the cache does not hold yet, brands
  * alternating; then done. A finished week is "held" (st.sessHave) once collected whole; 2 = Amazon had no data for it.
  */
 export async function nPhaseSessions_(st: J, x: StepCtx): Promise<boolean> {
   const d = x.d;
   st.sessHave = st.sessHave || {}; st.sessCur = st.sessCur || {};
-  const weeks = weeklyKeys_(d, 26);
+  const weeks = weeklyKeys_(d, KEEP_WEEKS);
   const current = weeks[weeks.length - 1]!;
   // what the cache really holds, so a lost or replaced cache is refilled rather than trusted
   const held: Record<string, number> = {}, c0 = ((await cacheRead_(d, 'sessions')) || {}).d || {};
@@ -580,8 +584,8 @@ export async function nightlyRedoAds(d: TimerDeps): Promise<string> {
 
 /** sessionsRecollect(weeks): forget the last `weeks` finished weeks of sessions so they are asked for again. */
 export async function nightlyRecollectSessions(d: TimerDeps, weeks: unknown): Promise<string> {
-  const n = Math.max(1, Math.min(26, Number(weeks) || 8));
-  const st = await nState_(d), keys = weeklyKeys_(d, 26);
+  const n = Math.max(1, Math.min(KEEP_WEEKS, Number(weeks) || 8));
+  const st = await nState_(d), keys = weeklyKeys_(d, KEEP_WEEKS);
   let dropped = 0;
   st.sessHave = st.sessHave || {};
   keys.slice(-(n + 1), -1).forEach(w => {

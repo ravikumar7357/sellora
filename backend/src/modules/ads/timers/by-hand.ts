@@ -38,11 +38,11 @@
  * "dec" or their side_ names; its lease). Amazon: reads only.
  * Exit 0 = ok, 1 = a tick failed, 2 = refused / not set up. */
 import type { Services } from '../../../core/services.ts';
-import { liveCheck, mirrorSkipOf, naming } from '../../../core/jobs/live.ts';
+import { naming } from '../../../core/jobs/live.ts';
 import { askAppsScript, openSideRun, type AppsScriptAsk, type SideSlot } from '../../../core/jobs/side-run.ts';
 import { msgOf, type J } from '../plumbing.ts';
 import { stateGet, timerDeps, todayLocal, type TimerDeps, type TimerLog } from './deps.ts';
-import { ADS_TIMERS, adsTimerMissing, timerMissing, type AdsTimer, type GapCheck } from './jobs.ts';
+import { ADS_TIMERS, adsTimerMissing, timerLive, timerMissing, type AdsTimer, type GapCheck } from './jobs.ts';
 import { nightlyRecollectSessions, nightlyRedoAds } from './nightly.ts';
 
 export interface HandIo {
@@ -93,11 +93,10 @@ async function runTimer(s: Services, t: AdsTimer, args: string[], io: HandIo, o:
   const missing = timerMissing(t, s);
   if (missing.length) { io.out(t.name + ' cannot run: not set: ' + missing.join(', ') + ' (they live in the droplet\'s environment).'); return 2; }
   const force = args.includes('--force'), untilDone = args.includes('--until-done');
-  const skip = mirrorSkipOf(s.config);
-  const lc = liveCheck(t.writes, skip, t.waiting(skip));
+  const lc = timerLive(t, s);
   const nm = naming(!lc.live);
   const d = timerDeps(s, nm, { ...(o.log ? { log: o.log } : {}), ...(o.now ? { now: o.now } : {}), ...(io.signal ? { stop: io.signal } : {}) });
-  if (lc.live) io.out(t.name + ': LIVE — every cache it writes is in MIRROR_SKIP; this writes the REAL caches.');
+  if (lc.live) io.out(t.name + (lc.fill ? ': LIVE — FILL_FROM_AMAZON=1 (core/jobs/fill.ts); this writes the REAL caches.' : ': LIVE — every cache it writes is in MIRROR_SKIP; this writes the REAL caches.'));
   else {
     io.out(t.name + ': SIDE RUN — writes side_ copies only (' + nm.job(t.name) + ', ' + stateLabel(t, d) + '), never a real name. Not live: '
       + [...(lc.missing.length ? ['not in MIRROR_SKIP: ' + lc.missing.join(', ')] : []), ...lc.waiting].join('; ') + '.');
@@ -246,9 +245,8 @@ async function withTickLease<T>(d: TimerDeps, name: string, fn: () => Promise<T>
 async function status(s: Services, io: HandIo, o: HandOpts): Promise<number> {
   const missing = adsTimerMissing(s);
   if (missing.length) { io.out('Not set: ' + missing.join(', ') + ' (they live in the droplet\'s environment).'); return 2; }
-  const skip = mirrorSkipOf(s.config);
   for (const t of ADS_TIMERS) {
-    const lc = liveCheck(t.writes, skip, t.waiting(skip));
+    const lc = timerLive(t, s);
     io.out(t.name + ': ' + (lc.live ? 'LIVE' : 'WAITING (side runs by hand only)')
       + (lc.missing.length ? ' · not in MIRROR_SKIP: ' + lc.missing.join(', ') : '') + (lc.waiting.length ? ' · ' + lc.waiting.join('; ') : ''));
     for (const side of [false, true]) {
@@ -265,8 +263,7 @@ async function stateCopy(s: Services, key: string, args: string[], io: HandIo, o
   if (!t) { io.out('Which stored value? ' + ADS_TIMERS.flatMap(x => [x.stateKey, ...(x.copyKeys ?? [])]).filter(Boolean).join(', ')); return 2; }
   const side = args.includes('--side');
   if (!s.props) { io.out('Not set: SUPABASE_URL, SUPABASE_SERVICE_KEY (the stored values live in the database).'); return 2; }
-  const skip = mirrorSkipOf(s.config);
-  const lc = liveCheck(t.writes, skip, t.waiting(skip));
+  const lc = timerLive(t, s);
   if (!side && lc.live && !args.includes('--force')) {
     io.out(t.name + ' is already LIVE here, so its own ticks write ' + key + ': copy it BEFORE its names go into MIRROR_SKIP (or add --force).');
     return 2;

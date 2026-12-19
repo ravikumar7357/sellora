@@ -46,6 +46,8 @@ export interface CacheDocStore {
   stamp(store: CacheStoreName, name: string): Promise<CacheStamp | null>;
   /** When each name was last written, for /health and the mirror. */
   list(store?: CacheStoreName): Promise<{ store: CacheStoreName; name: string; written_at: string; job: string | null; size_bytes: number }[]>;
+  /** Delete one cache (19 Dec, additive: only `sellora fill start`, core/jobs/fill.ts). true = it was there. */
+  remove?(store: CacheStoreName, name: string): Promise<boolean>;
 }
 
 function serialise(obj: unknown): string {
@@ -74,6 +76,12 @@ export class MemoryCacheDocStore implements CacheDocStore {
   async list(store?: CacheStoreName) {
     return [...this.docs.entries()].filter(([, d]) => !store || d.store === store)
       .map(([name, d]) => ({ store: d.store, name, written_at: d.written_at, job: d.job, size_bytes: Buffer.byteLength(d.text) }));
+  }
+  async remove(store: CacheStoreName, name: string): Promise<boolean> {
+    const d = this.docs.get(name);
+    if (!d || d.store !== store) return false;
+    this.docs.delete(name);
+    return true;
   }
 }
 
@@ -110,6 +118,12 @@ export class SupabaseCacheDocStore implements CacheDocStore {
     const { data, error } = await q.order('name');
     if (error) throw new Error('cache_doc list: ' + error.message);
     return (data ?? []) as { store: CacheStoreName; name: string; written_at: string; job: string | null; size_bytes: number }[];
+  }
+
+  async remove(store: CacheStoreName, name: string): Promise<boolean> {
+    const { data, error } = await this.db.from('cache_doc').delete().eq('name', name).eq('store', store).select('name');
+    if (error) throw new Error('cache_doc delete: ' + error.message);
+    return Array.isArray(data) && data.length > 0;
   }
 }
 

@@ -208,6 +208,13 @@ export function cacheDocsWithChanges(store: CacheDocStore, hub: ChangeHub): Cach
       await hub.publishChange(topics.cache(name), brandOfName(name));
       return cells;
     },
+    ...(store.remove ? {
+      async remove(s: CacheStoreName, name: string) {          // sellora fill start (core/jobs/fill.ts), additive
+        const gone = await store.remove!(s, name);
+        if (gone) await hub.publishChange(topics.cache(name), brandOfName(name));
+        return gone;
+      },
+    } : {}),
   };
 }
 

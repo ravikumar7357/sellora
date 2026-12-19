@@ -216,6 +216,14 @@ Every `ScriptApp.newTrigger` in the copy. Hours are in the **script time zone, A
 `cache_doc` `reimbPaid` / `reimbLedger` / `reimbInbound` (`backend/src/modules/reimbursement`). Started with the core's
 jobs through the modules' jobs hook (`modules/index.ts` `moduleJobs`).
 
+**FILL FROM AMAZON (19 Dec 2026, `core/jobs/fill.ts`; docs/runbook.md "Fill from Amazon")**: on the test server `TIMERS=1` with
+`FILL_FROM_AMAZON=1` runs every timer above (except `style`) LIVE, real names, reads only, while Apps Script keeps running
+with the same keys until switch day. **The cache mirror is off** (never planned; `sellora mirror` refuses), so table 7 "while
+both run, a cache mirror job keeps copying" no longer holds: every cache is built from Amazon or Sellora's own tables, the
+old ad history (`matchAds`, `adsDay`, `monthAds`) copied once (`sellora copy-once --only adhist`). First fills are spread in
+waves; `sellora fill pause` is the kill switch. `weekly`, `dailyAsin`, `sessions`, `v2_weekly`, `v2_dailyAsin` keep 53 weeks
+(was 26) and `adsAsin` / `v2_adsAsin` keep their history up to 53 weeks (a change on purpose: modules/ads/README.md).
+
 **`jobRunsTrim`, a core job with no Apps Script twin (10 Dec)**: every day at 03:00 IST, only when `TIMERS` = 1 (by hand:
 `npm run job-runs -- trim`, on the droplet `sellora job-runs trim [--dry-run] [--days N]`). The timers write about 576
 `job_runs` rows a day, so it deletes the rows older than `JOB_RUNS_KEEP_DAYS` days (not set = 30; never fewer than 7).

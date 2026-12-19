@@ -18,7 +18,8 @@
     "adsjobs": "node --env-file-if-exists=../.env src/cli/adsjobs.ts",
     "copy-once": "node --env-file-if-exists=../.env src/cli/copy-once.ts",
     "job-runs": "node --env-file-if-exists=../.env src/cli/job-runs.ts",
-    "keywords": "node --env-file-if-exists=../.env src/cli/keywords.ts"
+    "keywords": "node --env-file-if-exists=../.env src/cli/keywords.ts",
+    "fill": "node --env-file-if-exists=../.env src/cli/fill.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

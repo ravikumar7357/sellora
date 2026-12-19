@@ -18,6 +18,7 @@ import { weeklyKeys_ } from '../src/modules/ads/weekly.ts';
 import { cacheDay, SIDE_BATCHES, SIDE_IGNORE, sideCompare } from '../../tools/parity.ts';
 import { order, ordersOf, same } from './ads-standin.ts';
 import { Amazon13, asin, MIN, runsOf, T0, timers13, type J } from './ads-13-standin.ts';
+import { KEEP_WEEKS } from '../src/modules/ads/timers/keep-weeks.ts';
 
 const TODAY = '2026-12-08';
 const ALL = [...NIGHTLY_TIMER.writes];
@@ -32,7 +33,7 @@ function held(weeks: string[], but: string[] = []): Record<string, number> {
 async function setup(o: { env?: Record<string, string> } = {}) {
   const amazon = new Amazon13();
   const t = timers13(amazon, { orders: await orders(), ...(o.env ? { env: o.env } : {}) });
-  const weeks = weeklyKeys_(t.deps(true), 26);
+  const weeks = weeklyKeys_(t.deps(true), KEEP_WEEKS);
   amazon.appsState = { ...amazon.appsState, sessHave: held(weeks) };
   const run = async (args: string[], io: { signal?: AbortSignal; stdin?: string; onLine?: (l: string) => void } = {}) => {
     const out: string[] = [];
@@ -90,7 +91,7 @@ test('side run gate: refused (no Amazon call) unless Apps Script\'s own pass is 
 
 test('--until-done stopped mid-pass (Ctrl-C / SSH closed): stops politely, frees the slot; the same command again carries on from the side state', async () => {
   const { amazon, t, weeks, run } = await setup();
-  amazon.appsState.sessHave = held(weeks, ['SP|' + weeks[24]]);                  // one more week to collect: 4 ticks
+  amazon.appsState.sessHave = held(weeks, ['SP|' + weeks[KEEP_WEEKS - 2]]);                  // one more week to collect: 4 ticks
   const ac = new AbortController();
   const r1 = await run(['nightly', '--until-done'], { signal: ac.signal, onLine: l => { if (l.startsWith('tick 1:')) ac.abort(); } });
   assert.equal(r1.code, 0);
@@ -108,7 +109,7 @@ test('--until-done stopped mid-pass (Ctrl-C / SSH closed): stops politely, frees
   assert.equal(r2.out.at(-1), 'The pass is done.');
   assert.equal(amazon.adsAsked.length, asked, 'no ad report asked again');
   assert.equal(t.logs.filter(l => l.msg === 'nightly: starting a FRESH pass').length, 1, 'carried on, no fresh pass');
-  assert.equal((await nState_(t.deps(true))).sessHave['SP|' + weeks[24]], 1);
+  assert.equal((await nState_(t.deps(true))).sessHave['SP|' + weeks[KEEP_WEEKS - 2]], 1);
   assert.deepEqual(runsOf(t.jobLog).map(x => x.job + ' ' + x.status), ['side_nightly ok', 'side_nightly ok', 'side_nightly ok', 'side_nightly ok']);
 });
 
@@ -171,7 +172,7 @@ test('by hand: --reset (waits for a running tick, at most 8 minutes), --redo-ads
   assert.equal(r.out.at(-1), 'The pass is done.');
   const d = t.deps(true);
   const st = await nState_(d);
-  st.sessHave['SP|' + weeks[24]] = 1; st.sessHave['CPC|' + weeks[23]] = 1;
+  st.sessHave['SP|' + weeks[KEEP_WEEKS - 2]] = 1; st.sessHave['CPC|' + weeks[23]] = 1;
   await nSaveState_(d, st);
   r = await run(['nightly', '--recollect-sessions', '2']);
   assert.equal(line(r, 'Sessions:'), 'Sessions: 4 brand-week(s) will be asked for again, newest first, keeping Buy Box.');

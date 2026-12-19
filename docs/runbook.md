@@ -41,7 +41,8 @@ Anything that needs a real key runs on the droplet, with the droplet's settings:
 | What | How, on the droplet |
 |---|---|
 | Health | `sellora health`: the version, **the three switches**, the database, the NAMES of missing settings (never values), both containers and their memory |
-| Copy the caches from Apps Script once (`npm run mirror`) | `sellora mirror` |
+| Copy the caches from Apps Script once (`npm run mirror`) | `sellora mirror` — **off while `FILL_FROM_AMAZON=1`** (it refuses): "Fill from Amazon" below |
+| Fill from Amazon (`npm run fill`, 19 Dec) | `sellora fill status` (each wave, each cache and how far back) · `fill start [--dry-run]` (the clean start, once) · `fill pause` / `fill resume` (the soft kill switch) · `fill old` (old Sellora's `lastError`, read only): "Fill from Amazon" below |
 | Copy the ERP's orders, catalog + stock (`npm run erp-copy`) | `sellora erp-copy` (`--full` for the first copy, or after a doubt). Reads the ERP only through the ERP team's endpoint (`ERP_SYNC_URL` + `ERP_SYNC_TOKEN`; GET only; no Amazon call). Without those two it lists their names and does nothing. The rules are in "The ERP copy" below |
 | Build the reimbursement caches (`npm run reimb`, batch 14) | `sellora reimb` — all three; or add `paid`, `ledger` or `inbound` for one; `--full` reads 18 months again (the first run does anyway); `--brand SP` (or `CPC`) reads one brand, the other keeps its copy. **Reads only at Amazon; writes only `cache_doc`.** Needs both brands' SP-API keys and the database. It prints each report's header line and row counts, the rows per brand and the bytes: **over 5 MB, tell the team**. A cache is never saved with a brand missing: if one has never been read, the run says why and nothing is saved (the page keeps its uploads). Read the result back with `?cache=reimbPaid` (`reimbLedger`, `reimbInbound`), as the page does. With `TIMERS=1` the server does it every night (06:00, 07:00, 08:00 India time) |
 | Ads timers by hand (`npm run adsjobs`, batch 13) | `sellora adsjobs status` (or `nightly`, `nightly --until-done` …): **only by the rules in "Ads timers" below** — a side run starts only after Apps Script's own pass that day, one at a time, and writes `side_` copies only. Reads only at Amazon |
@@ -53,10 +54,120 @@ Anything that needs a real key runs on the droplet, with the droplet's settings:
 
 `sellora` is `/opt/sellora/sellora` on the shared Ridhi droplet: run it as `sudo /opt/sellora/sellora …`, or, for Vansh
 and Vishesh, `ssh -t sellora-ops@<droplet> …` (the optional login whose key runs only this command). Each run is a
-one-off container of the live image, with the droplet's settings and the switches forced to 0. Batch 0 (Vansh,
+one-off container of the live image, with the droplet's settings and `AMAZON_WRITES` / `MAIL_OUT` forced to 0 (a one-off never
+starts the timers: only the backend's own process does). Batch 0 (Vansh,
 `infra/server/`, its README.md is the setup guide). Until the droplet is set up, these runs wait: they never move to a PC.
 
+## Fill from Amazon (19 Dec 2026): new Sellora builds its own data
+
+**What it is.** New Sellora gets ALL its data itself, from Amazon (our keys) and its own tables, into Supabase. Nothing is
+copied from old Sellora any more by the cache mirror. Old Sellora (Apps Script) keeps running for the team, unchanged,
+until switch day; then it is turned off. Data stays fresh by itself: nobody runs a command for that.
+Code: `backend/src/core/jobs/fill.ts` (the mode, the gate, the waves, the clean start), `fill-old.ts` (watching old
+Sellora), `ad-history.ts` (the old ad history, once), `modules/ads/timers/keep-weeks.ts` (53 weeks).
+
+**The switches on the test server (the shared droplet).** `TIMERS=1` (forced in `infra/server/docker-compose.yml`),
+`AMAZON_WRITES=0` and `MAIL_OUT=0` (forced: every Amazon call is a read, every mail only logged), and in `/opt/sellora/.env`
+**`FILL_FROM_AMAZON=1`**. Then every Amazon job runs by itself and writes the REAL cache names (no `side_` copies, no
+`MIRROR_SKIP`). Left out on purpose: **the cache mirror** (off; `sellora mirror` refuses) and **style** (Claude, costs
+money, started by a person). Shopify is not in new Sellora: in fill mode no timer sees a Shopify setting, so `shopCPC` and
+the `SHOP` part of `daily` / `recent` stay empty.
+
+**Both backends use the SAME Amazon keys until switch day**, so they share Amazon's limits. Hence:
+- **the first fills are spread**, in waves 6 hours apart from `sellora fill start` (`sellora fill status` shows when each opens):
+  wave 0 `erpCopy` (orders every 6 h, stock every 3 h, catalog daily), `ent`, `dec`, `kws` · wave 1 `match` (2 years of
+  Business Reports), `reimbPaid` / `reimbLedger` / `reimbInbound` (18 months) · wave 2 `lm` (every listing), `live`
+  (every 15 min) · wave 3 `nightly` + `v2` (53 weeks of sessions, one report per tick), `apm`;
+- **two kill switches**: `sellora fill pause` (soft, no restart: every Amazon job does nothing from its next run; a tick
+  already running finishes in at most ~5 minutes; `sellora fill resume` goes on from where each job got to) and
+  `FILL_FROM_AMAZON=0` in `.env` + `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"` (hard: no job
+  that calls Amazon is even planned; only the `job_runs` trim runs);
+- **watch old Sellora for the first 2 days** (below).
+
+### The droplet commands, in this order (once)
+
+1. Merge the PR. CI passes → the test deploy puts the new image (`test-<commit>`) on the droplet by itself, still with
+   the OLD `docker-compose.yml` (TIMERS 0): nothing runs yet. Check: `sellora health` shows the new commit.
+2. Someone with sudo puts the two changed files in place (from the repository's `main`, Unix line endings). From a PC with
+   a checkout: `scp infra/server/docker-compose.yml infra/server/sellora <user>@<droplet>:/tmp/`, then on the droplet:
+   ```
+   sudo install -m 644 -o root -g root /tmp/docker-compose.yml /opt/sellora/docker-compose.yml
+   sudo install -m 755 -o root -g root /tmp/sellora /opt/sellora/sellora
+   sudo sed -i 's/\r$//' /opt/sellora/docker-compose.yml /opt/sellora/sellora
+   ```
+3. Add the setting (`sudo nano /opt/sellora/.env`): a line `FILL_FROM_AMAZON=1`. The three `*_SOURCE` settings are already
+   `amazon`. Then restart with the same image: `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+   **Never install the new compose file with an OLD image** (before step 1): an old image with `TIMERS=1` would start the
+   mirror again.
+4. `sellora health` → `switches AMAZON_WRITES=0  MAIL_OUT=0  TIMERS=1` and `fill FILL_FROM_AMAZON=1 (every Amazon job
+   fills the caches …)`. Every Amazon job now waits for the clean start (its runs say so in `job_runs`).
+5. **The old ad history, once** (read-only on Apps Script, no Amazon call): `sellora copy-once --only adhist --dry-run`,
+   then `sellora copy-once --only adhist`. It prints, for `matchAds`, `adsDay` and `monthAds`, how many day × ad-type cells
+   it added and **how far back each now goes** (per brand and type). Do it while old Sellora still runs.
+6. **The clean start**: `sellora fill start --dry-run`, then `sellora fill start`. It empties `sessions`, `matchBiz`,
+   `shopCPC`, `adsAsin`, `v2_adsAsin` (they add onto what is there, so they would keep old Sellora's copy for good),
+   takes the `SHOP` part out of `daily` and `recent`, forgets `MATCH_STATE` / `NIGHTLY_STATE`, and starts the waves.
+   Every other cache is replaced whole at its job's first pass (until then the page shows the last mirrored copy).
+7. `sellora fill status` now and then: each wave, and each cache's writer, time, size and **from .. to**. After about a
+   day (wave 3 + the nightly's next 05:00 pass) every cache's writer is a Sellora job, not `cacheMirror`.
+
+### Watching old Sellora (the first 2 days)
+
+Twice a day (morning and after 15:00 India time), for 2 days, and once after each wave opens:
+- `sellora fill old` — old Sellora's nightly state (`day`, `phase`, `lastError [time]`) and, for each of its timers, when its
+  cache was last written and any error it kept (`recent.err`, `v2_adsAsin`'s windows Amazon did not deliver …). Read only.
+- **A line ending `<<< AMAZON LIMIT`** (429, quota, throttled) whose time is AFTER `sellora fill start`, or a cache that
+  stopped being written (its `written` time a day old), or the team saying old Sellora looks wrong: **`sellora fill pause`
+  at once**, then tell Vansh and Vishesh. Resume (`sellora fill resume`) once old Sellora's next pass is clean.
+- New Sellora's own side: `sellora logs backend 400` (look for `429` / `QuotaExceeded`), `sellora adsjobs status` (each
+  timer's `last error`), `sellora health` (memory: the timers now run inside the 1 GB backend container; over ~85 % for a
+  day, tell the senior).
+
+### How far back each data set goes
+
+| Data | Built by (how often) | How far back |
+|---|---|---|
+| Orders (`sellora.orders`) | `erpCopy`, orders every 6 h (last 20 days again) | from 2025-01-01 |
+| Stock, catalog | `erpCopy`: stock every 3 h, catalog daily from 06:00 | today's |
+| `daily` | nightly (pass after 05:00) | 800 days of orders (so from 2025-01-01); no Shopify |
+| `weekly`, `dailyAsin`, `v2_weekly`, `v2_dailyAsin` | nightly, v2 | **53 weeks** (was 26); the per-day part 45 days |
+| `sessions` | nightly, one report a tick | **53 weeks** (Amazon gives 2 years) |
+| `ads`, `adsAsinDay`, `v2_adsAsinDay` | nightly, v2 | 93 / 45 days (Amazon keeps ~95), rebuilt each night |
+| `adsAsin`, `v2_adsAsin` (ads per product per week) | nightly, v2 | grows from the first pass, kept up to **53 weeks** (Amazon gives 93 days) |
+| `srchTerm`, `targeting`, `adGroup`, `placement` | nightly | 30 days |
+| `matchBiz` | match (pass after 14:00) | **2 years** from Amazon (first fill), then the last 62 days each night |
+| `matchAds` | match | Amazon ~95 days (SP) / ~60 (SB, SD), **plus old Sellora's history** (adhist), kept for good |
+| `adsDay` | live, daily archive | Amazon SP 90 / SB 59 / SD 64 days, **plus old Sellora's history** (adhist), kept for good |
+| `monthAds` | people's uploads (route `lads:put`) | **old Sellora's uploads** (adhist), then the new uploads |
+| `monthAsin` | live (months pass) | from 2025-01 |
+| `recent`, `amzPage` | live (every 15 min) | 7 days; 30 days and the same 30 days last year |
+| `shopCPC` | — | empty (Shopify is not in new Sellora) |
+| `adEntities` | ent (07:00, 19:00) | today's ad set-up |
+| `stSettled` … `plcRecent` | dec (pass after 15:00) | days −37 … −8 and −7 … −1 |
+| `lmMeta`, `lmListings_*`, `lmCatalog_*`, `lmAplus_*` | lm (every 5–10 min) | today's listings |
+| `lmAplus_Mods_*` | apm (from 14:00) | today's A+ modules |
+| `kwScout` | kws (a run every 7 days) | the latest scout |
+| `reimbPaid`, `reimbLedger`, `reimbInbound` | reimb (06:00, 07:00, 08:00) | 18 months |
+| `returns` | — | empty (old Sellora never deployed it either) |
+
+### Switch day (the day old Sellora is turned off) — with fill mode on
+
+New Sellora does not change: its jobs already run. On the day:
+1. **The ERP blocker first**: old Sellora's nightly also builds `shopSku` / `shopSkuCPC` for the ERP's Replenish-App, and
+   Sellora never will (`NIGHTLY_ERP_BUILDS_SHOPSKU`). Before Apps Script's nightly goes off the ERP must build them itself
+   — or Apps Script's nightly alone stays on for the ERP.
+2. **The live sheet**: `live.html`, `channels.html` and Sellora-Backend's backfill read Apps Script's published live sheet
+   (`LIVE_PAGE_READS_SELLORA`): they must read Sellora first (the page connection), or keep Apps Script's `liveSnapshotJob`.
+3. Uploads made in old Sellora since step 5: `sellora copy-once --only adhist` once more (safe twice: Sellora's own days win).
+4. Then Apps Script's triggers off (whoever has Apps Script access), the rest of `sellora copy-once` (below), and from then
+   on Amazon's limits are new Sellora's alone. The side-run / `MIRROR_SKIP` steps of "Ads timers" below are not needed on a
+   server with `FILL_FROM_AMAZON=1`.
+
 ## Ads timers (batch 13): side runs by hand, and switch day
+
+> **On a server with `FILL_FROM_AMAZON=1` (the test droplet since 19 Dec) this section does not apply**: every timer is
+> live there (real names, no side runs, no `MIRROR_SKIP`), and `sellora adsjobs <timer>` by hand writes the real names
+> too. See "Fill from Amazon" above. What follows is for a server without it.
 
 **THE BLOCKER, FIRST: the nightly cannot move here until the ERP has its own way to build `shopSku` / `shopSkuCPC`**
 (Replenish-App reads them). Apps Script's nightly builds them in its `shopSku` step and Sellora never will (they are the

@@ -42,7 +42,11 @@ export const ENV_SCHEMA = z.object({
   /* THE THREE SWITCHES — all 0 unless set. Only the live server ever sets them to 1. */
   AMAZON_WRITES: flag('0'),     // 1 = calls that CHANGE Amazon (listing patch / put, feeds, Ads changes) are sent
   MAIL_OUT: flag('0'),          // 1 = mails are really sent (0 = written to the log only)
-  TIMERS: flag('0'),            // 1 = scheduled jobs run on their own (0 = only by hand: npm run mirror …)
+  TIMERS: flag('0'),            // 1 = scheduled jobs run on their own (0 = only by hand: sellora adsjobs …)
+  /* FILL FROM AMAZON (19 Dec 2026, core/jobs/fill.ts). With TIMERS = 1: 1 = every Amazon job runs on its own and writes the
+   * REAL cache names (new Sellora builds its own data from Amazon; the cache mirror is off). Anything else = THE KILL SWITCH:
+   * no job that calls Amazon runs (only the job_runs trim). Reads only at Amazon either way (AMAZON_WRITES stays 0). */
+  FILL_FROM_AMAZON: flag('0'),
   /* How many days of sellora.job_runs the daily trim keeps (core/jobs/job-runs-trim.ts). Not set = 30; a whole number, 7 or more. */
   JOB_RUNS_KEEP_DAYS: opt(),
   /* Apps Script's script time zone (appsscript.json): job schedules and Session.getScriptTimeZone() */
@@ -213,5 +217,7 @@ export const providers = (cfg: Config) => ({ DATA_PROVIDER: cfg.DATA_PROVIDER, A
 
 /** The three switches, for the start-up log and /health. */
 export const switches = (cfg: Config) => ({ AMAZON_WRITES: cfg.AMAZON_WRITES, MAIL_OUT: cfg.MAIL_OUT, TIMERS: cfg.TIMERS });
+/** FILL_FROM_AMAZON (core/jobs/fill.ts), for /health: '1' = with TIMERS = 1 the jobs fill every cache from Amazon. */
+export const fillMode = (cfg: Config) => cfg.FILL_FROM_AMAZON;
 
 export const corsOrigins = (cfg: Config) => cfg.CORS_ORIGINS.split(',').map(s => s.trim()).filter(Boolean);

@@ -10,7 +10,12 @@
 #   erp-copy [--full]                            npm run erp-copy  (the ERP's orders, catalog and stock through the ERP
 #                                                team's endpoint, GET only: needs ERP_SYNC_URL + ERP_SYNC_TOKEN, else it
 #                                                lists those names and does nothing)
-#   mirror                                       npm run mirror    (copies Apps Script's ?cache= answers; no Amazon call)
+#   mirror                                       npm run mirror    (copies Apps Script's ?cache= answers; no Amazon call).
+#                                                OFF while FILL_FROM_AMAZON=1: it refuses
+#   fill status|start [--dry-run]|pause|resume|old   npm run fill: FILL FROM AMAZON (docs/runbook.md). status = each
+#                                                wave and cache (how far back); start = the clean start, once;
+#                                                pause / resume = the soft kill switch, no restart; old = old Sellora's
+#                                                lastError and cache times, read only
 #   job-runs trim [--dry-run] [--days N]         npm run job-runs  (deletes job_runs rows older than N days, 7 or more;
 #                                                not given = JOB_RUNS_KEEP_DAYS, else 30. Never a running row, never a
 #                                                job's newest row. --dry-run only counts)
@@ -24,10 +29,12 @@
 #          person's token on the keyboard (never on the command line, never saved)
 #   copy-once [--dry-run] [--only <parts>] [--dates dmy|mdy] [--id-token]   npm run copy-once: THE ONE-TIME DATA COPY
 #          (switch day, after the freeze: docs/runbook.md). The hand exports are read from /opt/sellora/copy-in (mounted
-#          read-only); --id-token asks for a signed-in person's token on the keyboard, for Firestore (never saved)
+#          read-only); --id-token asks for a signed-in person's token on the keyboard, for Firestore (never saved).
+#          copy-once --only adhist (old Sellora's ad history; no file needed) runs without /opt/sellora/copy-in
 #
 # Each run is a one-off container of the image that is live (/opt/sellora/.last_good), with the same settings, switches
-# (forced to 0 in docker-compose.yml) and memory cap as the backend. Ctrl-C or a closed SSH stops it politely.
+# (AMAZON_WRITES and MAIL_OUT forced to 0 in docker-compose.yml) and memory cap as the backend. A one-off never starts the
+# timers (only the backend's own process does, dist/index.js). Ctrl-C or a closed SSH stops it politely.
 # Every word given is checked: letters, digits and . _ : = , / @ + - only. Nothing is ever passed to a shell.
 set -euo pipefail
 cd /opt/sellora
@@ -71,7 +78,9 @@ case "$cmd" in
         const s = h.switches || {};
         console.log("version     " + JSON.stringify(h.version));
         console.log("switches    AMAZON_WRITES=" + s.AMAZON_WRITES + "  MAIL_OUT=" + s.MAIL_OUT + "  TIMERS=" + s.TIMERS);
-        for (const k of ["AMAZON_WRITES", "MAIL_OUT", "TIMERS"]) if (s[k] !== "0") console.log("WARNING     " + k + " is not 0 on this server");
+        for (const k of ["AMAZON_WRITES", "MAIL_OUT"]) if (s[k] !== "0") console.log("WARNING     " + k + " is not 0 on this server");
+        console.log("fill        FILL_FROM_AMAZON=" + h.fill + (s.TIMERS !== "1" ? "  (TIMERS is not 1: nothing runs on its own)"
+          : h.fill === "1" ? "  (every Amazon job fills the caches: sellora fill status)" : "  KILL SWITCH: no job calls Amazon"));
         console.log("database    " + h.database);
         console.log("routes      " + h.routesPorted + " ported");
         const m = h.missing || {};
@@ -86,12 +95,15 @@ case "$cmd" in
     [[ "$lines" =~ ^[0-9]{1,4}$ ]] && [ "$lines" -le 2000 ] || refuse "lines: a number up to 2000"
     docker logs --tail "$lines" "sellora-$which"
     ;;
-  erp-copy|mirror|reimb|adsjobs|job-runs|keywords)
+  erp-copy|mirror|reimb|adsjobs|job-runs|keywords|fill)
     run sellora-backend node "dist/cli/$cmd.js" "$@"
     ;;
   copy-once)
-    [ -d /opt/sellora/copy-in ] || refuse "make the folder /opt/sellora/copy-in first and put the hand exports in it (docs/runbook.md)"
-    envs=(-v /opt/sellora/copy-in:/copy-in:ro)
+    only_adhist=0
+    for ((i = 1; i < $#; i++)); do [ "${!i}" = --only ] && j=$((i + 1)) && [ "${!j}" = adhist ] && only_adhist=1; done
+    envs=()
+    if [ -d /opt/sellora/copy-in ]; then envs=(-v /opt/sellora/copy-in:/copy-in:ro)
+    elif [ "$only_adhist" != 1 ]; then refuse "make the folder /opt/sellora/copy-in first and put the hand exports in it (docs/runbook.md)"; fi
     args=()
     for w in "$@"; do
       case "$w" in
@@ -105,7 +117,7 @@ case "$cmd" in
         *) args+=("$w") ;;
       esac
     done
-    run "${envs[@]}" sellora-backend node dist/cli/copy-once.js ${args[@]+"${args[@]}"}
+    run ${envs[@]+"${envs[@]}"} sellora-backend node dist/cli/copy-once.js ${args[@]+"${args[@]}"}
     ;;
   parity)
     envs=(-e PARITY_NEW_URL=http://sellora-backend:3000/exec)

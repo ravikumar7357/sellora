@@ -76,6 +76,7 @@ export function jobRunsTrimJob(s: Services, givenLog?: Log): JobDef | { skipped:
     replaces: '(new) deletes job_runs rows older than JOB_RUNS_KEEP_DAYS days (never a running row, never a job\'s newest row)',
     schedule: { atHours: [TRIM_AT_HOUR] },
     leaseMs: 10 * 60_000,
+    noAmazon: true,
     run: work(s, k.days, logger),
   };
 }

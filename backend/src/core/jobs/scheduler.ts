@@ -1,6 +1,9 @@
 /* WHEN JOBS RUN — Apps Script's time triggers, on the script's clock (SCRIPT_TZ, Asia/Kolkata), BEHIND THE SWITCH TIMERS.
  *
- *   TIMERS ≠ 1 (local, test): nothing is scheduled. A job runs only when someone runs it (npm run mirror …).
+ *   TIMERS ≠ 1 (local, test): nothing is scheduled. A job runs only when someone runs it (sellora adsjobs …).
+ *   FILL FROM AMAZON (19 Dec 2026, core/jobs/fill.ts): on the server src/index.ts first keeps only the jobs planJobs allows
+ *               (fill mode: every Amazon job behind its gate, no mirror, no style; otherwise the kill switch: no Amazon
+ *               job) and, in fill mode, starts this with `fill` — every job given is planned, real names.
  *   TIMERS = 1 (the live server, once a job has moved here): each job runs at its times, through the runner (one job_runs
  *               row per run, a lease so it never runs twice at once).
  *
@@ -32,6 +35,9 @@ export interface JobDef extends RunOptions {
   writes?: readonly string[];
   /** What else holds it back from going live (e.g. "phases daily, shop not built yet (batch 11)"). */
   waiting?: readonly string[];
+  /** It never calls Amazon (the job_runs trim): it still runs under the kill switch, and fill mode never gates it
+   *  (core/jobs/fill.ts). Not given = it may call Amazon. */
+  noAmazon?: boolean;
 }
 
 const wallFmt = new Map<string, Intl.DateTimeFormat>();
@@ -65,6 +71,9 @@ export interface SchedulerDeps {
   timersOn: boolean;
   /** MIRROR_SKIP as a list (core/jobs/live.ts mirrorSkipOf). */
   mirrorSkip?: readonly string[];
+  /** FILL_FROM_AMAZON = 1 (core/jobs/fill.ts): every job given is planned, real names — the live-or-side rule is not asked
+   *  (src/index.ts gives only the jobs planJobs kept, each behind its gate). */
+  fill?: boolean;
   logger?: { info(o: object, msg: string): void };
   now?: () => Date;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -82,6 +91,15 @@ export class Scheduler {
 
   /** Plans every job. With TIMERS off it plans nothing and says so. Answers how many jobs are planned. */
   start(jobs: JobDef[]): number {
+    if (this.deps.fill) {
+      this.deps.logger?.info({ jobs: jobs.map(j => j.name) }, 'FILL_FROM_AMAZON=1: every job here writes the REAL names (the live-or-side rule is not asked)');
+      if (!this.deps.timersOn) {
+        this.deps.logger?.info({ jobs: jobs.map(j => j.name) }, 'TIMERS is not 1: no job runs on its own (run them by hand)');
+        return 0;
+      }
+      for (const j of jobs) { this.jobs.set(j.name, j); this.plan(j); }
+      return jobs.length;
+    }
     const report = liveReport(jobs, this.deps.mirrorSkip ?? []);
     for (const r of report) {
       if (r.live) this.deps.logger?.info({ job: r.job }, 'job is LIVE: every cache it writes is in MIRROR_SKIP');
