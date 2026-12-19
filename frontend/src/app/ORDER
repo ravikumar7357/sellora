@@ -129,6 +129,7 @@ sales/variation-calc.js
 sales/variation-data.js
 sales/variation-insights.js
 sales/variation-motion.js
+core/dashboard-brief.js
 core/dashboard.js
 core/reveal.js
 core/sidebar.js

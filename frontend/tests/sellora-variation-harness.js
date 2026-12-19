@@ -105,9 +105,10 @@ function backend(q, body) {
   if (q.ads === 'ppcFetch') return { ok: true, asins: q.brand === 'SP' ? { B0RED06090: [4000, 200, 200, 4, 240], B0SAGE6090: [2000, 80, 80, 8, 800] } : { B0CPCNAVY1: [3200, 160, 280, 28, 1200] } };
   return { ok: false, error: 'not in this check' };
 }
-const fbModule = () => `// Firebase stand-in: one admin account, Firestore in memory (config/api → this server's /exec, the saved stock)
+// docs: more Firestore documents for a check (start({ docs })), e.g. the Dashboard's PPC & Organic and Sales Analysis stores
+const fbModule = (docs = {}) => `// Firebase stand-in: one admin account, Firestore in memory (config/api → this server's /exec, the saved stock)
 const USER = { email: 'tester@example.com', emailVerified: true, uid: 't1', getIdToken: async () => 'tok' };
-const STORE = new Map(Object.entries(Object.assign({ 'perms/tester@example.com': { admin: true }, 'config/api': { url: location.origin + '/exec', key: 'k', writeKey: '' } }, ${JSON.stringify(STOCK)})));
+const STORE = new Map(Object.entries(Object.assign({ 'perms/tester@example.com': { admin: true }, 'config/api': { url: location.origin + '/exec', key: 'k', writeKey: '' } }, ${JSON.stringify(STOCK)}, ${JSON.stringify(docs)})));
 window.__FB = { STORE, writes: [] };
 const snapOf = (path, v) => ({ id: String(path).split('/').pop(), ref: { path }, exists: () => v !== undefined, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))), get: k => (v || {})[k] });
 const qsnap = () => ({ docs: [], empty: true, size: 0, forEach() {}, docChanges: () => [] });
@@ -155,7 +156,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const getJson = u => new Promise((res, rej) => http.get(u, r => { let b = ''; r.on('data', d => (b += d)); r.on('end', () => { try { res(JSON.parse(b)); } catch (e) { rej(e); } }); }).on('error', rej));
 const money = v => '$' + Math.round(v).toLocaleString('en-US');
 
-/** Start the server and Chrome. o: { outside: false (default: outside addresses blocked), out: the screenshot folder } */
+/** Start the server and Chrome. o: { outside: false (default: outside addresses blocked), out: the screenshot folder,
+ *  docs: more Firestore documents ({ 'path/id': data }), backend: q => an answer for a request this file does not stand in for
+ *  (asked first; undefined = this file's own answer) — both left out by the Variation Insights checks }. */
 async function start(o = {}) {
   const OUT = path.resolve(o.out || process.env.VINS_SHOTS || path.join(os.tmpdir(), 'sellora-variation-chrome'));
   fs.mkdirSync(OUT, { recursive: true });
@@ -171,12 +174,13 @@ async function start(o = {}) {
         let body = null; try { body = raw ? JSON.parse(raw) : null; } catch { body = { unreadable: raw.slice(0, 80) }; }
         LOG.push({ method: req.method, q, body });
         res.setHeader('content-type', 'application/json');
-        res.end(JSON.stringify(backend(q, body)));
+        const own = typeof o.backend === 'function' ? o.backend(q, body) : undefined;
+        res.end(JSON.stringify(own !== undefined ? own : backend(q, body)));
       });
       return;
     }
     if (u.pathname === '/' || u.pathname === '/index.html') { res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(PAGE); return; }
-    if (u.pathname === '/fb.js') { res.setHeader('content-type', 'text/javascript; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(fbModule()); return; }
+    if (u.pathname === '/fb.js') { res.setHeader('content-type', 'text/javascript; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(fbModule(o.docs)); return; }
     const f = path.join(PUB, decodeURIComponent(u.pathname));
     if (f.startsWith(PUB) && fs.existsSync(f) && fs.statSync(f).isFile()) { fs.createReadStream(f).pipe(res); return; }
     res.statusCode = 404; res.end('not found');

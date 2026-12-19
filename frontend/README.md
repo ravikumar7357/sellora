@@ -88,6 +88,38 @@ comment (it already skips Shopify). The route-order lists (`runtime/backend-swit
 the backend) keep the old `shoptest` / `shopify:*` names: they only match a request to a route, call nothing, and must stay
 equal to the backend's copy, which `test/door.test.ts` (in Vishesh's PR #37) still uses.
 
+## Home → Dashboard: "Briefing + Pulse" (19 Dec 2026, Vansh — new Sellora's own page, not "translated")
+
+The first screen after sign-in (`src/app/core/dashboard.js` loads and draws; `src/app/core/dashboard-brief.js` turns the figures into
+words, with no screen or network code, so `tests/dashboard-test.js` runs it on stand-in data). It replaces the old layout (KPI row,
+chart, small cards). The top bar: the Sellora logo "· your end-to-end seller partner", today's date and time, "Updated HH:MM", and
+Ridhi / CPC / All (every figure follows it). The left side, the **Briefing**: "Good morning, <first name>. Here is your business in two
+minutes.", a big Fraunces headline and a story written from the numbers, then five numbered points. The right side, the **Pulse**:
+"Are we OK today?", a ring, three small cards and "Open the full Sales story" (the Sales Dashboard). A phone puts the Pulse under the
+Briefing.
+
+Every figure is Sellora's own, read live, never typed in:
+
+| Figure | Where it comes from |
+|---|---|
+| Month sales, % vs last year, "on track for" | the Sales Dashboard's own loader and sums (`ensureSales`, `sdSum`), its projection = complete days + the last 7 complete days' pace |
+| Yesterday (vs the same weekday last year), Year to date (vs last year) | the same |
+| The ring | month sales ÷ that projection |
+| 1 · Inventory: the top seller with the fewest days of stock | Variation Insights' own load and model (`vinsLoad` → `vinsBuild`: available units per product, the last 30 complete days' units, days of stock) + the reserved units of the same stock read (`stockSnap` → `rsv`) |
+| 2 · Inventory: products under 30 days of stock | Variation Insights' restock rule (`VINS_CFG`: 30+ a month, under 30 days) |
+| 3 · Advertising, and the TACoS card | PPC & Organic's latest week (the store the old "Ad spend this week" tile read): spend, TACoS, the change in pts vs the week before |
+| 4 · Sales: the fastest-growing and fastest-falling colour | Sales Analysis' saved summary (`salesanalysis/{brand}`) through its own `saiModel` (colour view, % share): Rising / Falling in pts |
+| 5 · Listing: listings per brand, last refresh | the listing cache every Listing screen reads (`LM`, `lmBrandTimes`) |
+| Headline, story | written by `brfHeadline` from the numbers above; "The one thing to watch" = the most urgent point (a stock under 7 days first, then the first warning); a month behind last year turns the words and the ring red |
+
+Cached figures paint first (this browser's copy, `selloraDash.v5`, amber "saved"), then the fresh ones. A figure not loaded yet is a
+skeleton. A figure that cannot be had is "—" with the reason on hover: not in the account's access, a load that failed, no stock saved
+yet, no per-day sales, Sales Analysis not built for that brand, a listing cache with no listings, no last-year figures, no projection
+(no sales in the last 7 days). The reserved units show "—" when the stock comes from the shared saved copy (Apps Script backend):
+that copy has no reserved column; new Sellora's `stock:get` has it. `DASH_CALC.sales / ads / age` stay as they were for Numbers Check.
+Tests: `tests/dashboard-test.js` (the builders and the page on stand-ins: normal, empty, month down, both brands) and
+`tests/sellora-dashboard-chrome-test.js` (the page in headless Chrome, on the Variation Insights harness's stand-ins).
+
 ## Same page as today (until our first page change)
 
 `node scripts/assemble.js --plain` builds the page without the switch. `tests/sellora-assemble-test.js` checks that it is

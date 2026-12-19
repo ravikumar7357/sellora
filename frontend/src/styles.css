@@ -7997,167 +7997,123 @@
   .t-chg-dn{color:var(--bad-ink);font-weight:600}
   .t-chg-0{color:var(--muted)}
 
-  /* --- THE PAGE (24 Nov 2026 redesign): calm and premium — the greeting, one line, four numbers, one chart, small cards. One blue for
-     this year (--brand), green / red only on ▲ / ▼, no error badges. Cards: 16px corners, a soft border, a shadow in light mode only.
-     .dash-gs = GSAP moves it; .dash-fx = the CSS motion below; neither = ✨ off / reduced motion: nothing moves. --- */
-  #paneDash{--d-blue:var(--brand);--d-up:var(--accent-ink);--d-dn:var(--bad-ink);--d-ly:var(--faint);--d-old:var(--act-ink);
-    --d-sh:0 1px 2px rgba(16,24,40,.04),0 10px 28px -16px rgba(16,24,40,.16)}
-  :root[data-theme="dark"] #paneDash{--d-sh:none}
-  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) #paneDash{--d-sh:none} }
-  #paneDash .dash{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:24px;min-width:0;color:var(--ink);font-variant-numeric:tabular-nums}
+  /* --- THE PAGE: "BRIEFING + PULSE" (19 Dec 2026) — the top bar (logo, tagline, date and time, the brand switch); the Briefing on the
+     left (the greeting, a big Fraunces headline, the story, five numbered points with a coloured tag each); the Pulse on the right
+     ("Are we OK today?", the ring, three small cards, one button). A phone stacks the Pulse under the Briefing. Tokens only, so light and
+     dark both follow the theme; green / red only for up / down (TACoS: down is green); amber = a figure kept from the last visit. --- */
+  #paneDash{--d-up:var(--accent-ink);--d-dn:var(--bad-ink);--d-old:var(--act-ink);--d-serif:"Fraunces",var(--serif)}
+  #paneDash .dash{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:26px;min-width:0;color:var(--ink);font-variant-numeric:tabular-nums}
   #paneDash .dash-slot{min-width:0}
   #paneDash .dash-slot.is-empty{display:none}
-  /* the greeting, the date, "Updated", the brand switch */
-  #paneDash .dash-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding-top:4px}
-  #paneDash .dash-hi{margin:0;font-size:26px;font-weight:600;line-height:1.25;letter-spacing:-.015em;color:var(--ink)}
-  #paneDash .dash-date{margin:4px 0 0;font-size:13px;color:var(--muted)}
+  /* the top bar */
+  #paneDash .dash-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;padding:4px 0 16px;border-bottom:1px solid var(--line)}
+  #paneDash .dash-logo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+  #paneDash .dash-logo-mark{flex:none;margin-top:2px}
+  #paneDash .dash-logo-name{font-size:19px;font-weight:700;letter-spacing:-.015em;color:var(--ink)}
+  #paneDash .dash-logo-tag{font-size:14px;color:var(--muted)}
+  #paneDash .dash-top-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+  #paneDash .dash-now{font-size:13px;color:var(--muted)}
+  #paneDash .dash-upd{font-size:12.5px;color:var(--muted)}
   #paneDash .dash-upd.is-old{color:var(--d-old)}
   #paneDash .dash-seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--hover)}
   #paneDash .dash-seg button{width:auto;height:30px;min-height:0;margin:0;padding:0 14px;border:0;border-radius:var(--r-pill);background:transparent;
     box-shadow:none;color:var(--muted);font-family:inherit;font-size:13px;font-weight:500;line-height:1;cursor:pointer;transition:background-color .15s,color .15s}
   #paneDash .dash-seg button:hover{color:var(--ink)}
   #paneDash .dash-seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px color-mix(in srgb,var(--shade) 10%,transparent)}
-  #paneDash button:focus-visible,#paneDash .dash-plot:focus-visible{outline:2px solid var(--d-blue);outline-offset:2px}
-  /* the one line */
-  #paneDash .dash-sum{margin:0;max-width:62ch;font-size:21px;font-weight:500;line-height:1.4;letter-spacing:-.005em;color:var(--ink)}
-  #paneDash .dash-sum.is-none{font-size:15px;color:var(--muted)}
-  #paneDash .dash-sum-asof{margin-top:6px;font-size:12px;color:var(--muted)}
-  #paneDash .dash-sum-asof.is-old{color:var(--d-old)}
-  /* the cards */
-  #paneDash .dash-card{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:20px;
-    background:var(--card);border:1px solid var(--card-line);border-radius:16px;box-shadow:var(--d-sh)}
-  #paneDash .dash-kpis,#paneDash .dash-smalls{display:grid;gap:24px}
-  #paneDash .dash-kpis>.dash-slot,#paneDash .dash-smalls>.dash-slot{display:flex}
-  #paneDash .dash-kpis>.dash-slot>.dash-card,#paneDash .dash-smalls>.dash-slot>.dash-card{flex:1}
-  #paneDash .dash-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
-  #paneDash .dash-kpi-h{display:flex;align-items:center;gap:6px;min-height:20px}
-  #paneDash .dash-lbl{min-width:0;overflow:hidden;font-size:13px;font-weight:500;color:var(--muted);white-space:nowrap;text-overflow:ellipsis}
-  #paneDash .dash-i{flex:none;width:18px;height:18px;min-height:0;margin:0;padding:0;border:1px solid var(--line);border-radius:50%;
-    background:transparent;box-shadow:none;color:var(--muted);font-family:inherit;font-size:11px;font-weight:600;font-style:italic;line-height:1;cursor:help}
-  #paneDash .dash-i:hover{color:var(--ink);border-color:var(--muted)}
-  /* the definition: as wide as its card, so it never leaves the screen; on hover and on keyboard focus */
-  #paneDash .dash-tipbox{position:absolute;z-index:20;top:44px;left:12px;right:12px;padding:10px 12px;border-radius:10px;
-    background:var(--ink);color:var(--card);font-size:12.5px;font-weight:400;line-height:1.45;box-shadow:0 12px 32px color-mix(in srgb,var(--shade) 22%,transparent);
-    opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,visibility .15s}
-  #paneDash .dash-info:hover .dash-tipbox,#paneDash .dash-i:focus-visible+.dash-tipbox{opacity:1;visibility:visible}
-  #paneDash .dash-num{min-height:40px;overflow:hidden;font-size:32px;font-weight:600;line-height:40px;letter-spacing:-.02em;color:var(--ink);white-space:nowrap;text-overflow:ellipsis}
-  #paneDash .dash-num .is-up,#paneDash .dash-chg.is-up,#paneDash .dash-ctip .is-up{color:var(--d-up)}
-  #paneDash .dash-num .is-dn,#paneDash .dash-chg.is-dn,#paneDash .dash-ctip .is-dn{color:var(--d-dn)}
-  #paneDash .dash-delta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-height:20px;font-size:13px;line-height:1.4}
-  #paneDash .dash-chg{font-weight:600;white-space:nowrap}
-  #paneDash .dash-chg.is-none,#paneDash .dash-vs,#paneDash .dash-tacos{color:var(--muted)}
-  #paneDash .dash-tacos b{color:var(--ink);font-weight:600}
-  #paneDash .dash-spark{display:block;width:100%;height:36px;margin-top:6px;overflow:visible}
-  #paneDash .dash-spark path{fill:none;stroke:var(--d-blue);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-  #paneDash .dash-asof{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;margin-top:auto;padding-top:8px;overflow:hidden;font-size:12px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+  #paneDash button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  /* two columns: the Briefing and the Pulse */
+  #paneDash .dash-body{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:28px;align-items:start}
+  #paneDash .dash-left{display:flex;flex-direction:column;gap:18px;min-width:0}
+  #paneDash .dash-hello{margin:0;font-size:15px;line-height:1.5;color:var(--muted)}
+  #paneDash .dash-headline{margin:0;font-family:var(--d-serif);font-size:42px;font-weight:500;line-height:1.12;letter-spacing:-.02em;color:var(--ink);
+    font-variant-numeric:lining-nums proportional-nums;overflow-wrap:anywhere}
+  #paneDash .dash-headline.is-down{color:var(--d-dn)}
+  #paneDash .dash-headline-none{font-family:inherit;font-size:22px;color:var(--muted)}
+  #paneDash .dash-brief>.dash-sk{margin:6px 0}
+  #paneDash .dash-story{margin:12px 0 0;max-width:64ch;font-size:16.5px;line-height:1.55;color:var(--ink)}
+  #paneDash .dash-asof{margin:8px 0 0;font-size:12px;line-height:1.45;color:var(--muted)}
   #paneDash .dash-asof.is-old{color:var(--d-old)}
-  #paneDash .dash-h3{margin:0;font-size:15px;font-weight:600;color:var(--ink)}
-  #paneDash .dash-open{flex:none;width:auto;height:30px;min-height:0;margin:0 0 0 auto;padding:0 10px;border:0;border-radius:var(--r-pill);background:transparent;
-    box-shadow:none;color:var(--brand-ink);font-family:inherit;font-size:13px;font-weight:600;line-height:1;cursor:pointer;white-space:nowrap}
-  #paneDash .dash-open:hover{background:var(--brand-bg)}
-  /* the chart: this year blue with a soft fill, last year grey dashed, today dashed; a crosshair and its card */
-  #paneDash .dash-chart-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
-  #paneDash .dash-chart-sub{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
-  #paneDash .dash-k{display:inline-block;width:16px;height:0;border-top:2px solid var(--d-blue);vertical-align:middle}
-  #paneDash .dash-k.is-ly{border-top-style:dashed;border-top-color:var(--d-ly)}
-  #paneDash .dash-plot{position:relative;height:260px;margin:18px 0 26px 46px;border-radius:6px;touch-action:pan-y}
-  #paneDash .dash-plot.is-none{display:flex;align-items:center;justify-content:center;margin-left:0;color:var(--muted);font-size:14px}
-  #paneDash .dash-plot>.dash-sk{height:100%;margin:0}
-  #paneDash .dash-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-  #paneDash .dash-grid{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
-  #paneDash .dash-ty,#paneDash .dash-today{fill:none;stroke:var(--d-blue);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-  #paneDash .dash-today{stroke-dasharray:4 5}
-  #paneDash .dash-ly{fill:none;stroke:var(--d-ly);stroke-width:1.75;stroke-dasharray:5 5;vector-effect:non-scaling-stroke}
-  #paneDash .dash-f1{stop-color:var(--d-blue);stop-opacity:.16}
-  #paneDash .dash-f2{stop-color:var(--d-blue);stop-opacity:0}
-  #paneDash .dash-yl{position:absolute;left:-46px;width:40px;transform:translateY(-50%);font-size:11.5px;color:var(--muted);text-align:right}
-  #paneDash .dash-xls{position:absolute;top:100%;left:0;right:0;height:22px}
-  #paneDash .dash-xl{position:absolute;top:7px;transform:translateX(-50%);font-size:11.5px;color:var(--muted);white-space:nowrap}
-  #paneDash .dash-xl:first-child{transform:none}
-  #paneDash .dash-xl:last-child{transform:translateX(-100%)}
-  #paneDash .dash-cross{position:absolute;top:0;bottom:0;width:0;border-left:1px solid var(--faint);opacity:0;pointer-events:none}
-  #paneDash .dash-plot.is-x .dash-cross{opacity:1}
-  #paneDash .dash-dot{position:absolute;left:-6px;width:12px;height:12px;margin-top:-6px;border:2px solid var(--d-blue);border-radius:50%;background:var(--card);box-sizing:border-box}
-  #paneDash .dash-dot.is-ly{border-color:var(--d-ly)}
-  #paneDash .dash-ctip{position:absolute;top:4px;z-index:5;display:none;flex-direction:column;gap:3px;min-width:190px;padding:10px 12px;
-    transform:translateX(14px);border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 10px 30px color-mix(in srgb,var(--shade) 16%,transparent);
-    font-size:12.5px;line-height:1.4;color:var(--muted);pointer-events:none;white-space:nowrap}
-  #paneDash .dash-ctip>b{color:var(--ink)}
-  #paneDash .dash-ctip span b{color:var(--ink)}
-  #paneDash .dash-ctip .dash-k{margin-right:6px}
-  #paneDash .dash-ctip.is-left{transform:translateX(calc(-100% - 14px))}
-  #paneDash .dash-plot.is-x .dash-ctip{display:flex}
-  /* the small cards: two side by side, a third (Wins) only when there is one */
-  #paneDash .dash-smalls{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #paneDash .dash-smalls[data-n="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #paneDash .dash-smalls[data-n="1"]{grid-template-columns:minmax(0,1fr)}
-  #paneDash .dash-small-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;min-height:30px}
-  #paneDash .dash-vi{margin:4px 0 0;font-size:14px;line-height:1.55;color:var(--ink)}
-  #paneDash .dash-vi-h{display:block;margin-bottom:4px;font-size:15px;font-weight:600;line-height:1.4}
-  /* This week, explained (26 Nov 2026): one sentence, two week bars (last week muted, this week strong), the brand and time under them;
-     the card is as tall as its content, never stretched to its neighbour */
-  #paneDash #dash-cVi{align-self:start}
-  #paneDash .dash-vi-s{margin:4px 0 6px;font-size:14.5px;line-height:1.5;color:var(--ink)}
-  #paneDash .dash-vi-amt{font-weight:700;font-variant-numeric:tabular-nums}
-  #paneDash .dash-wk{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;align-items:center;gap:9px 12px;margin:2px 0 4px}
-  #paneDash .dash-wk>.dash-sk{grid-column:1/-1;margin:0}
-  #paneDash .dash-wk-l{font-size:12.5px;color:var(--muted);white-space:nowrap}
-  #paneDash .dash-wk-t{display:block;height:12px}
-  #paneDash .dash-wk-f{display:block;width:var(--w);min-width:6px;height:12px;border-radius:6px;transform-origin:0 50%;background:color-mix(in srgb,var(--d-blue) 26%,transparent)}
-  #paneDash .dash-wk-f.is-now{background:var(--d-blue)}
-  #paneDash .dash-wk-v{min-width:44px;text-align:right;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
-  #paneDash .dash-vi-none{margin:6px 0 2px;font-size:14px;color:var(--muted)}
-  #paneDash .dash-muted{color:var(--muted)}
-  #paneDash .dash-nl-seg button{height:26px;padding:0 10px;font-size:12px}
-  #paneDash .dash-nl-n{min-height:40px;margin-top:4px;font-size:32px;font-weight:600;line-height:40px;letter-spacing:-.02em}
-  #paneDash .dash-nl-w{font-size:15px;font-weight:500;letter-spacing:0;color:var(--muted)}
-  #paneDash .dash-nl-split{font-size:13px;line-height:1.45;color:var(--muted)}
-  #paneDash .dash-nl-bars{display:flex;align-items:flex-end;gap:6px;height:40px;margin:10px 0 4px}
-  #paneDash .dash-nl-bars>.dash-sk{height:40px;margin:0}
-  #paneDash .dash-bar{flex:1;height:max(3px,var(--h));border-radius:4px 4px 1px 1px;background:color-mix(in srgb,var(--d-blue) 32%,transparent)}
-  #paneDash .dash-bar.is-now{background:var(--d-blue)}
-  #paneDash .dash-nl-top{overflow:hidden;font-size:13px;color:var(--ink);white-space:nowrap;text-overflow:ellipsis}
-  #paneDash .dash-nl-top b{font-weight:600}
-  #paneDash .dash-nl-src{font-size:12px;line-height:1.4;color:var(--muted)}
-  #paneDash .dash-nl-empty{margin:10px 0 0;font-size:15px;color:var(--ink)}
-  #paneDash .dash-win-l{display:grid;gap:12px;margin:6px 0 0;padding:0;list-style:none}
-  #paneDash .dash-win-l li{display:grid;gap:2px;min-width:0}
-  #paneDash .dash-win-n{overflow:hidden;font-size:14px;color:var(--ink);white-space:nowrap;text-overflow:ellipsis}
-  #paneDash .dash-win-v{font-size:13px;font-weight:600;color:var(--d-up)}
-  /* loading: skeletons in the cards' own shapes (a soft shimmer only with motion) */
+  /* the five points */
+  #paneDash .dash-points{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+  #paneDash .dash-pt{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:start;gap:12px;width:100%;height:auto;min-height:0;margin:0;padding:14px 16px;
+    border:1px solid var(--card-line);border-radius:14px;background:var(--card);box-shadow:var(--sh-1);color:var(--ink);font-family:inherit;font-size:14.5px;font-weight:400;
+    line-height:1.5;text-align:left;cursor:default}
+  #paneDash button.dash-pt{cursor:pointer;transition:border-color .15s}
+  #paneDash button.dash-pt:hover{border-color:color-mix(in srgb,var(--brand) 45%,var(--card-line))}
+  #paneDash button.dash-pt:hover .dash-pt-go{color:var(--brand-ink)}
+  #paneDash .dash-pt.is-urgent{border-color:color-mix(in srgb,var(--act) 60%,var(--card-line))}
+  #paneDash .dash-pt.is-urgent.is-crit{border-color:color-mix(in srgb,var(--bad) 60%,var(--card-line))}
+  #paneDash .dash-pn{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--hover);font-size:13px;font-weight:700;color:var(--ink)}
+  #paneDash .dash-pt.is-urgent .dash-pn{background:var(--act-bg);color:var(--act-ink)}
+  #paneDash .dash-pt.is-urgent.is-crit .dash-pn{background:var(--bad-bg);color:var(--bad-ink)}
+  #paneDash .dash-pt-main{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+  #paneDash .dash-tag{padding:2px 9px;border-radius:var(--r-pill);font-size:11px;font-weight:700;letter-spacing:.04em;line-height:1.6;text-transform:uppercase}
+  #paneDash .dash-tag.is-inv{background:var(--act-bg);color:var(--act-ink)}
+  #paneDash .dash-tag.is-ads{background:var(--brand-bg);color:var(--brand-ink)}
+  #paneDash .dash-tag.is-sales{background:var(--accent-bg);color:var(--accent-ink)}
+  #paneDash .dash-tag.is-list{background:color-mix(in srgb,var(--series-violet) 16%,transparent);color:var(--violet-ink)}
+  #paneDash .dash-pt-text{display:block;width:100%;overflow-wrap:anywhere}
+  #paneDash .dash-pt-text b{font-weight:650}
+  #paneDash .dash-pt-text .is-up{color:var(--d-up);font-weight:600}
+  #paneDash .dash-pt-text .is-dn{color:var(--d-dn);font-weight:600}
+  #paneDash .dash-pt-text .is-old,#paneDash .dash-pt.is-old .dash-pt-text b{color:var(--d-old)}
+  #paneDash .dash-pt-sub{color:var(--muted)}
+  #paneDash .dash-pt-go{align-self:center;font-size:17px;color:var(--muted)}
+  #paneDash .dash-na{color:var(--muted);font-weight:500;cursor:help;border-bottom:1px dotted var(--faint)}
+  /* the Pulse */
+  #paneDash .dash-right{display:flex;flex-direction:column;gap:16px;min-width:0;padding:22px;border:1px solid var(--card-line);border-radius:var(--r-card);
+    background:var(--card);box-shadow:var(--sh-1)}
+  #paneDash .dash-ok-h{margin:0;font-size:16px;font-weight:600;color:var(--ink)}
+  #paneDash .dash-ring{position:relative;width:min(232px,100%);aspect-ratio:1;margin:0 auto}
+  #paneDash .dash-ring-svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+  #paneDash .dash-ring-bg{fill:none;stroke:var(--hover);stroke-width:11}
+  #paneDash .dash-ring-fg{fill:none;stroke:var(--accent);stroke-width:11;stroke-linecap:round;stroke-dashoffset:var(--off)}
+  #paneDash .dash-ring-fg.is-down{stroke:var(--bad)}
+  #paneDash .dash-ring-fg.is-neutral{stroke:var(--brand)}
+  #paneDash .dash-ring-c{position:absolute;inset:17%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center}
+  #paneDash .dash-ring-c>.dash-sk{margin:2px auto}
+  #paneDash .dash-ring-v{font-size:30px;font-weight:700;line-height:1.1;letter-spacing:-.02em;color:var(--ink)}
+  #paneDash .dash-ring.is-old .dash-ring-v{color:var(--d-old)}
+  #paneDash .dash-ring-chg{font-size:14px;font-weight:600;color:var(--muted)}
+  #paneDash .dash-ring-sub{font-size:12.5px;line-height:1.35;color:var(--muted)}
+  #paneDash .dash-minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  #paneDash .dash-mini{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px;border:1px solid var(--card-line);border-radius:12px;background:var(--soft)}
+  #paneDash .dash-mini-l{font-size:12px;font-weight:500;color:var(--muted)}
+  #paneDash .dash-mini.is-old .dash-mini-l::after{content:" · saved";color:var(--d-old)}
+  #paneDash .dash-mini-v{overflow:hidden;font-size:19px;font-weight:700;line-height:1.25;letter-spacing:-.01em;color:var(--ink);white-space:nowrap;text-overflow:ellipsis}
+  #paneDash .dash-mini-d{display:flex;flex-direction:column;gap:1px;font-size:12px;line-height:1.35}
+  #paneDash .dash-mini>.dash-sk{margin:2px 0}
+  #paneDash .dash-chg{font-weight:600;white-space:nowrap}
+  #paneDash .dash-chg.is-up,#paneDash .dash-ring-chg.is-up{color:var(--d-up)}
+  #paneDash .dash-chg.is-dn,#paneDash .dash-ring-chg.is-dn{color:var(--d-dn)}
+  #paneDash .dash-chg.is-flat,#paneDash .dash-chg.is-none,#paneDash .dash-vs{color:var(--muted)}
+  #paneDash .dash-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:42px;min-height:0;margin:0;border:0;border-radius:var(--r-ctl);
+    background:var(--brand);box-shadow:var(--sh-btn);color:var(--on-brand);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  #paneDash .dash-cta:hover{background:var(--brand-ink)}
+  /* loading: skeletons in the figures' own shapes (a soft shimmer only with motion) */
   #paneDash .dash-sk{display:block;max-width:100%;height:14px;margin:3px 0;border-radius:6px;background:var(--hover)}
-  #paneDash.dash-fx .dash-sk,#paneDash.dash-gs .dash-sk{background:linear-gradient(90deg,var(--hover) 0%,var(--line) 50%,var(--hover) 100%);background-size:200% 100%;animation:dashSk 1.4s ease-in-out infinite}
+  #paneDash.dash-fx .dash-sk{background:linear-gradient(90deg,var(--hover) 0%,var(--line) 50%,var(--hover) 100%);background-size:200% 100%;animation:dashSk 1.4s ease-in-out infinite}
   @keyframes dashSk{from{background-position:100% 0}to{background-position:-100% 0}}
-  /* the CSS motion (no GSAP): a card fades in, its lines draw from the left, the bars grow — once */
+  /* the motion (✨ on): a slot fades in once it holds figures, the ring draws once */
   #paneDash.dash-fx .dash-slot.is-in{animation:dashIn .5s ease-out both}
-  #paneDash.dash-fx .dash-slot.is-draw svg.dash-spark,#paneDash.dash-fx .dash-slot.is-draw .dash-svg{animation:dashDraw 1.1s cubic-bezier(.4,0,.2,1) .15s both}
-  #paneDash.dash-fx .dash-slot.is-draw .dash-bar{transform-origin:50% 100%;animation:dashGrow .6s ease-out .1s both}
-  #paneDash.dash-fx .dash-slot.is-draw .dash-wk-f{animation:dashGrowX .7s ease-out .15s both}
-  #paneDash.dash-fx .dash-slot.is-draw .dash-wk-f.is-now{animation-delay:.25s}
+  #paneDash.dash-fx .dash-slot.is-draw .dash-ring-fg{animation:dashRing 1.1s cubic-bezier(.4,0,.2,1) .1s both}
   @keyframes dashIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-  @keyframes dashDraw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
-  @keyframes dashGrow{from{transform:scaleY(0)}to{transform:none}}
-  @keyframes dashGrowX{from{transform:scaleX(0)}to{transform:none}}
-  /* narrower screens: KPIs 2 × 2; a phone: the chart full width, the small cards stacked */
-  @media (max-width:1000px){
-    #paneDash .dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-    #paneDash .dash-smalls[data-n="3"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  @keyframes dashRing{from{stroke-dashoffset:var(--len)}}
+  /* narrower: the Pulse under the Briefing; a phone: smaller type, the cards still three across until there is no room */
+  @media (max-width:900px){
+    #paneDash .dash-body{grid-template-columns:minmax(0,1fr)}
+    #paneDash .dash-headline{font-size:34px}
   }
-  @media (max-width:700px){
-    #paneDash .dash{gap:16px}
-    #paneDash .dash-hi{font-size:22px}
-    #paneDash .dash-sum{font-size:19px}
-    #paneDash .dash-kpis{gap:12px}
-    #paneDash .dash-kpi{padding:14px}
-    #paneDash .dash-kpi-h{align-items:flex-start}
-    #paneDash .dash-lbl{white-space:normal;line-height:1.35}
-    #paneDash .dash-num{font-size:24px;line-height:32px;min-height:32px}
-    #paneDash .dash-tipbox{top:38px;left:8px;right:8px}
-    #paneDash .dash-card{padding:16px}
-    #paneDash .dash-plot{height:200px;margin-left:40px}
-    #paneDash .dash-yl{left:-40px;width:34px}
-    #paneDash .dash-smalls,#paneDash .dash-smalls[data-n]{grid-template-columns:minmax(0,1fr);gap:12px}
+  @media (max-width:560px){
+    #paneDash .dash{gap:18px}
+    #paneDash .dash-headline{font-size:28px}
+    #paneDash .dash-story{font-size:15.5px}
+    #paneDash .dash-right{padding:16px}
+    #paneDash .dash-pt{grid-template-columns:26px minmax(0,1fr) auto;gap:10px;padding:12px}
+    #paneDash .dash-mini{padding:10px}
+    #paneDash .dash-mini-v{font-size:16px}
   }
+  @media (max-width:380px){ #paneDash .dash-minis{grid-template-columns:minmax(0,1fr)} }
   @media (prefers-reduced-motion:reduce){ #paneDash *,#paneDash *::before,#paneDash *::after{animation:none!important;transition:none!important} }
   /* Listing Health "New (30 days)" / "New (7 days)" (listing/new-listings.js nlHealthDefs): where a date came from, the status, and
      the listings that need help (not live after 7 days, no sale after 14, fewer than 6 images) — a soft amber, the page's own words. */
