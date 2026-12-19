@@ -4,9 +4,9 @@
  * every SKU's units and sales per month, joins the Catalog tab for colour, article and size, builds the
  * three views (by colour, by article, by SKU) ranked by the last two months' revenue, and saves the result
  * to Firestore (salesanalysis/{brand}, the SKU rows in sarows/{brand}_{n}) so later visits only read it
- * (saRebuild, loadSaCache). renderSa draws the chosen view as a month-by-month table, heat-mapped against
- * each row's own average; Export writes the view as CSV.
- * Main functions: ensureSa, loadSaCache, saRebuild, renderSa, saMsg; the handlers of the pickers, the filter
+ * (saRebuild, loadSaCache). renderSa draws the chosen view as a month-by-month table, each cell coloured against
+ * the same row's month before (saCellMark: up = green, down = red); Export writes the view as CSV.
+ * Main functions: ensureSa, loadSaCache, saRebuild, renderSa, saCellMark, saMsg; the handlers of the pickers, the filter
  * box, Rebuild from orders and Export.
  * (28 Nov 2026) Insights above the table and the top-15 rows: sales/sales-analysis-insights.js (sai*) — the table's cells, colours and
  * maths and Export are unchanged. */
@@ -193,8 +193,42 @@ async function saRebuild() {
   btn.textContent = 'Rebuild from orders';
 }
 
-// Draw the chosen view: one row per colour, article or SKU, one column per month, each cell heat-mapped
-// against the row's own average (not for money). The first 400 rows only; Export covers them all.
+/* (19 Dec 2026) THE CELL COLOUR — Sellora's universal rule (it replaced the heat-map of each row's own PEAK months, where
+ * a month that went UP could look red). Each month against the SAME row's month before (the column to its right, older):
+ * higher = green, lower = red, about the same = no colour; a bigger change = a stronger shade (3 steps).
+ *   % share   the change in points (rounded to 0.1): within ±0.5 pts → no colour; 0.6–1.4 → 1, 1.5–2.9 → 2, 3.0 or more → 3.
+ *   units, $  the change as a % of the older month (rounded): within ±10% → no colour; under 25% → 1, under 50% → 2,
+ *             50% or more → 3. No colour when the older month sold nothing (nothing to compare with), nor for the month
+ *             still running (built mid-month: its units and money are part of a month; its SHARE is fair, so it is coloured).
+ *   the oldest month has no month before it: no colour.
+ * The tooltip says it: "Nov '26: 7.0% (+1.3 pts vs Oct '26)". The classes sa-up1..3 / sa-dn1..3 use Sellora's own green
+ * (--accent) and red (--bad), light and dark. Answers { cls: ' sa-up2' or '', title }. */
+function saCellMark(metric, value, older, label, olderLabel, running) {
+  const nf = x => Math.round(Number(x) || 0).toLocaleString('en-US');
+  const show = x => metric === 'amt' ? '$' + nf(x) : metric === 'pct' ? ((Number(x) || 0) * 100).toFixed(1) + '%' : nf(x) + ' units';
+  const head = label + ': ' + show(value);
+  if (older == null) return { cls: '', title: head + ' (no older month)' };
+  let step = 0, up = false, note = '';
+  if (metric === 'pct') {
+    const d = Math.round(((Number(value) || 0) - (Number(older) || 0)) * 1000) / 10, a = Math.abs(d);
+    note = (d >= 0 ? '+' : '-') + a.toFixed(1) + ' pts vs ' + olderLabel;
+    up = d > 0;
+    step = a <= 0.5 ? 0 : a < 1.5 ? 1 : a < 3 ? 2 : 3;
+  } else {
+    if (running) return { cls: '', title: head + ' so far (month not finished; ' + olderLabel + ': ' + show(older) + ')' };
+    const ob = Math.round(Number(older) || 0), diff = Math.round(Number(value) || 0) - ob;
+    const ds = (diff >= 0 ? '+' : '-') + (metric === 'amt' ? '$' : '') + nf(Math.abs(diff));
+    if (!ob) return { cls: '', title: head + ' (' + ds + ' vs ' + olderLabel + ', which had none)' };
+    const p = Math.round(diff / ob * 100), a = Math.abs(p);
+    note = ds + ', ' + (p >= 0 ? '+' : '-') + a + '% vs ' + olderLabel;
+    up = p > 0;
+    step = a <= 10 ? 0 : a < 25 ? 1 : a < 50 ? 2 : 3;
+  }
+  return { cls: step ? ' sa-' + (up ? 'up' : 'dn') + step : '', title: head + ' (' + note + ')' };
+}
+
+// Draw the chosen view: one row per colour, article or SKU, one column per month, each cell coloured against the same
+// row's month before (saCellMark). The first 400 rows only; Export covers them all.
 function renderSa() {
   // --- formatters ---
   const esc = str => String(str == null ? '' : str)
@@ -203,6 +237,8 @@ function renderSa() {
   // --- nothing to draw yet ---
   // (28 Nov 2026) the insights above the table (sales/sales-analysis-insights.js) follow the brand / view / metric
   if (typeof saiRender === 'function') saiRender();
+  const legend = $('saLegend');                         // (19 Dec 2026) the colour key above the table, only with a table
+  if (legend) legend.hidden = !SA.data;
   if (!SA.data && typeof saiAfterTable === 'function') saiAfterTable({ shown: [], rest: 0 }, SA.view);
   if (SA.err && !SA.data) {
     $('saTable').innerHTML = '<tbody><tr><td class="ui-empty">Nothing to show.'
@@ -234,9 +270,8 @@ function renderSa() {
   const valOf = cell => metric === 'amt' ? (cell.amt || 0) : metric === 'pct' ? (cell.pct || 0) : (cell.qty || 0);
   const fmt = cell => metric === 'amt' ? '$' + nf(cell.amt)
     : metric === 'pct' ? ((cell.pct || 0) * 100).toFixed(1) + '%' : nf(cell.qty);
-  // A floor, so a row selling three a month is not painted red for selling four. The heatmap answers
-  // "when was THIS row's own peak", and on tiny numbers that question is noise.
-  const floor = metric === 'pct' ? 0.03 : 1;
+  // (19 Dec 2026) the month still running (built mid-month): its units and money are not coloured (saCellMark)
+  const running = String(data.at || '').slice(0, 7) === String(data.months[0] || '');
 
   // --- head and body ---
   const head = '<thead><tr>'
@@ -247,25 +282,15 @@ function renderSa() {
   const lim = typeof saiLimit === 'function' ? saiLimit(rows, search) : { shown: rows.slice(0, 400), rest: 0 };
   const body = lim.shown.map(row => {
     const cells = row.m || [];
-    const vals = cells.map(valOf);
-    const mean = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
-    const peak = vals.reduce((a, b) => Math.max(a, b), 0);
     // (28 Nov 2026) the catalogue-less group "(unknown)" shown as "No colour in catalog (N SKUs)", its SKUs in the tooltip — to fix them
     const unk = i => (i === 0 && row.name === '(unknown)' && typeof saiLabel === 'function' && SA.view !== 'sku'
       ? ` title="${esc('Not in the Catalog tab: ' + (typeof saiUnknownSkus === 'function' ? saiUnknownSkus(data, SA.view).join(', ') : ''))}"` : '');
     const ids = idCols.map(([key], i) => `<td${i === 0 ? ' class="frz"' : ''}${unk(i)}>${esc(i === 0 && unk(i) ? saiLabel(row, SA.view) : row[key] == null ? '' : row[key])}</td>`).join('');
-    const monthCells = cells.map(cell => {
-      const value = valOf(cell);
-      let cls = '';
-      // Money is deliberately not heat-mapped: a row's own average means little against a price
-      // that changed over the period.
-      if (metric !== 'amt' && mean > 0 && value >= floor) {
-        const ratio = value / mean;
-        if (ratio >= 2.5 || (value === peak && ratio >= 1.6)) cls = ' sa-hot';
-        else if (ratio >= 1.8) cls = ' sa-warm';
-        else if (ratio >= 1.3) cls = ' sa-mild';
-      }
-      return `<td class="num${cls}">${fmt(cell)}</td>`;
+    // each month against the same row's month before: the next cell (months run newest first)
+    const monthCells = cells.map((cell, i) => {
+      const mark = saCellMark(metric, valOf(cell), i + 1 < cells.length ? valOf(cells[i + 1]) : null,
+        data.labels[i], data.labels[i + 1], running && i === 0);
+      return `<td class="num${mark.cls}" title="${esc(mark.title)}">${fmt(cell)}</td>`;
     }).join('');
     return `<tr data-sa-row="${esc(row.name)}">${ids}${monthCells}</tr>`;
   }).join('');

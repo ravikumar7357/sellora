@@ -2023,11 +2023,20 @@
   .pl-cmp .num{text-align:right;font-variant-numeric:tabular-nums}
   .pl-cmp .pl-up{color:var(--accent-ink)} .pl-cmp .pl-dn{color:var(--bad-ink)}
   .pl-note{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.5}
-  /* Sales Analysis heatmap. Three steps only: a row's month is mild, warm or hot against that
-     row's OWN average, so a small colour and a big one are both readable on their own terms. */
-  #saTable .sa-mild{background:var(--warn-bg);color:var(--warn-ink)}
-  #saTable .sa-warm{background:var(--warm);color:var(--warm-ink)}
-  #saTable .sa-hot{background:var(--bad-ink);color:var(--card);font-weight:600}
+  /* Sales Analysis cells (19 Dec 2026): each month against the same row's month before — up = Sellora's green
+     (--accent), down = its red (--bad); three steps, a stronger shade for a bigger change (sales-analysis.js
+     saCellMark). Tokens only, so light and dark follow the theme. */
+  #saTable .sa-up1{background:var(--accent-bg);color:var(--accent-ink)}
+  #saTable .sa-up2{background:color-mix(in srgb,var(--accent) 34%,var(--card));color:var(--ink);font-weight:600}
+  #saTable .sa-up3{background:var(--accent-ink);color:var(--card);font-weight:600}
+  #saTable .sa-dn1{background:var(--bad-bg);color:var(--bad-ink)}
+  #saTable .sa-dn2{background:color-mix(in srgb,var(--bad) 34%,var(--card));color:var(--ink);font-weight:600}
+  #saTable .sa-dn3{background:var(--bad-ink);color:var(--card);font-weight:600}
+  .sa-legend{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:12px;color:var(--muted)}
+  .sa-legend[hidden]{display:none}
+  .sa-key{display:inline-block;width:10px;height:10px;border-radius:2px}
+  .sa-key-up{background:color-mix(in srgb,var(--accent) 34%,var(--card));border:1px solid var(--accent)}
+  .sa-key-dn{background:color-mix(in srgb,var(--bad) 34%,var(--card));border:1px solid var(--bad)}
   #plTable .pl-open{cursor:pointer;border-bottom:1px dashed var(--muted)}
   #plTable .pl-open:hover,#plTable .pl-open:focus{color:var(--brand-ink);border-bottom-style:solid;outline:none}
   /* Multi-select, lifted verbatim from the Replenishment app so the same control behaves the same

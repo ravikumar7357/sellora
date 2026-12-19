@@ -2825,6 +2825,8 @@
     </div>
     <!-- (28 Nov 2026) Insights: the story, the top 10 and the trend, Rising / Falling / Seasonal (sales/sales-analysis-insights.js) -->
     <section id="saIns" class="sai" aria-label="Insights"></section>
+    <!-- (19 Dec 2026) The table's colour key: each month against the same row's month before (sales-analysis.js saCellMark) -->
+    <div id="saLegend" class="sa-legend" hidden title="Each month against the same row's month before (the column to its right). About the same (within ±0.5 pts for % share, ±10% for units and $) has no colour; a stronger shade = a bigger change. Hover a cell for its numbers."><span class="sa-key sa-key-up"></span>green = up vs previous month · <span class="sa-key sa-key-dn"></span>red = down</div>
     <div class="card xlwrap mt-12">
       <table id="saTable" class="xl"></table>
     </div>
