@@ -64,7 +64,14 @@ test('TIMERS = 0 → nothing is scheduled; TIMERS = 1 → each job at its next I
   assert.equal(off.start(jobs), 0);
   assert.equal(off.planned.size, 0);
   assert.deepEqual(timers, []);
-  const on = new Scheduler({ runner: s.runner, tz: 'Asia/Kolkata', timersOn: true, now: () => NOW, setTimer, clearTimer: () => undefined });
+  // 19 Dec 2026 (docs/fill-listing.md): each job names the cache it writes, so TIMERS = 1 alone plans none of them (the
+  // test server runs TIMERS = 1 for the listing timers); naming them in MIRROR_SKIP plans them.
+  assert.deepEqual(jobs.filter(j => j.name.startsWith('reimb')).map(j => j.writes), [['reimbPaid'], ['reimbLedger'], ['reimbInbound']]);
+  const notNamed = new Scheduler({ runner: s.runner, tz: 'Asia/Kolkata', timersOn: true, mirrorSkip: ['lmMeta'], now: () => NOW, setTimer, clearTimer: () => undefined });
+  assert.equal(notNamed.start(jobs), 0);
+  assert.deepEqual(timers, []);
+  const on = new Scheduler({ runner: s.runner, tz: 'Asia/Kolkata', timersOn: true, mirrorSkip: ['reimbPaid', 'reimbLedger', 'reimbInbound'],
+    now: () => NOW, setTimer, clearTimer: () => undefined });
   assert.equal(on.start(jobs), 3);
   // NOW = 06:30 in India: the payouts next run tomorrow 06:00, the ledger today 07:00, the shipments today 08:00
   assert.deepEqual(Object.fromEntries([...on.planned].map(([k, v]) => [k, v.toISOString()])),

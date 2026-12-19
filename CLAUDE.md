@@ -36,7 +36,9 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
    setting and key lives only in the droplet's environment on DigitalOcean. Never ask anyone to fill a `.env`.
    `.env.example` is the list of NAMES: add NEW names there with no value. A missing key → list its NAME, skip that
    part, go on.
-4. **The three switches stay 0** on PCs and the test server: `AMAZON_WRITES`, `MAIL_OUT`, `TIMERS`. Every call that
+4. **The three switches stay 0** on PCs: `AMAZON_WRITES`, `MAIL_OUT`, `TIMERS`. On the test server `AMAZON_WRITES` and
+   `MAIL_OUT` stay 0 and `TIMERS=1` (agreed 19 Dec 2026, "listing from Amazon", `docs/fill-listing.md`): the mirror, the trim, `erpCopy` and only the timers
+   whose caches are ALL in `MIRROR_SKIP` run there, and `MIRROR_SKIP` names only the six listing caches. Every call that
    changes Amazon must be refused unless `AMAZON_WRITES=1`; a call that only reads is added to the read-only list in
    `core/amazon/writes.ts` with a test.
 5. **Translate, don't redesign.** Each route keeps the old request parameters, calculations, JSON answer (field names,
@@ -53,7 +55,9 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
    Supabase yourself: name the file in the report for Vishesh to run.
 10. **No new npm packages** unless truly needed (the office network may block npm): list them instead.
 11. **No hidden background servers.** A server you start for a check runs in the foreground and is stopped after.
-12. **Timers move in one go** at switch time (off in Apps Script, on here, the same day), never both at once.
+12. **Timers move in one go** at switch time (off in Apps Script, on here, the same day), never both at once. The one
+    exception (19 Dec 2026, `docs/fill-listing.md`): the listing timers lm, apm and kws already run on the test server
+    (reads only, same Amazon keys as Apps Script) while the cache mirror keeps copying every other cache.
 13. **On a PC: build and test only, with stand-ins** (`npm run check`, `npm run build --prefix backend`). **Real runs
     happen on the droplet**: `npm run mirror`, `tools/parity.ts`, `/health` with real settings (`docs/runbook.md`).
 

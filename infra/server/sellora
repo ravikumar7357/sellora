@@ -71,7 +71,13 @@ case "$cmd" in
         const s = h.switches || {};
         console.log("version     " + JSON.stringify(h.version));
         console.log("switches    AMAZON_WRITES=" + s.AMAZON_WRITES + "  MAIL_OUT=" + s.MAIL_OUT + "  TIMERS=" + s.TIMERS);
-        for (const k of ["AMAZON_WRITES", "MAIL_OUT", "TIMERS"]) if (s[k] !== "0") console.log("WARNING     " + k + " is not 0 on this server");
+        for (const k of ["AMAZON_WRITES", "MAIL_OUT"]) if (s[k] !== "0") console.log("WARNING     " + k + " is not 0 on this server");
+        // TIMERS = 1 here (docs/fill-listing.md): only the listing caches may be in MIRROR_SKIP (names only, never a value).
+        const LISTING = ["lmMeta", "lmAplus_SP", "lmAplus_CPC", "lmAplus_Mods_SP", "lmAplus_Mods_CPC", "kwScout"];
+        const skip = String(process.env.MIRROR_SKIP || "").split(",").map(x => x.trim()).filter(Boolean);
+        console.log("from Amazon " + (skip.length ? skip.join(", ") + " (the mirror skips these; their timers run here)" : "nothing (MIRROR_SKIP empty: the mirror copies every cache)"));
+        const outside = skip.filter(n => !LISTING.includes(n));
+        if (outside.length) console.log("WARNING     MIRROR_SKIP names caches outside the listing scope: " + outside.join(", "));
         console.log("database    " + h.database);
         console.log("routes      " + h.routesPorted + " ported");
         const m = h.missing || {};

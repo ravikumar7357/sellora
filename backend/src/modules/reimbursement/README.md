@@ -61,6 +61,12 @@ page's real `reimb-core.js` (in a sandbox, no package) next to it on the SP-API 
 lease), **only when `TIMERS` = 1** — started with the core's jobs through `modules/index.ts` `moduleJobs` (agreed with
 Vansh, 8 Dec). Each needs both brands' SP-API logins and the database; a job missing any is left out, naming them.
 By hand on the droplet: `npm run reimb --prefix backend` (`-- paid|ledger|inbound`, `--full`, `--brand SP|CPC`).
+**Since 19 Dec 2026 (Vansh, docs/fill-listing.md):** each job names the cache it writes (`writes: [name]`), so with
+`TIMERS` = 1 it runs on its own only when that name is in `MIRROR_SKIP` (the live rule, core/jobs/live.ts). The test
+server runs `TIMERS` = 1 for the listing timers; these three stay off there until someone adds `reimbPaid` /
+`reimbLedger` / `reimbInbound` to `MIRROR_SKIP`. The mirror never copies them (Apps Script builds none), and a run by
+hand is unchanged. The start-up log calls them WAITING with "a run by hand writes side_ copies": that line is the
+scheduler's for every waiting job; `sellora reimb` still writes the real names.
 
 ## Choices made here (new code: nothing old to keep)
 

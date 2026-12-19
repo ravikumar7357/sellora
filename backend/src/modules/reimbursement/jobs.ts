@@ -4,6 +4,11 @@
  *                    reimbPaid 06:00 · reimbLedger 07:00 · reimbInbound 08:00 (after the 05:00 nightly; one at a time)
  *   by hand        npm run reimb (src/cli/reimb.ts), on the droplet
  * Through the runner: one job_runs row per run, a lease so the timer and a run by hand never overlap.
+ * ON THEIR OWN ONLY WHEN NAMED (19 Dec 2026, Vansh: "listing from Amazon", docs/fill-listing.md): each job names the cache it
+ * writes (`writes`), so the scheduler plans it only when that name is in MIRROR_SKIP (core/jobs/live.ts). The test server
+ * runs TIMERS = 1 for the listing timers; these three stay off there until someone adds reimbPaid / reimbLedger /
+ * reimbInbound to MIRROR_SKIP. The cache mirror never copies these names (Apps Script builds none of them), so naming them
+ * changes nothing for it. A run by hand (npm run reimb) is not affected: it always writes the real names.
  * Both brands' Amazon logins and the database are needed: a cache is only ever written with both brands (cache.ts), so a
  * job missing any of them is LEFT OUT, with the names that are missing (as coreJobs). */
 import type { Brand } from '../../core/amazon/types.ts';
@@ -40,7 +45,7 @@ export function reimbJobs(s: Services, log?: ReimbLog, o: BuildOptions & { only?
     if (missing.length) return { skipped: name, missing };
     const j = REIMB_JOBS[name];
     const opts: BuildOptions = { ...(o.full ? { full: true } : {}), ...(o.brands ? { brands: o.brands as Brand[] } : {}), ...(o.askAgain ? { askAgain: true } : {}) };
-    return { name, replaces: j.replaces, schedule: { atHours: [j.atHour] }, leaseMs: j.leaseMs,
+    return { name, replaces: j.replaces, schedule: { atHours: [j.atHour] }, leaseMs: j.leaseMs, writes: [name],
       run: () => j.build(reimbDeps(s, log ? { log } : {}), opts) };
   });
 }

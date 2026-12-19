@@ -21,11 +21,15 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: "3000"
-      # THE THREE SWITCHES, forced to 0 here (rule 4). A 1 in .env does nothing: these lines win. Turning one on is a
-      # reviewed change to THIS file, on go-live day only (docs/ownership.md, "Batch 10 — the go-live rule").
+      # THE THREE SWITCHES, forced here (rule 4). A value in .env does nothing: these lines win. Turning one on is a
+      # reviewed change to THIS file (docs/ownership.md, "Batch 10 — the go-live rule").
       AMAZON_WRITES: "0"
       MAIL_OUT: "0"
-      TIMERS: "0"
+      # TIMERS = 1 (19 Dec 2026, reviewed: "listing from Amazon", docs/fill-listing.md). Runs on its own: the cache mirror
+      # (every 15 min), the job_runs trim, erpCopy (every hour), and ONLY the timers whose caches are ALL in MIRROR_SKIP
+      # (.env: the six listing names → lm, apm, kws). Every other timer and the reimbursement jobs wait (no Amazon call).
+      # Empty MIRROR_SKIP = mirror + trim + erpCopy only. Kill switch: take the MIRROR_SKIP line out, redeploy.
+      TIMERS: "1"
       # ERP reads go ONLY through the ERP team's endpoint (ERP_SYNC_URL + ERP_SYNC_TOKEN in .env; GET only, https).
       # Sellora holds no login to the ERP's database.
       # Node cleans up well before Docker's cap below.

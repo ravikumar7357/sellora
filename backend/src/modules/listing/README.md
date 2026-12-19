@@ -437,6 +437,11 @@ the st:* routes answer `{ ok: true, source: 'legacy', note }` without asking Dat
 The module's own server timers — `apm` (12b), `kws` (12c), `style` (12d) — are in `timers/README.md`; `lmTick` is Vishesh's
 (`timers/lm-README.md`).
 
+**Listing from Amazon (19 Dec 2026, Vansh; `docs/fill-listing.md`):** on the test server `lm`, `apm` and `kws` run LIVE
+(reads only) because `MIRROR_SKIP` names every cache they write: `timers/from-amazon.ts` (`LISTING_FROM_AMAZON`:
+lmMeta, lmAplus_SP, lmAplus_CPC, lmAplus_Mods_SP, lmAplus_Mods_CPC, kwScout). `style` stays off (Claude, costs money). No
+timer code changed.
+
 | Timer | What it does | Where | Status |
 |---|---|---|---|
 | lmTick | ListingMatch reads | Pricing-API/ListingMatch.gs:243 (lmSetup), :1581 (lmTimer_) | AS |

@@ -450,6 +450,12 @@ timer's names to `MIRROR_SKIP` IS the switch: a job that writes mirrored caches 
 `MIRROR_SKIP` (core/jobs/live.ts, batch 13a); the start-up log says LIVE or WAITING and the names missing. Steps per
 timer: docs/runbook.md "Ads timers".
 
+**LISTING FROM AMAZON (19 Dec 2026, docs/fill-listing.md):** on the test server `TIMERS=1` and `MIRROR_SKIP` = the six
+listing caches (`modules/listing/timers/from-amazon.ts`), so lm, apm and kws already run there (reads only, the same
+Amazon keys as Apps Script) while the mirror keeps copying every PPC / ads and sales cache; erpCopy and the trim run too.
+The reimbursement jobs now name the cache they write, so they wait until it is in `MIRROR_SKIP`. Sales waits: nightly,
+v2, match and live also write PPC caches, so their sales part cannot go live on its own yet (Vishesh splits them).
+
 ---
 
 ## 8. Risks and questions
