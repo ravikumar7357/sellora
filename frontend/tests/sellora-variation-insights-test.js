@@ -196,7 +196,7 @@ eq('equal: the headline is Sales Dashboard\'s, nothing unsplit (✓)', [Math.rou
 h = V.vinsHeadline(C, sd(1, 120));
 eq('a gap: $120 not split by product (3%), shown', [Math.round(h.gap), +h.gapPct.toFixed(3), h.ok], [120, +(120 / (T + 120)).toFixed(3), false]);
 h = V.vinsHeadline(V.vinsCtx(D, S0({ brand: 'ALL' })), sd(1));
-eq('Both: Sales Dashboard\'s Ridhi + CPC (not Shopify)', Math.round(h.sales), T + 700);
+eq('Both: Sales Dashboard\'s Ridhi + CPC', Math.round(h.sales), T + 700);
 const short = sd(1); delete short.SP[add(LAST, 6)];
 h = V.vinsHeadline(C, short);
 eq('a day missing in Sales Dashboard: no headline (never a part-week total), and it says how many', [h.sales, h.missing], [null, 1]);

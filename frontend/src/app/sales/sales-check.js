@@ -24,20 +24,20 @@
 const NC_RULES = [
   { name: 'Sales', line: 'Money customers ordered for, on the US portal day — before refunds, without tax or shipping.',
     screens: 'Sales Dashboard (every card), Dashboard (Sales MTD / YTD, 90-day line)',
-    source: 'Nightly cache (Orders workbooks + Shopify), kept in this browser; the live top-up overwrites the last 3 days, then the month + 7 days (at most 40). Ridhi / CPC days that Seller Central has published are replaced by its Business Report "Ordered Product Sales".',
+    source: 'Nightly cache (Orders workbooks), kept in this browser; the live top-up overwrites the last 3 days, then the month + 7 days (at most 40). Ridhi / CPC days that Seller Central has published are replaced by its Business Report "Ordered Product Sales".',
     formula: 'sdSum(from, to)[0] = Σ day[0] for from ≤ day ≤ to (inclusive), rounded to the cent after adding.',
-    day: 'US Pacific (PT) — the "US portal day", the same as Seller Central. Shopify days are the store\'s own date (created_at), not PT.',
-    incl: 'Amazon.com only (other marketplaces dropped, a blank channel kept). Pending counted. Cancelled dropped. MCF dropped. Refunds NOT taken off (ordered sales). Shopify: every order except "voided" (a refunded order still counts), price × quantity, before discounts, no shipping or tax.',
-    brand: 'Sales Dashboard toggle: Ridhi (SP) · CPC · Shopify · All (= all three). Dashboard "Both" = Ridhi + CPC — no Shopify.',
+    day: 'US Pacific (PT) — the "US portal day", the same as Seller Central.',
+    incl: 'Amazon.com only (other marketplaces dropped, a blank channel kept). Pending counted. Cancelled dropped. MCF dropped. Refunds NOT taken off (ordered sales).',
+    brand: 'Sales Dashboard toggle: Ridhi (SP) · CPC · All (= Ridhi + CPC). Dashboard "Both" = Ridhi + CPC, the same.',
     round: 'Cents inside; shown as whole dollars (sdMoney).',
     fresh: 'Nightly; today from the live top-up (re-read when the tab opens, at most every 10 min). Seller Central publishes a day 1–2 days late, so the newest days stay on the workbooks.' },
   { name: 'Units (Quantity)', line: 'Units ordered on the US portal day.',
     screens: 'Sales Dashboard (period table "Quantity", Custom Range)',
     source: 'As Sales: day[1]; Business Report "Units Ordered" where published.', formula: 'Σ day[1] over the range.',
-    day: 'PT (Shopify: store date).', incl: 'As Sales.', brand: 'As Sales.', round: 'Whole units (sdNum).', fresh: 'As Sales.' },
+    day: 'PT.', incl: 'As Sales.', brand: 'As Sales.', round: 'Whole units (sdNum).', fresh: 'As Sales.' },
   { name: 'Orders (Order items)', line: 'How many orders came in — counted two ways, see the note.',
     screens: 'Sales Dashboard ("Order items" row, Custom Range), Overview ("Order items" row; its KPI card says "Orders")',
-    source: 'day[2]: Business Report "Total Order Items" for days Seller Central has published; the workbooks\' count of DISTINCT order ids for the newest days; Shopify counts orders.',
+    source: 'day[2]: Business Report "Total Order Items" for days Seller Central has published; the workbooks\' count of DISTINCT order ids for the newest days.',
     formula: 'Σ day[2] over the range. Workbook: a new order id = one more (the lines of one order sit together).',
     day: 'PT.', incl: 'As Sales.', brand: 'As Sales.', round: 'Whole numbers.',
     fresh: 'As Sales — so the newest 1–2 days count orders while older days count order items (mixed in one row).' },
@@ -78,7 +78,7 @@ const NC_RULES = [
     screens: 'PPC & Organic, Product Performance (rows), Profit & Margin, Parent Listing Review, Dashboard (PPC · weekly bars)',
     source: 'The weekly cache (Orders workbook, per ASIN) merged into PPC & Organic\'s weekly store in Sellora\'s database.',
     formula: 'Σ revenue (col G) of the week\'s rows per ASIN; a parent adds its children.', day: 'Weeks keyed by the Sunday; rows dated by the PT purchase date.',
-    incl: 'Amazon.com only, MCF and Cancelled out, refunds not taken off. No Shopify. Workbook figures — never Seller Central\'s.',
+    incl: 'Amazon.com only, MCF and Cancelled out, refunds not taken off. Workbook figures — never Seller Central\'s.',
     brand: 'By the workbook the ASIN came from (book 0 = Ridhi, 1 = CPC). "All" keeps every row, also a row with no brand.',
     round: 'Cents when added (wAddCell); whole $ on screen.', fresh: 'Nightly; folded in when PPC & Organic / Product Performance / Parent Listing Review open.' },
   { name: 'Ad spend', line: 'What the ads cost — Sponsored Products only on most screens; all ad types on Overview.',
@@ -157,7 +157,7 @@ const NC_RULES = [
   { name: 'Forecast — weeks used', line: 'Units per product per finished week, the history every forecast starts from.', screens: 'Forecast (table, drawer chart, CSV)',
     source: 'The nightly per-product days (45 days) for the weeks they hold whole; PPC & Organic\'s weekly store for the 26 weeks before. The same units Numbers Check checks.',
     formula: 'Week = Σ day units Sun–Sat. Stock-out / suppressed time skipped: in daily weeks a zero run ≥ max(3, 3.9 ÷ units a day) days (or the last zero days when stock is 0 now) is taken out and the week = units ÷ live days × 7 (3+ live days, else skipped); an older week under 25 % of the product\'s usual week (usual ≥ 3) is skipped; a week the brand has no figure for at all is missing. Family = Σ children, a child out all week counted at its usual rate.',
-    day: 'US Pacific, finished Sunday–Saturday weeks; the last one ends on or before the last finished day.', incl: 'Amazon units (Ridhi, CPC). Shopify not in. Weeks before the first sale are not history.', brand: 'Ridhi · CPC · Both (each family in its own brand).', round: 'Units 1 decimal inside; shown whole.', fresh: 'Nightly (Amazon data 1–2 days late).' },
+    day: 'US Pacific, finished Sunday–Saturday weeks; the last one ends on or before the last finished day.', incl: 'Amazon units (Ridhi, CPC). Weeks before the first sale are not history.', brand: 'Ridhi · CPC · Both (each family in its own brand).', round: 'Units 1 decimal inside; shown whole.', fresh: 'Nightly (Amazon data 1–2 days late).' },
   { name: 'Forecast — base', line: 'A product\'s usual week now.', screens: 'Forecast (drawer "Usually sells ~N/week", CSV "Usual units/week")',
     source: 'Forecast — weeks used.',
     formula: 'Weighted average of the last 8 weeks (skipped ones left out; up to 12 weeks back to find 4), weights 8, 7 … 1 (last week 8); a week above 2 × the median of those weeks counts as 2 ×.',
@@ -186,12 +186,12 @@ const NC_RULES = [
   { name: 'Task verdict ("did it work?")', line: 'Whether a sales task (Action Tracker) changed the product\'s sales.', screens: 'Action Tracker (cards, drawer, CSV, the bell)',
     source: 'The Forecast\'s weeks per family (PPC & Organic\'s weekly store + the nightly per-product days, out-of-stock / suppressed weeks skipped — the Sales Alerts families); the nightly per-product days after Done; Sales Alerts\' own result; the Forecast status (reorder tasks).',
     formula: 'Baseline = average units/week of the 4 finished weeks before the week the task was made (skipped weeks left out; at least 2 needed; kept on the task when made). After = units over the 7 / 14 days after the done day ÷ days × 7 (older: whole weeks after it). Change = after ÷ baseline − 1. From day 7: "Early check: +X%". From day 14 (or day 7 when the task\'s maker chose a 7-day review window): ✅ Worked ≥ +15 % (or Sales Alerts no longer flags it and it is not below −15 %), ➖ No change −15 % … +15 %, ❌ Didn\'t work below −15 %. A reorder task from the Forecast: ✅ as soon as the family is no longer ⛔ / 🔴. The final verdict is kept on the task.',
-    day: 'US Pacific days, Sunday–Saturday weeks (as Numbers Check); created / done / updated times shown in IST.', incl: 'Amazon units (Ridhi, CPC); Shopify not in. Data missing (Amazon 1–2 days late) → "Not enough data yet".', brand: 'The task\'s own brand.', round: 'Units/week whole; % whole.', fresh: 'Nightly.' },
+    day: 'US Pacific days, Sunday–Saturday weeks (as Numbers Check); created / done / updated times shown in IST.', incl: 'Amazon units (Ridhi, CPC). Data missing (Amazon 1–2 days late) → "Not enough data yet".', brand: 'The task\'s own brand.', round: 'Units/week whole; % whole.', fresh: 'Nightly.' },
   // Return spikes (sales/returns.js, 25 Nov 2026)
   { name: 'Return rate', line: 'How many of what sold came back, per family and per SKU, per week.', screens: 'Sales Alerts (↩ Return spikes: cards, rows, chart)',
     source: 'Amazon\'s FBA Customer Returns report — the nightly cache once the backend\'s returns job runs, else the reports uploaded on Sales Alerts (a re-upload replaces rows with the same order, SKU, licence plate, date, quantity and reason). Units sold: the Forecast\'s weeks (PPC & Organic\'s weekly store + the nightly per-product days, the Sales Alerts families).',
     formula: 'Rate(week) = units returned that week ÷ units sold a week, averaged over that week and the week before ((sold this week + sold last week) ÷ 2) — returns come after the sale. A SKU\'s return is counted on its ASIN (the report\'s, else the SKU\'s in Sellora). Only weeks the returns data covers whole.',
-    day: 'The return date on the US Pacific day (a timestamp is turned into PT); Sunday–Saturday weeks.', incl: 'Amazon FBA customer returns (every disposition). Shopify not in.', brand: 'Ridhi · CPC · All (each family its own brand).', round: 'Whole % (one decimal under 1 %).', fresh: 'As the last upload / the nightly cache ("returns data up to <date>").' },
+    day: 'The return date on the US Pacific day (a timestamp is turned into PT); Sunday–Saturday weeks.', incl: 'Amazon FBA customer returns (every disposition).', brand: 'Ridhi · CPC · All (each family its own brand).', round: 'Whole % (one decimal under 1 %).', fresh: 'As the last upload / the nightly cache ("returns data up to <date>").' },
   { name: 'Return spike', line: 'A family whose returns jumped in the last week the data covers.', screens: 'Sales Alerts (↩ Return spikes chip, cards, rows; the Action Tracker\'s return tasks)',
     source: 'Return rate.',
     formula: 'Baseline = the 8 weeks before, pooled (Σ returned ÷ Σ sold a week), at least 4 covered weeks. Spike = rate ≥ 2 × baseline AND ≥ baseline + 3 points AND ≥ 5 units returned. 🔴 Critical when ≥ 3 × baseline or ≥ 15 %; else 🟡 Watch. "Returns 3% → 11% in 15–21 Nov (9 units) · top reason: Not as described (6)". No returns data: a note, never a number.',
@@ -200,7 +200,7 @@ const NC_RULES = [
   { name: 'BSR Audit — units ordered and revenue', line: 'Units ordered (Amazon\'s Business Reports term — Amazon counts units, e.g. 3 napkins in one order = 3) and ordered sales of a family in a period, beside its rank.', screens: 'BSR Audit (story line, Revenue / Units ordered cards, decision cards, table, panel chart and sizes, CSV)',
     source: 'The same rows as Sales Alerts and the Forecast: the nightly per-product days ([units, sales] per ASIN per day, 45 days); before them PPC & Organic\'s weekly store (units / revenue, Sunday weeks, 26 weeks).',
     formula: 'Σ over the family\'s ASINs (Listing Health\'s parent) of the days in the period. A week wholly before the per-day data = its weekly total; the part of a week before it = the week\'s total − its days in the per-day data; a part that cannot be split is pro rata and shown "≈". Units ordered = units (per product the data counts units; the label said "Orders" until 28 Nov 2026). Avg price = revenue ÷ units ordered.',
-    day: 'US Pacific days; the last day = the last finished day the per-day data holds (never today). This week vs last = Sunday → last day vs the same days a week before; Last 2 / 4 weeks = the finished Sunday–Saturday weeks vs the same number before; This month vs last month = the 1st → last day vs the same days of last month.', incl: 'Amazon (Ridhi, CPC); Shopify not in. As the per-day cache: Amazon.com, cancelled and MCF out.', brand: 'Ridhi · CPC · Both (each family in its own brand).', round: 'Whole $ and units on screen; cents in the CSV; % whole (cards: 1 decimal under 10 %).', fresh: 'Nightly (Amazon data 1–2 days late).' },
+    day: 'US Pacific days; the last day = the last finished day the per-day data holds (never today). This week vs last = Sunday → last day vs the same days a week before; Last 2 / 4 weeks = the finished Sunday–Saturday weeks vs the same number before; This month vs last month = the 1st → last day vs the same days of last month.', incl: 'Amazon (Ridhi, CPC). As the per-day cache: Amazon.com, cancelled and MCF out.', brand: 'Ridhi · CPC · Both (each family in its own brand).', round: 'Whole $ and units on screen; cents in the CSV; % whole (cards: 1 decimal under 10 %).', fresh: 'Nightly (Amazon data 1–2 days late).' },
   { name: 'BSR Audit — rank change', line: 'A family\'s rank now against before, as Amazon writes it ("#3,100 in Tablecloths").', screens: 'BSR Audit (Ranking better / worse cards, decision cards, table, panel, CSV)',
     source: 'The BSR snapshots: the best child per parent, the 7-day average when 3+ daily snapshots exist (bsrWeekEntries).',
     formula: 'The sub-category rank (main when there is none), the newest stored week against the stored week 1 / 2 / 4 weeks before it (month: the newest week of last month). LOWER = BETTER: ▲ green "▲ 2,100 (▲40%) · from #5,200" when the number fell, ▼ red when it rose, grey when within the noise band (a move needs 10 % AND 50 places sub / 500 main; low sellers above 300,000 main / 20,000 sub are noise). Category changed → amber "category changed", no swing.',
@@ -216,7 +216,7 @@ const NC_RISKS = [
   'Days of cover: Parent Listing Review "DOS" (MONTHS, stock ÷ last week × 52 ÷ 12) and Forecast "Cover" (DAYS, stock used up by the forecast at its HIGH end) — two definitions, both shown as they are.',
   'Sales MTD / YTD: Sales Dashboard (sdSum) and Dashboard (DASH_CALC.sales, through sdSum with the channel swapped) — checked below.',
   'Sales: Sales Dashboard uses Seller Central\'s totals where published; PPC & Organic, Profit & Margin, Parent Listing Review and Sales Analysis add up the Orders workbooks — checked below (PPC week, Profit & Margin).',
-  '"Both" / "All": Dashboard Both = Ridhi + CPC; Sales Dashboard All = Ridhi + CPC + Shopify; PPC & Organic All = every row, also one with no brand.',
+  '"Both" / "All": Dashboard Both = Ridhi + CPC = Sales Dashboard All; PPC & Organic All = every row, also one with no brand.',
   'Ad spend: PPC & Organic / Dashboard (SP per ASIN), Product Performance All row (Amazon\'s campaign totals, SP), Overview (SP + SB + SD), Placement and Search terms (SP, 30-day or settled 7-day) — checked below (Dashboard, Overview).',
   'TACoS: five definitions (see the rule) and three colour bands (≤10/20, 15/30, >20).',
   'ACoS: the same formula with 7-day, 30-day or all-type inputs — Placement shows both windows on one screen.',
@@ -242,7 +242,7 @@ const NC_TOL = {
 
 let NC = { at: 0, res: null, busy: null, soonT: 0, err: '', ov: { ads: null, daily: null, asin: null, adsAt: '', dailyAt: '', asinAt: '' }, diag: { sp: [], pm: [], days: [] } };
 const NC_VIEWS = [['SP', 'Ridhi'], ['CPC', 'CPC'], ['ALL', 'Both']];
-const NC_BRAND = { SP: 'Ridhi', CPC: 'CPC', SHOP: 'Shopify' };
+const NC_BRAND = { SP: 'Ridhi', CPC: 'CPC' };   // no Shopify (19 Dec 2026, Vansh — a deliberate change)
 const ncEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 const ncMoney = v => (v == null || !isFinite(v) ? '—' : (v < 0 ? '−$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const ncNum = v => (v == null || !isFinite(v) ? '—' : Math.round(v).toLocaleString('en-US'));
@@ -292,7 +292,7 @@ function ncSd(chans, from, to) {
 }
 // Does the Sales Dashboard hold this channel at all (its own days, or Seller Central's)?
 const ncSdHas = ch => !!(SD && SD.d && SD.d[ch] && Object.keys(SD.d[ch]).length)
-  || (ch !== 'SHOP' && typeof tMatchBizDays === 'function' && Object.keys(tMatchBizDays(ch)).length > 0);
+  || (typeof tMatchBizDays === 'function' && Object.keys(tMatchBizDays(ch)).length > 0);
 const ncSdMissing = chans => chans.filter(ch => !ncSdHas(ch)).map(ch => NC_BRAND[ch] || ch);
 const ncSdAt = () => 'nightly ' + (SD.at || '—') + (SD_LIVE ? ' · today ' + SD_LIVE : '')
   + (typeof T_MATCH !== 'undefined' && T_MATCH.biz ? ' · Seller Central ' + (T_MATCH.biz.at || '?') : '');
@@ -365,16 +365,9 @@ function ncRun() {
         const b = { label: 'Sales Dashboard · ' + vName, v: ncSd([view], from, today), at: ncSdAt() };
         return out.push(ncRow(id, name, vName, a, b, 'exact', { off: 'The two screens add the same days differently — this should never happen.' }));
       }
-      const hasShop = ncSdHas('SHOP');
-      const all = ncSd(['SP', 'CPC', 'SHOP'], from, today), shop = hasShop ? ncSd(['SHOP'], from, today) : 0;
-      const b = { label: 'Sales Dashboard · All', v: all, at: ncSdAt() + (hasShop ? '' : ' · Shopify not loaded') };
-      const r = ncRow(id, name, vName, a, b, shop ? 'onpurpose' : 'exact');
-      // Explained only when the gap IS the Shopify figure, to the cent.
-      if (shop && Math.abs(ncR2(a.v + shop - all)) >= 0.005) r.status = 'warn';
-      r.why = r.status === 'ok' ? (hasShop ? '' : 'Shopify not loaded, so "All" is Ridhi + CPC here.') : r.status === 'info'
-        ? `On purpose: Dashboard "Both" = Ridhi + CPC (Amazon only); Sales Dashboard "All" also counts Shopify (${ncMoney(shop)}).`
-        : 'Dashboard Both ≠ Sales Dashboard Ridhi + CPC.';
-      out.push(r);
+      // No Shopify (19 Dec 2026): the Sales Dashboard's All is Ridhi + CPC, exactly the Dashboard's Both.
+      const b = { label: 'Sales Dashboard · All', v: ncSd(['SP', 'CPC'], from, today), at: ncSdAt() };
+      out.push(ncRow(id, name, vName, a, b, 'exact', { off: 'Dashboard Both ≠ Sales Dashboard All (both are Ridhi + CPC).' }));
     });
   });
 
@@ -429,7 +422,7 @@ function ncRun() {
     const a = { label: 'PPC & Organic · ' + wLabel(wk), v: ncWSum(ncWRows(W, view), [wk], 'rev'), at: ncWAt(W) };
     const b = { label: 'Sales Dashboard · ' + (view === 'ALL' ? 'Ridhi + CPC' : vName), v: ncSd(ncChans(view), wk, ncWeekEnd(wk)), at: ncSdAt() };
     out.push(ncRow(id, name, vName, a, b, 'week', {
-      off: 'PPC & Organic adds the Orders workbook per ASIN; the Sales Dashboard uses Seller Central\'s own totals where published (Amazon only on both; Shopify left out).' }));
+      off: 'PPC & Organic adds the Orders workbook per ASIN; the Sales Dashboard uses Seller Central\'s own totals where published (Amazon only on both).' }));
   });
 
   // --- 5. Overview vs PPC & Organic, by ad type, over the finished weeks BOTH screens hold ---

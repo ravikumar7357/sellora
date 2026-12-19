@@ -210,7 +210,7 @@ async function openByMenu(s) {
 /** Every screen of one set, opened from the menu with real clicks; mini = with the menu folded to icons. */
 async function everyScreen(pick, mini, label) {
   const { Hm, ev, shot } = H;
-  // a screen whose button is switched off in the markup (style="display:none": Shopify Orders, Adjustments) is not in the menu, as before
+  // a screen whose button is switched off in the markup (style="display:none") is not in the menu, as before
   const off = await Hm(`TABS.filter(t => document.getElementById('tab' + capId(t)) && document.getElementById('tab' + capId(t)).style.display === 'none')`);
   off.forEach(t => offTabs.add(t));
   const screens = (await Hm(SCREENS)).filter(pick).filter(s => !off.includes(s.tab)).filter(s => !only.length || only.includes(s.tab));

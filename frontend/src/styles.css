@@ -80,16 +80,15 @@
     --fx-dot:rgba(47,111,237,.28); --fx-line:rgba(47,111,237,.09);
     /* DARK MODE TOKENS (17 Dec 2026). --shade is the colour of every shadow and scrim (mixed down with color-mix);
        --pic-bg the white behind a product photo (photos are shot on white, in both themes); --on-bad the text on a
-       filled --bad-ink badge; --amazon / --shopify the two marks; --live the "live now" red; --heat the top of the
+       filled --bad-ink badge; --amazon the Amazon mark; --live the "live now" red; --heat the top of the
        Dayparting calendar's scale (ink text passes on every step of it); --story-page / --story-dot the soft page
        behind Sales Dashboard's family of pages; --series-1..5 the chart series that are not a status; --deal-* the
        Deal Calendar's six deal types (a tint and its ink). */
-    --shade:#101828; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#fff; --amazon:#FF9900; --shopify:#95BF47; --live:#E11D48; --on-live:#fff;
+    --shade:#101828; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#fff; --amazon:#FF9900; --live:#E11D48; --on-live:#fff;
     --heat:#5B8DEF; --heat-hi:#2F6FED; --heat-deep:#0B1F4D; --on-heat:#fff; --story-page:#f5f5f7; --story-dot:rgba(29,29,31,.045); --warm:#f6b26b; --warm-ink:#3b2400;
     --series-1:#0071e3; --series-2:#e8590c; --series-3:#2f9e44; --series-4:#ae3ec9; --series-5:#c2255c;
     --series-grey:#94a3b8; --series-indigo:#6366f1; --series-violet:#8b5cf6; --series-amber:#f59e0b;
     --deal-ped-bg:#dbeafe; --deal-ped:#1e40af; --deal-coupon-bg:#dcfce7; --deal-coupon:#166534; --deal-deal-bg:#fef9c3; --deal-deal:#854d0e;
-    --shop-now:#5E8E3E; --shop-lw-bar:#C3DE96; --shop-lw:#A8CF6A; --shop-old:#8A94A3;
     --deal-best-bg:#fde68a; --deal-best:#92400e; --deal-light-bg:#ffedd5; --deal-light:#9a3412; --deal-disc-bg:#ede9fe; --deal-disc:#5b21b6;
   }
   :root[data-theme="dark"]{
@@ -108,12 +107,11 @@
     --si-btn:#6B9BF2; --si-btn-ink:#0B0F17;
     --aur-1:rgba(59,108,246,.18); --aur-2:rgba(124,92,255,.14); --aur-3:rgba(34,195,238,.18);
     --fx-dot:rgba(169,196,245,.70); --fx-line:rgba(169,196,245,.14);
-    --shade:#000; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#0B0F17; --amazon:#FF9900; --shopify:#95BF47; --live:#FB7185; --on-live:#0B0F17;
+    --shade:#000; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#0B0F17; --amazon:#FF9900; --live:#FB7185; --on-live:#0B0F17;
     --heat:#2F5BBF; --heat-hi:#2F5BBF; --heat-deep:#0B1F4D; --on-heat:#E8ECF4; --story-page:#0a0f1e; --story-dot:rgba(255,255,255,.05); --warm:#5C3A12; --warm-ink:#FED7AA;
     --series-1:#4c9dff; --series-2:#FB923C; --series-3:#4ADE80; --series-4:#D08CF0; --series-5:#F472B6;
     --series-grey:#7C8AA0; --series-indigo:#818CF8; --series-violet:#A78BFA; --series-amber:#FBBF24;
     --deal-ped-bg:#1E2B4A; --deal-ped:#93C5FD; --deal-coupon-bg:#15302A; --deal-coupon:#86EFAC; --deal-deal-bg:#33301C; --deal-deal:#FDE047;
-    --shop-now:#86C36A; --shop-lw-bar:#3F5A2A; --shop-lw:#9CCB6A; --shop-old:#7C8AA0;
     --deal-best-bg:#3D3115; --deal-best:#FCD34D; --deal-light-bg:#3A2A1F; --deal-light:#FDBA74; --deal-disc-bg:#2A2545; --deal-disc:#C4B5FD;
   }
   /* The same dark values, for a dark computer when nobody has chosen. Keep the two lists identical. */
@@ -134,12 +132,11 @@
       --si-btn:#6B9BF2; --si-btn-ink:#0B0F17;
       --aur-1:rgba(59,108,246,.18); --aur-2:rgba(124,92,255,.14); --aur-3:rgba(34,195,238,.18);
       --fx-dot:rgba(169,196,245,.70); --fx-line:rgba(169,196,245,.14);
-      --shade:#000; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#0B0F17; --amazon:#FF9900; --shopify:#95BF47; --live:#FB7185; --on-live:#0B0F17;
+      --shade:#000; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#0B0F17; --amazon:#FF9900; --live:#FB7185; --on-live:#0B0F17;
       --heat:#2F5BBF; --heat-hi:#2F5BBF; --heat-deep:#0B1F4D; --on-heat:#E8ECF4; --story-page:#0a0f1e; --story-dot:rgba(255,255,255,.05); --warm:#5C3A12; --warm-ink:#FED7AA;
       --series-1:#4c9dff; --series-2:#FB923C; --series-3:#4ADE80; --series-4:#D08CF0; --series-5:#F472B6;
       --series-grey:#7C8AA0; --series-indigo:#818CF8; --series-violet:#A78BFA; --series-amber:#FBBF24;
       --deal-ped-bg:#1E2B4A; --deal-ped:#93C5FD; --deal-coupon-bg:#15302A; --deal-coupon:#86EFAC; --deal-deal-bg:#33301C; --deal-deal:#FDE047;
-      --shop-now:#86C36A; --shop-lw-bar:#3F5A2A; --shop-lw:#9CCB6A; --shop-old:#7C8AA0;
     --deal-best-bg:#3D3115; --deal-best:#FCD34D; --deal-light-bg:#3A2A1F; --deal-light:#FDBA74; --deal-disc-bg:#2A2545; --deal-disc:#C4B5FD;
     }
   }
@@ -1945,13 +1942,6 @@
   .st-approved::before{background:var(--accent)}
   .st-rejected{background:var(--bad-bg);color:var(--bad-ink)}
   .st-rejected::before{background:var(--bad)}
-  /* Shopify Orders row states. The strike and the tint are a SECOND signal — every one of these
-     also carries a word in the Status column, because colour alone is not readable to everyone and
-     does not survive a printout. */
-  #soTable tr.so-cancel td{text-decoration:line-through;opacity:.55}
-  #soTable tr.so-cancel td.so-keep{text-decoration:none;opacity:1}
-  #soTable tr.so-cb td{background:var(--bad-bg)}
-  #soTable tr.so-cb td.frz{box-shadow:inset 3px 0 0 var(--bad)}
   .vrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
   .vrow:last-child{border-bottom:0}
   /* Transit-day inputs beside the audit grid — small, inline, out of the way. */
@@ -2135,20 +2125,18 @@
   .yoy-chart .yoy-evtxt{fill:var(--yoy-ly);font-weight:600;font-size:10.5px}
   /* Live vs Last Year cards (2026-11-20): two rows of six, full width, bigger figures, room between them. */
   /* Framed sections (2026-11-20): a coloured top edge, a faint wash of the same colour and a solid name tag — Amazon's
-     orange and navy, Shopify's green, the app's own blue for the Overview. Cards inside keep their look. */
+     orange and navy, the app's own blue for the Trend. Cards inside keep their look. */
   #paneYoy .yoy-sec{--sec:var(--brand);--sec-ink:var(--on-brand);border:1px solid var(--card-line);border-top:4px solid var(--sec);
     border-radius:16px;padding:16px 18px 2px;margin:0 0 22px;
     background:linear-gradient(180deg,color-mix(in srgb,var(--sec) 7%,var(--card)) 0,var(--card) 120px)}
   #paneYoy .yoy-sec[data-chan="amz"]{--sec:var(--amazon);--sec-tag:#232F3E;--sec-ink:#fff}
-  #paneYoy .yoy-sec[data-chan="shop"]{--sec:var(--shopify);--sec-tag:#5E8E3E;--sec-ink:#fff}
-  #paneYoy .yoy-sec[data-chan="shop"] .sd-card{--glow:#95BF47}
   /* Trend (2026-11-20): indigo, and its parts stay on view in every period (the period rule hides other sections' day parts). */
   #paneYoy .yoy-sec.yoy-trend{--sec:#6366f1;--sec-tag:#4F46E5;--sec-ink:#fff}
   /* By product: the report takes the screen, as Events does. */
   #paneYoy .yoy-prod{display:none}
   #paneYoy[data-period="products"] .yoy-prod{display:block;margin-bottom:16px}
   #paneYoy[data-period="products"] .yoy-sec{display:none}
-  #paneYoy[data-period="products"] #yoyChan,#paneYoy[data-period="products"] #yoyBrand{display:none}
+  #paneYoy[data-period="products"] #yoyBrand{display:none}
   #paneYoy .yoy-sec.yoy-trend > .yoy-always{display:grid !important}
   #paneYoy .yoy-sec.yoy-trend > .yoy-always-b{display:block !important;margin-bottom:16px}
   .yoy-sec-h{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin:0 0 14px}
@@ -2157,13 +2145,6 @@
   .yoy-sec-sub{font-size:13px;color:var(--muted)}
   #paneYoy .yoy-kpis-3{grid-template-columns:repeat(3,minmax(0,1fr))}
   @media (max-width:760px){ #paneYoy .yoy-kpis-3{grid-template-columns:1fr} }
-  /* Channel split: a two-colour bar, Amazon orange and Shopify green. */
-  .yoy-split{display:flex;height:8px;border-radius:999px;overflow:hidden;margin-top:12px;background:var(--line)}
-  .yoy-split i{display:block;height:100%}
-  .yoy-split i:first-child{background:var(--amazon)} .yoy-split i:last-child{background:var(--shopify)}
-  /* The channel toggle (yoyChan): Amazon only, Shopify only, or both with the all-channels totals. */
-  #paneYoy[data-view="amz"] [data-chan="shop"],#paneYoy[data-view="amz"] [data-chan="all"],
-  #paneYoy[data-view="shop"] [data-chan="amz"],#paneYoy[data-view="shop"] [data-chan="all"]{display:none}
   .yoy-sec-dot{width:12px;height:12px;border-radius:4px;background:var(--c)}
   .yoy-row-h{display:flex;align-items:baseline;gap:10px;margin:4px 2px 10px;font-size:13px;font-weight:700;
     text-transform:uppercase;letter-spacing:.08em;color:var(--ink)}
@@ -2196,8 +2177,6 @@
   #paneYoy .yoy-tcard th{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
   #paneYoy .yoy-tcard td:first-child,#paneYoy .yoy-tcard th:first-child{text-align:left;color:var(--muted)}
   #paneYoy .yoy-tcard td b{color:var(--ink);font-weight:700}
-  #paneYoy .yoy-splitrow{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted);margin:0 2px 14px}
-  #paneYoy .yoy-splitrow .yoy-split{flex:1;height:10px;margin:0;display:flex;border-radius:999px;overflow:hidden;background:var(--line)}
   #paneYoy .yoy-cmp{margin:0 2px 12px;font-size:13px;color:var(--muted)}
   #paneYoy .yoy-rownote{margin:-4px 2px 10px;font-size:12.5px;color:var(--muted)}
   #paneYoy details.yoy-more{margin:0 0 12px}
@@ -2279,29 +2258,7 @@
   .yoy-b-clicks{--glow:#64748b}
   .yoy-b-clicks .lbl::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 9 5 12 1.8-5.2L21 14Z'/%3E%3Cpath d='M7.2 2.2 8 5.1M5.1 8l-2.9-.8M14 4.1 12 6M6 12l-1.9 2'/%3E%3C/svg%3E")}
   /* (23 Nov 2026, Ravi: Live vs Last Year back to the earlier look — coloured section edges and tags, the cards' own colours
-     and icons, no ▲/▼ — as public/live.html. Only the Shopify Total sales breakdown styling below is kept from 21 Nov.) */
-  /* Shopify's Total sales breakdown (21 Nov): a plain statement like Shopify's own; on view in every period. */
-  #paneYoy .yoy-sec > .yoy-bdrow{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;margin-bottom:14px}
-  @media (max-width:1000px){ #paneYoy .yoy-sec > .yoy-bdrow{grid-template-columns:1fr} }
-  .yoy-bd table.yoy-bdl th{text-align:right;padding:6px 10px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-  .yoy-bd table.yoy-bdl th:first-child{text-align:left}
-  .yoy-bd table.yoy-bdl td{padding:8px 10px;text-align:right;background:none;border-radius:0;border-bottom:1px solid var(--line);color:var(--muted)}
-  .yoy-bd table.yoy-bdl td:first-child{text-align:left}
-  .yoy-bd table.yoy-bdl td b{color:var(--ink)}
-  .yoy-bd table.yoy-bdl tr.on td{background:color-mix(in srgb,var(--ink) 3%,var(--card));color:var(--ink)}
-  .yoy-bd table.yoy-bdl tr:last-child td{border-bottom:0}
-  #paneYoy .yoy-sec > .yoy-bdrow:empty{display:none !important}
-  .yoy-bd{background:var(--card);border:1px solid var(--card-line);border-radius:12px;padding:14px 16px 10px}
-  .yoy-bd-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-  .yoy-bd-h b{font-size:15px}
-  .yoy-bd-h span{font-size:12.5px;color:var(--muted)}
-  .yoy-bd table td{padding:9px 10px;border-bottom:0}
-  .yoy-bd table tr:nth-child(odd) td{background:color-mix(in srgb,var(--ink) 3%,var(--card))}
-  .yoy-bd table td:first-child{color:var(--muted);border-radius:6px 0 0 6px}
-  .yoy-bd table td:last-child{color:var(--ink);border-radius:0 6px 6px 0}
-  .yoy-bd table tr.yoy-bd-sum td{font-weight:700;color:var(--ink);border-top:0;padding-top:9px}
-  .yoy-bd table tr.yoy-bd-total td{font-weight:700;color:var(--ink);border-top:1px solid var(--card-line);font-size:15px}
-  .yoy-bd-note{font-size:12px;color:var(--muted);margin:8px 2px 2px}
+     and icons, no ▲/▼ — as public/live.html.) */
   table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
   td{padding:10px 0;border-bottom:1px solid var(--line)}
   /* The calculator's figure column. Kept out of the grids, where it made every last column semi-bold. */
@@ -3540,8 +3497,7 @@
   .sa-pf-edit{cursor:pointer;border-bottom:1px dashed var(--muted)}
   /* Small text that is NOT muted (the import preview's "Changing, for example" line and its red warnings). */
   .sa-small{font-size:12px}
-  /* The sales toolbars (Profit & Margin, Sales Analysis, Parent Listing Review, Shopify Orders,
-     Adjustments): a tighter card, and every control keeps its own deliberate width. Written `.toolbar>` so
+  /* The sales toolbars (Profit & Margin, Sales Analysis, Parent Listing Review): a tighter card, and every control keeps its own deliberate width. Written `.toolbar>` so
      a width beats `.toolbar>button{flex:0 0 auto}` and `.ms{flex:0 0 auto}`; the filter box takes the rest. */
   .card.sa-toolcard{padding:12px 14px}
   .toolbar>.sa-fix-90{flex:0 0 100px}
@@ -3562,25 +3518,13 @@
   .xlwrap.sa-h70{max-height:70vh}
   .xlwrap.sa-h74{max-height:74vh}
   /* The message lines. Their JS replaces the whole className (err / muted), which would wipe a spacing
-     class, so the spacing sits on the id. Shopify Orders and Adjustments are driven from the Replenishment
-     app's scripts, which do the same. */
+     class, so the spacing sits on the id. */
   #sdMsg{font-size:12px;margin-right:auto}
   #baMsg{margin-top:10px}
   #pfMsg,#saMsg{margin-top:8px;font-size:12px}
-  #plMsg,#soMsg,#ajMsg{margin-top:8px;font-size:13px}
-  #soPickMsg{margin-top:4px;font-size:12px}
+  #plMsg{margin-top:8px;font-size:13px}
   /* Parent Listing Review · the cross-check banner: a red edge down its left. */
   .card.sa-alert{padding:10px 14px;border-left:4px solid var(--bad);font-size:13px}
-  /* Shopify Orders · "no API key for this shop" — an amber line with the button that answers it. Its
-     border colour has no theme match. NB: display:flex outranks .hide here, exactly as the inline style
-     did, so the box shows whether or not it carries .hide. */
-  .warn.sa-nokey{margin:8px 0 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);display:flex;align-items:center;
-    gap:12px;flex-wrap:wrap}
-  .sa-nokey-txt{flex:1 1 320px;min-width:0}
-  .sa-nokey-go{flex:0 0 auto;background:var(--ink);color:var(--card);border-radius:var(--r-sm);padding:7px 12px;
-    font-weight:700;text-decoration:none}
-  /* Shopify Orders · today and yesterday, side by side. */
-  .sa-today{margin-top:10px;display:flex;gap:22px;flex-wrap:wrap;font-size:13px}
   /* Sales Dashboard · the bar above the cards (message left, buttons right) and the Custom Range bar. The
      6px corner on Apply is kept — the smallest radius token is 10px. `button.` so Apply stays dark on hover. */
   .toolbar.sa-sd-head{justify-content:flex-end;margin-bottom:16px}

@@ -3,8 +3,8 @@
  * ensureCarousel, which only point the TikTok Toolkit and Carousel Builder iframes at their pages, and to the
  * date helpers sdToday and sdShift, which the ads screens and the other sales screens use too.
  * Does: paints the cards (today, yesterday, last 7 days, MTD, YTD, where this month lands), the period and
- * monthly comparison tables, two SVG charts and the free date range, for one channel (Ridhi, CPC, Shopify)
- * or all three. The figures come from the nightly cache, kept in localStorage so a reopen paints with no
+ * monthly comparison tables, two SVG charts and the free date range, for one channel (Ridhi, CPC)
+ * or both (All = Ridhi + CPC). The figures come from the nightly cache, kept in localStorage so a reopen paints with no
  * network; a live top-up then overwrites the last few days (today first, then the month so far). Every date
  * boundary is the marketplace's day (PT).
  * Main functions: ensureSales, sdTopUp, sdSum, sdSeries, renderSales, sdRange (the charts: sales/sales-charts.js sdcRender);
@@ -12,12 +12,15 @@
  * sdNum, sdShort, sdDelta; ensureTiktok, ensureCarousel. */
 
 /* ================= SALES DASHBOARD =================
- * Reads the nightly cache and nothing else — no scanning, no waiting. Three channels side by side:
- * the two Amazon accounts and Shopify, each stored as [sales, units, orders] per day, so "All" is a
- * plain sum and no part of this file needs a special case for Shopify.
+ * Reads the nightly cache and nothing else — no scanning, no waiting. Two channels side by side:
+ * the two Amazon accounts, each stored as [sales, units, orders] per day, so "All" is a plain sum.
+ * NO SHOPIFY (19 Dec 2026, Vansh — a deliberate change, not a translation): we sell only on Amazon. The
+ * Shopify channel is gone; a SHOP part still in a cache (the nightly's daily, the live top-up) is never
+ * read: every sum here goes over SD_CHANS only, so All = Ridhi + CPC exactly.
  */
-let SD = { at: '', d: {} };            // { SP: {date:[sales,units,orders]}, CPC: {…}, SHOP: {…} }
-let SD_CH = 'SP';                      // the channel on view: SP (Ridhi), CPC, SHOP or ALL
+const SD_CHANS = ['SP', 'CPC'];
+let SD = { at: '', d: {} };            // { SP: {date:[sales,units,orders]}, CPC: {…} }
+let SD_CH = 'SP';                      // the channel on view: SP (Ridhi), CPC or ALL (both)
 // State several functions here share, kept at the top of the section rather than beside the one
 // function that fills it — a `let` read above its own line is a ReferenceError that kills the whole
 // module, and this file has already been taken down that way twice.
@@ -35,7 +38,7 @@ function sdMsg(text, bad) {
 }
 
 /* Re-opening the tab must not re-read a month of orders. The top-up is a server read of the tail of
- * both Orders books plus a walk through Shopify — seconds, not milliseconds — and nothing on this
+ * both Orders books — seconds, not milliseconds — and nothing on this
  * screen moves enough in ten minutes to be worth paying that twice. "Refresh today" always forces it. */
 const SD_FRESH_MS = 10 * 60 * 1000;
 let SD_BUSY = null;
@@ -153,7 +156,7 @@ async function ensureSales() {
  *
  * The nightly cache is right for history and stale for today — sales arrive all day, and a figure
  * stamped at 05:47 is breakfast, not "today". This asks the backend for just the last few days,
- * read from the tail of the Orders sheets plus Shopify, and OVERWRITES those days.
+ * read from the tail of the Orders sheets, and OVERWRITES those days.
  *
  * Overwrites, not adds: the top-up is a complete statement of each day it covers, so adding it to
  * whatever the nightly run already had would double every one of them.
@@ -173,7 +176,7 @@ async function sdTopUp(days, note) {
     const want = days || Math.min(40, Math.max(8, Number(sdToday().slice(8, 10)) + 7));
     const reply = await baCall({ daily: 'recent', days: want });
     Object.entries(reply.d || {}).forEach(([ch, byDay]) => {
-      if (ch === 'shopError') return;
+      if (!SD_CHANS.includes(ch)) return;          // Ridhi and CPC only: no Shopify (SHOP, shopError are left out)
       const into = SD.d[ch] || (SD.d[ch] = {});
       Object.entries(byDay).forEach(([day, figures]) => {
         into[day] = figures;
@@ -182,7 +185,7 @@ async function sdTopUp(days, note) {
     SD_LIVE = reply.at || '';
     SD_LIVE_MS = Date.now();
     SD_MS[want <= 3 ? 'today' : 'month'] = Date.now() - t0;
-    sdMsg(reply.d && reply.d.shopError ? 'Live top-up done, but Shopify did not answer: ' + reply.d.shopError : '');
+    sdMsg('');
   } catch (e) {
     // The cached figures are still on screen and still true for everything but today, so this is a
     // note rather than a failure.
@@ -213,7 +216,7 @@ const sdShift = (iso, days) =>
  * evening PT was stamped with tomorrow's date and then filtered out by a window ending "today".
  * That is how one adjustment showed as "0 shown of 1 ever raised".
  *
- * Same rule as the Amazon side and the Shopify side: pick ONE zone for a day and never mix.
+ * Same rule everywhere: pick ONE zone for a day and never mix.
  */
 function soStamp() {
   const date = sdPT(Date.now());
@@ -231,11 +234,11 @@ const sdLastYear = iso => (Number(iso.slice(0, 4)) - 1) + iso.slice(4);
  * (the backend's matchBiz cache, shared with the Ad Console through T_MATCH — ads/account-trends.js) replaces the day
  * added up from the Orders workbooks: Ordered Product Sales, Units Ordered and Total Order Items. That is what makes this
  * screen say what Seller Central says. The newest day or two, which Amazon has not published, stay on the workbooks and
- * the live top-up; Shopify is never touched. SD itself — and the copy saved in this browser — keeps the workbook figures.
+ * the live top-up. SD itself — and the copy saved in this browser — keeps the workbook figures.
  */
 function sdDays(chan) {
+  if (!SD_CHANS.includes(chan)) return {};       // no Shopify: only Ridhi and CPC have days
   const own = SD.d[chan] || {};
-  if (chan !== 'SP' && chan !== 'CPC') return own;
   const amz = tMatchBizDays(chan), days = Object.keys(amz);
   if (!days.length) return own;
   const out = Object.assign({}, own);
@@ -248,7 +251,7 @@ function sdDays(chan) {
 
 /** Sum [sales, units, order items] across the chosen channel(s) between two dates, inclusive. */
 function sdSum(from, to) {
-  const chans = SD_CH === 'ALL' ? ['SP', 'CPC', 'SHOP'] : [SD_CH];
+  const chans = SD_CH === 'ALL' ? SD_CHANS : [SD_CH];
   const total = [0, 0, 0];
   chans.forEach(chan => {
     const byDay = sdDays(chan);
@@ -266,7 +269,7 @@ function sdSum(from, to) {
 /** Daily series for the chosen channel(s), oldest first. */
 // → [{ d: 'YYYY-MM-DD', v: sales }], the channels added together per day.
 function sdSeries(from, to) {
-  const chans = SD_CH === 'ALL' ? ['SP', 'CPC', 'SHOP'] : [SD_CH];
+  const chans = SD_CH === 'ALL' ? SD_CHANS : [SD_CH];
   const by = {};
   chans.forEach(chan => Object.entries(sdDays(chan)).forEach(([day, figures]) => {
     if (day < from || day > to) return;
@@ -384,8 +387,8 @@ function renderSales() {
       + (prevSame ? ` · ${doneDays}d ${sdDelta(mtdDone, prevSame)}` : '')
     : '<span class="ui-dim">—</span>';
 
-  const LABEL = { SP: 'Ridhi', CPC: 'CPC', SHOP: 'Shopify', ALL: 'All channels' };
-  $('sdBrandLabel').textContent = LABEL[SD_CH];
+  const LABEL = { SP: 'Ridhi', CPC: 'CPC', ALL: 'All (Ridhi + CPC)' };
+  $('sdBrandLabel').textContent = LABEL[SD_CH] || LABEL.SP;
 
   /* Period comparison — the same three windows, each against its own last-year equivalent. */
   const row = (name, i, fmt) => `<tr><td class="ui-strong">${name}</td>`
@@ -441,11 +444,11 @@ function sdRange() {
 /* ---------- charts: sales/sales-charts.js draws them (sdcRender) — the daily and monthly charts lived here until 23 Nov 2026 ---------- */
 
 /* ---------- the controls ---------- */
-// The channel toggle (Ridhi / CPC / Shopify / All): mark the button pressed and redraw.
+// The channel toggle (Ridhi / CPC / All): mark the button pressed and redraw.
 $('sdBrand').addEventListener('click', e => {
   const btn = e.target.closest('[data-ch]');
   if (!btn) return;
-  SD_CH = btn.dataset.ch;
+  SD_CH = btn.dataset.ch === 'ALL' || SD_CHANS.includes(btn.dataset.ch) ? btn.dataset.ch : 'SP';
   [...$('sdBrand').querySelectorAll('button')].forEach(each => each.classList.toggle('on', each === btn));
   renderSales();
 });

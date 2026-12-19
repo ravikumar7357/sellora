@@ -7,12 +7,12 @@ mirror**, every 15 minutes, as before. Old Sellora (Apps Script) keeps running u
 **Sales waits for Vishesh.** The timers that build the sales caches also write PPC caches, so their sales part cannot go
 live on its own yet:
 
-| Timer | Sales caches | PPC (or Shopify) caches it also writes | Code |
+| Timer | Sales caches | PPC caches it also writes | Code |
 |---|---|---|---|
 | nightly | daily, weekly, dailyAsin, sessions | ads, adsAsin, adsAsinDay, srchTerm, targeting, adGroup, placement | `modules/ads/timers/nightly.ts` |
 | v2 | v2_weekly, v2_dailyAsin | v2_adsAsin, v2_adsAsinDay | `modules/ads/timers/v2.ts` |
 | match | matchBiz | matchAds | `modules/ads/timers/match.ts` |
-| live | recent, monthAsin, monthWip, amzPage, amzWip | adsDay, shopCPC | `modules/sales/timers/job.ts` (registered in `modules/ads/timers/jobs.ts`) |
+| live | recent, monthAsin, monthWip, amzPage, amzWip | adsDay (shopCPC gone: no Shopify since 19 Dec 2026) | `modules/sales/timers/job.ts` (registered in `modules/ads/timers/jobs.ts`) |
 
 Once Vishesh splits them (his ads code), their sales names are added to `MIRROR_SKIP` the same way.
 

@@ -1,5 +1,11 @@
 /* SHOPIFY — Shopify.gs (shared with the ERP), the READ part only, translated line for line (batch 5, 8 Dec 2026).
  *
+ * TO BE REMOVED (19 Dec 2026, Vansh: Shopify is out of new Sellora — we sell only on Amazon). Kept only for two readers that
+ * sit in files Vansh may not change until Vishesh's open PRs are in: ?daily=recent's Ridhi-store part (modules/sales/
+ * recent.ts, pinned by test/sales-5-reads.test.ts, #37) and the nightly's shop step (modules/ads/timers/nightly.ts). Both
+ * ask Shopify only when <prefix>SHOPIFY_STORE and <prefix>SHOPIFY_TOKEN are set: with those settings empty on the droplet,
+ * nothing here is ever called. The live page's Shopify (live.ts) and CPC's store (shopCPC) are already gone.
+ *
  *   setShopBrand_ / SHOP_PREFIX   a global in Apps Script ('' = Ridhi's store, 'CPC_' = Cotton Print Club's). Here every
  *                                 call is given its prefix: shopPrefix(brand).
  *   shopifyToken_, shopifyStore_  the settings <prefix>SHOPIFY_TOKEN / <prefix>SHOPIFY_STORE (core/config/env.ts), with

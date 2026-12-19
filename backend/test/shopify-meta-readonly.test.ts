@@ -5,6 +5,9 @@
  *   - the Shopify connection (core/shopify/shopify.ts) or the Meta connection (core/meta/graph.ts) grows a way to send
  *     anything else (a method other than GET, a payload, a second way out);
  *   - any other file talks to Shopify or Meta itself.
+ * NO SHOPIFY (19 Dec 2026, Vansh — a deliberate change): live:yoy no longer asks a Shopify store at all. Only daily:recent
+ * still can (its Shopify part is pinned by a test in Vishesh's open PR #37; to be removed after it), and only when
+ * SHOPIFY_STORE and SHOPIFY_TOKEN are both set.
  * Stand-ins only (test/sales-standin.ts records every request). */
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +28,7 @@ const code = (p: string) => readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g,
 
 const metrics = (r: Req) => (r.path.startsWith('/sales/v1/orderMetrics?') ? { json: { payload: [] } } : undefined);
 
-test('every request the routes send to Shopify and Meta is a GET — live:yoy (both brands, pages, 429, errors, finished days) and daily:recent', async t => {
+test('every request the routes send to Shopify and Meta is a GET — live:yoy (both brands, finished days: Meta only, never Shopify) and daily:recent (pages, 429, errors)', async t => {
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-08T20:00:00Z') }); t.after(() => mock.timers.reset());
   let n = 0;
   const shopify = (r: ShopReq) => {
@@ -37,12 +40,15 @@ test('every request the routes send to Shopify and Meta is a GET — live:yoy (b
   };
   const meta = (r: OutReq) => (r.url.includes('act_111') ? { json: { data: [] } } : { status: 400, json: { error: { message: 'no' } } });
   const s = await salesServer({ amazon: metrics, env: { ...SHOP_ENV, ...META_ENV }, shopify, meta, orders: await ordersOf([order('SP', '2026-12-08', 'a', 'A', 1, 1)]) });
+  const isShop = (r: OutReq) => r.url.includes('.myshopify.com');
   for (const q of ['live=yoy&brand=SP&day=2026-12-08&ly=2025-12-09', 'live=yoy&brand=CPC&day=2026-12-08&ly=2025-12-09',
-    'live=yoy&brand=SP&day=2026-12-07&ly=2025-12-08', 'live=yoy&brand=CPC&day=2026-11-01&ly=2025-11-02', 'daily=recent&days=40', 'daily=recent']) {
+    'live=yoy&brand=SP&day=2026-12-07&ly=2025-12-08', 'live=yoy&brand=CPC&day=2026-11-01&ly=2025-11-02']) {
     assert.equal((await s.get(q)).ok, true, q);
   }
-  const shop = s.outside.filter(r => r.url.includes('.myshopify.com')), fb = s.outside.filter(r => r.url.startsWith('https://graph.facebook.com/'));
-  assert.ok(shop.length > 20 && fb.length >= 2, 'the routes did reach Shopify (' + shop.length + ') and Meta (' + fb.length + ')');
+  same(s.outside.filter(isShop).length, 0);                                  // no Shopify: live:yoy never asks a store
+  for (const q of ['daily=recent&days=40', 'daily=recent']) assert.equal((await s.get(q)).ok, true, q);
+  const shop = s.outside.filter(isShop), fb = s.outside.filter(r => r.url.startsWith('https://graph.facebook.com/'));
+  assert.ok(shop.length > 3 && fb.length >= 2, 'daily:recent did reach Shopify (' + shop.length + ') and live:yoy Meta (' + fb.length + ')');
   assert.equal(shop.length + fb.length, s.outside.length);
   for (const r of shop) {
     assert.equal(r.method, 'GET', r.url);

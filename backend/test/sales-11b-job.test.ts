@@ -20,7 +20,7 @@ import { MIN, runsOf, T0, type J } from './ads-13-standin.ts';
 import { Amazon11, NO_PARTS, standIns, timers11, withParts } from './sales-11-standin.ts';
 
 /** Every part is in Sellora from 11b-4. With a part taken out (null: NO_PARTS takes them all), the job waits for it. */
-const ALL_GS = ['liveAdsTick_', 'liveAdsBackTick_', 'liveYoy_', 'liveRange_', 'liveShopCpcTick_', 'liveRecentTick_', 'liveHist_', 'liveMonthsTick_',
+const ALL_GS = ['liveAdsTick_', 'liveAdsBackTick_', 'liveYoy_', 'liveRange_', 'liveRecentTick_', 'liveHist_', 'liveMonthsTick_',
   'liveAmzTick_', 'liveMonthsPublish_ (the months copy)'];
 const WAIT_PARTS = 'parts ' + ALL_GS.join(', ') + ' are not in Sellora yet: turning off Apps Script\'s liveSnapshotJob would stop them';
 const WAIT_HOLD = 'live.html, channels.html and Sellora-Backend\'s backfill still read Apps Script\'s published live sheet, which only its '
@@ -43,10 +43,10 @@ function setup(o: { env?: Record<string, string> } = {}) {
 
 test('the timer: every 15 minutes, lease job:live 7 minutes, its writes; one of the timers (by hand: live); left out with the names when settings miss', () => {
   same([LIVE_TIMER.name, LIVE_TIMER.schedule, LIVE_TIMER.leaseMs, LIVE_TIMER.writes], ['live', { everyMinutes: 15 }, 7 * MIN,
-    ['adsDay', 'shopCPC', 'recent', 'monthAsin', 'monthWip', 'amzPage', 'amzWip']]);
+    ['adsDay', 'recent', 'monthAsin', 'monthWip', 'amzPage', 'amzWip']]);
   same(LIVE_WRITES, LIVE_TIMER.writes);
   same(ADS_TIMERS.map(x => x.name), ['nightly', 'v2', 'match', 'ent', 'dec', 'live', 'lm', 'apm', 'kws', 'style']);
-  same(LIVE_ORDER, ['ads', 'adsBack', 'yoy', 'range', 'shopCpc', 'recent', 'hist', 'months', 'amz', 'monthsCopy']);
+  same(LIVE_ORDER, ['ads', 'adsBack', 'yoy', 'range', 'recent', 'hist', 'months', 'amz', 'monthsCopy']);
   const { t } = setup({ env: { CPC_ADS_REFRESH_TOKEN: '' } });
   same(adsJobs(t.services).find(j => 'skipped' in j && j.skipped === 'live'), { skipped: 'live', missing: ['CPC_ADS_REFRESH_TOKEN'] });
   same(moduleJobs(t.services).left.filter(l => l.job === 'live'), [{ job: 'live', missing: ['CPC_ADS_REFRESH_TOKEN'] }]);
@@ -73,7 +73,7 @@ test('the hold: WAITING whatever MIRROR_SKIP says — on LIVE_PAGE_READS_SELLORA
   await withParts(standIns([]), async () => {
     same(liveWaiting(), []);
     x = await plan(['adsDay', 'recent']);
-    same(x.log!.o.notInMirrorSkip, ['shopCPC', 'monthAsin', 'monthWip', 'amzPage', 'amzWip']);
+    same(x.log!.o.notInMirrorSkip, ['monthAsin', 'monthWip', 'amzPage', 'amzWip']);
     assert.equal(x.planned.has('live'), false);
     x = await plan([...LIVE_WRITES]);
     same(x.log, { o: { job: 'live' }, m: 'job is LIVE: every cache it writes is in MIRROR_SKIP' });
@@ -115,7 +115,7 @@ test('the parts in Apps Script\'s order, each in its own try: SP then CPC (ads, 
     months: () => { throw new Error('the orders are not readable'); },
   });
   const res = await withParts(parts, () => liveTick(t.deps(true)));
-  same(calls, ['ads SP', 'adsBack SP', 'yoy SP', 'range SP', 'ads CPC', 'adsBack CPC', 'yoy CPC', 'range CPC', 'shopCpc', 'recent', 'hist', 'months', 'amz', 'monthsCopy']);
+  same(calls, ['ads SP', 'adsBack SP', 'yoy SP', 'range SP', 'ads CPC', 'adsBack CPC', 'yoy CPC', 'range CPC', 'recent', 'hist', 'months', 'amz', 'monthsCopy']);
   const snap = await t.services.cacheDocs!.read('main', 'side_liveSnapshot');
   same(snap, { asOf: '2026-12-08T00:00:00.000Z', ...DAYS, brands: {
     SP: { yoy: { ok: true, brand: 'SP', day: DAYS.day }, range: { ok: true, brand: 'SP', from: DAYS.from, to: DAYS.to } },

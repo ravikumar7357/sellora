@@ -662,9 +662,9 @@ function igTrend7(T, b, today) {
   return n ? { spend: Math.round(spend * 100) / 100, sales: Math.round(sales * 100) / 100, n } : null;
 }
 function igEmptyHtml(S) {
-  const can = ME.admin || ['health', 'age', 'shop'].some(t => (ME.tabs || []).includes(t));
+  const can = ME.admin || ['health', 'age'].some(t => (ME.tabs || []).includes(t));
   return `<div class="card dp-empty"><h3>${IG_NAME} needs the stock data</h3><p>${can ? 'No stock is saved for ' + staEsc(staBrandName(IG.brand)) + ' yet: Listing Health\'s Refresh (or the Forecast\'s) saves Amazon\'s stock per SKU.'
-    : 'Your account cannot read the stock data (it needs Listing Health, Inventory Age or Shopify). An admin can add one of them on the Access page.'}</p>`
+    : 'Your account cannot read the stock data (it needs Listing Health or Inventory Age). An admin can add one of them on the Access page.'}</p>`
     + '<p><b>What it unlocks:</b> products out of stock but still advertised, low cover, in FC transfer, ready to advertise, back in stock, overstock, and the 14-day forecast.</p>'
     + '<button type="button" class="ghost" data-igdemo="1">See it with demo data</button></div>';
 }

@@ -378,7 +378,7 @@ test('passDone (--until-done): today\'s months pass (Pacific) is done and none i
 const listen = (s: Server) => new Promise<number>(res => s.listen(0, '127.0.0.1', () => res((s.address() as { port: number }).port)));
 
 test('parity --side batch-11: the nightly\'s daily and the live job\'s caches; the day of adsDay is its newest day, of monthAsin its pass\'s day; amzPage\'s report times and inventory ignored', async () => {
-  same(SIDE_BATCHES['batch-11'], ['daily', 'recent', 'shopCPC', 'adsDay', 'monthAsin', 'amzPage']);
+  same(SIDE_BATCHES['batch-11'], ['daily', 'recent', 'adsDay', 'monthAsin', 'amzPage']);
   same(SIDE_BATCHES['batch-11a'], ['daily']);
   same(SIDE_IGNORE_OF.amzPage, ['trAt', 'trLyAt', 'ageAt', 'sqpAt', 'baskAt', 'inv', 'invErr', 'invReadAt']);
   assert.ok(!SIDE_IGNORE.includes('inv'), 'only amzPage\'s inventory is ignored');

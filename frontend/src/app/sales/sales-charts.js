@@ -7,12 +7,12 @@
  *          Dashboard's switch: localStorage selloraDashFx) and 🌙 (#themeBtn) in the menu bar — this page follows them.
  * Does: DRAWS ONLY. Every number on the page is still written by renderSales (sales/sales-dashboard.js) into the same ids; the charts
  *   read the Sales Dashboard's own sums — nothing is worked out a second way:
- *     sales / units per day   sdDays(channel) — the nightly history with Seller Central's totals laid over (All = Ridhi + CPC + Shopify)
+ *     sales / units per day   sdDays(channel) — the nightly history with Seller Central's totals laid over (All = Ridhi + CPC)
  *     ad spend per day        Seller Central's ad totals (matchAds SP + SB + SD) on the days Amazon has published — the Overview's rule
  *     last year (daily)       the same WEEKDAY a year back (364 days); the cards and tables keep the same calendar date
  *     monthly                 sdSum, the same windows as the Monthly Comparison table
  *     calendar · weekdays     the same days (the last 13 weeks; the average of the last 8 weeks' complete days)
- *     where sales come from   sdDays of Ridhi, CPC and Shopify, this month so far (= each channel's MTD)
+ *     where sales come from   sdDays of Ridhi and CPC, this month so far (= each channel's MTD)
  *     top products            the nightly per-product days (dailyAsin, read by sales-insight.js viLoad), grouped by parent; ▲/▼ only
  *                             while those days still hold the same days last month
  *     event labels            deals typed in the Deal Calendar (D_PLAN) for the brand on view, and last week's biggest mover — never more
@@ -57,11 +57,11 @@ const sdcMotion = () => SDC.fx && !sdcReduce();
 const sdcBgMotion = () => sdcMotion() && !sdcPhone() && SDC.mode === 'story';
 
 /* ----- the numbers per day (read, never worked out anew) ----- */
-const sdcChans = () => (SD_CH === 'ALL' ? ['SP', 'CPC', 'SHOP'] : [SD_CH]);
+const sdcChans = () => (SD_CH === 'ALL' ? ['SP', 'CPC'] : [SD_CH]);   // no Shopify (19 Dec 2026): All = Ridhi + CPC
 /** day → value for the channel on view: sales (0) or units (1) from sdDays, ad spend from matchAds; null for a day nobody holds. */
 function sdcValueOf(metric) {
   if (metric === 'ads') {
-    const brands = SD_CH === 'ALL' ? ['SP', 'CPC'] : SD_CH === 'SHOP' ? [] : [SD_CH];
+    const brands = SD_CH === 'ALL' ? ['SP', 'CPC'] : [SD_CH];
     const ads = typeof T_MATCH !== 'undefined' && T_MATCH.ads && T_MATCH.ads.d;
     if (!ads || !brands.length) return () => null;
     return day => {
@@ -128,7 +128,7 @@ function sdcNotes(days, vals, xOf, yOf, metric) {
         const parent = key.slice(0, at), span = dPlanSpan(key.slice(at + 1), p);
         if (!(inView(span.start) || inView(span.end))) return;
         const b = bmap.get(parent) || '';
-        if (SD_CH === 'SHOP' || ((SD_CH === 'SP' || SD_CH === 'CPC') && b !== SD_CH)) return;
+        if ((SD_CH === 'SP' || SD_CH === 'CPC') && b !== SD_CH) return;
         const i = peakIn(span.start, span.end);
         if (i < 0) return;
         const name = (b && typeof parentName === 'function' && parentName(b, parent, '')) || parent;
@@ -186,7 +186,7 @@ const sdcPctHtml = (c, p) => `<b style="color:${p == null ? c.muted : p < 0 ? c.
 
 const SDC_MAKERS = {
   daily(c, today, el) {
-    const metric = SD_CH === 'SHOP' && SDC.metric === 'ads' ? 'sales' : SDC.metric;
+    const metric = SDC.metric;
     const from = SDC.range === 'ytd' ? today.slice(0, 4) + '-01-01' : sdShift(today, -(Number(SDC.range) - 1));
     const days = []; for (let d = from; d <= today; d = sdShift(d, 1)) days.push(d);
     const val = sdcValueOf(metric);
@@ -252,7 +252,6 @@ const SDC_MAKERS = {
   top(c, today) {
     const sub = document.getElementById('sdxTopSub');
     const say = t => { if (sub) sub.textContent = t; };
-    if (SD_CH === 'SHOP') { say('Products from the Amazon accounts.'); return { empty: 'Shopify has no per-product days in Sellora — pick Ridhi, CPC or All.' }; }
     const D = typeof VI !== 'undefined' && VI.data && VI.data.days;
     if (!D || !D.d) { say('This month so far.'); return { empty: typeof VI !== 'undefined' && VI.busy ? 'Reading the per-product days…' : 'The per-product days are not read yet.' }; }
     const brands = SD_CH === 'ALL' ? ['SP', 'CPC'] : [SD_CH];
@@ -315,7 +314,7 @@ const SDC_MAKERS = {
   donut(c, today) {
     const mS = today.slice(0, 8) + '01';
     const part = ch => { const m = sdDays(ch); let s = 0; Object.keys(m).forEach(d => { if (d >= mS && d <= today) s += Number(m[d][0]) || 0; }); return Math.round(s * 100) / 100; };
-    const parts = [['Amazon · Ridhi', part('SP'), c.blue], ['Amazon · CPC', part('CPC'), c.violet], ['Shopify', part('SHOP'), c.amber]];
+    const parts = [['Amazon · Ridhi', part('SP'), c.blue], ['Amazon · CPC', part('CPC'), c.violet]];
     const total = parts.reduce((s, p) => s + p[1], 0);
     if (!total) return { empty: 'No sales this month yet.' };
     return Object.assign(sdcBase(c), {
@@ -692,8 +691,8 @@ function sdcRender(today, yr, lyr) {
   sdcStart();
   sdcSeg('sdBrand', 'ch', SD_CH);
   const ads = typeof document !== 'undefined' && document.querySelector ? document.querySelector('#sdcMetric [data-m="ads"]') : null;
-  if (ads) { ads.disabled = SD_CH === 'SHOP'; ads.title = SD_CH === 'SHOP' ? 'Shopify has no ad spend in Sellora' : 'Seller Central\'s ad totals per day'; }
-  sdcSeg('sdcMetric', 'm', SD_CH === 'SHOP' && SDC.metric === 'ads' ? 'sales' : SDC.metric);
+  if (ads) { ads.disabled = false; ads.title = 'Seller Central\'s ad totals per day'; }
+  sdcSeg('sdcMetric', 'm', SDC.metric);
   sdcSeg('sdcRange', 'r', SDC.range);
   sdcSparks(today);
   if (typeof window !== 'undefined' && window.echarts) sdcRemakeMade();

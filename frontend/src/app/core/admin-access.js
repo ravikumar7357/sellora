@@ -12,6 +12,9 @@
 /* ----- admin: grant and revoke ----- */
 // The people in the table as loaded: [{ email, admin, tabs, replTabs, … }], sorted by email.
 let ACCESS_ROWS = [];
+// The retired Sellora tabs (RETIRED_TABS, core/nav.js: Shopify Orders, Adjustments) the person in the form holds: no box shows
+// them any more, so Save access (core/settings.js) adds them back as they were, never dropping a right silently.
+let ACCESS_KEEP_TABS = [];
 // Picking a person in the dropdown puts their rights in the form and scrolls to it.
 $('accessPick').onchange = e => {
   const r = ACCESS_ROWS.find(x => x.email === e.target.value);
@@ -108,7 +111,8 @@ const REPL_SECTIONS = [
   ['shopify', 'Shopify Stock (reorder)'],
   ['pack', 'Packing List'],
   // Shopify Orders and Adjustments now LIVE in the Replenishment app. Listed here so access to them
-  // can still be granted from this screen, which is where all access is granted.
+  // can still be granted from this screen, which is where all access is granted. (Sellora itself has no Shopify since
+  // 19 Dec 2026: these are the Replenishment app's sections, not Sellora's.)
   ['shop', 'Shopify Orders'], ['adj', 'Adjustments'],
   /* THE ORDER CONSOLE, SHOPIFY ONLY. Same screen as 'ord' below, with the factory's own order book
    * neither offered nor reachable — every AMZ and B2B order stays shut. Tick this one OR 'Order
@@ -186,7 +190,7 @@ const REPL_SECTIONS = [
  * nowhere lands in "Other" — never without a checkbox, which is how a section once became impossible
  * to grant. */
 const ACCESS_GROUPS = [
-  { key: 'shopify', sellora: ['shop', 'adj'], repl: ['shop', 'adj', 'shopify', 'shopprod', 'shopret', 'shopbkt'] },
+  { key: 'shopify', repl: ['shop', 'adj', 'shopify', 'shopprod', 'shopret', 'shopbkt'] },   // the Replenishment app's only: Sellora has no Shopify (19 Dec 2026)
   { key: 'plan', repl: ['repl', 'article', 'target', 'top', 'pack'] },
   /* The same order as the Replenishment app's sidebar, which is the order work moves through the floor. */
   { key: 'prod', repl: ['so', 'ord', 'pcut', 'pbase', 'ppress', 'qc', 'qcalt', 'qcret', 'fgi', 'fgacc', 'shpacc', 'vpview', 'fba', 'fab', 'acc', 'gdesk', 'gdled', 'gdledit', 'gdappr', 'flppc', 'fldem', 'flacc', 'flchl', 'flcut', 'flraw', 'flwip', 'pmdb', 'mst', 'cx'] },
@@ -313,6 +317,7 @@ function fillAccessForm(r) {
   $('accessRepl').checked = !!r?.repl;
   $('accessProd').checked = !!r?.prod;
   $('accessGroups').querySelectorAll('[data-tab]').forEach(c => { c.checked = !!r?.tabs?.includes(c.dataset.tab); });
+  ACCESS_KEEP_TABS = (r?.tabs || []).filter(t => RETIRED_TABS.includes(t));
   $('accessGroups').querySelectorAll('.repltab').forEach(c => { c.checked = !!r?.replTabs?.includes(c.dataset.rt); });
   $('accessReplProj').checked = !!r?.replProj;
   $('accessProdEdit').checked = !!r?.prodEdit;

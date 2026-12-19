@@ -94,10 +94,10 @@
     yoy: {
       card: '#paneYoy > .pk-controls', brand: ['#yoyBrand'],
       date: { pop: ['#yoyPeriod', '#yoyPick', '#yoyDay'], label: () => yoyLabel() },
-      inline: ['#yoyMode'], actions: ['#yoyRefresh'], menu: ['#yoyXl'], under: ['#yoyMsg'], drawer: ['#yoyChan'],
-      count: () => (document.querySelector('#yoyChan button.on:not([data-v="both"])') ? 1 : 0),
+      inline: ['#yoyMode'], actions: ['#yoyRefresh'], menu: ['#yoyXl'], under: ['#yoyMsg'],
+      // no channel toggle, so no filters drawer (no Shopify: 19 Dec 2026, Vansh — a deliberate change)
       notes: ['#yoyPnote', '#yoyAdsNote'], legends: ['#paneYoy .yoy-legend'],
-      busy: ['#yoyRefresh', '#yoyMsg'], values: ['#paneYoy .sd-card .val', '#paneYoy .sd-card .sub', '#yoyAllAmzSub'],
+      busy: ['#yoyRefresh', '#yoyMsg'], values: ['#paneYoy .sd-card .val', '#paneYoy .sd-card .sub'],
     },
     st: {
       card: '#paneSt > .pk-controls', brand: ['#stBrand'], date: { pop: ['#stWin'], label: segLabel('#stWin') },

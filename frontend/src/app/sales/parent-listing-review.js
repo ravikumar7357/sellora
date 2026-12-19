@@ -507,7 +507,7 @@ function renderPlaudit() {
 
   /* ORDER HERE, THE SUBTOTAL ROW AND THE BODY BELOW ARE ALL WRITTEN BY HAND AND MUST MATCH.
    * Nothing compares them at runtime, so a column moved in one place and not the other two puts every
-   * heading over the wrong data — which is exactly what had happened on the Shopify Orders tab.
+   * heading over the wrong data — which is exactly what had happened on another tab once.
    * Listing Type and Action moved to the far right on 2026-09-01; they are read once in a while,
    * while the four on the left are what every row is identified by. */
   const COLS = [

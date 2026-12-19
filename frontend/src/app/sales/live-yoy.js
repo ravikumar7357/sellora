@@ -8,6 +8,9 @@
  * Ads API report the backend stores every 15 minutes), an hourly chart, a running-total chart, the run's totals + day chart + day table,
  * and an hourly table, for Ridhi, CPC or both. Every date is Amazon.com's day (Pacific). Re-reads every 5 minutes while open on today.
  * "Same time" on a live day = last year's completed hours plus the same fraction of the current hour.
+ * NO SHOPIFY (19 Dec 2026, Vansh — a deliberate change, not a translation): we sell only on Amazon (Ridhi and CPC). The
+ * Shopify section, the Total (Amazon + Shopify) section and the channel toggle are gone: every card, chart and table here
+ * is Amazon's. A shop / SHOP / SHOP_CPC part still in a backend answer is never read.
  * Main functions: ensureYoy, yoyLoad, yoyView, yoyRender, yoyBars, yoyLines, yoyTable. */
 
 let YOY = {};              // brand → the backend's answer for the day on view
@@ -302,7 +305,6 @@ function yoyRender() {
     ['Organic sales', [amzAds ? yoyMoney(Math.max(0, today.sales - amzAds.sales)) : '—', '—', '—']],
     ['Clicks · CPC', [amzAds ? yoyInt(amzAds.clicks) + (amzAds.clicks ? ' · $' + (amzAds.spend / amzAds.clicks).toFixed(2) : '') : '—', '—', '—']],
   ]);
-  yoyRenderShop(V, live, frac, today, lySame, lwSame, amzAds);
   yoyRenderPeriod(V, today, lySame, lyDay);
   try { yoyRenderTrend(V, today, lySame, lyDay); } catch (e) { $('yoyTrendNote').textContent = 'Could not draw the trend (' + e.message + ')'; }
 
@@ -385,138 +387,6 @@ function yoyRenderAds(V, today) {
   return A;
 }
 
-/* ---------- Shopify & Meta, then all channels (Ravi, 2026-11-20) ----------
- * YOY[brand].shop = { now, last, lastWeek } — the brand's Shopify store by PACIFIC hour (Pricing-API/SalesLive.gs liveShop_),
- * compared "by the same time" exactly as Amazon is. YOY[brand].meta = { configured, days:{date:{spend, clicks, impressions,
- * purchases, value}} } — { configured:false } until META_TOKEN and the ad account are in Script Properties.
- * amzAds = the Amazon ad totals for the day (yoyRenderAds), or null while that report is pending. */
-/* SHOPIFY'S TOTAL SALES BREAKDOWN (Ravi, 21 Nov 2026: "show total sales in Shopify") — Shopify Analytics' own lines for
- * the brands and days on view, from the new backend (YOY_HIST.bd: brand → day → [gross, discounts, returns, net, shipping,
- * taxes, total, orders]); returns count on the day of the refund, as Shopify counts them. The same as live.html. */
-function yoyRenderBreakdown(from, to, keys) {
-  const host = $('yoyShopBd'); if (!host) return;
-  const B = (YOY_HIST && YOY_HIST.bd) || null;
-  if (!B) { host.innerHTML = ''; return; }
-  const t = [0, 0, 0, 0, 0, 0, 0, 0]; let n = 0, first = '';
-  for (let d = from; d <= to; d = sdShift(d, 1)) {
-    let got = false;
-    keys.forEach(k => { const r = (B[k] || {})[d]; if (r) { r.forEach((v, i) => { t[i] += Number(v) || 0; }); got = true; } });
-    if (got) { n++; if (!first) first = d; }
-  }
-  const days = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1;
-  const m = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const neg = v => (v ? m(-v) : m(0));
-  const span = from === to ? yoyDate(from) : yoyDate(from, false) + ' – ' + yoyDate(to);
-  // Beside it, the days themselves (21 Nov): the period's days, or the last 7 on the day view. The same as live.html.
-  const listFrom = from === to ? sdShift(to, -6) : from, list = [];
-  for (let d = to; d >= listFrom && list.length < 14; d = sdShift(d, -1)) {
-    const r = [0, 0, 0, 0, 0, 0, 0, 0]; let got = false;
-    keys.forEach(k => { const x = (B[k] || {})[d]; if (x) { x.forEach((v, i) => { r[i] += Number(v) || 0; }); got = true; } });
-    if (got) list.push([d, r]);
-  }
-  const m0 = v => (v < 0 ? '−' : '') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
-  const byDay = list.length ? `<div class="yoy-bd"><div class="yoy-bd-h"><b>By day</b><span>store's own days</span></div>
-    <table class="yoy-bdl"><thead><tr><th>Day</th><th>Orders</th><th>Gross</th><th>Reversals</th><th>Total sales</th></tr></thead><tbody>${
-      list.map(([d, r]) => `<tr${d === to ? ' class="on"' : ''}><td>${yoyDate(d, false)}</td><td>${yoyInt(r[7])}</td><td>${m0(r[0])}</td><td>${r[2] ? m0(-r[2]) : '—'}</td><td><b>${m0(r[6])}</b></td></tr>`).join('')
-    }</tbody></table></div>` : '';
-  if (!n) { host.innerHTML = `<div class="yoy-bd"><div class="yoy-bd-h"><b>Total sales breakdown</b><span>${span}</span></div><p class="yoy-bd-note">Shopify's breakdown is kept from 15 Nov 2026 — not for these days.</p></div>` + byDay; return; }
-  const rows = [['Gross sales', m(t[0])], ['Discounts', neg(t[1])], ['Sales reversals', neg(t[2])], ['Net sales', m(t[3]), 'yoy-bd-sum'],
-    ['Shipping charges', m(t[4])], ['Return fees', m(0)], ['Taxes', m(t[5])], ['Total sales', m(t[6]), 'yoy-bd-total']];
-  host.innerHTML = `<div class="yoy-bd"><div class="yoy-bd-h"><b>Total sales breakdown</b><span>${span} · ${yoyInt(t[7])} orders${n < days ? ` · ${n} of ${days} days (kept from ${yoyDate(first, false)})` : ''}</span></div>
-    <table>${rows.map(r => `<tr class="${r[2] || ''}"><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>
-    <p class="yoy-bd-note">As Shopify Analytics counts it, on the store's own days · sales reversals are refunds and cancellations on the day they happened</p></div>` + byDay;
-}
-function yoyRenderShop(V, live, frac, amzToday, amzLySame, amzLwSame, amzAds) {
-  if (YOY_PERIOD === 'day') yoyRenderBreakdown(V.day, V.day, V.keys);
-  const pc = (a, b) => (b > 0 ? (a / b * 100).toFixed(1) + '%' : '—');
-  const set = (id, v, sub, cls) => { $(id).textContent = v; $(id).className = 'val' + (cls ? ' ' + cls : ''); $(id + 'Sub').textContent = sub || ''; };
-  const chg = (a, b) => { if (!b) return ['—', '']; const p = Math.round((a / b - 1) * 100); return [(p > 0 ? '+' : '') + p + '%', p >= 0 ? 'yoy-up' : 'yoy-down']; };
-  const shops = V.keys.map(k => YOY[k].shop).filter(s => s && s.now);
-  const errs = V.keys.map(k => YOY[k].shop && YOY[k].shop.err).filter(Boolean);
-  const merge = f => { const lists = shops.map(s => s[f] || []); const n = Math.max(0, ...lists.map(l => l.length)); return [...Array(n).keys()].map(i => lists.reduce((t, l) => yoyAdd(t, l[i]), yoyZero())); };
-  const now = merge('now'), last = merge('last'), lw = merge('lastWeek'), n = now.length;
-  const sameTime = rows => { if (!live) return rows.reduce(yoyAdd, yoyZero()); let t = yoyZero(); rows.forEach((r, i) => { if (i < n - 1) t = yoyAdd(t, r); else if (i === n - 1) t = yoyAdd(t, yoyScale(r, frac)); }); return t; };
-  // Shopify's store opened in January 2026 (first sale 28 Dec 2025): last year IS $0, and is shown as $0 — the change is
-  // then given in dollars, since a percentage of nothing means nothing (Ravi, 2026-11-20: "compare last year by 0").
-  const sh = now.reduce(yoyAdd, yoyZero()), shLy = sameTime(last), shLw = sameTime(lw), lwDay = lw.reduce(yoyAdd, yoyZero());
-  const upTo = live ? ' by ' + yoyTime(V.asOf) : '';
-  const m4 = merge('fourWk'), sh4 = sameTime(m4), m4Day = shops.map(s => s.fourWkDay).filter(Boolean)[0];
-  const vsZero = (a, b) => (b > 0 ? chg(a, b) : [(a >= 0 ? '+' : '−') + yoyMoney(Math.abs(a - b)), a > b ? 'yoy-up' : '']);
-  if (shops.length) {
-    // Layout A: short card lines ("was $X"); the full comparison is in the table beside the chart.
-    const paceS = live && shLw.sales > 0 ? sh.sales * lwDay.sales / shLw.sales : null, money2 = r => (r.orders ? '$' + (r.sales / r.orders).toFixed(2) : '—');
-    set('yoyShToday', yoyMoney(sh.sales), yoyInt(sh.orders) + ' orders' + (paceS ? ' · pace ' + yoyMoney(paceS) : ''));
-    const [a, ac] = vsZero(sh.sales, shLy.sales);
-    set('yoyShVsLy', a, shLy.sales ? 'was ' + yoyMoney(shLy.sales) : 'store not open last year', ac);
-    const [b, bc] = chg(sh.sales, shLw.sales); set('yoyShVsLw', b, 'was ' + yoyMoney(shLw.sales), bc);
-    if (m4Day) { const [d, dc] = chg(sh.sales, sh4.sales); set('yoySh4w', d, 'was ' + yoyMoney(sh4.sales), dc); }
-    else set('yoySh4w', '—', 'waiting for the backend update');
-    yoyTableCard('yoyShTbl', 'Today against', [live ? 'Today' : yoyDate(V.day, false), 'Last week', '4 weeks ago'], [
-      ['Sales', [yoyMoney(sh.sales), yoyMoney(shLw.sales), m4Day ? yoyMoney(sh4.sales) : '—']],
-      ['Orders', [yoyInt(sh.orders), yoyInt(shLw.orders), m4Day ? yoyInt(sh4.orders) : '—']],
-      ['Units', [yoyInt(sh.units), yoyInt(shLw.units), m4Day ? yoyInt(sh4.units) : '—']],
-      ['Average order', [money2(sh), money2(shLw), m4Day ? money2(sh4) : '—']],
-      ['Whole day', [paceS ? 'pace ' + yoyMoney(paceS) : yoyMoney(sh.sales), yoyMoney(lwDay.sales), m4Day ? yoyMoney(m4.reduce(yoyAdd, yoyZero()).sales) : '—']],
-    ]);
-    if (live && shLw.sales > 0) set('yoyShPace', yoyMoney(sh.sales * lwDay.sales / shLw.sales), 'if the rest of today follows ' + yoyDate(V.lw, false) + '’s shape · that day ' + yoyMoney(lwDay.sales));
-    else set('yoyShPace', live ? '—' : yoyMoney(sh.sales), live ? 'needs last week’s sales by this hour' : 'the day is closed');
-    set('yoyShAov', sh.orders ? '$' + (sh.sales / sh.orders).toFixed(2) : '—', (sh.orders ? (sh.units / sh.orders).toFixed(2) + ' units an order' : '') + (shLw.orders ? ' · last week $' + (shLw.sales / shLw.orders).toFixed(2) : ''));
-  } else { ['yoyShToday', 'yoyShVsLy', 'yoyShVsLw', 'yoySh4w', 'yoyShPace', 'yoyShAov'].forEach(id => set(id, '—', errs[0] ? 'could not read Shopify' : 'waiting for the backend update')); $('yoyShTbl').innerHTML = ''; }
-  // --- Shopify charts (2026-11-20): today by the hour in Shopify green beside last week, four weeks ago dashed; and the
-  // running totals. Same helpers as Amazon's charts. ---
-  if (shops.length && $('yoyShHours')) {
-    const hours = [...Array(24).keys()], tip = h => yoyHour(h) + '–' + yoyHour((h + 1) % 24);
-    const lwName = yoyDate(V.lw, false), m4Name = m4Day ? yoyDate(m4Day, false) : '4 weeks ago';
-    $('yoyShLgNow').textContent = live ? 'Today' : yoyDate(V.day, false); $('yoyShLgLw').textContent = lwName + ' (last week)'; $('yoyShLg4w').textContent = m4Name + ' (4 weeks ago)';
-    yoyBars($('yoyShHours'), hours.map(yoyHour), [
-      { vals: hours.map(h => (now[h] ? now[h].sales : null)), fill: 'var(--shop-now)', name: live ? 'Today' : yoyDate(V.day, false), part: live ? n - 1 : -1 },
-      { vals: hours.map(h => (lw[h] ? lw[h].sales : 0)), fill: 'var(--shop-lw-bar)', name: lwName },
-    ], m4.length ? { vals: hours.map(h => (m4[h] ? m4[h].sales : 0)), name: m4Name, stroke: 'var(--shop-old)' } : null, tip);
-    const cum = rows => { let t = 0; return hours.map(h => (rows[h] ? (t += rows[h].sales) : null)); };
-    const cLw = cum(lw), c4 = cum(m4);
-    yoyLines($('yoyShCum'), hours.map(yoyHour), [
-      { vals: cLw, stroke: 'var(--shop-lw)', name: lwName, end: yoyK(cLw.filter(v => v != null).pop() || 0) + ' last week' },
-      ...(m4.length ? [{ vals: c4, stroke: 'var(--shop-old)', dash: true, name: m4Name, end: yoyK(c4.filter(v => v != null).pop() || 0) + ' 4 wks ago' }] : []),
-      { vals: cum(now), stroke: 'var(--shop-now)', width: 3, name: live ? 'Today' : yoyDate(V.day, false), end: yoyK(sh.sales) + (live ? ' so far' : '') },
-    ]);
-  }
-  // --- Meta ---
-  const metas = V.keys.map(k => YOY[k].meta).filter(Boolean);
-  const metaOn = metas.filter(m => m.configured && m.days);
-  let M = null;
-  metaOn.forEach(m => { const r = m.days[V.day]; if (r) { M = M || { spend: 0, clicks: 0, impressions: 0, purchases: 0, value: 0 }; for (const f in M) M[f] += Number(r[f]) || 0; } });
-  const metaErr = metas.map(m => m.err).filter(Boolean)[0];
-  if (M) {
-    set('yoyMetaSpend', yoyMoney(M.spend), yoyInt(M.clicks) + ' clicks · CPC ' + (M.clicks ? '$' + (M.spend / M.clicks).toFixed(2) : '—'));
-    // Only the stores whose Meta account is connected: one brand's spend against both stores' sales would flatter it.
-    const shMeta = V.keys.filter(k => YOY[k].meta && YOY[k].meta.configured && YOY[k].meta.days)
-      .reduce((t, k) => t + ((YOY[k].shop || {}).now || []).reduce((s, r) => s + (r.sales || 0), 0), 0);
-    set('yoyMetaRoas', M.spend ? (shMeta / M.spend).toFixed(2) : '—', 'Shopify sales ÷ Meta spend · Meta counts ' + yoyInt(M.purchases) + ' purchases, ' + yoyMoney(M.value));
-    set('yoyShTacos', pc(M.spend, shMeta), 'Meta spend ÷ Shopify sales');
-  } else {
-    const why = metaErr ? 'Meta: ' + metaErr : metas.length && metas.every(m => m.configured === false) ? 'Not connected yet: ask your Sellora admin to connect the Meta ad account' : 'waiting for Meta';
-    set('yoyMetaSpend', '—', 'not connected'); set('yoyMetaRoas', '—', 'needs Meta'); set('yoyShTacos', '—', 'needs Meta');
-    $('yoyMetaSpend').closest('.sd-card').title = why;
-  }
-  $('yoyShopNote').textContent = 'Shopify Admin API · Pacific day' + (M ? ' · Meta Marketing API (ad account’s own day)' : '') + (errs.length ? ' · ' + errs.join(' · ') : '');
-  // --- the overview: both channels ---
-  const allSales = amzToday.sales + sh.sales, allLw = amzLwSame.sales + shLw.sales, allLy = amzLySame.sales + shLy.sales;
-  // The two money cards' window and scope (Stage 4), as on the Amazon cards below.
-  const allWin = yoyScope(live ? 'to ' + yoyTime(V.asOf) + ' PT' : yoyDate(V.day, false));
-  if ($('yoyAllSalesLbl')) $('yoyAllSalesLbl').innerHTML = yoyLbl(live ? 'Sales today' : 'Sales', allWin);
-  if ($('yoyAllSpendLbl')) $('yoyAllSpendLbl').innerHTML = yoyLbl('Ad spend · TACoS', allWin);
-  set('yoyAllSales', yoyMoney(allSales), yoyInt(amzToday.orders + sh.orders) + ' orders');
-  const [e, ec] = chg(allSales, allLy);
-  set('yoyAllVsLy', e, 'was ' + yoyMoney(allLy) + (shLy.sales ? '' : ' (Shopify $0)'), ec);
-  const [c, cc] = chg(allSales, allLw); set('yoyAllVsLw', c, 'was ' + yoyMoney(allLw), cc);
-  const spend = (amzAds ? amzAds.spend : 0) + (M ? M.spend : 0);
-  set('yoyAllSpend', amzAds || M ? yoyMoney(spend) : '—', amzAds || M ? pc(spend, allSales) + ' of sales' + (M ? '' : ' · Meta not connected') : 'Amazon report pending');
-  set('yoyAllTacos', amzAds || M ? pc(spend, allSales) : '—', amzAds && M ? 'all ads ÷ all sales' : 'so far without ' + (amzAds ? 'Meta' : 'Amazon ads'));
-  const amzPct = allSales > 0 ? amzToday.sales / allSales * 100 : 0;
-  $('yoyAllAmzSub').textContent = allSales > 0 ? 'Amazon ' + pc(amzToday.sales, allSales) + ' · Shopify ' + pc(sh.sales, allSales) : '—';
-  $('yoySplitAmz').style.width = amzPct + '%'; $('yoySplitShop').style.width = (allSales > 0 ? 100 - amzPct : 0) + '%';
-}
-
 /* One finished Amazon day for a brand, as [sales, units, orders] (2026-11-21 fix, the same as live.html's amzDay). The
  * nightly history starts at 5 AM IST, mid-afternoon of the day before in Pacific time, so its newest day is only part of a
  * day (19 Nov CPC read $23,114 against Amazon's whole $38,900). The Sales API's 7 days to the day on view come first, the
@@ -528,12 +398,12 @@ function yoyAmzDay(H, k, d, T) {
 }
 
 /* ---------- WEEK / MONTH / QUARTER / YEAR to date (Ravi, 2026-11-20) — the same as live.html's renderPeriod ----------
- * YOY_HIST = ?live=hist → { through, d: { SP, CPC, SHOP: { date: [sales, units, orders] } }, ads: { SP, CPC: { date: [impr,
+ * YOY_HIST = ?live=hist → { through, d: { SP, CPC: { date: [sales, units, orders] } }, ads: { SP, CPC: { date: [impr,
  * clicks, spend, orders, sales] } } } — the nightly history (Pricing-API/SalesLive.gs liveHist_), read once and again every
  * ten minutes while a period is on view. A period to date = its finished days from that history (Amazon days it has not
  * reached yet come from the live week) + today's live figures. Last year: week = the same weekdays 364 days back; month,
  * quarter and year = the same calendar dates; last year's "today" is scaled to the same moment by last year's Amazon shape.
- * Shopify history is Ridhi's store (first sale 28 Dec 2025, so last year is $0). Ad spend: the live report (Products + Brands
+ * Ad spend: the live report (Products + Brands
  * + Display) where it reaches, the nightly Sponsored Products figure before; TACoS only over the days that have ad figures. */
 let YOY_PERIOD = 'day';
 // Named YOY_HIST*, not YOY_H*: YOY_H is the charts' height further down this file.
@@ -599,7 +469,7 @@ function yoyRenderPeriod(V, tot, lySame, lyDay) {
   const H = YOY_HIST, amzK = V.keys, T = V.day;
   yoyLoadHist();                                     // a no-op unless ten minutes have passed
   if (YOY_PERIOD === 'events') { if (H && H.d) yoyRenderEvents(V, tot, lySame, lyDay, H); else { $('yoyPnote').textContent = YOY_HIST_ERR ? 'Could not read the history: ' + YOY_HIST_ERR : 'Reading the history…'; $('yoyEvents').innerHTML = ''; } return; }
-  if (!H || !H.d) { $('yoyPnote').textContent = YOY_HIST_ERR ? 'Could not read the history for the period: ' + YOY_HIST_ERR : 'Reading the history…'; ['yoyPAll', 'yoyPAmz', 'yoyPShop'].forEach(id => { $(id).innerHTML = ''; }); return; }
+  if (!H || !H.d) { $('yoyPnote').textContent = YOY_HIST_ERR ? 'Could not read the history for the period: ' + YOY_HIST_ERR : 'Reading the history…'; $('yoyPAmz').innerHTML = ''; return; }
   const sh = (d, n) => sdShift(d, n);
   const lyDate = d => { const y = Number(d.slice(0, 4)) - 1, md = d.slice(5) === '02-29' ? '02-28' : d.slice(5); return y + '-' + md; };
   const PR = yoyPeriodRange(YOY_PERIOD, T, YOY_PICK[YOY_PERIOD]), start = PR.start, end = PR.end, live = PR.today;
@@ -611,57 +481,32 @@ function yoyRenderPeriod(V, tot, lySame, lyDay) {
   yoyFillPick(H, T);
   const Z = () => ({ sales: 0, units: 0, orders: 0 });
   const addRow = (t, r, f) => { if (r) { t.sales += (r[0] || 0) * (f || 1); t.units += (r[1] || 0) * (f || 1); t.orders += (r[2] || 0) * (f || 1); } return t; };
-  const best = { amz: null, shop: null }, byDay = {};
+  const best = { amz: null }, byDay = {};
   const amz = Z(), amzLy = Z();
-  days.forEach(d => { const t = Z(); amzK.forEach(k => addRow(t, yoyAmzDay(H, k, d, T))); addRow(amz, [t.sales, t.units, t.orders]); byDay[d] = { a: t.sales, s: 0 }; if (!best.amz || t.sales > best.amz[1]) best.amz = [d, t.sales]; });
-  amz.sales += tot.sales; amz.units += tot.units; amz.orders += tot.orders; if (live) byDay[T] = { a: tot.sales, s: 0 };
+  days.forEach(d => { const t = Z(); amzK.forEach(k => addRow(t, yoyAmzDay(H, k, d, T))); addRow(amz, [t.sales, t.units, t.orders]); byDay[d] = { a: t.sales }; if (!best.amz || t.sales > best.amz[1]) best.amz = [d, t.sales]; });
+  amz.sales += tot.sales; amz.units += tot.units; amz.orders += tot.orders; if (live) byDay[T] = { a: tot.sales };
   days.forEach(d => amzK.forEach(k => addRow(amzLy, (H.d[k] || {})[lyOf(d)])));
   if (live) amzK.forEach(k => addRow(amzLy, (H.d[k] || {})[lyOf(T)], lyFrac));
-  // Shopify: each brand's own store — Ridhi's from the nightly history (SHOP), CPC's built by the backend (SHOP_CPC).
-  const SHOPK = { SP: 'SHOP', CPC: 'SHOP_CPC' };
-  const shopOn = amzK.some(k => H.d[SHOPK[k]] && Object.keys(H.d[SHOPK[k]]).length), shp = Z(), shpLy = Z();
-  if (shopOn) {
-    days.forEach(d => { let s = 0; amzK.forEach(k => { const r = (H.d[SHOPK[k]] || {})[d]; addRow(shp, r); if (r) s += r[0]; }); byDay[d].s = s; if (s && (!best.shop || s > best.shop[1])) best.shop = [d, s]; });
-    if (live) amzK.forEach(k => (((YOY[k] || {}).shop || {}).now || []).forEach(r => { shp.sales += r.sales || 0; shp.units += r.units || 0; shp.orders += r.orders || 0; byDay[T].s += r.sales || 0; }));
-    days.forEach(d => amzK.forEach(k => addRow(shpLy, (H.d[SHOPK[k]] || {})[lyOf(d)])));
-    if (live) amzK.forEach(k => addRow(shpLy, (H.d[SHOPK[k]] || {})[lyOf(T)], lyFrac));
-  }
   let spend = 0, adFrom = '';
   days.concat(live ? [T] : []).forEach(d => amzK.forEach(k => {
     const live = (((YOY[k].ads || {}).days) || {})[d], old = ((H.ads || {})[k] || {})[d];
     const s = live ? live.spend : old ? old[2] : null;
     if (s != null) { spend += Number(s) || 0; if (!adFrom || d < adFrom) adFrom = d; }
   }));
-  let adA = 0, adS = 0; Object.keys(byDay).forEach(d => { if (adFrom && d >= adFrom) { adA += byDay[d].a; adS += byDay[d].s; } });
-  // Meta (21 Nov: the new backend has it, in US dollars) — the days of the period it reaches. The same as live.html.
-  let metaSpend = 0, metaDays = 0;
-  days.concat(live ? [T] : []).forEach(d => { let got = false; amzK.forEach(k => { const v = ((H.meta || {})[k] || {})[d]; if (v != null) { metaSpend += v; got = true; } }); if (got) metaDays++; });
-  const nDays = days.length + (live ? 1 : 0);
-  const all = amz.sales + shp.sales, allLy = amzLy.sales + shpLy.sales, aPct = all > 0 ? amz.sales / all * 100 : 0;
+  let adA = 0; Object.keys(byDay).forEach(d => { if (adFrom && d >= adFrom) adA += byDay[d].a; });
   const NAME = PR.name;
   const range = (a, b) => (a === b ? yoyDate(a) : yoyDate(a, false) + ' – ' + yoyDate(b));
   const first = Object.keys(H.d.SP || {}).sort()[0] || '';
   $('yoyPnote').innerHTML = `<b>${PR.label}</b> · ${range(start, end)} against ${range(lyOf(start), lyOf(end))}${PR.sameWeekday ? ' (same weekdays)' : ''}`
     + (live && V.day === sdToday() ? ` · today to ${yoyTime(V.asOf)} PT, last year to the same time` : live ? '' : ' · whole days')
     + ` · history to ${H.through ? yoyDate(H.through, false) : '—'}`
-    + (first && lyOf(start) < first ? ` · <b>last year is only partly in the history</b> (it starts ${yoyDate(first)})` : '')
-    + (amzK.includes('CPC') && H.shopCpcFrom && H.shopCpcFrom > start ? ` · CPC Shopify history from ${yoyDate(H.shopCpcFrom, false)} (still filling in)` : '');
+    + (first && lyOf(start) < first ? ` · <b>last year is only partly in the history</b> (it starts ${yoyDate(first)})` : '');
   const pc = (a, b) => (b > 0 ? (a / b * 100).toFixed(1) + '%' : '—');
   const chg = (a, b) => { if (!b) return ['—', '']; const p = Math.round((a / b - 1) * 100); return [(p > 0 ? '+' : '') + p + '%', p >= 0 ? 'yoy-up' : 'yoy-down']; };
-  const vsZero = (a, b) => (b > 0 ? chg(a, b) : ['+' + yoyMoney(a), a > 0 ? 'yoy-up' : '']);
   const aov = r => (r.orders ? '$' + (r.sales / r.orders).toFixed(2) : '—');
   const adNote = adFrom && adFrom > start ? ' · ads from ' + yoyDate(adFrom, false) : '';
-  const [cA, kA] = chg(all, allLy), [cZ, kZ] = chg(amz.sales, amzLy.sales), [cS, kS] = vsZero(shp.sales, shpLy.sales);
+  const [cZ, kZ] = chg(amz.sales, amzLy.sales);
   const sc = yoyScope(start, end);   // the period's calendar days and the brands, after each money card's label
-  $('yoyPAll').innerHTML =
-    yoyCard('sd-b-indigo', yoyLbl(NAME + ' sales', sc), yoyMoney(all), 'Amazon ' + yoyMoney(amz.sales) + ' · Shopify ' + yoyMoney(shp.sales))
-    + yoyCard('sd-b-orange', 'vs last year', cA, 'last year ' + yoyMoney(allLy) + (shpLy.sales ? '' : ' (Shopify $0)'), kA)
-    + yoyCard('sd-b-teal', 'Orders', yoyInt(amz.orders + shp.orders), yoyInt(amz.units + shp.units) + ' units')
-    + yoyCard('yoy-b-spend', yoyLbl(metaDays ? 'Ad spend' : 'Amazon ad spend', sc), spend || metaSpend ? yoyMoney(spend + metaSpend) : '—',
-      (metaDays ? 'Amazon ' + yoyMoney(spend) + ' · Meta ' + yoyMoney(metaSpend) + (metaDays < nDays ? ' (Meta ' + metaDays + ' of ' + nDays + ' days)' : '') : 'Meta not connected') + adNote)
-    + yoyCard('yoy-b-tacos', 'TACoS', spend || metaSpend ? pc(spend + metaSpend, adA + adS) : '—', (metaDays ? 'Amazon + Meta ads ÷ all sales' : 'Amazon ads ÷ all sales') + adNote)
-    + yoyCard('yoy-b-adsales', 'Channel split', all > 0 ? Math.round(aPct) + ' / ' + Math.round(100 - aPct) : '—',
-      `<span class="yoy-split" style="display:flex;margin:4px 0 8px"><i style="width:${aPct}%"></i><i style="width:${all > 0 ? 100 - aPct : 0}%"></i></span>Amazon ${pc(amz.sales, all)} · Shopify ${pc(shp.sales, all)}`);
   $('yoyPAmz').innerHTML =
     yoyCard('sd-b-cyan', yoyLbl(NAME + ' sales', sc), yoyMoney(amz.sales), yoyInt(amz.orders) + ' orders · ' + yoyInt(amz.units) + ' units')
     + yoyCard('sd-b-orange', 'vs last year', cZ, 'last year ' + yoyMoney(amzLy.sales) + ' · ' + yoyInt(amzLy.orders) + ' orders', kZ)
@@ -669,15 +514,6 @@ function yoyRenderPeriod(V, tot, lySame, lyDay) {
     + yoyCard('yoy-b-spend', yoyLbl('Ad spend', sc), spend ? yoyMoney(spend) : '—', adNote ? adNote.slice(3) : 'Products + Brands + Display')
     + yoyCard('yoy-b-tacos', 'TACoS', spend ? pc(spend, adA) : '—', 'ad spend ÷ Amazon sales' + adNote)
     + yoyCard('sd-b-indigo', 'Best day', best.amz ? yoyMoney(best.amz[1]) : '—', best.amz ? yoyDate(best.amz[0], false) : 'today is the first day');
-  yoyRenderBreakdown(start, end, amzK);
-  $('yoyPShop').innerHTML = shopOn
-    ? yoyCard('sd-b-cyan', yoyLbl(NAME + ' sales', sc), yoyMoney(shp.sales), yoyInt(shp.orders) + ' orders · ' + yoyInt(shp.units) + ' units')
-      + yoyCard('sd-b-orange', 'vs last year', cS, 'last year ' + yoyMoney(shpLy.sales) + (shpLy.sales ? '' : ' · the store opened in January 2026'), kS)
-      + yoyCard('sd-b-pink', 'Average order', aov(shp), '')
-      + yoyCard('yoy-b-organic', 'Share of all sales', pc(shp.sales, all), 'Shopify ÷ (Amazon + Shopify)')
-      + yoyCard('sd-b-teal', 'Orders a day', (shp.orders / Math.max(1, days.length + (live ? 1 : 0))).toFixed(1), 'over ' + (days.length + (live ? 1 : 0)) + ' day' + (days.length + (live ? 1 : 0) === 1 ? '' : 's') + (live ? ', today included' : ''))
-      + yoyCard('sd-b-indigo', 'Best day', best.shop ? yoyMoney(best.shop[1]) : '—', best.shop ? yoyDate(best.shop[0], false) : 'today is the first day')
-    : yoyCard('sd-b-cyan', 'Shopify', '—', 'This store’s history is still being read (about 60 days every 15 minutes)');
 }
 
 /* ---------- BY PRODUCT (Ravi, 2026-11-20: "Jan'25 to May'25 Ridhi month on month, Jan'25 to Mar'26 CPC — sales, ads /
@@ -722,32 +558,28 @@ function yoyRenderProducts() {
 
 /* ---------- TREND (Ravi, 2026-11-20: "add day by day and week by week") ----------
  * The same as live.html's renderTrend: the last 30 days, or the last 26 weeks Monday to Sunday, this year beside the same
- * weekday last year (364 days back), for the brand and channels on view. Days before the day on view come from the history
- * (?live=hist: Amazon SP/CPC, Shopify SHOP for Ridhi and SHOP_CPC for CPC), the day on view from the live figures; last
+ * weekday last year (364 days back), for the brand on view (Amazon only). Days before the day on view come from the history
+ * (?live=hist: Amazon SP/CPC), the day on view from the live figures; last
  * year's match for a live day is cut to the same time of day, as everywhere else on the screen. */
 let YOY_TREND = 'day';
 function yoyRenderTrend(V, tot, lySame, lyDay) {
   yoyLoadHist();                                     // a no-op unless ten minutes have passed
   const H = YOY_HIST;
   if (!H || !H.d) { $('yoyTrendNote').textContent = YOY_HIST_ERR ? 'Could not read the history: ' + YOY_HIST_ERR : 'Reading the history…'; ['yoyTrendK', 'yoyTrendChart', 'yoyTrendTable'].forEach(id => { $(id).innerHTML = ''; }); return; }
-  const amzK = V.keys, vw = $('paneYoy').dataset.view || 'both', amzOn = vw !== 'shop', shopOn = vw !== 'amz';
-  const SHOPK = { SP: 'SHOP', CPC: 'SHOP_CPC' }, T = V.day, sh = (d, n) => sdShift(d, n);
+  const amzK = V.keys, T = V.day, sh = (d, n) => sdShift(d, n);
   const lyFrac = T === sdToday() && lyDay.sales > 0 ? lySame.sales / lyDay.sales : 1;
-  const shopNow = amzK.flatMap(k => (((YOY[k] || {}).shop || {}).now || []));
-  const Z = () => ({ a: 0, s: 0, o: 0, haveA: false, haveS: false, spend: 0, adDays: 0 });
-  const put = (t, r, ch, f) => { if (!r) return; f = f || 1; if (ch === 'a') { t.a += (r[0] || 0) * f; t.haveA = true; } else { t.s += (r[0] || 0) * f; t.haveS = true; } t.o += (r[2] || 0) * f; };
+  const Z = () => ({ a: 0, o: 0, haveA: false, spend: 0, adDays: 0 });
+  const put = (t, r, f) => { if (!r) return; f = f || 1; t.a += (r[0] || 0) * f; t.haveA = true; t.o += (r[2] || 0) * f; };
   const day = (t, d) => {
-    if (d === T) {
-      if (amzOn) { t.a += tot.sales; t.o += tot.orders; t.haveA = true; }
-      if (shopOn) shopNow.forEach(r => { t.s += r.sales || 0; t.o += r.orders || 0; t.haveS = true; });
-    } else amzK.forEach(k => { if (amzOn) put(t, yoyAmzDay(H, k, d, T), 'a'); if (shopOn) put(t, (H.d[SHOPK[k]] || {})[d], 's'); });
-    if (amzOn) { let s = null; amzK.forEach(k => { const live = (((YOY[k] || {}).ads || {}).days || {})[d], old = ((H.ads || {})[k] || {})[d]; const v = live ? live.spend : old ? old[2] : null; if (v != null) s = (s || 0) + Number(v); }); if (s != null) { t.spend += s; t.adDays++; } }
+    if (d === T) { t.a += tot.sales; t.o += tot.orders; t.haveA = true; }
+    else amzK.forEach(k => put(t, yoyAmzDay(H, k, d, T)));
+    { let s = null; amzK.forEach(k => { const live = (((YOY[k] || {}).ads || {}).days || {})[d], old = ((H.ads || {})[k] || {})[d]; const v = live ? live.spend : old ? old[2] : null; if (v != null) s = (s || 0) + Number(v); }); if (s != null) { t.spend += s; t.adDays++; } }
   };
-  const lyDayOf = (t, d) => { const L = sh(d, -364), f = d === T ? lyFrac : 1; amzK.forEach(k => { if (amzOn) put(t, (H.d[k] || {})[L], 'a', f); if (shopOn) put(t, (H.d[SHOPK[k]] || {})[L] || [0, 0, 0], 's', f); }); };
+  const lyDayOf = (t, d) => { const L = sh(d, -364), f = d === T ? lyFrac : 1; amzK.forEach(k => put(t, (H.d[k] || {})[L], f)); };
   const dow = (new Date(T + 'T12:00:00Z').getUTCDay() + 6) % 7, B = [];
   if (YOY_TREND === 'week') { const mon = sh(T, -dow); for (let w = 25; w >= 0; w--) { const a = sh(mon, -7 * w), ds = []; for (let i = 0; i < 7; i++) { const d = sh(a, i); if (d <= T) ds.push(d); } B.push({ a, ds }); } }
   else for (let i = 29; i >= 0; i--) { const d = sh(T, -i); B.push({ a: d, ds: [d] }); }
-  B.forEach(b => { b.ty = Z(); b.ly = Z(); b.ds.forEach(d => { day(b.ty, d); lyDayOf(b.ly, d); }); b.part = b.ds.includes(T); b.v = (b.ty.haveA || b.ty.haveS) ? b.ty.a + b.ty.s : null; b.lv = b.ly.a + b.ly.s; });
+  B.forEach(b => { b.ty = Z(); b.ly = Z(); b.ds.forEach(d => { day(b.ty, d); lyDayOf(b.ly, d); }); b.part = b.ds.includes(T); b.v = b.ty.haveA ? b.ty.a : null; b.lv = b.ly.a; });
   const wk = YOY_TREND === 'week', unit = wk ? 'week' : 'day';
   const dn = (d, yr) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: yr ? 'numeric' : undefined });
   const lab = b => (wk ? dn(b.a, false).replace(/^\w+ /, '').replace(' ', '\n') : dn(b.a, false).replace(/^(\w+) /, '$1\n'));
@@ -764,28 +596,28 @@ function yoyRenderTrend(V, tot, lySame, lyDay) {
   const avg = done.length ? done.reduce((t, b) => t + b.v, 0) / done.length : 0, lyAvg = done.length ? done.reduce((t, b) => t + b.lv, 0) / done.length : 0;
   const span = wk ? 'Last 26 weeks' : 'Last 30 days';
   $('yoyTrendK').innerHTML =
-    yoyCard('sd-b-indigo', yoyLbl(span, yoyScope(B[0].a, T)), yoyMoney(tySum), yoyInt(has.reduce((t, b) => t + b.ty.o, 0)) + ' orders' + (amzOn && shopOn ? ' · Shopify ' + yoyMoney(has.reduce((t, b) => t + b.ty.s, 0)) : ''))
-    + yoyCard('sd-b-orange', 'vs last year', c, 'last year ' + yoyMoney(lySum) + (shopOn && !has.some(b => b.ly.s) ? ' (Shopify $0)' : ''), k)
+    yoyCard('sd-b-indigo', yoyLbl(span, yoyScope(B[0].a, T)), yoyMoney(tySum), yoyInt(has.reduce((t, b) => t + b.ty.o, 0)) + ' orders')
+    + yoyCard('sd-b-orange', 'vs last year', c, 'last year ' + yoyMoney(lySum), k)
     + yoyCard('sd-b-teal', 'Average a ' + unit, done.length ? yoyMoney(avg) : '—', done.length ? 'last year ' + yoyMoney(lyAvg) + ' · finished ' + unit + 's' : '')
     + yoyCard('sd-b-pink', 'Best ' + unit, best ? yoyMoney(best.v) : '—', best ? name(best) : '');
-  const missA = amzOn && B.some(b => !b.part && !b.ty.haveA), cpcNote = shopOn && amzK.includes('CPC') && H.shopCpcFrom && H.shopCpcFrom > B[0].a;
-  $('yoyTrendNote').textContent = `${span}${wk ? ', Monday to Sunday' : ''} · ${amzOn && shopOn ? 'Amazon + Shopify' : amzOn ? 'Amazon' : 'Shopify'}, ${amzK.map(x => YOY_BRANDS[x]).join(' + ')} · against the same weekday last year`
-    + (cpcNote ? ` · CPC Shopify from ${dn(H.shopCpcFrom, false)} (still filling in)` : '') + (missA ? ' · days the history has not reached yet show no bar' : '');
+  const missA = B.some(b => !b.part && !b.ty.haveA);
+  $('yoyTrendNote').textContent = `${span}${wk ? ', Monday to Sunday' : ''} · Amazon, ${amzK.map(x => YOY_BRANDS[x]).join(' + ')} · against the same weekday last year`
+    + (missA ? ' · days the history has not reached yet show no bar' : '');
   const pct = (a, b) => { if (!b) return '—'; const p = Math.round((a / b - 1) * 100); return `<span class="${p >= 0 ? 'yoy-up' : 'yoy-down'}">${p > 0 ? '+' : ''}${p}%</span>`; };
-  const pc = (a, b) => (b > 0 ? (a / b * 100).toFixed(1) + '%' : '—'), split = amzOn && shopOn;
-  $('yoyTrendTable').innerHTML = `<table class="yoy-tbl"><thead><tr><th>${wk ? 'Week of' : 'Day'}</th>${split ? '<th>Amazon</th><th>Shopify</th>' : ''}<th>Sales</th><th>Orders</th><th>Last year</th><th>Change</th>${amzOn ? '<th>Ad spend</th><th>TACoS</th>' : ''}</tr></thead><tbody>`
+  const pc = (a, b) => (b > 0 ? (a / b * 100).toFixed(1) + '%' : '—');
+  $('yoyTrendTable').innerHTML = `<table class="yoy-tbl"><thead><tr><th>${wk ? 'Week of' : 'Day'}</th><th>Sales</th><th>Orders</th><th>Last year</th><th>Change</th><th>Ad spend</th><th>TACoS</th></tr></thead><tbody>`
     + B.slice().reverse().map(b => { const t = b.ty, so = b.part ? ' <span class="muted">(so far)</span>' : '';
-      return `<tr><td>${dn(b.a, wk)}${wk && b.part ? ' · to today' : ''}</td>${split ? `<td>${t.haveA ? yoyMoney(t.a) : '—'}</td><td>${t.haveS ? yoyMoney(t.s) : '—'}</td>` : ''}<td>${b.v != null ? yoyMoney(b.v) + so : '—'}</td><td>${b.v != null ? yoyInt(t.o) : ''}</td><td>${yoyMoney(b.lv)}</td><td>${b.v != null ? pct(b.v, b.lv) : ''}</td>`
-        + (amzOn ? `<td>${t.adDays ? yoyMoney(t.spend) + (t.adDays < b.ds.length ? ' (' + t.adDays + 'd)' : '') : '—'}</td><td>${t.adDays && b.v ? pc(t.spend, b.v) : '—'}</td>` : '') + '</tr>'; }).join('')
+      return `<tr><td>${dn(b.a, wk)}${wk && b.part ? ' · to today' : ''}</td><td>${b.v != null ? yoyMoney(b.v) + so : '—'}</td><td>${b.v != null ? yoyInt(t.o) : ''}</td><td>${yoyMoney(b.lv)}</td><td>${b.v != null ? pct(b.v, b.lv) : ''}</td>`
+        + `<td>${t.adDays ? yoyMoney(t.spend) + (t.adDays < b.ds.length ? ' (' + t.adDays + 'd)' : '') : '—'}</td><td>${t.adDays && b.v ? pc(t.spend, b.v) : '—'}</td>` + '</tr>'; }).join('')
     + '</tbody></table>';
 }
 
 /* ---------- EVENTS (Ravi, 2026-11-20: "a literal Events tab — what the events are, and how we did") ----------
  * The same as live.html's renderEvents. Amazon's US shopping events, this year and last; to add next year's, one more line in
- * d, by year, [first day, last day] in Pacific dates. Each card: what the event is; sales on its days (Amazon + Shopify, from
+ * d, by year, [first day, last day] in Pacific dates. Each card: what the event is; Amazon sales on its days (from
  * the nightly history and today's live figures); against last year's event (a running one: the same number of days, the last
  * cut to the same moment); against our normal days (the 14 before it); ad spend and TACoS where ad figures reach; the best
- * day; and the days side by side with last year's. Shopify's first sale was 28 Dec 2025, so 2025 events are Amazon only. */
+ * day; and the days side by side with last year's. */
 const YOY_EVENTS = [
   { name: 'Big Spring Sale', what: '7 days · open to all shoppers, with Prime-exclusive deals', d: { 2025: ['2025-03-25', '2025-03-31'], 2026: ['2026-03-25', '2026-03-31'] } },
   { name: 'Prime Day', what: '4 days · Prime members only', d: { 2025: ['2025-07-08', '2025-07-11'], 2026: ['2026-06-23', '2026-06-26'] } },
@@ -793,29 +625,22 @@ const YOY_EVENTS = [
   { name: 'Black Friday Week & Cyber Monday', what: '12 days · Thanksgiving 26 Nov, Black Friday 27 Nov, Cyber Monday 30 Nov', d: { 2025: ['2025-11-20', '2025-12-01'], 2026: ['2026-11-19', '2026-11-30'] } },
 ];
 function yoyRenderEvents(V, tot, lySame, lyDay, H) {
-  const T = V.day, Y = Number(T.slice(0, 4)), amzK = V.keys, view = $('paneYoy').dataset.view || 'both', live = T === sdToday();
+  const T = V.day, Y = Number(T.slice(0, 4)), amzK = V.keys, live = T === sdToday();
   const lyFrac = live && lyDay.sales > 0 ? lySame.sales / lyDay.sales : 1;
   const span = (a, b) => { const r = []; for (let d = a; d <= b; d = sdShift(d, 1)) r.push(d); return r; };
-  // Shopify: each brand's own store — Ridhi's history SHOP (nightly), CPC's SHOP_CPC (built by the backend) — and today live.
-  const SHOPK = { SP: 'SHOP', CPC: 'SHOP_CPC' }, shopOn = view !== 'amz', amzOn = view !== 'shop';
-  const shNow = amzK.flatMap(k => ((YOY[k] || {}).shop || {}).now || []);
-  const shopToday = shNow.reduce((t, r) => t + (r.sales || 0), 0), shopTodayO = shNow.reduce((t, r) => t + (r.orders || 0), 0);
   const pc = (a, b) => (b > 0 ? (a / b * 100).toFixed(1) + '%' : '—');
   const chg = (a, b) => { if (!b) return ['—', '']; const p = Math.round((a / b - 1) * 100); return [(p > 0 ? '+' : '') + p + '%', p >= 0 ? 'yoy-up' : 'yoy-down']; };
   const day = d => {
-    let a = 0, sp = 0, o = 0;
-    if (amzOn) {
-      if (d === T) { a = tot.sales; o += tot.orders; }
-      else amzK.forEach(k => {
-        const r = yoyAmzDay(H, k, d, T);
-        if (r) { a += r[0]; o += r[2]; }
-      });
-    }
-    if (shopOn) { if (d === T) { sp = shopToday; o += shopTodayO; } else amzK.forEach(k => { const r = (H.d[SHOPK[k]] || {})[d]; if (r) { sp += r[0]; o += r[2]; } }); }
-    return { s: a + sp, o, a, sp };
+    let a = 0, o = 0;
+    if (d === T) { a = tot.sales; o += tot.orders; }
+    else amzK.forEach(k => {
+      const r = yoyAmzDay(H, k, d, T);
+      if (r) { a += r[0]; o += r[2]; }
+    });
+    return { s: a, o, a };
   };
   const adOn = d => { let s = null; amzK.forEach(k => { const lv = ((YOY[k].ads || {}).days || {})[d], old = ((H.ads || {})[k] || {})[d]; const v = lv ? lv.spend : old ? old[2] : null; if (v != null) s = (s || 0) + Number(v); }); return s; };
-  const sum = ds => ds.reduce((t, d) => { const x = day(d); t.s += x.s; t.o += x.o; t.a += x.a; t.sp += x.sp; return t; }, { s: 0, o: 0, a: 0, sp: 0 });
+  const sum = ds => ds.reduce((t, d) => { const x = day(d); t.s += x.s; t.o += x.o; t.a += x.a; return t; }, { s: 0, o: 0, a: 0 });
   const cards = YOY_EVENTS.map(ev => {
     const [a, b] = ev.d[Y] || [], [la, lb] = ev.d[Y - 1] || [];
     if (!a) return null;
@@ -827,8 +652,7 @@ function yoyRenderEvents(V, tot, lySame, lyDay, H) {
     // Per day: a live event's today counts as the part of a day that has gone by (last year's shape), not as a whole day.
     const daysIn = state === 'live' && done.includes(T) ? k - 1 + lyFrac : k;
     const base = sum(span(sdShift(a, -14), sdShift(a, -1))), baseDay = base.s / 14, perDay = daysIn > 0 ? ty.s / daysIn : 0;
-    // Amazon's ad spend only when Amazon is on view: against Shopify alone it would be someone else's spend.
-    let spend = 0, adDays = 0; if (amzOn) done.forEach(d => { const v = adOn(d); if (v != null) { spend += v; adDays++; } });
+    let spend = 0, adDays = 0; done.forEach(d => { const v = adOn(d); if (v != null) { spend += v; adDays++; } });
     const best = done.map(d => [d, day(d).s]).sort((x, y) => y[1] - x[1])[0];
     const pill = state === 'live' ? `Live · day ${k} of ${n}` : state === 'done' ? 'Done' : `In ${Math.round((Date.parse(a) - Date.parse(T)) / 864e5)} days`;
     const [cL, kL] = chg(ty.s, lyT.s);
@@ -838,10 +662,10 @@ function yoyRenderEvents(V, tot, lySame, lyDay, H) {
         + N('Last year per day', ly.length ? yoyMoney(lyAll.s / ly.length) : '—', yoyInt(lyAll.o) + ' orders')
         + N('Our normal day now', yoyMoney(baseDay), 'average of the last 14 days')
         + N('Starts', yoyDate(a, false), n + ' days')
-      : N('Sales' + (state === 'live' ? ' so far' : ''), yoyMoney(ty.s), amzOn && shopOn ? 'Amazon ' + yoyK(ty.a) + ' · Shopify ' + yoyK(ty.sp) : yoyInt(ty.o) + ' orders')
-        + N('vs last year', cL, (state === 'live' ? 'first ' + k + ' days' : 'whole event') + ': ' + yoyMoney(lyT.s) + (shopOn && !lyT.sp ? ' (Shopify $0)' : ''), kL)
+      : N('Sales' + (state === 'live' ? ' so far' : ''), yoyMoney(ty.s), yoyInt(ty.o) + ' orders')
+        + N('vs last year', cL, (state === 'live' ? 'first ' + k + ' days' : 'whole event') + ': ' + yoyMoney(lyT.s), kL)
         + N('Lift vs normal', baseDay > 0 && k ? (perDay / baseDay).toFixed(1) + '×' : '—', yoyMoney(perDay) + '/day vs ' + yoyMoney(baseDay) + '/day before')
-        + N('Ad spend · TACoS', adDays ? yoyK(spend) : '—', adDays ? 'TACoS ' + pc(spend, ty.a + ty.sp) + (adDays < k ? ' · ' + adDays + ' of ' + k + ' days' : '') : amzOn ? 'no ad figures for these days' : 'Meta not connected yet');
+        + N('Ad spend · TACoS', adDays ? yoyK(spend) : '—', adDays ? 'TACoS ' + pc(spend, ty.a) + (adDays < k ? ' · ' + adDays + ' of ' + k + ' days' : '') : 'no ad figures for these days');
     const W2 = 420, H2 = 96, m = Math.max(n, ly.length), slot = (W2 - 10) / m, bw = Math.min(26, slot / 2.4);
     const vals = all.map(d => (d <= T ? day(d).s : null)), lv = ly.map(d => day(d).s), mx = Math.max(1, ...vals.filter(v => v != null), ...lv);
     let svg = `<svg viewBox="0 0 ${W2} ${H2 + 14}" role="img" aria-label="${ev.name} day by day">`;
@@ -874,7 +698,7 @@ function yoyRenderEvents(V, tot, lySame, lyDay, H) {
     const box = arts[j] && arts[j].querySelector('.yoy-ev-mini'), svg = box && box.querySelector('svg');
     if (svg) yoyWire(box, svg, c.wire);
   });
-  $('yoyPnote').innerHTML = `<b>Amazon shopping events ${Y}</b> · ${amzOn && shopOn ? 'Amazon + Shopify' : amzOn ? 'Amazon' : 'Shopify'} · `
+  $('yoyPnote').innerHTML = `<b>Amazon shopping events ${Y}</b> · Amazon · `
     + (live ? `today to ${yoyTime(V.asOf)} PT · ` : '') + `history to ${H.through ? yoyDate(H.through, false) : '—'} · lift = sales a day during the event ÷ the 14 days before it`;
 }
 
@@ -1038,17 +862,8 @@ new MutationObserver(ms => ms.forEach(m => {
   el.classList.remove('yoy-flash'); void el.offsetWidth; el.classList.add('yoy-flash');
 })).observe($('paneYoy'), { subtree: true, childList: true, characterData: true });
 
-// The channel toggle (Ravi, 2026-11-20): only shows or hides sections — every figure is still worked out, so switching is instant.
-function yoySetChan(v) {
-  $('paneYoy').dataset.view = v;
-  $('yoyChan').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === v));
-  if (YOY_KEY) yoyRender();                          // the event cards and the trend follow the channel picker
-}
-$('yoyChan').querySelectorAll('button').forEach(b => b.onclick = () => {
-  yoySetChan(b.dataset.v);
-  try { localStorage.setItem('yoy.chan', b.dataset.v); } catch (e) { /* no storage */ }
-});
-try { const c = localStorage.getItem('yoy.chan'); yoySetChan(['both', 'amz', 'shop'].includes(c) ? c : 'both'); } catch (e) { yoySetChan('both'); }
+// No channel toggle since 19 Dec 2026 (no Shopify): the screen is Amazon's only. An old "yoy.chan" choice in the browser is dropped.
+try { localStorage.removeItem('yoy.chan'); } catch (e) { /* no storage */ }
 // The period picker: Day = today by the hour; the others read the history (once, then every ten minutes) and redraw.
 function yoySetPeriod(p) {
   YOY_PERIOD = p; $('paneYoy').dataset.period = p;
@@ -1083,7 +898,7 @@ try {
  * screen has them for the brand(s) on view: the day by the hour against the matching day last year and the same day last
  * week (the hourly table, with the running totals the line chart draws), and the From–To run day by day against the same
  * days last year (the run's table). Summary: the day, the comparison, the cards' figures (by the same time on a live day,
- * exactly as yoyRender works them out), the day's ad figures and the run's four figures. The other periods, Shopify and By
+ * exactly as yoyRender works them out), the day's ad figures and the run's four figures. The other periods and By
  * product (drawn by public/products.js, which keeps its own CSV) are not in it. Reads only: no figure on the page changes. */
 function yoyXlSpec() {
   const V = yoyView();
@@ -1166,9 +981,9 @@ function yoyXlSpec() {
     winNote: `${live ? `today to ${yoyTime(V.asOf)} PT` : 'the whole day'} (Amazon.com's day, Pacific) · compared with ${V.ly} (${mode}) and ${V.lw} (last week)${live ? ', both by the same time' : ''}${runTxt}`,
     sources: [['Amazon sales (Sales API)', V.asOf || ''], ['Amazon ad report', adAt], ['Read from', YOY_PD ? 'Sellora backend' : 'old backend']],
     filters: [['Brand', YOY_BRAND === 'ALL' ? 'Ridhi + CPC' : YOY_BRANDS[YOY_BRAND] || YOY_BRAND], ['Compared with', mode], ['Run', `${$('yoyFrom').value} to ${$('yoyTo').value}`],
-      ['Period on screen', YOY_PERIOD === 'day' ? '' : YOY_PERIOD], ['Channel on screen', ($('paneYoy').dataset || {}).view || '']],
+      ['Period on screen', YOY_PERIOD === 'day' ? '' : YOY_PERIOD]],
     totals,
-    note: 'Amazon only. The Week / Month / Quarter / Year / Events periods, Shopify and By product (its own CSV) are not in this file.',
+    note: 'Amazon only. The Week / Month / Quarter / Year / Events periods and By product (its own CSV) are not in this file.',
     sheets,
   };
 }

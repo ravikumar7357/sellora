@@ -7,7 +7,7 @@ import { isSpWrite, knownRead } from '../src/core/amazon/writes.ts';
 import { MemoryCacheDocStore } from '../src/core/gas/cache-doc.ts';
 import { MemoryPropertyStore } from '../src/core/gas/properties.ts';
 import { liveIso_, liveShift_ } from '../src/modules/sales/live.ts';
-import { META_ENV, MP, SHOP_ENV, SHOP_SP, salesServer, same, type ShopReq } from './sales-standin.ts';
+import { META_ENV, MP, SHOP_ENV, salesServer, same } from './sales-standin.ts';
 import type { Req } from './listing-standin.ts';
 
 const NOW = Date.parse('2026-12-08T20:00:00Z');
@@ -64,7 +64,7 @@ test('live:yoy today (SP): the day so far by hour, last year and last week whole
   const api = salesApi();
   const s = await salesServer({ amazon: api.h });
   const y = await s.get('live=yoy&brand=SP&day=2026-12-08&ly=2025-12-09');
-  same(Object.keys(y), ['ok', 'brand', 'asOf', 'day', 'ly', 'lw', 'now', 'last', 'lastWeek', 'week', 'ads', 'shop', 'meta']);
+  same(Object.keys(y), ['ok', 'brand', 'asOf', 'day', 'ly', 'lw', 'now', 'last', 'lastWeek', 'week', 'ads', 'meta']);   // no shop (19 Dec 2026)
   same([y.ok, y.brand, y.asOf, y.day, y.ly, y.lw], [true, 'SP', '2026-12-08T20:00:00.000Z', '2026-12-08', '2025-12-09', '2026-12-01']);
   same(y.now, two('2026-12-08T00:00:00-08:00', 1));
   same(api.seen, [
@@ -73,8 +73,8 @@ test('live:yoy today (SP): the day so far by hour, last year and last week whole
     { brand: 'SP', start: '2026-12-01T00:00:00-08:00', end: '2026-12-02T00:00:00-08:00', gran: 'Hour' },    // last week, whole
     { brand: 'SP', start: '2026-12-02T00:00:00-08:00', end: '2026-12-08T20:00:00.000Z', gran: 'Day' },      // the 7 days
   ]);
-  // nothing stored, no Shopify, no Meta: ads null, shop names the brand, meta not configured
-  same([y.ads, y.shop, y.meta], [null, { err: 'no Shopify store set up for SP' }, { configured: false }]);
+  // nothing stored, no Meta: ads null, meta not configured
+  same([y.ads, y.meta], [null, { configured: false }]);
   // again: last year and last week come from the script cache; today and the week are asked again
   await s.get('live=yoy&brand=SP&day=2026-12-08&ly=2025-12-09');
   same(api.seen.slice(4).map(m => m.gran + ' ' + m.start), ['Hour 2026-12-08T00:00:00-08:00', 'Day 2026-12-02T00:00:00-08:00']);
@@ -144,94 +144,17 @@ test('live:yoy ads: what LIVE_ADS_<b> holds, the three types added up by day; th
   await n.app.close();
 });
 
-/* ---- Shopify on the live page ---- */
-const sOrder = (id: number, at: string, items: [number, string][], fin = 'paid') =>
-  ({ id, created_at: at, financial_status: fin, line_items: items.map(([quantity, price]) => ({ quantity, price })) });
-/** byDay[day] = page 1 of that day's orders; byDay['page2:P<day>'], when there, = page 2 (page 1 then carries the Link). */
-function shopStandIn(byDay: Record<string, unknown[]>) {
-  return (r: ShopReq) => {
-    const u = new URL(r.url);
-    if (u.searchParams.get('page_info')) return { json: { orders: byDay['page2:' + u.searchParams.get('page_info')] ?? [] } };
-    const day = (u.searchParams.get('created_at_min') ?? '').slice(0, 10);
-    const next = byDay['page2:P' + day] ? `<https://${r.store}${u.pathname}?limit=250&page_info=P${day}>; rel="next", <https://x/prev?page_info=Z>; rel="previous"` : undefined;
-    return { json: { orders: byDay[day] ?? [] }, ...(next ? { link: next } : {}) };
-  };
-}
-type ShopReqAnswer = { status?: number; json?: unknown; text?: string } | undefined;
-const hours = (n: number, set: Record<number, [number, number, number]> = {}) =>
-  Array.from({ length: n }, (_, h) => (set[h] ? { orders: set[h]![0], units: set[h]![1], sales: set[h]![2] } : { orders: 0, units: 0, sales: 0 }));
-
-test('live:yoy shop: the brand\'s store by PACIFIC hour; today up to the running hour, finished days 24 (cached); voided out; next pages followed; read-only GETs', async t => {
+/* ---- No Shopify (19 Dec 2026, Vansh — a deliberate change: we sell only on Amazon) ---- */
+test('live:yoy never asks Shopify, both brands, even with every SHOPIFY_* setting set: no shop field, nothing sent to a store', async t => {
   fixClock(); t.after(() => mock.timers.reset());
-  const byDay: Record<string, unknown[]> = {
-    '2026-12-08': [
-      sOrder(1, '2026-12-08T01:15:00-08:00', [[2, '10.005'], [1, '5']]),
-      sOrder(2, '2026-12-08T11:59:00-08:00', [[1, '3.10']]),
-      sOrder(3, '2026-12-08T03:00:00-08:00', [[9, '99']], 'voided'),
-      sOrder(4, '2026-12-07T23:59:00-08:00', [[1, '1']]),            // the day before (Pacific): left out
-    ],
-    'page2:P2026-12-08': [sOrder(5, '2026-12-08T11:00:00-05:00', [[1, '7']])],   // 08:00 Pacific
-    '2025-12-09': [sOrder(6, '2025-12-09T23:30:00-08:00', [[1, '20']])],
-  };
-  const s = await salesServer({ amazon: salesApi().h, env: SHOP_ENV, shopify: shopStandIn(byDay) });
-  const y = await s.get('live=yoy&brand=SP&day=2026-12-08&ly=2025-12-09');
-  same(Object.keys(y.shop), ['now', 'last', 'lastWeek', 'fourWk', 'fourWkDay']);
-  same(y.shop.now, hours(13, { 1: [1, 3, 25.01], 8: [1, 1, 7], 11: [1, 1, 3.1] }));     // 12:00 now: hours 0 … 12
-  same(y.shop.last, hours(24, { 23: [1, 1, 20] }));
-  same([y.shop.lastWeek, y.shop.fourWk, y.shop.fourWkDay], [hours(24), hours(24), '2026-11-10']);
-  // the requests: Ridhi's store, the token in its header, Pacific day bounds (today: up to now); then page 2
-  same(s.outside.map(r => r.method + ' ' + decodeURIComponent(r.url.replace('https://' + SHOP_SP + '/admin/api/2024-10', '')).replace(/&fields=id,created_at,financial_status,line_items/, '')), [
-    'GET /orders.json?status=any&limit=250&created_at_min=2026-12-08T00:00:00-08:00&created_at_max=2026-12-08T20:00:00.000Z',
-    'GET /orders.json?limit=250&page_info=P2026-12-08',
-    'GET /orders.json?status=any&limit=250&created_at_min=2025-12-09T00:00:00-08:00&created_at_max=2025-12-10T00:00:00-08:00',
-    'GET /orders.json?status=any&limit=250&created_at_min=2026-12-01T00:00:00-08:00&created_at_max=2026-12-02T00:00:00-08:00',
-    'GET /orders.json?status=any&limit=250&created_at_min=2026-11-10T00:00:00-08:00&created_at_max=2026-11-11T00:00:00-08:00',
-  ]);
-  assert.ok(s.outside.every(r => r.headers['X-Shopify-Access-Token'] === 'shpat_sp'));
-  // again: only today is asked (the finished days are cached)
-  await s.get('live=yoy&brand=SP&day=2026-12-08&ly=2025-12-09');
-  same(s.outside.slice(5).map(r => new URL(r.url).searchParams.get('created_at_min') ?? 'page'), ['2026-12-08T00:00:00-08:00', 'page']);
+  const s = await salesServer({ amazon: salesApi().h, env: SHOP_ENV, shopify: () => { throw new Error('Shopify was asked'); } });
+  for (const [brand, ly] of [['SP', '2025-12-09'], ['CPC', '2025-12-09']]) {
+    const y = await s.get('live=yoy&brand=' + brand + '&day=2026-12-08&ly=' + ly);
+    same([y.ok, y.brand, 'shop' in y], [true, brand, false]);
+    same(Object.keys(y), ['ok', 'brand', 'asOf', 'day', 'ly', 'lw', 'now', 'last', 'lastWeek', 'week', 'ads', 'meta']);
+  }
+  same(s.outside, []);                                                     // no store (and no Meta: not set here)
   await s.app.close();
-});
-
-test('live:yoy shop, CPC: CPC\'s store (the admin.shopify.com address understood, the token trimmed); no CPC token = the old message', async t => {
-  fixClock(); t.after(() => mock.timers.reset());
-  const s = await salesServer({ amazon: salesApi().h, env: SHOP_ENV, shopify: shopStandIn({}) });
-  same((await s.get('live=yoy&brand=CPC&day=2026-12-07&ly=2025-12-08')).shop.now, hours(24));
-  assert.ok(s.outside.length === 4 && s.outside.every(r => (r as ShopReq).store === 'cpc-test.myshopify.com' && r.headers['X-Shopify-Access-Token'] === 'shpat_cpc'));
-  await s.app.close();
-  const n = await salesServer({ amazon: salesApi().h, env: { SHOPIFY_STORE: SHOP_SP, SHOPIFY_TOKEN: 'shpat_sp' }, shopify: shopStandIn({}) });
-  same((await n.get('live=yoy&brand=CPC&day=2026-12-07&ly=2025-12-08')).shop, { err: 'no Shopify store set up for CPC' });
-  assert.equal(n.outside.length, 0);
-  await n.app.close();
-});
-
-test('live:yoy shop errors: Shopify down, a 401, 429 then fine (waits 2.5 s), five 429s, no store set, an app SECRET as token — Shopify.gs\'s texts; Amazon still answers', async t => {
-  fixClock(); t.after(() => mock.timers.reset());
-  const q = 'live=yoy&brand=SP&day=2026-12-07&ly=2025-12-08';
-  const run = async (env: Record<string, string>, shopify: (r: ShopReq) => ShopReqAnswer) => {
-    const s = await salesServer({ amazon: salesApi().h, env, shopify: shopify as never });
-    const y = await s.get(q);
-    await s.app.close();
-    assert.equal(y.ok, true);
-    assert.equal(y.now.length, 3);
-    return { shop: y.shop, sleeps: s.sleeps, n: s.outside.length };
-  };
-  const down = await run(SHOP_ENV, () => { throw new Error('ECONNREFUSED'); });
-  same(down.shop, { err: ('Address unavailable: https://' + SHOP_SP + '/admin/api/2024-10/orders.json?status=any&limit=250&fields=id,created_at,financial_status,line_items&created_at_min=2026-12-07T00%3A00%3A00-08%3A00&created_at_max=2026-12-08T00%3A00%3A00-08%3A00').slice(0, 200) });
-  same((await run(SHOP_ENV, () => ({ status: 401, text: '{"errors":"[API] Invalid API key or access token"}' }))).shop,
-    { err: 'Shopify 401: {"errors":"[API] Invalid API key or access token"}' });
-  let k = 0;
-  const once = await run(SHOP_ENV, () => (k++ === 0 ? { status: 429, text: 'slow down' } : { json: { orders: [] } }));
-  same([once.shop.now, once.sleeps], [hours(24), [2500]]);
-  const busy = await run(SHOP_ENV, () => ({ status: 429, text: 'slow down' }));
-  same([busy.shop, busy.sleeps, busy.n], [{ err: 'Shopify: too many 429s (rate limit) â€” try again.' }, [2500, 2500, 2500, 2500, 2500], 5]);
-  same((await run({ SHOPIFY_TOKEN: 'shpat_sp' }, () => undefined)).shop,
-    { err: 'SHOPIFY_STORE missing â€” set it (e.g. mystore.myshopify.com) in Script Properties.' });
-  same((await run({ SHOPIFY_TOKEN: 'shpss_secret', SHOPIFY_STORE: SHOP_SP }, () => undefined)).shop,
-    { err: "SHOPIFY_TOKEN holds the app's SECRET (shpss_...), not an Admin API access token (shpat_...)." });
-  same((await run({ SHOPIFY_TOKEN: 'shpat_sp', SHOPIFY_STORE: 'https://admin.shopify.com' }, () => undefined)).shop,
-    { err: 'SHOPIFY_STORE is the admin URL. Use the myshopify domain instead, e.g. "yourstore.myshopify.com" (Shopify Admin â†’ Settings â†’ Domains).' });
 });
 
 /* ---- Meta ---- */
@@ -357,14 +280,14 @@ async function histDocs() {
   return docs;
 }
 
-test('live:hist: finished days only (800 back), "recent" laid over the nightly, CPC\'s Shopify, the ad archive added up over the nightly Products figure', async t => {
+test('live:hist: finished days only (800 back), "recent" laid over the nightly, the ad archive added up over the nightly Products figure; no Shopify (an old SHOP / shopCPC is not handed on)', async t => {
   fixClock(); t.after(() => mock.timers.reset());
   const s = await salesServer({ docs: await histDocs() });
   const h = await s.get('live=hist&day=2026-12-08');
   same(h, { ok: true, at: '2026-12-08 05:47', through: '2026-12-07', from: '2024-09-29',
     d: { SP: { '2024-09-29': [2, 2, 2], '2026-12-06': [10, 1, 1], '2026-12-07': [50, 5, 5] },
-      CPC: { '2026-12-07': [7, 7, 7] }, SHOP: { '2026-12-01': [3, 3, 3], '2026-12-02': [4, 4, 4] }, SHOP_CPC: { '2026-12-05': [8, 8, 8] } },
-    shopCpcFrom: '2025-01-01', recentAt: '2026-12-08T19:45:00Z',
+      CPC: { '2026-12-07': [7, 7, 7] } },
+    recentAt: '2026-12-08T19:45:00Z',
     ads: { SP: { '2026-12-05': [1, 1, 1.5, 1, 2], '2026-12-06': [15, 3, 4.44, 1, 10.01], '2026-12-08': [1, 1, 1, 1, 1] }, CPC: {} },
     adsAt: '2026-12-08 05:50' });
   // a bad or missing day = today (Pacific) — same answer
@@ -375,7 +298,7 @@ test('live:hist: finished days only (800 back), "recent" laid over the nightly, 
 
 test('live:hist with nothing written yet, and with no database: empty slices, not an error', async t => {
   fixClock(); t.after(() => mock.timers.reset());
-  const want = { ok: true, at: '', through: '', from: '2024-09-29', d: { SP: {}, CPC: {}, SHOP: {}, SHOP_CPC: {} }, shopCpcFrom: '', recentAt: '', ads: { SP: {}, CPC: {} }, adsAt: '' };
+  const want = { ok: true, at: '', through: '', from: '2024-09-29', d: { SP: {}, CPC: {} }, recentAt: '', ads: { SP: {}, CPC: {} }, adsAt: '' };
   for (const docs of [undefined, null]) {
     const s = await salesServer({ docs });
     same(await s.get('live=hist&day=2026-12-08'), want);

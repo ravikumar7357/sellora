@@ -6,7 +6,7 @@
  *          top products (sales/sales-charts.js).
  * Does — THE MOVERS (code, no AI: this decides everything): the last FINISHED week (Sunday → Saturday, US Pacific days, the
  *   PPC & Organic weeks) against the week before, per brand (Ridhi, CPC, Both = Ridhi + CPC), from PPC weekly sales per ASIN
- *   (docs/sales-metrics.md "PPC weekly sales": the Orders workbooks per ASIN, no Shopify). Products are grouped by parent (Listing
+ *   (docs/sales-metrics.md "PPC weekly sales": the Orders workbooks per ASIN). Products are grouped by parent (Listing
  *   Health's parent, as PPC & Organic does; an ASIN it never saw stands alone). The biggest $ drops and gains (at most VI_TOP each,
  *   VI_BARS bars) are the movers; "everything else" is the rest, so movers + everything else = the brand's change TO THE CENT
  *   (viCompute checks it, in whole cents, and says so if it ever did not). A second line: the same week last year (52 weeks back) —
@@ -30,7 +30,7 @@
  *   written here from the movers (viRuleText: always works, free). The bars and tiles never need AI. An answer is kept in this browser
  *   (localStorage VI_LS) per brand + week + movers, so Refresh re-reads the data and never asks Claude twice for the same movers.
  * READS ONLY, through the existing read-only loaders: PPC & Organic's store (WEEKLY, else the Dashboard's own copy — dashLoadAds), the
- *   nightly per-day cache (baCall cache: 'dailyAsin'), Amazon stock (stock/{brand}, only with Listing Health / Inventory Age / Shopify
+ *   nightly per-day cache (baCall cache: 'dailyAsin'), Amazon stock (stock/{brand}, only with Listing Health / Inventory Age
  *   rights, as Ads Health reads it) and Listing Health's snapshot for the parents (loadHealthCache, as Parent Listing Review does).
  *   NEVER wNightly (it saves), an Amazon refresh or a write anywhere but this browser.
  * Main functions: viCompute (pure: the movers, drivers and check), viDriver, viRuleText, viAiFacts, viNumbersOk, viLoad, viDraw,
@@ -215,7 +215,7 @@ function viCompute(opt) {
 }
 
 /** Last week against the same week last year, both from the Sales Dashboard's daily history ({ SP: { day: [sales, units, orders] } }):
- *  { now, was, d, pct } in cents, or null when that history does not hold every day of both weeks. Both = Ridhi + CPC (no Shopify). */
+ *  { now, was, d, pct } in cents, or null when that history does not hold every day of both weeks. Both = Ridhi + CPC. */
 function viLyLine(daily, brand, wk) {
   if (!daily) return null;
   const chans = brand === 'ALL' ? ['SP', 'CPC'] : [brand];
@@ -338,7 +338,7 @@ function viLoad(force) {
       for (let i = 0; !H_LOADED && dashH() && i < 400; i++) await new Promise(r => setTimeout(r, 50));
       if (!H_LOADED && viCan('health') && typeof loadHealthCache === 'function') await loadHealthCache();
     } catch (e) { /* products stand alone */ }
-    if (viCan('health') || viCan('age') || viCan('shop')) {
+    if (viCan('health') || viCan('age')) {
       await Promise.all(['SP', 'CPC'].map(async b => {
         try {
           const snap = await stockSnap(b);
@@ -433,7 +433,7 @@ function viBoxHtml(res, sum, brand, open) {
   const head = t.d ? `Revenue ${viFell(t.d)} ${viMoney(Math.abs(t.d))}` : 'Revenue held level';
   const badge = t.pct == null ? '' : `<span class="sdx-delta ${t.d < 0 ? 'down' : 'up'}">${t.d < 0 ? '▼' : '▲'} ${Math.abs(t.pct).toFixed(1)}%</span>`;
   const stockAt = Object.entries(res.asOf.stock || {}).filter(([, a]) => a).map(([b, a]) => `${VI_BRAND_NAME[b] || b} ${viDay(a)}`).join(', ');
-  const src = `From PPC weekly sales: the Orders workbooks per ASIN, Sunday–Saturday weeks, US Pacific days, no Shopify. Sales as at ${res.asOf.sales || '—'}`
+  const src = `From PPC weekly sales: the Orders workbooks per ASIN, Sunday–Saturday weeks, US Pacific days. Sales as at ${res.asOf.sales || '—'}`
     + `${res.asOf.days ? '; days without a sale from the nightly run of ' + res.asOf.days : ''}${stockAt ? '; FBA stock as of ' + stockAt : ''}.`
     + (res.ly ? ` Same week last year from the Sales Dashboard's figures: ${viMoney(res.ly.was)} → ${viMoney(res.ly.now)}.` : '');
   const others = res.groups - res.movers.length;

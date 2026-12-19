@@ -909,7 +909,7 @@ function alHowHtml(r) {
 function alFootHtml(r) {
   const t = new Date(AL.at || Date.now());
   const hm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
-  return `<footer class="al-foot">Checked ${hm} · sales data up to ${alDay(r.asOf.sales)}${r.asOf.run ? ' (nightly run ' + alEsc(r.asOf.run) + ')' : ''} · sessions up to ${r.asOf.sessions ? alDay(r.asOf.sessions) : '—'} · ads up to ${r.asOf.ads ? alDay(r.asOf.ads) : '—'}${r.asOf.stock ? ' · stock as of ' + alDay(String(r.asOf.stock).slice(0, 10)) : ''} · Shopify has no per-product days, so it is not in Sales Alerts</footer>`;
+  return `<footer class="al-foot">Checked ${hm} · sales data up to ${alDay(r.asOf.sales)}${r.asOf.run ? ' (nightly run ' + alEsc(r.asOf.run) + ')' : ''} · sessions up to ${r.asOf.sessions ? alDay(r.asOf.sessions) : '—'} · ads up to ${r.asOf.ads ? alDay(r.asOf.ads) : '—'}${r.asOf.stock ? ' · stock as of ' + alDay(String(r.asOf.stock).slice(0, 10)) : ''}</footer>`;
 }
 function alBarHtml() {
   const b = (v, t) => `<button type="button" data-al-brand="${v}" aria-pressed="${AL.brand === v}">${t}</button>`;

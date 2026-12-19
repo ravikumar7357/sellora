@@ -45,7 +45,7 @@ const noDark = Object.keys(light.vars).filter(k => COLOUR.test(light.vars[k]) &&
 ok('every light token that holds a colour has a dark value', !noDark.length, noDark.join(', '));
 const extra = Object.keys(dark.vars).filter(k => !(k in light.vars));
 ok('…and no dark token is missing from the light list', !extra.length, extra.join(', '));
-ok('the new dark-mode tokens are in all three lists', ['--shade', '--pic-bg', '--on-bad', '--heat', '--story-page', '--series-1', '--deal-ped', '--shop-now'].every(k => k in light.vars && k in dark.vars && k in os.vars));
+ok('the new dark-mode tokens are in all three lists', ['--shade', '--pic-bg', '--on-bad', '--heat', '--story-page', '--series-1', '--deal-ped'].every(k => k in light.vars && k in dark.vars && k in os.vars));
 ok('--faint reads 4.5:1 on white in light (it was #8592A6, 3.2:1)', light.vars['--faint'] === '#5F6B80', light.vars['--faint']);
 
 console.log('== 2. every screen\'s own palette: its two dark lists are identical ==');

@@ -153,7 +153,7 @@ const ADSH = (() => {
       HS.stockAt = CP.stockAt || {};
       HS.src.stock = 'ready';
       Promise.resolve().then(restock);
-    } else if (can('health') || can('age') || can('shop')) {
+    } else if (can('health') || can('age')) {
       HS.src.stock = 'loading';
       jobs.push(Promise.all(['SP', 'CPC'].map(async b => {
         try {

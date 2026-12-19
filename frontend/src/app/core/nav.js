@@ -18,7 +18,7 @@
 // 'rbclaim': Reimbursement › To Claim (reimb/reimb-claim.js), with the same right (TAB_INHERIT).
 // 'reimbShip' (1 Dec 2026): Reimbursement › Shipments (reimb/reimb-ship.js), with the same right (TAB_INHERIT).
 // 'camp' (17 Dec 2026): Advertising › Campaigns (ads/campaigns.js), read only, with Search Term Analysis's right (TAB_INHERIT).
-const TABS = ['dash', 'link', 'new', 'pr', 'sales', 'vins', 'yoy', 'profit', 'sa', 'plaudit', 'ncheck', 'salert', 'fcast', 'atrack', 'shop', 'adj', 'kw', 'ba', 'age', 'reimb', 'rbclaim', 'reimbShip', 'health',
+const TABS = ['dash', 'link', 'new', 'pr', 'sales', 'vins', 'yoy', 'profit', 'sa', 'plaudit', 'ncheck', 'salert', 'fcast', 'atrack', 'kw', 'ba', 'age', 'reimb', 'rbclaim', 'reimbShip', 'health',
   'lrules', 'audit', 'bsr', 'weekly', 'ppcn', 'trends', 'st', 'camp', 'ngram', 'plc', 'daypart', 'ppch', 'deals', 'invguard', 'tiktok', 'carousel', 'opt', 'img',
   'lerr', 'basket', 'lhist', 'fam', 'aplus', 'ipg', 'create'];
 // 'health' → 'Health': a tab key as it appears inside element ids.
@@ -28,8 +28,8 @@ const TAB_TITLE = { dash: 'Dashboard', link: 'By Amazon Link', new: 'New Product
   age: 'Inventory Age', reimb: 'Reimbursement · Overview', rbclaim: 'Reimbursement · To Claim', reimbShip: 'Reimbursement · Shipments', health: 'Listing Health', lrules: 'Listing Rules', audit: 'Listing Audit', bsr: 'BSR Audit',
   weekly: 'PPC & Organic (old view)', ppcn: 'Product Performance',
   trends: 'Overview', st: 'Search Term Analysis', camp: 'Campaigns', ngram: 'N-Gram Analysis', plc: 'Placement', daypart: 'Advertising · Dayparting', invguard: 'Advertising · Inventory Guard', ppch: 'PPC History', deals: 'Deal Calendar', sales: 'Sales Dashboard', vins: 'Variation Insights', yoy: 'Live vs Last Year',
-  profit: 'Profit & Margin', sa: 'Sales Analysis', plaudit: 'Parent Listing Review', ncheck: 'Numbers Check', salert: 'Sales Alerts', fcast: 'Forecast', atrack: 'Action Tracker', shop: 'Shopify Orders',
-  adj: 'Adjustments', tiktok: 'TikTok Toolkit', carousel: 'Carousel Builder', opt: 'Listing Optimiser',
+  profit: 'Profit & Margin', sa: 'Sales Analysis', plaudit: 'Parent Listing Review', ncheck: 'Numbers Check', salert: 'Sales Alerts', fcast: 'Forecast', atrack: 'Action Tracker',
+  tiktok: 'TikTok Toolkit', carousel: 'Carousel Builder', opt: 'Listing Optimiser',
   img: 'Image Manager', lerr: 'Listing Errors', basket: 'Bought Together', lhist: 'Listing History',
   fam: 'Family & Category Check', aplus: 'A+ Content', ipg: 'IP & Trademark Guard', create: 'Create Listing' };
 
@@ -40,6 +40,11 @@ const TAB_TITLE = { dash: 'Dashboard', link: 'By Amazon Link', new: 'New Product
  * store, TAB_INHERIT below), and its code still runs so Product Performance's "Old view" link can open it during
  * the change-over. */
 const HIDDEN_TABS = ['link', 'kw', 'ba', 'weekly'];
+/* NO SHOPIFY (19 Dec 2026, Vansh — a deliberate change): we sell only on Amazon (Ridhi and CPC). Sellora's own Shopify Orders
+ * and Adjustments tabs ('shop', 'adj': hidden since their code moved to the Replenishment app, 1 Oct 2026) are gone from TABS.
+ * A person's record may still hold the two keys (the Replenishment app has its own Shopify Orders and Adjustments): the Access
+ * form keeps them on saving (core/admin-access.js ACCESS_KEEP_TABS), so nobody loses a right in the other app. */
+const RETIRED_TABS = ['shop', 'adj'];
 HIDDEN_TABS.forEach(t => $('tab' + capId(t)).classList.add('hide'));
 
 // Tabs nobody is granted on their own: they come with another tab. Product Performance reads exactly

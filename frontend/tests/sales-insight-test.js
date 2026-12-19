@@ -207,7 +207,7 @@ const cents = rows => Object.values(rows).reduce((s, r) => s + Math.round(((r.we
     const d = Z.viDashOf('SP');
     ok('the Dashboard card: the headline, its % and the first sentence', d.head === `Revenue fell ${fell} last week` && d.pct === -29.3 && !d.up && d.text === Z.viRuleText(res).split('. ')[0] + '.', JSON.stringify(d));
     const shop = strip(Z.viBoxHtml({ ok: false, why: 'Per-product weekly figures exist for the Amazon accounts only — pick Ridhi, CPC or All.' }, null, 'SP', false));
-    ok('Shopify / not ready: the title and why, no numbers', /^This week in plain English Per-product weekly figures/.test(shop) && !/\$/.test(shop), shop);
+    ok('not ready (a channel with no per-product figures): the title and why, no numbers', /^This week in plain English Per-product weekly figures/.test(shop) && !/\$/.test(shop), shop);
     ok('no "sample" in the chapter', !/sample/i.test(htmlOpen));
   }
 

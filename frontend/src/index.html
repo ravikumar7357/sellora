@@ -90,7 +90,7 @@
       <a id="tabKw" class="nav" href="#kw">Keywords</a>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpSales" type="button" aria-controls="secSales" data-grp="sales" data-tabs="sales,profit,sa,plaudit,ncheck,salert,fcast,atrack,shop,adj,ba,vins">
+    <div class="navwrap"><button class="navgrp" id="grpSales" type="button" aria-controls="secSales" data-grp="sales" data-tabs="sales,profit,sa,plaudit,ncheck,salert,fcast,atrack,ba,vins">
       <span class="caret">&#9656;</span> <span class="navlbl">Sales</span></button>
     <div class="navsec" id="secSales">
       <!-- THE SALES DROP-DOWN (21 Nov 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups.
@@ -112,11 +112,6 @@
       <a id="tabSa" class="nav" href="#sa">Sales Analysis</a>
       <a id="tabPlaudit" class="nav" href="#plaudit">Parent Listing Review</a></div>
       <div class="navcol"><div class="navcol-h num">Act</div></div>
-      <!-- MOVED to the Replenishment app, which is where these two are worked now. Hidden rather
-           than deleted: the code below still runs, so anything that turns out to have been missed in
-           the move can be checked against the original before it is finally removed. -->
-      <a id="tabShop" class="nav" href="#shop" style="display:none">Shopify Orders</a>
-      <a id="tabAdj" class="nav" href="#adj" style="display:none">Adjustments</a>
       <a id="tabBa" class="nav" href="#ba">Analytics</a>
     </div></div>
 
@@ -425,7 +420,7 @@
         <span class="muted">— every section there, now and any added later</span></label>
     </div>
     <div id="accessGroups" class="accg-grid">
-      <section class="accg" data-accg="shopify"><header><h4>Shopify</h4><span class="accg-n"></span><span class="accg-app">both apps</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+      <section class="accg" data-accg="shopify"><header><h4>Shopify</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
         <div class="accg-boxes"></div>
         <div class="accg-rights">
           <label class="accg-right" title="On the Shopify Orders screen, the Assign button that gives a line to a printer. The printer then sees that line in their own portal and nobody else's. This right grants that and nothing else.">
@@ -1992,12 +1987,6 @@
       </div>
       <!-- Which month or financial quarter (Apr–Mar year), shown for Month and Quarter (yoyFillPick). -->
       <select id="yoyPick" hidden title="Which month or quarter"></select>
-      <!-- Which channel to show (Ravi, 2026-11-20: "a toggle at top which shows Shopify and Amazon"). Remembered per browser. -->
-      <div class="sd-toggle" id="yoyChan" title="Show Amazon, Shopify, or both with the all-channels totals">
-        <button data-v="both" class="on">Amazon + Shopify</button>
-        <button data-v="amz">Amazon</button>
-        <button data-v="shop">Shopify</button>
-      </div>
       <div class="sd-toggle" id="yoyBrand">
         <button data-ch="ALL" class="on">Ridhi + CPC</button>
         <button data-ch="SP">Ridhi</button>
@@ -2005,33 +1994,18 @@
       </div>
     </div>
 
-    <!-- Three framed sections (Ravi, 2026-11-20: "Shopify highlighted in Shopify colours and Amazon in Amazon's … formal and
-         simple"): the Overview of both channels first, then Amazon (its cards and charts, unchanged inside), then Shopify.
-         Shopify's store opened in January 2026, so its "last year" is $0 and is shown as such. -->
+    <!-- AMAZON ONLY (19 Dec 2026, Vansh — no Shopify): the Total (Amazon + Shopify) and Shopify sections and the channel
+         toggle are gone; the Amazon section is the screen. -->
     <p class="yoy-pnote" id="yoyPnote"></p>
     <!-- Events (Ravi, 2026-11-20): one card per Amazon shopping event — what it is, and how we did (yoyRenderEvents). -->
     <div class="yoy-events" id="yoyEvents"></div>
     <!-- By product (Ravi, 2026-11-20): month by month per ASIN / SKU since Jan 2025, drawn by public/products.js (shared with
          live.html); ad reports for old months are uploaded here (yoyRenderProducts). -->
     <div class="yoy-prod" id="yoyProd"></div>
-    <!-- LAYOUT A (Ravi, 2026-11-20: "every section has everything, easy to read"): Total, Amazon and Shopify each have the same
-         parts in the same order — four sales numbers, four ad numbers, the hour-by-hour chart beside a Today / comparison table —
-         and the bigger charts under "Show more". Figures this layout does not show sit in the hidden holder at the end. -->
+    <!-- LAYOUT A (Ravi, 2026-11-20: "every section has everything, easy to read"): four sales numbers, four ad numbers, the
+         hour-by-hour chart beside a Today / comparison table — and the bigger charts under "Show more". Figures this layout does
+         not show sit in the hidden holder at the end. -->
     <p class="yoy-cmp yoy-dayonly" id="yoyCmp"></p>
-    <div data-chan="all" class="yoy-sec">
-    <div class="yoy-sec-h"><span class="yoy-sec-tag">Total</span><span class="yoy-sec-sub" id="yoyAllNote">Amazon + Shopify</span></div>
-    <div class="sd-kpis yoy-kpis yoy-ponly" id="yoyPAll"></div>
-    <div class="sd-kpis yoy-kpis yoy-k4">
-      <div class="sd-card sd-b-indigo"><div class="lbl" id="yoyAllSalesLbl">Sales today</div><div class="val" id="yoyAllSales">—</div><div class="sub" id="yoyAllSalesSub">—</div></div>
-      <div class="sd-card sd-b-orange" title="Both channels against the same weekday last year, by the same time. Shopify counts as $0 last year: the store opened in January 2026.">
-        <div class="lbl">vs last year</div><div class="val" id="yoyAllVsLy">—</div><div class="sub" id="yoyAllVsLySub">—</div></div>
-      <div class="sd-card sd-b-teal"><div class="lbl">vs last week</div><div class="val" id="yoyAllVsLw">—</div><div class="sub" id="yoyAllVsLwSub">—</div></div>
-      <div class="sd-card yoy-b-spend" title="All ad spend (Amazon + Meta), and TACoS = that ÷ all sales (Amazon + Shopify). Lower is better.">
-        <div class="lbl" id="yoyAllSpendLbl">Ad spend · TACoS</div><div class="val" id="yoyAllSpend">—</div><div class="sub" id="yoyAllSpendSub">—</div></div>
-    </div>
-    <div class="yoy-splitrow"><span>Channel split</span><span class="yoy-split" aria-hidden="true"><i id="yoySplitAmz"></i><i id="yoySplitShop"></i></span><span id="yoyAllAmzSub">—</span></div>
-    </div>
-
     <div data-chan="amz" class="yoy-sec">
     <div class="yoy-sec-h"><span class="yoy-sec-tag">Amazon</span><span class="yoy-sec-sub">Sales API and Ads API · <span id="yoySalesNote"></span></span></div>
     <div class="sd-kpis yoy-kpis yoy-ponly" id="yoyPAmz"></div>
@@ -2093,48 +2067,6 @@
     </details>
     </div>
 
-    <!-- Shopify (Ravi, 2026-11-20): the brand's own store by PACIFIC hour, so it lines up with Amazon. The store opened in
-         January 2026, so "last year" is $0 and the change is shown in dollars; last week and four weeks ago are like for like.
-         Meta switches on when its token is set. -->
-    <div data-chan="shop" class="yoy-sec">
-    <div class="yoy-sec-h"><span class="yoy-sec-tag">Shopify</span><span class="yoy-sec-sub" id="yoyShopNote">Shopify Admin API · Pacific day</span></div>
-    <div class="sd-kpis yoy-kpis yoy-ponly" id="yoyPShop"></div>
-    <!-- Shopify's own Total sales breakdown (Ravi, 21 Nov 2026) — the day or period on view; drawn by yoyRenderBreakdown. -->
-    <div class="yoy-bdrow" id="yoyShopBd"></div>
-    <div class="sd-kpis yoy-kpis yoy-k4">
-      <div class="sd-card sd-b-cyan" title="The brand's Shopify store today, Pacific day (the same day as the Amazon figures). Line-item sales, no shipping or tax.">
-        <div class="lbl">Sales today</div><div class="val" id="yoyShToday">—</div><div class="sub" id="yoyShTodaySub">—</div></div>
-      <div class="sd-card sd-b-orange" title="The same weekday last year. The store opened in January 2026, so last year is $0.">
-        <div class="lbl">vs last year</div><div class="val" id="yoyShVsLy">—</div><div class="sub" id="yoyShVsLySub">—</div></div>
-      <div class="sd-card sd-b-teal"><div class="lbl">vs last week</div><div class="val" id="yoyShVsLw">—</div><div class="sub" id="yoyShVsLwSub">—</div></div>
-      <div class="sd-card sd-b-purple" title="The same weekday four weeks ago, by the same time.">
-        <div class="lbl">vs 4 weeks ago</div><div class="val" id="yoySh4w">—</div><div class="sub" id="yoySh4wSub">—</div></div>
-    </div>
-    <div class="sd-kpis yoy-kpis yoy-k4">
-      <div class="sd-card yoy-b-spend" title="Meta (Facebook + Instagram) ad spend today, from the Meta Marketing API. About 15 minutes behind, in the ad account's own timezone.">
-        <div class="lbl">Meta spend</div><div class="val" id="yoyMetaSpend">—</div><div class="sub" id="yoyMetaSpendSub">—</div></div>
-      <div class="sd-card yoy-b-tacos" title="Meta spend ÷ Shopify sales: the store's own TACoS. Lower is better.">
-        <div class="lbl">Shopify TACoS</div><div class="val" id="yoyShTacos">—</div><div class="sub" id="yoyShTacosSub">—</div></div>
-      <div class="sd-card yoy-b-acos" title="Shopify sales ÷ Meta spend (how many dollars of store sales each Meta dollar comes with), and what Meta itself counts as purchases.">
-        <div class="lbl">Meta ROAS</div><div class="val" id="yoyMetaRoas">—</div><div class="sub" id="yoyMetaRoasSub">—</div></div>
-      <div class="sd-card sd-b-pink"><div class="lbl">Average order</div><div class="val" id="yoyShAov">—</div><div class="sub" id="yoyShAovSub">—</div></div>
-    </div>
-    <div class="yoy-two">
-      <div class="sd-panel">
-        <h2 class="sd-h2">Hour by hour</h2>
-        <div class="yoy-legend"><span><i style="background:var(--shop-now)"></i><b id="yoyShLgNow">Today</b></span><span><i style="background:var(--shop-lw-bar)"></i><b id="yoyShLgLw">Last week</b></span><span><i class="yoy-dash" style="border-color:var(--shop-old)"></i><b id="yoyShLg4w">4 weeks ago</b></span></div>
-        <div class="yoy-chart" id="yoyShHours"></div>
-      </div>
-      <div class="sd-panel yoy-tcard" id="yoyShTbl"></div>
-    </div>
-    <details class="yoy-more"><summary>Show more · running total</summary>
-      <div class="sd-panel">
-        <h2 class="sd-h2">Running total</h2>
-        <div class="yoy-chart" id="yoyShCum"></div>
-      </div>
-    </details>
-    </div>
-
     <!-- Trend (Ravi, 2026-11-20: "add day by day and week by week"): the last 30 days or 26 weeks, each beside the same
          weekday last year, for the brand and channels on view (yoyRenderTrend). Shown in every period but Events. -->
     <div class="yoy-sec yoy-trend">
@@ -2183,14 +2115,14 @@
          the app's own ✨ and 🌙 in the menu bar (#fxBtn, #themeBtn) — one place, the same switches on every screen. -->
     <header class="sdx-bar">
       <div class="sdx-seg" id="sdBrand" role="group" aria-label="Brand">
-        <button type="button" data-ch="SP" class="on" aria-pressed="true">Ridhi</button><button type="button" data-ch="CPC" aria-pressed="false">CPC</button><button type="button" data-ch="SHOP" aria-pressed="false">Shopify</button><button type="button" data-ch="ALL" aria-pressed="false">All</button>
+        <button type="button" data-ch="SP" class="on" aria-pressed="true">Ridhi</button><button type="button" data-ch="CPC" aria-pressed="false">CPC</button><button type="button" data-ch="ALL" aria-pressed="false" title="Ridhi + CPC">All</button>
       </div>
       <span id="sdMsg" class="muted"></span>
       <div class="sdx-bar-r">
         <!-- the Numbers Check chip (sales/sales-check.js ncChipPaint): hidden until a check has run -->
         <button id="ncChipSd" class="nc-chip" type="button" hidden></button>
         <button id="sdRefresh" type="button" class="sdx-btn"
-          title="Re-read the last few days from the Orders sheets and Shopify. The rest of the history comes from the nightly run.">Refresh today</button>
+          title="Re-read the last few days from the Orders sheets. The rest of the history comes from the nightly run.">Refresh today</button>
         <div class="sdx-seg" id="sdxMode" role="group" aria-label="Layout">
           <button type="button" data-m="story" aria-pressed="true">Story</button><button type="button" data-m="compact" aria-pressed="false">Compact</button>
         </div>
@@ -2371,332 +2303,6 @@
     <div id="plMore" class="plrx-more"></div>
     <aside id="plrxPanel" class="plrx-panel" hidden aria-label="One parent"></aside>
   </div><!-- /panePlaudit -->
-
-  <!-- ============ Shopify Orders: what has to ship, whether Amazon can ship it, and where it
-       stands. One row per order, because a courier label is made from one order at a time. ====== -->
-  <div id="paneShop" class="hide">
-    <div class="card sa-toolcard">
-      <div class="toolbar">
-        <input id="soFrom" type="date" class="sa-fix-150">
-        <span class="muted">to</span>
-        <input id="soTo" type="date" class="sa-fix-150">
-        <select id="soOpen" class="sa-fix-180">
-          <option value="1">Not yet shipped</option>
-          <option value="0">Every order</option>
-        </select>
-        <div class="ms sa-fix-170" id="soChan"
-             title="Which shop the order came from. Nothing ticked means all of them."></div>
-        <div class="ms sa-fix-215" id="soMcf"
-             title="Where this order can ship from. Tick as many as you like; nothing ticked means all of them."></div>
-        <select id="soState" class="sa-fix-190" title="Cancelled comes from Shopify. Chargeback and MCF done are read from the order's tags, its notes, or the status typed here.">
-          <option value="ALL">Any state</option>
-          <option value="live">Live only</option>
-          <option value="cancel">Cancelled</option>
-          <option value="cb">Chargeback</option>
-          <option value="mcfdone">MCF done</option>
-        </select>
-        <select id="soDay" class="sa-fix-150"
-                title="Which day the order was PLACED, in the store's own day. Filters what is already loaded — it does not re-fetch.">
-          <option value="">Any day</option>
-          <option value="0">Placed today</option>
-          <option value="-1">Placed yesterday</option>
-          <option value="-7">Last 7 days</option>
-        </select>
-        <input id="soFilter" class="sa-grow" placeholder="Filter order / SKU / name">
-        <button id="soAdj" class="ghost" title="Every shortfall raised, by the day it was raised. Printable, to hand to production.">Adjustments</button>
-        <select id="soTmpl" class="sa-fix-190" title="Which upload template to write. The column headings and their order match the courier's own workbook exactly.">
-          <option value="plain">Plain list — one row per line item</option>
-          <option value="plainOrder">Plain list — one row per order</option>
-          <option value="mcf">Amazon MCF</option>
-          <option value="dhlh">DHL Hybrid</option>
-          <option value="dhlc">DHL CSV</option>
-          <option value="fedex">FedEx</option>
-        </select>
-        <button id="soExport" class="ghost">Export</button>
-        <button id="soPrintMany" class="ghost"
-                title="Pick sheets, with photos, for the ticked orders — or for everything shown if nothing is ticked.">Print orders</button>
-        <button id="soImp" class="ghost"
-                title="Bring in orders from a shop this app has no API key for — CPC Shopify and the Etsy stores.">Import orders</button>
-        <button id="soGo">Fetch orders</button>
-      </div>
-      <div id="soMsg" class="muted"></div>
-      <!-- A shop this app has no API key for was asked for. One line, and the button that answers it. -->
-      <div id="soNoKey"
-           class="hide warn sa-nokey">
-        <span id="soNoKeyTxt" class="sa-nokey-txt"></span>
-        <a id="soNoKeyGo" href="https://fabricrush-replenish.web.app/" target="_blank" rel="noopener"
-           class="sa-nokey-go">
-          Open Shopify Orders in the Replenishment app →</a>
-      </div>
-      <div id="soPickMsg" class="muted"></div>
-      <!-- Today and yesterday, in the STORE's day. Cancelled orders are left out of all of it. -->
-      <div id="soToday" class="sa-today"></div>
-    </div>
-
-    <div class="card xlwrap sa-h70 mt-12">
-      <table id="soTable" class="xl"></table>
-    </div>
-  </div><!-- /paneShop -->
-
-  <!-- One order: where it stands, and everything a courier label needs. -->
-  <div id="soModal" class="modal hide">
-    <div class="modalbox" style="width:min(820px,100%)">
-      <div style="font-weight:700;margin-bottom:2px" id="soTitle">Order</div>
-      <div class="muted" id="soSub" style="font-size:12px;margin-bottom:12px"></div>
-      <div id="soShopNote" class="hide" style="margin-bottom:12px"></div>
-      <div class="sec" style="margin-top:0">Shopify</div>
-      <div id="soFf" style="margin-bottom:12px"></div>
-      <div id="soItems" style="margin-bottom:14px"></div>
-
-      <div class="sec" style="margin-top:0">Status</div>
-      <div class="row" style="gap:8px">
-        <div style="flex:1"><input id="soStatus" list="soStatusList" placeholder="e.g. Packed" maxlength="40"></div>
-        <div style="flex:2"><input id="soNote" placeholder="Note — optional" maxlength="120"></div>
-      </div>
-      <datalist id="soStatusList"></datalist>
-      <!-- Shelf bins. Filled from the list below plus anything already in use, so a bin added on
-           the floor appears here without a code change. -->
-      <datalist id="soLocList"></datalist>
-      <!-- Suggestions only. Anything can still be typed — see the cell's comment for why. -->
-      <datalist id="soLnStList">
-        <option value="In cutting"><option value="In stitching"><option value="In printing">
-        <option value="In washing"><option value="Ready"><option value="Packed">
-        <option value="Short"><option value="On hold">
-      </datalist>
-
-      <!-- ── SHIPMENT: PARKED, NOT DELETED (Ravi, 2026-09-02: "remove for now, we will look at this
-           later"). HIDDEN rather than removed on purpose — every field in here is read and written by
-           name when an order opens and when it saves (`$('soDesc').value`, soWt, soVal, soCarrier,
-           soPieces, soBoxL/W/H). Take the elements out and those lines throw on a null, which does
-           not break this section, it breaks the whole order panel. Hidden, they keep answering, and
-           whatever is already stored against past orders is left exactly as it was.
-           To bring it back: delete the `hide` class on the wrapper below. Nothing else. -->
-      <div id="soShipBlock" class="hide">
-      <div class="sec">Shipment</div>
-      <div class="row" style="gap:8px">
-        <div style="flex:2"><label>Contents</label><input id="soDesc" placeholder="e.g. Cotton tablecloth x2" maxlength="90"></div>
-        <div style="flex:1"><label>Weight (kg)</label><input id="soWt" type="number" step="0.01" min="0"></div>
-      </div>
-      <div class="row" style="gap:8px;margin-top:10px">
-        <div style="flex:1"><label>Declared value</label><input id="soVal" type="number" step="0.01" min="0"></div>
-        <div style="flex:1"><label>Ship via</label>
-          <select id="soCarrier">
-            <option value="">— not chosen —</option>
-            <option value="DHL">DHL</option>
-            <option value="FEDEX">FedEx</option>
-            <option value="MCF">Amazon MCF</option>
-          </select></div>
-      </div>
-      <div class="muted" style="font-size:11.5px;margin-top:6px">Weight and value are pre-filled from Shopify — the line-item grams and the order total. Change them if the parcel says otherwise.</div>
-
-      <div class="row" style="gap:8px;margin-top:10px">
-        <div style="flex:0 0 90px"><label>Pieces</label><input id="soPieces" type="number" min="1" step="1" value="1"></div>
-        <div style="flex:1"><label>Length (cm)</label><input id="soBoxL" type="number" min="0" step="0.1"></div>
-        <div style="flex:1"><label>Width (cm)</label><input id="soBoxW" type="number" min="0" step="0.1"></div>
-        <div style="flex:1"><label>Height (cm)</label><input id="soBoxH" type="number" min="0" step="0.1"></div>
-      </div>
-
-      </div><!-- /soShipBlock -->
-
-      <!-- ── INVOICE & CUSTOMS: PARKED, NOT DELETED (Ravi, 2026-09-03), for the same reason as the
-           Shipment block above: soCur, soGstInv, soGstInvDate, soNgstInv, soNgstInvDate, soCustoms
-           and soInvTot are all read and written by name when an order opens and saves, and the
-           per-SKU HS code / GST rate / invoice rate are stored against the SKU. Removing the
-           elements would throw on a null and take the whole order panel down with it; hiding them
-           keeps every one of them answering and leaves what is already saved untouched.
-           To bring it back: delete the `hide` class on the wrapper below. Nothing else. -->
-      <div id="soCustomsBlock" class="hide">
-      <!-- Every field DHL and FedEx call mandatory that Shopify cannot supply. -->
-      <div class="sec">Invoice &amp; customs</div>
-      <div class="row" style="gap:8px">
-        <div style="flex:0 0 130px"><label>Invoice currency</label>
-          <select id="soCur">
-            <option value="INR">INR</option>
-            <option value="USD">USD</option>
-          </select></div>
-        <div style="flex:1"><label>GST invoice no</label><input id="soGstInv" maxlength="30"></div>
-        <div style="flex:0 0 150px"><label>GST invoice date</label><input id="soGstInvDate" type="date"></div>
-      </div>
-      <div class="row" style="gap:8px;margin-top:10px">
-        <div style="flex:0 0 130px"></div>
-        <div style="flex:1"><label>Non-GST invoice no</label><input id="soNgstInv" maxlength="30"></div>
-        <div style="flex:0 0 150px"><label>Non-GST invoice date</label><input id="soNgstInvDate" type="date"></div>
-      </div>
-      <div class="muted" style="font-size:11.5px;margin-top:6px">
-        DHL needs ONE complete pair — either both GST fields or both non-GST. The export says so
-        before it writes a file the uploader would reject.
-      </div>
-
-      <div style="margin-top:12px">
-        <div class="muted" style="font-size:12px;margin-bottom:6px">
-          Per SKU, and saved against the SKU — the HS code, its GST rate and its invoice rate belong
-          to the product, so the next order carrying it arrives already filled in.
-        </div>
-        <table id="soCustoms" class="xl" style="font-size:12px"></table>
-      </div>
-      <div id="soInvTot" class="muted" style="font-size:12px;margin-top:6px"></div>
-      </div><!-- /soCustomsBlock -->
-
-      <!-- Ship it out of FBA. Kept at the bottom, behind a preview, because this one spends money. -->
-      <div class="sec">Send to Amazon (MCF)</div>
-      <div id="soMcfBox" style="font-size:12.5px"></div>
-      <div class="row" style="gap:8px;margin-top:8px">
-        <div style="flex:0 0 130px"><label>Account</label>
-          <select id="soMcfBrand">
-            <option value="SP">Ridhi</option>
-            <option value="CPC">CPC</option>
-          </select>
-        </div>
-        <div style="flex:1;display:flex;align-items:flex-end">
-          <button id="soMcfPreview" class="ghost" style="width:100%"
-                  title="Asks Amazon what each speed would cost and when it would arrive. Places nothing.">Check speeds &amp; cost</button>
-        </div>
-      </div>
-      <div id="soMcfPrev" class="hide" style="margin-top:10px"></div>
-
-      <div id="soErr" class="err hide" style="margin-top:10px"></div>
-      <div class="row" style="margin-top:14px;gap:8px">
-        <button id="soSave" style="flex:1">Save</button>
-        <button id="soPrint" class="ghost" style="flex:0 0 130px"
-                title="A pick sheet for this order, with a photo of every line — the same shape as the Adjustments print.">Print order</button>
-        <button id="soCancel" class="ghost" style="flex:0 0 90px">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Orders from a shop with no API key: CPC Shopify and the Etsy stores. Once in, they behave
-       exactly like a fetched order — same columns, same MCF, same pick sheet. -->
-  <div id="soImpModal" class="modal hide">
-    <div class="modalbox" style="width:min(720px,100%)">
-      <div style="font-weight:700;margin-bottom:2px">Import orders</div>
-      <div class="muted" style="font-size:12px;margin-bottom:12px">
-        For shops this app cannot reach by API. An import REPLACES everything previously imported for
-        the chosen channel, so each file is a full picture of that shop — never half of one.
-      </div>
-
-      <label>Channel</label>
-      <select id="soImpChan" style="width:100%"></select>
-
-      <div class="row" style="gap:8px;margin-top:12px">
-        <button id="soImpTemplate" class="ghost" style="flex:1">Download template</button>
-        <button id="soImpPick" class="ghost" style="flex:1">Choose CSV…</button>
-        <input id="soImpFile" type="file" accept=".csv,text/csv" style="display:none">
-      </div>
-
-      <div id="soImpPrev" class="hide" style="margin-top:12px"></div>
-      <div id="soImpErr" class="err hide" style="margin-top:10px"></div>
-
-      <div class="row" style="margin-top:14px;gap:8px">
-        <button id="soImpSave" style="flex:1" disabled>Import</button>
-        <button id="soImpClear" class="ghost" style="flex:0 0 150px"
-                title="Remove every order previously imported for this channel.">Clear channel</button>
-        <button id="soImpCancel" class="ghost" style="flex:0 0 90px">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ============ Adjustments: what production owes, from raised to received back ============ -->
-  <div id="paneAdj" class="hide">
-    <div class="card sa-toolcard">
-      <div class="toolbar">
-        <select id="ajState" class="sa-fix-190">
-          <option value="OPEN">Open — not yet back</option>
-          <option value="ALL">Every adjustment</option>
-          <option value="raised">Raised</option>
-          <option value="sent">Sent to production</option>
-          <option value="accepted">Accepted</option>
-          <option value="received">Received back</option>
-          <option value="LATE">Past the promised date</option>
-        </select>
-        <input id="ajFrom" type="date" class="sa-fix-150" title="Raised on or after">
-        <span class="muted">to</span>
-        <input id="ajTo" type="date" class="sa-fix-150" title="Raised on or before">
-        <input id="ajFilter" class="sa-grow" placeholder="Filter id / order / SKU / product">
-        <button id="ajSent" class="ghost" title="Mark the ticked jobs as handed to production.">Mark sent</button>
-        <button id="ajAccept" class="ghost" title="Production has taken the ticked jobs on, and said when they will be back.">Accept…</button>
-        <button id="ajRecv" class="ghost" title="Shipping has the pieces back from production.">Received…</button>
-        <button id="ajPrint">Print selected</button>
-        <button id="ajExport" class="ghost">Export</button>
-      </div>
-      <div id="ajMsg" class="muted"></div>
-    </div>
-
-    <div id="ajKpis" class="kpis mt-12"></div>
-
-    <div class="card xlwrap sa-h70 mt-12">
-      <table id="ajTable" class="xl"></table>
-    </div>
-  </div><!-- /paneAdj -->
-
-  <!-- Accepting a job, or booking it back in. One box, because the two are the same shape: who,
-       when, and how many — and asking them differently would be two things to learn, not one. -->
-  <div id="ajwModal" class="modal hide" style="z-index:60">
-    <div class="modalbox" style="width:min(460px,100%)">
-      <div style="font-weight:700;margin-bottom:2px" id="ajwTitle">Accept</div>
-      <div class="muted" id="ajwSub" style="font-size:12px;margin-bottom:12px"></div>
-      <div class="row" style="gap:8px">
-        <div style="flex:1"><label id="ajwDateLbl">Will be ready by</label><input id="ajwDate" type="date"></div>
-        <div style="flex:0 0 110px" id="ajwQtyWrap"><label>Quantity</label><input id="ajwQty" type="number" min="0" step="1"></div>
-      </div>
-      <label style="margin-top:10px">Who</label>
-      <input id="ajwWho" list="ajwWhoList" placeholder="e.g. Production — Imran" maxlength="40">
-      <datalist id="ajwWhoList"></datalist>
-      <label style="margin-top:10px">Note</label>
-      <input id="ajwNote" placeholder="optional" maxlength="120">
-      <div id="ajwErr" class="err hide" style="margin-top:8px"></div>
-      <div class="row" style="margin-top:14px;gap:8px">
-        <button id="ajwSave" style="flex:1">Save</button>
-        <button id="ajwCancel" class="ghost" style="flex:0 0 90px">Cancel</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- One adjustment: what is going to production, and what has to come back. Sits ABOVE the order
-       dialog (z-index 60) rather than replacing it, so the line it belongs to stays in view. -->
-  <div id="adjModal" class="modal hide" style="z-index:60">
-    <div class="modalbox" style="width:min(620px,100%)">
-      <div style="font-weight:700;margin-bottom:2px" id="adjTitle">Adjustment</div>
-      <div class="muted" id="adjSub" style="font-size:12px;margin-bottom:12px"></div>
-
-      <div class="row" style="gap:14px;align-items:flex-start">
-        <div style="flex:0 0 150px"><img id="adjImg" alt=""
-             style="width:150px;height:150px;object-fit:contain;border-radius:10px;background:var(--soft);border:1px solid var(--line)"></div>
-        <div style="flex:1">
-          <label>Reason</label>
-          <select id="adjReason">
-            <option value="Wrong size">Wrong size — I have it, but not in this size</option>
-            <option value="Short">Short — not enough stock</option>
-            <option value="Damaged">Damaged / rejected</option>
-            <option value="Other">Other</option>
-          </select>
-          <div class="row" style="gap:8px;margin-top:10px">
-            <div style="flex:1"><label>Sending to production</label>
-              <input id="adjSend" list="adjSizeList" placeholder="e.g. 60x120" maxlength="40"></div>
-            <div style="flex:1"><label>Wanted back</label>
-              <input id="adjWant" list="adjSizeList" placeholder="e.g. 60x104" maxlength="40"></div>
-          </div>
-          <datalist id="adjSizeList"></datalist>
-          <div class="row" style="gap:8px;margin-top:10px">
-            <div style="flex:0 0 110px"><label>Quantity</label>
-              <input id="adjQty" type="number" min="1" step="1" value="1"></div>
-            <div style="flex:1"><label>Note for production</label>
-              <input id="adjNote" placeholder="optional" maxlength="120"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="muted" style="font-size:11.5px;margin-top:10px">
-        The adjustment id and the picture are fixed when this is first saved, so the printed sheet
-        cannot change under a job already on the floor.
-      </div>
-      <div id="adjErr" class="err hide" style="margin-top:8px"></div>
-      <div class="row" style="margin-top:14px;gap:8px">
-        <button id="adjDelete" class="ghost" style="flex:0 0 90px;color:var(--bad)">Remove</button>
-        <button id="adjSave" style="flex:1">Save adjustment</button>
-        <button id="adjCancel" class="ghost" style="flex:0 0 90px">Cancel</button>
-      </div>
-    </div>
-  </div>
 
   <!-- ============ Profit & Margin ==================================================================
        Amazon publishes what you SOLD. It does not publish what the goods COST, and there is no API

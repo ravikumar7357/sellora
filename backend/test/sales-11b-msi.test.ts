@@ -157,14 +157,14 @@ test('the whole job, every part in Sellora: WAITING only on LIVE_PAGE_READS_SELL
   for (const k of LIVE_COPY_KEYS) await t.services.props!.setProperty('side_' + k, '{}');
   const r = await run(['live', '--force']);
   same([r.code, r.out.at(-1)], [0, 'tick 1: ok · snapshot of ' + DAY + ', made ' + AT0 + ' · months done for ' + DAY
-    + ' · wrote side_shopCPC, side_recent, side_liveSnapshot, side_monthAsin, side_monthWip, side_amzWip, side_liveMonths']);
+    + ' · wrote side_recent, side_liveSnapshot, side_monthAsin, side_monthWip, side_amzWip, side_liveMonths']);
   same(Object.keys(await rd('side_liveMonths')), ['ok', 'at', 'from', 'd', 'ads', 'adsAt', 'files', 'building', 'amz']);
   for (const n of ['shopCPC', 'recent', 'monthAsin', 'monthWip', 'amzWip', 'amzPage', 'liveSnapshot', 'liveMonths']) assert.equal(await docs.read('main', n), null, n);
   same([await t.services.liveSnapshot!.read('snapshot'), await t.services.liveSnapshot!.read('months')], [null, null]);
 
   await t.clock.sleep(15 * MIN);
   const res = await liveTick(t.deps(false));
-  same(res, { rows: 7, details: { day: DAY, wrote: ['shopCPC', 'recent', 'live_snapshot.snapshot', 'monthAsin', 'monthWip', 'amzWip', 'live_snapshot.months'], snapshot: AT15 } });
+  same(res, { rows: 6, details: { day: DAY, wrote: ['recent', 'live_snapshot.snapshot', 'monthAsin', 'monthWip', 'amzWip', 'live_snapshot.months'], snapshot: AT15 } });
   same([(await t.services.liveSnapshot!.read('snapshot'))!.asOf, (await t.services.liveSnapshot!.read('months'))!.asOf], [AT15, AT15]);
   assert.ok(amazon.calls.filter(c => c.api === 'sp').every(c => !isSpWrite(c.method, c.path)), 'Amazon: reads only');
   assert.ok(amazon.calls.filter(c => c.api === 'ads').every(c => !isAdsWrite(c.method, c.path)), 'report requests and reads only');

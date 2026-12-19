@@ -3,13 +3,13 @@
  *
  * THE PARTS, IN APPS SCRIPT'S ORDER, EACH IN ITS OWN TRY (a part that fails never stops the others):
  *   liveSnapshot_     for SP, then CPC: liveAdsTick_ · liveAdsBackTick_ · liveYoy_ · liveRange_ (15 Nov – 1 Dec)
- *                     then liveShopCpcTick_ · liveRecentTick_ · liveHist_ → the snapshot JSON (monthsGid '' here)
+ *                     then liveRecentTick_ · liveHist_ → the snapshot JSON (monthsGid '' here)
  *   liveMonthsTick_   month by product, a slice of the orders a run (monthWip → monthAsin)
  *   liveAmzTick_      live.html's MSI data (amzPage, amzWip)
  *   the months copy   liveMonthsPublish_'s data (LIVE_MONTHS_STAMP: copied only when it changed)
  * A part not built yet is null in LIVE_PARTS: skipped, named in the run's note, and the job stays WAITING. Every part is in:
  * the ad parts (11b-2, ads.ts), the snapshot's parts (11b-3, snapshot.ts: Vansh's liveYoy_ / liveRange_ / liveHist_ as they
- * are, liveShopCpcTick_, liveRecentTick_), the months report and its copy (11b-4, months.ts) and MSI (11b-4, amz.ts; its
+ * are, liveRecentTick_), the months report and its copy (11b-4, months.ts) and MSI (11b-4, amz.ts; its
  * inventory figures from Sellora's copy of the ERP's stock since 11b-6). The snapshot is written only once every
  * part in it is here (never a half-made snapshot).
  * A SIDE RUN starts from Apps Script's own LIVE_ADS_<b> / LIVE_ADSB_<b>, copied into its side state first (no Apps Script
@@ -41,13 +41,15 @@ import { LIVE_TZ } from '../live.ts';
 import { msgOf } from '../plumbing.ts';
 import { LIVE_JOB, LIVE_SIDE_DOCS, liveCtx, livePut_, type J, type LiveCtx, type LivePartFn } from './deps.ts';
 import { LIVE_COPY_KEYS, liveAdsBackTick_, liveAdsCopySummary, liveAdsTick_ } from './ads.ts';
-import { liveHistPart, liveRangePart, liveRecentTick_, liveShopCpcTick_, liveYoyPart } from './snapshot.ts';
+import { liveHistPart, liveRangePart, liveRecentTick_, liveYoyPart } from './snapshot.ts';
 import { LIVE_MONTHS_V, liveMonthsPublish_, liveMonthsReset, liveMonthsTick_ } from './months.ts';
 import { liveAmzTick_ } from './amz.ts';
 
 const MIN = 60_000;
 
-export type LivePart = 'ads' | 'adsBack' | 'yoy' | 'range' | 'shopCpc' | 'recent' | 'hist' | 'months' | 'amz' | 'monthsCopy';
+/* NO SHOPIFY (19 Dec 2026, Vansh — deliberate): the part shopCpc (liveShopCpcTick_, CPC's store → shopCPC) is gone; the
+ * job no longer writes the cache shopCPC. */
+export type LivePart = 'ads' | 'adsBack' | 'yoy' | 'range' | 'recent' | 'hist' | 'months' | 'amz' | 'monthsCopy';
 
 /** Each part: Apps Script's function, and the step of batch 11b that brings it here. In run order. */
 export const LIVE_PART_INFO: Record<LivePart, { gs: string; step: string }> = {
@@ -55,7 +57,6 @@ export const LIVE_PART_INFO: Record<LivePart, { gs: string; step: string }> = {
   adsBack: { gs: 'liveAdsBackTick_', step: '11b-2' },
   yoy: { gs: 'liveYoy_', step: '11b-3' },
   range: { gs: 'liveRange_', step: '11b-3' },
-  shopCpc: { gs: 'liveShopCpcTick_', step: '11b-3' },
   recent: { gs: 'liveRecentTick_', step: '11b-3' },
   hist: { gs: 'liveHist_', step: '11b-3' },
   months: { gs: 'liveMonthsTick_', step: '11b-4' },
@@ -66,18 +67,18 @@ export const LIVE_ORDER = Object.keys(LIVE_PART_INFO) as LivePart[];
 
 /** The code of each part; null = not in Sellora yet. */
 export const LIVE_PARTS: Record<LivePart, LivePartFn | null> = {
-  ads: liveAdsTick_, adsBack: liveAdsBackTick_, yoy: liveYoyPart, range: liveRangePart, shopCpc: liveShopCpcTick_, recent: liveRecentTick_,
+  ads: liveAdsTick_, adsBack: liveAdsBackTick_, yoy: liveYoyPart, range: liveRangePart, recent: liveRecentTick_,
   hist: liveHistPart, months: liveMonthsTick_, amz: liveAmzTick_, monthsCopy: liveMonthsPublish_,
 };
 
 /** What goes into the snapshot JSON: it is written only when every one of these is here. */
-export const LIVE_SNAP_PARTS: readonly LivePart[] = ['yoy', 'range', 'shopCpc', 'recent', 'hist'];
+export const LIVE_SNAP_PARTS: readonly LivePart[] = ['yoy', 'range', 'recent', 'hist'];
 /** After the snapshot, each in its own try, with Apps Script's log label. */
 const LIVE_AFTER: readonly [LivePart, string][] = [['months', 'live months'], ['amz', 'live amazon'], ['monthsCopy', 'live months publish']];
 export const LIVE_BRANDS: readonly Brand[] = ['SP', 'CPC'];
 
 /** The mirrored caches it writes (core/jobs/live.ts): LIVE only when every one is in MIRROR_SKIP and nothing waits. */
-export const LIVE_WRITES = ['adsDay', 'shopCPC', 'recent', 'monthAsin', 'monthWip', 'amzPage', 'amzWip'] as const;
+export const LIVE_WRITES = ['adsDay', 'recent', 'monthAsin', 'monthWip', 'amzPage', 'amzWip'] as const;
 export { LIVE_SIDE_DOCS, livePut_ };
 
 export const LIVE_HOLDS = { LIVE_PAGE_READS_SELLORA: false };
@@ -109,7 +110,6 @@ export async function liveSnapshot_(x: LiveCtx, quiet: (label: string, e: unknow
     brands[b] = o;
   }
   const out: J = { asOf: new Date(x.d.now()).toISOString(), day: x.day, ly: x.ly, lw: x.lw, from: x.from, to: x.to, brands };
-  if (P.shopCpc) { try { await P.shopCpc(x); } catch (e) { out.shopCpcErr = cut(e); } }
   if (P.recent) { try { await P.recent(x); } catch (e) { out.recentErr = cut(e); } }
   if (P.hist) { try { out.hist = await P.hist(x); } catch (e) { out.histErr = cut(e); } }
   return out;
@@ -217,7 +217,7 @@ const monthsLine = (m: J): string => {
 export const LIVE_TIMER: AdsTimer = {
   name: LIVE_JOB,
   replaces: 'liveSnapshotJob (SalesLive.gs, every 15 min): the live page\'s snapshot and months (live_snapshot), its ad figures (LIVE_ADS_<b>), '
-    + 'the daily ad archive (adsDay), CPC\'s Shopify days (shopCPC), the last days whole (recent), month by product (monthWip, monthAsin), '
+    + 'the daily ad archive (adsDay), the last days whole (recent), month by product (monthWip, monthAsin), '
     + 'MSI (amzPage, amzWip). The live sheet itself stays in Apps Script until the page reads Sellora',
   schedule: { everyMinutes: 15 },
   leaseMs: 7 * MIN,                                          // job:live: another run within 7 minutes is skipped

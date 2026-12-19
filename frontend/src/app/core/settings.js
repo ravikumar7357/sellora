@@ -130,7 +130,9 @@ $('accessSave').onclick = async () => {
     $('accessMsg').textContent = 'Enter a valid email address.';
     return;
   }
-  const tabs = [...$('accessGroups').querySelectorAll('[data-tab]')].filter(c => c.checked).map(c => c.dataset.tab);
+  const ticked = [...$('accessGroups').querySelectorAll('[data-tab]')].filter(c => c.checked).map(c => c.dataset.tab);
+  // + the retired Sellora tabs the person already held (no box for them since 19 Dec 2026, no Shopify): kept as they were
+  const tabs = ticked.concat(ACCESS_KEEP_TABS.filter(t => !ticked.includes(t)));
   const admin = $('accessAdmin').checked;
   const replTabs = [...$('accessGroups').querySelectorAll('.repltab')].filter(c => c.checked).map(c => c.dataset.rt);
   // Only a section that actually reads Firestore turns the flag on. A factory-only grant leaves it

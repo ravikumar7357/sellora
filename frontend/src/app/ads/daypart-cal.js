@@ -6,7 +6,7 @@
  *   per brand (SP = Ridhi, CPC), per day [sales, units, orders, impressions, clicks, ad spend, ad orders, ad sales], filled by
  *   tNightly from the backend's nightly caches 'daily' (Amazon orders per brand) and 'ads' — the same two caches the "data as
  *   of" bar reads — the last five days read live, and Amazon's own totals laid over wherever Amazon has published them. NOT the
- *   Sales page's sdDays (that adds Shopify and is the Sales Dashboard's own sum). Loaded as the Overview loads it (loadTrends,
+ *   Sales page's sdDays (the Sales Dashboard's own sum, with its own top-up). Loaded as the Overview loads it (loadTrends,
  *   then last night's run at most every ten minutes).
  *   NO DATA is never zero: a brand's day counts only between its first and last day with Amazon sales in TREND and only when
  *   TREND holds that day; ad figures only inside TREND's ad window (adFrom – adTo). "Both" needs both brands' day.
@@ -293,7 +293,7 @@ function dscCsv() {
 // "How Sellora decides" for this section.
 function dscLegendHtml() {
   return [
-    ['Sales calendar · the data', 'Amazon\'s daily sales per brand as the Advertising Overview holds them: the backend\'s nightly caches of Amazon orders and ad figures per brand — the same the "data as of" bar reads — the last five days read live, and Amazon\'s own totals where Amazon has published them. Not the Sales page\'s figures, which add Shopify. Days are Amazon\'s marketplace day (US Pacific).'],
+    ['Sales calendar · the data', 'Amazon\'s daily sales per brand as the Advertising Overview holds them: the backend\'s nightly caches of Amazon orders and ad figures per brand — the same the "data as of" bar reads — the last five days read live, and Amazon\'s own totals where Amazon has published them. Not the Sales page\'s own sums. Days are Amazon\'s marketplace day (US Pacific).'],
     ['Sales calendar · brands', 'Ridhi or CPC alone, or Both added together. A day counts for Both only when both brands have it.'],
     ['Sales calendar · "no data"', 'A day Sellora does not hold Amazon\'s sales for — before a brand\'s first or after its last day in the store, or a gap in it — is hatched grey and never read as zero. Ad sales, ad spend and TACoS (ad spend ÷ total Amazon sales) only inside the window the ad figures cover. When the newest days are missing the section says where the sales end.'],
     ['Sales calendar · weekday average and spikes', `Each weekday's average over the finished days with data in the range (today and the future left out; TACoS from the sums). Best weekday in green, weakest in amber; "vs usual Wednesday" is a day against that average. A spike (★) is a day above ${DSC_SPIKE}× its weekday's average. When the weakest weekday's Sales $ is under ${Math.round(DSC_WEAK * 100)}% of the best, a link opens that weekday's hours in the heatmap. Nothing here changes a bid.`],

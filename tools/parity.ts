@@ -77,7 +77,7 @@
  *   else nothing is compared (exit 2): yesterday's Apps Script cache against today's side copy differs on purpose.
  *   `at`, `stAt` (when each was built) and `against` (v2's check: when the weekly it checked against was built) are ignored;
  *   so are the cache=* fields above. Groups: batch-13a (the nightly), batch-13b (v2).
- * batch 11 (Vishesh): --side batch-11 = the nightly's daily (11a) and the live job's caches (11b: recent, shopCPC, adsDay,
+ * batch 11 (Vishesh): --side batch-11 = the nightly's daily (11a) and the live job's caches (11b: recent, adsDay,
  *   monthAsin, amzPage), after `sellora adsjobs live --reset --until-done` (side runs only in Apps Script's quiet gaps). The
  *   day of a copy is its `at`, except adsDay (no `at`: its newest day) and monthAsin (`day`: the Pacific day of the pass).
  *   In amzPage, when each report was collected and the inventory (not in Sellora yet, decision B) are ignored.
@@ -106,6 +106,19 @@ import { diffJson, describe } from '../backend/src/core/lib/diff.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GOLDEN = join(HERE, '..', 'backend', 'test', 'golden');
+
+/** NO SHOPIFY (19 Dec 2026, Vansh — a deliberate change): new Sellora sells only on Amazon and never sends these fields
+ *  (Ridhi's / CPC's Shopify store in live:yoy, live:hist, daily:recent and the live job's caches). Apps Script still does:
+ *  they are ignored, at any depth, wherever they appear in those answers and caches. */
+export const SHOP_FIELDS = ['shop', 'SHOP', 'SHOP_CPC', 'shopCpcFrom', 'shopError', 'shopCpcErr'];
+/** The routes whose answers carried Shopify: SHOP_FIELDS are ignored there on top of IGNORE (kept apart from IGNORE, whose
+ *  batch-5 entries a test pins). */
+export const SHOP_ROUTES = ['live:yoy', 'live:hist', 'daily:recent'];
+/** Everything ignored for one route: IGNORE's fields, and SHOP_FIELDS on SHOP_ROUTES. */
+export function routeIgnore(route: string): string[] {
+  const base = IGNORE[route] ?? (route.startsWith('cache=') ? IGNORE['cache=*']! : []);
+  return SHOP_ROUTES.includes(route) ? [...base, ...SHOP_FIELDS] : base;
+}
 
 /** Fields that change on every call, per route. Add to this as routes move. */
 export const IGNORE: Record<string, string[]> = {
@@ -317,7 +330,7 @@ export const BATCHES: Record<string, string[]> = {
  *  Sellora's side_<name>). */
 export const SIDE_BATCHES: Record<string, string[]> = {
   'batch-11a': ['daily'],                                    // the nightly's daily + shop steps (a side nightly writes side_daily)
-  'batch-11': ['daily', 'recent', 'shopCPC', 'adsDay', 'monthAsin', 'amzPage'],   // 11a's daily and the live job's (11b)
+  'batch-11': ['daily', 'recent', 'adsDay', 'monthAsin', 'amzPage'],   // 11a's daily and the live job's (11b); shopCPC: no Shopify (19 Dec)
   'batch-13a': ['weekly', 'dailyAsin', 'ads', 'adsAsin', 'adsAsinDay', 'srchTerm', 'targeting', 'adGroup', 'placement', 'sessions'],
   'batch-13b': ['v2_weekly', 'v2_dailyAsin', 'v2_adsAsin', 'v2_adsAsinDay'],
   'batch-13c': ['matchBiz', 'matchAds'],                    // matchTick (13c): cumulative — a side copy starts from the mirror's
@@ -354,7 +367,7 @@ export const SIDE_IGNORE_LM = ['readAt', 'rAt', 'atMs', 'startedAt', 'finishedAt
 const LM_NAME = /^lm(Meta$|Listings_|Catalog_|Aplus_)/;
 /** When each copy was built: never the same on the two sides. `against` (13b: v2's check) is the time of the weekly copy
  *  it compared with. */
-export const SIDE_IGNORE = [...new Set([...IGNORE['cache=*']!, 'at', 'stAt', 'against'])];
+export const SIDE_IGNORE = [...new Set([...IGNORE['cache=*']!, 'at', 'stAt', 'against', ...SHOP_FIELDS.filter(k => k !== 'shop')])];
 /** batch 11b: fields of ONE cache that differ on purpose. amzPage: when each side collected each report, and the inventory
  *  (decision B: not in Sellora yet — Sellora keeps the mirrored copy with invErr "not in Sellora yet", Apps Script reads it
  *  every hour). */
@@ -597,7 +610,7 @@ async function compare(route: string, extra: string[], record: boolean, onlyOld:
   const b = await send(newUrl);
   console.log(`              new backend ${b.ms} ms (HTTP ${b.status})`);
   if (b.status === 501) { console.log('The new backend has not ported this route yet (501).'); return 1; }
-  const ignore = IGNORE[route] ?? (route.startsWith('cache=') ? IGNORE['cache=*']! : []);
+  const ignore = routeIgnore(route);
   const ahead = AHEAD[route] as ((o: unknown, n: unknown) => unknown) | undefined;
   const diffs = diffJson(a.body, ahead ? ahead(a.body, b.body) : b.body, { ignore, tolerance: 0.005 });
   if (ahead) console.log('(new Sellora is ahead of the live Apps Script here on purpose: AHEAD in tools/parity.ts)');

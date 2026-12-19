@@ -2,26 +2,28 @@
  *
  *   GET ?live=yoy&brand=&day=&ly=           liveYoy_     Amazon's Sales API (getOrderMetrics) by hour: the day so far, the
  *                                                         same weekday last year, the same day last week; the week by day;
- *                                                         the ad figures the 15-minute job stored (LIVE_ADS_<b>); the brand's
- *                                                         Shopify store by Pacific hour; Meta's ad figures
+ *                                                         the ad figures the 15-minute job stored (LIVE_ADS_<b>); Meta's ad
+ *                                                         figures
  *   GET ?live=range&brand=&from=&to=&shift= liveRange_   a run of days against the same run a year back, by day
  *   GET ?live=hist&day=                      liveHist_    the nightly history slice, from the cache tabs only
  *   GET ?live=months                         liveMonths_  month by month per SKU, from the cache tabs only
  *
  * NOT here (batch 11, with the timers — decision 8a: Apps Script keeps writing the live sheet until the page changes):
- * liveSnapshotJob and everything only it runs (liveAdsTick_, liveAdsBackTick_, liveShopCpcTick_, liveRecentTick_,
+ * liveSnapshotJob and everything only it runs (liveAdsTick_, liveAdsBackTick_, liveRecentTick_,
  * liveMonthsTick_, liveAmzTick_ and its readers, liveSnapshotWrite_, liveMonthsPublish_). Not here either: the POSTs
  * lads:put / lads:drop (liveAdsPut_, liveAdsDrop_), which write.
  *
  * Every day boundary is Amazon.com's day: Pacific time. Last year's figures (which never change) and finished days are kept
  * in the script cache for six hours, so a refresh every few minutes only asks Amazon for today. Nothing here changes
- * Amazon, Shopify or Meta: getOrderMetrics is a GET (core/amazon/writes.ts SP_KNOWN_READS), Shopify and Meta are reached
- * only through their read-only connections (core/shopify/shopify.ts, core/meta/graph.ts). */
+ * Amazon or Meta: getOrderMetrics is a GET (core/amazon/writes.ts SP_KNOWN_READS), Meta is reached only through its
+ * read-only connection (core/meta/graph.ts).
+ * NO SHOPIFY (19 Dec 2026, Vansh — a deliberate change, not a translation): we sell only on Amazon (Ridhi and CPC). ?live=yoy
+ * no longer asks the brand's Shopify store (SalesLive.gs liveShop_ / liveShopHours_ are gone, no `shop` in the answer), and
+ * ?live=hist hands no SHOP / SHOP_CPC days and no shopCpcFrom (it no longer reads the shopCPC cache). */
 import { formatDate } from '../../core/gas/utilities.ts';
 import { PACIFIC } from '../../core/lib/time.ts';
 import type { Brand } from '../../core/amazon/types.ts';
 import { ORDERS_DATA_IDS } from '../../core/data/books.ts';
-import { shopifyGet_, shopifyNextPageInfo_, shopPrefix, hasShopSetting, type ShopifyAnswer } from '../../core/shopify/shopify.ts';
 import { META_GRAPH, metaGet } from '../../core/meta/graph.ts';
 import { cacheRead_, msgOf, setBrand_, setting_, stored_, type J, type SalesDeps } from './plumbing.ts';
 
@@ -80,53 +82,8 @@ export async function liveYoy_(d: SalesDeps, brand: unknown, day: unknown, ly: u
   // The 7 days to `day` (today so far included), by day — for TACoS yesterday and over the week.
   try { out.week = await liveMetrics_(d, b, liveIso_(liveShift_(D, -6), 0), endIso, 'Day'); } catch { out.week = []; }
   out.ads = await liveAdsRead_(d, b);                  // what the 15-minute job last stored — no Amazon call here
-  try { out.shop = await liveShop_(d, b, D, LY, lw, dayEnd, past); } catch (e) { out.shop = { err: msgOf(e).slice(0, 200) }; }
   try { out.meta = await liveMeta_(d, b, D); } catch (e) { out.meta = { configured: true, err: msgOf(e).slice(0, 200) }; }
   return out;
-}
-
-/* ---- SHOPIFY ON THE LIVE PAGE ----
- * The brand's own Shopify store (Ridhi → SHOPIFY_*, CPC → CPC_SHOPIFY_*) by PACIFIC hour: today so far, the same weekday
- * last year and the same day last week. Sales = line-item price × quantity (not total_price); voided orders left out.
- * Finished days are kept in the script cache for six hours. Rows are { orders, units, sales }, one per hour. */
-interface ShopHour { orders: number; units: number; sales: number }
-export async function liveShopHours_(d: SalesDeps, b: Brand, day: string, endMs: number): Promise<ShopHour[]> {
-  const prefix = shopPrefix(b);
-  const startIso = liveIso_(day, 0), endIso = endMs ? new Date(endMs).toISOString() : liveIso_(liveShift_(day, 1), 0);
-  const hours: ShopHour[] = [], fields = 'id,created_at,financial_status,line_items';
-  const path = '/orders.json?status=any&limit=250&fields=' + fields
-    + '&created_at_min=' + encodeURIComponent(startIso) + '&created_at_max=' + encodeURIComponent(endIso);
-  let pageInfo: string | null = null, guard = 0;
-  do {
-    const r: ShopifyAnswer = await shopifyGet_(d, prefix, pageInfo ? '/orders.json?limit=250&fields=' + fields + '&page_info=' + encodeURIComponent(pageInfo) : path);
-    ((r.json.orders || []) as J[]).forEach(o => {
-      if (String(o.financial_status || '').toLowerCase() === 'voided') return;
-      const at = new Date(o.created_at);
-      if (formatDate(at, LIVE_TZ, 'yyyy-MM-dd') !== day) return;
-      const h = Number(formatDate(at, LIVE_TZ, 'H'));
-      while (hours.length <= h) hours.push({ orders: 0, units: 0, sales: 0 });
-      const x = hours[h]!;
-      ((o.line_items || []) as J[]).forEach(li => { const q = Number(li.quantity) || 0; x.units += q; x.sales += (Number(li.price) || 0) * q; });
-      x.orders += 1;
-    });
-    pageInfo = shopifyNextPageInfo_(r.link);
-  } while (pageInfo && ++guard < 100);
-  // Today: an hour row up to the hour now running, even when it had no order. A finished day: all 24.
-  const n = endMs ? Number(formatDate(new Date(endMs), LIVE_TZ, 'H')) + 1 : 24;
-  while (hours.length < n) hours.push({ orders: 0, units: 0, sales: 0 });
-  hours.forEach(x => { x.sales = Math.round(x.sales * 100) / 100; });
-  return hours;
-}
-export async function liveShop_(d: SalesDeps, b: Brand, day: string, ly: string, lw: string, dayEnd: number, past: boolean): Promise<J> {
-  const prefix = shopPrefix(b);
-  if (!hasShopSetting(d.config, prefix + 'SHOPIFY_TOKEN')) return { err: 'no Shopify store set up for ' + b };
-  const whole = (x: string) => liveCached_(d, 'live_shop_v1_' + b + '_' + x, () => liveShopHours_(d, b, x, 0));
-  // fourWk: the same weekday four weeks back — the store's first sale was 28 Dec 2025, so until then last year has nothing
-  // in it and this is the closest same-day comparison that does.
-  const m4 = liveShift_(day, -28);
-  const now = past ? await whole(day) : await liveShopHours_(d, b, day, dayEnd);
-  const last = await whole(ly), lastWeek = await whole(lw), fourWk = await whole(m4);
-  return { now: now, last: last, lastWeek: lastWeek, fourWk: fourWk, fourWkDay: m4 };
 }
 
 /* ---- META ADS ON THE LIVE PAGE (ready before the token is: it switches itself on) ----
@@ -194,21 +151,21 @@ export async function liveAdsRead_(d: SalesDeps, b: Brand): Promise<J> {
 }
 
 /* ---- WEEK / MONTH / QUARTER / YEAR ----
- * The nightly run keeps every day's totals (cache "daily": { SP, CPC, SHOP: { date: [sales, units, orders] } }, about 800
- * days) and the last ~93 days of Sponsored Products spend per day ("ads"). This hands the page the slice it needs: finished
- * days only (today always comes from the live figures), the last days read again whole ("recent") laid over the nightly's,
- * CPC's Shopify store ("shopCPC"), and the daily ad archive's three types added up ("adsDay"). Nothing is asked of Amazon. */
+ * The nightly run keeps every day's totals (cache "daily": { SP, CPC: { date: [sales, units, orders] } }, about 800 days)
+ * and the last ~93 days of Sponsored Products spend per day ("ads"). This hands the page the slice it needs: finished days
+ * only (today always comes from the live figures), the last days read again whole ("recent") laid over the nightly's, and
+ * the daily ad archive's three types added up ("adsDay"). Nothing is asked of Amazon. Amazon only (19 Dec 2026): a SHOP part
+ * the nightly or "recent" may still carry is not handed on, and shopCPC is not read. */
 export async function liveHist_(d: SalesDeps, dayIn: unknown): Promise<J> {
   let day = String(dayIn || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) day = formatDate(new Date(d.now()), LIVE_TZ, 'yyyy-MM-dd');
   const fromLy = liveShift_(day, -800);
   const cut = (o: J) => { const r: J = {}; Object.keys(o || {}).forEach(x => { if (x >= fromLy && x < day) r[x] = o[x]; }); return r; };
   const daily: J = (await cacheRead_(d, 'daily')) || {}, dd: J = daily.d || {}, ads: J = (await cacheRead_(d, 'ads')) || {}, ad: J = ads.d || {};
-  const cpc: J = (await cacheRead_(d, 'shopCPC')) || {};
-  const rec: J = (await cacheRead_(d, 'recent')) || {}, rd: J = rec.d || {}, hd: J = { SP: cut(dd.SP), CPC: cut(dd.CPC), SHOP: cut(dd.SHOP) };
-  ['SP', 'CPC', 'SHOP'].forEach(k => { const r = cut(rd[k]); Object.keys(r).forEach(x => { hd[k][x] = r[x]; }); });
+  const rec: J = (await cacheRead_(d, 'recent')) || {}, rd: J = rec.d || {}, hd: J = { SP: cut(dd.SP), CPC: cut(dd.CPC) };
+  ['SP', 'CPC'].forEach(k => { const r = cut(rd[k]); Object.keys(r).forEach(x => { hd[k][x] = r[x]; }); });
   let last = '';
-  ['SP', 'CPC', 'SHOP'].forEach(k => { Object.keys(hd[k]).forEach(x => { if (x > last) last = x; }); });
+  ['SP', 'CPC'].forEach(k => { Object.keys(hd[k]).forEach(x => { if (x > last) last = x; }); });
   // Ad spend per day: the daily archive's three types added up (uploads included), else the nightly Products figure.
   const arc: J = (await cacheRead_(d, 'adsDay')) || {}, adOut: J = {};
   ['SP', 'CPC'].forEach(b => {
@@ -222,7 +179,7 @@ export async function liveHist_(d: SalesDeps, dayIn: unknown): Promise<J> {
     adOut[b] = o;
   });
   return { ok: true, at: daily.at || '', through: last, from: fromLy,      // ok: Sellora's baCall reads any answer without it as a failure
-    d: { SP: hd.SP, CPC: hd.CPC, SHOP: hd.SHOP, SHOP_CPC: cut(cpc.d) }, shopCpcFrom: cpc.back || '', recentAt: rec.at || '',
+    d: { SP: hd.SP, CPC: hd.CPC }, recentAt: rec.at || '',
     ads: adOut, adsAt: ads.at || '' };
 }
 

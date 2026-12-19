@@ -462,13 +462,10 @@ function yoySandbox(now) {
     const hrs = (n, k) => [...Array(n).keys()].map(h => ({ sales: k * (h + 1), orders: h + 1, units: h + 2 }));
     const adz = { at: '2026-11-30T19:45:00Z', days: { '2026-11-30': { impressions: 5000, clicks: 200, spend: 120, orders: 9, sales: 300 } } };
     const yo = k => ({ day: '2026-11-30', ly: '2025-12-01', lw: '2026-11-23', asOf: '2026-11-30T20:30:00Z', now: hrs(13, 10 * k), last: hrs(24, 8 * k), lastWeek: hrs(24, 9 * k), ads: adz });
-    Y.run(`YOY = { SP: ${JSON.stringify(yo(1))}, CPC: ${JSON.stringify(yo(2))} }; YOY_BRAND = 'ALL'; $('yoyMode').value = 'weekday'; $('paneYoy').dataset.view = 'both'; yoyBars = () => {}; yoyLines = () => {};
-      $('yoyMetaSpend').closest = () => ({});`);   // its card, so the Shopify & Meta part goes on to the Total cards
+    Y.run(`YOY = { SP: ${JSON.stringify(yo(1))}, CPC: ${JSON.stringify(yo(2))} }; YOY_BRAND = 'ALL'; $('yoyMode').value = 'weekday'; yoyBars = () => {}; yoyLines = () => {};`);
     try { Y.run('yoyRender()'); } catch (e) { /* the sandbox's DOM stops it after the cards; the cards are what is checked */ }
     const L = id => Y.run(`$('${id}').innerHTML`);
-    ok('…the Total cards (Amazon + Shopify) too: "Sales today" and "Ad spend · TACoS", "to 12:30 PM PT · both brands"',
-      L('yoyAllSalesLbl') === '<span>Sales today<span class="pk-scope"> · to 12:30 PM PT · both brands</span></span>'
-      && L('yoyAllSpendLbl') === '<span>Ad spend · TACoS<span class="pk-scope"> · to 12:30 PM PT · both brands</span></span>', [L('yoyAllSalesLbl'), L('yoyAllSpendLbl')]);
+    ok('…no Total (Amazon + Shopify) cards any more (no Shopify, 19 Dec 2026): nothing written to them', !L('yoyAllSalesLbl') && !L('yoyAllSpendLbl'), [L('yoyAllSalesLbl'), L('yoyAllSpendLbl')]);
     ok('Live vs Last Year, a live day: "Sales today · to 12:30 PM PT · both brands", the ad cards "today · both brands", Pace "whole day"',
       L('yoyTodayLbl') === '<span>Sales today<span class="pk-scope"> · to 12:30 PM PT · both brands</span></span>'
       && L('yoyAdSpendLbl') === '<span>Ad spend<span class="pk-scope"> · today · both brands</span></span>' && L('yoyAdSalesLbl') === '<span>Ad sales<span class="pk-scope"> · today · both brands</span></span>'

@@ -5,11 +5,11 @@
  * number moved — on purpose or not — and docs/sales-metrics.md (and the Numbers Check rule book) must say so.
  * Covers:
  *   1. the backend rules (read from Pricing-API, never changed): which Orders rows count (cancelled, MCF, another marketplace, Pending,
- *      a refunded order), the US Pacific day of an order near midnight, a month boundary, orders vs lines; Shopify (voided, refunded,
- *      the store's own date)
+ *      a refunded order), the US Pacific day of an order near midnight, a month boundary, orders vs lines (no Shopify since
+ *      19 Dec 2026: Sellora sells only on Amazon, so its old Shopify counting is no longer tested here)
  *   2. Sales Dashboard: Today, Yesterday, Last 7 days, MTD, YTD, LY and %Δ, Expected — month, the period and monthly tables, the Custom
  *      Range (Sales, Quantity, Order items, Avg $ / item), Seller Central's totals laid over the workbook days, the near-midnight PT day
- *   3. Dashboard = Sales Dashboard (MTD, YTD, both brands, Both ≠ All by Shopify)
+ *   3. Dashboard = Sales Dashboard (MTD, YTD, both brands, Both = All = Ridhi + CPC)
  *   4. PPC & Organic: latest-week card (Ad spend, TACoS, ACoS, Organic share, Sessions, CVR), the grid metrics, Dashboard = the card
  *   5. Overview: TACOS, ACOS, Organic, Organic %, ROAS, CPC, CTR, CVR (T_ROWS)
  *   6. Profit & Margin: Fees (est.), COGS, Profit, Margin, ROI, per unit, TACoS; the partly-costed parent (as it is today)
@@ -55,7 +55,7 @@ function formatDate(d, tz, fmt) {
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
   return fmt.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day).replace('HH', p.hour).replace('mm', p.minute);
 }
-function backend(nowIso, sheetRows, shopOrders) {
+function backend(nowIso, sheetRows) {
   const ctx = vm.createContext({ __now: Date.parse(nowIso), Intl, console, encodeURIComponent, Math, Number, String, Object, JSON, isNaN });
   vm.runInContext(CLOCK, ctx);
   ctx.Utilities = { formatDate };
@@ -63,12 +63,8 @@ function backend(nowIso, sheetRows, shopOrders) {
   ctx.bookOpen_ = () => ({ getSheetByName: t => (t === 'Orders' ? {
     getLastRow: () => sheetRows.length + 1,
     getRange: (r, c, n, w) => ({ getValues: () => sheetRows.slice(r - 2, r - 2 + n).map(row => row.slice(c - 1, c - 1 + w)) }) } : null) });
-  ctx.shopifyGet_ = () => ({ json: { orders: shopOrders || [] }, link: '' });
-  ctx.shopifyNextPageInfo_ = () => null;
   const src = ['var ORDERS_DATA_IDS = ["book0", "book1"]; var SALES30_CHUNK = 20000; var ORDERS_PT = "America/Los_Angeles"; var ORDERS_CHANNELS = ["amazon.com"]; var INV = { pt: "America/Los_Angeles" };',
-    gsFn('Code.gs', 'chanOk_'), gsFn('Research.gs', 'toMs_'), gsFn('SpApi.gs', 'num_'), gsFn('WeeklyPpc.gs', 'dailySalesChunk_'), gsFn('InvSync.gs', 'invOrdParse_'),
-    gsFn('Shopify.gs', 'shopWindow_'), 'function shopDayOf_(o) { return String((o && o.created_at) || "").slice(0, 10); }', gsFn('Shopify.gs', 'shopInWindow_'),
-    gsFn('Shopify.gs', 'shopifyDaily_')].join('\n');
+    gsFn('Code.gs', 'chanOk_'), gsFn('Research.gs', 'toMs_'), gsFn('SpApi.gs', 'num_'), gsFn('WeeklyPpc.gs', 'dailySalesChunk_'), gsFn('InvSync.gs', 'invOrdParse_')].join('\n');
   vm.runInContext(src, ctx);
   return ctx;
 }
@@ -79,7 +75,7 @@ console.log('== 1. which orders count, and on which day (backend rules, Pricing-
     ['111-1', '2026-10-31T10:00:00-07:00', '2026-10-31', 'S1', 'A1', 2, 40, 'Shipped', 'Amazon.com', 'Amazon'],     // an order of two lines
     ['111-1', '2026-10-31T10:00:00-07:00', '2026-10-31', 'S2', 'A2', 1, 20, 'Shipped', 'Amazon.com', 'Amazon'],
     ['111-2', '2026-10-31T11:00:00-07:00', '2026-10-31', 'S1', 'A1', 1, 25, 'Cancelled', 'Amazon.com', 'Amazon'],   // cancelled
-    ['111-3', '2026-10-31T12:00:00-07:00', '2026-10-31', 'S1', 'A1', 1, 30, 'Shipped', 'Non-Amazon', 'MCF'],         // MCF (a Shopify parcel)
+    ['111-3', '2026-10-31T12:00:00-07:00', '2026-10-31', 'S1', 'A1', 1, 30, 'Shipped', 'Non-Amazon', 'MCF'],         // MCF (an off-Amazon parcel)
     ['111-4', '2026-10-31T13:00:00-07:00', '2026-10-31', 'S1', 'A1', 1, 500, 'Shipped', 'Amazon.com.mx', 'Amazon'],  // another marketplace (pesos)
     ['111-5', '2026-10-31T23:50:00-07:00', '2026-10-31', 'S3', 'A3', 1, 15, 'Pending', 'Amazon.com', 'Amazon'],      // 23:50 PT — Nov 1 in India
     ['111-6', '2026-11-01T00:10:00-07:00', '2026-11-01', 'S3', 'A3', 1, 18, 'Shipped', 'Amazon.com', 'Amazon'],      // after midnight PT: November
@@ -97,16 +93,6 @@ console.log('== 1. which orders count, and on which day (backend rules, Pricing-
   eq('an order at 06:50 UTC on 1 Nov (23:50 PT) is dated 31 Oct — the US portal day', parsed[0][2], '2026-10-31');
   eq('…08:10 UTC (01:10 PT) is 1 Nov', parsed[1][2], '2026-11-01');
   eq('a Non-Amazon sales channel is marked MCF (1)', parsed[2][9], 1);
-
-  const shop = [
-    { id: 1, created_at: '2026-10-31T21:30:00+05:30', financial_status: 'paid', line_items: [{ price: '10.00', quantity: 2 }] },
-    { id: 2, created_at: '2026-10-31T22:00:00+05:30', financial_status: 'voided', line_items: [{ price: '99.00', quantity: 1 }] },
-    { id: 3, created_at: '2026-10-31T23:00:00+05:30', financial_status: 'refunded', line_items: [{ price: '15.00', quantity: 1 }] },
-    { id: 4, created_at: '2026-11-01T00:30:00+05:30', financial_status: 'paid', line_items: [{ price: '12.50', quantity: 1 }] },
-  ];
-  const S = backend('2026-11-02T12:00:00Z', [], shop).shopifyDaily_('2026-10-31', '2026-11-01');
-  eq('Shopify 31 Oct: $20 + the REFUNDED $15 = $35, 3 units, 2 orders — only "voided" is left out (today\'s behaviour)', S.dates['2026-10-31'], [35, 3, 2]);
-  eq('Shopify day = the store\'s own date: 00:30 store time on 1 Nov counts on 1 Nov (it was still 31 Oct in PT)', S.dates['2026-11-01'], [12.5, 1, 1]);
 }
 
 /* =============================== the app files, in a sandbox =============================== */
@@ -158,7 +144,7 @@ function app(nowIso, extra) {
   throw new Error('sandbox: too many missing globals');
 }
 
-/* --- the fixture: two brands + Shopify, a month boundary, last year --- */
+/* --- the fixture: two brands, a month boundary, last year; and an old SHOP part, as a cache may still carry it (never counted) --- */
 const SDD = {
   SP: { '2025-01-10': [500, 10, 9], '2025-10-25': [100, 2, 2], '2025-10-31': [150, 3, 3], '2025-11-01': [80, 2, 2],
     '2026-01-10': [600, 12, 11], '2026-10-25': [120, 3, 3], '2026-10-30': [100, 2, 2], '2026-10-31': [200.55, 4, 3], '2026-11-01': [50, 1, 1] },
@@ -201,16 +187,16 @@ console.log('== 2. Sales Dashboard: the cards, tables and range on the fixture (
   eq('…Order items 6', T(C, 'sdrItems'), '6');
   eq('…Avg $ / item = 350.55 ÷ 7 UNITS = $50.08', T(C, 'sdrAvg'), '$50.08');
   C.run("SD_CH = 'ALL'"); C.run('renderSales()');
-  eq('All channels MTD = Ridhi 50 + CPC 10 + Shopify 25 = $85', T(C, 'sdMtd'), '$85');
-  C.run("SD_CH = 'SHOP'"); C.run('renderSales()');
-  eq('Shopify Yesterday = $30', T(C, 'sdYest'), '$30');
+  eq('All MTD = Ridhi 50 + CPC 10 = $60 — the SHOP part in the cache is never counted (no Shopify, 19 Dec 2026)', T(C, 'sdMtd'), '$60');
+  eq('All Yesterday = Ridhi 200.55 + CPC 60 = $261 (no Shopify $30)', T(C, 'sdYest'), '$261');
+  eq('the brand label says All (Ridhi + CPC)', T(C, 'sdBrandLabel'), 'All (Ridhi + CPC)');
 
   console.log('== 2b. Seller Central\'s own totals laid over the Ridhi / CPC days ==');
   C.run(`T_MATCH.biz = { at: '2026-11-01 04:00', d: { SP: { '2026-10-30': [110, 3, 2, 500], '2026-11-01': [0, 0, 0, 0], '2026-10-20': [0, 0, 0, 0] } } }; SD_CH = 'SP';`);
   eq('30 Oct–1 Nov = Seller Central 110 (not the workbook\'s 100) + 200.55 + 50 = 360.55; units 3 + 4 + 1', C.run("sdSum('2026-10-30', '2026-11-01')"), [360.55, 8, 6]);
   eq('a zero day inside the last 3 days is "not published yet": the workbook\'s $50 stays', C.run("sdSum('2026-11-01', '2026-11-01')"), [50, 1, 1]);
   eq('a zero day OLDER than 3 days is a real zero (it replaces the day)', C.run("sdDays('SP')['2026-10-20']"), [0, 0, 0]);
-  eq('Shopify is never overlaid', C.run("sdDays('SHOP') === SD.d.SHOP"), true);
+  eq('a SHOP part is never read: sdDays(\'SHOP\') is empty', C.run("Object.keys(sdDays('SHOP')).length"), 0);
 }
 console.log('== 2c. near midnight PT: 23:30 on 31 Oct (already 1 Nov in India) ==');
 {
@@ -234,10 +220,10 @@ console.log('== 3. the Dashboard\'s sales = the Sales Dashboard\'s (worked out i
     eq(`${b}: Dashboard MTD = Sales Dashboard MTD`, d[b].mtd, C.run("sdSum(sdToday().slice(0, 8) + '01', sdToday())[0]"));
     eq(`${b}: Dashboard YTD = Sales Dashboard YTD`, d[b].ytd, C.run("sdSum(sdToday().slice(0, 4) + '-01-01', sdToday())[0]"));
   });
-  near('Both: MTD = Ridhi + CPC = 60 (no Shopify)', d.ALL.mtd, 60);
+  near('Both: MTD = Ridhi + CPC = 60', d.ALL.mtd, 60);
   near('Both: YTD = 1,070.55 + 70 = 1,140.55', d.ALL.ytd, 1140.55, 1e-9);
   C.run("SD_CH = 'ALL'");
-  near('…while the Sales Dashboard "All" MTD is 85 (with Shopify 25)', C.run("sdSum('2026-11-01', '2026-11-01')[0]"), 85);
+  near('…and the Sales Dashboard "All" MTD is the same 60 (no Shopify)', C.run("sdSum('2026-11-01', '2026-11-01')[0]"), 60);
   eq('the Dashboard puts the channel back (SD_CH unchanged)', C.run('SD_CH'), 'ALL');
 }
 
@@ -392,9 +378,9 @@ let checks;
   const get = (id, view) => checks.find(r => r.id === id && r.view === view) || {};
   const st = (id, view) => get(id, view).status;
   eq('Dashboard Sales MTD = Sales Dashboard: Ridhi ✓, CPC ✓', [st('sales-mtd', 'Ridhi'), st('sales-mtd', 'CPC')], ['ok', 'ok']);
-  eq('…Both: explained (Dashboard Both 60 = Sales Dashboard All 85 − Shopify 25)', [st('sales-mtd', 'Both'), get('sales-mtd', 'Both').a.v, get('sales-mtd', 'Both').b.v], ['info', 60, 85]);
-  ok('…the reason names Shopify', /Shopify \(\$25\.00\)/.test(get('sales-mtd', 'Both').why), get('sales-mtd', 'Both').why);
-  eq('Dashboard Sales YTD = Sales Dashboard: ✓ ✓ explained', ['Ridhi', 'CPC', 'Both'].map(v => st('sales-ytd', v)), ['ok', 'ok', 'info']);
+  eq('…Both: exact (Dashboard Both 60 = Sales Dashboard All 60 — no Shopify)', [st('sales-mtd', 'Both'), get('sales-mtd', 'Both').a.v, get('sales-mtd', 'Both').b.v], ['ok', 60, 60]);
+  ok('…no reason names Shopify', !/Shopify/.test(JSON.stringify(get('sales-mtd', 'Both'))), get('sales-mtd', 'Both').why);
+  eq('Dashboard Sales YTD = Sales Dashboard: ✓ ✓ ✓', ['Ridhi', 'CPC', 'Both'].map(v => st('sales-ytd', v)), ['ok', 'ok', 'ok']);
   eq('Dashboard Ad spend = PPC & Organic latest week: ✓ for all three', ['Ridhi', 'CPC', 'Both'].map(v => st('ads-week', v)), ['ok', 'ok', 'ok']);
   eq('PPC & Organic Ad spend Both (55) ≠ Ridhi + CPC (50): ⚠ (a row with no brand)', [st('ads-both', 'Both'), get('ads-both', 'Both').diff], ['warn', 5]);
   eq('PPC weekly sales vs Sales Dashboard (Oct 25-31): Ridhi exact ✓', [st('ppc-sales', 'Ridhi'), get('ppc-sales', 'Ridhi').a.v, get('ppc-sales', 'Ridhi').b.v], ['ok', 420.55, 420.55]);
@@ -422,11 +408,11 @@ let checks;
   eq('…storage ✓ ✓ ✓', ['Ridhi', 'CPC', 'Both'].map(v => st('age-storage', v)), ['ok', 'ok', 'ok']);
   eq('Profit & Margin sales vs Sales Dashboard (its 4-week pick = the 3 stored weeks, 11–31 Oct): ✓ explained ⚠', ['Ridhi', 'CPC', 'Both'].map(v => st('pm-sales', v)), ['ok', 'info', 'warn']);
   const n = C.run('ncCounts(ncRun())');
-  eq('counts: 18 match · 4 explained · 6 differ · 9 shown only · 2 definition differs · 0 not loaded', [n.ok, n.info, n.warn, n.note, n.defn, n.skip], [18, 4, 6, 9, 2, 0]);
+  eq('counts: 20 match · 2 explained (Both sales MTD / YTD now exact: no Shopify) · 6 differ · 9 shown only · 2 definition differs · 0 not loaded', [n.ok, n.info, n.warn, n.note, n.defn, n.skip], [20, 2, 6, 9, 2, 0]);
   // the screen and the chip
   C.run("NC.res = ncRun(); NC.at = Date.now(); $('paneNcheck'); ncRender(); ncChipPaint();");
   const page = T(C, 'ncPane');
-  ok('the page: summary cards ✓ Matching 18 · ✓ Explained 4 · ⚠ Differing 6 · 9 shown only · 2 definition differs', /✓ Matching 18 .*✓ Explained 4 .*⚠ Differing 6 .*9 shown only · 2 definition differs/.test(page), page.slice(0, 400));
+  ok('the page: summary cards ✓ Matching 20 · ✓ Explained 2 · ⚠ Differing 6 · 9 shown only · 2 definition differs', /✓ Matching 20 .*✓ Explained 2 .*⚠ Differing 6 .*9 shown only · 2 definition differs/.test(page), page.slice(0, 400));
   ok('…the organic row is marked "definition differs — needs manager decision" and shows the third figure', /definition differs — needs manager decision/.test(page) && /\$21\.00 PPC & Organic on the Overview definition/.test(page));
   ok('…a shown-only row says "— Overview only" and "shown only"', /— Overview only — — shown only Only the Overview has Sponsored Brands/.test(page));
   ok('the page: the checks table and the rule book with its risk list', /Checks .*Value A .*Value B .*Rule book .*Worked out in more than one place/.test(page));

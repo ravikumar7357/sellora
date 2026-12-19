@@ -1,6 +1,8 @@
 # Sellora — sales, ads and stock numbers: the rule book
 
 Written 21 Nov 2026 (Sales card #1, "Numbers Check"); the Forecast rules added 25 Nov 2026 (Sales card #5). **This file documents the code as it is — no formula was changed.**
+**No Shopify (19 Dec 2026, Vansh — a deliberate change, not a translation):** we sell only on Amazon (Ridhi and CPC). The Shopify
+channel is gone from every screen; the Sales Dashboard's All is Ridhi + CPC, the same as the Dashboard's Both.
 The same rules show on the Numbers Check screen (Sales → Check & alerts), drawn from `NC_RULES` in
 `src/app/sales/sales-check.js`; `tests/sales-metrics-test.js` fails when a rule is missing here. The golden values that lock
 each formula are in that test.
@@ -16,11 +18,11 @@ totals (matchAds cache). *Ridhi* = brand key SP. *Both* / *All*: see each rule �
 Money customers ordered for, on the US portal day — before refunds, without tax or shipping.
 
 - **Screens:** Sales Dashboard (every card), Dashboard (Sales MTD / YTD, 90-day line)
-- **Data source:** Nightly cache "daily" (Orders workbooks + Shopify), kept in this browser (sd.daily.v1); the live top-up (daily:recent) overwrites the last 3 days, then the month + 7 days (at most 40). Ridhi / CPC days that Seller Central has published are replaced by its Business Report "Ordered Product Sales" (matchBiz cache).
+- **Data source:** Nightly cache "daily" (Orders workbooks), kept in this browser (sd.daily.v1); the live top-up (daily:recent) overwrites the last 3 days, then the month + 7 days (at most 40). Ridhi / CPC days that Seller Central has published are replaced by its Business Report "Ordered Product Sales" (matchBiz cache).
 - **Formula:** sdSum(from, to)[0] = Σ day[0] for from ≤ day ≤ to (inclusive), rounded to the cent after adding.
-- **Day cut-off:** US Pacific (PT) — the "US portal day", the same as Seller Central. Shopify days are the store's own date (created_at), not PT.
-- **Included / excluded:** Amazon.com only (other marketplaces dropped, a blank channel kept). Pending counted. Cancelled dropped. MCF dropped. Refunds NOT taken off (ordered sales). Shopify: every order except "voided" (a refunded order still counts), price × quantity, before discounts, no shipping or tax.
-- **Brands:** Sales Dashboard toggle: Ridhi (SP) · CPC · Shopify · All (= all three). Dashboard "Both" = Ridhi + CPC — no Shopify.
+- **Day cut-off:** US Pacific (PT) — the "US portal day", the same as Seller Central.
+- **Included / excluded:** Amazon.com only (other marketplaces dropped, a blank channel kept). Pending counted. Cancelled dropped. MCF dropped. Refunds NOT taken off (ordered sales).
+- **Brands:** Sales Dashboard toggle: Ridhi (SP) · CPC · All (= Ridhi + CPC). Dashboard "Both" = Ridhi + CPC, the same.
 - **Rounding:** Cents inside; shown as whole dollars (sdMoney).
 - **How fresh:** Nightly; today from the live top-up (re-read when the tab opens, at most every 10 min). Seller Central publishes a day 1–2 days late, so the newest days stay on the workbooks.
 
@@ -31,7 +33,7 @@ Units ordered on the US portal day.
 - **Screens:** Sales Dashboard (period table "Quantity", Custom Range)
 - **Data source:** As Sales: day[1]; Business Report "Units Ordered" where published.
 - **Formula:** Σ day[1] over the range.
-- **Day cut-off:** PT (Shopify: store date).
+- **Day cut-off:** PT.
 - **Included / excluded:** As Sales.
 - **Brands:** As Sales.
 - **Rounding:** Whole units (sdNum).
@@ -42,7 +44,7 @@ Units ordered on the US portal day.
 How many orders came in — counted two ways, see the note.
 
 - **Screens:** Sales Dashboard ("Order items" row, Custom Range), Overview ("Order items" row; its KPI card says "Orders")
-- **Data source:** day[2]: Business Report "Total Order Items" for days Seller Central has published; the workbooks' count of DISTINCT order ids for the newest days; Shopify counts orders.
+- **Data source:** day[2]: Business Report "Total Order Items" for days Seller Central has published; the workbooks' count of DISTINCT order ids for the newest days.
 - **Formula:** Σ day[2] over the range. Workbook: a new order id = one more (the lines of one order sit together).
 - **Day cut-off:** PT.
 - **Included / excluded:** As Sales.
@@ -188,7 +190,7 @@ Sales per ASIN per Sunday→Saturday week, added from the Orders workbooks.
 - **Data source:** Cache "weekly" (Orders workbook, per ASIN) merged into Firestore audit/weekly + weeklyrows/* (WEEKLY).
 - **Formula:** Σ revenue (col G) of the week's rows per ASIN; a parent adds its children.
 - **Day cut-off:** Weeks keyed by the Sunday; rows dated by the PT purchase date.
-- **Included / excluded:** Amazon.com only, MCF and Cancelled out, refunds not taken off. No Shopify. Workbook figures — never Seller Central's.
+- **Included / excluded:** Amazon.com only, MCF and Cancelled out, refunds not taken off. Workbook figures — never Seller Central's.
 - **Brands:** By the workbook the ASIN came from (book 0 = Ridhi, 1 = CPC). "All" keeps every row, also a row with no brand.
 - **Rounding:** Cents when added (wAddCell); whole $ on screen.
 - **How fresh:** Nightly; folded in when PPC & Organic / Product Performance / Parent Listing Review open.
@@ -461,7 +463,7 @@ Units per product per finished week, the history every forecast starts from.
 - **Data source:** The nightly per-product days (dailyAsin, 45 days) for the weeks they hold whole; PPC & Organic's weekly store (nightly "weekly" cache, u) for the 26 weeks before. The same units Numbers Check checks.
 - **Formula:** Week = Σ day units Sun–Sat. Stock-out / suppressed time skipped: in daily weeks a zero run ≥ max(3, 3.9 ÷ units a day) days (or the last zero days when stock is 0 now) is taken out and the week = units ÷ live days × 7 (3+ live days, else skipped); an older week under 25 % of the product's usual week (usual ≥ 3) is skipped; a week the brand has no figure for at all is missing. Family = Σ children, a child out all week counted at its usual rate.
 - **Day cut-off:** US Pacific, finished Sunday–Saturday weeks; the last one ends on or before the last finished day.
-- **Included / excluded:** Amazon units (Ridhi, CPC). Shopify not in. Weeks before the first sale are not history.
+- **Included / excluded:** Amazon units (Ridhi, CPC). Weeks before the first sale are not history.
 - **Brands:** Ridhi · CPC · Both (each family in its own brand).
 - **Rounding:** Units 1 decimal inside; shown whole.
 - **How fresh:** Nightly (Amazon data 1–2 days late).
@@ -552,7 +554,7 @@ Whether a sales task (Action Tracker) changed the product's sales.
 - **Data source:** The Forecast's weeks per family (PPC & Organic's weekly store + the nightly per-product days, out-of-stock / suppressed weeks skipped — the Sales Alerts families); the nightly per-product days after Done; Sales Alerts' own result; the Forecast status (reorder tasks).
 - **Formula:** Baseline = average units/week of the 4 finished weeks before the week the task was made (skipped weeks left out; at least 2 needed; kept on the task when made). After = units over the 7 / 14 days after the done day ÷ days × 7 (older: whole weeks after it). Change = after ÷ baseline − 1. From day 7: "Early check: +X%". From day 14 (or day 7 when the task's maker chose a 7-day review window): ✅ Worked ≥ +15 % (or Sales Alerts no longer flags it and it is not below −15 %), ➖ No change −15 % … +15 %, ❌ Didn't work below −15 %. A reorder task from the Forecast: ✅ as soon as the family is no longer ⛔ / 🔴. The final verdict is kept on the task.
 - **Day cut-off:** US Pacific days, Sunday–Saturday weeks (as Numbers Check); created / done / updated times shown in IST.
-- **Included / excluded:** Amazon units (Ridhi, CPC); Shopify not in. Data missing (Amazon 1–2 days late) → "Not enough data yet".
+- **Included / excluded:** Amazon units (Ridhi, CPC). Data missing (Amazon 1–2 days late) → "Not enough data yet".
 - **Brands:** The task's own brand.
 - **Rounding:** Units/week whole; % whole.
 - **How fresh:** Nightly.
@@ -565,7 +567,7 @@ How many of what sold came back, per family and per SKU, per week.
 - **Data source:** Amazon's FBA Customer Returns report — the nightly cache "returns" once Pricing-API/Returns.gs runs, else the reports uploaded on Sales Alerts (history/returns_<brand>_<n>; a re-upload replaces rows with the same order, SKU, licence plate, date, quantity and reason). Units sold: the Forecast's weeks (PPC & Organic's weekly store + the nightly per-product days, the Sales Alerts families).
 - **Formula:** Rate(week) = units returned that week ÷ units sold a week, averaged over that week and the week before ((sold this week + sold last week) ÷ 2) — returns come after the sale. A SKU's return is counted on its ASIN (the report's, else the SKU's in Sellora). Only weeks the returns data covers whole.
 - **Day cut-off:** The return date on the US Pacific day (a timestamp is turned into PT); Sunday–Saturday weeks.
-- **Included / excluded:** Amazon FBA customer returns (every disposition). Shopify not in.
+- **Included / excluded:** Amazon FBA customer returns (every disposition).
 - **Brands:** Ridhi · CPC · All (each family its own brand).
 - **Rounding:** Whole % (one decimal under 1 %).
 - **How fresh:** As the last upload / the nightly cache ("returns data up to <date>").
@@ -591,7 +593,7 @@ Units ordered (Amazon's Business Reports term — Amazon counts units, e.g. 3 na
 - **Data source:** The same rows as Sales Alerts and the Forecast: the nightly per-product days (dailyAsin, [units, sales] per ASIN per day, 45 days); before them PPC & Organic's weekly store (WEEKLY u / rev, Sunday weeks, 26 weeks).
 - **Formula:** Σ over the family's ASINs (Listing Health's parent) of the days in the period. A week wholly before the per-day data = its weekly total; the part of a week before it = the week's total − its days in the per-day data; a part that cannot be split is pro rata and shown "≈". Units ordered = units (per product the data counts units; the label said "Orders" until 28 Nov 2026). Avg price = revenue ÷ units ordered.
 - **Day cut-off:** US Pacific days; the last day = the last finished day the per-day data holds (never today). This week vs last = Sunday → last day vs the same days a week before; Last 2 / 4 weeks = the finished Sunday–Saturday weeks vs the same number before; This month vs last month = the 1st → last day vs the same days of last month.
-- **Included / excluded:** Amazon (Ridhi, CPC); Shopify not in. As the per-day cache: Amazon.com, cancelled and MCF out.
+- **Included / excluded:** Amazon (Ridhi, CPC). As the per-day cache: Amazon.com, cancelled and MCF out.
 - **Brands:** Ridhi · CPC · Both (each family in its own brand).
 - **Rounding:** Whole $ and units on screen; cents in the CSV; % whole (cards: 1 decimal under 10 %).
 - **How fresh:** Nightly (Amazon data 1–2 days late).
@@ -629,7 +631,7 @@ Each of these is a place two screens can disagree. The ones marked "checked belo
 - Days of cover: Parent Listing Review "DOS" (MONTHS, stock ÷ last week × 52 ÷ 12) and Forecast "Cover" (DAYS, stock used up by the forecast at its HIGH end) — two definitions, both shown as they are.
 - Sales MTD / YTD: Sales Dashboard (sdSum) and Dashboard (DASH_CALC.sales, through sdSum with the channel swapped) — checked below.
 - Sales: Sales Dashboard uses Seller Central's totals where published; PPC & Organic, Profit & Margin, Parent Listing Review and Sales Analysis add up the Orders workbooks — checked below (PPC week, Profit & Margin).
-- "Both" / "All": Dashboard Both = Ridhi + CPC; Sales Dashboard All = Ridhi + CPC + Shopify; PPC & Organic All = every row, also one with no brand.
+- "Both" / "All": Dashboard Both = Ridhi + CPC = Sales Dashboard All; PPC & Organic All = every row, also one with no brand.
 - Ad spend: PPC & Organic / Dashboard (SP per ASIN), Product Performance All row (matchAds SP), Overview (SP + SB + SD), Placement and Search terms (SP, 30-day or settled 7-day) — checked below (Dashboard, Overview).
 - TACoS: five definitions (see the rule) and three colour bands (≤10/20, 15/30, >20).
 - ACoS: the same formula with 7-day, 30-day or all-type inputs — Placement shows both windows on one screen.
@@ -646,7 +648,7 @@ Each of these is a place two screens can disagree. The ones marked "checked belo
 
 | Check | Value A | Value B | Allowed | Differs on purpose because |
 |---|---|---|---|---|
-| Dashboard Sales MTD / YTD = Sales Dashboard | Dashboard (DASH_CALC.sales) | Sales Dashboard (sdSum) | exact, to the cent | Both: the Dashboard's Both is Ridhi + CPC, the Sales Dashboard's All adds Shopify — explained only when the gap is exactly the Shopify figure |
+| Dashboard Sales MTD / YTD = Sales Dashboard | Dashboard (DASH_CALC.sales) | Sales Dashboard (sdSum) | exact, to the cent | — (both are Ridhi + CPC since 19 Dec 2026: no Shopify) |
 | Dashboard Ad spend (latest week) = PPC & Organic | Dashboard (DASH_CALC.ads) | PPC & Organic's latest-week card sums | exact, to the cent (and the same TACoS) | — |
 | PPC & Organic Ad spend: Both = Ridhi + CPC | every row | Ridhi rows + CPC rows | exact, to the cent | rows with no brand count in Both only |
 | PPC weekly sales vs Sales Dashboard (last finished week) | WEEKLY rev | sdSum, same 7 days (Ridhi + CPC for Both) | ±2 % — Seller Central's totals vs the Orders workbook | workbook per ASIN vs Seller Central's totals |
@@ -682,13 +684,10 @@ Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can
    yesterday*; the cards compare complete days on both sides. Fixture (1 Nov, 10:00 PT): YTD card ▲36.1 % (1,020.55 vs 750),
    table ▲42.7 % (1,070.55 vs 750) — same screen, same number, two answers. (`renderSales`, the `row()` helper.)
 2. **"Order items" mixes two counts.** Days Seller Central has published carry *Total Order Items*; the newest 1–2 days (and
-   every Shopify day) carry the workbook's count of *distinct orders*. A 2-line order is 2 on an old day and 1 on a new day.
+   carry the workbook's count of *distinct orders*. A 2-line order is 2 on an old day and 1 on a new day.
    Same on the Overview, whose KPI card calls the row "Orders".
-3. **Shopify refunded / cancelled orders count as sales.** `shopifyDaily_` (Pricing-API, Shopify.gs) drops only
-   `financial_status = voided`, while its comment says cancelled and refunded-to-zero orders should not count. Fixture: a $15
-   refunded order is in the day's $35. (Backend — not touched.)
-4. **Shopify's day is the store's own date, not PT.** An order at 00:30 store time on 1 Nov counts on 1 Nov although it was
-   still 31 Oct on the US portal day.
+3. *(Gone 19 Dec 2026: Sellora has no Shopify, so Shopify's refunded orders no longer count anywhere.)*
+4. *(Gone 19 Dec 2026: no Shopify, so no store-date days; every day is the US Pacific day.)*
 5. **Avg $ / item divides by units**, not by order items (the label says item; the code comment says this is on purpose).
    Fixture: $350.55 ÷ 7 units = $50.08; ÷ 6 order items would be $58.43.
 6. **PPC & Organic latest-week card shows TACoS 0 % and Organic share 100 % for a running week with no ad report yet** — missing
@@ -698,7 +697,7 @@ Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can
    exceed sales.
 8. **PPC & Organic grid Total/Avg for % metrics is the plain average of the weekly ratios** (TACoS, ACoS, CVR, split), while the
    range report and the Overview divide the sums. Weeks of $1,000 at 10 % and $100 at 50 % average to 30 %; the sums give 13.6 %.
-9. **"Both" means three different things.** Dashboard Both = Ridhi + CPC; Sales Dashboard All = Ridhi + CPC + Shopify; PPC &
+9. **"Both" means two different things.** Dashboard Both = Ridhi + CPC = Sales Dashboard All (since 19 Dec 2026: no Shopify); PPC &
    Organic / Profit & Margin All = every row, including rows with no brand (fixture: Both $55 ad spend vs Ridhi 30 + CPC 20).
 10. **TACoS has five definitions and three colour bands** (see its rule) — e.g. the PPC & Organic card uses Sponsored Products ÷
     workbook sales, the Overview uses all ad types ÷ Seller Central sales, so the same week need not show the same TACoS. Bands:

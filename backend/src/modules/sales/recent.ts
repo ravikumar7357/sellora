@@ -9,7 +9,10 @@
  *
  * Ridhi's Shopify store (only Ridhi's: nothing sets the CPC store here) for the same window, when SHOPIFY_STORE and
  * SHOPIFY_TOKEN are both set — read-only (core/shopify/shopify.ts). A Shopify failure is reported in shopError (160
- * characters); the Amazon figures still go out. */
+ * characters); the Amazon figures still go out.
+ * TO BE REMOVED AFTER VISHESH'S PRs (19 Dec 2026, Vansh: no Shopify in new Sellora): this Shopify part stays only because
+ * test/sales-5-reads.test.ts (#37) pins it. It asks nothing unless SHOPIFY_STORE and SHOPIFY_TOKEN are both set; the page
+ * no longer shows SHOP or shopError, and tools/parity.ts ignores them. */
 import { formatDate } from '../../core/gas/utilities.ts';
 import { ORDERS_DATA_IDS, openBooks, toMs_, type Sheet } from '../../core/data/books.ts';
 import { hasShopSetting, shopifyDaily_ } from '../../core/shopify/shopify.ts';

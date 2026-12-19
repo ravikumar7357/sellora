@@ -376,7 +376,7 @@ console.log('== 13. the CSV and forecastCheck ==');
 console.log('== 14. the wiring: tab, menu, pane, ORDER, styles only for this page ==');
 {
   const nav = SRC('app/core/nav.js'), html = SRC('index.html'), order = SRC('app/ORDER'), css = SRC('styles.css');
-  ok('TABS has fcast after salert, its title, it comes with the Sales Dashboard, showTab opens it', /'salert', 'fcast', ('atrack', )?'shop'/.test(nav) && /fcast: 'Forecast'/.test(nav) && /TAB_INHERIT = \{[^}]*fcast: 'sales'/.test(nav) && /if \(which === 'fcast'\) ensureFcast\(\);/.test(nav));
+  ok('TABS has fcast after salert, its title, it comes with the Sales Dashboard, showTab opens it', /'salert', 'fcast', ('atrack', )?'kw'/.test(nav) && /fcast: 'Forecast'/.test(nav) && /TAB_INHERIT = \{[^}]*fcast: 'sales'/.test(nav) && /if \(which === 'fcast'\) ensureFcast\(\);/.test(nav));
   ok('the Sales menu: "Forecast" in Check & alerts, after Sales Alerts', /<div class="navcol-h num">Check &amp; alerts<\/div>\s*<a id="tabNcheck" class="nav" href="#ncheck">Numbers Check<\/a>\s*<a id="tabSalert" class="nav" href="#salert">Sales Alerts<\/a>\s*<a id="tabFcast" class="nav" href="#fcast">Forecast<\/a>(\s*<a id="tabAtrack" class="nav" href="#atrack">Action Tracker<\/a>)?<\/div>/.test(html)
     && /data-tabs="sales,profit,sa,plaudit,ncheck,salert,fcast,/.test(html));
   ok('its pane, and not on the Dashboard', /<div id="paneFcast" class="hide"><div id="foPane"><\/div><\/div>/.test(html) && !/forecast|foDash|fcast/i.test(SRC('app/core/dashboard.js')));

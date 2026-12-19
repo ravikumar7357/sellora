@@ -3,7 +3,7 @@
  *   Code.gs setBrand_(b) set a global ACTIVE_PREFIX; here every function is given its brand (setBrand_(p.brand)).
  *   prop_(name)      a SETTING (META_TOKEN, SHOPIFY_TOKEN, …) comes from the droplet's environment (core/config/env.ts);
  *                    a STORED VALUE (LIVE_ADS_<b>) from sellora.job_cursor (core/gas/properties.ts).
- *   cacheRead_(name) the main cache tabs (sellora.cache_doc): daily, ads, recent, shopCPC, adsDay, monthAsin, … — copied
+ *   cacheRead_(name) the main cache tabs (sellora.cache_doc): daily, ads, recent, adsDay, monthAsin, … — copied
  *                    from Apps Script by the cache mirror until their writers move here (batch 11).
  *   bookOpen_        the orders and the catalog (core/data/books.ts, batch 2), through the stores.
  *   cacheWrite_      (batch 9: lads:put / lads:drop) writes a main cache tab (monthAds, adsDay) through the same store; no

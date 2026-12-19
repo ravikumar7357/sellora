@@ -16,7 +16,8 @@ function load(extra) {
   vm.runInContext(SRC + '\n;this.__x = { SDC, SDC_CDN, sdcValueOf, sdcNotes, sdcFmt };', ctx);
   return Object.assign(ctx.__x, { ctx });
 }
-// the Sales Dashboard's own days: Ridhi $100 + 2 units a day, CPC $50 + 1, Shopify $20 + 1 — this year and last
+// the Sales Dashboard's own days: Ridhi $100 + 2 units a day, CPC $50 + 1 — this year and last; and an old SHOP part ($20 a day),
+// as a cache may still carry it: never counted (no Shopify since 19 Dec 2026)
 const DAYS = { SP: {}, CPC: {}, SHOP: {} };
 for (let i = 0; i < 800; i++) {
   const d = shift('2026-11-23', -i);
@@ -31,7 +32,7 @@ const sdDays = ch => DAYS[ch] || {};
     ok('Ridhi sales on a day = sdDays(SP)[day][0]', X.sdcValueOf('sales')('2026-11-20') === DAYS.SP['2026-11-20'][0]);
     ok('Ridhi units = sdDays(SP)[day][1]', X.sdcValueOf('units')('2026-11-20') === 2);
     X.ctx.SD_CH = 'ALL';
-    ok('All = Ridhi + CPC + Shopify, as sdSum adds them', X.sdcValueOf('sales')('2026-11-20') === DAYS.SP['2026-11-20'][0] + 50 + 20);
+    ok('All = Ridhi + CPC, as sdSum adds them — the SHOP part is never added', X.sdcValueOf('sales')('2026-11-20') === DAYS.SP['2026-11-20'][0] + 50);
     ok('a day nobody holds: no value (a gap, never 0)', X.sdcValueOf('sales')('2020-01-01') === null);
     X.ctx.SD_CH = 'SP';
     ok('last year = the same weekday 364 days back (Sat 21 Nov 2026 → Sat 22 Nov 2025)', new Date(shift('2026-11-21', -364) + 'T00:00:00Z').getUTCDay() === 6 && shift('2026-11-21', -364) === '2025-11-22');
@@ -43,9 +44,7 @@ const sdDays = ch => DAYS[ch] || {};
     ok('SP + SB + SD spend on a day: $40.50 + $9.25 + $3 = $52.75', X.sdcValueOf('ads')('2026-11-20') === 52.75);
     ok('a day without Sponsored Products is not known (no value), as the Overview', X.sdcValueOf('ads')('2026-11-21') === null);
     X.ctx.SD_CH = 'ALL';
-    ok('All = Ridhi + CPC (Shopify has no ad spend)', X.sdcValueOf('ads')('2026-11-20') === 62.75);
-    X.ctx.SD_CH = 'SHOP';
-    ok('Shopify: no ad spend at all', X.sdcValueOf('ads')('2026-11-20') === null);
+    ok('All = Ridhi + CPC', X.sdcValueOf('ads')('2026-11-20') === 62.75);
     const Y = load({ sdDays });
     ok('no matchAds loaded: no ad spend (never a made-up 0)', Y.sdcValueOf('ads')('2026-11-20') === null);
   }
@@ -83,8 +82,6 @@ const sdDays = ch => DAYS[ch] || {};
     ok('labels never overlap (a label that would touch another goes one row up, at most 2 rows)', n.every((a, i) => n.every((b, j) => i === j || a.row !== b.row || Math.abs(a.x - b.x) >= (a.w + b.w) / 2 + 6)) && n.every(a => a.row === 0 || a.row === 1));
     ok('each sits on its deal\'s highest day', n.every(a => vals[a.i] === Math.max(...days.map((d, i) => (d >= a.tip.match(/(\d{4}-\d\d-\d\d) →/)[1] && d <= a.tip.match(/→ (\d{4}-\d\d-\d\d)/)[1] ? vals[i] : -1)))));
     ok('a deal label names its type, % and parent: "Lightning 20% · Parent PA"', n.some(a => a.text === 'Lightning 20% · Parent PA') || n.length === 3, n.map(a => a.text).join(' | '));
-    X.ctx.SD_CH = 'SHOP';
-    ok('Shopify: no deal annotations (deals are Amazon\'s)', X.sdcNotes(days, vals, xOf, yOf, 'sales').length === 0);
     X.ctx.SD_CH = 'SP';
     const mover = { ok: true, wk: { L: '2026-11-15' }, movers: [{ name: 'Ridhi Napkins Set of 4', d: -120000, driver: { t: 'out of stock' } }] };
     const Y = load({ sdDays, D_PLAN: {}, dPlanSpan: () => ({}), dBrandOf: () => new Map(), viFor: () => mover, VI: { data: {} }, viMoney: c => (c < 0 ? '−' : '+') + '$' + Math.abs(c / 100) });

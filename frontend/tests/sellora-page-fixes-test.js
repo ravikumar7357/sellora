@@ -203,7 +203,7 @@ console.log('== 4. real links: the menu and the links between pages ==');
   ok('every menu item is a link (<a>), none a button', items.length >= TABS.length && items.every(m => m[1] === 'a'), items.filter(m => m[1] !== 'a').map(m => m[2]));
   ok('…each with the address of its own tab (href="#st"), and every tab has one', items.every(m => new RegExp(`^ href="#${key(m[2])}"`).test(m[4])) && TABS.every(t => items.some(m => key(m[2]) === t)), items.map(m => m[2] + m[4]).slice(0, 5));
   ok('…the same id and class as before (nav.js, access.js and the layout layer find them as they did)', items.every(m => (m[2] === 'Dash' ? m[3] === 'navdash' : m[3] === 'nav')) && /\$\('tab' \+ capId\(t\)\)\.classList\.toggle\('hide', hide\)/.test(SRC('core/access.js')));
-  ok('…a moved screen stays hidden as before (Shopify Orders, Adjustments)', /<a id="tabShop" class="nav" href="#shop" style="display:none">/.test(HTML) && /<a id="tabAdj" class="nav" href="#adj" style="display:none">/.test(HTML));
+  ok('…the moved Shopify Orders and Adjustments screens are gone (no Shopify, 19 Dec 2026): no button, no pane, not in TABS', !/id="tabShop"|id="tabAdj"|id="paneShop"|id="paneAdj"/.test(HTML) && !/'shop'|'adj'/.test((SRC('core/nav.js').match(/const TABS = \[[^\]]*\]/) || [''])[0]) && /const TABS = \[/.test(SRC('core/nav.js')));
   const N = vm.createContext({});
   vm.runInContext(cut(NAV, 'navPlainClick') + '\n' + cut(NAV, 'navClick') + '\nthis.N = { navPlainClick, navClick };', N);
   const ev = o => Object.assign({ button: 0, prevented: false, preventDefault() { this.prevented = true; } }, o);

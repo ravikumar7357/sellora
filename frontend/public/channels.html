@@ -1,25 +1,25 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Sales by Channel</title>
 <style>
-/* Sales by Channel — a standalone page beside live.html (Ravi, 2026-11-20: "make it more pleasable, formal and simple; Shopify in
-   Shopify colours, Amazon in Amazon colours; in Shopify compare last year as 0, the store opened in January").
+/* Sales by Channel — a standalone page beside live.html (Ravi, 2026-11-20: "make it more pleasable, formal and simple … Amazon in
+   Amazon colours"). NO SHOPIFY (19 Dec 2026, Vansh — a deliberate change): we sell only on Amazon, so the page is Amazon's
+   today (Ridhi, CPC or both); the All channels and Shopify sections, Meta and the channel toggle are gone.
    It reads the same published snapshot as live.html (Pricing-API/SalesLive.gs liveSnapshotJob, every 15 minutes) and changes
-   nothing anywhere: no sign-in, read-only. Every day is Amazon.com's day, Pacific time; Shopify is counted on the same day. */
+   nothing anywhere: no sign-in, read-only. Every day is Amazon.com's day, Pacific time. */
 :root {
   --bg: #F4F5F7; --panel: #FFFFFF; --ink: #111827; --ink2: #4B5563; --muted: #6B7280; --rule: #E5E7EB; --soft: #F9FAFB;
   --amz: #FF9900; --amz-ink: #B45309; --amz-bg: #FFF7EB; --amz-navy: #232F3E;
-  --shop: #5E8E3E; --shop-lt: #95BF47; --shop-ink: #3F6B26; --shop-bg: #F3F8EE;
   --all: #1F3A5F; --all-bg: #EEF2F7;
   --up: #15803D; --up-bg: #E8F5EC; --dn: #B91C1C; --dn-bg: #FDECEC; --ly: #9CA3AF;
   --f: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0F1217; --panel: #171B22; --ink: #F3F4F6; --ink2: #C3C8D0; --muted: #8B93A0; --rule: #2A303A; --soft: #1C212A;
-  --amz-ink: #FFB547; --amz-bg: #2A2014; --shop-ink: #A9D17A; --shop-bg: #1A2416; --all: #9DB6D9; --all-bg: #18202B;
+  --amz-ink: #FFB547; --amz-bg: #2A2014; --all: #9DB6D9; --all-bg: #18202B;
   --up: #4ADE80; --up-bg: #12301E; --dn: #F87171; --dn-bg: #3A1717; --ly: #6B7280; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0F1217; --panel: #171B22; --ink: #F3F4F6; --ink2: #C3C8D0; --muted: #8B93A0; --rule: #2A303A; --soft: #1C212A;
-  --amz-ink: #FFB547; --amz-bg: #2A2014; --shop-ink: #A9D17A; --shop-bg: #1A2416; --all: #9DB6D9; --all-bg: #18202B;
+  --amz-ink: #FFB547; --amz-bg: #2A2014; --all: #9DB6D9; --all-bg: #18202B;
   --up: #4ADE80; --up-bg: #12301E; --dn: #F87171; --dn-bg: #3A1717; --ly: #6B7280; color-scheme: dark }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f); -webkit-font-smoothing: antialiased; }
@@ -48,8 +48,6 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(-
 .ch-head .src { margin-left: auto; font-size: 12.5px; color: var(--muted); }
 .ch-body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
 .ch-amz { --c: var(--amz); --tint: var(--amz-bg); --cink: var(--amz-ink); }
-.ch-shop { --c: var(--shop); --tint: var(--shop-bg); --cink: var(--shop-ink); }
-.ch-all { --c: var(--all); --tint: var(--all-bg); --cink: var(--all); }
 h3.grp { margin: 2px 0 -4px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 
 /* ---- number cards: they stretch to fill the row, so a row never ends in a gap ---- */
@@ -64,16 +62,6 @@ h3.grp { margin: 2px 0 -4px; font-size: 12px; font-weight: 700; letter-spacing: 
 .pill.up { color: var(--up); background: var(--up-bg); } .pill.dn { color: var(--dn); background: var(--dn-bg); } .pill.nil { color: var(--muted); background: var(--rule); }
 .v.up { color: var(--up); } .v.dn { color: var(--dn); }
 
-/* ---- overview: the total, and how it splits ---- */
-.total { display: grid; grid-template-columns: minmax(240px, 1.2fr) 2fr; gap: 16px; align-items: stretch; }
-.total .big { font-size: 40px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.split { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
-.bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--rule); }
-.bar span { display: block; height: 100%; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink2); }
-.legend b { color: var(--ink); font-variant-numeric: tabular-nums; }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
-
 /* ---- by-hour chart ---- */
 .chart svg { display: block; width: 100%; height: auto; }
 .chart text { fill: var(--muted); font: 11px var(--f); }
@@ -83,13 +71,10 @@ h3.grp { margin: 2px 0 -4px; font-size: 12px; font-weight: 700; letter-spacing: 
 details > summary { cursor: pointer; font-size: 13px; color: var(--ink2); }
 details > summary:focus-visible { outline: 2px solid var(--all); outline-offset: 2px; }
 
-/* ---- the channel toggle hides sections; nothing is worked out again ---- */
-body[data-view="amz"] [data-chan="shop"], body[data-view="amz"] [data-chan="all"],
-body[data-view="shop"] [data-chan="amz"], body[data-view="shop"] [data-chan="all"] { display: none; }
 .foot { font-size: 12.5px; color: var(--muted); }
 .tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); font: 12px/1.4 var(--f); padding: 6px 9px; border-radius: 6px; z-index: 5; }
 @media (max-width: 760px) {
-  .tools { margin-left: 0; } .total { grid-template-columns: 1fr; } .total .big { font-size: 32px; }
+  .tools { margin-left: 0; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .kpi .v { font-size: 22px; } .kpi.lead .v { font-size: 24px; }
   .ch-head .src { margin-left: 0; width: 100%; }
 }
@@ -101,11 +86,6 @@ body[data-view="shop"] [data-chan="amz"], body[data-view="shop"] [data-chan="all
       <h1>Sales by Channel</h1>
     </div>
     <div class="tools">
-      <div class="seg" id="chan" role="group" aria-label="Channel">
-        <button type="button" data-v="both" aria-pressed="true">All channels</button>
-        <button type="button" data-v="amz" aria-pressed="false"><i style="background:var(--amz)"></i>Amazon</button>
-        <button type="button" data-v="shop" aria-pressed="false"><i style="background:var(--shop)"></i>Shopify</button>
-      </div>
       <div class="seg" id="brand" role="group" aria-label="Brand">
         <button type="button" data-v="ALL" aria-pressed="true">Ridhi + CPC</button>
         <button type="button" data-v="SP" aria-pressed="false">Ridhi</button>
@@ -117,20 +97,6 @@ body[data-view="shop"] [data-chan="amz"], body[data-view="shop"] [data-chan="all
   </div>
   <div class="note" id="note" hidden></div>
 
-  <section class="ch ch-all" data-chan="all" aria-labelledby="h-all">
-    <div class="ch-head"><h2 id="h-all">All channels</h2><span class="tag">Amazon + Shopify</span><span class="src">Sales from both · ad spend from Amazon ads and Meta</span></div>
-    <div class="ch-body">
-      <div class="total">
-        <div class="kpi lead"><div class="k">Total sales today</div><div class="big" id="allTotal">—</div><div class="s" id="allTotalSub"></div></div>
-        <div class="split">
-          <div class="bar" id="allBar" role="img" aria-label="Share of sales by channel"></div>
-          <div class="legend" id="allLegend"></div>
-        </div>
-      </div>
-      <div class="grid" id="allGrid"></div>
-    </div>
-  </section>
-
   <section class="ch ch-amz" data-chan="amz" aria-labelledby="h-amz">
     <div class="ch-head"><h2 id="h-amz">Amazon</h2><span class="tag">Amazon.com</span><span class="src" id="amzSrc"></span></div>
     <div class="ch-body">
@@ -140,16 +106,7 @@ body[data-view="shop"] [data-chan="amz"], body[data-view="shop"] [data-chan="all
     </div>
   </section>
 
-  <section class="ch ch-shop" data-chan="shop" aria-labelledby="h-shop">
-    <div class="ch-head"><h2 id="h-shop">Shopify</h2><span class="tag">Own store</span><span class="src" id="shopSrc"></span></div>
-    <div class="ch-body">
-      <h3 class="grp">Sales</h3><div class="grid" id="shopSales"></div>
-      <h3 class="grp">Meta ads</h3><div class="grid" id="shopAds"></div>
-      <details><summary>Today by hour</summary><div class="ckey" id="shopKey"></div><div class="chart" id="shopChart"></div></details>
-    </div>
-  </section>
-
-  <p class="foot">Amazon: Sales API order metrics (every order placed, pending included) and the Ads API (Sponsored Products, Brands and Display; ad figures run behind the sales). Shopify: line-item sales of each brand's own store, no shipping or tax, counted on the Pacific day. "Same time" means by this minute of the day. The Shopify stores opened in January 2026, so last year counts as $0.</p>
+  <p class="foot">Amazon: Sales API order metrics (every order placed, pending included) and the Ads API (Sponsored Products, Brands and Display; ad figures run behind the sales). "Same time" means by this minute of the day.</p>
 </div>
 <div class="tip" id="tip" hidden></div>
 
@@ -157,7 +114,7 @@ body[data-view="shop"] [data-chan="amz"], body[data-view="shop"] [data-chan="all
 /* The snapshot liveSnapshotJob writes (Pricing-API/SalesLive.gs → LIVE_SHEET_ID), published as CSV — the one live.html reads. */
 const CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTAoVfl2a82IAF3yOi9yOhWTbk7EmRc2BUMtGG5QpFRQh03ccBiku-a46YL3BfM7Yoa73Bhxk-SWLmm/pub?gid=0&single=true&output=csv';
 const BRANDS = { SP: 'Ridhi', CPC: 'CPC' };
-let DATA = null, BRAND = 'ALL', CHAN = 'both';
+let DATA = null, BRAND = 'ALL';
 
 const $ = id => document.getElementById(id);
 const usd = v => '$' + Math.round(v || 0).toLocaleString('en-US');
@@ -189,18 +146,12 @@ function keys() { return (BRAND === 'ALL' ? Object.keys(BRANDS) : [BRAND]).filte
 function mergeRows(lists) { const n = Math.max(0, ...lists.map(l => l.length)); return [...Array(n).keys()].map(i => lists.reduce((t, l) => add(t, l[i]), Z())); }
 function view() {
   const ks = keys(), Y = ks.map(k => DATA.brands[k].yoy);
-  const shops = Y.map(y => y.shop).filter(s => s && s.now);
   const sumDays = (list, d, fields) => { let t = null; list.forEach(x => { const r = x && x.days && x.days[d]; if (r) { t = t || Object.fromEntries(fields.map(f => [f, 0])); fields.forEach(f => { t[f] += Number(r[f]) || 0; }); } }); return t; };
-  const ads = Y.map(y => y.ads).filter(a => a && a.days), metas = Y.map(y => y.meta).filter(Boolean);
+  const ads = Y.map(y => y.ads).filter(a => a && a.days);
   return {
     ks, amz: { now: mergeRows(Y.map(y => y.now || [])), last: mergeRows(Y.map(y => y.last || [])), lw: mergeRows(Y.map(y => y.lastWeek || [])) },
-    shop: shops.length ? { now: mergeRows(shops.map(s => s.now || [])), last: mergeRows(shops.map(s => s.last || [])), lw: mergeRows(shops.map(s => s.lastWeek || [])),
-      m4: mergeRows(shops.map(s => s.fourWk || [])), m4Day: shops.map(s => s.fourWkDay).filter(Boolean)[0] } : null,
-    shopErr: Y.map(y => y.shop && y.shop.err).filter(Boolean)[0] || '',
     ad: sumDays(ads, DATA.day, ['spend', 'sales', 'orders', 'clicks', 'impressions']), adAt: ads.map(a => a.at).filter(Boolean).sort()[0] || '',
     adTypes: [...new Set(ads.flatMap(a => a.types || []))], adErr: Y.map(y => y.ads && y.ads.err).filter(Boolean)[0] || '',
-    meta: sumDays(metas.filter(m => m.configured), DATA.day, ['spend', 'clicks', 'impressions', 'purchases', 'value']),
-    metaOff: metas.length && metas.every(m => m.configured === false), metaErr: metas.map(m => m.err).filter(Boolean)[0] || '',
   };
 }
 
@@ -240,7 +191,6 @@ function render() {
   const by = live ? ' by ' + ptHM(DATA.asOf) : '';
   const notes = [];
   if (V.adErr) notes.push('Amazon ads: ' + V.adErr);
-  if (V.shopErr) notes.push('Shopify: ' + V.shopErr);
   $('note').hidden = !notes.length; $('note').textContent = notes.join(' · ');
 
   // --- Amazon (the same figures as Live vs Last Year) ---
@@ -264,58 +214,13 @@ function render() {
     : kpi('Ad spend', '—', 'waiting for Amazon’s ad report', { lead: true });
   $('amzKey').innerHTML = `<span><i style="background:var(--amz)"></i>Today</span><span><i style="background:var(--ly)"></i>${dname(DATA.ly, true)} (last year)</span>`;
   hourChart($('amzChart'), [...Array(24).keys()].map(h => (A.now[h] ? A.now[h].sales : null)), [...Array(24).keys()].map(h => (A.last[h] ? A.last[h].sales : 0)), 'var(--amz)', 'var(--ly)', dname(DATA.ly, true), live ? an - 1 : -1);
-
-  // --- Shopify: this year against last year as $0 (the stores opened in January 2026), last week and four weeks ago ---
-  const S = V.shop, M = V.meta;
-  let sT = Z(), sLw = Z(), s4 = Z(), sLwDay = Z();
-  if (S) {
-    const sn = S.now.length; sT = S.now.reduce(add, Z()); sLw = sameTime(S.lw, sn); s4 = sameTime(S.m4, sn); sLwDay = S.lw.reduce(add, Z());
-    const sPace = live && sLw.sales > 0 ? sT.sales * sLwDay.sales / sLw.sales : null;
-    const vLy = change(sT.sales, 0), vLw = change(sT.sales, sLw.sales), v4 = change(sT.sales, s4.sales);
-    $('shopSrc').textContent = 'Shopify Admin API to ' + ptHM(DATA.asOf) + ' PT';
-    $('shopSales').innerHTML =
-      kpi(live ? 'Today so far' : dname(DATA.day), usd(sT.sales), `${int(sT.orders)} orders · ${int(sT.units)} units`, { lead: true })
-      + kpi('vs last year, same time', vLy.text, `${dname(DATA.ly, true)}: $0 · the store opened in Jan 2026`, { cls: vLy.cls, title: 'The Shopify stores opened in January 2026, so last year counts as $0: the whole of today is growth.' })
-      + kpi('vs last week, same time', vLw.text, `${dname(DATA.lw)}${by}: ${usd(sLw.sales)}`, { cls: vLw.cls })
-      + kpi('vs 4 weeks ago, same time', S.m4Day ? v4.text : '—', S.m4Day ? `${dname(S.m4Day)}${by}: ${usd(s4.sales)}` : '', { cls: S.m4Day ? v4.cls : '' })
-      + kpi('Pace for the day', sPace != null ? usd(sPace) : (live ? '—' : usd(sT.sales)), sPace != null ? `if today follows ${dname(DATA.lw)}’s shape` : '', { title: 'Today so far, scaled by how much of last week’s same day was still to come at this hour.' })
-      + kpi('Average order', sT.orders ? usd2(sT.sales / sT.orders) : '—', [sT.orders ? (sT.units / sT.orders).toFixed(2) + ' units an order' : 'no orders yet today', sLw.orders ? 'last week ' + usd2(sLw.sales / sLw.orders) : ''].filter(Boolean).join(' · '));
-    $('shopKey').innerHTML = `<span><i style="background:var(--shop)"></i>Today</span><span><i style="background:var(--shop-lt);opacity:.55"></i>${dname(DATA.lw)} (last week)</span>`;
-    hourChart($('shopChart'), [...Array(24).keys()].map(h => (S.now[h] ? S.now[h].sales : null)), [...Array(24).keys()].map(h => (S.lw[h] ? S.lw[h].sales : 0)), 'var(--shop)', 'color-mix(in srgb, var(--shop-lt) 55%, transparent)', dname(DATA.lw), live ? sn - 1 : -1);
-  } else {
-    $('shopSrc').textContent = '';
-    $('shopSales').innerHTML = kpi('Today so far', '—', V.shopErr ? 'could not read Shopify' : 'waiting for the next update', { lead: true });
-    $('shopChart').innerHTML = ''; $('shopKey').innerHTML = '';
-  }
-  $('shopAds').innerHTML = M
-    ? kpi('Meta ad spend', usd(M.spend), `${int(M.clicks)} clicks · CPC ${M.clicks ? usd2(M.spend / M.clicks) : '—'}`, { lead: true, title: 'Facebook + Instagram, in the ad account’s own day; about 15 minutes behind.' })
-      + kpi('Meta ROAS', M.spend ? (sT.sales / M.spend).toFixed(2) : '—', 'Shopify sales ÷ Meta spend')
-      + kpi('Shopify TACoS', pc(M.spend, sT.sales), 'Meta spend ÷ Shopify sales')
-      + kpi('Meta purchases', int(M.purchases), 'as Meta counts them · ' + usd(M.value))
-    : kpi('Meta ad spend', '—', V.metaErr ? 'Meta: ' + V.metaErr : V.metaOff ? 'Not connected yet: ask your Sellora admin to connect the Meta ad account' : 'waiting for Meta', { lead: true });
-
-  // --- all channels together ---
-  const tot = aT.sales + sT.sales, totLy = aLy.sales + 0, totLw = aLw.sales + sLw.sales, spend = (ad ? ad.spend : 0) + (M ? M.spend : 0);
-  const tLy = change(tot, totLy), tLw = change(tot, totLw);
-  $('allTotal').textContent = usd(tot);
-  $('allTotalSub').textContent = `${int(aT.orders + sT.orders)} orders · ${int(aT.units + sT.units)} units${live ? ' · to ' + ptHM(DATA.asOf) + ' PT' : ''}`;
-  const ap = tot ? aT.sales / tot * 100 : 0;
-  $('allBar').innerHTML = `<span style="width:${ap}%;background:var(--amz)"></span><span style="width:${100 - ap}%;background:var(--shop)"></span>`;
-  $('allLegend').innerHTML = `<span><i style="background:var(--amz)"></i>Amazon <b>${usd(aT.sales)}</b> · ${ap.toFixed(1)}%</span><span><i style="background:var(--shop)"></i>Shopify <b>${usd(sT.sales)}</b> · ${(tot ? 100 - ap : 0).toFixed(1)}%</span>`;
-  $('allGrid').innerHTML =
-    kpi('vs last year, same time', tLy.text, `${dname(DATA.ly, true)}${by}: ${usd(totLy)} (Shopify $0)`, { cls: tLy.cls })
-    + kpi('vs last week, same time', tLw.text, `${dname(DATA.lw)}${by}: ${usd(totLw)}`, { cls: tLw.cls })
-    + kpi('Total ad spend', ad || M ? usd(spend) : '—', [ad ? 'Amazon ' + usd(ad.spend) : 'Amazon pending', M ? 'Meta ' + usd(M.spend) : 'Meta not connected'].join(' · '))
-    + kpi('Overall TACoS', ad || M ? pc(spend, tot) : '—', ad && M ? 'all ad spend ÷ all sales' : 'without ' + (ad ? 'Meta' : 'Amazon ads') + ' for now', { title: 'All ad spend (Amazon + Meta) ÷ all sales (Amazon + Shopify). Lower is better.' });
 }
 
-/* ---------- controls: the channel and the brand, both remembered per browser ---------- */
+/* ---------- controls: the brand, remembered per browser ---------- */
 function press(groupId, v) { $(groupId).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); }
-function setChan(v) { CHAN = v; document.body.dataset.view = v; press('chan', v); }
 function setBrand(v) { BRAND = v; press('brand', v); render(); }
-$('chan').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { setChan(b.dataset.v); try { localStorage.setItem('ch-chan', b.dataset.v); } catch (e) { /* no storage */ } }));
 $('brand').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { setBrand(b.dataset.v); try { localStorage.setItem('ch-brand', b.dataset.v); } catch (e) { /* no storage */ } }));
-try { const c = localStorage.getItem('ch-chan'); setChan(['both', 'amz', 'shop'].includes(c) ? c : 'both'); } catch (e) { setChan('both'); }
+try { localStorage.removeItem('ch-chan'); } catch (e) { /* no storage */ }   // the old channel choice (no Shopify since 19 Dec 2026)
 try { const b = localStorage.getItem('ch-brand'); if (['ALL', 'SP', 'CPC'].includes(b)) { BRAND = b; press('brand', b); } } catch (e) { /* no storage */ }
 
 /* ---------- live: read the snapshot on open, on Refresh and every 5 minutes while the page is visible ---------- */

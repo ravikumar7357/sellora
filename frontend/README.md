@@ -62,6 +62,32 @@ one short line under the bar; a click on either lists every source. `sales-chart
 widened rules as `#paneSales` (one small, marked change). `eslint.config.js` now really lints `tests/sellora-*.js` (the old
 `frontend/tests/**` ignored the whole folder, so the `!` exception did nothing).
 
+## No Shopify (19 Dec 2026, decided by Vansh — a deliberate change, not "translated")
+
+We sell only on Amazon: Ridhi (SP) and CPC. Every Shopify line, card, column, channel, chart series and filter is gone from
+the page, on purpose:
+
+- **Sales Dashboard**: the channel toggle is Ridhi / CPC / All, and All = Ridhi + CPC (`SD_CHANS` in
+  `sales/sales-dashboard.js`; a `SHOP` part still in a cache is never read). The "where sales come from" chart has two
+  slices. Numbers Check: the Dashboard's Both and the Sales Dashboard's All are now the same figure, checked exact.
+- **Live vs Last Year** (`sales/live-yoy.js` and the stand-alone `public/live.html`): Amazon only. The Total (Amazon +
+  Shopify) section, the Shopify section (with its Meta cards) and the channel toggle are gone; the period, trend and events
+  views count Amazon only. **Sales by Channel** (`public/channels.html`): Amazon's section only.
+- **Menu and access**: Sellora's hidden Shopify Orders and Adjustments tabs (`shop`, `adj`) and their dead screens are gone
+  from `TABS`, the menu and `index.html`. A person's record may still hold the two keys (the Replenishment app has its own
+  Shopify screens): the Access form keeps them on saving (`ACCESS_KEEP_TABS`), so nobody loses a right in the other app. The
+  Shopify card on the Access screen now says "Replenishment app": its boxes are that app's, not Sellora's.
+- **PPC layout** (`runtime/ppc-layout.js`): Live vs Last Year has no filters drawer any more (the channel toggle was the
+  only thing in it).
+- **Smaller places**: forecast, alerts, insights, dayparting, inventory guard, ads health (the stock read no longer counts the
+  Shopify grant), the rule book (`docs/sales-metrics.md`), the guide and the styles.
+
+Left for after Vishesh's open PRs (his files are not edited): `public/live-data.js` still builds the `shop` / `SHOP` /
+`SHOP_CPC` fields from the database (nothing on the page reads them now), and `src/app/ads/account-trends.js` keeps its
+comment (it already skips Shopify). The route-order lists (`runtime/backend-switch.js`, and `core/router/route-key.ts` in
+the backend) keep the old `shoptest` / `shopify:*` names: they only match a request to a route, call nothing, and must stay
+equal to the backend's copy, which `test/door.test.ts` (in Vishesh's PR #37) still uses.
+
 ## Same page as today (until our first page change)
 
 `node scripts/assemble.js --plain` builds the page without the switch. `tests/sellora-assemble-test.js` checks that it is
