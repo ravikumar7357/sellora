@@ -159,7 +159,7 @@ setTimeout(() => { console.log('WATCHDOG: stuck at ' + (global.__step || '?')); 
   ok('…clicked: the parent row is RTCP', (await Hm(`(ffRows()[0] || {}).sku`)) === 'RTCP');
 
   const all = JSON.parse(await get('http://127.0.0.1:3123/__asked'));
-  const sends = all.filter(q => !(q.cache || q.lfix === 'get' || q.lfix === 'schema' || q.task === 'status' || q.daily));
+  const sends = all.filter(q => !(q.cache || q.lfix === 'get' || q.lfix === 'schema' || q.task === 'status' || q.daily || q.route === 'stock:get'));   // stock:get = new Sellora's read-only stock route (17 Dec, core/stock-doc.js)
   ok('nothing sent to Amazon: every call a read (cache, schema, ?lfix=get, AI status, the sales read on load)', sends.length === 0, sends);
   ok('no page errors', !errs.length, errs);
   console.log(`\n${pass} passed, ${fail} failed`);

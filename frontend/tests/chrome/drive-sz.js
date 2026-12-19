@@ -291,7 +291,7 @@ setTimeout(() => { console.log('WATCHDOG: stuck at ' + (global.__step || '?')); 
   ok('back at the top: unfolded in its place, no Show button', !/is-stuck|is-fold/.test(a4.cls) && a4.h === a0.h && a4.y === a0.y, [a0, a4]);
 
   const all = JSON.parse(await get('http://127.0.0.1:3126/__asked'));
-  const sends = all.filter(x => x.method !== 'GET' || !(x.cache || x.lfix === 'get' || x.lfix === 'schema' || x.task === 'status' || x.daily));
+  const sends = all.filter(x => x.method !== 'GET' || !(x.cache || x.lfix === 'get' || x.lfix === 'schema' || x.task === 'status' || x.daily || x.route === 'stock:get'));   // stock:get = new Sellora's read-only stock route (17 Dec, core/stock-doc.js)
   ok('nothing sent to Amazon: every call a GET read (cache, schema, ?lfix=get, AI status)', sends.length === 0, sends.slice(0, 5));
   ok('every real click landed on its own element — nothing covered it (the sticky \'Fill for all rows\' box folds when it sticks)', !missed.length, missed);
   ok('no page errors', !errs.length, errs);

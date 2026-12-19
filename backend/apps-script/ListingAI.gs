@@ -1240,3 +1240,12 @@ function aiLog_(route, model, usage, usd, user, result) {
     if (n > AI_LOG_MAX + 1) sh.deleteRows(2, n - AI_LOG_MAX - 1);
   } catch (e) { /* the log never stops an answer */ }
 }
+
+function setAiPlanModel() {
+  PropertiesService.getScriptProperties().setProperty('AI_MODEL_PLAN', 'claude-sonnet-5-5');
+  Logger.log('AI_MODEL_PLAN: ' + PropertiesService.getScriptProperties().getProperty('AI_MODEL_PLAN'));
+}
+function setFbKey() {
+  PropertiesService.getScriptProperties().setProperty('FIREBASE_WEB_KEY', '<set in editor>');
+  Logger.log(PropertiesService.getScriptProperties().getProperty('FIREBASE_WEB_KEY') ? 'set' : 'NOT set');
+}

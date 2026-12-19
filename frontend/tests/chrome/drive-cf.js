@@ -192,7 +192,7 @@ setTimeout(() => { console.log('WATCHDOG: stuck at ' + (global.__step || '?')); 
   ok('…each row the ditto with its own colour', n0.title === 'CPC Indigo Blue Lotus Hand Block Print Rectangle Tablecloth 60x90 Inch' && n1.title === 'CPC Sage Green Lotus Hand Block Print Rectangle Tablecloth 60x90 Inch', [n0.title, n1.title]);
 
   const all = JSON.parse(await get('http://127.0.0.1:3125/__asked'));
-  const sends = all.filter(q => q.method !== 'GET' || !(q.cache || q.lfix === 'get' || q.lfix === 'schema' || q.task === 'status' || q.daily));
+  const sends = all.filter(q => q.method !== 'GET' || !(q.cache || q.lfix === 'get' || q.lfix === 'schema' || q.task === 'status' || q.daily || q.route === 'stock:get'));   // stock:get = new Sellora's read-only stock route (17 Dec, core/stock-doc.js)
   ok('nothing sent to Amazon: every call a GET read (cache, schema, ?lfix=get, AI status)', sends.length === 0, sends.slice(0, 5));
   ok('every real click landed on its own element — nothing covered it (the sticky \'Fill for all rows\' box folds / opens)', !missed.length, missed);
   ok('no page errors', !errs.length, errs);

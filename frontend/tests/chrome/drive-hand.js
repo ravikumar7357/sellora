@@ -275,7 +275,7 @@ const MY_TITLE = 'My own title for the Ivory 60x90 tablecloth';
   ok('step 2 Material: Undo → "Cotton" (the copied value) again; the button gone', (await Hm(`cwWb().material`)) === 'Cotton' && !(await ev(`!!document.querySelector('#clPane [data-cw="undohand"][data-cw-k="material"]')`)), await Hm(`cwWb().material`));
 
   const all = JSON.parse(await get('http://127.0.0.1:3126/__asked'));
-  const sends = all.filter(x => x.method !== 'GET' || !(x.cache || x.lfix === 'get' || x.lfix === 'schema' || x.task === 'status' || x.daily));
+  const sends = all.filter(x => x.method !== 'GET' || !(x.cache || x.lfix === 'get' || x.lfix === 'schema' || x.task === 'status' || x.daily || x.route === 'stock:get'));   // stock:get = new Sellora's read-only stock route (17 Dec, core/stock-doc.js)
   ok('nothing sent to Amazon: every call a GET read (cache, schema, ?lfix=get, AI status)', sends.length === 0, sends.slice(0, 5));
   ok('every real click landed on its own element — nothing covered it', !missed.length, missed);
   ok('no page errors', !errs.length, errs);

@@ -183,7 +183,7 @@ setTimeout(() => { console.log('WATCHDOG: stuck at ' + (global.__step || '?')); 
   ok('changed by a click to SMOOTH: the rows and the memory', (await cell(0, SHIP)) === 'SMOOTH' && /"v":"SMOOTH"/.test(await ev(`localStorage.getItem('sellora.tpw.picks') || ''`)));
 
   const all = JSON.parse(await get('http://127.0.0.1:3124/__asked'));
-  const sends = all.filter(q => !(q.cache || q.lfix === 'get' || q.lfix === 'schema' || q.task === 'status' || q.daily));
+  const sends = all.filter(q => !(q.cache || q.lfix === 'get' || q.lfix === 'schema' || q.task === 'status' || q.daily || q.route === 'stock:get'));   // stock:get = new Sellora's read-only stock route (17 Dec, core/stock-doc.js)
   ok('nothing sent to Amazon: every call a read', sends.length === 0, sends);
   ok('every real click landed on its own element — nothing covered it (the sticky \'Fill for all rows\' box folds / opens)', !missed.length, missed);
   ok('no page errors', !errs.length, errs);

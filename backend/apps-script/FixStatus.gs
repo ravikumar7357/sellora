@@ -78,7 +78,8 @@ function fixStatusDaily() {
     var res = notifyApproval_(to, m.subject, m.body);          // Notifications.gs: up to 20 valid addresses, best effort
     Logger.log('fix status mail: ' + JSON.stringify(res));
   } catch (e) {
-    jobAlert_('fixStatusDaily', String(e && e.message || e));   // Notifications.gs: tells ALERT_TO, at most once every 6 hours
+    // Notifications.gs: tells ALERT_TO, at most once every 6 hours — only where that file is in the project (not on dev since the 14 Dec reset)
+    if (typeof jobAlert_ === 'function') jobAlert_('fixStatusDaily', String(e && e.message || e));
   }
 }
 /** RUN FROM THE EDITOR to try it: the current list, mailed to you only. */
