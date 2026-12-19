@@ -118,7 +118,7 @@ test('cache mirror: copies each answer into its store, leaves "nothing cached" a
     returns: '<html>Apps Script error page</html>',
   });
   const store = new MemoryCacheDocStore();
-  const res = await mirrorCaches({ appsScriptUrl: 'https://script.example/macros/s/ID/exec', apiKey: KEY, store, fetch: apps.f, skip: [' recent ', ''] });
+  const res = await mirrorCaches({ appsScriptUrl: 'https://script.example/macros/s/ID/exec', apiKey: KEY, store, fetch: apps.f, skip: [' recent ', ''], seen: new Map() });
 
   assert.deepEqual([...store.docs.entries()].map(([n, d]) => [n, d.store, d.text, d.job]), [
     ['daily', 'main', '{"z":1,"a":2}', 'cacheMirror'],
