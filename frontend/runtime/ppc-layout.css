@@ -353,7 +353,7 @@ html.sx-on .sx-keys kbd{min-width:32px;height:24px;padding:0 6px;display:inline-
  * Bigger page titles (above: breadcrumb 14 px, title 29 px), and the top bar and the slim bar shrink once the page is
  * scrolled (ppc-layout.js sets html.sx-scrolled past 48 px). Inventory Guard's bar keeps to one row: on a narrow page its
  * left half scrolls sideways rather than wrapping (nothing in it opens a pop-up that the scroll box would cut off). */
-html.sx-on body.sx-ads .main>.topbar{transition:height .18s ease}
+/* only the words ease: the top bar's height changes at once, so the bars pinned under it (measured on the toggle) never lag */
 html.sx-on body.sx-ads .main>.topbar :is(h1,h2,#pageTitle),html.sx-on body.sx-ads .main>.topbar .pagecrumb{transition:font-size .18s ease}
 html.sx-on.sx-scrolled body.sx-ads .main>.topbar{height:52px}
 html.sx-on.sx-scrolled body.sx-ads .main>.topbar :is(h1,h2,#pageTitle){font-size:20px}
@@ -365,5 +365,5 @@ html.sx-on body.sx-ads[data-sx-tab="invguard"] .sx-bar-l::-webkit-scrollbar{disp
 html.sx-on body.sx-ads[data-sx-tab="invguard"] .sx-bar .sx-search{flex:1 0 180px}
 @media (max-width:860px){html.sx-on.sx-scrolled body.sx-ads .main>.topbar{height:56px}}
 @media (prefers-reduced-motion:reduce){
-  html.sx-on body.sx-ads .main>.topbar,html.sx-on body.sx-ads .main>.topbar :is(h1,h2,#pageTitle,.pagecrumb){transition:none}
+  html.sx-on body.sx-ads .main>.topbar :is(h1,h2,#pageTitle,.pagecrumb){transition:none}
 }

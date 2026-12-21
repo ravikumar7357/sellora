@@ -99,6 +99,10 @@ let H = null;
   await key('Escape');
   ok('…Esc closes it', await ev(`document.querySelector('.sx-keys').hidden`));
 
+  console.log('== nothing saved, nothing outside, the off switch ==');
+  ok('the shortcuts and the checks wrote nothing (Firebase stand-in)', (await ev('window.__FB.writes.length')) === writes0, await ev('JSON.stringify(window.__FB.writes)'));
+  ok('the backend was only read (no POST, no apply, no save)', LOG.every(l => l.method === 'GET' && !/apply|save|upload|send/i.test(JSON.stringify(l.q))), JSON.stringify(LOG.filter(l => l.method !== 'GET').slice(0, 3)));
+  console.log(`  (${blocked.length} outside address${blocked.length === 1 ? '' : 'es'} asked for and blocked)`);
   console.log('== the header: a real page title, the dot in words, smaller once scrolled, one-row bar (UI review 3, 4, 9, 14) ==');
   await open('trends', 8000);
   const hd = await ev(`(() => { const t = document.getElementById('pageTitle'), c = document.getElementById('pageCrumb'), d = document.querySelector('.sx-dot-btn'), x = d && d.querySelector('.sx-dot-txt');
@@ -120,10 +124,6 @@ let H = null;
   ok('Inventory Guard: its bar keeps to one row on a narrower window', igRows === 1, igRows);
   await H.size(1440, 900);
 
-  console.log('== nothing saved, nothing outside, the off switch ==');
-  ok('the shortcuts and the checks wrote nothing (Firebase stand-in)', (await ev('window.__FB.writes.length')) === writes0, await ev('JSON.stringify(window.__FB.writes)'));
-  ok('the backend was only read (no POST, no apply, no save)', LOG.every(l => l.method === 'GET' && !/apply|save|upload|send/i.test(JSON.stringify(l.q))), JSON.stringify(LOG.filter(l => l.method !== 'GET').slice(0, 3)));
-  console.log(`  (${blocked.length} outside address${blocked.length === 1 ? '' : 'es'} asked for and blocked)`);
   ok('no error on any page', !errs.length, errs.slice(0, 4).join(' | '));
   await ev(`localStorage.setItem('sellora.layout', 'classic')`);
   await H.send('Page.reload');

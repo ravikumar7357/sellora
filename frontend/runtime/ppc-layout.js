@@ -923,7 +923,7 @@
     if (on ? y > 8 : y <= 48) return;
     ROOT.classList.toggle('sx-scrolled', !on);
     stickTops();
-    setTimeout(schedule, 220);   // after the short transition (ppc-layout.css), measured once more
+    schedule();
   }
   let pinPending = false;
   const pinSoon = () => { if (!pinPending) { pinPending = true; requestAnimationFrame(() => { pinPending = false; scrolledMark(); pins(); }); } };

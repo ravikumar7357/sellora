@@ -776,8 +776,9 @@ async function runAds() {
   await sleep(1500);
   await ev('window.scrollTo(0, 900)');
   await sleep(500);
-  const bar = await ev(`(() => { const b = document.querySelector('#paneSt .sx-bar'); if (!b) return null; const r = b.getBoundingClientRect(); return { top: Math.round(r.top), sticky: getComputedStyle(b).position }; })()`);
-  ok('the Advertising slim bar (the layout\'s) sticks right under the top bar', !bar || (bar.sticky === 'sticky' && bar.top === 64), bar);
+  // scrolled, the Advertising header is compact (ppc-layout.css: the top bar 52 px, html.sx-scrolled): the bar follows it
+  const bar = await ev(`(() => { const b = document.querySelector('#paneSt .sx-bar'); if (!b) return null; const r = b.getBoundingClientRect(), t = document.querySelector('#appView .main > .topbar').getBoundingClientRect(); return { top: Math.round(r.top), under: Math.round(t.bottom), sticky: getComputedStyle(b).position, compact: document.documentElement.classList.contains('sx-scrolled') }; })()`);
+  ok('the Advertising slim bar (the layout\'s) sticks right under the top bar', !bar || (bar.sticky === 'sticky' && bar.top === bar.under && bar.compact && bar.under === 52), bar);
   await shot('ads-scrolled');
   await ev('window.scrollTo(0, 0)');
   await click('#navMini');
