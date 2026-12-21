@@ -222,7 +222,7 @@ jobs:
           overwrite: true
 
   frontend:
-    name: Frontend tests ${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}
+    name: Frontend tests   # GitHub adds the share: "Frontend tests (1)" … "(6)"
     needs: plan
     if: needs.plan.outputs.frontend == 'run'
     runs-on: ubuntu-latest
