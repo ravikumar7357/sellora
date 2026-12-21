@@ -61,8 +61,17 @@ html.sx-on body.sx-ads #panePpcn .px-ph:not(:has(.px-busy)){display:none}
 /* ================================================================ 7. test leftovers: with the developer setting only */
 html.sx-on:not(.sx-dev) .sx-devonly,
 html.sx-on:not(.sx-dev) body.sx-ads .main>[id^="pane"] :is(.pk-foot,.pk-coming,.sx-soon),
-html.sx-on:not(.sx-dev) body.sx-ads :is(#dpDemoBtn,#igDemoBtn)[aria-pressed="false"],
-html.sx-on:not(.sx-dev) body.sx-ads :is([data-dpdemo],[data-igdemo]){display:none !important}
+html.sx-on body.sx-ads .sx-bar :is(#dpDemoBtn,#igDemoBtn)[aria-pressed="false"],
+html.sx-on:not(.sx-admin) body.sx-ads :is([data-dpdemo="1"],[data-igdemo="1"]){display:none !important}
+/* 7b. Data notes (UI review, 21 Dec 2026): the developer notes are hidden on the page for everyone; an admin reads copies of
+   them, and the Demo data button, in the bar's "Data notes" pop-up (ppc-layout.js dataNotes). */
+html.sx-on body.sx-ads :is(#campsMsg .camps-note,#campsMsg .sta-dash[title*="side run"],.sta-smallline):not(.sx-copy *){display:none !important}
+html.sx-on:not(.sx-admin) .sx-notes{display:none !important}
+html.sx-on .sx-notes{position:relative;flex:none}
+html.sx-on .sx-bar .sx-notes-btn{height:36px;min-height:36px;padding:0 12px;font-size:13px;white-space:nowrap}
+html.sx-on .sx-notes-pop{top:calc(100% + 6px);right:0;width:min(360px,86vw);padding:12px 14px;font-size:13px;line-height:1.45}
+html.sx-on .sx-notes-pop .sx-copy>*{display:block;margin:0 0 8px;color:var(--ink)}
+html.sx-on .sx-notes-pop .sx-copy>button{display:inline-flex;margin:4px 0 0}
 
 /* ================================================================ 1. the slim bar */
 html.sx-on .sx-bar{position:sticky;top:var(--pk-top,0px);z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;

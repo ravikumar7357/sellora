@@ -768,6 +768,52 @@
     });
     // the test site's own notes (Inventory Guard's "This is the test site (no backend calls): …" on a copy run locally)
     qa('small:not(tbody small)', pane).forEach(s => toggle(s, 'sx-devonly', /\btest site\b/i.test(s.textContent)));
+    dataNotes(curTab(), pane);
+  }
+
+  /* ---------------------------------------------------------------- 7b. Data notes: for an admin only (UI review, 21 Dec 2026)
+   * The notes meant for whoever runs Sellora (Campaigns' "Portfolios are not read yet (the backend's adPortfolios)" and "from
+   * a side run", Search Term Analysis's small-terms paragraph) are hidden on the page for everyone (ppc-layout.css), and so is
+   * the Demo data button in the bar (while it is off). An admin gets one "Data notes" button in the bar: its pop-up shows
+   * copies of those notes and of the page's Demo data button (a click on the copy is passed to the page's own button). Admin is
+   * ME.admin, asked through window.__sxAdmin (ads/ads-numbers.js; ME lives in the app's module) on every pass, so an admin
+   * who signs in after the page has drawn still gets the button. */
+  const DEV_NOTES = '#campsMsg .camps-note, #campsMsg .sta-dash[title*="side run"], .sta-smallline';
+  const DEMO_BTN = { daypart: '#dpDemoBtn', invguard: '#igDemoBtn' };
+  const isAdmin = () => { try { return typeof window.__sxAdmin === 'function' && window.__sxAdmin() === true; } catch { return false; } };
+  function dataNotes(t, pane) {
+    const admin = isAdmin();
+    toggle(ROOT, 'sx-admin', admin);
+    const bar = q('.sx-bar-r', pane);
+    if (!bar) return;
+    let wrap = q('.sx-notes', bar);
+    if (!wrap && !admin) return;
+    if (!wrap) {
+      wrap = mk('div', 'sx-notes');
+      const b = btn('ghost sx-notes-btn', 'Data notes', 'Data notes: developer notes and demo data (admins only)');
+      b.setAttribute('aria-haspopup', 'dialog');
+      b.setAttribute('aria-expanded', 'false');
+      const pop = mk('div', 'sx-pop sx-notes-pop');
+      pop.setAttribute('role', 'dialog');
+      pop.setAttribute('aria-label', 'Data notes');
+      pop.hidden = true;
+      pop.appendChild(mk('div', 'sx-copy'));
+      pop.addEventListener('click', relay, true);
+      b.addEventListener('click', e => { e.stopPropagation(); popOpen(pop, b); });
+      wrap.append(b, pop);
+      bar.insertBefore(wrap, q('.sx-more', bar));
+    }
+    const box = q('.sx-notes-pop > .sx-copy', wrap);
+    const notes = admin ? qa(DEV_NOTES, pane).filter(el => !el.closest('.sx-copy, .sx-drawer') && words(el)) : [];
+    const demo = admin && DEMO_BTN[t] ? q(DEMO_BTN[t], pane) : null;
+    const sig = notes.map(words).join('|') + '|' + (demo ? words(demo) + demo.getAttribute('aria-pressed') : '');
+    if (box && box.__sxSig !== sig) {
+      box.__sxSig = sig;
+      box.textContent = '';
+      notes.forEach((el, i) => { const c = copyOf(el, DEV_NOTES, i); c.classList.add('sx-note'); box.appendChild(c); });
+      if (demo) box.appendChild(copyOf(demo, DEMO_BTN[t], 0));
+    }
+    setAttr(wrap, 'hidden', notes.length || demo ? null : '');
   }
 
   /* ---------------------------------------------------------------- 8. skeletons while a page loads */

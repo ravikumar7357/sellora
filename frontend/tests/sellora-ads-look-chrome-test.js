@@ -30,7 +30,7 @@ if (why) {
 let H = null;
 (async () => {
   H = await start();
-  const { LAYOUT, LOG, errs, blocked, ev, open, measure, key, shot, OUT } = H;
+  const { LAYOUT, LOG, errs, blocked, ev, open, measure, key, click, shot, OUT } = H;
   const fmt = l => l.slice(0, 6).map(x => `${x.sel} "${x.text}" ${x.size}px ${x.ratio != null ? x.ratio + ':1' : ''} (${x.color} on ${x.bg})`).join(' | ');
 
   console.log('== every page: no text under 12 px, every text 4.5:1, plain cards ==');
@@ -104,6 +104,43 @@ let H = null;
   ok('the backend was only read (no POST, no apply, no save)', LOG.every(l => l.method === 'GET' && !/apply|save|upload|send/i.test(JSON.stringify(l.q))), JSON.stringify(LOG.filter(l => l.method !== 'GET').slice(0, 3)));
   console.log(`  (${blocked.length} outside address${blocked.length === 1 ? '' : 'es'} asked for and blocked)`);
   ok('no error on any page', !errs.length, errs.slice(0, 4).join(' | '));
+  // after the "wrote nothing" check: the listing sync's heartbeat (history/lsync_state) writes on a timer, and these pages take a few seconds
+  console.log('== Data notes: developer notes and Demo data for an admin only (UI review, 21 Dec 2026) ==');
+  const devNote = () => ev(`/adPortfolios|from the backend|side run/.test(document.querySelector('main').innerText)`);
+  const asAdmin = on => ev(`Object.defineProperty(window, '__sxAdmin', { configurable: true, value: () => ${on ? 'true' : 'false'} }); document.body.classList.toggle('sx-test-tick'); true`);
+  {
+    const seen = sel => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].some(e => e.getClientRects().length > 0)`);
+    const demoSeen = () => ev(`[...document.querySelectorAll('button')].some(b => /^Demo data$/.test(b.textContent.trim()) && b.getClientRects().length > 0)`);
+    await open('daypart', 8000);
+    await sleep(600);
+    ok('an admin (the test account): a "Data notes" button in Dayparting\'s bar', await seen('#paneDaypart .sx-bar .sx-notes-btn'));
+    ok('…and no Demo data button in the bar itself', !(await seen('#paneDaypart .sx-bar-r > #dpDemoBtn')) && !(await demoSeen()));
+    await click('#paneDaypart .sx-notes-btn');
+    ok('…its pop-up holds the Demo data button', await ev(`(() => { const p = document.querySelector('#paneDaypart .sx-notes-pop'); return !!p && !p.hidden && [...p.querySelectorAll('button')].some(b => /Demo data/.test(b.textContent) && b.getClientRects().length > 0); })()`));
+    await key('Escape');
+    await asAdmin(false);
+    await sleep(400);
+    ok('not an admin: no "Data notes" button', !(await seen('.sx-notes-btn')));
+    ok('…no Demo data button anywhere on Dayparting', !(await demoSeen()));
+    await ev(`(() => { const p = document.createElement('div'); p.className = 'sta-smallline'; p.id = 'sxTestNote'; p.textContent = 'Small terms: $8 — needs per-campaign clicks from the backend.'; document.querySelector('#paneDaypart').appendChild(p); return true; })()`);
+    ok('…no developer note (Search Term Analysis\'s small-terms paragraph, hidden wherever it is drawn)', !(await seen('#sxTestNote')) && !(await devNote()));
+    await ev(`document.getElementById('sxTestNote').remove(), true`);
+    await open('invguard', 8000);
+    await sleep(600);
+    ok('…no Demo data button on Inventory Guard', !(await demoSeen()));
+    await asAdmin(true);
+    await sleep(400);
+    ok('an admin again: the "Data notes" button is back (ME read on every pass)', await seen('#paneInvguard .sx-bar .sx-notes-btn'));
+  }
+
+  // Campaigns: its developer notes
+  await asAdmin(false);
+  await open('camp', 8000);
+  await sleep(800);
+  ok('not an admin: no developer note on Campaigns (the backend\'s adPortfolios, a side run)', !(await devNote()), await ev(`(document.querySelector('#campsMsg') || {}).innerText`));
+  await asAdmin(true);
+  await sleep(400);
+  ok('an admin: Campaigns\' Data notes holds the portfolio note', await ev(`(() => { const p = document.querySelector('#paneCamp .sx-notes-pop'); return !document.querySelector('#paneCamp .camps-note') || (!!p && /Portfolios/.test(p.textContent)); })()`));
   await ev(`localStorage.setItem('sellora.layout', 'classic')`);
   await H.send('Page.reload');
   await H.signedIn();

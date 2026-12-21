@@ -362,7 +362,7 @@ if (require.main === module) (async () => {
     // UI 1: the long line is in the tip of the short one ("From Search Term Analysis"), and the Recommendation's in its own
     const skh = C.els.tStake.innerHTML;
     ok('…named and dated as there: "Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov"', /From Search Term Analysis/.test(sk) && /title="Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov/.test(skh), sk.slice(0, 300));
-    ok('the Recommendation\'s own figure stays, under its own name and dates', /Named below: /.test(sk) && /title="Named by the suggestions below ·/.test(skh));
+    ok('the Recommendation\'s own figure stays, under its own name and dates', /Named below · last 30 days: /.test(sk) && /title="Named by the suggestions below ·/.test(skh));
     // DETAILS (3 Dec 2026, the page kit): every suggestion row Sellora knows the campaign or product of has "Details", and
     // the suggestion itself "Details and actions"; each opens the drawer with Where it runs and the action bar.
     const O = ads();

@@ -108,7 +108,7 @@ console.log('== 1. one tip: every series at the point, a gap as "no data" ==');
 }
 {
   ok('Overview\'s line charts: the one tip, every series, a gap as null ("no data")', /pkChartWire\(el, \{\s*svg, n: keys\.length, W, at: x,\s*html: i => pkTipHtml\(opt\.lab \? opt\.lab\[keys\[i\]\] : tPeriodLabel\(keys\[i\]\),\s*series\.map\(s => \(\{ c: `var\(--adx-\$\{s\.c\}\)`, t: s\.t, v: s\.v\[i\] == null \? null : full\(s\.v\[i\]\) \}\)\)\)/.test(CHARTS));
-  ok('Overview\'s bar chart: all four figures every time (sales, ad spend, ACoS, TACOS), a missing one "no data"', /t: 'Sales', v: kShort\(sales\[i\]\)[^]*t: 'Ad spend', v: spend\[i\] == null \? null[^]*t: 'ACoS', v: acos\[i\] == null \? null[^]*t: 'TACOS', v: tac\[i\] == null \? null/.test(CHARTS)
+  ok('Overview\'s bar chart: all four figures every time (sales, ad spend, ACoS, TACoS), a missing one "no data"', /t: 'Sales', v: kShort\(sales\[i\]\)[^]*t: 'Ad spend', v: spend\[i\] == null \? null[^]*t: 'ACoS', v: acos\[i\] == null \? null[^]*t: 'TACoS', v: tac\[i\] == null \? null/.test(CHARTS)
     && !/adx-tip hide/.test(CHARTS) && !/addEventListener\('pointermove'/.test(CHARTS));
   ok('Product Performance\'s chart: sales, organic, SP ad sales, SP ad spend, SP TACoS and SP ACoS at every bar; wired after each drawing',
     /function pxChartTip\(i\)[^]*t: 'Sales'[^]*t: 'Organic'[^]*t: 'SP ad sales'[^]*t: 'SP ad spend'[^]*t: 'SP TACoS'[^]*t: 'SP ACoS'/.test(PPCN) && /pxChartWire\(pane\);\n\s*pwWfWire\(pane\);/.test(PPCN)
