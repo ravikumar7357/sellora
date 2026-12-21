@@ -149,5 +149,20 @@ ok('…and never writes the page\'s data: no fetch, no Firestore, no storage but
   ok('every CSS rule is under html.sx-on: with the layout off, none of it applies', depth === 0 && !bad.length, bad.slice(0, 5).join(' | '));
 }
 
+console.log('== 4. Data notes and the same names (UI review, 21 Dec 2026) ==');
+{
+  const rd = f => fs.readFileSync(path.join(FRONT, 'src', 'app', 'ads', f), 'utf8');
+  ok('the layer asks who is an admin on every pass (window.__sxAdmin, from ads-numbers.js, reads ME.admin)',
+    /function dataNotes\(t, pane\)/.test(layJs) && /dataNotes\(curTab\(\), pane\)/.test(layJs) && /__sxAdmin[^]*ME\.admin === true/.test(rd('ads-numbers.js')));
+  ok('…the developer notes are hidden on the page for everyone, the Data notes button for anyone not an admin',
+    /:is\(#campsMsg \.camps-note,#campsMsg \.sta-dash\[title\*="side run"\],\.sta-smallline\):not\(\.sx-copy \*\)\{display:none !important\}/.test(layCss)
+    && /html\.sx-on:not\(\.sx-admin\) \.sx-notes\{display:none !important\}/.test(layCss));
+  ok('…the Demo data buttons never in the bar while off (an admin has them in Data notes)', /html\.sx-on body\.sx-ads \.sx-bar :is\(#dpDemoBtn,#igDemoBtn\)\[aria-pressed="false"\]/.test(layCss) && /DEMO_BTN = \{ daypart: '#dpDemoBtn', invguard: '#igDemoBtn' \}/.test(layJs));
+  ok('…the notes it hides are still the page\'s own (Campaigns\' portfolio note, the small-terms line)', /class="camps-note"/.test(rd('campaigns.js')) && /side run/.test(rd('campaigns.js')) && /class="sta-smallline"/.test(rd('search-terms.js')));
+  ok('ACoS and TACoS spelled so on the Overview\'s tiles and chart', /\['tacos', 'tacos', 'TACoS', 0\]/.test(rd('ads-charts.js')) && /ACoS &amp; TACoS<\/text>/.test(rd('ads-charts.js')) && !/'TACOS'|>TACOS|TACOS</.test(rd('ads-charts.js')));
+  ok('…and ACoS in Placement\'s table header', />ACoS<\/th>/.test(rd('placement.js')) && !/>ACOS<\/th>/.test(rd('placement.js')));
+  ok('Overview: "Out of stock, still spending" links to Inventory Guard\'s list, a link only (no write)', /class="adt-sk-see" href="#invguard\?box=oos/.test(rd('ads-health.js')));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

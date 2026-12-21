@@ -1002,12 +1002,15 @@ const ADSH = (() => {
       : s.hi > 0 ? `<b>${dollars(s.lo)}</b>${s.hi - s.lo >= 1 ? ` <small>to ${dollars(s.hi)}</small>` : ''}` : '<b>$0</b> <small>nothing found</small>';
     const chips = s.waste.sort((p, q) => q.money.v - p.money.v).map(f => `<button type="button" class="adt-sk-chip adh-${f.sev}" data-f="${esc(f.id)}" title="${esc(f.title)}">`
       + `<span>${esc(STAKE_NAME[f.id] || f.cat)}</span><b>${dollars(f.money.v)}</b>`
-      + (f.id === 'oosSpend' ? adsKit(() => pkWhyI('ov-oos', adsOosWhyHtml, 'Why this differs from Inventory Guard\'s spend at risk')) : '') + '</button>').join('')
+      + (f.id === 'oosSpend' ? adsKit(() => pkWhyI('ov-oos', adsOosWhyHtml, 'Why this differs from Inventory Guard\'s spend at risk')) : '') + '</button>'
+      // UI review (21 Dec 2026): a way to the list itself. Only a link: Inventory Guard opened on its "Out of stock & advertised"
+      // box (its own address filter, #invguard?box=oos), for the brand in view. Nothing is paused or changed from here.
+      + (f.id === 'oosSpend' ? `<a class="adt-sk-see" href="#invguard?box=oos${['SP', 'CPC'].includes($('tBrand').value) ? '&amp;brand=' + $('tBrand').value : ''}" title="Opens Inventory Guard on Out of stock &amp; advertised. Nothing is paused or changed here.">See these campaigns</a>` : '')).join('')
       + (waiting ? '<span class="adt-sk-wait">still adding up…</span>' : '');
     el.innerHTML = `<div class="adt-sk-row"><div class="adt-sk-main" role="button" tabindex="0" data-go="list">`
-      + `<span class="adt-sk-l">Money at stake${skScope}<span class="adx-i" title="${esc(tip)}">i</span></span>`
+      + `<span class="adt-sk-l">Money at stake${skScope}<span class="adt-sk-per" title="Search Term Analysis's settled 30 days: days 8 to 37 ago, so every sale is in">30 days, settled</span><span class="adx-i" title="${esc(tip)}">i</span></span>`
       + `<span class="adt-sk-vw">${big}</span><span class="adt-sk-sub" title="${esc(sub.replace(/<[^>]+>/g, ''))}">${N ? 'From Search Term Analysis' : sub}</span></div>`
-      + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="Named by the suggestions below · ${esc(recWin)}. What the Recommendation's suggestions below name as waste, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window.">Named below: ${rec}</span>${chips}</div></div>${asOfHtml(c)}`;
+      + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="Named by the suggestions below · ${esc(recWin)}. What the Recommendation's suggestions below name as waste, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window.">Named below · last 30 days: ${rec}</span>${chips}</div></div>${asOfHtml(c)}`;
     if (!el.dataset.wired) {
       el.dataset.wired = '1';
       const go = id => {

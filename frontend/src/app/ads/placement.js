@@ -192,7 +192,7 @@ function renderPlc() {
   const tip = t => ' title="' + esc(PLC_WIN + (t ? ' · ' + t : '')) + '"';
   const head = '<thead><tr><th>Placement</th>'
     + `<th class="num"${tip('spend on clicks that produced no order at all, counted per campaign per placement across the whole window. Ours, not Amazon\'s')}>${PLC_NOORD}</th>`
-    + `<th class="num"${tip()}>Ad Spend</th><th class="num"${tip()}>Ad Sales</th><th class="num"${tip()}>ACOS</th>`
+    + `<th class="num"${tip()}>Ad Spend</th><th class="num"${tip()}>Ad Sales</th><th class="num"${tip()}>ACoS</th>`
     + `<th class="num"${tip()}>Clicks</th><th class="num"${tip()}>Orders</th><th class="num"${tip()}>CPC</th><th class="num"${tip()}>CVR</th>`
     + '</tr></thead>';
   const T = A.names.reduce((t, p) => {

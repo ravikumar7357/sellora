@@ -159,7 +159,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     await C.ensureCamps();
     eq('…and adPortfolios only once per visit', own(S), ['adPortfolios']);
     ok('the tiles: the brands\' total ad spend', strip(S.$('campsSum').innerHTML).startsWith('Spend $' + Math.round(sum(SP30.tg, 'sp') + sum(CPC30.tg, 'sp')).toLocaleString('en-US')), strip(S.$('campsSum').innerHTML));
-    ok('the totals row equals the brands\' total', footTxt(S).startsWith('Total = both brands $426.53 $940.25'), footTxt(S));
+    ok('the totals row equals the brands\' total', footTxt(S).startsWith('Total = both brands $427 $940'), footTxt(S));
+    ok('…its Spend and Sales in whole dollars, no cents (UI review, 21 Dec 2026)', /^Total = both brands \$427 \$940 /.test(footTxt(S)) && !/\$\d[\d,]*\.\d\d \$/.test(footTxt(S).slice(0, 40)), footTxt(S));
     ok('the line under the table: where the ad spend sits (listed terms, small terms not listed, report difference)',
       /Where the \$427 ad spend sits: \$308 in listed search terms \$14 small terms, not listed \(43 terms\) \$104 report difference/.test(strip(S.$('campsFoot').innerHTML)), strip(S.$('campsFoot').innerHTML));
     ok('the header from the page kit, and "read only" in the status line', C.PK_PAGES.camp && C.PK_PAGES.camp.t === 'Campaigns' && /Read only/.test(strip(S.$('campsMsg').innerHTML)));
@@ -173,7 +174,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     go(h1);
     eq('Runners: its two campaigns', rowNames(S), ['SP - Runner - Broad Ridhi', 'SP - Runner - Phrase Ridhi']);
     ok('…with Amazon\'s record as plain text: state, daily budget, bidding, placement %', /Enabled \$25\.00 Down only 20% 10% 5% manual/.test(strip(tbl(S))) && /Paused \$10\.00 Fixed/.test(strip(tbl(S))), strip(tbl(S)));
-    ok('…and its total is the portfolio\'s', footTxt(S).startsWith('Total = this portfolio $217.40 $610.25'), footTxt(S));
+    ok('…and its total is the portfolio\'s', footTxt(S).startsWith('Total = this portfolio $217 $610'), footTxt(S));
     go(href('SP - Runner - Broad'));
     eq('a campaign: its ad groups; the breadcrumb All portfolios › Runners › the campaign', [rowNames(S), strip(S.$('campsCrumbs').innerHTML)],
       [['Runner broad'], 'All portfolios › Portfolio Runners › Campaign SP - Runner - Broad']);
@@ -184,7 +185,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     go(h4);
     eq('a target: its search terms, then the remainder row last', rowNames(S).concat(strip((/<tr class="camps-rest"[^>]*>(.*?)<\/tr>/.exec(tbl(S)) || ['', ''])[1]).slice(0, 33)),
       ['table runner', 'plastic table runner', 'Small terms and report difference']);
-    ok('…the totals row is the target\'s own figures', footTxt(S).startsWith('Total = this target $127.40 $500.25'), footTxt(S));
+    ok('…the totals row is the target\'s own figures', footTxt(S).startsWith('Total = this target $127 $500'), footTxt(S));
     ok('the search terms have no link down (the last level)', !/camps-down is-st/.test(tbl(S)) && !/class="camps-row camps-go"/.test(tbl(S)));
     // the next step: Search Term Analysis's own verdict (its model), read, with a real link to it
     const keep = C.getStm();
@@ -223,13 +224,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     go('#camp?brand=CPC');
     ok('one brand: its portfolios only (CPC: all in "No portfolio")', rowNames(S).join() === 'No portfolio Cotton Print Club' && S.$('campsBrand').value === 'CPC');
     go('#camp?brand=SP&win=7');
-    ok('7 days: the 7-day reports (its targets\' total)', footTxt(S).startsWith('Total = all $' + cents(sum(SP7.tg, 'sp')).toFixed(2)), footTxt(S));
+    ok('7 days: the 7-day reports (its targets\' total)', footTxt(S).startsWith('Total = all $' + Math.round(cents(sum(SP7.tg, 'sp'))) + ' '), footTxt(S));
     go('#camp?brand=SP&win=7&cp=SP%3Ac1&ag=SP%3Aa1&tg=table+runner%7Cbroad');
-    ok('…and the 7-day search terms under a target, with its own difference row', rowNames(S).join() === 'table runner' && /camps-rest/.test(tbl(S)) && footTxt(S).startsWith('Total = this target $20.50'), footTxt(S));
+    ok('…and the 7-day search terms under a target, with its own difference row', rowNames(S).join() === 'table runner' && /camps-rest/.test(tbl(S)) && footTxt(S).startsWith('Total = this target $21'), footTxt(S));
     go('#camp?brand=SP&cp=SP%3Ac2&ag=SP%3Aa2&sort=sp.up');
     eq('sort in the address (spend, smallest first)', rowNames(S), ['loose-match', 'close-match']);
     go('#camp?brand=SP&cp=SP%3Ac2&ag=SP%3Aa2&q=loose');
-    ok('the search narrows the level; the totals row then says it is the rows found', rowNames(S).join() === 'loose-match' && footTxt(S).startsWith('Total of the rows found 1 of 2 $10.00'), footTxt(S));
+    ok('the search narrows the level; the totals row then says it is the rows found', rowNames(S).join() === 'loose-match' && footTxt(S).startsWith('Total of the rows found 1 of 2 $10'), footTxt(S));
     ok('…and the address holds the level, the sort and the search', /q=loose/.test(S.loc.hash) && /cp=SP%3Ac2/.test(S.loc.hash), S.loc.hash);
 
     console.log('== Excel ==');
