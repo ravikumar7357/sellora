@@ -318,7 +318,7 @@ function adsAsOfHtml(brands, pick) {
   if (A.st !== 'ready') {
     const bad = A.st === 'failed';
     return `<div class="ads-asof${bad ? ' is-late' : ''}" role="status"><span class="ads-asof-h">Data as of</span>`
-      + `<span class="ads-asof-i">${bad ? 'last night\'s run could not be read: ' + adsEsc(A.err) : 'reading last night\'s run…'}</span>${fig}</div>`;
+      + `<span class="ads-asof-i">${bad ? 'last night\'s run could not be read: ' + adsEsc(A.err) : 'reading last night\'s run…'}</span>${fig}${adsLiveLine(brands)}</div>`;
   }
   const late = [];
   const items = brands.map(b => {
@@ -340,7 +340,56 @@ function adsAsOfHtml(brands, pick) {
   const warn = [say('Sales'), say('Ad')].filter(Boolean).join('; ');
   return `<div class="ads-asof${late.length ? ' is-late' : ''}" role="status"><span class="ads-asof-h">Data as of</span>${items}`
     + (warn ? `<span class="ads-asof-w">${adsEsc(warn.charAt(0).toUpperCase() + warn.slice(1))} — the nightly job may be stuck</span>` : '')
-    + fig + '</div>';
+    + fig + adsLiveLine(brands) + '</div>';
+}
+/* LIVE AD FIGURES (17 Dec 2026). Today's and yesterday's Amazon ad spend, ACoS and TACoS per brand, from the figures
+ * Sellora-Backend writes to Supabase every 10 minutes (ads_daily, sales_hourly: the ones Live vs Last Year reads), through
+ * LiveData.recent (public/live-data.js): ONE read shared by every Advertising page and Live vs Last Year, at most every 10
+ * minutes. Shown on the "Data as of" bar, so the pages fed by last night's caches still say what is spent today. */
+const ADS_LIVE = { st: 'idle', pd: null, at: 0, err: '' };
+const ADS_LIVE_MS = 10 * 60 * 1000;
+function adsLiveLoad() {
+  if (typeof LiveData === 'undefined' || !LiveData || typeof LiveData.recent !== 'function') return Promise.resolve(null);
+  if (ADS_LIVE.st === 'loading') return ADS_LIVE.p;
+  if (ADS_LIVE.st !== 'idle' && Date.now() - ADS_LIVE.at < ADS_LIVE_MS) return Promise.resolve(ADS_LIVE.pd);
+  ADS_LIVE.st = 'loading';
+  ADS_LIVE.p = LiveData.recent(null, ADS_LIVE_MS).then(pd => {
+    Object.assign(ADS_LIVE, { st: 'ready', pd, at: Date.now(), err: '' });
+    adsAsOfRepaint();
+    return pd;
+  }, e => {
+    Object.assign(ADS_LIVE, { st: 'failed', at: Date.now(), err: String((e && e.message) || e) });
+    adsAsOfRepaint();
+    return null;
+  });
+  return ADS_LIVE.p;
+}
+// One brand's today and yesterday: { day, spend, adSales, sales } each (null where the backend has no figure yet).
+function adsLiveDays(pd, b) {
+  if (!pd || typeof LiveData === 'undefined') return null;
+  let y;
+  try { y = LiveData.brandYoy(pd, b); } catch (e) { return null; }
+  const today = y.day, yest = new Date(Date.parse(today + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
+  const ad = d => ((y.ads && y.ads.days) || {})[d] || null;
+  const salesToday = (y.now || []).reduce((t, r) => t + (Number(r.sales) || 0), 0);
+  const wy = (y.week || []).find(r => r.t === yest);
+  const one = (d, sales) => { const a = ad(d); return { day: d, spend: a ? a.spend : null, adSales: a ? a.sales : null, sales }; };
+  return { today: one(today, salesToday), yest: one(yest, wy ? Number(wy.sales) || 0 : null) };
+}
+const adsPct = (n, d) => (n == null || !d ? '—' : (Math.round(n / d * 1000) / 10) + '%');
+function adsLiveLine(brands) {
+  if (typeof LiveData === 'undefined' || !LiveData) return '';
+  if (ADS_LIVE.st === 'idle' || ADS_LIVE.st === 'loading') return '<span class="ads-asof-f ads-asof-live">Live ad spend: reading…</span>';
+  if (ADS_LIVE.st === 'failed') return `<span class="ads-asof-f ads-asof-live">Live ad spend could not be read: ${adsEsc(ADS_LIVE.err)}</span>`;
+  const part = (lbl, x) => (x.spend == null ? `${lbl} <em>—</em>`
+    : `${lbl} <em>${adsMoney(x.spend)}</em> · ACoS <em>${adsPct(x.spend, x.adSales)}</em> · TACoS <em>${adsPct(x.spend, x.sales)}</em>`);
+  const items = brands.map(b => {
+    const L = adsLiveDays(ADS_LIVE.pd, b);
+    return L ? `<span class="ads-asof-i"><b>${adsEsc(adsBrandName(b))}</b> ${part('today so far', L.today)} · ${part('yesterday', L.yest)}</span>` : '';
+  }).join('');
+  const at = ADS_LIVE.pd && ADS_LIVE.pd.asOf ? new Date(ADS_LIVE.pd.asOf) : null;
+  return `<span class="ads-asof-f ads-asof-live"><span class="ads-asof-h">Live ad spend</span>${items}`
+    + `<span class="ads-asof-i">all Amazon ad types · updated every 10 min${at && !isNaN(at) ? ' · read ' + adsEsc(at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })) : ''}</span></span>`;
 }
 // Draw the bar into element id, and again whenever the data lands (the page calls it each time it draws).
 function adsAsOfPaint(id, brands, pick) {
@@ -350,6 +399,7 @@ function adsAsOfPaint(id, brands, pick) {
   el.innerHTML = adsAsOfHtml(ADS_ASOF.bars.get(id).brands, pick);
   el.classList.remove('hide');
   if (ADS_ASOF.st === 'idle' || (ADS_ASOF.st !== 'loading' && Date.now() - ADS_ASOF.at > 600000)) adsAsOfLoad();
+  adsLiveLoad();
 }
 function adsAsOfRepaint() {
   ADS_ASOF.bars.forEach((x, id) => {
