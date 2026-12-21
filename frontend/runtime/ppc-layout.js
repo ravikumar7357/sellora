@@ -25,6 +25,10 @@
  *      the developer setting (profile menu; off by default). The TEST LINK pill sits in the top bar (#envSlot) since UI 6.
  *   8. skeletons in place of "—" and "$0" while a page loads; the dot never says "out of date" before loading has finished.
  *   9. keyboard shortcuts: "/" the page's search, "f" the Filters drawer, "?" the list of shortcuts, Esc closes what is open.
+ *  10. the same controls on every page (UI review, 21 Dec 2026): ONE brand picker (a drop-down, "Both brands / Ridhi /
+ *      Cotton Print Club", the same width, first in the bar) and ONE date button with its pop-up (second in the bar). A page
+ *      whose brand is a row of buttons (Live vs Last Year, Product Performance) gets a drop-down that presses the page's own
+ *      button (brandProxy); the page's row stays in place, hidden, with its handler. The cards' one look is in the CSS (12.).
  *
  * Off switch: localStorage 'sellora.layout' = 'classic', then reload: the page exactly as before.
  * The page's own values are read (never written) through window.__sxApp, which the build adds at the end of the app's module. */
@@ -75,7 +79,9 @@
   /* ---------------------------------------------------------------- the pages (every selector is the page's own) */
   // brand / inline / actions / menu / under / drawer: the page's elements moved into the bar, its ⋯ menu, under it, or the
   // filters drawer (an element inside a labelled field moves with its field). date: pop = elements shown in the date pop-up,
-  // with label() as the button's words; inline = the page's own small date control, in the bar as it is. Anything else left
+  // with label() as the button's words (every page with dates since 21 Dec 2026: one button, one pop-up); inline = a small
+  // date control left in the bar as it is (no page uses it now). A brand that is a row of buttons gets a drop-down in front
+  // of it (brandProxy) and the row is hidden: still the page's, pressed by the drop-down. Anything else left
   // in the old card goes in the drawer too, so no filter is lost. hide: the page's own buttons this layout replaces (they
   // still work, off screen). notes / legends: shown in the help drawer (copies), hidden on the page.
   const segLabel = sel => () => {
@@ -106,9 +112,10 @@
       chips: '#stChips', clear: ['#stChips [data-fx="all"]', '#stFClear'], hide: ['#stMoreBtn', '#stLegendBtn', '#stFClear'],
       notes: ['#paneSt .sta-h small'], busy: ['#stMsg'], values: ['#stSum b', '#stBoxes b'],
     },
-    // Campaigns (UI 5, 17 Dec 2026: ads/campaigns.js): read only — brand, the 7 / 30-day window as it is, the search, Excel.
+    // Campaigns (UI 5, 17 Dec 2026: ads/campaigns.js): read only — brand, the 7 / 30-day window (in the date pop-up, as on
+    // every page since 21 Dec 2026), the search, Excel.
     camp: {
-      card: '#paneCamp > .pk-controls', brand: ['#campsBrand'], date: { inline: ['#campsWin'] }, search: '#campsFilter',
+      card: '#paneCamp > .pk-controls', brand: ['#campsBrand'], date: { pop: ['#campsWin'], label: segLabel('#campsWin') }, search: '#campsFilter',
       menu: ['#campsXl'], under: ['#campsMsg'], busy: ['#campsMsg'], values: ['#campsSum b'],
     },
     ngram: {
@@ -135,13 +142,16 @@
       actions: ['#igBulkBtn', '#igRlBtn', '#igDemoBtn'], menu: ['#igCsv', '#igXl'], drawer: ['#igFilters'], hide: ['#igLegendBtn'],
     },
     ppch: {
-      card: '#panePpch > .pk-controls', brand: ['#ppchBrand'], date: { inline: ['#ppchRange'] }, search: '#ppchFilter',
+      card: '#panePpch > .pk-controls', brand: ['#ppchBrand'], date: { pop: ['#ppchRange'], label: () => optWords($('ppchRange')) }, search: '#ppchFilter',
       menu: ['#ppchCsv', '#ppchXl'], under: ['#ppchMsg'], drawer: ['#ppchMore'], clear: ['#ppchFClear'], hide: ['#ppchMoreBtn', '#ppchFClear'],
       count: () => { const n = document.getElementById('ppchMoreN'); return n && !n.classList.contains('hide') ? numIn(n.textContent) : 0; },
       busy: ['#ppchMsg'], values: ['#ppchSum b'],
     },
     deals: {
-      card: '#paneDeals > .pk-controls', brand: ['#dBrand'], date: { inline: ['#dWeeks', '#dDoneWeeks'] }, inline: ['#dModePlan^'],
+      // the weeks: Planner's (#dWeeks) or Completed's (#dDoneWeeks), whichever the mode shows; Events and HDA have none, so
+      // the date button steps aside there (barFill)
+      card: '#paneDeals > .pk-controls', brand: ['#dBrand'], date: { pop: ['#dWeeks', '#dDoneWeeks'], label: () => shownOpt(['dWeeks', 'dDoneWeeks']) },
+      inline: ['#dModePlan^'],
       search: '#dFilter', actions: ['#dHdaAdd'], menu: ['#dImport', '#dHdaImp', '#dImgs', '#dExport', '#dXl'], under: ['#dMsg'],
       drawer: ['#dPlanFilter', '#dHdaMin'], busy: ['#dMsg'], values: ['#dKpis .metric .v'],
     },
@@ -232,6 +242,47 @@
     if (pk && !pk.hidden && (p === 'month' || p === 'quarter')) return `${t} · ${optWords(pk)}`;
     if (p === 'day' || p === 'yesterday') { const d = ($('yoyDay') || {}).value; return d ? `${t} · ${dm(d)}` : t; }
     return t;
+  }
+  // The picked words of the first of these drop-downs the page shows (Deal Calendar: Planner's weeks or Completed's).
+  const shownOpt = ids => optWords(ids.map($).find(s => s && !s.hidden && !s.classList.contains('hide')));
+  /* The date button's words in one style on every page: what is picked, then (after the first " · ") the days, quieter —
+   * "30 days · settled 13 Nov–12 Dec", "Today · 21 Dec", "Last 90 days". The words are the page's own label, unchanged. */
+  const DATE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" data-sx><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+  function dateHtml(l) {
+    const i = l.indexOf(' · '), main = i > 0 ? l.slice(0, i) : l, rest = i > 0 ? l.slice(i) : '';
+    return DATE_ICON + `<span class="sx-dl" data-sx><span class="sx-dl-m" data-sx>${esc(main)}</span>`
+      + (rest ? `<span class="sx-dl-s" data-sx>${esc(rest)}</span>` : '') + '</span><i class="sx-caret" data-sx aria-hidden="true">▾</i>';
+  }
+
+  /* ---------------------------------------------------------------- 10. one brand picker on every page
+   * Most pages pick the brand with a drop-down (the page kit's "Both brands / Ridhi / Cotton Print Club"); Live vs Last Year
+   * (#yoyBrand: Ridhi + CPC / Ridhi / CPC) and Product Performance (data-pxbrand: Both / Ridhi / CPC) with a row of buttons.
+   * Those two get the same drop-down, in the same words: a change presses the page's own button (its handler, its saved
+   * choice), and the drop-down follows the button that is on. With one brand allowed, the page shows that brand alone
+   * (Product Performance's .px-lock): the drop-down holds it alone, locked, as access.js locks the others. */
+  const BRAND_WORDS = { ALL: 'Both brands', SP: 'Ridhi', CPC: 'Cotton Print Club' };
+  const brandKey = b => (b && (b.dataset.ch || b.dataset.pxbrand)) || '';
+  function brandProxy(cls, src) {
+    const s = mk('select', 'sx-brandsel' + (cls ? ' ' + cls : ''));
+    s.setAttribute('aria-label', 'Brand');
+    s.addEventListener('change', () => {
+      const b = qa('button', src()).find(x => brandKey(x) === s.value);
+      if (b) b.click();
+    });
+    return s;
+  }
+  function brandSync(sel, src) {
+    const btns = src ? qa('button', src).filter(x => brandKey(x) && !x.hidden && !x.classList.contains('hide')) : [];   // a brand the page hides: not offered
+    const list = btns.map(b => [brandKey(b), BRAND_WORDS[brandKey(b)] || words(b), b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true']);
+    if (!list.length && src && words(src)) list.push(['', words(src), true]);
+    const sig = list.map(x => x[0] + ':' + x[1]).join('|');
+    if (sel.__sxSig !== sig) {
+      sel.__sxSig = sig;
+      sel.innerHTML = list.map(([k, w]) => `<option value="${esc(k)}" data-sx>${esc(w)}</option>`).join('');
+    }
+    const on = list.find(x => x[2]);
+    if (on && sel.value !== on[0]) sel.value = on[0];
+    setAttr(sel, 'disabled', list.length < 2 ? '' : null);
   }
 
   /* ---------------------------------------------------------------- which page is on screen */
@@ -513,7 +564,20 @@
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Filters and actions');
     const L = mk('div', 'sx-bar-l'), R = mk('div', 'sx-bar-r');
-    (C.brand || []).forEach(s => { const f = moveTo(L, pick(s), card); if (f) f.classList.add('sx-brand'); });
+    // the brand first: the page's drop-down as it is, or (a row of buttons) a drop-down that presses them, the row hidden
+    (C.brand || []).forEach(s => {
+      const f = moveTo(L, pick(s), card);
+      if (!f) return;
+      f.classList.add('sx-brand');
+      const sel = f.matches('select') ? f : q('select', f);
+      if (sel) { sel.classList.add('sx-brandsel'); return; }
+      B.brandSel = brandProxy('', () => f);
+      B.brandSrc = f;
+      f.classList.add('sx-src');
+      setAttr(f, 'aria-hidden', 'true');
+      qa('button', f).forEach(b => setAttr(b, 'tabindex', '-1'));
+      L.insertBefore(B.brandSel, f);
+    });
     // the dates: the page's small control as it is, or a button with the dates in words and the page's chips in a pop-up
     if (C.date && C.date.inline) C.date.inline.forEach(s => { const f = moveTo(L, pick(s), card); if (f) f.classList.add('sx-dateinl'); });
     if (C.date && C.date.pop) {
@@ -526,10 +590,16 @@
       pop.setAttribute('aria-label', 'Dates');
       pop.hidden = true;
       C.date.pop.forEach(s => { const el = pick(s); if (el) { const row = mk('div', 'sx-pop-row'); moveTo(row, el, card); pop.appendChild(row); } });
-      b.addEventListener('click', e => { e.stopPropagation(); popOpen(pop, b); });
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        popOpen(pop, b);
+        // opened from the keyboard (Enter / Space: no pointer, e.detail 0): straight into the page's first date control
+        if (!e.detail && !pop.hidden) { const f = qa('select, input, button:not([disabled])', pop).find(shown); if (f) f.focus({ preventScroll: true }); }
+      });
       wrap.append(b, pop);
       L.appendChild(wrap);
       B.date = b;
+      B.dateWrap = wrap;
     }
     (C.inline || []).forEach(s => { const f = moveTo(L, pick(s), card); if (f) f.classList.add('sx-inl'); });
     if (C.search) { const f = moveTo(L, pick(C.search), card); if (f) f.classList.add('sx-search'); }
@@ -617,10 +687,18 @@
     if (!B) return;
     if (B.date) {
       const l = (C.date.label && C.date.label()) || 'Dates';
-      setHtml(B.date, '<svg viewBox="0 0 24 24" aria-hidden="true" data-sx><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'
-        + `<span data-sx>${esc(l)}</span><i class="sx-caret" data-sx aria-hidden="true">▾</i>`);
+      setHtml(B.date, dateHtml(l));
       setAttr(B.date, 'title', 'Dates: ' + l);
       setAttr(B.date, 'aria-label', 'Dates: ' + l);
+      // no date control on view in this mode (Deal Calendar's Events and HDA): no date button either
+      const any = C.date.pop.some(s => { const el = pick(s); return !!el && !el.hidden && !el.classList.contains('hide'); });
+      toggle(B.dateWrap, 'hide', !any);
+      if (!any && openPop && openPop.btn === B.date) popClose();
+    }
+    if (B.brandSel) {
+      brandSync(B.brandSel, B.brandSrc);
+      // the page hides its own row (Live vs Last Year's By product): the drop-down goes with it
+      toggle(B.brandSel, 'hide', B.brandSrc.hidden || B.brandSrc.classList.contains('hide') || getComputedStyle(B.brandSrc).display === 'none');
     }
     if (B.fbtn) {
       const live = drawerLive(DR[t + ':filters']);
@@ -637,10 +715,22 @@
   }
 
   /* ---------------------------------------------------------------- Product Performance: its own bar, made slim (no moves) */
-  const PX_ICON_DATE = '<svg viewBox="0 0 24 24" aria-hidden="true" data-sx><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+  // The page's own brand row (or, with one brand allowed, its locked name), found again after every drawing.
+  const pxBrandSrc = pane => q('.px-toolbar > .px-tb > :is(.px-seg[aria-label="Brand"], .px-lock)', pane);
+  let pxBrandFocus = false;
   function ppcnFit(pane) {
     const tb = q('.px-toolbar > .px-tb', pane);
     if (!tb) return;
+    // 10. the brand first, as on every page: the drop-down presses the page's own button (the page then draws itself again,
+    // so the drop-down comes back here, and the focus with it when it had it)
+    let bs = q('.sx-pxbrand', tb);
+    if (!bs) {
+      bs = brandProxy('sx-pxbrand', () => pxBrandSrc(pane));
+      bs.addEventListener('change', () => { pxBrandFocus = true; }, true);
+      tb.insertBefore(bs, tb.firstChild);
+      if (pxBrandFocus) { pxBrandFocus = false; bs.focus({ preventScroll: true }); }
+    }
+    brandSync(bs, pxBrandSrc(pane));
     if (!q('.sx-pxd', tb)) {
       const d = btn('sx-date-btn sx-pxd', '', 'Dates');
       d.addEventListener('click', e => {
@@ -651,8 +741,7 @@
         pxPlace(pane);
         schedule();
       });
-      const s = q('.px-search', tb);
-      tb.insertBefore(d, s || null);
+      bs.after(d);   // the dates second, as on every page
     }
     if (!q('.sx-px', tb)) {
       const tools = mk('span', 'sx-px');
@@ -687,7 +776,7 @@
     const d = q('.sx-pxd', tb), f = q('.sx-pxf', tb);
     const rl = q('.px-hbar .px-rlabel', pane), cs = q('.px-hbar > .px-colsum', pane);
     const l = rl ? words(rl) : cs ? words(cs) : 'Dates';
-    setHtml(d, PX_ICON_DATE + `<span data-sx>${esc(l)}</span><i class="sx-caret" data-sx aria-hidden="true">▾</i>`);
+    setHtml(d, dateHtml(l));
     setAttr(d, 'aria-label', 'Dates: ' + l);
     setAttr(d, 'title', 'Dates: ' + l);
     setAttr(d, 'aria-expanded', pane.classList.contains('sx-pxd-open') ? 'true' : 'false');

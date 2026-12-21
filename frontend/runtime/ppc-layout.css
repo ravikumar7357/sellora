@@ -139,6 +139,8 @@ html.sx-on .sx-under>*{margin-top:0;margin-bottom:0}
 }
 @media (max-width:860px){
   html.sx-on .sx-bar{position:relative;top:auto}
+  /* its right-hand buttons wrap too, never past a phone's window (Dayparting, Inventory Guard: 12.) */
+  html.sx-on .sx-bar-r{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}
 }
 
 /* what the page hides (its .hide class, the hidden attribute) stays hidden in the bar, the pop-ups and the drawers — the
@@ -213,15 +215,18 @@ html.sx-on .sx-skel *{visibility:hidden}
 @media (prefers-reduced-motion:reduce){html.sx-on .sx-skel,html.sx-on .sx-dot,html.sx-on .sx-drawer{animation:none}}
 
 /* ================================================================ Product Performance: its own bar, made slim (nothing of it is moved) */
-html.sx-on body.sx-ads #panePpcn .px-toolbar{padding-top:8px;padding-bottom:8px}
+/* the bar itself looks like every page's slim bar (12.): one height, one padding, one border */
+html.sx-on body.sx-ads #panePpcn .px-main>.px-card.px-toolbar{box-sizing:border-box;min-height:52px;padding:6px 8px;border:1px solid var(--card-line);
+  border-radius:14px;box-shadow:var(--sh-1)}
 html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb{flex-wrap:nowrap;gap:8px}
 html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb :is([data-px="csv"],#pxXl){display:none}
 html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb .px-search{min-width:140px}
 html.sx-on body.sx-ads #panePpcn .sx-px{display:inline-flex;align-items:center;gap:8px;flex:none;margin-left:auto}
 html.sx-on body.sx-ads #panePpcn .sx-px .sx-n{display:inline-block;box-sizing:border-box}
 html.sx-on body.sx-ads #panePpcn .sx-px .sx-n.hide{display:none}
-html.sx-on body.sx-ads #panePpcn :is(.sx-pxd,.sx-px .sx-fbtn,.sx-px .sx-more-btn){height:34px}
-html.sx-on body.sx-ads #panePpcn .sx-pxd{flex:0 1 auto;min-width:0;max-width:300px}
+html.sx-on body.sx-ads #panePpcn :is(.sx-pxd,.sx-px .sx-fbtn,.sx-px .sx-more-btn){height:var(--sx-ctl-h)}
+html.sx-on body.sx-ads #panePpcn .sx-pxd{flex:0 0 auto;min-width:0;max-width:340px}   /* keeps its words: the row wraps first (12.) */
+html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb>#pxPar{width:auto;flex:0 1 220px;min-width:160px;max-width:260px}
 html.sx-on body.sx-ads #panePpcn:not(.sx-pxf-open) .px-toolbar>.px-row2{display:none}
 html.sx-on body.sx-ads #panePpcn.sx-pxf-open .px-toolbar>.px-row2{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:5;margin:0;padding:12px;
   background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-2)}
@@ -286,10 +291,10 @@ html.sx-on body.sx-ads #paneDaypart .dsc-n{opacity:1}
 /* ---- cards: plain, one border, no glow, no gradient ---- */
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,.adh-stat,.sta-box)::after{display:none}
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.sd-card,.kpi,.yoy-sec,.px-pcard,.px-bcard,.adx-box,.sta-box){background:var(--card);border:1px solid var(--card-line)}
-html.sx-on body.sx-ads #paneYoy .yoy-sec{border-top:3px solid var(--sec);background:var(--card)}
+html.sx-on body.sx-ads #paneYoy .yoy-sec{background:var(--card)}   /* its border: one card (12.) */
 html.sx-on body.sx-ads #paneYoy .sd-card{background:var(--card)}
 html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard){background:var(--card);border-color:var(--card-line);box-shadow:var(--sh-1)}
-html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard)::before{height:3px;background:var(--k)}
+html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard)::before{display:none}   /* no coloured top edge on a card (12.) */
 html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard):hover{background:var(--hover);transform:none}
 html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard)[aria-pressed="true"]{background:var(--brand-bg)}
 html.sx-on body.sx-ads .main>[id^="pane"] .adh-ico{background:var(--act-bg)}
@@ -303,7 +308,6 @@ html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,.sta-box) :is(.sta-foot,.
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,button.adx-box.sta-box,.sd-card,.px-pcard,.kpi){padding:16px;border-radius:var(--r-card)}
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-l,.sd-card .lbl,.px-pc-l small,.kpi .k,.metric .k){font-size:12px;font-weight:600;color:var(--muted)}
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-v>b,.sta-big b,.sd-card .val,.px-pc-big,.metric .v){font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
-html.sx-on body.sx-ads #paneYoy .sd-card .val{font-size:clamp(22px,1.9vw,28px)}
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-note,.sta-q,.sd-card .sub){font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}
 html.sx-on body.sx-ads .main>[id^="pane"] .adx-v{margin:8px 0 0;gap:8px}
 html.sx-on body.sx-ads .main>[id^="pane"] .adx-ic{width:26px;height:26px}
@@ -329,10 +333,7 @@ html.sx-on body.sx-ads .pk-stake-chip.pk-stake-prov{background:var(--rev-bg);col
 html.sx-on body.sx-ads .adt-sk-v{font-size:28px}
 html.sx-on body.sx-ads .adt-sk-vw{align-items:center;gap:8px;flex-wrap:wrap}
 html.sx-on body.sx-ads .adt-sk-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html.sx-on body.sx-ads #stSum .sta-stake b{font-size:22px}
 html.sx-on body.sx-ads #stSum .sta-stake em.sta-sumsub{margin-top:4px;white-space:normal}
-html.sx-on body.sx-ads #stSum small{font-size:12px;letter-spacing:.02em;color:var(--muted)}
-html.sx-on body.sx-ads #stSum>div>b{font-size:17px}
 html.sx-on body.sx-ads #stSum .sta-stake .pk-stake-chip{height:auto;min-height:22px;white-space:normal}
 
 /* ---- spacing on an 8 px grid: 24 between sections, 16 inside cards, 8 between controls ---- */
@@ -376,3 +377,74 @@ html.sx-on body.sx-ads[data-sx-tab="invguard"] .sx-bar .sx-search{flex:1 0 180px
 @media (prefers-reduced-motion:reduce){
   html.sx-on body.sx-ads .main>.topbar :is(h1,h2,#pageTitle,.pagecrumb){transition:none}
 }
+
+/* ================================================================ 12. THE SAME CONTROLS AND CARDS ON EVERY ADVERTISING PAGE (UI review, 21 Dec 2026)
+ * Look only, from the theme's own tokens (light and dark alike): every figure, filter and verdict stays the page's own.
+ *   brand  one drop-down, first in the bar, "Both brands / Ridhi / Cotton Print Club", one width (ppc-layout.js 10.)
+ *   dates  one button with its pop-up, second in the bar; its words: what is picked, then the days, quieter
+ *   title  the h1, the freshness dot and the ⓘ as in 11. (one rule for every page already)
+ *   cards  one radius (--r-card), one hairline border (--card-line), one shadow (--sh-1), 16 px inside, no coloured top edge;
+ *          a card's heading 15 px, a tile's label 12 px, its figure 28 px — on the KPI tiles and the summary tiles alike
+ * The ids below give these rules the weight of the pages' own (styles.css writes many of them under the pane's id). */
+html.sx-on{--sx-ctl-h:36px;--sx-ctl-line:color-mix(in srgb,var(--ink) 14%,var(--card));--sx-brand-w:176px;--sx-pad:16px;
+  --sx-card-h:15px;--sx-kpi-l:12px;--sx-kpi-v:28px}
+
+/* ---- the brand: one drop-down. A page's row of brand buttons stays in the bar, out of sight (the drop-down presses it) ---- */
+html.sx-on body.sx-ads :is(.sx-bar,#panePpcn .px-toolbar) select.sx-brandsel{box-sizing:border-box;width:var(--sx-brand-w) !important;
+  min-width:0 !important;max-width:none !important;flex:0 0 var(--sx-brand-w) !important;height:var(--sx-ctl-h);min-height:var(--sx-ctl-h);
+  margin:0;padding:0 34px 0 12px;font-size:14px;font-weight:400;line-height:calc(var(--sx-ctl-h) - 2px);color:var(--ink);
+  background-color:var(--input);border:1px solid var(--sx-ctl-line);border-radius:var(--r-ctl);box-shadow:none;cursor:pointer}
+html.sx-on body.sx-ads :is(.sx-bar,#panePpcn .px-toolbar) select.sx-brandsel:disabled{cursor:default;opacity:1;color:var(--ink)}
+html.sx-on body.sx-ads #panePpcn .px-toolbar select.sx-brandsel:focus-visible{outline:none;border-color:var(--ring-line);box-shadow:var(--ring)}
+html.sx-on body.sx-ads .sx-bar .sx-src{position:absolute !important;width:1px !important;height:1px !important;margin:-1px !important;
+  padding:0 !important;overflow:hidden !important;clip-path:inset(50%) !important;white-space:nowrap !important;border:0 !important;pointer-events:none !important}
+html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb>:is(.px-seg[aria-label="Brand"],.px-lock){display:none}
+
+/* ---- the dates: one button (the layer's other buttons in the bar alike), the same outline as the drop-downs beside it ---- */
+html.sx-on :is(body,#panePpcn) :is(.sx-date-btn,.sx-fbtn,.sx-more-btn){border-color:var(--sx-ctl-line)}
+html.sx-on .sx-date.hide{display:none}
+html.sx-on .sx-date-btn .sx-dl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.sx-on .sx-date-btn .sx-dl-m{font-weight:600;color:var(--ink)}
+html.sx-on .sx-date-btn .sx-dl-s{font-weight:500;color:var(--muted)}
+/* a drop-down in the pop-up (PPC History's range, Deal Calendar's weeks) keeps its own size there */
+html.sx-on .sx-date-pop select{width:auto;max-width:100%;height:var(--sx-ctl-h);margin:0}
+
+/* ---- cards: one box ---- */
+html.sx-on body.sx-ads #panePpcn .px-card:not(.px-toolbar){border:1px solid var(--card-line)}
+html.sx-on body.sx-ads #panePpcn .px-card:not(.px-toolbar):not(.px-flush):not(.px-clip){padding:var(--sx-pad)}
+html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard){padding:var(--sx-pad)}
+html.sx-on body.sx-ads #paneYoy .yoy-sec{border:1px solid var(--card-line);border-radius:var(--r-card);padding:var(--sx-pad) var(--sx-pad) 0;box-shadow:var(--sh-1)}
+html.sx-on body.sx-ads #paneYoy :is(.sd-card,.sd-panel){padding:var(--sx-pad);border-radius:var(--r-card)}
+html.sx-on body.sx-ads #paneYoy .yoy-evcard{border:1px solid var(--card-line);border-radius:var(--r-card);padding:var(--sx-pad)}
+html.sx-on body.sx-ads #paneCamp .camps-tile{border:1px solid var(--card-line);border-radius:var(--r-card);padding:var(--sx-pad)}
+html.sx-on body.sx-ads :is(#paneDaypart,#paneInvguard) .card.dp-empty{padding:var(--sx-pad)}
+/* the summary strips (Search Term Analysis's At a glance, PPC History's five) become tiles, like the Overview's */
+html.sx-on body.sx-ads :is(#paneSt,#panePpch) .sta-sum{gap:16px;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible}
+html.sx-on body.sx-ads :is(#paneSt,#panePpch) .sta-sum>div{min-width:0;padding:var(--sx-pad);background:var(--card);border:1px solid var(--card-line);
+  border-radius:var(--r-card);box-shadow:var(--sh-1)}
+html.sx-on body.sx-ads #paneSt .sta-sum>div.sta-stake{background:color-mix(in srgb,var(--bad) 7%,var(--card))}
+html.sx-on body.sx-ads #paneSt .sta-sum{grid-template-columns:repeat(5,minmax(0,1fr)) !important}
+html.sx-on body.sx-ads #panePpch .sta-sum{grid-template-columns:repeat(5,minmax(0,1fr)) !important}
+/* Campaigns' eight tiles: four a row, so a 28 px figure fits */
+html.sx-on body.sx-ads #paneCamp .camps-sum{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media (max-width:1100px){html.sx-on body.sx-ads #paneSt .sta-sum{grid-template-columns:repeat(3,minmax(0,1fr)) !important}}
+@media (max-width:760px){
+  html.sx-on body.sx-ads :is(#paneSt,#panePpch) .sta-sum,html.sx-on body.sx-ads #paneCamp .camps-sum{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+}
+
+/* ---- a card's heading ---- */
+html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneCamp,#paneNgram,#panePlc,#paneDaypart,#paneInvguard,#paneDeals,#panePpch)
+  :is(.ui-card-title,.sta-thead .tt>b,.adh-tt>b,.adx-fold-tt>b,.card.dp-empty>h3,.sd-h2,.kpi .kpiname,.px-chart-t,.yoy-sec-tag,.px-pc-h>b,.px-bc-h>b){
+  font-size:var(--sx-card-h);font-weight:650;letter-spacing:-.01em;line-height:1.35}
+html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneCamp,#paneNgram,#panePlc,#paneDaypart,#paneInvguard,#paneDeals,#panePpch)
+  :is(.ui-card-title,.sta-thead .tt>b,.adh-tt>b,.adx-fold-tt>b,.card.dp-empty>h3,.sd-h2,.kpi .kpiname,.px-chart-t){color:var(--ink)}
+
+/* ---- a tile's label and figure (the KPI tiles and the summary tiles alike) ---- */
+html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneCamp,#paneNgram,#panePlc,#paneDaypart,#paneInvguard,#paneDeals,#panePpch)
+  :is(.adx-l,.sd-card .lbl,.camps-tile>small,.sta-sum>div>small,.metric .l,.px-bc-nums small,.px-pc-l small){
+  font-size:var(--sx-kpi-l);font-weight:600;letter-spacing:normal;text-transform:none;color:var(--muted)}
+html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneCamp,#paneNgram,#panePlc,#paneDaypart,#paneInvguard,#paneDeals,#panePpch)
+  :is(.adx-v>b,.sta-big b,.sd-card .val,.px-pc-big,.px-bc-nums b,.metric .v,.camps-tile>b,.sta-sum>div:not(.sta-bline)>b,.plx-big b,.adh-stat>b,.adt-sk-v){
+  font-size:var(--sx-kpi-v);font-weight:700;letter-spacing:-.02em;line-height:1.15}
+html.sx-on body.sx-ads :is(#paneCamp .camps-tile,#paneSt .sta-sum>div:not(.sta-bline),#panePpch .sta-sum>div)>b{margin-top:8px}
+html.sx-on body.sx-ads #panePpch .sta-sum>div:last-child>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
