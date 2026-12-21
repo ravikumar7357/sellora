@@ -27,6 +27,10 @@ html.sx-on body.sx-ads .main>.topbar{margin-bottom:12px}
 html.sx-on .sx-dot-btn{width:28px;height:28px;padding:0;border:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
   background:transparent;cursor:pointer;box-shadow:none}
 html.sx-on .sx-dot-btn.hide{display:none}
+/* the dot's level in words beside it (UI review, item 9): the button grows into a small pill */
+html.sx-on .sx-dot-btn:has(.sx-dot-txt:not(:empty)){width:auto;gap:7px;padding:0 10px 0 9px;border-radius:999px}
+html.sx-on .sx-dot-txt{font-size:12.5px;font-weight:500;line-height:1;color:var(--muted);white-space:nowrap}
+html.sx-on .sx-dot-txt:empty{display:none}
 html.sx-on .sx-dot-btn:hover,html.sx-on .sx-dot-btn[aria-expanded="true"]{background:var(--hover)}
 html.sx-on .sx-dot-btn:focus-visible,html.sx-on .sx-help-btn:focus-visible{outline:none;box-shadow:var(--ring)}
 html.sx-on .sx-dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--faint)}
@@ -66,8 +70,8 @@ html.sx-on:not(.sx-dev) body.sx-ads :is([data-dpdemo],[data-igdemo]){display:non
 
 /* ================================================================ 1. the slim bar */
 html.sx-on .sx-bar{position:sticky;top:var(--pk-top,0px);z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;
-  min-height:56px;margin:0 0 10px;padding:8px 10px;background:var(--card);border:1px solid var(--card-line);border-radius:14px;box-shadow:var(--sh-1)}
-html.sx-on .sx-bar-l,html.sx-on .sx-bar-r{display:flex;align-items:center;gap:8px;min-width:0}
+  min-height:52px;margin:0 0 10px;padding:6px 8px;background:var(--card);border:1px solid var(--card-line);border-radius:14px;box-shadow:var(--sh-1)}
+html.sx-on .sx-bar-l,html.sx-on .sx-bar-r{display:flex;align-items:center;gap:6px;min-width:0}
 html.sx-on .sx-bar-l{flex:1 1 auto;flex-wrap:wrap}   /* wraps only when a narrow window leaves no room: never overlaps */
 html.sx-on .sx-bar-r{flex:0 0 auto}
 html.sx-on .sx-bar .sta-lab{display:none}
@@ -232,7 +236,8 @@ html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb.sx-pxwrap{flex-wrap:wrap}
  *   grid   8 px: 24 between sections, 16 inside cards, 8 between controls; table rows a little tighter */
 html.sx-on body.sx-ads .main{--faint:var(--muted);--adx-glow:0;--sx-gap:24px}
 html.sx-on body.sx-ads .main>[id^="pane"]{font-variant-numeric:tabular-nums}
-html.sx-on body.sx-ads .main>.topbar :is(h1,h2,#pageTitle){font-size:24px;letter-spacing:-.015em}
+html.sx-on body.sx-ads .main>.topbar :is(h1,h2,#pageTitle){font-size:29px;font-weight:700;color:var(--ink);letter-spacing:-.015em}
+html.sx-on body.sx-ads .main>.topbar .pagecrumb{font-size:14px;color:var(--muted)}
 
 /* ---- text: nothing under 12 px ---- */
 /* every small text class of these pages (styles.css writes several under the page's id, so this rule names the panes too) */
@@ -343,3 +348,22 @@ html.sx-on .sx-keys ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 html.sx-on .sx-keys li{display:flex;align-items:center;gap:12px}
 html.sx-on .sx-keys kbd{min-width:32px;height:24px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);
   border-bottom-width:2px;border-radius:6px;background:var(--soft);font:600 12px/1 inherit;color:var(--ink)}
+
+/* ================================================================ 11. A SMALLER HEADER (UI review, items 3 + 4, 21 Dec 2026)
+ * Bigger page titles (above: breadcrumb 14 px, title 29 px), and the top bar and the slim bar shrink once the page is
+ * scrolled (ppc-layout.js sets html.sx-scrolled past 48 px). Inventory Guard's bar keeps to one row: on a narrow page its
+ * left half scrolls sideways rather than wrapping (nothing in it opens a pop-up that the scroll box would cut off). */
+/* only the words ease: the top bar's height changes at once, so the bars pinned under it (measured on the toggle) never lag */
+html.sx-on body.sx-ads .main>.topbar :is(h1,h2,#pageTitle),html.sx-on body.sx-ads .main>.topbar .pagecrumb{transition:font-size .18s ease}
+html.sx-on.sx-scrolled body.sx-ads .main>.topbar{height:52px}
+html.sx-on.sx-scrolled body.sx-ads .main>.topbar :is(h1,h2,#pageTitle){font-size:20px}
+html.sx-on.sx-scrolled body.sx-ads .main>.topbar .pagecrumb{font-size:12px}
+html.sx-on.sx-scrolled body.sx-ads .sx-bar{min-height:46px;padding-top:4px;padding-bottom:4px}
+html.sx-on body.sx-ads[data-sx-tab="invguard"] .sx-bar{flex-wrap:nowrap}
+html.sx-on body.sx-ads[data-sx-tab="invguard"] .sx-bar-l{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px;margin:-3px}
+html.sx-on body.sx-ads[data-sx-tab="invguard"] .sx-bar-l::-webkit-scrollbar{display:none}
+html.sx-on body.sx-ads[data-sx-tab="invguard"] .sx-bar .sx-search{flex:1 0 180px}
+@media (max-width:860px){html.sx-on.sx-scrolled body.sx-ads .main>.topbar{height:56px}}
+@media (prefers-reduced-motion:reduce){
+  html.sx-on body.sx-ads .main>.topbar :is(h1,h2,#pageTitle,.pagecrumb){transition:none}
+}
