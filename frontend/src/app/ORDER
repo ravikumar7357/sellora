@@ -105,8 +105,12 @@ ads/ads-charts.js
 ads/ads-health.js
 ads/ppc-organic.js
 sales/plr-calc.js
+sales/plr-wbw-calc.js
+sales/sale-events.js
 sales/parent-listing-review.js
 sales/plr-insights.js
+sales/plr-wbw.js
+sales/plr-chlog.js
 sales/profit-margin.js
 sales/sales-analysis.js
 sales/sales-analysis-insights.js

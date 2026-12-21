@@ -4,7 +4,9 @@
  *   the backend: the catalogue (sales:cat), the nightly caches weekly · adsAsin · adsAsinDay · sessions · dailyAsin, the monthly orders
  *   (sales:chunk) and the monthly ad reports (ads:ppcRange → ppcStatus → ppcFetch);
  *   Firebase: Listing Health (health/{b} + healthrows), the saved stock (stock/{b}), the parent names, the Deal Calendar's photos,
- *   the BSR snapshots, and PPC & Organic's weekly store (audit/weekly + weeklyrows: what the OLD page read, for the "before" timing).
+ *   the BSR snapshots, and PPC & Organic's weekly store (audit/weekly + weeklyrows: what the OLD page read, for the "before" timing);
+ *   (21 Dec 2026) the Deal Calendar's deals (a Lightning Deal, a coupon, a 7-day deal on a size) and a stand-in change log (the routes
+ *   chlog:list, POST chlog:add · edit · delete: kept in memory here; CHLOG.missing = true answers "not set up yet").
  * Nothing here talks to Amazon, Supabase, Firebase or Claude. */
 'use strict';
 const pad = n => String(n).padStart(2, '0');
@@ -63,7 +65,21 @@ function build(o) {
   const MONTHS = [...new Set(DAYS.map(d => d.slice(0, 7)))];
   const chunkOf = b => Object.fromEntries(kidsOf(b).map(k => [k.sku, Object.fromEntries(MONTHS.map(m => { const from = m + '-01'; const to = add(add(from, 32).slice(0, 7) + '-01', -1); return [m, sumDays(k, from < FIRST_DAY ? FIRST_DAY : from, to)]; }))]));
   const adMonth = (b, start, end) => Object.fromEntries(kidsOf(b).filter(k => k.ad).map(k => [k.asin, adOf(k, sumDays(k, start, end)[1])]));
-  const backend = q => {
+  // the change log's stand-in (backend/src/modules/changelog: the same answers, kept in memory)
+  const CHLOG = { missing: false, n: 0, rows: [{ id: 'c0', brand: 'CPC', asin: 'PC00002X', parent_asin: 'PC00002X', change_date: add(LAST, -14), change_type: 'Title', what: 'Shorter title',
+    why: 'More clicks on mobile', status: 'Done', notes: null, created_by: 'vansh@example.com', created_at: NOW, updated_at: NOW }] };
+  const NOT_SET_UP = { ok: false, setup: false, error: 'Change log not set up yet: migration 0012_change_log.sql has not been run on Supabase.' };
+  const chlog = (route, body) => {
+    if (CHLOG.missing) return NOT_SET_UP;
+    const b = body || {};
+    if (route === 'chlog:list') return { ok: true, rows: CHLOG.rows.slice() };
+    if (route === 'chlog:add') { const row = Object.assign({ id: 'c' + (++CHLOG.n), created_by: 'vansh@example.com', created_at: new Date().toISOString(), updated_at: new Date().toISOString() }, b.change); CHLOG.rows.unshift(row); return { ok: true, row }; }
+    if (route === 'chlog:edit') { const r = CHLOG.rows.find(x => x.id === b.id); if (!r) return { ok: false, error: 'No change with that id (it may have been deleted).' }; Object.assign(r, b.change); return { ok: true, row: r }; }
+    if (route === 'chlog:delete') { const n = CHLOG.rows.length; CHLOG.rows = CHLOG.rows.filter(x => x.id !== b.id); return n === CHLOG.rows.length ? { ok: false, error: 'No change with that id (it may have been deleted).' } : { ok: true, id: b.id }; }
+    return undefined;
+  };
+  const backend = (q, body) => {
+    if (q.route && /^chlog:/.test(q.route)) return chlog(q.route, body);
     if (q.cache) return CACHE[q.cache] ? { ok: true, data: CACHE[q.cache] } : undefined;
     if (q.sales === 'cat') return { ok: true, map: CAT(q.brand) };
     if (q.sales === 'chunk') return { ok: true, lastRow: 1000, read: 1000, d: chunkOf(q.book === '1' ? 'CPC' : 'SP'), next: 0, done: true };
@@ -84,7 +100,11 @@ function build(o) {
     docs[`bsrweeks/${b}__${PREV}`] = { r: Object.fromEntries(ps.map((p, i) => [p.parent, { rank: 1000 + i * 40, cat: 'Home & Kitchen', sub: 100 + i * 4, subCat: 'Tablecloths' }])) };
     docs[`bsrweeks/${b}__${LAST}`] = { r: Object.fromEntries(ps.map((p, i) => [p.parent, { rank: 1000 + i * 40, cat: 'Home & Kitchen', sub: i % 5 ? 100 + i * 4 : 400 + i * 4, subCat: 'Tablecloths' }])) };
   });
-  docs['audit/deals'] = { imgs: Object.fromEntries(PS.map(p => [p.parent, PIX])), entries: [], events: {}, plan: {} };
+  // the Deal Calendar: a Lightning Deal on the top Ridhi parent in the last complete week, a coupon on the next one the week before,
+  // and a 7-day deal on one of its sizes (the HDA list) in the last week
+  docs['audit/deals'] = { imgs: Object.fromEntries(PS.map(p => [p.parent, PIX])), entries: [], events: {},
+    plan: { ['PR00000X|' + LAST]: { t: 'LIGHTNING', v: 20 }, ['PR00001X|' + PREV]: { t: 'COUPON', v: 10 } },
+    hda: [{ id: 'h1', asin: 'BR0000101K', parent: 'PR00001X', brand: 'SP', t: 'DEAL', v: 30, s: LAST, e: add(LAST, 6), by: 'vansh@example.com', note: '' }] };
   // PPC & Organic's weekly store: what the OLD page was built from
   const wrows = {};
   PS.forEach(p => p.kids.forEach(k => {
@@ -92,7 +112,7 @@ function build(o) {
   }));
   docs['audit/weekly'] = { chunks: 1, weeks: doneWeeks, at: NOW, adAt: NOW, nAt: { weekly: NOW, adsAsin: NOW, sessions: NOW }, doneWeeks: {}, pending: [], adDone: {}, check: null };
   docs['weeklyrows/0'] = { r: wrows };
-  return { PS, CACHE, CAT, backend, docs, TODAY, YEST, WEEKS, LAST, PREV, add, sunday, sumDays, dayFig, adOf };
+  return { PS, CACHE, CAT, CHLOG, backend, docs, TODAY, YEST, WEEKS, LAST, PREV, add, sunday, sumDays, dayFig, adOf };
 }
 
 module.exports = { build, add, sunday, TODAY, YEST, WEEKS, LAST, PREV };
