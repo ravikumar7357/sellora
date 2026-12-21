@@ -5023,6 +5023,18 @@ document.addEventListener('click', e => {
   e.preventDefault();
   staSetOpen(b.dataset.settgt, 'tgt');
 });
+// The target ACoS choices (UI review, 21 Dec 2026: a typed-in number was hard to get right, so a pick of 14 / 16 / 18 / 20 %).
+// Blank stays the first choice (from break-even); a target saved earlier that is not one of them stays offered, so a save
+// never drops it.
+const STA_TGT_CHOICES = [14, 16, 18, 20];
+function staTgtOpts(cur) {
+  const v = Number(cur) > 0 ? Number(cur) : null;
+  const list = STA_TGT_CHOICES.slice();
+  if (v != null && !list.includes(v)) list.push(v);
+  list.sort((a, b) => a - b);
+  return `<option value=""${v == null ? ' selected' : ''}>Blank: from break-even</option>`
+    + list.map(n => `<option value="${n}"${n === v ? ' selected' : ''}>${n}%${STA_TGT_CHOICES.includes(n) ? '' : ' (saved earlier)'}</option>`).join('');
+}
 function staSetDraw() {
   const b = STS_B, S = staSet(b);
   $('stSetSeg').querySelectorAll('[data-b]').forEach(x => x.classList.toggle('on', x.dataset.b === b));
@@ -5038,7 +5050,7 @@ function staSetDraw() {
   </div>
   <div class="sta-f" style="margin-top:12px"><label>Product words found in titles and campaign names</label><div class="sta-chips">${[...auto].sort().map(t => staBadge(t, 'info')).join('') || '<span class="sta-dash">None yet — they appear once the product titles have loaded.</span>'}</div></div>
   <div class="sta-row2" style="margin-top:12px"><div class="sta-f"><label for="stSetTgt">Target ACoS when a product has no unit cost (%)</label>
-    <input id="stSetTgt" type="number" min="1" max="100" step="1" value="${S.fallbackTgt || ''}" placeholder="Blank: from break-even">
+    <select id="stSetTgt">${staTgtOpts(S.fallbackTgt)}</select>
     <small>What Sellora aims for. Blank with a break-even below: break-even minus overhead and salary (${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)} points).</small></div>
     <div class="sta-f"><label for="stSetBe">Break-even ACoS for ${staEsc(staBrandName(b))} (%)</label>
     <input id="stSetBe" type="number" min="1" max="150" step="1" value="${S.fallbackBe || ''}" placeholder="Blank: target + ${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)}">
