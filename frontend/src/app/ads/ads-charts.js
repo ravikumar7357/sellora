@@ -336,14 +336,12 @@ const ADSX = (() => {
       const was = cmp ? r.get(agg[pts[pts.length - 2]]) : null;
       const pill = cmp ? pillOf(now, was, r.pct, b.up, pts[pts.length - 1], pts[pts.length - 2]) : '';
       // --- the line under the value ---
-      // One short line (UI 1): the stretch, or for ad figures that miss some periods a small chip ("12 of 13 weeks"); the
-      // full sentence, the window and the brands are in its tip.
-      const part = r.ad && !adAll && adAny;
+      // One short line (UI 1): the stretch; the full sentence, the window and the brands are in its tip. Ad figures that miss
+      // some periods are said once, by the chip above the boxes ("12 of 13 weeks"), not on every box.
       const note = (!r.ad || adAll ? tSpanName(keys.length)
         : adAny ? `over ${covered.length} of ${span(keys.length)} with ad figures`
         : 'no ad figures in this span') + (scopeTxt ? ' · ' + scopeTxt : '');
-      const cap = part ? `<span class="adx-chip">${covered.length} of ${esc(span(keys.length))}</span>`
-        : esc(!r.ad || adAll ? tSpanName(keys.length) : 'no ad figures in this span');
+      const cap = esc(!r.ad || adAny ? tSpanName(keys.length) : 'no ad figures in this span');
       // The ACOS box names the campaigns' break-even once Campaign performance has worked it out (last 30 days).
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
@@ -359,7 +357,8 @@ const ADSX = (() => {
     // The change's two periods, by name; and, when the sales figures stop early, where — so a part week is never read as a fall.
     const pk = pts => (pts.length > 1 ? ` (${esc(tPeriodLabel(pts[pts.length - 1]))} against ${esc(tPeriodLabel(pts[pts.length - 2]))})` : '');
     const behind = SALES_END && SALES_END < sdShift(sdToday(), -1) ? SALES_END : '';
-    $('tBoxes').innerHTML = `<div class="adx-meta"><span><b>${name ? name.innerHTML : ''}</b> · the coloured change is the last complete ${T_GRAN} against the one before${pk(finished)}`
+    const adChip = adAny && !adAll ? ` · <span class="adx-chip adx-adcover" title="The ad figures (spend, ad sales, ACoS, TACoS, ROAS, organic share, clicks) cover ${covered.length} of the ${esc(span(keys.length))} in view">${covered.length} of ${esc(span(keys.length))}</span> with ad figures` : '';
+    $('tBoxes').innerHTML = `<div class="adx-meta"><span><b>${name ? name.innerHTML : ''}</b>${adChip} · the coloured change is the last complete ${T_GRAN} against the one before${pk(finished)}`
       + `${behind ? ` — a ${T_GRAN} is complete only when every one of its days has sales data` : ''}</span>`
       + `<span>${when ? when.innerHTML : ''}</span></div><div class="adx-boxes">${boxes}</div>`;
     if (!FX.counted) {
