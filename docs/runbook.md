@@ -100,13 +100,14 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | Ask for the ad reports again (`adsRedo`) | `sellora adsjobs nightly --redo-ads` |
 | Ask again for the last N weeks of sessions (`sessionsRecollect`) | `sellora adsjobs nightly --recollect-sessions 8` |
 | v2: one tick now · today's round, a tick every 10 minutes · a fresh round now (`v2RunNow`) | `sellora adsjobs v2` · `sellora adsjobs v2 --until-done` · `sellora adsjobs v2 --reset` (the same stop-and-carry-on rules as the nightly) |
-| match: the same (`matchRunNow` = `--reset`; `matchStatus` = `status`) | `sellora adsjobs match` · `sellora adsjobs match --until-done` · `sellora adsjobs match --reset` |
+| match: the same (`matchRunNow` = `--reset`; `matchStatus` = `status`). Since the split (21 Dec 2026) `match` builds only `matchAds` (SP, SB, SD) | `sellora adsjobs match` · `sellora adsjobs match --until-done` · `sellora adsjobs match --reset` |
+| matchbiz (21 Dec 2026, "Sales from Amazon" switch 1): match's Business Reports part, `matchBiz`, its own state `MATCH_BIZ_STATE`; the same commands. A scheduled pass never starts a two-year first fill: it reads 62 days and says `first fill HELD`; `--allow-first-fill` does the fill once (`docs/fill-listing.md`) | `sellora adsjobs matchbiz` · `sellora adsjobs matchbiz --until-done` · `sellora adsjobs matchbiz --reset` · `sellora adsjobs matchbiz --allow-first-fill` |
 | ent: one read of both brands now (`entRunNow`, `entTest`; there is no pass, so no `--reset`) | `sellora adsjobs ent` |
 | dec: the same as match (`decRunNow` = `--reset`; `decStatus` = `status`) | `sellora adsjobs dec` · `sellora adsjobs dec --until-done` · `sellora adsjobs dec --reset` |
 | live, first (once): Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*` into its side state (no Apps Script route shows them: editor → Project Settings → Script properties) | `sellora adsjobs state:copy LIVE_ADS_SP --side`, paste, Ctrl-D; the same for `LIVE_ADS_CPC`, `LIVE_ADSB_SP`, `LIVE_ADSB_CPC`. Without them a live side run is refused (unless `--force`) |
 | live: one run now (in a quiet gap) · a fresh months pass, then a run in each quiet gap until it is done | `sellora adsjobs live` · `sellora adsjobs live --reset --until-done` (`--until-done` waits for each gap, the first one too: a check a minute, at most 30 minutes) |
 | lm (batch 12a): one tick now · a fresh full pass now (`lmRunNow`), then a tick every 10 minutes until it, and (after 13:00) the day's A+ read, are done · A+ now (`lmAplusNow`) | `sellora adsjobs lm` · `sellora adsjobs lm --reset --until-done` · `sellora adsjobs lm --aplus-now` (after the gate above: run it once Apps Script's latest full pass has finished, best after 13:30 so its A+ read of the day is done too) |
-| Compare with Apps Script | `sellora parity --side batch-13a` (the nightly's `daily`, 11a: `--side batch-11a`; v2: `--side batch-13b`; match: `--side batch-13c`; ent and dec: `--side batch-13d`; the live job and `daily`: `--side batch-11`; lm: `--side batch-12a` — `lmMeta`, every part tab Apps Script's `lmMeta` names, `lmAplus_SP`, `lmAplus_CPC`, right after the side run: Apps Script's light pass changes its part tabs every 10 minutes; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days (`adsDay`: its newest day; `monthAsin`: its pass's `day`); `at`, `stAt` and `against` are ignored, and in `amzPage` the report times and the inventory (each side reads its own copy of the ERP's stock, at its own time) |
+| Compare with Apps Script | `sellora parity --side batch-13a` (the nightly's `daily`, 11a: `--side batch-11a`; v2: `--side batch-13b`; match: `--side batch-13c` (both caches), `matchBiz` alone after a `matchbiz` side run: `--side batch-13c-biz`; ent and dec: `--side batch-13d`; the live job and `daily`: `--side batch-11`; lm: `--side batch-12a` — `lmMeta`, every part tab Apps Script's `lmMeta` names, `lmAplus_SP`, `lmAplus_CPC`, right after the side run: Apps Script's light pass changes its part tabs every 10 minutes; one cache: `--side cache=weekly`): Apps Script's `?cache=<name>` against Sellora's `?cache=side_<name>`. Refused when the two copies were built on different days (`adsDay`: its newest day; `monthAsin`: its pass's `day`); `at`, `stAt` and `against` are ignored, and in `amzPage` the report times and the inventory (each side reads its own copy of the ERP's stock, at its own time) |
 
 The first side run copies `sessHave` (the weeks of sessions Apps Script already holds) from `?cacheState`, so it asks
 only for the weeks Apps Script would. The report names are Apps Script's own, so Amazon answers a repeat with the report
@@ -159,7 +160,10 @@ LIVE` or `job is WAITING` with the names still missing.
    `sellora adsjobs state:copy MATCH_STATE`, paste, Ctrl-D. It carries the first-fill marks, so the first pass here re-reads
    62 days instead of two years (and none at all if Apps Script already did today's).
 5. Add `matchBiz,matchAds` to `MIRROR_SKIP` (and `TIMERS=1`, if it is not 1 yet); restart. The log must say `job is
-   LIVE` for `match`.
+   LIVE` for `match` and `matchbiz` (the split, 21 Dec 2026: `match` builds `matchAds`, `matchbiz` builds `matchBiz`).
+   If `matchbiz` is already LIVE ("Sales from Amazon" switch 1, `docs/fill-listing.md`), only `matchAds` is new here and
+   step 4 is the only state to copy. If not, paste the same value as `MATCH_BIZ_STATE` too
+   (`sellora adsjobs state:copy MATCH_BIZ_STATE`): each timer drops the other's reports from what was pasted.
 6. After 14:00 the next day plus about an hour: `sellora adsjobs status` shows that day's pass with phase `done`,
    `?cache=matchBiz` here has its `at`, and the `match` rows in `job_runs` are `ok`.
 
@@ -508,6 +512,13 @@ call, no Claude call. Code: `backend/src/core/jobs/copy-once.ts` (what each part
 The reimbursement data people kept only in their own browser (when the Firestore rule was not deployed: IndexedDB
 `selloraReimb`, evidence files in `selloraReimbFiles`, localStorage `reimbCases`) cannot be reached from here: the page
 connection after the freeze must read them, or offer to send them.
+
+## Live vs Last Year: page_data closed to anonymous callers (switch day)
+New Sellora's page reads Live vs Last Year through the backend (`?route=live:page`, 17 Dec 2026), never with the public
+key. Old Sellora (ridhi-apps) and the public `live.html` still call `sellora.page_data()` straight from the browser, so the
+anonymous right stays until they stop. **On switch day, after old Sellora has stopped:** Vishesh runs
+`supabase/migrations/0021_page_data_private.sql` in the Supabase SQL editor. Check afterwards: Live vs Last Year still loads
+on new Sellora, and a call with only the publishable key answers "permission denied".
 
 ## Health
 

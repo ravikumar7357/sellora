@@ -4,17 +4,7 @@
 (our keys, reads only). Every other cache (PPC / ads, sales, the ads tabs) is still **copied from old Sellora by the cache
 mirror**, every 15 minutes, as before. Old Sellora (Apps Script) keeps running unchanged until switch day.
 
-**Sales waits for Vishesh.** The timers that build the sales caches also write PPC caches, so their sales part cannot go
-live on its own yet:
-
-| Timer | Sales caches | PPC caches it also writes | Code |
-|---|---|---|---|
-| nightly | daily, weekly, dailyAsin, sessions | ads, adsAsin, adsAsinDay, srchTerm, targeting, adGroup, placement | `modules/ads/timers/nightly.ts` |
-| v2 | v2_weekly, v2_dailyAsin | v2_adsAsin, v2_adsAsinDay | `modules/ads/timers/v2.ts` |
-| match | matchBiz | matchAds | `modules/ads/timers/match.ts` |
-| live | recent, monthAsin, monthWip, amzPage, amzWip | adsDay (shopCPC gone: no Shopify since 19 Dec 2026) | `modules/sales/timers/job.ts` (registered in `modules/ads/timers/jobs.ts`) |
-
-Once Vishesh splits them (his ads code), their sales names are added to `MIRROR_SKIP` the same way.
+Sales follows the same way, one timer at a time: see "Sales from Amazon, step by step" below.
 
 ## How it works (no new switch in code)
 
@@ -101,10 +91,70 @@ lm, apm and kws stop (WAITING again); the mirror copies the listing caches from 
 mirror, the trim and erpCopy keep running. Tell Vansh and Vishesh. Putting the line back turns listing on again (lm goes
 on from its stored state).
 
+## Sales from Amazon, step by step (from 21 Dec 2026, Vishesh)
+
+The timers that build the sales caches also write PPC caches, so their sales part cannot go live on its own. Each one is
+split first (Vishesh's ads code): a new **sales timer** writes only the sales caches and goes live once they are in
+`MIRROR_SKIP`; the old timer keeps the PPC caches and stays WAITING, so the mirror keeps copying those from old Sellora.
+Until a timer is split, nothing changes for it. CLAUDE.md rules 4 and 12 allow this.
+
+| Timer today | New sales timer | Sales caches (into `MIRROR_SKIP` at its switch) | PPC caches that stay mirrored | Code |
+|---|---|---|---|---|
+| match | `matchbiz` | matchBiz | matchAds | `modules/ads/timers/match.ts` |
+| nightly | `nightlySales` | daily, weekly, dailyAsin, sessions | ads, adsAsin, adsAsinDay, srchTerm, targeting, adGroup, placement | `modules/ads/timers/nightly.ts` |
+| v2 | `v2sales` | v2_weekly, v2_dailyAsin | v2_adsAsin, v2_adsAsinDay | `modules/ads/timers/v2.ts` |
+| live | `liveSales` | recent, monthWip, monthAsin, amzPage, amzWip | adsDay, plus the Live vs Last Year snapshot and the months copy | `modules/sales/timers/job.ts` (registered in `modules/ads/timers/jobs.ts`) |
+
+**Order:** 1. matchBiz. 2. the nightly, then v2 a day later (v2 follows the nightly's pass and checks against its
+`weekly`). 3. live.
+
+**Switch 1, matchBiz (split done: `match` = matchAds, `matchbiz` = matchBiz).** The line for `/opt/sellora/.env` (the
+code keeps it in `backend/src/modules/ads/timers/sales-from-amazon.ts`, and a test checks this page names it):
+
+```
+MIRROR_SKIP=lmMeta,lmAplus_SP,lmAplus_CPC,lmAplus_Mods_SP,lmAplus_Mods_CPC,kwScout,matchBiz
+```
+
+- Before it, a check by hand (side copy only), once Apps Script's match pass of the day is over (its `matchBiz` written
+  today after 14:00 and quiet for 30 minutes; the command checks and refuses otherwise):
+  `sudo /opt/sellora/sellora adsjobs matchbiz --until-done`, then `sudo /opt/sellora/sellora parity --side batch-13c-biz`.
+- After it, `adsjobs status` shows `matchbiz: LIVE` and `match: WAITING · not in MIRROR_SKIP: matchAds`. Each day after
+  14:00 `matchbiz` asks for 2 Business Reports (62 days, Ridhi and CPC), next to Apps Script's own pass. `MATCH_STATE` is
+  not used by it: its state is `MATCH_BIZ_STATE`.
+- **First-fill hold (new):** a scheduled `matchbiz` pass never asks for two years of reports. If Sellora's `matchBiz` does
+  not reach back far enough (the mirror never copied it), the pass reads only the 62 days and `adsjobs status` says
+  `first fill HELD for SP|biz, CPC|biz`. Then either let the mirror copy it again (take `matchBiz` out of the line for
+  one mirror pass), or, after checking the 429 count, `sudo /opt/sellora/sellora adsjobs matchbiz --allow-first-fill`
+  (8 reports, 3 asks a tick, once).
+
+**Each switch, on the droplet:**
+
+1. `sudo nano /opt/sellora/.env`: add that step's names to the end of the `MIRROR_SKIP=` line, keeping the six listing
+   names.
+2. Restart with the same image: `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+3. `sudo /opt/sellora/sellora adsjobs status`: the new sales timer is `LIVE`, the old timer stays `WAITING`.
+4. For 2–3 days: twice a day the 429 check (above, "Kill switch and watching old Sellora"), and parity against old
+   Sellora's copy of the same day.
+
+Before switch 2, copy `sessHave` from Apps Script's nightly state into the sales timer's state, or about 50 weeks of
+sessions reports are asked again. Before switch 3, run `liveSales` with `--reset`: the mirrored `monthWip` carries Apps
+Script's row number.
+
+**The holds stay with the old timers** and matter only on switch day: `NIGHTLY_ERP_BUILDS_SHOPSKU` (the ERP's shopSku)
+on the ads `nightly`, `LIVE_PAGE_READS_SELLORA` (live.html's published sheet) on `live`.
+
+**Kill switch for sales:** take the sales names out of `MIRROR_SKIP` (keep the six listing names) and restart as in
+step 2. The sales timers go back to WAITING and the mirror copies those caches again at its next pass. `liveSales` needs
+`--reset` when it is turned on again.
+
+Until the health check learns the sales names, `sellora health` prints a `WARNING` for them. It only prints; nothing is
+blocked.
+
 ## Switch day (old Sellora turned off)
 
 New Sellora's listing timers already run: Apps Script's `lmTick`, `apmTick` and `kwsTick` triggers go off. The sales
 and PPC timers move as `docs/runbook.md` ("Ads timers") says, once Vishesh's split is in. `aiLearnStyleTick` (style)
 moves on its own when someone adds its caches to `MIRROR_SKIP` (it costs money).
 
-Note: `infra/server/README.md` step 10 still says `TIMERS=0`; it is in an open PR (#35), so it is fixed after that merges.
+Note: `infra/server/README.md` still says `TIMERS=0` (step 10 and the `TIMERS_ONLY` part). #35 is merged (21 Dec) but did
+not change those lines, so they still need an update.

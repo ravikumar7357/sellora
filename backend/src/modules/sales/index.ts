@@ -25,6 +25,8 @@ import { liveAdsDrop_, liveAdsPut_ } from './uploads.ts';
 import { saiInsight_ } from './insight.ts';
 import { vaiInsight_ } from './variation-ai.ts';
 
+import { livePage } from './live-figures.ts';
+
 const route = (key: string, replaces: string, run: (d: SalesDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'sales', replaces,
   handle: ctx => run(salesDeps(ctx.services, ctx.log), ctx),
@@ -43,6 +45,9 @@ export const routes: RouteHandler[] = [
   route('live:range', 'liveRange_ (SalesLive.gs)', (d, c) => liveRange_(d, c.query.brand, c.query.from, c.query.to, c.query.shift)),
   route('live:hist', 'liveHist_ (SalesLive.gs)', (d, c) => liveHist_(d, String(c.query.day || ''))),
   route('live:months', 'liveMonths_ (SalesLive.gs)', d => liveMonths_(d)),
+  /* 17 Dec 2026, NEW (Vishesh): Live vs Last Year's figures through this backend, not from the browser with a public key
+   * (live-figures.ts). Read only. */
+  { key: 'live:page', module: 'sales', replaces: 'NEW — no Apps Script function', handle: c => livePage(c.services.liveFigures, c.query.day, c.query.days, c.services.scriptCache) },
   baRoute('ba:create', 'baCreate_ (BrandAnalytics.gs)', c =>
     baCreate_(listingDeps(c.services, c.log), BA_BRAND, c.query.type as string, c.query.period, c.query.asin, undefined)),
   baRoute('ba:poll', 'baPoll_ (BrandAnalytics.gs)', c => baPoll_(listingDeps(c.services, c.log), BA_BRAND, c.query.id)),

@@ -1,6 +1,7 @@
 /* Start the backend: read the settings (a bad one stops the start, naming it — never its value), say which parts are
- * skipped for missing settings (names only), listen, and — ONLY when TIMERS = 1 — start the scheduled jobs. Stop cleanly. */
-import { loadConfig, describeConfig, providers, switches, ConfigError } from './core/config/env.ts';
+ * skipped for missing settings (names only), listen, and — ONLY when TIMERS = 1 — start the scheduled jobs (with TIMERS = 0,
+ * only the read-only ones TIMERS_ONLY names: cacheMirror, jobRunsTrim). Stop cleanly. */
+import { loadConfig, describeConfig, providers, switches, timersOnlyOf, ConfigError } from './core/config/env.ts';
 import { createServices } from './core/services.ts';
 import { buildServer } from './server.ts';
 import { createLogger } from './core/lib/logger.ts';
@@ -34,7 +35,7 @@ async function main(): Promise<void> {
   const core = coreJobs(services), mods = moduleJobs(services, jobLogger);
   const jobs = [...core.jobs, ...mods.jobs], left = [...core.left, ...mods.left];
   for (const l of left) app.log.warn({ job: l.job, notSet: l.missing }, 'job left out until these are set');
-  const scheduler = new Scheduler({ runner: services.runner, tz: services.session.getScriptTimeZone(), timersOn: config.TIMERS === '1',
+  const scheduler = new Scheduler({ runner: services.runner, tz: services.session.getScriptTimeZone(), timersOn: config.TIMERS === '1', only: timersOnlyOf(config),
     mirrorSkip: mirrorSkipOf(config), logger: jobLogger });
   scheduler.start(jobs);
   services.kick = (job, ms) => scheduler.kick(job, ms);   // kwscout:run → kws, ai learn_style → style (batch 12)

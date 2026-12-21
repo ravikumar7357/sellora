@@ -371,7 +371,8 @@
     const bar = q('main .topbar'), title = $('pageTitle');
     if (!bar || !title || q('.sx-hdr', bar)) return;
     const h = mk('div', 'sx-hdr');
-    const dot = btn('sx-dot-btn hide', '<i class="sx-dot" data-sx></i>', 'Data freshness');
+    // the dot says its level in words beside it too (UI review, item 9: hovering was the only way to learn what it meant)
+    const dot = btn('sx-dot-btn hide', '<i class="sx-dot" data-sx></i><span class="sx-dot-txt" data-sx></span>', 'Data freshness');
     dot.setAttribute('aria-haspopup', 'dialog');
     dot.setAttribute('aria-expanded', 'false');
     const pop = mk('div', 'sx-pop sx-fresh-pop');
@@ -430,6 +431,7 @@
     ['green', 'wait', 'amber', 'red'].forEach(l => toggle(dot, 'is-' + l, level === l));
     setAttr(dot, 'aria-label', LEVEL_WORDS[level] + ': details');
     setAttr(dot, 'title', LEVEL_WORDS[level]);
+    setText(q('.sx-dot-txt', dot), LEVEL_WORDS[level]);
     if (D.hidden && !force) return;
     // the details: the page's own lines, as it last drew them (test-site notes only with the developer setting)
     const all = qa(FRESH_SEL, pane).filter(el => !el.closest('.sx-drawer, .sx-pop')), parts = all.filter(el => el.innerHTML.trim());
@@ -914,8 +916,17 @@
     if (++burst > 40) setTimeout(pass, 250);   // a page redrawing without a pause: a pass every 250 ms is enough
     else requestAnimationFrame(pass);
   }
+  // The compact header once the page is scrolled (UI review, item 3): html.sx-scrolled past 48 px, off again above 8 px (the
+  // gap keeps it from flickering when the shorter top bar moves the page). The bars stick under the top bar: measured again.
+  function scrolledMark() {
+    const y = window.scrollY || 0, on = ROOT.classList.contains('sx-scrolled');
+    if (on ? y > 8 : y <= 48) return;
+    ROOT.classList.toggle('sx-scrolled', !on);
+    stickTops();
+    schedule();
+  }
   let pinPending = false;
-  const pinSoon = () => { if (!pinPending) { pinPending = true; requestAnimationFrame(() => { pinPending = false; pins(); }); } };
+  const pinSoon = () => { if (!pinPending) { pinPending = true; requestAnimationFrame(() => { pinPending = false; scrolledMark(); pins(); }); } };
 
   function start() {
     pass();

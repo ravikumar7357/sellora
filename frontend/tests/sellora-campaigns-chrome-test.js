@@ -59,6 +59,16 @@ let H = null;
   eq('the top: the portfolios of both brands, by spend, "No portfolio" for CPC', s.rows.map(r => r.split(' ')[0]), ['Runners', 'Napkins', 'No']);
   eq('…their total is every keyword and target of both brands', s.total, all);
   await shot('camps-1-portfolios');
+  // a long name wraps inside its own column: never over the Spend figures beside it (owner's UI review, 21 Dec 2026)
+  const longName = await ev(`(() => {
+    const a = document.querySelector('#campsTable tbody tr.camps-row .camps-nm > :first-child'), td = a.closest('td'), was = a.textContent;
+    a.textContent = 'SP - Table Runner - Exact - Holiday Launch 2026 - Linen Look Farmhouse Burlap Long Dining - Top of Search Boost - Test B';
+    const rg = document.createRange(); rg.selectNodeContents(a);
+    const r = { text: Math.round(rg.getBoundingClientRect().right), cell: Math.round(td.getBoundingClientRect().right), next: Math.round(td.nextElementSibling.getBoundingClientRect().left) };
+    a.textContent = was;
+    return r;
+  })()`);
+  ok('a long name stays in its column, clear of the Spend figures', longName.text <= longName.cell && longName.cell <= longName.next + 1, JSON.stringify(longName));
 
   console.log('== four clicks down ==');
   const steps = [['cp', 'All portfolios › Portfolio Runners', /pf=SP:p1$/], ['ag', 'All portfolios › Portfolio Runners › Campaign SP - Runner - Broad', /cp=SP:c1$/],

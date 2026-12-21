@@ -41,20 +41,58 @@ export const MATCH_BRAND_LABEL: Record<string, string> = { SP: 'Ridhi', CPC: 'CP
 export const MATCH_KINDS = ['biz', 'sp', 'sb', 'sd'];
 const MATCH_STATE_MAX = 8800;            // Script Properties held 9 KB a value: errors give way first (kept)
 
+/* THE SPLIT (21 Dec 2026, Vishesh; docs/fill-listing.md "Sales from Amazon, step by step", CLAUDE.md rules 4 and 12).
+ * matchBiz is sales, matchAds is PPC: so the sales part can be built from Amazon on the test server while the PPC part is
+ * still copied from old Sellora, one pass is run as two timers, each over its own kinds, with its own state and lease:
+ *   matchbiz   kind biz          → matchBiz    state MATCH_BIZ_STATE   (jobs.ts MATCH_BIZ_TIMER)
+ *   match      kinds sp, sb, sd  → matchAds    state MATCH_STATE       (jobs.ts MATCH_TIMER)
+ * The code of a pass is the same line-for-line translation; a part only narrows which kinds it plans, runs, marks filled
+ * and writes. MATCH_WHOLE (every kind, both caches) is AmazonMatch.gs as one, as it was translated (batch 13c).
+ * A job of another part found in the state (Apps Script's MATCH_STATE pasted in on switch day holds biz jobs too) is
+ * dropped from it, so `match` never writes matchBiz and `matchbiz` never writes matchAds.
+ * NEW, NOT A TRANSLATION — the first-fill hold (holdFirstFill, the sales part only): matchbiz runs while Apps Script's own
+ * matchTick still runs, on the same Amazon keys. So a pass that would be a FIRST FILL for a brand (2 years of Business
+ * Reports, 4 reports of 182 days) plans the 62-day refresh instead, keeps that brand's first fill open and names it in
+ * the state (`held`) and in `sellora adsjobs status`. `sellora adsjobs matchbiz --allow-first-fill` (matchAllowFill)
+ * starts a fresh pass that does the whole fill, once. */
+export interface MatchPart {
+  /** The runner's job name (its lease job:<name>, job_runs) and the writer named on the cache rows. */
+  job: string;
+  /** Its stored state in sellora.job_cursor. */
+  key: string;
+  kinds: readonly string[];
+  /** The cache each kind is written to, for the messages: matchBiz and / or matchAds. */
+  caches: readonly string[];
+  holdFirstFill?: boolean;
+}
+export const MATCH_WHOLE: MatchPart = { job: MATCH_JOB, key: MATCH_KEY, kinds: MATCH_KINDS, caches: ['matchBiz', 'matchAds'] };
+export const MATCH_ADS_PART: MatchPart = { job: MATCH_JOB, key: MATCH_KEY, kinds: ['sp', 'sb', 'sd'], caches: ['matchAds'] };
+export const MATCH_BIZ_JOB = 'matchbiz';
+export const MATCH_BIZ_KEY = 'MATCH_BIZ_STATE';
+export const MATCH_BIZ_PART: MatchPart = { job: MATCH_BIZ_JOB, key: MATCH_BIZ_KEY, kinds: ['biz'], caches: ['matchBiz'], holdFirstFill: true };
+
 /* ============================== the timer ============================== */
 
-/** One wake-up. Never two at once: the runner's lease (job:match) is MATCH_LEASE. */
-export async function matchTick(d: TimerDeps): Promise<JobResult> {
+/** One wake-up. Never two at once: the runner's lease (job:match, job:matchbiz) is MATCH_LEASE. `part`: which kinds this
+ *  timer owns (THE SPLIT, above); not given = every kind, as AmazonMatch.gs. */
+export async function matchTick(d: TimerDeps, part: MatchPart = MATCH_WHOLE): Promise<JobResult> {
   const t0 = d.now();
   const left = () => MATCH_BUDGET_MS - (d.now() - t0);
   const log = (msg: string) => d.log.info({ side: d.nm.side }, msg);
-  let st: J = await ammState_(d);
+  let st: J = await ammState_(d, part);
   const today = todayLocal(d), hour = hourLocal(d);
 
   if (st.reset || (st.day !== today && hour >= MATCH_START_HOUR)) {
-    st = await ammPlan_(d, st, today);
-    await ammSave_(d, st);
-    log('matchTick: fresh pass, ' + st.jobs.length + ' report(s) to get.');
+    st = await ammPlan_(d, st, today, part);
+    await ammSave_(d, st, part);
+    log(part.job + 'Tick: fresh pass, ' + st.jobs.length + ' report(s) to get.'
+      + ((st.held || []).length ? ' First fill HELD for ' + st.held.join(', ') + ' (--allow-first-fill).' : ''));
+  }
+  const other = (st.jobs || []).filter((x: J) => !part.kinds.includes(x.k));
+  if (other.length) {
+    st.jobs = st.jobs.filter((x: J) => part.kinds.includes(x.k));
+    log(part.job + ': dropped ' + other.length + ' report(s) of another timer from its state (' + [...new Set(other.map((x: J) => x.k))].join(', ') + ').');
+    await ammSave_(d, st, part);
   }
   if (!st.day || st.phase === 'done') {
     return { rows: 0, details: { day: st.day || '', phase: st.phase || 'idle', note: 'match: nothing to do (' + (st.phase || 'idle') + ').' } };
@@ -79,19 +117,19 @@ export async function matchTick(d: TimerDeps): Promise<JobResult> {
             j.id = await ammBizAsk_(d, brand, ammAdd_(j.s, -1), ammMin_(ammAdd_(j.e, 1), ammToday_(d)));
           } else {
             const a = await ammAdsAsk_(d, brand, j.k, j.s, j.e);
-            if (a.skip) { j.st = 'skip'; j.m = a.skip; await ammSave_(d, st); continue; }
+            if (a.skip) { j.st = 'skip'; j.m = a.skip; await ammSave_(d, st, part); continue; }
             j.s = a.s; j.id = a.id;
           }
           j.st = 'asked'; j.t = (j.t || 0) + 1;
-          await ammSave_(d, st);
+          await ammSave_(d, st, part);
           continue;                       // Amazon needs a few minutes; collect on a later loop or tick
         }
         // asked: see whether it is ready
         if (j.k === 'biz') {
           const s = await ammBizStatus_(d, brand, j.id);
           if (s.dead) {
-            if (ammRecent_(d, j.s)) { j.st = 'skip'; j.m = 'not published by Amazon yet'; await ammSave_(d, st); continue; }
-            await ammRetry_(d, st, j, 'Amazon could not build it (' + s.status + ')'); continue;
+            if (ammRecent_(d, j.s)) { j.st = 'skip'; j.m = 'not published by Amazon yet'; await ammSave_(d, st, part); continue; }
+            await ammRetry_(d, st, j, 'Amazon could not build it (' + s.status + ')', part); continue;
           }
           if (!s.ready) continue;
           if (left() < 45000) break;
@@ -104,13 +142,13 @@ export async function matchTick(d: TimerDeps): Promise<JobResult> {
           });
           if (fetched.cur) B.cur[j.b] = fetched.cur;
           if (!n) {
-            if (ammRecent_(d, j.s)) { j.st = 'skip'; j.m = 'not published by Amazon yet'; await ammSave_(d, st); continue; }
-            await ammRetry_(d, st, j, 'report came back without the days asked for'); continue;
+            if (ammRecent_(d, j.s)) { j.st = 'skip'; j.m = 'not published by Amazon yet'; await ammSave_(d, st, part); continue; }
+            await ammRetry_(d, st, j, 'report came back without the days asked for', part); continue;
           }
           dirtyBiz = true;
         } else {
           const r = await ammAdsStatus_(d, brand, j.id);
-          if (r.failed) { await ammRetry_(d, st, j, 'Amazon could not build it: ' + (r.error || r.status)); continue; }
+          if (r.failed) { await ammRetry_(d, st, j, 'Amazon could not build it: ' + (r.error || r.status), part); continue; }
           if (!r.ready) continue;
           if (left() < 45000) break;
           const days = await ammAdsFetch_(d, j.k, r.url);
@@ -132,7 +170,7 @@ export async function matchTick(d: TimerDeps): Promise<JobResult> {
           continue;
         }
         if (j.st === 'new') j.t = (j.t || 0) + 1;      // a refused ask counts as a try too, or it would repeat forever
-        await ammRetry_(d, st, j, m.slice(0, 200));
+        await ammRetry_(d, st, j, m.slice(0, 200), part);
       }
     }
   } finally {
@@ -140,44 +178,56 @@ export async function matchTick(d: TimerDeps): Promise<JobResult> {
     // only once its days are in the cache: if the write fails, the report is downloaded again next tick.
     let ok = true;
     try {
-      if (dirtyBiz) { biz.at = ammNow_(d); biz.v = 1; biz.upTo = ammUpTo_(biz.d); await cacheWrite_(d, MATCH_JOB, 'matchBiz', biz); wrote.push('matchBiz'); }
-      if (dirtyAds) { ads.at = ammNow_(d); ads.v = 1; await cacheWrite_(d, MATCH_JOB, 'matchAds', ads); wrote.push('matchAds'); }
+      if (dirtyBiz) { biz.at = ammNow_(d); biz.v = 1; biz.upTo = ammUpTo_(biz.d); await cacheWrite_(d, part.job, 'matchBiz', biz); wrote.push('matchBiz'); }
+      if (dirtyAds) { ads.at = ammNow_(d); ads.v = 1; await cacheWrite_(d, part.job, 'matchAds', ads); wrote.push('matchAds'); }
     } catch (we) { ok = false; ammErr_(d, st, 'could not write the cache sheet: ' + msgOf(we).slice(0, 160)); }
     got.forEach(x => {
       if (ok) { x.st = 'done'; st.doneN = (st.doneN || 0) + 1; } else x.st = 'asked';
     });
     // Done jobs leave the list (the state stayed under the 9 KB property limit); the count stays.
     st.jobs = st.jobs.filter((x: J) => x.st !== 'done');
-    if (!st.jobs.some((x: J) => x.st === 'new' || x.st === 'asked')) await ammFinish_(d, st);
-    await ammSave_(d, st);
+    if (!st.jobs.some((x: J) => x.st === 'new' || x.st === 'asked')) await ammFinish_(d, st, part);
+    await ammSave_(d, st, part);
   }
   return { rows: wrote.length, details: { day: st.day, phase: st.phase, left: st.jobs.filter((x: J) => x.st === 'new' || x.st === 'asked').length,
     got: got.length, wrote } };
 }
 
-/** Build tonight's list of reports. */
-export async function ammPlan_(d: TimerDeps, old: J, todayLocalDay: string): Promise<J> {
+/** Build tonight's list of reports (the part's kinds only). A part with holdFirstFill plans the refresh where a first
+ *  fill is due, unless matchAllowFill asked for the fill (old.allowFill, used once). */
+export async function ammPlan_(d: TimerDeps, old: J, todayLocalDay: string, part: MatchPart = MATCH_WHOLE): Promise<J> {
   const today = ammToday_(d), yest = ammAdd_(today, -1);
   const filled = await ammFilledFromCache_(d, old.filled || {}, yest);
-  const jobs: J[] = [];
+  const hold = !!part.holdFirstFill && !old.allowFill;
+  const jobs: J[] = [], held: string[] = [];
+  /** Filled, or held: plan the refresh. */
+  const short = (b: string, k: string) => {
+    if (filled[b + '|' + k]) return true;
+    if (hold) { held.push(b + '|' + k); return true; }
+    return false;
+  };
   MATCH_BRANDS.forEach(b => {
     // Business Reports: up to yesterday (Pacific). Today is never published yet; the last 2-3 days arrive over the next
     // nights, because every pass re-reads the last MATCH_BIZ_REFRESH days.
-    const bizBack = filled[b + '|biz'] ? MATCH_BIZ_REFRESH : MATCH_BIZ_BACK;
-    const bizSlice = filled[b + '|biz'] ? MATCH_BIZ_REFRESH : MATCH_BIZ_SLICE;
-    ammSlices_(ammAdd_(yest, -(bizBack - 1)), yest, bizSlice).forEach(r => {
-      jobs.push({ k: 'biz', b, s: r[0], e: r[1], st: 'new', fill: filled[b + '|biz'] ? 0 : 1 });
-    });
+    if (part.kinds.includes('biz')) {
+      const refresh = short(b, 'biz');
+      const bizBack = refresh ? MATCH_BIZ_REFRESH : MATCH_BIZ_BACK;
+      const bizSlice = refresh ? MATCH_BIZ_REFRESH : MATCH_BIZ_SLICE;
+      ammSlices_(ammAdd_(yest, -(bizBack - 1)), yest, bizSlice).forEach(r => {
+        jobs.push({ k: 'biz', b, s: r[0], e: r[1], st: 'new', fill: refresh ? 0 : 1 });
+      });
+    }
     // Ads: up to yesterday.
-    ['sp', 'sb', 'sd'].forEach(k => {
-      const back = filled[b + '|' + k] ? MATCH_ADS_REFRESH : MATCH_ADS_BACK;
+    ['sp', 'sb', 'sd'].filter(k => part.kinds.includes(k)).forEach(k => {
+      const refresh = short(b, k);
+      const back = refresh ? MATCH_ADS_REFRESH : MATCH_ADS_BACK;
       ammSlices_(ammAdd_(yest, -(back - 1)), yest, MATCH_ADS_SLICE).forEach(r => {
-        jobs.push({ k, b, s: r[0], e: r[1], st: 'new', fill: filled[b + '|' + k] ? 0 : 1 });
+        jobs.push({ k, b, s: r[0], e: r[1], st: 'new', fill: refresh ? 0 : 1 });
       });
     });
   });
   return { day: todayLocalDay, phase: 'run', startedAt: ammNow_(d), jobs, doneN: 0,
-    filled, errors: [], plannedFill: jobs.some(j => j.fill) };
+    filled, errors: [], plannedFill: jobs.some(j => j.fill), ...(held.length ? { held } : {}) };
 }
 
 /** A first fill whose days are already in the cache counts as done, even if the state lost track of it. */
@@ -198,13 +248,15 @@ export async function ammFilledFromCache_(d: TimerDeps, filled: J, yest: string)
   return out;
 }
 
-async function ammFinish_(d: TimerDeps, st: J): Promise<void> {
+async function ammFinish_(d: TimerDeps, st: J, part: MatchPart = MATCH_WHOLE): Promise<void> {
   // A type is "filled" once a first-fill pass for it ends with nothing given up. Until then the next pass fills again.
+  // Only the part's own kinds; a held first fill (holdFirstFill) stays open: that pass read only the refresh.
   const gaveBy: Record<string, number> = {};
   (st.jobs || []).forEach((j: J) => { if (j.st === 'gave') gaveBy[j.b + '|' + j.k] = 1; });
+  (st.held || []).forEach((bk: string) => { gaveBy[bk] = 1; });
   st.filled = st.filled || {};
   MATCH_BRANDS.forEach(b => {
-    MATCH_KINDS.forEach(k => { if (!gaveBy[b + '|' + k]) st.filled[b + '|' + k] = 1; });
+    part.kinds.forEach(k => { if (!gaveBy[b + '|' + k]) st.filled[b + '|' + k] = 1; });
   });
   if (st.phase !== 'done') {
     st.phase = 'done'; st.doneAt = ammNow_(d); st.reset = false;
@@ -216,11 +268,11 @@ async function ammFinish_(d: TimerDeps, st: J): Promise<void> {
   }
 }
 
-async function ammRetry_(d: TimerDeps, st: J, j: J, msg: string): Promise<void> {
+async function ammRetry_(d: TimerDeps, st: J, j: J, msg: string, part: MatchPart = MATCH_WHOLE): Promise<void> {
   ammErr_(d, st, ammJobName_(j) + ': ' + msg);
   if ((j.t || 0) >= MATCH_TRIES) { j.st = 'gave'; j.m = String(msg).slice(0, 160); }
   else { j.st = 'new'; j.id = ''; }
-  await ammSave_(d, st);
+  await ammSave_(d, st, part);
 }
 
 /* ============================== Seller Central: Business Reports by date ============================== */
@@ -369,13 +421,13 @@ function ammMoneyIx_(kind: string, i: number): boolean { return kind === 'sp' ? 
 
 /* ============================== small helpers ============================== */
 
-export const ammState_ = (d: TimerDeps) => stateGet(d, MATCH_KEY);
-export async function ammSave_(d: TimerDeps, st: J): Promise<void> {
+export const ammState_ = (d: TimerDeps, part: MatchPart = MATCH_WHOLE) => stateGet(d, part.key);
+export async function ammSave_(d: TimerDeps, st: J, part: MatchPart = MATCH_WHOLE): Promise<void> {
   let s = JSON.stringify(st);
   // Script Properties held 9 KB per value. Errors are the only part that can grow, so they give way first. (Kept: the
   // state looks the same here as there, and is copied across on switch day.)
   while (s.length > MATCH_STATE_MAX && st.errors && st.errors.length) { st.errors.shift(); s = JSON.stringify(st); }
-  await stateSave(d, MATCH_KEY, st);
+  await stateSave(d, part.key, st);
 }
 function ammErr_(d: TimerDeps, st: J, msg: string): void {
   st.errors = st.errors || [];
@@ -411,21 +463,32 @@ function ammUpTo_(dd: J): J {
 /* ---------------- what the editor functions did, by hand (npm run adsjobs) ---------------- */
 
 /** matchRunNow: a fresh pass on the next tick (the by-hand command then runs one). Keeps the rest of the state. */
-export async function matchReset(d: TimerDeps): Promise<J> {
-  const st = await ammState_(d); st.reset = true; await ammSave_(d, st);
-  return ammState_(d);
+export async function matchReset(d: TimerDeps, part: MatchPart = MATCH_WHOLE): Promise<J> {
+  const st = await ammState_(d, part); st.reset = true; await ammSave_(d, st, part);
+  return ammState_(d, part);
+}
+
+/** `sellora adsjobs matchbiz --allow-first-fill` (new, the first-fill hold): a fresh pass on the next tick that does the
+ *  first fill the hold kept open (up to 2 years of Business Reports per brand, on the same keys as Apps Script), once. */
+export async function matchAllowFill(d: TimerDeps, part: MatchPart = MATCH_BIZ_PART): Promise<string> {
+  const st = await ammState_(d, part);
+  const fill = await matchWouldFill(d, part);
+  if (!fill.length) return 'Nothing to fill: ' + part.caches.join(' / ') + ' already reaches back far enough for ' + MATCH_BRANDS.map(b => MATCH_BRAND_LABEL[b]).join(' and ') + '.';
+  st.reset = true; st.allowFill = true;
+  await ammSave_(d, st, part);
+  return 'First fill allowed once for ' + fill.join(', ') + ': the next tick starts a fresh pass that asks Amazon for it (up to 2 years of reports, in slices).';
 }
 
 /** The first fill a pass planned NOW would make (brand|kind list); [] = only the nightly refresh. For the side-run gate:
  *  a side run must never be a 2-year first fill on the same keys as Apps Script. */
-export async function matchWouldFill(d: TimerDeps): Promise<string[]> {
-  const st = await ammState_(d);
+export async function matchWouldFill(d: TimerDeps, part: MatchPart = MATCH_WHOLE): Promise<string[]> {
+  const st = await ammState_(d, part);
   const filled = await ammFilledFromCache_(d, st.filled || {}, ammAdd_(ammToday_(d), -1));
-  return MATCH_BRANDS.flatMap(b => MATCH_KINDS.filter(k => !filled[b + '|' + k]).map(k => b + '|' + k));
+  return MATCH_BRANDS.flatMap(b => part.kinds.filter(k => !filled[b + '|' + k]).map(k => b + '|' + k));
 }
 
-/** matchStatus, in one line. */
-export function matchSummary(st: J): string {
+/** matchStatus, in one line (`kinds`: the timer's own; not given = every kind). */
+export function matchSummary(st: J, kinds: readonly string[] = MATCH_KINDS): string {
   const jobs: J[] = st.jobs || [];
   const waiting = jobs.filter(j => j.st === 'new' || j.st === 'asked'), gave = jobs.filter(j => j.st === 'gave');
   const filled = st.filled || {};
@@ -433,6 +496,8 @@ export function matchSummary(st: J): string {
     + (st.doneAt ? ' · finished ' + st.doneAt : '')
     + ' · to get ' + waiting.length + ' · collected ' + (st.doneN || 0)
     + (gave.length ? ' · GAVE UP on ' + gave.length + ': ' + gave.map(ammJobName_).join(', ') : '')
-    + ' · first fill ' + MATCH_BRANDS.map(b => MATCH_BRAND_LABEL[b] + ' ' + MATCH_KINDS.map(k => k + (filled[b + '|' + k] ? ' ✓' : ' …')).join(' ')).join(' | ')
+    + ' · first fill ' + MATCH_BRANDS.map(b => MATCH_BRAND_LABEL[b] + ' ' + kinds.map(k => k + (filled[b + '|' + k] ? ' ✓' : ' …')).join(' ')).join(' | ')
+    + ((st.held || []).length ? ' · first fill HELD for ' + st.held.join(', ') + ' (only the 62-day refresh was read; --allow-first-fill to fill)' : '')
+    + (st.allowFill ? ' · first fill allowed for the next pass' : '')
     + ((st.errors || []).length ? ' · last error ' + st.errors[st.errors.length - 1] : '');
 }

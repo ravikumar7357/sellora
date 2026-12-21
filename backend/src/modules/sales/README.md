@@ -251,3 +251,10 @@ No routes: every route of this module is ported (batches 5 and 9). What is left 
 | live YoY reload | Reloads today's live figures | sales/live-yoy.js:69 | AS |
 | task bell | Re-reads tasks for the bell | sales/tasks.js:756 | AS |
 | forecast fresh stock | Auto stock pull if older than 24 h, lock plus poll | sales/forecast.js:1116 (FO_RS) | AS |
+
+### NEW (17 Dec 2026): `live:page` — Live vs Last Year through this backend
+`?route=live:page[&day=yyyy-MM-dd][&days=1…800]` answers `sellora.page_data()`'s own JSON, read with the service role
+(`core/db/live-figures.ts`). The page (`public/live-data.js`) uses it on new Sellora through `window.LIVE_DATA_VIA`
+(set in `sales/brand-analytics.js`), so the browser no longer needs the public key there. Answers of 10 days or fewer are
+kept 60 s in memory (many pages at once = one database call). No Apps Script function, so no parity. Once old Sellora stops,
+migration `0021_page_data_private.sql` takes the anonymous right away (docs/runbook.md).
