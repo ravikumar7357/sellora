@@ -4,17 +4,7 @@
 (our keys, reads only). Every other cache (PPC / ads, sales, the ads tabs) is still **copied from old Sellora by the cache
 mirror**, every 15 minutes, as before. Old Sellora (Apps Script) keeps running unchanged until switch day.
 
-**Sales waits for Vishesh.** The timers that build the sales caches also write PPC caches, so their sales part cannot go
-live on its own yet:
-
-| Timer | Sales caches | PPC caches it also writes | Code |
-|---|---|---|---|
-| nightly | daily, weekly, dailyAsin, sessions | ads, adsAsin, adsAsinDay, srchTerm, targeting, adGroup, placement | `modules/ads/timers/nightly.ts` |
-| v2 | v2_weekly, v2_dailyAsin | v2_adsAsin, v2_adsAsinDay | `modules/ads/timers/v2.ts` |
-| match | matchBiz | matchAds | `modules/ads/timers/match.ts` |
-| live | recent, monthAsin, monthWip, amzPage, amzWip | adsDay (shopCPC gone: no Shopify since 19 Dec 2026) | `modules/sales/timers/job.ts` (registered in `modules/ads/timers/jobs.ts`) |
-
-Once Vishesh splits them (his ads code), their sales names are added to `MIRROR_SKIP` the same way.
+Sales follows the same way, one timer at a time: see "Sales from Amazon, step by step" below.
 
 ## How it works (no new switch in code)
 
@@ -100,6 +90,46 @@ Listing screens still update. On a limit error or a listing screen in old Sellor
 lm, apm and kws stop (WAITING again); the mirror copies the listing caches from old Sellora again at its next pass; the
 mirror, the trim and erpCopy keep running. Tell Vansh and Vishesh. Putting the line back turns listing on again (lm goes
 on from its stored state).
+
+## Sales from Amazon, step by step (from 21 Dec 2026, Vishesh)
+
+The timers that build the sales caches also write PPC caches, so their sales part cannot go live on its own. Each one is
+split first (Vishesh's ads code): a new **sales timer** writes only the sales caches and goes live once they are in
+`MIRROR_SKIP`; the old timer keeps the PPC caches and stays WAITING, so the mirror keeps copying those from old Sellora.
+Until a timer is split, nothing changes for it. CLAUDE.md rules 4 and 12 allow this.
+
+| Timer today | New sales timer | Sales caches (into `MIRROR_SKIP` at its switch) | PPC caches that stay mirrored | Code |
+|---|---|---|---|---|
+| match | `matchbiz` | matchBiz | matchAds | `modules/ads/timers/match.ts` |
+| nightly | `nightlySales` | daily, weekly, dailyAsin, sessions | ads, adsAsin, adsAsinDay, srchTerm, targeting, adGroup, placement | `modules/ads/timers/nightly.ts` |
+| v2 | `v2sales` | v2_weekly, v2_dailyAsin | v2_adsAsin, v2_adsAsinDay | `modules/ads/timers/v2.ts` |
+| live | `liveSales` | recent, monthWip, monthAsin, amzPage, amzWip | adsDay, plus the Live vs Last Year snapshot and the months copy | `modules/sales/timers/job.ts` (registered in `modules/ads/timers/jobs.ts`) |
+
+**Order:** 1. matchBiz. 2. the nightly, then v2 a day later (v2 follows the nightly's pass and checks against its
+`weekly`). 3. live.
+
+**Each switch, on the droplet:**
+
+1. `sudo nano /opt/sellora/.env`: add that step's names to the end of the `MIRROR_SKIP=` line, keeping the six listing
+   names.
+2. Restart with the same image: `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+3. `sudo /opt/sellora/sellora adsjobs status`: the new sales timer is `LIVE`, the old timer stays `WAITING`.
+4. For 2–3 days: twice a day the 429 check (above, "Kill switch and watching old Sellora"), and parity against old
+   Sellora's copy of the same day.
+
+Before switch 2, copy `sessHave` from Apps Script's nightly state into the sales timer's state, or about 50 weeks of
+sessions reports are asked again. Before switch 3, run `liveSales` with `--reset`: the mirrored `monthWip` carries Apps
+Script's row number.
+
+**The holds stay with the old timers** and matter only on switch day: `NIGHTLY_ERP_BUILDS_SHOPSKU` (the ERP's shopSku)
+on the ads `nightly`, `LIVE_PAGE_READS_SELLORA` (live.html's published sheet) on `live`.
+
+**Kill switch for sales:** take the sales names out of `MIRROR_SKIP` (keep the six listing names) and restart as in
+step 2. The sales timers go back to WAITING and the mirror copies those caches again at its next pass. `liveSales` needs
+`--reset` when it is turned on again.
+
+Until the health check learns the sales names, `sellora health` prints a `WARNING` for them. It only prints; nothing is
+blocked.
 
 ## Switch day (old Sellora turned off)
 
