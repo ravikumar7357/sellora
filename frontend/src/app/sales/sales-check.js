@@ -226,7 +226,7 @@ const NC_RISKS = [
   'Organic share: floored at 0 in grids, not on the PPC & Organic card.',
   'Aged 181+ and storage: Inventory Age (renderAge / renderAgeKpis) and the Dashboard tile (DASH_CALC.age) — checked below.',
   'Fee model: Profit & Margin (returns 10 % of COGS) and Settings / New Product (returns 3 % of price) are separate copies.',
-  'Parent roll-up: Profit & Margin (pfRows), PPC & Organic (wRows) and Parent Listing Review (plRows) each group children on their own.',
+  'Parent roll-up: Profit & Margin (pfRows), PPC & Organic (wRows) and Parent Listing Review (plrModel) each group children on their own.',
   'Weeks: PT everywhere except wWeeksList (browser date), which sets PPC & Organic\'s and Profit & Margin\'s week list.',
 ];
 
