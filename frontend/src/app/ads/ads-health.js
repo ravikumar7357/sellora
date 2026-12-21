@@ -31,8 +31,12 @@
  * these in Campaign performance" narrows it to the campaigns a suggestion names. A total row closes each table.
  * MONEY AT STAKE (tStake, over the page): the waste the suggestions name, counted once per campaign, up to all of it added up,
  * with a chip per suggestion and the day each source reaches ("Data as of").
- * READ-ONLY: nothing here saves anything, and nothing changes anything at Amazon.
- * Main functions: ADSH.draw — and inside it load, checks, render, stakePaint. */
+ * PAUSE THESE (21 Dec 2026, admins only): by the "Out of stock, still spending" chip, a list of the out-of-stock product ads
+ * behind it, by campaign, and a Pause for exactly those product ads (never a campaign), through the page kit's shared Apply path
+ * only (pkStateItem → pkApplyItems), after a confirm that names each one. Disabled, with what it waits for, until Apply is
+ * switched on AND config/adsApply says the backend's ads:'apply' route is live (pzLocks).
+ * READ-ONLY otherwise: nothing else here saves anything, or changes anything at Amazon.
+ * Main functions: ADSH.draw — and inside it load, checks, render, stakePaint, pzOpen. */
 const ADSH = (() => {
   // Priority: its words, its rank, and what it means (the ⓘ on the bar).
   const SEV = {
@@ -480,18 +484,22 @@ const ADSH = (() => {
      * a product out of FBA stock, or on a listing Amazon has taken out of search; and products whose ad spend is above all their
      * sales (TACoS over 100%) — a loss whatever the unit cost, so it needs no costs. */
     // The running ads (ad enabled) that spent in the 30 days, per SKU matching rule, with their campaigns and spend per campaign.
+    // ads: each running product ad behind the figure (its campaign, ad group, names and 30-day spend), the same rows added up
+    // here — what "Pause these" lists and pauses (stakePaint, pzModel), so its figures are the suggestion's own.
+    const agName = (b, ag) => (ag ? ((c.ag[b] || {}).names || {})[ag] || '' : '');
     const spendBySku = rule => {
       const m = {};
       liveAds.forEach(x => {
         if (!(x.sp > 0) || !rule(x)) return;
         const k = x.brand + '|' + x.sku;
-        const r = m[k] || (m[k] = { brand: x.brand, sku: x.sku, a: x.a, o: 0, s: 0, sp: 0, camps: new Set(), per: {} });
+        const r = m[k] || (m[k] = { brand: x.brand, sku: x.sku, a: x.a, o: 0, s: 0, sp: 0, camps: new Set(), per: {}, ads: [] });
         r.o += x.o || 0;
         r.s += x.s || 0;
         r.sp += x.sp || 0;
         r.camps.add(cname(x.brand, x.cid));
         const ck = x.brand + '|' + x.cid;
         r.per[ck] = (r.per[ck] || 0) + x.sp;
+        r.ads.push({ cid: x.cid ? String(x.cid) : '', ag: x.ag ? String(x.ag) : '', cn: x.cid ? cname(x.brand, x.cid) : '', agn: agName(x.brand, x.ag), sp: x.sp });
       });
       return Object.values(m).sort((p, q) => q.sp - p.sp);
     };
@@ -525,7 +533,7 @@ const ADSH = (() => {
       else {
         const top = list[0], sp = sum(list, r => r.sp), wk = sum(list, r => r.wk);
         ADS_OOS_FIG = { v: sp, n: list.length, brands: brands.slice() };
-        out.push({ id: 'oosSpend', name: NAME_OS, st: 'found', sev: 'high', cat: 'Pause',
+        out.push({ id: 'oosSpend', name: NAME_OS, st: 'found', sev: 'high', cat: 'Pause', skus: list, wkTxt: wLast ? wkTxt(wLast) : '',
           title: `Ads are still spending on ${cnt(list.length)} out-of-stock ${plural(list.length, 'SKU')}`,
           act: `Pausing the ads of ${esc(top.sku)} until it is back in stock may be worth it — they spent ${dollars(top.sp)} in 30 days${stillTxt(top.wk)}, and its FBA stock is 0${stockOld(top.brand)}.`,
           why: 'A click on a product that cannot be bought cannot turn into an order. Amazon usually stops these ads by itself, but not always — a family with other sizes in stock, or a stock figure that lags, keeps them running.',
@@ -1004,8 +1012,10 @@ const ADSH = (() => {
       + `<span>${esc(STAKE_NAME[f.id] || f.cat)}</span><b>${dollars(f.money.v)}</b>`
       + (f.id === 'oosSpend' ? adsKit(() => pkWhyI('ov-oos', adsOosWhyHtml, 'Why this differs from Inventory Guard\'s spend at risk')) : '') + '</button>'
       // UI review (21 Dec 2026): a way to the list itself. Only a link: Inventory Guard opened on its "Out of stock & advertised"
-      // box (its own address filter, #invguard?box=oos), for the brand in view. Nothing is paused or changed from here.
-      + (f.id === 'oosSpend' ? `<a class="adt-sk-see" href="#invguard?box=oos${['SP', 'CPC'].includes($('tBrand').value) ? '&amp;brand=' + $('tBrand').value : ''}" title="Opens Inventory Guard on Out of stock &amp; advertised. Nothing is paused or changed here.">See these campaigns</a>` : '')).join('')
+      // box (its own address filter, #invguard?box=oos), for the brand in view. Nothing is paused or changed by the link.
+      + (f.id === 'oosSpend' ? `<a class="adt-sk-see" href="#invguard?box=oos${['SP', 'CPC'].includes($('tBrand').value) ? '&amp;brand=' + $('tBrand').value : ''}" title="Opens Inventory Guard on Out of stock &amp; advertised. Nothing is paused or changed here.">See these campaigns</a>` : '')
+      // "Pause these" (21 Dec 2026), admins only: the list of those product ads and, once switched on, a way to pause them (pzOpen).
+      + (f.id === 'oosSpend' && pzCan() ? '<button type="button" class="adt-sk-pause" title="Lists the out-of-stock product ads behind this figure, by campaign, to pause them (admins only). Never a whole campaign.">Pause these</button>' : '')).join('')
       + (waiting ? '<span class="adt-sk-wait">still adding up…</span>' : '');
     el.innerHTML = `<div class="adt-sk-row"><div class="adt-sk-main" role="button" tabindex="0" data-go="list">`
       + `<span class="adt-sk-l">Money at stake${skScope}<span class="adt-sk-per" title="Search Term Analysis's settled 30 days: days 8 to 37 ago, so every sale is in">30 days, settled</span><span class="adx-i" title="${esc(tip)}">i</span></span>`
@@ -1024,6 +1034,11 @@ const ADSH = (() => {
       };
       el.addEventListener('click', e => {
         if (e.target.closest('.adx-i')) return;
+        const pz = e.target.closest('.adt-sk-pause');
+        if (pz) {
+          pzOpen(pz);
+          return;
+        }
         const b = e.target.closest('.adt-sk-chip');
         if (b) go(b.dataset.f);
         else if (e.target.closest('.adt-sk-main')) go('');
@@ -1035,6 +1050,275 @@ const ADSH = (() => {
         }
       });
     }
+  }
+
+  /* ---------- PAUSE THESE (21 Dec 2026, admins only) ----------
+   * Beside "Out of stock, still spending": a button that lists the running product ads behind that figure, grouped by campaign
+   * (its name and brand), each out-of-stock SKU under it with its ASIN, ad group, 30-day ad spend and last full week — the
+   * suggestion's own rows and figures (spendBySku's ads), never worked out again — with totals. Pause pauses exactly THOSE
+   * PRODUCT ADS in those ad groups (Inventory Guard's 'oos' card does the same, act pause-ad), never a campaign: its other
+   * products may be in stock. A confirm names every product ad first (Cancel · "Pause N ads"). The write goes only through the
+   * page kit's shared path: pkStateItem(…, 'pause-ad', { reason: 'stock', card: 'oos' }) → pkApplyItems (the Apply switches, the
+   * dry-run switch, a review item per ad with its trail in PPC History, an undo kept). Pause is open only when this account is
+   * an admin, Apply is switched on (staApplyOn) AND config/adsApply says the backend's ads:'apply' route is live (route: true);
+   * until then it stays on screen, disabled, saying what it waits for, with Inventory Guard's list as the way to act today.
+   * Ids missing from the ad-group cache are looked up in Amazon's record (adEntities, as Inventory Guard reads it); a product ad
+   * with no ad group on record is listed, marked, and left out of the call. Non-admins see none of it. */
+  const PZ = { f: null, m: null, locks: null, conf: null, busy: false, msg: '', bad: false, from: null, keys: false };
+  const pzCan = () => typeof ME !== 'undefined' && !!ME && ME.admin === true;
+  const pzUp = s => String(s || '').toUpperCase();
+  // Inventory Guard on "Out of stock & advertised", for the brand in view (the strip's own link).
+  const pzSeeHref = () => { const b = ($('tBrand') || {}).value; return '#invguard?box=oos' + (['SP', 'CPC'].includes(b) ? '&brand=' + b : ''); };
+  const pzFinding = () => (HS.list || []).find(x => x.id === 'oosSpend' && x.st === 'found') || null;
+  // One product ad's campaign and ad group: the ad-group cache's ids, else Amazon's record (adEntities, Inventory Guard's read):
+  // the campaign of a known ad group; the ad group a campaign has alone there, or the one of its ad groups the ad-group cache
+  // says advertises this ASIN. '' when not known (never guessed between two).
+  function pzIds(b, x, asin) {
+    const E = typeof pkEnt === 'function' ? pkEnt(b) : null, agE = (E && E.ag) || {};
+    let cid = x.cid || '', ag = x.ag || '';
+    if (!cid && ag && agE[ag]) cid = String(agE[ag][0] || '');
+    if (!ag && cid) {
+      const mine = Object.keys(agE).filter(g => String(agE[g][0]) === cid);
+      const pack = typeof pkAgPack === 'function' ? pkAgPack(b) : null, groups = (pack && pack.groups) || {};
+      const sells = mine.filter(g => ((groups[g] || {}).a || []).some(a => pzUp(a) === pzUp(asin)));
+      ag = mine.length === 1 ? mine[0] : sells.length === 1 ? sells[0] : '';
+    }
+    return { cid, ag, cp: cid && E && E.cp ? E.cp[cid] || null : null, g: ag ? agE[ag] || null : null };
+  }
+  // The panel's rows: the suggestion's product ads grouped by campaign, largest spend first; go = the ones that can be paused.
+  function pzModel(f) {
+    const skus = f.skus || [], camps = new Map();
+    skus.forEach(r => (r.ads || []).forEach(x => {
+      const id = pzIds(r.brand, x, r.a), ok = !!(id.cid && id.ag && r.sku);
+      const ad = { brand: r.brand, cid: id.cid, ag: id.ag, sku: r.sku, asin: pzUp(r.a), sp: x.sp || 0, wk: r.wk, ok,
+        cn: (x.cn && x.cn !== x.cid ? x.cn : '') || (id.cp && id.cp[0]) || x.cn || id.cid || '',
+        agn: x.agn || (id.g && id.g[1]) || id.ag || '',
+        no: ok ? '' : `Can't pause from here: no ${id.ag ? 'campaign' : 'ad group'} on record` };
+      const k = r.brand + '|' + (id.cid || ad.cn);
+      const c = camps.get(k) || camps.set(k, { k, brand: r.brand, cid: id.cid, cn: ad.cn, ads: [], sp: 0 }).get(k);
+      c.ads.push(ad);
+      c.sp += ad.sp;
+    }));
+    const list = [...camps.values()].sort((p, q) => q.sp - p.sp);
+    list.forEach(c => c.ads.sort((p, q) => q.sp - p.sp));
+    const ads = [].concat(...list.map(c => c.ads));
+    return { camps: list, ads, go: ads.filter(a => a.ok), nSku: skus.length, sp: skus.reduce((t, r) => t + (r.sp || 0), 0),
+      wk: skus.some(r => r.wk != null) ? skus.reduce((t, r) => t + (r.wk || 0), 0) : null, wkTxt: f.wkTxt || '' };
+  }
+  // What Pause waits for: Search Term Analysis's Apply steps, its route step read strictly (config/adsApply route: true, set
+  // once the backend's ads:'apply' is live — Apply switched on alone does not count here), and an admin account. [] = open.
+  async function pzLocks() {
+    try { if (typeof staApplyCfg === 'function') await staApplyCfg(); } catch (e) { /* stays locked */ }
+    const route = typeof ADS_CFG !== 'undefined' && ADS_CFG.route === true;
+    let left = [];
+    try { left = staApplySteps().map(s => (/Apply route/.test(s.s) ? Object.assign({}, s, { ok: route }) : s)).filter(s => !s.ok); } catch (e) {
+      left = [{ s: 'the Apply path', t: 'The Apply path', who: 'Sellora' }];
+    }
+    if (!pzCan()) left.unshift({ s: 'an admin account', t: 'An admin account', who: 'an admin' });
+    let on = false;
+    try { on = staApplyOn(); } catch (e) { on = false; }
+    if (!on && !left.length) left.push({ s: 'the Apply switch', t: 'Apply switched on', who: 'your Sellora admin' });
+    return left;
+  }
+  // The two dialogs, made once inside the Overview's pane (so they go with it), in the Ads pages' dialog look.
+  function pzEl(id, cls) {
+    let el = $(id);
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = id;
+    el.className = `modal sta-modal ${cls} hide`;
+    el.setAttribute('role', id === 'tPauseConf' ? 'alertdialog' : 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', id + 'T');
+    ($('paneTrends') || document.body).appendChild(el);
+    el.addEventListener('click', pzClick);
+    if (!PZ.keys) {
+      PZ.keys = true;
+      document.addEventListener('keydown', pzKeys);
+    }
+    return el;
+  }
+  // the lock Search Term Analysis's locked Apply buttons carry (.sta-mf button svg.sta-lock)
+  const PZ_LOCK = '<svg class="sta-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const PZ_WK_TIP = 'The whole product\'s (ASIN\'s) ad spend in the last full week, all its campaigns, as the suggestion shows it';
+  function pzTable(M) {
+    const asin = a => (a && typeof pkAsinLink === 'function' ? pkAsinLink(a) : esc(a || '—'));
+    const head = `<thead><tr><th>SKU</th><th>ASIN</th><th>Ad group</th><th class="num">Ad spend, 30 days</th>`
+      + `<th class="num" title="${esc(PZ_WK_TIP)}">Last full week${M.wkTxt ? `<small>${esc(M.wkTxt)}</small>` : ''}</th></tr></thead>`;
+    const body = M.camps.map(c => {
+      const n = new Set(c.ads.map(a => a.sku)).size;
+      return `<tr class="adp-camp" data-k="${esc(c.k)}"><td colspan="3"><b>${esc(c.cn || '—')}</b><small>${esc(BRAND_NAME[c.brand] || c.brand)} · ${cnt(n)} out-of-stock ${plural(n, 'SKU')}</small></td>`
+        + `<td class="num" data-sp="${c.sp}"><b>${dollars(c.sp)}</b></td><td></td></tr>`
+        + c.ads.map(a => `<tr class="adp-ad ${a.ok ? 'adh-k0' : 'adp-no'}" data-k="${esc(c.k)}" data-sku="${esc(a.sku)}" data-ok="${a.ok ? 1 : 0}">`
+          + `<td>${esc(a.sku)}</td><td>${asin(a.asin)}</td><td>${a.agn ? esc(a.agn) : '—'}${a.ok ? '' : `<small class="adp-nolab">${esc(a.no)}</small>`}</td>`
+          + `<td class="num" data-sp="${a.sp}">${dollars(a.sp)}</td><td class="num" title="${esc(PZ_WK_TIP)}">${a.wk == null ? '—' : dollars(a.wk)}</td></tr>`).join('');
+    }).join('');
+    const foot = `<tfoot><tr><td colspan="3">Total · ${cnt(M.nSku)} ${plural(M.nSku, 'SKU')} · ${cnt(M.ads.length)} product ${plural(M.ads.length, 'ad')} in ${cnt(M.camps.length)} ${plural(M.camps.length, 'campaign')}</td>`
+      + `<td class="num" data-sp="${M.sp}">${dollars(M.sp)}</td><td class="num" title="Each product counted once">${M.wk == null ? '—' : dollars(M.wk)}</td></tr></tfoot>`;
+    return `<table class="adh-t adp-t">${head}<tbody>${body}</tbody>${foot}</table>`;
+  }
+  function pzPaint() {
+    const el = pzEl('tPause', 'sta-wide adp-dlg');
+    const brandTxt = esc(BRAND_NAME[($('tBrand') || {}).value] || 'Both brands');
+    el.innerHTML = '<div class="modalbox">'
+      + '<div class="sta-mh"><div><b id="tPauseT">Pause these: ads still spending on out-of-stock products</b>'
+      + `<small>Out of stock, still spending · ${brandTxt} · last 30 days · FBA stock 0 · the suggestion's own rows and figures</small></div>`
+      + '<button type="button" class="sta-x" data-pz="close" title="Close" aria-label="Close">✕</button></div>'
+      + '<div class="sta-mb"><p class="adp-lead">Pause stops only these products\' ads, in these ad groups, never a whole campaign: each campaign\'s other products may be in stock, and keep running.</p>'
+      + `<div class="adp-tw" id="tPauseTbl">${pzTable(PZ.m)}</div></div>`
+      + '<div class="sta-mf adp-mf"><div class="adp-state" id="tPauseWhy" role="status" aria-live="polite"></div>'
+      + '<div class="btns"><button type="button" class="ghost" data-pz="close">Close</button><button type="button" class="adp-go" id="tPauseGo" data-pz="pause" aria-describedby="tPauseWhy" disabled>Pause</button></div></div></div>';
+    pzFoot();
+  }
+  // The line by Pause and the button itself: what it waits for (and the way to act today), or what it will do.
+  function pzFoot() {
+    const why = $('tPauseWhy'), go = $('tPauseGo');
+    if (!why || !go || !PZ.m) return;
+    const M = PZ.m, L = PZ.locks, n = M.go.length, no = M.ads.length - n;
+    const dry = typeof ADS_CFG === 'undefined' || ADS_CFG.dryRun !== false;
+    const see = `<a class="adp-see" href="${esc(pzSeeHref())}" data-pz="see">See these campaigns</a>`;
+    let html, tip;
+    if (!L) html = tip = 'Checking whether pausing from Sellora is switched on…';
+    else if (L.length) {
+      const wait = 'Waiting for: ' + L.map(s => s.t + ' — ' + s.who).join('; ') + '.';
+      html = `<b>Pausing from Sellora is not switched on yet.</b> <span class="adp-wait">${esc(wait)}</span>`
+        + `<span class="adp-today">To act today: ${see} in Inventory Guard, or pause them in Amazon's Campaign Manager.</span>`;
+      tip = 'Pausing from Sellora is not switched on yet. ' + wait;
+    } else if (!n) {
+      html = `None of these can be paused from here: no ad group on record. ${see} in Inventory Guard.`;
+      tip = 'No product ad here has an ad group on record';
+    } else {
+      html = `Pause asks Amazon to pause these ${cnt(n)} product ${plural(n, 'ad')}, never a campaign. You confirm first; each one keeps an undo in the review list.`
+        + (dry ? ' <b>Dry run is on:</b> Amazon is only asked, nothing changes.' : '')
+        + (no ? ` ${cnt(no)} ${plural(no, 'is', 'are')} listed but left out: no ad group on record.` : '');
+      tip = `Asks you to confirm, then pauses these ${n} product ${plural(n, 'ad')} at Amazon (never a campaign)`;
+    }
+    why.innerHTML = (PZ.msg ? `<span class="adp-res${PZ.bad ? ' adp-bad' : ''}">${esc(PZ.msg)}</span> ` : '') + html;
+    go.disabled = PZ.busy || !L || !!L.length || !n;
+    go.title = tip;
+    go.innerHTML = (L && L.length ? PZ_LOCK : '') + `Pause ${cnt(n)} ${plural(n, 'ad')}`;
+  }
+  function pzOpen(from) {
+    if (!pzCan()) return;
+    const f = pzFinding();
+    if (!f || !(f.skus || []).length) return;
+    Object.assign(PZ, { f, m: pzModel(f), locks: null, conf: null, busy: false, msg: '', bad: false, from: from || null });
+    pzPaint();
+    const el = $('tPause');
+    el.classList.remove('hide');
+    setTimeout(() => { try { el.querySelector('.sta-x').focus(); } catch (e) { /* no focus in a test */ } }, 0);
+    pzLocks().then(L => { PZ.locks = L; pzFoot(); });
+    // Amazon's record (names, ids the ad-group cache lacks) comes with Search Term Analysis's data: once it is here the list is
+    // drawn again from it, unless the confirm is open (it pauses exactly what it shows).
+    if (typeof staLoad === 'function' && !(ST.loaded && ST.extra)) {
+      staLoad().catch(() => { /* the list as it is */ }).then(() => {
+        if (PZ.f !== f || PZ.conf || PZ.busy || el.classList.contains('hide')) return;
+        PZ.m = pzModel(f);
+        const t = $('tPauseTbl');
+        if (t) t.innerHTML = pzTable(PZ.m);
+        pzFoot();
+      });
+    }
+  }
+  function pzClose() {
+    pzConfClose(true);
+    const el = $('tPause');
+    if (el) el.classList.add('hide');
+    PZ.f = null;
+    const back = PZ.from && PZ.from.isConnected ? PZ.from : document.querySelector('#tStake .adt-sk-pause');
+    try { if (back) back.focus(); } catch (e) { /* redrawn */ }
+  }
+  // The confirm: exactly what will be paused, one line per product ad (SKU · campaign · ad group), and the count.
+  function pzConfOpen() {
+    const M = PZ.m;
+    if (!M || PZ.busy || !PZ.locks || PZ.locks.length || !M.go.length) return;
+    const go = M.go.slice(), n = go.length, left = M.ads.filter(a => !a.ok);
+    const dry = typeof ADS_CFG === 'undefined' || ADS_CFG.dryRun !== false;
+    PZ.conf = go;
+    const el = pzEl('tPauseConf', 'adp-conf');
+    el.innerHTML = `<div class="modalbox"><div class="sta-mh"><div><b id="tPauseConfT">Pause ${cnt(n)} product ${plural(n, 'ad')} at Amazon?</b><small>Exactly these, and nothing else:</small></div>`
+      + '<button type="button" class="sta-x" data-pzc="cancel" title="Cancel" aria-label="Cancel">✕</button></div>'
+      + `<div class="sta-mb"><ol class="adp-clist">${go.map(a => `<li data-sku="${esc(a.sku)}" data-ag="${esc(a.ag)}"><b>${esc(a.sku)}</b> · ${esc(a.cn)} · ${esc(a.agn)}</li>`).join('')}</ol>`
+      + `<p class="adp-cn"><b>${cnt(n)} product ${plural(n, 'ad')}</b> will be paused. The campaigns stay on, and their other products keep running.</p>`
+      + (left.length ? `<p>Left out (no ad group on record): ${left.map(a => esc(a.sku + ' · ' + a.cn)).join('; ')}.</p>` : '')
+      + (dry ? '<p><b>Dry run is on:</b> Amazon is only asked; nothing changes yet.</p>' : '')
+      + '<p>Each one becomes a review item (reason: stock) with an undo; PPC History records it.</p></div>'
+      + '<div class="sta-mf"><small id="tPauseConfNote" role="status" aria-live="polite"></small><div class="btns">'
+      + `<button type="button" class="ghost" data-pzc="cancel">Cancel</button><button type="button" class="adp-go" data-pzc="go">Pause ${cnt(n)} ${plural(n, 'ad')}</button></div></div></div>`;
+    el.classList.remove('hide');
+    setTimeout(() => { try { el.querySelector('.btns [data-pzc="cancel"]').focus(); } catch (e) { /* no focus in a test */ } }, 0);
+  }
+  function pzConfClose(quiet) {
+    const el = $('tPauseConf');
+    PZ.conf = null;
+    if (!el || el.classList.contains('hide')) return;
+    el.classList.add('hide');
+    const b = $('tPauseGo');
+    if (!quiet) { try { if (b && !b.disabled) b.focus(); } catch (e) { /* not on screen */ } }
+  }
+  const pzWhy = a => `Advertising Overview · Out of stock, still spending: FBA stock 0, yet this product ad spent ${dollars(a.sp)} in 30 days`
+    + (a.wk > 0 ? ` (the product ${dollars(a.wk)} in the last full week)` : '') + '.';
+  // Confirmed: the switches are read again, then ONLY the page kit's shared Apply path (one review item per product ad).
+  async function pzGo() {
+    const go = PZ.conf;
+    if (!go || !go.length || PZ.busy) return;
+    PZ.busy = true;
+    const note = $('tPauseConfNote');
+    $('tPauseConf').querySelectorAll('button').forEach(b => { b.disabled = true; });
+    if (note) note.textContent = 'Checking the switches…';
+    const L = await pzLocks();
+    let res;
+    if (L.length) res = { msg: 'Nothing sent: pausing from Sellora is not switched on yet.', results: [] };
+    else {
+      if (note) note.textContent = 'Asking Amazon…';
+      // the review list is read first, so each item is saved there with its trail (PPC History)
+      try { if (typeof ST_RL !== 'undefined' && !ST_RL.where && typeof staRlLoad === 'function') await staRlLoad(); } catch (e) { /* kept on this device */ }
+      const items = go.map(a => pkStateItem(a.brand, { cid: a.cid, ag: a.ag, cn: a.cn, agn: a.agn, sku: a.sku, asin: a.asin }, 'pause-ad',
+        { reason: 'stock', card: 'oos', why: pzWhy(a) }));
+      try { res = await pkApplyItems(items, false); } catch (e) { res = { msg: 'Could not pause: ' + ((e && e.message) || e), results: [] }; }
+    }
+    PZ.busy = false;
+    PZ.locks = L;
+    PZ.msg = (res && res.msg) || 'Done.';
+    PZ.bad = !((res && res.results) || []).some(r => r.ok);
+    pzConfClose();
+    pzFoot();
+    try { if (typeof pkMsg === 'function') pkMsg(PZ.msg, PZ.bad); } catch (e) { /* the line in the panel says it */ }
+  }
+  function pzClick(e) {
+    const dlg = e.currentTarget;
+    if (e.target === dlg) {   // the shade around the box
+      if (!PZ.busy) { if (dlg.id === 'tPauseConf') pzConfClose(); else pzClose(); }
+      return;
+    }
+    const t = e.target.closest('[data-pz], [data-pzc]');
+    if (!t || !dlg.contains(t) || t.disabled) return;
+    const k = t.dataset.pz || t.dataset.pzc;
+    if (k === 'see') {   // the link goes on to Inventory Guard; the panel closes so it is not there on the way back
+      if (!PZ.busy) pzClose();
+      return;
+    }
+    if (PZ.busy) return;
+    if (k === 'close') pzClose();
+    else if (k === 'pause') pzConfOpen();
+    else if (k === 'cancel') pzConfClose();
+    else if (k === 'go') pzGo();
+  }
+  // Esc closes the dialog on top (the confirm first); Tab and Shift+Tab stay inside it.
+  function pzKeys(e) {
+    const top = ['tPauseConf', 'tPause'].map(id => $(id)).find(d => d && !d.classList.contains('hide') && d.getClientRects().length > 0);
+    if (!top) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (!PZ.busy) { if (top.id === 'tPauseConf') pzConfClose(); else pzClose(); }
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const f = [...top.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(x => x.getClientRects().length);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1], at = document.activeElement;
+    if (e.shiftKey && (at === first || !top.contains(at))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === last || !top.contains(at))) { e.preventDefault(); first.focus(); }
   }
 
   // The whole bar, from whatever is loaded. Drawn again only when something it reads has changed.
