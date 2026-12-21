@@ -153,7 +153,7 @@ const campsInt = v => (v < 0 ? '−' : '') + staInt(Math.abs(Math.round(v)));
 // One figure of a row, as a cell's text (null: no value, "—").
 function campsFigTxt(k, f) {
   const R = campsRates(f);
-  if (k === 'sp' || k === 's') return campsMoney(f[k]);
+  if (k === 'sp' || k === 's') return campsMoney0(f[k]);
   if (k === 'acos') return R.acos == null ? '—' : staPct(R.acos);
   if (k === 'cpc') return R.cpc == null ? '—' : campsMoney(R.cpc);
   if (k === 'cvr') return R.cvr == null ? '—' : staPct(R.cvr);

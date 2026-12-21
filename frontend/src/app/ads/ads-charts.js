@@ -742,7 +742,7 @@ const ADSX = (() => {
   function overallHtml(a) {
     const span = a.keys.length ? withGran(a.g, () => tRangeText({ from: a.keys[0], to: tKeyEnd(a.keys[a.keys.length - 1]) })) : '';
     return `<span class="adx-ovl" title="${esc(span ? 'The same days as the boxes above whenever the chart shows the page\'s stretch: ' + span : '')}">Overall${span ? ` <small>${esc(span)}</small>` : ''}</span>`
-      + [['sales', 'bsales', 'Sales', 1], ['spend', 'spend', 'Ad spend', 1], ['acos', 'acos', 'ACoS', 0], ['tacos', 'tacos', 'TACOS', 0]].map(([k, c, t, sq]) => {
+      + [['sales', 'bsales', 'Sales', 1], ['spend', 'spend', 'Ad spend', 1], ['acos', 'acos', 'ACoS', 0], ['tacos', 'tacos', 'TACoS', 0]].map(([k, c, t, sq]) => {
         const r = rowOf(k), v = r.ad ? (a.covered.length ? r.get(a.adTot) : null) : r.get(a.total), off = !!a.off[c];
         return `<button type="button" class="adx-lg${off ? ' off' : ''}" data-ch="bars" data-s="${c}" aria-pressed="${!off}" title="${sq ? 'Bars, read on the left ($) axis' : 'A line, read on the right (%) axis'} · click to show or hide">`
           + `<i${sq ? ' class="adx-sq"' : ''} style="--c:var(--adx-${c})"></i>${t} <b>${v == null ? '—' : tFmt(r, v)}</b><small>${sq ? 'left' : 'right'}</small></button>`;
@@ -760,7 +760,7 @@ const ADSX = (() => {
     const cutAny = a.keys.some(k => a.part[k]);
     if (id === 'bars') {
       const last = a.keys[a.keys.length - 1];
-      if (sub) sub.textContent = `${many} · ACoS and TACOS only where the ad figures are known${cutAny ? ` · a faint bar holds only the days in range` : last && !a.done[last] ? ` · the last ${st.g} is still running` : ''}`;
+      if (sub) sub.textContent = `${many} · ACoS and TACoS only where the ad figures are known${cutAny ? ` · a faint bar holds only the days in range` : last && !a.done[last] ? ` · the last ${st.g} is still running` : ''}`;
       const ov = $('tBarsOverall');
       if (ov) ov.innerHTML = overallHtml(a);
       barChart(el, a);
@@ -847,7 +847,7 @@ const ADSX = (() => {
     }
     const midY = (T + H - B) / 2;
     g += `<text class="adx-axt" transform="translate(13 ${midY.toFixed(1)}) rotate(-90)" text-anchor="middle">Sales &amp; ad spend</text>`
-      + `<text class="adx-axt" transform="translate(${W - 8} ${midY.toFixed(1)}) rotate(90)" text-anchor="middle">ACoS &amp; TACOS</text>`;
+      + `<text class="adx-axt" transform="translate(${W - 8} ${midY.toFixed(1)}) rotate(90)" text-anchor="middle">ACoS &amp; TACoS</text>`;
     // --- where the ad figures start (Amazon keeps about 95 days of them) ---
     const first = keys.findIndex(k => a.adKnown[k]);
     if (first > 0) {
@@ -905,7 +905,7 @@ const ADSX = (() => {
       g += `<text x="${x(i).toFixed(1)}" y="${H - 9}" text-anchor="middle">${esc(a.lab[k])}</text>`;
     });
     // --- the hover layer: a band on the period, one tip naming all four figures (page-kit.js; a gap says "no data") ---
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(`Sales and ad spend per ${a.g} with ACoS and TACOS, ${n ? a.lab[keys[0]] : ''} to ${n ? a.lab[keys[n - 1]] : ''}`)}">`
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(`Sales and ad spend per ${a.g} with ACoS and TACoS, ${n ? a.lab[keys[0]] : ''} to ${n ? a.lab[keys[n - 1]] : ''}`)}">`
       + `<rect class="adx-band hide" y="${T}" height="${H - T - B}" width="${Math.max(0, slot).toFixed(1)}"/>${g}`
       + `<rect class="adx-hit" x="${L}" y="0" width="${Math.max(0, W - L - R)}" height="${H}"/></svg>`;
     const svg = el.firstChild, band = svg.querySelector('.adx-band');
@@ -915,7 +915,7 @@ const ADSX = (() => {
         { c: 'var(--adx-bsales)', t: 'Sales', v: kShort(sales[i]), sq: true },
         { c: 'var(--adx-spend)', t: 'Ad spend', v: spend[i] == null ? null : kShort(spend[i]), sq: true },
         { c: 'var(--adx-acos)', t: 'ACoS', v: acos[i] == null ? null : acos[i].toFixed(1) + '%' },
-        { c: 'var(--adx-tacos)', t: 'TACOS', v: tac[i] == null ? null : tac[i].toFixed(1) + '%' }]),
+        { c: 'var(--adx-tacos)', t: 'TACoS', v: tac[i] == null ? null : tac[i].toFixed(1) + '%' }]),
       mark: i => {
         band.classList.toggle('hide', i < 0);
         if (i >= 0) band.setAttribute('x', (L + i * slot).toFixed(1));
@@ -927,7 +927,7 @@ const ADSX = (() => {
   // bars, the plot.
   function drawBars() {
     chFollow();
-    $('tBars').innerHTML = chartHead('bars', 'Sales, ad spend, ACoS &amp; TACOS', '', '<div class="adx-overall" id="tBarsOverall"></div>')
+    $('tBars').innerHTML = chartHead('bars', 'Sales, ad spend, ACoS &amp; TACoS', '', '<div class="adx-overall" id="tBarsOverall"></div>')
       + `<div class="adx-plot" id="${PLOT.bars}"></div>`;
     plot('bars');
   }

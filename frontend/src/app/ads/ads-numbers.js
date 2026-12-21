@@ -417,3 +417,10 @@ if (typeof document !== 'undefined' && document && document.addEventListener) {
     staLoad().then(adsAsOfRepaint, adsAsOfRepaint);
   });
 }
+
+/* WHO SEES THE DATA NOTES (UI review, 21 Dec 2026). The PPC layout (runtime/ppc-layout.js) shows the developer notes and the
+ * Demo data buttons to an admin only, in its "Data notes" pop-up. ME lives in the app's module scope, out of the layer's
+ * reach, so it asks here on every pass (ME is filled after sign-in). Read only. */
+try {
+  if (typeof window !== 'undefined' && window) Object.defineProperty(window, '__sxAdmin', { configurable: true, value: () => typeof ME !== 'undefined' && !!ME && ME.admin === true });
+} catch (e) { /* no window (a test's sandbox): nothing to tell */ }
