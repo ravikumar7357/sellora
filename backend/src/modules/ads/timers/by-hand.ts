@@ -11,7 +11,11 @@
  *   npm run adsjobs -- nightly --redo-ads           (adsRedo) ask for the ad reports again; nothing else in the pass moves
  *   npm run adsjobs -- nightly --recollect-sessions 8   (sessionsRecollect) ask again for the last 8 finished weeks of sessions
  *   npm run adsjobs -- v2 [--until-done] [--reset]  the second worker (13b), the same way (--reset = v2RunNow)
- *   npm run adsjobs -- match [--until-done] [--reset]   Amazon's own day totals (13c), the same way (--reset = matchRunNow)
+ *   npm run adsjobs -- match [--until-done] [--reset]   Amazon's own day totals (13c), the same way (--reset = matchRunNow);
+ *                                                   since the split (21 Dec 2026) only matchAds
+ *   npm run adsjobs -- matchbiz [--until-done] [--reset] [--allow-first-fill]   match's Business Reports part, matchBiz
+ *                                                   (its own state MATCH_BIZ_STATE); --allow-first-fill: the two-year
+ *                                                   first fill a scheduled pass holds back, once (match.ts matchAllowFill)
  *   npm run adsjobs -- ent                          (entRunNow) one read of the Sponsored Products set-up (13d): adEntities,
  *                                                   and the portfolio names: adPortfolios (UI 5; side_adPortfolios on a side run)
  *   npm run adsjobs -- dec [--until-done] [--reset] search terms / targets / placements, settled and recent (13d; --reset =
@@ -34,7 +38,7 @@
  * all day (live, every 15 minutes) goes instead only in Apps Script's quiet gap, before EVERY tick (its sideGap): with
  * --until-done it waits for a gap — the first one too — a check a minute, at most 30 minutes each time. A gap check may
  * itself wait (the live job watches two of Apps Script's caches for 2 minutes, 12-0): Ctrl-C cuts that wait short too.
- * Every tick goes through the runner (one job_runs row: "nightly" or "side_nightly", "v2" or "side_v2", "match", "ent",
+ * Every tick goes through the runner (one job_runs row: "nightly" or "side_nightly", "v2" or "side_v2", "match", "matchbiz", "ent",
  * "dec" or their side_ names; its lease). Amazon: reads only.
  * Exit 0 = ok, 1 = a tick failed, 2 = refused / not set up. */
 import type { Services } from '../../../core/services.ts';

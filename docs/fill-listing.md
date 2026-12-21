@@ -108,6 +108,25 @@ Until a timer is split, nothing changes for it. CLAUDE.md rules 4 and 12 allow t
 **Order:** 1. matchBiz. 2. the nightly, then v2 a day later (v2 follows the nightly's pass and checks against its
 `weekly`). 3. live.
 
+**Switch 1, matchBiz (split done: `match` = matchAds, `matchbiz` = matchBiz).** The line for `/opt/sellora/.env` (the
+code keeps it in `backend/src/modules/ads/timers/sales-from-amazon.ts`, and a test checks this page names it):
+
+```
+MIRROR_SKIP=lmMeta,lmAplus_SP,lmAplus_CPC,lmAplus_Mods_SP,lmAplus_Mods_CPC,kwScout,matchBiz
+```
+
+- Before it, a check by hand (side copy only), once Apps Script's match pass of the day is over (its `matchBiz` written
+  today after 14:00 and quiet for 30 minutes; the command checks and refuses otherwise):
+  `sudo /opt/sellora/sellora adsjobs matchbiz --until-done`, then `sudo /opt/sellora/sellora parity --side batch-13c-biz`.
+- After it, `adsjobs status` shows `matchbiz: LIVE` and `match: WAITING · not in MIRROR_SKIP: matchAds`. Each day after
+  14:00 `matchbiz` asks for 2 Business Reports (62 days, Ridhi and CPC), next to Apps Script's own pass. `MATCH_STATE` is
+  not used by it: its state is `MATCH_BIZ_STATE`.
+- **First-fill hold (new):** a scheduled `matchbiz` pass never asks for two years of reports. If Sellora's `matchBiz` does
+  not reach back far enough (the mirror never copied it), the pass reads only the 62 days and `adsjobs status` says
+  `first fill HELD for SP|biz, CPC|biz`. Then either let the mirror copy it again (take `matchBiz` out of the line for
+  one mirror pass), or, after checking the 429 count, `sudo /opt/sellora/sellora adsjobs matchbiz --allow-first-fill`
+  (8 reports, 3 asks a tick, once).
+
 **Each switch, on the droplet:**
 
 1. `sudo nano /opt/sellora/.env`: add that step's names to the end of the `MIRROR_SKIP=` line, keeping the six listing

@@ -334,6 +334,7 @@ export const SIDE_BATCHES: Record<string, string[]> = {
   'batch-13a': ['weekly', 'dailyAsin', 'ads', 'adsAsin', 'adsAsinDay', 'srchTerm', 'targeting', 'adGroup', 'placement', 'sessions'],
   'batch-13b': ['v2_weekly', 'v2_dailyAsin', 'v2_adsAsin', 'v2_adsAsinDay'],
   'batch-13c': ['matchBiz', 'matchAds'],                    // matchTick (13c): cumulative — a side copy starts from the mirror's
+  'batch-13c-biz': ['matchBiz'],                            // the sales part alone (timer matchbiz, 21 Dec): the first cache built from Amazon
   'batch-13d': ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'],   // entTick, decTick (the Ads store)
   // batch 12a (lmTick): the fixed names; the part tabs Apps Script's lmMeta names are added after lmMeta when it runs (lmSideNames)
   'batch-12a': ['lmMeta', 'lmAplus_SP', 'lmAplus_CPC'],

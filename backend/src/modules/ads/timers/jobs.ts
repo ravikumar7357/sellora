@@ -6,6 +6,8 @@
  * The scheduler runs a timer only when it is live and TIMERS = 1, always with the REAL names. A timer whose settings are
  * missing is LEFT OUT with the names (both brands' SP-API and Ads logins, and the database).
  *   13a: nightly. 13b: v2. 13c: match. 13d: ent, dec.
+ *   13c split (21 Dec 2026, Vishesh; docs/fill-listing.md "Sales from Amazon"): matchbiz builds matchBiz (sales) and match
+ *        builds matchAds (PPC), each its own timer, so matchBiz can come from Amazon while matchAds is still mirrored.
  *   11b: live — Apps Script's liveSnapshotJob (SalesLive.gs), the sales module's timer: modules/sales/timers/job.ts. It runs
  *        through the same runner, live-or-side rule and by-hand command (sellora adsjobs live).
  *   12a: lm — ListingMatch.gs's lmTick (the Listing cache), the listing module's timer: modules/listing/timers/lm.ts
@@ -28,7 +30,10 @@ import type { J } from '../plumbing.ts';
 import { cacheRead_, hourLocal, timerDeps, todayLocal, type TimerDeps, type TimerLog } from './deps.ts';
 import { DEC_JOB, DEC_JOBS, DEC_KEY, DEC_START_HOUR, decReset, decSave_, decState_, decSummary, decTick } from './dec.ts';
 import { ENT_HOURS, ENT_JOB, entSummary, entTick } from './ent.ts';
-import { MATCH_JOB, MATCH_KEY, MATCH_START_HOUR, matchReset, matchSummary, matchTick, matchWouldFill } from './match.ts';
+import {
+  MATCH_ADS_PART, MATCH_BIZ_JOB, MATCH_BIZ_KEY, MATCH_BIZ_PART, MATCH_JOB, MATCH_KEY, MATCH_START_HOUR, matchAllowFill, matchReset,
+  matchSummary, matchTick, matchWouldFill, type MatchPart,
+} from './match.ts';
 import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightlyTick, nightlyWaiting } from './nightly.ts';
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
 import { LIVE_TIMER } from '../../sales/timers/job.ts';
@@ -192,30 +197,53 @@ async function appsCachesQuiet(ask: AppsScriptAsk, d: TimerDeps, label: string, 
     return { done: true, why: 'Apps Script\'s ' + label + ' for ' + today + ' looks done (' + seen + '; nothing new for 30 minutes)' };
   }
   return { done: false, why: 'Apps Script\'s ' + label + ' for ' + today + ' is not done yet (' + seen + '): it counts as done once '
-    + (names.length > 2 ? 'all are' : 'both are') + ' from today after ' + from.slice(11) + ' and nothing new came for 30 minutes' };
+    + (names.length > 2 ? 'all are' : names.length === 2 ? 'both are' : 'it is') + ' from today after ' + from.slice(11) + ' and nothing new came for 30 minutes' };
+}
+
+/** A side match pass of one part (13c split): never a first fill on the same keys as Apps Script (the side copy must start
+ *  from Sellora's mirrored cache), and only once Apps Script's pass of the day has written the part's cache and gone quiet. */
+async function matchSideDone(ask: AppsScriptAsk, d: TimerDeps, part: MatchPart): Promise<SideCheck> {
+  const fill = await matchWouldFill(d, part);
+  if (fill.length) {
+    const c = part.caches.join(' / ');
+    return { done: false, why: 'a side pass now would be a FIRST FILL for ' + fill.join(', ') + ' (up to 2 years of reports, on the same keys as '
+      + 'Apps Script): Sellora\'s ' + c + (part.caches.length > 1 ? ' do' : ' does') + ' not reach back far enough. Run the mirror first' };
+  }
+  return appsCachesQuiet(ask, d, 'match pass', part.caches, MATCH_START_HOUR);
 }
 
 export const MATCH_TIMER: AdsTimer = {
   name: MATCH_JOB,
-  replaces: 'matchTick (AmazonMatch.gs, every 10 min): Amazon\'s own day totals (matchBiz, matchAds), a pass a day after 14:00',
+  replaces: 'matchTick (AmazonMatch.gs, every 10 min), its Ads console part: matchAds (SP, SB, SD per day), a pass a day after 14:00',
   schedule: { everyMinutes: 10 },
   leaseMs: 7 * MIN,                                   // MATCH_LEASE: another tick within 7 minutes is skipped
   stateKey: MATCH_KEY,
-  writes: ['matchBiz', 'matchAds'],
+  writes: MATCH_ADS_PART.caches,
   waiting: () => [],                                  // it needs no other timer: it can move on its own
-  tick: matchTick,
-  async appsScriptDone(ask, d) {
-    // Never a 2-year first fill on the same keys as Apps Script: the side pass must start from Sellora's copy of the caches.
-    const fill = await matchWouldFill(d);
-    if (fill.length) {
-      return { done: false, why: 'a side pass now would be a FIRST FILL for ' + fill.join(', ') + ' (up to 2 years of reports, on the same keys as '
-        + 'Apps Script): Sellora\'s matchBiz / matchAds do not reach back far enough. Run the mirror first' };
-    }
-    return appsCachesQuiet(ask, d, 'match pass', ['matchBiz', 'matchAds'], MATCH_START_HOUR);
-  },
+  tick: d => matchTick(d, MATCH_ADS_PART),
+  appsScriptDone: (ask, d) => matchSideDone(ask, d, MATCH_ADS_PART),
   passDone: (st, today) => st.day === today && st.phase === 'done',
-  reset: matchReset,
-  summary: matchSummary,
+  reset: d => matchReset(d, MATCH_ADS_PART),
+  summary: st => matchSummary(st, MATCH_ADS_PART.kinds),
+};
+
+/** 13c split (21 Dec 2026): matchTick's Business Reports part, matchBiz — the sales half, the first timer of "Sales from
+ *  Amazon". Its own state (MATCH_BIZ_STATE) and lease (job:matchbiz); a scheduled pass never starts a first fill
+ *  (MATCH_BIZ_PART.holdFirstFill): --allow-first-fill does, once. */
+export const MATCH_BIZ_TIMER: AdsTimer = {
+  name: MATCH_BIZ_JOB,
+  replaces: 'matchTick (AmazonMatch.gs, every 10 min), its Business Reports part: matchBiz (Seller Central by date), a pass a day after 14:00',
+  schedule: { everyMinutes: 10 },
+  leaseMs: 7 * MIN,                                   // MATCH_LEASE, its own: job:matchbiz
+  stateKey: MATCH_BIZ_KEY,
+  writes: MATCH_BIZ_PART.caches,
+  waiting: () => [],                                  // it needs no other timer: it can move on its own
+  tick: d => matchTick(d, MATCH_BIZ_PART),
+  appsScriptDone: (ask, d) => matchSideDone(ask, d, MATCH_BIZ_PART),
+  passDone: (st, today) => st.day === today && st.phase === 'done',
+  reset: d => matchReset(d, MATCH_BIZ_PART),
+  actions: { '--allow-first-fill': d => matchAllowFill(d, MATCH_BIZ_PART) },
+  summary: st => matchSummary(st, MATCH_BIZ_PART.kinds),
 };
 
 /** The 07:00 / 19:00 read that is due by now: today 19:00, today 07:00, or (before 07:00) yesterday 19:00. */
@@ -275,7 +303,7 @@ export const DEC_TIMER: AdsTimer = {
   summary: decSummary,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, ENT_TIMER, DEC_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
  *  job needs the same (the Sales API, the Ads reports). */

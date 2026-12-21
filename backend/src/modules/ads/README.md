@@ -87,7 +87,7 @@ Apps Script runs five timers for the ads screens. They come here in four parts: 
 |---|---|---|---|---|
 | `nightly` (Nightly.gs `nightlyTick`) | every 10 minutes; a fresh pass at the first tick of a new day at or after 05:00 India time (or after `--reset`) | the orders (Sellora's copy of the ERP's); Ridhi's Shopify store (orders, 800 days); per brand 3 × 31-day PPC reports and one 30-day search-term, targeting, ad-group and placement report; the Sponsored Products lists (product ads, ad groups, campaigns); SP Sales & Traffic per week | caches `daily`, `weekly`, `dailyAsin`, `ads`, `adsAsin`, `adsAsinDay`, `srchTerm`, `targeting`, `adGroup`, `placement`, `sessions`; state `NIGHTLY_STATE`; scratch job `nightly` | SHADOW (its steps daily, shop (11a), weekly, adsAsk, adsGet, sess); held until the ERP builds `shopSku` |
 | `v2` (V2Nightly.gs `v2Tick`) | every 10 minutes; a round a day at the first tick at or after 05:00 once the MAIN nightly has started today's pass (or after `--reset`); never while the main nightly is in daily, shop, shopSku, weekly, adsAsk or adsGet | the orders again, now with an orders count; the main `weekly` cache (its check); per brand 3 × 31-day PPC reports WITH ad units (`ppcwu-…`) | caches `v2_weekly`, `v2_dailyAsin`, `v2_adsAsin`, `v2_adsAsinDay`; state `V2N_STATE`; scratch job `v2` | SHADOW |
-| `match` (AmazonMatch.gs `matchTick`) | every 10 minutes; a pass a day at the first tick at or after 14:00 India time (the Pacific day has ended), or after `--reset` | per brand Seller Central's Business Report by date (SP-API Sales & Traffic, PARENT, by day) and the SP, SB and SD campaign reports per day; the last 62 days each pass, the first time two years / as far back as Amazon keeps | caches `matchBiz`, `matchAds` (days replaced, history kept); state `MATCH_STATE` | SHADOW |
+| `match` (AmazonMatch.gs `matchTick`) | every 10 minutes; a pass a day at the first tick at or after 14:00 India time (the Pacific day has ended), or after `--reset` | per brand Seller Central's Business Report by date (SP-API Sales & Traffic, PARENT, by day) and the SP, SB and SD campaign reports per day; the last 62 days each pass, the first time two years / as far back as Amazon keeps | caches `matchBiz`, `matchAds` (days replaced, history kept); state `MATCH_STATE` | SHADOW. **Split 21 Dec 2026** (below): job `match` = the SP, SB, SD part → `matchAds`, `MATCH_STATE`; job `matchbiz` = the Business Reports part → `matchBiz`, `MATCH_BIZ_STATE` |
 | `ent` (AdsEntities.gs `entTick`) | at 07:00 and 19:00 India time (by hand: `adsjobs ent` = `entRunNow`) | per brand eight Sponsored Products lists: keywords, targets, the four kinds of negative, campaigns, ad groups; and (UI 5, 17 Dec 2026, Sellora only) the portfolio names, `POST /portfolios/list` | cache `adEntities` (the Ads store), unchanged; and `adPortfolios` (main store: `{ v, at, err, d: { SP: { at, pf: { id: name }, cp: { campaignId: portfolioId } } } }`, side run: `side_adPortfolios`); no state | SHADOW |
 | `dec` (AdsDecide.gs `decStart` + `decTick`) | every 10 minutes; a pass a day at the first tick at or after 15:00 India time, or after `--reset` | per brand three SUMMARY reports — search terms (`spSearchTerm`), targets (`spTargeting`), placements (`spCampaigns` by placement) — for two windows: settled (37 to 8 days ago) and recent (the last 7 days) | caches `stSettled`, `stRecent`, `tgtSettled`, `tgtRecent`, `plcSettled`, `plcRecent` (the Ads store, one brand replaced per report); state `DEC_STATE` | SHADOW |
 
@@ -119,6 +119,17 @@ after Apps Script's own v2 round wrote `v2_adsAsin` today. `tools/parity.ts --si
 needs no other timer, so it can move on its own. Its caches ADD UP over time (a day is replaced only by a report that
 arrived), so a side run starts from the mirror's copy; a side run that would be a first fill (two years of reports on
 the same keys as Apps Script) is refused. On switch day `MATCH_STATE` is pasted in (`state:copy MATCH_STATE`).
+
+**The split (21 Dec 2026, "Sales from Amazon", docs/fill-listing.md).** `matchBiz` is sales and `matchAds` is PPC, so
+one pass now runs as two timers, each over its own report kinds, with its own state and lease: `matchbiz` (kind `biz` →
+`matchBiz`, `MATCH_BIZ_STATE`) and `match` (kinds `sp`, `sb`, `sd` → `matchAds`, `MATCH_STATE`). The code of a pass is
+the same translation (`matchTick(d, part)`; with no part it is AmazonMatch.gs as one). So `matchbiz` can go live on the
+test server (`matchBiz` in `MIRROR_SKIP`) while `matchAds` is still copied from old Sellora. A pasted state that holds
+the other part's reports (Apps Script's `MATCH_STATE` holds both) has them dropped at the next tick. New, not a
+translation: the **first-fill hold** (`matchbiz` only). It runs next to Apps Script's own matchTick on the same keys,
+so a scheduled pass that would be a first fill (two years of Business Reports) reads the 62-day refresh instead, keeps
+the fill open (`held` in its state; `adsjobs status` says `first fill HELD`), and `sellora adsjobs matchbiz
+--allow-first-fill` (`matchAllowFill`) does the whole fill once.
 
 **ent and dec (13d) need no other timer**, so each can move on its own. ent keeps no state: every run reads everything,
 so a side run is cheap (list calls, no reports) and there is nothing to copy on switch day. dec's reports have Apps
@@ -274,7 +285,8 @@ The report download links (Ads and SP) are Amazon's own storage, fetched plain w
     count as not collected and are downloaded again next tick.
 44. **New, side runs only:** no Apps Script route shows `MATCH_STATE`, so the side gate reads "Apps Script's pass is
     over" off its caches: both written today after 14:00 and nothing new for 30 minutes. A side run that would be a first
-    fill is refused.
+    fill is refused. Since the split (21 Dec 2026) each part's gate looks at its own cache: `match` at `matchAds`,
+    `matchbiz` at `matchBiz`.
 45. **Not ported** (editor-only): `matchSetup` (→ `MIRROR_SKIP`; the first fill is the first pass), `matchStop` (→
     `MIRROR_SKIP`), `matchRunNow` (→ `match --reset`), `matchStatus` (→ `adsjobs status`), `matchDay` / `matchCheck` (→ read
     `?cache=matchBiz` / `?cache=matchAds`), `matchBizFresh` (asks Amazon live; not needed).
