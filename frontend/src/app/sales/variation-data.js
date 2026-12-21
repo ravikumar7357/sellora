@@ -30,8 +30,12 @@ function vinsAtIso(v) {
   } catch (e) { /* unknown */ }
   return '';
 }
-// Tell the screen something new is here (the drawing file sets VINS.onData).
-const vinsTell = what => { try { if (typeof VINS.onData === 'function') VINS.onData(what); } catch (e) { /* the next redraw shows it */ } };
+// Tell the screen something new is here (the drawing file sets VINS.onData). Every other screen built on these figures (Parent
+// Listing Review, 21 Dec 2026) hears it as the page event 'sellora-vins' ({ detail: { what } }), so nobody replaces the other's listener.
+const vinsTell = what => {
+  try { if (typeof VINS.onData === 'function') VINS.onData(what); } catch (e) { /* the next redraw shows it */ }
+  try { if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('sellora-vins', { detail: { what } })); } catch (e) { /* no page */ }
+};
 
 /* ---------- one nightly cache: through the app's shared reader, or straight from the backend on Refresh ---------- */
 async function vinsCacheRead(name, force) {

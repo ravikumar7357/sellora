@@ -1,68 +1,47 @@
-/* ================= SALES · PARENT LISTING REVIEW: one row per parent — last week against its 6-week average, stock, ad spend, action =================
- * Screens: Parent Listing Review (ensurePlaudit runs when the tab opens — core/nav.js), and the card that
- * opens when a parent ASIN is clicked.
- * Does: fetches nothing of its own. It joins what other screens already load — the weekly per-ASIN figures
- * of PPC & Organic (WEEKLY), the listings and quantities of Listing Health (HEALTH), the launch dates
- * (LAUNCH), the BSR snapshot (BSR), the Deal Calendar's photos (D_IMG) and the parent names — into one
- * row per parent (plRows) with a suggested action (plAction: stock first, then traffic, then spend), a
- * TOTAL row that only adds up what can be added (plSubtotal), and draws the sortable, filterable table
- * (renderPlaudit). Refresh stock & ranks pulls the FBA stock report and re-reads the rank snapshot;
- * Export writes the table as CSV.
- * Main functions: plAction, plRows, plSubtotal, renderPlaudit, plCardOpen, ensurePlaudit; helpers
- * plExcludedWeek, plMsg, plThumb, plBsrWeek, plLaunchOf; the plRefresh and plExport handlers. */
+/* ================= SALES · PARENT LISTING REVIEW: one row per parent, its sizes under it — sales, advertising and stock for any period =================
+ * REDESIGNED by Vansh (21 Dec 2026): a deliberate change of New Sellora's own page, not a translation of the old one (frontend/README.md).
+ * Screens: Parent Listing Review (ensurePlaudit runs when the tab opens — core/nav.js), the side panel and the parent card.
+ * THE TABLE: column groups PRODUCT · SALES · ADVERTISING · STOCK (PLR_COLS), a TOTAL row on top, the Product column pinned; each parent
+ * shows its photo, name, "N sizes ▸" (its sizes open under it, with every column) and its parent ASIN (a link to Amazon). Sort by any
+ * column (Sales ↓ first); a column picker (groups and columns, kept per person); Export (Excel) writes every column and every size.
+ * THE BAR: brand, Period (Week · Month · Quarter · Year to date · Custom range), which one (the latest complete by default), Compare
+ * with (Previous period · Same period last year · 6-week average · None). The choice is in the address (#plaudit?p=month&k=2026-11&c=yoy:
+ * links and Back / Forward work) and the last one is kept per person.
+ * THE FIGURES: Variation Insights' own loaders and maths (sales/variation-data.js vinsLoad / vinsLoadMonths, sales/variation-calc.js
+ * vinsBuild) and two nightly caches (dailyAsin, adsAsinDay) for a Custom range inside their 45 days; the sums are sales/plr-calc.js
+ * (plrModel). Parents and sizes: Listing Health (HEALTH); names: parentName; photos: the Deal Calendar's (D_IMG); launch dates
+ * (LAUNCH) for New / Old; ranks (BSR) for "Ranking worse". A figure a source does not hold is "—" with the reason on hover, never 0.
+ * FAST: the first rows come from the last visit's copy (kept per person in this browser) while the figures load; then 25 parent rows
+ * at once, the next two pages in the background, the rest as they are scrolled to (as the big tables of #38); sizes are built only when
+ * a parent is opened; a toggle or the column picker works from the figures already loaded.
+ * Main functions: plAction, ensurePlaudit, renderPlaudit, plrExportSpec, plCardOpen; the plRefresh handler. Cards, story, side panel:
+ * sales/plr-insights.js. Tests: tests/plr-calc-test.js, tests/plr-test.js, tests/sellora-plr-chrome-test.js. */
 
-/* ============ Parent Listing Review ============
- *
- * One row per parent: how last week went against the parent's own recent average, how new the
- * listing is, and how long the stock on hand will last at that rate.
- *
- * Nothing here is fetched. Every figure comes from what other tabs already load — the weekly grid's
- * per-ASIN history, the health snapshot's listings and quantities, and the parent names — so opening
- * this tab costs a render, not a round trip.
- */
 const PL_NEW_DAYS = 120;                 // a listing counts as "New" for this long after it goes live
-const PL_AVG_WEEKS = 6;                  // the average each week is judged against
+const PL_AVG_WEEKS = 6;                  // the 6-week average (plr-calc.js plrCmp 'avg6')
 
 /**
- * Weeks that are not normal weeks, and so have no business in an average.
- *
- * A Prime Day week trades at several times its own baseline. Leaving it in the six-week average
- * lifts the bar for every week after it, and each of those then reports a fall that never happened —
- * the listing did not collapse, the average did.
- *
- * A WHOLE WEEK goes, not just the event days. The average is built from week totals, and subtracting
- * four days out of one would need per-ASIN daily figures going back further than they are kept. The
- * window then reaches one week further back so the average is still over six real weeks, and the
- * tooltip says which weeks were dropped rather than quietly using a different period.
- *
- * Add a row here for the next one — Black Friday, next year's Prime Day — and nothing else changes.
+ * Weeks that are not normal weeks, and so have no business in an average (the 6-week average leaves them out and reaches one week
+ * further back). Add a row here for the next one — Black Friday, next year's Prime Day — and nothing else changes.
  */
 const PL_EXCLUDE = [
   { from: '2026-06-23', to: '2026-06-26', why: 'Prime Day' },
 ];
-
 /** Does the Sun–Sat week starting `wk` touch any of the excluded ranges? */
 function plExcludedWeek(wk) {
   const end = sdShift(wk, 6);
   return PL_EXCLUDE.find(range => wk <= range.to && end >= range.from) || null;
 }
-const PL_WEEKS_PER_MONTH = 52 / 12;      // DOS is months of cover, not days — see plRows()
 
-let PL_SORT = { k: 'runRate', dir: -1 };   // the column sorted on (k) and its direction (1 up, -1 down)
-let PL_RENDER = { rows: [], defs: [] };    // what is on screen: the rows, the column definitions and the total — for the card and the export
-
-/* Thresholds behind the suggested action. Named, because a bare 0.6 buried in a condition is a
- * number nobody can argue with — and these are all worth arguing with. */
+/* Thresholds behind the suggested action (per WEEK; a longer period scales them by its weeks). */
 const PL_LOW_COVER = 1;        // months of stock under which restocking is the only thing that matters
 const PL_HIGH_COVER = 6;       // months over which stock is money sitting still
-const PL_TRAFFIC_DROP = 0.6;   // last week's sessions as a share of the 6-week average
+const PL_TRAFFIC_DROP = 0.6;   // sessions as a share of the comparison's
 const PL_CVR_POOR = 0.01;      // 1% — these listings normally run 2–3%
-const PL_MIN_SESS = 300;       // sessions needed before a conversion rate means anything at all
+const PL_MIN_SESS = 300;       // sessions a week needed before a conversion rate means anything at all
 const PL_TINY_SPEND = 5;       // dollars a week below which "is it advertised" is really "no"
 
-// Red is money leaving or a listing that cannot ship; amber is worth a look this week; green is an
-// opportunity rather than a problem. "Steady" and "New" are deliberately colourless — a page where
-// everything is highlighted highlights nothing.
+// Red is money leaving or a listing that cannot ship; amber is worth a look; green is an opportunity. "Steady" and "New" are colourless.
 const PL_ACT_TAG = {
   'Restock — out':  '<span class="ui-badge is-bad">Restock — out</span>',
   'Restock — low':  '<span class="ui-badge is-warn">Restock — low</span>',
@@ -77,150 +56,65 @@ const PL_ACT_TAG = {
 };
 
 /**
- * What to do about this parent, from stock, traffic and ad spend — in that order of priority.
- *
- * The order is the point. There is no sense advising a bid change on something that ships next
- * month, so stock is asked first; traffic second, because paying to send people to a page that
- * cannot convert them is the most expensive mistake here; and spend last.
- *
- * Every branch refuses to speak about a figure it does not have. A parent whose ad report was never
- * pulled gets no advice about its budget, because "spend nothing on this" and "we never looked" are
- * not the same sentence.
+ * What to do about this parent, from stock, traffic and ad spend — in that order of priority (the old page's rules, for the period
+ * chosen: the per-week thresholds scale with its weeks). Every branch refuses to speak about a figure it does not have.
+ * row: { u, s, sp (null = no ad figures), ss, ssC (the comparison's sessions), q (stock), dos (days of stock), ch, type, ageDays }
+ * ctx: { weeks: the period in weeks, pw: 'in Dec 13–19', cw: 'the 6-week average' } → { a: the action (a key of PL_ACT_TAG), why }
  */
-// → { a: the action's name (a key of PL_ACT_TAG), why: one sentence for the tooltip }, from one row of plRows.
-function plAction(row) {
-  const sold = row.lwUnits > 0 || row.lwSales > 0;
-  const spendKnown = row.lwSpend != null;
-  const advertised = spendKnown && row.lwSpend > PL_TINY_SPEND;
-  const cvr = row.lwSess > 0 ? row.lwUnits / row.lwSess : null;
+function plAction(row, ctx) {
+  const c = ctx || {}, weeks = c.weeks > 0 ? c.weeks : 1, pw = c.pw || 'in the period', cw = c.cw || 'the comparison';
+  const sold = row.u > 0 || row.s > 0;
+  const spendKnown = row.sp != null;
+  const advertised = spendKnown && row.sp > PL_TINY_SPEND * weeks;
+  const cvr = row.ss > 0 ? row.u / row.ss : null;
+  const months = row.dos == null || row.dos === Infinity ? null : row.dos / 30.4;
+  const money = v => '$' + Math.round(v).toLocaleString('en-US');
 
   /* --- stock first: nothing else is actionable if it cannot ship --- */
-  if (row.stock === 0 && sold) {
-    return { a: 'Restock — out', why: 'Sold last week and there is no FBA stock left.'
-      + (advertised ? ` Ads are still spending $${Math.round(row.lwSpend)} a week on it.` : '') };
+  if (row.q === 0 && sold) {
+    return { a: 'Restock — out', why: 'Sold ' + pw + ' and there is no FBA stock left.' + (advertised ? ` Ads are still spending (${money(row.sp)} ${pw}).` : '') };
   }
-  if (row.dos != null && row.dos < PL_LOW_COVER) {
-    return { a: 'Restock — low', why: `About ${row.dos.toFixed(1)} month of cover at last week's rate.` };
+  if (months != null && months < PL_LOW_COVER) {
+    return { a: 'Restock — low', why: `About ${Math.round(row.dos)} days of cover at the rate ${pw}.` };
   }
-
-  /* --- then traffic --- */
-  // `r.lwSess != null` is not belt and braces. Last week's sessions can be UNKNOWN while the average
-  // is known, and `null < number` is `0 < number` — so a week Amazon has not reported yet would have
-  // been announced as "Sessions down 100%", from no data at all.
-  if (row.avgSess > 0 && row.lwSess != null && row.lwSess < row.avgSess * PL_TRAFFIC_DROP) {
-    const pct = Math.round((1 - row.lwSess / row.avgSess) * 100);
-    return { a: 'Traffic drop', why: `Sessions down ${pct}% on the 6-week average. Check rank and`
-      + ' impression share before touching price.' };
+  /* --- then traffic (a comparison with no session figure says nothing about traffic) --- */
+  if (row.ssC > 0 && row.ss != null && row.ss < row.ssC * PL_TRAFFIC_DROP) {
+    return { a: 'Traffic drop', why: `Sessions down ${Math.round((1 - row.ss / row.ssC) * 100)}% on ${cw}. Check rank and impression share before touching price.` };
   }
-  if (cvr != null && row.lwSess >= PL_MIN_SESS && cvr < PL_CVR_POOR) {
-    return { a: 'Fix the page', why: `${row.lwSess.toLocaleString('en-US')} sessions converted at `
-      + `${(cvr * 100).toFixed(1)}%. The traffic is arriving and not buying — images, price and`
-      + ' reviews, not budget.' };
+  if (cvr != null && row.ss >= PL_MIN_SESS * weeks && cvr < PL_CVR_POOR) {
+    return { a: 'Fix the page', why: `${Math.round(row.ss).toLocaleString('en-US')} sessions converted at ${(cvr * 100).toFixed(1)}%. The traffic is arriving and not buying — images, price and reviews, not budget.` };
   }
-
   /* --- then the money --- */
-  if (advertised && !sold) {
-    return { a: 'Cut spend', why: `$${Math.round(row.lwSpend)} spent last week and nothing sold.` };
+  if (advertised && !sold) return { a: 'Cut spend', why: `${money(row.sp)} spent ${pw} and nothing sold.` };
+  if (advertised && row.s > 0 && row.sp / row.s > 0.5) {
+    return { a: 'Spend too high', why: `Ad spend is ${Math.round(row.sp / row.s * 100)}% of this parent's sales. Pull bids back before adding anything else.` };
   }
-  if (advertised && row.lwSales > 0 && row.lwSpend / row.lwSales > 0.5) {
-    return { a: 'Spend too high', why: `Ad spend is ${Math.round(row.lwSpend / row.lwSales * 100)}% of`
-      + ' this parent\'s sales. Pull bids back before adding anything else.' };
+  if (spendKnown && !advertised && sold && months != null && months > PL_HIGH_COVER) {
+    return { a: 'Add budget', why: `Selling with no ad spend and ${months.toFixed(1)} months of stock sitting there. This is the cheapest place to put money.` };
   }
-  if (spendKnown && !advertised && sold && row.dos != null && row.dos > PL_HIGH_COVER) {
-    return { a: 'Add budget', why: `Selling with no ad spend and ${row.dos.toFixed(1)} months of stock`
-      + ' sitting there. This is the cheapest place to put money.' };
+  if (months != null && months > PL_HIGH_COVER && row.ch != null && row.ch < 0) {
+    return { a: 'Overstocked', why: `${months.toFixed(1)} months of cover and sales falling against ${cw}. Deal, price or budget — something has to move it.` };
   }
-  if (row.dos != null && row.dos > PL_HIGH_COVER && row.diff != null && row.diff < 0) {
-    return { a: 'Overstocked', why: `${row.dos.toFixed(1)} months of cover and sales falling. Deal,`
-      + ' price or budget — something has to move it.' };
-  }
-
-  if (row.type === 'New') {
-    return { a: 'New — watch', why: `Live ${row.ageDays} days. Too early to judge; leave it running.` };
-  }
-  return { a: 'Steady', why: 'Nothing in stock, traffic or spend stands out this week.' };
+  if (row.type === 'New') return { a: 'New — watch', why: `Live ${row.ageDays} days. Too early to judge; leave it running.` };
+  return { a: 'Steady', why: 'Nothing in stock, traffic or spend stands out ' + pw + '.' };
 }
 
 // The message line under the controls: grey normally, red when bad is true; blank text clears it.
 function plMsg(text, bad) {
   const msg = $('plMsg');
+  if (!msg) return;
   msg.textContent = text || '';
   msg.className = bad ? 'err' : 'muted';
 }
-
-/**
- * The same Amazon media URL, asked for at a size this grid can actually use.
- *
- * The Deal Calendar draws 30px and asks for 80. These cells are 76px, so they ask for 160 — double,
- * for a sharp picture on a retina screen — rather than pulling the 500px original for every row.
- */
+/** The same Amazon media URL at a size this table can use (160 px: sharp on a retina screen), rather than the 500 px original. */
 function plThumb(url) {
   const str = String(url || '');
   const match = str.match(/^(https?:\/\/[^?#]*\/images\/[A-Za-z]\/[^./]+)(\._[A-Za-z0-9,_-]+_)?(\.(?:jpg|jpeg|png|gif|webp))(\?[^#]*)?$/i);
   return match ? `${match[1]}._SL160_${match[3]}${match[4] || ''}` : str;
 }
-
-// Opening the tab: make sure everything the rows are built from is loaded (listings, parent names, launch
-// dates, ranks, photos, weekly figures, last night's merge), then draw.
-async function ensurePlaudit() {
-  if (typeof plrxShell === 'function') plrxShell();   // the insights' skeletons while the data loads (plr-insights.js)
-  if (!H_LOADED) {
-    plMsg('Loading listings…');
-    await loadHealthCache();
-  }
-  if (!PNAME_LOADED) await loadParentNames();
-  try {
-    await loadLaunch();
-  } catch (e) { /* manual launch dates are optional here */ }
-  if (!BSR_LOADED) {
-    plMsg('Loading ranks…');
-    await loadBsrCache();
-  }
-  // Photos live with the Deal Calendar, fetched once for the whole account and shared. Loading the
-  // document is cheap; it is only the catalogue fetch behind "Fetch images" that costs anything.
-  if (!Object.keys(D_IMG).length) {
-    plMsg('Loading photos…');
-    try {
-      await loadDeals();
-    } catch (e) {}
-  }
-  if (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) {
-    plMsg('Loading weekly sales…');
-    await loadWeekly();
-  }
-  // The same nightly merge the PPC tab does, sharing its throttle — so sales and sessions here are
-  // last night's without anybody pressing anything, and opening both tabs does not read twice.
-  if (!W_BUSY && Date.now() - W_NIGHT_RUN > 600000) {
-    plMsg('Bringing in last night\'s figures…');
-    try {
-      await wNightly();
-    } catch (e) { /* whatever is stored still renders */ }
-  }
-  plMsg('');
-  renderPlaudit();
-}
-
-/** The newest BSR snapshot week that actually has readings, across both brands. */
-function plBsrWeek() {
-  const weeks = allWeeks();
-  for (let i = weeks.length - 1; i >= 0; i--) {
-    if (Object.keys(BSR.SP[weeks[i]] || {}).length
-      || Object.keys(BSR.CPC[weeks[i]] || {}).length) return weeks[i];
-  }
-  return weeks[weeks.length - 1] || '';
-}
-
 /**
- * When a parent's listing went live, and how sure we are of it.
- *
- * Two sources, in order of authority. The date somebody typed into the launch dialog wins, because
- * it is a deliberate statement about when the product was actually launched. Failing that, Amazon's
- * own open-date off the listings report — the earliest across the parent's children, since a parent
- * is as old as its oldest child.
- *
- * A parent with neither is reported as unknown rather than quietly filed under Old. "We never
- * recorded when this went live" and "this is an established listing" are different facts, and only
- * one of them is a reason to stop worrying about it.
+ * When a parent's listing went live: the date typed into the launch dialog wins; else Amazon's open date off the listings report (the
+ * earliest of its children). Neither → unknown, never quietly "Old".
  */
 function plLaunchOf(brand, parent, kids) {
   const manual = LAUNCH[brand] && LAUNCH[brand][parent] && LAUNCH[brand][parent].launch;
@@ -233,581 +127,786 @@ function plLaunchOf(brand, parent, kids) {
   return { date: earliest, sure: false };
 }
 
-// Build the rows: one per parent of the brands chosen, with last week, the 6-week average, stock, months of
-// cover, launch age, BSR and the suggested action; then filter and sort them as the controls say.
-// → { rows, lastWeek, avgWeeks, bsrWeek, skipped, weekly }.
-function plRows() {
-  const plrx = typeof PLRX !== 'undefined' ? PLRX : null;   // plr-insights.js: the chosen week and the card (28 Nov 2026)
-  // --- the controls ---
-  const brandSel = $('plBrand').value;
-  const brands = adBrands().filter(b => brandSel === 'ALL' || b === brandSel);
-  const typeSel = $('plType').value;
-  const search = $('plFilter').value.trim().toLowerCase();
+/* ==================================================================================================================
+ * THE COLUMNS: group, key, heading, format, shown by default, the reason family for "—" (ad · sess · cmp · stock), the tooltip.
+ * ================================================================================================================== */
+const PLR_GROUPS = [['product', 'Product'], ['sales', 'Sales'], ['ads', 'Advertising'], ['stock', 'Stock']];
+const PLR_COLS = [
+  { k: 'product', g: 'product', t: 'Product', fixed: 1, def: 1 },
+  { k: 's', g: 'sales', t: 'Sales', f: 'money', def: 1, tip: 'Sales in the period (Variation Insights\' figures: the nightly weekly cache, or the monthly orders for Month, Quarter and Year to date).' },
+  { k: 'share', g: 'sales', t: 'Share of sales', f: 'pct', bar: 1, def: 1, tip: '% of all sales of the brand choice.' },
+  { k: 'ch', g: 'sales', t: 'Change', f: 'chg', def: 1, why: 'cmp', tip: 'Sales against the comparison: % and $.' },
+  { k: 'u', g: 'sales', t: 'Units', f: 'int', def: 1 },
+  { k: 'ss', g: 'sales', t: 'Sessions', f: 'int', def: 1, why: 'sess', tip: 'Amazon\'s sessions (weekly figures: a period needs whole weeks).' },
+  { k: 'cvr', g: 'sales', t: 'Conversion', f: 'pct', def: 1, why: 'sess', tip: 'Units ÷ sessions.' },
+  { k: 'sp', g: 'ads', t: 'Ad spend', f: 'money', def: 1, why: 'ad', tip: 'Sponsored Products spend on the parent\'s ASINs.' },
+  { k: 'spShare', g: 'ads', t: 'Share of total ad spend', f: 'pct', bar: 1, def: 1, why: 'ad', tip: '% of ALL ad spend of the brand choice.' },
+  { k: 'spPar', g: 'ads', t: 'Share of parent\'s ad spend', f: 'pct', why: 'ad', kidOnly: 1, tip: 'A size\'s % of its parent\'s ad spend (size rows only).' },
+  { k: 'spCh', g: 'ads', t: 'Ad spend change', f: 'chgAd', why: 'cmpAd', tip: 'Ad spend against the comparison: % and $ (up is amber: more money going out).' },
+  { k: 'as', g: 'ads', t: 'Ad sales', f: 'money', why: 'ad', tip: 'Sales Amazon credits to the ads.' },
+  { k: 'adShare', g: 'ads', t: 'Ad share of sales', f: 'pct', why: 'ad', tip: 'Ad sales ÷ sales.' },
+  { k: 'acos', g: 'ads', t: 'ACoS', f: 'pct', def: 1, why: 'ad', tip: 'Ad spend ÷ ad sales.' },
+  { k: 'tacos', g: 'ads', t: 'TACoS', f: 'pct', def: 1, why: 'ad', tip: 'Ad spend ÷ total sales.' },
+  { k: 'roas', g: 'ads', t: 'ROAS', f: 'x', why: 'ad', tip: 'Ad sales ÷ ad spend.' },
+  { k: 'im', g: 'ads', t: 'Impressions', f: 'int', why: 'ad' },
+  { k: 'c', g: 'ads', t: 'Clicks', f: 'int', why: 'ad' },
+  { k: 'ctr', g: 'ads', t: 'CTR', f: 'pct', why: 'ad', tip: 'Clicks ÷ impressions.' },
+  { k: 'cpc', g: 'ads', t: 'CPC', f: 'money2', why: 'ad', tip: 'Ad spend ÷ clicks.' },
+  { k: 'ao', g: 'ads', t: 'Ad orders', f: 'int', why: 'ad' },
+  { k: 'adCvr', g: 'ads', t: 'Ad conversion', f: 'pct', why: 'ad', tip: 'Ad orders ÷ clicks.' },
+  { k: 'q', g: 'stock', t: 'Stock', f: 'int', def: 1, why: 'stock', tip: 'The saved FBA stock (Listing Health / Inventory Age; Refresh stock & ranks pulls it again).' },
+  { k: 'dos', g: 'stock', t: 'Days of stock', f: 'days', def: 1, why: 'stock', tip: 'Stock ÷ the period\'s average units a day.' },
+];
+const PLR_TEXT_SORT = { product: 1 };
+const PLR_PAGE = 25;                     // parent rows per page (the first at once, two more in the background, the rest when reached)
 
-  // --- the weeks: last week, and the six the average is built from ---
-  // Completed weeks only, newest last. The week in progress is excluded everywhere on this tab: on a
-  // Monday it would otherwise show every listing collapsing against its own six-week average.
-  const all = WEEKLY.weeks.length ? WEEKLY.weeks : wWeeksList(26);
-  const thisWeek = wKeyOfDate(sdToday());
-  const doneAll = all.filter(w => w < thisWeek);
-  // The 📅 week picker (plr-insights.js): a chosen completed week is "last week", its average the six weeks up to it. None = the latest, as before.
-  const done = plrx && plrx.week && doneAll.includes(plrx.week) ? doneAll.filter(w => w <= plrx.week) : doneAll;
-  const lastWeek = done[done.length - 1] || '';
-  // Last week is last week whatever happened in it — that is the figure you came to look at. Only
-  // the AVERAGE skips event weeks, and reaches further back so it still spans six real ones.
-  const avgWeeks = done.filter(w => !plExcludedWeek(w)).slice(-PL_AVG_WEEKS);
-  const skipped = done.slice(done.indexOf(avgWeeks[0]) >= 0 ? done.indexOf(avgWeeks[0]) : 0)
-    .filter(w => w <= lastWeek && plExcludedWeek(w))
-    .map(w => wLabel(w) + ' (' + plExcludedWeek(w).why + ')');
+// The screen's state
+const PLR = {
+  view: { b: '', p: 'week', k: '', c: 'avg6', from: '', to: '' },
+  sort: { k: 's', dir: -1 }, open: new Set(), cols: null,
+  D: null, Dv: '', M: null, Mv: '', adsDay: null, info: null,
+  rows: [], total: null, max: {}, drawn: 0, gen: 0, io: null,
+  ready: false, loading: null, wired: false, snap: false, snapAt: 0, t0: 0, firstMs: 0,
+};
 
-  // --- the children of each parent (from the health snapshot) ---
-  // Children grouped under their parent, from the health snapshot: it is the only place that knows
-  // which SKU belongs to which ASIN belongs to which parent, and it carries the quantities too.
+/* ---------- small helpers ---------- */
+const plrEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
+const plrMe = () => String((typeof ME !== 'undefined' && ME && ME.email) || 'someone').toLowerCase();
+const plrStoreGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
+const plrStoreSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode or full: this visit only */ } };
+const PLR_KEY = { view: () => 'sellora.plr.view.' + plrMe(), cols: () => 'sellora.plr.cols.' + plrMe(), snap: () => 'sellora.plr.snap.' + plrMe() };
+const plrVisible = () => { const p = $('panePlaudit'); return !!p && !p.classList.contains('hide'); };
+const plrBrands = () => (typeof adBrands === 'function' ? adBrands() : ['SP', 'CPC']);
+const plrBrandSel = () => { const b = PLR.view.b, all = plrBrands(); return b === 'SP' || b === 'CPC' ? (all.includes(b) ? [b] : all) : all; };
+const plrViewKey = () => [PLR.view.b, PLR.view.p, PLR.view.k, PLR.view.c, PLR.view.from, PLR.view.to].join('|');
+
+/* ==================================================================================================================
+ * THE VIEW: from the address, else the person's last choice, else Week against the 6-week average (the old page's view).
+ * ================================================================================================================== */
+const PLR_KIND_OK = k => PLR_KINDS.some(x => x[0] === k);
+const PLR_CMP_OK = c => PLR_CMPS.some(x => x[0] === c);
+// The comparisons a kind of period can have at all (the data may still refuse one: plrCmp says why)
+function plrCmpWhy(p, c) {
+  if (c === 'avg6' && p !== 'week') return 'The 6-week average is a weekly baseline: pick Week to compare with it.';
+  if (c === 'yoy' && p === 'week') return 'Sellora keeps 26 weeks of weekly figures per product, so a week a year ago has none. Pick Month, Quarter or Year to date.';
+  if (c === 'prev' && p === 'ytd') return 'Year to date has no previous period of the same kind: compare with the same period last year.';
+  return '';
+}
+function plrViewFix(v) {
+  const o = Object.assign({ b: '', p: 'week', k: '', c: '', from: '', to: '' }, v || {});
+  if (!PLR_KIND_OK(o.p)) o.p = 'week';
+  if (!PLR_CMP_OK(o.c)) o.c = o.p === 'week' ? 'avg6' : o.p === 'ytd' ? 'yoy' : 'prev';
+  if (plrCmpWhy(o.p, o.c)) o.c = o.p === 'ytd' ? 'yoy' : 'prev';
+  if (o.b !== 'SP' && o.b !== 'CPC') o.b = plrBrands().length > 1 ? 'ALL' : plrBrands()[0] || 'SP';
+  if (o.p !== 'week' && o.p !== 'month' && o.p !== 'quarter') o.k = '';
+  if (o.p !== 'custom') { o.from = ''; o.to = ''; }
+  return o;
+}
+function plrViewRead() {
+  const h = typeof pkHashGet === 'function' ? pkHashGet('plaudit') : {};
+  if (h.p) return plrViewFix(h);
+  const saved = plrStoreGet(PLR_KEY.view(), null);
+  return plrViewFix(saved || {});
+}
+// Write the view into the address (push: a Back step; replace: no step) and keep the person's choice (not the week itself: a week
+// later the latest week is the one wanted).
+function plrViewWrite(push) {
+  const v = PLR.view;
+  plrStoreSet(PLR_KEY.view(), { b: v.b, p: v.p, c: v.c, from: v.from, to: v.to });
+  if (typeof TAB_NOW !== 'undefined' && TAB_NOW !== 'plaudit') return;
+  try {
+    const want = pkHref('plaudit', { b: v.b, p: v.p, k: v.k, c: v.c, from: v.from, to: v.to });
+    if (location.hash === want) return;
+    const how = push && (typeof TAB_HASH === 'undefined' || TAB_HASH === 'push') ? 'pushState' : 'replaceState';
+    history[how](history.state, '', location.pathname + location.search + want);
+  } catch (e) { /* no address to write */ }
+}
+function plrColsRead() {
+  const saved = plrStoreGet(PLR_KEY.cols(), null);
+  const keys = Array.isArray(saved) ? saved.filter(k => PLR_COLS.some(c => c.k === k)) : PLR_COLS.filter(c => c.def).map(c => c.k);
+  return new Set(['product', ...keys]);
+}
+const plrColsShown = () => PLR_COLS.filter(c => c.fixed || PLR.cols.has(c.k));
+
+/* ==================================================================================================================
+ * THE FIGURES: Variation Insights' model (one shared loader), rebuilt only when what was read changes.
+ * ================================================================================================================== */
+function plrDataVer() {
+  const L = typeof VINS !== 'undefined' ? VINS.L : null;
+  if (!L) return '';
+  const M = VINS.mon, ads = M && M.adMState ? Object.values(M.adMState).map(x => Object.values(x).join('')).join('/') : '';
+  return [L.at, M ? (M.done ? 'd' + M.at : M.err ? 'e' : 'l') : '-', ads, JSON.stringify(L.stockAt || {}), Object.values(L.c || {}).map(c => (c && c.at) || '').join(',')].join('|');
+}
+function plrModelD() {
+  const v = plrDataVer();
+  if (!v) return null;
+  if (PLR.D && PLR.Dv === v) return PLR.D;
+  PLR.D = vinsBuild(vinsRawOf(VINS.L, VINS.mon));
+  PLR.Dv = v;
+  PLR.M = null;
+  return PLR.D;
+}
+// The extras plr-calc.js takes: the daily caches (a Custom range), whether the monthly orders are still being read, the ad months pending
+function plrExtras() {
+  const L = VINS.L, today = L.today, daily = L.c.dailyAsin && L.c.dailyAsin.d;
+  const M = VINS.mon, adWait = {};
+  if (M && M.ad && M.ad.jobs) M.ad.jobs.forEach(j => { if (!j.done) (adWait[j.b] || (adWait[j.b] = {}))[j.m] = true; });
+  const A = PLR.adsDay;
+  return { today, yest: vinsAdd(today, -1), daily: daily && daily.d, dailyFrom: (daily && daily.from) || vinsAdd(today, -45),
+    adsDay: A && A.d, adsDayFrom: A && A.from, adsDayTo: A && A.to, monLoading: !!(M && !M.done && !M.err), adWait };
+}
+// A child ASIN's parent, from Listing Health (an ASIN with no parent recorded is its own parent)
+function plrParentMap() {
+  const src = [HEALTH.SP && HEALTH.SP.rows, HEALTH.CPC && HEALTH.CPC.rows];
+  if (PLR.pm && PLR.pmSrc && PLR.pmSrc[0] === src[0] && PLR.pmSrc[1] === src[1]) return PLR.pm;
+  const m = {};
+  ['SP', 'CPC'].forEach(b => ((HEALTH[b] && HEALTH[b].rows) || []).forEach(r => {
+    const a = String(r.asin || '').trim().toUpperCase(), p = String(r.parent || '').trim().toUpperCase();
+    if (!a) return;
+    const k = b + '|' + a;
+    if (p && (!m[k] || m[k] === a)) m[k] = p;
+    else if (!m[k]) m[k] = a;
+  }));
+  PLR.pm = m; PLR.pmSrc = src;
+  return m;
+}
+// the monthly ad reports Amazon is still building: the reason shown for missing ad figures changes with them
+function plrAdWaitKey() {
+  const A = typeof VINS !== 'undefined' && VINS.mon && VINS.mon.ad;
+  return A ? A.state + ':' + A.jobs.filter(j => !j.done).map(j => j.b + j.m).join(',') : '';
+}
+function plrModelNow() {
+  const D = plrModelD();
+  if (!D) return null;
+  const key = PLR.Dv + '#' + plrViewKey() + '#' + (PLR.adsDay ? PLR.adsDay.at : '') + '#' + (H_LOADED ? 'h' : '') + '#' + plrAdWaitKey();
+  if (PLR.M && PLR.Mv === key) return PLR.M;
+  const pm = plrParentMap(), v = PLR.view;
+  const health = {};
+  ['SP', 'CPC'].forEach(b => { health[b] = (HEALTH[b] && HEALTH[b].rows) || []; });
+  PLR.M = plrModel({ D, X: plrExtras(), kind: v.p, key: v.k, from: v.from, to: v.to, cmp: v.c, brands: plrBrandSel(),
+    parentOf: (b, a) => pm[b + '|' + a] || a, health });
+  PLR.Mv = key;
+  PLR.dec = '';
+  return PLR.M;
+}
+// Each parent's name, photo, launch age and suggested action (the names, photos and launch dates may land after the figures)
+function plrDecorate(M) {
+  const key = PLR.Mv + '#' + (PNAME_LOADED ? 1 : 0) + Object.keys(D_IMG).length + '#' + Object.keys(LAUNCH.SP || {}).length + Object.keys(LAUNCH.CPC || {}).length;
+  if (PLR.dec === key) return;
+  PLR.dec = key;
+  const today = sdToday(), span = M.span, c = M.cmpSpan;
+  const ctx = { weeks: span.nDays / 7, pw: 'in ' + span.label, cw: c && c.ok ? (c.avg ? 'the 6-week average' : c.label) : 'the comparison' };
   const kidsOf = {};
-  brands.forEach(b => ((HEALTH[b] && HEALTH[b].rows) || []).forEach(row => {
-    const parentId = row.parent || row.asin || row.sku;
-    if (!parentId) return;
-    (kidsOf[b + '|' + parentId] || (kidsOf[b + '|' + parentId] = [])).push(row);
+  ['SP', 'CPC'].forEach(b => ((HEALTH[b] && HEALTH[b].rows) || []).forEach(r => {
+    const p = String(r.parent || r.asin || r.sku || '').trim().toUpperCase();
+    if (p) (kidsOf[b + '|' + p] || (kidsOf[b + '|' + p] = [])).push(r);
   }));
-
-  // --- the weekly figures of each parent (from the weekly store, added up over its children) ---
-  // Sales, units, sessions and page views roll up from the weekly store, which is keyed by CHILD
-  // ASIN. Anything the health snapshot has never seen still gets a row of its own rather than being
-  // dropped — a product missing from an audit is worse than one standing on its own.
-  const weekly = {};
-  Object.entries(WEEKLY.rows).forEach(([asin, row]) => {
-    if (!brands.includes(row.brand)) return;
-    const key = row.brand + '|' + wParentOf(asin);
-    const into = weekly[key] || (weekly[key] = {});
-    Object.entries(row.weeks || {}).forEach(([wk, cell]) => wAddCell(into[wk] || (into[wk] = {}), cell));
+  M.rows.forEach(r => {
+    const kids = kidsOf[r.key] || [];
+    r.title = parentName(r.brand, r.parent, (kids[0] && kids[0].title) || '') || r.parent;
+    r.img = D_IMG[r.parent] || '';
+    const L = plLaunchOf(r.brand, r.parent, kids);
+    r.launch = L.date; r.launchSure = L.sure;
+    r.ageDays = L.date ? Math.floor((Date.parse(today + 'T00:00:00Z') - Date.parse(L.date + 'T00:00:00Z')) / 86400000) : null;
+    r.type = r.ageDays == null ? '?' : r.ageDays < PL_NEW_DAYS ? 'New' : 'Old';
+    const act = plAction(r, ctx);
+    r.action = act.a; r.why = act.why;
+    // the names the cards, the panel and the old card read (plr-insights.js)
+    r.stock = r.q; r.lwSales = r.s; r.lwUnits = r.u; r.lwSpend = r.sp; r.lwSess = r.ss; r.avgSales = r.sC; r.avgSess = r.ssC; r.diff = r.ch;
   });
-
-  // --- one row per parent ---
-  const keys = new Set([...Object.keys(kidsOf), ...Object.keys(weekly)]);
-  const today = sdToday();
-  const bsrWeek = plBsrWeek();
-  const out = [];
-
-  keys.forEach(key => {
-    const cut = key.indexOf('|');
-    const brand = key.slice(0, cut);
-    const parent = key.slice(cut + 1);
-    const kids = kidsOf[key] || [];
-    const byWeek = weekly[key] || {};
-
-    // last week, and the averages
-    const lw = byWeek[lastWeek] || {};
-    const sum = field => avgWeeks.reduce((acc, w) => acc + ((byWeek[w] || {})[field] || 0), 0);
-    const nWeeks = avgWeeks.length || 1;
-    const avgSales = sum('rev') / nWeeks;
-    const avgUnits = sum('u') / nWeeks;
-    // Averaged over the weeks that ACTUALLY have a session figure, not over all six. Dividing by six
-    // when only two weeks were ever collected reports a third of the real traffic — and reports it
-    // confidently. No week with a figure means no average at all.
-    const sessWeeks = avgWeeks.filter(w => (byWeek[w] || {}).sessions != null);
-    const avgSess = sessWeeks.length
-      ? sessWeeks.reduce((acc, w) => acc + (byWeek[w].sessions || 0), 0) / sessWeeks.length : null;
-    const avgPv = sessWeeks.length
-      ? sessWeeks.reduce((acc, w) => acc + (byWeek[w].pv || 0), 0) / sessWeeks.length : null;
-    const lwSales = lw.rev || 0;
-    const lwUnits = lw.u || 0;
-    // The six weeks the average is built from, week by week. An average is impossible to argue with
-    // until you can see its parts — one enormous week and six ordinary ones give the same number as
-    // a steady decline, and they mean completely different things.
-    const parts = avgWeeks
-      .map(w => wLabel(w) + ' $' + Math.round((byWeek[w] || {}).rev || 0).toLocaleString('en-US'))
-      .join(' · ');
-
-    // UNKNOWN and ZERO stay apart. A week whose ad report was never pulled has no `spend` at all —
-    // flattening that to 0 would report a parent as costing nothing to advertise, which is a much
-    // more confident claim than the data supports.
-    const lwSpend = lw.spend == null ? null : lw.spend;
-
-    // 52-week run rate is last week annualised — the same thing the working sheet does. It answers
-    // "at this week's pace, what is this parent worth in a year", not "what did it earn last year".
-    const runRate = lwSales * 52;
-
-    // Against its own recent average, not against last year. Nothing to divide by means no number: a
-    // parent that sold nothing for six weeks and something this week has not grown by a percentage
-    // anybody can act on.
-    const diff = avgSales > 0 ? (lwSales - avgSales) / avgSales : null;
-
-    // stock and months of cover
-    const stock = kids.reduce((acc, row) => acc + (row.qty || 0), 0);
-    // DOS means MONTHS of cover here, which is what the sheet this replaces has always meant by it:
-    // stock over last week's units gives weeks, turned into months. No sales last week means no rate
-    // to divide by, so the answer is unknown rather than infinite.
-    const dos = lwUnits > 0 ? stock / lwUnits / PL_WEEKS_PER_MONTH : null;
-
-    // launch date → age → New / Old / unknown
-    const launchInfo = plLaunchOf(brand, parent, kids);
-    const ageDays = launchInfo.date
-      ? Math.floor((Date.parse(today + 'T00:00:00Z') - Date.parse(launchInfo.date + 'T00:00:00Z')) / 86400000)
-      : null;
-    const type = ageDays == null ? '?' : (ageDays < PL_NEW_DAYS ? 'New' : 'Old');
-
-    // The same name the BSR and Deal tabs show, from the same helper — a hand-typed name first, then
-    // the seller's own Amazon parent name, then a child's title marked "~". One product must not be
-    // called three different things on three tabs.
-    const title = parentName(brand, parent, (kids[0] && kids[0].title) || '');
-    const kidWithAsin = kids.find(row => row.asin);
-
-    // BSR belongs to a child; the snapshot already stores the best rank in the family per parent.
-    const bsrCell = (BSR[brand] && BSR[brand][bsrWeek] && BSR[brand][bsrWeek][parent]) || null;
-
-    out.push({
-      brand, parent, child: kidWithAsin ? kidWithAsin.asin : '', title,
-      img: D_IMG[parent] || '',
-      bsr: bsrCell && bsrCell.rank ? bsrCell.rank : null,
-      bsrCat: (bsrCell && bsrCell.cat) || '',
-      type, launch: launchInfo.date, launchSure: launchInfo.sure, ageDays,
-      // Same rule as lwSpend above: a week whose Sales & Traffic report has not been collected has
-      // no session figure, and 0 would say "nobody visited this listing" — a claim the data does not
-      // make. It reads as a dead listing sitting next to real units and real sales.
-      runRate,
-      lwSess: lw.sessions == null ? null : lw.sessions,
-      lwPv: lw.pv == null ? null : lw.pv,
-      lwUnits, lwSales, lwSpend,
-      avgSess, avgPv, avgUnits, avgSales, diff, stock, dos, parts,
-    });
-  });
-
-  // --- the action, then the filters, the budget share and the sort ---
-  // Worked out before filtering, so the action dropdown has something to filter ON.
-  out.forEach(row => {
-    const act = plAction(row);
-    row.action = act.a;
-    row.why = act.why;
-  });
-  // Sales Alerts' confirmed drops for this week (plr-insights.js: they put a parent on the 📉 Sales down card, never ✅ Healthy)
-  if (typeof plrxMark === 'function') plrxMark(out, lastWeek);
-
-  let rows = out;
-  if (typeSel !== 'ALL') rows = rows.filter(row => row.type === typeSel);
-  const every = rows;   // the brand's parents for the week and type, before the action / card / search filters (the insights read these)
-  const actSel = $('plAct').value;
-  // (28 Nov 2026) A search looks through EVERY parent: the Action filter and a card (plr-insights.js) are set aside while it is typed.
-  // A card picks the actions itself, in place of the Action filter.
-  if (search) { /* every parent */ }
-  else if (plrx && plrx.card && typeof plrxFilter === 'function') rows = plrxFilter(rows);
-  else if (actSel === 'TODO') rows = rows.filter(row => row.action !== 'Steady' && row.action !== 'New — watch');
-  else if (actSel !== 'ALL') rows = rows.filter(row => row.action === actSel);
-  if (search) rows = rows.filter(row => (row.parent + ' ' + row.child + ' ' + row.title).toLowerCase().includes(search));
-
-  const sortKey = PL_SORT.k;
-  const dir = PL_SORT.dir;
-  // Budget share is each parent's slice of the ad spend ACROSS WHAT IS ON SCREEN, so it answers
-  // "where is the money going" for the view you are looking at — not for a catalogue you have just
-  // filtered away. Worked out after filtering, for that reason.
-  const totSpend = rows.reduce((acc, row) => acc + (row.lwSpend || 0), 0);
-  rows.forEach(row => {
-    row.share = (row.lwSpend != null && totSpend > 0) ? row.lwSpend / totSpend : null;
-  });
-
-  // text columns alphabetically, numbers numerically with unknowns at the bottom (or top, descending)
-  rows.sort((a, b) => (typeof a[sortKey] === 'string')
-    ? String(a[sortKey] || '').localeCompare(String(b[sortKey] || '')) * dir
-    : ((a[sortKey] == null ? -Infinity : a[sortKey]) - (b[sortKey] == null ? -Infinity : b[sortKey])) * dir);
-  return { rows, lastWeek, avgWeeks, bsrWeek, skipped, weekly, every };
+  if (typeof plrxMark === 'function') plrxMark(M.rows, span.from, span.to);
 }
 
-/**
- * The subtotal across whatever is on screen.
- *
- * Counts and money add up. Ratios do NOT: the subtotal's difference is worked out from the summed
- * sales, never averaged from each row's percentage, or a parent doing $40 a week would pull the
- * total as hard as one doing $40,000. Rank and months of cover have no meaningful total at all, so
- * they are left blank rather than filled with a number that would only ever mislead.
- */
-function plSubtotal(rows, avgWeeks, weeklyByKey) {
-  // --- the plain sums ---
-  const total = {
-    lwSess: 0, lwPv: 0, lwUnits: 0, lwSales: 0,
-    avgSess: 0, avgPv: 0, avgUnits: 0, avgSales: 0,
-    stock: 0,
-  };
-  rows.forEach(row => Object.keys(total).forEach(key => {
-    total[key] += row[key] || 0;
-  }));
-  // The session fields can be UNKNOWN rather than zero (see plRows). A total of nothing-known has to
-  // be a dash: printing 0 there would announce that the whole brand got no traffic, which is exactly
-  // the wrong conclusion to hand somebody looking at a screen full of dashes.
-  ['lwSess', 'lwPv', 'avgSess', 'avgPv'].forEach(key => {
-    if (!rows.some(row => row[key] != null)) total[key] = null;
-  });
-  // --- the week-by-week parts, the ratios, the spend ---
-  // The same week-by-week breakdown for the total, so an odd average can be traced to the week that
-  // caused it without opening a single row.
-  // The `|| 0` MUST wrap only the value being added. Written as `acc + x.rev || 0` it binds as
-  // `(acc + x.rev) || 0`, so the first parent with nothing that week turns the running total into
-  // NaN and then into zero — which is exactly what it did, and every week read $0.
-  total.parts = (avgWeeks || []).map(w => {
-    const weekSum = rows.reduce((acc, row) => {
-      const cell = ((weeklyByKey || {})[row.brand + '|' + row.parent] || {})[w];
-      return acc + ((cell && cell.rev) || 0);
-    }, 0);
-    return wLabel(w) + ' $' + Math.round(weekSum).toLocaleString('en-US');
-  }).join(' · ');
-  total.runRate = total.lwSales * 52;
-  total.diff = total.avgSales > 0 ? (total.lwSales - total.avgSales) / total.avgSales : null;
-  // Spend totals only over the parents whose ad figures are actually known, and says so by staying
-  // blank when none are. Adding the knowns and printing it beside a full parent count would read as
-  // the whole account's spend when it is only part of it.
-  const known = rows.filter(row => row.lwSpend != null);
-  total.lwSpend = known.length ? known.reduce((acc, row) => acc + row.lwSpend, 0) : null;
-  total.share = total.lwSpend == null ? null : 1;             // the view's spend is 100% of itself
-  total.spendKnown = known.length;
-  total.n = rows.length;
-  return total;
+/* ==================================================================================================================
+ * OPENING THE TAB: the last visit's copy at once (or skeletons), every source read at the same time, the table as soon as the figures
+ * and Listing Health are in; names, photos, launch dates, ranks and the daily ad figures redraw it as they land.
+ * ================================================================================================================== */
+async function ensurePlaudit() {
+  PLR.t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (!PLR.wired) plrWire();
+  const before = plrViewKey();
+  PLR.view = plrViewRead();
+  if (!PLR.cols) PLR.cols = plrColsRead();
+  plrBarDraw();
+  if (typeof plrxShell === 'function') plrxShell();
+  if (PLR.ready) { if (before !== plrViewKey()) PLR.open.clear(); renderPlaudit(); plrViewWrite(false); return; }
+  if (!plrSnapPaint()) plrSkeleton();
+  plrViewWrite(false);
+  if (!PLR.loading) PLR.loading = plrLoadAll().finally(() => { PLR.loading = null; });
+  return PLR.loading;
 }
-
-// Draw the table: the message line and its tooltip, the head with the TOTAL row pinned under it, one row
-// per parent, the sort clicks. Keeps what it drew in PL_RENDER for the card and the export.
-function renderPlaudit() {
-  // --- formatters (a dash for unknown) ---
-  const esc = str => String(str == null ? '' : str)
-    .replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
-  const money = value => (value == null ? '<span class="ui-dim">—</span>' : '$' + Math.round(value).toLocaleString('en-US'));
-  const nf = value => (value == null ? '<span class="ui-dim">—</span>' : Math.round(value).toLocaleString('en-US'));
-  const pct = value => (value == null ? '<span class="ui-dim">—</span>'
-    : '<span class="' + (value < 0 ? 'ui-neg' : 'ui-pos') + '">' + (value > 0 ? '+' : '') + (value * 100).toFixed(0) + '%</span>');
-
-  // --- the rows ---
-  wRenderCheck();
-  const plInfo = plRows();
-  const { rows, lastWeek, avgWeeks, bsrWeek, skipped, weekly } = plInfo;
-  if (typeof PLRX !== 'undefined') PLRX.info = plInfo;
-
-  if (!lastWeek) {
-    $('plTable').innerHTML = '<tbody><tr><td class="ui-empty">'
-      + 'No completed week stored yet — open Product Performance once and let it load (or its old view, and Refresh).</td></tr></tbody>';
-    plMsg('');
-    if (typeof plrxAfter === 'function') plrxAfter(null, plInfo);
+async function plrLoadAll() {
+  plMsg('Loading the figures…');
+  const side = [];
+  // the figures (Variation Insights' loader: catalogue, weekly caches, stock, Sales Dashboard's days)
+  const vins = vinsLoad(false).then(() => { if (VINS.err && !VINS.L) throw new Error(VINS.err); });
+  const health = H_LOADED ? Promise.resolve() : loadHealthCache();
+  side.push(PNAME_LOADED ? null : loadParentNames().catch(() => {}));
+  side.push(loadLaunch().catch(() => {}));
+  side.push(BSR_LOADED ? null : loadBsrCache().catch(() => {}));
+  side.push(Object.keys(D_IMG).length ? null : loadDeals().catch(() => {}));
+  side.push(plrAdsDayLoad());
+  side.filter(Boolean).forEach(p => p.then(() => { if (PLR.ready && plrVisible()) plrSoon(); }));
+  try {
+    await Promise.all([vins, health]);
+  } catch (e) {
+    plMsg('The figures could not be read: ' + ((e && e.message) || e) + '. Press Refresh stock & ranks or open the tab again.', true);
+    plrEmptyState('error', 'The figures could not be read', (e && e.message) || String(e));
     return;
   }
-
-  // --- the message line: the week, with the details in its tooltip ---
-  const tot = plSubtotal(rows, avgWeeks, weekly);
-  const nNew = rows.filter(row => row.type === 'New').length;
-  const nUnk = rows.filter(row => row.type === '?').length;
-  // Just the week. The parent count is already in the TOTAL row, and the rest — which rank snapshot,
-  // how many are new, how many have no launch date — is worth having but not worth a line of prose
-  // above every visit, so it moves into the tooltip.
-  const msg = $('plMsg');
-  msg.textContent = wLabel(lastWeek);
-  msg.className = 'muted';
-  msg.title = rows.length + ' parents · ' + avgWeeks.length + '-week average'
-    + (avgWeeks.length ? ' (' + wLabel(avgWeeks[0]) + ' onwards)' : '')
-    + (skipped.length ? ' · skipping ' + skipped.join(', ') : '')
-    + (bsrWeek ? ' · ranks from ' + bsrWeek : ' · no rank snapshot yet')
-    + ' · ' + nNew + ' new (live under ' + PL_NEW_DAYS + ' days)'
-    + (nUnk ? ' · ' + nUnk + ' with no launch date on record' : '');
-  // A dropped week changes what the "6wk" columns mean, so it is said on screen, not only on hover.
-  if (skipped.length) msg.textContent += ' · avg excl. ' + skipped.join(', ');
-
-  /* ORDER HERE, THE SUBTOTAL ROW AND THE BODY BELOW ARE ALL WRITTEN BY HAND AND MUST MATCH.
-   * Nothing compares them at runtime, so a column moved in one place and not the other two puts every
-   * heading over the wrong data — which is exactly what had happened on another tab once.
-   * Listing Type and Action moved to the far right on 2026-09-01; they are read once in a while,
-   * while the four on the left are what every row is identified by. */
-  const COLS = [
-    { k: 'parent', t: 'Parent ASIN', frz: 'frz' },
-    { k: 'child', t: 'Child ASIN', frz: 'frz2' },
-    { k: 'img', t: 'Image', noSort: 1, frz: 'frz3' },
-    { k: 'title', t: 'Parent Title', frz: 'frz4' },
-    { k: 'bsr', t: 'BSR', num: 1, tip: 'Best rank in the family, from the latest snapshot. Lower is better.' },
-    { k: 'runRate', t: '52wk Run Rate', num: 1, tip: 'Last week&#39;s sales × 52.' },
-    { k: 'lwSess', t: 'LW Sessions', num: 1 },
-    { k: 'lwPv', t: 'LW Page Views', num: 1 },
-    { k: 'lwUnits', t: 'LW Units', num: 1 },
-    { k: 'lwSales', t: 'LW Sales', num: 1 },
-    { k: 'lwSpend', t: 'LW Ad Spend', num: 1,
-      tip: 'Sponsored Products spend last week. A dash means that week\'s ad report has not been pulled — '
-        + 'not that nothing was spent.' },
-    { k: 'share', t: 'Budget Share %', num: 1, tip: 'This parent\'s slice of the ad spend across the rows on screen.' },
-    { k: 'avgSess', t: '6wk Sessions', num: 1 },
-    { k: 'avgPv', t: '6wk Page Views', num: 1 },
-    { k: 'avgUnits', t: '6wk Units', num: 1 },
-    { k: 'avgSales', t: '6wk Sales', num: 1 },
-    { k: 'diff', t: 'Difference', num: 1, tip: 'Last week against the 6-week average.' },
-    { k: 'stock', t: 'FBA Stock', num: 1 },
-    { k: 'dos', t: 'DOS', num: 1, tip: 'Months of cover: stock ÷ last week&#39;s units.' },
-    { k: 'type', t: 'Listing Type' },
-    { k: 'action', t: 'Action',
-      tip: 'Stock is asked first, then traffic, then spend — there is no point changing a bid on something that '
-        + 'ships next month. Hover a cell for the reason.' },
-  ];
-
-  // --- the head: the title row, then the TOTAL row ---
-  const arrow = key => (PL_SORT.k === key ? (PL_SORT.dir > 0 ? ' ↑' : ' ↓') : '');
-  const head = '<thead><tr>' + COLS.map(col =>
-    '<th class="' + (col.num ? 'num' : '') + (col.frz ? ' ' + col.frz : '') + '"'
-    + (col.noSort ? '' : ' data-pl-sort="' + col.k + '"')
-    + (col.tip ? ' title="' + col.tip + '"' : '')
-    + '>' + col.t + (col.noSort ? '' : arrow(col.k)) + '</th>').join('') + '</tr>'
-    // The subtotal sits in the HEAD so it stays put while the rows scroll under it — the whole point
-    // of a total is being able to read it without going back to the top.
-    + '<tr class="subtot">'
-    + '<th class="frz">TOTAL</th><th class="frz2">' + tot.n + ' parent' + (tot.n === 1 ? '' : 's') + '</th>'
-    + '<th class="frz3"></th><th class="frz4"></th>'      // image, title
-    + '<th></th>'                                          // BSR has no meaningful total
-    + '<th class="num">' + money(tot.runRate) + '</th>'
-    + '<th class="num">' + nf(tot.lwSess) + '</th><th class="num">' + nf(tot.lwPv) + '</th>'
-    + '<th class="num">' + nf(tot.lwUnits) + '</th><th class="num">' + money(tot.lwSales) + '</th>'
-    + '<th class="num">' + money(tot.lwSpend) + '</th>'
-    + '<th class="num">' + (tot.share == null ? '<span class="ui-dim">—</span>' : '100%') + '</th>'
-    + '<th class="num">' + nf(tot.avgSess) + '</th><th class="num">' + nf(tot.avgPv) + '</th>'
-    + '<th class="num">' + nf(tot.avgUnits) + '</th>'
-    + '<th class="num" title="' + esc(tot.parts) + '">' + money(tot.avgSales) + '</th>'
-    + '<th class="num">' + pct(tot.diff) + '</th>'
-    + '<th class="num">' + nf(tot.stock) + '</th><th></th>'   // stock, DOS
-    + '<th></th><th></th>'                                  // listing type, action
-    + '</tr></thead>';
-
-  const TYPE_TAG = {
-    New: '<span class="ui-badge is-ok">New</span>',
-    Old: '<span class="muted">Old</span>',
-    '?': '<span class="ui-badge">—</span>',
-  };
-
-  // --- the body: one row per parent, in the same column order ---
-  // The rows drawn: the top 15 (plr-insights.js plrxLimit), every match of a search or a card, or all after "Show other N".
-  const lim = typeof plrxLimit === 'function' ? plrxLimit(rows, $('plFilter').value.trim()) : { shown: rows, rest: 0 };
-  const body = lim.shown.map(row => '<tr data-pl-row="' + esc(row.brand + '|' + row.parent) + '">'
-    + '<td class="frz"><span class="pl-open" data-pl-parent="' + esc(row.parent) + '" tabindex="0"'
-      + ' role="button" title="Open everything known about this parent">' + esc(row.parent) + '</span></td>'
-    + '<td class="frz2">' + esc(row.child) + '</td>'
-    + '<td class="frz3 sa-pl-piccell">' + (row.img
-        ? '<img src="' + esc(plThumb(row.img)) + '" loading="lazy" decoding="async" alt=""'
-          + ' class="sa-pl-pic">'
-        : '<span class="ui-dim">—</span>') + '</td>'
-    // Clipped rather than wrapped: a long product name was stretching the column past everything
-    // worth reading. The full name stays in the tooltip.
-    + '<td class="frz4 ui-name sa-pl-title"'
-      + ' title="' + esc(row.title) + '">' + esc(row.title) + '</td>'
-    + '<td class="num"' + (row.bsrCat ? ' title="' + esc(row.bsrCat) + '"' : '') + '>'
-      + (row.bsr ? row.bsr.toLocaleString('en-US') : '<span class="ui-dim">—</span>') + '</td>'
-    + '<td class="num">' + money(row.runRate) + '</td>'
-    + '<td class="num">' + nf(row.lwSess) + '</td><td class="num">' + nf(row.lwPv) + '</td>'
-    + '<td class="num">' + nf(row.lwUnits) + '</td><td class="num">' + money(row.lwSales) + '</td>'
-    + '<td class="num">' + money(row.lwSpend) + '</td>'
-    + '<td class="num">'
-      + (row.share == null ? '<span class="ui-dim">—</span>' : (row.share * 100).toFixed(1) + '%') + '</td>'
-    + '<td class="num">' + nf(row.avgSess) + '</td><td class="num">' + nf(row.avgPv) + '</td>'
-    + '<td class="num">' + nf(row.avgUnits) + '</td>'
-    + '<td class="num" title="' + esc(row.parts) + '">' + money(row.avgSales) + '</td>'
-    + '<td class="num">' + pct(row.diff) + '</td>'
-    + '<td class="num">' + nf(row.stock) + '</td>'
-    + '<td class="num">' + (row.dos == null ? '<span class="ui-dim">—</span>' : row.dos.toFixed(1)) + '</td>'
-    + '<td title="' + esc(row.launch
-        ? (row.launchSure ? 'Launched ' : 'Amazon open date ') + row.launch + ' · ' + row.ageDays + ' days ago'
-        : 'No launch date recorded, and the listings report has no open date for it either') + '">'
-      + TYPE_TAG[row.type]
-      + (row.launch && !row.launchSure ? ' <span class="ui-note">auto</span>' : '')
-    + '</td>'
-    + '<td title="' + esc(row.why) + '" class="nowrap">'
-      + (PL_ACT_TAG[row.action] || esc(row.action)) + '</td>'
-    + '</tr>').join('');
-
-  $('plTable').innerHTML = head + '<tbody>' + (body
-    || '<tr><td colspan="' + COLS.length + '" class="ui-empty">'
-      + 'Nothing matches that filter.</td></tr>')
-    + '</tbody>';
-  PL_RENDER = { rows, defs: COLS, total: tot };
-
-  // --- sort on a heading click: the same column flips the direction; a new one starts up (text) or down ---
-  $('plTable').querySelectorAll('[data-pl-sort]').forEach(th => th.onclick = () => {
-    const k = th.dataset.plSort;
-    const text = (k === 'parent' || k === 'child' || k === 'title' || k === 'type');
-    PL_SORT = { k, dir: PL_SORT.k === k ? -PL_SORT.dir : (text ? 1 : -1) };
-    renderPlaudit();
-  });
-
-  // Pin the TOTAL row directly under the title row. Measured in rAF, not synchronously: reading a
-  // height here would force a full layout of the table that was just inserted.
-  requestAnimationFrame(() => {
-    const firstTh = $('plTable').querySelector('thead tr:first-child th');
-    const top = (firstTh ? Math.round(firstTh.getBoundingClientRect().height) : 0) || 34;
-    $('plTable').querySelectorAll('thead tr.subtot th').forEach(th => {
-      th.style.top = top + 'px';
-    });
-  });
-  if (typeof plrxAfter === 'function') plrxAfter(lim, plInfo);
+  PLR.ready = true;
+  if (plrNeedsMonths()) vinsLoadMonths();
+  plMsg('');
+  renderPlaudit();
+}
+// The ad figures per day (the nightly adsAsinDay cache, shared with Sales Alerts through baCall): only a Custom range uses them
+async function plrAdsDayLoad() {
+  try {
+    const r = await baCall({ cache: 'adsAsinDay' });
+    const data = (r && r.data) || {}, d = data.d || {};
+    let to = '';
+    Object.values(d).forEach(byA => Object.values(byA || {}).forEach(byDay => Object.keys(byDay || {}).forEach(k => { if (k > to) to = k; })));
+    PLR.adsDay = { d, from: data.from || '', to, at: data.at || 'read' };
+  } catch (e) { PLR.adsDay = { d: null, from: '', to: '', at: 'failed' }; }
+}
+const plrNeedsMonths = () => PLR.view.p === 'month' || PLR.view.p === 'quarter' || PLR.view.p === 'ytd' || (PLR.view.p === 'custom' && PLR.view.from && PLR.view.from < vinsAdd(sdToday(), -45));
+// One redraw for several things landing in the same moment
+function plrSoon() {
+  if (PLR.soon) return;
+  PLR.soon = true;
+  const go = () => { PLR.soon = false; if (plrVisible()) renderPlaudit(); };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go); else setTimeout(go, 0);
 }
 
-// Every control redraws as it changes.
-// A new Action choice replaces a card (plr-insights.js). Added first, so it runs before the redraw.
-$('plAct').addEventListener('input', () => { if (typeof PLRX !== 'undefined') PLRX.card = ''; });
-['plBrand', 'plType', 'plAct', 'plFilter'].forEach(id => $(id).addEventListener('input', renderPlaudit));
+/* ==================================================================================================================
+ * THE BAR: Period, which one, Compare with — drawn from the figures loaded (a kind with no figures yet still shows, and loads them).
+ * ================================================================================================================== */
+function plrBarDraw() {
+  const box = $('plPeriod');
+  if (!box) return;
+  const v = PLR.view, D = PLR.ready ? plrModelD() : null;
+  const seg = (name, list, cur, attr, why) => `<div class="plr-seg" role="radiogroup" aria-label="${name}">` + list.map(([k, t]) => {
+    const no = why ? why(k) : '';
+    return `<button type="button" role="radio" class="plr-segb${k === cur ? ' is-on' : ''}" ${attr}="${k}" aria-checked="${k === cur}"${no ? ` aria-disabled="true" title="${plrEsc(no)}"` : ''} tabindex="${k === cur ? 0 : -1}">${plrEsc(t)}</button>`;
+  }).join('') + '</div>';
+  let pick = '';
+  if (v.p === 'week' || v.p === 'month' || v.p === 'quarter') {
+    const keys = D ? plrKeys(D, v.p) : [];
+    const word = { week: 'week', month: 'month', quarter: 'quarter' }[v.p];
+    pick = `<select id="plPick" class="plr-pick" aria-label="Which ${word}"${keys.length ? '' : ' disabled'}>`
+      + (keys.length ? keys.map((x, i) => `<option value="${i ? x.key : ''}"${(v.k ? x.key === v.k : !i) ? ' selected' : ''}>${plrEsc(x.label)}${i ? '' : ' (latest)'}</option>`).join('')
+        : `<option>${v.p === 'week' || !D ? 'Loading…' : 'Reading the monthly orders…'}</option>`) + '</select>';
+  } else if (v.p === 'custom') {
+    const yest = vinsAdd(sdToday(), -1);
+    pick = `<span class="plr-range"><input type="date" id="plFrom" aria-label="First day" value="${plrEsc(v.from)}" max="${yest}"><span aria-hidden="true">–</span>`
+      + `<input type="date" id="plTo" aria-label="Last day" value="${plrEsc(v.to)}" max="${yest}"></span>`;
+  }
+  box.innerHTML = seg('Period', PLR_KINDS, v.p, 'data-plr-p') + pick
+    + '<span class="plr-vs">Compare with</span>' + seg('Compare with', PLR_CMPS, v.c, 'data-plr-c', c => plrCmpWhy(v.p, c));
+  const sel = $('plBrand');
+  if (sel && sel.value !== v.b) sel.value = v.b;
+}
+function plrSetView(patch, push) {
+  const was = plrViewKey();
+  PLR.view = plrViewFix(Object.assign({}, PLR.view, patch));
+  if (plrViewKey() === was) return;
+  PLR.open.clear();
+  plrViewWrite(push !== false);
+  plrBarDraw();
+  if (PLR.ready && plrNeedsMonths()) vinsLoadMonths();
+  renderPlaudit();
+}
 
-/* ---------- one parent, everything known about it ------------------------------------------
- *
- * The table is twenty-one columns wide and most of it is off screen at any moment. Deciding what to
- * do about a parent means reading last week AGAINST the six-week average, the stock and the ad spend
- * together — and that is four horizontal scrolls apart. This is the same row, standing still.
- *
- * It invents nothing: every figure here is the one already in the row. Where the row has no value
- * the card says so rather than printing a zero, because "no ad report pulled yet" and "nothing was
- * spent" are different answers and only one of them is a reason to act.
- */
-// Open the card for one parent (by parent ASIN) from the rows on screen: photo, title, action, six tiles, and
-// last week against the 6-week average per metric.
-function plCardOpen(parent) {
-  const row = (PL_RENDER.rows || []).find(each => each.parent === parent);
-  if (!row) return;
-  // --- formatters ---
-  const esc = str => String(str == null ? '' : str)
-    .replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
-  const money = value => (value == null ? '<span class="ui-dim">—</span>' : '$' + Math.round(value).toLocaleString('en-US'));
-  const nf = value => (value == null ? '<span class="ui-dim">—</span>' : Math.round(value).toLocaleString('en-US'));
-
-  // Last week against the six-week average, per metric. The percentage is worked out here rather
-  // than taken from r.diff — that one is the SALES difference, and printing it beside sessions
-  // would put one number under four headings.
-  const cmp = (label, lw, avg, fmt) => {
-    const format = fmt || nf;
-    const change = (avg > 0 && lw != null) ? (lw - avg) / avg * 100 : null;
-    const cls = change == null ? 'muted' : (change >= 0 ? 'pl-up' : 'pl-dn');
-    return `<tr><td>${label}</td><td class="num">${format(lw)}</td><td class="num">${format(avg)}</td>`
-      + `<td class="num ${cls}">${change == null ? '<span class="ui-dim">—</span>'
-          : (change >= 0 ? '+' : '') + change.toFixed(0) + '%'}</td></tr>`;
+/* ==================================================================================================================
+ * DRAWING: the head (groups, columns, TOTAL), the first page of rows, the rest in the background; the message line; the insights.
+ * ================================================================================================================== */
+const PLR_NA = '<span class="ui-dim">—</span>';
+const plrNa = why => `<span class="ui-dim plr-na" title="${plrEsc(why || 'No figure')}">—</span>`;
+function plrFmt(f, v) {
+  if (v == null || (typeof v === 'number' && !isFinite(v) && v !== Infinity)) return null;
+  switch (f) {
+    case 'money': return vinsMoney(v);
+    case 'money2': return '$' + v.toFixed(2);
+    case 'pct': return vinsPct(v);
+    case 'int': return vinsInt(v);
+    case 'x': return v.toFixed(2) + '×';
+    case 'days': return vinsDaysTxt(v);
+    default: return String(v);
+  }
+}
+// Why a cell is "—": the column's family, the row, the model
+function plrWhy(col, r, M) {
+  const cmp = M.cmpSpan || {};
+  if (col.k === 'spPar') return r.child ? (r.sp == null ? M.adWhy : 'The parent spent nothing on ads in this period.') : 'Shown on the size rows: each size\'s % of its parent\'s ad spend.';
+  if (col.why === 'ad') {
+    if (r.sp == null) return M.adWhy || 'No ad figures for this period.';
+    if (col.k === 'acos' || col.k === 'roas') return 'No ad ' + (col.k === 'acos' ? 'sales' : 'spend') + ' in this period: it cannot be worked out.';
+    if (col.k === 'ctr') return 'No impressions in this period.';
+    if (col.k === 'cpc' || col.k === 'adCvr') return 'No clicks in this period.';
+    if (col.k === 'tacos' || col.k === 'adShare') return 'No sales in this period.';
+    if (col.k === 'spShare') return 'The brand choice spent nothing on ads in this period.';
+    return M.adWhy;
+  }
+  if (col.why === 'sess') return r.ss == null ? (M.sessWhy || 'No sessions for this period.') : 'No sessions in this period: conversion cannot be worked out.';
+  if (col.why === 'cmp') return cmp.none ? 'No comparison chosen.' : !cmp.ok ? cmp.why : 'Nothing sold in ' + cmp.label + ': no change to work out.';
+  if (col.why === 'cmpAd') return cmp.none ? 'No comparison chosen.' : !cmp.ok ? cmp.why : r.sp == null ? M.adWhy : r.spC == null ? (M.cmpAdWhy || 'No ad figures for ' + cmp.label + '.') : 'No ad spend in ' + cmp.label + ': no change to work out.';
+  if (col.why === 'stock') return r.q == null ? 'No saved stock for ' + (r.child ? 'this size' : 'these sizes') + ' (merchant-fulfilled, or not in the stock report).' : 'No stock and no sales.';
+  if (col.k === 'share') return 'No sales in this period.';
+  return 'No figure';
+}
+// One change cell: % and $ (Change: green up, red down; Ad spend change: amber up, red down)
+function plrChg(pct, d, ad) {
+  if (pct == null && d == null) return null;
+  const up = (d || 0) >= 0, cls = up ? (ad ? 'is-amber' : 'is-up') : 'is-down';
+  const money = d == null ? '' : (d >= 0 ? '+' : '−') + vinsMoney(Math.abs(d));
+  return `<span class="plr-chg ${cls}">${pct == null ? '' : `<b>${vinsChg(pct)}</b>`}${money ? `<small>${money}</small>` : ''}</span>`;
+}
+const plrWaste = r => r.spShare != null && r.share != null && r.spShare >= VINS_CFG.wasteRatio * r.share && r.spShare - r.share >= VINS_CFG.wastePts;
+function plrCell(col, r, M) {
+  if (col.kidOnly && !r.child) return `<td class="num plr-c-${col.k}">${plrNa(plrWhy(col, r, M))}</td>`;
+  let html = null;
+  if (col.f === 'chg') html = r.ch == null && r.d == null ? null : plrChg(r.ch, r.d, false);
+  else if (col.f === 'chgAd') html = r.spCh == null && r.spD == null ? null : plrChg(r.spCh, r.spD, true);
+  else html = plrFmt(col.f, r[col.k]);
+  if (html == null) return `<td class="num plr-c-${col.k}">${plrNa(plrWhy(col, r, M))}</td>`;
+  if (col.bar) {
+    const max = PLR.max[col.k] || 0, w = max > 0 ? Math.max(2, Math.min(100, r[col.k] / max * 100)) : 0;
+    const dot = col.k === 'spShare' && plrWaste(r)
+      ? `<i class="plr-dot" role="img" aria-label="Spending more than it earns" title="${plrEsc(vinsPct(r.spShare) + ' of the ad spend for ' + vinsPct(r.share) + ' of sales: spending more than it earns.')}"></i>` : '';
+    html = `<span class="plr-barcell">${dot}<span class="plr-bar" aria-hidden="true"><i style="--w:${w.toFixed(1)}%"></i></span><span class="plr-bv">${html}</span></span>`;
+  }
+  return `<td class="num plr-c-${col.k}">${html}</td>`;
+}
+function plrProductCell(r) {
+  const both = PLR.view.b === 'ALL' && plrBrands().length > 1;
+  const pic = r.img ? `<img class="plr-pic" src="${plrEsc(plThumb(r.img))}" alt="" loading="lazy" decoding="async">` : `<span class="plr-pic plr-nopic" aria-hidden="true">${plrEsc(String(r.title || r.parent).replace(/^~\s*/, '').charAt(0).toUpperCase())}</span>`;
+  const open = PLR.open.has(r.key);
+  const chip = r.n > 0 ? `<button type="button" class="plr-chip" data-plr-open="${plrEsc(r.key)}" aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} its sizes, with every column">${r.n} size${r.n === 1 ? '' : 's'} <span class="plr-caret" aria-hidden="true">▸</span></button>` : '';
+  const act = PL_ACT_TAG[r.action] ? `<span class="plr-act" title="${plrEsc(r.why || '')}">${PL_ACT_TAG[r.action]}</span>` : '';
+  const asin = /^SKU:/.test(r.parent) ? `<span class="plr-asin">${plrEsc(r.parent.slice(4))}</span>` : `<a class="plr-asin" href="https://www.amazon.com/dp/${encodeURIComponent(r.parent)}" target="_blank" rel="noopener" title="Open on Amazon (new tab)">${plrEsc(r.parent)}</a>`;
+  return `<th scope="row" class="plr-prod">${pic}<span class="plr-pm"><span class="plr-name" title="${plrEsc(r.title)}">${plrEsc(r.title)}</span>`
+    + `<span class="plr-ids">${chip}${asin}${both ? `<span class="plr-brand">${plrEsc(BRAND_NAME[r.brand] || r.brand)}</span>` : ''}${act}</span></span></th>`;
+}
+function plrKidCell(k) {
+  const what = [k.size && k.size !== 'Unknown' ? k.size : '', k.color && k.color !== 'Unknown' ? k.color : ''].filter(Boolean).join(' · ') || k.sku || k.asin;
+  return `<th scope="row" class="plr-prod plr-kidp"><i class="plr-sw" style="background:${plrEsc(vinsSwatch(k.color))}" aria-hidden="true"></i><span class="plr-pm"><span class="plr-name">${plrEsc(what)}</span>`
+    + `<span class="plr-ids"><a class="plr-asin" href="https://www.amazon.com/dp/${encodeURIComponent(k.asin)}" target="_blank" rel="noopener" title="Open on Amazon (new tab)">${plrEsc(k.asin)}</a>${k.sku ? `<span class="plr-sku">${plrEsc(k.sku)}</span>` : ''}</span></span></th>`;
+}
+function plrRowHtml(r, cols, M) {
+  return `<tr class="plr-row${PLR.open.has(r.key) ? ' is-open' : ''}" data-pl-row="${plrEsc(r.key)}" tabindex="-1">${plrProductCell(r)}${cols.slice(1).map(c => plrCell(c, r, M)).join('')}</tr>`;
+}
+function plrKidsHtml(r, cols, M) {
+  const s = PLR.sort, col = PLR_COLS.find(c => c.k === s.k);
+  const kids = r.kids.slice().sort((a, b) => plrCmpVal(a, b, col, s.dir) || b.s - a.s);
+  return kids.map(k => `<tr class="plr-kid" data-kid-of="${plrEsc(r.key)}">${plrKidCell(k)}${cols.slice(1).map(c => plrCell(c, k, M)).join('')}</tr>`).join('');
+}
+// Sort two rows on a column: numbers numerically, unknowns ("—") always last
+function plrCmpVal(a, b, col, dir) {
+  if (!col) return 0;
+  if (col.k === 'product') return String(a.title || a.size || a.asin || '').localeCompare(String(b.title || b.size || b.asin || '')) * dir;
+  const key = col.f === 'chg' ? 'ch' : col.f === 'chgAd' ? 'spCh' : col.k;
+  const x = a[key], y = b[key], nx = x == null || Number.isNaN(x), ny = y == null || Number.isNaN(y);
+  if (nx || ny) return nx && ny ? 0 : nx ? 1 : -1;
+  return (x === y ? 0 : x > y ? 1 : -1) * dir;
+}
+function plrHeadHtml(cols, t, M) {
+  const groups = [];
+  cols.forEach(c => { const g = groups[groups.length - 1]; if (g && g.g === c.g) g.n++; else groups.push({ g: c.g, n: 1 }); });
+  const gname = g => (PLR_GROUPS.find(x => x[0] === g) || [g, g])[1];
+  const s = PLR.sort;
+  const th = c => {
+    const on = s.k === c.k, aria = on ? (s.dir > 0 ? 'ascending' : 'descending') : 'none';
+    return `<th scope="col" class="${c.fixed ? 'plr-prod' : 'num'} plr-g-${c.g} plr-c-${c.k}" aria-sort="${aria}"><button type="button" class="plr-th" data-pl-sort="${c.k}"${c.tip ? ` title="${plrEsc(c.tip)}"` : ''}>${plrEsc(c.t)}<span class="plr-arrow" aria-hidden="true">${on ? (s.dir > 0 ? '↑' : '↓') : ''}</span></button></th>`;
   };
+  const tot = `<th scope="row" class="plr-prod plr-totl">TOTAL <small>${t.n.toLocaleString('en-US')} parent${t.n === 1 ? '' : 's'}</small></th>` + cols.slice(1).map(c => plrCell(c, t, M)).join('');
+  return '<thead>'
+    + `<tr class="plr-grp">${groups.map(g => `<th scope="colgroup" colspan="${g.n}" class="plr-g-${g.g}${g.g === 'product' ? ' plr-prod' : ''}">${plrEsc(gname(g.g))}</th>`).join('')}</tr>`
+    + `<tr class="plr-hd">${cols.map(th).join('')}</tr>`
+    + `<tr class="plr-tot">${tot}</tr></thead>`;
+}
+function plrSkeleton() {
+  const t = $('plTable');
+  if (!t) return;
+  const cols = plrColsShown();
+  t.setAttribute('aria-busy', 'true');
+  t.innerHTML = `<thead><tr class="plr-hd">${cols.map(c => `<th class="${c.fixed ? 'plr-prod' : 'num'}">${plrEsc(c.t)}</th>`).join('')}</tr></thead><tbody>`
+    + Array.from({ length: 10 }, () => `<tr class="plr-sk">${cols.map((c, i) => `<td${i ? '' : ' class="plr-prod"'}><span class="pk-skel"></span></td>`).join('')}</tr>`).join('') + '</tbody>';
+}
+function plrEmptyState(kind, head, text) {
+  const t = $('plTable');
+  if (!t) return;
+  t.removeAttribute('aria-busy');
+  t.innerHTML = `<tbody><tr><td class="plr-state is-${kind}"><b>${plrEsc(head)}</b>${text ? `<span>${plrEsc(text)}</span>` : ''}</td></tr></tbody>`;
+}
 
-  // one of the six tiles: a value over a label, with an optional tooltip
-  const tile = (label, val, tip) => `<div class="pl-tile"${tip ? ` title="${esc(tip)}"` : ''}>`
-    + `<div class="pl-tv">${val}</div><div class="pl-tl">${esc(label)}</div></div>`;
+/** Draw everything from the figures already loaded (no download: a period that needs the monthly orders starts them once). */
+function renderPlaudit() {
+  if (!PLR.ready) return;
+  const M = plrModelNow();
+  plrBarDraw();
+  if (!M) return;
+  PLR.snap = false;
+  const t = $('plTable');
+  if (!M.span.ok) {
+    PLR.rows = []; PLR.total = null; PLR.info = { every: [], model: M, span: M.span, cmpSpan: null };
+    if (M.loading) { plrSkeleton(); plMsg(M.why + (typeof vinsMonTxt === 'function' && VINS.mon ? ' ' + vinsMonTxt(VINS.mon) : '')); }
+    else { plrEmptyState('empty', 'Nothing to show for this period', M.why); plMsg(''); }
+    if (typeof plrxAfter === 'function') plrxAfter(PLR.info);
+    return;
+  }
+  plrDecorate(M);
+  // --- the filters: type, then (unless searching) a card or the Action filter, then the search ---
+  const typeSel = $('plType').value, actSel = $('plAct').value, q = $('plFilter').value.trim().toLowerCase();
+  let rows = M.rows;
+  if (typeSel !== 'ALL') rows = rows.filter(r => r.type === typeSel);
+  const every = rows;
+  const card = typeof PLRX !== 'undefined' && PLRX.card;
+  if (q) rows = rows.filter(r => (r.parent + ' ' + r.title + ' ' + r.kids.map(k => k.asin + ' ' + k.sku).join(' ')).toLowerCase().includes(q));
+  else if (card && typeof plrxFilter === 'function') rows = plrxFilter(rows);
+  else if (actSel === 'TODO') rows = rows.filter(r => r.action !== 'Steady' && r.action !== 'New — watch');
+  else if (actSel !== 'ALL') rows = rows.filter(r => r.action === actSel);
+  // --- the sort (Sales ↓ first) ---
+  const col = PLR_COLS.find(c => c.k === PLR.sort.k) || PLR_COLS[1];
+  rows = rows.slice().sort((a, b) => plrCmpVal(a, b, col, PLR.sort.dir) || b.s - a.s);
+  PLR.rows = rows;
+  PLR.total = plrTotal(rows, M.T, { n: M.span.nDays });
+  PLR.max = { share: Math.max(0, ...rows.map(r => r.share || 0)), spShare: Math.max(0, ...rows.map(r => r.spShare || 0)) };
+  PLR.info = { every, model: M, span: M.span, cmpSpan: M.cmpSpan, shown: rows };
+  // --- the message line: the window and the comparison, the details on hover ---
+  const c = M.cmpSpan, held = (VINS.L.held || []).filter(h => M.span.src === 'week' && M.span.pos.some(p => M.span.G.keys[p] === h.wk));
+  const msg = $('plMsg');
+  msg.className = 'muted plr-msg';
+  msg.textContent = M.span.label + (c.none ? '' : c.ok ? ' · against ' + c.label : ' · no comparison: ' + c.why);
+  msg.title = rows.length + ' of ' + M.rows.length + ' parents shown · ' + M.span.nDays + ' days (' + M.span.from + ' to ' + M.span.to + ')'
+    + (M.adWhy && !M.T.spOk ? ' · ' + M.adWhy : '') + (M.span.src === 'day' ? ' · from the daily caches (last 45 days)' : '');
+  const mon = VINS.mon && !VINS.mon.done && typeof vinsMonTxt === 'function' ? vinsMonTxt(VINS.mon) : '', ads = VINS.mon && typeof vinsAdTxt === 'function' ? vinsAdTxt(VINS.mon) : '';
+  if ((mon || ads) && M.span.src !== 'week') msg.textContent += ' · ' + (mon || ads);
+  const banner = $('plCheckBanner');
+  if (banner) {
+    banner.classList.toggle('hide', !held.length);
+    banner.textContent = held.length ? 'The nightly cross-check held back ' + held.map(h => (BRAND_NAME[h.b] || h.b) + ' ' + vinsLabel('week', h.wk)).join(', ')
+      + ': its weekly figures did not match the account\'s daily total. They are shown, but check them on Sales Check.' : '';
+  }
+  // --- the table: the head, the first page now, the next two in the background, the rest when reached ---
+  const cols = plrColsShown();
+  PLR.gen++;
+  const gen = PLR.gen;
+  t.removeAttribute('aria-busy');
+  PLR.drawn = Math.min(rows.length, PLR_PAGE);
+  t.innerHTML = plrHeadHtml(cols, PLR.total, M) + '<tbody>'
+    + (rows.length ? rows.slice(0, PLR.drawn).map(r => plrRowHtml(r, cols, M) + (PLR.open.has(r.key) ? plrKidsHtml(r, cols, M) : '')).join('') + plrSentinel(cols)
+      : `<tr><td colspan="${cols.length}" class="plr-state is-empty"><b>Nothing matches</b><span>${q ? 'No parent, size or SKU contains “' + plrEsc(q) + '”.' : 'No parent is left after the filters: pick All in the Action filter, or another card.'}</span></td></tr>`)
+    + '</tbody>';
+  plrPinHead();
+  if (!PLR.firstMs) PLR.firstMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - PLR.t0);
+  [1, 2].forEach(n => setTimeout(() => { if (PLR.gen === gen) plrMore(); }, 30 * n));
+  if (typeof plrxAfter === 'function') plrxAfter(PLR.info);
+  plrSnapSave();
+}
+const plrSentinel = cols => (PLR.drawn < PLR.rows.length ? `<tr class="plr-more"><td colspan="${cols.length}"><span class="pk-skel"></span> ${(PLR.rows.length - PLR.drawn).toLocaleString('en-US')} more parents…</td></tr>` : '');
+// The next page of parent rows (and the sizes of any open parent among them)
+function plrMore() {
+  const t = $('plTable'), M = PLR.M;
+  if (!t || !M || !t.tBodies[0] || PLR.drawn >= PLR.rows.length) return;
+  const cols = plrColsShown(), tb = t.tBodies[0], from = PLR.drawn, to = Math.min(PLR.rows.length, from + PLR_PAGE);
+  const old = tb.querySelector('tr.plr-more');
+  if (old) old.remove();
+  PLR.drawn = to;
+  tb.insertAdjacentHTML('beforeend', PLR.rows.slice(from, to).map(r => plrRowHtml(r, cols, M) + (PLR.open.has(r.key) ? plrKidsHtml(r, cols, M) : '')).join('') + plrSentinel(cols));
+  plrWatch();
+}
+// The rest when scrolled to: the "more parents" row coming into view draws the next page
+function plrWatch() {
+  const row = document.querySelector('#plTable tr.plr-more');
+  if (!row) return;
+  if (typeof IntersectionObserver !== 'function') { plrMore(); return; }
+  if (!PLR.io) PLR.io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) plrMore(); }, { root: $('plWrap'), rootMargin: '300px' });
+  PLR.io.disconnect();
+  PLR.io.observe(row);
+}
+// The TOTAL row sits under the two heading rows (measured once the table is in: reading a height earlier would lay it out twice)
+function plrPinHead() {
+  const go = () => {
+    const t = $('plTable');
+    if (!t) return;
+    const g = t.querySelector('tr.plr-grp'), h = t.querySelector('tr.plr-hd');
+    const gh = g ? Math.round(g.getBoundingClientRect().height) : 0, hh = h ? Math.round(h.getBoundingClientRect().height) : 0;
+    t.style.setProperty('--plr-h1', gh + 'px');
+    t.style.setProperty('--plr-h2', gh + hh + 'px');
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go); else go();
+}
+// Open or close a parent's sizes, in place (built only now)
+function plrToggle(key) {
+  const t = $('plTable'), r = PLR.rows.find(x => x.key === key);
+  if (!t || !r) return;
+  const tr = t.querySelector(`tr[data-pl-row="${CSS.escape(key)}"]`), btn = tr && tr.querySelector('[data-plr-open]');
+  if (PLR.open.has(key)) {
+    PLR.open.delete(key);
+    t.querySelectorAll(`tr[data-kid-of="${CSS.escape(key)}"]`).forEach(x => x.remove());
+  } else {
+    PLR.open.add(key);
+    if (tr) tr.insertAdjacentHTML('afterend', plrKidsHtml(r, plrColsShown(), PLR.M));
+  }
+  if (tr) tr.classList.toggle('is-open', PLR.open.has(key));
+  if (btn) { btn.setAttribute('aria-expanded', String(PLR.open.has(key))); btn.title = (PLR.open.has(key) ? 'Hide' : 'Show') + ' its sizes, with every column'; }
+}
 
-  const launch = row.launch
-    ? (row.launchSure ? 'Launched ' : 'Amazon open date ') + row.launch + ' · ' + row.ageDays + ' days ago'
-    : 'No launch date recorded';
+/* ---------- the last visit's first page, kept per person in this browser: on screen at once while the figures load ---------- */
+function plrSnapSave() {
+  const now = Date.now();
+  if (now - PLR.snapAt < 3000) return;
+  PLR.snapAt = now;
+  try {
+    const t = $('plTable'), head = t.tHead ? t.tHead.outerHTML : '', rows = [...(t.tBodies[0] || { rows: [] }).rows].filter(r => r.classList.contains('plr-row')).slice(0, PLR_PAGE).map(r => r.outerHTML).join('');
+    const snap = { v: 1, view: plrViewKey(), cols: [...PLR.cols].join(','), at: now, head, rows, msg: $('plMsg').textContent, ins: ($('plIns') || {}).innerHTML || '' };
+    if (JSON.stringify(snap).length < 600000) plrStoreSet(PLR_KEY.snap(), snap);
+  } catch (e) { /* no copy kept: the skeletons show next time */ }
+}
+function plrSnapPaint() {
+  const s = plrStoreGet(PLR_KEY.snap(), null), t = $('plTable');
+  if (!s || s.v !== 1 || s.view !== plrViewKey() || s.cols !== [...PLR.cols].join(',') || !t || Date.now() - s.at > 7 * 864e5) return false;
+  t.innerHTML = s.head + '<tbody>' + s.rows.replace(/ aria-expanded="true"/g, ' aria-expanded="false"').replace(/ is-open/g, '') + '</tbody>';
+  t.setAttribute('aria-busy', 'true');
+  if (s.ins && $('plIns')) $('plIns').innerHTML = s.ins;
+  plMsg((s.msg || '') + ' · updating…');
+  PLR.snap = true;
+  if (!PLR.firstMs) PLR.firstMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - PLR.t0);
+  plrPinHead();
+  return true;
+}
 
-  // --- the card ---
+/* ==================================================================================================================
+ * THE COLUMN PICKER: groups and columns, kept per person; Reset to the default set.
+ * ================================================================================================================== */
+function plrColsDraw() {
+  const box = $('plColsPop');
+  if (!box) return;
+  const on = PLR.cols;
+  box.innerHTML = '<div class="plr-pop-h"><b id="plColsH">Columns</b><button type="button" class="ghost plr-pop-x" data-plr-cols="close" aria-label="Close (Esc)">✕</button></div>'
+    + PLR_GROUPS.filter(g => g[0] !== 'product').map(([g, name]) => {
+      const list = PLR_COLS.filter(c => c.g === g), n = list.filter(c => on.has(c.k)).length;
+      return `<fieldset class="plr-fs"><legend><label><input type="checkbox" data-plr-grp="${g}"${n === list.length ? ' checked' : ''}${n && n < list.length ? ' data-mixed="1"' : ''}> ${plrEsc(name)}</label></legend>`
+        + list.map(c => `<label class="plr-ck"><input type="checkbox" data-plr-col="${c.k}"${on.has(c.k) ? ' checked' : ''}> ${plrEsc(c.t)}</label>`).join('') + '</fieldset>';
+    }).join('')
+    + '<div class="plr-pop-f"><button type="button" class="ghost" data-plr-cols="reset">Reset to default</button><span class="muted">Kept for you on this browser. Export has every column.</span></div>';
+  box.querySelectorAll('input[data-mixed]').forEach(i => { i.indeterminate = true; });
+}
+function plrColsOpen(open) {
+  const box = $('plColsPop'), btn = $('plCols');
+  if (!box || !btn) return;
+  const show = open == null ? box.hidden : open;
+  if (show) plrColsDraw();
+  box.hidden = !show;
+  btn.setAttribute('aria-expanded', String(show));
+  if (show) { const f = box.querySelector('input'); if (f) f.focus(); } else if (open === false) btn.focus();
+}
+function plrColsSet(keys) {
+  PLR.cols = new Set(['product', ...keys]);
+  plrStoreSet(PLR_KEY.cols(), [...PLR.cols].filter(k => k !== 'product'));
+  plrColsDraw();
+  if (PLR.ready) renderPlaudit(); else plrSkeleton();
+}
+
+/* ==================================================================================================================
+ * EXPORT (Excel): every column (whatever the picker hides) and every size under its parent; the TOTAL first.
+ * ================================================================================================================== */
+function plrExportSpec() {
+  const M = PLR.M;
+  if (!M || !M.span.ok) return null;
+  const pct = v => (plrOk(v) ? Math.round(v * 10000) / 100 : null), num = v => (plrOk(v) ? v : null);
+  const cols = [['Row', 'text', x => x.lvl], ['Brand', 'text', x => (x.r.brand ? BRAND_NAME[x.r.brand] || x.r.brand : null)], ['Parent ASIN', 'text', x => x.r.parent || null],
+    ['ASIN', 'text', x => x.r.asin || null], ['SKU', 'text', x => x.r.sku || null], ['Name', 'text', x => (x.r.child ? null : x.r.title || null)],
+    ['Size', 'text', x => (x.r.child && x.r.size !== 'Unknown' ? x.r.size : null)], ['Colour', 'text', x => (x.r.child && x.r.color !== 'Unknown' ? x.r.color : null)],
+    ['Action', 'text', x => (x.r.child ? null : x.r.action || null)]];
+  PLR_COLS.slice(1).forEach(c => {
+    if (c.f === 'chg') { cols.push(['Change %', 'pct', x => pct(x.r.ch)], ['Change $', 'money', x => num(x.r.d)]); return; }
+    if (c.f === 'chgAd') { cols.push(['Ad spend change %', 'pct', x => pct(x.r.spCh)], ['Ad spend change $', 'money', x => num(x.r.spD)]); return; }
+    const t = c.f === 'pct' ? 'pct' : c.f === 'money' || c.f === 'money2' ? 'money' : c.f === 'int' ? 'int' : 'num';
+    cols.push([c.t + (c.f === 'pct' ? ' %' : ''), t, x => { const v = x.r[c.k]; return c.f === 'pct' ? pct(v) : v === Infinity ? null : num(v); }]);
+  });
+  cols.push(['Sales in the comparison', 'money', x => num(x.r.sC)], ['Ad spend in the comparison', 'money', x => num(x.r.spC)]);
+  const list = [{ lvl: 'TOTAL', r: Object.assign({ title: PLR.total.n + ' parents' }, PLR.total) }];
+  PLR.rows.forEach(r => { list.push({ lvl: 'Parent', r }); r.kids.slice().sort((a, b) => b.s - a.s).forEach(k => list.push({ lvl: 'Size', r: k })); });
+  const L = VINS.L, c = M.cmpSpan;
+  return { page: 'Parent Listing Review', brand: PLR.view.b === 'ALL' ? 'Ridhi + CPC' : BRAND_NAME[PLR.view.b] || PLR.view.b, from: M.span.from, to: M.span.to,
+    winNote: c.none ? 'no comparison' : c.ok ? 'compared with ' + c.label : 'no comparison: ' + c.why,
+    sources: VINS_CACHES.map(([n, l]) => [l, ((L.c || {})[n] || {}).at || '']).concat([['Ad figures per day', (PLR.adsDay && PLR.adsDay.at) || ''], ['Stock', Object.values(L.stockAt || {}).join(' · ')]]),
+    filters: [['Listings', $('plType').value === 'ALL' ? '' : $('plType').selectedOptions[0].textContent], ['Action', $('plFilter').value.trim() ? '' : $('plAct').selectedOptions[0].textContent],
+      ['Card', typeof PLRX !== 'undefined' && PLRX.card ? PLRX.card : ''], ['Search', $('plFilter').value.trim()]],
+    totals: [['Sales', PLR.total.s, 'money'], ['Ad spend', PLR.total.sp, 'money']].filter(x => x[1] != null),
+    sheets: [pkSheet('Parent Listing Review', cols, list)],
+    note: 'Every column and every size, whatever the column picker shows. "—" on screen is an empty cell here: the source holds no such figure.' };
+}
+
+/* ==================================================================================================================
+ * THE CONTROLS (wired once)
+ * ================================================================================================================== */
+function plrWire() {
+  PLR.wired = true;
+  // a new Action choice replaces a card (plr-insights.js)
+  $('plAct').addEventListener('input', () => { if (typeof PLRX !== 'undefined') PLRX.card = ''; });
+  ['plType', 'plAct', 'plFilter'].forEach(id => $(id).addEventListener('input', () => { if (PLR.ready) renderPlaudit(); }));
+  $('plBrand').addEventListener('input', () => plrSetView({ b: $('plBrand').value }, true));
+  const bar = $('plPeriod');
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('[data-plr-p], [data-plr-c]');
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
+    if (b.dataset.plrP) {
+      const p = b.dataset.plrP, patch = { p, k: '' };
+      if (p === 'custom' && !PLR.view.from) {   // a first custom range: the last complete week, as a start
+        const D = PLR.ready ? plrModelD() : null, w = D ? (plrKeys(D, 'week')[0] || {}).key : '';
+        if (w) { patch.from = w; patch.to = vinsAdd(w, 6); }
+      }
+      plrSetView(patch, true);
+    } else plrSetView({ c: b.dataset.plrC }, true);
+    const again = $('plPeriod').querySelector(`[data-plr-${b.dataset.plrP ? 'p' : 'c'}="${CSS.escape(b.dataset.plrP || b.dataset.plrC)}"]`);
+    if (again) again.focus();
+  });
+  // arrows move inside a group of pills (a radio group)
+  bar.addEventListener('keydown', e => {
+    const b = e.target.closest('.plr-segb');
+    if (!b || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const list = [...b.parentNode.querySelectorAll('.plr-segb')].filter(x => x.getAttribute('aria-disabled') !== 'true');
+    const i = list.indexOf(b), to = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
+    e.preventDefault();
+    if (list[to]) list[to].click();
+  });
+  bar.addEventListener('change', e => {
+    if (e.target.id === 'plPick') plrSetView({ k: e.target.value }, true);
+    if (e.target.id === 'plFrom' || e.target.id === 'plTo') plrSetView({ from: $('plFrom').value, to: $('plTo').value }, true);
+  });
+  // the table: sort, open a parent's sizes, a row opens the side panel (plr-insights.js)
+  $('plTable').addEventListener('click', e => {
+    if (PLR.snap) return;
+    const s = e.target.closest('[data-pl-sort]');
+    if (s) {
+      const k = s.dataset.plSort;
+      PLR.sort = { k, dir: PLR.sort.k === k ? -PLR.sort.dir : PLR_TEXT_SORT[k] ? 1 : -1 };
+      renderPlaudit();
+      const again = $('plTable').querySelector(`[data-pl-sort="${CSS.escape(k)}"]`);
+      if (again) again.focus();
+      return;
+    }
+    const o = e.target.closest('[data-plr-open]');
+    if (o) { plrToggle(o.dataset.plrOpen); return; }
+    if (e.target.closest('a')) return;
+    const tr = e.target.closest('tr[data-pl-row]');
+    if (tr && typeof plrxPanelOpen === 'function') plrxPanelOpen(tr.dataset.plRow);
+  });
+  // the column picker
+  $('plCols').addEventListener('click', () => plrColsOpen());
+  $('plColsPop').addEventListener('change', e => {
+    const i = e.target;
+    if (i.dataset.plrCol) plrColsSet(PLR_COLS.filter(c => !c.fixed && (c.k === i.dataset.plrCol ? i.checked : PLR.cols.has(c.k))).map(c => c.k));
+    if (i.dataset.plrGrp) plrColsSet(PLR_COLS.filter(c => !c.fixed && (c.g === i.dataset.plrGrp ? i.checked : PLR.cols.has(c.k))).map(c => c.k));
+  });
+  $('plColsPop').addEventListener('click', e => {
+    const b = e.target.closest('[data-plr-cols]');
+    if (!b) return;
+    if (b.dataset.plrCols === 'reset') plrColsSet(PLR_COLS.filter(c => c.def && !c.fixed).map(c => c.k));
+    else plrColsOpen(false);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('plColsPop') && !$('plColsPop').hidden) { e.stopPropagation(); plrColsOpen(false); } }, true);
+  document.addEventListener('click', e => { const p = $('plColsPop'); if (p && !p.hidden && !e.target.closest('#plColsPop, #plCols')) plrColsOpen(false); });
+  // Export (Excel)
+  $('plExport').addEventListener('click', () => {
+    const spec = plrExportSpec();
+    if (!spec) return plMsg('Nothing to export yet: the figures are still loading.', true);
+    try { const book = pkExport(spec); plMsg('Downloaded ' + book.name + ' (' + (spec.sheets[0].rows.length - 1).toLocaleString('en-US') + ' rows: parents and their sizes).'); }
+    catch (err) { plMsg('Could not write the Excel file: ' + ((err && err.message) || err), true); }
+    return undefined;
+  });
+  // Back / Forward between choices (the address holds the view)
+  window.addEventListener('hashchange', () => {
+    if (typeof TAB_NOW !== 'undefined' && TAB_NOW !== 'plaudit') return;
+    const h = typeof pkHashGet === 'function' ? pkHashGet('plaudit') : {};
+    if (!h.p) { plrViewWrite(false); return; }   // a bare #plaudit (a link to the page): the view on screen goes back into the address
+    const v = plrViewFix(h), was = plrViewKey();
+    PLR.view = v;
+    if (plrViewKey() === was) return;
+    PLR.open.clear();
+    plrBarDraw();
+    if (PLR.ready && plrNeedsMonths()) vinsLoadMonths();
+    renderPlaudit();
+  });
+  // Variation Insights' loader says something new arrived (variation-data.js vinsTell): the monthly orders, the ad months, the stock
+  window.addEventListener('sellora-vins', e => {
+    const what = e && e.detail && e.detail.what;
+    if (!PLR.ready || !plrVisible()) return;
+    if (what === 'mon' && VINS.mon && !VINS.mon.done && !VINS.mon.err) { if (PLR.view.p !== 'week' && !(PLR.M && PLR.M.span.ok)) plMsg(vinsMonTxt(VINS.mon)); return; }
+    plrSoon();
+  });
+}
+
+/* ==================================================================================================================
+ * ONE PARENT, every figure in one place (the side panel's "All figures"): the period against the comparison, per metric.
+ * ================================================================================================================== */
+function plCardOpen(parent) {
+  const row = (PLR.rows || []).find(each => each.parent === parent) || (PLR.M && PLR.M.rows.find(each => each.parent === parent));
+  if (!row || !PLR.M) return;
+  const M = PLR.M, c = M.cmpSpan;
+  const f = (k, v) => { const col = PLR_COLS.find(x => x.k === k); const h = plrFmt(col ? col.f : 'int', v); return h == null ? plrNa(plrWhy(col || {}, row, M)) : h; };
+  const cmpRow = (label, now, was, fmt) => {
+    const ch = was > 0 && now != null ? (now - was) / was : null;
+    return `<tr><td>${label}</td><td class="num">${plrFmt(fmt, now) || PLR_NA}</td><td class="num">${c.ok ? plrFmt(fmt, was) || PLR_NA : PLR_NA}</td>`
+      + `<td class="num ${ch == null ? 'muted' : ch >= 0 ? 'pl-up' : 'pl-dn'}">${ch == null ? PLR_NA : vinsChg(ch)}</td></tr>`;
+  };
+  const tile = (label, val, tip) => `<div class="pl-tile"${tip ? ` title="${plrEsc(tip)}"` : ''}><div class="pl-tv">${val}</div><div class="pl-tl">${plrEsc(label)}</div></div>`;
+  const launch = row.launch ? (row.launchSure ? 'Launched ' : 'Amazon open date ') + row.launch + ' · ' + row.ageDays + ' days ago' : 'No launch date recorded';
   $('plCardBody').innerHTML =
-    `<div class="pl-head">
-       ${row.img ? `<img src="${esc(plThumb(row.img))}" alt="" class="pl-img">`
-               : '<div class="pl-img pl-noimg">no photo</div>'}
-       <div class="sa-shrink">
-         <div class="pl-title">${esc(row.title) || '<span class="muted">no title</span>'}</div>
-         <div class="pl-ids">${esc(row.parent)}${row.child ? ' · child ' + esc(row.child) : ''}</div>
-         <div class="sa-tags mt-8 gap-8">
-           ${PL_ACT_TAG[row.action] || esc(row.action || '')}
-           <span class="ui-note" title="${esc(launch)}">${esc(row.type === 'New' ? 'New listing' : row.type === 'Old' ? 'Old listing' : 'Listing age unknown')}</span>
-         </div>
-         ${row.why ? `<div class="pl-why">${esc(row.why)}</div>` : ''}
-       </div>
-     </div>
-
-     <div class="pl-tiles">
-       ${tile('BSR', row.bsr ? row.bsr.toLocaleString('en-US') : '<span class="ui-dim">—</span>', row.bsrCat || '')}
-       ${tile('52wk run rate', money(row.runRate), 'Last week’s sales × 52.')}
-       ${tile('FBA stock', nf(row.stock))}
-       ${tile('Months of cover', row.dos == null ? '<span class="ui-dim">—</span>' : row.dos.toFixed(1),
-              'Stock ÷ last week’s units.')}
-       ${tile('LW ad spend', money(row.lwSpend),
-              'Sponsored Products, last week. A dash means that week’s ad report has not been pulled — '
-              + 'not that nothing was spent.')}
-       ${tile('Budget share', row.share == null ? '<span class="ui-dim">—</span>' : (row.share * 100).toFixed(1) + '%',
-              'This parent’s slice of the ad spend across the rows on screen.')}
-     </div>
-
-     <div class="pl-sec">Last week against the 6-week average</div>
-     <table class="pl-cmp">
-       <thead><tr><th></th><th class="num">Last week</th><th class="num">6wk avg</th><th class="num">Change</th></tr></thead>
-       <tbody>
-         ${cmp('Sessions', row.lwSess, row.avgSess)}
-         ${cmp('Page views', row.lwPv, row.avgPv)}
-         ${cmp('Units', row.lwUnits, row.avgUnits)}
-         ${cmp('Sales', row.lwSales, row.avgSales, money)}
-       </tbody>
-     </table>
-     ${row.parts ? `<div class="pl-note">${esc(row.parts)}</div>` : ''}
-     <div class="pl-note">${esc(launch)}</div>`;
-
+    `<div class="pl-head">${row.img ? `<img src="${plrEsc(plThumb(row.img))}" alt="" class="pl-img">` : '<div class="pl-img pl-noimg">no photo</div>'}
+       <div class="sa-shrink"><div class="pl-title">${plrEsc(row.title) || '<span class="muted">no title</span>'}</div>
+         <div class="pl-ids">${plrEsc(row.parent)} · ${row.n} size${row.n === 1 ? '' : 's'} · ${plrEsc(M.span.label)}</div>
+         <div class="sa-tags mt-8 gap-8">${PL_ACT_TAG[row.action] || plrEsc(row.action || '')}
+           <span class="ui-note" title="${plrEsc(launch)}">${plrEsc(row.type === 'New' ? 'New listing' : row.type === 'Old' ? 'Old listing' : 'Listing age unknown')}</span></div>
+         ${row.why ? `<div class="pl-why">${plrEsc(row.why)}</div>` : ''}</div></div>
+     <div class="pl-tiles">${tile('Sales', f('s', row.s))}${tile('Share of sales', f('share', row.share))}${tile('Ad spend', f('sp', row.sp), M.adWhy)}
+       ${tile('ACoS', f('acos', row.acos))}${tile('Stock', f('q', row.q))}${tile('Days of stock', f('dos', row.dos), 'Stock ÷ the period\'s average units a day.')}</div>
+     <div class="pl-sec">${plrEsc(M.span.label)} against ${plrEsc(c.none ? 'nothing (no comparison chosen)' : c.ok ? c.label : 'nothing: ' + c.why)}</div>
+     <table class="pl-cmp"><thead><tr><th></th><th class="num">This period</th><th class="num">Comparison</th><th class="num">Change</th></tr></thead><tbody>
+       ${cmpRow('Sales', row.s, row.sC, 'money')}${cmpRow('Units', row.u, row.uC, 'int')}${cmpRow('Sessions', row.ss, row.ssC, 'int')}${cmpRow('Ad spend', row.sp, row.spC, 'money')}
+     </tbody></table><div class="pl-note">${plrEsc(launch)}</div>`;
   $('plCardModal').classList.remove('hide');
   $('plCardClose').focus();
 }
-
 // Close the card: its Close button, a click on the backdrop, or Escape.
 $('plCardClose').onclick = () => $('plCardModal').classList.add('hide');
-$('plCardModal').onclick = e => {
-  if (e.target === $('plCardModal')) $('plCardModal').classList.add('hide');
-};
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('plCardModal').classList.contains('hide')) $('plCardModal').classList.add('hide');
-});
-// Open the card: a click on a parent ASIN, or Enter / Space on it.
-// Delegated, because the table body is rebuilt on every sort and every filter keystroke.
-// (28 Nov 2026) A click anywhere on a row opens the side panel (plr-insights.js); the card is one button away inside it.
-$('plTable').addEventListener('click', e => {
-  const tr = e.target.closest('tr[data-pl-row]');
-  if (tr && typeof plrxPanelOpen === 'function') return plrxPanelOpen(tr.dataset.plRow);
-  const el = e.target.closest('[data-pl-parent]');
-  if (el) plCardOpen(el.dataset.plParent);
-  return undefined;
-});
-$('plTable').addEventListener('keydown', e => {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  const el = e.target.closest('[data-pl-parent]');
-  if (el) {
-    e.preventDefault();
-    const tr = el.closest('tr[data-pl-row]');
-    if (tr && typeof plrxPanelOpen === 'function') plrxPanelOpen(tr.dataset.plRow);
-    else plCardOpen(el.dataset.plParent);
-  }
-});
-
+$('plCardModal').onclick = e => { if (e.target === $('plCardModal')) $('plCardModal').classList.add('hide'); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('plCardModal').classList.contains('hide')) $('plCardModal').classList.add('hide'); });
 
 /**
- * Pull the two figures the nightly run cannot reach: FBA stock, and the latest rank snapshot.
- *
- * Stock comes off the same FBA ageing report the Inventory Age tab uses, written back to the shared
- * `stock/{brand}` document so every tab sees the new quantities rather than this one holding a
- * private copy.
- *
- * Ranks are only RE-READ here, never re-taken. Taking a snapshot walks 1,200 child ASINs a run and
- * resumes across runs — that belongs behind its own button on BSR Audit, not started by surprise
- * from another tab. This picks up whatever snapshot exists.
+ * Refresh stock & ranks: the FBA stock report per brand (written back to the shared stock/{brand} document, so every tab — and this
+ * table's Stock and Days of stock — sees the new quantities), then the latest rank snapshot re-read (a NEW snapshot is BSR Audit's).
  */
 $('plRefresh').onclick = async () => {
   const btn = $('plRefresh');
   btn.disabled = true;
   btn.innerHTML = '<span class="spin"></span>…';
-  const failed = [];             // what went wrong, one line per brand or step
-  const usedCol = new Set();     // which column of Amazon's report the quantities came from
-  let updated = 0;               // SKUs whose quantity changed on screen
-  // --- stock, brand by brand ---
-  /* myBrands(), not adBrands(). This button refreshes FBA STOCK, which is not advertising data —
-   * it was switched to adBrands() by mistake when the brand restriction was narrowed to the ad tabs
-   * on 2026-08-23. An admin sees no difference, which is exactly why it went unnoticed; a
-   * brand-restricted account would have quietly refreshed one brand's stock and left the other. */
+  const failed = [], usedCol = new Set();
+  let updated = 0;
+  // myBrands(), not adBrands(): this refreshes FBA STOCK, which is not advertising data
   for (const brand of myBrands()) {
     try {
       plMsg(`${BRAND_NAME[brand]}: asking Amazon for the stock report…`);
-      const report = await pollReport({ age: 'create', brand }, { age: 'poll', brand },
-        progress => plMsg(`${BRAND_NAME[brand]}: stock report building… ${progress}`));
+      const report = await pollReport({ age: 'create', brand }, { age: 'poll', brand }, progress => plMsg(`${BRAND_NAME[brand]}: stock report building… ${progress}`));
       const map = {};
-      (report.rows || []).forEach(row => {
-        if (row.sku) map[row.sku] = row.available || 0;
-      });
-      // WHICH column Amazon's report gave us. MCF can only ship what is fulfillable today, and this
-      // report carries a friendlier-sounding `available` column that counts more than that. Saying
-      // the name on screen turns "why is it 13 when Seller Central says 7" into something readable
-      // instead of something to be investigated. (2026-09-01)
+      (report.rows || []).forEach(row => { if (row.sku) map[row.sku] = row.available || 0; });
       if (report.availCol) usedCol.add(report.availCol);
       await saveStockDoc(brand, map, stockInMap(report.rows));
-      // Straight into the rows this tab reads, so the grid updates without a reload. A SKU missing
-      // from the report is left alone rather than zeroed — absent from a report is not "sold out".
+      // straight into what this tab reads: Listing Health's rows and Variation Insights' stock (a SKU missing from the report is left alone)
       ((HEALTH[brand] || {}).rows || []).forEach(row => {
-        if (row.sku && Object.prototype.hasOwnProperty.call(map, row.sku)) {
-          row.qty = map[row.sku];
-          updated++;
-        }
+        if (row.sku && Object.prototype.hasOwnProperty.call(map, row.sku)) { row.qty = map[row.sku]; updated++; }
       });
+      if (typeof VINS !== 'undefined' && VINS.L) {
+        VINS.L.stock[brand] = Object.assign({}, VINS.L.stock[brand] || {}, map);
+        VINS.L.stockAt[brand] = new Date().toISOString();
+        VINS.L.stockOk = true;
+      }
     } catch (e) {
       failed.push(`${BRAND_NAME[brand]} stock: ${e.message || e}`);
     }
   }
-  // --- ranks: re-read the snapshot ---
   try {
     BSR_LOADED = false;
     await loadBsrCache();
@@ -815,64 +914,18 @@ $('plRefresh').onclick = async () => {
   } catch (e) {
     failed.push(`ranks: ${e.message || e}`);
   }
-
-  // --- redraw, and say what happened ---
   renderPlaudit();
-  // Amazon allows roughly one report a minute, so two brands back to back can hit a 429. Say that
-  // rather than dumping the raw error — the figures on screen are still the last good ones.
   if (failed.length) {
     const quota = failed.some(failure => /429|QuotaExceeded/i.test(failure));
-    plMsg(quota
-      ? 'Amazon’s report quota is used up (about one report a minute). Wait ~10 minutes and try again — '
-        + 'the stock below is the last successful pull.'
+    plMsg(quota ? 'Amazon’s report quota is used up (about one report a minute). Wait ~10 minutes and try again — the stock below is the last successful pull.'
       : failed.join('  ·  '), true);
   } else {
     const col = [...usedCol].join(', ');
     plMsg(`Stock updated for ${updated.toLocaleString('en-US')} SKUs · ranks re-read.`
-      + (col ? ` · quantities read from “${col}”`
-          + (/fulfillable|sellable/i.test(col) ? ' — what Amazon can pick today, which is what MCF may use.'
-             : ' — WARNING: this is not the fulfillable column, so it may count stock MCF cannot ship.')
-        : '')
+      + (col ? ` · quantities read from “${col}”` + (/fulfillable|sellable/i.test(col) ? ' — what Amazon can pick today, which is what MCF may use.'
+        : ' — WARNING: this is not the fulfillable column, so it may count stock MCF cannot ship.') : '')
       + ' Take a new snapshot on BSR Audit if the ranks look stale.');
   }
   btn.disabled = false;
   btn.textContent = 'Refresh stock & ranks';
 };
-
-// Export: the table on screen as CSV — the headings, the TOTAL row, then one line per parent.
-$('plExport').onclick = () => {
-  const { rows, defs, total } = PL_RENDER;
-  // --- the lines ---
-  // one CSV field: quoted when it holds a quote, a comma or a line break
-  const cell = value => {
-    const str = String(value == null ? '' : value);
-    return /[",\n]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
-  };
-  // one row's value for one column, as the sheet should see it
-  const val = (row, key) => {
-    if (key === 'diff') return row.diff == null ? '' : (row.diff * 100).toFixed(0);
-    if (key === 'dos') return row.dos == null ? '' : row.dos.toFixed(1);
-    if (key === 'img') return row.img || '';                 // the URL, so the sheet can pull the picture
-    const value = row[key];
-    return typeof value === 'number' ? Math.round(value * 100) / 100 : value;
-  };
-  const lines = [defs.map(col => col.t).map(cell).join(',')];
-  // The total goes at the TOP, where it is read, and where a sort or a filter in the sheet leaves it
-  // alone rather than dragging it into the middle of the rows.
-  if (total) lines.push(defs.map(col => {
-    if (col.k === 'parent') return 'TOTAL';
-    if (col.k === 'child') return total.n + ' parents';
-    if (col.k === 'diff') return total.diff == null ? '' : (total.diff * 100).toFixed(0);
-    const value = total[col.k];
-    return typeof value === 'number' ? Math.round(value * 100) / 100 : '';
-  }).map(cell).join(','));
-  rows.forEach(row => lines.push(defs.map(col => val(row, col.k)).map(cell).join(',')));
-  // --- download; the string below starts with the invisible UTF-8 byte-order mark (U+FEFF) for Excel ---
-  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-  const anchor = document.createElement('a');
-  anchor.href = URL.createObjectURL(blob);
-  anchor.download = 'parent-listing-review-' + new Date().toISOString().slice(0, 10) + '.csv';
-  anchor.click();
-  URL.revokeObjectURL(anchor.href);
-};
-

@@ -104,6 +104,7 @@ ads/campaigns.js
 ads/ads-charts.js
 ads/ads-health.js
 ads/ppc-organic.js
+sales/plr-calc.js
 sales/parent-listing-review.js
 sales/plr-insights.js
 sales/profit-margin.js

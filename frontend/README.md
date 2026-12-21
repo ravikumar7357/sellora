@@ -42,6 +42,7 @@ the copy as the base, only when it is in step (used once, on 16 Dec 2026, right 
 |---|---|---|
 | Sales → 1 · Overview → **Variation Insights** (16 Dec 2026). Reads only, saves nothing: the backend's caches, the catalogue, the stock record and Sales Dashboard's own figures; the only POST is the ✨ Ask AI click (`ai:variation_insight`) | `src/app/sales/variation-calc.js` (the maths, no page), `variation-data.js` (the reads), `variation-insights.js` (the screen), `variation-motion.js` (its motion); `#paneVins` in `index.html`; the `VARIATION INSIGHTS` block in `styles.css` (before the page kit's block), and Sales Dashboard's own `sdx` block, which it shares | `tests/sellora-variation-insights-test.js` (the maths), `tests/sellora-variation-chrome-test.js` (real clicks), with its helper `tests/sellora-variation-harness.js` |
 | Advertising › Optimise → **Campaigns** (17 Dec 2026). Reads only, saves nothing: Search Term Analysis's shared load (no second read) and the `adPortfolios` cache; a drill-down Portfolio → Campaign → Ad group → Target → Search term, the level in the address (`#camp?brand=&win=&pf=&cp=&ag=&tg=`), each level's total = the row above, the next step read from Search Term Analysis with a link to it | `src/app/ads/campaigns-calc.js` (the maths, no page), `src/app/ads/campaigns.js` (the screen); `#paneCamp` in `index.html`; the `CAMPAIGNS (UI 5…)` block at the end of `styles.css`; `PAGES.camp` in `runtime/ppc-layout.js` | `tests/sellora-campaigns-test.js` (maths and page), `tests/sellora-campaigns-chrome-test.js` (real clicks, four levels down and back), with its helper `tests/sellora-campaigns-harness.js` |
+| Sales → 3 · Analyse → **Parent Listing Review**, redesigned (21 Dec 2026, see below). Reads only (Refresh stock & ranks saves the stock, as before): Variation Insights' loader and model, the period maths on top | `src/app/sales/plr-calc.js` (the maths, no page), `parent-listing-review.js` (the screen), `plr-insights.js` (cards and side panel); `#panePlaudit` in `index.html`; the `PARENT LISTING REVIEW, REDESIGNED` block at the end of `styles.css` | `tests/plr-calc-test.js`, `tests/plr-test.js`, `tests/sellora-plr-chrome-test.js` with `tests/sellora-plr-fixture.js` |
 
 `sellora-variation-chrome-test.js` opens the page as the build makes it (the PPC layout on, as people see it) minus the
 backend switch, in **headless Chrome** (or Edge), with a stand-in backend and an in-memory Firebase: nothing real is
@@ -119,6 +120,114 @@ yet, no per-day sales, Sales Analysis not built for that brand, a listing cache 
 that copy has no reserved column; new Sellora's `stock:get` has it. `DASH_CALC.sales / ads / age` stay as they were for Numbers Check.
 Tests: `tests/dashboard-test.js` (the builders and the page on stand-ins: normal, empty, month down, both brands) and
 `tests/sellora-dashboard-chrome-test.js` (the page in headless Chrome, on the Variation Insights harness's stand-ins).
+
+## Sales → Analyse → Parent Listing Review, redesigned (21 Dec 2026, Vansh — a deliberate change, not "translated")
+
+New Sellora owns this page, so this is a redesign on purpose, not a copy of Pricing-App. It reads only. The one thing it saves
+is the same as before: "Refresh stock & ranks" saves the fresh stock (`saveStockDoc`).
+
+**The table.** The columns are in four groups, with a group header row above them:
+
+- **Product**: photo, parent name, "N sizes ▸" (opens each size with every column), the parent ASIN (links to Amazon).
+- **Sales**: Sales · Share of sales · Change · Units · Sessions · Conversion.
+- **Advertising**: Ad spend · Share of total ad spend · Share of parent's ad spend (size rows only) · Ad spend change · Ad sales ·
+  Ad share of sales · ACoS · TACoS · ROAS · Impressions · Clicks · CTR · CPC · Ad orders · Ad conversion.
+- **Stock**: Stock · Days of stock.
+
+Other table features:
+
+- TOTAL row at the top (its ratios are worked out from the sums).
+- Sort by any column (Sales ↓ first; "—" always sorts last).
+- The Product column stays put when the table scrolls sideways.
+- Share bars in both share columns, and a red dot when a parent's share of ad spend is at least twice its share of sales and
+  5 points higher (`VINS_CFG.wasteRatio` / `wastePts`, Variation Insights' own rule).
+- Column picker: one list per person, kept in this browser (`sellora.plr.cols.<email>`).
+- Export (Excel): every column and every size, whatever the picker hides.
+
+Gone: BSR, 52-week run rate, LW page views and budget share %. Ranks are still read, for "Ranking worse".
+
+**Where each figure comes from.** The figures come from Variation Insights' own loader and model (`vinsLoad`, `vinsLoadMonths`,
+`vinsBuild`), so there is one copy of that code. The period maths sit on top of it in `src/app/sales/plr-calc.js` (no screen).
+
+| Figure | Week | Month · Quarter · Year to date | Custom range |
+|---|---|---|---|
+| Sales, Units | `weekly` cache | the monthly orders (`sales:chunk`) | `dailyAsin` (last 45 days), else whole weeks, else whole months |
+| Sessions (page views too) | `sessions` cache (26 weeks) | the same, when every week of the month is held | whole weeks only |
+| Ad spend, ad sales, impressions, clicks, ad orders | `adsAsin` (about 13 weeks) | Amazon's monthly ad reports, which Variation Insights already requests (`ads:ppcRange` → `ppcStatus` → `ppcFetch`; about 95 days back) | `adsAsinDay` (45 days) |
+| Stock | the saved stock record (`stock/{brand}`), as Variation Insights reads it | same | same |
+
+- Parents, names and photos come from Listing Health (`health/{brand}`), the parent names and the Deal Calendar's photos.
+- "Ranking worse" comes from the BSR snapshots.
+- Each ratio is worked out from its two sums: ACoS, TACoS, ROAS, CTR, CPC, Conversion, Ad conversion, Ad share of sales.
+- Days of stock = stock ÷ the period's units per day.
+
+**Period and comparison.** The period is Week · Month · Quarter · Year to date · Custom range. A picker chooses which one
+(the latest complete one by default). Compare with:
+
+| Compare with | Week | Month | Quarter | Year to date | Custom range |
+|---|---|---|---|---|---|
+| Previous period | ✓ | ✓ | ✓ | — | ✓ (the same number of days before) |
+| Same period last year | — | ✓ | ✓ | ✓ | ✓ (within the 45 daily days) |
+| 6-week average | ✓ | — | — | — | — |
+
+The 6-week average is the old page's baseline. It leaves out the `PL_EXCLUDE` weeks, as before.
+
+A choice a period cannot have is greyed out, with the reason on hover. The choice is kept in the address
+(`#plaudit?b=&p=&k=&c=&from=&to=`), so links and Back / Forward work. Each person's last choice is also remembered
+(`sellora.plr.view.<email>`). The exact week or month is not remembered: a week later, the latest one is the one wanted.
+
+**"—" means "no figure", never 0.** Hovering it gives the reason:
+
+- ad figures older than the window above;
+- Amazon still building a monthly ad report;
+- sessions for a range that is not whole weeks, or older than 26 weeks;
+- no saved stock for a size;
+- a comparison that the data cannot give.
+
+**Speed.** These timings use the stand-ins, with 600 parents × 4 sizes.
+
+| | First open | Reopen | New visit |
+|---|---|---|---|
+| Before | 1.5 s | 0.09 s | 0.8 s |
+| After | 0.6 s | 0.05 s | 0.25 s |
+
+How it is fast:
+
+- A new visit first paints this browser's copy of the last first page (`sellora.plr.snap.<email>`, at most 7 days old), then
+  the fresh figures.
+- 25 rows are drawn first, the next two pages in the background, and the rest when scrolled to (as for #38).
+- Size rows are built only when a parent is opened.
+- A toggle or the column picker recalculates from what is already loaded. Only Month, Quarter and Year to date read the
+  monthly orders, once.
+
+**Odd behaviour kept.**
+
+- The suggested action uses the old rules, in the old order. The per-week limits (300 sessions, $5 spend) are multiplied
+  by the number of weeks in the period.
+- A Sales Alerts drop puts a parent on "Sales down", never "Healthy".
+- "Low traffic" ranks its top 3 by the sales lost against the comparison, so a parent whose sales held shows $0 there.
+
+**No longer done here.**
+
+- It does not read PPC & Organic's weekly store (`audit/weekly` + `weeklyrows`).
+- It does not run that store's nightly merge (`wNightly`, a write).
+
+**Files**
+
+- `src/app/sales/plr-calc.js` (the maths), `parent-listing-review.js` (the screen), `plr-insights.js` (cards, sentence, side
+  panel).
+- `vinsTell` in `variation-data.js` now also sends a `sellora-vins` window event, so this page redraws when the monthly
+  figures arrive.
+- `#panePlaudit` in `index.html`.
+- The `PARENT LISTING REVIEW, REDESIGNED` block at the end of `styles.css`.
+
+**Tests**
+
+- `tests/plr-calc-test.js`: the maths. Normal, empty, no ads data, no last-year data, sizes adding up to 100% of the parent's
+  ad spend, both brands.
+- `tests/plr-test.js`: actions, cards, view, columns, "—" reasons, sorting.
+- `tests/sellora-plr-chrome-test.js`: real clicks in headless Chrome, with `tests/sellora-plr-fixture.js` on the Variation
+  Insights harness. `PLR_SHOTS` names a folder for its screenshots.
 
 ## Same page as today (until our first page change)
 

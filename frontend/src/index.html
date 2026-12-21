@@ -2337,22 +2337,22 @@
   <!-- ============ Parent Listing Review: one row per parent, last week against its own recent
        average, with how new the listing is and how long the stock lasts ============ -->
   <div id="panePlaudit" class="hide">
-    <!-- The same warning as PPC & Organic: this tab's 6-week average is built from the same store. -->
-    <div id="plCheckBanner"
-         class="card hide sa-alert mb-12"></div>
-    <div class="card sa-toolcard">
-      <div class="toolbar">
-        <select id="plBrand" class="sa-fix-150"><option value="ALL">Both brands</option>
+    <!-- (21 Dec 2026, redesigned by Vansh) The nightly cross-check's held weeks, when the period chosen has one (parent-listing-review.js). -->
+    <div id="plCheckBanner" class="card hide sa-alert mb-12" role="status"></div>
+    <div class="card sa-toolcard plr-tools">
+      <div class="toolbar plr-top">
+        <select id="plBrand" class="sa-fix-150" aria-label="Brand"><option value="ALL">Both brands</option>
           <option value="SP">Ridhi</option><option value="CPC">CPC</option></select>
-        <label class="plrx-wk" title="Which completed week is &quot;last week&quot;. Its 6-week average is the six weeks up to and including it (as before).">📅
-          <select id="plWeek" class="sa-fix-190" aria-label="Week"><option value="">Latest week</option></select></label>
-        <select id="plType" class="sa-fix-190" title="New means the listing went live inside the last 120 days.">
+        <div id="plPeriod" class="plr-period"></div>
+      </div>
+      <div class="toolbar plr-top2">
+        <select id="plType" class="sa-fix-190" aria-label="Listings" title="New means the listing went live inside the last 120 days.">
           <option value="ALL">All listings</option>
           <option value="New">New only</option>
           <option value="Old">Old only</option>
           <option value="?">Launch date unknown</option>
         </select>
-        <select id="plAct" class="sa-fix-200" title="What the week says to do about each parent — stock first, then traffic, then spend.">
+        <select id="plAct" class="sa-fix-200" aria-label="Action" title="What the period says to do about each parent — stock first, then traffic, then spend.">
           <option value="TODO">Needs attention</option>
           <option value="ALL">All</option>
           <option value="Restock — out">Restock — out</option>
@@ -2366,18 +2366,22 @@
           <option value="New — watch">New — watch</option>
           <option value="Steady">Steady</option>
         </select>
-        <input id="plFilter" class="sa-grow" placeholder="Filter ASIN / title">
-        <button id="plExport" class="ghost">Export</button>
-        <button id="plRefresh"
-                title="Pulls FBA stock from Amazon and re-reads the latest rank snapshot. Sales and sessions come from the nightly run and need no button. A NEW rank snapshot is taken on the BSR Audit tab.">Refresh stock &amp; ranks</button>
+        <input id="plFilter" class="sa-grow" type="search" placeholder="Search ASIN, SKU or title" aria-label="Search ASIN, SKU or title">
+        <span class="plr-colsbox">
+          <button id="plCols" class="ghost" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="plColsPop">Columns</button>
+          <div id="plColsPop" class="plr-pop" role="dialog" aria-labelledby="plColsH" hidden></div>
+        </span>
+        <button id="plExport" class="ghost" type="button" title="Every column and every size, whatever the column picker shows">Export (Excel)</button>
+        <button id="plRefresh" type="button"
+                title="Pulls FBA stock from Amazon and re-reads the latest rank snapshot. Sales, ads and sessions come from the nightly run and need no button. A NEW rank snapshot is taken on the BSR Audit tab.">Refresh stock &amp; ranks</button>
       </div>
-      <div id="plMsg" class="muted"></div>
+      <div id="plMsg" class="muted" role="status"></div>
     </div>
 
-    <!-- (28 Nov 2026) The story, the KPIs and the action cards (plr-insights.js) — above the unchanged table. -->
-    <section id="plIns" class="plrx-ins" aria-label="This week at a glance"></section>
-    <div class="card xlwrap sa-h74">
-      <table id="plTable" class="xl"></table>
+    <!-- The story, the KPIs and the action cards (plr-insights.js), for the period chosen. -->
+    <section id="plIns" class="plrx-ins" aria-label="The period at a glance"></section>
+    <div id="plWrap" class="card plr-wrap">
+      <table id="plTable" class="plr-t" aria-label="Parent Listing Review: one row per parent, its sizes under it"></table>
     </div>
     <div id="plMore" class="plrx-more"></div>
     <aside id="plrxPanel" class="plrx-panel" hidden aria-label="One parent"></aside>
