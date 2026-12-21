@@ -1,49 +1,53 @@
-/* ================= CORE · SETTINGS: the Settings screen, and saving the Access form =================
- * Screens: Settings (settingsCard) and Access (accessCard, admins and access viewers), the two pages of the
- * Settings menu (setMenu) under the sidebar's Settings button.
- * Does: opens either page (openSetPage, from the menu). For the Access card: warns when the Vendor
+/* ================= CORE · SETTINGS: opening the Settings page, saving the Access form, and the costing fields =================
+ * Screens: Settings (settingsCard: Profile, Access, Brands & ad targets, Data & refresh, AI — drawn by core/settings-page.js),
+ * opened from the Account menu's Settings and Access (Access opens the page on its Access section; admins and access viewers
+ * only, as before). The costing fields that were the Settings screen until 21 Dec 2026 are now New Product → Defaults
+ * (research/costing-defaults.js); they are still loaded and read back here, the same document and keys.
+ * Does: opens the page on a section (openSetPage; the address becomes #settings/<section>). For the Access card: warns when the Vendor
  * Portal is ticked together with other sections (accessVendCheck), keeps the counts and that warning
  * current as boxes are ticked, and saves one person's rights to Firestore perms/{email} and to the
  * factory database's copy (the accessSave handler). loadSettings reads settings/default into SET and
- * fills the Settings fields; readSettings reads them back. The Settings fields' own Save button is wired
+ * fills the costing fields (New Product → Defaults); readSettings reads them back. Their Save button is wired
  * in research/fee-tables.js.
  * Main functions: setMenuOpen, openSetPage, accessVendCheck, loadSettings, readSettings, and the toggleSettings / accessSave handlers. */
 
 /* ---------- settings ----------
  * SETTINGS IS A MENU (Ravi, 3 Nov: "settings button make a drop down … opening of settings and access page and also remove the
- * [access] section from the settings page"). The button opens a small menu: Settings (the settings alone) and Access (who can open
- * what — admins only, its own page). */
+ * [access] section from the settings page"). The Account menu keeps both items: Settings and Access (who can open what — admins
+ * only). Since 21 Dec 2026 both open the ONE Settings page, Access on its own section. */
 // Open or close the small Settings / Access menu under the Settings button.
 function setMenuOpen(on) {
   $('setMenu').classList.toggle('open', !!on);
   $('toggleSettings').setAttribute('aria-expanded', on ? 'true' : 'false');
 }
-// Show one page of the menu: hide every tab pane, then show Settings, or Access (freshly loaded) for an admin or access viewer.
-function openSetPage(which) {
+// Open the Settings page on one section: hide every tab pane, show the page, draw the section (core/settings-page.js setxShow).
+// which: a section name ('profile', 'access', 'ads', 'data', 'ai'; 'settings' or anything else = Profile). Access (freshly
+// loaded) only for an admin or access viewer; anyone else who arrives there by a link is told so (setxShow).
+// how: 'push' (default: one Back step), 'replace' (the address rewritten in place) or 'none' (Back / Forward already moved it).
+function openSetPage(which, how) {
+  const sec = setxSecOf(which);
   TABS.forEach(t => {
     $('pane' + capId(t)).classList.add('hide');
     $('tab' + capId(t)).classList.remove('on');
   });
   $('noAccess').classList.add('hide');
-  const acc = which === 'access' && (ME.admin || ME.accessView);
-  $('settingsCard').classList.toggle('hide', acc);
-  $('accessCard').classList.toggle('hide', !acc);
-  if (acc) {
-    accessTabBoxes();
-    loadAccessList();
-  }
+  const was = !$('settingsCard').classList.contains('hide');
+  $('settingsCard').classList.remove('hide');
   $('toggleSettings').classList.add('on');
-  $('pageTitle').textContent = acc ? 'Access' : 'Settings';
+  $('pageTitle').textContent = 'Settings';
   setMenuOpen(false);
   if (NARROW()) setNavOpen(false, false);
+  if (!was && typeof window.scrollTo === 'function') window.scrollTo(0, 0);
+  setxShow(sec);
+  setxHash(sec, how);
 }
 $('toggleSettings').onclick = e => {
   e.stopPropagation();
   /* Access is for admins only: anyone else has one page, so the button opens it straight away */
-  if (!ME.admin && !ME.accessView) { openSetPage('settings'); return; }
+  if (!ME.admin && !ME.accessView) { openSetPage('profile'); return; }
   setMenuOpen(!$('setMenu').classList.contains('open'));
 };
-$('openSettings').onclick = () => openSetPage('settings');
+$('openSettings').onclick = () => openSetPage('profile');
 $('openAccess').onclick = () => openSetPage('access');
 document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('.setwrap'))) setMenuOpen(false); });
 
@@ -217,8 +221,8 @@ $('accessSave').onclick = async () => {
   }
 };
 
-/* ---------- the Settings fields ---------- */
-// Read settings/default over the defaults into SET, then fill the Settings fields, the category and size-tier
+/* ---------- the costing fields (New Product → Defaults; until 21 Dec 2026 the Settings screen) ---------- */
+// Read settings/default over the defaults into SET, then fill the costing fields, the category and size-tier
 // tables and the New Product form's defaults.
 async function loadSettings() {
   try {
@@ -231,7 +235,7 @@ async function loadSettings() {
   fillNewDefaults();
   noteMult();
 }
-// The Settings fields as a settings object — a field that is not a number falls back to its default — plus the
+// The costing fields as a settings object — a field that is not a number falls back to its default — plus the
 // category and size-tier tables as drawn.
 function readSettings() {
   const settings = {};

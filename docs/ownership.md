@@ -347,7 +347,7 @@ In the deployed page these go to ERP data (Supabase), except `config/*`. See the
 | config/api | Backend address and key for the browser | firestore.rules:110, :399 | yes | no (set by hand) | R core/auth.js:131 | Vansh | AS | stays in Firebase in supabase mode |
 | config/accessRoles | Role definitions for Access by role | firestore.rules:115 | yes | yes | core/access-design.js:1107,1710 | Vansh | AS | |
 | config/adsApply | Ads apply switch/settings | firestore.rules:110 (config/{doc}) | yes | no Sellora writer | R ads/search-terms.js:4083 | Vishesh | AS | |
-| settings/default | Costing settings (rates, categories, tiers) | firestore.rules:121 | yes | yes | R core/settings.js:223; W research/fee-tables.js:132 | Vansh | AS | |
+| settings/default | Costing settings (rates, categories, tiers); edited in New Product → Defaults since 21 Dec 2026 (was Settings) | firestore.rules:121 | yes | yes | R core/settings.js:229; W research/fee-tables.js:140 | Vansh | AS | |
 | stock/{brand} | Amazon stock figures (also for Replenish) | firestore.rules:167 | yes | yes | W core/stock-doc.js:23; R ads/ads-health.js:160, ads/search-terms.js:4913, listing/listing-health-data.js:334, listing/parent-check.js:289, sales/forecast.js:1173, sales/sales-insight.js:344 | Vansh | AS | |
 | age/{brand} | FBA inventory age snapshot | firestore.rules:131 | yes | yes | inventory/inventory-age.js:75,98 | Vishesh | AS | |
 | health/{brand} + healthrows/{brand}_{n} | Listing Health snapshot plus row chunks | firestore.rules:140, :157 | yes | yes | listing/listing-health-data.js:45,52,83,86; R listing/family-check.js:827 | Vansh | AS | |
@@ -368,7 +368,7 @@ In the deployed page these go to ERP data (Supabase), except `config/*`. See the
 | audit/deals + dealrows/{n} | Deal calendar plus row chunks | firestore.rules:264, :267 | yes | yes | ads/deal-calendar.js:69,85,98,103 (hda.js import saves through saveDeals); R sales/sales-alerts.js:758 | Vishesh | AS | |
 | audit/costs | Profit & Margin unit costs | firestore.rules:259 | yes | yes | sales/profit-margin.js:57,70 | Vansh | AS | |
 | adsActions/{id} | Search-term change review queue, history | firestore.rules:221 | yes (query + onSnapshot) | yes (set + transaction) | ads/search-terms.js:3411-3491; R ads/ppc-history.js:235 | Vishesh | AS | |
-| adsSettings/{brand} | Search Term Analysis settings | firestore.rules:227 | yes | yes | ads/search-terms.js:380,396 | Vishesh | AS | |
+| adsSettings/{brand} | Search Term Analysis settings | firestore.rules:227 | yes | yes | ads/search-terms.js:380,396; also core/ads-targets.js:31,58,63 (Settings → Brands & ad targets: fallbackTgt / fallbackBe only, every other field kept; Vansh, 21 Dec 2026) | Vishesh | AS | |
 | adsDaypart/{brand} + adsHourly/{brand}_{n} | Dayparting schedule plus hourly report chunks | firestore.rules:235, :239 | yes | yes (+delete) | ads/daypart.js:194,238,241,254 | Vishesh | AS | |
 | reimbData/{key}_{n} | Uploaded reimbursement report chunks | firestore.rules:253 | yes | yes (+delete) | reimb/reimb-data.js:116,149,152 | Vishesh | AS | |
 | reimbCases/{id} | Reimbursement case records | firestore.rules:247 | yes | yes | reimb/reimb-overview.js:141,167 | Vishesh | AS | |

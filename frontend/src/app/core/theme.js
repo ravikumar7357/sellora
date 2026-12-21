@@ -8,6 +8,9 @@
  * (styles.css), until the browser has drawn two frames in the new colours. Without it Chrome left some elements that fade
  * their colour (a link in a column menu, a table's cells) in the OLD theme's colour until the page was reloaded
  * (tests/sellora-dark-chrome-test.js checks every screen after a real press of the button).
+ * SETTINGS → PROFILE (21 Dec 2026) picks Light, Dark or System through window.selloraTheme ({ mode(), set(mode) }): the same
+ * saved key; System removes the choice, so the page follows the computer again. Every change (the button, Settings, the
+ * computer switching) fires a 'sellora-theme' event on window, so both switches show the same thing.
  * Touches nothing else — not the menu, not a screen, not any app state — and everything sits inside the
  * one function below, so it adds no name to the app's shared scope. */
 (() => {
@@ -24,6 +27,7 @@
     const now = () => root.getAttribute('data-theme') || (osDark && osDark.matches ? 'dark' : 'light');
     // Keep the button saying what it shows and what a press does.
     const sync = () => {
+      try { window.dispatchEvent(new CustomEvent('sellora-theme')); } catch (e) { /* an old browser: Settings reads it when drawn */ }
       if (!btn) return;
       const dark = now() === 'dark';
       btn.setAttribute('aria-pressed', String(dark));
@@ -47,6 +51,16 @@
       try { localStorage.setItem(KEY, next); } catch (e) {}
       sync();
     });
+    // Settings → Profile: 'light', 'dark' or 'system' (no choice saved: follow the computer).
+    window.selloraTheme = {
+      mode: () => { const v = root.getAttribute('data-theme'); return v === 'light' || v === 'dark' ? v : 'system'; },
+      set: mode => {
+        if (mode !== 'light' && mode !== 'dark' && mode !== 'system') return;
+        swap(() => { if (mode === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', mode); });
+        try { if (mode === 'system') localStorage.removeItem(KEY); else localStorage.setItem(KEY, mode); } catch (e) {}
+        sync();
+      },
+    };
     // With no choice made, the page and the button follow the computer when the computer switches.
     const osChange = () => { swap(); sync(); };
     if (osDark) {

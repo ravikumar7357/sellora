@@ -87,6 +87,16 @@ function aiStatusCheck() {
   return AI.status;
 }
 
+/** Settings → AI (core/settings-page.js, 21 Dec 2026): the same status answer, asked now (not the session's kept one), so the screen
+ *  shows this month's figures: { ok, ready, monthUsd, limitUsd } or { ok: false, reason }. Keeps AI.month / AI.limit current too. */
+async function aiStatusNow() {
+  let reply;
+  try { reply = await aiGet({ ai: 'ask', task: 'status' }); } catch (e) { return { ok: false, reason: 'The backend did not answer: ' + String((e && e.message) || e).slice(0, 140) }; }
+  if (reply && reply.ok && reply.monthUsd != null) AI.month = Number(reply.monthUsd) || 0;
+  if (reply && reply.ok && reply.limitUsd != null) AI.limit = Number(reply.limitUsd) || AI_LIMIT_DEF;
+  return reply || { ok: false, reason: 'The backend gave no AI status' };
+}
+
 /* ----- small helpers ----- */
 const aiEsc = s => String(s == null ? '' : s).replace(/[<>&"']/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[ch]));
 const aiUsd = n => '$' + (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);

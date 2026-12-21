@@ -52,7 +52,7 @@ const money = (n, c = '$') => (n < 0 ? '-' : '') + c
 // A ratio as a percentage with one decimal: 0.1234 → "12.3%".
 const pct = n => (n * 100).toFixed(1) + '%';
 
-/* ---------- costing defaults: edited on the Settings screen, used by research/costing-maths.js ---------- */
+/* ---------- costing defaults: edited in New Product → Defaults (until 21 Dec 2026 the Settings screen), used by research/costing-maths.js ---------- */
 // Defaults mirror the user's costing sheet ("Need Selling Price…xlsx").
 // The keys are the Settings fields (input id s_<key>): profit = Target Profit %, tacos = TACOS %, return = Return
 // Loss %, oh = Amazon OH %, salary = Emp. Salary %, ship = Shipping % of product cost, duty = Duty & Tax % of base
@@ -60,7 +60,7 @@ const pct = n => (n * 100).toFixed(1) + '%';
 const DEFAULTS = { profit: 20, tacos: 16, return: 3, oh: 10, salary: 10, ship: 30, duty: 15, fx: 90, factoh: 10, pm: 1.25 };
 const KEYS = Object.keys(DEFAULTS);
 
-// Referral % per category — a starting list, EDITABLE in Settings. Verify against Amazon: some
+// Referral % per category — a starting list, EDITABLE in New Product → Defaults. Verify against Amazon: some
 // categories differ, and several have a lower rate below a price threshold.
 const DEF_CATS = [
   { name: 'Home & Kitchen', pct: 15 },

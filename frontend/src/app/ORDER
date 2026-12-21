@@ -13,7 +13,10 @@ core/nav.js
 core/theme.js
 core/fx.js
 core/settings.js
+core/ads-targets.js
+core/settings-page.js
 research/fee-tables.js
+research/costing-defaults.js
 core/backend.js
 core/stock-doc.js
 core/page-kit.js

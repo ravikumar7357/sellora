@@ -134,8 +134,11 @@ function applyPerms() {
     $('noAccess').classList.add('hide');
     // The tab the address names (#img: a refresh, a deep link, the page before sign-in) when this account may see it, else the first.
     const asked = tabFromHash();
-    TAB_HASH = 'replace';
+    // #settings/<section> (core/settings-page.js): the first screen underneath, the address left as it is, then that section
+    const setAsk = typeof setxFromHash === 'function' ? setxFromHash(asked) : '';
+    TAB_HASH = setAsk ? 'off' : 'replace';
     showTab(TAB_OK(asked) ? asked : first);
+    if (setAsk) { TAB_HASH = 'replace'; openSetPage(setAsk, 'replace'); }
     TAB_HASH = 'push';                            // from now on each screen opened is a Back / Forward step
   } else {
     // Signed in but granted nothing. Say so plainly instead of showing an empty shell that looks broken.

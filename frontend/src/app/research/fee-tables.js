@@ -1,12 +1,14 @@
 /* ================= RESEARCH · FEE TABLES: the category and size-tier tables, and the Save settings button =================
- * Screens: Settings (the two editable tables, the "Landed = product cost × …" note and the Save settings
- * button) and New Product (its category dropdown is filled from the category table; the tier lookup gives
- * its FBA fee when there is no reference ASIN).
+ * Screens: New Product → Defaults (the costing defaults panel, research/costing-defaults.js: the two editable
+ * tables, the "Landed = product cost × …" note and the Save as team default button; until 21 Dec 2026 this was
+ * the Settings screen) and New Product itself (its category dropdown is filled from the category table; the
+ * tier lookup gives its FBA fee when there is no reference ASIN).
  * Does: draws and reads back the referral-% per category table (catRow, drawCats, readCats) and the FBA
  * size-tier table (tierRow, drawTiers, readTiers), and adds a blank row on + Add; keeps New Product's
  * category dropdown in step with the table (syncCatSelect); finds the first tier a product fits inside
- * (fbaTierFor); shows the landed-cost multiplier under the tables (noteMult); and saves the Settings fields
- * and tables to Firestore settings/default (the saveSettings handler). loadSettings in core/settings.js
+ * (fbaTierFor); shows the landed-cost multiplier under the tables (noteMult); and saves the costing fields
+ * and tables to Firestore settings/default, the same document and keys as ever (the saveSettings handler;
+ * only the New Product right or an admin may, as the database rule says). loadSettings in core/settings.js
  * draws both tables after sign-in.
  * Main functions: catRow, drawCats, readCats, tierRow, drawTiers, readTiers, syncCatSelect, fbaTierFor,
  * noteMult. */
@@ -111,7 +113,7 @@ function fbaTierFor(tiers, wt, dims) {
     wt <= tier.maxWt && longest <= tier.maxL && median <= tier.maxW && shortest <= tier.maxH) || null;
 }
 
-/* ---- the multiplier note and the Save button (Settings screen) ---- */
+/* ---- the multiplier note and the Save button (New Product → Defaults) ---- */
 // The grey note under the tables: the landed-cost multiplier the Settings fields give right now, and how
 // the duty % is re-expressed against the product cost.
 function noteMult() {
@@ -124,16 +126,24 @@ function noteMult() {
 // Every Settings field refreshes the note as it is typed in.
 KEYS.forEach(k => $('s_' + k).addEventListener('input', noteMult));
 
-// Save settings: read the fields and both tables into SET, write them to Firestore settings/default, and show
-// "Saved" (or why it failed) for 2.5 seconds.
+// Save as team default: read the fields and both tables into SET and write them to Firestore settings/default — the same
+// document and keys as ever. The line by the buttons says it saved (and clears itself), or why not (and stays); the button
+// reads "Saving…" meanwhile, so a second press cannot send it twice. Anyone without the right is told so and nothing is sent.
 $('saveSettings').onclick = async () => {
+  const say = (text, tone) => { if (typeof cdSay === 'function') cdSay(text, tone); else $('setMsg').textContent = text; };
+  if (typeof cdCanEdit === 'function' && !cdCanEdit()) { say('View only: nothing was saved.', 'bad'); return; }
+  const btn = $('saveSettings');
   SET = readSettings();
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
   try {
     await setDoc(doc(db, 'settings', 'default'), SET);
-    $('setMsg').textContent = 'Saved ✅';
+    say('Saved as the team default ✅', 'ok');
   } catch (e) {
-    $('setMsg').textContent = saveErrWords(e);
+    say('Not saved: ' + saveErrWords(e), 'bad');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save as team default';
   }
-  setTimeout(() => $('setMsg').textContent = '', 2500);
 };
 

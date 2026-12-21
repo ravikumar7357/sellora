@@ -109,7 +109,9 @@ function backend(q, body) {
 const fbModule = (docs = {}) => `// Firebase stand-in: one admin account, Firestore in memory (config/api → this server's /exec, the saved stock)
 const USER = { email: 'tester@example.com', emailVerified: true, uid: 't1', getIdToken: async () => 'tok' };
 const STORE = new Map(Object.entries(Object.assign({ 'perms/tester@example.com': { admin: true }, 'config/api': { url: location.origin + '/exec', key: 'k', writeKey: '' } }, ${JSON.stringify(STOCK)}, ${JSON.stringify(docs)})));
-window.__FB = { STORE, writes: [] };
+window.__FB = { STORE, writes: [], deny: [] };
+// window.__FB.deny: paths (or their start) the database refuses, as a missing Firebase rule does (off unless a check sets it)
+const refuse = path => { if (window.__FB.deny.some(p => String(path).startsWith(p))) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); };
 const snapOf = (path, v) => ({ id: String(path).split('/').pop(), ref: { path }, exists: () => v !== undefined, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))), get: k => (v || {})[k] });
 const qsnap = () => ({ docs: [], empty: true, size: 0, forEach() {}, docChanges: () => [] });
 export const initializeApp = cfg => ({ cfg });
@@ -121,8 +123,8 @@ export const onAuthStateChanged = (auth, cb) => { setTimeout(() => cb(USER), 30)
 export const getFirestore = () => ({});
 export const doc = (db, ...parts) => ({ path: parts.join('/'), id: parts[parts.length - 1] });
 export const collection = (db, ...parts) => ({ path: parts.join('/') });
-export const getDoc = async ref => snapOf(ref.path, STORE.get(ref.path));
-export const setDoc = async (ref, v, o) => { window.__FB.writes.push(ref.path); STORE.set(ref.path, o && o.merge ? Object.assign({}, STORE.get(ref.path), v) : v); };
+export const getDoc = async ref => { refuse(ref.path); return snapOf(ref.path, STORE.get(ref.path)); };
+export const setDoc = async (ref, v, o) => { refuse(ref.path); window.__FB.writes.push(ref.path); STORE.set(ref.path, o && o.merge ? Object.assign({}, STORE.get(ref.path), v) : v); };
 export const updateDoc = async (ref, v) => { window.__FB.writes.push(ref.path); STORE.set(ref.path, Object.assign({}, STORE.get(ref.path), v)); };
 export const deleteDoc = async ref => { window.__FB.writes.push('delete ' + ref.path); STORE.delete(ref.path); };
 export const addDoc = async (col, v) => { const p = col.path + '/x' + Math.random().toString(36).slice(2, 8); STORE.set(p, v); window.__FB.writes.push(p); return { id: p.split('/').pop(), path: p }; };

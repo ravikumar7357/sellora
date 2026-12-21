@@ -538,7 +538,9 @@ async function runSales() {
   await click('#profBtn');
   await click('#openAccess');
   await sleep(500);
-  ok('Access: its page opens (an admin here), the menu closes', (await ev(`!document.getElementById('accessCard').classList.contains('hide')`)) && (await ev(`document.getElementById('pageTitle').textContent`)) === 'Access' && (await ev(`document.getElementById('profMenu').hidden`)));
+  // since 21 Dec 2026 Access is a section of the one Settings page (core/settings-page.js): the page title stays Settings
+  ok('Access: the Settings page opens on its Access section (an admin here), the menu closes', (await ev(`!document.getElementById('accessCard').classList.contains('hide')`))
+    && (await ev(`document.getElementById('pageTitle').textContent`)) === 'Settings' && (await ev(`location.hash`)) === '#settings/access' && (await ev(`document.getElementById('profMenu').hidden`)));
   await ev(`window.__opened = []; window.open = (u, t) => { window.__opened.push(u + ' ' + t); return null; }`);
   await Hm(`showTab('profit')`);
   await sleep(500);

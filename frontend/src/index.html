@@ -276,60 +276,257 @@
     <div id="verifyMsg" class="muted" style="margin-top:8px;font-size:12.5px"></div>
   </div>
 
-  <!-- Settings -->
-  <div id="settingsCard" class="card hide">
-    <div class="settings-grid">
-      <div class="sec">Target</div>
-      <div><label>Target Profit %</label><input id="s_profit" type="number" step="0.1"></div>
-
-      <div class="sec">% of selling price &nbsp;·&nbsp; <span style="text-transform:none;font-weight:400">Referral + FBA come live from Amazon</span></div>
-      <div><label>TACOS %</label><input id="s_tacos" type="number" step="0.1"></div>
-      <div><label>Return Loss %</label><input id="s_return" type="number" step="0.1"></div>
-      <div><label>Amazon OH %</label><input id="s_oh" type="number" step="0.1"></div>
-      <div><label>Emp. Salary %</label><input id="s_salary" type="number" step="0.1"></div>
-
-      <div class="sec">Freight &nbsp;·&nbsp; <span style="text-transform:none;font-weight:400">these sit on different bases</span></div>
-      <div><label>Shipping % <span style="font-weight:400">(of product cost)</span></label><input id="s_ship" type="number" step="0.1"></div>
-      <div><label>Duty &amp; Tax % <span style="font-weight:400">(of base cost)</span></label><input id="s_duty" type="number" step="0.1"></div>
-
-      <div class="sec">Factory</div>
-      <div><label>USD → INR</label><input id="s_fx" type="number" step="0.5"></div>
-      <div><label>Factory Overhead %</label><input id="s_factoh" type="number" step="0.1"></div>
-      <div><label>P.M (markup ×) <span style="font-weight:400">default</span></label><input id="s_pm" type="number" step="0.05"></div>
+  <!-- ============ SETTINGS (21 Dec 2026): the Account menu's Settings — a section menu on the left, one section at a time ============
+       The address keeps the section (#settings/profile, #settings/access, #settings/ads, #settings/data, #settings/ai), so a link
+       and Back / Forward land on it. core/settings.js draws it; the search box filters the sections and their fields.
+       The costing defaults that used to be here moved to Research → New Product → Defaults (research/costing-defaults.js). -->
+  <div id="settingsCard" class="setx hide">
+    <div class="setx-top">
+      <p class="setx-lead">Your account, how Sellora looks, and the settings the team shares.</p>
+      <label class="setx-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="setxQ" type="search" placeholder="Search settings" aria-label="Search the settings sections and their fields" autocomplete="off" spellcheck="false">
+        <kbd aria-hidden="true">/</kbd>
+      </label>
     </div>
-    <!-- Fee tables — only used by the "New product" tab (a link lookup gets real fees from Amazon). -->
-    <div class="sec" style="margin-top:22px">Referral % by category &nbsp;·&nbsp;
-      <span style="text-transform:none;font-weight:400">used by New product only</span></div>
-    <div id="catWarn" class="warn hide"></div>
-    <table class="tbl"><thead><tr><th style="width:60%">Category</th><th>Referral %</th><th></th></tr></thead>
-      <tbody id="catRows"></tbody></table>
-    <button class="xbtn" id="addCat" style="margin-top:6px">+ Add category</button>
+    <div class="setx-grid">
+      <nav id="setxNav" class="setx-nav" aria-label="Settings sections">
+        <a class="setx-link" href="#settings/profile" data-sec="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span>Profile</span></a>
+        <a class="setx-link" href="#settings/access" data-sec="access" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Access</span></a>
+        <a class="setx-link" href="#settings/ads" data-sec="ads"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".5"/></svg><span>Brands &amp; ad targets</span></a>
+        <a class="setx-link" href="#settings/data" data-sec="data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg><span>Data &amp; refresh</span></a>
+        <a class="setx-link" href="#settings/ai" data-sec="ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>AI</span></a>
+      </nav>
+      <div id="setxMain" class="setx-main">
+        <div id="setxNone" class="setx-slot" role="status" hidden></div>
 
-    <div class="sec" style="margin-top:22px">FBA fee — size tiers &nbsp;·&nbsp;
-      <span style="text-transform:none;font-weight:400">used by New product only</span></div>
-    <div class="warn">
-      <b>Optional — a Reference ASIN is the better route.</b> Give one on the New product tab and
-      Amazon quotes the exact fee for that size (surcharges, weight bands, price bands and all); this
-      table is then never touched. Use the table only when there's no comparable product to point at.
-      <br><br>
-      <b>Fees are blank on purpose.</b> I would not guess them: the published rates disagree between
-      sources, the real fee depends on tier <i>and</i> weight band <i>and</i> price band, and a wrong FBA
-      fee quietly corrupts every sourcing decision. Fill them from your own
-      <a href="https://sellercentral.amazon.com/revcal" target="_blank" rel="noopener">Revenue Calculator</a>
-      or Fee Preview report. The tier sizes are verified against Amazon's published tiers, but check them too.
-      <br>A product uses the FIRST tier (top to bottom) it fits inside, so keep the smallest tier first.
-    </div>
-    <table class="tbl">
-      <thead><tr><th style="width:30%">Tier</th><th>Max L"</th><th>Max W"</th><th>Max H"</th><th>Max lb</th><th>Fee $</th><th></th></tr></thead>
-      <tbody id="tierRows"></tbody>
-    </table>
-    <button class="xbtn" id="addTier" style="margin-top:6px">+ Add tier</button>
+        <section id="setxProfile" class="setx-sec" data-sec="profile" aria-labelledby="setxProfileH">
+          <header class="setx-sh"><h2 id="setxProfileH">Profile</h2><p>Who is signed in, and how Sellora looks in this browser.</p></header>
+          <div class="setx-card">
+            <div class="setx-row" data-q="name account signed in who"><div class="setx-l"><b>Name</b><small>How Sellora greets you</small></div><div class="setx-v" id="setxName"></div></div>
+            <div class="setx-row" data-q="email e-mail address account signed in"><div class="setx-l"><b>Email</b><small>The address you signed in with</small></div><div class="setx-v" id="setxMail"></div></div>
+          </div>
+          <div class="setx-card">
+            <div class="setx-row" data-q="theme appearance dark light system colour color mode"><div class="setx-l"><b id="setxThemeL">Theme</b><small>System follows your computer. Saved in this browser.</small></div>
+              <div class="setx-v"><div id="setxTheme" class="setx-seg" role="radiogroup" aria-labelledby="setxThemeL">
+                <button type="button" role="radio" data-pick="light" aria-checked="false">Light</button><button type="button" role="radio" data-pick="dark" aria-checked="false">Dark</button><button type="button" role="radio" data-pick="system" aria-checked="false">System</button>
+              </div></div></div>
+            <div class="setx-row" data-q="motion animation sparkle effects moving"><div class="setx-l"><b id="setxFxL">Motion ✨</b><small>The page's animations: the menu, the cards, the Dashboard and Sales charts. The same switch as ✨ in the top bar.</small></div>
+              <div class="setx-v"><button id="setxFx" type="button" class="setx-sw" role="switch" aria-checked="true" aria-labelledby="setxFxL"><span aria-hidden="true"></span></button></div></div>
+          </div>
+        </section>
 
-    <div class="row" style="margin-top:18px">
-      <button id="saveSettings" style="flex:none">Save settings</button>
-      <span id="setMsg" class="muted" style="align-self:center"></span>
+        <section id="setxAccess" class="setx-sec" data-sec="access" aria-labelledby="setxAccessH" hidden>
+          <header class="setx-sh"><h2 id="setxAccessH">Access</h2><p>Who can open which screens, and the rights beside them. Admins only.</p></header>
+          <div id="setxAccessNo" class="setx-slot" hidden></div>
+          <div id="setxAccessFind" class="setx-card setx-row setx-find" data-q="access people users roles rights permissions grant admin who can open" hidden>
+            <div class="setx-l"><b>People and their rights</b><small>Open the section to see and change them.</small></div>
+            <div class="setx-v"><a class="setx-btn" href="#settings/access" data-sec="access">Open Access</a></div>
+          </div>
+      <!-- ============ Admin: who can see what ============ -->
+      <div id="accessCard" class="card hide" style="margin-bottom:14px">
+        <!-- ACCESS BY ROLE — Ravi's design (3 Nov), core/access-design.js. PREVIEW: nothing on it is saved; the form below saves as before.
+             The old email table stays underneath, hidden. -->
+        <div id="acx-root" class="acx">
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">F</span>
+          <div>
+            <div class="brand-title">Access by role</div>
+            <div class="brand-sub" id="acx-source">Loading…</div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="acx-search" type="search" placeholder="Search people or role" aria-label="Search people by email or role">
+          </label>
+          <button id="acx-addBtn" class="btn primary" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add user
+          </button>
+        </div>
+      </header>
+
+      <nav class="sidenav" id="acx-sidenav" aria-label="Departments"></nav>
+
+      <main class="content" id="acx-content"></main>
     </div>
-    <p class="muted" id="multNote" style="margin-bottom:0"></p>
+
+    <div class="scrim" id="acx-scrim" hidden></div>
+    <aside class="drawer" id="acx-drawer" aria-hidden="true" aria-labelledby="acx-drawerTitle">
+      <div class="drawer-head" id="acx-drawerHead"></div>
+      <div class="drawer-tabs" id="acx-drawerTabs"></div>
+      <div class="drawer-body" id="acx-drawerBody"></div>
+      <div class="drawer-foot" id="acx-drawerFoot"></div>
+    </aside>
+
+    <dialog id="acx-modal" aria-labelledby="acx-modalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="acx-modalTitle"></h2>
+          <p class="muted" id="acx-modalSub"></p>
+        </div>
+        <button class="icon-btn" type="button" id="acx-modalClose" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div id="acx-modalBody" class="modal-body"></div>
+      <div id="acx-modalFoot" class="modal-foot"></div>
+    </dialog>
+
+    <div class="toast" id="acx-toast" role="status" aria-live="polite"></div>
+        </div>
+        <!-- THE OLD FORM, out of sight (Ravi, 3 Nov: the design's own Edit access does it). It stays in the page: the old code fills it. -->
+        <div id="accessOldForm" class="hide">
+        <div class="sec" style="margin-top:18px">Grant or update</div>
+        <table class="tbl hide">
+          <thead><tr><th style="width:38%">Email</th><th>Can see</th><th></th><th></th></tr></thead>
+          <tbody id="accessRows"></tbody>
+        </table>
+
+        <!-- Ravi, 2026-09-21: "jo already access de chuka unka dropdown bana, jiska edit krna ho kar saku".
+             Picking a name loads exactly what the Edit button in the table above loads. -->
+        <div style="margin-bottom:10px"><label>Edit somebody who already has access</label>
+          <select id="accessPick"><option value="">— New person (type the email below) —</option></select></div>
+        <div style="margin-bottom:10px"><label>Email <span style="font-weight:400">— exactly as it is in Authentication → Users</span></label>
+          <input id="accessEmail" type="email" placeholder="someone@company.com"></div>
+        <!-- THE GRANT, BY AREA OF WORK (Ravi, 2026-09-13: "jo m access deta hu wo bahut complicated h, usko
+             section wise divide kardo, like shopify ke sare access ek jagah"). Every section of BOTH apps
+             sits in the card for the job it belongs to, and each special right sits beside the sections it
+             acts on. The boxes are built from ACCESS_GROUPS in JS; a section no card claims lands in
+             "Other", so nothing can ever be left without a checkbox. -->
+        <div class="accg-top">
+          <label class="accg-right"><input id="accessAdmin" type="checkbox"> <b>Admin</b>
+            <span class="muted">— sees everything in both apps and can grant access</span></label>
+          <label class="accg-right" title="Every section of the Replenishment app, with no list to keep up to date. For your own team only — never for an outside firm."><input id="accessRepl" type="checkbox"> <b>Everything in the Replenishment app</b>
+            <span class="muted">— every section there, now and any added later</span></label>
+        </div>
+        <div id="accessGroups" class="accg-grid">
+          <section class="accg" data-accg="shopify"><header><h4>Shopify</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div>
+            <div class="accg-rights">
+              <label class="accg-right" title="On the Shopify Orders screen, the Assign button that gives a line to a printer. The printer then sees that line in their own portal and nobody else's. This right grants that and nothing else.">
+                <input id="accessShopAssign" type="checkbox"> <b>Can assign printers on Shopify orders</b> <span class="muted">— hands a line to a printer, nothing else</span></label>
+              <div class="accg-note">Order Console: tick <b>Shopify orders only</b> <i>or</i> <b>every order</b> (in Production), not both — with both the account sees the whole book.</div>
+            </div></section>
+
+          <section class="accg" data-accg="plan"><header><h4>Replenishment &amp; planning</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div>
+            <div class="accg-rights">
+              <label class="accg-right" title="The monthly projection numbers drive every requirement and Air/Sea decision, so editing them is granted separately. Everyone else still SEES them.">
+                <input id="accessReplProj" type="checkbox"> <b>Can edit monthly projections</b></label>
+            </div></section>
+
+          <section class="accg" data-accg="prod"><header><h4>Production</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div>
+            <div class="accg-rights">
+              <label class="accg-right" title="Job Work Register, Cutting and Press are the production record. Making an entry is open to everyone who can reach those screens; CHANGING one somebody has already made moves the order balance, the cutting cap, the weekly report and a worker's pay at once, so it is granted separately. Deleting stays admin-only.">
+                <input id="accessProdEdit" type="checkbox"> <b>Can edit production entries</b> <span class="muted">— Job Work Register, Cutting, Press; anyone may still add</span></label>
+              <label class="accg-right" title="Enough to do the store's daily work and nothing more: Receive (always against an order number), Issue and Send to FBA. No editing, no deleting, no opening stock, no count corrections.">
+                <input id="accessFgiEntry" type="checkbox"> <b>Can add stock entries</b> <span class="muted">— receive, issue and send to FBA only; no edit, no delete</span></label>
+              <label class="accg-right" title="Finished Goods is a ledger: every entry moves stock. With only the Finished Goods tab an account can look but not change anything. This right lets it add stock entries and opening stock, correct a count, and edit or delete movements — one at a time or ticked in bulk.">
+                <input id="accessFgiEdit" type="checkbox"> <b>Can edit finished goods</b> <span class="muted">— add, edit and delete stock entries, one or many; without it the tab is view only</span></label>
+              <label class="accg-right" title="On the Order Console, the Assign button that gives a line in the factory's own order book — B2B, Amazon, anything that is not a Shopify order — to a printer. The printer then sees that line in their own portal and nobody else's. Separate from the Shopify one above: they are different queues, worked by different people.">
+                <input id="accessB2bAssign" type="checkbox"> <b>Can assign printers on the order book</b> <span class="muted">— B2B and every non-Shopify order; the Shopify queue is granted separately</span></label>
+              <label class="accg-right" title="Recording what left the accessories shelf: a zipper issue, a cutter lent to a karigar, a reel of thread gone to Packing — and taking a lent tool back. Every issue must name who it went to. This is the store's daily work; correcting the record is the right below.">
+                <input id="accessAccEntry" type="checkbox"> <b>Can record accessory movements</b> <span class="muted">— in, out, return; every issue names who it went to</span></label>
+              <label class="accg-right" title="Changing the accessories record rather than adding to it: editing or deleting a movement somebody already made, adding or editing an item, and the bulk upload. A balance other figures are built on moves when one of these changes, which is why it is a separate question from recording one.">
+                <input id="accessAccEdit" type="checkbox"> <b>Can edit accessories</b> <span class="muted">— edit or delete movements, edit items, bulk upload; includes recording</span></label>
+              <label class="accg-right" title="Adding a SKU to the master database, editing one, and Change SKU — which rewrites a code across the order book, cutting, the job work register and the ledger at once. Without it the Master Database tab is view only.">
+                <input id="accessMdbEdit" type="checkbox"> <b>Can edit the master database</b> <span class="muted">— add and edit SKUs, and Change SKU; without it the tab is view only</span></label>
+              <label class="accg-right" title="Approving a sales order puts its lines on the factory floor as work to be done; sending an approved one back takes them off again. One right for both, because they are the same decision. Anyone with the Sales Orders tab may still raise and look.">
+                <input id="accessSoApprove" type="checkbox"> <b>Can approve sales orders</b> <span class="muted">— puts the order on the floor, and takes it back off; anyone may still raise one</span></label>
+            </div></section>
+
+          <section class="accg" data-accg="vendors"><header><h4>Vendors &amp; printers</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div>
+            <div class="accg-rights">
+              <label class="accg-right" title="Accepting what a printer says they have sent: it creates the fabric stock and settles what that printer is paid for the work. Until now anybody who could LOOK at the History tab could accept, which is not the same question.">
+                <input id="accessVlogAccept" type="checkbox"> <b>Can accept printer deliveries</b> <span class="muted">— on History; creates the fabric stock and settles the payment</span></label>
+              <label class="accg-right" title="A vendor rate is what the factory PAYS: every order line it matches is priced by it. Proposing one is open to everyone who can reach the rate list, but a proposed rate prices nothing until somebody with this right approves it.">
+                <input id="accessRateApprove" type="checkbox"> <b>Can approve vendor rates</b> <span class="muted">— every kind; anyone may still propose</span></label>
+              <label class="accg-right" title="A request raised in Vendor Order Requests reaches no vendor until somebody with this right approves it. Approving places the order on the vendor's portal. Without it, the Vendor Orders tab also turns + New vendor order into a request.">
+                <input id="accessVreqApprove" type="checkbox"> <b>Can approve vendor order requests</b> <span class="muted">— sends the order to the vendor; anyone with the tab may still ask</span></label>
+              <label class="accg-right" title="A printer asks for RFD cloth against the order they are printing. Anything inside what that order covers is agreed without anybody touching it; asking for MORE than the order covers is what this right answers. Giving the cloth out is a separate tick.">
+                <input id="accessRfdApprove" type="checkbox"> <b>Can approve RFD requirements</b> <span class="muted">— only the ones asking for more cloth than the order covers</span></label>
+              <label class="accg-right" title="Recording that RFD cloth has gone out to a printer, in metres and on a date. Whether the printer may have more than the order covers is the other tick — this one is the store handing it over.">
+                <input id="accessRfdSend" type="checkbox"> <b>Can mark RFD fabric sent</b> <span class="muted">— records what actually went out to the printer</span></label>
+              <div id="accessVendWarn" class="hide accg-warn"></div>
+            </div></section>
+
+          <section class="accg" data-accg="people"><header><h4>People &amp; pay</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div>
+            <div class="accg-rights">
+              <label class="accg-right" title="On the Attendance register: the In / Out / Absent buttons and the time boxes. Give this to the one person who takes attendance, along with the Attendance register section.">
+                <input id="accessAttend" type="checkbox"> <b>Can mark attendance</b> <span class="muted">— punch in, punch out, absent</span></label>
+              <label class="accg-right" title="Adding and editing a person was already open to anyone with Finance &amp; HR. Removing one was admin-only. This right allows removing too, and on its own it opens only the Employee list — never payouts, rates or salary slips.">
+                <input id="accessEmpEdit" type="checkbox"> <b>Can add and delete employees</b> <span class="muted">— opens the Employee list only; pay stays hidden unless Finance &amp; HR is ticked too</span></label>
+            </div></section>
+
+          <section class="accg" data-accg="reports"><header><h4>Reports &amp; analysis</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div></section>
+
+          <section class="accg" data-accg="sales"><header><h4>Sales</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div></section>
+
+          <section class="accg" data-accg="listing"><header><h4>Listings</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div>
+            <div class="accg-rights">
+              <label class="accg-right"><input id="accessApprove" type="checkbox"> <b>Can approve documents in Listing Audit</b></label>
+            </div></section>
+
+          <section class="accg" data-accg="ads"><header><h4>Advertising</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div>
+            <div class="accg-rights">
+              <div class="accg-brands">Brands in the four ad tabs:
+                <label><input type="checkbox" class="accbrand" data-br="SP"> Ridhi</label>
+                <label><input type="checkbox" class="accbrand" data-br="CPC"> CPC</label>
+                <span class="muted">(none ticked = both)</span></div>
+              <div class="accg-note">Hides the other brand in Product Performance, Overview, Search Term Analysis and Placement only — every other screen shows both. A display limit, not isolation: fine for colleagues, not for a separate party.</div>
+              <button id="accessAdOnly" class="ghost accg-preset" type="button" title="Ticks Product Performance, Overview, Search Term Analysis and Placement and unticks everything else in both apps">Ad data only — untick everything else</button>
+            </div></section>
+
+          <section class="accg" data-accg="research"><header><h4>Research</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div></section>
+
+          <section class="accg" data-accg="stock"><header><h4>Inventory &amp; social</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div></section>
+
+          <section class="accg" data-accg="reimb"><header><h4>Reimbursement</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div></section>
+
+          <section class="accg" data-accg="other"><header><h4>Other</h4><span class="accg-n"></span><span class="accg-app"></span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
+            <div class="accg-boxes"></div>
+            <div class="accg-rights">
+              <label class="accg-right" title="For the production team's own app, which lives in a different project. It may READ the published order list and WRITE only its own Production column — nothing else in this project, not an order, not a status."><input id="accessProd" type="checkbox"> <b>Old production app</b> <span class="muted">— read orders, write the Production column</span></label>
+            </div></section>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button id="accessSave" style="flex:none">Save access</button>
+          <button id="accessClear" class="ghost" style="flex:none">Clear form</button>
+          <span id="accessMsg" class="muted" style="align-self:center"></span>
+        </div>
+        </div>
+      </div>
+        </section>
+
+        <section id="setxAds" class="setx-sec" data-sec="ads" aria-labelledby="setxAdsH" hidden>
+          <header class="setx-sh"><h2 id="setxAdsH">Brands &amp; ad targets</h2><p>Each brand's target ACoS and break-even ACoS, used for products without a unit cost. The same values and the same save as Advertising → Search Terms → Lists &amp; settings.</p></header>
+          <div id="setxAdsBody" class="setx-body" aria-live="polite"></div>
+        </section>
+
+        <section id="setxData" class="setx-sec" data-sec="data" aria-labelledby="setxDataH" hidden>
+          <header class="setx-sh"><h2 id="setxDataH">Data &amp; refresh</h2><p>Where the figures come from, when each was last updated and how often it refreshes. Read only.</p></header>
+          <div id="setxDataBody" class="setx-body" aria-live="polite"></div>
+        </section>
+
+        <section id="setxAi" class="setx-sec" data-sec="ai" aria-labelledby="setxAiH" hidden>
+          <header class="setx-sh"><h2 id="setxAiH">AI</h2><p>Whether Claude is ready, and this month's spending limit. Read only.</p></header>
+          <div id="setxAiBody" class="setx-body" aria-live="polite"></div>
+        </section>
+      </div>
+    </div>
   </div>
 
   <!-- Signed in, but nothing granted. -->
@@ -339,193 +536,6 @@
       You're signed in as <b id="noAccessWho"></b>, but no sections have been assigned to this account.
       Ask the owner to grant access under <b>Settings → Access</b>.
     </p>
-  </div>
-
-  <!-- ============ Admin: who can see what ============ -->
-  <div id="accessCard" class="card hide" style="margin-bottom:14px">
-    <!-- ACCESS BY ROLE — Ravi's design (3 Nov), core/access-design.js. PREVIEW: nothing on it is saved; the form below saves as before.
-         The old email table stays underneath, hidden. -->
-    <div id="acx-root" class="acx">
-<div class="shell">
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">F</span>
-      <div>
-        <div class="brand-title">Access by role</div>
-        <div class="brand-sub" id="acx-source">Loading…</div>
-      </div>
-    </div>
-    <div class="top-actions">
-      <label class="search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="acx-search" type="search" placeholder="Search people or role" aria-label="Search people by email or role">
-      </label>
-      <button id="acx-addBtn" class="btn primary" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add user
-      </button>
-    </div>
-  </header>
-
-  <nav class="sidenav" id="acx-sidenav" aria-label="Departments"></nav>
-
-  <main class="content" id="acx-content"></main>
-</div>
-
-<div class="scrim" id="acx-scrim" hidden></div>
-<aside class="drawer" id="acx-drawer" aria-hidden="true" aria-labelledby="acx-drawerTitle">
-  <div class="drawer-head" id="acx-drawerHead"></div>
-  <div class="drawer-tabs" id="acx-drawerTabs"></div>
-  <div class="drawer-body" id="acx-drawerBody"></div>
-  <div class="drawer-foot" id="acx-drawerFoot"></div>
-</aside>
-
-<dialog id="acx-modal" aria-labelledby="acx-modalTitle">
-  <div class="modal-head">
-    <div>
-      <h2 id="acx-modalTitle"></h2>
-      <p class="muted" id="acx-modalSub"></p>
-    </div>
-    <button class="icon-btn" type="button" id="acx-modalClose" aria-label="Close">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-    </button>
-  </div>
-  <div id="acx-modalBody" class="modal-body"></div>
-  <div id="acx-modalFoot" class="modal-foot"></div>
-</dialog>
-
-<div class="toast" id="acx-toast" role="status" aria-live="polite"></div>
-    </div>
-    <!-- THE OLD FORM, out of sight (Ravi, 3 Nov: the design's own Edit access does it). It stays in the page: the old code fills it. -->
-    <div id="accessOldForm" class="hide">
-    <div class="sec" style="margin-top:18px">Grant or update</div>
-    <table class="tbl hide">
-      <thead><tr><th style="width:38%">Email</th><th>Can see</th><th></th><th></th></tr></thead>
-      <tbody id="accessRows"></tbody>
-    </table>
-
-    <!-- Ravi, 2026-09-21: "jo already access de chuka unka dropdown bana, jiska edit krna ho kar saku".
-         Picking a name loads exactly what the Edit button in the table above loads. -->
-    <div style="margin-bottom:10px"><label>Edit somebody who already has access</label>
-      <select id="accessPick"><option value="">— New person (type the email below) —</option></select></div>
-    <div style="margin-bottom:10px"><label>Email <span style="font-weight:400">— exactly as it is in Authentication → Users</span></label>
-      <input id="accessEmail" type="email" placeholder="someone@company.com"></div>
-    <!-- THE GRANT, BY AREA OF WORK (Ravi, 2026-09-13: "jo m access deta hu wo bahut complicated h, usko
-         section wise divide kardo, like shopify ke sare access ek jagah"). Every section of BOTH apps
-         sits in the card for the job it belongs to, and each special right sits beside the sections it
-         acts on. The boxes are built from ACCESS_GROUPS in JS; a section no card claims lands in
-         "Other", so nothing can ever be left without a checkbox. -->
-    <div class="accg-top">
-      <label class="accg-right"><input id="accessAdmin" type="checkbox"> <b>Admin</b>
-        <span class="muted">— sees everything in both apps and can grant access</span></label>
-      <label class="accg-right" title="Every section of the Replenishment app, with no list to keep up to date. For your own team only — never for an outside firm."><input id="accessRepl" type="checkbox"> <b>Everything in the Replenishment app</b>
-        <span class="muted">— every section there, now and any added later</span></label>
-    </div>
-    <div id="accessGroups" class="accg-grid">
-      <section class="accg" data-accg="shopify"><header><h4>Shopify</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div>
-        <div class="accg-rights">
-          <label class="accg-right" title="On the Shopify Orders screen, the Assign button that gives a line to a printer. The printer then sees that line in their own portal and nobody else's. This right grants that and nothing else.">
-            <input id="accessShopAssign" type="checkbox"> <b>Can assign printers on Shopify orders</b> <span class="muted">— hands a line to a printer, nothing else</span></label>
-          <div class="accg-note">Order Console: tick <b>Shopify orders only</b> <i>or</i> <b>every order</b> (in Production), not both — with both the account sees the whole book.</div>
-        </div></section>
-
-      <section class="accg" data-accg="plan"><header><h4>Replenishment &amp; planning</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div>
-        <div class="accg-rights">
-          <label class="accg-right" title="The monthly projection numbers drive every requirement and Air/Sea decision, so editing them is granted separately. Everyone else still SEES them.">
-            <input id="accessReplProj" type="checkbox"> <b>Can edit monthly projections</b></label>
-        </div></section>
-
-      <section class="accg" data-accg="prod"><header><h4>Production</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div>
-        <div class="accg-rights">
-          <label class="accg-right" title="Job Work Register, Cutting and Press are the production record. Making an entry is open to everyone who can reach those screens; CHANGING one somebody has already made moves the order balance, the cutting cap, the weekly report and a worker's pay at once, so it is granted separately. Deleting stays admin-only.">
-            <input id="accessProdEdit" type="checkbox"> <b>Can edit production entries</b> <span class="muted">— Job Work Register, Cutting, Press; anyone may still add</span></label>
-          <label class="accg-right" title="Enough to do the store's daily work and nothing more: Receive (always against an order number), Issue and Send to FBA. No editing, no deleting, no opening stock, no count corrections.">
-            <input id="accessFgiEntry" type="checkbox"> <b>Can add stock entries</b> <span class="muted">— receive, issue and send to FBA only; no edit, no delete</span></label>
-          <label class="accg-right" title="Finished Goods is a ledger: every entry moves stock. With only the Finished Goods tab an account can look but not change anything. This right lets it add stock entries and opening stock, correct a count, and edit or delete movements — one at a time or ticked in bulk.">
-            <input id="accessFgiEdit" type="checkbox"> <b>Can edit finished goods</b> <span class="muted">— add, edit and delete stock entries, one or many; without it the tab is view only</span></label>
-          <label class="accg-right" title="On the Order Console, the Assign button that gives a line in the factory's own order book — B2B, Amazon, anything that is not a Shopify order — to a printer. The printer then sees that line in their own portal and nobody else's. Separate from the Shopify one above: they are different queues, worked by different people.">
-            <input id="accessB2bAssign" type="checkbox"> <b>Can assign printers on the order book</b> <span class="muted">— B2B and every non-Shopify order; the Shopify queue is granted separately</span></label>
-          <label class="accg-right" title="Recording what left the accessories shelf: a zipper issue, a cutter lent to a karigar, a reel of thread gone to Packing — and taking a lent tool back. Every issue must name who it went to. This is the store's daily work; correcting the record is the right below.">
-            <input id="accessAccEntry" type="checkbox"> <b>Can record accessory movements</b> <span class="muted">— in, out, return; every issue names who it went to</span></label>
-          <label class="accg-right" title="Changing the accessories record rather than adding to it: editing or deleting a movement somebody already made, adding or editing an item, and the bulk upload. A balance other figures are built on moves when one of these changes, which is why it is a separate question from recording one.">
-            <input id="accessAccEdit" type="checkbox"> <b>Can edit accessories</b> <span class="muted">— edit or delete movements, edit items, bulk upload; includes recording</span></label>
-          <label class="accg-right" title="Adding a SKU to the master database, editing one, and Change SKU — which rewrites a code across the order book, cutting, the job work register and the ledger at once. Without it the Master Database tab is view only.">
-            <input id="accessMdbEdit" type="checkbox"> <b>Can edit the master database</b> <span class="muted">— add and edit SKUs, and Change SKU; without it the tab is view only</span></label>
-          <label class="accg-right" title="Approving a sales order puts its lines on the factory floor as work to be done; sending an approved one back takes them off again. One right for both, because they are the same decision. Anyone with the Sales Orders tab may still raise and look.">
-            <input id="accessSoApprove" type="checkbox"> <b>Can approve sales orders</b> <span class="muted">— puts the order on the floor, and takes it back off; anyone may still raise one</span></label>
-        </div></section>
-
-      <section class="accg" data-accg="vendors"><header><h4>Vendors &amp; printers</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div>
-        <div class="accg-rights">
-          <label class="accg-right" title="Accepting what a printer says they have sent: it creates the fabric stock and settles what that printer is paid for the work. Until now anybody who could LOOK at the History tab could accept, which is not the same question.">
-            <input id="accessVlogAccept" type="checkbox"> <b>Can accept printer deliveries</b> <span class="muted">— on History; creates the fabric stock and settles the payment</span></label>
-          <label class="accg-right" title="A vendor rate is what the factory PAYS: every order line it matches is priced by it. Proposing one is open to everyone who can reach the rate list, but a proposed rate prices nothing until somebody with this right approves it.">
-            <input id="accessRateApprove" type="checkbox"> <b>Can approve vendor rates</b> <span class="muted">— every kind; anyone may still propose</span></label>
-          <label class="accg-right" title="A request raised in Vendor Order Requests reaches no vendor until somebody with this right approves it. Approving places the order on the vendor's portal. Without it, the Vendor Orders tab also turns + New vendor order into a request.">
-            <input id="accessVreqApprove" type="checkbox"> <b>Can approve vendor order requests</b> <span class="muted">— sends the order to the vendor; anyone with the tab may still ask</span></label>
-          <label class="accg-right" title="A printer asks for RFD cloth against the order they are printing. Anything inside what that order covers is agreed without anybody touching it; asking for MORE than the order covers is what this right answers. Giving the cloth out is a separate tick.">
-            <input id="accessRfdApprove" type="checkbox"> <b>Can approve RFD requirements</b> <span class="muted">— only the ones asking for more cloth than the order covers</span></label>
-          <label class="accg-right" title="Recording that RFD cloth has gone out to a printer, in metres and on a date. Whether the printer may have more than the order covers is the other tick — this one is the store handing it over.">
-            <input id="accessRfdSend" type="checkbox"> <b>Can mark RFD fabric sent</b> <span class="muted">— records what actually went out to the printer</span></label>
-          <div id="accessVendWarn" class="hide accg-warn"></div>
-        </div></section>
-
-      <section class="accg" data-accg="people"><header><h4>People &amp; pay</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div>
-        <div class="accg-rights">
-          <label class="accg-right" title="On the Attendance register: the In / Out / Absent buttons and the time boxes. Give this to the one person who takes attendance, along with the Attendance register section.">
-            <input id="accessAttend" type="checkbox"> <b>Can mark attendance</b> <span class="muted">— punch in, punch out, absent</span></label>
-          <label class="accg-right" title="Adding and editing a person was already open to anyone with Finance &amp; HR. Removing one was admin-only. This right allows removing too, and on its own it opens only the Employee list — never payouts, rates or salary slips.">
-            <input id="accessEmpEdit" type="checkbox"> <b>Can add and delete employees</b> <span class="muted">— opens the Employee list only; pay stays hidden unless Finance &amp; HR is ticked too</span></label>
-        </div></section>
-
-      <section class="accg" data-accg="reports"><header><h4>Reports &amp; analysis</h4><span class="accg-n"></span><span class="accg-app">Replenishment app</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div></section>
-
-      <section class="accg" data-accg="sales"><header><h4>Sales</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div></section>
-
-      <section class="accg" data-accg="listing"><header><h4>Listings</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div>
-        <div class="accg-rights">
-          <label class="accg-right"><input id="accessApprove" type="checkbox"> <b>Can approve documents in Listing Audit</b></label>
-        </div></section>
-
-      <section class="accg" data-accg="ads"><header><h4>Advertising</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div>
-        <div class="accg-rights">
-          <div class="accg-brands">Brands in the four ad tabs:
-            <label><input type="checkbox" class="accbrand" data-br="SP"> Ridhi</label>
-            <label><input type="checkbox" class="accbrand" data-br="CPC"> CPC</label>
-            <span class="muted">(none ticked = both)</span></div>
-          <div class="accg-note">Hides the other brand in Product Performance, Overview, Search Term Analysis and Placement only — every other screen shows both. A display limit, not isolation: fine for colleagues, not for a separate party.</div>
-          <button id="accessAdOnly" class="ghost accg-preset" type="button" title="Ticks Product Performance, Overview, Search Term Analysis and Placement and unticks everything else in both apps">Ad data only — untick everything else</button>
-        </div></section>
-
-      <section class="accg" data-accg="research"><header><h4>Research</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div></section>
-
-      <section class="accg" data-accg="stock"><header><h4>Inventory &amp; social</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div></section>
-
-      <section class="accg" data-accg="reimb"><header><h4>Reimbursement</h4><span class="accg-n"></span><span class="accg-app">Sellora</span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div></section>
-
-      <section class="accg" data-accg="other"><header><h4>Other</h4><span class="accg-n"></span><span class="accg-app"></span><button type="button" class="ghost accg-all">All</button><button type="button" class="ghost accg-none">None</button></header>
-        <div class="accg-boxes"></div>
-        <div class="accg-rights">
-          <label class="accg-right" title="For the production team's own app, which lives in a different project. It may READ the published order list and WRITE only its own Production column — nothing else in this project, not an order, not a status."><input id="accessProd" type="checkbox"> <b>Old production app</b> <span class="muted">— read orders, write the Production column</span></label>
-        </div></section>
-    </div>
-    <div class="row" style="margin-top:14px">
-      <button id="accessSave" style="flex:none">Save access</button>
-      <button id="accessClear" class="ghost" style="flex:none">Clear form</button>
-      <span id="accessMsg" class="muted" style="align-self:center"></span>
-    </div>
-    </div>
   </div>
 
   <!-- ============ PANE: by link (variation explorer) ============ -->
@@ -608,6 +618,7 @@
       </div>
       <div class="row mt-16">
         <button id="nGo" class="re-flex-none">Calculate</button>
+        <button id="cdOpen" class="ghost re-flex-none" type="button" aria-haspopup="dialog" aria-controls="cdDrawer" aria-expanded="false" title="The starting values of this form: costing percentages, rates and fee tables">Defaults</button>
         <span id="nMsg" class="muted"></span>
       </div>
     </div>
@@ -651,6 +662,73 @@
         </div>
       </div>
     </div>
+    <!-- COSTING DEFAULTS (21 Dec 2026, moved here from Settings): this form's starting values and its fee tables. The SAME
+         Firestore document and keys as before, settings/default (old Sellora reads it too). Opened by Defaults beside Calculate
+         (research/costing-defaults.js); loaded by loadSettings (core/settings.js); saved by the Save handler (research/fee-tables.js).
+         Who may change it: the New Product right or an admin, as the database rule says; anyone else sees it read only. -->
+    <div id="cdScrim" class="cd-scrim" hidden></div>
+    <aside id="cdDrawer" class="cd-drawer" role="dialog" aria-modal="true" aria-labelledby="cdTitle" aria-describedby="cdSub" hidden>
+      <header class="cd-head">
+        <div class="cd-ht"><h2 id="cdTitle">Costing defaults</h2>
+          <p id="cdSub">The starting values of this form and its fee tables, shared by the whole team.</p></div>
+        <button id="cdClose" class="cd-x" type="button" aria-label="Close costing defaults"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div id="cdRo" class="cd-ro" role="note" hidden></div>
+      <fieldset id="cdBody" class="cd-body">
+        <legend class="cd-sr">Costing defaults</legend>
+        <div class="settings-grid">
+          <div class="sec">Target</div>
+          <div><label for="s_profit">Target Profit %</label><input id="s_profit" type="number" step="0.1"></div>
+
+          <div class="sec">% of selling price &nbsp;·&nbsp; <span style="text-transform:none;font-weight:400">Referral + FBA come live from Amazon</span></div>
+          <div><label for="s_tacos">TACOS %</label><input id="s_tacos" type="number" step="0.1"></div>
+          <div><label for="s_return">Return Loss %</label><input id="s_return" type="number" step="0.1"></div>
+          <div><label for="s_oh">Amazon OH %</label><input id="s_oh" type="number" step="0.1"></div>
+          <div><label for="s_salary">Emp. Salary %</label><input id="s_salary" type="number" step="0.1"></div>
+
+          <div class="sec">Freight &nbsp;·&nbsp; <span style="text-transform:none;font-weight:400">these sit on different bases</span></div>
+          <div><label for="s_ship">Shipping % <span style="font-weight:400">(of product cost)</span></label><input id="s_ship" type="number" step="0.1"></div>
+          <div><label for="s_duty">Duty &amp; Tax % <span style="font-weight:400">(of base cost)</span></label><input id="s_duty" type="number" step="0.1"></div>
+
+          <div class="sec">Factory</div>
+          <div><label for="s_fx">USD → INR</label><input id="s_fx" type="number" step="0.5"></div>
+          <div><label for="s_factoh">Factory Overhead %</label><input id="s_factoh" type="number" step="0.1"></div>
+          <div><label for="s_pm">P.M (markup ×) <span style="font-weight:400">default</span></label><input id="s_pm" type="number" step="0.05"></div>
+        </div>
+        <div class="sec" style="margin-top:22px">Referral % by category &nbsp;·&nbsp;
+          <span style="text-transform:none;font-weight:400">used by New product only</span></div>
+        <div id="catWarn" class="warn hide"></div>
+        <table class="tbl"><thead><tr><th style="width:60%">Category</th><th>Referral %</th><th></th></tr></thead>
+          <tbody id="catRows"></tbody></table>
+        <button class="xbtn" id="addCat" style="margin-top:6px">+ Add category</button>
+
+        <div class="sec" style="margin-top:22px">FBA fee — size tiers &nbsp;·&nbsp;
+          <span style="text-transform:none;font-weight:400">used by New product only</span></div>
+        <div class="warn">
+          <b>Optional — a Reference ASIN is the better route.</b> Give one on the New product tab and
+          Amazon quotes the exact fee for that size (surcharges, weight bands, price bands and all); this
+          table is then never touched. Use the table only when there's no comparable product to point at.
+          <br><br>
+          <b>Fees are blank on purpose.</b> I would not guess them: the published rates disagree between
+          sources, the real fee depends on tier <i>and</i> weight band <i>and</i> price band, and a wrong FBA
+          fee quietly corrupts every sourcing decision. Fill them from your own
+          <a href="https://sellercentral.amazon.com/revcal" target="_blank" rel="noopener">Revenue Calculator</a>
+          or Fee Preview report. The tier sizes are verified against Amazon's published tiers, but check them too.
+          <br>A product uses the FIRST tier (top to bottom) it fits inside, so keep the smallest tier first.
+        </div>
+        <table class="tbl">
+          <thead><tr><th style="width:30%">Tier</th><th>Max L"</th><th>Max W"</th><th>Max H"</th><th>Max lb</th><th>Fee $</th><th></th></tr></thead>
+          <tbody id="tierRows"></tbody>
+        </table>
+        <button class="xbtn" id="addTier" style="margin-top:6px">+ Add tier</button>
+        <p class="muted cd-mult" id="multNote"></p>
+      </fieldset>
+      <footer class="cd-foot">
+        <span id="setMsg" class="cd-msg" role="status" aria-live="polite"></span>
+        <button id="cdReset" class="ghost" type="button" title="Put Sellora's starting values back in the fields. Nothing is saved until you press Save.">Reset to defaults</button>
+        <button id="saveSettings" type="button">Save as team default</button>
+      </footer>
+    </aside>
   </div><!-- /paneNew -->
 
   <!-- ============ PANE: product research (keyword → market) ============ -->
