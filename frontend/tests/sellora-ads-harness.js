@@ -15,7 +15,9 @@
  * Nothing goes to Amazon, Supabase, Firebase, Claude or mail. stop() ends Chrome and the server.
  *
  *   const H = await start();  await H.open('trends');  …  H.stop();
- * MODE.empty = true: every cache answers "nothing cached" (the empty states). MODE.fail = true: every read fails. */
+ * MODE.empty = true: every cache answers "nothing cached" (the empty states). MODE.fail = true: every read fails.
+ * MODE.store = { 'path/doc': {...} } (optional, off by default): extra documents in the in-memory Firestore from the next page
+ * load on, over the two above (e.g. stock/SP, config/adsApply, or perms/tester@example.com for an account that is not admin). */
 /* global WebSocket */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), cp = require('child_process');
@@ -160,7 +162,7 @@ function backend(q) {
 }
 const fbModule = () => `// Firebase stand-in: one admin account, Firestore in memory (config/api → this server's /exec)
 const USER = { email: 'tester@example.com', emailVerified: true, uid: 't1', getIdToken: async () => 'tok' };
-const STORE = new Map(Object.entries({ 'perms/tester@example.com': { admin: true }, 'config/api': { url: location.origin + '/exec', key: 'k', writeKey: '' } }));
+const STORE = new Map(Object.entries(Object.assign({ 'perms/tester@example.com': { admin: true }, 'config/api': { url: location.origin + '/exec', key: 'k', writeKey: '' } }, ${JSON.stringify(MODE.store || {})})));
 window.__FB = { STORE, writes: [] };
 const snapOf = (path, v) => ({ id: String(path).split('/').pop(), ref: { path }, exists: () => v !== undefined, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))), get: k => (v || {})[k] });
 const qsnap = () => ({ docs: [], empty: true, size: 0, forEach() {}, docChanges: () => [] });
