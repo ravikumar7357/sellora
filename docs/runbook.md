@@ -44,11 +44,11 @@ push to `main` only after CI passed on **that exact commit**. Deploy LIVE is unc
 
 | Part | Before (one machine, in a row) | Now |
 |---|---|---|
-| Lint, typecheck, page build, ownership + infra checks | 10 s (+ 25 s setup) | its own machine, about 45 s |
-| Backend tests + build | 28 s | its own machine, about 1 min |
+| Lint, typecheck, page build, ownership + infra checks | 12 s (+ 25 s setup) | its own machine, 25 s in all |
+| Backend tests + build | 28 s | its own machine, 35 s in all |
 | Frontend suites (154, 13 in headless Chrome) | **16 min** | 6 machines at once, about 3 min each (`run-tests.js --shard k/6`) |
 | Docker images, compose and front-door files | 35 s (already its own machine) | the same |
-| **CI in all** | **about 17 min** | **about 3.5 min** when everything runs |
+| **CI in all** | **about 17 min** | **about 4 min** when everything runs; under 1 min when only the backend changed |
 | Deploy TEST (after CI) | about 50 s | 30–50 s (only the changed image is built) |
 
 **A part is skipped when exactly the same files already passed it** in the last 7 days, on any branch or pull request

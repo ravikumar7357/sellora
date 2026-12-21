@@ -46,22 +46,24 @@ const KNOWN_FAILING = {
   'xl-st-ng-plc-test.js': ['the window chips show their real days'],
 };
 
-// Running time of each suite in seconds, from CI's run of 21 Dec 2026 (e75616d) on GitHub's runner. Only for the split into shards.
+// Running time of each suite in seconds, from CI's run of 21 Dec 2026 (run 50804928828) on GitHub's runner. Only for the split into shards.
 const SECONDS = {
-  'sellora-sidebar-chrome-test.js': 172, 'sellora-dark-chrome-test.js': 112, 'sellora-ads-look-chrome-test.js': 42, 'sellora-variation-chrome-test.js': 40,
-  'sellora-settings-chrome-test.js': 37, 'fix-order-test.js': 28, 'fix-stable-test.js': 27, 'listing-feed-test.js': 27, 'create-ditto-test.js': 26,
-  'image-errors-test.js': 26, 'sellora-grid-pages-chrome-test.js': 25, 'sellora-grid-chrome-test.js': 25, 'sellora-dashboard-chrome-test.js': 22,
-  'create-print-method-test.js': 22, 'create-sku-seq-test.js': 19, 'sellora-grid-paging-chrome-test.js': 18, 'smooth-test.js': 17,
-  'sellora-page-fixes-chrome-test.js': 16, 'create-sku-size-test.js': 15, 'create-template-words-test.js': 14, 'create-hand-edits-test.js': 11,
-  'create-row-text-test.js': 10, 'create-copyfrom-test.js': 9, 'create-red-test.js': 9, 'create-no-false-errors-test.js': 8, 'create-family-parent-test.js': 8,
-  'create-team-rules-test.js': 8, 'sellora-campaigns-chrome-test.js': 8, 'create-rules-test.js': 7, 'planner-speed-test.js': 7, 'create-sku-auto-test.js': 7,
-  'family-format-test.js': 7, 'create-category-test.js': 6, 'create-size-word-test.js': 6, 'create-quality-test.js': 5, 'title-fix-test.js': 5,
-  'fix-all-test.js': 5, 'flat-file-test.js': 5, 'create-step3-test.js': 5, 'create-three-rules-test.js': 5, 'create-vocab-test.js': 5,
-  'create-set-size-test.js': 4, 'stock-import-test.js': 4, 'priority-test.js': 4, 'sellora-target-acos-chrome-test.js': 4, 'create-simple-step3-test.js': 4,
-  'create-season-colour-test.js': 4, 'create-warn-fix-test.js': 3, 'ip-guard-test.js': 3, 'create-heading-fit-test.js': 3, 'create-colour-blocks-test.js': 3,
-  'create-format-test.js': 3, 'create-writing-test.js': 3, 'global-names-test.js': 2, 'ngram-test.js': 2, 'listing-match-test.js': 2,
-  'create-prepare-test.js': 2, 'create-fixes-test.js': 2, 'create-mix-test.js': 1, 'sync-test.js': 1, 'flat-file-fullrun-test.js': 1, 'forecast-test.js': 1,
-  'create-new-test.js': 1, 'create-wizard-test.js': 1, 'rule-pin-test.js': 1,
+  'sellora-sidebar-chrome-test.js': 179, 'sellora-dark-chrome-test.js': 121, 'sellora-plr-chrome-test.js': 52,
+  'sellora-variation-chrome-test.js': 42, 'sellora-ads-look-chrome-test.js': 40, 'sellora-settings-chrome-test.js': 37,
+  'sellora-grid-pages-chrome-test.js': 35, 'create-ditto-test.js': 34, 'fix-order-test.js': 31, 'fix-stable-test.js': 30,
+  'create-print-method-test.js': 28, 'image-errors-test.js': 28, 'listing-feed-test.js': 27, 'sellora-grid-chrome-test.js': 27,
+  'create-sku-seq-test.js': 24, 'sellora-dashboard-chrome-test.js': 22, 'sellora-grid-paging-chrome-test.js': 19,
+  'create-template-words-test.js': 18, 'sellora-page-fixes-chrome-test.js': 17, 'sellora-target-acos-chrome-test.js': 14,
+  'sellora-campaigns-chrome-test.js': 14, 'smooth-test.js': 13, 'create-hand-edits-test.js': 12, 'create-sku-size-test.js': 12,
+  'create-copyfrom-test.js': 11, 'create-family-parent-test.js': 11, 'create-row-text-test.js': 10, 'create-sku-auto-test.js': 9,
+  'create-red-test.js': 9, 'create-no-false-errors-test.js': 8, 'create-category-test.js': 8, 'create-rules-test.js': 7, 'flat-file-test.js': 7,
+  'create-quality-test.js': 7, 'planner-speed-test.js': 7, 'family-format-test.js': 6, 'create-team-rules-test.js': 6, 'create-size-word-test.js': 6,
+  'create-vocab-test.js': 6, 'title-fix-test.js': 5, 'fix-all-test.js': 5, 'create-set-size-test.js': 5, 'create-step3-test.js': 5,
+  'create-warn-fix-test.js': 4, 'create-simple-step3-test.js': 4, 'stock-import-test.js': 4, 'create-colour-blocks-test.js': 4,
+  'create-three-rules-test.js': 4, 'priority-test.js': 3, 'create-season-colour-test.js': 3, 'ip-guard-test.js': 3, 'global-names-test.js': 3,
+  'create-format-test.js': 3, 'create-heading-fit-test.js': 3, 'create-writing-test.js': 3, 'ngram-test.js': 2, 'create-mix-test.js': 2,
+  'listing-match-test.js': 2, 'flat-file-fullrun-test.js': 2, 'aplus-audit-test.js': 2, 'create-fixes-test.js': 2, 'create-prepare-test.js': 2,
+  'sync-test.js': 2, 'create-wizard-test.js': 2, 'forecast-test.js': 1, 'create-new-test.js': 1, 'create-copy-test.js': 1,
 };
 const seconds = f => SECONDS[f] || (f.endsWith('-chrome-test.js') ? 20 : 0.5);
 /**
