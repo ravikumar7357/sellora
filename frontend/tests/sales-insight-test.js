@@ -89,6 +89,11 @@ const cents = rows => Object.values(rows).reduce((s, r) => s + Math.round(((r.we
       R.movers.map(m => m.name + ' ' + m.d).join(' | '));
     ok('the small ones are "everything else" (H1–H3 are not bars)', !R.movers.some(m => /^H/.test(m.parent)) && R.rest !== 0 || R.movers.length === 8);
     ok('a row with no brand is in neither brand', !R.movers.some(m => m.parent === 'Z1'));
+    const longName = 'Ridhi Embroidered Table Napkins Set of 4 Cotton Mustard Yellow 20 x 20 Inch for Dining';
+    const RL = X.viCompute(opts({ nameOf: p => (p === 'PA' ? longName : NAMES[p] || '') }));
+    const ml = RL.movers.find(m => m.parent === 'PA');
+    ok('a long name: the text keeps its first 60 characters (as before); the whole name rides along for the hover only (full, 21 Dec 2026)',
+      ml && ml.name === longName.slice(0, 60) && ml.full === longName, ml && JSON.stringify({ name: ml.name, full: ml.full }));
     const C = X.viCompute(opts({ brand: 'CPC' })), B = X.viCompute(opts({ brand: 'ALL' }));
     ok('Both = Ridhi + CPC, to the cent (and its own add-up check holds)', B.ok && B.total.d === R.total.d + C.total.d && B.check, [B.total.d, R.total.d, C.total.d].join(' '));
     ok('no daily history given: no last-year line (never worked out from the weekly store, which keeps no year of weeks)', R.ly === null);

@@ -1081,7 +1081,7 @@ function alStripPaint() {
   const a = r.alerts[0];
   el.hidden = false;
   el.innerHTML = `<span class="al-strip-h">Needs attention</span><span class="al-strip-t"><b>${r.alerts.length} product${r.alerts.length === 1 ? '' : 's'} · ${alMoney(r.atRisk)}/week at risk</b>`
-    + ` — ${alEsc(alShort(a.name))} ${alMoney(-a.atRisk)}/wk (${alEsc(AL_HEAD[a.cause.k])}) · up to ${alDay(r.last)}</span><button type="button" class="al-strip-go" data-al-open="${brand}">Open Sales Alerts →</button>`;
+    + ` — <span data-full="${alEsc(String(a.name || '').replace(/^~\s*/, ''))}">${alEsc(alShort(a.name))}</span> ${alMoney(-a.atRisk)}/wk (${alEsc(AL_HEAD[a.cause.k])}) · up to ${alDay(r.last)}</span><button type="button" class="al-strip-go" data-al-open="${brand}">Open Sales Alerts →</button>`;
   if (typeof sdcRefresh === 'function') sdcRefresh();                    // the chapters below moved down: ScrollTrigger measures again
 }
 

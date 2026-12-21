@@ -1091,6 +1091,43 @@
   :is(#paneSales, #paneVins) .sdx-legend i.sq { width: 10px; height: 10px; border: 0; border-radius: 3px; background: var(--sx-blue); }
   :is(#paneSales, #paneVins) .sdx-legend i.sq.ly { background: var(--sx-ly); }
   :is(#paneSales, #paneVins) .sdx-note { margin: 8px 0 0; font-size: 12px; color: var(--sx-muted); }
+  /* 3 — Compare to, Daily / Weekly, the totals row and Live (21 Dec 2026, sales/sales-charts.js sdcCtlPaint / sdcLiveChart) */
+  #paneSales .sdx-legend[hidden], #paneSales .sdx-cmp[hidden], #paneSales .sdx-cmp-dates[hidden], #paneSales .sdx-sum[hidden], #paneSales .sdx-live[hidden], #paneSales .sdx-live-date[hidden] { display: none; }
+  #paneSales .sdx-legend[hidden] + .sdx-ctl-r { margin-left: auto; }
+  #paneSales .sdx-cmp { margin-top: -4px; }
+  #paneSales .sdx-cmp-l { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+  #paneSales .sdx-ctl-lbl { font-size: 13px; font-weight: 600; color: var(--sx-muted); }
+  #paneSales .sdx-cmp-dates { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--sx-muted); }
+  #paneSales .sdx-cmp-dates label { display: inline-flex; align-items: center; gap: 6px; }
+  #paneSales .sdx-cmp-dates input[type="date"], #paneSales .sdx-live input[type="date"] { height: 36px; min-height: 0; margin: 0; border: 1px solid var(--sx-line); background: var(--sx-card); color: var(--sx-ink); border-radius: 10px; padding: 0 10px; font: inherit; font-size: 13px; }
+  #paneSales .sdx-cmp-dates input[type="date"]:focus-visible, #paneSales .sdx-live input[type="date"]:focus-visible { outline: 2px solid var(--sx-blue); outline-offset: 2px; }
+  #paneSales .sdx-sum { margin: 2px 0 18px; }
+  #paneSales .sdx-sum-line { margin: 0 0 10px; font-size: 13px; color: var(--sx-muted); }
+  #paneSales .sdx-sum-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  #paneSales .sdx-sum-c { min-width: 0; border: 1px solid var(--sx-line); border-radius: 16px; padding: 12px 16px; }
+  #paneSales .sdx-sum-l { font-size: 13px; font-weight: 600; color: var(--sx-muted); }
+  #paneSales .sdx-sum-v { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; margin: 2px 0 4px; color: var(--sx-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #paneSales .sdx-sum-s { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; font-size: 13px; color: var(--sx-muted); }
+  #paneSales .sdx-sum-x { margin-top: 4px; font-size: 12px; color: var(--sx-muted); }
+  :is(#paneSales, #paneVins) .sdx-delta.flat { color: var(--sx-muted); background: var(--sx-chip); }
+  #paneSales .sdx-live { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px 32px; margin: 0 0 12px; }
+  #paneSales .sdx-live-s { min-width: 0; }
+  #paneSales .sdx-live-s.cmp { text-align: right; }
+  #paneSales .sdx-live-s.cmp .sdx-live-p, #paneSales .sdx-live-s.cmp .sdx-live-v { justify-content: flex-end; }
+  #paneSales .sdx-live-p { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #paneSales .sdx-live-dash { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--sx-blue); border-radius: 2px; }
+  #paneSales .sdx-live-dash.ly { border-top-color: var(--sx-ly); }
+  #paneSales .sdx-live-pk { position: relative; display: inline-flex; }
+  #paneSales .sdx-live-pk::after { content: "▾"; position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--sx-muted); pointer-events: none; }
+  #paneSales .sdx-live-pk select { appearance: none; -webkit-appearance: none; height: 32px; min-height: 0; margin: 0; padding: 0 28px 0 12px; border: 0; border-radius: 999px; background: var(--sx-chip); color: var(--sx-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  #paneSales .sdx-live-pk select:focus-visible { outline: 2px solid var(--sx-blue); outline-offset: 2px; }
+  #paneSales .sdx-live-v { display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; margin-top: 8px; }
+  #paneSales .sdx-live-v b { font-size: clamp(28px, 3.2vw, 40px); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; color: var(--sx-ink); }
+  #paneSales .sdx-live-at { font-size: 14px; color: var(--sx-muted); }
+  #paneSales .sdx-live-v .sdx-delta { align-self: center; }
+  /* a cut product name's full name, at once on hover or tap (sdcTipAt): styled as the charts' tooltips */
+  #paneSales .sdx-nametip { position: fixed; z-index: 60; left: 0; top: 0; max-width: min(420px, calc(100vw - 16px)); padding: 7px 11px; border-radius: 12px; border: 1px solid var(--sx-line); background: var(--sx-card); color: var(--sx-ink); box-shadow: 0 8px 28px color-mix(in srgb, var(--shade) 14%, transparent); font-size: 12px; font-weight: 600; line-height: 1.4; white-space: normal; pointer-events: none; }
+  #paneSales .sdx-nametip[hidden] { display: none; }
 
   /* 7 — the details */
   :is(#paneSales, #paneVins) .sdx-tables[hidden] { display: none; }
@@ -1130,7 +1167,14 @@
     :is(#paneSales, #paneVins) .sdx-lines, :is(#paneSales, #paneVins) :is(#sdxDots, #vinsDots) { display: none; }
     :is(#paneSales, #paneVins) .sdx-bar-r { margin-left: 0; }
     :is(#paneSales, #paneVins) .sdx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #paneSales .sdx-live { flex-direction: column; }
+    #paneSales .sdx-live-s.cmp { text-align: left; }
+    #paneSales .sdx-live-s.cmp .sdx-live-p, #paneSales .sdx-live-s.cmp .sdx-live-v { justify-content: flex-start; }
+    #paneSales .sdx-sum-row { gap: 8px; }
+    #paneSales .sdx-sum-c { padding: 10px 12px; }
+    #paneSales .sdx-sum-v { font-size: 19px; }
   }
+  @media (max-width: 520px) { #paneSales .sdx-sum-row { grid-template-columns: minmax(0, 1fr); } }
   /* the app's own gutter is 16px from 860px down: the bar bleeds exactly that far, never wider than the page */
   @media (max-width: 860px) { :is(#paneSales, #paneVins) .sdx-bar { margin: 0 -16px; padding: 8px 16px; } }
   @media (prefers-reduced-motion: reduce) { #paneSales .sdx-lines, #paneSales #sdxDots { display: none; } #paneSales .sdx-glow { transition: none; } }
