@@ -195,8 +195,9 @@ function viCompute(opt) {
   const picked = drops.concat(gains).sort((a, b) => Math.abs(b.d) - Math.abs(a.d) || (a.key < b.key ? -1 : 1)).slice(0, VI_BARS);
   const movers = picked.map(g => {
     const dr = viDriver(g, g.d, Object.assign({}, opt, { wk }));
-    const name = String(g.name || g.parent).replace(/^~\s*/, '').slice(0, VI_NAME_MAX);
-    return { key: g.key, parent: g.parent, brand: g.brand, name, now: g.c.L.rev || 0, was: g.c.P.rev || 0, d: g.d, pct: viRel(g.c.L.rev || 0, g.c.P.rev || 0), driver: dr };
+    const full = String(g.name || g.parent).replace(/^~\s*/, ''), name = full.slice(0, VI_NAME_MAX);
+    // name: cut at VI_NAME_MAX (the text, Claude's facts); full: the whole name, for the hover only (21 Dec 2026)
+    return { key: g.key, parent: g.parent, brand: g.brand, name, full, now: g.c.L.rev || 0, was: g.c.P.rev || 0, d: g.d, pct: viRel(g.c.L.rev || 0, g.c.P.rev || 0), driver: dr };
   });
   const explained = movers.reduce((s, m) => s + m.d, 0);
   const rest = total - explained;
@@ -424,7 +425,9 @@ function viPill(dr) {
   return `<span class="vi-pill ${cls}" title="${viEsc(dr.t)}">${viEsc(t)}</span>`;
 }
 /** "This week, explained." (the chapter, 23 Nov 2026 — the approved preview's card): left the headline, the weeks, the summary and
- *  Show details; right ▲ Biggest gains | ▼ Biggest drops (a bar per mover, scaled to the biggest, and up to 2 driver pills). */
+ *  Show details; right ▲ Biggest gains | ▼ Biggest drops (a bar per mover, scaled to the biggest, and up to 2 driver pills).
+ *  A name the row's width cuts short (CSS) shows in full at once on hover or tap: data-full (sales/sales-charts.js sdcTipAt, 21 Dec
+ *  2026); the row's own title stays as it was. */
 function viBoxHtml(res, sum, brand, open) {
   const plain = text => `<div><p class="sdx-hl" id="viH">This week in plain English</p><p class="sdx-summary muted">${viEsc(text)}</p></div><div></div>`;
   if (!res) return plain('Reading the weekly figures…');
@@ -446,7 +449,7 @@ function viBoxHtml(res, sum, brand, open) {
   const max = Math.max(1, ...res.movers.map(m => Math.abs(m.d)));
   const row = m => {
     const tip = `${m.name}: ${viMoney(m.was)} → ${viMoney(m.now)} (${viPct(m.pct, 0)})${res.brand === 'ALL' ? ' · ' + (VI_BRAND_NAME[m.brand] || m.brand) : ''} · ${m.driver.t}${m.driver.also ? ' · ' + m.driver.also : ''}`;
-    return `<div class="sdx-mv ${m.d < 0 ? 'down' : 'up'}" title="${viEsc(tip)}"><span class="sdx-mv-n">${viEsc(m.name)}</span><span class="sdx-mv-amt">${viMoney(m.d, true)}</span>`
+    return `<div class="sdx-mv ${m.d < 0 ? 'down' : 'up'}" title="${viEsc(tip)}"><span class="sdx-mv-n" data-full="${viEsc(m.full || m.name)}">${viEsc(m.name)}</span><span class="sdx-mv-amt">${viMoney(m.d, true)}</span>`
       + `<span class="sdx-mv-bar" aria-hidden="true"><i style="width:${Math.max(3, Math.round(Math.abs(m.d) / max * 100))}%"></i></span>`
       + `<span class="sdx-pills">${viPill(m.driver)}${m.driver.k !== 'none' ? viPill(m.driver.more) : ''}`
       + (m.d < 0 && typeof tkBtnHtml === 'function' ? tkBtnHtml({ src: 'insight', brand: m.brand, key: m.key, parent: m.parent, name: m.name, problem: `Sales ${viPct(m.pct, 0)} in ${viDash(res.labels.L)} (${viMoney(m.d, true)} against ${viDash(res.labels.P)})`, kind: 'week', ref: res.wk.L, pick: m.driver && { oos: 'stock', price: 'price', ads: 'ads', traffic: 'listing', conv: 'listing' }[m.driver.k] || '' }, 'vi-tk') : '')

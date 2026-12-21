@@ -2241,13 +2241,45 @@
       <section class="sdx-ch" data-glow="#14b8a6">
         <div class="sdx-lines-box" aria-hidden="true"><svg class="sdx-lines" viewBox="0 0 1200 420" preserveAspectRatio="none"></svg></div>
         <h2 class="sdx-h">Every day vs last year.</h2>
-        <p class="sdx-sub">This year in blue, the same weekday last year in grey. Hover any day for the gap.</p>
+        <p class="sdx-sub" id="sdcSub">This year in blue, the same weekday last year in grey. Hover any day for the gap.</p>
+        <!-- sales/sales-charts.js sdcCtlPaint (21 Dec 2026): Compare to and Daily / Weekly with the three day ranges, the totals row;
+             Live swaps the daily chart for the day by the hour (sdcLiveChart) with its two pickers, and hides the rest -->
         <div class="sdx-card">
           <div class="sdx-ctl">
-            <div class="sdx-legend"><span><i></i>This year</span><span><i class="ly"></i>Same weekday last year</span></div>
+            <div class="sdx-legend" id="sdcLegend"><span><i></i><span id="sdcLgA">This year</span></span><span><i class="ly"></i><span id="sdcLgB">Same weekday last year</span></span></div>
             <div class="sdx-ctl-r">
               <div class="sdx-seg" id="sdcMetric" role="group" aria-label="Measure"><button type="button" data-m="sales" aria-pressed="true">Sales</button><button type="button" data-m="units" aria-pressed="false">Units</button><button type="button" data-m="ads" aria-pressed="false">Ad spend</button></div>
-              <div class="sdx-seg" id="sdcRange" role="group" aria-label="Days"><button type="button" data-r="30" aria-pressed="false">30 days</button><button type="button" data-r="90" aria-pressed="true">90 days</button><button type="button" data-r="ytd" aria-pressed="false">This year</button></div>
+              <div class="sdx-seg" id="sdcRange" role="group" aria-label="Days"><button type="button" data-r="30" aria-pressed="false">30 days</button><button type="button" data-r="90" aria-pressed="true">90 days</button><button type="button" data-r="ytd" aria-pressed="false">This year</button><button type="button" data-r="live" aria-pressed="false" title="Today by the hour, against another day at the same time">Live</button></div>
+            </div>
+          </div>
+          <div class="sdx-ctl sdx-cmp" id="sdcCmpRow">
+            <div class="sdx-cmp-l">
+              <span class="sdx-ctl-lbl" id="sdcCmpLbl">Compare to</span>
+              <div class="sdx-seg" id="sdcCmp" role="group" aria-labelledby="sdcCmpLbl"><button type="button" data-c="ly" aria-pressed="true">Last year</button><button type="button" data-c="prev" aria-pressed="false">Previous period</button><button type="button" data-c="custom" aria-pressed="false">Custom</button></div>
+              <div class="sdx-cmp-dates" id="sdcCmpDates" hidden>
+                <label>From <input type="date" id="sdcCmpFrom"></label><label>To <input type="date" id="sdcCmpTo"></label>
+              </div>
+            </div>
+            <div class="sdx-seg" id="sdcBy" role="group" aria-label="Each point"><button type="button" data-b="day" aria-pressed="true">Daily</button><button type="button" data-b="week" aria-pressed="false" title="Sunday–Saturday weeks">Weekly</button></div>
+          </div>
+          <div class="sdx-sum" id="sdcSumBox">
+            <p class="sdx-sum-line" id="sdcSumLine"></p>
+            <div class="sdx-sum-row" id="sdcSum"></div>
+          </div>
+          <div class="sdx-live" id="sdcLive" hidden>
+            <div class="sdx-live-s">
+              <div class="sdx-live-p"><i class="sdx-live-dash" aria-hidden="true"></i>
+                <span class="sdx-live-pk"><select id="sdcLiveDay" aria-label="Live day" title="Today, live"><option value="today">Live</option><option value="yest">Yesterday</option><option value="pick">Pick a date…</option></select></span>
+                <input type="date" class="sdx-live-date" id="sdcLiveDayPick" aria-label="Live day: pick a date" hidden>
+              </div>
+              <div class="sdx-live-v"><b id="sdcLiveNow">--</b><span class="sdx-live-at" id="sdcLiveNowAt"></span></div>
+            </div>
+            <div class="sdx-live-s cmp">
+              <div class="sdx-live-p"><i class="sdx-live-dash ly" aria-hidden="true"></i>
+                <span class="sdx-live-pk"><select id="sdcLiveCmp" aria-label="Compare with"><option value="yest">Yesterday</option><option value="lw">Same day last week</option><option value="ly">Same day last year</option><option value="pick">Pick a date…</option></select></span>
+                <input type="date" class="sdx-live-date" id="sdcLiveCmpPick" aria-label="Compare with: pick a date" hidden>
+              </div>
+              <div class="sdx-live-v"><b id="sdcLiveCmpV">--</b><span class="sdx-live-at" id="sdcLiveCmpAt"></span><span class="sdx-delta flat" id="sdcLiveChg">—</span></div>
             </div>
           </div>
           <div class="sdx-chart tall" id="sdChartDaily" data-chart="daily"></div>
