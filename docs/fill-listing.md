@@ -137,4 +137,5 @@ New Sellora's listing timers already run: Apps Script's `lmTick`, `apmTick` and 
 and PPC timers move as `docs/runbook.md` ("Ads timers") says, once Vishesh's split is in. `aiLearnStyleTick` (style)
 moves on its own when someone adds its caches to `MIRROR_SKIP` (it costs money).
 
-Note: `infra/server/README.md` step 10 still says `TIMERS=0`; it is in an open PR (#35), so it is fixed after that merges.
+Note: `infra/server/README.md` still says `TIMERS=0` (step 10 and the `TIMERS_ONLY` part). #35 is merged (21 Dec) but did
+not change those lines, so they still need an update.
