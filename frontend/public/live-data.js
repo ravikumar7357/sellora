@@ -30,6 +30,15 @@
   const r2 = v => Math.round(v * 100) / 100;
 
   async function call(day, nDays) {
+    // Inside new Sellora (17 Dec 2026): through Sellora's backend, after sign-in, never with the public key below
+    // (?route=live:page, backend/src/modules/sales/live-figures.ts). The app sets window.LIVE_DATA_VIA; it answers null when
+    // this page is not on the new backend, and then the old way is used.
+    const via = typeof window !== 'undefined' && typeof window.LIVE_DATA_VIA === 'function' ? window.LIVE_DATA_VIA(day || '', nDays) : null;
+    if (via) {
+      const j = await via;
+      if (!j || !j.ok) throw new Error('figures not available (' + ((j && (j.error || j.message)) || 'no answer') + ')');
+      return j;
+    }
     const r = await fetch(URL, {
       method: 'POST', cache: 'no-store',
       headers: { apikey: KEY, 'Content-Type': 'application/json', 'Content-Profile': 'sellora', 'Accept-Profile': 'sellora' },

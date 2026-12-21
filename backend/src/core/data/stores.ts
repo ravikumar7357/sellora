@@ -28,6 +28,7 @@ import { MemoryReimbCopyStore, SupabaseReimbCopyStore, type ReimbCopyStore } fro
 import { MemoryErpStockStore, SupabaseErpStockStore, type ErpStockStore } from '../db/erp-stock.ts';
 import { MemoryReplDocsStore, SupabaseReplDocsStore, type ReplDocsStore } from '../db/repl-docs.ts';
 import { MemoryDdCacheStore, SupabaseDdCacheStore, type DdCacheStore } from '../db/dd-cache.ts';
+import { MemoryLiveFiguresStore, SupabaseLiveFiguresStore, type LiveFiguresStore } from '../db/live-figures.ts';
 
 /** Every table the backend uses, as a store. null = not available (its settings are missing). */
 export interface DataStores {
@@ -49,6 +50,7 @@ export interface DataStores {
   erpStock: ErpStockStore | null;      // sellora.erp_stock (the ERP's stock per brand; only the ERP copy job writes: 0010)
   replDocs: ReplDocsStore | null;      // sellora.repl_docs() (the Replenish snapshot in core.fs_docs, read-only: 0020; the repl bridge)
   ddCache: DdCacheStore | null;        // sellora.dd_cache (what Sellora keeps of its DataDive reads, and hand-picked niches: 0011)
+  liveFigures: LiveFiguresStore | null; // sellora.page_data() (Sellora-Backend's live figures, read only: Live vs Last Year)
 }
 
 export function memoryStores(): DataStores {
@@ -59,6 +61,7 @@ export function memoryStores(): DataStores {
     aiCalls: new MemoryAiCallStore(), orders: new MemoryOrdersStore(), aiSaved: new MemoryAiSavedStore(),
     scratch: new MemoryScratchStore(), liveSnapshot: new MemoryLiveSnapshotStore(), reimbCopy: new MemoryReimbCopyStore(),
     erpStock: new MemoryErpStockStore(), replDocs: new MemoryReplDocsStore(), ddCache: new MemoryDdCacheStore(),
+    liveFigures: new MemoryLiveFiguresStore(),
   };
 }
 
@@ -67,7 +70,7 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
     return {
       cacheDocs: null, props: null, leases: null, files: null, listingChanges: null,
       jobLog: new MemoryJobRunLog(), changes: new MemoryChangeStore(), catalog: null, perms: null, aiCalls: null, orders: null, aiSaved: null,
-      scratch: null, liveSnapshot: null, reimbCopy: null, erpStock: null, replDocs: null, ddCache: null,
+      scratch: null, liveSnapshot: null, reimbCopy: null, erpStock: null, replDocs: null, ddCache: null, liveFigures: null,
     };
   }
   return {
@@ -77,6 +80,7 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
     perms: new SupabasePermsStore(db), aiCalls: new SupabaseAiCallStore(db), orders: new SupabaseOrdersStore(db),
     aiSaved: new SupabaseAiSavedStore(db), scratch: new SupabaseScratchStore(db), liveSnapshot: new SupabaseLiveSnapshotStore(db), reimbCopy: new SupabaseReimbCopyStore(db),
     erpStock: new SupabaseErpStockStore(db), replDocs: new SupabaseReplDocsStore(db), ddCache: new SupabaseDdCacheStore(db),
+    liveFigures: new SupabaseLiveFiguresStore(db),
   };
 }
 
