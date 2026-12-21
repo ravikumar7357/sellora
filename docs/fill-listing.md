@@ -4,7 +4,8 @@
 (our keys, reads only). Every other cache (PPC / ads, sales, the ads tabs) is still **copied from old Sellora by the cache
 mirror**, every 15 minutes, as before. Old Sellora (Apps Script) keeps running unchanged until switch day.
 
-Sales follows the same way, one timer at a time: see "Sales from Amazon, step by step" below.
+Sales follows the same way, one timer at a time: see "Sales from Amazon, step by step" below. So do three PPC timers
+(ent, match, dec), one a day: see "PPC from Amazon, one timer at a time" below.
 
 ## How it works (no new switch in code)
 
@@ -30,7 +31,7 @@ What then runs on its own:
 | kws | keyword scout → `kwScout` | hourly check, a run every 7 days | reads only (catalog search) |
 
 What stays off (not planned, so no Amazon call): **nightly, v2, match, ent, dec, live** (their caches are not in
-`MIRROR_SKIP`), **style** (Claude, costs money; left out on purpose), and the three **reimbursement** jobs (`reimbPaid`,
+`MIRROR_SKIP`; the sales and PPC steps below turn some on, one at a time), **style** (Claude, costs money; left out on purpose), and the three **reimbursement** jobs (`reimbPaid`,
 `reimbLedger`, `reimbInbound`: since this change each one names the cache it writes, so it waits until that name is in
 `MIRROR_SKIP`; Apps Script builds none of them, so the mirror never copies them anyway; `sellora reimb` by hand still works).
 
@@ -150,10 +151,85 @@ step 2. The sales timers go back to WAITING and the mirror copies those caches a
 Until the health check learns the sales names, `sellora health` prints a `WARNING` for them. It only prints; nothing is
 blocked.
 
+## PPC from Amazon, one timer at a time (from 21 Dec 2026, Vishesh)
+
+Three ads timers write **only PPC caches**, and no sales timer shares them, so each can go live on its own, next to Apps
+Script's own timer (reads only at Amazon, the same keys; CLAUDE.md rules 4 and 12). Nothing changes in code or in the
+compose file: a step is one line in `/opt/sellora/.env`. The code keeps the steps in
+`backend/src/modules/ads/timers/ppc-from-amazon.ts`, and a test checks that this page names each line.
+
+| Step | Timer (Apps Script twin) | Caches into `MIRROR_SKIP` | When it runs here | Side run by hand (side copies only) | Parity |
+|---|---|---|---|---|---|
+| 1 | `ent` (`entTick`) | adEntities | 07:00 and 19:00 India time | `sudo /opt/sellora/sellora adsjobs ent`, once Apps Script's read of the slot is done (its `adEntities` written at or after 07:00 / 19:00) | `--side batch-13d-ent` |
+| 2 | `match` (`matchTick`, its Ads part) | matchAds | a pass a day, after 14:00 | `sudo /opt/sellora/sellora adsjobs match --until-done`, from about 14:30 (Apps Script's `matchAds` written today after 14:00 and quiet for 30 minutes) | `--side batch-13c-ads` |
+| 3 | `dec` (`decStart` + `decTick`) | stSettled, stRecent, tgtSettled, tgtRecent, plcSettled, plcRecent | a pass a day, from 15:00 | `sudo /opt/sellora/sellora adsjobs dec --until-done`, from about 15:30 (Apps Script's six caches written today after 15:00 and quiet for 30 minutes) | `--side batch-13d-dec` |
+
+**What stays mirrored** (copied from old Sellora every 15 minutes, as now): the nightly's ads caches (`ads`, `adsAsin`,
+`adsAsinDay`, `srchTerm`, `targeting`, `adGroup`, `placement`), v2's (`v2_adsAsin`, `v2_adsAsinDay`) and the live job's
+(`adsDay`, the Live vs Last Year snapshot, the months copy). Those timers also write sales caches, so they wait for their
+sales split ("Sales from Amazon" above) and their ads parts move at switch time.
+
+**Before step 1, once:** `sudo /opt/sellora/sellora adsjobs status`. ent, match and dec must **not** say `left out` (that
+line names the missing settings: both brands' SP-API and Ads logins, and the database). Each one says
+`WAITING · not in MIRROR_SKIP: …`.
+
+**Each step, on the droplet (one step a day, ent first):**
+
+1. **Side run** from the table, at its time. It writes `side_` copies only, and refuses when Apps Script's own pass is not
+   done yet, or another side run is going. A match side run is also refused when it would be a first fill (Sellora's
+   mirrored `matchAds` must reach back at least 50 days; if not, run `sudo /opt/sellora/sellora mirror` first).
+2. **Parity:** `sudo /opt/sellora/sellora parity --side <group>`. Exit 0 = the same. On differences: stop, leave the step
+   off, and send the output to Vishesh.
+3. **Only if parity matched**, best the next morning (before 14:00 for match, before 15:00 for dec, so the first live
+   pass is a normal one): `sudo nano /opt/sellora/.env` and add the step's names to the end of the `MIRROR_SKIP=` line,
+   keeping every name already there.
+4. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+5. `sudo /opt/sellora/sellora adsjobs status`: the step's timer is `LIVE`; nightly, v2 and live stay `WAITING`.
+6. **For 2–3 days**, twice a day: the 429 check ("Kill switch and watching old Sellora" above), and a look at the pages
+   that read the step's caches (ent: Campaigns, and the bids in Search Term Analysis and Inventory Guard; match: the
+   Overview's and Product Performance's ad totals; dec: Search Term Analysis, Campaigns and Placement). Then the next
+   step.
+
+The lines, with the six listing names and `matchBiz` (sales switch 1) already there. If your line holds other names too,
+keep them and add only the step's names to the end.
+
+- After step 1 (ent):
+  ```
+  MIRROR_SKIP=lmMeta,lmAplus_SP,lmAplus_CPC,lmAplus_Mods_SP,lmAplus_Mods_CPC,kwScout,matchBiz,adEntities
+  ```
+- After step 2 (match):
+  ```
+  MIRROR_SKIP=lmMeta,lmAplus_SP,lmAplus_CPC,lmAplus_Mods_SP,lmAplus_Mods_CPC,kwScout,matchBiz,adEntities,matchAds
+  ```
+- After step 3 (dec):
+  ```
+  MIRROR_SKIP=lmMeta,lmAplus_SP,lmAplus_CPC,lmAplus_Mods_SP,lmAplus_Mods_CPC,kwScout,matchBiz,adEntities,matchAds,stSettled,stRecent,tgtSettled,tgtRecent,plcSettled,plcRecent
+  ```
+
+Good to know:
+
+- **ent** keeps no state: each run reads everything. Once it is live it also writes `adPortfolios` (the Campaigns page's
+  portfolio names) under the real name; the mirror never copied that one (Apps Script has none).
+- **match** starts its own state, `MATCH_STATE` (the real one; the side run used `side_MATCH_STATE`), from the mirrored
+  `matchAds`, and re-reads the last 62 days each day, as Apps Script does. Its report names are Apps Script's (`amm-…`),
+  so Amazon mostly answers with the reports it already made.
+- **dec** starts its own `DEC_STATE`. If Apps Script asks without the optional columns (its `stSettled` says
+  `cols: without …`), the first live pass asks once with them, Amazon refuses, and it asks without them from then on, as
+  Apps Script once did.
+
+**Kill switch for PPC:** take that step's names out of `MIRROR_SKIP` (keep all the others) and restart as in step 4. The
+timer goes back to `WAITING`, and the mirror copies its caches from old Sellora again at its next pass (within 15
+minutes). Its state stays, so turning it on again carries on from there.
+
+Until the health check learns these names, `sellora health` prints a `WARNING` for them too (the check lives in
+`infra/server/sellora`, Vansh's). It only prints; nothing is blocked.
+
 ## Switch day (old Sellora turned off)
 
-New Sellora's listing timers already run: Apps Script's `lmTick`, `apmTick` and `kwsTick` triggers go off. The sales
-and PPC timers move as `docs/runbook.md` ("Ads timers") says, once Vishesh's split is in. `aiLearnStyleTick` (style)
+New Sellora's listing timers already run: Apps Script's `lmTick`, `apmTick` and `kwsTick` triggers go off. So do the
+triggers of every timer already live here from the sales and PPC steps (for example `entTick`, `matchTick`,
+`decStart` / `decTick`). The other sales and PPC timers move as `docs/runbook.md` ("Ads timers") says, once Vishesh's
+split is in. `aiLearnStyleTick` (style)
 moves on its own when someone adds its caches to `MIRROR_SKIP` (it costs money).
 
 Note: `infra/server/README.md` still says `TIMERS=0` (step 10 and the `TIMERS_ONLY` part). #35 is merged (21 Dec) but did
