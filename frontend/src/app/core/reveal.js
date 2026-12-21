@@ -36,6 +36,13 @@ const RV_MS = {
   ld: 180,        // the Light / Dark pill's raised half
   ring: 420,      // the bell's ring on hover
   card: 380,      // a card rising into view
+  // Home → Dashboard (core/dashboard.js), the same switch: the page arriving, its numbers, its ring, its background
+  cascade: 60,    // one Briefing point after the next as the page arrives
+  count: 800,     // a number counting to its value (ease-out)
+  draw: 1000,     // the Pulse ring drawing to its share (and re-drawing for another brand)
+  flash: 700,     // a figure that changed when the fresh figures came: its short highlight
+  pulse: 5200,    // the ring's soft glow: one slow breath every …
+  drift: 26000,   // the background's wave lines: one slow drift and back
 };
 const RV_STAGGER_MAX = 8;                                // from the 9th screen on they come together: a long list never waits
 const RV = { io: null, seen: new WeakSet(), queued: false, glide: null };

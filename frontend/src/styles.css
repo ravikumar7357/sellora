@@ -961,23 +961,24 @@
   /* ================= THE SALES DASHBOARD AS CHAPTERS (23 Nov 2026) — the approved preview Pricing-App/design/sales-dashboard/style.css,
      scoped to #paneSales (and the page background while it is open). sales/sales-charts.js draws into it.
      Variation Insights (#paneVins, 16 Dec 2026) wears the same look: every rule is :is(#paneSales, #paneVins), the same strength as #paneSales. ================= */
-  :is(#paneSales, #paneVins) {
+  /* the tokens (--sx-*) are shared with Home → Dashboard (#paneDash), whose background is this page's story background */
+  :is(#paneSales, #paneVins, #paneDash) {
     --sx-page: #f5f5f7; --sx-card: #ffffff; --sx-line: #e6e6eb; --sx-ink: #1d1d1f; --sx-muted: #68686d; --sx-faint: #6e6e73;
     --sx-blue: #0066cc; --sx-blue-soft: rgba(0, 113, 227, .14); --sx-ly: #a1a1a6; --sx-on-blue: #fff; --sx-heat: #4C93E6;
     --sx-up: #197d44; --sx-up-bg: #e4f5eb; --sx-down: #d70015; --sx-down-bg: #fde8ea; --sx-chip: #ececf0;
     --sx-line-art: rgba(0, 113, 227, .09); --sx-dot: rgba(0, 113, 227, .10);
     --sx-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 12px 40px rgba(0, 0, 0, .06);
     --sx-r: 28px; --sx-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif;
-    position: relative; font-family: var(--sx-font); color: var(--sx-ink); font-size: 17px; line-height: 1.47; -webkit-font-smoothing: antialiased;
   }
-  :root[data-theme="dark"] :is(#paneSales, #paneVins) {
+  :is(#paneSales, #paneVins) { position: relative; font-family: var(--sx-font); color: var(--sx-ink); font-size: 17px; line-height: 1.47; -webkit-font-smoothing: antialiased; }
+  :root[data-theme="dark"] :is(#paneSales, #paneVins, #paneDash) {
     --sx-page: #0a0f1e; --sx-card: #111a2e; --sx-line: #1e2a44; --sx-ink: #f2f4f8; --sx-muted: #9aa4b8; --sx-faint: #7c86a0;
     --sx-blue: #4c9dff; --sx-blue-soft: rgba(76, 157, 255, .18); --sx-ly: #6b7590; --sx-on-blue: #0a0f1e; --sx-heat: #2A64B0;
     --sx-up: #3ddc84; --sx-up-bg: rgba(61, 220, 132, .14); --sx-down: #ff6b6b; --sx-down-bg: rgba(255, 107, 107, .14); --sx-chip: #1a2440;
     --sx-line-art: rgba(110, 170, 255, .10); --sx-dot: rgba(120, 180, 255, .12); --sx-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 16px 48px rgba(0, 0, 0, .35);
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) :is(#paneSales, #paneVins) {
+    :root:not([data-theme="light"]) :is(#paneSales, #paneVins, #paneDash) {
       --sx-page: #0a0f1e; --sx-card: #111a2e; --sx-line: #1e2a44; --sx-ink: #f2f4f8; --sx-muted: #9aa4b8; --sx-faint: #7c86a0;
       --sx-blue: #4c9dff; --sx-blue-soft: rgba(76, 157, 255, .18); --sx-ly: #6b7590; --sx-on-blue: #0a0f1e; --sx-heat: #2A64B0;
       --sx-up: #3ddc84; --sx-up-bg: rgba(61, 220, 132, .14); --sx-down: #ff6b6b; --sx-down-bg: rgba(255, 107, 107, .14); --sx-chip: #1a2440;
@@ -985,16 +986,16 @@
     }
   }
   /* the page behind it while the Sales Dashboard is open: the soft page colour and the faint dotted graph paper */
-  body:has(:is(#paneSales, #paneVins):not(.hide)) { background-color: var(--story-page); background-image: radial-gradient(var(--story-dot) 1px, transparent 1.2px); background-size: 22px 22px; background-attachment: fixed; }
+  body:has(:is(#paneSales, #paneVins, #paneDash):not(.hide)) { background-color: var(--story-page); background-image: radial-gradient(var(--story-dot) 1px, transparent 1.2px); background-size: 22px 22px; background-attachment: fixed; }
   :is(#paneSales, #paneVins) .num, :is(#paneSales, #paneVins) .sdx-kpi-v, :is(#paneSales, #paneVins) .sdx-stat-v, :is(#paneSales, #paneVins) .sdx-mv-amt, :is(#paneSales, #paneVins) .sdx-tbl td { font-variant-numeric: tabular-nums; }
   :is(#paneSales, #paneVins) button { font-family: inherit; }
 
   /* the background layers (fixed, behind the chapters) */
-  :is(#paneSales, #paneVins) .sdx-bg { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-  :is(#paneSales, #paneVins) .sdx-glow { position: absolute; width: 760px; height: 760px; left: -160px; top: -220px; border-radius: 50%; background: var(--sx-blue); opacity: .16;
+  :is(#paneSales, #paneVins, #paneDash) .sdx-bg { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  :is(#paneSales, #paneVins, #paneDash) .sdx-glow { position: absolute; width: 760px; height: 760px; left: -160px; top: -220px; border-radius: 50%; background: var(--sx-blue); opacity: .16;
     filter: blur(110px); transform: translate3d(0, 0, 0); transition: background-color 1.2s ease, opacity .6s ease; }
-  :root[data-theme="dark"] :is(#paneSales, #paneVins) .sdx-glow { opacity: .22; }
-  :is(#paneSales, #paneVins) :is(#sdxDots, #vinsDots) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  :root[data-theme="dark"] :is(#paneSales, #paneVins, #paneDash) .sdx-glow { opacity: .22; }
+  :is(#paneSales, #paneVins, #paneDash) :is(#sdxDots, #vinsDots, #dashDots) { position: absolute; inset: 0; width: 100%; height: 100%; }
 
   /* the slim sticky bar, under the app's own top bar: ONE row — the brand on the left, the message (when there is one) beside it,
      Numbers checked · Refresh today · Story / Compact on the right; every control 36px high, 8px apart; it wraps on a phone.
@@ -1024,7 +1025,7 @@
      box is the chapter itself. */
   :is(#paneSales, #paneVins) .sdx-lines-box { position: absolute; top: -40px; height: 560px; left: calc(-1 * var(--sdx-l, 0px)); width: var(--sdx-vw, 100%); overflow: hidden; pointer-events: none; z-index: 0; }
   :is(#paneSales, #paneVins) .sdx-lines { position: absolute; left: calc(var(--sdx-l, 0px) - 10vw); top: 80px; height: 420px; width: 120vw; pointer-events: none; overflow: visible; }
-  :is(#paneSales, #paneVins) .sdx-lines path { fill: none; stroke: var(--sx-line-art); stroke-width: 2; stroke-linecap: round; }
+  :is(#paneSales, #paneVins, #paneDash) .sdx-lines path { fill: none; stroke: var(--sx-line-art); stroke-width: 2; stroke-linecap: round; }
   :is(#paneSales, #paneVins) .sdx-h { position: relative; z-index: 1; margin: 0 0 14px; font-size: clamp(32px, 4.6vw, 56px); line-height: 1.07; font-weight: 700; letter-spacing: -.028em; color: var(--sx-ink); }
   :is(#paneSales, #paneVins) .sdx-h .sdx-w { display: inline-block; }
   :is(#paneSales, #paneVins) .sdx-sub { position: relative; z-index: 1; margin: 0 0 32px; max-width: 640px; color: var(--sx-muted); font-size: 19px; line-height: 1.42; letter-spacing: -.01em; }
@@ -8094,11 +8095,51 @@
   #paneDash .dash-sk{display:block;max-width:100%;height:14px;margin:3px 0;border-radius:6px;background:var(--hover)}
   #paneDash.dash-fx .dash-sk{background:linear-gradient(90deg,var(--hover) 0%,var(--line) 50%,var(--hover) 100%);background-size:200% 100%;animation:dashSk 1.4s ease-in-out infinite}
   @keyframes dashSk{from{background-position:100% 0}to{background-position:-100% 0}}
-  /* the motion (✨ on): a slot fades in once it holds figures, the ring draws once */
-  #paneDash.dash-fx .dash-slot.is-in{animation:dashIn .5s ease-out both}
-  #paneDash.dash-fx .dash-slot.is-draw .dash-ring-fg{animation:dashRing 1.1s cubic-bezier(.4,0,.2,1) .1s both}
-  @keyframes dashIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-  @keyframes dashRing{from{stroke-dashoffset:var(--len)}}
+  /* --- THE MOTION (21 Dec 2026). #paneDash.dash-fx = ✨ on and no reduced motion; without it nothing here moves and everything is
+     simply there. The entrances, the counts and the ring's draw are core/dashboard.js (Web Animations, FROM states only); this CSS
+     keeps the loops and the hovers. Every time is core/reveal.js RV_MS through --mv-* (the same number as the fall-back). Only
+     transform and opacity move; .dash-paused (the tab hidden) holds every loop still. Tokens only: light and dark follow the theme. */
+  /* the background: the Sales Dashboard's story background (.sdx-bg, .sdx-glow, its dots and its line colour: the shared rules in "THE
+     SALES DASHBOARD AS CHAPTERS"); here its wave lines sit behind the Briefing and drift slowly. A phone: still, no lines, no dots. */
+  #paneDash .dash-top,#paneDash .dash-body{position:relative;z-index:1}
+  #paneDash .dash-bg .sdx-lines{position:absolute;left:-10vw;top:96px;width:120vw;height:420px;overflow:visible;pointer-events:none}
+  #paneDash .dash-bg .sdx-lines path{stroke-dasharray:1;stroke-dashoffset:0}
+  #paneDash.dash-fx .dash-bg .sdx-lines{animation:dashDrift var(--mv-drift,26000ms) ease-in-out infinite alternate}
+  @keyframes dashDrift{from{transform:translate3d(0,0,0)}to{transform:translate3d(-4vw,-16px,0)}}
+  @media (max-width:759px){ #paneDash .dash-bg .sdx-lines,#paneDash #dashDots{display:none} }
+  #paneDash.dash-paused,#paneDash.dash-paused *{animation-play-state:paused!important}
+  /* ✨ off (no .dash-fx): nothing on the page moves at all, not even a colour fading — everything is simply there */
+  #paneDash:not(.dash-fx) *,#paneDash:not(.dash-fx) *::before,#paneDash:not(.dash-fx) *::after{transition:none!important;animation:none!important}
+  /* the headline word by word (each word its own box, so it can rise) */
+  #paneDash .dash-w{display:inline-block}
+  /* the ring, once drawn: a soft glow breathing every few seconds, in the ring's own colour */
+  #paneDash .dash-ring::before{content:"";position:absolute;inset:8%;border-radius:50%;pointer-events:none;opacity:0;
+    box-shadow:0 0 22px 3px color-mix(in srgb,var(--accent) 34%,transparent),inset 0 0 18px 2px color-mix(in srgb,var(--accent) 22%,transparent)}
+  #paneDash .dash-ring:has(.dash-ring-fg.is-down)::before{box-shadow:0 0 22px 3px color-mix(in srgb,var(--bad) 34%,transparent),inset 0 0 18px 2px color-mix(in srgb,var(--bad) 22%,transparent)}
+  #paneDash .dash-ring:has(.dash-ring-fg.is-neutral)::before{box-shadow:0 0 22px 3px color-mix(in srgb,var(--brand) 34%,transparent),inset 0 0 18px 2px color-mix(in srgb,var(--brand) 22%,transparent)}
+  #paneDash.dash-fx .dash-ring:has(.dash-ring-fg)::before{animation:dashGlow var(--mv-pulse,5200ms) ease-in-out var(--mv-draw,1000ms) infinite}
+  @keyframes dashGlow{0%,100%{opacity:0}45%{opacity:.6}}
+  /* hover: a point or a small card lifts a little with a soft border glow; a point's arrow (and the button's) slides right; a press
+     sinks back. The glow is its own layer that fades in (opacity), the lift a transform. */
+  #paneDash .dash-pt,#paneDash .dash-mini{position:relative}
+  #paneDash .dash-pt::after,#paneDash .dash-mini::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;opacity:0;
+    box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 14%,transparent),0 12px 28px -14px color-mix(in srgb,var(--shade) 40%,transparent)}
+  #paneDash :is(button.dash-pt,.dash-mini):hover::after{opacity:1}
+  #paneDash.dash-fx :is(button.dash-pt,.dash-mini){transition:transform var(--mv-hover,120ms) ease-out,border-color var(--mv-hover,120ms) ease-out}
+  #paneDash.dash-fx :is(button.dash-pt,.dash-mini)::after{transition:opacity var(--mv-hover,120ms) ease-out}
+  #paneDash.dash-fx :is(button.dash-pt,.dash-mini):hover{transform:translateY(-2px)}
+  #paneDash.dash-fx button.dash-pt:active{transform:translateY(0) scale(.99)}
+  #paneDash .dash-cta>span{display:inline-block}
+  #paneDash.dash-fx .dash-pt-go,#paneDash.dash-fx .dash-cta>span{transition:transform var(--mv-hover,120ms) ease-out,color var(--mv-hover,120ms) ease-out}
+  #paneDash.dash-fx button.dash-pt:hover .dash-pt-go,#paneDash.dash-fx .dash-cta:hover>span{transform:translateX(3px)}
+  #paneDash.dash-fx .dash-cta{transition:transform var(--mv-hover,120ms) ease-out,background-color var(--mv-hover,120ms) ease-out}
+  #paneDash.dash-fx .dash-cta:active{transform:scale(.98)}
+  /* a figure that changed when the fresh figures came: one short highlight behind it */
+  #paneDash .dash-flash{position:relative;z-index:0}
+  #paneDash .dash-flash::after{content:"";position:absolute;inset:-1px -5px;z-index:-1;border-radius:6px;pointer-events:none;opacity:0;
+    background:color-mix(in srgb,var(--brand) 22%,transparent)}
+  #paneDash.dash-fx .dash-flash::after{animation:dashFlash var(--mv-flash,700ms) ease-out}
+  @keyframes dashFlash{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
   /* narrower: the Pulse under the Briefing; a phone: smaller type, the cards still three across until there is no room */
   @media (max-width:900px){
     #paneDash .dash-body{grid-template-columns:minmax(0,1fr)}

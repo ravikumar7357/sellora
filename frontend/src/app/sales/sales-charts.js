@@ -373,35 +373,45 @@ const sdcRemakeMade = () => Object.keys(SDC.made).forEach(sdcMake);
 const sdcMakeAll = () => document.querySelectorAll('#paneSales [data-chart]').forEach(el => sdcMake(el.dataset.chart));
 
 /* ----- the background: trend lines per chapter, the glow, the rising data dots ----- */
+// The story background is shared: Home → Dashboard (core/dashboard.js) draws the same lines (sdcLinePaths) and runs the same dots
+// (sdcDotsRun) behind its own page — one copy of the code, the same look.
+const sdcSeeded = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// Three soft rising lines across a 1200 × 420 box (pathLength 1, so they can be drawn in), from the seeded rnd.
+function sdcLinePaths(rnd) {
+  let html = '';
+  for (let k = 0; k < 3; k++) {
+    let y = 330 - k * 60 - rnd() * 30, d = `M0,${y.toFixed(0)}`;
+    for (let x = 80; x <= 1200; x += 80) { y = Math.max(30, y - 8 - rnd() * 26 + rnd() * 14); d += ` S${x - 40},${(y + 18).toFixed(0)} ${x},${y.toFixed(0)}`; }
+    html += `<path d="${d}" pathLength="1" stroke-opacity="${(0.9 - k * 0.25).toFixed(2)}"/>`;
+  }
+  return html;
+}
 function sdcTrendLines() {
   if (SDC.lines) return;
   SDC.lines = true;
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  document.querySelectorAll('#paneSales .sdx-lines').forEach(svg => {
-    let html = '';
-    for (let k = 0; k < 3; k++) {
-      let y = 330 - k * 60 - rnd() * 30, d = `M0,${y.toFixed(0)}`;
-      for (let x = 80; x <= 1200; x += 80) { y = Math.max(30, y - 8 - rnd() * 26 + rnd() * 14); d += ` S${x - 40},${(y + 18).toFixed(0)} ${x},${y.toFixed(0)}`; }
-      html += `<path d="${d}" pathLength="1" stroke-opacity="${(0.9 - k * 0.25).toFixed(2)}"/>`;
-    }
-    svg.innerHTML = html;
-  });
+  const rnd = sdcSeeded(7);
+  document.querySelectorAll('#paneSales .sdx-lines').forEach(svg => { svg.innerHTML = sdcLinePaths(rnd); });
 }
-function sdcDotsStart() {
-  const cv = document.getElementById('sdxDots'), ctx = cv && cv.getContext && cv.getContext('2d');
-  if (!ctx || SDC.dotsRaf) return;
-  if (!SDC.dots) SDC.dots = Array.from({ length: 30 }, () => ({ x: Math.random(), y: Math.random(), r: 1.5 + Math.random() * 2.5, s: 0.00012 + Math.random() * 0.00028 }));
+/* ~30 faint dots rising on a full-screen canvas, one frame per animation frame. o = { cv, st (keeps .dots and .dotsRaf), alive()
+   (false → the loop clears the canvas and stops), colour() }. It also stops while the tab is hidden; whoever runs it starts it
+   again when the tab comes back. */
+function sdcDotsRun(o) {
+  const cv = o.cv, ctx = cv && cv.getContext && cv.getContext('2d');
+  if (!ctx || o.st.dotsRaf) return;
+  if (!o.st.dots) o.st.dots = Array.from({ length: 30 }, () => ({ x: Math.random(), y: Math.random(), r: 1.5 + Math.random() * 2.5, s: 0.00012 + Math.random() * 0.00028 }));
   const step = () => {
-    SDC.dotsRaf = 0;
-    if (!SDC.up || !sdcBgMotion() || document.hidden || !sdcShown()) { ctx.clearRect(0, 0, cv.width, cv.height); return; }
+    o.st.dotsRaf = 0;
+    if (!o.alive() || document.hidden) { ctx.clearRect(0, 0, cv.width, cv.height); return; }
     if (cv.width !== innerWidth * devicePixelRatio) { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; }
     ctx.clearRect(0, 0, cv.width, cv.height);
-    ctx.fillStyle = sdcCss('--sx-dot');
-    SDC.dots.forEach(p => { p.y -= p.s; if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); } ctx.beginPath(); ctx.arc(p.x * cv.width, p.y * cv.height, p.r * devicePixelRatio, 0, 6.283); ctx.fill(); });
-    SDC.dotsRaf = requestAnimationFrame(step);
+    ctx.fillStyle = o.colour();
+    o.st.dots.forEach(p => { p.y -= p.s; if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); } ctx.beginPath(); ctx.arc(p.x * cv.width, p.y * cv.height, p.r * devicePixelRatio, 0, 6.283); ctx.fill(); });
+    o.st.dotsRaf = requestAnimationFrame(step);
   };
-  SDC.dotsRaf = requestAnimationFrame(step);
+  o.st.dotsRaf = requestAnimationFrame(step);
+}
+function sdcDotsStart() {
+  sdcDotsRun({ cv: document.getElementById('sdxDots'), st: SDC, alive: () => SDC.up && sdcBgMotion() && sdcShown(), colour: () => sdcCss('--sx-dot') });
 }
 
 /* ----- the libraries: only when the Sales Dashboard opens ----- */

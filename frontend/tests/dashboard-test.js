@@ -13,7 +13,11 @@
  *   4. the page: the order (top bar, the Briefing, the Pulse), every state — skeleton while loading, "—" with the reason (failed, not
  *      in the access, nothing stored), a kept copy amber, the brand switch changing every figure, a month down in red; no made-up
  *      numbers anywhere; the CSS (tokens only, a phone stacks the Pulse)
- *   5. New listings (listing/new-listings.js, still read by Listing Health): the date, its source, the relisting rule, the status */
+ *   5. New listings (listing/new-listings.js, still read by Listing Health): the date, its source, the relisting rule, the status
+ *   6. (21 Dec 2026) the three small fixes — the greeting with the name (and again once the account is known), the last complete week
+ *      early in the week (point 3 and the TACoS card), "is out of stock" — and the motion: the one switch (✨, the timings in
+ *      core/reveal.js RV_MS), the numbers (count up, count over for a brand, only a changed number flashes), the background reused from
+ *      the Sales Dashboard, the CSS (transform / opacity only, every time a --mv-* variable, nothing moving with ✨ off) */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 700) : '')); } };
@@ -130,7 +134,7 @@ const lmJs = (fin = '2026-11-24 13:14') => `LM.meta = { finishedAt: '${fin}', ki
   LM.cat = { SP: new Map([['B0RED', {}], ['B0SAGE', {}]]), CPC: new Map([['B0NAVY', {}]]) }; LM.v++;`;
 // Everything loaded, for one view.
 function loaded(o = {}) {
-  const C = app(NOW);
+  const C = app(o.now || NOW);
   C.run(`SD = ${JSON.stringify(salesFixture(o))}; SD_CH = 'ALL'; adBrands = () => ['SP', 'CPC'];
     DASH.weekly = ${weeklyJs(o)}; VINS.L = ${JSON.stringify(viL(o))}; DASH.rsv = ${JSON.stringify(RSV)}; DASH.sa = ${JSON.stringify(o.sa || SA)}; ${lmJs(o.lmAt)}
     ['sales', 'ads', 'inv', 'sa', 'lc'].forEach(k => { DASH.st[k] = { s: 'ok' }; }); DASH.memo = {}; DASH.brand = '${o.brand || 'ALL'}';`);
@@ -292,7 +296,7 @@ console.log('== 4. the page ==');
   const C = loaded({ down: true, brand: 'ALL' });
   const head = C.run('DASH_PAINT.headline()'), ring = C.run('DASH_PAINT.ring()');
   ok('month down: "November is behind last year: … −…% vs last year." in red', /<h2 class="dash-headline is-down"[^>]*>November is behind last year: \$[\d.]+k so far, −\d+% vs last year\.<\/h2>/.test(head), strip(head));
-  ok('…the ring red, its % vs LY red', /dash-ring-fg is-down/.test(ring) && /dash-ring-chg is-dn">−\d+% vs LY/.test(ring), ring.slice(0, 600));
+  ok('…the ring red, its % vs LY red', /dash-ring-fg is-down/.test(ring) && /dash-ring-chg is-dn"><span data-cu="-[\d.]+" data-fmt="chg" data-k="ringc">−\d+%<\/span> vs LY/.test(ring), ring.slice(0, 600));
 }
 {
   // loading: skeletons, no numbers
@@ -402,6 +406,113 @@ const inputJs = (o = {}) => `({ today: '2026-11-24', brands: ['SP', 'CPC'], rows
   eq('per-day cache starts 15 Nov, N2 listed 10 Nov → the weekly store (week of 8 Nov: 2 units, $50) → selling', [w.salesSrc, w.units, w.rev, w.state], ['weekly', 2, 50, 'selling']);
   const none = C.run(`nlCompute(Object.assign(${inputJs({ daily: null })}, { weekly: null })).items.find(it => it.sku === 'SP-N2')`);
   eq('no sales store at all → units unknown ("no sales data"), never "no sale"', [none.units, none.state], [null, 'nodata']);
+}
+
+console.log('== 6. the three fixes (21 Dec 2026) ==');
+{
+  // 1 · the greeting: the signed-in person's first name; no comma when truly unknown; written again once the account is known
+  const C = app(NOW);
+  C.run("ME = { email: '' }; auth = { currentUser: null };");
+  ok('no name known: "Good morning. Here is …" — no comma, no made-up name', /^Good (morning|afternoon|evening)\. Here is your business in two minutes\.$/.test(C.run('dashHelloText()')), C.run('dashHelloText()'));
+  C.run("ME = { email: 'vansh@ridhihome.com' };");
+  ok('…the account known a moment later: "Good morning, Vansh."', /^Good (morning|afternoon|evening), Vansh\. Here is your business in two minutes\.$/.test(C.run('dashHelloText()')), C.run('dashHelloText()'));
+  C.run("auth = { currentUser: { displayName: 'Vishesh Gyanchandani', email: 'x@example.com' } };");
+  ok('…the account\'s display name first: "Good morning, Vishesh."', /^Good \w+, Vishesh\./.test(C.run('dashHelloText()')), C.run('dashHelloText()'));
+  const js = read(path.join(APP, 'core', 'dashboard.js'));
+  ok('…and the greeting is written again then: on sign-in (once the account is read) and every 2 s while the Dashboard is on screen',
+    /dashHello\(\);\s+\/\/ the page may have been drawn before the account was known[^\n]*\n\s+dashPrefetch\(\);/.test(js) && /if \(dashShown\(\) && DASH\.rendered\) \{ dashClock\(\); dashHello\(\); \}/.test(js));
+}
+{
+  // 2 · early in the week (Sunday 22 Nov, 10:00 PT: the week from Sun 22 Nov has no complete day yet): the last complete week
+  const SUN = '2026-11-22T18:00:00Z';
+  const C = loaded({ now: SUN });
+  const ads = C.run('DASH_CALC.ads()');
+  eq('PPC & Organic\'s figures: the week of 15 Nov (Ridhi $100 on $1,000 = 10%) against the week of 8 Nov (12%)', [ads.SP.wk, ads.SP.last.w, ads.SP.last.spend, ads.SP.tacos, ads.SP.prevTacos], ['last', '2026-11-15', 100, 10, 12]);
+  const sp = P(C, 'SP'), cpc = P(C, 'CPC');
+  ok('point 3: "Last week: $100 · TACoS 10%, ▼ 2 pts vs the week before." — not "$0 (0/7 days)"',
+    /^Last week: \$100 · TACoS 10% , ▼ 2 pts vs the week before\. \(ad spend; this week has no complete day yet\)$/.test(strip(sp[2].html)) && !/0\/7/.test(sp[2].html), strip(sp[2].html));
+  ok('…CPC (nothing the week before to compare with): "Last week: $40 · TACoS 10%."', /^Last week: \$40 · TACoS 10% \. \(ad spend; this week has no complete day yet\)$/.test(strip(cpc[2].html)), strip(cpc[2].html));
+  C.run("DASH.brand = 'SP'");
+  const cards = strip(C.run('DASH_PAINT.cards()'));
+  ok('the TACoS card too: "TACoS 10% · last week · ▼ 2 pts vs the week before"', /TACoS 10% last week ▼ 2 pts vs the week before$/.test(cards), cards);
+  const tac = P(loaded({ now: SUN, spSpend: 70 }), 'SP')[2];
+  eq('…the running week (no complete day) does not count yet: its spend, however high, is not a thing to watch', [tac.sev, tac.watch], ['ok', '']);
+  const tue = loaded().run('DASH_CALC.ads()');
+  eq('Tuesday (2 complete days): this week again, as before', [tue.SP.wk, tue.SP.last.w, tue.SP.days], ['this', '2026-11-22', 2]);
+  ok('…and the card says "TACoS" with "vs last week"', /TACoS 8% ▼ 2 pts vs last week$/.test(strip(loaded({ brand: 'SP' }).run('DASH_PAINT.cards()'))));
+}
+{
+  // 3 · nothing available: "is out of stock", never "about 0 days of stock left"
+  const C = app(NOW);
+  const pts = top => C.run(`brfPoints({ inv: { state: 'ok', v: { top: ${JSON.stringify(top)}, nLow: 1, judged: 3, minL30: 30, coverDays: 30 } }, brands: ['SP'] })`);
+  const out = pts({ name: 'Sage Napkin', q: 0, rsv: 3, l30: 90, cover: 0 })[0];
+  eq('0 available: "Sage Napkin is out of stock (3 reserved), sells 3 a day." (crit)', [strip(out.html), out.sev, out.watch], ['Sage Napkin is out of stock (3 reserved), sells 3 a day.', 'crit', 'Sage Napkin is out of stock']);
+  const story = C.run(`brfHeadline({ month: 'November', mtd: 1, mc: 1, ml: 1, proj: 2, doneDays: 5, rate7: 1 }, ${JSON.stringify([out])}).story`);
+  ok('…the story: "The one thing to watch: Sage Napkin is out of stock." — no "0 days"', /The one thing to watch: Sage Napkin is out of stock\.$/.test(story) && !/0 days/.test(story), story);
+  const thin = pts({ name: 'Red Runner', q: 1, rsv: null, l30: 90, cover: 1 / 3 })[0];
+  ok('1 available, 3 a day: "less than a day of stock", never "about 0 days"', /^Red Runner has 1 available \(reserved: — \), sells 3 a day — less than a day of stock\.$/.test(strip(thin.html))
+    && thin.watch === 'Red Runner has less than a day of stock left (1 available)', strip(thin.html));
+}
+
+console.log('== 7. the motion: the one switch, the numbers, the background, the CSS ==');
+const RV_SRC = read(path.join(APP, 'core', 'reveal.js'));
+const RV_DEF = (RV_SRC.match(/\nconst RV_MS = \{[^]*?\n\};/) || [''])[0];
+const RVMS = new Function(RV_DEF + '\nreturn RV_MS;')();
+{
+  const C = loaded({ brand: 'SP' });
+  eq('without core/reveal.js\'s timings (RV_MS) nothing moves: the engine is "none"', C.run('dashEngine()'), 'none');
+  C.run(RV_DEF.replace('const RV_MS', 'globalThis.RV_MS'));
+  eq('with them and ✨ on: it moves', C.run('dashEngine()'), 'css');
+  C.run("store.selloraDashFx = '0'");
+  eq('✨ off: nothing moves', C.run('dashEngine()'), 'none');
+  C.run("delete store.selloraDashFx; window.matchMedia = q => ({ matches: /reduce/.test(q) });");
+  eq('…nor when the computer asks for reduced motion', C.run('dashEngine()'), 'none');
+  C.run('delete window.matchMedia');
+  ok('the timings are RV_MS\'s: the points 60 ms apart, a count 800 ms, the ring 1 s, the glow every few seconds', RVMS.cascade === 60 && RVMS.count === 800 && RVMS.draw === 1000 && RVMS.pulse >= 3000 && RVMS.flash <= 800
+    && C.run("[dashMv('cascade'), dashMv('count'), dashMv('draw'), dashPlan('points') - dashPlan('headline')].join()") === '60,800,1000,120', RVMS);
+  // the numbers, on stand-in elements
+  C.run(`DASH.eng = 'css'; DASH.cu.clear();
+    globalThis.__mk = (k, v, fmt, txt) => { const n = $('cu-' + k + '-' + Math.random()); n.dataset = { cu: String(v), fmt, k }; n.textContent = txt; return n; };
+    globalThis.__in = ns => ({ querySelectorAll: () => ns });`);
+  C.run(`DASH.shown = { yest: 100, ytd: 5000 }; globalThis.__ns = [__mk('yest', 150, 'money', '$150'), __mk('ytd', 5000, 'compact', '$5,000')]; dashNumbers('cards', __in(__ns), 'swap', null);`);
+  eq('fresh figures after the saved ones: only the number that changed counts over, and flashes', [C.run("__ns[0].classList.contains('dash-flash')"), C.run("__ns[1].classList.contains('dash-flash')"), C.run('[...DASH.cu.keys()]')], [true, false, ['yest']]);
+  eq('…from the figure that was on screen, ending on the exact text', [C.run('__ns[0].textContent'), C.run("DASH.cu.get('yest').from"), C.run("DASH.cu.get('yest').end"), C.run("DASH.cu.get('yest').dur")], ['$100', 100, '$150', 800]);
+  C.run(`DASH.cu.clear(); DASH.shown = { yest: 100 }; globalThis.__nb = [__mk('yest', 90, 'money', '$90')]; dashNumbers('cards', __in(__nb), 'brand', null);`);
+  eq('another brand: counts over from the old figure — no flash', [C.run("__nb[0].classList.contains('dash-flash')"), C.run("DASH.cu.get('yest').from"), C.run("DASH.cu.get('yest').v")], [false, 100, 90]);
+  C.run(`DASH.cu.clear(); DASH.shown = {}; globalThis.__ni = [__mk('ringv', 755000, 'compact', '$755k')]; dashNumbers('ring', __in(__ni), 'intro', { t0: 1000, base: 180 });`);
+  eq('the page arriving: up from 0, in its slot\'s turn (t0 + its place + one cascade step)', [C.run('__ni[0].textContent'), C.run("DASH.cu.get('ringv').from"), C.run("DASH.cu.get('ringv').start")], ['$0', 0, 1240]);
+  C.run(`DASH.cu.clear(); DASH.cu.set('ringv', { el: $('gone'), from: 0, v: 1000, fmt: DASH_FMT.compact, end: '$1,000', start: 0, dur: 800 }); performance.now = () => 400;
+    DASH.shown = { ringv: 1000 }; globalThis.__nc = [__mk('ringv', 2000, 'compact', '$2,000')]; dashNumbers('ring', __in(__nc), 'swap', null);`);
+  eq('a redraw while a number is still counting: it goes on from where it was (875 at half-way, ease-out), no jump', [C.run("Math.round(DASH.cu.get('ringv').from)"), C.run("DASH.cu.get('ringv').v"), C.run('__nc[0].textContent')], [875, 2000, '$875']);
+  C.run(`performance.now = () => 0; DASH.cu.clear(); DASH.eng = 'none'; DASH.shown = { yest: 100 }; globalThis.__no = [__mk('yest', 150, 'money', '$150')]; dashNumbers('cards', __in(__no), 'swap', null);`);
+  eq('✨ off: the exact figure at once, no count, no flash', [C.run('__no[0].textContent'), C.run('DASH.cu.size'), C.run("__no[0].classList.contains('dash-flash')")], ['$150', 0, false]);
+}
+{
+  const js = read(path.join(APP, 'core', 'dashboard.js')), sc = read(path.join(APP, 'sales', 'sales-charts.js'));
+  const css = read(path.join(__dirname, '..', 'src', 'styles.css'));
+  ok('the background is the Sales Dashboard\'s own code — its wave lines (sdcLinePaths) and its dots (sdcDotsRun) — not a copy',
+    /sdcLinePaths\(sdcSeeded\(7\)\)/.test(js) && /sdcDotsRun\(\{ cv, st: DASH\.bg, alive: /.test(js) && !/16807|\.arc\(|getContext/.test(js)
+    && /function sdcDotsStart\(\) \{\s+sdcDotsRun\(/.test(sc) && /svg\.innerHTML = sdcLinePaths\(rnd\)/.test(sc));
+  ok('…the dots stop by themselves off screen (another screen, the tab hidden, a phone, ✨ off) and start again when it comes back',
+    /const dashBgMotion = \(\) => DASH\.rendered && DASH\.eng === 'css' && dashShown\(\) && !\(typeof sdcPhone === 'function' && sdcPhone\(\)\);/.test(js)
+    && /if \(!dashShown\(\) \|\| hidden\) \{ dashStop\(\); dashDotsStop\(\); \} else dashDots\(\);/.test(js) && /if \(!o\.alive\(\) \|\| document\.hidden\) \{ ctx\.clearRect/.test(sc));
+  ok('…its CSS is the Sales Dashboard\'s too: the --sx-* tokens, .sdx-bg, .sdx-glow, the dots canvas and the line colour, shared with #paneDash',
+    /:is\(#paneSales, #paneVins, #paneDash\) \{\s+--sx-page/.test(css) && /:root\[data-theme="dark"\] :is\(#paneSales, #paneVins, #paneDash\) \{/.test(css)
+    && ['.sdx-bg { position: fixed', '.sdx-glow { position: absolute', ':is(#sdxDots, #vinsDots, #dashDots) {', '.sdx-lines path { fill: none'].every(x => css.includes(':is(#paneSales, #paneVins, #paneDash) ' + x))
+    && /:is\(#paneSales, #paneVins\) \{ position: relative; font-family: var\(--sx-font\)/.test(css));
+  const a = css.indexOf('THE MOTION (21 Dec 2026)'), mv = css.slice(a, css.indexOf('/* narrower: the Pulse under the Briefing', a));
+  const bare = mv.replace(/\/\*[\s\S]*?\*\//g, '');
+  ok('the motion CSS: every time is a --mv-* variable of core/reveal.js, its fall-back the same number', a > 0 && (bare.match(/var\(--mv-(\w+),(\d+)ms\)/g) || []).length >= 10
+    && [...bare.matchAll(/var\(--mv-(\w+),(\d+)ms\)/g)].every(m => RVMS[m[1]] === Number(m[2])) && !/\d+m?s\b/.test(bare.replace(/var\(--mv-\w+,\d+ms\)/g, '')));
+  const kf = [...bare.matchAll(/@keyframes (dash\w+)\{([^@]*?\})\}/g)].map(m => [m[1], [...m[2].matchAll(/([a-z-]+):/g)].map(x => x[1])]);
+  ok('…its loops move only transform and opacity (the drift, the glow, the flash)', kf.length === 3 && kf.every(([, props]) => props.every(p => p === 'transform' || p === 'opacity')), kf);
+  ok('…and nothing moves without ✨: every animation and transition there is under #paneDash.dash-fx, and without it every one is off (not even a colour fades)',
+    bare.split('\n').filter(l => /(animation|transition):(?!none)/.test(l)).every(l => l.includes('#paneDash.dash-fx'))
+    && bare.includes('#paneDash:not(.dash-fx) *,#paneDash:not(.dash-fx) *::before,#paneDash:not(.dash-fx) *::after{transition:none!important;animation:none!important}'));
+  const mjs = js.slice(js.indexOf('/* ================= MOTION'), js.indexOf('/* ================= OPENING A SCREEN'));
+  ok('the motion code takes every time from RV_MS (dashMv): no time of its own but the 3-second safety net',
+    mjs.length > 2000 && !/\b(?!3000\b)\d{3,}\b/.test(mjs.replace(/\d+px/g, '').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')) && /dashMv\('count'\)/.test(mjs) && /dashMv\('draw'\)/.test(mjs));
+  ok('…its entrances only give a FROM state (fill backwards), so a failed or cut move leaves the page in place', /fill: 'backwards'/.test(mjs) && !/fill: '(forwards|both)'/.test(mjs));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

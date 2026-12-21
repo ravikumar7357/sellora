@@ -127,6 +127,11 @@ function brfPoints(x) {
     const days = Math.round(t.cover);
     const rsv = t.rsv == null ? ` (reserved: ${brfNa('this stock read has no reserved column')})` : ` (${brfInt(t.rsv)} reserved)`;
     const sev = t.cover < BRF_CFG.critDays ? 'crit' : t.cover < (v.coverDays || BRF_CFG.coverDays) ? 'warn' : 'ok';
+    // nothing available: "is out of stock", never "about 0 days of stock left"
+    if (!(t.q > 0)) return { sev: 'crit', html: `${brfB(t.name)} is ${brfB('out of stock')}${rsv}, sells ${brfB(brfPerDay(t.l30))} a day.`, watch: `${t.name} is out of stock` };
+    // some left, under a day's sales: "less than a day", never "about 0 days"
+    if (days < 1) return { sev, html: `${brfB(t.name)} has ${brfB(brfInt(t.q))} available${rsv}, sells ${brfB(brfPerDay(t.l30))} a day — ${brfB('less than a day')} of stock.`,
+      watch: `${t.name} has less than a day of stock left (${brfInt(t.q)} available)` };
     return { sev, html: `${brfB(t.name)} has ${brfB(brfInt(t.q))} available${rsv}, sells ${brfB(brfPerDay(t.l30))} a day — about ${brfB(brfInt(days))} day${days === 1 ? '' : 's'} of stock.`,
       watch: `${t.name} has only about ${brfInt(days)} day${days === 1 ? '' : 's'} of stock left (${brfInt(t.q)} available)` };
   });
@@ -137,19 +142,24 @@ function brfPoints(x) {
     return { sev: 'warn', html: `${brfB(brfInt(v.nLow))} product${v.nLow === 1 ? '' : 's'} selling ${brfInt(m)}+ a month ${v.nLow === 1 ? 'is' : 'are'} under ${c} days of stock.`,
       watch: `${brfInt(v.nLow)} product${v.nLow === 1 ? ' is' : 's are'} under ${c} days of stock` };
   });
-  // 3 · ad spend this week, TACoS and its change vs last week
+  // 3 · ad spend this week, TACoS and its change vs last week. Early in the week, while this week has no complete day yet (v.wk
+  //     'last', DASH_CALC.ads), the last complete week instead: "Last week: $51,622 · TACoS 12%, ▼ 1 pt vs the week before."
   add('ads', 'ads', v => {
     const L = v.last || {};
+    const early = v.wk === 'last';
+    const vs = early ? 'the week before' : 'last week';
     const run = L.done ? '' : ` (${v.days}/7 days so far)`;
-    const lastWk = v.prevSpend != null ? `; last week ${brfMoney(v.prevSpend)}` : '';
-    let tac = ' · TACoS ' + (v.tacos == null ? brfNa('no sales recorded this week yet') : brfB(v.tacos + '%'));
+    const lastWk = !early && v.prevSpend != null ? `; last week ${brfMoney(v.prevSpend)}` : '';
+    let tac = ' · TACoS ' + (v.tacos == null ? brfNa(early ? 'no sales recorded last week' : 'no sales recorded this week yet') : brfB(v.tacos + '%'));
     let sev = 'ok', watch = '';
     if (v.tacos != null && v.prevTacos != null) {
       const d = v.tacos - v.prevTacos;
-      tac += d === 0 ? ', the same as last week' : `, <span class="${d < 0 ? 'is-up' : 'is-dn'}">${d < 0 ? '▼' : '▲'} ${Math.abs(d)} pt${Math.abs(d) === 1 ? '' : 's'}</span> vs last week`;
-      if (d >= BRF_CFG.tacosUpPts) { sev = 'warn'; watch = `TACoS rose ${d} pts to ${v.tacos}% this week`; }
+      tac += d === 0 ? `, the same as ${vs}` : `, <span class="${d < 0 ? 'is-up' : 'is-dn'}">${d < 0 ? '▼' : '▲'} ${Math.abs(d)} pt${Math.abs(d) === 1 ? '' : 's'}</span> vs ${vs}`;
+      if (d >= BRF_CFG.tacosUpPts) { sev = 'warn'; watch = `TACoS rose ${d} pts to ${v.tacos}% ${early ? 'last week' : 'this week'}`; }
     }
-    return { sev, watch, html: `Ad spend this week ${brfB(brfMoney(L.spend))}${run}${lastWk}${tac}.${v.only ? ' ' + brfE(v.only) + '.' : ''}` };
+    const only = v.only ? ' ' + brfE(v.only) + '.' : '';
+    if (early) return { sev, watch, html: `Last week: ${brfB(brfMoney(L.spend))}${tac}. <span class="dash-pt-sub">(ad spend; this week has no complete day yet)</span>${only}` };
+    return { sev, watch, html: `Ad spend this week ${brfB(brfMoney(L.spend))}${run}${lastWk}${tac}.${only}` };
   });
   // 4 · the fastest-growing and fastest-falling colour (Sales Analysis, in points of share)
   add('sa', 'sales', v => {
@@ -222,6 +232,6 @@ function brfCards(s, a) {
   return {
     yest: s ? { v: s.yest, chg: pc(s.yest, s.yestLy), day: s.yestLyDay } : null,
     ytd: s ? { v: s.ytd, chg: pc(s.yc, s.yl) } : null,
-    tacos: a && !a.empty ? { v: a.tacos, chg: a.tacos != null && a.prevTacos != null ? a.tacos - a.prevTacos : null, good: 'down' } : null,
+    tacos: a && !a.empty ? { v: a.tacos, chg: a.tacos != null && a.prevTacos != null ? a.tacos - a.prevTacos : null, good: 'down', wk: a.wk === 'last' ? 'last' : 'this' } : null,
   };
 }
