@@ -4,6 +4,13 @@
  *
  *   node frontend/scripts/run-tests.js              all of them
  *   node frontend/scripts/run-tests.js listing      only files whose name contains "listing"
+ *   node frontend/scripts/run-tests.js --shard 2/6  only the 2nd of 6 equal shares (CI runs the 6 on 6 machines at once)
+ *
+ * SHARDS (21 Dec 2026): CI splits the suites into N shares of about the same running time (SECONDS below, measured on GitHub's
+ * runner), so N machines finish together. Every suite is in exactly one share, and a share runs its suites one after another,
+ * exactly as a plain run does (no two suites side by side on one machine: the real-browser suites wait on timers). The split
+ * depends only on the list of files, so every machine works out the same split. A suite missing from SECONDS counts as 20 s if
+ * it is a real-browser suite (*-chrome-test.js), else 0.5 s; add it to SECONDS when a share gets slow.
  *
  * KNOWN_FAILING: suites that ALSO FAIL ON Pricing-App ITSELF at the commit the copy was taken from — not something the copy
  * broke. They still run and their result is printed; they fail this run only if a DIFFERENT assertion fails than the one
@@ -39,9 +46,56 @@ const KNOWN_FAILING = {
   'xl-st-ng-plc-test.js': ['the window chips show their real days'],
 };
 
-const only = process.argv[2] || '';
-const files = fs.readdirSync(TESTS).filter(f => f.endsWith('-test.js') && f.includes(only)).sort();
+// Running time of each suite in seconds, from CI's run of 21 Dec 2026 (e75616d) on GitHub's runner. Only for the split into shards.
+const SECONDS = {
+  'sellora-sidebar-chrome-test.js': 172, 'sellora-dark-chrome-test.js': 112, 'sellora-ads-look-chrome-test.js': 42, 'sellora-variation-chrome-test.js': 40,
+  'sellora-settings-chrome-test.js': 37, 'fix-order-test.js': 28, 'fix-stable-test.js': 27, 'listing-feed-test.js': 27, 'create-ditto-test.js': 26,
+  'image-errors-test.js': 26, 'sellora-grid-pages-chrome-test.js': 25, 'sellora-grid-chrome-test.js': 25, 'sellora-dashboard-chrome-test.js': 22,
+  'create-print-method-test.js': 22, 'create-sku-seq-test.js': 19, 'sellora-grid-paging-chrome-test.js': 18, 'smooth-test.js': 17,
+  'sellora-page-fixes-chrome-test.js': 16, 'create-sku-size-test.js': 15, 'create-template-words-test.js': 14, 'create-hand-edits-test.js': 11,
+  'create-row-text-test.js': 10, 'create-copyfrom-test.js': 9, 'create-red-test.js': 9, 'create-no-false-errors-test.js': 8, 'create-family-parent-test.js': 8,
+  'create-team-rules-test.js': 8, 'sellora-campaigns-chrome-test.js': 8, 'create-rules-test.js': 7, 'planner-speed-test.js': 7, 'create-sku-auto-test.js': 7,
+  'family-format-test.js': 7, 'create-category-test.js': 6, 'create-size-word-test.js': 6, 'create-quality-test.js': 5, 'title-fix-test.js': 5,
+  'fix-all-test.js': 5, 'flat-file-test.js': 5, 'create-step3-test.js': 5, 'create-three-rules-test.js': 5, 'create-vocab-test.js': 5,
+  'create-set-size-test.js': 4, 'stock-import-test.js': 4, 'priority-test.js': 4, 'sellora-target-acos-chrome-test.js': 4, 'create-simple-step3-test.js': 4,
+  'create-season-colour-test.js': 4, 'create-warn-fix-test.js': 3, 'ip-guard-test.js': 3, 'create-heading-fit-test.js': 3, 'create-colour-blocks-test.js': 3,
+  'create-format-test.js': 3, 'create-writing-test.js': 3, 'global-names-test.js': 2, 'ngram-test.js': 2, 'listing-match-test.js': 2,
+  'create-prepare-test.js': 2, 'create-fixes-test.js': 2, 'create-mix-test.js': 1, 'sync-test.js': 1, 'flat-file-fullrun-test.js': 1, 'forecast-test.js': 1,
+  'create-new-test.js': 1, 'create-wizard-test.js': 1, 'rule-pin-test.js': 1,
+};
+const seconds = f => SECONDS[f] || (f.endsWith('-chrome-test.js') ? 20 : 0.5);
+/**
+ * Split the files into n shares of about the same running time: the longest suite first, each into the share with the least
+ * time so far (ties: the lower share). Depends only on the file names, so every machine gets the same split. → n lists of files.
+ */
+function shares(list, n) {
+  const out = Array.from({ length: n }, () => ({ s: 0, files: [] }));
+  for (const f of list.slice().sort((a, b) => seconds(b) - seconds(a) || (a < b ? -1 : 1))) {
+    const to = out.reduce((m, x) => (x.s < m.s ? x : m));
+    to.s += seconds(f);
+    to.files.push(f);
+  }
+  return out;
+}
+
+const args = process.argv.slice(2);
+let shard = null, only = '';
+for (let i = 0; i < args.length; i++) {
+  const m = /^--shard(?:=(.*))?$/.exec(args[i]);
+  if (m) {
+    const v = m[1] !== undefined ? m[1] : args[++i], p = /^(\d+)\/(\d+)$/.exec(v || '');
+    if (!p || +p[1] < 1 || +p[1] > +p[2]) { console.error('--shard needs <k>/<n>, 1 ≤ k ≤ n (got "' + (v || '') + '")'); process.exit(1); }
+    shard = { k: +p[1], n: +p[2] };
+  } else only = args[i];
+}
+let files = fs.readdirSync(TESTS).filter(f => f.endsWith('-test.js') && f.includes(only)).sort();
 if (!files.length) { console.error('no test files match "' + only + '"'); process.exit(1); }
+if (shard) {
+  const all = files.length, mine = shares(files, shard.n)[shard.k - 1];
+  files = mine.files.sort();
+  console.log(`shard ${shard.k}/${shard.n}: ${files.length} of ${all} suites, about ${Math.round(mine.s)} s on GitHub's runner`);
+  if (!files.length) { console.log('nothing to run in this shard'); process.exit(0); }
+}
 if (!fs.existsSync(path.join(FRONT, 'public', 'index.html'))) {
   console.error('public/index.html is missing — run: node frontend/scripts/assemble.js'); process.exit(1);
 }

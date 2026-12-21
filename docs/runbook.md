@@ -34,6 +34,61 @@ never mix with live ones. Live leaves it empty (= `listing-images`).
 `npm run dev:backend` (or `docker compose -f infra/docker-compose.yml up --build`) also starts on a PC, but with no
 settings: a GET answers "API_KEY is not set on the backend." and `/health` lists the missing names. That is expected.
 
+## CI and test deploys: what runs, and what is skipped when (21 Dec 2026)
+
+A push to `main` reaches the test server in about **5 minutes** (it was about 20). "Sellora — CI"
+(`.github/workflows/ci.yml`) runs on every push and pull request; "Sellora — deploy TEST" (`deploy-test.yml`) deploys a
+push to `main` only after CI passed on **that exact commit**. Deploy LIVE is unchanged: by hand, with approval.
+
+**The parts run side by side**, each on its own machine, after a few seconds of "What to check":
+
+| Part | Before (one machine, in a row) | Now |
+|---|---|---|
+| Lint, typecheck, page build, ownership + infra checks | 10 s (+ 25 s setup) | its own machine, about 45 s |
+| Backend tests + build | 28 s | its own machine, about 1 min |
+| Frontend suites (154, 13 in headless Chrome) | **16 min** | 6 machines at once, about 3 min each (`run-tests.js --shard k/6`) |
+| Docker images, compose and front-door files | 35 s (already its own machine) | the same |
+| **CI in all** | **about 17 min** | **about 3.5 min** when everything runs |
+| Deploy TEST (after CI) | about 50 s | 30–50 s (only the changed image is built) |
+
+**A part is skipped when exactly the same files already passed it** in the last 7 days, on any branch or pull request
+of this repository. Each part has a fingerprint of the files it reads; when it passes it leaves a small note (an
+artifact named `ci-passed-<part>-<fingerprint>`). The lists of what each part never reads are at the top of the
+"What to check" job in `ci.yml`:
+
+| Change | Lint | Backend | Frontend | Docker |
+|---|---|---|---|---|
+| only `backend/` (code or tests) | runs | runs | skipped | runs (skipped for tests only) |
+| only `frontend/src`, `frontend/tests` or `frontend/public` (not `frontend/src/app/reimb/`) | runs | skipped | runs | runs (skipped for tests only) |
+| only `docs/` | runs | runs (its tests read the docs) | skipped | skipped |
+| only `supabase/` | runs | runs | skipped | skipped |
+| `ci.yml`, a root file (`package.json`, …) or any new top-level file | runs | runs | runs | runs |
+| a merge to `main` whose files are the ones a pull request's run just passed | skipped | skipped | skipped | skipped |
+
+When in doubt a part runs: a file that is in no list counts for every part. Also:
+- **A push to a branch that has an open pull request** skips everything: the pull request's own run checks the same code
+  merged with `main`, so it is not done twice (and the machines stay free for `main`).
+- **Every night at 03:00 (India)** a run checks everything on `main`, nothing skipped. It catches what a skip cannot see:
+  a test that depends on today's date, or a change on GitHub's machines (a new Chrome).
+- **To check everything now:** Actions → "Sellora — CI" → Run workflow. A run started by hand never skips anything; the
+  by-hand deploy TEST runs everything too.
+- **Why was something skipped?** The run's summary page has a table: each part, ran or skipped, and the earlier run that
+  passed the same files (a link).
+- A newer push still cancels the older run of the same branch.
+
+**Deploy TEST builds only the image whose files changed.** Each image is pushed to ghcr.io as `test-<commit>` and also as
+`src-<fingerprint>` (backend: `backend/` + `tools/`; frontend: `frontend/`; both also `deploy-test.yml` and the week).
+When that `src-` image already exists, it is not built again: it gets this commit's `test-<commit>` tag too. So a
+frontend-only change builds only the frontend image. Each image is still rebuilt at least once a week, so fixes in the
+base images (Node, nginx) come in. `deploy-sellora.sh` still switches both containers to `test-<commit>`, so the backend
+container restarts on the same image. A reused backend image's `/version` shows the commit it was built from: the last
+commit that changed `backend/` or `tools/`.
+
+**The frontend suites on a PC:** `npm test --prefix frontend` still runs all of them, one after another.
+`node frontend/scripts/run-tests.js --shard 2/6` runs one of CI's six shares. The split uses each suite's running time
+(`SECONDS` in `run-tests.js`, measured on GitHub's machine). The longest suite, `sellora-sidebar-chrome-test.js` (about
+3 minutes), sets the floor. If a share gets slow, update its numbers from a CI log.
+
 ## Real runs: on the droplet
 
 Anything that needs a real key runs on the droplet, with the droplet's settings:
