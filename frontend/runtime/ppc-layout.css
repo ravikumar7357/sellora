@@ -581,10 +581,17 @@ html.sx-on body.sx-ads #panePpcn .px-strip6{display:grid;grid-template-columns:r
 html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box{display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 16px 12px;border-right:1px solid var(--card-line)}
 html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box:last-child{border-right:0}
 html.sx-on body.sx-ads #panePpcn .px-box small{white-space:nowrap}
+html.sx-on body.sx-ads #panePpcn .px-box small::before{flex:none}
+html.sx-on body.sx-ads #panePpcn .px-box small .px-i{flex:none;margin-left:0}
 html.sx-on body.sx-ads #panePpcn .px-box .px-st-big{gap:2px 8px}
 html.sx-on body.sx-ads #panePpcn .px-box .px-st-big>b{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
 html.sx-on body.sx-ads #panePpcn .px-box em{margin:0;font-size:12px;font-weight:500;line-height:1.4}
-html.sx-on body.sx-ads #panePpcn .px-box .px-sp{width:100%;max-width:none;height:30px;margin-top:auto;padding-top:4px;box-sizing:content-box}
+html.sx-on body.sx-ads #panePpcn .px-box .px-sp{align-self:flex-start;width:100%;max-width:140px;height:auto;margin-top:auto;padding-top:6px}
+@media (min-width:1181px) and (max-width:1699px){   /* six in a row on a laptop: a figure of millions fits, and every pill stands under its figure */
+  html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box{padding:14px 12px 12px}
+  html.sx-on body.sx-ads #panePpcn .px-box .px-st-big{flex-direction:column;align-items:flex-start}
+  html.sx-on body.sx-ads #panePpcn .px-box .px-st-big>b{font-size:clamp(19px,1.5vw,24px);line-height:30px}
+}
 @media (max-width:1180px){
   html.sx-on body.sx-ads #panePpcn .px-strip6{grid-template-columns:repeat(3,minmax(0,1fr))}
   html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box:nth-child(3n){border-right:0}
@@ -592,6 +599,8 @@ html.sx-on body.sx-ads #panePpcn .px-box .px-sp{width:100%;max-width:none;height
 }
 @media (max-width:640px){
   html.sx-on body.sx-ads #panePpcn .px-strip6{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box{padding:12px}
+  html.sx-on body.sx-ads #panePpcn .px-box .px-st-big>b{font-size:22px}
   html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box:nth-child(n){border-right:1px solid var(--card-line)}
   html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box:nth-child(2n){border-right:0}
   html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box:nth-child(n+3){border-top:1px solid var(--card-line)}
