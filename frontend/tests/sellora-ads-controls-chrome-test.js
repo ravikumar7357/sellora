@@ -98,7 +98,7 @@ const same = (rows, pick) => { const v = rows.map(([tab, x]) => [tab, J(pick(x))
 let H = null;
 (async () => {
   H = await start();
-  const { LAYOUT, ev, open, click, key, shot, theme, size, OUT } = H;
+  const { LAYOUT, ev, open, click, shot, theme, size, OUT } = H;
   ok('the build has Sellora\'s PPC layout (as people see the pages)', LAYOUT);
 
   for (const th of ['light', 'dark']) {

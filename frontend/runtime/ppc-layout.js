@@ -33,7 +33,7 @@
  *
  * Off switch: localStorage 'sellora.layout' = 'classic', then reload: the page exactly as before.
  * The page's own values are read (never written) through window.__sxApp, which the build adds at the end of the app's module. */
-/* global document, localStorage, MutationObserver, requestAnimationFrame, getComputedStyle, setTimeout, console, module */
+/* global document, localStorage, Event, MutationObserver, requestAnimationFrame, getComputedStyle, setTimeout, console, module */
 (function () {
   'use strict';
 
