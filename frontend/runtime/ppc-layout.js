@@ -1164,9 +1164,6 @@
     ROOT.classList.toggle('sx-scrolled', !on);
     stickTops();
     schedule();
-    // The shorter top bar moved the page without a scroll: said as one, so what is pinned to the screen (a table's totals row) is
-    // placed again. It could hang 48 px too high until the next scroll.
-    requestAnimationFrame(() => window.dispatchEvent(new Event('scroll')));
   }
   let pinPending = false;
   const pinSoon = () => { if (!pinPending) { pinPending = true; requestAnimationFrame(() => { pinPending = false; scrolledMark(); pins(); }); } };

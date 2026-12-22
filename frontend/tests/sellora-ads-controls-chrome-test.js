@@ -243,6 +243,9 @@ let H = null;
     const z = await more(pane);
     ok(`…${pickOne} picked there: the page shows those days, More says "${pickOne}" in solid blue, and the list is shut`, !!z && z.says === pickOne && z.on && !z.open && z.when !== a.when, [a && a.when, z]);
   }
+  // the page draws its buttons anew after each read: the row must not grow by a line for that moment (the page would jump)
+  const redrawn = await H.Hm(`(() => { const r = document.querySelector('#paneSt .sx-dates'), h = () => Math.round(r.getBoundingClientRect().height), a = h(); staWinBar('stWin'); return [a, h()]; })()`);
+  ok('Search Term Analysis: its date buttons drawn anew, the row keeps its one line at once', redrawn[0] > 0 && redrawn[0] === redrawn[1], redrawn);
   await open('trends', 8000);
   await press('paneTrends', 'Your own dates');
   const own = await ev(`(() => { const i = [...document.querySelectorAll('#tCustom input')]; return { span: document.getElementById('tSpan').value, seen: i.filter(x => x.getClientRects().length).length, says: document.querySelector('#paneTrends .sx-dmore-btn').firstChild.textContent }; })()`);
