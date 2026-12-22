@@ -403,11 +403,29 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
   own drop-down.
 - **The days on screen stand beside the buttons in words**, and what they are compared with: "1 to 21 Dec compared with 1 to 21
   Nov"; "14 Nov to 13 Dec, final figures" (`adsWhen` in `src/app/ads/ads-dates.js`, in each page's own place for them:
-  `tWhen`, `stWhen` … in `index.html`; Product Performance writes its own over its table). Days before the range that are not all held are not named.
+  `tWhen`, `stWhen` … in `index.html`; Product Performance writes its own over its boxes). Days before the range that are not all held are not named.
 - **Last month** is the Overview's and Product Performance's own. Product Performance keeps its figures day by day for 45 days
   only (`ASIN_DAY_WINDOW` in `backend/src/modules/ads/plumbing.ts`): Last month, and the change of 30 days, need days it no
   longer has, and the page says so. A longer nightly store is PR 14 of the 22 Dec 2026 plan.
 - **"Still coming in"** marks the Overview's Ad sales: Amazon adds a sale to the day of its click for about a week.
+- Product Performance's row of dates used to open together with What moved's header, which lay over it. Each now stays in its
+  own place: the date buttons in the bar, the dates in words over the six boxes, Split into columns over the table, What moved in its card.
+
+**Product Performance fits its window (22 Dec 2026, Palak ma'am's comments; `src/app/ads/ppc-new.js`, look in `runtime/ppc-layout.css` 13.):**
+
+- **Six boxes** right under the date buttons (`pxBoxes`: All sales, Units, Organic share, Ad spend, ACoS, TACoS), each with its change, a
+  short line and its trend. The second set of the same totals at the end of the page is gone; the end holds the trend chart.
+- **The table opens on six figures** (`PX_MAIN`: Sales, Change, Ad spend, Share of ad spend, ACoS, Organic share). The other columns are in
+  "Show" and "Columns". A browser that still had the 17 columns of before opens on the six once; columns somebody picked stay.
+- **Share of ad spend** (`pxShare`) is the product's Sponsored Products spend ÷ all of it for the brand(s) in view. A search does not change it.
+- **The product column is about 250 px** (it was 781): picture, category, ASIN. The category is Amazon's product type from the listing
+  cache (`pxCatFill`, kept in this browser as `pxCats`); the long title shows with the mouse on the picture.
+- **No sideways scrolling** (`pxFit`): columns the window has no room for wait behind ‹ › over the table. The downloads hold every column.
+- **One count**, active parents and active children, in the All products row. What else is in the totals is in the row's tip.
+- **What moved** is a folded card under the table (`pxMovedOpen`), and the dates are written again under the table.
+
+`tests/sellora-ads-products-test.js` checks the sums, the count and the columns; `tests/sellora-ads-products-chrome-test.js` opens the page at six
+widths with every set of columns and fails when anything scrolls sideways or a figure is cut off.
 
 `tests/sellora-ads-dates-test.js` checks every range against dates written out by hand; `tests/sellora-ads-controls-chrome-test.js`
 opens every page at seven widths and fails when a date button is cut off or covered, and presses More's list.

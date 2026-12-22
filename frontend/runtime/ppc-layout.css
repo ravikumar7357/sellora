@@ -445,15 +445,15 @@ html.sx-on body.sx-ads .sx-dates .sx-when b{font-weight:600;color:var(--ink)}
 html.sx-on body.sx-ads .sx-dates .sx-when.is-empty{display:none}
 html.sx-on body.sx-ads .sx-dates select{flex:none;width:auto;max-width:170px;height:var(--sx-ctl-h);min-height:var(--sx-ctl-h);margin:0}
 html.sx-on body.sx-ads .sx-dates input[type="date"]{flex:none;width:auto}
-/* Product Performance's row: the same buttons in the same look (its own are pills); its dates in words stay over the table */
+/* Product Performance's row: the same buttons in the same look (its own are pills); its dates in words head the boxes under it (13.) */
 html.sx-on body.sx-ads #panePpcn .sx-dates{position:relative;margin-top:6px}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchips{display:inline-flex;flex-wrap:wrap;align-items:stretch;gap:2px;padding:3px;border-radius:var(--r-ctl);
   background:color-mix(in srgb,var(--ink) 6%,var(--card))}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip{border-radius:var(--r-sm);color:var(--muted);background:transparent;cursor:pointer}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:not([aria-pressed="true"]):hover{color:var(--ink)}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:disabled{opacity:.6;cursor:default}
-html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar>.px-tb:only-child{flex:1 1 auto;justify-content:space-between;min-width:0}
-html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar .px-rlabel{white-space:normal}
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar>.px-tb:only-child{flex:1 1 auto;min-width:0}
+html.sx-on body.sx-ads #panePpcn .px-rlabel{white-space:normal}
 
 /* ---- cards: one box ---- */
 html.sx-on body.sx-ads #panePpcn .px-card:not(.px-toolbar){border:1px solid var(--card-line)}
@@ -592,4 +592,131 @@ html.sx-on body.sx-ads .sx-bar{align-items:flex-start}
   html.sx-on body.sx-ads .sx-bar .sx-search{flex-basis:130px;min-width:130px}
   html.sx-on body.sx-ads .sx-bar .sx-views select{max-width:136px}
   html.sx-on body.sx-ads .sx-bar .sx-views .pk-viewsave{padding-left:10px;padding-right:10px}
+}
+
+/* ================================================================ 13. PRODUCT PERFORMANCE THAT FITS (22 Dec 2026, Palak ma'am's comments)
+ * The page draws it (ads/ppc-new.js); this is its look. The six boxes right under the dates; one narrow product column (picture, category,
+ * ASIN: about 250 px, it was 781); every table on the page inside its card, never a sideways scroll bar (ppc-new.js pxFit shows the columns
+ * that fit and keeps the others behind ‹ ›); "What moved" a folded card of its own. */
+/* ---- the dates in words, and the boxes ---- */
+html.sx-on body.sx-ads #panePpcn .px-when{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;padding:12px var(--sx-pad);
+  border-bottom:1px solid var(--card-line)}
+html.sx-on body.sx-ads #panePpcn .px-when .px-rlabel{font-size:13px}
+html.sx-on body.sx-ads #panePpcn .px-when .px-rlabel>b{font-size:14px;font-weight:650}
+html.sx-on body.sx-ads #panePpcn :is(.px-spo,.px-foot-d){font-size:12px;color:var(--muted)}
+html.sx-on body.sx-ads #panePpcn .px-foot-d b{color:var(--ink)}
+html.sx-on body.sx-ads #panePpcn .px-strip6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box{display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 16px 12px;border-right:1px solid var(--card-line)}
+html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box:last-child{border-right:0}
+html.sx-on body.sx-ads #panePpcn .px-box small{white-space:nowrap}
+html.sx-on body.sx-ads #panePpcn .px-box small::before{flex:none}
+html.sx-on body.sx-ads #panePpcn .px-box small .px-i{flex:none;margin-left:0}
+html.sx-on body.sx-ads #panePpcn .px-box .px-st-big{gap:2px 8px}
+html.sx-on body.sx-ads #panePpcn .px-box .px-st-big>b{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+html.sx-on body.sx-ads #panePpcn .px-box em{margin:0;font-size:12px;font-weight:500;line-height:1.4}
+html.sx-on body.sx-ads #panePpcn .px-box .px-sp{align-self:flex-start;width:100%;max-width:140px;height:auto;margin-top:auto;padding-top:6px}
+@media (min-width:1181px) and (max-width:1699px){   /* six in a row on a laptop: a figure of millions fits, and every pill stands under its figure */
+  html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box{padding:14px 12px 12px}
+  html.sx-on body.sx-ads #panePpcn .px-box .px-st-big{flex-direction:column;align-items:flex-start}
+  html.sx-on body.sx-ads #panePpcn .px-box .px-st-big>b{font-size:clamp(19px,1.5vw,24px);line-height:30px}
+}
+@media (max-width:1180px){
+  html.sx-on body.sx-ads #panePpcn .px-strip6{grid-template-columns:repeat(3,minmax(0,1fr))}
+  html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box:nth-child(3n){border-right:0}
+  html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box:nth-child(n+4){border-top:1px solid var(--card-line)}
+}
+@media (max-width:640px){
+  html.sx-on body.sx-ads #panePpcn .px-strip6{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box{padding:12px}
+  html.sx-on body.sx-ads #panePpcn .px-box .px-st-big>b{font-size:22px}
+  html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box:nth-child(n){border-right:1px solid var(--card-line)}
+  html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box:nth-child(2n){border-right:0}
+  html.sx-on body.sx-ads #panePpcn .px-strip6>.px-box:nth-child(n+3){border-top:1px solid var(--card-line)}
+}
+
+/* ---- the table ---- */
+html.sx-on body.sx-ads #panePpcn .px-tbl{min-width:0}
+html.sx-on body.sx-ads #panePpcn .px-tbl th{padding:10px 8px;white-space:normal;font-weight:600;letter-spacing:0;text-transform:none;line-height:1.3;color:var(--muted);vertical-align:bottom}
+html.sx-on body.sx-ads #panePpcn .px-tbl th.px-th[data-dir]{color:var(--brand-ink)}
+html.sx-on body.sx-ads #panePpcn .px-tbl th[data-dir]::after{content:"\00a0↓"}
+html.sx-on body.sx-ads #panePpcn .px-tbl th[data-dir="asc"]::after{content:"\00a0↑"}
+html.sx-on body.sx-ads #panePpcn .px-tbl th small{white-space:normal}
+html.sx-on body.sx-ads #panePpcn .px-tbl tr.px-grp th{padding:6px 6px 0;color:var(--muted);white-space:nowrap;overflow:hidden;max-width:0}
+html.sx-on body.sx-ads #panePpcn .px-tbl td{padding:7px 8px}
+html.sx-on body.sx-ads #panePpcn .px-tbl.px-many :is(th,td):not(.stick){padding-left:5px;padding-right:5px}
+html.sx-on body.sx-ads #panePpcn .px-tbl :is(th,td):last-child{padding-right:16px}
+html.sx-on body.sx-ads #panePpcn .px-nb{white-space:nowrap}
+/* the product: 250 px, whatever the window; its words wrap inside */
+html.sx-on body.sx-ads #panePpcn .px-tcard .px-tbl :is(th,td).stick{box-sizing:border-box;width:250px;padding-left:16px;white-space:normal}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod{gap:10px;min-width:0}
+html.sx-on body.sx-ads #panePpcn .px-tcard .px-tbl .px-prod{width:226px}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod>div{min-width:0}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod b{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;width:fit-content;max-width:100%}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod small{display:block;font-family:inherit;font-size:12px;font-weight:500;line-height:1.5;color:var(--muted)}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod :is(.px-var,.px-oldtag){display:inline-block;margin:2px 0 0;white-space:normal}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-sizes{margin:0 0 0 4px;padding:0 7px;line-height:18px;vertical-align:baseline;white-space:nowrap}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-pic:not(.px-sm){width:44px;height:44px}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-pic[title]{cursor:help}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-child .px-prod{padding-left:10px;box-sizing:border-box}
+html.sx-on body.sx-ads #panePpcn .px-tbl td.px-sku{max-width:130px;white-space:normal;overflow-wrap:anywhere;font-family:inherit}
+html.sx-on body.sx-ads #panePpcn .px-tbl tr.px-total .stick{font-size:14px}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-allold{margin-top:2px;line-height:1.35;color:inherit;font-weight:500}
+/* a figure and its bar: the bar first, as wide as the window lets it; under the figure when many columns are on */
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-obar{flex-direction:row-reverse;justify-content:flex-start;gap:8px}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-obar i{flex:none;width:clamp(20px,calc(7vw - 57px),76px)}   /* 20 px at 1100, 44 at 1440, 76 at 1920 */
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-obar.px-shbar i{background:color-mix(in srgb,var(--px-ads) 22%,var(--card))}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-obar.px-shbar i::after{background:var(--px-ads)}
+html.sx-on body.sx-ads #panePpcn .px-tbl.px-many .px-obar{flex-direction:column;align-items:flex-end;gap:4px}
+html.sx-on body.sx-ads #panePpcn .px-tbl.px-many .px-obar i{width:40px;height:5px}
+/* the change, and "Why?" under it (beside it the column was twice as wide) */
+html.sx-on body.sx-ads #panePpcn .px-tcard .px-tbl .px-chg .px-why{display:flex;width:max-content;margin:4px 0 0 auto}
+/* the rows of one wide cell wrap in it */
+html.sx-on body.sx-ads #panePpcn .px-tbl tr.px-kidbar td{white-space:normal}
+html.sx-on body.sx-ads #panePpcn .px-tbl tr.pw-row>td{padding:0;white-space:normal}   /* "Why did it move?" has its own room inside */
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-kidbar-in{padding-left:10px}
+/* Columns by date: the figure over its bar, as narrow as its figure */
+html.sx-on body.sx-ads #panePpcn .px-tbl td.px-wk{min-width:0}
+html.sx-on body.sx-ads #panePpcn .px-tbl.px-many .px-cb i{max-width:40px}
+/* its row of figures to pick (Sales, Units, … 14 of them) wraps: in one line it was 1,330 px and widened the whole page */
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar>.px-tb{min-width:0}
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar .px-seg{flex:0 1 auto;flex-wrap:wrap}
+/* ‹ Columns 1–9 of 18 › */
+html.sx-on body.sx-ads #panePpcn .px-cpage{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+html.sx-on body.sx-ads #panePpcn .px-cpage[hidden]{display:none}
+html.sx-on body.sx-ads #panePpcn .px-cpage b{color:var(--ink)}
+html.sx-on body.sx-ads #panePpcn .px-cpage .px-btn{justify-content:center;width:32px;height:32px;padding:0;font-size:17px;line-height:1}
+html.sx-on body.sx-ads #panePpcn .px-cpage .px-btn:disabled{opacity:.45;cursor:default}
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar .px-colsum{margin-left:auto}
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar>.px-colsum{margin-left:0}
+@media (max-width:640px){
+  html.sx-on body.sx-ads #panePpcn .px-tcard .px-tbl :is(th,td).stick{width:158px;padding-left:12px}
+  html.sx-on body.sx-ads #panePpcn .px-tcard .px-tbl .px-prod{width:138px;gap:8px}
+  html.sx-on body.sx-ads #panePpcn .px-tcard .px-tbl .px-prod .px-pic{width:34px;height:34px}
+  html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-sizes{margin-left:0}
+}
+
+/* ---- the other tables of the page: their words wrap, so they fit their card too ---- */
+html.sx-on body.sx-ads #panePpcn :is(.px-atbl,.px-ttbl) td{white-space:normal}
+html.sx-on body.sx-ads #panePpcn .px-atbl .stick{min-width:190px}
+html.sx-on body.sx-ads #panePpcn .px-atbl :is(td,th):first-child,html.sx-on body.sx-ads #panePpcn .px-ttbl :is(td,th):first-child{padding-left:16px}
+html.sx-on body.sx-ads #panePpcn .px-atbl .px-flag{margin:1px 4px 1px 0;white-space:nowrap}
+html.sx-on body.sx-ads #panePpcn .px-ttbl :is(td,th):not(.l){padding-left:5px;padding-right:5px}
+html.sx-on body.sx-ads #panePpcn .px-ttbl :is(td,th):last-child{padding-right:16px}
+html.sx-on body.sx-ads #panePpcn .px-ttbl td.l{min-width:0;width:26%}
+html.sx-on body.sx-ads #panePpcn .px-ttbl td:not(.l){white-space:nowrap}
+
+/* ---- What moved: a card that folds ---- */
+html.sx-on body.sx-ads #panePpcn .px-alerts>summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px var(--sx-pad);cursor:pointer;list-style:none}
+html.sx-on body.sx-ads #panePpcn .px-alerts>summary::-webkit-details-marker{display:none}
+html.sx-on body.sx-ads #panePpcn .px-alerts>summary::before{content:"";flex:none;width:8px;height:8px;margin:0 2px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+  transform:rotate(-45deg);transition:transform .15s ease}
+html.sx-on body.sx-ads #panePpcn .px-alerts[open]>summary::before{transform:rotate(45deg)}
+html.sx-on body.sx-ads #panePpcn .px-alerts>summary:focus-visible{outline:none;box-shadow:var(--ring);border-radius:var(--r-card)}
+html.sx-on body.sx-ads #panePpcn .px-alerts[open]>summary{border-bottom:1px solid var(--card-line)}
+html.sx-on body.sx-ads #panePpcn .px-mvs{font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads #panePpcn .px-mv-n small{display:block;text-align:left;font-weight:500}
+@media (max-width:640px){   /* a phone: the names of the biggest falls and gains, without their bars */
+  html.sx-on body.sx-ads #panePpcn .px-mv{grid-template-columns:36px minmax(0,1fr) 62px 44px}
+  html.sx-on body.sx-ads #panePpcn .px-mv-bar{display:none}
 }

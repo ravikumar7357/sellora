@@ -337,8 +337,8 @@ function yoySandbox(now) {
       && par[col(P, 'Sales')].s === 2 && par[col(P, 'SP ACoS')].s === 3 && par[col(P, 'Units')].s === 4, par && par.slice(0, 4).map(c => c && c.v));
     ok('…in the table\'s sort (Sales, high to low)', cells(P, 'Sales').every((c, i, a) => !i || (a[i - 1] ? a[i - 1].v : 0) >= (c ? c.v : 0)));
     const S = summary(B), st = strip((pane().match(/<div class="px-strip px-strip6">[\s\S]*?<\/div><\/div>/) || [''])[0]);
-    const sSales = (/^Sales (\$[\d,]+)/.exec(st) || [])[1], sAcos = (/SP ACoS ([\d.]+%)/.exec(st) || [])[1];
-    ok('Summary totals = the strip: Sales and SP ACoS', money0(S.Sales.v) === sSales && (S['SP ACoS'].v * 100).toFixed(1) + '%' === sAcos, JSON.stringify([sSales, sAcos, S.Sales, S['SP ACoS']]));
+    const sSales = (/^All sales (\$[\d,]+)/.exec(st) || [])[1], sAcos = (/ ACoS ([\d.]+%)/.exec(st) || [])[1];
+    ok('Summary totals = the boxes under the dates: All sales and ACoS', money0(S.Sales.v) === sSales && (S['SP ACoS'].v * 100).toFixed(1) + '%' === sAcos, JSON.stringify([sSales, sAcos, S.Sales, S['SP ACoS']]));
     ok('…the window (the last 7 complete days) and the filters', S.From.s === 6 && /Last 7 complete days/.test(S.Window.v) && /Brand: Both · Level: Parent · View: Range report/.test(S['Filters applied'].v), S.Window.v + ' | ' + S['Filters applied'].v);
     const recs = B.names.slice(3);
     ok('one sheet per recommendation: its rows, the product columns first, the proposed action', R.every((f, i) => {

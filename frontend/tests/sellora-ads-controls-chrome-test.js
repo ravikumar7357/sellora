@@ -124,9 +124,9 @@ let H = null;
         console.log(`  (${title}: ${p.D ? p.D.words : 'no row'})`);
         ok(`${title} (${th}): its dates are buttons in a row right under the filters, 36 px tall, one line each`, !!p.D && p.D.n >= 2 && p.D.under >= 0 && p.D.under <= 60 && p.D.h.join() === '36' && !p.D.small.length, p.D);
         ok(`${title} (${th}): the button picked is solid blue, with white words on it (dark ones in dark)`, !!p.D && !!p.D.on && p.D.on.backgroundColor === p.tok.blue && p.D.on.color === p.tok.onBlue, [p.D && p.D.on, p.tok]);
-        const says = await ev(`(() => { const e = document.querySelector(${J(tab === 'ppcn' ? '#panePpcn .px-tcard > .px-hbar .px-rlabel' : `#${pane} .sx-dates .sx-when`)}); return e && e.getClientRects().length ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
+        const says = await ev(`(() => { const e = document.querySelector(${J(tab === 'ppcn' ? '#panePpcn .px-when .px-rlabel' : `#${pane} .sx-dates .sx-when`)}); return e && e.getClientRects().length ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
         if (NOTHING_READ.includes(tab)) ok(`${title} (${th}): nothing read here, so no days are claimed beside the buttons`, says === '', says);
-        else if (!NO_WORDS.includes(tab)) ok(`${title} (${th}): the days on screen in words, beside the buttons${tab === 'ppcn' ? ' (here over the table)' : ''} ("${says}")`, /\d+ (\w{3}|to \d+ \w{3})/.test(says), says);
+        else if (!NO_WORDS.includes(tab)) ok(`${title} (${th}): the days on screen in words, beside the buttons${tab === 'ppcn' ? ' (here over the boxes)' : ''} ("${says}")`, /\d+ (\w{3}|to \d+ \w{3})/.test(says), says);
       } else ok(`${title} (${th}): no dates on this page, so no row`, !p.D, p.D);
       ok(`${title} (${th}): the freshness dot and the ⓘ right after the title, on its middle`, p.T.gap !== null && p.T.gap >= 0 && p.T.gap <= 24 && p.T.mid <= 4, p.T);
       // inside: --sx-pad, the same on every card (16 px in PR 49; 20 px since the 22 Dec review, "a bit more empty space")
@@ -155,7 +155,7 @@ let H = null;
     if (NO_DATES.includes(tab)) continue;
     await open(tab, 8000);
     if (tab === 'ppcn') {
-      const px = () => ev(`(() => { const r = document.querySelector('#panePpcn .px-toolbar > .sx-dates'), on = r && r.querySelector('.px-dchip[aria-pressed="true"]'); return { n: document.querySelectorAll('#panePpcn .px-dchips').length, on: on && on.dataset.pxdk, days: on && on.dataset.pxdays, range: (document.querySelector('#panePpcn .px-tcard > .px-hbar .px-rlabel') || {}).textContent }; })()`);
+      const px = () => ev(`(() => { const r = document.querySelector('#panePpcn .px-toolbar > .sx-dates'), on = r && r.querySelector('.px-dchip[aria-pressed="true"]'); return { n: document.querySelectorAll('#panePpcn .px-dchips').length, on: on && on.dataset.pxdk, days: on && on.dataset.pxdays, range: (document.querySelector('#panePpcn .px-when .px-rlabel') || {}).textContent }; })()`);
       const a = await px();
       await click('#panePpcn .sx-dates [data-pxdk="d14"]');
       await sleep(700);

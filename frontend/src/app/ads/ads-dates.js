@@ -4,7 +4,7 @@
  *                        compared with ("1 to 20 Dec compared with 1 to 20 Nov") or whether their sales are all in ("14 Nov to 13
  *                        Dec, final figures"; "15 to 21 Dec, still coming in"). adsWhen writes them, in the page's own place for them
  *                        (tWhen, stWhen, ngWhen, plcWhen, campsWhen, yoyWhen, ppchWhen in index.html; the layout moves it into the row of
- *                        dates). Product Performance writes its own, over its table (ppc-new.js .px-rlabel); Dayparting's are its picked button's.
+ *                        dates). Product Performance writes its own, over its boxes (ppc-new.js pxWhen); Dayparting's are its picked button's.
  *   THE DATA DOT         beside the page's title: adsFresh says how far the sales and the ad figures reach and whether newer ones
  *                        are on their way; the layout draws it (runtime/ppc-layout.js, 4.). Green: sales reach yesterday or today, ads
  *                        at most 2 days old. Orange: sales one day late. Red: over 2 days old, or missing. Grey: still checking.

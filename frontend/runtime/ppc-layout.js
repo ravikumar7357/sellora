@@ -860,8 +860,8 @@
     brandSync(bs, pxBrandSrc(pane));
     // 10. the dates in the bar's second row, as on every page: the page's own date buttons and their "Custom" pop-up (it draws
     // them over its table, on every click; moved here after each drawing, their handlers listen on the whole page). The dates in
-    // words ("1 to 21 Dec compared with 1 to 21 Nov") and "Split into columns" stay over the table, whose figures they explain: this
-    // bar has two rows of its own already, and beside its eleven dates the words made it three on a laptop.
+    // words ("1 to 21 Dec compared with 1 to 21 Nov") head the six boxes right under the bar, and stand again under the table: the bar
+    // stays slim.
     // "Columns by date" keeps its column set-up over the table: that is what the table shows, not one range for the page.
     const bar = q('.px-toolbar', pane), hb = q('.px-tcard > .px-hbar', pane), chips = hb && q('.px-dchips', hb);
     let row = q('.sx-dates', bar);
@@ -901,7 +901,7 @@
       tb.appendChild(tools);
     }
     const f = q('.sx-pxf', tb);
-    const n = qa('[data-pxchip][aria-pressed="true"]:not([data-pxchip="all"]), [data-pxset][aria-pressed="true"]:not([data-pxset="all"])', pane).length;
+    const n = qa('[data-pxchip][aria-pressed="true"]:not([data-pxchip="all"]), [data-pxset][aria-pressed="true"]:not([data-pxset="main"])', pane).length;   // (the filters and columns the page opens on count as none)
     const nb = f.querySelector('.sx-n');
     setText(nb, n ? String(n) : '');
     toggle(nb, 'hide', !n);

@@ -7,7 +7,7 @@
  *   2. the grid (pkChartGrid: faint, horizontal only, four steps) and the target band (pkBand: a soft fill with its label inside) —
  *      Overview's ACoS & TACoS chart draws the target ACoS range and the TACoS goal as bands, and no red dashed "high ACoS" line;
  *   3. the "vs previous" columns: the previous range is the days just before (pxPrevPlan); each change column right after its
- *      figure, Sales and ACoS on by default; ACoS down = good (green), spend neither; Overview's Performance table gets a
+ *      figure, Sales on by default (22 Dec 2026: the table opens on six figures); ACoS down = good (green), spend neither; Overview's Performance table gets a
  *      "vs prev" row from the periods it already holds (the period just before, never the running one);
  *   4. the menu and the links between pages: every menu item is <a class="nav" href="#tab"> with its old id; a plain click opens
  *      the screen here (one history step: the browser's own jump is stopped), Ctrl / Cmd / Shift / middle click is the browser's;
@@ -166,7 +166,8 @@ console.log('== 3. "vs previous": the days just before, good or bad ==');
   const after = (k, f) => cols.indexOf(k) === cols.indexOf(f) + 1;
   ok('each change column right after its figure: Order items, Sales, SP ad spend, SP conv. rate, SP ACoS', after('vpO', 'o') && after('vp', 'rev') && after('vpSp', 'spend') && after('vpCr', 'cr') && after('vpAc', 'acos'), cols);
   ok('…all in Columns (PX_RCOLS), Sales keeping its key \'vp\' (saved choices, sorting, the Falling chip)', ['vp', 'vpO', 'vpSp', 'vpCr', 'vpAc'].every(k => cols.includes(k)) && /fall: \['Falling 30%\+', o => o\.vp != null && o\.vp <= -30\]/.test(PPCN));
-  ok('Sales and ACoS on by default; the other three in Columns, off', /hide: \['tr', 'usp', 'roas', 'cpc', 'vpO', 'vpSp', 'vpCr'\]/.test(PPCN));
+  const hidden = ((/^ {2}pc: .*\bhide: \[([^\]]*)\]/m.exec(PPCN) || [])[1] || '').match(/\w+/g) || [];
+  ok('Sales\' change on by default, beside Sales; the other four in Columns, off', !hidden.includes('vp') && !hidden.includes('rev') && ['vpO', 'vpSp', 'vpCr', 'vpAc'].every(k => hidden.includes(k)), hidden);
   ok('…a saved choice from before gets the ACoS change with its ACoS column, and the rest hidden', /!\(k === 'vpAc' && !PX\.hide\.includes\('acos'\)\)/.test(PPCN));
   ok('the All row compares against the same totals just before (pxChgFill(tot, prv))', /pxChgFill\(tot, prv\);/.test(PPCN));
   ok('…the CSV and the Excel download carry them (per cent, or points)', /'SP ACoS vs prev \(pt\)'/.test(PPCN) && /num\(s\.vpAc, 1\)\]/.test(PPCN) && /pxIsPct\(k\) \|\| pxIsChg\(k\) \? 'pct'/.test(PPCN));
