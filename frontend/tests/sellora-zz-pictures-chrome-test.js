@@ -83,6 +83,5 @@ let H = null;
     await size(1280, 4200); await sleep(600); await pic('1280-end', 2600, 1500);
   }
   console.log('\n1 passed, 0 failed');
-  H.stop();
-  process.exit(0);
+  setTimeout(() => { H.stop(); process.exit(0); }, 3000);
 })().catch(e => { console.error(e); if (H) H.stop(); console.log('\n0 passed, 1 failed'); process.exit(1); });
