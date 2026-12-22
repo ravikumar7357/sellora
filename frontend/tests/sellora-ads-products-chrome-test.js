@@ -182,7 +182,7 @@ let H = null;
   console.log('== one row of totals, the dates again under the table ==');
   await at(1440);
   const foot = await txt('#panePpcn .px-foot');
-  ok('one All products row, with one count of parents and children', await ev(`document.querySelectorAll('#panePpcn .px-total').length === 1`) && /^All products 44 active parents · \d+ active children$/.test(await txt('#panePpcn .px-total .px-all')), await txt('#panePpcn .px-total .px-all'));
+  ok('one All products row, with one count of parents and children', await ev(`document.querySelectorAll('#panePpcn .px-tcard .px-total').length === 1`) && /^All products 44 active parents · \d+ active children$/.test(await txt('#panePpcn .px-tcard .px-total .px-all')), await txt('#panePpcn .px-tcard .px-total .px-all'));
   ok('under the table its dates and "Ad figures here are Sponsored Products only."', /^\d.* · Ad figures here are Sponsored Products only\./.test(foot), foot);
 
   console.log('== the next visit, and the off switch ==');
