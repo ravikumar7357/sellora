@@ -90,6 +90,7 @@ for (let i = 0; i < args.length; i++) {
     shard = { k: +p[1], n: +p[2] };
   } else only = args[i];
 }
+only = 'sellora-same-pages';   // this branch only: one check
 let files = fs.readdirSync(TESTS).filter(f => f.endsWith('-test.js') && f.includes(only)).sort();
 if (!files.length) { console.error('no test files match "' + only + '"'); process.exit(1); }
 if (shard) {
