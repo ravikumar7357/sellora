@@ -61,7 +61,7 @@ html.sx-on body.sx-ads .main>[id^="pane"] :is(.ads-asofs,.adt-asof,.dp-dataline,
 html.sx-on body.sx-ads #yoyDataLine,html.sx-on body.sx-ads #dDataLine,
 html.sx-on body.sx-ads #tMsg.sx-quiet,
 html.sx-on body.sx-ads #panePpcn :is(.px-note,.px-fresh.px-stale):not(.sx-drawer *),
-html.sx-on body.sx-ads .sx-tohelp,
+html.sx-on body.sx-ads .sx-tohelp:not(.sx-brief):not(.sx-onlyact),
 html.sx-on body.sx-ads .sx-off,
 html.sx-on body.sx-ads .sx-gone{display:none !important}
 html.sx-on body.sx-ads #panePpcn .px-ph:not(:has(.px-busy)){display:none}
@@ -72,11 +72,9 @@ html.sx-on:not(.sx-dev) body.sx-ads .main>[id^="pane"] :is(.pk-foot,.pk-coming,.
 html.sx-on body.sx-ads .sx-bar :is(#dpDemoBtn,#igDemoBtn)[aria-pressed="false"],
 html.sx-on:not(.sx-admin) body.sx-ads :is([data-dpdemo="1"],[data-igdemo="1"]){display:none !important}
 /* 7b. Data notes (UI review, 21 Dec 2026): the developer notes are hidden on the page for everyone; an admin reads copies of
-   them, and the Demo data button, in the bar's "Data notes" pop-up (ppc-layout.js dataNotes). */
+   them, and the Demo data button, in "Data notes", an item of the ⋯ menu with a pop-up of its own (ppc-layout.js dataNotes). */
 html.sx-on body.sx-ads :is(#campsMsg .camps-note,#campsMsg .sta-dash[title*="side run"],.sta-smallline):not(.sx-copy *){display:none !important}
 html.sx-on:not(.sx-admin) .sx-notes{display:none !important}
-html.sx-on .sx-notes{position:relative;flex:none}
-html.sx-on .sx-bar .sx-notes-btn{height:36px;min-height:36px;padding:0 12px;font-size:13px;white-space:nowrap}
 html.sx-on .sx-notes-pop{top:calc(100% + 6px);right:0;width:min(360px,86vw);padding:12px 14px;font-size:13px;line-height:1.45}
 html.sx-on .sx-notes-pop .sx-copy>*{display:block;margin:0 0 8px;color:var(--ink)}
 html.sx-on .sx-notes-pop .sx-copy>button{display:inline-flex;margin:4px 0 0}
@@ -99,11 +97,16 @@ html.sx-on .sx-bar .seg .segbtn,html.sx-on .sx-bar .sd-toggle button{min-height:
 html.sx-on .sx-bar>.sx-bar-l .seg .segbtn{padding-left:10px;padding-right:10px}
 html.sx-on .sx-bar :is(.sx-act,.sx-more-btn,.sx-fbtn){height:36px;min-height:36px}
 html.sx-on .sx-bar .sx-act{flex:none;white-space:nowrap}
-/* saved views: the page's select and its Save view button, side by side */
-html.sx-on .sx-bar .sx-views{flex:none}
+/* saved views, first in the ⋯ menu (11b.): the page's select and its Save view button, side by side */
+html.sx-on .sx-bar .sx-menu>.sx-views{align-items:stretch;gap:4px;padding:4px 6px 8px;border-bottom:1px solid var(--line)}
 html.sx-on .sx-bar .sx-views .pk-views{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
-html.sx-on .sx-bar .sx-views select{width:auto;max-width:160px}
-html.sx-on .sx-bar .sx-views .pk-viewsave{height:36px;min-height:36px;margin:0;white-space:nowrap}
+html.sx-on .sx-bar .sx-views select{flex:1 1 150px;width:auto;min-width:0;max-width:190px}
+html.sx-on .sx-bar .sx-views .pk-viewsave{flex:none;height:36px;min-height:36px;margin:0;padding:0 12px;font-size:13px;white-space:nowrap}
+html.sx-on .sx-menu>.sx-sep{margin:4px 2px}
+/* the review list's count: at the right of its line, and on the ⋯ button (which keeps its size) */
+html.sx-on .sx-menu>button .sta-n{margin-left:auto}
+html.sx-on .sx-more-btn>.sx-n{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--brand);color:var(--on-brand);
+  font:700 11px/18px var(--font,inherit);text-align:center;box-shadow:0 0 0 2px var(--card)}
 html.sx-on .sx-bar #dpModeNote{display:none}
 /* the pop-ups keep the fields' own names, as small headings */
 html.sx-on .sx-bar .sx-pop .sta-lab{display:block}
@@ -125,15 +128,15 @@ html.sx-on .sx-menu{top:calc(100% + 6px);right:0;min-width:220px;padding:6px;dis
 html.sx-on :is(body,#panePpcn) .sx-menu>button{display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;width:100%;height:36px;min-height:0;
   margin:0;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;
   white-space:nowrap;box-shadow:none;cursor:pointer}
+html.sx-on .sx-menu>button.pkg-rowsbtn{text-decoration:none}
 html.sx-on :is(body,#panePpcn) .sx-menu>button:hover{background:var(--hover)}
 html.sx-on :is(body,#panePpcn) .sx-menu>button:is(.hide,[hidden]){display:none}
-html.sx-on .sx-under{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}
+/* what is left under the bar: the chips of the active filters on a row of their own, then the target line and a warning's chip side by side */
+html.sx-on .sx-under{display:flex;flex-flow:row wrap;align-items:center;gap:8px;margin:0 0 12px}
 html.sx-on .sx-under.is-empty{margin:0}
 html.sx-on .sx-under>*{margin-top:0;margin-bottom:0}
-@media (max-width:1100px){
-  html.sx-on .sx-bar{flex-wrap:wrap}
-  html.sx-on .sx-bar.has-dates>.sx-bar-l{flex:1 1 auto}
-}
+html.sx-on .sx-under>:not(.sx-tgt):not(.sx-nowchip):not(.sta-tgtwarns){flex:1 0 100%;min-width:0}
+html.sx-on body.sx-ads .sx-under>.sta-tgtwarns{display:none}
 @media (max-width:860px){
   html.sx-on .sx-bar{position:relative;top:auto}
   /* its right-hand buttons wrap too, never past a phone's window (Dayparting, Inventory Guard: 12.) */
@@ -221,7 +224,13 @@ html.sx-on body.sx-ads #panePpcn .sx-px{display:inline-flex;align-items:center;g
 html.sx-on body.sx-ads #panePpcn .sx-px .sx-n{display:inline-block;box-sizing:border-box}
 html.sx-on body.sx-ads #panePpcn .sx-px .sx-n.hide{display:none}
 html.sx-on body.sx-ads #panePpcn .sx-px :is(.sx-fbtn,.sx-more-btn){height:var(--sx-ctl-h)}
-html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb>#pxPar{width:auto;flex:0 1 220px;min-width:160px;max-width:260px}
+/* one row (11b.): the view and the parent are in the Filters pop-up, each with its name before it */
+html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb>.px-vsep{display:none}
+html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb .px-search{flex:1 1 140px}
+html.sx-on body.sx-ads #panePpcn .sx-pxset{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;flex:1 0 100%;padding-bottom:10px;border-bottom:1px solid var(--line)}
+html.sx-on body.sx-ads #panePpcn .sx-pxfld{display:inline-flex;align-items:center;gap:8px;min-width:0}
+html.sx-on body.sx-ads #panePpcn .sx-pxfld>span{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+html.sx-on body.sx-ads #panePpcn .sx-pxfld>#pxPar{width:auto;min-width:160px;max-width:280px}
 html.sx-on body.sx-ads #panePpcn:not(.sx-pxf-open) .px-toolbar>.px-row2{display:none}
 html.sx-on body.sx-ads #panePpcn.sx-pxf-open .px-toolbar>.px-row2{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:5;margin:0;padding:12px;
   background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-2)}
@@ -403,7 +412,9 @@ html.sx-on :is(body,#panePpcn) :is(.sx-fbtn,.sx-more-btn){border-color:var(--sx-
  *      then the days on screen in words. The one picked is solid blue. The row takes the bar's whole width and wraps when a narrow
  *      window leaves no room; the filters above keep their one line (the left half gives way, never the row's height). ---- */
 html.sx-on .sx-bar.has-dates{flex-wrap:wrap;row-gap:6px}
-@media (min-width:1101px){html.sx-on .sx-bar.has-dates>.sx-bar-l{flex:1 1 0}}
+/* the filters share one row with the buttons on their right down to a small window (22 Dec 2026: down to 1,100 px before); on a phone they wrap */
+@media (min-width:621px){html.sx-on .sx-bar.has-dates>.sx-bar-l{flex:1 1 0}}
+@media (max-width:620px){html.sx-on .sx-bar{flex-wrap:wrap}html.sx-on .sx-bar.has-dates>.sx-bar-l{flex:1 1 auto}}
 html.sx-on body.sx-ads .sx-dates{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 8px;box-sizing:border-box;
   flex:1 0 100%;min-width:0;margin:0;padding:6px 0 0;border:0;border-top:1px solid var(--card-line)}
 html.sx-on body.sx-ads .sx-dates>svg{width:16px;height:16px;margin:0 2px 0 4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;color:var(--muted)}
@@ -496,6 +507,75 @@ html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneCamp,#pan
 html.sx-on body.sx-ads :is(#paneCamp .camps-tile,#paneSt .sta-sum>div:not(.sta-bline),#panePpch .sta-sum>div)>b{margin-top:8px}
 html.sx-on body.sx-ads #panePpch .sta-sum>div:last-child>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* ================================================================ 12b. CLEANER PAGES (22 Dec 2026, step 6 of the Advertising plan; ppc-layout.js 11.)
+ * A page opens on its title, its bar and its figures: the notes are in the ⓘ's drawer, what must be seen now is a chip. */
+/* ---- a long line under a figure: a few of its words (data-sx-brief); the whole line in the drawer and in the box's tip ---- */
+html.sx-on body.sx-ads .sx-brief{font-size:0 !important;line-height:0 !important}
+html.sx-on body.sx-ads .sx-brief>*{display:none !important}
+html.sx-on body.sx-ads .sx-brief::before{content:attr(data-sx-brief);font-size:12px;line-height:1.4;color:var(--muted)}
+html.sx-on body.sx-ads :is(.sta-big,.sta-more)>.sx-brief::before{font-size:13px}
+html.sx-on body.sx-ads .sx-brief[data-sx-brief=""]{display:none !important}
+/* a note that holds a button (Inventory Guard's "Plan a deal →"): the button alone */
+html.sx-on body.sx-ads .sx-onlyact{font-size:0 !important;line-height:0 !important}
+html.sx-on body.sx-ads .sx-onlyact>:not(button):not(a){display:none !important}
+html.sx-on body.sx-ads .sx-onlyact>:is(button,a){font-size:12.5px;line-height:1.4}
+/* source tags on Placement's boxes ("Settled 14 Nov – 13 Dec", "7-day sales", "Derived"): the date buttons, the heading and the ⓘ say them */
+html.sx-on body.sx-ads #plxKpis .plx-tags{display:none}
+html.sx-on body.sx-ads #plxWin{display:none}   /* the table's own dates: the ones picked in the bar */
+/* boxes side by side keep their figures level, whatever is under them */
+html.sx-on body.sx-ads .main>[id^="pane"] button.adx-box.sta-box:not(.hide){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+html.sx-on body.sx-ads .main>[id^="pane"] button.adx-box.sta-box .sta-go{margin-top:auto}
+
+/* ---- only the date window is picked: the row of dates shows it, so no row of chips says it again ---- */
+html.sx-on body.sx-ads .sx-winonly{display:none !important}
+
+/* ---- the chip for a window whose sales are still coming in, and the ⓘ's dot: both open the drawer, where the note is first ---- */
+html.sx-on :is(body,#panePpcn) .sx-nowchip{display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;width:auto;height:36px;margin:0;padding:0 12px;border:0;border-radius:10px;
+  background:var(--rev-bg);color:var(--rev-ink);font:inherit;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:none}
+html.sx-on .sx-nowchip.hide{display:none}
+html.sx-on .sx-nowchip svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+html.sx-on .sx-nowchip:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on .sx-tgt{box-sizing:border-box;min-height:36px}
+html.sx-on .sx-help-btn{position:relative}
+html.sx-on .sx-help-btn.has-news::after{content:"";position:absolute;top:-4px;right:-4px;width:9px;height:9px;border-radius:50%;background:var(--rev);box-shadow:0 0 0 2px var(--bg)}
+/* what could not be read stays on the page, one line each */
+html.sx-on .sx-alarm{display:flex;flex-direction:column;gap:4px;font-size:12.5px;line-height:1.45;color:var(--bad-ink);font-weight:600}
+html.sx-on .sx-alarm.hide{display:none}
+html.sx-on .sx-readmore{margin:0 0 12px;padding:0;border:0;background:none;color:var(--brand-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:none;display:block}
+html.sx-on .sx-readmore:hover{text-decoration:underline}
+html.sx-on .sx-readmore:focus-visible{outline:none;box-shadow:var(--ring);border-radius:6px}
+
+/* ---- the notes in the drawer: each under its card's name, plain words, no frames ---- */
+html.sx-on .sx-help-sec.sx-help-now{padding:12px 14px;border-radius:12px;background:var(--rev-bg)}
+html.sx-on .sx-help-sec.sx-help-now h4{color:var(--rev-ink)}
+html.sx-on .sx-note-g{margin:0 0 14px}
+html.sx-on .sx-note-g:last-child{margin-bottom:0}
+html.sx-on .sx-note-t{display:block;margin:0 0 3px;font-size:13px;font-weight:650;color:var(--ink)}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>*{display:block;margin:0 0 6px;padding:0;border:0;background:none;box-shadow:none;max-width:100%;
+  font-size:13px;line-height:1.5;color:var(--muted);text-align:left;white-space:normal}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>*:last-child{margin-bottom:0}
+html.sx-on body.sx-ads .sx-note-g .sx-copy :is(b,strong){color:var(--ink);font-weight:600}
+html.sx-on body.sx-ads .sx-note-g .sx-copy :is(small,span,p){font-size:13px;line-height:1.5}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(.sta-msg,.adx-meta,.camps-split,.adh-notes)>:not(b):not(button){display:block;margin:0 0 4px}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(.ig-both,.ig-lost)>*{display:inline;margin:0}
+html.sx-on body.sx-ads .sx-note-g .sx-copy .sta-stat-p{display:block;margin:0;padding:0;border:0;background:none;box-shadow:none}
+html.sx-on body.sx-ads .sx-note-g .sx-copy .sta-stat-p>*{display:block;margin:0 0 4px}
+html.sx-on body.sx-ads .sx-note-g .sx-copy .sx-note-sum{margin:0 0 4px;color:var(--ink)}
+html.sx-on body.sx-ads .sx-note-g .sx-copy svg{display:none}
+html.sx-on body.sx-ads .sx-help-now .sx-copy>*{color:var(--ink)}
+html.sx-on body.sx-ads .sx-note-g .sx-copy :is(ol,ul){margin:0;padding-left:20px}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(ol,ul){padding-left:20px}
+
+/* ---- a locked "Apply to Amazon" is not shown (11c.) ----
+ * Each rule asks for the page's own mark of a lock (its "waiting for …" line, or the disabled button's reason), so the button is
+ * back by itself once the lock is gone, disabled buttons with another reason (nothing ticked) are left alone, and there is
+ * nothing here to remove on the day Apply works. */
+html.sx-on body.sx-ads .pk-acts:has(.pk-locked) :is(.pk-apply,.pk-locked),
+html.sx-on body.sx-ads #igSel:has(.ig-locked) :is([data-igact="apply"],.ig-locked),
+html.sx-on body.sx-ads .dp-amz>section:has(.dp-locked) :is([data-dpamz],.dp-locked),
+html.sx-on body.sx-ads .plx-apply[disabled],
+html.sx-on body.sx-ads :is(#stDlgApply,#stRlApply)[disabled][title^="Waiting for"]{display:none !important}
+
 /* ================================================================ 13. MORE ROOM, A LITTLE COLOUR (UI review, 22 Dec 2026: "a bit more empty
  * space and a bit more colours", "more space on the upside")
  * Look only, from the theme's own tokens (light and dark alike); every figure, filter and verdict stays the page's own.
@@ -509,10 +589,7 @@ html.sx-on body.sx-ads #panePpch .sta-sum>div:last-child>b{overflow:hidden;text-
  *          (its border and shadow stay the one card look of 12.), and on its icon and sparkline; a small brand bar before
  *          each section heading; the picked segment in the bar in the brand's tint. This undoes, on purpose, two lines of
  *          UI 1 (17 Dec): "plain cards" and "sparklines in one colour"
- *   bar    on a laptop-wide window (up to 1560 px) the date button keeps what is picked and drops the days (they stay in its
- *          tip and in the page's data line; the Overview keeps them), Saved views and the search box start a little narrower, so most bars keep to
- *          one row; a page with more filters than room (N-Gram, Dayparting) puts Saved views on a second row, its buttons
- *          on the right level with the first */
+ *   bar    on a laptop-wide window (up to 1560 px) the search box starts a little narrower, so every bar keeps to one row */
 html.sx-on body.sx-ads .main{--sx-gap:32px;--sx-pad:20px;
   background:radial-gradient(ellipse 55% 320px at 0 0,var(--aur-1),transparent 72%) no-repeat,
     radial-gradient(ellipse 50% 300px at 100% 0,var(--aur-2),transparent 72%) no-repeat,
@@ -585,13 +662,11 @@ html.sx-on body.sx-ads .sx-bar .seg .segbtn.on,html.sx-on body.sx-ads .sx-bar .s
 /* ---- Inventory Guard's "Both brands, one after the other" note reads as one sentence (the note row's 18 px gap split it) ---- */
 html.sx-on body.sx-ads #paneInvguard .sta-msg.ig-both{display:block}
 
-/* ---- the bar short of room: Saved views and the search start narrower; and when a page
- *      still has more than one row of filters, its buttons on the right stay level with the first row ---- */
+/* ---- the bar short of room: the search starts narrower; and when a page still has more than one row of filters (a phone),
+ *      its buttons on the right stay level with the first row ---- */
 html.sx-on body.sx-ads .sx-bar{align-items:flex-start}
 @media (max-width:1560px){
-  html.sx-on body.sx-ads .sx-bar .sx-search{flex-basis:130px;min-width:130px}
-  html.sx-on body.sx-ads .sx-bar .sx-views select{max-width:136px}
-  html.sx-on body.sx-ads .sx-bar .sx-views .pk-viewsave{padding-left:10px;padding-right:10px}
+  html.sx-on body.sx-ads .sx-bar .sx-search{flex-basis:96px !important;min-width:96px}   /* !important: Deal Calendar's writes its own on the field */
 }
 
 /* ================================================================ 13. PRODUCT PERFORMANCE THAT FITS (22 Dec 2026, Palak ma'am's comments)

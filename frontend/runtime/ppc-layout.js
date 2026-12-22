@@ -22,7 +22,8 @@
  *   5. the no-target banners become one line, "Set target ACoS for N brands · N term rows not judged [Set]"; in tables, a
  *      "Not judged" chip with the full sentence in its tip.
  *   6. one ⓘ per page: a help drawer with How Sellora decides, the report notes and the colour legends; the second page
- *      title is hidden.
+ *      title is hidden. Since 22 Dec 2026 (11., "cleaner pages") every note on a page is in it: a page opens on its title, its
+ *      bar and its figures.
  *   7. test leftovers (the TEST LINK pill, "Coming", greyed "coming soon" dates, test-site notes, Demo data) show only with
  *      the developer setting (profile menu; off by default). The TEST LINK pill sits in the top bar (#envSlot) since UI 6.
  *   8. skeletons in place of "—" and "$0" while a page loads; the dot never says "old" before loading has finished.
@@ -33,6 +34,13 @@
  *      them the exact days on screen and what they are compared with, in words. A page
  *      whose brand is a row of buttons (Live vs Last Year, Product Performance) gets a drop-down that presses the page's own
  *      button (brandProxy); the page's row stays in place, hidden, with its handler. The cards' one look is in the CSS (12.).
+ *  11. CLEANER PAGES (22 Dec 2026, step 6 of the Advertising plan):
+ *      a. the notes (how a figure is worked out, data dates, why two reports differ, source tags) are behind the ⓘ, each under the
+ *         name of its card. What changes how the figures read RIGHT NOW comes first there ("Good to know now"), and the ⓘ wears a
+ *         small amber dot while there is any. An error, or a page that is still loading, always stays on the page itself.
+ *      b. one filter row: saved views, the review list and Data notes are in the ⋯ menu (the ⋯ shows how many changes wait).
+ *      c. a locked "Apply to Amazon" button is hidden, with the line on what it waits for (the ⓘ says it). The CSS goes by the
+ *         page's own lock, so the buttons are back by themselves the day Apply works: nothing here has to be undone.
  *
  * Off switch: localStorage 'sellora.layout' = 'classic', then reload: the page exactly as before.
  * The page's own values are read (never written) through window.__sxApp, which the build adds at the end of the app's module. */
@@ -94,10 +102,25 @@
   const isNotJudged = t => NOT_JUDGED.some(re => re.test(String(t || '').replace(/\s+/g, ' ').trim()));
   // The Overview's freshness message ("Up to date — nightly run of …"): the dot says it. Its other messages stay on the page.
   const isNightlyMsg = t => /^(Up to date — nightly run of |Brought in nightly run of |Nothing new from last night's run)/.test(String(t || '').trim());
+  // A sentence under a figure cut to a few words: all of it when it is short, else its first clause that says something in a
+  // few words ("$190 spend in 8 search terms, each counted once · …" → "$190 spend in 8 search terms"), else nothing.
+  const SHORT_MAX = 36, HALF = /^(then|and|or|but|so|with|of|all|each|as|to)\b/i;   // HALF: the start of half a sentence
+  function shortLine(t) {
+    const all = String(t || '').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+    if (all.length <= SHORT_MAX) return all;
+    return all.split(/ · |, | — |: |\. /).map(x => x.trim().replace(/\.$/, '')).find(x => x.length <= SHORT_MAX && / /.test(x) && !HALF.test(x)) || '';
+  }
+  // Inventory Guard's "Next 14 days": the products and the money at risk, without where the inbound figure comes from.
+  const firstParts = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().split(' · ').slice(0, n).join(' · ');
+  // "Last 7 days, 14–20 Dec: sales still coming in." → "Sales still coming in" (the chip in place of the window's note)
+  const winChip = t => { const m = /:\s*([^:]+?)\.?\s*$/.exec(String(t || '').replace(/\s+/g, ' ').trim()); const w = m ? m[1].trim() : ''; return w ? w.charAt(0).toUpperCase() + w.slice(1) : 'Good to know'; };
+  // A message that must stay on the page: something could not be read or done, or stops the page's suggestions.
+  const isBadMsg = t => /^\W*(Could not|No decisions yet|Nothing to export|Pick a From date)/i.test(String(t || '').trim());
   const isBusyMsg = t => /^(Loading|Reading|Asking Amazon|Bringing in last night|Checking \d+ ad report)/i.test(String(t || '').trim());
 
   /* ---------------------------------------------------------------- the pages (every selector is the page's own) */
   // brand / inline / actions / menu / under / drawer: the page's elements moved into the bar, its ⋯ menu, under it, or the
+  // (views and review, the saved views and the review list's button, are the first things in the ⋯ menu: 11b.)
   // filters drawer (an element inside a labelled field moves with its field). dates: the page's own date controls, moved into the
   // bar's row of dates as they are; a drop-down of ranges among them (chips) is shown as a row of buttons that press it
   // (selChips). A brand that is a row of buttons gets a drop-down in front
@@ -105,12 +128,18 @@
   // on screen, put beside the buttons; span: its drop-down of every other stretch, put under More (10.). old: what the dot says
   // when what the page reads besides sales and ads is old. Anything else left
   // in the old card goes in the drawer too, so no filter is lost. hide: the page's own buttons this layout replaces (they
-  // still work, off screen). notes / legends: shown in the help drawer (copies), hidden on the page.
+  // still work, off screen). notes / legends: shown in the help drawer (copies), hidden on the page. now: the same, for what
+  // changes how the figures read right now (first in the drawer). msgs: a page's message lines, in the drawer too while they
+  // hold no error and nothing is loading. brief: a long line under a figure, cut to a few words (all of it in the drawer), or
+  // [selector, n]: the first n parts of a line of parts ("Last 30 days · Sponsored Products · …" → "Last 30 days").
   const PAGES = {
     trends: {
       card: '#paneTrends > .pk-controls', brand: ['#tBrand'],
       dates: ['#tRangeSeg^', '#tCustom'], when: '#tWhen', span: '#tSpan',
       inline: ['#tGranDay^'], actions: ['#tRefresh'], menu: ['#tExport', '#tXl'], under: ['#tMsg'],
+      now: ['#tHealth .adh-notes', '#paneTrends .adx-cmiss'],
+      brief: [['#paneTrends .adx-ch-sub', 1], ['#paneTrends .adx-camp-head .ui-note', 1], ['#tHealth .adh-tt > small', 1]],
+      notes: ['#tBoxes .adx-meta', '#tPerfNote', '#paneTrends .adx-cfoot > span', '#tHealth .adh-foot > .adh-rest', '#tHealth .adh-foot > .adh-srcs'],
       legends: ['#paneTrends .adx-clegend', '#paneTrends .adx-legend', '#tChart + .muted'],
       busy: ['#tMsg'], values: ['#tKpis .metric .v'],
     },
@@ -119,51 +148,57 @@
       dates: ['#yoyPeriod', '#yoyPick', '#yoyDay'], when: '#yoyWhen',
       inline: ['#yoyMode'], actions: ['#yoyRefresh'], menu: ['#yoyXl'], under: ['#yoyMsg'],
       // no channel toggle, so no filters drawer (no Shopify: 19 Dec 2026, Vansh — a deliberate change)
-      notes: ['#yoyPnote', '#yoyAdsNote'], legends: ['#paneYoy .yoy-legend'],
+      notes: ['#yoyPnote', '#yoyAdsNote', '#paneYoy .sd-panel > .yoy-note'], msgs: ['#paneYoy .yoy-sec-sub'], legends: ['#paneYoy .yoy-legend'],
       busy: ['#yoyRefresh', '#yoyMsg'], values: ['#paneYoy .sd-card .val', '#paneYoy .sd-card .sub'],
     },
     st: {
       card: '#paneSt > .pk-controls', brand: ['#stBrand'], dates: ['#stWin'], when: '#stWhen',
-      search: '#stFilter', views: '#stViews', actions: ['#stPlanBtn', '#stRlBtn'], menu: ['#stCsv', '#stXl', '#stSetBtn'],
+      search: '#stFilter', views: '#stViews', actions: ['#stPlanBtn'], review: '#stRlBtn', menu: ['#stCsv', '#stXl', '#stSetBtn'],
       under: ['#stChips', '#stTgtWarn', '#stWinNote', '#stMsg'], drawer: ['#stPf', '#stMinSpend', '#stMore'],
-      chips: '#stChips', clear: ['#stChips [data-fx="all"]', '#stFClear'], hide: ['#stMoreBtn', '#stLegendBtn', '#stFClear'],
-      notes: ['#paneSt .sta-h small'], busy: ['#stMsg'], values: ['#stSum b', '#stBoxes b'],
+      apply: true, chips: '#stChips', clear: ['#stChips [data-fx="all"]', '#stFClear'], hide: ['#stMoreBtn', '#stLegendBtn', '#stFClear'],
+      now: ['#stWinNote'], msgs: ['#stMsg'], brief: ['#stBoxes .sta-q', '#stBoxes .sta-big > span', '#stFoot > span:not(.sta-added):not(.sta-pages)'],
+      notes: ['#paneSt .sta-h small', '#paneSt .sta-thead .tt > small', '#stSum .sta-bline > .sta-dash:not(.sta-bad)'], busy: ['#stMsg'], values: ['#stSum b', '#stBoxes b'],
     },
     // Campaigns (UI 5, 17 Dec 2026: ads/campaigns.js): read only — brand, the 7 / 30-day window, the search, Excel.
     camp: {
       card: '#paneCamp > .pk-controls', brand: ['#campsBrand'], dates: ['#campsWin'], when: '#campsWhen', search: '#campsFilter',
       menu: ['#campsXl'], under: ['#campsMsg'], busy: ['#campsMsg'], values: ['#campsSum b'],
+      msgs: ['#campsMsg'], notes: ['#campsSub', '#campsFoot .camps-split'],
     },
     ngram: {
       card: '#paneNgram > .pk-controls', brand: ['#ngBrand'], dates: ['#ngWin'], when: '#ngWhen',
-      inline: ['#ngSize'], search: '#ngFilter', views: '#ngViews', actions: ['#ngRlBtn'], menu: ['#ngCsv', '#ngXl', '#ngXlsx'],
+      inline: ['#ngSize'], search: '#ngFilter', views: '#ngViews', review: '#ngRlBtn', menu: ['#ngCsv', '#ngXl', '#ngXlsx'],
       under: ['#ngChips', '#ngTgtWarn', '#ngWinNote', '#ngMsg'], drawer: ['#ngPf', '#ngMin', '#ngMinI', '#ngAcosLo'],
-      chips: '#ngChips', clear: ['#ngChips [data-fx="all"]'], hide: ['#ngLegendBtn'],
-      notes: ['#paneNgram .sta-h small'], busy: ['#ngMsg'], values: ['#ngBoxes b'],
+      apply: true, chips: '#ngChips', clear: ['#ngChips [data-fx="all"]'], hide: ['#ngLegendBtn'],
+      now: ['#ngWinNote'], msgs: ['#ngMsg'], brief: ['#ngBoxes .sta-q', '#ngFoot > span:not(.sta-added):not(.sta-pages)'],
+      notes: ['#paneNgram .sta-h small', '#paneNgram .sta-thead .tt > small'], busy: ['#ngMsg'], values: ['#ngBoxes b'],
     },
     plc: {
       card: '#panePlc > .pk-controls', brand: ['#plcBrand'], dates: ['#plcWinSeg'], when: '#plcWhen',
-      search: '#plxFilter', views: '#plcViews', actions: ['#plxRlBtn'], menu: ['#plcCsv', '#plcXl'],
+      search: '#plxFilter', views: '#plcViews', review: '#plxRlBtn', menu: ['#plcCsv', '#plcXl'],
       under: ['#plcChips', '#plcTgtWarn', '#plcWinNote', '#plcMsg'], drawer: ['#plcPf', '#plxPlace', '#plxState'],
-      chips: '#plcChips', clear: ['#plcChips [data-fx="all"]'], hide: ['#plxLegendBtn'],
+      apply: true, chips: '#plcChips', clear: ['#plcChips [data-fx="all"]'], hide: ['#plxLegendBtn'],
+      now: ['#plcWinNote', '#plcMsg .sta-warnline'], msgs: ['#plcMsg'], notes: ['#panePlc .sta-thead .tt > small'],
       busy: ['#plcMsg'], values: ['#plxKpis b'],
     },
     daypart: {
       card: '#paneDaypart > .pk-controls', brand: ['#dpBrand'], dates: ['#dpPeriod'], inline: ['#dpModeSeg'],
-      views: '#dpViews', actions: ['#dpUpBtn', '#dpRlBtn', '#dpDemoBtn'], menu: ['#dpCsv', '#dpXl'], hide: ['#dpLegendBtn'],
+      apply: true, views: '#dpViews', actions: ['#dpUpBtn', '#dpDemoBtn'], review: '#dpRlBtn', menu: ['#dpCsv', '#dpXl'], hide: ['#dpLegendBtn'],
+      notes: ['#paneDaypart .dp-both', '#paneDaypart .dp-empty > :is(p, ol)', '#paneDaypart .sta-thead .tt > small'], brief: ['#paneDaypart .sta-q'],
       old: 'Hourly data is old',
       legends: ['#paneDaypart .dp-legend', '#paneDaypart .dsc-legend'],
     },
     invguard: {
       card: '#paneInvguard > .pk-controls', brand: ['#igBrand'], search: '#igQ', views: '#igViews',
-      actions: ['#igBulkBtn', '#igRlBtn', '#igDemoBtn'], menu: ['#igCsv', '#igXl'], drawer: ['#igFilters'], hide: ['#igLegendBtn'],
+      apply: true, actions: ['#igBulkBtn', '#igDemoBtn'], review: '#igRlBtn', menu: ['#igCsv', '#igXl'], drawer: ['#igFilters'], hide: ['#igLegendBtn'],
+      notes: ['#igMain .ig-both', '#igMain .ig-lost', '#igMain .dp-empty > p + p', '#igMain .ig-chead .tt > small', '#igMain .sta-tcard:not(.ig-fc) .sta-thead .tt > small'], brief: [['#igMain .ig-fc .sta-thead .tt > small', 3]],
       old: 'Stock data is old',
     },
     ppch: {
       card: '#panePpch > .pk-controls', brand: ['#ppchBrand'], dates: ['#ppchRange'], when: '#ppchWhen', chips: ['#ppchRange'], search: '#ppchFilter',
       menu: ['#ppchCsv', '#ppchXl'], under: ['#ppchMsg'], drawer: ['#ppchMore'], clear: ['#ppchFClear'], hide: ['#ppchMoreBtn', '#ppchFClear'],
       count: () => { const n = document.getElementById('ppchMoreN'); return n && !n.classList.contains('hide') ? numIn(n.textContent) : 0; },
-      busy: ['#ppchMsg'], values: ['#ppchSum b'],
+      busy: ['#ppchMsg'], values: ['#ppchSum b'], msgs: ['#ppchMsg'], notes: ['#ppchSub'],
     },
     deals: {
       // the weeks: Planner's (#dWeeks) or Completed's (#dDoneWeeks), whichever the mode shows; Events and HDA have none, so
@@ -175,11 +210,11 @@
     },
     // Product Performance draws its whole page again on every click (ppc-new.js), so nothing of it is moved: its own bar is
     // made slim with CSS, and the few pieces added to it are put back after every drawing (ppcnFit).
-    ppcn: { own: true, notes: ['#panePpcn .px-note'], values: ['#panePpcn .px-pc-big', '#panePpcn .px-pc-l b', '#panePpcn .px-strip6 b'] },
+    ppcn: { own: true, notes: ['#panePpcn .px-note', '#panePpcn .px-cap > span'], brief: [['#panePpcn .px-recdd .adh-tt > small', 1]], values: ['#panePpcn .px-pc-big', '#panePpcn .px-pc-l b', '#panePpcn .px-strip6 b'] },
   };
 
   if (typeof module === 'object' && module && module.exports) {
-    module.exports = { isPlaceholder, ageDays, dayFromTxt, brandLevel, worst, dotState, dayTxt, numIn, tgtLineText, isNotJudged, isNightlyMsg, isBusyMsg, PAGES };
+    module.exports = { isPlaceholder, ageDays, dayFromTxt, brandLevel, worst, dotState, dayTxt, numIn, tgtLineText, isNotJudged, isNightlyMsg, isBusyMsg, isBadMsg, shortLine, firstParts, winChip, PAGES };
     return;
   }
   if (typeof document === 'undefined' || !document.documentElement) return;
@@ -494,22 +529,25 @@
     const c = el.cloneNode(true);
     c.removeAttribute('id');
     c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
-    c.classList.remove('hide', 'sx-tohelp');
+    c.classList.remove('hide', 'sx-tohelp', 'sx-brief', 'sx-whole', 'sx-stay', 'sx-onlyact');
+    c.removeAttribute('data-sx-brief');
     c.__sxFrom = el;
     c.__sxSel = sel || '';
     c.__sxI = i || 0;
     return c;
   }
+  // Where an element sits inside another (the place of each step among its brothers), and the element at such a place.
+  function pathOf(el, root) { const p = []; for (let n = el; n && n !== root; n = n.parentElement) p.unshift([...n.parentElement.children].indexOf(n)); return p; }
+  function nodeAt(root, path) { let n = root; for (const i of path) n = n && n.children[i]; return n || null; }
   function relay(e) {
     const hit = e.target.closest && e.target.closest('button, a[href], [role="button"], [data-adsfig]');
     if (!hit || !hit.closest('.sx-copy')) return;
     const root = hit.closest('.sx-copy > *');
     if (!root || !root.__sxFrom) return;
-    const path = [];
-    for (let n = hit; n && n !== root; n = n.parentElement) path.unshift([...n.parentElement.children].indexOf(n));
+    const path = pathOf(hit, root);
     let orig = root.__sxFrom;
     if (!orig.isConnected && root.__sxSel) orig = qa(root.__sxSel).filter(x => !x.closest('.sx-drawer, .sx-pop'))[root.__sxI] || null;
-    for (const i of path) orig = orig && orig.children[i];
+    orig = orig && nodeAt(orig, path);
     if (!orig) return;
     e.preventDefault();
     e.stopPropagation();
@@ -534,8 +572,7 @@
       accountFill();
       schedule();
     });
-    const sep = mk('div', 'sx-sep');
-    sep.setAttribute('role', 'separator');
+    const sep = sepLine();
     if (out && out.parentElement === menu) { menu.insertBefore(dev, out); menu.insertBefore(sep, out); } else menu.append(dev, sep);
   }
   function accountFill() {
@@ -560,15 +597,7 @@
     const help = btn('sx-help-btn', '<span data-sx aria-hidden="true">i</span>', 'Help for this page');
     help.setAttribute('aria-haspopup', 'dialog');
     help.setAttribute('aria-expanded', 'false');
-    help.addEventListener('click', () => {
-      const t = curTab(), id = t + ':help';
-      if (!t) return;
-      if (drOpen === id) { drawerClose(); return; }
-      const D = drawerFor(t, 'help', 'Help');
-      if (!D.__sxRelay) { D.__sxRelay = true; D.body.addEventListener('click', relay, true); }
-      helpFill(t, D);
-      drawerOpen(id, help);
-    });
+    help.addEventListener('click', () => helpOpen(help));
     h.append(dot, pop, help);
     title.after(h);
   }
@@ -630,14 +659,70 @@
     D.appendChild(mk('p', 'sx-fresh-key', 'Green: sales reach yesterday, ads are at most 2 days old. Orange: sales are one day late, or newer figures are in but not shown yet. Red: over 2 days old, or missing. Grey: newer figures are on their way.'));
   }
 
-  /* ---------------------------------------------------------------- 6. the help drawer */
+  /* ---------------------------------------------------------------- 6 + 11a. the help drawer: every note of the page */
+  const pageOwn = el => !el.closest('.sx-drawer, .sx-pop, .sx-alarm');
+  const mine = (s, pane) => qa(s).filter(el => pane.contains(el) && pageOwn(el));
+  // Behind the ⓘ now: marked by toHelp on the page, and not empty or hidden by the page itself.
+  const told = el => el.classList.contains('sx-tohelp') && !el.classList.contains('hide') && !el.hidden && !!words(el);
+  // The name of the card a note belongs to: its heading, without the small things beside it (dates, counts, ⓘ).
+  function noteTitle(el) {
+    const box = el.closest('.sta-box, .adh-f');
+    if (el.closest('.sta-bline')) return 'Branded and non-branded';
+    const HEADS = 'h3, .ui-card-title, .adh-tt > b, .sta-thead .tt > b, .sd-h2', prev = el.previousElementSibling, card = el.closest('.card, .sd-panel, .yoy-sec');
+    const h = box ? q('.adx-l > span:last-child, .adh-ft > b', box)
+      : prev && prev.matches(HEADS) ? prev
+        : q(':scope > b, :scope > .yoy-sec-tag', el.parentElement) || (el.parentElement.matches('h3, h4') ? el.parentElement : null) || (card && card !== el ? q(HEADS, card) : null);
+    if (!h || el.contains(h)) return '';
+    const c = h.cloneNode(true);
+    c.querySelectorAll('small, button, .plx-win, .rb-count, .pk-scope, .pk-why, .adx-i').forEach(x => x.remove());
+    return words(c);
+  }
+  // Copies of some notes, each under its card's name; the same note on both brands' cards shows once.
+  function noteCopies(sels, pane, now) {
+    const groups = new Map(), seen = new Set();
+    (sels || []).forEach(s => mine(s, pane).forEach((el, i) => {
+      if (!told(el)) return;
+      const t = noteTitle(el), key = t + '|' + words(el);
+      if (seen.has(key)) return;
+      seen.add(key);
+      const c = copyOf(el, s, i);
+      // a warning inside a message line is told first, on its own: not a second time here
+      if (now) now.forEach(n => { if (!el.matches(n)) qa(n, el).forEach(x => { const y = nodeAt(c, pathOf(x, el)); if (y) y.style.display = 'none'; }); });
+      // a status line that opens a panel (staStatus): its words, and the whole panel under them
+      const st = q('button.sta-stat', c);
+      if (st) { st.replaceWith(mk('p', 'sx-note-sum', q('.sta-stat-t', st).innerHTML)); qa('.sta-stat-p', c).forEach(x => x.classList.remove('hide')); }
+      if (!groups.has(t)) groups.set(t, []);
+      groups.get(t).push(c);
+    }));
+    const out = [];
+    groups.forEach((list, t) => {
+      const g = mk('div', 'sx-note-g', t ? `<b class="sx-note-t" data-sx>${esc(t)}</b>` : '');
+      const box = mk('div', 'sx-copy');
+      list.forEach(c => box.appendChild(c));
+      g.appendChild(box);
+      out.push(g);
+    });
+    return out;
+  }
+  function helpOpen(opener) {
+    const t = curTab(), id = t + ':help';
+    if (!t) return;
+    if (drOpen === id) { drawerClose(); return; }
+    const D = drawerFor(t, 'help', 'Help');
+    if (!D.__sxRelay) { D.__sxRelay = true; D.body.addEventListener('click', relay, true); }
+    helpFill(t, D);
+    drawerOpen(id, opener);
+  }
   function helpFill(t, D) {
     const pane = paneOf(t), C = PAGES[t] || {}, P = app('page', t) || {};
     setText(D.title, words($('pageTitle')) || P.t || 'Help');
     setText(D.sub, P.q || words(q('.pk-q', pane)) || '');
     const B = D.body;
     B.innerHTML = '';
-    const sec = h => { const s = mk('section', 'sx-help-sec'); s.appendChild(mk('h4', '', esc(h))); B.appendChild(s); return s; };
+    const sec = (h, cls) => { const s = mk('section', 'sx-help-sec' + (cls ? ' ' + cls : '')); s.appendChild(mk('h4', '', esc(h))); B.appendChild(s); return s; };
+    // first what changes how the figures read right now (sales still coming in, figures missing from last night's run)
+    const now = noteCopies(nowSels(t), pane);
+    if (now.length) { const s = sec('Good to know now', 'sx-help-now'); now.forEach(g => s.appendChild(g)); }
     // How Sellora decides: the page's own explainer (its dialog), else the page kit's words for the page
     const how = sec('How Sellora decides');
     const legendBtn = P.how && !/\s/.test(P.how) ? $(P.how) : null;
@@ -653,30 +738,143 @@
       b.setAttribute('data-pkhow', t);
       how.appendChild(b);
     }
-    // the report notes and the colour legends, as the page last drew them
-    const copies = (list, title) => {
-      const box = mk('div', 'sx-copy');
-      (list || []).forEach(s => {
-        const mine = qa(s).filter(el => pane.contains(el) && !el.closest('.sx-drawer, .sx-pop'));
-        mine.forEach((el, i) => { if (el.innerHTML.trim()) box.appendChild(copyOf(el, s, i)); });
-      });
-      if (box.childNodes.length) sec(title).appendChild(box);
-    };
-    copies(C.notes, 'About this report');
-    copies(C.legends, 'Colour legends');
+    // the report notes, each under its card's name, and the colour legends, as the page last drew them
+    const notes = noteCopies([...(C.msgs || []), ...(C.notes || []), ...(C.brief || []).map(selOf)], pane, nowSels(t));
+    if (notes.length) { const s = sec('About this report'); notes.forEach(g => s.appendChild(g)); }
+    // 11c. why there is no "Apply to Amazon" button on the page, and what to use until there is
+    const wait = lockedApply(t, pane);
+    if (wait) {
+      const s = sec('Changes at Amazon');
+      s.appendChild(mk('p', '', 'Sellora cannot change ads at Amazon by itself yet, so the "Apply to Amazon" buttons are hidden. They show by themselves once it can.'
+        + (wait.length ? ' It waits for: ' + esc(wait.join(', ')) + '.' : '')));
+      s.appendChild(mk('p', '', 'Until then: send a change to the review list, approve it there, and upload the bulk file in the Amazon Ads console.'));
+    }
+    const legends = mk('div', 'sx-copy');
+    (C.legends || []).forEach(s => mine(s, pane).forEach((el, i) => { if (el.innerHTML.trim()) legends.appendChild(copyOf(el, s, i)); }));
+    if (legends.childNodes.length) sec('Colour legends').appendChild(legends);
     // "Coming": what is on the way for the page (page-kit.js) — a test leftover, with the developer setting only
     if (devOn() && Array.isArray(P.soon)) {
       sec('Coming (developer setting)').appendChild(mk('ul', '', P.soon.length ? P.soon.map(x => `<li data-sx>${esc(x)}</li>`).join('') : '<li data-sx>Nothing on the way for this page.</li>'));
     }
+    D.__sxTold = helpTold(t, pane);
   }
-  // The notes and legends that live in the help drawer are hidden on the page (marked again after every redraw).
+  // The drawer is open and the page draws its notes anew (its read just came in, another brand): filled again, at the same place.
+  const helpTold = (t, pane) => { const C = PAGES[t] || {}; return [...(C.now || []), ...(C.msgs || []), ...(C.notes || []), ...(C.brief || []).map(selOf), ...(C.legends || [])]
+    .flatMap(s => mine(s, pane).filter(told).map(words)).join('|'); };
+  function helpAgain(t, pane) {
+    const D = drOpen === t + ':help' ? DR[drOpen] : null;
+    if (!D || helpTold(t, pane) === D.__sxTold) return;
+    const y = D.body.scrollTop, had = D.body.contains(document.activeElement);
+    helpFill(t, D);
+    D.body.scrollTop = y;
+    if (had) D.x.focus({ preventScroll: true });
+  }
+  /* The notes, messages and legends that live in the help drawer are hidden on the page (marked again after every redraw).
+   * Three things never leave the page: an error, a message while the page loads, and a button inside a note (a card's "Plan a
+   * deal →" stays where it was, without the sentence before it). */
+  const BAD = '.sta-bad, .err';
+  const SAID = /^No unit costs and no target ACoS[^.:]*: see the warning at the top\.$/;   // the target line under the bar says it (5.)
+  const selOf = x => (Array.isArray(x) ? x[0] : x);
+  const nowSels = t => (PAGES[t] || {}).now || [];
+  const stays = el => el.matches('.err') || isBusyMsg(words(el)) || isBadMsg(words(el)) || !!q('.sta-stat.is-bad, [data-staretry]', el);
+  /* The same, as a style sheet made from the lists above, so a note is off the page from its first drawing: the marks below come with
+   * the next pass, up to a quarter of a second later while a page redraws a lot, and the table under a note would jump by its height
+   * when it goes (a pinned column header, placed in between, then stood in the wrong place). */
+  function noteStyles() {
+    if ($('sxNotes')) return;
+    const at = 'html.sx-on body.sx-ads ', own = ':not(.sx-drawer *):not(.sx-pop *)', rules = [];
+    Object.values(PAGES).forEach(C => {
+      [...(C.now || []), ...(C.notes || []), ...(C.legends || [])].forEach(s => rules.push(`${at}${s}:not(.sta-bad):not(.err):not(small:has(button, a[href]))${own}{display:none !important}`));
+      (C.msgs || []).forEach(s => rules.push(`${at}${s}:not(.err):not(.sx-stay)${own}{display:none !important}`));
+      // a line to be cut to a few words takes one line already
+      (C.brief || []).map(selOf).forEach(s => rules.push(`${at}${s}:not(.sx-brief):not(.sx-whole)${own}{max-height:1.5em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}`));
+      // …but in a row of boxes as much room as the tallest line had before the page drew them again (toHelp keeps it), so the row does not jump
+      if ((C.brief || []).some(x => / \.sta-q$/.test(selOf(x)))) rules.push(`${at}.sta-boxes .sta-q:not(.sx-brief):not(.sx-whole)${own}{min-height:var(--sx-q,0)}`);
+    });
+    const st = mk('style');
+    st.id = 'sxNotes';
+    st.textContent = rules.join('\n');
+    document.head.appendChild(st);
+  }
   function toHelp(t, pane) {
     const C = PAGES[t] || {};
-    [...(C.notes || []), ...(C.legends || [])].forEach(s => qa(s).forEach(el => { if (pane.contains(el) && !el.closest('.sx-drawer')) toggle(el, 'sx-tohelp', true); }));
+    [...(C.now || []), ...(C.notes || []), ...(C.legends || [])].forEach(s => mine(s, pane).forEach(el => {
+      const act = el.matches('small') && !!q('button, a[href]', el), twice = SAID.test(words(el));
+      toggle(el, 'sx-off', twice);
+      toggle(el, 'sx-tohelp', !twice && !el.matches(BAD));
+      toggle(el, 'sx-onlyact', act);
+    }));
+    // a message line: hidden while all is well; what it could not read is said on the page, in its own words, one line each
+    const alarms = [];
+    (C.msgs || []).forEach(s => mine(s, pane).forEach(el => {
+      const stay = stays(el);
+      toggle(el, 'sx-tohelp', !stay);
+      toggle(el, 'sx-stay', stay);
+      if (!stay) qa(BAD, el).forEach(b => { if (words(b) && !b.closest('.sta-stat-p')) alarms.push(b.parentElement !== el && b.parentElement.matches('span') ? b.parentElement : b); });
+    }));
+    const under = (BUILT[t] || {}).under;
+    if (under) {
+      let box = q(':scope > .sx-alarm', under);
+      if (!box && alarms.length) { box = mk('div', 'sx-alarm sx-copy'); box.setAttribute('role', 'status'); box.addEventListener('click', relay, true); under.appendChild(box); }
+      if (box) {
+        const sig = alarms.map(b => b.outerHTML).join('|');
+        if (box.__sxSig !== sig) { box.__sxSig = sig; box.textContent = ''; alarms.forEach(b => box.appendChild(copyOf(b))); }
+        alarms.forEach((b, i) => { box.children[i].__sxFrom = b; });   // the page may have drawn the same words anew
+        toggle(box, 'hide', !alarms.length);
+      }
+    }
+    // a long line under a figure: a few words of it (the CSS draws them), all of it in the drawer and in the box's tip
+    (C.brief || []).forEach(x => mine(selOf(x), pane).forEach(el => {
+      const full = words(el), cut = Array.isArray(x) ? firstParts(full, x[1]) : el.closest('.sta-more') ? (/^Showing /.test(full) ? firstParts(full, 1) : full)
+        : el.closest('.sta-big') ? full.replace(/ \([^)]*\)$/, '') : shortLine(full), on = !!full && !q('button, a[href]', el) && !isBusyMsg(full) && !isBadMsg(full) && cut !== full.replace(/\.$/, '');
+      toggle(el, 'sx-tohelp', on);
+      toggle(el, 'sx-brief', on);
+      toggle(el, 'sx-whole', !on);
+      setAttr(el, 'data-sx-brief', on ? cut : null);
+    }));
+    qa('.sta-boxes', pane).filter(shown).forEach(b => { const h = Math.max(0, ...qa('.sta-q', b).map(x => x.getBoundingClientRect().height)); if (h) setVar(b, '--sx-q', h.toFixed(1) + 'px'); });
+    // the "not connected yet" cards (Dayparting; Inventory Guard without stock) keep their name and their buttons; the rest is in
+    // the drawer, one click away
+    qa('.dp-empty > h3', pane).forEach(h => {
+      if (!q(':scope > p.sx-tohelp', h.parentElement) || q(':scope > .sx-readmore', h.parentElement)) return;
+      const b = btn('sx-readmore', 'Read more');
+      b.addEventListener('click', () => helpOpen(q('.sx-help-btn')));
+      const text = qa(':scope > :is(p, ol)', h.parentElement);
+      text[text.length - 1].after(b);
+    });
+    // the window's note ("sales still coming in") as a chip under the bar, and the amber dot on the ⓘ: both open the drawer
+    if (under) {
+      const note = (C.now || []).map(s => q(s)).find(el => el && el.matches('.sta-winnote') && told(el));
+      let chip = q(':scope > .sx-nowchip', under);
+      if (!chip && note) {
+        chip = btn('sx-nowchip', '<svg viewBox="0 0 24 24" aria-hidden="true" data-sx><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-sx></span>');
+        chip.addEventListener('click', () => helpOpen(q('.sx-help-btn')));
+        under.appendChild(chip);
+      }
+      if (chip) {
+        toggle(chip, 'hide', !note);
+        if (note) { setText(q('span', chip), winChip(words(q('b', note)))); setAttr(chip, 'title', words(q('div', note) || note)); }
+      }
+    }
+    const news = (C.now || []).some(s => mine(s, pane).some(told)) || (C.msgs || []).some(s => mine(s, pane).some(el => told(el) && !!q('.sta-stat-p .sta-bad', el))), help = q('.sx-help-btn');
+    toggle(help, 'has-news', news);
+    setAttr(help, 'aria-label', news ? 'Help for this page: something to know now' : 'Help for this page');
+  }
+
+  /* ---------------------------------------------------------------- 11c. "Apply to Amazon", while it is locked
+   * The page draws its Apply buttons disabled, with what they wait for, until Amazon and Sellora's switch allow them (search-terms.js
+   * staApplySteps). The CSS hides them in that state only, by the page's own marks; here: is one hidden, and what it waits for. */
+  const LOCKED = '.pk-acts .pk-locked, #igSel .ig-locked, .dp-locked, .plx-apply[disabled]';
+  function lockedApply(t, pane) {
+    if (!(PAGES[t] || {}).apply) return null;
+    const steps = app('locked');
+    if (Array.isArray(steps)) return steps.length ? steps : null;
+    return q(LOCKED, pane) ? [] : null;
   }
 
   /* ---------------------------------------------------------------- 1. the slim bar, the ⋯ menu, the filters drawer */
   const BUILT = {};
+  const sepLine = () => { const s = mk('div', 'sx-sep'); s.setAttribute('role', 'separator'); return s; };
   function moveTo(parent, el, card) {
     if (!el) return null;
     const f = fieldOf(el, card);
@@ -729,26 +927,36 @@
     }
     (C.inline || []).forEach(s => { const f = moveTo(L, pick(s), card); if (f) f.classList.add('sx-inl'); });
     if (C.search) { const f = moveTo(L, pick(C.search), card); if (f) f.classList.add('sx-search'); }
-    // the actions and the ⋯ menu
+    // the actions and the ⋯ menu: saved views and the review list first (11b.), then export, Excel, settings; an admin's Data
+    // notes last (dataNotes). The ⋯ wears the number of changes waiting in the review list (barFill).
+    const views = C.views && pick(C.views) ? fieldOf(pick(C.views), card) : null;
     (C.actions || []).forEach(s => { const f = moveTo(R, pick(s), card); if (f) f.classList.add('sx-act'); });
     if (C.menu && C.menu.length) {
       const wrap = mk('div', 'sx-more');
-      const b = btn('sx-more-btn', '<span data-sx aria-hidden="true">⋯</span>', 'More: export, Excel, settings');
+      const b = btn('sx-more-btn', '<span data-sx aria-hidden="true">⋯</span><b class="sx-n hide" data-sx></b>', 'More');
       b.setAttribute('aria-haspopup', 'menu');
       b.setAttribute('aria-expanded', 'false');
       const menu = mk('div', 'sx-pop sx-menu');
       menu.setAttribute('role', 'menu');
       menu.hidden = true;
-      C.menu.forEach(s => { const el = pick(s); if (el) { el.setAttribute('role', 'menuitem'); menu.appendChild(el); } });
+      if (views) { views.classList.add('sx-views'); menu.appendChild(views); }
+      [C.review, ...C.menu].forEach(s => {
+        const el = s && pick(s);
+        if (!el) return;
+        el.setAttribute('role', 'menuitem');
+        menu.appendChild(el);
+        if (s === C.review) { B.review = el; menu.appendChild(sepLine()); }
+      });
       b.addEventListener('click', e => { e.stopPropagation(); popOpen(menu, b); });
       menu.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(popClose, 0); });
+      menu.addEventListener('change', () => setTimeout(popClose, 0));   // a saved view picked
       wrap.append(b, menu);
       R.appendChild(wrap);
+      B.more = b;
     }
     (C.hide || []).forEach(s => { const el = pick(s); if (el) { el.classList.add('sx-off'); const f = fieldOf(el, card); if (f !== el) f.classList.add('sx-off'); } });
-    // the filters drawer: the listed filters, then anything else left in the card (only "under" and the views stay out)
-    const views = C.views && pick(C.views) ? fieldOf(pick(C.views), card) : null;
-    const keep = new Set([views, ...(C.under || []).map(s => pick(s))].filter(Boolean));
+    // the filters drawer: the listed filters, then anything else left in the card (only "under" stays out)
+    const keep = new Set([...(C.under || []).map(s => pick(s))].filter(Boolean));
     const D = drawerFor(t, 'filters', 'Filters');
     const sec = D.body;
     (C.drawer || []).forEach(s => moveTo(sec, pick(s), card));
@@ -775,7 +983,6 @@
       done.addEventListener('click', () => drawerClose());
       D.foot.appendChild(done);
     }
-    if (views) { L.appendChild(views); views.classList.add('sx-views'); }
     bar.append(L, R);
     if (B.dates) { bar.classList.add('has-dates'); bar.appendChild(B.dates); }
     card.parentNode.insertBefore(bar, card);
@@ -797,11 +1004,13 @@
     return true;
   }
   const drawerLive = D => !!D && qa('input, select, textarea, button', D.body).some(x => liveIn(x, D.body));
+  // The chip of the date window: the row of dates shows the one picked, so it counts as no filter (and alone, needs no row).
+  const isWinChip = x => !!q('[data-fx="win"]', x);
   // How many filters are on: the page's own chips (each with its ✕), else its own count, else the drawer's fields that differ
   // from how the page first drew them.
   function filterCount(t) {
     const C = PAGES[t] || {}, D = DR[t + ':filters'];
-    if (C.chips) { const c = q(C.chips); return c && !c.classList.contains('hide') ? qa('.sta-fchip', c).length : 0; }
+    if (C.chips) { const c = q(C.chips); return c && !c.classList.contains('hide') ? qa('.sta-fchip', c).filter(x => !isWinChip(x)).length : 0; }
     if (C.count) return C.count() || 0;
     if (!D) return 0;
     let n = 0;
@@ -836,7 +1045,14 @@
       toggle(nb, 'hide', !n);
       setAttr(B.fbtn, 'aria-label', n ? `Filters, ${n} on` : 'Filters');
     }
-    if (B.under) toggle(B.under, 'is-empty', ![...B.under.children].some(holds));
+    if (C.chips && typeof C.chips === 'string') { const c = q(C.chips), all = qa('.sta-fchip', c); toggle(c, 'sx-winonly', all.length > 0 && all.every(isWinChip)); }
+    if (B.more) {
+      const n = B.review ? numIn(words(B.review)) : 0, nb = q('.sx-n', B.more);
+      setText(nb, n ? String(n) : '');
+      toggle(nb, 'hide', !n);
+      setAttr(B.more, 'aria-label', 'More: ' + (C.views ? 'saved views, ' : '') + (B.review ? `review list${n ? ` (${n} waiting)` : ''}, ` : '') + 'export, Excel, settings');
+    }
+    if (B.under) toggle(B.under, 'is-empty', ![...B.under.children].some(x => holds(x) && !x.classList.contains('sx-tohelp') && !x.classList.contains('sx-winonly')));
     // Dayparting's mode note goes into the mode's tip (the bar has no room for a sentence)
     if (t === 'daypart') { const n = $('dpModeNote'), s = $('dpModeSeg'); if (n && s) setAttr(s, 'title', words(n) || null); }
   }
@@ -873,7 +1089,7 @@
     if (row) moreFill(row);
     if (!q('.sx-px', tb)) {
       const tools = mk('span', 'sx-px');
-      const f = btn('sx-fbtn sx-pxf', '<svg viewBox="0 0 24 24" aria-hidden="true" data-sx><path d="M3 5h18M6 12h12M10 19h4"/></svg><span data-sx>Filters</span><b class="sx-n hide" data-sx></b>', 'Quick filters');
+      const f = btn('sx-fbtn sx-pxf', '<svg viewBox="0 0 24 24" aria-hidden="true" data-sx><path d="M3 5h18M6 12h12M10 19h4"/></svg><span data-sx>Filters</span><b class="sx-n hide" data-sx></b>', 'Filters: how the table is shown, one parent, quick filters');
       f.addEventListener('click', e => {
         e.stopPropagation();
         popClose();
@@ -900,11 +1116,25 @@
       tools.append(f, more);
       tb.appendChild(tools);
     }
+    // 11b. one row: how the table is shown (Range report / Columns by date) and the one parent picked move into the Filters
+    // pop-up, over the quick filters, after every drawing (their handlers listen on the whole page)
+    const row2 = q('.px-toolbar > .px-row2', pane), par = q('#pxPar', pane);
+    if (row2 && !q('.sx-pxset', row2)) {
+      const set = mk('div', 'sx-pxset');
+      [['Show as', q(':scope > .px-view', tb)], ['Parent', par && par.parentElement === tb ? par : null]].forEach(([name, el]) => {
+        if (!el) return;
+        const f = mk('div', 'sx-pxfld', `<span data-sx>${name}</span>`);
+        f.appendChild(el);
+        set.appendChild(f);
+      });
+      row2.insertBefore(set, row2.firstChild);
+    }
     const f = q('.sx-pxf', tb);
     const n = qa('[data-pxchip][aria-pressed="true"]:not([data-pxchip="all"]), [data-pxset][aria-pressed="true"]:not([data-pxset="main"])', pane).length;   // (the filters and columns the page opens on count as none)
     const nb = f.querySelector('.sx-n');
-    setText(nb, n ? String(n) : '');
-    toggle(nb, 'hide', !n);
+    const on = n + (par && par.selectedIndex > 0 ? 1 : 0);   // the one parent picked counts too
+    setText(nb, on ? String(on) : '');
+    toggle(nb, 'hide', !on);
     setAttr(f, 'aria-expanded', pane.classList.contains('sx-pxf-open') ? 'true' : 'false');
     // one row while it fits; when even the shrunk row does not fit it wraps, as on a narrow window (UI 6, 18 Dec 2026: beside
     // the sidebar the page column is narrower than the window, and a row past it scrolled the whole page sideways). Written
@@ -979,7 +1209,7 @@
   /* ---------------------------------------------------------------- 7b. Data notes: for an admin only (UI review, 21 Dec 2026)
    * The notes meant for whoever runs Sellora (Campaigns' "Portfolios are not read yet (the backend's adPortfolios)" and "from
    * a side run", Search Term Analysis's small-terms paragraph) are hidden on the page for everyone (ppc-layout.css), and so is
-   * the Demo data button in the bar (while it is off). An admin gets one "Data notes" button in the bar: its pop-up shows
+   * the Demo data button in the bar (while it is off). An admin gets one "Data notes" item in the ⋯ menu: its pop-up shows
    * copies of those notes and of the page's Demo data button (a click on the copy is passed to the page's own button). Admin is
    * ME.admin, asked through window.__sxAdmin (ads/ads-numbers.js; ME lives in the app's module) on every pass, so an admin
    * who signs in after the page has drawn still gets the button. */
@@ -989,26 +1219,25 @@
   function dataNotes(t, pane) {
     const admin = isAdmin();
     toggle(ROOT, 'sx-admin', admin);
-    const bar = q('.sx-bar-r', pane);
-    if (!bar) return;
-    let wrap = q('.sx-notes', bar);
-    if (!wrap && !admin) return;
-    if (!wrap) {
-      wrap = mk('div', 'sx-notes');
-      const b = btn('ghost sx-notes-btn', 'Data notes', 'Data notes: developer notes and demo data (admins only)');
-      b.setAttribute('aria-haspopup', 'dialog');
-      b.setAttribute('aria-expanded', 'false');
-      const pop = mk('div', 'sx-pop sx-notes-pop');
+    const more = q('.sx-bar .sx-more', pane), menu = q('.sx-menu', more), open = q('.sx-more-btn', more);
+    if (!more || !menu) return;
+    let b = q('.sx-notes-btn', menu), pop = q('.sx-notes-pop', more);
+    if (!b && !admin) return;
+    if (!b) {
+      b = btn('sx-notes sx-notes-btn', 'Data notes', 'Data notes: developer notes and demo data (admins only)');
+      b.setAttribute('role', 'menuitem');
+      pop = mk('div', 'sx-pop sx-notes sx-notes-pop');
       pop.setAttribute('role', 'dialog');
       pop.setAttribute('aria-label', 'Data notes');
       pop.hidden = true;
       pop.appendChild(mk('div', 'sx-copy'));
       pop.addEventListener('click', relay, true);
-      b.addEventListener('click', e => { e.stopPropagation(); popOpen(pop, b); });
-      wrap.append(b, pop);
-      bar.insertBefore(wrap, q('.sx-more', bar));
+      // the menu closes and the notes open in its place (the click stays here: the menu's own would close them again)
+      b.addEventListener('click', e => { e.stopPropagation(); popClose(); popOpen(pop, open); });
+      menu.appendChild(b);
+      more.appendChild(pop);
     }
-    const box = q('.sx-notes-pop > .sx-copy', wrap);
+    const box = q(':scope > .sx-copy', pop);
     const notes = admin ? qa(DEV_NOTES, pane).filter(el => !el.closest('.sx-copy, .sx-drawer') && words(el)) : [];
     const demo = admin && DEMO_BTN[t] ? q(DEMO_BTN[t], pane) : null;
     const sig = notes.map(words).join('|') + '|' + (demo ? words(demo) + demo.getAttribute('aria-pressed') : '');
@@ -1018,7 +1247,7 @@
       notes.forEach((el, i) => { const c = copyOf(el, DEV_NOTES, i); c.classList.add('sx-note'); box.appendChild(c); });
       if (demo) box.appendChild(copyOf(demo, DEMO_BTN[t], 0));
     }
-    setAttr(wrap, 'hidden', notes.length || demo ? null : '');
+    setAttr(b, 'hidden', notes.length || demo ? null : '');
   }
 
   /* ---------------------------------------------------------------- 8. skeletons while a page loads */
@@ -1074,6 +1303,17 @@
       return [tb, Math.max(0, Math.round(off))];
     });
     moves.forEach(([tb, off]) => { setVar(tb, '--sx-ty', off + 'px'); toggle(tb, 'sx-pinned', off > 0); });
+  }
+  /* The Tabulator tables (.pkg) pin their own header and totals, on a scroll and after a draw (core/grid.js pkGridPin). What stands
+   * above a table can also change its height with neither: a message goes, a box gets a second line, the top bar gets compact. The
+   * header then stood that much too high or too low until the next scroll. So: when a table stands elsewhere on the screen than the
+   * last time, the grid is asked to place them again. */
+  let gridsAt = '';
+  function gridPins(pane) {
+    const at = qa('.pkg', pane).filter(shown).map(g => Math.round(g.getBoundingClientRect().top)).join() + '|' + Math.round(pinLine(pane));
+    if (at === gridsAt) return;
+    gridsAt = at;
+    app('pin');
   }
 
   /* ---------------------------------------------------------------- 9. keyboard shortcuts (UI 1, 17 Dec 2026)
@@ -1149,9 +1389,11 @@
       notJudged(pane);
       scopes(pane);
       toHelp(t, pane);
+      helpAgain(t, pane);
       skeletons(t, pane);
       freshFill(false);
       pins();
+      gridPins(pane);
     } catch (e) {
       if (!warned) { warned = true; console.warn('Sellora layout:', e); }   // the page itself is untouched by a failure here
     }
@@ -1171,14 +1413,28 @@
     if (on ? y > 8 : y <= 48) return;
     ROOT.classList.toggle('sx-scrolled', !on);
     stickTops();
+    const pane = paneOf(curTab());
+    if (pane) gridPins(pane);
+    schedule();
+  }
+  /* The page drew itself anew: its lines that are cut or kept whole (toHelp) are marked at once, before anything is laid out, not with
+   * the next pass. Until they are marked each takes one line, so the table under them went up a line and down again. The same for the
+   * row of date buttons (datesNow). */
+  function changed(list) {
+    try { datesNow(list); } catch { /* the next pass does it */ }
+    try {
+      const t = curTab(), C = PAGES[t] || {}, pane = C.brief ? paneOf(t) : null;
+      if (pane && q(C.brief.map(x => `${selOf(x)}:not(.sx-brief):not(.sx-whole):not(:is(.sx-drawer,.sx-pop,.sx-alarm) *)`).join(), pane)) { toHelp(t, pane); pins(); gridPins(pane); }
+    } catch { /* the pass says it */ }
     schedule();
   }
   let pinPending = false;
   const pinSoon = () => { if (!pinPending) { pinPending = true; requestAnimationFrame(() => { pinPending = false; scrolledMark(); pins(); }); } };
 
   function start() {
+    noteStyles();
     pass();
-    new MutationObserver(list => { try { datesNow(list); } catch { /* the next pass does it */ } schedule(); }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-pressed', 'disabled'] });
+    new MutationObserver(changed).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-pressed', 'disabled'] });
     window.addEventListener('scroll', pinSoon, { passive: true });
     window.addEventListener('resize', () => { pinSoon(); schedule(); });
     window.addEventListener('hashchange', schedule);

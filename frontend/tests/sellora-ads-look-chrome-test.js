@@ -149,14 +149,19 @@ let H = null;
     const demoSeen = () => ev(`[...document.querySelectorAll('button')].some(b => /^Demo data$/.test(b.textContent.trim()) && b.getClientRects().length > 0)`);
     await open('daypart', 8000);
     await sleep(600);
-    ok('an admin (the test account): a "Data notes" button in Dayparting\'s bar', await seen('#paneDaypart .sx-bar .sx-notes-btn'));
+    // Data notes is an item of the ⋯ menu since 22 Dec 2026 (cleaner pages: one row of filters)
+    ok('an admin (the test account): no "Data notes" button in Dayparting\'s bar itself', !(await seen('#paneDaypart .sx-bar .sx-notes-btn')));
+    await click('#paneDaypart .sx-more-btn');
+    ok('…it is in the ⋯ menu', await seen('#paneDaypart .sx-menu .sx-notes-btn'));
     ok('…and no Demo data button in the bar itself', !(await seen('#paneDaypart .sx-bar-r > #dpDemoBtn')) && !(await demoSeen()));
     await click('#paneDaypart .sx-notes-btn');
     ok('…its pop-up holds the Demo data button', await ev(`(() => { const p = document.querySelector('#paneDaypart .sx-notes-pop'); return !!p && !p.hidden && [...p.querySelectorAll('button')].some(b => /Demo data/.test(b.textContent) && b.getClientRects().length > 0); })()`));
     await key('Escape');
     await asAdmin(false);
     await sleep(400);
-    ok('not an admin: no "Data notes" button', !(await seen('.sx-notes-btn')));
+    await click('#paneDaypart .sx-more-btn');
+    ok('not an admin: no "Data notes" in the menu', await seen('#paneDaypart .sx-menu') && !(await seen('.sx-notes-btn')));
+    await key('Escape');
     ok('…no Demo data button anywhere on Dayparting', !(await demoSeen()));
     await ev(`(() => { const p = document.createElement('div'); p.className = 'sta-smallline'; p.id = 'sxTestNote'; p.textContent = 'Small terms: $8 — needs per-campaign clicks from the backend.'; document.querySelector('#paneDaypart').appendChild(p); return true; })()`);
     ok('…no developer note (Search Term Analysis\'s small-terms paragraph, hidden wherever it is drawn)', !(await seen('#sxTestNote')) && !(await devNote()));
@@ -166,7 +171,9 @@ let H = null;
     ok('…no Demo data button on Inventory Guard', !(await demoSeen()));
     await asAdmin(true);
     await sleep(400);
-    ok('an admin again: the "Data notes" button is back (ME read on every pass)', await seen('#paneInvguard .sx-bar .sx-notes-btn'));
+    await click('#paneInvguard .sx-more-btn');
+    ok('an admin again: "Data notes" is back in the menu (ME read on every pass)', await seen('#paneInvguard .sx-menu .sx-notes-btn'));
+    await key('Escape');
   }
 
   // Campaigns: its developer notes

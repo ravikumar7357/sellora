@@ -289,9 +289,9 @@ let H = null;
       const off = got.filter(([, x]) => !x.n || x.bad.length || x.wide > 1 || x.cross);
       ok(`${title}${dev ? ', developer setting on (the greyed ranges too)' : ''}: ${got[0][1].n} date controls, whole and clickable at ${WIDTHS.join(', ')} px`, !off.length, off);
       // the bar stays on screen while the page scrolls (above 860 px), so it stays slim: one line of filters and one of dates
-      // on a full window (Product Performance has had two of filters since UI 6), one more at most at 1280
+      // on a full window (Product Performance too since 22 Dec 2026), one more of dates at most at 1280
       const h = w => got.find(([x]) => x === w)[1];
-      if (!dev) ok(`${title}: the bar stays slim (one line of dates at 1440 px, two at most at 1280)`, h(1440).row <= 60 && h(1440).bar <= (tab === 'ppcn' ? 160 : 130) && h(1280).row <= 105 && h(1280).bar <= 160, got.map(([w, x]) => `${w}: ${x.bar}/${x.row}`));
+      if (!dev) ok(`${title}: the bar stays slim (one line of dates at 1440 px, two at most at 1280)`, h(1440).row <= 60 && h(1440).bar <= 130 && h(1280).row <= 105 && h(1280).bar <= 160, got.map(([w, x]) => `${w}: ${x.bar}/${x.row}`));
     }
   }
   await ev(`localStorage.removeItem('sellora.dev')`);
