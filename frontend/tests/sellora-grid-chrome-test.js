@@ -83,6 +83,15 @@ let H = null;
     await Hm(FIXTURE);
   };
   const gridUp = () => until(`!!document.querySelector('#paneSt .pkg.tabulator .tabulator-row') && !document.querySelector('#paneSt .pkg.pkg-wait')`, 10000, 'the grid drawn');
+  // The grid draws its rows a page at a time: the first 25 at once, the next pages in the background (grid.js, PAGING). So a
+  // check on its rows first waits until the rows are drawn. (It used to wait a fixed 0.4 s, and on a slow machine the later
+  // rows were not drawn yet: "every row of the page's table in it" failed now and then.) A wait that runs out is not an error
+  // of its own: the check after it fails and says what it saw.
+  const GRID_ROWS = `document.querySelectorAll('#paneSt .pkg .tabulator-tableholder .tabulator-row').length`;
+  const allDrawn = () => until(`(() => { const t = document.getElementById('stTable'), g = t && t.nextElementSibling;
+    return !!(g && t.tBodies[0]) && t.tBodies[0].rows.length === g.querySelectorAll('.tabulator-tableholder .tabulator-row').length; })()`,
+  10000, 'every row of the page\'s table drawn in the grid').catch(() => null);
+  const rowsDrawn = n => until(`${GRID_ROWS} === ${n}`, 10000, n + ' rows drawn in the grid').catch(() => null);
   const titles = () => ev(`[...document.querySelectorAll('#paneSt .pkg .tabulator-header .tabulator-col')].filter(c => c.offsetParent).map(c => (c.querySelector('.pkg-h') || c).textContent.replace(/\\s+/g, ' ').replace(/\\s*[▲▼↑↓]\\s*$/, '').trim())`);
   const rowH = () => ev(`(() => { const r = [...document.querySelectorAll('#paneSt .pkg .tabulator-tableholder .tabulator-row')].filter(x => !x.classList.contains('pkg-row-full')).slice(0, 5); return r.map(x => Math.round(x.getBoundingClientRect().height)); })()`);
   let writes0 = 0;
@@ -90,7 +99,7 @@ let H = null;
     console.log('== SERVED: Tabulator from our own folder ==');
     await open('#st');
     await gridUp();
-    await sleep(400);
+    await allDrawn();
     writes0 = await ev('window.__FB.writes.length');
     ok('Tabulator 6.7.1 is on the page, loaded from our own site (vendor/tabulator-6.7.1/), not from any outside address',
       await ev(`!!window.Tabulator && [...document.scripts].some(s => s.src === location.origin + '/vendor/tabulator-6.7.1/tabulator.min.js')`) && !blocked.some(u => /tabulator/i.test(u)), blocked.join(' '));
@@ -139,11 +148,14 @@ let H = null;
     await click('#stSelClear');
     await sleep(200);
     // a group: Show paths, then "2 paths →"
-    const rows0 = await ev(`document.querySelectorAll('#paneSt .pkg .tabulator-tableholder .tabulator-row').length`);
+    await allDrawn();
+    const rows0 = await ev(GRID_ROWS);
     await click('#paneSt .pkg .tabulator-tableholder button[data-open]');
-    await sleep(300);
-    ok('"Show paths" opens the group (its paths are rows under it)', await ev(`document.querySelectorAll('#paneSt .pkg .tabulator-tableholder .tabulator-row').length`) === rows0 + 2
-      && await ev(`!!document.querySelector('#paneSt .pkg .tabulator-row.sta-subrow')`));
+    // the grid draws as many rows as before at once (the two paths push the last two rows down) and those two in the background
+    await rowsDrawn(rows0 + 2);
+    const rows1 = await ev(GRID_ROWS);
+    ok('"Show paths" opens the group (its paths are rows under it)', rows1 === rows0 + 2
+      && await ev(`!!document.querySelector('#paneSt .pkg .tabulator-row.sta-subrow')`), `${rows0} rows before, ${rows1} after`);
     await click('#paneSt .pkg .tabulator-tableholder button.sta-paths');
     await sleep(400);
     ok('"2 paths →" opens the paths in the side panel', await ev(`!document.getElementById('pkDrawer').classList.contains('hide') && /2 paths/.test(document.getElementById('pkDrawer').textContent)`));
