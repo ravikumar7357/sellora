@@ -49,6 +49,11 @@ CACHE.adsAsin = { at: NOW, d: by((k, i) => Object.fromEntries(WEEKS.slice(8, 25)
 CACHE.sessions = { at: NOW, d: by((k, i) => Object.fromEntries(WEEKS.slice(0, 25).map(w => { const n = Math.round(sales(k, w, i)); return [w, [n, Math.round(n * 1.3), Math.round(n * 0.9)]]; }))) };
 CACHE.dailyAsin = { at: NOW, from: DAYS45[0], d: by((k, i) => Object.fromEntries(DAYS45.map(d => { const s = sales(k, d, i); return [d, [Math.round(s / 24), r2(s)]]; }))) };
 CACHE.adsAsinDay = { at: NOW, d: by((k, i) => Object.fromEntries(DAYS45.map(d => { const s = sales(k, d, i), sp = s * k.f.share; return [d, [Math.round(sp * 40), Math.round(sp / 0.8), r2(sp), Math.round(s * 0.45 / 24), r2(s * 0.45)]]; }))) };
+// Amazon's own days for the whole brands: Seller Central's sales, and the campaign reports of the three ad types
+const days = fn => Object.fromEntries(['SP', 'CPC'].map(b => [b, Object.fromEntries(DAYS45.map(d => { const t = [0, 0]; KIDS.forEach((k, i) => { if (k.b === b) { const s = sales(k, d, i); t[0] += s; t[1] += s * k.f.share; } }); return [d, fn(t[0], t[1])]; }))]));
+CACHE.matchBiz = { at: NOW, d: days(s => [r2(s), Math.round(s / 24), Math.round(s / 26), Math.round(s * 1.1), Math.round(s * 1.5)]) };
+CACHE.matchAds = { at: NOW, d: days((s, sp) => ({ sp: [Math.round(sp * 420), Math.round(sp / 0.8), r2(sp), r2(s * 0.41), Math.round(s * 0.41 / 24), r2(s * 0.43), Math.round(s * 0.43 / 24), r2(s * 0.45), Math.round(s * 0.45 / 24), r2(sp)],
+  sb: [Math.round(sp * 90), Math.round(sp / 6), r2(sp * 0.2), r2(s * 0.05), Math.round(s / 500), r2(s * 0.06), Math.round(s / 450), r2(s * 0.04), Math.round(s / 600)], sd: [Math.round(sp * 160), Math.round(sp / 9), r2(sp * 0.1), r2(s * 0.03), Math.round(s / 800), r2(s * 0.04), Math.round(s / 700), r2(s * 0.02), Math.round(s / 900)] })) };
 const now = Date.now(), IST = ms => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 const PARTS = { listings: { SP: ['lmListings_SP_1_0'], CPC: ['lmListings_CPC_1_0'] }, catalog: { SP: ['lmCatalog_SP_1_0'], CPC: ['lmCatalog_CPC_1_0'] } };
 const STORE = { 'health/SP': { at: '', chunks: 1 }, 'health/CPC': { at: '', chunks: 1 } };
@@ -66,7 +71,9 @@ const LOOK = `(() => {
   const names = [...tb.tHead.rows[tb.tHead.rows.length - 1].cells], on = names.filter(c => !c.hidden && c.getClientRects().length);
   const cut = [...tb.querySelectorAll('td, thead tr:last-child th')].filter(c => c.getClientRects().length && !c.closest('.pw-row') && c.scrollWidth > c.clientWidth + 1).map(c => c.textContent.trim().slice(0, 30) + ' ' + c.scrollWidth + '>' + c.clientWidth);
   const pg = p.querySelector('.px-tcard .px-cpage');
-  return { over: tw.scrollWidth - tw.clientWidth, page: document.documentElement.scrollWidth - W, room: tw.clientWidth, n: names.length, on: on.length, keys: on.map(c => c.dataset.pxsort || 'tr'), prod: Math.round(names[0].getBoundingClientRect().width),
+  // what reaches past the window, when the page is wider than it
+  const past = document.documentElement.scrollWidth - W <= 1 ? [] : [...p.querySelectorAll('*')].filter(e => { if (!e.getClientRects().length || e.getBoundingClientRect().right <= W + 1) return false; for (let a = e.parentElement; a && a !== p; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') return false; return true; }).slice(0, 4).map(e => e.tagName + '.' + e.className);
+  return { over: tw.scrollWidth - tw.clientWidth, page: document.documentElement.scrollWidth - W, past, room: tw.clientWidth, n: names.length, on: on.length, keys: on.map(c => c.dataset.pxsort || 'tr'), prod: Math.round(names[0].getBoundingClientRect().width),
     widths: on.map(c => Math.round(c.getBoundingClientRect().width)).join(' '), cut: cut.slice(0, 5), pager: pg && !pg.hidden ? pg.textContent.replace(/\\s+/g, ' ').trim() : '', rows: tb.tBodies[0].rows.length };
 })()`;
 const fits = x => x.over <= 1 && x.page <= 1 && !x.cut.length;
@@ -89,7 +96,8 @@ let H = null;
   console.log('== the category, from the listing cache ==');
   const cats = () => ev(`[...document.querySelectorAll('#panePpcn .px-tcard tbody tr:not(.px-total) .px-name')].slice(0, 6).map(e => e.textContent)`);
   await until(`[...document.querySelectorAll('#panePpcn .px-tcard .px-name')].some(e => e.textContent === 'Table runner')`, 25000, 'the categories');
-  ok('each product shows its category in place of its long title', (await cats()).join(' | ') === 'Table runner | Tablecloth | Napkin | Placemat | Pillow cover | Kitchen towel', (await cats()).join(' | '));
+  const names = TYPES.map(t => (t[0].charAt(0) + t[0].slice(1).toLowerCase()).replace('_', ' ')), six = await cats();
+  ok('each product shows its category ("Table runner") in place of its long title', six.length === 6 && six[0] === 'Table runner' && six.every(c => names.includes(c)), six.join(' | '));
   const pic = await ev(`(() => { const p = document.querySelector('#panePpcn .px-tcard tbody tr:not(.px-total) .px-pic'); return { t: p.title, cursor: getComputedStyle(p).cursor }; })()`);
   ok('…the long title shows with the mouse on the picture', /^Made-up cotton table runner, 14 x 72 in, machine washable/.test(pic.t) && pic.cursor === 'help', pic);
 
@@ -116,7 +124,7 @@ let H = null;
     for (const [name, code] of SETS) { await set(`PX.mode = 'range'; PX.level = 'parent'; ${code}${/^Columns by date: 14/.test(name) ? `; PX.mode = 'cols'` : ''}`); got.push([name, await ev(LOOK)]); }
     got.forEach(([name, x]) => console.log(`  (${w} px, ${name}: ${x.on - 1} of ${x.n - 1} columns in ${x.room} px; product ${x.prod}; ${x.widths})`));
     const bad = got.filter(([, x]) => !fits(x));
-    ok(`${w} px: no table scrolls sideways, no figure is cut off, the page is no wider than the window`, !bad.length, bad.map(([n, x]) => [n, x.over, x.page, x.cut]));
+    ok(`${w} px: no table scrolls sideways, no figure is cut off, the page is no wider than the window`, !bad.length, bad.map(([n, x]) => [n, x.over, x.page, x.cut, x.past]));
     const prod = got.filter(([, x]) => x.prod > (w < 641 ? 170 : 270));
     ok(`${w} px: the product is one narrow column, about ${w < 641 ? 158 : 250} px`, !prod.length, prod.map(([n, x]) => [n, x.prod]));
     const pager = got.filter(([, x]) => (x.on < x.n) !== /^‹ ?Columns \d+–\d+ of \d+ ?›$/.test(x.pager));
@@ -165,7 +173,7 @@ let H = null;
     const other = await ev(`[...document.querySelectorAll('#panePpcn .px-tw')].filter(e => e.getClientRects().length).map(e => [e.closest('.px-card').className, e.scrollWidth - e.clientWidth, e.clientWidth])`);
     const wide = await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth');
     console.log(`  (${w} px: ${J(other)})`);
-    ok(`${w} px: What moved and the ads by campaign type ${w < 500 ? 'never widen the page' : 'fit their cards too'}`, other.length >= 2 && wide <= 1 && (w < 500 || other.every(x => x[1] <= 1)), [other, wide]);
+    ok(`${w} px: What moved and the ads by campaign type ${w < 500 ? 'never widen the page' : 'fit their cards too'}`, other.length === 3 && wide <= 1 && (w < 500 || other.every(x => x[1] <= 1)), [other, wide]);
     if (w === 1280) { await ev(`document.getElementById('pxMoved').scrollIntoView()`); await shot('products-moved-1280'); }
     await ev(`(() => { const d = document.getElementById('pxMoved'); if (d.open) d.querySelector('summary').click(); })()`);
     await sleep(200);

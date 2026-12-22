@@ -166,7 +166,7 @@ console.log('== 3. "vs previous": the days just before, good or bad ==');
   const after = (k, f) => cols.indexOf(k) === cols.indexOf(f) + 1;
   ok('each change column right after its figure: Order items, Sales, SP ad spend, SP conv. rate, SP ACoS', after('vpO', 'o') && after('vp', 'rev') && after('vpSp', 'spend') && after('vpCr', 'cr') && after('vpAc', 'acos'), cols);
   ok('…all in Columns (PX_RCOLS), Sales keeping its key \'vp\' (saved choices, sorting, the Falling chip)', ['vp', 'vpO', 'vpSp', 'vpCr', 'vpAc'].every(k => cols.includes(k)) && /fall: \['Falling 30%\+', o => o\.vp != null && o\.vp <= -30\]/.test(PPCN));
-  const hidden = ((/^  pc: .*\bhide: \[([^\]]*)\]/m.exec(PPCN) || [])[1] || '').match(/\w+/g) || [];
+  const hidden = ((/^ {2}pc: .*\bhide: \[([^\]]*)\]/m.exec(PPCN) || [])[1] || '').match(/\w+/g) || [];
   ok('Sales\' change on by default, beside Sales; the other four in Columns, off', !hidden.includes('vp') && !hidden.includes('rev') && ['vpO', 'vpSp', 'vpCr', 'vpAc'].every(k => hidden.includes(k)), hidden);
   ok('…a saved choice from before gets the ACoS change with its ACoS column, and the rest hidden', /!\(k === 'vpAc' && !PX\.hide\.includes\('acos'\)\)/.test(PPCN));
   ok('the All row compares against the same totals just before (pxChgFill(tot, prv))', /pxChgFill\(tot, prv\);/.test(PPCN));

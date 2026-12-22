@@ -627,7 +627,7 @@ html.sx-on body.sx-ads #panePpcn .px-tbl tr.px-total .stick{font-size:14px}
 html.sx-on body.sx-ads #panePpcn .px-tbl .px-allold{margin-top:2px;line-height:1.35;color:inherit;font-weight:500}
 /* a figure and its bar: the bar first, as wide as the window lets it; under the figure when many columns are on */
 html.sx-on body.sx-ads #panePpcn .px-tbl .px-obar{flex-direction:row-reverse;justify-content:flex-start;gap:8px}
-html.sx-on body.sx-ads #panePpcn .px-tbl .px-obar i{flex:none;width:clamp(26px,4vw,76px)}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-obar i{flex:none;width:clamp(20px,calc(7vw - 57px),76px)}   /* 20 px at 1100, 44 at 1440, 76 at 1920 */
 html.sx-on body.sx-ads #panePpcn .px-tbl .px-obar.px-shbar i{background:color-mix(in srgb,var(--px-ads) 22%,var(--card))}
 html.sx-on body.sx-ads #panePpcn .px-tbl .px-obar.px-shbar i::after{background:var(--px-ads)}
 html.sx-on body.sx-ads #panePpcn .px-tbl.px-many .px-obar{flex-direction:column;align-items:flex-end;gap:4px}
@@ -636,10 +636,14 @@ html.sx-on body.sx-ads #panePpcn .px-tbl.px-many .px-obar i{width:40px;height:5p
 html.sx-on body.sx-ads #panePpcn .px-tcard .px-tbl .px-chg .px-why{display:flex;width:max-content;margin:4px 0 0 auto}
 /* the rows of one wide cell wrap in it */
 html.sx-on body.sx-ads #panePpcn .px-tbl tr.px-kidbar td{white-space:normal}
+html.sx-on body.sx-ads #panePpcn .px-tbl tr.pw-row>td{padding:0;white-space:normal}   /* "Why did it move?" has its own room inside */
 html.sx-on body.sx-ads #panePpcn .px-tbl .px-kidbar-in{padding-left:10px}
 /* Columns by date: the figure over its bar, as narrow as its figure */
 html.sx-on body.sx-ads #panePpcn .px-tbl td.px-wk{min-width:0}
 html.sx-on body.sx-ads #panePpcn .px-tbl.px-many .px-cb i{max-width:40px}
+/* its row of figures to pick (Sales, Units, … 14 of them) wraps: in one line it was 1,330 px and widened the whole page */
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar>.px-tb{min-width:0}
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar .px-seg{flex:0 1 auto;flex-wrap:wrap}
 /* ‹ Columns 1–9 of 18 › */
 html.sx-on body.sx-ads #panePpcn .px-cpage{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);white-space:nowrap}
 html.sx-on body.sx-ads #panePpcn .px-cpage[hidden]{display:none}
@@ -660,6 +664,9 @@ html.sx-on body.sx-ads #panePpcn :is(.px-atbl,.px-ttbl) td{white-space:normal}
 html.sx-on body.sx-ads #panePpcn .px-atbl .stick{min-width:190px}
 html.sx-on body.sx-ads #panePpcn .px-atbl :is(td,th):first-child,html.sx-on body.sx-ads #panePpcn .px-ttbl :is(td,th):first-child{padding-left:16px}
 html.sx-on body.sx-ads #panePpcn .px-atbl .px-flag{margin:1px 4px 1px 0;white-space:nowrap}
+html.sx-on body.sx-ads #panePpcn .px-ttbl :is(td,th):not(.l){padding-left:5px;padding-right:5px}
+html.sx-on body.sx-ads #panePpcn .px-ttbl td.l{min-width:0;width:26%}
+html.sx-on body.sx-ads #panePpcn .px-ttbl td:not(.l){white-space:nowrap}
 
 /* ---- What moved: a card that folds ---- */
 html.sx-on body.sx-ads #panePpcn .px-alerts>summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px var(--sx-pad);cursor:pointer;list-style:none}
@@ -670,3 +677,7 @@ html.sx-on body.sx-ads #panePpcn .px-alerts[open]>summary::before{transform:rota
 html.sx-on body.sx-ads #panePpcn .px-alerts>summary:focus-visible{outline:none;box-shadow:var(--ring);border-radius:var(--r-card)}
 html.sx-on body.sx-ads #panePpcn .px-alerts[open]>summary{border-bottom:1px solid var(--card-line)}
 html.sx-on body.sx-ads #panePpcn .px-mvs{font-size:13px;color:var(--muted)}
+@media (max-width:640px){   /* a phone: the names of the biggest falls and gains, without their bars */
+  html.sx-on body.sx-ads #panePpcn .px-mv{grid-template-columns:36px minmax(0,1fr) 62px 44px}
+  html.sx-on body.sx-ads #panePpcn .px-mv-bar{display:none}
+}
