@@ -133,4 +133,4 @@ for (const f of files) {
 console.log(rows.join('\n'));
 const passed = rows.filter(r => r.startsWith('ok')).length, known = rows.filter(r => r.startsWith('known')).length;
 console.log(`\n${files.length} suites: ${passed} passed, ${known} known (fail on Pricing-App too), ${bad} to look at`);
-process.exit(bad ? 1 : 0);
+process.exitCode = bad ? 1 : 0;
