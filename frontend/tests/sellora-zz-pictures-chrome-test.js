@@ -59,8 +59,8 @@ let H = null;
   const pic = async (name, h, y) => {
     const w = await ev('document.documentElement.clientWidth');
     const p = await H.send('Page.captureScreenshot', { format: 'jpeg', quality: 74, captureBeyondViewport: true, clip: { x: 0, y: y || 0, width: w, height: h, scale: 1 } });
-    const d = p.result.data, n = Math.ceil(d.length / 16000);
-    for (let i = 0; i < n; i++) console.log(`MEASURED PIC ${name} ${i + 1}/${n} ${d.slice(i * 16000, (i + 1) * 16000)}`);
+    const d = p.result.data, n = Math.ceil(d.length / 6000);
+    for (let i = 0; i < n; i++) console.log(`MEASURED PIC ${name} ${i + 1}/${n} ${d.slice(i * 6000, (i + 1) * 6000)}`);
   };
   await H.fresh();
   await open('ppcn', 15000);
