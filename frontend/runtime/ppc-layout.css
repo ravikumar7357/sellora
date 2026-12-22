@@ -479,6 +479,75 @@ html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneCamp,#pan
 html.sx-on body.sx-ads :is(#paneCamp .camps-tile,#paneSt .sta-sum>div:not(.sta-bline),#panePpch .sta-sum>div)>b{margin-top:8px}
 html.sx-on body.sx-ads #panePpch .sta-sum>div:last-child>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* ================================================================ 12b. CLEANER PAGES (22 Dec 2026, step 6 of the Advertising plan; ppc-layout.js 11.)
+ * A page opens on its title, its bar and its figures: the notes are in the ⓘ's drawer, what must be seen now is a chip. */
+/* ---- a long line under a figure: a few of its words (data-sx-brief); the whole line in the drawer and in the box's tip ---- */
+html.sx-on body.sx-ads .sx-brief{font-size:0 !important;line-height:0 !important}
+html.sx-on body.sx-ads .sx-brief>*{display:none !important}
+html.sx-on body.sx-ads .sx-brief::before{content:attr(data-sx-brief);font-size:12px;line-height:1.4;color:var(--muted)}
+html.sx-on body.sx-ads :is(.sta-big,.sta-more)>.sx-brief::before{font-size:13px}
+html.sx-on body.sx-ads .sx-brief[data-sx-brief=""]{display:none !important}
+/* a note that holds a button (Inventory Guard's "Plan a deal →"): the button alone */
+html.sx-on body.sx-ads .sx-onlyact{font-size:0 !important;line-height:0 !important}
+html.sx-on body.sx-ads .sx-onlyact>:not(button):not(a){display:none !important}
+html.sx-on body.sx-ads .sx-onlyact>:is(button,a){font-size:12.5px;line-height:1.4}
+/* source tags on Placement's boxes ("Settled 14 Nov – 13 Dec", "7-day sales", "Derived"): the date buttons, the heading and the ⓘ say them */
+html.sx-on body.sx-ads #plxKpis .plx-tags{display:none}
+html.sx-on body.sx-ads #plxWin{display:none}   /* the table's own dates: the ones picked in the bar */
+/* boxes side by side keep their figures level, whatever is under them */
+html.sx-on body.sx-ads .main>[id^="pane"] button.adx-box.sta-box:not(.hide){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+html.sx-on body.sx-ads .main>[id^="pane"] button.adx-box.sta-box .sta-go{margin-top:auto}
+
+/* ---- only the date window is picked: the row of dates shows it, so no row of chips says it again ---- */
+html.sx-on body.sx-ads .sx-winonly{display:none !important}
+
+/* ---- the chip for a window whose sales are still coming in, and the ⓘ's dot: both open the drawer, where the note is first ---- */
+html.sx-on :is(body,#panePpcn) .sx-nowchip{display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;width:auto;height:36px;margin:0;padding:0 12px;border:0;border-radius:10px;
+  background:var(--rev-bg);color:var(--rev-ink);font:inherit;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:none}
+html.sx-on .sx-nowchip.hide{display:none}
+html.sx-on .sx-nowchip svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+html.sx-on .sx-nowchip:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on .sx-tgt{box-sizing:border-box;min-height:36px}
+html.sx-on .sx-help-btn{position:relative}
+html.sx-on .sx-help-btn.has-news::after{content:"";position:absolute;top:-4px;right:-4px;width:9px;height:9px;border-radius:50%;background:var(--rev);box-shadow:0 0 0 2px var(--bg)}
+/* what could not be read stays on the page, one line each */
+html.sx-on .sx-alarm{display:flex;flex-direction:column;gap:4px;font-size:12.5px;line-height:1.45;color:var(--bad-ink);font-weight:600}
+html.sx-on .sx-alarm.hide{display:none}
+html.sx-on .sx-readmore{margin:0 0 12px;padding:0;border:0;background:none;color:var(--brand-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:none;display:block}
+html.sx-on .sx-readmore:hover{text-decoration:underline}
+html.sx-on .sx-readmore:focus-visible{outline:none;box-shadow:var(--ring);border-radius:6px}
+
+/* ---- the notes in the drawer: each under its card's name, plain words, no frames ---- */
+html.sx-on .sx-help-sec.sx-help-now{padding:12px 14px;border-radius:12px;background:var(--rev-bg)}
+html.sx-on .sx-help-sec.sx-help-now h4{color:var(--rev-ink)}
+html.sx-on .sx-note-g{margin:0 0 14px}
+html.sx-on .sx-note-g:last-child{margin-bottom:0}
+html.sx-on .sx-note-t{display:block;margin:0 0 3px;font-size:13px;font-weight:650;color:var(--ink)}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>*{display:block;margin:0 0 6px;padding:0;border:0;background:none;box-shadow:none;max-width:100%;
+  font-size:13px;line-height:1.5;color:var(--muted);text-align:left;white-space:normal}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>*:last-child{margin-bottom:0}
+html.sx-on body.sx-ads .sx-note-g .sx-copy :is(b,strong){color:var(--ink);font-weight:600}
+html.sx-on body.sx-ads .sx-note-g .sx-copy :is(small,span,p){font-size:13px;line-height:1.5}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(.sta-msg,.adx-meta,.camps-split,.adh-notes)>:not(b):not(button){display:block;margin:0 0 4px}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(.ig-both,.ig-lost)>*{display:inline;margin:0}
+html.sx-on body.sx-ads .sx-note-g .sx-copy .sta-stat-p{display:block;margin:0;padding:0;border:0;background:none;box-shadow:none}
+html.sx-on body.sx-ads .sx-note-g .sx-copy .sta-stat-p>*{display:block;margin:0 0 4px}
+html.sx-on body.sx-ads .sx-note-g .sx-copy .sx-note-sum{margin:0 0 4px;color:var(--ink)}
+html.sx-on body.sx-ads .sx-note-g .sx-copy svg{display:none}
+html.sx-on body.sx-ads .sx-help-now .sx-copy>*{color:var(--ink)}
+html.sx-on body.sx-ads .sx-note-g .sx-copy :is(ol,ul){margin:0;padding-left:20px}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(ol,ul){padding-left:20px}
+
+/* ---- a locked "Apply to Amazon" is not shown (11c.) ----
+ * Each rule asks for the page's own mark of a lock (its "waiting for …" line, or the disabled button's reason), so the button is
+ * back by itself once the lock is gone, disabled buttons with another reason (nothing ticked) are left alone, and there is
+ * nothing here to remove on the day Apply works. */
+html.sx-on body.sx-ads .pk-acts:has(.pk-locked) :is(.pk-apply,.pk-locked),
+html.sx-on body.sx-ads #igSel:has(.ig-locked) :is([data-igact="apply"],.ig-locked),
+html.sx-on body.sx-ads .dp-amz>section:has(.dp-locked) :is([data-dpamz],.dp-locked),
+html.sx-on body.sx-ads .plx-apply[disabled],
+html.sx-on body.sx-ads :is(#stDlgApply,#stRlApply)[disabled][title^="Waiting for"]{display:none !important}
+
 /* ================================================================ 13. MORE ROOM, A LITTLE COLOUR (UI review, 22 Dec 2026: "a bit more empty
  * space and a bit more colours", "more space on the upside")
  * Look only, from the theme's own tokens (light and dark alike); every figure, filter and verdict stays the page's own.
@@ -571,72 +640,3 @@ html.sx-on body.sx-ads .sx-bar{align-items:flex-start}
 @media (max-width:1560px){
   html.sx-on body.sx-ads .sx-bar .sx-search{flex-basis:96px !important;min-width:96px}   /* !important: Deal Calendar's writes its own on the field */
 }
-
-/* ================================================================ 14. CLEANER PAGES (22 Dec 2026, step 6 of the Advertising plan; ppc-layout.js 11.)
- * A page opens on its title, its bar and its figures: the notes are in the ⓘ's drawer, what must be seen now is a chip. */
-/* ---- a long line under a figure: a few of its words (data-sx-brief); the whole line in the drawer and in the box's tip ---- */
-html.sx-on body.sx-ads .sx-brief{font-size:0 !important;line-height:0 !important}
-html.sx-on body.sx-ads .sx-brief>*{display:none !important}
-html.sx-on body.sx-ads .sx-brief::before{content:attr(data-sx-brief);font-size:12px;line-height:1.4;color:var(--muted)}
-html.sx-on body.sx-ads :is(.sta-big,.sta-more)>.sx-brief::before{font-size:13px}
-html.sx-on body.sx-ads .sx-brief[data-sx-brief=""]{display:none !important}
-/* a note that holds a button (Inventory Guard's "Plan a deal →"): the button alone */
-html.sx-on body.sx-ads .sx-onlyact{font-size:0 !important;line-height:0 !important}
-html.sx-on body.sx-ads .sx-onlyact>:not(button):not(a){display:none !important}
-html.sx-on body.sx-ads .sx-onlyact>:is(button,a){font-size:12.5px;line-height:1.4}
-/* source tags on Placement's boxes ("Settled 14 Nov – 13 Dec", "7-day sales", "Derived"): the date buttons, the heading and the ⓘ say them */
-html.sx-on body.sx-ads #plxKpis .plx-tags{display:none}
-html.sx-on body.sx-ads #plxWin{display:none}   /* the table's own dates: the ones picked in the bar */
-/* boxes side by side keep their figures level, whatever is under them */
-html.sx-on body.sx-ads .main>[id^="pane"] button.adx-box.sta-box:not(.hide){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
-html.sx-on body.sx-ads .main>[id^="pane"] button.adx-box.sta-box .sta-go{margin-top:auto}
-
-/* ---- only the date window is picked: the row of dates shows it, so no row of chips says it again ---- */
-html.sx-on body.sx-ads .sx-winonly{display:none !important}
-
-/* ---- the chip for a window whose sales are still coming in, and the ⓘ's dot: both open the drawer, where the note is first ---- */
-html.sx-on :is(body,#panePpcn) .sx-nowchip{display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;width:auto;height:36px;margin:0;padding:0 12px;border:0;border-radius:10px;
-  background:var(--rev-bg);color:var(--rev-ink);font:inherit;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:none}
-html.sx-on .sx-nowchip.hide{display:none}
-html.sx-on .sx-nowchip svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-html.sx-on .sx-nowchip:focus-visible{outline:none;box-shadow:var(--ring)}
-html.sx-on .sx-tgt{box-sizing:border-box;min-height:36px}
-html.sx-on .sx-help-btn{position:relative}
-html.sx-on .sx-help-btn.has-news::after{content:"";position:absolute;top:-4px;right:-4px;width:9px;height:9px;border-radius:50%;background:var(--rev);box-shadow:0 0 0 2px var(--bg)}
-/* what could not be read stays on the page, one line each */
-html.sx-on .sx-alarm{display:flex;flex-direction:column;gap:4px;font-size:12.5px;line-height:1.45;color:var(--bad-ink);font-weight:600}
-html.sx-on .sx-alarm.hide{display:none}
-html.sx-on .sx-readmore{margin:0 0 12px;padding:0;border:0;background:none;color:var(--brand-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:none;display:block}
-html.sx-on .sx-readmore:hover{text-decoration:underline}
-html.sx-on .sx-readmore:focus-visible{outline:none;box-shadow:var(--ring);border-radius:6px}
-
-/* ---- the notes in the drawer: each under its card's name, plain words, no frames ---- */
-html.sx-on .sx-help-sec.sx-help-now{padding:12px 14px;border-radius:12px;background:var(--rev-bg)}
-html.sx-on .sx-help-sec.sx-help-now h4{color:var(--rev-ink)}
-html.sx-on .sx-note-g{margin:0 0 14px}
-html.sx-on .sx-note-g:last-child{margin-bottom:0}
-html.sx-on .sx-note-t{display:block;margin:0 0 3px;font-size:13px;font-weight:650;color:var(--ink)}
-html.sx-on body.sx-ads .sx-note-g .sx-copy>*{display:block;margin:0 0 6px;padding:0;border:0;background:none;box-shadow:none;max-width:100%;
-  font-size:13px;line-height:1.5;color:var(--muted);text-align:left;white-space:normal}
-html.sx-on body.sx-ads .sx-note-g .sx-copy>*:last-child{margin-bottom:0}
-html.sx-on body.sx-ads .sx-note-g .sx-copy :is(b,strong){color:var(--ink);font-weight:600}
-html.sx-on body.sx-ads .sx-note-g .sx-copy :is(small,span,p){font-size:13px;line-height:1.5}
-html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(.sta-msg,.adx-meta,.camps-split,.adh-notes)>:not(b):not(button){display:block;margin:0 0 4px}
-html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(.ig-both,.ig-lost)>*{display:inline;margin:0}
-html.sx-on body.sx-ads .sx-note-g .sx-copy .sta-stat-p{display:block;margin:0;padding:0;border:0;background:none;box-shadow:none}
-html.sx-on body.sx-ads .sx-note-g .sx-copy .sta-stat-p>*{display:block;margin:0 0 4px}
-html.sx-on body.sx-ads .sx-note-g .sx-copy .sx-note-sum{margin:0 0 4px;color:var(--ink)}
-html.sx-on body.sx-ads .sx-note-g .sx-copy svg{display:none}
-html.sx-on body.sx-ads .sx-help-now .sx-copy>*{color:var(--ink)}
-html.sx-on body.sx-ads .sx-note-g .sx-copy :is(ol,ul){margin:0;padding-left:20px}
-html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(ol,ul){padding-left:20px}
-
-/* ---- a locked "Apply to Amazon" is not shown (11c.) ----
- * Each rule asks for the page's own mark of a lock (its "waiting for …" line, or the disabled button's reason), so the button is
- * back by itself once the lock is gone, disabled buttons with another reason (nothing ticked) are left alone, and there is
- * nothing here to remove on the day Apply works. */
-html.sx-on body.sx-ads .pk-acts:has(.pk-locked) :is(.pk-apply,.pk-locked),
-html.sx-on body.sx-ads #igSel:has(.ig-locked) :is([data-igact="apply"],.ig-locked),
-html.sx-on body.sx-ads .dp-amz>section:has(.dp-locked) :is([data-dpamz],.dp-locked),
-html.sx-on body.sx-ads .plx-apply[disabled],
-html.sx-on body.sx-ads :is(#stDlgApply,#stRlApply)[disabled][title^="Waiting for"]{display:none !important}

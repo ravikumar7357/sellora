@@ -986,11 +986,11 @@
       row2.insertBefore(set, row2.firstChild);
     }
     const f = q('.sx-pxf', tb);
-    const n = qa('[data-pxchip][aria-pressed="true"]:not([data-pxchip="all"]), [data-pxset][aria-pressed="true"]:not([data-pxset="all"])', pane).length
-      + (par && par.selectedIndex > 0 ? 1 : 0);
+    const n = qa('[data-pxchip][aria-pressed="true"]:not([data-pxchip="all"]), [data-pxset][aria-pressed="true"]:not([data-pxset="all"])', pane).length;
     const nb = f.querySelector('.sx-n');
-    setText(nb, n ? String(n) : '');
-    toggle(nb, 'hide', !n);
+    const on = n + (par && par.selectedIndex > 0 ? 1 : 0);   // the one parent picked counts too
+    setText(nb, on ? String(on) : '');
+    toggle(nb, 'hide', !on);
     setAttr(f, 'aria-expanded', pane.classList.contains('sx-pxf-open') ? 'true' : 'false');
     // one row while it fits; when even the shrunk row does not fit it wraps, as on a narrow window (UI 6, 18 Dec 2026: beside
     // the sidebar the page column is narrower than the window, and a row past it scrolled the whole page sideways). Written

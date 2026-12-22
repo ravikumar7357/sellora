@@ -402,7 +402,7 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
 opens every page at seven widths and fails when a date button is cut off or covered.
 
 **Cleaner pages (22 Dec 2026, step 6 of the Advertising plan):** all in the layout (`runtime/ppc-layout.js` 11., `ppc-layout.css`
-14.), so `src/` and every figure are as they were:
+12b.), so `src/` and every figure are as they were:
 
 - **A page opens on its title, its bar and its figures.** The notes (how a figure is worked out, data dates, why two reports
   differ, source tags) are behind the ⓘ, each under the name of its card: the lists `notes`, `msgs`, `now` and `brief` of each page
