@@ -85,11 +85,11 @@
   const isNightlyMsg = t => /^(Up to date — nightly run of |Brought in nightly run of |Nothing new from last night's run)/.test(String(t || '').trim());
   // A sentence under a figure cut to a few words: all of it when it is short, else its first clause that says something in a
   // few words ("$190 spend in 8 search terms, each counted once · …" → "$190 spend in 8 search terms"), else nothing.
-  const SHORT_MAX = 36;
+  const SHORT_MAX = 36, HALF = /^(then|and|or|but|so|with|of|all|each|as|to)\b/i;   // HALF: the start of half a sentence
   function shortLine(t) {
     const all = String(t || '').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
     if (all.length <= SHORT_MAX) return all;
-    return all.split(/ · |, | — |: |\. /).map(x => x.trim().replace(/\.$/, '')).find(x => x.length <= SHORT_MAX && / /.test(x)) || '';
+    return all.split(/ · |, | — |: |\. /).map(x => x.trim().replace(/\.$/, '')).find(x => x.length <= SHORT_MAX && / /.test(x) && !HALF.test(x)) || '';
   }
   // Inventory Guard's "Next 14 days": the products and the money at risk, without where the inbound figure comes from.
   const firstParts = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().split(' · ').slice(0, n).join(' · ');
@@ -116,7 +116,7 @@
       dates: ['#tRangeSeg^', '#tSpan', '#tCustom'],
       inline: ['#tGranDay^'], actions: ['#tRefresh'], menu: ['#tExport', '#tXl'], under: ['#tMsg'],
       now: ['#tHealth .adh-notes', '#paneTrends .adx-cmiss'],
-      notes: ['#tBoxes .adx-meta', '#paneTrends .adx-ch-sub', '#paneTrends .adx-cfoot > span', '#tHealth .adh-tt > small', '#tHealth .adh-foot > .adh-srcs'],
+      notes: ['#tBoxes .adx-meta', '#paneTrends .adx-ch-sub', '#paneTrends .adx-cfoot > span', '#tHealth .adh-tt > small', '#tHealth .adh-foot > .adh-rest', '#tHealth .adh-foot > .adh-srcs'],
       legends: ['#paneTrends .adx-clegend', '#paneTrends .adx-legend', '#tChart + .muted'],
       busy: ['#tMsg'], values: ['#tKpis .metric .v'],
     },
@@ -133,7 +133,7 @@
       search: '#stFilter', views: '#stViews', actions: ['#stPlanBtn'], review: '#stRlBtn', menu: ['#stCsv', '#stXl', '#stSetBtn'],
       under: ['#stChips', '#stTgtWarn', '#stWinNote', '#stMsg'], drawer: ['#stPf', '#stMinSpend', '#stMore'],
       apply: true, chips: '#stChips', clear: ['#stChips [data-fx="all"]', '#stFClear'], hide: ['#stMoreBtn', '#stLegendBtn', '#stFClear'],
-      now: ['#stWinNote'], msgs: ['#stMsg'], brief: ['#stBoxes .sta-q'],
+      now: ['#stWinNote'], msgs: ['#stMsg'], brief: ['#stBoxes .sta-q', '#stBoxes .sta-big > span', '#stFoot > span:not(.sta-added):not(.sta-pages)'],
       notes: ['#paneSt .sta-h small', '#paneSt .sta-thead .tt > small', '#stSum .sta-bline > .sta-dash:not(.sta-bad)'], busy: ['#stMsg'], values: ['#stSum b', '#stBoxes b'],
     },
     // Campaigns (UI 5, 17 Dec 2026: ads/campaigns.js): read only — brand, the 7 / 30-day window, the search, Excel.
@@ -147,7 +147,7 @@
       inline: ['#ngSize'], search: '#ngFilter', views: '#ngViews', review: '#ngRlBtn', menu: ['#ngCsv', '#ngXl', '#ngXlsx'],
       under: ['#ngChips', '#ngTgtWarn', '#ngWinNote', '#ngMsg'], drawer: ['#ngPf', '#ngMin', '#ngMinI', '#ngAcosLo'],
       apply: true, chips: '#ngChips', clear: ['#ngChips [data-fx="all"]'], hide: ['#ngLegendBtn'],
-      now: ['#ngWinNote'], msgs: ['#ngMsg'], brief: ['#ngBoxes .sta-q'],
+      now: ['#ngWinNote'], msgs: ['#ngMsg'], brief: ['#ngBoxes .sta-q', '#ngFoot > span:not(.sta-added):not(.sta-pages)'],
       notes: ['#paneNgram .sta-h small', '#paneNgram .sta-thead .tt > small'], busy: ['#ngMsg'], values: ['#ngBoxes b'],
     },
     plc: {
@@ -671,7 +671,8 @@
     }
     // a long line under a figure: a few words of it (the CSS draws them), all of it in the drawer and in the box's tip
     (C.brief || []).forEach(s => mine(s, pane).forEach(el => {
-      const full = words(el), cut = el.closest('.ig-fc') ? firstParts(full, 3) : shortLine(full), on = !!full && cut !== full.replace(/\.$/, '');
+      const full = words(el), cut = el.closest('.ig-fc') ? firstParts(full, 3) : el.closest('.sta-more') ? (/^Showing /.test(full) ? firstParts(full, 1) : full)
+        : el.closest('.sta-big') ? full.replace(/ \([^)]*\)$/, '') : shortLine(full), on = !!full && !q('button, a[href]', el) && cut !== full.replace(/\.$/, '');
       toggle(el, 'sx-tohelp', on);
       toggle(el, 'sx-brief', on);
       setAttr(el, 'data-sx-brief', on ? cut : null);
