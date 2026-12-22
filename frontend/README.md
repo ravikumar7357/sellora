@@ -380,7 +380,7 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
   wraps, so nothing is cut off in a narrow or zoomed-in window; before, a date button opened a pop-up that ran off the screen.
   The drop-downs of ranges (PPC History, Deal Calendar) are buttons too: `selChips` presses the page's own drop-down.
 - Product Performance's row of dates used to open together with What moved's header, which lay over it. Each now stays in its
-  own place.
+  own place: the date buttons in the bar, the dates in words and Split into columns over the table, What moved in its card.
 
 `tests/sellora-ads-dates-test.js` checks every range against dates written out by hand; `tests/sellora-ads-controls-chrome-test.js`
 opens every page at seven widths and fails when a date button is cut off or covered.

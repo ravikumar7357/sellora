@@ -83,7 +83,7 @@ let H = null;
   await sleep(800);
   const order = await ev(`(() => { const p = document.getElementById('panePpcn'), q = s => p.querySelector(s);
     const at = e => e ? [...p.querySelectorAll('*')].indexOf(e) : -1;
-    return { bar: at(q('.px-toolbar')), table: at(q('.px-tcard')), dates: at(q('.px-toolbar > .px-hbar.sx-dates')), sum: at(q('#pxSum')), end: at(q('.px-end')), open: q('#pxSum') ? q('#pxSum').open : null }; })()`);
+    return { bar: at(q('.px-toolbar')), table: at(q('.px-tcard')), dates: at(q('.px-toolbar > .sx-dates')), sum: at(q('#pxSum')), end: at(q('.px-end')), open: q('#pxSum') ? q('#pxSum').open : null }; })()`);
   ok('the bar with the dates in it, then the Summary, then the table', order.bar >= 0 && order.dates > order.bar && order.sum > order.dates && order.table > order.sum && (order.end < 0 || order.end > order.table), JSON.stringify(order));
   ok('…the Summary open the first time', order.open === true);
   await click('#pxSum > summary');
@@ -95,7 +95,7 @@ let H = null;
 
   console.log('== Product Performance: "What moved" keeps its own header, the dates theirs (22 Dec 2026) ==');
   // it used to be hidden with the dates' row and to open with it, at the same place on the screen and over it
-  const moved = await ev(`(() => { const p = document.getElementById('panePpcn'), h = p.querySelector('.px-alerts > .px-hbar'), d = p.querySelector('.px-toolbar > .px-hbar'), c = p.querySelector('.px-alerts');
+  const moved = await ev(`(() => { const p = document.getElementById('panePpcn'), h = p.querySelector('.px-alerts > .px-hbar'), d = p.querySelector('.px-toolbar > .sx-dates'), c = p.querySelector('.px-alerts');
     if (!h || !d) return { h: !!h, d: !!d };
     h.scrollIntoView({ block: 'center' });
     const r = h.getBoundingClientRect(), k = c.getBoundingClientRect(), s = getComputedStyle(h), t = document.elementFromPoint(r.left + r.width / 2, r.top + 14);

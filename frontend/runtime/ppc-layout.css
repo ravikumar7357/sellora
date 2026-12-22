@@ -417,16 +417,22 @@ html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[aria-pressed="true"]::after
 html.sx-on body.sx-ads .sx-bar .sx-dates .sd-toggle button.on{background:var(--brand-bg);color:var(--brand-ink)}
 html.sx-on body.sx-ads .sx-dates select{flex:none;width:auto;max-width:170px;height:var(--sx-ctl-h);min-height:var(--sx-ctl-h);margin:0}
 html.sx-on body.sx-ads .sx-dates input[type="date"]{flex:none;width:auto}
-/* Product Performance's row: the same buttons in the same look (its own are pills), its dates in words at the end */
-html.sx-on body.sx-ads #panePpcn .sx-dates.px-hbar{position:relative;margin-top:6px}
+/* Product Performance's row: the same buttons in the same look (its own are pills); its dates in words stay over the table */
+html.sx-on body.sx-ads #panePpcn .sx-dates{position:relative;margin-top:6px}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchips{display:inline-flex;flex-wrap:wrap;align-items:stretch;gap:2px;padding:3px;border-radius:var(--r-ctl);
   background:color-mix(in srgb,var(--ink) 6%,var(--card))}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip{border-radius:var(--r-sm);color:var(--muted);background:transparent;cursor:pointer}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:hover{color:var(--ink)}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[aria-pressed="true"]{background:var(--brand-bg);color:var(--brand-ink)}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:disabled{opacity:.6;cursor:default}
-html.sx-on body.sx-ads #panePpcn .sx-dates>.px-tb{flex:1 1 auto;flex-wrap:wrap;justify-content:space-between;min-width:0}
-html.sx-on body.sx-ads #panePpcn .sx-dates .px-rlabel{white-space:normal}
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar>.px-tb:only-child{flex:1 1 auto;justify-content:space-between;min-width:0}
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar .px-rlabel{white-space:normal}
+/* its filters on one line beside the sidebar: the view and Parent / Child buttons give up some air first (22 Dec 2026) */
+@media (min-width:1101px) and (max-width:1560px){
+  html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb .px-seg button{padding-left:9px;padding-right:9px}
+  html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb :is(.px-view svg,.px-vsep){display:none}
+  html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb>#pxPar{min-width:130px}
+}
 
 /* ---- cards: one box ---- */
 html.sx-on body.sx-ads #panePpcn .px-card:not(.px-toolbar){border:1px solid var(--card-line)}

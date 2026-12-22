@@ -52,7 +52,7 @@ const PROBE = pane => `(() => {
   const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const px = v => Math.round(parseFloat(v) * 10) / 10;
   const look = (e, keys) => { const s = getComputedStyle(e), o = {}; keys.forEach(k => { o[k] = s[k]; }); return o; };
-  const outside = e => !!e.closest('.sx-drawer, .sx-pop, .modal, .px-row2, .px-hbar, [hidden], .hide');
+  const outside = e => !!e.closest('.sx-drawer, .sx-pop, .modal, .px-row2, .px-hbar, .px-toolbar > .sx-dates, [hidden], .hide');
   // the tokens, as this theme gives them
   const t = document.createElement('div');
   t.style.cssText = 'position:absolute;visibility:hidden;border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--sh-1);color:var(--muted);padding:var(--sx-pad)';
@@ -144,12 +144,12 @@ let H = null;
     if (NO_DATES.includes(tab)) continue;
     await open(tab, 8000);
     if (tab === 'ppcn') {
-      const px = () => ev(`(() => { const r = document.querySelector('#panePpcn .px-toolbar > .px-hbar.sx-dates'), on = r && r.querySelector('.px-dchip[aria-pressed="true"]'); return { n: document.querySelectorAll('#panePpcn .px-dchips').length, on: on && on.dataset.pxdk, days: on && on.dataset.pxdays, range: r && r.querySelector('.px-rlabel').textContent }; })()`);
+      const px = () => ev(`(() => { const r = document.querySelector('#panePpcn .px-toolbar > .sx-dates'), on = r && r.querySelector('.px-dchip[aria-pressed="true"]'); return { n: document.querySelectorAll('#panePpcn .px-dchips').length, on: on && on.dataset.pxdk, days: on && on.dataset.pxdays, range: (document.querySelector('#panePpcn .px-tcard > .px-hbar .px-rlabel') || {}).textContent }; })()`);
       const a = await px();
       await click('#panePpcn .sx-dates [data-pxdk="d14"]');
       await sleep(700);
       const b = await px();
-      ok(`${title}: the page's own date row in the bar, once; 14 days picked with one click; the row is there again after the page has drawn itself`, a.n === 1 && a.on === 'd7' && b.n === 1 && b.on === 'd14' && b.range !== a.range, [a, b]);
+      ok(`${title}: the page's own date row in the bar, once; 14 days picked with one click; the row is there again after the page has drawn itself`, a.n === 1 && a.on === 'd7' && b.n === 1 && b.on === 'd14' && !!a.range && b.range !== a.range, [a, b]);
       await click('#panePpcn .sx-dates [data-pxdk="d7"]');
       await sleep(500);
       continue;
@@ -230,10 +230,10 @@ let H = null;
       console.log(`  (${title}${dev ? ', developer setting' : ''}: bar height by width ${got.map(([w, x]) => w + ':' + x.bar + (x.row ? '/' + x.row : '')).join(' ')})`);
       const off = got.filter(([, x]) => !x.n || x.bad.length || x.wide > 1 || x.cross);
       ok(`${title}${dev ? ', developer setting on (the greyed ranges too)' : ''}: ${got[0][1].n} date controls, whole and clickable at ${WIDTHS.join(', ')} px`, !off.length, off);
-      // the bar stays on screen while the page scrolls (above 860 px), so it stays slim: one line of dates on a full window (two
-      // on Product Performance, with the days compared at its end), never more than two at 1280
+      // the bar stays on screen while the page scrolls (above 860 px), so it stays slim: one line of filters and one of dates
+      // on a full window, one more at most at 1280
       const h = w => got.find(([x]) => x === w)[1];
-      if (!dev) ok(`${title}: the bar stays slim (${tab === 'ppcn' ? 'two lines' : 'one line'} of dates at 1440 px, two at most at 1280)`, h(1440).row <= (tab === 'ppcn' ? 105 : 60) && h(1280).row <= 105 && h(1280).bar <= 190, got.map(([w, x]) => `${w}: ${x.bar}/${x.row}`));
+      if (!dev) ok(`${title}: the bar stays slim (one line of dates at 1440 px, two at most at 1280)`, h(1440).row <= 60 && h(1440).bar <= 130 && h(1280).row <= 105 && h(1280).bar <= 160, got.map(([w, x]) => `${w}: ${x.bar}/${x.row}`));
     }
   }
   await ev(`localStorage.removeItem('sellora.dev')`);

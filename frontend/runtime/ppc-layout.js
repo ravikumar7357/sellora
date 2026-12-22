@@ -732,14 +732,15 @@
       if (pxBrandFocus) { pxBrandFocus = false; bs.focus({ preventScroll: true }); }
     }
     brandSync(bs, pxBrandSrc(pane));
-    // 10. the dates in the bar's second row, as on every page: the page's own row of date buttons (it draws it over its table, on
-    // every click; moved here after each drawing, its handlers listen on the whole page). "Columns by date" keeps its column
-    // set-up over the table: that is what the table shows, not one range for the page.
-    const bar = q('.px-toolbar', pane), hb = q('.px-tcard > .px-hbar', pane);
-    if (hb && q('.px-dchips', hb) && !q('.px-hbar', bar)) {
-      hb.classList.add('sx-dates');
-      if (!q('svg[data-sx]', hb)) hb.insertAdjacentHTML('afterbegin', DATE_ICON);
-      bar.appendChild(hb);
+    // 10. the dates in the bar's second row, as on every page: the page's own date buttons and their "Custom" pop-up (it draws
+    // them over its table, on every click; moved here after each drawing, their handlers listen on the whole page). The dates in
+    // words ("… vs …") and "Split into columns" stay over the table, whose figures they explain: the bar stays one line slim.
+    // "Columns by date" keeps its column set-up over the table: that is what the table shows, not one range for the page.
+    const bar = q('.px-toolbar', pane), hb = q('.px-tcard > .px-hbar', pane), chips = hb && q('.px-dchips', hb);
+    if (chips && !q('.sx-dates', bar)) {
+      const row = dateRow();
+      row.append(chips, ...qa('.px-dpop', hb));
+      bar.appendChild(row);
     }
     if (!q('.sx-px', tb)) {
       const tools = mk('span', 'sx-px');
