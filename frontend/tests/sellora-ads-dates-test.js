@@ -155,7 +155,7 @@ console.log('== 4. Product Performance ==');
   P.C.run(`PX.dkey = 'month'; pxRender()`);
   s = P.st(A);
   ok('This month: 1 to 21 Dec, against 1 to 21 Nov (it had nothing to compare with while it held today)', s.lo === '2026-12-01' && s.hi === '2026-12-21' && near(s.vp, pct(P.sum(A, '2026-12-01', '2026-12-21', 'rev'), P.sum(A, '2026-11-01', '2026-11-21', 'rev')))
-    && /px-rlabel"><b>1–21 Dec 2026<\/b> · vs 1–21 Nov 2026/.test(P.html()), [s, (/px-rlabel">[\s\S]{0,90}/.exec(P.html()) || [])[0]]);
+    && /px-rlabel"><b>1–21 Dec 2026<\/b> compared with 1–21 Nov 2026/.test(P.html()), [s, (/px-rlabel">[\s\S]{0,90}/.exec(P.html()) || [])[0]]);
   P.C.run(`PX.dkey = 'd30'; pxRender()`);
   s = P.st(A);
   ok('30 days: against the 30 days before, sales, spend and ACoS alike', near(s.vp, pct(P.sum(A, '2026-11-22', '2026-12-21', 'rev'), P.sum(A, '2026-10-23', '2026-11-21', 'rev'))) && near(s.vpSp, pct(P.sum(A, '2026-11-22', '2026-12-21', 'spend'), P.sum(A, '2026-10-23', '2026-11-21', 'spend'))), s);

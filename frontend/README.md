@@ -396,7 +396,23 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
   wraps, so nothing is cut off in a narrow or zoomed-in window; before, a date button opened a pop-up that ran off the screen.
   The drop-downs of ranges (PPC History, Deal Calendar) are buttons too: `selChips` presses the page's own drop-down.
 - Product Performance's row of dates used to open together with What moved's header, which lay over it. Each now stays in its
-  own place: the date buttons in the bar, the dates in words and Split into columns over the table, What moved in its card.
+  own place: the date buttons in the bar, the dates in words over the six boxes, Split into columns over the table, What moved in its card.
+
+**Product Performance fits its window (22 Dec 2026, Palak ma'am's comments; `src/app/ads/ppc-new.js`, look in `runtime/ppc-layout.css` 13.):**
+
+- **Six boxes** right under the date buttons (`pxBoxes`: All sales, Units, Organic share, Ad spend, ACoS, TACoS), each with its change, a
+  short line and its trend. The second set of the same totals at the end of the page is gone; the end holds the trend chart.
+- **The table opens on six figures** (`PX_MAIN`: Sales, Change, Ad spend, Share of ad spend, ACoS, Organic share). The other columns are in
+  "Show" and "Columns". A browser that still had the 17 columns of before opens on the six once; columns somebody picked stay.
+- **Share of ad spend** (`pxShare`) is the product's Sponsored Products spend ÷ all of it for the brand(s) in view. A search does not change it.
+- **The product column is about 250 px** (it was 781): picture, category, ASIN. The category is Amazon's product type from the listing
+  cache (`pxCatFill`, kept in this browser as `pxCats`); the long title shows with the mouse on the picture.
+- **No sideways scrolling** (`pxFit`): columns the window has no room for wait behind ‹ › over the table. The downloads hold every column.
+- **One count**, active parents and active children, in the All products row. What else is in the totals is in the row's tip.
+- **What moved** is a folded card under the table (`pxMovedOpen`), and the dates are written again under the table.
+
+`tests/sellora-ads-products-test.js` checks the sums, the count and the columns; `tests/sellora-ads-products-chrome-test.js` opens the page at six
+widths with every set of columns and fails when anything scrolls sideways or a figure is cut off.
 
 `tests/sellora-ads-dates-test.js` checks every range against dates written out by hand; `tests/sellora-ads-controls-chrome-test.js`
 opens every page at seven widths and fails when a date button is cut off or covered.

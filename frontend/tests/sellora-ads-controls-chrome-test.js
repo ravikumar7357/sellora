@@ -144,7 +144,7 @@ let H = null;
     if (NO_DATES.includes(tab)) continue;
     await open(tab, 8000);
     if (tab === 'ppcn') {
-      const px = () => ev(`(() => { const r = document.querySelector('#panePpcn .px-toolbar > .sx-dates'), on = r && r.querySelector('.px-dchip[aria-pressed="true"]'); return { n: document.querySelectorAll('#panePpcn .px-dchips').length, on: on && on.dataset.pxdk, days: on && on.dataset.pxdays, range: (document.querySelector('#panePpcn .px-tcard > .px-hbar .px-rlabel') || {}).textContent }; })()`);
+      const px = () => ev(`(() => { const r = document.querySelector('#panePpcn .px-toolbar > .sx-dates'), on = r && r.querySelector('.px-dchip[aria-pressed="true"]'); return { n: document.querySelectorAll('#panePpcn .px-dchips').length, on: on && on.dataset.pxdk, days: on && on.dataset.pxdays, range: (document.querySelector('#panePpcn .px-when .px-rlabel') || {}).textContent }; })()`);
       const a = await px();
       await click('#panePpcn .sx-dates [data-pxdk="d14"]');
       await sleep(700);

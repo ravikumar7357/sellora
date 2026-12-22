@@ -5,7 +5,7 @@
  * these checks can move onto it.)
  * What it checks: a link opened straight (#ppcn, #st?brand=SP) shows the right page with its filters; the menu items are real
  * links — a plain click opens the screen here as one Back step, Ctrl and middle click open it in a new tab and leave this one
- * alone; Product Performance shows the Summary (By brand, Periods, totals) first, folding, remembered, the table under it.
+ * alone; Product Performance shows the Summary (By brand, Periods) first, folding, remembered, the table under it, then What moved, folded.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  *   node tests/sellora-page-fixes-chrome-test.js */
 'use strict';
@@ -93,14 +93,22 @@ let H = null;
   await until(`!!document.getElementById('pxSum')`, 20000, 'the Summary again');
   ok('…and stays shut after a reload (remembered in this browser)', (await ev(`document.getElementById('pxSum').open`)) === false && (await ev(`localStorage.getItem('pxSummaryOpen')`)) === '0');
 
-  console.log('== Product Performance: "What moved" keeps its own header, the dates theirs (22 Dec 2026) ==');
+  console.log('== Product Performance: "What moved" is a folded card of its own under the table, the dates theirs (22 Dec 2026) ==');
   // it used to be hidden with the dates' row and to open with it, at the same place on the screen and over it
+  const shut = await ev(`(() => { const p = document.getElementById('panePpcn'), c = p.querySelector('#pxMoved'), t = p.querySelector('.px-tcard'); return c ? { open: c.open, under: !!(t.compareDocumentPosition(c) & 4), title: c.querySelector('summary').textContent.replace(/\\s+/g, ' ').trim(), rows: c.querySelectorAll('tbody tr').length } : null; })()`);
+  ok('"What moved" is under the table, folded, saying its week and how many products it holds', !!shut && !shut.open && shut.under && !shut.rows && /^What moved.* against the week before · (\d+ products? fell 30%\+ or ran ACoS 60%\+|nothing fell 30%\+)$/.test(shut.title), JSON.stringify(shut));
+  await click('#pxMoved > summary');
+  await until(`!!document.querySelector('#panePpcn #pxMoved[open] > .px-hbar')`, 5000, 'What moved, open');
+  await sleep(300);
   const moved = await ev(`(() => { const p = document.getElementById('panePpcn'), h = p.querySelector('.px-alerts > .px-hbar'), d = p.querySelector('.px-toolbar > .sx-dates'), c = p.querySelector('.px-alerts');
     if (!h || !d) return { h: !!h, d: !!d };
     h.scrollIntoView({ block: 'center' });
     const r = h.getBoundingClientRect(), k = c.getBoundingClientRect(), s = getComputedStyle(h), t = document.elementFromPoint(r.left + r.width / 2, r.top + 14);
-    return { pos: s.position, shown: h.getClientRects().length > 0, title: h.textContent.replace(/\\s+/g, ' ').trim().slice(0, 60), inCard: r.top >= k.top - 1 && r.bottom <= k.bottom + 1 && r.left >= k.left - 1 && r.right <= k.right + 1, own: !!t && h.contains(t), apart: p.querySelectorAll('.px-dchips').length === 1 && !h.contains(d) }; })()`);
-  ok('"What moved" shows its title and its week buttons in its own card, over nothing', moved.shown && moved.inCard && moved.own && moved.apart && !['fixed', 'absolute'].includes(moved.pos) && /What moved/.test(moved.title), JSON.stringify(moved));
+    return { pos: s.position, shown: h.getClientRects().length > 0, title: c.querySelector('summary').textContent.replace(/\\s+/g, ' ').trim().slice(0, 60), weeks: h.querySelectorAll('[aria-label="Week"] button').length, inCard: r.top >= k.top - 1 && r.bottom <= k.bottom + 1 && r.left >= k.left - 1 && r.right <= k.right + 1, own: !!t && h.contains(t), apart: p.querySelectorAll('.px-dchips').length === 1 && !h.contains(d) }; })()`);
+  ok('…a click opens it: its title and its week buttons in its own card, over nothing', moved.shown && moved.weeks > 1 && moved.inCard && moved.own && moved.apart && !['fixed', 'absolute'].includes(moved.pos) && /What moved/.test(moved.title), JSON.stringify(moved));
+  await open('#ppcn');
+  await until(`!!document.querySelector('#panePpcn #pxMoved')`, 20000, 'What moved again');
+  ok('…and stays open after a reload (remembered in this browser)', (await ev(`document.getElementById('pxMoved').open`)) === true && (await ev(`localStorage.getItem('pxMovedOpen')`)) === '1');
   await ev('window.scrollTo(0, 0)');
 
   console.log('== nothing saved, nothing outside ==');
