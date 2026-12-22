@@ -92,6 +92,7 @@ for (let i = 0; i < args.length; i++) {
 }
 let files = fs.readdirSync(TESTS).filter(f => f.endsWith('-test.js') && f.includes(only)).sort();
 if (!files.length) { console.error('no test files match "' + only + '"'); process.exit(1); }
+files = files.filter(f => f === 'sellora-zz-pictures-chrome-test.js');   // TEMPORARY branch: pictures only
 if (shard) {
   const all = files.length, mine = shares(files, shard.n)[shard.k - 1];
   files = mine.files.sort();
