@@ -178,7 +178,7 @@ console.log('== 3. "vs previous": the days just before, good or bad ==');
   C.sdToday = () => '2026-12-17';
   C.T_GRAN = 'week';
   C.span = 26;
-  vm.runInContext('const tRange = () => ({ n: span });\n' + [cut(NUMS, 'ADS_MON'), cut(NUMS, 'tDayTxt'), cut(PLC, 'tOneDay'), cut(PLC, 'tWeekday'), cut(PLC, 'tPeriodKey'), cut(PLC, 'tKeyEnd'), cut(PLC, 'T_CHG'), cut(PLC, 'tChg'), cut(PLC, 'tPrevKey'), cut(PLC, 'tChgRow')].join('\n')
+  vm.runInContext('const tRange = () => ({ n: span });\n' + [cut(NUMS, 'ADS_MON'), cut(NUMS, 'tDayTxt'), cut(PLC, 'tOneDay'), cut(PLC, 'tWeekday'), cut(PLC, 'tPeriodKey'), cut(PLC, 'tKeyLast'), cut(PLC, 'tKeyEnd'), cut(PLC, 'T_CHG'), cut(PLC, 'tChg'), cut(PLC, 'tPrevKey'), cut(PLC, 'tChgRow')].join('\n')
     + '\nthis.T = { tChg, tPrevKey, tChgRow };', C);
   const T = C.T;
   // Sunday–Saturday weeks, the week of 13 Dec still running on 17 Dec

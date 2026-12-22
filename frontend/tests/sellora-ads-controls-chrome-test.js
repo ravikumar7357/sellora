@@ -6,15 +6,17 @@
  *   - the brand: ONE drop-down, first in the bar, "Both brands / Ridhi / Cotton Print Club", the same width, height, font,
  *     border and place on every page (Live vs Last Year and Product Performance: a drop-down that presses the page's own
  *     brand buttons, which stay in the page, out of sight);
- *   - the dates: ONE button, second in the bar, the same height, font, border and place on every page with dates; it opens
- *     the page's own date controls (ids as they were); Inventory Guard has no dates, so no button;
+ *   - the dates (22 Dec 2026): every range a BUTTON, all on view in one row under the filters, in the same place, height, font and
+ *     colours on every page with dates, over the page's own date controls (ids as they were); Inventory Guard has no dates, so no row;
  *   - the title: the h1 in one size, weight and spacing, the freshness dot and the ⓘ right after it;
  *   - the cards: one radius (--r-card), one hairline border (--card-line), one shadow (--sh-1), --sx-pad inside (20 px since 22 Dec); a card's
  *     heading 15 px; a tile's label 12 px, not in capitals; its figure 28 px bold;
  * and: the drop-down on Live vs Last Year and Product Performance changes the brand as the page's own buttons do (and the
  * page's saved choice), Live vs Last Year's "By product" hides it (the page hides its brand there), the Deal Calendar's
- * date button follows its mode (Planner, Completed: the weeks; Events, HDA: none), every page at phone width keeps them on
- * screen, and the off switch ('sellora.layout' = 'classic') gives the page's own controls back.
+ * dates follow its mode (Planner, Completed: the weeks; Events, HDA: none), a drop-down of ranges shown as buttons works as the
+ * drop-down did (PPC History, Deal Calendar), no date button is cut off, covered or past the window at any width from 1440 to
+ * 390 px, also with the developer setting on (a zoomed-in browser is a narrower window: 22 Dec 2026, N-Gram's list of ranges ran
+ * off the screen), and the off switch ('sellora.layout' = 'classic') gives the page's own controls back.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  *   node tests/sellora-ads-controls-chrome-test.js */
 'use strict';
@@ -36,7 +38,7 @@ const J = JSON.stringify;
 const PAGES = ADS_PAGES.slice(0, 4).concat([['camp', 'paneCamp', 'Campaigns']], ADS_PAGES.slice(4));
 const NO_DATES = ['invguard'];   // Inventory Guard: stock and spend now, no date range to pick
 const WORDS = ['Both brands', 'Ridhi', 'Cotton Print Club'];
-// the page's own date controls, found inside the pop-up (ids as they were)
+// the page's own date controls, found inside the row (ids as they were)
 const OWN_DATES = { trends: '#tSpan', yoy: '#yoyPeriod', st: '#stWin', camp: '#campsWin', ngram: '#ngWin', plc: '#plcWinSeg', daypart: '#dpPeriod', deals: '#dWeeks', ppch: '#ppchRange' };
 
 const CARDS = '.card, .adx-box, .sta-box, .sd-card, .sd-panel, .yoy-sec, .yoy-evcard, .px-card:not(.px-toolbar), .px-pcard, .px-bcard, .camps-tile, .sta-sum > div, .kpi';
@@ -64,12 +66,16 @@ const PROBE = pane => `(() => {
   const bl = edge ? edge.getBoundingClientRect().left : 0;
   const ctl = bar ? [...bar.querySelectorAll('select, button, input')].filter(e => vis(e) && !outside(e) && !e.closest('.sx-src') && e.getAttribute('aria-hidden') !== 'true') : [];
   const brand = P.querySelector('select.sx-brandsel:not(.hide)');
-  const date = bar ? [...bar.querySelectorAll('.sx-date-btn')].find(vis) : null;
+  const date = edge ? [...edge.querySelectorAll('.sx-dates')].find(vis) : null;
   const where = e => { const r = e.getBoundingClientRect(); return { dx: Math.round(r.left - bl), w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) }; };
   const B = brand ? Object.assign(where(brand), look(brand, ['fontSize', 'fontWeight', 'color', 'backgroundColor', 'borderTopColor', 'borderTopWidth', 'borderTopLeftRadius', 'paddingLeft']),
     { words: [...brand.options].map(o => o.textContent.trim()), value: brand.value, n: P.querySelectorAll('select.sx-brandsel:not(.hide)').length }) : null;
-  const D = date ? Object.assign(where(date), look(date, ['fontSize', 'fontWeight', 'color', 'backgroundColor', 'borderTopColor', 'borderTopWidth', 'borderTopLeftRadius']),
-    { words: date.textContent.replace(/\\s+/g, ' ').trim() }) : null;
+  const BT = '.segbtn, .sd-toggle button, .px-dchip', db = date ? [...date.querySelectorAll(BT)].filter(vis) : [];
+  const isOn = e => e.classList.contains('on') || e.getAttribute('aria-pressed') === 'true';
+  const btnLook = e => (e ? look(e, ['fontSize', 'fontWeight', 'color', 'backgroundColor']) : null);
+  const D = date && db.length ? { dx: Math.round(db[0].getBoundingClientRect().left - bl), under: Math.round(date.getBoundingClientRect().top - (brand ? brand.getBoundingClientRect().bottom : 0)),
+    n: db.length, h: [...new Set(db.map(e => Math.round(e.getBoundingClientRect().height)))], on: btnLook(db.find(isOn)), off: btnLook(db.find(e => !isOn(e) && !e.disabled)),
+    small: [...new Set([...date.querySelectorAll('.segbtn small')].filter(vis).map(e => getComputedStyle(e).fontSize))], words: db.map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ') } : null;
   const h1 = document.getElementById('pageTitle'), hdr = document.querySelector('.main > .topbar .sx-hdr');
   const hr = h1.getBoundingClientRect(), dr = hdr && vis(hdr) ? hdr.getBoundingClientRect() : null;
   const T = Object.assign(look(h1, ['fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'color']), { text: h1.textContent.trim(),
@@ -81,7 +87,7 @@ const PROBE = pane => `(() => {
     return { e: name(e), r: s.borderTopLeftRadius, bw: s.borderTopWidth + ' ' + s.borderBottomWidth, bc: s.borderTopColor + ' ' + s.borderBottomColor, sh: s.boxShadow,
       pad: flush ? 'flush' : px(s.paddingTop) + ' ' + px(s.paddingLeft) }; });
   const each = (sel, keys) => [...P.querySelectorAll(sel)].filter(e => vis(e) && !outside(e) && e.textContent.trim()).map(e => Object.assign({ e: name(e) }, look(e, keys)));
-  return { tok, ctl: ctl.slice(0, 2).map(e => e === brand ? 'brand' : e === date ? 'date' : name(e)), B, D, T, cards,
+  return { tok, ctl: ctl.slice(0, 2).map(e => e === brand ? 'brand' : name(e)), B, D, T, cards,
     heads: each(${J(HEADS)}, ['fontSize', 'fontWeight']), labels: each(${J(LABELS)}, ['fontSize', 'fontWeight', 'textTransform', 'color']),
     figs: each(${J(FIGS)}, ['fontSize', 'fontWeight']) };
 })()`;
@@ -96,7 +102,7 @@ let H = null;
   ok('the build has Sellora\'s PPC layout (as people see the pages)', LAYOUT);
 
   for (const th of ['light', 'dark']) {
-    console.log(`== every Advertising page, ${th}: one brand drop-down, one date button, one title, one card ==`);
+    console.log(`== every Advertising page, ${th}: one brand drop-down, one row of date buttons, one title, one card ==`);
     await theme(th);
     const all = [];
     for (const [tab, pane, title] of PAGES) {
@@ -108,8 +114,10 @@ let H = null;
       all.push([tab, p]);
       const dates = !NO_DATES.includes(tab);
       ok(`${title} (${th}): one brand drop-down, first in the bar, "${WORDS.join(' / ')}"`, !!p.B && p.B.n === 1 && p.ctl[0] === 'brand' && J(p.B.words) === J(WORDS), { ctl: p.ctl, B: p.B });
-      if (dates) ok(`${title} (${th}): one date button, second in the bar, as tall as the drop-down, the same border`, !!p.D && !!p.B && p.ctl[1] === 'date' && p.D.h === p.B.h && p.D.top === p.B.top && p.D.borderTopColor === p.B.borderTopColor && p.D.borderTopLeftRadius === p.B.borderTopLeftRadius, { ctl: p.ctl, D: p.D, B: p.B && [p.B.h, p.B.top, p.B.borderTopColor] });
-      else ok(`${title} (${th}): no dates on this page, so no date button`, !p.D, p.D);
+      if (dates) {
+        console.log(`  (${title}: ${p.D ? p.D.words : 'no row'})`);
+        ok(`${title} (${th}): its dates are buttons in a row right under the filters, 36 px tall, their days in 12 px`, !!p.D && p.D.n >= 2 && p.D.under >= 0 && p.D.under <= 60 && p.D.h.join() === '36' && p.D.small.every(x => x === '12px'), p.D);
+      } else ok(`${title} (${th}): no dates on this page, so no row`, !p.D, p.D);
       ok(`${title} (${th}): the freshness dot and the ⓘ right after the title, on its middle`, p.T.gap !== null && p.T.gap >= 0 && p.T.gap <= 24 && p.T.mid <= 4, p.T);
       // inside: --sx-pad, the same on every card (16 px in PR 49; 20 px since the 22 Dec review, "a bit more empty space")
       const badCards = p.cards.filter(c => c.r !== p.tok.borderTopLeftRadius || c.bw !== '1px 1px' || c.bc !== p.tok.borderTopColor + ' ' + p.tok.borderTopColor || c.sh !== p.tok.boxShadow || (c.pad !== 'flush' && c.pad !== p.tok.pad + ' ' + p.tok.pad));
@@ -124,33 +132,37 @@ let H = null;
     const withB = all.filter(([, p]) => p.B), withD = all.filter(([, p]) => p.D);
     const sb = same(withB, p => [p.B.dx, p.B.w, p.B.h, p.B.fontSize, p.B.fontWeight, p.B.color, p.B.backgroundColor, p.B.borderTopColor, p.B.borderTopWidth, p.B.borderTopLeftRadius, p.B.paddingLeft]);
     ok(`${th}: the brand drop-down is the same on all ${withB.length} pages — place, width, height, font, colours, border`, withB.length === PAGES.length && sb.ok, sb.why);
-    const sd = same(withD, p => [p.D.dx, p.D.h, p.D.fontSize, p.D.fontWeight, p.D.color, p.D.backgroundColor, p.D.borderTopColor, p.D.borderTopWidth, p.D.borderTopLeftRadius]);
-    ok(`${th}: the date button is the same on all ${withD.length} pages with dates — place, height, font, colours, border`, withD.length === PAGES.length - NO_DATES.length && sd.ok, sd.why);
+    const sd = same(withD, p => [p.D.dx, p.D.h, p.D.on, p.D.off]);
+    ok(`${th}: the date buttons are the same on all ${withD.length} pages with dates — place, height, font, colours, the one picked`, withD.length === PAGES.length - NO_DATES.length && sd.ok, sd.why);
     const st = same(all, p => [p.T.fontSize, p.T.fontWeight, p.T.letterSpacing, p.T.lineHeight, p.T.color]);
     ok(`${th}: the title is the same on every page — size, weight, letter spacing, colour`, st.ok, st.why);
   }
   await theme('light');
 
-  console.log('== the date button opens the page\'s own date controls ==');
+  console.log('== the buttons are the page\'s own date controls ==');
   for (const [tab, pane, title] of PAGES) {
     if (NO_DATES.includes(tab)) continue;
     await open(tab, 8000);
     if (tab === 'ppcn') {
-      await click('#panePpcn .sx-pxd');
-      await sleep(300);
-      ok(`${title}: the date button opens the page's own date row (its period buttons)`, await ev(`document.getElementById('panePpcn').classList.contains('sx-pxd-open') && !!document.querySelector('#panePpcn .px-hbar').getClientRects().length`));
-      await key('Escape');
-      await sleep(250);
-      ok(`${title}: Esc closes it`, !(await ev(`document.getElementById('panePpcn').classList.contains('sx-pxd-open')`)));
+      const px = () => ev(`(() => { const r = document.querySelector('#panePpcn .px-toolbar > .px-hbar.sx-dates'), on = r && r.querySelector('.px-dchip[aria-pressed="true"]'); return { n: document.querySelectorAll('#panePpcn .px-dchips').length, on: on && on.dataset.pxdk, days: on && on.dataset.pxdays, range: r && r.querySelector('.px-rlabel').textContent }; })()`);
+      const a = await px();
+      await click('#panePpcn .sx-dates [data-pxdk="d14"]');
+      await sleep(700);
+      const b = await px();
+      ok(`${title}: the page's own date row in the bar, once; 14 days picked with one click; the row is there again after the page has drawn itself`, a.n === 1 && a.on === 'd7' && b.n === 1 && b.on === 'd14' && b.range !== a.range, [a, b]);
+      await click('#panePpcn .sx-dates [data-pxdk="d7"]');
+      await sleep(500);
       continue;
     }
-    await click(`#${pane} .sx-bar .sx-date-btn`);
-    await sleep(250);
-    const pop = await ev(`(() => { const p = document.querySelector('#${pane} .sx-date-pop'); return p && !p.hidden && { own: !!p.querySelector(${J(OWN_DATES[tab])}), exp: document.querySelector('#${pane} .sx-bar .sx-date-btn').getAttribute('aria-expanded') }; })()`);
-    ok(`${title}: the date button opens its pop-up, with the page's own ${OWN_DATES[tab]} in it`, !!pop && pop.own && pop.exp === 'true', pop);
-    await key('Escape');
-    await sleep(200);
-    ok(`${title}: Esc closes it`, await ev(`document.querySelector('#${pane} .sx-date-pop').hidden`));
+    ok(`${title}: the page's own ${OWN_DATES[tab]} is in the row, on view without a click`, await ev(`!!document.querySelector(${J(`#${pane} .sx-bar .sx-dates ${OWN_DATES[tab]}`)})`));
+  }
+  for (const [tab, pane, sel, v] of [['ppch', 'panePpch', 'ppchRange', '30'], ['deals', 'paneDeals', 'dWeeks', '8']]) {
+    await open(tab, 8000);
+    await ev(`(() => { window.__chg = 0; document.getElementById(${J(sel)}).addEventListener('change', () => { window.__chg++; }); })()`);
+    await click(`#${pane} .sx-selchips [data-v="${v}"]`);
+    await sleep(400);
+    const r = await ev(`({ v: document.getElementById(${J(sel)}).value, n: window.__chg, on: [...document.querySelectorAll('#${pane} .sx-selchips:not(.hide) button.on')].map(b => b.dataset.v).join(), seen: document.getElementById(${J(sel)}).getBoundingClientRect().width })`);
+    ok(`${tab === 'ppch' ? 'PPC History' : 'Deal Calendar'}: a button sets the page's own drop-down (#${sel}) and tells the page once; the drop-down itself is out of sight`, r.v === v && r.n === 1 && r.on === v && r.seen <= 1, r);
   }
 
   console.log('== Live vs Last Year and Product Performance: the drop-down presses the page\'s own brand buttons ==');
@@ -181,28 +193,59 @@ let H = null;
   await sleep(900);
   ok('…back to both brands', await ev(`document.querySelector('#panePpcn select.sx-pxbrand').value === 'ALL'`));
 
-  console.log('== Deal Calendar: the date button follows the mode ==');
+  console.log('== Deal Calendar: the dates follow the mode ==');
   await open('deals', 8000);
-  const dealDate = () => ev(`(() => { const b = document.querySelector('#paneDeals .sx-bar .sx-date-btn'); return b && b.getClientRects().length ? b.textContent.replace(/\\s+/g, ' ').trim() : null; })()`);
+  const dealDate = () => ev(`(() => { const b = [...document.querySelectorAll('#paneDeals .sx-bar .sx-dates .segbtn')].filter(x => x.getClientRects().length); return b.length ? b.map(x => x.textContent.replace(/\\s+/g, ' ').trim()).join(' | ') : null; })()`);
   ok('Planner: the weeks ahead', /weeks/.test(await dealDate() || ''), await dealDate());
   for (const [id, has] of [['dModeEvents', false], ['dModeDone', true], ['dModeHda', false], ['dModePlan', true]]) {
     await ev(`document.getElementById(${J(id)}).click()`);
     await sleep(500);
     const w = await dealDate();
-    ok(`${id.slice(5)}: ${has ? 'the date button, with that mode\'s own weeks' : 'no date button (this mode has no weeks to pick)'}`, has ? !!w : w === null, w);
+    ok(`${id.slice(5)}: ${has ? 'that mode\'s own weeks, as buttons' : 'no dates (this mode has no weeks to pick)'}`, has ? !!w : w === null, w);
   }
 
-  console.log('== phone width: the drop-down and the date button on screen, nothing past the window ==');
+  console.log('== any width, also zoomed in: every date button whole, on screen and not covered ==');
+  // each button's middle and both its ends must be itself (nothing over it), inside the window and inside the bar
+  const DATES_SEEN = pane => `(() => { const P = document.getElementById(${J(pane)}), W = document.documentElement.clientWidth, row = [...P.querySelectorAll('.sx-dates')].find(e => e.getClientRects().length), bar = P.querySelector('.sx-bar') || P.querySelector('.px-toolbar');
+    window.scrollTo(0, 0);
+    const all = row ? [...row.querySelectorAll('.segbtn, .sd-toggle button, .px-dchip, .px-colsum, select, input')].filter(e => e.getClientRects().length && !e.closest('.px-pop') && e.getBoundingClientRect().width > 1) : [];
+    const bad = all.filter(e => { const r = e.getBoundingClientRect(), y = (r.top + r.bottom) / 2, b = bar.getBoundingClientRect();
+      return r.left < 0 || r.right > W + 0.5 || r.right > b.right + 0.5 || r.bottom > b.bottom + 0.5 || e.scrollWidth > e.clientWidth + 1 || [r.left + 4, (r.left + r.right) / 2, r.right - 4].some(x => { const t = document.elementFromPoint(x, y); return !t || !(e === t || e.contains(t)); }); });
+    const L = P.querySelector('.sx-bar-l'), R = P.querySelector('.sx-bar-r'), lr = L && L.getBoundingClientRect(), rr = R && R.getBoundingClientRect();
+    return { n: all.length, bad: bad.map(e => e.textContent.trim().slice(0, 30) || e.id), wide: document.documentElement.scrollWidth - W, bar: Math.round(bar.getBoundingClientRect().height), row: row ? Math.round(row.getBoundingClientRect().height) : 0,
+      cross: !!(lr && rr && rr.width && rr.left < lr.right - 1 && rr.top < lr.bottom - 1 && rr.bottom > lr.top + 1) }; })()`;
+  const WIDTHS = [1440, 1280, 1100, 980, 820, 600, 390];
+  for (const dev of [false, true]) {
+    await ev(dev ? `localStorage.setItem('sellora.dev', '1')` : `localStorage.removeItem('sellora.dev')`);
+    await size(1440, 900);
+    await H.send('Page.reload');
+    await H.signedIn();
+    for (const [tab, pane, title] of PAGES) {
+      if (NO_DATES.includes(tab)) continue;
+      await open(tab, 8000);
+      const got = [];
+      for (const w of WIDTHS) { await size(w, 900, w < 500); await sleep(260); got.push([w, await ev(DATES_SEEN(pane))]); if (!dev && w === 980 && ['ngram', 'trends', 'ppcn'].includes(tab)) await shot(`dates-${tab}-${w}`); if (dev && w === 980 && tab === 'ngram') await shot('dates-ngram-dev-980'); }
+      await size(1440, 900);
+      console.log(`  (${title}${dev ? ', developer setting' : ''}: bar height by width ${got.map(([w, x]) => w + ':' + x.bar + (x.row ? '/' + x.row : '')).join(' ')})`);
+      const off = got.filter(([, x]) => !x.n || x.bad.length || x.wide > 1 || x.cross);
+      ok(`${title}${dev ? ', developer setting on (the greyed ranges too)' : ''}: ${got[0][1].n} date controls, whole and clickable at ${WIDTHS.join(', ')} px`, !off.length, off);
+    }
+  }
+  await ev(`localStorage.removeItem('sellora.dev')`);
+  await H.send('Page.reload');
+  await H.signedIn();
+
+  console.log('== phone width: the drop-down on screen, nothing past the window ==');
   await size(390, 844, true);
   for (const [tab, pane, title] of PAGES) {
     await open(tab, 8000);
     await sleep(400);
     const m = await ev(`(() => { const W = document.documentElement.clientWidth, P = document.getElementById(${J(pane)});
       const r = e => e && e.getClientRects().length ? e.getBoundingClientRect() : null;
-      const b = r(P.querySelector('select.sx-brandsel:not(.hide)')), d = r([...P.querySelectorAll('.sx-date-btn')].find(e => e.getClientRects().length));
+      const b = r(P.querySelector('select.sx-brandsel:not(.hide)')), d = r([...P.querySelectorAll('.sx-dates')].find(e => e.getClientRects().length));
       return { W, wide: document.documentElement.scrollWidth - W, b: b && [Math.round(b.left), Math.round(b.right)], d: d && [Math.round(d.left), Math.round(d.right)] }; })()`);
     const inW = x => !!x && x[0] >= 0 && x[1] <= m.W;
-    ok(`${title} at 390 px: the drop-down${NO_DATES.includes(tab) ? '' : ' and the date button'} on screen, the page no wider than the window`, m.wide <= 1 && inW(m.b) && (NO_DATES.includes(tab) || inW(m.d)), m);
+    ok(`${title} at 390 px: the drop-down${NO_DATES.includes(tab) ? '' : ' and the dates'} on screen, the page no wider than the window`, m.wide <= 1 && inW(m.b) && (NO_DATES.includes(tab) || inW(m.d)), m);
     if (['ppcn', 'st'].includes(tab)) await shot(`controls-${tab}-390`);
   }
   await size(1440, 900);

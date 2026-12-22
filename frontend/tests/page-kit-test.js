@@ -398,17 +398,21 @@ function wellFormed(xml) {
       globalThis.location = { hash: '#st', pathname: '/', search: '' };
       globalThis.history = { state: null, replaceState: (s, t, u) => { location.hash = u.slice(u.indexOf('#')); } };
       globalThis.TAB_NOW = 'st'; globalThis.window = globalThis.window || {}; })()`);
-    ok('the seven ranges, in order', K.run(`PK_RANGES.map(r => r[1]).join(' · ')`) === 'Yesterday · 7 days · 14 days · 30 days · 60 days · Last full week · 13 weeks');
+    ok('the eight ranges, in order', K.run(`PK_RANGES.map(r => r[1]).join(' · ')`) === 'Yesterday · 7 days · 14 days · 30 days · 60 days · Last full week · This month · 13 weeks');
     ok('a pick is kept for the visit; nothing or an unknown key reads as none', K.run(`[pkRangeGet(), (pkRangeSet('14'), pkRangeGet()), (pkRangeSet('9d'), pkRangeGet())].join('|')`) === '|14|14');
     const chips = K.run(`pkRangeChips({ cur: '30', of: k => k === '30' ? { attr: 'data-win="30"', from: '2026-10-14', to: '2026-11-12', kind: 'settled' } : k === '7' ? { attr: 'data-win="7"', from: '2026-11-26', to: '2026-12-02' } : k === '14' ? { off: 'needs the backend', soon: 'coming soon' } : null })`);
     ok('the chips: every key drawn; one on the page keeps its own attribute and shows its days; the rest disabled, saying why',
-      (chips.match(/<button/g) || []).length === 7 && /data-win="30" data-pkr="30" aria-pressed="true">30 days<small class="pk-chipd">settled 14 Oct–12 Nov<\/small>/.test(chips)
+      (chips.match(/<button/g) || []).length === 8 && /data-win="30" data-pkr="30" aria-pressed="true">30 days<small class="pk-chipd">settled 14 Oct–12 Nov<\/small>/.test(chips)
       && /data-win="7" data-pkr="7" aria-pressed="false">7 days<small class="pk-chipd">calendar 26 Nov–2 Dec<\/small>/.test(chips)
       && /disabled aria-disabled="true" title="14 days \(19 Nov–2 Dec\): needs the backend">14 days<small>coming soon<\/small>/.test(chips)
       && /title="Yesterday \(2 Dec\): not on this page">Yesterday<small>2 Dec<\/small>/.test(chips), chips);
     ok('each range\'s calendar days to yesterday (today 3 Dec 2026, a Thursday): Yesterday · 7 · 60 days · the last full Sunday–Saturday week · 13 full weeks',
       K.run(`['y', '7', '60', 'lw', '13w'].map(k => pkRangeDays(k, '2026-12-03')).map(d => d.from + '..' + d.to).join(' ')`) === '2026-12-02..2026-12-02 2026-11-26..2026-12-02 2026-10-04..2026-12-02 2026-11-22..2026-11-28 2026-08-30..2026-11-28');
+    ok('This month: from its 1st to yesterday; on the 1st no day of it is over, so there is none', K.run(`[pkRangeDays('month', '2026-12-03'), pkRangeDays('month', '2026-12-02')].map(d => d.from + '..' + d.to).join(' ')`) === '2026-12-01..2026-12-02 2026-12-01..2026-12-01'
+      && K.run(`pkRangeDays('month', '2026-12-01')`) === null);
+    ok('every range but the last full week and the 13 full weeks ends yesterday, whatever the day', K.run(`['2026-01-01', '2026-02-28', '2026-03-01', '2026-12-06', '2026-12-31'].every(t => ['y', '7', '14', '30', '60', 'month'].every(k => { const d = pkRangeDays(k, t); return !d ? k === 'month' && t.endsWith('-01') : d.to === new Date(Date.parse(t) - 864e5).toISOString().slice(0, 10) && d.from <= d.to; }))`));
     ok('a page opening adopts the shared range when it has it, and only then', K.run(`(() => { pkRangeSet('7'); let got = ''; const a = pkRangeAdopt('30', k => k !== '60', k => { got = k; }); const b = pkRangeAdopt('7', () => true, () => { got = 'again'; }); pkRangeSet('60'); const c = pkRangeAdopt('30', k => k !== '60', () => { got = 'no'; }); return [a, b, c, got].join('|'); })()`) === 'true|false|false|7');
+    ok('a page that goes back to its own window lets the shared range go', K.run(`(pkRangeSet('30'), pkRangeDrop(), pkRangeGet())`) === '');
     // The address.
     K.run(`pkHashSet('st', { brand: 'SP', win: '7', q: 'table runner', min: '', on: false })`);
     ok('filters go into the address after the screen ("#st?brand=SP&win=7&q=table+runner"), empty ones left out', K.run('location.hash') === '#st?brand=SP&win=7&q=table+runner', K.run('location.hash'));

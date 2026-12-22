@@ -246,23 +246,26 @@ function pkWhyKeys(e) {
 
 /* ---------- Stage 5: one date range across the Ads pages, filters in the address, saved views ----------
  * THE SHARED RANGE: the window the person last picked on an Ads page — Yesterday · 7 · 14 · 30 · 60 days · Last full week ·
- * 13 weeks — kept for this visit (sessionStorage), so the next Ads page opens on it when it has those days. Every page shows
- * the same seven chips with its own real days (pkRangeChips); one it cannot show is there, disabled, saying why. A chip
+ * This month · 13 weeks — kept for this visit (sessionStorage), so the next Ads page opens on it when it has those days. EVERY
+ * RANGE ENDS YESTERDAY (22 Dec 2026), the last finished day; only Last full week ends on its own Saturday. Every page shows
+ * the same eight chips with its own real days (pkRangeChips); one it cannot show is there, disabled, saying why. A chip
  * keeps the page's own attribute, so the page's click handler is the one that switches; the kit only records the pick. */
-const PK_RANGES = [['y', 'Yesterday'], ['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['60', '60 days'], ['lw', 'Last full week'], ['13w', '13 weeks']];
+const PK_RANGES = [['y', 'Yesterday'], ['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['60', '60 days'], ['lw', 'Last full week'], ['month', 'This month'], ['13w', '13 weeks']];
 const PK_RANGE_KEY = 'sellora.adsRange';
 const pkRangeOk = k => PK_RANGES.some(r => r[0] === k);
 function pkRangeGet() { try { const v = sessionStorage.getItem(PK_RANGE_KEY); return pkRangeOk(v) ? v : ''; } catch (e) { return ''; } }
 function pkRangeSet(k) { try { if (pkRangeOk(k)) sessionStorage.setItem(PK_RANGE_KEY, k); } catch (e) { /* private mode: this page only */ } }
+function pkRangeDrop() { try { sessionStorage.removeItem(PK_RANGE_KEY); } catch (e) { /* nothing kept */ } }
 const pkRangeName = k => (PK_RANGES.find(r => r[0] === k) || [k, k])[1];
 /* A key's calendar days, to yesterday (today is still coming in): Yesterday; the last 7…60 days; the last full Sunday–Saturday
- * week; the 13 full weeks before this one. today: YYYY-MM-DD (US Pacific, sdToday) — the browser's date when there is none. */
+ * week; this month from its 1st (null on the 1st itself: no day of it is over); the 13 full weeks before this one. today: YYYY-MM-DD (US Pacific, sdToday) — the browser's date when there is none. */
 function pkRangeDays(k, today) {
   const t = String(today || (typeof sdToday === 'function' ? sdToday() : new Date().toISOString().slice(0, 10))).slice(0, 10);
   const add = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   const sun = add(t, -new Date(Date.parse(t + 'T00:00:00Z')).getUTCDay());
   if (k === 'y') return { from: add(t, -1), to: add(t, -1) };
   if (k === 'lw') return { from: add(sun, -7), to: add(sun, -1) };
+  if (k === 'month') return t.slice(8) === '01' ? null : { from: t.slice(0, 8) + '01', to: add(t, -1) };
   if (k === '13w') return { from: add(sun, -91), to: add(sun, -1) };
   const n = Number(k);
   return n > 0 ? { from: add(t, -n), to: add(t, -1) } : null;

@@ -70,7 +70,7 @@ let H = null;
     o[b.dataset.k || 'sessions'] = { v: Number(v.dataset.v), txt: v.textContent, pill: (b.querySelector('.adx-v').textContent.replace(v.textContent, '')).trim(), notes: [...b.querySelectorAll('.adx-note')].map(n => n.textContent.trim()),
       cut: [...b.querySelectorAll('.adx-note')].some(n => n.scrollWidth > n.clientWidth) }; }); return o; })()`);
   const range = () => Hm('tRangeKey()');
-  const button = () => ev(`(() => { const b = document.querySelector('#paneTrends .sx-date-btn'), s = b && b.querySelector('.sx-dl-s'); return { txt: b ? b.textContent.replace(/\\s+/g, ' ').trim() : '', date: !!s && s.getClientRects().length > 0 ? s.textContent.trim() : '' }; })()`);
+  const button = () => ev(`(() => { const b = document.querySelector('#paneTrends .sx-dates .segbtn.on'), s = b && b.querySelector('small'); return { txt: b ? b.textContent.replace(/\\s+/g, ' ').trim() : '', date: !!s && s.getClientRects().length > 0 ? s.textContent.trim() : '' }; })()`);
   // anything drawn that says it is as at the old copy's date (the card and the line above the boxes always say it), or its last day
   const oldSeen = () => ev(`window.__seen.filter(t => t.includes('as at ${OLD_AT}') || /777,777|1,555,554/.test(t)).slice(0, 2)`);
 
@@ -134,7 +134,12 @@ let H = null;
   const go = async (tab, pane) => { await ev(`document.getElementById('tab${tab[0].toUpperCase() + tab.slice(1)}').click()`); await until(`!document.getElementById('${pane}').classList.contains('hide')`, 8000, tab); await sleep(300); };
   await Hm(`tRangePick('30')`);
   ok('30 days picked on the Overview', await range() === '30', await range());
-  ok('…the changes are the last day against the one before again', /the last complete day against the one before/.test(await H.txt('#tBoxes .adx-meta')) && !/still coming in/.test(await H.txt('#tBoxes')), await H.txt('#tBoxes .adx-meta'));
+  const dmy = d => `${Number(d.slice(8, 10))} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(d.slice(5, 7)) - 1]}`;
+  const b30 = await boxes(), sum30 = (src, i, a, z) => { let t = 0; for (let d = a; d <= z; d = add(d, 1)) t += both(src, d, i); return t; };
+  ok('…the boxes hold 30 days, all ending yesterday', Math.abs(b30.sales.v - sum30(DAILY, 0, add(TODAY, -30), YEST)) < 2, JSON.stringify([b30.sales, sum30(DAILY, 0, add(TODAY, -30), YEST)]));
+  ok('…their change is the whole 30 days against the 30 before, sales and ad spend, and each box names those days', pct(b30.sales, (sum30(DAILY, 0, add(TODAY, -30), YEST) / sum30(DAILY, 0, add(TODAY, -60), add(TODAY, -31)) - 1) * 100)
+    && pct(b30.spend, (sum30(ADS, 2, add(TODAY, -30), YEST) / sum30(ADS, 2, add(TODAY, -60), add(TODAY, -31)) - 1) * 100) && b30.sales.notes[0].startsWith('vs ' + dmy(add(TODAY, -60))) && !Object.values(b30).some(x => x.cut), JSON.stringify([b30.sales, b30.spend]));
+  ok('…and the line above says it', /this range against the one just before it/.test(await H.txt('#tBoxes .adx-meta')) && !/still coming in/.test(await H.txt('#tBoxes')), await H.txt('#tBoxes .adx-meta'));
   await go('st', 'paneSt');
   await go('trends', 'paneTrends');
   ok('another page and back: still 30 days', await range() === '30', await range());
