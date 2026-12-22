@@ -114,6 +114,7 @@ const LAYOUT_HOOK = `
   page: p => (typeof PK_PAGES !== 'undefined' && PK_PAGES[p] ? JSON.parse(JSON.stringify(PK_PAGES[p])) : null),
   busy: () => ({ sta: typeof STA_LOADING !== 'undefined' && !!STA_LOADING, px: typeof PX !== 'undefined' && !!(PX && PX.loading),
     asof: typeof ADS_ASOF !== 'undefined' && ADS_ASOF.st === 'loading' }),
+  locked: () => (typeof staApplySteps === 'function' ? staApplySteps().filter(x => !x.ok).map(x => String(x.s)) : null),
 }) }); } catch (e) { /* the layout works without it */ } })();
 `;
 
