@@ -180,6 +180,8 @@ let H = null;
     ok('…"Show every column" brings it back', (await titles()).includes('Sales'));
     // the rows switch, in the ⋯ menu
     const inMenu = await ev(`!!document.querySelector('#paneSt .sx-menu [data-pkgrows]')`);
+    await ev('window.scrollTo(0, 0)');   // the bar stands still while the menu is open: a click scrolls to its target, and the header grows again near the top
+    await sleep(400);
     if (inMenu) { await click('#paneSt .sx-more-btn'); await click('#paneSt .sx-menu [data-pkgrows]'); } else { await ev(`document.querySelector('#stCols details').open = true`); await click('#stCols [data-pkgrows]'); }
     await gridUp();
     await sleep(300);

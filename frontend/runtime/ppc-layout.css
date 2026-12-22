@@ -569,7 +569,7 @@ html.sx-on body.sx-ads #paneInvguard .sta-msg.ig-both{display:block}
  *      its buttons on the right stay level with the first row ---- */
 html.sx-on body.sx-ads .sx-bar{align-items:flex-start}
 @media (max-width:1560px){
-  html.sx-on body.sx-ads .sx-bar .sx-search{flex-basis:96px;min-width:96px}
+  html.sx-on body.sx-ads .sx-bar .sx-search{flex-basis:96px !important;min-width:96px}   /* !important: Deal Calendar's writes its own on the field */
 }
 
 /* ================================================================ 14. CLEANER PAGES (22 Dec 2026, step 6 of the Advertising plan; ppc-layout.js 11.)
@@ -621,7 +621,8 @@ html.sx-on body.sx-ads .sx-note-g .sx-copy>*{display:block;margin:0 0 6px;paddin
 html.sx-on body.sx-ads .sx-note-g .sx-copy>*:last-child{margin-bottom:0}
 html.sx-on body.sx-ads .sx-note-g .sx-copy :is(b,strong){color:var(--ink);font-weight:600}
 html.sx-on body.sx-ads .sx-note-g .sx-copy :is(small,span,p){font-size:13px;line-height:1.5}
-html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(.sta-msg,.adx-meta,.camps-split,.adh-notes,.plx-msg)>*{display:block;margin:0 0 4px}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(.sta-msg,.adx-meta,.camps-split,.adh-notes)>:not(b):not(button){display:block;margin:0 0 4px}
+html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(.ig-both,.ig-lost)>*{display:inline;margin:0}
 html.sx-on body.sx-ads .sx-note-g .sx-copy .sta-stat-p{display:block;margin:0;padding:0;border:0;background:none;box-shadow:none}
 html.sx-on body.sx-ads .sx-note-g .sx-copy .sta-stat-p>*{display:block;margin:0 0 4px}
 html.sx-on body.sx-ads .sx-note-g .sx-copy .sx-note-sum{margin:0 0 4px;color:var(--ink)}

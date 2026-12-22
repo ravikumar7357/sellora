@@ -31,7 +31,7 @@ const J = JSON.stringify;
 const PAGES = ADS_PAGES.slice(0, 4).concat([['camp', 'paneCamp', 'Campaigns']], ADS_PAGES.slice(4));
 // the page's own notes and source tags, wherever they are drawn (not the copies in the drawers and pop-ups)
 const NOTES = '.sta-h small, .sta-thead .tt > small, .plx-tags, #plcMsg, #stMsg, #ngMsg, #ppchMsg, #campsMsg, .sta-winnote, .sta-warnline, .ig-both, .ig-lost, .ig-chead .tt > small, .dp-both, '
-  + '.dp-empty > p, .dp-empty > ol, #tBoxes .adx-meta, .adx-ch-sub, .adx-cfoot > span, .adh-notes, .adh-foot > .adh-rest, .adh-foot > .adh-srcs, .adh-tt > small, .px-cap > span, .px-note, .yoy-sec-sub, .yoy-pnote, '
+  + '#paneDaypart .dp-empty > p, .dp-empty > ol, .dp-empty > p + p, #tBoxes .adx-meta, .adx-ch-sub, .adx-cfoot > span, .adh-notes, .adh-foot > .adh-rest, .adh-foot > .adh-srcs, .adh-tt > small, .px-cap > span, .px-note, .yoy-sec-sub, .yoy-pnote, '
   + '.sd-panel > .yoy-note, #campsFoot .camps-split, #stSum .sta-bline > .sta-dash';
 const SEEN = pane => `(() => { const P = document.getElementById(${J(pane)}), out = [];
   for (const e of P.querySelectorAll(${J(NOTES)})) {
@@ -62,7 +62,7 @@ let H = null;
   const paneOf = tab => PAGES.find(p => p[0] === tab)[1];
   const reload = async tab => { await H.send('Page.navigate', { url: 'about:blank' }); await sleep(150); await open(tab, 8000); await sleep(500); };
 
-  console.log('== (a) every page opens on its figures; its notes are behind the ⓘ ==');
+  console.log('== (a) every page opens on its figures, its notes behind the ⓘ; (d) one row of filters ==');
   for (const [tab, pane, title] of PAGES) {
     await size(1440, 900);
     await open(tab, 8000);
@@ -76,7 +76,12 @@ let H = null;
     if (['plc', 'trends', 'st'].includes(tab)) ok(`${title}: "About this report" is one of its sections`, t.n > 0 && t.heads.includes('About this report'), t.heads);
     await key('Escape');
     if (tab === 'plc') await shot('clean-placement');
+    // (d) one row of filters, from a wide window to a small one
+    const got = [];
+    for (const w of [1440, 1366, 1280, 1170, 1100]) { await size(w, 900); await sleep(260); got.push([w, await ev(ROWS(pane))]); }
+    ok(`${title}: one row of filters at 1440, 1366, 1280, 1170 and 1100 px, nothing past the window`, got.every(([, x]) => x.rows === 1 && !x.off.length && x.wide <= 1), got.filter(([, x]) => x.rows !== 1 || x.off.length || x.wide > 1));
   }
+  await size(1440, 900);
 
   console.log('== (b) sales still coming in: said by a chip and the ⓘ, first in the drawer ==');
   for (const [tab, note] of [['st', 'stWinNote'], ['ngram', 'ngWinNote'], ['plc', 'plcWinNote']]) {
@@ -97,15 +102,7 @@ let H = null;
     ok(`${tab}: "Switch to Settled 30 days" in the drawer works; the chip and the open drawer are gone`, await shown(`${P} .sx-nowchip`) === 0 && await shown(`${P} .sx-dr-help`) === 0);
   }
 
-  console.log('== (d) one row of filters; the rest in the ⋯ menu ==');
-  for (const [tab, pane, title] of PAGES) {
-    await size(1440, 900);
-    await open(tab, 8000);
-    const got = [];
-    for (const w of [1440, 1366, 1280, 1170, 1100]) { await size(w, 900); await sleep(260); got.push([w, await ev(ROWS(pane))]); }
-    ok(`${title}: one row of filters at 1440, 1366, 1280, 1170 and 1100 px, nothing past the window`, got.every(([, x]) => x.rows === 1 && !x.off.length && x.wide <= 1), got.filter(([, x]) => x.rows !== 1 || x.off.length || x.wide > 1));
-    await size(1440, 900);
-  }
+  console.log('== (d) saved views, the review list and the rest of the filters: in the ⋯ menu and in Filters ==');
   await open('st', 8000);
   ok('Search Term Analysis: Saved views and Review list are not in the bar itself', await ev(`!document.querySelector('#paneSt .sx-bar-l #stViews, #paneSt .sx-bar-r > #stRlBtn') && !!document.querySelector('#paneSt .sx-menu #stViews') && !!document.querySelector('#paneSt .sx-menu #stRlBtn')`));
   await click('#paneSt .sx-more-btn');
@@ -181,7 +178,7 @@ let H = null;
   await until(`(() => { const m = document.getElementById('stMsg'); return !!m.querySelector('.sta-bad') && m.getClientRects().length > 0; })()`, 15000, 'Search Term Analysis saying what it could not read').catch(() => {});
   ok('Search Term Analysis, figures that could not be read: the message is on the page, in red, with its Try again', await shown('#stMsg .sta-bad') > 0 && await shown('#stMsg [data-staretry]') > 0, await ev(`document.getElementById('stMsg').outerHTML.slice(0, 500)`));
   await open('camp', 9000);
-  await sleep(600);
+  await until(`[...document.querySelectorAll('#paneCamp .sx-under .sta-bad')].some(e => e.getClientRects().length)`, 25000, 'Campaigns saying what it could not read').catch(() => {});
   ok('Campaigns: "The ad reports could not be read" is on the page', await ev(`[...document.querySelectorAll('#paneCamp .sx-under .sta-bad, #paneCamp .sx-under .sx-alarm > *')].some(e => e.getClientRects().length && /could not be read/i.test(e.textContent))`), await ev(`document.querySelector('#paneCamp .sx-under').innerHTML.slice(0, 500)`));
   MODE.fail = false;
 

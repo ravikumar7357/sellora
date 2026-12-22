@@ -13,7 +13,7 @@
  *   - the same for every screen with the menu folded to icons (the floating panel beside the icon, closed after the pick),
  *     at 1366 px (the sales stand-ins) and 1440 px (the Advertising ones);
  *   - Product Performance's bar (runtime/ppc-layout.js ppcnFit): one row while it fits, a second row when even the shrunk
- *     row does not, never past the window — wrapped at 1280 px with names, one row again with the menu folded;
+ *     row does not, never past the window — one row at 1280 px, with names and with the menu folded;
  *   - folding: « / », the width, the tooltips, the floating panel (Escape, a click elsewhere), remembered across a reload,
  *     folded by default under 1280 px wide;
  *   - the rights: an account with one screen sees only its module (and the Dashboard), folded or not;
@@ -758,7 +758,8 @@ async function runAds() {
   await H.until(`!!document.querySelector('#panePpcn .px-toolbar > .px-tb .sx-px')`, 8000, 'the bar of Product Performance');
   await sleep(300);
   const px1 = await ev(PXBAR);
-  ok('1280 px with names: the row does not fit, so it wraps (as on a narrow window); nothing past the window, the ⋯ on screen and on top', pxBarOk(px1) && px1.wrap, px1);
+  // (one row since 22 Dec 2026: the view and the parent are in its Filters; it wrapped here before)
+  ok('1280 px with names: one row; nothing past the window, the ⋯ on screen and on top', pxBarOk(px1) && !px1.wrap, px1);
   await click('#navMini');
   await sleep(500);
   const px2 = await ev(PXBAR);
@@ -768,7 +769,7 @@ async function runAds() {
   await click('#navMini');
   await sleep(500);
   const px3 = await ev(PXBAR);
-  ok('…names again: wrapped again', pxBarOk(px3) && px3.wrap, px3);
+  ok('…names again: one row still', pxBarOk(px3) && !px3.wrap, px3);
   await H.size(1440, 900);
   await sleep(500);
   const px4 = await ev(PXBAR);
