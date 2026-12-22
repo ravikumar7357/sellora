@@ -46,17 +46,20 @@ let H = null;
   H = await start();
   const { MODE, LOG, errs, ev, Hm, until, txt, click, shot } = H;
   MODE.answer = q => (q.route === 'daypart:get' ? { ok: true, hourly: {}, sched: {} } : q.route === 'daypart:orders' ? orders(q) : q.route === 'stock:get' ? stock(q) : undefined);
-  const boot = async () => {
+  // The routes only new Sellora has, on "new" (the page's own config is taken out with the switch); the answers are ours. Set
+  // BEFORE the page's own code runs: the Dashboard it opens on reads the stock once per visit, so a switch set after sign-in
+  // came too late on a machine where that read was already done (GitHub's runner, 22 Dec 2026), and Inventory Guard had none.
+  const NEW = "window.SELLORA_BACKEND = { newBackendUrl: location.origin, routes: { 'daypart:get': 'new', 'daypart:orders': 'new', 'stock:get': 'new' } };";
+  const boot = async onNew => {
     await H.fresh();
+    const s = onNew ? (await H.send('Page.addScriptToEvaluateOnNewDocument', { source: NEW })).result : null;
     await H.send('Page.navigate', { url: H.BASE + '/#dash' });
     await H.signedIn();
+    if (s) await H.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: s.identifier });
   };
-  // The routes only new Sellora has, on "new" (the page's own config is taken out with the switch); the answers are ours.
-  const onNew = () => ev(`window.SELLORA_BACKEND = { newBackendUrl: location.origin, routes: { 'daypart:get': 'new', 'daypart:orders': 'new', 'stock:get': 'new' } }; 0`);
 
   console.log('== 1. Dayparting: the heatmap holds the days the date button says ==');
-  await boot();
-  await onNew();
+  await boot(true);
   await ev(`sessionStorage.setItem('sellora.adsRange', '7')`);   // 7 days picked on another Advertising page
   await H.open('daypart');
   await until(`!!document.querySelector('#paneDaypart [data-dpord]')`, 10000, 'the orders by hour');
@@ -130,8 +133,7 @@ let H = null;
   ok('nothing picked: the whole account again', JSON.stringify(await strip()) === JSON.stringify(c0), JSON.stringify(await strip()));
 
   console.log('== 4. Inventory Guard: FC transfer is there, so it is not "coming" ==');
-  await boot();
-  await onNew();
+  await boot(true);
   await H.open('invguard', 12000);
   await until(`!!document.querySelector('#igMain [data-igbox="fc"], #igMain .sta-box')`, 12000, 'the boxes');
   const ig = await ev(`(() => { const p = document.getElementById('paneInvguard'), b = [...p.querySelectorAll('.sta-box')].find(e => /In FC transfer/.test(e.textContent)); return { box: b ? b.textContent.replace(/\\s+/g, ' ').trim() : '', foot: p.querySelector('.pk-foot').textContent.replace(/\\s+/g, ' ') }; })()`);
