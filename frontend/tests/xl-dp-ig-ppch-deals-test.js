@@ -618,8 +618,8 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
       .every(id => (html.match(new RegExp(`id="${id}"`, 'g')) || []).length === 1));
   }
   {
-    // Inventory Guard: the table framed (Status, its last column, never hidden), the picker in its heading; past 500
-    // products, pages of 500 — back to the first when the sort changes.
+    // Inventory Guard: the table framed (Status, its last column, never hidden), the picker in its heading; past 25
+    // products, pages of 25 (22 Dec 2026, Speed) — back to the first when the sort changes.
     const C = IGT.app();
     IGT.fixture(C);
     C.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; IG.shown = {}; renderInvGuard();`);
@@ -631,13 +631,13 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     C.run(`IG.shown = {}; renderInvGuard();`);
     const rows = h => (h.match(/<tr class="rb-row ig-tr"/g) || []).length;
     const h1 = C.els.igMain.innerHTML;
-    ok('…1,203 products: 500 on the page, "Rows 1–500 of 1,203 products · 500 a page", the count in the heading all 1,203', rows(h1) === 500 && /Rows 1–500 of 1,203 products · 500 a page/.test(h1)
+    ok('…1,203 products: 25 on the page, "Rows 1–25 of 1,203 products · 25 a page", the count in the heading all 1,203', rows(h1) === 25 && /Rows 1–25 of 1,203 products · 25 a page/.test(h1)
       && /<b>Products <span class="rb-count">1,203<\/span><\/b>/.test(h1) && /<div data-igpgt="igTable"><nav class="pk-pager"/.test(h1), [rows(h1), real]);
-    C.run(`IG.pgs.igTable.pg = 2; IG.shown = {}; renderInvGuard();`);
+    C.run(`IG.pgs.igTable.pg = 48; IG.shown = {}; renderInvGuard();`);
     const h2 = C.els.igMain.innerHTML;
-    ok('…page 3: rows 1,001–1,203, the 203 left', rows(h2) === 203 && /Rows 1,001–1,203 of 1,203 products/.test(h2) && /data-igopen="B0X0001000"/.test(h2) && !/data-igopen="B0X0000999"/.test(h2));
+    ok('…the last page: rows 1,201–1,203, the 3 left', rows(h2) === 3 && /Rows 1,201–1,203 of 1,203 products/.test(h2) && /data-igopen="B0X0001200"/.test(h2) && !/data-igopen="B0X0001199"/.test(h2));
     C.run(`IG.sort = { k: 'title', dir: 1 }; IG.shown = {}; renderInvGuard();`);
-    ok('…another sort: back to the first page', /Rows 1–500 of 1,203 products/.test(C.els.igMain.innerHTML) && C.run('IG.pgs.igTable.pg') === 0);
+    ok('…another sort: back to the first page', /Rows 1–25 of 1,203 products/.test(C.els.igMain.innerHTML) && C.run('IG.pgs.igTable.pg') === 0);
     const src = fs.readFileSync(path.join(APP, 'ads', 'inv-guard.js'), 'utf8');
     ok('…the page buttons are wired (data-pkpg inside the table\'s data-igpgt); under Both brands the picker and the pages do not open a brand', /e\.target\.closest\('\[data-igpgt\] \[data-pkpg\]'\)/.test(src)
       && /\[data-igrs\],\[data-igfo\],\.pk-colpick,\[data-pkpg\]'\)\) return false;/.test(src));

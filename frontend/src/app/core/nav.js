@@ -188,6 +188,7 @@ function showTab(which) {
     $('tab' + capId(t)).classList.toggle('on', which === t);
     $('pane' + capId(t)).classList.toggle('hide', which !== t);
   });
+  if (typeof adsPageTurn === 'function') adsPageTurn(changed ? prev : '', which);   // an Advertising page left: emptied (ads/ads-leave.js)
   $('settingsCard').classList.add('hide');
   $('accessCard').classList.add('hide');
   $('noAccess').classList.add('hide');

@@ -121,8 +121,23 @@ const wCell = (asin, wk) => {
   const r = WEEKLY.rows[asin] || (WEEKLY.rows[asin] = { brand: '', weeks: {} });
   return r.weeks[wk] || (r.weeks[wk] = {});
 };
-// Read audit/weekly, its weeklyrows chunks and audit/weeklylog from Firestore into WEEKLY and W_LOG.
-async function loadWeekly() {
+// The weeklyrows chunks 0 … n−1 (snapshots): the whole collection in ONE request (22 Dec 2026, Speed: it was a request per 60
+// products), then on its own any chunk the list does not hold (or every one, when the list cannot be read). A chunk left over
+// from a longer store (n and up) is not used.
+async function wChunks(n) {
+  let list = [];
+  try { list = (await getDocs(collection(db, 'weeklyrows'))).docs; } catch (e) { /* one by one, below */ }
+  const by = new Map(list.map(s => [String(s.id), s]));
+  return Promise.all(Array.from({ length: n }, (_, i) => by.get(String(i)) || getDoc(doc(db, 'weeklyrows', String(i)))));
+}
+// Read audit/weekly, its weeklyrows chunks and audit/weeklylog from Firestore into WEEKLY and W_LOG. Callers at the same time
+// share one read.
+let W_READING = null;
+function loadWeekly() {
+  if (!W_READING) W_READING = loadWeekly_().finally(() => { W_READING = null; });
+  return W_READING;
+}
+async function loadWeekly_() {
   // --- the store ---
   try {
     const meta = await getDoc(doc(db, 'audit', 'weekly'));
@@ -138,8 +153,7 @@ async function loadWeekly() {
     WEEKLY.check = d.check || null;              // the nightly cross-check's last verdict
     let rows = {};
     if (d.chunks) {
-      const got = await Promise.all(Array.from({ length: d.chunks },
-        (_, i) => getDoc(doc(db, 'weeklyrows', String(i)))));
+      const got = await wChunks(d.chunks);
       got.forEach(s => { if (s.exists()) Object.assign(rows, s.data().r || {}); });
     }
     WEEKLY.rows = rows;

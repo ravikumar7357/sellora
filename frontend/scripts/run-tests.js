@@ -54,7 +54,7 @@ const SECONDS = {
   'create-print-method-test.js': 28, 'image-errors-test.js': 28, 'listing-feed-test.js': 27, 'sellora-grid-chrome-test.js': 27,
   'create-sku-seq-test.js': 24, 'sellora-dashboard-chrome-test.js': 22, 'sellora-grid-paging-chrome-test.js': 19,
   'create-template-words-test.js': 18, 'sellora-page-fixes-chrome-test.js': 17, 'sellora-target-acos-chrome-test.js': 14,
-  'sellora-campaigns-chrome-test.js': 14, 'sellora-ads-figures-chrome-test.js': 14, 'smooth-test.js': 13, 'create-hand-edits-test.js': 12, 'create-sku-size-test.js': 12,
+  'sellora-ads-speed-chrome-test.js': 60, 'sellora-campaigns-chrome-test.js': 14, 'sellora-ads-figures-chrome-test.js': 14, 'smooth-test.js': 13, 'create-hand-edits-test.js': 12, 'create-sku-size-test.js': 12,
   'create-copyfrom-test.js': 11, 'create-family-parent-test.js': 11, 'create-row-text-test.js': 10, 'create-sku-auto-test.js': 9,
   'create-red-test.js': 9, 'create-no-false-errors-test.js': 8, 'create-category-test.js': 8, 'create-rules-test.js': 7, 'flat-file-test.js': 7,
   'create-quality-test.js': 7, 'planner-speed-test.js': 7, 'family-format-test.js': 6, 'create-team-rules-test.js': 6, 'create-size-word-test.js': 6,
@@ -110,6 +110,8 @@ for (const f of files) {
   let r = run(), tries = 1;
   while (r.status !== 0 && tries < ((FLAKY[f] && FLAKY[f].tries) || 1)) { r = run(); tries++; }
   const out = (r.stdout || '') + (r.stderr || '');
+  // what a suite measured ("MEASURED Overview, first opening: 21 requests"): said in the log, and as a note on the run (anyone can read it)
+  out.split(/\r?\n/).filter(l => /^\s*MEASURED\b/.test(l)).forEach(l => console.log(process.env.GITHUB_ACTIONS ? `::notice title=${f}::${l.trim().replace(/%/g, '%25')}` : l));
   const failed = out.split(/\r?\n/).filter(l => /^\s*FAIL\b/.test(l)).map(l => l.replace(/^\s*FAIL\s+/, '').trim());
   const ms = Date.now() - t0;
   const known = KNOWN_FAILING[f] || (FLAKY[f] && FLAKY[f].known);

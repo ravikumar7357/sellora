@@ -883,7 +883,11 @@ if (typeof document !== 'undefined' && document.addEventListener) {
       const email = String(user.email || '').toLowerCase();
       for (let i = 0; i < 144; i++) {
         if (!auth.currentUser || String(auth.currentUser.email || '').toLowerCase() !== email) return;
-        if (typeof ME !== 'undefined' && ME && ME.email === email && (ME.admin || (Array.isArray(ME.tabs) && ME.tabs.length))) { tkBellStart().catch(() => {}); return; }
+        if (typeof ME !== 'undefined' && ME && ME.email === email && (ME.admin || (Array.isArray(ME.tabs) && ME.tabs.length))) {
+          if (typeof adsSettled === 'function') await adsSettled();     // opened on an Advertising page: its figures first (ads/ads-loading.js; 22 Dec 2026)
+          tkBellStart().catch(() => {});
+          return;
+        }
         await new Promise(r => setTimeout(r, i < 120 ? 250 : 5000));
       }
     });

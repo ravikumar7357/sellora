@@ -109,7 +109,7 @@ let H = null;
     await H.Hm(`STA_WIN = '60'`);
     await go(t);
     const last = `document.querySelector('#${paneOf(t)} .adl-steps li:last-child')`;
-    const step = await until(`(() => { const a = document.querySelector('#${paneOf(t)} .adl'); return !!a && a.querySelectorAll('.adl-steps .is-done').length === 6 && ${last}.className === 'is-now' && /14 and 60 days/.test(${last}.textContent); })()`, 6000, t).then(() => true, () => false);
+    const step = await until(`(() => { const a = document.querySelector('#${paneOf(t)} .adl'); return !!a && a.querySelectorAll('.adl-steps .is-done').length === ${t === 'plc' ? 6 : 5} && ${last}.className === 'is-now' && /14 and 60 days/.test(${last}.textContent); })()`, 6000, t).then(() => true, () => false);
     ok(`${t}, 60 days picked: every other step ticked, still waiting for "14 and 60 days"`, step, JSON.stringify(await state(t)));
     await gone(t);
     await sleep(200);

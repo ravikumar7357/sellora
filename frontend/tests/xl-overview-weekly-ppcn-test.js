@@ -142,7 +142,7 @@ function yoySandbox(now) {
     const el = id => ({ id, value: '', textContent: '', innerHTML: '', dataset: {}, style: {}, hidden: false, className: '', options: [],
       classList: { add() {}, remove() {}, contains: () => false, toggle() {} }, addEventListener() {}, setAttribute() {}, getAttribute: () => null,
       querySelector: () => null, querySelectorAll: () => [], appendChild() {}, closest: () => null });
-    const base = { __now: Date.parse(now), $: id => els[id] || (els[id] = el(id)), console: { log() {}, warn() {}, error() {}, info() {} }, Intl, Math, JSON, Promise, Set, Map,
+    const base = { __now: Date.parse(now), adsLeft: () => false, $: id => els[id] || (els[id] = el(id)), console: { log() {}, warn() {}, error() {}, info() {} }, Intl, Math, JSON, Promise, Set, Map,
       Number, String, Object, Array, isFinite, isNaN, parseFloat, parseInt, Symbol, Proxy, Error, RegExp, encodeURIComponent, decodeURIComponent,
       setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0,
       localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, innerWidth: 1200,

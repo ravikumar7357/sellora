@@ -155,7 +155,7 @@ function renderHdaKpis(rows) {
     </div></div>`;
 }
 
-// Draw the HDA view: the threshold dropdown, the card, and the table of the 400 most recent records.
+// Draw the HDA view: the threshold dropdown, the card, and the table of records, the most recent first, 25 a page.
 function renderHda() {
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -174,7 +174,8 @@ function renderHda() {
   const head = '<thead><tr><th>Ran</th><th class="num">Days</th><th>Status</th><th>ASIN</th><th>Image</th>'
     + '<th>Product</th><th>Brand</th><th>Type</th><th class="num">Disc %</th><th>Where from</th>'
     + '<th>Run by</th><th>Note</th></tr></thead>';
-  const body = rows.slice(0, 400).map(r => {
+  const PG = adsPage('dHdaTable', rows.length, [$('dBrand').value, $('dFilter').value, sel.value]);
+  const body = rows.slice(PG.from, PG.to).map(r => {
     const [bg, fg] = (D_PLAN_COLOUR[r.t] || D_PLAN_PLAIN).split('|');
     const img = D_IMG[r.parent];
     const st = dHdaStatus(r.start, r.end);
@@ -207,9 +208,8 @@ function renderHda() {
     || `<tr><td colspan="12" class="muted" style="padding:14px">Nothing recorded yet. Press <b>+ Add ASIN</b> to record a discount you ran${D_HDA_MIN < 0 ? '' : ', or widen the threshold to pull in what is already on the planner'}.</td></tr>`)
     + '</tbody>';
   // --- the message line ---
-  dMsg(rows.length > 400
-    ? `${rows.length} record(s) · showing the 400 most recent · Export covers all of them.`
-    : `${rows.length} record(s) · click a row to open it.`);
+  dMsg(`${rows.length} record(s) · click a row to open it.${PG.on ? ' Export covers all of them.' : ''}`);
+  adsPager('dHdaTable', rows.length, 'records', renderHda);
   if (typeof pkTableKit === 'function') pkTableKit('dHdaTable', { page: 'deals-hda', picker: 'dHdaCols' });   // Stage 6: the table's frame
 }
 
@@ -681,6 +681,7 @@ function dSetMode(m) {
   $('dModeHda').classList.toggle('on', m === 'hda');
   // --- the cards and the controls that belong to one mode ---
   $('dPlanCard').classList.toggle('hide', m !== 'plan');
+  $('dPlanTablePg').classList.toggle('hide', m !== 'plan');
   $('dKpis').classList.toggle('hide', m !== 'plan');
   $('dEventsCard').classList.toggle('hide', m !== 'events');
   $('dDoneCard').classList.toggle('hide', m !== 'done');
@@ -694,6 +695,7 @@ function dSetMode(m) {
 }
 // Redraw whichever mode is open.
 function renderDealsAny() {
+  if (adsLeft('deals')) return;
   if (typeof dDataLine === 'function') dDataLine();
   if (D_MODE === 'events') renderEvents();
   else if (D_MODE === 'done') renderDone();
@@ -742,7 +744,7 @@ $('dExport').onclick = () => {
     return;
   }
   // --- Completed: every finished deal in the range ---
-  // Completed view: one row per finished deal, every row in the range — not just the 400 drawn.
+  // Completed view: one row per finished deal, every row in the range — not just the 25 drawn.
   if (D_MODE === 'done') {
     const cell1 = v => {
       const s = String(v == null ? '' : v);
@@ -808,7 +810,7 @@ $('dExport').onclick = () => {
 };
 
 /* ---------- Download Excel (3 Dec 2026, the page kit's pkExport; the button dXl, data-pkxl="deals") ----------
- * The mode on screen, as the brand and text filters leave it: EVERY row (not only the 300 / 400 drawn, as the CSV), a
+ * The mode on screen, as the brand and text filters leave it: EVERY row (not only the 25 drawn, as the CSV), a
  * product row's ASIN columns first (a parent row: the parent ASIN), dates as dates, discounts as percentages, counts as
  * numbers. The Summary: the dates the view covers, the filters, and the numbers of the mode's summary card. */
 // A stored time (a Date, a Firestore time, ms or text) as 'YYYY-MM-DD HH:mm UTC'; '' when there is none.
@@ -915,7 +917,7 @@ function dXlSpec() {
       totals: [['Deals finished', rows.length, 'int'], ['Parents involved', parents.size, 'int'], ['Days of discount', rows.reduce((s, r) => s + r.span.days, 0), 'int'],
         ['Average discount', discN ? Math.round(discSum / discN) : null, 'pct'], ['PED', byType.PED || 0, 'int'], ['COUPON', byType.COUPON || 0, 'int'],
         ['DEAL (deal, best deal, lightning)', (byType.DEAL || 0) + (byType['BEST DEAL'] || 0) + (byType.LIGHTNING || 0), 'int'], ['Price disc.', byType['PRICE DISC'] || 0, 'int']],
-      note: rows.length > 400 ? `The table draws the 400 most recent; this file has all ${rows.length}.` : '',
+      note: rows.length > ADS_ROWS ? `The table shows ${ADS_ROWS} rows a page; this file has all ${rows.length}.` : '',
       sheets: [pkSheet('Completed deals', pkProdCols(prodP).concat([['Brand', 'text', r => bName(r.brand)], ['Type', 'text', r => r.p.t],
         ['Discount', 'pct', r => (r.p.v ? Number(r.p.v) : null)], ['Started', 'date', r => r.span.start], ['Ended', 'date', r => r.span.end], ['Days', 'int', r => r.span.days],
         ['Planned in the week of', 'date', r => r.week], ['Run by', 'text', r => r.p.by], ['Image', 'text', r => D_IMG[r.parent]]]), rows)] });
@@ -935,7 +937,7 @@ function dXlSpec() {
         ['Days of discount', rows.reduce((s, r) => s + dHdaDays(r.start, r.end), 0), 'int'],
         ['Average discount', discs.length ? Math.round(discs.reduce((a, b) => a + b, 0) / discs.length) : null, 'pct'], ['Deepest', discs.length ? Math.max(...discs) : null, 'pct'],
         ['Running now', rows.filter(r => dHdaStatus(r.start, r.end) === 'Running').length, 'int'], ['Typed here', typed, 'int'], ['From planner', rows.length - typed, 'int']],
-      note: rows.length > 400 ? `The table draws the 400 most recent; this file has all ${rows.length}.` : '',
+      note: rows.length > ADS_ROWS ? `The table shows ${ADS_ROWS} rows a page; this file has all ${rows.length}.` : '',
       sheets: [pkSheet('HDA records', pkProdCols(r => ({ asin: r.asin || r.parent, parent: r.parent, sku: r.sku, title: r.name, brand: r.brand })).concat([
         ['Applies to', 'text', r => (r.asin ? 'this ASIN' : 'whole parent')], ['Brand', 'text', r => bName(r.brand)], ['Type', 'text', r => r.t], ['Discount', 'pct', r => r.v || null],
         ['Started', 'date', r => r.start], ['Ended', 'date', r => r.end], ['Days', 'int', r => dHdaDays(r.start, r.end)], ['Status', 'text', r => dHdaStatus(r.start, r.end)],
