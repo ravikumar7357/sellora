@@ -112,7 +112,7 @@ for (const f of files) {
   while (r.status !== 0 && tries < ((FLAKY[f] && FLAKY[f].tries) || 1)) { r = run(); tries++; }
   const out = (r.stdout || '') + (r.stderr || '');
   // what a suite measured ("MEASURED Overview, first opening: 21 requests"): said in the log, and as a note on the run (anyone can read it)
-  out.split(/\r?\n/).filter(l => /^\s*MEASURED\b/.test(l)).forEach(l => console.log(process.env.GITHUB_ACTIONS ? `::notice title=${f}::${l.trim().replace(/%/g, '%25')}` : l));
+  out.split(/\r?\n/).filter(l => /^\s*MEASURED\b/.test(l)).forEach(l => console.log(process.env.GITHUB_ACTIONS && !/PIC/.test(l) ? `::notice title=${f}::${l.trim().replace(/%/g, '%25')}` : l));
   const failed = out.split(/\r?\n/).filter(l => /^\s*FAIL\b/.test(l)).map(l => l.replace(/^\s*FAIL\s+/, '').trim());
   const ms = Date.now() - t0;
   const known = KNOWN_FAILING[f] || (FLAKY[f] && FLAKY[f].known);
