@@ -1293,7 +1293,7 @@
     try {
       const t = curTab(), C = PAGES[t] || {}, pane = C.brief ? paneOf(t) : null;
       if (pane && q(C.brief.map(x => `${selOf(x)}:not(.sx-brief):not(.sx-whole):not(:is(.sx-drawer,.sx-pop,.sx-alarm) *)`).join(), pane)) { toHelp(t, pane); pins(); gridPins(pane); }
-    } catch (e) { /* the pass says it */ }
+    } catch { /* the pass says it */ }
     schedule();
   }
   let pinPending = false;
