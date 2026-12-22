@@ -413,7 +413,7 @@ html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[data-pxdays]::after{display
   color:var(--muted);white-space:nowrap}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[data-pxdays]::after{content:attr(data-pxdays)}
 html.sx-on body.sx-ads .sx-dates .segbtn:is(.on,[aria-pressed="true"]) small,
-html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[aria-pressed="true"]::after{color:inherit}
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[aria-pressed="true"]::after{color:inherit;opacity:1}
 html.sx-on body.sx-ads .sx-bar .sx-dates .sd-toggle button.on{background:var(--brand-bg);color:var(--brand-ink)}
 html.sx-on body.sx-ads .sx-dates select{flex:none;width:auto;max-width:170px;height:var(--sx-ctl-h);min-height:var(--sx-ctl-h);margin:0}
 html.sx-on body.sx-ads .sx-dates input[type="date"]{flex:none;width:auto}

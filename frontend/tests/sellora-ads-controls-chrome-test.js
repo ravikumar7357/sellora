@@ -213,6 +213,7 @@ let H = null;
       return r.left < 0 || r.right > W + 0.5 || r.right > b.right + 0.5 || r.bottom > b.bottom + 0.5 || e.scrollWidth > e.clientWidth + 1 || [r.left + 4, (r.left + r.right) / 2, r.right - 4].some(x => { const t = document.elementFromPoint(x, y); return !t || !(e === t || e.contains(t)); }); });
     const L = P.querySelector('.sx-bar-l'), R = P.querySelector('.sx-bar-r'), lr = L && L.getBoundingClientRect(), rr = R && R.getBoundingClientRect();
     return { n: all.length, bad: bad.map(e => e.textContent.trim().slice(0, 30) || e.id), wide: document.documentElement.scrollWidth - W, bar: Math.round(bar.getBoundingClientRect().height), row: row ? Math.round(row.getBoundingClientRect().height) : 0,
+      past: document.documentElement.scrollWidth - W <= 1 ? [] : [...P.querySelectorAll('*')].filter(e => { if (!e.getClientRects().length || e.getBoundingClientRect().right <= W + 1) return false; for (let a = e.parentElement; a && a !== P; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') return false; return true; }).slice(0, 5).map(e => (e.className && e.className.baseVal === undefined ? '.' + e.className : e.tagName) + ' ' + Math.round(e.getBoundingClientRect().right)),
       cross: !!(lr && rr && rr.width && rr.left < lr.right - 1 && rr.top < lr.bottom - 1 && rr.bottom > lr.top + 1) }; })()`;
   const WIDTHS = [1440, 1280, 1100, 980, 820, 600, 390];
   for (const dev of [false, true]) {
@@ -229,6 +230,10 @@ let H = null;
       console.log(`  (${title}${dev ? ', developer setting' : ''}: bar height by width ${got.map(([w, x]) => w + ':' + x.bar + (x.row ? '/' + x.row : '')).join(' ')})`);
       const off = got.filter(([, x]) => !x.n || x.bad.length || x.wide > 1 || x.cross);
       ok(`${title}${dev ? ', developer setting on (the greyed ranges too)' : ''}: ${got[0][1].n} date controls, whole and clickable at ${WIDTHS.join(', ')} px`, !off.length, off);
+      // the bar stays on screen while the page scrolls (above 860 px), so it stays slim: one line of dates on a full window (two
+      // on Product Performance, with the days compared at its end), never more than two at 1280
+      const h = w => got.find(([x]) => x === w)[1];
+      if (!dev) ok(`${title}: the bar stays slim (${tab === 'ppcn' ? 'two lines' : 'one line'} of dates at 1440 px, two at most at 1280)`, h(1440).row <= (tab === 'ppcn' ? 105 : 60) && h(1280).row <= 105 && h(1280).bar <= 190, got.map(([w, x]) => `${w}: ${x.bar}/${x.row}`));
     }
   }
   await ev(`localStorage.removeItem('sellora.dev')`);
