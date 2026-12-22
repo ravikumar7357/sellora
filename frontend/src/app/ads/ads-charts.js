@@ -4,8 +4,8 @@
  * happens here. Each of the three blocks below draws inside its own try and hides itself if it cannot; the old KPI
  * card (tKpis) is hidden only while the boxes are showing, and comes straight back if they fail.
  * Does: the boxes (tBoxes) show the same totals as the table's Total column — T_ROWS over renderTrends' own total and
- * adTot — with the change from the previous COMPLETE period (never the running one: the rule wWeekDone applies) and a
- * sparkline. The two charts (tCharts) draw ad spend against ad sales, and ACoS against TACoS, over the complete periods
+ * adTot — with the change from the previous COMPLETE period (never the running one: the rule wWeekDone applies; Yesterday alone:
+ * from the same day last week) and a sparkline. The two charts (tCharts) draw ad spend against ad sales, and ACoS against TACoS, over the complete periods
  * that have ad figures. Campaign performance (tCamp) rolls the 30-day ad-group cache that Search Terms reads up per
  * campaign and judges each one against the break-even ACoS Search Terms already works out (cpPace, cpBreakEven), with
  * what is left after the ads. READ-ONLY: nothing here saves anything, and nothing changes anything at Amazon.
@@ -274,8 +274,10 @@ const ADSX = (() => {
     });
     return { per, missing: brands.filter(b => !have.includes(b)) };
   }
+  // The line under a value on Yesterday: the day it is compared with, "vs Sun 13 Dec".
+  const vsTxt = c => 'vs ' + tWeekday(c.was);
   // The Sessions box. Not one of the table's measures, so it opens nothing.
-  function sessBox(b, a, finished, firstPartial, span) {
+  function sessBox(b, a, finished, cmpOf, span) {
     const box = (v, pill, note, sp, cap) => `<div class="adx-box adx-static" style="--c:var(--adx-${b.c})">`
       + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.sessions}</svg></span>Sessions<span class="adx-i" title="${esc(b.tip)}">i</span></div>`
       + `<div class="adx-v"><b>${v}</b>${pill}</div><div class="adx-note" title="${esc(note)}">${cap || esc(note)}</div>${sp}</div>`;
@@ -284,21 +286,22 @@ const ADSX = (() => {
     // Amazon's daily sessions, once loaded, answer every view; without them it is the weekly cache, which has no Day view.
     const daily = !!(T_MATCH.biz && T_MATCH.biz.d);
     if (!daily) {
+      if (T_COPY) return blank('loading the sessions…');
       if (T_GRAN === 'day') return blank('weekly figures: pick Week, Month or Quarter');
       if (SESS.st === 'idle' || SESS.st === 'loading') return blank('loading the sessions…');
       if (SESS.st === 'failed') return blank('the sessions could not be read');
     }
     // (the comparison may read periods outside the view — a view of the last full period compares it with the one before)
-    const s = sessPer([...new Set(a.keys.concat(finished))].sort());
+    const s = sessPer([...new Set(a.keys.concat(finished, tOneDay() ? a.keys.map(k => sdShift(k, -7)) : []))].sort());
     if (!s) return blank('no sessions for these brands yet');
     const known = a.keys.filter(k => s.per[k] != null);
     if (!known.length) return blank(daily ? 'Amazon has no sessions for these dates yet' : 'older than the 26 weeks the sessions cover');
     const pts = finished.filter(k => s.per[k] != null);
-    const cmp = pts.length > 1 && pts[pts.length - 2] !== firstPartial;
-    const pill = cmp ? pillOf(s.per[pts[pts.length - 1]], s.per[pts[pts.length - 2]], false, b.up, pts[pts.length - 1], pts[pts.length - 2]) : '';
+    const c = cmpOf(pts, k => s.per[k] != null);
+    const pill = c ? pillOf(s.per[c.now], s.per[c.was], false, b.up, c.now, c.was) : '';
     const note = (known.length === a.keys.length ? tSpanName(a.keys.length) : `over ${known.length} of ${span(a.keys.length)} with sessions`)
       + (s.missing.length ? ` · none for ${s.missing.map(x => BRAND_NAME[x] || x).join(', ')}` : '');
-    const cap = known.length === a.keys.length ? '' : `<span class="adx-chip">${known.length} of ${esc(span(a.keys.length))}</span>`;
+    const cap = known.length === a.keys.length ? (c && c.day ? esc(vsTxt(c)) : '') : `<span class="adx-chip">${known.length} of ${esc(span(a.keys.length))}</span>`;
     return box(Math.round(known.reduce((t, k) => t + s.per[k], 0)).toLocaleString('en-US'), pill, note, spark(pts.map(k => s.per[k])), cap);
   }
 
@@ -319,6 +322,14 @@ const ADSX = (() => {
     // Fewer periods than the span asked for means the store starts inside the first one: it may hold only a few of its
     // days, so it is never the period a change is measured against.
     const firstPartial = !rg.from && keys.length < rg.n ? keys[0] : null;
+    // The two periods a change is worked out from: { now, was }, or null when there is nothing to compare. pts = the complete
+    // periods with a figure. Yesterday on its own: against the same day last week (placement.js, tOneDay), when both have one.
+    const one = tOneDay() && keys.length === 1;
+    const cmpOf = (pts, has) => {
+      if (one) { const now = keys[0], was = sdShift(now, -7); return has(now) && has(was) ? { now, was, day: true } : null; }
+      const n = pts.length;
+      return n > 1 && pts[n - 2] !== firstPartial ? { now: pts[n - 1], was: pts[n - 2] } : null;
+    };
     // Window and scope under each value (Stage 4): the calendar days of the periods in view (cut to the custom dates and to
     // today) and the brand(s): "last 26 weeks · calendar 1 Jun–29 Nov · both brands".
     const scopeTxt = (() => {
@@ -328,23 +339,24 @@ const ADSX = (() => {
       return [adsKit(() => pkWinTxt('calendar', a, z)), adsKit(() => pkBrandsTxt(brandsInView()))].filter(Boolean).join(' · ');
     })();
     const boxes = BOXES.map(b => {
-      if (b.k === 'sessions') return sessBox(b, a, finished, firstPartial, span);
+      if (b.k === 'sessions') return sessBox(b, a, finished, cmpOf, span);
       const r = rowOf(b.k);
       // --- the value: exactly the table's Total / Avg cell ---
       const v = r.ad ? (adAny ? r.get(adTot) : null) : r.get(total);
-      // --- the change: the last complete period against the one before it ---
+      // --- the change: the last complete period against the one before it (one day: against the same day last week) ---
       const pts = finished.filter(k => !r.ad || adKnown[k]);
-      const cmp = pts.length > 1 && pts[pts.length - 2] !== firstPartial;
-      const now = cmp ? r.get(agg[pts[pts.length - 1]]) : null;
-      const was = cmp ? r.get(agg[pts[pts.length - 2]]) : null;
-      const pill = cmp ? pillOf(now, was, r.pct, b.up, pts[pts.length - 1], pts[pts.length - 2]) : '';
+      const c = cmpOf(pts, k => !!agg[k] && (!r.ad || adKnown[k]));
+      const pill = c ? pillOf(r.get(agg[c.now]), r.get(agg[c.was]), r.pct, b.up, c.now, c.was) : '';
       // --- the line under the value ---
       // One short line (UI 1): the stretch; the full sentence, the window and the brands are in its tip. Ad figures that miss
       // some periods are said once, by the chip above the boxes ("12 of 13 weeks"), not on every box.
       const note = (!r.ad || adAll ? tSpanName(keys.length)
         : adAny ? `over ${covered.length} of ${span(keys.length)} with ad figures`
         : 'no ad figures in this span') + (scopeTxt ? ' · ' + scopeTxt : '');
-      const cap = esc(!r.ad || adAny ? tSpanName(keys.length) : 'no ad figures in this span');
+      const cap = esc(r.ad && !adAny ? 'no ad figures in this span' : c && c.day ? vsTxt(c) : tSpanName(keys.length));
+      // The newest day's ad sales are not final: Amazon credits a sale to the day of the click, for days after it.
+      const soon = one && b.k === 'adSales' && v != null
+        ? '<div class="adx-note"><span class="adx-chip" title="Amazon keeps adding sales to earlier clicks for about a week, so this figure still grows (and ACoS still falls)">still coming in</span></div>' : '';
       // The ACOS box names the campaigns' break-even once Campaign performance has worked it out (last 30 days).
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
@@ -353,16 +365,18 @@ const ADSX = (() => {
         + `<span class="adx-hint">${esc(T_GRAN)} by ${esc(T_GRAN)} ↓</span>`
         + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(boxName(r.t))}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
         + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b>${pill}</div>`
-        + `<div class="adx-note" title="${esc(beNote ? beNote + ' · ' + note : note)}">${beNote ? esc(beNote) : cap}</div>${spark(pts.map(k => r.get(agg[k])).filter(x => x != null))}</div>`;
+        + `<div class="adx-note" title="${esc(beNote ? beNote + ' · ' + note : note)}">${beNote ? esc(beNote) : cap}</div>${soon}${spark(pts.map(k => r.get(agg[k])).filter(x => x != null))}</div>`;
     }).join('');
     const head = $('tKpis').querySelector('.kpihead');
     const name = head && head.querySelector('.kpiname'), when = head && head.querySelector('.kpiwhen');
     // The change's two periods, by name; and, when the sales figures stop early, where — so a part week is never read as a fall.
     const pk = pts => (pts.length > 1 ? ` (${esc(tPeriodLabel(pts[pts.length - 1]))} against ${esc(tPeriodLabel(pts[pts.length - 2]))})` : '');
+    const chg = one ? `against the same day last week (${esc(tWeekday(keys[0]))} against ${esc(tWeekday(sdShift(keys[0], -7)))})`
+      : `the last complete ${T_GRAN} against the one before${pk(finished)}`;
     const behind = SALES_END && SALES_END < sdShift(sdToday(), -1) ? SALES_END : '';
     const adChip = adAny && !adAll ? ` · <span class="adx-chip adx-adcover" title="The ad figures (spend, ad sales, ACoS, TACoS, ROAS, organic share, clicks) cover ${covered.length} of the ${esc(span(keys.length))} in view">${covered.length} of ${esc(span(keys.length))}</span> with ad figures` : '';
-    $('tBoxes').innerHTML = `<div class="adx-meta"><span><b>${name ? name.innerHTML : ''}</b>${adChip} · the coloured change is the last complete ${T_GRAN} against the one before${pk(finished)}`
-      + `${behind ? ` — a ${T_GRAN} is complete only when every one of its days has sales data` : ''}</span>`
+    $('tBoxes').innerHTML = `<div class="adx-meta"><span><b>${name ? name.innerHTML : ''}</b>${adChip} · the coloured change is ${chg}`
+      + `${behind && !one ? ` — a ${T_GRAN} is complete only when every one of its days has sales data` : ''}</span>`
       + `<span>${when ? when.innerHTML : ''}</span></div><div class="adx-boxes">${boxes}</div>`;
     if (!FX.counted) {
       FX.counted = true;
@@ -652,21 +666,23 @@ const ADSX = (() => {
   /* ---------- each chart's own period: its toggle and its "Last N" ---------- */
   // money / pct are the two line charts, bars the bar chart. Each keeps its own period and stretch for the visit, apart from
   // the page's (which the boxes and Performance Overview follow); a new period keeps about the same stretch of time.
-  // n is a number, or 'custom' with from / to; off = the lines switched off in its legend.
+  // n is a number (end: the last period to show, '' = the newest), or 'custom' with from / to; off = the lines switched off in its legend.
   const CH = { money: { g: 'week', n: 26, off: {} }, pct: { g: 'week', n: 26, off: {} }, bars: { g: 'week', n: 26, off: {} } };
   const PLOT = { money: 'tChartMoney', pct: 'tChartPct', bars: 'tBarsPlot' };
-  // ONE WINDOW FOR THE PAGE (18 Nov 2026): until a chart's own period or stretch is picked by hand (own), it opens on the
-  // page's opening stretch — the weeks the ad figures cover (placement.js, tSpanAuto) — so the charts and the boxes agree.
-  // 30 Nov audit (the cards and the bar chart told two stories): the charts follow the page's OWN stretch and period — the one
-  // on screen, also once it is picked by hand — not only the stretch the page opened on; a chart set by hand keeps its own.
+  // ONE WINDOW FOR THE PAGE (18 and 30 Nov 2026: the cards and the bar chart told two stories): the charts follow the page's own
+  // stretch and period, the one on screen; a chart set by hand (own) keeps its own.
+  // ONE PERIOD ALONE (22 Dec 2026: the page opens on Yesterday) draws an almost empty chart, so the charts then also show the
+  // periods leading up to it, this many in all and none after it (end): 14 days for Yesterday.
+  const LEAD = { day: 14, week: 13, month: 12, quarter: 8 };
   function chFollow() {
     let r;
     try { r = tRange(); } catch (e) { return; }
     Object.values(CH).forEach(st => {
       if (st.own) return;
       st.g = T_GRAN;
+      st.end = r.n === 1 ? tSeries().keys[0] || '' : '';
       if (r.from) Object.assign(st, { n: 'custom', from: r.from, to: r.to });
-      else st.n = Math.max(2, Number(r.n) || 26);
+      else st.n = r.n === 1 ? LEAD[T_GRAN] : Number(r.n) || 26;
     });
   }
   const GRANS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Qtr']];
@@ -686,7 +702,7 @@ const ADSX = (() => {
     return withGran(st.g, () => {
       const own = st.n === 'custom', rg = own ? tDates(st.from, st.to) : null;
       const s = tSeries(own ? rg : { n: 1e9 });
-      const keys = own ? s.keys : Object.keys(s.agg).sort().slice(-st.n);
+      const keys = own ? s.keys : Object.keys(s.agg).sort().filter(k => !st.end || k <= st.end).slice(-st.n);
       const covered = keys.filter(k => s.adKnown[k]);
       const sum = list => {
         const t = new Array(T_LEN).fill(0);
@@ -1407,5 +1423,5 @@ const ADSX = (() => {
       only: CAMP.only ? CAMP.only.t : '', at: CAMP.at, verdict, stock: campStock };
   }
 
-  return { draw, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp };
+  return { draw, preload: startLoad, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp };
 })();

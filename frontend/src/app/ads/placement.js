@@ -390,24 +390,49 @@ $('plcCsv').onclick = () => {
 // Are there any figures to draw? And the loading screen until there are (ads/ads-loading.js; done: the steps finished).
 const tHave = () => !!(TREND.at || Object.keys(TREND.d.SP).length || Object.keys(TREND.d.CPC).length);
 const tLoadScreen = done => adsKit(() => adsLoadOn('trends', { steps: adsLoadSteps(['Saved figures', "Last night's figures"], done) }));
-// Called when the Ad Console opens: load the cached snapshot, draw, fold in last night's run (at most every
-// ten minutes), and collect any ad reports Amazon has finished since last time.
+/* OPENS ON YESTERDAY, NEVER ON OLD FIGURES (22 Dec 2026).
+ * A NEW VISIT is the page loaded again, or Amazon's day changed since the Overview was last opened (a tab left open overnight).
+ * It opens on Yesterday, whatever range another Ads page was on; a range picked here stays until the next visit.
+ * T_WAIT: the loading screen is up and renderTrends draws nothing, because what is held does not reach yesterday (tFresh). It
+ * ends when last night's figures are in, or could not be had (tNightlyShow says so); T_SEEN is the day that last happened, so
+ * the page is hidden for this at most once a day. */
+let T_VISIT = '', T_WAIT = false, T_SEEN = '';
+// The wait is over: the page may draw.
+function tWaitEnd() {
+  T_WAIT = false;
+  T_SEEN = sdToday();
+}
+// Called when the Ad Console opens: load the cached snapshot, draw it when it is fresh, fold in last night's run (at most
+// every ten minutes), and collect any ad reports Amazon has finished since last time.
 async function ensureTrends() {
-  // --- the cached snapshot ---
-  if (!tHave()) {
-    tMsg('Loading…');
-    tLoadScreen(0);
-    await loadTrends();
-    tMsg('');
-    if (!tHave()) tLoadScreen(1);   // nothing stored: the loading screen stays until last night's figures are in
+  const today = sdToday();
+  if (T_VISIT !== today) {
+    T_VISIT = today;
+    tRangeApply('y');
   }
-  // the date range picked last on an Ads page this visit (Stage 5), as this page's period and stretch
-  adsKit(() => pkRangeAdopt(tRangeKey(), k => k in T_RANGE, tRangeApply));
+  // --- the cached snapshot: this browser's own copy when it is fresh, else the shared one ---
+  if (!T_BUSY && !tFresh() && T_SEEN !== today && !tCopyLoad()) {
+    T_WAIT = true;
+    tLoadScreen(tHave() ? 1 : 0);
+    tRangeBar();
+    adsKit(() => ADSX.preload());   // what the page reads besides these figures starts now, not after them
+    if (!tHave()) {
+      tMsg('Loading…');
+      await loadTrends();
+      tMsg('');
+      if (!tFresh() && T_WAIT) tLoadScreen(1);
+    }
+    if (tFresh()) tWaitEnd();
+  }
   renderTrends();
   // --- last night's run ---
   // Fold in last night's run before anything else, so the tab is current on arrival rather than one
   // click later. Throttled: flicking between tabs must not re-read the sheets every time.
-  if (!T_BUSY && Date.now() - T_NIGHT_RUN > 600000) await tNightlyShow();
+  if (!T_BUSY && (Date.now() - T_NIGHT_RUN > 600000 || tPtDay(T_NIGHT_RUN) !== today)) await tNightlyShow();
+  if (T_WAIT) {                    // a run made by another page a moment ago, or a Refresh under way: nothing more to wait for
+    tWaitEnd();
+    renderTrends();
+  }
   adsKit(() => adsLoadOff('trends'));
   // --- queued ad reports ---
   // One cheap sweep for reports Amazon has finished since last time. This is what makes the
@@ -434,9 +459,11 @@ async function tNightlyShow() {
   try {
     res = await Promise.race([run.then(v => ({ v })), new Promise(r => setTimeout(() => r({ late: true }), T_NIGHT_WAIT))]);
   } catch (e) { res = { err: String((e && e.message) || e) }; }
+  tWaitEnd();                      // whatever came of it: from here the page shows what it has, and says what is missing
   const stored = TREND.at ? ` Showing what was stored (sales as at ${TREND.at}).` : ' Showing what was stored.';
   if (res.late) {
     tMsg(`Last night's figures are taking over ${Math.round(T_NIGHT_WAIT / 1000)} seconds to come back from the backend.${stored} They are folded in if they arrive.`, true);
+    renderTrends();
     run.then(v => { if (!$('paneTrends').classList.contains('hide')) { renderTrends(); tMsg(tNightlyWords(v)); } }, e => tMsg('Last night\'s figures could not be brought in: ' + String((e && e.message) || e) + '.' + stored, true));
     return;
   }
@@ -448,7 +475,7 @@ async function tNightlyShow() {
 function tNightlyWords(from) {
   const amz = T_MATCH.biz || T_MATCH.ads;
   const miss = T_NIGHT_ERR.length ? ` Could not be read: ${T_NIGHT_ERR.join('; ')}.` : '';
-  const behind = tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
+  const behind = tBehind();
   return (from ? `${behind ? 'Brought in' : 'Up to date —'} nightly run of ${from}, plus today read live.`
     + (amz ? ` Sales and ads are Amazon's own totals (as at ${amz.at || '?'}) wherever Amazon has published them.` : '')
     : `Nothing new from last night's run — showing what was stored${TREND.at ? ` (sales as at ${TREND.at})` : ''}.`)
@@ -806,18 +833,24 @@ function tPrevKey(k, agg) {
   const all = Object.keys(agg).sort(), i = all.indexOf(k), p = i > 0 ? all[i - 1] : '';
   return p && tPeriodKey(sdShift(tKeyEnd(p), 1)) === k ? p : '';
 }
+/* ONE DAY IS COMPARED WITH THE SAME DAY LAST WEEK (22 Dec 2026): a Sunday against the Saturday before it says more about the
+ * weekend than about the ads (20 Dec 2026: sales up 0.1 % on the Saturday, down 4.0 % on the Sunday before). Only when Yesterday
+ * is on screen alone; every other view keeps its last period against the one just before. */
+const tOneDay = () => T_GRAN === 'day' && tRange().n === 1;
+// "Sun 20 Dec": a day with its weekday (the comparison is by weekday).
+const tWeekday = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T00:00:00Z').getUTCDay()] + ' ' + tDayTxt(d);
 // The "vs prev" row under a T_ROWS row of the Performance Overview table, or '' for a row that has none.
 function tChgRow(row, keys, agg, adKnown) {
   if (!(row.k in T_CHG)) return '';
-  const today = sdToday();
+  const today = sdToday(), one = tOneDay();
   const cells = keys.map(k => {
-    const p = tPrevKey(k, agg), run = tKeyEnd(k) >= today;
+    const wk = one ? sdShift(k, -7) : '', p = !one ? tPrevKey(k, agg) : agg[wk] ? wk : '', run = tKeyEnd(k) >= today;
     const ok = p && !run && (!row.ad || (adKnown[k] && adKnown[p]));
     const h = ok ? tChg(row, row.get(agg[k]), row.get(agg[p]), T_CHG[row.k]) : '';
-    const tip = run ? 'Still running: compared once it is over' : !p ? 'The period before is not on this page' : !ok ? 'No ad figures for one of the two periods' : 'Against the ' + T_GRAN + ' just before';
+    const tip = run ? 'Still running: compared once it is over' : !p ? 'The period before is not on this page' : !ok ? 'No ad figures for one of the two periods' : one ? 'Against ' + tWeekday(p) + ', the same day last week' : 'Against the ' + T_GRAN + ' just before';
     return `<td class="num" title="${tip}">${h || '<span class="muted">—</span>'}</td>`;
   }).join('');
-  return `<tr class="t-chg"><td class="frz">vs prev</td><td class="num"></td>${cells}</tr>`;
+  return `<tr class="t-chg"><td class="frz">${one ? 'vs last week' : 'vs prev'}</td><td class="num"></td>${cells}</tr>`;
 }
 
 // Format one table value by its row's kind; null is a muted dash.
@@ -830,33 +863,13 @@ function tFmt(row, v) {
   return Math.round(v).toLocaleString('en-US');
 }
 
-/* ONE WINDOW FOR THE PAGE (the TrainAdz comparison, 18 Nov 2026: "Overview mixes 26 weeks of sales with 14 weeks of ad
- * figures"). Until the stretch is picked by hand, the page opens on the longest "Last N weeks" whose finished weeks all have
- * ad figures — the running week is in every "Last N" and has none until the night's reports land — so the sales, the boxes
- * and the charts speak for the same weeks as the ad figures. T_SPAN_AUTO says what it chose (shown under "Data as of"). */
-let T_SPAN_AUTO = null, T_SPAN_TOUCHED = false;
-function tSpanAuto() {
-  if (T_SPAN_TOUCHED || T_GRAN !== 'week' || !TREND.adFrom || !TREND.adTo) return;
-  const s = $('tSpan');
-  if (!s || s.value === 'custom') return;
-  let first = wKeyOfDate(TREND.adFrom), n = 0;
-  if (first < TREND.adFrom) first = sdShift(first, 7);
-  for (let k = first; sdShift(k, 6) <= TREND.adTo; k = sdShift(k, 7)) n++;
-  if (!n) return;
-  // n finished weeks with ad figures, plus the running week; "Last full week" (1) is a finished week alone
-  const opts = T_SPANS.week.filter(v => v === 1 || v - 1 <= n);
-  const v = opts[opts.length - 1];
-  if (String(v) !== s.value) s.value = String(v);
-  T_SPAN_AUTO = { n: v, weeks: n };
-}
-
 // Draw the Ad Console: the card over the visible span, the chart, and the metrics × periods table.
 function renderTrends() {
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-  if (tHave()) adsKit(() => adsLoadOff('trends'));   // before the charts, so they can measure themselves
-  try { tSpanAuto(); } catch (e) { /* the page keeps the stretch it has */ }
   tRangeBar();
+  if (T_WAIT) return;                                // old figures are never drawn: the loading screen stays (ensureTrends)
+  if (tHave()) adsKit(() => adsLoadOff('trends'));   // before the charts, so they can measure themselves
   // --- the periods and their totals ---
   const { keys, agg, adKnown } = tSeries();
   const total = new Array(T_LEN).fill(0);
@@ -903,7 +916,7 @@ function renderTrends() {
   // The "Data as of" bar (ads/ads-numbers.js), one look on every Ads page.
   adsAsOfPaint('tAsOf', $('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value], $('tBrand').value);
   // Sales figures that stop before yesterday (a stuck nightly) are said here, on the line the boxes repeat.
-  const behind = tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
+  const behind = tBehind();
   const behindTxt = behind ? ` · <b class="ui-neg">sales data ends ${esc(tDayTxt(behind))}</b>` : '';
   $('tKpis').innerHTML = `<div class="kpi" style="flex-basis:100%">
     <div class="kpihead"><span class="kpiname">${esc(BRAND_NAME[$('tBrand').value] || 'Both brands')} — ${tSpanName(keys.length)}${keys.length ? ' · ' + esc(tRangeText({ from: keys[0], to: tKeyEnd(keys[keys.length - 1]) })) : ''}</span>
@@ -1089,11 +1102,13 @@ function tDatesFill(f, t, r) {
   if (!f.value) f.value = (r && r.from) || b.from;
   if (!t.value) t.value = (r && r.to) || b.to;
 }
-// How the page's stretch reads: "last 26 weeks" — or, for "Last 1", "the last full week" / "yesterday".
+// How the page's stretch reads: "last 26 weeks" — or, for "Last 1", "the last full week" / "yesterday". When yesterday's sales
+// are not in, the day on screen is the last one that has them (tSeries), and it is not called yesterday.
+const tBehind = () => tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
 function tSpanName(n) {
   const r = tRange();
   if (r.from) return tRangeText(r);
-  if (r.n === 1) return T_GRAN === 'day' ? 'yesterday' : 'the last full ' + T_GRAN;
+  if (r.n === 1) return T_GRAN !== 'day' ? 'the last full ' + T_GRAN : tBehind() ? 'the last day with sales' : 'yesterday';
   return `last ${n} ${T_GRAN}${n === 1 ? '' : 's'}`;
 }
 /* Stage 5: the Ads pages' seven date ranges on the Overview, each one of the page's own period and "Last N": Yesterday = Day ·
@@ -1119,7 +1134,13 @@ function tRangeBar() {
   const el = $('tRangeSeg');
   if (!el) return;
   el.innerHTML = adsKit(() => pkRangeChips({ cur: tRangeKey(), of: k => {
-    const D = tRangeDays(k);
+    // while old figures wait to be replaced, the days are the calendar's, not the ones the old store ends on
+    const D = T_WAIT ? pkRangeDays(k) : tRangeDays(k);
+    if (D && k === 'y') {
+      const real = D.from === sdShift(sdToday(), -1);
+      return { attr: 'data-trange="y"', small: (real ? '' : 'latest: ') + tWeekday(D.from),
+        title: real ? '' : `Yesterday's sales are not in yet: ${tWeekday(D.from)} is the last day that has them` };
+    }
     return D ? { attr: `data-trange="${k}"`, from: D.from, to: D.to, kind: 'calendar' } : { off: 'no figures for these days yet', soon: 'no figures yet' };
   } })) || '';
 }
@@ -1127,7 +1148,6 @@ function tRangeBar() {
 function tRangeApply(k) {
   const x = T_RANGE[k];
   if (!x) return false;
-  T_SPAN_TOUCHED = true;
   T_GRAN = x[0];
   ['Day', 'Week', 'Month', 'Quarter'].forEach(y => { if ($('tGran' + y)) $('tGran' + y).classList.toggle('on', y.toLowerCase() === x[0]); });
   $('tSpan').innerHTML = tSpanOptions(x[0], x[1]);
@@ -1145,7 +1165,6 @@ const tRangeKeep = () => { const k = tRangeKey(); if (k) adsKit(() => pkRangeSet
 if ($('tRangeSeg')) $('tRangeSeg').addEventListener('click', e => { const b = e.target.closest('[data-trange]'); if (b && !b.disabled) tRangePick(b.dataset.trange); });
 function tSetGran(g) {
   const from = T_GRAN;
-  if (from !== g) T_SPAN_TOUCHED = true;
   T_GRAN = g;
   ['Day', 'Week', 'Month', 'Quarter'].forEach(x => $('tGran' + x).classList.toggle('on', x.toLowerCase() === g));
   // A new period keeps about the same stretch of time — 26 weeks become 6 months, not 26 months.
@@ -1160,7 +1179,6 @@ function tSetGran(g) {
 ['Day', 'Week', 'Month', 'Quarter'].forEach(x => { $('tGran' + x).onclick = () => tSetGran(x.toLowerCase()); });
 // "Custom dates…" shows the two days (the last 30 days to start with); either one changing redraws, like the list.
 function tSpanChange() {
-  T_SPAN_TOUCHED = true;
   const on = $('tSpan').value === 'custom', box = $('tCustom');
   if (box) {
     box.classList.toggle('hide', !on);
@@ -1173,8 +1191,15 @@ $('tBrand').addEventListener('change', renderTrends);
 $('tSpan').addEventListener('change', tSpanChange);
 ['tFrom', 'tTo'].forEach(id => { if ($(id)) $(id).addEventListener('change', renderTrends); });
 $('tRefresh').onclick = trendsRefresh;
+// Back on a tab left open since an earlier day, with the Overview on it: a new visit (ensureTrends), not that day's figures.
+if (typeof document !== 'undefined' && document && document.addEventListener) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && T_VISIT && T_VISIT !== sdToday() && !$('paneTrends').classList.contains('hide')) ensureTrends();
+  });
+}
 // Export: the metrics × periods table as a CSV, with the ratios to two decimals and the counts rounded.
 $('tExport').onclick = () => {
+  if (T_WAIT) return;                                // nothing on screen yet to export
   const { keys, agg } = tSeries();
   const total = new Array(T_LEN).fill(0);
   keys.forEach(k => { for (let i = 0; i < T_LEN; i++) total[i] += agg[k][i]; });

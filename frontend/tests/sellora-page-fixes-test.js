@@ -21,7 +21,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
 const SRC = f => fs.readFileSync(path.join(APP, f), 'utf8');
-const KIT = SRC('core/page-kit.js'), CHARTS = SRC('ads/ads-charts.js'), PPCN = SRC('ads/ppc-new.js'), PLC = SRC('ads/placement.js');
+const KIT = SRC('core/page-kit.js'), CHARTS = SRC('ads/ads-charts.js'), PPCN = SRC('ads/ppc-new.js'), PLC = SRC('ads/placement.js'), NUMS = SRC('ads/ads-numbers.js');
 const NAV = SRC('core/nav.js'), HTML = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8');
 
 // One top-level function or const of a file, cut out by its name: a function to its closing brace; a const to the line before the
@@ -177,7 +177,8 @@ console.log('== 3. "vs previous": the days just before, good or bad ==');
   C.sdShift = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
   C.sdToday = () => '2026-12-17';
   C.T_GRAN = 'week';
-  vm.runInContext([cut(PLC, 'tPeriodKey'), cut(PLC, 'tKeyEnd'), cut(PLC, 'T_CHG'), cut(PLC, 'tChg'), cut(PLC, 'tPrevKey'), cut(PLC, 'tChgRow')].join('\n')
+  C.span = 26;
+  vm.runInContext('const tRange = () => ({ n: span });\n' + [cut(NUMS, 'ADS_MON'), cut(NUMS, 'tDayTxt'), cut(PLC, 'tOneDay'), cut(PLC, 'tWeekday'), cut(PLC, 'tPeriodKey'), cut(PLC, 'tKeyEnd'), cut(PLC, 'T_CHG'), cut(PLC, 'tChg'), cut(PLC, 'tPrevKey'), cut(PLC, 'tChgRow')].join('\n')
     + '\nthis.T = { tChg, tPrevKey, tChgRow };', C);
   const T = C.T;
   // Sunday–Saturday weeks, the week of 13 Dec still running on 17 Dec
@@ -192,6 +193,15 @@ console.log('== 3. "vs previous": the days just before, good or bad ==');
   ok('ACOS in points, a fall green (30 → 25: ▼ 5.0 pt good); none where a period has no ad figures', /t-chg-up">▼ 5\.0 pt/.test(ar) && /No ad figures for one of the two periods/.test(ar), ar);
   ok('only Sales, Ad Spend, ACOS, Order items and CVR get the row; spend is neither good nor bad', T.tChgRow({ k: 'roas', get: v => v[0] }, ['2026-11-29'], agg, {}) === ''
     && /T_CHG = \{ sales: 'up', spend: '', acos: 'down', orders: 'up', cvr: 'up' \}/.test(PLC));
+  // Yesterday on its own (22 Dec 2026): against the same weekday of the week before, not the day before. 16 Dec 2026 = a Wednesday.
+  C.T_GRAN = 'day';
+  C.span = 1;
+  const days = { '2026-12-08': [500, 30], '2026-12-09': [1000, 30], '2026-12-15': [2000, 20], '2026-12-16': [1100, 25] };
+  const yd = T.tChgRow(sales, ['2026-12-16'], days, {});
+  ok('Yesterday alone: a "vs last week" row, 16 Dec against 9 Dec (+10.0%), never against 15 Dec', /<td class="frz">vs last week<\/td>/.test(yd) && /t-chg-up">▲ 10\.0%/.test(yd) && /title="Against Wed 9 Dec, the same day last week"/.test(yd), yd);
+  ok('…no figure for that day last week: a dash, never another day', /The period before is not on this page"><span class="muted">—/.test(T.tChgRow(sales, ['2026-12-16'], { '2026-12-15': [2000], '2026-12-16': [1100] }, {})));
+  C.span = 30;
+  ok('more than one day on screen: still "vs prev", each day against the day before', /vs prev/.test(T.tChgRow(sales, ['2026-12-15', '2026-12-16'], days, {})) && /t-chg-dn">▼ 45\.0%/.test(T.tChgRow(sales, ['2026-12-15', '2026-12-16'], days, {})));
   ok('…drawn under its measure; the box that opens the table still lights the measure\'s own row', /'<\/tr>' \+ tChgRow\(row, keys, agg, adKnown\)/.test(PLC) && /querySelectorAll\('tbody tr:not\(\.t-chg\)'\)\[i\]/.test(CHARTS));
 }
 

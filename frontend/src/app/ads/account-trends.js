@@ -8,8 +8,9 @@
  * saveTrends) together with the window of days the ad figures really cover (adFrom/adTo, widened by
  * tWidenAdWindow) and the ad reports still queued at Amazon (pending, adDone). tNightly folds last night's run
  * (the backend's daily and ads caches) and the last five days read live into that snapshot when the tab opens,
- * so nobody has to press Refresh.
- * Main functions: tMsg, loadTrends, saveTrends, tWidenAdWindow, tNightly. */
+ * so nobody has to press Refresh. The Overview never draws figures older than that merge first: tFresh says whether what
+ * is held reaches yesterday, and tCopySave / tCopyLoad keep this browser's own copy of the last full merge.
+ * Main functions: tMsg, loadTrends, saveTrends, tFresh, tCopySave, tCopyLoad, tWidenAdWindow, tNightly. */
 
 /* ================= ACCOUNT TRENDS =================
  * Whole-account, one row per DAY, stored per brand. Deliberately without the ASIN dimension: this
@@ -86,6 +87,43 @@ async function saveTrends() {
     by: ME.email,
     saved: serverTimestamp(),
   });
+}
+/* NO OLD FIGURES FIRST (22 Dec 2026). On new Sellora nothing is saved to audit/trends, so every visit started from an old copy
+ * of it: the Overview showed sales of days ago, with no ad spend, for 6 to 12 seconds, and then changed. Now it waits for
+ * last night's figures, unless what it holds is FRESH: read today and reaching yesterday, sales and ads, for every brand.
+ * TODAY IS PART OF IT: a merge made late yesterday also holds a figure for that day, but only a part of the day.
+ * So that a second visit on the same day need not wait, this browser keeps its own copy of the last full merge. It has a name
+ * of its own on purpose: audit/trends is also read by Numbers Check (sales/sales-check.js), and is left exactly as it is. */
+const tPtDay = t => { const d = new Date(t); return isNaN(d) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(d); };
+// Is a store (TREND, or the browser's copy) made today, Amazon's day, and does it reach yesterday for all of this account's brands?
+function tFresh(T) {
+  T = T || TREND;
+  const y = sdShift(sdToday(), -1);
+  return !!T.at && tPtDay(String(T.at).replace(' ', 'T') + 'Z') === sdToday() && !!T.adTo && T.adTo >= y
+    && tBrands().every(b => (((T.d || {})[b] || {})[y] || [])[T_I.sales] > 0);
+}
+// TREND holds the browser's copy and tonight's merge has not run over it yet: its ad figures are all three types (it is saved
+// only when matchAds was in), which T_MATCH cannot say until that merge has read it again.
+let T_COPY = false;
+const tCopyKey = () => 'sellora.adsOverview.days.' + String((ME && ME.email) || '').toLowerCase();
+// Keep the store in this browser, only this account's brands. Called after a merge that read everything (tNightly_).
+function tCopySave() {
+  try {
+    const d = {};
+    tBrands().forEach(b => { d[b] = TREND.d[b] || {}; });
+    localStorage.setItem(tCopyKey(), JSON.stringify(Object.assign({}, TREND, { d })));
+  } catch (e) { /* no room, or private mode: the next visit waits for the figures */ }
+}
+// Take the browser's copy into TREND when it is fresh; false (TREND untouched) when there is none or it is old.
+function tCopyLoad() {
+  try {
+    const c = JSON.parse(localStorage.getItem(tCopyKey()) || 'null');
+    if (!c || !tFresh(c)) return false;
+    TREND = { d: { SP: c.d.SP || {}, CPC: c.d.CPC || {} }, at: c.at, adAt: c.adAt || '', adFrom: c.adFrom || '', adTo: c.adTo,
+      pending: c.pending || [], adDone: c.adDone || {} };
+    T_COPY = true;
+    return true;
+  } catch (e) { return false; }
 }
 /**
  * Extend the "ad figures are known for these days" window over what the nightly run delivered.
@@ -171,7 +209,7 @@ async function tMatchLoad() {
 // up wherever matchAds holds the day, and Sponsored Products alone where it does not (before matchAds, or before the
 // first day Amazon still kept Brands / Display for). tAdTag is what the ad measures' names carry; tAllTypesFrom is the
 // first day the three types are in for every brand in view that has any Brands / Display at all.
-const tAdTag = () => (T_MATCH.ads && T_MATCH.ads.d ? ' · all types' : ' · SP only');
+const tAdTag = () => (T_COPY || (T_MATCH.ads && T_MATCH.ads.d) ? ' · all types' : ' · SP only');
 function tAllTypesFrom(bs) {
   if (!T_MATCH.ads || !T_MATCH.ads.d) return '';
   let from = '';
@@ -273,6 +311,7 @@ async function tNightly_() {
   if (rDaily || rAds) adsAsOfTake(rDaily, rAds);
 
   // --- then the merge, in one go: nothing below awaits until the save ---
+  T_COPY = false;
   // Sales, units and orders, for every finished day the run covers. Today is deliberately skipped: the nightly figure for
   // it is whatever had arrived by 05:00, and the live top-up below is the honest version of it.
   if (rDaily) {
@@ -347,6 +386,8 @@ async function tNightly_() {
     // Shared, so the next person to open the tab gets it without the round trip. An account that may
     // read but not write is not an error here — the merge is already on screen either way.
     try { await saveTrends(); } catch (e) { /* read-only account */ }
+    // This browser's own copy, only when every source was read: a part merge is never shown first.
+    if (!errs.length && T_MATCH.biz && T_MATCH.ads) tCopySave();
   }
   T_NIGHT_RUN = Date.now();
   return changed ? (stamp || 'last night') : '';

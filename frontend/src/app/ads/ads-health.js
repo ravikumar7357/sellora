@@ -950,14 +950,7 @@ const ADSH = (() => {
     if (st) parts.push(item('FBA stock saved', st, '', 'When Listing Health last saved the FBA stock'));
     const am = c.brands.map(b => HS.amzAt && HS.amzAt[b]).filter(Boolean).sort((p, q) => p - q)[0];
     if (am) parts.push(item('Listing status', new Date(am), '', 'When the Image Manager last read Amazon\'s listing status (out of search or not)', 7));
-    let win = '';
-    try {
-      if (typeof T_SPAN_AUTO !== 'undefined' && T_SPAN_AUTO && !T_SPAN_TOUCHED && T_GRAN === 'week' && $('tSpan').value === String(T_SPAN_AUTO.n)) {
-        win = `<span class="adt-asof-i adt-asof-win" title="The page opened on the weeks every figure covers, so sales and ad figures speak for the same weeks. Pick another stretch above at any time.">`
-          + `<em>Page window</em> last ${T_SPAN_AUTO.n} weeks — the weeks with ad figures</span>`;
-      }
-    } catch (e) { win = ''; }
-    return parts.length || win ? `<div class="adt-asof"><b>Also read</b>${parts.join('')}${win}</div>` : '';
+    return parts.length ? `<div class="adt-asof"><b>Also read</b>${parts.join('')}</div>` : '';
   }
   /* MONEY AT STAKE IS SEARCH TERM ANALYSIS'S (30 Nov audit: $24,883 here over 30 Oct – 28 Nov, $1,712 there over 23 Oct – 21
    * Nov, both called money at stake). The big figure is now that page's own — staNumbers: Burning money and Competing paths,
@@ -1326,8 +1319,7 @@ const ADSH = (() => {
     const el = $('tHealth');
     const c = ADSX.state();
     const t28 = c.t28 ? Math.round(c.t28.sales) + '/' + Math.round(c.t28.spend) : '';
-    // (the page's stretch only for the strip's "Page window" note: it is cut off again for the checks' memo below)
-    const sig = [c.brands.join(','), c.st, c.ver, c.key, HS.ver, HS.all, t28].join('|') + '|sp' + (($('tSpan') || {}).value || '');
+    const sig = [c.brands.join(','), c.st, c.ver, c.key, HS.ver, HS.all, t28].join('|');
     if (sig === HS.sig && el.innerHTML) return;
     HS.sig = sig;
     share(c);
@@ -1354,7 +1346,7 @@ const ADSH = (() => {
       return;
     }
     // --- the checks, ranked (kept for the last few brand choices, so switching back is instant) ---
-    const mkey = sig.replace(/\|sp[^|]*$/, '').replace(/\|(true|false)\|/, '|');
+    const mkey = sig.replace(/\|(true|false)\|/, '|');
     let list = HS.memo.get(mkey);
     if (!list) {
       list = checks(c);
@@ -1652,7 +1644,7 @@ function adshDays(s) {
   return !s || s.st == null ? null : s.st <= 0 ? 0 : s.days == null ? null : Math.max(1, Math.floor(s.days));
 }
 function adshXlSpec() {
-  if (typeof TREND === 'undefined' || !TREND.d || !Object.keys(TREND.d).length) return null;
+  if (typeof TREND === 'undefined' || !TREND.d || !Object.keys(TREND.d).length || T_WAIT) return null;
   const S = tSeries(), keys = S.keys;
   if (!keys.length) return null;
   const bv = $('tBrand').value;
