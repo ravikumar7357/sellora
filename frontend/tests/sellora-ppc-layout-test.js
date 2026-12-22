@@ -116,7 +116,7 @@ WORDS.forEach(([what, s]) => ok(`the page still says ${what || JSON.stringify(s)
 ok('the ERP data preview\'s pill still starts "TEST LINK · " (vendor/erp-data/layer.js)',
   fs.readFileSync(path.join(FRONT, 'vendor', 'erp-data', 'layer.js'), 'utf8').includes("'TEST LINK · "));
 // the names the build's read-only hook reads (scripts/assemble.js LAYOUT_HOOK): top-level in the app's one module
-[['TAB_NOW', 'var'], ['auth', 'const'], ['ADS_ASOF', 'const'], ['ADS_ASOF_OLD', 'const'], ['sdToday', 'function'], ['PK_PAGES', 'const'], ['STA_LOADING', 'let'], ['PX', 'let'], ['staApplySteps', 'function']]
+[['TAB_NOW', 'var'], ['auth', 'const'], ['ADS_ASOF', 'const'], ['ADS_ASOF_OLD', 'const'], ['sdToday', 'function'], ['PK_PAGES', 'const'], ['STA_LOADING', 'let'], ['PX', 'let'], ['staApplySteps', 'function'], ['pkGridPin', 'function']]
   .forEach(([n, k]) => ok(`the hook's ${n} is still a top-level ${k} of the app`, new RegExp(`^${k} ${n}\\b`, 'm').test(APP)));
 ok('last night\'s dates keep their shape: ADS_ASOF.bars maps an element id to { brands, … }',
   /bars: new Map\(\)/.test(APP) && /ADS_ASOF\.bars\.set\(id, \{ brands:/.test(APP) && /d\[b\] = \{ sales: .*, ads: /.test(APP));

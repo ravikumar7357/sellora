@@ -132,6 +132,18 @@ let H = null;
     ok('…the header stays pinned under the bar', pin.gt < pin.line && Math.abs(pin.ht - pin.line) <= 2, JSON.stringify(pin));
     ok('…and only the page scrolls: no scroll box inside the table', !pin.inner, JSON.stringify(pin));
     await shot('1-served-scrolled');
+    // What stands above the table gets taller with no scroll (a box's second line, a message): the header and the totals follow.
+    // The browser's own scroll anchoring is off for this moment, so nothing else puts them back.
+    const moved = await ev(`(async () => { const R = document.documentElement, g = document.querySelector('#paneSt .pkg'), top0 = g.getBoundingClientRect().top;
+      R.style.overflowAnchor = 'none';
+      const d = document.createElement('div'); d.style.height = '40px'; document.getElementById('stBoxes').before(d);
+      await new Promise(r => setTimeout(r, 600));
+      const h = g.querySelector('.tabulator-header').getBoundingClientRect(), f = g.querySelector('.tabulator-footer').getBoundingClientRect(), bar = document.querySelector('#paneSt .sx-bar');
+      const out = { by: Math.round(g.getBoundingClientRect().top - top0), ht: Math.round(h.top), line: Math.round(bar.getBoundingClientRect().bottom), fb: Math.round(f.bottom), vh: innerHeight };
+      d.remove(); R.style.overflowAnchor = '';
+      return out; })()`);
+    ok('…and when something above the table gets taller: the header is still under the bar, the totals at the bottom of the screen',
+      moved.by >= 35 && Math.abs(moved.ht - moved.line) <= 2 && Math.abs(moved.fb - moved.vh) <= 2, JSON.stringify(moved));
     await ev('window.scrollTo(0, 0)');
 
     console.log('== the page\'s own controls, through the grid ==');

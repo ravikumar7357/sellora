@@ -71,9 +71,19 @@ let H = null;
     ok(`${title}: no note, no source tag, no data line on the page`, !left.length, left);
     await click('.sx-help-btn');
     await sleep(250);
-    const t = await ev(TOLD(pane));
+    let t = await ev(TOLD(pane));
+    for (let i = 0; i < 15 && t.missing.length; i++) { await sleep(200); t = await ev(TOLD(pane)); }   // on a slow machine the page's last read lands now: the drawer follows it
     ok(`${title}: the ⓘ opens the page's drawer, with every note taken off the page (${t.n}) in it, word for word`, t.open && !t.missing.length, t);
     if (['plc', 'trends', 'st'].includes(tab)) ok(`${title}: "About this report" is one of its sections`, t.n > 0 && t.heads.includes('About this report'), t.heads);
+    if (tab === 'plc') {
+      const again = await ev(`(async () => { const P = document.getElementById('panePlc'), D = P.querySelector('.sx-dr-help'), e = [...P.querySelectorAll('.sx-tohelp')].find(x => !x.closest('.sx-drawer, .sx-pop') && x.textContent.trim());
+        const was = e.innerHTML; e.innerHTML = '<span>Drawn anew while the drawer is open</span>';
+        await new Promise(r => setTimeout(r, 700));
+        const said = D.textContent.includes('Drawn anew while the drawer is open'); e.innerHTML = was;
+        await new Promise(r => setTimeout(r, 700));
+        return { said, back: !D.textContent.includes('Drawn anew while'), open: !D.hidden }; })()`);
+      ok('…and a note the page draws anew while the drawer is open is in it too', again.said && again.back && again.open, again);
+    }
     await key('Escape');
     if (tab === 'plc') await shot('clean-placement');
     // (d) one row of filters, from a wide window to a small one
