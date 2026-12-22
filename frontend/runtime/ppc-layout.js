@@ -669,6 +669,8 @@
       (C.msgs || []).forEach(s => rules.push(`${at}${s}:not(.err):not(.sx-stay)${own}{display:none !important}`));
       // a line to be cut to a few words takes one line already
       (C.brief || []).map(selOf).forEach(s => rules.push(`${at}${s}:not(.sx-brief):not(.sx-whole)${own}{max-height:1.5em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}`));
+      // …but in a row of boxes as much room as the tallest line had before the page drew them again (toHelp keeps it), so the row does not jump
+      if ((C.brief || []).some(x => / \.sta-q$/.test(selOf(x)))) rules.push(`${at}.sta-boxes .sta-q:not(.sx-brief):not(.sx-whole)${own}{min-height:var(--sx-q,0)}`);
     });
     const st = mk('style');
     st.id = 'sxNotes';
@@ -711,6 +713,7 @@
       toggle(el, 'sx-whole', !on);
       setAttr(el, 'data-sx-brief', on ? cut : null);
     }));
+    qa('.sta-boxes', pane).filter(shown).forEach(b => { const h = Math.max(0, ...qa('.sta-q', b).map(x => x.getBoundingClientRect().height)); if (h) setVar(b, '--sx-q', h.toFixed(1) + 'px'); });
     // the "not connected yet" cards (Dayparting; Inventory Guard without stock) keep their name and their buttons; the rest is in
     // the drawer, one click away
     qa('.dp-empty > h3', pane).forEach(h => {
