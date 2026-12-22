@@ -37,6 +37,7 @@ const mine = PAGES.filter((p, i) => (WANT.length ? WANT.includes(p[0]) : true) &
       await H.size(1440, 900);
       await H.open(tab, 9000); await sleep(1500); await H.ev('window.scrollTo(0,0)');
       if (tab === 'invguard') await sleep(1500);
+      if (tab === 'trends') { for (let y = 0; y < 5000; y += 600) { await H.ev(`window.scrollTo(0, ${y})`); await sleep(120); } await H.ev('window.scrollTo(0,0)'); await sleep(400); }
       (await H.ev(DUMP(pane))).forEach(l => console.log('@@TXT ' + tab + ' ' + l));
       const bar = `(() => { const P = document.getElementById('${pane}'), b = P.querySelector('.sx-bar') || P.querySelector('.px-toolbar'); if (!b) return null; const L = b.querySelector('.sx-bar-l') || b, items = [...b.querySelectorAll('.sx-bar-l > *, .sx-bar-r > *, .px-tb > *')].filter(e => e.getClientRects().length && e.getBoundingClientRect().width > 2); return { w: document.documentElement.clientWidth, bw: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height), dates: (d => d ? Math.round(d.getBoundingClientRect().height) : 0)([...b.querySelectorAll('.sx-dates')].find(e => e.getClientRects().length)), rows: new Set(items.map(e => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.height / 2) / 14); })).size, items: items.map(e => (e.id || String(e.className).slice(0, 24)) + ':' + Math.round(e.getBoundingClientRect().width)).join(' ') }; })()`;
       await pic(`${tab}-1440`, false);
@@ -48,6 +49,26 @@ const mine = PAGES.filter((p, i) => (WANT.length ? WANT.includes(p[0]) : true) &
       console.log('@@HELP ' + tab + ' ' + await H.ev(`(() => { const d = document.querySelector('#${pane} .sx-dr-help'); return d ? d.innerText.replace(/\\n+/g, ' ⏎ ').slice(0, 5000) : ''; })()`));
       await H.key('Escape'); await sleep(200);
       if (await H.ev(`(() => { const b = [...document.querySelectorAll('#${pane} .sx-more-btn')].find(e => e.getClientRects().length); if (b) b.click(); return !!b; })()`)) { await sleep(300); await pic(`${tab}-menu`, false, 55); await H.key('Escape'); }
+      // the extra states: a window whose sales still come in; Product Performance's Filters; the demo data (full lists)
+      if (['st', 'ngram', 'plc'].includes(tab)) {
+        await H.ev(`(() => { const b = document.querySelector('#${pane} .sx-dates [data-win="7"]'); if (b) b.click(); })()`); await sleep(1200);
+        await pic(`${tab}-7d`, false, 55);
+        await H.ev(`(() => { const b = document.querySelector('.sx-help-btn'); if (b) b.click(); })()`); await sleep(500);
+        await pic(`${tab}-7dhelp`, false, 55); await H.key('Escape');
+        await H.ev(`(() => { const b = document.querySelector('#${pane} .sx-dates [data-win="30"]'); if (b) b.click(); })()`); await sleep(800);
+      }
+      if (tab === 'ppcn') { await H.ev(`(() => { const b = document.querySelector('#panePpcn .sx-pxf'); if (b) b.click(); })()`); await sleep(500); await pic('ppcn-filters', false, 55); await H.key('Escape'); }
+      if (tab === 'invguard' || tab === 'daypart') {
+        await H.ev(`document.getElementById('${tab === 'invguard' ? 'igDemoBtn' : 'dpDemoBtn'}').click()`); await sleep(2500); await H.ev('window.scrollTo(0,0)');
+        await pic(`${tab}-demo`, true, 50);
+        (await H.ev(DUMP(pane))).forEach(l => console.log('@@TXT ' + tab + 'demo ' + l));
+        if (tab === 'daypart') {
+          await H.ev(`(() => { const s = document.getElementById('dpBrand'); s.value = 'SP'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(1200);
+          await pic('daypart-demosp', true, 50);
+          await H.ev(`(() => { const b = [...document.querySelectorAll('#dpModeSeg button')].pop(); if (b) b.click(); })()`); await sleep(1200);
+          await pic('daypart-demodo', true, 50);
+        }
+      }
       if (['trends', 'plc', 'invguard', 'ngram'].includes(tab)) { await H.theme('dark'); await pic(`${tab}-dark`, false, 55); await H.theme('light'); }
     } catch (e) { console.log('@@ERR ' + tab + ' ' + (e && e.stack || e)); }
   }
