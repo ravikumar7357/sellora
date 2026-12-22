@@ -129,7 +129,9 @@ let H = null;
   ok('…and no old figure after it either', !(await oldSeen()).length);
 
   console.log('== 3. a range picked here, a new visit, a new day ==');
-  const go = async (tab, pane) => { await ev(`location.hash = '#${tab}'`); await until(`!document.getElementById('${pane}').classList.contains('hide')`, 8000, tab); await sleep(300); };
+  // By the menu button, as people do. Not by the address: Search Term Analysis writes its filters into the address each time it
+  // draws, and on a slow machine that put #st back before the page had seen the new one.
+  const go = async (tab, pane) => { await ev(`document.getElementById('tab${tab[0].toUpperCase() + tab.slice(1)}').click()`); await until(`!document.getElementById('${pane}').classList.contains('hide')`, 8000, tab); await sleep(300); };
   await Hm(`tRangePick('30')`);
   ok('30 days picked on the Overview', await range() === '30', await range());
   ok('…the changes are the last day against the one before again', /the last complete day against the one before/.test(await H.txt('#tBoxes .adx-meta')) && !/still coming in/.test(await H.txt('#tBoxes')), await H.txt('#tBoxes .adx-meta'));
