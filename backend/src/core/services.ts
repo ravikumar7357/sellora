@@ -34,6 +34,7 @@ import type { ErpStockStore } from './db/erp-stock.ts';
 import type { ReplDocsStore } from './db/repl-docs.ts';
 import type { LiveFiguresStore } from './db/live-figures.ts';
 import { MemoryDdCacheStore, type DdCacheStore } from './db/dd-cache.ts';
+import type { ChangeLogStore } from './db/change-log.ts';
 import { ChangeHub, cacheDocsWithChanges, listingChangesWithChanges, liveSnapshotWithChanges, propsWithChanges } from './live/changes.ts';
 import { createStores } from './data/stores.ts';
 import { createWhoIs, type WhoIs } from './auth/who-is.ts';
@@ -82,6 +83,9 @@ export interface Services {
   /** sellora.dd_cache: what Sellora keeps of its DataDive reads and the niches people picked (core/db/dd-cache.ts, migration
    *  0011). Never null: without database settings it is kept in this process's memory (gone at a restart; `where` says so). */
   ddCache: DdCacheStore;
+  /** sellora.change_log: the listing change log people keep (core/db/change-log.ts, migration 0012). null = no database
+   *  settings: the routes then say "not set up yet". */
+  changeLog: ChangeLogStore | null;
   /** The sign-in check for AUTH_PROVIDER: token → { email } or { why } (core/auth/who-is.ts). */
   whoIs: WhoIs;
   scriptCache: ScriptCache;
@@ -150,6 +154,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     replDocs: pick('replDocs'),
     liveFigures: pick('liveFigures'),
     ddCache: pick('ddCache') ?? new MemoryDdCacheStore(),
+    changeLog: pick('changeLog'),
     whoIs: o.whoIs ?? createWhoIs(config, { perms }),
     scriptCache,
     session: o.session ?? createSession(config),

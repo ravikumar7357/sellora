@@ -14,8 +14,13 @@
  * FAST: the first rows come from the last visit's copy (kept per person in this browser) while the figures load; then 25 parent rows
  * at once, the next two pages in the background, the rest as they are scrolled to (as the big tables of #38); sizes are built only when
  * a parent is opened; a toggle or the column picker works from the figures already loaded.
- * Main functions: plAction, ensurePlaudit, renderPlaudit, plrExportSpec, plCardOpen; the plRefresh handler. Cards, story, side panel:
- * sales/plr-insights.js. Tests: tests/plr-calc-test.js, tests/plr-test.js, tests/sellora-plr-chrome-test.js. */
+ * TWO VIEWS (21 Dec 2026, the manager's sheet "Ridhi Dashboard"): "Table" (this file) and "Week by week" (sales/plr-wbw.js: one column
+ * per period, a metric switch, colours against the period before); the summary strip on top of both (plr-wbw.js plrStripDraw, the
+ * sheet's "WOW Summary"); the change log (sales/plr-chlog.js). The view (v), metric (m), periods (n) and threshold (t) are in the
+ * address too. The filters Listings, Category and the search are shared by both views; the Action filter and the column picker are
+ * the Table's.
+ * Main functions: plAction, ensurePlaudit, renderPlaudit, plrExportSpec, plCardOpen; the plRefresh handler. The side panel:
+ * sales/plr-insights.js. Tests: tests/plr-calc-test.js, tests/plr-test.js, tests/plr-wbw-test.js, tests/sellora-plr-chrome-test.js. */
 
 const PL_NEW_DAYS = 120;                 // a listing counts as "New" for this long after it goes live
 const PL_AVG_WEEKS = 6;                  // the 6-week average (plr-calc.js plrCmp 'avg6')
@@ -162,7 +167,7 @@ const PLR_PAGE = 25;                     // parent rows per page (the first at o
 
 // The screen's state
 const PLR = {
-  view: { b: '', p: 'week', k: '', c: 'avg6', from: '', to: '' },
+  view: { b: '', p: 'week', k: '', c: 'avg6', from: '', to: '', v: 'table', m: 's', n: 12, t: 10 },
   sort: { k: 's', dir: -1 }, open: new Set(), cols: null,
   D: null, Dv: '', M: null, Mv: '', adsDay: null, info: null,
   rows: [], total: null, max: {}, drawn: 0, gen: 0, io: null,
@@ -179,6 +184,9 @@ const plrVisible = () => { const p = $('panePlaudit'); return !!p && !p.classLis
 const plrBrands = () => (typeof adBrands === 'function' ? adBrands() : ['SP', 'CPC']);
 const plrBrandSel = () => { const b = PLR.view.b, all = plrBrands(); return b === 'SP' || b === 'CPC' ? (all.includes(b) ? [b] : all) : all; };
 const plrViewKey = () => [PLR.view.b, PLR.view.p, PLR.view.k, PLR.view.c, PLR.view.from, PLR.view.to].join('|');
+// the whole choice: the figures' view and the Week by week settings (a metric, the periods, the threshold redraw without new sums)
+const plrViewKeyAll = () => plrViewKey() + '|' + [PLR.view.v, PLR.view.m, PLR.view.n, PLR.view.t].join('|');
+const PLR_GRAINS = ['week', 'month', 'quarter'];
 
 /* ==================================================================================================================
  * THE VIEW: from the address, else the person's last choice, else Week against the 6-week average (the old page's view).
@@ -193,8 +201,14 @@ function plrCmpWhy(p, c) {
   return '';
 }
 function plrViewFix(v) {
-  const o = Object.assign({ b: '', p: 'week', k: '', c: '', from: '', to: '' }, v || {});
+  const o = Object.assign({ b: '', p: 'week', k: '', c: '', from: '', to: '', v: 'table', m: '', n: 0, t: 0 }, v || {});
   if (!PLR_KIND_OK(o.p)) o.p = 'week';
+  // Week by week: a metric of the switch, 6 / 12 / 24 / 52 periods, ±5 / 10 / 15 / 20 %; Week, Month or Quarter only
+  o.v = o.v === 'wbw' ? 'wbw' : 'table';
+  o.m = WBW_METRICS.some(x => x.k === o.m) ? o.m : WBW_DEF.m;
+  o.n = WBW_NS.includes(+o.n) ? +o.n : WBW_DEF.n;
+  o.t = WBW_TS.includes(+o.t) ? +o.t : WBW_DEF.t;
+  if (o.v === 'wbw' && !PLR_GRAINS.includes(o.p)) { o.p = 'week'; o.k = ''; }
   if (!PLR_CMP_OK(o.c)) o.c = o.p === 'week' ? 'avg6' : o.p === 'ytd' ? 'yoy' : 'prev';
   if (plrCmpWhy(o.p, o.c)) o.c = o.p === 'ytd' ? 'yoy' : 'prev';
   if (o.b !== 'SP' && o.b !== 'CPC') o.b = plrBrands().length > 1 ? 'ALL' : plrBrands()[0] || 'SP';
@@ -212,10 +226,12 @@ function plrViewRead() {
 // later the latest week is the one wanted).
 function plrViewWrite(push) {
   const v = PLR.view;
-  plrStoreSet(PLR_KEY.view(), { b: v.b, p: v.p, c: v.c, from: v.from, to: v.to });
+  plrStoreSet(PLR_KEY.view(), { b: v.b, p: v.p, c: v.c, from: v.from, to: v.to, v: v.v, m: v.m, n: v.n, t: v.t });
   if (typeof TAB_NOW !== 'undefined' && TAB_NOW !== 'plaudit') return;
   try {
-    const want = pkHref('plaudit', { b: v.b, p: v.p, k: v.k, c: v.c, from: v.from, to: v.to });
+    // the Week by week settings only when not the default (a plain link stays short)
+    const want = pkHref('plaudit', { b: v.b, p: v.p, k: v.k, c: v.c, from: v.from, to: v.to, v: v.v === 'wbw' ? 'wbw' : '',
+      m: v.m !== WBW_DEF.m ? v.m : '', n: v.n !== WBW_DEF.n ? v.n : '', t: v.t !== WBW_DEF.t ? v.t : '' });
     if (location.hash === want) return;
     const how = push && (typeof TAB_HASH === 'undefined' || TAB_HASH === 'push') ? 'pushState' : 'replaceState';
     history[how](history.state, '', location.pathname + location.search + want);
@@ -285,9 +301,17 @@ function plrModelNow() {
   ['SP', 'CPC'].forEach(b => { health[b] = (HEALTH[b] && HEALTH[b].rows) || []; });
   PLR.M = plrModel({ D, X: plrExtras(), kind: v.p, key: v.k, from: v.from, to: v.to, cmp: v.c, brands: plrBrandSel(),
     parentOf: (b, a) => pm[b + '|' + a] || a, health });
+  PLR.M.byKey = new Map(PLR.M.rows.map(r => [r.key, r]));
   PLR.Mv = key;
   PLR.dec = '';
   return PLR.M;
+}
+// A parent's category: the commonest of its sizes' (Variation Insights' catalogue)
+function plrCatOf(r) {
+  const D = PLR.D, n = {};
+  if (!D) return '';
+  (r.kids || []).forEach(k => { const c = k.item >= 0 && D.items[k.item] ? D.items[k.item].cat : ''; if (c) n[c] = (n[c] || 0) + 1; });
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
 }
 // Each parent's name, photo, launch age and suggested action (the names, photos and launch dates may land after the figures)
 function plrDecorate(M) {
@@ -311,7 +335,9 @@ function plrDecorate(M) {
     r.type = r.ageDays == null ? '?' : r.ageDays < PL_NEW_DAYS ? 'New' : 'Old';
     const act = plAction(r, ctx);
     r.action = act.a; r.why = act.why;
-    // the names the cards, the panel and the old card read (plr-insights.js)
+    // the category (the commonest of its sizes'), shown and filtered on in both views
+    r.cat = plrCatOf(r);
+    // the names the side panel and the parent card read (plr-insights.js)
     r.stock = r.q; r.lwSales = r.s; r.lwUnits = r.u; r.lwSpend = r.sp; r.lwSess = r.ss; r.avgSales = r.sC; r.avgSess = r.ssC; r.diff = r.ch;
   });
   if (typeof plrxMark === 'function') plrxMark(M.rows, span.from, span.to);
@@ -328,7 +354,6 @@ async function ensurePlaudit() {
   PLR.view = plrViewRead();
   if (!PLR.cols) PLR.cols = plrColsRead();
   plrBarDraw();
-  if (typeof plrxShell === 'function') plrxShell();
   if (PLR.ready) { if (before !== plrViewKey()) PLR.open.clear(); renderPlaudit(); plrViewWrite(false); return; }
   if (!plrSnapPaint()) plrSkeleton();
   plrViewWrite(false);
@@ -344,7 +369,9 @@ async function plrLoadAll() {
   side.push(PNAME_LOADED ? null : loadParentNames().catch(() => {}));
   side.push(loadLaunch().catch(() => {}));
   side.push(BSR_LOADED ? null : loadBsrCache().catch(() => {}));
-  side.push(Object.keys(D_IMG).length ? null : loadDeals().catch(() => {}));
+  // the Deal Calendar (photos, and the deals for the badges: read only)
+  side.push(Object.keys(D_IMG).length && typeof D_PLAN !== 'undefined' && (Object.keys(D_PLAN).length || D_HDA.length) ? null : loadDeals().catch(() => {}));
+  if (typeof chlLoad === 'function' && CHL.state === 'idle') chlLoad();
   side.push(plrAdsDayLoad());
   side.filter(Boolean).forEach(p => p.then(() => { if (PLR.ready && plrVisible()) plrSoon(); }));
   try {
@@ -393,7 +420,7 @@ function plrBarDraw() {
   if (v.p === 'week' || v.p === 'month' || v.p === 'quarter') {
     const keys = D ? plrKeys(D, v.p) : [];
     const word = { week: 'week', month: 'month', quarter: 'quarter' }[v.p];
-    pick = `<select id="plPick" class="plr-pick" aria-label="Which ${word}"${keys.length ? '' : ' disabled'}>`
+    pick = `<select id="plPick" class="plr-pick" aria-label="${v.v === 'wbw' ? 'The newest ' + word + ' shown' : 'Which ' + word}"${keys.length ? '' : ' disabled'}>`
       + (keys.length ? keys.map((x, i) => `<option value="${i ? x.key : ''}"${(v.k ? x.key === v.k : !i) ? ' selected' : ''}>${plrEsc(x.label)}${i ? '' : ' (latest)'}</option>`).join('')
         : `<option>${v.p === 'week' || !D ? 'Loading…' : 'Reading the monthly orders…'}</option>`) + '</select>';
   } else if (v.p === 'custom') {
@@ -401,16 +428,28 @@ function plrBarDraw() {
     pick = `<span class="plr-range"><input type="date" id="plFrom" aria-label="First day" value="${plrEsc(v.from)}" max="${yest}"><span aria-hidden="true">–</span>`
       + `<input type="date" id="plTo" aria-label="Last day" value="${plrEsc(v.to)}" max="${yest}"></span>`;
   }
-  box.innerHTML = seg('Period', PLR_KINDS, v.p, 'data-plr-p') + pick
+  const vs = $('plViewSeg');
+  if (vs) vs.innerHTML = seg('View', [['table', 'Table'], ['wbw', 'Week by week']], v.v, 'data-plr-v');
+  plrViewShow();
+  box.innerHTML = seg('Period', v.v === 'wbw' ? PLR_KINDS.filter(x => PLR_GRAINS.includes(x[0])) : PLR_KINDS, v.p, 'data-plr-p') + pick
     + '<span class="plr-vs">Compare with</span>' + seg('Compare with', PLR_CMPS, v.c, 'data-plr-c', c => plrCmpWhy(v.p, c));
   const sel = $('plBrand');
   if (sel && sel.value !== v.b) sel.value = v.b;
 }
+// Which view is on screen: the Table's parts or the Week by week grid's (the strip, the bar and the filters are shared)
+function plrViewShow() {
+  const w = PLR.view.v === 'wbw', hide = (id, h) => { const el = $(id); if (el) el.hidden = h; };
+  hide('plWrap', w); hide('plMore', w); hide('plwWrap', !w); hide('plWbwBar', !w);
+  hide('plAct', w);
+  const cb = $('plCols') && $('plCols').parentNode;
+  if (cb) cb.hidden = w;
+  if (w && $('plColsPop') && !$('plColsPop').hidden) plrColsOpen(false);
+}
 function plrSetView(patch, push) {
-  const was = plrViewKey();
+  const was = plrViewKey(), wasAll = plrViewKeyAll();
   PLR.view = plrViewFix(Object.assign({}, PLR.view, patch));
-  if (plrViewKey() === was) return;
-  PLR.open.clear();
+  if (plrViewKeyAll() === wasAll) return;
+  if (plrViewKey() !== was) { PLR.open.clear(); if (typeof PLW !== 'undefined') PLW.open.clear(); }
   plrViewWrite(push !== false);
   plrBarDraw();
   if (PLR.ready && plrNeedsMonths()) vinsLoadMonths();
@@ -485,7 +524,7 @@ function plrProductCell(r) {
   const act = PL_ACT_TAG[r.action] ? `<span class="plr-act" title="${plrEsc(r.why || '')}">${PL_ACT_TAG[r.action]}</span>` : '';
   const asin = /^SKU:/.test(r.parent) ? `<span class="plr-asin">${plrEsc(r.parent.slice(4))}</span>` : `<a class="plr-asin" href="https://www.amazon.com/dp/${encodeURIComponent(r.parent)}" target="_blank" rel="noopener" title="Open on Amazon (new tab)">${plrEsc(r.parent)}</a>`;
   return `<th scope="row" class="plr-prod">${pic}<span class="plr-pm"><span class="plr-name" title="${plrEsc(r.title)}">${plrEsc(r.title)}</span>`
-    + `<span class="plr-ids">${chip}${asin}${both ? `<span class="plr-brand">${plrEsc(BRAND_NAME[r.brand] || r.brand)}</span>` : ''}${act}</span></span></th>`;
+    + `<span class="plr-ids">${chip}${asin}${both ? `<span class="plr-brand">${plrEsc(BRAND_NAME[r.brand] || r.brand)}</span>` : ''}${r.cat ? `<span class="plw-cat">${plrEsc(r.cat)}</span>` : ''}${act}${typeof plwProdExtras === 'function' ? plwProdExtras(r) : ''}</span></span></th>`;
 }
 function plrKidCell(k) {
   const what = [k.size && k.size !== 'Unknown' ? k.size : '', k.color && k.color !== 'Unknown' ? k.color : ''].filter(Boolean).join(' · ') || k.sku || k.asin;
@@ -525,6 +564,7 @@ function plrHeadHtml(cols, t, M) {
     + `<tr class="plr-tot">${tot}</tr></thead>`;
 }
 function plrSkeleton() {
+  if (PLR.view.v === 'wbw' && typeof plwSkeleton === 'function') { plwSkeleton(); return; }
   const t = $('plTable');
   if (!t) return;
   const cols = plrColsShown();
@@ -533,6 +573,7 @@ function plrSkeleton() {
     + Array.from({ length: 10 }, () => `<tr class="plr-sk">${cols.map((c, i) => `<td${i ? '' : ' class="plr-prod"'}><span class="pk-skel"></span></td>`).join('')}</tr>`).join('') + '</tbody>';
 }
 function plrEmptyState(kind, head, text) {
+  if (PLR.view.v === 'wbw' && typeof plwEmpty === 'function') { plwEmpty(kind, head, text); return; }
   const t = $('plTable');
   if (!t) return;
   t.removeAttribute('aria-busy');
@@ -551,18 +592,28 @@ function renderPlaudit() {
     PLR.rows = []; PLR.total = null; PLR.info = { every: [], model: M, span: M.span, cmpSpan: null };
     if (M.loading) { plrSkeleton(); plMsg(M.why + (typeof vinsMonTxt === 'function' && VINS.mon ? ' ' + vinsMonTxt(VINS.mon) : '')); }
     else { plrEmptyState('empty', 'Nothing to show for this period', M.why); plMsg(''); }
+    if (typeof plrStripDraw === 'function') plrStripDraw(null);
     if (typeof plrxAfter === 'function') plrxAfter(PLR.info);
     return;
   }
   plrDecorate(M);
-  // --- the filters: type, then (unless searching) a card or the Action filter, then the search ---
-  const typeSel = $('plType').value, actSel = $('plAct').value, q = $('plFilter').value.trim().toLowerCase();
+  plrCatsDraw(M);
+  if (typeof plrStripDraw === 'function') plrStripDraw(M);
+  // --- Week by week: its own grid, from the same figures (sales/plr-wbw.js) ---
+  if (PLR.view.v === 'wbw' && typeof plwRender === 'function') {
+    PLR.info = { every: M.rows, model: M, span: M.span, cmpSpan: M.cmpSpan, shown: M.rows };
+    plMsg('');
+    plwRender(M);
+    if (typeof plrxAfter === 'function') plrxAfter(PLR.info);
+    return;
+  }
+  // --- the filters: type and category, then (unless searching) the Action filter, then the search ---
+  const typeSel = $('plType').value, actSel = $('plAct').value, q = $('plFilter').value.trim().toLowerCase(), cat = $('plCat') ? $('plCat').value : 'ALL';
   let rows = M.rows;
   if (typeSel !== 'ALL') rows = rows.filter(r => r.type === typeSel);
+  if (cat !== 'ALL') rows = rows.filter(r => r.cat === cat);
   const every = rows;
-  const card = typeof PLRX !== 'undefined' && PLRX.card;
   if (q) rows = rows.filter(r => (r.parent + ' ' + r.title + ' ' + r.kids.map(k => k.asin + ' ' + k.sku).join(' ')).toLowerCase().includes(q));
-  else if (card && typeof plrxFilter === 'function') rows = plrxFilter(rows);
   else if (actSel === 'TODO') rows = rows.filter(r => r.action !== 'Steady' && r.action !== 'New — watch');
   else if (actSel !== 'ALL') rows = rows.filter(r => r.action === actSel);
   // --- the sort (Sales ↓ first) ---
@@ -595,13 +646,25 @@ function renderPlaudit() {
   PLR.drawn = Math.min(rows.length, PLR_PAGE);
   t.innerHTML = plrHeadHtml(cols, PLR.total, M) + '<tbody>'
     + (rows.length ? rows.slice(0, PLR.drawn).map(r => plrRowHtml(r, cols, M) + (PLR.open.has(r.key) ? plrKidsHtml(r, cols, M) : '')).join('') + plrSentinel(cols)
-      : `<tr><td colspan="${cols.length}" class="plr-state is-empty"><b>Nothing matches</b><span>${q ? 'No parent, size or SKU contains “' + plrEsc(q) + '”.' : 'No parent is left after the filters: pick All in the Action filter, or another card.'}</span></td></tr>`)
+      : `<tr><td colspan="${cols.length}" class="plr-state is-empty"><b>Nothing matches</b><span>${q ? 'No parent, size or SKU contains “' + plrEsc(q) + '”.' : 'No parent is left after the filters: pick All in the Action filter, or another category.'}</span></td></tr>`)
     + '</tbody>';
   plrPinHead();
   if (!PLR.firstMs) PLR.firstMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - PLR.t0);
   [1, 2].forEach(n => setTimeout(() => { if (PLR.gen === gen) plrMore(); }, 30 * n));
   if (typeof plrxAfter === 'function') plrxAfter(PLR.info);
   plrSnapSave();
+}
+// The Category filter: the categories of the parents in the model (the choice kept while it still exists)
+function plrCatsDraw(M) {
+  const sel = $('plCat');
+  if (!sel) return;
+  const cats = [...new Set(M.rows.map(r => r.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const key = cats.join('|');
+  if (sel.dataset.k === key) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="ALL">Every category</option>' + cats.map(c => `<option${c === cur ? ' selected' : ''}>${plrEsc(c)}</option>`).join('');
+  sel.dataset.k = key;
+  if (cur !== 'ALL' && !cats.includes(cur)) sel.value = 'ALL';
 }
 const plrSentinel = cols => (PLR.drawn < PLR.rows.length ? `<tr class="plr-more"><td colspan="${cols.length}"><span class="pk-skel"></span> ${(PLR.rows.length - PLR.drawn).toLocaleString('en-US')} more parents…</td></tr>` : '');
 // The next page of parent rows (and the sizes of any open parent among them)
@@ -654,6 +717,7 @@ function plrToggle(key) {
 
 /* ---------- the last visit's first page, kept per person in this browser: on screen at once while the figures load ---------- */
 function plrSnapSave() {
+  if (PLR.view.v === 'wbw') return;
   const now = Date.now();
   if (now - PLR.snapAt < 3000) return;
   PLR.snapAt = now;
@@ -665,6 +729,7 @@ function plrSnapSave() {
 }
 function plrSnapPaint() {
   const s = plrStoreGet(PLR_KEY.snap(), null), t = $('plTable');
+  if (PLR.view.v === 'wbw') return false;
   if (!s || s.v !== 1 || s.view !== plrViewKey() || s.cols !== [...PLR.cols].join(',') || !t || Date.now() - s.at > 7 * 864e5) return false;
   t.innerHTML = s.head + '<tbody>' + s.rows.replace(/ aria-expanded="true"/g, ' aria-expanded="false"').replace(/ is-open/g, '') + '</tbody>';
   t.setAttribute('aria-busy', 'true');
@@ -712,12 +777,13 @@ function plrColsSet(keys) {
  * EXPORT (Excel): every column (whatever the picker hides) and every size under its parent; the TOTAL first.
  * ================================================================================================================== */
 function plrExportSpec() {
+  if (PLR.view.v === 'wbw' && typeof plwExportSpec === 'function') return plwExportSpec();
   const M = PLR.M;
   if (!M || !M.span.ok) return null;
   const pct = v => (plrOk(v) ? Math.round(v * 10000) / 100 : null), num = v => (plrOk(v) ? v : null);
   const cols = [['Row', 'text', x => x.lvl], ['Brand', 'text', x => (x.r.brand ? BRAND_NAME[x.r.brand] || x.r.brand : null)], ['Parent ASIN', 'text', x => x.r.parent || null],
     ['ASIN', 'text', x => x.r.asin || null], ['SKU', 'text', x => x.r.sku || null], ['Name', 'text', x => (x.r.child ? null : x.r.title || null)],
-    ['Size', 'text', x => (x.r.child && x.r.size !== 'Unknown' ? x.r.size : null)], ['Colour', 'text', x => (x.r.child && x.r.color !== 'Unknown' ? x.r.color : null)],
+    ['Category', 'text', x => (x.r.child ? null : x.r.cat || null)], ['Size', 'text', x => (x.r.child && x.r.size !== 'Unknown' ? x.r.size : null)], ['Colour', 'text', x => (x.r.child && x.r.color !== 'Unknown' ? x.r.color : null)],
     ['Action', 'text', x => (x.r.child ? null : x.r.action || null)]];
   PLR_COLS.slice(1).forEach(c => {
     if (c.f === 'chg') { cols.push(['Change %', 'pct', x => pct(x.r.ch)], ['Change $', 'money', x => num(x.r.d)]); return; }
@@ -733,7 +799,7 @@ function plrExportSpec() {
     winNote: c.none ? 'no comparison' : c.ok ? 'compared with ' + c.label : 'no comparison: ' + c.why,
     sources: VINS_CACHES.map(([n, l]) => [l, ((L.c || {})[n] || {}).at || '']).concat([['Ad figures per day', (PLR.adsDay && PLR.adsDay.at) || ''], ['Stock', Object.values(L.stockAt || {}).join(' · ')]]),
     filters: [['Listings', $('plType').value === 'ALL' ? '' : $('plType').selectedOptions[0].textContent], ['Action', $('plFilter').value.trim() ? '' : $('plAct').selectedOptions[0].textContent],
-      ['Card', typeof PLRX !== 'undefined' && PLRX.card ? PLRX.card : ''], ['Search', $('plFilter').value.trim()]],
+      ['Category', $('plCat') && $('plCat').value !== 'ALL' ? $('plCat').value : ''], ['Search', $('plFilter').value.trim()]],
     totals: [['Sales', PLR.total.s, 'money'], ['Ad spend', PLR.total.sp, 'money']].filter(x => x[1] != null),
     sheets: [pkSheet('Parent Listing Review', cols, list)],
     note: 'Every column and every size, whatever the column picker shows. "—" on screen is an empty cell here: the source holds no such figure.' };
@@ -744,9 +810,26 @@ function plrExportSpec() {
  * ================================================================================================================== */
 function plrWire() {
   PLR.wired = true;
-  // a new Action choice replaces a card (plr-insights.js)
-  $('plAct').addEventListener('input', () => { if (typeof PLRX !== 'undefined') PLRX.card = ''; });
-  ['plType', 'plAct', 'plFilter'].forEach(id => $(id).addEventListener('input', () => { if (PLR.ready) renderPlaudit(); }));
+  ['plType', 'plAct', 'plFilter', 'plCat'].forEach(id => { if ($(id)) $(id).addEventListener('input', () => { if (PLR.ready) renderPlaudit(); }); });
+  // Table · Week by week
+  const vs = $('plViewSeg');
+  if (vs) {
+    vs.addEventListener('click', e => {
+      const b = e.target.closest('[data-plr-v]');
+      if (!b) return;
+      plrSetView({ v: b.dataset.plrV }, true);
+      const again = $('plViewSeg').querySelector(`[data-plr-v="${CSS.escape(b.dataset.plrV)}"]`);
+      if (again) again.focus();
+    });
+    vs.addEventListener('keydown', e => {
+      const b = e.target.closest('[data-plr-v]');
+      if (!b || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const other = $('plViewSeg').querySelector(`[data-plr-v]:not([data-plr-v="${CSS.escape(b.dataset.plrV)}"])`);
+      if (other) other.click();
+    });
+  }
+  if (typeof plwWire === 'function') plwWire();
   $('plBrand').addEventListener('input', () => plrSetView({ b: $('plBrand').value }, true));
   const bar = $('plPeriod');
   bar.addEventListener('click', e => {
@@ -790,7 +873,7 @@ function plrWire() {
     }
     const o = e.target.closest('[data-plr-open]');
     if (o) { plrToggle(o.dataset.plrOpen); return; }
-    if (e.target.closest('a')) return;
+    if (e.target.closest('a, button')) return;
     const tr = e.target.closest('tr[data-pl-row]');
     if (tr && typeof plrxPanelOpen === 'function') plrxPanelOpen(tr.dataset.plRow);
   });
@@ -822,10 +905,10 @@ function plrWire() {
     if (typeof TAB_NOW !== 'undefined' && TAB_NOW !== 'plaudit') return;
     const h = typeof pkHashGet === 'function' ? pkHashGet('plaudit') : {};
     if (!h.p) { plrViewWrite(false); return; }   // a bare #plaudit (a link to the page): the view on screen goes back into the address
-    const v = plrViewFix(h), was = plrViewKey();
+    const v = plrViewFix(h), was = plrViewKey(), wasAll = plrViewKeyAll();
     PLR.view = v;
-    if (plrViewKey() === was) return;
-    PLR.open.clear();
+    if (plrViewKeyAll() === wasAll) return;
+    if (plrViewKey() !== was) { PLR.open.clear(); if (typeof PLW !== 'undefined') PLW.open.clear(); }
     plrBarDraw();
     if (PLR.ready && plrNeedsMonths()) vinsLoadMonths();
     renderPlaudit();

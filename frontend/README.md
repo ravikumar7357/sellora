@@ -42,7 +42,7 @@ the copy as the base, only when it is in step (used once, on 16 Dec 2026, right 
 |---|---|---|
 | Sales → 1 · Overview → **Variation Insights** (16 Dec 2026). Reads only, saves nothing: the backend's caches, the catalogue, the stock record and Sales Dashboard's own figures; the only POST is the ✨ Ask AI click (`ai:variation_insight`) | `src/app/sales/variation-calc.js` (the maths, no page), `variation-data.js` (the reads), `variation-insights.js` (the screen), `variation-motion.js` (its motion); `#paneVins` in `index.html`; the `VARIATION INSIGHTS` block in `styles.css` (before the page kit's block), and Sales Dashboard's own `sdx` block, which it shares | `tests/sellora-variation-insights-test.js` (the maths), `tests/sellora-variation-chrome-test.js` (real clicks), with its helper `tests/sellora-variation-harness.js` |
 | Advertising › Optimise → **Campaigns** (17 Dec 2026). Reads only, saves nothing: Search Term Analysis's shared load (no second read) and the `adPortfolios` cache; a drill-down Portfolio → Campaign → Ad group → Target → Search term, the level in the address (`#camp?brand=&win=&pf=&cp=&ag=&tg=`), each level's total = the row above, the next step read from Search Term Analysis with a link to it | `src/app/ads/campaigns-calc.js` (the maths, no page), `src/app/ads/campaigns.js` (the screen); `#paneCamp` in `index.html`; the `CAMPAIGNS (UI 5…)` block at the end of `styles.css`; `PAGES.camp` in `runtime/ppc-layout.js` | `tests/sellora-campaigns-test.js` (maths and page), `tests/sellora-campaigns-chrome-test.js` (real clicks, four levels down and back), with its helper `tests/sellora-campaigns-harness.js` |
-| Sales → 3 · Analyse → **Parent Listing Review**, redesigned (21 Dec 2026, see below). Reads only (Refresh stock & ranks saves the stock, as before): Variation Insights' loader and model, the period maths on top | `src/app/sales/plr-calc.js` (the maths, no page), `parent-listing-review.js` (the screen), `plr-insights.js` (cards and side panel); `#panePlaudit` in `index.html`; the `PARENT LISTING REVIEW, REDESIGNED` block at the end of `styles.css` | `tests/plr-calc-test.js`, `tests/plr-test.js`, `tests/sellora-plr-chrome-test.js` with `tests/sellora-plr-fixture.js` |
+| Sales → 3 · Analyse → **Parent Listing Review**, redesigned (21 Dec 2026, see below). Reads only (Refresh stock & ranks saves the stock, as before): Variation Insights' loader and model, the period maths on top | `src/app/sales/plr-calc.js` (the maths, no page), `parent-listing-review.js` (the Table), `plr-insights.js` (side panel), `plr-wbw-calc.js` (Week by week, strip, WOW, deals, change effects: the maths), `plr-wbw.js` (Week by week, the strip, the WOW table), `plr-chlog.js` (the change log), `sale-events.js` (the sale events list); `#panePlaudit` in `index.html`; the `PARENT LISTING REVIEW, REDESIGNED` block at the end of `styles.css` | `tests/plr-calc-test.js`, `tests/plr-test.js`, `tests/plr-wbw-test.js`, `tests/sellora-plr-chrome-test.js` with `tests/sellora-plr-fixture.js` |
 
 `sellora-variation-chrome-test.js` opens the page as the build makes it (the PPC layout on, as people see it) minus the
 backend switch, in **headless Chrome** (or Edge), with a stand-in backend and an in-memory Firebase: nothing real is
@@ -200,12 +200,42 @@ How it is fast:
 - A toggle or the column picker recalculates from what is already loaded. Only Month, Quarter and Year to date read the
   monthly orders, once.
 
+**The rest of the manager's sheet "Ridhi Dashboard" (21 Dec 2026).**
+
+- **The summary strip** replaces the old sentence, the 4 figure cards and the 5 action cards (their code and CSS are gone; the
+  per-row action labels and the Action filter stay). It is the sheet's "WOW Summary" for the brand choice and the period
+  chosen: Sessions, Clicks, Ad spend, Ad orders, Ad sales, CPC, CVR, ACoS, ROAS, Cost per ad order, AOV ads, Total orders,
+  Total sales, TACoS, AOV, Organic orders, Organic sales, each with its change against Compare with (green / red, costs
+  reversed). Orders and AOV come from Sales Dashboard's own days (`vinsSdOf`). "Show weekly table" opens the WOW table:
+  one row per period, newest at the bottom, an Avg row on top, Growth % of ad sales, total sales and organic sales;
+  Export (Excel).
+- **Week by week** (the view switch "Table · Week by week"; `#plaudit?v=wbw&m=&n=&t=`, kept per person): one row per parent
+  (photo, name, brand, category, parent ASIN, "N sizes ▸", Changes), then Avg (pinned) and one column per period, oldest on
+  the left, newest on the right (scrolled to on open). 6 / 12 / 24 / 52 Weeks (Sun–Sat), Months or Quarters. "↳ TACoS" under
+  each parent. Each cell is green / red against the period before (or Compare with) at ±5 / 10 / 15 / 20 %; Ad spend, ACoS,
+  TACoS, CPC and the ads' share are costs (up = red). The head has a light band per month (per year for months and quarters).
+  A sale event (`src/app/sales/sale-events.js`, both years) gets a narrow column after its week, worked from the per-day
+  figures. The metric switch: Sales $, Units, Ad spend $, Sessions, CVR %, TACoS %, ACoS %, Organic vs Paid ("Ad 57% / Org
+  43%"), Ad sales $, Organic sales $, Share of total ad spend %, Share of parent's ad spend % (size rows only). Every period's
+  figures are built once in memory (`wbwCube`): switching metric, periods, threshold or comparison asks the backend nothing.
+  Search, brand, Listings and Category are shared with the Table; the Action filter and the column picker are the Table's.
+- **Deal badges**, read only from the Deal Calendar (`D_PLAN` planner cells, `D_HDA` list; no new call, no write): "LD"
+  Lightning Deal, "BD" Best Deal, "7D" the planner's "DEAL" (a 7-day deal), "Coupon", and also "PED" and "Disc" (price
+  discount); names and dates on hover. The Table shows 🏷 next to a parent with a deal in the period.
+- **The change log** ("Changes" on each parent, "Change log" in the bar): add / edit / delete a change (date, parent or
+  child ASIN, type, what, why, status, result / notes) kept in Supabase `sellora.change_log` through the backend
+  (`chlog:*` routes, migration 0012). Sellora fills in Sales (per day), Sessions and CVR (whole weeks: Amazon gives sessions
+  per week) for the 7 days before against the 7 after (14 against 14 as the second choice), with Δ% green / red, "waiting (n
+  days left)" until the days after are over, "—" with the reason. A ● in the Week by week grid in the period of a change.
+  Until the table exists the panel says "Change log not set up yet".
+
 **Odd behaviour kept.**
 
 - The suggested action uses the old rules, in the old order. The per-week limits (300 sessions, $5 spend) are multiplied
   by the number of weeks in the period.
-- A Sales Alerts drop puts a parent on "Sales down", never "Healthy".
-- "Low traffic" ranks its top 3 by the sales lost against the comparison, so a parent whose sales held shows $0 there.
+- Week by week's "6-week average" colours a week against the 6 weeks BEFORE it (the Table's average includes the week itself).
+- Week by week colours the sizes against their own week before; a cell whose comparison is "—" (older than the figures kept)
+  stays plain.
 
 **No longer done here.**
 
@@ -214,8 +244,9 @@ How it is fast:
 
 **Files**
 
-- `src/app/sales/plr-calc.js` (the maths), `parent-listing-review.js` (the screen), `plr-insights.js` (cards, sentence, side
-  panel).
+- `src/app/sales/plr-calc.js` (the maths), `parent-listing-review.js` (the Table and the bar), `plr-insights.js` (the side
+  panel), `plr-wbw-calc.js` · `plr-wbw.js` · `plr-chlog.js` · `sale-events.js` (Week by week, the strip, the WOW table, deals,
+  the change log).
 - `vinsTell` in `variation-data.js` now also sends a `sellora-vins` window event, so this page redraws when the monthly
   figures arrive.
 - `#panePlaudit` in `index.html`.
@@ -225,7 +256,9 @@ How it is fast:
 
 - `tests/plr-calc-test.js`: the maths. Normal, empty, no ads data, no last-year data, sizes adding up to 100% of the parent's
   ad spend, both brands.
-- `tests/plr-test.js`: actions, cards, view, columns, "—" reasons, sorting.
+- `tests/plr-test.js`: actions, the view (Week by week's settings too), columns, "—" reasons, sorting; the old cards' code is gone.
+- `tests/plr-wbw-test.js`: Week by week, the colour rule, events, the strip, the WOW table, deal badges, a change's before /
+  after ("waiting"), 600 parents under a second.
 - `tests/sellora-plr-chrome-test.js`: real clicks in headless Chrome, with `tests/sellora-plr-fixture.js` on the Variation
   Insights harness. `PLR_SHOTS` names a folder for its screenshots.
 

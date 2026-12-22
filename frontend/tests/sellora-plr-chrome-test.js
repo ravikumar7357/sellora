@@ -13,6 +13,11 @@
  *   - EXPAND sizes (every column, the sizes' shares of the parent's ad spend add up to 100%), SORT (both ways, "—" last);
  *   - THE COLUMN PICKER: hide a column, show a whole group, kept after a reload, Reset;
  *   - EXPORT (Excel): every column and every size, whatever the picker shows;
+ *   - (21 Dec 2026) THE SUMMARY STRIP in place of the old cards and sentence; "Show weekly table" (the WOW table, exportable);
+ *     WEEK BY WEEK: the view switch, Avg + one column per week (newest on the right, scrolled to), the month bands, the TACoS line,
+ *     the colours, the event columns, deal badges, "—" with the reason; the metric, periods and threshold switch with no new request;
+ *     open a parent; THE CHANGE LOG: open it from a parent, add a change (stand-in backend), its before / after, the ● marker in the
+ *     grid, the "not set up yet" state; the Table's deal icon;
  *   - phone width (the table scrolls sideways, the Product column stays put), dark, no page error, nothing written to Firebase.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0, except in CI (CI=true), where it is required.
  * Screenshots: PLR_SHOTS=<dir>, else <OS temp>/sellora-plr-chrome.   CHROME=<path> for another browser.
@@ -77,7 +82,10 @@ let H = null;
   ok('share bars in Share of sales and Share of total ad spend', (await ev(`document.querySelectorAll('#plTable tr.plr-row td.plr-c-share .plr-bar i, #plTable tr.plr-row td.plr-c-spShare .plr-bar i').length`)) >= 2);
   ok('a warning dot on a parent spending far more on ads than it earns', (await ev(`document.querySelectorAll('#plTable .plr-dot').length`)) > 0);
   ok('no size row is built before a parent is opened', (await ev(`document.querySelectorAll('#plTable tr.plr-kid').length`)) === 0);
-  ok('the cards and the sentence are drawn for the period', /Restock/.test(await txt('#plIns')) && /Biggest worry|healthy/.test(await txt('#plIns')), await txt('#plIns'));
+  const strip = await ev(`[...document.querySelectorAll('#plIns .plw-st > span')].map(x => x.textContent)`);
+  ok('the summary strip on top: the sheet\'s 17 figures for the week', strip.length === 17 && strip[0] === 'Sessions' && strip.includes('Cost per ad order') && strip[16] === 'Organic sales', strip.join('|'));
+  ok('the old sentence, figure cards and action cards are gone', !(await ev(`!!document.querySelector('.plrx-cards, .plrx-kpis, .plrx-story, [data-plrx-card]')`)) && !/Biggest worry/.test(await txt('#panePlaudit')));
+  ok('the strip compares with the period chosen (a change % under a figure)', (await ev(`document.querySelectorAll('#plIns .plw-sch').length`)) > 5);
   await shot('01-week-light');
 
   console.log('== paging: the first page at once, more in the background, the rest when scrolled to ==');
@@ -155,7 +163,7 @@ let H = null;
   await settled();
   const oldSp = await ev(`(() => { const td = document.querySelector('#plTable tr.plr-row td.plr-c-sp'); const n = td.querySelector('.plr-na'); return { t: td.textContent.trim(), why: n ? n.title : '' }; })()`);
   ok('an old month shows ad spend "—" with the reason on hover, never $0', oldSp.t === '—' && /95 days/.test(oldSp.why), JSON.stringify(oldSp));
-  ok('…and the Ad spend card says so too', /95 days/.test(await txt('#plIns')), await txt('#plIns'));
+  ok('…and the summary strip\'s Ad spend says "—" with the same reason', /95 days/.test(await ev(`(() => { const t = [...document.querySelectorAll('#plIns .plw-st')].find(x => x.querySelector('span').textContent === 'Ad spend'); return t ? t.title + ' ' + t.textContent : ''; })()`)));
   ok('…and the address holds that month', /k=\d{4}-\d{2}/.test(await hash()), await hash());
   await click(pill('p', 'quarter'));
   await settled();
@@ -253,6 +261,119 @@ let H = null;
   ok('a search finds the one parent', (await rows()) === 1 && /PC00003X/.test(await txt('#plTable tr.plr-row')), await rows());
   await ev(`(() => { const s = document.getElementById('plFilter'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await sleep(400);
+
+  console.log('== the Table view: a deal icon on a parent with a deal in the period ==');
+  await ev(`(() => { const s = document.getElementById('plAct'); s.value = 'ALL'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await settled();
+  const dealIco = await ev(`(() => { const r = document.querySelector('#plTable tr[data-pl-row="SP|PR00000X"]'); const i = r && r.querySelector('.plw-dealico'); return i ? i.title : ''; })()`);
+  ok('the top Ridhi parent shows the deal icon, the deal named on hover', /Lightning Deal 20%/.test(dealIco), dealIco);
+
+  console.log('== the WOW table ==');
+  await click('#plWowBtn');
+  await until(`!document.getElementById('plWow').hidden && !!document.querySelector('#plWow tbody tr')`, 4000, 'the WOW table');
+  const wow = await ev(`(() => { const r = [...document.querySelectorAll('#plWow tbody tr')]; return { n: r.length, first: r[0].querySelector('th').textContent, heads: [...document.querySelectorAll('#plWow thead th')].map(t => t.textContent) }; })()`);
+  ok('one row per week (12) under an Avg row on top, with the Growth % columns', wow.n === 13 && /^Avg/.test(wow.first) && wow.heads.includes('Total sales growth') && wow.heads.includes('Cost per ad order'), JSON.stringify(wow));
+  await Hm(`(pkXlsxSave = (name, sheets) => { window.__xl = { name, sheets }; return null; }, 1)`);
+  await click('#plWowXl');
+  const wx = await ev(`(() => { const s = window.__xl.sheets.find(x => /Week on week/.test(x.name)); return s ? { n: s.rows.length, first: s.rows[0][0] } : null; })()`);
+  ok('…exported to Excel (the Avg row first)', wx && wx.n === 13 && /^Avg/.test(wx.first), JSON.stringify(wx));
+  await click('#plWowBtn');
+  ok('…and hidden again', await ev(`document.getElementById('plWow').hidden`));
+
+  console.log('== Week by week ==');
+  const tw = await Hm(`(async () => { const t0 = performance.now(); document.querySelector('#plViewSeg [data-plr-v="wbw"]').click();
+    while (!document.querySelector('#plwTable tr.plw-row') && performance.now() - t0 < 20000) await new Promise(r => setTimeout(r, 5));
+    return Math.round(performance.now() - t0); })()`);
+  ok(`switching to Week by week: the first rows in under ${FAST / 1000} s (${tw} ms)`, tw < FAST, tw);
+  await sleep(300);
+  ok('the address and the switch say Week by week; the Table is hidden', /v=wbw/.test(await hash()) && (await ev(`document.getElementById('plWrap').hidden && !document.getElementById('plwWrap').hidden`))
+    && (await ev(`document.querySelector('#plViewSeg [data-plr-v="wbw"]').getAttribute('aria-checked')`)) === 'true', await hash());
+  ok('the Action filter and the column picker belong to the Table (hidden here)', await ev(`document.getElementById('plAct').hidden && document.getElementById('plCols').parentNode.hidden`));
+  const g = await ev(`(() => { const hd = [...document.querySelectorAll('#plwTable tr.plr-hd th')]; return { cols: hd.map(t => t.textContent.replace(/[↑↓]/g, '').trim()), p: hd.filter(t => t.classList.contains('plw-p')).length,
+    ev: hd.filter(t => t.classList.contains('plw-ev')).map(t => t.textContent), bands: document.querySelectorAll('#plwTable th.plw-band').length }; })()`);
+  const nEv = await Hm('PLW.events.length');
+  ok('Product, Avg, then 12 weeks (oldest on the left, newest on the right)', g.cols[0] === 'Product' && g.cols[1] === 'Avg' && g.p === 12 && (await Hm('PLW.P.keys[11]')) === FX.LAST, JSON.stringify(g.cols.slice(0, 4)));
+  ok('a light band per month over the weeks', g.bands >= 3, g.bands);
+  ok('sale events inside the 12 weeks get their own narrow column (' + nEv + ': ' + g.ev.join(', ') + ')', g.ev.length === nEv);
+  const sc = await ev(`(() => { const w = document.getElementById('plwWrap'); return { l: w.scrollLeft, max: w.scrollWidth - w.clientWidth }; })()`);
+  ok('opened scrolled to the newest week', sc.max <= 0 || sc.l >= sc.max - 2, JSON.stringify(sc));
+  const rowsW = await ev(`document.querySelectorAll('#plwTable tr.plw-row').length`), tac = await ev(`[...document.querySelectorAll('#plwTable tr.plw-tacos')].map(r => r.querySelector('th').textContent)`);
+  ok('a thin "↳ TACoS" line under every parent', rowsW >= 25 && tac.length === rowsW && tac.every(x => x === '↳ TACoS'), rowsW + '/' + tac.length);
+  const top = await ev(`(() => { const r = document.querySelector('#plwTable tr.plw-row'); return { key: r.dataset.plwRow, cat: (r.querySelector('.plw-cat') || {}).textContent, ch: !!r.querySelector('[data-chl-open]'), chip: r.querySelector('.plr-chip').textContent.trim() }; })()`);
+  ok('rows sorted by the Avg of Sales: the top Ridhi parent first, with its category, "4 sizes ▸" and a Changes button', top.key === 'SP|PR00000X' && top.cat === 'Tablecloth' && top.ch && top.chip === '4 sizes ▸', JSON.stringify(top));
+  const deal = await ev(`(() => { const r = document.querySelector('#plwTable tr[data-plw-row="SP|PR00000X"]'); const c = [...r.querySelectorAll('td.plw-c:not(.plw-ev):not(.plw-avg)')]; const d = c[c.length - 1].querySelector('.plw-deals'); return d ? { t: d.textContent, tip: d.title } : null; })()`);
+  ok('a deal badge "LD" in the week of the Lightning Deal, the deal named on hover', deal && deal.t === 'LD' && /Lightning Deal 20%/.test(deal.tip), JSON.stringify(deal));
+  const kid7 = await ev(`(() => { const r = document.querySelector('#plwTable tr[data-plw-row="SP|PR00001X"]'); return !!r; })()`);
+  ok('the second Ridhi parent is drawn too', kid7);
+  // the metric switch, the periods and the threshold: from the figures in memory, no request
+  const n0 = H.LOG.length;
+  await click('#plWbwBar [data-plw-m="ss"]');
+  ok('Sessions: the parents that lost 70 % of their traffic last week are red in the newest column', (await ev(`[...document.querySelectorAll('#plwTable tr.plw-row')].filter(r => { const c = [...r.querySelectorAll('td.plw-c:not(.plw-ev):not(.plw-avg)')]; return c[c.length - 1].classList.contains('plw-dn'); }).length`)) > 0);
+  await click('#plWbwBar [data-plw-m="cvr"]');
+  ok('CVR: the same parents (same units, 70 % fewer sessions) are green', (await ev(`[...document.querySelectorAll('#plwTable tr.plw-row')].filter(r => { const c = [...r.querySelectorAll('td.plw-c:not(.plw-ev):not(.plw-avg)')]; return c[c.length - 1].classList.contains('plw-up'); }).length`)) > 0);
+  await click('#plWbwBar [data-plw-m="sp"]');
+  await ev(`(() => { const s = document.getElementById('plwN'); s.value = '24'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await sleep(100);
+  const old = await ev(`(() => { const r = document.querySelector('#plwTable tr.plw-row'); const c = r.querySelectorAll('td.plw-c:not(.plw-avg)'); const n = c[0].querySelector('.plr-na'); return { t: c[0].textContent.trim(), why: n ? n.title : '', cols: document.querySelectorAll('#plwTable th.plw-p').length }; })()`);
+  ok('24 weeks of Ad spend: the oldest weeks are "—" saying weekly ad figures are kept ~13 weeks, never $0', old.cols === 24 && old.t.startsWith('—') && /13 weeks/.test(old.why), JSON.stringify(old));
+  await ev(`(() => { const s = document.getElementById('plwT'); s.value = '5'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await click('#plWbwBar [data-plw-m="op"]');
+  const opc = await ev(`(() => { const c = [...document.querySelectorAll('#plwTable tr.plw-row td.plw-c:not(.plw-avg)')].map(x => x.textContent).find(t => /^Ad \\d+% \\/ Org \\d+%/.test(t)); return c || ''; })()`);
+  ok('Organic vs Paid shows "Ad n% / Org n%"', /^Ad \d+% \/ Org \d+%/.test(opc), opc);
+  ok('switching metric, periods and threshold asked the backend nothing', H.LOG.length === n0, (H.LOG.length - n0) + ' requests');
+  ok('…and redrew at once (' + (await Hm('PLW.lastMs')) + ' ms)', (await Hm('PLW.lastMs')) < 300);
+  ok('the address keeps the Week by week choice', /v=wbw/.test(await hash()) && /m=op/.test(await hash()) && /n=24/.test(await hash()) && /t=5/.test(await hash()), await hash());
+  await click('#plWbwBar [data-plw-m="s"]');
+  await ev(`(() => { const s = document.getElementById('plwN'); s.value = '12'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await sleep(100);
+  // sort by the newest week
+  await click(`#plwTable [data-plw-sort="${FX.LAST}"]`);
+  ok('sort by the newest week (↓)', (await ev(`document.querySelector('#plwTable [data-plw-sort="${FX.LAST}"]').closest('th').getAttribute('aria-sort')`)) === 'descending');
+  await click('#plwTable [data-plw-sort="avg"]');
+  // open a parent
+  await click('#plwTable tr.plw-row .plr-chip');
+  const wk = await ev(`(() => { const r = document.querySelector('#plwTable tr.plw-row'); return { n: document.querySelectorAll('#plwTable tr.plw-kid').length, same: [...document.querySelectorAll('#plwTable tr.plw-kid')].every(k => k.cells.length === r.cells.length) }; })()`);
+  ok('"4 sizes ▸" opens its 4 sizes, each with every period', wk.n === 4 && wk.same, JSON.stringify(wk));
+  await shot('08-week-by-week');
+  // Export (Excel) of the grid
+  await click('#plExport');
+  const gx = await ev(`(() => { const s = window.__xl.sheets.find(x => /Week by week/.test(x.name)); return s ? { heads: s.cols.map(c => c.h).slice(0, 8), lv: [...new Set(s.rows.map(r => r[0]))] } : null; })()`);
+  ok('Export writes every parent, its TACoS line and its sizes, one column per week', gx && gx.heads[6] === 'Avg' && gx.lv.includes('Parent · Sales $') && gx.lv.includes('TACoS %') && gx.lv.includes('Size · Sales $'), JSON.stringify(gx));
+
+  console.log('== the change log ==');
+  await click('#plwTable tr[data-plw-row="SP|PR00000X"] .plw-chbtn');
+  await until(`!document.getElementById('plChlog').hidden && !!document.querySelector('#plChlog [data-chl="add"]')`, 5000, 'the change log panel');
+  ok('the Changes button opens the change log filtered on that parent', (await ev(`document.querySelector('#plChlog [data-chl-f="asin"]').value`)) === 'PR00000X' && /No changes/.test(await txt('#plChlog .chl-b')), await txt('#plChlog .chl-b'));
+  await click('#plChlog [data-chl="add"]');
+  const cday = FX.add(FX.LAST, 2);
+  await ev(`(() => { const f = document.getElementById('chlForm'); f.elements.change_date.value = '${cday}'; f.elements.asin.value = 'BR0000000K'; f.elements.change_type.value = 'Images'; f.elements.status.value = 'Done';
+    f.elements.what.value = 'New main image'; f.elements.why.value = 'A brighter photo should lift the click rate'; })()`);
+  await click('#chlForm button[type="submit"]');
+  try { await until(`/New main image/.test(document.querySelector('#plChlog .chl-b').textContent)`, 5000, 'the change saved'); }
+  catch (e) { throw new Error(e.message + ' — the panel says: ' + (await txt('#plChlog .chl-msg')) + ' | ' + JSON.stringify(H.LOG.filter(x => x.method === 'POST').slice(-2))); }
+  const post = H.LOG.filter(x => x.method === 'POST' && x.q.route === 'chlog:add').pop();
+  ok('Save sends POST ?route=chlog:add with the change (a size of the parent, the parent filled in, the date, the type)', post && post.body.change.asin === 'BR0000000K' && post.body.change.parent_asin === 'PR00000X' && post.body.change.change_date === cday && post.body.change.change_type === 'Images' && post.body.change.brand === 'SP', JSON.stringify(post && post.body));
+  const eff = await ev(`(() => { const t = document.querySelector('#plChlog .chl-eff'); return t ? { rows: [...t.querySelectorAll('tbody th')].map(x => x.textContent), txt: t.textContent } : null; })()`);
+  ok('the change shows Sales, Sessions and CVR, 7 days before against 7 days after (a Δ or "waiting")', eff && eff.rows.join() === 'Sales,Sessions,CVR' && /[+−-]\d|waiting|—/.test(eff.txt), JSON.stringify(eff));
+  await click('#plChlog [data-chl-days="14"]');
+  ok('…14 against 14 as the second choice', /14 days before/.test(await txt('#plChlog .chl-eff')));
+  await shot('09-change-log');
+  await click('#plChlog [data-chl="close"]');
+  await sleep(300);
+  const mark = await ev(`(() => { const r = document.querySelector('#plwTable tr[data-plw-row="SP|PR00000X"]'); const m = r && r.querySelector('.plw-mark'); return m ? m.title : ''; })()`);
+  ok('a ● in the grid in the week of the change, the change named on hover', /Images · Done: New main image/.test(mark), mark);
+  ok('…and the Changes button counts it', /Changes\s*1/.test(await txt('#plwTable tr[data-plw-row="SP|PR00000X"] .plw-chbtn')));
+  F.CHLOG.missing = true;
+  await click('#plChlogBtn');
+  await Hm('chlLoad()');
+  await until(`/not set up yet/.test(document.getElementById('plChlog').textContent)`, 5000, 'the not-set-up state');
+  ok('until the table exists the panel says "Change log not set up yet" (not an error)', !(await ev(`!!document.querySelector('#plChlog .chl-state.is-error')`)), await txt('#plChlog .chl-b'));
+  F.CHLOG.missing = false;
+  await Hm('chlLoad()');
+  await click('#plChlog [data-chl="close"]');
+  await click('#plViewSeg [data-plr-v="table"]');
+  await settled();
+  ok('back to the Table', !(await ev(`document.getElementById('plWrap').hidden`)) && !/v=wbw/.test(await hash()));
 
   console.log('== phone width and dark ==');
   await size(390, 844, true);

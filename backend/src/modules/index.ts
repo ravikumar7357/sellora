@@ -12,6 +12,7 @@ import * as research from './research/index.ts';
 import * as ads from './ads/index.ts';
 import * as reimbursement from './reimbursement/index.ts';
 import * as inventory from './inventory/index.ts';
+import * as changelog from './changelog/index.ts';
 
 export type ModuleJob = JobDef | { skipped: string; missing: string[] };
 export interface JobLog { info(o: object, msg: string): void; warn(o: object, msg: string): void }
@@ -23,7 +24,7 @@ export interface ModuleInfo {
   jobs?: (s: Services, log?: JobLog) => ModuleJob[];
 }
 
-export const MODULES: ModuleInfo[] = [listing, sales, research, ads, reimbursement, inventory].map(m => m.MODULE as ModuleInfo);
+export const MODULES: ModuleInfo[] = [listing, sales, research, ads, reimbursement, inventory, changelog].map(m => m.MODULE as ModuleInfo);
 
 export function allRoutes(): RouteHandler[] {
   return MODULES.flatMap(m => m.routes);

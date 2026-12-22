@@ -5,10 +5,10 @@
  * tests/sellora-plr-chrome-test.js. Here:
  *   - the suggested action (plAction): every rule, in its order, the per-week limits scaled by the period's weeks, a missing figure
  *     never read as 0;
- *   - the cards, the KPIs and the summary sentence (plrxModel, plrxCardOf): counts add up, Sales Alerts' drops are never Healthy,
- *     no comparison → no "vs";
+ *   - the cards, the KPIs and the summary sentence were removed on 21 Dec 2026 (the summary strip replaced them: tests/plr-wbw-test.js):
+ *     their code is gone (checked here);
  *   - the view: the comparisons each period can have (plrCmpWhy), the defaults (plrViewFix), the address first then the person's
- *     own last choice (plrViewRead);
+ *     own last choice (plrViewRead); the Week by week settings (view, metric, periods, threshold) in the same view;
  *   - the column picker's default (the 13 columns asked for) and the person's own choice (plrColsRead);
  *   - a cell: "—" with the reason on hover, never 0 as if real; the share bar; the warning dot; the change colours (plrCell, plrChg);
  *   - sorting: numbers numerically, "—" always last, both ways (plrCmpVal). */
@@ -34,8 +34,8 @@ function sandbox(o) {
     document: { addEventListener() {}, getElementById: () => null },
   };
   vm.createContext(box);
-  vm.runInContext(SRC('variation-calc.js') + '\n' + SRC('plr-calc.js') + '\n' + SRC('parent-listing-review.js') + '\n' + SRC('plr-insights.js') + `
-this.api = { plAction, PL_ACT_TAG, plrxModel, plrxCardOf, plrxStake, PLRX_CARDS, plrCmpWhy, plrViewFix, plrViewRead, plrColsRead, PLR_COLS, PLR_GROUPS,
+  vm.runInContext(SRC('variation-calc.js') + '\n' + SRC('plr-calc.js') + '\n' + SRC('plr-wbw-calc.js') + '\n' + SRC('parent-listing-review.js') + '\n' + SRC('plr-insights.js') + `
+this.api = { plAction, PL_ACT_TAG, plrCmpWhy, plrViewFix, plrViewRead, plrColsRead, PLR_COLS, PLR_GROUPS,
   plrCell, plrChg, plrWhy, plrCmpVal, plrWaste, PLR, PLR_KEY, plrViewWrite };`, box);
   return { A: box.api, store };
 }
@@ -71,37 +71,15 @@ ok('stock unknown → no stock rule fires', act({ q: null, dos: null }).a === 'S
 ok('stock and no sales (days of stock "no sales") → no stock rule fires', act({ u: 0, s: 0, sp: 0, dos: Infinity, ss: 50, ssC: 50 }).a === 'Steady');
 ok('every action has its badge', ['Restock — out', 'Restock — low', 'Traffic drop', 'Fix the page', 'Cut spend', 'Spend too high', 'Add budget', 'Overstocked', 'New — watch', 'Steady'].every(a => A.PL_ACT_TAG[a]));
 
-/* =========================== 2. the cards, KPIs and the sentence =========================== */
-console.log('\n2. The cards, the KPIs and the summary sentence (plrxModel)');
-const row = (i, action, patch) => Object.assign({ brand: 'SP', parent: 'P' + i, title: 'Parent ' + i, action, why: 'because', s: 1000 - i * 10, sC: 900, sp: 50, spC: 40, u: 30, q: 300, dos: 300, ch: 0.1 }, patch || {});
-const rows = [
-  row(1, 'Restock — out', { q: 0, dos: 0, sC: 2000 }), row(2, 'Restock — low', { dos: 12 }), row(3, 'Traffic drop', { s: 500, sC: 800 }), row(4, 'Fix the page'),
-  row(5, 'Spend too high', { sp: 700 }), row(6, 'Cut spend', { sp: 90, s: 0, u: 0 }), row(7, 'Overstocked', { ch: -0.3 }),
-  row(8, 'Steady'), row(9, 'New — watch'), row(10, 'Add budget', { sp: 0 }), row(11, 'Steady', { al: { sev: 'critical', drop: 40, atRisk: 1234 } }),
-];
-const X = A.plrxModel(rows, { label: 'Dec 13–19, 2026', cmpWord: 'the 6-week average', cmpOk: true, worse: 3 });
-const n = k => X.cards.find(c => c.k === k).n;
-ok('the five cards in order', X.cards.map(c => c.k).join() === 'stock,traffic,spend,down,ok');
-ok('counts: Restock 2 · Low traffic 2 · Ad spend high 2 · Sales down 2 · Healthy 3', [n('stock'), n('traffic'), n('spend'), n('down'), n('ok')].join() === '2,2,2,2,3', X.cards.map(c => c.n).join());
-ok('every parent is on exactly one card', X.cards.reduce((t, c) => t + c.n, 0) === rows.length);
-ok('a Sales Alerts drop is Sales down, never Healthy', A.plrxCardOf(rows[10]).k === 'down');
-ok('Restock top 3 by the comparison\'s sales (money at stake)', X.cards[0].top3[0].title === 'Parent 1' && X.cards[0].top3[0].stake === 2000);
-ok('Low traffic\'s stake = the sales lost against the comparison', A.plrxStake(rows[2]) === 300);
-ok('Ad spend high\'s stake = the ad spend', X.cards[2].top3[0].stake === 700);
-ok('KPI sales = the sum of the rows', X.kpi.s === rows.reduce((t, r) => t + r.s, 0));
-ok('KPI comparison sales are there with a comparison', X.kpi.sC === rows.reduce((t, r) => t + r.sC, 0));
-ok('KPI under 30 days of stock counts the out-of-stock and the 12-day one', X.kpi.low === 2, X.kpi.low);
-ok('KPI ranking worse comes from the caller', X.kpi.worse === 3);
-ok('the sentence names the period, the counts and the biggest worry', /^Dec 13–19, 2026: 2 parents need stock, 2 lost traffic, 2 spend too much on ads, 2 have sales down; 3 are healthy\. Biggest worry: Parent 1 \(\+10% against the 6-week average, 0 days of stock\)\.$/.test(X.story), X.story);
-const Xn = A.plrxModel(rows, { label: 'Nov 2026', cmpOk: false, worse: null });
-ok('no comparison → no comparison sales, no comparison ad spend', Xn.kpi.sC === null && Xn.kpi.spC === null);
-ok('unknown ranks → "worse" is unknown, not 0', Xn.kpi.worse === null);
-const Xa = A.plrxModel(rows.map(r => Object.assign({}, r, { sp: null, spC: null })), { label: 'Nov 2026', cmpOk: true });
-ok('no ad figures at all → ad spend unknown, not $0', Xa.kpi.sp === null && Xa.kpi.spC === null);
-const X0 = A.plrxModel([], { label: 'Nov 2026', cmpOk: true });
-ok('no rows → every card 0 and a plain sentence', X0.cards.every(c => c.n === 0) && X0.story === 'Nov 2026: no parent to look at.', X0.story);
-const Xok = A.plrxModel([row(1, 'Steady'), row(2, 'Steady')], { label: 'Q4 2026', cmpOk: true });
-ok('all healthy → says so, no worry', Xok.story === 'Q4 2026: all 2 parents are healthy.', Xok.story);
+/* =========================== 2. the cards, KPIs and the sentence: removed (21 Dec 2026) =========================== */
+console.log('\n2. The cards, the KPIs and the summary sentence are gone (the summary strip replaced them)');
+{
+  const ins = SRC('plr-insights.js'), pl = SRC('parent-listing-review.js');
+  ok('no card, KPI or sentence code is left in plr-insights.js', !/PLRX_CARDS|plrxModel|plrxCardOf|plrxStake|plrxShell|plrxFilter|plrx-cards|plrx-kpi|plrx-story/.test(ins));
+  ok('the table no longer reads a card filter', !/PLRX\.card|plrxFilter|plrxShell/.test(pl));
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
+  ok('their CSS is gone too (no hidden leftovers)', !/\.plrx-(cards?|kpis?|story|ct|sk|wk|ins)\b|plrxSk/.test(css));
+}
 
 /* =========================== 3. the view: period, comparison, address, remembered choice =========================== */
 console.log('\n3. The period and the comparison (plrCmpWhy, plrViewFix, plrViewRead)');
@@ -110,7 +88,11 @@ ok('Month / Quarter: previous and last year; not the 6-week average', ['month', 
 ok('Year to date: last year only (no previous period)', !A.plrCmpWhy('ytd', 'yoy') && /no previous period/.test(A.plrCmpWhy('ytd', 'prev')));
 ok('Custom range: previous and last year', !A.plrCmpWhy('custom', 'prev') && !A.plrCmpWhy('custom', 'yoy'));
 const fx = v => A.plrViewFix(v);
-ok('nothing chosen → Both brands, Week against the 6-week average (the old page\'s view)', JSON.stringify(fx({})) === JSON.stringify({ b: 'ALL', p: 'week', k: '', c: 'avg6', from: '', to: '' }), JSON.stringify(fx({})));
+ok('nothing chosen → Both brands, Week against the 6-week average (the old page\'s view), the Table; Sales, 12 periods, ±10 % for Week by week', JSON.stringify(fx({})) === JSON.stringify({ b: 'ALL', p: 'week', k: '', c: 'avg6', from: '', to: '', v: 'table', m: 's', n: 12, t: 10 }), JSON.stringify(fx({})));
+ok('Week by week: a metric, 6 / 12 / 24 / 52 periods and ±5 / 10 / 15 / 20 % are kept; anything else falls back', (v => v.v === 'wbw' && v.m === 'sp' && v.n === 24 && v.t === 15)(fx({ v: 'wbw', m: 'sp', n: '24', t: '15' }))
+  && (v => v.m === 's' && v.n === 12 && v.t === 10)(fx({ v: 'wbw', m: 'nope', n: '7', t: '3' })));
+ok('Week by week works with Week, Month or Quarter: Year to date or a custom range become Week', fx({ v: 'wbw', p: 'ytd' }).p === 'week' && fx({ v: 'wbw', p: 'custom', from: '2026-11-01', to: '2026-11-02' }).p === 'week' && fx({ v: 'wbw', p: 'month' }).p === 'month');
+ok('the Table keeps Year to date', fx({ v: 'table', p: 'ytd' }).p === 'ytd');
 ok('Month with no comparison chosen → previous period', fx({ p: 'month' }).c === 'prev');
 ok('Year to date → same period last year', fx({ p: 'ytd' }).c === 'yoy');
 ok('a refused pair is mended (Week + last year → previous; YTD + previous → last year)', fx({ p: 'week', c: 'yoy' }).c === 'prev' && fx({ p: 'ytd', c: 'prev' }).c === 'yoy');
@@ -125,9 +107,16 @@ const S2 = sandbox({ store: { [me]: JSON.stringify({ p: 'month', c: 'none', b: '
 ok('no address → the person\'s own last choice', (v => v.p === 'month' && v.c === 'none' && v.b === 'CPC')(S2.A.plrViewRead()));
 const S3 = sandbox({ email: 'Vishesh@Example.com', store: { [me]: JSON.stringify({ p: 'month', c: 'none', b: 'CPC' }) } });
 ok('… and someone else\'s choice is not used', S3.A.plrViewRead().p === 'week');
-S2.A.PLR.view = { b: 'SP', p: 'ytd', k: '', c: 'yoy', from: '', to: '' };
+S2.A.PLR.view = { b: 'SP', p: 'ytd', k: '', c: 'yoy', from: '', to: '', v: 'table', m: 's', n: 12, t: 10 };
 S2.A.plrViewWrite(false);
 ok('a choice is remembered per person (not the week itself)', JSON.parse(S2.store.get(me)).p === 'ytd' && !('k' in JSON.parse(S2.store.get(me))));
+S2.A.PLR.view = { b: 'SP', p: 'month', k: '', c: 'prev', from: '', to: '', v: 'wbw', m: 'tacos', n: 24, t: 5 };
+S2.A.plrViewWrite(false);
+ok('…the Week by week view, metric, periods and threshold too', (v => v.v === 'wbw' && v.m === 'tacos' && v.n === 24 && v.t === 5)(JSON.parse(S2.store.get(me))));
+const SW4 = sandbox({ store: { [me]: JSON.stringify({ p: 'week', c: 'prev', b: 'SP', v: 'wbw', m: 'acos', n: 6, t: 20 }) } });
+ok('…and read back next time', (v => v.v === 'wbw' && v.m === 'acos' && v.n === 6 && v.t === 20)(SW4.A.plrViewRead()));
+const SW5 = sandbox({ hash: { p: 'week', v: 'wbw', m: 'ss', n: '52' } });
+ok('the address holds them as well (#plaudit?v=wbw&m=ss&n=52)', (v => v.v === 'wbw' && v.m === 'ss' && v.n === 52)(SW5.A.plrViewRead()));
 
 /* =========================== 4. the columns =========================== */
 console.log('\n4. The columns and the picker\'s default (PLR_COLS, plrColsRead)');
