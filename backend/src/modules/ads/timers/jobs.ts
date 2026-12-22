@@ -5,7 +5,7 @@
  * Apps Script's SAME pass is done today (a side run by hand starts only then: core/jobs/side-run.ts), and its tick.
  * The scheduler runs a timer only when it is live and TIMERS = 1, always with the REAL names. A timer whose settings are
  * missing is LEFT OUT with the names (both brands' SP-API and Ads logins, and the database).
- *   13a: nightly. 13b: v2. 13c: match. 13d: ent, dec.
+ *   13a: nightly. 13b: v2. 13c: match. 13d: ent, dec. 22 Dec 2026: windows (the 14 and 60 days; new, no Apps Script twin).
  *   13c split (21 Dec 2026, Vishesh; docs/fill-listing.md "Sales from Amazon"): matchbiz builds matchBiz (sales) and match
  *        builds matchAds (PPC), each its own timer, so matchBiz can come from Amazon while matchAds is still mirrored.
  *   11b: live — Apps Script's liveSnapshotJob (SalesLive.gs), the sales module's timer: modules/sales/timers/job.ts. It runs
@@ -36,6 +36,7 @@ import {
 } from './match.ts';
 import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightlyTick, nightlyWaiting } from './nightly.ts';
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
+import { WIN_JOB, WIN_JOBS, WIN_KEY, winReset, winSummary, winTick } from './windows.ts';
 import { LIVE_TIMER } from '../../sales/timers/job.ts';
 import { LM_TIMER } from '../../listing/timers/lm.ts';
 import { APM_TIMER } from '../../listing/timers/apm.ts';
@@ -303,7 +304,25 @@ export const DEC_TIMER: AdsTimer = {
   summary: decSummary,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
+/** The 14- and 60-day search terms, targets and placements (windows.ts, 22 Dec 2026). Apps Script never built these caches, so
+ *  naming them in MIRROR_SKIP takes nothing away from the mirror: it is only the switch that starts the timer. */
+export const WINDOWS_TIMER: AdsTimer = {
+  name: WIN_JOB,
+  replaces: 'nothing in Apps Script (new, 22 Dec 2026): search terms, targets and placements of the last 14 and 60 days, a pass a day after 17:00',
+  schedule: { everyMinutes: 10 },
+  leaseMs: 7 * MIN,
+  stateKey: WIN_KEY,
+  writes: Object.keys(WIN_JOBS),
+  waiting: () => [],                                  // it needs no other timer: it can move on its own
+  tick: winTick,
+  // No pass of its own to wait for: a side run waits for Apps Script's dec pass, which asks Amazon for the same kinds of report.
+  appsScriptDone: (ask, d) => appsCachesQuiet(ask, d, 'dec pass', Object.keys(DEC_JOBS), DEC_START_HOUR),
+  passDone: (st, today) => st.day === today && st.phase === 'done',
+  reset: winReset,
+  summary: winSummary,
+};
+
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
  *  job needs the same (the Sales API, the Ads reports). */

@@ -145,24 +145,30 @@ export function decPlan_(d: TimerDeps, old: J, todayLocalDay: string): J {
 
 /** Ask for one report. The optional columns go with it until Amazon refuses one; then never again. */
 export async function decAsk_(d: TimerDeps, st: J, j: J): Promise<string> {
-  const cfg = DEC_CFG[DEC_JOBS[j.k]!.rep]!;
+  return decAskRep_(d, st, { b: j.b as Brand, rep: DEC_JOBS[j.k]!.rep, kind: j.k, s: j.s, e: j.e, t: j.t || 0, name: 'dec-' + j.k + '-' + j.b });
+}
+
+/** The ask itself, for any window (dec's own two, and the 14 and 60 days of windows.ts): `name` starts the report's name,
+ *  `t` = the tries before this one. st.noOpt remembers a refusal of the optional columns. */
+export async function decAskRep_(d: TimerDeps, st: J, a: { b: Brand; rep: 'st' | 'tgt' | 'plc'; kind: string; s: string; e: string; t: number; name: string }): Promise<string> {
+  const cfg = DEC_CFG[a.rep]!;
   const cols = cfg.columns.concat(st.noOpt ? [] : cfg.optional);
   const body = (c: string[]) => ({
     // A retry gets its own name (-r2, -r3): the same name again is a 425 duplicate of the report that failed.
-    name: 'dec-' + j.k + '-' + j.b + '-' + j.s + '-to-' + j.e + (st.noOpt ? '-b' : '') + (j.t ? '-r' + (j.t + 1) : ''),
-    startDate: j.s, endDate: j.e,
+    name: a.name + '-' + a.s + '-to-' + a.e + (st.noOpt ? '-b' : '') + (a.t ? '-r' + (a.t + 1) : ''),
+    startDate: a.s, endDate: a.e,
     configuration: { adProduct: 'SPONSORED_PRODUCTS', groupBy: cfg.groupBy, columns: c, reportTypeId: cfg.reportTypeId,
       timeUnit: 'SUMMARY', format: 'GZIP_JSON' },
   });
-  const meta = { brand: j.b as Brand, kind: j.k, start: j.s, end: j.e };
+  const meta = { brand: a.b, kind: a.kind, start: a.s, end: a.e };
   try {
-    return (await adsAsk_(d, j.b as Brand, body(cols), meta)).reportId;
+    return (await adsAsk_(d, a.b, body(cols), meta)).reportId;
   } catch (e) {
     const m = msgOf(e);
     if (!st.noOpt && cfg.optional.length && /^Ads API 400\b/.test(m) && /column|invalid|not supported|unknown/i.test(m)) {
       st.noOpt = cfg.optional.join(', ');
       decErr_(d, st, 'Amazon refused an optional column, asking without ' + st.noOpt + ': ' + m.slice(0, 160));
-      return (await adsAsk_(d, j.b as Brand, body(cfg.columns), meta)).reportId;
+      return (await adsAsk_(d, a.b, body(cfg.columns), meta)).reportId;
     }
     throw e;
   }
@@ -314,7 +320,7 @@ export async function decSave_(d: TimerDeps, st: J): Promise<void> {
   while (s.length > DEC_STATE_MAX && st.errors && st.errors.length) { st.errors.shift(); s = JSON.stringify(st); }
   await stateSave(d, DEC_KEY, st);
 }
-function decErr_(d: TimerDeps, st: J, msg: string): void {
+export function decErr_(d: TimerDeps, st: J, msg: string): void {
   st.errors = st.errors || [];
   st.errors.push('[' + nowStamp_(d) + '] ' + String(msg).slice(0, 180));
   if (st.errors.length > 8) st.errors = st.errors.slice(-8);

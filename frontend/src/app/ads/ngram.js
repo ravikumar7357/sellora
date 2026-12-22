@@ -433,6 +433,7 @@ async function ensureNgram() {
   const load = staLoadSure();
   renderNg();
   try { await load; } catch (e) { ST.loadErr = String((e && e.message) || e); }
+  if (typeof staMoreWait === 'function') await staMoreWait('ngram');
   renderNg();
 }
 // After a change made anywhere (the review list, the lists): drawn again when on screen.

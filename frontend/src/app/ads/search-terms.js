@@ -60,11 +60,12 @@
  * Bids belong to the keyword or target, never to the search term, so a bid change moves every term of that target. */
 
 // The three caches and the optional five (each null until the backend writes it); costErr when unit costs could not be read.
-// wx: the 14- and 60-day caches (stD14, stD60, tgtD14, tgtD60) by name, once the backend writes them (THE DATE WINDOW).
+// wx: the 14- and 60-day caches (stD14, stD60, tgtD14, tgtD60) by name, once the backend writes them (THE DATE WINDOW); more:
+// '' not asked for yet, 'busy' on their way, 'done' (staMoreFor).
 // extra: every optional one read (or not written yet); one that could not be read leaves it false — extraErr says why — and
 // the next try reads them again (staLoadSure).
 let ST = { at: '', terms: {}, tgts: {}, ag: {}, loaded: false, extra: false, extraErr: '',
-  ent: null, set: null, rec: null, tset: null, trec: null, wx: {}, costs: true, costErr: '', src: {} };
+  ent: null, set: null, rec: null, tset: null, trec: null, wx: {}, more: '', costs: true, costErr: '', src: {} };
 // The view, Burning money's sub-view (term / target / word), the rows of the last draw (for the export), the page and its
 // size, the sort ({ k: column, d: 1 / -1 }), the ticked rows by key, the open groups of All terms.
 let ST_VIEW = 'all', ST_SUB = 'term', ST_LAST = [], ST_PG = 0, ST_SIZE = 100, ST_SORT = { k: '', d: -1 };
@@ -141,8 +142,10 @@ const STA_STOP = new Set(['a', 'an', 'and', 'the', 'for', 'of', 'with', 'in', 'o
  *   30 days  stSettled / tgtSettled (days 8–37 ago, their sales final): the default; the 30-day caches when they are missing.
  *   7 days   stRecent / tgtRecent: sales still coming in — no negative and no pause from it (a lower bid at most).
  *   14, 60   stD14 / tgtD14 and stD60 / tgtD60, rows in stSettled's shape: greyed ("coming soon — needs the backend") until
- *            the backend writes them, then on by themselves. A negative only when the window's last day is 8+ days back (its
- *            sales final). Amazon keeps about 65 days of search terms, so 60 is the longest there can be.
+ *            the backend writes them (its windows timer, 22 Dec 2026), then on by themselves. They end yesterday, so as with 7
+ *            days: no negative and no pause (one is made only when the window's last day is 8+ days back, its sales final).
+ *            Amazon keeps about 65 days of search terms, so 60 is the longest there can be. Read after everything else and
+ *            only by the three pages with these chips (staMoreFor): no page's first draw waits for them.
  * Campaign × Product reads its own 30-day report and stays on 30 days whatever the window; Placement reads the model with
  * a brand and no window (staModel), so always 30 days. */
 const STA_WINS = [
@@ -151,7 +154,7 @@ const STA_WINS = [
   { k: '30', t: '30 days', st: 'stSettled', tg: 'tgtSettled' },
   { k: '60', t: '60 days', st: 'stD60', tg: 'tgtD60' },
 ];
-// The caches that switch 14 and 60 days on, read with the others (each null until the backend writes it).
+// The caches that switch 14 and 60 days on, read after the others by staMoreFor (none there until the backend writes it).
 // (plcD14 / plcD60: Placement's 14- and 60-day reports, rows in plcSettled's shape — its window switch reads them.)
 const STA_WIN_MORE = ['stD14', 'stD60', 'tgtD14', 'tgtD60', 'plcD14', 'plcD60'];
 const STA_WIN_KEY = 'staWin';
@@ -447,6 +450,7 @@ async function ensureSt() {
   }
   await load;
   staRangeAdopt();
+  await staMoreWait('st');
   renderSt();
 }
 // Everything Search Term Analysis and Placement read, once (both pages share it): the nightly caches, the Ads backend's,
@@ -458,17 +462,19 @@ function staLoad() {
   return STA_LOADING;
 }
 /* THE LOADING SCREEN (ads/ads-loading.js) of the pages that share this load — Search Term Analysis, N-Gram Analysis, Campaigns,
- * Placement: its steps, each with the caches behind it, ticked as their answers come in (read, or not written yet). The last
- * one is what is read beside them: unit costs, stock, the review list, the lists (STA_SIDE: they are in). */
-const STA_STEPS = [['Search terms', ['srchTerm', 'stSettled', 'stRecent', 'stD14', 'stD60']], ['Targets', ['targeting', 'tgtSettled', 'tgtRecent', 'tgtD14', 'tgtD60']],
-  ['Ad groups', ['adGroup']], ["Amazon's record", ['adEntities']], ['Placements', ['plcSettled', 'plcRecent', 'plcD14', 'plcD60']]];
+ * Placement: its steps, each with the caches behind it, ticked as their answers come in (read, or not written yet). Then what is
+ * read beside them (unit costs, stock, the review list, the lists: STA_SIDE, they are in) and the 14- and 60-day reports. */
+const STA_STEPS = [['Search terms', ['srchTerm', 'stSettled', 'stRecent']], ['Targets', ['targeting', 'tgtSettled', 'tgtRecent']],
+  ['Ad groups', ['adGroup']], ["Amazon's record", ['adEntities']], ['Placements', ['plcSettled', 'plcRecent']]];
 let STA_SIDE = false;
 function staLoadScreen(tab) {
   adsKit(() => {
     const isIn = n => { const x = ST.src[n]; return !!x && (x.ok || !!x.off); };
-    const all = STA_STEPS.flatMap(x => x[1]), n = STA_RETRY_WAITS.length + 1;
+    const more = staMoreWin() && tab !== 'camp' ? STA_WIN_MORE : [];   // read last, and waited for only with 14 or 60 days picked (staMoreWait); not Campaigns
+    const all = STA_STEPS.flatMap(x => x[1]).concat(more), n = STA_RETRY_WAITS.length + 1;
     adsLoadOn(tab, {
-      steps: STA_STEPS.map(([t, names]) => ({ t, s: names.every(isIn) ? 'done' : 'now' })).concat({ t: 'Costs, stock and your lists', s: STA_SIDE ? 'done' : 'now' }),
+      steps: STA_STEPS.map(([t, names]) => ({ t, s: names.every(isIn) ? 'done' : 'now' })).concat({ t: 'Costs, stock and your lists', s: STA_SIDE ? 'done' : 'now' },
+        more.length ? { t: '14 and 60 days', s: more.every(isIn) ? 'done' : 'now' } : []),
       n: all.filter(isIn).length + (STA_SIDE ? 1 : 0), of: all.length + 1,
       note: STA_TRY > 1 ? `Taking longer than usual: trying again (${STA_TRY} of ${n})` : '', why: STA_TRY > 1 ? ST.loadErr || ST.extraErr : '' });
   });
@@ -479,22 +485,57 @@ function staLoadTick() {
 }
 // The three nightly caches every view needs, and how this screen names them in an error.
 const STA_CORE = [['srchTerm', 'search terms'], ['targeting', 'targets'], ['adGroup', 'ad groups']];
+// A cache the backend has not written yet answers "nothing cached" — that is null here, not an error.
+// Each cache's answer is kept for the sources line: read (with its time), not switched on yet, or an error.
+async function staGrab(name) {
+  try {
+    const r = await baCall({ cache: name });
+    const d = (r && r.data) || null;
+    ST.src[name] = d ? { ok: true, at: d.at || '', err: d.err || {} } : { ok: false, off: true };
+    return d;
+  } catch (e) {
+    const m = String(e.message || e);
+    ST.src[name] = /nothing cached/i.test(m) ? { ok: false, off: true } : { ok: false, err: m };
+    return null;
+  } finally { staLoadTick(); }
+}
+// THE 14- AND 60-DAY REPORTS (22 Dec 2026): six more big reads that only those two windows need, so they come after the rest
+// and only on the three pages with the chips. The promise given back is one to wait for only when the window picked is 14 or
+// 60 days (the page then opens on it); otherwise the page draws at once and the chips say "loading…" until they are in.
+let STA_MORE_P = null;
+const staMoreWin = () => STA_WIN === '14' || STA_WIN === '60';
+function staMoreFor() {
+  if (!ST.more) { ST.more = 'busy'; STA_MORE_P = staLoadMore(STA_WIN_MORE, 0, staMoreWin()); }
+  return staMoreWin() ? STA_MORE_P : Promise.resolve();
+}
+// A page being opened waits here before it draws: under its loading screen when 14 or 60 days is picked and not in yet.
+async function staMoreWait(tab) {
+  const p = staMoreFor();
+  if (staMoreWin() && ST.more === 'busy' && !Object.keys(ST.wx).length && staHave()) staLoadScreen(tab);
+  await p;
+}
+// One try; what could not be read is tried again by itself (the waits of staLoadSure), the last copy kept meanwhile, and
+// again at the next opening of one of the pages. drawn: the page that asked is waiting, and draws by itself.
+async function staLoadMore(names, n, drawn) {
+  const got = await Promise.all(names.map(staGrab));
+  names.forEach((name, i) => { if (got[i] && got[i].d) ST.wx[name] = got[i]; else if (ST.src[name].off) delete ST.wx[name]; });
+  const bad = names.filter(name => !ST.src[name].ok && !ST.src[name].off);
+  if (bad.length && n < STA_RETRY_WAITS.length) setTimeout(() => staLoadMore(bad, n + 1), STA_RETRY_WAITS[n]);
+  else ST.more = bad.length ? '' : 'done';
+  if (!staMoreWin()) { staWinBars(); return; }
+  STM = null;
+  if (!drawn) staRedrawAds();
+}
+// The window chips alone, on the page on view (the reports behind them came in: nothing else on the page changes).
+function staWinBars() {
+  const open = id => $(id) && !$(id).classList.contains('hide');
+  if (open('paneSt')) staWinBar('stWin');
+  if (open('paneNgram')) staWinBar('ngWin');
+  if (open('panePlc') && typeof plxWinBar === 'function') plxWinBar();
+}
 async function staLoad_() {
   {
-    // A cache the backend has not written yet answers "nothing cached" — that is null here, not an error.
-    // Each cache's answer is kept for the sources line: read (with its time), not switched on yet, or an error.
-    const grab = async name => {
-      try {
-        const r = await baCall({ cache: name });
-        const d = (r && r.data) || null;
-        ST.src[name] = d ? { ok: true, at: d.at || '', err: d.err || {} } : { ok: false, off: true };
-        return d;
-      } catch (e) {
-        const m = String(e.message || e);
-        ST.src[name] = /nothing cached/i.test(m) ? { ok: false, off: true } : { ok: false, err: m };
-        return null;
-      } finally { staLoadTick(); }
-    };
+    const grab = staGrab;
     const jobs = [];
     if (!ST.loaded) {
       jobs.push(Promise.all(STA_CORE.map(([n]) => grab(n))).then(([t, g, a]) => {
@@ -513,8 +554,8 @@ async function staLoad_() {
     }
     if (!ST.extra) {
       const ok = x => (x && x.d ? x : null);
-      const names = ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'].concat(STA_WIN_MORE);
-      jobs.push(Promise.all(names.map(grab)).then(([e, s, r, ts, tr, ps, pr, ...more]) => {
+      const names = ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'];
+      jobs.push(Promise.all(names.map(grab)).then(([e, s, r, ts, tr, ps, pr]) => {
         ST.ent = ok(e);
         ST.set = ok(s);
         ST.rec = ok(r);
@@ -522,8 +563,6 @@ async function staLoad_() {
         ST.trec = ok(tr);
         ST.plc = ok(ps);
         ST.plcr = ok(pr);
-        ST.wx = {};
-        STA_WIN_MORE.forEach((n, i) => { if (ok(more[i])) ST.wx[n] = more[i]; });
         // Done only when every one was read or is not written yet (16 Dec 2026: they failed, were marked done anyway and said
         // "could not be read" until a reload; a read made before the backend's address is known now waits for it in baCallNet).
         // What was read is used meanwhile; one that could not be read leaves this undone, so the next try reads them again
@@ -614,6 +653,8 @@ window.addEventListener('sellora-cache', e => {
     ST.loaded = false;
     ST.extra = false;
     try { await staLoadSure(); } catch (x) { return; }
+    // The 14- and 60-day reports, once asked for: read again too (an unchanged one comes from memory).
+    if (ST.more) { await STA_MORE_P; ST.more = ''; await staMoreFor(); }
     STM = null;
     staRedrawAds();
   }, 900);
@@ -1838,7 +1879,8 @@ function staRangeAdopt() {
 }
 // The window switch: 7 / 14 / 30 / 60 days; one not there yet is greyed, "coming soon". One switch for the three pages (the
 // window picked is shared and remembered); o (Placement): { on: k → can it be picked, cur: the window in use, need: k → the
-// backend cache it waits for, seven: the 7-day tip }.
+// backend cache it waits for, src: k → that cache's name, seven: the 7-day tip, soft: the tip of a 14- or 60-day window whose
+// last days' sales are still coming in }.
 function staWinBar(id, o) {
   const el = $(id);
   if (!el) return;
@@ -1852,10 +1894,13 @@ function staWinBar(id, o) {
   el.innerHTML = STA_WINS.map(w => {
     const on = w.k === cur, can = canOf(w.k);
     const dt = can ? dateOf(w.k, daysOf(w.k)) : '';
-    const sub = dt ? '' : w.k === '7' ? 'sales still coming in' : !can ? 'coming soon' : '';
+    const busy = !can && w.k !== '7' && ST.more === 'busy';   // its report is on its way (staMoreFor)
+    const err = !can && !busy && w.k !== '7' && (ST.src[o.src ? o.src(w.k) : w.st] || {}).err;   // there, but it could not be read
+    const sub = dt ? '' : w.k === '7' ? 'sales still coming in' : busy ? 'loading…' : err ? 'could not be read' : !can ? 'coming soon' : '';
     const tip = w.k === '7' ? (can ? o.seven || 'The last 7 days. Sales are still coming in, so nothing is negated or paused from it: watch only, a lower bid at most.' : 'The last 7 days: not read yet.')
       : w.k === '30' ? 'Days 8–37 ago, whose sales are final: what Sellora judges on. The default.'
-        : can ? `The last ${w.t} report.` : `${w.t}: coming soon (needs the backend${o.need ? ': ' + o.need(w.k) : ''}). It switches on by itself once the ${w.t} report is written.`;
+        : can ? `The last ${w.t} report.${staWinFinal((daysOf(w.k) || {}).to) ? '' : ' ' + (o.soft || 'Its last days\' sales are still coming in, so nothing is negated or paused from it: 30 days is the window to act on.')}`
+          : busy ? `The last ${w.t}: loading its report.` : err ? `The last ${w.t}: its report could not be read (${err}). Open the page again to try again.` : `${w.t}: coming soon (needs the backend${o.need ? ': ' + o.need(w.k) : ''}). It switches on by itself once the ${w.t} report is written.`;
     return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}"${can ? ` data-pkr="${w.k}"` : ''} aria-pressed="${on}"${can ? '' : ' disabled aria-disabled="true"'} title="${staEsc(tip)}">${w.t}${dt || (sub ? `<small>${sub}</small>` : '')}</button>`;
   }).join('');
   // The Ads pages' other ranges (Stage 5), there with their days but off: these pages read Amazon's 7-, 14-, 30- and 60-day

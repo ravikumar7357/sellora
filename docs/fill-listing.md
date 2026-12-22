@@ -224,6 +224,42 @@ minutes). Its state stays, so turning it on again carries on from there.
 Until the health check learns these names, `sellora health` prints a `WARNING` for them too (the check lives in
 `infra/server/sellora`, Vansh's). It only prints; nothing is blocked.
 
+## 14 and 60 days on the Advertising pages (from 22 Dec 2026, Vishesh)
+
+The "14 days" and "60 days" chips of Search Term Analysis, N-Gram Analysis and Placement said "coming soon": the page was
+ready, but nothing wrote their reports. The timer `windows` (`backend/src/modules/ads/timers/windows.ts`) now builds them,
+from Amazon, read only. Old Sellora never had them, so there is nothing to compare them with (no parity step) and nothing
+for the mirror to copy: the timer can go live on **any day**, before, between or after the three PPC steps above.
+
+| Caches into `MIRROR_SKIP` | What they hold | When it runs |
+|---|---|---|
+| stD14, stD60 (search terms), tgtD14, tgtD60 (targets), plcD14, plcD60 (placements) | the last 14 and the last 60 days, ending yesterday (Amazon's day), both brands, with 7-day sales | a pass a day, from 17:00 India time (Apps Script's own ads reports start at 15:00): 18 reports, at most 6 asked every 10 minutes |
+
+**Why they end yesterday, and what that means.** Amazon keeps about 65 days of search terms, so 60 days that end 8 days ago
+(as the 30-day window does) would miss their first days. So the last 7 days' sales are still coming in: from these two
+windows Sellora suggests no negative, no pause, and no Raise or Lower on Placement. They are to look at; **30 days stays
+the window to act on**. The Keywords page's proven terms use the 60 days too, once they are there (30 days until then).
+
+**Switch it on, on the droplet:**
+
+1. Add the six names to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env`, keeping every name already there
+   (`sudo nano /opt/sellora/.env`, or this line, which does nothing when they are there already):
+   ```
+   sudo grep -q '^MIRROR_SKIP=.*stD14' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,stD14,stD60,tgtD14,tgtD60,plcD14,plcD60/' /opt/sellora/.env
+   ```
+2. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+3. `sudo /opt/sellora/sellora adsjobs status`: `windows` says `LIVE`. Before 17:00 it waits; the chips switch on by
+   themselves that evening, as each report comes in (Amazon may take an hour or two for all of them). Switched on after 17:00, it starts at its next 10-minute tick.
+4. For the first 2–3 days, the 429 check ("Kill switch and watching old Sellora" above): old Sellora uses the same Amazon
+   Ads keys. The timer stops for that tick at Amazon's first "slow down" and carries on 10 minutes later.
+
+To look before switching it on (side copies only, the pages do not change): `sudo /opt/sellora/sellora adsjobs windows
+--until-done`, from about 17:00. It refuses until Apps Script's own ads pass of the day is done. A new pass by hand once it
+is live: `sudo /opt/sellora/sellora adsjobs windows --reset`; the timer's next ticks do the rest.
+
+**Kill switch:** take the six names out of `MIRROR_SKIP` and restart as in step 2. The timer stops. The mirror has nothing to
+put in their place, so the two chips keep showing the last reports, with their days on the chip.
+
 ## Switch day (old Sellora turned off)
 
 New Sellora's listing timers already run: Apps Script's `lmTick`, `apmTick` and `kwsTick` triggers go off. So do the

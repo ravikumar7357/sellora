@@ -6,7 +6,8 @@
  *   1. every Advertising page, opened while its reads are slow: the loading screen, no error, none of the page's own blocks
  *      (tables, cards full of "—") under it; once the reads are in, it is gone and the page's blocks are there;
  *   2. N-Gram Analysis (the reported bug) and Campaigns, Search Term Analysis: "could not be read" is never on screen, not
- *      even for one frame, while a good load runs; the progress only counts reads that are in;
+ *      even for one frame, while a good load runs; the progress only counts reads that are in; with 60 days picked on this
+ *      device the page waits for that report too, as a step of its own, and opens on it;
  *   3. a read that fails: "trying again (2 of 5)" on the loading screen, then the page's own error card; "Try again" goes back to
  *      the loading screen (not the old error) and then draws;
  *   4. the look: no text under 12 px, 4.5:1 in light and in dark, nothing wider than a phone's screen, still with ✨ off;
@@ -16,7 +17,7 @@
  *   node tests/sellora-ads-loading-chrome-test.js */
 'use strict';
 const fs = require('fs'), path = require('path');
-const { canRun, start, sleep, ADS_PAGES } = require('./sellora-ads-harness.js');
+const { canRun, start, sleep, add, ADS_PAGES, CACHE, TODAY } = require('./sellora-ads-harness.js');
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 600) : '')); } };
@@ -97,6 +98,24 @@ let H = null;
     ok(`${t}: "could not be read" / "No answer from the backend" never on screen`, seen.on > 0 && !seen.bad.length, JSON.stringify(seen.bad.slice(0, 2)));
     ok(`${t}: the count only goes up, one report at a time as they come in`, seen.n[0] === 0 && seen.n.length >= 5 && seen.n.every((v, i) => !i || v > seen.n[i - 1]), seen.n.join(','));
   }
+
+  // 60 days picked last time: its report (read after the others) is a step of its own, and the page opens on that window.
+  const from = add(TODAY, -60), to = add(TODAY, -1);
+  for (const [n, src] of [['stD60', 'stSettled'], ['tgtD60', 'tgtSettled'], ['plcD60', 'plcSettled']]) {
+    CACHE[n] = { at: CACHE[src].at, from, to, d: Object.fromEntries(['SP', 'CPC'].map(b => [b, Object.assign({}, CACHE[src].d[b], { from, to })])) };
+  }
+  for (const [t, bar] of [['st', 'stWin'], ['ngram', 'ngWin'], ['plc', 'plcWinSeg']]) {
+    await fresh(q => (/D(14|60)$/.test(q.cache || '') ? 1500 : 60), 0);
+    await H.Hm(`STA_WIN = '60'`);
+    await go(t);
+    const last = `document.querySelector('#${paneOf(t)} .adl-steps li:last-child')`;
+    const step = await until(`(() => { const a = document.querySelector('#${paneOf(t)} .adl'); return !!a && a.querySelectorAll('.adl-steps .is-done').length === 6 && ${last}.className === 'is-now' && /14 and 60 days/.test(${last}.textContent); })()`, 6000, t).then(() => true, () => false);
+    ok(`${t}, 60 days picked: every other step ticked, still waiting for "14 and 60 days"`, step, JSON.stringify(await state(t)));
+    await gone(t);
+    await sleep(200);
+    ok(`${t}: opened on 60 days`, /60 days/.test(await ev(`(document.querySelector('#${bar} .on') || {}).textContent || ''`)), await ev(`document.getElementById('${bar}').textContent`));
+  }
+  ['stD60', 'tgtD60', 'plcD60'].forEach(n => delete CACHE[n]);
 
   console.log('== 3. a read that fails: tried again on the loading screen, then the error card, then "Try again" ==');
   await fresh(() => 120, 0);
