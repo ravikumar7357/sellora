@@ -15,7 +15,7 @@
  * pxExtra, pxAcctOrders, pxSessions, pxSumAsin, pxDerive, pxStats, pxLookup, pxImages, pxPic, pxEntities, pxCtx,
  * pxVal, pxChange, pxSorted, pxDelta, pxProd, pxRangeCells, pxKids, pxKidBar, pxRangeTable, pxColTable, pxDatePop,
  * pxColsPop, pxShowPop, pxCards, pxChartBuckets, pxSeries, pxChartSvg, pxChartTip, pxChartCard, pxWeekCell,
- * pxAlertRows, pxAlertsCard, pxRender, pxStick, pxCsv, pxWire, ensurePpcn.
+ * pxAlertRows, pxAlertsCard, pxBoxes, pxRender, pxFit, pxStick, pxCsv, pxWire, ensurePpcn.
  * 12 Nov 2026 (UI pass, after the Ad Console): the trend chart (organic / ad sales, ad spend, TACoS), change pills on
  * the strip and the period cards, ROAS / CPC / Unit session % beside "Ad CVR" (renamed from "Conv. rate" — it is
  * ad orders ÷ clicks, not the old tab's units ÷ sessions), Last week / Last 4 weeks chips and 13 / 26 week column
@@ -34,7 +34,13 @@
  * Second pass, 13 Nov: an (i) on every block and graph (pxI / pxInfoShow — what it shows, what it compares, against which
  * dates, worked out for what is on screen; pxCmp gives the words), captions over the brand and period cards, the Custom
  * dates pop-up with the whole-week picks as cards and a live "you will see / compared with" (pxDateLiveHtml), and
- * "Why did it move?" inside the page instead of a panel over it (pxWhyRow; see ads/product-why.js). */
+ * "Why did it move?" inside the page instead of a panel over it (pxWhyRow; see ads/product-why.js).
+ * 22 Dec 2026 (Vishesh, Palak ma'am's comments): the dates and the six totals (All sales, Units, Organic share, Ad spend, ACoS,
+ * TACoS: pxBoxes) right under the date buttons, each with its change and its line, so the second row of the same totals at the end
+ * of the page is gone. The table opens on six figures (PX_MAIN: Sales, Change, Ad spend, Share of ad spend, ACoS, Organic share),
+ * the product is its picture, category (Amazon's product type, pxCatOf) and ASIN in about 250 px, the All products row says how many
+ * active parents and children there are, the dates stand again under the table, and NOTHING SCROLLS SIDEWAYS (pxFit: columns a
+ * window has no room for wait behind ‹ ›). "What moved" is a folded card of its own under the table (pxAlertsCard). */
 
 /* ================= PPC & ORGANIC · NEW (test) =================
  * The redesigned PPC & Organic, BESIDE the old tab rather than over it (Ravi, 2026-10-29): one toolbar
@@ -63,13 +69,18 @@ const PX_PAGE = ADS_ROWS;
 // open: opened parents; kidN: sizes shown per parent; pop: the open pop-up; draft: the pop-up's unsaved values.
 // cgran: the trend chart's bars ('auto' / 'day' / 'week'); chart: the chart is open; alertWk: which finished week
 // the "What moved" card reads (0 = the last one); alertAll: that card shows every row, not the first few.
+// PX_MAIN: the figures the table opens on (22 Dec 2026, Palak ma'am's comments): Sales, Change, Ad spend, Share of ad spend, ACoS,
+// Organic share. Every other one is in "Show" and "Columns". cOff: the first figure column on view when they do not all fit (pxFit;
+// null: the first ones, or the newest dates in Columns by date). moved: "What moved" is open.
+const PX_MAIN = ['rev', 'vp', 'spend', 'sh', 'acos', 'op'];
 let PX = {
   mode: 'range', level: 'parent', brand: 'ALL', metric: 'rev', dkey: 'd7', lo: '', hi: '',
-  pc: { n: 4, len: 7, end: '', preset: null }, hide: ['tr', 'usp', 'roas', 'cpc', 'vpO', 'vpSp', 'vpCr'], q: '', recOpen: false, recF: new Set(), recAll: new Set(), chip: 'all', sk: 'rev', sd: -1,
+  pc: { n: 4, len: 7, end: '', preset: null }, hide: ['tr', 'se', 'usp', 'o', 'vpO', 'u', 'vpSp', 'adSales', 'roas', 'adO', 'adU', 'cl', 'cpc', 'cr', 'vpCr', 'vpAc', 'tacos', 'ou', 'os'], q: '', recOpen: false, recF: new Set(), recAll: new Set(), chip: 'all', sk: 'rev', sd: -1,
   open: new Set(), kidN: {}, pop: null, draft: null, show: PX_PAGE, msg: '', loading: false, night: false, anim: false,
   cgran: 'auto', chart: true, alertWk: 0, alertAll: false,
   // why: the "Why did it move?" panel when open — { key, n (weeks compared), end (the last week's Sunday), fit }
   why: null, whyAnim: false,
+  cOff: null, cKey: '', moved: false,
 };
 /* An opened parent shows its biggest sizes first and only this many — a 246-size tablecloth opened in
  * full buries every other product under it. Per parent; 0 means all. (b20ba1a, 29 Oct; restored 2 Nov.) */
@@ -78,6 +89,7 @@ const pxKidLimit = key => (PX.kidN[key] != null ? PX.kidN[key] : 10);
 // Only the choices are remembered, never dates: a remembered "12–26 Oct" would be stale by Monday.
 // PX_SAVED_KNOWN: the range-report columns that existed when the choices were saved (see pxSaveKnown below).
 let PX_SAVED_KNOWN = null;
+const PX_HIDE0 = PX.hide;
 try {
   const s = JSON.parse(localStorage.getItem(PX_KEY) || '{}');
   ['mode', 'level', 'metric', 'dkey', 'hide', 'cgran', 'chart'].forEach(k => {
@@ -94,6 +106,9 @@ try {
    * yesterday like every other range (22 Dec 2026); "Last 7 complete days" (c7), which ended a day earlier whenever the ad report
    * did, is no longer a choice. */
   if (['c7', 'custom', 'today', 'yest'].includes(PX.dkey) || (!s.c7 && PX.dkey === 'd14')) PX.dkey = 'd7';
+  /* THE SHORT TABLE, ONCE (22 Dec 2026): every drawing saves the columns, so the 17 the table opened on until now are in every
+   * browser as if they had been picked. Exactly those open on the new ones (PX_MAIN); columns somebody really picked stay theirs. */
+  if (!s.main && Array.isArray(s.hide) && s.hide.slice().sort().join() === 'cpc,roas,tr,usp,vpCr,vpO,vpSp') { PX.hide = PX_HIDE0; PX_SAVED_KNOWN = null; }
 } catch (e) { /* storage off — defaults */ }
 // A remembered choice this version no longer has would break every render — fall back to the defaults.
 if (!['range', 'cols'].includes(PX.mode)) PX.mode = 'range';
@@ -106,7 +121,7 @@ function pxSave() {
   try {
     localStorage.setItem(PX_KEY, JSON.stringify({
       mode: PX.mode, level: PX.level, metric: PX.metric, cgran: PX.cgran, chart: PX.chart,
-      dkey: PX.dkey, hide: PX.hide, known: PX_RCOLS.map(x => x[0]), c7: 1,
+      dkey: PX.dkey, hide: PX.hide, known: PX_RCOLS.map(x => x[0]), c7: 1, main: 1,
       pc: { n: PX.pc.n, len: PX.pc.len, preset: PX.pc.preset } }));
   } catch (e) { /* fine */ }
 }
@@ -597,6 +612,18 @@ function pxChgFill(o, q) {
   return o;
 }
 
+/* SHARE OF AD SPEND (22 Dec 2026, Palak ma'am: "show % of ad spend"): a product's SP ad spend ÷ all SP ad spend of the brand(s) in
+ * view over the same dates, from the products' own ad report on both sides, so the rows add up to 100%. The whole is every product
+ * (pxCtx: ctx.adAll), not the searched ones: a search does not change a product's share, and the All products row then says how much
+ * of the ad spend the products found take. */
+const pxShare = (spend, all) => (spend == null || !all ? null : spend / all * 100);
+// The totals of one row (a product, or a size) for the dates in view, with its share.
+function pxRowStats(asins, ctx) {
+  const o = pxStats(asins, ctx.span, true);
+  o.sh = pxShare(o.spend, ctx.adAll);
+  return o;
+}
+
 /* ---------- Seller Central's own totals for whole brands (16 Nov 2026) ----------
  * The rows above add up the Orders workbooks per ASIN (v2_dailyAsin / WDAY), and a workbook saved before Amazon had
  * finished a day stays short (5 Oct, Ridhi: $16,827 / 428 units against Seller Central's $16,944.03 / 432). The Sales
@@ -609,7 +636,7 @@ function pxChgFill(o, q) {
  * The ad figures of the same whole-brand totals take Campaign manager's Sponsored Products days (matchAds, 7-day sales,
  * as the console shows them) — the products' own ad report (AdsApi.gs) asks Amazon for 30-day sales, which read
  * 7–15% higher (5 Oct, Ridhi: $14,454 against the console's $13,404.08).
- * The product rows still add up the workbooks and the 30-day ad report; pxAmzGapRow says so under the All row. */
+ * The product rows still add up the workbooks and the 30-day ad report; pxAmzGapTxt says so behind the table's (i). */
 // Seller Central's days for the brands in view from lo, up to the last one in a row every brand has published:
 // { cut, s: [sales, units, order items, sessions, page views] }, or null when none is, or when an older day is missing.
 function pxAmzDays(lo, hi) {
@@ -695,7 +722,7 @@ function pxAmzOver(o, asins, p) {
       o.revA = o.rev;
       o.uA = o.u;
     }
-    // All three types over the same days — the Ad Console's figure — for the line under the All row.
+    // All three types over the same days — the Ad Console's figure — for the table's (i) and the Organic share box's.
     const ts = pxTypeSums(p.lo, hiAd);
     if (ts) o.allTypes = [0, 1, 2, 3, 4].map(i => ts.sp[i] + ts.sb[i] + ts.sd[i]);
     if (!o.amz) o.amz = { cut: '', dRev: 0, dU: 0 };
@@ -727,8 +754,9 @@ function pxTotStats(asins, p) {
   pxAmzOver(o, asins, p);
   return o;
 }
-// The line under the All row: which of its figures are Amazon's own, and how far the product rows are from them.
-function pxAmzGapRow(tot) {
+// Behind the table's (i) (a row of its own under the All row until 22 Dec 2026): which of that row's figures are Amazon's own, and
+// how far the product rows are from them.
+function pxAmzGapTxt(tot) {
   const g = tot && tot.amz;
   if (!g) return '';
   const parts = [];
@@ -747,7 +775,7 @@ function pxAmzGapRow(tot) {
       + (at ? ` All ad types together — the Ad Console’s figure — spend <b>${pxMoney(at[2])}</b>, ad sales <b>${pxMoney(at[3])}</b>,`
         + ` ${pxN(at[4])} ad orders (Ads by campaign type, below).` : ''));
   }
-  return parts.length ? `<tr class="px-amzgap"><td class="l px-dim" colspan="99"><small>${parts.join(' ')}</small></td></tr>` : '';
+  return parts.map(x => `<p>${x}</p>`).join('');
 }
 
 /* ---------- ads by campaign type: Sponsored Products, Brands and Display apart (16 Nov 2026) ----------
@@ -873,16 +901,71 @@ async function pxImages() {
   if (TAB_NOW === 'ppcn') pxRender();
 }
 // The picture tile for a product: the first ASIN with a picture, else a lettered tile.
-function pxPic(asins, label, small) {
+// tip: the words shown when the mouse is on it (the table: the long title, which the row no longer spells out).
+function pxPic(asins, label, small, tip) {
   const hit = asins.map(a => PX_IMG && PX_IMG[a]).find(x => x && x.u);
-  const cls = 'px-pic' + (small ? ' px-sm' : '');
-  if (hit) return `<span class="${cls}"><img src="${pxEsc(imThumb(hit.u))}" alt="" loading="lazy" decoding="async"></span>`;
-  return `<span class="${cls} px-noimg" aria-hidden="true">${pxEsc((label || '?').replace(/^~\s*/, '').charAt(0).toUpperCase())}</span>`;
+  const cls = 'px-pic' + (small ? ' px-sm' : ''), t = String(tip || '').replace(/^~\s*/, '');
+  const say = t ? ` role="img" aria-label="${pxEsc(t)}" title="${pxEsc(t)}"` : '';
+  if (hit) return `<span class="${cls}"${say}><img src="${pxEsc(imThumb(hit.u))}" alt="" loading="lazy" decoding="async"></span>`;
+  return `<span class="${cls} px-noimg"${say || ' aria-hidden="true"'}>${pxEsc((label || '?').replace(/^~\s*/, '').charAt(0).toUpperCase())}</span>`;
 }
 // "colour · size" of one ASIN from the pictures snapshot, or ''.
 function pxSize(a) {
   const x = PX_IMG && PX_IMG[a];
   return x ? [x.c, x.z].filter(Boolean).join(' · ') : '';
+}
+
+/* ---------- category: Amazon's product type (22 Dec 2026, Palak ma'am: "picture, parent ASIN and category are enough") ----------
+ * Amazon's own word for what a listing is (TABLECLOTH, PLACEMAT …), from the listing cache every Listing screen reads
+ * (listing/listing-match.js LM: one record per SKU, its product type in `pt`). Read once the page has its own figures (pxCatFill), and
+ * kept in this browser (PX_CAT_KEY), so the next visit has it from the first drawing. A product whose type is not known (yet) shows
+ * its title, as before. PX_CAT: asin → product type. */
+const PX_CAT_KEY = 'pxCats';
+let PX_CAT = null, PX_CATM = new Map(), PX_CAT_BUSY = false;
+function pxCats() {
+  if (PX_CAT) return PX_CAT;
+  PX_CAT = {};
+  try {
+    Object.entries((JSON.parse(localStorage.getItem(PX_CAT_KEY) || 'null') || {}).v || {}).forEach(([pt, as]) => String(as).split(' ').forEach(a => { PX_CAT[a] = pt; }));
+  } catch (e) { /* nothing kept: read below */ }
+  return PX_CAT;
+}
+// "TABLE_RUNNER" → "Table runner".
+const pxCatName = pt => { const t = String(pt || '').replace(/_/g, ' ').trim().toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+// A row's category: the type most of its ASINs have ('' when none is known, and for the row that gathers old listings).
+function pxCatOf(e) {
+  if (!e || e.old) return '';
+  const key = e.key + '|' + e.asins.length;
+  if (PX_CATM.has(key)) return PX_CATM.get(key);
+  const C = pxCats(), n = {};
+  [e.key].concat(e.asins).forEach(a => { if (C[a]) n[C[a]] = (n[C[a]] || 0) + 1; });
+  const v = pxCatName(Object.keys(n).sort((a, b) => n[b] - n[a])[0]);
+  PX_CATM.set(key, v);
+  return v;
+}
+// Take the product types from the listing cache: this browser's copy of it, then the backend's when that one has none. Redraws
+// when they changed something. Never in the page's way: it starts when the page has its figures.
+async function pxCatFill() {
+  if (PX_CAT_BUSY || typeof lmEnsure !== 'function' || typeof LM === 'undefined') return;
+  PX_CAT_BUSY = true;
+  try {
+    await adsSettled();
+    await lmEnsure();
+    if (!LM.list.SP && !LM.list.CPC) await lmSettled();
+    const now = Object.assign({}, pxCats());
+    let changed = false;
+    ['SP', 'CPC'].forEach(b => { if (LM.list[b]) LM.list[b].forEach(r => {
+      const a = String((r && r.asin) || '').toUpperCase(), pt = String((r && r.pt) || '').toUpperCase();
+      if (a && pt && now[a] !== pt) { now[a] = pt; changed = true; }
+    }); });
+    if (!changed) return;
+    PX_CAT = now;
+    PX_CATM = new Map();
+    const v = {};
+    Object.keys(now).forEach(a => { v[now[a]] = (v[now[a]] ? v[now[a]] + ' ' : '') + a; });
+    try { localStorage.setItem(PX_CAT_KEY, JSON.stringify({ at: Date.now(), v })); } catch (e) { /* this visit only */ }
+    if (TAB_NOW === 'ppcn') pxRender();
+  } catch (e) { /* the titles stay */ } finally { PX_CAT_BUSY = false; }
 }
 
 // The key of the row that gathers a brand's ASINs whose parent nobody knows ('OLD:' + brand).
@@ -1085,10 +1168,14 @@ const PX_FILTERS = {
  * "Falling" chip); the other four are new and only Sales and ACoS are on by default (PX_CHG says what each compares). */
 const PX_RCOLS = [['tr', '8-week trend'], ['se', 'Sessions'], ['usp', 'Unit session %'], ['o', 'Order items'], ['vpO', 'Order items vs prev'], ['u', 'Units'],
   ['rev', 'Sales'], ['vp', 'Sales vs prev'],
-  ['spend', 'SP ad spend'], ['vpSp', 'SP ad spend vs prev'], ['adSales', 'SP ad sales'], ['roas', 'SP ROAS'], ['adO', 'SP ad orders'], ['adU', 'SP ad units'],
+  ['spend', 'SP ad spend'], ['vpSp', 'SP ad spend vs prev'], ['sh', 'Share of ad spend'], ['adSales', 'SP ad sales'], ['roas', 'SP ROAS'], ['adO', 'SP ad orders'], ['adU', 'SP ad units'],
   ['cl', 'SP clicks'], ['cpc', 'SP CPC'], ['cr', 'SP conv. rate'], ['vpCr', 'SP conv. rate vs prev'],
   ['acos', 'SP ACoS'], ['vpAc', 'SP ACoS vs prev'], ['tacos', 'SP TACoS'],
   ['ou', 'Organic units'], ['os', 'Organic sales'], ['op', 'Organic share']];
+// The same names over the table, short: its ad figures are Sponsored Products', which the line under the table (and the group over
+// the ad columns) says once. The picker, the downloads and the tips keep the full names.
+const PX_HEAD = { vp: 'Change', vpO: 'Orders change', spend: 'Ad spend', vpSp: 'Spend change', adSales: 'Ad sales', roas: 'ROAS', adO: 'Ad orders', adU: 'Ad units',
+  cl: 'Clicks', cpc: 'CPC', cr: 'Conv. rate', vpCr: 'Conv. change', acos: 'ACoS', vpAc: 'ACoS change', tacos: 'TACoS' };
 // Each change column: [the figure it compares, 'pt' for a ratio (percentage points) or '' for per cent, which way is good].
 const PX_CHG = { vpO: ['o', '', 'up'], vp: ['rev', '', 'up'], vpSp: ['spend', '', ''], vpCr: ['cr', 'pt', 'up'], vpAc: ['acos', 'pt', 'down'] };
 const pxIsChg = k => Object.prototype.hasOwnProperty.call(PX_CHG, k);
@@ -1100,6 +1187,7 @@ const PX_TIPS = {
   o: 'Order items: orders counted per product — an order holding two products is two, as Seller Central\'s Total Order Items. The All row is Seller Central\'s own figure for the days Amazon has published.',
   u: 'Units ordered, all channels on Amazon (MCF excluded)', rev: 'Total sales',
   spend: 'Sponsored Products spend only (Brands and Display: Ads by campaign type)',
+  sh: 'Share of ad spend = the product\'s SP ad spend ÷ all SP ad spend of the brand(s) in view, for the dates picked. A search does not change it',
   adSales: 'Sales Amazon credits to a Sponsored Products click. All row: within 7 days of the click, as the Ads console. Product rows: within 30 days, and including other products bought after the click — so they add up to more',
   roas: 'SP ROAS = SP ad sales ÷ SP ad spend', adO: 'Orders credited to a Sponsored Products click (All row 7-day, product rows 30-day)',
   adU: 'Units credited to a Sponsored Products click, within 30 days (all rows)',
@@ -1117,24 +1205,26 @@ const PX_TIPS = {
 const PX_GROUPS = [
   ['', ['tr']],
   ['Traffic', ['se', 'usp', 'o', 'vpO', 'u', 'rev', 'vp']],
-  ['Sponsored Products ads', ['spend', 'vpSp', 'adSales', 'roas', 'adO', 'adU', 'cl', 'cpc', 'cr', 'vpCr', 'acos', 'vpAc', 'tacos']],
+  ['Sponsored Products ads', ['spend', 'vpSp', 'sh', 'adSales', 'roas', 'adO', 'adU', 'cl', 'cpc', 'cr', 'vpCr', 'acos', 'vpAc', 'tacos']],
   ['Organic (incl. SB / SD sales)', ['ou', 'os', 'op']]];
 // Ready-made column sets, as in the design. 'all' shows everything; the others are what each view is for.
 // 'all' is the PPC & Organic · New table (13 Nov): the 8-week trend, Unit session %, ROAS and CPC are extras a
 // person turns on in Columns — they are never part of a ready-made set, so a set looks exactly as it always did.
+// 'main' is what the page opens on (PX_MAIN).
 const PX_SETS = [
-  ['all', 'All', ['se', 'o', 'u', 'rev', 'spend', 'adSales', 'adO', 'adU', 'cl', 'cr', 'acos', 'tacos', 'ou', 'os', 'op', 'vp', 'vpAc']],
-  ['overview', 'Overview', ['u', 'rev', 'spend', 'acos', 'tacos', 'op', 'vp', 'vpAc']],
-  ['ads', 'Ads', ['spend', 'adSales', 'adO', 'adU', 'cl', 'cr', 'acos', 'tacos', 'vpAc']],
+  ['main', 'Main', PX_MAIN],
+  ['all', 'All', ['se', 'o', 'u', 'rev', 'spend', 'sh', 'adSales', 'adO', 'adU', 'cl', 'cr', 'acos', 'tacos', 'ou', 'os', 'op', 'vp', 'vpAc']],
+  ['overview', 'Overview', ['u', 'rev', 'spend', 'sh', 'acos', 'tacos', 'op', 'vp', 'vpAc']],
+  ['ads', 'Ads', ['spend', 'sh', 'adSales', 'adO', 'adU', 'cl', 'cr', 'acos', 'tacos', 'vpAc']],
   ['organic', 'Organic', ['se', 'o', 'u', 'ou', 'os', 'op', 'vp']]];
 // Columns added since the choices were saved: somebody who had picked their columns gets them hidden, so a
 // chosen set stays as it was; somebody showing everything just sees them.
 (() => {
-  if (!PX.hide.length) return;
+  if (!PX.hide.length || PX.hide === PX_HIDE0) return;
   const known = PX_SAVED_KNOWN || ['se', 'o', 'u', 'rev', 'spend', 'adSales', 'adO', 'adU', 'cl', 'cr', 'acos', 'tacos',
     'ou', 'os', 'op', 'vp'];
-  // (the ACoS change column comes on with the ACoS column: Sales and ACoS are the two shown by default)
-  PX_RCOLS.forEach(([k]) => { if (!known.includes(k) && !PX.hide.includes(k) && !(k === 'vpAc' && !PX.hide.includes('acos'))) PX.hide.push(k); });
+  // (the ACoS change column comes on with the ACoS column, Share of ad spend with the ad spend it is a share of)
+  PX_RCOLS.forEach(([k]) => { if (!known.includes(k) && !PX.hide.includes(k) && !(k === 'vpAc' && !PX.hide.includes('acos')) && !(k === 'sh' && !PX.hide.includes('spend'))) PX.hide.push(k); });
 })();
 // Which column set the visible columns amount to ('custom' when none).
 const pxSetNow = () => {
@@ -1149,7 +1239,7 @@ const pxSetNow = () => {
 const PX_METRICS = { rev: 'Sales', u: 'Units', o: 'Order items', se: 'Sessions', usp: 'Unit session %', adU: 'SP ad units',
   ou: 'Organic units', spend: 'SP ad spend', roas: 'SP ROAS', cl: 'SP clicks', cr: 'SP conv. rate', op: 'Organic %', acos: 'SP ACoS',
   tacos: 'SP TACoS' };
-const pxIsPct = m => m === 'op' || m === 'acos' || m === 'tacos' || m === 'cr' || m === 'usp';
+const pxIsPct = m => m === 'op' || m === 'sh' || m === 'acos' || m === 'tacos' || m === 'cr' || m === 'usp';
 const pxIsCount = m => m === 'u' || m === 'o' || m === 'adO' || m === 'adU' || m === 'ou' || m === 'cl'
   || m === 'se';
 const pxLowGood = m => m === 'acos' || m === 'tacos' || m === 'cpc';
@@ -1240,7 +1330,7 @@ function pxCtx() {
   const qa = /^[a-z0-9]{10}$/.test(q) ? q.toUpperCase() : '';
   pxDatesFit();
   let found = q
-    ? ents.filter(e => (e.title + ' ' + e.key + ' ' + (e.sku || '') + ' ' + (e.size || '') + (e.find || '')).toLowerCase().includes(q)
+    ? ents.filter(e => (e.title + ' ' + e.key + ' ' + (e.sku || '') + ' ' + (e.size || '') + (e.find || '') + ' ' + pxCatOf(e)).toLowerCase().includes(q)
       || (qa && (e.parent === qa || e.asins.includes(qa))))
     : ents;
   // THE PARENT ASIN FILTER (3 Dec 2026, the toolbar's select): one parent and its sizes only. Its list: the parents in view
@@ -1258,8 +1348,9 @@ function pxCtx() {
     span = pxPlan(lo, hi);
     if (PX.dkey === 'month') span.mon = true;     // compared with the same days of last month (pxPrevPlan)
   }
-  found.forEach(e => { e.st = pxStats(e.asins, span, true); });
-  return { ents, found, span, cols, pars };
+  const ctx = { ents, found, span, cols, pars, adAll: pxStats(ents.flatMap(e => e.asins), span).spend };
+  found.forEach(e => { e.st = pxRowStats(e.asins, ctx); });
+  return ctx;
 }
 // The parents a row can be narrowed to: [[parent ASIN, title, ASINs under it]], families first, then stand-alone listings.
 function pxParList(ents) {
@@ -1362,23 +1453,30 @@ const pxAcos = v => (v == null ? '<span class="px-dim">—</span>'
   : pxPct(v));
 const pxObar = v => (v == null ? '<span class="px-dim">—</span>'
   : `<span class="px-obar"><span>${pxPct(v)}</span><i style="--p:${Math.max(0, Math.min(100, v)).toFixed(0)}%"></i></span>`);
+// Share of ad spend: the figure and a bar in the ads' colour, against the biggest share in the table (PX_SHMAX): one product
+// rarely takes more than a fifth, so bars out of 100% would all look empty.
+let PX_SHMAX = 0;
+const pxSbar = v => (v == null ? '<span class="px-dim">—</span>'
+  : `<span class="px-obar px-shbar"><span>${pxPct(v)}</span><i style="--p:${PX_SHMAX ? Math.min(100, v / PX_SHMAX * 100).toFixed(0) : 0}%"></i></span>`);
 const pxTacC = v => (v == null ? 'px-dim' : v >= 30 ? 'px-neg' : v <= 15 ? 'px-pos' : '');
 
 // A product's ASIN as a link to its Amazon page (the page kit's; plain text where the kit is not loaded), then its SKU when given.
 function pxAsinTxt(a, sku) {
   return (a && typeof pkAsinLink === 'function' ? pkAsinLink(a) : pxEsc(a)) + (sku ? ` · ${pxEsc(sku)}` : '');
 }
-// The Product cell: picture, name and ASIN; a child row shows its size; a parent with several sizes gets the button.
+// The Product cell, narrow (22 Dec 2026): picture, category (Amazon's product type; the title while it is not known) and ASIN; the
+// long title shows with the mouse on the picture. A size shows its colour and size; a parent with several sizes gets the button.
 function pxProd(e, kid, bare) {
   if (kid) {
     const label = pxSize(e.key) || e.title || e.key;
-    return `<div class="px-prod">${pxPic([e.key], label, true)}<div><b class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(label)}</b><small>${pxAsinTxt(e.key, (pxLookup()[e.key] || {}).sku)}</small></div></div>`;
+    return `<div class="px-prod">${pxPic([e.key], label, true, e.title || label)}<div><b class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(label)}</b><small>${pxAsinTxt(e.key, (pxLookup()[e.key] || {}).sku)}</small></div></div>`;
   }
   const oldTag = e.disc ? '<span class="px-oldtag px-disctag" title="Discontinued by the team: shown last, not counted as a parent, left out of the recommendations. Its sales stay in the totals.">Discontinued</span>'
     : e.solo ? '<span class="px-oldtag px-solotag" title="Amazon lists this ASIN with no parent: a stand-alone listing, not counted as a parent.">stand-alone</span>'
     : '<span class="px-oldtag" title="In no family, and with no sales or ads in 30 days (or no longer on Amazon). Its figures are real and are in every total.">inactive or deleted</span>';
+  const name = pxCatOf(e) || String(e.title || e.key).replace(/^~\s*/, '');
   if (PX.level === 'child') {
-    return `<div class="px-prod">${pxPic([e.key], e.title)}<div><b><span class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(e.title || e.key)}</span>${e.size ? `<span class="px-var">${pxEsc(e.size)}</span>` : ''}${e.old || e.solo || e.disc ? oldTag : ''}</b>`
+    return `<div class="px-prod">${pxPic([e.key], name, false, e.title || e.key)}<div><b><span class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(name)}</span>${e.size ? `<span class="px-var">${pxEsc(e.size)}</span>` : ''}${e.old || e.solo || e.disc ? oldTag : ''}</b>`
       + `<small>${pxAsinTxt(e.key)}${e.parent && e.parent !== e.key ? ' · parent ' + pxAsinTxt(e.parent) : ''}</small></div></div>`;
   }
   const n = e.asins.length;
@@ -1386,12 +1484,12 @@ function pxProd(e, kid, bare) {
     // The gathered old ASINs: their count, opened like a parent's sizes; no "Why?" — they are not one product.
     const t = bare ? `<span class="px-sizes px-sizes-q">${n} ASINs</span>`
       : `<button class="px-sizes" data-pxopen="${pxEsc(e.key)}" aria-expanded="${PX.open.has(e.key)}">${n} ASINs <i>▸</i></button>`;
-    return `<div class="px-prod px-oldrow" title="ASINs in no family: stand-alone listings with no sales or ads in 30 days that are not in Listing Health, and ASINs Amazon no longer knows. Their sales are real and in every total; they are not counted as parents."><span class="px-pic px-noimg" aria-hidden="true">?</span><div><b><span>${pxEsc(e.title)}</span>${t}</b><small>${PX_AMZ_BUSY ? 'checking parents on Amazon…' : 'no family, no sales or ads in 30 days'} · in the totals, not counted as parents</small></div></div>`;
+    return `<div class="px-prod px-oldrow" title="ASINs in no family: stand-alone listings with no sales or ads in 30 days that are not in Listing Health, and ASINs Amazon no longer knows. Their sales are real and in every total; they are not counted as parents."><span class="px-pic px-noimg" aria-hidden="true">?</span><div><b><span>${pxEsc(e.title)}</span></b><small>${PX_AMZ_BUSY ? 'checking parents on Amazon…' : 'in the totals, not in the count'} ${t}</small></div></div>`;
   }
   // bare (the "What moved" card): the count only — its sizes open in the table, not there.
   const tag = n > 1 ? (bare ? `<span class="px-sizes px-sizes-q">${n} sizes</span>`
     : `<button class="px-sizes" data-pxopen="${pxEsc(e.key)}" aria-expanded="${PX.open.has(e.key)}">${n} sizes <i>▸</i></button>`) : '';
-  return `<div class="px-prod">${pxPic([e.key].concat(e.asins), e.title)}<div><b><span class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(e.title || e.key)}</span>${tag}${e.solo || e.disc ? oldTag : ''}</b><small>${pxAsinTxt(e.key)}</small></div></div>`;
+  return `<div class="px-prod">${pxPic([e.key].concat(e.asins), name, false, e.title || e.key)}<div><b><span class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(name)}</span>${e.solo || e.disc ? oldTag : ''}</b><small>${pxAsinTxt(e.key)}${tag ? ' ' + tag : ''}</small></div></div>`;
 }
 // One change column's pill for a totals object (pxChgFill), or a dim dash.
 function pxChgPill(o, k) {
@@ -1422,9 +1520,10 @@ function pxRangeCells(o, tot, e) {
     u: `<td>${o.has ? Math.round(o.u).toLocaleString('en-US') : '—'}</td>`,
     rev: `<td>${o.has ? (tot ? pxMoney(o.rev) : '<b>' + pxMoney(o.rev) + '</b>') : '<span class="px-dim">—</span>'}</td>`,
     spend: `<td>${pxMoney(o.spend)}</td>`,
+    sh: `<td>${tot ? pct(o.sh) : pxSbar(o.sh)}</td>`,
     adSales: `<td class="px-dim">${pxMoney(o.adSales)}</td>`,
     os: `<td>${pxMoney(o.os)}</td>`,
-    op: `<td>${pxObar(o.op)}</td>`,
+    op: `<td>${tot ? pct(o.op) : pxObar(o.op)}</td>`,
     acos: `<td>${tot ? pxPct(o.acos) : pxAcos(o.acos)}</td>`,
     tacos: `<td class="${tot ? '' : pxTacC(o.tacos)}">${pxPct(o.tacos)}</td>`,
     // the change columns: a pill coloured good or bad, against the same number of days just before; "—" when nothing to compare
@@ -1439,7 +1538,7 @@ function pxRangeCells(o, tot, e) {
 function pxKids(e, ctx) {
   const all = e.asins.map(a => ({ key: a, asins: [a], title: wTitle(a) }))
     .filter(k => k.key !== e.key || e.asins.length > 1)
-    .map(k => Object.assign(k, { st: pxStats(k.asins, ctx.span, true) }))
+    .map(k => Object.assign(k, { st: pxRowStats(k.asins, ctx) }))
     .sort((a, b) => (b.st.rev || 0) - (a.st.rev || 0));
   const n = pxKidLimit(e.key);
   return { kids: n ? all.slice(0, n) : all, total: all.length };
@@ -1461,34 +1560,42 @@ function pxWhyRow(e, ctx) {
   if (!PX.why || PX.why.at !== 'table' || PX.why.anchor !== e.key) return '';
   return `<tr class="pw-row"><td colspan="99" class="l"><div class="pw-stick">${pwDrawer(ctx)}</div></td></tr>`;
 }
-// The All row's words: the parents (or child ASINs) of today's catalogue, then the old ASINs not in Listing Health.
-function pxAllLabel(ctx) {
-  const real = ctx.found.filter(e => !e.old && !e.solo && !e.disc).length, solo = ctx.found.filter(e => e.solo).length;
-  const old = ctx.found.filter(e => e.old).reduce((n, e) => n + e.asins.length, 0);
+// The All products row's words: ONE COUNT (22 Dec 2026, Palak ma'am), the active parents and the active children in view: the
+// families of today's catalogue and the ASINs under them, as the first figures of the "By brand" cards. What is in the totals but
+// not in the count (stand-alone, discontinued, inactive or deleted listings) is in the row's tip and behind the table's (i).
+function pxCount(ctx) {
+  const live = ctx.found.filter(e => !e.old && !e.solo && !e.disc);
+  return { par: PX.level === 'child' ? new Set(live.map(e => e.brand + '|' + (e.parent || e.key))).size : live.length,
+    kid: live.reduce((n, e) => n + e.asins.length, 0) };
+}
+// "5 stand-alone listings · discontinued: 6 ASINs in 2 families · 41 inactive or deleted listings", or ''.
+function pxNotCounted(ctx) {
+  const solo = ctx.found.filter(e => e.solo).length, old = ctx.found.filter(e => e.old).reduce((n, e) => n + e.asins.length, 0);
   // Discontinued: ASINs and families, as the brand cards count them (a row is a family at parent level, an ASIN at child level).
   const dRows = ctx.found.filter(e => e.disc);
   const disc = dRows.reduce((n, e) => n + e.asins.length, 0);
   const dFam = PX.level === 'child' ? new Set(dRows.map(e => e.brand + '|' + (e.parent || e.key))).size : dRows.length;
-  const extra = [solo ? `${solo.toLocaleString('en-US')} stand-alone` : '', disc ? `discontinued: ${pxDiscTxt(disc, dFam)}` : '',
-    old ? `${old.toLocaleString('en-US')} inactive or deleted` : '']
+  return [solo ? `${solo.toLocaleString('en-US')} stand-alone listing${solo === 1 ? '' : 's'}` : '', disc ? `discontinued: ${pxDiscTxt(disc, dFam)}` : '',
+    old ? `${old.toLocaleString('en-US')} inactive or deleted listing${old === 1 ? '' : 's'}` : '']
     .filter(Boolean).join(' · ');
-  return `All ${real.toLocaleString('en-US')} ${PX.level === 'child' ? 'child ASINs' : 'parents'}`
-    + (extra ? ` <small class="px-allold">+ ${extra}</small>` : '');
 }
-// The small line under a column's name: why Sessions can be empty, and over how many days after the click each
-// Sponsored Products figure counts its sales — the All row takes the console's 7 days (pxAmzOver), the product rows
-// the per-product report's 30 days, so the two are said apart rather than left to look like one figure.
-function pxColSub(k, whole, tot) {
-  if (k === 'se' || k === 'usp') return !whole && !(tot && tot.seAmz) ? 'whole weeks only' : '';
-  if (k === 'adU') return '30-day';
-  if (['adSales', 'adO', 'acos', 'roas', 'cr', 'os', 'op'].includes(k)) return tot && tot.adAmz ? 'All row 7-day · rows 30-day' : '30-day';
-  return '';
+function pxAllLabel(ctx) {
+  const c = pxCount(ctx), more = pxNotCounted(ctx), n = (v, one, many) => `${v.toLocaleString('en-US')} active ${v === 1 ? one : many}`;
+  return `<span class="px-all"${more ? ` title="${pxEsc('Also in these totals, not in the count: ' + more)}"` : ''}>All products <small class="px-allold">${n(c.par, 'parent', 'parents')} · ${n(c.kid, 'child', 'children')}</small></span>`;
 }
+// The small line under a column's name: why Sessions can be empty.
+const pxColSub = (k, whole, tot) => ((k === 'se' || k === 'usp') && !whole && !(tot && tot.seAmz) ? 'whole weeks only' : '');
+// Over how many days after the click a Sponsored Products figure counts its sales — the All row takes the console's 7 days
+// (pxAmzOver), the product rows the per-product report's 30 days. In the column's tip and behind the table's (i) (22 Dec 2026).
+const PX_7V30 = ['adSales', 'adO', 'acos', 'roas', 'cr', 'os', 'op'];
+const pxColTip = (k, tot) => PX_TIPS[k] + (PX_7V30.includes(k) && tot && tot.adAmz ? '. All products: sales within 7 days of the click; the rows: within 30 days' : '');
 function pxRangeTable(rows, ctx, tot) {
   const sku = PX.level === 'child', vis = PX_RCOLS.filter(x => pxShown(x[0]));
+  PX_SHMAX = Math.max(0, ...rows.map(e => e.st.sh || 0));
   // --- build table: header ---
-  // Group labels over the visible columns only; PX_RCOLS is already in group order, so spans line up.
-  const grp = '<tr class="px-grp"><th class="l stick"></th>' + (sku ? '<th></th>' : '')
+  // Group labels over the visible columns only; PX_RCOLS is already in group order, so spans line up. The six main figures
+  // need none (22 Dec 2026): the line under the table says whose ad figures they are.
+  const grp = pxSetNow() === 'main' ? '' : '<tr class="px-grp"><th class="l stick"></th>' + (sku ? '<th></th>' : '')
     + PX_GROUPS.map(([g, ks]) => {
       const n = ks.filter(pxShown).length;
       const cls = /^Sponsored/.test(g) ? 'ads' : /^Organic/.test(g) ? 'organic' : (g || 'none').toLowerCase();   // the CSS keys
@@ -1496,9 +1603,9 @@ function pxRangeTable(rows, ctx, tot) {
     }).join('') + '</tr>';
   // Sessions say WHY they are empty, under their own header, instead of a column of dashes nobody can explain.
   const whole = pxWholeWeeks(ctx.span);
-  const head = grp + '<tr>' + pxTh('Product', 't', 'l stick', '', '', pxI('table', 'The table', pxTableInfo(ctx))) + (sku ? pxTh('SKU', 'sku', 'l') : '')
+  const head = grp + '<tr>' + pxTh('Product', 't', 'l stick', '', '', pxI('table', 'The table', pxTableInfo(ctx, tot))) + (sku ? pxTh('SKU', 'sku', 'l') : '')
     + vis.map(x => (x[0] === 'tr' ? `<th class="px-th-tr" title="${pxEsc(PX_TIPS.tr)}">8-week trend</th>`
-      : pxTh(x[1], x[0], '', pxColSub(x[0], whole, tot), PX_TIPS[x[0]]))).join('')
+      : pxTh(PX_HEAD[x[0]] || x[1], x[0], '', pxColSub(x[0], whole, tot), pxColTip(x[0], tot)))).join('')
     + '</tr>';
   // --- build table: the All row and the body ---
   const totRow = `<tr class="px-total"><td class="l stick">${pxAllLabel(ctx)}</td>${sku ? '<td></td>' : ''}${pxRangeCells(tot, true, { asins: ctx.found.flatMap(x => x.asins) })}</tr>`;
@@ -1513,7 +1620,7 @@ function pxRangeTable(rows, ctx, tot) {
     }
     return h + pxWhyRow(e, ctx);
   }).join('');
-  return `<table class="px-tbl"><thead>${head}</thead><tbody>${totRow}${pxAmzGapRow(tot)}${body || `<tr><td class="l px-dim" colspan="99">Nothing matches.</td></tr>`}</tbody></table>`;
+  return `<table class="px-tbl${vis.length > 8 ? ' px-many' : ''}"><thead>${head}</thead><tbody>${totRow}${body || `<tr><td class="l px-dim" colspan="99">Nothing matches.</td></tr>`}</tbody></table>`;
 }
 // The Columns by date table: one column per date range showing the chosen metric as a figure and a bar, plus the change.
 function pxColTable(rows, ctx) {
@@ -1524,9 +1631,9 @@ function pxColTable(rows, ctx) {
     : 'var(--brand)';
   // --- build table: header ---
   const head = '<tr>' + pxTh('Product', 't', 'l stick', '', '', pxI('table', 'The table', pxTableInfo(ctx))) + (sku ? pxTh('SKU', 'sku', 'l') : '')
-    + cs.map((c, k) => {
+    + cs.map((c, k) => {   // (a date header wraps between its two days, never inside one)
       const live = c.hi >= today, d = pxLen(c.lo, c.hi);
-      return pxTh(pxColLabel(c.lo, c.hi), 'c:' + k, live ? 'px-part' : '',
+      return pxTh(pxColLabel(c.lo, c.hi).split(' – ').map(x => `<span class="px-nb">${x}</span>`).join(' – '), 'c:' + k, live ? 'px-part' : '',
         c.src === 'none' ? 'no data' : live ? 'so far' : d === 1 ? '1 day' : d + ' days');
     }).join('')
     + (cs.length > 1 ? pxTh('vs column before', 'chg', '', 'last full column') : '') + '</tr>';
@@ -1562,7 +1669,7 @@ function pxColTable(rows, ctx) {
     }
     return h + pxWhyRow(e, ctx);
   }).join('');
-  return `<table class="px-tbl"><thead>${head}</thead><tbody>${row({ asins: allAsins, total: true }, 'px-total')}${body || `<tr><td class="l px-dim" colspan="99">Nothing matches.</td></tr>`}</tbody></table>`;
+  return `<table class="px-tbl px-dtbl${cs.length > 8 ? ' px-many' : ''}"><thead>${head}</thead><tbody>${row({ asins: allAsins, total: true }, 'px-total')}${body || `<tr><td class="l px-dim" colspan="99">Nothing matches.</td></tr>`}</tbody></table>`;
 }
 
 // The Pick dates pop-up (From / To, Apply), drawn from PX.draft.
@@ -1629,7 +1736,7 @@ function pxShowPop() {
 }
 
 /* The five period cards (Today · Yesterday · 7 · 14 · 30 days), as in the design. They follow the brand
- * and search like the strip below. P&L, refunds, ROI and margin wait for the Finances job, so they are
+ * and search like the boxes above. P&L, refunds, ROI and margin wait for the Finances job, so they are
  * left off rather than shown as made-up numbers. */
 const PX_PCARDS = ['today', 'yest', 'd7', 'd14', 'd30'];
 // Day → sales of the ASINs in view over the last 31 days, from the per-day store; built once per render.
@@ -2067,11 +2174,19 @@ function pxAlertRows(ents, wk) {
   });
   return out.sort((a, b) => (a.dSales - b.dSales) || (b.p.rev || 0) - (a.p.rev || 0));
 }
-// The "What moved" card.
+// The "What moved" card: under the table, folded until somebody opens it (22 Dec 2026, Palak ma'am's comments; open or shut is remembered
+// in this browser, PX_MOVED_KEY). Shut, it says the week and how many products it holds; its rows are worked out once it is open.
+const PX_MOVED_KEY = 'pxMovedOpen';
+try { PX.moved = localStorage.getItem(PX_MOVED_KEY) === '1'; } catch (e) { /* shut */ }
 function pxAlertsCard(ctx) {
   const wks = pxAlertWeeks(), wk = wks[Math.min(PX.alertWk, wks.length - 1)];
   const live = ctx.found.filter(e => !e.old && !e.disc);         // What moved leaves out discontinued and inactive
-  const rows = pxAlertRows(live, wk), shown = PX.alertAll ? rows : rows.slice(0, 8);
+  const rows = pxAlertRows(live, wk);
+  const kind = PX.level === 'child' ? ['child ASIN', 'child ASINs'] : ['product', 'products'];
+  const card = body => `<details class="px-card px-flush px-alerts" id="pxMoved"${PX.moved ? ' open' : ''}><summary><span class="px-chart-t">What moved</span>`
+    + `<span class="px-mvs">${pxEsc(pxFmtRange(wk, sdShift(wk, 6)))} against the week before · ${rows.length ? `${rows.length} ${kind[rows.length === 1 ? 0 : 1]} fell 30%+ or ran ACoS 60%+` : 'nothing fell 30%+'}</span></summary>${body}</details>`;
+  if (!PX.moved) return card('');
+  const shown = PX.alertAll ? rows : rows.slice(0, 8);
   // each change coloured good or bad (pkMove): sales, organic share and sessions up are good; spend is neither
   const d = (v, good) => (v == null ? '<span class="px-dim">—</span>' : pkMove(v, { good: good == null ? 'up' : good, cls: PX_DL, dp: 0 }));
   const body = shown.map(x => {
@@ -2114,12 +2229,10 @@ function pxAlertsCard(ctx) {
     + `<p><b>The list</b>: every one whose sales, ad spend, organic sales or sessions fell ${W_ALERT.drop}% or more, or whose ACoS was ${W_ALERT.acos}%+ — worst fall first. Each column is “week before → week”. <b>Main cause</b> is the biggest of the six causes in Why did it move?, with its share of the move.</p>`
     + '<p>Click any product for its breakdown, right here under this card.</p>';
   const whyHere = PX.why && PX.why.at === 'moved' ? `<div class="pw-solo pw-solo-m">${pwDrawer(ctx)}</div>` : '';
-  return `<div class="px-card px-flush px-alerts"><div class="px-hbar"><div><span class="px-chart-t">What moved${pxI('moved', 'What moved', note)}</span>`
-    + `<span class="px-note">The week against the one before · ${rows.length ? `<b>${rows.length}</b> ${PX.level === 'child' ? 'child ASIN' : 'product'}${rows.length === 1 ? '' : 's'} fell 30%+ or ran ACoS 60%+` : 'nothing fell 30%+ and no ACoS ran 60%+'} · click any product for Why did it move?</span></div>`
+  return card(`<div class="px-hbar"><span class="px-lbl">Which week${pxI('moved', 'What moved', note)}</span>`
     + `<div class="px-seg px-segsm" role="group" aria-label="Week">${chips}</div></div>${movers}`
     + whyHere
-    + (rows.length ? `<div class="px-tw px-tw-s"><table class="px-tbl px-atbl"><thead><tr><th class="l stick">Product</th><th>Sales (week before → week)</th><th>Change</th><th>SP ad spend</th><th>Organic</th><th>Sessions</th><th>SP ACoS</th><th class="l">Main cause</th><th class="l">Flags</th></tr></thead><tbody>${body}</tbody></table></div>${more}` : '')
-    + '</div>';
+    + (rows.length ? `<div class="px-tw px-tw-s"><table class="px-tbl px-atbl"><thead><tr><th class="l stick">Product</th><th>Sales (week before → week)</th><th>Change</th><th>SP ad spend</th><th>Organic</th><th>Sessions</th><th>SP ACoS</th><th class="l">Main cause</th><th class="l">Flags</th></tr></thead><tbody>${body}</tbody></table></div>${more}` : ''));
 }
 
 /* ---------- the notes behind the (i) buttons ----------
@@ -2145,39 +2258,76 @@ const pxWhoTxt = ctx => (PX.brand === 'ALL' ? 'both brands' : pxEsc(BRAND_NAME[P
 // True when the dates in view run past the ad report.
 const cmpI2 = ctx => !!(ctx.span && ctx.span.hi && pxAdEndView() && ctx.span.hi > pxAdEndView());
 // The table's note.
-function pxTableInfo(ctx) {
-  const c = pxCmp(ctx), cm = PX.mode === 'cols';
-  return `<p>One row per ${PX.level === 'child' ? 'child ASIN (one size or colour)' : 'parent product, its sizes added together'}, for ${pxWhoTxt(ctx)}. The blue <b>All</b> row is everything in view added up (orders there are unique orders, so an order of two sizes counts once).</p>`
+function pxTableInfo(ctx, tot) {
+  const c = pxCmp(ctx), cm = PX.mode === 'cols', out = pxNotCounted(ctx);
+  return `<p>One row per ${PX.level === 'child' ? 'child ASIN (one size or colour)' : 'parent product, its sizes added together'}, for ${pxWhoTxt(ctx)}. The blue <b>All products</b> row is everything in view added up, with one count: the active parents and the active children (sizes and colours) under them.</p>`
+    + '<p>Each product shows its picture, its category (Amazon’s product type) and its ASIN. Put the mouse on the picture for the long title.</p>'
     + (cm ? `<p>Each column is one stretch of dates (${pxEsc(pxColsDesc(PX.pc))}), showing the figure chosen in “Each column shows”. The bar in each cell is that figure against the row's biggest. <b>vs column before</b> compares the last full column with the one before it. Striped columns include today, so they are not finished.</p>`
-      : `<p>Every figure is for <b>${pxEsc(c.d)}</b>. <b>vs prev</b> is sales ${pxCmpTxt(c)}. A red stripe on the left marks a product whose sales fell 30% or more.</p>`)
-    + '<p>A parent is an Amazon family (a parent with sizes), from Amazon\'s catalogue. Stand-alone listings have their own rows, tagged; inactive or deleted listings are gathered in one row per brand. Both are in the totals and neither is counted as a parent.</p>'
+      : `<p>Every figure is for <b>${pxEsc(c.d)}</b>. <b>Change</b> is sales ${pxCmpTxt(c)}. A red stripe on the left marks a product whose sales fell 30% or more.</p>`
+        + '<p><b>Share of ad spend</b> is the product’s ad spend ÷ all ad spend of the brand(s) in view for the same dates; its bar is against the biggest share in the table. Ad figures here are <b>Sponsored Products only</b>.</p>'
+        + pxAmzGapTxt(tot)
+        + (tot && tot.adAmz ? '<p>Ad sales, ACoS and organic share: <b>All products</b> counts sales within 7 days of a click, as the Ads console; the rows within 30 days, so the two can differ.</p>' : ''))
+    + `<p>A parent is an Amazon family (a parent with sizes), from Amazon's catalogue. Stand-alone listings have their own rows, tagged; inactive or deleted listings are gathered in one row per brand. Both are in the totals and neither is in the count.${out ? ` Now: ${out}.` : ''}</p>`
     + (pxAdEndView() && cmpI2(ctx) ? `<p>The ad report runs a day behind sales: it reaches <b>${pxEsc(pxDM(pxAdEndView()))}</b>. Ad figures stop there, and organic and TACoS are worked out on sales up to that day only.</p>` : '')
     + '<p>Colours: ACoS green at 30% or less, red at 55% or more; TACoS green at 15% or less, red at 30% or more. The bar beside Organic share fills with the organic part of sales. Sessions and Unit session % exist only for whole Sunday–Saturday weeks.</p>'
+    + '<p>Nothing scrolls sideways: when a window has no room for every column picked, the arrows over the table (‹ ›) show the others. The downloads always hold every column.</p>'
     + `<p>Click a column's title to sort by it (again to reverse); hover it for the sum behind it. Click <b>sizes ▸</b> to open a parent's sizes, and a product's name for <b>Why did it move?</b> right under its row.</p>`;
 }
-// The note of one trend line (the tiles at the end of the page).
-function pxTrendNote(label, ctx) {
-  const c = pxCmp(ctx), g = pxChartBuckets(ctx).g;
-  const per = g === 'day' ? 'one point per day' : g === 'week' ? 'one point per Sunday–Saturday week' : g === 'cols' ? 'one point per column of the table' : 'no points for these dates';
-  const what = {
-    'Sales': 'total sales', 'Order items / Units': 'order items and units sold', 'SP ad spend': 'Sponsored Products spend (SP ROAS = SP ad sales ÷ SP ad spend under it)',
-    'SP ACoS': 'SP ACoS = Sponsored Products spend ÷ SP ad sales (SP CPC = spend ÷ clicks under it)', 'SP TACoS': 'SP TACoS = Sponsored Products spend ÷ all sales',
-    'Organic share': 'sales not credited to a Sponsored Products click ÷ all sales (it includes Brands and Display sales)', 'Sessions': 'Amazon sessions (product page visits)',
-  }[label] || label;
-  const low = label === 'SP ACoS' || label === 'SP TACoS';
-  const pts = label === 'SP ACoS' || label === 'SP TACoS' || label === 'Organic share';
-  if (label === 'Sessions') {
-    return `<p>Sessions are visits to the product pages, from Amazon's Sales &amp; Traffic report — one report per brand per whole Sunday–Saturday week, so they exist only for whole weeks. Unit session % (under it) = units ÷ sessions.</p>`
-      + '<p>The line is the last 8 finished weeks, whatever dates you picked. The figure fills in only when the dates are whole weeks — pick <b>Custom ▾ → Last week</b> or <b>Last 4 weeks</b>.</p>';
-  }
-  return `<p>The figure is ${what} for <b>${pxEsc(c.d)}</b>. The coloured pill beside it is the change ${c.p ? 'against <b>' + pxEsc(c.p) + '</b>, ' + c.rel : '— none now: ' + c.why}${pts ? ', in percentage points' : ''}: green is good, red is bad (${low ? 'down is good here' : 'up is good here'}).</p>`
-    + `<p>The small line under it is the same figure drawn over the chart's bars — ${per}; the last point is the newest. It shows the shape, not a comparison.</p>`;
+/* ---------- the dates and the six boxes, right under the date buttons (22 Dec 2026, Palak ma'am: "put the cards right below the
+ * dates", "do not repeat the same figures") ----------
+ * All sales, Units, Organic share, Ad spend, ACoS and TACoS for the dates picked: each with its change against the dates before
+ * (green is good, red is bad), one short line, and its line over the days or weeks of the chart. Until 22 Dec 2026 these totals stood
+ * twice on the page: plain under the period cards, and again with their change and line at its end. How each is worked out is behind
+ * its (i). The ad figures are Sponsored Products', said once in the line over the boxes and once under the table. */
+// The dates in words, over the boxes: "7–20 Dec 2026 compared with 23 Nov–6 Dec 2026 · ads to 20 Dec".
+function pxWhen(ctx, tot, pp) {
+  const sp = ctx.span, live = sp.hi >= pxToday();
+  return `<div class="px-when"><span class="px-rlabel"><b>${pxFmtRange(sp.lo, sp.hi)}${live ? ' (today so far)' : ''}</b>`
+    + (live ? ' · compared once it is over' : pp && pp.src !== 'none' ? ` compared with ${pxFmtRange(pp.lo, pp.hi)}` : ' · nothing stored before it to compare with')
+    + (tot.adTo ? ` · <span class="px-adto" title="The ad report runs a day behind sales: ad figures, organic share and TACoS stop at ${pxEsc(pxDM(tot.adTo))}.">ads to ${pxEsc(pxDM(tot.adTo))}</span>` : '')
+    + '</span><span class="px-spo">Ad figures: Sponsored Products only</span></div>';
+}
+// Organic share as the Overview counts it: sales with no ad credit of ANY type (Campaign manager's three types, 7-day sales) ÷
+// all sales of the same days. null when a day of the campaign reports is missing.
+const pxOrgAll = tot => (tot.allTypes && tot.revA ? Math.max(0, tot.revA - tot.allTypes[3]) / tot.revA * 100 : null);
+// tot / prv: the totals of the dates, and of the dates before (null: nothing to compare with); ser: the chart's bars.
+function pxBoxes(ctx, tot, prv, pp, ser) {
+  const c = pxCmp(ctx), forTxt = `for <b>${pxEsc(c.d)}</b>, ${pxWhoTxt(ctx)}`, P = k => (prv && prv.has ? prv[k] : null);
+  const line = f => ser.map(x => (x.none ? null : f(x)));
+  const adTo = tot.adTo ? `<p><b>The ad report reaches ${pxEsc(pxDM(tot.adTo))}</b> (it runs a day behind sales), so this is worked out on sales up to that day only (${pxMoney(tot.revA)}), never against days with no ad figures yet.</p>` : '';
+  const days = tot.adAmz ? 'within <b>7 days</b> of the click, as the Ads console counts them' : 'within <b>30 days</b> of the click (the per-product report; the Ads console counts 7 days, so this reads higher)';
+  const box = (label, big, sub, dl, spark, note, pts) => `<div class="px-box"><small>${label}${pxI('t-' + label, label, note
+      + `<p>The pill is the change ${c.p ? `against <b>${pxEsc(c.p)}</b>, ${c.rel}` : `— none now: ${c.why}`}${pts ? ', in percentage points' : ''}. The line under it shows the figure over the days or weeks of the Trend chart, further down.</p>`)}</small>`
+    + `<span class="px-st-big"><b>${big}</b>${dl}</span><em class="px-dim">${sub}</em>${spark}</div>`;
+  const all = pxOrgAll(tot);
+  return `<div class="px-card px-clip px-boxes">${pxWhen(ctx, tot, pp)}<div class="px-strip px-strip6">`
+    + box('All sales', tot.has ? pxMoney(tot.rev) : '—', prv && prv.has ? `was ${pxMoney(prv.rev)}` : ctx.span.hi >= pxToday() ? 'so far today' : 'every order, with and without ads',
+      pxDelta(tot.has ? tot.rev : null, P('rev'), '', 'up'), pxSpark(line(x => x.rev), 'px-sp-brand'),
+      `<p>Total sales ${forTxt}: every order on Amazon, paid and organic (MCF orders left out).</p>`)
+    + box('Units', tot.has ? pxN(tot.u) : '—', `${pxN(tot.o)} order items`,
+      pxDelta(tot.has ? tot.u : null, P('u'), '', 'up'), pxSpark(line(x => x.u), 'px-sp-brand'),
+      `<p>Pieces sold ${forTxt}. Order items count an order holding two products as two, as Seller Central’s Total Order Items${tot.amz && tot.amz.cut ? ` — and they are Seller Central’s own figure up to ${pxEsc(pxDM(tot.amz.cut))}` : ''}.</p><p>SP ad units ${pxN(tot.adU)} · organic units ${pxN(tot.ou)}.</p>`)
+    + box('Organic share', pxPct(tot.op), `${pxMoney(tot.os)} organic sales`,
+      pxDelta(tot.op, P('op'), 'pt', 'up'), pxSpark(line(x => x.op), 'px-sp-org'),
+      `<p>The part of sales that did not come from a Sponsored Products ad: (sales − SP ad sales) ÷ sales, ${forTxt}. Higher is better.</p>`
+        + (all == null ? '<p>The <b>Overview</b> counts all ad types (Brands and Display too), so its organic share is usually lower.</p>'
+          : `<p>The <b>Overview</b> counts all ad types (Brands and Display too): <b>${pxPct(all)}</b> for these dates.</p>`) + adTo, true)
+    + box('Ad spend', pxMoney(tot.spend), `${pxMoney(tot.adSales)} ad sales`,
+      pxDelta(tot.spend, P('spend'), '', ''), pxSpark(line(x => x.spend), 'px-sp-ads'),
+      `<p>What Sponsored Products ads cost ${forTxt}. Brands and Display are in <b>Ads by campaign type</b>, under the table.</p><p><b>Ad sales</b> are the sales Amazon credits to a Sponsored Products click ${days}.${tot.spend && tot.adSales ? ` Every $1 of ads brought back <b>$${(tot.adSales / tot.spend).toFixed(2)}</b>.` : ''}</p>${tot.adTo ? `<p><b>Ads to ${pxEsc(pxDM(tot.adTo))}</b>: the days after it come with tonight’s run.</p>` : ''}`)
+    + box('ACoS', pxPct(tot.acos), 'ad spend ÷ ad sales',
+      pxDelta(tot.acos, P('acos'), 'pt', 'down'), pxSpark(line(x => x.acos), 'px-sp-act'),
+      `<p>Ad spend ÷ ad sales of Sponsored Products, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${pxMoney(tot.adSales)}. Lower is better. In the table, 30% or less is green and 55% or more red.</p>`, true)
+    + box('TACoS', pxPct(tot.tacos), 'ad spend ÷ all sales',
+      pxDelta(tot.tacos, P('tacos'), 'pt', 'down'), pxSpark(line(x => x.tacos), 'px-sp-act'),
+      `<p>Sponsored Products spend ÷ ALL sales, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${tot.has ? pxMoney(tot.revA != null ? tot.revA : tot.rev) : '—'}. Lower is better.</p>${adTo}`, true)
+    + '</div></div>';
 }
 // The note of the date row and the custom dates.
 function pxDatesNote(ctx) {
   const c = pxCmp(ctx);
   return `<p>The dates drive everything between the toolbar and the end of the table: the totals, the table, the brand cards' “sold” and the chart. Now: <b>${pxEsc(c.d)}</b>${c.n ? ` (${c.days})` : ''}.</p>`
-    + `<p>They are ${pxCmpTxt(c)}. That is what “vs prev”, the Sales % and Falling / Growing use.</p>`
+    + `<p>They are ${pxCmpTxt(c)}. That is what every change and Falling / Growing use.</p>`
     + '<ul><li><b>Every range ends yesterday</b>, the last finished day: <b>Yesterday, 7 / 14 / 30 days</b> (the page opens on 7 days).</li><li><b>Today</b> — so far, never compared until it is over.</li>'
     + '<li><b>This month</b> — the 1st to yesterday, against the same days of last month; <b>Last month</b> — the whole of it.</li>'
     + '<li>When the ad report stops a day earlier than the dates, the ad figures are compared over the days it covers, on both sides.</li>'
@@ -2464,12 +2614,12 @@ function pxRender(focusSel) {
   const allAsins = ctx.found.flatMap(e => e.asins);
   const tot = pxTotStats(allAsins, ctx.span);      // the products, with Amazon's own totals over the days it has published
   // The same figures over the same number of days just before — for a finished period only, exactly as "vs prev"
-  // is judged everywhere on this page — so every tile in the strip can say which way it moved.
+  // is judged everywhere on this page — so every box can say which way it moved.
   const pp = ctx.span.src !== 'none' && ctx.span.hi < pxToday() ? pxPrevPlan(ctx.span) : null;
   const prv = pp && pp.src !== 'none' ? pxPrevOf(pl => pxTotStats(allAsins, pl), ctx.span, pp, tot.adTo) : null;   // the same way, so "vs prev" is like against like
   tot.vp = prv && prv.has && tot.has && prv.rev ? (tot.rev - prv.rev) / prv.rev * 100 : null;
   pxChgFill(tot, prv);   // the All row's change columns, against the same totals just before
-  const P = k => (prv && prv.has ? prv[k] : null);
+  tot.sh = pxShare(pxStats(allAsins, ctx.span).spend, ctx.adAll);   // of the products' own ad spend, as every row's share
 
   // --- the toolbar ---
   const allowed = adBrands();
@@ -2493,91 +2643,33 @@ function pxRender(focusSel) {
     + '<li><b>Organic 70%+</b> — 70% or more of sales came without an ad click.</li>'
     + `<li><b>Falling 30%+</b> — sales at least 30% below ${cmpI.p ? '<b>' + pxEsc(cmpI.p) + '</b> (' + cmpI.rel + ')' : 'the days just before (none to compare with now: ' + cmpI.why + ')'}.</li>`
     + `<li><b>Growing</b> — sales above ${cmpI.p ? pxEsc(cmpI.p) : 'the days just before'}.</li></ul>`
-    + '<p><b>Show</b> picks a ready-made set of columns: All, Overview (the money), Ads, Organic. <b>Columns</b> lets you pick them one by one, including the extras (8-week trend, Unit session %, ROAS, CPC).</p>')
+    + '<p><b>Show</b> picks a ready-made set of columns: Main (what the page opens on), All, Overview (the money), Ads, Organic. <b>Columns</b> lets you pick them one by one, including the extras (8-week trend, Unit session %, ROAS, CPC).</p>')
     + Object.entries(PX_FILTERS).map(([k, v]) =>
     (k === 'all'
       // "All": the parents, as on the brand cards and the All row, with the stand-alone listings beside them.
       ? `<button class="px-chipf" data-pxchip="all" aria-pressed="${PX.chip === 'all'}" title="Parents (Amazon families), plus stand-alone listings">All <b>${ctx.found.filter(e => !e.old && !e.solo && !e.disc).length}</b>${ctx.found.some(e => e.solo) ? ` <small>+${ctx.found.filter(e => e.solo).length}</small>` : ''}</button>`
       : `<button class="px-chipf" data-pxchip="${k}" aria-pressed="${PX.chip === k}"${k === 'cut' ? ` title="${pxEsc(`SP ACoS ${PX_ACOS_HI.acos}%+ on $${PX_ACOS_HI.spend}+ of SP ad spend, ${cmpI.d} — the Recommendation's rule; it says its own dates`)}"` : ''}>${v[0]} <b>${ctx.found.filter(e => !e.old && !e.disc && v[1](e.st)).length}</b></button>`)).join('') + sets;
 
-  // --- the period cards and the totals strip ---
-  // Each tile: the figure, which way it moved against the period before (green when that is good), and the sum
-  // or the figure behind it. ACoS / TACoS / organic share move in points, the rest in per cent.
-  // Each tile also draws its own line: the chart's bars (the days or weeks around the dates) for the money and the
-  // ratios, the last 8 finished weeks for sessions.
-  const tile = (label, big, sub, dl, tip, sp) => `<div><small>${label}${pxI('tr-' + label, label + ' — its line', pxTrendNote(label, ctx))}</small>`
-    + `<span class="px-st-big"><b>${big}</b>${dl}</span><em class="px-dim">${sub}</em>${sp || ''}</div>`;
-  const whole = pxWholeWeeks(ctx.span);
-  const ser = empty ? [] : pxSeries(allAsins, ctx).s, sv = f => ser.map(x => (x.none ? null : f(x)));
-  const sessWk = (() => {
-    const have = pxSessWeeks(), bs = PX.brand === 'ALL' ? adBrands() : [PX.brand];
-    return pxLast8().map(k => {
-      if (bs.some(b => !have.has(b + '|' + k))) return null;
-      let n = 0;
-      allAsins.forEach(a => { n += (((WEEKLY.rows[a] || {}).weeks || {})[k] || {}).sessions || 0; });
-      return n;
-    });
-  })();
-  const salesSub = prv ? 'vs ' + pxFmtRange(pp.lo, pp.hi)
-    : ctx.span.hi >= pxToday() ? 'so far · compared once finished' : 'nothing stored before to compare';
-  // The totals strip: the six tiles of PPC & Organic · New, as they were — the figure and the line under it, and the
-  // sales tile's change against the period before.
-  const c6 = pxCmp(ctx), forTxt = `for <b>${pxEsc(c6.d)}</b>, ${pxWhoTxt(ctx)}`;
-  const adToTxt = tot.adTo ? `<p><b>The ad report reaches ${pxEsc(pxDM(tot.adTo))}</b> (it runs a day behind sales). So this is worked out on sales up to ${pxEsc(pxDM(tot.adTo))} only (${pxMoney(tot.revA)}), never against days that have no ad figures yet.</p>` : '';
-  const tile6 = (label, big, sub, tip, note) => `<div><small>${label}${note ? pxI('t-' + label, label, note) : ''}</small><b>${big}</b>${sub}</div>`;
-  const vpCls = tot.vp == null ? 'px-dim' : tot.vp < 0 ? 'px-neg' : 'px-pos';
-  const strip = `<div class="px-card px-clip"><div class="px-strip px-strip6">`
-    + tile6('Sales', tot.has ? pxMoney(tot.rev) : '—', `<em class="${vpCls}">${tot.vp == null ? (ctx.span.hi >= pxToday() ? 'so far · compared once finished' : '— vs prev') : pxSgn(tot.vp) + ' vs prev'}</em>`, '',
-      `<p>Total sales ${forTxt} — every order on Amazon, paid and organic (MCF orders excluded).</p><p>The % under it is ${pxCmpTxt(c6)}${prv && prv.has ? `, when sales were <b>${pxMoney(prv.rev)}</b>` : ''}. Green means up, red means down.</p>`)
-    + tile6('Order items / Units', `${pxN(tot.o)} / ${tot.has ? pxN(tot.u) : '—'}`, `<em class="px-dim">SP ad units ${pxN(tot.adU)} · organic ${pxN(tot.ou)}</em>`, '',
-      `<p>Order items and units ${forTxt}. Order items count an order holding two products as two, as Seller Central’s Total Order Items${tot.amz && tot.amz.cut ? ` — and they are Seller Central’s own figure up to ${pxEsc(pxDM(tot.amz.cut))}` : ''}; units are the pieces sold.</p><p>Under it: <b>SP ad units</b> are units Amazon credits to a Sponsored Products click within 30 days, <b>organic</b> = units − SP ad units (it includes units sold through Brands and Display ads). Nothing is compared here.</p>`)
-    + tile6('SP ad spend', pxMoney(tot.spend), `<em class="px-dim">SP ad sales ${pxMoney(tot.adSales)} (${tot.adAmz ? '7-day' : '30-day'})${tot.adTo ? ` · <span class="px-adto">ads to ${pxEsc(pxDM(tot.adTo))}</span>` : ''}</em>`, '',
-      `<p>What Sponsored Products ads cost ${forTxt} — Sponsored Products alone; Brands and Display are in <b>Ads by campaign type</b> below.</p>${tot.adTo ? `<p><b>Ads to ${pxEsc(pxDM(tot.adTo))}</b>: the ad report runs a day behind sales; the days after it come with tonight's run.</p>` : ''}<p><b>SP ad sales</b> are the sales Amazon credits to a Sponsored Products click ${tot.adAmz ? 'within <b>7 days</b>, as the Ads console counts them' : 'within <b>30 days</b> (the per-product report — the Ads console counts 7 days, so this reads higher)'}. ${tot.spend && tot.adSales ? `Every $1 of SP ads brought back <b>$${(tot.adSales / tot.spend).toFixed(2)}</b> (SP ROAS).` : ''} Today's ad figures arrive with tonight's run.</p>`)
-    + tile6('Organic share', pxPct(tot.op), `<em class="px-dim">${pxMoney(tot.os)} · incl. SB / SD sales</em>`, '',
-      `<p>The part of sales NOT credited to a Sponsored Products click: organic sales ÷ all sales, ${forTxt}.</p><p>Organic sales = sales − SP ad sales = <b>${pxMoney(tot.os)}</b>. It <b>includes</b> what Sponsored Brands and Display ads sold — the per-product figures have no Brands / Display split; for the account’s sales with no ad credit at all, see <b>Ads by campaign type</b>.</p>${adToTxt}`)
-    + tile6('SP ACoS', pxPct(tot.acos), '<em class="px-dim">SP spend ÷ SP ad sales</em>', '',
-      `<p>Sponsored Products advertising cost of sales = SP ad spend ÷ SP ad sales, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${pxMoney(tot.adSales)}. All ad types together: <b>Ads by campaign type</b>.</p><p>Lower is better — how many cents of ads each dollar of ad sales cost. In the table, 30% or less is green and 55% or more red.</p>`)
-    + tile6('SP TACoS', pxPct(tot.tacos), '<em class="px-dim">SP spend ÷ all sales</em>', '',
-      `<p>Sponsored Products spend ÷ ALL sales (paid and organic), ${forTxt} — the TACoS of all ad types together is in <b>Ads by campaign type</b>: ${pxMoney(tot.spend)} ÷ ${tot.has ? pxMoney(tot.revA != null ? tot.revA : tot.rev) : '—'}.</p>${adToTxt}<p>Lower is better — the share of all revenue spent on ads. In the table, 15% or less is green and 30% or more red.</p>`)
-    + '</div></div>';
-  // The trend lines, at the end of the page: each figure, which way it moved, and its line over the chart's bars
-  // (the last 8 finished weeks for sessions).
-  const trends = `<div class="px-card px-clip"><div class="px-strip px-trends">`
-    + tile('Sales', tot.has ? pxMoney(tot.rev) : '—', salesSub, pxDelta(tot.has ? tot.rev : null, P('rev'), '', 'up'), '',
-      pxSpark(sv(x => x.rev), 'px-sp-brand'))
-    + tile('Order items / Units', `${pxN(tot.o)} / ${tot.has ? pxN(tot.u) : '—'}`, `SP ad units ${pxN(tot.adU)} · organic ${pxN(tot.ou)}`,
-      pxDelta(tot.o, P('o'), '', 'up'), PX_TIPS.o, pxSpark(sv(x => x.u), 'px-sp-brand'))
-    + tile('SP ad spend', pxMoney(tot.spend), `SP ad sales ${pxMoney(tot.adSales)} · SP ROAS ${pxX(tot.roas)}`,
-      pxDelta(tot.spend, P('spend'), '', ''), PX_TIPS.roas, pxSpark(sv(x => x.spend), 'px-sp-ads'))
-    + tile('SP ACoS', pxPct(tot.acos), `SP CPC ${pxC2(tot.cpc)}`, pxDelta(tot.acos, P('acos'), 'pt', 'down'), PX_TIPS.acos,
-      pxSpark(sv(x => x.acos), 'px-sp-act'))
-    + tile('SP TACoS', pxPct(tot.tacos), 'SP spend ÷ all sales', pxDelta(tot.tacos, P('tacos'), 'pt', 'down'), PX_TIPS.tacos,
-      pxSpark(sv(x => x.tacos), 'px-sp-act'))
-    + tile('Organic share', pxPct(tot.op), `${pxMoney(tot.os)} organic · incl. SB / SD sales`, pxDelta(tot.op, P('op'), 'pt', 'up'), PX_TIPS.op,
-      pxSpark(sv(x => x.op), 'px-sp-org'))
-    + tile('Sessions', whole || tot.seAmz ? pxN(tot.se) : '—',
-      whole || tot.seAmz ? `unit session % ${pxPct(tot.usp)}` : cm ? 'whole Sun–Sat weeks only' : 'Custom ▾ → Last week or Last 4 weeks',
-      whole || tot.seAmz ? pxDelta(tot.se, P('se'), '', 'up') : '', PX_TIPS.se, pxSpark(sessWk, 'px-sp-brand'))
-    + '</div></div>';
+  // --- the dates and the six boxes ---
+  const boxes = empty ? '' : pxBoxes(ctx, tot, prv, pp, pxSeries(allAsins, ctx).s);
 
   // --- the bar over the table: date chips (range) or the column set-up (cols), with its pop-up ---
   let hbar;
   if (!cm) {
-    const [lo, hi] = pxRange(), bf = lo && hi ? pxPrevPlan(ctx.span) : null;
-    const prev = bf ? pxFmtRange(bf.lo, bf.hi) : '—';
+    const [lo, hi] = pxRange();
     hbar = '<div class="px-hbar"><div class="px-dchips" role="group" aria-label="Dates">'
       + Object.entries(PX_DATES).filter(([k, v]) => !PX_WEEKPICKS.includes(k) && !v[3])
         .map(([k, v]) => (k === 'month' && pxMon1() ? `<button class="px-dchip" disabled title="Today is the 1st: no day of this month is over yet">${v[0]}</button>`
           : `<button class="px-dchip" data-pxdk="${k}" data-pxdays="${pxEsc(pxDays(...v[1](pxToday())))}" aria-pressed="${PX.dkey === k}"${v[2] ? ` title="${pxEsc(v[2])}"` : ''}>${v[0]}</button>`)).join('')
       + `<button class="px-dchip" data-px="pop-date"${PX_WEEKPICKS.includes(PX.dkey) ? ` data-pxdays="${pxEsc(pxDays(lo, hi))}"` : ''} aria-pressed="${PX.dkey === 'custom' || PX_WEEKPICKS.includes(PX.dkey)}" aria-expanded="${PX.pop === 'date'}">${PX.dkey === 'custom' ? pxFmtRange(lo, hi) + ' ▾' : PX_WEEKPICKS.includes(PX.dkey) ? PX_DATES[PX.dkey][0] + ' ▾' : 'Custom ▾'}</button>${pxI('dates', 'Dates and what they are compared with', pxDatesNote(ctx))}</div>`
-      + `<div class="px-tb"><span class="px-rlabel"><b>${pxFmtRange(lo, hi)}${hi >= pxToday() ? ' (today so far)' : ''}</b> · vs ${prev}${tot.adTo ? ` · <span class="px-adto" title="The ad report runs a day behind sales: ad figures, organic and TACoS stop at ${pxEsc(pxDM(tot.adTo))}.">ads to ${pxEsc(pxDM(tot.adTo))}</span>` : ''}</span>`
+      + '<div class="px-tb"><span class="px-chart-t">Products</span><span class="px-cpage" hidden></span>'
       + `<button class="px-colsum" data-px="split">${PX_IC_COLS}Split into columns <span class="px-ed">＋</span></button></div>`
       + (PX.pop === 'date' ? pxDatePop() : '') + '</div>';
   } else {
     const cs = ctx.cols;
     hbar = `<div class="px-hbar"><button class="px-colsum" data-px="pop-cols" aria-expanded="${PX.pop === 'cols'}">${PX_IC_COLS}${pxEsc(pxColsDesc(PX.pc))} <small>${pxFmtRange(cs[0].lo, cs[cs.length - 1].hi)}</small><span class="px-ed">Edit</span></button>`
       + '<div class="px-tb"><span class="px-lbl">Each column shows</span><div class="px-seg px-segsm" role="group" aria-label="Each column shows">'
-      + Object.entries(PX_METRICS).map(([k, v]) => `<button data-pxm="${k}" aria-pressed="${PX.metric === k}">${v}</button>`).join('') + '</div></div>'
+      + Object.entries(PX_METRICS).map(([k, v]) => `<button data-pxm="${k}" aria-pressed="${PX.metric === k}">${v}</button>`).join('') + '</div><span class="px-cpage" hidden></span></div>'
       + (PX.pop === 'cols' ? pxColsPop() : '') + '</div>';
   }
   // --- the warning when the dates cannot be answered ---
@@ -2596,7 +2688,9 @@ function pxRender(focusSel) {
   // --- the table, its footer and the freshness line ---
   const n = filtered.length;
   const more = n > shown.length ? `<button class="px-btn" data-px="more">Show ${Math.min(PX_PAGE, n - shown.length)} more</button>` : '';
-  const foot = `<div class="px-foot"><span>${shown.length.toLocaleString('en-US')} of ${n.toLocaleString('en-US')} ${PX.level === 'child' ? 'child ASINs' : 'parents'} shown${!cm && PX.level === 'parent' ? ' · click “sizes” to open a parent' : ''}${cm ? ' · striped columns include today, so they are not complete yet' : ''}</span>${more}</div>`;
+  // the dates again, under the figures they cover (22 Dec 2026, Palak ma'am: "which dates is this table for?")
+  const forDates = `<span class="px-foot-d"><b>${pxFmtRange(ctx.span.lo, ctx.span.hi)}${ctx.span.hi >= pxToday() ? ' (today so far)' : ''}</b> · Ad figures here are Sponsored Products only.</span>`;
+  const foot = `<div class="px-foot">${forDates}<span>${shown.length.toLocaleString('en-US')} of ${n.toLocaleString('en-US')} ${PX.level === 'child' ? 'child ASINs' : 'parents'} shown${!cm && PX.level === 'parent' ? ' · click “sizes” to open a parent' : ''}${cm ? ' · striped columns include today, so they are not complete yet' : ''}</span>${more}</div>`;
   /* WHEN EACH PART OF LAST NIGHT'S RUN LANDED — sales, ads, sessions — the way the Ad Console says "sales as at
    * … · ads cover …". The three are separate phases of the nightly; one from an older day than the others is
    * marked, so a night whose ad phase never finished shows up here rather than as quietly old ad figures. */
@@ -2627,7 +2721,7 @@ function pxRender(focusSel) {
   const bdates = cm ? pxColsDesc(PX.pc).toLowerCase() : PX.dkey === 'custom' ? pxFmtRange(ctx.span.lo, ctx.span.hi) : PX_DATES[PX.dkey][0].toLowerCase();
   const bcards = empty ? '' : `<div class="px-cap"><b>By brand</b><span>parents and child ASINs on this page · how many sold in ${pxEsc(bdates)}</span>`
     + pxI('brands', 'By brand', `<p>How many products each brand has on this page, split into <b>parents</b> (a product, all its sizes together — its Listing Health parent; a listing with none is its own parent) and <b>child ASINs</b> (each size or colour you can buy).</p>`
-      + `<p>These are the same numbers as the table's “All N parents” / “All N child ASINs” row for that brand, with nothing searched. Both counts a parent shared by two brands once.</p>`
+      + `<p>The first two are the count in the table's <b>All products</b> row for that brand, with nothing searched. Both counts a parent shared by two brands once.</p>`
       + `<p><b>Sold</b>: how many of them sold at least one unit in <b>${pxEsc(cmpI.d)}</b> — the two bars fill with that share (parents, then children).</p>`
       + '<p><b>In Listing Health</b>: what the brand\'s catalogue holds (active = Amazon lists the size as Active). More there than here means products with no stored sales or ad figures.</p>'
       + '<p><b>Where a parent comes from</b>: Amazon\'s catalogue — the page asks it for every ASIN once a week (remembered in this browser). Until it has answered, Listing Health\'s parent is used; that one comes from the Catalog sheet and disagreed with Amazon on 246 ASINs on 13 Nov.</p>'
@@ -2641,23 +2735,20 @@ function pxRender(focusSel) {
       + '<p>They are not compared with anything — they are there to read side by side. Amazon\'s day runs on Pacific time (it starts at 1:30 pm IST in winter, 12:30 pm in summer), so <b>Today</b> fills in through the day, and its ad figures come with tonight\'s run.</p>'
       + '<p>Click a card and the totals, the table and the chart switch to its dates.</p>')
     + '</div>';
-  // The end of the page: the chart, the trend lines, then What moved.
-  const endSec = empty ? '' : `<section class="px-end" aria-label="Trends and what moved"><div class="px-sech"><b>Trends &amp; what moved</b><span>${pxEsc(inView)}</span>`
-    + pxI('end', 'Trends & what moved', `<p>Three ways to see how things are moving for ${pxWhoTxt(ctx)}:</p><ul><li><b>Trend</b> — the chart: sales split into organic and ad sales, with ad spend and TACoS, around <b>${pxEsc(cmpI.d)}</b>.</li><li><b>The lines</b> — each total with its change ${cmpI.p ? 'against <b>' + pxEsc(cmpI.p) + '</b>' : '(nothing to compare with now)'} and its shape over the chart's bars.</li><li><b>What moved</b> — one finished week against the week before: the biggest falls and gains in dollars, and every product that fell 30%+ or ran ACoS 60%+.</li></ul><p>Each has its own (i).</p>`)
-    + '</div>'
-    + `<div class="px-card px-flush px-chartcard">${chart}</div>${trends}${pxAlertsCard(ctx)}</section>`;
+  // The end of the page: the trend chart. (The totals, their changes and lines are the boxes at the top; What moved is its own card.)
+  const endSec = empty ? '' : `<section class="px-end" aria-label="Trend"><div class="px-card px-flush px-chartcard">${chart}</div></section>`;
   // With "Falling 30%+" on, say what to do with the list: every row's name and "Why?" open the breakdown.
   const hint = PX.chip === 'fall' && !empty ? `<div class="px-hint">${PW_IC.spark}<span><b>${filtered.length} product${filtered.length === 1 ? '' : 's'} fell 30%+.</b> Click a name or <b>Why?</b> to split the fall into traffic, conversion, price, ad spend, stock and Buy Box.</span></div>` : '';
 
-  // THE SUMMARY (UI 4, 17 Dec 2026): the brand cards, the period cards and the totals strip, in one section that folds; open or
-  // shut is remembered in this browser (PX_SUM_KEY). At the top of the page, over the table, since 22 Dec 2026 (Vishesh).
+  // THE SUMMARY (UI 4, 17 Dec 2026): the brand cards and the period cards, in one section that folds; open or shut is remembered in
+  // this browser (PX_SUM_KEY). At the top of the page, over the table, since 22 Dec 2026 (Vishesh); the totals are the boxes above it.
   const sumOpen = pxSumOpen();
-  const summary = `<details class="px-sum" id="pxSum"${sumOpen ? ' open' : ''}><summary>Summary <span>by brand · periods · totals${cmpI.d ? ' · ' + pxEsc(cmpI.d) : ''}</span></summary>`
-    + `<div class="px-sum-in">${bcards}${empty ? '' : pcap}${pxCards(allAsins)}${strip}</div></details>`;
+  const summary = `<details class="px-sum" id="pxSum"${sumOpen ? ' open' : ''}><summary>Summary <span>by brand · periods</span></summary>`
+    + `<div class="px-sum-in">${bcards}${empty ? '' : pcap}${pxCards(allAsins)}</div></details>`;
 
   // --- draw ---
-  // Stage 6, one page layout: Header · Data line · Controls · Summary (brands, periods, totals; folds) · the table with its
-  // dates · Ads by campaign type · Do this first (the recommendations) · Trends & what moved · Footer.
+  // Stage 6, one page layout: Header · Data line · Controls with the dates · the six boxes · Summary (brands, periods; folds) · the
+  // table · What moved (folds) · Ads by campaign type · Do this first (the recommendations) · Trend · Footer.
   const pkHead = typeof pkHeader === 'function' ? `<div class="pk-head">${pkHeader('ppcn')}</div>` : '';
   const pkFoot = typeof pkFooter === 'function' ? `<div class="pk-foot">${pkFooter('ppcn')}</div>` : '';
   pane.innerHTML = `<div class="px-main">${pkHead}
@@ -2665,8 +2756,8 @@ function pxRender(focusSel) {
     <div class="px-ph"><div class="px-tb">${fresh}</div><span class="px-note">Click a product’s name for <b>Why did it move?</b> · press <kbd>/</kbd> to search · <a class="px-link" href="#weekly" data-px="old" title="The retired PPC &amp; Organic screen, kept for the change-over">old view</a></span></div>
     <div class="px-card px-toolbar"><div class="px-tb">${viewSeg}<span class="px-vsep"></span>${brandSeg}${lvl}${search}${empty ? '' : pxParSel(ctx)}${showBtn}<button class="px-btn" data-px="csv">Download</button>${typeof pkExportBtn === 'function' ? pkExportBtn('ppcn', pxXlSpec, 'pxXl') : ''}</div>
       <div class="px-row2">${chips}</div>${PX.pop === 'show' ? pxShowPop() : ''}</div>
-    ${summary}<div class="px-card px-flush px-tcard">${hbar}${warn}${hint}${table}</div>
-    ${empty ? '' : pxTypeCard(ctx)}${empty ? '' : pxRecsCard(ctx)}
+    ${boxes}${summary}<div class="px-card px-flush px-tcard">${hbar}${warn}${hint}${table}</div>
+    ${empty ? '' : pxAlertsCard(ctx)}${empty ? '' : pxTypeCard(ctx)}${empty ? '' : pxRecsCard(ctx)}
     ${endSec}${pkFoot}</div>`;
   adsAsOfPaint('pxAsOf', PX.brand === 'ALL' ? adBrands() : [PX.brand], PX.brand);   // the "Data as of" bar (ads/ads-numbers.js)
   pxLoadScreen(empty);
@@ -2682,7 +2773,7 @@ function pxRender(focusSel) {
     }
   }
   PX.anim = false;
-  pxWhyFit();
+  pxFit();
   const inl = pane.querySelector('.pw-inl');
   if (PX.whyAnim && inl) {
     // Bring the breakdown into view under the sticky toolbar, and put the keyboard on its close button.
@@ -2698,6 +2789,8 @@ function pxRender(focusSel) {
   pwWfWire(pane);
   const sum = $('pxSum');
   if (sum && sum.addEventListener) sum.addEventListener('toggle', () => pxSumSave(sum.open));
+  const mvd = $('pxMoved');   // (a fold drawn open says so too: only a change is somebody's click)
+  if (mvd && mvd.addEventListener) mvd.addEventListener('toggle', () => { if (mvd.open !== PX.moved) pxMovedSet(mvd.open); });
   pxSave();
   if (focusSel) {
     const el = pane.querySelector(focusSel);
@@ -2716,6 +2809,83 @@ function pxSumOpen() {
 }
 function pxSumSave(open) {
   try { localStorage.setItem(PX_SUM_KEY, open ? '1' : '0'); } catch (e) { /* this visit only */ }
+}
+
+// What moved opened or shut by hand: kept, and drawn (its rows are worked out only while it is open).
+function pxMovedSet(open) {
+  PX.moved = open;
+  if (!open && PX.why && PX.why.at === 'moved') PX.why = null;
+  try { localStorage.setItem(PX_MOVED_KEY, open ? '1' : '0'); } catch (e) { /* this visit only */ }
+  pxRender();
+}
+
+/* NOTHING SCROLLS SIDEWAYS (22 Dec 2026, Palak ma'am: "the table fits without scrolling sideways"; it was 3,222 px wide in a 1,588 px
+ * window). The six main figures fit any laptop. With more columns picked than the window has room for, the ones that fit are shown and
+ * the others wait behind ‹ › over the table ("Columns 1–9 of 18"): never cut off, never a scroll bar. Columns by date starts on
+ * the newest dates. pxFit measures the columns as drawn (each at its narrowest) after every drawing and when the width changes. */
+// Which figure columns to show: w = the width each needs, room = what is left beside the product, from = the first one asked for (null:
+// the first ones; newest: the last ones) → [first, after the last]. Always at least one; the last page is a full one.
+function pxFitCols(w, room, from, newest) {
+  const n = w.length;
+  const fwd = a => { let s = 0, b = a; while (b < n && (b === a || s + w[b] <= room)) s += w[b++]; return b; };
+  const back = b => { let s = 0, a = b; while (a > 0 && (a === b || s + w[a - 1] <= room)) s += w[--a]; return a; };
+  let a = from == null ? (newest ? back(n) : 0) : Math.max(0, Math.min(n - 1, from));
+  if (fwd(a) === n) a = back(n);
+  return [a, fwd(a)];
+}
+let PX_FIT = null;                              // the last fit: { w, room, a, b, n, width }
+function pxFit() {
+  const pane = $('panePpcn'), tw = pane && pane.querySelector('.px-tcard .px-tw'), tb = tw && tw.querySelector('.px-tbl');
+  const heads = tb && tb.tHead && tb.tHead.rows ? [...tb.tHead.rows] : [];
+  PX_FIT = null;
+  if (!heads.length || !tw.clientWidth) { pxWhyFit(); return; }
+  const names = heads[heads.length - 1], grp = heads.length > 1 ? heads[0] : null;
+  const lead = PX.level === 'child' ? 2 : 1, n = names.cells.length - lead;      // the product (and the SKU) always show
+  const rows = [names].concat([...tb.tBodies[0].rows].filter(r => r.cells.length === lead + n));   // not the rows of one wide cell
+  const show = (a, b) => rows.forEach(r => { for (let i = 0; i < n; i++) { const c = r.cells[lead + i], off = i < a || i >= b; if (c.hidden !== off) c.hidden = off; } });
+  // the columns picked, in the order drawn: another set (or another number of dates) starts at its first page again
+  const key = PX.mode + '|' + PX.level + '|' + [...names.cells].slice(lead).map(c => c.dataset.pxsort || 'tr').join();
+  if (PX.cKey !== key) { PX.cKey = key; PX.cOff = null; }
+  // --- measure: every column at its narrowest ---
+  show(0, n);
+  tb.style.minWidth = '0';
+  tw.style.setProperty('--pxtw', '0px');          // (an open "Why did it move?" is as wide as the table: not while measuring)
+  tb.style.width = '1px';
+  const w = [...names.cells].map(c => Math.ceil(c.getBoundingClientRect().width));
+  tb.style.width = '';
+  const room = tw.clientWidth - w.slice(0, lead).reduce((x, y) => x + y, 0), figs = w.slice(lead);
+  // --- show what fits (one fewer when a row still sticks out) ---
+  let a = 0, b = n;
+  for (let less = 0; less < n; less++) {
+    [a, b] = pxFitCols(figs, room - less * 24, PX.cOff, PX.mode === 'cols');
+    show(a, b);
+    if (tw.scrollWidth <= tw.clientWidth + 1 || b - a <= 1) break;
+  }
+  PX_FIT = { w: figs, room, a, b, n, width: tw.clientWidth };
+  if (grp) {
+    let i = 0;
+    [...grp.cells].slice(lead).forEach(c => {
+      const all = +(c.dataset.n || c.colSpan), from = i, on = Math.max(0, Math.min(b, from + all) - Math.max(a, from));
+      c.dataset.n = all;
+      i += all;
+      c.hidden = !on;
+      if (on) c.colSpan = on;
+    });
+  }
+  const pg = pane.querySelector('.px-tcard .px-cpage');
+  if (pg) {
+    pg.hidden = b - a >= n;
+    pg.innerHTML = pg.hidden ? '' : `<button class="px-btn px-btn-q" data-pxcol="prev" aria-label="Columns before these"${a ? '' : ' disabled'}>‹</button>`
+      + `<span>Columns <b>${a + 1}–${b}</b> of ${n}</span><button class="px-btn px-btn-q" data-pxcol="next" aria-label="More columns"${b < n ? '' : ' disabled'}>›</button>`;
+  }
+  pxWhyFit();
+}
+// ‹ › over the table: the columns before or after the ones on view, as many as fit.
+function pxColPage(d) {
+  const f = PX_FIT;
+  if (!f) return;
+  PX.cOff = d === 'next' ? f.b : pxFitCols(f.w.slice(0, f.a), f.room, null, true)[0];
+  pxFit();
 }
 
 /* The toolbar sticks under Sellora's menu bar. The bar's height is measured, not assumed: it wraps onto a
@@ -2753,13 +2923,13 @@ function pxCsv() {
       .concat(ctx.cols.map(c => num(pxStats(e.asins, c)[PX.metric], 2))));
   } else {
     head = ['ASIN', 'Title'].concat(sku ? ['SKU'] : []).concat(['Sessions', 'Unit session %', 'Order items', 'Units',
-      'Sales', 'SP ad spend', 'SP ad sales (30-day)', 'SP ROAS', 'SP ad orders (30-day)', 'SP ad units (30-day)',
+      'Sales', 'SP ad spend', 'Share of ad spend %', 'SP ad sales (30-day)', 'SP ROAS', 'SP ad orders (30-day)', 'SP ad units (30-day)',
       'SP clicks', 'SP CPC', 'SP conv. rate %', 'Organic units (incl. SB/SD)', 'Organic sales (incl. SB/SD)', 'Organic % (incl. SB/SD)', 'SP ACoS %', 'SP TACoS %', 'vs prev %',
       'Order items vs prev %', 'SP ad spend vs prev %', 'SP conv. rate vs prev (pt)', 'SP ACoS vs prev (pt)']);
     rows = list.map(e => {
       const s = e.st;
       return [e.key, e.title].concat(sku ? [e.sku] : [])
-        .concat([num(s.se, 0), num(s.usp, 1), num(s.o, 0), num(s.u, 0), num(s.rev, 2), num(s.spend, 2),
+        .concat([num(s.se, 0), num(s.usp, 1), num(s.o, 0), num(s.u, 0), num(s.rev, 2), num(s.spend, 2), num(s.sh, 1),
           num(s.adSales, 2), num(s.roas, 2), num(s.adO, 0), num(s.adU, 0),
           num(s.cl, 0), num(s.cpc, 2), num(s.cr, 1), num(s.ou, 0), num(s.os, 2), num(s.op, 1), num(s.acos, 1),
           num(s.tacos, 1), num(s.vp, 1), num(s.vpO, 1), num(s.vpSp, 1), num(s.vpCr, 1), num(s.vpAc, 1)]);
@@ -2809,7 +2979,7 @@ function pxXlSpec() {
     : { asin: e.key, parent: child ? e.parent || '' : e.solo ? '' : e.key, brand: e.brand, title: clean(e.title),
       sku: child ? e.sku : [...new Set(e.asins.map(a => (look[a] || {}).sku).filter(Boolean))] });
   const kind = e => (e.old ? 'inactive or deleted listings' : e.disc ? 'discontinued' : e.solo ? 'stand-alone listing' : child ? 'size of a family' : 'family');
-  const lead = [['Brand', 'text', e => BRAND_NAME[e.brand] || e.brand || null], ['Kind', 'text', kind]]
+  const lead = [['Brand', 'text', e => BRAND_NAME[e.brand] || e.brand || null], ['Kind', 'text', kind], ['Category', 'text', e => pxCatOf(e) || null]]
     .concat(child ? [['Size', 'text', e => e.size || null]] : [['ASINs', 'int', e => e.asins.length], ['Child ASINs', 'text', e => e.asins.join(', ')]]);
   const figs = PX_RCOLS.filter(x => x[0] !== 'tr');
   const sheets = [];
@@ -2821,7 +2991,7 @@ function pxXlSpec() {
     sheets.push(pkSheet(main, pkProdCols(prod).concat(lead, figs.map(([k, t]) => [t, pxXlType(k), e => e.st[k]])), sorted));
     // at parent level, the sizes of those rows over the same dates
     if (!child) {
-      const kids = [].concat(...sorted.map(e => e.asins.map(a => ({ e, a, st: pxStats([a], ctx.span, true) }))));
+      const kids = [].concat(...sorted.map(e => e.asins.map(a => ({ e, a, st: pxRowStats([a], ctx) }))));
       sheets.push(pkSheet('Sizes of those parents', pkProdCols(x => ({ asin: x.a, parent: x.e.old || x.e.solo ? '' : x.e.key, sku: (look[x.a] || {}).sku || '', title: wTitle(x.a) || '', brand: x.e.brand }))
         .concat([['Brand', 'text', x => BRAND_NAME[x.e.brand] || x.e.brand || null], ['Size', 'text', x => pxSize(x.a) || null], ['Row', 'text', x => clean(x.e.title) || x.e.key]],
           figs.map(([k, t]) => [t, pxXlType(k), x => x.st[k]])), kids));
@@ -2925,6 +3095,7 @@ function pxWire() {
       PX.why.fit = false;
       return go();
     }
+    if (d.pxcol) return pxColPage(d.pxcol);
     // the toolbar, chips and cards
     if (d.pxmode) {
       if (d.pxmode !== PX.mode) {
@@ -3209,6 +3380,10 @@ function pxWire() {
     pxWhyFit();
     if (PX.info) pxInfoShow();
   });
+  // the table's width: the window's, and the side menu's when it folds; and the page's font, when it arrives after the first drawing
+  const refit = () => { const tw = TAB_NOW === 'ppcn' && pane.querySelector('.px-tcard .px-tw'); if (tw && tw.clientWidth && !(PX_FIT && PX_FIT.width === tw.clientWidth)) pxFit(); };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(refit).observe(pane);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { PX_FIT = null; refit(); });
   window.addEventListener('scroll', restick, { passive: true });
 }
 
@@ -3241,6 +3416,7 @@ async function ensurePpcn() {
   PX.step = 4;
   pxRender();
   pxImages();                                       // pictures fill in when they arrive
+  pxCatFill();                                      // categories, once the page has its figures
   pxAmzFill();                                      // parents Listing Health does not know, from Amazon
   // --- last night's run ---
   // The day-by-day store lives in memory only and is filled by the nightly merge — the same call, and
