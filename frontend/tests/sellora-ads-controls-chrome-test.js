@@ -21,7 +21,7 @@
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  *   node tests/sellora-ads-controls-chrome-test.js */
 'use strict';
-const { canRun, start, sleep, ADS_PAGES } = require('./sellora-ads-harness.js');
+const { canRun, start, sleep, ADS_PAGES, CACHE, TODAY, YEST, add } = require('./sellora-ads-harness.js');
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 700) : '')); } };
@@ -81,7 +81,7 @@ const PROBE = pane => `(() => {
   const btnLook = e => (e ? look(e, ['fontSize', 'fontWeight', 'color', 'backgroundColor']) : null);
   const D = date && db.length ? { dx: Math.round(db[0].getBoundingClientRect().left - bl), under: Math.round(date.getBoundingClientRect().top - (brand ? brand.getBoundingClientRect().bottom : 0)),
     n: db.length, h: [...new Set(db.map(e => Math.round(e.getBoundingClientRect().height)))], on: btnLook(db.find(isOn)), off: btnLook(db.find(e => !isOn(e) && !e.disabled)),
-    small: [...new Set([...date.querySelectorAll('.segbtn small')].filter(vis).map(e => getComputedStyle(e).fontSize))], words: db.map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ') } : null;
+    small: [...new Set([...date.querySelectorAll('.segbtn:not(:disabled) small')].filter(vis).map(e => getComputedStyle(e).fontSize))], words: db.map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ') } : null;
   const h1 = document.getElementById('pageTitle'), hdr = document.querySelector('.main > .topbar .sx-hdr');
   const hr = h1.getBoundingClientRect(), dr = hdr && vis(hdr) ? hdr.getBoundingClientRect() : null;
   const T = Object.assign(look(h1, ['fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'color']), { text: h1.textContent.trim(),
@@ -216,6 +216,11 @@ let H = null;
   }
 
   console.log('== More: the less used ranges, in one list ==');
+  // the search-term pages' reports of every window, as the backend has them: the stand-ins' 30 settled days, under each one's days
+  const win = (from, name, n) => { CACHE[name] = { at: CACHE[from].at, d: Object.fromEntries(Object.entries(CACHE[from].d).map(([b, x]) => [b, Object.assign({}, x, { from: add(TODAY, -n), to: YEST })])) }; };
+  for (const [name, n] of [['srchTerm', 30], ['stD14', 14], ['stD60', 60]]) win('stSettled', name, n);
+  for (const [name, n] of [['targeting', 30], ['tgtRecent', 7], ['tgtD14', 14], ['tgtD60', 60]]) win('tgtSettled', name, n);
+  await H.fresh();
   const more = pane => ev(`(() => { const r = [...document.querySelectorAll('#${pane} .sx-dates')].find(e => e.getClientRects().length), b = r && r.querySelector('.sx-dmore-btn'), p = r && r.querySelector('.sx-dmore-pop'), vis = e => e.getClientRects().length > 0;
     return !b || !vis(b) ? null : { says: b.firstChild.textContent, on: b.classList.contains('on'), open: vis(p), row: [...r.querySelectorAll('.segbtn, .px-dchip')].filter(vis).map(e => e.firstChild.textContent.trim()).join(' | '),
       list: [...p.querySelectorAll('.sx-dmore-list button')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()), in: !vis(p) || (x => x.left >= 0 && x.right <= document.documentElement.clientWidth)(p.getBoundingClientRect()), when: (r.querySelector('.sx-when') || {}).textContent }; })()`);
@@ -228,6 +233,8 @@ let H = null;
   ]) {
     await open(tab, 8000);
     await sleep(600);
+    // (14 and 60 days are read last: their buttons come a moment after the page)
+    if (tab === 'st') for (let i = 0; i < 40 && (await more(pane) || {}).row !== row; i++) await sleep(150);
     const a = await more(pane);
     // (on the 1st, This month waits: its button is there all the same)
     ok(`${title}: on view ${row}; the rest behind More`, !!a && a.row === row && a.says === 'More' && !a.on && !a.open, a);
