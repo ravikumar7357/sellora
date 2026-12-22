@@ -6420,8 +6420,7 @@
   .adh-t tbody tr{transition:background .12s ease}
   .adh-t tbody tr:hover{background:var(--hover)}
   .adh-t .num{text-align:right;font-variant-numeric:tabular-nums}
-  /* v10 · the whole list in place: "Show N more" opens the rest of the rows, a total row closes the table */
-  .adh-ev:not(.is-open) tr.adh-x{display:none}
+  /* v10 · the whole list in place: "Show 25 more" adds rows, a total row closes the table */
   .adh-ev.is-open{max-height:560px}
   .adh-ev.is-open thead th{position:sticky;top:0;z-index:1}
   .adh-ev.is-open>.adh-evmore{position:sticky;bottom:0}
@@ -6433,9 +6432,7 @@
   .adh-evmore:hover{background:var(--brand-bg)}
   .adh-evmore:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   .adh-evmore::after{content:"";width:6px;height:6px;margin-top:-3px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);transition:transform .2s ease}
-  .adh-ev.is-open>.adh-evmore::after{margin-top:3px;transform:rotate(-135deg)}
-  .adh-ev .adh-evc,.adh-ev.is-open .adh-evo{display:none}
-  .adh-ev.is-open .adh-evc{display:inline}
+  .adh-evmore[data-fewer]::after{margin-top:3px;transform:rotate(-135deg)}
   .adh-evnote{padding:7px 12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--faint)}
   .adh-t tfoot td{padding:8px 12px;border-top:1px solid var(--line);background:var(--soft);font-weight:700;color:var(--ink)}
   .adh-t tbody tr.adh-row{cursor:pointer}

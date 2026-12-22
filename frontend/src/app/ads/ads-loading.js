@@ -13,7 +13,7 @@
  * MOTION follows the app's one switch, ✨ in the top bar (core/reveal.js: html.sb-still): off, the same card, still.
  * Only a look on top: every page keeps its own loading words underneath, so if this file fails nothing else does (every call
  * goes through adsKit). Reads nothing, saves nothing.
- * Main functions: adsLoadOn, adsLoadOff, adsLoadShown, adsLoadSteps. */
+ * Main functions: adsLoadOn, adsLoadOff, adsLoadShown, adsLoadSteps, adsSettled. */
 
 // Each page's words, and the outline drawn under them: 'table' (tiles and rows), 'chart' (tiles and bars), 'hours' (a week by hour).
 const ADL_TXT = {
@@ -33,6 +33,29 @@ const ADL = {};                       // tab → its card (the same element unti
 const adlEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const adlPane = tab => $('pane' + tab[0].toUpperCase() + tab.slice(1));
 const adsLoadShown = tab => !!ADL[tab];
+
+/* ---------- what can wait until the page is up (22 Dec 2026, Speed) ---------- */
+// Is the Advertising page on screen still reading what it shows? The loading screen, then what it draws after it: the Overview's
+// campaigns and suggestions, and the load Search Term Analysis, N-Gram, Campaigns, Placement and the Overview share.
+const adsBusy = () => adsLoadShown(TAB_NOW) || !!STA_LOADING || !!STA_SURE || (TAB_NOW === 'trends' && (!!T_BUSY || ADSX.busy() || ADSH.busy()));
+// A promise for work the person is not waiting for: what every sign-in starts for the other screens (the listing sync, core/auth.js;
+// the Dashboard's figures, core/dashboard.js; the bell's fixes and tasks, listing/fix-status.js and sales/tasks.js) and the
+// Overview's fresh listing statuses. Kept when the Advertising page on screen has read what it shows, at once when another page is
+// on screen, and after 20 seconds at most; now(): somebody is waiting for it after all (the bell was pressed) — at once too.
+function adsSettled(now) {
+  const t0 = Date.now();
+  return new Promise(done => {
+    let calm = 0;
+    const look = () => {
+      let busy = false;
+      try { busy = !!ADL_TXT[TAB_NOW] && Date.now() - t0 < 20000 && !(now && now()) && (adsBusy() || ++calm < 4); } catch (e) { /* not known: nothing waits */ }
+      if (!busy) { done(); return; }
+      if (adsBusy()) calm = 0;
+      setTimeout(look, 250);
+    };
+    look();
+  });
+}
 
 /* ---------- the picture and the outline (looks only: hidden from screen readers) ---------- */
 const adlSpans = (n, cls) => Array.from({ length: n }, (_, i) => `<i${cls ? ` class="${cls}"` : ''} style="--i:${i}"></i>`).join('');

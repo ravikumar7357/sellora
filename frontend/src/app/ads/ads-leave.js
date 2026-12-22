@@ -1,0 +1,48 @@
+/* ================= ADS · LEAVING A PAGE: an Advertising page is emptied when another screen opens =================
+ * (22 Dec 2026, Speed) Every screen of Sellora is in the one page, hidden while another shows. An Advertising page left behind
+ * kept all it had drawn: thousands of table cells, the charts and the Tabulator grids, for as long as the tab stayed open, so
+ * the whole app got slower with every page visited. Now showTab (core/nav.js) says which screen was left, and the heavy parts
+ * of an Advertising page (ADS_PARTS) are emptied.
+ *
+ * WHAT STAYS: everything read (the figures are in memory, so coming back reads nothing again), the filters, the sort, the page
+ * of each table, ticks and the review list. Coming back draws the page again from them: each page's ensure… function draws on
+ * every opening, as before. The lists with "Show more" start short again (Product Performance, Campaign performance and the
+ * suggestions of the Overview); the suggestions that were open are open again.
+ *
+ * A LOAD STILL RUNNING when the page is left goes on and its answers are kept, but nothing is drawn until the page is open
+ * again (adsLeft): a hidden page is never filled.
+ *
+ * Main functions: adsPageTurn (called by showTab), adsLeft (in ads/ads-numbers.js). */
+
+/* ---------- the parts emptied, per page (each is drawn whole by its page's own code) ---------- */
+const ADS_PARTS = {
+  trends: ['tKpis', 'tBoxes', 'tHealth', 'tCharts', 'tBars', 'tCamp', 'tChart', 'tTable'],
+  ppcn: [],                                        // the whole page is one drawing: its own pane is emptied (pxLeave)
+  st: ['stSum', 'stBoxes', 'stTable'],
+  camp: ['campsSum', 'campsTable'],
+  ngram: ['ngBoxes', 'ngTable'],
+  plc: ['plxKpis', 'plxTable', 'plcKpis', 'plcChart', 'plcTable', 'plcWorst'],
+  daypart: ['dpMain', 'dpCal'],
+  invguard: ['igMain'],
+  ppch: ['ppchSum', 'ppchTable'],
+  deals: ['dKpis', 'dPlanTable', 'dEventsTable', 'dDoneKpis', 'dDoneTable', 'dHdaKpis', 'dHdaTable'],
+  yoy: ['yoyHours', 'yoyAmzTbl', 'yoyCum', 'yoyTable', 'yoyDays', 'yoyRangeTable', 'yoyTrendChart', 'yoyTrendTable', 'yoyProd'],
+};
+
+// Another screen opens: prev ('' when the same one is drawn again) is emptied, now may draw.
+function adsPageTurn(prev, now) {
+  const on = adsLeft.on = adsLeft.on || {};
+  delete on[now];
+  if (!prev || prev === now || !ADS_PARTS[prev]) return;
+  on[prev] = true;
+  // what a page keeps of its look before it is emptied
+  adsKit(() => { if (prev === 'trends') { ADSX.leave(); ADSH.leave(); } });
+  adsKit(() => { if (prev === 'ppcn') pxLeave(); });
+  ADS_PARTS[prev].forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    // its grids first (core/grid.js): their watchers and Tabulator's own copies of the rows go too
+    adsKit(() => Object.keys(PKG.grids).forEach(k => { const t = PKG.grids[k].t; if (t === el || (el.contains && el.contains(t))) pkgDrop(k); }));
+    el.innerHTML = '';
+  });
+}

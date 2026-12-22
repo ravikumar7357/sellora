@@ -150,6 +150,9 @@ onAuthStateChanged(auth, async user => {
   // --- settings (core/settings.js): the costing numbers, category fees and size tiers, New Product defaults ---
   await loadSettings();
   // --- the Sellora sync (listing/listing-sync.js): one open browser keeps Seller Central, the shop page and Sellora in step ---
-  if (typeof lyStart === 'function' && (ME.admin || ['health', 'lrules', 'img', 'lerr', 'opt'].some(tab => ME.tabs.includes(tab)))) lyStart();
+  if (typeof lyStart === 'function' && (ME.admin || ['health', 'lrules', 'img', 'lerr', 'opt'].some(tab => ME.tabs.includes(tab)))) {
+    // the app opened on an Advertising page: its figures first, the sync (dozens of reads for the Listing screens) right after them
+    (typeof adsSettled === 'function' ? adsSettled() : Promise.resolve()).then(lyStart);
+  }
 });
 

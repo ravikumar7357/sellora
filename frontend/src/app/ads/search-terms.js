@@ -68,7 +68,7 @@ let ST = { at: '', terms: {}, tgts: {}, ag: {}, loaded: false, extra: false, ext
   ent: null, set: null, rec: null, tset: null, trec: null, wx: {}, more: '', costs: true, costErr: '', src: {} };
 // The view, Burning money's sub-view (term / target / word), the rows of the last draw (for the export), the page and its
 // size, the sort ({ k: column, d: 1 / -1 }), the ticked rows by key, the open groups of All terms.
-let ST_VIEW = 'all', ST_SUB = 'term', ST_LAST = [], ST_PG = 0, ST_SIZE = 100, ST_SORT = { k: '', d: -1 };
+let ST_VIEW = 'all', ST_SUB = 'term', ST_LAST = [], ST_PG = 0, ST_SIZE = ADS_ROWS, ST_SORT = { k: '', d: -1 };
 // The next-step chip picked under the tabs ('' = every row): neg / reduce / pause / exact / raise / hold / review.
 let ST_ACT = '';
 const ST_SEL = new Map();
@@ -459,6 +459,7 @@ async function ensureSt() {
     renderSt();
   }
   await load;
+  staTitlesLater();
   staRangeAdopt();
   await staMoreWait('st');
   renderSt();
@@ -475,15 +476,16 @@ function staLoad() {
  * Placement: its steps, each with the caches behind it, ticked as their answers come in (read, or not written yet). Then what is
  * read beside them (unit costs, stock, the review list, the lists: STA_SIDE, they are in) and the 14- and 60-day reports. */
 const STA_STEPS = [['Search terms', ['srchTerm', 'stSettled', 'stRecent']], ['Targets', ['targeting', 'tgtSettled', 'tgtRecent']],
-  ['Ad groups', ['adGroup']], ["Amazon's record", ['adEntities']], ['Placements', ['plcSettled', 'plcRecent']]];
+  ['Ad groups', ['adGroup']], ["Amazon's record", ['adEntities']]];
 let STA_SIDE = false;
 function staLoadScreen(tab) {
   adsKit(() => {
     const isIn = n => { const x = ST.src[n]; return !!x && (x.ok || !!x.off); };
     const more = staMoreWin() && tab !== 'camp' ? STA_WIN_MORE : [];   // read last, and waited for only with 14 or 60 days picked (staMoreWait); not Campaigns
-    const all = STA_STEPS.flatMap(x => x[1]).concat(more), n = STA_RETRY_WAITS.length + 1;
+    const own = STA_STEPS.concat(tab === 'plc' ? [['Placements', STA_PLC]] : []);
+    const all = own.flatMap(x => x[1]).concat(more), n = STA_RETRY_WAITS.length + 1;
     adsLoadOn(tab, {
-      steps: STA_STEPS.map(([t, names]) => ({ t, s: names.every(isIn) ? 'done' : 'now' })).concat({ t: 'Costs, stock and your lists', s: STA_SIDE ? 'done' : 'now' },
+      steps: own.map(([t, names]) => ({ t, s: names.every(isIn) ? 'done' : 'now' })).concat({ t: 'Costs, stock and your lists', s: STA_SIDE ? 'done' : 'now' },
         more.length ? { t: '14 and 60 days', s: more.every(isIn) ? 'done' : 'now' } : []),
       n: all.filter(isIn).length + (STA_SIDE ? 1 : 0), of: all.length + 1,
       note: STA_TRY > 1 ? `Taking longer than usual: trying again (${STA_TRY} of ${n})` : '', why: STA_TRY > 1 ? ST.loadErr || ST.extraErr : '' });
@@ -564,15 +566,13 @@ async function staLoad_() {
     }
     if (!ST.extra) {
       const ok = x => (x && x.d ? x : null);
-      const names = ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'];
-      jobs.push(Promise.all(names.map(grab)).then(([e, s, r, ts, tr, ps, pr]) => {
+      const names = ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent'];
+      jobs.push(Promise.all(names.map(grab)).then(([e, s, r, ts, tr]) => {
         ST.ent = ok(e);
         ST.set = ok(s);
         ST.rec = ok(r);
         ST.tset = ok(ts);
         ST.trec = ok(tr);
-        ST.plc = ok(ps);
-        ST.plcr = ok(pr);
         // Done only when every one was read or is not written yet (16 Dec 2026: they failed, were marked done anyway and said
         // "could not be read" until a reload; a read made before the backend's address is known now waits for it in baCallNet).
         // What was read is used meanwhile; one that could not be read leaves this undone, so the next try reads them again
@@ -591,8 +591,21 @@ async function staLoad_() {
     ST.costs = Object.keys(COST || {}).length > 0;
     ST.costErr = CP.costErr || '';
     STM = null;
-    staTitlesLater();
   }
+}
+// PLACEMENT'S OWN REPORTS (22 Dec 2026, Speed): only Placement reads them, so they are not part of the load above, which every
+// page shares (the Overview's Money at stake too): its page asks for them beside it. One that could not be read leaves this
+// undone, so the next opening reads them again.
+const STA_PLC = ['plcSettled', 'plcRecent'];
+let STA_PLC_P = null;
+function staPlcLoad() {
+  if (ST.plcIn) return Promise.resolve();
+  if (!STA_PLC_P) STA_PLC_P = Promise.all(STA_PLC.map(staGrab)).then(([ps, pr]) => {
+    ST.plc = ps && ps.d ? ps : null;
+    ST.plcr = pr && pr.d ? pr : null;
+    ST.plcIn = STA_PLC.every(n => ST.src[n].ok || !!ST.src[n].off);
+  }).finally(() => { STA_PLC_P = null; });
+  return STA_PLC_P;
 }
 // Is there search-term data to draw — loaded now, read before (kept on screen while newer data loads), or handed over by
 // the Overview (ads-health.js)?
@@ -662,26 +675,28 @@ window.addEventListener('sellora-cache', e => {
   STA_NEWER_T = setTimeout(async () => {
     ST.loaded = false;
     ST.extra = false;
-    try { await staLoadSure(); } catch (x) { return; }
+    const plc = ST.plcIn;   // Placement's own reports, once that page has read them
+    ST.plcIn = false;
+    try { await Promise.all([staLoadSure(), plc ? staPlcLoad() : null]); } catch (x) { return; }
     // The 14- and 60-day reports, once asked for: read again too (an unchanged one comes from memory).
     if (ST.more) { await STA_MORE_P; ST.more = ''; await staMoreFor(); }
     STM = null;
     staRedrawAds();
   }, 900);
 });
-// Listing Health's titles, once, after the first draw: product words come from them, and own ASINs are named.
-let STA_TITLES = false;
+// Listing Health's titles, once: product words come from them (a term's next step), and own ASINs are named. Many documents, so
+// they are read after the first draw of a page that shows them (Search Term Analysis, N-Gram Analysis, Campaigns, Placement) —
+// and for the Overview, which this load also serves, only when its details drawer or its Excel file needs them (22 Dec 2026,
+// Speed: its figures were always worked out before the titles were in; the money burned does not depend on them).
+let STA_TITLES = null;
+const staTitlesIn = () => typeof H_LOADED === 'undefined' || !!H_LOADED;
+function staTitlesLoad() {
+  if (!STA_TITLES) STA_TITLES = (staTitlesIn() ? Promise.resolve() : loadHealthCache()).then(() => { STM = null; }, () => { /* no titles: the ASINs and SKUs stand alone */ });
+  return STA_TITLES;
+}
 function staTitlesLater() {
-  if (STA_TITLES) return;
-  STA_TITLES = true;
-  if (typeof H_LOADED !== 'undefined' && H_LOADED) return;
-  setTimeout(async () => {
-    try {
-      await loadHealthCache();
-      STM = null;
-      if (!$('paneSt').classList.contains('hide')) renderSt();
-    } catch (e) { /* no titles: names of campaigns and ad groups still find most product words */ }
-  }, 50);
+  if (STA_TITLES || staTitlesIn()) return;
+  setTimeout(() => staTitlesLoad().then(() => { if (!$('paneSt').classList.contains('hide')) renderSt(); }), 50);
 }
 // A product's title, when Listing Health has it.
 const staTitle = a => {
@@ -1858,9 +1873,11 @@ function staPager(total, what, note, o) {
   const pages = Math.max(1, Math.ceil(total / size));
   const a = total ? pg * size + 1 : 0, z = Math.min(total, (pg + 1) * size);
   (o ? o.foot : stFoot)(`<span>Showing ${staInt(a)}–${staInt(z)} of ${staInt(total)} ${what}${note ? ' · ' + note : ''}</span>`
-    + (pages > 1 ? `<span class="sta-pages"><button type="button" class="ghost" data-pg="prev"${pg ? '' : ' disabled'}>‹ Previous</button>`
-      + `<span>Page ${pg + 1} of ${pages}</span><button type="button" class="ghost" data-pg="next"${pg < pages - 1 ? '' : ' disabled'}>Next ›</button></span>` : ''));
+    + staPgBtns(pg, pages));
 }
+// Previous, "Page 1 of 9", Next (one page: nothing).
+const staPgBtns = (pg, pages) => (pages > 1 ? `<span class="sta-pages"><button type="button" class="ghost" data-pg="prev"${pg ? '' : ' disabled'}>‹ Previous</button>`
+  + `<span>Page ${pg + 1} of ${pages}</span><button type="button" class="ghost" data-pg="next"${pg < pages - 1 ? '' : ' disabled'}>Next ›</button></span>` : '');
 
 /* ---------- the bar, both screens (23 Nov 2026): the date window, the filter lists, the stock chip, the chips of every active
  * filter with "Showing X of Y terms", the 7-day note, and what each heading means on hover. Search Term Analysis and N-Gram
@@ -3731,12 +3748,11 @@ async function staRlLoad() {
   // Every open item (waiting, approved, out in a file, being applied) plus 60 days of finished ones — not just the newest
   // 500 (19 Nov audit) — and kept live, so two people never approve or download the same change twice.
   try {
-    const col = collection(db, 'adsActions'), since = Date.now() - 60 * 86400000;
-    const [a, b] = await Promise.all([getDocs(query(col, where('status', 'in', STA_OPEN_ST))),
-      getDocs(query(col, where('at', '>=', since), orderBy('at', 'desc')))]);
-    const m = new Map();
-    [a, b].forEach(s => s.docs.forEach(d => m.set(d.id, Object.assign({}, d.data(), { id: d.id }))));
-    ST_RL.items = [...m.values()].sort((p, q) => (q.at || 0) - (p.at || 0));
+    // The list in ONE read (22 Dec 2026, Speed: the open and the last 60 days were asked for apart, and the backend answers
+    // each with the whole list), then the ones to keep.
+    const since = Date.now() - 60 * 86400000, ms = x => (x && typeof x.toMillis === 'function' ? x.toMillis() : Number(x) || 0);
+    ST_RL.items = (await getDocs(collection(db, 'adsActions'))).docs.map(d => Object.assign({}, d.data(), { id: d.id }))
+      .filter(x => STA_OPEN_ST.includes(x.status) || ms(x.at) >= since).sort((p, q) => (q.at || 0) - (p.at || 0));
     ST_RL.where = 'fs';
     ST_RL.err = '';
     staRlListen();
@@ -5222,7 +5238,7 @@ $('stBrand').addEventListener('change', () => { ST_SEL.clear(); ST_PG = 0; rende
 $('stCpShow').addEventListener('change', renderSt);
 try {
   const z = Number(localStorage.getItem('stSize'));
-  if ([50, 100, 250].includes(z)) { ST_SIZE = z; $('stSize').value = String(z); }
+  if ([25, 50, 100, 250].includes(z)) { ST_SIZE = z; $('stSize').value = String(z); }
 } catch (e) { /* no storage */ }
 // Campaign × Product's target: where it comes from, and Lists & settings on the brand picked (never a typed-in target).
 $('stCpTarget').addEventListener('click', () => staSetOpen($('stBrand').value, 'tgt'));
@@ -5270,7 +5286,7 @@ $('stSum').addEventListener('click', e => {
   staSetView('all');
 });
 $('stSize').addEventListener('change', () => {
-  ST_SIZE = Number($('stSize').value) || 100;
+  ST_SIZE = Number($('stSize').value) || ADS_ROWS;
   ST_PG = 0;
   try { localStorage.setItem('stSize', String(ST_SIZE)); } catch (e) { /* no storage */ }
   renderSt();
@@ -5798,7 +5814,7 @@ function cpRows() {
   return rows;
 }
 
-// Draw the Campaign × product view: the table (first 300 rows) and the summary in the message line.
+// Draw the Campaign × product view: the table (25 rows a page) and the summary in the message line.
 function renderCp() {
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -5814,7 +5830,9 @@ function renderCp() {
   // --- rows ---
   const rows = cpRows();
   CP_LAST = rows;
-  const CAP = 300, shown = rows.slice(0, CAP);
+  const pages = Math.max(1, Math.ceil(rows.length / ADS_ROWS));
+  ST_PG = Math.min(ST_PG, pages - 1);
+  const shown = rows.slice(ST_PG * ADS_ROWS, (ST_PG + 1) * ADS_ROWS);
   const TAG = { bad: 'st-rejected', watch: 'st-pending', good: 'st-approved' };
   const dash = '<span class="muted">—</span>';
   // --- build table: header ---
@@ -5887,12 +5905,12 @@ function renderCp() {
     + ` · <b style="color:var(--bad-ink)">${bad.n} bad</b> (${money(bad.sp)} spent, ${money(bad.s)} back)`
     + ` · <b>${watch.n} watch</b> (${money(watch.sp)} spent)`
     + ` · <b style="color:var(--accent-ink)">${good.n} good</b> (${money(good.sp)} spent, ${money(good.s)} back)`
-    + (rows.length > CAP ? ` · showing the first ${CAP} — narrow it, or Export for all` : '')
+    + (pages > 1 ? ` · rows ${staInt(ST_PG * ADS_ROWS + 1)}–${staInt(ST_PG * ADS_ROWS + shown.length)} on this page, Export for all` : '')
     + (ST.at ? ` · built ${esc(ST.at)}` : '') + ' · a 30-day window'
     + (stAt ? ` · ad status read ${esc(stAt)}` : '')
     + (stockAt ? ` · FBA stock as saved ${esc(stockAt)}`
       : ' · <b>no FBA stock saved yet</b> — refresh Listing Health once to fill it')
-    + ' · advice only: nothing here changes a bid at Amazon</span>');
+    + ' · advice only: nothing here changes a bid at Amazon</span>' + staPgBtns(ST_PG, pages));
 }
 
 // Export the cp view: every row of the last draw as a CSV.

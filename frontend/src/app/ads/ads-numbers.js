@@ -23,12 +23,48 @@
  *   Brand totals (adsBrandTotals) per brand, over the window: the Sponsored Products ad spend, ad sales, orders and clicks of
  *                                every keyword and target (the keyword-and-target report, small terms included).
  *   Unit labels (ADS_UNITS)      what each count counts: "search terms", "term rows", "patterns", "campaigns", …
+ *   Rows a page (ADS_ROWS)       25: every table of the Advertising pages draws 25 rows and has its pager under it (22 Dec
+ *     (adsPage, adsPager)        2026, Speed: they drew 100 to 500 rows at once). The figures, totals and downloads stay
+ *                                those of EVERY row.
  *   Where the data ends          tSalesEnd (the Overview's store: the last day with sales for every brand in view, which
  *     (tSalesEnd, ADS_ASOF)      decides when a period is complete) and the "Data as of" bar (ADS_ASOF): per brand, the last day
  *                                of sales and of ad figures in last night's run, red when either is more than 2 days old.
  *
  * Main functions: staBurnSum, staStake, staSmall, staNumbers, staWindowTxt, adsWinOf, staFb, staTgtOf, staNoTgtBrands,
- * staNoTgtCount, adsBrandTotals, tSalesEnd, tSalesBehind, adsAsOfPaint, adsAsOfTake, adsAsOfHtml. */
+ * staNoTgtCount, adsBrandTotals, tSalesEnd, tSalesBehind, adsAsOfPaint, adsAsOfTake, adsAsOfHtml, adsPage, adsPager, adsLeft. */
+
+/* ---------- a page left ---------- */
+// Was this Advertising page left for another screen? It is empty then, and nothing is drawn on it until it opens again
+// (ads/ads-leave.js: adsPageTurn).
+function adsLeft(page) { return !!(adsLeft.on && adsLeft.on[page]); }
+
+/* ---------- rows a page ---------- */
+const ADS_ROWS = 25;
+// The page each table is on: { <table id>: { key, pg } }. key: the filters its rows came through — other filters: page 1.
+const ADS_PGS = {};
+// One page of a table's rows: { on, page, pages, from, to } (pkPage's), for total rows seen through the filters in key.
+function adsPage(id, total, key) {
+  const k = JSON.stringify(key == null ? '' : key);
+  if (!ADS_PGS[id] || ADS_PGS[id].key !== k) ADS_PGS[id] = { key: k, pg: 0 };
+  const P = pkPage(total, ADS_PGS[id].pg, ADS_ROWS);
+  ADS_PGS[id].pg = P.page;
+  return P;
+}
+// The pager of a table that has no footer of its own, in the place under it (element id + 'Pg' in index.html); a press moves
+// the page, draws the table again (draw) and goes back to its first row. 25 rows or fewer: nothing.
+function adsPager(id, total, what, draw) {
+  const el = $(id + 'Pg');
+  if (!el) return;
+  el.innerHTML = pkPager(total, (ADS_PGS[id] || {}).pg, what, ADS_ROWS);
+  el.onclick = e => {
+    const b = e.target.closest('[data-pkpg]');
+    if (!b || b.disabled || !ADS_PGS[id]) return;
+    ADS_PGS[id].pg = Number(b.dataset.pkpg) || 0;
+    draw();
+    const box = $(id) && $(id).parentElement;
+    if (box) { box.scrollTop = 0; if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' }); }
+  };
+}
 
 /* ---------- unit labels: what each count counts ---------- */
 const ADS_UNITS = {

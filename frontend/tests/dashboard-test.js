@@ -420,7 +420,7 @@ console.log('== 6. the three fixes (21 Dec 2026) ==');
   ok('…the account\'s display name first: "Good morning, Vishesh."', /^Good \w+, Vishesh\./.test(C.run('dashHelloText()')), C.run('dashHelloText()'));
   const js = read(path.join(APP, 'core', 'dashboard.js'));
   ok('…and the greeting is written again then: on sign-in (once the account is read) and every 2 s while the Dashboard is on screen',
-    /dashHello\(\);\s+\/\/ the page may have been drawn before the account was known[^\n]*\n\s+dashPrefetch\(\);/.test(js) && /if \(dashShown\(\) && DASH\.rendered\) \{ dashClock\(\); dashHello\(\); \}/.test(js));
+    /dashHello\(\);\s+\/\/ the page may have been drawn before the account was known[^\n]*\n\s+if \(typeof adsSettled === 'function'\) await adsSettled\(\);\n\s+dashPrefetch\(\);/.test(js) && /if \(dashShown\(\) && DASH\.rendered\) \{ dashClock\(\); dashHello\(\); \}/.test(js));
 }
 {
   // 2 · early in the week (Sunday 22 Nov, 10:00 PT: the week from Sun 22 Nov has no complete day yet): the last complete week

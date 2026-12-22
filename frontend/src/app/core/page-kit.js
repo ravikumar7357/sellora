@@ -496,7 +496,7 @@ const pkProdText = (asin, sku) => [String(asin || '').toUpperCase() || PK_NA, (A
 
 /* ---------- the details drawer ---------- */
 const PK_SECTIONS = [['why', 'What Sellora recommends and why'], ['act', 'Act'], ['where', 'Where it runs'], ['numbers', 'Numbers'], ['product', 'Product'], ['history', 'History']];
-const PK = { dr: null, acts: {}, where: {}, xl: {}, conf: null, toastT: 0 };
+const PK = { dr: null, acts: {}, where: {}, xl: {}, xlFirst: {}, conf: null, toastT: 0 };
 const PK_FOCUS = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 // The sections present, in the fixed order (a page leaves out what does not apply, e.g. Product on a campaign).
 function pkDrawerBody(o) {
@@ -1278,10 +1278,16 @@ function pkExportBtn(page, specFn, id) {
   PK.xl[page] = specFn;
   return `<button type="button" class="ghost pk-xl"${id ? ` id="${pkEsc(id)}"` : ''} data-pkxl="${pkEsc(page)}">Download Excel</button>`;
 }
-const pkExportReg = (page, specFn) => { PK.xl[page] = specFn; };
+// first(): what the file needs that the page itself does not read — a promise to wait for, or nothing when it is in already.
+const pkExportReg = (page, specFn, first) => { PK.xl[page] = specFn; PK.xlFirst[page] = first; };
 function pkExportRun(page) {
   const fn = PK.xl[page];
   if (!fn) return null;
+  const wait = PK.xlFirst[page] && PK.xlFirst[page]();
+  if (wait) {
+    pkMsg('Reading the product names for the file…');
+    return wait.then(() => { PK.xlFirst[page] = null; return pkExportRun(page); });
+  }
   try {
     const spec = fn();
     if (!spec) return pkMsg('Nothing to download yet: the page has not loaded its data.', true);
@@ -1446,23 +1452,24 @@ function pkSortCmp(a, b, dir) {
 }
 // "Showing 50 of 2,414" (all of them: "Showing all 38").
 const pkShowing = (shown, total, what) => (shown >= total ? `Showing all ${pkInt(total)}${what ? ' ' + what : ''}` : `Showing ${pkInt(shown)} of ${pkInt(total)}${what ? ' ' + what : ''}`);
-/* Past 500 rows a table is paged, 500 to a page (the page's own "Show more" until then). pkPage(total, page) → { on, page,
+/* Past 500 rows a table is paged, 500 to a page (the page's own "Show more" until then). pkPage(total, page, size) → { on, page,
  * pages, from, to } (rows from–to, 0-based, end excluded); pkPager → its bar (data-pkpg="n" on each button; the page's handler
- * moves). */
+ * moves). size: another number of rows a page (the Advertising tables: ADS_ROWS, ads/ads-numbers.js). */
 const PK_PAGE_ROWS = 500;
-function pkPage(total, page) {
-  if (!(total > PK_PAGE_ROWS)) return { on: false, page: 0, pages: 1, from: 0, to: total };
-  const pages = Math.ceil(total / PK_PAGE_ROWS), p = Math.min(Math.max(0, Number(page) || 0), pages - 1);
-  return { on: true, page: p, pages, from: p * PK_PAGE_ROWS, to: Math.min(total, (p + 1) * PK_PAGE_ROWS) };
+function pkPage(total, page, size) {
+  const n = size || PK_PAGE_ROWS;
+  if (!(total > n)) return { on: false, page: 0, pages: 1, from: 0, to: total };
+  const pages = Math.ceil(total / n), p = Math.min(Math.max(0, Number(page) || 0), pages - 1);
+  return { on: true, page: p, pages, from: p * n, to: Math.min(total, (p + 1) * n) };
 }
-function pkPager(total, page, what) {
-  const P = pkPage(total, page);
+function pkPager(total, page, what, size) {
+  const P = pkPage(total, page, size);
   if (!P.on) return '';
   const b = (n, t, dis, cur) => `<button type="button" class="ghost pk-pgb${cur ? ' on' : ''}" data-pkpg="${n}"${dis ? ' disabled' : ''}${cur ? ' aria-current="page"' : ''}>${t}</button>`;
   const nums = [...Array(P.pages).keys()].filter(i => i === 0 || i === P.pages - 1 || Math.abs(i - P.page) <= 1);
   let last = -1;
   const mid = nums.map(i => { const gap = i - last > 1 ? '<span class="pk-pgdots">…</span>' : ''; last = i; return gap + b(i, String(i + 1), false, i === P.page); }).join('');
-  return `<nav class="pk-pager" aria-label="Pages"><span class="pk-pgtxt">Rows ${pkInt(P.from + 1)}–${pkInt(P.to)} of ${pkInt(total)}${what ? ' ' + pkEsc(what) : ''} · ${pkInt(PK_PAGE_ROWS)} a page</span>`
+  return `<nav class="pk-pager" aria-label="Pages"><span class="pk-pgtxt">Rows ${pkInt(P.from + 1)}–${pkInt(P.to)} of ${pkInt(total)}${what ? ' ' + pkEsc(what) : ''} · ${pkInt(size || PK_PAGE_ROWS)} a page</span>`
     + b(P.page - 1, '‹ Previous', P.page === 0) + mid + b(P.page + 1, 'Next ›', P.page >= P.pages - 1) + '</nav>';
 }
 /* pkTableKit(id, o): the table drawn by the page (element id) gets its frame — sticky header, first column and the action

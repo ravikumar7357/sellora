@@ -829,7 +829,8 @@ async function ensureDash() {
   document.querySelectorAll('#sideNav .brandtile, #sideNav .brandname').forEach(el => el.addEventListener('click', () => {
     if (dashMay('dash')) showTab('dash');
   }));
-  // SIGN-IN: the loads start as soon as the account's rights are known (core/access.js applyPerms), whatever screen opens first.
+  // SIGN-IN: the loads start as soon as the account's rights are known (core/access.js applyPerms), whatever screen opens first —
+  // but an Advertising page that opens first gets its own figures before them (adsSettled, ads/ads-loading.js; 22 Dec 2026).
   try {
     onAuthStateChanged(auth, async user => {
       if (!user) return;
@@ -837,6 +838,7 @@ async function ensureDash() {
       const email = String(user.email || '').toLowerCase();
       for (let i = 0; i < 300 && !(ME.email === email && dashMay('dash')); i++) await dashSleep(25);
       dashHello();                                  // the page may have been drawn before the account was known: greet by name now
+      if (typeof adsSettled === 'function') await adsSettled();
       dashPrefetch();
     });
   } catch (e) { /* the loads then start when the Dashboard opens */ }

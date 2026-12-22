@@ -94,7 +94,7 @@ const ADSX = (() => {
   }
   // Campaigns that are meant to cost more for a while, by their name: launch, ranking, seasonal and event campaigns.
   const INVEST = /launch|new product|preset|ranking|season|christmas|xmas|valentine|diwali|halloween|thanksgiving|prime ?day|black friday|cyber monday|bfcm/i;
-  // Campaign rows shown before "Show all".
+  // Campaign rows shown before "Show more" (then ADS_ROWS, 25, more at each press).
   const CAMP_ROWS = 8;
   // The ACoS chart gets a break-even line only when at least this share of the ad sales has a unit cost behind it.
   const BE_MIN_COVER = 0.5;
@@ -142,12 +142,12 @@ const ADSX = (() => {
   // What the last draw was given, kept for a redraw on resize and when the campaign figures arrive.
   let LAST = null;
   // Campaign performance: st = idle / loading / ready / failed; ag = the ad-group cache per brand; at = when it was built;
-  // all = "Show all" pressed; pbe = the break-even over everything in view, for the ACoS chart (null when too little is costed).
+  // show = how many rows are shown; pbe = the break-even over everything in view, for the ACoS chart (null when too little is costed).
   // ver = bumped when the figures arrive; rows / rowsKey = the last roll-up and what it was made from; sig = what the card
   // last drew, so a click that changes nothing it shows (Day / Week / Month) does not redraw it.
   // only = { keys, t }: the campaigns a suggestion named, when Recommendation has narrowed the list to them; open = the rows
   // opened to their products.
-  const CAMP = { st: 'idle', ag: {}, at: '', err: '', all: false, pbe: null, ver: 0, rows: [], rowsKey: '', sig: '', only: null, open: new Set() };
+  const CAMP = { st: 'idle', ag: {}, at: '', err: '', show: CAMP_ROWS, pbe: null, ver: 0, rows: [], rowsKey: '', sig: '', only: null, open: new Set() };
   // The ResizeObserver on the charts, and the width they were last drawn at.
   let RO = null, RO_W = 0;
 
@@ -744,6 +744,7 @@ const ADSX = (() => {
 
   // The two line charts' cards, then each one's plot.
   function drawCharts() {
+    if (adsLeft('trends')) return;
     chFollow();
     const el = $('tCharts');
     const pctKey = legendBtn('pct', 'acos', 'ACoS') + legendBtn('pct', 'tacos', 'TACoS')
@@ -1181,6 +1182,7 @@ const ADSX = (() => {
   // Narrow Campaign performance to some campaigns (from Recommendation), scroll to it and light them up; one campaign opens.
   function focus(keys, label) {
     CAMP.only = { keys: new Set(keys), t: label || 'Recommendation' };
+    CAMP.show = ADS_ROWS;
     if (keys.length === 1) CAMP.open.add(keys[0]);
     CAMP.sig = '';
     try { drawCamp(); } catch (e) {
@@ -1196,7 +1198,7 @@ const ADSX = (() => {
       r.classList.add('adx-flash');
     });
   }
-  // One set of listeners on Campaign performance: a row opens and closes, the filter clears, Show all.
+  // One set of listeners on Campaign performance: a row opens and closes, the filter clears, Show more.
   function wireCamp() {
     const el = $('tCamp');
     if (el.dataset.wired) return;
@@ -1214,11 +1216,12 @@ const ADSX = (() => {
     el.addEventListener('click', e => {
       if (e.target.closest('.adx-unfilter')) {
         CAMP.only = null;
+        CAMP.show = CAMP_ROWS;
         redraw();
         return;
       }
       if (e.target.closest('.adx-more')) {
-        CAMP.all = !CAMP.all;
+        CAMP.show = e.target.closest('[data-fewer]') ? CAMP_ROWS : CAMP.show + ADS_ROWS;
         redraw();
         return;
       }
@@ -1239,8 +1242,9 @@ const ADSX = (() => {
     try { if (CAMP.st === 'ready') drawCamp(); } catch (e) { fail('tCamp', e); }
   }
 
-  // Campaign performance: one row per campaign with spend in the 30 days, biggest spend first; 8, then "Show all".
+  // Campaign performance: one row per campaign with spend in the 30 days, biggest spend first; 8, then 25 more at a time.
   function drawCamp() {
+    if (adsLeft('trends')) return;
     const el = $('tCamp');
     // The ad-group figures are Search Terms' to show: an account without that tab does not get them here either.
     if (!can('st')) {
@@ -1250,7 +1254,7 @@ const ADSX = (() => {
     show('tCamp', true);
     wireCamp();
     // Nothing it shows has changed (another period, the same brands): leave it as it is.
-    const sig = CAMP.st === 'ready' ? campRows() && [CAMP.rowsKey, CAMP.all, CAMP.only ? CAMP.only.t + [...CAMP.only.keys].join(',') : '',
+    const sig = CAMP.st === 'ready' ? campRows() && [CAMP.rowsKey, CAMP.show, CAMP.only ? CAMP.only.t + [...CAMP.only.keys].join(',') : '',
       [...CAMP.open].join(','), (() => { try { return ADSH.stockReady(); } catch (e) { return 0; } })()].join('|') : CAMP.st + '|' + CAMP.err;
     if (sig === CAMP.sig && el.innerHTML) return;
     CAMP.sig = sig;
@@ -1288,9 +1292,9 @@ const ADSX = (() => {
     if (cs > 0 && cs >= s * BE_MIN_COVER && pre > 0) CAMP.pbe = { be: pre / cs * 100, tgt: preT / cs * 100 };
     // --- the rows ---
     const anyCost = rows.some(r => r.nCost > 0);
-    // Narrowed by Recommendation: those campaigns only, all of them.
+    // Narrowed by Recommendation: those campaigns only.
     const pool = CAMP.only ? rows.filter(r => CAMP.only.keys.has(r.brand + '|' + r.cid)) : rows;
-    const list = CAMP.only || CAMP.all ? pool : pool.slice(0, CAMP_ROWS);
+    const list = pool.slice(0, CAMP.show);
     const body = list.map(r => {
       const v = verdict(r);
       // The track is tinted in the range's three zones: room to grow, the good range, high.
@@ -1322,7 +1326,9 @@ const ADSX = (() => {
       + key('adx-low', `Under ${BAND.low}% · room to grow`) + key('adx-good', `${BAND.low}–${BAND.high}% · in range`) + key('adx-crit', `Over ${BAND.high}% · high`)
       + key('adx-inv', 'Investing') + key('adx-none', 'Too few orders') + '</div>';
     const stAt = brandsInView().map(b => (CAMP.ag[b] || {}).stAt).filter(Boolean)[0];
-    const more = !CAMP.only && rows.length > CAMP_ROWS ? `<button class="ghost adx-more" type="button">${CAMP.all ? 'Show fewer' : `Show all ${rows.length}`}</button>` : '';
+    const left = pool.length - list.length;
+    const more = left > 0 ? `<button class="ghost adx-more" type="button">Show ${Math.min(ADS_ROWS, left)} more</button>`
+      : !CAMP.only && pool.length > CAMP_ROWS ? '<button class="ghost adx-more" type="button" data-fewer="1">Show fewer</button>' : '';
     const filt = CAMP.only ? `<div class="adx-cfilter"><span>Showing the ${pool.length} ${pool.length === 1 ? 'campaign' : 'campaigns'} from <b>${esc(CAMP.only.t)}</b> · click a row for its products and stock</span>`
       + '<button class="ghost adx-unfilter" type="button">Show every campaign ✕</button></div>' : '';
     el.classList.toggle('adx-acosonly', !anyCost);
@@ -1335,6 +1341,7 @@ const ADSX = (() => {
   // Called by renderTrends with what it worked out. Each block draws on its own; a failure hides that block only.
   // The boxes, and the old card only while they are not showing.
   function paintBoxes(a) {
+    if (adsLeft('trends')) return;
     let boxes = false;
     try {
       if (a.keys.length) {
@@ -1416,13 +1423,19 @@ const ADSX = (() => {
   }
 
   // EXCEL (3 Dec 2026, the page kit): Campaign performance as the Overview's download reads it — every campaign of the filter on
-  // screen (narrowed by Recommendation when it is), biggest spend first; the screen lists the first 8 until "Show all".
+  // screen (narrowed by Recommendation when it is), biggest spend first; the screen lists the first 8, then 25 more at a time.
   function xlCamp() {
     const ok = CAMP.st === 'ready' && can('st');
     const rows = ok ? campRows() : [], pool = CAMP.only ? rows.filter(r => CAMP.only.keys.has(r.brand + '|' + r.cid)) : rows;
-    return { st: ok ? 'ready' : CAMP.st, rows: pool, all: rows.length, shown: CAMP.only || CAMP.all ? pool.length : Math.min(pool.length, CAMP_ROWS),
+    return { st: ok ? 'ready' : CAMP.st, rows: pool, all: rows.length, shown: Math.min(pool.length, CAMP.show),
       only: CAMP.only ? CAMP.only.t : '', at: CAMP.at, verdict, stock: campStock };
   }
 
-  return { draw, preload: startLoad, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp };
+  // The page is left (ads/ads-leave.js): the campaign list starts short again.
+  function leave() { CAMP.show = CAMP_ROWS; }
+
+  // Are the campaigns or the sessions still being read? (ads-loading.js adsBusy)
+  const busy = () => CAMP.st === 'loading' || SESS.st === 'loading';
+
+  return { draw, busy, preload: startLoad, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp, leave };
 })();

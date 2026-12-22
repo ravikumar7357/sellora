@@ -676,7 +676,7 @@ console.log('== Stage 6: one page layout — Search Term Analysis, N-Gram, Place
 {
   // The table's frame after each draw: the action column by name (never hidden), the picker beside the title. PK_TBL: the
   // options each table was last framed with (the stub page's code is local to it).
-  NAMES.push('PK_TBL');
+  NAMES.push('PK_TBL', 'ADS_PGS');
   const S = page(), { C, $ } = S;
   C.setView('all');
   C.renderSt();
@@ -702,8 +702,12 @@ console.log('== Stage 6: one page layout — Search Term Analysis, N-Gram, Place
   const px = C.PK_TBL.plxTable && ['plxTable', C.PK_TBL.plxTable];
   ok('Placement: the decisions framed, Action never hidden, the picker in #plxCols', !!px && px[1].page === 'plc' && px[1].act.join() === 'Action' && px[1].picker === 'plxCols', JSON.stringify(px));
   const w = $('plcWorst').innerHTML;
-  ok('…the spend with no orders past 200 rows: "Showing 200 of 232 · the most spent first" (the list itself as before: 200 rows)', /<tr class="pk-more"><td colspan="5" class="muted">Showing 200 of 232 · the most spent first<\/td><\/tr><\/tbody>$/.test(w)
-    && (w.match(/<tr><td><div class="sta-pl">/g) || []).length === 200, w.slice(-200));
+  const wn = h => (h.match(/<tr><td><div class="sta-pl">/g) || []).length, wp = $('plcWorstPg').innerHTML;
+  ok('…the spend with no orders, 25 rows a page (22 Dec 2026, Speed: 200 were drawn, the other 32 only counted): "Rows 1–25 of 232 … the most spent first · 25 a page"',
+    wn(w) === 25 && /Rows 1–25 of 232 campaign placements, the most spent first · 25 a page/.test(wp), [wn(w), wp.slice(0, 200)]);
+  C.ADS_PGS.plcWorst.pg = 9;
+  C.renderPlc();
+  ok('…every row can be reached: the last page has the 7 left', wn($('plcWorst').innerHTML) === 7 && /Rows 226–232 of 232/.test($('plcWorstPg').innerHTML), $('plcWorstPg').innerHTML.slice(0, 200));
 }
 {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app', 'ads', 'daypart.js'), 'utf8');

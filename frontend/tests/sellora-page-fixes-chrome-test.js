@@ -29,7 +29,7 @@ let H = null;
   const shown = id => ev(`!document.getElementById(${JSON.stringify(id)}).classList.contains('hide')`);
   const open = async hash => { await send('Page.navigate', { url: 'about:blank' }); await sleep(200); await send('Page.navigate', { url: BASE + '/' + hash }); await signedIn(); await sleep(400); };
   const pages = async () => ((await send('Target.getTargets')).result || { targetInfos: [] }).targetInfos.filter(t => t.type === 'page').map(t => t.url);
-  const writes0 = () => ev('window.__FB.writes.length');
+  const writes0 = () => ev('window.__FB.writes.filter(p => p !== \'history/lsync_state\').length');   // not the Listing sync's own record: it starts once an Advertising page is up (core/auth.js), so in the middle of this check
   // UI 6 (the sidebar): the module of the screen on view is already open, and a click on an open module's heading shuts it —
   // so the Advertising module is clicked open only when it is shut
   const openAds = async () => { if (!(await ev(`document.getElementById('grpAds').classList.contains('open')`))) await click('#grpAds'); await sleep(450); };

@@ -82,7 +82,7 @@ let H = null;
 
   // what the page itself writes as it loads (its own audit and history records) goes to the in-memory stand-in; from here on,
   // nothing may be written at all
-  const writes0 = await ev('window.__FB.writes.length');
+  const writes0 = await ev('window.__FB.writes.filter(p => p !== \'history/lsync_state\').length');   // not the Listing sync's own record: it starts once an Advertising page is up (core/auth.js), so in the middle of this check
   console.log('== Search Term Analysis: Money at stake in the same look; the keyboard ==');
   await open('st', 8000);
   await sleep(800);
@@ -106,7 +106,7 @@ let H = null;
   ok('…Esc closes it', await ev(`document.querySelector('.sx-keys').hidden`));
 
   console.log('== nothing saved, nothing outside, the off switch ==');
-  ok('the shortcuts and the checks wrote nothing (Firebase stand-in)', (await ev('window.__FB.writes.length')) === writes0, await ev('JSON.stringify(window.__FB.writes)'));
+  ok('the shortcuts and the checks wrote nothing (Firebase stand-in)', (await ev('window.__FB.writes.filter(p => p !== \'history/lsync_state\').length')) === writes0, await ev('JSON.stringify(window.__FB.writes)'));
   ok('the backend was only read (no POST, no apply, no save)', LOG.every(l => l.method === 'GET' && !/apply|save|upload|send/i.test(JSON.stringify(l.q))), JSON.stringify(LOG.filter(l => l.method !== 'GET').slice(0, 3)));
   console.log(`  (${blocked.length} outside address${blocked.length === 1 ? '' : 'es'} asked for and blocked)`);
   console.log('== the header: a real page title, the dot in words, smaller once scrolled, one-row bar (UI review 3, 4, 9, 14) ==');

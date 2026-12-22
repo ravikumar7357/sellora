@@ -115,7 +115,7 @@ let H = null;
   const nonRead = LOG.filter(l => l.method !== 'GET' || !l.q.cache);
   ok('only cache reads reached the backend (' + LOG.length + ' calls)', !LOG.filter(l => l.q.cache === undefined && !/^(config|cfg|ping)/.test(Object.keys(l.q)[0] || '')).some(l => l.method === 'POST'), JSON.stringify(nonRead.slice(0, 3)));
   ok('…and adPortfolios read once per visit (2 visits)', LOG.filter(l => l.q.cache === 'adPortfolios').length <= 2, LOG.filter(l => l.q.cache === 'adPortfolios').length);
-  eq('nothing saved to Firebase by this page', (await ev('window.__FB.writes')).slice(fb0).filter(p => !/^(users|presence|seen|prefs)\//.test(p)), []);
+  eq('nothing saved to Firebase by this page', (await ev('window.__FB.writes')).slice(fb0).filter(p => !/^(users|presence|seen|prefs)\/|^history\/lsync_state$/.test(p)), []);
   const pageErrs = errs.filter(e => !/Failed to load resource|BlockedByClient|net::ERR/.test(e));
   ok('no error in the page', !pageErrs.length, pageErrs.slice(0, 3).join(' | '));
   ok('nothing outside reached (blocked: ' + blocked.length + ')', true);

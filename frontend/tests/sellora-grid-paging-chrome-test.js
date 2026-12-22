@@ -1,6 +1,7 @@
 /* OUR OWN TEST (never touched by the sync): the big tables drawn a page at a time (src/app/core/grid.js, PAGING, 17 Dec 2026),
  * in headless Chrome, on the shared ads stand-ins (tests/sellora-ads-harness.js, used as it is) with 1,200 more made-up search
- * terms added in THIS process only (600 a brand), so Search Term Analysis has 1,2xx terms and 13 of its own 100-row pages.
+ * terms added in THIS process only (600 a brand), so Search Term Analysis has 1,2xx terms and, at 100 rows a page (picked here; a page starts
+ * with 25 since 22 Dec 2026: tests/sellora-ads-speed-chrome-test.js), 13 pages of its own.
  * The rule checked: the first page of rows (25, about one screen) as the table opens, the next two pages in the background,
  * any later page only when the person scrolls to it; the totals row always the page's figure for every term.
  *   OPEN    the grid is built with the first page only while the page's own table holds its 100 rows; then 75 (the next two
@@ -61,6 +62,7 @@ let H = null;
   // What the grid is handed when it is built (the first draw), and when rows are added after it.
   await H.Hm(`(() => { window.__PG = { built: [], added: [] }; const f = pkgOptions; pkgOptions = function (...a) { const o = f.apply(this, a); window.__PG.built.push(o.data.length); return o; };
     const m = pkgMore; pkgMore = function (G) { const n = G.shown; const r = m.apply(this, arguments); if (G.shown !== n) window.__PG.added.push([n, G.shown]); return r; }; return 1; })()`);
+  await H.ev(`(() => { const z = document.getElementById('stSize'); z.value = '100'; z.dispatchEvent(new Event('change', { bubbles: true })); })()`);   // 100 a page, as a person picks it
   const t0 = Date.now();
   await H.ev(`location.hash = '#st'`);
   let s = await waitRows(x => x.grid && x.rows > 0, 60000);

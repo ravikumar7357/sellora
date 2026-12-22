@@ -667,6 +667,8 @@ async function fsStart() {
   if (!fsMay()) { fsPanel(false); fsBellDraw(); return; }          // not a Listing user: no bell (also after another account signed in)
   FS.on = true;
   fsBellDraw();
+  // the app opened on an Advertising page: its figures first, unless the bell is pressed (adsSettled, ads/ads-loading.js; 22 Dec 2026)
+  if (typeof adsSettled === 'function') { await adsSettled(() => FS.open); if (!FS.on) return; }
   await Promise.all([fsSeenLoad(), fsLoadRows(false), fsScLoad(), typeof lmEnsure === 'function' ? Promise.resolve(lmEnsure()).catch(() => {}) : null,
     (async () => { try { const s = await getDoc(doc(db, 'history', 'fixwatch')); if (s.exists()) FS.watch = s.data() || null; } catch (e) { /* none yet */ } })()]);
   FS.loaded = true;

@@ -77,7 +77,7 @@ function plcMsg(t, bad) {
 async function ensurePlc() {
   if (typeof PLX_F !== 'undefined' && PLX_F) PLX_F.read();
   if (typeof staRangeAdopt === 'function') staRangeAdopt();
-  if (!PLC.loaded || !(ST.loaded && ST.extra)) {
+  if (!PLC.loaded || !(ST.loaded && ST.extra && ST.plcIn)) {
     plcMsg('Loading the placements, Amazon\'s record of your campaigns, unit costs and the review list…');
     const one = PLC.loaded ? Promise.resolve() : baCall({ cache: 'placement' }).then(r => {
       PLC = { at: (r.data && r.data.at) || '', d: (r.data && r.data.d) || {}, loaded: true, err: '' };
@@ -87,8 +87,9 @@ async function ensurePlc() {
     });
     const load = staLoad().catch(() => { /* the decisions say what is missing */ });
     if (!staHave()) staLoadScreen('plc');
-    await Promise.all([one, load]);
+    await Promise.all([one, load, staPlcLoad()]);
   }
+  staTitlesLater();
   if (typeof staMoreWait === 'function') await staMoreWait('plc');
   adsKit(() => adsLoadOff('plc'));
   renderPlc();
@@ -153,6 +154,7 @@ function plcAgg() {
 
 // Draw the Placement screen: the spend strip, the chart, the table with its TOTAL row, the worst offenders, the message.
 function renderPlc() {
+  if (adsLeft('plc')) return;
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   const money = v => '$' + Math.round(v || 0).toLocaleString('en-US');
@@ -209,19 +211,19 @@ function renderPlc() {
     + row('TOTAL', T, totMis, true) + '</tbody>';
 
   // --- worst offenders ---
+  const PG = adsPage('plcWorst', A.worst.length, [PLC.at, A.worst.length]);
   $('plcWorst').innerHTML = A.worst.length
     ? '<thead><tr><th>Campaign</th><th>Placement</th><th>Brand</th>'
       + `<th class="num"${tip()}>Clicks</th><th class="num"${tip('campaign × placement, the whole window')}>${PLC_NOORD}</th></tr></thead><tbody>`
-      + A.worst.slice(0, 200).map(w => `<tr><td><div class="sta-pl"><b>${esc(w.cn)}</b>${staCopy(w.cn, 'campaign')}</div></td>`
+      + A.worst.slice(PG.from, PG.to).map(w => `<tr><td><div class="sta-pl"><b>${esc(w.cn)}</b>${staCopy(w.cn, 'campaign')}</div></td>`
         + `<td><span class="plx-dot" style="background:${plcColor(w.p)}"></span>${esc(w.p)}</td>`
         + `<td>${staBadge(staBrandName(w.brand), 'brand-' + w.brand)}</td>`
         + `<td class="num">${nf(w.c)}</td>`
         + `<td class="num" style="color:var(--bad-ink);font-weight:600">${money(w.sp)}</td></tr>`).join('')
-      // Stage 6: past 200, how many are not listed (the most spent first)
-      + (A.worst.length > 200 ? `<tr class="pk-more"><td colspan="5" class="muted">${typeof pkShowing === 'function' ? pkShowing(200, A.worst.length) : '200 of ' + A.worst.length} · the most spent first</td></tr>` : '')
       + '</tbody>'
     : '<tbody><tr><td class="muted" style="padding:12px">Nothing — every campaign and placement that '
       + 'took a click also produced at least one order.</td></tr></tbody>';
+  adsPager('plcWorst', A.worst.length, 'campaign placements, the most spent first', renderPlc);
 
   // --- the chart's line ---
   $('plcChSub').innerHTML = `${money(totSpend)} spent, ${money(T[4])} back · <span style="color:var(--bad-ink);font-weight:700">${money(totMis)}</span> ${PLC_NOORD.toLowerCase()}`
@@ -932,6 +934,7 @@ function tFmt(row, v) {
 
 // Draw the Ad Console: the card over the visible span, the chart, and the metrics × periods table.
 function renderTrends() {
+  if (adsLeft('trends')) return;
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   tRangeBar();

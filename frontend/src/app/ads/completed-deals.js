@@ -7,7 +7,7 @@
  * stored here. dBrandOf maps parent ASIN → brand (Listing Health first, the latest BSR snapshot second) so the
  * brand filter can work on a plan that only knows its parent; dDoneRows applies the window, brand and text
  * filters and sorts most recently finished first; renderDoneKpis draws the summary card; renderDone the table
- * (the 400 most recent rows), and a click on a row opens the same deal box as the planner (dPlanOpen).
+ * (the most recent first, 25 rows a page), and a click on a row opens the same deal box as the planner (dPlanOpen).
  * Main functions: dBrandOf, dDoneRows, renderDoneKpis, renderDone, and the dDoneTable click and dDoneWeeks
  * change handlers. */
 
@@ -112,7 +112,7 @@ function renderDoneKpis(rows) {
     </div></div>`;
 }
 
-// Draw the Completed view: the summary card, then the table of the 400 most recent finished deals.
+// Draw the Completed view: the summary card, then the table of finished deals, the most recent first, 25 a page.
 function renderDone() {
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -122,7 +122,8 @@ function renderDone() {
   // --- build table ---
   const head = '<thead><tr><th>Ran</th><th class="num">Days</th><th>Parent ASIN</th><th>Image</th>'
     + '<th>Product</th><th>Brand</th><th>Type</th><th class="num">Disc %</th><th>Run by</th></tr></thead>';
-  const body = rows.slice(0, 400).map(r => {
+  const PG = adsPage('dDoneTable', rows.length, [$('dBrand').value, $('dFilter').value, $('dDoneWeeks').value]);
+  const body = rows.slice(PG.from, PG.to).map(r => {
     const [bg, fg] = (D_PLAN_COLOUR[r.p.t] || D_PLAN_PLAIN).split('|');
     const img = D_IMG[r.parent];
     return `<tr data-dd="${esc(r.key)}" style="cursor:pointer" title="Click to open this deal — the same box as the planner, so a wrong entry can still be corrected.">`
@@ -143,9 +144,8 @@ function renderDone() {
     + 'Plans are kept forever — widen the range, or clear the brand and text filters.</td></tr>')
     + '</tbody>';
   // --- the message line ---
-  dMsg(rows.length > 400
-    ? `${rows.length} finished deal(s) · showing the 400 most recent · Export covers all of them.`
-    : `${rows.length} finished deal(s) · click a row to open it.`);
+  dMsg(`${rows.length} finished deal(s) · click a row to open it.${PG.on ? ' Export covers all of them.' : ''}`);
+  adsPager('dDoneTable', rows.length, 'finished deals', renderDone);
   if (typeof pkTableKit === 'function') pkTableKit('dDoneTable', { page: 'deals-done', picker: 'dDoneCols' });   // Stage 6: the table's frame
 }
 

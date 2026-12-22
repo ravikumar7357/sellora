@@ -19,7 +19,7 @@
  * level down (a click anywhere on the row follows it), the breadcrumb goes back up, and the level is in the address
  * (#camp?brand=SP&win=30&cp=SP:123&ag=SP:456&tg=table runner|broad), so Back works and a link opens the same view. One table a
  * level: the name, (search terms: the next step), Spend, Sales, ACoS, Orders, CPC, CVR, Impressions, then the level's own
- * columns; a totals row that equals the row above; the column picker (core/page-kit.js pkTableKit); 500 rows a page.
+ * columns; a totals row that equals the row above; the column picker (core/page-kit.js pkTableKit); 25 rows a page.
  * At the search-term level the next step is Search Term Analysis's own verdict (staModel, read — never worked out again here),
  * with "Open in Search Term Analysis" as a real link (#st?brand=…&win=…&q=…). Download Excel: the level on screen (pkExport).
  * Main functions: ensureCamps, renderCamps, campsXlSpec. */
@@ -139,6 +139,7 @@ async function ensureCamps() {
   const load = staLoadSure();   // started first: the page then draws "loading", not the last failure's error
   if (!staHave()) renderCamps();
   await Promise.all([load.catch(e => { ST.loadErr = String((e && e.message) || e); }), campsPfLoad()]);
+  staTitlesLater();
   renderCamps();
 }
 // Newer data behind the page (the backend's live updates): read again and redraw while it is open.
@@ -307,8 +308,7 @@ function campsMsgHtml(IX) {
 }
 // The line under the table: where the brands' ad spend sits (top level), or how much of a target the listed terms cover.
 function campsFootHtml(L, IX, shown, total) {
-  const pg = pkPage(total, CAMPS.pg);
-  const more = pg.on ? pkPager(total, CAMPS.pg, 'rows') : '';
+  const more = pkPager(total, CAMPS.pg, 'rows', ADS_ROWS);
   const count = `<span>${pkShowing(shown, total, total === 1 ? 'row' : 'rows')}</span>`;
   if (L.parent.kind === 'all') {
     const S = campsSplit(IX).all;
@@ -327,7 +327,7 @@ function campsFootHtml(L, IX, shown, total) {
 }
 // The whole level as a table.
 function campsTableHtml(L) {
-  const lvl = L.level, cols = campsCols(lvl), rows = campsRows(L), pg = pkPage(rows.length, CAMPS.pg);
+  const lvl = L.level, cols = campsCols(lvl), rows = campsRows(L), pg = pkPage(rows.length, CAMPS.pg, ADS_ROWS);
   CAMPS.pg = pg.page;
   const page = rows.slice(pg.from, pg.to), max = Math.max(0.01, ...L.rows.map(r => r.f.sp || 0));
   const sortTh = (k, label, tip, cls) => {
@@ -371,7 +371,7 @@ function campsTableHtml(L) {
 
 // Draw the page: loading, an error, empty, or the level.
 function renderCamps() {
-  if (!$('paneCamp')) return;
+  if (!$('paneCamp') || adsLeft('camp')) return;
   campsWinDraw();
   if ($('campsBrand')) $('campsBrand').value = CAMPS.brand;
   adsKit(() => adsAsOfPaint('campsAsOf', campsBrands(), CAMPS.brand));
