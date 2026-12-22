@@ -155,6 +155,9 @@ console.log('== 6. What moved ==');
   ok('its own card right under the table, folded, with its week in the title and no rows drawn', h.indexOf('id="pxMoved"') > h.indexOf('px-tcard') && !/id="pxMoved" open/.test(h) && /What moved<\/span><span class="px-mvs">[^<]*against the week before/.test(card()) && !/<table/.test(card()), card().slice(0, 300));
   P.draw('PX.moved = true');
   ok('…open: its weeks and its list', /id="pxMoved" open/.test(P.html()) && /aria-label="Week"/.test(card()));
+  P.C.run(`WEEKLY.rows.B0RUN00001.weeks['2026-12-13'].rev -= 500; WEEKLY.rows.B0PIL00001.weeks['2026-12-13'].rev += 300; pxRender()`);
+  const mv = [...card().matchAll(/<span class="px-mv-n">([^<]*) <small>([^<]*)<\/small>/g)].map(m => m.slice(1).join(' '));
+  ok('…its biggest falls and gains named as in the table, by category and ASIN', mv.join(' | ') === 'Table runner B0RUNPAR01 | Pillow cover B0PILPAR01', mv);
   P.draw('PX.moved = false');
 }
 

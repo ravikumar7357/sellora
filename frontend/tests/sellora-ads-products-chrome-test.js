@@ -110,11 +110,13 @@ let H = null;
       return { gap: Math.round(r('.px-boxes').top - r('.px-toolbar').bottom), over: r('.px-boxes').bottom <= r('#pxSum').top && r('#pxSum').bottom <= r('.px-tcard').top, n: bx.length, row: tops.filter(t => t === tops[0]).length, h: Math.round(r('.px-boxes').height),
         names: bx.map(e => e.querySelector('small').firstChild.textContent).join(' | '), big: bx[0].querySelector('.px-st-big b').textContent, out: bx.filter(e => { const r = e.getBoundingClientRect(); return [...e.querySelectorAll('small, .px-i, b, em, .px-dl, svg')].some(x => { const y = x.getBoundingClientRect(); return y.right > r.right - 6 || y.left < r.left + 6; }) || e.scrollWidth > e.clientWidth + 1; }).map(e => e.textContent.slice(0, 40)), when: p.querySelector('.px-when').textContent, page: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
     ok(`${w} px: the boxes 24 px or less under the bar, over the Summary and the table; ${per} in a row, nothing cut off`, b.n === 6 && /^\$1,\d{3},\d{3}$/.test(b.big) && b.row === per && b.gap >= 0 && b.gap <= 24 && b.over && !b.out.length && b.page <= 1, b);
-    if (w === 1440) ok('…All sales, Units, Organic share, Ad spend, ACoS, TACoS, under the dates in words', b.names === 'All sales | Units | Organic share | Ad spend | ACoS | TACoS' && / compared with .*Ad figures: Sponsored Products only$/.test(b.when), b);
+    if (w === 1440) ok('…All sales, Units, Organic share, Ad spend, ACoS, TACoS', b.names === 'All sales | Units | Organic share | Ad spend | ACoS | TACoS', b);
     console.log(`  (${w} px: boxes ${b.h} px tall, ${b.row} in a row)`);
   }
 
   await Hm(`(() => { PX.dkey = 'd7'; pxRender(); })()`);
+  const when = await txt('#panePpcn .px-when');
+  ok('…over them the dates in words and what they are compared with; whose ad figures they are', /^\d.* compared with \d.*Ad figures: Sponsored Products only$/.test(when), when);
 
   console.log('== the table fits: every ready-made set of columns, at every width ==');
   const SETS = [['Main', `PX.hide = PX_RCOLS.map(x => x[0]).filter(k => !PX_MAIN.includes(k))`]]

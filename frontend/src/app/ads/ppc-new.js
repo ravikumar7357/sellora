@@ -2214,8 +2214,10 @@ function pxAlertsCard(ctx) {
   const falls = mv.filter(x => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 6);
   const gains = mv.filter(x => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 6);
   const big = Math.max(1, ...falls.concat(gains).map(x => Math.abs(x.d)));
+  // (named as in the table: category and ASIN, the long title on the picture; a long title cut to its first words is the brand's name)
+  const mvName = e => (PX.level === 'child' && pxSize(e.key)) || pxCatOf(e) || String(e.title || e.key).replace(/^~\s*/, '');
   const mvRow = x => `<button class="px-mv${x.d < 0 ? ' px-mv-dn' : ' px-mv-up'}" data-pxwhy="${pxEsc(x.e.key)}" title="Why did it move?">`
-    + `${pxPic([x.e.key].concat(x.e.asins), x.e.title, true)}<span class="px-mv-n">${pxEsc(String(x.e.title || x.e.key).replace(/^~\s*/, ''))}</span>`
+    + `${pxPic([x.e.key].concat(x.e.asins), mvName(x.e), true, x.e.title || x.e.key)}<span class="px-mv-n">${pxEsc(mvName(x.e))} <small>${pxEsc(x.e.key)}</small></span>`
     + `<span class="px-mv-bar"><i style="--w:${(Math.abs(x.d) / big * 100).toFixed(1)}%"></i></span>`
     + `<b>${x.d < 0 ? '−' : '+'}${pxShort(Math.abs(x.d))}</b><small>${x.pc == null ? 'new' : pkMove(x.pc, { good: 'up', cls: PX_DL, dp: 0 })}</small></button>`;
   const movers = falls.length || gains.length
