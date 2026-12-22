@@ -669,6 +669,8 @@
       (C.msgs || []).forEach(s => rules.push(`${at}${s}:not(.err):not(.sx-stay)${own}{display:none !important}`));
       // a line to be cut to a few words takes one line already
       (C.brief || []).map(selOf).forEach(s => rules.push(`${at}${s}:not(.sx-brief):not(.sx-whole)${own}{max-height:1.5em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}`));
+      // …but in a row of boxes as much room as the tallest line had before the page drew them again (toHelp keeps it), so the row does not jump
+      if ((C.brief || []).some(x => / \.sta-q$/.test(selOf(x)))) rules.push(`${at}.sta-boxes .sta-q:not(.sx-brief):not(.sx-whole)${own}{min-height:var(--sx-q,0)}`);
     });
     const st = mk('style');
     st.id = 'sxNotes';
@@ -711,6 +713,7 @@
       toggle(el, 'sx-whole', !on);
       setAttr(el, 'data-sx-brief', on ? cut : null);
     }));
+    qa('.sta-boxes', pane).filter(shown).forEach(b => { const h = Math.max(0, ...qa('.sta-q', b).map(x => x.getBoundingClientRect().height)); if (h) setVar(b, '--sx-q', h.toFixed(1) + 'px'); });
     // the "not connected yet" cards (Dayparting; Inventory Guard without stock) keep their name and their buttons; the rest is in
     // the drawer, one click away
     qa('.dp-empty > h3', pane).forEach(h => {
@@ -1172,12 +1175,12 @@
     moves.forEach(([tb, off]) => { setVar(tb, '--sx-ty', off + 'px'); toggle(tb, 'sx-pinned', off > 0); });
   }
   /* The Tabulator tables (.pkg) pin their own header and totals, on a scroll and after a draw (core/grid.js pkGridPin). What stands
-   * above a table can also change its height with neither: a message goes, a box gets a second line. The header then stood that much
-   * too high or too low until the next scroll. So: when a table moved down or up the page, the grid is asked to place them again. */
+   * above a table can also change its height with neither: a message goes, a box gets a second line, the top bar gets compact. The
+   * header then stood that much too high or too low until the next scroll. So: when a table stands elsewhere on the screen than the
+   * last time, the grid is asked to place them again. */
   let gridsAt = '';
   function gridPins(pane) {
-    const line = Math.round(pinLine(pane)), y = window.scrollY || 0;
-    const at = qa('.pkg', pane).filter(shown).map(g => Math.round(g.getBoundingClientRect().top + y)).join() + '|' + line;
+    const at = qa('.pkg', pane).filter(shown).map(g => Math.round(g.getBoundingClientRect().top)).join() + '|' + Math.round(pinLine(pane));
     if (at === gridsAt) return;
     gridsAt = at;
     app('pin');
@@ -1280,6 +1283,17 @@
     if (on ? y > 8 : y <= 48) return;
     ROOT.classList.toggle('sx-scrolled', !on);
     stickTops();
+    const pane = paneOf(curTab());
+    if (pane) gridPins(pane);
+    schedule();
+  }
+  /* The page drew itself anew: its lines that are cut or kept whole (toHelp) are marked at once, before anything is laid out, not with
+   * the next pass. Until they are marked each takes one line, so the table under them went up a line and down again. */
+  function changed() {
+    try {
+      const t = curTab(), C = PAGES[t] || {}, pane = C.brief ? paneOf(t) : null;
+      if (pane && q(C.brief.map(x => `${selOf(x)}:not(.sx-brief):not(.sx-whole):not(:is(.sx-drawer,.sx-pop,.sx-alarm) *)`).join(), pane)) { toHelp(t, pane); pins(); gridPins(pane); }
+    } catch (e) { /* the pass says it */ }
     schedule();
   }
   let pinPending = false;
@@ -1288,7 +1302,7 @@
   function start() {
     noteStyles();
     pass();
-    new MutationObserver(schedule).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-pressed', 'disabled'] });
+    new MutationObserver(changed).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-pressed', 'disabled'] });
     window.addEventListener('scroll', pinSoon, { passive: true });
     window.addEventListener('resize', () => { pinSoon(); schedule(); });
     window.addEventListener('hashchange', schedule);
