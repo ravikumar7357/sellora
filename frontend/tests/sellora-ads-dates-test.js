@@ -64,7 +64,7 @@ console.log('== 1. Overview: every range ends yesterday, and its change is the w
   ];
   const WORDS = { y: 'Mon 21 Dec compared with Mon 14 Dec', 7: '15 to 21 Dec compared with 8 to 14 Dec', 14: '8 to 21 Dec compared with 24 Nov to 7 Dec', 30: '22 Nov to 21 Dec compared with 23 Oct to 21 Nov', 60: '23 Oct to 21 Dec compared with 24 Aug to 22 Oct',
     lw: '13 to 19 Dec compared with 6 to 12 Dec', month: '1 to 21 Dec compared with 1 to 21 Nov', '13w': '27 Sep to 21 Dec compared with 28 Jun to 21 Sep', lm: '1 to 30 Nov compared with 1 to 31 Oct' };
-  const NEW = 'newest days still coming in', LATE = { y: 'still coming in', 7: 'still coming in', 14: NEW, 30: NEW, 60: NEW, lw: NEW, month: NEW, '13w': NEW, lm: '' };
+  const LATE = k => (k === 'lm' ? '' : 'still coming in'), WHOLE = ['y', '7'];   // in the longer ranges only the newest days are: the tip says it
   const late = (X, b) => { const h = X.els.tBoxes.innerHTML, at = h.indexOf(`data-k="${b}"`), one = h.slice(at, h.indexOf('adx-spark', at)); return (/adx-chip"[^>]*>([^<]*coming in)</.exec(one) || [])[1] || ''; };
   for (const [k, a, z, pa, pz, cap] of WANT) {
     C.run(`tRangePick('${k}')`);
@@ -75,7 +75,8 @@ console.log('== 1. Overview: every range ends yesterday, and its change is the w
       && near(ac.chg, acos(a, z) - acos(pa, pz)) && near(se.chg, pct(sessOf(a, z), sessOf(pa, pz))), { s: s.chg, wS: pct(sum(a, z, 'sales'), sum(pa, pz, 'sales')), sp: sp.chg, ac: ac.chg, se: se.chg });
     ok(`…and every box says so: "${cap}"`, [s, sp, ac, se].every(b => b.cap === cap), [s.cap, sp.cap, ac.cap, se.cap]);
     ok(`…and the words beside the buttons: "${WORDS[k]}"`, strip(C.els.tWhen.innerHTML) === WORDS[k] && C.els.tWhen.innerHTML.startsWith('<b>'), C.els.tWhen.innerHTML);
-    ok(`…ad sales ${LATE[k] ? `marked "${LATE[k]}" (Amazon adds sales to a click for about a week)` : 'not marked: every sale of last month is in'}, and no other box`, late(C, 'adSales') === LATE[k] && ['sales', 'spend', 'acos'].every(b => !late(C, b)), late(C, 'adSales'));
+    ok(`…ad sales ${LATE(k) ? `marked "${LATE(k)}" (Amazon adds sales to a click for about a week)` : 'not marked: every sale of last month is in'}, and no other box`, late(C, 'adSales') === LATE(k) && ['sales', 'spend', 'acos'].every(b => !late(C, b))
+      && /The newest days are not final yet/.test(C.els.tBoxes.innerHTML) === (!!LATE(k) && !WHOLE.includes(k)), late(C, 'adSales'));
   }
   const chips = [...C.els.tRangeSeg.innerHTML.matchAll(/data-trange="(\w+)"[^>]*>([^<]+)<small[^>]*>([^<]*)</g)].map(m => m.slice(1).join(' | '));
   ok('the buttons carry the same days', chips.join('\n') === ['y | Yesterday | Mon 21 Dec', '7 | 7 days | calendar 15 Dec–21 Dec', '14 | 14 days | calendar 8 Dec–21 Dec', '30 | 30 days | calendar 22 Nov–21 Dec', '60 | 60 days | calendar 23 Oct–21 Dec',

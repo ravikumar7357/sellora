@@ -39,6 +39,7 @@ const J = JSON.stringify;
 const PAGES = ADS_PAGES.slice(0, 4).concat([['camp', 'paneCamp', 'Campaigns']], ADS_PAGES.slice(4));
 const NO_DATES = ['invguard'];   // Inventory Guard: stock and spend now, no date range to pick
 const NO_WORDS = ['deals'];      // the Deal Calendar's weeks ahead: its buttons say how many, its columns which
+const NOTHING_READ = ['yoy', 'daypart'];   // the harness has no hourly figures for these two: no figures, so no days may be claimed
 const WORDS = ['Both brands', 'Ridhi', 'Cotton Print Club'];
 // the page's own date controls, found inside the row (ids as they were)
 const OWN_DATES = { trends: '#tSpan', yoy: '#yoyPeriod', st: '#stWin', camp: '#campsWin', ngram: '#ngWin', plc: '#plcWinSeg', daypart: '#dpPeriod', deals: '#dWeeks', ppch: '#ppchRange' };
@@ -124,7 +125,8 @@ let H = null;
         ok(`${title} (${th}): its dates are buttons in a row right under the filters, 36 px tall, one line each`, !!p.D && p.D.n >= 2 && p.D.under >= 0 && p.D.under <= 60 && p.D.h.join() === '36' && !p.D.small.length, p.D);
         ok(`${title} (${th}): the button picked is solid blue, with white words on it (dark ones in dark)`, !!p.D && !!p.D.on && p.D.on.backgroundColor === p.tok.blue && p.D.on.color === p.tok.onBlue, [p.D && p.D.on, p.tok]);
         const says = await ev(`(() => { const e = document.querySelector('#${pane} .sx-dates .sx-when'); return e && e.getClientRects().length ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
-        if (!NO_WORDS.includes(tab)) ok(`${title} (${th}): the days on screen in words beside the buttons ("${says}")`, /\d+ (\w{3}|to \d+ \w{3})/.test(says), says);
+        if (NOTHING_READ.includes(tab)) ok(`${title} (${th}): nothing read here, so no days are claimed beside the buttons`, says === '', says);
+        else if (!NO_WORDS.includes(tab)) ok(`${title} (${th}): the days on screen in words beside the buttons ("${says}")`, /\d+ (\w{3}|to \d+ \w{3})/.test(says), says);
       } else ok(`${title} (${th}): no dates on this page, so no row`, !p.D, p.D);
       ok(`${title} (${th}): the freshness dot and the ⓘ right after the title, on its middle`, p.T.gap !== null && p.T.gap >= 0 && p.T.gap <= 24 && p.T.mid <= 4, p.T);
       // inside: --sx-pad, the same on every card (16 px in PR 49; 20 px since the 22 Dec review, "a bit more empty space")
@@ -140,7 +142,8 @@ let H = null;
     const withB = all.filter(([, p]) => p.B), withD = all.filter(([, p]) => p.D);
     const sb = same(withB, p => [p.B.dx, p.B.w, p.B.h, p.B.fontSize, p.B.fontWeight, p.B.color, p.B.backgroundColor, p.B.borderTopColor, p.B.borderTopWidth, p.B.borderTopLeftRadius, p.B.paddingLeft]);
     ok(`${th}: the brand drop-down is the same on all ${withB.length} pages — place, width, height, font, colours, border`, withB.length === PAGES.length && sb.ok, sb.why);
-    const sd = same(withD, p => [p.D.dx, p.D.h, p.D.on, p.D.off]);
+    const offs = withD.map(([, p]) => p.D.off).filter(Boolean);                            // (Campaigns here has read one stretch only: its other button waits, so it has no plain one to compare)
+    const sd = same(withD, p => [p.D.dx, p.D.h, p.D.on, p.D.off || offs[0]]);
     ok(`${th}: the date buttons are the same on all ${withD.length} pages with dates — place, height, font, colours, the one picked`, withD.length === PAGES.length - NO_DATES.length && sd.ok, sd.why);
     const st = same(all, p => [p.T.fontSize, p.T.fontWeight, p.T.letterSpacing, p.T.lineHeight, p.T.color]);
     ok(`${th}: the title is the same on every page — size, weight, letter spacing, colour`, st.ok, st.why);
