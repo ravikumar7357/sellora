@@ -80,6 +80,9 @@ let H = null;
     await signedIn();
     await until(`!document.getElementById('paneSt').classList.contains('hide')`, 10000, 'Search Term Analysis open');
     await sleep(500);
+    // The page's own first read must be over before the figures go in: on a slow machine it was still coming in after the 0.5 s,
+    // and its empty answer replaced them ("rows 36 px" with no rows, then "nothing to click": GitHub's run of 22 Dec 2026).
+    await until(`window.__H('!STA_LOADING && (STA_TRY > 0 || ST.loaded)')`, 20000, 'the page\'s own first read over');
     await Hm(FIXTURE);
   };
   const gridUp = () => until(`!!document.querySelector('#paneSt .pkg.tabulator .tabulator-row') && !document.querySelector('#paneSt .pkg.pkg-wait')`, 10000, 'the grid drawn');
