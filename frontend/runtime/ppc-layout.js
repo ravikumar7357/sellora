@@ -109,14 +109,16 @@
   // in the old card goes in the drawer too, so no filter is lost. hide: the page's own buttons this layout replaces (they
   // still work, off screen). notes / legends: shown in the help drawer (copies), hidden on the page. now: the same, for what
   // changes how the figures read right now (first in the drawer). msgs: a page's message lines, in the drawer too while they
-  // hold no error and nothing is loading. brief: a long line under a figure, cut to a few words (all of it in the drawer).
+  // hold no error and nothing is loading. brief: a long line under a figure, cut to a few words (all of it in the drawer), or
+  // [selector, n]: the first n parts of a line of parts ("Last 30 days · Sponsored Products · …" → "Last 30 days").
   const PAGES = {
     trends: {
       card: '#paneTrends > .pk-controls', brand: ['#tBrand'],
       dates: ['#tRangeSeg^', '#tSpan', '#tCustom'],
       inline: ['#tGranDay^'], actions: ['#tRefresh'], menu: ['#tExport', '#tXl'], under: ['#tMsg'],
       now: ['#tHealth .adh-notes', '#paneTrends .adx-cmiss'],
-      notes: ['#tBoxes .adx-meta', '#paneTrends .adx-ch-sub', '#paneTrends .adx-cfoot > span', '#tHealth .adh-tt > small', '#tHealth .adh-foot > .adh-rest', '#tHealth .adh-foot > .adh-srcs'],
+      brief: [['#paneTrends .adx-ch-sub', 1], ['#paneTrends .adx-camp-head .ui-note', 1], ['#tHealth .adh-tt > small', 1]],
+      notes: ['#tBoxes .adx-meta', '#tPerfNote', '#paneTrends .adx-cfoot > span', '#tHealth .adh-foot > .adh-rest', '#tHealth .adh-foot > .adh-srcs'],
       legends: ['#paneTrends .adx-clegend', '#paneTrends .adx-legend', '#tChart + .muted'],
       busy: ['#tMsg'], values: ['#tKpis .metric .v'],
     },
@@ -167,7 +169,7 @@
     invguard: {
       card: '#paneInvguard > .pk-controls', brand: ['#igBrand'], search: '#igQ', views: '#igViews',
       apply: true, actions: ['#igBulkBtn', '#igDemoBtn'], review: '#igRlBtn', menu: ['#igCsv', '#igXl'], drawer: ['#igFilters'], hide: ['#igLegendBtn'],
-      notes: ['#igMain .ig-both', '#igMain .ig-lost', '#igMain .ig-chead .tt > small', '#igMain .sta-tcard:not(.ig-fc) .sta-thead .tt > small'], brief: ['#igMain .ig-fc .sta-thead .tt > small'],
+      notes: ['#igMain .ig-both', '#igMain .ig-lost', '#igMain .dp-empty > p + p', '#igMain .ig-chead .tt > small', '#igMain .sta-tcard:not(.ig-fc) .sta-thead .tt > small'], brief: [['#igMain .ig-fc .sta-thead .tt > small', 3]],
     },
     ppch: {
       card: '#panePpch > .pk-controls', brand: ['#ppchBrand'], dates: ['#ppchRange'], chips: ['#ppchRange'], search: '#ppchFilter',
@@ -185,7 +187,7 @@
     },
     // Product Performance draws its whole page again on every click (ppc-new.js), so nothing of it is moved: its own bar is
     // made slim with CSS, and the few pieces added to it are put back after every drawing (ppcnFit).
-    ppcn: { own: true, notes: ['#panePpcn .px-note', '#panePpcn .px-cap > span', '#panePpcn .px-recdd .adh-tt > small'], values: ['#panePpcn .px-pc-big', '#panePpcn .px-pc-l b', '#panePpcn .px-strip6 b'] },
+    ppcn: { own: true, notes: ['#panePpcn .px-note', '#panePpcn .px-cap > span'], brief: [['#panePpcn .px-recdd .adh-tt > small', 1]], values: ['#panePpcn .px-pc-big', '#panePpcn .px-pc-l b', '#panePpcn .px-strip6 b'] },
   };
 
   if (typeof module === 'object' && module && module.exports) {
@@ -412,7 +414,7 @@
     const c = el.cloneNode(true);
     c.removeAttribute('id');
     c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
-    c.classList.remove('hide', 'sx-tohelp', 'sx-brief', 'sx-onlyact');
+    c.classList.remove('hide', 'sx-tohelp', 'sx-brief', 'sx-whole', 'sx-stay', 'sx-onlyact');
     c.removeAttribute('data-sx-brief');
     c.__sxFrom = el;
     c.__sxSel = sel || '';
@@ -618,7 +620,7 @@
       how.appendChild(b);
     }
     // the report notes, each under its card's name, and the colour legends, as the page last drew them
-    const notes = noteCopies([...(C.msgs || []), ...(C.notes || []), ...(C.brief || [])], pane, nowSels(t));
+    const notes = noteCopies([...(C.msgs || []), ...(C.notes || []), ...(C.brief || []).map(selOf)], pane, nowSels(t));
     if (notes.length) { const s = sec('About this report'); notes.forEach(g => s.appendChild(g)); }
     // 11c. why there is no "Apply to Amazon" button on the page, and what to use until there is
     const wait = lockedApply(t, pane);
@@ -641,8 +643,26 @@
    * deal →" stays where it was, without the sentence before it). */
   const BAD = '.sta-bad, .err';
   const SAID = /^No unit costs and no target ACoS[^.:]*: see the warning at the top\.$/;   // the target line under the bar says it (5.)
+  const selOf = x => (Array.isArray(x) ? x[0] : x);
   const nowSels = t => (PAGES[t] || {}).now || [];
   const stays = el => el.matches('.err') || isBusyMsg(words(el)) || isBadMsg(words(el)) || !!q('.sta-stat.is-bad, [data-staretry]', el);
+  /* The same, as a style sheet made from the lists above, so a note is off the page from its first drawing: the marks below come with
+   * the next pass, up to a quarter of a second later while a page redraws a lot, and the table under a note would jump by its height
+   * when it goes (a pinned column header, placed in between, then stood in the wrong place). */
+  function noteStyles() {
+    if ($('sxNotes')) return;
+    const at = 'html.sx-on body.sx-ads ', own = ':not(.sx-drawer *):not(.sx-pop *)', rules = [];
+    Object.values(PAGES).forEach(C => {
+      [...(C.now || []), ...(C.notes || []), ...(C.legends || [])].forEach(s => rules.push(`${at}${s}:not(.sta-bad):not(.err):not(small:has(button, a[href]))${own}{display:none !important}`));
+      (C.msgs || []).forEach(s => rules.push(`${at}${s}:not(.err):not(.sx-stay)${own}{display:none !important}`));
+      // a line to be cut to a few words takes one line already
+      (C.brief || []).map(selOf).forEach(s => rules.push(`${at}${s}:not(.sx-brief):not(.sx-whole)${own}{max-height:1.5em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}`));
+    });
+    const st = mk('style');
+    st.id = 'sxNotes';
+    st.textContent = rules.join('\n');
+    document.head.appendChild(st);
+  }
   function toHelp(t, pane) {
     const C = PAGES[t] || {};
     [...(C.now || []), ...(C.notes || []), ...(C.legends || [])].forEach(s => mine(s, pane).forEach(el => {
@@ -656,6 +676,7 @@
     (C.msgs || []).forEach(s => mine(s, pane).forEach(el => {
       const stay = stays(el);
       toggle(el, 'sx-tohelp', !stay);
+      toggle(el, 'sx-stay', stay);
       if (!stay) qa(BAD, el).forEach(b => { if (words(b) && !b.closest('.sta-stat-p')) alarms.push(b.parentElement !== el && b.parentElement.matches('span') ? b.parentElement : b); });
     }));
     const under = (BUILT[t] || {}).under;
@@ -670,19 +691,22 @@
       }
     }
     // a long line under a figure: a few words of it (the CSS draws them), all of it in the drawer and in the box's tip
-    (C.brief || []).forEach(s => mine(s, pane).forEach(el => {
-      const full = words(el), cut = el.closest('.ig-fc') ? firstParts(full, 3) : el.closest('.sta-more') ? (/^Showing /.test(full) ? firstParts(full, 1) : full)
-        : el.closest('.sta-big') ? full.replace(/ \([^)]*\)$/, '') : shortLine(full), on = !!full && !q('button, a[href]', el) && cut !== full.replace(/\.$/, '');
+    (C.brief || []).forEach(x => mine(selOf(x), pane).forEach(el => {
+      const full = words(el), cut = Array.isArray(x) ? firstParts(full, x[1]) : el.closest('.sta-more') ? (/^Showing /.test(full) ? firstParts(full, 1) : full)
+        : el.closest('.sta-big') ? full.replace(/ \([^)]*\)$/, '') : shortLine(full), on = !!full && !q('button, a[href]', el) && !isBusyMsg(full) && !isBadMsg(full) && cut !== full.replace(/\.$/, '');
       toggle(el, 'sx-tohelp', on);
       toggle(el, 'sx-brief', on);
+      toggle(el, 'sx-whole', !on);
       setAttr(el, 'data-sx-brief', on ? cut : null);
     }));
-    // Dayparting's "not connected yet" cards keep their name and their buttons; how to connect is in the drawer, one click away
+    // the "not connected yet" cards (Dayparting; Inventory Guard without stock) keep their name and their buttons; the rest is in
+    // the drawer, one click away
     qa('.dp-empty > h3', pane).forEach(h => {
       if (!q(':scope > p.sx-tohelp', h.parentElement) || q(':scope > .sx-readmore', h.parentElement)) return;
       const b = btn('sx-readmore', 'Read more');
       b.addEventListener('click', () => helpOpen(q('.sx-help-btn')));
-      h.after(b);
+      const text = qa(':scope > :is(p, ol)', h.parentElement);
+      text[text.length - 1].after(b);
     });
     // the window's note ("sales still coming in") as a chip under the bar, and the amber dot on the ⓘ: both open the drawer
     if (under) {
@@ -777,9 +801,13 @@
       menu.setAttribute('role', 'menu');
       menu.hidden = true;
       if (views) { views.classList.add('sx-views'); menu.appendChild(views); }
-      [C.review, ...C.menu].forEach(s => { const el = s && pick(s); if (el) { el.setAttribute('role', 'menuitem'); menu.appendChild(el); } });
-      B.review = C.review ? pick(C.review) : null;
-      if (B.review) B.review.after(sepLine());
+      [C.review, ...C.menu].forEach(s => {
+        const el = s && pick(s);
+        if (!el) return;
+        el.setAttribute('role', 'menuitem');
+        menu.appendChild(el);
+        if (s === C.review) { B.review = el; menu.appendChild(sepLine()); }
+      });
       b.addEventListener('click', e => { e.stopPropagation(); popOpen(menu, b); });
       menu.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(popClose, 0); });
       menu.addEventListener('change', () => setTimeout(popClose, 0));   // a saved view picked
@@ -1233,6 +1261,7 @@
   const pinSoon = () => { if (!pinPending) { pinPending = true; requestAnimationFrame(() => { pinPending = false; scrolledMark(); pins(); }); } };
 
   function start() {
+    noteStyles();
     pass();
     new MutationObserver(schedule).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-pressed', 'disabled'] });
     window.addEventListener('scroll', pinSoon, { passive: true });
