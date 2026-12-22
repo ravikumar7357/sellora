@@ -41,9 +41,13 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
    whose caches are ALL in `MIRROR_SKIP` run there. `MIRROR_SKIP` names the six listing caches and, step by step as each
    sales timer is split out (Vishesh, from 21 Dec 2026, `docs/fill-listing.md` "Sales from Amazon"), its sales caches:
    `matchBiz`; then `daily`, `weekly`, `dailyAsin`, `sessions`, `v2_weekly`, `v2_dailyAsin`; then `recent`, `monthWip`,
-   `monthAsin`, `amzPage`, `amzWip`. PPC / ads caches stay copied by the mirror. Every call that
-   changes Amazon must be refused unless `AMAZON_WRITES=1`; a call that only reads is added to the read-only list in
-   `core/amazon/writes.ts` with a test.
+   `monthAsin`, `amzPage`, `amzWip`. PPC / ads caches stay copied by the mirror, except three ads timers that write
+   only PPC caches (Vishesh, from 21 Dec 2026, `docs/fill-listing.md` "PPC from Amazon"): one timer at a time, each only
+   after its side copy matched Apps Script's (`sellora parity --side batch-13d-ent` / `batch-13c-ads` / `batch-13d-dec`),
+   `MIRROR_SKIP` may also name `adEntities` (ent); then `matchAds` (match); then `stSettled`, `stRecent`, `tgtSettled`,
+   `tgtRecent`, `plcSettled`, `plcRecent` (dec). The other ads caches (the ads parts of the nightly, v2 and live) stay
+   mirrored. Every call that changes Amazon must be refused unless `AMAZON_WRITES=1`; a call that only reads is added to
+   the read-only list in `core/amazon/writes.ts` with a test.
 5. **Translate, don't redesign.** Each route keeps the old request parameters, calculations, JSON answer (field names,
    order, types) and error texts. Odd old behaviour is kept and listed in the module's `README.md`, never "fixed".
 6. **Modules never talk to the database directly**: they go through the stores in `core/` (once Providers lands, a lint
@@ -58,14 +62,18 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
    Supabase yourself: name the file in the report for Vishesh to run.
 10. **No new npm packages** unless truly needed (the office network may block npm): list them instead.
 11. **No hidden background servers.** A server you start for a check runs in the foreground and is stopped after.
-12. **Timers move in one go** at switch time (off in Apps Script, on here, the same day), never both at once. Two
-    exceptions, both on the test server only (reads only, same Amazon keys as Apps Script, `docs/fill-listing.md`):
+12. **Timers move in one go** at switch time (off in Apps Script, on here, the same day), never both at once. Three
+    exceptions, all on the test server only (reads only, same Amazon keys as Apps Script, `docs/fill-listing.md`):
     - 19 Dec 2026: the listing timers lm, apm and kws already run there while the cache mirror keeps copying every other
       cache.
     - 21 Dec 2026 (Vishesh, "Sales from Amazon"): the sales parts of match, nightly, v2 and live (the split-out timers
       `matchbiz`, `nightlySales`, `v2sales`, `liveSales`) run there once their names are in `MIRROR_SKIP`, while Apps
-      Script's own timers keep running. Their ads parts, and the holds `NIGHTLY_ERP_BUILDS_SHOPSKU` and
-      `LIVE_PAGE_READS_SELLORA`, still move at switch time.
+      Script's own timers keep running. Their ads parts (except match's, below), and the holds
+      `NIGHTLY_ERP_BUILDS_SHOPSKU` and `LIVE_PAGE_READS_SELLORA`, still move at switch time.
+    - 21 Dec 2026 (Vishesh, "PPC from Amazon"): the ads timers `ent`, `match` (since the split it builds only `matchAds`)
+      and `dec` run there, one timer a day in that order, once their caches are in `MIRROR_SKIP` (rule 4), while Apps
+      Script's `entTick`, `matchTick` and `decStart` / `decTick` keep running. The nightly, v2 and live ads parts still
+      move at switch time.
 13. **On a PC: build and test only, with stand-ins** (`npm run check`, `npm run build --prefix backend`). **Real runs
     happen on the droplet**: `npm run mirror`, `tools/parity.ts`, `/health` with real settings (`docs/runbook.md`).
 

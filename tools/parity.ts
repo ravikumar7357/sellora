@@ -77,6 +77,8 @@
  *   else nothing is compared (exit 2): yesterday's Apps Script cache against today's side copy differs on purpose.
  *   `at`, `stAt` (when each was built) and `against` (v2's check: when the weekly it checked against was built) are ignored;
  *   so are the cache=* fields above. Groups: batch-13a (the nightly), batch-13b (v2).
+ *   PPC from Amazon (21 Dec 2026, docs/fill-listing.md): batch-13d-ent (adEntities), batch-13c-ads (matchAds) and
+ *   batch-13d-dec (the six dec caches) check one timer each, before its switch.
  * batch 11 (Vishesh): --side batch-11 = the nightly's daily (11a) and the live job's caches (11b: recent, adsDay,
  *   monthAsin, amzPage), after `sellora adsjobs live --reset --until-done` (side runs only in Apps Script's quiet gaps). The
  *   day of a copy is its `at`, except adsDay (no `at`: its newest day) and monthAsin (`day`: the Pacific day of the pass).
@@ -336,6 +338,10 @@ export const SIDE_BATCHES: Record<string, string[]> = {
   'batch-13c': ['matchBiz', 'matchAds'],                    // matchTick (13c): cumulative — a side copy starts from the mirror's
   'batch-13c-biz': ['matchBiz'],                            // the sales part alone (timer matchbiz, 21 Dec): the first cache built from Amazon
   'batch-13d': ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'],   // entTick, decTick (the Ads store)
+  // PPC from Amazon (21 Dec 2026, docs/fill-listing.md): one group per timer, checked before that timer's switch
+  'batch-13d-ent': ['adEntities'],                          // entTick alone (step 1), after `sellora adsjobs ent`
+  'batch-13c-ads': ['matchAds'],                            // the PPC part of matchTick alone (timer match, step 2)
+  'batch-13d-dec': ['stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'],   // decTick alone (step 3)
   // batch 12a (lmTick): the fixed names; the part tabs Apps Script's lmMeta names are added after lmMeta when it runs (lmSideNames)
   'batch-12a': ['lmMeta', 'lmAplus_SP', 'lmAplus_CPC'],
   'batch-12b': ['lmAplus_Mods_SP', 'lmAplus_Mods_CPC'],     // apmTick (Vansh, 12b): the A+ documents' modules, after Apps Script's read of the day
