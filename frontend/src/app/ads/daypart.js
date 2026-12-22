@@ -572,7 +572,7 @@ const dpMode = b => dpSched(b).mode || 'review';
 const dpLoadScreen = done => adsKit(() => adsLoadOn('daypart', { steps: dpFromSellora() ? adsLoadSteps(['Hourly data and schedules', 'Orders by hour'], done) : [] }));
 const dpOrdWaits = b => {
   const bs = b === 'ALL' ? ['SP', 'CPC'] : [b];
-  return !dpHas(b) && dpFromSellora() && !bs.some(x => DPO.err[x]) && bs.some(x => !DPO.by[x]);
+  return !dpHas(b) && dpFromSellora() && !bs.some(x => DPO.err[dpOrdKey(x)]) && bs.some(x => !DPO.by[dpOrdKey(x)]);
 };
 async function ensureDaypart() {
   dpWire();
@@ -598,9 +598,10 @@ function renderDaypart() {
   // Each period chip says its own calendar days, ending on the last uploaded day (Stage 4).
   $('dpPeriod').classList.add('pk-dchips');
   // Stage 5: the Ads pages' seven ranges; this page's are the upload's last 7, 14 and 30 days, the others there but off.
-  const offWhy = 'not on this page: it reads the last 7, 14 or 30 days of the hourly upload, ending on its last day';
+  const offWhy = !dpHas(b) && dpFromSellora() ? 'not on this page: it shows the last 7, 14 or 30 days of orders, ending yesterday'
+    : 'not on this page: it reads the last 7, 14 or 30 days of the hourly upload, ending on its last day';
   const off = k => adsKit(() => pkRangeOff(k, offWhy)) || '';
-  $('dpPeriod').innerHTML = off('y') + DP.PERIODS.map(n => { const sp = dpSpan(b, n); return `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" data-pkr="${n}" aria-pressed="${DPX.period === n}">${n} days${sp ? adsKit(() => pkChipDates('calendar', sp.from, sp.to)) : ''}</button>`; }).join('')
+  $('dpPeriod').innerHTML = off('y') + DP.PERIODS.map(n => { const sp = dpSpan(b, n) || dpOrdSpan(b, n); return `<button class="segbtn${DPX.period === n ? ' on' : ''}" type="button" data-dpp="${n}" data-pkr="${n}" aria-pressed="${DPX.period === n}">${n} days${sp ? adsKit(() => pkChipDates('calendar', sp.from, sp.to)) : ''}</button>`; }).join('')
     + off('60') + off('lw') + off('13w');
   if (DP_F) DP_F.write();
   // Stage 5: with Demo data on (one brand), Auto opens as a preview — what the hourly job will do; nothing runs or is stored.
@@ -642,32 +643,44 @@ function renderDaypart() {
 /* WHEN CUSTOMERS BUY (17 Dec 2026). On new Sellora's backend, with no hourly ad data yet, the tab shows the orders already in
  * new Sellora's Supabase by Pacific weekday × hour (?route=daypart:orders: backend/src/modules/ads/daypart-orders.ts). They
  * are ALL Amazon orders (MCF, other marketplaces and cancelled left out), not only the ones from ads: the card says so. Ad
- * spend and clicks by hour come with Amazon Marketing Stream. Read only: nothing is saved. */
+ * spend and clicks by hour come with Amazon Marketing Stream. Read only: nothing is saved.
+ * THE PERIOD (22 Dec 2026): the 7, 14 or 30 days picked, as the date button says (it always read 30, whatever the button said).
+ * Each brand and period is read once and kept (by, busy, err: 'SP|7'). */
 const DPO = { by: {}, busy: {}, err: {}, metric: 'o' };
+const dpOrdKey = (b, n) => `${b}|${n || DPX.period}`;
 const DPO_METRICS = [['o', 'Orders'], ['u', 'Units'], ['s', 'Sales']];
 function dpOrdLoad(b) {
-  if (DPO.by[b] || DPO.busy[b]) return;
-  DPO.busy[b] = true;
-  baCallNet({ route: 'daypart:orders', brand: b, days: 30 })
-    .then(r => { if (!r || !r.ok) throw new Error((r && r.error) || 'No answer.'); DPO.by[b] = r; DPO.err[b] = ''; })
-    .catch(e => { DPO.err[b] = String((e && e.message) || e); })
-    .then(() => { DPO.busy[b] = false; renderDaypart(); });
+  const n = DPX.period, k = dpOrdKey(b, n);
+  if (DPO.by[k] || DPO.busy[k]) return;
+  DPO.busy[k] = true;
+  baCallNet({ route: 'daypart:orders', brand: b, days: n })
+    .then(r => { if (!r || !r.ok) throw new Error((r && r.error) || 'No answer.'); DPO.by[k] = r; DPO.err[k] = ''; })
+    .catch(e => { DPO.err[k] = String((e && e.message) || e); })
+    .then(() => { DPO.busy[k] = false; renderDaypart(); });
 }
-// One brand's answer, or both brands added together; null while loading.
+// The days a period of these orders holds, for its chip: the answer's own once read, else as the backend counts them (whole
+// Pacific days, ending yesterday). null off new Sellora's backend, or with an upload (dpSpan says its days).
+function dpOrdSpan(b, n) {
+  if (dpHas(b) || !dpFromSellora()) return null;
+  const r = (b === 'ALL' ? ['SP', 'CPC'] : [b]).map(x => DPO.by[dpOrdKey(x, n)]).find(Boolean);
+  return r ? { from: r.from, to: r.to } : { from: sdShift(sdToday(), -n), to: sdShift(sdToday(), -1) };
+}
+// One brand's answer for the period picked, or both brands added together; null while loading.
 function dpOrdOf(b) {
   const bs = b === 'ALL' ? ['SP', 'CPC'] : [b];
   bs.forEach(dpOrdLoad);
-  if (bs.some(x => !DPO.by[x])) return null;
-  const add = k => Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => bs.reduce((t, x) => t + (DPO.by[x][k][d][h] || 0), 0)));
-  const one = DPO.by[bs[0]];
+  const R = bs.map(x => DPO.by[dpOrdKey(x)]);
+  if (R.some(x => !x)) return null;
+  const add = k => Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => R.reduce((t, x) => t + (x[k][d][h] || 0), 0)));
+  const one = R[0];
   return { o: add('o'), u: add('u'), s: add('s'), from: one.from, to: one.to, days: one.days,
-    orders: bs.reduce((t, x) => t + DPO.by[x].orders, 0), units: bs.reduce((t, x) => t + DPO.by[x].units, 0), sales: bs.reduce((t, x) => t + DPO.by[x].sales, 0) };
+    orders: R.reduce((t, x) => t + x.orders, 0), units: R.reduce((t, x) => t + x.units, 0), sales: R.reduce((t, x) => t + x.sales, 0) };
 }
 function dpOrdHtml(b) {
   const bs = b === 'ALL' ? ['SP', 'CPC'] : [b];
-  const errs = bs.filter(x => DPO.err[x]);
+  const errs = bs.filter(x => DPO.err[dpOrdKey(x)]);
   const note = '<div class="card dp-empty"><h3>Ad spend by hour is not connected yet</h3><p>Spend, clicks and ACoS by hour come from Amazon Marketing Stream, which is being set up for new Sellora. Until then this tab shows <b>when customers buy</b>, from the orders already in new Sellora.</p></div>';
-  if (errs.length) return `<div class="card sta-msg"><span class="sta-bad">The orders by hour could not be read: ${dpEsc(errs.map(x => staBrandName(x) + ': ' + DPO.err[x]).join(' · '))}</span></div>` + note;
+  if (errs.length) return `<div class="card sta-msg"><span class="sta-bad">The orders by hour could not be read: ${dpEsc(errs.map(x => staBrandName(x) + ': ' + DPO.err[dpOrdKey(x)]).join(' · '))}</span></div>` + note;
   const A = dpOrdOf(b);
   if (!A) return '<div class="sta-msg">Loading the orders by hour…</div>' + note;
   const m = DPO.metric, fmt = v => (m === 's' ? staMoney0(v) : staInt(v));

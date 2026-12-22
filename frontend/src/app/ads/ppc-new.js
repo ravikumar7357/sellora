@@ -66,7 +66,7 @@ const PX_PAGE = 100;
 let PX = {
   mode: 'range', level: 'parent', brand: 'ALL', metric: 'rev', dkey: 'c7', lo: '', hi: '',
   pc: { n: 4, len: 7, end: '', preset: null }, hide: ['tr', 'usp', 'roas', 'cpc', 'vpO', 'vpSp', 'vpCr'], q: '', recOpen: false, recF: new Set(), recAll: new Set(), chip: 'all', sk: 'rev', sd: -1,
-  open: new Set(), kidN: {}, pop: null, draft: null, show: PX_PAGE, msg: '', loading: false, anim: false,
+  open: new Set(), kidN: {}, pop: null, draft: null, show: PX_PAGE, msg: '', loading: false, night: false, anim: false,
   cgran: 'auto', chart: true, alertWk: 0, alertAll: false,
   // why: the "Why did it move?" panel when open — { key, n (weeks compared), end (the last week's Sunday), fit }
   why: null, whyAnim: false,
@@ -2400,8 +2400,12 @@ function pxRecsCard(ctx) {
   return `<div class="card adh px-recs"><details class="adh-dd px-recdd"${PX.recOpen ? ' open' : ''}>${sum}${body}</details></div>`;
 }
 // The loading screen (ads/ads-loading.js) while there is nothing to draw yet; PX.step: how many of the reads are done.
-const PX_STEPS = ['Listing Health', 'Weekly figures', 'Orders and ad units', "Amazon's day totals"];
-const pxLoadScreen = empty => adsKit(() => (empty && PX.loading ? adsLoadOn('ppcn', { steps: adsLoadSteps(PX_STEPS, PX.step || 0) }) : adsLoadOff('ppcn')));
+const PX_STEPS = ['Listing Health', 'Weekly figures', 'Orders and ad units', "Amazon's day totals", 'Figures day by day'];
+// THE DAY-BY-DAY FIGURES COME LAST (22 Dec 2026): they are in memory only (WDAY), so on the first opening the stored weeks are
+// there well before them, and the page drew the periods, the totals and the table of any dates that are not whole weeks as "$0"
+// and "no data" until last night's run was in. Until then the page is loading. PX.night: that first run is being read.
+const pxWaiting = () => !!(PX.night || (PX.loading && !Object.keys(WDAY.rows).length));
+const pxLoadScreen = empty => adsKit(() => (empty && pxWaiting() ? adsLoadOn('ppcn', { steps: adsLoadSteps(PX_STEPS, PX.step || 0) }) : adsLoadOff('ppcn')));
 // Draw the whole page into panePpcn from PX and the stores; focusSel = a selector to focus afterwards (the search box).
 function pxRender(focusSel) {
   const pane = $('panePpcn');
@@ -2416,7 +2420,7 @@ function pxRender(focusSel) {
   PX_INFO = {};
   const old = pane.querySelector('.px-tw'), sc = old ? [old.scrollLeft, old.scrollTop] : null;
   const cm = PX.mode === 'cols';
-  const empty = !Object.keys(WEEKLY.rows).length && !Object.keys(WDAY.rows).length;
+  const empty = pxWaiting() || (!Object.keys(WEEKLY.rows).length && !Object.keys(WDAY.rows).length);
   const ctx = pxCtx();
   // Every chip but All keeps to the live products: discontinued and inactive rows only ever show under All.
   const filtered = ctx.found.filter(e => (PX.chip === 'all' || (!e.old && !e.disc)) && PX_FILTERS[PX.chip][1](e.st));
@@ -2577,7 +2581,7 @@ function pxRender(focusSel) {
   const whyIn = whyT && shown.some(e => e.key === PX.why.anchor);
   const whySolo = whyT && !whyIn && !empty ? `<div class="pw-solo">${pwDrawer(ctx)}</div>` : '';
   const table = empty
-    ? `<div class="px-empty">${PX.loading ? 'Loading the PPC figures…' : 'No PPC figures stored yet. Open the old view (link at the top right) and press Refresh, or wait for tonight’s run.'}</div>`
+    ? `<div class="px-empty">${pxWaiting() ? 'Loading the PPC figures…' : 'No PPC figures stored yet. Open the old view (link at the top right) and press Refresh, or wait for tonight’s run.'}</div>`
     : `${whySolo}<div class="px-tw${PX.anim ? ' px-swap' : ''}${whyIn ? ' px-tw-open' : ''}">${cm ? pxColTable(shown, ctx) : pxRangeTable(shown, ctx, tot)}</div>${foot}`;
   // The trend chart sits between the dates and the table it summarises: pick the dates, see the shape, read the rows.
   const inView = (PX.q.trim() ? `“${PX.q.trim()}” · ` : '') + (PX.brand === 'ALL' ? 'Both brands' : BRAND_NAME[PX.brand] || PX.brand)
@@ -2609,16 +2613,15 @@ function pxRender(focusSel) {
   // With "Falling 30%+" on, say what to do with the list: every row's name and "Why?" open the breakdown.
   const hint = PX.chip === 'fall' && !empty ? `<div class="px-hint">${PW_IC.spark}<span><b>${filtered.length} product${filtered.length === 1 ? '' : 's'} fell 30%+.</b> Click a name or <b>Why?</b> to split the fall into traffic, conversion, price, ad spend, stock and Buy Box.</span></div>` : '';
 
-  // THE SUMMARY (UI 4, 17 Dec 2026): the brand cards, the period cards and the totals strip, under the table in one section that
-  // folds; open or shut is remembered in this browser (PX_SUM_KEY). Every figure in it is worked out exactly as before.
+  // THE SUMMARY (UI 4, 17 Dec 2026): the brand cards, the period cards and the totals strip, in one section that folds; open or
+  // shut is remembered in this browser (PX_SUM_KEY). At the top of the page, over the table, since 22 Dec 2026 (Vishesh).
   const sumOpen = pxSumOpen();
   const summary = `<details class="px-sum" id="pxSum"${sumOpen ? ' open' : ''}><summary>Summary <span>by brand · periods · totals${cmpI.d ? ' · ' + pxEsc(cmpI.d) : ''}</span></summary>`
     + `<div class="px-sum-in">${bcards}${empty ? '' : pcap}${pxCards(allAsins)}${strip}</div></details>`;
 
   // --- draw ---
-  // Stage 6, one page layout; UI 4 (17 Dec 2026) puts the table first: Header · Data line · Controls · the table with its dates ·
-  // Summary (brands, periods, totals; folds) · Ads by campaign type · Do this first (the recommendations) · Trends & what moved ·
-  // Footer.
+  // Stage 6, one page layout: Header · Data line · Controls · Summary (brands, periods, totals; folds) · the table with its
+  // dates · Ads by campaign type · Do this first (the recommendations) · Trends & what moved · Footer.
   const pkHead = typeof pkHeader === 'function' ? `<div class="pk-head">${pkHeader('ppcn')}</div>` : '';
   const pkFoot = typeof pkFooter === 'function' ? `<div class="pk-foot">${pkFooter('ppcn')}</div>` : '';
   pane.innerHTML = `<div class="px-main">${pkHead}
@@ -2626,8 +2629,8 @@ function pxRender(focusSel) {
     <div class="px-ph"><div class="px-tb">${fresh}</div><span class="px-note">Click a product’s name for <b>Why did it move?</b> · press <kbd>/</kbd> to search · <a class="px-link" href="#weekly" data-px="old" title="The retired PPC &amp; Organic screen, kept for the change-over">old view</a></span></div>
     <div class="px-card px-toolbar"><div class="px-tb">${viewSeg}<span class="px-vsep"></span>${brandSeg}${lvl}${search}${empty ? '' : pxParSel(ctx)}${showBtn}<button class="px-btn" data-px="csv">Download</button>${typeof pkExportBtn === 'function' ? pkExportBtn('ppcn', pxXlSpec, 'pxXl') : ''}</div>
       <div class="px-row2">${chips}</div>${PX.pop === 'show' ? pxShowPop() : ''}</div>
-    <div class="px-card px-flush px-tcard">${hbar}${warn}${hint}${table}</div>
-    ${summary}${empty ? '' : pxTypeCard(ctx)}${empty ? '' : pxRecsCard(ctx)}
+    ${summary}<div class="px-card px-flush px-tcard">${hbar}${warn}${hint}${table}</div>
+    ${empty ? '' : pxTypeCard(ctx)}${empty ? '' : pxRecsCard(ctx)}
     ${endSec}${pkFoot}</div>`;
   adsAsOfPaint('pxAsOf', PX.brand === 'ALL' ? adBrands() : [PX.brand], PX.brand);   // the "Data as of" bar (ads/ads-numbers.js)
   pxLoadScreen(empty);
@@ -3194,6 +3197,9 @@ async function ensurePpcn() {
   // the Ad Console, one read every ten minutes whichever screen asks.
   try { await tMatchEnsure(); } catch (e) { /* the workbook figures stay */ }
   PX.loading = false;
+  // The first opening: the page waits for last night's run too (pxWaiting), when it is going to be read.
+  PX.night = !Object.keys(WDAY.rows).length && !W_BUSY && Date.now() - W_NIGHT_RUN > 600000;
+  PX.step = 4;
   pxRender();
   pxImages();                                       // pictures fill in when they arrive
   pxAmzFill();                                      // parents Listing Health does not know, from Amazon
@@ -3206,6 +3212,7 @@ async function ensurePpcn() {
     let from = '';
     try { from = await wNightly(); } catch (e) { /* whatever is stored stays on screen */ }
     PX.msg = '';
+    PX.night = false;
     if (TAB_NOW === 'ppcn') pxRender();          // (the old tab's WEEKLY.at is its own; not written here)
     pxAmzFill();                                  // ASINs the night added, if Listing Health does not know them
   }

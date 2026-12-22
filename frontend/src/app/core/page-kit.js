@@ -1325,7 +1325,7 @@ const PK_PAGES = {
   daypart: { t: 'Dayparting', q: 'Which hours deserve more or less?', how: 'dpLegendBtn',
     soon: ['Auto: Sellora\'s hourly job on the new server applies the schedule by itself (Demo data shows a preview)'] },
   invguard: { t: 'Inventory Guard', q: 'Which ads run on products that can\'t ship, or should run more?', how: 'igLegendBtn',
-    soon: ['In FC transfer: needs the backend to store FC transfer with the stock; Demo data shows it'] },
+    soon: [] },   // FC transfer comes with the stock since 17 Dec 2026; where a stock read has none, its box and cards say so
   deals: { t: 'Deal Calendar', q: 'What promotions are planned?',
     how: 'The plan is what you type: one cell per parent and Monday-to-Sunday week (PED, coupon, deal, best deal, lightning deal or price discount, the discount and who owns it). Amazon\'s Deal Recommendations, imported from their CSV, are kept apart and never drawn as a running deal. Completed lists the deals whose last day has passed, with the sales of their days.',
     soon: [] },

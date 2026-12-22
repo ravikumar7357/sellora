@@ -336,6 +336,16 @@ own error with "Try again" takes over. ✨ off: the same card, still. A page ask
 takes it away with `adsLoadOff(tab)` just before it draws; no page outside Advertising uses it.
 `tests/sellora-ads-loading-chrome-test.js` opens all 11 pages with slow reads and with failing reads.
 
+**Figures that said the wrong thing (22 Dec 2026):** four Advertising pages, each checked by
+`tests/sellora-ads-figures-chrome-test.js` in headless Chrome:
+
+- Dayparting: "When customers buy" follows the period button (it always read 30 days, whatever the button said).
+- Product Performance: the loading screen stays until the figures day by day are in too (before, "$0" and "no data" showed
+  meanwhile), and the foldable Summary (By brand, Periods, the totals strip) is at the top, above the table.
+- Search Term Analysis: the summary cards, the brand split and the Excel totals add up the terms the search box and the
+  filters leave, not the whole account.
+- Inventory Guard: no more "FC transfer is still coming" at the foot of the page; it has come with the stock since 17 Dec.
+
 ## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 
 The menu is a column down the left on every page (`src/index.html` `#sideNav`; the looks in `src/styles.css` "THE
