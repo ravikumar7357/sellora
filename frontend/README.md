@@ -437,7 +437,7 @@ opens every page at seven widths and fails when a date button is cut off or cove
 - **A pinned table header stays under the bar** when what stands above the table changes height with no scroll (a message goes, a
   box gets a second line, the top bar gets compact): the layout asks the grid to place it again (`gridPins`; `pin` in the build's
   hook, core/grid.js `pkGridPin`). The lines of `brief` are marked at once when the page draws them (`changed`), not with the next
-  pass, so nothing above a table changes its height twice.
+  pass, so nothing above a table changes its height twice (the boxes keep the room of their longest line, `--sx-q`).
 
 `tests/sellora-ads-clean-chrome-test.js` opens the 11 pages and checks all three.
 
