@@ -46,6 +46,16 @@ eq('…a page that does not count rows (N-Gram, Placement)', L.tgtLineText(2, nu
 ['Hold · Too early: about 92 more clicks to tell', 'Selling', 'Not judged yet: new'].forEach(t => ok(`no chip for: ${t}`, !L.isNotJudged(t)));
 ok('the Overview\'s nightly lines go to the dot', ['Up to date — nightly run of 15 Dec', 'Brought in nightly run of 15 Dec. Sales data ends 12 Dec — the nightly job may be stuck.', 'Nothing new from last night\'s run — showing what was stored.'].every(L.isNightlyMsg));
 ok('…its other messages stay on the page', !L.isNightlyMsg('Could not load the campaign figures'));
+// a line under a figure, cut to a few words (22 Dec 2026): all of it when short, else its first clause that says something
+eq('a short line stays whole', L.shortLine('0 raise · 0 lower'), '0 raise · 0 lower');
+eq('…a long one: its first clause', L.shortLine('$190 spend in 8 search terms, each counted once · 3 no sales, 0 over break-even.'), '$190 spend in 8 search terms');
+eq('…or the first one that is short', L.shortLine('One product reached through several targets · $109 of overlap cost, all provisional (no unit cost or target).'), '$109 of overlap cost');
+eq('…never the end of a sentence, never one word', L.shortLine('Approve, then download as an Amazon bulk file.'), '');
+eq('…nothing when no clause is short', L.shortLine('Needs a unit cost or a target ACoS to judge what sells under target.'), '');
+eq('the first parts of a line of figures', L.firstParts('4 products run out · spend at risk $1,134 · sales at risk $6,962 · inbound would fix 0 if it arrives in time', 3), '4 products run out · spend at risk $1,134 · sales at risk $6,962');
+eq('the chip of a window still coming in', L.winChip('Last 7 days, 14 – 20 Dec: sales still coming in.'), 'Sales still coming in');
+eq('…of a 14- or 60-day window', L.winChip("14 days, 7 – 20 Dec: its last days' sales are not all in."), "Its last days' sales are not all in");
+ok('what could not be read or done stays on the page', ['Could not read the history: no answer', 'No decisions yet: they need the 7-day placement reports', 'Nothing to export.', 'Pick a From date on or before the To date.', '✗ Could not read'].every(L.isBadMsg) && !L.isBadMsg('Decisions judged on settled days, 14 Nov – 13 Dec'));
 ok('a page that says it is loading counts as loading', ['Loading the search terms…', 'Asking Amazon…', "Bringing in last night's figures…"].every(L.isBusyMsg) && !L.isBusyMsg('Up to date'));
 
 console.log('== 2. the contract with the page (frontend/src) ==');
@@ -78,6 +88,9 @@ const PIECES = [
   ['…its note', 'px-note'], ['…its busy pill', 'px-busy'], ['…its stale pill', 'px-stale'], ['…its Download', 'data-px="csv"'], ['…its old view link', 'data-px="old"'],
   ['the profile menu (UI 6)', 'id="profMenu"'], ['the top bar\'s test pill slot (UI 6)', 'id="envSlot"'], ['the Guide', 'id="guideBtn"'], ['Sign out', 'id="logoutBtn"'],
   ['the page title', 'id="pageTitle"'], ['the top bar', 'class="topbar"'], ['the Demo data switches', 'data-dpdemo'], ['', 'data-igdemo'],
+  ['the notes\' places (22 Dec 2026): a card\'s line under its name', '<div class="tt"><b'], ['', 'sta-warnline'], ['', 'sta-winnote'], ['', 'plx-tags'], ['', 'ig-both'], ['', 'ig-lost'], ['', 'dp-both'], ['', 'dp-empty'],
+  ['', 'adh-notes'], ['', 'adh-srcs'], ['', 'adx-cmiss'], ['', 'adx-ch-sub'], ['', 'px-cap'], ['', 'yoy-sec-sub'], ['', 'camps-split'], ['', 'sta-stat-p'], ['', 'sta-bline'],
+  ['the locked Apply buttons\' marks', 'pk-locked'], ['', 'ig-locked'], ['', 'dp-locked'], ['', 'plx-apply'], ['', "'Waiting for: '"], ['Product Performance\'s view and parent', 'px-view'], ['', 'id="pxPar"'],
   ['the page kit\'s explainer', 'data-pkhow'], ['the kit\'s header', 'data-pkhead'], ['the export to Excel', 'pkExportBtn'],
 ];
 PIECES.forEach(([what, s]) => ok(`the page still has ${what || s} (${s})`, SRC.includes(s)));
@@ -103,7 +116,7 @@ WORDS.forEach(([what, s]) => ok(`the page still says ${what || JSON.stringify(s)
 ok('the ERP data preview\'s pill still starts "TEST LINK · " (vendor/erp-data/layer.js)',
   fs.readFileSync(path.join(FRONT, 'vendor', 'erp-data', 'layer.js'), 'utf8').includes("'TEST LINK · "));
 // the names the build's read-only hook reads (scripts/assemble.js LAYOUT_HOOK): top-level in the app's one module
-[['TAB_NOW', 'var'], ['auth', 'const'], ['ADS_ASOF', 'const'], ['ADS_ASOF_OLD', 'const'], ['sdToday', 'function'], ['PK_PAGES', 'const'], ['STA_LOADING', 'let'], ['PX', 'let']]
+[['TAB_NOW', 'var'], ['auth', 'const'], ['ADS_ASOF', 'const'], ['ADS_ASOF_OLD', 'const'], ['sdToday', 'function'], ['PK_PAGES', 'const'], ['STA_LOADING', 'let'], ['PX', 'let'], ['staApplySteps', 'function'], ['pkGridPin', 'function']]
   .forEach(([n, k]) => ok(`the hook's ${n} is still a top-level ${k} of the app`, new RegExp(`^${k} ${n}\\b`, 'm').test(APP)));
 ok('last night\'s dates keep their shape: ADS_ASOF.bars maps an element id to { brands, … }',
   /bars: new Map\(\)/.test(APP) && /ADS_ASOF\.bars\.set\(id, \{ brands:/.test(APP) && /d\[b\] = \{ sales: .*, ads: /.test(APP));
@@ -158,10 +171,21 @@ console.log('== 4. Data notes and the same names (UI review, 21 Dec 2026) ==');
     /:is\(#campsMsg \.camps-note,#campsMsg \.sta-dash\[title\*="side run"\],\.sta-smallline\):not\(\.sx-copy \*\)\{display:none !important\}/.test(layCss)
     && /html\.sx-on:not\(\.sx-admin\) \.sx-notes\{display:none !important\}/.test(layCss));
   ok('…the Demo data buttons never in the bar while off (an admin has them in Data notes)', /html\.sx-on body\.sx-ads \.sx-bar :is\(#dpDemoBtn,#igDemoBtn\)\[aria-pressed="false"\]/.test(layCss) && /DEMO_BTN = \{ daypart: '#dpDemoBtn', invguard: '#igDemoBtn' \}/.test(layJs));
+  ok('…Data notes is an item of the ⋯ menu, its pop-up beside the menu (22 Dec 2026)', /menu\.appendChild\(b\);\s*more\.appendChild\(pop\);/.test(layJs) && /btn\('sx-notes sx-notes-btn'/.test(layJs));
   ok('…the notes it hides are still the page\'s own (Campaigns\' portfolio note, the small-terms line)', /class="camps-note"/.test(rd('campaigns.js')) && /side run/.test(rd('campaigns.js')) && /class="sta-smallline"/.test(rd('search-terms.js')));
   ok('ACoS and TACoS spelled so on the Overview\'s tiles and chart', /\['tacos', 'tacos', 'TACoS', 0\]/.test(rd('ads-charts.js')) && /ACoS &amp; TACoS<\/text>/.test(rd('ads-charts.js')) && !/'TACOS'|>TACOS|TACOS</.test(rd('ads-charts.js')));
   ok('…and ACoS in Placement\'s table header', />ACoS<\/th>/.test(rd('placement.js')) && !/>ACOS<\/th>/.test(rd('placement.js')));
   ok('Overview: "Out of stock, still spending" links to Inventory Guard\'s list, a link only (no write)', /class="adt-sk-see" href="#invguard\?box=oos/.test(rd('ads-health.js')));
+}
+
+console.log('== 5. a locked "Apply to Amazon" is hidden by the page\'s own marks only (cleaner pages, 22 Dec 2026) ==');
+{
+  const css = layCss.replace(/\/\*[\s\S]*?\*\//g, ''), i = css.indexOf('.pk-acts:has(.pk-locked)'), rule = css.slice(css.lastIndexOf('}', i) + 1, css.indexOf('}', i) + 1);
+  const sels = rule.slice(0, rule.indexOf('{')).split(/,\s*\n/).map(x => x.trim());
+  ok('every rule that hides an Apply button asks for the lock itself (a "waiting for" line, a disabled button and its reason), so the button is back once the lock is gone',
+    sels.length === 5 && /display:none !important/.test(rule) && sels.every(x => /:has\(\.(?:pk|ig|dp)-locked\)|\[disabled\]/.test(x)), sels.join(' | '));
+  ok('…and no other rule hides one', (css.match(/pk-apply|data-igact="apply"|data-dpamz|plx-apply|stDlgApply|stRlApply/g) || []).length === 6);
+  ok('…the script hides none by itself (it only reads the locks, for the ⓘ)', !/pk-apply|data-dpamz|stDlgApply|stRlApply/.test(layJs));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
