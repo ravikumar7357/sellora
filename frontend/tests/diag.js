@@ -41,7 +41,7 @@ const WATCH = `(() => {
       const pin = await ev(`(() => { const g = document.querySelector('#paneSt .pkg'); return { gt: Math.round(g.getBoundingClientRect().top), ht: Math.round(g.querySelector('.tabulator-header').getBoundingClientRect().top), line: Math.round(document.querySelector('#paneSt .sx-bar').getBoundingClientRect().bottom), fb: Math.round(g.querySelector('.tabulator-footer').getBoundingClientRect().bottom) }; })()`);
       const log = await ev('window.__diag()'), bad = Math.abs(pin.ht - pin.line) > 2 || pin.fb > 901;
       console.log(`@@RES ${k}.${n} ${bad ? 'BAD' : 'ok'} ${JSON.stringify(pin)} ${log.length}`);
-      if (bad || n < 2) log.forEach(x => console.log(`@@T ${k}.${n} ${JSON.stringify(x).slice(0, 900)}`));
+      if (bad || n < 1) log.forEach(x => console.log(`@@T ${k}.${n} ${JSON.stringify(x).slice(0, 900)}`));
     } catch (e) { console.log(`@@ERR ${k}.${n} ${String(e && e.message).slice(0, 300)}`); }
   }
   burn.forEach(b => b.kill());
