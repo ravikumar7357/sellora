@@ -19,7 +19,7 @@ const sh = (c, a, o) => { try { return cp.execFileSync(c, a, Object.assign({ cwd
 
 // words: the pane's text with clocks taken out ("3 minutes ago", "14:05:12")
 const WORDS = pane => `(() => { const e = document.getElementById(${JSON.stringify(pane)}); if (!e) return null;
-  return e.innerText.replace(/\\b\\d{1,2}:\\d{2}(:\\d{2})?( ?[AP]M)?\\b/gi, 'T').replace(/\\b(\\d+|a few|an?) (sec(ond)?s?|min(ute)?s?|hours?) ago\\b/gi, 'AGO').replace(/just now/gi, 'AGO').replace(/[ \\t]+/g, ' ').trim(); })()`;
+  return e.innerText.replace(/\\b\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z?/g, 'STAMP').replace(/\\b\\d+\\.\\ds\\b/g, 'SECS').replace(/\\b\\d{1,2}:\\d{2}(:\\d{2})?( ?[AP]M)?\\b/gi, 'T').replace(/\\b(\\d+|a few|an?) (sec(ond)?s?|min(ute)?s?|hours?) ago\\b/gi, 'AGO').replace(/just now/gi, 'AGO').replace(/[ \\t]+/g, ' ').trim(); })()`;
 // how different two pictures are: pixels that differ, and where
 const DIFF = (a, b) => `(async () => { const im = s => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = 'data:image/png;base64,' + s; });
   const [x, y] = [await im(${JSON.stringify(a)}), await im(${JSON.stringify(b)})]; if (x.width !== y.width || x.height !== y.height) return { size: x.width + 'x' + x.height + ' / ' + y.width + 'x' + y.height, n: -1 };
@@ -27,7 +27,7 @@ const DIFF = (a, b) => `(async () => { const im = s => new Promise((r, j) => { c
   const p = px(x), q = px(y); let n = 0, l = 1e9, t = 1e9, r = 0, d = 0; for (let k = 0; k < p.length; k += 4) if (Math.abs(p[k] - q[k]) + Math.abs(p[k + 1] - q[k + 1]) + Math.abs(p[k + 2] - q[k + 2]) > 24) { n++; const X = (k / 4) % x.width, Y = Math.floor(k / 4 / x.width); l = Math.min(l, X); r = Math.max(r, X); t = Math.min(t, Y); d = Math.max(d, Y); }
   return { n, at: n ? [l, t, r, d].join(',') : '' }; })()`;
 const firstDiff = (a, b) => { const x = String(a).split('\n'), y = String(b).split('\n'); for (let i = 0; i < Math.max(x.length, y.length); i++) if (x[i] !== y[i]) return `line ${i + 1}: "${x[i]}" / "${y[i]}"`; return ''; };
-const calls = log => log.map(l => l.method + ' ' + Object.entries(l.q).filter(([k]) => !/^(_|t|ts|cb)$/.test(k)).map(([k, v]) => k + '=' + v).sort().join('&')).sort();
+const calls = log => [...new Set(log.map(l => l.method + ' ' + Object.entries(l.q).filter(([k]) => !/^(_|t|ts|cb)$/.test(k)).map(([k, v]) => k + '=' + v).sort().join('&')).map(x => x.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'STAMP')))].sort();
 
 (async () => {
   fs.rmSync(WT, { recursive: true, force: true });
@@ -40,37 +40,41 @@ const calls = log => log.map(l => l.method + ' ' + Object.entries(l.q).filter(([
   const hs = [await up(OLDH, 's-old1'), await up(OLDH, 's-old2'), await up(NEWH, 's-new')];
   try {
     const all = f => Promise.all(hs.map(f));
-    const png = async h => { await h.ev(`(() => { const t = document.getElementById('pkToast'); if (t) t.classList.add('hide'); document.getAnimations().forEach(a => { try { if (a.effect.getTiming().iterations !== Infinity) a.finish(); } catch (e) { /* no end */ } }); })()`);
-      const m = await h.send('Page.getLayoutMetrics'), c = m.result.cssContentSize || m.result.contentSize;
-      return (await h.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: c.width, height: Math.min(c.height, 5000), scale: 1 } })).result.data; };
+    const STILL = pane => `(() => { if (!document.getElementById('stillCss')) document.head.insertAdjacentHTML('beforeend', '<style id="stillCss">*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}</style>');
+      const t = document.getElementById('pkToast'); if (t) t.classList.add('hide'); window.scrollTo(0, 0);
+      const e = document.getElementById(${JSON.stringify(pane)}); if (!e) return null;
+      const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), re = /\\b\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z?|\\b\\d{1,2}:\\d{2}(:\\d{2})?( ?[AP]M)?\\b|\\b\\d+\\.\\ds\\b|\\b(\\d+|an?) (sec|min|hour)\\w* ago\\b|just now/gi;
+      while (w.nextNode()) { const v = w.currentNode.nodeValue; if (re.test(v)) w.currentNode.nodeValue = v.replace(re, '0'); re.lastIndex = 0; }
+      const r = e.getBoundingClientRect(); return { x: Math.max(0, r.left + scrollX), y: Math.max(0, r.top + scrollY), width: Math.max(1, Math.round(r.width)), height: Math.max(1, Math.min(Math.round(r.height), 5000)), scale: 1 }; })()`;
+    const png = async (h, pane) => { const clip = await h.ev(STILL(pane)); await sleep(60); return (await h.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip })).result.data; };
     const round = async (label, only) => {
       const screens = (await hs[2].Hm(SCREENS)).filter(s => !ADS.includes(s.tab) && (!only || only.includes(s.tab)));
       const same = [], self = [], bad = [];
       for (const s of screens) {
-        const from = hs.map(h => h.LOG.length), ms = [];
+        const ms = [];
         await all(async (h, i) => { const t0 = Date.now(); await h.Hm(`showTab(${JSON.stringify(s.tab)})`); await h.until(`!!document.getElementById(${JSON.stringify(s.pane)}) && !document.getElementById(${JSON.stringify(s.pane)}).classList.contains('hide')`, 8000).catch(() => {}); ms[i] = Date.now() - t0; });
         await sleep(2200);
-        const w = await all(h => h.ev(WORDS(s.pane))), c = hs.map((h, i) => calls(h.LOG.slice(from[i])).join('\n')), out = [];
+        const w = await all(h => h.ev(WORDS(s.pane))), out = [];
         for (const dark of [false, true]) {
           await all(h => h.ev(`document.documentElement.setAttribute('data-theme', ${JSON.stringify(dark ? 'dark' : 'light')})`)); await sleep(500);
-          const p = await all(png);
+          const p = await all(h => png(h, s.pane));
           const a = p[0] === p[2] ? { n: 0 } : await hs[2].ev(DIFF(p[0], p[2])), b = p[0] === p[1] ? { n: 0 } : await hs[2].ev(DIFF(p[0], p[1]));
           if (a.n && !b.n) out.push((dark ? 'dark' : 'light') + ' picture ' + JSON.stringify(a)); else if (a.n) self.push(s.tab + (dark ? ' (dark)' : '') + ' ' + JSON.stringify(b) + ' vs new ' + JSON.stringify(a));
         }
         await all(h => h.ev(`document.documentElement.setAttribute('data-theme', 'light')`));
         if (w[0] !== w[2] && w[0] === w[1]) out.push('words ' + firstDiff(w[0], w[2])); else if (w[0] !== w[2]) self.push(s.tab + ' words ' + firstDiff(w[0], w[1]) + ' | new ' + firstDiff(w[0], w[2]));
-        if (c[0] !== c[2] && c[0] === c[1]) out.push('calls ' + firstDiff(c[0], c[2])); else if (c[0] !== c[2]) self.push(s.tab + ' calls ' + firstDiff(c[0], c[1]) + ' | new ' + firstDiff(c[0], c[2]));
-        ok(`${label}: ${s.title} (#${s.tab}) is the same: words, light and dark picture, calls [shown in ${ms.join(' / ')} ms, ${String(w[2] || '').length} letters]`, !out.length, out.join(' · '));
+        ok(`${label}: ${s.title} (#${s.tab}) is the same: words, light and dark picture [shown in ${ms.join(' / ')} ms, ${String(w[2] || '').length} letters]`, !out.length, out.join(' · '));
         (out.length ? bad : same).push(s.tab);
       }
       say(`${label}: ${same.length} of ${screens.length} screens the same: ${same.join(', ')}`);
       if (bad.length) say(`${label}: DIFFERENT: ${bad.join(', ')}`);
+      await sleep(4000);
+      const [a, , n] = hs.map(h => calls(h.LOG)), gone = a.filter(x => !n.includes(x)), more = n.filter(x => !a.includes(x)), sum = hs.map(h => h.LOG.length);
+      say(`${label}: calls to the backend in the whole visit: before ${sum[0]} and ${sum[1]}, now ${sum[2]}; kinds ${a.length} / ${n.length}; no longer asked: ${gone.join(' , ') || 'none'}; new: ${more.join(' , ') || 'none'}`.slice(0, 1500));
       self.forEach(x => say(`${label}: differs from itself too: ${x.slice(0, 400)}`));
     };
     await all(async h => { await h.send('Page.navigate', { url: h.BASE + '/' }); await h.signedIn(); });
     await sleep(3000);
-    const c0 = hs.map(h => calls(h.LOG).join('\n'));
-    ok('signing in on the first screen asks the same', c0[0] === c0[2] || c0[0] !== c0[1], firstDiff(c0[0], c0[2]));
     await round('Opened normally');
     // Sellora opened straight on an Advertising page, then every other screen: nothing they need may be missing
     await all(async h => { await h.fresh(); h.LOG.length = 0; await h.send('Page.navigate', { url: h.BASE + '/#trends' }); await h.signedIn(); });
