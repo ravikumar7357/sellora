@@ -35,7 +35,9 @@ const calls = log => log.map(l => l.method + ' ' + Object.entries(l.q).filter(([
   sh('git', ['worktree', 'add', '--detach', WT, OLD]);
   sh(process.execPath, ['frontend/scripts/assemble.js'], { cwd: WT });
   const OLDH = require(path.join(WT, 'frontend/tests/sellora-variation-harness.js'));
-  const hs = [await OLDH.start({ out: path.join(os.tmpdir(), 's-old1') }), await OLDH.start({ out: path.join(os.tmpdir(), 's-old2') }), await NEWH.start({ out: path.join(os.tmpdir(), 's-new') })];
+  // the first Chrome of a fresh machine can take over the harness's 15 seconds: tried again
+  const up = async (Hx, out) => { for (let i = 0; ; i++) { try { return await Hx.start({ out: path.join(os.tmpdir(), out) }); } catch (e) { if (i > 3) throw e; console.log('  (Chrome tried again: ' + e.message + ')'); await sleep(2000); } } };
+  const hs = [await up(OLDH, 's-old1'), await up(OLDH, 's-old2'), await up(NEWH, 's-new')];
   try {
     const all = f => Promise.all(hs.map(f));
     const png = async h => { await h.ev(`(() => { const t = document.getElementById('pkToast'); if (t) t.classList.add('hide'); document.getAnimations().forEach(a => { try { if (a.effect.getTiming().iterations !== Infinity) a.finish(); } catch (e) { /* no end */ } }); })()`);
