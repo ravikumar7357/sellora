@@ -87,6 +87,7 @@ async function ensurePlc() {
     });
     await Promise.all([one, staLoad().catch(() => { /* the decisions say what is missing */ })]);
   }
+  if (typeof staMoreFor === 'function') await staMoreFor();
   renderPlc();
   renderPlx();
 }

@@ -432,6 +432,7 @@ async function ensureNgram() {
   staRangeAdopt();
   renderNg();
   try { await staLoadSure(); } catch (e) { ST.loadErr = String((e && e.message) || e); }
+  if (typeof staMoreFor === 'function') await staMoreFor();
   renderNg();
 }
 // After a change made anywhere (the review list, the lists): drawn again when on screen.
