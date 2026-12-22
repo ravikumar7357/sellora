@@ -258,7 +258,7 @@ if (require.main === module) (async () => {
   {
     const C = ads({ vals: { tSpan: '1' } });
     trendStore(C, '2026-11-23', '2026-11-21');
-    C.run('T_SPAN_TOUCHED = true; renderTrends()');
+    C.run('renderTrends()');
     const keys = C.run('tSeries().keys');
     ok('Last full week = 15–21 Nov (the week of 22–28 Nov has sales on 22 and 23 Nov only)', JSON.stringify(keys) === '["2026-11-15"]', JSON.stringify(keys));
     ok('the card says "sales data ends 23 Nov"', /sales data ends 23 Nov/.test(strip(C.els.tKpis.innerHTML)), strip(C.els.tKpis.innerHTML).slice(0, 200));
@@ -270,7 +270,7 @@ if (require.main === module) (async () => {
     // Up to date: no note.
     const D = ads({ vals: { tSpan: '1' } });
     trendStore(D, '2026-11-29', '2026-11-28');
-    D.run('T_SPAN_TOUCHED = true; renderTrends()');
+    D.run('renderTrends()');
     ok('sales to yesterday: Last full week is 22–28 Nov, and no "sales data ends"', JSON.stringify(D.run('tSeries().keys')) === '["2026-11-22"]' && !/sales data ends/.test(D.els.tKpis.innerHTML));
   }
 
@@ -292,7 +292,7 @@ if (require.main === module) (async () => {
     ok('the same stretch: Sales, Ad spend and ACoS the same on both', f.bS && f.bS === f.oS && f.bA === f.oA && f.bC === f.oC, JSON.stringify(f));
     ok('the chart names its days', /Overall [\d]+ [A-Z][a-z]{2} – [\d]+ [A-Z][a-z]{2}/.test(f.o), f.o.slice(0, 80));
     // The stretch picked by hand: the chart follows it (it used to stay on the stretch the page opened on).
-    C.run(`T_SPAN_AUTO = { n: 26, weeks: 30 }; T_SPAN_TOUCHED = true; $('tSpan').value = '13'; renderTrends()`);
+    C.run(`$('tSpan').value = '13'; renderTrends()`);
     f = fig(C);
     ok('the stretch picked by hand: still the same figures', f.bS === f.oS && f.bA === f.oA && f.bC === f.oC, JSON.stringify(f));
     // While the nightly run waits, nothing is half merged: TREND is untouched until every call is back.

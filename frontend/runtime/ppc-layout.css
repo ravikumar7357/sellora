@@ -464,7 +464,7 @@ html.sx-on body.sx-ads #panePpch .sta-sum>div:last-child>b{overflow:hidden;text-
  *          each section heading; the picked segment in the bar in the brand's tint. This undoes, on purpose, two lines of
  *          UI 1 (17 Dec): "plain cards" and "sparklines in one colour"
  *   bar    on a laptop-wide window (up to 1560 px) the date button keeps what is picked and drops the days (they stay in its
- *          tip and in the page's data line), Saved views and the search box start a little narrower, so most bars keep to
+ *          tip and in the page's data line; the Overview keeps them), Saved views and the search box start a little narrower, so most bars keep to
  *          one row; a page with more filters than room (N-Gram, Dayparting) puts Saved views on a second row, its buttons
  *          on the right level with the first */
 html.sx-on body.sx-ads .main{--sx-gap:32px;--sx-pad:20px;
@@ -544,6 +544,8 @@ html.sx-on body.sx-ads #paneInvguard .sta-msg.ig-both{display:block}
 html.sx-on body.sx-ads .sx-bar{align-items:flex-start}
 @media (max-width:1560px){
   html.sx-on body.sx-ads .sx-bar .sx-date-btn .sx-dl-s{display:none}
+  /* the Overview has the room, and "Yesterday" is not clear without its date (India's morning is still the day before at Amazon) */
+  html.sx-on body.sx-ads #paneTrends .sx-bar .sx-date-btn .sx-dl-s{display:inline}
   html.sx-on body.sx-ads .sx-bar .sx-search{flex-basis:130px;min-width:130px}
   html.sx-on body.sx-ads .sx-bar .sx-views select{max-width:136px}
   html.sx-on body.sx-ads .sx-bar .sx-views .pk-viewsave{padding-left:10px;padding-right:10px}

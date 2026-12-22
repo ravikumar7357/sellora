@@ -346,6 +346,23 @@ takes it away with `adsLoadOff(tab)` just before it draws; no page outside Adver
   filters leave, not the whole account.
 - Inventory Guard: no more "FC transfer is still coming" at the foot of the page; it has come with the stock since 17 Dec.
 
+**The Overview opens on Yesterday, never on old figures (22 Dec 2026):** before, it opened on 26 weeks drawn from an old saved
+copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 6 to 12 seconds later. Now:
+
+- Every new visit (the page loaded again, or Amazon's day changed) opens on **Yesterday**, with its date on the button at every
+  window width. A range picked on the Overview stays for the visit and follows you to the other Ads pages; one picked on
+  another Ads page no longer moves the Overview.
+- The loading screen stays until last night's figures are in, unless the figures held were read today and reach yesterday
+  (`tFresh` in `src/app/ads/account-trends.js`). The first visit of the day waits; the next ones are drawn at once from this
+  browser's own copy, `sellora.adsOverview.days.<email>` in localStorage (`tCopySave`, `tCopyLoad`). It has a name of its own on
+  purpose: Numbers Check in Sales reads `audit/trends`, which is left as it was.
+- Yesterday is compared with the **same day last week** ("vs Mon 14 Dec"); longer ranges still compare their last complete period
+  with the one before. Ad Sales says "still coming in", because Amazon adds sales to a click for days after it. The charts show
+  the 14 days up to yesterday.
+- Yesterday's sales not in yet: the last day that has them, called by its date ("latest: Sun 20 Dec"), never "yesterday".
+
+`tests/sellora-ads-overview-chrome-test.js` keeps everything the page draws and looks for old figures in it.
+
 ## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 
 The menu is a column down the left on every page (`src/index.html` `#sideNav`; the looks in `src/styles.css` "THE

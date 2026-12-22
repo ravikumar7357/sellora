@@ -74,6 +74,7 @@ let H = null;
   ok('change badges: Spend is grey (neither good nor bad)', /pk-chg-(neutral|flat)/.test(pillOf('spend').c), JSON.stringify(pillOf('spend')));
   ok('…ACoS and TACoS: down is good (green), up is bad (red)', ['acos', 'tacos'].every(k => { const p = pillOf(k); return !p.t || (/▼/.test(p.t) ? /pk-chg-good/.test(p.c) : /▲/.test(p.t) ? /pk-chg-bad/.test(p.c) : true); }), JSON.stringify([pillOf('acos'), pillOf('tacos')]));
   ok('…Sales and Orders: up is good, down is bad', ['sales', 'orders'].every(k => { const p = pillOf(k); return !p.t || (/▲/.test(p.t) ? /pk-chg-good/.test(p.c) : /▼/.test(p.t) ? /pk-chg-bad/.test(p.c) : true); }), JSON.stringify([pillOf('sales'), pillOf('orders')]));
+  await H.Hm(`tRangePick('13w')`);   // the page opens on Yesterday (22 Dec 2026): a large value needs a longer range
   const big = await ev(`(() => { const s = document.querySelector('#tBoxes [data-k="sales"] .adx-v>b'); const sh = s.querySelector('.pk-short'); return { t: s.textContent, tip: sh ? sh.title : '', v: Number(s.dataset.v) }; })()`);
   ok('large values short on a tile ("$856k"), the exact figure in its tip', /^\$[\d.]+[kMB]$/.test(big.t) && big.tip === '$' + Math.round(big.v).toLocaleString('en-US'), JSON.stringify(big));
   const stakeOv = await ev(`(() => { const c = document.querySelector('#tStake .pk-stake-chip'); return c ? { t: c.textContent, bg: getComputedStyle(c).backgroundColor, h: Math.round(c.getBoundingClientRect().height), tip: c.title } : null; })()`);
