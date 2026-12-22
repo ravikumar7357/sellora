@@ -2570,14 +2570,14 @@ function pxRender(focusSel) {
     // days one by one, so from mid-month last month's first days are gone: said, not left as a missing change)
     const [lo, hi] = pxRange(), bf = lo && hi ? pxPrevPlan(ctx.span) : null, today = hi >= pxToday(), days = (a, z) => adsKit(() => adsDaysTxt(a, z)) || pxFmtRange(a, z);
     const vs = !bf || today ? '' : bf.src !== 'none' ? ` compared with ${pxEsc(days(bf.lo, bf.hi))}`
-      : ctx.span.src === 'none' ? '' : bf.why === 'old' ? ', nothing to compare with: the weeks before are not held'
-        : WDAY.from ? `, nothing to compare with: the days before ${pxEsc(pxDM(WDAY.from))} are not kept day by day` : '';
+      : ctx.span.src === 'none' ? '' : bf.why === 'old' ? ', nothing before that to compare with'
+        : WDAY.from ? `, <span title="This page keeps the daily figures of about 45 days">nothing before ${pxEsc(pxDM(WDAY.from))} to compare with</span>` : '';
     hbar = '<div class="px-hbar"><div class="px-dchips" role="group" aria-label="Dates">'
       + Object.entries(PX_DATES).filter(([, v]) => !v[3])
         .map(([k, v]) => (k === 'month' && pxMon1() ? `<button class="px-dchip" disabled title="Today is the 1st: no day of this month is over yet">${v[0]}</button>`
           : `<button class="px-dchip" data-pxdk="${k}" data-pxdays="${pxEsc(pxDays(...v[1](pxToday())))}" aria-pressed="${PX.dkey === k}"${v[2] ? ` title="${pxEsc(v[2])}"` : ''}>${v[0]}</button>`)).join('')
       + `<button class="px-dchip" data-px="pop-date" aria-pressed="${PX.dkey === 'custom'}" aria-expanded="${PX.pop === 'date'}">${PX.dkey === 'custom' ? pxFmtRange(lo, hi) + ' ▾' : 'Custom ▾'}</button>${pxI('dates', 'Dates and what they are compared with', pxDatesNote(ctx))}</div>`
-      + `<div class="px-tb"><span class="px-rlabel"><b>${pxEsc(days(lo, hi))}${today ? ' (today so far)' : ''}</b>${vs}${tot.adTo ? ` · <span class="px-adto" title="The ad report runs a day behind sales: ad figures, organic and TACoS stop at ${pxEsc(pxDM(tot.adTo))}.">ads to ${pxEsc(pxDM(tot.adTo))}</span>` : ''}</span>`
+      + `<div class="px-tb"><span class="px-rlabel"><b>${pxEsc(days(lo, hi))}${today ? ' (today so far)' : ''}</b>${vs}</span>${tot.adTo ? `<span class="px-adto" title="The ad report runs a day behind sales: ad figures, organic and TACoS stop at ${pxEsc(pxDM(tot.adTo))}.">ads to ${pxEsc(pxDM(tot.adTo))}</span>` : ''}`
       + `<button class="px-colsum" data-px="split">${PX_IC_COLS}Split into columns <span class="px-ed">＋</span></button></div>`
       + (PX.pop === 'date' ? pxDatePop() : '') + '</div>';
   } else {

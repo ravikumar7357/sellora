@@ -175,7 +175,7 @@ console.log('== 4. Product Performance ==');
   s = P.st(A);
   ok('Yesterday: against the same day last week, Mon 21 Dec against Mon 14 Dec, as on the Overview', near(s.vp, pct(P.sum(A, '2026-12-21', '2026-12-21', 'rev'), P.sum(A, '2026-12-14', '2026-12-14', 'rev'))) && /px-rlabel"><b>Mon 21 Dec<\/b> compared with Mon 14 Dec</.test(P.html()), [s, (/px-rlabel">[\s\S]{0,90}/.exec(P.html()) || [])[0]]);
   P.C.run(`WDAY.from = '2026-11-08'; PX.dkey = 'd30'; pxRender()`);
-  ok('30 days when the 30 before are no longer kept day by day (the page holds about 45): no change, and the page says why', P.st(A).vp == null && /<b>22 Nov to 21 Dec<\/b>, nothing to compare with: the days before 8 Nov are not kept day by day</.test(P.html()), (/px-rlabel">[\s\S]{0,160}/.exec(P.html()) || [])[0]);
+  ok('30 days when the 30 before are no longer kept day by day (the page holds about 45): no change, and the page says why', P.st(A).vp == null && /<b>22 Nov to 21 Dec<\/b>, <span title="[^"]+">nothing before 8 Nov to compare with<\/span></.test(P.html()), (/px-rlabel">[\s\S]{0,160}/.exec(P.html()) || [])[0]);
   P.C.run(`WDAY.from = '2026-10-01'; WEEKLY.weeks.push('2026-09-20'); Object.values(WEEKLY.rows).forEach(r => { r.weeks['2026-09-20'] = Object.assign({}, r.weeks['2026-09-27']); }); PX_SALEWK = null; PX.dkey = 'w13'; pxRender()`);
   s = P.st(A);
   ok('13 weeks: whole Sunday–Saturday weeks to last Saturday, 20 Sep to 19 Dec, from the weekly figures', s.lo === '2026-09-20' && s.hi === '2026-12-19' && s.rev === 1300, s);

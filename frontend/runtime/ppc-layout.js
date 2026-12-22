@@ -344,6 +344,14 @@
     }
     toggle(el, 'is-empty', !words(el));
   }
+  /* The page draws its date buttons anew after each read. Until the next pass (a frame later at best) More's buttons and the greyed
+   * ones would stand in the row, wrap it to a second line and move the whole page down and up again: put right at once, before the
+   * browser draws anything (the observer runs as soon as the page's own code is done). */
+  function datesNow(list) {
+    const rows = new Set();
+    list.forEach(m => { const r = m.type === 'childList' && m.target.closest ? m.target.closest('.sx-dates') : null; if (r) rows.add(r); });
+    rows.forEach(row => { soonMarks(row); dayWords(row); moreFill(row); whenFill(row); });
+  }
   /* A drop-down of ranges (PPC History's, the Deal Calendar's weeks) as a row of buttons: each sets the page's own drop-down and
    * tells the page, which does the rest; the button follows the drop-down. The drop-down stays in the bar, out of sight. */
   function selChips(sel) {
@@ -949,6 +957,10 @@
   }
 
   /* ---------------------------------------------------------------- 7. test leftovers */
+  const soonMarks = root => qa('.pk-roff, .segbtn[disabled]', root).forEach(b => {
+    const sm = words(q('small', b));
+    toggle(b, 'sx-soon', b.classList.contains('pk-roff') ? !/no figures yet|from tomorrow/i.test(sm) : /^coming soon$/i.test(sm));
+  });
   function devMarks(pane) {
     // the ERP data preview's TEST LINK pill: on the page itself, or in the top bar's slot (UI 6, core/sidebar.js moves it there)
     const envSlot = $('envSlot');
@@ -959,10 +971,7 @@
     // on this page" or "coming soon") and a page's own chips greyed as "coming soon" (Search Terms' 14 and 60 days). A chip
     // greyed only until figures come in ("no figures yet", the Overview; This month on the 1st) is not a leftover: it stays.
     if (!pane) return;
-    qa('.pk-roff, .segbtn[disabled]', pane).forEach(b => {
-      const sm = words(q('small', b));
-      toggle(b, 'sx-soon', b.classList.contains('pk-roff') ? !/no figures yet|from tomorrow/i.test(sm) : /^coming soon$/i.test(sm));
-    });
+    soonMarks(pane);
     // the test site's own notes (Inventory Guard's "This is the test site (no backend calls): …" on a copy run locally)
     qa('small:not(tbody small)', pane).forEach(s => toggle(s, 'sx-devonly', /\btest site\b/i.test(s.textContent)));
     dataNotes(curTab(), pane);
@@ -1170,7 +1179,7 @@
 
   function start() {
     pass();
-    new MutationObserver(schedule).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-pressed', 'disabled'] });
+    new MutationObserver(list => { try { datesNow(list); } catch { /* the next pass does it */ } schedule(); }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-pressed', 'disabled'] });
     window.addEventListener('scroll', pinSoon, { passive: true });
     window.addEventListener('resize', () => { pinSoon(); schedule(); });
     window.addEventListener('hashchange', schedule);

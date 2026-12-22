@@ -417,9 +417,7 @@ html.sx-on :is(body.sx-ads,#panePpcn) .sx-dates .sx-dmore-btn{display:inline-fle
 /* a button's days are in its tip and in the words beside the row; a second line shows only on a button that waits, to say why */
 html.sx-on body.sx-ads .sx-dates .segbtn:not(:disabled) small{display:none}
 html.sx-on body.sx-ads .sx-dates .segbtn small{display:block;margin:0;font-size:12px;font-weight:500;line-height:15px;letter-spacing:0;color:var(--muted);white-space:nowrap}
-/* (by the page's own mark too: it draws its buttons anew after each read, and until the layer's next pass More's would stand in the row,
- * wrap it and move the whole page by a line) */
-html.sx-on body.sx-ads .sx-dates :is(.sx-inmore,.segbtn[data-more]){display:none !important}
+html.sx-on body.sx-ads .sx-dates .sx-inmore{display:none !important}
 html.sx-on body.sx-ads .sx-bar .sx-dates .seg .segbtn:is(.on,[aria-pressed="true"]),
 html.sx-on body.sx-ads .sx-bar .sx-dates .sd-toggle button.on,
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[aria-pressed="true"],
