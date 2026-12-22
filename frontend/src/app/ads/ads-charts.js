@@ -353,10 +353,10 @@ const ADSX = (() => {
         : 'no ad figures in this span') + (scopeTxt ? ' · ' + scopeTxt : '');
       const cap = esc(r.ad && !adAny ? 'no ad figures in this span' : pill ? vsTxt(c) : tSpanName(keys.length));
       // The newest day's ad sales are not final: Amazon credits a sale to the day of the click, for days after it.
-      // (Yesterday and 7 days: all of them; a longer range: its last week)
+      // (in a longer range only its last week is: the tip says so; the words stay short, so no box cuts them)
       const late = b.k === 'adSales' && v != null ? adsKit(() => adsFinalTxt(sh.from, tKeyEnd(covered[covered.length - 1]))) : '';
       const soon = late && late !== 'final figures'
-        ? `<div class="adx-note"><span class="adx-chip" title="Amazon keeps adding sales to earlier clicks for about a week, so this figure still grows (and ACoS still falls)">${late}</span></div>` : '';
+        ? `<div class="adx-note"><span class="adx-chip" title="${late === 'still coming in' ? '' : 'The newest days are not final yet. '}Amazon keeps adding sales to earlier clicks for about a week, so this figure still grows (and ACoS still falls)">still coming in</span></div>` : '';
       // The ACOS box names the campaigns' break-even once Campaign performance has worked it out (last 30 days).
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
