@@ -567,12 +567,20 @@ const dpCellsNow = b => (DPX.draft && DPX.draft.brand === b ? DPX.draft.cells : 
 const dpCidsNow = b => (DPX.draft && DPX.draft.brand === b ? DPX.draft.cids : dpSched(b).cids);
 const dpMode = b => dpSched(b).mode || 'review';
 
+// The loading screen (ads/ads-loading.js) over the hours (the Sales calendar under them loads and shows by itself): the saved
+// uploads and schedules, then, on new Sellora's backend with no upload yet, the orders by hour (dpOrdLoad).
+const dpLoadScreen = done => adsKit(() => adsLoadOn('daypart', { steps: dpFromSellora() ? adsLoadSteps(['Hourly data and schedules', 'Orders by hour'], done) : [] }));
+const dpOrdWaits = b => {
+  const bs = b === 'ALL' ? ['SP', 'CPC'] : [b];
+  return !dpHas(b) && dpFromSellora() && !bs.some(x => DPO.err[x]) && bs.some(x => !DPO.by[x]);
+};
 async function ensureDaypart() {
   dpWire();
   dscEnsure();   // the Sales calendar · Amazon (ads/daypart-cal.js): its own data, never waits for the hourly upload
   dscPaint();
   if (!DPX.loaded) {
     $('dpMain').innerHTML = '<div class="sta-msg">Loading the hourly data and the schedules…</div>';
+    if (!DPX.demo) dpLoadScreen(0);
     try { await dpLoad(); } catch (e) { DPX.err = String(e.message || e); }
   }
   if (!dpHas(DPX.brand)) { const other = ['SP', 'CPC'].find(dpHas); if (other) DPX.brand = other; }
@@ -612,6 +620,7 @@ function renderDaypart() {
   $('dpDemoNote').innerHTML = DPX.demo ? '<b>Demo data</b> — made-up hours, schedule and daily sales, to see the page. Kept on this page only: nothing is saved, uploaded, sent to the review list or to Amazon.'
     + (DPX.demoMsg ? ` <span class="sta-bad">${dpEsc(DPX.demoMsg)}</span>` : '') + ' <button type="button" class="sta-linkbtn" data-dpdemo="0">Back to real data</button>' : '';
   dscPaint();
+  if (dpOrdWaits(b)) dpLoadScreen(1); else adsKit(() => adsLoadOff('daypart'));
   if (!dpHas(b)) { $('dpMain').innerHTML = dpFromSellora() ? dpOrdHtml(b) : dpEmptyHtml(b); return; }
   if (b === 'ALL') {
     // Both brands: the hours of both uploads together (the boxes, the heatmap, an hour's figures). ACoS has no one target to

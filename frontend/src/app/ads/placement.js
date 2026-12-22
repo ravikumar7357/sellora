@@ -85,8 +85,11 @@ async function ensurePlc() {
       PLC.loaded = true;
       PLC.err = 'The nightly run has not collected placement data yet — it asks Amazon overnight and picks the report up on a later wake-up.';
     });
-    await Promise.all([one, staLoad().catch(() => { /* the decisions say what is missing */ })]);
+    const load = staLoad().catch(() => { /* the decisions say what is missing */ });
+    if (!staHave()) staLoadScreen('plc');
+    await Promise.all([one, load]);
   }
+  adsKit(() => adsLoadOff('plc'));
   renderPlc();
   renderPlx();
 }
@@ -383,14 +386,19 @@ $('plcCsv').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
 
+// Are there any figures to draw? And the loading screen until there are (ads/ads-loading.js; done: the steps finished).
+const tHave = () => !!(TREND.at || Object.keys(TREND.d.SP).length || Object.keys(TREND.d.CPC).length);
+const tLoadScreen = done => adsKit(() => adsLoadOn('trends', { steps: adsLoadSteps(['Saved figures', "Last night's figures"], done) }));
 // Called when the Ad Console opens: load the cached snapshot, draw, fold in last night's run (at most every
 // ten minutes), and collect any ad reports Amazon has finished since last time.
 async function ensureTrends() {
   // --- the cached snapshot ---
-  if (!TREND.at && !Object.keys(TREND.d.SP).length && !Object.keys(TREND.d.CPC).length) {
+  if (!tHave()) {
     tMsg('Loading…');
+    tLoadScreen(0);
     await loadTrends();
     tMsg('');
+    if (!tHave()) tLoadScreen(1);   // nothing stored: the loading screen stays until last night's figures are in
   }
   // the date range picked last on an Ads page this visit (Stage 5), as this page's period and stretch
   adsKit(() => pkRangeAdopt(tRangeKey(), k => k in T_RANGE, tRangeApply));
@@ -399,6 +407,7 @@ async function ensureTrends() {
   // Fold in last night's run before anything else, so the tab is current on arrival rather than one
   // click later. Throttled: flicking between tabs must not re-read the sheets every time.
   if (!T_BUSY && Date.now() - T_NIGHT_RUN > 600000) await tNightlyShow();
+  adsKit(() => adsLoadOff('trends'));
   // --- queued ad reports ---
   // One cheap sweep for reports Amazon has finished since last time. This is what makes the
   // ask-now-collect-later design work without anybody having to remember to come back and press
@@ -844,6 +853,7 @@ function tSpanAuto() {
 function renderTrends() {
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  if (tHave()) adsKit(() => adsLoadOff('trends'));   // before the charts, so they can measure themselves
   try { tSpanAuto(); } catch (e) { /* the page keeps the stretch it has */ }
   tRangeBar();
   // --- the periods and their totals ---

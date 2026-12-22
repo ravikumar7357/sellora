@@ -437,12 +437,15 @@ function staFromHash() {
 adsKit(() => pkViewPage('st', { get: staStGet, set: o => { staStSet(o, true); if (ST_VIEW === 'cp' && !CP.loaded) ensureCp().then(renderSt); else renderSt(); } }));
 async function ensureSt() {
   staFromHash();
+  // The load starts first, then the page is drawn: "loading" while it runs, never the last failure's error (22 Dec 2026).
+  const load = staLoadSure();
   if (!staHave()) {
     stMsg('Loading the search terms, targets, ad groups, the review list and the lists…');
     $('stTable').innerHTML = '';
     stFoot('');
+    renderSt();
   }
-  await staLoadSure();
+  await load;
   staRangeAdopt();
   renderSt();
 }
@@ -453,6 +456,26 @@ function staLoad() {
   if (ST.loaded && ST.extra) return Promise.resolve();
   if (!STA_LOADING) STA_LOADING = staLoad_().finally(() => { STA_LOADING = null; });
   return STA_LOADING;
+}
+/* THE LOADING SCREEN (ads/ads-loading.js) of the pages that share this load — Search Term Analysis, N-Gram Analysis, Campaigns,
+ * Placement: its steps, each with the caches behind it, ticked as their answers come in (read, or not written yet). The last
+ * one is what is read beside them: unit costs, stock, the review list, the lists (STA_SIDE: they are in). */
+const STA_STEPS = [['Search terms', ['srchTerm', 'stSettled', 'stRecent', 'stD14', 'stD60']], ['Targets', ['targeting', 'tgtSettled', 'tgtRecent', 'tgtD14', 'tgtD60']],
+  ['Ad groups', ['adGroup']], ["Amazon's record", ['adEntities']], ['Placements', ['plcSettled', 'plcRecent', 'plcD14', 'plcD60']]];
+let STA_SIDE = false;
+function staLoadScreen(tab) {
+  adsKit(() => {
+    const isIn = n => { const x = ST.src[n]; return !!x && (x.ok || !!x.off); };
+    const all = STA_STEPS.flatMap(x => x[1]), n = STA_RETRY_WAITS.length + 1;
+    adsLoadOn(tab, {
+      steps: STA_STEPS.map(([t, names]) => ({ t, s: names.every(isIn) ? 'done' : 'now' })).concat({ t: 'Costs, stock and your lists', s: STA_SIDE ? 'done' : 'now' }),
+      n: all.filter(isIn).length + (STA_SIDE ? 1 : 0), of: all.length + 1,
+      note: STA_TRY > 1 ? `Taking longer than usual: trying again (${STA_TRY} of ${n})` : '', why: STA_TRY > 1 ? ST.loadErr || ST.extraErr : '' });
+  });
+}
+// A report came in: the loading screens on view tick it (nothing when there is none).
+function staLoadTick() {
+  adsKit(() => ['st', 'ngram', 'camp', 'plc'].filter(adsLoadShown).forEach(staLoadScreen));
 }
 // The three nightly caches every view needs, and how this screen names them in an error.
 const STA_CORE = [['srchTerm', 'search terms'], ['targeting', 'targets'], ['adGroup', 'ad groups']];
@@ -470,7 +493,7 @@ async function staLoad_() {
         const m = String(e.message || e);
         ST.src[name] = /nothing cached/i.test(m) ? { ok: false, off: true } : { ok: false, err: m };
         return null;
-      }
+      } finally { staLoadTick(); }
     };
     const jobs = [];
     if (!ST.loaded) {
@@ -510,10 +533,9 @@ async function staLoad_() {
         ST.extraErr = bad ? String(ST.src[bad].err || '') : '';
         Object.keys(STA_ENTX).forEach(k => delete STA_ENTX[k]);
       }));
-      jobs.push(cpLoadBasics().catch(() => { /* break-even and stock stay unknown */ }));
-      jobs.push(staRlLoad());
-      jobs.push(staSetLoad());
-      jobs.push(staApplyCfg().catch(() => { /* Apply stays off */ }));
+      const side = [cpLoadBasics().catch(() => { /* break-even and stock stay unknown */ }), staRlLoad(), staSetLoad(), staApplyCfg().catch(() => { /* Apply stays off */ })];
+      jobs.push(...side);
+      Promise.all(side).then(() => { STA_SIDE = true; staLoadTick(); }, () => { /* the load itself says it */ });
     }
     await Promise.all(jobs);
     await staRlSeen();
@@ -552,17 +574,20 @@ function staLoadSure() {
 function staRedrawAds() {
   const open = id => $(id) && !$(id).classList.contains('hide');
   if (open('paneSt') && !open('stDlg') && !open('stRl')) renderSt();
-  if (open('panePlc') && typeof renderPlx === 'function') renderPlx();
+  if (open('panePlc') && typeof renderPlx === 'function' && !adsKit(() => adsLoadShown('plc'))) renderPlx();   // under its loading screen: ensurePlc draws it
   if (open('paneNgram') && typeof renderNg === 'function') renderNg();
 }
 // No search-term data to draw: loading (with the try it is on), or the error and "Try again" — in the screen's status line
-// and its table. ids: { msg, table, foot, clear: ids emptied }.
+// and its table; while loading, the Advertising pages' loading screen (staLoadScreen) stands over both. Not read yet and no
+// error is loading too (22 Dec 2026: N-Gram Analysis said "No answer from the backend" before the first read had started).
+// ids: { tab, msg, table, foot, clear: ids emptied }.
 function staNotLoaded(ids) {
-  const busy = !!(STA_SURE || STA_LOADING);
+  const busy = !!(STA_SURE || STA_LOADING) || !ST.loadErr;
   const err = ST.loadErr || 'No answer from the backend';
   ids.clear.forEach(id => { if ($(id)) $(id).innerHTML = ''; });
   $(ids.foot).innerHTML = '';
   const retry = '<button type="button" class="sta-btn sm" data-staretry="1">Try again</button>';
+  if (busy) staLoadScreen(ids.tab); else adsKit(() => adsLoadOff(ids.tab));
   if (busy) {
     const n = STA_RETRY_WAITS.length + 1;
     staStatus(ids.msg, { summary: STA_TRY > 1 ? `Loading the search terms — trying again (${STA_TRY} of ${n})…` : 'Loading the search terms, targets and lists…', notes: 0, block: false,
@@ -2119,13 +2144,14 @@ function renderSt() {
   $('stMoreN').classList.toggle('hide', !nF);
   // Nothing read yet: loading (with its try), or the error and "Try again" — never "No search terms yet" for a failed read.
   if (!staHave() && !isCp) {
-    staNotLoaded({ msg: 'stMsg', table: 'stTable', foot: 'stFoot', clear: ['stBoxes', 'stSum'] });
+    staNotLoaded({ tab: 'st', msg: 'stMsg', table: 'stTable', foot: 'stFoot', clear: ['stBoxes', 'stSum'] });
     $('stTitle').textContent = 'Search terms';
     $('stSub').textContent = '';
     staActBar(null);
     staSelBar();
     return;
   }
+  adsKit(() => adsLoadOff('st'));
   const haveAny = ['SP', 'CPC'].some(b => ((ST.terms[b] || {}).rows || []).length || ((ST.tgts[b] || {}).rows || []).length
     || (ST.set && ST.set.d && ST.set.d[b]));
   if (!haveAny && !isCp) {
