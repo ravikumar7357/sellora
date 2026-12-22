@@ -113,6 +113,9 @@ const ADSX = (() => {
     { k: 'sessions', c: 'sessions', up: true, tip: 'Visits to the product pages, ads or not, from Amazon\'s Business Reports (Sessions – Total, per day). Until those are loaded it shows weekly figures: a month or quarter adds up the weeks that start in it, and the Day view has none.' },
     { k: 'clicks', c: 'clicks', up: true, tip: 'Clicks on Sponsored Products, Brands and Display ads, over the periods that have ad figures.' },
   ];
+  // A box's name as people read it: ACoS and TACoS so spelled (UI review, 21 Dec 2026); the rows' own names (placement.js
+  // T_ROWS) stay as they are, since the Excel files use them.
+  const boxName = t => String(t || '').replace(/\bTACOS\b/g, 'TACoS').replace(/\bACOS\b/g, 'ACoS');
   // The boxes' icons: line drawings in the box's colour (stroke only, so they follow the theme).
   const ICON = {
     sales: '<path d="M3 20h18"/><rect x="5" y="10" width="3" height="7" rx="1"/><rect x="10.5" y="5" width="3" height="12" rx="1"/><rect x="16" y="12" width="3" height="5" rx="1"/>',
@@ -348,7 +351,7 @@ const ADSX = (() => {
       const hot = b.bad && v != null && v > b.bad;
       return `<div class="adx-box" style="--c:var(--adx-${b.c})" data-k="${b.k}" role="button" tabindex="0" aria-label="${esc(r.t)}: show it week by week">`
         + `<span class="adx-hint">${esc(T_GRAN)} by ${esc(T_GRAN)} ↓</span>`
-        + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span>${esc(r.t)}<span class="adx-i" title="${esc(b.tip)}">i</span></div>`
+        + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(boxName(r.t))}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
         + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b>${pill}</div>`
         + `<div class="adx-note" title="${esc(beNote ? beNote + ' · ' + note : note)}">${beNote ? esc(beNote) : cap}</div>${spark(pts.map(k => r.get(agg[k])).filter(x => x != null))}</div>`;
     }).join('');
