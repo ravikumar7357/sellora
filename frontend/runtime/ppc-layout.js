@@ -637,6 +637,18 @@
     if (devOn() && Array.isArray(P.soon)) {
       sec('Coming (developer setting)').appendChild(mk('ul', '', P.soon.length ? P.soon.map(x => `<li data-sx>${esc(x)}</li>`).join('') : '<li data-sx>Nothing on the way for this page.</li>'));
     }
+    D.__sxTold = helpTold(t, pane);
+  }
+  // The drawer is open and the page draws its notes anew (its read just came in, another brand): filled again, at the same place.
+  const helpTold = (t, pane) => { const C = PAGES[t] || {}; return [...(C.now || []), ...(C.msgs || []), ...(C.notes || []), ...(C.brief || []).map(selOf), ...(C.legends || [])]
+    .flatMap(s => mine(s, pane).filter(told).map(words)).join('|'); };
+  function helpAgain(t, pane) {
+    const D = drOpen === t + ':help' ? DR[drOpen] : null;
+    if (!D || helpTold(t, pane) === D.__sxTold) return;
+    const y = D.body.scrollTop, had = D.body.contains(document.activeElement);
+    helpFill(t, D);
+    D.body.scrollTop = y;
+    if (had) D.x.focus({ preventScroll: true });
   }
   /* The notes, messages and legends that live in the help drawer are hidden on the page (marked again after every redraw).
    * Three things never leave the page: an error, a message while the page loads, and a button inside a note (a card's "Plan a
@@ -1159,6 +1171,17 @@
     });
     moves.forEach(([tb, off]) => { setVar(tb, '--sx-ty', off + 'px'); toggle(tb, 'sx-pinned', off > 0); });
   }
+  /* The Tabulator tables (.pkg) pin their own header and totals, on a scroll and after a draw (core/grid.js pkGridPin). What stands
+   * above a table can also change its height with neither: a message goes, a box gets a second line. The header then stood that much
+   * too high or too low until the next scroll. So: when a table moved down or up the page, the grid is asked to place them again. */
+  let gridsAt = '';
+  function gridPins(pane) {
+    const line = Math.round(pinLine(pane)), y = window.scrollY || 0;
+    const at = qa('.pkg', pane).filter(shown).map(g => Math.round(g.getBoundingClientRect().top + y)).join() + '|' + line;
+    if (at === gridsAt) return;
+    gridsAt = at;
+    app('pin');
+  }
 
   /* ---------------------------------------------------------------- 9. keyboard shortcuts (UI 1, 17 Dec 2026)
    * On the Advertising pages: "/" puts the cursor in the page's search, "f" opens the Filters drawer, "?" shows the list of
@@ -1233,9 +1256,11 @@
       notJudged(pane);
       scopes(pane);
       toHelp(t, pane);
+      helpAgain(t, pane);
       skeletons(t, pane);
       freshFill(false);
       pins();
+      gridPins(pane);
     } catch (e) {
       if (!warned) { warned = true; console.warn('Sellora layout:', e); }   // the page itself is untouched by a failure here
     }

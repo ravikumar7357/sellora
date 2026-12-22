@@ -425,13 +425,17 @@ opens every page at seven widths and fails when a date button is cut off or cove
   in `PAGES`. A new note on a page goes in one of them. `now` is what changes how the figures read right now ("sales still
   coming in", figures missing from last night's run): first in the drawer, with a small dot on the ⓘ and, for the window, a chip
   under the bar. `brief` is a long line under a figure, cut to a few words. **What went wrong never leaves the page**: an error
-  (`.err`, `.sta-bad`), a status line that stops suggestions, and any message while a page loads.
+  (`.err`, `.sta-bad`), a status line that stops suggestions, and any message while a page loads. The drawer follows the page
+  while it is open: a note drawn anew is drawn anew in it.
 - **One row of filters** on every page down to a 1,100 px window: Saved views, Review list and Data notes are in the ⋯ menu, which
   wears the number of changes waiting in the review list. On Product Performance the view (Range report / Columns by date) and the
   parent are in Filters. The chip of the date window is gone when it is the only one: the row of dates shows it.
 - **A locked "Apply to Amazon" is not shown**, nor the line on what it waits for (the ⓘ says it). The CSS asks for the page's own
   lock (`.pk-locked`, `.ig-locked`, `.dp-locked`, a disabled button's reason), so the buttons are back by themselves the day
   `config/adsApply` switches Apply on: nothing has to be undone.
+
+- **A pinned table header stays under the bar** when what stands above the table changes height with no scroll (a message goes, a
+  box gets a second line): the layout asks the grid to place it again (`pin` in the build's hook, core/grid.js `pkGridPin`).
 
 `tests/sellora-ads-clean-chrome-test.js` opens the 11 pages and checks all three.
 
