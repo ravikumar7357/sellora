@@ -159,6 +159,7 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | matchbiz (21 Dec 2026, "Sales from Amazon" switch 1): match's Business Reports part, `matchBiz`, its own state `MATCH_BIZ_STATE`; the same commands. A scheduled pass never starts a two-year first fill: it reads 62 days and says `first fill HELD`; `--allow-first-fill` does the fill once (`docs/fill-listing.md`) | `sellora adsjobs matchbiz` · `sellora adsjobs matchbiz --until-done` · `sellora adsjobs matchbiz --reset` · `sellora adsjobs matchbiz --allow-first-fill` |
 | ent: one read of both brands now (`entRunNow`, `entTest`; there is no pass, so no `--reset`) | `sellora adsjobs ent` |
 | dec: the same as match (`decRunNow` = `--reset`; `decStatus` = `status`) | `sellora adsjobs dec` · `sellora adsjobs dec --until-done` · `sellora adsjobs dec --reset` |
+| windows (22 Dec 2026): the 14- and 60-day reports of the Advertising pages; new here, no Apps Script twin and no parity (`docs/fill-listing.md`) | `sellora adsjobs windows` · `sellora adsjobs windows --until-done` · `sellora adsjobs windows --reset` |
 | live, first (once): Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*` into its side state (no Apps Script route shows them: editor → Project Settings → Script properties) | `sellora adsjobs state:copy LIVE_ADS_SP --side`, paste, Ctrl-D; the same for `LIVE_ADS_CPC`, `LIVE_ADSB_SP`, `LIVE_ADSB_CPC`. Without them a live side run is refused (unless `--force`) |
 | live: one run now (in a quiet gap) · a fresh months pass, then a run in each quiet gap until it is done | `sellora adsjobs live` · `sellora adsjobs live --reset --until-done` (`--until-done` waits for each gap, the first one too: a check a minute, at most 30 minutes) |
 | lm (batch 12a): one tick now · a fresh full pass now (`lmRunNow`), then a tick every 10 minutes until it, and (after 13:00) the day's A+ read, are done · A+ now (`lmAplusNow`) | `sellora adsjobs lm` · `sellora adsjobs lm --reset --until-done` · `sellora adsjobs lm --aplus-now` (after the gate above: run it once Apps Script's latest full pass has finished, best after 13:30 so its A+ read of the day is done too) |
@@ -173,7 +174,9 @@ each tick), and checks its orders against the mirror's real `weekly`. A match si
 reports have Apps Script's names (`amm-…`), so Amazon mostly answers them with the reports it already has. An ent side
 run reads both brands' eight lists afresh (list calls only, no reports). A dec side run asks for twelve reports under
 Apps Script's names (`dec-…`), so Amazon mostly answers them with Apps Script's; when Apps Script's caches say it asks
-without the optional columns (`cols: without …`), the side run does too (the same `-b` names).
+without the optional columns (`cols: without …`), the side run does too (the same `-b` names). A windows side run asks for 18
+reports of its own (`win-…`: Apps Script never made them), so it waits for the same sign as dec: Apps Script's pass of the
+day is over.
 
 ### Switch day, per timer (rule 12: in one go, the same day)
 

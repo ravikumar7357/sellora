@@ -89,6 +89,7 @@ async function ensurePlc() {
     if (!staHave()) staLoadScreen('plc');
     await Promise.all([one, load]);
   }
+  if (typeof staMoreWait === 'function') await staMoreWait('plc');
   adsKit(() => adsLoadOff('plc'));
   renderPlc();
   renderPlx();

@@ -37,7 +37,8 @@
  *   table of spend with no orders below (the chart and the totals table are not split by campaign: they say so).
  *   DATE WINDOW (STA_WIN, shared and remembered): 30 days = plcSettled (the default; decisions). 7 days = plcRecent: "sales
  *   still coming in", no Raise / Lower from it (Watch, with the reason). 14 and 60 = plcD14 / plcD60, greyed "coming soon"
- *   until those caches exist (rows in plcSettled's shape), then on by themselves. The data line names the days.
+ *   until those caches exist (rows in plcSettled's shape), then on by themselves; they end yesterday, so Watch only too (22 Dec
+ *   2026: any window whose last day is under 8 days back). The data line names the days.
  *   UNITS: "campaigns" and "campaign × placement rows"; the cards, the chips and the table count the same set.
  * Main functions: plxModel, plxDecide, renderPlx, plxKpis, plxDataLine, plxTable, plxItem, plxSend, plxCsvLines, plxWin,
  * plxProducts, plxCampPass. */
@@ -81,7 +82,7 @@ const plxPct = v => v == null ? '—' : (v > 0 ? '+' : '') + Math.round(v) + '%'
 const plxRange = P => (P.from ? staShortDay(P.from) + ' – ' + staShortDay(P.to) : 'days');
 const plxWinTxt = P => (!(P && P.settled) ? 'Last 30 days · 30-day sales'
   : P.win === '7' ? `Last 7 days ${plxRange(P)} · sales still coming in`
-    : P.win && P.win !== '30' ? `${P.win} days ${plxRange(P)} · 7-day sales` : `Settled ${plxRange(P)} · 7-day sales`);
+    : P.win && P.win !== '30' ? `${P.win} days ${plxRange(P)} · ${P.recent ? 'sales still coming in' : '7-day sales'}` : `Settled ${plxRange(P)} · 7-day sales`);
 
 /* ---------- the date window (shared with Search Term Analysis and N-Gram: STA_WIN) ---------- */
 // A window's placement report: 30 days plcSettled (ST.plc), 7 days plcRecent (ST.plcr), 14 / 60 plcD14 / plcD60 (ST.wx).
@@ -200,13 +201,15 @@ function plxModel() {
       }
     });
   }
-  // The window (shared with the other two pages): its report, and whether its sales are still coming in (7 days).
+  // The window (shared with the other two pages): its report, and whether its sales are still coming in (recent: 7 days, and
+  // 14 or 60 that end under 8 days back).
   const win = plxWin(), W = plxWinPack(win);
   const out = { brands, camps: [], rows: [], from: '', to: '', settled: !!W, win, recent: win === '7', ent: !!ST.ent, costs: ST.costs, rlOpen: open };
   brands.forEach(b => {
     const pack = W && W.d && W.d[b];
     if (!pack) return;
     if (!out.from && (pack.from || W.from)) { out.from = pack.from || W.from; out.to = pack.to || W.to; }
+    if (win !== '30' && !staWinFinal(pack.to || W.to)) out.recent = true;
     // The last 7 days shown under the spend (not counted): not with the 7-day window itself.
     const rec = win === '7' ? [] : (ST.plcr && ST.plcr.d && ST.plcr.d[b] && ST.plcr.d[b].rows) || [];
     const recOf = new Map(rec.map(x => [x.cid + '|' + x.p, x]));
@@ -252,6 +255,7 @@ function plxModel() {
       c.daySp = rec7 > 0 ? rec7 / 7 : c.sp / winDays;
       c.rate = c.o >= STA.RATE_ORDERS && c.c > 0 ? { p: c.o / c.c, w: 'this campaign' } : bRate;
       c.settledTo = t0 || 0;
+      c.winDays = winDays;
       c.rows.sort((x, y) => (PLX_ORDER.indexOf(x.pk) + 1 || 9) - (PLX_ORDER.indexOf(y.pk) + 1 || 9));
       c.rows.forEach(r => {
         r.camp = c;
@@ -263,9 +267,9 @@ function plxModel() {
         const m = PLX_META[r.pk];
         r.cur = m && m.ix >= 0 && ent ? Number(ent[m.ix]) || 0 : null;
         plxDecide(r, c, open, last, now);
-        // 7 days: sales are still coming in — no Raise or Lower from it, Watch with the reason (24 Nov).
-        if (win === '7' && (r.dec === 'raise' || r.dec === 'lower')) {
-          r.why = `Would ${r.dec}: ${r.why} — Watch: the last 7 days' sales are still coming in, so no Raise or Lower from them (switch to 30 days to act)`;
+        // 7 days, and 14 or 60 that end yesterday: sales are still coming in — no Raise or Lower from it, Watch with the reason.
+        if (out.recent && (r.dec === 'raise' || r.dec === 'lower')) {
+          r.why = `Would ${r.dec}: ${r.why} — Watch: the last 7 days' sales are still coming in, so no Raise or Lower from ${win === '7' ? 'them' : 'this window'} (switch to 30 days to act)`;
           r.dec = 'watch'; r.chip = 'watch'; r.to = null; r.can = false;
         }
       });
@@ -317,7 +321,8 @@ function plxDecide(r, c, open, last, now) {
   // After the cooldown the settled window (days 8–37) still holds days from before the change: say how many are after it.
   if (L && c.settledTo && c.settledTo > L.t) {
     const n = Math.floor((c.settledTo - L.t) / DAY) + 1;
-    if (n < 30) post = ` · ${n} of the 30 settled days are after the last change`;
+    const all = c.winDays || 30;
+    if (n < all) post = ` · ${n} of the ${all} ${all === 30 ? 'settled ' : ''}days are after the last change`;
   } else if (L) post = ' · the settled days are all from before the last change';
   const tgt = c.tgt, be = c.be, step = PLX.STEP;
   const down = r.cur == null ? null : Math.max(0, r.cur - step);
@@ -383,6 +388,12 @@ function plxRlBadge() {
   staRlBadge();
 }
 
+// The window chips: Search Term Analysis's switch, on Placement's own reports.
+function plxWinBar() {
+  staWinBar('plcWinSeg', { on: plxWinOn, cur: plxWin(), need: k => `the ${k}-day placement report`, days: plxWinDays,
+    seven: 'The last 7 days. Sales are still coming in, so no placement is raised or lowered from it: Watch only.',
+    src: k => 'plcD' + k, soft: 'Its last days\' sales are still coming in, so no placement is raised or lowered from it: Watch only.' });
+}
 // The bar (Search Term Analysis's and N-Gram's pieces, reused): the window switch, the filter lists, the chips with "Showing
 // X of Y campaigns", the 7-day note and the no-target warning at the top.
 function plxBar(P) {
@@ -391,8 +402,7 @@ function plxBar(P) {
   staTgtWarn('plcTgtWarn', P.brands, 'placements get no Raise or Lower beyond "no orders", and campaigns with enough orders show "' + STA_NOTGT + '"');
   adsAsOfPaint('plcAsOf', P.brands, P.brands.length > 1 ? 'ALL' : P.brands[0]);   // the "Data as of" bar (ads/ads-numbers.js)
   // days: each chip's own days, from Placement's report for that window (the first brand holding it).
-  staWinBar('plcWinSeg', { on: plxWinOn, cur: P.win || '30', need: k => `the ${k}-day placement report`, days: plxWinDays,
-    seven: 'The last 7 days. Sales are still coming in, so no placement is raised or lowered from it: Watch only.' });
+  plxWinBar();
   if (M) staPfBar('plcPf', 'plc', M, P.brands);
   const ex = [];
   if ($('plxFilter').value.trim()) ex.push({ k: 'q', t: 'Search', v: $('plxFilter').value.trim() });
@@ -402,7 +412,7 @@ function plxBar(P) {
   if (n) {
     n.classList.toggle('hide', !P.recent);
     n.innerHTML = !P.recent ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
-      + `<div><b>Last 7 days${P.from ? ', ' + staEsc(plxRange(P)) : ''}: sales still coming in.</b> A click from the last few days can still turn into an order, so no placement is raised or lowered from this window — Watch, with the reason. `
+      + `<div><b>${P.win === '7' ? 'Last 7 days' : staWinDef(P.win).t}${P.from ? ', ' + staEsc(plxRange(P)) : ''}: ${P.win === '7' ? 'sales still coming in' : 'its last days\' sales are not all in'}.</b> A click from the last few days can still turn into an order, so no placement is raised or lowered from this window — Watch, with the reason. `
       + '<button type="button" class="sta-linkbtn" data-win="30">Switch to 30 days</button> to act on them.</div>';
   }
 }
@@ -435,7 +445,7 @@ function plxDataLine(P) {
   const parts = [];
   if (P.settled) parts.push(P.win === '7'
     ? `Decisions over <b>the last 7 days, ${staEsc(plxRange(P))}</b>: sales still coming in — Watch only, no Raise or Lower.`
-    : P.win && P.win !== '30' ? `Decisions over <b>${staEsc(P.win)} days, ${staEsc(plxRange(P))}</b>, with 7-day sales.`
+    : P.win && P.win !== '30' ? `Decisions over <b>${staEsc(P.win)} days, ${staEsc(plxRange(P))}</b>, with 7-day sales${P.recent ? ': the last days\' sales are still coming in — Watch only, no Raise or Lower.' : '.'}`
       : `Decisions judged on <b>settled days, ${staEsc(plxRange(P))}</b>, with 7-day sales as in the Ads console. The last 7 days show under the spend and are not counted.`);
   if (staFOn()) parts.push('Filters narrow what is shown only: every decision is judged on the whole campaign. Placement figures are per campaign, so they cover every product in it.');
   const dif = plxSpendDiff(P);
@@ -594,13 +604,14 @@ function plxTable(P) {
   const tipOf = t => staEsc(STA_TH_TIPS[t] || '');
   const head = `<thead><tr><th class="sta-stick" title="${tipOf('Campaign · placement')}">Campaign · placement</th><th class="plx-dech" title="${tipOf('Decision')}">Decision</th><th class="plx-acth" title="${tipOf('Action')}">Action</th>
     <th class="num" title="The bid adjustment set at Amazon now">Now</th><th class="num" title="This placement's clicks ÷ the campaign's clicks · ${staEsc(win)}">Click<br>share</th>
-    ${th('Clicks', 'c', win + ' · impressions on hover')}${th('Spend', 'sp', win + '; the small line is the last 7 days, not counted')}
+    ${th('Clicks', 'c', win + ' · impressions on hover')}${th('Spend', 'sp', win + (P.recent ? '' : '; the small line is the last 7 days, not counted'))}
     ${th('Sales', 's', win)}${th('Orders', 'o', win)}${th('ACoS', 'acos', win)}<th class="num" title="${staEsc(win)}">CPC</th><th class="num" title="${staEsc(win)}">CVR</th></tr></thead>`;
   const num = (v, f) => v == null ? staDash : f(v);
-  const recLine = r => (r.rec ? plxRecLine(r.rec.sp || 0, r.rec.c || 0) : '');
+  // The last 7 days under the spend: not when the window holds them itself (14 or 60 days that end yesterday).
+  const recLine = r => (r.rec && !P.recent ? plxRecLine(r.rec.sp || 0, r.rec.c || 0) : '');
   const clicks = x => `<td class="num" title="${staEsc(staInt(x.i) + ' impressions')}">${staInt(x.c)}</td>`;
   const body = page.map(c => {
-    const rec = c.rows.reduce((a, r) => (r.rec ? [a[0] + (r.rec.sp || 0), a[1] + (r.rec.c || 0)] : a), [0, 0]);
+    const rec = c.rows.reduce((a, r) => (r.rec && !P.recent ? [a[0] + (r.rec.sp || 0), a[1] + (r.rec.c || 0)] : a), [0, 0]);
     const strat = PLX_STRAT[c.strategy] || '';
     const tgtTxt = c.tgt != null ? `target ${staPct(c.tgt)} · break-even ${staPct(c.be)}${c.fallback ? ' (fallback)' : ''}` : 'no unit cost: no target';
     const nAct = c.rows.filter(r => r.dec === 'raise' || r.dec === 'lower').length;
@@ -742,7 +753,7 @@ function plxLegend() {
   const L = (t, items) => `<section><h4>${t}</h4><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul></section>`;
   $('plxLegendBody').innerHTML = L('What it is judged on', [
     'Each campaign × placement over the <b>settled days</b> (8–37 days ago), with <b>7-day sales</b> as in the Ads console. The last 7 days show under the spend and are not counted.',
-    'The <b>date window</b> is the one picked on Search Term Analysis and N-Gram too (remembered on this device). 30 days is the default. 7 days: sales still coming in — no Raise or Lower from it, Watch with the reason. 14 and 60 days switch on by themselves once the backend writes those reports.',
+    'The <b>date window</b> is the one picked on Search Term Analysis and N-Gram too (remembered on this device). 30 days is the default. 7 days: sales still coming in — no Raise or Lower from it, Watch with the reason. 14 and 60 days end yesterday too, so the same; they switch on by themselves once the backend writes those reports.',
     '<b>Filters</b> (parent product, child SKU / ASIN, campaign, out of stock / under 15 days) pick campaigns through their ad groups: a campaign matches when any of its ad groups advertises the product. Placement figures are per campaign, so they cover every product in it. Filters only narrow what is shown: every decision is judged on the whole campaign.',
     'The <b>target ACoS</b> is the one every page reads: unit costs, else the brand\'s target in Lists & settings. With neither, the warning at the top says so — never a hidden default.',
     'The chart and the two tables under the decisions come from a different report — the nightly one, the <b>last 30 days with 30-day sales</b> — so their totals differ slightly from the cards and decisions. Each part says its window.',

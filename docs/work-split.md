@@ -31,6 +31,7 @@ owner to review through `.github/CODEOWNERS`.
 - Routes nothing in the repository calls (`ping`, `cacheState`, `ba:check`, `agNow:*`, `adState:build`, `listing:audit`,
   `listing:keywords`, `lh:aplus`, `shopSkuBuild`, `shopify:daily`): confirm, then mark them **retire** rather than port.
 - The cache tabs the pages read but no `.gs` file writes (`stD14/60`, `tgtD14/60`, `plcD14/60`, `reimbPaid`,
-  `reimbLedger`, `reimbInbound`): these are marked NEW. They are built here first.
+  `reimbLedger`, `reimbInbound`): these are marked NEW. They are built here first (the three
+  `reimb*` on 8 Dec, the six ads ones on 22 Dec 2026, by the ads job `windows`).
 - `public/prime-ads.json` (nothing refers to it) and the `soImpFile` dialog in `src/index.html` (it has no handler):
   retire them?

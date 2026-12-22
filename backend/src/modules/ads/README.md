@@ -90,6 +90,7 @@ Apps Script runs five timers for the ads screens. They come here in four parts: 
 | `match` (AmazonMatch.gs `matchTick`) | every 10 minutes; a pass a day at the first tick at or after 14:00 India time (the Pacific day has ended), or after `--reset` | per brand Seller Central's Business Report by date (SP-API Sales & Traffic, PARENT, by day) and the SP, SB and SD campaign reports per day; the last 62 days each pass, the first time two years / as far back as Amazon keeps | caches `matchBiz`, `matchAds` (days replaced, history kept); state `MATCH_STATE` | SHADOW. **Split 21 Dec 2026** (below): job `match` = the SP, SB, SD part → `matchAds`, `MATCH_STATE`; job `matchbiz` = the Business Reports part → `matchBiz`, `MATCH_BIZ_STATE` |
 | `ent` (AdsEntities.gs `entTick`) | at 07:00 and 19:00 India time (by hand: `adsjobs ent` = `entRunNow`) | per brand eight Sponsored Products lists: keywords, targets, the four kinds of negative, campaigns, ad groups; and (UI 5, 17 Dec 2026, Sellora only) the portfolio names, `POST /portfolios/list` | cache `adEntities` (the Ads store), unchanged; and `adPortfolios` (main store: `{ v, at, err, d: { SP: { at, pf: { id: name }, cp: { campaignId: portfolioId } } } }`, side run: `side_adPortfolios`); no state | SHADOW |
 | `dec` (AdsDecide.gs `decStart` + `decTick`) | every 10 minutes; a pass a day at the first tick at or after 15:00 India time, or after `--reset` | per brand three SUMMARY reports — search terms (`spSearchTerm`), targets (`spTargeting`), placements (`spCampaigns` by placement) — for two windows: settled (37 to 8 days ago) and recent (the last 7 days) | caches `stSettled`, `stRecent`, `tgtSettled`, `tgtRecent`, `plcSettled`, `plcRecent` (the Ads store, one brand replaced per report); state `DEC_STATE` | SHADOW |
+| `windows` (new, 22 Dec 2026: no Apps Script twin) | every 10 minutes; a pass a day at the first tick at or after 17:00 India time, or after `--reset` | dec's three SUMMARY reports per brand, for the last 14 days and for the last 60 (two parts of 30 days), both ending yesterday (Pacific): 18 reports, at most 6 asked a tick | caches `stD14`, `stD60`, `tgtD14`, `tgtD60`, `plcD14`, `plcD60` (the main store, one brand replaced at a time); state `WINDOWS_STATE` | NEW: LIVE only when its six names are in `MIRROR_SKIP`; no parity (`docs/fill-listing.md`) |
 
 **The same ticks as Apps Script.** A tick works at most 4.5 minutes, saves where it got to after every step and stops; the
 next tick carries on. Kept on purpose (not one long run that resumes): the state after every step is exactly Apps
@@ -156,7 +157,7 @@ Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/a
 | Ads `POST /reporting/reports` types `spCampaigns`, `sbCampaigns`, `sdCampaigns` (DAILY, by campaign), `GET /reporting/reports/{id}`; SP `createReport` `GET_SALES_AND_TRAFFIC_REPORT` (by date, PARENT), `getReport`, `getReportDocument` | matchTick (13c); the same three Ads report types: the live job's `liveAdsTick_`, `liveAdsBackTick_` (11b-2, `modules/sales/timers/`) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ`, `SP_REPORT_TYPES_READ`, `SP_KNOWN_READS` |
 | Shopify Admin API `GET /orders.json` (Ridhi's store; core's `shopifyGet_`, which can only GET) | the nightly's shop step (11a) | `test/shopify-readonly.test.ts` |
 | Ads `POST /sp/keywords/list`, `/sp/targets/list`, `/sp/negativeKeywords/list`, `/sp/campaignNegativeKeywords/list`, `/sp/negativeTargets/list`, `/sp/campaignNegativeTargets/list`, `/sp/campaigns/list`, `/sp/adGroups/list` (POSTs that only list) | entTick (13d) | `ADS_KNOWN_READS` (`listSponsoredProducts…`; the first six named in 13d) |
-| Ads `POST /reporting/reports` types `spSearchTerm`, `spTargeting`, `spCampaigns` (SUMMARY; placements = `spCampaigns` by `campaignPlacement`), `GET /reporting/reports/{id}` | decTick (13d) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
+| Ads `POST /reporting/reports` types `spSearchTerm`, `spTargeting`, `spCampaigns` (SUMMARY; placements = `spCampaigns` by `campaignPlacement`), `GET /reporting/reports/{id}` | decTick (13d); winTick (22 Dec 2026, the 14- and 60-day windows) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
 
 The report download links (Ads and SP) are Amazon's own storage, fetched plain with none of our headers, as Apps Script does.
 
@@ -368,3 +369,17 @@ sales figure (no MCF, only amazon.com, no Cancelled); whole Pacific days before 
 once. It is ALL Amazon orders, not only ad orders: Dayparting shows it, labelled so, until Amazon Marketing Stream brings
 ad spend by hour. Read only, no Amazon call, no Apps Script function, so no parity. Code: `daypart-orders.ts`; tests:
 `test/vishesh-daypart-orders.test.ts`.
+
+### NEW (22 Dec 2026): 14 and 60 days on the Advertising pages — the timer `windows`
+Search Term Analysis, N-Gram Analysis and Placement had chips for 14 and 60 days that waited for six caches nothing wrote
+(`stD14`, `stD60`, `tgtD14`, `tgtD60`, `plcD14`, `plcD60`). `windows` writes them, in the shape of dec's settled caches, with
+dec's own folds, optional columns, three tries and 6-hour limit. What is different, on purpose:
+- **They end yesterday, not 8 days ago.** Amazon keeps about 65 days of search terms, so a settled 60 days would silently
+  miss its first days. The page therefore suggests no negative, pause, Raise or Lower from them (30 days is for that).
+- **60 days = two reports of 30 days added up** (Amazon allows 31 days in one). A part that fails is asked again alone; the
+  brand is written only when both parts are in.
+- **Search terms are cut as in the settled caches** (no order and fewer than 3 clicks: counted in `dropped`, `dropSpend`),
+  after the two parts are added up.
+- One tick asks for at most 6 reports and stops at Amazon's first 429, because old Sellora uses the same Ads keys.
+Read only. No Apps Script function, so no parity. Code: `timers/windows.ts`; tests: `test/vishesh-windows.test.ts`, and the
+page's side in `frontend/tests/sellora-ad-windows-test.js`. Switching it on: `docs/fill-listing.md`.
