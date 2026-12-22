@@ -7462,6 +7462,86 @@
   .sta-planhead{margin:0 0 10px;padding:9px 12px;border-radius:var(--r-row);background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;line-height:1.5;color:var(--muted)}
   .sta-planhead b{color:var(--ink)}
 
+  /* ============ ADS · LOADING (22 Dec 2026): the one loading screen of the Advertising pages (ads/ads-loading.js). A card with a
+     moving picture, the page's words, the reads that are in, and a grey outline of the page to come. While it shows, the page's own
+     blocks after it and its status lines are hidden. Tokens only (light and dark); still with ✨ off (html.sb-still). ============ */
+  .adl-on .adl ~ :not(.modal,[data-sx],#dpCal){display:none!important}
+  .adl-on > .sx-under,.adl-on :is(#stMsg,#campsMsg,#ngMsg,#plcMsg,#ppchMsg,#dMsg,#tMsg){display:none!important}
+  .adl{display:block;margin-top:16px;animation:adlIn .4s .12s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes adlIn{from{opacity:0;transform:translateY(8px)}}
+  .adl-hero{position:relative;overflow:hidden;display:flex;align-items:center;gap:36px;padding:32px 36px;border:1px solid var(--card-line);border-radius:20px;background:var(--card);box-shadow:var(--sh-1)}
+  /* the soft colours drifting behind */
+  .adl-sky{position:absolute;inset:0;pointer-events:none}
+  .adl-sky i{position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(closest-side,var(--c),transparent);animation:adlDrift 14s ease-in-out infinite alternate}
+  .adl-sky i:nth-child(1){--c:var(--aur-1);left:-120px;top:-190px}
+  .adl-sky i:nth-child(2){--c:var(--aur-2);right:8%;top:-240px;animation-duration:18s;animation-direction:alternate-reverse}
+  .adl-sky i:nth-child(3){--c:var(--aur-3);right:-140px;bottom:-260px;animation-duration:16s}
+  @keyframes adlDrift{from{transform:translate3d(-40px,-14px,0) scale(.92)}to{transform:translate3d(60px,26px,0) scale(1.12)}}
+  /* the picture */
+  .adl-art{position:relative;flex:0 0 168px;width:168px;height:112px}
+  .adl-art svg{display:block;width:168px;height:112px;overflow:visible}
+  .adl-b{fill:color-mix(in srgb,var(--brand) calc(100% - var(--i)*13%),var(--series-violet));opacity:.9;transform-box:fill-box;transform-origin:50% 100%;animation:adlBar 1.5s calc(var(--i)*.13s) ease-in-out infinite alternate}
+  @keyframes adlBar{from{transform:scaleY(.42);opacity:.45}to{transform:scaleY(1);opacity:.95}}
+  .adl-l{fill:none;stroke:var(--series-violet);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:100;animation:adlLine 3.2s cubic-bezier(.5,0,.3,1) infinite}
+  @keyframes adlLine{0%{stroke-dashoffset:100;opacity:1}62%{stroke-dashoffset:0;opacity:1}86%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+  .adl-dot{position:absolute;left:0;top:0;width:11px;height:11px;border-radius:50%;background:var(--card);border:3px solid var(--series-violet);box-shadow:0 0 0 6px color-mix(in srgb,var(--series-violet) 18%,transparent);
+    offset-path:path("M21 58C34 58 32 40 46 42S68 52 81 36S108 20 121 24S140 14 151 10");offset-rotate:0deg;offset-distance:100%;animation:adlDot 3.2s cubic-bezier(.5,0,.3,1) infinite}
+  @keyframes adlDot{0%{offset-distance:0%;opacity:1}62%{offset-distance:100%;opacity:1}86%{offset-distance:100%;opacity:1}100%{offset-distance:100%;opacity:0}}
+  /* the words, the bar, the steps */
+  .adl-main{position:relative;flex:1;min-width:0;max-width:760px}
+  .adl-t{margin:0;font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+  .adl-s{margin:4px 0 0;font-size:14px;color:var(--muted)}
+  .adl-pr{display:flex;align-items:center;gap:14px;margin-top:18px}
+  .adl-bar{position:relative;flex:1;height:8px;border-radius:var(--r-pill);overflow:hidden;background:var(--chip)}
+  .adl-bar i{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,var(--brand),var(--series-violet));transform:translateX(calc((var(--p,0) - 1)*100%));transition:transform .6s cubic-bezier(.2,.8,.2,1);overflow:hidden}
+  .adl-bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,color-mix(in srgb,var(--on-pic) 60%,transparent) 50%,transparent 65%);animation:adlSheen 1.6s linear infinite}
+  .adl-bar.is-any i{width:38%;right:auto;transition:none;animation:adlAny 1.7s ease-in-out infinite alternate}
+  @keyframes adlAny{from{transform:translateX(-20%)}to{transform:translateX(184%)}}
+  @keyframes adlSheen{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+  .adl-n{font-size:12.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .adl-n:empty{display:none}
+  .adl-steps{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:0;list-style:none}
+  .adl-steps:empty{display:none}
+  .adl-steps li{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 12px 0 9px;border-radius:var(--r-pill);background:var(--chip);color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap;transition:background-color .3s,color .3s}
+  .adl-steps li i{flex:none;box-sizing:border-box;width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in srgb,var(--faint) 45%,transparent)}
+  .adl-steps li.is-now{background:var(--brand-bg);color:var(--brand-ink)}
+  .adl-steps li.is-now i{border-color:color-mix(in srgb,var(--brand) 25%,transparent);border-top-color:var(--brand);animation:pkSpin .8s linear infinite}
+  .adl-steps li.is-done{background:var(--accent-bg);color:var(--accent-ink)}
+  .adl-steps li.is-done i{position:relative;border:0;background:var(--accent-ink);animation:adlPop .35s cubic-bezier(.2,1.6,.4,1)}
+  .adl-steps li.is-done i::after{content:"";position:absolute;left:5px;top:2.5px;width:3px;height:6px;border:solid var(--card);border-width:0 2px 2px 0;transform:rotate(45deg)}
+  @keyframes adlPop{from{transform:scale(.3)}}
+  .adl-note{display:inline-block;margin:14px 0 0;padding:6px 12px;border-radius:var(--r-ctl);background:var(--act-bg);color:var(--act-ink);font-size:12.5px;font-weight:600}
+  .adl-note[hidden]{display:none}
+  /* the outline of the page to come: fades out towards the bottom, one light passing over all of it */
+  .adl-ghost{position:relative;overflow:hidden;margin-top:16px;-webkit-mask-image:linear-gradient(var(--pic-veil) 35%,transparent);mask-image:linear-gradient(var(--pic-veil) 35%,transparent)}
+  .adl-ghost::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 38%,color-mix(in srgb,var(--card) 70%,transparent) 50%,transparent 62%);animation:adlSheen 2.2s ease-in-out infinite}
+  .adl-ghost u{display:block;height:12px;border-radius:6px;background:var(--line);text-decoration:none}
+  .adl-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-bottom:16px}
+  .adl-tiles i{display:grid;gap:12px;padding:18px;border:1px solid var(--card-line);border-radius:var(--r-card);background:var(--card)}
+  .adl-tiles u:nth-child(1){width:46%}.adl-tiles u:nth-child(2){width:68%;height:22px}.adl-tiles u:nth-child(3){width:84%}
+  .adl-box{border:1px solid var(--card-line);border-radius:var(--r-card);background:var(--card)}
+  .adl-rows{padding:6px 20px}
+  .adl-row{display:grid;grid-template-columns:18px minmax(0,3.2fr) minmax(0,1.1fr) repeat(4,minmax(0,.8fr));align-items:center;gap:24px;height:48px;border-top:1px solid var(--line)}
+  .adl-row:first-child{border-top:0}
+  .adl-row u:nth-child(1){height:16px;border-radius:5px}
+  .adl-row u:nth-child(2){width:calc(92% - var(--i)*37%/4)}
+  .adl-row:nth-child(even) u:nth-child(2){width:calc(48% + var(--i)*5%)}
+  .adl-row u:nth-child(3){height:20px;border-radius:var(--r-pill);background:var(--brand-bg)}
+  .adl-chart{display:flex;align-items:flex-end;gap:1.2%;height:300px;padding:24px 24px 0}
+  .adl-chart i{flex:1;border-radius:6px 6px 0 0;background:var(--line);height:calc(34% + 26%*sin(var(--i)*.62rad) + var(--i)*1.1%)}
+  .adl-hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:5px;padding:20px}
+  .adl-hours i{height:26px;border-radius:6px;background:color-mix(in srgb,var(--brand) calc(9% + 8%*sin(var(--i)*.262rad)),var(--card))}
+  @media (max-width:860px){
+    .adl-hero{flex-direction:column;align-items:flex-start;gap:18px;padding:22px 20px}
+    .adl-main{width:100%}
+    .adl-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .adl-tiles i:nth-child(n+3){display:none}
+    .adl-row{grid-template-columns:18px minmax(0,2fr) minmax(0,1fr) minmax(0,.8fr);gap:14px}
+    .adl-row u:nth-child(n+5){display:none}
+  }
+  html.sb-still .adl,html.sb-still .adl *,html.sb-still .adl *::before,html.sb-still .adl *::after{animation:none!important;transition:none!important}
+  html.sb-still .adl-ghost::after,html.sb-still .adl-bar i::after{display:none}
+
   /* ===== REIMBURSEMENT (24 Nov 2026, paneReimb and paneRbclaim, reimb/reimb-overview.js and reimb-claim.js; the shared dialogs in #rbDialogs) =====
      The Advertising pages' look — sta-scope, sta-barcard, sta-box, sta-tcard, sta-chip, sta-modal, the Ad Console's adx-plot —
      with rb- adding only what they lack: the six coloured boxes, the type / status / days / % pills, the banners, the action

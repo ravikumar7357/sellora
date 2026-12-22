@@ -17,7 +17,9 @@
  *   const H = await start();  await H.open('trends');  …  H.stop();
  * MODE.empty = true: every cache answers "nothing cached" (the empty states). MODE.fail = true: every read fails.
  * MODE.store = { 'path/doc': {...} } (optional, off by default): extra documents in the in-memory Firestore from the next page
- * load on, over the two above (e.g. stock/SP, config/adsApply, or perms/tester@example.com for an account that is not admin). */
+ * load on, over the two above (e.g. stock/SP, config/adsApply, or perms/tester@example.com for an account that is not admin).
+ * MODE.wait = q => ms (optional): how long the stand-in backend takes over a call (to see a page while it loads). In the page,
+ * window.__FB.wait = ms does the same for the in-memory Firestore's reads. */
 /* global WebSocket */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), cp = require('child_process');
@@ -163,7 +165,8 @@ function backend(q) {
 const fbModule = () => `// Firebase stand-in: one admin account, Firestore in memory (config/api → this server's /exec)
 const USER = { email: 'tester@example.com', emailVerified: true, uid: 't1', getIdToken: async () => 'tok' };
 const STORE = new Map(Object.entries(Object.assign({ 'perms/tester@example.com': { admin: true }, 'config/api': { url: location.origin + '/exec', key: 'k', writeKey: '' } }, ${JSON.stringify(MODE.store || {})})));
-window.__FB = { STORE, writes: [] };
+window.__FB = { STORE, writes: [], wait: 0 };
+const late = async () => { if (window.__FB.wait) await new Promise(r => setTimeout(r, window.__FB.wait)); };
 const snapOf = (path, v) => ({ id: String(path).split('/').pop(), ref: { path }, exists: () => v !== undefined, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))), get: k => (v || {})[k] });
 const qsnap = () => ({ docs: [], empty: true, size: 0, forEach() {}, docChanges: () => [] });
 export const initializeApp = cfg => ({ cfg });
@@ -175,7 +178,7 @@ export const onAuthStateChanged = (auth, cb) => { setTimeout(() => cb(USER), 30)
 export const getFirestore = () => ({});
 export const doc = (db, ...parts) => ({ path: parts.join('/'), id: parts[parts.length - 1] });
 export const collection = (db, ...parts) => ({ path: parts.join('/') });
-export const getDoc = async ref => snapOf(ref.path, STORE.get(ref.path));
+export const getDoc = async ref => { await late(); return snapOf(ref.path, STORE.get(ref.path)); };
 export const setDoc = async (ref, v, o) => { window.__FB.writes.push(ref.path); STORE.set(ref.path, o && o.merge ? Object.assign({}, STORE.get(ref.path), v) : v); };
 export const updateDoc = async (ref, v) => { window.__FB.writes.push(ref.path); STORE.set(ref.path, Object.assign({}, STORE.get(ref.path), v)); };
 export const deleteDoc = async ref => { window.__FB.writes.push('delete ' + ref.path); STORE.delete(ref.path); };
@@ -184,7 +187,7 @@ export const query = (c, ...a) => c;
 export const orderBy = () => ({});
 export const limit = () => ({});
 export const where = () => ({});
-export const getDocs = async () => qsnap();
+export const getDocs = async () => { await late(); return qsnap(); };
 export const getDocsFromServer = async () => qsnap();
 export const serverTimestamp = () => new Date();
 export const onSnapshot = (ref, cb) => { setTimeout(() => { try { cb(ref && ref.id !== undefined && String(ref.path).split('/').length % 2 === 0 ? snapOf(ref.path, STORE.get(ref.path)) : qsnap()); } catch { /* the page's own */ } }, 10); return () => {}; };
@@ -273,7 +276,8 @@ async function start(o = {}) {
         let body = null; try { body = raw ? JSON.parse(raw) : null; } catch { body = { unreadable: raw.slice(0, 80) }; }
         LOG.push({ method: req.method, q, body });
         res.setHeader('content-type', 'application/json');
-        res.end(JSON.stringify(backend(q, body)));
+        const send = () => res.end(JSON.stringify(backend(q, body))), ms = MODE.wait ? MODE.wait(q) : 0;
+        if (ms) setTimeout(send, ms); else send();
       });
       return;
     }
