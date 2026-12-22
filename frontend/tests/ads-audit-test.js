@@ -281,8 +281,9 @@ if (require.main === module) (async () => {
       const b = strip(C.els.tBoxes.innerHTML), o = strip((C.els.tBarsOverall || {}).innerHTML || '');
       const g = (s, re) => (re.exec(s) || [])[1];
       // UI 1: a tile shows a large figure short ($3.58M), the exact one in its tip — read the exact one
+      // (the tile's name reads "ACoS" since the 22 Dec review; \b keeps TACoS out)
       const exact = k => { const m = new RegExp(`data-k="${k}"[\\s\\S]*?<div class="adx-v"><b[^>]*>([\\s\\S]*?)</b>`).exec(C.els.tBoxes.innerHTML); if (!m) return undefined; const t = /title="([^"]+)"/.exec(m[1]); return t ? t[1] : strip(m[1]); };
-      return { bS: exact('sales'), bA: exact('spend'), bC: g(b, /ACOS[^%]*? ([\d.]+%)/), oS: g(o, /Sales (\$[\d,]+)/), oA: g(o, /Ad spend (\$[\d,]+)/), oC: g(o, /ACoS ([\d.]+%)/), o };
+      return { bS: exact('sales'), bA: exact('spend'), bC: g(b, /\bAC[Oo]S[^%]*? ([\d.]+%)/), oS: g(o, /Sales (\$[\d,]+)/), oA: g(o, /Ad spend (\$[\d,]+)/), oC: g(o, /ACoS ([\d.]+%)/), o };
     };
     const C = ads();
     trendStore(C, '2026-11-29', '2026-11-28');

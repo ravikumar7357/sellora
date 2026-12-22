@@ -383,7 +383,8 @@ html.sx-on body.sx-ads[data-sx-tab="invguard"] .sx-bar .sx-search{flex:1 0 180px
  *   brand  one drop-down, first in the bar, "Both brands / Ridhi / Cotton Print Club", one width (ppc-layout.js 10.)
  *   dates  one button with its pop-up, second in the bar; its words: what is picked, then the days, quieter
  *   title  the h1, the freshness dot and the ⓘ as in 11. (one rule for every page already)
- *   cards  one radius (--r-card), one hairline border (--card-line), one shadow (--sh-1), 16 px inside, no coloured top edge;
+ *   cards  one radius (--r-card), one hairline border (--card-line), one shadow (--sh-1), --sx-pad inside (20 px since 13.), no
+ *          coloured border (13. paints a tile's colour inside it);
  *          a card's heading 15 px, a tile's label 12 px, its figure 28 px — on the KPI tiles and the summary tiles alike
  * The ids below give these rules the weight of the pages' own (styles.css writes many of them under the pane's id). */
 html.sx-on{--sx-ctl-h:36px;--sx-ctl-line:color-mix(in srgb,var(--ink) 14%,var(--card));--sx-brand-w:176px;--sx-pad:16px;
@@ -448,3 +449,102 @@ html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneCamp,#pan
   font-size:var(--sx-kpi-v);font-weight:700;letter-spacing:-.02em;line-height:1.15}
 html.sx-on body.sx-ads :is(#paneCamp .camps-tile,#paneSt .sta-sum>div:not(.sta-bline),#panePpch .sta-sum>div)>b{margin-top:8px}
 html.sx-on body.sx-ads #panePpch .sta-sum>div:last-child>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ================================================================ 13. MORE ROOM, A LITTLE COLOUR (UI review, 22 Dec 2026: "a bit more empty
+ * space and a bit more colours", "more space on the upside")
+ * Look only, from the theme's own tokens (light and dark alike); every figure, filter and verdict stays the page's own.
+ *   top    the breadcrumb no longer touches the top edge: the top bar is taller at rest (92 px, 16 px above the breadcrumb) and
+ *          stands 20 px off the slim bar; scrolled it still folds to the 52 px of 11., the title alone on its middle.
+ *   room   32 between sections, 20 inside cards and tiles, 20 between tiles, 20 under the slim bar
+ *   colour a soft brand wash behind the top of the page (the top bar lets it through at rest); each tile wears its own colour
+ *          (--c: the Overview's ten; the boxes of Where to act, N-Gram, Placement, Dayparting and Inventory Guard as the page
+ *          gives them; a colour per At a glance and Campaigns figure, by tone when the page gives one; Live vs Last Year's the
+ *          colour of its icon; the brand elsewhere) as a 3 px top band and a faint wash, both painted in the tile's background
+ *          (its border and shadow stay the one card look of 12.), and on its icon and sparkline; a small brand bar before
+ *          each section heading; the picked segment in the bar in the brand's tint. This undoes, on purpose, two lines of
+ *          UI 1 (17 Dec): "plain cards" and "sparklines in one colour"
+ *   bar    on a laptop-wide window (up to 1560 px) the date button keeps what is picked and drops the days (they stay in its
+ *          tip and in the page's data line), Saved views and the search box start a little narrower, so most bars keep to
+ *          one row; a page with more filters than room (N-Gram, Dayparting) puts Saved views on a second row, its buttons
+ *          on the right level with the first */
+html.sx-on body.sx-ads .main{--sx-gap:32px;--sx-pad:20px;
+  background:radial-gradient(ellipse 55% 320px at 0 0,var(--aur-1),transparent 72%) no-repeat,
+    radial-gradient(ellipse 50% 300px at 100% 0,var(--aur-2),transparent 72%) no-repeat,
+    linear-gradient(180deg,color-mix(in srgb,var(--brand) 6%,var(--bg)) 0,var(--bg) 340px) no-repeat}
+
+/* ---- the top: room above the breadcrumb and under the bar ---- */
+html.sx-on body.sx-ads .main>.topbar{box-sizing:border-box;height:auto;min-height:92px;padding-top:16px;padding-bottom:12px;margin-bottom:20px}
+html.sx-on body.sx-ads .main>.topbar .pagecrumb{margin-bottom:4px}
+/* at rest the top bar lets the page's wash through (still frosted); scrolled it is the glass of every page again */
+html.sx-on:not(.sx-scrolled) body.sx-ads .main>.topbar{background:transparent;border-bottom-color:transparent;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+html.sx-on.sx-scrolled body.sx-ads .main>.topbar{min-height:0;height:52px;padding-top:0;padding-bottom:0}
+@media (max-width:860px){html.sx-on.sx-scrolled body.sx-ads .main>.topbar{height:56px}}
+/* scrolled, the compact bar shows the title alone, on its middle (the breadcrumb would touch the top edge again) */
+html.sx-on.sx-scrolled body.sx-ads .main>.topbar .pagecrumb{display:none}
+html.sx-on body.sx-ads .sx-bar{margin-bottom:20px}
+html.sx-on body.sx-ads .sx-under:not(.is-empty){margin-bottom:20px}
+/* nothing under the bar (an empty row, or only the Overview's quiet "Up to date" line, hidden here): the page starts 20 px below it */
+html.sx-on body.sx-ads .sx-under:not(:has(>:not(#tMsg.sx-quiet))){margin-bottom:0}
+html.sx-on body.sx-ads .main>[id^="pane"]>:is(.sx-under.is-empty,.sx-under:not(:has(>:not(#tMsg.sx-quiet))))+*,
+html.sx-on body.sx-ads .main>[id^="pane"]>:is(.sx-under.is-empty,.sx-under:not(:has(>:not(#tMsg.sx-quiet))))+.sx-gone+*{margin-top:0}
+
+/* ---- room: inside cards and tiles, and between them ---- */
+html.sx-on body.sx-ads .main>[id^="pane"] .card{padding:var(--sx-pad)}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,button.adx-box.sta-box,.sd-card,.px-pcard,.kpi){padding:var(--sx-pad)}
+html.sx-on body.sx-ads :is(.sta-boxes,.adx-boxes,.sd-grid,.px-pcards){gap:20px}
+html.sx-on body.sx-ads #tBoxes .adx-boxes,html.sx-on body.sx-ads :is(#paneSt,#panePpch) .sta-sum,html.sx-on body.sx-ads #paneCamp .camps-sum{gap:20px}
+html.sx-on body.sx-ads .sta-scope h3.sta-h{margin-top:28px;margin-bottom:4px}
+
+/* ---- colour: each tile its own ---- */
+html.sx-on body.sx-ads #paneSt .sta-sum>div{--c:var(--brand)}
+html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(1){--c:var(--bad)}
+html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(2){--c:var(--series-1)}
+html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(3){--c:var(--accent)}
+html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(4){--c:var(--series-violet)}
+html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(5){--c:var(--series-indigo)}
+html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(6){--c:var(--heat)}
+html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(7){--c:var(--series-amber)}
+html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(8){--c:var(--series-4)}
+html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(9){--c:var(--series-grey)}
+html.sx-on body.sx-ads #panePpch .sta-sum>div,html.sx-on body.sx-ads #panePpcn .px-pcard,
+html.sx-on body.sx-ads #paneDeals .metric,html.sx-on body.sx-ads #paneCamp .camps-tile{--c:var(--brand)}
+html.sx-on body.sx-ads #paneYoy .sd-card{--c:var(--glow,var(--brand))}   /* the colour of its own icon */
+html.sx-on body.sx-ads #paneCamp .camps-tile.is-sp{--c:var(--series-1)}
+html.sx-on body.sx-ads #paneCamp .camps-tile.is-s{--c:var(--accent)}
+html.sx-on body.sx-ads #paneCamp .camps-tile.is-acos{--c:var(--series-violet)}
+html.sx-on body.sx-ads #paneCamp .camps-tile.is-o{--c:var(--series-indigo)}
+html.sx-on body.sx-ads #paneCamp .camps-tile.is-cpc{--c:var(--series-amber)}
+html.sx-on body.sx-ads #paneCamp .camps-tile.is-cvr{--c:var(--series-5)}
+html.sx-on body.sx-ads #paneCamp .camps-tile.is-i{--c:var(--series-grey)}
+html.sx-on body.sx-ads #paneCamp .camps-tile.is-c{--c:var(--series-4)}
+html.sx-on body.sx-ads #paneCamp .camps-tile.tone-good{--c:var(--accent)}
+html.sx-on body.sx-ads #paneCamp .camps-tile.tone-warn{--c:var(--act)}
+html.sx-on body.sx-ads #paneCamp .camps-tile.tone-bad{--c:var(--bad)}
+html.sx-on body.sx-ads :is(#paneTrends #tBoxes .adx-box,.main>[id^="pane"] :is(.sta-box,.plx-kpi),#paneSt .sta-sum>div:not(.sta-bline),
+  #panePpch .sta-sum>div,#paneYoy .sd-card,#panePpcn .px-pcard,#paneDeals .metric,#paneCamp .camps-tile){
+  background:linear-gradient(var(--c,var(--brand)),var(--c,var(--brand))) top/100% 3px no-repeat,
+    linear-gradient(180deg,color-mix(in srgb,var(--c,var(--brand)) 8%,var(--card)) 0,var(--card) 96px)}
+html.sx-on body.sx-ads #panePpcn .px-pcard[aria-pressed="true"]{background:linear-gradient(var(--c),var(--c)) top/100% 3px no-repeat,var(--brand-bg)}
+html.sx-on body.sx-ads :is(#paneTrends #tBoxes .adx-box,.main>[id^="pane"] .sta-box) .adx-ic{background:color-mix(in srgb,var(--c) 15%,var(--card));color:var(--c)}
+html.sx-on body.sx-ads #paneTrends #tBoxes .adx-box .adx-spark path{stroke:var(--c)}
+html.sx-on body.sx-ads #paneTrends #tBoxes .adx-box .adx-spark path.adx-a{stroke:none;fill:color-mix(in srgb,var(--c) 12%,transparent)}
+/* the tile's name keeps to its line (a long one ends in "…", its whole name in the tip) */
+html.sx-on body.sx-ads #tBoxes .adx-l{min-width:0}
+html.sx-on body.sx-ads #tBoxes .adx-lt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---- colour: a small brand bar before each section heading; the picked segment in the brand's tint ---- */
+html.sx-on body.sx-ads .sta-scope h3.sta-h::before{content:"";align-self:center;flex:none;width:4px;height:16px;border-radius:2px;background:var(--brand)}
+html.sx-on body.sx-ads .sx-bar .seg .segbtn.on,html.sx-on body.sx-ads .sx-bar .seg .segbtn[aria-pressed="true"]{background:var(--brand-bg);color:var(--brand-ink)}
+
+/* ---- Inventory Guard's "Both brands, one after the other" note reads as one sentence (the note row's 18 px gap split it) ---- */
+html.sx-on body.sx-ads #paneInvguard .sta-msg.ig-both{display:block}
+
+/* ---- the bar short of room: the date button drops the days, Saved views and the search start narrower; and when a page
+ *      still has more than one row of filters, its buttons on the right stay level with the first row ---- */
+html.sx-on body.sx-ads .sx-bar{align-items:flex-start}
+@media (max-width:1560px){
+  html.sx-on body.sx-ads .sx-bar .sx-date-btn .sx-dl-s{display:none}
+  html.sx-on body.sx-ads .sx-bar .sx-search{flex-basis:130px;min-width:130px}
+  html.sx-on body.sx-ads .sx-bar .sx-views select{max-width:136px}
+  html.sx-on body.sx-ads .sx-bar .sx-views .pk-viewsave{padding-left:10px;padding-right:10px}
+}
