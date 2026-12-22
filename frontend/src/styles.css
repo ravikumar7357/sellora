@@ -8102,7 +8102,7 @@
   .ck-slot{fill:var(--ink);opacity:.05}
   #paneYoy .yoy-hit.on{fill:color-mix(in srgb,var(--ink) 5%,transparent)}
   .pw-wf.pw-wf-on{stroke:var(--ink);stroke-opacity:.3;stroke-width:1.5}
-  /* Product Performance's Summary (ppc-new.js pxRender): the brand cards, period cards and totals strip, under the table,
+  /* Product Performance's Summary (ppc-new.js pxRender): the brand cards, period cards and totals strip, over the table,
      folding; open or shut is remembered in this browser (localStorage 'pxSummaryOpen'). */
   .px-sum{display:grid;gap:14px;min-width:0}
   .px-sum>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;padding:4px 2px;font-weight:600;color:var(--ink)}

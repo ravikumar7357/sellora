@@ -19,7 +19,8 @@
  * MODE.store = { 'path/doc': {...} } (optional, off by default): extra documents in the in-memory Firestore from the next page
  * load on, over the two above (e.g. stock/SP, config/adsApply, or perms/tester@example.com for an account that is not admin).
  * MODE.wait = q => ms (optional): how long the stand-in backend takes over a call (to see a page while it loads). In the page,
- * window.__FB.wait = ms does the same for the in-memory Firestore's reads. */
+ * window.__FB.wait = ms does the same for the in-memory Firestore's reads.
+ * MODE.answer = q => object (optional): the stand-in backend's own answer to a call, e.g. a route it does not know (undefined: as usual). */
 /* global WebSocket */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), cp = require('child_process');
@@ -154,6 +155,8 @@ const CACHE = {
 const MODE = { empty: false, fail: false }, LOG = [];
 function backend(q) {
   if (MODE.fail) return { ok: false, error: 'stand-in: the read failed' };
+  const own = MODE.answer && MODE.answer(q);
+  if (own) return own;
   if (q.cache) {
     if (MODE.empty || !CACHE[q.cache]) return { ok: false, error: 'nothing cached' };
     return { ok: true, data: CACHE[q.cache] };

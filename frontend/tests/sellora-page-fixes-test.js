@@ -12,7 +12,7 @@
  *   4. the menu and the links between pages: every menu item is <a class="nav" href="#tab"> with its old id; a plain click opens
  *      the screen here (one history step: the browser's own jump is stopped), Ctrl / Cmd / Shift / middle click is the browser's;
  *      the links inside pages carry the page's filters in their address, written as pkHashSet writes it.
- * Product Performance's layout (the table first, the Summary that folds): tests/xl-overview-weekly-ppcn-test.js, and the real
+ * Product Performance's layout (the Summary that folds, then the table): tests/xl-overview-weekly-ppcn-test.js, and the real
  * browser in tests/sellora-page-fixes-chrome-test.js. */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');

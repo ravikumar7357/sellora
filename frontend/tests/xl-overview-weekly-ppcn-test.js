@@ -537,11 +537,11 @@ function yoySandbox(now) {
     X.run(`PX.brand = 'ALL'; PX.level = 'parent'; PX.mode = 'range'; PX.dkey = 'c7'; PX.q = ''; PX.chip = 'all'; PX.par = ''; pxRender()`);
     const h = X.els.panePpcn.innerHTML;
     ok('Product Performance: the header first (title, its question, How Sellora decides)', /^<div class="px-main"><div class="pk-head"><div class="pk-hdr">[\s\S]*Product Performance<\/h2><p class="pk-q">Which products are weak or growing\?<\/p>[\s\S]*data-pkhow="ppcn"/.test(h), h.slice(0, 300));
-    // UI 4 (17 Dec 2026): the table and its dates right under the bar, then the Summary (brands, periods, totals; it folds), then
-    // Trends & what moved at the end.
+    // The Summary (brands, periods, totals; it folds) right under the bar since 22 Dec 2026 (it was under the table, UI 4, 17 Dec),
+    // then the table and its dates, then Trends & what moved at the end.
     const ia = h.indexOf('id="pxAsOf"'), it = h.indexOf('px-toolbar'), ie = h.indexOf('<section class="px-end"'), itb = h.indexOf('<div class="px-card px-flush px-tcard">'), ift = h.indexOf('<div class="pk-foot">');
     const isum = h.indexOf('<details class="px-sum"');
-    ok('…then the data line, the controls, the table with its dates, the Summary, Trends & what moved (analysis), the footer last', ia > 0 && ia < it && itb > it && isum > itb && (ie < 0 || ie > isum) && ift > Math.max(itb, ie), [ia, it, itb, isum, ie, ift].join());
+    ok('…then the data line, the controls, the Summary, the table with its dates, Trends & what moved (analysis), the footer last', ia > 0 && ia < it && isum > it && itb > isum && (ie < 0 || ie > itb) && ift > Math.max(itb, ie), [ia, it, itb, isum, ie, ift].join());
     const W = ads({ vals: { wBrand: 'SP', wView: 'asin', wMetric: 'sales', wWeeks: '13', wFilter: '' } });
     catalog(W);
     W.run('renderWeekly()');

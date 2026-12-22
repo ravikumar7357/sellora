@@ -88,7 +88,7 @@ function adsBrandTotals(M) {
 /* THE SMALL TERMS (30 Nov audit: $107K, 47% of ad spend, sat in "Not listed" while Burning money's alarm read as the whole
  * waste): search terms under 3 clicks with no order, which the backend keeps only as a total per brand — their clicks are not
  * split by campaign, so no verdict can be drawn for them yet. { sp, n, ad (the ad spend of the brands in view), on (a product,
- * campaign or stock filter is on: they cannot be split by it, so they are left out) }. */
+ * campaign or stock filter, the search or another filter is on: they cannot be split by it, so they are left out) }. */
 function staSmall(L) {
   const M = L.M, V = L.V || staView(M);
   let sp = 0, n = 0;
@@ -96,7 +96,7 @@ function staSmall(L) {
     sp += (M.have[b] || {}).dropSpend || 0;
     n += (M.have[b] || {}).dropped || 0;
   });
-  return { sp, n, ad: adsBrandTotals(M).all.sp, on: !!V.on };
+  return { sp, n, ad: adsBrandTotals(M).all.sp, on: !!(V.on || L.narrow) };
 }
 
 /* ---------- the window and its dates ---------- */
