@@ -11,6 +11,9 @@
  * adEntities: each brand's portfolio names and which portfolio each campaign is in), once per visit; while it is not written,
  * the page starts at the campaign level and says so in one line. A side run of ent writes side_adPortfolios (the test server):
  * read when adPortfolios is not there.
+ * THE WINDOW (22 Dec 2026): 7 days and 30 days, both ending yesterday. 30 days used to be the settled report (days 8–37 ago), so
+ * the latest week's spend was not on the page; it is now the nightly 30-day report. The next step of a search term is still
+ * judged on the settled days, where the sales are final, as Search Term Analysis judges it.
  *
  * Levels: a breadcrumb at the top (All portfolios › Portfolio › Campaign › Ad group › Target); a row's name is a real link one
  * level down (a click anywhere on the row follows it), the breadcrumb goes back up, and the level is in the address
@@ -28,20 +31,23 @@ const CAMPS = { brand: 'ALL', win: '30', q: '', sort: { k: 'sp', d: -1 }, pg: 0,
 const CAMPS_WINS = [['7', '7 days'], ['30', '30 days']];
 const CAMPS_PF_NAMES = ['adPortfolios', 'side_adPortfolios'];
 // The figure columns, in the agreed order (after the name and the next step): [key, heading, tip].
-const CAMPS_FIGS = [['sp', 'Spend', 'Ad spend over the window'], ['s', 'Sales', 'Sales Amazon credits to the ads (7-day attribution)'],
+const CAMPS_FIGS = [['sp', 'Spend', 'Ad spend over the window'], ['s', 'Sales', 'Sales Amazon credits to the ads: within 7 days of the click on 7 days, within 30 days of it on 30 days (the Ads console shows 7-day, so 30 days reads a little higher here)'],
   ['acos', 'ACoS', 'Spend ÷ sales, from the sums (never averaged)'], ['o', 'Orders', 'Orders Amazon credits to the ads'],
   ['cpc', 'CPC', 'Spend ÷ clicks'], ['cvr', 'CVR', 'Orders ÷ clicks'], ['i', 'Impressions', 'Times the ads were shown'], ['c', 'Clicks', 'Clicks on the ads']];
 
 // The page kit's header and footer for this page (core/page-kit.js PK_PAGES; this file is joined after the kit, so it adds its own).
 if (typeof PK_PAGES !== 'undefined') {
   PK_PAGES.camp = { t: 'Campaigns', q: 'Where does the ad money go, from portfolio down to the search term?',
-    how: 'Read only. Every figure from portfolio down to target is the keyword-and-target report of the window picked: a target is its own row, an ad group, a campaign and a portfolio add up their targets, so each level\'s total is the row above. Under a target, its search terms come from the search-term report; the two reports never match to the cent, and terms under 3 clicks with no order are kept only as a total per brand, so what the listed terms do not cover is one row of its own, "Small terms and report difference". A search term\'s next step is Search Term Analysis\'s, as that page judges it. Names, states, budgets and bids are Amazon\'s record, as last read. Nothing here changes anything at Amazon.',
+    how: 'Read only. Every figure from portfolio down to target is the keyword-and-target report of the window picked: a target is its own row, an ad group, a campaign and a portfolio add up their targets, so each level\'s total is the row above. Under a target, its search terms come from the search-term report; the two reports never match to the cent, and terms under 3 clicks with no order are kept only as a total per brand, so what the listed terms do not cover is one row of its own, "Small terms and report difference". A search term\'s next step is Search Term Analysis\'s, as that page judges it: on 30 days, over the settled days (8–37 ago), whose sales are final. Names, states, budgets and bids are Amazon\'s record, as last read. Nothing here changes anything at Amazon.',
     soon: ['Editing bids, budgets and states: after switch day'] };
 }
 
 /* ---------- the data ---------- */
 // The window in use: the one picked, or 30 days while the 7-day report is not there.
 const campsWin = () => (CAMPS.win === '7' && staWinOn('7') ? '7' : '30');
+// The reports behind a window (search-terms.js STA_WINS): 30 days is the nightly report to yesterday, or the settled one while
+// that is not in.
+const campsSrc = k => (k === '30' && staWinOn('30y') ? '30y' : k);
 const campsBrands = () => (CAMPS.brand === 'ALL' ? ['SP', 'CPC'] : [CAMPS.brand]);
 // adPortfolios, once per visit (adPortfolios, else side_adPortfolios). A cache not written yet is not an error.
 let CAMPS_PF_LOADING = null;
@@ -75,7 +81,7 @@ function campsIx() {
   if (CAMPS.ix && CAMPS.ixKey === key) return CAMPS.ix;
   const by = {};
   brands.forEach(b => {
-    const st = staTermsOf(b, win), tg = staTgtsOf(b, win);
+    const st = staTermsOf(b, campsSrc(win)), tg = staTgtsOf(b, campsSrc(win));
     by[b] = { tg: tg.rows || [], st: st.rows || [], pf: campsPfOf(b), small: { n: st.dropped || 0, sp: st.dropSpend || 0 }, from: tg.from || st.from || '', to: tg.to || st.to || '' };
   });
   CAMPS.ix = campsIndex({ brands, by, name: staName });
@@ -84,7 +90,8 @@ function campsIx() {
   CAMPS.model = null;
   return CAMPS.ix;
 }
-// Search Term Analysis's model for the brand and window on screen (the next step of each search term), kept until the index changes.
+// Search Term Analysis's model for the brand and window on screen (the next step of each search term), kept until the index
+// changes. On 30 days it is the settled window's ('30'): no negative is suggested on days whose sales are still coming in.
 // Its own model (STM) is put back, so that page is not made to build its model again.
 function campsModel() {
   if (CAMPS.model) return CAMPS.model;
@@ -181,14 +188,15 @@ function campsWinTxt(IX) {
   const days = W.from ? staRange(W.from, W.to) : '';
   return (w === '7' ? 'Last 7 days' : 'Last 30 days') + (days ? ' · ' + days : '') + (w === '7' ? ' · sales still coming in' : '');
 }
-// The date window's two buttons; 7 days only once its report is in.
+// The date window's two buttons, each with its days; 7 days only once its report is in.
 function campsWinDraw() {
   const el = $('campsWin');
   if (!el) return;
   const on = campsWin();
   el.innerHTML = CAMPS_WINS.map(([k, t]) => {
-    const can = k === '30' || staWinOn(k);
-    return `<button type="button" class="segbtn${on === k ? ' on' : ''}" data-campswin="${k}" aria-pressed="${on === k}"${can ? '' : ' disabled title="No 7-day report yet"'}>${t}</button>`;
+    const can = k === '30' || staWinOn(k), D = can ? ['SP', 'CPC'].map(b => staTgtsOf(b, campsSrc(k))).find(x => x && x.from) : null;
+    const days = D ? adsKit(() => pkChipDates('calendar', D.from, D.to)) || '' : '';
+    return `<button type="button" class="segbtn${on === k ? ' on' : ''}" data-campswin="${k}" aria-pressed="${on === k}"${can ? '' : ' disabled title="No 7-day report yet"'}>${t}${days}</button>`;
   }).join('');
 }
 // The level's own columns, after the figures: [heading, cell(row) → html, value(row) for Excel, type].
@@ -231,7 +239,7 @@ function campsCols(level) {
 // A search term's next step: Search Term Analysis's verdict and action, read from its model (null when it has none for it).
 function campsNext(r) {
   const M = campsModel(), m = M.byKey && M.byKey.get('t:' + r.b + '|' + r.agId + '|' + staLow(r.name));
-  const link = `<a class="camps-stlink" href="#st?${campsEsc(new URLSearchParams({ brand: r.b, win: campsWin(), q: r.name }).toString())}" title="Open this search term in Search Term Analysis">Open in Search Term Analysis →</a>`;
+  const link = `<a class="camps-stlink" href="#st?${campsEsc(new URLSearchParams({ brand: r.b, win: campsWin(), q: r.name }).toString())}" title="Open this search term in Search Term Analysis${campsWin() === '30' ? ', on the settled 30 days the next step is judged on' : ''}">Open in Search Term Analysis →</a>`;
   if (!m) return { html: `<span class="sta-dash">Not judged</span>${link}`, txt: '' };
   const main = (m.badges || [])[0], act = (STA_ACTS.find(a => a[0] === staActOf(m)) || ['', 'No change'])[1];
   const why = String(m.hold || m.ev || '').replace(/<[^>]+>/g, '').trim();
@@ -427,7 +435,7 @@ function campsXlSpec() {
     .concat(cols.filter(c => c[0] !== 'Brand').map(c => [c[0], T[c[3]] || 'text', x => (x.kind === 'rest' ? null : c[2](x))])), list);
   const W = IX.win || {};
   return { page: 'Campaigns', brand: CAMPS.brand === 'ALL' ? 'Both brands' : staBrandName(CAMPS.brand), from: W.from || '', to: W.to || '',
-    winNote: campsWin() === '7' ? 'last 7 days, sales still coming in' : 'last 30 days',
+    winNote: campsWin() === '7' ? 'last 7 days, sales still coming in' : campsSrc('30') === '30y' ? 'last 30 days to yesterday, 30-day sales' : 'settled 30 days (days 8-37 ago)',
     sources: [['ad reports', ST.at || ''], ['Amazon\'s record (adEntities)', (ST.ent || {}).at || ''], ['portfolios', (CAMPS.pf || {}).at || '']],
     filters: [['Level', L.crumbs.map(c => c.name).join(' › ')], ['Search', CAMPS.q]],
     totals: [['Spend', L.total.sp, 'money'], ['Sales', L.total.s, 'money'], ['Orders', L.total.o, 'int'], ['Clicks', L.total.c, 'int'], ['Impressions', L.total.i, 'int']],

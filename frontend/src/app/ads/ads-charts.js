@@ -187,17 +187,8 @@ const ADSX = (() => {
   };
 
   /* ---------- periods ---------- */
-  // The last day of period k under T_GRAN, as yyyy-MM-dd.
-  function periodEnd(k) {
-    if (T_GRAN === 'day') return k;
-    if (T_GRAN === 'week') return sdShift(k, 6);
-    if (T_GRAN === 'month') {
-      const [y, m] = k.split('-').map(Number);
-      return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-    }
-    const [y, q] = k.split('-Q').map(Number);
-    return new Date(Date.UTC(y, q * 3, 0)).toISOString().slice(0, 10);
-  }
+  // The last and the first day of period k under T_GRAN, by the calendar (placement.js).
+  const periodEnd = k => tKeyLast(k), periodStart = k => tKeyStart(k);
   // Has period k finished? Its last day is before today in PT — the rule wWeekDone applies to weeks — AND every one of its
   // days has sales figures (30 Nov audit: with sales only to 23 Nov, the week of 23–29 Nov read ▼63% as "complete").
   // SALES_END: the last day with sales for every brand in view (tSalesEnd), worked out at each draw.
@@ -224,17 +215,13 @@ const ADSX = (() => {
   // Coloured good or bad (the page kit's pkDiff, as every change on the Advertising pages): up is good for sales, orders…, down
   // for ACoS and TACoS, and spend (up null) is neither, grey.
   const PILL_CLS = { good: 'ui-badge is-ok', bad: 'ui-badge is-bad', neutral: 'ui-badge', flat: 'ui-badge' };
-  function pillOf(now, was, pct, up, kNow, kWas) {
+  // c: the two stretches compared, { now, was } (tVersus): named in its tip.
+  function pillOf(now, was, pct, up, c) {
     if (now == null || was == null) return '';
-    return pkDiff(now, was, { pts: pct, good: up == null ? '' : up ? 'up' : 'down', cls: PILL_CLS, tip: `${tPeriodLabel(kNow)} against ${tPeriodLabel(kWas)}` });
+    return pkDiff(now, was, { pts: pct, good: up == null ? '' : up ? 'up' : 'down', cls: PILL_CLS, tip: `${daysTxt(c.now)} against ${daysTxt(c.was)}` });
   }
-  // The first day of period k under T_GRAN, as yyyy-MM-dd.
-  function periodStart(k) {
-    if (T_GRAN === 'day' || T_GRAN === 'week') return k;
-    if (T_GRAN === 'month') return k + '-01';
-    const [y, q] = k.split('-Q').map(Number);
-    return `${y}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01`;
-  }
+  // A stretch of days by name: one day with its weekday ("Sun 13 Dec"), else its first and last ("23 Oct – 21 Nov").
+  const daysTxt = d => (d.from === d.to ? tWeekday(d.from) : tRangeText(d));
   // Sessions per period of the brands in view, from the weekly figures: a week counts in the period its Sunday falls in, and a
   // period is known (not null) only when its first week is inside the weeks the cache holds. missing = brands in view with none.
   function sessPer(keys) {
@@ -274,10 +261,25 @@ const ADSX = (() => {
     });
     return { per, missing: brands.filter(b => !have.includes(b)) };
   }
-  // The line under a value on Yesterday: the day it is compared with, "vs Sun 13 Dec".
-  const vsTxt = c => 'vs ' + tWeekday(c.was);
+  // Amazon's daily sessions against the days before, as tVersus does for the rest: over the days every brand in view has them for
+  // (they come a day or two late). null when they are not loaded, or do not reach far enough back.
+  function sessVersus(days) {
+    const mb = T_MATCH.biz && T_MATCH.biz.d, of = v => Number(v && v[3]) || 0;
+    const have = mb ? brandsInView().filter(b => mb[b] && Object.values(mb[b]).some(v => of(v) > 0)) : [];
+    if (!have.length || !days) return null;
+    const held = have.map(b => Object.keys(mb[b]).filter(d => of(mb[b][d]) > 0).sort());
+    const lo = held.map(x => x[0]).sort().pop(), hi = held.map(x => x[x.length - 1]).sort()[0];
+    const now = { from: days.from, to: days.to > hi ? hi : days.to };
+    if (now.from > now.to) return null;
+    const was = tBefore(now);
+    if (was.from < lo) return null;
+    const sum = x => have.reduce((t, b) => t + Object.keys(mb[b]).reduce((u, d) => u + (d >= x.from && d <= x.to ? of(mb[b][d]) : 0), 0), 0);
+    return { now, was, a: sum(now), b: sum(was) };
+  }
+  // The line under a value: what its change is against, "vs Sun 13 Dec" on Yesterday, "vs 23 Oct – 21 Nov" on 30 days.
+  const vsTxt = c => 'vs ' + daysTxt(c.was);
   // The Sessions box. Not one of the table's measures, so it opens nothing.
-  function sessBox(b, a, finished, cmpOf, span) {
+  function sessBox(b, a, finished, span) {
     const box = (v, pill, note, sp, cap) => `<div class="adx-box adx-static" style="--c:var(--adx-${b.c})">`
       + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.sessions}</svg></span>Sessions<span class="adx-i" title="${esc(b.tip)}">i</span></div>`
       + `<div class="adx-v"><b>${v}</b>${pill}</div><div class="adx-note" title="${esc(note)}">${cap || esc(note)}</div>${sp}</div>`;
@@ -291,17 +293,17 @@ const ADSX = (() => {
       if (SESS.st === 'idle' || SESS.st === 'loading') return blank('loading the sessions…');
       if (SESS.st === 'failed') return blank('the sessions could not be read');
     }
-    // (the comparison may read periods outside the view — a view of the last full period compares it with the one before)
-    const s = sessPer([...new Set(a.keys.concat(finished, tOneDay() ? a.keys.map(k => sdShift(k, -7)) : []))].sort());
+    // (the line may read periods outside the view: Yesterday alone draws the days before it)
+    const s = sessPer([...new Set(a.keys.concat(finished))].sort());
     if (!s) return blank('no sessions for these brands yet');
     const known = a.keys.filter(k => s.per[k] != null);
     if (!known.length) return blank(daily ? 'Amazon has no sessions for these dates yet' : 'older than the 26 weeks the sessions cover');
     const pts = finished.filter(k => s.per[k] != null);
-    const c = cmpOf(pts, k => s.per[k] != null);
-    const pill = c ? pillOf(s.per[c.now], s.per[c.was], false, b.up, c.now, c.was) : '';
+    const c = sessVersus(tShown(a.keys));
+    const pill = c ? pillOf(c.a, c.b, false, b.up, c) : '';
     const note = (known.length === a.keys.length ? tSpanName(a.keys.length) : `over ${known.length} of ${span(a.keys.length)} with sessions`)
       + (s.missing.length ? ` · none for ${s.missing.map(x => BRAND_NAME[x] || x).join(', ')}` : '');
-    const cap = known.length === a.keys.length ? (c && c.day ? esc(vsTxt(c)) : '') : `<span class="adx-chip">${known.length} of ${esc(span(a.keys.length))}</span>`;
+    const cap = known.length === a.keys.length ? (pill ? esc(vsTxt(c)) : '') : `<span class="adx-chip">${known.length} of ${esc(span(a.keys.length))}</span>`;
     return box(Math.round(known.reduce((t, k) => t + s.per[k], 0)).toLocaleString('en-US'), pill, note, spark(pts.map(k => s.per[k])), cap);
   }
 
@@ -311,25 +313,21 @@ const ADSX = (() => {
     const adAny = covered.length > 0;
     const adAll = keys.length > 0 && covered.length === keys.length;
     const span = n => `${n} ${T_GRAN}${n === 1 ? '' : 's'}`;
-    // The change and the sparkline read the complete periods in view. A view holding fewer than two of them (the last 1 or 2
-    // periods) reads the newest eight complete periods the store has instead — never its first, which may be partial.
-    // With custom dates a period cut by either edge holds only some of its days: it is never compared.
+    // The sparkline reads the complete periods in view. A view holding fewer than two of them (the last 1 or 2 periods) reads the
+    // newest eight complete periods the store has instead — never its first, which may be partial. With custom dates a period cut
+    // by either edge holds only some of its days: it is left out.
     const rg = tRange();
     const cut = k => !!rg.from && (periodStart(k) < rg.from || periodEnd(k) > rg.to);
     const whole = k => isDone(k) && !cut(k);
     const inView = keys.filter(whole), allKeys = Object.keys(agg).sort();
     const finished = inView.length >= 2 ? inView : allKeys.slice(1).filter(whole).slice(-8);
-    // Fewer periods than the span asked for means the store starts inside the first one: it may hold only a few of its
-    // days, so it is never the period a change is measured against.
-    const firstPartial = !rg.from && keys.length < rg.n ? keys[0] : null;
-    // The two periods a change is worked out from: { now, was }, or null when there is nothing to compare. pts = the complete
-    // periods with a figure. Yesterday on its own: against the same day last week (placement.js, tOneDay), when both have one.
+    // THE CHANGE IS THE WHOLE RANGE'S (placement.js, tVersus): the days on screen against as many just before them; Yesterday
+    // against the same day last week. cS: the sales, over the days that have them; cA: the ad figures, over the periods that
+    // have them, which must run from the first one (the days the value adds up).
     const one = tOneDay() && keys.length === 1;
-    const cmpOf = (pts, has) => {
-      if (one) { const now = keys[0], was = sdShift(now, -7); return has(now) && has(was) ? { now, was, day: true } : null; }
-      const n = pts.length;
-      return n > 1 && pts[n - 2] !== firstPartial ? { now: pts[n - 1], was: pts[n - 2] } : null;
-    };
+    const sh = tShown(keys), upTo = to => (sh ? { from: sh.from, to: to && to < sh.to ? to : sh.to } : null);
+    const cS = tVersus(upTo(SALES_END), false);
+    const cA = adAny && covered.every((k, i) => k === keys[i]) ? tVersus(upTo(tKeyEnd(covered[covered.length - 1])), true) : null;
     // Window and scope under each value (Stage 4): the calendar days of the periods in view (cut to the custom dates and to
     // today) and the brand(s): "last 26 weeks · calendar 1 Jun–29 Nov · both brands".
     const scopeTxt = (() => {
@@ -339,21 +337,21 @@ const ADSX = (() => {
       return [adsKit(() => pkWinTxt('calendar', a, z)), adsKit(() => pkBrandsTxt(brandsInView()))].filter(Boolean).join(' · ');
     })();
     const boxes = BOXES.map(b => {
-      if (b.k === 'sessions') return sessBox(b, a, finished, cmpOf, span);
+      if (b.k === 'sessions') return sessBox(b, a, finished, span);
       const r = rowOf(b.k);
       // --- the value: exactly the table's Total / Avg cell ---
       const v = r.ad ? (adAny ? r.get(adTot) : null) : r.get(total);
-      // --- the change: the last complete period against the one before it (one day: against the same day last week) ---
+      // --- the change: the whole range against the one before it (Yesterday: against the same day last week) ---
       const pts = finished.filter(k => !r.ad || adKnown[k]);
-      const c = cmpOf(pts, k => !!agg[k] && (!r.ad || adKnown[k]));
-      const pill = c ? pillOf(r.get(agg[c.now]), r.get(agg[c.was]), r.pct, b.up, c.now, c.was) : '';
+      const c = r.ad ? cA : cS;
+      const pill = c ? pillOf(r.get(c.a), r.get(c.b), r.pct, b.up, c) : '';
       // --- the line under the value ---
       // One short line (UI 1): the stretch; the full sentence, the window and the brands are in its tip. Ad figures that miss
       // some periods are said once, by the chip above the boxes ("12 of 13 weeks"), not on every box.
       const note = (!r.ad || adAll ? tSpanName(keys.length)
         : adAny ? `over ${covered.length} of ${span(keys.length)} with ad figures`
         : 'no ad figures in this span') + (scopeTxt ? ' · ' + scopeTxt : '');
-      const cap = esc(r.ad && !adAny ? 'no ad figures in this span' : c && c.day ? vsTxt(c) : tSpanName(keys.length));
+      const cap = esc(r.ad && !adAny ? 'no ad figures in this span' : pill ? vsTxt(c) : tSpanName(keys.length));
       // The newest day's ad sales are not final: Amazon credits a sale to the day of the click, for days after it.
       const soon = one && b.k === 'adSales' && v != null
         ? '<div class="adx-note"><span class="adx-chip" title="Amazon keeps adding sales to earlier clicks for about a week, so this figure still grows (and ACoS still falls)">still coming in</span></div>' : '';
@@ -369,14 +367,15 @@ const ADSX = (() => {
     }).join('');
     const head = $('tKpis').querySelector('.kpihead');
     const name = head && head.querySelector('.kpiname'), when = head && head.querySelector('.kpiwhen');
-    // The change's two periods, by name; and, when the sales figures stop early, where — so a part week is never read as a fall.
-    const pk = pts => (pts.length > 1 ? ` (${esc(tPeriodLabel(pts[pts.length - 1]))} against ${esc(tPeriodLabel(pts[pts.length - 2]))})` : '');
-    const chg = one ? `against the same day last week (${esc(tWeekday(keys[0]))} against ${esc(tWeekday(sdShift(keys[0], -7)))})`
-      : `the last complete ${T_GRAN} against the one before${pk(finished)}`;
+    // The change's two stretches, by name; and, when the sales figures stop early, where — so a part week is never read as a fall.
+    const cv = cS || cA, names = cv ? ` (${esc(daysTxt(cv.now))} against ${esc(daysTxt(cv.was))})` : '';
+    const chg = one ? `the coloured change is against the same day last week (${esc(tWeekday(keys[0]))} against ${esc(tWeekday(sdShift(keys[0], -7)))})`
+      : cv ? `the coloured change is this range against ${rg.mtd ? 'the same days of last month' : 'the one just before it'}${names}`
+        : 'no coloured change: the days before this range are not all held';
     const behind = SALES_END && SALES_END < sdShift(sdToday(), -1) ? SALES_END : '';
     const adChip = adAny && !adAll ? ` · <span class="adx-chip adx-adcover" title="The ad figures (spend, ad sales, ACoS, TACoS, ROAS, organic share, clicks) cover ${covered.length} of the ${esc(span(keys.length))} in view">${covered.length} of ${esc(span(keys.length))}</span> with ad figures` : '';
-    $('tBoxes').innerHTML = `<div class="adx-meta"><span><b>${name ? name.innerHTML : ''}</b>${adChip} · the coloured change is ${chg}`
-      + `${behind && !one ? ` — a ${T_GRAN} is complete only when every one of its days has sales data` : ''}</span>`
+    $('tBoxes').innerHTML = `<div class="adx-meta"><span><b>${name ? name.innerHTML : ''}</b>${adChip} · ${chg}`
+      + `${behind && !one && cS ? ' — over the days that have sales data' : ''}</span>`
       + `<span>${when ? when.innerHTML : ''}</span></div><div class="adx-boxes">${boxes}</div>`;
     if (!FX.counted) {
       FX.counted = true;
@@ -680,9 +679,11 @@ const ADSX = (() => {
     Object.values(CH).forEach(st => {
       if (st.own) return;
       st.g = T_GRAN;
-      st.end = r.n === 1 ? tSeries().keys[0] || '' : '';
-      if (r.from) Object.assign(st, { n: 'custom', from: r.from, to: r.to });
-      else st.n = r.n === 1 ? LEAD[T_GRAN] : Number(r.n) || 26;
+      // (This month on the 2nd is one day alone too)
+      const day1 = r.mtd && T_GRAN === 'day' && r.from === r.to;
+      st.end = r.n === 1 || day1 ? tSeries().keys[0] || '' : '';
+      if (r.from && !day1) Object.assign(st, { n: 'custom', from: r.from, to: r.to });
+      else st.n = r.n === 1 || day1 ? LEAD[T_GRAN] : Number(r.n) || 26;
     });
   }
   const GRANS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Qtr']];

@@ -473,7 +473,7 @@ function yoySandbox(now) {
     ok('…the figures under them unchanged', Y.run(`$('yoyToday').textContent`) === money0(30 * 13 * 14 / 2) && Y.run(`$('yoyAdSpend').textContent`) === '$240', Y.run(`$('yoyToday').textContent`));
     ok('…the period and trend cards\' tag: the calendar days and the brand on view', Y.run(`YOY_BRAND = 'CPC'; yoyScope('2026-11-27', '2026-12-01')`) === '<span class="pk-scope"> · calendar 27 Nov–1 Dec · CPC</span>'
       && Y.run(`YOY_BRAND = 'ALL'; yoyLbl('This week sales', yoyScope('2026-11-29', '2026-11-30'))`) === '<span>This week sales<span class="pk-scope"> · calendar 29 Nov–30 Nov · both brands</span></span>');
-  }  console.log('== Stage 5: Overview — one date range (the Ads pages\' seven, with their days), one period control; Product Performance: brand in one place; PPC & Organic: Fetch off the screen ==');
+  }  console.log('== Stage 5: Overview — one date range (the Ads pages\' eight, with their days), one period control; Product Performance: brand in one place; PPC & Organic: Fetch off the screen ==');
   {
     const O = ads();
     O.run('ST.set = null');
@@ -483,8 +483,8 @@ function yoySandbox(now) {
     O.run('STM = null; renderTrends(); ADSH.draw()');
     for (let i = 0; i < 20; i++) await tick();
     const seg = O.els.tRangeSeg.innerHTML;
-    ok('the range row: the seven ranges in order, each a chip with its own days (or off, saying why)', (seg.match(/<button/g) || []).length === 7
-      && ['Yesterday', '7 days', '14 days', '30 days', '60 days', 'Last full week', '13 weeks'].every((t, i, a) => i === 0 || seg.indexOf('>' + t) > seg.indexOf('>' + a[i - 1])) && /data-trange="7"[^>]*>7 days<small class="pk-chipd">calendar /.test(seg), seg.slice(0, 300));
+    ok('the range row: the eight ranges in order, each a chip with its own days (or off, saying why)', (seg.match(/<button/g) || []).length === 8
+      && ['Yesterday', '7 days', '14 days', '30 days', '60 days', 'Last full week', 'This month', '13 weeks'].every((t, i, a) => i === 0 || seg.indexOf('>' + t) > seg.indexOf('>' + a[i - 1])) && /data-trange="7"[^>]*>7 days<small class="pk-chipd">calendar /.test(seg), seg.slice(0, 300));
     O.run(`tRangePick('13w')`);
     ok('…"13 weeks" picked: the period is Week, the stretch 13, and it is the visit\'s range for the other Ads pages', O.run('T_GRAN') === 'week' && String(O.els.tSpan.value) === '13' && O.run('pkRangeGet()') === '13w' && O.run('tRangeKey()') === '13w');
     O.run(`tRangePick('7')`);
