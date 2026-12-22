@@ -3,7 +3,7 @@
  * calls to the backend. OLD is opened twice, so a screen that differs from itself (a clock, a random order) is not blamed on us. */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
-const OLD = '64751c3';
+const OLD = '64751c366cf6c688daa15e381ccc4cd5d5c0b963';
 const NEWH = require('./sellora-variation-harness.js');
 const ADS = require('./sellora-ads-harness.js').ADS_PAGES.map(p => p[0]).concat('camp');
 const { SCREENS } = require('./sellora-theme-audit.js');
@@ -15,7 +15,7 @@ const why = canRun();
 if (why) { console.log((process.env.CI ? '  FAIL ' : '  SKIP ') + why); process.exit(process.env.CI ? 1 : 0); }
 
 const ROOT = path.resolve(__dirname, '..', '..'), WT = path.join(os.tmpdir(), 'sellora-old');
-const sh = (c, a, o) => cp.execFileSync(c, a, Object.assign({ cwd: ROOT, encoding: 'utf8' }, o));
+const sh = (c, a, o) => { try { return cp.execFileSync(c, a, Object.assign({ cwd: ROOT, encoding: 'utf8', stdio: 'pipe' }, o)); } catch (e) { throw new Error(c + ' ' + a.join(' ') + ': ' + String(e.stderr || e.message).slice(-400)); } };
 
 // words: the pane's text with clocks taken out ("3 minutes ago", "14:05:12")
 const WORDS = pane => `(() => { const e = document.getElementById(${JSON.stringify(pane)}); if (!e) return null;
@@ -31,6 +31,7 @@ const calls = log => log.map(l => l.method + ' ' + Object.entries(l.q).filter(([
 
 (async () => {
   fs.rmSync(WT, { recursive: true, force: true });
+  if (process.env.CI) sh('git', ['fetch', '--no-tags', '--depth=1', 'origin', OLD]);
   sh('git', ['worktree', 'add', '--detach', WT, OLD]);
   sh(process.execPath, ['frontend/scripts/assemble.js'], { cwd: WT });
   const OLDH = require(path.join(WT, 'frontend/tests/sellora-variation-harness.js'));
