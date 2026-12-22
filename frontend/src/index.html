@@ -1214,7 +1214,7 @@
             <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option>
           </select></div>
         <div class="sta-fld"><span class="sta-lab" title="The days every figure, verdict and table is drawn from. The same on N-Gram Analysis, and remembered on this device.">Date window</span>
-          <div class="seg sta-win" id="stWin" role="group" aria-label="Date window"></div></div>
+          <div class="seg sta-win" id="stWin" role="group" aria-label="Date window"></div><small id="stWhen" class="muted"></small></div>
         <div class="sta-fld sta-pff"><span class="sta-lab" title="A search term belongs to an ad group, so it shows under every product in that ad group.">Filter by product and campaign</span>
           <div class="sta-pf" id="stPf" role="group" aria-label="Filter by product and campaign"></div></div>
         <div class="sta-acts">
@@ -1363,8 +1363,8 @@
           <select id="campsBrand" class="sta-brandsel" aria-label="Brand">
             <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option>
           </select></div>
-        <div class="sta-fld"><span class="sta-lab" title="The days every figure is summed over: Search Term Analysis's 7- and 30-day reports.">Date window</span>
-          <div class="seg sta-win" id="campsWin" role="group" aria-label="Date window"></div></div>
+        <div class="sta-fld"><span class="sta-lab" title="The days every figure is summed over: Search Term Analysis's reports. 30 days stops 8 days back, so that all its sales are in.">Date window</span>
+          <div class="seg sta-win" id="campsWin" role="group" aria-label="Date window"></div><small id="campsWhen" class="muted"></small></div>
         <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
           <input id="campsFilter" type="search" placeholder="Search this level by name" aria-label="Search this level by name"></label>
         <div class="sta-acts">
@@ -1402,7 +1402,7 @@
             <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option>
           </select></div>
         <div class="sta-fld"><span class="sta-lab" title="The days every pattern is summed over. The same on Search Term Analysis, and remembered on this device.">Date window</span>
-          <div class="seg sta-win" id="ngWin" role="group" aria-label="Date window"></div></div>
+          <div class="seg sta-win" id="ngWin" role="group" aria-label="Date window"></div><small id="ngWhen" class="muted"></small></div>
         <div class="sta-fld sta-pff"><span class="sta-lab" title="A search term belongs to an ad group, so it shows under every product in that ad group.">Filter by product and campaign</span>
           <div class="sta-pf" id="ngPf" role="group" aria-label="Filter by product and campaign"></div></div>
         <div class="sta-acts">
@@ -1477,7 +1477,7 @@
             <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option>
           </select></div>
         <div class="sta-fld"><span class="sta-lab" title="The days the decisions are drawn from. The same on Search Term Analysis and N-Gram, and remembered on this device.">Date window</span>
-          <div class="seg sta-win" id="plcWinSeg" role="group" aria-label="Date window"></div></div>
+          <div class="seg sta-win" id="plcWinSeg" role="group" aria-label="Date window"></div><small id="plcWhen" class="muted"></small></div>
         <div class="sta-fld sta-pff"><span class="sta-lab" title="Placement figures are per campaign, so they cover every product in it.">Filter by product and campaign</span>
           <div class="sta-pf" id="plcPf" role="group" aria-label="Filter by product and campaign"></div></div>
         <div class="sta-acts">
@@ -1678,7 +1678,7 @@
         <input id="ppchFilter" style="flex:1 1 220px;min-width:0" placeholder="Filter term / keyword / campaign / person" aria-label="Filter">
         <select id="ppchRange" style="flex:0 0 150px" aria-label="Time range">
           <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90" selected>Last 90 days</option><option value="365">Last 365 days</option>
-        </select>
+        </select><small id="ppchWhen" class="muted"></small>
         <button id="ppchMoreBtn" class="ghost" type="button" aria-expanded="false" aria-controls="ppchMore" title="Person, action, change type, reached Amazon">Filters<span id="ppchMoreN" class="sta-n hide">0</span></button>
         <button id="ppchCsv" class="ghost" type="button" title="Every row of the view on screen, as a CSV">Export</button><button id="ppchXl" class="ghost pk-xl" type="button" data-pkxl="ppch" title="The rows on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
       </div>
@@ -1996,16 +1996,17 @@
       </div>
       <!-- Stage 5: the Ads pages' eight date ranges, each set as this page's period and "Last N" (placement.js, tRangeBar). -->
       <div class="toolbar t-rangerow"><span class="sta-lab" title="The Overview opens on Yesterday. The range picked here follows you to the next Ads page this visit">Date range</span>
-        <div class="seg pk-dchips" id="tRangeSeg" role="group" aria-label="Date range"></div></div>
+        <div class="seg pk-dchips" id="tRangeSeg" role="group" aria-label="Date range"></div><small id="tWhen" class="muted"></small></div>
       <div id="tMsg" class="muted" style="margin-top:8px;font-size:12px"></div>
     </div>
 
-    <!-- Money at stake and Data as of (ads/ads-health.js): the waste the Recommendation names, counted once per campaign. -->
-    <div id="tStake" class="card adt-stake hide"></div>
     <div id="tKpis" class="kpis" style="margin-top:12px"></div>
     <!-- The boxes, two line charts and Campaign performance (ads/ads-charts.js). Each stays hidden until it has drawn;
          the card above is hidden only while the boxes are showing. -->
     <div id="tBoxes" class="hide"></div>
+    <!-- Money at stake (ads/ads-health.js): the waste the Recommendation names, counted once per campaign. Under the boxes, so they sit
+         right under the dates they cover (22 Dec 2026). -->
+    <div id="tStake" class="card adt-stake hide"></div>
     <!-- Recommendation (ads/ads-health.js): suggestions from ACoS and stock over the last 30 days, ranked. -->
     <div id="tHealth" class="card adh hide"></div>
     <div id="tCharts" class="adx-charts hide"></div>
@@ -2067,6 +2068,7 @@
       </div>
       <!-- Which month or financial quarter (Apr–Mar year), shown for Month and Quarter (yoyFillPick). -->
       <select id="yoyPick" hidden title="Which month or quarter"></select>
+      <small id="yoyWhen" class="muted"></small>
       <div class="sd-toggle" id="yoyBrand">
         <button data-ch="ALL" class="on">Ridhi + CPC</button>
         <button data-ch="SP">Ridhi</button>

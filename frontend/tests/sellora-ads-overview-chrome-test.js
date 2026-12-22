@@ -70,7 +70,7 @@ let H = null;
     o[b.dataset.k || 'sessions'] = { v: Number(v.dataset.v), txt: v.textContent, pill: (b.querySelector('.adx-v').textContent.replace(v.textContent, '')).trim(), notes: [...b.querySelectorAll('.adx-note')].map(n => n.textContent.trim()),
       cut: [...b.querySelectorAll('.adx-note')].some(n => n.scrollWidth > n.clientWidth) }; }); return o; })()`);
   const range = () => Hm('tRangeKey()');
-  const button = () => ev(`(() => { const b = document.querySelector('#paneTrends .sx-dates .segbtn.on'), s = b && b.querySelector('small'); return { txt: b ? b.textContent.replace(/\\s+/g, ' ').trim() : '', date: !!s && s.getClientRects().length > 0 ? s.textContent.trim() : '' }; })()`);
+  const button = () => ev(`(() => { const b = document.querySelector('#paneTrends .sx-dates .segbtn.on'), s = document.getElementById('tWhen'); return { txt: b ? b.textContent.replace(/\\s+/g, ' ').trim() : '', date: !!s && !!s.closest('.sx-dates') && s.getClientRects().length > 0 ? s.textContent.trim() : '' }; })()`);
   // anything drawn that says it is as at the old copy's date (the card and the line above the boxes always say it), or its last day
   const oldSeen = () => ev(`window.__seen.filter(t => t.includes('as at ${OLD_AT}') || /777,777|1,555,554/.test(t)).slice(0, 2)`);
 
@@ -81,7 +81,7 @@ let H = null;
   const mid = await ev(`({ boxes: document.querySelectorAll('#tBoxes .adx-box').length, seen: window.__seen.length })`);
   const b0 = await button();
   ok('while last night\'s figures come in: the loading screen, no figures', !mid.boxes && !mid.seen, JSON.stringify(mid));
-  ok('…and the date button already says Yesterday, with its real date', b0.txt.includes('Yesterday') && b0.date.includes(named(YEST)), JSON.stringify(b0));
+  ok('…and Yesterday is already picked, its real date in words beside the buttons', b0.txt.includes('Yesterday') && b0.date.startsWith(named(YEST)), JSON.stringify(b0));
   await drawn();
   await sleep(500);
   const old = await oldSeen();
@@ -101,7 +101,7 @@ let H = null;
     await size(w, 900);
     await sleep(300);
     const b = await button(), c = await boxes();
-    ok(`${w} px: the date is on the button, and no caption is cut`, b.date.includes(named(YEST)) && !Object.values(c).some(x => x.cut), JSON.stringify([b, Object.entries(c).filter(([, x]) => x.cut)]));
+    ok(`${w} px: the date and the day it is compared with are beside the buttons, and no caption is cut`, b.date === `${named(YEST)} compared with ${named(WEEK_AGO)}` && !Object.values(c).some(x => x.cut), JSON.stringify([b, Object.entries(c).filter(([, x]) => x.cut)]));
     await shot('overview-yesterday-' + w);
   }
   await size(1440, 900);
@@ -139,7 +139,7 @@ let H = null;
   ok('…the boxes hold 30 days, all ending yesterday', Math.abs(b30.sales.v - sum30(DAILY, 0, add(TODAY, -30), YEST)) < 2, JSON.stringify([b30.sales, sum30(DAILY, 0, add(TODAY, -30), YEST)]));
   ok('…their change is the whole 30 days against the 30 before, sales and ad spend, and each box names those days', pct(b30.sales, (sum30(DAILY, 0, add(TODAY, -30), YEST) / sum30(DAILY, 0, add(TODAY, -60), add(TODAY, -31)) - 1) * 100)
     && pct(b30.spend, (sum30(ADS, 2, add(TODAY, -30), YEST) / sum30(ADS, 2, add(TODAY, -60), add(TODAY, -31)) - 1) * 100) && b30.sales.notes[0].startsWith('vs ' + dmy(add(TODAY, -60))) && !Object.values(b30).some(x => x.cut), JSON.stringify([b30.sales, b30.spend]));
-  ok('…and the line above says it', /this range against the one just before it/.test(await H.txt('#tBoxes .adx-meta')) && !/still coming in/.test(await H.txt('#tBoxes')), await H.txt('#tBoxes .adx-meta'));
+  ok('…and the line above says it', /this range against the one just before it/.test(await H.txt('#tBoxes .adx-meta')) && b30.adSales.notes.includes('newest days still coming in') && !b30.sales.notes.some(n => /coming in/.test(n)), JSON.stringify([await H.txt('#tBoxes .adx-meta'), b30.adSales.notes]));
   await go('st', 'paneSt');
   await go('trends', 'paneTrends');
   ok('another page and back: still 30 days', await range() === '30', await range());

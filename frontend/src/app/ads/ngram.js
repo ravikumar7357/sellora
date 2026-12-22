@@ -346,7 +346,7 @@ function ngNext(g, min) {
   if (cls === 'waste') {
     // pop: a Waste row with no Negate button still opens its campaigns in the popup ("Campaigns & Excel").
     if (g.protect) return out('low', 'Lower bids instead →', `${NG_TAGS[g.protect]}: never negated — a lower bid on its terms instead`, { pop: true });
-    if (!g.info.settled) return g.info.noNeg ? out('', g.info.softShort, g.info.softWhy + ': switch to Settled 30 days to negate')
+    if (!g.info.settled) return g.info.noNeg ? out('', g.info.softShort, g.info.softWhy + `: switch to ${STA_WIN30} to negate`)
       : out('', 'Wait for the settled report', 'Negatives wait for the settled report (this is the 30-day one: its last 7 days\' sales are not all in)');
     if (g.words > STA.NEG.negativePhrase.words) return out('st', 'Too long for a negative phrase', `A negative phrase takes ${STA.NEG.negativePhrase.words} words at most`, { pop: true });
     const P = ngPlan(g, 0);
@@ -516,7 +516,7 @@ function ngDataLine(M, brands) {
   const add = (h, lv) => lines.push([h, lv || '']);
   const noNeg = brands.some(b => (M.info[b] || {}).noNeg);
   if (M.win && M.win !== '30') add(`Patterns over <b>${staEsc(staWindowTxt(M))}</b>, with ${M.win === '30y' ? 'Amazon\'s 30-day' : '7-day'} sales — the same window as Search Term Analysis.`
-    + (noNeg ? ' Sales are still coming in, so no pattern is negated from this window: switch to Settled 30 days to act on Waste.' : ''), '');
+    + (noNeg ? ` Sales are still coming in, so no pattern is negated from this window: switch to ${STA_WIN30} to act on Waste.` : ''), '');
   else add(M.settled ? 'Patterns over <b>settled clicks</b>, with 7-day sales as in the Ads console — the same window as Search Term Analysis.'
     : 'Patterns over <b>the last 30 days</b> (the settled report is missing): negatives wait for it, as in Search Term Analysis.', M.settled ? '' : 'warn');
   const stale = brands.filter(b => (M.info[b] || {}).stale);
@@ -600,7 +600,7 @@ function ngBoxes(cnt, f, M) {
   $('ngBoxes').innerHTML =
     box('waste', 'var(--bad)', 'Waste patterns', w.length, 'patterns', `${staMoney0(dw.sp)} spend in ${staInt(dw.n)} search term${dw.n === 1 ? '' : 's'}, each counted once · `
       + `${staInt(w.filter(g => g.wk === 'nosale').length)} no sales, ${staInt(w.filter(g => g.wk === 'be').length)} over break-even.`,
-    brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from Settled 30 days' : 'Negate where they don\'t sell', sc + why)
+    brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from ' + STA_WIN30 : 'Negate where they don\'t sell', sc + why)
     + box('winner', 'var(--accent)', 'Winner patterns', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Harvest the best term', sc)
     + box('mixed', 'var(--rev)', 'Mixed', cnt.mixed.length, 'patterns', mixQ, mixNo && !mixTgt ? 'Set a target ACoS' : 'Watch')
     + box('need', 'var(--brand)', 'Needs data', cnt.need.length, 'patterns', `Fewer than ${staInt(f.min)} clicks, or not conclusive yet.`, 'Wait for more clicks');

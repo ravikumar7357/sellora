@@ -111,14 +111,17 @@ let H = null;
   console.log(`  (${blocked.length} outside address${blocked.length === 1 ? '' : 'es'} asked for and blocked)`);
   console.log('== the header: a real page title, the dot in words, smaller once scrolled, one-row bar (UI review 3, 4, 9, 14) ==');
   await open('trends', 8000);
+  // (grey, "Checking", while anything newer is on its way; its colour and words once everything asked for has been answered)
+  for (let i = 0; i < 40 && await ev(`(document.querySelector('.sx-dot-txt') || {}).textContent === 'Checking'`); i++) await sleep(250);
   const hd = await ev(`(() => { const t = document.getElementById('pageTitle'), c = document.getElementById('pageCrumb'), d = document.querySelector('.sx-dot-btn'), x = d && d.querySelector('.sx-dot-txt');
-    return { tag: t.tagName, size: parseFloat(getComputedStyle(t).fontSize), weight: Number(getComputedStyle(t).fontWeight), crumb: parseFloat(getComputedStyle(c).fontSize), dot: x && x.getClientRects().length ? x.textContent : '' }; })()`);
+    return { tag: t.tagName, size: parseFloat(getComputedStyle(t).fontSize), weight: Number(getComputedStyle(t).fontWeight), crumb: parseFloat(getComputedStyle(c).fontSize), dot: x && x.getClientRects().length ? x.textContent : '',
+      days: (y => (y && y.getClientRects().length ? y.textContent : ''))(d && d.querySelector('.sx-dot-days')) }; })()`);
   ok('the page title is an h1, about 29 px and bold; the breadcrumb 14 px', hd.tag === 'H1' && hd.size >= 28 && hd.size <= 30 && hd.weight >= 700 && hd.crumb === 14, JSON.stringify(hd));
-  ok('…the freshness dot says its level in words beside it', /^Data is (fresh|getting stale|out of date)$/.test(hd.dot), JSON.stringify(hd));
+  ok('…the freshness dot says its level in words beside it, and the last day of the sales and of the ads', /^Data is (fresh|getting old|old)$/.test(hd.dot) && /^sales to \d+ \w{3}, ads to \d+ \w{3}$/.test(hd.days), JSON.stringify(hd));
   // more room at the top (UI review, 22 Dec 2026: "keep more space on the upside"): the breadcrumb off the top edge, the slim bar
   // well below the top bar, and the page's first card well below the bar
   const room = await ev(`(() => { window.scrollTo(0, 0); const r = s => document.querySelector(s).getBoundingClientRect();
-    const tb = r('#appView .main > .topbar'), c = r('#pageCrumb'), bar = r('#paneTrends .sx-bar'), next = r('#tStake');
+    const tb = r('#appView .main > .topbar'), c = r('#pageCrumb'), bar = r('#paneTrends .sx-bar'), next = r('#tBoxes');
     return { crumbTop: Math.round(c.top - tb.top), topbar: Math.round(tb.height), barGap: Math.round(bar.top - tb.bottom), under: Math.round(next.top - bar.bottom) }; })()`);
   ok('…room at the top: the breadcrumb 14 px or more off the top edge, the top bar 88 px or more, the bar 16 px or more below it, the first card 16–28 px below the bar', room.crumbTop >= 14 && room.topbar >= 88 && room.barGap >= 16 && room.under >= 16 && room.under <= 28, JSON.stringify(room));
   const topH = () => ev(`Math.round(document.querySelector('#appView .main > .topbar').getBoundingClientRect().height)`);

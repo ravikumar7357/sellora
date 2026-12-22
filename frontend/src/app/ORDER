@@ -87,6 +87,7 @@ sales/live-yoy.js
 ads/ads-numbers.js
 ads/ads-loading.js
 ads/ads-leave.js
+ads/ads-dates.js
 ads/deal-calendar.js
 ads/planner.js
 ads/completed-deals.js

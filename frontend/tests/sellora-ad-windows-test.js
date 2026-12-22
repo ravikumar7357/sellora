@@ -78,7 +78,7 @@ const off = h => / disabled/.test(h);
     hold.res();
     await ticks();
     ok('they arrive: both chips switch on by themselves, with their days', ['14', '60'].every(k => !off(A.chip('stWin', k)) && A.C.staWinOn(k) && !/coming soon|loading/.test(A.chip('stWin', k))), A.chip('stWin', '14'));
-    ok('…the tip says the last days\' sales are still coming in, and that Settled 30 days is the window to act on', /still coming in, so nothing is negated or paused from it: Settled 30 days is the window to act on/.test(A.chip('stWin', '60')), A.chip('stWin', '60'));
+    ok('…the tip says the last days\' sales are still coming in, and that 30 days (final figures) is the window to act on', /still coming in, so nothing is negated or paused from it: 30 days \(final figures\) is the window to act on/.test(A.chip('stWin', '60')), A.chip('stWin', '60'));
     ok('…the window in use stays 30 days', A.C.staWin() === '30');
     A.$('paneSt').classList.add('hide');
     A.$('paneNgram').classList.remove('hide');
@@ -140,7 +140,7 @@ const off = h => / disabled/.test(h);
     A.$('panePlc').classList.remove('hide');
     await A.C.ensurePlc();
     const P = A.C.getLast();
-    ok(`Placement, ${k} days: both brands, no Raise or Lower: Watch, with the reason`, P.win === k && P.camps.length === 2 && P.rowsAll.every(r => r.dec !== 'raise' && r.dec !== 'lower') && P.rowsAll.some(r => r.dec === 'watch' && /still coming in/.test(r.why) && /switch to Settled 30 days/.test(r.why)),
+    ok(`Placement, ${k} days: both brands, no Raise or Lower: Watch, with the reason`, P.win === k && P.camps.length === 2 && P.rowsAll.every(r => r.dec !== 'raise' && r.dec !== 'lower') && P.rowsAll.some(r => r.dec === 'watch' && /still coming in/.test(r.why) && /switch to 30 days \(final figures\)/.test(r.why)),
       P.rowsAll.map(r => r.dec + ': ' + r.why).join(' | '));
     ok('…the note and the heading say it', !A.$('plcWinNote').classList.contains('hide') && new RegExp(`<b>${k} days, `).test(A.$('plcWinNote').innerHTML) && new RegExp(`^${k} days .*still coming in$`).test(A.$('plxWin').textContent), A.$('plxWin').textContent);
     ok('…the last 7 days are in the window already: no "+$ last 7 days" under the spend', !/last 7 days<\/small>/.test(A.$('plxTable').innerHTML) && !/not counted/.test(A.$('plxTable').innerHTML));
@@ -150,19 +150,19 @@ const off = h => / disabled/.test(h);
     ok('30 days: Placement decides again, with the last 7 days under the spend', P30.win === '30' && P30.rowsAll.some(r => r.dec === 'lower' || r.dec === 'raise') && A.$('plcWinNote').classList.contains('hide') && /last 7 days<\/small>/.test(A.$('plxTable').innerHTML), P30.rowsAll.map(r => r.dec + ': ' + r.why).join(' | '));
   }
 
-  console.log('== 5. 30 days to yesterday beside the settled 30 days (22 Dec 2026) ==');
+  console.log('== 5. 30 days (final figures), and 30 days to yesterday under More (22 Dec 2026) ==');
   {
     const A = page({ win: '30y' });
     A.$('paneSt').classList.remove('hide');
     await A.C.ensureSt();
     const words = k => A.chip('stWin', k).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    ok('two buttons: "Settled 30 days" (days 8–37 ago) and "30 days", the nightly report that ends yesterday', /^Settled 30 days settled /.test(words('30')) && /^30 days calendar /.test(words('30y')) && A.C.staWin() === '30y' && /aria-pressed="true"/.test(A.chip('stWin', '30y')), [words('30'), words('30y')]);
+    ok('two buttons: "30 days" (days 8–37 ago) on view, and "30 days to yesterday", the nightly report, under More', /^30 days settled /.test(words('30')) && !/data-more/.test(A.chip('stWin', '30')) && /^30 days to yesterday calendar /.test(words('30y')) && /data-more="2"/.test(A.chip('stWin', '30y')) && A.C.staWin() === '30y' && /aria-pressed="true"/.test(A.chip('stWin', '30y')), [words('30'), words('30y')]);
     ok('…figures for both brands, no negative from any of them, and the note leads back to the settled days', ['SP', 'CPC'].every(b => A.C.staModel(b, '30y').rows.length === 2 && !A.C.staModel(b, '30y').rows.some(r => r.next === 'neg') && A.C.staModel(b, '30y').info[b].noNeg === true)
-      && /Switch to Settled 30 days/.test(A.$('stWinNote').innerHTML), A.$('stWinNote').innerHTML);
+      && /Switch to 30 days \(final figures\)/.test(A.$('stWinNote').innerHTML), A.$('stWinNote').innerHTML);
     A.$('paneSt').classList.add('hide');
     A.$('panePlc').classList.remove('hide');
     await A.C.ensurePlc();
-    ok('Placement has no such report: it stays on the settled days, and its 30 days button is off, saying why', A.C.getLast().win === '30' && !A.chip('plcWinSeg', '30y') && /pk-roff"[^>]*title="30 days \([^)]*\): not on this page: the placement report to yesterday has no campaigns in it/.test(A.$('plcWinSeg').innerHTML), A.$('plcWinSeg').innerHTML.slice(0, 400));
+    ok('Placement has no such report: it stays on the 30 days (final figures), with no button for it', A.C.getLast().win === '30' && !A.chip('plcWinSeg', '30y') && /aria-pressed="true"/.test(A.chip('plcWinSeg', '30')), A.$('plcWinSeg').innerHTML.slice(0, 400));
     const B = page({ none: SIX.concat('srchTerm', 'targeting') });
     B.$('paneSt').classList.remove('hide');
     await B.C.ensureSt().catch(() => {});

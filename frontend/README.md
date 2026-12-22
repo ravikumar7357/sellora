@@ -286,8 +286,8 @@ page's own controls (same ids, same handlers, saved views included) and hides cl
 - only the page scrolls: tables lose their inner scroll box, and their column headers stay pinned under the bar.
 - the developer setting is a row of the page's own profile menu, above Sign out (since UI 6, below; the layout once built an
   account menu of its own for Guide, Settings and Sign out).
-- one dot beside the title for data freshness (green fresh, amber getting stale, red out of date; the details in its
-  pop-up) in place of the "Data as of" strips, the "Up to date" line, the "Also read" row and the date notes on cards.
+- one dot beside the title of every page for data freshness, with its words and the last day of the sales and of the ads
+  (green, orange, red, grey: "The data dot" below; the details in its pop-up) in place of the "Data as of" strips, the "Up to date" line, the "Also read" row and the date notes on cards.
 - one "Set target ACoS for N brands · N term rows not judged [Set]" line in place of the no-target banners, and a
   "Not judged" chip in table rows (the full sentence in its tip).
 - one ⓘ per page: a help drawer with How Sellora decides, the report notes and the colour legends.
@@ -345,6 +345,8 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
 - *A page is emptied when it is left* (`src/app/ads/ads-leave.js`, called by `showTab`): its tables, charts and grids go, what was
   read stays in memory, so coming back draws it again and reads nothing. A new Advertising page, or a new big block on one, is
   added to `ADS_PARTS` there; a drawing function that an old load can still call asks `adsLeft(page)` first.
+- *Inventory Guard's lists are closed until one is opened* (`igListOpen`, `src/app/ads/inv-guard.js`): each card shows its heading and
+  count; "Show list" draws its first 10 products (then 10 more) and closes the list that was open. A box or a Show chip opens its own.
 - *The Overview asks for what it shows*: not the listing names (read when a page that shows them opens, or by the Overview's
   details drawer and Excel file), the weekly store in one request, the review list once, and not Placement's two reports. What
   the person is not waiting for comes after the page has its figures (`adsSettled`, `src/app/ads/ads-loading.js`): what
@@ -389,17 +391,32 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
   is compared with. Product Performance: `pxPrevPlan` / `pxPrevOf`. Ad figures or sessions that come a day late are compared
   over the days they have, on both sides. Days before the range not all held: no change, and the page says so.
 - **This month** (Overview, Product Performance): the 1st to yesterday against the same days of last month. On the 1st it waits.
-- **30 days** on Campaigns, Search Term Analysis and N-Gram Analysis is Amazon's nightly report to yesterday, with 30-day sales.
-  **Settled 30 days** (days 8–37 ago, called "30 days" before) stays the default of Search Term Analysis, N-Gram and Placement and
-  the only one that suggests negatives and pauses: its sales are final. Campaigns' next step reads it too.
-- **The dates are buttons**, all on view in a row under the filters, each with its days (`runtime/ppc-layout.js`, 10.). The row
-  wraps, so nothing is cut off in a narrow or zoomed-in window; before, a date button opened a pop-up that ran off the screen.
-  The drop-downs of ranges (PPC History, Deal Calendar) are buttons too: `selChips` presses the page's own drop-down.
-- Product Performance's row of dates used to open together with What moved's header, which lay over it. Each now stays in its
-  own place: the date buttons in the bar, the dates in words and Split into columns over the table, What moved in its card.
+- **30 days is the one exception** on Campaigns, Search Term Analysis, N-Gram Analysis and Placement: it stops 8 days back (days
+  8–37 ago), so that all its sales are in, and the words beside it say "final figures". It is the default there and the only
+  window that suggests negatives and pauses. **30 days to yesterday** (Amazon's nightly report, with 30-day sales) is under More.
+  Campaigns has 14 and 60 days too, read only when one of them is picked.
+- **The dates are buttons** in a row under the filters (`runtime/ppc-layout.js`, 10.): Yesterday, 7, 14 and 30 days and This month,
+  as far as the page has them; the one picked is solid blue. **More** holds the others: Last full week, Last month, 60 days, 13
+  weeks and your own dates. The page marks a button for More with `data-more` (its number is the order; Product Performance:
+  `PX_MORE` in the layout); it stays the page's own button, and More's list presses it. The row wraps, so nothing is cut off in a
+  narrow or zoomed-in window. The drop-downs of ranges (PPC History, Deal Calendar) are buttons too: `selChips` presses the page's
+  own drop-down.
+- **The days on screen stand beside the buttons in words**, and what they are compared with: "1 to 21 Dec compared with 1 to 21
+  Nov"; "14 Nov to 13 Dec, final figures" (`adsWhen` in `src/app/ads/ads-dates.js`, in each page's own place for them:
+  `tWhen`, `stWhen` … in `index.html`). Days before the range that are not all held are not named.
+- **Last month** is the Overview's and Product Performance's own. Product Performance keeps its figures day by day for 45 days
+  only (`ASIN_DAY_WINDOW` in `backend/src/modules/ads/plumbing.ts`): Last month, and the change of 30 days, need days it no
+  longer has, and the page says so. A longer nightly store is PR 14 of the 22 Dec 2026 plan.
+- **"Still coming in"** marks the Overview's Ad sales: Amazon adds a sale to the day of its click for about a week.
 
 `tests/sellora-ads-dates-test.js` checks every range against dates written out by hand; `tests/sellora-ads-controls-chrome-test.js`
-opens every page at seven widths and fails when a date button is cut off or covered.
+opens every page at seven widths and fails when a date button is cut off or covered, and presses More's list.
+
+**The data dot (22 Dec 2026)**, beside the title of every Advertising page: green "Data is fresh" (sales reach yesterday, ads at most
+2 days old), orange "Data is getting old" (sales one day late), red "Data is old" (over 2 days, or missing; also a page's own source:
+"Stock data is old" on Inventory Guard), grey "Checking". Never green over old figures: a page opens from the copy this browser kept
+while the backend is asked again, so the dot stays grey until those answers are in and drawn (`adsFresh` / `adsAsking` in
+`src/app/ads/ads-dates.js`; the words and colours: `dotState` in the layout). `tests/sellora-ads-dot-test.js`.
 
 ## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 

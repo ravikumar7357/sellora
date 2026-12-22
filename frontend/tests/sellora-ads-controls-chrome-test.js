@@ -6,8 +6,9 @@
  *   - the brand: ONE drop-down, first in the bar, "Both brands / Ridhi / Cotton Print Club", the same width, height, font,
  *     border and place on every page (Live vs Last Year and Product Performance: a drop-down that presses the page's own
  *     brand buttons, which stay in the page, out of sight);
- *   - the dates (22 Dec 2026): every range a BUTTON, all on view in one row under the filters, in the same place, height, font and
- *     colours on every page with dates, over the page's own date controls (ids as they were); Inventory Guard has no dates, so no row;
+ *   - the dates (22 Dec 2026): BUTTONS in one row under the filters, in the same place, height, font and colours on every page with
+ *     dates, over the page's own date controls (ids as they were); the one picked in solid blue; the less used ranges behind one More
+ *     button; beside them the days on screen in words. Inventory Guard has no dates, so no row;
  *   - the title: the h1 in one size, weight and spacing, the freshness dot and the ⓘ right after it;
  *   - the cards: one radius (--r-card), one hairline border (--card-line), one shadow (--sh-1), --sx-pad inside (20 px since 22 Dec); a card's
  *     heading 15 px; a tile's label 12 px, not in capitals; its figure 28 px bold;
@@ -37,6 +38,7 @@ const J = JSON.stringify;
 // the 10 pages of the harness and Campaigns (the Advertising menu's 11 tabs)
 const PAGES = ADS_PAGES.slice(0, 4).concat([['camp', 'paneCamp', 'Campaigns']], ADS_PAGES.slice(4));
 const NO_DATES = ['invguard'];   // Inventory Guard: stock and spend now, no date range to pick
+const NO_WORDS = ['deals'];      // the Deal Calendar's weeks ahead: its buttons say how many, its columns which
 const WORDS = ['Both brands', 'Ridhi', 'Cotton Print Club'];
 // the page's own date controls, found inside the row (ids as they were)
 const OWN_DATES = { trends: '#tSpan', yoy: '#yoyPeriod', st: '#stWin', camp: '#campsWin', ngram: '#ngWin', plc: '#plcWinSeg', daypart: '#dpPeriod', deals: '#dWeeks', ppch: '#ppchRange' };
@@ -59,6 +61,9 @@ const PROBE = pane => `(() => {
   P.appendChild(t);
   const tok = look(t, ['borderTopColor', 'borderTopLeftRadius', 'boxShadow', 'color']);
   tok.pad = px(getComputedStyle(t).paddingTop);
+  t.style.background = 'var(--brand)';
+  t.style.color = 'var(--on-brand)';
+  Object.assign(tok, { blue: getComputedStyle(t).backgroundColor, onBlue: getComputedStyle(t).color });
   t.remove();
   const bar = P.querySelector('.sx-bar') || P.querySelector('.px-toolbar > .px-tb');
   // places are counted from the bar's own edge (the slim bar; Product Performance: its toolbar card)
@@ -116,7 +121,10 @@ let H = null;
       ok(`${title} (${th}): one brand drop-down, first in the bar, "${WORDS.join(' / ')}"`, !!p.B && p.B.n === 1 && p.ctl[0] === 'brand' && J(p.B.words) === J(WORDS), { ctl: p.ctl, B: p.B });
       if (dates) {
         console.log(`  (${title}: ${p.D ? p.D.words : 'no row'})`);
-        ok(`${title} (${th}): its dates are buttons in a row right under the filters, 36 px tall, their days in 12 px`, !!p.D && p.D.n >= 2 && p.D.under >= 0 && p.D.under <= 60 && p.D.h.join() === '36' && p.D.small.every(x => x === '12px'), p.D);
+        ok(`${title} (${th}): its dates are buttons in a row right under the filters, 36 px tall, one line each`, !!p.D && p.D.n >= 2 && p.D.under >= 0 && p.D.under <= 60 && p.D.h.join() === '36' && !p.D.small.length, p.D);
+        ok(`${title} (${th}): the button picked is solid blue, with white words on it (dark ones in dark)`, !!p.D && !!p.D.on && p.D.on.backgroundColor === p.tok.blue && p.D.on.color === p.tok.onBlue, [p.D && p.D.on, p.tok]);
+        const says = await ev(`(() => { const e = document.querySelector('#${pane} .sx-dates .sx-when'); return e && e.getClientRects().length ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
+        if (!NO_WORDS.includes(tab)) ok(`${title} (${th}): the days on screen in words beside the buttons ("${says}")`, /\d+ (\w{3}|to \d+ \w{3})/.test(says), says);
       } else ok(`${title} (${th}): no dates on this page, so no row`, !p.D, p.D);
       ok(`${title} (${th}): the freshness dot and the ⓘ right after the title, on its middle`, p.T.gap !== null && p.T.gap >= 0 && p.T.gap <= 24 && p.T.mid <= 4, p.T);
       // inside: --sx-pad, the same on every card (16 px in PR 49; 20 px since the 22 Dec review, "a bit more empty space")
@@ -144,7 +152,7 @@ let H = null;
     if (NO_DATES.includes(tab)) continue;
     await open(tab, 8000);
     if (tab === 'ppcn') {
-      const px = () => ev(`(() => { const r = document.querySelector('#panePpcn .px-toolbar > .sx-dates'), on = r && r.querySelector('.px-dchip[aria-pressed="true"]'); return { n: document.querySelectorAll('#panePpcn .px-dchips').length, on: on && on.dataset.pxdk, days: on && on.dataset.pxdays, range: (document.querySelector('#panePpcn .px-tcard > .px-hbar .px-rlabel') || {}).textContent }; })()`);
+      const px = () => ev(`(() => { const r = document.querySelector('#panePpcn .px-toolbar > .sx-dates'), on = r && r.querySelector('.px-dchip[aria-pressed="true"]'); return { n: document.querySelectorAll('#panePpcn .px-dchips').length, on: on && on.dataset.pxdk, days: on && on.dataset.pxdays, range: (document.querySelector('#panePpcn .sx-dates .px-rlabel') || {}).textContent }; })()`);
       const a = await px();
       await click('#panePpcn .sx-dates [data-pxdk="d14"]');
       await sleep(700);
@@ -204,11 +212,48 @@ let H = null;
     ok(`${id.slice(5)}: ${has ? 'that mode\'s own weeks, as buttons' : 'no dates (this mode has no weeks to pick)'}`, has ? !!w : w === null, w);
   }
 
+  console.log('== More: the less used ranges, in one list ==');
+  const more = pane => ev(`(() => { const r = [...document.querySelectorAll('#${pane} .sx-dates')].find(e => e.getClientRects().length), b = r && r.querySelector('.sx-dmore-btn'), p = r && r.querySelector('.sx-dmore-pop'), vis = e => e.getClientRects().length > 0;
+    return !b || !vis(b) ? null : { says: b.firstChild.textContent, on: b.classList.contains('on'), open: vis(p), row: [...r.querySelectorAll('.segbtn, .px-dchip')].filter(vis).map(e => e.firstChild.textContent.trim()).join(' | '),
+      list: [...p.querySelectorAll('.sx-dmore-list button')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()), in: !vis(p) || (x => x.left >= 0 && x.right <= document.documentElement.clientWidth)(p.getBoundingClientRect()), when: (r.querySelector('.sx-when') || {}).textContent }; })()`);
+  const press = async (pane, name) => { await click(`#${pane} .sx-dates .sx-dmore-btn`); await sleep(200); const was = await more(pane); await ev(`[...document.querySelectorAll('#${pane} .sx-dmore-list button')].find(b => b.textContent.startsWith(${J(name)})).click()`); await sleep(700); return was; };
+  for (const [tab, pane, title, row, list, pickOne] of [
+    ['trends', 'paneTrends', 'Overview', 'Yesterday | 7 days | 14 days | 30 days | This month', ['Last full week', 'Last month', '60 days', '13 weeks', 'Your own dates'], 'Last month'],
+    ['ppcn', 'panePpcn', 'Product Performance', 'Yesterday | 7 days | 14 days | 30 days | This month', ['Last full week', 'Last 4 weeks', 'Last month', '13 weeks', 'Today', 'Your own dates'], 'Last 4 weeks'],
+    ['camp', 'paneCamp', 'Campaigns', '7 days | 14 days | 30 days', ['60 days', '30 days to yesterday'], '30 days to yesterday'],
+    ['st', 'paneSt', 'Search Term Analysis', '7 days | 14 days | 30 days', ['60 days', '30 days to yesterday'], '30 days to yesterday'],
+  ]) {
+    await open(tab, 8000);
+    await sleep(600);
+    const a = await more(pane);
+    // (on the 1st, This month waits: its button is there all the same)
+    ok(`${title}: on view ${row}; the rest behind More`, !!a && a.row === row && a.says === 'More' && !a.on && !a.open, a);
+    const o = await press(pane, pickOne);
+    ok(`…More opens on ${list.join(', ')}`, !!o && o.open && o.in && o.list.length === list.length && list.every((x, i) => o.list[i].startsWith(x)), o);
+    const z = await more(pane);
+    ok(`…${pickOne} picked there: the page shows those days, More says "${pickOne}" in solid blue, and the list is shut`, !!z && z.says === pickOne && z.on && !z.open && z.when !== a.when, [a && a.when, z]);
+  }
+  await open('trends', 8000);
+  await press('paneTrends', 'Your own dates');
+  const own = await ev(`(() => { const i = [...document.querySelectorAll('#tCustom input')]; return { span: document.getElementById('tSpan').value, seen: i.filter(x => x.getClientRects().length).length, says: document.querySelector('#paneTrends .sx-dmore-btn').firstChild.textContent }; })()`);
+  ok('Overview, "Your own dates": the two date boxes show in the row', own.span === 'custom' && own.seen === 2 && own.says === 'Your own dates', own);
+  await shot('dates-own-1440');
+  await click('#paneTrends .sx-dates .sx-dmore-btn');
+  await sleep(200);
+  await shot('dates-more-1440');
+  await size(390, 844, true);
+  await sleep(400);
+  await ev(`(() => { const p = document.querySelector('#paneTrends .sx-dmore-pop'); if (p.hidden) document.querySelector('#paneTrends .sx-dmore-btn').click(); })()`);
+  await sleep(200);
+  ok('…on a phone the list of More is inside the window', (await more('paneTrends') || {}).in === true, await more('paneTrends'));
+  await size(1440, 900);
+  await ev(`document.querySelector('#tRangeSeg [data-trange="y"]').click()`);
+
   console.log('== any width, also zoomed in: every date button whole, on screen and not covered ==');
   // each button's middle and both its ends must be itself (nothing over it), inside the window and inside the bar
   const DATES_SEEN = pane => `(() => { const P = document.getElementById(${J(pane)}), W = document.documentElement.clientWidth, row = [...P.querySelectorAll('.sx-dates')].find(e => e.getClientRects().length), bar = P.querySelector('.sx-bar') || P.querySelector('.px-toolbar');
     window.scrollTo(0, 0);
-    const all = row ? [...row.querySelectorAll('.segbtn, .sd-toggle button, .px-dchip, .px-colsum, select, input')].filter(e => e.getClientRects().length && !e.closest('.px-pop') && e.getBoundingClientRect().width > 1) : [];
+    const all = row ? [...row.querySelectorAll('.segbtn, .sd-toggle button, .px-dchip, .sx-dmore-btn, select, input')].filter(e => e.getClientRects().length && !e.closest('.px-pop') && e.getBoundingClientRect().width > 1) : [];
     const bad = all.filter(e => { const r = e.getBoundingClientRect(), y = (r.top + r.bottom) / 2, b = bar.getBoundingClientRect();
       return r.left < 0 || r.right > W + 0.5 || r.right > b.right + 0.5 || r.bottom > b.bottom + 0.5 || e.scrollWidth > e.clientWidth + 1 || [r.left + 4, (r.left + r.right) / 2, r.right - 4].some(x => { const t = document.elementFromPoint(x, y); return !t || !(e === t || e.contains(t)); }); });
     const L = P.querySelector('.sx-bar-l'), R = P.querySelector('.sx-bar-r'), lr = L && L.getBoundingClientRect(), rr = R && R.getBoundingClientRect();

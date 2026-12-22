@@ -189,8 +189,9 @@ const PX_DATES = {
   d30:    ['30 days', t => [sdShift(t, -30), sdShift(t, -1)]],
   // WHOLE Sunday–Saturday weeks (12 Nov). Amazon's sessions come one report per brand per such week, so these
   // are the ranges where Sessions and Unit session % fill in — every other chip shows "—" there.
-  lwk:    ['Last week', t => [sdShift(wKeyOfDate(t), -7), sdShift(wKeyOfDate(t), -1)]],
+  lwk:    ['Last full week', t => [sdShift(wKeyOfDate(t), -7), sdShift(wKeyOfDate(t), -1)]],
   w4:     ['Last 4 weeks', t => [sdShift(wKeyOfDate(t), -28), sdShift(wKeyOfDate(t), -1)]],
+  w13:    ['13 weeks', t => [sdShift(wKeyOfDate(t), -91), sdShift(wKeyOfDate(t), -1)], '13 whole Sunday–Saturday weeks, up to last Saturday'],
   month:  ['This month', t => [t.slice(0, 8) + '01', sdShift(t, -1)], 'The 1st to yesterday, compared with the same days of last month'],
   lmonth: ['Last month', t => {
     const e = sdShift(t.slice(0, 8) + '01', -1);
@@ -286,11 +287,12 @@ function pxPlan(lo, hi) {
   }
   return { src: 'none', lo, hi, id: 'n' + lo + hi };
 }
-// The plan a plan is compared with: the same number of days just before; "This month" (p.mon) with the same days of last month.
+// The plan a plan is compared with: the same number of days just before; one day with the same weekday last week, as on the Overview (a
+// Sunday against a Saturday says more about the weekend than about the ads); "This month" (p.mon) with the same days of last month.
 const pxPrevPlan = p => {
   if (p.mon) return pxPlan(tMonthsBack(p.lo, 1), tMonthsBack(p.hi, 1));
   const L = pxLen(p.lo, p.hi);
-  return pxPlan(sdShift(p.lo, -L), sdShift(p.lo, -1));
+  return L === 1 ? pxPlan(sdShift(p.lo, -7), sdShift(p.hi, -7)) : pxPlan(sdShift(p.lo, -L), sdShift(p.lo, -1));
 };
 /* THE SAME NUMBER OF DAYS ON BOTH SIDES, FOR THE ADS TOO (22 Dec 2026). When the ad report stops before the dates do (adTo), the
  * ad figures of 6 days stood beside those of 7 days before: spend looked 15% down with nothing changed. The figures before are
@@ -1566,8 +1568,9 @@ function pxColTable(rows, ctx) {
 }
 
 // The Pick dates pop-up (From / To, Apply), drawn from PX.draft.
-// The date chips that live inside Custom rather than on the date row (13 Nov: the row is the original eight).
-const PX_WEEKPICKS = ['lwk', 'w4'];
+// The whole-week ranges: quick picks in the Custom pop-up too, beside their buttons in the date row (22 Dec 2026: the layout puts
+// the row's less used ranges under one More button, runtime/ppc-layout.js PX_MORE).
+const PX_WEEKPICKS = ['lwk', 'w4', 'w13'];
 function pxDatePop() {
   // No lower limit: older dates work as whole Sunday–Saturday weeks, and the page says so when they are not.
   const d = PX.draft, t = pxToday(), max = sdShift(t, -1);
@@ -1590,12 +1593,12 @@ function pxDatePop() {
 function pxDateLiveHtml(a, b) {
   if (!a || !b) return '<span class="px-dim">Pick a From and a To date.</span>';
   const lo = a <= b ? a : b, hi = a <= b ? b : a, n = pxLen(lo, hi), t = pxToday();
-  const plo = sdShift(lo, -n), phi = sdShift(lo, -1);
+  const plo = sdShift(lo, n === 1 ? -7 : -n), phi = n === 1 ? plo : sdShift(lo, -1);
   const whole = wKeyOfDate(lo) === lo && wKeyOfDate(sdShift(hi, 1)) === sdShift(hi, 1) && hi < t;
   const old = WDAY.from && lo < WDAY.from;
   const row = (k, v) => `<span><small>${k}</small><b>${v}</b></span>`;
   return row('You will see', `${pxEsc(pxFmtRange(lo, hi))} · ${n} day${n === 1 ? '' : 's'}`)
-    + row('Compared with', hi >= t ? 'nothing until today is over' : `${pxEsc(pxFmtRange(plo, phi))} · the same ${n} day${n === 1 ? '' : 's'} just before`)
+    + row('Compared with', hi >= t ? 'nothing until today is over' : `${pxEsc(pxFmtRange(plo, phi))} · ${n === 1 ? 'the same day last week' : `the same ${n} days just before`}`)
     + `<span class="px-dnote">${whole ? '✓ Whole Sunday–Saturday weeks: Sessions and Unit session % fill in.' : 'Sessions and Unit session % stay empty — they exist only for whole Sunday–Saturday weeks.'}`
     + (old ? ` Before ${pxEsc(pxDM(WDAY.from))} only whole weeks can be shown.` : '') + '</span>';
 }
@@ -2134,7 +2137,7 @@ function pxCmp(ctx) {
   const why = sp && sp.hi >= t ? 'the dates include today, which is not finished, so nothing is compared until it is'
     : 'nothing is stored for the days just before these, so there is nothing to compare with';
   const days = n === 1 ? '1 day' : n + ' days';
-  return { d, p, n, why, days, rel: sp && sp.mon ? 'the same days of last month' : `the same ${days} just before` };
+  return { d, p, n, why, days, rel: sp && sp.mon ? 'the same days of last month' : n === 1 ? 'the same day last week' : `the same ${days} just before` };
 }
 // "compared with …" in a sentence, or why nothing is.
 const pxCmpTxt = c => (c.p ? `compared with <b>${pxEsc(c.p)}</b> — ${c.rel}` : `not compared: ${c.why}`);
@@ -2168,7 +2171,7 @@ function pxTrendNote(label, ctx) {
   const pts = label === 'SP ACoS' || label === 'SP TACoS' || label === 'Organic share';
   if (label === 'Sessions') {
     return `<p>Sessions are visits to the product pages, from Amazon's Sales &amp; Traffic report — one report per brand per whole Sunday–Saturday week, so they exist only for whole weeks. Unit session % (under it) = units ÷ sessions.</p>`
-      + '<p>The line is the last 8 finished weeks, whatever dates you picked. The figure fills in only when the dates are whole weeks — pick <b>Custom ▾ → Last week</b> or <b>Last 4 weeks</b>.</p>';
+      + '<p>The line is the last 8 finished weeks, whatever dates you picked. The figure fills in only when the dates are whole weeks — pick <b>Last full week</b>, <b>Last 4 weeks</b> or <b>13 weeks</b>.</p>';
   }
   return `<p>The figure is ${what} for <b>${pxEsc(c.d)}</b>. The coloured pill beside it is the change ${c.p ? 'against <b>' + pxEsc(c.p) + '</b>, ' + c.rel : '— none now: ' + c.why}${pts ? ', in percentage points' : ''}: green is good, red is bad (${low ? 'down is good here' : 'up is good here'}).</p>`
     + `<p>The small line under it is the same figure drawn over the chart's bars — ${per}; the last point is the newest. It shows the shape, not a comparison.</p>`;
@@ -2181,7 +2184,7 @@ function pxDatesNote(ctx) {
     + '<ul><li><b>Every range ends yesterday</b>, the last finished day: <b>Yesterday, 7 / 14 / 30 days</b> (the page opens on 7 days).</li><li><b>Today</b> — so far, never compared until it is over.</li>'
     + '<li><b>This month</b> — the 1st to yesterday, against the same days of last month; <b>Last month</b> — the whole of it.</li>'
     + '<li>When the ad report stops a day earlier than the dates, the ad figures are compared over the days it covers, on both sides.</li>'
-    + `<li><b>Custom ▾</b> — any From / To, plus <b>Last week</b> and <b>Last 4 weeks</b>: whole Sunday–Saturday weeks, the only dates with Sessions and Unit session %.</li></ul>`
+    + `<li><b>Custom ▾</b> — any From / To. <b>Last full week</b>, <b>Last 4 weeks</b> and <b>13 weeks</b> are whole Sunday–Saturday weeks, the only dates with Sessions and Unit session %.</li></ul>`
     + `<p>Day-by-day figures start on <b>${WDAY.from ? pxEsc(pxFmtRange(WDAY.from, WDAY.from)) : '—'}</b>; before that only whole weeks can be shown. <b>Split into columns</b> puts the same kind of dates side by side.</p>`;
 }
 // Hold the in-table breakdown to the table's visible width, so it never scrolls sideways with the columns.
@@ -2556,21 +2559,25 @@ function pxRender(focusSel) {
     + tile('Organic share', pxPct(tot.op), `${pxMoney(tot.os)} organic · incl. SB / SD sales`, pxDelta(tot.op, P('op'), 'pt', 'up'), PX_TIPS.op,
       pxSpark(sv(x => x.op), 'px-sp-org'))
     + tile('Sessions', whole || tot.seAmz ? pxN(tot.se) : '—',
-      whole || tot.seAmz ? `unit session % ${pxPct(tot.usp)}` : cm ? 'whole Sun–Sat weeks only' : 'Custom ▾ → Last week or Last 4 weeks',
+      whole || tot.seAmz ? `unit session % ${pxPct(tot.usp)}` : cm ? 'whole Sun–Sat weeks only' : 'pick Last full week or Last 4 weeks',
       whole || tot.seAmz ? pxDelta(tot.se, P('se'), '', 'up') : '', PX_TIPS.se, pxSpark(sessWk, 'px-sp-brand'))
     + '</div></div>';
 
   // --- the bar over the table: date chips (range) or the column set-up (cols), with its pop-up ---
   let hbar;
   if (!cm) {
-    const [lo, hi] = pxRange(), bf = lo && hi ? pxPrevPlan(ctx.span) : null;
-    const prev = bf ? pxFmtRange(bf.lo, bf.hi) : '—';
+    // the dates in words (ads/ads-dates.js): the days before are named only when their figures are held (this page keeps about 45
+    // days one by one, so from mid-month last month's first days are gone: said, not left as a missing change)
+    const [lo, hi] = pxRange(), bf = lo && hi ? pxPrevPlan(ctx.span) : null, today = hi >= pxToday(), days = (a, z) => adsKit(() => adsDaysTxt(a, z)) || pxFmtRange(a, z);
+    const vs = !bf || today ? '' : bf.src !== 'none' ? ` compared with ${pxEsc(days(bf.lo, bf.hi))}`
+      : ctx.span.src === 'none' ? '' : bf.why === 'old' ? ', nothing to compare with: the weeks before are not held'
+        : WDAY.from ? `, nothing to compare with: the days before ${pxEsc(pxDM(WDAY.from))} are not kept day by day` : '';
     hbar = '<div class="px-hbar"><div class="px-dchips" role="group" aria-label="Dates">'
-      + Object.entries(PX_DATES).filter(([k, v]) => !PX_WEEKPICKS.includes(k) && !v[3])
+      + Object.entries(PX_DATES).filter(([, v]) => !v[3])
         .map(([k, v]) => (k === 'month' && pxMon1() ? `<button class="px-dchip" disabled title="Today is the 1st: no day of this month is over yet">${v[0]}</button>`
           : `<button class="px-dchip" data-pxdk="${k}" data-pxdays="${pxEsc(pxDays(...v[1](pxToday())))}" aria-pressed="${PX.dkey === k}"${v[2] ? ` title="${pxEsc(v[2])}"` : ''}>${v[0]}</button>`)).join('')
-      + `<button class="px-dchip" data-px="pop-date"${PX_WEEKPICKS.includes(PX.dkey) ? ` data-pxdays="${pxEsc(pxDays(lo, hi))}"` : ''} aria-pressed="${PX.dkey === 'custom' || PX_WEEKPICKS.includes(PX.dkey)}" aria-expanded="${PX.pop === 'date'}">${PX.dkey === 'custom' ? pxFmtRange(lo, hi) + ' ▾' : PX_WEEKPICKS.includes(PX.dkey) ? PX_DATES[PX.dkey][0] + ' ▾' : 'Custom ▾'}</button>${pxI('dates', 'Dates and what they are compared with', pxDatesNote(ctx))}</div>`
-      + `<div class="px-tb"><span class="px-rlabel"><b>${pxFmtRange(lo, hi)}${hi >= pxToday() ? ' (today so far)' : ''}</b> · vs ${prev}${tot.adTo ? ` · <span class="px-adto" title="The ad report runs a day behind sales: ad figures, organic and TACoS stop at ${pxEsc(pxDM(tot.adTo))}.">ads to ${pxEsc(pxDM(tot.adTo))}</span>` : ''}</span>`
+      + `<button class="px-dchip" data-px="pop-date" aria-pressed="${PX.dkey === 'custom'}" aria-expanded="${PX.pop === 'date'}">${PX.dkey === 'custom' ? pxFmtRange(lo, hi) + ' ▾' : 'Custom ▾'}</button>${pxI('dates', 'Dates and what they are compared with', pxDatesNote(ctx))}</div>`
+      + `<div class="px-tb"><span class="px-rlabel"><b>${pxEsc(days(lo, hi))}${today ? ' (today so far)' : ''}</b>${vs}${tot.adTo ? ` · <span class="px-adto" title="The ad report runs a day behind sales: ad figures, organic and TACoS stop at ${pxEsc(pxDM(tot.adTo))}.">ads to ${pxEsc(pxDM(tot.adTo))}</span>` : ''}</span>`
       + `<button class="px-colsum" data-px="split">${PX_IC_COLS}Split into columns <span class="px-ed">＋</span></button></div>`
       + (PX.pop === 'date' ? pxDatePop() : '') + '</div>';
   } else {
