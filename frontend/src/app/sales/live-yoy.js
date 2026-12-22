@@ -109,6 +109,7 @@ async function yoyLoad() {
   const btn = $('yoyRefresh');
   btn.disabled = true; btn.textContent = 'Loading…';
   yoyMsg('');
+  if (!Object.keys(YOY).length) adsKit(() => adsLoadOn('yoy'));   // the first time: the loading screen (ads/ads-loading.js), not cards full of "—"
   const errs = [];
   try {
     if (await yoyLoadNew(day, mode, key)) return;
@@ -128,6 +129,7 @@ async function yoyLoad() {
     if (errs.length) yoyMsg('Could not read ' + errs.join(' · '), true);
   } finally {
     YOY_BUSY = false;
+    adsKit(() => adsLoadOff('yoy'));
     btn.disabled = false; btn.textContent = 'Refresh';
   }
 }

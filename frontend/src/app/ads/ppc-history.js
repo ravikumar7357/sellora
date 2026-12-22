@@ -393,6 +393,10 @@ function renderPpch() {
   $('ppchMoreN').classList.toggle('hide', !nF);
   ppchDataLine(models.filter(m => f.brand === 'ALL' || m.brand === f.brand).length);
   const loading = PPCH.busy && !PPCH.at;
+  // Reading for the first time: the loading screen (ads/ads-loading.js) stands over the table, which is drawn once it is gone (a
+  // table drawn out of sight cannot measure its columns).
+  adsKit(() => (loading ? adsLoadOn('ppch') : adsLoadOff('ppch')));
+  if (loading && adsKit(() => adsLoadShown('ppch'))) return;
   const base = ppchFilter(models, Object.assign({}, f, { kind: '' }));
   const items = f.kind ? base.filter(m => m.kind === f.kind) : base;
   ppchSummary(loading ? null : ppchSums(items));

@@ -458,6 +458,9 @@ async function igBulk(list) {
 }
 
 /* ---------- loading: each store through its own page's loader ---------- */
+// The loading screen (ads/ads-loading.js): the stores in the order they are read below; IG.step: how many are done.
+const IG_STEPS = ['Listing Health', 'Stock', 'PPC & Organic', 'Daily units', 'Search terms', 'Review list', 'Lists & settings', 'Overview', 'Deal Calendar', 'Inventory Age'];
+const igLoadScreen = () => adsKit(() => adsLoadOn('invguard', { steps: adsLoadSteps(IG_STEPS, IG.step || 0) }));
 function ensureInvGuard() {
   igWire();
   if (IG_F) IG_F.read();
@@ -469,9 +472,14 @@ function ensureInvGuard() {
     if (ask && !IG.demo) igDemoSet(true);
   }
   if (!IG.loading && !IG.loaded) {
+    IG.step = 0;
     IG.loading = (async () => {
       renderInvGuard();
-      const step = async (f, what) => { try { await f(); } catch (e) { IG.err = (IG.err ? IG.err + '; ' : '') + what + ': ' + ((e && e.message) || e); } };
+      const step = async (f, what) => {
+        try { await f(); } catch (e) { IG.err = (IG.err ? IG.err + '; ' : '') + what + ': ' + ((e && e.message) || e); }
+        IG.step++;
+        if (adsKit(() => adsLoadShown('invguard'))) igLoadScreen();
+      };
       await step(async () => { if (!H_LOADED) await loadHealthCache(); }, 'Listing Health');
       await step(() => viLoad(), 'stock');
       await step(async () => { if (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) await loadWeekly(); }, 'PPC & Organic');
@@ -501,6 +509,7 @@ function renderInvGuard() {
   $('igDemoBtn').setAttribute('aria-pressed', String(IG.demo));
   $('igDemoNote').classList.toggle('hide', !IG.demo);
   $('igDemoNote').innerHTML = IG.demo ? `<b>Demo data</b> — made-up stock, sales and ads, to see the page. Nothing is saved, sent to the review list, put in a file or applied.${IG.demoMsg ? ` <span class="sta-bad">${staEsc(IG.demoMsg)}</span>` : ''} <button type="button" class="sta-linkbtn" data-igdemo="0">Back to real data</button>` : '';
+  if (IG.loading && !IG.demo) igLoadScreen(); else adsKit(() => adsLoadOff('invguard'));
   if (IG.loading && !IG.demo) { $('igMain').innerHTML = '<div class="sta-msg">Reading stock, sales and ads from the pages that hold them…</div>'; return; }
   if (b === 'ALL') { igRenderBoth(S); return; }
   const M = IG_M = igModel(S, b);

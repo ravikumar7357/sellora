@@ -2399,6 +2399,9 @@ function pxRecsCard(ctx) {
   const body = `<div class="adh-body"><div class="adh-top">${tiles}${top}</div>${list ? `<div class="adh-list">${list}</div>` : ''}</div>`;
   return `<div class="card adh px-recs"><details class="adh-dd px-recdd"${PX.recOpen ? ' open' : ''}>${sum}${body}</details></div>`;
 }
+// The loading screen (ads/ads-loading.js) while there is nothing to draw yet; PX.step: how many of the reads are done.
+const PX_STEPS = ['Listing Health', 'Weekly figures', 'Orders and ad units', "Amazon's day totals"];
+const pxLoadScreen = empty => adsKit(() => (empty && PX.loading ? adsLoadOn('ppcn', { steps: adsLoadSteps(PX_STEPS, PX.step || 0) }) : adsLoadOff('ppcn')));
 // Draw the whole page into panePpcn from PX and the stores; focusSel = a selector to focus afterwards (the search box).
 function pxRender(focusSel) {
   const pane = $('panePpcn');
@@ -2627,6 +2630,7 @@ function pxRender(focusSel) {
     ${summary}${empty ? '' : pxTypeCard(ctx)}${empty ? '' : pxRecsCard(ctx)}
     ${endSec}${pkFoot}</div>`;
   adsAsOfPaint('pxAsOf', PX.brand === 'ALL' ? adBrands() : [PX.brand], PX.brand);   // the "Data as of" bar (ads/ads-numbers.js)
+  pxLoadScreen(empty);
 
   // --- restore the search text, the scroll position and the focus ---
   const q = $('pxQ');
@@ -3171,16 +3175,21 @@ function pxWire() {
 async function ensurePpcn() {
   pxWire();
   PX.loading = true;
+  PX.step = 0;
   pxRender();
+  const step = n => { PX.step = n; if (adsKit(() => adsLoadShown('ppcn'))) pxLoadScreen(true); };
   // --- load data ---
   if (!H_LOADED) await loadHealthCache();          // ASIN → brand, title, parent and SKU come from here
+  step(1);
   PX_LOOK = null;
   PW_QTY = null;                                   // stock now, from the same Listing Health snapshot
   if (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) await loadWeekly();
+  step(2);
   // Orders and ad units: their own read of the nightly caches, same ten-minute throttle as wNightly.
   if (Date.now() - PXN.run > 600000) {
     try { await pxExtra(); } catch (e) { /* "—" until the next open */ }
   }
+  step(3);
   // Seller Central's own day totals for the whole-brand figures (pxAmzOver) — shared with the Sales Dashboard and
   // the Ad Console, one read every ten minutes whichever screen asks.
   try { await tMatchEnsure(); } catch (e) { /* the workbook figures stay */ }

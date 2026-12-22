@@ -440,14 +440,17 @@ function staFromHash() {
 adsKit(() => pkViewPage('st', { get: staStGet, set: o => { staStSet(o, true); if (ST_VIEW === 'cp' && !CP.loaded) ensureCp().then(renderSt); else renderSt(); } }));
 async function ensureSt() {
   staFromHash();
-  if (!staHave() || (staMoreWin() && !staWinOn(STA_WIN) && ST.more !== 'done')) {
+  // The load starts first, then the page is drawn: "loading" while it runs, never the last failure's error (22 Dec 2026).
+  const load = staLoadSure();
+  if (!staHave()) {
     stMsg('Loading the search terms, targets, ad groups, the review list and the lists…');
     $('stTable').innerHTML = '';
     stFoot('');
+    renderSt();
   }
-  await staLoadSure();
+  await load;
   staRangeAdopt();
-  await staMoreFor();
+  await staMoreWait('st');
   renderSt();
 }
 // Everything Search Term Analysis and Placement read, once (both pages share it): the nightly caches, the Ads backend's,
@@ -457,6 +460,28 @@ function staLoad() {
   if (ST.loaded && ST.extra) return Promise.resolve();
   if (!STA_LOADING) STA_LOADING = staLoad_().finally(() => { STA_LOADING = null; });
   return STA_LOADING;
+}
+/* THE LOADING SCREEN (ads/ads-loading.js) of the pages that share this load — Search Term Analysis, N-Gram Analysis, Campaigns,
+ * Placement: its steps, each with the caches behind it, ticked as their answers come in (read, or not written yet). Then what is
+ * read beside them (unit costs, stock, the review list, the lists: STA_SIDE, they are in) and the 14- and 60-day reports. */
+const STA_STEPS = [['Search terms', ['srchTerm', 'stSettled', 'stRecent']], ['Targets', ['targeting', 'tgtSettled', 'tgtRecent']],
+  ['Ad groups', ['adGroup']], ["Amazon's record", ['adEntities']], ['Placements', ['plcSettled', 'plcRecent']]];
+let STA_SIDE = false;
+function staLoadScreen(tab) {
+  adsKit(() => {
+    const isIn = n => { const x = ST.src[n]; return !!x && (x.ok || !!x.off); };
+    const more = staMoreWin() && tab !== 'camp' ? STA_WIN_MORE : [];   // read last, and waited for only with 14 or 60 days picked (staMoreWait); not Campaigns
+    const all = STA_STEPS.flatMap(x => x[1]).concat(more), n = STA_RETRY_WAITS.length + 1;
+    adsLoadOn(tab, {
+      steps: STA_STEPS.map(([t, names]) => ({ t, s: names.every(isIn) ? 'done' : 'now' })).concat({ t: 'Costs, stock and your lists', s: STA_SIDE ? 'done' : 'now' },
+        more.length ? { t: '14 and 60 days', s: more.every(isIn) ? 'done' : 'now' } : []),
+      n: all.filter(isIn).length + (STA_SIDE ? 1 : 0), of: all.length + 1,
+      note: STA_TRY > 1 ? `Taking longer than usual: trying again (${STA_TRY} of ${n})` : '', why: STA_TRY > 1 ? ST.loadErr || ST.extraErr : '' });
+  });
+}
+// A report came in: the loading screens on view tick it (nothing when there is none).
+function staLoadTick() {
+  adsKit(() => ['st', 'ngram', 'camp', 'plc'].filter(adsLoadShown).forEach(staLoadScreen));
 }
 // The three nightly caches every view needs, and how this screen names them in an error.
 const STA_CORE = [['srchTerm', 'search terms'], ['targeting', 'targets'], ['adGroup', 'ad groups']];
@@ -472,7 +497,7 @@ async function staGrab(name) {
     const m = String(e.message || e);
     ST.src[name] = /nothing cached/i.test(m) ? { ok: false, off: true } : { ok: false, err: m };
     return null;
-  }
+  } finally { staLoadTick(); }
 }
 // THE 14- AND 60-DAY REPORTS (22 Dec 2026): six more big reads that only those two windows need, so they come after the rest
 // and only on the three pages with the chips. The promise given back is one to wait for only when the window picked is 14 or
@@ -482,6 +507,12 @@ const staMoreWin = () => STA_WIN === '14' || STA_WIN === '60';
 function staMoreFor() {
   if (!ST.more) { ST.more = 'busy'; STA_MORE_P = staLoadMore(STA_WIN_MORE, 0, staMoreWin()); }
   return staMoreWin() ? STA_MORE_P : Promise.resolve();
+}
+// A page being opened waits here before it draws: under its loading screen when 14 or 60 days is picked and not in yet.
+async function staMoreWait(tab) {
+  const p = staMoreFor();
+  if (staMoreWin() && ST.more === 'busy' && !Object.keys(ST.wx).length && staHave()) staLoadScreen(tab);
+  await p;
 }
 // One try; what could not be read is tried again by itself (the waits of staLoadSure), the last copy kept meanwhile, and
 // again at the next opening of one of the pages. drawn: the page that asked is waiting, and draws by itself.
@@ -541,10 +572,9 @@ async function staLoad_() {
         ST.extraErr = bad ? String(ST.src[bad].err || '') : '';
         Object.keys(STA_ENTX).forEach(k => delete STA_ENTX[k]);
       }));
-      jobs.push(cpLoadBasics().catch(() => { /* break-even and stock stay unknown */ }));
-      jobs.push(staRlLoad());
-      jobs.push(staSetLoad());
-      jobs.push(staApplyCfg().catch(() => { /* Apply stays off */ }));
+      const side = [cpLoadBasics().catch(() => { /* break-even and stock stay unknown */ }), staRlLoad(), staSetLoad(), staApplyCfg().catch(() => { /* Apply stays off */ })];
+      jobs.push(...side);
+      Promise.all(side).then(() => { STA_SIDE = true; staLoadTick(); }, () => { /* the load itself says it */ });
     }
     await Promise.all(jobs);
     await staRlSeen();
@@ -583,17 +613,20 @@ function staLoadSure() {
 function staRedrawAds() {
   const open = id => $(id) && !$(id).classList.contains('hide');
   if (open('paneSt') && !open('stDlg') && !open('stRl')) renderSt();
-  if (open('panePlc') && typeof renderPlx === 'function') renderPlx();
+  if (open('panePlc') && typeof renderPlx === 'function' && !adsKit(() => adsLoadShown('plc'))) renderPlx();   // under its loading screen: ensurePlc draws it
   if (open('paneNgram') && typeof renderNg === 'function') renderNg();
 }
 // No search-term data to draw: loading (with the try it is on), or the error and "Try again" — in the screen's status line
-// and its table. ids: { msg, table, foot, clear: ids emptied }.
+// and its table; while loading, the Advertising pages' loading screen (staLoadScreen) stands over both. Not read yet and no
+// error is loading too (22 Dec 2026: N-Gram Analysis said "No answer from the backend" before the first read had started).
+// ids: { tab, msg, table, foot, clear: ids emptied }.
 function staNotLoaded(ids) {
-  const busy = !!(STA_SURE || STA_LOADING);
+  const busy = !!(STA_SURE || STA_LOADING) || !ST.loadErr;
   const err = ST.loadErr || 'No answer from the backend';
   ids.clear.forEach(id => { if ($(id)) $(id).innerHTML = ''; });
   $(ids.foot).innerHTML = '';
   const retry = '<button type="button" class="sta-btn sm" data-staretry="1">Try again</button>';
+  if (busy) staLoadScreen(ids.tab); else adsKit(() => adsLoadOff(ids.tab));
   if (busy) {
     const n = STA_RETRY_WAITS.length + 1;
     staStatus(ids.msg, { summary: STA_TRY > 1 ? `Loading the search terms — trying again (${STA_TRY} of ${n})…` : 'Loading the search terms, targets and lists…', notes: 0, block: false,
@@ -2156,13 +2189,14 @@ function renderSt() {
   $('stMoreN').classList.toggle('hide', !nF);
   // Nothing read yet: loading (with its try), or the error and "Try again" — never "No search terms yet" for a failed read.
   if (!staHave() && !isCp) {
-    staNotLoaded({ msg: 'stMsg', table: 'stTable', foot: 'stFoot', clear: ['stBoxes', 'stSum'] });
+    staNotLoaded({ tab: 'st', msg: 'stMsg', table: 'stTable', foot: 'stFoot', clear: ['stBoxes', 'stSum'] });
     $('stTitle').textContent = 'Search terms';
     $('stSub').textContent = '';
     staActBar(null);
     staSelBar();
     return;
   }
+  adsKit(() => adsLoadOff('st'));
   const haveAny = ['SP', 'CPC'].some(b => ((ST.terms[b] || {}).rows || []).length || ((ST.tgts[b] || {}).rows || []).length
     || (ST.set && ST.set.d && ST.set.d[b]));
   if (!haveAny && !isCp) {

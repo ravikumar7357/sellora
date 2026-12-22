@@ -424,15 +424,16 @@ function ngSorted(rows) {
 }
 
 /* ---------- drawing ---------- */
-// Called when the tab opens: draws what is there (or "Loading…"), then waits for Search Term Analysis's load — the same one,
-// tried again by itself while the caches cannot be read (staLoadSure) — and draws again. A failure is never kept: the next
-// open, or "Try again", reads again.
+// Called when the tab opens: starts Search Term Analysis's load (the same one, tried again by itself while the caches cannot be
+// read: staLoadSure), draws what is there — or the loading screen, which needs the load started to know it is loading — then
+// waits and draws again. A failure is never kept: the next open, or "Try again", reads again.
 async function ensureNgram() {
   if (NG_F) NG_F.read();
   staRangeAdopt();
+  const load = staLoadSure();
   renderNg();
-  try { await staLoadSure(); } catch (e) { ST.loadErr = String((e && e.message) || e); }
-  if (typeof staMoreFor === 'function') await staMoreFor();
+  try { await load; } catch (e) { ST.loadErr = String((e && e.message) || e); }
+  if (typeof staMoreWait === 'function') await staMoreWait('ngram');
   renderNg();
 }
 // After a change made anywhere (the review list, the lists): drawn again when on screen.
@@ -454,11 +455,12 @@ function renderNg() {
   $('ngClass').value = NGS.cls;
   // Nothing read yet: loading (with its try), or the error and "Try again" (Search Term Analysis's own words).
   if (!staHave()) {
-    staNotLoaded({ msg: 'ngMsg', table: 'ngTable', foot: 'ngFoot', clear: ['ngBoxes', 'ngActBar'] });
+    staNotLoaded({ tab: 'ngram', msg: 'ngMsg', table: 'ngTable', foot: 'ngFoot', clear: ['ngBoxes', 'ngActBar'] });
     $('ngSub').textContent = '';
     ngSelBar();
     return;
   }
+  adsKit(() => adsLoadOff('ngram'));
   const haveAny = ['SP', 'CPC'].some(b => ((ST.terms[b] || {}).rows || []).length || (ST.set && ST.set.d && ST.set.d[b]));
   if (!haveAny) {
     staStatus('ngMsg', { summary: '<span class="sta-bad">✗ No search terms yet</span>', notes: 1, block: true,

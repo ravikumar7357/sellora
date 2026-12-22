@@ -130,13 +130,23 @@ function dDataLine() {
 }
 async function ensureDeals() {
   dMsg('Loading…');
-  await loadParentNames();
-  if (!H_LOADED) await loadHealthCache();          // parent names and brands come from here
-  // The planner's rows ARE the BSR snapshot — that is what keeps the list from being maintained by
-  // hand. Loading it here means the tab works on its own, without visiting BSR Audit first.
-  if (!BSR_LOADED) await loadBsrCache();
-  if (!DEALS.recs.length && !D_ENTRIES.length && !DEALS.at) await loadDeals();
-  if (!TREND.at && !Object.keys(TREND.d.SP).length) await loadTrends();   // for the effect columns
+  // The loading screen (ads/ads-loading.js) the first time, while something still has to be read.
+  const first = !PNAME_LOADED || !H_LOADED || !BSR_LOADED;
+  const step = n => { if (first) adsKit(() => adsLoadOn('deals', { steps: adsLoadSteps(['Product names', 'Listing Health', 'BSR snapshot', 'Your deals', 'Sales and ad trends'], n) })); };
+  try {
+    step(0);
+    await loadParentNames();
+    step(1);
+    if (!H_LOADED) await loadHealthCache();          // parent names and brands come from here
+    // The planner's rows ARE the BSR snapshot — that is what keeps the list from being maintained by
+    // hand. Loading it here means the tab works on its own, without visiting BSR Audit first.
+    step(2);
+    if (!BSR_LOADED) await loadBsrCache();
+    step(3);
+    if (!DEALS.recs.length && !D_ENTRIES.length && !DEALS.at) await loadDeals();
+    step(4);
+    if (!TREND.at && !Object.keys(TREND.d.SP).length) await loadTrends();   // for the effect columns
+  } finally { adsKit(() => adsLoadOff('deals')); }
   dMsg('');
   renderDealsAny();
 }

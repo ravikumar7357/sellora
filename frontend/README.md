@@ -326,6 +326,16 @@ or under 4.5:1 contrast, a glow or pastel gradient on a card, Overview not showi
 Money at stake and the shortcuts. Its stand-ins are in **`tests/sellora-ads-harness.js`** (made-up ads caches for Ridhi and
 CPC, outside addresses blocked; `ADS_SHOTS` names a folder for screenshots): the next Advertising checks reuse it.
 
+**One loading screen (22 Dec 2026):** until its figures are in, each of the 11 Advertising pages shows one card (what is
+being read, how much of it is in, a moving picture) over a grey outline of the page to come: `src/app/ads/ads-loading.js`,
+its looks in `src/styles.css` "ADS · LOADING". Before, N-Gram Analysis said in red "The search terms could not be read. No
+answer from the backend" during every first load (it was drawn before the reading had started), the others an empty table,
+cards full of "—" or one grey line. The count is real (a read that is in, never a guess); a page that makes one read has a bar
+with no count. A read that fails keeps the loading screen while it is tried again ("trying again (2 of 5)"), then the page's
+own error with "Try again" takes over. ✨ off: the same card, still. A page asks for it with `adsLoadOn(tab, { steps })` and
+takes it away with `adsLoadOff(tab)` just before it draws; no page outside Advertising uses it.
+`tests/sellora-ads-loading-chrome-test.js` opens all 11 pages with slow reads and with failing reads.
+
 ## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 
 The menu is a column down the left on every page (`src/index.html` `#sideNav`; the looks in `src/styles.css` "THE

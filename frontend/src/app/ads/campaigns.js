@@ -129,8 +129,9 @@ window.addEventListener('hashchange', () => {
 async function ensureCamps() {
   campsFromHash(false);
   campsWinDraw();
+  const load = staLoadSure();   // started first: the page then draws "loading", not the last failure's error
   if (!staHave()) renderCamps();
-  await Promise.all([staLoadSure().catch(e => { ST.loadErr = String((e && e.message) || e); }), campsPfLoad()]);
+  await Promise.all([load.catch(e => { ST.loadErr = String((e && e.message) || e); }), campsPfLoad()]);
   renderCamps();
 }
 // Newer data behind the page (the backend's live updates): read again and redraw while it is open.
@@ -372,6 +373,7 @@ function renderCamps() {
     clear();
     $('campsTitle').textContent = 'Campaigns';
     $('campsSub').textContent = '';
+    if (busy || !ST.loadErr) staLoadScreen('camp'); else adsKit(() => adsLoadOff('camp'));
     if (busy || !ST.loadErr) {
       $('campsMsg').innerHTML = '<span>Loading the campaigns, ad groups, targets and search terms…</span>';
       body.innerHTML = `<tbody><tr><td>${pkLoading('Loading the campaigns, ad groups, targets and search terms…')}${'<div class="camps-skel" aria-hidden="true"></div>'.repeat(6)}</td></tr></tbody>`;
@@ -381,6 +383,7 @@ function renderCamps() {
     }
     return;
   }
+  adsKit(() => adsLoadOff('camp'));
   const IX = campsIx();
   const L = campsLevel(IX, CAMPS.path);
   CAMPS.path = Object.assign({ pf: '', cp: '', ag: '', tg: '' }, L.path);
