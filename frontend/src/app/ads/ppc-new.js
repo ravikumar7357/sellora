@@ -57,7 +57,7 @@
  * end and four columns hidden by default — a new key, so everybody starts from those defaults rather than a
  * remembered "show every column" from the busier version. */
 const PX_KEY = 'pxState2';
-const PX_PAGE = 100;
+const PX_PAGE = ADS_ROWS;
 // The page's state. mode: range / cols; level: parent / child; dkey: the date chip ('custom' = lo..hi); pc: the
 // column set-up; hide: hidden columns; q: the search; chip: the quick filter; sk / sd: sort key and direction;
 // open: opened parents; kidN: sizes shown per parent; pop: the open pop-up; draft: the pop-up's unsaved values.
@@ -2406,10 +2406,15 @@ const PX_STEPS = ['Listing Health', 'Weekly figures', 'Orders and ad units', "Am
 // and "no data" until last night's run was in. Until then the page is loading. PX.night: that first run is being read.
 const pxWaiting = () => !!(PX.night || (PX.loading && !Object.keys(WDAY.rows).length));
 const pxLoadScreen = empty => adsKit(() => (empty && pxWaiting() ? adsLoadOn('ppcn', { steps: adsLoadSteps(PX_STEPS, PX.step || 0) }) : adsLoadOff('ppcn')));
+// The page is left (ads/ads-leave.js): emptied, and its list starts at the first rows again.
+function pxLeave() {
+  PX.show = PX_PAGE;
+  $('panePpcn').innerHTML = '';
+}
 // Draw the whole page into panePpcn from PX and the stores; focusSel = a selector to focus afterwards (the search box).
 function pxRender(focusSel) {
   const pane = $('panePpcn');
-  if (!pane) return;
+  if (!pane || adsLeft('ppcn')) return;
   // --- what to show ---
   PX_MEMO = new Map();
   PX_DAYS = null;

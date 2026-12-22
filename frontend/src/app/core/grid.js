@@ -200,7 +200,7 @@ function pkgRead(G, t, n) {
 }
 
 /* ---------- PAGING (17 Dec 2026): the first page of rows at once, the next two in the background, the rest when reached ----------
- * Tabulator measures every row it draws, so a table handed all its rows at once (100 a page on Search Term Analysis, 500 on
+ * Tabulator measures every row it draws, so a table handed all its rows at once (then 100 a page on Search Term Analysis, 500 on
  * others) took seconds to appear, and again on every page. Now the grid hands them over a page at a time (PKG_PAGE rows,
  * about one screen):
  *   - the first page as the table opens (or the rows down to the bottom of the screen, when it is redrawn while scrolled down);
@@ -208,8 +208,8 @@ function pkgRead(G, t, n) {
  *   - any later page only when the person scrolls to within PKG_AHEAD pages of the last row drawn.
  * Nothing is read again for it: every row is already in the page (its own code made them from the data it read once), and a
  * row drawn stays drawn until the page draws its table again. The totals row stays the page's own figure for EVERY row after its
- * filters (pkTableKit's o.totals, or the page's own Total row), never a sum of the rows drawn so far. The page's own pager (100 or
- * 500 rows a page) is unchanged: each of its pages opens the same way. Main names: pkGridNeed, pkgRowsTop, pkgMore. */
+ * filters (pkTableKit's o.totals, or the page's own Total row), never a sum of the rows drawn so far. The page's own pager (25
+ * rows on the Advertising pages since 22 Dec 2026, or the size picked there; 500 elsewhere) is unchanged: each of its pages opens the same way. Main names: pkGridNeed, pkgRowsTop, pkgMore. */
 const PKG_PAGE = 25, PKG_AHEAD = 2;
 /**
  * How many rows to draw: the rows from the top of the rows down to the bottom of the screen (one page at least), plus `ahead`

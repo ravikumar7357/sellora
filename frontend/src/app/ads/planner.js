@@ -423,7 +423,7 @@ function renderPlannerKpis(rows, weeks) {
     </div></div>`;
 }
 
-// Draw the Planner: the card, then the grid of parents (first 300) × weeks, with every deal in each week it runs.
+// Draw the Planner: the card, then the grid of parents (25 a page) × weeks, with every deal in each week it runs.
 function renderPlanner() {
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -434,6 +434,7 @@ function renderPlanner() {
   if (!rows.length) {
     $('dPlanTable').innerHTML = '<tbody><tr><td class="muted" style="padding:14px">No parents yet — take a snapshot on the BSR Audit tab first. '
       + 'The rows here come from it, so nothing has to be typed.</td></tr></tbody>';
+    adsPager('dPlanTable', 0, '', renderPlanner);
     return;
   }
 
@@ -453,7 +454,8 @@ function renderPlanner() {
     + '</tr></thead>';
 
   // --- build table: one row per parent ---
-  const body = rows.slice(0, 300).map(r => {
+  const PG = adsPage('dPlanTable', rows.length, [$('dBrand').value, $('dFilter').value, $('dPlanFilter').value]);
+  const body = rows.slice(PG.from, PG.to).map(r => {
     // A deal is stored against the week it STARTS in, but a ten-day run does not stop at Saturday.
     // Work out, per week column, whether a deal starts there or is still running from an earlier
     // one, so the calendar shows the deal for as long as it is actually live.
@@ -513,6 +515,7 @@ function renderPlanner() {
   // --- draw ---
   $('dPlanTable').innerHTML = head + '<tbody>' + body + '</tbody>';
   dPinLeft();
+  adsPager('dPlanTable', rows.length, 'parents', renderPlanner);
   dMsg(`${rows.length} parent(s) · ${weeks.length} weeks · click any cell to plan. Rows and names come from the BSR snapshot.`);
 }
 

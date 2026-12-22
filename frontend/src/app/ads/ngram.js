@@ -76,7 +76,7 @@ const NG_TAGS = { brand: 'Brand term', product: 'Product word', main: 'Main keyw
   blocked: 'Blocked word', comp: 'Competitor brand' };
 // The screen's choices: brand, pattern size (0 = all), minimum clicks, classification, Protected only, filter text, sort,
 // page, rows per page, the opened rows, the ticked rows (key → pattern).
-let NGS = { size: 1, min: NG.MIN_CLICKS, cls: '', prot: false, sort: { k: 'sp', d: -1 }, pg: 0, pgSize: 100, open: new Set(), sel: new Map() };
+let NGS = { size: 1, min: NG.MIN_CLICKS, cls: '', prot: false, sort: { k: 'sp', d: -1 }, pg: 0, pgSize: ADS_ROWS, open: new Set(), sel: new Map() };
 // The patterns of the model drawn last (rebuilt with the model: a new load, the lists, the review list).
 let NGX = null;
 // The rows of the last draw, every page (the export); the last "Added …" note.
@@ -433,6 +433,7 @@ async function ensureNgram() {
   const load = staLoadSure();
   renderNg();
   try { await load; } catch (e) { ST.loadErr = String((e && e.message) || e); }
+  staTitlesLater();
   if (typeof staMoreWait === 'function') await staMoreWait('ngram');
   renderNg();
 }
@@ -611,7 +612,7 @@ function ngChips(cnt, all, nProt) {
   $('ngActBar').innerHTML = `<span class="sta-actl" title="Pick a classification with the boxes above: ${staInt(all)} patterns in all">Waste</span>`
     + `<span class="ng-wks">${wkChip('waste-ns', 'no sales')}${wkChip('waste-be', 'over break-even')}</span>`
     + `<span class="ng-flag"><button type="button" class="sta-chip ng-prot${NGS.prot ? ' on' : ''}" data-prot="1" aria-pressed="${NGS.prot}" title="Brand and sister-brand terms, product words, main keywords, seasonal words, own and sister ASINs: never negated">Protected only<span>${staInt(nProt)}</span></button></span>`
-    + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[25, 50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
 }
 // N-Gram's own count: its open items (search-terms.js staRlBadge counts every page's).
 function ngRlBadge() {
@@ -1116,11 +1117,11 @@ $('ngActBar').addEventListener('click', e => {
 });
 $('ngActBar').addEventListener('change', e => {
   if (e.target.id !== 'ngPgSize') return;
-  NGS.pgSize = Number(e.target.value) || 100;
+  NGS.pgSize = Number(e.target.value) || ADS_ROWS;
   try { localStorage.setItem('ngSize', String(NGS.pgSize)); } catch (x) { /* no storage */ }
   ngRe();
 });
-try { const z = Number(localStorage.getItem('ngSize')); if ([50, 100, 250].includes(z)) NGS.pgSize = z; } catch (e) { /* no storage */ }
+try { const z = Number(localStorage.getItem('ngSize')); if ([25, 50, 100, 250].includes(z)) NGS.pgSize = z; } catch (e) { /* no storage */ }
 $('ngTable').addEventListener('click', e => {
   if (e.target.closest('[data-staretry]')) { ensureNgram(); return; }
   const dr = e.target.closest('[data-ngdr]');

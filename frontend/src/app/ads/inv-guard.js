@@ -925,14 +925,14 @@ function igTableRows(M) {
   return rows;
 }
 function igTableHtml(M, S, tid) {
-  // Stage 6: the table's id (each brand's own under Both brands); past 500 products, pages of 500 — back to the first when
+  // Stage 6: the table's id (each brand's own under Both brands); past 25 products, pages of 25 — back to the first when
   // the brand, the search, the box, the filters, the day or the sort change.
   tid = tid || 'igTable';
   const all = igTableRows(M);
   const key = JSON.stringify([IG.brand, IG.q, IG.box, IG.f, IG.sort, IG.fday, all.length]);
   if (!IG.pgs) IG.pgs = {};
   if (!IG.pgs[tid] || IG.pgs[tid].key !== key) IG.pgs[tid] = { key, pg: 0 };
-  const PG = typeof pkPage === 'function' ? pkPage(all.length, IG.pgs[tid].pg) : { on: false };
+  const PG = typeof pkPage === 'function' ? pkPage(all.length, IG.pgs[tid].pg, ADS_ROWS) : { on: false };
   const rows = PG.on ? all.slice(PG.from, PG.to) : all;
   const th = (k, t, cls) => `<th${cls ? ` class="${cls}"` : ''}><button type="button" class="rbsh-sort${IG.sort.k === k ? ' on' : ''}" data-igsort="${k}">${t}${IG.sort.k === k ? (IG.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
   const cls = p => (p.cover == null ? '' : !isFinite(p.cover) || p.cover > M.set.over ? 'ig-c-over' : p.cover < M.set.low ? 'ig-c-low' : p.cover < M.set.watch ? 'ig-c-watch' : 'ig-c-ok');
@@ -953,7 +953,7 @@ function igTableHtml(M, S, tid) {
         : `<td class="num"><b class="${cls(p)}">${igDays(p.cover)}</b></td><td>${p.outDate ? staShortDay(p.outDate) : '<span class="sta-dash">—</span>'}</td>`)
       + `<td class="num">${staInt(p.ads.filter(igRunning).length)} / ${staInt(p.ads.length)}</td><td class="num">${p.spend7 == null ? '—' : staMoney0(p.spend7)}</td><td class="num">${p.acos7 == null ? '—' : staPct(p.acos7)}</td><td>${chip(p)}</td></tr>`).join('')
       || '<tr><td colspan="11" class="rb-empty">No product with these choices.</td></tr>') + '</tbody></table></div>'
-    + (PG.on ? `<div data-igpgt="${tid}">${pkPager(all.length, PG.page, 'products')}</div>` : '') + '</div>';
+    + (PG.on ? `<div data-igpgt="${tid}">${pkPager(all.length, PG.page, 'products', ADS_ROWS)}</div>` : '') + '</div>';
 }
 // The selection bar: what is ticked, and Apply / Send to review / Download (Apply locked shows the missing steps).
 // Shown only once the person has ticked or unticked something, or after an action said something: each recommendation and
@@ -1094,7 +1094,7 @@ function igWire() {
   pane.addEventListener('click', async e => {
     if (e.target.closest('a.pk-asin,[data-pkcopy]')) return;   // the ASIN opens Amazon, the copy button copies: no drawer
     if (igBothRoute(e)) return;
-    // the product table's pages (Stage 6: past 500 products)
+    // the product table's pages (past 25 products)
     const pg = e.target.closest('[data-igpgt] [data-pkpg]');
     if (pg) { const tid = pg.closest('[data-igpgt]').dataset.igpgt; if (!pg.disabled && IG.pgs && IG.pgs[tid]) { IG.pgs[tid].pg = +pg.dataset.pkpg; renderInvGuard(); } return; }
     const t = e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igopen],[data-igdemo],[data-igact],[data-iggo],[data-igdo],[data-igcdo],[data-igmore],[data-igshow],[data-igfads],[data-igfcover],[data-igfsell],[data-igfclear],[data-igmsgx],[data-igchoose]');

@@ -74,8 +74,10 @@ function ensureYoy() {
   $('yoyDay').max = today;
   yoyRangeDefaults();
   const key = $('yoyDay').value + '|' + $('yoyMode').value;
-  if (key !== YOY_KEY || Date.now() - YOY_AT > YOY_EVERY) yoyLoad();
-  else { yoyRender(); yoyRenderRange(); }
+  const old = key !== YOY_KEY || Date.now() - YOY_AT > YOY_EVERY;
+  // the figures read before, at once (the page was emptied when it was left: ads/ads-leave.js), then newer ones when old
+  if (YOY_KEY && (!old || !$('yoyHours').innerHTML)) { yoyRender(); yoyRenderRange(); }
+  if (old) yoyLoad();
   if (!YOY_TIMER) YOY_TIMER = setInterval(() => {
     if (TAB_NOW === 'yoy' && document.visibilityState === 'visible' && $('yoyDay').value === sdToday()) yoyLoad();
   }, YOY_EVERY);
@@ -162,6 +164,7 @@ async function yoyLoadRange(quiet) {
 
 /* ---------- the run, day by day ---------- */
 function yoyRenderRange() {
+  if (adsLeft('yoy')) return;
   const keys = (YOY_BRAND === 'ALL' ? Object.keys(YOY_BRANDS) : [YOY_BRAND]).filter(k => YOY_R[k]);
   if (!keys.length) return;
   const A = YOY_R[keys[0]], dates = A.dates || [], lyDates = A.lyDates || [];
@@ -238,6 +241,7 @@ function yoyDataLine(V, live) {
   ], { label: 'Data' });
 }
 function yoyRender() {
+  if (adsLeft('yoy')) return;
   const V = yoyView();
   if (!V) return;
   const live = V.day === sdToday();
@@ -542,6 +546,7 @@ async function yoyLoadProducts(force) {
   if (YOY_PERIOD === 'products') yoyRenderProducts();
 }
 function yoyRenderProducts() {
+  if (adsLeft('yoy')) return;
   $('yoyPnote').innerHTML = '<b>By product</b> · Amazon.com sales month by month per ASIN or SKU since January 2025 · pick the brand and months below';
   const host = $('yoyProd');
   if (!window.ProdReport) { host.textContent = 'The report script did not load — reload Sellora.'; return; }

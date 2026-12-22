@@ -83,7 +83,7 @@ const ADSH = (() => {
   // sta = Search Term Analysis's own data for Money at stake ({ st: idle / loading / ready / failed, err }), see staWarm.
   const HS = { st: 'idle', src: { terms: 'idle', tgts: 'idle', stock: 'idle', amz: 'idle' }, terms: null, tgts: null, flat: null, stock: null, stockAt: {},
     amz: null, amzAt: {}, sta: { st: 'idle', err: '' },
-    stSum: null, at: '', miss: {}, ver: 0, sig: '', all: false, open: false, seen: false, memo: new Map(), exp: new Set() };
+    stSum: null, at: '', miss: {}, ver: 0, sig: '', all: false, open: false, seen: false, memo: new Map(), exp: new Map(), tabs: {}, back: [] };
 
   /* ---------- small helpers ---------- */
   const esc = s => String(s == null ? '' : s)
@@ -178,25 +178,41 @@ const ADSH = (() => {
       }));
     } else HS.src.stock = 'none';
     // --- Amazon's listing status (taken out of search?): the Image Manager's snapshot, read once — the same one Listing
-    //     Health reads (amzEnsure, listing/listing-rules.js), only for an account the database lets read it ---
+    //     Health reads (amzEnsure, listing/listing-rules.js), only for an account the database lets read it. It is read for
+    //     the Listing screens anyway, dozens of requests: so not here, in the middle of this page's own (22 Dec 2026, Speed) ---
     if (typeof amzEnsure === 'function' && (can('img') || can('lerr'))) {
       HS.src.amz = 'loading';
-      jobs.push((async () => {
-        try {
-          if (!AMZ.map) {
-            await amzEnsure();
-            for (let i = 0; AMZ.busy && i < 120; i++) await new Promise(r => setTimeout(r, 250));   // another screen is reading it
-          }
-          HS.amz = AMZ.map || null;
-          HS.amzAt = { SP: AMZ.snapAt.SP || 0, CPC: AMZ.snapAt.CPC || 0 };
-        } catch (e) { HS.amz = null; }
-        HS.src.amz = HS.amz ? 'ready' : 'failed';
-        landed();
-      })());
+      statuses(landed);
     } else HS.src.amz = 'none';
     await Promise.all(jobs);
     HS.st = 'ready';
     landed();
+  }
+
+  // Amazon's listing statuses: the ones this browser kept from the last time, at most a day old (their date is said with the
+  // suggestion), then — once the page has its figures (adsSettled) — the newest, drawn again when they are in, and kept.
+  const AMZ_KEEP = 24 * 3600000;
+  async function statuses(landed) {
+    const use = (map, at) => { HS.amz = map; HS.amzAt = at; HS.src.amz = map ? 'ready' : 'failed'; landed(); };
+    const key = baKeyOf('adsStatuses');
+    try {
+      const k = AMZ.map ? null : await baIdbDo('readonly', s => s.get(key));
+      if (k && k.at && ['SP', 'CPC'].every(b => Date.now() - (k.at[b] || 0) < AMZ_KEEP)) use(new Map(JSON.parse(k.text).map(([sku, st]) => [sku, { st }])), k.at);
+    } catch (e) { /* none kept: the newest, below */ }
+    try {
+      if (!AMZ.map) await adsSettled();
+      if (!AMZ.map) {
+        await amzEnsure();
+        for (let i = 0; AMZ.busy && i < 120; i++) await new Promise(r => setTimeout(r, 250));   // another screen is reading it
+      }
+      if (!AMZ.map) { if (!HS.amz) use(null, {}); return; }
+      use(AMZ.map, { SP: AMZ.snapAt.SP || 0, CPC: AMZ.snapAt.CPC || 0 });
+      if (typeof LM !== 'undefined' && LM.busy) {   // a newer pass on its way (listing-match.js) is laid over AMZ.map
+        await LM.busy;
+        use(AMZ.map, { SP: AMZ.snapAt.SP || 0, CPC: AMZ.snapAt.CPC || 0 });
+      }
+      baIdbDo('readwrite', s => s.put({ t: Date.now(), at: HS.amzAt, text: JSON.stringify([...AMZ.map].map(([sku, v]) => [sku, v.st])) }, key));
+    } catch (e) { if (!HS.amz) use(null, {}); }
   }
 
   // Hand the three caches to Search Terms once they are all here, exactly as its own ensureSt would have set them — so it
@@ -818,29 +834,34 @@ const ADSH = (() => {
   // The key to the stock tints, under a table that uses them.
   const TINT_KEY = `<div class="adh-tkey"><span><i class="adh-k0"></i>Out of stock</span><span><i class="adh-k7"></i>Under ${TINT.soon} days</span>`
     + `<span><i class="adh-k15"></i>Under ${TINT.low} days</span><span class="adh-tkn">days of FBA stock at each product's pace over its last four finished weeks</span></div>`;
-  // An evidence table: every row (up to EV_CAP), the first EV_ROWS showing and "Show N more" opening the rest in place (id is
-  // the suggestion's, so it stays open on a redraw); a total row; the tint key when a row is tinted. A row with campaign keys
-  // (k) opens them in Campaign performance.
-  function tableHtml(ev, link, id) {
+  // An evidence table: the first EV_ROWS rows, then "Show 25 more" adds ADS_ROWS at a press (22 Dec 2026, Speed: only the rows
+  // showing are on the page; every row up to EV_CAP was). key keeps how many are showing over a redraw (HS.exp) and finds the
+  // table again (HS.tabs): the suggestion's id, or the data note's place. A total row, over every row; the tint key when a row
+  // is tinted. A row with campaign keys (k) opens them in Campaign performance.
+  function tableHtml(ev, link, id, key) {
+    HS.tabs[key || id] = { ev, link, id };
+    return tableBox(key || id) + (ev.rows.some(r => r.t) ? TINT_KEY : '');
+  }
+  function tableBox(key) {
+    const { ev, link, id } = HS.tabs[key];
     const num = new Set(ev.num || []);
     const rows = ev.rows.map(r => (Array.isArray(r) ? { c: r } : r));
-    const open = !!id && HS.exp.has(id);
+    const show = Math.min(rows.length, Math.max(EV_ROWS, HS.exp.get(key) || 0)), open = show > EV_ROWS;
     const cell = (v, j) => `<td${num.has(j) ? ' class="num"' : ''}>${v}</td>`;
     const th = ev.head.map((h, j) => `<th${num.has(j) ? ' class="num"' : ''}>${esc(h)}</th>`).join('');
     // Details (3 Dec 2026, the page kit): a row Sellora knows the campaign or product of opens the details drawer.
     const det = !!id && rows.some(r => r.d);
-    const tr = rows.map((r, i) => {
+    const tr = rows.slice(0, show).map((r, i) => {
       const cls = [r.t, i >= EV_ROWS ? 'adh-x' : '', r.k ? 'adh-row' : ''].filter(Boolean).join(' ');
       return `<tr${cls ? ` class="${cls}"` : ''}${r.k ? ` data-k="${esc(r.k)}" tabindex="0" title="Show in Campaign performance, with its products and stock"` : ''}>`
         + r.c.map(cell).join('') + (det ? `<td>${r.d ? `<button type="button" class="sta-linkbtn pk-dlink adh-dr" data-adhdr="${esc(id)}|${i}">Details</button>` : ''}</td>` : '') + '</tr>';
     }).join('');
     const foot = ev.tot && rows.length > 1 ? `<tfoot><tr>${ev.tot.map(cell).join('')}${det ? '<td></td>' : ''}</tr></tfoot>` : '';
-    const hidden = Math.max(0, rows.length - EV_ROWS), beyond = (ev.n || rows.length) - rows.length;
-    const more = hidden ? `<button type="button" class="adh-evmore" data-f="${esc(id || '')}" aria-expanded="${open}">`
-      + `<span class="adh-evo">Show ${cnt(hidden)} more</span><span class="adh-evc">Show fewer</span></button>` : '';
+    const left = rows.length - show, beyond = (ev.n || rows.length) - rows.length;
+    const more = left > 0 || open ? `<button type="button" class="adh-evmore" data-f="${esc(key)}" aria-expanded="${open}"${left > 0 ? '' : ' data-fewer="1"'}>`
+      + `${left > 0 ? `Show ${cnt(Math.min(ADS_ROWS, left))} more${left > ADS_ROWS ? ` of ${cnt(left)}` : ''}` : 'Show fewer'}</button>` : '';
     const rest = beyond > 0 ? `<div class="adh-evnote">The first ${cnt(rows.length)} are listed; ${cnt(beyond)} more${link ? ' are in the screen linked below' : ' are left out'}.</div>` : '';
-    return `<div class="adh-ev${open ? ' is-open' : ''}"><table class="adh-t"><thead><tr>${th}${det ? '<th><span class="sr-only">Details</span></th>' : ''}</tr></thead><tbody>${tr}</tbody>${foot}</table>${more}${rest}</div>`
-      + (rows.some(r => r.t) ? TINT_KEY : '');
+    return `<div class="adh-ev${open ? ' is-open' : ''}"><table class="adh-t"><thead><tr>${th}${det ? '<th><span class="sr-only">Details</span></th>' : ''}</tr></thead><tbody>${tr}</tbody>${foot}</table>${more}${rest}</div>`;
   }
 
   // One suggestion: the row that opens, and what it opens to.
@@ -858,9 +879,9 @@ const ADSH = (() => {
   }
 
   // A data note: what the suggestions cannot see, with its figures folded away under it.
-  function noteHtml(x) {
+  function noteHtml(x, i) {
     return `<div class="adh-note"><span class="adh-nic">${TRI}</span><div><p>${esc(x.text)}</p>`
-      + (x.ev && x.ev.rows ? `<details><summary>Show the figures</summary>${tableHtml(x.ev)}</details>` : '') + '</div></div>';
+      + (x.ev && x.ev.rows ? `<details><summary>Show the figures</summary>${tableHtml(x.ev, null, '', 'note' + i)}</details>` : '') + '</div></div>';
   }
 
   // The bar's top line: the icon, the name, what was checked, the severity counts and the chevron.
@@ -1373,7 +1394,8 @@ const ADSH = (() => {
       : notes.length ? `<span class="adh-urg adh-high"><span class="adh-urgl">Data note</span><span class="adh-urga">${esc(notes[0].text)}</span></span>`
       : '<span class="adh-urg adh-ok"><span class="adh-urgl">All clear</span><span class="adh-urga">Nothing to suggest for the last 30 days.</span></span>';
     // --- inside: the data notes, the three figures and the top suggestion, the list, then what passed, could not run, or is loading ---
-    const openNow = new Set([...el.querySelectorAll('details.adh-f[open]')].map(d => d.dataset.f));
+    const openNow = new Set([...HS.back, ...[...el.querySelectorAll('details.adh-f[open]')].map(d => d.dataset.f)]);
+    HS.back = [];
     const shown = HS.all ? found : found.slice(0, SHOW);
     const more = found.length > SHOW ? `<button type="button" class="ghost adh-more">${HS.all ? 'Show fewer' : `Show all ${found.length}`}</button>` : '';
     const rest = (passed.length ? `<div><b class="adh-okt">✓ Passed</b> ${passed.map(x => esc(x.name)).join(' · ')}</div>` : '')
@@ -1388,6 +1410,7 @@ const ADSH = (() => {
 
   // Draw, and hide the bar quietly if that fails.
   function paint() {
+    if (adsLeft('trends')) return;
     try { render(); } catch (e) {
       console.warn('[ads-health]', e);
       try { $('tHealth').classList.add('hide'); } catch (x) { /* the bar itself is missing */ }
@@ -1512,6 +1535,9 @@ const ADSH = (() => {
       if (dr && el.contains(dr)) {
         const [fid, i] = String(dr.dataset.adhdr).split('|');
         drOpen(fid, i);
+        // the product names in it: read now, the first time (staTitlesLoad), then the same drawer again with them
+        const key = PK.dr && PK.dr.key;
+        if (!staTitlesIn()) staTitlesLoad().then(() => { if (pkDrawerIsOpen(key)) drOpen(fid, i); });
         return;
       }
       // an ASIN's link opens Amazon in a new tab, and nothing else
@@ -1529,14 +1555,15 @@ const ADSH = (() => {
       const t = e.target.closest('button, a.adh-link');
       if (!t || !el.contains(t)) return;
       if (t.classList.contains('adh-evmore')) {
-        const box = t.closest('.adh-ev'), on = !box.classList.contains('is-open');
-        box.classList.toggle('is-open', on);
-        t.setAttribute('aria-expanded', String(on));
-        if (t.dataset.f) {
-          if (on) HS.exp.add(t.dataset.f);
-          else HS.exp.delete(t.dataset.f);
-        }
-        if (!on) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const key = t.dataset.f, box = t.closest('.adh-ev'), up = box.parentElement, at = [...up.children].indexOf(box), y = box.scrollTop;
+        if (!HS.tabs[key]) return;
+        if (t.dataset.fewer) HS.exp.delete(key);
+        else HS.exp.set(key, Math.max(EV_ROWS, HS.exp.get(key) || 0) + ADS_ROWS);
+        box.outerHTML = tableBox(key);
+        const now = up.children[at], b = now.querySelector('.adh-evmore');
+        if (b) b.focus({ preventScroll: true });
+        if (t.dataset.fewer) now.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        else now.scrollTop = y;
         return;
       }
       if (t.classList.contains('adh-open')) {
@@ -1617,13 +1644,22 @@ const ADSH = (() => {
         ['Weekly figures (Ad spend above sales)', HS.w4 ? `${HS.w4.txt}, to ${HS.w4.end}` : '']] };
   }
 
-  return { draw, warmUp, stockInfo, tint, drOpen, list: () => HS.list || [], stockReady: () => (HS.src.stock === 'ready' && HS.stock ? 1 : 0), xl: xlBook };
+  // The page is left (ads/ads-leave.js): the suggestions that are open are open again on coming back; each list short again.
+  function leave() {
+    HS.back = [...HS.back, ...[...$('tHealth').querySelectorAll('details.adh-f[open]')].map(d => d.dataset.f)];
+    HS.exp.clear();
+  }
+
+  // Is anything the page shows still being read? (ads-loading.js adsBusy; the listing statuses come after, on purpose)
+  const busy = () => HS.st === 'loading' || HS.sta.st === 'loading';
+
+  return { draw, leave, busy, warmUp, stockInfo, tint, drOpen, list: () => HS.list || [], stockReady: () => (HS.src.stock === 'ready' && HS.stock ? 1 : 0), xl: xlBook };
 })();
 
 /* EXCEL (3 Dec 2026, the page kit): the Overview's "Download Excel" (#tXl, data-pkxl="trends"), the page as it is on screen.
  * Sheets: the periods of the metrics table and the chart (one row per period, every metric a number; an ad figure is empty for
  * a period without ad figures on every day, where the table shows a dash); Campaign performance (every campaign of the filter
- * on screen, biggest spend first — the screen lists 8 until "Show all" — with its state, verdict, stock and advertised ASINs);
+ * on screen, biggest spend first — the screen lists 8, then 25 more at a time — with its state, verdict, stock and advertised ASINs);
  * each campaign's products (ASIN first); one sheet per Recommendation suggestion, with the action it proposes per row.
  * Summary: the brand, the window with its dates, the day each source reaches, the filters, the metrics table's Total / Avg
  * (the KPI card's figures), the campaigns' totals and the money at stake. Reads only: no figure on the page changes. */
@@ -1713,10 +1749,10 @@ function adshXlSpec() {
     filters: [['Brand', BRAND_NAME[bv] || 'Both brands'], ['Period', T_GRAN], ['Stretch', tSpanName(keys.length)],
       ['Campaign performance', X && X.only ? `only the ${camps.length} campaigns from ${X.only}` : '']],
     totals,
-    note: (X && X.st === 'ready' && X.shown < camps.length ? `Campaign performance lists ${X.shown} of these ${camps.length} campaigns until "Show all"; the file has every one. ` : '')
+    note: (X && X.st === 'ready' && X.shown < camps.length ? `Campaign performance lists ${X.shown} of these ${camps.length} campaigns so far ("Show more" lists more); the file has every one. ` : '')
       + (X && X.st !== 'ready' ? `Campaign performance is not in the file: its figures are ${X.st === 'failed' ? 'not available' : 'still loading'}. ` : '')
       + 'Periods: an ad figure is empty for a period without ad figures on every day (a dash on the page).',
     sheets,
   };
 }
-if (typeof pkExportReg === 'function') pkExportReg('trends', adshXlSpec);
+if (typeof pkExportReg === 'function') pkExportReg('trends', adshXlSpec, () => (staTitlesIn() ? null : staTitlesLoad()));

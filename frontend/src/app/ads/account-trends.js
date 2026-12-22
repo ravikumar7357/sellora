@@ -196,14 +196,8 @@ function tMatchBizDays(b) {
 // Read matchBiz and matchAds from the backend. Either may be missing (AmazonMatch not installed, or still filling).
 async function tMatchLoad() {
   T_MATCH_AT = Date.now();
-  try {
-    const r = await baCall({ cache: 'matchBiz' });
-    if (r && r.data && r.data.d) T_MATCH.biz = r.data;
-  } catch (e) { /* not there yet — the snapshot stays as it is */ }
-  try {
-    const r = await baCall({ cache: 'matchAds' });
-    if (r && r.data && r.data.d) T_MATCH.ads = r.data;
-  } catch (e) { /* not there yet */ }
+  const read = (name, put) => baCall({ cache: name }).then(r => { if (r && r.data && r.data.d) put(r.data); }, () => { /* not there yet — the snapshot stays as it is */ });
+  await Promise.all([read('matchBiz', d => { T_MATCH.biz = d; }), read('matchAds', d => { T_MATCH.ads = d; })]);   // at the same time
 }
 // LABELS SAY WHAT THEY COUNT (16 Nov 2026). The Ad Console's ad figures are Sponsored Products, Brands and Display added
 // up wherever matchAds holds the day, and Sponsored Products alone where it does not (before matchAds, or before the
@@ -305,8 +299,8 @@ async function tNightly_() {
   const [rDaily, rAds, rLive, pdLive] = await Promise.all([
     get({ cache: 'daily' }, 'daily sales'), get({ cache: 'ads' }, 'ad figures'), get({ daily: 'recent', days: 5 }, 'the last five days'),
     // the live ad figures every Advertising page shares (ads/ads-numbers.js adsLiveLoad: one read, at most every 10 minutes)
-    typeof adsLiveLoad === 'function' ? adsLiveLoad().catch(() => null) : null]);
-  try { await tMatchLoad(); } catch (e) { errs.push('Amazon\'s own totals: ' + String((e && e.message) || e)); }
+    typeof adsLiveLoad === 'function' ? adsLiveLoad().catch(() => null) : null,
+    tMatchLoad().catch(e => { errs.push('Amazon\'s own totals: ' + String((e && e.message) || e)); })]);
   // The same two caches are what the "Data as of" bar reads (ads/ads-numbers.js): handed over, not read twice.
   if (rDaily || rAds) adsAsOfTake(rDaily, rAds);
 

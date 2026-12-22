@@ -336,6 +336,22 @@ own error with "Try again" takes over. ✨ off: the same card, still. A page ask
 takes it away with `adsLoadOff(tab)` just before it draws; no page outside Advertising uses it.
 `tests/sellora-ads-loading-chrome-test.js` opens all 11 pages with slow reads and with failing reads.
 
+**Speed (22 Dec 2026):** three rules for the 11 Advertising pages, checked by `tests/sellora-ads-speed-test.js` and, in headless
+Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the CI run: requests, rows, what stays behind).
+
+- *25 rows at a time* (`ADS_ROWS`, `src/app/ads/ads-numbers.js`): a table draws 25 rows and has its pager under it (`adsPage` /
+  `adsPager` for one without a footer of its own; a size picked on Search Term Analysis, N-Gram or PPC History is kept). Totals,
+  counts and downloads are those of every row. Before: 100 to 500 rows, and the rest of some tables could not be reached.
+- *A page is emptied when it is left* (`src/app/ads/ads-leave.js`, called by `showTab`): its tables, charts and grids go, what was
+  read stays in memory, so coming back draws it again and reads nothing. A new Advertising page, or a new big block on one, is
+  added to `ADS_PARTS` there; a drawing function that an old load can still call asks `adsLeft(page)` first.
+- *The Overview asks for what it shows*: not the listing names (read when a page that shows them opens, or by the Overview's
+  details drawer and Excel file), the weekly store in one request, the review list once, and not Placement's two reports. What
+  the person is not waiting for comes after the page has its figures (`adsSettled`, `src/app/ads/ads-loading.js`): what
+  every sign-in reads for the other screens when the app opens on an Advertising page (the listing sync, the Dashboard's figures,
+  the bell's fixes and tasks: one `await adsSettled()` each, in Vansh's files), and the newest listing statuses for the
+  suggestion about listings out of search (the ones kept from the last visit, at most a day old, show meanwhile).
+
 **Figures that said the wrong thing (22 Dec 2026):** four Advertising pages, each checked by
 `tests/sellora-ads-figures-chrome-test.js` in headless Chrome:
 

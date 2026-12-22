@@ -225,7 +225,7 @@ function ppchDlgClose(ok) {
 
 /* ---------- the data ---------- */
 let PPCH = { items: [], where: '', err: '', from: 0, days: 90, loadedDays: 0, at: 0, busy: false, loading: null,
-  view: 'item', kind: '', pg: 0, size: 100, open: new Set() };
+  view: 'item', kind: '', pg: 0, size: ADS_ROWS, open: new Set() };
 // The rows of the last draw, every page (the export).
 let PPCH_LAST = [];
 // The items of the range: adsActions where at ≥ its start, newest first; this browser's copy when the shared list is refused.
@@ -659,7 +659,7 @@ $('ppchFAct').innerHTML = '<option value="">Every action</option>' + Object.keys
 $('ppchFKind').innerHTML = '<option value="">Every change type</option>' + PPCH_KINDS.map(([k, t]) => `<option value="${k}">${staEsc(t)}</option>`).join('');
 try {
   const z = Number(localStorage.getItem('ppchSize'));
-  if ([50, 100, 250].includes(z)) { PPCH.size = z; $('ppchSize').value = String(z); }
+  if ([25, 50, 100, 250].includes(z)) { PPCH.size = z; $('ppchSize').value = String(z); }
 } catch (e) { /* no storage */ }
 const ppchRe = () => { PPCH.pg = 0; renderPpch(); };
 let PPCH_FT = 0;
@@ -692,7 +692,7 @@ $('ppchActBar').addEventListener('click', e => {
   ppchRe();
 });
 $('ppchSize').addEventListener('change', () => {
-  PPCH.size = Number($('ppchSize').value) || 100;
+  PPCH.size = Number($('ppchSize').value) || ADS_ROWS;
   PPCH.pg = 0;
   try { localStorage.setItem('ppchSize', String(PPCH.size)); } catch (e) { /* no storage */ }
   renderPpch();
