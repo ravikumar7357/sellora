@@ -9,7 +9,7 @@
  *   - the dates: ONE button, second in the bar, the same height, font, border and place on every page with dates; it opens
  *     the page's own date controls (ids as they were); Inventory Guard has no dates, so no button;
  *   - the title: the h1 in one size, weight and spacing, the freshness dot and the ⓘ right after it;
- *   - the cards: one radius (--r-card), one hairline border (--card-line), one shadow (--sh-1), 16 px inside; a card's
+ *   - the cards: one radius (--r-card), one hairline border (--card-line), one shadow (--sh-1), --sx-pad inside (20 px since 22 Dec); a card's
  *     heading 15 px; a tile's label 12 px, not in capitals; its figure 28 px bold;
  * and: the drop-down on Live vs Last Year and Product Performance changes the brand as the page's own buttons do (and the
  * page's saved choice), Live vs Last Year's "By product" hides it (the page hides its brand there), the Deal Calendar's
@@ -53,9 +53,10 @@ const PROBE = pane => `(() => {
   const outside = e => !!e.closest('.sx-drawer, .sx-pop, .modal, .px-row2, .px-hbar, [hidden], .hide');
   // the tokens, as this theme gives them
   const t = document.createElement('div');
-  t.style.cssText = 'position:absolute;visibility:hidden;border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--sh-1);color:var(--muted)';
+  t.style.cssText = 'position:absolute;visibility:hidden;border:1px solid var(--card-line);border-radius:var(--r-card);box-shadow:var(--sh-1);color:var(--muted);padding:var(--sx-pad)';
   P.appendChild(t);
   const tok = look(t, ['borderTopColor', 'borderTopLeftRadius', 'boxShadow', 'color']);
+  tok.pad = px(getComputedStyle(t).paddingTop);
   t.remove();
   const bar = P.querySelector('.sx-bar') || P.querySelector('.px-toolbar > .px-tb');
   // places are counted from the bar's own edge (the slim bar; Product Performance: its toolbar card)
@@ -110,8 +111,9 @@ let H = null;
       if (dates) ok(`${title} (${th}): one date button, second in the bar, as tall as the drop-down, the same border`, !!p.D && !!p.B && p.ctl[1] === 'date' && p.D.h === p.B.h && p.D.top === p.B.top && p.D.borderTopColor === p.B.borderTopColor && p.D.borderTopLeftRadius === p.B.borderTopLeftRadius, { ctl: p.ctl, D: p.D, B: p.B && [p.B.h, p.B.top, p.B.borderTopColor] });
       else ok(`${title} (${th}): no dates on this page, so no date button`, !p.D, p.D);
       ok(`${title} (${th}): the freshness dot and the ⓘ right after the title, on its middle`, p.T.gap !== null && p.T.gap >= 0 && p.T.gap <= 24 && p.T.mid <= 4, p.T);
-      const badCards = p.cards.filter(c => c.r !== p.tok.borderTopLeftRadius || c.bw !== '1px 1px' || c.bc !== p.tok.borderTopColor + ' ' + p.tok.borderTopColor || c.sh !== p.tok.boxShadow || (c.pad !== 'flush' && c.pad !== '16 16'));
-      ok(`${title} (${th}): ${p.cards.length} cards, every one: radius ${p.tok.borderTopLeftRadius}, a 1 px --card-line border, --sh-1, 16 px inside`, p.cards.length > 0 && !badCards.length, badCards.slice(0, 4));
+      // inside: --sx-pad, the same on every card (16 px in PR 49; 20 px since the 22 Dec review, "a bit more empty space")
+      const badCards = p.cards.filter(c => c.r !== p.tok.borderTopLeftRadius || c.bw !== '1px 1px' || c.bc !== p.tok.borderTopColor + ' ' + p.tok.borderTopColor || c.sh !== p.tok.boxShadow || (c.pad !== 'flush' && c.pad !== p.tok.pad + ' ' + p.tok.pad));
+      ok(`${title} (${th}): ${p.cards.length} cards, every one: radius ${p.tok.borderTopLeftRadius}, a 1 px --card-line border, --sh-1, ${p.tok.pad} px inside (--sx-pad)`, p.cards.length > 0 && p.tok.pad === 20 && !badCards.length, badCards.slice(0, 4));
       const badH = p.heads.filter(x => x.fontSize !== '15px');
       ok(`${title} (${th}): ${p.heads.length} card headings, all 15 px`, !badH.length, badH.slice(0, 4));
       const badL = p.labels.filter(x => x.fontSize !== '12px' || x.fontWeight !== '600' || x.textTransform !== 'none' || x.color !== p.tok.color);

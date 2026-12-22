@@ -6,8 +6,10 @@
  * What it checks, on each of the 10 pages (Overview, Product Performance, Live vs Last Year, Search Term Analysis, N-Gram
  * Analysis, Placement, Dayparting, Inventory Guard, Deal Calendar, PPC History):
  *   - no visible text under 12 px, and every text at least 4.5:1 against what is behind it (3:1 for large text), in light;
- *   - the cards plain: no glow circle, no pastel gradient on a tile;
- * and: Overview's ten tiles in rows of five, sparklines in one colour (--brand), the change badges coloured good or bad
+ *   - no glow circle on a card or tile; a tile's own colour only as a 3 px top band and a faint wash (UI review, 22 Dec 2026:
+ *     "a bit more colours" — it was "the cards plain" in UI 1);
+ * and: Overview's ten tiles in rows of five, each sparkline in its tile's colour (one colour, --brand, until 22 Dec), the
+ * room at the top (the breadcrumb off the top edge, the slim bar 16 px or more below the top bar), the change badges coloured good or bad
  * (spend grey), Money at stake in one look on the Overview and Search Term Analysis, the keyboard shortcuts ("/", "f", "?",
  * Esc, never while typing), and the off switch ('sellora.layout' = 'classic') still gives the old page.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
@@ -47,9 +49,11 @@ let H = null;
     ok(`${title}: every one at least 4.5:1 against its background (3:1 when large)`, !low.length, fmt(low));
     const glow = await ev(`[...document.querySelectorAll('#${pane} *')].filter(e => e.getClientRects().length).flatMap(e => [null, '::after', '::before'].map(p => [e, p, getComputedStyle(e, p)]))
       .filter(([e, p, s]) => !(p && (s.display === 'none' || s.content === 'none')))
-      .filter(([e, p, s]) => /radial-gradient/.test(s.backgroundImage) || (/linear-gradient/.test(s.backgroundImage) && !/repeating/.test(s.backgroundImage) && e.matches('.adx-box, .sta-box, .sd-card, .px-pcard, .px-bcard, .kpi, .yoy-sec, .adh-stat')))
+      // a tile's colour (22 Dec): its first layer the 3 px band, the next a wash that ends in the card's own colour
+      .filter(([e, p, s]) => /radial-gradient/.test(s.backgroundImage) || (/linear-gradient/.test(s.backgroundImage) && !/repeating/.test(s.backgroundImage) && e.matches('.adx-box, .sta-box, .sd-card, .px-pcard, .px-bcard, .kpi, .yoy-sec, .adh-stat')
+        && !(p === null && /^100% 3px,/.test(s.backgroundSize) && (s.backgroundImage.match(/linear-gradient/g) || []).length === 2)))
       .map(([e, p]) => e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0] + (p || '')).slice(0, 8)`);
-    ok(`${title}: plain cards — no glow circle, no pastel gradient on a tile or card`, !glow.length, glow.join(', '));
+    ok(`${title}: no glow circle on a tile or card; a tile's colour only as its 3 px band and a faint wash`, !glow.length, glow.join(', '));
     await shot('look-' + tab, true);
   }
 
@@ -61,9 +65,10 @@ let H = null;
     return { n: b.length, first, rows: new Set(tops).size, big: parseFloat(v.fontSize), weight: Number(v.fontWeight), label: parseFloat(l.fontSize) }; })()`);
   ok('ten tiles in two rows of five', tiles.n === 10 && tiles.first === 5 && tiles.rows === 2, JSON.stringify(tiles));
   ok('…each a 12 px label and a number about 28 px, bold', tiles.label === 12 && tiles.big >= 26 && tiles.big <= 30 && tiles.weight >= 600, JSON.stringify(tiles));
-  const sp = await ev(`(() => { const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(); const probe = document.createElement('i'); probe.style.color = brand; document.body.appendChild(probe); const want = getComputedStyle(probe).color; probe.remove();
-    return { want, got: [...new Set([...document.querySelectorAll('#tBoxes .adx-spark path:not(.adx-a)')].map(p => getComputedStyle(p).stroke))] }; })()`);
-  ok('sparklines in ONE accent colour (--brand), not each tile\'s own', sp.got.length === 1 && sp.got[0] === sp.want, JSON.stringify(sp));
+  // each sparkline in its tile's own colour (--c), as its 3 px band (22 Dec 2026, "a bit more colours")
+  const sp = await ev(`[...document.querySelectorAll('#tBoxes .adx-box')].map(b => { const probe = document.createElement('i'); probe.style.color = 'var(--c)'; b.appendChild(probe); const want = getComputedStyle(probe).color; probe.remove();
+    const s = getComputedStyle(b); return { k: b.dataset.k || 'sessions', want, band: /^100% 3px,/.test(s.backgroundSize) && s.backgroundImage.startsWith('linear-gradient(' + want + ', ' + want + ')'), got: [...new Set([...b.querySelectorAll('.adx-spark path:not(.adx-a)')].map(p => getComputedStyle(p).stroke))] }; })`);
+  ok('each tile wears its own colour: a 3 px band on top and its sparkline in that colour — ten tiles, ten colours', sp.length === 10 && new Set(sp.map(x => x.want)).size === 10 && sp.every(x => x.band && x.got.length <= 1 && (!x.got.length || x.got[0] === x.want)), JSON.stringify(sp.filter(x => !x.band || x.got[0] !== x.want).slice(0, 3)));
   const pills = await ev(`[...document.querySelectorAll('#tBoxes .adx-box')].map(b => { const p = b.querySelector('.pk-chg'); return { k: b.dataset.k || 'sessions', t: p ? p.textContent : '', c: p ? p.className : '' }; })`);
   const pillOf = k => pills.find(p => p.k === k) || {};
   ok('change badges: Spend is grey (neither good nor bad)', /pk-chg-(neutral|flat)/.test(pillOf('spend').c), JSON.stringify(pillOf('spend')));
@@ -109,6 +114,12 @@ let H = null;
     return { tag: t.tagName, size: parseFloat(getComputedStyle(t).fontSize), weight: Number(getComputedStyle(t).fontWeight), crumb: parseFloat(getComputedStyle(c).fontSize), dot: x && x.getClientRects().length ? x.textContent : '' }; })()`);
   ok('the page title is an h1, about 29 px and bold; the breadcrumb 14 px', hd.tag === 'H1' && hd.size >= 28 && hd.size <= 30 && hd.weight >= 700 && hd.crumb === 14, JSON.stringify(hd));
   ok('…the freshness dot says its level in words beside it', /^Data is (fresh|getting stale|out of date)$/.test(hd.dot), JSON.stringify(hd));
+  // more room at the top (UI review, 22 Dec 2026: "keep more space on the upside"): the breadcrumb off the top edge, the slim bar
+  // well below the top bar, and the page's first card well below the bar
+  const room = await ev(`(() => { window.scrollTo(0, 0); const r = s => document.querySelector(s).getBoundingClientRect();
+    const tb = r('#appView .main > .topbar'), c = r('#pageCrumb'), bar = r('#paneTrends .sx-bar'), next = r('#tStake');
+    return { crumbTop: Math.round(c.top - tb.top), topbar: Math.round(tb.height), barGap: Math.round(bar.top - tb.bottom), under: Math.round(next.top - bar.bottom) }; })()`);
+  ok('…room at the top: the breadcrumb 14 px or more off the top edge, the top bar 88 px or more, the bar 16 px or more below it, the first card 16–28 px below the bar', room.crumbTop >= 14 && room.topbar >= 88 && room.barGap >= 16 && room.under >= 16 && room.under <= 28, JSON.stringify(room));
   const topH = () => ev(`Math.round(document.querySelector('#appView .main > .topbar').getBoundingClientRect().height)`);
   const h0 = await topH();
   await ev('window.scrollTo(0, 600)');
