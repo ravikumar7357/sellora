@@ -445,14 +445,15 @@ html.sx-on body.sx-ads .sx-dates .sx-when b{font-weight:600;color:var(--ink)}
 html.sx-on body.sx-ads .sx-dates .sx-when.is-empty{display:none}
 html.sx-on body.sx-ads .sx-dates select{flex:none;width:auto;max-width:170px;height:var(--sx-ctl-h);min-height:var(--sx-ctl-h);margin:0}
 html.sx-on body.sx-ads .sx-dates input[type="date"]{flex:none;width:auto}
-/* Product Performance's row: the same buttons in the same look (its own are pills) */
+/* Product Performance's row: the same buttons in the same look (its own are pills); its dates in words stay over the table */
 html.sx-on body.sx-ads #panePpcn .sx-dates{position:relative;margin-top:6px}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchips{display:inline-flex;flex-wrap:wrap;align-items:stretch;gap:2px;padding:3px;border-radius:var(--r-ctl);
   background:color-mix(in srgb,var(--ink) 6%,var(--card))}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip{border-radius:var(--r-sm);color:var(--muted);background:transparent;cursor:pointer}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:not([aria-pressed="true"]):hover{color:var(--ink)}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:disabled{opacity:.6;cursor:default}
-html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar>.px-tb:only-child{flex:1 1 auto;justify-content:flex-end;min-width:0}
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar>.px-tb:only-child{flex:1 1 auto;justify-content:space-between;min-width:0}
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar .px-rlabel{white-space:normal}
 
 /* ---- cards: one box ---- */
 html.sx-on body.sx-ads #panePpcn .px-card:not(.px-toolbar){border:1px solid var(--card-line)}

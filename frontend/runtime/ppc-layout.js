@@ -858,20 +858,19 @@
       if (pxBrandFocus) { pxBrandFocus = false; bs.focus({ preventScroll: true }); }
     }
     brandSync(bs, pxBrandSrc(pane));
-    // 10. the dates in the bar's second row, as on every page: the page's own date buttons, their "Custom" pop-up and the dates in
-    // words ("1 to 21 Dec compared with 1 to 21 Nov"). It draws them over its table, on every click; moved here after each
-    // drawing, their handlers listen on the whole page. "Split into columns" stays over the table.
+    // 10. the dates in the bar's second row, as on every page: the page's own date buttons and their "Custom" pop-up (it draws
+    // them over its table, on every click; moved here after each drawing, their handlers listen on the whole page). The dates in
+    // words ("1 to 21 Dec compared with 1 to 21 Nov") and "Split into columns" stay over the table, whose figures they explain: this
+    // bar has two rows of its own already, and beside its eleven dates the words made it three on a laptop.
     // "Columns by date" keeps its column set-up over the table: that is what the table shows, not one range for the page.
     const bar = q('.px-toolbar', pane), hb = q('.px-tcard > .px-hbar', pane), chips = hb && q('.px-dchips', hb);
     let row = q('.sx-dates', bar);
     if (chips && !row) {
-      const when = q('.px-rlabel', hb) || mk('span');
-      when.classList.add('sx-when');
       row = dateRow();
-      row.append(chips, moreMake(row, null), when, ...qa('.px-dpop', hb));
+      row.append(chips, moreMake(row, null), ...qa('.px-dpop', hb));
       bar.appendChild(row);
     }
-    if (row) { moreFill(row); whenFill(row); }
+    if (row) moreFill(row);
     if (!q('.sx-px', tb)) {
       const tools = mk('span', 'sx-px');
       const f = btn('sx-fbtn sx-pxf', '<svg viewBox="0 0 24 24" aria-hidden="true" data-sx><path d="M3 5h18M6 12h12M10 19h4"/></svg><span data-sx>Filters</span><b class="sx-n hide" data-sx></b>', 'Quick filters');

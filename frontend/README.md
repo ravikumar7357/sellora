@@ -403,7 +403,7 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
   own drop-down.
 - **The days on screen stand beside the buttons in words**, and what they are compared with: "1 to 21 Dec compared with 1 to 21
   Nov"; "14 Nov to 13 Dec, final figures" (`adsWhen` in `src/app/ads/ads-dates.js`, in each page's own place for them:
-  `tWhen`, `stWhen` … in `index.html`). Days before the range that are not all held are not named.
+  `tWhen`, `stWhen` … in `index.html`; Product Performance writes its own over its table). Days before the range that are not all held are not named.
 - **Last month** is the Overview's and Product Performance's own. Product Performance keeps its figures day by day for 45 days
   only (`ASIN_DAY_WINDOW` in `backend/src/modules/ads/plumbing.ts`): Last month, and the change of 30 days, need days it no
   longer has, and the page says so. A longer nightly store is PR 14 of the 22 Dec 2026 plan.

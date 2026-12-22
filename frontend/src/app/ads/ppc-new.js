@@ -2577,7 +2577,7 @@ function pxRender(focusSel) {
         .map(([k, v]) => (k === 'month' && pxMon1() ? `<button class="px-dchip" disabled title="Today is the 1st: no day of this month is over yet">${v[0]}</button>`
           : `<button class="px-dchip" data-pxdk="${k}" data-pxdays="${pxEsc(pxDays(...v[1](pxToday())))}" aria-pressed="${PX.dkey === k}"${v[2] ? ` title="${pxEsc(v[2])}"` : ''}>${v[0]}</button>`)).join('')
       + `<button class="px-dchip" data-px="pop-date" aria-pressed="${PX.dkey === 'custom'}" aria-expanded="${PX.pop === 'date'}">${PX.dkey === 'custom' ? pxFmtRange(lo, hi) + ' ▾' : 'Custom ▾'}</button>${pxI('dates', 'Dates and what they are compared with', pxDatesNote(ctx))}</div>`
-      + `<div class="px-tb"><span class="px-rlabel"><b>${pxEsc(days(lo, hi))}${today ? ' (today so far)' : ''}</b>${vs}</span>${tot.adTo ? `<span class="px-adto" title="The ad report runs a day behind sales: ad figures, organic and TACoS stop at ${pxEsc(pxDM(tot.adTo))}.">ads to ${pxEsc(pxDM(tot.adTo))}</span>` : ''}`
+      + `<div class="px-tb"><span class="px-rlabel"><b>${pxEsc(days(lo, hi))}${today ? ' (today so far)' : ''}</b>${vs}${tot.adTo ? ` · <span class="px-adto" title="The ad report runs a day behind sales: ad figures, organic and TACoS stop at ${pxEsc(pxDM(tot.adTo))}.">ads to ${pxEsc(pxDM(tot.adTo))}</span>` : ''}</span>`
       + `<button class="px-colsum" data-px="split">${PX_IC_COLS}Split into columns <span class="px-ed">＋</span></button></div>`
       + (PX.pop === 'date' ? pxDatePop() : '') + '</div>';
   } else {
