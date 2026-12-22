@@ -749,6 +749,7 @@ html.sx-on body.sx-ads #panePpcn .px-atbl .stick{min-width:190px}
 html.sx-on body.sx-ads #panePpcn .px-atbl :is(td,th):first-child,html.sx-on body.sx-ads #panePpcn .px-ttbl :is(td,th):first-child{padding-left:16px}
 html.sx-on body.sx-ads #panePpcn .px-atbl .px-flag{margin:1px 4px 1px 0;white-space:nowrap}
 html.sx-on body.sx-ads #panePpcn .px-ttbl :is(td,th):not(.l){padding-left:5px;padding-right:5px}
+html.sx-on body.sx-ads #panePpcn .px-ttbl :is(td,th):last-child{padding-right:16px}
 html.sx-on body.sx-ads #panePpcn .px-ttbl td.l{min-width:0;width:26%}
 html.sx-on body.sx-ads #panePpcn .px-ttbl td:not(.l){white-space:nowrap}
 
@@ -761,6 +762,7 @@ html.sx-on body.sx-ads #panePpcn .px-alerts[open]>summary::before{transform:rota
 html.sx-on body.sx-ads #panePpcn .px-alerts>summary:focus-visible{outline:none;box-shadow:var(--ring);border-radius:var(--r-card)}
 html.sx-on body.sx-ads #panePpcn .px-alerts[open]>summary{border-bottom:1px solid var(--card-line)}
 html.sx-on body.sx-ads #panePpcn .px-mvs{font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads #panePpcn .px-mv-n small{display:block;text-align:left;font-weight:500}
 @media (max-width:640px){   /* a phone: the names of the biggest falls and gains, without their bars */
   html.sx-on body.sx-ads #panePpcn .px-mv{grid-template-columns:36px minmax(0,1fr) 62px 44px}
   html.sx-on body.sx-ads #panePpcn .px-mv-bar{display:none}
