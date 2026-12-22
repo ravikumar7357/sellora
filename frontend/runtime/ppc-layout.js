@@ -9,8 +9,8 @@
  * is passed to the original), and hides clutter with CSS. No figure, filter, verdict or next step is worked out here.
  *
  * On the Advertising pages (the Ads menu, without the retired PPC & Organic view):
- *   1. one slim bar (about 56 px, pinned) in place of the big filter card: brand, dates, search, Filters, saved views, the
- *      page's main actions and a ⋯ menu (Export, Excel, settings). Every other filter goes in a side drawer; the active
+ *   1. one slim bar (pinned) in place of the big filter card: brand, search, Filters, saved views, the page's main actions and
+ *      a ⋯ menu (Export, Excel, settings); under them, in the same bar, the page's dates as a row of buttons (10.). Every other filter goes in a side drawer; the active
  *      filters stay under the bar as chips, each with its ✕.
  *   2. only the page scrolls: tables lose their inner scroll box, and their column headers stay pinned under the bar.
  *   3. the developer setting (below) is a row in the page's own profile menu at the top right (src/index.html #profMenu,
@@ -26,13 +26,14 @@
  *   8. skeletons in place of "—" and "$0" while a page loads; the dot never says "out of date" before loading has finished.
  *   9. keyboard shortcuts: "/" the page's search, "f" the Filters drawer, "?" the list of shortcuts, Esc closes what is open.
  *  10. the same controls on every page (UI review, 21 Dec 2026): ONE brand picker (a drop-down, "Both brands / Ridhi /
- *      Cotton Print Club", the same width, first in the bar) and ONE date button with its pop-up (second in the bar). A page
+ *      Cotton Print Club", the same width, first in the bar) and THE DATES AS BUTTONS (22 Dec 2026): every range the page has is
+ *      on view in a row of its own, each with its real days; before, one button hid them in a pop-up. A page
  *      whose brand is a row of buttons (Live vs Last Year, Product Performance) gets a drop-down that presses the page's own
  *      button (brandProxy); the page's row stays in place, hidden, with its handler. The cards' one look is in the CSS (12.).
  *
  * Off switch: localStorage 'sellora.layout' = 'classic', then reload: the page exactly as before.
  * The page's own values are read (never written) through window.__sxApp, which the build adds at the end of the app's module. */
-/* global document, localStorage, MutationObserver, requestAnimationFrame, getComputedStyle, setTimeout, console, module */
+/* global document, localStorage, Event, MutationObserver, requestAnimationFrame, getComputedStyle, setTimeout, console, module */
 (function () {
   'use strict';
 
@@ -78,62 +79,56 @@
 
   /* ---------------------------------------------------------------- the pages (every selector is the page's own) */
   // brand / inline / actions / menu / under / drawer: the page's elements moved into the bar, its ⋯ menu, under it, or the
-  // filters drawer (an element inside a labelled field moves with its field). date: pop = elements shown in the date pop-up,
-  // with label() as the button's words (every page with dates since 21 Dec 2026: one button, one pop-up); inline = a small
-  // date control left in the bar as it is (no page uses it now). A brand that is a row of buttons gets a drop-down in front
+  // filters drawer (an element inside a labelled field moves with its field). dates: the page's own date controls, moved into the
+  // bar's row of dates as they are; a drop-down of ranges among them (chips) is shown as a row of buttons that press it
+  // (selChips). A brand that is a row of buttons gets a drop-down in front
   // of it (brandProxy) and the row is hidden: still the page's, pressed by the drop-down. Anything else left
   // in the old card goes in the drawer too, so no filter is lost. hide: the page's own buttons this layout replaces (they
   // still work, off screen). notes / legends: shown in the help drawer (copies), hidden on the page.
-  const segLabel = sel => () => {
-    const seg = document.querySelector(sel);
-    const on = seg && seg.querySelector('.segbtn.on, [aria-pressed="true"]');
-    return on ? chipWords(on) : '';
-  };
   const PAGES = {
     trends: {
       card: '#paneTrends > .pk-controls', brand: ['#tBrand'],
-      date: { pop: ['#tRangeSeg^', '#tSpan', '#tCustom'], label: () => trendsLabel() },
+      dates: ['#tRangeSeg^', '#tSpan', '#tCustom'],
       inline: ['#tGranDay^'], actions: ['#tRefresh'], menu: ['#tExport', '#tXl'], under: ['#tMsg'],
       legends: ['#paneTrends .adx-clegend', '#paneTrends .adx-legend', '#tChart + .muted'],
       busy: ['#tMsg'], values: ['#tKpis .metric .v'],
     },
     yoy: {
       card: '#paneYoy > .pk-controls', brand: ['#yoyBrand'],
-      date: { pop: ['#yoyPeriod', '#yoyPick', '#yoyDay'], label: () => yoyLabel() },
+      dates: ['#yoyPeriod', '#yoyPick', '#yoyDay'],
       inline: ['#yoyMode'], actions: ['#yoyRefresh'], menu: ['#yoyXl'], under: ['#yoyMsg'],
       // no channel toggle, so no filters drawer (no Shopify: 19 Dec 2026, Vansh — a deliberate change)
       notes: ['#yoyPnote', '#yoyAdsNote'], legends: ['#paneYoy .yoy-legend'],
       busy: ['#yoyRefresh', '#yoyMsg'], values: ['#paneYoy .sd-card .val', '#paneYoy .sd-card .sub'],
     },
     st: {
-      card: '#paneSt > .pk-controls', brand: ['#stBrand'], date: { pop: ['#stWin'], label: segLabel('#stWin') },
+      card: '#paneSt > .pk-controls', brand: ['#stBrand'], dates: ['#stWin'],
       search: '#stFilter', views: '#stViews', actions: ['#stPlanBtn', '#stRlBtn'], menu: ['#stCsv', '#stXl', '#stSetBtn'],
       under: ['#stChips', '#stTgtWarn', '#stWinNote', '#stMsg'], drawer: ['#stPf', '#stMinSpend', '#stMore'],
       chips: '#stChips', clear: ['#stChips [data-fx="all"]', '#stFClear'], hide: ['#stMoreBtn', '#stLegendBtn', '#stFClear'],
       notes: ['#paneSt .sta-h small'], busy: ['#stMsg'], values: ['#stSum b', '#stBoxes b'],
     },
-    // Campaigns (UI 5, 17 Dec 2026: ads/campaigns.js): read only — brand, the 7 / 30-day window (in the date pop-up, as on
-    // every page since 21 Dec 2026), the search, Excel.
+    // Campaigns (UI 5, 17 Dec 2026: ads/campaigns.js): read only — brand, the 7 / 30-day window, the search, Excel.
     camp: {
-      card: '#paneCamp > .pk-controls', brand: ['#campsBrand'], date: { pop: ['#campsWin'], label: segLabel('#campsWin') }, search: '#campsFilter',
+      card: '#paneCamp > .pk-controls', brand: ['#campsBrand'], dates: ['#campsWin'], search: '#campsFilter',
       menu: ['#campsXl'], under: ['#campsMsg'], busy: ['#campsMsg'], values: ['#campsSum b'],
     },
     ngram: {
-      card: '#paneNgram > .pk-controls', brand: ['#ngBrand'], date: { pop: ['#ngWin'], label: segLabel('#ngWin') },
+      card: '#paneNgram > .pk-controls', brand: ['#ngBrand'], dates: ['#ngWin'],
       inline: ['#ngSize'], search: '#ngFilter', views: '#ngViews', actions: ['#ngRlBtn'], menu: ['#ngCsv', '#ngXl', '#ngXlsx'],
       under: ['#ngChips', '#ngTgtWarn', '#ngWinNote', '#ngMsg'], drawer: ['#ngPf', '#ngMin', '#ngMinI', '#ngAcosLo'],
       chips: '#ngChips', clear: ['#ngChips [data-fx="all"]'], hide: ['#ngLegendBtn'],
       notes: ['#paneNgram .sta-h small'], busy: ['#ngMsg'], values: ['#ngBoxes b'],
     },
     plc: {
-      card: '#panePlc > .pk-controls', brand: ['#plcBrand'], date: { pop: ['#plcWinSeg'], label: segLabel('#plcWinSeg') },
+      card: '#panePlc > .pk-controls', brand: ['#plcBrand'], dates: ['#plcWinSeg'],
       search: '#plxFilter', views: '#plcViews', actions: ['#plxRlBtn'], menu: ['#plcCsv', '#plcXl'],
       under: ['#plcChips', '#plcTgtWarn', '#plcWinNote', '#plcMsg'], drawer: ['#plcPf', '#plxPlace', '#plxState'],
       chips: '#plcChips', clear: ['#plcChips [data-fx="all"]'], hide: ['#plxLegendBtn'],
       busy: ['#plcMsg'], values: ['#plxKpis b'],
     },
     daypart: {
-      card: '#paneDaypart > .pk-controls', brand: ['#dpBrand'], date: { pop: ['#dpPeriod'], label: segLabel('#dpPeriod') }, inline: ['#dpModeSeg'],
+      card: '#paneDaypart > .pk-controls', brand: ['#dpBrand'], dates: ['#dpPeriod'], inline: ['#dpModeSeg'],
       views: '#dpViews', actions: ['#dpUpBtn', '#dpRlBtn', '#dpDemoBtn'], menu: ['#dpCsv', '#dpXl'], hide: ['#dpLegendBtn'],
       legends: ['#paneDaypart .dp-legend', '#paneDaypart .dsc-legend'],
     },
@@ -142,15 +137,15 @@
       actions: ['#igBulkBtn', '#igRlBtn', '#igDemoBtn'], menu: ['#igCsv', '#igXl'], drawer: ['#igFilters'], hide: ['#igLegendBtn'],
     },
     ppch: {
-      card: '#panePpch > .pk-controls', brand: ['#ppchBrand'], date: { pop: ['#ppchRange'], label: () => optWords($('ppchRange')) }, search: '#ppchFilter',
+      card: '#panePpch > .pk-controls', brand: ['#ppchBrand'], dates: ['#ppchRange'], chips: ['#ppchRange'], search: '#ppchFilter',
       menu: ['#ppchCsv', '#ppchXl'], under: ['#ppchMsg'], drawer: ['#ppchMore'], clear: ['#ppchFClear'], hide: ['#ppchMoreBtn', '#ppchFClear'],
       count: () => { const n = document.getElementById('ppchMoreN'); return n && !n.classList.contains('hide') ? numIn(n.textContent) : 0; },
       busy: ['#ppchMsg'], values: ['#ppchSum b'],
     },
     deals: {
       // the weeks: Planner's (#dWeeks) or Completed's (#dDoneWeeks), whichever the mode shows; Events and HDA have none, so
-      // the date button steps aside there (barFill)
-      card: '#paneDeals > .pk-controls', brand: ['#dBrand'], date: { pop: ['#dWeeks', '#dDoneWeeks'], label: () => shownOpt(['dWeeks', 'dDoneWeeks']) },
+      // the row of dates steps aside there (barFill)
+      card: '#paneDeals > .pk-controls', brand: ['#dBrand'], dates: ['#dWeeks', '#dDoneWeeks'], chips: ['#dWeeks', '#dDoneWeeks'],
       inline: ['#dModePlan^'],
       search: '#dFilter', actions: ['#dHdaAdd'], menu: ['#dImport', '#dHdaImp', '#dImgs', '#dExport', '#dXl'], under: ['#dMsg'],
       drawer: ['#dPlanFilter', '#dHdaMin'], busy: ['#dMsg'], values: ['#dKpis .metric .v'],
@@ -220,38 +215,53 @@
   const pick = s => { const up = s.endsWith('^'), el = q(up ? s.slice(0, -1) : s); return el ? (up ? el.parentElement : el) : null; };
   // An element in a labelled field (the page's .sta-fld) moves with its field and label.
   const fieldOf = (el, card) => { const f = el.closest('.sta-fld'); return f && card && card.contains(f) ? f : el; };
-  // A chip's words: its name, then the days under it ("30 days · settled 25 Oct–23 Nov").
-  function chipWords(b) {
-    const c = b.cloneNode(true);
-    const small = [...c.querySelectorAll('small')].map(words).filter(Boolean);
-    c.querySelectorAll('small').forEach(s => s.remove());
-    return [words(c), ...small].filter(Boolean).join(' · ');
-  }
-  const optWords = s => (s && s.options && s.selectedIndex >= 0 ? words(s.options[s.selectedIndex]) : '');
-  const dm = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${Number(m[3])} ${MON[Number(m[2]) - 1]}` : d || ''; };
-  function trendsLabel() {
-    const on = q('#tRangeSeg .segbtn.on, #tRangeSeg [aria-pressed="true"]');
-    if (on) return chipWords(on);
-    const s = $('tSpan');
-    if (s && s.value === 'custom') { const f = ($('tFrom') || {}).value, t = ($('tTo') || {}).value; return f && t ? `${dm(f)} – ${dm(t)}` : 'Custom dates'; }
-    return optWords(s) || 'Dates';
-  }
-  function yoyLabel() {
-    const on = q('#yoyPeriod button.on'), p = on ? on.dataset.p : 'day', pk = $('yoyPick');
-    const t = on ? words(on) : 'Today';
-    if (pk && !pk.hidden && (p === 'month' || p === 'quarter')) return `${t} · ${optWords(pk)}`;
-    if (p === 'day' || p === 'yesterday') { const d = ($('yoyDay') || {}).value; return d ? `${t} · ${dm(d)}` : t; }
-    return t;
-  }
-  // The picked words of the first of these drop-downs the page shows (Deal Calendar: Planner's weeks or Completed's).
-  const shownOpt = ids => optWords(ids.map($).find(s => s && !s.hidden && !s.classList.contains('hide')));
-  /* The date button's words in one style on every page: what is picked, then (after the first " · ") the days, quieter —
-   * "30 days · settled 13 Nov–12 Dec", "Today · 21 Dec", "Last 90 days". The words are the page's own label, unchanged. */
+
+  /* ---------------------------------------------------------------- 10. the dates as buttons (22 Dec 2026)
+   * The page's own date buttons, all on view in one row under the bar's filters, each with its real days on a second line. */
   const DATE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" data-sx><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
-  function dateHtml(l) {
-    const i = l.indexOf(' · '), main = i > 0 ? l.slice(0, i) : l, rest = i > 0 ? l.slice(i) : '';
-    return DATE_ICON + `<span class="sx-dl" data-sx><span class="sx-dl-m" data-sx>${esc(main)}</span>`
-      + (rest ? `<span class="sx-dl-s" data-sx>${esc(rest)}</span>` : '') + '</span><i class="sx-caret" data-sx aria-hidden="true">▾</i>';
+  function dateRow() {
+    const row = mk('div', 'sx-dates', DATE_ICON);
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Dates');
+    return row;
+  }
+  // A button's days, shorter so that a page's ranges fit one row: "calendar 15 Dec–21 Dec" → "15–21 Dec" (every range is calendar
+  // days; "settled" stays where the button's name does not say it). The page's words stay in the button's tip.
+  function dayWords(row) {
+    qa('.segbtn small', row).forEach(s => {
+      const b = s.closest('.segbtn'), t = words(s);
+      const own = /^settled/i.test(b.textContent);
+      const d = t.replace(/^calendar\s+/i, '').replace(own ? /^settled\s+/i : /^$/, '').replace(/(^|\s)(\d{1,2}) ([A-Z][a-z]{2})–(\d{1,2}) \3$/, '$1$2–$4 $3');
+      if (d === t) return;
+      if (!b.title) b.title = t.charAt(0).toUpperCase() + t.slice(1);
+      setText(s, d);
+    });
+  }
+  /* A drop-down of ranges (PPC History's, the Deal Calendar's weeks) as a row of buttons: each sets the page's own drop-down and
+   * tells the page, which does the rest; the button follows the drop-down. The drop-down stays in the bar, out of sight. */
+  function selChips(sel) {
+    const seg = mk('div', 'seg sx-selchips');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', sel.getAttribute('aria-label') || sel.title || 'Dates');
+    seg.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || sel.value === b.dataset.v) return;
+      sel.value = b.dataset.v;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      schedule();
+    });
+    seg.__sxSel = sel;
+    return seg;
+  }
+  const selHidden = s => s.hidden || s.classList.contains('hide');
+  function selSync(seg) {
+    const s = seg.__sxSel;
+    toggle(seg, 'hide', selHidden(s));
+    setHtml(seg, [...s.options].filter(o => !o.hidden && !o.disabled).map(o => {
+      const t = words(o), [a, b] = t.replace(/^(Finished in last|Last) /, '').split(' · ');
+      return `<button type="button" class="segbtn" data-sx data-v="${esc(o.value)}" title="${esc(t)}">${esc(a)}${b ? `<small data-sx>${esc(b)}</small>` : ''}</button>`;
+    }).join(''));
+    qa('button', seg).forEach(b => { const on = b.dataset.v === s.value; toggle(b, 'on', on); setAttr(b, 'aria-pressed', on ? 'true' : 'false'); });
   }
 
   /* ---------------------------------------------------------------- 10. one brand picker on every page
@@ -578,28 +588,20 @@
       qa('button', f).forEach(b => setAttr(b, 'tabindex', '-1'));
       L.insertBefore(B.brandSel, f);
     });
-    // the dates: the page's small control as it is, or a button with the dates in words and the page's chips in a pop-up
-    if (C.date && C.date.inline) C.date.inline.forEach(s => { const f = moveTo(L, pick(s), card); if (f) f.classList.add('sx-dateinl'); });
-    if (C.date && C.date.pop) {
-      const wrap = mk('div', 'sx-date');
-      const b = btn('sx-date-btn', '', 'Dates');
-      b.setAttribute('aria-haspopup', 'dialog');
-      b.setAttribute('aria-expanded', 'false');
-      const pop = mk('div', 'sx-pop sx-date-pop');
-      pop.setAttribute('role', 'dialog');
-      pop.setAttribute('aria-label', 'Dates');
-      pop.hidden = true;
-      C.date.pop.forEach(s => { const el = pick(s); if (el) { const row = mk('div', 'sx-pop-row'); moveTo(row, el, card); pop.appendChild(row); } });
-      b.addEventListener('click', e => {
-        e.stopPropagation();
-        popOpen(pop, b);
-        // opened from the keyboard (Enter / Space: no pointer, e.detail 0): straight into the page's first date control
-        if (!e.detail && !pop.hidden) { const f = qa('select, input, button:not([disabled])', pop).find(shown); if (f) f.focus({ preventScroll: true }); }
+    // the dates: the page's own buttons, in the bar's second row (10.)
+    if (C.dates) {
+      B.dates = dateRow();
+      C.dates.forEach(s => {
+        const el = pick(s);
+        if (!el) return;
+        if ((C.chips || []).includes(s)) {
+          B.dates.appendChild(selChips(el));
+          el.classList.add('sx-src');
+          setAttr(el, 'aria-hidden', 'true');
+          setAttr(el, 'tabindex', '-1');
+        }
+        moveTo(B.dates, el, card);
       });
-      wrap.append(b, pop);
-      L.appendChild(wrap);
-      B.date = b;
-      B.dateWrap = wrap;
     }
     (C.inline || []).forEach(s => { const f = moveTo(L, pick(s), card); if (f) f.classList.add('sx-inl'); });
     if (C.search) { const f = moveTo(L, pick(C.search), card); if (f) f.classList.add('sx-search'); }
@@ -651,6 +653,7 @@
     }
     if (views) { L.appendChild(views); views.classList.add('sx-views'); }
     bar.append(L, R);
+    if (B.dates) { bar.classList.add('has-dates'); bar.appendChild(B.dates); }
     card.parentNode.insertBefore(bar, card);
     const under = mk('div', 'sx-under');
     (C.under || []).forEach(s => moveTo(under, pick(s), card));
@@ -685,15 +688,13 @@
   function barFill(t) {
     const B = BUILT[t], C = PAGES[t];
     if (!B) return;
-    if (B.date) {
-      const l = (C.date.label && C.date.label()) || 'Dates';
-      setHtml(B.date, dateHtml(l));
-      setAttr(B.date, 'title', 'Dates: ' + l);
-      setAttr(B.date, 'aria-label', 'Dates: ' + l);
-      // no date control on view in this mode (Deal Calendar's Events and HDA): no date button either
-      const any = C.date.pop.some(s => { const el = pick(s); return !!el && !el.hidden && !el.classList.contains('hide'); });
-      toggle(B.dateWrap, 'hide', !any);
-      if (!any && openPop && openPop.btn === B.date) popClose();
+    if (B.dates) {
+      qa('.sx-selchips', B.dates).forEach(selSync);
+      dayWords(B.dates);
+      // no date control on view in this mode (Deal Calendar's Events and HDA): no row either
+      const any = C.dates.some(s => { const el = pick(s); return !!el && !selHidden(el); });
+      toggle(B.dates, 'hide', !any);
+      toggle(B.bar, 'has-dates', any);
     }
     if (B.brandSel) {
       brandSync(B.brandSel, B.brandSrc);
@@ -731,17 +732,15 @@
       if (pxBrandFocus) { pxBrandFocus = false; bs.focus({ preventScroll: true }); }
     }
     brandSync(bs, pxBrandSrc(pane));
-    if (!q('.sx-pxd', tb)) {
-      const d = btn('sx-date-btn sx-pxd', '', 'Dates');
-      d.addEventListener('click', e => {
-        e.stopPropagation();
-        popClose();
-        pane.classList.toggle('sx-pxd-open');
-        pane.classList.remove('sx-pxf-open');
-        pxPlace(pane);
-        schedule();
-      });
-      bs.after(d);   // the dates second, as on every page
+    // 10. the dates in the bar's second row, as on every page: the page's own date buttons and their "Custom" pop-up (it draws
+    // them over its table, on every click; moved here after each drawing, their handlers listen on the whole page). The dates in
+    // words ("… vs …") and "Split into columns" stay over the table, whose figures they explain: the bar stays one line slim.
+    // "Columns by date" keeps its column set-up over the table: that is what the table shows, not one range for the page.
+    const bar = q('.px-toolbar', pane), hb = q('.px-tcard > .px-hbar', pane), chips = hb && q('.px-dchips', hb);
+    if (chips && !q('.sx-dates', bar)) {
+      const row = dateRow();
+      row.append(chips, ...qa('.px-dpop', hb));
+      bar.appendChild(row);
     }
     if (!q('.sx-px', tb)) {
       const tools = mk('span', 'sx-px');
@@ -750,7 +749,6 @@
         e.stopPropagation();
         popClose();
         pane.classList.toggle('sx-pxf-open');
-        pane.classList.remove('sx-pxd-open');
         schedule();
       });
       const more = mk('span', 'sx-more');
@@ -773,13 +771,7 @@
       tools.append(f, more);
       tb.appendChild(tools);
     }
-    const d = q('.sx-pxd', tb), f = q('.sx-pxf', tb);
-    const rl = q('.px-hbar .px-rlabel', pane), cs = q('.px-hbar > .px-colsum', pane);
-    const l = rl ? words(rl) : cs ? words(cs) : 'Dates';
-    setHtml(d, dateHtml(l));
-    setAttr(d, 'aria-label', 'Dates: ' + l);
-    setAttr(d, 'title', 'Dates: ' + l);
-    setAttr(d, 'aria-expanded', pane.classList.contains('sx-pxd-open') ? 'true' : 'false');
+    const f = q('.sx-pxf', tb);
     const n = qa('[data-pxchip][aria-pressed="true"]:not([data-pxchip="all"]), [data-pxset][aria-pressed="true"]:not([data-pxset="all"])', pane).length;
     const nb = f.querySelector('.sx-n');
     setText(nb, n ? String(n) : '');
@@ -790,14 +782,6 @@
     // only when it changes; the width it needed is kept, so it goes back to one row once there is room for it.
     if (tb.classList.contains('sx-pxwrap') && tb.clientWidth >= (tb.sxNeed || 0)) tb.classList.remove('sx-pxwrap');
     if (!tb.classList.contains('sx-pxwrap') && tb.scrollWidth > tb.clientWidth + 1) { tb.sxNeed = tb.scrollWidth; tb.classList.add('sx-pxwrap'); }
-    pxPlace(pane);
-  }
-  function pxPlace(pane) {
-    const d = q('.sx-pxd', pane);
-    if (!d || !pane.classList.contains('sx-pxd-open')) return;
-    const r = d.getBoundingClientRect();
-    setVar(pane, '--sx-pxd-top', Math.round(r.bottom + 6) + 'px');
-    setVar(pane, '--sx-pxd-left', Math.round(Math.max(12, Math.min(r.left, ROOT.clientWidth - 760))) + 'px');
   }
 
   /* ---------------------------------------------------------------- 5. the target ACoS line and the "Not judged" chips */
@@ -851,11 +835,11 @@
     });
     // the greyed date chips that cannot be used: the page kit's ranges that are not on this page (pk-roff: their days, "not
     // on this page" or "coming soon") and a page's own chips greyed as "coming soon" (Search Terms' 14 and 60 days). A chip
-    // greyed only until figures come in ("no figures yet", the Overview) is not a leftover: it stays.
+    // greyed only until figures come in ("no figures yet", the Overview; This month on the 1st) is not a leftover: it stays.
     if (!pane) return;
     qa('.pk-roff, .segbtn[disabled]', pane).forEach(b => {
       const sm = words(q('small', b));
-      toggle(b, 'sx-soon', b.classList.contains('pk-roff') ? !/no figures yet/i.test(sm) : /^coming soon$/i.test(sm));
+      toggle(b, 'sx-soon', b.classList.contains('pk-roff') ? !/no figures yet|from tomorrow/i.test(sm) : /^coming soon$/i.test(sm));
     });
     // the test site's own notes (Inventory Guard's "This is the test site (no backend calls): …" on a copy run locally)
     qa('small:not(tbody small)', pane).forEach(s => toggle(s, 'sx-devonly', /\btest site\b/i.test(s.textContent)));
@@ -960,7 +944,6 @@
       return [tb, Math.max(0, Math.round(off))];
     });
     moves.forEach(([tb, off]) => { setVar(tb, '--sx-ty', off + 'px'); toggle(tb, 'sx-pinned', off > 0); });
-    if (t === 'ppcn') pxPlace(pane);
   }
 
   /* ---------------------------------------------------------------- 9. keyboard shortcuts (UI 1, 17 Dec 2026)
@@ -1069,13 +1052,12 @@
     window.addEventListener('scroll', pinSoon, { passive: true });
     window.addEventListener('resize', () => { pinSoon(); schedule(); });
     window.addEventListener('hashchange', schedule);
-    // pop-ups close on a click elsewhere or on Escape; Product Performance's dates and quick filters too
+    // pop-ups close on a click elsewhere or on Escape; Product Performance's quick filters too
     document.addEventListener('click', e => {
       if (openPop && !openPop.pop.contains(e.target) && !openPop.btn.contains(e.target)) popClose();
       const pp = $('panePpcn');
-      if (pp && (pp.classList.contains('sx-pxd-open') || pp.classList.contains('sx-pxf-open'))
-        && !(e.target.closest && e.target.closest('.px-hbar, .px-row2, .sx-pxd, .sx-pxf, .px-pop, .px-dpop'))) {
-        pp.classList.remove('sx-pxd-open', 'sx-pxf-open');
+      if (pp && pp.classList.contains('sx-pxf-open') && !(e.target.closest && e.target.closest('.px-row2, .sx-pxf, .px-pop'))) {
+        pp.classList.remove('sx-pxf-open');
         schedule();
       }
     }, true);
@@ -1086,7 +1068,7 @@
       if (openPop) { const b = openPop.btn; popClose(); if (b) b.focus({ preventScroll: true }); return; }
       if (drOpen && !q('.modal:not(.hide)')) { drawerClose(); return; }
       const pp = $('panePpcn');
-      if (pp && (pp.classList.contains('sx-pxd-open') || pp.classList.contains('sx-pxf-open'))) { pp.classList.remove('sx-pxd-open', 'sx-pxf-open'); schedule(); }
+      if (pp && pp.classList.contains('sx-pxf-open')) { pp.classList.remove('sx-pxf-open'); schedule(); }
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

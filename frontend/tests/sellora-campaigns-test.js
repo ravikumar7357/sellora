@@ -154,6 +154,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const C = S.C;
     await C.ensureCamps();
     ok('the page opens at All portfolios, both brands, 30 days', C.CAMPS.last.level === 'pf' && strip(S.$('campsCrumbs').innerHTML) === 'All portfolios', strip(S.$('campsCrumbs').innerHTML));
+    ok('…on the settled days while the nightly 30-day report is not in', /data-campswin="30"[^>]*>30 days<small class="pk-chipd">calendar 14 Oct–12 Nov</.test(S.$('campsWin').innerHTML), S.$('campsWin').innerHTML);
     eq('…its rows: the portfolios by spend', rowNames(S), ['Runners Ridhi', 'Napkins Ridhi', 'No portfolio Cotton Print Club']);
     eq('the shared data is not read again (Search Term Analysis\'s load was done): only adPortfolios is read', own(S), ['adPortfolios']);
     await C.ensureCamps();
@@ -205,6 +206,20 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     eq('Back to #camp?pf=… is the portfolio again', C.CAMPS.last.level, 'cp');
     go('#camp');
     eq('…and #camp the top', C.CAMPS.last.level, 'pf');
+
+    console.log('== 30 days ends yesterday (22 Dec 2026) ==');
+    {
+      // the nightly reports: 30 days to yesterday, the target "table runner" at $300 (the settled days: $127.40)
+      const S3 = page(), C3 = S3.C, late = [TG('table runner', 'BROAD', 'c1', 'a1', 9000, 400, 300, 25, 700)];
+      C3.ST.tgts = { SP: { rows: late, from: '2026-11-22', to: '2026-12-21', names: NAMES } };
+      C3.ST.terms = { SP: { rows: [STR('plastic table runner', 'table runner', 'BROAD', 'c1', 'a1', 1500, 80, 30, 0, 0)], from: '2026-11-22', to: '2026-12-21', names: NAMES } };
+      await C3.ensureCamps();
+      ok('30 days is the report to yesterday, not the settled days: its figures, its days on the button and in the line under the bar', strip(S3.$('campsSum').innerHTML).startsWith('Spend $300 Sales $700') && /data-campswin="30"[^>]*>30 days<small class="pk-chipd">calendar 22 Nov–21 Dec</.test(S3.$('campsWin').innerHTML)
+        && /Last 30 days · 22 Nov/.test(strip(S3.$('campsMsg').innerHTML)), [strip(S3.$('campsSum').innerHTML), strip(S3.$('campsMsg').innerHTML)].join(' | '));
+      S3.loc.hash = '#camp?pf=SP%3Ap1&cp=SP%3Ac1&ag=SP%3Aa1&tg=table+runner%7Cbroad'; C3.campsFromHash(true); C3.renderCamps();
+      const cell3 = strip((/plastic table runner">.*?<td class="camps-nextc">(.*?)<\/td>/.exec(tbl(S3)) || ['', ''])[1]);
+      ok('…a search term\'s next step is still the settled days\' verdict (never one on days whose sales are still coming in), and its link opens them', cell3 === cell && /href="#st\?brand=SP&amp;win=30&amp;q=plastic\+table\+runner"[^>]*title="[^"]*the settled 30 days/.test(tbl(S3)), [cell3, cell]);
+    }
 
     console.log('== nothing to edit ==');
     const all = [];

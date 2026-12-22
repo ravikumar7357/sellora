@@ -83,8 +83,8 @@ let H = null;
   await sleep(800);
   const order = await ev(`(() => { const p = document.getElementById('panePpcn'), q = s => p.querySelector(s);
     const at = e => e ? [...p.querySelectorAll('*')].indexOf(e) : -1;
-    return { bar: at(q('.px-toolbar')), table: at(q('.px-tcard')), dates: at(q('.px-tcard .px-hbar')), sum: at(q('#pxSum')), end: at(q('.px-end')), open: q('#pxSum') ? q('#pxSum').open : null }; })()`);
-  ok('the bar, then the Summary, then the table with its date picker', order.bar >= 0 && order.sum > order.bar && order.table > order.sum && order.dates > order.table && (order.end < 0 || order.end > order.table), JSON.stringify(order));
+    return { bar: at(q('.px-toolbar')), table: at(q('.px-tcard')), dates: at(q('.px-toolbar > .sx-dates')), sum: at(q('#pxSum')), end: at(q('.px-end')), open: q('#pxSum') ? q('#pxSum').open : null }; })()`);
+  ok('the bar with the dates in it, then the Summary, then the table', order.bar >= 0 && order.dates > order.bar && order.sum > order.dates && order.table > order.sum && (order.end < 0 || order.end > order.table), JSON.stringify(order));
   ok('…the Summary open the first time', order.open === true);
   await click('#pxSum > summary');
   await sleep(300);
@@ -92,6 +92,16 @@ let H = null;
   await open('#ppcn');
   await until(`!!document.getElementById('pxSum')`, 20000, 'the Summary again');
   ok('…and stays shut after a reload (remembered in this browser)', (await ev(`document.getElementById('pxSum').open`)) === false && (await ev(`localStorage.getItem('pxSummaryOpen')`)) === '0');
+
+  console.log('== Product Performance: "What moved" keeps its own header, the dates theirs (22 Dec 2026) ==');
+  // it used to be hidden with the dates' row and to open with it, at the same place on the screen and over it
+  const moved = await ev(`(() => { const p = document.getElementById('panePpcn'), h = p.querySelector('.px-alerts > .px-hbar'), d = p.querySelector('.px-toolbar > .sx-dates'), c = p.querySelector('.px-alerts');
+    if (!h || !d) return { h: !!h, d: !!d };
+    h.scrollIntoView({ block: 'center' });
+    const r = h.getBoundingClientRect(), k = c.getBoundingClientRect(), s = getComputedStyle(h), t = document.elementFromPoint(r.left + r.width / 2, r.top + 14);
+    return { pos: s.position, shown: h.getClientRects().length > 0, title: h.textContent.replace(/\\s+/g, ' ').trim().slice(0, 60), inCard: r.top >= k.top - 1 && r.bottom <= k.bottom + 1 && r.left >= k.left - 1 && r.right <= k.right + 1, own: !!t && h.contains(t), apart: p.querySelectorAll('.px-dchips').length === 1 && !h.contains(d) }; })()`);
+  ok('"What moved" shows its title and its week buttons in its own card, over nothing', moved.shown && moved.inCard && moved.own && moved.apart && !['fixed', 'absolute'].includes(moved.pos) && /What moved/.test(moved.title), JSON.stringify(moved));
+  await ev('window.scrollTo(0, 0)');
 
   console.log('== nothing saved, nothing outside ==');
   ok('no write to the database from any of this', (await writes0()) === w0 || (await writes0()) === 0, await writes0());

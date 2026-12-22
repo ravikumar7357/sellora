@@ -269,7 +269,7 @@ function plxModel() {
         plxDecide(r, c, open, last, now);
         // 7 days, and 14 or 60 that end yesterday: sales are still coming in — no Raise or Lower from it, Watch with the reason.
         if (out.recent && (r.dec === 'raise' || r.dec === 'lower')) {
-          r.why = `Would ${r.dec}: ${r.why} — Watch: the last 7 days' sales are still coming in, so no Raise or Lower from ${win === '7' ? 'them' : 'this window'} (switch to 30 days to act)`;
+          r.why = `Would ${r.dec}: ${r.why} — Watch: the last 7 days' sales are still coming in, so no Raise or Lower from ${win === '7' ? 'them' : 'this window'} (switch to Settled 30 days to act)`;
           r.dec = 'watch'; r.chip = 'watch'; r.to = null; r.can = false;
         }
       });
@@ -413,7 +413,7 @@ function plxBar(P) {
     n.classList.toggle('hide', !P.recent);
     n.innerHTML = !P.recent ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
       + `<div><b>${P.win === '7' ? 'Last 7 days' : staWinDef(P.win).t}${P.from ? ', ' + staEsc(plxRange(P)) : ''}: ${P.win === '7' ? 'sales still coming in' : 'its last days\' sales are not all in'}.</b> A click from the last few days can still turn into an order, so no placement is raised or lowered from this window — Watch, with the reason. `
-      + '<button type="button" class="sta-linkbtn" data-win="30">Switch to 30 days</button> to act on them.</div>';
+      + '<button type="button" class="sta-linkbtn" data-win="30">Switch to Settled 30 days</button> to act on them.</div>';
   }
 }
 // The message line: the window and what it is judged on, then what is missing and why it matters.
@@ -753,7 +753,7 @@ function plxLegend() {
   const L = (t, items) => `<section><h4>${t}</h4><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul></section>`;
   $('plxLegendBody').innerHTML = L('What it is judged on', [
     'Each campaign × placement over the <b>settled days</b> (8–37 days ago), with <b>7-day sales</b> as in the Ads console. The last 7 days show under the spend and are not counted.',
-    'The <b>date window</b> is the one picked on Search Term Analysis and N-Gram too (remembered on this device). 30 days is the default. 7 days: sales still coming in — no Raise or Lower from it, Watch with the reason. 14 and 60 days end yesterday too, so the same; they switch on by themselves once the backend writes those reports.',
+    'The <b>date window</b> is the one picked on Search Term Analysis and N-Gram too (remembered on this device). Settled 30 days (days 8–37 ago, their sales final) is the default. 7 days: sales still coming in — no Raise or Lower from it, Watch with the reason. 14 and 60 days end yesterday too, so the same; they switch on by themselves once the backend writes those reports.',
     '<b>Filters</b> (parent product, child SKU / ASIN, campaign, out of stock / under 15 days) pick campaigns through their ad groups: a campaign matches when any of its ad groups advertises the product. Placement figures are per campaign, so they cover every product in it. Filters only narrow what is shown: every decision is judged on the whole campaign.',
     'The <b>target ACoS</b> is the one every page reads: unit costs, else the brand\'s target in Lists & settings. With neither, the warning at the top says so — never a hidden default.',
     'The chart and the two tables under the decisions come from a different report — the nightly one, the <b>last 30 days with 30-day sales</b> — so their totals differ slightly from the cards and decisions. Each part says its window.',
@@ -910,7 +910,7 @@ const PLX_F = (typeof pkFilters === 'function') ? pkFilters('plc', {
   form: { brand: 'plcBrand', q: 'plxFilter', place: 'plxPlace', state: 'plxState' },
   get: () => ({ win: STA_WIN, act: PLX_ACT }),
   set: (o, reset) => {
-    if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } adsKit(() => pkRangeSet(o.win)); } else if (reset) STA_WIN = '30';
+    if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } staWinShare(o.win); } else if (reset) STA_WIN = '30';
     if (PLX_CHIPS.some(c => c[0] === o.act)) PLX_ACT = o.act; else if (reset) PLX_ACT = '';
     PLX_PG = 0;
     PLX_SEL.clear();

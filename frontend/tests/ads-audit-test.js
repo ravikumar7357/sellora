@@ -95,14 +95,14 @@ function makeEl(id, vals) {
 }
 const stub = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : stub()), apply: () => stub() });
 let STUBS = [];
-// o: { now (ISO), vals (element values), baCall, timers ('now': run every timer at once) }.
+// o: { now (ISO), vals (element values), store (localStorage before the page loads), baCall, timers ('now': run every timer at once) }.
 function ads(o) {
   o = o || {};
   for (let tries = 0; tries < 400; tries++) {
     const els = {};
     const vals = Object.assign({ tBrand: 'ALL', tSpan: '13', stBrand: 'ALL', ppchBrand: 'ALL', plcBrand: 'ALL' }, o.vals || {});
     const $ = id => els[id] || (els[id] = makeEl(id, vals));
-    const store = {};
+    const store = Object.assign({}, o.store || {});   // (what this browser remembers from before)
     const base = {
       __now: Date.parse(o.now || '2026-11-30T20:00:00Z'), $, els, console: { log() {}, warn() {}, error() {}, info() {}, table() {} }, Intl, Math, JSON, Promise, Set, Map, WeakMap,
       Number, String, Object, Array, isFinite, isNaN, parseFloat, parseInt, Symbol, Proxy, Error, RegExp, encodeURIComponent, decodeURIComponent,
@@ -264,7 +264,8 @@ if (require.main === module) (async () => {
     ok('the card says "sales data ends 23 Nov"', /sales data ends 23 Nov/.test(strip(C.els.tKpis.innerHTML)), strip(C.els.tKpis.innerHTML).slice(0, 200));
     C.run(`$('tSpan').value = '13'; renderTrends()`);
     const meta = strip(C.els.tBoxes.innerHTML);
-    ok('the boxes\' change compares 15–21 Nov with 8–14 Nov, never the part week', /the last complete week against the one before \(Nov 15-21 against Nov 8-14\)/.test(meta) && /every one of its days has sales data/.test(meta), meta.slice(0, 260));
+    // (22 Dec 2026: the change is the whole range's) the 13 weeks hold sales from 6 Sep to 23 Nov: the same days 13 weeks before
+    ok('the boxes\' change compares the days that have sales, 6 Sep – 23 Nov, with the same days 13 weeks before, never with days the store has none for', /this range against the one just before it \(6 Sep – 23 Nov against 7 Jun – 24 Aug\)/.test(meta) && /over the days that have sales data/.test(meta), meta.slice(0, 260));
     const pill = /Sales i \$[\d.,]+[kMB]? (▲|▼) ([\d.]+)%/.exec(meta);   // UI 1: a large figure is short on its tile ($3.32M)
     ok('…so no ▼60%-style fall from a part week', pill && Number(pill[2]) < 20, pill ? pill[0] : meta.slice(0, 300));
     // Up to date: no note.

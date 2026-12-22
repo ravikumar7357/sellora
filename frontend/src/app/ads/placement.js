@@ -478,7 +478,7 @@ function tNightlyWords(from) {
   const amz = T_MATCH.biz || T_MATCH.ads;
   const miss = T_NIGHT_ERR.length ? ` Could not be read: ${T_NIGHT_ERR.join('; ')}.` : '';
   const behind = tBehind();
-  return (from ? `${behind ? 'Brought in' : 'Up to date —'} nightly run of ${from}, plus today read live.`
+  return (from ? `${behind ? 'Brought in' : 'Up to date —'} nightly run of ${from}.`
     + (amz ? ` Sales and ads are Amazon's own totals (as at ${amz.at || '?'}) wherever Amazon has published them.` : '')
     : `Nothing new from last night's run — showing what was stored${TREND.at ? ` (sales as at ${TREND.at})` : ''}.`)
     + (behind ? ` Sales data ends ${tDayTxt(behind)} — the nightly job may be stuck.` : '') + miss;
@@ -729,15 +729,24 @@ function tPeriodKey(day) {
   if (T_GRAN === 'month') return day.slice(0, 7);
   return d.getUTCFullYear() + '-Q' + (Math.floor(d.getUTCMonth() / 3) + 1);
 }
-// The last day of period k under T_GRAN, never after today (the running period holds its days so far).
+// The first and last day of period k under T_GRAN, by the calendar.
+function tKeyStart(k) {
+  if (T_GRAN === 'day' || T_GRAN === 'week') return k;
+  if (T_GRAN === 'month') return k + '-01';
+  const [y, q] = k.split('-Q').map(Number);
+  return `${y}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01`;
+}
+function tKeyLast(k) {
+  if (T_GRAN === 'day') return k;
+  if (T_GRAN === 'week') return sdShift(k, 6);
+  if (T_GRAN === 'month') { const [y, m] = k.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }
+  const [y, q] = k.split('-Q').map(Number);
+  return new Date(Date.UTC(y, q * 3, 0)).toISOString().slice(0, 10);
+}
+// The last day of period k the page counts, never after yesterday (the running period holds its finished days).
 function tKeyEnd(k) {
-  let e;
-  if (T_GRAN === 'day') e = k;
-  else if (T_GRAN === 'week') e = sdShift(k, 6);
-  else if (T_GRAN === 'month') { const [y, m] = k.split('-').map(Number); e = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }
-  else { const [y, q] = k.split('-Q').map(Number); e = new Date(Date.UTC(y, q * 3, 0)).toISOString().slice(0, 10); }
-  const t = sdToday();
-  return e > t ? t : e;
+  const e = tKeyLast(k), y = sdShift(sdToday(), -1);
+  return e > y ? y : e;
 }
 // The column title of one period key: "Aug '26", "Q3 '26", the week label, or "Aug 3".
 function tPeriodLabel(k) {
@@ -754,17 +763,22 @@ function tPeriodLabel(k) {
   return W_MON[d.getUTCMonth()] + ' ' + d.getUTCDate();
 }
 
+// The brands in view: the picker's, among those this account may see.
+function tInView() {
+  const brand = $('tBrand').value;
+  return brand === 'ALL' ? adBrands() : [brand].filter(b => adBrands().includes(b));
+}
 // Roll TREND's days into periods for the chosen brands: { keys, agg, adKnown, from, to }. o = { n } for the last n periods, or
 // { from, to } for only the days in that range (every period they touch, its edges holding just those days); left out, the
-// page's own choice (tRange).
+// page's own choice (tRange). TODAY IS NEVER IN IT (22 Dec 2026): every range ends yesterday. A few hours of sales with no ad
+// figures beside them made "7 days" six days and a bit, and the running week's TACoS wrong.
 function tSeries(o) {
   const r = o || tRange();
   // --- add the days up per period ---
-  const brand = $('tBrand').value;
-  const brands = brand === 'ALL' ? adBrands() : [brand].filter(b => adBrands().includes(b));
+  const brands = tInView(), today = sdToday();
   const agg = {}, adDays = {}, allDays = {};
   brands.forEach(b => Object.entries(TREND.d[b] || {}).forEach(([day, v]) => {
-    if (r.from && (day < r.from || day > r.to)) return;
+    if (day >= today || (r.from && (day < r.from || day > r.to))) return;
     const k = tPeriodKey(day);
     const t = agg[k] || (agg[k] = new Array(T_LEN).fill(0));
     for (let i = 0; i < T_LEN; i++) t[i] += v[i] || 0;
@@ -786,6 +800,59 @@ function tSeries(o) {
   const se = tSalesEnd(brands);
   const pool = span === 1 ? keys.filter(k => k < tPeriodKey(sdToday()) && (!se || k < tPeriodKey(sdShift(se, 1)))) : keys;
   return { keys: pool.slice(-span), agg, adKnown };
+}
+
+/* THE CHANGE IS THE RANGE'S OWN (22 Dec 2026). "30 days" used to show the last day against the day before it beside a figure for
+ * 30 days. Now the days on screen are compared with as many days just before them, both added up in full:
+ *   Yesterday              the same day last week (a Sunday against a Sunday)
+ *   7 … 90 days            the 7 … 90 days before
+ *   weeks, months, quarters  the same days of as many weeks, months or quarters before
+ *   This month             the same days of last month
+ *   Custom dates           as many days just before
+ * Only the days with figures count: a range whose last days have none (Amazon's ads or sessions still to come) is compared
+ * over the days it has, with the same days of the stretch before. */
+// The same day n months earlier; a month's last day stays the last day (30 Sep → 31 Aug), any other never passes it.
+function tMonthsBack(day, n) {
+  const [y, m, d] = day.split('-').map(Number), len = (yy, mm) => new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
+  const t = new Date(Date.UTC(y, m - 1 - n, 1)), ty = t.getUTCFullYear(), tm = t.getUTCMonth(), L = len(ty, tm);
+  return `${ty}-${String(tm + 1).padStart(2, '0')}-${String(d === len(y, m - 1) ? L : Math.min(d, L)).padStart(2, '0')}`;
+}
+// The days { from, to } of the page's range are compared with.
+function tBefore(days) {
+  const r = tRange(), by = f => ({ from: f(days.from), to: f(days.to) });
+  if (tOneDay()) return by(d => sdShift(d, -7));
+  if (r.mtd) return by(d => tMonthsBack(d, 1));
+  if (r.from) { const n = Math.round((Date.parse(r.to) - Date.parse(r.from)) / 864e5) + 1; return by(d => sdShift(d, -n)); }
+  if (T_GRAN === 'day' || T_GRAN === 'week') return by(d => sdShift(d, -r.n * (T_GRAN === 'week' ? 7 : 1)));
+  return by(d => tMonthsBack(d, r.n * (T_GRAN === 'month' ? 1 : 3)));
+}
+// The days on screen, first to last, as one stretch { from, to } (keys: tSeries' periods); null when there are none.
+function tShown(keys) {
+  if (!keys.length) return null;
+  const r = tRange(), a = tKeyStart(keys[0]), z = tKeyEnd(keys[keys.length - 1]);
+  return { from: r.from && r.from > a ? r.from : a, to: r.to && r.to < z ? r.to : z };
+}
+// The figures of a stretch of days, brands in view added up; null when a brand's figures start after its first day (a stretch
+// only partly held is never compared).
+function tDaySum(days) {
+  const t = new Array(T_LEN).fill(0);
+  let found = 0, short = false;
+  tInView().forEach(b => {
+    const held = Object.keys(TREND.d[b] || {});
+    if (!held.length) return;
+    if (held.reduce((x, d) => (d < x ? d : x)) > days.from) { short = true; return; }
+    held.forEach(d => { if (d >= days.from && d <= days.to) { found++; for (let i = 0; i < T_LEN; i++) t[i] += TREND.d[b][d][i] || 0; } });
+  });
+  return found && !short ? t : null;
+}
+// A stretch against the one it is compared with: { now, was } (days) and { a, b } (their figures), or null. ad: the ad figures
+// are read, so both stretches must be inside the days they cover.
+function tVersus(days, ad) {
+  if (!days || !days.from || days.from > days.to) return null;
+  const was = tBefore(days);
+  if (ad && !(TREND.adFrom && was.from >= TREND.adFrom && days.to <= TREND.adTo)) return null;
+  const a = tDaySum(days), b = tDaySum(was);
+  return a && b ? { now: days, was, a, b } : null;
 }
 
 // Derived metrics are computed from the SUMS, never averaged from each period's ratio — a quiet week
@@ -844,9 +911,9 @@ const tWeekday = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date
 // The "vs prev" row under a T_ROWS row of the Performance Overview table, or '' for a row that has none.
 function tChgRow(row, keys, agg, adKnown) {
   if (!(row.k in T_CHG)) return '';
-  const today = sdToday(), one = tOneDay();
+  const today = sdToday(), one = tOneDay();   // (each column against the one before it; the boxes compare the whole range)
   const cells = keys.map(k => {
-    const wk = one ? sdShift(k, -7) : '', p = !one ? tPrevKey(k, agg) : agg[wk] ? wk : '', run = tKeyEnd(k) >= today;
+    const wk = one ? sdShift(k, -7) : '', p = !one ? tPrevKey(k, agg) : agg[wk] ? wk : '', run = tKeyLast(k) >= today;
     const ok = p && !run && (!row.ad || (adKnown[k] && adKnown[p]));
     const h = ok ? tChg(row, row.get(agg[k]), row.get(agg[p]), T_CHG[row.k]) : '';
     const tip = run ? 'Still running: compared once it is over' : !p ? 'The period before is not on this page' : !ok ? 'No ad figures for one of the two periods' : one ? 'Against ' + tWeekday(p) + ', the same day last week' : 'Against the ' + T_GRAN + ' just before';
@@ -922,7 +989,7 @@ function renderTrends() {
   const behind = tBehind();
   const behindTxt = behind ? ` · <b class="ui-neg">sales data ends ${esc(tDayTxt(behind))}</b>` : '';
   $('tKpis').innerHTML = `<div class="kpi" style="flex-basis:100%">
-    <div class="kpihead"><span class="kpiname">${esc(BRAND_NAME[$('tBrand').value] || 'Both brands')} — ${tSpanName(keys.length)}${keys.length ? ' · ' + esc(tRangeText({ from: keys[0], to: tKeyEnd(keys[keys.length - 1]) })) : ''}</span>
+    <div class="kpihead"><span class="kpiname">${esc(BRAND_NAME[$('tBrand').value] || 'Both brands')} — ${tSpanName(keys.length)}${keys.length && !(tRange().from && !tRange().mtd) ? ' · ' + esc(tRangeText(tShown(keys))) : ''}</span>
       <span class="kpiwhen">${TREND.at ? 'sales as at ' + esc(TREND.at) : 'not pulled yet'}${behindTxt}${adNote}${spOnly}</span></div>
     <div class="metrics">
       ${kpi('Sales', money(total[T_I.sales]))}
@@ -1051,7 +1118,7 @@ const T_SPAN_DAYS = { day: 1, week: 7, month: 30.44, quarter: 91.31 };
 // The "Last N" under period `to` closest to the same stretch of time as n under `from` (26 weeks → 6 months → 90 days),
 // never under min (a chart needs at least two periods).
 function tSpanFit(from, n, to, min) {
-  if (n === 'custom') return n;
+  if (n === 'custom' || n === 'mtd') return n;
   const want = n * (T_SPAN_DAYS[from] || 7) / (T_SPAN_DAYS[to] || 7);
   const list = (T_SPANS[to] || T_SPANS.week).filter(v => v >= (min || 1));
   return list.reduce((b, v) => (Math.abs(v - want) < Math.abs(b - want) ? v : b), list[0]);
@@ -1060,6 +1127,7 @@ function tSpanFit(from, n, to, min) {
 function tSpanOptions(g, n, min) {
   return (T_SPANS[g] || T_SPANS.week).filter(v => v >= (min || 1)).map(v => `<option value="${v}"${v === n ? ' selected' : ''}>`
     + `${v === 1 ? (g === 'day' ? 'Yesterday' : 'Last full ' + g) : `Last ${v} ${g}s`}</option>`).join('')
+    + (min > 1 ? '' : `<option value="mtd"${n === 'mtd' ? ' selected' : ''}>This month</option>`)
     + `<option value="custom"${n === 'custom' ? ' selected' : ''}>Custom dates…</option>`;
 }
 // The first and last day the store holds (any brand), and the custom range it starts on: 30 days, up to yesterday.
@@ -1072,17 +1140,21 @@ function tDayBounds() {
   const y = sdShift(sdToday(), -1), to = hi && hi < y ? hi : y, from = sdShift(to, -29);
   return { lo, hi, from: lo && from < lo ? lo : from, to };
 }
-// Two picked days as a range { n: 'custom', from, to }, in order; a missing or broken one falls back to the starting range.
+// Two picked days as a range { n: 'custom', from, to }, in order; a missing or broken one falls back to the starting range, and
+// a day not over yet to yesterday.
 function tDates(a, b) {
   const ok = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
   const d = ok(a) && ok(b) ? null : tDayBounds();
   let from = ok(a) ? a : d.from, to = ok(b) ? b : d.to;
   if (from > to) [from, to] = [to, from];
-  return { n: 'custom', from, to };
+  const y = sdShift(sdToday(), -1);
+  return { n: 'custom', from: from > y ? y : from, to: to > y ? y : to };
 }
-// The page's stretch: { n } for "Last N", or its own two days for "Custom dates…".
+// The page's stretch: { n } for "Last N", its own two days for "Custom dates…", or this month's finished days (mtd; on the 1st
+// there are none yet, and the page shows its last finished period).
 function tRange() {
   const v = $('tSpan').value;
+  if (v === 'mtd') { const D = adsKit(() => pkRangeDays('month', sdToday())); return D ? { n: 'custom', mtd: true, from: D.from, to: D.to } : { n: 1 }; }
   return v === 'custom' ? tDates($('tFrom').value, $('tTo').value) : { n: Number(v) || 26 };
 }
 // A range as it reads: "3 Oct – 31 Oct", with the year on a day of another year.
@@ -1100,7 +1172,7 @@ function tDatesFill(f, t, r) {
   const b = tDayBounds();
   [f, t].forEach(x => {
     if (b.lo) x.min = b.lo;
-    x.max = sdToday();
+    x.max = sdShift(sdToday(), -1);
   });
   if (!f.value) f.value = (r && r.from) || b.from;
   if (!t.value) t.value = (r && r.to) || b.to;
@@ -1110,24 +1182,28 @@ function tDatesFill(f, t, r) {
 const tBehind = () => tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
 function tSpanName(n) {
   const r = tRange();
+  if (r.mtd) return 'this month';
   if (r.from) return tRangeText(r);
   if (r.n === 1) return T_GRAN !== 'day' ? 'the last full ' + T_GRAN : tBehind() ? 'the last day with sales' : 'yesterday';
   return `last ${n} ${T_GRAN}${n === 1 ? '' : 's'}`;
 }
-/* Stage 5: the Ads pages' seven date ranges on the Overview, each one of the page's own period and "Last N": Yesterday = Day ·
- * Last 1, 7–60 days = Day · Last n, Last full week = Week · Last 1, 13 weeks = Week · Last 13. A chip shows the days it reads
+/* Stage 5: the Ads pages' date ranges on the Overview, each one of the page's own period and "Last N": Yesterday = Day ·
+ * Last 1, 7–60 days = Day · Last n, Last full week = Week · Last 1, This month = Day · its days from the 1st, 13 weeks = Week ·
+ * Last 13 (twelve full weeks and this one to yesterday). A chip shows the days it reads
  * (the store's own periods, as the boxes count them); picking one sets the period and the stretch, and keeps it for the visit. */
-const T_RANGE = { y: ['day', 1], 7: ['day', 7], 14: ['day', 14], 30: ['day', 30], 60: ['day', 60], lw: ['week', 1], '13w': ['week', 13] };
+const T_RANGE = { y: ['day', 1], 7: ['day', 7], 14: ['day', 14], 30: ['day', 30], 60: ['day', 60], lw: ['week', 1], month: ['day', 'mtd'], '13w': ['week', 13] };
 function tRangeKey() {
   const r = tRange();
+  if (r.mtd) return 'month';
   return r.from ? '' : Object.keys(T_RANGE).find(k => T_RANGE[k][0] === T_GRAN && T_RANGE[k][1] === r.n) || '';
 }
 // The days a range reads now: its periods' first and last day (a week to its Saturday, never past yesterday); null when none.
 function tRangeDays(k) {
-  const [g, n] = T_RANGE[k], keep = T_GRAN;
+  const [g, n] = T_RANGE[k], keep = T_GRAN, M = n === 'mtd' ? pkRangeDays('month', sdToday()) : null;
+  if (n === 'mtd' && !M) return null;
   T_GRAN = g;
   try {
-    const s = tSeries({ n });
+    const s = tSeries(M || { n });
     if (!s.keys.length) return null;
     const last = s.keys[s.keys.length - 1], y = sdShift(sdToday(), -1);
     return { from: s.keys[0], to: g === 'week' ? [sdShift(last, 6), y].sort()[0] : last };
@@ -1144,13 +1220,14 @@ function tRangeBar() {
       return { attr: 'data-trange="y"', small: (real ? '' : 'latest: ') + tWeekday(D.from),
         title: real ? '' : `Yesterday's sales are not in yet: ${tWeekday(D.from)} is the last day that has them` };
     }
+    if (!D && k === 'month' && !pkRangeDays('month', sdToday())) return { off: 'today is the 1st, so no day of this month is over yet', soon: 'from tomorrow' };
     return D ? { attr: `data-trange="${k}"`, from: D.from, to: D.to, kind: 'calendar' } : { off: 'no figures for these days yet', soon: 'no figures yet' };
   } })) || '';
 }
 // Set a range as the page's period and stretch (no redraw); tRangePick redraws.
 function tRangeApply(k) {
   const x = T_RANGE[k];
-  if (!x) return false;
+  if (!x || (k === 'month' && !pkRangeDays('month', sdToday()))) return false;
   T_GRAN = x[0];
   ['Day', 'Week', 'Month', 'Quarter'].forEach(y => { if ($('tGran' + y)) $('tGran' + y).classList.toggle('on', y.toLowerCase() === x[0]); });
   $('tSpan').innerHTML = tSpanOptions(x[0], x[1]);

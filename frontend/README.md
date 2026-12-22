@@ -372,12 +372,34 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
   (`tFresh` in `src/app/ads/account-trends.js`). The first visit of the day waits; the next ones are drawn at once from this
   browser's own copy, `sellora.adsOverview.days.<email>` in localStorage (`tCopySave`, `tCopyLoad`). It has a name of its own on
   purpose: Numbers Check in Sales reads `audit/trends`, which is left as it was.
-- Yesterday is compared with the **same day last week** ("vs Mon 14 Dec"); longer ranges still compare their last complete period
-  with the one before. Ad Sales says "still coming in", because Amazon adds sales to a click for days after it. The charts show
+- Yesterday is compared with the **same day last week** ("vs Mon 14 Dec"); longer ranges with the days before them (next
+  section). Ad Sales says "still coming in", because Amazon adds sales to a click for days after it. The charts show
   the 14 days up to yesterday.
 - Yesterday's sales not in yet: the last day that has them, called by its date ("latest: Sun 20 Dec"), never "yesterday".
 
 `tests/sellora-ads-overview-chrome-test.js` keeps everything the page draws and looks for old figures in it.
+
+**The dates on the Advertising pages (22 Dec 2026):**
+
+- **Every range ends yesterday**, the last finished day (US Pacific). Today is in no range; it has its own button on Product
+  Performance and Live vs Last Year. Only Last full week ends on its own Saturday. The shared list is `PK_RANGES` and
+  `pkRangeDays` in `src/app/core/page-kit.js`.
+- **The change % is the whole range's.** Overview: `tVersus` / `tBefore` in `src/app/ads/placement.js`; 30 days against the 30
+  before, 13 weeks against the same days 13 weeks before, Yesterday against the same day last week. Each box names the days it
+  is compared with. Product Performance: `pxPrevPlan` / `pxPrevOf`. Ad figures or sessions that come a day late are compared
+  over the days they have, on both sides. Days before the range not all held: no change, and the page says so.
+- **This month** (Overview, Product Performance): the 1st to yesterday against the same days of last month. On the 1st it waits.
+- **30 days** on Campaigns, Search Term Analysis and N-Gram Analysis is Amazon's nightly report to yesterday, with 30-day sales.
+  **Settled 30 days** (days 8–37 ago, called "30 days" before) stays the default of Search Term Analysis, N-Gram and Placement and
+  the only one that suggests negatives and pauses: its sales are final. Campaigns' next step reads it too.
+- **The dates are buttons**, all on view in a row under the filters, each with its days (`runtime/ppc-layout.js`, 10.). The row
+  wraps, so nothing is cut off in a narrow or zoomed-in window; before, a date button opened a pop-up that ran off the screen.
+  The drop-downs of ranges (PPC History, Deal Calendar) are buttons too: `selChips` presses the page's own drop-down.
+- Product Performance's row of dates used to open together with What moved's header, which lay over it. Each now stays in its
+  own place: the date buttons in the bar, the dates in words and Split into columns over the table, What moved in its card.
+
+`tests/sellora-ads-dates-test.js` checks every range against dates written out by hand; `tests/sellora-ads-controls-chrome-test.js`
+opens every page at seven widths and fails when a date button is cut off or covered.
 
 ## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 

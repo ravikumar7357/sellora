@@ -87,13 +87,13 @@ html.sx-on .sx-bar .sta-lab{display:none}
 /* a field keeps its own width (never squeezed under its content: the bar wraps first); only the search stretches */
 html.sx-on .sx-bar .sta-fld{display:flex;flex-direction:row;align-items:center;gap:6px;flex:none;margin:0}
 html.sx-on .sx-bar :is(select,input:not([type=checkbox]):not([type=radio])){height:36px;min-height:36px;margin:0}
-html.sx-on .sx-bar :is(.sx-brand,.sx-dateinl) select,html.sx-on .sx-bar>.sx-bar-l>select{width:auto;flex:0 0 auto;max-width:260px}
+html.sx-on .sx-bar .sx-brand select,html.sx-on .sx-bar>.sx-bar-l>select{width:auto;flex:0 0 auto;max-width:260px}
 html.sx-on .sx-bar .sx-search{flex:1 1 160px;min-width:130px;max-width:420px}
 html.sx-on .sx-bar .sx-search input{width:100%;min-width:0}
 html.sx-on .sx-bar .seg{flex:none}
 html.sx-on .sx-bar .seg .segbtn,html.sx-on .sx-bar .sd-toggle button{min-height:30px}
 html.sx-on .sx-bar>.sx-bar-l .seg .segbtn{padding-left:10px;padding-right:10px}
-html.sx-on .sx-bar :is(.sx-act,.sx-more-btn,.sx-fbtn,.sx-date-btn){height:36px;min-height:36px}
+html.sx-on .sx-bar :is(.sx-act,.sx-more-btn,.sx-fbtn){height:36px;min-height:36px}
 html.sx-on .sx-bar .sx-act{flex:none;white-space:nowrap}
 /* saved views: the page's select and its Save view button, side by side */
 html.sx-on .sx-bar .sx-views{flex:none}
@@ -105,21 +105,13 @@ html.sx-on .sx-bar #dpModeNote{display:none}
 html.sx-on .sx-bar .sx-pop .sta-lab{display:block}
 html.sx-on .sx-bar .sx-pop .sta-fld{flex-direction:column;align-items:flex-start}
 /* The layer's own buttons. ":is(body, #panePpcn)" gives these rules an id's weight: Product Performance resets every button
- * in its page (#panePpcn button{all:unset}), and its pieces of this layout (the dates, Filters, ⋯, the help drawer) live there. */
-html.sx-on :is(body,#panePpcn) :is(.sx-date-btn,.sx-fbtn,.sx-more-btn){display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;
+ * in its page (#panePpcn button{all:unset}), and its pieces of this layout (Filters, ⋯, the help drawer) live there. */
+html.sx-on :is(body,#panePpcn) :is(.sx-fbtn,.sx-more-btn){display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;
   height:36px;padding:0 11px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--input);color:var(--ink);
   font:inherit;font-size:13px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:var(--sh-btn)}
-html.sx-on :is(body,#panePpcn) :is(.sx-date-btn,.sx-fbtn,.sx-more-btn):is(:hover,[aria-expanded="true"]){background:var(--hover)}
-html.sx-on :is(body,#panePpcn) :is(.sx-date-btn,.sx-fbtn,.sx-more-btn):focus-visible{outline:none;box-shadow:var(--ring)}
-html.sx-on :is(.sx-date-btn,.sx-fbtn) svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-html.sx-on .sx-date{position:relative;flex:0 1 auto;min-width:0}
-html.sx-on :is(body,#panePpcn) .sx-date-btn{max-width:340px;min-width:0}
-html.sx-on .sx-date-btn span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-html.sx-on .sx-date-pop{top:calc(100% + 6px);left:0;display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:max-content;
-  min-width:280px;max-width:min(820px,calc(100vw - 48px));padding:12px}
-html.sx-on .sx-pop-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-html.sx-on .sx-pop-row .toolbar{margin:0;padding:0;flex-wrap:wrap}
-html.sx-on .sx-date-pop .sta-win,html.sx-on .sx-date-pop .seg{flex-wrap:wrap}
+html.sx-on :is(body,#panePpcn) :is(.sx-fbtn,.sx-more-btn):is(:hover,[aria-expanded="true"]){background:var(--hover)}
+html.sx-on :is(body,#panePpcn) :is(.sx-fbtn,.sx-more-btn):focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on .sx-fbtn svg,html.sx-on .sx-dates>svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 html.sx-on .sx-fbtn .sx-n,html.sx-on .sx-px .sx-n{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--brand);color:var(--on-brand);
   font-size:11px;font-weight:700;line-height:18px;text-align:center}
 html.sx-on .sx-n.hide{display:none}
@@ -136,6 +128,7 @@ html.sx-on .sx-under.is-empty{margin:0}
 html.sx-on .sx-under>*{margin-top:0;margin-bottom:0}
 @media (max-width:1100px){
   html.sx-on .sx-bar{flex-wrap:wrap}
+  html.sx-on .sx-bar.has-dates>.sx-bar-l{flex:1 1 auto}
 }
 @media (max-width:860px){
   html.sx-on .sx-bar{position:relative;top:auto}
@@ -146,7 +139,6 @@ html.sx-on .sx-under>*{margin-top:0;margin-bottom:0}
 /* what the page hides (its .hide class, the hidden attribute) stays hidden in the bar, the pop-ups and the drawers — the
  * rules above set display on the page's fields. Not the two "more filters" boxes: in the drawer they are always open. */
 html.sx-on :is(.sx-bar,.sx-pop,.sx-drawer,.sx-under) :is(.hide,[hidden]):not(#stMore):not(#ppchMore){display:none !important}
-html.sx-on .sx-pop-row:not(:has(> :not(.hide):not([hidden]))){display:none}
 
 /* ================================================================ 1. the filters drawer, and the help drawer */
 html.sx-on .sx-scrim{display:none;position:fixed;inset:0;z-index:64;background:color-mix(in srgb,var(--shade) 32%,transparent)}
@@ -224,16 +216,14 @@ html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb .px-search{min-width:140px}
 html.sx-on body.sx-ads #panePpcn .sx-px{display:inline-flex;align-items:center;gap:8px;flex:none;margin-left:auto}
 html.sx-on body.sx-ads #panePpcn .sx-px .sx-n{display:inline-block;box-sizing:border-box}
 html.sx-on body.sx-ads #panePpcn .sx-px .sx-n.hide{display:none}
-html.sx-on body.sx-ads #panePpcn :is(.sx-pxd,.sx-px .sx-fbtn,.sx-px .sx-more-btn){height:var(--sx-ctl-h)}
-html.sx-on body.sx-ads #panePpcn .sx-pxd{flex:0 0 auto;min-width:0;max-width:340px}   /* keeps its words: the row wraps first (12.) */
+html.sx-on body.sx-ads #panePpcn .sx-px :is(.sx-fbtn,.sx-more-btn){height:var(--sx-ctl-h)}
 html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb>#pxPar{width:auto;flex:0 1 220px;min-width:160px;max-width:260px}
 html.sx-on body.sx-ads #panePpcn:not(.sx-pxf-open) .px-toolbar>.px-row2{display:none}
 html.sx-on body.sx-ads #panePpcn.sx-pxf-open .px-toolbar>.px-row2{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:5;margin:0;padding:12px;
   background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-2)}
-html.sx-on body.sx-ads #panePpcn .px-card.px-flush>.px-hbar{display:none}
-html.sx-on body.sx-ads #panePpcn.sx-pxd-open .px-card.px-flush>.px-hbar{display:flex;flex-wrap:wrap;position:fixed;z-index:62;
-  top:var(--sx-pxd-top,120px);left:var(--sx-pxd-left,24px);width:min(760px,calc(100vw - 40px));margin:0;padding:12px;
-  background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-2)}
+/* Its dates are the bar's second row (12. "the dates"; ppc-layout.js moves them there after every drawing). The rows .px-hbar over its
+ * other cards ("What moved", with its week buttons) are left where they are: until 22 Dec 2026 they were hidden with the dates'
+ * and opened with them, "What moved" on top of the dates. */
 @media (max-width:1100px){html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb{flex-wrap:wrap}}
 /* …and on any window when even the shrunk row does not fit (ppcnFit sets sx-pxwrap): beside the sidebar the page column is
  * 256 px narrower than the window, so the row ran past it at 1280–1440 px (UI 6, 18 Dec 2026) */
@@ -381,7 +371,8 @@ html.sx-on body.sx-ads[data-sx-tab="invguard"] .sx-bar .sx-search{flex:1 0 180px
 /* ================================================================ 12. THE SAME CONTROLS AND CARDS ON EVERY ADVERTISING PAGE (UI review, 21 Dec 2026)
  * Look only, from the theme's own tokens (light and dark alike): every figure, filter and verdict stays the page's own.
  *   brand  one drop-down, first in the bar, "Both brands / Ridhi / Cotton Print Club", one width (ppc-layout.js 10.)
- *   dates  one button with its pop-up, second in the bar; its words: what is picked, then the days, quieter
+ *   dates  every range a button, in one row under the filters (22 Dec 2026; one button and its pop-up before): the name, then
+ *          its days, quieter; the one picked in the brand's tint
  *   title  the h1, the freshness dot and the ⓘ as in 11. (one rule for every page already)
  *   cards  one radius (--r-card), one hairline border (--card-line), one shadow (--sh-1), --sx-pad inside (20 px since 13.), no
  *          coloured border (13. paints a tile's colour inside it);
@@ -397,18 +388,45 @@ html.sx-on body.sx-ads :is(.sx-bar,#panePpcn .px-toolbar) select.sx-brandsel{box
   background-color:var(--input);border:1px solid var(--sx-ctl-line);border-radius:var(--r-ctl);box-shadow:none;cursor:pointer}
 html.sx-on body.sx-ads :is(.sx-bar,#panePpcn .px-toolbar) select.sx-brandsel:disabled{cursor:default;opacity:1;color:var(--ink)}
 html.sx-on body.sx-ads #panePpcn .px-toolbar select.sx-brandsel:focus-visible{outline:none;border-color:var(--ring-line);box-shadow:var(--ring)}
-html.sx-on body.sx-ads .sx-bar .sx-src{position:absolute !important;width:1px !important;height:1px !important;margin:-1px !important;
+html.sx-on body.sx-ads .sx-bar .sx-src,html.sx-on body.sx-ads .sx-dates select.sx-src{position:absolute !important;width:1px !important;height:1px !important;margin:-1px !important;
   padding:0 !important;overflow:hidden !important;clip-path:inset(50%) !important;white-space:nowrap !important;border:0 !important;pointer-events:none !important}
 html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb>:is(.px-seg[aria-label="Brand"],.px-lock){display:none}
 
-/* ---- the dates: one button (the layer's other buttons in the bar alike), the same outline as the drop-downs beside it ---- */
-html.sx-on :is(body,#panePpcn) :is(.sx-date-btn,.sx-fbtn,.sx-more-btn){border-color:var(--sx-ctl-line)}
-html.sx-on .sx-date.hide{display:none}
-html.sx-on .sx-date-btn .sx-dl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html.sx-on .sx-date-btn .sx-dl-m{font-weight:600;color:var(--ink)}
-html.sx-on .sx-date-btn .sx-dl-s{font-weight:500;color:var(--muted)}
-/* a drop-down in the pop-up (PPC History's range, Deal Calendar's weeks) keeps its own size there */
-html.sx-on .sx-date-pop select{width:auto;max-width:100%;height:var(--sx-ctl-h);margin:0}
+/* ---- the layer's own buttons in the bar: the same outline as the drop-downs beside them ---- */
+html.sx-on :is(body,#panePpcn) :is(.sx-fbtn,.sx-more-btn){border-color:var(--sx-ctl-line)}
+
+/* ---- the dates: a row of buttons under the filters, in the same bar (22 Dec 2026). It takes the bar's whole width and wraps when
+ *      a narrow window leaves no room; the filters above keep their one line (the left half gives way, never the row's height). ---- */
+html.sx-on .sx-bar.has-dates{flex-wrap:wrap;row-gap:6px}
+@media (min-width:1101px){html.sx-on .sx-bar.has-dates>.sx-bar-l{flex:1 1 0}}
+html.sx-on body.sx-ads .sx-dates{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 8px;box-sizing:border-box;
+  flex:1 0 100%;min-width:0;margin:0;padding:6px 0 0;border:0;border-top:1px solid var(--card-line)}
+html.sx-on body.sx-ads .sx-dates>svg{width:16px;height:16px;margin:0 2px 0 4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;color:var(--muted)}
+html.sx-on .sx-dates .toolbar{display:contents}
+html.sx-on .sx-bar .sx-dates .sta-fld{flex:0 1 auto;min-width:0}
+html.sx-on body.sx-ads .sx-dates :is(.seg,.sd-toggle){flex:0 1 auto;flex-wrap:wrap;height:auto;min-width:0}
+html.sx-on body.sx-ads .sx-dates :is(.segbtn,.sd-toggle button),
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  box-sizing:border-box;min-width:0;min-height:36px;padding:2px 9px;font-size:13px;font-weight:600;line-height:16px;white-space:nowrap}
+html.sx-on body.sx-ads .sx-dates .segbtn small,
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[data-pxdays]::after{display:block;margin:0;font-size:12px;font-weight:500;line-height:15px;letter-spacing:0;
+  color:var(--muted);white-space:nowrap}
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[data-pxdays]::after{content:attr(data-pxdays)}
+html.sx-on body.sx-ads .sx-dates .segbtn:is(.on,[aria-pressed="true"]) small,
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[aria-pressed="true"]::after{color:inherit;opacity:1}
+html.sx-on body.sx-ads .sx-bar .sx-dates .sd-toggle button.on{background:var(--brand-bg);color:var(--brand-ink)}
+html.sx-on body.sx-ads .sx-dates select{flex:none;width:auto;max-width:170px;height:var(--sx-ctl-h);min-height:var(--sx-ctl-h);margin:0}
+html.sx-on body.sx-ads .sx-dates input[type="date"]{flex:none;width:auto}
+/* Product Performance's row: the same buttons in the same look (its own are pills); its dates in words stay over the table */
+html.sx-on body.sx-ads #panePpcn .sx-dates{position:relative;margin-top:6px}
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchips{display:inline-flex;flex-wrap:wrap;align-items:stretch;gap:2px;padding:3px;border-radius:var(--r-ctl);
+  background:color-mix(in srgb,var(--ink) 6%,var(--card))}
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip{border-radius:var(--r-sm);color:var(--muted);background:transparent;cursor:pointer}
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:hover{color:var(--ink)}
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[aria-pressed="true"]{background:var(--brand-bg);color:var(--brand-ink)}
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:disabled{opacity:.6;cursor:default}
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar>.px-tb:only-child{flex:1 1 auto;justify-content:space-between;min-width:0}
+html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar .px-rlabel{white-space:normal}
 
 /* ---- cards: one box ---- */
 html.sx-on body.sx-ads #panePpcn .px-card:not(.px-toolbar){border:1px solid var(--card-line)}
@@ -539,13 +557,10 @@ html.sx-on body.sx-ads .sx-bar .seg .segbtn.on,html.sx-on body.sx-ads .sx-bar .s
 /* ---- Inventory Guard's "Both brands, one after the other" note reads as one sentence (the note row's 18 px gap split it) ---- */
 html.sx-on body.sx-ads #paneInvguard .sta-msg.ig-both{display:block}
 
-/* ---- the bar short of room: the date button drops the days, Saved views and the search start narrower; and when a page
+/* ---- the bar short of room: Saved views and the search start narrower; and when a page
  *      still has more than one row of filters, its buttons on the right stay level with the first row ---- */
 html.sx-on body.sx-ads .sx-bar{align-items:flex-start}
 @media (max-width:1560px){
-  html.sx-on body.sx-ads .sx-bar .sx-date-btn .sx-dl-s{display:none}
-  /* the Overview has the room, and "Yesterday" is not clear without its date (India's morning is still the day before at Amazon) */
-  html.sx-on body.sx-ads #paneTrends .sx-bar .sx-date-btn .sx-dl-s{display:inline}
   html.sx-on body.sx-ads .sx-bar .sx-search{flex-basis:130px;min-width:130px}
   html.sx-on body.sx-ads .sx-bar .sx-views select{max-width:136px}
   html.sx-on body.sx-ads .sx-bar .sx-views .pk-viewsave{padding-left:10px;padding-right:10px}
