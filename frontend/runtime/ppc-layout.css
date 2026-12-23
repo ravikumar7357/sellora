@@ -950,6 +950,27 @@ html.sx-on body.sx-ads .ovt-bar{display:inline-block;width:calc(100% - 58px);min
 html.sx-on body.sx-ads .ovt-bar i{display:block;height:100%;border-radius:inherit;background:var(--c)}
 html.sx-on body.sx-ads .ovt-ac b{margin:0 8px 0 12px}
 html.sx-on body.sx-ads .ovt-ac .ac-r{display:inline-block;width:110px;vertical-align:middle}
+/* a phone: each ad type is a block with its own labels, nothing to push sideways; a type not used says so on its own line */
+@media (max-width:620px){
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt{display:block;min-width:0}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody{display:block}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;padding:14px 0;border-top:1px solid var(--line)}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr.ovt-all{padding-bottom:0;border-top-color:color-mix(in srgb,var(--ink) 28%,var(--card))}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr :is(th,td){display:block;width:auto;padding:0;border:0;text-align:left}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr :is(th,.ovt-sh,.ovt-ac){grid-column:1/-1}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr th{font-size:14px}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr .num{order:1;font-size:15px}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr .ovt-sh{order:2}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr .ovt-ac{order:3}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr.ovt-all :is(.ovt-sh,th i){display:none}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt td::before{content:attr(data-l);display:block;margin-bottom:1px;font-size:12px;color:var(--muted)}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr.is-none{grid-template-columns:minmax(0,1fr) auto}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr.is-none :is(th,td){grid-column:auto}
+  html.sx-on body.sx-ads .main .ovt-wrap table.ovt tbody tr.is-none :is(.num,.ovt-sh),html.sx-on body.sx-ads .main .ovt-wrap table.ovt tr.is-none td::before{display:none}
+  html.sx-on body.sx-ads .ovt-ac .ac-r{width:calc(100% - 140px)}
+  html.sx-on body.sx-ads .ovf-f .adt-sk-see{padding:8px 0}
+}
 /* more charts: a fold, shut when the page opens */
 html.sx-on body.sx-ads .ovc-more{margin:var(--sx-gap) 0}
 html.sx-on body.sx-ads .ovc-more>summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:14px var(--sx-pad);border:1px solid var(--card-line);border-radius:var(--r-card);background:var(--card);
@@ -1107,6 +1128,8 @@ html.sx-on body.sx-ads #panePpch .rsl-td .ui-badge{font-size:12px}
 html.sx-on body.sx-ads #panePpch .rsl-th{display:inline-block;min-width:236px}
 html.sx-on body.sx-ads #panePpch .rsl-td .sta-s{font-size:12px}
 html.sx-on body.sx-ads #panePpch td.rsl-td .sta-s{display:block;margin-top:3px}
+/* a name and its small line share a row of 36 px: the arrow before the name was taller than the line and pushed the small line out of the row */
+html.sx-on body.sx-ads .main .pkg .pkg-first .pkg-c .sta-caret{height:16px;line-height:16px;vertical-align:top}
 /* an opened change in the grid takes the height it needs (every row was held to 36 px, so its steps stood on one cut line) */
 html.sx-on body.sx-ads #panePpch .pkg .tabulator-row.ppch-steps{height:auto !important;background:var(--soft)}
 html.sx-on body.sx-ads #panePpch .pkg .tabulator-row.ppch-steps>:not(.pkg-full){display:none !important}
@@ -1121,6 +1144,19 @@ html.sx-on body.sx-ads #panePpch .rsl-more :is(th,td){position:static;padding:5p
 html.sx-on body.sx-ads #panePpch .rsl-more thead th{font-size:12px;color:var(--muted)}
 html.sx-on body.sx-ads #panePpch .rsl-more :is(th,td):first-child{text-align:left}
 html.sx-on body.sx-ads #panePpch .rsl-more th small{display:block;font-size:12px;color:var(--muted)}
+/* a phone: the result and the steps as wide as the table's own window, each stretch of days a line of its own over its five figures */
+@media (max-width:620px){
+  html.sx-on body.sx-ads #panePpch .pkg .ppch-steps :is(.rsl-more,ol.ppch-tl){box-sizing:border-box;width:calc(100vw - 110px);max-width:none}
+  html.sx-on body.sx-ads #panePpch .rsl-more :is(table,thead,tbody){display:block;width:100%}
+  html.sx-on body.sx-ads #panePpch .rsl-more tr{display:grid;grid-template-columns:1.25fr .85fr .85fr 1.25fr .8fr;gap:2px 6px;padding:4px 0}
+  html.sx-on body.sx-ads #panePpch .rsl-more :is(th,td){min-width:0;padding:0;text-align:left}
+  html.sx-on body.sx-ads #panePpch .rsl-more thead th:first-child{display:none}
+  html.sx-on body.sx-ads #panePpch .rsl-more tbody th{grid-column:1/-1}
+  html.sx-on body.sx-ads #panePpch .rsl-more th small{display:inline;margin-left:6px}
+  /* Campaigns: the names give way to the figures beside them */
+  html.sx-on body.sx-ads #campsTable :is(td.sta-stick.camps-name,th:first-child){min-width:132px;max-width:132px;overflow-wrap:anywhere}
+  html.sx-on body.sx-ads #campsTable :is(td,th){padding-left:8px;padding-right:8px}
+}
 
 /* ================================================================ 14. BUDGETS (PR 8, 23 Dec 2026: src/app/ads/budgets.js), and the Overview's
  * Out of budget card. The boxes are the Overview's (.adx-box), four in a row; the bars are drawn in the page's own colours. */

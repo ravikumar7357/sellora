@@ -204,11 +204,11 @@ function ovcTypes(el, a) {
   const row = (k, name) => {
     const x = N[k], y = W ? W[k] : null, ac = crdTypeAcos(x), sha = crdTypeShare(x, N.all), r = crdAcos(ac, ADSX.band);
     const none = !(x.sp > 0 || x.s > 0);
-    return `<tr class="ovt-${k}"><th scope="row"><i aria-hidden="true"></i>${name}</th>`
-      + `<td class="num"><b>${none ? '$0' : ovcMoney(x.sp)}</b>${none ? '' : chg(x.sp, y && y.sp, { good: '' })}</td>`
-      + `<td class="ovt-sh">${k === 'all' ? '' : `<span class="ovt-bar"><i style="width:${(sha || 0).toFixed(1)}%"></i></span><span>${sha == null ? '—' : sha.toFixed(1) + '%'}</span>`}</td>`
-      + `<td class="num"><b>${none ? '$0' : ovcMoney(x.s)}</b>${none ? '' : chg(x.s, y && y.s, { good: 'up' })}</td>`
-      + `<td class="ovt-ac">${none ? '<span class="muted">not used</span>' : `${adsRange(ac, { band: ADSX.band })}<b>${ac == null ? '—' : ac.toFixed(1) + '%'}</b><small class="ac-w${r ? ' is-' + r.k : ''}">${r ? r.t : 'No ad sales'}</small>`}</td></tr>`;
+    return `<tr class="ovt-${k}${none ? ' is-none' : ''}"><th scope="row"><i aria-hidden="true"></i>${name}</th>`
+      + `<td class="num" data-l="Ad spend"><b>${none ? '$0' : ovcMoney(x.sp)}</b>${none ? '' : chg(x.sp, y && y.sp, { good: '' })}</td>`
+      + `<td class="ovt-sh" data-l="Share of ad spend">${k === 'all' ? '' : `<span class="ovt-bar"><i style="width:${(sha || 0).toFixed(1)}%"></i></span><span>${sha == null ? '—' : sha.toFixed(1) + '%'}</span>`}</td>`
+      + `<td class="num" data-l="Ad sales"><b>${none ? '$0' : ovcMoney(x.s)}</b>${none ? '' : chg(x.s, y && y.s, { good: 'up' })}</td>`
+      + `<td class="ovt-ac" data-l="ACoS">${none ? '<span class="muted">not used</span>' : `${adsRange(ac, { band: ADSX.band })}<b>${ac == null ? '—' : ac.toFixed(1) + '%'}</b><small class="ac-w${r ? ' is-' + r.k : ''}">${r ? r.t : 'No ad sales'}</small>`}</td></tr>`;
   };
   const short = N.n < N.of ? ` · ${N.n} of ${N.of} days in` : '';
   const how = 'Amazon counts Sponsored Products sales within 7 days of the click, and adds sales after a view for some Brands and Display campaigns. The Overview adds the three up; Search Term Analysis, Campaigns, Placement and Product Performance count Sponsored Products only.';

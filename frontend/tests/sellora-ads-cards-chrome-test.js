@@ -226,7 +226,11 @@ let H = null;
   await click('#panePpcn [data-px="applydate"]');
   await sleep(900);
   ok('…Apply shows them', new RegExp(`${Number(add(YEST, -9).slice(8))}\\b.*${Number(add(YEST, -5).slice(8))}\\b`).test(await txt('#panePpcn .px-when .px-rlabel') || ''), await txt('#panePpcn .px-when .px-rlabel'));
+  await ev('window.scrollTo(0, 0)');
+  await sleep(400);
   await click('#panePpcn .sx-dates [data-pxdk="d7"]');
+  await sleep(700);
+  ok('…and "7 days" goes back to the newest week', new RegExp(`${Number(YEST.slice(8))}\\b`).test(await txt('#panePpcn .px-when .px-rlabel') || '') && await ev(`document.querySelector('#panePpcn .sx-dates [data-pxdk="d7"]').getAttribute('aria-pressed') === 'true'`), await txt('#panePpcn .px-when .px-rlabel'));
   });
 
   await part('Live vs Last Year: one day', async () => {
@@ -288,6 +292,55 @@ let H = null;
     for (const w of [1440, 1280, 1100, 768, 390]) { await size(w, 900, w < 500); await sleep(350); const f = await fits(parts); if (f.wide > 1 || f.cut.length) bad.push([w, f]); if (w === 390) await shot('cards-' + tab + '-390'); }
     ok(`${tab}: from 1440 to 390 px no wider than the window, nothing of the new cards cut off`, !bad.length, bad);
   }
+  });
+  await part('on a phone', async () => {
+  await size(390, 844, true);
+  const card = async (sel, name, w) => {
+    await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: 'start' }); window.scrollBy(0, -150)`);
+    await sleep(500);
+    const m = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}), r = e.getBoundingClientRect(), W = document.documentElement.clientWidth; return { left: Math.round(r.left), right: Math.round(r.right), W, h: Math.round(r.height), side: [e, ...e.querySelectorAll('*')].filter(x => x.getClientRects().length && x.scrollWidth > x.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(x).overflowX)).map(x => x.className || x.id).slice(0, 3), small: [...e.querySelectorAll('button, a')].filter(x => x.getClientRects().length && x.getBoundingClientRect().height < 28).map(x => x.textContent.trim()).slice(0, 3) }; })()`);
+    ok(`${name}: whole on the screen, nothing to push sideways, every button easy to press`, m.left >= 0 && m.right <= m.W && m.h > 60 && !m.side.length && !m.small.length, m);
+    const p = await pale(sel);
+    ok(`${name}: its words can be read`, !p.length, p);
+    await shot(w);
+  };
+  await open('trends', 9000);
+  await drawn();
+  await sleep(600);
+  await card('#tDaysRow', 'Sales by day and Do first', 'phone-days');
+  await card('#tTypes', 'Ad types', 'phone-types');
+  await open('ngram', 8000);
+  await card('#ngSmall', 'Small search terms', 'phone-small-terms');
+  await open('ppch', 8000);
+  await until(`!!document.querySelector('#ppchRes .rsl-b')`, 8000, 'the results, on coming back to the page');
+  await card('#ppchRes', 'Results of changes', 'phone-results');
+  await until(`!!document.querySelector('#panePpch .pkg .ppch-row')`, 8000, 'the table of changes');
+  const rows = await ev(`[...document.querySelectorAll('#panePpch .pkg .ppch-row')].map(r => { const b = r.getBoundingClientRect(), u = r.querySelector('.sta-under').getBoundingClientRect(), n = r.querySelector('.sta-term').getBoundingClientRect(); return [Math.round((n.top - b.top) * 10) / 10, Math.round((b.bottom - u.bottom) * 10) / 10]; })`);
+  ok('each change: its name and its brand both whole in the row', rows.length > 3 && rows.every(x => x[0] >= 0 && x[1] >= 0), rows);
+  await ev(`(() => { const b = document.querySelector('#ppchTable [data-open="w1"]'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); })()`);   // (a change opened before is still open on coming back)
+  await until(`!!document.querySelector('#panePpch .pkg .ppch-steps .rsl-more')`, 8000, 'the opened change');
+  await ev(`document.querySelector('#panePpch .pkg .ppch-steps').scrollIntoView({ block: 'center' })`);
+  await sleep(300);
+  const more = await ev(`(() => { const e = document.querySelector('#panePpch .pkg .rsl-more'), r = e.getBoundingClientRect(), c = e.closest('.tabulator-tableholder').getBoundingClientRect(); return { left: Math.round(r.left - c.left), right: Math.round(c.right - r.right), inner: e.scrollWidth - e.clientWidth }; })()`);
+  ok('an opened change: its result inside the table\'s own width', more.left >= 0 && more.right >= 0 && more.inner <= 1, more);
+  await shot('phone-one-change');
+  await open('camp', 8000);
+  await ev(`document.querySelector('#campsTable').scrollIntoView({ block: 'start' }); window.scrollBy(0, -150)`);
+  await sleep(500);
+  await shot('phone-campaigns');
+  const cw = await ev(`(() => { const b = document.querySelector('#campsTable').parentElement.getBoundingClientRect(), t = [...document.querySelector('#campsTable tbody tr.camps-go').children].map(c => c.getBoundingClientRect()); return { name: Math.round(t[0].width), seen: t.slice(1).filter(c => c.right <= b.right + 1).length }; })()`);
+  ok('Campaigns: the name leaves room for two figures beside it', cw.name <= 176 && cw.seen >= 2, cw);
+  await open('ppcn', 8000);
+  await until(`!!document.querySelector('#panePpcn .sb-b')`, 15000, 'the sales bars');
+  await ev(`document.querySelector('#panePpcn .sb-b').closest('table').scrollIntoView({ block: 'start' }); window.scrollBy(0, -200)`);
+  await sleep(500);
+  await shot('phone-products');
+  await ev(`window.scrollTo(0, 0); [...document.querySelectorAll('#panePpcn .sx-dmore-list button')].find(b => b.textContent.startsWith('Your own dates')).click()`);
+  await until(`!!document.querySelector('#pxCal .acal-d')`, 5000, 'the calendar in Pick dates');
+  await sleep(400);
+  const dp = await ev(`(() => { const r = document.querySelector('#panePpcn .px-dpop').getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), W: document.documentElement.clientWidth, H: innerHeight }; })()`);
+  ok('Pick dates is inside the window', dp.left >= 0 && dp.right <= dp.W, dp);
+  await shot('phone-pick-dates');
   });
   await size(1440, 900);
   ok('no error on any page', !errs.length, errs.slice(0, 4).join(' | '));
