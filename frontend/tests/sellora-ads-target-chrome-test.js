@@ -41,7 +41,7 @@ for (const [b, sku, asin] of [['SP', 'RUN-01', 'B0RUNNER01'], ['CPC', 'CPC-NAVY-
 }
 // [tab, title, the line]
 const PAGES = [['trends', 'Overview', '#tTgt'], ['today', 'Today', '#tdyMain .atg-line'], ['camp', 'Campaigns', '#campsTgt'], ['ppcn', 'Product Performance', '#panePpcn .px-boxes .atg-line'],
-  ['st', 'Search Term Analysis', '#stTgt'], ['ngram', 'N-Gram Analysis', '#ngTgt'], ['plc', 'Placement', '#plcTgt']];
+  ['st', 'Search Term Analysis', '#stTgt'], ['ngram', 'N-Gram Analysis', '#ngTgt'], ['plc', 'Placement', '#plcTgt'], ['invguard', 'Inventory Guard', '#igTgt']];
 
 let H = null;
 (async () => {
@@ -91,6 +91,13 @@ let H = null;
     const F = await J(`Object.fromEntries(ADSH.read(['SP', 'CPC']).list.filter(f => f.st === 'found' && ['lower', 'raise'].includes(f.id)).map(f => [f.id, f.full.map(r => [r.brand, r.acos, r.name])]))`);
     ok('lower bids: only campaigns above their own brand\'s target, the 16% one of Cotton Print Club among them and Ridhi\'s not', (F.lower || []).length > 0 && F.lower.every(([b, a]) => a > TGT[b]) && F.lower.some(x => x[2] === 'CPC - Middle') && !F.lower.some(x => x[2] === 'SP - Middle'), F.lower);
     ok('room to grow: only campaigns under three quarters of their own brand\'s target', (F.raise || []).length > 0 && F.raise.every(([b, a]) => a < TGT[b] * 0.75), F.raise);
+    for (const w of [390, 360]) {
+      await size(w, 800, true);
+      await sleep(500);
+      const cut = await ev(`[...document.querySelectorAll('#tFirst .ovf-t small')].filter(e => e.getClientRects().length).map(e => [e.textContent, e.scrollWidth > e.clientWidth + 1])`);
+      ok(`Actions at a Glance at ${w} px: what each action goes by is whole`, cut.length > 0 && cut.some(x => /ACoS/.test(x[0])) && cut.every(x => !x[1]), cut);
+    }
+    await size(1440, 900);
     await open('today', 9000);
     await said('#tdyMain .atg-line');
     const up = await J(`TDY.T.list.filter(a => ['raise', 'scale'].includes(a.id)).flatMap(a => a.rows.map(r => [r.b, r.d.sp / r.d.s * 100, r.n]))`);
@@ -109,7 +116,29 @@ let H = null;
     await until(`document.getElementById('stSet').classList.contains('hide')`, 8000, 'closed after Save');
     await until(`/Ridhi 20%/.test(document.getElementById('tTgt').innerText)`, 8000, 'the Overview says 20%').catch(() => {});
     const t = await lineOf('#tTgt');
+    ok('closed after Save: the keyboard is on Change again, not at the top of the page', await ev(`document.activeElement === document.querySelector('#tTgt .atg-set')`), await ev('document.activeElement.outerHTML.slice(0, 120)'));
     ok('20% saved: the Overview says so at once, and only Ridhi\'s changed', /^Target ACoS: Ridhi 20%, Cotton Print Club 14% Change$/.test(t) && await ev(`window.__FB.STORE.get('adsSettings/SP').fallbackTgt`) === 20, t);
+    // a colleague saves two words and a limit while the window stands open here; then this person changes only the target
+    for (const how of ['Escape', 'Cancel', 'Save']) {
+      await click('#tTgt .atg-set');
+      await until(`!document.getElementById('stSet').classList.contains('hide')`, 8000, 'open again');
+      await sleep(300);
+      if (how === 'Save') {
+        await ev(`(() => { const S = window.__FB.STORE, d = Object.assign({}, S.get('adsSettings/SP')); d.blocked = (d.blocked || []).concat(['plastic', 'vinyl']); d.ig = Object.assign({}, d.ig, { low: 9 }); S.set('adsSettings/SP', d); })()`);
+        await ev(`(() => { const f = document.getElementById('stSetTgt'); f.value = '18'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        await click('#stSetOk');
+      } else if (how === 'Cancel') await click('#stSetCancel');
+      else await ev(`document.getElementById('stSetTgt').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+      await until(`document.getElementById('stSet').classList.contains('hide')`, 8000, how);
+      ok(`${how}: closed, and the keyboard is back on Change`, await ev(`document.activeElement === document.querySelector('#tTgt .atg-set')`), await ev('document.activeElement.outerHTML.slice(0, 120)'));
+    }
+    const d = await ev(`(() => { const d = window.__FB.STORE.get('adsSettings/SP'); return [d.fallbackTgt, d.blocked.includes('plastic') && d.blocked.includes('vinyl'), d.ig.low]; })()`);
+    ok('…the target saved, and the words and the limit the colleague saved meanwhile are still there', JSON.stringify(d) === '[18,true,9]', d);
+    await click('#tTgt .atg-set');
+    await until(`!document.getElementById('stSet').classList.contains('hide')`, 8000, 'open once more');
+    await ev(`(() => { const f = document.getElementById('stSetTgt'); f.value = '20'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await click('#stSetOk');
+    await until(`/Ridhi 20%/.test(document.getElementById('tTgt').innerText)`, 8000, '20% again').catch(() => {});
     await open('camp', 9000);
     ok('…and Campaigns too', /Ridhi 20%/.test(await said('#campsTgt')));
     // saved in Settings (core/ads-targets.js adtSave), with Today already opened once this visit: its list and the Overview's are worked out again
