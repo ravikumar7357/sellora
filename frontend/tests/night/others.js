@@ -8,6 +8,8 @@ async function visit(which) {
   const T = L.harness(which); L.more(T.CACHE);
   const H = await T.start(), { ev, Hm, size, theme, send, MODE, LOG, errs } = H, got = {};
   MODE.lists = true; MODE.store = Object.assign({}, L.STOCK, L.TGT);
+  // the page as its build has it, with the night's lists switched off on the server
+  if (process.env.NIGHT) await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.SELLORA_BACKEND = { newBackendUrl: location.origin + '/exec', default: 'old', routes: { 'cache=adTodayList': 'new', 'cache=adReadyWords': 'new' } }; window.SELLORA_NIGHT_V = 'abc';` });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: 'light' }] });
   await H.fresh(); await send('Page.navigate', { url: H.BASE + '/#dash' }); await H.signedIn(); await sleep(1500);
   let tabs = (process.env.ONLY && process.env.ONLY.split(',')) || JSON.parse(await Hm(`JSON.stringify(TABS.filter(t => !HIDDEN_TABS.includes(t)))`)).filter(t => !ADS.includes(t)).concat(['settings/profile', 'settings/access', 'settings/ads', 'settings/data', 'settings/ai']);

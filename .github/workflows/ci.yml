@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ['builder.js rights 1/6', 'builder.js rights 2/6']
+        run: ['lists.js rights 1/9', 'lists.js rights 2/9', 'lists.js rights 3/9', 'lists.js rights 4/9', 'lists.js rights 5/9', 'lists.js rights 6/9', 'lists.js rights 7/9', 'lists.js rights 8/9', 'lists.js rights 9/9', 'lists.js change', 'lists.js costs', 'others.js 1/6', 'others.js 2/6', 'others.js 3/6', 'others.js 4/6', 'others.js 5/6', 'others.js 6/6', 'ads.js 1/4', 'ads.js 2/4', 'ads.js 3/4', 'ads.js 4/4']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -25,13 +25,19 @@ jobs:
         with:
           ref: 0bc9259a0dfecc572b642c0d488b83b1c241ccc4
           path: base76
+      - uses: actions/checkout@v4
+        with:
+          ref: df36a9b6bed66cebb8f6999e57d59ece40a846c0
+          path: pr78
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: node frontend/tests/night/${{ matrix.run }}
         env:
-          ONLY: ${{ startsWith(matrix.run, 'ads') && 'st,ppcn,invguard,cbuild' || '' }}
-          RICH: ${{ startsWith(matrix.run, 'ads') && '1' || '' }}
+          ONLY: ${{ startsWith(matrix.run, 'ads') && 'today,trends,cbuild,st' || '' }}
+          RICH: ''
+          NIGHT: '1'
+          PR_TREE: ${{ github.workspace }}/pr78
           MAIN_TREE: ${{ github.workspace }}/${{ startsWith(matrix.run, 'others') && 'main' || 'base76' }}
       - id: n
         if: always()

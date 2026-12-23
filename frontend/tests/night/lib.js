@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const ROOT = path.resolve(__dirname, '..', '..', '..');
-const TREES = { pr: ROOT, main: process.env.MAIN_TREE || path.join(ROOT, 'main') };
+const TREES = { pr: process.env.PR_TREE || ROOT, main: process.env.MAIN_TREE || path.join(ROOT, 'main') };
 const OUT = path.join(ROOT, 'night-out'); fs.mkdirSync(OUT, { recursive: true });
 // the harness of a tree, with a guard in its in-memory Firestore (window.__RULES(op, path) → false: refused, as the rules would)
 function harness(which) {
