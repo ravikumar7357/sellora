@@ -118,8 +118,8 @@ function cbWords(o) {
     x.box = w.tags.has('brand') ? 'own' : win ? 'win' : kinds.includes('Phrase') ? 'test' : 'find';
     x.launch = o.taken.has(w.k);
     x.tgt = o.tgt(w.brand, x.pk);
-    x.roof = cbRoof(w.brand, x.tgt);
     if (x.acos > x.tgt && atgR(x.acos) <= x.tgt) x.acos = x.tgt;      // shown as its target (to a tenth of a percent): it is on it, not over it
+    x.lift = cbLift(x.acos, x.tgt, cbRoof(w.brand, x.tgt));
     x.stale = (o.stale || {})[w.brand] || '';
     x.why = x.stale ? 'stale' : cbWhy(x, x.tgt);
     out.push(x);
@@ -127,6 +127,11 @@ function cbWords(o) {
   return out.sort(cbByOrders);
 }
 const cbByOrders = (p, q) => q.o - p.o || q.s - p.s || (p.t < q.t ? -1 : 1);
+// A target looser than the brand's own (a product's, from its unit cost; the limit of your brand's words): the brand's own, else 0. No bid is raised over it
+// (as atgOverOwn on the other pages): cbLift is the ACoS a bid may rise to, today's where that is over the brand's own already. A target typed in the
+// build is the person's own choice: no roof there.
+const cbRoof = (b, tgt) => { const own = atgOf(b); return own.set && own.high < tgt ? own.high : 0; };
+const cbLift = (acos, tgt, roof) => (roof && acos > 0 ? Math.max(roof, Math.min(acos, tgt)) : tgt);
 // Why a word is not ready against a target ACoS ('' when it is). pk: the product it is looked at for (none: its own). own: looked at for the
 // goal Own brand, which is made of the words the others leave out.
 function cbWhy(w, tgt, pk, own) {
@@ -155,13 +160,10 @@ function cbProducts(words) {
 }
 
 /* ---------- a build: one product's campaigns ---------- */
-// A target looser than the brand's own (a product's, from its unit cost; the limit of your brand's words): the brand's own, else 0. No bid is raised over it
-// (as atgOverOwn on the other pages). A target typed in the build is the person's own choice: no roof there.
-const cbRoof = (b, tgt) => { const own = atgOf(b); return own.set && own.high < tgt ? own.high : 0; };
 // The bid a word starts with.
-function cbBid(w, tgt, roof = w.roof) {
-  const up = (w.cpc || 0) * (1 + CBC.STEP), cap = w.acos > 0 ? w.cpc * tgt / w.acos : up, lim = roof && w.acos > 0 ? w.cpc * Math.max(1, roof / w.acos) : up;
-  return Math.max(STA.MIN_BID, cbCents(Math.min(up, cap, lim)));
+function cbBid(w, tgt) {
+  const up = (w.cpc || 0) * (1 + CBC.STEP), cap = w.acos > 0 ? w.cpc * tgt / w.acos : up;
+  return Math.max(STA.MIN_BID, cbCents(Math.min(up, cap)));
 }
 const cbBud = day => Math.max(CBC.MIN_BUD, Math.ceil(cbCents(day * (1 + CBC.ROOM))));
 /** The words of a product: { in: ready ones, out: [{ w, why }] the others that sold 3 or more times for it }. force: words taken in whatever the
@@ -207,7 +209,7 @@ function cbCamps(o) {
 function cbMake(o, plans) {
   const used = new Set(o.taken || []), typed = k => (o.bids && o.bids[k] > 0 ? o.bids[k] : 0), first = t => (o.start || {})[t] || STA.MIN_BID;
   const C = plans.map(p => {
-    const bid = w => typed(w.k) || (w.cpc > 0 ? cbBid(w, o.tgt, o.roof || 0) : first(p.type));
+    const bid = w => typed(w.k) || (w.cpc > 0 ? cbBid(w, cbLift(w.acos, o.tgt, o.roof)) : first(p.type));
     const words = (p.words || []).map(w => ({ w, t: lnfText(w.t).toLowerCase(), bid: bid(w) })), pages = (p.pages || []).map(w => ({ w, a: w.a, bid: bid(w) }));
     const all = words.concat(pages), bids = p.type === 'auto' ? [typed(p.key) || first('auto')] : all.map(x => x.bid);
     return { key: p.key, type: p.type, own: !!p.own, n: lnfName(o.prod, o.asin, LNF_TYPES[p.type], p.name, used), label: p.title || p.name, words, pages, neg: p.neg || [], base: p.bud || 0,

@@ -333,7 +333,7 @@ function cbKindTxt(w) {
 }
 function cbList(M, words) {
   const q = CB.q.toLowerCase().trim(), key = q ? staWordKey(q) : '', k = CB.sort.k, min = Number(CB.min) || 0;
-  const val = w => (k === 'bid' ? (w.why ? null : cbBid(w, w.tgt)) : w[k]);
+  const val = w => (k === 'bid' ? (w.why ? null : cbBid(w, w.lift || w.tgt)) : w[k]);
   const hit = w => w.t.includes(q) || (key && w.key.includes(key)) || w.pk.toLowerCase().includes(q) || cbName(M, w.brand, w.pk).toLowerCase().includes(q)
     || (q.length > 5 && [...(M.fam.get(w.brand + '|' + w.pk) || [])].some(a => a.toLowerCase().includes(q)));
   return words.filter(w => (CB.box === 'ready' ? !w.why : w.box === CB.box) && (!CB.pf || w.brand + '|' + w.pk === CB.pf) && (!CB.kind || w.kinds.includes(CB.kind)) && w.o >= min && (!q || hit(w)))
@@ -367,7 +367,7 @@ function cbWordsDraw(M, words) {
     return `<tr class="cb-row${on ? ' on' : ''}"><td class="cb-tick">${w.why ? '' : `<input type="checkbox" class="sta-cb" data-cbtick="${cbEsc(w.k)}"${on ? ' checked' : ''} aria-label="Pick ${cbEsc(w.t)}">`}</td>`
       + `<td class="cb-w"><b>${cbEsc(w.t)}</b><small>${cbEsc(cbName(M, w.brand, w.pk))} · ${staBrandName(w.brand)}</small></td><td class="cb-f" data-l="Found in">${cbKindTxt(w)}</td>`
       + `<td class="num" data-l="Orders"><b>${staInt(w.o)}</b></td><td class="num" data-l="Sales">${staMoney0(w.s)}</td><td class="num" data-l="ACoS"><span class="${w.acos == null ? '' : w.acos <= w.tgt ? 'cb-good' : 'cb-over'}">${staPct(w.acos)}</span></td>`
-      + `<td class="num" data-l="Campaigns now">${staInt(w.cps)}</td><td class="num" data-l="Start bid">${w.why ? '—' : staMoney(cbBid(w, w.tgt))}</td>`
+      + `<td class="num" data-l="Campaigns now">${staInt(w.cps)}</td><td class="num" data-l="Start bid">${w.why ? '—' : staMoney(cbBid(w, w.lift || w.tgt))}</td>`
       + `<td class="cb-next">${w.why ? `<span class="cb-why" title="${cbEsc(y[2])}">${y[1]}</span>` : ''}${can ? `<button type="button" class="sta-btn sm" data-cbgo="${cbEsc(w.k)}" aria-label="Build with ${cbEsc(w.t)}">Build</button>` : ''}</td></tr>`;
   };
   const all = shown.filter(w => !w.why), allOn = !!all.length && all.every(w => CB.sel.has(w.k)), off = CB.q || CB.pf || CB.kind || CB.min;
@@ -771,7 +771,7 @@ function cbXlSpec() {
   const M = cbModel(), bs = cbBrands(), words = M.words.filter(w => bs.includes(w.brand)), list = cbList(M, words), X = CB.b ? cbBuild(M) : null, r1 = v => (v == null ? null : Math.round(v * 10) / 10);
   const W = ['SP', 'CPC'].map(b => staTermsOf(b, M.win)).find(x => x && x.from) || {}, box = CB_BOXES.find(b => b[0] === CB.box);
   const sheets = [pkSheet('Words', [['Brand', 'text', w => staBrandName(w.brand)], ['Word', 'text', w => w.t], ['Product', 'text', w => cbName(M, w.brand, w.pk)], ['Product ASIN', 'text', w => w.pk], ['Found in', 'text', cbKindTxt], ['Orders', 'int', w => w.o],
-    ['Clicks', 'int', w => w.c], ['Ad spend', 'money', w => w.sp], ['Sales', 'money', w => w.s], ['ACoS', 'pct', w => r1(w.acos)], ['Target ACoS', 'pct', w => w.tgt], ['Campaigns now', 'int', w => w.cps], ['Start bid', 'money', w => (w.why ? null : cbBid(w, w.tgt))],
+    ['Clicks', 'int', w => w.c], ['Ad spend', 'money', w => w.sp], ['Sales', 'money', w => w.s], ['ACoS', 'pct', w => r1(w.acos)], ['Target ACoS', 'pct', w => w.tgt], ['Campaigns now', 'int', w => w.cps], ['Start bid', 'money', w => (w.why ? null : cbBid(w, w.lift || w.tgt))],
     ['Ready', 'text', w => (w.why ? 'No: ' + cbWhyOf(w.why)[1] : 'Yes')]], list)];
   // a campaign's words and pages, a row each; what an auto campaign blocks under it
   if (X) sheets.push(pkSheet('Build', [['Campaign', 'text', r => r.c.n], ['Type', 'text', r => LNF_TYPES[r.c.type]], ['Word or page', 'text', r => (r.x.neg ? 'Blocked: ' : '') + (r.x.a || r.x.t)], ['Start bid', 'money', r => (r.x.neg ? null : r.x.bid)], ['Budget a day', 'money', r => r.c.bud],
