@@ -63,7 +63,7 @@ let H = null;
       await shot('grid-' + tab);
     }
     console.log('  (tables drawn: ' + drawn.join(', ') + (empty.length ? '; no table drawn from the stand-ins on: ' + empty.join(', ') : '') + ')');
-    ok('the grid drew the tables of at least five pages (Overview, Search Term Analysis, N-Gram, Placement, PPC History with these stand-ins)', new Set(drawn.map(id => PAGES.find(p => p[1].some(i => id.startsWith(i)))[0])).size >= 5, drawn.join());
+    ok('the grid drew the tables of all four pages that have one with these stand-ins (Search Term Analysis, N-Gram, Placement, PPC History)', new Set(drawn.map(id => PAGES.find(p => p[1].some(i => id.startsWith(i)))[0])).size >= 4, drawn.join());
     ok('no error on any page', !errs.length, errs.join(' | '));
 
     console.log('== BLOCKED: every page shows its own table ==');

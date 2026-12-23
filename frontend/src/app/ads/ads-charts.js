@@ -119,7 +119,7 @@ const ADSX = (() => {
   let MORE = false;
   // A box's name as people read it: ACoS and TACoS so spelled (UI review, 21 Dec 2026); the rows' own names (placement.js
   // T_ROWS) stay as they are, since the Excel files use them. The whole of it is in the box's tip; the box itself says its short name
-  // (BOXES n), and which ads it counts only when that is not all of them ("· SP only": last night's report of all types is missing).
+  // (BOXES n); a chip "SP only" beside the change says when a figure does not count all ads (last night's report of all types is missing).
   const boxName = t => String(t || '').replace(/\bTACOS\b/g, 'TACoS').replace(/\bACOS\b/g, 'ACoS');
   // The boxes' icons: line drawings in the box's colour (stroke only, so they follow the theme).
   const ICON = {
@@ -333,7 +333,7 @@ const ADSX = (() => {
     // against the same day last week; or what "Compare with" says. cS: the sales, over the days that have them; cA: the ad figures,
     // over the periods that have them (the days the value adds up).
     const one = tOneDay() && keys.length === 1;
-    const { sh, sales: cS, ads: cA } = tCompare(a, SALES_END), spOnly = tAdTag() === ' · all types' ? '' : tAdTag();
+    const { sh, sales: cS, ads: cA } = tCompare(a, SALES_END), spOnly = tAdTag() === ' · all types' ? '' : '<span class="adx-chip adx-sp" title="Last night\'s report of all ad types is missing: this figure counts Sponsored Products only">SP only</span>';
     // Window and scope under each value (Stage 4): the calendar days of the periods in view (cut to the custom dates and to
     // today) and the brand(s): "last 26 weeks · calendar 1 Jun–29 Nov · both brands".
     const scopeTxt = (() => {
@@ -369,8 +369,8 @@ const ADSX = (() => {
       const hot = b.bad && v != null && v > b.bad;
       // (a box whose measure has a line in the side-by-side table opens it there; ROAS and Clicks have none)
       return `<div class="adx-box${tSideHas(b.k) ? '' : ' adx-static'}" style="--c:var(--adx-${b.c})" data-k="${b.k}"${tSideHas(b.k) ? ` role="button" tabindex="0" aria-label="${esc(b.n)}: show it beside the days before"` : ''}>`
-        + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(b.n + (r.ad ? spOnly : ''))}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
-        + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b>${pill}</div>`
+        + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(b.n)}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
+        + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b><span class="adx-chg">${pill}${r.ad && v != null ? spOnly : ''}</span></div>`
         + `<div class="adx-note" title="${esc(beNote ? beNote + ' · ' + note : note)}">${beNote ? esc(beNote) : cap}</div>${soon}${spark(pts.map(k => r.get(agg[k])).filter(x => x != null))}</div>`;
     };
     const head = $('tKpis').querySelector('.kpihead');
