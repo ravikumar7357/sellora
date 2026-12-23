@@ -2,7 +2,7 @@
  * in headless Chrome, on the shared ads stand-ins (tests/sellora-ads-harness.js, used as it is: made-up caches for both
  * brands, read by the pages' own loaders). Nothing is clicked that saves. tests/sellora-grid-chrome-test.js checks the grid's
  * controls in depth on Search Term Analysis; this one goes over every page:
- *   SERVED: each page's framed table (Overview's Performance table, Search Term Analysis, N-Gram, Placement, Inventory Guard,
+ *   SERVED: each page's framed table (Overview has none since 23 Dec 2026: its side-by-side table is nine lines; Search Term Analysis, N-Gram, Placement, Inventory Guard,
  *     Deal Calendar, PPC History, Dayparting's proposals) is hidden and the grid shows every one of its rows, 36 px high, its
  *     first column frozen; a table the page has not drawn (no data for it in the stand-ins) is listed, not failed;
  *     Placement's totals row = its campaigns added up; no error on any page.
@@ -25,7 +25,7 @@ if (why) {
 }
 
 // [tab, the framed tables' ids (a prefix: Inventory Guard draws igTable, or igTableSP and igTableCPC for both brands)]
-const PAGES = [['trends', ['tTable']], ['st', ['stTable']], ['ngram', ['ngTable']], ['plc', ['plxTable']], ['invguard', ['igTable']],
+const PAGES = [['st', ['stTable']], ['ngram', ['ngTable']], ['plc', ['plxTable']], ['invguard', ['igTable']],
   ['deals', ['dHdaTable', 'dDoneTable']], ['ppch', ['ppchTable']], ['daypart', ['dpPropTable']]];
 // Each framed table of the page on screen: shown or not, its rows, and the grid beside it.
 const STATE = ids => `(() => [...document.querySelectorAll('table')].filter(t => ${JSON.stringify(ids)}.some(i => t.id.startsWith(i)) && t.closest('[id^="pane"]:not(.hide)')).map(t => {

@@ -319,11 +319,12 @@ html.sx-on body.sx-ads .main>[id^="pane"] .adx-spark{margin-top:8px}
 html.sx-on body.sx-ads .main>[id^="pane"] .adx-spark path{stroke:var(--brand)}
 html.sx-on body.sx-ads .main>[id^="pane"] .adx-spark path.adx-a{stroke:none;fill:color-mix(in srgb,var(--brand) 10%,transparent)}
 html.sx-on body.sx-ads #panePpcn svg.px-spark,html.sx-on body.sx-ads #panePpcn [class*="px-sp-"]{color:var(--brand)}
-/* Overview: the ten boxes in two rows of five, fewer on narrow screens */
-html.sx-on body.sx-ads #tBoxes .adx-boxes{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
-@media (max-width:1180px){html.sx-on body.sx-ads #tBoxes .adx-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Overview: six boxes in one row, in the order the money goes; under More, four (23 Dec 2026). Fewer in a row on narrow screens */
+html.sx-on body.sx-ads #tBoxes .adx-boxes{grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+html.sx-on body.sx-ads #tBoxes .adx-extra{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:1180px){html.sx-on body.sx-ads #tBoxes .adx-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}html.sx-on body.sx-ads #tBoxes .adx-extra{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){html.sx-on body.sx-ads #tBoxes .adx-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:420px){html.sx-on body.sx-ads #tBoxes .adx-boxes{grid-template-columns:1fr}}
+@media (max-width:360px){html.sx-on body.sx-ads #tBoxes .adx-boxes{grid-template-columns:1fr}}
 /* a chip in place of a sentence when the data is incomplete ("12 of 13 weeks"; the sentence in its tip) */
 html.sx-on body.sx-ads .adx-chip{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--r-pill);
   background:var(--rev-bg);color:var(--rev-ink);font-weight:600;white-space:nowrap}
@@ -615,7 +616,7 @@ html.sx-on body.sx-ads .main>[id^="pane"]>:is(.sx-under.is-empty,.sx-under:not(:
 html.sx-on body.sx-ads .main>[id^="pane"] .card{padding:var(--sx-pad)}
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,button.adx-box.sta-box,.sd-card,.px-pcard,.kpi){padding:var(--sx-pad)}
 html.sx-on body.sx-ads :is(.sta-boxes,.adx-boxes,.sd-grid,.px-pcards){gap:20px}
-html.sx-on body.sx-ads #tBoxes .adx-boxes,html.sx-on body.sx-ads :is(#paneSt,#panePpch) .sta-sum,html.sx-on body.sx-ads #paneCamp .camps-sum{gap:20px}
+html.sx-on body.sx-ads :is(#paneSt,#panePpch) .sta-sum,html.sx-on body.sx-ads #paneCamp .camps-sum{gap:20px}
 html.sx-on body.sx-ads .sta-scope h3.sta-h{margin-top:28px;margin-bottom:4px}
 
 /* ---- colour: each tile its own ---- */
@@ -667,6 +668,82 @@ html.sx-on body.sx-ads #paneInvguard .sta-msg.ig-both{display:block}
 html.sx-on body.sx-ads .sx-bar{align-items:flex-start}
 @media (max-width:1560px){
   html.sx-on body.sx-ads .sx-bar .sx-search{flex-basis:96px !important;min-width:96px}   /* !important: Deal Calendar's writes its own on the field */
+}
+
+/* ================================================================ 13a. THE OVERVIEW, SIDE BY SIDE (23 Dec 2026, Palak ma'am: "compare side by side, not up and down")
+ * The six boxes and the four under More (ads/ads-charts.js), and the card under the charts with now, before and the change in one row
+ * (ads/side-by-side.js). Colours are the theme's own tokens, light and dark alike. */
+/* ---- the boxes: the change always stands under its figure, and the little lines stand level at the foot, whatever is above them ---- */
+html.sx-on body.sx-ads #tBoxes .adx-boxes{gap:16px}
+html.sx-on body.sx-ads #tBoxes .adx-box{display:flex;flex-direction:column}
+html.sx-on body.sx-ads #tBoxes .adx-v{flex-direction:column;align-items:flex-start;gap:6px}
+html.sx-on body.sx-ads #tBoxes .adx-box .adx-spark{flex:none;margin-top:auto}
+html.sx-on body.sx-ads #tBoxes .adx-note:last-of-type{margin-bottom:8px}
+@media (min-width:1181px) and (max-width:1420px){   /* six in a row on a small laptop */
+  html.sx-on body.sx-ads #tBoxes .adx-main{gap:12px;--sx-kpi-v:24px}
+  html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-main .adx-box{padding:16px 13px}
+}
+@media (max-width:760px){
+  html.sx-on body.sx-ads #tBoxes .adx-boxes{gap:12px;--sx-kpi-v:24px}
+  html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-box{padding:14px}
+}
+/* More: a quiet button under the boxes */
+html.sx-on body.sx-ads #tBoxes .adx-morerow{display:flex;margin:12px 0 0}
+html.sx-on body.sx-ads #tBoxes .adx-moreb{display:inline-flex;align-items:center;gap:8px;height:32px;min-height:32px;padding:0 12px;font-size:12.5px;font-weight:600;color:var(--muted);background:transparent;box-shadow:none}
+html.sx-on body.sx-ads #tBoxes .adx-moreb:hover{color:var(--ink);background:var(--hover)}
+html.sx-on body.sx-ads #tBoxes .adx-moreb:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on body.sx-ads #tBoxes .adx-moreb::after{content:"";width:6px;height:6px;margin-top:-3px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg)}
+html.sx-on body.sx-ads #tBoxes .adx-moreb[aria-expanded="true"]::after{margin-top:3px;transform:rotate(225deg)}
+html.sx-on body.sx-ads #tBoxesMore{margin-top:12px}
+
+/* ---- the card ---- */
+html.sx-on body.sx-ads .main>#paneTrends>#tSide{margin-top:var(--sx-gap)}
+html.sx-on body.sx-ads #tSide .ts-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:36px;margin-bottom:12px}
+html.sx-on body.sx-ads #tSide .ts-head .ui-card-title{margin:0}
+html.sx-on body.sx-ads #tSide .ts-none{margin:0;font-size:13px}
+html.sx-on body.sx-ads #tSide .ts-cmp{display:inline-flex;align-items:center;gap:8px;margin:0 0 0 auto;font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads #tSide .ts-cmp>span{white-space:nowrap}
+html.sx-on body.sx-ads #tSide .ts-cmp>b{font-weight:600;color:var(--ink)}
+html.sx-on body.sx-ads #tSide .ts-cmp select{width:auto;max-width:100%;height:var(--sx-ctl-h);min-height:var(--sx-ctl-h);margin:0;padding:0 34px 0 12px;font-size:13px;font-weight:600;border-color:var(--sx-ctl-line)}
+/* ---- the table: four columns, the one for now in the brand's tint from top to foot ---- */
+html.sx-on body.sx-ads #tSide .ts-t{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0}
+html.sx-on body.sx-ads #tSide .ts-t :is(td,th){height:48px;box-sizing:border-box;padding:6px 20px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;vertical-align:middle;
+  font-size:14px;font-weight:500;letter-spacing:normal;text-transform:none;line-height:1.35;white-space:normal;color:var(--ink);font-variant-numeric:tabular-nums}
+html.sx-on body.sx-ads #tSide .ts-t :is(td,th).num{text-align:right}
+html.sx-on body.sx-ads #tSide .ts-t :is(td,th):first-child{width:32%;padding-left:12px}
+html.sx-on body.sx-ads #tSide .ts-t :is(td,th):last-child{padding-right:12px}
+html.sx-on body.sx-ads #tSide .ts-t th:nth-child(4){width:18%}
+html.sx-on body.sx-ads #tSide .ts-t thead th{height:56px;font-size:13px;color:var(--muted);background:var(--soft)}
+html.sx-on body.sx-ads #tSide .ts-t thead th b{display:block;font-weight:650;color:var(--ink)}
+html.sx-on body.sx-ads #tSide .ts-t thead th small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+html.sx-on body.sx-ads #tSide .ts-t tbody th{font-weight:600}
+html.sx-on body.sx-ads #tSide .ts-t tbody td b{font-weight:700}
+html.sx-on body.sx-ads #tSide .ts-t td.ts-now{background:color-mix(in srgb,var(--brand-bg) 60%,var(--card))}
+html.sx-on body.sx-ads #tSide .ts-t thead th.ts-now{background:var(--brand-bg)}
+html.sx-on body.sx-ads #tSide .ts-t tr.ts-grp th{height:36px;padding-top:12px;padding-bottom:4px;font-size:12px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+html.sx-on body.sx-ads #tSide .ts-t tbody tr:last-child>*{border-bottom:0}
+html.sx-on body.sx-ads #tSide .ts-t th .adx-chip{margin-left:8px;font-size:12px;vertical-align:middle}
+/* organic share: the line people look for, in a tint of its own, each figure with its bar */
+html.sx-on body.sx-ads #tSide .ts-t tr.ts-key>*{background:color-mix(in srgb,var(--brand) 7%,var(--card))}
+html.sx-on body.sx-ads #tSide .ts-t tr.ts-key>td.ts-now{background:color-mix(in srgb,var(--brand) 16%,var(--card))}
+html.sx-on body.sx-ads #tSide .ts-bar{display:inline-block;width:clamp(36px,7vw,96px);height:6px;margin-right:12px;border-radius:3px;vertical-align:middle;
+  background:linear-gradient(var(--brand),var(--brand)) 0 0/var(--w) 100% no-repeat,color-mix(in srgb,var(--ink) 12%,var(--card))}
+html.sx-on body.sx-ads #tSide .ts-t .pk-chg{white-space:nowrap}
+html.sx-on body.sx-ads #tSide .ts-t .pk-chg::before{display:none}
+/* from a box above: its line lights up for a moment */
+html.sx-on body.sx-ads #tSide .ts-t tr.adx-flash>*{animation:adx-rowflash 2.6s ease-out}
+@media (prefers-reduced-motion:reduce){html.sx-on body.sx-ads #tSide .ts-t tr.adx-flash>*{animation:none;box-shadow:inset 0 0 0 100vmax color-mix(in srgb,var(--brand) 14%,transparent)}}
+html.sx-on body.sx-ads #tSide .ts-foot{display:flex;justify-content:flex-end;margin-top:12px}
+html.sx-on body.sx-ads #tSide .ts-xl{height:32px;min-height:32px;padding:0 12px;font-size:12.5px;font-weight:600}
+@media (max-width:640px){
+  html.sx-on body.sx-ads #tSide .ts-cmp{margin-left:0}
+  html.sx-on body.sx-ads #tSide .ts-t :is(td,th){padding:6px;font-size:13px}
+  html.sx-on body.sx-ads #tSide .ts-t :is(td,th):first-child{width:29%;padding-left:4px}
+  html.sx-on body.sx-ads #tSide .ts-t :is(td,th):last-child{padding-right:4px}
+  html.sx-on body.sx-ads #tSide .ts-t th:nth-child(4){width:22%}
+  html.sx-on body.sx-ads #tSide .ts-t thead th{font-size:12px;vertical-align:bottom}
+  html.sx-on body.sx-ads #tSide .ts-t th .adx-chip{height:auto;margin:2px 0 0;padding:0 6px;white-space:normal}
+  html.sx-on body.sx-ads #tSide .ts-bar{display:none}
 }
 
 /* ================================================================ 13. PRODUCT PERFORMANCE THAT FITS (22 Dec 2026, Palak ma'am's comments)
