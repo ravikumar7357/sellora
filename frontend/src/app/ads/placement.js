@@ -811,7 +811,7 @@ function tSeries(o) {
  *   This month             the same days of last month
  *   Last month             the month before it, whole
  *   Custom dates           as many days just before
- * "Compare with" (over the side-by-side table, tCmpList) can swap that for the days just before, or the same days 4 weeks ago.
+ * "Compare with" (over the side-by-side table, tCmpList) can swap that for the days just before, or for last month (4 weeks back).
  * Only the days with figures count: a range whose last days have none (Amazon's ads or sessions still to come) is compared
  * over the days it has, with the same days of the stretch before. */
 // The same day n months earlier; a month's last day stays the last day (30 Sep → 31 Aug), any other never passes it.
@@ -829,20 +829,24 @@ function tRangeLen() {
   if (r.from) return Math.round((Date.parse(r.to) - Date.parse(r.from)) / 864e5) + 1;
   return T_GRAN === 'day' ? r.n : T_GRAN === 'week' ? r.n * 7 : 0;
 }
-// The choices for the page's range, [key, words], its own first. Always as many days as the range has, so the sums can be compared.
+/* The choices for the page's range, [key, words], its own first. Always as many days as the range has, so the sums can be compared.
+ * EVERYDAY WORDS (Vishesh, 23 Dec 2026): "Last week", "Day before", "Last month", each with its days beside it on the page. "Last month"
+ * is 4 weeks back, so a Monday stands beside a Monday; for "This month" it is the same dates of last month. */
 function tCmpList() {
-  const r = tRange(), n = tRangeLen(), before = n === 1 ? 'The day before' : `The ${n} days before`, w4 = ['w4', 'Same days 4 weeks ago'];
-  if (tOneDay()) return [['', 'Same day last week'], ['before', before], ['w4', 'Same day 4 weeks ago']];
-  if (r.mtd) return [['', n === 1 ? 'Same day last month' : 'Same days last month'], ['before', before]];
-  if (r.lm) return [['', 'The month before']];
-  const own = ['', r.from || T_GRAN === 'day' ? before : r.n === 1 ? `The ${T_GRAN} before` : `The ${r.n} ${T_GRAN}s before`];
+  const r = tRange(), n = tRangeLen(), before = n === 1 ? 'Day before' : n === 7 ? 'Week before' : `${n} days before`, w4 = ['w4', 'Last month'];
+  if (tOneDay()) return [['', 'Last week'], ['before', before], w4];
+  if (r.mtd) return [['', 'Last month'], ['before', before]];
+  if (r.lm) return [['', 'Month before']];
+  const own = ['', r.from || T_GRAN === 'day' ? before : r.n === 1 ? `${T_GRAN.charAt(0).toUpperCase() + T_GRAN.slice(1)} before` : `${r.n} ${T_GRAN}s before`];
   return n && n < 28 ? [own, w4] : [own];                          // 28 days or more: the 4 weeks before would share days with the range
 }
+// A choice in a sentence: "last week", "the day before", "the 14 days before".
+const tCmpSaid = w => (/^Last /.test(w) ? '' : 'the ') + w.charAt(0).toLowerCase() + w.slice(1);
 // The one in use: the pick, where the range on screen offers it.
 const tCmp = () => (tCmpList().some(x => x[0] === T_CMP) ? T_CMP : '');
-// The days { from, to } of the page's range are compared with.
-function tBefore(days) {
-  const r = tRange(), by = f => ({ from: f(days.from), to: f(days.to) }), c = tCmp();
+// The days { from, to } of the page's range are compared with. c: another choice than the one in use (its days in the list).
+function tBefore(days, c = tCmp()) {
+  const r = tRange(), by = f => ({ from: f(days.from), to: f(days.to) });
   if (c === 'w4') return by(d => sdShift(d, -28));
   if (c === 'before') return by(d => sdShift(d, -tRangeLen()));
   if (tOneDay()) return by(d => sdShift(d, -7));
@@ -1096,10 +1100,10 @@ function tSpanFit(from, n, to, min) {
   const list = (T_SPANS[to] || T_SPANS.week).filter(v => v >= (min || 1));
   return list.reduce((b, v) => (Math.abs(v - want) < Math.abs(b - want) ? v : b), list[0]);
 }
-// The options of a "Last N" list for period g, with n chosen, from min up: "Last full week" (1), "Last 26 weeks"…
+// The options of a "Last N" list for period g, with n chosen, from min up: "Last week" (1, the last full one), "Last 26 weeks"…
 function tSpanOptions(g, n, min) {
   return (T_SPANS[g] || T_SPANS.week).filter(v => v >= (min || 1)).map(v => `<option value="${v}"${v === n ? ' selected' : ''}>`
-    + `${v === 1 ? (g === 'day' ? 'Yesterday' : 'Last full ' + g) : `Last ${v} ${g}s`}</option>`).join('')
+    + `${v === 1 ? (g === 'day' ? 'Yesterday' : g === 'week' ? 'Last week' : 'Last full ' + g) : `Last ${v} ${g}s`}</option>`).join('')
     + (min > 1 ? '' : `<option value="mtd"${n === 'mtd' ? ' selected' : ''}>This month</option><option value="lm"${n === 'lm' ? ' selected' : ''}>Last month</option>`)
     + `<option value="custom"${n === 'custom' ? ' selected' : ''}>Custom dates…</option>`;
 }
@@ -1153,19 +1157,20 @@ function tDatesFill(f, t, r) {
   if (!f.value) f.value = (r && r.from) || b.from;
   if (!t.value) t.value = (r && r.to) || b.to;
 }
-// How the page's stretch reads: "last 26 weeks" — or, for "Last 1", "the last full week" / "yesterday". When yesterday's sales
-// are not in, the day on screen is the last one that has them (tSeries), and it is not called yesterday.
+// How the page's stretch reads: "last 26 weeks" — or, for "Last 1", "last week" / "yesterday". When yesterday's sales
+// are not in, the day on screen is the last one that has them (tSeries), and it is not called yesterday; the same for a week.
 const tBehind = () => tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value]);
+const tWeekBehind = () => { const e = tSalesEnd(tInView()); return !!e && e < sdShift(wKeyOfDate(sdToday()), -1); };
 function tSpanName(n) {
   const r = tRange();
   if (r.mtd) return 'this month';
   if (r.lm) return 'last month';
   if (r.from) return tRangeText(r);
-  if (r.n === 1) return T_GRAN !== 'day' ? 'the last full ' + T_GRAN : tBehind() ? 'the last day with sales' : 'yesterday';
+  if (r.n === 1) return T_GRAN === 'week' && !tWeekBehind() ? 'last week' : T_GRAN !== 'day' ? 'the last full ' + T_GRAN : tBehind() ? 'the last day with sales' : 'yesterday';
   return `last ${n} ${T_GRAN}${n === 1 ? '' : 's'}`;
 }
 /* Stage 5: the Ads pages' date ranges on the Overview, each one of the page's own period and "Last N": Yesterday = Day ·
- * Last 1, 7–60 days = Day · Last n, Last full week = Week · Last 1, This month = Day · its days from the 1st, 13 weeks = Week ·
+ * Last 1, 7–60 days = Day · Last n, Last week = Week · Last 1 (the last full one), This month = Day · its days from the 1st, 13 weeks = Week ·
  * Last 13 (twelve full weeks and this one to yesterday); and last month whole, this page's own (lm). A chip shows the days it reads
  * (the store's own periods, as the boxes count them); picking one sets the period and the stretch, and keeps it for the visit. */
 const T_RANGE = { y: ['day', 1], 7: ['day', 7], 14: ['day', 14], 30: ['day', 30], 60: ['day', 60], lw: ['week', 1], month: ['day', 'mtd'], '13w': ['week', 13], lm: ['day', 'lm'] };

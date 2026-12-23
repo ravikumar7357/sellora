@@ -18,6 +18,9 @@
  * Main functions: adsDaysTxt, adsWhen, adsFinalTxt, adsFresh, adsAsking, adsFreshAsk. */
 
 /* ---------- the dates in words ---------- */
+// The page kit's list of ranges (core/page-kit.js PK_RANGES, used by the Advertising pages only) calls it "Last full week": here it is "Last
+// week" (Vishesh, 23 Dec 2026: everyday words), with its days, a Sunday to a Saturday, on the button.
+if (typeof PK_RANGES !== 'undefined') PK_RANGES.filter(r => r[0] === 'lw').forEach(r => { r[1] = 'Last week'; });
 // "1 to 20 Dec", "23 Nov to 21 Dec", "Sun 20 Dec" (one day, with its weekday), "28 Dec '25 to 3 Jan" (another year is named).
 function adsDaysTxt(from, to) {
   if (!from) return '';

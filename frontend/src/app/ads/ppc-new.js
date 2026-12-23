@@ -208,10 +208,10 @@ const PX_DATES = {
   d30:    ['30 days', t => [sdShift(t, -30), sdShift(t, -1)]],
   // WHOLE Sunday–Saturday weeks (12 Nov). Amazon's sessions come one report per brand per such week, so these
   // are the ranges where Sessions and Unit session % fill in — every other chip shows "—" there.
-  lwk:    ['Last full week', t => [sdShift(wKeyOfDate(t), -7), sdShift(wKeyOfDate(t), -1)]],
+  lwk:    ['Last week', t => [sdShift(wKeyOfDate(t), -7), sdShift(wKeyOfDate(t), -1)]],
   w4:     ['Last 4 weeks', t => [sdShift(wKeyOfDate(t), -28), sdShift(wKeyOfDate(t), -1)]],
   w13:    ['13 weeks', t => [sdShift(wKeyOfDate(t), -91), sdShift(wKeyOfDate(t), -1)], '13 whole Sunday–Saturday weeks, up to last Saturday'],
-  month:  ['This month', t => [t.slice(0, 8) + '01', sdShift(t, -1)], 'The 1st to yesterday, compared with the same days of last month'],
+  month:  ['This month', t => [t.slice(0, 8) + '01', sdShift(t, -1)], 'The 1st to yesterday, compared with the same dates last month'],
   lmonth: ['Last month', t => {
     const e = sdShift(t.slice(0, 8) + '01', -1);
     return [e.slice(0, 8) + '01', e];
@@ -1741,7 +1741,7 @@ function pxDateLiveHtml(a, b) {
   const old = WDAY.from && lo < WDAY.from;
   const row = (k, v) => `<span><small>${k}</small><b>${v}</b></span>`;
   return row('You will see', `${pxEsc(pxFmtRange(lo, hi))} · ${n} day${n === 1 ? '' : 's'}`)
-    + row('Compared with', hi >= t ? 'nothing until today is over' : `${pxEsc(pxFmtRange(plo, phi))} · ${n === 1 ? 'the same day last week' : `the same ${n} days just before`}`)
+    + row('Compared with', hi >= t ? 'nothing until today is over' : `${pxEsc(pxFmtRange(plo, phi))} · ${n === 1 ? 'last week' : `the ${n} days before`}`)
     + `<span class="px-dnote">${whole ? '✓ Whole Sunday–Saturday weeks: Sessions and Unit session % fill in.' : 'Sessions and Unit session % stay empty — they exist only for whole Sunday–Saturday weeks.'}`
     + (old ? ` Before ${pxEsc(pxDM(WDAY.from))} only whole weeks can be shown.` : '') + '</span>';
 }
@@ -2130,7 +2130,7 @@ function pxCmp(ctx) {
   const why = sp && sp.hi >= t ? 'the dates include today, which is not finished, so nothing is compared until it is'
     : 'nothing is stored for the days just before these, so there is nothing to compare with';
   const days = n === 1 ? '1 day' : n + ' days';
-  return { d, p, n, why, days, rel: sp && sp.mon ? 'the same days of last month' : n === 1 ? 'the same day last week' : `the same ${days} just before` };
+  return { d, p, n, why, days, rel: sp && sp.mon ? 'the same dates last month' : n === 1 ? 'last week' : `the ${days} before` };
 }
 // "compared with …" in a sentence, or why nothing is.
 const pxCmpTxt = c => (c.p ? `compared with <b>${pxEsc(c.p)}</b> — ${c.rel}` : `not compared: ${c.why}`);
@@ -2218,9 +2218,9 @@ function pxDatesNote(ctx) {
   return `<p>The dates drive everything between the toolbar and the end of the table: the six boxes, the table and the chart. Now: <b>${pxEsc(c.d)}</b>${c.n ? ` (${c.days})` : ''}.</p>`
     + `<p>They are ${pxCmpTxt(c)}. That is what every change and Falling / Growing use.</p>`
     + '<ul><li><b>Every range ends yesterday</b>, the last finished day: <b>Yesterday, 7 / 14 / 30 days</b> (the page opens on 7 days).</li><li><b>Today</b> — so far, never compared until it is over.</li>'
-    + '<li><b>This month</b> — the 1st to yesterday, against the same days of last month; <b>Last month</b> — the whole of it.</li>'
+    + '<li><b>This month</b> — the 1st to yesterday, against the same dates last month; <b>Last month</b> — the whole of it.</li>'
     + '<li>When the ad report stops a day earlier than the dates, the ad figures are compared over the days it covers, on both sides.</li>'
-    + `<li><b>Custom ▾</b> — any From / To. <b>Last full week</b>, <b>Last 4 weeks</b> and <b>13 weeks</b> are whole Sunday–Saturday weeks, the only dates with Sessions and Unit session %.</li></ul>`
+    + `<li><b>Custom ▾</b> — any From / To. <b>Last week</b>, <b>Last 4 weeks</b> and <b>13 weeks</b> are whole Sunday–Saturday weeks, the only dates with Sessions and Unit session %.</li></ul>`
     + `<p>Day-by-day figures start on <b>${WDAY.from ? pxEsc(pxFmtRange(WDAY.from, WDAY.from)) : '—'}</b>; before that only whole weeks can be shown. <b>Split into columns</b> puts the same kind of dates side by side.</p>`;
 }
 // Hold the in-table breakdown to the table's visible width, so it never scrolls sideways with the columns.
@@ -2440,7 +2440,7 @@ function pxRecsCard(ctx) {
   const sub = `${pxEsc(R.dTxt)}${R.fellBack ? ' (the last 7 complete days — the dates in view are not 7+ finished days)' : ''} · ${pxEsc(brandTxt)} · ${R.live} products · ${R.found.length} suggestion${R.found.length === 1 ? '' : 's'} from ${R.checks} checks`;
   const chips = R.found.length ? Object.keys(PX_SEV).filter(k => n[k]).map(k => `<span class="adh-chip adh-${k}"><i class="adh-dot"></i>${n[k]} ${PX_SEV[k].t}</span>`).join('')
     : '<span class="adh-chip adh-ok"><i class="adh-dot"></i>All clear</span>';
-  const urg = f0 ? `<span class="adh-urg adh-${f0.sev}"><span class="adh-urgl">Top suggestion</span><span class="adh-urga">${pxEsc(f0.title)} — ${pxEsc(f0.act)}</span></span>`
+  const urg = f0 ? `<span class="adh-urg adh-${f0.sev}"><span class="adh-urgl">Top Recommendation</span><span class="adh-urga">${pxEsc(f0.title)} — ${pxEsc(f0.act)}</span></span>`
     : '<span class="adh-urg adh-ok"><span class="adh-urgl">All clear</span><span class="adh-urga">Nothing to suggest for these products and dates.</span></span>';
   const sum = `<summary class="adh-sum"><span class="adh-ico">${PX_BULB}</span><span class="adh-tt"><b>Recommendations${pxI('recs', 'Recommendations', `<p>Nine checks, product by product, over the parents and stand-alone listings in view (${pxEsc(brandTxt)}${PX.q.trim() ? ', searched' : ''}) — never discontinued or inactive ones.</p><p>Figures are for <b>${pxEsc(R.dTxt)}</b>${R.fellBack ? ' — the last 14 finished days, because the dates in view are not 7 or more finished days' : ', the dates in view'}; “before” means <b>${pxEsc(R.pTxt)}</b>, the same number of days just before. Stock is Listing Health’s FBA stock now, against the units sold in the last 30 days.</p><ul><li><b>Critical</b> — sales stopped.</li><li><b>High</b> — stock out on selling sizes, ACoS 55%+, ad spend with no ad sales.</li><li><b>Medium</b> — falling 30%+, under 2 weeks of stock, clicks that rarely convert.</li><li><b>Low</b> — room to grow through ads, products selling on their own.</li></ul><p>Each one opens to its products; click a product for its “Why did it move?”. Nothing here changes anything — they are suggestions.</p>`)}</b><small>${sub}</small></span>`
     + `<span class="adh-chips" title="${pxEsc(Object.values(PX_SEV).map(s => s.t + ': ' + s.tip).join('\n'))}">${chips}</span><span class="adh-chevw">${PX_CHEV}</span>${urg}</summary>`;
@@ -2452,9 +2452,9 @@ function pxRecsCard(ctx) {
     + `<div class="adh-bar adh-sevbar">${Object.keys(PX_SEV).filter(k => n[k]).map(k => `<i class="adh-${k}" style="flex:${n[k]}"></i>`).join('')}</div>`
     + `<div class="adh-sevs">${Object.keys(PX_SEV).filter(k => n[k]).map(k => `<span><i class="adh-dot adh-${k}"></i>${n[k]} ${PX_SEV[k].t.toLowerCase()}</span>`).join('') || '<span>nothing to suggest</span>'}</div></div>`
     // Window and scope after the label (Stage 4): the recommendation's calendar days and the brand(s) in view.
-    + `<div class="adh-stat adh-crit"><div class="adh-sl">Money at stake${adsKit(() => pkScope(pkWinTxt(pkWinKind(R.plan.hi), R.plan.lo, R.plan.hi), pkBrandsTxt(PX.brand)))}</div><b>${pxMoney(lossV)}</b><div class="adh-sn">sales lost or stopped, ad spend over a 35% ACoS, and ad spend with no ad sale</div></div>`
+    + `<div class="adh-stat adh-crit"><div class="adh-sl">Money at stake${adsKit(() => pkScope(adsWinTxt(pkWinKind(R.plan.hi), R.plan.lo, R.plan.hi), pkBrandsTxt(PX.brand)))}</div><b>${pxMoney(lossV)}</b><div class="adh-sn">sales lost or stopped, ad spend over a 35% ACoS, and ad spend with no ad sale</div></div>`
     + `<div class="adh-stat ${oosF ? 'adh-high' : 'adh-ok'}"><div class="adh-sl">Sizes out of stock</div><b>${oosF ? pxN(oosF.money.v) : 0}</b><div class="adh-sn">selling sizes at 0 FBA stock now</div></div></div>`;
-  const top = f0 ? `<div class="adh-urgent adh-${f0.sev}"><div class="adh-ul">${pxPill(f0.sev)}<span>Top suggestion · ${pxEsc(f0.cat)}</span></div><div class="adh-ua">${pxEsc(f0.act)}</div><div class="adh-uw">${pxEsc(f0.title)}. ${pxEsc(f0.why)}</div></div>` : '';
+  const top = f0 ? `<div class="adh-urgent adh-${f0.sev}"><div class="adh-ul">${pxPill(f0.sev)}<span>Top Recommendation · ${pxEsc(f0.cat)}</span></div><div class="adh-ua">${pxEsc(f0.act)}</div><div class="adh-uw">${pxEsc(f0.title)}. ${pxEsc(f0.why)}</div></div>` : '';
   const list = R.found.map((f, i) => {
     const rows = f.rows.slice(0, PX.recAll.has(f.id) ? 200 : 6);
     const tbl = `<table class="adh-t px-rt"><thead><tr>${f.cols.map((c, j) => `<th${j ? ' class="num"' : ''}>${c}</th>`).join('')}<th><span class="sr-only">Details</span></th></tr></thead><tbody>`

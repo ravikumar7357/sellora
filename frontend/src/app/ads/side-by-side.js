@@ -9,7 +9,8 @@
  * comparison as the boxes and the words beside the date buttons. So a range whose last day has no ad figures yet compares its ad
  * figures over the days that have them, on both sides, and a chip says so. Days before that are not all held: a dash, with the reason
  * in its tip, never a part of them.
- * COMPARE WITH (tCmpList, ads/placement.js): the range's own days before, or another stretch as long. It changes the whole page.
+ * COMPARE WITH (tCmpList, ads/placement.js): the range's own days before, or another stretch as long, each choice with its days: "Last
+ * week (Mon 14 Dec)". It changes the whole page.
  * Only reads what the page holds; nothing is asked for and nothing is saved.
  * Main functions: tSideRows, tSideDraw, tSideSheet, tSideHas. */
 
@@ -21,7 +22,7 @@ const T_SIDE = [
 // Has a measure a line in the table? (a box with one opens it)
 const tSideHas = k => T_SIDE.some(g => g[1].some(m => m[0] === k));
 // The ranges' names over the first column; any other stretch is called as the page calls it (tSpanName).
-const T_SIDE_NOW = { y: 'Yesterday', 7: '7 days', 14: '14 days', 30: '30 days', 60: '60 days', lw: 'Last full week', month: 'This month', '13w': '13 weeks', lm: 'Last month' };
+const T_SIDE_NOW = { y: 'Yesterday', 7: '7 days', 14: '14 days', 30: '30 days', 60: '60 days', lw: 'Last week', month: 'This month', '13w': '13 weeks', lm: 'Last month' };
 const tCap = t => t.charAt(0).toUpperCase() + t.slice(1);
 
 /* The figures of any measures, side by side: { now, was } (the two stretches of days, by the sales; was null when the days before are not
@@ -52,12 +53,14 @@ function tSideDraw(A, salesEnd) {
   }
   const T = tSideRows(A, salesEnd, T_SIDE.flatMap(g => g[1].map(m => m[0]))), list = tCmpList(), cur = tCmp(), words = list.find(x => x[0] === cur)[1];
   const key = tRangeKey(), behind = key === 'y' && tBehind();
-  const nowName = behind ? 'Last day with sales' : T_SIDE_NOW[key] || tCap(tSpanName(A.keys.length)), wasName = key === 'month' && !cur ? 'Last month' : tCap(words.replace(/^The /, ''));
+  const nowName = behind ? 'Last day with sales' : key === 'lw' && tWeekBehind() ? 'Last full week' : T_SIDE_NOW[key] || tCap(tSpanName(A.keys.length));
   // a range of own dates is named by its days already: not twice
   const days = d => (d ? adsEsc(adsDaysTxt(d.from, d.to)) : ''), own = !behind && !T_SIDE_NOW[key] && !!tRange().from;
+  // a choice and its days: "Last week (Mon 14 Dec)"
+  const withDays = (w, k) => { const d = T.now && tBefore(T.now, k); return adsEsc(w) + (d ? ` (${days(d)})` : ''); };
   const pick = list.length > 1
-    ? `<label class="ts-cmp"><span>Compare with</span><select id="tCmpSel">${list.map(([k, w]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${adsEsc(w)}</option>`).join('')}</select></label>`
-    : `<span class="ts-cmp ts-one"><span>Compared with</span><b>${adsEsc(words.charAt(0).toLowerCase() + words.slice(1))}</b></span>`;
+    ? `<label class="ts-cmp"${list.some(x => x[0] === 'w4') ? ' title="Last month is 4 weeks back, so the weekdays are the same"' : ''}><span>Compare with</span><select id="tCmpSel">${list.map(([k, w]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${withDays(w, k)}</option>`).join('')}</select></label>`
+    : `<span class="ts-cmp ts-one"><span>Compared with</span><b>${withDays(tCmpSaid(words), cur)}</b></span>`;
   // what the ad figures cover, when that is not the same days as the sales
   const adTip = T.ads ? `Ad figures, ad sales, organic sales and organic share: ${adsDaysTxt(T.ads.now.from, T.ads.now.to)} against ${adsDaysTxt(T.ads.was.from, T.ads.was.to)}, the days that have them`
     : T.adNow ? `There are ad figures from ${adsDaysTxt(T.adNow.from, T.adNow.to)} only` : '';
@@ -77,7 +80,7 @@ function tSideDraw(A, salesEnd) {
   };
   el.innerHTML = `<div class="ts-head"><b class="ui-card-title">Compare side by side</b>${chip}${spOnly}${pick}</div>`
     + `<table class="ts-t"><thead><tr><th scope="col">Measure</th><th scope="col" class="num ts-now"><b>${adsEsc(own ? 'Your own dates' : nowName)}</b><small>${days(T.now)}</small></th>`
-    + `<th scope="col" class="num"><b>${adsEsc(wasName)}</b><small>${T.was ? days(T.was) : 'not all held'}</small></th><th scope="col" class="num">Change</th></tr></thead><tbody>`
+    + `<th scope="col" class="num"><b>${adsEsc(words)}</b><small>${T.was ? days(T.was) : 'not all held'}</small></th><th scope="col" class="num">Change</th></tr></thead><tbody>`
     + T_SIDE.map(([g, list1]) => `<tr class="ts-grp"><th scope="colgroup" colspan="4">${g}</th></tr>${list1.map(line).join('')}`).join('')
     + `</tbody></table><div class="ts-foot"><button type="button" class="ghost ts-xl" title="Now, before and the change of every measure, and each ${T_GRAN} on its own line">All ${T_ROWS.length} measures in Excel</button></div>`;
 }

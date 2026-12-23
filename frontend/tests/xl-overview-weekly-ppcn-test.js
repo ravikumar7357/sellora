@@ -431,8 +431,8 @@ function yoySandbox(now) {
     O.run('ADSH.draw()');
     for (let i = 0; i < 20; i++) await tick();
     const sk = O.els.tStake.innerHTML, F = O.run('ADS_FIG.v');
-    ok('Overview: Money at stake says its window and scope ("settled 14 Oct–12 Nov · both brands"), the same days as Search Term Analysis',
-      /Money at stake<span class="pk-scope"> · settled 14 Oct–12 Nov · both brands<\/span>/.test(sk) && F.from === '2026-10-14' && F.to === '2026-11-12', (/Money at stake.{0,120}/.exec(sk) || [''])[0]);
+    ok('Overview: Potential Budget Recovery says its window and scope ("final figures 14 Oct–12 Nov · both brands"), the same days as Search Term Analysis',
+      /Potential Budget Recovery<span class="pk-scope"> · final figures 14 Oct–12 Nov · both brands<\/span>/.test(sk) && F.from === '2026-10-14' && F.to === '2026-11-12', (/Potential Budget Recovery.{0,120}/.exec(sk) || [''])[0]);
     // UI 1: the page kit's Money at stake chip, "+ $100 not judged", what it is in its tip
     ok(`…and "+ $100 not judged" (Search Term Analysis's small terms: $${F.small})`, F.small === 100 && /<span class="pk-stake-chip pk-stake-nj" title="Not judged: [^"]*">\+ \$100 not judged<\/span>/.test(sk));
     ok('…the "Data as of" bar says it beside Money at stake', /<b class="ads-asof-stake">\$121<\/b> <span class="ads-asof-small"[^>]*>\+ \$100 in small terms not judged yet<\/span>/.test(O.els.tAsOf.innerHTML));
@@ -450,8 +450,8 @@ function yoySandbox(now) {
     catalog(X);
     X.run(`PX.brand = 'ALL'; PX.level = 'parent'; PX.mode = 'range'; PX.dkey = 'c7'; PX.q = ''; PX.chip = 'all'; PX.par = ''; PX.recOpen = true; pxRender()`);
     const pl = X.run('[PX.recLast.plan.lo, PX.recLast.plan.hi]');
-    ok('Product Performance: Money at stake says its days and brands ("calendar 23 Nov–29 Nov · both brands", the recommendations\' week)', pl.join() === '2026-11-23,2026-11-29'
-      && /Money at stake<span class="pk-scope"> · calendar 23 Nov–29 Nov · both brands<\/span><\/div><b>\$70<\/b>/.test(X.els.panePpcn.innerHTML), pl);
+    ok('Product Performance: Money at stake says its days and brands ("23 Nov–29 Nov · both brands", the recommendations\' week)', pl.join() === '2026-11-23,2026-11-29'
+      && /Money at stake<span class="pk-scope"> · 23 Nov–29 Nov · both brands<\/span><\/div><b>\$70<\/b>/.test(X.els.panePpcn.innerHTML), pl);
   }
   console.log('== Stage 4: Live vs Last Year and PPC & Organic: window and scope after the money labels ==');
   {
@@ -488,7 +488,7 @@ function yoySandbox(now) {
     for (let i = 0; i < 20; i++) await tick();
     const seg = O.els.tRangeSeg.innerHTML;
     ok('the range row: the eight ranges in order, then Last month, each a chip with its own days (or off, saying why)', (seg.match(/<button/g) || []).length === 9
-      && ['Yesterday', '7 days', '14 days', '30 days', '60 days', 'Last full week', 'This month', '13 weeks', 'Last month'].every((t, i, a) => i === 0 || seg.indexOf('>' + t) > seg.indexOf('>' + a[i - 1])) && /data-trange="7"[^>]*>7 days<small class="pk-chipd">calendar /.test(seg), seg.slice(0, 300));
+      && ['Yesterday', '7 days', '14 days', '30 days', '60 days', 'Last week', 'This month', '13 weeks', 'Last month'].every((t, i, a) => i === 0 || seg.indexOf('>' + t) > seg.indexOf('>' + a[i - 1])) && /data-trange="7"[^>]*>7 days<small class="pk-chipd">calendar /.test(seg), seg.slice(0, 300));
     O.run(`tRangePick('13w')`);
     ok('…"13 weeks" picked: the period is Week, the stretch 13, and it is the visit\'s range for the other Ads pages', O.run('T_GRAN') === 'week' && String(O.els.tSpan.value) === '13' && O.run('pkRangeGet()') === '13w' && O.run('tRangeKey()') === '13w');
     O.run(`tRangePick('7')`);

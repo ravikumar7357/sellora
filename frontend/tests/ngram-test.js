@@ -399,9 +399,9 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     C.ST_RL.where = 'local';
     C.renderSt();
     const btn = $('stMsg').innerHTML;
-    ok('one summary line: the window, both brands complete, the notes', /Data: settled 14 Oct – 12 Nov/.test(strip(btn)) && /✓ both brands complete/.test(btn) && /2 notes/.test(strip(btn)) /* the data-check row, and this browser only */, strip(btn).slice(0, 200));
+    ok('one summary line: the window, both brands complete, the notes', /Data: final figures 14 Oct – 12 Nov/.test(strip(btn)) && /✓ both brands complete/.test(btn) && /2 notes/.test(strip(btn)) /* the data-check row, and this browser only */, strip(btn).slice(0, 200));
     ok('a button with aria-expanded and aria-controls, closed at first', /<button type="button" class="ghost sta-stat" aria-expanded="false" aria-controls="stMsgP">/.test(btn) && /id="stMsgP" class="sta-more-f sta-msg sta-stat-p hide"/.test(btn));
-    ok('the panel holds every line, as before', /Judged on <b>settled clicks/.test(btn) && /kept in this browser only/.test(btn) && /Amazon data:/.test(btn));
+    ok('the panel holds every line, as before', /Judged on <b>final figures/.test(btn) && /kept in this browser only/.test(btn) && /Amazon data:/.test(btn));
     // Opened by hand: remembered on this device.
     const click = () => $('stMsg').listeners.click.forEach(f => f({ target: { closest: s => (s === 'button.sta-stat' ? { setAttribute() {}, querySelector: () => ({}) } : null) } }));
     click();
@@ -432,11 +432,11 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     ok('1-word patterns by spend, quoted, with tag badges', /"plastic"/.test(t) && !/"plastic table"/.test(t) && t.indexOf('"ridhi"') < t.indexOf('"plastic"') && /Brand term/.test(t), strip(t).slice(0, 200));
     ok('the columns of the brief', /N-gram.*Classification.*Search terms.*Clicks.*Ad spend.*Ad sales.*Orders.*ACoS.*CVR.*Campaigns.*Converting terms.*Next step/.test(strip(t.slice(0, t.indexOf('</thead>')))));
     ok('Negate and Harvest buttons, Lower bids instead on the brand term', /Negate in 2 campaigns/.test(t) && /Harvest best term/.test(t) && /Lower bids instead/.test(t));
-    ok('the four boxes', ['Waste patterns', 'Winner patterns', 'Mixed', 'Needs data'].every(x => $('ngBoxes').innerHTML.includes(x)));
+    ok('the four boxes', ['Burning Money', 'Worth Scaling', 'Mixed', 'Needs data'].every(x => $('ngBoxes').innerHTML.includes(x)));
     ok('the bar (Stage 5: a class is picked with the boxes only): the two kinds of Waste and the Protected only toggle, with counts; no class chips', /data-wk="waste-ns"[^>]*>no sales<span>\d+<\/span>/.test($('ngActBar').innerHTML)
       && /data-prot="1"[^>]*>Protected only<span>\d+<\/span>/.test($('ngActBar').innerHTML) && !/data-a=/.test($('ngActBar').innerHTML));
     ok('the footer says how patterns are counted', /a term counts once for every pattern it holds/.test($('ngFoot').innerHTML));
-    ok('the status line', /Data: settled 14 Oct – 12 Nov/.test(strip($('ngMsg').innerHTML)) && /aria-controls="ngMsgP"/.test($('ngMsg').innerHTML));
+    ok('the status line', /Data: final figures 14 Oct – 12 Nov/.test(strip($('ngMsg').innerHTML)) && /aria-controls="ngMsgP"/.test($('ngMsg').innerHTML));
     C.NGS.size = 2;
     C.renderNg();
     ok('2-word: "table runner" (many terms), no 1-word row, none of one search term ("ridhi tablecloth")', /"table runner"/.test($('ngTable').innerHTML) && !/"plastic"/.test($('ngTable').innerHTML)
@@ -630,8 +630,8 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     ok('with a target: "Between target and break-even"', /Between target and break-even, or few orders\./.test(A2.$('ngBoxes').innerHTML) && !A2.$('ngBoxes').innerHTML.includes(A2.C.STA_NOTGT));
     // A box with no rows has no link.
     const winBox = N.$('ngBoxes').innerHTML.split('data-box="winner"')[1].split('</button>')[0];
-    ok('a box with 0 rows shows no link (Winner at 0 without a target)', /<b>0<\/b>/.test(winBox) && !/Harvest the best term →/.test(winBox) && !/sta-go/.test(winBox), strip(winBox));
-    ok('…a box with rows keeps it', /Negate where they don't sell →/.test(A2.$('ngBoxes').innerHTML));
+    ok('a box with 0 rows shows no link (Winner at 0 without a target)', /<b>0<\/b>/.test(winBox) && !/Scale Up →/.test(winBox) && !/sta-go/.test(winBox), strip(winBox));
+    ok('…a box with rows keeps it', /Reduce \/ Pause →/.test(A2.$('ngBoxes').innerHTML));
     // Chances under 0.1%.
     const C = A2.C;
     ok('chances under 0.1% read "<0.1%", never "0.0%"', C.staChance(0.0004) === '<0.1%' && C.staChance(0.00099) === '<0.1%' && C.staChance(0.001) === '0.1%' && C.staChance(0.004) === '0.4%' && C.staChance(null) === '—');
@@ -759,8 +759,8 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     ok('Search terms: every term behind it, with campaign, ad group and its verdict', vals(tS[0]).join('|') === C.NG_XL_TERMS.join('|') && tS.length === g('plastic').terms.length + 2
       && tS.some(r => r[0].v === 'plastic table runner' && r[1].v === 'SP - Runner - Broad' && r[2].v === 'Runner broad' && r[4].v === 27) && tS[tS.length - 1][4].v === 45, JSON.stringify(tS.map(vals)));
     const sum = Object.fromEntries(sS.slice(1).map(r => [r[0].v, r[1] ? r[1].v : '']));
-    ok('Summary: pattern, brand, window, class and reason, totals, campaigns to negate, the minimum chosen, downloaded at / by', sum.Pattern === 'plastic' && sum.Brand === 'Ridhi' && /settled 14 Oct – 12 Nov/.test(sum.Window)
-      && sum.Class === 'Waste · no sales' && /0 orders in 150 clicks/.test(sum.Reason) && sum.Spend === 45 && sum['Campaigns to negate'] === 1 && sum['Spend in them'] === 27 && sum['Sales at risk'] === 0
+    ok('Summary: pattern, brand, window, class and reason, totals, campaigns to negate, the minimum chosen, downloaded at / by', sum.Pattern === 'plastic' && sum.Brand === 'Ridhi' && /final figures 14 Oct – 12 Nov/.test(sum.Window)
+      && sum.Class === 'Burning Money · no sales' && /0 orders in 150 clicks/.test(sum.Reason) && sum.Spend === 45 && sum['Campaigns to negate'] === 1 && sum['Spend in them'] === 27 && sum['Sales at risk'] === 0
       && sum['No-order spend (its search terms with no order)'] === Math.round(g('plastic').zsp * 100) / 100 && sum['Of them, chosen by hand where it sells'] === 'none'
       && sum['Minimum spend per campaign'] === 10 && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(sum['Downloaded at']) && sum['Downloaded by'] === C.ppchPerson() && !!sum['Downloaded by'], JSON.stringify(sum));
     // The ticks in the dialog go into the file.
@@ -852,7 +852,7 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     ok('which rule made it Waste: plastic and cheap "no sales", vinyl and jute "over break-even"', g('plastic').wk === 'nosale' && g('cheap').wk === 'nosale' && g('vinyl').wk === 'be' && g('jute').wk === 'be');
     C.renderNg();
     const t = $('ngTable').innerHTML, rowOf = gram => { const i = t.indexOf('"' + gram + '"'); return t.slice(i, t.indexOf('</tr>', i)); };
-    ok('the badge says which: "Waste · no sales", "Waste · over break-even"', />Waste · no sales</.test(rowOf('plastic')) && />Waste · over break-even</.test(rowOf('vinyl')));
+    ok('the badge says which: "Burning Money · no sales", "Burning Money · over break-even"', />Burning Money · no sales</.test(rowOf('plastic')) && />Burning Money · over break-even</.test(rowOf('vinyl')));
     const bar = $('ngActBar').innerHTML;
     const wasteN = Number(/data-box="waste"[\s\S]*?<div class="sta-big"><b>(\d+)/.exec($('ngBoxes').innerHTML)[1]), ns = Number(/data-wk="waste-ns"[^>]*>no sales<span>(\d+)/.exec(bar)[1]), be = Number(/data-wk="waste-be"[^>]*>over break-even<span>(\d+)/.exec(bar)[1]);
     ok(`the Waste box ${wasteN} = the chips no sales ${ns} + over break-even ${be}; the box says both`, wasteN === ns + be && ns > 0 && be > 0 && new RegExp(`${ns} no sales, ${be} over break-even`).test($('ngBoxes').innerHTML));
@@ -900,8 +900,8 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
       && wcS.filter(r => r[0].v === 'jute').every(r => r[3].v === 'No') && wcS.filter(r => r[0].v === 'ridhi').every(r => r[3].v === 'No' && /^Protected — Brand term: never negated/.test(r[4].v))
       && Math.abs(pS[pS.length - 1][9].v - negRows.reduce((t, [, c]) => t + c.sp + (c.tsp || 0), 0)) < 0.005, JSON.stringify(wcS.map(vals).slice(0, 6)));
     const ws = Object.fromEntries(wsS.slice(1).map(r => [r[0].v, r[1] ? r[1].v : '']));
-    ok('Summary: the filters, window, totals, downloaded at / by', ws.Brand === 'Both brands' && ws.Classification === 'Waste' && ws['Minimum clicks'] === 10 && ws['Pattern size'] === '1-word' && /settled/.test(ws.Window)
-      && ws['Waste patterns'] === last.length && ws['Campaign negatives'] === negRows.length && !!ws['Downloaded by'], JSON.stringify(ws));
+    ok('Summary: the filters, window, totals, downloaded at / by', ws.Brand === 'Both brands' && ws.Classification === 'Burning Money' && ws['Minimum clicks'] === 10 && ws['Pattern size'] === '1-word' && /final figures/.test(ws.Window)
+      && ws['Burning Money patterns (Waste in the tables)'] === last.length && ws['Campaign negatives'] === negRows.length && !!ws['Downloaded by'], JSON.stringify(ws));
 
     // 2. The bulk file's bytes: the same as before the writer took several sheets.
     let old = null;

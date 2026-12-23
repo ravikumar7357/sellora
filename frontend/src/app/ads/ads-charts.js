@@ -330,7 +330,7 @@ const ADSX = (() => {
     const inView = keys.filter(whole), allKeys = Object.keys(agg).sort();
     const finished = inView.length >= 2 ? inView : allKeys.slice(1).filter(whole).slice(-8);
     // THE CHANGE IS THE WHOLE RANGE'S (placement.js, tCompare): the days on screen against as many just before them; Yesterday
-    // against the same day last week; or what "Compare with" says. cS: the sales, over the days that have them; cA: the ad figures,
+    // against last week; or what "Compare with" says. cS: the sales, over the days that have them; cA: the ad figures,
     // over the periods that have them (the days the value adds up).
     const one = tOneDay() && keys.length === 1;
     const { sh, sales: cS, ads: cA } = tCompare(a, SALES_END), spOnly = tAdTag() === ' · all types' ? '' : '<span class="adx-chip adx-sp" title="Last night\'s report of all ad types is missing: this figure counts Sponsored Products only">SP only</span>';
@@ -347,7 +347,7 @@ const ADSX = (() => {
       const r = rowOf(b.k);
       // --- the value: the whole range added up ---
       const v = r.ad ? (adAny ? r.get(adTot) : null) : r.get(total);
-      // --- the change: the whole range against the one before it (Yesterday: against the same day last week) ---
+      // --- the change: the whole range against the one before it (Yesterday: against last week) ---
       const pts = finished.filter(k => !r.ad || adKnown[k]);
       const c = r.ad ? cA : cS;
       const pill = c ? pillOf(r.get(c.a), r.get(c.b), r.pct, b.up, c) : '';
@@ -379,9 +379,9 @@ const ADSX = (() => {
     const name = head && head.querySelector('.kpiname'), when = head && head.querySelector('.kpiwhen');
     // The change's two stretches, by name; and, when the sales figures stop early, where — so a part week is never read as a fall.
     const cv = cS || cA, names = cv ? ` (${esc(daysTxt(cv.now))} against ${esc(daysTxt(cv.was))})` : '';
-    const cmp = tCmp(), list = tCmpList().find(x => x[0] === cmp)[1], low = list.charAt(0).toLowerCase() + list.slice(1);
-    const chg = one ? `the coloured change is against ${/^the /.test(low) ? low : 'the ' + low} (${esc(tWeekday(keys[0]))} against ${esc(tWeekday(tBefore({ from: keys[0], to: keys[0] }).from))})`
-      : cv ? `the coloured change is this range against ${cmp ? (/^the /.test(low) ? low : 'the ' + low) : rg.mtd ? 'the same days of last month' : rg.lm ? 'the month before it' : 'the one just before it'}${names}`
+    const said = tCmpSaid(tCmpList().find(x => x[0] === tCmp())[1]);
+    const chg = one ? `the coloured change is against ${said} (${esc(tWeekday(keys[0]))} against ${esc(tWeekday(tBefore({ from: keys[0], to: keys[0] }).from))})`
+      : cv ? `the coloured change is this range against ${said}${names}`
         : 'no coloured change: the days before this range are not all held';
     const behind = SALES_END && SALES_END < sdShift(sdToday(), -1) ? SALES_END : '';
     const adChip = adAny && !adAll ? ` · <span class="adx-chip adx-adcover" title="The ad figures (spend, ad sales, ACoS, TACoS, ROAS, organic share, clicks) cover ${covered.length} of the ${esc(span(keys.length))} in view">${covered.length} of ${esc(span(keys.length))}</span> with ad figures` : '';

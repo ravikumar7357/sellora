@@ -62,12 +62,12 @@ console.log('== 1. now, before and the change in one row, on every range ==');
 {
   const C = ads({ now: NOW, vals: { tSpan: '1' } }), sum = account(C);
   const WANT = [
-    ['y', '2026-12-21', '2026-12-21', '2026-12-14', '2026-12-14', 'Yesterday Mon 21 Dec', 'Same day last week Mon 14 Dec'],
-    ['7', '2026-12-15', '2026-12-21', '2026-12-08', '2026-12-14', '7 days 15 to 21 Dec', '7 days before 8 to 14 Dec'],
+    ['y', '2026-12-21', '2026-12-21', '2026-12-14', '2026-12-14', 'Yesterday Mon 21 Dec', 'Last week Mon 14 Dec'],
+    ['7', '2026-12-15', '2026-12-21', '2026-12-08', '2026-12-14', '7 days 15 to 21 Dec', 'Week before 8 to 14 Dec'],
     ['14', '2026-12-08', '2026-12-21', '2026-11-24', '2026-12-07', '14 days 8 to 21 Dec', '14 days before 24 Nov to 7 Dec'],
     ['30', '2026-11-22', '2026-12-21', '2026-10-23', '2026-11-21', '30 days 22 Nov to 21 Dec', '30 days before 23 Oct to 21 Nov'],
     ['60', '2026-10-23', '2026-12-21', '2026-08-24', '2026-10-22', '60 days 23 Oct to 21 Dec', '60 days before 24 Aug to 22 Oct'],
-    ['lw', '2026-12-13', '2026-12-19', '2026-12-06', '2026-12-12', 'Last full week 13 to 19 Dec', 'Week before 6 to 12 Dec'],
+    ['lw', '2026-12-13', '2026-12-19', '2026-12-06', '2026-12-12', 'Last week 13 to 19 Dec', 'Week before 6 to 12 Dec'],
     ['month', '2026-12-01', '2026-12-21', '2026-11-01', '2026-11-21', 'This month 1 to 21 Dec', 'Last month 1 to 21 Nov'],
     ['13w', '2026-09-27', '2026-12-21', '2026-06-28', '2026-09-21', '13 weeks 27 Sep to 21 Dec', '13 weeks before 28 Jun to 21 Sep'],
     ['lm', '2026-11-01', '2026-11-30', '2026-10-01', '2026-10-31', 'Last month 1 to 30 Nov', 'Month before 1 to 31 Oct'],
@@ -103,15 +103,17 @@ console.log('== 2. Compare with ==');
 {
   const C = ads({ now: NOW, vals: { tSpan: '1' } }), sum = account(C);
   const offers = k => { C.run(`tRangePick('${k}')`); const T = side(C); return T.opts.length ? T.opts.map(o => o[2]).join(' | ') : (/Compared with<\/span><b>([^<]*)</.exec(T.h) || [])[1]; };
-  const WANT = { y: 'Same day last week | The day before | Same day 4 weeks ago', 7: 'The 7 days before | Same days 4 weeks ago', 14: 'The 14 days before | Same days 4 weeks ago', 30: 'the 30 days before', 60: 'the 60 days before',
-    lw: 'The week before | Same days 4 weeks ago', month: 'Same days last month | The 21 days before', '13w': 'the 13 weeks before', lm: 'the month before' };
+  // everyday words with the real days (PR 11, 23 Dec 2026)
+  const WANT = { y: 'Last week (Mon 14 Dec) | Day before (Sun 20 Dec) | Last month (Mon 23 Nov)', 7: 'Week before (8 to 14 Dec) | Last month (17 to 23 Nov)',
+    14: '14 days before (24 Nov to 7 Dec) | Last month (10 to 23 Nov)', 30: 'the 30 days before (23 Oct to 21 Nov)', 60: 'the 60 days before (24 Aug to 22 Oct)',
+    lw: 'Week before (6 to 12 Dec) | Last month (15 to 21 Nov)', month: 'Last month (1 to 21 Nov) | 21 days before (10 to 30 Nov)', '13w': 'the 13 weeks before (28 Jun to 21 Sep)', lm: 'the month before (1 to 31 Oct)' };
   const got = Object.fromEntries(Object.keys(WANT).map(k => [k, offers(k)]));
   ok('what each range offers, its own first; one choice alone is said in words, not in a list', JSON.stringify(got) === JSON.stringify(WANT), got);
   const pick = (range, cmp) => { C.run(`tRangePick('${range}'); T_CMP = '${cmp}'; renderTrends()`); return side(C); };
   // [range, choice, its days, the days it means, the words beside the date buttons]
   [['y', 'before', '2026-12-21', '2026-12-21', '2026-12-20', '2026-12-20', 'Mon 21 Dec compared with Sun 20 Dec', 'Day before Sun 20 Dec'],
-    ['y', 'w4', '2026-12-21', '2026-12-21', '2026-11-23', '2026-11-23', 'Mon 21 Dec compared with Mon 23 Nov', 'Same day 4 weeks ago Mon 23 Nov'],
-    ['7', 'w4', '2026-12-15', '2026-12-21', '2026-11-17', '2026-11-23', '15 to 21 Dec compared with 17 to 23 Nov', 'Same days 4 weeks ago 17 to 23 Nov'],
+    ['y', 'w4', '2026-12-21', '2026-12-21', '2026-11-23', '2026-11-23', 'Mon 21 Dec compared with Mon 23 Nov', 'Last month Mon 23 Nov'],
+    ['7', 'w4', '2026-12-15', '2026-12-21', '2026-11-17', '2026-11-23', '15 to 21 Dec compared with 17 to 23 Nov', 'Last month 17 to 23 Nov'],
     ['month', 'before', '2026-12-01', '2026-12-21', '2026-11-10', '2026-11-30', '1 to 21 Dec compared with 10 to 30 Nov', '21 days before 10 to 30 Nov']].forEach(([r, c, a, z, pa, pz, words, head]) => {
     const T = pick(r, c), bad = wrong(T, sum(a, z), sum(pa, pz)), bx = C.els.tBoxes.innerHTML, bs = strip((/data-k="sales"[\s\S]*?pk-chg[^>]*>([^<]*)</.exec(bx) || [])[1] || '');
     ok(`${r}, "${T.opts.find(o => o[0] === c)[2]}": ${pa}..${pz}, as many days; the choice stays picked`, !bad.length && T.heads[2] === head && T.opts.filter(o => o[1]).map(o => o[0]).join() === c, [bad, T.heads, T.opts]);
@@ -121,13 +123,13 @@ console.log('== 2. Compare with ==');
   const meta = strip(C.els.tBoxes.innerHTML.slice(0, C.els.tBoxes.innerHTML.indexOf('adx-boxes')));
   ok('…the note behind the ⓘ too: "against the day before (Mon 21 Dec against Sun 20 Dec)"', meta.includes('the coloured change is against the day before (Mon 21 Dec against Sun 20 Dec)'), meta);
   C.run(`tRangePick('month')`);
-  ok('another range starts on its own comparison again: "The day before" does not turn into "The 21 days before"', C.run('tCmp()') === '' && side(C).heads[2] === 'Last month 1 to 21 Nov', side(C).heads);
+  ok('another range starts on its own comparison again: "Day before" does not turn into "21 days before"', C.run('tCmp()') === '' && side(C).heads[2] === 'Last month 1 to 21 Nov', side(C).heads);
   C.run(`T_CMP = 'w4'; renderTrends()`);
   ok('a choice the range does not offer is not used', C.run('tCmp()') === '' && side(C).heads[2] === 'Last month 1 to 21 Nov');
   const D = ads({ now: '2026-12-02T20:00:00Z', vals: { tSpan: '1' } });
   account(D, { today: '2026-12-02', adTo: '2026-12-01' });
   D.run(`tRangePick('month')`);
-  ok('on the 2nd of a month, one day: "Same day last month | The day before"', side(D).opts.map(o => o[2]).join(' | ') === 'Same day last month | The day before', side(D).opts);
+  ok('on the 2nd of a month, one day: "Last month | Day before", with their days', side(D).opts.map(o => o[2]).join(' | ') === 'Last month (Sun 1 Nov) | Day before (Mon 30 Nov)', side(D).opts);
 }
 
 console.log('== 3. figures late, or not held ==');
@@ -164,7 +166,7 @@ console.log('== 3. figures late, or not held ==');
   const G = ads({ now: NOW, vals: { tSpan: '1' } }), sumG = account(G, { adTo: '2026-12-20' });
   G.run(`['SP', 'CPC'].forEach(b => { delete TREND.d[b]['2026-12-21']; delete TREND.d[b]['2026-12-22']; }); tRangePick('y')`);
   T = side(G);
-  ok('yesterday\'s sales not in: the last day that has them, never called yesterday', T.heads[1] === 'Last day with sales Sun 20 Dec' && T.heads[2] === 'Same day last week Sun 13 Dec' && !wrong(T, sumG('2026-12-20', '2026-12-20'), sumG('2026-12-13', '2026-12-13')).length, T.heads);
+  ok('yesterday\'s sales not in: the last day that has them, never called yesterday', T.heads[1] === 'Last day with sales Sun 20 Dec' && T.heads[2] === 'Last week Sun 13 Dec' && !wrong(T, sumG('2026-12-20', '2026-12-20'), sumG('2026-12-13', '2026-12-13')).length, T.heads);
 }
 
 console.log('== 4. the boxes ==');
@@ -188,7 +190,7 @@ console.log('== 5. all 16 measures in Excel ==');
   ok('…Sales over 7 days, clicks over the 6 days that have them, each with its days', row('Sales')[1].v === A[S.sales] && row('Sales')[2].v === B[S.sales] && Math.abs(row('Sales')[3] - (A[S.sales] / B[S.sales] - 1) * 100) < 1e-9 && row('Sales')[5] === '2026-12-15 to 2026-12-21'
     && row('Clicks')[1].v === a[S.clicks] && row('Clicks')[2].v === b[S.clicks] && row('Clicks')[5] === '2026-12-15 to 2026-12-20' && row('Clicks')[6] === '2026-12-08 to 2026-12-13', [row('Sales'), row('Clicks')]);
   ok('…a ratio changes in points', row('ACOS')[3] === null && Math.abs(row('ACOS')[4] - (DEF.acos(a) - DEF.acos(b))) < 1e-9 && row('ACOS')[1].t === 'pct' && row('CPC')[1].t === 'money' && row('ROAS')[1].t === 'num', [row('ACOS'), row('CPC')]);
-  ok('…and the Summary says what it is compared with', sh.f.some(x => x[0] === 'Compared with' && x[1] === 'the 7 days before'), sh.f);
+  ok('…and the Summary says what it is compared with', sh.f.some(x => x[0] === 'Compared with' && x[1] === 'the week before'), sh.f);
 }
 
 console.log('== 6. it stays in Advertising\'s own files ==');
