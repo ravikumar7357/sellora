@@ -1,0 +1,373 @@
+/* OUR OWN TEST: Advertising › Campaign builder (PR 20, 23 Dec 2026) in a real browser (headless Chrome), with real clicks, over
+ * tests/sellora-ads-harness.js: the page as the Sellora build makes it, made-up figures, an in-memory Firebase, every outside address
+ * blocked. Nothing real is reached or saved, and no file leaves the browser (its download is caught and looked at here).
+ * What it checks: the menu entry right under Campaigns; the five boxes against the made-up words; 25 words a page, the sort, the search,
+ * the filters, the address; words ticked and built; a whole product built: its campaigns, bids, budgets, the words left out; the three
+ * checks, each red once, and both buttons off until they are green; "Send to review" (one item in the shared list) and "Download bulk
+ * file" (the rows of new paused campaigns); an account that may not download; a failed read; no sideways scroll at 1440, 1280, 1170,
+ * 760 and 390 px; every text readable in light and dark. The sums themselves: tests/ads-builder-test.js.
+ * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
+ * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.
+ *   node tests/sellora-ads-builder-chrome-test.js */
+'use strict';
+const { canRun, start, sleep, CACHE, WEEKS, YEST, TODAY } = require('./sellora-ads-harness.js');
+
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + JSON.stringify(extra).slice(0, 900) : '')); } };
+const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), { got, want });
+
+const why = canRun();
+if (why) {
+  if (process.env.CI) { console.log('  FAIL the real-browser check cannot run: ' + why + ' — it is required in CI'); console.log('\n0 passed, 1 failed'); process.exit(1); }
+  console.log('  SKIP the real-browser check: ' + why);
+  console.log('\n0 passed, 0 failed (skipped)');
+  process.exit(0);
+}
+
+/* ---------------- a made-up account ---------------- */
+// [brand, family, Amazon's product type, [[ASIN, SKU, size, units a day, units in stock]…]]
+const FAMS = [
+  ['SP', 'B0NAPPARNT', 'NAPKIN', [['B0NAPKIN01', 'NAP-NAT-20', 'Natural · 20 x 20', 24, 1900], ['B0NAPKIN02', 'NAP-WHT-20', 'White · 20 x 20', 17, 1500], ['B0NAPKIN03', 'NAP-SGE-20', 'Sage · 20 x 20', 9, 90], ['B0NAPKIN04', 'NAP-BGE-20', 'Beige · 20 x 20', 8, 640], ['B0NAPKIN05', 'NAP-RED-20', 'Red · 20 x 20', 5, 700], ['B0NAPKIN06', 'NAP-BLU-18', 'Blue · 18 x 18', 2, 300]]],
+  ['SP', 'B0TCLPARNT', 'TABLECLOTH', [['B0TCLOTH01', 'TC-60-84', '60 x 84', 14, 1300], ['B0TCLOTH02', 'TC-60-102', '60 x 102', 9, 800]]],
+  ['SP', 'B0RUNPARNT', 'TABLE_RUNNER', [['B0RUNNER01', 'RUN-14-72', '14 x 72', 12, 900]]],
+  ['CPC', 'B0PCVPARNT', 'PILLOW_COVER', [['B0PILLOW01', 'PIL-NVY-18', 'Navy · 18 x 18', 20, 2100], ['B0PILLOW02', 'PIL-OLV-18', 'Olive · 18 x 18', 9, 700]]],
+];
+// the words: [term, orders, clicks, a click's cost, ACoS %, found by]. By family, all of them ready.
+const READY = {
+  B0NAPPARNT: [['cloth napkins', 95, 820, 0.62, 21, 'BROAD'], ['cloth napkins set of 12', 41, 330, 0.66, 24, 'AUTO'], ['cotton napkins', 33, 290, 0.58, 26, 'PHRASE'], ['linen napkins', 27, 260, 0.71, 33, 'AUTO'], ['white cloth napkins', 22, 180, 0.6, 27, 'BROAD'], ['dinner napkins cloth', 18, 150, 0.63, 25, 'AUTO'], ['fabric napkins', 14, 120, 0.55, 22, 'AUTO'], ['sage green cloth napkins', 11, 90, 0.52, 18, 'PHRASE'],
+    ['beige cloth napkins', 8, 74, 0.6, 28, 'AUTO'], ['washable cloth napkins', 7, 70, 0.57, 27, 'BROAD'], ['cotton napkins bulk', 6, 55, 0.51, 24, 'AUTO'], ['farmhouse napkins', 5, 48, 0.5, 23, 'AUTO'], ['napkins cloth 20 x 20', 4, 36, 0.49, 21, 'PHRASE'], ['cloth cocktail napkins', 3, 30, 0.45, 20, 'AUTO']],
+  B0TCLPARNT: [['cotton tablecloth', 30, 260, 0.7, 28, 'BROAD'], ['rectangle tablecloth', 24, 230, 0.68, 30, 'AUTO'], ['tablecloth 60 x 84', 17, 150, 0.66, 26, 'PHRASE'], ['washable tablecloth', 12, 110, 0.64, 27, 'AUTO'], ['fabric tablecloth', 9, 85, 0.6, 25, 'AUTO'], ['farmhouse tablecloth', 6, 60, 0.61, 29, 'BROAD'], ['kitchen tablecloth', 5, 50, 0.55, 24, 'AUTO'], ['white tablecloth fabric', 4, 41, 0.58, 28, 'AUTO']],
+  B0RUNPARNT: [['cotton table runner', 13, 120, 0.6, 24, 'AUTO'], ['table runner 14 x 72', 8, 80, 0.62, 27, 'BROAD'], ['dining table runner', 5, 52, 0.58, 26, 'AUTO'], ['woven table runner', 4, 38, 0.52, 25, 'PHRASE'], ['kitchen table runner', 3, 31, 0.5, 24, 'AUTO']],
+  B0PCVPARNT: [['navy pillow covers', 26, 240, 0.6, 27, 'AUTO'], ['18 x 18 pillow covers', 19, 180, 0.62, 29, 'BROAD'], ['olive pillow covers', 9, 90, 0.57, 26, 'AUTO'], ['piping pillow covers', 6, 55, 0.5, 22, 'AUTO'], ['cotton throw pillow covers', 4, 44, 0.55, 28, 'PHRASE']],
+};
+// the ones a rule keeps back: [term, orders, clicks, a click's cost, ACoS %, found by, the box, the reason]
+const NOT = {
+  B0NAPPARNT: [['napkins', 60, 700, 0.7, 30, 'EXACT', 'win'], ['cloth dinner napkins', 21, 200, 0.66, 26, 'EXACT', 'win'], ['ridhi napkins', 12, 60, 0.3, 9, 'AUTO', 'own'], ['paper napkins', 2, 40, 0.5, 60, 'AUTO', 'find'], ['plaid napkins', 2, 20, 0.5, 30, 'PHRASE', 'test'], ['red napkins', 5, 90, 0.6, 58, 'AUTO', 'find'], ['blue napkins', 4, 70, 0.55, 49, 'BROAD', 'find'], ['party napkins', 1, 15, 0.4, 40, 'AUTO', 'find']],
+  B0TCLPARNT: [['tablecloth', 44, 520, 0.8, 33, 'EXACT', 'win'], ['round tablecloth', 4, 80, 0.7, 70, 'AUTO', 'find'], ['ridhi tablecloth', 6, 30, 0.3, 8, 'PHRASE', 'own']],
+  B0RUNPARNT: [['table runner', 38, 430, 0.75, 31, 'EXACT', 'win'], ['burlap runner', 1, 22, 0.5, 55, 'AUTO', 'find']],
+  B0PCVPARNT: [['pillow covers', 31, 360, 0.7, 32, 'EXACT', 'win'], ['cotton print club pillow', 5, 24, 0.3, 9, 'AUTO', 'own'], ['velvet pillow covers', 2, 44, 0.5, 66, 'AUTO', 'find']],
+};
+const AUTO = 'TARGETING_EXPRESSION_PREDEFINED', HOW = { AUTO: 'Auto', BROAD: 'Broad', PHRASE: 'Phrase', EXACT: 'Exact' }, r2 = v => Math.round(v * 100) / 100;
+const AT = CACHE.daily.at, S0 = CACHE.stSettled.d.SP, D = { SP: null, CPC: null };
+const NAME = { B0NAPPARNT: 'Napkins', B0TCLPARNT: 'Tablecloths', B0RUNPARNT: 'Runners', B0PCVPARNT: 'Pillow covers' };
+for (const b of ['SP', 'CPC']) {
+  const rows = [], tg = [], names = {}, ag = { rows: [], groups: {}, parent: {}, names }, ent = { kw: [], tg: [], neg: [], cp: {}, ag: {} };
+  FAMS.filter(f => f[0] === b).forEach(([, par, , sizes]) => {
+    sizes.forEach(([a]) => { ag.parent[a] = par; });
+    Object.keys(HOW).forEach(k => {
+      const cid = `c${k[0]}${par}`, g = `a${k[0]}${par}`, mine = READY[par].concat(NOT[par]).filter(w => w[5] === k), mt = k === 'AUTO' ? AUTO : k, kw = k === 'AUTO' ? 'close-match' : NAME[par].toLowerCase();
+      names[cid] = `${NAME[par]} - ${HOW[k]}`;
+      names[g] = `${NAME[par]} ${HOW[k].toLowerCase()}`;
+      ent.cp[cid] = [names[cid], 'ENABLED', 40, 'LEGACY_FOR_SALES', 0, 0, 0, k === 'AUTO' ? 'AUTO' : 'MANUAL', '20260101'];
+      ent.ag[g] = [cid, names[g], 0.5, 'ENABLED'];
+      const T = { c: 0, sp: 0, o: 0, s: 0 };
+      mine.forEach(([t, o, c, cpc, acos], i) => {
+        const sp = r2(c * cpc), s = r2(sp / acos * 100);
+        rows.push({ t, cid, ag: g, c, sp, o, s, i: c * 24, kw: k === 'EXACT' ? t : kw, mt });
+        Object.assign(T, { c: T.c + c, sp: r2(T.sp + sp), o: T.o + o, s: r2(T.s + s) });
+        if (k === 'EXACT') { ent.kw.push(['k' + par + i, g, cid, t, 'EXACT', cpc, 'ENABLED', 0]); tg.push({ t, mt, ag: g, cid, c, sp, o, s }); }
+      });
+      if (k === 'AUTO') ent.tg.push(['t' + par, g, cid, 'close-match', 0.6, 'ENABLED', 0]); else if (k !== 'EXACT') ent.kw.push(['k' + par + k, g, cid, kw, k, 0.6, 'ENABLED', 0]);
+      if (k !== 'EXACT') tg.push(Object.assign({ t: kw, mt, ag: g, cid }, T));
+      ag.groups[g] = { a: sizes.map(x => x[0]) };
+      const per = sizes.reduce((t, x) => t + x[3], 0);
+      sizes.forEach(([a, sku, , u]) => ag.rows.push({ ag: g, cid, a, sku, s: r2(T.s * u / per), sp: r2(T.sp * u / per), c: Math.round(T.c * u / per), o: Math.round(T.o * u / per), i: T.c * 24, st: 'E' }));
+    });
+  });
+  D[b] = { st: { rows, from: S0.from, to: S0.to, names, grams: [] }, tg: { rows: tg, from: S0.from, to: S0.to, names }, ag, ent };
+}
+const of = k => ({ at: AT, d: { SP: D.SP[k], CPC: D.CPC[k] } });
+Object.assign(CACHE, { stSettled: of('st'), srchTerm: of('st'), targeting: of('tg'), tgtSettled: of('tg'), adGroup: of('ag'), adEntities: of('ent'), stRecent: { at: AT, d: { SP: { rows: [], from: S0.to, to: YEST }, CPC: { rows: [], from: S0.to, to: YEST } } },
+  weekly: Object.assign({}, CACHE.weekly, { rows: Object.fromEntries(['SP', 'CPC'].map(b => [b, Object.fromEntries(FAMS.filter(f => f[0] === b).flatMap(f => f[3]).map(([a, , , u]) => [a, Object.fromEntries(WEEKS.filter(w => w <= YEST).map(w => [w, [u * 7, r2(u * 7 * 24)]]))]))])) }) });
+// the listing cache the Listing pages keep: every size for sale and in search
+const IST = new Date(Date.now() + 5.5 * 3600e3 - 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+const list = b => Object.fromEntries(FAMS.filter(f => f[0] === b).flatMap(f => f[3].map(([a, sku, z]) => [sku, { sku, asin: a, as: 'BUYABLE,DISCOVERABLE', iss: [], pt: f[2], va: { size: [{ value: z }] } }])));
+const LISTS = { lmMeta: { finishedAt: IST, kind: 'full', parts: { listings: { SP: ['lmL_SP'], CPC: ['lmL_CPC'] }, catalog: {} } }, lmL_SP: { items: list('SP') }, lmL_CPC: { items: list('CPC') } };
+// the titles and the stock
+const STORE = {};
+for (const b of ['SP', 'CPC']) {
+  const mine = FAMS.filter(f => f[0] === b).flatMap(f => f[3].map(x => [f, x]));
+  STORE['health/' + b] = { at: '', chunks: 1, scope: null, parentNames: {} };
+  STORE[`healthrows/${b}_0`] = { r: mine.map(([f, [a, sku, z, , q]]) => ({ s: sku, i: a, p: f[1], n: `${NAME[f[1]]}, 100% cotton, ${z}`, nf: 1, q, st: 'Active', ch: 'AMAZON_NA' })) };
+  STORE['stock/' + b] = { at: '', m: Object.fromEntries(mine.map(([, x]) => [x[1], x[4]])), rsv: {} };
+}
+
+/* ---------------- what the page should say ---------------- */
+const all = Object.keys(READY).flatMap(p => READY[p].map(w => ({ t: w[0], p, o: w[1], how: w[5], box: w[5] === 'PHRASE' ? 'test' : 'find', ready: true })).concat(NOT[p].map(w => ({ t: w[0], p, o: w[1], how: w[5], box: w[6], ready: false }))));
+const count = f => String(all.filter(f).length), nReady = all.filter(w => w.ready).length;
+const J = JSON.stringify;
+
+let H = null;
+(async () => {
+  H = await start();
+  const { ev, Hm, until, txt, click, shot, size, theme, fresh, signedIn, MODE } = H;
+  MODE.store = STORE;
+  MODE.lists = true;
+  MODE.answer = q => (LISTS[q.cache] ? { ok: true, data: LISTS[q.cache] } : undefined);
+  const go = async hash => { await H.send('Page.navigate', { url: 'about:blank' }); await H.send('Page.navigate', { url: H.BASE + '/#' + hash }); await signedIn(); };
+  const drawn = () => until(`!document.getElementById('paneCbuild').classList.contains('hide') && !document.querySelector('#paneCbuild .adl') && document.querySelectorAll('#cbBoxes .adx-box').length === 5 && !!document.getElementById('cbBody').children.length`, 30000, 'Campaign builder drawn');
+  const named = () => until(`/Napkin · Ridhi/.test(document.getElementById('cbBody').textContent)`, 20000, 'the products named');
+  const press = async sel => {
+    for (let i = 0, at = '', same = 0; i < 60 && same < 4; i++) {
+      const n = await ev(`(() => { const e = document.querySelector(${J(sel)}); if (!e) return ''; const b = e.getBoundingClientRect(); return [b.left, b.top + scrollY, b.width, b.height].map(Math.round).join(); })()`);
+      same = n && n === at ? same + 1 : 0;
+      at = n;
+      await sleep(100);
+    }
+    await click(sel);
+  };
+  const boxes = () => ev(`[...document.querySelectorAll('#cbBoxes .adx-box')].map(b => [b.querySelector('.adx-lt').textContent, b.querySelector('.adx-v > b').textContent])`);
+  const rows = () => ev(`[...document.querySelectorAll('#cbTable tbody tr.cb-row')].map(r => [r.querySelector('.cb-w b').textContent].concat([...r.children].slice(2).map(c => c.textContent.replace(/\\s+/g, ' ').trim())))`);
+  const type = async (sel, v, what) => { await ev(`(() => { const e = document.querySelector(${J(sel)}); e.value = ${J(v)}; e.dispatchEvent(new Event(${J(what || 'change')}, { bubbles: true })); })()`); await sleep(400); };
+  const camps = () => ev(`[...document.querySelectorAll('.cb-camps tbody tr.cb-crow')].map(r => ({ label: r.querySelector('.cb-w b').textContent, name: r.querySelector('.cb-w small').textContent, words: Number(r.children[2].textContent), bid: (r.querySelector('[data-cbbid]') || { value: r.children[3].textContent }).value, bud: Number(r.querySelector('[data-cbbud]').value) }))`);
+  const checks = () => ev(`[...document.querySelectorAll('.cb-check')].map(c => [c.textContent.trim(), (/is-(ok|no|ask)/.exec(c.className) || [])[1]])`);
+  const can = () => ev(`[...document.querySelectorAll('.cb-btns [data-cbdo]')].map(b => [b.dataset.cbdo, !b.disabled])`);
+  const sideways = () => ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+  const stockAt = days => Hm(`CP.stockAt = { SP: new Date(Date.now() - ${days} * 864e5), CPC: new Date(Date.now() - ${days} * 864e5) }; renderBuilder(); 1`);
+  const still = async () => { for (let i = 0; i < 20 && await ev(`document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity)`); i++) await sleep(120); };
+
+  console.log('== the menu and the words ==');
+  await fresh();
+  await go('dash');
+  await press('#grpAds');
+  await press('#tabCbuild');
+  await drawn();
+  await named();
+  const menu = await ev(`[...document.querySelectorAll('#secAds .nav')].map(b => b.id)`);
+  ok('in the menu right under Campaigns, with its picture', menu.indexOf('tabCbuild') === menu.indexOf('tabCamp') + 1 && await ev(`(() => { const s = getComputedStyle(document.getElementById('tabCbuild'), '::before'); return /url\\(/.test(s.maskImage || s.webkitMaskImage || ''); })()`), menu);
+  eq('its title', await txt('#pageTitle'), 'Campaign builder');
+  eq('five boxes, each with its count', await boxes(), [['Ready to launch', String(nReady)], ['Find', count(w => w.box === 'find')], ['Test', count(w => w.box === 'test')], ['Win', count(w => w.box === 'win')], ['Own brand', count(w => w.box === 'own')]]);
+  let r = await rows();
+  eq('25 of the ready words, most orders first', [r.length, r[0][0], r[1][0], r[0][2]], [25, 'cloth napkins', 'cloth napkins set of 12', '95']);
+  eq('its columns', await ev(`[...document.querySelectorAll('#cbTable thead th')].slice(1).map(h => h.textContent.replace(/[ ▲▼]+$/, ''))`), ['Word', 'Found in', 'Orders', 'Sales', 'ACoS', 'Campaigns now', 'Start bid', 'Next step']);
+  eq('one row: found in, orders, sales, ACoS, campaigns now, and today\'s cost a click plus 20%', r[0].slice(1, 7), ['Broad', '95', '$2,421', '21.0%', '1', '$0.74']);
+  ok('…a word near the target starts at what the target allows', r.find(x => x[0] === 'linen napkins')[6] === '$0.75', r.find(x => x[0] === 'linen napkins'));
+  eq('the product under the word is Amazon\'s word for it', await txt('#cbTable .cb-row small'), 'Napkin · Ridhi');
+  ok('the rule is one line under the table', /3 orders, 10 clicks, ACoS 35% or less, in season, no exact keyword running\./.test(await txt('.cb-rule')), await txt('.cb-rule'));
+  await still();
+  await shot('builder-words-1440');
+  await click('#cbTablePg [data-pkpg="1"]:not(.on)');
+  eq('the next page holds the rest', [(await rows()).length, new RegExp(`Rows 26–${nReady} of ${nReady} words`).test(await txt('#cbTablePg'))], [nReady - 25, true]);
+  await click('#cbTable [data-cbsort="s"]');
+  r = await rows();
+  ok('a heading sorts, and the address says so', r[0][0] === 'cloth napkins' && /sort=s/.test(await ev('location.hash')), [r[0], await ev('location.hash')]);
+  await click('#cbTable [data-cbsort="o"]');
+  await type('#cbQ', 'runner', 'input');
+  r = await rows();
+  ok('the search', r.length === 5 && r.every(x => /runner/.test(x[0])), r.map(x => x[0]));
+  await type('#cbQ', 'B0PILLOW02', 'input');
+  eq('…also by a size\'s ASIN', (await rows()).length, READY.B0PCVPARNT.length);
+  await type('#cbQ', '', 'input');
+  await type('#cbPf', 'SP|B0TCLPARNT');
+  eq('one product', (await rows()).length, READY.B0TCLPARNT.length);
+  await type('#cbPf', '');
+  await click('#cbFilt');
+  await click('#cbKind [data-cbkind="Phrase"]');
+  await type('#cbMin', '10');
+  r = await rows();
+  eq('the filters: found by a phrase keyword, 10 orders or more', r.map(x => x[0]).sort(), all.filter(w => w.ready && w.how === 'PHRASE' && w.o >= 10).map(w => w.t).sort());
+  eq('…the button counts them', await txt('#cbFilt'), 'Filters 2');
+  await click('#cbKind [data-cbkind=""]');
+  await type('#cbMin', '');
+  await click('#cbFilt');
+  await click('[data-cbbox="win"]');
+  r = await rows();
+  eq('Win: the words whose own exact keyword runs, with no box to tick and no Build', [r.map(x => x[0]).sort(), await ev(`document.querySelectorAll('#cbTable [data-cbtick], #cbTable [data-cbgo]').length`), await ev('location.hash')], [all.filter(w => w.box === 'win').map(w => w.t).sort(), 0, '#cbuild?box=win']);
+  await click('[data-cbbox="find"]');
+  await type('#cbQ', 'red napkins', 'input');
+  eq('Find: a word a rule keeps back says why, and can still be built', [(await rows())[0].slice(-1)[0], await ev(`document.querySelectorAll('#cbTable [data-cbgo]').length`)], ['ACoS too highBuild', 1]);
+  await type('#cbQ', '', 'input');
+  await click('[data-cbbox="ready"]');
+
+  console.log('== words ticked, and built ==');
+  await click('#cbTable tbody tr:nth-child(1) .sta-cb');
+  await click('#cbTable tbody tr:nth-child(2) .sta-cb');
+  eq('two ticked: the way to build them', [await txt('.cb-sel b'), await txt('.cb-sel [data-cbpick]')], ['2 words picked', 'Build Napkin']);
+  await shot('builder-words-picked');
+  await click('.cb-sel [data-cbpick]');
+  await until(`!!document.querySelector('.cb-camps')`, 15000, 'the build');
+  let C = await camps();
+  eq('Build holds those two, each strong word its own campaign', C.map(c => [c.label, c.words]), [['cloth napkins', 1], ['cloth napkins set of 12', 1]]);
+  eq('the campaign\'s name: product, ASIN, type, word', C[0].name, 'Napkin - B0NAPPARNT - Exact - cloth napkins');
+  const chip = k => ev(`(document.querySelector('.cb-chip[data-cbleft="${k}"] b') || {}).textContent || ''`);
+  eq('the other ready words wait beside it', await chip('you'), String(READY.B0NAPPARNT.length - 2));
+  await click('.cb-chip[data-cbleft="you"]');
+  await click('.cb-outl [data-cbadd]');
+  eq('…one added by hand', (await camps()).length, 3);
+
+  console.log('== a whole product ==');
+  await click('#cbAgain');
+  await until(`!!document.querySelector('.cb-ps')`, 8000, 'the products to pick from');
+  ok('Start again: the products to pick, most ready sales first', /^Napkin/.test(await txt('.cb-ps .cb-p b')) && await ev(`document.querySelectorAll('.cb-ps .cb-p').length`) === 4, await txt('.cb-ps'));
+  await shot('builder-pick');
+  await click('.cb-ps .cb-p');
+  await until(`!!document.querySelector('.cb-camps')`, 15000, 'the build');
+  await until(`!/Reading the listings/.test(document.querySelector('.cb-foot').textContent)`, 20000, 'the listings read');
+  eq('the address holds the build', await ev('location.hash'), '#cbuild?tab=build&p=SP%7CB0NAPPARNT');
+  C = await camps();
+  const strong = READY.B0NAPPARNT.filter(w => w[1] >= 10), more = READY.B0NAPPARNT.length - strong.length;
+  eq('10 orders or more: a campaign each; the others share one', C.map(c => [c.label.replace(/ [▴▾]$/, ''), c.words]), strong.map(w => [w[0], 1]).concat([['More good words', more]]));
+  // 820 clicks at $0.62 over the 30 days of the window: $16.95 a day, plus 20%, whole dollars up
+  eq('the first one: its start bid and its budget a day', [C[0].bid, C[0].bud], ['0.74', 21]);
+  ok('no campaign under $5 a day, and the total is their sum', C.every(c => c.bud >= 5) && Number(await ev(`document.querySelector('[data-cbtotal]').value`)) === C.reduce((t, c) => t + c.bud, 0), C.map(c => c.bud));
+  eq('what is left out, by reason', [await chip('win'), await chip('own'), await chip('acos')], ['2', '1', '2']);
+  eq('they start paused', await txt('.cb-step .segbtn.on'), 'Paused');
+  eq('the four best-selling sizes that can be launched (Sage has 10 days of stock)', [await txt('.cb-szbtn'), await Hm(`JSON.stringify(cbBuild(cbModel()).on.map(x => x.sku))`)], ['4 best-selling sizes ▾', J(['NAP-NAT-20', 'NAP-WHT-20', 'NAP-BGE-20', 'NAP-RED-20'])]);
+  eq('the stock was never read: that check is open, nothing can be sent or downloaded', [await checks(), await can()], [[['In stock', 'ask'], ['Listing active', 'ok'], ['No double words', 'ok']], [['test', false], ['review', false], ['file', false]]]);
+  ok('…in words', /The stock could not be read\./.test(await txt('.cb-saywhy')), await txt('.cb-saywhy'));
+  await stockAt(1);
+  eq('three green checks: all buttons on', [await checks(), await can()], [[['In stock', 'ok'], ['Listing active', 'ok'], ['No double words', 'ok']], [['test', true], ['review', true], ['file', true]]]);
+  await still();
+  await shot('builder-build-1440');
+  await shot('builder-build-full', true);
+  await click('.cb-szbtn');
+  eq('the sizes, the best seller first', await ev(`[...document.querySelectorAll('.cb-sz b')].map(b => b.textContent)`), FAMS[0][3].map(x => x[2]));
+  await click('.cb-sz:nth-child(3) .sta-cb');
+  ok('a size with too little stock: that check is red, both ways out are shut, and it says which', J((await checks())[0]) === J(['In stock', 'no']) && (await can()).every(b => !b[1]) && /1 of 5 sizes under 30 days of stock: Sage/.test(await txt('.cb-saywhy')), [await checks(), await can(), await txt('.cb-saywhy')]);
+  await shot('builder-build-stock');
+  await click('.cb-sz:nth-child(3) .sta-cb');
+  await click('.cb-szbtn');
+  // a size that is not in search any more, and a word that has got its own exact keyword
+  await Hm(`LM.list.SP.set('NAP-WHT-20', Object.assign({}, LM.list.SP.get('NAP-WHT-20'), { as: 'BUYABLE' })); renderBuilder(); 1`);
+  ok('a size not in search: the listing check is red', J((await checks())[1]) === J(['Listing active', 'no']) && (await can()).every(b => !b[1]), [await checks(), await txt('.cb-saywhy')]);
+  await Hm(`LM.list.SP.set('NAP-WHT-20', Object.assign({}, LM.list.SP.get('NAP-WHT-20'), { as: 'BUYABLE,DISCOVERABLE' })); renderBuilder(); 1`);
+  await type('[data-cbtgt]', '20');
+  C = await camps();
+  ok('a lower target ACoS: the words over it leave, the bids come down', C.length < strong.length + 1 && Number(await chip('acos')) > 2, [C.map(c => c.label), await chip('acos')]);
+  await type('[data-cbtgt]', '35');
+  await type('[data-cbtotal]', '120');
+  C = await camps();
+  ok('a budget typed for all of them is shared out, to the cent', Math.abs(C.reduce((t, c) => t + c.bud, 0) - 120) < 0.005 && C.every(c => c.bud >= 5) && C[0].bud === Math.max(...C.map(c => c.bud)), C.map(c => c.bud));
+  await type(`[data-cbbid]`, '0.9');
+  eq('a start bid typed by hand stays', (await camps())[0].bid, '0.90');
+  await click('.cb-crow:nth-child(2) [data-cbdrop]');
+  ok('a word taken out', (await camps()).length === strong.length && await chip('you') === '1', (await camps()).map(c => c.label));
+  await click('[data-cbopen="rest"]');
+  eq('the shared campaign opens on its words', await ev(`document.querySelectorAll('.cb-sub .cb-wl li').length`), more);
+  await shot('builder-build-open');
+  await click('[data-cbopen="rest"]');
+
+  console.log('== to the review list, and as a file ==');
+  await ev(`(() => { window.__files = []; const real = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__files.push(this.download); else real.call(this); }; })()`);
+  await click('[data-cbdo="review"]');
+  await until(`!!document.querySelector('.cb-done')`, 15000, 'sent to review');
+  ok('Send to review: said in one line, and no file was made', new RegExp(`^Sent to the review list: ${strong.length} campaigns, ${READY.B0NAPPARNT.length - 1} words\\.$`).test(await txt('.cb-done h3')) && (await ev('window.__files.length')) === 0, await txt('.cb-done h3'));
+  const docs = () => ev(`JSON.stringify([...window.__FB.STORE.entries()].filter(([k]) => /^adsActions\\//.test(k)).map(x => x[1]))`).then(JSON.parse);
+  let A = await docs();
+  eq('one item, waiting for a yes', A.map(x => [x.kind, x.status, x.launch.state, x.launch.camps.length]), [['launch', 'review', 'paused', strong.length]]);
+  await shot('builder-sent');
+  await click('.cb-done [data-cbrl]');
+  await until(`!document.getElementById('stRl').classList.contains('hide') && /Launch/.test(document.getElementById('stRlTable').textContent)`, 10000, 'the launch in the review list');
+  ok('it is one line of the shared review list', /Launch campaigns/.test(await txt('#stRlTable')) && /Napkin/.test(await txt('#stRlTable')), await txt('#stRlTable'));
+  await still();
+  await shot('builder-review-list');
+  await Hm(`staRlClose(); 1`);
+  await click('.cb-done [data-cbagain]');
+  await until(`!document.querySelector('.cb-done')`, 8000, 'back to the build');
+  const left = await ev(`[...document.querySelectorAll('.cb-ps .cb-p b')].map(b => b.textContent)`);
+  ok('its words are taken now: the word taken out by hand is the one still ready there', left.length === 4 && /^1 word/.test(await ev(`[...document.querySelectorAll('.cb-ps .cb-p')].find(b => /Napkin/.test(b.textContent)).querySelector('em').textContent`)), await txt('.cb-ps'));
+  await click('.cb-ps .cb-p');
+  await until(`!!document.querySelector('.cb-camps')`, 15000, 'the next product');
+  await stockAt(1);
+  eq('the next product, all green', [await txt('.cb-pn b'), (await checks()).every(c => c[1] === 'ok')], ['Tablecloth', true]);
+  await click('[data-cbdo="file"]');
+  await until(`!!document.querySelector('.cb-done')`, 15000, 'the file');
+  const F = await ev('window.__files');
+  ok('Download bulk file: one Excel file with the brand in its name', F.length === 1 && /^sellora-bulk-launch-Ridhi-\d{4}-\d\d-\d\d\.xlsx$/.test(F[0]), F);
+  A = await docs();
+  const it = A.find(x => x.status === 'exported') || { bulkRows: [], launch: { camps: [] } }, R = it.bulkRows, ent = e => R.filter(x => x.Entity === e), nT = READY.B0TCLPARNT.length, sT = READY.B0TCLPARNT.filter(w => w[1] >= 10).length;
+  eq('its rows, kept with the item: a campaign and an ad group each, two sizes in each, every word once', ['Campaign', 'Ad Group', 'Product Ad', 'Keyword'].map(e => ent(e).length), [sT + 1, sT + 1, (sT + 1) * 2, nT]);
+  ok('…new campaigns, paused, exact, starting after today', R.every(x => x.Operation === 'Create') && ent('Campaign').every(x => x.State === 'paused' && String(x['Start Date']) > TODAY.replace(/-/g, '')) && ent('Keyword').every(x => x['Match Type'] === 'exact' && Number(x.Bid) > 0), R.slice(0, 2));
+  ok('the next steps are said: where the file goes, and that they start paused', /Campaign manager, Bulk operations, Upload/.test(await txt('.cb-done')) && /paused/.test(await txt('.cb-done')), await txt('.cb-done'));
+  await shot('builder-downloaded');
+  await click('.cb-done [data-cbagain]');
+  await click('.cb-ps .cb-p');
+  await until(`!!document.querySelector('.cb-camps')`, 15000, 'a third product');
+  await stockAt(1);
+  await click('[data-cbdo="test"]');
+  await until(`!!document.querySelector('.cb-done')`, 15000, 'the test file');
+  A = await docs();
+  const T = A.find(x => x.launch && x.launch.test) || { bulkRows: [] };
+  eq('Small test file: one paused campaign, one size, one word, $5 a day', [T.bulkRows.map(x => x.Entity), T.bulkRows[0] && T.bulkRows[0].State, T.bulkRows[0] && Number(T.bulkRows[0]['Daily Budget'])], [['Campaign', 'Ad Group', 'Product Ad', 'Keyword'], 'paused', 5]);
+  await click('.cb-done [data-cbagain]');
+  await until(`!!document.querySelector('.cb-camps')`, 8000, 'the build again');
+  ok('…and the build is still there', (await camps()).length > 0);
+  await Hm(`ME.admin = false; ME.adsApply = false; renderBuilder(); 1`);
+  eq('someone who may not download: "Send to review" only', await can(), [['review', true], ['file', false]]);
+  await Hm(`ME.admin = true; renderBuilder(); 1`);
+
+  console.log('== every width, light and dark ==');
+  await fresh();
+  await go('cbuild');
+  await drawn();
+  await named();
+  const VIEWS = [['words', async () => { await click('#cbTabs [data-cbtab="words"]'); }], ['build', async () => { await Hm(`cbStart('SP|B0NAPPARNT'); 1`); await until(`!!document.querySelector('.cb-camps')`, 15000, 'the build'); await until(`!/Reading the listings/.test(document.querySelector('.cb-foot').textContent)`, 20000, 'the listings read'); await stockAt(1); }]];
+  for (const [w, h, m] of [[1440, 900], [1280, 800], [1170, 900], [760, 900], [390, 844, true]]) {
+    await size(w, h, m);
+    await sleep(500);
+    for (const [k, open] of VIEWS) {
+      await open();
+      await sleep(400);
+      ok(`${w} px, ${k}: no sideways scroll`, (await sideways()) <= 0, await sideways());
+      const cut = await ev(`[...document.querySelectorAll('#cbBoxes .adx-box, #cbBody .cb-step, #cbBody .cb-foot, #cbBody button, #cbBody .cb-inb, #cbBody .cb-crow td, .cb-bar')].filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => e.tagName + '.' + e.className + ' ' + e.textContent.trim().slice(0, 30) + ' ' + e.scrollWidth + '/' + e.clientWidth).slice(0, 6)`);
+      ok(`${w} px, ${k}: nothing is cut off`, !cut.length, cut);
+      if (w >= 1170 && k === 'words') { const t = await ev(`(() => { const t = document.getElementById('cbTable'); return [Math.ceil(t.getBoundingClientRect().width), t.parentElement.clientWidth]; })()`); ok(`${w} px: the whole table without scrolling`, t[0] <= t[1] + 1, t); }
+      if (w === 390) {
+        const small = await ev(`[...document.querySelectorAll('#cbBody button, #cbBody select, #cbBody input:not([type=checkbox]), #cbTabs button')].filter(e => e.getClientRects().length && !e.disabled).map(e => [e.textContent.trim().slice(0, 20) || e.getAttribute('aria-label') || '', Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 32).slice(0, 6)`);
+        ok(`${w} px, ${k}: every button and box is high enough for a thumb`, !small.length, small);
+      }
+      await shot(`builder-${k}-${w}`, w <= 760);
+    }
+  }
+  await size(1440, 900);
+  await sleep(300);
+  for (const t of ['light', 'dark']) {
+    await theme(t);
+    for (const [k, open] of VIEWS) {
+      await open();
+      if (k === 'build') { await click('.cb-szbtn'); await click('.cb-chip'); }
+      await sleep(300);
+      await still();
+      const seen = await H.measure('#paneCbuild'), dim = seen.filter(x => x.ratio != null && x.ratio < x.need), small = seen.filter(x => x.size < 12);
+      ok(`${t}, ${k}: every text is readable`, seen.length > 60 && !dim.length, [seen.length, dim.slice(0, 6)]);
+      ok(`${t}, ${k}: no text under 12 px`, !small.length, small.slice(0, 6));
+      if (t === 'dark') await shot('builder-' + k + '-dark');
+    }
+  }
+  await size(390, 844, true);
+  await VIEWS[1][1]();
+  await still();
+  await shot('builder-build-390-dark', true);
+  await size(1440, 900);
+  await theme('light');
+
+  console.log('== a link to a build, a failed read, nothing yet ==');
+  await fresh();
+  await go('cbuild?tab=build&p=CPC%7CB0PCVPARNT');
+  await drawn();
+  await until(`/Pillow cover/.test(document.getElementById('cbBody').textContent) && !!document.querySelector('.cb-camps')`, 20000, 'the linked build');
+  ok('a link opens that product\'s build', await ev(`document.querySelector('[data-cbprod]').value`) === 'CPC|B0PCVPARNT');
+  MODE.answer = null;
+  MODE.fail = true;
+  await fresh();
+  await go('cbuild');
+  await until(`!!document.querySelector('#cbBody [data-cbretry]')`, 30000, 'the failed read');
+  ok('a failed read says so, with Try again', /read failed/.test(await txt('#cbBody')), await txt('#cbBody'));
+  MODE.fail = false;
+  MODE.answer = q => (LISTS[q.cache] ? { ok: true, data: LISTS[q.cache] } : undefined);
+  await click('#cbBody [data-cbretry]');
+  await drawn();
+  await until(`document.querySelectorAll('#cbTable tr.cb-row').length === 25`, 20000, 'the words after Try again');
+  ok('…which reads again', true);
+
+  const errs = H.errs.filter(e => !/stand-in/.test(e));
+  ok('no error in the browser', !errs.length, errs.slice(0, 4));
+  console.log(`\n${pass} passed, ${fail} failed`);
+  H.stop();
+  setTimeout(() => process.exit(fail ? 1 : 0), 400);
+})().catch(e => {
+  console.log('  FAIL stopped: ' + (e && e.stack || e));
+  console.log(`\n${pass} passed, ${fail + 1} failed`);
+  try { H && H.stop(); } catch { /* gone */ }
+  setTimeout(() => process.exit(1), 400);
+});

@@ -1265,7 +1265,7 @@ html.sx-on body.sx-ads #paneSt .sta-bline span:last-child{margin-left:0}
  * Five boxes in a row, then one card: Words (a table) or Build (the steps on the left, the campaigns on the right, the checks and
  * the buttons under them). On a phone the boxes stand in twos, a table row is a small card with its figures named, and the
  * buttons are as wide as the screen. */
-html.sx-on body.sx-ads #paneCbuild{--cb-line:color-mix(in srgb,var(--ink) 9%,var(--card))}
+html.sx-on body.sx-ads #paneCbuild{--cb-p:var(--sx-pad);--cb-line:color-mix(in srgb,var(--ink) 9%,var(--card))}
 html.sx-on body.sx-ads #paneCbuild :is(small,.ui-badge,th,.camps-sortbtn,.adx-i,.adx-note,.sta-n){font-size:12px}
 html.sx-on body.sx-ads #cbBoxes .adx-boxes{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
 html.sx-on body.sx-ads #cbBoxes .cb-ready{--c:var(--accent)}
@@ -1273,7 +1273,7 @@ html.sx-on body.sx-ads #cbBoxes .cb-find{--c:var(--series-1)}
 html.sx-on body.sx-ads #cbBoxes .cb-test{--c:var(--series-violet)}
 html.sx-on body.sx-ads #cbBoxes .cb-win{--c:var(--act)}
 html.sx-on body.sx-ads #cbBoxes .cb-own{--c:var(--muted)}
-html.sx-on body.sx-ads .main>[id^="pane"] #cbBoxes .adx-box{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;min-height:0;margin:0;padding:16px;color:var(--ink);font:inherit;text-align:left;cursor:pointer;
+html.sx-on body.sx-ads .main>[id^="pane"] #cbBoxes .adx-box{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;min-height:0;margin:0;padding:var(--cb-p);color:var(--ink);font:inherit;text-align:left;cursor:pointer;
   border:1px solid var(--card-line);box-shadow:var(--sh-1);background:linear-gradient(var(--c),var(--c)) top/100% 3px no-repeat,linear-gradient(180deg,color-mix(in srgb,var(--c) 8%,var(--card)) 0,var(--card) 96px)}
 html.sx-on body.sx-ads #cbBoxes .adx-box:hover{box-shadow:var(--sh-2)}
 html.sx-on body.sx-ads .main>[id^="pane"] #cbBoxes .adx-box:focus-visible{outline:none;box-shadow:var(--ring)}
@@ -1287,7 +1287,7 @@ html.sx-on body.sx-ads #cbBoxes .bud-bar{height:6px;margin-top:14px}
 html.sx-on body.sx-ads #cbBoxes .bud-bar>i{background:var(--c)}
 /* the card: its bar, the filters under it */
 html.sx-on body.sx-ads #paneCbuild .cb-card{margin-top:var(--sx-gap);padding:0;overflow:clip}
-html.sx-on body.sx-ads .cb-bar{display:flex;align-items:center;gap:12px;padding:16px}
+html.sx-on body.sx-ads .cb-bar{display:flex;align-items:center;gap:12px;padding:16px var(--cb-p)}
 html.sx-on body.sx-ads .cb-tools{display:flex;flex:1 1 auto;align-items:center;gap:8px;min-width:0}
 html.sx-on body.sx-ads .cb-tools.hide{display:none}
 html.sx-on body.sx-ads .cb-tools :is(input,select,button){height:36px;min-height:36px;margin:0}
@@ -1295,20 +1295,20 @@ html.sx-on body.sx-ads .cb-tools input{flex:1 1 240px;min-width:0}
 html.sx-on body.sx-ads .cb-tools select{flex:0 1 240px;min-width:0}
 html.sx-on body.sx-ads .cb-tools button{flex:none}
 html.sx-on body.sx-ads #cbAgain{height:36px;margin:0 0 0 auto}
-html.sx-on body.sx-ads .cb-more{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px 24px;padding:0 16px 16px}
+html.sx-on body.sx-ads .cb-more{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px 24px;padding:0 var(--cb-p) 16px}
 html.sx-on body.sx-ads .cb-more.hide{display:none}
 html.sx-on body.sx-ads .cb-more input{width:88px}
 html.sx-on body.sx-ads .cb-in{display:grid;gap:6px;margin:0;font-size:13px;font-weight:500;color:var(--muted)}
 html.sx-on body.sx-ads .cb-in .seg{justify-self:start}
 html.sx-on body.sx-ads .cb-in input{box-sizing:border-box;height:36px;min-height:36px;margin:0;font-variant-numeric:tabular-nums}
 /* the words ticked, and the table */
-html.sx-on body.sx-ads .cb-sel{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin:0 16px 12px;padding:10px 12px;border-radius:var(--r-row);background:var(--brand-bg);font-size:13px}
+html.sx-on body.sx-ads .cb-sel{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin:0 var(--cb-p) 12px;padding:10px 12px;border-radius:var(--r-row);background:var(--brand-bg);font-size:13px}
 html.sx-on body.sx-ads .cb-sel button.cb-lime{margin:0;background:var(--brand);color:var(--on-brand);box-shadow:none}
 html.sx-on body.sx-ads .cb-dim{margin:0;font-size:13px;color:var(--muted)}
 html.sx-on body.sx-ads #paneCbuild table.xl{width:100%}
 html.sx-on body.sx-ads #paneCbuild .cb-words tr.on td{background:color-mix(in srgb,var(--brand) 7%,var(--card))}
 html.sx-on body.sx-ads #paneCbuild table.xl td{height:52px;padding-top:6px;padding-bottom:6px}
-html.sx-on body.sx-ads #paneCbuild table.xl :is(td,th).cb-tick{width:36px;min-width:36px;padding-left:16px;padding-right:0}
+html.sx-on body.sx-ads #paneCbuild table.xl :is(td,th).cb-tick{width:calc(20px + var(--cb-p));min-width:calc(20px + var(--cb-p));padding-left:var(--cb-p);padding-right:0}
 html.sx-on body.sx-ads #paneCbuild table.xl td.cb-w{width:30%;white-space:normal;overflow-wrap:anywhere}
 html.sx-on body.sx-ads .cb-w small{display:block;margin-top:2px;color:var(--muted);font-weight:400}
 html.sx-on body.sx-ads #paneCbuild table.xl td.cb-f{white-space:normal;color:var(--muted)}
@@ -1317,14 +1317,14 @@ html.sx-on body.sx-ads .cb-over{color:var(--act-ink);font-weight:600}
 html.sx-on body.sx-ads .cb-next>*{vertical-align:middle}
 html.sx-on body.sx-ads .cb-next button{margin:0}
 html.sx-on body.sx-ads .cb-why{display:inline-block;margin-right:8px;font-size:12px;color:var(--muted)}
-html.sx-on body.sx-ads .cb-rule{margin:0;padding:12px 16px 0;font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads .cb-rule{margin:0;padding:12px var(--cb-p) 0;font-size:13px;color:var(--muted)}
 html.sx-on body.sx-ads .cb-rule+*{margin-top:0}
 html.sx-on body.sx-ads #cbTablePg{padding-bottom:6px}
 html.sx-on body.sx-ads #cbBody>.cb-rule:last-child{padding-bottom:12px}
 /* picking a product */
 html.sx-on body.sx-ads .cb-h{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;font-weight:600;color:var(--ink)}
 html.sx-on body.sx-ads .cb-h>i{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--ink);color:var(--card);font-size:12px;font-weight:700;font-style:normal}
-html.sx-on body.sx-ads .cb-pickp{padding:4px 16px 16px}
+html.sx-on body.sx-ads .cb-pickp{padding:4px var(--cb-p) var(--cb-p)}
 html.sx-on body.sx-ads .cb-ps{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
 html.sx-on body.sx-ads button.cb-p{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:12px;border:1px solid var(--cb-line);border-radius:var(--r-row);background:var(--card);color:var(--ink);font:inherit;text-align:left;box-shadow:none;cursor:pointer}
 html.sx-on body.sx-ads button.cb-p:hover{background:var(--hover)}
@@ -1335,7 +1335,7 @@ html.sx-on body.sx-ads .cb-p b{font-size:14px;font-weight:600;overflow-wrap:anyw
 html.sx-on body.sx-ads .cb-p em{flex:none;font-size:13px;font-weight:600;font-style:normal;text-align:right}
 /* a build: the steps, the campaigns */
 html.sx-on body.sx-ads .cb-build{display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr);border-top:1px solid var(--cb-line)}
-html.sx-on body.sx-ads .cb-left{display:grid;align-content:start;gap:20px;padding:16px;border-right:1px solid var(--cb-line)}
+html.sx-on body.sx-ads .cb-left{display:grid;align-content:start;gap:20px;padding:var(--cb-p);border-right:1px solid var(--cb-line)}
 html.sx-on body.sx-ads .cb-right{min-width:0;padding:16px 0}
 html.sx-on body.sx-ads .cb-step{min-width:0;margin:0}
 html.sx-on body.sx-ads .cb-goals{display:grid;gap:8px}
@@ -1369,9 +1369,9 @@ html.sx-on body.sx-ads .cb-inb input{box-sizing:border-box;width:100%;height:36p
 html.sx-on body.sx-ads .cb-inb.is-pct input{padding:0 26px 0 12px}
 html.sx-on body.sx-ads :is(.cb-camps,.cb-wl) .cb-inb{width:88px}
 html.sx-on body.sx-ads :is(.cb-camps,.cb-wl) .cb-inb input{height:32px;min-height:32px;text-align:right}
-html.sx-on body.sx-ads .cb-ch{padding:0 16px 12px;font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads .cb-ch{padding:0 var(--cb-p) 12px;font-size:13px;color:var(--muted)}
 html.sx-on body.sx-ads .cb-ch b{margin-right:6px;font-size:15px;font-weight:700;color:var(--ink)}
-html.sx-on body.sx-ads #paneCbuild table.cb-camps :is(td,th):first-child{padding-left:16px}
+html.sx-on body.sx-ads #paneCbuild table.cb-camps :is(td,th):first-child{padding-left:var(--cb-p)}
 html.sx-on body.sx-ads #paneCbuild table.cb-camps td.cb-w{width:44%}
 html.sx-on body.sx-ads button.cb-openb{margin:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;box-shadow:none;cursor:pointer}
 html.sx-on body.sx-ads button.cb-openb:hover b{text-decoration:underline;text-underline-offset:2px}
@@ -1380,20 +1380,20 @@ html.sx-on body.sx-ads button.cb-x{display:grid;place-items:center;width:28px;he
 html.sx-on body.sx-ads button.cb-x:hover{background:var(--bad-bg);color:var(--bad-ink)}
 html.sx-on body.sx-ads .cb-x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 html.sx-on body.sx-ads #paneCbuild table.xl tr.cb-sub td{height:auto;padding:0;background:var(--soft)}
-html.sx-on body.sx-ads .cb-wl{margin:0;padding:4px 16px;list-style:none}
+html.sx-on body.sx-ads .cb-wl{margin:0;padding:4px var(--cb-p);list-style:none}
 html.sx-on body.sx-ads .cb-wl li{display:flex;align-items:center;gap:12px;padding:6px 0}
 html.sx-on body.sx-ads .cb-wl li+li{border-top:1px solid var(--cb-line)}
 html.sx-on body.sx-ads .cb-wn{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
 html.sx-on body.sx-ads .cb-wn b{font-size:13px;font-weight:500}
 html.sx-on body.sx-ads .cb-wn small{display:block;color:var(--muted)}
-html.sx-on body.sx-ads .cb-now{padding:12px 16px 0}
-html.sx-on body.sx-ads .cb-leftout{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 16px 0;font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads .cb-now{padding:12px var(--cb-p) 0}
+html.sx-on body.sx-ads .cb-leftout{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px var(--cb-p) 0;font-size:13px;color:var(--muted)}
 html.sx-on body.sx-ads button.cb-chip{min-height:28px;margin:0;padding:4px 10px;border:0;border-radius:var(--r-pill);background:var(--hover);color:var(--ink);font-size:12.5px;font-weight:500;box-shadow:none}
 html.sx-on body.sx-ads button.cb-chip.on{background:var(--ink);color:var(--card)}
-html.sx-on body.sx-ads .cb-outl{margin:12px 16px 0;border:1px solid var(--cb-line);border-radius:var(--r-row)}
+html.sx-on body.sx-ads .cb-outl{margin:12px var(--cb-p) 0;border:1px solid var(--cb-line);border-radius:var(--r-row)}
 html.sx-on body.sx-ads .cb-outl button{margin:0}
 /* the checks and the buttons */
-html.sx-on body.sx-ads .cb-foot{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;padding:14px 16px;border-top:1px solid var(--cb-line)}
+html.sx-on body.sx-ads .cb-foot{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;padding:14px var(--cb-p);border-top:1px solid var(--cb-line)}
 html.sx-on body.sx-ads .cb-checks{display:flex;flex-wrap:wrap;gap:8px 18px}
 html.sx-on body.sx-ads .cb-check{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500}
 html.sx-on body.sx-ads .cb-check>i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--muted);color:var(--card)}
@@ -1411,18 +1411,19 @@ html.sx-on body.sx-ads .cb-done .cb-check svg{width:18px;height:18px}
 html.sx-on body.sx-ads .cb-done h3{margin:0;font-size:17px;font-weight:600}
 html.sx-on body.sx-ads .cb-done ol{margin:0;padding-left:20px;font-size:14px;line-height:1.7}
 html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
-@media (max-width:1340px){html.sx-on body.sx-ads #cbBoxes .adx-boxes{gap:12px}html.sx-on body.sx-ads #cbBoxes .adx-ic{display:none}html.sx-on body.sx-ads .cb-build{grid-template-columns:280px minmax(0,1fr)}
+@media (max-width:1340px){html.sx-on body.sx-ads #paneCbuild{--cb-p:16px}html.sx-on body.sx-ads #cbBoxes .adx-boxes{gap:12px}html.sx-on body.sx-ads #cbBoxes .adx-ic{display:none}html.sx-on body.sx-ads .cb-build{grid-template-columns:280px minmax(0,1fr)}
   html.sx-on body.sx-ads #paneCbuild table.xl :is(td,th){padding-left:8px;padding-right:8px}}
 @media (max-width:1100px){html.sx-on body.sx-ads #cbBoxes .adx-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}
   html.sx-on body.sx-ads .cb-build{grid-template-columns:minmax(0,1fr)}
   html.sx-on body.sx-ads .cb-left{border-right:0;border-bottom:1px solid var(--cb-line)}}
 /* a phone (and a narrow window): a row of a table is a small card, its figures each under their name; big buttons for a thumb */
 @media (max-width:760px){
+  html.sx-on body.sx-ads #paneCbuild{--cb-p:12px}
   html.sx-on body.sx-ads #cbBoxes .adx-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}
   html.sx-on body.sx-ads #cbBoxes .cb-ready{grid-column:1/-1}
   html.sx-on body.sx-ads .main>[id^="pane"] #cbBoxes .adx-box{padding:12px 14px}
   html.sx-on body.sx-ads #cbBoxes .bud-bar{margin-top:10px}
-  html.sx-on body.sx-ads .cb-bar{flex-wrap:wrap;padding:12px}
+  html.sx-on body.sx-ads .cb-bar{flex-wrap:wrap;padding:12px var(--cb-p)}
   html.sx-on body.sx-ads #cbTabs{flex:1 1 auto;height:40px}
   html.sx-on body.sx-ads #cbTabs .segbtn{flex:1 1 0;justify-content:center;text-align:center}
   html.sx-on body.sx-ads .cb-tools{flex:1 0 100%;flex-wrap:wrap}
@@ -1430,9 +1431,7 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads .cb-tools select{flex:1 1 0}
   html.sx-on body.sx-ads .cb-tools :is(input,select,button),html.sx-on body.sx-ads #cbAgain{height:44px;min-height:44px}
   html.sx-on body.sx-ads .cb-tools :is(input,select),html.sx-on body.sx-ads :is(.cb-in,.cb-inb) input{font-size:16px}   /* 16px: an iPhone does not zoom in on the field */
-  html.sx-on body.sx-ads .cb-more{padding:0 12px 12px}
   html.sx-on body.sx-ads .cb-more .seg{flex-wrap:wrap;height:auto}
-  html.sx-on body.sx-ads .cb-sel{margin:0 12px 12px}
   html.sx-on body.sx-ads #paneCbuild .cb-wrap{overflow:visible}
   html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps),html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps) tbody{display:block}
   html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -1454,12 +1453,9 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads #paneCbuild table.cb-words td.num:nth-child(8){grid-column:4/-1;grid-row:3}
   html.sx-on body.sx-ads #paneCbuild table.cb-words tr.cb-none{grid-template-columns:minmax(0,1fr)}
   html.sx-on body.sx-ads .cb-why{display:block;margin:0 0 4px}
-  html.sx-on body.sx-ads .cb-rule{padding:12px 12px 0}
-  html.sx-on body.sx-ads .cb-pickp{padding:4px 12px 12px}
   html.sx-on body.sx-ads .cb-ps{grid-template-columns:minmax(0,1fr)}
   html.sx-on body.sx-ads .cb-left{padding:14px 12px}
   html.sx-on body.sx-ads .cb-right{padding:14px 0 0}
-  html.sx-on body.sx-ads .cb-ch{padding:0 12px 12px}
   html.sx-on body.sx-ads .cb-in input,html.sx-on body.sx-ads .cb-left .cb-inb input,html.sx-on body.sx-ads .cb-camps .cb-inb input,html.sx-on body.sx-ads .cb-wl .cb-inb input{height:44px;min-height:44px}
   html.sx-on body.sx-ads button.cb-szbtn{min-height:44px}
   html.sx-on body.sx-ads .cb-change{padding:12px 4px}
@@ -1472,12 +1468,8 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-sub>td{background:var(--soft)}
   html.sx-on body.sx-ads button.cb-x{width:44px;height:44px}
   html.sx-on body.sx-ads .cb-camps .cb-inb{width:120px}
-  html.sx-on body.sx-ads .cb-wl{padding:4px 12px}
   html.sx-on body.sx-ads button.cb-chip{min-height:36px}
-  html.sx-on body.sx-ads :is(.cb-now,.cb-leftout){padding-left:12px;padding-right:12px}
-  html.sx-on body.sx-ads .cb-outl{margin:12px 12px 0}
   html.sx-on body.sx-ads .cb-outl button{min-height:40px}
-  html.sx-on body.sx-ads .cb-foot{padding:14px 12px}
   html.sx-on body.sx-ads .cb-btns{flex:1 0 100%;margin:0}
   html.sx-on body.sx-ads .cb-btns button:not(.sta-linkbtn){flex:1 1 140px;min-height:48px}
   html.sx-on body.sx-ads .cb-btns .sta-linkbtn{order:3;flex:1 0 100%;min-height:44px}
