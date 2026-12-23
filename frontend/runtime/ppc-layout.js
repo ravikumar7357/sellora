@@ -139,7 +139,7 @@
       inline: ['#tGranDay^'], actions: ['#tRefresh'], menu: ['#tExport', '#tXl'], under: ['#tMsg'],
       now: ['#tHealth .adh-notes', '#paneTrends .adx-cmiss'],
       brief: [['#paneTrends .adx-ch-sub', 1], ['#paneTrends .adx-camp-head .ui-note', 1], ['#tHealth .adh-tt > small', 1]],
-      notes: ['#tBoxes .adx-meta', '#tPerfNote', '#paneTrends .adx-cfoot > span', '#tHealth .adh-foot > .adh-rest', '#tHealth .adh-foot > .adh-srcs'],
+      notes: ['#tBoxes .adx-meta', '#paneTrends .adx-cfoot > span', '#tHealth .adh-foot > .adh-rest', '#tHealth .adh-foot > .adh-srcs'],
       legends: ['#paneTrends .adx-clegend', '#paneTrends .adx-legend', '#tChart + .muted'],
       busy: ['#tMsg'], values: ['#tKpis .metric .v'],
     },
@@ -187,6 +187,11 @@
       notes: ['#paneDaypart .dp-both', '#paneDaypart .dp-empty > :is(p, ol)', '#paneDaypart .sta-thead .tt > small'], brief: ['#paneDaypart .sta-q'],
       old: 'Hourly data is old',
       legends: ['#paneDaypart .dp-legend', '#paneDaypart .dsc-legend'],
+    },
+    // Budgets (PR 8, 23 Dec 2026: ads/budgets.js): always this month, so no row of dates (each box says its own days).
+    budgets: {
+      card: '#paneBudgets > .pk-controls', brand: ['#budBrand'], inline: ['#budShow'], search: '#budQ', actions: ['#budPlanBtn'], menu: ['#budXl'],
+      under: ['#budMsg'], values: ['#budBoxes .adx-v > b'],
     },
     invguard: {
       card: '#paneInvguard > .pk-controls', brand: ['#igBrand'], search: '#igQ', views: '#igViews',

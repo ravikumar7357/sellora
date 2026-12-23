@@ -96,6 +96,7 @@ ads/account-trends.js
 ads/search-terms.js
 ads/ngram.js
 ads/placement.js
+ads/side-by-side.js
 ads/placement-decide.js
 ads/daypart.js
 ads/daypart-cal.js
@@ -104,6 +105,8 @@ ads/inv-guard.js
 ads/ppc-history.js
 ads/campaigns-calc.js
 ads/campaigns.js
+ads/budgets-calc.js
+ads/budgets.js
 ads/ads-charts.js
 ads/ads-health.js
 ads/ppc-organic.js

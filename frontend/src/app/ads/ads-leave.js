@@ -16,13 +16,14 @@
 
 /* ---------- the parts emptied, per page (each is drawn whole by its page's own code) ---------- */
 const ADS_PARTS = {
-  trends: ['tKpis', 'tBoxes', 'tHealth', 'tCharts', 'tBars', 'tCamp', 'tChart', 'tTable'],
+  trends: ['tKpis', 'tBoxes', 'tHealth', 'tCharts', 'tBars', 'tCamp', 'tChart', 'tSide'],
   ppcn: [],                                        // the whole page is one drawing: its own pane is emptied (pxLeave)
   st: ['stSum', 'stBoxes', 'stTable'],
   camp: ['campsSum', 'campsTable'],
   ngram: ['ngBoxes', 'ngTable'],
   plc: ['plxKpis', 'plxTable', 'plcKpis', 'plcChart', 'plcTable', 'plcWorst'],
   daypart: ['dpMain', 'dpCal'],
+  budgets: ['budBoxes', 'budTable'],
   invguard: ['igMain'],
   ppch: ['ppchSum', 'ppchTable'],
   deals: ['dKpis', 'dPlanTable', 'dEventsTable', 'dDoneKpis', 'dDoneTable', 'dHdaKpis', 'dHdaTable'],

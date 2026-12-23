@@ -188,8 +188,8 @@ function yoySandbox(now) {
     ok('Download Excel writes a file, named for the page, brand and dates', !!B && /^Sellora_AdsOverview_All_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.xlsx$/.test(B.file), B && B.file);
     ok('…well formed: unzips, and every XML part parses', B && B.bad.length === 0 && Object.keys(B.z).length >= 6, B && B.bad);
     const found = O.run(`ADSH.list().filter(f => f.st === 'found').sort((p, q) => ({ crit: 0, high: 1, med: 2, low: 3 }[p.sev] - { crit: 0, high: 1, med: 2, low: 3 }[q.sev]) || Math.abs(q.money.v || 0) - Math.abs(p.money.v || 0)).map(f => ({ id: f.id, n: f.ev.rows.length }))`);
-    ok('sheets: Summary, Periods, Campaign performance, Campaign products, then one per suggestion in the bar\'s order', B.names.slice(0, 4).join('|') === 'Summary|Periods|Campaign performance|Campaign products'
-      && B.names.length === 4 + found.length && found.length >= 3 && found.some(f => f.id === 'lower'), B.names.join('|') + ' / ' + found.map(f => f.id).join(','));
+    ok('sheets: Summary, Side by side, Periods, Campaign performance, Campaign products, then one per suggestion in the bar\'s order', B.names.slice(0, 5).join('|') === 'Summary|Side by side|Periods|Campaign performance|Campaign products'
+      && B.names.length === 5 + found.length && found.length >= 3 && found.some(f => f.id === 'lower'), B.names.join('|') + ' / ' + found.map(f => f.id).join(','));
     // --- Summary ---
     const S = summary(B), keys = O.run('tSeries().keys');
     const win = O.run(`(() => { const k = tSeries().keys; return { from: k[0], to: tKeyEnd(k[k.length - 1]) }; })()`);
@@ -202,12 +202,16 @@ function yoySandbox(now) {
     const kpi = strip(O.els.tKpis.innerHTML);
     const kSales = (/(\$[\d,]+) Sales/.exec(kpi) || [])[1], kSpend = (/(\$[\d,]+) Ad Spend/.exec(kpi) || [])[1], kAcos = (/([\d.]+%) ACOS/.exec(kpi) || [])[1];
     const tot = k => Object.entries(S).find(([l]) => l.startsWith(k) && l.endsWith('· Total / Avg'));
-    ok('…totals = the KPI card: Sales, Ad Spend, ACOS (the metrics table\'s Total / Avg column)', money0(tot('Sales')[1].v) === kSales && money0(tot('Ad Spend')[1].v) === kSpend
+    ok('…totals = the KPI card: Sales, Ad Spend, ACOS', money0(tot('Sales')[1].v) === kSales && money0(tot('Ad Spend')[1].v) === kSpend
       && (tot('ACOS')[1].v * 100).toFixed(1) + '%' === kAcos && tot('Sales')[1].s === 2 && tot('ACOS')[1].s === 3, JSON.stringify([kSales, kSpend, kAcos, tot('Sales'), tot('ACOS')]));
-    const thN = (O.els.tTable.innerHTML.match(/<th class="num">/g) || []).length - 1;
-    const P = B.sheets.Periods;
-    ok('Periods: one row per period of the metrics table, every metric a number', P.length - 1 === keys.length && keys.length === thN
-      && cells(P, 'Sales').every(c => c && c.n && c.s === 2) && cells(P, 'Order items').every(c => c && c.n && c.s === 4) && cells(P, 'From').every(c => c && c.s === 6), `${P.length - 1} / ${keys.length} / ${thN}`);
+    const P = B.sheets.Periods, M = B.sheets['Side by side'], nMeas = O.run('T_ROWS.length');
+    // (23 Dec 2026) all 16 measures now, before and the change: money, per cent and counts each in their own format
+    const mr = n => M.slice(1).find(r => r[0] && r[0].v.startsWith(n)) || [], sv = O.run('(() => { const S = tSeries(), C = tCompare({ keys: S.keys, covered: S.keys.filter(k => S.adKnown[k]) }, tSalesEnd(tInView())); return { a: C.sales.a[0], b: C.sales.b[0] }; })()');
+    ok('Side by side: a row for each of the 16 measures, now, before and the change', nMeas === 16 && M.length - 1 === 16 && head(M).join('|') === 'Measure|Now|Before|Change %|Change in points|Days now|Days before', [M.length, head(M).join('|')]);
+    ok('…Sales in dollars, both sums and the per cent between them; a ratio changes in points, not per cent', mr('Sales')[1].s === 2 && Math.abs(mr('Sales')[1].v - sv.a) < 0.01 && Math.abs(mr('Sales')[2].v - sv.b) < 0.01 && Math.abs(mr('Sales')[3].v - (sv.a / sv.b - 1)) < 1e-6 && !mr('Sales')[4]
+      && mr('ACOS')[1].s === 3 && !mr('ACOS')[3], JSON.stringify([mr('Sales'), sv, mr('ACOS')]));
+    ok('Periods: one row per period on the page, every metric a number', P.length - 1 === keys.length
+      && cells(P, 'Sales').every(c => c && c.n && c.s === 2) && cells(P, 'Order items').every(c => c && c.n && c.s === 4) && cells(P, 'From').every(c => c && c.s === 6), `${P.length - 1} / ${keys.length}`);
     const sumSales = cells(P, 'Sales').reduce((t, c) => t + c.v, 0);
     ok('…its Sales add up to the Total / Avg', Math.abs(sumSales - tot('Sales')[1].v) < 0.01);
     // --- Campaign performance ---
@@ -224,7 +228,7 @@ function yoySandbox(now) {
     // --- one sheet per suggestion ---
     const hh = O.els.tHealth.innerHTML;
     const rowsOnScreen = id => (hh.match(new RegExp(`data-adhdr="${id}\\|\\d+"`, 'g')) || []).length;
-    const recs = B.names.slice(4);
+    const recs = B.names.slice(5);
     ok('one sheet per suggestion: its rows = the rows of its table on screen, each with a proposed action', found.every((f, i) => {
       const R = B.sheets[recs[i]];
       return R && R.length - 1 === f.n && f.n === rowsOnScreen(f.id) && col(R, 'Proposed action') >= 0 && cells(R, 'Proposed action').every(c => c && c.v.length > 10);
@@ -521,7 +525,7 @@ function yoySandbox(now) {
     };
     const T = kids('paneTrends'), Y = kids('paneYoy'), W = kids('paneWeekly');
     ok('Overview: Header · Data line · Controls (sticky) · tiles · suggestions · charts · the table · Footer', /data-pkhead="trends"/.test(T[0]) && T[1] === '#tAsOf.ads-asofs' && /pk-controls/.test(T[2])
-      && T.indexOf('#tKpis.kpis') < T.indexOf('#tHealth.card.adh.hide') && T.indexOf('#tHealth.card.adh.hide') < T.indexOf('#tCharts.adx-charts.hide') && T.indexOf('#tCharts.adx-charts.hide') < T.indexOf('#tPerf.card.adx-fold')
+      && T.indexOf('#tKpis.kpis') < T.indexOf('#tHealth.card.adh.hide') && T.indexOf('#tHealth.card.adh.hide') < T.indexOf('#tCharts.adx-charts.hide') && T.indexOf('#tCharts.adx-charts.hide') < T.indexOf('#tSide.card.ts-card.hide') && !T.some(x => /tPerf|tTable/.test(x))
       && /data-pkfoot="trends"/.test(T[T.length - 1]), T.join(' '));
     ok('Live vs Last Year: Header · Data line · Controls (the bar, sticky) · the sections · Footer', /data-pkhead="yoy"/.test(Y[0]) && Y[1] === '#yoyDataLine' && /pk-controls/.test(Y[2]) && Y.some(x => /data-pkfoot="yoy"/.test(x)), Y.join(' '));
     ok('PPC & Organic: Header · Data line · Controls (the mode row joined the bar) · tiles · warnings and alerts · the tables · the log · Footer', /data-pkhead="weekly"/.test(W[0]) && W[1] === '#wAsOf.ads-asofs' && /pk-controls/.test(W[2]) && W[3] === '#wKpis.kpis'

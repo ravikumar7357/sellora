@@ -1657,11 +1657,12 @@ const ADSH = (() => {
 })();
 
 /* EXCEL (3 Dec 2026, the page kit): the Overview's "Download Excel" (#tXl, data-pkxl="trends"), the page as it is on screen.
- * Sheets: the periods of the metrics table and the chart (one row per period, every metric a number; an ad figure is empty for
- * a period without ad figures on every day, where the table shows a dash); Campaign performance (every campaign of the filter
+ * Sheets: Side by side (all 16 measures now, before and the change; the page shows nine of them: ads/side-by-side.js); the periods of
+ * the page (one row per period, every measure a number; an ad figure is empty for a period without ad figures on every day);
+ * Campaign performance (every campaign of the filter
  * on screen, biggest spend first — the screen lists 8, then 25 more at a time — with its state, verdict, stock and advertised ASINs);
  * each campaign's products (ASIN first); one sheet per Recommendation suggestion, with the action it proposes per row.
- * Summary: the brand, the window with its dates, the day each source reaches, the filters, the metrics table's Total / Avg
+ * Summary: the brand, the window with its dates, the day each source reaches, the filters, every measure's Total / Avg
  * (the KPI card's figures), the campaigns' totals and the money at stake. Reads only: no figure on the page changes. */
 // A campaign's state: Amazon's (the campaign record) where read, else from its ads' letters (any ad live → Enabled).
 function adshCpState(d) {
@@ -1697,7 +1698,7 @@ function adshXlSpec() {
     return { k, v: S.agg[k], ad: !!S.adKnown[k], from: S.from && S.from > f ? S.from : f, to: S.to && S.to < t ? S.to : t };
   });
   const typ = row => (row.money || row.money2 ? 'money' : row.pct ? 'pct' : row.dec ? 'num' : 'int');
-  const sheets = [pkSheet('Periods', [['Period', 'text', x => tPeriodLabel(x.k)], ['From', 'date', x => x.from], ['To', 'date', x => x.to],
+  const sheets = [tSideSheet({ keys, covered, total, adTot }, tSalesEnd(tInView())), pkSheet('Periods', [['Period', 'text', x => tPeriodLabel(x.k)], ['From', 'date', x => x.from], ['To', 'date', x => x.to],
     ['Ad figures on every day', 'text', x => (x.ad ? 'yes' : 'no')]].concat(T_ROWS.map(row => [row.t, typ(row), x => (row.ad && !x.ad ? null : row.get(x.v))])), per)];
   const totals = T_ROWS.map(row => [`${row.t} · Total / Avg`, row.ad ? (adAny ? row.get(adTot) : null) : row.get(total), typ(row)]);
   // --- Campaign performance and its products ---
@@ -1746,12 +1747,12 @@ function adshXlSpec() {
     winNote: `${tSpanName(keys.length)}, by ${T_GRAN} · ${adNote} · Campaign performance and Recommendation: the nightly 30 days${R && R.win ? ` (${R.win.from} to ${R.win.to})` : ''}`,
     sources: [['Sales (daily store)', TREND.at || ''], ['Ad figures (daily store)', TREND.adFrom ? `${TREND.adFrom} to ${TREND.adTo}` : ''],
       ['Campaign figures (30 days)', X ? X.at : '']].concat(R ? R.sources : []),
-    filters: [['Brand', BRAND_NAME[bv] || 'Both brands'], ['Period', T_GRAN], ['Stretch', tSpanName(keys.length)],
+    filters: [['Brand', BRAND_NAME[bv] || 'Both brands'], ['Period', T_GRAN], ['Stretch', tSpanName(keys.length)], ['Compared with', tCmpList().find(x => x[0] === tCmp())[1].toLowerCase()],
       ['Campaign performance', X && X.only ? `only the ${camps.length} campaigns from ${X.only}` : '']],
     totals,
     note: (X && X.st === 'ready' && X.shown < camps.length ? `Campaign performance lists ${X.shown} of these ${camps.length} campaigns so far ("Show more" lists more); the file has every one. ` : '')
       + (X && X.st !== 'ready' ? `Campaign performance is not in the file: its figures are ${X.st === 'failed' ? 'not available' : 'still loading'}. ` : '')
-      + 'Periods: an ad figure is empty for a period without ad figures on every day (a dash on the page).',
+      + 'Side by side: each change is worked out from the two figures beside it, over the same number of days. Periods: an ad figure is empty for a period without ad figures on every day.',
     sheets,
   };
 }

@@ -68,7 +68,7 @@ function box(files, base, extra) {
     ok('Search Term Analysis left: its tables and boxes are empty, its grid dropped, no other', ['stTable', 'stBoxes', 'stSum'].every(id => $(id).innerHTML === '') && dropped.join() === 'stTable', dropped);
     ok('…it may not draw until it opens again', run(`adsLeft('st')`) === true && run(`adsLeft('trends')`) === false);
     run(`adsPageTurn('trends', 'health')`);
-    ok('the Overview left for a Listing screen: emptied, after its open suggestions are noted', ['tBoxes', 'tHealth', 'tCamp', 'tTable'].every(id => $(id).innerHTML === '') && left.join() === 'charts,suggestions', left);
+    ok('the Overview left for a Listing screen: emptied, after its open suggestions are noted', ['tBoxes', 'tHealth', 'tCamp', 'tSide'].every(id => $(id).innerHTML === '') && left.join() === 'charts,suggestions', left);
     run(`adsPageTurn('health', 'st')`);
     ok('…a Listing screen left: nothing of ours touched; Search Term Analysis may draw again', run(`adsLeft('st')`) === false && run(`adsLeft('trends')`) === true);
     const nav = read('core/nav.js');
@@ -76,7 +76,7 @@ function box(files, base, extra) {
     // every page of the Advertising menu is in the list, and every part named is an element of the page
     const html = fs.readFileSync(path.join(APP, '..', 'index.html'), 'utf8');
     const parts = JSON.parse(run('JSON.stringify(ADS_PARTS)'));
-    ok('the 11 Advertising pages are listed', Object.keys(parts).sort().join() === 'camp,daypart,deals,invguard,ngram,plc,ppch,ppcn,st,trends,yoy', Object.keys(parts));
+    ok('the 12 Advertising pages are listed (Budgets: 23 Dec 2026)', Object.keys(parts).sort().join() === 'budgets,camp,daypart,deals,invguard,ngram,plc,ppch,ppcn,st,trends,yoy', Object.keys(parts));
     const none = Object.values(parts).flat().filter(id => !html.includes(`id="${id}"`));
     ok('…and every part named is there', none.length === 0, none);
   }

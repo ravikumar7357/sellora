@@ -4,16 +4,17 @@
  * strip (plcKpis), the stacked-bar chart (plcChart), the table (plcTable) and the worst offenders (plcWorst).
  * Ad Console (tab 'trends', pane paneTrends; nav.js calls ensureTrends): brand (tBrand), Day / Week / Month /
  * Quarter (tGranDay…), how much history (tSpan), Refresh / Stop (tRefresh), Export (tExport), the message line
- * (tMsg), the card (tKpis), the chart (tChart) and the metrics × periods table (tTable). The Ad Console's store,
- * TREND, and its nightly fill live in ads/account-trends.js.
+ * (tMsg), the card (tKpis), the chart (tChart) and the side-by-side table (tSide, ads/side-by-side.js). The Ad Console's
+ * store, TREND, and its nightly fill live in ads/account-trends.js.
  * Does — Placement: PLC is the nightly placement cache (baCall cache: 'placement'); plcAgg rolls it up per
  * placement, per day / week / month bucket and per worst campaign × placement, with Amazon's raw placement names
  * mapped to ours (PLC_LABEL); renderPlc draws the strip, the chart (plcChartSvg), the table and the offenders; the
  * plcCsv handler exports both tables. Ad Console: trendsRefresh rescans the Orders workbooks for daily sales and
  * asks Amazon for the ad reports in 31-day slices (ask now, collect later — tCollect downloads the finished ones,
  * in the same run or on a later visit); tSeries rolls the days into the chosen period (tPeriodKey) and marks which
- * periods have complete ad figures; renderTrends draws the card, the chart (tChart) and the table (T_ROWS, tFmt);
- * the tExport handler writes the same table as a CSV.
+ * periods have complete ad figures; renderTrends draws the card and the chart (tChart), and calls what draws the rest; T_ROWS holds
+ * the 16 measures (tFmt formats them): the boxes and the side-by-side table show the main ones, the Excel file and the tExport
+ * handler's CSV every one, period by period.
  * Main functions: plcMsg, ensurePlc, plcBucket, plcAgg, renderPlc, plcChartSvg, ensureTrends, tCell, tCall,
  * trendsRefresh, tCollect, tPeriodKey, tPeriodLabel, tSeries, tFmt, renderTrends, tChart, tSetGran, and the
  * control and Export handlers of both screens. */
@@ -810,6 +811,7 @@ function tSeries(o) {
  *   This month             the same days of last month
  *   Last month             the month before it, whole
  *   Custom dates           as many days just before
+ * "Compare with" (over the side-by-side table, tCmpList) can swap that for the days just before, or the same days 4 weeks ago.
  * Only the days with figures count: a range whose last days have none (Amazon's ads or sessions still to come) is compared
  * over the days it has, with the same days of the stretch before. */
 // The same day n months earlier; a month's last day stays the last day (30 Sep → 31 Aug), any other never passes it.
@@ -818,13 +820,34 @@ function tMonthsBack(day, n) {
   const t = new Date(Date.UTC(y, m - 1 - n, 1)), ty = t.getUTCFullYear(), tm = t.getUTCMonth(), L = len(ty, tm);
   return `${ty}-${String(tm + 1).padStart(2, '0')}-${String(d === len(y, m - 1) ? L : Math.min(d, L)).padStart(2, '0')}`;
 }
+/* COMPARE WITH (23 Dec 2026): what the whole page is compared with, the boxes, the words beside the dates and the side-by-side table
+ * alike, so one page never says two things. '' is the range's own (the list above); a pick lasts until another range is picked. */
+let T_CMP = '';
+// How many days the page's range has when it is whole; 0 for months and quarters picked by hand.
+function tRangeLen() {
+  const r = tRange();
+  if (r.from) return Math.round((Date.parse(r.to) - Date.parse(r.from)) / 864e5) + 1;
+  return T_GRAN === 'day' ? r.n : T_GRAN === 'week' ? r.n * 7 : 0;
+}
+// The choices for the page's range, [key, words], its own first. Always as many days as the range has, so the sums can be compared.
+function tCmpList() {
+  const r = tRange(), n = tRangeLen(), before = n === 1 ? 'The day before' : `The ${n} days before`, w4 = ['w4', 'Same days 4 weeks ago'];
+  if (tOneDay()) return [['', 'Same day last week'], ['before', before], ['w4', 'Same day 4 weeks ago']];
+  if (r.mtd) return [['', n === 1 ? 'Same day last month' : 'Same days last month'], ['before', before]];
+  if (r.lm) return [['', 'The month before']];
+  const own = ['', r.from || T_GRAN === 'day' ? before : r.n === 1 ? `The ${T_GRAN} before` : `The ${r.n} ${T_GRAN}s before`];
+  return n && n < 28 ? [own, w4] : [own];                          // 28 days or more: the 4 weeks before would share days with the range
+}
+// The one in use: the pick, where the range on screen offers it.
+const tCmp = () => (tCmpList().some(x => x[0] === T_CMP) ? T_CMP : '');
 // The days { from, to } of the page's range are compared with.
 function tBefore(days) {
-  const r = tRange(), by = f => ({ from: f(days.from), to: f(days.to) });
+  const r = tRange(), by = f => ({ from: f(days.from), to: f(days.to) }), c = tCmp();
+  if (c === 'w4') return by(d => sdShift(d, -28));
+  if (c === 'before') return by(d => sdShift(d, -tRangeLen()));
   if (tOneDay()) return by(d => sdShift(d, -7));
   if (r.mtd || r.lm) return by(d => tMonthsBack(d, 1));
-  if (r.from) { const n = Math.round((Date.parse(r.to) - Date.parse(r.from)) / 864e5) + 1; return by(d => sdShift(d, -n)); }
-  if (T_GRAN === 'day' || T_GRAN === 'week') return by(d => sdShift(d, -r.n * (T_GRAN === 'week' ? 7 : 1)));
+  if (tRangeLen()) return by(d => sdShift(d, -tRangeLen()));
   return by(d => tMonthsBack(d, r.n * (T_GRAN === 'month' ? 1 : 3)));
 }
 // The days on screen, first to last, as one stretch { from, to } (keys: tSeries' periods); null when there are none.
@@ -855,13 +878,21 @@ function tVersus(days, ad) {
   const a = tDaySum(days), b = tDaySum(was);
   return a && b ? { now: days, was, a, b } : null;
 }
+/* What the page's figures are compared with: { sh, sales, ads }. sh: the days on screen; sales / ads: tVersus over the days that have
+ * sales (salesEnd, the last of them) and over the periods that have ad figures, which must run from the first one: null when there is
+ * nothing to compare with. a: what renderTrends worked out. The boxes and the side-by-side table both read this. */
+function tCompare(a, salesEnd) {
+  const { keys, covered } = a, sh = tShown(keys), upTo = to => (sh ? { from: sh.from, to: to && to < sh.to ? to : sh.to } : null);
+  return { sh, sales: tVersus(upTo(salesEnd), false),
+    ads: covered.length && covered.every((k, i) => k === keys[i]) ? tVersus(upTo(tKeyEnd(covered[covered.length - 1])), true) : null };
+}
 
 // Derived metrics are computed from the SUMS, never averaged from each period's ratio — a quiet week
 // would otherwise pull the overall ACOS around as hard as the biggest one.
 // `ad: 1` marks a row that only means anything where the ad figures were actually fetched. Those
 // return null outside that window instead of zero — a dash says "not known", a zero says "nothing
 // was spent", and for months outside Amazon's retention only the first is true.
-// The table's rows: key, title, format (money / money2 / pct / dec), whether ad-dependent, and the value from a period's array.
+// The 16 measures: key, title, format (money / money2 / pct / dec), whether ad-dependent, and the value from a period's array.
 const T_ROWS = [
   // An ad row's name is a getter: it carries tAdTag() — "· all types" or "· SP only", whichever the figures are.
   { k: 'sales', t: 'Sales', money: 1, get: v => v[T_I.sales] },
@@ -883,46 +914,12 @@ const T_ROWS = [
   { k: 'cvr', get t() { return 'CVR' + tAdTag(); }, pct: 1, ad: 1, get: v => (v[T_I.clicks] ? v[T_I.adOrders] / v[T_I.clicks] * 100 : null) },
 ];
 
-/* "VS PREVIOUS" ROWS (UI 4, 17 Dec 2026): under Sales, Ad Spend, ACOS, Order items and CVR, each period against the one just
- * before it — from the periods the page already holds, never a new read. A ratio moves in points, the rest in per cent; coloured
- * good or bad (a fall in ACOS is green, spend is neither). No figure for the running period (it is not over), for a period whose
- * one before is not held (the first of a custom range) or, on an ad row, where either period has no ad figures. */
-const T_CHG = { sales: 'up', spend: '', acos: 'down', orders: 'up', cvr: 'up' };
-// One change as a coloured cell's inside ('' when nothing to compare): good = 'up' / 'down' / '' (neither).
-function tChg(row, a, b, good) {
-  if (a == null || b == null) return '';
-  const v = row.pct ? a - b : b ? (a - b) / b * 100 : null;
-  if (v == null) return '';
-  const txt = Math.abs(v).toFixed(1) + (row.pct ? ' pt' : '%');
-  if (Math.abs(v) < 0.05) return `<span class="t-chg-0">${txt}</span>`;
-  const cls = !good ? 't-chg-0' : (good === 'up') === (v > 0) ? 't-chg-up' : 't-chg-dn';
-  return `<span class="${cls}">${v > 0 ? '▲' : '▼'} ${txt}</span>`;
-}
-// The period just before k when the page holds it (the next one after it is k), else ''.
-function tPrevKey(k, agg) {
-  const all = Object.keys(agg).sort(), i = all.indexOf(k), p = i > 0 ? all[i - 1] : '';
-  return p && tPeriodKey(sdShift(tKeyEnd(p), 1)) === k ? p : '';
-}
 /* ONE DAY IS COMPARED WITH THE SAME DAY LAST WEEK (22 Dec 2026): a Sunday against the Saturday before it says more about the
  * weekend than about the ads (20 Dec 2026: sales up 0.1 % on the Saturday, down 4.0 % on the Sunday before). Only when Yesterday
- * is on screen alone; every other view keeps its last period against the one just before. */
+ * is on screen alone. */
 const tOneDay = () => T_GRAN === 'day' && tRange().n === 1;
 // "Sun 20 Dec": a day with its weekday (the comparison is by weekday).
 const tWeekday = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T00:00:00Z').getUTCDay()] + ' ' + tDayTxt(d);
-// The "vs prev" row under a T_ROWS row of the Performance Overview table, or '' for a row that has none.
-function tChgRow(row, keys, agg, adKnown) {
-  if (!(row.k in T_CHG)) return '';
-  const today = sdToday(), one = tOneDay();   // (each column against the one before it; the boxes compare the whole range)
-  const cells = keys.map(k => {
-    const wk = one ? sdShift(k, -7) : '', p = !one ? tPrevKey(k, agg) : agg[wk] ? wk : '', run = tKeyLast(k) >= today;
-    const ok = p && !run && (!row.ad || (adKnown[k] && adKnown[p]));
-    const h = ok ? tChg(row, row.get(agg[k]), row.get(agg[p]), T_CHG[row.k]) : '';
-    const tip = run ? 'Still running: compared once it is over' : !p ? 'The period before is not on this page' : !ok ? 'No ad figures for one of the two periods' : one ? 'Against ' + tWeekday(p) + ', the same day last week' : 'Against the ' + T_GRAN + ' just before';
-    return `<td class="num" title="${tip}">${h || '<span class="muted">—</span>'}</td>`;
-  }).join('');
-  return `<tr class="t-chg"><td class="frz">${one ? 'vs last week' : 'vs prev'}</td><td class="num"></td>${cells}</tr>`;
-}
-
 // Format one table value by its row's kind; null is a muted dash.
 function tFmt(row, v) {
   if (v == null) return '<span class="muted">—</span>';
@@ -933,7 +930,7 @@ function tFmt(row, v) {
   return Math.round(v).toLocaleString('en-US');
 }
 
-// Draw the Ad Console: the card over the visible span, the chart, and the metrics × periods table.
+// Draw the Ad Console: the card over the visible span and the chart; then the boxes, the side-by-side table and the rest (ADSX.draw).
 function renderTrends() {
   if (adsLeft('trends')) return;
   const esc = s => String(s == null ? '' : s)
@@ -966,7 +963,7 @@ function renderTrends() {
   const adAll = keys.length > 0 && covered.length === keys.length;
 
   // --- the card ---
-  /* KPIs — the whole visible span, on the same footing as the table's Total column. */
+  /* KPIs — the whole visible span. */
   const kpi = (label, val, colour) =>
     `<div class="metric"><div class="v" style="font-size:15px${colour ? ';color:' + colour : ''}">${val}</div><div class="l">${label}</div></div>`;
   const tac = adAny && adTot[T_I.sales] ? adTot[T_I.spend] / adTot[T_I.sales] * 100 : null;
@@ -1007,37 +1004,11 @@ function renderTrends() {
   // --- the chart ---
   tChart(keys, agg, adKnown);
 
-  // --- build table: metrics down, periods across ---
-  /* Metrics down the side, periods across the top — the shape a trends table is read in. */
-  const head = '<thead><tr><th class="frz">Metric</th><th class="num">Total / Avg</th>'
-    + keys.map(k => `<th class="num">${esc(tPeriodLabel(k))}</th>`).join('') + '</tr></thead>';
-  const body = T_ROWS.map(row => {
-    // The Total column re-derives the ratio from the totals rather than averaging the columns. An
-    // ad row totals only the periods that have ad figures, so it stops going blank because today's
-    // reports have not landed yet; the header says how many periods that is.
-    const tot = row.ad ? (adAny ? row.get(adTot) : null) : row.get(total);
-    return `<tr><td class="frz" style="font-weight:600">${esc(row.t)}${
-        row.ad ? '<span class="muted" style="font-weight:400" title="Only available for the days the Amazon Ads API still holds — about 95 back"> ·</span>' : ''}</td>`
-      + `<td class="num" style="font-weight:700;background:var(--soft)">${tFmt(row, tot)}</td>`
-      + keys.map(k => {
-        const v = (row.ad && !adKnown[k]) ? null : row.get(agg[k]);
-        const tip = (row.ad && !adKnown[k])
-          ? ' title="No ad figures for this period — Amazon keeps Sponsored Products data for about 95 days, '
-            + 'and this is outside it"'
-          : '';
-        return `<td class="num"${tip}>${tFmt(row, v)}</td>`;
-      }).join('')
-      + '</tr>' + tChgRow(row, keys, agg, adKnown);
-  }).join('');
-  if (typeof pkTableKit === 'function') setTimeout(() => pkTableKit('tTable', { page: 'trends' }), 0);   // Stage 6: the table's frame (sticky header and first column)
-  $('tTable').innerHTML = head + '<tbody>' + (body
-    || `<tr><td colspan="${keys.length + 2}" class="muted" style="padding:14px">Nothing stored yet — hit “Refresh”.</td></tr>`)
-    + '</tbody>';
-  if (!keys.length) $('tTable').innerHTML = `<tbody><tr><td class="muted" style="padding:14px">Nothing stored yet — hit “Refresh”. Sales come back in a couple of minutes; the ad figures take longer.</td></tr></tbody>`;
-
-  // --- the boxes, the two line charts and Campaign performance (ads/ads-charts.js) ---
+  // --- the boxes, the two line charts, the side-by-side table and Campaign performance (ads/ads-charts.js) ---
   // Last, and fenced off: whatever happens in there, everything above is already on screen.
   try { ADSX.draw({ keys, agg, adKnown, total, adTot, covered }); } catch (e) { console.warn('[ads-charts]', e); }
+  // The Out of budget card (ads/budgets.js): its own rows, on its own.
+  try { budCard(); } catch (e) { console.warn('[budgets]', e); }
 }
 
 /* ---------- the chart: sales and ad spend as bars, TACOS as a line ---------- */
@@ -1252,6 +1223,7 @@ function tWhenPaint(keys) {
 function tRangeApply(k) {
   const x = T_RANGE[k];
   if (!x || (k === 'month' && !pkRangeDays('month', sdToday()))) return false;
+  T_CMP = '';
   T_GRAN = x[0];
   ['Day', 'Week', 'Month', 'Quarter'].forEach(y => { if ($('tGran' + y)) $('tGran' + y).classList.toggle('on', y.toLowerCase() === x[0]); });
   $('tSpan').innerHTML = tSpanOptions(x[0], x[1]);
@@ -1269,6 +1241,7 @@ const tRangeKeep = () => { const k = tRangeKey(); if (k) adsKit(() => pkRangeSet
 if ($('tRangeSeg')) $('tRangeSeg').addEventListener('click', e => { const b = e.target.closest('[data-trange]'); if (b && !b.disabled) tRangePick(b.dataset.trange); });
 function tSetGran(g) {
   const from = T_GRAN;
+  T_CMP = '';
   T_GRAN = g;
   ['Day', 'Week', 'Month', 'Quarter'].forEach(x => $('tGran' + x).classList.toggle('on', x.toLowerCase() === g));
   // A new period keeps about the same stretch of time — 26 weeks become 6 months, not 26 months.
@@ -1283,6 +1256,7 @@ function tSetGran(g) {
 ['Day', 'Week', 'Month', 'Quarter'].forEach(x => { $('tGran' + x).onclick = () => tSetGran(x.toLowerCase()); });
 // "Custom dates…" shows the two days (the last 30 days to start with); either one changing redraws, like the list.
 function tSpanChange() {
+  T_CMP = '';
   const on = $('tSpan').value === 'custom', box = $('tCustom');
   if (box) {
     box.classList.toggle('hide', !on);
