@@ -688,6 +688,7 @@ html.sx-on body.sx-ads #tBoxes .adx-note:last-of-type{margin-bottom:8px}
 html.sx-on body.sx-ads #tBoxes .adx-note{white-space:normal}   /* a long caption wraps too ("break-even 31.2% · target 23.4%") */
 @media (min-width:1181px) and (max-width:1560px){   /* six in a row on a laptop */
   html.sx-on body.sx-ads #tBoxes .adx-main{gap:12px}
+  html.sx-on body.sx-ads #tBoxes .adx-main .adx-l{gap:5px}
   html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-main .adx-box{padding:16px 13px}
 }
 @media (min-width:1181px) and (max-width:1420px){html.sx-on body.sx-ads #tBoxes .adx-main{--sx-kpi-v:24px}}
@@ -752,7 +753,7 @@ html.sx-on body.sx-ads #tSide .ts-xl{height:32px;min-height:32px;padding:0 12px;
   html.sx-on body.sx-ads #tSide .ts-t th:nth-child(4){width:76px}
   html.sx-on body.sx-ads #tSide .ts-t thead th{font-size:12px;vertical-align:bottom}
   html.sx-on body.sx-ads #tSide .ts-t .pk-chg{padding-left:5px;padding-right:5px}
-  html.sx-on body.sx-ads #tSide .ts-t th .adx-chip{height:auto;margin:2px 0 0;padding:0 6px;white-space:normal}
+  html.sx-on body.sx-ads #tSide .ts-t th .adx-chip{height:auto;margin:2px 0 0;padding:0;background:none;white-space:normal}
   html.sx-on body.sx-ads #tSide .ts-bar{display:block;width:auto;margin:0 0 4px}
 }
 
