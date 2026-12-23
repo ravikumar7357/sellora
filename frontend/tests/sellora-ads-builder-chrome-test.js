@@ -197,8 +197,12 @@ let H = null;
 
   console.log('== a whole product ==');
   await click('#cbAgain');
-  await until(`!!document.querySelector('.cb-ps')`, 8000, 'the products to pick from');
-  ok('Start again: the products to pick, most ready sales first', /^Napkin/.test(await txt('.cb-ps .cb-p b')) && await ev(`document.querySelectorAll('.cb-ps .cb-p').length`) === 4, await txt('.cb-ps'));
+  await until(`!(document.querySelector('.cb-chip[data-cbleft="you"]'))`, 8000, 'the build begun again');
+  eq('Start again: the same product, with every ready word of it', await ev(`Number(document.querySelector('.cb-ch span').textContent.split(' ')[0])`), READY.B0NAPPARNT.length);
+  await go('cbuild?tab=build');
+  await until(`document.querySelectorAll('.cb-ps .cb-p').length > 3 && /Napkin/.test(document.querySelector('.cb-ps').textContent)`, 20000, 'the products to pick from');
+  await sleep(500);
+  ok('Build with no product yet: the products to pick, most ready sales first', /^Napkin/.test(await txt('.cb-ps .cb-p b')) && await ev(`document.querySelectorAll('.cb-ps .cb-p').length`) === 4, await txt('.cb-ps'));
   await shot('builder-pick');
   await click('.cb-ps .cb-p');
   await until(`!!document.querySelector('.cb-camps')`, 15000, 'the build');
