@@ -153,7 +153,7 @@
       dates: ['#yoyPeriod', '#yoyPick', '#yoyDayBox'], when: '#yoyWhen',
       inline: ['#yoyMode'], menu: ['#yoyRefresh', '#yoyXl'], under: ['#yoyMsg'],
       // no channel toggle, so no filters drawer (no Shopify: 19 Dec 2026, Vansh — a deliberate change)
-      notes: ['#yoyPnote', '#yoyAdsNote', '#paneYoy .sd-panel > .yoy-note'], msgs: ['#paneYoy .yoy-sec-sub'], legends: ['#paneYoy .yoy-legend'],
+      notes: ['#yoyCmp', '#yoyPnote', '#yoyAdsNote', '#paneYoy .sd-panel > .yoy-note'], msgs: ['#paneYoy .yoy-sec-sub'], legends: ['#paneYoy .yoy-legend'],
       busy: ['#yoyRefresh', '#yoyMsg'], values: ['#paneYoy .sd-card .val', '#paneYoy .sd-card .sub'],
     },
     st: {
@@ -194,7 +194,7 @@
     daypart: {
       card: '#paneDaypart > .pk-controls', brand: ['#dpBrand'], dates: ['#dpPeriod'], inline: ['#dpModeSeg'],
       apply: true, views: '#dpViews', actions: ['#dpUpBtn', '#dpDemoBtn'], review: '#dpRlBtn', menu: ['#dpCsv', '#dpXl'], hide: ['#dpLegendBtn'],
-      notes: ['#paneDaypart .dp-both', '#paneDaypart .dp-empty > :is(p, ol)', '#paneDaypart .sta-thead .tt > small'], brief: ['#paneDaypart .sta-q'],
+      notes: ['#paneDaypart .dp-both', '#paneDaypart .dp-only > .dp-why', '#paneDaypart .dp-empty > :is(p, ol)', '#paneDaypart .sta-thead .tt > small'], brief: ['#paneDaypart .sta-q'],
       old: 'Hourly data is old',
       legends: ['#paneDaypart .dp-legend', '#paneDaypart .dsc-legend'],
     },

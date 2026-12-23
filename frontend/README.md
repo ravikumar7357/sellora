@@ -523,6 +523,27 @@ Saved views, links, settings, file names, sheet names, column heads and the CSV'
 either: the Advertising files change its words for their own pages (`adsWinTxt` and `adsStakeChips` in `ads-numbers.js`, `PK_RANGES` in
 `ads-dates.js`). `tests/sellora-ads-names-test.js` fails when an old name comes back.
 
+**First screens (23 Dec 2026, PR 18 of the Advertising plan):** seven more pages open on their answer, and the rest of each page is one step
+in, in a **fold** (`<details class="af-fold" data-fold="name">`, or `afFold()` for a page that draws itself; `src/app/ads/first-screens.js`). A
+fold a person opened stays open for them in that browser (`localStorage` `sellora.folds`). No figure is worked out differently and nothing left
+its page:
+
+| Page | Opens on | Moved, and where |
+|---|---|---|
+| N-Gram Analysis | Burning Money (Worth Scaling when there is none); a box is a tab, "All" shows every pattern | Small search terms: under the table |
+| Placement | tabs Needs a change, Lower, Raise, Wait, All: the ones that need a change | the five boxes, the chart and the two nightly tables: folds under the table; Keep, Not enough data and the like: chips under Wait and All |
+| Dayparting | best hour, slowest hour and the 24 hours, "Orders only" until ad spend by hour is connected | the week by the hour and the sales calendar: folds; with an hourly upload also the proposal, the schedule, Apply to Amazon and the ad boxes |
+| Inventory Guard | three tabs (out of stock, low cover, back in stock) and one open list | the other boxes, Campaign safety, the watch list and "Every list": "More stock lists"; next 14 days and every product: folds |
+| Deal Calendar | the next 6 weeks (it was 26), products with a deal first | the counts: a fold under the grid. Its Excel and CSV hold the weeks on screen, as before |
+| Live vs Last Year | "Today: 17% ahead of last year", the same boxes, long money short with the exact figure in its tip | the table beside the hours, the running total and the trend: folds |
+| PPC History | the list of changes | results of changes and the counts: under the list |
+
+CSV and Excel hold what is on screen, as they always did, so press All first for every pattern or every placement. A search on Inventory Guard
+looks through every list and every product.
+
+On a phone Deal Calendar's grid is a card a product with its weeks in it, and the charts of Live vs Last Year are drawn for the narrow window.
+`tests/first-screens-test.js`, `tests/sellora-ads-first-chrome-test.js`.
+
 **Today, and Snooze and Dismiss (23 Dec 2026, step 7 of the Advertising plan):** the first page of the Advertising menu, "9 things to
 do · $981 at stake", with its count beside its name.
 

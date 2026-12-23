@@ -11,7 +11,7 @@ let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); } };
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
-const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
+const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/first-screens.js', 'ads/ads-numbers.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
   'ads/ppc-history.js', 'ads/daypart.js', 'ads/daypart-cal.js', 'ads/daypart-demo.js', 'sales/sales-charts.js', 'reimb/reimb-core.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 const tick = () => new Promise(r => setImmediate(r));
@@ -278,7 +278,7 @@ if (require.main === module) (async () => {
     const ORDER = fs.readFileSync(path.join(APP, 'ORDER'), 'utf8').split(/\r?\n/), RULES = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-App', 'firestore.rules'), 'utf8');
     const inherit = new Function(NAV.slice(NAV.indexOf('const TAB_INHERIT'), NAV.indexOf(';', NAV.indexOf('const TAB_INHERIT')) + 1) + '\nreturn TAB_INHERIT;')();
     ok('Dayparting inherits Search Term Analysis\'s right (TAB_INHERIT daypart: \'st\')', inherit.daypart === 'st');
-    ok('TABS: daypart right after plc; TAB_TITLE "Advertising · Dayparting"; showTab → ensureDaypart', /'plc', 'daypart', 'budgets', 'ppch'/.test(NAV) && /daypart: 'Advertising · Dayparting'/.test(NAV) && /which === 'daypart'\) ensureDaypart\(\)/.test(NAV));
+    ok('TABS: daypart right after plc; TAB_TITLE "Dayparting"; showTab → ensureDaypart', /'plc', 'daypart', 'budgets', 'ppch'/.test(NAV) && /daypart: 'Dayparting'/.test(NAV) && /which === 'daypart'\) ensureDaypart\(\)/.test(NAV));
     ok('the menu: Dayparting after Placement; the pane hidden, sta-scope', /id="tabPlc"[^\n]*\n\s*<a id="tabDaypart" class="nav" href="#daypart">Dayparting<\/a>/.test(HTML) && /<div id="paneDaypart" class="hide sta-scope">/.test(HTML) && /,plc,daypart,budgets,ppch,/.test(HTML));
     ok('ORDER: ads/daypart.js after the Placement files', ORDER.indexOf('ads/daypart.js') === ORDER.indexOf('ads/placement-decide.js') + 1 && ORDER.indexOf('ads/placement.js') < ORDER.indexOf('ads/daypart.js'));
     ok('firestore.rules: adsDaypart and adsHourly, read and write with st or audit, never deleted', /match \/adsDaypart\/\{id\} \{\s*allow read, create, update: if can\('st'\) \|\| can\('audit'\);\s*allow delete: if false;/.test(RULES)

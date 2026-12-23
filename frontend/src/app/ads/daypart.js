@@ -628,7 +628,7 @@ function renderDaypart() {
     // colour by, and a schedule, its proposals and Amazon's rules are each brand's own.
     const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, null), P = { list: [] };
     DPX.prop = null;
-    $('dpMain').innerHTML = dpBoxesHtml(A, null, P) + dpHeatHtml(A, null, P, sp) + dpStripHtml(A, null, sp)
+    $('dpMain').innerHTML = dpHoursHtml(A, null, P, sp) + afFold('dp-figs', 'Ad spend, ad sales and ACoS', 'of these days', dpBoxesHtml(A, null, P))
       + '<div class="card sta-msg dp-both" role="note"><b>Both brands</b>: the hours of both uploads together. Each brand has its own target, schedule and proposals: pick Ridhi or Cotton Print Club to colour ACoS by its target, edit its schedule or send changes.</div>';
     return;
   }
@@ -636,9 +636,40 @@ function renderDaypart() {
   const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, only), L = dpLines(b, only);
   const P = dpPropose(b, dpTicked(b, sched), sched.cells || {}, { minSpend: DPX.minSpend, lift: DPX.lift, lines: dpLines(b, dpTicked(b, sched)) });
   DPX.prop = P;
-  $('dpMain').innerHTML = dpBoxesHtml(A, L, P) + dpHeatHtml(A, L, P, sp) + dpStripHtml(A, L, sp)
-    + dpEditorHtml(b) + dpPropHtml(b, P) + dpAmazonHtml(b);
+  const nProp = P.list.length, nSet = Object.keys(dpCellsNow(b)).length, hrs = n => `${staInt(n)} hour${n === 1 ? '' : 's'}`;
+  $('dpMain').innerHTML = dpHoursHtml(A, L, P, sp)
+    + afFold('dp-prop', 'Hourly proposal', nProp ? `${hrs(nProp)} worth a bid change` : 'no hour stands out', dpPropHtml(b, P))
+    + afFold('dp-sched', 'Schedule', (nSet ? hrs(nSet) + ' of the week changed' : 'nothing set') + (DPX.draft && DPX.draft.brand === b ? ' · not saved yet' : ''), dpEditorHtml(b))
+    + afFold('dp-amz', 'Apply to Amazon', 'the saved schedule', dpAmazonHtml(b))
+    + afFold('dp-figs', 'Ad spend, ad sales and ACoS', 'of these days', dpBoxesHtml(A, L, P));
   if (typeof pkTableKit === 'function') pkTableKit('dpPropTable', { page: 'daypart', fit: true, act: ['Change'] });   // Stage 6: the proposals' frame
+}
+/* THE FIRST SCREEN (23 Dec 2026, PR 18): "When do customers buy?" Two boxes, the best hour and the slowest, over the hours of the day; the week by the
+ * hour is a fold in the same card, the rest of the page folds under it (ads/first-screens.js). An hour is the sum of its seven weekdays' cells, so
+ * it is the same figure the week shows; the boxes and the chart give it as an average a day. ACoS and CVR are worked out from an hour's sums.
+ * hours: 24 figures; fmt: how one is written; what: "orders", "sales"…; mark: { best, slow }. */
+const dpHourSum = slot => Array.from({ length: 24 }, (_, h) => slot.reduce((t, r) => t + (Number(r[h]) || 0), 0));
+function dpHourBoxes(hours, days, what, money) {
+  const B = afBestHours(hours), sum = hours.reduce((t, v) => t + v, 0), n = Math.max(1, days);
+  const box = (cls, label, h) => `<div class="adx-box sta-box dp-hb is-${cls}"><div class="adx-l"><span>${label}</span></div><div class="sta-big"><b>${B ? afHourTxt(h) : '—'}</b></div>`
+    + `<div class="sta-q">${B ? `${afAvg(hours[h] / n, money)} ${what} a day, ${staPct(hours[h] / sum * 100)} of the day` : 'No orders in these days'}</div></div>`;
+  return `<div class="dp-hbs">${box('best', 'Best hour', B && B.best)}${box('slow', 'Slowest hour', B && B.slow)}</div>`;
+}
+function dpHourChart(vals, fmt, mark, label) {
+  const max = Math.max(0, ...vals.map(v => v || 0)), ap = h => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
+  return `<div class="dp-hrs" role="img" aria-label="${dpEsc(`${label} by hour of the day, US Pacific: ${vals.map((v, h) => `${ap(h)} ${fmt(v)}`).join(', ')}`)}">`
+    + vals.map((v, h) => { const k = mark && mark.best === h ? 'best' : mark && mark.slow === h ? 'slow' : '';
+      return `<div class="dp-hr${k ? ' is-' + k : ''}" title="${dpEsc(`${afHourTxt(h)} Pacific · ${label} ${fmt(v)}`)}"><span class="dp-hv">${k ? dpEsc(fmt(v)) : ''}</span><i style="--h:${max > 0 && v > 0 ? (v / max).toFixed(3) : 0}"></i><small>${h % 3 === 0 ? ap(h) : ''}</small></div>`; }).join('') + '</div>';
+}
+// The same first screen on an hourly upload: its ad orders say the best and the slowest hour, the measure picked draws the chart.
+function dpHoursHtml(A, L, P, sp) {
+  const col = k => dpHourSum(A.slot.map(r => r.map(x => x[k]))), o = col('o'), m = DPX.metric, n = Math.round((Date.parse(sp.to) - Date.parse(sp.from)) / 864e5) + 1, money = m === 'sp' || m === 's';
+  const ratio = m === 'acos' || m === 'cvr', hour = h => A.slot.reduce((t, r) => ({ c: t.c + (r[h].c || 0), sp: t.sp + (r[h].sp || 0), o: t.o + (r[h].o || 0), s: t.s + (r[h].s || 0) }), { c: 0, sp: 0, o: 0, s: 0 });
+  const vals = ratio ? Array.from({ length: 24 }, (_, h) => dpVal(hour(h), m)) : col(m).map(v => v / n), name = DP_METRICS.find(x => x[0] === m)[1];
+  return dpHourBoxes(o, n, 'ad orders', false)
+    + `<div class="card sta-tcard dp-hrcard"><div class="sta-thead"><div class="tt"><b>${m === 'o' ? 'Ad orders' : dpEsc(name)} by hour <span class="dp-tag">Ads only</span></b><small>${staShortDay(sp.from)} – ${staShortDay(sp.to)} · ${ratio ? 'from the hour\'s sums' : 'average a day'} · US Pacific, Amazon's marketplace time · the campaigns in the schedule</small></div></div>`
+    + dpHourChart(vals, v => (v == null ? '—' : ratio ? staPct(v) : afAvg(v, money)), afBestHours(o), name) + '</div>'
+    + afFold('dp-week', 'Every weekday and hour', 'seven days by 24 hours, and the measure', dpHeatHtml(A, L, P, sp) + dpStripHtml(A, L, sp));
 }
 /* WHEN CUSTOMERS BUY (17 Dec 2026). On new Sellora's backend, with no hourly ad data yet, the tab shows the orders already in
  * new Sellora's Supabase by Pacific weekday × hour (?route=daypart:orders: backend/src/modules/ads/daypart-orders.ts). They
@@ -679,10 +710,11 @@ function dpOrdOf(b) {
 function dpOrdHtml(b) {
   const bs = b === 'ALL' ? ['SP', 'CPC'] : [b];
   const errs = bs.filter(x => DPO.err[dpOrdKey(x)]);
-  const note = '<div class="card dp-empty"><h3>Ad spend by hour is not connected yet</h3><p>Spend, clicks and ACoS by hour come from Amazon Marketing Stream, which is being set up for new Sellora. Until then this tab shows <b>when customers buy</b>, from the orders already in new Sellora.</p></div>';
-  if (errs.length) return `<div class="card sta-msg"><span class="sta-bad">The orders by hour could not be read: ${dpEsc(errs.map(x => staBrandName(x) + ': ' + DPO.err[dpOrdKey(x)]).join(' · '))}</span></div>` + note;
+  // (what this chart cannot say yet; the layout keeps the long half behind the page's information button)
+  const note = '<p class="dp-only"><b>Orders only.</b> Ad spend by hour is not connected yet. <span class="dp-why">Spend, clicks and ACoS by hour come from Amazon Marketing Stream, which is being set up for new Sellora. Until then this tab shows <b>when customers buy</b>, from the orders already in new Sellora.</span></p>';
+  if (errs.length) return `<div class="card sta-msg"><span class="sta-bad">The orders by hour could not be read: ${dpEsc(errs.map(x => staBrandName(x) + ': ' + DPO.err[dpOrdKey(x)]).join(' · '))}</span></div><div class="card">${note}</div>`;
   const A = dpOrdOf(b);
-  if (!A) return '<div class="sta-msg">Loading the orders by hour…</div>' + note;
+  if (!A) return `<div class="sta-msg">Loading the orders by hour…</div><div class="card">${note}</div>`;
   const m = DPO.metric, fmt = v => (m === 's' ? staMoney0(v) : staInt(v));
   // the backend's rows are Sunday-first (0 = Sunday); the page's are Monday-first (DP_DAYS)
   const row = d => A[m][(d + 1) % 7];
@@ -694,11 +726,15 @@ function dpOrdHtml(b) {
     return `<td class="dp-c ${v > 0 && max > 0 ? 'dp-amt' : 'dp-na'}"${v > 0 && max > 0 ? ` style="--h:${(v / max).toFixed(3)}"` : ''} title="${dpEsc(tip)}"></td>`;
   }).join('') + '</tr>').join('');
   const who = b === 'ALL' ? 'both brands' : staBrandName(b);
-  return `<div class="card sta-tcard dp-heatcard" data-dpord="1"><div class="sta-thead"><div class="tt"><b>When customers buy</b><small>${staShortDay(A.from)} – ${staShortDay(A.to)} · ${dpEsc(who)} · all Amazon orders, not only ads (MCF, other marketplaces and cancelled left out) · Mon–Sun × 00–23, US Pacific</small></div>`
+  const hours = dpHourSum(A[m]), what = m === 'o' ? 'orders' : m === 'u' ? 'units' : 'of sales', name = DPO_METRICS.find(x => x[0] === m)[1];
+  return dpHourBoxes(hours, A.days, what, m === 's')
+    + `<div class="card sta-tcard dp-hrcard" data-dpord="1"><div class="sta-thead"><div class="tt"><b>When customers buy <span class="dp-tag">Orders only</span></b><small>${staShortDay(A.from)} – ${staShortDay(A.to)} · ${dpEsc(who)} · average a day · all Amazon orders, not only ads (MCF, other marketplaces and cancelled left out) · US Pacific</small></div>`
     + `<div class="seg" role="group" aria-label="Metric">${DPO_METRICS.map(([k, x]) => `<button class="segbtn${m === k ? ' on' : ''}" type="button" data-dpom="${k}" aria-pressed="${m === k}">${x}</button>`).join('')}</div></div>`
-    + `<div class="dp-wrap"><table class="dp-heat" aria-label="Orders by hour of the week">${head}${rows}</table></div>`
-    + `<div class="dp-legend"><span><i class="dp-amt" style="--h:.15"></i>less</span><span><i class="dp-amt" style="--h:1"></i>more</span><span><i class="dp-na"></i>none</span>`
-    + `<span class="sta-dash">${staInt(A.orders)} orders · ${staInt(A.units)} units · ${staMoney0(A.sales)} in ${staInt(A.days)} days, from new Sellora's stored orders</span></div></div>` + note;
+    + dpHourChart(hours.map(v => v / Math.max(1, A.days)), v => afAvg(v, m === 's'), afBestHours(hours), name) + note + '</div>'
+    + afFold('dp-week', 'Every weekday and hour', 'seven days by 24 hours', `<div class="card sta-tcard dp-heatcard"><div class="sta-thead"><div class="tt"><b>${name}, Monday to Sunday</b><small>${staShortDay(A.from)} – ${staShortDay(A.to)} · Mon–Sun × 00–23, US Pacific</small></div></div>`
+      + `<div class="dp-wrap"><table class="dp-heat" aria-label="Orders by hour of the week">${head}${rows}</table></div>`
+      + `<div class="dp-legend"><span><i class="dp-amt" style="--h:.15"></i>less</span><span><i class="dp-amt" style="--h:1"></i>more</span><span><i class="dp-na"></i>none</span>`
+      + `<span class="sta-dash">${staInt(A.orders)} orders · ${staInt(A.units)} units · ${staMoney0(A.sales)} in ${staInt(A.days)} days, from new Sellora's stored orders</span></div></div>`);
 }
 function dpEmptyHtml(b) {
   return `<div class="card dp-empty"><h3>Connect hourly data</h3><p>Dayparting reads Amazon's hourly campaign report for ${b === 'ALL' ? 'each brand' : dpEsc(staBrandName(b))}. Nothing is shown until one is uploaded — Sellora makes up no hours.</p>`

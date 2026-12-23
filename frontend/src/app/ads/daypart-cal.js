@@ -304,6 +304,7 @@ function dscLegendHtml() {
 function dscGoHours(dow) {
   const d = (Number(dow) + 6) % 7;
   DPX.sel = { d, h: DPX.sel ? DPX.sel.h : 12 };
+  AF_OPEN.add('dp-week');   // the week by the hour is a fold (ads/first-screens.js): opened for this
   renderDaypart();
   const card = document.querySelector('#paneDaypart .dp-heatcard') || $('dpMain');
   try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* */ }

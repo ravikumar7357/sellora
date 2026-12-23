@@ -157,7 +157,7 @@ console.log('== 24 Nov: the same bar, filters, date window, target warning and h
   const P = C.getLast(), nRL = P.rowsAll.filter(r => r.dec === 'raise' || r.dec === 'lower').length;
   const chipN = k => { const m = new RegExp(`data-a="${k}"[^>]*>[^<]*<span>(\\d+)`).exec($('plxActBar').innerHTML); return m ? Number(m[1]) : 0; };
   ok(`counts agree: the proposals card (${nRL}) = the Raise + Lower chips = the rows of the table; units named`, nRL > 0 && chipN('raise') + chipN('lower') === nRL
-    && new RegExp(`<b>${nRL}</b>`).test($('plxKpis').innerHTML) && /Decision · campaign × placement rows/.test($('plxActBar').innerHTML)
+    && new RegExp(`<b>${nRL}</b>`).test($('plxKpis').innerHTML) && /title="Campaign × placement rows by decision, over the campaigns shown: the same rows as the Placement proposals card"/.test($('plxActBar').innerHTML)
     && /1 campaign · \d+ campaign × placement rows/.test($('plxSub').textContent), $('plxSub').textContent);
   // The 7-day window: no Raise or Lower from it.
   ST.plcr = { from: '2026-11-17', to: '2026-11-23', d: { SP: { from: '2026-11-17', to: '2026-11-23', rows: ST.plc.d.SP.rows.map(r => Object.assign({}, r)) } } };
