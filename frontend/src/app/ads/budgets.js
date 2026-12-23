@@ -78,7 +78,8 @@ function budCampLoad(again) {
     BUD_C_P = (async () => {
       if (BUD_C.st !== 'ready') BUD_C.st = 'loading';
       let err = '';
-      const get = name => baCall({ cache: name }).then(r => (r && r.data) || null, e => {
+      // one that Search Term Analysis's own load found not written yet is not asked for again (one it did read is shared: baCall)
+      const get = name => (!again && (ST.src[name] || {}).off ? Promise.resolve(null) : baCall({ cache: name })).then(r => (r && r.data) || null, e => {
         const m = String((e && e.message) || e);
         if (!/nothing cached/i.test(m)) err = err || m;       // a cache not written yet is not an error
         return null;

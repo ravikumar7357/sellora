@@ -7640,7 +7640,8 @@
   button.mk-btn{padding:3px 8px;margin:0 0 0 -8px;border-radius:var(--r-sm);background:none;color:var(--muted);font-size:12px;font-weight:600;box-shadow:none}
   button.mk-btn+button.mk-btn{margin-left:0}
   button.mk-btn:hover{background:var(--hover);color:var(--ink)}
-  .mk-btn svg{display:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  /* (pointer-events: a press on the picture is a press on the button, which is what the grid passes on to the page's table) */
+  .mk-btn svg{pointer-events:none;display:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #paneInvguard .ig-iact .mk-btns{margin-top:0;gap:0}
   #paneInvguard .ig-iact button.mk-btn{margin:0}
   /* in a table's one-line cell: the two pictures, their words on hover and to a screen reader */
