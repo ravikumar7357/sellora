@@ -281,8 +281,8 @@ every number on screen is still worked out by the page's own code), and one brow
 module. `--plain` leaves all three out. The layout changes how the pages look, never what they work out. It moves the
 page's own controls (same ids, same handlers, saved views included) and hides clutter with CSS:
 
-- one slim bar per page (about 56 px, pinned): brand, dates, search, Filters, Saved views, the page's main actions, and a
-  ⋯ menu (Export, Excel, settings). Every other filter is in a side drawer; the active filters stay under the bar as chips.
+- one slim bar per page (about 56 px, pinned): brand, search, Filters, the page's main actions, and a ⋯ menu (Saved views,
+  Review list, Export, Excel, settings; Data notes for an admin), with the dates as a row of buttons under them. Every other filter is in a side drawer; the active filters stay under the bar as chips.
 - only the page scrolls: tables lose their inner scroll box, and their column headers stay pinned under the bar.
 - the developer setting is a row of the page's own profile menu, above Sign out (since UI 6, below; the layout once built an
   account menu of its own for Guide, Settings and Sign out).
@@ -290,7 +290,7 @@ page's own controls (same ids, same handlers, saved views included) and hides cl
   pop-up) in place of the "Data as of" strips, the "Up to date" line, the "Also read" row and the date notes on cards.
 - one "Set target ACoS for N brands · N term rows not judged [Set]" line in place of the no-target banners, and a
   "Not judged" chip in table rows (the full sentence in its tip).
-- one ⓘ per page: a help drawer with How Sellora decides, the report notes and the colour legends.
+- one ⓘ per page: a help drawer with How Sellora decides, the report notes and the colour legends ("Cleaner pages", below).
 - test leftovers (Demo data, "Coming", greyed "coming soon" dates, test-site notes, the TEST LINK pill) only with the
   **developer setting** (profile menu; off by default; kept in this browser as `sellora.dev`).
 - skeletons in place of "—" and "$0" while a page loads.
@@ -416,6 +416,30 @@ widths with every set of columns and fails when anything scrolls sideways or a f
 
 `tests/sellora-ads-dates-test.js` checks every range against dates written out by hand; `tests/sellora-ads-controls-chrome-test.js`
 opens every page at seven widths and fails when a date button is cut off or covered.
+
+**Cleaner pages (22 Dec 2026, step 6 of the Advertising plan):** all in the layout (`runtime/ppc-layout.js` 11., `ppc-layout.css`
+12b.), so `src/` and every figure are as they were:
+
+- **A page opens on its title, its bar and its figures.** The notes (how a figure is worked out, data dates, why two reports
+  differ, source tags) are behind the ⓘ, each under the name of its card: the lists `notes`, `msgs`, `now` and `brief` of each page
+  in `PAGES`. A new note on a page goes in one of them. `now` is what changes how the figures read right now ("sales still
+  coming in", figures missing from last night's run): first in the drawer, with a small dot on the ⓘ and, for the window, a chip
+  under the bar. `brief` is a long line under a figure, cut to a few words. **What went wrong never leaves the page**: an error
+  (`.err`, `.sta-bad`), a status line that stops suggestions, and any message while a page loads. The drawer follows the page
+  while it is open: a note drawn anew is drawn anew in it.
+- **One row of filters** on every page down to a 1,100 px window: Saved views, Review list and Data notes are in the ⋯ menu, which
+  wears the number of changes waiting in the review list. On Product Performance the view (Range report / Columns by date) and the
+  parent are in Filters. The chip of the date window is gone when it is the only one: the row of dates shows it.
+- **A locked "Apply to Amazon" is not shown**, nor the line on what it waits for (the ⓘ says it). The CSS asks for the page's own
+  lock (`.pk-locked`, `.ig-locked`, `.dp-locked`, a disabled button's reason), so the buttons are back by themselves the day
+  `config/adsApply` switches Apply on: nothing has to be undone.
+
+- **A pinned table header stays under the bar** when what stands above the table changes height with no scroll (a message goes, a
+  box gets a second line, the top bar gets compact): the layout asks the grid to place it again (`gridPins`; `pin` in the build's
+  hook, core/grid.js `pkGridPin`). The lines of `brief` are marked at once when the page draws them (`changed`), not with the next
+  pass, so nothing above a table changes its height twice (the boxes keep the room of their longest line, `--sx-q`).
+
+`tests/sellora-ads-clean-chrome-test.js` opens the 11 pages and checks all three.
 
 ## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 

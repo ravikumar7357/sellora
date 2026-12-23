@@ -104,7 +104,7 @@ function layoutParts(front = FRONT) {
  * so this hook goes at its end. It only reads, and copies what it returns. One expression, no top-level name (the module's
  * names must not clash: tests/global-names-test.js). */
 const LAYOUT_HOOK = `
-/* Sellora PPC layout (frontend/scripts/assemble.js): a read-only window onto a few of the page's values, for runtime/ppc-layout.js */
+/* Sellora PPC layout (frontend/scripts/assemble.js): a read-only window onto a few of the page's values, for runtime/ppc-layout.js (pin places the tables' headers again, no more) */
 ;(() => { try { Object.defineProperty(window, '__sxApp', { configurable: true, value: Object.freeze({
   tab: () => (typeof TAB_NOW !== 'undefined' ? TAB_NOW : ''),
   email: () => (typeof auth !== 'undefined' && auth && auth.currentUser ? String(auth.currentUser.email || '') : ''),
@@ -114,6 +114,8 @@ const LAYOUT_HOOK = `
   page: p => (typeof PK_PAGES !== 'undefined' && PK_PAGES[p] ? JSON.parse(JSON.stringify(PK_PAGES[p])) : null),
   busy: () => ({ sta: typeof STA_LOADING !== 'undefined' && !!STA_LOADING, px: typeof PX !== 'undefined' && !!(PX && PX.loading),
     asof: typeof ADS_ASOF !== 'undefined' && ADS_ASOF.st === 'loading' }),
+  locked: () => (typeof staApplySteps === 'function' ? staApplySteps().filter(x => !x.ok).map(x => String(x.s)) : null),
+  pin: () => { if (typeof pkGridPin === 'function') pkGridPin(); },
 }) }); } catch (e) { /* the layout works without it */ } })();
 `;
 
