@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ['window.js box', 'window.js blip']
+        run: ['store.js fine']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

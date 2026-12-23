@@ -16,7 +16,7 @@ async function run(which) {
   if (KIND !== 'fine0') { await send('Page.navigate', { url: H.BASE + '/#ngram' }); await H.signedIn(); await sleep(KIND === 'big' ? 14000 : 7000); for (const [t] of PAGES.slice(0, 4)) { await ev(`location.hash = '#${t}'`); await sleep(2500); } }   // a first visit fills the store
   await send('Page.addScriptToEvaluateOnNewDocument', { source: (KIND === 'big' ? '' : PATCH[KIND]) + TIME });
   if (KIND === 'big') await send('Emulation.setCPUThrottlingRate', { rate: 6 });
-  for (const [t, sel] of KIND === 'big' ? PAGES.filter(p => ['ngram', 'st', 'trends'].includes(p[0])) : PAGES) {
+  for (const [t, sel] of KIND === 'big' ? PAGES.filter(p => ['ngram', 'st', 'trends'].includes(p[0])) : PAGES.filter(p => p[0] === 'health')) {
     await send('Page.navigate', { url: 'about:blank' }); await sleep(200); LOG.length = 0; const t0 = Date.now(); await send('Page.navigate', { url: H.BASE + '/#' + t }); await H.signedIn();
     let last = '', still = 0, n = 0, first = 0; const cap = KIND === 'big' ? 45000 : 20000;
     while (Date.now() - t0 < cap) { const x = L.norm(await ev(`(document.querySelector('${sel}') || {}).innerText || ''`)); const busy = await ev(`!!document.querySelector('${sel} [aria-busy="true"], ${sel} .pk-loading, ${sel} .adx-cskel, .ads-load:not(.hide)')`); if (x === last && !busy && x.length > 300) { if (!still) first = Date.now() - t0; still++; } else still = 0; last = x; n = x.length; if (still > 6) break; await sleep(300); }
@@ -29,6 +29,7 @@ async function run(which) {
   const a = await run('main'), b = await run('pr');   // one after the other: they are timed
   L.say(`== store: ${KIND} ==`);
   a.forEach((x, i) => { const y = b[i]; L.say(`${x.t}: ready after main ${x.ms} now ${y.ms}; backend calls main ${x.asked.length} now ${y.asked.length}${JSON.stringify(x.asked) === JSON.stringify(y.asked) ? ' the same' : ' DIFFERENT ' + JSON.stringify(y.asked.filter(q => !x.asked.includes(q))).slice(0, 300)}; words ${x.text === y.text ? 'the same' : 'differ'} (${x.letters}, ${y.letters}); newer bar ${x.bar} ${y.bar}; stuck flag ${y.stuck}${x.busy || y.busy ? ' BUSY main ' + JSON.stringify(x.busy) + ' now ' + JSON.stringify(y.busy) : ''}`);
+    if (x.t === 'health' && x.text !== y.text) L.say('   HEALTH main:', x.text, '\n   HEALTH now:', y.text);
     if (KIND === 'big' || KIND === 'fine') L.say('   reads of the store [name, ms, letters] main', x.gets, 'now', y.gets); });
   L.say('errors main', a.errs.slice(0, 5), 'now', b.errs.slice(0, 5)); L.done('store-' + KIND); process.exit(0);
 })().catch(e => { L.say('ERR', e.stack); L.done('store-' + KIND); process.exit(1); });
