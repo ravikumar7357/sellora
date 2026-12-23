@@ -133,6 +133,20 @@ run(async ({ H, MODE, ev, Hm, until, txt, press, shot, size, theme, signedIn, na
     eq('stock and no ads: the goal New product, with that size', ig.B0NEWNAPK1, ['', '#cbuild?tab=build&goal=new&p=SP|B0NEWPARNT&s=B0NEWNAPK1&from=invguard']);
     ok('…under 30 days of stock: no link, and why', /^Campaign builder: not now\. 1 of 1 size under 30 days of stock/.test(ig.B0SHTCUR01[0]) && !ig.B0SHTCUR01[1], ig.B0SHTCUR01);
     eq('…other sizes of it advertised: it is no new product', ig.B0NAPKIN03, ['Other sizes of this product have ads running already.', '']);
+    // all ads of that product turned off: still no new product, and what they did stands there
+    const off = `(() => { ST.ag.SP.rows.forEach(r => { if ((ST.ag.SP.parent[r.a] || r.a) === 'B0NAPPARNT') Object.assign(r, { st: 'c', sp: 900, s: 300 }); }); CBL.f = null; return 1; })()`;
+    await Hm(off);
+    await Hm('renderInvGuard(); 1');
+    const offAt = () => ev(`(i => { const e = i.querySelector('.cbl-no'); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [e.textContent, !!i.querySelector('a[data-cbl]'), b.left >= 0 && b.right <= innerWidth]; })(document.querySelector('#igMain [data-igitem="B0NAPKIN03"]'))`);
+    eq('…those ads all turned off: no link, and their figures', await offAt(), ['Other sizes of this product have had ads. None of them is running now. In the last 30 days they cost more than the target allows: ACoS 300.0%, target 35%.', false, true]);
+    await shot('links-ig-off-1440');
+    await size(390, 844, true);
+    await sleep(500);
+    ok('…on a phone: whole, nothing wider than the screen', (await offAt())[2] && await sideways() <= 1);
+    await still();
+    await shot('links-ig-off-390');
+    await size(1440, 900);
+    await sleep(300);
     await ev(`document.querySelector('#igMain [data-igitem="B0NEWNAPK1"]').scrollIntoView({ block: 'center' })`);
     await still();
     await shot('links-ig-1440');
