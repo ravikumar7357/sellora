@@ -260,6 +260,35 @@ is live: `sudo /opt/sellora/sellora adsjobs windows --reset`; the timer's next t
 **Kill switch:** take the six names out of `MIRROR_SKIP` and restart as in step 2. The timer stops. The mirror has nothing to
 put in their place, so the two chips keep showing the last reports, with their days on the chip.
 
+## Campaign budgets, every night (from 23 Dec 2026, Vishesh)
+
+The Advertising menu's Budgets page and the Overview's Out of budget card say which campaigns run out of their daily budget. They
+work without this step (today's budgets and the last 7 days' spend are in Sellora already). What is missing until it is on: how
+many of the last 7 days a campaign ran at 90% or more, because Amazon tells a budget only as it is now. The timer `budgets`
+(`backend/src/modules/ads/timers/budgets.ts`) writes every campaign's budget and spend down each night, from Amazon, read only. Old
+Sellora never had it, so there is nothing to compare it with and nothing for the mirror to copy: it can go live on **any day**.
+
+| Cache into `MIRROR_SKIP` | What it holds | When it runs |
+|---|---|---|
+| adBudgets | each Sponsored Products campaign's spend a day (31 days at first, then growing to 62) and its daily budget of every night since it was switched on, both brands | a pass a day, from 18:00 India time: 2 reports |
+
+**Switch it on, on the droplet** (three commands, any time of day):
+
+1. Add the name to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (this line does nothing when it is there already):
+   ```
+   sudo grep -q '^MIRROR_SKIP=.*adBudgets' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,adBudgets/' /opt/sellora/.env
+   ```
+2. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+3. `sudo /opt/sellora/sellora adsjobs status`: `budgets` says `LIVE`. Its first pass is at 18:00 that day (switched on after 18:00:
+   at its next 10-minute tick). From then on the page's table has a fifth column, "Days at 90%": "0 of 1" the first evening, "of 7"
+   after a week.
+
+To look before switching it on (a side copy only, the page does not change): `sudo /opt/sellora/sellora adsjobs budgets
+--until-done`, from about 18:00. A new pass by hand once it is live: `sudo /opt/sellora/sellora adsjobs budgets --reset`.
+
+**Kill switch:** take `adBudgets` out of `MIRROR_SKIP` and restart as in step 2. The page goes back to the last 7 days' report by
+itself once the last saved night is over two days old. The nights that are missed cannot be filled in later.
+
 ## Switch day (old Sellora turned off)
 
 New Sellora's listing timers already run: Apps Script's `lmTick`, `apmTick` and `kwsTick` triggers go off. So do the

@@ -295,7 +295,8 @@ Names the frontend asks for that **nothing writes yet**: `stD14`, `stD60`, `tgtD
 (ads) and `reimbPaid`, `reimbLedger`, `reimbInbound` (reimbursement). They are new work, built straight into
 `cache_doc`. **Batch 14 (8 Dec): the three `reimb*` are built** by the reimbursement jobs (NEW; no Apps Script writer, so
 the cache mirror never copies them). **22 Dec 2026: the six ads names are built** by the ads job `windows` (14 and 60 days to
-yesterday; NEW in the same way; `backend/src/modules/ads/timers/windows.ts`, `docs/fill-listing.md`).
+yesterday; NEW in the same way; `backend/src/modules/ads/timers/windows.ts`, `docs/fill-listing.md`). **23 Dec 2026: `adBudgets`**, asked for by the Budgets page, is
+written by the ads job `budgets` (NEW in the same way; `backend/src/modules/ads/timers/budgets.ts`).
 
 ### 3c. Script Properties that are stored values (not keys)
 

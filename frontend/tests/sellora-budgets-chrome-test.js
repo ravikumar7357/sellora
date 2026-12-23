@@ -69,7 +69,7 @@ const near = (a, b) => Math.abs(a - b) <= 1;
 let H = null;
 (async () => {
   H = await start();
-  const { ev, Hm, until, txt, click, shot, size, theme, fresh, signedIn, open, LOG, MODE } = H;
+  const { ev, Hm, until, txt, click, shot, size, theme, fresh, signedIn, LOG, MODE } = H;
   MODE.answer = answer(true);
   const boxes = () => ev(`[...document.querySelectorAll('#budBoxes .adx-box')].map(b => [b.querySelector('.adx-lt').textContent, (b.querySelector('.adx-v > b') || { textContent: '' }).textContent, b.querySelector('.adx-note').textContent.trim()])`);
   const rows = () => ev(`[...document.querySelectorAll('#budTable tbody tr.bud-row')].map(r => [...r.children].map((c, i) => (i ? c : c.querySelector('a')).textContent.replace(/\\s+/g, ' ').trim()))`);
