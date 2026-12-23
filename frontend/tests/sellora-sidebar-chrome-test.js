@@ -20,8 +20,11 @@
  *   - the 4 controls as before: 🌙 / ☀️, ✨, 🔔 (its panel), the profile menu (Settings, Access, Guide, Sign out, the
  *     layout's Developer setting); the Light / Dark pill and 🌙 always agree;
  *   - the badges: Sales Alerts' and Action Tracker's numbers are the page's own; the module shows the sum while shut;
- *   - the groups: in a module with groups the label stays at the left edge and its screens sit one step (14 px) in, with a
- *     thin guide line down their left — with names, in the floating panel (folded) and in the phone drawer;
+ *   - the new menu on EVERY page (23 Dec 2026; runtime/ppc-layout.css 18.): light sky blue, or deep blue in dark, never white, not
+ *     for one frame, on load or from page to page; the page beside it keeps its own colours;
+ *   - the groups: every module's are drop-downs (runtime/ppc-layout.js groupsMark), one open at a time: the one of the page on view,
+ *     else the first; by click and by keyboard; a shut one wears its screens' count. The label stays at the left edge and its screens
+ *     sit one step (14 px) in, with a thin guide line down their left — with names, in the floating panel (folded) and in the phone drawer;
  *   - motion: ✨ is the ONE switch. ✨ on: the slide (the group labels fade in first, then the screens 28 ms apart), the
  *     glide, the fold and the rising cards happen, at the times of core/reveal.js (hover 120 ms, chevron 150, fold 190) —
  *     and still with the computer's reduced-motion setting on; ✨ off: nothing moves. Clicks work while things move (the
@@ -137,13 +140,20 @@ const SPEED = `(() => { if (document.getElementById('sxSpeedStandin')) return tr
 const GROUPS = sec => `(() => { const s = document.getElementById(${J(sec)}); const shown = e => !!e.getClientRects().length;
   const cols = [...s.querySelectorAll(':scope > .navcol')].filter(shown).map(c => {
     const h = c.querySelector('.navcol-h').getBoundingClientRect(), pages = [...c.querySelectorAll(':scope > .nav')].filter(shown).map(p => p.getBoundingClientRect());
+    if (!pages.length) return { label: Math.round(h.left), shut: c.classList.contains('sx-shut') && getComputedStyle(c, '::before').display === 'none', tall: Math.round(h.height) };
     const be = getComputedStyle(c, '::before'), cr = c.getBoundingClientRect();
     const x = cr.left + parseFloat(be.left), top = cr.top + parseFloat(be.top), bottom = cr.bottom - parseFloat(be.bottom);
-    return { label: Math.round(h.left), step: Math.round(pages[0].left - h.left), line: be.content !== 'none' && be.width === '1.5px', under: top >= h.bottom - 0.5,
+    return { label: Math.round(h.left), tall: Math.round(h.height), step: Math.round(pages[0].left - h.left), line: be.content !== 'none' && be.width === '1.5px', under: top >= h.bottom - 0.5,
       reaches: Math.abs(bottom - pages[pages.length - 1].bottom) <= 4, leftOf: x >= h.left && x + 1.5 <= pages[0].left - 2 };
   });
   return { cols, own: getComputedStyle(s).borderLeftColor, panel: getComputedStyle(s).position === 'fixed' }; })()`;
-const groupsOk = g => !!g && g.cols.length >= 2 && g.cols.every(c => c.step === 14 && c.line && c.under && c.reaches && c.leftOf) && g.cols.every(c => c.label === g.cols[0].label);
+const groupsOk = g => !!g && g.cols.length >= 2 && g.cols.filter(c => 'step' in c).length === 1 && g.cols.every(c => c.shut || (c.step === 14 && c.line && c.under && c.reaches && c.leftOf)) && g.cols.every(c => c.label === g.cols[0].label);
+// the menu's own colours, and the page's: { bg, on: the page on view's row, ads }
+const LOOK = `(() => { const s = document.getElementById('sideNav'), o = s.querySelector('.nav.on:not(.hide), .navdash.on'), m = document.querySelector('#appView .main'), v = n => getComputedStyle(m).getPropertyValue(n).trim();
+  return { bg: getComputedStyle(s).backgroundColor, on: o ? getComputedStyle(o).backgroundColor : '', lime: o ? getComputedStyle(o, o.matches('.navdash') ? '::after' : '::before').backgroundColor : '', ads: document.body.classList.contains('sx-ads'), page: ['--bg', '--ink', '--brand', '--card-line', '--line', '--hover'].map(v).join(' ') }; })()`;
+const SKY = 'rgb(221, 240, 255)', DEEP = 'rgb(13, 27, 74)', ROYAL = 'rgb(28, 93, 226)', LIME = 'rgb(201, 255, 73)';
+// a module's groups: [name, open?, its screens on show, its count]
+const DROPS = sec => `[...document.querySelectorAll('#${sec} .navcol')].filter(c => c.getClientRects().length).map(c => { const h = c.querySelector('.navcol-h'); return [h.innerText.trim(), h.getAttribute('role') === 'button' && h.getAttribute('aria-expanded') === 'true', [...c.querySelectorAll('.nav')].filter(e => e.getClientRects().length).map(e => e.id.slice(3)).join(), h.dataset.n || '']; })`;
 // how long the menu's and the top bar's own transitions take (0s each with ✨ off)
 const DURS = `(() => { const d = (sel, pseudo) => getComputedStyle(document.querySelector(sel), pseudo || null).transitionDuration;
   return { fold: d('#sideNav'), chevron: d('#grpListing .caret'), screen: d('#tabOpt'), module: d('#grpListing'), theme: d('#themeBtn'), profile: d('#profBtn'), pill: d('#ldPill', '::before') }; })()`;
@@ -194,9 +204,9 @@ async function menuClick(sel) {
   await H.ev(MENU_STILL);                    // and what the click started in the menu has ended (a check mid-move uses rawClick)
 }
 
-/** On the Advertising pages its four groups are drop-downs (ppc-layout.js groupsMark): the screen's own, opened when it is shut. */
+/** A module's groups are drop-downs (ppc-layout.js groupsMark): the screen's own, opened when it is shut. */
 async function openGroup(tab) {
-  if (await H.ev(`!!document.querySelector('.navcol.sx-shut > #tab${cap(tab)}, .navcol.sx-shut #tab${cap(tab)}')`)) await menuClick(`#secAds .navcol:has(#tab${cap(tab)}) .navcol-h`);
+  if (await H.ev(`!!document.querySelector('.navcol.sx-shut #tab${cap(tab)}')`)) await menuClick(`#sideNav .navcol:has(#tab${cap(tab)}) .navcol-h`);
 }
 
 /** Open a screen the way a person does: its module's heading (when its screens are not showing), then its own button. */
@@ -299,10 +309,77 @@ async function runSales() {
   await ev(MENU_STILL);                                                  // the screens have ended their slide in (measured where they stay)
   const gOpen = await ev(GROUPS('secListing'));
   ok('with names: in every Listing group the label stays at the left edge, its screens sit 14 px in, a thin guide line down their left (from under the label to the last screen, left of the pills)', groupsOk(gOpen), gOpen);
-  ok('…and Listing (a module with groups) has no line of its own; Reimbursement (no groups) keeps its line', gOpen.own === 'rgba(0, 0, 0, 0)'
-    && (await ev(`getComputedStyle(document.getElementById('secReimb')).borderLeftColor`)) !== 'rgba(0, 0, 0, 0)');
-  ok('…the screen on view keeps its dark pill (the › at its end)', await ev(`(() => { const b = document.getElementById('tabHealth'); return b.classList.contains('on') && getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)' && getComputedStyle(b, '::before').width === '14px'; })()`));
+  ok('…and no module has a line of its own (the open group has it)', await ev(`[...document.querySelectorAll('#sideNav .navsec')].every(s => s.querySelector('.navcol') && getComputedStyle(s).borderLeftColor === 'rgba(0, 0, 0, 0)')`));
+  ok('…the screen on view is the royal blue pill, three lime arrows at its end', await ev(`(() => { const b = document.getElementById('tabHealth'); return b.classList.contains('on') && getComputedStyle(b).backgroundColor === '${ROYAL}' && getComputedStyle(b, '::before').width === '24px'; })()`));
   await shot('groups-listing');
+
+  console.log('== the new menu on every page, its groups drop-downs in every module ==');
+  const WANT = { secResearch: [['Products', true, 'New,Pr', '']], secSales: [['Overview', true, 'Sales,Vins', ''], ['Check & alerts', false, '', ''], ['Analyse', false, '', '']],
+    secListing: [['Fix & improve', true, 'Opt,Lerr,Img,Create', ''], ['Check', false, '', ''], ['Rules & ideas', false, '', ''], ['Records', false, '', '']], secAds: [['Results', true, 'Today,Trends,Ppcn,Yoy', ''], ['Optimise', false, '', ''], ['Plan', false, '', ''], ['Records', false, '', '']],
+    secInv: [['Stock', true, 'Age', '']], secReimb: [['Results', true, 'Reimb', ''], ['Claims', false, '', '']], secSocial: [['TikTok', true, 'Tiktok', ''], ['Posts', false, '', '']] };
+  await Hm(`showTab('dash')`);
+  await sleep(500);
+  const home = await ev(LOOK);
+  ok('the Dashboard: the menu light sky blue, its own row royal blue with the lime arrows', home.bg === SKY && home.on === ROYAL && home.lime === LIME && !home.ads, home);
+  for (const [sec, want] of Object.entries(WANT)) {
+    await click('#grp' + sec.slice(3));
+    await sleep(350);
+    const got = (await ev(DROPS(sec))).map(g => [g[0], g[1], g[2], sec === 'secSales' || sec === 'secAds' ? '' : g[3]]);
+    ok(`${sec.slice(3)}, opened from the Dashboard: ${want.map(w => w[0]).join(', ')}; the first is open`, J(got) === J(want), got);
+  }
+  // a page of each module: the menu the same, its own group open, the page's own colours as on the Dashboard
+  for (const [tab, sec, group, crumb] of [['pr', 'secResearch', 'Products', 'Research › Products'], ['ncheck', 'secSales', 'Check & alerts', 'Sales › Check & alerts'], ['audit', 'secListing', 'Check', 'Listing › Check'], ['lhist', 'secListing', 'Records', 'Listing › Records'],
+    ['age', 'secInv', 'Stock', 'Inventory › Stock'], ['reimbShip', 'secReimb', 'Claims', 'Reimbursement › Claims'], ['carousel', 'secSocial', 'Posts', 'Social › Posts']]) {
+    // opened by a link from the Dashboard: the module slides open on that page's group, to the height it ends with
+    await Hm(`showTab('dash')`);
+    await sleep(400);
+    const at = await Hm(`(async () => { showTab(${J(tab)}); await null; await null; const s = document.getElementById(${J(sec)}), a = s.classList.contains('is-sliding') && s.getAnimations()[0]; return { to: a ? Math.round(parseFloat(a.effect.getKeyframes().pop().height)) : -1, open: [...s.querySelectorAll('.navcol:not(.sx-shut) .navcol-h')].map(h => h.innerText.trim()).join() }; })()`);
+    await sleep(700);
+    const l = await ev(LOOK), d = await ev(DROPS(sec)), st2 = await Hm(STATE), h = await ev(`document.getElementById(${J(sec)}).scrollHeight`);
+    ok(`${st2.title}: the same menu, "${group}" alone open, the trail "${crumb}"; the page keeps its own colours`, l.bg === SKY && l.on === ROYAL && l.lime === LIME && !l.ads && l.page === home.page && d.filter(g => g[1]).map(g => g[0]).join() === group && st2.crumb === crumb, { l, d, crumb: st2.crumb, home: home.page });
+    ok('…its group open before anything was drawn, and the slide ends where the menu stays', at.open === group && (at.to === -1 || Math.abs(at.to - h) <= 1), { at, h });
+  }
+  // by click and by keyboard
+  await Hm(`showTab('sales')`);
+  await sleep(600);
+  await click('#secSales .navcol:has(#tabProfit) .navcol-h');
+  await sleep(200);
+  const k1 = await ev(DROPS('secSales'));
+  ok('a click on Analyse opens it and shuts Overview; the page stays', k1[2][1] && k1[2][2] === 'Profit,Sa,Plaudit' && !k1[0][1] && (await Hm('TAB_NOW')) === 'sales', k1);
+  const press = async (key, code, vk, text) => { await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, text }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk }); await sleep(200); };
+  await ev(`document.querySelector('#secSales .navcol:has(#tabNcheck) .navcol-h').focus()`);
+  await press('Enter', 'Enter', 13, '\r');
+  const k2 = await ev(DROPS('secSales'));
+  await press(' ', 'Space', 32, ' ');
+  const k3 = await ev(DROPS('secSales'));
+  ok('…Enter opens Check & alerts, Space shuts it again', k2[1][1] && !k2[2][1] && k3.every(g => !g[1]), [k2, k3]);
+  await click('#grpSales');
+  await click('#grpSales');
+  await sleep(300);
+  ok('…the module shut and opened again: back on the group of the page on view', (await ev(DROPS('secSales')))[0][1], await ev(DROPS('secSales')));
+  // never white, not for one frame: every frame's colour while pages change, then from the first frame of a load
+  const frames0 = `(() => { window.__bg = new Set(); const f = () => { const s = document.getElementById('sideNav'); if (s && !window.__bgStop) window.__bg.add(getComputedStyle(s).backgroundColor); if (!window.__bgStop) requestAnimationFrame(f); }; f(); return true; })()`;
+  await ev(frames0);
+  for (const t of ['health', 'trends', 'sales', 'pr', 'dash']) { await Hm(`showTab(${J(t)})`); await sleep(250); }
+  const seenBg = await ev(`(() => { window.__bgStop = true; return [...window.__bg]; })()`);
+  ok('from page to page, Advertising among them: the menu is one colour in every frame', J(seenBg) === J([SKY]), seenBg);
+  const early = await send('Page.addScriptToEvaluateOnNewDocument', { source: frames0 });
+  await load();
+  const loadBg = await ev(`(() => { window.__bgStop = true; return [...window.__bg]; })()`);
+  ok('…and from the first frame of a load', J(loadBg) === J([SKY]), loadBg);
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: early.result.identifier });
+  await ev(SPEED);
+  // dark: by choice, and a dark computer with no choice made
+  const light = home.page;
+  await ev(`document.documentElement.setAttribute('data-theme', 'dark')`);
+  const dk = await ev(LOOK);
+  await ev(`document.documentElement.removeAttribute('data-theme')`);
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  await sleep(200);
+  const dk2 = await ev(LOOK);
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+  await sleep(200);
+  ok('dark: the menu deep blue, the page on view royal blue; the same on a dark computer with no choice made', dk.bg === DEEP && dk.on === ROYAL && J(dk2) === J(dk) && dk.page !== light, [dk, dk2]);
 
   console.log('== motion with ✨ on: the times (core/reveal.js) ==');
   await Hm(`showTab('sales')`);
@@ -327,7 +404,7 @@ async function runSales() {
   await Hm(`document.getElementById('navMini').click()`);
   await sleep(500);
 
-  // the glide: Sales Dashboard → Profit & Margin, in the same module (Sales opened again: Listing was opened above)
+  // the glide: Sales Dashboard → Variation Insights, in the same module and group (Sales opened again: Listing was opened above)
   await Hm(`showTab('sales')`);
   if (!(await ev(`document.getElementById('grpSales').classList.contains('open')`))) await click('#grpSales');
   await sleep(700);
@@ -343,13 +420,13 @@ async function runSales() {
   };
   {
     await ev(watchGlide);
-    await rawClick('#tabProfit');
+    await rawClick('#tabVins');
     await sleep(60);
     const g1 = await ev(`window.__ghost`);
     ok('picking a screen in the same module: the dark pill glides from the old screen to it', g1.length === 1 && g1[0].glide === 1, g1);
     timed('…in 120 ms', g1.length === 1 && g1[0].ms === 120, g1);
     await sleep(500);
-    const g2 = await ev(`(() => ({ ghost: document.querySelectorAll('.nav-ghost').length, glide: document.querySelectorAll('.nav-glide').length, on: document.getElementById('tabProfit').classList.contains('on'), bg: getComputedStyle(document.getElementById('tabProfit')).backgroundColor }))()`);
+    const g2 = await ev(`(() => ({ ghost: document.querySelectorAll('.nav-ghost').length, glide: document.querySelectorAll('.nav-glide').length, on: document.getElementById('tabVins').classList.contains('on'), bg: getComputedStyle(document.getElementById('tabVins')).backgroundColor }))()`);
     ok('…and lands: the copy gone, the screen\'s own pill showing', !g2.ghost && !g2.glide && g2.on && g2.bg !== 'rgba(0, 0, 0, 0)', g2);
   }
 
@@ -577,8 +654,14 @@ async function runSales() {
   await sleep(500);
   // Sales Alerts' own result made to say 7 products (its alFor, for this part only): the sidebar's real count does the rest
   await Hm(`(() => { window.__alFor = alFor; window.__alData = AL.data; alFor = () => ({ ok: true, alerts: new Array(7).fill({}) }); AL.data = AL.data || {}; sbBadges(); return true; })()`);
-  const b1 = await ev(`(() => ({ tab: getComputedStyle(document.getElementById('tabSalert'), '::after').content, open: getComputedStyle(document.getElementById('grpSales'), '::after').display }))()`);
-  ok('a count shows on its screen ("7"); the open module does not repeat it', b1.tab === '"7"' && b1.open === 'none', b1);
+  await sleep(100);
+  const alerts = `(() => { const h = document.querySelector('#secSales .navcol:has(#tabSalert) .navcol-h'), b = getComputedStyle(h, '::before'); return { n: h.dataset.n || '', say: h.getAttribute('aria-label') || '', shows: b.content, w: b.backgroundColor }; })()`;
+  const b0 = await ev(alerts), wantN = String(7 + bad.tk);
+  ok('its group shut (Profit & Margin is on view): Check & alerts wears the count', b0.n === wantN && b0.shows === J(wantN) && b0.say === `Check & alerts, ${wantN} waiting` && b0.w !== 'rgba(0, 0, 0, 0)', b0);
+  await click('#secSales .navcol:has(#tabSalert) .navcol-h');
+  await sleep(200);
+  const b1 = await ev(`(() => ({ tab: getComputedStyle(document.getElementById('tabSalert'), '::after').content, open: getComputedStyle(document.getElementById('grpSales'), '::after').display, grp: document.querySelector('#secSales .navcol:has(#tabSalert) .navcol-h').dataset.n || '' }))()`);
+  ok('the group opened: a count shows on its screen ("7"); neither its group nor the open module repeats it', b1.tab === '"7"' && b1.open === 'none' && !b1.grp, b1);
   await click('#grpSales');
   await sleep(500);
   ok('…shut, the module carries it', (await ev(`getComputedStyle(document.getElementById('grpSales'), '::after').content`)) === '"7"');
@@ -614,6 +697,11 @@ async function runSales() {
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await click('#navMini');
   await sleep(600);
+  await Hm(`(() => { ME.tabs = ['lrules']; applyPerms(); return true; })()`);
+  await sleep(500);
+  if (!(await ev(`document.getElementById('grpListing').classList.contains('open')`))) await click('#grpListing');
+  const r3 = await ev(DROPS('secListing')), r4 = await ev(seen);
+  ok('an account with only Listing Rules: Listing shows one group, Rules & ideas, open on that one page', J(r3.map(g => g.slice(0, 3))) === J([['Rules & ideas', true, 'Lrules']]) && !r4.includes('grpResearch') && !r4.includes('grpSocial'), [r3, r4]);
   await Hm(`(() => { Object.assign(ME, JSON.parse(window.__ME)); applyPerms(); return true; })()`);
   await sleep(500);
   ok('back to the admin: every module again', (await ev(seen)).length >= 7);
@@ -631,7 +719,7 @@ async function runSales() {
   if (!(await ev(`document.getElementById('grpSales').classList.contains('open')`))) await click('#grpSales');   // Sales open again (Listing was opened above)
   await sleep(600);
   await ev(watchGlide);
-  await rawClick('#tabProfit');
+  await rawClick('#tabVins');
   await sleep(60);
   const g3 = await ev('window.__ghost');
   ok('…the dark pill still glides to the screen picked', g3.length === 1, g3);
@@ -662,7 +750,7 @@ async function runSales() {
   ok('…a module opens at once (no slide)', await ev(`(() => { const s = document.getElementById('secListing'); return s.classList.contains('open') && !s.classList.contains('is-sliding') && !s.getAnimations().length; })()`));
   await click('#grpSales');
   await ev(watchGlide);
-  await click('#tabProfit');
+  await click('#tabVins');
   ok('…no glide', (await ev('window.__ghost')).length === 0 && (await ev(`!document.querySelector('.nav-ghost')`)));
   const pf = ev(`new Promise(r => setTimeout(() => r(document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#sideNav, #topRight')).length), 120))`);
   await click('#navMini');
@@ -698,6 +786,8 @@ async function runSales() {
   await ev(MENU_STILL);                                                  // the screens have ended their slide in (measured where they stay)
   const gPhone = await ev(GROUPS('secListing'));
   ok('the drawer shows the same groups: each label at the left edge, its screens 14 px in with the guide line', groupsOk(gPhone) && !gPhone.panel, gPhone);
+  const rows = await ev(`(() => { const s = document.getElementById('sideNav'), r = s.getBoundingClientRect(); return { bg: getComputedStyle(s).backgroundColor, wide: s.scrollWidth - s.clientWidth, low: [...s.querySelectorAll('.navgrp, .navdash, .navcol-h, .nav, .ldbtn, #navClose')].filter(e => e.getClientRects().length).map(e => [e.id || e.textContent.trim(), Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 44), past: [...s.querySelectorAll('.nav, .navcol-h')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > r.right).length }; })()`);
+  ok('…light sky blue, every row at least 44 px high, nothing past its edge', rows.bg === SKY && rows.wide <= 0 && !rows.low.length && !rows.past, rows);
   await shot('phone-drawer-groups');
   await click('#tabImg');
   await sleep(700);

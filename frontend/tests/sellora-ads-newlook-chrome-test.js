@@ -1,7 +1,8 @@
 /* OUR OWN TEST (never touched by the sync): THE NEW LOOK OF ADVERTISING (step 10 of the 22 Dec 2026 plan, PR 10), in a real browser
  * (headless Chrome) with real clicks. The stand-ins are in tests/sellora-ads-harness.js; nothing is saved.
- *   (a) the menu: light sky blue on an Advertising page only, today's white one on every other; its four groups are drop-downs,
- *       only the one with the page on screen open, by click and by keyboard; a shut group wears its screens' count;
+ *   (a) the menu: light sky blue, on an Advertising page and on every other (each module: tests/sellora-sidebar-chrome-test.js); its four
+ *       groups are drop-downs, only the one with the page on screen open, by click and by keyboard; a shut group wears its screens' count;
+ *       the page beside it is in the new look on Advertising only;
  *   (b) every page: five to seven columns in each table and nothing to scroll sideways, at 1440 and at 1280 px; rows 54 px;
  *       one lime button at most;
  *   (c) Campaigns' Money, Traffic and Settings; the Columns picker still has the last word;
@@ -27,7 +28,7 @@ const J = JSON.stringify;
 const PAGES = ADS_PAGES.concat([['camp', 'paneCamp', 'Campaigns'], ['budgets', 'paneBudgets', 'Budgets']]);
 const LIME = 'rgb(201, 255, 73)';
 const NAV = `(() => { const s = document.getElementById('sideNav'), G = [...document.querySelectorAll('#secAds .navcol')].filter(c => c.querySelector('.navcol-h'));
-  return { bg: getComputedStyle(s).backgroundColor, ads: document.body.classList.contains('sx-ads'),
+  return { bg: getComputedStyle(s).backgroundColor, page: getComputedStyle(document.body).getPropertyValue('--bg').trim(), root: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), all: document.querySelectorAll('#sideNav .navcol').length, ads: document.body.classList.contains('sx-ads'),
     g: G.map(c => { const h = c.querySelector('.navcol-h'), scr = [...c.querySelectorAll('.nav:not(.hide)')]; return { t: h.textContent.trim(), open: !c.classList.contains('sx-shut'), exp: h.getAttribute('aria-expanded'), role: h.getAttribute('role'), n: h.dataset.n || '', seen: scr.filter(e => e.getClientRects().length).length, all: scr.length, on: scr.some(e => e.classList.contains('on')) }; }) }; })()`;
 // every table on the page: how many columns, how high its rows, does it scroll sideways inside its card
 const TABLES = pane => `(() => { const P = document.getElementById(${J(pane)}), vis = e => e.getClientRects().length > 0;
@@ -46,7 +47,7 @@ let H = null;
   await open('trends', 8000);
   await sleep(500);
   const n1 = await ev(NAV);
-  ok('on an Advertising page the menu is light sky blue', n1.ads && n1.bg === 'rgb(221, 240, 255)', n1.bg);
+  ok('on an Advertising page the menu is light sky blue, and the page has the new look\'s own colours', n1.ads && n1.bg === 'rgb(221, 240, 255)' && n1.page !== n1.root, n1);
   ok('its four groups are drop-downs, in today\'s words: Results, Optimise, Plan, Records', J(n1.g.map(x => x.t)) === J(['Results', 'Optimise', 'Plan', 'Records']) && n1.g.every(x => x.role === 'button' && x.exp === String(x.open)), n1.g);
   ok('…only the one with the page on screen is open', n1.g.filter(x => x.open).length === 1 && n1.g[0].open && n1.g[0].on && n1.g[0].seen === n1.g[0].all && n1.g.slice(1).every(x => x.seen === 0), n1.g);
   await click('#secAds .navcol:has(#tabSt) .navcol-h');
@@ -67,7 +68,7 @@ let H = null;
   await Hm(`showTab('dash')`);
   await sleep(500);
   const n5 = await ev(NAV);
-  ok('outside Advertising: today\'s white menu, and no drop-downs in it', !n5.ads && n5.bg === 'rgb(255, 255, 255)' && n5.g.every(x => x.open && x.role === null), n5);
+  ok('outside Advertising: the same menu and drop-downs, on their first group; the page has its own colours back', !n5.ads && n5.bg === 'rgb(221, 240, 255)' && n5.page === n5.root && n5.g.every((x, i) => x.role === 'button' && x.open === (i === 0)), n5);
 
   console.log('== (b) every page: its tables fit, 54 px rows, one lime button ==');
   for (const [tab, pane, title] of PAGES) {
@@ -151,7 +152,7 @@ let H = null;
   await open('trends', 8000);
   await sleep(500);
   const c = await ev(NAV);
-  ok('classic: the white menu, every group open, no Review button', c.bg === 'rgb(255, 255, 255)' && c.g.every(x => x.open) && !(await ev(`[...document.querySelectorAll('#tStake .adt-sk-review')].some(e => e.getClientRects().length)`)), c);
+  ok('classic: the white menu, every group open, the other modules plain lists, no Review button', c.bg === 'rgb(255, 255, 255)' && c.g.every(x => x.open && x.role === null) && c.all === 12 && !(await ev(`[...document.querySelectorAll('#tStake .adt-sk-review')].some(e => e.getClientRects().length)`)), c);
   await ev(`localStorage.removeItem('sellora.layout')`);
   ok('no error on any page', !errs.length, errs.slice(0, 3).join(' | '));
   console.log('  (screenshots in ' + H.OUT + ')');
