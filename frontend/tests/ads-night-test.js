@@ -73,6 +73,11 @@ if (require.main === module) (async () => {
     const tg = Object.assign(clone(STOCK), { 'adsSettings/SP': { fallbackTgt: 18, fallbackBe: 40 }, 'adsSettings/CPC': {} }), T = await today({ store: clone(tg) }), t = await night(richer(), clone(tg));
     same('with other targets, and one brand that has none: the same', ['ALL', 'SP', 'CPC'].map(p => t.today.b[p]), ['ALL', 'SP', 'CPC'].map(p => keep(T, p)));
     ok('…judged by those: another key, another list', t.today.tg !== r.today.tg && JSON.stringify(t.today.b.SP) !== JSON.stringify(r.today.b.SP));
+    // every ACoS on and around the edges of the targets (14% and 16%: exactly on it, a hair over, three quarters of it, just under)
+    const edge = [14, 14.04, 14.06, 10.5, 10.44, 13.9, 16, 16.04, 16.06, 12, 11.94, 15.99, 35, 25, 24.94], EC = richer(); let en = 0;
+    for (const n of ['adGroup', 'srchTerm', 'targeting', 'stSettled', 'tgtSettled', 'stRecent', 'tgtRecent', 'plcSettled']) Object.values((EC[n] || {}).d || {}).forEach(x => (x.rows || []).forEach(r => { if (r.s > 0 && r.sp > 0) { r.s = Math.round(r.sp / edge[en % edge.length] * 1e4) / 100; en++; } }));
+    const es = Object.assign(clone(STOCK), { 'adsSettings/SP': { fallbackTgt: 14, fallbackBe: 40 }, 'adsSettings/CPC': { fallbackTgt: 16, fallbackBe: 40 } }), EP = await today({ store: clone(es), cache: clone(EC) }), er = await night(clone(EC), clone(es));
+    same(`${en} figures on the edges of the targets: the same lists`, ['ALL', 'SP', 'CPC'].map(p => er.today.b[p]), ['ALL', 'SP', 'CPC'].map(p => keep(EP, p)));
     // the document a person's visit keeps (history/adstoday) against the night's, whole: the targets' key in the very same form
     const bare = clone(STOCK); delete bare['adsSettings/SP']; delete bare['adsSettings/CPC'];
     const none = Object.assign(clone(bare), { 'adsSettings/SP': { brandTerms: ['ridhi'] }, 'adsSettings/CPC': {} }), half = Object.assign(clone(bare), { 'adsSettings/SP': { fallbackTgt: 17.5, fallbackBe: 40 } });
