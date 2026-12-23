@@ -1114,7 +1114,7 @@ function igDrawerOpen(asin) {
       na: { i: 'The daily figures hold no impressions', u: 'No ad units for these days' } });
   pkRecOpen({ key: 'ig:' + asin, brand: b, reason: 'stock', title: p.title || asin, sub: `${staEsc(staBrandName(b))} · ${staEsc(card)}`, demo: () => IG.demo,
     head: pkProduct(asin, p.skus, p.title, '', { parent: igParent(asin) }),
-    why: `<p><b>${staEsc(card)}</b> — ${staEsc(p.why || 'Nothing to do now.')}</p>${c && c.block ? `<p class="pk-rnote">No action offered now: ${staEsc(c.block)}.</p>${/old|time is unknown/.test(c.block) ? `<p class="ig-rs">${igRsHtml(true)}</p>` : ''}` : ''}`,
+    why: `<p><b>${staEsc(card)}</b> — ${staEsc(p.why || 'Nothing to do now.')}</p>${c && c.block ? `<p class="pk-rnote">No action offered now: ${staEsc(c.block)}.</p>${/old|time is unknown/.test(c.block) ? `<p class="ig-rs">${igRsHtml(true)}</p>` : ''}` : ''}${p.card === 'ready' && c ? igBuild(c) : ''}`,
     own, rows: wrows, where: wspec, win: 'Window (advertised-product report, 30 d)', d7: 'Last 7 days (search terms, its ad group)',
     numbers: pkNumbersHtml(W.win, { label: `Ads · 7 d · ${pkRange(lo7, end(x7.adTo, hi7))} · ${DAY}`, m: x7.has ? fig(x7) : null, na: { i: 'The daily figures hold no impressions', u: 'No ad units for these days' } },
       Object.assign([['Total sales (ads + organic)', pkMoney(V.rev)], ['Units (ads + organic)', pkInt(V.u)], ['Organic sales', pkMoney(p.org)], ['TACoS', V.rev > 0 && V.sp != null ? pkPct(V.sp / V.rev * 100) : pkNa('No sales in the window')]], { label: `All sales · ${win} · ${DAY}` }), W.note),
@@ -1122,7 +1122,7 @@ function igDrawerOpen(asin) {
       ['Units a day', p.v === 0 ? `no sales in ${M.set.win} d` : `${igVel(p.v)} · 7 d ${igVel(p.v7)}`], ['Cover · with inbound', p.outNow ? 'Out now' : `${igDays(p.cover)} · ${igDays(p.coverIn)}`], ['Runs out', p.outNow ? 'Out now' : p.outDate ? staShortDay(p.outDate) : '—']])
       + `<h5 class="pk-h5">Units, the last 60 days <small>${S.wFrom ? 'held from ' + staShortDay(S.wFrom) : ''}; daily stock is not stored, so only today's is known</small></h5><div class="ig-spark">${bars}</div>`
       // where to act on the stock itself: its forecast (reorder, lead time) and, overstocked, a deal
-      + (IG.demo ? '' : `<p class="ig-dract">${typeof foDrawerOpen === 'function' ? `<button type="button" class="sta-linkbtn" data-igfo="${staEsc(asin)}">Open its forecast (reorder, lead time) →</button>` : ''}${p.card === 'over' ? ' <a class="sta-linkbtn" href="#deals" data-pkgo="deals">Plan a deal →</a>' : ''}</p>${p.card === 'ready' && c ? igBuild(c) : ''}`),
+      + (IG.demo ? '' : `<p class="ig-dract">${typeof foDrawerOpen === 'function' ? `<button type="button" class="sta-linkbtn" data-igfo="${staEsc(asin)}">Open its forecast (reorder, lead time) →</button>` : ''}${p.card === 'over' ? ' <a class="sta-linkbtn" href="#deals" data-pkgo="deals">Plan a deal →</a>' : ''}</p>`),
     history: pkHistoryHtml(x => x.kind === 'stock' && x.stock && x.stock.asin === asin, 'No stock change by Sellora for it yet.'),
     done: () => { IG_M = null; renderInvGuard(); } });
 }

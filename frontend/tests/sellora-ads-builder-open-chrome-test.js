@@ -72,6 +72,7 @@ run(async ({ H, MODE, ev, Hm, until, txt, press, shot, size, theme, fresh, signe
     await to(B2);
     s = await built();
     ok('another word of the same product: it asks', s.ask && s.words.length === 1 && s.words[0] === 'cotton napkins', s);
+    await until(`/napkin.* opens .*napkin/i.test((document.querySelector('.cbl-ask') || {}).textContent || '')`, 15000, 'the products\' names').catch(() => {});
     ok('…in plain words', /^You have a build open: (Napkin|Cloth napkins), Best words, not saved\.The link from Search Term Analysis opens (Napkin|Cloth napkins), Best words, with “linen napkins”\.Add the word to my buildOpen it, without mineKeep mine$/.test(await askTxt()), await askTxt());
     await press('[data-cblask="add"]');
     s = await state();

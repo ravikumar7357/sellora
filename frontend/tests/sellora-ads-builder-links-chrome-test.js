@@ -146,8 +146,26 @@ run(async ({ H, MODE, ev, Hm, until, txt, press, shot, size, theme, signedIn, na
     await still();
     await shot('links-ig-390');
     ok('on a phone: nothing wider than the screen', await sideways() <= 1);
+    await press('#igMain [data-igitem="B0NEWNAPK1"] a[data-cbl]');
+    await built();
+    await readAll();
+    await sleep(400);
+    ok('…a press shows the build itself, not the five boxes over it', await ev(`(() => { const t = document.getElementById('cbTabs').getBoundingClientRect(); return t.top > 50 && t.top < 140; })()`), await ev(`document.getElementById('cbTabs').getBoundingClientRect().top`));
+    await shot('links-new-390');
+    await ev('history.back()');
+    await until(`!document.getElementById('paneInvguard').classList.contains('hide') && !!document.querySelector('#igMain [data-igitem="B0NEWNAPK1"] [data-igopen]')`, 15000, 'back on Inventory Guard');
     await size(1440, 900);
     await sleep(400);
+    await change('#igBrand', 'SP');   // (with both brands on screen a press on Details picks the brand first)
+    await press('#igMain [data-igitem="B0NEWNAPK1"] [data-igopen]');
+    await until(`!document.getElementById('pkDrawer').classList.contains('hide') && !!document.querySelector('#pkDrawer a[data-cbl]')`, 8000, 'its details');
+    await still();
+    await shot('links-ig-details-1440');
+    await press('#pkDrawer a[data-cbl]');
+    s = await built();
+    eq('its details have the link too: it opens the builder and closes the panel', [s.key, s.sizes, await ev(`document.getElementById('pkDrawer').classList.contains('hide')`)], ['SP|B0NEWPARNT', ['B0NEWNAPK1'], true]);
+    await ev('history.back()');
+    await until(`!document.getElementById('paneInvguard').classList.contains('hide') && !!document.querySelector('#igMain [data-igitem="B0NEWNAPK2"] a[data-cbl]')`, 15000, 'back on Inventory Guard');
     await press('#igMain [data-igitem="B0NEWNAPK2"] a[data-cbl]');
     s = await built();
     await readAll();

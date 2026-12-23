@@ -70,6 +70,7 @@ function cblIn(now) {
   const L = CB.link, B = CB.b;
   if (!L || !CB.ready || CB.busy || !staHave() || adsLeft('cbuild') || (cbLate(CB.win) && !now)) return;
   CB.link = null;
+  if (L.from) cblShow();
   if (!L.key && !L.d) { cblTick(L); return; }
   const x = L.d ? lndDraft(L.d) : null, b = x ? x.brand : L.key.split('|')[0];
   if (!x) L.d = '';                                                        // sent or deleted since: its product alone
@@ -79,6 +80,11 @@ function cblIn(now) {
   if (B && cblSame(B, L) && (L.d || B.win === L.win || cblChanged(B))) Object.assign(CB, { win: B.win || L.win, done: L.from ? null : CB.done });
   else if (B && !cblSame(B, L) && cblHeld(B, L)) Object.assign(CB, { ask: L, done: null, tab: 'build', goal: B.goal, win: B.win || CB.win });
   else cblOpen(L);
+}
+// On a phone the five boxes fill the first screen: what a link opened is brought up, under the bar at the top.
+function cblShow() {
+  if (!(window.innerWidth <= 760)) return;
+  setTimeout(() => { const el = $('cbTabs'); if (el && cbOpen()) window.scrollBy(0, el.getBoundingClientRect().top - 76); }, 80);
 }
 function cblOpen(L) {
   Object.assign(CB, { ask: null, note: '', done: null, tab: 'build', win: L.win });
@@ -214,7 +220,8 @@ function cblPk(F, b, asins) {
   asins.forEach(a => { const pk = pm[a] || F.own.get(b + '|' + a); if (pk) n.set(pk, (n.get(pk) || 0) + 1); });
   return ([...n].sort((x, y) => y[1] - x[1])[0] || [''])[0];
 }
-const cblLink = (href, text, title, cls) => `<a class="${cls || 'sta-linkbtn'} cbl-go" data-cbl="1" href="${staEsc(href)}" title="${staEsc(title)}">${text}</a>`;
+// (data-pkclose: pressed in a side panel, the panel closes)
+const cblLink = (href, text, title, cls) => `<a class="${cls || 'sta-linkbtn'} cbl-go" data-cbl="1" data-pkclose="1" href="${staEsc(href)}" title="${staEsc(title)}">${text}</a>`;
 const CBL_SAFE = 'Nothing goes to Amazon.';
 
 /* ---------- Search Term Analysis ---------- */
