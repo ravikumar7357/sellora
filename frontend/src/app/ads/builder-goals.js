@@ -105,7 +105,7 @@ function cbPickPages(o) {
     if (!why && o.drop.has(p.k)) why = 'you';
     if (why) out.push({ w: p, why }); else In.push(p);
   };
-  const of = a => o.seen.get(a) || cbPageOf(a), rule = p => (p.o < CBC.ORDERS ? 'orders' : p.c < CBC.CLICKS ? 'clicks' : !(p.acos <= o.tgt) ? 'acos' : '');
+  const of = a => o.seen.get(a) || cbPageOf(a), rule = p => (p.o < CBC.ORDERS ? 'orders' : p.c < CBC.CLICKS ? 'clicks' : !(atgR(p.acos) <= o.tgt) ? 'acos' : '');
   if (!rivals) { (o.mine || []).forEach((a, i) => put(of(a), i < CBC.PAGES ? '' : 'you')); return { in: In, out }; }
   (o.typed || []).forEach(a => put(of(a), o.isOwn(a) ? 'mine' : o.isSister(a) ? 'sister' : ''));
   [...o.seen.values()].filter(p => p.o > 0 && !o.isOwn(p.a)).sort((x, y) => y.o - x.o || y.s - x.s || (x.a < y.a ? -1 : 1)).forEach(p => put(p, o.isSister(p.a) ? 'sister' : rule(p)));

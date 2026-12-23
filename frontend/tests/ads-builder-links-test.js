@@ -58,6 +58,13 @@ const J = JSON.stringify;
   // Product Performance's line: its ads at the target exactly are not over it ($280 on $2,000 comes out a hair over 14 in the computer), a cent more are
   const line = sp => C.run(`(() => { const S = cbSta('30'), F = cblFacts(S), a = [S.tgAll, F.tgt]; CBL.asked = true; S.tgAll = [{ brand: 'SP', ai: { pk: '${NAP}' }, sp: ${sp}, s: 2000 }]; F.tgt = () => 14; try { return cblProductIn({ key: '${NAP}', asins: ['B0NAPKIN01'], brand: 'SP' }); } finally { [S.tgAll, F.tgt] = a; } })()`);
   same('ads at their target exactly: nothing about over the target; at $290 it says so', [/ready for/.test(line(280)), /over the target/.test(line(280)), /over the target in these 30 days: ACoS 14\.5%, target 14%/.test(line(290))], [true, false, true]);
+  // the builder's own words the same way, to a tenth of a percent, as every page shows and judges it (atgIs)
+  same('a word at 280 of 2,000 or at 14.04% with a target of 14%: ready; at 14.06%: over it', C.json(`[280 / 2000 * 100, 14.04, 14.06].map(acos => cbWhy({ box: 'find', o: 5, c: 20, t: 'cotton napkins', acos }, 14))`), ['', '', 'acos']);
+  // unit costs: a product's own target may be looser than its brand's. The builder takes the word, and the link says that it is over the brand's
+  const uc = await page({});
+  const own = uc.json(`(() => { ADSX.lines = a => ({ perDay: 5, tgt: 90, be: 95 }); STS.where = 'fs'; STS.SP = Object.assign({}, STA_SET_DEF.SP, { fallbackTgt: 1, fallbackBe: 40 }); STS.stamp = (STS.stamp || 0) + 1; STM = null; CB.m = null; delete CB_STM['30'];
+    staModel('ALL', '30'); const h = STM.rows.filter(r => r.brand === 'SP').map(cblRow).filter(x => /href=/.test(x)); CBL.asked = true; cbSta('30'); return [h.length, h.every(x => /Over [^<]*.s 1%/.test(x.replace(/&#39;/g, '_')) && /within this product.s own target of 90%, over [^<]*.s 1%/.test(x.replace(/&#39;/g, '_'))), cblProductIn({ key: '${NAP}', asins: ['B0NAPKIN01'], brand: 'SP' })]; })()`);
+  ok('unit costs, a product target looser than the brand\'s: every link says that its word is over the brand\'s, and so does Product Performance', own[0] > 0 && own[1] && /within this product's own target of 90%, over [^<]*'s 1%\./.test(own[2]), own);
   const old = await page({ stockAge: 9 });
   const oldHtml = old.run(`(() => { STM = null; staModel('ALL', '30'); return cblRow(STM.rows.find(x => x.term === 'cotton napkins')); })()`);
   ok('stock read 9 days ago: the link says that the stock is not known', /href=/.test(oldHtml) && /Stock not known/.test(strip(oldHtml)), oldHtml);

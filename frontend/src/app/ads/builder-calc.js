@@ -130,7 +130,7 @@ const cbByOrders = (p, q) => q.o - p.o || q.s - p.s || (p.t < q.t ? -1 : 1);
 function cbWhy(w, tgt, pk, own) {
   const t = lnfText(w.t);
   return w.box === 'own' && !own ? 'own' : w.box === 'win' || w.run ? 'win' : w.launch ? 'launch' : pk && pk !== w.pk ? 'product' : w.sister ? 'sister'
-    : w.o < CBC.ORDERS ? 'orders' : w.c < CBC.CLICKS ? 'clicks' : !(w.acos <= tgt) ? 'acos' : w.season && !w.season.inSeason ? 'season'
+    : w.o < CBC.ORDERS ? 'orders' : w.c < CBC.CLICKS ? 'clicks' : !(atgR(w.acos) <= tgt) ? 'acos' : w.season && !w.season.inSeason ? 'season'
       : !t || t.split(' ').length > STA.KW.words || t.length > STA.KW.chars ? 'long' : '';
 }
 // The five boxes: { ready, find, test, win, own } → { n, s (sales) }.
