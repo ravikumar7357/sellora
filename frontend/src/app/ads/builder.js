@@ -39,7 +39,7 @@ $('tabCbuild').onclick = e => { navClick(e, () => showTab('cbuild')); };
 const CB_GOALS = [{ k: 'best', t: 'Best words', s: 'Already sell' }];
 const CB_BOXES = [
   ['ready', 'Ready to launch', B => `${staMoney0(B.s)} of sales`, 'Sells well and has no exact keyword running. These words are also inside Find or Test.'],
-  ['find', 'Find', () => 'auto, broad or product ad', 'Found by an auto, broad or product ad.'],
+  ['find', 'Find', () => 'auto or broad', 'Found by an auto, broad or product ad.'],
   ['test', 'Test', () => 'phrase', 'Found by a phrase keyword.'],
   ['win', 'Win', () => 'own exact keyword', 'Has its own exact keyword running.'],
   ['own', 'Own brand', () => 'your brand names', 'Has your brand name in it.'],
