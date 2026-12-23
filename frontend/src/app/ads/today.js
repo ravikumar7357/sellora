@@ -140,8 +140,9 @@ function tdyBadge() {
   if (t && typeof t.unref === 'function') t.unref();
 })();
 
-// A brand-name search or keyword selling above its brand's own target.
-const tdyOverTgt = r => !!(r.scaleBrand || r.brandTerm) && atgIs(r.acos, atgOf(r.brand)) === 'high';
+// Would this take a search or keyword over its brand's own target? A bid goes up only from three quarters of it (atgOverOwn); one to add as its
+// own keyword (scaleKind exact, asinT) only when it is not above it already.
+const tdyOverTgt = r => (/^(exact|asinT)$/.test(r.scaleKind || '') ? atgOf(r.brand).set && atgIs(r.acos, atgOf(r.brand)) === 'high' : atgOverOwn(r.acos, r.brand));
 /* ---------- the rows: every page's own suggestions, in one shape (today-calc.js) ---------- */
 // What the rows were judged by, Lists & settings as they stand: a target changed elsewhere, on another Advertising page or in Settings, while
 // this list was kept makes it out of date.
@@ -155,7 +156,7 @@ function tdyRead() {
     return { k: g.key, b: g.brand, v: parts.reduce((t, p) => t + p.v, 0), n: g.term, d: g, prov: g.provisional, parts };
   }).filter(r => r.parts.length);
   // Today never says raise above a brand's own target. Your own brand name's searches are held to a looser limit on Search Term Analysis
-  // (STA.BRAND_TGT), so there one can be "worth scaling" above the target: it stays on that page.
+  // (STA.BRAND_TGT), so there one can be "worth scaling" above the target: it stays on that page. So does one that a product's unit cost allows.
   R.scale = M.rows.filter(r => mine(r) && r.cat === 'scale' && r.act && !tdyOverTgt(r)).map(r => ({ k: r.key, b: r.brand, v: r.s, n: r.term, d: r, at: [['st', r.key + '|up']] }));
   adsKit(() => {
     if (!TDY.V || TDY.V.M !== M) TDY.V = { M, sig: '', f: null, on: false, byKey: new Map(), rows: M.rows, tgRows: M.tgRows, tgAll: M.tgAll, words: M.words, gx: M.grams || {} };
