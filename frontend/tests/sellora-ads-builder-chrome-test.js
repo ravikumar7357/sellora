@@ -91,7 +91,7 @@ for (const b of ['SP', 'CPC']) {
   STORE[`healthrows/${b}_0`] = { r: mine.map(([f, [a, sku, z, , q]]) => ({ s: sku, i: a, p: f[1], n: `${NAME[f[1]]}, 100% cotton, ${z}`, nf: 1, q, st: 'Active', ch: 'AMAZON_NA' })) };
   // the weeks each size sold (its units a day come from here)
   STORE['audit/weekly'] = { weeks: WEEKS, at: 'x', chunks: 2 };
-  STORE['weeklyrows/' + (b === 'SP' ? 0 : 1)] = { r: Object.fromEntries(mine.map(([, x]) => [x[0], { brand: b, weeks: Object.fromEntries(WEEKS.filter(w => w <= YEST).map(w => [w, { units: x[3] * 7, revenue: x[3] * 7 * 24, spend: x[3] * 7 * 3 }])) }])) };
+  STORE['weeklyrows/' + (b === 'SP' ? 0 : 1)] = { r: Object.fromEntries(mine.map(([, x]) => [x[0], { brand: b, weeks: Object.fromEntries(WEEKS.filter(w => w <= YEST).map(w => [w, { u: x[3] * 7, rev: x[3] * 7 * 24, spend: x[3] * 7 * 3 }])) }])) };
   STORE['stock/' + b] = { at: '', m: Object.fromEntries(mine.map(([, x]) => [x[1], x[4]])), rsv: {} };
 }
 
