@@ -44,7 +44,7 @@ const withTgt = (t, more) => { const s = Object.assign(clone(STOCK), more || {})
     same('one brand without: both said', line(24, 0, ['SP', 'CPC']), 'Target ACoS: Ridhi 24%. Cotton Print Club has no target ACoS yet, so 25 to 35% counts as good Change');
     same('none', line(0, 0, ['SP', 'CPC']), 'Ridhi and Cotton Print Club have no target ACoS yet, so 25 to 35% counts as good Set it');
     ok('Change opens Lists & settings on a brand', /data-settgt="CPC"/.test(C.run(`atgLine(['CPC'])`)));
-    ok('the saved targets could not be read: said, never "no target"', /^The saved targets could not be read, so 25 to 35% counts as good$/.test(strip(C.run(`STS.where = 'local'; STS.err = 'denied'; atgLine(['SP'])`))));
+    ok('the saved targets could not be read: said, never "no target"', /^The saved targets could not be read just now, so 25 to 35% counts as good$/.test(strip(C.run(`STS.where = 'local'; STS.err = 'denied'; atgLine(['SP'])`))));
   }
 
   console.log('\n== 3. the Overview\'s suggestions and Today ==');
@@ -73,7 +73,7 @@ const withTgt = (t, more) => { const s = Object.assign(clone(STOCK), more || {})
   {
     // your own brand name's searches may go up to 50% on Search Term Analysis: one above the target is not raised from Today
     const C = await start({ store: withTgt({ SP: 24, CPC: 12 }) });
-    same('your own brand name\'s search above the target stays off Today; under it, it may go up; other searches keep their own check', J(C, `[{ brandTerm: 1, acos: 30 }, { brandTerm: 1, acos: 20 }, { scaleBrand: 1, acos: 30 }, { acos: 30 }].map(r => tdyOverTgt(Object.assign({ brand: 'SP' }, r)))`), [true, false, true, false]);
+    same('your own brand name\'s search above the target stays off Today; well under it, it may go up; another search, allowed by its product\'s unit cost, neither', J(C, `[{ brandTerm: 1, acos: 30 }, { brandTerm: 1, acos: 17 }, { scaleBrand: 1, acos: 30 }, { acos: 22 }].map(r => tdyOverTgt(Object.assign({ brand: 'SP' }, r)))`), [true, false, true, true]);
   }
 
   console.log('\n== 4. Campaigns and Product Performance ==');

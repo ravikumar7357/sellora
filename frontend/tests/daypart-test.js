@@ -55,7 +55,7 @@ function app(o) {
     try {
       vm.runInContext(SRC, ctx, { filename: 'daypart.js' });
       ctx.run = code => vm.runInContext(code, ctx);
-      ctx.run(`ST_RL.where = 'local'; STS.where = 'local'; DPX.where = 'mem'; DPX.loaded = true; ST.ent = { at: '', d: {} };`);
+      ctx.run(`ST_RL.where = 'local'; STS.where = 'fs'; DPX.where = 'mem'; DPX.loaded = true; ST.ent = { at: '', d: {} };`);
       return ctx;
     } catch (e) {
       const m = /^(\w+) is not defined/.exec(e.message);
@@ -153,7 +153,10 @@ if (require.main === module) (async () => {
     const mon = p.list.filter(x => x.d === 0), weak = mon.filter(x => x.kind === 'weak'), strong = mon.filter(x => x.kind === 'strong');
     ok('weak hours: at most 4 a weekday, highest ACoS first — no sales (00, 06) first, then 100% (05) and 90% (04); 60–80% left out', weak.length === 4 && weak.map(x => x.h).sort((a, z) => a - z).join(',') === '0,4,5,6', weak.map(x => x.h + ':' + Math.round(x.acos)).join(' '));
     ok('no sales → Paused; ACoS over break-even → −20%', weak.filter(x => x.h === 0 || x.h === 6).every(x => x.ch === 'P') && weak.filter(x => x.h === 4 || x.h === 5).every(x => x.ch === -20));
-    ok('strong hours: at most 3 a weekday, +10%, CVR above the weekday by 25%+ and ACoS within target', strong.length === 3 && strong.every(x => x.ch === 10 && x.cvr >= x.dCvr * 1.25 && x.acos <= 30), strong.map(x => x.h).join(','));
+    ok('strong hours: at most 3 a weekday, +10%, CVR above the weekday by 25%+ and ACoS under three quarters of the target', strong.length === 3 && strong.every(x => x.ch === 10 && x.cvr >= x.dCvr * 1.25 && x.acos < 22.5 && /under three quarters of the target 30\.0%/.test(x.finding)), strong.map(x => x.h).join(','));
+    // the same strong hours nearer the target: +10% would take them over it (28%, exactly 22.5%); just under three quarters (22.2%) it may
+    const near = sales => { C.run(`DPX.hourly.SP.rows = ${JSON.stringify(rows.map(r => (r.o === 4 ? Object.assign({}, r, { s: sales }) : r)))}`); const n = P({}).list.filter(x => x.kind === 'strong').length; C.run(`DPX.hourly.SP.rows = ${JSON.stringify(rows)}`); return n; };
+    ok('…never an hour just under the target (28.0% of 30%), nor one exactly at three quarters of it', near(2 / 0.28) === 0 && near(2 / 0.225) === 0 && near(9) === 3, [near(2 / 0.28), near(2 / 0.225), near(9)]);
     ok('the minimum spend: $5 over the month passes at $1.50, not at $10', p.list.some(x => x.d === 0 && x.h === 6) && !P({ min: 10 }).list.some(x => x.d === 0 && x.h === 6));
     ok('only slots Normal in the saved schedule are proposed', !P({ cells: { '0|0': 'P', '0|1': 10 } }).list.some(x => x.d === 0 && (x.h === 0 || x.h === 1)));
     ok('a lift of 300%: no strong hour', !P({ lift: 300 }).list.some(x => x.kind === 'strong'));
