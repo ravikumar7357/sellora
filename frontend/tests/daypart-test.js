@@ -11,7 +11,7 @@ let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); } };
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
-const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
+const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/first-screens.js', 'ads/ads-numbers.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
   'ads/ppc-history.js', 'ads/daypart.js', 'ads/daypart-cal.js', 'ads/daypart-demo.js', 'sales/sales-charts.js', 'reimb/reimb-core.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 const tick = () => new Promise(r => setImmediate(r));

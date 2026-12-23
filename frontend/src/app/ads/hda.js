@@ -683,6 +683,7 @@ function dSetMode(m) {
   $('dPlanCard').classList.toggle('hide', m !== 'plan');
   $('dPlanTablePg').classList.toggle('hide', m !== 'plan');
   $('dKpis').classList.toggle('hide', m !== 'plan');
+  if ($('dKpisFold')) $('dKpisFold').classList.toggle('hide', m !== 'plan');   // its fold (ads/first-screens.js)
   $('dEventsCard').classList.toggle('hide', m !== 'events');
   $('dDoneCard').classList.toggle('hide', m !== 'done');
   $('dHdaCard').classList.toggle('hide', m !== 'hda');

@@ -67,6 +67,21 @@ const PLX_STRAT = { LEGACY_FOR_SALES: 'Dynamic bids · down only', AUTO_FOR_SALE
 const PLX_CHIPS = [['raise', 'Raise'], ['lower', 'Lower'], ['keep', 'Keep'], ['thin', 'Not enough data'], ['review', 'In review'],
   ['watch', 'Watch · sales still coming in'], ['cool', 'Recently changed'], ['budget', 'Out of budget'], ['launch', 'Launch / new'], ['notgt', STA_NOTGT], ['hold', 'Hold'],
   ['paused', 'Paused'], ['off', 'Off Amazon']];
+/* THE TABS (23 Dec 2026, PR 18): the page opens on the placements that need a bid change. "change" holds Raise and Lower, "wait" every other
+ * decision; the finer ones stay as chips under Wait and All. '' is All. PLX_PICKED: a tab, a link or a saved view was chosen, so the page
+ * picks none by itself any more (plxOpenOn, at every opening of the tab until then). */
+const PLX_TABS = [['change', 'Needs a change'], ['lower', 'Lower'], ['raise', 'Raise'], ['wait', 'Wait'], ['', 'All']];
+const plxNeeds = r => r.chip === 'raise' || r.chip === 'lower';
+const plxActOk = r => !PLX_ACT || (PLX_ACT === 'change' ? plxNeeds(r) : PLX_ACT === 'wait' ? !plxNeeds(r) : r.chip === PLX_ACT);
+const plxActTxt = k => (PLX_TABS.find(x => x[0] === k) || PLX_CHIPS.find(x => x[0] === k) || [k, k])[1];
+let PLX_PICKED = false;
+function plxOpenOn() {
+  if (PLX_PICKED || PLX_ACT || ($('plxFilter').value || '').trim()) return;   // a search looks through every placement
+  const P = plxModel();
+  if (!P.settled || !P.camps.length) return;                                  // no decisions to open on
+  PLX_ACT = 'change';
+  PLX_PICKED = true;
+}
 let PLX_ACT = '', PLX_PG = 0, PLX_SORT = { k: 'sp', d: -1 }, PLX_LAST = null;
 // Stage 5: a row's state — Off Amazon (no adjustment there), a paused campaign's, or enabled — and the State filter (one place:
 // "paused" and "off" are states, not decisions). Enabled is the default; the cards and totals still count every row.
@@ -291,7 +306,7 @@ function plxModel(o) {
   out.rowsAll = camps.flatMap(c => c.rows.filter(r => !only || r.pk === only));
   const st = plxStateNow();
   out.shown = camps.map(c => Object.assign(Object.create(c), {
-    rowsShown: c.rows.filter(r => (!only || r.pk === only) && plxStateOk(r, st) && (!PLX_ACT || r.chip === PLX_ACT)) })).filter(c => c.rowsShown.length);
+    rowsShown: c.rows.filter(r => (!only || r.pk === only) && plxStateOk(r, st) && plxActOk(r)) })).filter(c => c.rowsShown.length);
   return out;
 }
 
@@ -553,13 +568,17 @@ function plxActBar(P) {
   if (sel && sel.options) [...sel.options].forEach(o => { if (o.value in PLX_STATES) o.textContent = `${PLX_STATES[o.value]} (${staInt(cnt[o.value])})`; });
   const n = {};
   rows.forEach(r => { n[r.chip] = (n[r.chip] || 0) + 1; });
-  if (PLX_ACT && !n[PLX_ACT]) PLX_ACT = '';
-  const chip = (k, t, c) => `<button type="button" class="sta-chip${PLX_ACT === k ? ' on' : ''} a-${k ? 'p' + k : ''}" data-a="${k}" aria-pressed="${PLX_ACT === k}">${t}<span>${staInt(c)}</span></button>`;
+  const need = rows.filter(plxNeeds).length, cnt2 = { change: need, lower: n.lower || 0, raise: n.raise || 0, wait: rows.length - need, '': rows.length };
+  if (PLX_ACT && !(PLX_ACT in cnt2) && !n[PLX_ACT]) PLX_ACT = '';
+  const chip = (k, t, c, cls) => `<button type="button" class="sta-chip${cls || ''}${PLX_ACT === k ? ' on' : ''} a-${k ? 'p' + k : ''}" data-a="${k}" aria-pressed="${PLX_ACT === k}">${t}<span>${staInt(c)}</span></button>`;
   const tick = (P.page || []).flatMap(c => c.rowsShown).filter(r => r.can);
   const allOn = tick.length && tick.every(r => PLX_SEL.has(r.key));
   $('plxActBar').classList.toggle('hide', !rows.length);
-  $('plxActBar').innerHTML = '<span class="sta-actl" title="Campaign × placement rows by decision, over the campaigns shown: the same rows as the Placement proposals card">Decision · campaign × placement rows</span>' + chip('', 'All', rows.length)
-    + PLX_CHIPS.filter(([k]) => n[k] && k !== 'paused' && k !== 'off').map(([k, t]) => chip(k, t, n[k])).join('')
+  // Under Wait and All: why each of them waits, one chip a decision.
+  const fine = PLX_CHIPS.filter(([k]) => n[k] && k !== 'paused' && k !== 'off' && k !== 'raise' && k !== 'lower'), inWait = !PLX_ACT || PLX_ACT === 'wait' || fine.some(([k]) => k === PLX_ACT);
+  $('plxActBar').innerHTML = '<span class="af-tabs" role="group" aria-label="Placements by decision" title="Campaign × placement rows by decision, over the campaigns shown: the same rows as the Placement proposals card">'
+    + PLX_TABS.map(([k, t]) => chip(k, t, cnt2[k], ' af-tab')).join('') + '</span>'
+    + (inWait && fine.length ? '<span class="sta-actl af-fine">Decision</span>' + fine.map(([k, t]) => chip(k, t, n[k])).join('') : '')
     + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} ${staInt(tick.length)} on this page</button>` : '');
 }
 
@@ -586,6 +605,17 @@ function plxActCell(r) {
   return `<td class="plx-actc"><div class="plx-acts">
       <button type="button" class="sta-btn plx-apply" data-apply="${staEsc(r.key)}"${ADS_APPLY.on ? '' : ' disabled'} title="${staEsc(ADS_APPLY.on ? 'Change it at Amazon now' : ADS_APPLY.why)}">${ADS_APPLY.on ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'}Apply now</button>
       <button type="button" class="sta-btn dim" data-send="${staEsc(r.key)}">Send to review</button></div></td>`;
+}
+
+// Nothing to raise or lower: said as the answer it is, with the way to the placements that wait. '' when the tab picked is another one.
+function plxNoneHtml(P) {
+  if (!P.settled || !['change', 'lower', 'raise'].includes(PLX_ACT)) return '';
+  const st = plxStateNow(), rows = (P.rowsAll || []).filter(r => plxStateOk(r, st));
+  if (!rows.length || rows.some(plxActOk)) return '';
+  const wait = rows.filter(r => !plxNeeds(r)).length;
+  const go = wait ? ` <button type="button" class="sta-btn dim sm" data-plxgo="wait">See the ${staInt(wait)} that wait</button>` : '';
+  if (P.recent) return `The sales of these days are still coming in, so no placement is raised or lowered from them. <button type="button" class="sta-btn sm" data-plxgo="30">Switch to ${STA_WIN30}</button>${go}`;
+  return `${PLX_ACT === 'change' ? 'No placement needs a bid change now.' : `No placement to ${PLX_ACT} now.`}${go}`;
 }
 
 function plxTable(P) {
@@ -636,6 +666,7 @@ function plxTable(P) {
   }).join('');
   const empty = !P.settled
     ? 'Placement decisions appear here once the Ads backend sends its 7-day placement reports. Until then, the chart and the two tables below show the nightly 30-day figures.'
+    : plxNoneHtml(P) ? plxNoneHtml(P)
     : PLX_ACT || $('plxFilter').value || $('plxPlace').value || staFOn() ? 'Nothing matches these filters.' : 'No Sponsored Products placements in this window.';
   $('plxTable').innerHTML = head + '<tbody>' + (body || `<tr><td colspan="12" class="muted" style="padding:16px 22px">${empty}</td></tr>`) + '</tbody>';
   $('plxFoot').innerHTML = camps.length > PLX.PAGE
@@ -875,7 +906,7 @@ function plxXlSpec() {
   if (($('plxFilter').value || '').trim()) filters.push(['Search', $('plxFilter').value.trim()]);
   if ($('plxPlace').value) filters.push(['Placement', (PLX_META[$('plxPlace').value] || {}).name || $('plxPlace').value]);
   filters.push(['State', PLX_STATES[plxStateNow()]]);
-  if (PLX_ACT) filters.push(['Decision', (PLX_CHIPS.find(x => x[0] === PLX_ACT) || [PLX_ACT, PLX_ACT])[1]]);
+  if (PLX_ACT) filters.push(['Decision', plxActTxt(PLX_ACT)]);
   filters.push(...staXlPf());
   const lowWin = typeof PLC_WIN === 'string' ? PLC_WIN : 'Last 30 days · 30-day sales';
   const sortK = { c: 'Clicks', sp: 'Spend', s: 'Sales', o: 'Orders', acos: 'ACoS' };
@@ -910,10 +941,10 @@ $('plxState').addEventListener('change', () => { PLX_PG = 0; PLX_SEL.clear(); re
 // Stage 5: the filters in the address ("#plc?state=paused") and the saved views.
 const PLX_F = (typeof pkFilters === 'function') ? pkFilters('plc', {
   form: { brand: 'plcBrand', q: 'plxFilter', place: 'plxPlace', state: 'plxState' },
-  get: () => ({ win: STA_WIN, act: PLX_ACT }),
+  get: () => ({ win: STA_WIN, act: PLX_ACT || (PLX_PICKED ? 'all' : '') }),
   set: (o, reset) => {
     if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } staWinShare(o.win); } else if (reset) STA_WIN = '30';
-    if (PLX_CHIPS.some(c => c[0] === o.act)) PLX_ACT = o.act; else if (reset) PLX_ACT = '';
+    if (o.act && (PLX_CHIPS.some(c => c[0] === o.act) || PLX_TABS.some(c => c[0] === o.act))) { PLX_ACT = o.act; PLX_PICKED = true; } else if (reset || o.act === 'all') { PLX_ACT = ''; PLX_PICKED = true; }
     PLX_PG = 0;
     PLX_SEL.clear();
   },
@@ -935,6 +966,7 @@ $('plxActBar').addEventListener('click', e => {
   const c = e.target.closest('[data-a]');
   if (!c) return;
   PLX_ACT = PLX_ACT === c.dataset.a ? '' : c.dataset.a;
+  PLX_PICKED = true;
   PLX_PG = 0;
   PLX_SEL.clear();
   renderPlx();
@@ -943,6 +975,7 @@ $('plxKpis').addEventListener('click', e => {
   const c = e.target.closest('[data-chip]');
   if (!c) return;
   PLX_ACT = c.dataset.chip;
+  PLX_PICKED = true;
   PLX_PG = 0;
   PLX_SEL.clear();
   renderPlx();
@@ -967,6 +1000,14 @@ $('plxTable').addEventListener('click', async e => {
     t.closest('tr').classList.toggle('sel', t.checked);
     plxSelBar();
     plxActBar(PLX_LAST);
+    return;
+  }
+  // "See the ones that wait", "Switch to 30 days": the way on from an empty tab
+  const on = e.target.closest('[data-plxgo]');
+  if (on) {
+    if (on.dataset.plxgo === '30') { staWinPick('30', plxWinOn); return; }
+    PLX_ACT = on.dataset.plxgo; PLX_PICKED = true; PLX_PG = 0;
+    renderPlx();
     return;
   }
   const send = e.target.closest('[data-send]');

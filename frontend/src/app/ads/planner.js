@@ -271,9 +271,9 @@ const dSunday = ms => {
   const u = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
   return new Date(u - new Date(u).getUTCDay() * 86400000).toISOString().slice(0, 10);
 };
-// The week columns: as many Sundays as the dWeeks picker says (26 by default), starting with this week.
+// The week columns: as many Sundays as the dWeeks picker says (6 by default, PR 18), starting with this week.
 function dPlanWeeks() {
-  const n = Number($('dWeeks').value) || 26;
+  const n = Number($('dWeeks').value) || 6;
   const first = new Date(dSunday(Date.now()) + 'T00:00:00Z').getTime();
   const out = [];
   for (let i = 0; i < n; i++) out.push(new Date(first + i * 7 * 86400000).toISOString().slice(0, 10));
@@ -342,10 +342,22 @@ function dPlanParents() {
   else if (pf) rows = rows.filter(r => dPlanTypes(r.parent).has(pf));
 
   // --- sort ---
+  // (PR 18: a parent with a deal in the weeks on screen comes first, one that is still running from an earlier week too)
+  const weeks = dPlanWeeks(), planned = new Set(rows.filter(r => dPlanned(r.parent, weeks)).map(r => r.parent));
   // Best-selling first. Rank 0 means "not ranked", which belongs at the bottom, not the top —
   // sorting it as zero would put every unranked parent above the best seller in the catalogue.
-  rows.sort((a, b) => ((a.rank || 1e9) - (b.rank || 1e9)) || String(a.name).localeCompare(String(b.name)));
+  rows.sort((a, b) => (planned.has(b.parent) - planned.has(a.parent)) || ((a.rank || 1e9) - (b.rank || 1e9)) || String(a.name).localeCompare(String(b.name)));
   return rows;
+}
+
+// Has this parent a deal in these weeks: one that starts in them, or one from the weeks before that still runs into them?
+function dPlanned(parent, weeks) {
+  if (weeks.some(w => (D_PLAN[parent + '|' + w] || {}).t)) return true;
+  for (let i = 1; i <= 8; i++) {
+    const w = sdShift(weeks[0], -7 * i), p = D_PLAN[parent + '|' + w];
+    if (p && p.t && dPlanSpan(w, p).end >= weeks[0]) return true;
+  }
+  return false;
 }
 
 /** The plan types set on a parent anywhere in the visible horizon. */
@@ -475,12 +487,12 @@ function renderPlanner() {
       const p = D_PLAN[r.parent + '|' + w];
       const cont = !p || !p.t ? runsInto[w] : null;
       if (!p || !p.t) {
-        if (!cont) return `<td class="num dplan" data-dp="${esc(r.parent)}|${esc(w)}" style="cursor:pointer"></td>`;
+        if (!cont) return `<td class="num dplan" data-w="${esc(dShortDate(w))}" data-dp="${esc(r.parent)}|${esc(w)}" style="cursor:pointer"></td>`;
         // A continuation cell is the SAME colour but hollow, and clicking it opens the week it
         // started in — editing the tail of a deal separately from its head is how you end up with
         // two plans that disagree.
         const [cbg, cfg] = (D_PLAN_COLOUR[cont.p.t] || D_PLAN_PLAIN).split('|');
-        return `<td class="num dplan" data-dp="${esc(r.parent)}|${esc(cont.from)}"`
+        return `<td class="num dplan is-run" data-w="${esc(dShortDate(w))}" data-dp="${esc(r.parent)}|${esc(cont.from)}"`
           + ` title="${esc(cont.p.t + ' running ' + cont.span.start + ' → ' + cont.span.end)}"`
           + ` style="cursor:pointer;background:${cbg};color:${cfg};opacity:.55;font-weight:700;font-size:11.5px">`
           + `→ ${esc(cont.p.t)}</td>`;
@@ -490,7 +502,7 @@ function renderPlanner() {
       const odd = span.days !== 7 || span.start !== w;
       // The owner is printed under the plan, not hidden in a tooltip — the whole point of recording
       // who runs it is that you can see an unassigned week without opening anything.
-      return `<td class="num dplan" data-dp="${esc(r.parent)}|${esc(w)}"`
+      return `<td class="num dplan is-on" data-w="${esc(dShortDate(w))}" data-dp="${esc(r.parent)}|${esc(w)}"`
         + ` title="${esc(span.start + ' → ' + span.end + ' · ' + span.days + ' days · '
             + (p.by ? 'run by ' + p.by : 'nobody assigned'))}"`
         + ` style="cursor:pointer;background:${bg};color:${fg};font-weight:700;font-size:11.5px;line-height:1.2">`
@@ -505,18 +517,20 @@ function renderPlanner() {
     const img = D_IMG[r.parent];
     return `<tr><td class="frz pfz" data-pf="0" style="font-family:ui-monospace,monospace">${pkAsinLink(r.parent)}</td>`
       + `<td class="pfz pfz-last" data-pf="1" title="${esc(r.name)}">${esc(String(r.name).slice(0, 32)) || '<span class="muted">—</span>'}</td>`
-      + `<td style="padding:2px 6px">${img
+      + `<td class="dp-ph" style="padding:2px 6px">${img
           ? `<img src="${esc(dThumb(img))}" loading="lazy" decoding="async" style="width:30px;height:30px;object-fit:cover;border-radius:5px;background:var(--hover)" alt="">`
           : '<span class="muted" style="font-size:11px">—</span>'}</td>`
-      + `<td class="num">${r.rank ? r.rank.toLocaleString('en-US') : '<span class="muted">—</span>'}</td>`
-      + `<td class="num muted"></td>${cells}</tr>`;
+      + `<td class="num dp-bsr">${r.rank ? r.rank.toLocaleString('en-US') : '<span class="muted">—</span>'}</td>`
+      + `<td class="num muted dp-gap"></td>${cells}</tr>`;
   }).join('');
 
   // --- draw ---
   $('dPlanTable').innerHTML = head + '<tbody>' + body + '</tbody>';
   dPinLeft();
   adsPager('dPlanTable', rows.length, 'parents', renderPlanner);
-  dMsg(`${rows.length} parent(s) · ${weeks.length} weeks · click any cell to plan. Rows and names come from the BSR snapshot.`);
+  // (PR 18) What is coming, in one line; where the rows come from stays behind the page's information button.
+  const nPlan = rows.filter(r => dPlanned(r.parent, weeks)).length;
+  dMsg(`${nPlan ? `${nPlan} of ${rows.length} products ${nPlan === 1 ? 'has' : 'have'} a deal in the next ${weeks.length} weeks` : `No deal is planned in the next ${weeks.length} weeks`}. Click a week to plan one.`);
 }
 
 /**

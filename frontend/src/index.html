@@ -1545,8 +1545,6 @@
     </div>
     <h3 class="sta-h" title="Each box sets the classification of the table below">Actions at a Glance <small>each search term counted once per box · click a box to show its patterns</small></h3>
     <div id="ngBoxes" class="sta-boxes"></div>
-    <!-- Small search terms by word: ads/small-terms.js (step 9). -->
-    <div id="ngSmall" class="card smt hide"></div>
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b id="ngTitle">Word patterns</b><small id="ngSub"></small></div>
@@ -1556,6 +1554,8 @@
       <div class="sta-wrap"><table id="ngTable" class="xl"></table></div>
       <div id="ngFoot" class="sta-more"></div>
     </div>
+    <!-- Small search terms by word: ads/small-terms.js (step 9). -->
+    <div id="ngSmall" class="card smt hide"></div>
     <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
     <div class="pk-foot" data-pkfoot="ngram"></div>
     <div id="ngSelBar" class="sta-selbar hide"><span id="ngSelTxt"></span><button id="ngSelAdd" type="button">Add to the review list</button><button id="ngSelClear" class="ghost" type="button">Clear</button></div>
@@ -1609,7 +1609,7 @@
       <div id="plcWinNote" class="sta-winnote hide" role="note"></div>
       <div id="plcMsg" class="sta-msg"></div>
     </div>
-    <div id="plxKpis" class="plx-kpis"></div>
+    <!-- FIRST SCREEN (PR 18, ads/first-screens.js): the decisions, open on the ones that need a change; the figures by placement are folds under it. -->
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b>Placement decisions by campaign <span id="plxWin" class="plx-win"></span></b><small id="plxSub"></small></div>
@@ -1622,6 +1622,10 @@
     </div>
     <div id="plxSelBar" class="sta-selbar hide"><span id="plxSelTxt"></span><button id="plxSelAdd" type="button">Send to review</button><button id="plxSelClear" class="ghost" type="button">Clear</button></div>
 
+    <details class="af-fold" data-fold="plc-boxes"><summary><b>Share and ACoS by placement</b><small>Top of Search, Rest of Search, Product Page</small></summary><div class="af-in">
+    <div id="plxKpis" class="plx-kpis"></div>
+    </div></details>
+    <details class="af-fold" data-fold="plc-nightly"><summary><b>Spend by placement, last 30 days</b><small>day by day, every placement together, spend with no orders</small></summary><div class="af-in">
     <p class="plx-split">From a different report than the decisions above, so totals differ slightly.</p>
     <div class="card plx-chcard">
       <div class="sta-thead">
@@ -1646,6 +1650,7 @@
       <div class="sta-wrap" style="max-height:44vh"><table id="plcWorst" class="xl"></table></div>
       <div id="plcWorstPg"></div>
     </div>
+    </div></details>
     <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
     <div class="pk-foot" data-pkfoot="plc"></div>
 
@@ -1690,7 +1695,9 @@
     </div>
     <div id="dpMain"></div>
     <!-- Sales calendar · Amazon (ads/daypart-cal.js): the last section, daily Amazon sales by weekday; needs no hourly upload. -->
+    <details class="af-fold" data-fold="dp-cal"><summary><b>Sales calendar</b><small>Amazon sales by day, 13, 26 or 52 weeks</small></summary><div class="af-in">
     <div id="dpCal" class="dsc-sec"></div>
+    </div></details>
     <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
     <div class="pk-foot" data-pkfoot="daypart"></div>
 
@@ -1797,9 +1804,6 @@
       </div>
       <div id="ppchMsg" class="sta-msg"></div>
     </div>
-    <div id="ppchSum" class="sta-sum"></div>
-    <!-- Results of changes: ads/results.js (step 9). -->
-    <div id="ppchRes" class="rsl"></div>
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b id="ppchTitle">Every change made from Sellora</b><small id="ppchSub"></small></div>
@@ -1818,6 +1822,11 @@
       <div class="sta-wrap"><table id="ppchTable" class="xl"></table></div>
       <div id="ppchFoot" class="sta-more"></div>
     </div>
+    <!-- Under the list (PR 18): results of changes (ads/results.js), then the counts. -->
+    <div id="ppchRes" class="rsl"></div>
+    <details class="af-fold" data-fold="ppch-counts"><summary><b>Counts</b><small>changes, reached Amazon, waiting, undone</small></summary><div class="af-in">
+    <div id="ppchSum" class="sta-sum"></div>
+    </div></details>
     <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
     <div class="pk-foot" data-pkfoot="ppch"></div>
   </div><!-- /panePpch -->
@@ -2199,6 +2208,8 @@
     <!-- LAYOUT A (Ravi, 2026-11-20: "every section has everything, easy to read"): four sales numbers, four ad numbers, the
          hour-by-hour chart beside a Today / comparison table — and the bigger charts under "Show more". Figures this layout does
          not show sit in the hidden holder at the end. -->
+    <!-- PR 18: the answer first (ahead of last year or behind); the table beside the chart, and the trend, one step in. -->
+    <p class="yoy-ans" id="yoyAns"></p>
     <p class="yoy-cmp yoy-dayonly" id="yoyCmp"></p>
     <div data-chan="amz" class="yoy-sec">
     <div class="yoy-sec-h"><span class="yoy-sec-tag">Amazon</span><span class="yoy-sec-sub">Sales API and Ads API · <span id="yoySalesNote"></span></span></div>
@@ -2221,15 +2232,14 @@
         <div class="lbl" id="yoyAdSalesLbl">Ad sales</div><div class="val" id="yoyAdSales">—</div><div class="sub" id="yoyAdSalesSub">—</div></div>
     </div>
     <p class="yoy-rownote" id="yoyAdsNote"></p>
-    <div class="yoy-two">
-      <div class="sd-panel">
+    <div class="sd-panel">
         <h2 class="sd-h2">Hour by hour</h2>
         <div class="yoy-legend"><span><i style="background:var(--yoy-now)"></i><b id="yoyLgNow">Today</b></span><span><i style="background:var(--yoy-ly)"></i><b id="yoyLgLy">Last year</b></span><span><i class="yoy-dash"></i><b id="yoyLgLw">Last week</b></span></div>
         <div class="yoy-chart" id="yoyHours"></div>
-      </div>
-      <div class="sd-panel yoy-tcard" id="yoyAmzTbl"></div>
     </div>
-    <details class="yoy-more"><summary>Show more · running total, day by day, every hour</summary>
+    <details class="af-fold" data-fold="yoy-against"><summary><b>Beside last year and last week</b><small>Every measure in a table</small></summary>
+      <div class="af-in"><div class="yoy-tcard" id="yoyAmzTbl"></div></div></details>
+    <details class="af-fold yoy-more" data-fold="yoy-more"><summary><b>Running total, day by day, every hour</b><small>And any run of days, Black Friday weeks by default</small></summary><div class="af-in">
     <div class="sd-panel">
       <h2 class="sd-h2">Running total</h2>
       <div class="yoy-chart" id="yoyCum"></div>
@@ -2258,11 +2268,12 @@
       <div class="yoy-note">Source: Amazon Sales API (order metrics) per brand — every order placed on Amazon.com, pending ones included,
         by Pacific hour. Sales are what buyers were charged for the items. Last year's figures are kept for six hours; today is asked fresh.</div>
     </div>
-    </details>
+    </div></details>
     </div>
 
     <!-- Trend (Ravi, 2026-11-20: "add day by day and week by week"): the last 30 days or 26 weeks, each beside the same
          weekday last year, for the brand and channels on view (yoyRenderTrend). Shown in every period but Events. -->
+    <details class="af-fold yoy-tfold" data-fold="yoy-trend"><summary><b>The last 30 days or 26 weeks</b><small>Each beside the same weekday last year</small></summary><div class="af-in">
     <div class="yoy-sec yoy-trend">
     <div class="yoy-sec-h"><span class="yoy-sec-tag">Trend</span><span class="yoy-sec-sub" id="yoyTrendNote"></span>
       <div class="sd-toggle" id="yoyTrendSeg" style="margin-left:auto"><button data-t="day" class="on">Day by day</button><button data-t="week">Week by week</button></div>
@@ -2274,6 +2285,7 @@
       <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Show the numbers</summary><div id="yoyTrendTable" class="sa-scroll-x"></div></details>
     </div>
     </div>
+    </div></details>
 
     <!-- Figures layout A does not show as cards; the code still fills them, and the tables beside the charts carry them. -->
     <div hidden>
@@ -2699,10 +2711,11 @@
         </div>
         <select id="dWeeks" class="planOnly" style="flex:0 0 175px" title="How many weeks of columns, starting with the current one">
           <option value="4">4 weeks · 1 month</option>
+          <option value="6" selected>6 weeks</option>
           <option value="8">8 weeks · 2 months</option>
           <option value="13">13 weeks · a quarter</option>
           <option value="17">17 weeks · 4 months</option>
-          <option value="26" selected>26 weeks · 6 months</option>
+          <option value="26">26 weeks · 6 months</option>
           <option value="39">39 weeks · 9 months</option>
           <option value="52">52 weeks · a year</option>
           <option value="78">78 weeks · 18 months</option>
@@ -2749,13 +2762,14 @@
       <div id="dMsg" class="muted" style="margin-top:8px;font-size:12px"></div>
     </div>
 
-    <div id="dKpis" class="kpis" style="margin-top:12px"></div>
-
     <!-- Planner: parents down, weeks across, you type what you intend to run. -->
     <div id="dPlanCard" class="card xlwrap" style="margin-top:12px">
       <table id="dPlanTable" class="xl"></table>
     </div>
     <div id="dPlanTablePg"></div>
+    <details id="dKpisFold" class="af-fold" data-fold="deals-counts"><summary><b>Counts</b><small>parents per brand, with a plan and without, deals by type</small></summary><div class="af-in">
+    <div id="dKpis" class="kpis"></div>
+    </div></details>
 
     <!-- Event windows whose dates Amazon has not published — filled in once, used everywhere. -->
     <div id="dEventsCard" class="card hide" style="margin-top:12px">

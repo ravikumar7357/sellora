@@ -647,6 +647,7 @@ function ppchGo(id) {
     pickBrand('plcBrand', x.brand);
     $('plxFilter').value = x.cn || '';
     PLX_ACT = '';
+    PLX_PICKED = true;   // the change may be under any decision: every row of its campaign
     PLX_PG = 0;
     showTab('plc');
     return;
