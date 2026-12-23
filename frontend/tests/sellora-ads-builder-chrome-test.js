@@ -413,7 +413,7 @@ let H = null;
   await named().catch(() => 0);
   const rowsL = () => ev(`[...document.querySelectorAll('.lnd-row')].map(r => [...r.children].map(c => c.textContent.replace(/\\s+/g, ' ').trim()))`);
   let RL = await rowsL();
-  eq('five campaigns, the newest launch first', RL.map(x => x[2].replace(/\d+ \w+$/, '').trim()), ['Waiting for uploadDownloaded', `Day ${await Hm(`staDayNo(lndList()[1].st.since)`)} of 30Too early to judge`, 'RunningSince', 'RunningSince', 'Paused at AmazonSwitch it on there']);
+  eq('five campaigns, the newest launch first', RL.map(x => x[2].replace(/\d+ \w+$/, '').trim()), ['Waiting for uploadDownloaded', `Day ${await Hm(`staDayNo(lndList()[1].st.since)`)} of 30Too early to judge`, 'RunningSince', 'RunningSince', 'Paused at AmazonThere since']);
   ok('the first 30 days: no verdict, only the day it is judged from', /^Judged from \d+ \w+$/.test(RL[1][6]) && !(await ev(`!!document.querySelectorAll('.lnd-row')[1].querySelector('.cb-good, .cb-over')`)), RL[1]);
   ok('after that its ACoS is held against its target', RL[2][6] === 'On target' && RL[3][6] === 'Over its target: lower its bids' && await ev(`!!document.querySelectorAll('.lnd-row')[2].querySelector('.cb-good') && !!document.querySelectorAll('.lnd-row')[3].querySelector('.cb-over')`), [RL[2], RL[3]]);
   ok('a campaign opens in Campaigns', /^#camp\?brand=SP&cp=n0$/.test(await ev(`document.querySelectorAll('.lnd-row')[2].querySelector('a').getAttribute('href')`)));
