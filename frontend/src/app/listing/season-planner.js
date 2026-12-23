@@ -163,6 +163,7 @@ async function spLogLoad() {
     const snap = await getDoc(doc(db, 'listingrules', 'seasonlog'));
     SP.log = snap.exists() ? (snap.data().rows || []) : [];
     SP.logErr = '';
+    listRead('listingrules/seasonlog');
   } catch (e) {
     SP.log = [];
     SP.logErr = String((e && e.message) || e);
@@ -171,10 +172,14 @@ async function spLogLoad() {
   return SP.log;
 }
 async function spLogAdd(rows) {
+  // a record that could not be read is asked for once more; what was sent meanwhile (mine) goes on top of it
+  const mine = SP.logErr ? SP.log || [] : [];
+  if (SP.logErr) SP.log = null;
   if (!SP.log) await spLogLoad();
-  SP.log = rows.concat(SP.log).slice(0, SP_LOG_MAX);
+  SP.log = rows.concat(mine, SP.log).slice(0, SP_LOG_MAX);
   SP.itemsKey = '';
   try {
+    listMustBeRead('listingrules/seasonlog');   // never over a record that did not load (core/save-errors.js)
     await setDoc(doc(db, 'listingrules', 'seasonlog'), { rows: SP.log, at: serverTimestamp() });
     return '';
   } catch (e) {

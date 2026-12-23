@@ -87,10 +87,12 @@ async function loadDeals() {
       }
       DEALS.recs = recs;
     }
+    listRead('audit/deals');                    // all of it: the chunks too
   } catch (e) { /* nothing stored yet, or no read access */ }
 }
 // Write everything back: the recommendation chunks too when withRecs is set (an import), else only audit/deals.
 async function saveDeals(withRecs) {
+  listMustBeRead('audit/deals');                // never over a calendar that did not load (core/save-errors.js)
   // --- the recommendation chunks ---
   if (withRecs) {
     const chunks = Math.ceil(DEALS.recs.length / D_CHUNK) || 1;

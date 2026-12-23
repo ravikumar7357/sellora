@@ -61,11 +61,13 @@ async function loadCosts() {
       COST_AT = data.at || '';
       if (data.model) PF_MODEL = { ...PF_DEFAULT_MODEL, ...data.model };
     }
+    listRead('audit/costs');
   } catch (e) { /* no access, or nothing stored yet — the tab says so when it draws */ }
   PF_LOADED = true;
 }
 // Write the whole of COST and the model to audit/costs, stamped with now and who saved it.
 async function saveCosts() {
+  listMustBeRead('audit/costs');                // never over costs that did not load (core/save-errors.js)
   COST_AT = new Date().toISOString().slice(0, 16).replace('T', ' ');
   await setDoc(doc(db, 'audit', 'costs'), {
     c: COST, model: PF_MODEL, at: COST_AT, n: Object.keys(COST).length,

@@ -132,6 +132,7 @@ async function loadAuditCache() {
         if (Object.keys(migrated).length) out[parent] = migrated;
       });
       AUDIT[brand] = out;
+      listRead('audit/' + brand);
     } catch (e) {
       // Surfaced, never swallowed — a silent read failure is indistinguishable from "nothing saved",
       // which is exactly how the health tab's disappearing data hid for three rounds.
@@ -142,6 +143,7 @@ async function loadAuditCache() {
 }
 // Write one brand's attachment index: only the slots that hold a version or an owner.
 async function saveAuditCache(brand) {
+  listMustBeRead('audit/' + brand);             // never over a list that did not load (core/save-errors.js); the same below
   // Only parents that actually have an attachment are stored, so the document stays small however
   // many parents exist.
   const docs = {};
@@ -164,12 +166,14 @@ async function loadManualParents() {
     try {
       const snap = await getDoc(doc(db, 'auditmanual', brand));
       AUDIT_MANUAL[brand] = snap.exists() ? (snap.data().p || {}) : {};
+      listRead('auditmanual/' + brand);
     } catch (e) {
       aMsg(`Could not load ${BRAND_NAME[brand]} manual parents: ${e.message || e}`, true);
     }
   }
 }
 async function saveManualParents(brand) {
+  listMustBeRead('auditmanual/' + brand);
   await setDoc(doc(db, 'auditmanual', brand), { p: AUDIT_MANUAL[brand] || {}, at: serverTimestamp() });
 }
 // The launch details, per brand.
@@ -178,6 +182,7 @@ async function loadLaunch() {
     try {
       const snap = await getDoc(doc(db, 'auditlaunch', brand));
       LAUNCH[brand] = snap.exists() ? (snap.data().p || {}) : {};
+      listRead('auditlaunch/' + brand);
     } catch (e) {
       aMsg(`Could not load ${BRAND_NAME[brand]} launch details: ${e.message || e}`, true);
     }
@@ -185,6 +190,7 @@ async function loadLaunch() {
 }
 // Write one brand's launch details, dropping parents whose form is still blank.
 async function saveLaunch(brand) {
+  listMustBeRead('auditlaunch/' + brand);
   // Rows where every field is still blank are dropped rather than stored — an untouched parent is
   // not a fact about the launch, and keeping thousands of empty objects is what would eventually
   // push this document towards Firestore's 1 MB limit. `by`/`at` are stamped on every save, so they

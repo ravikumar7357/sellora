@@ -1115,7 +1115,7 @@ function cpyHsLearn(brand, pt) {
 function cpyHsFor(brand, pt) {
   brand = cpyLine(brand) || cpyHsBrand();
   pt = String(pt || (typeof CL !== 'undefined' && CL && CL.pt) || '').toUpperCase();
-  if (!CPY_HS.read) cpyHsLoad();
+  if (!CPY_HS.read) CPY_HS.loading = cpyHsLoad();
   const L = cpyHsLearn(brand, pt), saved = CPY_HS.saved[cpyHsKey(brand, pt)];
   const base = { n: L.n, total: L.total, skipped: L.skipped, learned: L.heads, brand, pt, label: `${brand} · ${cpyHsCat(pt)}` };
   if (saved && Array.isArray(saved.heads) && saved.heads.some(Boolean)) return Object.assign(base, { heads: saved.heads.map(cpyLine).filter(Boolean), from: 'saved', by: saved.by || '', at: saved.at || 0 });
@@ -1363,8 +1363,16 @@ async function cpyHsLoad() {
     const d = await getDoc(doc(db, 'history', CPY_HS_DOC));
     const v = d && d.exists && d.exists() ? d.data() : null;
     if (v && v.styles && typeof v.styles === 'object') { CPY_HS.saved = v.styles; cpyHsChanged(true); }
+    listRead('history/' + CPY_HS_DOC);
     return v;
   } catch (e) { return null; }
+}
+/** Before a save of one of the team's lists here (S: CPY_HS or CPY_VOC, load: its reader): waits for the read under way, tries a failed
+ *  one once more. → true when the list was read — else it is not saved: it would wipe what the team has (core/save-errors.js). */
+async function cpyListReady(S, load, id) {
+  await S.loading;
+  if (!listWasRead(id)) { S.read = false; S.loading = load(); await S.loading; }
+  return listWasRead(id);
 }
 function cpyHsChanged(draw) {
   CPY_HS.memo.clear();
@@ -1374,6 +1382,7 @@ function cpyHsChanged(draw) {
 /** Save (heads) or go back to the learned one (null) — for the whole team; the test site saves nothing shared. → true when saved. */
 async function cpyHsSave(brand, pt, heads) {
   const key = cpyHsKey(brand, pt), by = String((typeof ME !== 'undefined' && ME && ME.email) || '').toLowerCase();
+  const ready = listWasRead('history/' + CPY_HS_DOC) || await cpyListReady(CPY_HS, cpyHsLoad, 'history/' + CPY_HS_DOC);
   const styles = Object.assign({}, CPY_HS.saved);
   if (heads && heads.map(cpyLine).some(Boolean)) styles[key] = { heads: heads.map(cpyLine).filter(Boolean), by, at: Date.now() };
   else delete styles[key];
@@ -1381,7 +1390,7 @@ async function cpyHsSave(brand, pt, heads) {
   CPY_HS.edit = null;
   cpyHsChanged(false);
   if (typeof sqIsTest === 'function' && sqIsTest()) return false;
-  if (typeof setDoc !== 'function' || typeof doc !== 'function' || typeof db === 'undefined') return false;
+  if (!ready || typeof setDoc !== 'function' || typeof doc !== 'function' || typeof db === 'undefined') return false;
   try { await setDoc(doc(db, 'history', CPY_HS_DOC), { kind: 'cpyheads', styles, by, at: Date.now() }); return true; } catch (e) { return false; }
 }
 /** The context the text of the open draft is written with (its headings): New listing or Existing listing. */
@@ -2019,7 +2028,7 @@ function cpyVocFor(pt, o) {
   const cl = typeof CL !== 'undefined' && CL ? CL : {};
   pt = String(pt || cl.pt || '').toUpperCase();
   const brand = cpyLine(o.brand) || cpyHsBrand();
-  if (!CPY_VOC.read) cpyVocLoad();
+  if (!CPY_VOC.read) CPY_VOC.loading = cpyVocLoad();
   const S = cpyVocStats(), me = S.by.get(pt) || { n: 0, df: new Map(), word: new Map() };
   const ref = cpyRefOn() ? cl.ref : null;
   const tpl = typeof FF !== 'undefined' && FF && FF.tpl ? FF.tpl[pt] : null;
@@ -2352,6 +2361,7 @@ async function cpyVocLoad() {
     const d = await getDoc(doc(db, 'history', CPY_VOC_DOC));
     const v = d && d.exists && d.exists() ? d.data() : null;
     if (v && v.allow && typeof v.allow === 'object') { CPY_VOC.allow = v.allow; CPY_VOC.memo.clear(); cpyHsChanged(true); }
+    listRead('history/' + CPY_VOC_DOC);
     return v;
   } catch (e) { return null; }
 }
@@ -2359,6 +2369,7 @@ async function cpyVocLoad() {
 async function cpyVocAllow(brand, pt, word, remove) {
   const w = cpyLine(word).toLowerCase(), key = cpyHsKey(brand, pt);
   if (!w) return false;
+  const ready = listWasRead('history/' + CPY_VOC_DOC) || await cpyListReady(CPY_VOC, cpyVocLoad, 'history/' + CPY_VOC_DOC);
   const allow = Object.assign({}, CPY_VOC.allow), list = (allow[key] || []).filter(x => x !== w);
   if (!remove) list.push(w);
   if (list.length) allow[key] = list; else delete allow[key];
@@ -2366,7 +2377,7 @@ async function cpyVocAllow(brand, pt, word, remove) {
   CPY_VOC.memo.clear();
   cpyHsChanged(false);
   if (typeof sqIsTest === 'function' && sqIsTest()) return false;
-  if (typeof setDoc !== 'function' || typeof doc !== 'function' || typeof db === 'undefined') return false;
+  if (!ready || typeof setDoc !== 'function' || typeof doc !== 'function' || typeof db === 'undefined') return false;
   const by = String((typeof ME !== 'undefined' && ME && ME.email) || '').toLowerCase();
   try { await setDoc(doc(db, 'history', CPY_VOC_DOC), { kind: 'cpywords', allow, by, at: Date.now() }); return true; } catch (e) { return false; }
 }
@@ -2391,7 +2402,7 @@ function cpyVocHtml(fm) {
 /* ----- clicks and typing (the heading style card) ----- */
 function cpyClick(el) {
   const act = el.dataset.cpy, hs = cpyHsFor(cpyHsBrand(), CL.pt);
-  const done = (ok, what) => { CL.msg = `${what}${ok ? ' for the whole team' : ' (this page only — not saved on the test site)'} — Prepare the text again to use it.`; if (typeof clDraw === 'function') clDraw(); return ok; };
+  const done = (ok, what) => { CL.msg = `${what}${ok ? ' for the whole team' : typeof sqIsTest === 'function' && sqIsTest() ? ' (this page only — not saved on the test site)' : ' (this page only — NOT saved for the team: Sellora could not read or save the team\'s list, try again)'} — Prepare the text again to use it.`; if (typeof clDraw === 'function') clDraw(); return ok; };
   if (act === 'hssave') return cpyHsSave(hs.brand, hs.pt, CPY_HS.edit || hs.heads).then(ok => done(ok, `Heading style · ${hs.label} saved`));
   if (act === 'hsback') return cpyHsSave(hs.brand, hs.pt, null).then(ok => done(ok, `Heading style · ${hs.label} is the learned one again`));
   // (4 Dec 2026, part B) the team's allowed words for the brand + type
