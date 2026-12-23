@@ -10,6 +10,8 @@
  *   - the page as the Sellora build makes it (the PPC layout on, as people see it), minus the backend switch (so nothing can
  *     reach a real backend: it stops if the switch is still there), served by THIS process on 127.0.0.1;
  *   - headless Chrome over the DevTools protocol, with real mouse clicks and real key presses.
+ * ONE CLOCK (tests/sellora-test-clock.js): this process and the page both start at six in the morning in California, today's date
+ * there, so a suite passes at any time of the day.
  * Copied from the pattern of tests/sellora-variation-harness.js (that one is left as it is: rule 16).
  * OUTSIDE ADDRESSES ARE BLOCKED (every request that is not this server's fails at once, and is listed in `blocked`).
  * Nothing goes to Amazon, Supabase, Firebase, Claude or mail. stop() ends Chrome and the server.
@@ -27,6 +29,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), cp = require('child_process');
 const { assemble } = require('../scripts/assemble.js');
+const { PAGE: CLOCK } = require('./sellora-test-clock.js');   // before any date below: no midnight comes while a suite runs
 
 const CHROME = [process.env.CHROME, process.env.CHROME_BIN, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -394,6 +397,7 @@ async function start(o = {}) {
 
   await send('Runtime.enable');
   await send('Page.enable');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
   await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   await send('Browser.setDownloadBehavior', { behavior: 'deny' });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });

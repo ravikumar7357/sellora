@@ -9,6 +9,7 @@
  * decisions unchanged by filters, the 7-day window giving no Raise / Lower, 14 / 60 greyed until their caches exist, counts
  * that agree, blanks sorted last, and no hidden target (the warning at the top). */
 const fs = require('fs'), path = require('path');
+require('./sellora-test-clock.js');   // the days below count back from today: no midnight while it runs
 const { setup } = require('./ppc-history-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
