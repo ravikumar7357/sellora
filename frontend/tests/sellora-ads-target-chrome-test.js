@@ -33,6 +33,10 @@ for (const [b, sku, asin] of [['SP', 'RUN-01', 'B0RUNNER01'], ['CPC', 'CPC-NAVY-
     [G.names, S.names, CACHE.targeting.d[b].names, CACHE.tgtSettled.d[b].names].forEach(m => { m[cid] = name; m[ag] = name; });
     E.cp[cid] = [name, 'ENABLED', 30, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', '20260101'];
     E.ag[ag] = [cid, name, 0.75, 'ENABLED'];
+    // its one keyword (Campaigns adds up the keywords and targets)
+    const kw = { t: n.toLowerCase() + ' word', mt: 'EXACT', ag, cid, c: 700, sp, o: 90, s };
+    [...new Set([CACHE.targeting.d[b].rows, CACHE.tgtSettled.d[b].rows])].forEach(l => l.push(kw));
+    E.kw.push(['k' + b + k, ag, cid, kw.t, 'EXACT', 0.9, 'ENABLED', 0]);
   });
 }
 // [tab, title, the line]

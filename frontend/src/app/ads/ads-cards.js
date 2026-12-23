@@ -31,7 +31,7 @@ function adsRange(v, o) {
   const b = o.band, x = crdAcos(v, b), at = p => (p / CRD_TOP * 100).toFixed(1) + '%';
   const say = `${x ? `ACoS ${v.toFixed(1)}%: ${x.t.toLowerCase()}. ` : 'No ad sales, so no ACoS. '}Good range ${b.low} to ${b.high}%`;
   return `<span class="ac-r${o.box ? ' is-box' : ''} is-${x ? x.k : 'none'}" style="--a:${at(b.low)};--z:${at(b.high)};--w:${x ? x.w.toFixed(1) : 0}%" role="img" aria-label="${adsEsc(say)}" title="${adsEsc(say)}">`
-    + `<span class="ac-t"><u></u>${x ? '<i></i>' : ''}</span>${o.box ? `<small style="left:${at((b.low + b.high) / 2)}">${b.low} to ${b.high}%</small>` : ''}</span>`;
+    + `<span class="ac-t"><u></u>${x ? '<i></i>' : ''}</span>${o.box ? `<small style="left:clamp(46px,${at((b.low + b.high) / 2)},calc(100% - 46px))">${b.low} to ${b.high}%</small>` : ''}</span>`;
 }
 /** A row's sales as one bar: through ads, then without, and a mark at the ad spend. max: the longest bar's sales. ad null: not split. */
 function adsSaleBar(sales, ad, spend, max) {

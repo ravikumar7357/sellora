@@ -46,7 +46,8 @@ const sales = (k, d, i) => k.f.day * k.w * wave(d, i) * (k.f.falls && d >= add(T
 const adSales = (k, s) => (k.f.share ? s * (0.24 + (k.f.day * 7 % 9) * 0.05) : 0);   // the sales with an ad click: none without spend
 const NOW = CACHE.weekly.at;
 CACHE.weekly = { at: NOW, check: { bad: [] }, rows: by((k, i) => Object.fromEntries(WEEKS.filter(w => w < TODAY).map(w => { const s = 7 * sales(k, w, i); return [w, [Math.round(s / 24), r2(s)]]; }))) };
-CACHE.adsAsin = { at: NOW, d: by((k, i) => Object.fromEntries(WEEKS.slice(8, 25).map(w => { const s = 7 * sales(k, w, i), sp = s * k.f.share, a = adSales(k, s); return [w, [Math.round(sp * 40), Math.round(sp / 0.8), r2(sp), Math.round(a / 24), r2(a)]]; }))) };
+// (in the last full week the ads of some cost four times as much: their ACoS goes over the range, and "What moved" lists them)
+CACHE.adsAsin = { at: NOW, d: by((k, i) => Object.fromEntries(WEEKS.slice(8, 25).map((w, n) => { const s = 7 * sales(k, w, i), sp = s * k.f.share * (n === 16 && i % 3 === 0 ? 4 : 1), a = adSales(k, s); return [w, [Math.round(sp * 40), Math.round(sp / 0.8), r2(sp), Math.round(a / 24), r2(a)]]; }))) };
 CACHE.sessions = { at: NOW, d: by((k, i) => Object.fromEntries(WEEKS.slice(0, 25).map(w => { const n = Math.round(sales(k, w, i)); return [w, [n, Math.round(n * 1.3), Math.round(n * 0.9)]]; }))) };
 CACHE.dailyAsin = { at: NOW, from: DAYS45[0], d: by((k, i) => Object.fromEntries(DAYS45.map(d => { const s = sales(k, d, i); return [d, [Math.round(s / 24), r2(s)]]; }))) };
 CACHE.adsAsinDay = { at: NOW, d: by((k, i) => Object.fromEntries(DAYS45.map(d => { const s = sales(k, d, i), sp = s * k.f.share, a = adSales(k, s); return [d, [Math.round(sp * 40), Math.round(sp / 0.8), r2(sp), Math.round(a / 24), r2(a)]]; }))) };
