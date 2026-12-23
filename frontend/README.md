@@ -481,6 +481,26 @@ do · $981 at stake", with its count beside its name.
 
 `tests/ads-today-test.js` (the sums, the marks, the file), `tests/sellora-ads-today-chrome-test.js` (the page, with real clicks).
 
+**Search terms and Targeting, two cards (23 Dec 2026):** Search Term Analysis opens on two cards side by side: **Search terms** (what
+shoppers typed) and **Targeting** (the keywords, product targets and auto targets we bid on). Before, one strip took its spend, sales,
+orders and clicks from the targeting report and its rows, suggestions and Money at stake from the search-term report, and targets
+had one hidden view ("By target").
+
+- **Each card has its own figures, line, boxes, tabs and table** (`src/app/ads/search-terms.js` `staParts`, `staPartFigs`). Search
+  terms: Burning money (by search term, by word), Worth scaling, Competing paths, All terms. Targeting: Burning money (was "By
+  target"), Worth scaling and All targets (both new: these targets were judged before, but never listed), New. Campaign × Product is
+  about products, so it stands under both and is part of neither.
+- **The view says which card is open** (`staPart`), so nothing new is kept: old links (`view=burn&sub=target`) open Targeting. The
+  new views are `tall` and `tscale`.
+- **The two totals are close, not equal, and are never added up:** two reports of Amazon over the same clicks, one split by what was
+  typed, one by the target that caught it. The ⓘ says how far apart they are. Search terms with fewer than 3 clicks and no order are
+  kept as a total per brand only: they are in that card's ad spend and not in its table, and their clicks are not kept, so the
+  card has no Clicks. Under a search or a filter both cards are the rows that pass.
+- **No new rule:** a target's badge and next step are `staTgtVerdict`'s. Verdict and Tag now work on targets too, and the Excel
+  file's Summary has each card's totals under its own name.
+
+`tests/sellora-ads-two-cards-test.js` (the sums and the rules), `tests/sellora-ads-two-cards-chrome-test.js` (with real clicks).
+
 ## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 
 The menu is a column down the left on every page (`src/index.html` `#sideNav`; the looks in `src/styles.css` "THE

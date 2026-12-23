@@ -86,7 +86,7 @@ let H = null;
   console.log('== Search Term Analysis: Money at stake in the same look; the keyboard ==');
   await open('st', 8000);
   await sleep(800);
-  const stakeSt = await ev(`(() => { const c = document.querySelector('#stSum .pk-stake-chip'); return c ? { t: c.textContent, bg: getComputedStyle(c).backgroundColor } : null; })()`);
+  const stakeSt = await ev(`(() => { const c = document.querySelector('#stParts .pk-stake-chip'); return c ? { t: c.textContent, bg: getComputedStyle(c).backgroundColor } : null; })()`);
   ok('Money at stake on Search Term Analysis: the same chip, the same colours', stakeSt && stakeOv && /provisional/.test(stakeSt.t) && stakeSt.bg === stakeOv.bg, JSON.stringify([stakeSt, stakeOv]));
   await ev(`document.activeElement && document.activeElement.blur && document.activeElement.blur()`);
   await key('/');

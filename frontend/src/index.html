@@ -1274,8 +1274,10 @@
       <div id="stWinNote" class="sta-winnote hide" role="note"></div>
       <div id="stMsg" class="sta-msg"></div>
     </div>
-    <h3 class="sta-h" title="Spend, sales, ACoS, orders and clicks of the ads in view, and the money Sellora suggests stopping or moving">At a glance <small id="stSumSub"></small></h3>
-    <div id="stSum" class="sta-sum"></div>
+    <!-- TWO CARDS (23 Dec 2026): what shoppers typed, and what we bid on, each with its own figures. The open one decides the line, the boxes, the tabs and the table under it (search-terms.js staParts). -->
+    <h3 class="sta-h" title="What shoppers typed, and what you bid on: the same clicks from two reports of Amazon. Press a card to open its table">Search terms and targeting <small id="stSumSub"></small></h3>
+    <div id="stParts" class="sta-boxes sta-parts" role="group" aria-label="Search terms or targeting"></div>
+    <div id="stSum" class="sta-sum hide"></div>
     <h3 class="sta-h" title="Each box opens its view in the table below">Where to act <small>click a box to open its view</small></h3>
     <div id="stBoxes" class="sta-boxes"></div>
     <div class="card sta-tcard">
@@ -1290,13 +1292,15 @@
           <button class="segbtn" type="button" data-v="scale" title="Search terms selling under their campaign's target ACoS, with room to grow">Worth scaling</button>
           <button class="segbtn" type="button" data-v="paths" title="The same search term reaching the same product through more than one keyword or target">Competing paths</button>
           <button class="segbtn on" type="button" data-v="all" title="Every search term with the target that caught it, a verdict and the next step">All terms</button>
-          <button class="segbtn" type="button" data-v="new" title="Campaigns, ad groups and keywords launched in the last 30 days: watched, not judged yet">New <span class="sta-segn">under 30 days</span></button>
+          <button class="segbtn hide" type="button" data-v="waste" title="Keywords and targets that spent with no sales, sold above break-even, or convert poorly">Burning money</button>
+          <button class="segbtn hide" type="button" data-v="tscale" title="Keywords and targets selling well under their target ACoS, with room for a higher bid">Worth scaling</button>
+          <button class="segbtn hide" type="button" data-v="tall" title="Every keyword, product target and auto target, with a verdict and the next step">All targets</button>
+          <button class="segbtn hide" type="button" data-v="new" title="Campaigns, ad groups and keywords launched in the last 30 days: watched, not judged yet">New <span class="sta-segn">under 30 days</span></button>
           <button class="segbtn" type="button" data-v="cp" title="Every campaign × product: how it did over 30 days, what to do about it, and the FBA stock behind it.">Campaign × Product</button>
         </div>
         <div class="sta-tools">
           <div class="seg hide" id="stBurnSeg" aria-label="Burning money by">
             <button class="segbtn on" type="button" data-s="term" title="One row per search term">By search term</button>
-            <button class="segbtn" type="button" data-s="target" title="One row per keyword or target, with one bid line each">By target</button>
             <button class="segbtn" type="button" data-s="word" title="Words that recur across many search terms without selling, and your blocked words and competitor brands">By word</button>
           </div>
           <select id="stCpShow" class="hide" style="flex:0 0 150px" title="Show only one kind of verdict" aria-label="Verdict">

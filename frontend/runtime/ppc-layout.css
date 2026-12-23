@@ -336,8 +336,7 @@ html.sx-on body.sx-ads .pk-stake-chip.pk-stake-prov{background:var(--rev-bg);col
 html.sx-on body.sx-ads .adt-sk-v{font-size:28px}
 html.sx-on body.sx-ads .adt-sk-vw{align-items:center;gap:8px;flex-wrap:wrap}
 html.sx-on body.sx-ads .adt-sk-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html.sx-on body.sx-ads #stSum .sta-stake em.sta-sumsub{margin-top:4px;white-space:normal}
-html.sx-on body.sx-ads #stSum .sta-stake .pk-stake-chip{height:auto;min-height:22px;white-space:normal}
+html.sx-on body.sx-ads #stParts .sta-stake .pk-stake-chip{height:auto;min-height:22px;white-space:normal}
 
 /* ---- spacing on an 8 px grid: 24 between sections, 16 inside cards, 8 between controls ---- */
 html.sx-on body.sx-ads .main>[id^="pane"]>:is(.card,.sta-sec,section,.sx-under,#tBoxes,#tStake,#tHealth)+*{margin-top:var(--sx-gap)}
@@ -476,18 +475,16 @@ html.sx-on body.sx-ads #paneYoy :is(.sd-card,.sd-panel){padding:var(--sx-pad);bo
 html.sx-on body.sx-ads #paneYoy .yoy-evcard{border:1px solid var(--card-line);border-radius:var(--r-card);padding:var(--sx-pad)}
 html.sx-on body.sx-ads #paneCamp .camps-tile{border:1px solid var(--card-line);border-radius:var(--r-card);padding:var(--sx-pad)}
 html.sx-on body.sx-ads :is(#paneDaypart,#paneInvguard) .card.dp-empty{padding:var(--sx-pad)}
-/* the summary strips (Search Term Analysis's At a glance, PPC History's five) become tiles, like the Overview's */
+/* the summary strips (Search Term Analysis's one line under its two cards, PPC History's five) become tiles, like the Overview's */
 html.sx-on body.sx-ads :is(#paneSt,#panePpch) .sta-sum{gap:16px;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible}
 html.sx-on body.sx-ads :is(#paneSt,#panePpch) .sta-sum>div{min-width:0;padding:var(--sx-pad);background:var(--card);border:1px solid var(--card-line);
   border-radius:var(--r-card);box-shadow:var(--sh-1)}
-html.sx-on body.sx-ads #paneSt .sta-sum>div.sta-stake{background:color-mix(in srgb,var(--bad) 7%,var(--card))}
-html.sx-on body.sx-ads #paneSt .sta-sum{grid-template-columns:repeat(5,minmax(0,1fr)) !important}
+html.sx-on body.sx-ads #paneSt .sta-sum{grid-template-columns:minmax(0,1fr) !important}
 html.sx-on body.sx-ads #panePpch .sta-sum{grid-template-columns:repeat(5,minmax(0,1fr)) !important}
 /* Campaigns' eight tiles: four a row, so a 28 px figure fits */
 html.sx-on body.sx-ads #paneCamp .camps-sum{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-@media (max-width:1100px){html.sx-on body.sx-ads #paneSt .sta-sum{grid-template-columns:repeat(3,minmax(0,1fr)) !important}}
 @media (max-width:760px){
-  html.sx-on body.sx-ads :is(#paneSt,#panePpch) .sta-sum,html.sx-on body.sx-ads #paneCamp .camps-sum{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  html.sx-on body.sx-ads #panePpch .sta-sum,html.sx-on body.sx-ads #paneCamp .camps-sum{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
 }
 
 /* ---- a card's heading ---- */
@@ -584,7 +581,7 @@ html.sx-on body.sx-ads :is(#stDlgApply,#stRlApply)[disabled][title^="Waiting for
  *   room   32 between sections, 20 inside cards and tiles, 20 between tiles, 20 under the slim bar
  *   colour a soft brand wash behind the top of the page (the top bar lets it through at rest); each tile wears its own colour
  *          (--c: the Overview's ten; the boxes of Where to act, N-Gram, Placement, Dayparting and Inventory Guard as the page
- *          gives them; a colour per At a glance and Campaigns figure, by tone when the page gives one; Live vs Last Year's the
+ *          gives them; a colour per Campaigns figure, by tone when the page gives one; Live vs Last Year's the
  *          colour of its icon; the brand elsewhere) as a 3 px top band and a faint wash, both painted in the tile's background
  *          (its border and shadow stay the one card look of 12.), and on its icon and sparkline; a small brand bar before
  *          each section heading; the picked segment in the bar in the brand's tint. This undoes, on purpose, two lines of
@@ -619,16 +616,6 @@ html.sx-on body.sx-ads #tBoxes .adx-boxes,html.sx-on body.sx-ads :is(#paneSt,#pa
 html.sx-on body.sx-ads .sta-scope h3.sta-h{margin-top:28px;margin-bottom:4px}
 
 /* ---- colour: each tile its own ---- */
-html.sx-on body.sx-ads #paneSt .sta-sum>div{--c:var(--brand)}
-html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(1){--c:var(--bad)}
-html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(2){--c:var(--series-1)}
-html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(3){--c:var(--accent)}
-html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(4){--c:var(--series-violet)}
-html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(5){--c:var(--series-indigo)}
-html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(6){--c:var(--heat)}
-html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(7){--c:var(--series-amber)}
-html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(8){--c:var(--series-4)}
-html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(9){--c:var(--series-grey)}
 html.sx-on body.sx-ads #panePpch .sta-sum>div,html.sx-on body.sx-ads #panePpcn .px-pcard,
 html.sx-on body.sx-ads #paneDeals .metric,html.sx-on body.sx-ads #paneCamp .camps-tile{--c:var(--brand)}
 html.sx-on body.sx-ads #paneYoy .sd-card{--c:var(--glow,var(--brand))}   /* the colour of its own icon */
@@ -643,7 +630,7 @@ html.sx-on body.sx-ads #paneCamp .camps-tile.is-c{--c:var(--series-4)}
 html.sx-on body.sx-ads #paneCamp .camps-tile.tone-good{--c:var(--accent)}
 html.sx-on body.sx-ads #paneCamp .camps-tile.tone-warn{--c:var(--act)}
 html.sx-on body.sx-ads #paneCamp .camps-tile.tone-bad{--c:var(--bad)}
-html.sx-on body.sx-ads :is(#paneTrends #tBoxes .adx-box,.main>[id^="pane"] :is(.sta-box,.plx-kpi),#paneSt .sta-sum>div:not(.sta-bline),
+html.sx-on body.sx-ads :is(#paneTrends #tBoxes .adx-box,.main>[id^="pane"] :is(.sta-box,.plx-kpi),
   #panePpch .sta-sum>div,#paneYoy .sd-card,#panePpcn .px-pcard,#paneDeals .metric,#paneCamp .camps-tile){
   background:linear-gradient(var(--c,var(--brand)),var(--c,var(--brand))) top/100% 3px no-repeat,
     linear-gradient(180deg,color-mix(in srgb,var(--c,var(--brand)) 8%,var(--card)) 0,var(--card) 96px)}
@@ -867,3 +854,30 @@ html.sx-on body.sx-ads #tOob .bud-top{display:flex;flex:1 1 320px;flex-wrap:wrap
 html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip{max-width:240px;text-decoration:none}
 html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip b{color:var(--bad-ink)}
+
+/* ================================================================ 15. SEARCH TERMS AND TARGETING, TWO CARDS (23 Dec 2026: src/app/ads/search-terms.js staParts)
+ * Search Term Analysis opens on two cards side by side, each with its five figures. The open one has a blue edge, and the line, the
+ * boxes, the tabs and the table under it are its own. */
+html.sx-on body.sx-ads #stParts{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:8px 0 0}
+html.sx-on body.sx-ads #stParts>.sta-part{grid-column:auto !important;min-width:0;color:var(--ink)}
+html.sx-on body.sx-ads .main>[id^="pane"] #stParts>.sta-part.on{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c),var(--sh-2)}
+html.sx-on body.sx-ads #stParts>.sta-part:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+html.sx-on body.sx-ads #stParts .adx-l{gap:10px}
+html.sx-on body.sx-ads #stParts .sta-part-t{font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--ink)}
+html.sx-on body.sx-ads #stParts .sta-part-w{margin:6px 0 0;font-size:13px;line-height:1.4;color:var(--muted)}
+html.sx-on body.sx-ads #stParts .sta-part-f{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 14px;margin:16px 0;padding:0;border:0;background:none}
+html.sx-on body.sx-ads #stParts .sta-part-f>div{min-width:0}
+html.sx-on body.sx-ads #stParts .sta-part-f small{font-size:12px;font-weight:600;letter-spacing:normal;text-transform:none;white-space:nowrap;color:var(--muted)}
+html.sx-on body.sx-ads #stParts .sta-part-f b{margin-top:4px;font-size:clamp(17px,1.5vw,24px);font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+html.sx-on body.sx-ads #stParts .sta-part-f .sta-stake b{color:var(--bad-ink)}
+html.sx-on body.sx-ads #stParts .sta-part-f .pk-stake-chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0}
+html.sx-on body.sx-ads #stParts .sta-part-n{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 14px;margin-top:auto;padding-top:12px;
+  border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads #stParts .sta-part-n b{font-weight:650;color:var(--ink)}
+html.sx-on body.sx-ads #stParts .sta-part-go{font-weight:600;color:var(--brand-ink);white-space:nowrap}
+/* the open card's one line: right under the cards, quiet */
+html.sx-on body.sx-ads #paneSt #stSum{margin-top:16px}
+html.sx-on body.sx-ads #paneSt .sta-sum>div.sta-bline{padding:12px var(--sx-pad);font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads #paneSt .sta-bline span:last-child{margin-left:0}
+@media (max-width:1180px){html.sx-on body.sx-ads #stParts .sta-part-f{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:860px){html.sx-on body.sx-ads #stParts{grid-template-columns:minmax(0,1fr);gap:12px}}

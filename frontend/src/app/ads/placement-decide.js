@@ -738,7 +738,7 @@ function plxStHref(r, view) {
   const o = { brand: r.brand, view: view || 'burn', sub: view ? '' : 'target', q: r.cn || '' };
   return typeof pkHref === 'function' ? pkHref('st', o) : '#st';
 }
-// "Lower keyword bids": Search Term Analysis → Burning money → By target, filtered to this campaign.
+// "Lower keyword bids": Search Term Analysis → the Targeting card → Burning money, filtered to this campaign.
 function plxGoSt(r, view) {
   ST_VIEW = view || 'burn';
   ST_SUB = view ? 'term' : 'target';
