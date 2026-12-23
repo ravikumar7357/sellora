@@ -79,7 +79,7 @@ function niteLoad(k) {
   if (N.p && Date.now() - N.t < 1800000) return N.p;
   N.t = Date.now();
   // (asked of the backend itself: the copy this browser keeps of a cache could be yesterday's)
-  return (N.p = Promise.resolve().then(() => (niteV() && onNewBackend('cache=' + N.name) ? baCallNet({ cache: N.name }) : null))
+  return (N.p = Promise.resolve(niteV() && onNewBackend('cache=' + N.name) ? baCallNet({ cache: N.name }) : null)
     .then(r => { N.d = (r && r.data) || null; }, () => { N.d = null; }));
 }
 // Is it one to go by now? any: whatever targets it was made with (Today's count in the menu, as with the list Today keeps).

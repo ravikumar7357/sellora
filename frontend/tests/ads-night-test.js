@@ -215,7 +215,7 @@ if (require.main === module) (async () => {
     ok('its words were asked for before any report', C.nightAsked[0] === 'adReadyWords' && C.nightAsked.length > 3, C.nightAsked);
     const H = await builder({ night: B, hold: true, some: /^(srchTerm|targeting|adGroup)$/, store: clone(st) });
     ok('the first reports are in, the others not yet: it still stands on the night\'s words, not on half the figures', H.run('staHave()') && JSON.stringify(show(H)) === JSON.stringify(a), show(H));
-    await H.release(); ok('…and then on the live ones', !show(H).msg && show(H).rows.length === a.rows.length, show(H));
+    await H.release(); ok('…and then on the live ones', H.run('CB.ready') === true && H.els.cbMsg.innerHTML === '' && show(H).rows.length === a.rows.length, show(H));
     ok('…without a button that works before the figures are in', C.run('CB_NIGHT') === true && /cbNightDraw[\s\S]*?querySelectorAll\('\[data-cbgo\], \[data-cbtick\], \[data-cball\]'\)\.forEach\(x => \{ x\.disabled = true; \}\)/.test(fs.readFileSync(path.join(FRONT, 'src/app/ads/builder.js'), 'utf8')));
     C.run('CB.q = \'dinner\'; renderBuilder();');
     ok('…and can be searched', show(C).rows.length === 1 && /dinner napkins/.test(show(C).rows[0]), show(C).rows);
