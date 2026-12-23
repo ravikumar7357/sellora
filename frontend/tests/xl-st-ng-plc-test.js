@@ -108,7 +108,7 @@ const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.ab
 const specTot = (spec, label) => { const t = spec.totals.find(x => x[0] === label); return t ? t[1] : undefined; };
 
 const T = (t, cid, ag, c, sp, o, s, kw, mt) => ({ t, cid, ag, c, sp, o: o || 0, s: s || 0, i: c * 20, kw: kw || 'close-match', mt: mt || 'TARGETING_EXPRESSION_PREDEFINED' });
-const NAMES = ['ST', 'STS', 'STA', 'STA_SET_DEF', 'STA_F', 'staModel', 'renderSt', 'staLists', 'staBurnSum', 'staAsinIn', 'staRowAsins', 'staCpAsins', 'pkExportRun',
+const NAMES = ['ST', 'STS', 'STA', 'STA_SET_DEF', 'STA_F', 'staModel', 'renderSt', 'staLists', 'staPartFigs', 'staBurnSum', 'staAsinIn', 'staRowAsins', 'staCpAsins', 'pkExportRun',
   'staXlSpec', 'ngXlSpec', 'plxXlSpec', 'renderCp', 'NGS', 'renderNg', 'renderPlx', 'renderPlc', 'plxAsinHit',
   'setView: (v, s) => { ST_VIEW = v; ST_SUB = s || ST_SUB; ST_PG = 0; }', 'getLast: () => ST_LAST', 'getAllG: () => STA_ALLG', 'getCpLast: () => CP_LAST',
   'getNGLAST: () => NG_LAST', 'getPlx: () => PLX_LAST', 'setPlc: v => { PLC = v; }', 'setPlxAct: v => { PLX_ACT = v; }',
