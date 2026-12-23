@@ -85,7 +85,7 @@ const over = (C, r) => { C.run(`$('paneTrends').classList.remove('hide'); tRange
   ok('…the word beside the ACoS is the range\'s: ' + (w || [])[2], w && w[1] === (sp > 35 ? 'high' : sp < 25 ? 'low' : 'in'), [w && w[0], sp]);
   // the ACoS box on its line
   const box = E.tBoxes.innerHTML, at = box.indexOf('data-k="acos"'), one = box.slice(at, box.indexOf('data-k=', at + 10) > 0 ? box.indexOf('data-k=', at + 10) : undefined);
-  ok('the ACoS box stands on its line with 25 and 35 marked, in place of the small trend line', /class="ac-r is-box is-/.test(one) && />25<\/small>/.test(one) && />35<\/small>/.test(one) && !/adx-spark/.test(one), one.slice(0, 300));
+  ok('the ACoS box stands on its line with the good range named, in place of the small trend line', /class="ac-r is-box is-/.test(one) && />25 to 35%<\/small>/.test(one) && !/adx-spark/.test(one), one.slice(0, 300));
   // one brand
   C.run(`$('tBrand').value = 'CPC'; tRangePick('30')`);
   ok('one brand and 30 days: the chart keeps its 14 days with none lit, the types are that brand\'s', !/ovc-lit/.test(E.tDaysPlot.innerHTML) && strip(E.tTypes.innerHTML).includes(usd(A.sum('sp', 2, '2026-11-22', '2026-12-21', ['CPC']))), strip(E.tTypes.innerHTML).slice(0, 300));

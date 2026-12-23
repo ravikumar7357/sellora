@@ -948,25 +948,26 @@ html.sx-on body.sx-ads .ovf-f .adt-sk-see{font-size:13px}
 /* ad types: one line a type, the share as a bar in the type's colour */
 html.sx-on body.sx-ads .ovt-wrap{overflow-x:auto}
 html.sx-on body.sx-ads table.ovt{width:100%;min-width:680px;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
-html.sx-on body.sx-ads table.ovt :is(th,td){padding:10px 12px;border-top:1px solid var(--line);text-align:left;font-weight:400;vertical-align:middle;white-space:nowrap}
-html.sx-on body.sx-ads table.ovt thead th{padding-top:0;border-top:0;font-size:12px;font-weight:600;color:var(--muted)}
-html.sx-on body.sx-ads table.ovt :is(th,td):first-child{padding-left:0}
-html.sx-on body.sx-ads table.ovt :is(th,td):last-child{padding-right:0}
-html.sx-on body.sx-ads table.ovt .num{text-align:right}
-html.sx-on body.sx-ads table.ovt tbody th{font-weight:600}
+html.sx-on body.sx-ads .main table.ovt tr :is(th,td){padding:10px 12px;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-weight:400;vertical-align:middle;white-space:nowrap}
+html.sx-on body.sx-ads .main table.ovt thead tr th{padding-top:0;border-top:0;font-size:12px;font-weight:600;color:var(--muted)}
+html.sx-on body.sx-ads .main table.ovt tr :is(th,td):first-child{padding-left:0}
+html.sx-on body.sx-ads .main table.ovt tr :is(th,td):last-child{padding-right:0}
+html.sx-on body.sx-ads .main table.ovt tr .num{text-align:right}
+html.sx-on body.sx-ads .main table.ovt tbody tr th{font-weight:600}
 html.sx-on body.sx-ads table.ovt tbody th i{display:inline-block;width:10px;height:10px;margin-right:9px;border-radius:3px;background:var(--c,transparent)}
 html.sx-on body.sx-ads table.ovt .ovt-sp{--c:var(--series-1)}
 html.sx-on body.sx-ads table.ovt .ovt-sb{--c:var(--series-violet)}
 html.sx-on body.sx-ads table.ovt .ovt-sd{--c:var(--accent)}
-html.sx-on body.sx-ads table.ovt .ovt-all :is(th,td){border-top-color:color-mix(in srgb,var(--ink) 28%,var(--card))}
+html.sx-on body.sx-ads .main table.ovt tr.ovt-all :is(th,td){border-top-color:color-mix(in srgb,var(--ink) 28%,var(--card))}
 html.sx-on body.sx-ads table.ovt td .ui-badge{margin-left:8px;font-size:12px}
+html.sx-on body.sx-ads table.ovt td .ui-badge::before{display:none}
 html.sx-on body.sx-ads table.ovt .ovt-sh{width:22%}
 html.sx-on body.sx-ads .ovt-bar{display:inline-block;width:calc(100% - 58px);min-width:60px;height:8px;margin-right:10px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ink) 8%,var(--card));vertical-align:middle}
-html.sx-on body.sx-ads .ovt-bar i{display:block;height:100%;min-width:2px;border-radius:inherit;background:var(--c)}
+html.sx-on body.sx-ads .ovt-bar i{display:block;height:100%;border-radius:inherit;background:var(--c)}
 html.sx-on body.sx-ads .ovt-ac b{margin:0 8px 0 12px}
 html.sx-on body.sx-ads .ovt-ac .ac-r{display:inline-block;width:110px;vertical-align:middle}
 /* more charts: a fold, shut when the page opens */
-html.sx-on body.sx-ads .ovc-more{margin-top:var(--sx-gap)}
+html.sx-on body.sx-ads .ovc-more{margin:var(--sx-gap) 0}
 html.sx-on body.sx-ads .ovc-more>summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:14px var(--sx-pad);border:1px solid var(--card-line);border-radius:var(--r-card);background:var(--card);
   color:var(--ink);cursor:pointer;list-style:none;box-shadow:var(--sh-1)}
 html.sx-on body.sx-ads .ovc-more>summary::-webkit-details-marker{display:none}
@@ -985,7 +986,7 @@ html.sx-on body.sx-ads .ac-r.is-low{--ac:var(--brand)}
 html.sx-on body.sx-ads .ac-t{position:relative;display:block;height:8px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ink) 9%,var(--card));overflow:hidden}
 html.sx-on body.sx-ads .ac-t>u{position:absolute;top:0;bottom:0;left:var(--a);width:calc(var(--z) - var(--a));background:color-mix(in srgb,var(--accent) 34%,var(--card));text-decoration:none}
 html.sx-on body.sx-ads .ac-t>i{position:absolute;top:2px;bottom:2px;left:0;width:var(--w);min-width:3px;border-radius:var(--r-pill);background:var(--ac)}
-/* in a box: a tick where it stands, 25 and 35 under the line */
+/* in a box: a tick where it stands, "25 to 35%" under the line */
 html.sx-on body.sx-ads .ac-r.is-box{margin-top:12px;padding-bottom:17px}
 html.sx-on body.sx-ads .ac-r.is-box .ac-t{overflow:visible}
 html.sx-on body.sx-ads .ac-r.is-box .ac-t>i{top:-4px;bottom:-4px;left:var(--w);width:4px;min-width:0;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--card)}
@@ -995,9 +996,9 @@ html.sx-on body.sx-ads .main .ac-w.is-in{color:var(--accent-ink)}
 html.sx-on body.sx-ads .main .ac-w.is-high{color:var(--bad-ink)}
 html.sx-on body.sx-ads .main .ac-w.is-low{color:var(--brand-ink)}
 /* Campaigns: the column, its heading and the tile */
-html.sx-on body.sx-ads .ac-cell{display:inline-grid;grid-template-columns:72px 50px 56px;align-items:center;gap:8px;text-align:right}
-html.sx-on body.sx-ads .ac-cell .ac-w{text-align:left}
-html.sx-on body.sx-ads .camps-good{display:block;margin-top:2px;font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap}
+html.sx-on body.sx-ads .ac-cell{display:inline-grid;grid-template-columns:60px 56px;align-items:center;gap:8px;text-align:right}
+html.sx-on body.sx-ads .main .ac-cell .ac-w{display:block}
+html.sx-on body.sx-ads .main .camps-good{display:inline;margin:0;font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted);white-space:nowrap}
 html.sx-on body.sx-ads .camps-tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px}
 html.sx-on body.sx-ads .main .camps-tr .ac-w{margin-top:8px}
 
@@ -1012,9 +1013,9 @@ html.sx-on body.sx-ads .sb-b>u{position:absolute;top:-3px;bottom:-3px;width:3px;
 
 /* ---- the sales calendar: the darker the day, the more it sold; click a day or drag over several ---- */
 html.sx-on body.sx-ads .acal{font-size:13px;color:var(--ink)}
-html.sx-on body.sx-ads .main .acal table.acal-t{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;font-variant-numeric:tabular-nums;background:none}
-html.sx-on body.sx-ads .main .acal .acal-t :is(th,td){padding:0;border:0;background:none;text-align:center;font-size:12px;font-weight:500;color:var(--muted)}
-html.sx-on body.sx-ads .main .acal .acal-t th:first-child{width:52px;text-align:left}
+html.sx-on body.sx-ads .main .acal table.acal-t{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-variant-numeric:tabular-nums;background:none}
+html.sx-on body.sx-ads .main .acal table.acal-t tr :is(th,td){padding:2px;border:0;background:none;text-align:center;font-size:12px;font-weight:500;color:var(--muted)}
+html.sx-on body.sx-ads .main .acal table.acal-t tr th:first-child{width:52px;padding-left:0;text-align:left}
 html.sx-on :is(body.sx-ads,#panePpcn) .acal button.acal-d{position:relative;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;height:28px;min-height:0;margin:0;padding:0;border:0;border-radius:7px;
   background:color-mix(in srgb,var(--heat) calc(var(--h,0) * 100%),var(--chip));color:var(--ink);font:inherit;font-size:12px;font-weight:500;line-height:1;box-shadow:none;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
 html.sx-on :is(body.sx-ads,#panePpcn) .acal button.acal-d.is-hi{background:color-mix(in srgb,var(--heat-hi),var(--heat-deep) calc(var(--h,0) * 45%));color:var(--on-heat)}
@@ -1045,8 +1046,9 @@ html.sx-on body.sx-ads .acal-btn{display:inline-flex;align-items:center;gap:7px;
   background:var(--input);color:var(--ink);font:inherit;font-size:13px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:none}
 html.sx-on body.sx-ads .acal-btn:is(:hover,[aria-expanded="true"]){background:var(--hover)}
 html.sx-on body.sx-ads .acal-btn:focus-visible{outline:none;box-shadow:var(--ring)}
+@media (max-width:480px){html.sx-on body.sx-ads .acal-btn{padding:0 9px}html.sx-on body.sx-ads .acal-btn>span{display:none}}   /* the picture alone; its name stays for a screen reader */
 html.sx-on body.sx-ads .acal-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-html.sx-on body.sx-ads .acal-pop{position:absolute;z-index:75;top:calc(100% + 8px);left:0;box-sizing:border-box;width:min(400px,calc(100vw - 16px));padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--sh-2)}
+html.sx-on body.sx-ads .acal-pop{position:absolute;z-index:75;top:calc(100% + 8px);left:0;box-sizing:border-box;width:min(400px,calc(100vw - 16px));padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--sh-2);scroll-margin:72px 0 12px}
 html.sx-on body.sx-ads .acal-pop[hidden]{display:none}
 /* Product Performance's "Pick dates": the calendar on the left, the boxes and what they compare on the right */
 html.sx-on body.sx-ads #panePpcn .px-dpop{width:min(760px,calc(100vw - 48px));max-height:calc(100vh - 200px);overflow:auto}
@@ -1070,7 +1072,8 @@ html.sx-on .sx-clk-pop dt{margin:0;color:var(--muted)}
 html.sx-on .sx-clk-pop dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 @media (max-width:1340px){html.sx-on .sx-clk-l{display:none}}
 @media (max-width:1020px){html.sx-on .sx-clk-d{display:none}}
-@media (max-width:620px){html.sx-on .sx-clk{gap:4px;margin-left:0;padding:0 6px}html.sx-on .sx-clk svg{display:none}}
+/* a phone has no room for the dot's words beside the page's name, nor for the clock: the dot says the words when pressed */
+@media (max-width:620px){html.sx-on :is(.sx-clk,.sx-dot-txt){display:none}}
 
 /* ---- Word patterns: small search terms, by word ---- */
 html.sx-on body.sx-ads #ngSmall{margin-top:var(--sx-gap)}
@@ -1088,7 +1091,7 @@ html.sx-on body.sx-ads .smt-w:focus-visible{outline:none;box-shadow:var(--ring)}
 html.sx-on body.sx-ads .smt-g{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 html.sx-on body.sx-ads .smt-g i{margin-left:8px;font-style:normal;font-size:12px;font-weight:400;color:var(--muted)}
 html.sx-on body.sx-ads .smt-bar{height:8px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ink) 8%,var(--card))}
-html.sx-on body.sx-ads .smt-bar i{display:block;height:100%;min-width:2px;border-radius:inherit;background:var(--ovc-sp)}
+html.sx-on body.sx-ads .smt-bar i{display:block;height:100%;min-width:2px;border-radius:inherit;background:var(--ovc-ad)}
 html.sx-on body.sx-ads .smt-w>b{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 html.sx-on body.sx-ads .smt-w>small{text-align:right;font-size:12px;color:var(--muted);white-space:nowrap}
 html.sx-on body.sx-ads .smt-none{margin:10px 0 0;font-size:13px;color:var(--muted)}
@@ -1120,7 +1123,7 @@ html.sx-on body.sx-ads #panePpch .rsl-td .sta-s{font-size:12px}
 html.sx-on body.sx-ads #panePpch td.rsl-td .sta-s{display:block;margin-top:3px}
 /* an opened change in the grid takes the height it needs (every row was held to 36 px, so its steps stood on one cut line) */
 html.sx-on body.sx-ads #panePpch .pkg .tabulator-row.ppch-steps{height:auto !important;background:var(--soft)}
-html.sx-on body.sx-ads #panePpch .pkg .tabulator-row.ppch-steps>.tabulator-cell{display:none}
+html.sx-on body.sx-ads #panePpch .pkg .tabulator-row.ppch-steps>:not(.pkg-full){display:none !important}
 html.sx-on body.sx-ads #panePpch .pkg .tabulator-row.ppch-steps>.pkg-full{position:static;display:block;padding:14px 16px 6px}
 html.sx-on body.sx-ads #panePpch .pkg .ppch-steps .pkg-c{display:block;overflow:visible;max-height:none;line-height:1.5}
 html.sx-on body.sx-ads #panePpch .pkg .ppch-steps .pkg-c>*{overflow:visible}
