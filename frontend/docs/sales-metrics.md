@@ -43,7 +43,7 @@ Units ordered on the US portal day.
 
 How many orders came in — counted two ways, see the note.
 
-- **Screens:** Sales Dashboard ("Order items" row, Custom Range), Overview ("Order items" row; its KPI card says "Orders")
+- **Screens:** Sales Dashboard ("Order items" row, Custom Range), Overview ("Order items": the side-by-side table and the box under More)
 - **Data source:** day[2]: Business Report "Total Order Items" for days Seller Central has published; the workbooks' count of DISTINCT order ids for the newest days.
 - **Formula:** Σ day[2] over the range. Workbook: a new order id = one more (the lines of one order sit together).
 - **Day cut-off:** PT.

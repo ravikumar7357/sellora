@@ -139,7 +139,7 @@
       inline: ['#tGranDay^'], actions: ['#tRefresh'], menu: ['#tExport', '#tXl'], under: ['#tMsg'],
       now: ['#tHealth .adh-notes', '#paneTrends .adx-cmiss'],
       brief: [['#paneTrends .adx-ch-sub', 1], ['#paneTrends .adx-camp-head .ui-note', 1], ['#tHealth .adh-tt > small', 1]],
-      notes: ['#tBoxes .adx-meta', '#tPerfNote', '#paneTrends .adx-cfoot > span', '#tHealth .adh-foot > .adh-rest', '#tHealth .adh-foot > .adh-srcs'],
+      notes: ['#tBoxes .adx-meta', '#paneTrends .adx-cfoot > span', '#tHealth .adh-foot > .adh-rest', '#tHealth .adh-foot > .adh-srcs'],
       legends: ['#paneTrends .adx-clegend', '#paneTrends .adx-legend', '#tChart + .muted'],
       busy: ['#tMsg'], values: ['#tKpis .metric .v'],
     },
