@@ -689,9 +689,11 @@ html.sx-on body.sx-ads #tBoxes .adx-note{white-space:normal}   /* a long caption
 @media (min-width:1181px) and (max-width:1560px){   /* six in a row on a laptop */
   html.sx-on body.sx-ads #tBoxes .adx-main{gap:12px}
   html.sx-on body.sx-ads #tBoxes .adx-main .adx-l{gap:5px}
+}
+@media (min-width:1181px) and (max-width:1420px){   /* …and on a small one: less room inside than the other cards' 20 px */
+  html.sx-on body.sx-ads #tBoxes .adx-main{--sx-kpi-v:24px}
   html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-main .adx-box{padding:16px 13px}
 }
-@media (min-width:1181px) and (max-width:1420px){html.sx-on body.sx-ads #tBoxes .adx-main{--sx-kpi-v:24px}}
 @media (max-width:760px){
   html.sx-on body.sx-ads #tBoxes .adx-boxes{gap:12px;--sx-kpi-v:24px}
   html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-box{padding:14px}
