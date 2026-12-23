@@ -2255,7 +2255,7 @@ const PX_TRI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 
 const pxPill = sev => `<span class="adh-pill adh-${sev}">${sev === 'crit' || sev === 'high' ? PX_TRI : ''}${PX_SEV[sev].t}</span>`;
 // The products' stock picture: per product, the sizes that sold in the last 30 days, how many are at 0 FBA stock now,
 // and the days of stock left at the 30-day pace (null when Listing Health has no FBA stock for them — e.g. MFN).
-// A size counts as OUT only at 0 FBA stock AND with no unit sold in the last 5 days: Listing Health knows FBA stock only,
+// A size counts as OUT only at 0 FBA stock with none in FC transfer (pwOut) AND with no unit sold in the last 5 days: Listing Health knows FBA stock only,
 // so a size still selling at 0 FBA stock is being sent some other way (merchant-fulfilled) and is not out.
 function pxStockOf(e) {
   const t = pxToday(), p30 = pxPlan(sdShift(t, -30), sdShift(t, -1)), p5 = pxPlan(sdShift(t, -5), sdShift(t, -1));
@@ -2268,7 +2268,7 @@ function pxStockOf(e) {
     if (q == null) return;
     known = true;
     qty += q;
-    if (q === 0 && pxQuickU(a, p5) === 0) out++;
+    if (pwOut(a) && pxQuickU(a, p5) === 0) out++;
   });
   return { sold, out, qty, u30, cover: known && u30 > 0 ? qty / (u30 / 30) : null, known };
 }
@@ -2310,8 +2310,8 @@ function pxRecs(ctx) {
   const oos = live.filter(e => stock(e).out > 0 && (S.get(e).rev || 0) > 0).sort((a, b) => stock(b).out - stock(a).out);
   add({ id: 'oos', sev: 'high', cat: 'Stock', title: `${oos.length} product${oos.length === 1 ? ' has' : 's have'} selling sizes out of stock`,
     act: 'Send FBA stock for the sizes at 0 — every day out of stock is sales and ranking lost.',
-    why: 'These sizes sold in the last 30 days, have 0 FBA stock now, and have sold nothing for 5 days.',
-    how: 'Sizes with a unit sold in the last 30 days, 0 FBA stock in Listing Health’s snapshot, and no unit sold in the last 5 days (a size still selling at 0 FBA stock is being sent another way, so it is not counted).',
+    why: 'These sizes sold in the last 30 days, have 0 FBA stock now and none in FC transfer, and have sold nothing for 5 days.',
+    how: 'Sizes with a unit sold in the last 30 days, 0 FBA stock in Listing Health’s snapshot with none in FC transfer, and no unit sold in the last 5 days (a size still selling at 0 FBA stock is being sent another way, so it is not counted).',
     cols: ['Product', 'Sizes at 0', 'Sizes selling', 'Units, 30 days'] }, oos,
   e => { const st = stock(e); return [prod(e), `<b class="ui-neg">${st.out}</b>`, pxN(st.sold), pxN(st.u30)]; },
   { v: oos.reduce((s, e) => s + stock(e).out, 0), l: 'sizes at 0', kind: 'count' });
@@ -2404,7 +2404,7 @@ function pxDrOpen(fid, idx) {
   const b = e0.brand || ((PX_LOOK || {})[asins[0]] || {}).brand || (PX.brand !== 'ALL' ? PX.brand : 'SP');
   // the sizes at 0 FBA stock that sold in 30 days and nothing in the last 5 (the card's own rule): their ads to pause
   const t = pxToday(), p30 = pxPlan(sdShift(t, -30), sdShift(t, -1)), p5 = pxPlan(sdShift(t, -5), sdShift(t, -1));
-  const outA = new Set(PX_DR_OUT.has(fid) ? asins.filter(a => pxQuickU(a, p30) > 0 && pwQty(a) === 0 && pxQuickU(a, p5) === 0) : []);
+  const outA = new Set(PX_DR_OUT.has(fid) ? asins.filter(a => pxQuickU(a, p30) > 0 && pwOut(a) && pxQuickU(a, p5) === 0) : []);
   const rows = pkWhereRows({ brand: b, asins: asins.filter(a => outA.has(a)), stock: 'out' }).concat(pkWhereRows({ brand: b, asins: asins.filter(a => !outA.has(a)) }));
   const o = pxStats(asins, R.plan), p7 = pxPlan(sdShift(t, -7), sdShift(t, -1)), o7 = pxStats(asins, p7);
   const figs = x => pkFigs({ i: null, c: x.cl, sp: x.spend, s: x.adSales, o: x.adO, u: x.adU });
@@ -3250,6 +3250,7 @@ async function ensurePpcn() {
   const step = n => { PX.step = n; if (adsKit(() => adsLoadShown('ppcn'))) pxLoadScreen(true); };
   // --- load data ---
   const tg = atgLoad();                            // the brands' target ACoS: what every ACoS here is judged by
+  pwFcLoad().then(known => { if (known && !PX.loading && TAB_NOW === 'ppcn') pxRender(); });   // units in FC transfer: such a size is not out
   if (!H_LOADED) await loadHealthCache();          // ASIN → brand, title, parent and SKU come from here
   step(1);
   PX_LOOK = null;
