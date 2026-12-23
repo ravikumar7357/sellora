@@ -13,7 +13,7 @@
  *   Snooze, Dismiss    ads/ads-marks.js: away for 7 days, or for good (back when it has new rows). Under the Snoozed chip, with Undo.
  * NOTHING GOES TO AMAZON from here: the file is uploaded by a person, as today.
  *
- * THE DAY'S LIST is kept for everybody (history/adstoday: { when, day, by, data, from, to, na, stake, list }), so the page opens on it at once
+ * THE DAY'S LIST is kept for everybody (history/adstoday: { when, day, by, data, from, to, na, u: made with unit costs, stake, list }), so the page opens on it at once
  * while the full figures are read, and the menu can say how many things wait. It is written by whoever opens the page with newer
  * figures than the ones it was made from. The server makes one too, every night once it is switched on (ads/night-list.js): the page opens on
  * the newer of the two (tdyKept). READS only what the pages above read (staLoad, staPlcLoad, ADSX.campsIn, ADSH.checksIn), once a visit.
@@ -100,13 +100,16 @@ function tdySavedLoad() {
 // where it no longer holds: only its count is used, until Today has made the list again.
 const tdySavedNow = () => tdySavedOk() && TDY.saved.tg === atgKey();
 const tdySavedOk = () => !!TDY.saved && Date.now() - (TDY.saved.when || 0) < TDY_SAVED_H * 3600000;
+// May this account read the unit costs? (as ads-charts.js campLoad asks before it reads them) A list made with them (u) is not opened for one that may
+// not: its own goes by other targets. Its count in the menu says nothing of them.
+const tdyCosts = () => !!ME && (!!ME.admin || ['profit', 'audit'].some(t => (ME.tabs || []).includes(t)));
 // The list to open on for a brand pick, or null: the one kept above (both brands only) or the night's (night-list.js), whichever is newer. One made
-// from the same reports with more checks missing (an account that may not read the stock) does not stand before the fuller one.
+// from the same reports with more checks missing (an account that may not read the stock, or the unit costs) does not stand before the fuller one.
 // any: whatever targets it was made with (the menu's count).
 function tdyKept(pick, any) {
-  const own = pick === 'ALL' && (any ? tdySavedOk() : tdySavedNow()) ? TDY.saved : null, night = typeof niteToday === 'function' ? niteToday(pick, any) : null;
+  const own = pick === 'ALL' && (any ? tdySavedOk() : tdySavedNow() && (TDY.saved.u === 0 || tdyCosts())) ? TDY.saved : null, night = typeof niteToday === 'function' ? niteToday(pick, any) : null;
   if (!own || !night) return own || night;
-  return (own.data === night.data && (own.na || 0) > night.na) || night.when >= own.when ? night : own;
+  return (own.data === night.data && ((own.na || 0) > night.na || (own.u || 0) < night.u)) || night.when >= own.when ? night : own;
 }
 // Kept again when what it says has changed. Only the list of both brands, by an account that sees both, with every source in.
 function tdyKeep() {
@@ -116,8 +119,8 @@ function tdyKeep() {
   // on the same day, a list with more checks missing (an account that may not read the stock, a read that failed) never replaces a fuller one
   if (TDY.saved && TDY.saved.day === day && (TDY.saved.na || 0) < na) return;
   if (typeof STS !== 'undefined' && STS.where !== 'fs') return;      // the saved targets could not be read: this list may be judged by the wrong ones
-  const sig = x => JSON.stringify([x.day, x.data, x.stake, x.tg || '', x.list]);
-  const next = { when: Date.now(), day, by: mkWho(), data: H.at || '', tg: atgKey(), from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na, stake, list };
+  const sig = x => JSON.stringify([x.day, x.data, x.stake, x.tg || '', x.u || 0, x.list]);
+  const next = { when: Date.now(), day, by: mkWho(), data: H.at || '', tg: atgKey(), from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na, u: ST.costs ? 1 : 0, stake, list };
   if (TDY.saved && sig(TDY.saved) === sig(next)) return;
   clearTimeout(TDY.saveT);
   TDY.saveT = setTimeout(() => {
@@ -227,7 +230,7 @@ function renderToday() {
     // the day's list as it was kept, while the figures behind it are read: to look at, its buttons come a moment later
     list = tdyBriefLeft(kept.list, kept.when, mkOf).map(x => ({ id: x.i, K: TDY_KINDS[x.i], g: TDY_KINDS[x.i].g, n: x.n, v: x.v, brands: String(x.b || '').split(','), title: TDY_KINDS[x.i].t(x.n),
       tags: x.t ? String(x.t).split('|').map(t => t.split('~')) : [], rows: [] }));
-    T = { list, away: [], stake: kept.stake };
+    T = { list, away: [], stake: tdyStakeLeft(kept, mkOf) };
   } else {
     T = TDY.T = tdyMake();
     list = T.list;

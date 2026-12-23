@@ -312,8 +312,14 @@ function atgAgain() {
   if (typeof STS === 'undefined' || typeof staSetFresh !== 'function') return Promise.resolve(false);
   return staSetFresh().then(changed => { if (changed) { staRedrawAds(); atgRedraw(); } return changed; }, () => false);
 }
-// What the ranges stand on now: a page that keeps what it worked out keeps it only while this stays the same.
-const atgKey = () => (atgReady() ? 1 : 0) + ['SP', 'CPC'].map(b => { const x = atgOf(b); return `|${x.low}-${x.high}`; }).join('');
+// What the ranges stand on now, and the break-even typed beside the target (a term over it is cut back, N-Gram's words are blocked by it): a page
+// that keeps what it worked out keeps it only while this stays the same. (A break-even that was not typed follows from the target.)
+const atgKey = () => (atgReady() ? 1 : 0) + ['SP', 'CPC'].map(b => { const x = atgOf(b); return `|${x.low}-${x.high}${atgBeOf(b)}`; }).join('');
+function atgBeOf(b) {
+  let f = null;
+  try { f = staFb(b); } catch (e) { f = null; }
+  return f && f.setBe ? '/' + f.be : '';
+}
 // Do these brands have the same range?
 const atgSame = brands => brands.every(b => { const x = atgOf(b), y = atgOf(brands[0]); return x.low === y.low && x.high === y.high; });
 function atgBand(brands, salesOf) {

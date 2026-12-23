@@ -10,8 +10,9 @@
  * backend answers "nothing cached", and both pages work as before.
  *   both     { v: the version of the page's code that made it (niteV), when: ms, just before its figures were read, at: in words, tg: the targets
  *            it was judged by (atgKey), b: { … } }
- *   today    b: { ALL | SP | CPC: { day, data, from, to, na, stake, list } } as history/adstoday keeps it (tdyBrief): one for each pick of the
- *            page; a pick is left out when one of its brands had no ad figures that night
+ *   today    b: { ALL | SP | CPC: { day, data, from, to, na, u, stake, list } } as history/adstoday keeps it (tdyBrief): one for each pick of the
+ *            page; a pick is left out when one of its brands had no ad figures that night. u: 1 when unit costs are saved, so that it was made with
+ *            them: an account that may not see them does not open on it (tdyKept, for the list a visit kept as well), its count in the menu apart
  *   words    b: { SP | CPC: { from, to, n: words with an order, box: { ready, find, test, win, own: { n, s } }, words: [[ … NITE_W ]], u: 1 when unit
  *            costs were gone by } }. UNIT COSTS STAY WITH WHO MAY SEE THEM: a target ACoS that comes from one is not in the list (0; its start bid
  *            comes with the figures), and an account without that right, whose own list goes by other targets, is not shown such a brand's words
@@ -65,7 +66,7 @@ function niteTodayOf(pick) {
   const T = tdyMake(), H = TDY.H;
   if (H.wait) throw new Error('a source of the checks did not arrive');
   if (H.gone.length) return null;
-  return { day: sdToday(), data: H.at || '', from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na: H.na.length, stake: Math.round(T.stake), list: tdyBrief(T) };
+  return { day: sdToday(), data: H.at || '', from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na: H.na.length, u: ST.costs ? 1 : 0, stake: Math.round(T.stake), list: tdyBrief(T) };
 }
 // One brand's boxes and ready words; null when it had no search terms or Amazon's list of keywords could not be read (Win would miss words).
 function niteWordsOf(M, b) {
@@ -95,13 +96,12 @@ function niteOk(k, any) {
   const d = NITE[k].d, age = d ? Date.now() - d.when : NaN;
   return !!d && !!d.b && d.v === niteV() && age > -600000 && age < NITE_H * 3600000 && (any || d.tg === atgKey());
 }
-// May this account read the unit costs? (as ads-charts.js campLoad asks before it reads them)
-const niteCosts = () => !!ME && (ME.admin || ['profit', 'audit'].some(t => (ME.tabs || []).includes(t)));
 // May this account see all brands of a pick?
 const niteMay = pick => { const bs = adBrands(); return pick === 'ALL' ? bs.length > 1 : bs.includes(pick); };
 /** Today's list of a brand pick ('ALL', 'SP', 'CPC') in the shape of history/adstoday, or null. */
 function niteToday(pick, any) {
   const d = NITE.today.d, x = niteOk('today', any) && niteMay(pick) ? d.b[pick] : null;
+  if (x && x.u !== 0 && !any && !tdyCosts()) return null;
   if (!x || !Array.isArray(x.list) || !Number.isFinite(x.stake) || x.list.some(a => !a || !TDY_KINDS[a.i] || !(a.n > 0) || !Number.isFinite(a.v))) return null;
   return Object.assign({}, x, { when: d.when, tg: d.tg, night: 1 });
 }
@@ -115,7 +115,7 @@ function niteWords(brands, taken) {
   NITE_BOX.forEach(k => { B[k] = { n: 0, s: 0 }; });
   for (const b of brands) {
     const x = d.b[b];
-    if (x.u && !niteCosts()) return null;
+    if (x.u && !tdyCosts()) return null;
     if (!Array.isArray(x.words) || !NITE_BOX.every(k => x.box && x.box[k] && Number.isFinite(x.box[k].n) && Number.isFinite(x.box[k].s))) return null;
     all += x.n || 0;
     NITE_BOX.forEach(k => { B[k].n += x.box[k].n; B[k].s += x.box[k].s; });

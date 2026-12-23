@@ -55,7 +55,7 @@ function open(o) {
 const today = async o => { const C = open(o); C.run('$(\'paneToday\').classList.remove(\'hide\'); ensureToday();'); await settle(o.hold ? 40 : 200); return C; };
 const builder = async o => { const C = open(Object.assign({ cache: words() }, o)); C.run('$(\'paneCbuild\').classList.remove(\'hide\'); ensureBuilder();'); await settle(o.hold ? 40 : 200); return C; };
 const TDY = C => C.els.tdyMain.innerHTML, lines = h => (h.match(/<article[\s\S]*?<\/article>|<div class="tdy-row"[\s\S]*?<\/div><\/div>/g) || []).map(strip);
-const keep = (C, pick) => J(C, `(() => { TDY.brand = '${pick}'; TDY.R = null; const T = tdyMake(), H = TDY.H; return { day: sdToday(), data: H.at, from: H.win.from, to: H.win.to, na: H.na.length, stake: Math.round(T.stake), list: tdyBrief(T) }; })()`);
+const keep = (C, pick) => J(C, `(() => { TDY.brand = '${pick}'; TDY.R = null; const T = tdyMake(), H = TDY.H; return { day: sdToday(), data: H.at, from: H.win.from, to: H.win.to, na: H.na.length, u: ST.costs ? 1 : 0, stake: Math.round(T.stake), list: tdyBrief(T) }; })()`);
 const inCache = r => ({ adTodayList: r.today, adReadyWords: r.words });
 
 if (require.main === module) (async () => {
@@ -193,6 +193,37 @@ if (require.main === module) (async () => {
     ok('…and is never shown the list of both', one.run('niteToday(\'ALL\')') === null && one.run('niteToday(\'SP\')') === null && !/"SP/.test(J(one, 'niteToday(\'CPC\')').list.map(x => x.b).join()));
   }
   {
+    // the break-even in Lists & settings is changed after the night: a term over it is cut back, so the list may be another
+    const be = Object.assign(clone(STOCK), { 'adsSettings/SP': Object.assign(clone(STOCK['adsSettings/SP'] || {}), { fallbackBe: 22 }) }), when = N.adTodayList.when + HOUR / 2, own = { 'history/adstoday': Object.assign(clone(N.adTodayList.b.ALL), { when, by: 'Asha', tg: N.adTodayList.tg }) };
+    for (const [what, more] of [['the night\'s list', {}], ['nor one a visit kept', own]]) {
+      const C = await today({ night: N, hold: true, store: Object.assign(clone(be), clone(more)), files2: ['ads/ads-cards.js'] });
+      ok(`another break-even since: ${what} is not opened on, here or on the Overview; the menu\'s count stays`, !/things? to do/.test(strip(TDY(C))) && J(C, `(() => { OVC.asked = 'in'; const F = ovcFirstOf('ALL'); return !!(F && /made/.test(F.when)); })()`) === false && J(C, '(tdyBadge(), 1)') && C.badge.n === 9, [strip(TDY(C)).slice(0, 80), C.badge]);
+    }
+    const n = await night(richer(), clone(be)), C = await today({ night: inCache(n), hold: true, store: clone(be) });
+    ok('…and the next night\'s is', n.today.tg !== N.adTodayList.tg && /things? to do/.test(strip(TDY(C))), [n.today.tg, N.adTodayList.tg]);
+    ok('a break-even that nobody typed follows from the target: the key is the target\'s alone', !/\//.test((await night(richer(), Object.assign(clone(STOCK), { 'adsSettings/SP': { fallbackTgt: 14 }, 'adsSettings/CPC': { fallbackTgt: 16 } }))).today.tg));
+  }
+  {
+    // unit costs are saved: a list made with them is for who may see them
+    const wk = n => { const d = new Date(Date.now() - (n * 7 + 7) * 864e5); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); }, weeks = [4, 3, 2, 1].map(wk), as = { B0RUNNER01: 'SP', B0NAPKIN01: 'SP', B0CPCNAVY1: 'CPC' };
+    const cst = Object.assign(clone(STOCK), { 'audit/costs': { c: Object.fromEntries(Object.keys(as).map(a => [a, { c: 9 }])), at: '2026-12-01 10:00' }, 'audit/weekly': { weeks, at: 'x', chunks: 1, doneWeeks: {} },
+      'weeklyrows/0': { r: Object.fromEntries(Object.entries(as).map(([a, brand]) => [a, { brand, weeks: Object.fromEntries(weeks.map(w => [w, { u: 70, rev: 1750, spend: 200 }])) }])) } });
+    const n = inCache(await night(richer(), clone(cst))), L = n.adTodayList.b, ST0 = clone(STOCK);
+    ok('a list made with unit costs says so, one made without them too', ['ALL', 'SP', 'CPC'].every(p => L[p].u === 1 && N.adTodayList.b[p].u === 0) && JSON.stringify(L.ALL.list) !== JSON.stringify(N.adTodayList.b.ALL.list), [L.ALL.list, N.adTodayList.b.ALL.list]);
+    const see = async (me, o) => { const C = await today(Object.assign({ night: n, hold: true, me, store: clone(ST0), files2: ['ads/ads-cards.js'] }, o)); C.run('tdyBadge();'); return [/things? to do/.test(strip(TDY(C))), J(C, '[\'ALL\', \'SP\', \'CPC\'].map(p => { OVC.asked = \'in\'; const F = ovcFirstOf(p); return !!(F && /made/.test(F.when)); })'), C.badge.n, C]; };
+    for (const [who, me, want] of [['no right to them', { admin: false, tabs: ['st', 'trends'] }, false], ['the Profit right', { admin: false, tabs: ['st', 'profit'] }, true], ['the Audit right', { admin: false, tabs: ['st', 'audit'] }, true], ['an admin', { admin: true }, true]]) {
+      const x = await see(me);
+      ok(`${who}: ${want ? 'opens on it' : 'does not open on it, for any brand, here or on the Overview, and waits for its own figures'}; the menu says how many things there are`, x[0] === want && x[1].every(y => y === want) && x[2] === L.ALL.list.length, x.slice(0, 3));
+      if (!want) { const C = x[3]; await C.release(); const P = await today({ me, store: clone(ST0) }); same('…which are then those it has without the night\'s list', [J(C, 'TDY.st'), lines(TDY(C))], ['ready', lines(TDY(P))]); }
+    }
+    ok('a night without unit costs is for everybody', (await see({ admin: false, tabs: ['st', 'trends'] }, { night: N }))[0]);
+    // the list a visit keeps, for both brands: the same rule, also with the night's switched off
+    const kept = u => ({ store: Object.assign(clone(STOCK), { 'history/adstoday': Object.assign(clone(L.ALL), { u, when: n.adTodayList.when + 1000, by: 'Asha', tg: n.adTodayList.tg }) }), night: {} }), no = { admin: false, tabs: ['st', 'trends'] };
+    ok('a list that a visit kept with unit costs: not for an account without the right, one that does not say neither; made without them it is', !(await see(no, kept(1)))[0] && !(await see(no, kept(undefined)))[0] && (await see(no, kept(0)))[0] && (await see({ admin: true }, kept(1)))[0] && (await see({ admin: true }, kept(undefined)))[0]);
+    const D = open({ store: clone(STOCK), night: n });
+    ok('one made without them, from the same reports, does not stand before the night\'s made with them, for who may see them', D.run(`NITE.today.d = ${JSON.stringify(n.adTodayList)}; STS.where = 'fs'; STS.SP = ${JSON.stringify(STOCK['adsSettings/SP'] || {})}; STS.CPC = ${JSON.stringify(STOCK['adsSettings/CPC'] || {})}; TDY.saved = ${JSON.stringify(Object.assign(clone(L.ALL), { u: 0, when: n.adTodayList.when + 1000, by: 'x', tg: n.adTodayList.tg }))}; tdyKept('ALL').night`) === 1);
+  }
+  {
     // the Overview's Actions at a Glance: the same list as Today opens on
     const C = await today({ night: N, hold: true, files2: ['ads/ads-cards.js'] }), of = p => J(C, `(() => { OVC.asked = 'in'; const F = ovcFirstOf('${p}'); return F && { list: F.list.map(x => [x.id, x.n, x.v]), of: F.of, when: F.when }; })()`);
     for (const p of ['ALL', 'SP']) same(`the Overview's Actions at a Glance, ${p}: the night's list too, in the same order`, (of(p) || {}).list, N.adTodayList.b[p].list.map(x => [x.i, x.n, x.v]));
@@ -287,6 +318,19 @@ if (require.main === module) (async () => {
     const [a, h] = await at({ [id[0]]: mark(t + 5000), [id[1]]: mark(t + 6000, 'dismiss') });
     ok('snoozed since the night: gone from the night\'s list; a line of two brands stays while one of them still has it', !a.includes('lower') && a.includes('burn') && !/data-tdy="lower"/.test(h), a);
     ok('…dismissed for both brands: gone too', !(await at({ [id[1]]: mark(t + 6000, 'dismiss'), [id[2]]: mark(t + 7000, 'dismiss') }))[0].includes('burn'));
+    // every line of both brands, put away for one of them since: what is left, its figures, its tags and its place are what the page says once its figures are in
+    const two = N.adTodayList.b.ALL.list.filter(x => x.b.includes(',')), bare = C => lines(TDY(C)).map(x => x.replace(/, FC transfer not known/, '')), odd2 = [], heads = [];
+    for (const x of two) for (const b of x.b.split(',')) {
+      const mid = J(open({}), `mkId('today', '${b}|${x.i}')`), P = await today({ night: N, hold: true, store: Object.assign(clone(STOCK), { 'history/adsmarks': { marks: { [mid]: mark(t + 5000) }, up: 1 } }) });
+      P.run('TDY.all = true; renderToday();');
+      const l = bare(P), hd = /at stake/.test(strip(TDY(P))), sum = J(P, `!!TDY_KINDS['${x.i}'].stake`); heads.push([x.i, hd, sum]);
+      await P.release();
+      if (JSON.stringify(l) !== JSON.stringify(bare(P)) || l.length !== 9) odd2.push([x.i, b, l, bare(P)]);
+    }
+    ok(`each of the ${two.length} lines of both brands, put away for one: the other's count and money are left, in the place it then has`, two.length >= 3 && !odd2.length, odd2);
+    ok('…the money at stake is left out of the headline when it was part of it, and stays when it was not', heads.some(x => x[2]) && heads.some(x => !x[2]) && heads.every(x => x[1] === !x[2]), heads);
+    ok('…as it is when a whole line is put away', !/at stake/.test(strip(h)) && /at stake/.test(strip((await at({}))[1])) && /at stake/.test(strip((await at({ [id[0]]: mark(t - 5000) }))[1])), strip(h).slice(0, 60));
+    ok('a kept list from before the two were kept apart: that line stays as it was', J(open({}), `tdyBriefLeft([{ i: 'burn', n: 3, v: 70, b: 'SP,CPC', t: 'x' }], 5, (p, k) => (k === 'SP|burn' ? ['snooze', 9] : null))`)[0].n === 3);
     // saved while the night's run was going: after its first moment, before its end
     let done = 0; const store = clone(STOCK), during = await night(richer(), store, { more: async (w, n) => { if (n === 'plcRecent') { await new Promise(r => setTimeout(r, 30)); done = Date.now(); store['history/adsmarks'] = { marks: { [id[0]]: mark(done) }, up: done }; } } });
     ok('(a line is snoozed while the night\'s run is going, after it read what is snoozed)', during.today.b.ALL.list.some(x => x.i === 'lower') && done >= during.today.when);
