@@ -65,7 +65,7 @@ const STORE = { 'stock/SP': { m: { 'RUN-01': 9000, 'NAP-01': 0, 'MAT-01': 400 },
     await Hm(code.join('\n').replace(/2026-\d\d-\d\d(?!T)/g, d => new Date(Date.parse(d + 'T00:00:00Z') + delta * D).toISOString().slice(0, 10)));
     await Hm(`(() => { VI.data.stock.SP.at = new Date(Date.now() - 2 * 3600000).toISOString(); $('igBrand').value = 'SP'; IG.brand = 'SP'; renderInvGuard(); })()`);
     await sleep(600);
-    await ev(`(() => { const h = document.querySelector('#paneInvguard [data-iglist="oos"], #paneInvguard .ig-chead button'); if (h) h.click(); })()`); await sleep(500);
+    await ev(`(() => { const h = document.querySelector('#paneInvguard [data-iglist="SP|oos"]'); if (h) h.click(); })()`); await sleep(500);
     await pic('ig-buttons', { full: true });
   });
   await step('phone', async () => { await H.open('today', 9000); await size(390, 844, true); await sleep(700); await ev('window.scrollTo(0,0)'); await sleep(300); await pic('today-phone', { full: true }); });
