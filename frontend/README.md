@@ -357,7 +357,7 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
 
 - Dayparting: "When customers buy" follows the period button (it always read 30 days, whatever the button said).
 - Product Performance: the loading screen stays until the figures day by day are in too (before, "$0" and "no data" showed
-  meanwhile), and the foldable Summary (By brand, Periods, the totals strip) is at the top, above the table.
+  meanwhile), and the totals are at the top, above the table.
 - Search Term Analysis: the summary cards, the brand split and the Excel totals add up the terms the search box and the
   filters leave, not the whole account.
 - Inventory Guard: no more "FC transfer is still coming" at the foot of the page; it has come with the stock since 17 Dec.
@@ -402,6 +402,9 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
 
 - **Six boxes** right under the date buttons (`pxBoxes`: All sales, Units, Organic share, Ad spend, ACoS, TACoS), each with its change, a
   short line and its trend. The second set of the same totals at the end of the page is gone; the end holds the trend chart.
+- **No "By brand" or "Periods" cards** between the boxes and the table (taken out on 23 Dec 2026, with the Summary that held them). The
+  bar's Brand switch and date buttons show one brand or one period. How many products sold in the dates is in the All products row's tip
+  (`pxSold`); on a day still running the order items stand beside the units of the same read, in the Units box (`pxOrderPair`).
 - **The table opens on six figures** (`PX_MAIN`: Sales, Change, Ad spend, Share of ad spend, ACoS, Organic share). The other columns are in
   "Show" and "Columns". A browser that still had the 17 columns of before opens on the six once; columns somebody picked stay.
 - **Share of ad spend** (`pxShare`) is the product's Sponsored Products spend ÷ all of it for the brand(s) in view. A search does not change it.

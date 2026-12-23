@@ -419,7 +419,7 @@ localStorage unless the Kind column says otherwise.
 | pxState2 | localStorage | PPC (new) remembered choices | ads/ppc-new.js:59 | Vishesh | AS |
 | pxAmzParents | localStorage | PPC (new) Amazon parents copy, 7-day TTL | ads/ppc-new.js:861 | Vishesh | AS |
 | pxCats | localStorage | Product Performance: Amazon product types (ASIN list per type) | ads/ppc-new.js pxCatFill | Vishesh | AS |
-| pxSummaryOpen, pxMovedOpen | localStorage | Product Performance: Summary and What moved, open or shut | ads/ppc-new.js pxSumOpen, pxMovedSet | Vishesh | AS |
+| pxMovedOpen | localStorage | Product Performance: What moved, open or shut | ads/ppc-new.js pxMovedSet | Vishesh | AS |
 | rbPrefs | localStorage | Reimbursement overview prefs | reimb/reimb-overview.js:42 | Vishesh | AS |
 | reimbCases, reimbCasesSample | localStorage | Case records kept in this browser (local/sample) | reimb/reimb-overview.js:48 | Vishesh | AS |
 | rbClaimPrefs | localStorage | Claim screen prefs | reimb/reimb-claim.js:29 | Vishesh | AS |

@@ -31,7 +31,7 @@ const J = JSON.stringify;
 const PAGES = ADS_PAGES.slice(0, 4).concat([['camp', 'paneCamp', 'Campaigns']], ADS_PAGES.slice(4));
 // the page's own notes and source tags, wherever they are drawn (not the copies in the drawers and pop-ups)
 const NOTES = '.sta-h small, .sta-thead .tt > small, .plx-tags, #plcMsg, #stMsg, #ngMsg, #ppchMsg, #campsMsg, .sta-winnote, .sta-warnline, .ig-both, .ig-lost, .ig-chead .tt > small, .dp-both, '
-  + '#paneDaypart .dp-empty > p, .dp-empty > ol, .dp-empty > p + p, #tBoxes .adx-meta, .adx-ch-sub, .adx-cfoot > span, .adh-notes, .adh-foot > .adh-rest, .adh-foot > .adh-srcs, .adh-tt > small, .px-cap > span, .px-note, .yoy-sec-sub, .yoy-pnote, '
+  + '#paneDaypart .dp-empty > p, .dp-empty > ol, .dp-empty > p + p, #tBoxes .adx-meta, .adx-ch-sub, .adx-cfoot > span, .adh-notes, .adh-foot > .adh-rest, .adh-foot > .adh-srcs, .adh-tt > small, .px-note, .yoy-sec-sub, .yoy-pnote, '
   + '.sd-panel > .yoy-note, #campsFoot .camps-split, #stSum .sta-bline > .sta-dash';
 const SEEN = pane => `(() => { const P = document.getElementById(${J(pane)}), out = [];
   for (const e of P.querySelectorAll(${J(NOTES)})) {

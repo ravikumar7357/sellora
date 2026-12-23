@@ -6,7 +6,7 @@
  *   1. Dayparting with no hourly upload: "When customers buy" holds the days the date button says (it always held 30), each
  *      period read once, both brands added up;
  *   2. Product Performance, its stored weeks in but last night's day-by-day figures still coming: the loading screen, never
- *      "$0", "—" cards or "no data" on screen; then the figures;
+ *      "$0", "—" boxes or "no data" on screen; then the figures;
  *   3. Search Term Analysis: the cards are the rows the search (or minimum spend) leaves, and the account's again without it;
  *   4. Inventory Guard: it does not say FC transfer is still coming; the box counts it.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
@@ -91,7 +91,7 @@ let H = null;
   await ev(`(() => { const p = document.getElementById('panePpcn'); window.__seen = { bad: [], load: 0 };
     const seen = e => e.getClientRects().length > 0;
     new MutationObserver(() => { if (p.classList.contains('hide') || window.__H('W_NIGHT_RUN')) return; const a = p.querySelector('.adl'); if (a && seen(a)) window.__seen.load++;
-      p.querySelectorAll('.px-pc-big, .px-strip6 b, .px-tcard').forEach(e => { if (seen(e) && (e.matches('.px-tcard') ? /no data/.test(e.textContent) : /^(—|\\$0)$/.test(e.textContent.trim()))) window.__seen.bad.push(e.className + ' ' + e.textContent.trim().slice(0, 80)); }); })
+      p.querySelectorAll('.px-strip6 b, .px-tcard').forEach(e => { if (seen(e) && (e.matches('.px-tcard') ? /no data/.test(e.textContent) : /^(—|\\$0)$/.test(e.textContent.trim()))) window.__seen.bad.push(e.className + ' ' + e.textContent.trim().slice(0, 80)); }); })
       .observe(p, { subtree: true, childList: true, attributes: true }); })()`);
   await ev(`location.hash = '#ppcn'`);
   await until(`(() => { const a = document.querySelector('#panePpcn .adl'); return !!a && a.querySelectorAll('.adl-steps .is-done').length === 4; })()`, 10000, 'the last step');
@@ -100,13 +100,17 @@ let H = null;
   await shot('figures-ppcn-loading');
   await until(`!document.querySelector('#panePpcn .adl')`, 15000, 'the figures');
   await sleep(500);
-  const cards = await ev(`[...document.querySelectorAll('#panePpcn .px-pc-big')].map(e => e.textContent.trim())`);
-  ok('…then every finished period has its sales', cards.length === 5 && cards.slice(1).every(t => num(t) > 0), cards.join(' | '));
+  const boxes = () => ev(`[...document.querySelectorAll('#panePpcn .px-box .px-st-big > b')].map(e => e.textContent.trim())`), first = await boxes();
+  ok('…then all six boxes have their figure', first.length === 6 && first.every(t => num(t) > 0), first.join(' | '));
   const bad = await ev('window.__seen');
   ok('…and no "$0", "—" or "no data" was on screen meanwhile', bad.load > 0 && !bad.bad.length, JSON.stringify([bad.load, bad.bad.slice(0, 4)]));
-  const at = await ev(`['.px-toolbar', '.px-bcards, .px-bcard', '.px-pcards', '.px-tcard'].map(s => Math.round(document.querySelector('#panePpcn ' + s.split(', ').join(', #panePpcn ')).getBoundingClientRect().top))`);
-  ok('By brand, then Periods, at the top; the table under them', at.every((y, i) => !i || y > at[i - 1]), at.join(' < '));
+  const at = await ev(`['.px-toolbar', '.px-boxes', '.px-tcard'].map(s => Math.round(document.querySelector('#panePpcn ' + s).getBoundingClientRect().top))`);
+  ok('the six boxes at the top; the table under them', at.every((y, i) => !i || y > at[i - 1]), at.join(' < '));
   await shot('figures-ppcn-top');
+  // each finished period, by its date button (they were side by side on the Periods cards until 23 Dec 2026)
+  const sales = [];
+  for (const k of ['yest', 'd7', 'd14', 'd30']) { await ev(`document.querySelector('#panePpcn [data-pxdk="${k}"]').click()`); await sleep(400); sales.push((await boxes())[0]); }
+  ok('…every finished period has its sales, the longer the more', sales.every((t, i) => num(t) > (i ? num(sales[i - 1]) : 0)), sales.join(' | '));
   MODE.wait = null;
   MODE.store = null;
 

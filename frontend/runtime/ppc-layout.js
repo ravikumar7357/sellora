@@ -187,7 +187,7 @@
     },
     // Product Performance draws its whole page again on every click (ppc-new.js), so nothing of it is moved: its own bar is
     // made slim with CSS, and the few pieces added to it are put back after every drawing (ppcnFit).
-    ppcn: { own: true, notes: ['#panePpcn .px-note', '#panePpcn .px-cap > span'], brief: [['#panePpcn .px-recdd .adh-tt > small', 1]], values: ['#panePpcn .px-pc-big', '#panePpcn .px-pc-l b', '#panePpcn .px-strip6 b'] },
+    ppcn: { own: true, notes: ['#panePpcn .px-note'], brief: [['#panePpcn .px-recdd .adh-tt > small', 1]], values: ['#panePpcn .px-strip6 b'] },
   };
 
   if (typeof module === 'object' && module && module.exports) {
