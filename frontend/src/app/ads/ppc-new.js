@@ -2053,7 +2053,7 @@ function pxAlertRows(ents, wk) {
     const dSess = c.sessions != null && p.sessions != null ? drop(c.sessions, p.sessions) : null;
     if (dSess != null && dSess <= -W_ALERT.sessions) flags.push('SESSIONS ▼' + Math.abs(dSess) + '%');
     const acos = c.spend != null && c.adSales ? Math.round(c.spend / c.adSales * 100) : null;
-    if (wAcosUp(c, p, e.brand)) flags.push('ACoS ' + acos + '%, ' + pxOverTxt());
+    if (wAcosUp(c, p, e.brand)) flags.push('ACoS ' + acos + '%');      // ("went over target" is in the card's title and its ⓘ: a longer flag made the table wider than its card)
     if (!flags.length) return;
     out.push({ e, wk, c, p, flags, dSales: dSales == null ? 0 : dSales, dSpend, dOrg, dSess, acos });
   });
