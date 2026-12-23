@@ -7616,7 +7616,8 @@
   button.tdy-link:hover{background:var(--brand-bg);color:var(--brand-ink)}
   .tdy-note{margin:0 0 16px}
   .tdy-na{margin:12px 2px 0;font-size:13px;color:var(--muted)}
-  #tdyDl .sta-n{background:var(--on-brand);color:var(--brand-ink)}
+  #tdyDl .sta-n{background:var(--on-brand);color:var(--brand-ink);font-size:12px}
+  .tdy-head .pk-why{width:18px;height:18px;margin:0;font-size:12px}
   /* one action: its changes for the bulk file */
   .modal.tdy-dlg .modalbox{width:min(900px,100%)}
   .tdy-dh{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:14px;font-weight:700;color:var(--ink)}
@@ -7625,6 +7626,7 @@
   .tdy-tw{max-height:min(46vh,420px);overflow:auto;border:1px solid var(--line);border-radius:var(--r-ctl);margin:0 0 16px}
   .tdy-tbl{width:100%;margin:0}
   .tdy-tbl td{vertical-align:top}
+  .tdy-tw .tdy-tbl :is(th,td small){font-size:12px}
   .tdy-tbl td small{color:var(--muted)}
   .tdy-tbl .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   .tdy-no{margin:0 0 16px;padding:0;list-style:none;font-size:13px;color:var(--muted)}
