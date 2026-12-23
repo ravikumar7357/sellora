@@ -14,6 +14,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), cp = require('child_process');
 const { assemble } = require('../scripts/assemble.js');
+const { PAGE: CLOCK } = require('./sellora-test-clock.js');   // before any date below: no midnight comes while a suite runs
 
 const CHROME = [process.env.CHROME, process.env.CHROME_BIN, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -268,6 +269,7 @@ async function start(o = {}) {
 
   await send('Runtime.enable');
   await send('Page.enable');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
   await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: OUT });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
