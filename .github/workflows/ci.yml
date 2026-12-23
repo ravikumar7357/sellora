@@ -14,19 +14,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ['store.js fine']
+        run: ['builder.js odd', 'builder.js ask', 'builder.js askphone', 'builder.js back', 'builder.js half', 'builder.js rights', 'builder.js classic', 'builder.js speed', 'builder.js pics', 'ads.js 1/4', 'ads.js 2/4', 'ads.js 3/4', 'ads.js 4/4', 'others.js 1/6', 'others.js 2/6', 'others.js 3/6', 'others.js 4/6', 'others.js 5/6', 'others.js 6/6']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           ref: 5bcf1d326649049f03a0536a6259ce0c2e20395d
           path: main
+      - uses: actions/checkout@v4
+        with:
+          ref: 0bc9259a0dfecc572b642c0d488b83b1c241ccc4
+          path: base76
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: node frontend/tests/night/${{ matrix.run }}
         env:
-          ONLY: ''
+          ONLY: ${{ startsWith(matrix.run, 'ads') && 'st,ppcn,invguard,cbuild' || '' }}
+          RICH: ${{ startsWith(matrix.run, 'ads') && '1' || '' }}
+          MAIN_TREE: ${{ github.workspace }}/${{ startsWith(matrix.run, 'others') && 'main' || 'base76' }}
       - id: n
         if: always()
         run: echo "n=$(echo '${{ matrix.run }}' | tr ' /.' '---')" >> "$GITHUB_OUTPUT"

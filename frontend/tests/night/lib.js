@@ -22,6 +22,11 @@ function harness(which) {
   fs.writeFileSync(t, s);
   return require(t);
 }
+// the made-up account of the builder-links tests (77's own helper) over the guarded harness of a tree: { T, X } (X.reader(H): its readers)
+function rich(which) {
+  const T = harness(which), src = fs.readFileSync(path.join(ROOT, 'frontend', 'tests', 'sellora-ads-builder-links-harness.js'), 'utf8').replace("'./sellora-ads-harness.js'", "'./_night_harness.js'") + '\nmodule.exports.reader = reader; module.exports.LISTS = LISTS;';
+  const t = path.join(TREES[which], 'frontend', 'tests', '_night_links.js'); fs.writeFileSync(t, src); return { T, X: require(t) };
+}
 const at = new Date().toISOString();
 const STOCK = { 'stock/SP': { m: { 'RUN-01': 90000, 'NAP-01': 0, 'MAT-01': 4000 }, rsv: { 'NAP-01': [60, 0] }, at }, 'stock/CPC': { m: { 'CPC-NAVY-18': 50000, 'CPC-OLIVE-18': 6000 }, rsv: {}, at } };
 const TGT = { 'adsSettings/SP': { fallbackTgt: 18, fallbackBe: 40 }, 'adsSettings/CPC': { fallbackTgt: 14, fallbackBe: 36 } };
@@ -74,4 +79,4 @@ const pic = async (H, name) => { const r = await H.send('Page.captureScreenshot'
 const lines = [];
 const say = (...a) => { const l = a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '); lines.push(l); console.log(l); };
 const done = name => fs.writeFileSync(path.join(OUT, name + '.txt'), lines.join('\n') + '\n');
-module.exports = { pic, harness, STOCK, TGT, more, png, differ, unzip, norm, say, done, OUT, TREES };
+module.exports = { rich, pic, harness, STOCK, TGT, more, png, differ, unzip, norm, say, done, OUT, TREES };

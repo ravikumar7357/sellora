@@ -18,3 +18,4 @@ frontend/public/index.html
 
 # Pricing-App's version of a file that clashes with ours (frontend/scripts/sync-from-pricing-app.js): merge by hand
 frontend/.sync-incoming/
+frontend/tests/_night_*

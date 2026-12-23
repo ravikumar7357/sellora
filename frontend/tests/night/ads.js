@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), L = require('./lib.js');
 const [me, of] = (process.argv[2] || '1/1').split('/').map(Number), sleep = ms => new Promise(r => setTimeout(r, ms));
-const PAGES = ['trends', 'today', 'camp', 'ppcn', 'st', 'ngram', 'plc', 'cbuild', 'budgets', 'daypart', 'invguard', 'ppch', 'deals', 'yoy'].filter((t, i) => i % of === me - 1);
+const PAGES = ['trends', 'today', 'camp', 'ppcn', 'st', 'ngram', 'plc', 'cbuild', 'budgets', 'daypart', 'invguard', 'ppch', 'deals', 'yoy'].filter(t => !process.env.ONLY || process.env.ONLY.split(',').includes(t)).filter((t, i) => i % of === me - 1);
 // words whose box is smaller than they are, and hidden: what a person cannot read without a tip
 const CUT = pane => `(() => { const W = document.documentElement.clientWidth, out = []; document.querySelectorAll('#${pane} *, #sideNav *').forEach(e => { if (!e.getClientRects().length || !e.firstChild) return; const own = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()); if (!own) return; const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (s.visibility !== 'visible' || r.width < 2 || r.height < 2 || e.closest('.sr-only')) return;
   const t = e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 50), n = e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\\s+/).slice(0, 2).join('.') : '');
@@ -11,9 +11,9 @@ const CUT = pane => `(() => { const W = document.documentElement.clientWidth, ou
   else if (r.right > W + 2 && r.left < W) out.push('PAST THE WINDOW ' + n + ' "' + t + '"'); }); return [...new Set(out)]; })()`;
 const HOOK = `(() => { window.__FILES = []; const o = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { const u = o(b); window.__FILES.push({ u, b, name: '' }); return u; }; const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { const f = window.__FILES.find(x => x.u === this.href); if (f) { f.name = this.download || 'no name'; return; } return c.call(this); }; })()`;
 async function visit(which) {
-  const T = L.harness(which); L.more(T.CACHE);
+  const R = process.env.RICH ? L.rich(which) : null, T = R ? R.T : L.harness(which); if (!R) L.more(T.CACHE);
   const H = await T.start(), { ev, Hm, size, theme, send, MODE, open, errs } = H, got = {};
-  MODE.lists = true; MODE.store = Object.assign({}, L.STOCK, L.TGT);
+  if (R) R.X.reader(H); else { MODE.lists = true; MODE.store = Object.assign({}, L.STOCK, L.TGT); }
   await send('Page.addScriptToEvaluateOnNewDocument', { source: HOOK });
   await H.fresh(); await send('Page.navigate', { url: H.BASE + '/#dash' }); await H.signedIn();
   for (const t of PAGES) {
@@ -64,7 +64,8 @@ async function visit(which) {
     L.say('  wider than the window: main', x.wide, 'now', y.wide);
     for (const n of Object.keys(y.cut)) { const nw = y.cut[n].filter(c => !(x.cut[n] || []).includes(c)); if (nw.length) L.say(`  cut at ${n}, not on main (${nw.length}):`, nw.slice(0, 12)); }
     for (const n of Object.keys(y.pale)) { const nw = y.pale[n].filter(c => !(x.pale[n] || []).includes(c)); if (nw.length) L.say(`  pale at ${n}, not on main (${nw.length}):`, nw.slice(0, 8)); }
-    y.files.forEach((f, i) => { const m = x.files.find(q => q[0] === f[0]) || []; L.say('  FILE', f.slice(0, 3), m[2] !== f[2] || (m[1] || '') !== (f[1] || '') ? 'MAIN HAD ' + JSON.stringify(m.slice(1, 3)) : 'same sheets'); if (f[3]) { fs.writeFileSync(path.join(L.OUT, `file-${t}-${i}-now.txt`), f[3].join('\n\n').replace(/ \/\/ /g, '\n')); if (m[3]) fs.writeFileSync(path.join(L.OUT, `file-${t}-${i}-main.txt`), m[3].join('\n\n').replace(/ \/\/ /g, '\n')); } });
+    y.files.forEach((f, i) => { const m = x.files.find(q => q[0] === f[0]) || []; L.say('  FILE', f.slice(0, 3), m[2] !== f[2] || (m[1] || '') !== (f[1] || '') ? 'MAIN HAD ' + JSON.stringify(m.slice(1, 3)) : 'same sheets'); if (f[3] && m[3]) { const A = m[3].join(' // ').split(' // '), B = f[3].join(' // ').split(' // '), d = B.map((r, k) => [k, A[k], r]).filter(z => L.norm(z[1]) !== L.norm(z[2])); if (d.length || A.length !== B.length) L.say('    ROWS DIFFER', d.length, 'of', B.length, d.slice(0, 5).map(z => z.map(q => String(q).slice(0, 260)))); }
+      if (f[3]) { fs.writeFileSync(path.join(L.OUT, `file-${t}-${i}-now.txt`), f[3].join('\n\n').replace(/ \/\/ /g, '\n')); if (m[3]) fs.writeFileSync(path.join(L.OUT, `file-${t}-${i}-main.txt`), m[3].join('\n\n').replace(/ \/\/ /g, '\n')); } });
     x.files.filter(f => !y.files.some(q => q[0] === f[0])).forEach(f => L.say('  FILE ONLY ON MAIN', f.slice(0, 3)));
     if (y.keys) L.say('  KEYBOARD', y.keys);
   }
