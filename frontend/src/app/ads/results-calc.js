@@ -1,6 +1,6 @@
 /* ================= ADS · RESULTS OF CHANGES, THE SUMS (23 Dec 2026, step 9 of the Advertising plan) =================
  * Did a change help? The 14 days before it against the 14 days after it, on the whole campaign it was made in. Pure: everything comes
- * in, nothing is read or drawn here (tests/ads-results-test.js runs it without a page). Drawn by ads/results.js on PPC History.
+ * in, nothing is read or drawn here (tests/ads-cards-test.js runs it without a page). Drawn by ads/results.js on PPC History.
  *
  * THE DAYS come from adCampDays (backend/src/modules/ads/timers/camp-days.ts): every Sponsored Products campaign's spend, clicks,
  * orders and ad sales a day, Amazon's days (US Pacific). The change's own days count on neither side: from the day it was downloaded or

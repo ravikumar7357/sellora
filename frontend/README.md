@@ -361,7 +361,7 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
 
 - Dayparting: "When customers buy" follows the period button (it always read 30 days, whatever the button said).
 - Product Performance: the loading screen stays until the figures day by day are in too (before, "$0" and "no data" showed
-  meanwhile), and the foldable Summary (By brand, Periods, the totals strip) is at the top, above the table.
+  meanwhile), and the totals are at the top, above the table.
 - Search Term Analysis: the summary cards, the brand split and the Excel totals add up the terms the search box and the
   filters leave, not the whole account.
 - Inventory Guard: no more "FC transfer is still coming" at the foot of the page; it has come with the stock since 17 Dec.
@@ -433,6 +433,9 @@ six widths, light and dark, and fails when a figure is cut off or the page scrol
 
 - **Six boxes** right under the date buttons (`pxBoxes`: All sales, Units, Organic share, Ad spend, ACoS, TACoS), each with its change, a
   short line and its trend. The second set of the same totals at the end of the page is gone; the end holds the trend chart.
+- **No "By brand" or "Periods" cards** between the boxes and the table (taken out on 23 Dec 2026, with the Summary that held them). The
+  bar's Brand switch and date buttons show one brand or one period. How many products sold in the dates is in the All products row's tip
+  (`pxSold`); on a day still running the order items stand beside the units of the same read, in the Units box (`pxOrderPair`).
 - **The table opens on six figures** (`PX_MAIN`: Sales, Change, Ad spend, Share of ad spend, ACoS, Organic share). The other columns are in
   "Show" and "Columns". A browser that still had the 17 columns of before opens on the six once; columns somebody picked stay.
 - **Share of ad spend** (`pxShare`) is the product's Sponsored Products spend ÷ all of it for the brand(s) in view. A search does not change it.
@@ -497,6 +500,26 @@ do · $981 at stake", with its count beside its name.
 - The page adds itself to `TABS`, `TAB_TITLE`, `TAB_INHERIT` (it comes with Search Term Analysis) and `PK_PAGES` from its own file.
 
 `tests/ads-today-test.js` (the sums, the marks, the file), `tests/sellora-ads-today-chrome-test.js` (the page, with real clicks).
+
+**Search terms and Targeting, two cards (23 Dec 2026):** Search Term Analysis opens on two cards side by side: **Search terms** (what
+shoppers typed) and **Targeting** (the keywords, product targets and auto targets we bid on). Before, one strip took its spend, sales,
+orders and clicks from the targeting report and its rows, suggestions and Money at stake from the search-term report, and targets
+had one hidden view ("By target").
+
+- **Each card has its own figures, line, boxes, tabs and table** (`src/app/ads/search-terms.js` `staParts`, `staPartFigs`). Search
+  terms: Burning money (by search term, by word), Worth scaling, Competing paths, All terms. Targeting: Burning money (was "By
+  target"), Worth scaling and All targets (both new: these targets were judged before, but never listed), New. Campaign × Product is
+  about products, so it stands under both and is part of neither.
+- **The view says which card is open** (`staPart`), so nothing new is kept: old links (`view=burn&sub=target`) open Targeting. The
+  new views are `tall` and `tscale`.
+- **The two totals are close, not equal, and are never added up:** two reports of Amazon over the same clicks, one split by what was
+  typed, one by the target that caught it. The ⓘ says how far apart they are. Search terms with fewer than 3 clicks and no order are
+  kept as a total per brand only: they are in that card's ad spend and not in its table, and their clicks are not kept, so the
+  card has no Clicks. Under a search or a filter both cards are the rows that pass.
+- **No new rule:** a target's badge and next step are `staTgtVerdict`'s. Verdict and Tag now work on targets too, and the Excel
+  file's Summary has each card's totals under its own name.
+
+`tests/sellora-ads-two-cards-test.js` (the sums and the rules), `tests/sellora-ads-two-cards-chrome-test.js` (with real clicks).
 
 ## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 

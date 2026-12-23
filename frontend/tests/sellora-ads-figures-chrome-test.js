@@ -6,7 +6,7 @@
  *   1. Dayparting with no hourly upload: "When customers buy" holds the days the date button says (it always held 30), each
  *      period read once, both brands added up;
  *   2. Product Performance, its stored weeks in but last night's day-by-day figures still coming: the loading screen, never
- *      "$0", "—" cards or "no data" on screen; then the figures;
+ *      "$0", "—" boxes or "no data" on screen; then the figures;
  *   3. Search Term Analysis: the cards are the rows the search (or minimum spend) leaves, and the account's again without it;
  *   4. Inventory Guard: it does not say FC transfer is still coming; the box counts it.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
@@ -91,7 +91,7 @@ let H = null;
   await ev(`(() => { const p = document.getElementById('panePpcn'); window.__seen = { bad: [], load: 0 };
     const seen = e => e.getClientRects().length > 0;
     new MutationObserver(() => { if (p.classList.contains('hide') || window.__H('W_NIGHT_RUN')) return; const a = p.querySelector('.adl'); if (a && seen(a)) window.__seen.load++;
-      p.querySelectorAll('.px-pc-big, .px-strip6 b, .px-tcard').forEach(e => { if (seen(e) && (e.matches('.px-tcard') ? /no data/.test(e.textContent) : /^(—|\\$0)$/.test(e.textContent.trim()))) window.__seen.bad.push(e.className + ' ' + e.textContent.trim().slice(0, 80)); }); })
+      p.querySelectorAll('.px-strip6 b, .px-tcard').forEach(e => { if (seen(e) && (e.matches('.px-tcard') ? /no data/.test(e.textContent) : /^(—|\\$0)$/.test(e.textContent.trim()))) window.__seen.bad.push(e.className + ' ' + e.textContent.trim().slice(0, 80)); }); })
       .observe(p, { subtree: true, childList: true, attributes: true }); })()`);
   await ev(`location.hash = '#ppcn'`);
   await until(`(() => { const a = document.querySelector('#panePpcn .adl'); return !!a && a.querySelectorAll('.adl-steps .is-done').length === 4; })()`, 10000, 'the last step');
@@ -100,36 +100,43 @@ let H = null;
   await shot('figures-ppcn-loading');
   await until(`!document.querySelector('#panePpcn .adl')`, 15000, 'the figures');
   await sleep(500);
-  const cards = await ev(`[...document.querySelectorAll('#panePpcn .px-pc-big')].map(e => e.textContent.trim())`);
-  ok('…then every finished period has its sales', cards.length === 5 && cards.slice(1).every(t => num(t) > 0), cards.join(' | '));
+  const boxes = () => ev(`[...document.querySelectorAll('#panePpcn .px-box .px-st-big > b')].map(e => e.textContent.trim())`), first = await boxes();
+  // (the stand-in backend's day-by-day store holds sales and units; with no ad figures in it the four ad boxes rightly show a dash)
+  ok('…then the six boxes, with the sales and the units of the 7 days', first.length === 6 && first.slice(0, 2).every(t => num(t) > 0), first.join(' | '));
   const bad = await ev('window.__seen');
   ok('…and no "$0", "—" or "no data" was on screen meanwhile', bad.load > 0 && !bad.bad.length, JSON.stringify([bad.load, bad.bad.slice(0, 4)]));
-  const at = await ev(`['.px-toolbar', '.px-bcards, .px-bcard', '.px-pcards', '.px-tcard'].map(s => Math.round(document.querySelector('#panePpcn ' + s.split(', ').join(', #panePpcn ')).getBoundingClientRect().top))`);
-  ok('By brand, then Periods, at the top; the table under them', at.every((y, i) => !i || y > at[i - 1]), at.join(' < '));
+  const at = await ev(`['.px-toolbar', '.px-boxes', '.px-tcard'].map(s => Math.round(document.querySelector('#panePpcn ' + s).getBoundingClientRect().top))`);
+  ok('the six boxes at the top; the table under them', at.every((y, i) => !i || y > at[i - 1]), at.join(' < '));
   await shot('figures-ppcn-top');
+  // each finished period, by its date button (they were side by side on the Periods cards until 23 Dec 2026)
+  const sales = [];
+  for (const k of ['yest', 'd7', 'd14', 'd30']) { await ev(`document.querySelector('#panePpcn [data-pxdk="${k}"]').click()`); await sleep(400); sales.push((await boxes())[0]); }
+  ok('…every finished period has its sales, the longer the more', sales.every((t, i) => num(t) > (i ? num(sales[i - 1]) : 0)), sales.join(' | '));
   MODE.wait = null;
   MODE.store = null;
 
   console.log('== 3. Search Term Analysis: the cards follow the search ==');
   await boot();
   await H.open('st');
-  const strip = () => ev(`(() => { const o = {}; document.querySelectorAll('#stSum > div').forEach(d => { const k = d.querySelector('small'), b = d.querySelector('b'); if (k && b) o[k.textContent.split(' · ')[0].trim()] = b.textContent.trim(); }); return o; })()`);
-  const model = () => Hm(`(() => { const t = { n: 0, all: staModel().rows.length, sp: 0, s: 0, o: 0, c: 0 }; staLists().all.forEach(r => { t.n++; t.sp += r.sp; t.s += r.s; t.o += r.o; t.c += r.c; }); return t; })()`);
-  const same = (c, m) => num(c['Ad spend']) === Math.round(m.sp) && num(c['Ad sales']) === Math.round(m.s) && num(c.Orders) === m.o && num(c.Clicks) === m.c && num(c['Term rows']) === m.n;
+  // the two cards (23 Dec 2026): { term, tgt }, each { 'Ad spend': '$1,234', … }
+  const cards2 = () => ev(`(() => { const o = {}; document.querySelectorAll('#stParts [data-part]').forEach(c => { const f = o[c.dataset.part] = {}; c.querySelectorAll('.sta-part-f > div').forEach(d => { const b = d.querySelector('b'), sh = b.querySelector('.pk-short'); f[d.querySelector('small').textContent.trim()] = sh && sh.title ? sh.title : b.textContent.trim(); }); }); return o; })()`);
+  const model = () => Hm(`(() => { const L = staLists(), M = staModel(), t = rows => rows.reduce((x, r) => { x.n++; x.sp += r.sp; x.s += r.s; x.o += r.o; x.c += r.c; return x; }, { n: 0, sp: 0, s: 0, o: 0, c: 0 }); return { term: t(L.all), tgt: t(L.tgts), allTerm: M.rows.length, allTgt: M.tgAll.length }; })()`);
+  const same = (c, m) => ['term', 'tgt'].every(p => num(c[p]['Ad spend']) === Math.round(m[p].sp) && num(c[p]['Ad sales']) === Math.round(m[p].s) && num(c[p].Orders) === m[p].o) && num(c.tgt.Clicks) === m.tgt.c;
   const type = async (id, v) => { await ev(`(() => { const e = document.getElementById('${id}'); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); })()`); await sleep(700); };
-  const c0 = await strip();
+  const c0 = await cards2();
   await type('stFilter', 'napkin');
-  const c1 = await strip(), m1 = await model();
-  ok('"napkin": spend, sales, orders, clicks and term rows are those of the rows it matches', m1.n > 0 && m1.n < m1.all && same(c1, m1) && num(c1['Ad spend']) < num(c0['Ad spend']), JSON.stringify([c1, m1]));
-  ok('…the small terms, which cannot be searched, are left out and say so', c1['Not listed'] === '—' && /cannot be searched/.test(await txt('#stSum')) && /under a search or filter/.test(await txt('#stBoxes')), c1['Not listed']);
-  ok('…the parts still add up to the spend, and the cards say "filtered"', /filtered/.test(await txt('#stSum')) && !/Report difference/.test(await txt('#stSum .sta-bline')), await txt('#stSum .sta-bline'));
+  const c1 = await cards2(), m1 = await model();
+  ok('"napkin": each card has the spend, sales, orders and clicks of its own rows that match', m1.term.n > 0 && m1.term.n < m1.allTerm && m1.tgt.n > 0 && m1.tgt.n < m1.allTgt && same(c1, m1)
+    && num(c1.term['Ad spend']) < num(c0.term['Ad spend']) && num(c1.tgt['Ad spend']) < num(c0.tgt['Ad spend']), JSON.stringify([c1, m1]));
+  ok('…the small terms, which cannot be searched, are left out and say so', !/Small terms/.test(await txt('#stSum')) && /cannot be searched/.test(await txt('#stSum')) && /under a search or filter/.test(await txt('#stBoxes')), await txt('#stSum'));
+  ok('…and both cards say "filtered"', await ev(`[...document.querySelectorAll('#stParts [data-part]')].every(c => /filtered/.test(c.textContent))`), await txt('#stParts'));
   await shot('figures-st-search');
   await type('stFilter', '');
-  await type('stMinSpend', '50');
-  const c2 = await strip(), m2 = await model();
-  ok('a minimum spend does the same', m2.n > 0 && m2.n < m2.all && same(c2, m2), JSON.stringify([c2, m2]));
+  await type('stMinSpend', '100');
+  const c2 = await cards2(), m2 = await model();
+  ok('a minimum spend does the same', m2.term.n > 0 && m2.term.n < m2.allTerm && m2.tgt.n > 0 && m2.tgt.n < m2.allTgt && same(c2, m2), JSON.stringify([c2, m2]));
   await type('stMinSpend', '');
-  ok('nothing picked: the whole account again', JSON.stringify(await strip()) === JSON.stringify(c0), JSON.stringify(await strip()));
+  ok('nothing picked: the whole account again', JSON.stringify(await cards2()) === JSON.stringify(c0), JSON.stringify(await cards2()));
 
   console.log('== 4. Inventory Guard: FC transfer is there, so it is not "coming" ==');
   await boot(true);

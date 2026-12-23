@@ -66,7 +66,7 @@ function rslCard(models) {
         !l.length ? '&nbsp;' : k === 'wait' ? (next && next > sdToday() ? 'next on ' + adsDaysTxt(next, next).slice(4) : 'next tonight') : camps(l)}</small></button>`;
     }).join('') + '</div>';
   }
-  if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+  if (el.dataset.h !== h || !el.firstChild) { el.dataset.h = h; el.innerHTML = h; }   // (emptied when the page is left: drawn again on coming back)
 }
 // A change's own result, in its row.
 function rslCell(m) {

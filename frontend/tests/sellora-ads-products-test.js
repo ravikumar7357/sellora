@@ -108,7 +108,17 @@ console.log('== 3. one count ==');
 {
   const lab = () => strip((/<tr class="px-total"><td class="l stick">([\s\S]*?)<\/td>/.exec(P.table()) || [])[1] || '');
   ok('"3 active parents · 7 active children": the families and the ASINs under them; the stand-alone listing is in the totals, not in the count', lab() === 'All products 3 active parents · 7 active children', lab());
-  ok('…and the row\'s tip says what else is in the totals', /class="px-all" title="Also in these totals, not in the count: 1 stand-alone listing"/.test(P.table()));
+  const tip = () => (/class="px-all" title="([^"]*)"/.exec(P.table()) || [])[1];
+  ok('…and the row\'s tip says how many of them sold (said on the By brand cards until 23 Dec 2026) and what else is in the totals', tip() === 'Of these, sold in these dates: 3 parents, 7 children. Also in these totals, not in the count: 1 stand-alone listing', tip());
+  // the two pillow covers and one table runner sell nothing for the 7 days: 2 of the 3 families, 4 of the 7 ASINs
+  P.C.run(`globalThis.__keep = JSON.stringify(WDAY.rows); ['B0PIL00001', 'B0PIL00002', 'B0RUN00003'].forEach(a => Object.keys(WDAY.rows[a].days).filter(d => d >= '2026-12-15').forEach(d => { WDAY.rows[a].days[d].u = 0; }))`);
+  P.draw();
+  const some = tip();
+  P.draw(`PX.level = 'child'`);
+  ok('…only those that sold a unit in the dates, the same by parent and by child ASIN', /^Of these, sold in these dates: 2 parents, 4 children\. /.test(some) && tip() === some, [some, tip()]);
+  P.draw(`PX.level = 'parent'; PX.q = 'B0RUN00001'; WDAY.rows.B0RUN00002.days = {}`);
+  ok('…one of each, in the singular', /^Of these, sold in these dates: 1 parent, 1 child$/.test(tip()), tip());
+  P.draw(`PX.q = ''; WDAY.rows = JSON.parse(__keep)`);
   P.draw(`PX.level = 'child'`);
   ok('the same count by child ASIN', lab() === 'All products 3 active parents · 7 active children', lab());
   P.draw(`PX.level = 'parent'; PX.q = 'B0RUNPAR01'`);
@@ -132,10 +142,10 @@ console.log('== 4. picture, category, ASIN ==');
 
 console.log('== 5. the boxes and the dates ==');
 {
-  const h = P.html(), box = h.slice(h.indexOf('px-boxes'), h.indexOf('<details class="px-sum"')), T = P.C.run('(() => { const c = pxCtx(), a = c.found.flatMap(e => e.asins); return { t: pxTotStats(a, c.span), p: pxPrevPlan(c.span) }; })()');
+  const h = P.html(), box = h.slice(h.indexOf('px-boxes'), h.indexOf('px-tcard')), T = P.C.run('(() => { const c = pxCtx(), a = c.found.flatMap(e => e.asins); return { t: pxTotStats(a, c.span), p: pxPrevPlan(c.span) }; })()');
   const cells = [...box.matchAll(/<div class="px-box"><small>([^<]+)<[\s\S]*?<span class="px-st-big"><b>([^<]*)<\/b>([\s\S]*?)<\/span><em class="px-dim">([\s\S]*?)<\/em>([\s\S]*?)<\/div>/g)].map(m => ({ n: m[1], v: m[2], chg: strip(m[3]), sub: strip(m[4]), line: /<svg/.test(m[5]) }));
   ok('six boxes: All sales, Units, Organic share, Ad spend, ACoS, TACoS', cells.map(c => c.n).join(' | ') === 'All sales | Units | Organic share | Ad spend | ACoS | TACoS', cells);
-  ok('…right under the bar with the dates, over the Summary and the table', h.indexOf('px-toolbar') < h.indexOf('px-boxes') && h.indexOf('px-boxes') < h.indexOf('id="pxSum"') && h.indexOf('id="pxSum"') < h.indexOf('px-tcard'));
+  ok('…right under the bar with the dates, the table right under them: no By brand or Periods cards between (23 Dec 2026)', h.indexOf('px-toolbar') < h.indexOf('px-boxes') && h.indexOf('px-boxes') < h.indexOf('px-tcard') && /<\/div><div class="px-card px-flush px-$/.test(h.slice(0, h.indexOf('px-tcard') + 3)) && !/<details|px-(?:sum|cap|pcard|bcard)\b/.test(box), box.slice(-200));
   const m0 = v => '$' + Math.round(v).toLocaleString('en-US'), p1 = v => v.toFixed(1) + '%';
   ok('…with the totals of the dates', cells[0].v === m0(T.t.rev) && cells[2].v === p1(T.t.op) && cells[3].v === m0(T.t.spend) && cells[4].v === p1(T.t.acos) && cells[5].v === p1(T.t.tacos), [cells.map(c => c.v), T.t.rev, T.t.op, T.t.spend, T.t.acos, T.t.tacos]);
   ok('…each with its change, one short line and its trend', cells.every(c => c.chg && c.sub && c.sub.length <= 34 && c.line), cells);

@@ -108,7 +108,7 @@ const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.ab
 const specTot = (spec, label) => { const t = spec.totals.find(x => x[0] === label); return t ? t[1] : undefined; };
 
 const T = (t, cid, ag, c, sp, o, s, kw, mt) => ({ t, cid, ag, c, sp, o: o || 0, s: s || 0, i: c * 20, kw: kw || 'close-match', mt: mt || 'TARGETING_EXPRESSION_PREDEFINED' });
-const NAMES = ['ST', 'STS', 'STA', 'STA_SET_DEF', 'STA_F', 'staModel', 'renderSt', 'staLists', 'staBurnSum', 'staAsinIn', 'staRowAsins', 'staCpAsins', 'pkExportRun',
+const NAMES = ['ST', 'STS', 'STA', 'STA_SET_DEF', 'STA_F', 'staModel', 'renderSt', 'staLists', 'staPartFigs', 'staBurnSum', 'staAsinIn', 'staRowAsins', 'staCpAsins', 'pkExportRun',
   'staXlSpec', 'ngXlSpec', 'plxXlSpec', 'renderCp', 'NGS', 'renderNg', 'renderPlx', 'renderPlc', 'plxAsinHit',
   'setView: (v, s) => { ST_VIEW = v; ST_SUB = s || ST_SUB; ST_PG = 0; }', 'getLast: () => ST_LAST', 'getAllG: () => STA_ALLG', 'getCpLast: () => CP_LAST',
   'getNGLAST: () => NG_LAST', 'getPlx: () => PLX_LAST', 'setPlc: v => { PLC = v; }', 'setPlxAct: v => { PLX_ACT = v; }',
@@ -233,9 +233,10 @@ console.log('== Search Term Analysis: All terms ==');
   ok('…totals: the rows\' spend, and the boxes as the page counts them (Burning money = staBurnSum, Worth scaling, Competing paths)', near(sumOf(Sm, 'Spend'), sp)
     && near(sumOf(Sm, 'Burning money (box)'), C.staBurnSum(L.burn).sp) && sumOf(Sm, 'Worth scaling: term rows (box)') === L.scale.length && sumOf(Sm, 'Competing paths: search terms (box)') === L.groups.length
     && sumOf(Sm, 'Search terms (one row each on screen)') === groups.length, [sumOf(Sm, 'Spend'), sp, sumOf(Sm, 'Burning money (box)')].join());
-  const onStrip = k => Number(((strip($('stSum').innerHTML).match(new RegExp(k + '(?: · [^$]*?)? \\$([\\d,]+)')) || [])[1] || 'NaN').replace(/,/g, ''));
-  ok('…and the strip: money at stake and the ad spend (the strip shows whole dollars)', Math.abs(sumOf(Sm, 'Money at stake (summary)') - onStrip('Money at stake')) <= 0.5
-    && Math.abs(sumOf(Sm, 'Ad spend (summary)') - onStrip('Ad spend')) <= 0.5, strip($('stSum').innerHTML).slice(0, 120));
+  const cards = $('stParts').innerHTML.split('data-part="').slice(1).map(strip);
+  const onCard = (i, k) => Number(((cards[i].match(new RegExp(k + '(?: · [^$]*?)? \\$([\\d,]+)')) || [])[1] || 'NaN').replace(/,/g, ''));
+  ok('…and the two cards: money at stake, and each card\'s own ad spend and ad sales (the cards show whole dollars)', Math.abs(sumOf(Sm, 'Money at stake (Search terms card)') - onCard(0, 'Money at stake')) <= 0.5
+    && ['Ad spend', 'Ad sales'].every(k => Math.abs(sumOf(Sm, k + ' (Search terms card)') - onCard(0, k)) <= 0.5 && Math.abs(sumOf(Sm, k + ' (Targeting card)') - onCard(1, k)) <= 0.5), cards.join(' | '));
   // The ASIN link on a search term that is an ASIN.
   const t = $('stTable').innerHTML;
   ok('a search term that is an ASIN links to its Amazon page in a new tab, with a copy button (class sta-asin kept)',
@@ -446,11 +447,11 @@ console.log('== Stage 4: window and scope on the money tiles, dated chips, small
   C.STS.stamp++;
   C.setView('all');
   C.renderSt();
-  const sum = strip($('stSum').innerHTML), win = ' · settled 14 Oct–12 Nov · Ridhi ';
-  ok('STA strip: Money at stake, Ad spend, Ad sales and Not listed say their window and brand ("settled 14 Oct–12 Nov · Ridhi")',
-    ['Money at stake', 'Ad spend', 'Ad sales', 'Not listed'].every(k => sum.includes(k + win + '$')), sum.slice(0, 300));
+  const sum = strip($('stParts').innerHTML), win = ' · settled 14 Oct–12 Nov · Ridhi ';
+  ok('STA\'s two cards say their window and brand ("settled 14 Oct–12 Nov · Ridhi")', ['Search terms', 'Targeting'].every(k => sum.includes(k + win)), sum.slice(0, 300));
+  ok('…the small terms are in the Search terms card\'s ad spend, and named in the line under it', C.staPartFigs(C.staLists()).term.small === 12.5 && /Small terms, not listed \$13 spend · 4 terms/.test(strip($('stSum').innerHTML)), strip($('stSum').innerHTML).slice(0, 200));
   // UI 1: the page kit's Money at stake chips ("each term counted once" is in the tip)
-  ok('…Money at stake adds "+ $13 not judged" (the report\'s small terms, $12.50)', /Money at stake · [^$]*\$122 \+ \$13 not judged/.test(sum) && /each search term counted once/i.test($('stSum').innerHTML), sum.slice(0, 200));
+  ok('…Money at stake adds "+ $13 not judged" (the report\'s small terms, $12.50)', /Money at stake \$122 \+ \$13 not judged/.test(sum) && /each search term counted once/i.test($('stParts').innerHTML), sum.slice(0, 200));
   ok('…and the "Data as of" bar says it beside the figure', /Money at stake \$122 \+ \$13 in small terms not judged yet/.test(strip($('stAsOf').innerHTML)), strip($('stAsOf').innerHTML));
   const chip = k => (new RegExp(`data-win="${k}"[^>]*>([\\s\\S]*?)</button>`).exec($('stWin').innerHTML) || [])[1] || '';
   ok('the window chips show their real days: 30 days "settled 14 Oct–12 Nov", 7 days "calendar 26 Nov–2 Dec"',
@@ -661,8 +662,8 @@ console.log('== Stage 6: one page layout — Search Term Analysis, N-Gram, Place
   };
   const St = kids('paneSt'), Ng = kids('paneNgram'), Pl = kids('panePlc'), Dp = kids('paneDaypart');
   const fits = (K, key, asOf, warn) => /data-pkhead="/.test(K[0]) && K[0].includes(`"${key}"`) && K[1] === asOf && (!warn || K[2] === warn) && /pk-controls/.test(K[warn ? 3 : 2]) && K.some(x => x.includes(`data-pkfoot="${key}"`));
-  ok('Search Term Analysis: Header · Data line · the no-target warning · Controls (sticky) · At a glance · Where to act · the table · Footer', fits(St, 'st', '#stAsOf.ads-asofs', '#stTgtWarn.sta-tgtwarns.hide')
-    && St.indexOf('#stSum.sta-sum') < St.indexOf('#stBoxes.sta-boxes') && St.indexOf('#stBoxes.sta-boxes') < St.indexOf('.card.sta-tcard') && St.findIndex(x => /pkfoot/.test(x)) > St.indexOf('.card.sta-tcard'), St.join(' '));
+  ok('Search Term Analysis: Header · Data line · the no-target warning · Controls (sticky) · the two cards and the open one\'s line · Where to act · the table · Footer', fits(St, 'st', '#stAsOf.ads-asofs', '#stTgtWarn.sta-tgtwarns.hide')
+    && St.indexOf('#stParts.sta-boxes.sta-parts') > 0 && St.indexOf('#stParts.sta-boxes.sta-parts') < St.indexOf('#stSum.sta-sum.hide') && St.indexOf('#stSum.sta-sum.hide') < St.indexOf('#stBoxes.sta-boxes') && St.indexOf('#stBoxes.sta-boxes') < St.indexOf('.card.sta-tcard') && St.findIndex(x => /pkfoot/.test(x)) > St.indexOf('.card.sta-tcard'), St.join(' '));
   ok('N-Gram: Header · Data line · the no-target warning · Controls · the boxes · the table · Footer', fits(Ng, 'ngram', '#ngAsOf.ads-asofs', '#ngTgtWarn.sta-tgtwarns.hide') && Ng.findIndex(x => /pkfoot/.test(x)) > Ng.indexOf('.card.sta-tcard'), Ng.join(' '));
   ok('Placement: Header · Data line · the no-target warning · Controls · tiles · the decisions · the chart · the tables · Footer', fits(Pl, 'plc', '#plcAsOf.ads-asofs', '#plcTgtWarn.sta-tgtwarns.hide')
     && Pl.indexOf('#plxKpis.plx-kpis') < Pl.indexOf('.card.plx-chcard') && Pl.findIndex(x => /pkfoot/.test(x)) > Pl.lastIndexOf('.card.sta-tcard'), Pl.join(' '));

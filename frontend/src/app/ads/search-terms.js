@@ -8,10 +8,14 @@
  *                  campaign type, verdict, tag); the chips of every active filter (stChips); the 7-day note (stWinNote);
  *                  the data line (stMsg): window, completeness, data checks, unit costs. THE DATE WINDOW and the
  *                  PRODUCT, CAMPAIGN AND STOCK FILTERS are shared with N-Gram Analysis (ads/ngram.js).
- *   summary strip  (stSum) ad spend, sales, ACoS, orders, and the spend in terms too small to be listed.
- *   four boxes     (stBoxes) Burning money, Worth scaling, Competing paths, Review list.
- *   the view card  title, "How Sellora decides", the view switch (burn / scale / paths / all / cp) with Burning money's
- *                  own switch (by search term / by target / by word), the table (stTable) with pages, the footer.
+ *   TWO CARDS      (stParts, 23 Dec 2026) Search terms (what shoppers typed) and Targeting (the keywords, product targets and
+ *                  auto targets bid on), each with its own figures. The card that is open decides the tabs, the boxes and the
+ *                  table under it (staPart); one table on the page at a time.
+ *   one line       (stSum) the open card's spend in parts: branded and not, or by match type.
+ *   four boxes     (stBoxes) the open card's: Burning money, Worth scaling, Competing paths (or New), Review list.
+ *   the view card  title, "How Sellora decides", the open card's tabs (stViewSeg), the table (stTable) with pages, the footer.
+ *                  Search terms: burn (by search term / by word), scale, paths, all. Targeting: burn by target, tscale, tall,
+ *                  new. Campaign × Product (cp) is about products, so it stands under both cards and is part of neither.
  *   dialogs        stDlg (every change), stRl (review list + bulk-file preview), stSet (lists per brand), stLegend.
  *
  * SELLORA CHANGES NOTHING AT AMAZON. Approved changes leave as a bulk file the user uploads in the Ads console
@@ -68,9 +72,22 @@ let ST = { at: '', terms: {}, tgts: {}, ag: {}, loaded: false, extra: false, ext
   ent: null, set: null, rec: null, tset: null, trec: null, wx: {}, more: '', costs: true, costErr: '', src: {} };
 // The view, Burning money's sub-view (term / target / word), the rows of the last draw (for the export), the page and its
 // size, the sort ({ k: column, d: 1 / -1 }), the ticked rows by key, the open groups of All terms.
+// Views: Search terms' burn (sub term / word), scale, paths, all; Targeting's burn (sub target), tscale, tall, new; cp.
 let ST_VIEW = 'all', ST_SUB = 'term', ST_LAST = [], ST_PG = 0, ST_SIZE = ADS_ROWS, ST_SORT = { k: '', d: -1 };
 // The next-step chip picked under the tabs ('' = every row): neg / reduce / pause / exact / raise / hold / review.
 let ST_ACT = '';
+/* THE TWO CARDS (23 Dec 2026, vishesh: "search terms and targeting separated in sub cards"). What shoppers typed and what we bid
+ * on come from two reports of Amazon and are two kinds of row; the page used to add them up in one strip and list them behind
+ * one switch. Now each has its card. The VIEW says which card is open, so an old link ("view=burn&sub=target", Placement's
+ * "Lower keyword bids") opens the right one, and nothing new is kept in the address. */
+// The tabs of each card, by their button's data-v ('waste': Burning money by target).
+const STA_PART_TABS = { term: ['burn', 'scale', 'paths', 'all'], tgt: ['waste', 'tscale', 'tall', 'new'] };
+// The same tab in the other card (Competing paths and New have no twin: the full list).
+const STA_PART_TWIN = { burn: 'waste', scale: 'tscale', paths: 'tall', all: 'tall', cp: 'tall', waste: 'burn', tscale: 'scale', tall: 'all', new: 'all' };
+// The tab on screen, and its card: 'term', 'tgt', or '' (Campaign × Product: products, in neither).
+const staTab = () => (ST_VIEW === 'burn' && ST_SUB === 'target' ? 'waste' : ST_VIEW);
+const staPart = () => (ST_VIEW === 'cp' ? '' : STA_PART_TABS.tgt.includes(staTab()) ? 'tgt' : 'term');
+let ST_PART = 'term';   // the card open last: its tabs stay on screen with Campaign × Product
 const ST_SEL = new Map();
 const ST_OPEN = new Set();
 let ST_FT = null;
@@ -440,7 +457,7 @@ function staStSet(o, reset) {
     try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* kept for this visit */ }
     staWinShare(o.win);
   } else if (reset) STA_WIN = '30';
-  if (['burn', 'scale', 'paths', 'all', 'new', 'cp'].includes(o.view)) ST_VIEW = o.view; else if (reset) ST_VIEW = 'all';
+  if (['burn', 'scale', 'paths', 'all', 'tscale', 'tall', 'new', 'cp'].includes(o.view)) ST_VIEW = o.view; else if (reset) ST_VIEW = 'all';
   if (['term', 'target', 'word'].includes(o.sub)) ST_SUB = o.sub; else if (reset) ST_SUB = 'term';
   if (STA_ACTS.some(a => a[0] === o.act)) ST_ACT = o.act; else if (reset || 'view' in o) ST_ACT = '';
   ST_PG = 0;
@@ -702,7 +719,8 @@ function staTitlesLoad() {
 }
 function staTitlesLater() {
   if (STA_TITLES || staTitlesIn()) return;
-  setTimeout(() => staTitlesLoad().then(() => { if (!$('paneSt').classList.contains('hide')) renderSt(); }), 50);
+  // (not under the loading screen: with 60 days picked the page still waits for that report, and draws itself when it is in)
+  setTimeout(() => staTitlesLoad().then(() => { if (!$('paneSt').classList.contains('hide') && !adsKit(() => adsLoadShown('st'))) renderSt(); }), 50);
 }
 // A product's title, when Listing Health has it.
 const staTitle = a => {
@@ -1228,7 +1246,7 @@ function staTermNegated(b, r, rlOpen) {
   return '';
 }
 
-/* THE VERDICT of one keyword or target: the bid line. Listed in Burning money "by target" when it burns, and the place
+/* THE VERDICT of one keyword or target: the bid line. Listed in the Targeting card's tables, and the place
  * every term's "lower / raise the bid" points to. */
 function staTgtVerdict(g, info, P) {
   const ln = g.ln;
@@ -1673,7 +1691,7 @@ function staWords(b, M, mine, P, info, rlOpen, bAgg, o) {
  * once) — built from the rows' own parents, asins and campaign IDs, titled from Listing Health where Sellora has the title;
  * and a stock chip (out of stock / under 15 days of FBA stock). A search term belongs to an ad group, so it shows under every
  * product in that ad group. A filter never changes a verdict (each is judged on the whole brand); it narrows what is shown:
- * the summary strip, the boxes, the tables, the n-grams, Plan my moves and Export. By word and the n-grams are summed again
+ * the two cards, the boxes, the tables, the n-grams, Plan my moves and Export. By word and the n-grams are summed again
  * over the terms that pass (staView). */
 const STA_F = { par: new Set(), asin: new Set(), cp: new Set(), stock: '' };
 const STA_F_LOW = 15;   // "under 15 days" of FBA stock (out of stock included)
@@ -1774,9 +1792,25 @@ function staPass() {
     if (r.type === 'word') return !fMt && !fCt && (!fTag || (fTag === 'brand' && r.protect === 'brand term')) && staVPass(r, fV);
     if (fMt && staMtGroup(r.mt) !== fMt) return false;
     if (fCt && (r.ai && r.ai.ctype) !== fCt) return false;
-    if (fTag && !(r.tagSet && r.tagSet.has(fTag))) return false;
+    if (fTag && !(r.type === 'target' ? staTgtTag(r, fTag) : r.tagSet && r.tagSet.has(fTag))) return false;
     return staVPass(r, fV);
   };
+}
+// Does a keyword or target carry a tag of the Tag filter? The same rules as a search term's tags (staModelBrand), read from
+// the keyword itself.
+function staTgtTag(g, tag) {
+  const P = ((STM || {}).protect || {})[g.brand], ai = g.ai || {}, kw = g.kw || '', tk = staKey(kw);
+  if (!P) return false;
+  if (tag === 'brand') return !!g.brandTerm;
+  if (tag === 'leak') return !!g.brandTerm && g.sp > 0 && !staBrandCp(ai.cn, P);
+  if (tag === 'product') return !!(ai.types && ai.types.has(tk));
+  if (tag === 'main') return (P.brandOrders.get(tk) || 0) >= STA.MAIN_ORDERS;
+  if (tag === 'season') return !!staSeasonOf(kw);
+  if (tag === 'new') return !!(ai.isNew || ai.launch || (g.ent && g.ent.made && !staStarted(g.ent.made, STA.AGE_DAYS)));
+  if (tag === 'halo') return ai.own != null && ai.own < STA.HALO;
+  const m = /^asin(?:-expanded)?\s*=\s*"?([a-z0-9]{10})"?$/i.exec(kw.trim()), a = m && m[1].toLowerCase();
+  if (!a) return false;
+  return tag === 'own' ? P.own.has(a) : tag === 'sister' ? P.sister.has(a) && !P.own.has(a) : tag === 'comp' ? !P.own.has(a) && !P.sister.has(a) : false;
 }
 // Stage 5's More filters, one test for Search Term Analysis and N-Gram Analysis: at least this many impressions; an ACoS
 // from–to (%; a row with spend and no sales has no ceiling, so it passes a "from" and fails a "to"; one with neither, no);
@@ -1814,6 +1848,12 @@ function staMoreTxt(ids) {
 // The verdict filter.
 function staVPass(r, v) {
   if (!v) return true;
+  if (r.type === 'target') {   // a keyword or target keeps no badges of its own: read from what the table shows (staTgtShow)
+    if (v === 'act') return staTgtAct(r);
+    if (v === 'check') return !!r.bad;
+    if (v === 'hold') return !staTgtAct(r) && !!r.hold && !r.bad;
+    if (v === 'ok') return staTgtShow(r).badges.some(b => b[1] === 'ok');
+  }
   if (v === 'act') return !!r.act;
   if (v === 'burn') return r.cat === 'burn';
   if (v === 'scale') return r.cat === 'scale';
@@ -1823,13 +1863,14 @@ function staVPass(r, v) {
   if (v === 'ok') return (r.badges || []).some(b => b[1] === 'ok');
   return true;
 }
-// Is the search, the minimum spend or one of the Filters on? Then the cards are the rows that pass them (staAdTotals).
+// Is the search, the minimum spend or one of the Filters on? Then the cards are the rows that pass them (staPartFigs).
 const staNarrow = () => !!($('stFilter').value.trim() || Number($('stMinSpend').value) > 0 || staMoreN());
 // What each view lists, after the filters (the product, campaign and stock ones through staView).
 function staLists() {
   const M = staModel(), V = staView(M), ok = staPass();
   const all = V.rows.filter(ok);
   const okp = V.f ? r => V.f(r) && ok(r) : ok;
+  const tgts = V.tgAll.filter(ok);   // every keyword and target, with or without a verdict
   const groups = M.groups.map(g => Object.assign({}, g, { shown: g.paths.filter(okp) }))
     .filter(g => g.shown.some(r => r.role === 'other'));
   return {
@@ -1838,6 +1879,7 @@ function staLists() {
     burnTgt: V.tgRows.filter(g => g.cat === 'burn' || g.cat === 'watch').filter(ok),
     words: V.words.filter(ok),
     scale: all.filter(r => r.cat === 'scale'),
+    tgts, scaleTgt: tgts.filter(g => g.cat === 'scale'),
     groups,
   };
 }
@@ -1845,7 +1887,7 @@ function staLists() {
 /* ---------- sorting and pages ---------- */
 // A column with no value returns null (no sales → no ACoS; no clicks → no CVR or CPC): it sorts last in both directions.
 const STA_SORTS = {
-  stake: r => r.stake || 0, sp: r => r.sp, s: r => r.s, acos: r => (r.acos == null ? null : r.acos), o: r => r.o, c: r => r.c,
+  stake: r => r.stake || (r.type === 'target' && r.burned) || 0, sp: r => r.sp, s: r => r.s, acos: r => (r.acos == null ? null : r.acos), o: r => r.o, c: r => r.c,
   cvr: r => (r.c > 0 ? r.o / r.c : null), cpc: r => (r.cpc == null ? null : r.cpc), i: r => r.i || 0, term: r => staLow(r.term),
 };
 // Compare two sort values in direction d (1 up, −1 down); an empty value (null, undefined, NaN, '') always last.
@@ -2207,12 +2249,16 @@ function renderSt() {
     adsKit(() => tdyAfterChange());                             // … and the Today page (ads/today.js)
     return;
   }
-  const isCp = ST_VIEW === 'cp';
+  const isCp = ST_VIEW === 'cp', tab = staTab();
+  ST_PART = staPart() || ST_PART;
+  // The open card's tabs, and Campaign × Product.
   $('stViewSeg').querySelectorAll('[data-v]').forEach(x => {
-    x.classList.toggle('on', x.dataset.v === ST_VIEW);
-    x.setAttribute('aria-selected', x.dataset.v === ST_VIEW ? 'true' : 'false');
+    x.classList.toggle('hide', x.dataset.v !== 'cp' && !STA_PART_TABS[ST_PART].includes(x.dataset.v));
+    x.classList.toggle('on', x.dataset.v === tab);
+    x.setAttribute('aria-selected', x.dataset.v === tab ? 'true' : 'false');
   });
-  $('stBurnSeg').classList.toggle('hide', ST_VIEW !== 'burn');
+  $('stFilter').placeholder = ST_PART === 'tgt' ? 'Keyword, target, campaign or ASIN' : 'Search term, campaign or ASIN';
+  $('stBurnSeg').classList.toggle('hide', tab !== 'burn');
   $('stBurnSeg').querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x.dataset.s === ST_SUB));
   $('stCpShow').classList.toggle('hide', !isCp);
   $('stCpTarget').classList.toggle('hide', !isCp);
@@ -2232,7 +2278,7 @@ function renderSt() {
   $('stMoreN').classList.toggle('hide', !nF);
   // Nothing read yet: loading (with its try), or the error and "Try again" — never "No search terms yet" for a failed read.
   if (!staHave() && !isCp) {
-    staNotLoaded({ tab: 'st', msg: 'stMsg', table: 'stTable', foot: 'stFoot', clear: ['stBoxes', 'stSum'] });
+    staNotLoaded({ tab: 'st', msg: 'stMsg', table: 'stTable', foot: 'stFoot', clear: ['stParts', 'stBoxes', 'stSum'] });
     $('stTitle').textContent = 'Search terms';
     $('stSub').textContent = '';
     staActBar(null);
@@ -2243,7 +2289,7 @@ function renderSt() {
   const haveAny = ['SP', 'CPC'].some(b => ((ST.terms[b] || {}).rows || []).length || ((ST.tgts[b] || {}).rows || []).length
     || (ST.set && ST.set.d && ST.set.d[b]));
   if (!haveAny && !isCp) {
-    ['stBoxes', 'stSum', 'stTable'].forEach(id => { $(id).innerHTML = ''; });
+    ['stParts', 'stBoxes', 'stSum', 'stTable'].forEach(id => { $(id).innerHTML = ''; });
     $('stTable').innerHTML = `<tbody><tr><td class="sta-state">${adsKit(() => pkEmpty({ title: 'No search terms yet', why: 'The nightly run has not collected any search-term data yet. Nothing is suggested until it does.', acts: [['Try again', 'data-staretry="1"']] }))}</td></tr></tbody>`;
     $('stTitle').textContent = 'No search terms yet';
     $('stSub').textContent = '';
@@ -2270,6 +2316,7 @@ function renderSt() {
   if (ST_ACT && vr) {
     const f = r => staActOf(r) === ST_ACT;
     L = Object.assign({}, L, { burn: L.burn.filter(f), burnTgt: L.burnTgt.filter(f), words: L.words.filter(f), scale: L.scale.filter(f), all: L.all.filter(f),
+      tgts: L.tgts.filter(f), scaleTgt: L.scaleTgt.filter(f),
       groups: L.groups.filter(g => g.shown.some(r => r.role === 'other' && f(r))) });
   }
   if (ST_VIEW === 'new') staDrawNew(L);
@@ -2278,7 +2325,8 @@ function renderSt() {
     $('stSub').textContent = 'One row per campaign, ad group and SKU over 30 days, with whether the ad runs, its FBA stock and a verdict. Advice only.'
       + (staWin() !== '30' ? ' Always 30 days, whatever the date window above (its own report).' : '');
     renderCp();
-  } else if (ST_VIEW === 'burn' && ST_SUB === 'target') staDrawBurnTgt(L);
+  } else if (tab === 'waste') staDrawBurnTgt(L);
+  else if (tab === 'tscale' || tab === 'tall') staDrawTgts(L);
   else if (ST_VIEW === 'burn' && ST_SUB === 'word') staDrawWords(L);
   else if (ST_VIEW === 'burn') staDrawBurn(L);
   else if (ST_VIEW === 'scale') staDrawScale(L);
@@ -2295,14 +2343,14 @@ function renderSt() {
 // words), not Competing paths, New or Campaign × Product.
 function staGridTot() {
   if (ST_VIEW === 'all') return Object.assign(pkSumFigs(ST_LAST), { n: STA_ALLG.length, what: STA_ALLG.length === 1 ? 'search term' : 'search terms' });
-  if (ST_VIEW === 'scale' || (ST_VIEW === 'burn' && ST_SUB !== 'word')) {
-    const what = ST_VIEW === 'burn' && ST_SUB === 'target' ? 'keywords and targets' : 'term rows';
+  if (['scale', 'tscale', 'tall'].includes(ST_VIEW) || (ST_VIEW === 'burn' && ST_SUB !== 'word')) {
+    const what = staPart() === 'tgt' ? 'keywords and targets' : 'term rows';
     return Object.assign(pkSumFigs(ST_LAST), { n: ST_LAST.length, what });
   }
   return null;
 }
 // The bar's parts that need the model: the filter lists, the chips (every active filter, Search Term Analysis's own
-// included), the 7-day note, and the line under "At a glance".
+// included), the 7-day note, and the line under "Search terms and targeting".
 function staStBar(L) {
   const M = L.M;
   staPfBar('stPf', 'st', M, M.brands);
@@ -2314,8 +2362,9 @@ function staStBar(L) {
   if (min) ex.push({ k: 'min', t: 'Min spend', v: staMoney0(min) });
   [['stFMt', 'Match type'], ['stFCt', 'Campaign type'], ['stFV', 'Verdict'], ['stFTag', 'Tag']].forEach(([id, t]) => { if ($(id).value) ex.push({ k: 'sel:' + id, t, v: staOptText(id) }); });
   staMoreTxt(STA_MORE_ST).forEach(([k, t, v]) => ex.push({ k, t, v }));
-  staFChips('stChips', L.all.length, M.rows.length, ex);
-  $('stSumSub').textContent = (L.narrow ? 'the listed search terms your search and filters leave' : staFOn() ? 'the products, campaigns and stock picked' : 'every keyword and target of the brands in view') + ' · ' + staWindowTxt(M);
+  if (ST_PART === 'tgt') staFChips('stChips', L.tgts.length, M.tgAll.length, ex, ADS_UNITS.tgts);
+  else staFChips('stChips', L.all.length, M.rows.length, ex);
+  $('stSumSub').textContent = (L.narrow ? 'what your search and filters leave' : staFOn() ? 'the products, campaigns and stock picked' : 'everything of the brands in view') + ' · ' + staWindowTxt(M);
 }
 
 /* ---------- Snooze and Dismiss (23 Dec 2026, ads/ads-marks.js) ----------
@@ -2332,10 +2381,10 @@ function staMarksOut(L) {
   STA_HID = 0;
   if (!mkAny()) return L;
   const seen = r => !staMarkOf(r);
-  const X = Object.assign({}, L, { burn: L.burn.filter(seen), burnTgt: L.burnTgt.filter(seen), words: L.words.filter(seen), scale: L.scale.filter(seen),
+  const X = Object.assign({}, L, { burn: L.burn.filter(seen), burnTgt: L.burnTgt.filter(seen), words: L.words.filter(seen), scale: L.scale.filter(seen), scaleTgt: L.scaleTgt.filter(seen),
     groups: L.groups.map(g => Object.assign({}, g, { shown: g.shown.filter(r => r.role !== 'other' || seen(r)) })).filter(g => g.shown.some(r => r.role === 'other')) });
   const was = staViewRows(L), now = staViewRows(X);
-  if (was && ST_VIEW !== 'all') STA_HID = was.length - now.length;
+  if (was && ST_VIEW !== 'all' && ST_VIEW !== 'tall') STA_HID = was.length - now.length;
   return X;
 }
 // "Snooze" and "Dismiss" under a row's next step; for one that is put away: by whom, until when, and Undo.
@@ -2353,14 +2402,14 @@ function staMarkRows(rows, act) {
 
 /* ---------- the next-step chips ---------- */
 // The suggestions, each in its own unit: rows = term rows with a next step (the All view's action chips add up to it), tgts =
-// keywords / targets with a next step (By target), words = words to negate (By word). { rows, tgts, words }.
+// keywords / targets with a next step (the Targeting card), words = words to negate (By word). { rows, tgts, words }.
 function staActCount(L) {
   return { rows: L.all.filter(r => r.act).length,
-    tgts: L.burnTgt.filter(g => g.next && g.next !== 'limit' && g.next !== 'lowstock' && !g.rl).length,
+    tgts: L.tgts.filter(staTgtAct).length,
     words: L.words.filter(w => w.act).length };
 }
 // What the chips count in each view.
-const staViewUnit = () => (ST_VIEW === 'burn' ? (ST_SUB === 'target' ? ADS_UNITS.tgts : ST_SUB === 'word' ? ADS_UNITS.words : ADS_UNITS.rows) : ADS_UNITS.rows);
+const staViewUnit = () => (staPart() === 'tgt' ? ADS_UNITS.tgts : ST_VIEW === 'burn' && ST_SUB === 'word' ? ADS_UNITS.words : ADS_UNITS.rows);
 const STA_ACTS = [['neg', 'Negative'], ['reduce', 'Lower bid'], ['pause', 'Pause'], ['exact', 'Add exact'], ['raise', 'Raise bid'], ['hold', 'Watch / hold'], ['review', 'In review']];
 // The rows the chips count in this view; null for the views without chips.
 function staViewRows(L) {
@@ -2368,6 +2417,8 @@ function staViewRows(L) {
   if (ST_VIEW === 'scale') return L.scale;
   if (ST_VIEW === 'paths') return L.groups.flatMap(g => g.shown.filter(r => r.role === 'other'));
   if (ST_VIEW === 'all') return L.all;
+  if (ST_VIEW === 'tscale') return L.scaleTgt;
+  if (ST_VIEW === 'tall') return L.tgts;
   return null;
 }
 // The chip a row belongs to: its next step, or in review, or watch / hold.
@@ -2384,7 +2435,7 @@ function staActOf(r) {
   return 'hold';
 }
 // Can this row be ticked into the review list?
-const staCanTick = r => staMarkOf(r) ? false : r.type === 'target' ? !!(r.next && !/limit|lowstock/.test(r.next) && !r.rl) : !!r.act;
+const staCanTick = r => staMarkOf(r) ? false : r.type === 'target' ? staTgtAct(r) : !!r.act;
 function staActBar(rows) {
   const bar = $('stActBar');
   if (!rows) { bar.classList.add('hide'); bar.innerHTML = ''; return; }
@@ -2393,7 +2444,7 @@ function staActBar(rows) {
   rows.forEach(r => { const a = staActOf(r); n[a] = (n[a] || 0) + 1; });
   if (ST_ACT && !n[ST_ACT]) ST_ACT = '';
   // Burning money by search term: each chip also says the money it burns (staBurnSum) — together they are the box's figure.
-  // By target and By word count keywords / words, not the box's term rows, and their own spend is not Burning money (30 Nov
+  // The Targeting card and By word count keywords / words, not the Search terms box's term rows, and their own spend is not Burning money (30 Nov
   // audit: "Pause $26" read against a plan move of $322): counts only there, in their unit, said on the bar.
   const unit = staViewUnit(), termRows = unit === ADS_UNITS.rows;
   const money = ST_VIEW === 'burn' && termRows ? staBurnSum(rows) : null;
@@ -2657,78 +2708,95 @@ function staStatus(id, o) {
   return S;
 }
 
-// The strip's ad spend, sales, orders and clicks (the Excel file's too). With the search, the minimum spend or a Filter on
-// (22 Dec 2026: the strip kept the whole account's figures whatever was searched): the term rows that pass, as the table under
-// it adds up. Under the product, campaign and stock filters alone: the keywords and targets of the ad groups they pick. Else
-// the brand totals, from the one place every Ads page reads them (ads/ads-numbers.js).
-function staAdTotals(L) {
-  const V = L.V || staView(L.M), rows = L.narrow ? L.all : V.on ? V.tgAll : null;
-  if (!rows) return adsBrandTotals(L.M).all;
-  const t = { sp: 0, s: 0, o: 0, c: 0 };
-  rows.forEach(x => ['sp', 's', 'o', 'c'].forEach(k => { t[k] += x[k] || 0; }));
-  return t;
+/* ---------- the two cards: Search terms and Targeting (23 Dec 2026) ----------
+ * WHY THEIR TOTALS ARE NEARLY, NOT EXACTLY, THE SAME: they are two reports of Amazon over the same clicks, one split by what
+ * shoppers typed, one by the keyword or target that caught it. So the two cards are never added up, and a small gap between
+ * them is said behind the i. The small search terms (under 3 clicks and no order) are in the Search terms card's spend, so the
+ * two can be compared; they are not in its table, and their clicks are not kept (hence no Clicks on that card). */
+// The figures of each card. No filter: Targeting is the brand totals, from the one place every Ads page reads them
+// (ads/ads-numbers.js); Search terms its listed rows and the small terms. Under the search or a filter: the rows that pass, as
+// the table under it adds up; the small terms, a total per brand, cannot be filtered and are left out.
+// { on (filtered), term: { sp, s, o, c, n (rows), nT (search terms), small, smallN }, tgt: { sp, s, o, c, n } }.
+function staPartFigs(L) {
+  const V = L.V || staView(L.M), on = !!(V.on || L.narrow), Sm = staSmall(L);
+  const sum = rows => {
+    const t = { sp: 0, s: 0, o: 0, c: 0, n: rows.length };
+    rows.forEach(x => ['sp', 's', 'o', 'c'].forEach(k => { t[k] += x[k] || 0; }));
+    return t;
+  };
+  const term = sum(L.all), tgt = on ? sum(L.tgts) : Object.assign({}, adsBrandTotals(L.M).all, { n: L.tgts.length });
+  term.nT = new Set(L.all.map(r => r.brand + '|' + r.tk)).size;
+  term.small = on ? 0 : Sm.sp;
+  term.smallN = on ? 0 : Sm.n;
+  term.sp += term.small;
+  return { on, term, tgt };
 }
-// The summary strip: the Sponsored Products figures of the brands in view, or of what the search and filters leave, and what
-// is not listed.
+// The two cards. Each: its name and what it is, five figures, how many rows and suggestions, and a press opens its table.
+function staParts(L) {
+  const F = staPartFigs(L), act = staActCount(L), open = staPart();
+  const scope = adsScope(L.M, F.on ? 'filtered' : '');
+  const stake = staStake(L.burn, L.groups.map(g => ({ prov: g.provisional, rows: g.shown })));
+  const fig = (k, v, tip, sub, cls) => `<div${cls ? ` class="${cls}"` : ''} title="${staEsc(tip)}"><small>${k}</small><b>${v}</b>${sub || ''}</div>`;
+  const money = v => adsKit(() => pkShort(v)) || staMoney0(v);
+  const four = (t, what) => fig('Ad spend', money(t.sp), `Ad spend of ${what}.`) + fig('Ad sales', money(t.s), `Sales Amazon credits to the ads of ${what}.`)
+    + fig('ACoS', t.s > 0 ? staPct(t.sp / t.s * 100) : '—', 'Ad spend ÷ ad sales: how much of each sale went to ads.') + fig('Orders', staInt(t.o), `Orders Amazon credits to the ads of ${what}.`);
+  const n = (v, one, many) => `<b>${staInt(v)}</b> ${v === 1 ? one : many}`;
+  const card = (p, c, icon, name, what, tip, figs, line) => `
+    <button type="button" class="adx-box sta-box sta-part${open === p ? ' on' : ''}" data-part="${p}" aria-pressed="${open === p}" style="--c:${c};--adx-glow:.10;grid-column:span 2" title="${staEsc(tip)}">
+      <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span><span><b class="sta-part-t">${name}</b>${scope}</span></div>
+      <div class="sta-part-w">${what}</div>
+      <div class="sta-figs sta-part-f">${figs}</div>
+      <div class="sta-part-n"><span>${line}</span><span class="sta-part-go">${open === p ? 'Open below' : 'Open'} ${open === p ? '↓' : '→'}</span></div>
+    </button>`;
+  $('stParts').innerHTML = card('term', 'var(--brand)', '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 'Search terms', 'What shoppers typed',
+    'What shoppers typed before they clicked your ad. Here you add negatives, and new exact keywords.',
+    four(F.term, F.on ? 'the listed search terms your filters leave' : 'every search term, the small ones included')
+      + fig('Money at stake', money(stake.firm), 'Spend Sellora suggests stopping or moving, each search term counted once: the larger of its Burning money and its Competing paths overlap cost, so the boxes below add up to more.'
+        + (stake.prov >= 1 ? ` The ${staMoney0(stake.prov)} beside it is overlap cost against a provisional lead: it firms up once a unit cost or a target ACoS is set.` : ''),
+        adsKit(() => pkStakeChips(stake.prov, F.term.small)), 'sta-stake'),
+    `${n(F.term.nT, 'search term', 'search terms')} · ${n(act.rows, 'suggestion', 'suggestions')}`)
+    + card('tgt', 'var(--accent)', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>', 'Targeting', 'Keywords and product targets you bid on',
+      'What you bid on: your keywords, product targets and Amazon\'s auto targets. Here you change bids, and pause.',
+      four(F.tgt, F.on ? 'the keywords and targets your filters leave' : 'every keyword and target') + fig('Clicks', staInt(F.tgt.c), 'Clicks on the ads of these keywords and targets.'),
+      `${n(F.tgt.n, 'keyword or target', 'keywords and targets')} · ${n(act.tgts, 'suggestion', 'suggestions')}`);
+}
+// The open card's one line: its ad spend in parts that add up to it. Search terms: branded, non-branded, the small terms, and
+// the brand leaks. Targeting: by match type. The notes (sta-dash) are behind the i. Nothing with Campaign × Product.
 function staSummary(L) {
-  const M = L.M, V = L.V || staView(M), on = V.on || L.narrow, rows = L.narrow ? L.all : V.rows;
-  const { sp, s, o, c } = staAdTotals(L);
-  // The small terms (not listed) are kept only as a total per brand: under any filter they are left out.
-  const Sm = staSmall(L), tail = on ? 0 : Sm.sp, tailN = on ? 0 : Sm.n;
-  const scope = L.narrow ? 'the listed search terms your search and filters leave' : V.on ? 'the products, campaigns and stock picked' : 'all keywords and targets of the brands in view';
-  // Same-SKU sales: the advertised product itself, where Amazon reports it per search term (os); the rest is other products
-  // bought after the click.
-  let osS = 0, osAll = 0, osN = 0;
-  rows.forEach(r => { if (r.os != null) { osN++; osS += r.os || 0; osAll += r.s || 0; } });
-  // Suggestions in ONE unit (30 Nov audit: "403 suggestions" against action chips adding to 277): term rows with a next step,
-  // what the All view's action chips add up to. The keyword / target and word suggestions are their own units, said apart.
-  const act = staActCount(L);
-  const cell = (k, v, tip, cls, sub) => `<div${cls ? ` class="${cls}"` : ''}${tip ? ` title="${staEsc(tip)}"` : ''}><small>${k}</small><b>${v}</b>${sub ? `<em class="sta-sumsub">${sub}</em>` : ''}</div>`;
-  const { firm: atStake, prov: provStake } = staStake(L.burn, L.groups.map(g => ({ prov: g.provisional, rows: g.shown })));
-  const cards = L.burn.reduce((t, r) => t + (r.burned || 0), 0) + L.groups.reduce((t, g) => t + g.shown.filter(r => r.role === 'other').reduce((u, r) => u + (r.excess || 0), 0), 0);
-  // Branded / non-branded / small terms not listed / other: four parts that add up to the ad spend and the ad sales
-  // (18 Nov audit: the two shares left out the small terms, so their ACoS looked far better than the whole). The small
-  // terms have no order by definition; "other" is what the keyword report counts and the search-term report does not.
-  const br = { sp: 0, s: 0 }, nb = { sp: 0, s: 0 }, lk = { n: 0, sp: 0 };
-  rows.forEach(r => {
-    const t = r.tagSet && r.tagSet.has('brand') ? br : nb;
-    t.sp += r.sp || 0; t.s += r.s || 0;
-    if (r.tagSet && r.tagSet.has('leak')) { lk.n++; lk.sp += r.sp || 0; }
-  });
-  const ot = { sp: sp - br.sp - nb.sp - tail, s: s - br.s - nb.s };
+  staParts(L);
+  const F = staPartFigs(L), el = $('stSum'), p = staPart();
   const ac = t => t.s > 0 ? staPct(t.sp / t.s * 100) : '—';
-  const stakeTip = 'Spend Sellora suggests stopping or moving, each search term counted once — the larger of its Burning money and its Competing-paths overlap cost, so the boxes below add up to more. '
-    + (provStake >= 1 ? `The ${staMoney0(provStake)} under it is overlap cost against a provisional lead (no unit cost or target to prove the lead profitable): it firms up once costs or a target are set. ` : '')
-    + 'Only what is listed under the filters.';
-  // Window and scope on each money cell (Stage 4): "Money at stake · settled 14 Oct–12 Nov · both brands", "filtered" under
-  // the search and the filters. Beside Money at stake, the small terms' spend not judged yet (when known).
-  const sc = adsScope(M, on ? 'filtered' : '');
-  // One big figure and two small chips (the page kit's Money at stake, the same on the Overview): "+ $X provisional" and
-  // "+ $Y not judged" (the small terms; not under the filters, where they cannot be split). The figures as before.
-  const stakeSub = adsKit(() => pkStakeChips(provStake, tail));
-  $('stSum').innerHTML = cell('Money at stake' + sc, adsKit(() => pkShort(atStake)) || staMoney0(atStake), stakeTip, 'sta-stake', stakeSub)
-    + cell('Ad spend' + sc, staMoney0(sp), `Ad spend of ${scope}, this window`)
-    + cell('Ad sales' + sc, staMoney0(s), `Sales Amazon credits to the ads of ${scope}, this window.`
-      + (osN ? ` Same SKU: ${staMoney0(osS)} of the ${staMoney0(osAll)} sales of the listed search terms that report it were the advertised product itself; the rest are other products bought after the click.` : ''),
-      '', osN ? `${staMoney0(osS)} same SKU` : '')
-    + cell('ACoS', s > 0 ? staPct(sp / s * 100) : '—', 'Ad spend ÷ ad sales: how much of each sale went to ads.')
-    + cell('Orders', staInt(o), `Orders Amazon credits to the ads of ${scope}.`) + cell('Clicks', staInt(c), `Clicks on the ads of ${scope}.`)
-    + cell('Term rows', staInt(rows.length), on ? `Term rows (a search term in one ad group) ${L.narrow ? 'your search and filters leave' : 'of the ad groups picked, listed one by one'}, of ${staInt(M.rows.length)} in all.${V.on ? ' ' + STA_F_TIP : ''}` : 'Term rows: a search term in one ad group, listed one by one', '', on ? `of ${staInt(M.rows.length)}` : 'a term × its ad group')
-    + cell('Suggestions', staInt(act.rows), `Term rows (a search term in one ad group) with a next step, after the filters — what the action chips of Every search term add up to (Negative, Lower bid, Pause, Add exact, Raise bid). `
-      + `Besides them: ${staInt(act.tgts)} keyword / target suggestion${act.tgts === 1 ? '' : 's'} (Burning money → By target) and ${staInt(act.words)} word suggestion${act.words === 1 ? '' : 's'} (By word), each in its own unit, never added in. `
-      + `The boxes below count term rows and competing-path groups (a group holds several paths, and a term can be in more than one box), so they add up differently. Boxes together: ${staMoney0(cards)} before each term is counted once.`, '',
-      'term rows')
-    + (L.narrow ? cell('Not listed', '—', 'The small terms (fewer than 3 clicks and no order) are kept only as a total per brand, so they cannot be searched or filtered: they are left out here.', '', 'cannot be searched')
-      : V.on ? cell('Not listed', '—', 'The small terms (fewer than 3 clicks and no order) are not split by product or campaign, so they are left out under these filters.', '', 'not split by product')
-      : cell('Not listed' + sc, staMoney0(tail), `${staInt(tailN)} terms with fewer than 3 clicks and no order, too small to list one by one. Their recurring words appear in Burning money → By word.`, '', `${staInt(tailN)} small terms`))
-    + `<div class="sta-bline"><span title="Search terms holding a brand term from Lists &amp; settings"><b>Branded</b> ${staMoney0(br.sp)} spend · ACoS ${ac(br)}</span>`
-    + `<span title="Listed search terms without a brand term"><b>Non-branded</b> ${staMoney0(nb.sp)} spend · ACoS ${ac(nb)}${tail > 0 && nb.s > 0 ? ` <span class="sta-dash">(${staPct((nb.sp + tail) / nb.s * 100)} with the small terms)</span>` : ''}</span>`
-    + (tail > 0 ? `<span title="Fewer than 3 clicks and no order: no sales by definition, nearly all non-branded"><b>Small terms, not listed</b> ${staMoney0(tail)} spend · no orders</span>` : '')
-    + (Math.abs(ot.sp) >= 1 || Math.abs(ot.s) >= 1 ? `<span class="sta-dash" title="Amazon's keyword-and-target report and its search-term report never match to the cent; this is the difference, so the parts add up to the ad spend">Report difference ${ot.sp < 0 ? '−' : ''}${staMoney0(Math.abs(ot.sp))} spend · ${ot.s < 0 ? '−' : ''}${staMoney0(Math.abs(ot.s))} sales</span>` : '')
-    + `<span class="sta-dash">= ${staMoney0(sp)} ad spend</span>`
-    + (lk.n ? `<span class="sta-bad">${staInt(lk.n)} brand term${lk.n === 1 ? '' : 's'} paid for outside brand campaigns · ${staMoney0(lk.sp)}</span><button type="button" class="sta-btn dim sm" data-leaks="1">Show them</button>`
-      : `<span class="sta-dash">${on ? 'No brand leaks among these terms' : 'No brand leaks: brand searches run only in brand campaigns'}</span>`)
-    + `<span class="sta-dash" title="Brand terms are set per brand in Lists &amp; settings. A brand campaign has a brand term, 'brand', 'branded' or 'defense' in its name.">brand terms from Lists &amp; settings</span></div>`;
+  const part = (name, t, tip, more) => `<span title="${staEsc(tip)}"><b>${name}</b> ${staMoney0(t.sp)} spend · ACoS ${ac(t)}${more || ''}</span>`;
+  const gap = Math.abs(F.term.sp - F.tgt.sp), gapS = Math.abs(F.term.s - F.tgt.s);
+  const two = `<span class="sta-dash">The two cards show the same clicks in two ways, from two reports of Amazon: what shoppers typed, and the keyword or target that caught it. So never add them up. `
+    + (F.on ? 'Under a search or filter each card counts only its own rows that match, so their totals can be far apart.'
+      : gap < 1 && gapS < 1 ? 'Their totals are the same here.' : `Their totals should be close, not equal: here ${staMoney0(gap)} of ad spend and ${staMoney0(gapS)} of ad sales apart.`) + '</span>'
+    + '<span class="sta-dash">A lower or higher bid belongs to the keyword or target, so it shows there and beside the search terms it caught. It is one change, sent once.</span>';
+  let html = '';
+  if (p === 'term') {
+    const br = { sp: 0, s: 0 }, nb = { sp: 0, s: 0 }, lk = { n: 0, sp: 0 }, own = { s: 0, all: 0, n: 0 };
+    L.all.forEach(r => {
+      const t = r.tagSet && r.tagSet.has('brand') ? br : nb;
+      t.sp += r.sp || 0; t.s += r.s || 0;
+      if (r.tagSet && r.tagSet.has('leak')) { lk.n++; lk.sp += r.sp || 0; }
+      // Same-SKU sales: the advertised product itself, where Amazon reports it per search term (os).
+      if (r.os != null) { own.n++; own.s += r.os || 0; own.all += r.s || 0; }
+    });
+    html = part('Branded', br, 'Search terms holding a brand term from Lists & settings') + part('Non-branded', nb, 'Listed search terms without a brand term')
+      + (F.term.small > 0 ? `<span title="Fewer than 3 clicks and no order: too small to list one by one. Their recurring words are in Burning money, By word."><b>Small terms, not listed</b> ${staMoney0(F.term.small)} spend · ${staInt(F.term.smallN)} terms, no orders</span>` : '')
+      + (lk.n ? `<span class="sta-bad">${staInt(lk.n)} brand term${lk.n === 1 ? '' : 's'} paid for outside brand campaigns · ${staMoney0(lk.sp)}</span><button type="button" class="sta-btn dim sm" data-leaks="1">Show them</button>`
+        : `<span class="sta-dash">${F.on ? 'No brand leaks among these terms' : 'No brand leaks: brand searches run only in brand campaigns'}</span>`)
+      + two + (F.on ? '<span class="sta-dash">The small terms (fewer than 3 clicks and no order) are kept only as a total per brand, so they cannot be searched or filtered: they are left out here.</span>' : '')
+      + (own.n ? `<span class="sta-dash">${staMoney0(own.s)} of the ${staMoney0(own.all)} sales of the listed search terms that report it were the advertised product itself (same SKU); the rest are other products bought after the click.</span>` : '')
+      + '<span class="sta-dash" title="Brand terms are set per brand in Lists &amp; settings. A brand campaign has a brand term, \'brand\', \'branded\' or \'defense\' in its name.">Brand terms come from Lists &amp; settings.</span>';
+  } else if (p === 'tgt') {
+    const by = {};
+    L.tgts.forEach(g => { const k = staMtGroup(g.mt), t = by[k] || (by[k] = { sp: 0, s: 0 }); t.sp += g.sp || 0; t.s += g.s || 0; });
+    html = [['exact', 'Exact', 'Exact keywords'], ['phrase', 'Phrase', 'Phrase keywords'], ['broad', 'Broad', 'Broad keywords'], ['auto', 'Auto', 'Amazon\'s auto targets: close match, loose match, substitutes, complements'],
+      ['pt', 'Products and categories', 'Product and category targets']].filter(([k]) => by[k]).map(([k, name, tip]) => part(name, by[k], tip)).join('') + two;
+  }
+  el.classList.toggle('hide', !html);
+  el.innerHTML = html ? `<div class="sta-bline">${html}</div>` : '';
 }
 
 /* THE NO-TARGET WARNING, one piece for Search Term Analysis, N-Gram and Placement: per brand with neither unit costs nor a
@@ -2755,15 +2823,20 @@ function staNoTarget() {
   const pick = ($('stBrand') || {}).value || 'ALL';
   return !ST.costs && (pick === 'ALL' ? ['SP', 'CPC'] : [pick]).some(b => !staFb(b));
 }
-// The four boxes over the table.
+// The four boxes over the table: the open card's (with Campaign × Product, the card's open last).
 function staBoxes(L) {
   const IC = {
     burn: '<path d="M12 2c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-6 1.5 1 2 2.5 2 4 1-1 1.5-4 1-8Z"/>',
     scale: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
     paths: '<path d="M6 3v6a6 6 0 0 0 6 6h6"/><path d="M18 3v6"/><path d="M15 18l3-3-3-3"/>',
     rl: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
+    new: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   };
+  IC.waste = IC.burn; IC.tscale = IC.scale;
   const TIP = {
+    waste: 'Keywords and targets with no sale, above break-even, or converting at under half the usual rate. The figure is their own money burned. The Search terms card counts the same spend term by term, so never add the two.',
+    tscale: 'Keywords and targets selling well under their target ACoS, with enough orders and stock for a higher bid.',
+    new: 'Campaigns, ad groups, keywords and targets in their first 30 days (launch campaigns: their first 60). Watched, not judged yet.',
     burn: 'Term rows (a search term in one ad group) spending with no sale, above break-even, or converting at under half the usual rate. The figure is the money burned: spend with no sale, or spend above what break-even allows. The next-step chips of Burning money add up to it, and Plan my moves starts from it.',
     scale: 'Term rows selling under their campaign\'s target ACoS with room to grow, or selling well without their own exact keyword yet.',
     paths: 'The same search term reaching the same product through two or more keywords or targets. Overlap cost: what the weaker paths spent above the lead path\'s ACoS.',
@@ -2771,7 +2844,7 @@ function staBoxes(L) {
   };
   // head: after the label — the window and scope of a money box (Stage 4), and Burning money's "Why these differ" i.
   const box = (k, c, label, big, unit, q, go, head) => `
-    <button type="button" class="adx-box sta-box${ST_VIEW === k ? ' on' : ''}" data-box="${k}" style="--c:${c};--adx-glow:.10" title="${staEsc(TIP[k] || '')}" aria-label="${staEsc(label + ': ' + big + ' ' + unit + '. ' + go)}">
+    <button type="button" class="adx-box sta-box${staTab() === k ? ' on' : ''}" data-box="${k}" style="--c:${c};--adx-glow:.10" title="${staEsc(TIP[k] || '')}" aria-label="${staEsc(label + ': ' + big + ' ' + unit + '. ' + go)}">
       <div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span><span>${label}${head || ''}</span></div>
       <div class="sta-big"><b>${big}</b><span>${unit}</span></div>
       <div class="sta-q">${q}</div>
@@ -2796,14 +2869,23 @@ function staBoxes(L) {
   const appr = open.filter(x => x.status === 'approved').length;
   const sc = adsScope(L.M, (L.V || staView(L.M)).on || L.narrow ? 'filtered' : '');
   const why = adsKit(() => pkWhyI('sta-burn', () => adsBurnWhyHtml(($('stBrand') || {}).value || 'ALL'), 'Why this differs from N-Gram\'s Waste'));
+  const rlBox = box('rl', 'var(--violet-ink)', 'Review list', staInt(open.length), 'waiting',
+    appr ? `${staInt(appr)} approved, ready for the bulk file.` : 'Approve, then download as an Amazon bulk file.', 'Open the review list');
+  if (ST_PART === 'tgt') {
+    const lost = L.burnTgt.filter(g => g.cat === 'burn'), nk = k => lost.filter(g => g.kind === k).length, up = L.scaleTgt, ready = up.filter(staTgtAct).length, fresh = staNewRows(L);
+    const q = [[nk('none'), 'with no sales'], [nk('loss'), 'over 100% ACoS'], [nk('be'), 'above break-even'], [nk('poor'), 'converting poorly']].filter(x => x[0]).map(x => `${staInt(x[0])} ${x[1]}`).join(', ');
+    const kt = c => (c === 1 ? 'target' : 'targets');   // (keywords are targets too: the card's name)
+    $('stBoxes').innerHTML = box('waste', 'var(--bad)', 'Burning money', staMoney0(lost.reduce((t, g) => t + (g.burned || 0), 0)), `on ${staInt(lost.length)} ${kt(lost.length)}`, q ? q + '.' : 'None is losing money here.', 'Lower bids and pauses', sc)
+      + box('tscale', 'var(--accent)', 'Worth scaling', staInt(up.length), kt(up.length), up.length ? `${staInt(ready)} ready for a higher bid.` : staNoTarget() ? 'Needs a unit cost or a target ACoS to judge what sells under target.' : 'Nothing selling well enough under target yet.', 'Raise bids')
+      + box('new', 'var(--brand)', 'New', staInt(fresh.length), 'just started', 'Watched, not judged yet.', 'See how they start') + rlBox;
+    return;
+  }
   $('stBoxes').innerHTML =
     box('burn', 'var(--bad)', 'Burning money', staMoney0(burned), `on ${staInt(L.burn.length)} term row${L.burn.length === 1 ? '' : 's'}`,
       burnQ, 'Negatives and lower bids', sc + why)
     + box('scale', 'var(--accent)', 'Worth scaling', staInt(L.scale.length), `term row${L.scale.length === 1 ? '' : 's'}`, scaleQ, 'Raise bids, add as exact')
     + box('paths', 'var(--brand)', 'Competing paths', staInt(L.groups.length), 'search terms (one per product)', pathsQ, provEx >= 1 ? 'Keep the lead path (provisional)' : 'Keep the lead path', sc)
-    + box('rl', 'var(--violet-ink)', 'Review list', staInt(open.length), 'waiting',
-      appr ? `${staInt(appr)} approved, ready for the bulk file.` : 'Approve, then download as an Amazon bulk file.', 'Open the review list')
-    + staSmallLine(staSmall(L), burned);
+    + rlBox + staSmallLine(staSmall(L), burned);
 }
 // The small terms' own line, right under Burning money: their spend is not judged yet, so the alarm is not the whole waste.
 function staSmallLine(s, burned) {
@@ -2987,41 +3069,75 @@ function staDrawBurn(L) {
     + (body || '<tr><td colspan="9" class="muted" style="padding:14px">Nothing is burning money in this view.</td></tr>')
     + (page.length ? `<tr class="tot"><td class="sta-stick">Total, all ${staInt(rows.length)}</td><td></td><td></td><td class="num sta-money">${staMoney(tot)}</td><td colspan="5"></td></tr>` : '')
     + '</tbody>';
-  staPager(rows.length, 'term rows', `a term × its ad group · ${staMoney0(staBurnSum(rows).sp)} burned${STA_HID ? '' : ', the same as the box and the chips'} · "By target" has one bid line per keyword or target; "By word" the words that recur without selling`);
+  staPager(rows.length, 'term rows', `a term × its ad group · ${staMoney0(staBurnSum(rows).sp)} burned${STA_HID ? '' : ', the same as the box and the chips'} · "By word" has the words that recur without selling; the Targeting card has one bid line per keyword or target`);
 }
 
-// Burning money, by target: the keywords and targets themselves, one bid line each.
+/* ---------- the Targeting card's tables: keywords and targets, one bid line each ---------- */
+// Is there something to do on a keyword or target now: a next step that can go into the review list, and is not in it?
+const staTgtAct = g => !!(g.next && !/limit|lowstock/.test(g.next) && !g.rl);
+// A keyword or target as the tables show it: a copy with its one badge, the evidence, and whether it can be ticked. The verdict
+// itself is staTgtVerdict's; the ones it leaves without a category are named here in the words of a search term's badges.
+function staTgtShow(g) {
+  const p = g.rate && g.rate.p, info = ((STM || {}).info || {})[g.brand] || {}, ai = g.ai || {};
+  const orders = `${staInt(g.o)} order${g.o === 1 ? '' : 's'}`;
+  let ev = `${orders} in <b>${staInt(g.c)} clicks</b> · ROAS <b>${g.sp > 0 ? (g.s / g.sp).toFixed(2) : '—'}</b>`
+    + (g.beUse ? ` · break-even ${staRoas(g.beUse)}` : '') + (g.kind === 'poor' ? ' · converts at under half the usual rate' : '');
+  const tip = g.kind === 'none' && g.chance != null && p ? `0 orders in ${g.c} clicks happens only ${staChance(g.chance)} of the time at ${(p * 100).toFixed(1)}% (${g.rate.w}).`
+    : g.kind === 'loss' ? `${staMoney(g.sp)} of ads for ${staMoney(g.s)} of sales: every sale costs more in ads than it brings, whatever the unit cost.`
+    : g.kind === 'be' ? `ACoS ${staPct(g.acos)} vs break-even ${staPct(g.beUse)}: ${staMoney(g.burned)} over.`
+      : g.kind === 'poor' ? `Under half ${g.rate.w}'s rate; ACoS ${staPct(g.acos)} over target ${staPct(g.tgtUse)}.` : (g.hold || '');
+  let badge;
+  if (g.cat === 'burn') badge = [g.kind === 'none' ? 'No sales' : g.kind === 'loss' ? 'Above 100% ACoS' : g.kind === 'be' ? (g.beBrand ? 'Above brand limit' : 'Above break-even') : 'Converts poorly', 'bad', tip];
+  else if (g.cat === 'watch') { badge = ['Watch', 'warn', tip]; ev = g.hold || ev; }
+  else if (g.cat === 'scale') {
+    badge = ['Room to grow', 'ok', `ACoS ${staPct(g.acos)} is at or under ${Math.round(STA.SCALE_SHARE * 100)}% of ${g.brandTerm ? `the ${STA.BRAND_TGT}% brand-term limit` : `the target ${staPct(g.tgtUse)}`}.`];
+    ev = `<b>${staPct(g.acos)}</b> ACoS, ${(g.tgtUse - g.acos).toFixed(1)} pts under ${staPct(g.tgtUse)}${g.brandTerm ? ' (brand-term limit)' : ''} · ${orders}`;
+  } else {
+    ev = '';
+    badge = g.bad ? ['Data check', 'bad', g.bad] : info.stale ? ['Data incomplete', 'warn'] : ai.launch ? ['Launch', 'info']
+      : ai.isNew || (g.ent && g.ent.made && !staStarted(g.ent.made, STA.AGE_DAYS)) ? ['New', 'info'] : g.paused ? ['Paused', '']
+        : !(g.c > 0) ? ['No clicks', ''] : !(g.o > 0) ? (g.c < STA.MIN_CLICKS ? ['Too few clicks', '', `${g.c} click${g.c === 1 ? '' : 's'} and no order.`] : ['No sales', ''])
+          : g.tgtUse != null && g.acos > g.tgtUse ? ['Over target', 'warn'] : ['Selling', 'ok'];
+  }
+  const v = Object.assign({}, g, { badges: [badge], ev, status: g.rl ? 'In review' : 'Active', act: staTgtAct(g), tags: [] });
+  if (g.noPause && g.next === 'reduce' && g.kind === 'none') v.protectNote = `A ${g.noPause}: lowered, never paused`;
+  else if (g.softNote && g.next === 'reduce') v.protectNote = g.softNote;
+  return v;
+}
+// Its first cell: the tick, the keyword or target as Amazon names it, the brand.
+const staTgtCell = v => `<td class="sta-stick">${staTick(v)}<div class="sta-tc"><div class="sta-term">${staEsc(staPathLabel(v.kw, v.mt))}</div><div class="sta-under">${staBadge(staBrandName(v.brand), 'brand-' + v.brand)}</div></div></td>`;
+// Burning money.
 function staDrawBurnTgt(L) {
   const rows = staSorted(L.burnTgt, 'stake');
   ST_LAST = rows;
-  const page = staPage(rows);
+  const page = staPage(rows).map(staTgtShow);
   const tot = rows.filter(g => g.cat === 'burn').reduce((t, g) => t + g.burned, 0);
   staHead('Which keywords and targets are burning money?', `${staInt(rows.filter(g => g.cat === 'burn').length)} keywords and targets lost ${staMoney0(tot)} against break-even, with ${STA.MIN_CLICKS}+ clicks.`
     + ` One bid line per target, worked out from the whole target — it moves every search term of that target.`);
-  const body = page.map(g => {
-    const p = g.rate && g.rate.p;
-    const ev = `${staInt(g.o)} order${g.o === 1 ? '' : 's'} in <b>${staInt(g.c)} clicks</b> · ROAS <b>${g.sp > 0 ? (g.s / g.sp).toFixed(2) : '—'}</b>`
-      + (g.beUse ? ` · break-even ${staRoas(g.beUse)}` : '') + (g.kind === 'poor' ? ' · converts at under half the usual rate' : '');
-    const tip = g.kind === 'none' && g.chance != null && p ? `0 orders in ${g.c} clicks happens only ${staChance(g.chance)} of the time at ${(p * 100).toFixed(1)}% (${g.rate.w}).`
-      : g.kind === 'loss' ? `${staMoney(g.sp)} of ads for ${staMoney(g.s)} of sales: every sale costs more in ads than it brings, whatever the unit cost.`
-      : g.kind === 'be' ? `ACoS ${staPct(g.acos)} vs break-even ${staPct(g.beUse)}: ${staMoney(g.burned)} over.`
-        : g.kind === 'poor' ? `Under half ${g.rate.w}'s rate; ACoS ${staPct(g.acos)} over target ${staPct(g.tgtUse)}.` : (g.hold || '');
-    const v = Object.assign({}, g, { badges: [[g.cat === 'watch' ? 'Watch' : g.kind === 'none' ? 'No sales' : g.kind === 'loss' ? 'Above 100% ACoS' : g.kind === 'be' ? (g.beBrand ? 'Above brand limit' : 'Above break-even') : 'Converts poorly', g.cat === 'watch' ? 'warn' : 'bad', tip]], ev: g.cat === 'watch' ? (g.hold || ev) : ev,
-      status: g.rl ? 'In review' : 'Active', act: !!(g.next && !/limit|lowstock/.test(g.next) && !g.rl), tags: [] });
-    if (g.noPause && g.next === 'reduce' && g.kind === 'none') v.protectNote = `A ${g.noPause}: lowered, never paused`;
-    else if (g.softNote && g.next === 'reduce') v.protectNote = g.softNote;
-    return `<tr${ST_SEL.has(g.key) ? ' class="sel"' : ''}>
-      <td class="sta-stick">${staTick(v)}<div class="sta-tc"><div class="sta-term">${staEsc(staPathLabel(g.kw, g.mt))}</div><div class="sta-under">${staBadge(staBrandName(g.brand), 'brand-' + g.brand)}</div></div></td>
-      ${staVerdictCell(v, true)}${staNextCell(v)}
-      <td class="num sta-money">${g.cat === 'burn' ? staMoney(g.burned) : staDash}</td>
-      <td class="num">${staMoney(g.sp)}${staUp(g, 'sp', true)}</td><td class="num">${staInt(g.o)}${staUp(g, 'o')}</td><td class="num">${staInt(g.c)}${staUp(g, 'c')}</td>
-      <td class="num">${g.acos != null ? staPct(g.acos) : staDash}</td>
-      ${staPathCell(g, true)}</tr>`;
-  }).join('');
-  $('stTable').innerHTML = `<thead><tr>${staThStick(staTickAll(page.map(g => Object.assign({}, g, { act: !!(g.next && !/limit|lowstock/.test(g.next) && !g.rl) }))), 'Keyword / target')}<th>Verdict · evidence</th><th>Next step</th>
+  const body = page.map(v => `<tr${ST_SEL.has(v.key) ? ' class="sel"' : ''}>
+      ${staTgtCell(v)}${staVerdictCell(v, true)}${staNextCell(v)}
+      <td class="num sta-money">${v.cat === 'burn' ? staMoney(v.burned) : staDash}</td>
+      <td class="num">${staMoney(v.sp)}${staUp(v, 'sp', true)}</td><td class="num">${staInt(v.o)}${staUp(v, 'o')}</td><td class="num">${staInt(v.c)}${staUp(v, 'c')}</td>
+      <td class="num">${v.acos != null ? staPct(v.acos) : staDash}</td>
+      ${staPathCell(v, true)}</tr>`).join('');
+  $('stTable').innerHTML = `<thead><tr>${staThStick(staTickAll(page), 'Keyword / target')}<th>Verdict · evidence</th><th>Next step</th>
     ${staTh('Money burned', 'stake', 1)}${staTh('Spend', 'sp', 1)}${staTh('Orders', 'o', 1)}${staTh('Clicks', 'c', 1)}${staTh('ACoS', 'acos', 1)}<th>Campaign · ad group</th></tr></thead><tbody>`
     + (body || '<tr><td colspan="9" class="muted" style="padding:14px">No keyword or target is burning money in this view.</td></tr>') + '</tbody>';
   staPager(rows.length, 'keywords and targets', `no sales and unlikely to be chance → pause (a protected keyword is lowered instead); losing money → a bid ${Math.round(STA.STEP * 100)}% lower at most`);
+}
+// All targets (tall), and Worth scaling (tscale): the same table, its totals row adding up to the card without a filter.
+function staDrawTgts(L) {
+  const up = ST_VIEW === 'tscale', rows = staSorted(up ? L.scaleTgt : L.tgts, up ? 's' : 'sp');
+  ST_LAST = rows;
+  const page = staPage(rows).map(staTgtShow);
+  if (up) staHead('Which keywords and targets are worth scaling?', `${staInt(rows.length)} keywords and targets sell well under their target ACoS with ${STA.SCALE_ORDERS}+ orders. A raise is ${Math.round(STA.STEP * 100)}% at most, and waits under ${STA.RAISE_COVER} days of FBA stock.`);
+  else staHead('Every keyword and target', 'One row per keyword, product target or auto target: what you bid on. Verdict and next step first, figures after.');
+  const body = page.map(v => `<tr${ST_SEL.has(v.key) ? ' class="sel"' : ''}>
+      ${staTgtCell(v)}${staVerdictCell(v)}${staNextCell(v)}${staFigCells(v)}${staPathCell(v, true)}<td class="num ui-dim">${staInt(v.i)}</td></tr>`).join('');
+  $('stTable').innerHTML = `<thead><tr>${staThStick(staTickAll(page), 'Keyword / target')}<th>Verdict</th><th>Next step</th>${staFigHeads()}
+    <th>Campaign · ad group</th>${staTh('Impr.', 'i', 1)}</tr></thead><tbody>`
+    + (body || `<tr><td colspan="12" class="muted" style="padding:14px">${up ? 'Nothing in this view is ready to scale.' : 'Nothing matches.'}</td></tr>`) + '</tbody>';
+  staPager(rows.length, 'keywords and targets', `sorted by ${ST_SORT.k ? 'the column picked' : up ? 'sales' : 'spend'}`);
 }
 
 // Burning money, by word.
@@ -3240,9 +3356,9 @@ function staDrOpen(key) {
     + pkFigTiles([['FBA cover', pkHas(cover) ? pkDays(cover) : pkNa('Not read for this product')]]);
   const keys = new Set([r.key].concat(paths.map(p => p.key))), pks = new Set(paths.map(p => p.pathKey));
   const history = pkHistoryHtml(x => x.brand === b && (keys.has(x.key) || pks.has(x.pathKey) || (r.type === 'word' && x.wkey === r.key)), 'No change by Sellora on this term yet.');
-  const main = (r.badges || [])[0];
+  const seen = r.type === 'target' ? staTgtShow(r) : r, main = (seen.badges || [])[0];
   const skipMine = r.type === 'word' ? skips.get(r.key) : all ? '' : skips.get(r.key);
-  const why = `<p>${main ? staBadge(main[0], main[1], main[2]) + ' ' : ''}${r.ev || r.protectNote || r.hold || (all ? `${staInt(paths.filter(p => p.act).length)} of ${staInt(paths.length)} paths to act on` : '')}</p>`
+  const why = `<p>${main ? staBadge(main[0], main[1], main[2]) + ' ' : ''}${seen.ev || seen.protectNote || seen.hold || (all ? `${staInt(paths.filter(p => p.act).length)} of ${staInt(paths.length)} paths to act on` : '')}</p>`
     + (skipMine ? `<p class="pk-dim">No change to send from this row: ${staEsc(skipMine)}.</p>` : '');
   const sub = `${staBrandName(b)} · ${r.type === 'word' ? `${staInt(r.cps.length)} campaign${r.cps.length === 1 ? '' : 's'}` : all ? `${staInt(paths.length)} paths` : `${r.cn || ''} · ${r.agn || ''}`}`;
   return pkRecOpen({ key: 'sta:' + key, brand: b, reason: 'search terms', title: r.type === 'word' ? `"${r.term}"` : r.type === 'target' ? staPathLabel(r.kw, r.mt) : r.term, sub,
@@ -3264,6 +3380,13 @@ function staSelBar() {
 function staLegend() {
   const L = (h, items) => `<h4>${h}</h4><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
   $('stLegendBody').innerHTML = '<div class="sta-legcols"><div>'
+    + L('Search terms and Targeting', [
+      '<b>Search terms</b>: what shoppers typed. Negatives and new exact keywords are made here.',
+      '<b>Targeting</b>: what you bid on — your keywords, product and category targets, and Amazon\'s auto targets. Bids and pauses are made here.',
+      'Each card has its own figures, tabs and table. They are two reports of Amazon over the <b>same clicks</b>, so never add the two up. Their totals should be close, not equal.',
+      'Search terms with fewer than 3 clicks and no order are in that card\'s ad spend, not in its table.',
+      'A bid suggestion shows on the keyword or target, and beside the search terms it caught. It is one change, sent once.',
+      '<b>Campaign × Product</b> is about products, so it is part of neither card.'])
     + L('Before anything is judged', [
       '<b>Data check</b>: a row with orders but no sales, or sales without a click, is left out of every verdict (still counted in the totals). More orders than clicks is normal with 7-day attribution: kept, judged, tagged.',
       `<b>Incomplete data</b>: a brand with no search terms, or ones older than ${STA.STALE_H} hours, gets no suggestions.`,
@@ -3297,8 +3420,8 @@ function staLegend() {
       'A path doing as well as the lead is never negated. Overlap cost = spend − sales × the lead\'s ACoS.',
       `No unit cost and no target: a <b>provisional</b> lead (${STA.LEAD_ORDERS}+ orders, the lowest ACoS), and only a path with no order, or at ${STA.PROV_GAP}× the lead's ACoS or worse, is sent to it.`])
     + L('Money at stake, brand split, one-click negatives', [
-      '<b>Money at stake</b> (first in the strip): no-sales and above-limit spend plus overlap cost, each term counted once (the larger of the two), so the boxes add up to more. Overlap cost against a provisional lead shows apart, as "provisional".',
-      '<b>Branded / non-branded / small terms / other</b>: four parts that add up to the ad spend. Small terms (under 3 clicks, no order) are not listed one by one; "other" is what the keyword report has and the search-term report does not. A <b>brand leak</b> is a brand term paid for in a campaign whose name has no brand term, "brand" or "defense".',
+      '<b>Money at stake</b> (in the Search terms card): no-sales and above-limit spend plus overlap cost, each term counted once (the larger of the two), so the boxes add up to more. Overlap cost against a provisional lead shows apart, as "provisional".',
+      '<b>Branded / non-branded / small terms</b>: three parts that add up to the ad spend of the Search terms card. Small terms (under 3 clicks, no order) are not listed one by one. A <b>brand leak</b> is a brand term paid for in a campaign whose name has no brand term, "brand" or "defense".',
       '<b>Neg exact / Neg phrase</b> in the row add the change straight to the review list after the same checks as the dialog. Neg phrase is off when the term is protected, contains a product word, or a longer search containing it sold in the same campaign.'])
     + L('Next-step chips and New', [
       'The chips under the tabs show one kind of next step at a time — Negative, Lower bid, Pause, Add exact, Raise bid, Watch / hold, In review — with "Tick all" for every page.',
@@ -5262,11 +5385,14 @@ async function staSetOk() {
 }
 
 /* ================= EVENTS ================= */
-// The view switch ('neg', 'waste' and 'harvest' still open, from older links).
+// The view switch, by tab ('waste': Burning money of the Targeting card; 'neg' and 'harvest' still open, from older links).
+// Another card: the ticks of the first are let go, so the bar below never holds rows that are not on screen.
 function staSetView(v) {
-  if (v === 'neg' || v === 'waste') { ST_SUB = v === 'waste' ? 'target' : 'term'; v = 'burn'; }
+  const was = staPart() || ST_PART;
+  if (v === 'neg' || v === 'waste') { ST_SUB = v === 'waste' ? 'target' : 'term'; v = 'burn'; } else if (v === 'burn' && ST_SUB === 'target') ST_SUB = 'term';
   if (v === 'harvest') v = 'scale';
   ST_VIEW = v;
+  if (staPart() && staPart() !== was) ST_SEL.clear();
   ST_PG = 0;
   ST_ACT = '';
   ST_SORT = { k: '', d: -1 };
@@ -5276,6 +5402,11 @@ function staSetView(v) {
 $('stViewSeg').addEventListener('click', e => {
   const b = e.target.closest('[data-v]');
   if (b) staSetView(b.dataset.v);
+});
+// A card opens its table, on the tab the other one was on (All terms → All targets).
+$('stParts').addEventListener('click', e => {
+  const b = e.target.closest('[data-part]');
+  if (b && b.dataset.part !== staPart()) staSetView(b.dataset.part === ST_PART ? (ST_PART === 'tgt' ? 'tall' : 'all') : STA_PART_TWIN[staTab()]);
 });
 $('stBoxes').addEventListener('click', e => {
   const b = e.target.closest('[data-box]');
@@ -5351,7 +5482,7 @@ staBarWire({ pg: 'st', win: 'stWin', pf: 'stPf', chips: 'stChips', note: 'stWinN
 $('stMsg').addEventListener('click', e => { if (e.target.closest('[data-staretry]')) ensureSt(); });
 // "Try again" after a load that failed every try.
 $('stTable').addEventListener('click', e => { if (e.target.closest('[data-staretry]')) ensureSt(); });
-// "Show them" under the strip: every brand leak, in All terms, through the Tag filter (so it can be cleared like any filter).
+// "Show them" under the cards: every brand leak, in All terms, through the Tag filter (so it can be cleared like any filter).
 $('stSum').addEventListener('click', e => {
   if (!e.target.closest('[data-leaks]')) return;
   $('stFTag').value = 'leak';
@@ -5631,8 +5762,9 @@ $('stCsv').onclick = () => {
     'Clicks', 'Spend', 'Orders', 'Sales', 'ACoS %', 'Target ACoS %', 'Break-even ACoS %', 'Verdict', 'Tags', 'Money at stake',
     'Next step', 'Suggested bid', 'Hold reason', 'Status', 'Evidence'];
   const lines = [cols.map(cell).join(',')];
-  const rows = ST_VIEW === 'paths' ? ST_LAST.flatMap(g => g.shown) : ST_LAST;
-  rows.forEach(r => lines.push([staBrandName(r.brand), ST_VIEW + (ST_VIEW === 'burn' ? ' by ' + ST_SUB : ''), r.term, r.type === 'word' ? '' : r.kw || '', r.mt || '',
+  const rows = ST_VIEW === 'paths' ? ST_LAST.flatMap(g => g.shown) : ST_VIEW !== 'new' && staPart() === 'tgt' ? ST_LAST.map(staTgtShow) : ST_LAST;
+  const view = { tall: 'all targets', tscale: 'scale targets' }[ST_VIEW] || ST_VIEW + (ST_VIEW === 'burn' ? ' by ' + ST_SUB : '');
+  rows.forEach(r => lines.push([staBrandName(r.brand), view, r.term, r.type === 'word' ? '' : r.kw || '', r.mt || '',
     r.type === 'word' ? r.cps.map(c => c.cn).join(' | ') : r.cn, r.agn || '', (r.asins || []).join(' '), r.i || '', r.c, staR2(r.sp), r.o, staR2(r.s), pct(r.acos),
     pct(r.tgtUse), pct(r.beUse), (r.badges || []).map(x => x[0]).join('; ') || (r.kind === 'none' ? 'No sales' : r.kind === 'loss' ? 'Above 100% ACoS' : r.kind === 'be' ? 'Above break-even' : r.kind === 'poor' ? 'Converts poorly' : ''),
     (r.tags || []).map(t => t[1]).join('; '), r.stake || r.burned ? staR2(r.stake || r.burned) : '', NEXT[r.next] || '',
@@ -5640,7 +5772,7 @@ $('stCsv').onclick = () => {
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'search-term-analysis-' + ST_VIEW + '-' + staWin() + 'd' + (staFOn() ? '-filtered' : '') + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.download = 'search-term-analysis-' + ({ tall: 'all-targets', tscale: 'scale-targets' }[ST_VIEW] || ST_VIEW) + '-' + staWin() + 'd' + (staFOn() ? '-filtered' : '') + '-' + new Date().toISOString().slice(0, 10) + '.csv';
   a.click();
   URL.revokeObjectURL(a.href);
 };
@@ -6033,7 +6165,7 @@ function cpCsv() {
 /* ================= DOWNLOAD EXCEL AND SEARCH BY ASIN (the page kit, stage 3, 3 Dec 2026) =================
  * "Download Excel" in the bar (index.html data-pkxl="st"; core/page-kit.js runs staXlSpec through pkExportReg): the view on
  * screen as a workbook — a Summary (brand, the window and its dates, each source's time, every filter on, the view's totals and
- * the strip's and boxes' figures) and one sheet named after the view, with every row under the filters and the chip, in the
+ * the two cards' and the boxes' figures) and one sheet named after the view, with every row under the filters and the chip, in the
  * screen's order (every page, not only the one shown). A term, keyword, target or New row starts with its campaign and ad group
  * and their states at Amazon (adEntities), then the term, then the figures; "Advertised ASINs" are the products its ad group
  * advertises (a word: its campaigns'). Campaign × Product rows are products: ASIN, parent ASIN, SKU and title first. Numbers
@@ -6150,10 +6282,9 @@ function staXlTermCols(X, view, R) {
       ['Evidence', 'text', r => staXlText(r.ev || r.protectNote)], ['Same-SKU sales', 'money', r => r.os]],
     staXlR7(), staXlIds());
 }
-// Keywords and targets (Burning money by target): one bid line each.
+// Keywords and targets (the Targeting card's tables): one bid line each.
 function staXlTgtCols(X) {
-  const v = g => (g.cat === 'watch' ? 'Watch' : g.kind === 'none' ? 'No sales' : g.kind === 'loss' ? 'Above 100% ACoS'
-    : g.kind === 'be' ? (g.beBrand ? 'Above brand limit' : 'Above break-even') : g.kind === 'poor' ? 'Converts poorly' : '');
+  const v = g => staTgtShow(g).badges[0][0];
   return staXlWhere(X).concat([['Keyword / target', 'text', g => g.kw], ['Match type', 'text', g => g.mt]], staXlProd(X), staXlFigs(),
     [['Money burned', 'money', g => (g.cat === 'burn' ? g.burned || 0 : null)], ['Target ACoS', 'pct', g => g.tgtUse], ['Break-even ACoS', 'pct', g => g.beUse],
       ['Verdict', 'text', v], ['Chance of 0 orders', 'pct', g => (g.kind === 'none' && g.chance != null ? g.chance * 100 : null)], ['Next step', 'text', g => STA_XL_NEXT[g.next]],
@@ -6193,7 +6324,7 @@ function staXlCpCols(X) {
 // The view on screen, in its own words (the sheet's name).
 function staXlView() {
   if (ST_VIEW === 'burn') return 'Burning money · ' + (ST_SUB === 'target' ? 'by target' : ST_SUB === 'word' ? 'by word' : 'by search term');
-  return { scale: 'Worth scaling', paths: 'Competing paths', new: 'New', cp: 'Campaign × Product' }[ST_VIEW] || 'All terms';
+  return { scale: 'Worth scaling', paths: 'Competing paths', tscale: 'Worth scaling · targets', tall: 'All targets', new: 'New', cp: 'Campaign × Product' }[ST_VIEW] || 'All terms';
 }
 // The rows of the view on screen, every page, in the screen's order — the last draw's: { kind ('term' | 'target' | 'word' |
 // 'new' | 'cp'), rows, groups (All terms: its search terms; Competing paths: its groups), nOf (All terms: row → its paths),
@@ -6211,7 +6342,7 @@ function staXlRows() {
     return { kind: 'term', rows, groups: ST_LAST, gOf };
   }
   if (ST_VIEW === 'new') return { kind: 'new', rows: ST_LAST.slice() };
-  if (ST_VIEW === 'burn' && ST_SUB === 'target') return { kind: 'target', rows: ST_LAST.slice() };
+  if (staPart() === 'tgt') return { kind: 'target', rows: ST_LAST.slice() };
   if (ST_VIEW === 'burn' && ST_SUB === 'word') return { kind: 'word', rows: ST_LAST.slice() };
   return { kind: 'term', rows: ST_LAST.slice() };
 }
@@ -6281,13 +6412,16 @@ function staXlSpec() {
     if (ST_VIEW === 'all') totals.unshift(['Search terms (one row each on screen)', R.groups.length, 'int']);
     if (ST_VIEW === 'paths') totals.unshift(['Search terms (one per product)', R.groups.length, 'int'], ['Overlap cost', R.rows.filter(r => r.role === 'other').reduce((t, r) => t + (r.excess || 0), 0), 'money']);
     if (ST_VIEW === 'burn' && R.kind === 'term') totals.unshift(['Money burned', staBurnSum(R.rows).sp, 'money']);
-    if (R.kind === 'target') totals.unshift(['Money burned (keywords and targets)', R.rows.filter(g => g.cat === 'burn').reduce((t, g) => t + (g.burned || 0), 0), 'money']);
+    if (staTab() === 'waste') totals.unshift(['Money burned (keywords and targets)', R.rows.filter(g => g.cat === 'burn').reduce((t, g) => t + (g.burned || 0), 0), 'money']);
     if (R.kind === 'word') totals.unshift(['Money burned (words)', R.rows.reduce((t, r) => t + (r.burned || 0), 0), 'money']);
-    // the summary strip and the boxes, as staSummary and staBoxes count them (before a next-step chip)
-    const stake = staStake(L.burn, L.groups.map(g => ({ prov: g.provisional, rows: g.shown })));
-    const { sp: asp, s: as } = staAdTotals(L);
-    totals.push(['Money at stake (summary)', stake.firm, 'money'], ['Money at stake, provisional (summary)', stake.prov, 'money'], ['Ad spend (summary)', asp, 'money'],
-      ['Ad sales (summary)', as, 'money'], ['Burning money (box)', staBurnSum(L.burn).sp, 'money'], ['Burning money: term rows (box)', L.burn.length, 'int'],
+    // the two cards and the boxes, as staParts and staBoxes count them (before a next-step chip)
+    const stake = staStake(L.burn, L.groups.map(g => ({ prov: g.provisional, rows: g.shown }))), F = staPartFigs(L);
+    totals.push(['Money at stake (Search terms card)', stake.firm, 'money'], ['Money at stake, provisional (Search terms card)', stake.prov, 'money'],
+      ['Ad spend (Search terms card)', F.term.sp, 'money'], ['Ad sales (Search terms card)', F.term.s, 'money'], ['Orders (Search terms card)', F.term.o, 'int'],
+      ['Small terms in it, not listed', F.term.small, 'money'],
+      ['Ad spend (Targeting card)', F.tgt.sp, 'money'], ['Ad sales (Targeting card)', F.tgt.s, 'money'], ['Orders (Targeting card)', F.tgt.o, 'int'], ['Clicks (Targeting card)', F.tgt.c, 'int']);
+    if (staPart() === 'tgt') totals.push(['Burning money: keywords and targets (box)', L.burnTgt.filter(g => g.cat === 'burn').length, 'int'], ['Worth scaling: keywords and targets (box)', L.scaleTgt.length, 'int']);
+    else totals.push(['Burning money (box)', staBurnSum(L.burn).sp, 'money'], ['Burning money: term rows (box)', L.burn.length, 'int'],
       ['Worth scaling: term rows (box)', L.scale.length, 'int'], ['Competing paths: search terms (box)', L.groups.length, 'int']);
     note = `Sorted as on screen: ${ST_SORT.k ? `${STA_XL_SORT[ST_SORT.k] || ST_SORT.k}, ${ST_SORT.d > 0 ? 'lowest' : 'highest'} first` : 'the view\'s own order'}. `
       + (ST_VIEW === 'all' || ST_VIEW === 'paths' ? 'One row per path (a search term in one ad group), its search term\'s paths together. ' : '')
