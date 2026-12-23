@@ -157,7 +157,7 @@ let H = null;
   await click('#budEdit .bud-save');
   await until(`document.getElementById('budEdit').classList.contains('hide')`, 8000, 'the plan saved');
   b = await boxes();
-  eq('one brand\'s plan: shown, and the missing one named; not compared with both brands\' spend', [b[1][1], b[1][2], /plan/.test(b[2][2])], [whole(PLAN.SP), 'Ridhi only. CPC not set yet', false]);
+  eq('one brand\'s plan: shown, and the missing one named; not compared with both brands\' spend', [b[1][1], b[1][2], /plan/.test(b[2][2])], [whole(PLAN.SP), 'Ridhi only. Cotton Print Club not set yet', false]);
   await click('#budPlanBtn');
   await type('CPC|' + YM, String(PLAN.CPC));
   await ev(`document.querySelector('#budEdit form').requestSubmit()`);
@@ -190,10 +190,12 @@ let H = null;
   await H.ev(`document.querySelector('#budEdit [data-budcancel]').click()`);
 
   console.log('== every width, light and dark ==');
-  for (const [w, h, m] of [[1170, 900], [760, 900], [390, 844, true]]) {
+  for (const [w, h, m] of [[1440, 900], [1170, 900], [760, 900], [390, 844, true]]) {
     await size(w, h, m);
     await sleep(700);
     ok(`${w} px: no sideways scroll`, (await sideways()) <= 0, await sideways());
+    const cut = await ev(`[...document.querySelectorAll('#budBoxes .adx-box')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className + ' ' + e.scrollWidth + '/' + e.clientWidth)`);
+    ok(`${w} px: nothing in a box is cut off`, !cut.length, cut);
     await shot('budgets-' + w, w === 390);
   }
   await size(1440, 900);
