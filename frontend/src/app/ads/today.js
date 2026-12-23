@@ -143,8 +143,12 @@ function tdyBadge() {
 // A brand-name search or keyword selling above its brand's own target.
 const tdyOverTgt = r => !!(r.scaleBrand || r.brandTerm) && atgIs(r.acos, atgOf(r.brand)) === 'high';
 /* ---------- the rows: every page's own suggestions, in one shape (today-calc.js) ---------- */
+// What the rows were judged by, Lists & settings as they stand: a target changed elsewhere, on another Advertising page or in Settings, while
+// this list was kept makes it out of date.
+const tdyLists = () => (typeof STS !== 'undefined' ? `${STS.stamp || 0}|${atgKey()}` : '');
 function tdyRead() {
-  if (TDY.R && TDY.R.brand === TDY.brand) return TDY.R;
+  const lists = tdyLists();
+  if (TDY.R && TDY.R.brand === TDY.brand && TDY.R.lists === lists) return TDY.R;
   const bs = tdyBrands(), H = ADSH.read(bs), R = tdyRowsOf(H.list), M = staModel('ALL', '30'), mine = x => bs.includes(x.brand);
   R.combine = M.groups.filter(mine).map(g => {
     const parts = g.paths.filter(r => r.role === 'other' && r.next).map(r => ({ v: r.excess || 0, r, at: [['st', r.key + '|down']] }));
@@ -166,6 +170,7 @@ function tdyRead() {
     R.plcUp = P.filter(r => r.dec === 'raise').map(r => row(r, r.s));
   });
   R.brand = TDY.brand;
+  R.lists = lists;
   // brands with no campaign figures in last night's run: said on the page
   H.gone = H.st === 'ready' ? bs.filter(b => !(((H.c.ag || {})[b] || {}).rows || []).length) : [];
   H.wait = H.st !== 'ready' || H.list.some(f => f.st === 'wait');
@@ -178,7 +183,13 @@ function tdyRead() {
 const tdyWords = bs => Object.assign(atgWords(bs), { each: bs.length === 1 && atgOf(bs[0]).set ? atgOf(bs[0]).high + '%' : atgEach(bs) });
 // An action's line under its title, where its tags are not shown: also says when units in FC transfer are not known (today-calc.js).
 const tdySub = a => a.K.s + ((a.tags || []).some(t => t[0] === TDY_NOFC) ? ', FC transfer not known' : '');
-const tdyMake = () => tdyBuild(tdyRead(), { words: tdyWords, mark: mkOf, hash: mkHash, money: { words: rows => ngDistinct(rows.map(r => r.d)).sp } });
+const tdyMake = () => Object.assign(tdyBuild(tdyRead(), { words: tdyWords, mark: mkOf, hash: mkHash, money: { words: rows => ngDistinct(rows.map(r => r.d)).sp } }), { lists: tdyLists() });
+// The list of this visit for another page (the Overview's Actions at a Glance), worked out again when the lists changed since; null: none yet.
+function tdyListOf(pick) {
+  if (!TDY.T || TDY.st !== 'ready' || TDY.brand !== pick) return null;
+  if (TDY.T.lists !== tdyLists()) { TDY.T = tdyMake(); tdyBadge(); }
+  return TDY.T;
+}
 
 /* ---------- drawing ---------- */
 function tdyScreen() {

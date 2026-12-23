@@ -821,7 +821,7 @@ const ADSX = (() => {
       { c: 'acos', t: 'ACoS', v: vals('acos') },
       { c: 'tacos', t: 'TACoS', v: vals('tacos') }]),
     // The target ACoS range and the TACoS goal as soft filled bands, each labelled inside (UI 4, 17 Dec 2026): they replace the
-    // red dashed "Over 35% · high ACoS" line and the dashed "Under 25%" and "TACoS 20% goal" lines. A gap still breaks a line.
+    // dashed lines there were before (over the range, under it, the TACoS goal). A gap still breaks a line.
     Object.assign(opt, {
       bands: (band ? [{ lo: band.low, hi: band.high, t: `Good ${atgTxt(band)}`, cls: 'ck-band-good' }] : []).concat([
         { lo: 0, hi: TACOS_T, t: `TACoS goal under ${TACOS_T}%`, cls: 'ck-band-tacos' }]),

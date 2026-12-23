@@ -146,7 +146,8 @@ function ovcPlot(el, M, lit) {
 // nothing is ready. The Today page's own list first, so both pages say the same.
 function ovcFirstOf(pick) {
   const brief = x => ({ id: x.id, n: x.n, v: x.v, tags: x.tags });
-  if (TDY.T && TDY.st === 'ready' && TDY.brand === pick) return { list: TDY.T.list.map(brief), of: TDY.T.list.length, when: 'as Today shows it now' };
+  const T0 = tdyListOf(pick);
+  if (T0) return { list: T0.list.map(brief), of: T0.list.length, when: 'as Today shows it now' };
   if (!OVC.asked || OVC.asked === 'busy') return null;
   if (pick === 'ALL' && atgReady() && tdySavedNow()) {
     const list = tdyBriefLeft(TDY.saved.list, TDY.saved.when, mkOf).map(x => ({ id: x.i, n: x.n, v: x.v, tags: String(x.t || '').split('|').filter(Boolean).map(t => t.split('~')) }));

@@ -101,6 +101,28 @@ const withTgt = (t, more) => { const s = Object.assign(clone(STOCK), more || {})
       && /FC transfer is not known for Ridhi/.test(D.run(`ADSH.read(['SP', 'CPC']).list.find(f => f.id === 'oosSpend').why`)), names(D));
   }
 
+  console.log('\n== 6. a target changed in Settings while the pages are kept ==');
+  {
+    const C = await start({ store: withTgt({ SP: 90, CPC: 90 }), files: ['core/ads-targets.js'] }), low = () => J(C, `(a => a ? a.rows.map(r => r.k).sort() : [])(TDY.T.list.find(a => a.id === 'lower'))`);
+    const K = camps(C), over = T => Object.entries(K).filter(([, x]) => x.s > 0 && x.o >= 10 && x.sp / x.s * 100 > T[x.b]).map(([k]) => 'cp:' + k).sort();
+    same('Today, targets 90 and 90: the campaigns above them', low(), over({ SP: 90, CPC: 90 }));
+    C.run(`$('paneToday').classList.add('hide')`);
+    await C.run(`adtSave('SP', 6, 40)`);            // Settings, Brands & ad targets
+    C.run(`$('paneToday').classList.remove('hide'); ensureToday()`);
+    await settle(60);
+    same('…6 saved for Ridhi in Settings, Today opened again: judged by 6, Cotton Print Club still by 90', low(), over({ SP: 6, CPC: 90 }));
+    ok('…more of them than before, and the line says 6%', low().length > over({ SP: 90, CPC: 90 }).length && strip(C.els.tdyMain.innerHTML).includes('Ridhi 6%, Cotton Print Club 90%'), low());
+    C.run(`$('paneToday').classList.add('hide')`);
+    await C.run(`adtSave('CPC', 5, 40)`);
+    ok('…and the Overview\'s Actions at a Glance, which shows Today\'s list, is worked out again too', C.run(`tdyListOf('ALL').list.find(a => a.id === 'lower').rows.length`) === over({ SP: 6, CPC: 5 }).length && over({ SP: 6, CPC: 5 }).length > over({ SP: 6, CPC: 90 }).length, over({ SP: 6, CPC: 5 }));
+    const up = J(C, `TDY.T.list.filter(a => ['raise', 'scale'].includes(a.id)).flatMap(a => a.rows.filter(r => r.b === 'SP').map(r => r.d.sp / r.d.s * 100))`);
+    ok('…and nothing of Ridhi above 6% is told to rise', up.every(v => v <= 6), up);
+  }
+  {
+    const C = app({ files: ['ads/cards-calc.js', 'ads/ads-cards.js', 'ads/campaigns-calc.js', 'ads/campaigns.js'], globals: { TREND: { d: {} } } });
+    ok('Campaigns: its next steps are worked out again after a change of the lists, and only then', C.run(`(() => { let n = 0; staModel = () => ({ n: ++n }); CAMPS.model = null; STS.stamp = 1; const a = campsModel(), b = campsModel(); STS.stamp = 2; const c = campsModel(); return a === b && c !== b && n === 2; })()`));
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

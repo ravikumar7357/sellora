@@ -112,6 +112,22 @@ let H = null;
     ok('20% saved: the Overview says so at once, and only Ridhi\'s changed', /^Target ACoS: Ridhi 20%, Cotton Print Club 14% Change$/.test(t) && await ev(`window.__FB.STORE.get('adsSettings/SP').fallbackTgt`) === 20, t);
     await open('camp', 9000);
     ok('…and Campaigns too', /Ridhi 20%/.test(await said('#campsTgt')));
+    // saved in Settings (core/ads-targets.js adtSave), with Today already opened once this visit: its list and the Overview's are worked out again
+    const said14 = await J(`TDY.T.list.filter(a => a.id === 'lower').flatMap(a => a.rows.map(r => r.n)).sort()`);
+    await Hm(`adtSave('SP', 14, 40)`);
+    await open('today', 9000);
+    await until(`/Ridhi 14%/.test((document.querySelector('#tdyMain .atg-line') || {}).innerText || '')`, 8000, 'Today says 14%').catch(() => {});
+    const now = await J(`TDY.T.list.filter(a => a.id === 'lower').flatMap(a => a.rows.map(r => [r.b, r.d.acos, r.n]))`), up = await J(`TDY.T.list.filter(a => ['raise', 'scale'].includes(a.id)).flatMap(a => a.rows.map(r => [r.b, r.d.sp / r.d.s * 100]))`);
+    ok('14% saved in Settings: Today goes by it (the 16% campaign is now too high) and raises nothing above it', !said14.includes('SP - Middle') && now.some(x => x[2] === 'SP - Middle') && now.every(([b, a]) => a > 14) && up.every(([, a]) => a <= 14), { said14, now, up });
+    await open('trends', 9000);
+    ok('…and the Overview too', /Ridhi 14%/.test(await said('#tTgt')));
+  });
+
+  await part('an account that may not open Search Term Analysis', async () => {
+    await go(Object.assign({ 'perms/tester@example.com': { admin: false, tabs: ['trends', 'ppcn'] }, 'adsSettings/SP': { fallbackTgt: TGT.SP, fallbackBe: 40 }, 'adsSettings/CPC': { fallbackTgt: TGT.CPC, fallbackBe: 36 } }, STOCK));
+    await open('trends', 9000);
+    const t = await said('#tTgt');
+    ok('the target is said, without a button that would not work', /^Target ACoS: Ridhi 18%, Cotton Print Club 14%$/.test(t) && !(await ev(`!!document.querySelector('#tTgt button')`)), t);
   });
 
   await part('no target saved', async () => {

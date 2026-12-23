@@ -128,7 +128,9 @@ function campsIx() {
 // Its own model (STM) is put back, so that page is not made to build its model again.
 const campsNextWin = () => (campsWin() === '30y' ? '30' : campsWin());
 function campsModel() {
-  if (CAMPS.model) return CAMPS.model;
+  const lists = typeof STS !== 'undefined' ? STS.stamp || 0 : 0;      // Lists & settings changed (a target, a brand term): the next steps too
+  if (CAMPS.model && CAMPS.modelAt === lists) return CAMPS.model;
+  CAMPS.modelAt = lists;
   const keep = typeof STM !== 'undefined' ? STM : null;
   try { CAMPS.model = staModel(CAMPS.brand, campsNextWin()); } catch (e) { CAMPS.model = { byKey: new Map(), err: String((e && e.message) || e) }; }
   if (keep && keep !== CAMPS.model) STM = keep;
