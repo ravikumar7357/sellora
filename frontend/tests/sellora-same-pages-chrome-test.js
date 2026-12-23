@@ -34,6 +34,8 @@ const calls = log => [...new Set(log.map(l => l.method + ' ' + Object.entries(l.
   if (process.env.CI) sh('git', ['fetch', '--no-tags', '--depth=1', 'origin', OLD]);
   sh('git', ['worktree', 'add', '--detach', WT, OLD]);
   sh(process.execPath, ['frontend/scripts/assemble.js'], { cwd: WT });
+  // one clock for both: a second copy of the clock helper would see this process's moved Date, and leave main's pages on the real time
+  require.cache[path.join(WT, 'frontend/tests/sellora-test-clock.js')] = require.cache[require.resolve('./sellora-test-clock.js')];
   const OLDH = require(path.join(WT, 'frontend/tests/sellora-variation-harness.js'));
   // the first Chrome of a fresh machine can take over the harness's 15 seconds: tried again
   const up = async (Hx, out) => { for (let i = 0; ; i++) { try { return await Hx.start({ out: path.join(os.tmpdir(), out) }); } catch (e) { if (i > 3) throw e; console.log('  (Chrome tried again: ' + e.message + ')'); await sleep(2000); } } };
