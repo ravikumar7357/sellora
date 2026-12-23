@@ -256,7 +256,11 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     const html = () => C.els.igMain.innerHTML;
     const M = () => C.run('IG_M');
     ok('the added product is on the page, out of stock (its campaign in Campaign safety)', !!M().products.find(p => p.asin === 'B0KIDS0001' && p.card === 'oos') && M().cards.camp.some(c => c.cid === 'CPK'));
+    // (PR 18) the first screen draws one list; the file holds every one all the same, as with "Every list" pressed
+    const first = download(C.run, dl, 'invguard'), oneDrawn = (html().match(/data-igcard="/g) || []).length;
+    C.run(`IG.every = true; IG.list = '-'; renderInvGuard();`);
     const B = download(C.run, dl, 'invguard');
+    ok('on the first screen, with one list drawn, the file is the same as with every list: each of its sheets', oneDrawn === 1 && JSON.stringify(first.names) === JSON.stringify(B.names) && B.names.every(n => first.sheets[n].length === B.sheets[n].length), [oneDrawn, first.names]);
     ok('a well-formed file: unzips, every XML part parses, Summary first', wellMade(B), B.bad.concat([B.ret]));
     const S = summary(B), lo = C.run(`(() => { const S = igSources(); let lo = sdShift(S.today, -IG_M.set.win); if (S.wFrom && lo < S.wFrom) lo = S.wFrom; return [lo, sdShift(S.today, -1), sdShift(S.today, -7)]; })()`);
     ok('file name: Sellora_InventoryGuard_Ridhi_<velocity window>.xlsx, no DEMO', B.file === `Sellora_InventoryGuard_Ridhi_${lo[0]}_${lo[1]}.xlsx`, B.file);
@@ -610,10 +614,10 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     const I = kids('paneInvguard'), D = kids('paneDeals'), P = kids('panePpch');
     ok('Inventory Guard: Header · Data line · the demo note · Controls (sticky) · the page (boxes, cards, forecast, the table) · Footer', I[0] === '.pk-head[data-pkhead="invguard"]' && I[1] === '#igAsOf.ads-asofs'
       && I[2] === '#igDemoNote.dp-demo.hide' && I[3] === '.card.sta-barcard.pk-controls' && I[4] === '#igMain' && I[5] === '.pk-foot[data-pkfoot="invguard"]', I.join(' '));
-    ok('Deal Calendar: Header · Data line · Controls (sticky) · the summary tiles · the modes\' tables · Footer', D[0] === '.pk-head[data-pkhead="deals"]' && D[1] === '#dDataLine' && D[2] === '.card.pk-controls'
-      && D[3] === '#dKpis.kpis' && D[D.length - 1] === '.pk-foot[data-pkfoot="deals"]', D.join(' '));
-    ok('PPC History: Header · Data line · Controls (sticky) · the strip · the results of changes · the table · Footer', P[0] === '.pk-head[data-pkhead="ppch"]' && P[1] === '#ppchAsOf.ads-asofs' && P[2] === '.card.pk-controls'
-      && P[3] === '#ppchSum.sta-sum' && P[4] === '#ppchRes.rsl' && P[5] === '.card.sta-tcard' && P[6] === '.pk-foot[data-pkfoot="ppch"]', P.join(' '));
+    ok('Deal Calendar: Header · Data line · Controls (sticky) · the modes\' tables · the counts, a fold (PR 18) · Footer', D[0] === '.pk-head[data-pkhead="deals"]' && D[1] === '#dDataLine' && D[2] === '.card.pk-controls'
+      && D[3] === '#dPlanCard.card.xlwrap' && D.indexOf('#dKpisFold.af-fold') > 3 && /data-fold="deals-counts"[\s\S]{0,400}<div id="dKpis" class="kpis">/.test(html) && D[D.length - 1] === '.pk-foot[data-pkfoot="deals"]', D.join(' '));
+    ok('PPC History: Header · Data line · Controls (sticky) · the list of changes · their results · the counts, a fold (PR 18) · Footer', P[0] === '.pk-head[data-pkhead="ppch"]' && P[1] === '#ppchAsOf.ads-asofs' && P[2] === '.card.pk-controls'
+      && P[3] === '.card.sta-tcard' && P[4] === '#ppchRes.rsl' && P[5] === '.af-fold' && /data-fold="ppch-counts"[\s\S]{0,400}<div id="ppchSum" class="sta-sum">/.test(html) && P[6] === '.pk-foot[data-pkfoot="ppch"]', P.join(' '));
     ok('…every id once (the new ones too)', ['igAsOf', 'igDemoNote', 'igMain', 'igSel', 'dDataLine', 'dKpis', 'dPlanTable', 'dDoneCols', 'dHdaCols', 'ppchAsOf', 'ppchSum', 'ppchTable', 'ppchCols']
       .every(id => (html.match(new RegExp(`id="${id}"`, 'g')) || []).length === 1));
   }
@@ -623,6 +627,8 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     const C = IGT.app();
     IGT.fixture(C);
     C.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; IG.shown = {}; renderInvGuard();`);
+    ok('Inventory Guard: "Every product" is a fold; its table is framed when it is opened, not while it is shut (it could not measure itself)', C.run(`PK_TBL.igTable === undefined`) === true && /<details class="af-fold" data-fold="ig-products"><summary><b>Every product<\/b>/.test(C.els.igMain.innerHTML));
+    C.run(`AF_OPEN.add('ig-products'); renderInvGuard();`);
     const h0 = C.els.igMain.innerHTML;
     ok('Inventory Guard: the table has its id and the Columns picker\'s place; framed after each draw (Status never hidden)', /<table id="igTable" class="xl ig-table">/.test(h0) && /<span id="igCols" class="pk-colhost"><\/span><\/div>/.test(h0)
       && C.run(`JSON.stringify(PK_TBL.igTable)`) === JSON.stringify({ page: 'invguard', fit: true, act: true, picker: 'igCols' }) && !/data-pkpg/.test(h0), C.run(`JSON.stringify(PK_TBL.igTable)`));

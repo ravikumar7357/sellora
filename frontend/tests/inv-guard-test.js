@@ -251,21 +251,34 @@ if (require.main === module) (async () => {
   console.log('== 5. the page and its wiring ==');
   // The lists are closed until one is opened, one at a time (22 Dec 2026): every card's list in turn, its two smaller ones open too.
   const LISTS = ['oos', 'fc', 'low', 'back', 'ready', 'over', 'camp'];
+  // ("Every list" on: IG.every, set here and by its button)
   const openAll = X => LISTS.map(k => { X.run(`IG.list = 'SP|${k}'; IG.sub = { 'SP|${k}|nospend': true, 'SP|${k}|idle': true }; renderInvGuard();`); return X.els.igMain.innerHTML; }).join('');
   const R = app();
   fixture(R);
   R.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
   const H0 = R.els.igMain.innerHTML;
-  ok('every list starts closed: the seven cards with their counts and "Show list", not one product drawn', LISTS.every(k => H0.includes(`data-igcard="${k}"`)) && !/data-igitem=/.test(H0) && !/aria-expanded="true"/.test(H0)
-    && /data-iglist="SP\|oos" aria-expanded="false">Show list</.test(H0), (H0.match(/data-igitem="[^"]*"/g) || []).slice(0, 3));
-  ok('…and no buttons for a whole card whose products are not on screen', !/data-pkid="igc:/.test(H0));
+  // THE FIRST SCREEN (PR 18): three boxes as tabs, and one list open under them, out of stock; everything else in folds.
+  const cardsIn = h => [...h.matchAll(/data-igcard="(\w+)"/g)].map(m => m[1]), upTo = (h, w) => h.slice(0, h.indexOf(w));
+  ok('the first screen: Out of stock, Low cover and Back in stock as tabs, one list open under them (out of stock), then the folds',
+    [...upTo(H0, '<details class="af-fold"').matchAll(/data-igbox="(\w+)"/g)].map(m => m[1]).join() === 'oos,low,back' && cardsIn(H0).join() === 'oos' && /data-igitem="B0A1"/.test(H0)
+    && [...H0.matchAll(/<details class="af-fold" data-fold="([\w-]+)"( open)?/g)].map(m => m[1] + (m[2] || '')).join() === 'ig-more,ig-next,ig-products', [cardsIn(H0), H0.match(/data-fold="[^"]+"/g)]);
+  ok('…the tab of that list is the one pressed', /class="adx-box sta-box ig-box on" data-igbox="oos"[^>]*aria-pressed="true"/.test(H0) && (H0.match(/aria-pressed="true"/g) || []).length === 1);
+  ok('…the other four boxes, Campaign safety, the watch list and "Every list" are in "More stock lists"', ['data-igbox="fc"', 'data-igbox="ready"', 'data-igbox="over"', 'data-igbox="risk"', 'data-igshow="camp"', 'data-igshow="watch"', 'data-igevery="1"']
+    .every(w => { const i = H0.indexOf(w); return i > H0.indexOf('data-fold="ig-more"') && i < H0.indexOf('data-fold="ig-next"'); }));
+  R.run(`IG.every = true; IG.list = '-'; renderInvGuard();`);
+  const HE = R.els.igMain.innerHTML;
+  ok('"Every list": the seven cards with their counts and "Show list", not one product drawn', LISTS.every(k => HE.includes(`data-igcard="${k}"`)) && !/data-igitem=/.test(HE) && !/aria-expanded="true"/.test(HE)
+    && /data-iglist="SP\|oos" aria-expanded="false">Show list</.test(HE), (HE.match(/data-igitem="[^"]*"/g) || []).slice(0, 3));
+  ok('…and no buttons for a whole card whose products are not on screen', !/data-pkid="igc:/.test(HE));
   R.run(`IG.list = 'SP|oos'; renderInvGuard();`);
   const H1 = R.els.igMain.innerHTML, partOf = (h, k) => { const i = h.indexOf(`data-igcard="${k}"`), j = h.indexOf('data-igcard=', i + 12); return h.slice(i, j < 0 ? undefined : j); };
   ok('one opened: its products and "Hide list"; the others stay closed', /data-igitem="B0A1"/.test(partOf(H1, 'oos')) && /aria-expanded="true">Hide list</.test(partOf(H1, 'oos')) && LISTS.slice(1).every(k => !/data-igitem=/.test(partOf(H1, k))));
   R.run(`IG.list = ''; IG.box = 'low'; renderInvGuard();`);
   ok('a box or Show chip picked opens that card\'s list', /data-igitem="B0A2"/.test(R.els.igMain.innerHTML) && !/data-igcard="oos"/.test(R.els.igMain.innerHTML));
   R.run(`IG.box = ''; renderInvGuard();`);
-  ok('…and with "All" again every list is closed', !/data-igitem=/.test(R.els.igMain.innerHTML));
+  ok('…and with "All" again it is back on "Every list", closed', !/data-igitem=/.test(R.els.igMain.innerHTML) && cardsIn(R.els.igMain.innerHTML).length === 7);
+  R.run(`IG.every = false; IG.list = ''; renderInvGuard();`);
+  ok('…the filters cleared: the first screen again', R.els.igMain.innerHTML === H0);
   const H = openAll(R);
   ok('boxes, the seven cards, the forecast, the product table', ['Out of stock &amp; advertised', 'Low cover', 'In FC transfer', 'Ready to advertise', 'Back in stock', 'Overstock', 'Spend at risk'].every(w => H.includes(w))
     && /Campaign safety/.test(H) && /Next 14 days/.test(H) && /data-igsort="cover"/.test(H));
@@ -330,7 +343,7 @@ if (require.main === module) (async () => {
   ok('How Sellora decides names the sources, the formulas, what is never automatic and why stock pauses are kept', ['read of the saved stock', 'own sums (over the nightly per-day caches', 'Velocity', 'Never automatic', 'Why Sellora remembers stock pauses'].every(w => R.run('igLegendHtml()').includes(w)));
   const html = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8'), nav = fs.readFileSync(path.join(APP, 'core', 'nav.js'), 'utf8');
   const inherit = new Function(nav.slice(nav.indexOf('const TAB_INHERIT'), nav.indexOf(';', nav.indexOf('const TAB_INHERIT')) + 1) + '\nreturn TAB_INHERIT;')();
-  ok('invguard inherits Search Term Analysis\'s right; its title; its loader', inherit.invguard === 'st' && /invguard: 'Advertising · Inventory Guard'/.test(nav) && /which === 'invguard'\) ensureInvGuard\(\)/.test(nav));
+  ok('invguard inherits Search Term Analysis\'s right; its title; its loader', inherit.invguard === 'st' && /invguard: 'Inventory Guard'/.test(nav) && /which === 'invguard'\) ensureInvGuard\(\)/.test(nav));
   ok('the menu: 3 · Plan holds Inventory Guard, then Deal Calendar', /<div class="navcol-h num">Plan<\/div>\r\n\s*<a id="tabInvguard" class="nav" href="#invguard">Inventory Guard<\/a>\r\n\s*<a id="tabDeals" class="nav" href="#deals">Deal Calendar<\/a><\/div>/.test(html));
   const ORDER = fs.readFileSync(path.join(APP, 'ORDER'), 'utf8').split(/\r?\n/);
   ok('ORDER: ads/inv-guard.js after the Dayparting files; LF; the name in one constant', ORDER.indexOf('ads/inv-guard.js') === ORDER.indexOf('ads/daypart-demo.js') + 1
@@ -509,8 +522,12 @@ if (require.main === module) (async () => {
     const sp = one('SP'), cpc = one('CPC');
     G.run(`IG.brand = 'ALL'; renderInvGuard();`);
     const main = G.els.igMain.innerHTML;
-    ok('"Both brands": Ridhi\'s part, then Cotton Print Club\'s, each with its own boxes and table', /<section class="ig-bsec" data-igb="SP"><h3 class="ig-bh">Ridhi<\/h3>/.test(main) && /<section class="ig-bsec" data-igb="CPC"><h3 class="ig-bh">Cotton Print Club<\/h3>/.test(main)
-      && main.indexOf('data-igb="SP"') < main.indexOf('data-igb="CPC"') && (main.match(/ig-bsec/g) || []).length === 2);
+    // (PR 18) one row of tabs, both brands added up; under it, and in the folds, each brand's own part: the list, the 14 days, the products
+    const parts = [main.slice(0, main.indexOf('data-fold="ig-more"')), main.slice(main.indexOf('data-fold="ig-next"'), main.indexOf('data-fold="ig-products"')), main.slice(main.indexOf('data-fold="ig-products"'))];
+    ok('"Both brands": Ridhi\'s part, then Cotton Print Club\'s, in the lists, the next 14 days and the products', parts.every(h => /<section class="ig-bsec" data-igb="SP"><h3 class="ig-bh">Ridhi<\/h3>/.test(h) && /<section class="ig-bsec" data-igb="CPC"><h3 class="ig-bh">Cotton Print Club<\/h3>/.test(h)
+      && h.indexOf('data-igb="SP"') < h.indexOf('data-igb="CPC"') && (h.match(/ig-bsec/g) || []).length === 2), parts.map(h => (h.match(/data-igb="\w+"/g) || []).join()));
+    ok('…the tabs say both brands added up', [['oos', sp.boxes.oos + cpc.boxes.oos], ['low', sp.boxes.low + cpc.boxes.low], ['back', sp.boxes.back + cpc.boxes.back]].every(([k, n]) => new RegExp(`data-igbox="${k}"[\\s\\S]*?<div class="sta-big"><b>${n}</b>`).test(main)), sp.boxes);
+    ok('…and one list stands open, Ridhi\'s', /data-igitem=/.test(main.slice(main.indexOf('data-igb="SP"'), main.indexOf('data-igb="CPC"'))) && !/data-igitem=/.test(main.slice(main.indexOf('data-igb="CPC"'), main.indexOf('data-fold="ig-more"'))));
     G.run(`IG.list = 'CPC|oos'; renderInvGuard();`);
     ok('…a list opened in Cotton Print Club\'s part is that brand\'s alone, and opening it does not leave "Both brands"', (() => { const h = G.els.igMain.innerHTML, at = h.indexOf('data-igb="CPC"'); return G.run('IG.brand') === 'ALL' && !/data-igitem=/.test(h.slice(0, at)) && /data-igitem="B0A1"/.test(h.slice(at)); })()
       && G.run(`igBothRoute`)({ target: { closest: s => (s === '[data-igb]' ? { dataset: { igb: 'CPC' } } : /data-iglist/.test(s) ? {} : null) } }) === false);

@@ -18,7 +18,7 @@ const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').rep
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
 const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-marks.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js',
   'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/placement-decide.js', 'ads/daypart.js', 'ads/daypart-cal.js', 'ads/daypart-demo.js',
-  'ads/ppc-history.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'sales/sales-insight.js', 'inventory/inventory-age.js', 'ads/inv-guard.js', 'sales/sales-charts.js', 'reimb/reimb-core.js'];
+  'ads/ppc-history.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'sales/sales-insight.js', 'inventory/inventory-age.js', 'ads/first-screens.js', 'ads/inv-guard.js', 'sales/sales-charts.js', 'reimb/reimb-core.js'];
 const read = f => fs.readFileSync(path.join(APP, f), 'utf8');
 const SRC = FILES.map(f => `/* ${f} */\n` + read(f)).join('\n;\n');
 const HTML = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8');

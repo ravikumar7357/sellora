@@ -167,6 +167,7 @@ function page(o) {
   const S = setup(Object.assign({ ngram: true, names: NAMES }, o || {}));
   account(S.C, o);
   S.$('stBrand').value = 'ALL';
+  S.C.NGS.picked = !(o && o.opening);   // every pattern, as after "All"; { opening: true }: a first opening, which picks a class itself (PR 18)
   return S;
 }
 const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram === gram);
@@ -921,6 +922,25 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
       const big = [cols].concat(Array.from({ length: 300 }, (v, i) => cols.map((c, j) => (j % 3 ? 'v' + i + '-' + j : i * 1.5))));
       ok('…and staXlsx itself on 300 rows', Buffer.compare(Buffer.from(was.C.staXlsx('Sponsored Products Campaigns', big)), Buffer.from(now.C.staXlsx('Sponsored Products Campaigns', big))) === 0);
     }
+  }
+
+  console.log('== the first screen (PR 18): open on the words to act on ==');
+  {
+    const S = page({ opening: true }), { C, $ } = S;
+    $('paneNgram').classList.remove('hide');
+    await C.ensureNgram();
+    const base = C.ngRows(C.getNGX(), C.ngFilters()).length;
+    ok('the first opening stands on Burning Money, and only its patterns are in the table', C.NGS.cls === 'waste' && C.getNGLAST().length > 0 && C.getNGLAST().every(g => C.ngCls(g, C.NGS.min) === 'waste') && C.getNGLAST().length < base, [C.NGS.cls, C.getNGLAST().length, base]);
+    ok('…"All" with the number of every pattern is the way out, and nothing is taken away', new RegExp(`data-ngall="1" aria-pressed="false">All<span>${base}</span>`).test($('ngActBar').innerHTML), $('ngActBar').innerHTML.slice(0, 200));
+    C.ngSetCls(''); C.renderNg();
+    ok('…"All": every pattern, and the chip says so', C.getNGLAST().length === base && /data-ngall="1" aria-pressed="true">All/.test($('ngActBar').innerHTML), C.getNGLAST().length);
+    await C.ensureNgram();
+    ok('…coming back to the page keeps what was picked', C.NGS.cls === '' && C.getNGLAST().length === base);
+    const Q = page({ opening: true });
+    Q.$('paneNgram').classList.remove('hide');
+    Q.$('ngFilter').value = 'runner';
+    await Q.C.ensureNgram();
+    ok('…opened with a search: it looks through every class', Q.C.NGS.cls === '');
   }
 
   console.log('== speed: a re-filter on 20,000 terms ==');
