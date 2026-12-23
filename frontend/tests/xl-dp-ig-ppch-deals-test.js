@@ -524,9 +524,9 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     ok('Dayparting: each period chip says its calendar days, ending on the last uploaded day (1 Dec)', chips.join(' | ') === '7:7 days calendar 25 Nov–1 Dec | 14:14 days calendar 18 Nov–1 Dec | 30:30 days calendar 2 Nov–1 Dec'
       && JSON.stringify(C.run(`[dpSpan('SP', 7), dpSpan('SP', 30)]`)) === JSON.stringify([{ from: '2026-11-25', to: '2026-12-01' }, { from: '2026-11-02', to: '2026-12-01' }]), chips);
     const main = strip(C.els.dpMain.innerHTML);
-    ok('…Ad spend and Ad sales say the period and the brand ("calendar 2 Nov–1 Dec · Ridhi")', /Ad spend · calendar 2 Nov–1 Dec · Ridhi \$2,820 /.test(main) && /Ad sales · calendar 2 Nov–1 Dec · Ridhi \$9,600 /.test(main), main.slice(0, 200));
+    ok('…Ad spend and Ad sales say the period and the brand ("2 Nov–1 Dec · Ridhi")', /Ad spend · 2 Nov–1 Dec · Ridhi \$2,820 /.test(main) && /Ad sales · 2 Nov–1 Dec · Ridhi \$9,600 /.test(main), main.slice(0, 200));
     C.run(`DPX.period = 7; renderDaypart();`);
-    ok('…pick 7 days: the boxes follow ("calendar 25 Nov–1 Dec")', /Ad spend · calendar 25 Nov–1 Dec · Ridhi \$/.test(strip(C.els.dpMain.innerHTML)), strip(C.els.dpMain.innerHTML).slice(0, 120));
+    ok('…pick 7 days: the boxes follow ("25 Nov–1 Dec")', /Ad spend · 25 Nov–1 Dec · Ridhi \$/.test(strip(C.els.dpMain.innerHTML)), strip(C.els.dpMain.innerHTML).slice(0, 120));
   }
   {
     const C = IGT.app();
@@ -553,14 +553,14 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
       DPX.hourly.CPC = { key: 'CPC', brand: 'CPC', uploadedAt: Date.parse('2026-12-01T10:30:00Z'), of: 1, trail: [], rows: ${JSON.stringify(rows)}.map(r => Object.assign({}, r, { cid: 'c' + r.cid, sp: r.sp / 2 })) };
       DPX.brand = 'SP'; DPX.period = 30;`);
     C.run(`$('paneDaypart').classList.remove('hide'); renderDaypart();`);
-    const spOne = /Ad spend · calendar 2 Nov–1 Dec · Ridhi \$([\d,]+)/.exec(strip(C.els.dpMain.innerHTML));
+    const spOne = /Ad spend · 2 Nov–1 Dec · Ridhi \$([\d,]+)/.exec(strip(C.els.dpMain.innerHTML));
     const per = C.els.dpPeriod.innerHTML;
     ok('the period bar: the Ads pages\' seven ranges in order; 7, 14 and 30 days on (data-pkr), the others off with their days and why',
       (per.match(/<button/g) || []).length === 7 && /^<button[^>]*pk-roff[^>]*>Yesterday<small>/.test(per) && /data-dpp="30" data-pkr="30"/.test(per)
       && /title="60 days \([^)]+\): not on this page: it reads the last 7, 14 or 30 days of the hourly upload/.test(per) && per.indexOf('60 days') > per.indexOf('data-dpp="30"') && /13 weeks<small>[^<]+<\/small><\/button>$/.test(per), per.slice(0, 200));
     C.run(`DPX.brand = 'ALL'; renderDaypart();`);
     const main = strip(C.els.dpMain.innerHTML);
-    const both = /Ad spend · calendar 2 Nov–1 Dec · both brands \$([\d,]+)/.exec(main);
+    const both = /Ad spend · 2 Nov–1 Dec · both brands \$([\d,]+)/.exec(main);
     ok('Both brands: Ad spend is the two uploads\' hours together (Ridhi $2,820 + Cotton Print Club half of it)', spOne && both && Number(both[1].replace(/,/g, '')) === Math.round(Number(spOne[1].replace(/,/g, '')) * 1.5), [spOne && spOne[1], both && both[1]].join(' / '));
     ok('…the heatmap is drawn; ACoS has no one target to colour by; proposals are each brand\'s own ("—")', /data-dpd="0" data-dph="0"/.test(C.els.dpMain.innerHTML) && /Proposed hour changes — Each brand's own: pick one/.test(main)
       && /Each brand has its own target, schedule and proposals/.test(main) && !/data-dped/.test(C.els.dpMain.innerHTML), main.slice(0, 400));

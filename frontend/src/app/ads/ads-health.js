@@ -902,7 +902,7 @@ const ADSH = (() => {
     const burnSt = HS.src.terms === 'ready' ? (burnF ? burnF.money.v : 0) : null;
     // Window and scope after Money burned's label (Stage 4): the nightly search terms' 30 calendar days, the brand(s) in view.
     const tpb = c.brands.map(b => (HS.terms || {})[b] || {}).find(p => p.to);
-    const burnScope = adsKit(() => pkScope(tpb && tpb.from ? pkWinTxt('calendar', tpb.from, tpb.to) : 'last 30 days', pkBrandsTxt(c.brands)));
+    const burnScope = adsKit(() => pkScope(tpb && tpb.from ? pkWinTxt('', tpb.from, tpb.to) : 'last 30 days', pkBrandsTxt(c.brands)));
     const sevTip = Object.keys(SEV).map(k => `${SEV[k].t}: ${SEV[k].tip}`).join('\n');
     const bar = (w, cls) => `<div class="adh-bar${cls ? ' ' + cls : ''}"><i style="width:${Math.max(0, Math.min(100, w)).toFixed(1)}%"></i></div>`;
     // --- Suggestions: how many, by priority ---
