@@ -1002,7 +1002,7 @@ html.sx-on body.sx-ads .camps-tr{display:grid;grid-template-columns:minmax(0,1fr
 html.sx-on body.sx-ads .main .camps-tr .ac-w{margin-top:8px}
 
 /* ---- a row's sales: through ads, without, and a mark at the ad spend ---- */
-html.sx-on body.sx-ads .sb-b{position:relative;display:flex;height:7px;margin-top:6px;min-width:84px;border-radius:var(--r-pill)}
+html.sx-on body.sx-ads .sb-b{position:relative;display:flex;height:7px;margin-top:6px;min-width:0;border-radius:var(--r-pill)}   /* as wide as its column, never wider */
 html.sx-on body.sx-ads .sb-b>i{flex:none;height:100%;background:var(--ovc-ad)}
 html.sx-on body.sx-ads .sb-b>i:first-child{border-radius:4px 0 0 4px}
 html.sx-on body.sx-ads .sb-b>i:last-of-type{border-radius:0 4px 4px 0}

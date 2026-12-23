@@ -50,7 +50,7 @@ function rslCard(models) {
   if (!el) return;
   const got = models.filter(m => m.res), by = Object.fromEntries(RSL_KINDS.map(([k]) => [k, []]));
   got.forEach(m => { if (by[m.res.k]) by[m.res.k].push(m); });
-  const off = !RSLS.d, head = '<h3 class="sta-h">Results of changes <small>14 days before each change against the 14 days after</small></h3>';
+  const off = !RSLS.d, head = '<h3 class="sta-h" title="The 14 days before each change against the 14 days after it, on its whole campaign">Results of changes</h3>';
   let h;
   if (RSLS.st === 'idle' || (RSLS.p && off && RSLS.st !== 'none')) h = `${head}<p class="rsl-none" role="status">Comparing the days before and after…</p>`;
   else if (!got.length) h = `${head}<p class="rsl-none">No change on this page has reached Amazon yet, so there is nothing to compare.</p>`;

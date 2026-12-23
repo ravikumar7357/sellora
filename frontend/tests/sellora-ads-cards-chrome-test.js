@@ -58,9 +58,13 @@ let H = null;
   const mouse = (type, p, b) => send('Input.dispatchMouseEvent', Object.assign({ type, x: p.x, y: p.y }, b ? { button: 'left', buttons: 1, clickCount: 1 } : {}));
   const drag = async (a, z) => { const p = await mid(a), q = await mid(z); await mouse('mouseMoved', p); await mouse('mousePressed', p, true); for (let i = 1; i <= 6; i++) { await mouse('mouseMoved', { x: p.x + (q.x - p.x) * i / 6, y: p.y + (q.y - p.y) * i / 6 }, true); await sleep(30); } await mouse('mouseReleased', q, true); await sleep(500); };
   const press = async k => { const code = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Enter: 13, Escape: 27 }[k.key], x = { key: k.key, code: k.key, windowsVirtualKeyCode: code, modifiers: k.shift ? 8 : 0 }; await send('Input.dispatchKeyEvent', Object.assign({ type: k.key === 'Enter' ? 'keyDown' : 'rawKeyDown', text: k.key === 'Enter' ? '\r' : undefined }, x)); await send('Input.dispatchKeyEvent', Object.assign({ type: 'keyUp' }, x)); await sleep(80); };
-  const drawn = () => until(`!!document.querySelector('#tDaysPlot svg') && !!document.querySelector('#tFirst .ovf-a[href]') && !!document.querySelector('#tTypes .ovt') && !document.querySelector('#paneTrends .adl')`, 45000, 'the new cards of the Overview');
+  // each part on its own: one that stops does not hide what the others say
+  const part = async (name, fn) => { console.log(`== ${name} ==`); try { await fn(); } catch (e) { fail++; console.log(`  FAIL ${name}: stopped — ` + String((e && e.stack) || e).slice(0, 500)); } };
+  const drawn = () => until(`!!document.querySelector('#tDaysPlot svg') && !!document.querySelector('#tFirst .ovf-a[href]') && !!document.querySelector('#tTypes .ovt') && !document.querySelector('#paneTrends .adl')`, 30000, 'the new cards of the Overview')
+    .catch(async e => { console.log('  (' + e.message + ': ' + await ev(`JSON.stringify(['tDays', 'tFirst', 'tTypes'].map(i => [i, document.getElementById(i).className, document.getElementById(i).textContent.replace(/\\s+/g, ' ').slice(0, 160)]).concat([['adl', !!document.querySelector('#paneTrends .adl')]]))`)
+      + ' ' + await Hm(`JSON.stringify({ asked: OVC.asked, state: ADSX.state().st, list: ADSH.list().map(x => [x.id, x.st]), ads: !!(T_MATCH.ads && T_MATCH.ads.d) })`) + ')'); });
 
-  console.log('== the Overview ==');
+  await part('the Overview', async () => {
   await drawn();
   await Hm(`tRangePick('7')`);
   await sleep(900);
@@ -115,8 +119,9 @@ let H = null;
   }
   await size(1440, 900);
   await sleep(300);
+  });
 
-  console.log('== the calendar ==');
+  await part('the calendar', async () => {
   await ev('window.scrollTo(0, 0)');
   await click('#paneTrends .sx-dates .sx-dmore-btn');
   await sleep(200);
@@ -156,8 +161,9 @@ let H = null;
   await shot('cards-calendar-390');
   await size(1440, 900);
   await Hm(`tRangePick('y')`);
+  });
 
-  console.log('== Campaigns ==');
+  await part('Campaigns', async () => {
   await open('camp', 8000);
   await until(`!!document.querySelector('#campsTable .ac-cell')`, 15000, 'the ACoS column');
   const camp = await ev(`(() => { const c = [...document.querySelectorAll('#campsTable .ac-cell')].map(e => [e.querySelector('b').textContent, e.querySelector('.ac-w').textContent, Math.round(e.querySelector('.ac-t').getBoundingClientRect().width)]); return { c, head: (document.querySelector('#campsTable .camps-good') || {}).textContent, tile: !!document.querySelector('.camps-tile.is-acos .ac-r.is-box') }; })()`);
@@ -168,8 +174,9 @@ let H = null;
   await theme('dark');
   { const p = await pale('#campsTable'); ok('dark: the table can be read', !p.length, p); }
   await theme('light');
+  });
 
-  console.log('== Product Performance ==');
+  await part('Product Performance', async () => {
   await open('ppcn', 8000);
   await until(`!!document.querySelector('#panePpcn .sb-b')`, 15000, 'the sales bars');
   const bars = await ev(`[...document.querySelectorAll('#panePpcn .sb-b')].map(e => { const b = e.getBoundingClientRect(), i = [...e.querySelectorAll('i')].map(x => x.getBoundingClientRect().width); return { w: Math.round(b.width), sum: Math.round(i.reduce((t, x) => t + x, 0)), parts: i.length, say: e.title }; })`);
@@ -187,8 +194,9 @@ let H = null;
   await sleep(900);
   ok('…Apply shows them', new RegExp(`${Number(add(YEST, -9).slice(8))}\\b.*${Number(add(YEST, -5).slice(8))}\\b`).test(await txt('#panePpcn .px-when .px-rlabel') || ''), await txt('#panePpcn .px-when .px-rlabel'));
   await click('#panePpcn .sx-dates [data-pxdk="d7"]');
+  });
 
-  console.log('== Live vs Last Year: one day ==');
+  await part('Live vs Last Year: one day', async () => {
   await open('yoy', 8000);
   if (await ev(`!!document.querySelector('#yoyDayBox .acal-btn') && document.querySelector('#yoyDayBox .acal-btn').getClientRects().length > 0`)) {
     await click('#yoyDayBox .acal-btn');
@@ -197,8 +205,9 @@ let H = null;
     await sleep(500);
     ok('its calendar picks one day', await ev(`document.getElementById('yoyDay').value`) === add(YEST, -8), await ev(`document.getElementById('yoyDay').value`));
   } else ok('its calendar button is on the page', false, await ev(`document.getElementById('yoyDayBox').outerHTML.slice(0, 300)`));
+  });
 
-  console.log('== Word patterns: small search terms ==');
+  await part('Word patterns: small search terms', async () => {
   await open('ngram', 8000);
   await until(`!!document.querySelector('#ngSmall .smt-w')`, 15000, 'the small terms');
   const smt = await ev(`({ t: document.querySelector('#ngSmall .smt-h').textContent.replace(/\\s+/g, ' ').trim(), w: [...document.querySelectorAll('#ngSmall .smt-g')].map(e => e.firstChild.textContent) })`);
@@ -209,8 +218,9 @@ let H = null;
   await sleep(900);
   ok('a word opens its pattern in the table', await ev(`document.getElementById('ngFilter').value`) === 'plastic' && /plastic/.test(await txt('#ngTable tbody')), await txt('#ngTable tbody'));
   await Hm(`$('ngFilter').value = ''; $('ngBrand').value = 'ALL'; renderNg()`);
+  });
 
-  console.log('== PPC History: results of changes ==');
+  await part('PPC History: results of changes', async () => {
   await open('ppch', 8000);
   await until(`!!document.querySelector('#ppchRes .rsl-b')`, 15000, 'the results');
   const tiles = () => ev(`[...document.querySelectorAll('#ppchRes .rsl-b')].map(b => b.querySelector('b').textContent + ' ' + b.querySelector('span').textContent)`);
@@ -233,8 +243,9 @@ let H = null;
   { const p = await pale(OPEN); ok('…and it can be read', !p.length, p); }
   await ev(`document.querySelector('${OPEN}').scrollIntoView({ block: 'center' })`);
   await shot('cards-results-open');
+  });
 
-  console.log('== every width ==');
+  await part('every width', async () => {
   for (const [tab, parts] of [['camp', ['.camps-tr', '.sx-bpill']], ['ppcn', ['.sx-bpill']], ['ngram', ['.smt-h', '.sx-bpill']], ['ppch', ['.rsl-b', '.sx-bpill']]]) {
     await size(1440, 900);
     await open(tab, 8000);
@@ -242,6 +253,7 @@ let H = null;
     for (const w of [1440, 1280, 1100, 768, 390]) { await size(w, 900, w < 500); await sleep(350); const f = await fits(parts); if (f.wide > 1 || f.cut.length) bad.push([w, f]); if (w === 390) await shot('cards-' + tab + '-390'); }
     ok(`${tab}: from 1440 to 390 px no wider than the window, nothing of the new cards cut off`, !bad.length, bad);
   }
+  });
   await size(1440, 900);
   ok('no error on any page', !errs.length, errs.slice(0, 4).join(' | '));
   console.log('  (screenshots in ' + H.OUT + ')');
