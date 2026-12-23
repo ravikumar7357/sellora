@@ -1415,7 +1415,9 @@ html.sx-on body.sx-ads .cb-done h3{margin:0;font-size:17px;font-weight:600}
 html.sx-on body.sx-ads .cb-done ol{margin:0;padding-left:20px;font-size:14px;line-height:1.7}
 html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
 @media (max-width:1340px){html.sx-on body.sx-ads #paneCbuild{--cb-p:16px}html.sx-on body.sx-ads #cbBoxes .adx-boxes{gap:12px}html.sx-on body.sx-ads #cbBoxes .adx-ic{display:none}html.sx-on body.sx-ads .cb-build{grid-template-columns:280px minmax(0,1fr)}
-  html.sx-on body.sx-ads #paneCbuild table.xl :is(td,th){padding-left:8px;padding-right:8px}}
+  html.sx-on body.sx-ads #paneCbuild table.xl :is(td,th){padding-left:8px;padding-right:8px}
+  /* (the campaign's name says its type: the room goes to the name) */
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps :is(th,td):nth-child(2){display:none}}
 @media (max-width:1100px){html.sx-on body.sx-ads #cbBoxes .adx-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}
   html.sx-on body.sx-ads .cb-build{grid-template-columns:minmax(0,1fr)}
   html.sx-on body.sx-ads .cb-left{border-right:0;border-bottom:1px solid var(--cb-line)}}
