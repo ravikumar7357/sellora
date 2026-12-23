@@ -452,11 +452,16 @@ let H = null;
   ok('back to Snapshot, with its own comparison', !(await ev(`document.getElementById('plWrap').hidden`)) && !/v=wbw/.test(await hash()) && (await pillOn('c')) === 'avg6', await hash());
 
   console.log('== the bar on desktop widths ==');
-  for (const w of [1280, 1366, 1536, 1920]) for (const v of ['table', 'wbw']) {
+  for (const w of [1280, 1366, 1440, 1536, 1600, 1920]) for (const v of ['table', 'wbw']) {
     await size(w, 900); await click(`#plViewSeg [data-plr-v="${v}"]`); await settled();
     const b = await ev(`(() => { const e = document.getElementById('plBar'); return { h: e.offsetHeight, over: e.scrollWidth - e.clientWidth }; })()`);
     ok(`${w} px, ${v === 'wbw' ? 'Week by week' : 'Snapshot'}: at most two rows, nothing cut off`, b.h < 130 && b.over <= 0, JSON.stringify(b));
     if (w !== 1366) await shot('bar-' + w + '-' + v);
+    if (v !== 'table') continue;
+    await click('#plCols');                              // the Columns panel: on the page, nothing of it under the menu on the left
+    const c = await ev(`(() => { const p = document.getElementById('plColsPop').getBoundingClientRect(), m = document.querySelector('.main').getBoundingClientRect(); return { panel: [p.left, p.right].map(Math.round), page: [m.left, m.right].map(Math.round) }; })()`);
+    ok(`${w} px: the Columns panel opens on the page, clear of the menu`, c.panel[1] - c.panel[0] > 300 && c.panel[0] >= c.page[0] && c.panel[1] <= c.page[1], JSON.stringify(c));
+    await click('#plColsPop [data-plr-cols="close"]');
   }
   await size(1366, 900); await click('#plViewSeg [data-plr-v="table"]'); await settled();
   const tot = await ev(`(() => { const w = document.getElementById('plWrap'); w.scrollLeft = 200; const r = document.querySelector('#plTable tr.plr-tot th').getBoundingClientRect(), e = document.elementFromPoint(r.right - 30, r.top + r.height / 2); w.scrollLeft = 0; return !!e.closest('tr.plr-tot th'); })()`);
