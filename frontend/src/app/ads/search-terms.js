@@ -3012,11 +3012,13 @@ function staVerdictCell(r, long) {
   const why = r.ev || r.protectNote || r.hold || '';
   return `<td class="sta-ev${long ? '' : ' sta-ev-s'}">${main ? staBadge(main[0], main[1], main[2]) : ''}${more}${why ? `<div class="sta-why">${why}</div>` : ''}${r.key ? staDrLink(r.key) : ''}</td>`;
 }
-// The next-step cell: exactly what the button will do, then Snooze and Dismiss.
-function staNextCell(r) {
+// The way to the Campaign builder for a search term that is ready for a campaign of its own (ads/builder-links.js); '' where it says nothing.
+const staBuild = r => (typeof cblTry === 'function' && ST_VIEW !== 'paths' ? cblTry(() => cblRow(r)) : '');
+// The next-step cell: exactly what the button will do, that link, then Snooze and Dismiss. sub: a path under its search term, whose row has the link.
+function staNextCell(r, sub) {
   const m = staMarkOf(r);
   if (m) return `<td class="sta-next"><span class="sta-hold">${staEsc(mkTxt(m))}</span>${staBtn('Undo', 'mk-undo', r.key, 'dim sm', 'Back in the list')}</td>`;
-  return staNextCell1(r).replace(/<\/td>$/, staMarkBtns(r) + '</td>');
+  return staNextCell1(r).replace(/<\/td>$/, () => (sub ? '' : staBuild(r)) + staMarkBtns(r) + '</td>');
 }
 function staNextCell1(r) {
   if (r.status === 'In review') return '<td class="sta-next"><span class="sta-inrl">In the review list</span></td>';
@@ -3038,8 +3040,8 @@ function staNextCell1(r) {
   }
   if (n === 'iso') return `<td class="sta-next"><small>Own exact keyword at <b>${staMoney(r.isoBid)}</b> (CPC ${staMoney(r.cpc)}) · negative exact in this ad group</small>${staBtn('Lower bid for this term', 'iso', r.key)}</td>`;
   if (n === 'reduce' && g) return `<td class="sta-next"><small>Bid on ${staEsc(staPathLabel(g.kw, g.mt))}: ${bidTxt(g)}</small>${staBtn('Lower bid', 'reduce', g.key)}</td>`;
-  if (n === 'raise' && g) return `<td class="sta-next"><small>Bid on ${staEsc(staPathLabel(g.kw, g.mt))}: ${bidTxt(g)}</small>${staBtn('Raise bid', 'raise', g.key)}</td>`;
-  if (n === 'exact') return `<td class="sta-next"><small>New exact keyword at <b>${staMoney(r.sugBid)}</b></small>${staBtn('Add as exact', 'exact', r.key)}</td>`;
+  if (n === 'raise' && g) return `<td class="sta-next"><small>Bid on ${staEsc(staPathLabel(g.kw, g.mt))}: ${bidTxt(g)}</small>${staBtn('Raise bid', 'raise', g.key, '', `${staPathLabel(g.kw, g.mt)}: ${bidTxt(g).replace(/<[^>]+>/g, '')}`)}</td>`;
+  if (n === 'exact') return `<td class="sta-next"><small>New exact keyword at <b>${staMoney(r.sugBid)}</b></small>${staBtn('Add as exact', 'exact', r.key, '', `New exact keyword at ${staMoney(r.sugBid)}`)}</td>`;
   if (n === 'asinT') return `<td class="sta-next"><small>New ASIN target at <b>${staMoney(r.sugBid)}</b></small>${staBtn('Target this ASIN', 'asinT', r.key)}</td>`;
   if (n === 'pause') return `<td class="sta-next"><small>${r.type === 'term' ? 'Duplicate exact keyword in ' + staEsc(r.cn) : 'Pause ' + staEsc(staPathLabel(r.kw, r.mt))}</small>${staBtn(r.type === 'term' ? 'Pause duplicate' : 'Pause', 'pause', r.type === 'term' ? r.key : r.key, 'neg')}</td>`;
   if (n === 'word') return `<td class="sta-next"><small>Negative phrase "${staEsc(r.term)}" · campaign level · ${staInt(r.cps.length)} campaign${r.cps.length === 1 ? '' : 's'}</small>${staBtn('Add negative phrase', 'word', r.key, 'neg')}</td>`;
@@ -3097,7 +3099,7 @@ function staDrawAll(L) {
   staHead('Every search term', 'One row per search term; one with several paths opens to show each campaign and target. Verdict and next step first, figures after.');
   const pathRow = (r, sub) => `<tr class="${sub ? 'sta-subrow' : ''}${ST_SEL.has(r.key) ? ' sel' : ''}">
     ${sub ? `<td class="sta-stick">${staTick(r)}<div class="sta-tc"><small class="sta-s">↳ ${staEsc(r.cn)}</small></div></td>` : staTermCell(r)}
-    ${staVerdictCell(r)}${staNextCell(r)}${staFigCells(r)}${staPathCell(r)}<td class="num ui-dim">${staInt(r.i)}</td></tr>`;
+    ${staVerdictCell(r)}${staNextCell(r, sub)}${staFigCells(r)}${staPathCell(r)}<td class="num ui-dim">${staInt(r.i)}</td></tr>`;
   let body = '';
   page.forEach(g => {
     if (g.paths.length === 1) { body += pathRow(g.paths[0], false); return; }
@@ -3107,7 +3109,7 @@ function staDrawAll(L) {
     body += `<tr class="sta-grprow">
       ${staTermCell(Object.assign({}, lead, { term: g.term, act: false, tags: lead.tags }), { caret, noTick: false })}
       <td class="sta-ev sta-ev-s">${g.nAct ? staBadge(`${g.nAct} to act on`, 'bad') : staBadge('No change', '')}${staDrLink(g.key)}<div class="sta-why">${staInt(g.paths.length)} paths · ${staInt(new Set(g.paths.map(r => r.cid)).size)} campaign${new Set(g.paths.map(r => r.cid)).size === 1 ? '' : 's'}</div></td>
-      <td class="sta-next"><button type="button" class="sta-btn dim" data-open="${staEsc(g.key)}">${open ? 'Hide paths' : 'Show paths'}</button></td>
+      <td class="sta-next"><button type="button" class="sta-btn dim" data-open="${staEsc(g.key)}">${open ? 'Hide paths' : 'Show paths'}</button>${staBuild(g)}</td>
       ${staFigCells(g)}<td class="sta-path"><button type="button" class="sta-linkbtn sta-paths" data-stdr="${staEsc(g.key)}" title="Open the ${staInt(g.paths.length)} paths in the side panel"><b>${staInt(g.paths.length)} paths</b> →</button><small>${staEsc(g.paths.slice(0, 2).map(r => r.cn).join(', '))}${g.paths.length > 2 ? '…' : ''}</small></td>
       <td class="num ui-dim">${staInt(g.i)}</td></tr>`;
     if (open) staSorted(g.paths, 'sp').forEach(r => { body += pathRow(r, true); });
@@ -3452,6 +3454,7 @@ function staSelBar() {
   const rows = [...ST_SEL.values()];
   $('stSelTxt').innerHTML = `<b>${staInt(rows.length)} selected</b> · ${staMoney(rows.reduce((t, r) => t + (r.stake || r.burned || 0), 0))} at stake`;
   $('stSelAdd').textContent = `Add ${rows.length} to the review list`;
+  $('stSelBuild').innerHTML = typeof cblTry === 'function' ? cblTry(() => cblSel(rows)) : '';   // those that are ready, in the Campaign builder
 }
 
 // "How Sellora decides": every rule with its numbers.
@@ -5975,22 +5978,31 @@ async function ensureCp() {
   CP.base = null;
   stMsg('');
 }
+async function cpStockOf(b) {
+  try {
+    const snap = await stockSnap(b);
+    if (!snap.exists()) return;
+    const d = snap.data();
+    CP.stock[b] = d.m || {};
+    CP.stockAt[b] = d.at && d.at.toDate ? d.at.toDate() : null;
+    CP.rsv[b] = d.rsv || null;            // units in FC transfer per SKU (null: not known), for ads-health.js
+    CP.read = (CP.read || 0) + 1;
+  } catch (e) { /* no read access, or never saved — stock shows as unknown */ }
+}
+// The stock was read again on another page (Inventory Guard): the same one here, for the break-evens, the raises and the Campaign builder.
+async function cpStockAgain(b) {
+  if (!CP.basics) return;                 // (nothing held yet: the first read takes the new one)
+  await CP.basics;
+  await cpStockOf(b);
+  CP.base = null;
+  STM = null;
+}
 // The FBA stock of both brands, the weekly sales and the unit costs — what every break-even and every stock check needs.
 // Once per session, all at the same time; a second caller waits on the same promise.
 function cpLoadBasics() {
   if (CP.basics) return CP.basics;
-  const stockOf = async b => {
-    try {
-      const snap = await stockSnap(b);
-      if (!snap.exists()) return;
-      const d = snap.data();
-      CP.stock[b] = d.m || {};
-      CP.stockAt[b] = d.at && d.at.toDate ? d.at.toDate() : null;
-      CP.rsv[b] = d.rsv || null;            // units in FC transfer per SKU (null: not known), for ads-health.js
-    } catch (e) { /* no read access, or never saved — stock shows as unknown */ }
-  };
   CP.basics = Promise.all([
-    stockOf('SP'), stockOf('CPC'),
+    cpStockOf('SP'), cpStockOf('CPC'),
     (async () => {
       try {
         if (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) await loadWeekly();
