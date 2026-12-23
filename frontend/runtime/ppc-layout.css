@@ -2028,7 +2028,7 @@ html.sx-on body.sx-ads #paneYoy:is([data-period="events"],[data-period="products
 /* Deal Calendar: the six weeks in the window */
 html.sx-on body.sx-ads #dPlanTable :is(th,td){padding-left:7px;padding-right:7px}
 html.sx-on body.sx-ads #dPlanTable thead th{letter-spacing:0;text-transform:none}
-html.sx-on body.sx-ads #dPlanTable :is(td.dplan,thead th[style]){text-align:center}
+html.sx-on body.sx-ads #dPlanTable :is(td.dplan,thead th.num[style]){text-align:center}
 html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
 
 @media (max-width:760px){
