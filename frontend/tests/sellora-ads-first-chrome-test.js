@@ -84,7 +84,7 @@ let H = null;
     await H.send('Page.navigate', { url: 'about:blank' });
     for (const [tab, title, first, moved] of PAGES) {
       await open(tab, 9000);
-      await until(`!!(${seen(first)})`, 12000, title + "'s answer");
+      try { await until(`!!(${seen(first)})`, 12000, title + "'s answer"); } catch (e) { console.log('@@DIAG ' + JSON.stringify(await ev(`({ hash: location.hash, tab: document.body.dataset.sxTab, hide: document.getElementById('paneNgram').className, text: document.getElementById('paneNgram').innerText.slice(0, 900) })`)) + ' ERRS ' + errs.slice(0, 4).join(' ; ') + ' LOG ' + H.LOG.slice(-25).map(l => JSON.stringify(l.q)).join(' ')); throw e; }
       await sleep(500);
       const at = await ev(seen(first)), wide = await ev(`document.documentElement.scrollWidth`);
       ok(`${title}: its answer is on the first screen (${at[0]} of ${HH} px)`, at[0] < HH - 60, at);
