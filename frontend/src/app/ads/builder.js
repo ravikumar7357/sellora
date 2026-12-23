@@ -366,7 +366,7 @@ function cbWordsDraw(M, words) {
     const on = CB.sel.has(w.k), y = cbWhyOf(w.why), can = !w.why || CB_SOFT.includes(w.why);
     return `<tr class="cb-row${on ? ' on' : ''}"><td class="cb-tick">${w.why ? '' : `<input type="checkbox" class="sta-cb" data-cbtick="${cbEsc(w.k)}"${on ? ' checked' : ''} aria-label="Pick ${cbEsc(w.t)}">`}</td>`
       + `<td class="cb-w"><b>${cbEsc(w.t)}</b><small>${cbEsc(cbName(M, w.brand, w.pk))} · ${staBrandName(w.brand)}</small></td><td class="cb-f" data-l="Found in">${cbKindTxt(w)}</td>`
-      + `<td class="num" data-l="Orders"><b>${staInt(w.o)}</b></td><td class="num" data-l="Sales">${staMoney0(w.s)}</td><td class="num" data-l="ACoS"><span class="${w.acos == null ? '' : atgR(w.acos) <= w.tgt ? 'cb-good' : 'cb-over'}">${staPct(w.acos)}</span></td>`
+      + `<td class="num" data-l="Orders"><b>${staInt(w.o)}</b></td><td class="num" data-l="Sales">${staMoney0(w.s)}</td><td class="num" data-l="ACoS"><span class="${w.acos == null ? '' : w.acos <= w.tgt ? 'cb-good' : 'cb-over'}">${staPct(w.acos)}</span></td>`
       + `<td class="num" data-l="Campaigns now">${staInt(w.cps)}</td><td class="num" data-l="Start bid">${w.why ? '—' : staMoney(cbBid(w, w.tgt))}</td>`
       + `<td class="cb-next">${w.why ? `<span class="cb-why" title="${cbEsc(y[2])}">${y[1]}</span>` : ''}${can ? `<button type="button" class="sta-btn sm" data-cbgo="${cbEsc(w.k)}" aria-label="Build with ${cbEsc(w.t)}">Build</button>` : ''}</td></tr>`;
   };

@@ -60,6 +60,7 @@ const J = JSON.stringify;
   same('ads at their target exactly: nothing about over the target; at $290 it says so', [/ready for/.test(line(280)), /over the target/.test(line(280)), /over the target in these 30 days: ACoS 14\.5%, target 14%/.test(line(290))], [true, false, true]);
   // the builder's own words the same way, to a tenth of a percent, as every page shows and judges it (atgIs)
   same('a word at 280 of 2,000 or at 14.04% with a target of 14%: ready; at 14.06%: over it', C.json(`[280 / 2000 * 100, 14.04, 14.06].map(acos => cbWhy({ box: 'find', o: 5, c: 20, t: 'cotton napkins', acos }, 14))`), ['', '', 'acos']);
+  same('…and in the list: on its target, in its colour', C.json(`cbWords({ rows: [{ brand: 'SP', term: 'cotton napkins', tl: 'cotton napkins', tk: 'cotton napkin', mt: 'BROAD', o: 5, c: 20, sp: 280, s: 2000, ai: { pk: '${NAP}', asins: [], types: new Set() } }], running: { SP: new Set() }, taken: new Map(), days: { SP: 30 }, tgt: () => 14, stale: {} }).map(w => [w.acos, w.why])`), [[14, '']]);
   // unit costs: a product's own target may be looser than its brand's. The builder takes the word, and the link says that it is over the brand's
   const uc = await page({});
   const own = uc.json(`(() => { ADSX.lines = a => ({ perDay: 5, tgt: 90, be: 95 }); STS.where = 'fs'; STS.SP = Object.assign({}, STA_SET_DEF.SP, { fallbackTgt: 1, fallbackBe: 40 }); STS.stamp = (STS.stamp || 0) + 1; STM = null; CB.m = null; delete CB_STM['30'];

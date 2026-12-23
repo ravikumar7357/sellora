@@ -118,6 +118,7 @@ function cbWords(o) {
     x.box = w.tags.has('brand') ? 'own' : win ? 'win' : kinds.includes('Phrase') ? 'test' : 'find';
     x.launch = o.taken.has(w.k);
     x.tgt = o.tgt(w.brand, x.pk);
+    if (x.acos > x.tgt && atgR(x.acos) <= x.tgt) x.acos = x.tgt;      // shown as its target (to a tenth of a percent): it is on it, not over it
     x.stale = (o.stale || {})[w.brand] || '';
     x.why = x.stale ? 'stale' : cbWhy(x, x.tgt);
     out.push(x);
