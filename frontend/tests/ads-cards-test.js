@@ -74,7 +74,7 @@ const over = (C, r) => { C.run(`$('paneTrends').classList.remove('hide'); tRange
   const D = JSON.parse(C.run(`JSON.stringify(crdDays('2026-12-21', 14, d => dscDay(TREND, 'ALL', d, { SP: dscSpan(TREND, 'SP'), CPC: dscSpan(TREND, 'CPC') }).x))`));
   ok('…each day is that day\'s: all sales, ad sales, ad spend, both brands', D.days.every(x => x.sales === A.sum('T', 0, x.d, x.d) && x.ad === A.sum('T', 7, x.d, x.d) && x.rest === x.sales - x.ad && x.spend === A.sum('T', 5, x.d, x.d)), D.days.slice(0, 2));
   // ad types
-  const rows = Object.fromEntries([...E.tTypes.innerHTML.matchAll(/<tr class="ovt-(\w+)">([\s\S]*?)<\/tr>/g)].map(m => [m[1], [...m[2].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map(x => strip(x[1]))]));
+  const rows = Object.fromEntries([...E.tTypes.innerHTML.matchAll(/<tr class="ovt-(\w+)[^"]*">([\s\S]*?)<\/tr>/g)].map(m => [m[1], [...m[2].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map(x => strip(x[1]))]));
   const S = (k, i) => A.sum(k, i, '2026-12-15', '2026-12-21'), all = i => S('sp', i) + S('sb', i) + S('sd', i);
   ok('Ad types: spend, share, ad sales and ACoS of each for the 7 days, and the three add up to the last line', rows.sp[1].startsWith(usd(S('sp', 2))) && rows.sb[1].startsWith(usd(S('sb', 2))) && rows.all[1].startsWith(usd(all(2))) && rows.sp[3].startsWith(usd(S('sp', 3)))
     && rows.sp[2] === (S('sp', 2) / all(2) * 100).toFixed(1) + '%' && rows.sp[4].startsWith((S('sp', 2) / S('sp', 3) * 100).toFixed(1) + '%') && rows.all[4].startsWith((all(2) / all(3) * 100).toFixed(1) + '%'), rows);
