@@ -311,9 +311,14 @@ at most; the backend answers the pages meanwhile. If the server is ever short of
 
 **Switch it on, on the droplet** (any time of day, after the deploy that holds this code):
 
-1. **A look first, always** (a side copy only, the pages do not change): `sudo /opt/sellora/sellora adsjobs today --reset`. It must end with
-   `done` and say how many reads, seconds and MB it took. It is the one thing that shows that the server may read the saved targets, snoozes and
-   review list in this database. If it says an error instead, stop here: nothing has changed.
+1. **A look first, always:** `sudo /opt/sellora/sellora adsjobs today --reset`. While the two names are not in `MIRROR_SKIP` it writes side copies
+   only (`side_adTodayList`, `side_adReadyWords`), which no page reads, so nothing changes for anybody. Its first line says `SIDE RUN`. Its last line must
+   read like this, with today's figures:
+   ```
+   tick 1: ok · made 2026-12-24 08:05 in 5.1 s (37 reads, 49 MB; 390 MB of memory) · Today: both 9, SP 7, CPC 4 · ready words: SP 20, CPC 12 · wrote side_adTodayList, side_adReadyWords
+   ```
+   This is the one thing that shows that the server may read the saved targets, snoozes and review list in this database. If it says
+   `tick 1: failed (…)` instead, stop here and pass on what stands in the brackets.
 2. Add both names to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (this line does nothing when they are there already):
    ```
    sudo grep -q '^MIRROR_SKIP=.*adTodayList' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,adTodayList,adReadyWords/' /opt/sellora/.env
