@@ -407,8 +407,8 @@ function cbCampsHtml(X) {
   X.out.forEach(o => (out.get(o.why) || out.set(o.why, []).get(o.why)).push(o.w));
   const order = CB_WHY.map(w => w[0]).filter(k => out.has(k));
   if (B.left && !out.has(B.left)) B.left = '';
-  const wordRow = (x, c) => `<li><span class="cb-wn"><b>${cbEsc(x.t)}</b><small>${cbS(x.w.o, 'order')} · ACoS ${staPct(x.w.acos)}</small></span>${cbMoneyIn(`data-cbbid="${cbEsc(x.w.k)}" aria-label="Start bid for ${cbEsc(x.t)}"`, x.bid, 'bid')}></span>`
-    + `<button type="button" class="cb-x" data-cbdrop="${cbEsc(x.w.k)}" aria-label="Take out ${cbEsc(x.t)}" title="Take it out">${cbIc('no')}</button></li>`;
+  const wordRow = x => `<tr class="cb-wrow"><td class="cb-w">${cbEsc(x.t)}<small>${cbS(x.w.o, 'order')} · ACoS ${staPct(x.w.acos)}</small></td><td></td><td></td><td class="num" data-l="Start bid">${cbMoneyIn(`data-cbbid="${cbEsc(x.w.k)}" aria-label="Start bid for ${cbEsc(x.t)}"`, x.bid, 'bid')}></span></td><td></td>`
+    + `<td class="cb-xc"><button type="button" class="cb-x" data-cbdrop="${cbEsc(x.w.k)}" aria-label="Take out ${cbEsc(x.t)}" title="Take it out">${cbIc('no')}</button></td></tr>`;
   const row = c => {
     const one = c.own, open = !one && B.open.has(c.key), w = c.words[0];
     return `<tr class="cb-crow${open ? ' on' : ''}"><td class="cb-w">${one ? `<b>${cbEsc(c.label)}</b>` : `<button type="button" class="cb-openb" data-cbopen="${cbEsc(c.key)}" aria-expanded="${open}"><b>${cbEsc(c.label)}</b> ${open ? '▴' : '▾'}</button>`}<small title="The campaign's name at Amazon">${cbEsc(c.n)}</small></td>`
@@ -416,7 +416,7 @@ function cbCampsHtml(X) {
       + `<td class="num" data-l="Start bid">${one ? cbMoneyIn(`data-cbbid="${cbEsc(w.w.k)}" aria-label="Start bid for ${cbEsc(w.t)}"`, w.bid, 'bid') + '></span>' : c.lo === c.hi ? staMoney(c.lo) : `${staMoney(c.lo)} to ${staMoney(c.hi)}`}</td>`
       + `<td class="num" data-l="Budget a day">${cbMoneyIn(`data-cbbud="${cbEsc(c.key)}" aria-label="Budget a day for ${cbEsc(c.label)}"`, c.bud)}></span></td>`
       + `<td class="cb-xc">${one ? `<button type="button" class="cb-x" data-cbdrop="${cbEsc(w.w.k)}" aria-label="Take out ${cbEsc(w.t)}" title="Take it out">${cbIc('no')}</button>` : ''}</td></tr>`
-      + (open ? `<tr class="cb-sub"><td colspan="6"><ul class="cb-wl">${c.words.map(x => wordRow(x, c)).join('')}</ul></td></tr>` : '');
+      + (open ? c.words.map(wordRow).join('') : '');
   };
   const left = B.left ? `<ul class="cb-wl cb-outl">${out.get(B.left).map(w => { const can = B.left === 'you' || CB_SOFT.includes(B.left); return `<li><span class="cb-wn"><b>${cbEsc(w.t)}</b><small>${cbS(w.o, 'order')} · ${cbS(w.c, 'click')} · ACoS ${staPct(w.acos)}${B.left === 'season' && w.season ? ' · ' + cbEsc(w.season.t) : ''}</small></span>${can ? `<button type="button" class="sta-btn sm" data-cbadd="${cbEsc(w.k)}" aria-label="Add ${cbEsc(w.t)}">Add</button>` : ''}</li>`; }).join('')}</ul>` : '';
   return `<div class="cb-ch"><b>${cbS(X.camps.length, 'campaign')}</b> <span>${cbS(n, 'word')}, each in one place</span></div>`
