@@ -151,6 +151,7 @@ let H = null;
     await ev(`document.getElementById('igDemoBtn').click()`);
     // the lists are closed until one is opened (inv-guard.js): the demo's longest list has three products, each with its locked button
     await until(`document.querySelectorAll('#igMain [data-iglist]').length > 0`, 9000, 'the demo cards on Inventory Guard');
+    await ev(`document.querySelector('#igMain [data-igevery]').click()`);   // the page opens on one list (PR 18): every one
     await until(`(() => { const n = () => document.querySelectorAll('#igMain .pk-apply').length;
       for (const k of [...document.querySelectorAll('#igMain [data-iglist]')].map(b => b.dataset.iglist)) { if (n() > 2) break; const b = document.querySelector('#igMain [data-iglist="' + k + '"][aria-expanded="false"]'); if (b) b.click(); }
       return n() > 2; })()`, 9000, 'a demo list with its buttons on Inventory Guard');
@@ -204,7 +205,7 @@ let H = null;
   await H.signedIn();
   await open('plc', 8000);
   await sleep(500);
-  ok('with \'sellora.layout\' = \'classic\': Placement\'s notes, source tags and Review list are where the page has them', await shown('#plcMsg') === 1 && await shown('#plxKpis .plx-tags') > 0 && await shown('#plxRlBtn') === 1 && await shown('#panePlc .sta-thead .tt > small') > 0);
+  ok('with \'sellora.layout\' = \'classic\': Placement\'s notes, source tags and Review list are where the page has them', await shown('#plcMsg') === 1 && (await ev(`document.querySelector('[data-fold="plc-boxes"]').open = true`), await sleep(300), await shown('#plxKpis .plx-tags') > 0) && await shown('#plxRlBtn') === 1 && await shown('#panePlc .sta-thead .tt > small') > 0);
   await ev(`localStorage.removeItem('sellora.layout')`);
   console.log('  (screenshots in ' + H.OUT + ')');
 

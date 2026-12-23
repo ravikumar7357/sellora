@@ -516,8 +516,10 @@ function renderInvGuard() {
   $('igAsOf').innerHTML = igAsOfHtml(S, M);
   if (!S.stock[b]) { $('igFilters').innerHTML = ''; $('igMain').innerHTML = igEmptyHtml(S); igActBar(); return; }
   $('igFilters').innerHTML = igFiltersHtml(M);
-  $('igMain').innerHTML = igBoxesHtml(M) + igLostHtml(M) + igCardsHtml(M) + igForecastHtml(M) + igTableHtml(M, S);
-  if (typeof pkTableKit === 'function') pkTableKit('igTable', { page: 'invguard', fit: true, act: true, picker: 'igCols' });   // Stage 6: the table's frame
+  const now = igNow(M), alone = igTableFirst();
+  $('igMain').innerHTML = igFirstHtml(M, now, igCardsHtml(M, now) + (alone ? igTableHtml(M, S) : ''))
+    + igMoreHtml(M, now) + igForecastFold(igForecastHtml(M)) + (alone ? '' : igProductsFold(M, igTableHtml(M, S))) + igLostHtml(M);
+  if (igTableSeen()) igTableKit([['igTable', 'igCols']]);
   igActBar();
 }
 /* ---------- Both brands (Stage 5) ----------
@@ -527,23 +529,39 @@ function renderInvGuard() {
  * both. Download Excel holds both brands' rows (a Brand column on every product); the CSV too. */
 const IG_BRANDS = ['SP', 'CPC'];
 function igRenderBoth(S) {
-  const Ms = [], parts = [], asof = [];
+  const Ms = [], asof = [], sec = (x, inner) => (inner ? `<section class="ig-bsec" data-igb="${x}"><h3 class="ig-bh">${staEsc(staBrandName(x))}</h3>${inner}</section>` : '');
+  const by = {};
   IG_BRANDS.forEach(x => {
     IG.brand = x;
-    const head = `<h3 class="ig-bh">${staEsc(staBrandName(x))}</h3>`;
-    if (!S.stock[x]) { asof.push(igAsOfHtml(S, null)); parts.push(`<section class="ig-bsec" data-igb="${x}">${head}${igEmptyHtml(S)}</section>`); return; }
+    if (!S.stock[x]) { asof.push(igAsOfHtml(S, null)); by[x] = { empty: igEmptyHtml(S) }; return; }
     const M = IG_M = igModel(S, x);
     Ms.push(M);
     asof.push(igAsOfHtml(S, M));
-    parts.push(`<section class="ig-bsec" data-igb="${x}">${head}` + igBoxesHtml(M) + igLostHtml(M) + igCardsHtml(M) + igForecastHtml(M) + igTableHtml(M, S, 'igTable' + x) + '</section>');
+    by[x] = { M };
   });
   IG.brand = 'ALL';
-  IG_M = igMerge(Ms);
+  const all = igMerge(Ms), now = all ? igNow(all) : '', alone = igTableFirst();
+  // The picked list, brand by brand; with no list opened by hand the first brand that has any stands open, so one list is open.
+  const cards = {}, fc = {}, tb = {};
+  const has = f => IG_BRANDS.find(x => by[x].M && f(igVisible(by[x].M)[now])) || '', first = now && all ? has(v => v && v.items.length) || has(v => v && igCountOf(v)) : '';
+  IG_BRANDS.forEach(x => {
+    if (!by[x].M) return;
+    IG.brand = x;
+    IG_M = by[x].M;
+    cards[x] = igCardsHtml(by[x].M, now, first || '-') + (alone ? igTableHtml(by[x].M, S, 'igTable' + x) : '');
+    fc[x] = igForecastHtml(by[x].M);
+    if (!alone) tb[x] = igTableHtml(by[x].M, S, 'igTable' + x);
+  });
+  IG.brand = 'ALL';
+  IG_M = all;
   $('igAsOf').innerHTML = asof.join('');
   $('igFilters').innerHTML = IG_M ? igFiltersHtml(IG_M) : '';
+  const both = o => IG_BRANDS.map(x => sec(x, o[x])).join('');
   $('igMain').innerHTML = '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
-    + 'Each brand\'s ads change in its own account: a button, a tick or a product\'s details opens that brand.</div>' + parts.join('');
-  if (typeof pkTableKit === 'function') ['SP', 'CPC'].forEach(x => pkTableKit('igTable' + x, { page: 'invguard', fit: true, act: true, picker: 'igCols' + x }));
+    + 'Each brand\'s ads change in its own account: a button, a tick or a product\'s details opens that brand.</div>'
+    + (all ? igFirstHtml(all, now, IG_BRANDS.map(x => sec(x, by[x].empty || cards[x])).join('')) + igMoreHtml(all, now) + igForecastFold(both(fc)) + (alone ? '' : igProductsFold(all, both(tb)))
+      + Ms.map(M => igLostHtml(M)).join('') : IG_BRANDS.map(x => sec(x, by[x].empty)).join(''));
+  if (igTableSeen()) igTableKit(['SP', 'CPC'].map(x => ['igTable' + x, 'igCols' + x]));
   igActBar();
 }
 // The two brands' models as one, for the filter row's counts, the CSV and Download Excel: products, cards and the next 14 days
@@ -677,19 +695,57 @@ function igEmptyHtml(S) {
     + '<p><b>What it unlocks:</b> products out of stock but still advertised, low cover, in FC transfer, ready to advertise, back in stock, overstock, and the 14-day forecast.</p>'
     + '<button type="button" class="ghost" data-igdemo="1">See it with demo data</button></div>';
 }
-function igBoxesHtml(M) {
+/* THE FIRST SCREEN (23 Dec 2026, PR 18): "Which ads should stop for stock?" Three boxes are its tabs, out of stock, low stock and back in stock, and
+ * one list is open under them with its first 10 products. Until a person picks, it is the first of the three that holds anything. The other
+ * lists with their boxes, the next 14 days and every product are folds under it (ads/first-screens.js). The filters, the ticks, the files and
+ * Download Excel are as they were: a list that opens by itself narrows none of them (IG.box stays empty). */
+const IG_TABS = ['oos', 'low', 'back'];
+const igCountOf = v => v.items.length + v.nospend.length + v.idle.length;
+const igAnyIn = (M, k) => { const v = igVisible(M)[k]; return !!v && igCountOf(v) > 0; };
+// The list on screen: the box picked, the list opened by hand, else the first with anything; '' = every list ("See every list").
+function igNow(M) {
+  if (IG.box) return IG.box;
+  if (IG.every || (IG.q || '').trim()) return '';                             // a search looks through every list, as before
+  const k = String(IG.list || '').split('|')[1];
+  if (k && IG_CARDS.some(c => c[0] === k)) return k;
+  const V = igVisible(M);
+  // (filters that leave the three empty but not the others: every list, so what they found is on the page)
+  return IG_TABS.find(t => igCountOf(V[t]) > 0) || (IG_CARDS.some(c => !IG_TABS.includes(c[0]) && igCountOf(V[c[0]]) > 0) && JSON.stringify(IG.f) !== JSON.stringify(IG_F_DEF) ? '' : 'oos');
+}
+// Spend at risk, the watch list and a search are answered by the product table too, so it stands on the page then, not in its fold.
+const igTableFirst = () => IG.box === 'watch' || IG.box === 'risk' || !!(IG.q || '').trim();
+const igTableSeen = () => igTableFirst() || AF_OPEN.has('ig-products');
+const igTableKit = l => { IG.tableOn = true; if (typeof pkTableKit === 'function') l.forEach(([id, cols]) => pkTableKit(id, { page: 'invguard', fit: true, act: true, picker: cols })); };   // Stage 6: the table's frame
+const igFirstHtml = (M, now, lists) => igBoxesHtml(M, IG_TABS, now) + lists;
+function igMoreHtml(M, now) {
+  const V = igVisible(M), B = M.boxes, say = [];
+  if (M.fcKnown && B.fc) say.push(`${staInt(B.fc)} in FC transfer`);
+  if (B.ready) say.push(`${staInt(B.ready)} ready to advertise`);
+  if (B.over) say.push(`${staInt(B.over)} overstock`);
+  if (igCountOf(V.camp)) say.push(`${staInt(igCountOf(V.camp))} campaign safety`);
+  const go = (k, t, n) => `<button type="button" class="sta-chip${now === k ? ' on' : ''}" data-igshow="${k}" aria-pressed="${now === k}">${t}<span>${staInt(n)}</span></button>`;
+  return afFold('ig-more', 'More stock lists', say.join(', ') || 'in FC transfer, ready to advertise, overstock', igBoxesHtml(M, ['fc', 'ready', 'over', 'risk'], now)
+    + `<div class="ig-golists">${go('camp', 'Campaign safety', igCountOf(V.camp))}${go('watch', 'Watch list', B.watch)}<button type="button" class="sta-chip${IG.every && !IG.box ? ' on' : ''}" data-igevery="1" aria-pressed="${!!IG.every && !IG.box}">Every list</button></div>`);
+}
+const igForecastFold = html => afFold('ig-next', 'Next 14 days', 'what runs out, day by day', html);
+const igProductsFold = (M, html) => afFold('ig-products', 'Every product', `${staInt(M.products.length)} products with stock, cover and ads`, html);
+function igBoxesHtml(M, keys, now) {
   const B = M.boxes;
   // head: after the label (Stage 4) — Spend at risk's window and brand, and its "Why these differ" i (the Overview's out-of-stock spend).
-  const box = (k, label, big, q, c, head) => `<button type="button" class="adx-box sta-box ig-box${IG.box === k ? ' on' : ''}" data-igbox="${k}" style="--c:var(${c})" aria-pressed="${IG.box === k}"><div class="adx-l"><span>${staEsc(label)}${head || ''}</span></div><div class="sta-big"><b>${big}</b></div><div class="sta-q">${q}</div></button>`;
-  return '<div class="ig-boxes">'
-    + box('oos', 'Out of stock & advertised', staInt(B.oos), 'products · pause', '--bad')
-    + box('low', `Low cover (< ${M.set.low} days)`, staInt(B.low), `products · ${staInt(B.watch)} on watch`, '--act')
-    + box('fc', 'In FC transfer', M.fcKnown ? staInt(B.fc) : '—', M.fcKnown ? 'keep advertised' : 'not stored in Sellora', '--rev')
-    + box('ready', `Ready to advertise (≥ ${M.set.ready})`, staInt(B.ready), '0 impressions', '--brand')
-    + box('back', 'Back in stock', staInt(B.back), 'paused by Sellora', '--accent')
-    + box('over', 'Overstock', staInt(B.over), `cover > ${M.set.over} days`, '--violet-ink')
-    + box('risk', 'Spend at risk, 7 days', staMoney0(B.risk), `${staInt(B.riskN)} products running out`, '--bad',
-      adsKit(() => pkScope(M.lo7 ? `ahead, at the spend of ${pkRange(M.lo7, M.hi7)}` : 'ahead', staBrandName(M.b)) + pkWhyI('ig-risk', adsOosWhyHtml, 'Why this differs from the Overview\'s out-of-stock spend'))) + '</div>';
+  const box = (k, label, big, q, c, head) => `<button type="button" class="adx-box sta-box ig-box${now === k ? ' on' : ''}" data-igbox="${k}" style="--c:var(${c})" aria-pressed="${now === k}"><div class="adx-l"><span>${staEsc(label)}${head || ''}</span></div><div class="sta-big"><b>${big}</b></div><div class="sta-q">${q}</div></button>`;
+  // (both brands: their own low-cover days when these differ)
+  const lows = [...new Set((M.models || [M]).map(x => x.set.low))], why = M.b === 'ALL' ? 'both brands' : staBrandName(M.b);
+  const all = {
+    oos: () => box('oos', 'Out of stock & advertised', staInt(B.oos), 'products · pause', '--bad'),
+    low: () => box('low', lows.length > 1 ? 'Low cover' : `Low cover (< ${lows[0]} days)`, staInt(B.low), `products · ${staInt(B.watch)} on watch`, '--act'),
+    fc: () => box('fc', 'In FC transfer', M.fcKnown ? staInt(B.fc) : '—', M.fcKnown ? 'keep advertised' : 'not stored in Sellora', '--rev'),
+    ready: () => box('ready', `Ready to advertise (≥ ${M.set.ready})`, staInt(B.ready), '0 impressions', '--brand'),
+    back: () => box('back', 'Back in stock', staInt(B.back), 'paused by Sellora', '--accent'),
+    over: () => box('over', 'Overstock', staInt(B.over), `cover > ${M.set.over} days`, '--violet-ink'),
+    risk: () => box('risk', 'Spend at risk, 7 days', staMoney0(B.risk), `${staInt(B.riskN)} products running out`, '--bad',
+      adsKit(() => pkScope(M.lo7 ? `ahead, at the spend of ${pkRange(M.lo7, M.hi7)}` : 'ahead', why) + pkWhyI('ig-risk', adsOosWhyHtml, 'Why this differs from the Overview\'s out-of-stock spend'))),
+  };
+  return `<div class="ig-boxes${keys === IG_TABS ? ' ig-tabs' : ''}">${keys.map(k => all[k]()).join('')}</div>`;
 }
 function igLostHtml(M) {
   const L = M.lost, n = L.stockNoAsin.length + L.adNoStock.length;
@@ -714,7 +770,7 @@ const IG_F = (typeof pkFilters === 'function') ? pkFilters('invguard', {
   set: (o, reset) => {
     if ('brand' in o || reset) IG.brand = ['SP', 'CPC', 'ALL'].includes(o.brand) ? o.brand : 'ALL';
     if ('q' in o || reset) { IG.q = String(o.q || ''); if ($('igQ')) $('igQ').value = IG.q; }
-    if ('box' in o || reset) { IG.box = String(o.box || ''); IG.list = ''; }
+    if ('box' in o || reset) { IG.box = String(o.box || ''); IG.list = ''; IG.every = false; }
     const f = Object.assign({}, reset ? IG_F_DEF : IG.f);
     ['ads', 'cover', 'cmin', 'cmax', 'sell', 'sort', 'parent'].forEach(k => { if (k in o) f[k] = String(o[k] == null ? '' : o[k]); });
     if ('act' in o) f.act = o.act !== '0';
@@ -876,18 +932,22 @@ function igFixHtml(block) {
 }
 // The cards the page shows under the Show chip / box picked (the Excel file has one sheet for each of them).
 const igCardShown = k => IG.box !== 'watch' && (!IG.box || IG.box === k || (IG.box === 'risk' && ['oos', 'low'].includes(k)));
-function igCardsHtml(M) {
+// now: the list on screen (igNow; '' = every one). first: with both brands, the brand whose list stands open by itself.
+const igCardDrawn = (k, now) => (IG.box ? igCardShown(k) : !now || k === now);
+function igCardsHtml(M, now, first) {
   const V = igVisible(M), locked = staApplySteps().filter(s => !s.ok);
-  return IG_CARDS.filter(([k]) => igCardShown(k)).map(([k, t]) => {
+  return IG_CARDS.filter(([k]) => igCardDrawn(k, now)).map(([k, t]) => {
     const v = V[k], n = IG.shown[k] || IG_PAGE, shown = v.items.slice(0, n);
-    const all = v.items.flatMap(c => igLive(c).map(r => ({ card: k, r, p: c.p || null }))), any = v.items.length + v.nospend.length + v.idle.length + v.off.length, open = !!any && igListOpen(k), key = IG.brand + '|' + k;
+    const all = v.items.flatMap(c => igLive(c).map(r => ({ card: k, r, p: c.p || null }))), any = v.items.length + v.nospend.length + v.idle.length + v.off.length, open = !!any && (IG.list || !now ? igListOpen(k) : first ? first === IG.brand : true), key = IG.brand + '|' + k;
     const head = `<div class="ig-chead"><div class="tt"><b>${staEsc(t)} <span class="rb-count">${staInt(v.items.length + v.nospend.length + v.idle.length)}</span></b><small>${staEsc(IG_CARD_TIP[k])}`
       + `${k === 'over' ? ' <button type="button" class="sta-linkbtn" data-iggo="deals">Plan a deal →</button>' : ''}${k === 'low' && M.boxes.watch ? ` <small class="sta-dash">${staInt(M.boxes.watch)} more on the watch list</small>` : ''}</small></div>`
       // the whole card at once: the kit's bar over every ticked row the filters show in it
       + (open && all.length ? `<div class="ig-cact"><small>All ${staInt(all.length)} ticked in ${staInt(v.items.length)}:</small>${igBar('igc:' + k, () => igTicked(k), 'sm')}</div>` : '')
       + (any ? `<button type="button" class="ghost sm ig-list" data-iglist="${key}" aria-expanded="${open}">${open ? 'Hide list' : 'Show list'}</button>` : '') + '</div>';
     const banner = v.block ? `<div class="ig-banner" role="note"><b>No action offered here now:</b> ${staEsc(v.block)}. ${igFixHtml(v.block)}</div>` : '';
-    const sub = (id, cls, l, words) => { const on = !!IG.sub[key + '|' + id]; return l.length ? `<details class="ig-idle${cls}" data-igsub="${key}|${id}"${on ? ' open' : ''}><summary>${staInt(l.length)} ${words}</summary>`
+    // (PR 18) a list with nothing but products that spend nothing, or have nothing to change: these stand open, until a person shuts them
+    const auto = v.items.length ? '' : v.nospend.length ? 'nospend' : v.idle.length ? 'idle' : '';
+    const sub = (id, cls, l, words) => { const was = IG.sub[key + '|' + id], on = was == null ? id === auto : !!was; return l.length ? `<details class="ig-idle${cls}" data-igsub="${key}|${id}"${was == null && on ? ' data-igauto="1"' : ''}${on ? ' open' : ''}><summary>${staInt(l.length)} ${words}</summary>`
       + `${on ? l.slice(0, 40).map(c => igItemHtml(k, c, M, locked)).join('') + (l.length > 40 ? `<p class="sta-dash ig-none">${staInt(l.length - 40)} more in the table below.</p>` : '') : ''}</details>` : ''; };
     const body = !any ? '<p class="sta-dash ig-none">Nothing here with these filters.</p>' : !open ? '' : shown.map(c => igItemHtml(k, c, M, locked)).join('')
       + (v.items.length > shown.length ? `<div class="ig-more"><button type="button" class="ghost sm" data-igmore="${k}">Show ${staInt(Math.min(IG_PAGE, v.items.length - shown.length))} more (${staInt(v.items.length - shown.length)} left)</button></div>` : '')
@@ -1109,6 +1169,8 @@ function igDemoSet(on) {
 }
 
 /* ---------- wiring ---------- */
+// A list picked further down shows under the boxes: up to them.
+function igToTop() { const el = $('igMain'); if (el && el.scrollIntoView && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' }); }
 function igWire() {
   if (IG.wired || !$('paneInvguard')) return;
   IG.wired = true;
@@ -1128,7 +1190,7 @@ function igWire() {
     // the product table's pages (past 25 products)
     const pg = e.target.closest('[data-igpgt] [data-pkpg]');
     if (pg) { const tid = pg.closest('[data-igpgt]').dataset.igpgt; if (!pg.disabled && IG.pgs && IG.pgs[tid]) { IG.pgs[tid].pg = +pg.dataset.pkpg; renderInvGuard(); } return; }
-    const t = e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igopen],[data-igdemo],[data-igact],[data-iggo],[data-igdo],[data-igcdo],[data-igmore],[data-iglist],[data-igshow],[data-igfads],[data-igfcover],[data-igfsell],[data-igfclear],[data-igmsgx],[data-igchoose]');
+    const t = e.target.closest('[data-igbox],[data-igevery],[data-igsort],[data-igday],[data-igopen],[data-igdemo],[data-igact],[data-iggo],[data-igdo],[data-igcdo],[data-igmore],[data-iglist],[data-igshow],[data-igfads],[data-igfcover],[data-igfsell],[data-igfclear],[data-igmsgx],[data-igchoose]');
     // a click on a recommendation (not on one of its controls) opens its details
     if (!t && !e.target.closest('button,a,input,select,label,summary,textarea')) { const it = e.target.closest('[data-igitem]'); if (it) igDrawerOpen(it.dataset.igitem); return; }
     if (!t || e.target.closest('[data-igtick]')) return;
@@ -1144,7 +1206,8 @@ function igWire() {
     if (d.igmore) { IG.shown[d.igmore] = (IG.shown[d.igmore] || IG_PAGE) + IG_PAGE; renderInvGuard(); return; }
     if (d.iglist) { IG.list = t.getAttribute('aria-expanded') === 'true' ? '-' : d.iglist; IG.shown = {}; renderInvGuard(); return; }
     if (d.igchoose) { IG.open[d.igchoose] = true; renderInvGuard(); return; }
-    if (d.igshow != null) { IG.box = d.igshow; IG.list = ''; IG.shown = {}; renderInvGuard(); return; }
+    if (d.igevery) { IG.every = true; IG.box = ''; IG.list = '-'; IG.shown = {}; renderInvGuard(); igToTop(); return; }
+    if (d.igshow != null) { IG.box = d.igshow; IG.every = !d.igshow; IG.list = d.igshow ? '' : '-'; IG.shown = {}; renderInvGuard(); if (t.closest('[data-fold]')) igToTop(); return; }
     if (d.igfads != null || d.igfcover != null || d.igfsell != null) {
       if (d.igfads != null) IG.f.ads = d.igfads;
       if (d.igfcover != null) { IG.f.cover = d.igfcover; IG.f.cmin = ''; IG.f.cmax = ''; }
@@ -1153,9 +1216,9 @@ function igWire() {
       renderInvGuard();
       return;
     }
-    if (d.igfclear) { IG.f = Object.assign({}, IG_F_DEF); IG.box = ''; IG.q = ''; $('igQ').value = ''; IG.shown = {}; renderInvGuard(); return; }
+    if (d.igfclear) { IG.f = Object.assign({}, IG_F_DEF); IG.box = ''; IG.every = false; IG.list = ''; IG.q = ''; $('igQ').value = ''; IG.shown = {}; renderInvGuard(); return; }
     if (d.igmsgx) { IG.msg = ''; igActBar(); return; }
-    if (d.igbox) { IG.box = IG.box === d.igbox ? '' : d.igbox; IG.list = ''; IG.shown = {}; renderInvGuard(); }
+    if (d.igbox) { IG.box = d.igbox; IG.every = false; IG.list = ''; IG.shown = {}; renderInvGuard(); if (t.closest('[data-fold]')) igToTop(); }   // a tab stays picked; "Every list" and the filters' All leave it
     else if (d.igsort) { IG.sort = IG.sort.k === d.igsort ? { k: d.igsort, dir: -IG.sort.dir } : { k: d.igsort, dir: 1 }; renderInvGuard(); }
     else if (d.igday != null) { IG.fday = IG.fday === Number(d.igday) ? -1 : Number(d.igday); renderInvGuard(); }
     else if (d.igopen) igDrawerOpen(d.igopen);
@@ -1192,11 +1255,13 @@ function igWire() {
     if (!r || r.disabled) return;
     if (r.dataset.igrs) igRsGo(r.dataset.igrs); else igFoOpen(r.dataset.igfo);
   });
+  // "Every product" opened: its table gets its frame, which measures the room it has (it was drawn while it was shut)
+  pane.addEventListener('toggle', e => { const f = e.target; if (f.dataset && f.dataset.fold === 'ig-products' && f.open && !IG.tableOn) renderInvGuard(); if (f.dataset && f.dataset.fold === 'ig-products') IG.tableOn = f.open; }, true);
   // a change list opened stays open when the page draws again
   pane.addEventListener('toggle', e => { const dd = e.target.closest && e.target.closest('[data-igdd]'); if (dd) IG.open[dd.dataset.igdd] = dd.open;
     // a smaller list of a card: its products are drawn when it opens
     const sb = e.target.closest && e.target.closest('[data-igsub]');
-    if (sb && sb === e.target) { if (!!IG.sub[sb.dataset.igsub] !== sb.open) { IG.sub[sb.dataset.igsub] = sb.open; if (sb.open) renderInvGuard(); } } }, true);
+    if (sb && sb === e.target) { const was = IG.sub[sb.dataset.igsub]; if ((was == null ? !!sb.dataset.igauto : !!was) !== sb.open) { IG.sub[sb.dataset.igsub] = sb.open; if (sb.open) renderInvGuard(); } } }, true);
   $('igConfDry').addEventListener('click', async () => { const r = await igApply(IG.conf.list, true); IG.conf.dry = r; $('igConfNote').textContent = r.msg; $('igConfReal').disabled = !(r.results.length && r.results.every(x => x.ok)) || ADS_CFG.dryRun; });
   $('igConfReal').addEventListener('click', async () => { const r = await igApply(IG.conf.list, false); $('igConfNote').textContent = r.msg; IG.msg = r.msg; IG.ticks = {}; renderInvGuard(); });
   [['igConf', 'igConfX'], ['igLegend', 'igLegendX'], ['igDrawer', 'igDrX']].forEach(([m, x]) => {

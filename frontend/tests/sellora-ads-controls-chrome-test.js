@@ -96,7 +96,7 @@ const PROBE = pane => `(() => {
   // (not the Overview's folded table: it is the open fold's own lower half, drawn flush in its card)
   const cards = [...P.querySelectorAll(${J(CARDS)})].filter(e => vis(e) && !outside(e) && !e.matches('.adx-fold > .xlwrap')).map(e => { const s = getComputedStyle(e);
     const flush = e.matches('.px-flush, .px-clip');
-    return { e: name(e), r: s.borderTopLeftRadius, bw: s.borderTopWidth + ' ' + s.borderBottomWidth, bc: s.borderTopColor + ' ' + s.borderBottomColor, sh: s.boxShadow,
+    return { on: e.matches('[aria-pressed="true"]'), e: name(e), r: s.borderTopLeftRadius, bw: s.borderTopWidth + ' ' + s.borderBottomWidth, bc: s.borderTopColor + ' ' + s.borderBottomColor, sh: s.boxShadow,
       pad: flush ? 'flush' : px(s.paddingTop) + ' ' + px(s.paddingLeft) }; });
   const each = (sel, keys) => [...P.querySelectorAll(sel)].filter(e => vis(e) && !outside(e) && e.textContent.trim()).map(e => Object.assign({ e: name(e) }, look(e, keys)));
   return { tok, ctl: ctl.slice(0, 2).map(e => brand && brand.contains(e) ? 'brand' : name(e)), B, D, T, cards,
@@ -138,7 +138,8 @@ let H = null;
       ok(`${title} (${th}): the freshness dot and the ⓘ right after the title, on its middle`, p.T.gap !== null && p.T.gap >= 0 && p.T.gap <= 24 && p.T.mid <= 4, p.T);
       // inside: --sx-pad, the same on every card (16 px in PR 49; 20 px since the 22 Dec review, "a bit more empty space")
       // a box is 16 px round (--r-card), a card that holds a table or a chart 20 px; a box's inside is its own (12 to 24 px)
-      const badCards = p.cards.filter(c => (c.r !== p.tok.borderTopLeftRadius && c.r !== '20px') || c.bw !== '1px 1px' || c.bc !== p.tok.borderTopColor + ' ' + p.tok.borderTopColor || c.sh !== p.tok.boxShadow || (c.pad !== 'flush' && c.pad.split(' ').some(x => Number(x) < 12 || Number(x) > p.tok.pad + 4)));
+      // the box picked wears its own ring (N-Gram and Inventory Guard open on one, PR 18)
+      const badCards = p.cards.filter(c => (c.r !== p.tok.borderTopLeftRadius && c.r !== '20px') || c.bw !== '1px 1px' || c.bc !== p.tok.borderTopColor + ' ' + p.tok.borderTopColor || (c.sh !== p.tok.boxShadow && !c.on) || (c.pad !== 'flush' && c.pad.split(' ').some(x => Number(x) < 12 || Number(x) > p.tok.pad + 4)));
       ok(`${title} (${th}): ${p.cards.length} cards, every one: radius ${p.tok.borderTopLeftRadius} (20px with a table in it), a 1 px --card-line border, --sh-1, ${p.tok.pad} px inside (--sx-pad), a box 12 to 24`, p.cards.length > 0 && p.tok.pad === 20 && !badCards.length, badCards.slice(0, 4));
       const badH = p.heads.filter(x => x.fontSize !== '15px');
       ok(`${title} (${th}): ${p.heads.length} card headings, all 15 px`, !badH.length, badH.slice(0, 4));

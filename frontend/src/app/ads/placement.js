@@ -93,6 +93,7 @@ async function ensurePlc() {
   staTitlesLater();
   if (typeof staMoreWait === 'function') await staMoreWait('plc');
   adsKit(() => adsLoadOff('plc'));
+  if (typeof plxOpenOn === 'function') plxOpenOn();   // the first opening: on the placements that need a bid change (PR 18)
   renderPlc();
   renderPlx();
 }
