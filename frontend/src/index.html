@@ -1199,6 +1199,30 @@
     <div class="pk-foot" data-pkfoot="weekly"></div>
   </div><!-- /paneWeekly -->
 
+  <!-- ============ Today: up to 15 things to do in the ads, most money first (ads/today.js, 23 Dec 2026) ============ -->
+  <div id="paneToday" class="hide sta-scope">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="today"></div>
+    <div id="tdyAsOf" class="ads-asofs"></div>
+    <div class="card sta-barcard pk-controls">
+      <div class="toolbar sta-top">
+        <div class="sta-fld"><span class="sta-lab">Brand</span>
+          <select id="tdyBrand" class="sta-brandsel" aria-label="Brand"><option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
+        <div class="sta-acts">
+          <button id="tdyRlBtn" class="ghost sta-rl" type="button" title="The shared review list: every change waiting, from every Advertising page">Review list<span id="tdyRlN" class="sta-n hide">0</span></button>
+          <button id="tdyDl" type="button">Download bulk file<span id="tdyDlN" class="sta-n hide">0</span></button>
+        </div>
+      </div>
+    </div>
+    <p id="tdyMsg" class="muted tdy-msg hide" role="status"></p>
+    <!-- The headline, the kinds, the cards and the list (today.js tdyHtml). -->
+    <div id="tdyMain"></div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="today"></div>
+    <!-- One action: the changes it makes for the bulk file, what is left out and why, and what is behind it (today.js tdyDlgDraw). -->
+    <div id="tdyDlg" class="modal sta-modal tdy-dlg hide" role="dialog" aria-modal="true" aria-labelledby="tdyDlgT"></div>
+  </div><!-- /paneToday -->
+
   <!-- ============ Search Term Analysis: what shoppers typed, what it cost, and what to do about it ============ -->
   <div id="paneSt" class="hide sta-scope">
     <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
@@ -1961,30 +1985,6 @@
       <div id="rbLegendBody" class="sta-mb sta-legend"></div>
     </div></div>
   </div><!-- /rbDialogs -->
-
-  <!-- ============ Today: up to 15 things to do in the ads, most money first (ads/today.js, 23 Dec 2026) ============ -->
-  <div id="paneToday" class="hide sta-scope">
-    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
-    <div class="pk-head" data-pkhead="today"></div>
-    <div id="tdyAsOf" class="ads-asofs"></div>
-    <div class="card sta-barcard pk-controls">
-      <div class="toolbar sta-top">
-        <div class="sta-fld"><span class="sta-lab">Brand</span>
-          <select id="tdyBrand" class="sta-brandsel" aria-label="Brand"><option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
-        <div class="sta-acts">
-          <button id="tdyRlBtn" class="ghost sta-rl" type="button" title="The shared review list: every change waiting, from every Advertising page">Review list<span id="tdyRlN" class="sta-n hide">0</span></button>
-          <button id="tdyDl" type="button">Download bulk file<span id="tdyDlN" class="sta-n hide">0</span></button>
-        </div>
-      </div>
-    </div>
-    <p id="tdyMsg" class="muted tdy-msg hide" role="status"></p>
-    <!-- The headline, the kinds, the cards and the list (today.js tdyHtml). -->
-    <div id="tdyMain"></div>
-    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
-    <div class="pk-foot" data-pkfoot="today"></div>
-    <!-- One action: the changes it makes for the bulk file, what is left out and why, and what is behind it (today.js tdyDlgDraw). -->
-    <div id="tdyDlg" class="modal sta-modal tdy-dlg hide" role="dialog" aria-modal="true" aria-labelledby="tdyDlgT"></div>
-  </div><!-- /paneToday -->
 
   <!-- ============ Ad Console: whole-account KPIs, chart, and metrics × periods ============ -->
   <div id="paneTrends" class="hide">
