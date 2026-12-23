@@ -98,7 +98,7 @@ let H = null;
     const b = await see();
     ok('the figures are in: the very same lines, in the same order, with the same money', J(a.lines) === J(b.lines) && a.head === b.head, a.lines.map((x, i) => (x === b.lines[i] ? '' : [x, b.lines[i]])).filter(Boolean));
     ok('…with their buttons, and without the note', b.off >= 6 && !b.msg, [b.off, b.msg]);
-    ok('…and next to nothing moved', Math.abs(b.top - a.top) <= 40, [a.top, b.top]);
+    ok('…and nothing moved but by the line of the note', Math.abs(b.top - a.top) <= 48, [a.top, b.top]);
     ok('the night\'s list was asked for once, and only there', asked.filter(x => x === 'adTodayList').length === 1 && !asked.includes('adReadyWords'), asked);
     ok('nothing was saved but the day\'s own list', (await ev('window.__FB.writes.filter(x => !/^history\\/adstoday$/.test(x)).join()')) === '', await ev('window.__FB.writes.join()'));
   });
@@ -134,7 +134,7 @@ let H = null;
     const b = await words();
     ok('the figures are in: the same boxes and the same words, in the same order', a.boxes === b.boxes && J(a.rows) === J(b.rows), [a.boxes, b.boxes, a.rows.find((x, i) => x !== b.rows[i]), b.rows.find((x, i) => x !== a.rows[i])]);
     ok('…and they can be launched', b.off >= n, b.off);
-    ok('…and next to nothing moved', Math.abs(b.top - a.top) <= 40, [a.top, b.top]);
+    ok('…and nothing moved but by the line of the note', Math.abs(b.top - a.top) <= 48, [a.top, b.top]);
     // an address that goes straight to building is not touched by it
     await go('cbuild?tab=build');
     await sleep(1200);
