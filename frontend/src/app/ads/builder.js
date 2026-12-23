@@ -263,6 +263,8 @@ function cbList(M, words) {
 }
 const CB_COLS = [['t', 'Word', 'Sort by word'], ['', 'Found in', 'The kinds of keyword or ad that brought it, most orders first'], ['o', 'Orders', ''], ['s', 'Sales', ''], ['acos', 'ACoS', 'Ad spend ÷ sales'],
   ['cps', 'Campaigns now', 'In how many campaigns it was found'], ['bid', 'Start bid', 'Today\'s cost a click plus 20%, never more than the target ACoS allows'], ['', 'Next step', '']];
+// A phone has no headings to press: the same sorting as a list, in Filters.
+const CB_SORTS = [['o', 'Most orders'], ['s', 'Most sales'], ['acos.up', 'Lowest ACoS'], ['bid', 'Highest start bid'], ['t.up', 'Word, A to Z']];
 function cbWordsDraw(M, words) {
   const pf = $('cbPf'), P = M.prods.filter(p => cbBrands().includes(p.brand) && p.n);
   if (CB.pf && !P.some(p => p.key === CB.pf) && !M.prods.some(p => p.key === CB.pf)) CB.pf = '';
@@ -272,6 +274,8 @@ function cbWordsDraw(M, words) {
   const nf = (CB.kind ? 1 : 0) + (CB.min ? 1 : 0);
   $('cbFilt').innerHTML = `Filters${nf ? ` <span class="sta-n">${nf}</span>` : ''}`;
   $('cbFilt').setAttribute('aria-expanded', String(CB.more));
+  $('cbSort').innerHTML = CB_SORTS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
+  $('cbSort').value = CB.sort.k + (CB.sort.d > 0 ? '.up' : '');
   $('cbKind').innerHTML = [['', 'All']].concat(CB_KINDS).map(([k, t]) => `<button type="button" class="segbtn${CB.kind === k ? ' on' : ''}" data-cbkind="${k}" aria-pressed="${CB.kind === k}">${t}</button>`).join('');
   const list = cbList(M, words), pg = adsPage('cbTable', list.length, [CB.brand, CB.win, CB.box, CB.pf, CB.q, CB.kind, CB.min, CB.sort]);
   const ready = CB.box === 'ready', shown = list.slice(pg.from, pg.to);
@@ -414,7 +418,7 @@ function cbCampsHtml(X) {
     + `<td class="cb-xc"><button type="button" class="cb-x" data-cbdrop="${cbEsc(x.w.k)}" aria-label="Take out ${cbEsc(x.t)}" title="Take it out">${cbIc('no')}</button></td></tr>`;
   const row = c => {
     const one = c.own, open = !one && B.open.has(c.key), w = c.words[0];
-    return `<tr class="cb-crow${open ? ' on' : ''}"><td class="cb-w">${one ? `<b>${cbEsc(c.label)}</b>` : `<button type="button" class="cb-openb" data-cbopen="${cbEsc(c.key)}" aria-expanded="${open}"><b>${cbEsc(c.label)}</b> ${open ? '▴' : '▾'}</button>`}<small title="The campaign's name at Amazon">${cbEsc(c.n)}</small></td>`
+    return `<tr class="cb-crow${open ? ' on' : ''}${one ? ' is-one' : ''}"><td class="cb-w">${one ? `<b>${cbEsc(c.label)}</b>` : `<button type="button" class="cb-openb" data-cbopen="${cbEsc(c.key)}" aria-expanded="${open}"><b>${cbEsc(c.label)}</b> ${open ? '▴' : '▾'}</button>`}<small title="The campaign's name at Amazon">${cbEsc(c.n)}</small></td>`
       + `<td data-l="Type">Exact</td><td class="num" data-l="Words">${staInt(c.words.length)}</td>`
       + `<td class="num" data-l="Start bid">${one ? cbMoneyIn(`data-cbbid="${cbEsc(w.w.k)}" aria-label="Start bid for ${cbEsc(w.t)}"`, w.bid, 'bid') + '></span>' : c.lo === c.hi ? staMoney(c.lo) : `${staMoney(c.lo)} to ${staMoney(c.hi)}`}</td>`
       + `<td class="num" data-l="Budget a day">${cbMoneyIn(`data-cbbud="${cbEsc(c.key)}" aria-label="Budget a day for ${cbEsc(c.label)}"`, c.bud)}></span></td>`
@@ -536,6 +540,7 @@ function cbWire() {
   let qT = 0;
   $('cbQ').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { CB.q = e.target.value.trim(); renderBuilder(); }, 180); });
   $('cbPf').addEventListener('change', e => { CB.pf = e.target.value; renderBuilder(); });
+  $('cbSort').addEventListener('change', e => { const [k, up] = e.target.value.split('.'); CB.sort = { k, d: up ? 1 : -1 }; renderBuilder(); });
   $('cbMin').addEventListener('change', e => { CB.min = num(e.target.value) ? String(Math.round(num(e.target.value))) : ''; e.target.value = CB.min; renderBuilder(); });
   // what is drawn anew keeps the focus on the control just used
   const again = sel => { renderBuilder(); try { const el = pane.querySelector(sel); if (el) el.focus({ preventScroll: true }); } catch (x) { /* it is gone */ } };
