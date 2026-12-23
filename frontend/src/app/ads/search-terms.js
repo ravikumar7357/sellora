@@ -5400,7 +5400,7 @@ function staSetDraw() {
   <div class="sta-f" style="margin-top:12px"><label>Product words found in titles and campaign names</label><div class="sta-chips">${[...auto].sort().map(t => staBadge(t, 'info')).join('') || '<span class="sta-dash">None yet — they appear once the product titles have loaded.</span>'}</div></div>
   <div class="sta-row2" style="margin-top:12px"><div class="sta-f"><label for="stSetTgt">Target ACoS when a product has no unit cost (%)</label>
     <select id="stSetTgt">${staTgtOpts(S.fallbackTgt)}</select>
-    <small>What Sellora aims for. Blank with a break-even below: break-even minus overhead and salary (${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)} points).</small></div>
+    <small>What Sellora aims for: every Advertising page calls an ACoS too high above it. Blank with a break-even below: break-even minus overhead and salary (${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)} points).</small></div>
     <div class="sta-f"><label for="stSetBe">Break-even ACoS for ${staEsc(staBrandName(b))} (%)</label>
     <input id="stSetBe" type="number" min="1" max="150" step="1" value="${S.fallbackBe || ''}" placeholder="Blank: target + ${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)}">
     <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Both blank: profit verdicts stay off for products without a unit cost.</small>

@@ -84,7 +84,8 @@ let H = null;
 (async () => {
   H = await start();
   const { ev, Hm, until, open, size, shot, click, txt, MODE, errs, LAYOUT } = H;
-  MODE.store = STORE;
+  // (made-up targets, 18% and 14%: the words about them are on the page while its widths are measured)
+  MODE.store = Object.assign(STORE, { 'adsSettings/SP': { fallbackTgt: 18, fallbackBe: 40 }, 'adsSettings/CPC': { fallbackTgt: 14, fallbackBe: 36 } });
   MODE.lists = true;
   const WIDTHS = [1920, 1440, 1280, 1100, 820, 390];
   const set = async code => { await Hm(`(() => { ${code}; PX.cOff = null; pxRender(); })()`); await sleep(120); };
