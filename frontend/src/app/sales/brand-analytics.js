@@ -82,16 +82,32 @@ function baIdb() {
   });
   return BA_IDB;
 }
+/* A KEPT COPY IS NEVER WAITED FOR LONGER THAN BA_IDB_MS (23 Dec 2026). A browser can leave the store unanswered, with no error: a tab closed
+ * while it was being made does it, until the browser is started again. Every page that reads a cache then stood on its loading screen for good,
+ * while the backend would have answered (the "N-Gram Analysis opens too slowly" of the real-browser checks). So a read that gets no answer in
+ * that time counts as "nothing kept", and the reads after it do not wait again until the store does answer. A write or the clearing at
+ * sign-out waits as before: nobody stands waiting for it. */
+const BA_IDB_MS = 2000;
+let BA_IDB_STUCK = false;
 async function baIdbDo(mode, fn) {
-  const db = await baIdb();
-  if (!db) return null;
-  return new Promise(res => {
-    try {
-      const tx = db.transaction('c', mode), rq = fn(tx.objectStore('c'));
-      rq.onsuccess = () => res(rq.result == null ? null : rq.result);
-      rq.onerror = () => res(null);
-    } catch (e) { res(null); }
+  const go = (async () => {
+    const db = await baIdb();
+    if (!db) return null;
+    return new Promise(res => {
+      try {
+        const tx = db.transaction('c', mode), rq = fn(tx.objectStore('c'));
+        rq.onsuccess = () => res(rq.result == null ? null : rq.result);
+        rq.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+  })();
+  if (mode !== 'readonly') return go;
+  let t = 0;
+  const late = new Promise(res => {
+    if (BA_IDB_STUCK) res(null); else t = setTimeout(() => { BA_IDB_STUCK = true; res(null); }, BA_IDB_MS);
   });
+  go.then(() => { clearTimeout(t); BA_IDB_STUCK = false; });
+  return Promise.race([go, late]);
 }
 const baKeyOf = name => ((typeof auth !== 'undefined' && auth.currentUser && auth.currentUser.uid) || 'anon') + '|' + name;
 function baCache(name) {
