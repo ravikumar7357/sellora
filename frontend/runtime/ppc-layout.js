@@ -161,7 +161,7 @@
       under: ['#stChips', '#stTgtWarn', '#stWinNote', '#stMsg'], drawer: ['#stPf', '#stMinSpend', '#stMore'],
       apply: true, chips: '#stChips', clear: ['#stChips [data-fx="all"]', '#stFClear'], hide: ['#stMoreBtn', '#stLegendBtn', '#stFClear'],
       now: ['#stWinNote'], msgs: ['#stMsg'], brief: ['#stBoxes .sta-q', '#stBoxes .sta-big > span', '#stFoot > span:not(.sta-added):not(.sta-pages)'],
-      notes: ['#paneSt .sta-h small', '#paneSt .sta-thead .tt > small', '#stSum .sta-bline > .sta-dash:not(.sta-bad)'], busy: ['#stMsg'], values: ['#stSum b', '#stBoxes b'],
+      notes: ['#paneSt .sta-h small', '#paneSt .sta-thead .tt > small', '#stSum .sta-bline > .sta-dash:not(.sta-bad)'], busy: ['#stMsg'], values: ['#stParts b', '#stSum b', '#stBoxes b'],
     },
     // Campaigns (UI 5, 17 Dec 2026: ads/campaigns.js): read only — brand, the 7 / 30-day window, the search, Excel.
     camp: {

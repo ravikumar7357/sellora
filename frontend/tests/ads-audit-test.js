@@ -219,11 +219,15 @@ if (require.main === module) (async () => {
     const bar = $('stActBar').innerHTML;
     const chip = k => { const m = new RegExp(`data-a="${k}"[^>]*>[^<]*<span>(\\d+)`).exec(bar); return m ? Number(m[1]) : 0; };
     const acts = ['neg', 'reduce', 'pause', 'exact', 'raise'].reduce((t, k) => t + chip(k), 0);
-    const sum = strip($('stSum').innerHTML);
-    ok('Suggestions = the action chips added up (term rows)', A.rows === acts && new RegExp(`Suggestions ${A.rows} term rows`).test(sum), `${A.rows} / ${acts} · ${sum.slice(sum.indexOf('Suggestions'), sum.indexOf('Suggestions') + 60)}`);
-    const sugTip = (/title="(Term rows \(a search term in one ad group\) with a next step[^"]*)"/.exec($('stSum').innerHTML) || [])[1] || '';
-    ok('keyword / target and word suggestions said apart (on its hover), never added in', A.tgts > 0
-      && new RegExp(`Besides them: ${A.tgts} keyword / target suggestions? \\(Burning money → By target\\) and ${A.words} word suggestions? \\(By word\\), each in its own unit, never added in`).test(sugTip), sugTip.slice(0, 260));
+    // 23 Dec 2026: two cards. Each says its own suggestions: the Search terms card its term rows, the Targeting card its keywords
+    // and targets (raises too); a figure of one kind never holds the other.
+    const cards = $('stParts').innerHTML.split('data-part="').slice(1).map(strip);
+    ok('two cards: Search terms, then Targeting', cards.length === 2 && /Search terms/.test(cards[0]) && /Targeting/.test(cards[1]), cards.length);
+    ok('Search terms: its suggestions = the action chips of All terms added up (term rows)', A.rows === acts && new RegExp(` ${A.rows} suggestions?\\b`).test(cards[0]), `${A.rows} / ${acts} · ${cards[0]}`);
+    C.staActBar(L.tgts);
+    const barT = $('stActBar').innerHTML, chipT = k => { const m = new RegExp(`data-a="${k}"[^>]*>[^<]*<span>(\\d+)`).exec(barT); return m ? Number(m[1]) : 0; };
+    const actsT = ['neg', 'reduce', 'pause', 'exact', 'raise'].reduce((t, k) => t + chipT(k), 0);
+    ok('Targeting: its suggestions = the action chips of All targets added up (keywords and targets)', A.tgts > 0 && A.tgts === actsT && new RegExp(` ${A.tgts} suggestions?\\b`).test(cards[1]), `${A.tgts} / ${actsT} · ${cards[1]}`);
     C.setView('burn', 'term');
     C.renderSt();
     const bb = $('stActBar').innerHTML;
@@ -350,7 +354,7 @@ if (require.main === module) (async () => {
     const S = stPage();
     S.$('paneSt').classList.remove('hide');
     S.C.renderSt();
-    const sum = strip(S.$('stSum').innerHTML);
+    const sum = strip(S.$('stParts').innerHTML);
     const stake = (/Money at stake(?: · [^$]*?)? (\$[\d,]+)/.exec(sum) || [])[1];
     const N = S.C.staNumbers('ALL');
     ok('staNumbers = the Money at stake Search Term Analysis shows (no filters)', stake === money0(N.stake), `${stake} / ${N.stake}`);
