@@ -9,7 +9,15 @@
  *   readErrWhy(e)    the reason a read failed, the same way: 'The tasks could not be read (' + readErrWhy(e) + ').'
  * A code the database uses is always put in words; any other message (our own are words already) is shown as it is,
  * without its last full stop and without the ERP data layer's "ERP data 400:" in front.
- * Function declarations, so every file of the one module can use them; tests load this file as it is. */
+ * Function declarations, so every file of the one module can use them; tests load this file as it is.
+ *
+ * A SHARED LIST IS SAVED ONLY ONCE IT WAS READ (23 Dec 2026). Some lists are kept as one document that is written whole, so a
+ * save puts back everything this page holds. When the read had failed, the page held an empty list, and the next save wiped
+ * everybody's entries (500 became 1). The screens that keep such a list now say so:
+ *   listRead(id)        the list was read: its entries are here, or the database answered that there is none yet (a new,
+ *                       really empty list can be saved)
+ *   listWasRead(id)     true once listRead(id) was called on this page
+ *   listMustBeRead(id)  first line of the save: throws, in words for the screen, when the list was never read */
 function dbErrWhy(e, save) {
   const obj = !!e && typeof e === 'object';
   let msg = String((obj ? e.message : e) || '').trim();
@@ -40,6 +48,11 @@ function dbErrWhy(e, save) {
 }
 function saveErrWhy(e) { return dbErrWhy(e, true); }
 function readErrWhy(e) { return dbErrWhy(e, false); }
+function listRead(id) { (listRead.ids || (listRead.ids = new Set())).add(id); }
+function listWasRead(id) { return !!listRead.ids && listRead.ids.has(id); }
+function listMustBeRead(id) {
+  if (!listWasRead(id)) throw new Error('the saved list did not load, and saving now would wipe what is in it — reload the page and try again');
+}
 function saveErrWords(e) {
   const why = saveErrWhy(e);
   return why.startsWith("you don't have permission") ? "You don't have permission to save this." : 'Not saved: ' + why + '.';

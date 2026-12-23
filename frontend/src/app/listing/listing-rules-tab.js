@@ -578,12 +578,14 @@ async function loadParentNames() {
     try {
       const snap = await getDoc(doc(db, 'parentnames', brand));
       PNAME[brand] = snap.exists() ? (snap.data().n || {}) : {};
+      listRead('parentnames/' + brand);
     } catch (e) { /* reported by whichever tab needed it */ }
   }
   PNAME_LOADED = true;
 }
 // Write one brand's hand-typed names back.
 async function saveParentNames(brand) {
+  listMustBeRead('parentnames/' + brand);       // never over names that did not load (core/save-errors.js)
   await setDoc(doc(db, 'parentnames', brand), { n: PNAME[brand] || {}, at: serverTimestamp() });
 }
 
