@@ -333,10 +333,11 @@ async function budPlanSave() {
 /* ---------- the Overview's card ---------- */
 // Drawn with every drawing of the Overview (placement.js renderTrends). The reads start when the Overview has what it shows.
 let BUD_CARD_ASKED = false;
+if (typeof ADS_PARTS !== 'undefined') ADS_PARTS.trends.push('tOob');   // emptied with the Overview when it is left (ads/ads-leave.js)
 function budCard() {
   const el = $('tOob');
   if (!el) return;
-  if (!can('st') || BUD_C.st === 'failed') { el.classList.add('hide'); el.innerHTML = ''; return; }
+  if (!TAB_OK('budgets') || BUD_C.st === 'failed') { el.classList.add('hide'); el.innerHTML = ''; return; }
   const pick = $('tBrand').value || 'ALL', C = BUD_C.st === 'ready' ? budRows(pick) : null;
   if (C && !C.running) { el.classList.add('hide'); el.innerHTML = ''; return; }   // no campaign figures yet: no card
   el.classList.remove('hide');

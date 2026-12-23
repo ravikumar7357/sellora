@@ -106,6 +106,7 @@ ok('nothing is changed at Amazon: no Apply, no review list, no ads call', !/pkAp
 const reads = [...code.matchAll(/get\('(\w+)'\)/g)].map(m => m[1]).sort();
 eq('three caches at most, none of Placement\'s', reads, ['adBudgets', 'adEntities', 'tgtRecent']);
 const nav = fs.readFileSync(path.join(ADS, '..', 'core', 'nav.js'), 'utf8');
+ok('…and the Overview\'s card is only for who may open the page', /if \(!TAB_OK\('budgets'\)/.test(code));
 ok('it opens with Search Term Analysis\'s right, like Campaigns', /budgets: 'st'/.test(nav) && /which === 'budgets'\) ensureBudgets\(\)/.test(nav));
 
 console.log(`\n${pass} passed, ${fail} failed`);

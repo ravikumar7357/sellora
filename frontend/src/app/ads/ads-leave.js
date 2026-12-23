@@ -16,7 +16,7 @@
 
 /* ---------- the parts emptied, per page (each is drawn whole by its page's own code) ---------- */
 const ADS_PARTS = {
-  trends: ['tKpis', 'tBoxes', 'tOob', 'tHealth', 'tCharts', 'tBars', 'tCamp', 'tChart', 'tTable'],
+  trends: ['tKpis', 'tBoxes', 'tHealth', 'tCharts', 'tBars', 'tCamp', 'tChart', 'tTable'],
   ppcn: [],                                        // the whole page is one drawing: its own pane is emptied (pxLeave)
   st: ['stSum', 'stBoxes', 'stTable'],
   camp: ['campsSum', 'campsTable'],
