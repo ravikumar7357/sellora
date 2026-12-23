@@ -23,6 +23,7 @@ const ADL_TXT = {
   yoy: ['Lining up today with last year', 'Every hour of sales, next to the same day a year ago', 'chart'],
   st: ['Reading your search terms', 'What shoppers typed, what it cost and what it sold', 'table'],
   camp: ['Opening your campaigns', 'Portfolios, campaigns, ad groups and targets', 'table'],
+  cbuild: ['Finding your best words', 'Words that sell and have no exact keyword yet', 'table'],
   ngram: ['Finding the word patterns', 'Which words waste money and which ones sell', 'table'],
   plc: ['Reading your ad placements', 'Top of search, product pages and the rest', 'table'],
   daypart: ['Reading your hours', 'When customers buy, hour by hour', 'hours'],

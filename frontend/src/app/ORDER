@@ -96,6 +96,7 @@ ads/completed-deals.js
 ads/hda.js
 ads/account-trends.js
 ads/search-terms.js
+ads/launch-file.js
 ads/ngram.js
 ads/small-terms.js
 ads/placement.js
@@ -111,6 +112,8 @@ ads/ppc-history.js
 ads/results.js
 ads/campaigns-calc.js
 ads/campaigns.js
+ads/builder-calc.js
+ads/builder.js
 ads/budgets-calc.js
 ads/budgets.js
 ads/ads-charts.js

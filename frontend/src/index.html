@@ -138,7 +138,7 @@
       <a id="tabLhist" class="nav" href="#lhist">Listing History</a></div>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="today,trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,budgets,ppch,deals,invguard">
+    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="today,trends,weekly,ppcn,yoy,st,camp,cbuild,ngram,plc,daypart,budgets,ppch,deals,invguard">
       <span class="caret">&#9656;</span> <span class="navlbl">Advertising</span></button>
     <div class="navsec" id="secAds">
       <!-- THE ADVERTISING DROP-DOWN (1 Dec 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups,
@@ -153,6 +153,7 @@
       <div class="navcol"><div class="navcol-h num">Optimise</div>
       <a id="tabSt" class="nav" href="#st">Search Term Analysis</a>
       <a id="tabCamp" class="nav" href="#camp">Campaigns</a>
+      <a id="tabCbuild" class="nav" href="#cbuild">Campaign builder</a>
       <a id="tabNgram" class="nav" href="#ngram">N-Gram Analysis</a>
       <a id="tabPlc" class="nav" href="#plc">Placement</a>
       <a id="tabDaypart" class="nav" href="#daypart">Dayparting</a>
@@ -1415,6 +1416,47 @@
     </div>
     <div class="pk-foot" data-pkfoot="camp"></div>
   </div><!-- /paneCamp -->
+
+  <!-- ============ Campaign builder (PR 20, 23 Dec 2026): words that already sell get exact campaigns of their own (ads/builder.js, its maths in
+       ads/builder-calc.js, the bulk file's rows in ads/launch-file.js). It sends nothing to Amazon: a person uploads the file it makes. -->
+  <div id="paneCbuild" class="hide sta-scope">
+    <div class="pk-head" data-pkhead="cbuild"></div>
+    <div id="cbAsOf" class="ads-asofs"></div>
+    <div class="card sta-barcard pk-controls">
+      <div class="toolbar sta-top">
+        <div class="sta-fld"><span class="sta-lab">Brand</span>
+          <select id="cbBrand" class="sta-brandsel" aria-label="Brand">
+            <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option>
+          </select></div>
+        <div class="sta-fld"><span class="sta-lab" title="The days every word is judged on: Search Term Analysis's reports. 30 days stops 8 days back, so that all its sales are in.">Date window</span>
+          <div class="seg sta-win" id="cbWin" role="group" aria-label="Date window"></div><small id="cbWhen" class="muted"></small></div>
+        <div class="sta-acts">
+          <button id="cbRlBtn" class="ghost sta-rl" type="button" title="The shared review list: every change waiting, from every Advertising page">Review list<span id="cbRlN" class="sta-n hide">0</span></button>
+          <button id="cbXl" class="ghost pk-xl" type="button" data-pkxl="cbuild" title="The words on screen and the build, as an Excel file. It is not the file for Amazon.">Download Excel</button>
+        </div>
+      </div>
+      <div id="cbMsg" class="sta-msg"></div>
+    </div>
+    <div id="cbBoxes"></div>
+    <div class="card cb-card">
+      <div class="cb-bar">
+        <div class="seg" id="cbTabs" role="group" aria-label="Words or Build"></div>
+        <div id="cbTools" class="cb-tools">
+          <input id="cbQ" type="search" placeholder="Search word, product or ASIN" aria-label="Search word, product or ASIN">
+          <select id="cbPf" aria-label="Product"></select>
+          <button id="cbFilt" class="ghost" type="button" aria-controls="cbMore" aria-expanded="false">Filters</button>
+        </div>
+        <button id="cbAgain" class="ghost hide" type="button">Start again</button>
+      </div>
+      <div id="cbMore" class="cb-more hide">
+        <div class="cb-in"><span>Found in</span><div class="seg" id="cbKind" role="group" aria-label="Found in"></div></div>
+        <label class="cb-in"><span>At least this many orders</span><input id="cbMin" type="text" inputmode="numeric" autocomplete="off" placeholder="1"></label>
+      </div>
+      <div id="cbBody"></div>
+      <div id="cbTablePg"></div>
+    </div>
+    <div class="pk-foot" data-pkfoot="cbuild"></div>
+  </div><!-- /paneCbuild -->
 
   <!-- ============ Budgets (PR 8, 23 Dec 2026): ad spend against the monthly plan people type here, and the campaigns running out of
        their daily budget (ads/budgets.js, its maths in ads/budgets-calc.js). It changes nothing at Amazon: the plan is all it saves. -->
