@@ -607,7 +607,8 @@ had one hidden view ("By target").
 `builder.js`.
 
 - **Search Term Analysis**: a search term that is ready for its own campaign has "Campaign builder →" under its next step (that word, in the days on screen);
-  several ticked: "Build with N words →" in the bar of the ticked rows (one product: its build; several: the Words tab with them ticked).
+  several ticked: "Build with N words →" in the bar of the ticked rows (one product: its build; several: the Words tab with them ticked, kept in the address;
+  an open build keeps its own days).
 - **Product Performance**: a product opened by its name says how many of its words are ready and opens the builder with them; with no ads running, the goal New
   product. The search terms are read then, not when the page opens.
 - **Inventory Guard**, Ready to advertise: a size in no campaign opens the goal New product with that size.
@@ -618,6 +619,11 @@ had one hidden view ("By target").
   builder sees none of it.
 - **A build that is open already is never replaced without asking**: one begun or changed by a person, or a draft. Add to it, save it as a draft first, open the
   other one, or keep it. Only a build another link opened and nobody touched makes room. Words that are not ready any more stay out, and the page says why.
+- **Picked words stay the picked words** (`B.only`, 24 Dec): a build made for some words (a link, or ticks on the Words tab) holds those, also in other days, after
+  newer figures and as a draft; what gets ready later is offered under "Left out: Not picked". A draft of a whole product keeps the words it was saved with. A
+  draft saved before has no `only`: the words of its campaigns count.
+- **A product whose ads are all off** is no new product (`cblOff`): Product Performance, Inventory Guard and the goal New product say what those ads did in the last
+  30 days, and the two pages give no link.
 - **Address**: `#cbuild?tab=build&goal=&p=SP|<ASIN>&w=<SP|word, a line each>&s=<sizes>&win=&from=st|ppcn|invguard`; `from` goes once it is opened.
 - **Tests**: `tests/ads-builder-links-test.js`, and the real clicks in `tests/sellora-ads-builder-links-chrome-test.js` and `tests/sellora-ads-builder-open-chrome-test.js`.
 
