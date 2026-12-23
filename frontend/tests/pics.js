@@ -36,8 +36,10 @@ const STORE = { 'stock/SP': { m: { 'RUN-01': 9000, 'NAP-01': 0, 'MAT-01': 400 },
   H.MODE.store = STORE;
   const pic = async (name, o) => {
     const so = { format: 'jpeg', quality: (o && o.q) || 78 };
-    if (o && o.full) { const m = await H.send('Page.getLayoutMetrics'), c = m.result.cssContentSize; Object.assign(so, { captureBeyondViewport: true, clip: { x: 0, y: 0, width: c.width, height: Math.min(c.height, 3600), scale: 1 } }); }
+    // the whole page: the window made as tall as it (a picture past the window folds the side menu)
+    if (o && o.full) { await H.ev('window.scrollTo(0, 0)'); const h = await H.ev(`Math.max(${o.min || 900}, Math.min(3200, document.querySelector('.main').scrollHeight + 10))`); await H.size(o.w || 1440, h, o.w === 390); await sleep(900); }
     const s = (await H.send('Page.captureScreenshot', so)).result.data;
+    if (o && o.full) { await H.size(o.w || 1440, 900, o.w === 390); await sleep(500); }
     for (let i = 0, j = 0; i < s.length; i += 6000, j++) console.log(`@@PIC ${name} ${j} ${s.slice(i, i + 6000)}`);
     console.log(`@@END ${name}`);
   };
@@ -55,9 +57,10 @@ const STORE = { 'stock/SP': { m: { 'RUN-01': 9000, 'NAP-01': 0, 'MAT-01': 400 },
   await step('added', async () => { await click('#tdyDlg [data-tdyok]'); await until(`/added to the bulk file/.test(document.getElementById('tdyDlg').innerText)`, 8000, 'added'); await sleep(300); await pic('today-added'); await key('Escape'); await sleep(300); });
   await step('snoozed', async () => { await ev('window.scrollTo(0,0)'); const id = await ev(`document.querySelector('#tdyMain .tdy-card').dataset.tdy`); await click(`#tdyMain [data-tdyoff="snooze"][data-id="${id}"]`); await sleep(500); await ev('window.scrollTo(0,0)'); await pic('today-toast'); await click('#tdyMain [data-tdychip="away"]'); await sleep(400); await pic('today-snoozed'); await click('#tdyMain [data-tdychip="away"]'); });
   await step('why', async () => { await click('#tdyMain .tdy-head [data-pkwhy]'); await sleep(400); await pic('today-why'); await key('Escape'); });
+  await step('laptop', async () => { await size(1280, 800); await sleep(500); await pic('today-1280', { full: true, w: 1280 }); await size(1440, 900); });
   await step('dark', async () => { await theme('dark'); await sleep(400); await ev('window.scrollTo(0,0)'); await sleep(300); await pic('today-dark', { full: true }); await theme('light'); });
-  await step('narrow', async () => { await size(1100, 900); await sleep(500); await pic('today-1100', { full: true, q: 60 }); await size(1440, 900); });
-  await step('st', async () => { await H.open('st', 9000); await sleep(1500); await pic('st-buttons', { full: true }); await click('#paneSt [data-act="mk-snooze"]'); await sleep(600); await click('#paneSt .mk-hid [data-mkshow]'); await sleep(400); await pic('st-list'); await key('Escape'); await click('#paneSt .sta-cb[data-sel]'); await sleep(500); await pic('st-bar'); });
+  await step('narrow', async () => { await size(1100, 900); await sleep(500); await pic('today-1100', { full: true, w: 1100, q: 70 }); await size(1440, 900); });
+  await step('st', async () => { await H.open('st', 9000); await sleep(1200); await pic('st-all', { full: true }); await Hm(`(() => { ST_VIEW = 'burn'; ST_SUB = 'term'; ST_PG = 0; renderSt(); })()`); await sleep(700); await pic('st-buttons', { full: true }); await click('#paneSt [data-act="mk-snooze"]'); await sleep(600); await click('#paneSt .mk-hid [data-mkshow]'); await sleep(400); await pic('st-list'); await key('Escape'); await click('#paneSt .sta-cb[data-sel]'); await sleep(500); await pic('st-bar'); });
   await step('ig', async () => {
     await H.open('invguard', 9000); await sleep(800);
     const D = 864e5, delta = Math.floor(Date.now() / D) - Date.parse('2026-12-02T00:00:00Z') / D, code = [];
@@ -68,7 +71,7 @@ const STORE = { 'stock/SP': { m: { 'RUN-01': 9000, 'NAP-01': 0, 'MAT-01': 400 },
     await ev(`(() => { const h = document.querySelector('#paneInvguard [data-iglist="SP|oos"]'); if (h) h.click(); })()`); await sleep(500);
     await pic('ig-buttons', { full: true });
   });
-  await step('phone', async () => { await H.open('today', 9000); await size(390, 844, true); await sleep(700); await ev('window.scrollTo(0,0)'); await sleep(300); await pic('today-phone', { full: true }); });
+  await step('phone', async () => { await H.open('today', 9000); await size(390, 844, true); await sleep(700); await ev('window.scrollTo(0,0)'); await sleep(300); await pic('today-phone', { full: true, w: 390 }); });
   if (H.errs.length) H.errs.slice(0, 10).forEach(e => console.log('@@JSERR ' + e.slice(0, 300)));
   H.stop();
   await new Promise(done => process.stdout.write('@@DONE\n', done));
