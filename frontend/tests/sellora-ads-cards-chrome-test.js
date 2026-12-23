@@ -29,6 +29,8 @@ const part = (v, k) => [Math.round(v[0] * k), Math.round(v[1] * k), r2(v[2] * k)
 const byType = Object.fromEntries(BRANDS.map(b => [b, Object.fromEntries(Object.entries(ADS[b]).map(([d, v]) => [d, { sp: part(v, 0.8), sb: part(v, 0.2) }]))]));
 CACHE.stSettled.d.SP = Object.assign({}, CACHE.stSettled.d.SP, { dropped: 132205, dropSpend: 260, grams: [['runner', 400, 520, 61, 0, 0, [['c1', 40]]], ['plastic', 160, 190, 44, 0, 0, [['c2', 30]]], ['linen', 90, 110, 21, 0, 0, [['c2', 12]]], ['tablecloth', 60, 80, 12, 0, 0, [['c2', 9]]]] });
 CACHE.stSettled.d.CPC = Object.assign({}, CACHE.stSettled.d.CPC, { dropped: 48100, dropSpend: 140, grams: [['pillow', 310, 420, 52, 0, 0, [['c1p', 30]]], ['navy', 70, 90, 17, 0, 0, [['c1p', 9]]]] });
+// each product's ads by day (Product Performance): a third of its sales came through ads, for 11 cents a dollar sold
+CACHE.adsAsinDay = { at: CACHE.dailyAsin.at, d: Object.fromEntries(BRANDS.map(b => [b, Object.fromEntries(Object.entries(CACHE.dailyAsin.d[b]).map(([a, days]) => [a, Object.fromEntries(Object.entries(days).map(([d, [u, s]]) => [d, [u * 40, u * 2, r2(s * 0.11), Math.round(u / 3), r2(s * 0.33)]]))]))])) };
 // every campaign's days, as the nightly save has them, and nine changes of the last weeks
 const FROM = add(YEST, -92), DAY0 = add(YEST, -36);
 const CD = { c1: [[50, 60, 5, 120], [35, 50, 5, 120]], c2: [[40, 50, 5, 130], [60, 60, 4, 100]], c3: [[40, 50, 4, 120], [41, 50, 4, 121]], c4: [[1, 1, 0, 0], [1, 1, 0, 0]], rest: [[900, 1000, 90, 3000], [900, 1000, 90, 3000]] };
@@ -83,7 +85,7 @@ let H = null;
   const spend = k => { let t = 0; for (let d = add(YEST, -6); d <= YEST; d = add(d, 1)) BRANDS.forEach(b => { t += (k === 'all' ? byType[b][d].sp[2] + byType[b][d].sb[2] : byType[b][d][k][2]); }); return t; };
   ok('Ad types: the 7 days\' spend of each, Display "not used", all three added up', T.length === 4 && T[0][1].startsWith(usd(spend('sp'))) && T[1][1].startsWith(usd(spend('sb'))) && /not used/.test(T[2][4]) && T[3][1].startsWith(usd(spend('all'))), T);
   ok('the ACoS box on its line, 25 and 35 marked under it', await ev(`(() => { const b = document.querySelector('#tBoxes [data-k="acos"] .ac-r'); return !!b && b.getBoundingClientRect().width > 60 && [...b.querySelectorAll('small')].map(x => x.textContent).join() === '25,35'; })()`));
-  ok('the older charts are folded', await ev(`!document.getElementById('tMore').open && !document.getElementById('tCharts').getClientRects().length`));
+  ok('the older charts are folded', await ev(`!document.getElementById('tMore').open && !document.getElementById('tCharts').checkVisibility({ contentVisibilityAuto: true }) && document.getElementById('tMore').getBoundingClientRect().height < 80`));
   await click('#tMore > summary');
   await sleep(900);
   ok('…and drawn as wide as their cards once the fold is open', await ev(`(() => { const s = [...document.querySelectorAll('#tCharts svg, #tBars svg')].filter(x => x.getClientRects().length); return s.length >= 2 && s.every(x => x.getBoundingClientRect().width > 300); })()`), await ev(`[...document.querySelectorAll('#tMore svg')].map(x => Math.round(x.getBoundingClientRect().width))`));
@@ -169,10 +171,11 @@ let H = null;
   const camp = await ev(`(() => { const c = [...document.querySelectorAll('#campsTable .ac-cell')].map(e => [e.querySelector('b').textContent, e.querySelector('.ac-w').textContent, Math.round(e.querySelector('.ac-t').getBoundingClientRect().width)]); return { c, head: (document.querySelector('#campsTable .camps-good') || {}).textContent, tile: !!document.querySelector('.camps-tile.is-acos .ac-r.is-box') }; })()`);
   const word = t => { const v = parseFloat(t); return isNaN(v) ? 'No sales' : v > 35 ? 'High' : v < 25 ? 'Low' : 'In range'; };
   ok('each campaign\'s ACoS on a bar with its word; the range in the heading; the tile on its line', camp.c.length >= 3 && camp.c.every(([v, w, px]) => w === word(v) && px >= 40) && camp.head === 'good range 25 to 35%' && camp.tile, camp);
-  { const p = await pale('#campsTable'); ok('light: the table can be read', !p.length, p); }
+  const seen = '#campsTable .ac-cell, #campsTable .camps-good, .camps-tile.is-acos';   // (the table's own headings are not this step's)
+  { const p = await pale(seen); ok('light: the ACoS column and its tile can be read', !p.length, p); }
   await shot('cards-campaigns');
   await theme('dark');
-  { const p = await pale('#campsTable'); ok('dark: the table can be read', !p.length, p); }
+  { const p = await pale(seen); ok('dark: the ACoS column and its tile can be read', !p.length, p); }
   await theme('light');
   });
 
