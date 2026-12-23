@@ -366,6 +366,9 @@ async function start(o = {}) {
     const p = await send('Page.captureScreenshot', so);
     const f = path.join(OUT, name + '.png');
     fs.writeFileSync(f, Buffer.from(p.result.data, 'base64'));
+    { const j = (await send('Page.captureScreenshot', Object.assign({}, so, { format: 'jpeg', quality: 80 }))).result.data;
+      for (let i = 0, k = 0; i < j.length; i += 6000, k++) console.log(`@@PIC ${name} ${k} ${j.slice(i, i + 6000)}`);
+      console.log(`@@END ${name}`); }
     return f;
   };
   const size = (w, h, mobile) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: !!mobile });

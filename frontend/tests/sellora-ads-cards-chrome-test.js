@@ -133,6 +133,7 @@ let H = null;
   const cal = await ev(`(() => { const p = document.querySelector('#tCustom .acal-pop'), r = p.getBoundingClientRect(), d = [...p.querySelectorAll('.acal-d')]; return { n: d.length, off: d.filter(x => x.disabled).length, in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, shades: new Set(d.filter(x => !x.disabled).map(x => getComputedStyle(x).backgroundColor)).size, h: Math.round(d[0].getBoundingClientRect().height) }; })()`);
   ok('"Your own dates" opens the sales calendar: 13 weeks, whole on screen, the days shaded by their sales', cal.n === 91 && cal.in && cal.shades > 8, cal);
   const day = d => `#tCustom [data-acd="${d}"]`, A = add(YEST, -20), Z = add(YEST, -11);
+  console.log('@@M ' + await ev(`JSON.stringify([...document.querySelectorAll('#tCustom .acal-pop, #tCustom .acal-pop tr, #tCustom .acal-pop th, #tCustom .acal-pop td, #tCustom .acal-w, #tCustom .acal-f, #tCustom .acal-key')].slice(0, 26).map(e => [e.tagName, e.className, Math.round(e.getBoundingClientRect().height), getComputedStyle(e).height, getComputedStyle(e).padding, getComputedStyle(e).lineHeight, getComputedStyle(e).borderSpacing]))`));
   await shot('cards-calendar');
   { const p = await pale('#tCustom .acal-pop'); ok('light: the calendar can be read', !p.length, p); }
   await theme('dark');
