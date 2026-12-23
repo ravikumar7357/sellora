@@ -891,79 +891,7 @@ html.sx-on body.sx-ads #panePpcn .px-mv-n small{display:block;text-align:left;fo
   html.sx-on body.sx-ads #panePpcn .px-mv-bar{display:none}
 }
 
-/* ================================================================ 14. BUDGETS (PR 8, 23 Dec 2026: src/app/ads/budgets.js), and the Overview's
- * Out of budget card. The boxes are the Overview's (.adx-box), four in a row; the bars are drawn in the page's own colours. */
-html.sx-on body.sx-ads #budBoxes .adx-boxes{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
-@media (max-width:1100px){html.sx-on body.sx-ads #budBoxes .adx-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:480px){html.sx-on body.sx-ads #budBoxes .adx-boxes{grid-template-columns:1fr;gap:12px}}
-html.sx-on body.sx-ads #paneBudgets :is(small,.ui-badge,th,.camps-sortbtn,.adx-i,.adx-note,.adx-chip,.sta-n){font-size:12px}
-html.sx-on body.sx-ads #budBoxes .bud-spent{--c:var(--series-1)}
-html.sx-on body.sx-ads #budBoxes .bud-plan{--c:var(--accent)}
-html.sx-on body.sx-ads #budBoxes .bud-expect{--c:var(--series-violet)}
-html.sx-on body.sx-ads #budBoxes .bud-out{--c:var(--bad)}
-html.sx-on body.sx-ads #budBoxes .adx-box{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;min-height:0;margin:0;color:var(--ink);font:inherit;text-align:left;border:1px solid var(--card-line);
-  box-shadow:var(--sh-1);background:linear-gradient(var(--c),var(--c)) top/100% 3px no-repeat,linear-gradient(180deg,color-mix(in srgb,var(--c) 8%,var(--card)) 0,var(--card) 96px)}
-html.sx-on body.sx-ads #budBoxes button.adx-box{cursor:pointer}
-html.sx-on body.sx-ads #budBoxes button.adx-box:hover{box-shadow:var(--sh-2)}
-html.sx-on body.sx-ads #budBoxes button.adx-box:focus-visible{outline:none;box-shadow:var(--ring)}
-html.sx-on body.sx-ads #budBoxes button.adx-box.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
-html.sx-on body.sx-ads #budBoxes .adx-l{font-size:var(--sx-kpi-l)}
-html.sx-on body.sx-ads #budBoxes .adx-i{flex:none}
-/* a small laptop with the menu open: the names whole, without their icon */
-@media (min-width:1101px) and (max-width:1340px){html.sx-on body.sx-ads #budBoxes .adx-boxes{gap:12px}html.sx-on body.sx-ads #budBoxes .adx-box{padding-left:16px;padding-right:16px}html.sx-on body.sx-ads #budBoxes .adx-ic{display:none}}
-html.sx-on body.sx-ads #budBoxes .adx-v{min-height:36px}
-html.sx-on body.sx-ads #budBoxes .adx-chip{white-space:nowrap}
-html.sx-on body.sx-ads #budBoxes .adx-v>b{font-size:var(--sx-kpi-v)}
-html.sx-on body.sx-ads #budBoxes .adx-note{display:block}
-html.sx-on body.sx-ads #budBoxes .adx-note.is-bad{color:var(--bad-ink);font-weight:600}
-html.sx-on body.sx-ads #budBoxes .adx-note.is-good{color:var(--accent-ink);font-weight:600}
-html.sx-on body.sx-ads #budBoxes .adx-ic{background:color-mix(in srgb,var(--c) 15%,var(--card));color:var(--c)}
-html.sx-on body.sx-ads #budBoxes .adx-spark path{stroke:var(--c)}
-html.sx-on body.sx-ads #budBoxes .adx-spark path.adx-a{stroke:none;fill:color-mix(in srgb,var(--c) 12%,transparent)}
-html.sx-on body.sx-ads #budBoxes .bud-set{margin:0;min-height:32px}
-/* how much of a budget is used: of the month's plan (the tick: how much of the month is gone), and of a campaign's daily budget */
-html.sx-on body.sx-ads .bud-bar{position:relative;display:block;height:8px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ink) 10%,var(--card))}
-html.sx-on body.sx-ads .bud-bar>i{display:block;height:100%;min-width:2px;border-radius:inherit;background:var(--accent)}
-html.sx-on body.sx-ads .bud-bar>i.is-warn{background:var(--act)}
-html.sx-on body.sx-ads .bud-bar>i.is-bad{background:var(--bad)}
-html.sx-on body.sx-ads .bud-bar>u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink)}
-html.sx-on body.sx-ads #budBoxes .bud-bar{margin:22px 0 8px}
-/* the table: the name takes the room, the share its bar */
-html.sx-on body.sx-ads #paneBudgets .bud-card{margin-top:var(--sx-gap)}
-html.sx-on body.sx-ads #budTable{width:100%}
-html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:44%;max-width:none;white-space:normal;overflow-wrap:anywhere}
-@media (min-width:481px) and (max-width:1340px){html.sx-on body.sx-ads #budTable :is(td,th){padding-left:8px;padding-right:8px}html.sx-on body.sx-ads #budTable :is(td,th).bud-name{min-width:200px}}
-@media (max-width:480px){html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:150px;min-width:150px}}
-html.sx-on body.sx-ads #budTable .bud-sub{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
-html.sx-on body.sx-ads #budTable .bud-share{min-width:148px}
-html.sx-on body.sx-ads #budTable .bud-use{display:flex;align-items:center;gap:12px}
-html.sx-on body.sx-ads #budTable .bud-use .bud-bar{flex:1 1 auto;min-width:64px}
-html.sx-on body.sx-ads #budTable .bud-use b{flex:none;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
-html.sx-on body.sx-ads #budTable .bud-use b.is-bad{color:var(--bad-ink)}
-html.sx-on body.sx-ads #budTable .bud-use b.is-warn{color:var(--act-ink)}
-/* the plan's boxes */
-html.sx-on body.sx-ads #budEdit{margin:0 0 20px}
-html.sx-on body.sx-ads .bud-form{display:grid;gap:12px;margin:0}
-html.sx-on body.sx-ads .bud-m{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
-html.sx-on body.sx-ads .bud-m>b{flex:none;width:84px;font-size:13px;font-weight:600}
-html.sx-on body.sx-ads .bud-in{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--muted)}
-html.sx-on body.sx-ads .bud-inb{position:relative;display:inline-block}
-html.sx-on body.sx-ads .bud-inb>i{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--muted);pointer-events:none}
-html.sx-on body.sx-ads .bud-inb input{box-sizing:border-box;width:132px;height:36px;min-height:36px;margin:0;padding:0 10px 0 22px;font-variant-numeric:tabular-nums}
-html.sx-on body.sx-ads .bud-acts{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-html.sx-on body.sx-ads .bud-emsg{font-size:13px;color:var(--muted)}
-html.sx-on body.sx-ads .bud-emsg.is-bad{color:var(--bad-ink)}
-/* the Overview's card: one line, the three nearest their budget named */
-html.sx-on body.sx-ads #tOob:not(.hide){display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;--c:var(--bad)}
-html.sx-on body.sx-ads #tOob .bud-n{font-size:var(--sx-kpi-v);font-weight:700;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
-html.sx-on body.sx-ads #tOob .bud-n.is-bad{color:var(--bad-ink)}
-html.sx-on body.sx-ads #tOob .bud-of{font-size:13px;color:var(--muted)}
-html.sx-on body.sx-ads #tOob .bud-top{display:flex;flex:1 1 320px;flex-wrap:wrap;gap:6px;min-width:0}
-html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip{max-width:240px;text-decoration:none}
-html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip b{color:var(--bad-ink)}
-
-/* ================================================================ 15. THE NEW CARDS (step 9 of the plan, 23 Dec 2026)
+/* ================================================================ 16. THE NEW CARDS (step 9 of the plan, 23 Dec 2026)
  * Drawn by src/app/ads/ads-cards.js (the Overview's cards, the ACoS range, the sales bar), ads/ads-cal.js (the sales calendar),
  * ads/small-terms.js, ads/results.js and ppc-layout.js 10. (Amazon's clock). One meaning a colour, the theme's own tokens: sales through ads
  * the brand's blue, sales without ads its light tint, ad spend the green accent (it stands on a line of the card's colour, so it reads on both). */
@@ -1204,3 +1132,75 @@ html.sx-on body.sx-ads #panePpch .rsl-more :is(th,td){position:static;padding:5p
 html.sx-on body.sx-ads #panePpch .rsl-more thead th{font-size:12px;color:var(--muted)}
 html.sx-on body.sx-ads #panePpch .rsl-more :is(th,td):first-child{text-align:left}
 html.sx-on body.sx-ads #panePpch .rsl-more th small{display:block;font-size:12px;color:var(--muted)}
+
+/* ================================================================ 14. BUDGETS (PR 8, 23 Dec 2026: src/app/ads/budgets.js), and the Overview's
+ * Out of budget card. The boxes are the Overview's (.adx-box), four in a row; the bars are drawn in the page's own colours. */
+html.sx-on body.sx-ads #budBoxes .adx-boxes{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+@media (max-width:1100px){html.sx-on body.sx-ads #budBoxes .adx-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){html.sx-on body.sx-ads #budBoxes .adx-boxes{grid-template-columns:1fr;gap:12px}}
+html.sx-on body.sx-ads #paneBudgets :is(small,.ui-badge,th,.camps-sortbtn,.adx-i,.adx-note,.adx-chip,.sta-n){font-size:12px}
+html.sx-on body.sx-ads #budBoxes .bud-spent{--c:var(--series-1)}
+html.sx-on body.sx-ads #budBoxes .bud-plan{--c:var(--accent)}
+html.sx-on body.sx-ads #budBoxes .bud-expect{--c:var(--series-violet)}
+html.sx-on body.sx-ads #budBoxes .bud-out{--c:var(--bad)}
+html.sx-on body.sx-ads #budBoxes .adx-box{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;min-height:0;margin:0;color:var(--ink);font:inherit;text-align:left;border:1px solid var(--card-line);
+  box-shadow:var(--sh-1);background:linear-gradient(var(--c),var(--c)) top/100% 3px no-repeat,linear-gradient(180deg,color-mix(in srgb,var(--c) 8%,var(--card)) 0,var(--card) 96px)}
+html.sx-on body.sx-ads #budBoxes button.adx-box{cursor:pointer}
+html.sx-on body.sx-ads #budBoxes button.adx-box:hover{box-shadow:var(--sh-2)}
+html.sx-on body.sx-ads #budBoxes button.adx-box:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on body.sx-ads #budBoxes button.adx-box.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+html.sx-on body.sx-ads #budBoxes .adx-l{font-size:var(--sx-kpi-l)}
+html.sx-on body.sx-ads #budBoxes .adx-i{flex:none}
+/* a small laptop with the menu open: the names whole, without their icon */
+@media (min-width:1101px) and (max-width:1340px){html.sx-on body.sx-ads #budBoxes .adx-boxes{gap:12px}html.sx-on body.sx-ads #budBoxes .adx-box{padding-left:16px;padding-right:16px}html.sx-on body.sx-ads #budBoxes .adx-ic{display:none}}
+html.sx-on body.sx-ads #budBoxes .adx-v{min-height:36px}
+html.sx-on body.sx-ads #budBoxes .adx-chip{white-space:nowrap}
+html.sx-on body.sx-ads #budBoxes .adx-v>b{font-size:var(--sx-kpi-v)}
+html.sx-on body.sx-ads #budBoxes .adx-note{display:block}
+html.sx-on body.sx-ads #budBoxes .adx-note.is-bad{color:var(--bad-ink);font-weight:600}
+html.sx-on body.sx-ads #budBoxes .adx-note.is-good{color:var(--accent-ink);font-weight:600}
+html.sx-on body.sx-ads #budBoxes .adx-ic{background:color-mix(in srgb,var(--c) 15%,var(--card));color:var(--c)}
+html.sx-on body.sx-ads #budBoxes .adx-spark path{stroke:var(--c)}
+html.sx-on body.sx-ads #budBoxes .adx-spark path.adx-a{stroke:none;fill:color-mix(in srgb,var(--c) 12%,transparent)}
+html.sx-on body.sx-ads #budBoxes .bud-set{margin:0;min-height:32px}
+/* how much of a budget is used: of the month's plan (the tick: how much of the month is gone), and of a campaign's daily budget */
+html.sx-on body.sx-ads .bud-bar{position:relative;display:block;height:8px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--ink) 10%,var(--card))}
+html.sx-on body.sx-ads .bud-bar>i{display:block;height:100%;min-width:2px;border-radius:inherit;background:var(--accent)}
+html.sx-on body.sx-ads .bud-bar>i.is-warn{background:var(--act)}
+html.sx-on body.sx-ads .bud-bar>i.is-bad{background:var(--bad)}
+html.sx-on body.sx-ads .bud-bar>u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink)}
+html.sx-on body.sx-ads #budBoxes .bud-bar{margin:22px 0 8px}
+/* the table: the name takes the room, the share its bar */
+html.sx-on body.sx-ads #paneBudgets .bud-card{margin-top:var(--sx-gap)}
+html.sx-on body.sx-ads #budTable{width:100%}
+html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:44%;max-width:none;white-space:normal;overflow-wrap:anywhere}
+@media (min-width:481px) and (max-width:1340px){html.sx-on body.sx-ads #budTable :is(td,th){padding-left:8px;padding-right:8px}html.sx-on body.sx-ads #budTable :is(td,th).bud-name{min-width:200px}}
+@media (max-width:480px){html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:150px;min-width:150px}}
+html.sx-on body.sx-ads #budTable .bud-sub{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+html.sx-on body.sx-ads #budTable .bud-share{min-width:148px}
+html.sx-on body.sx-ads #budTable .bud-use{display:flex;align-items:center;gap:12px}
+html.sx-on body.sx-ads #budTable .bud-use .bud-bar{flex:1 1 auto;min-width:64px}
+html.sx-on body.sx-ads #budTable .bud-use b{flex:none;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+html.sx-on body.sx-ads #budTable .bud-use b.is-bad{color:var(--bad-ink)}
+html.sx-on body.sx-ads #budTable .bud-use b.is-warn{color:var(--act-ink)}
+/* the plan's boxes */
+html.sx-on body.sx-ads #budEdit{margin:0 0 20px}
+html.sx-on body.sx-ads .bud-form{display:grid;gap:12px;margin:0}
+html.sx-on body.sx-ads .bud-m{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+html.sx-on body.sx-ads .bud-m>b{flex:none;width:84px;font-size:13px;font-weight:600}
+html.sx-on body.sx-ads .bud-in{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads .bud-inb{position:relative;display:inline-block}
+html.sx-on body.sx-ads .bud-inb>i{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--muted);pointer-events:none}
+html.sx-on body.sx-ads .bud-inb input{box-sizing:border-box;width:132px;height:36px;min-height:36px;margin:0;padding:0 10px 0 22px;font-variant-numeric:tabular-nums}
+html.sx-on body.sx-ads .bud-acts{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+html.sx-on body.sx-ads .bud-emsg{font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads .bud-emsg.is-bad{color:var(--bad-ink)}
+/* the Overview's card: one line, the three nearest their budget named */
+html.sx-on body.sx-ads #tOob:not(.hide){display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;--c:var(--bad)}
+html.sx-on body.sx-ads #tOob .bud-n{font-size:var(--sx-kpi-v);font-weight:700;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
+html.sx-on body.sx-ads #tOob .bud-n.is-bad{color:var(--bad-ink)}
+html.sx-on body.sx-ads #tOob .bud-of{font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads #tOob .bud-top{display:flex;flex:1 1 320px;flex-wrap:wrap;gap:6px;min-width:0}
+html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip{max-width:240px;text-decoration:none}
+html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip b{color:var(--bad-ink)}
