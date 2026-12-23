@@ -76,7 +76,7 @@ function box(files, base, extra) {
     // every page of the Advertising menu is in the list, and every part named is an element of the page
     const html = fs.readFileSync(path.join(APP, '..', 'index.html'), 'utf8');
     const parts = JSON.parse(run('JSON.stringify(ADS_PARTS)'));
-    ok('the 11 Advertising pages are listed', Object.keys(parts).sort().join() === 'camp,daypart,deals,invguard,ngram,plc,ppch,ppcn,st,trends,yoy', Object.keys(parts));
+    ok('the 12 Advertising pages are listed (Budgets: 23 Dec 2026)', Object.keys(parts).sort().join() === 'budgets,camp,daypart,deals,invguard,ngram,plc,ppch,ppcn,st,trends,yoy', Object.keys(parts));
     const none = Object.values(parts).flat().filter(id => !html.includes(`id="${id}"`));
     ok('…and every part named is there', none.length === 0, none);
   }

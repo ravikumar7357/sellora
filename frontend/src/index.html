@@ -138,7 +138,7 @@
       <a id="tabLhist" class="nav" href="#lhist">Listing History</a></div>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,ppch,deals,invguard">
+    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,budgets,ppch,deals,invguard">
       <span class="caret">&#9656;</span> <span class="navlbl">Advertising</span></button>
     <div class="navsec" id="secAds">
       <!-- THE ADVERTISING DROP-DOWN (1 Dec 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups,
@@ -154,7 +154,8 @@
       <a id="tabCamp" class="nav" href="#camp">Campaigns</a>
       <a id="tabNgram" class="nav" href="#ngram">N-Gram Analysis</a>
       <a id="tabPlc" class="nav" href="#plc">Placement</a>
-      <a id="tabDaypart" class="nav" href="#daypart">Dayparting</a></div>
+      <a id="tabDaypart" class="nav" href="#daypart">Dayparting</a>
+      <a id="tabBudgets" class="nav" href="#budgets">Budgets</a></div>
       <div class="navcol"><div class="navcol-h num">Plan</div>
       <a id="tabInvguard" class="nav" href="#invguard">Inventory Guard</a>
       <a id="tabDeals" class="nav" href="#deals">Deal Calendar</a></div>
@@ -1386,6 +1387,37 @@
     <div class="pk-foot" data-pkfoot="camp"></div>
   </div><!-- /paneCamp -->
 
+  <!-- ============ Budgets (PR 8, 23 Dec 2026): ad spend against the monthly plan people type here, and the campaigns running out of
+       their daily budget (ads/budgets.js, its maths in ads/budgets-calc.js). It changes nothing at Amazon: the plan is all it saves. -->
+  <div id="paneBudgets" class="hide sta-scope">
+    <div class="pk-head" data-pkhead="budgets"></div>
+    <div id="budAsOf" class="ads-asofs"></div>
+    <div class="card sta-barcard pk-controls">
+      <div class="toolbar sta-top">
+        <div class="sta-fld"><span class="sta-lab">Brand</span>
+          <select id="budBrand" class="sta-brandsel" aria-label="Brand">
+            <option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option>
+          </select></div>
+        <div class="sta-fld"><span class="sta-lab">Campaigns</span>
+          <div class="seg" id="budShow" role="group" aria-label="Campaigns"></div></div>
+        <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
+          <input id="budQ" type="search" placeholder="Search campaigns by name" aria-label="Search campaigns by name"></label>
+        <div class="sta-acts">
+          <button id="budPlanBtn" class="ghost" type="button" title="Type what you plan to spend on ads in a month, for each brand">Monthly plan</button>
+          <button id="budXl" class="ghost pk-xl" type="button" data-pkxl="budgets" title="Every campaign on the page, and the month by brand, as an Excel file">Download Excel</button>
+        </div>
+      </div>
+      <div id="budMsg" class="sta-msg"></div>
+    </div>
+    <div id="budEdit" class="card bud-edit hide"></div>
+    <div id="budBoxes"></div>
+    <div class="card sta-tcard bud-card">
+      <div class="sta-wrap"><table id="budTable" class="xl"></table></div>
+      <div id="budTablePg"></div>
+    </div>
+    <div class="pk-foot" data-pkfoot="budgets"></div>
+  </div><!-- /paneBudgets -->
+
   <!-- ============ N-Gram Analysis: word patterns across the search terms, and the action each supports (ads/ngram.js) ============ -->
   <div id="paneNgram" class="hide sta-scope">
     <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
@@ -2007,6 +2039,8 @@
     <!-- Money at stake (ads/ads-health.js): the waste the Recommendation names, counted once per campaign. Under the boxes, so they sit
          right under the dates they cover (22 Dec 2026). -->
     <div id="tStake" class="card adt-stake hide"></div>
+    <!-- Out of budget (ads/budgets.js budCard): the campaigns at 90% or more of their daily budget; the Budgets page holds them all. -->
+    <div id="tOob" class="card bud-ov hide"></div>
     <!-- Recommendation (ads/ads-health.js): suggestions from ACoS and stock over the last 30 days, ranked. -->
     <div id="tHealth" class="card adh hide"></div>
     <div id="tCharts" class="adx-charts hide"></div>
