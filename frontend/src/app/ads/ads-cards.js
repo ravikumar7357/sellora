@@ -19,13 +19,13 @@
 if (typeof ADS_PARTS !== 'undefined') ADS_PARTS.trends.push('tDays', 'tFirst', 'tTypes');   // emptied with the Overview when it is left (ads/ads-leave.js)
 if (typeof PK_PAGES !== 'undefined' && PK_PAGES.trends) {
   PK_PAGES.trends.how += ' Sales by day: the days up to the last one picked; sales without ads are all sales less the sales Amazon credits to ads, and a day whose ad figures are not in is drawn whole. '
-    + 'Actions at a Glance is the start of the Today page. Ad types adds up the days that have every brand\'s report, each type as Amazon counts its sales. The mark on the ACoS line stands between 0 and 60%, with the good range, 25 to 35%, shaded.';
+    + 'Actions at a Glance is the start of the Today page. Ad types adds up the days that have every brand\'s report, each type as Amazon counts its sales. The mark on the ACoS line stands between 0 and 60%, with the good range shaded: from three quarters of the target ACoS up to the target (Lists & settings; 25 to 35% while a brand has none), and for both brands together the two weighted by their ad sales.';
   // the kit's own sentence, in this page's words (the kit is every page's, so it is said here and not there)
   PK_PAGES.trends.how = PK_PAGES.trends.how.replace('Money at stake is Search Term Analysis\'s figure for the same settled days', 'Potential Budget Recovery is Search Term Analysis\'s figure for the same 30 days, final figures');
 }
 
 /* ---------- the two bars ---------- */
-/** An ACoS on its line. v: the ACoS in %, or null; o: { band: { low, high }, box: true for a box (a tick, with "25 to 35%" under the line; else a
+/** An ACoS on its line. v: the ACoS in %, or null; o: { band: { low, high }, box: true for a box (a tick, with the range in words under the line; else a
  *  bar, for a row) }. Its words are for screen readers and the tip; the page writes the figure itself. */
 function adsRange(v, o) {
   const b = o.band, x = crdAcos(v, b), at = p => (p / CRD_TOP * 100).toFixed(1) + '%';
@@ -148,7 +148,7 @@ function ovcFirstOf(pick) {
   const brief = x => ({ id: x.id, n: x.n, v: x.v, tags: x.tags });
   if (TDY.T && TDY.st === 'ready' && TDY.brand === pick) return { list: TDY.T.list.map(brief), of: TDY.T.list.length, when: 'as Today shows it now' };
   if (!OVC.asked || OVC.asked === 'busy') return null;
-  if (pick === 'ALL' && tdySavedOk()) {
+  if (pick === 'ALL' && atgReady() && tdySavedNow()) {
     const list = tdyBriefLeft(TDY.saved.list, TDY.saved.when, mkOf).map(x => ({ id: x.i, n: x.n, v: x.v, tags: String(x.t || '').split('|').filter(Boolean).map(t => t.split('~')) }));
     return { list, of: list.length, when: `Today's list, made ${mkDay(TDY.saved.when)} at ${new Date(TDY.saved.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` };
   }
@@ -156,7 +156,7 @@ function ovcFirstOf(pick) {
   const c = ADSX.state(), L = ADSH.list();
   if (c.st === 'failed' || (c.st === 'ready' && !c.rows.length)) return { list: [], of: 0, when: '', none: true };
   if (c.st !== 'ready' || !L.length || L.some(f => f.st === 'wait')) return null;
-  const T = tdyBuild(tdyRowsOf(L), { band: c.band, mark: mkOf, hash: mkHash });
+  const T = tdyBuild(tdyRowsOf(L), { words: tdyWords, mark: mkOf, hash: mkHash });
   return { list: T.list.map(brief), of: null, when: 'from this page\'s own checks' };
 }
 function ovcFirst(el) {
@@ -196,26 +196,27 @@ function ovcFirstAgain() {
 /* ---------- ad types ---------- */
 function ovcTypes(el, a) {
   const D = T_MATCH.ads && T_MATCH.ads.d, sh = tShown(a.keys), bs = tInView();
-  if (!D || !sh) return false;                                      // last night's report by ad type is not in: no card
+  if (!D || !sh || !atgReady()) return false;                                      // last night's report by ad type is not in: no card
   const N = crdTypes(D, bs, sh.from, sh.to);
   if (!N) return false;
   // the same days of the stretch before, only when all of them are held
   const was = tBefore({ from: N.from, to: N.to }), P = N.n === Math.round((Date.parse(N.to) - Date.parse(N.from)) / 864e5) + 1 ? crdTypes(D, bs, was.from, was.to) : null, W = P && P.n === P.of ? P : null;
+  const band = atgBand(bs, b => ADSX.trendSum([b], N.from, N.to).adSales);
   const CLS = { good: 'ui-badge is-ok', bad: 'ui-badge is-bad', neutral: 'ui-badge', flat: 'ui-badge' }, tip = W ? `${adsDaysTxt(N.from, N.to)} against ${adsDaysTxt(was.from, was.to)}` : '';
   const chg = (x, y, o) => (W ? pkDiff(x, y, Object.assign({ cls: CLS, tip }, o)) || '' : '');
   const row = (k, name) => {
-    const x = N[k], y = W ? W[k] : null, ac = crdTypeAcos(x), sha = crdTypeShare(x, N.all), r = crdAcos(ac, ADSX.band);
+    const x = N[k], y = W ? W[k] : null, ac = crdTypeAcos(x), sha = crdTypeShare(x, N.all), r = crdAcos(ac, band);
     const none = !(x.sp > 0 || x.s > 0);
     return `<tr class="ovt-${k}${none ? ' is-none' : ''}"><th scope="row"><i aria-hidden="true"></i>${name}</th>`
       + `<td class="num" data-l="Ad spend"><b>${none ? '$0' : ovcMoney(x.sp)}</b>${none ? '' : chg(x.sp, y && y.sp, { good: '' })}</td>`
       + `<td class="ovt-sh" data-l="Share of ad spend">${k === 'all' ? '' : `<span class="ovt-bar"><i style="width:${(sha || 0).toFixed(1)}%"></i></span><span>${sha == null ? '—' : sha.toFixed(1) + '%'}</span>`}</td>`
       + `<td class="num" data-l="Ad sales"><b>${none ? '$0' : ovcMoney(x.s)}</b>${none ? '' : chg(x.s, y && y.s, { good: 'up' })}</td>`
-      + `<td class="ovt-ac" data-l="ACoS">${none ? '<span class="muted">not used</span>' : `${adsRange(ac, { band: ADSX.band })}<b>${ac == null ? '—' : ac.toFixed(1) + '%'}</b><small class="ac-w${r ? ' is-' + r.k : ''}">${r ? r.t : 'No ad sales'}</small>`}</td></tr>`;
+      + `<td class="ovt-ac" data-l="ACoS">${none ? '<span class="muted">not used</span>' : `${adsRange(ac, { band })}<b>${ac == null ? '—' : ac.toFixed(1) + '%'}</b><small class="ac-w${r ? ' is-' + r.k : ''}">${r ? r.t : 'No ad sales'}</small>`}</td></tr>`;
   };
   const short = N.n < N.of ? ` · ${N.n} of ${N.of} days in` : '';
   const how = 'Amazon counts Sponsored Products sales within 7 days of the click, and adds sales after a view for some Brands and Display campaigns. The Overview adds the three up; Search Term Analysis, Campaigns, Placement and Product Performance count Sponsored Products only.';
   el.innerHTML = `<div class="ovc-h"><div><h3 class="ui-card-title">Ad types</h3><small>${adsEsc(adsDaysTxt(N.from, N.to))}${short}${W ? `, compared with ${adsEsc(adsDaysTxt(was.from, was.to))}` : ''}</small></div><span class="adx-i" title="${adsEsc(how)}">i</span></div>`
-    + `<div class="ovt-wrap"><table class="ovt"><thead><tr><th scope="col">Ad type</th><th scope="col" class="num">Ad spend</th><th scope="col">Share of ad spend</th><th scope="col" class="num">Ad sales</th><th scope="col">ACoS, good range ${ADSX.band.low} to ${ADSX.band.high}%</th></tr></thead><tbody>`
+    + `<div class="ovt-wrap"><table class="ovt"><thead><tr><th scope="col">Ad type</th><th scope="col" class="num">Ad spend</th><th scope="col">Share of ad spend</th><th scope="col" class="num">Ad sales</th><th scope="col">ACoS, good range ${atgTxt(band)}</th></tr></thead><tbody>`
     + CRD_TYPES.map(([k, t]) => row(k, t)).join('') + row('all', 'All ad types') + '</tbody></table></div>';
   return true;
 }

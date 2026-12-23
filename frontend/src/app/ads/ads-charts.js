@@ -32,10 +32,11 @@ const ADSX = (() => {
   const ohPts = () => (Number(PF_MODEL.oh) || 0) + (Number(PF_MODEL.sal) || 0);
   // Fewer orders than this in the 30 days and a campaign's ACoS is too noisy to judge.
   const MIN_ORDERS = 10;
-  // THE ACoS RANGE every campaign is judged by: 25–35% is the good range; over 35% is high — worth lowering bids; under 25% is
-  // room to grow — worth a small bid increase where the stock allows. Unit costs, where Profit & Margin has them, only add the
-  // target and break-even ticks on each campaign's bar.
-  const BAND = { low: 25, high: 35 };
+  // THE ACoS RANGE every campaign is judged by is its own brand's (atgOf, ads/ads-numbers.js: the target in Lists & settings; 25 to 35%
+  // while a brand has none): over it is high, worth lowering bids; under it is room to grow, worth a small bid increase where the stock
+  // allows. Unit costs, where Profit & Margin has them, only add the target and break-even ticks on each campaign's bar.
+  // A figure over the brands in view from one day to another: their ranges, weighted by the ad sales of those days.
+  const bandIn = (from, to) => atgBand(brandsInView(), b => trendSum([b], from, to).adSales);
   // TACoS at or under this is the account's goal: the dashed line on the ACoS & TACoS chart and the TACOS box's red line.
   const TACOS_T = 20;
   // A chart narrower than this is hidden or still being laid out (a side panel opening, the window resizing): it waits for
@@ -108,7 +109,7 @@ const ADSX = (() => {
     { k: 'adSales', n: 'Ad sales', c: 'adsales', up: true, tip: 'The sales Amazon credits to ads, as Campaign Manager counts them: Sponsored Products within 7 days of the click, plus Sponsored Brands and Display.' },
     { k: 'sales', n: 'All sales', c: 'sales', up: true, tip: 'Ordered Product Sales from Seller Central\'s Business Reports, over all the periods in view. The newest day or two, which Amazon has not published yet, come from the Orders workbooks.' },
     { k: 'organicPct', n: 'Organic share', c: 'org', up: true, tip: 'The sales NOT credited to ads ÷ all the sales of the same days. Higher is better.' },
-    { k: 'acos', n: 'ACoS', c: 'acos', up: false, bad: BAND.high, tip: `Ad spend ÷ ad sales. ${BAND.low}–${BAND.high}% is the good range.` },
+    { k: 'acos', n: 'ACoS', c: 'acos', up: false, tip: 'Ad spend ÷ ad sales, against the target ACoS in Lists & settings.' },
     { k: 'tacos', n: 'TACoS', c: 'tacos', up: false, bad: TACOS_T, tip: `Ad spend ÷ ALL the sales of the same days. ${TACOS_T}% or under is the goal.` },
     { k: 'roas', n: 'ROAS', c: 'roas', up: true, more: 1, tip: 'Ad sales ÷ ad spend: what one dollar of ads brings back.' },
     { k: 'orders', n: 'Order items', c: 'orders', up: true, more: 1, tip: 'Total Order Items from Seller Central\'s Business Reports, over all the periods in view. The newest day or two, which Amazon has not published yet, count this app\'s own orders instead.' },
@@ -366,9 +367,10 @@ const ADSX = (() => {
       // The ACOS box names the campaigns' break-even once Campaign performance has worked it out (last 30 days).
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
-      const hot = b.bad && v != null && v > b.bad;
+      const band = b.k === 'acos' && atgReady() ? bandIn(keys[0], tKeyEnd(keys[keys.length - 1])) : null;
+      const hot = v != null && (band ? v > band.high : !!b.bad && v > b.bad);
       // ACoS stands on its own line, with the good range marked, in place of the little line of its days (the plan's step 9)
-      const foot = (b.k === 'acos' && adsKit(() => adsRange(v, { band: BAND, box: true }))) || spark(pts.map(k => r.get(agg[k])).filter(x => x != null));
+      const foot = (band && adsKit(() => adsRange(v, { band, box: true }))) || spark(pts.map(k => r.get(agg[k])).filter(x => x != null));
       // (a box whose measure has a line in the side-by-side table opens it there; ROAS and Clicks have none)
       return `<div class="adx-box${tSideHas(b.k) ? '' : ' adx-static'}" style="--c:var(--adx-${b.c})" data-k="${b.k}"${tSideHas(b.k) ? ` role="button" tabindex="0" aria-label="${esc(b.n)}: show it beside the days before"` : ''}>`
         + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(b.n)}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
@@ -751,13 +753,16 @@ const ADSX = (() => {
       + `<i style="--c:var(--adx-${c})"></i>${t}</button>`;
   };
 
+  // The good range over a chart's periods.
+  const bandOfChart = keys => (keys.length ? bandIn(keys[0], tKeyEnd(keys[keys.length - 1])) : bandIn('', ''));
   // The two line charts' cards, then each one's plot.
   function drawCharts() {
     if (adsLeft('trends')) return;
     chFollow();
     const el = $('tCharts');
+    const pctBand = atgReady() ? bandOfChart(seriesOf(CH.pct).keys) : null;
     const pctKey = legendBtn('pct', 'acos', 'ACoS') + legendBtn('pct', 'tacos', 'TACoS')
-      + `<span><i class="ck-band-key ck-band-good"></i>Target ACoS ${BAND.low}–${BAND.high}%</span>`
+      + (pctBand ? `<span><i class="ck-band-key ck-band-good"></i>Good ACoS ${atgTxt(pctBand)}</span>` : '')
       + `<span><i class="ck-band-key ck-band-tacos"></i>TACoS goal under ${TACOS_T}%</span>`;
     el.innerHTML = `<div class="card adx-chart">${chartHead('money', 'Spend &amp; ad sales', legendBtn('money', 'spend', 'Ad spend') + legendBtn('money', 'adsales', 'Ad sales'))}`
       + `<div class="adx-plot" id="${PLOT.money}"></div></div>`
@@ -811,14 +816,15 @@ const ADSX = (() => {
       return;
     }
     if (sub) sub.textContent = `${many} · ${whole}`;
+    const band = atgReady() ? bandOfChart(a.keys) : null;
     lineChart(el, keys, on([
       { c: 'acos', t: 'ACoS', v: vals('acos') },
       { c: 'tacos', t: 'TACoS', v: vals('tacos') }]),
     // The target ACoS range and the TACoS goal as soft filled bands, each labelled inside (UI 4, 17 Dec 2026): they replace the
     // red dashed "Over 35% · high ACoS" line and the dashed "Under 25%" and "TACoS 20% goal" lines. A gap still breaks a line.
     Object.assign(opt, {
-      bands: [{ lo: BAND.low, hi: BAND.high, t: `Target ${BAND.low}–${BAND.high}%`, cls: 'ck-band-good' },
-        { lo: 0, hi: TACOS_T, t: `TACoS goal under ${TACOS_T}%`, cls: 'ck-band-tacos' }],
+      bands: (band ? [{ lo: band.low, hi: band.high, t: `Good ${atgTxt(band)}`, cls: 'ck-band-good' }] : []).concat([
+        { lo: 0, hi: TACOS_T, t: `TACoS goal under ${TACOS_T}%`, cls: 'ck-band-tacos' }]),
       label: `ACoS and TACoS per ${st.g}, ${first} to ${last}` }));
   }
 
@@ -1080,15 +1086,16 @@ const ADSX = (() => {
       .filter(x => x.sp >= 100 && !((CAMP.ag[x.b] || {}).rows || []).some(r => r.sp > 0));
   }
 
-  // The verdict of one campaign, by the ACoS range alone: { k: its class (adx-low / adx-good / adx-crit / adx-inv / adx-none),
+  // The verdict of one campaign, by its brand's ACoS range alone: { k: its class (adx-low / adx-good / adx-crit / adx-inv / adx-none),
   // t: its words, tip: what it means, in one sentence }.
   function verdict(r) {
     if (!(r.s > 0)) return { k: r.o ? 'adx-none' : 'adx-crit', t: 'Spend, no sales', tip: 'It spent in the 30 days and Amazon credits it with no sale.' };
     if (r.o < MIN_ORDERS) return { k: 'adx-none', t: 'Too few orders', tip: `Fewer than ${MIN_ORDERS} orders in the 30 days — too early to judge.` };
-    if (r.invest && r.acos > BAND.high) return { k: 'adx-inv', t: 'Investing', tip: 'A launch, ranking or seasonal campaign by its name — it may be meant to cost more for a while.' };
-    if (r.acos > BAND.high) return { k: 'adx-crit', t: 'High ACoS', tip: `ACoS over ${BAND.high}% — lowering bids a little may help.` };
-    if (r.acos >= BAND.low) return { k: 'adx-good', t: 'In range', tip: `ACoS ${BAND.low}–${BAND.high}%, the good range.` };
-    return { k: 'adx-low', t: 'Room to grow', tip: `ACoS under ${BAND.low}% — a small bid increase may bring more sales, stock allowing.` };
+    const band = atgOf(r.brand), own = band.set ? `, the target of ${BRAND_NAME[r.brand] || r.brand}` : '';
+    if (r.invest && r.acos > band.high) return { k: 'adx-inv', t: 'Investing', tip: 'A launch, ranking or seasonal campaign by its name — it may be meant to cost more for a while.' };
+    if (r.acos > band.high) return { k: 'adx-crit', t: 'High ACoS', tip: `ACoS over ${band.high}%${own} — lowering bids a little may help.` };
+    if (r.acos >= band.low) return { k: 'adx-good', t: 'In range', tip: `ACoS ${atgTxt(band)}, the good range.` };
+    return { k: 'adx-low', t: 'Room to grow', tip: `ACoS under ${band.low}% — a small bid increase may bring more sales, stock allowing.` };
   }
   // Is the campaign running? From the one-letter ad status of its rows (CP_STATE): any ad live → Active.
   function runTag(st) {
@@ -1125,9 +1132,11 @@ const ADSX = (() => {
     if (CAMP.st === 'idle' && can('st')) { CAMP.st = 'loading'; await campLoad(); }
     for (let i = 0; CAMP.st === 'loading' && i < 240; i++) await new Promise(r => setTimeout(r, 250));   // the Overview asked first
   }
+  let TGT_ASKED = false;
   // Start loading the campaign figures (and Recommendation's), and the sessions, if nothing has asked yet. The requests go
   // out at once; the page does not wait for them.
   function startLoad() {
+    if (!atgReady() && !TGT_ASKED) { TGT_ASKED = true; atgLoad().then(() => { TGT_ASKED = false; targets(); }); }     // the brands' target ACoS (two small documents), for everything judged here
     if (CAMP.st === 'idle' && can('st')) {
       CAMP.st = 'loading';
       campLoad();
@@ -1168,7 +1177,7 @@ const ADSX = (() => {
     return Object.assign({ n: list.length }, list[0]);
   }
   // A stock level in words: "Out of stock", "6 days of stock", "420 in stock".
-  const stockWords = s => (s.st <= 0 ? 'Out of stock' : s.days != null ? `${Math.max(1, Math.floor(s.days))} ${Math.floor(s.days) <= 1 ? 'day' : 'days'} of stock` : `${s.st.toLocaleString('en-US')} in stock`);
+  const stockWords = s => (s.st <= 0 ? (s.fc > 0 ? 'In FC transfer' : 'Out of stock') : s.days != null ? `${Math.max(1, Math.floor(s.days))} ${Math.floor(s.days) <= 1 ? 'day' : 'days'} of stock` : `${s.st.toLocaleString('en-US')} in stock`);
   // A campaign's stock chip, tinted by how soon it runs out.
   function stockChip(r) {
     const s = campStock(r);
@@ -1270,7 +1279,7 @@ const ADSX = (() => {
     show('tCamp', true);
     wireCamp();
     // Nothing it shows has changed (another period, the same brands): leave it as it is.
-    const sig = CAMP.st === 'ready' ? campRows() && [CAMP.rowsKey, CAMP.show, CAMP.only ? CAMP.only.t + [...CAMP.only.keys].join(',') : '',
+    const tgtIn = atgReady(), sig = CAMP.st === 'ready' ? campRows() && [CAMP.rowsKey, atgKey(), CAMP.show, CAMP.only ? CAMP.only.t + [...CAMP.only.keys].join(',') : '',
       [...CAMP.open].join(','), (() => { try { return ADSH.stockReady(); } catch (e) { return 0; } })()].join('|') : CAMP.st + '|' + CAMP.err;
     if (sig === CAMP.sig && el.innerHTML) return;
     CAMP.sig = sig;
@@ -1278,9 +1287,10 @@ const ADSX = (() => {
     const headOf = sub => '<div class="adx-camp-head"><div><h3 class="ui-card-title">Campaign performance</h3>'
       + `<div class="ui-note">${sub}</div></div>`
       + '<a class="adx-link" href="https://advertising.amazon.com/" target="_blank" rel="noopener noreferrer">Open in Amazon Ads ↗</a></div>';
-    const head = headOf(`Last 30 days · Sponsored Products · each campaign's ACoS against the ${BAND.low}–${BAND.high}% range · biggest spend first`);
-    if (CAMP.st === 'idle' || CAMP.st === 'loading') {
-      el.innerHTML = head + '<div class="adx-cskel"><i></i><i></i><i></i><i></i></div>';
+    const W = Object.assign({ b: atgOf(brandsInView()[0]) }, atgWords(brandsInView()));
+    const head = headOf(`Last 30 days · Sponsored Products · each campaign's ACoS against ${atgSame(brandsInView()) ? `the good range, ${atgTxt(W.b)}` : 'its brand\'s target'} · biggest spend first`);
+    if (CAMP.st === 'idle' || CAMP.st === 'loading' || (CAMP.st === 'ready' && !tgtIn)) {
+      el.innerHTML = headOf('Last 30 days · Sponsored Products · biggest spend first') + '<div class="adx-cskel"><i></i><i></i><i></i><i></i></div>';
       el.classList.add('adx-camp-wait');
       return;
     }
@@ -1314,7 +1324,7 @@ const ADSX = (() => {
     const body = list.map(r => {
       const v = verdict(r);
       // The track is tinted in the range's three zones: room to grow, the good range, high.
-      const zt = BAND.low, zb = BAND.high;
+      const zt = atgOf(r.brand).low, zb = atgOf(r.brand).high;
       const marks = r.be != null && r.be > 0
         ? `<b class="adx-t" style="left:${Math.max(0, Math.min(100, r.tgt)).toFixed(1)}%" title="Target ${r.tgt.toFixed(1)}%"></b>`
           + `<b class="adx-be" style="left:${Math.min(100, r.be).toFixed(1)}%" title="Break-even ${r.be.toFixed(1)}%"></b>` : '';
@@ -1334,12 +1344,12 @@ const ADSX = (() => {
         + `<div class="adx-ckeys">${keys}</div></div>${profit}</div>${open ? campDetail(r) : ''}`;
     }).join('');
     // --- the foot: what the figures are, and the button ---
-    const why = `each campaign is coloured by its ACoS: under ${BAND.low}% blue (room to grow), ${BAND.low}–${BAND.high}% green (the good range), over ${BAND.high}% red (high) · fewer than ${MIN_ORDERS} orders is too early to judge`
+    const why = `each campaign is coloured by its ACoS: under ${W.low} blue (room to grow), up to ${W.top} green (the good range), over ${W.top} red (high) · fewer than ${MIN_ORDERS} orders is too early to judge`
       + (anyCost ? ' · the ticks mark each campaign\'s target and break-even (Profit &amp; Margin)' : '');
     // The key to the colours, under the title.
     const key = (c, t) => `<span><i class="${c}"></i>${t}</span>`;
     const legend = '<div class="adx-clegend">'
-      + key('adx-low', `Under ${BAND.low}% · room to grow`) + key('adx-good', `${BAND.low}–${BAND.high}% · in range`) + key('adx-crit', `Over ${BAND.high}% · high`)
+      + key('adx-low', W.one ? `Under ${W.low} · room to grow` : 'Room to grow') + key('adx-good', W.one ? `${W.range} · in range` : 'In range') + key('adx-crit', `Over ${W.top} · high`)
       + key('adx-inv', 'Investing') + key('adx-none', 'Too few orders') + '</div>';
     const stAt = brandsInView().map(b => (CAMP.ag[b] || {}).stAt).filter(Boolean)[0];
     const left = pool.length - list.length;
@@ -1381,7 +1391,8 @@ const ADSX = (() => {
       startLoad();
       drawCamp();
     } catch (e) { fail('tCamp', e); }
-    // --- the boxes ---
+    // --- the boxes, and the target their ACoS is held against ---
+    atgPaint('tTgt', brandsInView());
     paintBoxes(a);
     // --- Recommendation (ads/ads-health.js): ACoS and stock suggestions on the same 30 days, ranked ---
     try { ADSH.draw(); } catch (e) { fail('tHealth', e); }
@@ -1436,7 +1447,7 @@ const ADSX = (() => {
       }
     } catch (e) { t28 = null; }
     return { st: CAMP.st, err: CAMP.err, ag: CAMP.ag, at: CAMP.at, brands, rows, t28, anyCost: rows.some(r => r.nCost > 0),
-      ver: CAMP.ver, key: CAMP.rowsKey, band: BAND, ad: { from: TREND.adFrom || '', to: TREND.adTo || '' } };
+      ver: CAMP.ver, key: CAMP.rowsKey, ad: { from: TREND.adFrom || '', to: TREND.adTo || '' } };
   }
 
   // EXCEL (3 Dec 2026, the page kit): Campaign performance as the Overview's download reads it — every campaign of the filter on
@@ -1448,11 +1459,23 @@ const ADSX = (() => {
       only: CAMP.only ? CAMP.only.t : '', at: CAMP.at, verdict, stock: campStock };
   }
 
+  // The saved targets were read or changed (atgRedraw, ads/ads-numbers.js): what is judged by them is drawn again.
+  function targets() {
+    if (!LAST || (typeof T_WAIT !== 'undefined' && T_WAIT)) return;      // under the loading screen: drawn with the figures
+    CAMP.sig = '';
+    atgPaint('tTgt', brandsInView());
+    try { drawCamp(); } catch (e) { fail('tCamp', e); }
+    paintBoxes(LAST);
+    try { ADSH.draw(); } catch (e) { fail('tHealth', e); }
+    try { ovcDraw(LAST); } catch (e) { console.warn('[ads-charts]', 'ovcDraw', e); }
+    try { if (LAST.keys.length) drawCharts(); } catch (e) { fail('tCharts', e); }
+  }
+
   // The page is left (ads/ads-leave.js): the campaign list starts short again.
   function leave() { CAMP.show = CAMP_ROWS; }
 
   // Are the campaigns or the sessions still being read? (ads-loading.js adsBusy)
   const busy = () => CAMP.st === 'loading' || SESS.st === 'loading';
 
-  return { draw, band: BAND, busy, preload: startLoad, campsIn, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp, leave };
+  return { draw, targets, busy, preload: startLoad, campsIn, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp, leave };
 })();

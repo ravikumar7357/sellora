@@ -1150,14 +1150,20 @@ function pxEntities() {
 
 /* ---------- filters, columns, sort ---------- */
 // The quick-filter chips: key → [label, test on a row's totals].
-/* "SP ACoS 55%+" IS ONE RULE (30 Nov audit: the quick filter counted 9, the Recommendation 5): SP ACoS of 55% or more on at
- * least $50 of SP ad spend. The filter had no spend floor, so a product with $4 of spend at 60% counted there and not in the
+/* "SP ACoS OVER TARGET" IS ONE RULE (30 Nov audit: the quick filter counted 9, the Recommendation 5): SP ACoS above the product's own brand's
+ * target (atgOf, ads/ads-numbers.js; it was 55% for every product until 23 Dec 2026) on at least $50 of SP ad spend. The filter had no spend floor, so a product with $4 of spend at 60% counted there and not in the
  * Recommendation. Both read pxAcosHigh now; both leave out discontinued and inactive products, and each says its dates. */
-const PX_ACOS_HI = { acos: 55, spend: 50 };
-const pxAcosHigh = o => !!o && o.spend >= PX_ACOS_HI.spend && o.acos != null && o.acos >= PX_ACOS_HI.acos;
+const PX_ACOS_HI = { spend: 50 };
+// b: the product's brand (a row's totals carry it: pxCtx).
+const pxAcosHigh = (o, b) => !!o && o.spend >= PX_ACOS_HI.spend && atgIs(o.acos, atgOf(b || o.brand)) === 'high';
+// The brands in view, and the range they are judged by, in words. "over target", or "over 35%" while none has a target.
+const pxBrands = () => (PX.brand === 'ALL' ? adBrands() : [PX.brand]);
+const pxOverTxt = () => { const W = atgWords(pxBrands()); return W.set ? 'over target' : 'over ' + W.top; };
+// The spend above what the target allows.
+const pxOverSp = (o, b) => Math.max(0, o.spend - o.adSales * atgOf(b || o.brand).high / 100);
 const PX_FILTERS = {
   all:  ['All', () => true],
-  cut:  ['SP ACoS 55%+', pxAcosHigh],
+  get cut() { return ['SP ACoS ' + pxOverTxt(), pxAcosHigh]; },
   tac:  ['SP TACoS 30%+', o => o.tacos != null && o.tacos >= 30],
   org:  ['Organic 70%+', o => o.op != null && o.op >= 70],
   fall: ['Falling 30%+', o => o.vp != null && o.vp <= -30],
@@ -1355,7 +1361,7 @@ function pxCtx() {
     if (PX.dkey === 'month') span.mon = true;     // compared with the same days of last month (pxPrevPlan)
   }
   const ctx = { ents, found, span, cols, pars, adAll: pxStats(ents.flatMap(e => e.asins), span).spend };
-  found.forEach(e => { e.st = pxRowStats(e.asins, ctx); });
+  found.forEach(e => { e.st = pxRowStats(e.asins, ctx); e.st.brand = e.brand; });
   return ctx;
 }
 // The parents a row can be narrowed to: [[parent ASIN, title, ASINs under it]], families first, then stand-alone listings.
@@ -1453,10 +1459,8 @@ function pxInfoShow() {
   pop.style.setProperty('--px-arrow', Math.max(14, Math.min(w - 20, r.left - m.left - left + r.width / 2 - 6)) + 'px');
 }
 const pxTh = (label, k, cls, sub, tip, extra) => `<th class="px-th ${cls || ''}" tabindex="0" data-pxsort="${k}"${tip ? ` title="${pxEsc(tip)}"` : ''}${PX.sk === k ? ` data-dir="${PX.sd > 0 ? 'asc' : 'desc'}"` : ''}>${label}${extra || ''}${sub ? `<small>${sub}</small>` : ''}</th>`;
-const pxAcos = v => (v == null ? '<span class="px-dim">—</span>'
-  : v >= 55 ? `<span class="px-pill px-bad">${pxPct(v)}</span>`
-  : v <= 30 ? `<span class="px-pill px-ok">${pxPct(v)}</span>`
-  : pxPct(v));
+// An ACoS against its brand's target (atgOf): red above it, green up to it.
+const pxAcos = (v, b) => (v == null ? '<span class="px-dim">—</span>' : `<span class="px-pill ${atgIs(v, atgOf(b)) === 'high' ? 'px-bad' : 'px-ok'}">${pxPct(v)}</span>`);
 const pxObar = v => (v == null ? '<span class="px-dim">—</span>'
   : `<span class="px-obar"><span>${pxPct(v)}</span><i style="--p:${Math.max(0, Math.min(100, v)).toFixed(0)}%"></i></span>`);
 // Share of ad spend: the figure and a bar in the ads' colour, against the biggest share in the table (PX_SHMAX): one product
@@ -1520,7 +1524,7 @@ function pxRangeCells(o, tot, e) {
     o: `<td>${cnt(o.o)}</td>`,
     se: `<td>${cnt(o.se)}</td>`,
     usp: `<td>${pct(o.usp)}</td>`,
-    roas: `<td class="${tot || o.roas == null ? '' : o.roas >= 4 ? 'px-pos' : o.roas < 2 ? 'px-neg' : ''}">${o.roas == null ? '<span class="px-dim">—</span>' : pxX(o.roas)}</td>`,
+    roas: `<td class="${tot || o.roas == null ? '' : o.roas > 0 && atgIs(o.acos, atgOf(o.brand)) !== 'high' ? 'px-pos' : 'px-neg'}">${o.roas == null ? '<span class="px-dim">—</span>' : pxX(o.roas)}</td>`,
     cpc: `<td class="px-dim">${pxC2(o.cpc)}</td>`,
     cl: `<td class="px-dim">${cnt(o.cl)}</td>`,
     cr: `<td>${pct(o.cr)}</td>`,
@@ -1534,7 +1538,7 @@ function pxRangeCells(o, tot, e) {
     adSales: `<td class="px-dim">${pxMoney(o.adSales)}</td>`,
     os: `<td>${pxMoney(o.os)}</td>`,
     op: `<td>${tot ? pct(o.op) : pxObar(o.op)}</td>`,
-    acos: `<td>${tot ? pxPct(o.acos) : pxAcos(o.acos)}</td>`,
+    acos: `<td>${tot ? pxPct(o.acos) : pxAcos(o.acos, o.brand)}</td>`,
     tacos: `<td class="${tot ? '' : pxTacC(o.tacos)}">${pxPct(o.tacos)}</td>`,
     // the change columns: a pill coloured good or bad, against the same number of days just before; "—" when nothing to compare
     vp: `<td class="px-chg${tot ? '' : o.vp == null ? ' px-dim' : ' px-vp'}">${o.vp == null ? '—' : pkMove(o.vp, { good: 'up', cls: PX_DL })}${why}</td>`,
@@ -1548,7 +1552,7 @@ function pxRangeCells(o, tot, e) {
 function pxKids(e, ctx) {
   const all = e.asins.map(a => ({ key: a, asins: [a], title: wTitle(a) }))
     .filter(k => k.key !== e.key || e.asins.length > 1)
-    .map(k => Object.assign(k, { st: pxRowStats(k.asins, ctx) }))
+    .map(k => Object.assign(k, { st: Object.assign(pxRowStats(k.asins, ctx), { brand: e.brand }) }))
     .sort((a, b) => (b.st.rev || 0) - (a.st.rev || 0));
   const n = pxKidLimit(e.key);
   return { kids: n ? all.slice(0, n) : all, total: all.length };
@@ -2049,7 +2053,7 @@ function pxAlertRows(ents, wk) {
     const dSess = c.sessions != null && p.sessions != null ? drop(c.sessions, p.sessions) : null;
     if (dSess != null && dSess <= -W_ALERT.sessions) flags.push('SESSIONS ▼' + Math.abs(dSess) + '%');
     const acos = c.spend != null && c.adSales ? Math.round(c.spend / c.adSales * 100) : null;
-    if (acos != null && acos >= W_ALERT.acos) flags.push('ACoS ' + acos + '%');
+    if (wAcosUp(c, p, e.brand)) flags.push('ACoS ' + acos + '%, ' + pxOverTxt());
     if (!flags.length) return;
     out.push({ e, wk, c, p, flags, dSales: dSales == null ? 0 : dSales, dSpend, dOrg, dSess, acos });
   });
@@ -2065,7 +2069,7 @@ function pxAlertsCard(ctx) {
   const rows = pxAlertRows(live, wk);
   const kind = PX.level === 'child' ? ['child ASIN', 'child ASINs'] : ['product', 'products'];
   const card = body => `<details class="px-card px-flush px-alerts" id="pxMoved"${PX.moved ? ' open' : ''}><summary><span class="px-chart-t">What moved</span>`
-    + `<span class="px-mvs">${pxEsc(pxFmtRange(wk, sdShift(wk, 6)))} against the week before · ${rows.length ? `${rows.length} ${kind[rows.length === 1 ? 0 : 1]} fell 30%+ or ran ACoS 60%+` : 'nothing fell 30%+'}</span></summary>${body}</details>`;
+    + `<span class="px-mvs">${pxEsc(pxFmtRange(wk, sdShift(wk, 6)))} against the week before · ${rows.length ? `${rows.length} ${kind[rows.length === 1 ? 0 : 1]} fell 30%+ or went ${pxOverTxt()} on ACoS` : 'nothing fell 30%+'}</span></summary>${body}</details>`;
   if (!PX.moved) return card('');
   const shown = PX.alertAll ? rows : rows.slice(0, 8);
   // each change coloured good or bad (pkMove): sales, organic share and sessions up are good; spend is neither
@@ -2080,7 +2084,7 @@ function pxAlertsCard(ctx) {
       + `<td>${x.c.spend == null ? '<span class="px-dim">—</span>' : pxMoney(x.c.spend)} <small class="px-sm2">${x.dSpend == null ? '' : d(x.dSpend, '')}</small></td>`
       + `<td>${org == null ? '<span class="px-dim">—</span>' : pxMoney(org)}${op == null ? '' : ` <small class="px-dim">${op}%</small>`} <small class="px-sm2">${x.dOrg == null ? '' : d(x.dOrg)}</small></td>`
       + `<td>${x.c.sessions == null ? '<span class="px-dim">—</span>' : pxN(x.c.sessions)} <small class="px-sm2">${x.dSess == null ? '' : d(x.dSess)}</small></td>`
-      + `<td>${x.acos == null ? '<span class="px-dim">—</span>' : pxAcos(x.acos)}</td>`
+      + `<td>${x.acos == null ? '<span class="px-dim">—</span>' : pxAcos(x.acos, x.e.brand)}</td>`
       + `<td class="l">${cz ? `<span class="pw-mix-c pw-k-${cz.main}">${PW_IC[cz.main]}${PW_META[cz.main].t} <b>${Math.round(Math.abs(cz.share) * 100)}%</b></span>` : '<span class="px-dim">—</span>'} <button class="px-why" data-pxwhy="${pxEsc(x.e.key)}">Why?</button></td>`
       + `<td class="l">${x.flags.map(f => `<span class="px-flag${/ZERO|ACoS/.test(f) ? ' px-flag-bad' : ''}">${pxEsc(f)}</span>`).join('')}</td></tr>`;
   }).join('');
@@ -2109,7 +2113,7 @@ function pxAlertsCard(ctx) {
   const wkTxt = pxFmtRange(wk, sdShift(wk, 6)), pwTxt = pxFmtRange(sdShift(wk, -7), sdShift(wk, -1));
   const note = `<p>Compares one finished Sunday–Saturday week, <b>${pxEsc(wkTxt)}</b>, with the week before it, <b>${pxEsc(pwTxt)}</b> — pick another of the last four weeks with the chips. Whole weeks, so sessions are in.</p>`
     + `<p><b>Biggest falls / gains</b>: the ${PX.level === 'child' ? 'child ASINs' : 'products'} whose weekly sales changed most in dollars, longest bar = biggest move; the % is the same change against the week before.</p>`
-    + `<p><b>The list</b>: every one whose sales, ad spend, organic sales or sessions fell ${W_ALERT.drop}% or more, or whose ACoS was ${W_ALERT.acos}%+ — worst fall first. Each column is “week before → week”. <b>Main cause</b> is the biggest of the six causes in Why did it move?, with its share of the move.</p>`
+    + `<p><b>The list</b>: every one whose sales, ad spend, organic sales or sessions fell ${W_ALERT.drop}% or more, or whose SP ACoS went ${pxOverTxt()} that week (on at least $${W_ALERT.spend} of ad spend) — worst fall first. Each column is “week before → week”. <b>Main cause</b> is the biggest of the six causes in Why did it move?, with its share of the move.</p>`
     + '<p>Click any product for its breakdown, right here under this card.</p>';
   const whyHere = PX.why && PX.why.at === 'moved' ? `<div class="pw-solo pw-solo-m">${pwDrawer(ctx)}</div>` : '';
   return card(`<div class="px-hbar"><span class="px-lbl">Which week${pxI('moved', 'What moved', note)}</span>`
@@ -2153,7 +2157,7 @@ function pxTableInfo(ctx, tot) {
     + `<p>A parent is an Amazon family (a parent with sizes), from Amazon's catalogue. Stand-alone listings have their own rows, tagged; inactive or deleted listings are gathered in one row per brand. Both are in the totals and neither is in the count.${out ? ` Now: ${out}.` : ''}</p>`
     + (pxAdEndView() && cmpI2(ctx) ? `<p>The ad report runs a day behind sales: it reaches <b>${pxEsc(pxDM(pxAdEndView()))}</b>. Ad figures stop there, and organic and TACoS are worked out on sales up to that day only.</p>` : '')
     + '<p>The bar under Sales: the dark part is sales through Sponsored Products ads, the light part sales without them, and the mark on it is the ad spend. The longest bar is the biggest seller in the table.</p>'
-    + '<p>Colours: ACoS green at 30% or less, red at 55% or more; TACoS green at 15% or less, red at 30% or more. The bar beside Organic share fills with the organic part of sales. Sessions and Unit session % exist only for whole Sunday–Saturday weeks.</p>'
+    + '<p>Colours: ACoS and ROAS green up to the brand’s target ACoS, red above it; TACoS green at 15% or less, red at 30% or more. The bar beside Organic share fills with the organic part of sales. Sessions and Unit session % exist only for whole Sunday–Saturday weeks.</p>'
     + '<p>Nothing scrolls sideways: when a window has no room for every column picked, the arrows over the table (‹ ›) show the others. The downloads always hold every column.</p>'
     + `<p>Click a column's title to sort by it (again to reverse); hover it for the sum behind it. Click <b>sizes ▸</b> to open a parent's sizes, and a product's name for <b>Why did it move?</b> right under its row.</p>`;
 }
@@ -2188,6 +2192,7 @@ function pxBoxes(ctx, tot, prv, pp, ser) {
   const box = (label, big, sub, dl, spark, note, pts) => `<div class="px-box"><small>${label}${pxI('t-' + label, label, note
       + `<p>The pill is the change ${c.p ? `against <b>${pxEsc(c.p)}</b>, ${c.rel}` : `— none now: ${c.why}`}${pts ? ', in percentage points' : ''}.${label === 'ACoS' ? '' : ' The line under it shows the figure over the days or weeks of the Trend chart, further down.'}</p>`)}</small>`
     + `<span class="px-st-big"><b>${big}</b>${dl}</span><em class="px-dim">${sub}</em>${spark}</div>`;
+  const band = atgBand(pxBrands(), b => ctx.found.reduce((t, e) => t + (e.brand === b ? e.st.adSales || 0 : 0), 0));
   const all = pxOrgAll(tot), live = ctx.span.hi >= pxToday(), pu = pxOrderPair(tot, live);
   return `<div class="px-card px-clip px-boxes">${pxWhen(ctx, tot, pp)}<div class="px-strip px-strip6">`
     + box('All sales', tot.has ? pxMoney(tot.rev) : '—', prv && prv.has ? `was ${pxMoney(prv.rev)}` : live ? (tot.has ? 'so far today' : 'no orders in yet') : 'every order, with and without ads',
@@ -2205,12 +2210,12 @@ function pxBoxes(ctx, tot, prv, pp, ser) {
       pxDelta(tot.spend, P('spend'), '', ''), pxSpark(line(x => x.spend), 'px-sp-ads'),
       `<p>What Sponsored Products ads cost ${forTxt}. Brands and Display are in <b>Ads by campaign type</b>, under the table.</p><p><b>Ad sales</b> are the sales Amazon credits to a Sponsored Products click ${days}.${tot.spend && tot.adSales ? ` Every $1 of ads brought back <b>$${(tot.adSales / tot.spend).toFixed(2)}</b>.` : ''}</p>${tot.adTo ? `<p><b>Ads to ${pxEsc(pxDM(tot.adTo))}</b>: the days after it come with tonight’s run.</p>` : ''}`)
     + box('ACoS', pxPct(tot.acos), 'ad spend ÷ ad sales',
-      pxDelta(tot.acos, P('acos'), 'pt', 'down'), adsKit(() => adsRange(tot.acos, { band: ADSX.band, box: true })) || pxSpark(line(x => x.acos), 'px-sp-act'),
-      `<p>Ad spend ÷ ad sales of Sponsored Products, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${pxMoney(tot.adSales)}. Lower is better. The line marks the good range, 25 to 35%. In the table, 30% or less is green and 55% or more red.</p>`, true)
+      pxDelta(tot.acos, P('acos'), 'pt', 'down'), adsKit(() => adsRange(tot.acos, { band, box: true })) || pxSpark(line(x => x.acos), 'px-sp-act'),
+      `<p>Ad spend ÷ ad sales of Sponsored Products, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${pxMoney(tot.adSales)}. Lower is better. The line marks the good range, ${atgTxt(band)}. In the table, a product is green up to its brand’s target and red above it.</p>`, true)
     + box('TACoS', pxPct(tot.tacos), 'ad spend ÷ all sales',
       pxDelta(tot.tacos, P('tacos'), 'pt', 'down'), pxSpark(line(x => x.tacos), 'px-sp-act'),
       `<p>Sponsored Products spend ÷ ALL sales, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${tot.has ? pxMoney(tot.revA != null ? tot.revA : tot.rev) : '—'}. Lower is better.</p>${adTo}`, true)
-    + '</div></div>';
+    + `</div><p class="atg-line">${atgLine(pxBrands())}</p></div>`;
 }
 // The note of the date row and the custom dates.
 function pxDatesNote(ctx) {
@@ -2310,16 +2315,17 @@ function pxRecs(ctx) {
     cols: ['Product', 'Sizes at 0', 'Sizes selling', 'Units, 30 days'] }, oos,
   e => { const st = stock(e); return [prod(e), `<b class="ui-neg">${st.out}</b>`, pxN(st.sold), pxN(st.u30)]; },
   { v: oos.reduce((s, e) => s + stock(e).out, 0), l: 'sizes at 0', kind: 'count' });
-  // 3. ACoS too high
-  const hiAcos = live.filter(e => pxAcosHigh(S.get(e)))
-    .sort((a, b) => (S.get(b).spend - S.get(b).adSales * 0.35) - (S.get(a).spend - S.get(a).adSales * 0.35));
-  add({ id: 'acos', sev: 'high', cat: 'Ads', title: `${hiAcos.length} product${hiAcos.length === 1 ? '' : 's'} spending too much per sale (SP ACoS 55%+)`,
+  // 3. ACoS too high: above its brand's target
+  const W = atgWords(pxBrands()), each = atgEach(pxBrands()), tg = W.set ? `target ACoS${each ? ` (${each})` : ''}` : `${W.top} ACoS`;
+  const hiAcos = live.filter(e => pxAcosHigh(S.get(e), e.brand))
+    .sort((a, b) => pxOverSp(S.get(b), b.brand) - pxOverSp(S.get(a), a.brand));
+  add({ id: 'acos', sev: 'high', cat: 'Ads', title: `${hiAcos.length} product${hiAcos.length === 1 ? '' : 's'} spending too much per sale (SP ACoS ${pxOverTxt()})`,
     act: 'Lower bids on these products’ campaigns, or pause the keywords that spend without selling (Search Term Analysis).',
-    why: `Ad spend is 55% or more of the ad sales it brought, ${dTxt}.`,
-    how: 'Ad spend of at least $50, ACoS = ad spend ÷ ad sales of 55% or more. "Over target" is the spend above a 35% ACoS.',
+    why: `Their ads cost more than the ${tg} allows, ${dTxt}.`,
+    how: `Ad spend of at least $50, and ACoS = ad spend ÷ ad sales above the ${tg}. "Over target" is the spend above it.`,
     cols: ['Product', 'SP ad spend', 'SP ad sales', 'SP ACoS', 'Over target'] }, hiAcos,
-  e => { const o = S.get(e); return [prod(e), M(o.spend), M(o.adSales), `<b class="ui-neg">${P(o.acos)}</b>`, M(Math.max(0, o.spend - o.adSales * 0.35))]; },
-  { v: hiAcos.reduce((s, e) => s + Math.max(0, S.get(e).spend - S.get(e).adSales * 0.35), 0), l: 'over a 35% ACoS', kind: 'loss' });
+  e => { const o = S.get(e); return [prod(e), M(o.spend), M(o.adSales), `<b class="ui-neg">${P(o.acos)}</b>`, M(pxOverSp(o, e.brand))]; },
+  { v: hiAcos.reduce((s, e) => s + pxOverSp(S.get(e), e.brand), 0), l: W.set ? 'over the target ACoS' : `over a ${W.top} ACoS`, kind: 'loss' });
   // 4. Spend with no ad sales
   const noSale = live.filter(e => { const o = S.get(e); return o.spend >= 25 && !(o.adSales > 0); }).sort((a, b) => S.get(b).spend - S.get(a).spend);
   add({ id: 'nosale', sev: 'high', cat: 'Ads', title: `${noSale.length} product${noSale.length === 1 ? '' : 's'} with ad spend and no ad sales`,
@@ -2361,13 +2367,13 @@ function pxRecs(ctx) {
     cols: ['Product', 'SP clicks', 'SP conv. rate', 'SP ad spend'] }, lowCr,
   e => { const o = S.get(e); return [prod(e), pxN(o.cl), `<b class="ui-neg">${P(o.cr)}</b>`, M(o.spend)]; },
   { v: lowCr.reduce((s, e) => s + S.get(e).spend, 0), l: 'ad spend on them', kind: 'info' });
-  // 8. Room to grow
-  const grow = live.filter(e => { const o = S.get(e), st = stock(e); return o.acos != null && o.acos <= 20 && (o.adO || 0) >= 10 && !(st.cover != null && st.cover < 30) && !st.out; })
+  // 8. Room to grow: well under its brand's target (atgOf), with stock
+  const grow = live.filter(e => { const o = S.get(e), st = stock(e); return atgIs(o.acos, atgOf(e.brand)) === 'low' && (o.adO || 0) >= 10 && !(st.cover != null && st.cover < 30) && !st.out; })
     .sort((a, b) => S.get(b).adSales - S.get(a).adSales);
   add({ id: 'grow', sev: 'low', cat: 'Ads', title: `${grow.length} product${grow.length === 1 ? '' : 's'} could take more ad spend`,
     act: 'Raise bids 10–15% on these — they sell cheaply through ads and have stock to back it.',
-    why: `ACoS of 20% or less on at least 10 ad orders, ${dTxt}, and at least 30 days of stock (or stock not tracked).`,
-    how: 'ACoS ≤ 20%, 10+ ad orders, no selling size at 0, and 30+ days of FBA stock where Listing Health has it.',
+    why: `ACoS under ${W.low} on at least 10 ad orders, ${dTxt}, and at least 30 days of stock (or stock not tracked).`,
+    how: `ACoS under ${W.low}${each ? ` (${each})` : ''}, 10+ ad orders, no selling size at 0, and 30+ days of FBA stock where Listing Health has it.`,
     cols: ['Product', 'SP ad sales', 'SP ACoS', 'SP ad orders'] }, grow,
   e => { const o = S.get(e); return [prod(e), M(o.adSales), `<b class="adh-pos">${P(o.acos)}</b>`, pxN(o.adO)]; },
   { v: grow.reduce((s, e) => s + S.get(e).adSales, 0), l: 'ad sales now', kind: 'gain' });
@@ -2452,7 +2458,7 @@ function pxRecsCard(ctx) {
     + `<div class="adh-bar adh-sevbar">${Object.keys(PX_SEV).filter(k => n[k]).map(k => `<i class="adh-${k}" style="flex:${n[k]}"></i>`).join('')}</div>`
     + `<div class="adh-sevs">${Object.keys(PX_SEV).filter(k => n[k]).map(k => `<span><i class="adh-dot adh-${k}"></i>${n[k]} ${PX_SEV[k].t.toLowerCase()}</span>`).join('') || '<span>nothing to suggest</span>'}</div></div>`
     // Window and scope after the label (Stage 4): the recommendation's calendar days and the brand(s) in view.
-    + `<div class="adh-stat adh-crit"><div class="adh-sl">Money at stake${adsKit(() => pkScope(adsWinTxt(pkWinKind(R.plan.hi), R.plan.lo, R.plan.hi), pkBrandsTxt(PX.brand)))}</div><b>${pxMoney(lossV)}</b><div class="adh-sn">sales lost or stopped, ad spend over a 35% ACoS, and ad spend with no ad sale</div></div>`
+    + `<div class="adh-stat adh-crit"><div class="adh-sl">Money at stake${adsKit(() => pkScope(adsWinTxt(pkWinKind(R.plan.hi), R.plan.lo, R.plan.hi), pkBrandsTxt(PX.brand)))}</div><b>${pxMoney(lossV)}</b><div class="adh-sn">sales lost or stopped, ad spend over ${atgWords(pxBrands()).set ? 'the target ACoS' : `a ${ATG.HIGH}% ACoS`}, and ad spend with no ad sale</div></div>`
     + `<div class="adh-stat ${oosF ? 'adh-high' : 'adh-ok'}"><div class="adh-sl">Sizes out of stock</div><b>${oosF ? pxN(oosF.money.v) : 0}</b><div class="adh-sn">selling sizes at 0 FBA stock now</div></div></div>`;
   const top = f0 ? `<div class="adh-urgent adh-${f0.sev}"><div class="adh-ul">${pxPill(f0.sev)}<span>Top Recommendation · ${pxEsc(f0.cat)}</span></div><div class="adh-ua">${pxEsc(f0.act)}</div><div class="adh-uw">${pxEsc(f0.title)}. ${pxEsc(f0.why)}</div></div>` : '';
   const list = R.found.map((f, i) => {
@@ -2473,7 +2479,7 @@ const PX_STEPS = ['Listing Health', 'Weekly figures', 'Orders and ad units', "Am
 // THE DAY-BY-DAY FIGURES COME LAST (22 Dec 2026): they are in memory only (WDAY), so on the first opening the stored weeks are
 // there well before them, and the page drew the periods, the totals and the table of any dates that are not whole weeks as "$0"
 // and "no data" until last night's run was in. Until then the page is loading. PX.night: that first run is being read.
-const pxWaiting = () => !!(PX.night || (PX.loading && !Object.keys(WDAY.rows).length));
+const pxWaiting = () => !!(PX.night || (PX.loading && (!Object.keys(WDAY.rows).length || !atgReady())));
 const pxLoadScreen = empty => adsKit(() => (empty && pxWaiting() ? adsLoadOn('ppcn', { steps: adsLoadSteps(PX_STEPS, PX.step || 0) }) : adsLoadOff('ppcn')));
 // The page is left (ads/ads-leave.js): emptied, and its list starts at the first rows again.
 function pxLeave() {
@@ -2526,7 +2532,7 @@ function pxRender(focusSel) {
     + PX_SETS.map(([k, l]) => `<button data-pxset="${k}" aria-pressed="${setNow === k}">${l}</button>`).join('') + '</div>';
   const cmpI = pxCmp(ctx);
   const chips = '<span class="px-lbl">Quick filters</span>' + pxI('filters', 'Quick filters and Show', `<p>Each chip keeps only the rows that pass one test, judged on <b>${pxEsc(cmpI.d)}</b>; the small number is how many pass.</p><ul>`
-    + `<li><b>ACoS 55%+</b> — SP ad spend is ${PX_ACOS_HI.acos}% or more of SP ad sales, on at least $${PX_ACOS_HI.spend} of spend: the same rule as the Recommendation's “spending too much per sale”.</li>`
+    + `<li><b>SP ACoS ${pxOverTxt()}</b> — SP ad spend ÷ SP ad sales is above ${atgEach(pxBrands()) ? `the target ACoS in Lists &amp; settings (${atgEach(pxBrands())})` : atgWords(pxBrands()).top}, on at least $${PX_ACOS_HI.spend} of spend: the same rule as the Recommendation's “spending too much per sale”.</li>`
     + '<li><b>TACoS 30%+</b> — ad spend is 30% or more of ALL sales.</li>'
     + '<li><b>Organic 70%+</b> — 70% or more of sales came without an ad click.</li>'
     + `<li><b>Falling 30%+</b> — sales at least 30% below ${cmpI.p ? '<b>' + pxEsc(cmpI.p) + '</b> (' + cmpI.rel + ')' : 'the days just before (none to compare with now: ' + cmpI.why + ')'}.</li>`
@@ -2536,7 +2542,7 @@ function pxRender(focusSel) {
     (k === 'all'
       // "All": the parents, as in the All row, with the stand-alone listings beside them.
       ? `<button class="px-chipf" data-pxchip="all" aria-pressed="${PX.chip === 'all'}" title="Parents (Amazon families), plus stand-alone listings">All <b>${ctx.found.filter(e => !e.old && !e.solo && !e.disc).length}</b>${ctx.found.some(e => e.solo) ? ` <small>+${ctx.found.filter(e => e.solo).length}</small>` : ''}</button>`
-      : `<button class="px-chipf" data-pxchip="${k}" aria-pressed="${PX.chip === k}"${k === 'cut' ? ` title="${pxEsc(`SP ACoS ${PX_ACOS_HI.acos}%+ on $${PX_ACOS_HI.spend}+ of SP ad spend, ${cmpI.d} — the Recommendation's rule; it says its own dates`)}"` : ''}>${v[0]} <b>${ctx.found.filter(e => !e.old && !e.disc && v[1](e.st)).length}</b></button>`)).join('') + sets;
+      : `<button class="px-chipf" data-pxchip="${k}" aria-pressed="${PX.chip === k}"${k === 'cut' ? ` title="${pxEsc(`SP ACoS ${pxOverTxt()} on $${PX_ACOS_HI.spend}+ of SP ad spend, ${cmpI.d} — the Recommendation's rule; it says its own dates`)}"` : ''}>${v[0]} <b>${ctx.found.filter(e => !e.old && !e.disc && v[1](e.st)).length}</b></button>`)).join('') + sets;
 
   // --- the dates and the six boxes ---
   const boxes = empty ? '' : pxBoxes(ctx, tot, prv, pp, pxSeries(allAsins, ctx).s);
@@ -2812,8 +2818,8 @@ const pxXlType = k => (pxIsPct(k) || pxIsChg(k) ? 'pct' : pxIsCount(k) ? 'int' :
 const PX_XL_RECS = {
   stop: ['Stopped selling', [['Sales before', 'money', (o, p) => p.rev || 0], ['Sales now', 'money', () => 0], ['FBA stock now', 'int', (o, p, s) => (s.known ? s.qty : null)]]],
   oos: ['Selling sizes out of stock', [['Sizes at 0', 'int', (o, p, s) => s.out], ['Sizes selling', 'int', (o, p, s) => s.sold], ['Units, 30 days', 'int', (o, p, s) => s.u30]]],
-  acos: ['SP ACoS 55%+', [['SP ad spend', 'money', o => o.spend], ['SP ad sales', 'money', o => o.adSales], ['SP ACoS', 'pct', o => o.acos],
-    ['Over target', 'money', o => Math.max(0, o.spend - o.adSales * 0.35)]]],
+  acos: ['SP ACoS over target', [['SP ad spend', 'money', o => o.spend], ['SP ad sales', 'money', o => o.adSales], ['SP ACoS', 'pct', o => o.acos],
+    ['Over target', 'money', o => pxOverSp(o)]]],
   nosale: ['Ad spend, no ad sales', [['SP ad spend', 'money', o => o.spend], ['SP clicks', 'int', o => o.cl], ['Sales (all)', 'money', o => o.rev]]],
   fall: ['Fell 30% or more', [['Sales before', 'money', o => o.rev / (1 + o.vp / 100)], ['Sales now', 'money', o => o.rev], ['Change', 'pct', o => o.vp]]],
   low: ['Under 2 weeks of stock', [['FBA stock', 'int', (o, p, s) => s.qty], ['Units / day', 'num', (o, p, s) => Math.round(s.u30 / 30 * 10) / 10],
@@ -2857,7 +2863,7 @@ function pxXlSpec() {
     const prev = pxPrevPlan(R.plan);
     recs.forEach(f => {
       const d = PX_XL_RECS[f.id] || [f.cat, []];
-      const rows = f.rows.map(r => ({ e: r.e, o: pxStats(r.e.asins, R.plan, true), p: pxStats(r.e.asins, prev), s: pxStockOf(r.e) }));
+      const rows = f.rows.map(r => ({ e: r.e, o: Object.assign(pxStats(r.e.asins, R.plan, true), { brand: r.e.brand }), p: pxStats(r.e.asins, prev), s: pxStockOf(r.e) }));
       sheets.push(Object.assign(pkSheet(d[0], pkProdCols(x => prod(x.e)).concat([['Brand', 'text', x => BRAND_NAME[x.e.brand] || x.e.brand || null]],
         d[1].map(([h, t, g]) => [h, t, x => g(x.o, x.p, x.s)]), [['Proposed action', 'text', () => f.act], ['Suggestion', 'text', () => f.title]]), rows), { fid: f.id }));
     });
@@ -3243,6 +3249,7 @@ async function ensurePpcn() {
   pxRender();
   const step = n => { PX.step = n; if (adsKit(() => adsLoadShown('ppcn'))) pxLoadScreen(true); };
   // --- load data ---
+  const tg = atgLoad();                            // the brands' target ACoS: what every ACoS here is judged by
   if (!H_LOADED) await loadHealthCache();          // ASIN → brand, title, parent and SKU come from here
   step(1);
   PX_LOOK = null;
@@ -3257,6 +3264,7 @@ async function ensurePpcn() {
   // Seller Central's own day totals for the whole-brand figures (pxAmzOver) — shared with the Sales Dashboard and
   // the Ad Console, one read every ten minutes whichever screen asks.
   try { await tMatchEnsure(); } catch (e) { /* the workbook figures stay */ }
+  await tg;
   PX.loading = false;
   // The first opening: the page waits for last night's run too (pxWaiting), when it is going to be read.
   PX.night = !Object.keys(WDAY.rows).length && !W_BUSY && Date.now() - W_NIGHT_RUN > 600000;

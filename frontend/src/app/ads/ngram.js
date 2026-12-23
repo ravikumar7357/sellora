@@ -493,6 +493,7 @@ function renderNg() {
   const X = ngBuild(M);
   const f = ngFilters();
   staTgtWarn('ngTgtWarn', f.brand === 'ALL' ? M.brands : [f.brand], '"above break-even" and Worth Scaling are off, Mixed patterns are not judged on profit');
+  atgPaint('ngTgt', atgSetOnly(f.brand === 'ALL' ? M.brands : [f.brand]), ST.costs);
   adsAsOfPaint('ngAsOf', f.brand === 'ALL' ? M.brands : [f.brand], f.brand);   // the "Data as of" bar (ads/ads-numbers.js)
   ngBar(M, X, f);
   ngDataLine(M, f.brand === 'ALL' ? M.brands : [f.brand]);

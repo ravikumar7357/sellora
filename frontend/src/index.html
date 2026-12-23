@@ -1275,6 +1275,7 @@
     <div id="stSum" class="sta-sum hide"></div>
     <h3 class="sta-h" title="Each box opens its view in the table below">Actions at a Glance <small>click a box to open its view</small></h3>
     <div id="stBoxes" class="sta-boxes"></div>
+    <p id="stTgt" class="atg-line hide"></p>
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b id="stTitle">Every search term</b><small id="stSub"></small></div>
@@ -1400,6 +1401,7 @@
     </div>
     <nav id="campsCrumbs" class="camps-crumbs" aria-label="Where you are"></nav>
     <div id="campsSum" class="camps-sum"></div>
+    <p id="campsTgt" class="atg-line hide"></p>
     <div class="card sta-tcard camps-card">
       <div class="sta-thead">
         <div class="tt"><b id="campsTitle">Campaigns</b><small id="campsSub"></small></div>
@@ -1539,6 +1541,7 @@
     </div>
     <h3 class="sta-h" title="Each box sets the classification of the table below">Actions at a Glance <small>each search term counted once per box · click a box to show its patterns</small></h3>
     <div id="ngBoxes" class="sta-boxes"></div>
+    <p id="ngTgt" class="atg-line hide"></p>
     <div class="card sta-tcard">
       <div class="sta-thead">
         <div class="tt"><b id="ngTitle">Word patterns</b><small id="ngSub"></small></div>
@@ -1603,6 +1606,7 @@
       <div id="plcWinNote" class="sta-winnote hide" role="note"></div>
       <div id="plcMsg" class="sta-msg"></div>
     </div>
+    <p id="plcTgt" class="atg-line hide"></p>
     <!-- FIRST SCREEN (PR 18, ads/first-screens.js): the decisions, open on the ones that need a change; the figures by placement are folds under it. -->
     <div class="card sta-tcard">
       <div class="sta-thead">
@@ -2115,6 +2119,8 @@
     <!-- The boxes, two line charts and Campaign performance (ads/ads-charts.js). Each stays hidden until it has drawn;
          the card above is hidden only while the boxes are showing. -->
     <div id="tBoxes" class="hide"></div>
+    <!-- Which target ACoS the page goes by, and the way to change it (ads/ads-numbers.js atgLine); the same line on the pages below. -->
+    <p id="tTgt" class="atg-line hide"></p>
     <!-- Money at stake (ads/ads-health.js): the waste the Recommendation names, counted once per campaign. Under the boxes, so they sit
          right under the dates they cover (22 Dec 2026). -->
     <div id="tStake" class="card adt-stake hide"></div>

@@ -26,7 +26,7 @@ TABS.push('today');
 TAB_TITLE.today = 'Today';
 TAB_INHERIT.today = 'st';
 PK_PAGES.today = { t: 'Today', q: 'What should I do first?', soon: [],
-  how: 'Up to 15 actions, the most money first. Each is a suggestion another page makes, with that page\'s own rows: the Overview\'s Recommendation (ads on products out of stock, ad spend above sales, campaigns above the ACoS range, search terms and campaigns with no order, listings out of search, stock running low, campaigns with room to grow, paused ads that were selling), Search Term Analysis\'s Competing Paths and Worth Scaling, N-Gram Analysis\'s Burning Money words, and Placement\'s changes. '
+  how: 'Up to 15 actions, the most money first. Each is a suggestion another page makes, with that page\'s own rows: the Overview\'s Recommendation (ads on products out of stock, ad spend above sales, campaigns above their brand\'s target ACoS, search terms and campaigns with no order, listings out of search, stock running low, campaigns with room to grow, paused ads that were selling), Search Term Analysis\'s Competing Paths and Worth Scaling, N-Gram Analysis\'s Burning Money words, and Placement\'s changes. '
     + 'The money at stake is the Overview\'s "Spend by Opportunity": what the Recommendation\'s waste suggestions name over the last 30 days, each campaign counted once. The search-term, word and placement actions show their own money over 30 days with final figures (every sale in) and are not added in, because they look at the same spend again. '
     + 'Add to bulk file shows the changes first; you tick the ones you want, and they wait in the review list, approved, until you download the file. Snooze takes an action away for 7 days. Dismiss takes it away until it has something new. Nothing changes at Amazon until someone uploads the file.' };
 $('tabToday').onclick = e => { navClick(e, () => showTab('today')); };
@@ -62,7 +62,7 @@ function tdyLoad() {
   if (TDY.st === 'ready' && ST.loaded && ST.extra) return Promise.resolve();
   if (TDY.st !== 'ready') TDY.st = 'loading';
   TDY.p = (async () => {
-    tdySavedLoad().then(() => { if (TDY.st === 'loading') renderToday(); });
+    Promise.all([tdySavedLoad(), atgLoad()]).then(() => { if (TDY.st === 'loading') renderToday(); });
     await Promise.all([staLoadSure(), staPlcLoad().catch(() => { /* no placement actions */ }), mkLoad()]);
     if (!staHave()) throw new Error(ST.loadErr || 'the search terms could not be read');
     await ADSX.campsIn();
@@ -94,6 +94,9 @@ function tdySavedLoad() {
   }).catch(() => { /* no saved list: the page waits for the figures */ });
   return TDY.savedP;
 }
+// Was the kept list made with the targets saved now? One made before a target was changed (or before pages went by the target) may say raise
+// where it no longer holds: only its count is used, until Today has made the list again.
+const tdySavedNow = () => tdySavedOk() && TDY.saved.tg === atgKey();
 const tdySavedOk = () => !!TDY.saved && Date.now() - (TDY.saved.when || 0) < TDY_SAVED_H * 3600000;
 // Kept again when what it says has changed. Only the list of both brands, by an account that sees both, with every source in.
 function tdyKeep() {
@@ -102,8 +105,9 @@ function tdyKeep() {
   const list = tdyBrief(T), stake = Math.round(T.stake), day = sdToday(), na = H.na.length;
   // on the same day, a list with more checks missing (an account that may not read the stock, a read that failed) never replaces a fuller one
   if (TDY.saved && TDY.saved.day === day && (TDY.saved.na || 0) < na) return;
-  const sig = x => JSON.stringify([x.day, x.data, x.stake, x.list]);
-  const next = { when: Date.now(), day, by: mkWho(), data: H.at || '', from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na, stake, list };
+  if (typeof STS !== 'undefined' && STS.where !== 'fs') return;      // the saved targets could not be read: this list may be judged by the wrong ones
+  const sig = x => JSON.stringify([x.day, x.data, x.stake, x.tg || '', x.list]);
+  const next = { when: Date.now(), day, by: mkWho(), data: H.at || '', tg: atgKey(), from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na, stake, list };
   if (TDY.saved && sig(TDY.saved) === sig(next)) return;
   clearTimeout(TDY.saveT);
   TDY.saveT = setTimeout(() => {
@@ -136,6 +140,8 @@ function tdyBadge() {
   if (t && typeof t.unref === 'function') t.unref();
 })();
 
+// A brand-name search or keyword selling above its brand's own target.
+const tdyOverTgt = r => !!(r.scaleBrand || r.brandTerm) && atgIs(r.acos, atgOf(r.brand)) === 'high';
 /* ---------- the rows: every page's own suggestions, in one shape (today-calc.js) ---------- */
 function tdyRead() {
   if (TDY.R && TDY.R.brand === TDY.brand) return TDY.R;
@@ -144,7 +150,9 @@ function tdyRead() {
     const parts = g.paths.filter(r => r.role === 'other' && r.next).map(r => ({ v: r.excess || 0, r, at: [['st', r.key + '|down']] }));
     return { k: g.key, b: g.brand, v: parts.reduce((t, p) => t + p.v, 0), n: g.term, d: g, prov: g.provisional, parts };
   }).filter(r => r.parts.length);
-  R.scale = M.rows.filter(r => mine(r) && r.cat === 'scale' && r.act).map(r => ({ k: r.key, b: r.brand, v: r.s, n: r.term, d: r, at: [['st', r.key + '|up']] }));
+  // Today never says raise above a brand's own target. Your own brand name's searches are held to a looser limit on Search Term Analysis
+  // (STA.BRAND_TGT), so there one can be "worth scaling" above the target: it stays on that page.
+  R.scale = M.rows.filter(r => mine(r) && r.cat === 'scale' && r.act && !tdyOverTgt(r)).map(r => ({ k: r.key, b: r.brand, v: r.s, n: r.term, d: r, at: [['st', r.key + '|up']] }));
   adsKit(() => {
     if (!TDY.V || TDY.V.M !== M) TDY.V = { M, sig: '', f: null, on: false, byKey: new Map(), rows: M.rows, tgRows: M.tgRows, tgAll: M.tgAll, words: M.words, gx: M.grams || {} };
     R.words = ngBuild(M, TDY.V).views[1].filter(g => mine(g) && !g.protect && ngCls(g, NG.MIN_CLICKS) === 'waste')
@@ -166,7 +174,11 @@ function tdyRead() {
   TDY.H = H;
   return (TDY.R = R);
 }
-const tdyMake = () => tdyBuild(tdyRead(), { band: TDY.H.c.band, mark: mkOf, hash: mkHash, money: { words: rows => ngDistinct(rows.map(r => r.d)).sp } });
+// The ACoS range the rows of some brands were judged by, in words (atgWords); each: "Ridhi 16%, Cotton Print Club 20%", '' without a target.
+const tdyWords = bs => Object.assign(atgWords(bs), { each: bs.length === 1 && atgOf(bs[0]).set ? atgOf(bs[0]).high + '%' : atgEach(bs) });
+// An action's line under its title, where its tags are not shown: also says when units in FC transfer are not known (today-calc.js).
+const tdySub = a => a.K.s + ((a.tags || []).some(t => t[0] === TDY_NOFC) ? ', FC transfer not known' : '');
+const tdyMake = () => tdyBuild(tdyRead(), { words: tdyWords, mark: mkOf, hash: mkHash, money: { words: rows => ngDistinct(rows.map(r => r.d)).sp } });
 
 /* ---------- drawing ---------- */
 function tdyScreen() {
@@ -179,7 +191,7 @@ function renderToday() {
   adsAsOfPaint('tdyAsOf', tdyBrands(), TDY.brand);
   tdyFileBtn();
   const main = $('tdyMain'), msg = $('tdyMsg'), say = t => { msg.textContent = t || ''; msg.classList.toggle('hide', !t); };
-  const kept = TDY.st === 'loading' && TDY.brand === 'ALL' && tdySavedOk() ? TDY.saved : null;
+  const kept = TDY.st === 'loading' && TDY.brand === 'ALL' && atgReady() && tdySavedNow() ? TDY.saved : null;
   if (TDY.st === 'failed') {
     adsLoadOff('today');
     say('');
@@ -217,6 +229,7 @@ function tdyHtml(T, live) {
   const note = gone.length ? `<div class="sta-tgtwarn tdy-note" role="note"><b>${gone.map(staBrandName).join(' and ')}</b>: no ad figures in last night's run, so most of ${gone.length === 1 ? 'its' : 'their'} suggestions are missing here.</div>` : '';
   const na = live && H && !gone.length ? [...new Set(H.na.map(f => f.why))] : [];
   const foot = na.length ? `<p class="tdy-na">${tdyN(H.na.length, 'check')} could not run, so something may be missing here: ${na.map(staEsc).join('; ')}.</p>` : '';
+  const tgt = live ? `<p class="atg-line">${atgLine(tdyBrands())}</p>` : '';
   if (TDY.chip === 'away') return head + chips + note + tdyAwayHtml(T);
   const list = TDY.chip ? T.list.filter(a => a.g === TDY.chip) : T.list;
   if (!list.length) {
@@ -224,7 +237,7 @@ function tdyHtml(T, live) {
   }
   const show = TDY.all ? list.length : TDY_SHOW, cards = list.slice(0, TDY_FIRST), rows = list.slice(TDY_FIRST, Math.max(show, TDY_FIRST));
   const seen = cards.length + rows.length, left = list.length - seen;
-  return head + chips + note + `<div class="tdy-sec"><h3>Fix these first</h3><small>30 days, most money first</small></div>`
+  return head + tgt + chips + note + `<div class="tdy-sec"><h3>Fix these first</h3><small>30 days, most money first</small></div>`
     + `<div class="tdy-cards">${cards.map(a => tdyCard(a, live)).join('')}</div>`
     + (list.length > TDY_FIRST ? `<div class="card tdy-rows">${rows.map(a => tdyRow(a, live)).join('')}<div class="tdy-more"><span>${staInt(seen)} of ${staInt(list.length)}</span>`
       + (left ? `<button type="button" class="tdy-link" data-tdyall="1">Show ${staInt(left)} more</button>` : list.length > TDY_SHOW ? '<button type="button" class="tdy-link" data-tdyall="0">Show fewer</button>' : '') + '</div></div>' : '') + foot;
@@ -251,7 +264,7 @@ function tdyCard(a, live) {
 }
 function tdyRow(a, live) {
   const m = tdyMoney(a);
-  return `<div class="tdy-row" data-tdy="${a.id}"><span class="tdy-hex">${tdyIc(a.K.ic)}</span><div class="tdy-rt">${tdyTitle(a, live)}<small>${staEsc(a.K.s)}</small>${tdyFileTag(a)}</div>`
+  return `<div class="tdy-row" data-tdy="${a.id}"><span class="tdy-hex">${tdyIc(a.K.ic)}</span><div class="tdy-rt">${tdyTitle(a, live)}<small>${staEsc(tdySub(a))}</small>${tdyFileTag(a)}</div>`
     + `<div class="tdy-rv is-${a.K.kind}">${m ? `<b>${m}</b><small>${staEsc(a.K.l)}</small>` : ''}</div>${tdyBtns(a, live)}</div>`;
 }
 // The Snoozed chip: the actions put away, by brand, each with Undo.
@@ -301,7 +314,7 @@ async function tdyChanges(a) {
   });
   const inCamp = (g, r) => String(g.cid) === String(r.d.cid);
   if (a.id === 'lower') targets(a.rows, inCamp, cut);
-  else if (a.id === 'raise') targets(a.rows, inCamp, g => g.next === 'raise');
+  else if (a.id === 'raise') targets(a.rows, inCamp, g => g.next === 'raise' && !tdyOverTgt(g));
   else if (a.id === 'tacos') targets(a.rows, (g, r) => ((g.ai && g.ai.asins) || []).some(x => String(x).toUpperCase() === String(r.d.a).toUpperCase()), cut);
   else if (a.id === 'burn') {
     a.rows.forEach(r => {
@@ -391,7 +404,7 @@ function tdyDlgDraw() {
     + rows.map(r => `<tr><td>${staEsc(r.n || '')}<small class="sta-s">${staEsc(staBrandName(r.b))}</small></td><td class="num">${r.v >= 0.5 ? staMoney0(r.v) : r.days ? tdyN(r.days, 'day') + ' left' : ''}</td></tr>`).join('') + '</tbody></table></div>'
     + (a.rows.length > rows.length ? `<p class="sta-dash">${staInt(a.rows.length - rows.length)} more, smaller.</p>` : '') + '</details>';
   $('tdyDlg').innerHTML = '<div class="modalbox"><div class="sta-mh"><div>'
-    + `<b id="tdyDlgT">${staEsc(a.title)}</b><small>${staEsc(a.K.s)}${tdyMoney(a) ? ' · ' + tdyMoney(a) + ' ' + staEsc(a.K.l) : ''}</small></div><button type="button" class="sta-x" data-tdyx="1" title="Close" aria-label="Close">✕</button></div>`
+    + `<b id="tdyDlgT">${staEsc(a.title)}</b><small>${staEsc(tdySub(a))}${tdyMoney(a) ? ' · ' + tdyMoney(a) + ' ' + staEsc(a.K.l) : ''}</small></div><button type="button" class="sta-x" data-tdyx="1" title="Close" aria-label="Close">✕</button></div>`
     + `<div class="sta-mb">${D.done ? `<p class="tdy-done" role="status">${D.done}</p>` : file + what}</div>`
     + `<div class="sta-mf"><small id="tdyDlgNote" role="status">${D.busy ? 'Saving…' : D.done ? '' : a.K.file ? 'Nothing changes at Amazon until you upload the file.' : ''}</small><div class="btns">${D.done
       ? `<button type="button" class="ghost" data-tdysnz="1">Snooze it for ${MK_DAYS} days</button><button type="button" data-tdyfile="1">See the bulk file</button>`

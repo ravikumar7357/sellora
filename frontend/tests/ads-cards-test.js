@@ -15,7 +15,7 @@ const FILES = ['sales/sales-charts.js', 'ads/cards-calc.js', 'ads/daypart.js', '
 const NOW = '2026-12-22T20:00:00Z';                       // 22 Dec 2026, noon in California: a Tuesday
 const page = o => {
   const C = ads(Object.assign({ now: NOW, files: FILES, globals: { TAB_OK: () => true, TABS: [], TAB_TITLE: {}, TAB_INHERIT: {}, adsSettled: () => new Promise(() => {}), adsLeft: () => false } }, o));
-  C.run('pkChartWire = () => {}');                          // the mouse over a chart: the real browser's test
+  C.run("STS.where = 'fs'; pkChartWire = () => {}");                          // the mouse over a chart: the real browser's test
   return C;
 };
 const usd = v => '$' + Math.round(v).toLocaleString('en-US');

@@ -1,0 +1,130 @@
+/* OUR OWN TEST (never touched by the sync): ONE ACoS STANDARD (23 Dec 2026, step 12 of the Advertising plan) in a real browser (headless
+ * Chrome), over the made-up figures of sellora-ads-harness.js and two made-up targets, 18% and 14%. What it checks:
+ *   1. every Advertising page that judges an ACoS says which target it went by, with Change beside it: readable in light and dark, whole on
+ *      a phone, with room for a finger
+ *   2. with both brands on screen each campaign is judged by its own brand's target; nothing is told to rise above it
+ *   3. Change opens Lists & settings on the target; the pick is saved, and the Overview follows without a reload
+ *   4. no target saved: 25 to 35%, and each page says so
+ * The rule itself, on every figure: ads-target-acos-test.js.
+ * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
+ *   node tests/sellora-ads-target-chrome-test.js */
+'use strict';
+const { canRun, start, sleep, CACHE } = require('./sellora-ads-harness.js');
+
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 900) : '')); } };
+
+const why = canRun();
+if (why) {
+  if (process.env.CI) { console.log('  FAIL the real-browser check cannot run: ' + why + ' — it is required in CI'); console.log('\n0 passed, 1 failed'); process.exit(1); }
+  console.log('  SKIP the real-browser check: ' + why);
+  console.log('\n0 passed, 0 failed (skipped)');
+  process.exit(0);
+}
+
+const TGT = { SP: 18, CPC: 14 };
+// two campaigns more for each brand: one at 16% (good at a target of 18, too high at 14) and one at 5% with stock in hand
+for (const [b, sku, asin] of [['SP', 'RUN-01', 'B0RUNNER01'], ['CPC', 'CPC-NAVY-18', 'B0CPCNAVY1']]) {
+  const G = CACHE.adGroup.d[b], E = CACHE.adEntities.d[b], S = CACHE.stSettled.d[b];
+  [['x1', 'Middle', 640, 4000], ['x2', 'Low', 200, 4000]].forEach(([k, n, sp, s]) => {
+    const cid = 'c' + b + k, ag = 'a' + b + k, name = `${b} - ${n}`;
+    G.rows.push({ ag, cid, a: asin, sku, s, sp, c: 700, o: 90, i: 14000, st: 'E' });
+    G.groups[ag] = { a: [asin] };
+    [G.names, S.names, CACHE.targeting.d[b].names, CACHE.tgtSettled.d[b].names].forEach(m => { m[cid] = name; m[ag] = name; });
+    E.cp[cid] = [name, 'ENABLED', 30, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', '20260101'];
+    E.ag[ag] = [cid, name, 0.75, 'ENABLED'];
+  });
+}
+// [tab, title, the line]
+const PAGES = [['trends', 'Overview', '#tTgt'], ['today', 'Today', '#tdyMain .atg-line'], ['camp', 'Campaigns', '#campsTgt'], ['ppcn', 'Product Performance', '#panePpcn .px-boxes .atg-line'],
+  ['st', 'Search Term Analysis', '#stTgt'], ['ngram', 'N-Gram Analysis', '#ngTgt'], ['plc', 'Placement', '#plcTgt']];
+
+let H = null;
+(async () => {
+  H = await start();
+  const { ev, Hm, until, click, size, theme, open, send, MODE, errs } = H;
+  const J = async code => JSON.parse(await Hm(`JSON.stringify(${code})`)), at = new Date().toISOString();
+  const STOCK = { 'stock/SP': { m: { 'RUN-01': 90000, 'NAP-01': 0, 'MAT-01': 4000 }, rsv: { 'NAP-01': [60, 0] }, at }, 'stock/CPC': { m: { 'CPC-NAVY-18': 50000, 'CPC-OLIVE-18': 6000 }, rsv: {}, at } };
+  const go = async store => { MODE.store = store; await H.fresh(); await send('Page.navigate', { url: H.BASE + '/#trends' }); await H.signedIn(); };
+  const lineOf = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e && e.getClientRects().length ? e.innerText.replace(/\\s+/g, ' ').trim() : ''; })()`);
+  const said = async sel => { await until(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.getClientRects().length > 0 && /ACoS/.test(e.innerText); })()`, 25000, sel).catch(() => {}); return lineOf(sel); };
+  const pale = async sel => (await H.measure(sel)).filter(x => x.size < 12 || (x.ratio != null && x.ratio < x.need)).map(x => [x.text, x.sel, x.size, x.ratio, x.color, x.bg]).slice(0, 5);
+  const part = async (name, fn) => { console.log(`== ${name} ==`); try { await fn(); } catch (e) { fail++; console.log(`  FAIL ${name}: stopped — ` + String((e && e.stack) || e).slice(0, 500)); } };
+
+  await part('every page says its target', async () => {
+    await go(Object.assign({ 'adsSettings/SP': { fallbackTgt: TGT.SP, fallbackBe: 40 }, 'adsSettings/CPC': { fallbackTgt: TGT.CPC, fallbackBe: 36 } }, STOCK));
+    for (const [tab, title, sel] of PAGES) {
+      await open(tab, 9000);
+      const t = await said(sel);
+      ok(`${title}: "Target ACoS: Ridhi 18%, Cotton Print Club 14%" and Change`, /^Target ACoS: Ridhi 18%, Cotton Print Club 14%.* Change$/.test(t), t);
+      await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: 'center' })`);
+      const light = await pale(sel);
+      await theme('dark');
+      const dark = await pale(sel);
+      await theme('light');
+      ok(`${title}: the line can be read, light and dark`, !light.length && !dark.length, { light, dark });
+      await size(390, 844, true);
+      await sleep(700);
+      const ph = await ev(`(() => { const W = document.documentElement, e = document.querySelector(${JSON.stringify(sel)}), b = e.querySelector('button'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), l = e.getBoundingClientRect(), hit = dy => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + dy) === b;
+        return { wide: W.scrollWidth - W.clientWidth, in: l.left >= 0 && l.right <= W.clientWidth + 1 && r.right <= W.clientWidth + 1, cut: e.scrollWidth > e.clientWidth + 1, tap: hit(0) && hit(18) && hit(-18) }; })()`);
+      ok(`${title} at 390 px: whole, nothing wider than the phone, and 40 px high for a finger`, ph.wide <= 1 && ph.in && !ph.cut && ph.tap, ph);
+      await size(1440, 900);
+      await sleep(300);
+    }
+  });
+
+  await part('each brand by its own target', async () => {
+    await open('camp', 9000);
+    await until(`!!document.querySelector('#campsTable .ac-cell')`, 15000, 'the ACoS column');
+    const camp = await ev(`(() => { const o = {}; document.querySelectorAll('#campsTable tbody tr').forEach(r => { const c = r.querySelector('.ac-cell'), m = /(SP|CPC) - (Middle|Low)/.exec(r.innerText); if (c && m) o[m[0]] = c.querySelector('b').textContent + ' ' + c.querySelector('.ac-w').textContent; }); return { o, head: (document.querySelector('#campsTable .camps-rng') || {}).textContent }; })()`);
+    ok('Campaigns: 16% is in range at Ridhi\'s 18% and High at Cotton Print Club\'s 14%; 5% is Low for both; the heading says "up to its target"', /^16(\.0)?% In range$/.test(camp.o['SP - Middle']) && /^16(\.0)?% High$/.test(camp.o['CPC - Middle']) && /Low$/.test(camp.o['SP - Low']) && /Low$/.test(camp.o['CPC - Low'])
+      && camp.head === 'good: up to its target', camp);
+    await open('trends', 9000);
+    await until(`!!document.querySelector('#tBoxes [data-k="acos"] .ac-r')`, 20000, 'the ACoS box');
+    const box = await ev(`(() => { const x = [...document.querySelectorAll('#tBoxes [data-k="acos"] .ac-r small')].map(e => e.textContent).join(), m = /^([\\d.]+) to ([\\d.]+)%$/.exec(x); return m ? [Number(m[1]), Number(m[2])] : x; })()`);
+    ok('the Overview\'s ACoS box, both brands: a range between the two targets', Array.isArray(box) && box[1] > TGT.CPC && box[1] < TGT.SP && Math.abs(box[0] - box[1] * 0.75) <= 0.1, box);
+    await until(`(() => { try { return window.__H("ADSH.list().filter(f => ['lower', 'raise'].includes(f.id) && f.st === 'found').length") === 2; } catch (e) { return false; } })()`, 25000, 'the suggestions').catch(() => {});
+    const F = await J(`Object.fromEntries(ADSH.read(['SP', 'CPC']).list.filter(f => f.st === 'found' && ['lower', 'raise'].includes(f.id)).map(f => [f.id, f.full.map(r => [r.brand, r.acos, r.name])]))`);
+    ok('lower bids: only campaigns above their own brand\'s target, the 16% one of Cotton Print Club among them and Ridhi\'s not', (F.lower || []).length > 0 && F.lower.every(([b, a]) => a > TGT[b]) && F.lower.some(x => x[2] === 'CPC - Middle') && !F.lower.some(x => x[2] === 'SP - Middle'), F.lower);
+    ok('room to grow: only campaigns under three quarters of their own brand\'s target', (F.raise || []).length > 0 && F.raise.every(([b, a]) => a < TGT[b] * 0.75), F.raise);
+    await open('today', 9000);
+    await said('#tdyMain .atg-line');
+    const up = await J(`TDY.T.list.filter(a => ['raise', 'scale'].includes(a.id)).flatMap(a => a.rows.map(r => [r.b, r.d.sp / r.d.s * 100, r.n]))`);
+    ok('Today says raise or scale for nothing above its brand\'s target', up.length > 0 && up.every(([b, a]) => a <= TGT[b]), up);
+    ok('Today: napkins at 0 with 60 units in FC transfer are not counted as out of stock', !(await J(`TDY.T.list.some(a => a.id === 'oosSpend' && a.rows.some(r => r.n === 'NAP-01'))`)));
+  });
+
+  await part('Change', async () => {
+    await open('trends', 9000);
+    await said('#tTgt');
+    await click('#tTgt .atg-set');
+    await until(`!document.getElementById('stSet').classList.contains('hide')`, 8000, 'Lists & settings open');
+    ok('opens Lists & settings on Ridhi, on the target, 18% picked', await Hm('STS_B') === 'SP' && await ev(`document.activeElement === document.getElementById('stSetTgt') && document.getElementById('stSetTgt').value === '18'`));
+    await ev(`(() => { const f = document.getElementById('stSetTgt'); f.value = '20'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await click('#stSetOk');
+    await until(`document.getElementById('stSet').classList.contains('hide')`, 8000, 'closed after Save');
+    await until(`/Ridhi 20%/.test(document.getElementById('tTgt').innerText)`, 8000, 'the Overview says 20%').catch(() => {});
+    const t = await lineOf('#tTgt');
+    ok('20% saved: the Overview says so at once, and only Ridhi\'s changed', /^Target ACoS: Ridhi 20%, Cotton Print Club 14% Change$/.test(t) && await ev(`window.__FB.STORE.get('adsSettings/SP').fallbackTgt`) === 20, t);
+    await open('camp', 9000);
+    ok('…and Campaigns too', /Ridhi 20%/.test(await said('#campsTgt')));
+  });
+
+  await part('no target saved', async () => {
+    await go(STOCK);
+    for (const [tab, title, sel] of PAGES.slice(0, 4)) {
+      await open(tab, 9000);
+      const t = await said(sel);
+      ok(`${title}: "no target ACoS yet, so 25 to 35% counts as good" and Set it`, /^Ridhi and Cotton Print Club have no target ACoS yet, so 25 to 35% counts as good Set it$/.test(t), t);
+    }
+    await open('trends', 9000);
+    await until(`!!document.querySelector('#tBoxes [data-k="acos"] .ac-r')`, 20000, 'the ACoS box');
+    ok('the Overview\'s ACoS box: 25 to 35%', await ev(`[...document.querySelectorAll('#tBoxes [data-k="acos"] .ac-r small')].map(x => x.textContent).join() === '25 to 35%'`));
+  });
+
+  const bad = errs.filter(e => !/Failed to load resource|BlockedByClient|net::ERR/.test(e));
+  ok('no error in the page', !bad.length, bad.slice(0, 3).join(' | '));
+  console.log(`\n${pass} passed, ${fail} failed`);
+  H.stop();
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('  FAIL the test itself threw: ' + (e && e.stack || e)); console.log(`\n${pass} passed, ${fail + 1} failed`); if (H) H.stop(); process.exit(1); });

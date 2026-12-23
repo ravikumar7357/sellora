@@ -607,7 +607,7 @@ async function staLoad_() {
         ST.extraErr = bad ? String(ST.src[bad].err || '') : '';
         Object.keys(STA_ENTX).forEach(k => delete STA_ENTX[k]);
       }));
-      const side = [cpLoadBasics().catch(() => { /* break-even and stock stay unknown */ }), staRlLoad(), staSetLoad(), staApplyCfg().catch(() => { /* Apply stays off */ })];
+      const side = [cpLoadBasics().catch(() => { /* break-even and stock stay unknown */ }), staRlLoad(), atgLoad(), staApplyCfg().catch(() => { /* Apply stays off */ })];
       jobs.push(...side);
       Promise.all(side).then(() => { STA_SIDE = true; staLoadTick(); }, () => { /* the load itself says it */ });
     }
@@ -2307,6 +2307,7 @@ function renderSt() {
   let L = staLists();
   // The warning again, first on the page, now with how many term rows of the window each such brand leaves unjudged.
   staTgtWarn('stTgtWarn', brandsNow, noTgtWhat, staNoTgtCount(L.M));
+  atgPaint('stTgt', atgSetOnly(brandsNow), ST.costs);       // which target the page goes by, and the way to change it (ads/ads-numbers.js)
   adsAsOfPaint('stAsOf', brandsNow, $('stBrand').value);   // the "Data as of" bar, one look on every Ads page
   staStBar(L);
   staDataLine(L.M);
@@ -2984,10 +2985,12 @@ function staNextCell1(r) {
   return `<td class="sta-next"><span class="sta-hold">${r.hold ? 'Hold · ' + staEsc(r.hold.replace(/<[^>]+>/g, '')) : 'No change needed'}</span>`
     + (canLower ? staBtn('Lower bid anyway', 'reduce', g.key, 'dim sm', 'Lower the bid on ' + staPathLabel(g.kw, g.mt) + ' anyway — it moves every search term of that keyword') : '') + '</td>';
 }
-// Under a row's ACoS, the line Campaigns has (the new look, 23 Dec 2026): the good range, 25 to 35%, marked on it. The figure and its verdict are as they were.
-const staAcBar = v => (v == null || typeof adsRange !== 'function' || typeof ADSX === 'undefined' ? '' : `<span class="sta-acb">${adsRange(v, { band: ADSX.band })}</span>`);
+// Under a row's ACoS, the line Campaigns has (the new look, 23 Dec 2026): the good range marked on it. The figure and its verdict are as they were.
+// The range is the row's own: of the target its verdict went by (a unit cost first, the brand-term limit), else its brand's (atgOf).
+const staAcBand = r => (r.brandTerm || (r.tagSet && r.tagSet.has('brand')) ? atgAt(STA.BRAND_TGT) : r.tgtSet && r.tgtUse > 0 ? atgAt(r.tgtUse) : atgOf(r.brand));
+const staAcBar = r => (r.acos == null || typeof adsRange !== 'function' ? '' : `<span class="sta-acb">${adsRange(r.acos, { band: staAcBand(r) })}</span>`);
 // The figure cells of a row, in the order of the headings.
-const staFigCells = r => `<td class="num">${staMoney(r.sp)}</td><td class="num">${staMoney(r.s)}</td><td class="num"><b>${r.acos != null ? staPct(r.acos) : staDash}</b>${staAcBar(r.acos)}</td>`
+const staFigCells = r => `<td class="num">${staMoney(r.sp)}</td><td class="num">${staMoney(r.s)}</td><td class="num"><b>${r.acos != null ? staPct(r.acos) : staDash}</b>${staAcBar(r)}</td>`
   + `<td class="num">${staInt(r.o)}</td><td class="num">${staInt(r.c)}</td><td class="num">${r.c > 0 ? staPct(r.o / r.c * 100) : staDash}</td>`
   + `<td class="num">${r.cpc != null ? staMoney(r.cpc) : staDash}</td>`;
 const staFigHeads = () => staTh('Spend', 'sp', 1) + staTh('Sales', 's', 1) + staTh('ACoS', 'acos', 1) + staTh('Orders', 'o', 1)
@@ -5422,6 +5425,7 @@ async function staSetOk() {
   STM = null;
   $('stSet').classList.add('hide');
   renderSt();
+  atgRedraw();                  // the pages of Advertising that renderSt does not draw: their ACoS goes by the target too
   stFoot(`<span>Lists for ${staBrandName(STS_B)} saved${STS.where === 'local' ? ' in this browser' : ''}.</span>`);
 }
 
@@ -5852,7 +5856,7 @@ const CP_STATE = {
   '?': { t: 'Not found', tip: "Not in Amazon's lists when they were last read." },
 };
 // stock = per brand { sku → FBA units }, stockAt = when each was saved, base = cpBase's list once worked out.
-let CP = { loaded: false, basics: null, stock: {}, stockAt: {}, base: null, costErr: '' };
+let CP = { loaded: false, basics: null, stock: {}, stockAt: {}, rsv: {}, base: null, costErr: '' };
 // The rows of the last cp draw, for the export.
 let CP_LAST = [];
 
@@ -5884,6 +5888,7 @@ function cpLoadBasics() {
       const d = snap.data();
       CP.stock[b] = d.m || {};
       CP.stockAt[b] = d.at && d.at.toDate ? d.at.toDate() : null;
+      CP.rsv[b] = d.rsv || null;            // units in FC transfer per SKU (null: not known), for ads-health.js
     } catch (e) { /* no read access, or never saved — stock shows as unknown */ }
   };
   CP.basics = Promise.all([

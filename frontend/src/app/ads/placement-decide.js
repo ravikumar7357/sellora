@@ -417,6 +417,7 @@ function plxBar(P) {
   let M = null;
   try { M = staModel('ALL'); } catch (e) { M = null; }
   staTgtWarn('plcTgtWarn', P.brands, 'placements get no Raise or Lower beyond "no orders", and campaigns with enough orders show "' + STA_NOTGT + '"');
+  atgPaint('plcTgt', atgSetOnly(P.brands), ST.costs);
   adsAsOfPaint('plcAsOf', P.brands, P.brands.length > 1 ? 'ALL' : P.brands[0]);   // the "Data as of" bar (ads/ads-numbers.js)
   // days: each chip's own days, from Placement's report for that window (the first brand holding it).
   plxWinBar();

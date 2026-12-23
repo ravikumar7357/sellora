@@ -2087,3 +2087,20 @@ html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
   html.sx-on body.sx-ads #dPlanTable>tbody>tr>td.dplan:is(.is-on,.is-run){grid-column:span 3;border-color:transparent}
   html.sx-on body.sx-ads #dPlanTable>tbody>tr>td.dplan:is(.is-on,.is-run)::before{color:inherit}
 }
+
+/* ================= 20. ONE TARGET ACoS (23 Dec 2026, step 12 of the plan) =================
+ * The line that says which target ACoS a page goes by, with the button to change it (ads/ads-numbers.js atgLine): under the boxes it is about.
+ * On a phone it wraps, and its button is 44 px high to the finger. */
+html.sx-on body.sx-ads .main .atg-line{margin:-4px 2px var(--sx-gap);font-size:13px;line-height:20px;color:var(--muted)}
+html.sx-on body.sx-ads .main .atg-line.hide,html.sx-on body.sx-ads .main .atg-line:empty{display:none}
+html.sx-on body.sx-ads .main .atg-line b{font-weight:600;color:var(--ink)}
+html.sx-on body.sx-ads .main .atg-line button.atg-set{display:inline;width:auto;height:auto;min-height:0;margin:0 0 0 6px;padding:2px 4px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--brand-ink);
+  font:inherit;font-weight:600;line-height:20px;cursor:pointer}
+html.sx-on body.sx-ads .main .atg-line button.atg-set:hover{text-decoration:underline;background:none}
+html.sx-on body.sx-ads .main .atg-line button.atg-set:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on body.sx-ads .main .px-boxes>.atg-line{margin:0;padding:0 var(--sx-pad) 14px}
+html.sx-on body.sx-ads .main #tdyMain>.atg-line{margin:-8px 2px 14px}
+@media (max-width:760px){
+  html.sx-on body.sx-ads .main .atg-line button.atg-set{position:relative}
+  html.sx-on body.sx-ads .main .atg-line button.atg-set::after{content:"";position:absolute;inset:-10px -12px}
+}

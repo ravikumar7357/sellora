@@ -450,8 +450,9 @@ function yoySandbox(now) {
     catalog(X);
     X.run(`PX.brand = 'ALL'; PX.level = 'parent'; PX.mode = 'range'; PX.dkey = 'c7'; PX.q = ''; PX.chip = 'all'; PX.par = ''; PX.recOpen = true; pxRender()`);
     const pl = X.run('[PX.recLast.plan.lo, PX.recLast.plan.hi]');
+    // $70 with no ad sale + what two products at 40% spent over 35% (no target saved here): 322 - 35% of 805, and 56 - 35% of 140
     ok('Product Performance: Money at stake says its days and brands ("23 Nov–29 Nov · both brands", the recommendations\' week)', pl.join() === '2026-11-23,2026-11-29'
-      && /Money at stake<span class="pk-scope"> · 23 Nov–29 Nov · both brands<\/span><\/div><b>\$70<\/b>/.test(X.els.panePpcn.innerHTML), pl);
+      && /Money at stake<span class="pk-scope"> · 23 Nov–29 Nov · both brands<\/span><\/div><b>\$117<\/b>/.test(X.els.panePpcn.innerHTML), pl);
   }
   console.log('== Stage 4: Live vs Last Year and PPC & Organic: window and scope after the money labels ==');
   {
