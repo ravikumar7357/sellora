@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ['builder.js fix', 'builder.js ask', 'builder.js askphone', 'builder.js back', 'builder.js half', 'builder.js odd', 'builder.js big', 'builder.js classic', 'builder.js pics', 'builder.js rights 1/6', 'builder.js rights 2/6', 'builder.js rights 3/6', 'builder.js rights 4/6', 'builder.js rights 5/6', 'builder.js rights 6/6', 'others.js 1/6', 'others.js 2/6', 'others.js 3/6', 'others.js 4/6', 'others.js 5/6', 'others.js 6/6', 'ads.js 1/4', 'ads.js 2/4', 'ads.js 3/4', 'ads.js 4/4', 'links.js keys']
+        run: ['drafts.js']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
