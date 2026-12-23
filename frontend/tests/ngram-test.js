@@ -532,7 +532,7 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     ok('ngDistinct: a term in three patterns counts once', (() => { const r = { sp: 5, s: 9 }; const d = C.ngDistinct([{ terms: [r] }, { terms: [r] }, { terms: [r, { sp: 1, s: 0 }] }]); return d.n === 2 && d.sp === 6 && d.s === 9; })());
     ok('the table keeps each pattern\'s own figures', /\$47\.00/.test($('ngTable').innerHTML));
     const t = $('ngTable').innerHTML, txt = strip(t);
-    const nextOf = gram => { const i = t.indexOf('"' + gram + '"'); const row = t.slice(i, t.indexOf('</tr>', i)); return row.slice(row.lastIndexOf('<td class="sta-next">')); };
+    const nextOf = gram => { const i = t.indexOf('"' + gram + '"'); const row = t.slice(i, t.indexOf('</tr>', i)); return row.slice(row.lastIndexOf('<td class="sta-next')); };
     ok('Waste: the button only ("Negate in 2 campaigns"); the plan on hover', />Negate in 2 campaigns</.test(nextOf('vinyl')) && !strip(nextOf('vinyl')).includes('Negative phrase · campaign level') && /title="Negative phrase · campaign level/.test(nextOf('vinyl')), nextOf('vinyl'));
     ok('Next step no longer repeats the Classification reason', !txt.includes('Watch: ') && !/Negative phrase · campaign level · /.test(txt));
     ok('protected Waste: "Lower bids instead →"', />Lower bids instead →</.test(nextOf('ridhi')));

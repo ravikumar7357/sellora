@@ -43,7 +43,7 @@ console.log('== PHOTO: the names it gives ==');
   ok('Targeting: the same names and words', /^Burning Money /.test(t[1]) && (!t[2] || t[2] === 'Reduce / Pause') && /^Worth Scaling /.test(u[1]) && (!u[2] || u[2] === 'Scale Up'), [t, u]);
   C.renderNg();
   const n = boxOf('ngBoxes', 'waste'), w = boxOf('ngBoxes', 'winner');
-  ok('N-Gram Analysis: Burning Money and Worth Scaling, with Reduce / Pause and Scale Up', /^Burning Money /.test(n[1]) && (!n[2] || n[2] === 'Reduce / Pause') && /^Worth Scaling /.test(w[1]) && (!w[2] || w[2] === 'Scale Up'), [n, w]);
+  ok('N-Gram Analysis: Burning Money and Worth Scaling, with Reduce / Pause and Harvest the best term (the old words, back with the new look)', /^Burning Money /.test(n[1]) && (!n[2] || n[2] === 'Reduce / Pause') && /^Worth Scaling /.test(w[1]) && (!w[2] || w[2] === 'Harvest the best term'), [n, w]);
 }
 
 console.log('\n== WORDS: the old names are gone from what a person reads ==');

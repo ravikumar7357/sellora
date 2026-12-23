@@ -42,6 +42,28 @@ if (typeof PK_PAGES !== 'undefined') {
     soon: ['Editing bids, budgets and states: after switch day'] };
 }
 
+/* ---------- three sets of columns (the new look, 23 Dec 2026) ----------
+ * The table shows five to seven columns, so nothing is pushed off to the side: the money, the traffic, or the settings at Amazon. A set
+ * only picks what the page kit's Columns menu shows and hides (sellora.cols.camp; the search terms, which have no settings, keep their own
+ * choice: camp-st), so any column can still be added there. The Excel file always holds every column. With the layout off: every column. */
+const CAMPS_SETS = {
+  money: ['Money', ['Spend', 'Sales', 'ACoS', 'Orders', 'State', 'Campaigns']],
+  traffic: ['Traffic', ['Spend', 'Impressions', 'Clicks', 'CPC', 'CVR']],
+  settings: ['Settings', ['State', 'Daily budget', 'Bidding', 'Targeting', 'Top of search', 'Product pages', 'Campaigns', 'Default bid', 'Targets', 'Match', 'Bid', 'Search terms']],
+};
+const CAMPS_COLS_ALL = ['Spend', 'Sales', 'ACoS', 'Orders', 'CPC', 'CVR', 'Impressions', 'Clicks', 'Brand', 'State', 'Daily budget', 'Bidding', 'Top of search', 'Rest of search', 'Product pages',
+  'Targeting', 'Ad groups', 'Campaigns', 'Default bid', 'Targets', 'Match', 'Bid', 'Search terms'];
+const campsSetHides = k => CAMPS_COLS_ALL.filter(c => !CAMPS_SETS[k][1].includes(c));
+const campsNewLook = () => { try { return document.documentElement.classList.contains('sx-on'); } catch (e) { return false; } };
+const campsColsPage = lvl => (lvl === 'st' ? 'camp-st' : 'camp');
+// The buttons over the table: the set the columns on view are, or none once a column was added or taken away.
+function campsSetsHtml(lvl) {
+  const hid = pkColsOf(campsColsPage(lvl)), is = k => { const h = campsSetHides(k); return h.length === hid.length && h.every(c => hid.includes(c)); };
+  return `<span class="seg camps-sets" role="group" aria-label="Which columns">${Object.keys(CAMPS_SETS).filter(k => k !== 'settings' || lvl !== 'st')
+    .map(k => `<button type="button" class="segbtn${is(k) ? ' on' : ''}" data-campsset="${k}" aria-pressed="${is(k)}">${CAMPS_SETS[k][0]}</button>`).join('')}</span>`;
+}
+const campsSetsSoon = () => { if (campsNewLook() && CAMPS.last) setTimeout(() => { $('campsSets').innerHTML = campsSetsHtml(CAMPS.last.level); }, 0); };
+
 /* ---------- the data ---------- */
 // Can this window be shown? 30 days always; the others once both their reports (search terms and targets) are in.
 const campsWinOn = k => k === '30' || (staWinOn(k) && !!(staWinCache(staWinDef(k).tg) || {}).d);
@@ -370,9 +392,9 @@ function campsTableHtml(L) {
   let head = '<thead><tr>' + sortTh('name', CAMPS_KIND[lvl], 'Sort by name', 'sta-stick camps-name') + (next ? '<th data-pkcol="Next step" title="Search Term Analysis\'s verdict for this search term">Next step</th>' : '')
     + CAMPS_FIGS.map(([k, l, t]) => sortTh(k, l, t)).join('') + cols.map(c => `<th data-pkcol="${campsEsc(c[0])}">${campsEsc(c[0])}</th>`).join('') + '</tr></thead>';
   const down = CAMPS_DOWN[lvl];
-  const figs = (r, b) => CAMPS_FIGS.map(([k]) => {
+  const figs = (r, b) => CAMPS_FIGS.map(([k, l]) => {
     const tone = k === 'acos' ? campsAcosTone(b, r.f) : '', bar = k === 'acos' && r.f.sp > 0 ? campsRange(campsRates(r.f).acos) : '';
-    return `<td class="num${tone ? ' camps-' + tone : ''}${bar ? ' camps-acosc' : ''}">${bar || campsFigTxt(k, r.f)}</td>`;
+    return `<td data-l="${campsEsc(l)}" class="num${tone ? ' camps-' + tone : ''}${bar ? ' camps-acosc' : ''}">${bar || campsFigTxt(k, r.f)}</td>`;
   }).join('');
   const nameCell = r => {
     const p = down ? campsPathOf(L, r) : null;
@@ -383,12 +405,12 @@ function campsTableHtml(L) {
       + `<span class="camps-bar is-${lvl}" style="width:${share.toFixed(1)}%" aria-hidden="true"></span></td>`;
   };
   let body = page.map(r => `<tr class="camps-row${down ? ' camps-go' : ''}" data-campskey="${campsEsc(r.key)}">${nameCell(r)}${next ? `<td class="camps-nextc">${campsNext(r).html}</td>` : ''}`
-    + figs(r, r.b) + cols.map(c => `<td>${c[1](r)}</td>`).join('') + '</tr>').join('');
+    + figs(r, r.b) + cols.map(c => `<td data-l="${campsEsc(c[0])}">${c[1](r)}</td>`).join('') + '</tr>').join('');
   const lastPage = !pg.on || pg.page === pg.pages - 1;
   if (L.rest && lastPage && !CAMPS.q) {
     body += `<tr class="camps-rest" title="What the listed search terms do not cover: the terms under 3 clicks with no order (kept only as a total per brand) and the gap between Amazon's two reports, which never match to the cent. Never spread over the terms.">`
       + `<td class="sta-stick camps-name"><div class="camps-nm"><span class="camps-leaf">${CAMPS_REST}</span><small class="camps-sub">not one search term</small></div></td>`
-      + (next ? '<td><span class="sta-dash">—</span></td>' : '') + CAMPS_FIGS.map(([k]) => `<td class="num">${campsFigTxt(k, L.rest.f)}</td>`).join('') + cols.map(() => '<td></td>').join('') + '</tr>';
+      + (next ? '<td><span class="sta-dash">—</span></td>' : '') + CAMPS_FIGS.map(([k, l]) => `<td data-l="${campsEsc(l)}" class="num">${campsFigTxt(k, L.rest.f)}</td>`).join('') + cols.map(() => '<td></td>').join('') + '</tr>';
   }
   if (!body) body = `<tr><td colspan="${1 + (next ? 1 : 0) + CAMPS_FIGS.length + cols.length}">${pkEmpty(CAMPS.q ? `Nothing at this level matches "${CAMPS.q}".` : 'Nothing at this level.', CAMPS.q ? '<button type="button" class="sta-btn sm" data-campsclear="1">Clear the search</button>' : '')}</td></tr>`;
   // the totals row: every row on screen after the search (with the remainder): with no search, exactly the row above
@@ -396,7 +418,7 @@ function campsTableHtml(L) {
   if (L.rest && !CAMPS.q) campsAdd(shown, L.rest.f);
   const tie = !CAMPS.q;
   const foot = `<tfoot><tr class="camps-total"><td class="sta-stick camps-name"><b>${tie ? 'Total' : 'Total of the rows found'}</b> <small class="camps-sub">${tie ? (L.parent.kind === 'all' ? '= ' + campsEsc(L.parent.name.toLowerCase()) : '= this ' + campsEsc(CAMPS_KIND[L.parent.kind].toLowerCase())) : staInt(rows.length) + ' of ' + staInt(L.rows.length)}</small></td>`
-    + (next ? '<td></td>' : '') + CAMPS_FIGS.map(([k]) => `<td class="num">${campsFigTxt(k, shown)}</td>`).join('') + cols.map(() => '<td></td>').join('') + '</tr></tfoot>';
+    + (next ? '<td></td>' : '') + CAMPS_FIGS.map(([k, l]) => `<td data-l="${campsEsc(l)}" class="num">${campsFigTxt(k, shown)}</td>`).join('') + cols.map(() => '<td></td>').join('') + '</tr></tfoot>';
   return { html: head + '<tbody>' + body + '</tbody>' + foot, rows, shown: page.length };
 }
 
@@ -406,7 +428,7 @@ function renderCamps() {
   campsWinDraw();
   if ($('campsBrand')) $('campsBrand').value = CAMPS.brand;
   adsKit(() => adsAsOfPaint('campsAsOf', campsBrands(), CAMPS.brand));
-  const body = $('campsTable'), clear = () => { ['campsSum', 'campsCrumbs', 'campsFoot', 'campsCols'].forEach(id => { if ($(id)) $(id).innerHTML = ''; }); };
+  const body = $('campsTable'), clear = () => { ['campsSum', 'campsCrumbs', 'campsFoot', 'campsSets', 'campsCols'].forEach(id => { if ($(id)) $(id).innerHTML = ''; }); };
   if (!staHave()) {
     const busy = (typeof STA_SURE !== 'undefined' && STA_SURE) || (typeof STA_LOADING !== 'undefined' && STA_LOADING);
     clear();
@@ -448,7 +470,16 @@ function renderCamps() {
   const T = campsTableHtml(L);
   body.innerHTML = T.html;
   $('campsFoot').innerHTML = campsFootHtml(L, IX, T.shown, T.rows.length);
-  adsKit(() => pkTableKit('campsTable', { page: 'camp', picker: 'campsCols' }));
+  adsKit(() => {
+    const page = campsColsPage(L.level);
+    if (campsNewLook()) {
+      let had = null;
+      try { had = localStorage.getItem('sellora.cols.' + page); } catch (e) { had = null; }
+      if (had == null && !pkColsOf(page).length) pkColsSet(page, campsSetHides('money'));   // the first time: the money
+      if ($('campsSets')) $('campsSets').innerHTML = campsSetsHtml(L.level);
+    }
+    pkTableKit('campsTable', { page, picker: 'campsCols' });
+  });
   adsKit(() => pkHashSet('camp', campsQuery()));
 }
 
@@ -482,6 +513,8 @@ adsKit(() => pkExportReg('camp', campsXlSpec));
   $('campsBrand').addEventListener('change', e => { CAMPS.brand = e.target.value; CAMPS.pg = 0; renderCamps(); });
   let qT = 0;
   $('campsFilter').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { CAMPS.q = e.target.value.trim(); CAMPS.pg = 0; renderCamps(); }, 180); });
+  // a column ticked in the Columns menu: the set it made (or broke) shows at once
+  pane.addEventListener('change', e => { if (e.target.closest && e.target.closest('#campsCols')) campsSetsSoon(); });
   pane.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
@@ -494,6 +527,16 @@ adsKit(() => pkExportReg('camp', campsXlSpec));
     }
     const b = t.closest('[data-campsbrand]');
     if (b) { CAMPS.brand = b.dataset.campsbrand; CAMPS.pg = 0; renderCamps(); return; }
+    if (t.closest('[data-pkcolall]')) campsSetsSoon();
+    const set = t.closest('[data-campsset]');
+    if (set) {
+      const lvl = (CAMPS.last || {}).level;
+      pkColsSet(campsColsPage(lvl), campsSetHides(set.dataset.campsset));
+      renderCamps();
+      const on = pane.querySelector(`[data-campsset="${set.dataset.campsset}"]`);
+      if (on) on.focus({ preventScroll: true });
+      return;
+    }
     const s = t.closest('[data-campssort]');
     if (s) { const k = s.dataset.campssort; CAMPS.sort = CAMPS.sort.k === k ? { k, d: -CAMPS.sort.d } : { k, d: k === 'name' ? 1 : -1 }; CAMPS.pg = 0; renderCamps(); return; }
     if (t.closest('[data-campsclear]')) { CAMPS.q = ''; $('campsFilter').value = ''; renderCamps(); return; }

@@ -373,7 +373,7 @@ const ADSX = (() => {
       return `<div class="adx-box${tSideHas(b.k) ? '' : ' adx-static'}" style="--c:var(--adx-${b.c})" data-k="${b.k}"${tSideHas(b.k) ? ` role="button" tabindex="0" aria-label="${esc(b.n)}: show it beside the days before"` : ''}>`
         + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(b.n)}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
         + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b><span class="adx-chg">${pill}${r.ad && v != null ? spOnly : ''}</span></div>`
-        + `<div class="adx-note" title="${esc(beNote ? beNote + ' · ' + note : note)}">${beNote ? esc(beNote) : cap}</div>${soon}${foot}</div>`;
+        + `<div class="adx-note${pill && !beNote && cap === esc(vsTxt(c)) ? ' adx-vs' : ''}" title="${esc(beNote ? beNote + ' · ' + note : note)}">${beNote ? esc(beNote) : cap}</div>${soon}${foot}</div>`;
     };
     const head = $('tKpis').querySelector('.kpihead');
     const name = head && head.querySelector('.kpiname'), when = head && head.querySelector('.kpiwhen');

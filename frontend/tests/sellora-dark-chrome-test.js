@@ -88,7 +88,8 @@ async function runSet(harness, label, pick) {
       const charts = await ev(`(${CHART})(${JSON.stringify(root)})`);
       const text = uniq(a.text, f => f.el + f.fg + f.bg);
       ok(`${s.title}, ${th}: every text at least 4.5:1 (3:1 large) — ${a.counted} measured`, !text.length, many(text, textLine));
-      if (th === 'dark') ok(`${s.title}, dark: no white card, table or box`, !a.white.length, many(a.white, whiteLine));
+      if (th === 'dark') { const white = a.white.filter(f => f.bg !== 'rgb(201, 255, 73)');   // not a page's one lime button (Search Term Analysis draws it across its box)
+        ok(`${s.title}, dark: no white card, table or box`, !white.length, many(white, whiteLine)); }
       if (before) {
         const stuck = charts.filter(c => c.n > 3 && before.some(b => b.id === c.id && b.cols === c.cols));
         ok(`${s.title}: ${charts.length} chart(s) took the ${th} colours when the theme switched`, !stuck.length, stuck.map(c => c.id).join(', '));

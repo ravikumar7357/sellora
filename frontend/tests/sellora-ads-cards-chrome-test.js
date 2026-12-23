@@ -196,7 +196,7 @@ let H = null;
   const camp = await ev(`(() => { const c = [...document.querySelectorAll('#campsTable .ac-cell')].map(e => [e.querySelector('b').textContent, e.querySelector('.ac-w').textContent, Math.round(e.querySelector('.ac-t').getBoundingClientRect().width)]); return { c, head: (document.querySelector('#campsTable .camps-rng') || {}).textContent, tile: !!document.querySelector('.camps-tile.is-acos .ac-r.is-box') }; })()`);
   const word = t => { const v = parseFloat(t); return isNaN(v) ? 'No sales' : v > 35 ? 'High' : v < 25 ? 'Low' : 'In range'; };
   ok('each campaign\'s ACoS on a bar with its word; the range in the heading; the tile on its line', camp.c.length >= 3 && camp.c.every(([v, w, px]) => w === word(v) && px >= 40) && camp.head === 'good: 25 to 35%' && camp.tile, camp);
-  const rows = await ev(`[...document.querySelectorAll('#campsTable tbody tr')].filter(r => r.querySelector('.ac-cell')).flatMap(r => { const h = r.getBoundingClientRect().height; return [...r.children].filter(c => Math.abs(c.getBoundingClientRect().height - h) > 1).map(c => [c.textContent.trim().slice(0, 30), c.getBoundingClientRect().height, h]); })`);
+  const rows = await ev(`[...document.querySelectorAll('#campsTable tbody tr')].filter(r => r.querySelector('.ac-cell')).flatMap(r => { const h = r.getBoundingClientRect().height; return [...r.children].filter(c => c.getClientRects().length && Math.abs(c.getBoundingClientRect().height - h) > 1).map(c => [c.textContent.trim().slice(0, 30), c.getBoundingClientRect().height, h]); })`);
   ok('every cell as high as its row: one line under each campaign', !rows.length, rows);
   const seen = '#campsTable .ac-cell, #campsTable .camps-rng, .camps-tile.is-acos';   // (the table's own headings are not this step's)
   { const p = await pale(seen); ok('light: the ACoS column and its tile can be read', !p.length, p); }
@@ -328,8 +328,9 @@ let H = null;
   await ev(`document.querySelector('#campsTable').scrollIntoView({ block: 'start' }); window.scrollBy(0, -150)`);
   await sleep(500);
   await shot('phone-campaigns');
-  const cw = await ev(`(() => { const b = document.querySelector('#campsTable').parentElement.getBoundingClientRect(), t = [...document.querySelector('#campsTable tbody tr.camps-go').children].map(c => c.getBoundingClientRect()); return { name: Math.round(t[0].width), seen: t.slice(1).filter(c => c.right <= b.right + 1).length }; })()`);
-  ok('Campaigns: the name leaves room for two figures beside it', cw.name <= 176 && cw.seen >= 2, cw);
+  const cw = await ev(`(() => { const W = document.documentElement.clientWidth, t = [...document.querySelector('#campsTable tbody tr.camps-go').children].filter(c => c.getClientRects().length), r = t.map(c => c.getBoundingClientRect());
+    return { n: t.length, inside: r.every(c => c.left >= 0 && c.right <= W), under: r.slice(1).every(c => c.top >= r[0].bottom - 1), names: t.slice(1).map(c => getComputedStyle(c, '::before').content.replace(/"/g, '')) }; })()`);
+  ok('Campaigns: a campaign is a card, its name on top and every figure under its own name, all inside the window', cw.n >= 5 && cw.inside && cw.under && cw.names.every(x => x && x !== 'none'), cw);
   await open('ppcn', 8000);
   await until(`!!document.querySelector('#panePpcn .sb-b')`, 15000, 'the sales bars');
   await ev(`document.querySelector('#panePpcn .sb-b').closest('table').scrollIntoView({ block: 'start' }); window.scrollBy(0, -200)`);

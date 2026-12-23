@@ -576,7 +576,7 @@ function plxDecCell(r) {
   // Real links (UI 4, 17 Dec 2026): the address plxGoSt opens, so Ctrl / middle click opens it in a new tab.
   const link = r.dec === 'keep0' ? `<a class="sta-btn dim sm" href="${staEsc(plxStHref(r, ''))}" data-gost="${staEsc(r.key)}">Lower keyword bids →</a>`
     : r.pk === 'off' && r.sp > 0 ? `<a class="sta-btn dim sm" href="${staEsc(plxStHref(r, 'all'))}" data-gost="${staEsc(r.key)}" data-view="all">Its search terms →</a>` : '';
-  return `<td class="sta-ev plx-dec">${staBadge(B[0], B[1])}${move}<div class="sta-why">${staEsc(r.why || '')}</div>${link}<button type="button" class="sta-linkbtn pk-dlink" data-plxdr="${staEsc(r.key)}">Details</button></td>`;
+  return `<td class="sta-ev plx-dec${link ? ' has-link' : ''}">${staBadge(B[0], B[1])}${move}<div class="sta-why">${staEsc(r.why || '')}</div>${link}<button type="button" class="sta-linkbtn pk-dlink" data-plxdr="${staEsc(r.key)}">Details</button></td>`;
 }
 // The action cell: Apply now (off until Sellora may change Amazon), Send to review.
 function plxActCell(r) {
@@ -644,7 +644,7 @@ function plxTable(P) {
     : camps.length ? `<span>${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'}${PLX_ACT ? ' with a matching placement' : ''}</span>` : '';
   staHeadTips('plxTable');
   // Stage 6: the table's frame; UI 3: its totals row, every campaign after the filters (all pages), ACoS / CPC / CVR from the sums
-  if (typeof pkTableKit === 'function') pkTableKit('plxTable', { page: 'plc', act: ['Action'], picker: 'plxCols', totals: Object.assign(pkSumFigs(camps), { n: camps.length, what: camps.length === 1 ? 'campaign' : 'campaigns' }) });
+  if (typeof pkTableKit === 'function') pkTableKit('plxTable', { page: 'plc', fit: true, act: ['Action'], picker: 'plxCols', totals: Object.assign(pkSumFigs(camps), { n: camps.length, what: camps.length === 1 ? 'campaign' : 'campaigns' }) });
 }
 
 /* ---------- actions ---------- */

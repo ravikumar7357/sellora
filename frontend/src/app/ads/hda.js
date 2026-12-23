@@ -210,7 +210,7 @@ function renderHda() {
   // --- the message line ---
   dMsg(`${rows.length} record(s) · click a row to open it.${PG.on ? ' Export covers all of them.' : ''}`);
   adsPager('dHdaTable', rows.length, 'records', renderHda);
-  if (typeof pkTableKit === 'function') pkTableKit('dHdaTable', { page: 'deals-hda', picker: 'dHdaCols' });   // Stage 6: the table's frame
+  if (typeof pkTableKit === 'function') pkTableKit('dHdaTable', { page: 'deals-hda', fit: true, picker: 'dHdaCols' });   // Stage 6: the table's frame
 }
 
 /* ---------- the HDA record box ---------- */

@@ -138,9 +138,10 @@ ok('no address that starts at the domain\'s root (src="/ or href="/)', !/(?:src|
 }
 ok('…and declares nothing global: one function run at once (the page\'s classic scripts share one scope)',
   /^(?:\s*\/\*[\s\S]*?\*\/)*\s*\(function \(\) \{/.test(layJs) && /\}\)\(\);\s*$/.test(layJs));
-ok('…and never writes the page\'s data: no fetch, no Firestore, no storage but its own two keys',
+ok('…and never writes the page\'s data: no fetch, no Firestore, no storage but its own two keys and the first choice of columns (never over one the person made)',
   !/\bfetch\(|XMLHttpRequest|firestore|setDoc|updateDoc|addDoc/i.test(layJs)
-  && [...layJs.matchAll(/store\((['A-Z_a-z.]+)/g)].every(m => ["'sellora.layout'", 'DEV_KEY', 'k'].includes(m[1])) && /const DEV_KEY = 'sellora\.dev'/.test(layJs));
+  && [...layJs.matchAll(/store\((['A-Z_a-z.]+)/g)].every(m => ["'sellora.layout'", 'DEV_KEY', 'k', "'sellora.cols.'"].includes(m[1]))
+  && /if \(store\('sellora\.cols\.' \+ p\) == null\) store\('sellora\.cols\.' \+ p, /.test(layJs) && /const DEV_KEY = 'sellora\.dev'/.test(layJs));
 {
   // every selector of every rule (at-rules' insides included, keyframe steps excepted) starts with html.sx-on
   const css = layCss.replace(/\/\*[\s\S]*?\*\//g, '');

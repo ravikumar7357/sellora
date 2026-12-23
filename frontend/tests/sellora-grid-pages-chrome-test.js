@@ -3,7 +3,7 @@
  * brands, read by the pages' own loaders). Nothing is clicked that saves. tests/sellora-grid-chrome-test.js checks the grid's
  * controls in depth on Search Term Analysis; this one goes over every page:
  *   SERVED: each page's framed table (Overview has none since 23 Dec 2026: its side-by-side table is nine lines; Search Term Analysis, N-Gram, Placement, Inventory Guard,
- *     Deal Calendar, PPC History, Dayparting's proposals) is hidden and the grid shows every one of its rows, 36 px high, its
+ *     Deal Calendar, PPC History, Dayparting's proposals) is hidden and the grid shows every one of its rows, 54 px high, its
  *     first column frozen; a table the page has not drawn (no data for it in the stand-ins) is listed, not failed;
  *     Placement's totals row = its campaigns added up; no error on any page.
  *   BLOCKED: the library cannot load: every page shows its own table, filled, nothing blank.
@@ -52,8 +52,8 @@ let H = null;
       if (!have.length) { empty.push(tab); continue; }
       have.forEach(x => {
         drawn.push(x.id);
-        ok(`${tab} · ${x.id}: the page's table hidden, the grid in its place with all ${x.rows} rows, 36 px (a lone message row spans the width), first column frozen`,
-          x.hidden && x.grid && x.grows === x.rows && (x.h.length === 1 ? x.h[0] === 36 : !x.h.length) && x.frozen, JSON.stringify(x));
+        ok(`${tab} · ${x.id}: the page's table hidden, the grid in its place with all ${x.rows} rows, 54 px (a lone message row spans the width), first column frozen`,
+          x.hidden && x.grid && x.grows === x.rows && (x.h.length === 1 ? x.h[0] === 54 : !x.h.length) && x.frozen, JSON.stringify(x));
       });
       if (tab === 'plc' && have.some(x => x.id === 'plxTable')) {
         const want = await Hm(`(() => { const c = (PLX_LAST && PLX_LAST.sorted) || []; return 'Total · ' + c.length + ' campaign' + (c.length === 1 ? '' : 's') + '|' + pkMoney(c.reduce((a, x) => a + (x.sp || 0), 0)); })()`);
