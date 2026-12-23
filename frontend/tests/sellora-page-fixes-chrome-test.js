@@ -39,6 +39,8 @@ let H = null;
   await open('#ppcn');
   await until(`!document.getElementById('panePpcn').classList.contains('hide')`, 15000, 'Product Performance shown');
   ok('#ppcn: Product Performance, its title, the address kept', (await txt('#pageTitle')) === 'Product Performance' && (await ev('location.hash')) === '#ppcn', await txt('#pageTitle'));
+  // the page writes its own weekly record a moment after it opens: counted before that was in, the last check here failed now and then
+  await until(`window.__FB.writes.includes('audit/weekly')`, 15000, 'the weekly record the page writes itself');
   const w0 = await writes0();
   await open('#st?brand=SP');
   await until(`!document.getElementById('paneSt').classList.contains('hide')`, 15000, 'Search Term Analysis shown');
@@ -106,7 +108,6 @@ let H = null;
   await ev('window.scrollTo(0, 0)');
 
   console.log('== nothing saved, nothing outside ==');
-  console.log('  WRITES w0=' + w0 + ' now=' + await ev('JSON.stringify(window.__FB.writes)'));
   ok('no write to the database from any of this', (await writes0()) === w0 || (await writes0()) === 0, await writes0());
   ok('no change sent to the backend (reads only)', !LOG.some(x => x.method === 'POST' && x.body && /save|apply|send|upload/i.test(JSON.stringify(x.body).slice(0, 200))), JSON.stringify(LOG.filter(x => x.method === 'POST').slice(0, 3)));
   ok('no page error', !errs.length, errs.join(' | '));

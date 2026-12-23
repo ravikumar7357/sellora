@@ -14,12 +14,7 @@ const S = { 'sellora-ads-builder-chrome': 130, 'sellora-ads-today-chrome': 45, '
 const OTHER = { 'sellora-plr-chrome': 52, 'sellora-variation-chrome': 42, 'sellora-dashboard-chrome': 22, 'sellora-grid-chrome': 27, 'sellora-campaigns-chrome': 14, 'sellora-settings-chrome': 37 };
 const MID = Date.parse('2026-12-23T08:00:00Z');
 const jobs = [];
-// 1. the checks on the other stand-ins (the Dashboard …), with the one clock
-[...Object.entries(OTHER), ['forecast', 1]].forEach(([t, s]) => [['midnight comes a quarter in', -s / 4], ['midnight comes half way through', -s / 2], ['starts 2 s before midnight', -2], ['starts at midnight', 0], ['starts 5 s after midnight', 5]].forEach(([name, off]) => jobs.push({ t, s, name, start: MID + Math.round(off * 1000) })));
-// 2. the five Advertising checks that broke, at the moments they broke
-['sellora-ads-figures-chrome', 'sellora-ads-overview-chrome', 'sellora-ads-look-chrome', 'sellora-ads-speed-chrome', 'ads-today'].forEach(t => [['midnight comes a quarter in', 0.25], ['midnight comes three quarters in', 0.75]].forEach(([name, f]) => jobs.push({ t, s: S[t], name, start: MID - Math.round(S[t] * f * 1000) })));
-// 3. page fixes: is its last check a matter of the clock at all?
-for (let i = 0; i < 24; i++) jobs.push({ t: 'sellora-page-fixes-chrome', s: 17, name: (i % 2 ? 'old' : 'one') + ' clock, noon, run ' + i, start: MID + 12 * 3600e3 + i, old: i % 2 === 1 });
+for (let i = 0; i < 36; i++) jobs.push({ t: 'sellora-page-fixes-chrome', s: 17, name: 'run ' + i, start: MID + 12 * 3600e3 + i });
 const [k, n] = process.argv[process.argv.indexOf('--shard') + 1].split('/').map(Number);
 const shares = Array.from({ length: n }, () => ({ s: 0, jobs: [] }));
 jobs.slice().sort((a, b) => b.s - a.s || (a.t + a.name < b.t + b.name ? -1 : 1)).forEach(j => { const to = shares.reduce((m, x) => (x.s < m.s ? x : m)); to.s += j.s + 1; to.jobs.push(j); });
