@@ -168,6 +168,14 @@ async function page(o) {
   d = D.json('ST_RL.items[0]');
   same('a draft launched is the same item: its steps go on, and it is no draft any more', [docs().length, d.status, d.draft, d.trail.map(t => t.act).slice(-3), D.json('FILES_OUT').length], [1, 'exported', null, ['added', 'approved', 'downloaded'], 1]);
   same('…so PPC History has it now', D.json('ppchAll().length'), 1);
+  // a draft open here is sent by somebody else: its pages are taken now, nothing goes out twice
+  D.run('CB.done = null;');
+  D.build('SP|' + TC, 'rivals');
+  await D.type('B0RIVAL009');
+  await press(D, '[data-cbdraft]');
+  D.run(`Object.assign(ST_RL.items[0], { status: 'review', draft: null }); ST_RL.stamp++; renderBuilder();`);
+  ok('a draft open here that somebody else sent: its page is in a launch, and nothing can go out twice', D.X().out.some(o => o[0] === 'B0RIVAL009' && o[1] === 'launch') && !D.X().ok, D.X());
+  D.run(`ST_RL.items.shift(); ST_RL.stamp++;`);
   D.run('CB.done = null;');
   D.build('SP|' + NAP, 'own');
   await press(D, '[data-cbdraft]');
@@ -214,6 +222,8 @@ async function page(o) {
   E.run(`delete ST.ent.d.SP.cp.new1;`); E.fresh();
   same('archived at Amazon', st(1).slice(0, 2), ['gone', 'Not at Amazon any more']);
   E.run(`ST.ent.d.SP.cp.new1 = [ST_RL.items[0].launch.camps[1].n, 'PAUSED', 5, '', 0, 0, 0, 'MANUAL', ${day(11)}]; RSLS.d = null;`); E.fresh();
+
+  same('a launch whose campaigns are all archived gives its words back; one campaign left keeps them', E.json(`(E => { const x = ST_RL.items[0]; return [lndGone(x, E), lndGone(x, Object.assign({}, E, { cp: {}, byName: null })), lndGone(x, null)]; })(staEnt('SP'))`), [false, true, false]);
 
   console.log('== NEGATIVES AFTER 3 ORDERS ==');
   const B = () => E.json(`lndBlocks(cbModel()).map(w => ({ t: w.t, o: w.o, cn: w.cn, old: w.old.map(r => r.cn + '|' + r.agn + '|' + r.o) }))`);

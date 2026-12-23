@@ -23,6 +23,8 @@ const LND = {
 };
 const lndCid = (x, i, E) => { const m = E ? lnfByName(E).get(staLow((((x.launch || {}).camps || [])[i] || {}).n)) : null; return String((m && m[0]) || (x.cids || [])[i] || ''); };
 
+// A launch Amazon had, and of which nothing is there any more (all archived): its words, pages and product are free again.
+const lndGone = (x, E) => !!x && x.kind === 'launch' && x.status === 'done' && !!E && !((x.launch || {}).camps || []).some((c, i) => E.cp[lndCid(x, i, E)]);
 // The day a campaign was made (ms): Amazon's own, else when it was seen there or downloaded.
 const lndMade = (x, rec) => Number(rec && rec[8]) || x.doneAt || x.exportedAt || 0;
 /** Where one campaign of a launch stands: { k, t (a few words), s (a second line), since (ms), day, judge (ms: judged from then) }.
@@ -39,7 +41,7 @@ function lndStage(x, rec, E, fig, now) {
     const n = ago(x.exportedAt || x.at || now);
     return n >= LND.LATE ? { k: 'late', t: 'Waiting for upload', s: `Not at Amazon after ${n} days` } : { k: 'wait', t: 'Waiting for upload', s: `Downloaded ${staDay(x.exportedAt || x.at)}` };
   }
-  if (!cbOn(rec[1])) return { k: 'paused', t: 'Paused at Amazon', s: 'Switch it on there' };
+  if (!cbOn(rec[1])) return { k: 'paused', t: 'Paused at Amazon', s: lndMade(x, rec) ? `There since ${staDay(lndMade(x, rec))}` : '' };
   if (fig && fig.src === 'days' && !fig.first) return { k: 'new', t: 'Running', s: 'Nothing spent yet', since: 0, day: 0, judge: 0 };
   const since = Math.max(lndMade(x, rec), (fig && fig.first) || 0);
   if (!since) return { k: 'on', t: 'Running', s: '', since: 0, day: 0 };
