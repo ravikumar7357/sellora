@@ -522,7 +522,7 @@ function cbBuild(M) {
   if (!B) return null;
   const i = B.key.indexOf('|'), brand = B.key.slice(0, i), pk = B.key.slice(i + 1), goal = B.goal, mine = goal === 'own' ? { tgt: CBC.OWN_TGT, src: 'own' } : M.tgtOf(brand, pk), tgt = B.tgt || (goal === 'own' ? CBC.OWN_TGT : M.tgt(brand, pk));
   const quiet = cbQuiet(goal, brand), sizes = cbSizes(M, brand, pk), on = B.sizes || cbSizePick(sizes, quiet), S = sizes.filter(x => on.has(x.asin)), prod = B.prod != null ? B.prod : cbName(M, brand, pk);
-  const base = { prod: lnfText(prod) || pk, asin: pk, tgt, taken: M.names[brand], bids: B.bids, buds: B.buds, total: B.total }, paged = M.paged[brand].get(pk);
+  const base = { prod: lnfText(prod) || pk, asin: pk, tgt, roof: B.tgt ? 0 : cbRoof(brand, tgt), taken: M.names[brand], bids: B.bids, buds: B.buds, total: B.total }, paged = M.paged[brand].get(pk);
   let words = [], pages = [], out = [], camps;
   if (goal === 'best') {
     const pick = cbPick(M.words, brand, pk, tgt, B.force, B.drop);
@@ -538,7 +538,7 @@ function cbBuild(M) {
     words = w.in;
     pages = p.in;
     out = w.out.concat(p.out);
-    camps = cbMake(Object.assign({ start: cbStart0(M.S.tgAll, brand, like, tgt, set.bid) }, base), cbPlans(goal, words, pages, set.budget));
+    camps = cbMake(Object.assign({ start: cbStart0(M.S.tgAll, brand, like, tgt, set.bid, base.roof) }, base), cbPlans(goal, words, pages, set.budget));
   }
   const checks = cbChecks({ goal, pk, sizes: S, stockAge: cbStockAge(brand), reading: CB.lm !== 'done', camps, running: M.run[brand], taken: M.taken, brand, paged, quiet });
   return { B, goal, brand, pk, tgt, src: B.tgt ? 'you' : mine ? mine.src : '', prod, words, pages, out, sizes, on: S, camps, checks, ok: checks.every(c => c.ok === true),

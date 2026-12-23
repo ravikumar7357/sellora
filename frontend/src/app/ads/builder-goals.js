@@ -122,11 +122,11 @@ function cbPlans(goal, words, pages, bud) {
 }
 /** What a click costs such ads now, as the bid a word or page without clicks starts with: { auto, phrase, exact, product }. tgs: the keywords and targets of the
  *  model; like(pk): a product of the same kind; none of them: the whole brand; no clicks at all: bid (the setting of the brand). */
-function cbStart0(tgs, brand, like, tgt, bid) {
+function cbStart0(tgs, brand, like, tgt, bid, roof) {
   const out = {}, T = tgs.filter(g => g.brand === brand && !g.bad && g.c > 0);
   [['auto', 'Auto'], ['phrase', 'Phrase'], ['exact', 'Exact'], ['product', 'Product']].forEach(([k, kind]) => {
     const l = T.filter(g => cbKind(g.mt) === kind), near = l.filter(g => g.ai && like(g.ai.pk)), sum = (near.length ? near : l).reduce((t, g) => cbSum(t, g), cbZero());
-    out[k] = sum.c >= CBC.CLICKS ? cbBid({ cpc: sum.sp / sum.c, acos: sum.s > 0 ? sum.sp / sum.s * 100 : null }, tgt) : bid;
+    out[k] = sum.c >= CBC.CLICKS ? cbBid({ cpc: sum.sp / sum.c, acos: sum.s > 0 ? sum.sp / sum.s * 100 : null }, tgt, roof || 0) : bid;
   });
   return out;
 }

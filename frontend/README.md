@@ -612,7 +612,8 @@ had one hidden view ("By target").
   product. The search terms are read then, not when the page opens.
 - **Inventory Guard**, Ready to advertise: a size in no campaign opens the goal New product with that size.
 - **What is offered is what the builder would take**: the same functions decide (`cbWords`, `cbChecks`). Under 30 days of stock or not for sale: the reason instead of
-  a link; ads over the target ACoS: it says so, and with unit costs also a word within its product's own target but over its brand's. An ACoS is judged to a
+  a link; ads over the target ACoS: it says so, and with unit costs also a word within its product's own target but over its brand's. No start bid is raised over the
+  brand's own target (`cbRoof`, as `atgOverOwn` on the other pages) unless the target was typed in the build. An ACoS is judged to a
   tenth of a percent, as it is shown (`atgR`). Stock counts the units in FC transfer, as Inventory Guard does (`cbUnits`). An account that may not open the
   builder sees none of it.
 - **A build that is open already is never replaced without asking**: one begun or changed by a person, or a draft. Add to it, save it as a draft first, open the
