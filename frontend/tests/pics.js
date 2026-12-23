@@ -16,16 +16,18 @@ const WHO = process.argv[2];
   await H.size(1440, 900);
   await H.open('trends', 9000); await sleep(1500);
   // the made-up account five times as big: figures as long as real ones
-  await H.Hm(`(() => { Object.values(TREND.d).forEach(m => Object.values(m).forEach(v => { for (let i = 0; i < v.length; i++) v[i] *= 5; })); tRangePick('30'); })()`);
+  await H.Hm(`(() => { Object.values(TREND.d).forEach(m => Object.values(m).forEach(v => { for (let i = 0; i < v.length; i++) v[i] *= 5; })); T_COPY = true; tRangePick('30'); })()`);
+  if (WHO === 'before') await H.ev(`document.getElementById('tPerf').open = true`);
   await sleep(1200); await walk();
   await pic('30days', { full: true });
   await H.Hm(`tRangePick('y')`); await sleep(1000); await walk();
   await pic('yesterday', { full: true });
   if (WHO === 'after') {
+    await H.Hm(`(() => { T_COPY = false; tRangePick('y'); })()`); await sleep(600);
     await H.click('#tBoxes .adx-moreb'); await sleep(400); await H.ev(`document.getElementById('tBoxes').scrollIntoView({ block: 'center' })`); await sleep(400);
     await pic('more-open');
     await H.click('#tBoxes .adx-moreb'); await sleep(300);
-    await H.Hm(`tRangePick('7')`); await sleep(900);
+    await H.Hm(`(() => { T_COPY = true; tRangePick('7'); })()`); await sleep(900);
     await H.click('#tBoxes [data-k="organicPct"] .adx-v'); await sleep(900);
     await pic('box-pressed');
     await sleep(2500);
@@ -37,7 +39,10 @@ const WHO = process.argv[2];
   await H.Hm(`tRangePick('30')`);
   await H.size(390, 844, true); await sleep(700); await walk();
   await pic('phone', { full: true });
+  if (WHO === 'after') { await H.ev(`document.getElementById('tSide').scrollIntoView({ block: 'center' })`); await sleep(500); await pic('phone-table', { q: 85 }); }
   if (H.errs.length) H.errs.slice(0, 10).forEach(e => console.log('@@JSERR ' + e.slice(0, 300)));
   H.stop();
+  await new Promise(done => process.stdout.write('@@DONE\n', done));
+  await sleep(1500);
   process.exit(0);
 })().catch(e => { console.log('@@ERR ' + (e && e.stack || e)); process.exit(1); });
