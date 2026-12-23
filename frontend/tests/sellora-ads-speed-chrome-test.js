@@ -148,6 +148,8 @@ let H = null;
     ok('…Next: the next 25, none of the first ones', /Rows 26–50 of/.test(await ev(`document.getElementById('campsFoot').textContent`)) && second.filter(x => !/^(Total|All)/.test(x)).every(x => !first.includes(x)), [first.slice(0, 4), second.slice(0, 4)]);
   } else ok('…Next: the next 25', false, 'no pager');
   await go('plc');
+  await ev(`document.querySelector('[data-fold="plc-nightly"]').open = true`);   // a fold since PR 18
+  await sleep(300);
   const pw = () => ev(`(() => { const t = document.getElementById('plcWorst'), p = document.getElementById('plcWorstPg'); return { n: t.tBodies[0].rows.length, pg: p ? p.textContent : '' }; })()`);
   let w = await pw();
   ok('Placement, spend with no orders: 25 rows and its pager', w.n === 25 && /Rows 1–25 of 122/.test(w.pg), w);

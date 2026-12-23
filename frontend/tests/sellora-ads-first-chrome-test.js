@@ -54,13 +54,13 @@ const NEW = "window.SELLORA_BACKEND = { newBackendUrl: location.origin, routes: 
 
 /* each page: what its first screen shows, and what moved into which fold */
 const PAGES = [
-  ['ngram', 'N-Gram Analysis', '#ngTable', {}],
-  ['plc', 'Placement', '#plxTable', { 'plc-boxes': '#plxKpis', 'plc-nightly': '#plcTable, #plcWorst' }],
+  ['ngram', 'N-Gram Analysis', '#paneNgram .pkg .tabulator-row, #ngTable tbody tr', {}],
+  ['plc', 'Placement', '#panePlc .pkg .tabulator-row, #plxTable tbody tr', { 'plc-boxes': '#plxKpis', 'plc-nightly': '#plcTable, #plcWorst' }],
   ['daypart', 'Dayparting', '#paneDaypart .dp-hrs', { 'dp-week': '.dp-heat', 'dp-cal': '#dpCal' }],
   ['invguard', 'Inventory Guard', '#igMain [data-igcard]', { 'ig-more': '[data-igbox="fc"]', 'ig-next': '.ig-fc', 'ig-products': '#igTableSP, #igTable' }],
   ['deals', 'Deal Calendar', '#dPlanTable tbody tr', { 'deals-counts': '#dKpis' }],
   ['yoy', 'Live vs Last Year', '#yoyAns', { 'yoy-against': '#yoyAmzTbl', 'yoy-more': '#yoyCum', 'yoy-trend': '#yoyTrendChart' }],
-  ['ppch', 'PPC History', '#ppchTable', { 'ppch-counts': '#ppchSum' }],
+  ['ppch', 'PPC History', '#panePpch .sta-tcard', { 'ppch-counts': '#ppchSum' }],
 ];
 
 let H = null;
