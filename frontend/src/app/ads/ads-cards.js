@@ -204,7 +204,7 @@ function ovcTypes(el, a) {
   const row = (k, name) => {
     const x = N[k], y = W ? W[k] : null, ac = crdTypeAcos(x), sha = crdTypeShare(x, N.all), r = crdAcos(ac, ADSX.band);
     const none = !(x.sp > 0 || x.s > 0);
-    return `<tr class="ovt-${k}"><th scope="row"><i aria-hidden="true"></i>${name}</th>`
+    return `<tr class="ovt-${k}${none ? ' is-none' : ''}"><th scope="row"><i aria-hidden="true"></i>${name}</th>`
       + `<td class="num" data-l="Ad spend"><b>${none ? '$0' : ovcMoney(x.sp)}</b>${none ? '' : chg(x.sp, y && y.sp, { good: '' })}</td>`
       + `<td class="ovt-sh" data-l="Share of ad spend">${k === 'all' ? '' : `<span class="ovt-bar"><i style="width:${(sha || 0).toFixed(1)}%"></i></span><span>${sha == null ? '—' : sha.toFixed(1) + '%'}</span>`}</td>`
       + `<td class="num" data-l="Ad sales"><b>${none ? '$0' : ovcMoney(x.s)}</b>${none ? '' : chg(x.s, y && y.s, { good: 'up' })}</td>`
