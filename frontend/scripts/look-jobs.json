@@ -1,1 +1,1 @@
-{"1":[["sellora-same-pages-chrome-test.js"]],"2":[["menu-walk.js","pc","light"]],"3":[["menu-walk.js","pc","dark"]],"4":[["menu-walk.js","phone","light"],["menu-walk.js","phone","dark"]],"5":[["sellora-sidebar-chrome-test.js"]],"6":[["sellora-ads-newlook-chrome-test.js"],["sellora-page-fixes-chrome-test.js"]]}
+{"1":[["sellora-same-pages-chrome-test.js"]],"2":[["sellora-sidebar-chrome-test.js"]],"3":[["sellora-ads-builder-chrome-test.js"]],"4":[["sellora-budgets-chrome-test.js"],["sellora-campaigns-chrome-test.js"]],"5":[["sellora-variation-chrome-test.js"]],"6":[]}
