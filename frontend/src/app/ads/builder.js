@@ -305,8 +305,8 @@ function renderBuilder() {
   adsKit(() => pkHashSet('cbuild', cbQuery()));
 }
 /* THE NIGHT'S WORDS (night-list.js), while the figures are read: the boxes and Ready to launch as the server made them last night, less the words a launch or the
- * review list has by now. To look at: ticks and Build come with the figures, a moment later, and so does a start bid that hangs on a unit cost (no
- * tgt then). The other boxes list their words then too. */
+ * review list has by now. To look at: ticks and Build come with the figures, a moment later, and so does a start bid that hangs on a unit cost
+ * (no target is known until then). The other boxes list their words then too. */
 let CB_NIGHT = false;      // the night's words and the review list are in
 function cbNight() {
   if (typeof niteLoad !== 'function') return;
@@ -324,6 +324,7 @@ function cbNightDraw() {
   $('cbAgain').classList.add('hide');
   if (CB.box === 'ready') {
     cbWordsDraw(N.M, N.words);
+    if (N.words.some(w => w.tgt === Infinity)) $('cbBody').innerHTML = $('cbBody').innerHTML.replace(/(data-l="Start bid">)\$0\.00</g, '$1…<');      // (no bid is ever 0: it is not known yet)
     $('cbBody').querySelectorAll('[data-cbgo], [data-cbtick], [data-cball]').forEach(x => { x.disabled = true; });
   } else { $('cbBody').innerHTML = pkLoading('Loading the search terms and keywords…'); $('cbTablePg').innerHTML = ''; }
   return true;
@@ -346,7 +347,7 @@ function cbKindTxt(w) {
 }
 function cbList(M, words) {
   const q = CB.q.toLowerCase().trim(), key = q ? staWordKey(q) : '', k = CB.sort.k, min = Number(CB.min) || 0;
-  const val = w => (k === 'bid' ? (w.why || !w.tgt ? null : cbBid(w, w.tgt)) : w[k]);
+  const val = w => (k === 'bid' ? (w.why ? null : cbBid(w, w.tgt)) : w[k]);
   const hit = w => w.t.includes(q) || (key && w.key.includes(key)) || w.pk.toLowerCase().includes(q) || cbName(M, w.brand, w.pk).toLowerCase().includes(q)
     || (q.length > 5 && [...(M.fam.get(w.brand + '|' + w.pk) || [])].some(a => a.toLowerCase().includes(q)));
   return words.filter(w => (CB.box === 'ready' ? !w.why : w.box === CB.box) && (!CB.pf || w.brand + '|' + w.pk === CB.pf) && (!CB.kind || w.kinds.includes(CB.kind)) && w.o >= min && (!q || hit(w)))
@@ -379,8 +380,8 @@ function cbWordsDraw(M, words) {
     const on = CB.sel.has(w.k), y = cbWhyOf(w.why), can = !w.why || CB_SOFT.includes(w.why);
     return `<tr class="cb-row${on ? ' on' : ''}"><td class="cb-tick">${w.why ? '' : `<input type="checkbox" class="sta-cb" data-cbtick="${cbEsc(w.k)}"${on ? ' checked' : ''} aria-label="Pick ${cbEsc(w.t)}">`}</td>`
       + `<td class="cb-w"><b>${cbEsc(w.t)}</b><small>${cbEsc(cbName(M, w.brand, w.pk))} · ${staBrandName(w.brand)}</small></td><td class="cb-f" data-l="Found in">${cbKindTxt(w)}</td>`
-      + `<td class="num" data-l="Orders"><b>${staInt(w.o)}</b></td><td class="num" data-l="Sales">${staMoney0(w.s)}</td><td class="num" data-l="ACoS"><span class="${w.acos == null ? '' : !w.tgt || w.acos <= w.tgt ? 'cb-good' : 'cb-over'}">${staPct(w.acos)}</span></td>`
-      + `<td class="num" data-l="Campaigns now">${staInt(w.cps)}</td><td class="num" data-l="Start bid">${w.why ? '—' : w.tgt ? staMoney(cbBid(w, w.tgt)) : '…'}</td>`
+      + `<td class="num" data-l="Orders"><b>${staInt(w.o)}</b></td><td class="num" data-l="Sales">${staMoney0(w.s)}</td><td class="num" data-l="ACoS"><span class="${w.acos == null ? '' : w.acos <= w.tgt ? 'cb-good' : 'cb-over'}">${staPct(w.acos)}</span></td>`
+      + `<td class="num" data-l="Campaigns now">${staInt(w.cps)}</td><td class="num" data-l="Start bid">${w.why ? '—' : staMoney(cbBid(w, w.tgt))}</td>`
       + `<td class="cb-next">${w.why ? `<span class="cb-why" title="${cbEsc(y[2])}">${y[1]}</span>` : ''}${can ? `<button type="button" class="sta-btn sm" data-cbgo="${cbEsc(w.k)}" aria-label="Build with ${cbEsc(w.t)}">Build</button>` : ''}</td></tr>`;
   };
   const all = shown.filter(w => !w.why), allOn = !!all.length && all.every(w => CB.sel.has(w.k)), off = CB.q || CB.pf || CB.kind || CB.min;
@@ -395,7 +396,7 @@ function cbWordsDraw(M, words) {
 function cbRuleTxt(words) {
   if (CB.box !== 'ready') return cbEsc(CB_BOXES.find(b => b[0] === CB.box)[3]) + ' At least one order.';
   const t = [...new Set(words.filter(w => !w.why).map(w => w.tgt))];
-  return `${CBC.ORDERS} orders, ${CBC.CLICKS} clicks, ACoS ${t.length === 1 && t[0] ? `${t[0]}% or less` : t.length ? 'at or under each product\'s target' : `${CBC.TGT}% or less`}, in season, no exact keyword running.`;
+  return `${CBC.ORDERS} orders, ${CBC.CLICKS} clicks, ACoS ${t.length === 1 && Number.isFinite(t[0]) ? `${t[0]}% or less` : t.length ? 'at or under each product\'s target' : `${CBC.TGT}% or less`}, in season, no exact keyword running.`;
 }
 // The words ticked, by product: a build is always one product.
 function cbSelHtml(M) {
