@@ -30,12 +30,13 @@ function shifted(R, skew) {
     get: (T, k) => (k === 'now' ? now : Reflect.get(T, k)),
   });
 }
-const START = Real.now(), SKEW = sixAM(START) - START;
-globalThis.Date = shifted(Real, SKEW);
+const OLD = !!process.env.OLD_CLOCK;   // SIDE BRANCH ONLY: the machine's own clock, as on main
+const START = Real.now(), SKEW = OLD ? 0 : sixAM(START) - START;
+if (!OLD) globalThis.Date = shifted(Real, SKEW);
 // (performance.timeOrigin is read as a time of day by ads-dates.js: the same clock)
 const PAGE = `(() => {
   const SKEW = ${SKEW}, from = performance.timeOrigin;
   globalThis.Date = (${shifted})(Date, SKEW);
   Object.defineProperty(performance, 'timeOrigin', { configurable: true, get: () => from + SKEW });
 })();`;
-module.exports = { SKEW, PAGE, sixAM, inPT, shifted };
+module.exports = { SKEW, PAGE: OLD ? '' : PAGE, sixAM, inPT, shifted };

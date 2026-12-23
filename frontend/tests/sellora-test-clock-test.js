@@ -8,8 +8,12 @@ const Real = Date;
 const { SKEW, PAGE, sixAM, inPT, shifted } = require('./sellora-test-clock.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + JSON.stringify(extra).slice(0, 400) : '')); } };
+<<<<<<< HEAD
 const H = 3600e3, ZONES = ['America/Los_Angeles', 'UTC', 'Asia/Kolkata'];
 const dayIn = (tz, ms) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(ms);
+=======
+const H = 3600e3, ZONES = ['America/Los_Angeles', 'UTC', 'Asia/Kolkata'].map(timeZone => new Intl.DateTimeFormat('en-CA', { timeZone }));
+>>>>>>> ads/tests-clock
 
 console.log('== where a run starts ==');
 {
@@ -19,12 +23,21 @@ console.log('== where a run starts ==');
   ok('one second after: the same', at('2026-12-23T08:00:01Z') === '2026-12-23T14:00:00.000Z');
   ok('in summer midnight is an hour earlier', at('2026-07-10T06:59:59Z') === '2026-07-09T13:00:00.000Z' && at('2026-07-10T07:00:00Z') === '2026-07-10T13:00:00.000Z');
   ok('the two days the clocks change', at('2026-03-08T20:00:00Z') === '2026-03-08T13:00:00.000Z' && at('2026-11-01T20:00:00Z') === '2026-11-01T14:00:00.000Z', [at('2026-03-08T20:00:00Z'), at('2026-11-01T20:00:00Z')]);
+<<<<<<< HEAD
   // every half hour of two years, and the seconds around each California midnight
   const bad = [];
   for (let t = Real.parse('2026-01-01T00:00:00Z'); t < Real.parse('2028-01-01T00:00:00Z'); t += H / 2) {
     for (const ms of [t - 1000, t, t + 1000]) {
       const s = sixAM(ms), day = inPT(ms).day;
       if (!s || inPT(s).hour !== 6 || !ZONES.every(z => dayIn(z, s - 4 * H) === day && dayIn(z, s + 4 * H) === day)) bad.push(new Real(ms).toISOString());
+=======
+  // every hour of two years, and the seconds just before and after it (so every midnight there)
+  const bad = [];
+  for (let t = Real.parse('2026-01-01T00:00:00Z'); t < Real.parse('2028-01-01T00:00:00Z'); t += H) {
+    for (const ms of [t - 1000, t, t + 1000]) {
+      const s = sixAM(ms), day = inPT(ms).day;
+      if (!s || inPT(s).hour !== 6 || !ZONES.every(z => z.format(s - 4 * H) === day && z.format(s + 4 * H) === day)) bad.push(new Real(ms).toISOString());
+>>>>>>> ads/tests-clock
     }
   }
   ok('any moment of 2026 and 2027: that day in California, London and India alike, four hours or more from every midnight', !bad.length, bad.slice(0, 5));

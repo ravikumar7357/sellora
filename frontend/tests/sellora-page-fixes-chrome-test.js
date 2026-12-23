@@ -106,6 +106,7 @@ let H = null;
   await ev('window.scrollTo(0, 0)');
 
   console.log('== nothing saved, nothing outside ==');
+  console.log('  WRITES w0=' + w0 + ' now=' + await ev('JSON.stringify(window.__FB.writes)'));
   ok('no write to the database from any of this', (await writes0()) === w0 || (await writes0()) === 0, await writes0());
   ok('no change sent to the backend (reads only)', !LOG.some(x => x.method === 'POST' && x.body && /save|apply|send|upload/i.test(JSON.stringify(x.body).slice(0, 200))), JSON.stringify(LOG.filter(x => x.method === 'POST').slice(0, 3)));
   ok('no page error', !errs.length, errs.join(' | '));
