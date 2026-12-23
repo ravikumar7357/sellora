@@ -20,8 +20,10 @@ const ACAL = { deals: null, p: null, hosts: new Set(), open: null };
  *  is there anything to see before them } */
 function acalModel(o) {
   const all = dscModel({ T: o.T, brand: o.brand, metric: 'sales', weeks: ACAL_WEEKS * (o.page + 1), today: o.today, events: o.events || new Map() }).rows.slice(0, ACAL_WEEKS);
-  const top = all.reduce((m, r) => r.days.reduce((n, x) => Math.max(n, x.v || 0), m), 0);
-  const rows = all.map(r => ({ start: r.start, days: r.days.map(x => ({ d: x.d, h: top > 0 && x.v ? x.v / top : 0, x: x.x, off: x.d > o.max || (!!o.min && x.d < o.min), event: x.event, month: x.d.slice(8) === '01' ? DSC_MON[Number(x.d.slice(5, 7)) - 1] : '' })) }));
+  // the shade runs from the slow days shown to the busy ones (a tenth of them left out at each end, so one Prime Day does not pale all others)
+  const v = all.flatMap(r => r.days).map(x => x.v || 0).filter(x => x > 0).sort((a, b) => a - b), lo = v[Math.floor(v.length * 0.1)] || 0, hi = v[Math.ceil(v.length * 0.9) - 1] || 0;
+  const shade = x => (hi > lo ? 0.08 + 0.92 * Math.max(0, Math.min(1, (x - lo) / (hi - lo))) : 0.5);
+  const rows = all.map(r => ({ start: r.start, days: r.days.map(x => ({ d: x.d, h: x.v > 0 ? shade(x.v) : 0, x: x.x, off: x.d > o.max || (!!o.min && x.d < o.min), event: x.event, month: x.d.slice(8) === '01' ? DSC_MON[Number(x.d.slice(5, 7)) - 1] : '' })) }));
   const first = rows[0].days[0].d;
   return { rows, first, last: rows[rows.length - 1].days[6].d, older: !o.min || first > o.min };
 }
@@ -186,6 +188,7 @@ function acalAttach(box, from, to, o) {
   b.className = 'ghost acal-btn';
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg><span>Calendar</span>';
   b.title = 'Pick the dates on the sales calendar: the darker the day, the more it sold';
+  b.setAttribute('aria-label', 'Sales calendar');
   b.setAttribute('aria-haspopup', 'dialog');
   b.setAttribute('aria-expanded', 'false');
   const pop = document.createElement('div');
@@ -225,6 +228,8 @@ function acalAttach(box, from, to, o) {
     pop.style.left = '0px';
     pop.style.left = Math.min(0, document.documentElement.clientWidth - 8 - pop.getBoundingClientRect().right) + 'px';
     acalFocus(host, host.__acal.focus);
+    // …and all of it on screen: the page moves up as much as the calendar goes past the window's foot
+    if (pop.getBoundingClientRect().bottom > innerHeight && pop.scrollIntoView) pop.scrollIntoView({ block: 'nearest' });
   };
   b.addEventListener('click', () => { if (pop.hidden) el.__acalOpen(); else close(); });
   document.addEventListener('click', e => { if (!pop.hidden && e.target.isConnected && !el.contains(e.target)) close(true); }, true);

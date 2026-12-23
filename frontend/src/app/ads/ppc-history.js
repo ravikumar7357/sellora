@@ -504,8 +504,8 @@ function ppchDrawItems(items, total, loading) {
         <div class="sta-under">${staBadge(staBrandName(m.brand), 'brand-' + m.brand)}${staBadge(m.kindName)}</div></div></td>
       <td class="ppch-what">${m.ch.text ? staEsc(m.ch.text) : staDash}</td>
       <td>${ppchChip(x)}<small class="sta-s" title="Added ${staEsc(ppchWhen(add.t || x.at))} by ${staEsc(ppchName(add))}">${staInt(m.trail.length)} step${m.trail.length === 1 ? '' : 's'} since ${staEsc(staDay(add.t || x.at))}</small></td>
-      <td>${staEsc(ppchVerb(last))}<small class="sta-s ppch-when">${staEsc(ppchWhen(last.t))}</small></td>
       ${adsKit(() => rslCell(m)) || '<td></td>'}
+      <td>${staEsc(ppchVerb(last))}<small class="sta-s ppch-when">${staEsc(ppchWhen(last.t))}</small></td>
       <td>${ppchPerson1(last, true)}</td>
       ${ppchCampCell(x)}
       <td>${ppchGoBtn(m)}</td></tr>`;
@@ -515,7 +515,7 @@ function ppchDrawItems(items, total, loading) {
       + `${e.sys ? '' : ` · <span class="ppch-dev">${staEsc(ppchDevName(e))}${ppchDevBrowser(e) ? ` (recorded with ${staEsc(ppchDevBrowser(e))})` : ''}${ppchDevMine(e) ? ' · this device' : ''}</span>`}${e.note ? ` · <span class="sta-bad">${staEsc(e.note)}</span>` : ''}</li>`).join('');
     return row + `<tr class="ppch-steps" id="ppchS-${staEsc(m.id)}"><td colspan="${COLS}">${adsKit(() => rslMore(m))}<ol class="ppch-tl" aria-label="Steps of ${staEsc(m.label)}">${tl}</ol></td></tr>`;
   }).join('');
-  $('ppchTable').innerHTML = `<thead><tr><th class="sta-stick">Change</th><th>What changes</th><th>Status</th><th>Last step</th><th title="The whole campaign, 14 days before the change against the 14 days after">Result</th><th title="The person, their login and their device">By · device</th>
+  $('ppchTable').innerHTML = `<thead><tr><th class="sta-stick">Change</th><th>What changes</th><th>Status</th><th title="The whole campaign, 14 days before the change against the 14 days after">Result</th><th>Last step</th><th title="The person, their login and their device">By · device</th>
     <th>Campaign · ad group</th><th><span class="sta-dash">Open</span></th></tr></thead><tbody>`
     + (body || ppchEmpty(COLS, loading, total)) + '</tbody>';
   ppchFoot(items.length, 'changes', 'newest step first');

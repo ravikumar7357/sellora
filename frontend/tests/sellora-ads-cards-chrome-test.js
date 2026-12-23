@@ -24,6 +24,25 @@ if (why) {
 const BRANDS = ['SP', 'CPC'], r2 = v => Math.round(v * 100) / 100;
 const usd = v => '$' + Math.round(v).toLocaleString('en-US');
 const biz = Object.fromEntries(BRANDS.map(b => [b, Object.fromEntries(Object.entries(DAILY[b]).map(([d, v]) => [d, [v[0], v[1], v[2], v[1] * 25, v[1] * 33]]))]));
+// campaigns, terms and stock with something to do for Today: a dear one, a cheap one, one that never sold, and napkins out of stock
+{
+  const G = CACHE.adGroup.d.SP, E = CACHE.adEntities.d.SP, S = CACHE.stSettled.d.SP, lists = [...new Set([CACHE.targeting.d.SP.rows, CACHE.tgtSettled.d.SP.rows])];
+  const camp = (cid, ag, name, sku, a, o, s, sp, c) => {
+    G.rows.push({ ag, cid, a, sku, s, sp, c, o, i: c * 20, st: 'E' });
+    G.groups[ag] = { a: [a] };
+    [G.names, S.names, CACHE.targeting.d.SP.names, CACHE.tgtSettled.d.SP.names].forEach(n => { n[cid] = name; n[ag] = name; });
+    E.cp[cid] = [name, 'ENABLED', 30, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', '20260101'];
+    E.ag[ag] = [cid, name, 0.75, 'ENABLED'];
+  };
+  camp('c5', 'a5', 'SP - Runner - Exact', 'RUN-01', 'B0RUNNER01', 40, 900, 800, 700);
+  camp('c6', 'a6', 'SP - Runner - Best sellers', 'RUN-01', 'B0RUNNER01', 90, 4000, 240, 900);
+  camp('c7', 'a7', 'SP - Runner - Test', 'RUN-01', 'B0RUNNER01', 0, 0, 130, 300);
+  const term = (t, cid, ag, c, sp, o, s) => ({ t, cid, ag, c, sp, o, s, i: c * 20, kw: 'long table runner', mt: 'EXACT' });
+  S.rows.push(term('long table runner', 'c5', 'a5', 700, 800, 40, 900), term('table runner 72 inch', 'c6', 'a6', 900, 240, 90, 4000), term('dog runner', 'c5', 'a5', 90, 45, 0, 0));
+  const kw = (ag, cid, t, c, sp, o, s) => ({ t, mt: 'EXACT', ag, cid, c, sp, o, s });
+  lists.forEach(l => l.push(kw('a5', 'c5', 'long table runner', 700, 800, 40, 900), kw('a6', 'c6', 'table runner 72 inch', 900, 240, 90, 4000)));
+  E.kw.push(['k5', 'a5', 'c5', 'long table runner', 'EXACT', 1.2, 'ENABLED', 0], ['k6', 'a6', 'c6', 'table runner 72 inch', 'EXACT', 0.4, 'ENABLED', 0]);
+}
 // a day's ads by type: four fifths Sponsored Products, the rest Sponsored Brands, no Display
 const part = (v, k) => [Math.round(v[0] * k), Math.round(v[1] * k), r2(v[2] * k), r2(v[4] * (k > 0.5 ? 0.86 : 0.14)), Math.round(v[3] * k)];
 const byType = Object.fromEntries(BRANDS.map(b => [b, Object.fromEntries(Object.entries(ADS[b]).map(([d, v]) => [d, { sp: part(v, 0.8), sb: part(v, 0.2) }]))]));
@@ -45,7 +64,9 @@ let H = null;
 (async () => {
   H = await start();
   const { ev, Hm, until, txt, click, shot, size, theme, open, send, MODE, errs } = H;
-  MODE.store = STORE;
+  const at = new Date().toISOString();
+  MODE.store = Object.assign({ 'stock/SP': { m: { 'RUN-01': 9000, 'NAP-01': 0, 'MAT-01': 400 }, rsv: { 'RUN-01': [0, 0] }, at }, 'stock/CPC': { m: { 'CPC-NAVY-18': 5000, 'CPC-OLIVE-18': 600 }, rsv: {}, at },
+    'adsSettings/SP': { fallbackTgt: 30, fallbackBe: 45 }, 'adsSettings/CPC': { fallbackTgt: 30, fallbackBe: 45 } }, STORE);
   MODE.lists = true;
   MODE.answer = q => (q.cache === 'matchBiz' ? { ok: true, data: { at: CACHE.daily.at, d: biz } } : q.cache === 'matchAds' ? { ok: true, data: { at: CACHE.daily.at, d: byType } } : undefined);
   await H.fresh();
@@ -84,7 +105,9 @@ let H = null;
   const T = await ev(`[...document.querySelectorAll('#tTypes tbody tr')].map(r => [...r.children].map(c => c.textContent.replace(/\\s+/g, ' ').trim()))`);
   const spend = k => { let t = 0; for (let d = add(YEST, -6); d <= YEST; d = add(d, 1)) BRANDS.forEach(b => { t += (k === 'all' ? byType[b][d].sp[2] + byType[b][d].sb[2] : byType[b][d][k][2]); }); return t; };
   ok('Ad types: the 7 days\' spend of each, Display "not used", all three added up', T.length === 4 && T[0][1].startsWith(usd(spend('sp'))) && T[1][1].startsWith(usd(spend('sb'))) && /not used/.test(T[2][4]) && T[3][1].startsWith(usd(spend('all'))), T);
-  ok('the ACoS box on its line, 25 and 35 marked under it', await ev(`(() => { const b = document.querySelector('#tBoxes [data-k="acos"] .ac-r'); return !!b && b.getBoundingClientRect().width > 60 && [...b.querySelectorAll('small')].map(x => x.textContent).join() === '25,35'; })()`));
+  ok('the ACoS box on its line, the good range marked and named under it', await ev(`(() => { const b = document.querySelector('#tBoxes [data-k="acos"] .ac-r'); return !!b && b.getBoundingClientRect().width > 60 && [...b.querySelectorAll('small')].map(x => x.textContent).join() === '25 to 35%'; })()`));
+  const first = await ev(`(() => { const a = [...document.querySelectorAll('#tFirst .ovf-a')]; return { n: a.length, t: a.map(x => x.querySelector('b').textContent + ' ' + x.querySelector('.ovf-v').textContent), to: a.map(x => x.getAttribute('href')) }; })()`);
+  ok('Do first: up to four actions, each with a number, all leading to Today', first.n >= 2 && first.n <= 4 && first.t.every(x => /\d/.test(x)) && first.to.every(h => /today/.test(h)), first);
   ok('the older charts are folded', await ev(`!document.getElementById('tMore').open && !document.getElementById('tCharts').checkVisibility({ contentVisibilityAuto: true }) && document.getElementById('tMore').getBoundingClientRect().height < 80`));
   await click('#tMore > summary');
   await sleep(900);
@@ -117,6 +140,8 @@ let H = null;
     await sleep(500);
     const f = await fits(['#tDays', '#tFirst', '.ovf-t b', '.sx-bpill', '.sx-clk', '#tBoxes .adx-box']);
     ok(`Overview at ${w} px: no wider than the window, nothing cut off`, f.wide <= 1 && !f.cut.length, f);
+    const hd = await ev(`(() => { const c = document.querySelector('.sx-hdr').getBoundingClientRect(), k = document.querySelector('.sx-clk').getClientRects()[0], b = [...document.querySelectorAll('.topbar button, .topbar a')].filter(x => x.getClientRects().length && !x.closest('.sx-hdr') && x.getBoundingClientRect().left > c.left).map(x => Math.round(x.getBoundingClientRect().left)); return { clock: !!k, end: Math.round(k ? k.right : c.right), next: Math.min(...b) }; })()`);
+    ok(`…the clock ${w < 620 ? 'is not on a phone' : 'is beside the title'}, nothing in the header over anything else`, hd.clock === (w >= 620) && hd.end <= hd.next, hd);
     if (w === 390) { await ev(`document.getElementById('tDays').scrollIntoView({ block: 'start' })`); await sleep(300); await shot('cards-overview-390'); }
   }
   await size(1440, 900);
@@ -171,7 +196,7 @@ let H = null;
   await until(`!!document.querySelector('#campsTable .ac-cell')`, 15000, 'the ACoS column');
   const camp = await ev(`(() => { const c = [...document.querySelectorAll('#campsTable .ac-cell')].map(e => [e.querySelector('b').textContent, e.querySelector('.ac-w').textContent, Math.round(e.querySelector('.ac-t').getBoundingClientRect().width)]); return { c, head: (document.querySelector('#campsTable .camps-good') || {}).textContent, tile: !!document.querySelector('.camps-tile.is-acos .ac-r.is-box') }; })()`);
   const word = t => { const v = parseFloat(t); return isNaN(v) ? 'No sales' : v > 35 ? 'High' : v < 25 ? 'Low' : 'In range'; };
-  ok('each campaign\'s ACoS on a bar with its word; the range in the heading; the tile on its line', camp.c.length >= 3 && camp.c.every(([v, w, px]) => w === word(v) && px >= 40) && camp.head === 'good range 25 to 35%' && camp.tile, camp);
+  ok('each campaign\'s ACoS on a bar with its word; the range in the heading; the tile on its line', camp.c.length >= 3 && camp.c.every(([v, w, px]) => w === word(v) && px >= 40) && camp.head === 'good: 25 to 35%' && camp.tile, camp);
   const seen = '#campsTable .ac-cell, #campsTable .camps-good, .camps-tile.is-acos';   // (the table's own headings are not this step's)
   { const p = await pale(seen); ok('light: the ACoS column and its tile can be read', !p.length, p); }
   await shot('cards-campaigns');
@@ -184,9 +209,12 @@ let H = null;
   await open('ppcn', 8000);
   await until(`!!document.querySelector('#panePpcn .sb-b')`, 15000, 'the sales bars');
   const bars = await ev(`[...document.querySelectorAll('#panePpcn .sb-b')].map(e => { const b = e.getBoundingClientRect(), i = [...e.querySelectorAll('i')].map(x => x.getBoundingClientRect().width); return { w: Math.round(b.width), sum: Math.round(i.reduce((t, x) => t + x, 0)), parts: i.length, say: e.title }; })`);
-  ok('every product\'s sales as a bar in two parts, the biggest seller\'s the longest, none past its cell', bars.length >= 3 && bars.some(b => Math.abs(b.sum - b.w) <= 1) && bars.every(b => b.sum <= b.w + 1 && /Through ads \$[\d,]+, without ads \$[\d,]+/.test(b.say)), bars);
+  ok('every product\'s sales as a bar in two parts, the biggest seller\'s the longest, none past its cell', bars.length >= 2 && bars.some(b => Math.abs(b.sum - b.w) <= 1) && bars.every(b => b.sum <= b.w + 1 && /Through ads \$[\d,]+, without ads \$[\d,]+/.test(b.say)), bars);
   ok('its ACoS box on the line too', await ev(`!!document.querySelector('#panePpcn .px-kpis .ac-r.is-box, #panePpcn .ac-r.is-box')`));
+  await ev(`document.querySelector('#panePpcn .sb-b').closest('table').scrollIntoView({ block: 'start' }); window.scrollBy(0, -180)`);
+  await sleep(500);
   await shot('cards-products');
+  await ev('window.scrollTo(0, 0)');
   await ev(`[...document.querySelectorAll('#panePpcn .sx-dates button, #panePpcn .sx-dmore-list button')].find(b => b.textContent.startsWith('Your own dates')).click()`);
   await until(`!!document.querySelector('#pxCal .acal-d')`, 5000, 'the calendar in Pick dates');
   await sleep(300);

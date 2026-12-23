@@ -297,7 +297,7 @@ function campsRange(v, box) {
   return adsKit(() => {
     const x = crdAcos(v, ADSX.band), w = `<small class="ac-w${x ? ' is-' + x.k : ''}">${x ? x.t : 'No sales'}</small>`;
     return box ? `<span class="camps-tr">${adsRange(v, { band: ADSX.band, box: true })}${w}</span>`
-      : `<span class="ac-cell">${adsRange(v, { band: ADSX.band })}<b>${v == null ? '—' : staPct(v)}</b>${w}</span>`;
+      : `<span class="ac-cell">${adsRange(v, { band: ADSX.band })}<span class="ac-n"><b>${v == null ? '—' : staPct(v)}</b>${w}</span></span>`;
   }) || '';
 }
 // The tiles above the table: the row the level opens (or the brands' total), its figures.
@@ -355,7 +355,7 @@ function campsFootHtml(L, IX, shown, total) {
   return count + more;
 }
 // Under the ACoS heading: the range its bars mark.
-const campsGood = () => (typeof ADSX === 'undefined' ? '' : `<small class="camps-good">good range ${ADSX.band.low} to ${ADSX.band.high}%</small>`);
+const campsGood = () => (typeof ADSX === 'undefined' ? '' : `<br><small class="camps-good">good: ${ADSX.band.low} to ${ADSX.band.high}%</small>`);
 // The whole level as a table.
 function campsTableHtml(L) {
   const lvl = L.level, cols = campsCols(lvl), rows = campsRows(L), pg = pkPage(rows.length, CAMPS.pg, ADS_ROWS);
