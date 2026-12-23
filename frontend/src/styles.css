@@ -9199,7 +9199,9 @@
     #panePlaudit.is-range #plPeriod{display:contents}              /* the two dates of a custom range: first in row 2 */
     #panePlaudit .plr-range{order:2}
   }
-  @container plrbar (max-width:1240px){
+  /* each width below is what row 1 needs in Inter, plus a little. A check that blocks outside addresses draws other letters: Segoe UI on a
+     Windows PC (narrower), DejaVu Sans on GitHub (a little wider) */
+  @container plrbar (max-width:1340px){
     #panePlaudit .sdx-seg button{padding:0 6px;font-size:12.5px}
     #panePlaudit :is(.plr-slot,.plr-filt,.plw-bar){gap:6px}
     #panePlaudit .vins-pick{padding:0 22px 0 9px;background-position:right 7px center;font-size:12.5px;max-width:148px}
@@ -9208,9 +9210,12 @@
     #panePlaudit #plPick{max-width:132px}
   }
   /* a small laptop: Snapshot's period picker starts row 2 */
-  @container plrbar (min-width:760px) and (max-width:1036px){
+  @container plrbar (min-width:760px) and (max-width:1110px){
     #panePlaudit:not(.is-wbw) #plPeriod{display:contents}
     #panePlaudit:not(.is-wbw) #plPick{order:2}
+  }
+  @container plrbar (min-width:760px) and (max-width:1036px){
+    #panePlaudit .sdx-seg button{padding:0 4px}
     #panePlaudit:not(.is-wbw) .plr-acts .sdx-btn{padding:0 10px}
     #panePlaudit:not(.is-wbw) .plr-acts .sdx-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
     #panePlaudit.is-wbw :is(#plType,#plCat,#plwM){max-width:128px}
@@ -9250,7 +9255,8 @@
   #panePlaudit .vins-jump button[aria-pressed="true"]{background:var(--sx-blue);color:var(--sx-on-blue)}
   #panePlaudit .vins-jump button[aria-pressed="true"] b{color:inherit}
   #panePlaudit .vins-jump button:disabled{opacity:.5;cursor:default}
-  #panePlaudit .plr-tools{display:flex;align-items:center;gap:8px}
+  /* at the right also on a line of its own: the Columns panel opens to the left, and from the left end it went under the menu */
+  #panePlaudit .plr-tools{display:flex;align-items:center;gap:8px;margin-left:auto}
   .plr-colsbox{position:relative;display:inline-flex}
   .plr-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:340px;max-height:min(70vh,560px);overflow:auto;padding:14px 16px;background:var(--sx-card);border:1px solid var(--sx-line);border-radius:20px;box-shadow:var(--sx-shadow);text-align:left;font-size:13px}
   .plr-pop-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
@@ -9439,7 +9445,7 @@
     #panePlaudit #plMsg{right:16px;max-width:calc(100% - 32px)}
     #panePlaudit .plw-sum{padding:18px 18px 14px}
     #panePlaudit .plw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-    #panePlaudit .plr-tools{flex-wrap:wrap}
+    #panePlaudit .plr-tools{flex-wrap:wrap;margin-left:0}
     #panePlaudit .plr-wrap{max-height:calc(100vh - var(--sdx-top,0px) - 48px);min-height:360px;border-radius:18px}
     #panePlaudit{--plr-pic:32px}
     .plr-t{font-size:12.5px}
