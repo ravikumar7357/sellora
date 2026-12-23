@@ -628,28 +628,35 @@ function faLiveAfterSend(it, now) {
   if (typeof liWsStoreSave === 'function') liWsStoreSave();
 }
 /* ----- the change records: listingrules/fixlog — History and Put back ----- */
-async function faLogLoad() {
-  if (FA.log || FA.logLoading) return FA.log;
-  FA.logLoading = true;
+function faLogLoad() {
+  if (FA.log) return Promise.resolve(FA.log);
+  // one read for whoever asks meanwhile (faLogAdd must wait for it)
+  if (!FA.logLoading) FA.logLoading = faLogRead().finally(() => { FA.logLoading = false; faRedraw(); });
+  return FA.logLoading;
+}
+async function faLogRead() {
   try {
     const snap = await getDoc(doc(db, 'listingrules', 'fixlog'));
     FA.log = snap.exists() ? (snap.data().rows || []) : [];
     FA.logErr = '';
+    listRead('listingrules/fixlog');
   } catch (e) {
     FA.log = [];
     FA.logErr = String((e && e.message) || e);
   }
-  FA.logLoading = false;
-  faRedraw();
   return FA.log;
 }
 async function faLogAdd(rows) {
+  // a record that could not be read is asked for once more; what was sent meanwhile (mine) goes on top of it
+  const mine = FA.logErr ? FA.log || [] : [];
+  if (FA.logErr) FA.log = null;
   if (!FA.log) await faLogLoad();
-  FA.log = rows.concat(FA.log).slice(0, FA_LOG_MAX);
+  FA.log = rows.concat(mine, FA.log).slice(0, FA_LOG_MAX);
   return faLogSave();
 }
 async function faLogSave() {
   try {
+    listMustBeRead('listingrules/fixlog');      // never over a record that did not load (core/save-errors.js)
     await setDoc(doc(db, 'listingrules', 'fixlog'), { rows: FA.log, at: serverTimestamp() });
     return '';
   } catch (e) {

@@ -141,7 +141,7 @@ async function loadWeekly_() {
   // --- the store ---
   try {
     const meta = await getDoc(doc(db, 'audit', 'weekly'));
-    if (!meta.exists()) return;
+    if (!meta.exists()) return loadWeeklyLog();
     const d = meta.data();
     WEEKLY.weeks = d.weeks || [];
     WEEKLY.at = d.at || '';
@@ -158,10 +158,14 @@ async function loadWeekly_() {
     }
     WEEKLY.rows = rows;
   } catch (e) { /* nothing stored yet, or no read access */ }
-  // --- the change log ---
+  return loadWeeklyLog();
+}
+// The change log, read with the store above (also when there is no store yet).
+async function loadWeeklyLog() {
   try {
     const l = await getDoc(doc(db, 'audit', 'weeklylog'));
     if (l.exists()) W_LOG = l.data().entries || [];
+    listRead('audit/weeklylog');
   } catch (e) { /* same */ }
 }
 // Write WEEKLY to Firestore: the rows in weeklyrows/n chunks of W_CHUNK ASINs, then audit/weekly.
@@ -192,6 +196,7 @@ async function saveWeekly() {
 }
 // Write the change log to audit/weeklylog.
 async function saveWeeklyLog() {
+  listMustBeRead('audit/weeklylog');            // never over a log that did not load (core/save-errors.js)
   await setDoc(doc(db, 'audit', 'weeklylog'),
     { entries: W_LOG, n: W_LOG.length, by: ME.email, saved: serverTimestamp() });
 }

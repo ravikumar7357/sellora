@@ -49,6 +49,7 @@ function setup(opts) {
   C.SP.log = [];
   C.SP.today = opts.today || JUL;
   C.FA.log = [];
+  C.listRead('listingrules/fixlog');   // read, and empty: else a save is refused (core/save-errors.js)
   ['SP', 'CPC'].forEach(b => { C.LI_WS.schema[b].NAPKIN = { at: Date.now(), ok: opts.specs || [], hl: { none: true } }; });
   const now = Date.now();
   const cat = {};
