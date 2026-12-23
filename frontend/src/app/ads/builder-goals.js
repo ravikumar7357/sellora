@@ -16,8 +16,8 @@
  * A PAGE is a product page: the search term "b0…" of Amazon's report, or an ASIN typed. { k: 'a:' + ASIN, a, who: 'own' | 'sister' | 'comp' | '' (typed),
  *   o, c, sp, s, acos, cpc, day }.
  * START BIDS: a word or page with clicks as in builder-calc.js; one without starts from what such ads cost the brand now on products of the same kind
- *   (cbStart0), else from Inventory Guard's bid for a new campaign. BUDGET: the same rule; a campaign whose words cost nothing yet gets
- *   Inventory Guard's budget for a new campaign.
+ *   (cbStart0), else from Inventory Guard's bid for a new campaign. BUDGET: the same rule; a campaign whose words cost nothing yet, and both of a new
+ *   product (what its words cost is other products' money), get Inventory Guard's budget for a new campaign.
  * Main functions: cbIdeas, cbOwnWords, cbPages, cbPageMap, cbPickPages, cbPlans, cbBlocks, cbStart0, cbAsins. */
 
 const cbTokens = t => { const n = staNorm(t); return n ? n.split(' ') : []; };
@@ -116,7 +116,7 @@ const cbAsins = s => [...new Set((String(s || '').toUpperCase().match(/\bB0[A-Z0
 
 /** The campaigns a goal makes, as cbMake wants them. X: { goal, words, pages }; bud: the budget of a new campaign with nothing to go by. */
 function cbPlans(goal, words, pages, bud) {
-  if (goal === 'new') return [{ key: 'auto', type: 'auto', name: 'find words', title: 'Auto campaign', neg: cbBlocks(words), bud }].concat(words.length ? [{ key: 'phrase', type: 'phrase', name: 'find words', title: 'Phrase campaign', words, bud }] : []);
+  if (goal === 'new') return [{ key: 'auto', type: 'auto', name: 'find words', title: 'Auto campaign', neg: cbBlocks(words), bud }].concat(words.length ? [{ key: 'phrase', type: 'phrase', name: 'find words', title: 'Phrase campaign', words, bud, first: true }] : []);
   const W = words.length ? [{ key: 'brand', type: 'exact', name: 'own brand', title: 'Your brand words', words, bud }] : [];
   return W.concat(pages.length ? [{ key: 'pages', type: 'product', name: goal === 'rivals' ? 'rivals' : 'own pages', title: goal === 'rivals' ? 'Rivals\' pages' : 'Your product pages', pages, bud }] : []);
 }

@@ -194,7 +194,8 @@ function cbCamps(o) {
 }
 /**
  * Campaigns from their plans, for every goal: [{ key, type ('exact' | 'phrase' | 'auto' | 'product'), name (the last part of its name), title (on screen, when it
- * is another), own (one strong word), words, pages, neg: what it blocks [{ t, mt }], bud (its budget while its words cost nothing yet) }].
+ * is another), own (one strong word), words, pages, neg: what it blocks [{ t, mt }], bud (its budget while its words cost nothing yet), first: they cost this
+ * product nothing yet }].
  * → [{ key, type, own, label, n (its name at Amazon), words: [{ w, t, bid }], pages: [{ w, a, bid }], neg, day (what they cost a day now), bud,
  *      bid (an auto campaign's), lo, hi (its bids) }]. o.start: { type → the bid of a word or page that never had a click }.
  */
@@ -205,7 +206,7 @@ function cbMake(o, plans) {
     const words = (p.words || []).map(w => ({ w, t: lnfText(w.t).toLowerCase(), bid: bid(w) })), pages = (p.pages || []).map(w => ({ w, a: w.a, bid: bid(w) }));
     const all = words.concat(pages), bids = p.type === 'auto' ? [typed(p.key) || first('auto')] : all.map(x => x.bid);
     return { key: p.key, type: p.type, own: !!p.own, n: lnfName(o.prod, o.asin, LNF_TYPES[p.type], p.name, used), label: p.title || p.name, words, pages, neg: p.neg || [], base: p.bud || 0,
-      day: all.reduce((t, x) => t + (x.w.day || 0), 0), bid: bids[0], lo: Math.min(...bids), hi: Math.max(...bids) };
+      day: p.first ? 0 : all.reduce((t, x) => t + (x.w.day || 0), 0), bid: bids[0], lo: Math.min(...bids), hi: Math.max(...bids) };
   });
   const base = C.map(c => (c.day > 0 || !c.base ? cbBud(c.day) : Math.max(CBC.MIN_BUD, c.base))), share = o.total > 0 ? cbShare(o.total, base) : base;
   C.forEach((c, i) => { c.bud = o.buds && o.buds[c.key] > 0 ? o.buds[c.key] : share[i]; });

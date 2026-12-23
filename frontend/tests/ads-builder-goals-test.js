@@ -48,6 +48,7 @@ async function page(o) {
   same('each word is blocked in the auto campaign from day 1, as a phrase', X.camps[0].neg, X.words.map(t => ({ t, mt: 'negativePhrase' })));
   same('one word alone, or more than four, is blocked as an exact: a phrase of it would block too much, or Amazon would refuse it', C.json(`cbBlocks([{ t: 'napkins' }, { t: 'a b c d' }, { t: 'a b c d e' }]).map(x => x.mt)`), ['negativeExact', 'negativePhrase', 'negativeExact']);
   same('a start bid as everywhere: today\'s cost a click plus 20%, never more than the target allows', X.camps[1].words[0], ['cloth napkins', 0.72]);
+  same('its budgets are those of any new campaign (Inventory Guard\'s): what the words cost your other products says nothing about this one', X.camps.map(c => c.bud), [10, 10]);
   // the auto keywords of its kind: 'close-match' of nauto (the other rows of that ad group have the same target): their cost a click plus 20%
   ok('the auto campaign starts with what such ads cost now', X.camps[0].bid > 0.3 && X.camps[0].bid < 1, X.camps[0].bid);
   same('nothing sold yet, 20 units or more of each size: the stock is good', X.checks.map(c => [c.t, c.ok]), [['In stock', true], ['Listing active', true], ['No double words', true]]);
