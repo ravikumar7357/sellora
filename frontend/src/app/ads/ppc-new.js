@@ -204,8 +204,9 @@ const PX_DATES = {
   d30:    ['30 days', t => [sdShift(t, -30), sdShift(t, -1)]],
   // WHOLE Sunday–Saturday weeks (12 Nov). Amazon's sessions come one report per brand per such week, so these
   // are the ranges where Sessions and Unit session % fill in — every other chip shows "—" there.
-  lwk:    ['Last week', t => [sdShift(wKeyOfDate(t), -7), sdShift(wKeyOfDate(t), -1)]],
+  lwk:    ['Last full week', t => [sdShift(wKeyOfDate(t), -7), sdShift(wKeyOfDate(t), -1)]],
   w4:     ['Last 4 weeks', t => [sdShift(wKeyOfDate(t), -28), sdShift(wKeyOfDate(t), -1)]],
+  w13:    ['13 weeks', t => [sdShift(wKeyOfDate(t), -91), sdShift(wKeyOfDate(t), -1)], '13 whole Sunday–Saturday weeks, up to last Saturday'],
   month:  ['This month', t => [t.slice(0, 8) + '01', sdShift(t, -1)], 'The 1st to yesterday, compared with the same days of last month'],
   lmonth: ['Last month', t => {
     const e = sdShift(t.slice(0, 8) + '01', -1);
@@ -301,11 +302,12 @@ function pxPlan(lo, hi) {
   }
   return { src: 'none', lo, hi, id: 'n' + lo + hi };
 }
-// The plan a plan is compared with: the same number of days just before; "This month" (p.mon) with the same days of last month.
+// The plan a plan is compared with: the same number of days just before; one day with the same weekday last week, as on the Overview (a
+// Sunday against a Saturday says more about the weekend than about the ads); "This month" (p.mon) with the same days of last month.
 const pxPrevPlan = p => {
   if (p.mon) return pxPlan(tMonthsBack(p.lo, 1), tMonthsBack(p.hi, 1));
   const L = pxLen(p.lo, p.hi);
-  return pxPlan(sdShift(p.lo, -L), sdShift(p.lo, -1));
+  return L === 1 ? pxPlan(sdShift(p.lo, -7), sdShift(p.hi, -7)) : pxPlan(sdShift(p.lo, -L), sdShift(p.lo, -1));
 };
 /* THE SAME NUMBER OF DAYS ON BOTH SIDES, FOR THE ADS TOO (22 Dec 2026). When the ad report stops before the dates do (adTo), the
  * ad figures of 6 days stood beside those of 7 days before: spend looked 15% down with nothing changed. The figures before are
@@ -1673,8 +1675,9 @@ function pxColTable(rows, ctx) {
 }
 
 // The Pick dates pop-up (From / To, Apply), drawn from PX.draft.
-// The date chips that live inside Custom rather than on the date row (13 Nov: the row is the original eight).
-const PX_WEEKPICKS = ['lwk', 'w4'];
+// The whole-week ranges: quick picks in the Custom pop-up too, beside their buttons in the date row (22 Dec 2026: the layout puts
+// the row's less used ranges under one More button, runtime/ppc-layout.js PX_MORE).
+const PX_WEEKPICKS = ['lwk', 'w4', 'w13'];
 function pxDatePop() {
   // No lower limit: older dates work as whole Sunday–Saturday weeks, and the page says so when they are not.
   const d = PX.draft, t = pxToday(), max = sdShift(t, -1);
@@ -1697,12 +1700,12 @@ function pxDatePop() {
 function pxDateLiveHtml(a, b) {
   if (!a || !b) return '<span class="px-dim">Pick a From and a To date.</span>';
   const lo = a <= b ? a : b, hi = a <= b ? b : a, n = pxLen(lo, hi), t = pxToday();
-  const plo = sdShift(lo, -n), phi = sdShift(lo, -1);
+  const plo = sdShift(lo, n === 1 ? -7 : -n), phi = n === 1 ? plo : sdShift(lo, -1);
   const whole = wKeyOfDate(lo) === lo && wKeyOfDate(sdShift(hi, 1)) === sdShift(hi, 1) && hi < t;
   const old = WDAY.from && lo < WDAY.from;
   const row = (k, v) => `<span><small>${k}</small><b>${v}</b></span>`;
   return row('You will see', `${pxEsc(pxFmtRange(lo, hi))} · ${n} day${n === 1 ? '' : 's'}`)
-    + row('Compared with', hi >= t ? 'nothing until today is over' : `${pxEsc(pxFmtRange(plo, phi))} · the same ${n} day${n === 1 ? '' : 's'} just before`)
+    + row('Compared with', hi >= t ? 'nothing until today is over' : `${pxEsc(pxFmtRange(plo, phi))} · ${n === 1 ? 'the same day last week' : `the same ${n} days just before`}`)
     + `<span class="px-dnote">${whole ? '✓ Whole Sunday–Saturday weeks: Sessions and Unit session % fill in.' : 'Sessions and Unit session % stay empty — they exist only for whole Sunday–Saturday weeks.'}`
     + (old ? ` Before ${pxEsc(pxDM(WDAY.from))} only whole weeks can be shown.` : '') + '</span>';
 }
@@ -2249,7 +2252,7 @@ function pxCmp(ctx) {
   const why = sp && sp.hi >= t ? 'the dates include today, which is not finished, so nothing is compared until it is'
     : 'nothing is stored for the days just before these, so there is nothing to compare with';
   const days = n === 1 ? '1 day' : n + ' days';
-  return { d, p, n, why, days, rel: sp && sp.mon ? 'the same days of last month' : `the same ${days} just before` };
+  return { d, p, n, why, days, rel: sp && sp.mon ? 'the same days of last month' : n === 1 ? 'the same day last week' : `the same ${days} just before` };
 }
 // "compared with …" in a sentence, or why nothing is.
 const pxCmpTxt = c => (c.p ? `compared with <b>${pxEsc(c.p)}</b> — ${c.rel}` : `not compared: ${c.why}`);
@@ -2281,11 +2284,16 @@ function pxTableInfo(ctx, tot) {
  * (green is good, red is bad), one short line, and its line over the days or weeks of the chart. Until 22 Dec 2026 these totals stood
  * twice on the page: plain under the period cards, and again with their change and line at its end. How each is worked out is behind
  * its (i). The ad figures are Sponsored Products', said once in the line over the boxes and once under the table. */
-// The dates in words, over the boxes: "7–20 Dec 2026 compared with 23 Nov–6 Dec 2026 · ads to 20 Dec".
+// The dates in words, over the boxes and under the table, as on every page (ads/ads-dates.js): "7 to 20 Dec".
+const pxDaysTxt = (a, z) => pxEsc(adsKit(() => adsDaysTxt(a, z)) || pxFmtRange(a, z));
+// Over the boxes: "7 to 20 Dec compared with 23 Nov to 6 Dec · ads to 20 Dec". The days before are named only when their figures are
+// held: this page keeps about 45 days one by one, so from mid-month last month's first days are gone (said, not left as a missing change).
 function pxWhen(ctx, tot, pp) {
-  const sp = ctx.span, live = sp.hi >= pxToday();
-  return `<div class="px-when"><span class="px-rlabel"><b>${pxFmtRange(sp.lo, sp.hi)}${live ? ' (today so far)' : ''}</b>`
-    + (live ? ' · compared once it is over' : pp && pp.src !== 'none' ? ` compared with ${pxFmtRange(pp.lo, pp.hi)}` : ' · nothing stored before it to compare with')
+  const sp = ctx.span, live = sp.hi >= pxToday(), bf = !live && sp.src !== 'none' ? pp || pxPrevPlan(sp) : null;
+  return `<div class="px-when"><span class="px-rlabel"><b>${pxDaysTxt(sp.lo, sp.hi)}${live ? ' (today so far)' : ''}</b>`
+    + (live ? ' · compared once it is over' : !bf ? '' : bf.src !== 'none' ? ` compared with ${pxDaysTxt(bf.lo, bf.hi)}`
+      : bf.why === 'old' || !WDAY.from ? ', nothing before that to compare with'
+        : `, <span title="This page keeps the daily figures of about 45 days">nothing before ${pxEsc(pxDM(WDAY.from))} to compare with</span>`)
     + (tot.adTo ? ` · <span class="px-adto" title="The ad report runs a day behind sales: ad figures, organic share and TACoS stop at ${pxEsc(pxDM(tot.adTo))}.">ads to ${pxEsc(pxDM(tot.adTo))}</span>` : '')
     + '</span><span class="px-spo">Ad figures: Sponsored Products only</span></div>';
 }
@@ -2333,7 +2341,7 @@ function pxDatesNote(ctx) {
     + '<ul><li><b>Every range ends yesterday</b>, the last finished day: <b>Yesterday, 7 / 14 / 30 days</b> (the page opens on 7 days).</li><li><b>Today</b> — so far, never compared until it is over.</li>'
     + '<li><b>This month</b> — the 1st to yesterday, against the same days of last month; <b>Last month</b> — the whole of it.</li>'
     + '<li>When the ad report stops a day earlier than the dates, the ad figures are compared over the days it covers, on both sides.</li>'
-    + `<li><b>Custom ▾</b> — any From / To, plus <b>Last week</b> and <b>Last 4 weeks</b>: whole Sunday–Saturday weeks, the only dates with Sessions and Unit session %.</li></ul>`
+    + `<li><b>Custom ▾</b> — any From / To. <b>Last full week</b>, <b>Last 4 weeks</b> and <b>13 weeks</b> are whole Sunday–Saturday weeks, the only dates with Sessions and Unit session %.</li></ul>`
     + `<p>Day-by-day figures start on <b>${WDAY.from ? pxEsc(pxFmtRange(WDAY.from, WDAY.from)) : '—'}</b>; before that only whole weeks can be shown. <b>Split into columns</b> puts the same kind of dates side by side.</p>`;
 }
 // Hold the in-table breakdown to the table's visible width, so it never scrolls sideways with the columns.
@@ -2660,10 +2668,10 @@ function pxRender(focusSel) {
   if (!cm) {
     const [lo, hi] = pxRange();
     hbar = '<div class="px-hbar"><div class="px-dchips" role="group" aria-label="Dates">'
-      + Object.entries(PX_DATES).filter(([k, v]) => !PX_WEEKPICKS.includes(k) && !v[3])
+      + Object.entries(PX_DATES).filter(([, v]) => !v[3])
         .map(([k, v]) => (k === 'month' && pxMon1() ? `<button class="px-dchip" disabled title="Today is the 1st: no day of this month is over yet">${v[0]}</button>`
           : `<button class="px-dchip" data-pxdk="${k}" data-pxdays="${pxEsc(pxDays(...v[1](pxToday())))}" aria-pressed="${PX.dkey === k}"${v[2] ? ` title="${pxEsc(v[2])}"` : ''}>${v[0]}</button>`)).join('')
-      + `<button class="px-dchip" data-px="pop-date"${PX_WEEKPICKS.includes(PX.dkey) ? ` data-pxdays="${pxEsc(pxDays(lo, hi))}"` : ''} aria-pressed="${PX.dkey === 'custom' || PX_WEEKPICKS.includes(PX.dkey)}" aria-expanded="${PX.pop === 'date'}">${PX.dkey === 'custom' ? pxFmtRange(lo, hi) + ' ▾' : PX_WEEKPICKS.includes(PX.dkey) ? PX_DATES[PX.dkey][0] + ' ▾' : 'Custom ▾'}</button>${pxI('dates', 'Dates and what they are compared with', pxDatesNote(ctx))}</div>`
+      + `<button class="px-dchip" data-px="pop-date" aria-pressed="${PX.dkey === 'custom'}" aria-expanded="${PX.pop === 'date'}">${PX.dkey === 'custom' ? pxFmtRange(lo, hi) + ' ▾' : 'Custom ▾'}</button>${pxI('dates', 'Dates and what they are compared with', pxDatesNote(ctx))}</div>`
       + '<div class="px-tb"><span class="px-chart-t">Products</span><span class="px-cpage" hidden></span>'
       + `<button class="px-colsum" data-px="split">${PX_IC_COLS}Split into columns <span class="px-ed">＋</span></button></div>`
       + (PX.pop === 'date' ? pxDatePop() : '') + '</div>';
@@ -2691,7 +2699,7 @@ function pxRender(focusSel) {
   const n = filtered.length;
   const more = n > shown.length ? `<button class="px-btn" data-px="more">Show ${Math.min(PX_PAGE, n - shown.length)} more</button>` : '';
   // the dates again, under the figures they cover (22 Dec 2026, Palak ma'am: "which dates is this table for?")
-  const forDates = `<span class="px-foot-d"><b>${pxFmtRange(ctx.span.lo, ctx.span.hi)}${ctx.span.hi >= pxToday() ? ' (today so far)' : ''}</b> · Ad figures here are Sponsored Products only.</span>`;
+  const forDates = `<span class="px-foot-d"><b>${pxDaysTxt(ctx.span.lo, ctx.span.hi)}${ctx.span.hi >= pxToday() ? ' (today so far)' : ''}</b> · Ad figures here are Sponsored Products only.</span>`;
   const foot = `<div class="px-foot">${forDates}<span>${shown.length.toLocaleString('en-US')} of ${n.toLocaleString('en-US')} ${PX.level === 'child' ? 'child ASINs' : 'parents'} shown${!cm && PX.level === 'parent' ? ' · click “sizes” to open a parent' : ''}${cm ? ' · striped columns include today, so they are not complete yet' : ''}</span>${more}</div>`;
   /* WHEN EACH PART OF LAST NIGHT'S RUN LANDED — sales, ads, sessions — the way the Ad Console says "sales as at
    * … · ads cover …". The three are separate phases of the nightly; one from an older day than the others is

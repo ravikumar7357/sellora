@@ -151,10 +151,10 @@ function staWindowTxt(M) {
   return 'settled' + (x.from ? ' ' + staRange(x.from, x.to) : '') + ' (30 days)' + (rw && rw.from ? ' · last 7 days ' + staRange(rw.from, rw.to) : '');
 }
 /* ---------- a money tile's window and scope, and why two figures differ (Stage 4) ---------- */
-// The page kit's pieces (core/page-kit.js, first on the page) and the loading screen (ads/ads-loading.js): f() drawn with
-// them, or '' where they are not loaded (a bare test sandbox). Any other error still surfaces.
+// The page kit's pieces (core/page-kit.js, first on the page), the loading screen (ads/ads-loading.js) and the dates in words
+// (ads/ads-dates.js): f() drawn with them, or '' where they are not loaded (a bare test sandbox). Any other error still surfaces.
 function adsKit(f) {
-  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^(pk|adsLoad)\w+ is not defined/.test(e.message)) return ''; throw e; }
+  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^(pk|adsLoad|adsWhen|adsDays|adsFinal|adsFresh)\w* is not defined/.test(e.message)) return ''; throw e; }
 }
 // A model's window in a tile's words: "settled 14 Oct–12 Nov" (30 days, days 8–37), "calendar 23–29 Nov" (7 days, sales still
 // coming in), "settled 2–15 Nov" (14 or 60 days whose last day is 8+ days back), "last 30 days" (no dates known).

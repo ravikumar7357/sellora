@@ -145,6 +145,8 @@ let H = null;
     ok('…and when something above the table gets taller: the header is still under the bar, the totals at the bottom of the screen',
       moved.by >= 35 && Math.abs(moved.ht - moved.line) <= 2 && Math.abs(moved.fb - moved.vh) <= 2, JSON.stringify(moved));
     await ev('window.scrollTo(0, 0)');
+    // the heading leaves its pinned place on the next frame: measured before that, the press below landed on a row (seen on main too)
+    await until(`window.scrollY === 0 && !document.querySelector('#paneSt .pkg .tabulator-header').classList.contains('pkg-pinned')`, 5000, 'the heading back in its own place');
 
     console.log('== the page\'s own controls, through the grid ==');
     // sort: a real click on the ACoS heading in the grid

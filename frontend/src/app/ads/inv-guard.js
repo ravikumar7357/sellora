@@ -51,7 +51,7 @@ const IG_CT = { ad: 'application/vnd.spProductAd.v3+json', cp: 'application/vnd.
 // f: the filter row (IG_F_DEF); shown: recommendations shown per card; open: the change lists opened; touched: the person ticked
 // or unticked something (the selection bar shows only then — the default ticks live on each recommendation's own buttons).
 const IG = { brand: 'ALL', q: '', box: '', sort: { k: 'cover', dir: 1 }, ticks: {}, sel: '', fday: -1, msg: '', demo: false, loaded: false, loading: null, err: '',
-  f: { ads: '', cover: '', cmin: '', cmax: '', sell: '', act: true, deal: false, sort: 'out', parent: '' }, shown: {}, open: {}, touched: false };
+  f: { ads: '', cover: '', cmin: '', cmax: '', sell: '', act: true, deal: false, sort: 'out', parent: '' }, shown: {}, open: {}, list: '', sub: {}, touched: false };
 let IG_M = null;   // the model of the last draw
 
 /* ---------- settings ---------- */
@@ -563,7 +563,7 @@ function igMerge(Ms) {
 function igBothRoute(e) {
   if (IG.brand !== 'ALL' || !e.target || !e.target.closest) return false;
   const sec = e.target.closest('[data-igb]');
-  if (!sec || e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igmore],a.pk-asin,[data-pkcopy],summary,[data-igrs],[data-igfo],.pk-colpick,[data-pkpg]')) return false;
+  if (!sec || e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igmore],[data-iglist],a.pk-asin,[data-pkcopy],summary,[data-igrs],[data-igfo],.pk-colpick,[data-pkpg]')) return false;
   if (!e.target.closest('button,input,select,[data-igitem],[data-igopen]')) return false;
   IG.brand = sec.dataset.igb;
   IG.ticks = {};
@@ -698,7 +698,13 @@ function igLostHtml(M) {
   return `<div class="sta-msg ig-lost" role="note"><b>Not joined, never guessed:</b> ${list('stock SKUs with no ASIN in Listing Health or Amazon\'s stock report', L.stockNoAsin)} ${list('SKUs in ads with no stock record', L.adNoStock)}</div>`;
 }
 const IG_ACT_TXT = { 'pause-ad': 'Pause product ad', 'enable-ad': 'Enable product ad', 'pause-cp': 'Pause campaign', 'enable-cp': 'Enable campaign', bid: 'Bid', create: 'Create auto campaign' };
-const IG_PAGE = 8;   // recommendations shown per card before "Show more"
+const IG_PAGE = 10;   // recommendations shown in an open list before "Show 10 more", and how many each press adds
+/* THE LISTS ARE CLOSED UNTIL ONE IS OPENED (22 Dec 2026, Speed: with every list drawn the page held about 1,300 rows). A card shows
+ * its heading, count and any warning; "Show list" draws its products (10, then 10 more) with the buttons for the whole card, and
+ * closes the one that was open. A box or a Show chip picked opens that card's list. Its two smaller lists (no recent spend, nothing
+ * to change) are drawn when they are opened. IG.list: the open one, 'brand|card' ('' = by the box picked, '-' = none); IG.sub:
+ * the smaller ones open. Figures, ticks, files and the CSV are of every product, drawn or not. */
+const igListOpen = k => (IG.list ? IG.list === IG.brand + '|' + k : !!IG.box && igCardShown(k));
 /* ---------- the filters (the row above the cards; the cards and the table both follow them) ---------- */
 const IG_F_DEF = { ads: '', cover: '', cmin: '', cmax: '', sell: '', act: true, deal: false, sort: 'out', parent: '' };
 // Stage 5: the filters in the address ("#invguard?brand=CPC&cover=low") and as saved views: brand, search, box and the filter
@@ -708,7 +714,7 @@ const IG_F = (typeof pkFilters === 'function') ? pkFilters('invguard', {
   set: (o, reset) => {
     if ('brand' in o || reset) IG.brand = ['SP', 'CPC', 'ALL'].includes(o.brand) ? o.brand : 'ALL';
     if ('q' in o || reset) { IG.q = String(o.q || ''); if ($('igQ')) $('igQ').value = IG.q; }
-    if ('box' in o || reset) IG.box = String(o.box || '');
+    if ('box' in o || reset) { IG.box = String(o.box || ''); IG.list = ''; }
     const f = Object.assign({}, reset ? IG_F_DEF : IG.f);
     ['ads', 'cover', 'cmin', 'cmax', 'sell', 'sort', 'parent'].forEach(k => { if (k in o) f[k] = String(o[k] == null ? '' : o[k]); });
     if ('act' in o) f.act = o.act !== '0';
@@ -856,17 +862,20 @@ function igCardsHtml(M) {
   const V = igVisible(M), locked = staApplySteps().filter(s => !s.ok);
   return IG_CARDS.filter(([k]) => igCardShown(k)).map(([k, t]) => {
     const v = V[k], n = IG.shown[k] || IG_PAGE, shown = v.items.slice(0, n);
-    const all = v.items.flatMap(c => igLive(c).map(r => ({ card: k, r, p: c.p || null })));
+    const all = v.items.flatMap(c => igLive(c).map(r => ({ card: k, r, p: c.p || null }))), any = v.items.length + v.nospend.length + v.idle.length, open = !!any && igListOpen(k), key = IG.brand + '|' + k;
     const head = `<div class="ig-chead"><div class="tt"><b>${staEsc(t)} <span class="rb-count">${staInt(v.items.length + v.nospend.length + v.idle.length)}</span></b><small>${staEsc(IG_CARD_TIP[k])}`
       + `${k === 'over' ? ' <button type="button" class="sta-linkbtn" data-iggo="deals">Plan a deal →</button>' : ''}${k === 'low' && M.boxes.watch ? ` <small class="sta-dash">${staInt(M.boxes.watch)} more on the watch list</small>` : ''}</small></div>`
       // the whole card at once: the kit's bar over every ticked row the filters show in it
-      + (all.length ? `<div class="ig-cact"><small>All ${staInt(all.length)} ticked in ${staInt(v.items.length)}:</small>${igBar('igc:' + k, () => igTicked(k), 'sm')}</div>` : '') + '</div>';
+      + (open && all.length ? `<div class="ig-cact"><small>All ${staInt(all.length)} ticked in ${staInt(v.items.length)}:</small>${igBar('igc:' + k, () => igTicked(k), 'sm')}</div>` : '')
+      + (any ? `<button type="button" class="ghost sm ig-list" data-iglist="${key}" aria-expanded="${open}">${open ? 'Hide list' : 'Show list'}</button>` : '') + '</div>';
     const banner = v.block ? `<div class="ig-banner" role="note"><b>No action offered here now:</b> ${staEsc(v.block)}. ${igFixHtml(v.block)}</div>` : '';
-    const body = (!v.items.length && !v.idle.length && !v.nospend.length ? '<p class="sta-dash ig-none">Nothing here with these filters.</p>' : shown.map(c => igItemHtml(k, c, M, locked)).join(''))
-      + (v.items.length > shown.length ? `<div class="ig-more"><button type="button" class="ghost sm" data-igmore="${k}">Show ${staInt(Math.min(20, v.items.length - shown.length))} more (${staInt(v.items.length - shown.length)} left)</button></div>` : '')
-      + (v.nospend.length ? `<details class="ig-idle ig-nospend"><summary>${staInt(v.nospend.length)} with no ad spend in 7 days <span class="sta-dash">— No recent spend: pausing saves nothing now · show</span></summary>${v.nospend.slice(0, 40).map(c => igItemHtml(k, c, M, locked)).join('')}${v.nospend.length > 40 ? `<p class="sta-dash ig-none">${staInt(v.nospend.length - 40)} more in the table below.</p>` : ''}</details>` : '')
-      + (v.idle.length ? `<details class="ig-idle"><summary>${staInt(v.idle.length)} ${v.block ? 'waiting for the fix above' : 'with nothing to change'} <span class="sta-dash">— show</span></summary>${v.idle.slice(0, 40).map(c => igItemHtml(k, c, M, locked)).join('')}${v.idle.length > 40 ? `<p class="sta-dash ig-none">${staInt(v.idle.length - 40)} more in the table below.</p>` : ''}</details>` : '');
-    return `<div class="card sta-tcard ig-card ig-k-${k}" data-igcard="${k}">${head}${banner}<div class="ig-body">${body}</div></div>`;
+    const sub = (id, cls, l, words) => { const on = !!IG.sub[key + '|' + id]; return l.length ? `<details class="ig-idle${cls}" data-igsub="${key}|${id}"${on ? ' open' : ''}><summary>${staInt(l.length)} ${words}</summary>`
+      + `${on ? l.slice(0, 40).map(c => igItemHtml(k, c, M, locked)).join('') + (l.length > 40 ? `<p class="sta-dash ig-none">${staInt(l.length - 40)} more in the table below.</p>` : '') : ''}</details>` : ''; };
+    const body = !any ? '<p class="sta-dash ig-none">Nothing here with these filters.</p>' : !open ? '' : shown.map(c => igItemHtml(k, c, M, locked)).join('')
+      + (v.items.length > shown.length ? `<div class="ig-more"><button type="button" class="ghost sm" data-igmore="${k}">Show ${staInt(Math.min(IG_PAGE, v.items.length - shown.length))} more (${staInt(v.items.length - shown.length)} left)</button></div>` : '')
+      + sub('nospend', ' ig-nospend', v.nospend, 'with no ad spend in 7 days <span class="sta-dash">— No recent spend: pausing saves nothing now · show</span>')
+      + sub('idle', '', v.idle, `${v.block ? 'waiting for the fix above' : 'with nothing to change'} <span class="sta-dash">— show</span>`);
+    return `<div class="card sta-tcard ig-card ig-k-${k}${open || !any ? '' : ' is-shut'}" data-igcard="${k}">${head}${banner}${body ? `<div class="ig-body">${body}</div>` : ''}</div>`;
   }).join('');
 }
 // The filter row: what to show (with counts), ads, cover, selling, actionable only, deal soon, sort.
@@ -1074,6 +1083,7 @@ function igDemoSet(on) {
   IG.demoMsg = '';
   IG.ticks = {};
   IG.box = '';
+  IG.list = '';
   IG.fday = -1;
   if (on) IG.brand = 'SP';
   renderInvGuard();
@@ -1097,7 +1107,7 @@ function igWire() {
     // the product table's pages (past 25 products)
     const pg = e.target.closest('[data-igpgt] [data-pkpg]');
     if (pg) { const tid = pg.closest('[data-igpgt]').dataset.igpgt; if (!pg.disabled && IG.pgs && IG.pgs[tid]) { IG.pgs[tid].pg = +pg.dataset.pkpg; renderInvGuard(); } return; }
-    const t = e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igopen],[data-igdemo],[data-igact],[data-iggo],[data-igdo],[data-igcdo],[data-igmore],[data-igshow],[data-igfads],[data-igfcover],[data-igfsell],[data-igfclear],[data-igmsgx],[data-igchoose]');
+    const t = e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igopen],[data-igdemo],[data-igact],[data-iggo],[data-igdo],[data-igcdo],[data-igmore],[data-iglist],[data-igshow],[data-igfads],[data-igfcover],[data-igfsell],[data-igfclear],[data-igmsgx],[data-igchoose]');
     // a click on a recommendation (not on one of its controls) opens its details
     if (!t && !e.target.closest('button,a,input,select,label,summary,textarea')) { const it = e.target.closest('[data-igitem]'); if (it) igDrawerOpen(it.dataset.igitem); return; }
     if (!t || e.target.closest('[data-igtick]')) return;
@@ -1110,9 +1120,10 @@ function igWire() {
       else { IG.msg = what === 'review' ? await igSend(list) : await igBulk(list); renderInvGuard(); }
       return;
     }
-    if (d.igmore) { IG.shown[d.igmore] = (IG.shown[d.igmore] || IG_PAGE) + 20; renderInvGuard(); return; }
+    if (d.igmore) { IG.shown[d.igmore] = (IG.shown[d.igmore] || IG_PAGE) + IG_PAGE; renderInvGuard(); return; }
+    if (d.iglist) { IG.list = t.getAttribute('aria-expanded') === 'true' ? '-' : d.iglist; IG.shown = {}; renderInvGuard(); return; }
     if (d.igchoose) { IG.open[d.igchoose] = true; renderInvGuard(); return; }
-    if (d.igshow != null) { IG.box = d.igshow; IG.shown = {}; renderInvGuard(); return; }
+    if (d.igshow != null) { IG.box = d.igshow; IG.list = ''; IG.shown = {}; renderInvGuard(); return; }
     if (d.igfads != null || d.igfcover != null || d.igfsell != null) {
       if (d.igfads != null) IG.f.ads = d.igfads;
       if (d.igfcover != null) { IG.f.cover = d.igfcover; IG.f.cmin = ''; IG.f.cmax = ''; }
@@ -1123,7 +1134,7 @@ function igWire() {
     }
     if (d.igfclear) { IG.f = Object.assign({}, IG_F_DEF); IG.box = ''; IG.q = ''; $('igQ').value = ''; IG.shown = {}; renderInvGuard(); return; }
     if (d.igmsgx) { IG.msg = ''; igActBar(); return; }
-    if (d.igbox) { IG.box = IG.box === d.igbox ? '' : d.igbox; IG.shown = {}; renderInvGuard(); }
+    if (d.igbox) { IG.box = IG.box === d.igbox ? '' : d.igbox; IG.list = ''; IG.shown = {}; renderInvGuard(); }
     else if (d.igsort) { IG.sort = IG.sort.k === d.igsort ? { k: d.igsort, dir: -IG.sort.dir } : { k: d.igsort, dir: 1 }; renderInvGuard(); }
     else if (d.igday != null) { IG.fday = IG.fday === Number(d.igday) ? -1 : Number(d.igday); renderInvGuard(); }
     else if (d.igopen) igDrawerOpen(d.igopen);
@@ -1161,7 +1172,10 @@ function igWire() {
     if (r.dataset.igrs) igRsGo(r.dataset.igrs); else igFoOpen(r.dataset.igfo);
   });
   // a change list opened stays open when the page draws again
-  pane.addEventListener('toggle', e => { const dd = e.target.closest && e.target.closest('[data-igdd]'); if (dd) IG.open[dd.dataset.igdd] = dd.open; }, true);
+  pane.addEventListener('toggle', e => { const dd = e.target.closest && e.target.closest('[data-igdd]'); if (dd) IG.open[dd.dataset.igdd] = dd.open;
+    // a smaller list of a card: its products are drawn when it opens
+    const sb = e.target.closest && e.target.closest('[data-igsub]');
+    if (sb && sb === e.target) { if (!!IG.sub[sb.dataset.igsub] !== sb.open) { IG.sub[sb.dataset.igsub] = sb.open; if (sb.open) renderInvGuard(); } } }, true);
   $('igConfDry').addEventListener('click', async () => { const r = await igApply(IG.conf.list, true); IG.conf.dry = r; $('igConfNote').textContent = r.msg; $('igConfReal').disabled = !(r.results.length && r.results.every(x => x.ok)) || ADS_CFG.dryRun; });
   $('igConfReal').addEventListener('click', async () => { const r = await igApply(IG.conf.list, false); $('igConfNote').textContent = r.msg; IG.msg = r.msg; IG.ticks = {}; renderInvGuard(); });
   [['igConf', 'igConfX'], ['igLegend', 'igLegendX'], ['igDrawer', 'igDrX']].forEach(([m, x]) => {

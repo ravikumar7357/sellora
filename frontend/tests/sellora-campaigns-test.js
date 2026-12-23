@@ -154,7 +154,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const C = S.C;
     await C.ensureCamps();
     ok('the page opens at All portfolios, both brands, 30 days', C.CAMPS.last.level === 'pf' && strip(S.$('campsCrumbs').innerHTML) === 'All portfolios', strip(S.$('campsCrumbs').innerHTML));
-    ok('…on the settled days while the nightly 30-day report is not in', /data-campswin="30"[^>]*>30 days<small class="pk-chipd">calendar 14 Oct–12 Nov</.test(S.$('campsWin').innerHTML), S.$('campsWin').innerHTML);
+    ok('…the 30 days whose sales are all in (they stop 8 days back)', /data-campswin="30"[^>]*>30 days<small class="pk-chipd">settled 14 Oct–12 Nov</.test(S.$('campsWin').innerHTML), S.$('campsWin').innerHTML);
     eq('…its rows: the portfolios by spend', rowNames(S), ['Runners Ridhi', 'Napkins Ridhi', 'No portfolio Cotton Print Club']);
     eq('the shared data is not read again (Search Term Analysis\'s load was done): only adPortfolios is read', own(S), ['adPortfolios']);
     await C.ensureCamps();
@@ -207,18 +207,34 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     go('#camp');
     eq('…and #camp the top', C.CAMPS.last.level, 'pf');
 
-    console.log('== 30 days ends yesterday (22 Dec 2026) ==');
+    console.log('== the windows: 30 days are final figures; 30 days to yesterday, 14 and 60 days (22 Dec 2026) ==');
     {
-      // the nightly reports: 30 days to yesterday, the target "table runner" at $300 (the settled days: $127.40)
-      const S3 = page(), C3 = S3.C, late = [TG('table runner', 'BROAD', 'c1', 'a1', 9000, 400, 300, 25, 700)];
-      C3.ST.tgts = { SP: { rows: late, from: '2026-11-22', to: '2026-12-21', names: NAMES } };
-      C3.ST.terms = { SP: { rows: [STR('plastic table runner', 'table runner', 'BROAD', 'c1', 'a1', 1500, 80, 30, 0, 0)], from: '2026-11-22', to: '2026-12-21', names: NAMES } };
+      // the nightly reports: 30 days to yesterday, the target "table runner" at $300 (the 30 days with final figures: $127.40)
+      const late = [TG('table runner', 'BROAD', 'c1', 'a1', 9000, 400, 300, 25, 700)], lateT = [STR('plastic table runner', 'table runner', 'BROAD', 'c1', 'a1', 1500, 80, 30, 0, 0)];
+      const span = { from: '2026-11-22', to: '2026-12-21', names: NAMES };
+      const S3 = page({ hash: '#camp?win=30y' }), C3 = S3.C;
+      C3.ST.tgts = { SP: Object.assign({ rows: late }, span) };
+      C3.ST.terms = { SP: Object.assign({ rows: lateT }, span) };
       await C3.ensureCamps();
-      ok('30 days is the report to yesterday, not the settled days: its figures, its days on the button and in the line under the bar', strip(S3.$('campsSum').innerHTML).startsWith('Spend $300 Sales $700') && /data-campswin="30"[^>]*>30 days<small class="pk-chipd">calendar 22 Nov–21 Dec</.test(S3.$('campsWin').innerHTML)
-        && /Last 30 days · 22 Nov/.test(strip(S3.$('campsMsg').innerHTML)), [strip(S3.$('campsSum').innerHTML), strip(S3.$('campsMsg').innerHTML)].join(' | '));
-      S3.loc.hash = '#camp?pf=SP%3Ap1&cp=SP%3Ac1&ag=SP%3Aa1&tg=table+runner%7Cbroad'; C3.campsFromHash(true); C3.renderCamps();
+      ok('30 days to yesterday, under More: the nightly report\'s figures, its days in the line under the bar', strip(S3.$('campsSum').innerHTML).startsWith('Spend $300 Sales $700') && /data-campswin="30y" data-more="2" aria-pressed="true"[^>]*>30 days to yesterday<small class="pk-chipd">calendar 22 Nov–21 Dec</.test(S3.$('campsWin').innerHTML)
+        && /^30 days to yesterday · 22 Nov/.test(strip(S3.$('campsMsg').innerHTML)), [strip(S3.$('campsSum').innerHTML), strip(S3.$('campsMsg').innerHTML)].join(' | '));
+      S3.loc.hash = '#camp?win=30y&pf=SP%3Ap1&cp=SP%3Ac1&ag=SP%3Aa1&tg=table+runner%7Cbroad'; C3.campsFromHash(true); C3.renderCamps();
       const cell3 = strip((/plastic table runner">.*?<td class="camps-nextc">(.*?)<\/td>/.exec(tbl(S3)) || ['', ''])[1]);
-      ok('…a search term\'s next step is still the settled days\' verdict (never one on days whose sales are still coming in), and its link opens them', cell3 === cell && /href="#st\?brand=SP&amp;win=30&amp;q=plastic\+table\+runner"[^>]*title="[^"]*the settled 30 days/.test(tbl(S3)), [cell3, cell]);
+      ok('…a search term\'s next step is still the 30 days\' verdict (never one on days whose sales are still coming in), and its link opens them', cell3 === cell && /href="#st\?brand=SP&amp;win=30&amp;q=plastic\+table\+runner"[^>]*title="[^"]*the 30 days \(final figures\)/.test(tbl(S3)), [cell3, cell]);
+      S3.loc.hash = '#camp'; C3.campsFromHash(true); C3.renderCamps();
+      ok('30 days itself: the days whose sales are all in, not those of the nightly report', strip(S3.$('campsSum').innerHTML).startsWith(strip(S.$('campsSum').innerHTML).slice(0, 5)) && !/\$300/.test(strip(S3.$('campsSum').innerHTML)) && /^30 days · 14 Oct – 12 Nov/.test(strip(S3.$('campsMsg').innerHTML)), strip(S3.$('campsMsg').innerHTML));
+      // 14 days: read when it is picked, not before
+      const rep = rows => ({ at: '2026-12-22 06:00', d: { SP: { rows, from: '2026-12-08', to: '2026-12-21', names: NAMES } } });
+      const S4 = page({ caches: { stD14: rep(lateT), tgtD14: rep(late) } });
+      await S4.C.ensureCamps();
+      ok('14 and 60 days are not read until one is picked', !S4.reads.some(n => /D14|D60/.test(n)) && /data-campswin="14" aria-pressed="false">14 days</.test(S4.$('campsWin').innerHTML), S4.reads.join());
+      const S5 = page({ hash: '#camp?win=14', caches: { stD14: rep(lateT), tgtD14: rep(late) } });
+      await S5.C.ensureCamps();
+      ok('a link to 14 days opens on them: the 14-day report\'s figures and days', S5.reads.includes('tgtD14') && strip(S5.$('campsSum').innerHTML).startsWith('Spend $300 Sales $700') && /data-campswin="14" aria-pressed="true"[^>]*>14 days<small class="pk-chipd">calendar 8 Dec–21 Dec</.test(S5.$('campsWin').innerHTML)
+        && /^Last 14 days · 8 – 21 Dec/.test(strip(S5.$('campsMsg').innerHTML)), [strip(S5.$('campsMsg').innerHTML), S5.$('campsWin').innerHTML]);
+      const S6 = page({ hash: '#camp?win=14' });
+      await S6.C.ensureCamps();
+      ok('…a report the backend has not written: 30 days are shown, and the button says "coming soon"', /data-campswin="30"[^>]*aria-pressed="true"/.test(S6.$('campsWin').innerHTML) && /data-campswin="14"[^>]*disabled[^>]*>14 days<small>coming soon</.test(S6.$('campsWin').innerHTML), S6.$('campsWin').innerHTML);
     }
 
     console.log('== nothing to edit ==');

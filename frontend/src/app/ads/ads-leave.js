@@ -33,6 +33,7 @@ const ADS_PARTS = {
 function adsPageTurn(prev, now) {
   const on = adsLeft.on = adsLeft.on || {};
   delete on[now];
+  adsKit(() => adsFreshAsk(now));   // the data dot's last days, for the pages whose own figures do not say them (ads/ads-dates.js)
   if (!prev || prev === now || !ADS_PARTS[prev]) return;
   on[prev] = true;
   // what a page keeps of its look before it is emptied

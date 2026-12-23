@@ -139,10 +139,11 @@ const STA_STOP = new Set(['a', 'an', 'and', 'the', 'for', 'of', 'with', 'in', 'o
 
 /* THE DATE WINDOW (23 Nov 2026): one for Search Term Analysis and N-Gram Analysis, picked in the bar and remembered on this
  * device (localStorage staWin). Every figure, verdict, box and table of both screens is drawn from it.
- *   Settled 30 days ('30')  stSettled / tgtSettled (days 8–37 ago, their sales final): the default, the window to act on; the
- *            30-day caches when they are missing. It was called "30 days" until 22 Dec 2026, though it leaves the latest week out.
- *   30 days ('30y')  the nightly srchTerm / targeting reports, which end yesterday like every other range on the Ads pages (22 Dec
- *            2026): to look at, with Amazon's 30-day sales — no negative and no pause from it. Placement has no such report.
+ *   30 days ('30')  stSettled / tgtSettled (days 8–37 ago, FINAL FIGURES): the default, the window to act on; the 30-day caches
+ *            when they are missing. The one range of the Ads pages that does not end yesterday, on purpose: the words beside the
+ *            buttons give its days and say "final figures" (adsWhen). It is the visit's shared "30 days" (staWinShare).
+ *   30 days to yesterday ('30y')  the nightly srchTerm / targeting reports (22 Dec 2026), under More: to look at, with Amazon's
+ *            30-day sales — no negative and no pause from it. Placement has no such report.
  *   7 days   stRecent / tgtRecent: sales still coming in — no negative and no pause from it (a lower bid at most).
  *   14, 60   stD14 / tgtD14 and stD60 / tgtD60, rows in stSettled's shape: greyed ("coming soon — needs the backend") until
  *            the backend writes them (its windows timer, 22 Dec 2026), then on by themselves. They end yesterday, so as with 7
@@ -151,25 +152,28 @@ const STA_STOP = new Set(['a', 'an', 'and', 'the', 'for', 'of', 'with', 'in', 'o
  *            only by the three pages with these chips (staMoreFor): no page's first draw waits for them.
  * Campaign × Product reads its own 30-day report and stays on 30 days whatever the window; Placement reads the model with
  * a brand and no window (staModel), so always 30 days. */
+// (in the order of the buttons; more: under the row's More, in that order)
 const STA_WINS = [
-  { k: '30', t: 'Settled 30 days', st: 'stSettled', tg: 'tgtSettled' },
   { k: '7', t: '7 days', st: 'stRecent', tg: 'tgtRecent' },
   { k: '14', t: '14 days', st: 'stD14', tg: 'tgtD14' },
-  { k: '30y', t: '30 days', st: 'srchTerm', tg: 'targeting' },
-  { k: '60', t: '60 days', st: 'stD60', tg: 'tgtD60' },
+  { k: '30', t: '30 days', st: 'stSettled', tg: 'tgtSettled' },
+  { k: '60', t: '60 days', st: 'stD60', tg: 'tgtD60', more: 1 },
+  { k: '30y', t: '30 days to yesterday', st: 'srchTerm', tg: 'targeting', more: 2 },
 ];
+// What to call the 30 days where a sentence sends people to it.
+const STA_WIN30 = '30 days (final figures)';
 // The caches that switch 14 and 60 days on, read after the others by staMoreFor (none there until the backend writes it).
 // (plcD14 / plcD60: Placement's 14- and 60-day reports, rows in plcSettled's shape — its window switch reads them.)
 const STA_WIN_MORE = ['stD14', 'stD60', 'tgtD14', 'tgtD60', 'plcD14', 'plcD60'];
 const STA_WIN_KEY = 'staWin';
 let STA_WIN = '30';
 try { const v = localStorage.getItem(STA_WIN_KEY); if (STA_WINS.some(w => w.k === v)) STA_WIN = v; } catch (e) { /* 30 days */ }
-const staWinDef = k => STA_WINS.find(w => w.k === k) || STA_WINS[0];
+const staWinDef = k => STA_WINS.find(w => w.k === k) || STA_WINS.find(w => w.k === '30');
 // A window's days as a number (14, 30, 60).
 const staWinN = k => parseInt(k, 10) || 30;
-// The window kept for the visit's other Ads pages (core/page-kit.js): the ones that end yesterday. The settled one is these pages'
-// own, so picking it lets the shared range go.
-const staWinShare = k => adsKit(() => (k === '30' ? pkRangeDrop() : pkRangeSet(k === '30y' ? '30' : k)));
+// The window kept for the visit's other Ads pages (core/page-kit.js): 30 days here is 30 days there. "30 days to yesterday" is these
+// pages' own, so picking it lets the shared range go.
+const staWinShare = k => adsKit(() => (k === '30y' ? pkRangeDrop() : pkRangeSet(k)));
 // A window's cache by name: the four read since 14 Nov keep their own place on ST, the 14- and 60-day ones are in ST.wx.
 function staWinCache(name) {
   const day30 = d => (d && Object.keys(d).length ? { d, at: ST.at } : null);
@@ -544,6 +548,7 @@ function staWinBars() {
   if (open('paneSt')) staWinBar('stWin');
   if (open('paneNgram')) staWinBar('ngWin');
   if (open('panePlc') && typeof plxWinBar === 'function') plxWinBar();
+  if (open('paneCamp') && typeof campsMoreIn === 'function') campsMoreIn();
 }
 async function staLoad_() {
   {
@@ -1900,13 +1905,14 @@ function staWinPick(k, on) {
 // Opening Search Term Analysis, N-Gram or Placement (Stage 5): the date range picked last on any Ads page this visit, when it
 // is one of these pages' windows (7 / 14 / 30 / 60 days, to yesterday). The others are not, so the window stays.
 function staRangeAdopt() {
-  return adsKit(() => pkRangeAdopt(STA_WIN === '30y' ? '30' : STA_WIN === '30' ? '' : STA_WIN, k => k === '30' || STA_WINS.some(w => w.k === k), k => {
-    STA_WIN = k === '30' ? '30y' : k;
+  return adsKit(() => pkRangeAdopt(STA_WIN, k => STA_WINS.some(w => w.k === k), k => {
+    STA_WIN = k;
     try { localStorage.setItem(STA_WIN_KEY, STA_WIN); } catch (e) { /* kept for this visit */ }
     staPg0(true);
   }));
 }
-// The window switch: Settled 30 days, then 7 / 14 / 30 / 60 days to yesterday; one not there yet is greyed, "coming soon". One switch for the three pages (the
+// The window switch: 7, 14 and 30 days, then 60 days and 30 days to yesterday (under More); one not there yet is greyed, "coming soon".
+// The days on screen are said in words beside it (adsWhen), "final figures" with 30 days. One switch for the three pages (the
 // window picked is shared and remembered); o (Placement): { on: k → can it be picked, cur: the window in use, need: k → the
 // backend cache it waits for, src: k → that cache's name, seven: the 7-day tip, soft: the tip of a 14- or 60-day window whose
 // last days' sales are still coming in }.
@@ -1924,22 +1930,24 @@ function staWinBar(id, o) {
   const off = k => adsKit(() => pkRangeOff(k, why)) || '';
   const late = ['14', '60'];                       // the reports read after the page is drawn (staMoreFor)
   el.innerHTML = STA_WINS.map(w => {
-    if (w.k === '30y' && o.on) return adsKit(() => pkRangeOff('30', 'not on this page: the placement report to yesterday has no campaigns in it. Settled 30 days has them')) || '';
+    if (w.k === '30y' && o.on) return '';           // Placement: the placement report to yesterday has no campaigns in it
     const on = w.k === cur, can = canOf(w.k);
     const dt = can ? dateOf(w.k, daysOf(w.k)) : '';
     const busy = !can && late.includes(w.k) && ST.more === 'busy';   // its report is on its way
     const err = !can && !busy && late.includes(w.k) && (ST.src[o.src ? o.src(w.k) : w.st] || {}).err;   // there, but it could not be read
     const sub = dt ? '' : w.k === '7' ? 'sales still coming in' : busy ? 'loading…' : err ? 'could not be read' : !can ? (late.includes(w.k) ? 'coming soon' : 'not read yet') : '';
     const tip = w.k === '7' ? (can ? o.seven || 'The last 7 days. Sales are still coming in, so nothing is negated or paused from it: watch only, a lower bid at most.' : 'The last 7 days: not read yet.')
-      : w.k === '30' ? 'Days 8–37 ago, whose sales are final: what Sellora judges on. The default. It leaves the last 7 days out on purpose: their sales are still coming in.'
-        : w.k === '30y' ? (can ? 'The last 30 days, to yesterday, with Amazon\'s 30-day sales. Its last days\' sales are still coming in, so nothing is negated or paused from it: Settled 30 days is the window to act on.' : 'The last 30 days: not read yet.')
-        : can ? `The last ${w.t} report.${staWinFinal((daysOf(w.k) || {}).to) ? '' : ' ' + (o.soft || 'Its last days\' sales are still coming in, so nothing is negated or paused from it: Settled 30 days is the window to act on.')}`
+      : w.k === '30' ? 'Days 8–37 ago, final figures: what Sellora judges on. The default. It leaves the last 7 days out on purpose: their sales are still coming in.'
+        : w.k === '30y' ? (can ? 'The last 30 days, to yesterday, with Amazon\'s 30-day sales. Its last days\' sales are still coming in, so nothing is negated or paused from it: ' + STA_WIN30 + ' is the window to act on.' : 'The last 30 days: not read yet.')
+        : can ? `The last ${w.t} report.${staWinFinal((daysOf(w.k) || {}).to) ? '' : ' ' + (o.soft || 'Its last days\' sales are still coming in, so nothing is negated or paused from it: ' + STA_WIN30 + ' is the window to act on.')}`
           : busy ? `The last ${w.t}: loading its report.` : err ? `The last ${w.t}: its report could not be read (${err}). Open the page again to try again.` : `${w.t}: coming soon (needs the backend${o.need ? ': ' + o.need(w.k) : ''}). It switches on by itself once the ${w.t} report is written.`;
-    return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}"${can && w.k !== '30' ? ` data-pkr="${w.k === '30y' ? '30' : w.k}"` : ''} aria-pressed="${on}"${can ? '' : ' disabled aria-disabled="true"'} title="${staEsc(tip)}">${w.t}${dt || (sub ? `<small>${sub}</small>` : '')}</button>`;
+    return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}"${w.more ? ` data-more="${w.more}"` : ''}${can && w.k !== '30y' ? ` data-pkr="${w.k}"` : ''} aria-pressed="${on}"${can ? '' : ' disabled aria-disabled="true"'} title="${staEsc(tip)}">${w.t}${dt || (sub ? `<small>${sub}</small>` : '')}</button>`;
   }).join('');
   // The Ads pages' other ranges (Stage 5), there with their days but off: these pages read Amazon's 7-, 14-, 30- and 60-day
   // reports, none for one day, a Sunday week, a month so far or 13 weeks.
   el.innerHTML = off('y') + el.innerHTML + off('lw') + off('month') + off('13w');
+  const D = canOf(cur) ? daysOf(cur) : null;
+  adsKit(() => adsWhen({ stWin: 'stWhen', ngWin: 'ngWhen', plcWinSeg: 'plcWhen' }[id], D && D.from, D && D.to, { note: D && adsFinalTxt(D.from, D.to) }));
 }
 // The note under the bar while the window's sales are still coming in (7 days): what that means, and the way back.
 function staWinNote(id, M, pg) {
@@ -1952,7 +1960,7 @@ function staWinNote(id, M, pg) {
   el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
     + `<div><b>${k === '7' ? 'Last 7 days' : staWinDef(k).t}${x.from ? ', ' + staEsc(staRange(x.from, x.to)) : ''}: ${k === '7' ? 'sales still coming in' : 'its last days\' sales are not all in'}.</b> `
     + `A click from the last few days can still turn into an order, so Sellora suggests no negative and no pause from this window${pg === 'ng' ? ' (Waste patterns wait)' : ''}, a lower bid at most. `
-    + '<button type="button" class="sta-linkbtn" data-win="30">Switch to Settled 30 days</button> to act on them.</div>';
+    + '<button type="button" class="sta-linkbtn" data-win="30">Switch to ' + STA_WIN30 + '</button> to act on them.</div>';
 }
 // A list's choices, from the rows of the brands in view — the search terms (counted, with their spend) and the keywords and
 // targets (so a product or campaign with no search term yet is there too): { key 'brand|id', label, sub (HTML), hay, n, sp },
@@ -2471,8 +2479,8 @@ function staDataLine(M) {
     const x = M.brands.map(b => h[b]).find(y => y && y.from) || {};
     const days = x.from ? ', ' + staEsc(staShortDay(x.from)) + ' – ' + staEsc(staShortDay(x.to)) : '';
     const noNeg = M.brands.some(b => (M.info[b] || {}).noNeg);
-    add(M.win === '7' ? `Judged on <b>the last 7 days${days}</b>, with 7-day sales as in the Ads console. Sales are still coming in: a click from the last few days can still turn into an order, so no negative and no pause is suggested from this window, a lower bid at most. Settled 30 days is where those are judged.`
-      : M.win === '30y' ? `Judged on <b>the last 30 days${days}</b>, with Amazon's 30-day sales — the Ads console shows 7-day, so figures run a little higher here. Its last days' sales are not all in yet, so no negative and no pause from it: Settled 30 days is where those are judged.`
+    add(M.win === '7' ? `Judged on <b>the last 7 days${days}</b>, with 7-day sales as in the Ads console. Sales are still coming in: a click from the last few days can still turn into an order, so no negative and no pause is suggested from this window, a lower bid at most. ${STA_WIN30} is where those are judged.`
+      : M.win === '30y' ? `Judged on <b>the last 30 days${days}</b>, with Amazon's 30-day sales — the Ads console shows 7-day, so figures run a little higher here. Its last days' sales are not all in yet, so no negative and no pause from it: ${STA_WIN30} is where those are judged.`
       : `Judged on <b>${staEsc(staWinDef(M.win).t)}${days}</b>, with 7-day sales as in the Ads console.` + (noNeg ? ' Its last days\' sales are not all in yet, so no negative and no pause from it.' : ''));
     add('<span class="sta-dash">Campaign × Product stays on its own 30-day report whatever the window.</span>');
   } else if (M.settled) {

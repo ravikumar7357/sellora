@@ -453,8 +453,8 @@ console.log('== Stage 4: window and scope on the money tiles, dated chips, small
   ok('…Money at stake adds "+ $13 not judged" (the report\'s small terms, $12.50)', /Money at stake · [^$]*\$122 \+ \$13 not judged/.test(sum) && /each search term counted once/i.test($('stSum').innerHTML), sum.slice(0, 200));
   ok('…and the "Data as of" bar says it beside the figure', /Money at stake \$122 \+ \$13 in small terms not judged yet/.test(strip($('stAsOf').innerHTML)), strip($('stAsOf').innerHTML));
   const chip = k => (new RegExp(`data-win="${k}"[^>]*>([\\s\\S]*?)</button>`).exec($('stWin').innerHTML) || [])[1] || '';
-  ok('the window chips show their real days: Settled 30 days "settled 14 Oct–12 Nov", 7 days "calendar 26 Nov–2 Dec"',
-    chip('30') === 'Settled 30 days<small class="pk-chipd">settled 14 Oct–12 Nov</small>' && chip('7') === '7 days<small class="pk-chipd">calendar 26 Nov–2 Dec</small>', chip('30') + ' | ' + chip('7'));
+  ok('the window chips show their real days: 30 days "settled 14 Oct–12 Nov", 7 days "calendar 26 Nov–2 Dec"',
+    chip('30') === '30 days<small class="pk-chipd">settled 14 Oct–12 Nov</small>' && chip('7') === '7 days<small class="pk-chipd">calendar 26 Nov–2 Dec</small>', chip('30') + ' | ' + chip('7'));
   ok('…a chip with no report yet still says "coming soon"', chip('14') === '14 days<small>coming soon</small>', chip('14'));
   const box = strip($('stBoxes').innerHTML);
   ok('Burning money: its window and brand, and an "i"', box.startsWith(' Burning money · settled 14 Oct–12 Nov · Ridhi i $95 on 3 term rows') && /data-pkwhy="sta-burn"/.test($('stBoxes').innerHTML), box.slice(0, 120));
@@ -493,7 +493,7 @@ console.log('== Stage 4: window and scope on the money tiles, dated chips, small
   const kpi = strip($('plxKpis').innerHTML);
   ok('…the share and ACoS cards say their window and brand', /Top of Search share · settled 14 Oct–12 Nov · Ridhi [\d.]+%/.test(kpi) && /Top of Search ACoS · settled 14 Oct–12 Nov · Ridhi /.test(kpi), kpi.slice(0, 200));
   const c30 = (/data-win="30"[^>]*>([\s\S]*?)<\/button>/.exec($('plcWinSeg').innerHTML) || [])[1];
-  ok('…the Settled 30 days chip: "settled 14 Oct–12 Nov"', c30 === 'Settled 30 days<small class="pk-chipd">settled 14 Oct–12 Nov</small>', c30);
+  ok('…the 30 days chip: "settled 14 Oct–12 Nov"', c30 === '30 days<small class="pk-chipd">settled 14 Oct–12 Nov</small>', c30);
 }
 
 console.log('== Stage 5: Search Term Analysis\'s More filters, the address, saved views, one date range across the Ads pages ==');
@@ -568,10 +568,10 @@ function browser(hash, ss) {
   C.ST.wx = Object.assign(C.ST.wx || {}, {});
   C.renderSt();
   const chips = $('stWin').innerHTML;
-  ok('the window bar: Settled 30 days, then the ranges in order; Yesterday, Last full week, This month and 13 weeks greyed with their days, saying why',
+  ok('the window bar: 7, 14, 30 and 60 days and 30 days to yesterday (the last two under More); Yesterday, Last full week, This month and 13 weeks greyed with their days, saying why',
     (chips.match(/<button/g) || []).length === 9 && /^<button[^>]*pk-roff[^>]*title="Yesterday \([^)]+\): not on this page: it reads Amazon&#39;s 7-, 14-, 30- and 60-day reports">Yesterday<small>/.test(chips)
     && /Last full week<small>[^<]+<\/small><\/button><button[^>]*pk-roff[^>]*>This month<small>[^<]+<\/small><\/button><button[^>]*pk-roff[^>]*>13 weeks<small>/.test(chips)
-    && ['30', '7', '14', '30y', '60'].every((k, i, a) => i === 0 || chips.indexOf(`data-win="${k}"`) > chips.indexOf(`data-win="${a[i - 1]}"`)) && /data-win="30" aria-pressed="true"/.test(chips) && /data-win="30y"[^>]*>30 days</.test(chips), chips.slice(0, 300));
+    && ['7', '14', '30', '60', '30y'].every((k, i, a) => i === 0 || chips.indexOf(`data-win="${k}"`) > chips.indexOf(`data-win="${a[i - 1]}"`)) && /data-win="30"[^>]* aria-pressed="true"/.test(chips) && /data-win="60" data-more="1"/.test(chips) && /data-win="30y" data-more="2"[^>]*>30 days to yesterday</.test(chips), chips.slice(0, 300));
   C.renderSt();
   ok('…a chip that can be picked carries data-pkr (the kit keeps the pick); a coming one does not', /data-win="7" data-pkr="7"/.test($('stWin').innerHTML) && !/data-win="14" data-pkr/.test($('stWin').innerHTML));
   ss.setItem('sellora.adsRange', '7');
@@ -579,13 +579,13 @@ function browser(hash, ss) {
   ok('opening with "7 days" picked on another Ads page: adopted', C.staRangeAdopt() === true && C.getWin() === '7');
   ss.setItem('sellora.adsRange', 'lw');
   ok('…"Last full week" (not a window here): the window stays', C.staRangeAdopt() === false && C.getWin() === '7');
-  // 30 days picked elsewhere ends yesterday, so it is "30 days" here too, not the settled days (22 Dec 2026)
+  // 30 days picked elsewhere is 30 days here too: the ones whose sales are all in (22 Dec 2026)
   C.ST.terms = { SP: { rows: [], from: '2026-11-02', to: '2026-12-01' } };
   ss.setItem('sellora.adsRange', '30');
-  ok('…"30 days": the 30 days to yesterday, not the settled ones', C.staRangeAdopt() === true && C.getWin() === '30y', C.getWin());
-  C.pickWin('30');
-  ok('…"Settled 30 days" is this page\'s own: picking it lets the shared range go, so the next page does not switch back', C.getWin() === '30' && !ss.getItem('sellora.adsRange') && C.staRangeAdopt() === false, [C.getWin(), ss.getItem('sellora.adsRange')]);
+  ok('…"30 days": this page\'s 30 days, whose sales are final', C.staRangeAdopt() === true && C.getWin() === '30', C.getWin());
   C.pickWin('30y');
+  ok('…"30 days to yesterday" is this page\'s own: picking it lets the shared range go, so the next page does not switch back', C.getWin() === '30y' && !ss.getItem('sellora.adsRange') && C.staRangeAdopt() === false, [C.getWin(), ss.getItem('sellora.adsRange')]);
+  C.pickWin('30');
   ok('…and "30 days" is kept for the other pages as 30', ss.getItem('sellora.adsRange') === '30');
 }
 

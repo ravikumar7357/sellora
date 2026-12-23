@@ -99,7 +99,7 @@ function layoutParts(front = FRONT) {
   return `<style>/* Sellora PPC layout: frontend/runtime/ppc-layout.css */\n${css}</style>\n`
     + `<script>/* Sellora PPC layout: frontend/runtime/ppc-layout.js */\n${js}</script>\n`;
 }
-/* The layout reads a few of the page's own values (the page on screen, last night's data dates, the page kit's words for a
+/* The layout reads a few of the page's own values (the page on screen, last night's data dates and how far they reach, the page kit's words for a
  * page, whether a page is loading, who is signed in) through window.__sxApp. Those names live in the app's one module scope,
  * so this hook goes at its end. It only reads, and copies what it returns. One expression, no top-level name (the module's
  * names must not clash: tests/global-names-test.js). */
@@ -111,6 +111,7 @@ const LAYOUT_HOOK = `
   asof: () => (typeof ADS_ASOF !== 'undefined' ? { st: ADS_ASOF.st, err: ADS_ASOF.err, d: JSON.parse(JSON.stringify(ADS_ASOF.d || {})),
     bars: Object.fromEntries([...ADS_ASOF.bars].map(([id, x]) => [id, (x.brands || []).slice()])),
     old: typeof ADS_ASOF_OLD !== 'undefined' ? ADS_ASOF_OLD : 2, today: typeof sdToday === 'function' ? sdToday() : '' } : null),
+  fresh: t => (typeof adsFresh === 'function' ? adsFresh(t) : null),
   page: p => (typeof PK_PAGES !== 'undefined' && PK_PAGES[p] ? JSON.parse(JSON.stringify(PK_PAGES[p])) : null),
   busy: () => ({ sta: typeof STA_LOADING !== 'undefined' && !!STA_LOADING, px: typeof PX !== 'undefined' && !!(PX && PX.loading),
     asof: typeof ADS_ASOF !== 'undefined' && ADS_ASOF.st === 'loading' }),
