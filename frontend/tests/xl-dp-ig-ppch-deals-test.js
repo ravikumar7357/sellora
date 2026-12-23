@@ -612,8 +612,8 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
       return out;
     };
     const I = kids('paneInvguard'), D = kids('paneDeals'), P = kids('panePpch');
-    ok('Inventory Guard: Header · Data line · the demo note · Controls (sticky) · the page (boxes, cards, forecast, the table) · Footer', I[0] === '.pk-head[data-pkhead="invguard"]' && I[1] === '#igAsOf.ads-asofs'
-      && I[2] === '#igDemoNote.dp-demo.hide' && I[3] === '.card.sta-barcard.pk-controls' && I[4] === '#igMain' && I[5] === '.pk-foot[data-pkfoot="invguard"]', I.join(' '));
+    ok('Inventory Guard: Header · Data line · the demo note · Controls (sticky) · the target its raises go by · the page (boxes, cards, forecast, the table) · Footer', I[0] === '.pk-head[data-pkhead="invguard"]' && I[1] === '#igAsOf.ads-asofs'
+      && I[2] === '#igDemoNote.dp-demo.hide' && I[3] === '.card.sta-barcard.pk-controls' && I[4] === '#igTgt.atg-line.hide' && I[5] === '#igMain' && I[6] === '.pk-foot[data-pkfoot="invguard"]', I.join(' '));
     ok('Deal Calendar: Header · Data line · Controls (sticky) · the modes\' tables · the counts, a fold (PR 18) · Footer', D[0] === '.pk-head[data-pkhead="deals"]' && D[1] === '#dDataLine' && D[2] === '.card.pk-controls'
       && D[3] === '#dPlanCard.card.xlwrap' && D.indexOf('#dKpisFold.af-fold') > 3 && /data-fold="deals-counts"[\s\S]{0,400}<div id="dKpis" class="kpis">/.test(html) && D[D.length - 1] === '.pk-foot[data-pkfoot="deals"]', D.join(' '));
     ok('PPC History: Header · Data line · Controls (sticky) · the list of changes · their results · the counts, a fold (PR 18) · Footer', P[0] === '.pk-head[data-pkhead="ppch"]' && P[1] === '#ppchAsOf.ads-asofs' && P[2] === '.card.pk-controls'
