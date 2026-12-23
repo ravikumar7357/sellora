@@ -39,7 +39,7 @@ function account(C, o) {
 const sessOf = (from, to) => { let t = 0; for (let x = from; x <= to; x = day(x, 1)) t += ['SP', 'CPC'].reduce((s, b) => s + Math.round(dayOf(b, x)[0] / 9), 0); return t; };
 // One box of the Overview: its figure, its change (signed) and the line under it.
 function box(C, k) {
-  const h = C.els.tBoxes.innerHTML, at = k === 'sessions' ? h.indexOf('adx-static') : h.indexOf(`data-k="${k}"`), one = h.slice(at, h.indexOf('adx-spark', at));
+  const h = C.els.tBoxes.innerHTML, at = h.indexOf(`data-k="${k}"`), one = h.slice(at, h.indexOf('adx-spark', at));
   const p = />([▲▼]?) ?([\d.]+)(%| pts)<\/span>/.exec(one.slice(one.indexOf('adx-v')));
   return { v: Number((/data-v="([\d.]+)"/.exec(one) || [])[1]), txt: strip((/<div class="adx-v"><b[^>]*>([\s\S]*?)<\/b>/.exec(one) || [])[1] || ''), chg: p ? (p[1] === '▼' ? -1 : 1) * Number(p[2]) : null, tip: (/pk-chg[^>]*title="([^"]*)"/.exec(one) || [])[1] || '',
     cap: strip((/<div class="adx-note"[^>]*>([\s\S]*?)<\/div>/.exec(one) || [])[1] || '') };

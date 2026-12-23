@@ -97,6 +97,7 @@ ads/account-trends.js
 ads/search-terms.js
 ads/ngram.js
 ads/placement.js
+ads/side-by-side.js
 ads/placement-decide.js
 ads/daypart.js
 ads/daypart-cal.js
