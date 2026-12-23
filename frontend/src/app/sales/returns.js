@@ -152,7 +152,7 @@ const rsKeptKey = () => (typeof baKeyOf === 'function' ? baKeyOf('rs-uploads') :
 async function rsKeptLoad() {
   if (typeof baIdbDo !== 'function' || rsTest()) return false;
   try {
-    const v = await baIdbDo('readonly', s => s.get(rsKeptKey()));
+    const v = await baIdbDo('readonly', s => s.get(rsKeptKey()), true);   // waited for: an upload adds to these rows
     if (!v || !v.u || RS.loaded) return false;
     ['SP', 'CPC'].forEach(b => { if (v.u[b] && Array.isArray(v.u[b].rows)) RS.uploads[b] = v.u[b]; });
     RS.kept = true;
