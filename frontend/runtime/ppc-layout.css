@@ -1988,6 +1988,7 @@ html.sx-on body.sx-ads .main>[id^="pane"] .af-tabs>.af-tab:not(.on):hover{backgr
 html.sx-on body.sx-ads .main>[id^="pane"] .af-tabs>.af-tab.on{background:var(--brand);color:var(--on-brand)}
 html.sx-on body.sx-ads .main>[id^="pane"] .af-tabs>.af-tab.on>span{color:inherit}
 html.sx-on body.sx-ads .main>[id^="pane"] .af-tabs>.af-tab:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on body.sx-ads .main>[id^="pane"] .af-tabs>button.af-tab::before{display:none}
 html.sx-on body.sx-ads .af-fine{margin-left:6px}
 
 /* Inventory Guard: three boxes, its tabs; the other lists' boxes in their fold */
@@ -2002,7 +2003,7 @@ html.sx-on body.sx-ads .main>[id^="pane"] .dp-hb{--c:var(--faint);cursor:default
 html.sx-on body.sx-ads .main>[id^="pane"] .dp-hb.is-best{--c:var(--accent)}
 html.sx-on body.sx-ads .dp-tag{display:inline-block;margin-left:6px;padding:3px 9px;border-radius:999px;background:var(--rev-bg);color:var(--rev-ink);font-size:12px;font-weight:600;line-height:16px;vertical-align:1px}
 html.sx-on body.sx-ads .dp-hrs{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:6px;align-items:end;height:220px;padding:8px 4px 0}
-html.sx-on body.sx-ads .dp-hr{display:grid;grid-template-rows:18px minmax(0,1fr) 20px;height:100%;min-width:0;text-align:center}
+html.sx-on body.sx-ads .dp-hr{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:18px minmax(0,1fr) 20px;height:100%;min-width:0;text-align:center}
 html.sx-on body.sx-ads .dp-hr>i{align-self:end;display:block;width:100%;max-width:34px;height:calc(var(--h)*100%);min-height:2px;margin:0 auto;border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--brand) 45%,var(--card))}
 html.sx-on body.sx-ads .dp-hr:hover>i{background:var(--brand)}
 html.sx-on body.sx-ads .dp-hr.is-best>i{background:var(--brand)}
@@ -2025,7 +2026,9 @@ html.sx-on body.sx-ads #paneYoy .af-in>.yoy-tcard>.sd-h2{display:none}   /* the 
 html.sx-on body.sx-ads #paneYoy:is([data-period="events"],[data-period="products"]) .yoy-tfold{display:none}
 
 /* Deal Calendar: the six weeks in the window */
-html.sx-on body.sx-ads #dPlanTable td.dplan{min-width:72px}
+html.sx-on body.sx-ads #dPlanTable :is(th,td){padding-left:8px;padding-right:8px}
+html.sx-on body.sx-ads #dPlanTable thead th{letter-spacing:0;text-transform:none}
+html.sx-on body.sx-ads #dPlanTable :is(td.dplan,thead th[style]){text-align:center}
 html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
 
 @media (max-width:760px){
@@ -2037,6 +2040,8 @@ html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
   html.sx-on body.sx-ads .af-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;box-sizing:border-box}
   html.sx-on body.sx-ads .main>[id^="pane"] .af-tabs>.sta-chip.af-tab{height:40px;min-height:40px;padding:0 4px;justify-content:center;text-align:center}
   html.sx-on body.sx-ads .main>[id^="pane"] .af-tabs>.af-tab:first-child{grid-column:1/-1}
+  /* the totals of a table of cards stand after the last card, not over the cards while the page scrolls */
+  html.sx-on body.sx-ads .pkg>.tabulator-footer{transform:none !important}
   /* the three boxes side by side: name and count */
   html.sx-on body.sx-ads #paneInvguard .ig-boxes.ig-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   html.sx-on body.sx-ads .main>#paneInvguard .ig-tabs>.adx-box{padding:12px 10px}
@@ -2044,7 +2049,7 @@ html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
   html.sx-on body.sx-ads .main>#paneInvguard .ig-tabs .sta-big b{font-size:24px}
   html.sx-on body.sx-ads .dp-hbs{gap:12px}
   html.sx-on body.sx-ads .main>[id^="pane"] .dp-hb{padding:14px}
-  html.sx-on body.sx-ads .main>[id^="pane"] .dp-hb .sta-big b{font-size:19px;line-height:24px}
+  html.sx-on body.sx-ads .main>#paneDaypart .dp-hb .sta-big>b{font-size:20px;line-height:26px;white-space:nowrap}
   html.sx-on body.sx-ads .dp-hrs{gap:2px;height:180px;padding:8px 0 0}
   html.sx-on body.sx-ads .dp-hr>i{border-radius:4px 4px 0 0}
   html.sx-on body.sx-ads .dp-hr:not(:nth-child(6n+1))>small{visibility:hidden}

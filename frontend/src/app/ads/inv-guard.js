@@ -543,12 +543,11 @@ function igRenderBoth(S) {
   const all = igMerge(Ms), now = all ? igNow(all) : '', alone = igTableFirst();
   // The picked list, brand by brand; with no list opened by hand the first brand that has any stands open, so one list is open.
   const cards = {}, fc = {}, tb = {};
-  let first = '';
+  const has = f => IG_BRANDS.find(x => by[x].M && f(igVisible(by[x].M)[now])) || '', first = now && all ? has(v => v && v.items.length) || has(v => v && igCountOf(v)) : '';
   IG_BRANDS.forEach(x => {
     if (!by[x].M) return;
     IG.brand = x;
     IG_M = by[x].M;
-    if (!first && now && igAnyIn(by[x].M, now)) first = x;
     cards[x] = igCardsHtml(by[x].M, now, first || '-') + (alone ? igTableHtml(by[x].M, S, 'igTable' + x) : '');
     fc[x] = igForecastHtml(by[x].M);
     if (!alone) tb[x] = igTableHtml(by[x].M, S, 'igTable' + x);
@@ -945,7 +944,9 @@ function igCardsHtml(M, now, first) {
       + (open && all.length ? `<div class="ig-cact"><small>All ${staInt(all.length)} ticked in ${staInt(v.items.length)}:</small>${igBar('igc:' + k, () => igTicked(k), 'sm')}</div>` : '')
       + (any ? `<button type="button" class="ghost sm ig-list" data-iglist="${key}" aria-expanded="${open}">${open ? 'Hide list' : 'Show list'}</button>` : '') + '</div>';
     const banner = v.block ? `<div class="ig-banner" role="note"><b>No action offered here now:</b> ${staEsc(v.block)}. ${igFixHtml(v.block)}</div>` : '';
-    const sub = (id, cls, l, words) => { const on = !!IG.sub[key + '|' + id]; return l.length ? `<details class="ig-idle${cls}" data-igsub="${key}|${id}"${on ? ' open' : ''}><summary>${staInt(l.length)} ${words}</summary>`
+    // (PR 18) a list with nothing but products that spend nothing, or have nothing to change: these stand open, until a person shuts them
+    const auto = v.items.length ? '' : v.nospend.length ? 'nospend' : v.idle.length ? 'idle' : '';
+    const sub = (id, cls, l, words) => { const was = IG.sub[key + '|' + id], on = was == null ? id === auto : !!was; return l.length ? `<details class="ig-idle${cls}" data-igsub="${key}|${id}"${was == null && on ? ' data-igauto="1"' : ''}${on ? ' open' : ''}><summary>${staInt(l.length)} ${words}</summary>`
       + `${on ? l.slice(0, 40).map(c => igItemHtml(k, c, M, locked)).join('') + (l.length > 40 ? `<p class="sta-dash ig-none">${staInt(l.length - 40)} more in the table below.</p>` : '') : ''}</details>` : ''; };
     const body = !any ? '<p class="sta-dash ig-none">Nothing here with these filters.</p>' : !open ? '' : shown.map(c => igItemHtml(k, c, M, locked)).join('')
       + (v.items.length > shown.length ? `<div class="ig-more"><button type="button" class="ghost sm" data-igmore="${k}">Show ${staInt(Math.min(IG_PAGE, v.items.length - shown.length))} more (${staInt(v.items.length - shown.length)} left)</button></div>` : '')
@@ -1259,7 +1260,7 @@ function igWire() {
   pane.addEventListener('toggle', e => { const dd = e.target.closest && e.target.closest('[data-igdd]'); if (dd) IG.open[dd.dataset.igdd] = dd.open;
     // a smaller list of a card: its products are drawn when it opens
     const sb = e.target.closest && e.target.closest('[data-igsub]');
-    if (sb && sb === e.target) { if (!!IG.sub[sb.dataset.igsub] !== sb.open) { IG.sub[sb.dataset.igsub] = sb.open; if (sb.open) renderInvGuard(); } } }, true);
+    if (sb && sb === e.target) { const was = IG.sub[sb.dataset.igsub]; if ((was == null ? !!sb.dataset.igauto : !!was) !== sb.open) { IG.sub[sb.dataset.igsub] = sb.open; if (sb.open) renderInvGuard(); } } }, true);
   $('igConfDry').addEventListener('click', async () => { const r = await igApply(IG.conf.list, true); IG.conf.dry = r; $('igConfNote').textContent = r.msg; $('igConfReal').disabled = !(r.results.length && r.results.every(x => x.ok)) || ADS_CFG.dryRun; });
   $('igConfReal').addEventListener('click', async () => { const r = await igApply(IG.conf.list, false); $('igConfNote').textContent = r.msg; IG.msg = r.msg; IG.ticks = {}; renderInvGuard(); });
   [['igConf', 'igConfX'], ['igLegend', 'igLegendX'], ['igDrawer', 'igDrX']].forEach(([m, x]) => {
