@@ -419,12 +419,14 @@ if (require.main === module) (async () => {
       WEEKLY.rows = { B0A: { brand: 'SP', weeks: {} } };
       PXN = { wk: {}, day: { B0A: { '${today}': [784, null, 802] } }, acct: {}, miss: [], cov: { oWk: '2026-01-04', oDay: '2026-10-01', ad: '2026-09-01' }, oAt: '2026-11-29 15:40', run: 1 };
       PX.brand = 'ALL'; PX_MEMO = new Map();`);
-    const card = C.run(`pxCards(['B0A'])`);
-    const tc = strip(card.slice(0, card.indexOf('</button>')));
-    const m = /Order items \/ Units ([\d,]+) \/ ([\d,]+)/.exec(tc);
+    // (On the "Periods" cards until 23 Dec 2026; those are gone, so it is read off the Units box, with Today picked.)
+    const unitsBox = () => { C.run(`PX.mode = 'range'; PX.dkey = 'today'; pxRender()`); return (/<div class="px-box"><small>Units[\s\S]*?<\/em>/.exec(C.els.panePpcn.innerHTML) || [''])[0]; };
+    const card = unitsBox(), tc = strip(card);
+    const m = /([\d,]+) order items of ([\d,]+) units/.exec(tc);
     ok('Today: 784 order items beside the same read\'s 802 units — never more order items than units', m && m[1] === '784' && m[2] === '802', tc);
-    ok('…and the line says the two reads differ while the day runs', /same read of the Orders workbooks \(read 11-29 15:40\)[^"]*571 units then/.test(card.slice(0, card.indexOf('</button>'))));
-    ok('"Today" stays US Pacific and says so', new RegExp(`Today ${C.run(`pxFmtRange('${today}', '${today}')`).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, US Pacific`).test(tc), tc.slice(0, 60));
+    ok('…and the line says the two reads differ while the day runs', /same read of the Orders workbooks \(read 11-29 15:40\)[^"]*571 units then\. The day is still running/.test(card), card.slice(0, 600));
+    ok('…as the box\'s note does', /<p>The order items and the 802 units beside them come from the same read/.test(C.run(`PX_INFO['t-Units'][1]`)));
+    ok('"Today" stays US Pacific and says so', new RegExp(`${C.run(`pxDaysTxt('${today}', '${today}')`).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(today so far\\)`).test(strip(C.els.panePpcn.innerHTML)) && /US Pacific time/.test(C.run(`PX_INFO['t-All sales'][1]`)));
     // DETAILS (3 Dec 2026, the page kit): a recommendation's row opens the drawer — its campaigns, the right action, numbers.
     C.run(`ST.ag = { SP: { rows: [{ ag: 'a1', cid: 'c1', a: 'B0A', sku: 'A-1', sp: 40, s: 0, o: 0, c: 60, st: 'E' }], names: { c1: 'SP - A - Auto', a1: 'A auto' } } };
       PX.recLast = { plan: pxPlan('${today}', '${today}'), dTxt: 'Today', found: [{ id: 'nosale', sev: 'high', cat: 'Ads', title: '1 product with ad spend and no ad sales',
@@ -438,8 +440,10 @@ if (require.main === module) (async () => {
     C.run('pkDrawerClose()');
     // A finished day where both reads agree: unchanged.
     C.run(`PXN.day.B0A['${today}'] = [500, null, 571]; PX_MEMO = new Map();`);
-    const same = strip(C.run(`pxCards(['B0A'])`));
-    ok('the two reads agree: order items / units as before', /Order items \/ Units 500 \/ 571/.test(same));
+    const same = strip(unitsBox());
+    ok('the two reads agree: the units, and the order items alone under them', /571 .*500 order items$/.test(same), same);
+    C.run(`PXN.day.B0A['${today}'] = [500, null, 480]; PX_MEMO = new Map();`);
+    ok('a read holding fewer units than order items is not a whole one: its units are never shown', /500 order items$/.test(strip(unitsBox())));
     // 13. One window: 7, 14 and 30 days the same → the other two "not available".
     const one = C.run('pxSpWindows([1, 2, 3, 156313, 3484, 156313, 3484, 156313, 3484, 3])');
     ok('13. the same figure in all three windows: 14- and 30-day "not available", never the copy', /14-day and 30-day .*not available/.test(one) && (one.match(/156,313/g) || []).length === 0, one);
