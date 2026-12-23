@@ -303,6 +303,11 @@ jobs:
           docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true -m 1g sellora-backend:ci node -e "
             import('/app/dist/modules/ads/timers/page-run.js').then(async m => { const dir = m.pageDir(), r = await m.runPage({ dir, answer: async (what, name) => (what === 'stock' ? JSON.stringify({ ok: true, brand: name, none: true }) : null) });
               if (r.v !== m.pageVersion(dir) || Object.keys(r.today.b).length) throw new Error('not what it should be'); console.log('ran in ' + dir + ', version ' + r.v + ', ' + r.asked.length + ' reads, ' + r.ms + ' ms, ' + r.rss + ' MB'); }).catch(e => { console.error(e); process.exit(1); })"
+      - name: Both images hold the same version of the page's code (the page only uses lists made by its own version)
+        run: |
+          page=$(docker run --rm --entrypoint sh sellora-frontend:ci -c "grep -o \"SELLORA_NIGHT_V = '[0-9a-f]*'\" /usr/share/nginx/html/index.html" | cut -d"'" -f2)
+          back=$(docker run --rm sellora-backend:ci node -p "require('/app/page/scripts/night-version.js').nightVersion('/app/page')")
+          echo "page $page, backend $back"; [ -n "$page" ] && [ "$page" = "$back" ]
       - name: The shared droplet's compose file is valid (a made-up tag and an empty .env)
         run: |
           d=$(mktemp -d); cp infra/server/docker-compose.yml "$d/"; touch "$d/.env"
