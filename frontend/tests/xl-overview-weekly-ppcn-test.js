@@ -524,8 +524,9 @@ function yoySandbox(now) {
       return out;
     };
     const T = kids('paneTrends'), Y = kids('paneYoy'), W = kids('paneWeekly');
-    ok('Overview: Header · Data line · Controls (sticky) · tiles · suggestions · charts · the table · Footer', /data-pkhead="trends"/.test(T[0]) && T[1] === '#tAsOf.ads-asofs' && /pk-controls/.test(T[2])
-      && T.indexOf('#tKpis.kpis') < T.indexOf('#tHealth.card.adh.hide') && T.indexOf('#tHealth.card.adh.hide') < T.indexOf('#tCharts.adx-charts.hide') && T.indexOf('#tCharts.adx-charts.hide') < T.indexOf('#tSide.card.ts-card.hide') && !T.some(x => /tPerf|tTable/.test(x))
+    ok('Overview: Header · Data line · Controls (sticky) · tiles · sales by day and do first · side by side · ad types · suggestions · more charts · the table · Footer', /data-pkhead="trends"/.test(T[0]) && T[1] === '#tAsOf.ads-asofs' && /pk-controls/.test(T[2])
+      && T.indexOf('#tKpis.kpis') < T.indexOf('#tHealth.card.adh.hide') && T.indexOf('#tKpis.kpis') < T.indexOf('#tDaysRow.ovc-row.hide') && T.indexOf('#tDaysRow.ovc-row.hide') < T.indexOf('#tSide.card.ts-card.hide') && T.indexOf('#tSide.card.ts-card.hide') < T.indexOf('#tTypes.card.ovc.hide')
+      && T.indexOf('#tTypes.card.ovc.hide') < T.indexOf('#tHealth.card.adh.hide') && T.indexOf('#tHealth.card.adh.hide') < T.indexOf('#tMore.ovc-more') && T.indexOf('#tMore.ovc-more') < T.indexOf('#tCamp.card.adx-camp.hide') && !T.some(x => /tPerf|tTable/.test(x))
       && /data-pkfoot="trends"/.test(T[T.length - 1]), T.join(' '));
     ok('Live vs Last Year: Header · Data line · Controls (the bar, sticky) · the sections · Footer', /data-pkhead="yoy"/.test(Y[0]) && Y[1] === '#yoyDataLine' && /pk-controls/.test(Y[2]) && Y.some(x => /data-pkfoot="yoy"/.test(x)), Y.join(' '));
     ok('PPC & Organic: Header · Data line · Controls (the mode row joined the bar) · tiles · warnings and alerts · the tables · the log · Footer', /data-pkhead="weekly"/.test(W[0]) && W[1] === '#wAsOf.ads-asofs' && /pk-controls/.test(W[2]) && W[3] === '#wKpis.kpis'

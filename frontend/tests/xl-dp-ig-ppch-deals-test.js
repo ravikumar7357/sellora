@@ -612,8 +612,8 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
       && I[2] === '#igDemoNote.dp-demo.hide' && I[3] === '.card.sta-barcard.pk-controls' && I[4] === '#igMain' && I[5] === '.pk-foot[data-pkfoot="invguard"]', I.join(' '));
     ok('Deal Calendar: Header · Data line · Controls (sticky) · the summary tiles · the modes\' tables · Footer', D[0] === '.pk-head[data-pkhead="deals"]' && D[1] === '#dDataLine' && D[2] === '.card.pk-controls'
       && D[3] === '#dKpis.kpis' && D[D.length - 1] === '.pk-foot[data-pkfoot="deals"]', D.join(' '));
-    ok('PPC History: Header · Data line · Controls (sticky) · the strip · the table · Footer', P[0] === '.pk-head[data-pkhead="ppch"]' && P[1] === '#ppchAsOf.ads-asofs' && P[2] === '.card.pk-controls'
-      && P[3] === '#ppchSum.sta-sum' && P[4] === '.card.sta-tcard' && P[5] === '.pk-foot[data-pkfoot="ppch"]', P.join(' '));
+    ok('PPC History: Header · Data line · Controls (sticky) · the strip · the results of changes · the table · Footer', P[0] === '.pk-head[data-pkhead="ppch"]' && P[1] === '#ppchAsOf.ads-asofs' && P[2] === '.card.pk-controls'
+      && P[3] === '#ppchSum.sta-sum' && P[4] === '#ppchRes.rsl' && P[5] === '.card.sta-tcard' && P[6] === '.pk-foot[data-pkfoot="ppch"]', P.join(' '));
     ok('…every id once (the new ones too)', ['igAsOf', 'igDemoNote', 'igMain', 'igSel', 'dDataLine', 'dKpis', 'dPlanTable', 'dDoneCols', 'dHdaCols', 'ppchAsOf', 'ppchSum', 'ppchTable', 'ppchCols']
       .every(id => (html.match(new RegExp(`id="${id}"`, 'g')) || []).length === 1));
   }

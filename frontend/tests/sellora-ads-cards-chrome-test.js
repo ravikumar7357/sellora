@@ -1,0 +1,252 @@
+/* OUR OWN TEST (never touched by the sync): THE NEW ADVERTISING CARDS (step 9 of the 22 Dec 2026 plan, PR 9), in a real browser (headless
+ * Chrome). The stand-ins are in tests/sellora-ads-harness.js; the sums are checked in tests/ads-cards-test.js. In light and in dark:
+ *   OVERVIEW   Sales by day beside Do first, Ad types, the ACoS box on its line, More charts folded and drawn when opened; Amazon's clock
+ *   CALENDAR   "Your own dates" opens it; a day clicked, days dragged over, the keyboard; Live vs Last Year picks one day
+ *   PAGES      Campaigns' ACoS column, Product Performance's sales bar and its dates, Word patterns' small terms, PPC History's results
+ * and: every word 12 px or more and readable (4.5:1), nothing cut off, no page wider than its window from 1440 to 390 px, no error.
+ * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
+ *   node tests/sellora-ads-cards-chrome-test.js */
+'use strict';
+const { canRun, start, sleep, add, DAILY, ADS, CACHE, TODAY, YEST } = require('./sellora-ads-harness.js');
+
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 700) : '')); } };
+
+const why = canRun();
+if (why) {
+  if (process.env.CI) { console.log('  FAIL the real-browser check cannot run: ' + why + ' — it is required in CI'); console.log('\n0 passed, 1 failed'); process.exit(1); }
+  console.log('  SKIP the real-browser check: ' + why);
+  console.log('\n0 passed, 0 failed (skipped)');
+  process.exit(0);
+}
+
+/* ---------------- made-up figures ---------------- */
+const BRANDS = ['SP', 'CPC'], r2 = v => Math.round(v * 100) / 100;
+const usd = v => '$' + Math.round(v).toLocaleString('en-US');
+const biz = Object.fromEntries(BRANDS.map(b => [b, Object.fromEntries(Object.entries(DAILY[b]).map(([d, v]) => [d, [v[0], v[1], v[2], v[1] * 25, v[1] * 33]]))]));
+// a day's ads by type: four fifths Sponsored Products, the rest Sponsored Brands, no Display
+const part = (v, k) => [Math.round(v[0] * k), Math.round(v[1] * k), r2(v[2] * k), r2(v[4] * (k > 0.5 ? 0.86 : 0.14)), Math.round(v[3] * k)];
+const byType = Object.fromEntries(BRANDS.map(b => [b, Object.fromEntries(Object.entries(ADS[b]).map(([d, v]) => [d, { sp: part(v, 0.8), sb: part(v, 0.2) }]))]));
+CACHE.stSettled.d.SP = Object.assign({}, CACHE.stSettled.d.SP, { dropped: 132205, dropSpend: 260, grams: [['runner', 400, 520, 61, 0, 0, [['c1', 40]]], ['plastic', 160, 190, 44, 0, 0, [['c2', 30]]], ['linen', 90, 110, 21, 0, 0, [['c2', 12]]], ['tablecloth', 60, 80, 12, 0, 0, [['c2', 9]]]] });
+CACHE.stSettled.d.CPC = Object.assign({}, CACHE.stSettled.d.CPC, { dropped: 48100, dropSpend: 140, grams: [['pillow', 310, 420, 52, 0, 0, [['c1p', 30]]], ['navy', 70, 90, 17, 0, 0, [['c1p', 9]]]] });
+// every campaign's days, as the nightly save has them, and nine changes of the last weeks
+const FROM = add(YEST, -92), DAY0 = add(YEST, -36);
+const CD = { c1: [[50, 60, 5, 120], [35, 50, 5, 120]], c2: [[40, 50, 5, 130], [60, 60, 4, 100]], c3: [[40, 50, 4, 120], [41, 50, 4, 121]], c4: [[1, 1, 0, 0], [1, 1, 0, 0]], rest: [[900, 1000, 90, 3000], [900, 1000, 90, 3000]] };
+CACHE.adCampDays = { v: 1, at: CACHE.daily.at, d: { SP: { at: '', from: FROM, to: YEST, low: FROM, cp: Object.fromEntries(Object.entries(CD).map(([c, [b, a]]) => [c, [c, Array.from({ length: 93 }, (_, i) => [i].concat(add(FROM, i) <= DAY0 ? b : a))]])) } } };
+const at = (d, h) => Date.parse(`${d}T${h || '20'}:00:00Z`);
+const change = (id, cid, cn, d, o) => ['adsActions/' + id, Object.assign({ v: 1, brand: 'SP', kind: 'bid', cid, cn, ag: 'a1', agn: 'Runner broad', term: 'table runner ' + id, what: 'Bid $0.90 → $0.75', bid: { from: 0.9, to: 0.75 }, status: 'done', at: at(d, '10'), up: at(d),
+  exportedAt: at(d), doneAt: at(d, '23'), byEmail: 'tester@example.com', by: 'Tester' }, o)];
+const STORE = Object.fromEntries([change('w1', 'c1', 'SP - Runner - Broad', DAY0), change('w2', 'c1', 'SP - Runner - Broad', DAY0), change('w3', 'c2', 'SP - Napkins - Auto', DAY0), change('w4', 'c3', 'SP - Runner - Phrase', DAY0),
+  change('w5', 'c4', 'SP - Placemat - Launch', DAY0), change('w6', 'c1', 'SP - Runner - Broad', add(TODAY, -3)), change('w7', 'c2', 'SP - Napkins - Auto', add(TODAY, -6)), change('w8', 'c2', 'SP - Napkins - Auto', add(TODAY, -2), { status: 'review', exportedAt: 0, doneAt: 0 })]);
+
+let H = null;
+(async () => {
+  H = await start();
+  const { ev, Hm, until, txt, click, shot, size, theme, open, send, MODE, errs } = H;
+  MODE.store = STORE;
+  MODE.lists = true;
+  MODE.answer = q => (q.cache === 'matchBiz' ? { ok: true, data: { at: CACHE.daily.at, d: biz } } : q.cache === 'matchAds' ? { ok: true, data: { at: CACHE.daily.at, d: byType } } : undefined);
+  await H.fresh();
+  await send('Page.navigate', { url: H.BASE + '/#trends' });
+  await H.signedIn();
+
+  // what is wrong with the words under a selector: under 12 px, or too pale
+  const pale = async sel => (await H.measure(sel)).filter(x => x.size < 12 || (x.ratio != null && x.ratio < x.need)).map(x => [x.text, x.sel, x.size, x.ratio, x.color, x.bg]).slice(0, 5);
+  // how far the page is wider than its window, and which of these parts hold words that are cut
+  const fits = sels => ev(`(() => { const W = document.documentElement; return { wide: W.scrollWidth - W.clientWidth, cut: ${JSON.stringify(sels)}.flatMap(s => [...document.querySelectorAll(s)]).filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => (e.id || e.className) + ': ' + e.textContent.trim().slice(0, 40)).slice(0, 5) }; })()`);
+  const mid = sel => ev(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  const mouse = (type, p, b) => send('Input.dispatchMouseEvent', Object.assign({ type, x: p.x, y: p.y }, b ? { button: 'left', buttons: 1, clickCount: 1 } : {}));
+  const drag = async (a, z) => { const p = await mid(a), q = await mid(z); await mouse('mouseMoved', p); await mouse('mousePressed', p, true); for (let i = 1; i <= 6; i++) { await mouse('mouseMoved', { x: p.x + (q.x - p.x) * i / 6, y: p.y + (q.y - p.y) * i / 6 }, true); await sleep(30); } await mouse('mouseReleased', q, true); await sleep(500); };
+  const press = async k => { const code = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Enter: 13, Escape: 27 }[k.key], x = { key: k.key, code: k.key, windowsVirtualKeyCode: code, modifiers: k.shift ? 8 : 0 }; await send('Input.dispatchKeyEvent', Object.assign({ type: k.key === 'Enter' ? 'keyDown' : 'rawKeyDown', text: k.key === 'Enter' ? '\r' : undefined }, x)); await send('Input.dispatchKeyEvent', Object.assign({ type: 'keyUp' }, x)); await sleep(80); };
+  const drawn = () => until(`!!document.querySelector('#tDaysPlot svg') && !!document.querySelector('#tFirst .ovf-a[href]') && !!document.querySelector('#tTypes .ovt') && !document.querySelector('#paneTrends .adl')`, 45000, 'the new cards of the Overview');
+
+  console.log('== the Overview ==');
+  await drawn();
+  await Hm(`tRangePick('7')`);
+  await sleep(900);
+  const row = await ev(`(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { top: Math.round(b.top), left: Math.round(b.left), w: Math.round(b.width), h: Math.round(b.height) }; }; return { days: r('tDays'), first: r('tFirst'), types: r('tTypes'), side: r('tSide') }; })()`);
+  ok('Sales by day stands beside Do first, level and equally high; Side by side, then Ad types, under them', row.days.top === row.first.top && row.days.h === row.first.h && row.first.left > row.days.left + row.days.w && row.days.w > row.first.w && row.side.top > row.days.top && row.types.top > row.side.top, row);
+  const plot = await ev(`(() => { const s = document.querySelector('#tDaysPlot svg'), n = c => s.querySelectorAll(c).length, col = c => getComputedStyle(s.querySelector(c)).fill; return { w: Math.round(s.getBoundingClientRect().width), ad: n('.ovc-b.is-ad'), rest: n('.ovc-b.is-rest'), dots: n('.ovc-dot'), lit: n('.ovc-lit'), cols: [col('.is-ad'), col('.is-rest'), getComputedStyle(s.querySelector('.ovc-sp')).stroke] }; })()`);
+  ok('14 days, each in two parts, the ad spend over them, the 7 days picked lit; three colours, all different', plot.ad === 14 && plot.rest === 14 && plot.dots === 14 && plot.lit === 7 && new Set(plot.cols).size === 3 && !plot.cols.some(c => /none|rgba\(0, 0, 0, 0\)/.test(c)), plot);
+  const over = await mid('#tDaysPlot svg');
+  await ev(`document.getElementById('tDays').scrollIntoView({ block: 'center' })`);
+  await sleep(300);
+  await mouse('mouseMoved', await mid('#tDaysPlot svg'));
+  await sleep(300);
+  const tip = await ev(`(() => { const t = document.querySelector('#tDaysPlot .ck-tip:not([hidden])'); return t ? t.textContent.replace(/\\s+/g, ' ') : ''; })()`);
+  ok('the mouse on a day: its sales through ads and without, the ad spend, all sales', /Through ads.*\$[\d,]+.*Without ads.*\$[\d,]+.*Ad spend.*\$[\d,]+.*All sales.*\$[\d,]+/.test(tip), [tip, over]);
+  const T = await ev(`[...document.querySelectorAll('#tTypes tbody tr')].map(r => [...r.children].map(c => c.textContent.replace(/\\s+/g, ' ').trim()))`);
+  const spend = k => { let t = 0; for (let d = add(YEST, -6); d <= YEST; d = add(d, 1)) BRANDS.forEach(b => { t += (k === 'all' ? byType[b][d].sp[2] + byType[b][d].sb[2] : byType[b][d][k][2]); }); return t; };
+  ok('Ad types: the 7 days\' spend of each, Display "not used", all three added up', T.length === 4 && T[0][1].startsWith(usd(spend('sp'))) && T[1][1].startsWith(usd(spend('sb'))) && /not used/.test(T[2][4]) && T[3][1].startsWith(usd(spend('all'))), T);
+  ok('the ACoS box on its line, 25 and 35 marked under it', await ev(`(() => { const b = document.querySelector('#tBoxes [data-k="acos"] .ac-r'); return !!b && b.getBoundingClientRect().width > 60 && [...b.querySelectorAll('small')].map(x => x.textContent).join() === '25,35'; })()`));
+  ok('the older charts are folded', await ev(`!document.getElementById('tMore').open && !document.getElementById('tCharts').getClientRects().length`));
+  await click('#tMore > summary');
+  await sleep(900);
+  ok('…and drawn as wide as their cards once the fold is open', await ev(`(() => { const s = [...document.querySelectorAll('#tCharts svg, #tBars svg')].filter(x => x.getClientRects().length); return s.length >= 2 && s.every(x => x.getBoundingClientRect().width > 300); })()`), await ev(`[...document.querySelectorAll('#tMore svg')].map(x => Math.round(x.getBoundingClientRect().width))`));
+  await click('#tMore > summary');
+  // the brand pill and the clock
+  await click('#paneTrends .sx-bpill [data-b="SP"]');
+  await sleep(900);
+  ok('Ridhi on the pill: the page is that brand\'s', await ev(`document.getElementById('tBrand').value === 'SP' && document.querySelector('#paneTrends .sx-bpill [data-b="SP"]').getAttribute('aria-pressed') === 'true'`) && (await txt('#tTypes tbody tr td')).startsWith(usd((() => { let t = 0; for (let d = add(YEST, -6); d <= YEST; d = add(d, 1)) t += byType.SP[d].sp[2]; return t; })())), await txt('#tTypes tbody tr td'));
+  await click('#paneTrends .sx-bpill [data-b="ALL"]');
+  await sleep(700);
+  const PT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', day: 'numeric', hour: 'numeric' }).formatToParts(new Date()).reduce((o, p) => Object.assign(o, { [p.type]: p.value }), {});
+  const clk = await txt('.sx-clk');
+  ok(`Amazon's clock by the title: its day and time ("${clk}")`, new RegExp(`^Amazon time ?${PT.weekday} ${PT.day} \\w{3}, ?${PT.hour}:\\d\\d [ap]m$`).test(clk || ''), clk);
+  await click('.sx-clk');
+  await sleep(200);
+  ok('…pressed, it says India\'s time, which day "yesterday" is, and when Amazon\'s next day starts', /Amazon now.*India now.*"Yesterday" on these pages.*next day starts, in India.*1[23]?:30 [ap]m/.test((await txt('.sx-clk-pop')) || ''), await txt('.sx-clk-pop'));
+  await shot('cards-clock');
+  await press({ key: 'Escape' });
+  await ev('window.scrollTo(0, 0)');
+  for (const th of ['light', 'dark']) {
+    await theme(th);
+    for (const sel of ['#tDaysRow', '#tTypes', '.sx-bpill', '.sx-hdr', '#tMore > summary']) { const p = await pale(sel); ok(`${th}: ${sel} can be read`, !p.length, p); }
+    await ev('window.scrollTo(0, 0)');
+    await shot('cards-overview-' + th, true);
+  }
+  await theme('light');
+  for (const w of [1440, 1280, 1100, 768, 390]) {
+    await size(w, 900, w < 500);
+    await sleep(500);
+    const f = await fits(['#tDays', '#tFirst', '.ovf-t b', '.sx-bpill', '.sx-clk', '#tBoxes .adx-box']);
+    ok(`Overview at ${w} px: no wider than the window, nothing cut off`, f.wide <= 1 && !f.cut.length, f);
+    if (w === 390) { await ev(`document.getElementById('tDays').scrollIntoView({ block: 'start' })`); await sleep(300); await shot('cards-overview-390'); }
+  }
+  await size(1440, 900);
+  await sleep(300);
+
+  console.log('== the calendar ==');
+  await ev('window.scrollTo(0, 0)');
+  await click('#paneTrends .sx-dates .sx-dmore-btn');
+  await sleep(200);
+  await ev(`[...document.querySelectorAll('#paneTrends .sx-dmore-list button')].find(b => b.textContent.startsWith('Your own dates')).click()`);
+  await until(`!!document.querySelector('#tCustom .acal-pop:not([hidden]) .acal-d')`, 5000, 'the calendar');
+  await sleep(400);
+  const cal = await ev(`(() => { const p = document.querySelector('#tCustom .acal-pop'), r = p.getBoundingClientRect(), d = [...p.querySelectorAll('.acal-d')]; return { n: d.length, off: d.filter(x => x.disabled).length, in: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, shades: new Set(d.filter(x => !x.disabled).map(x => getComputedStyle(x).backgroundColor)).size, h: Math.round(d[0].getBoundingClientRect().height) }; })()`);
+  ok('"Your own dates" opens the sales calendar: 13 weeks, whole on screen, the days shaded by their sales', cal.n === 91 && cal.in && cal.shades > 8, cal);
+  const day = d => `#tCustom [data-acd="${d}"]`, A = add(YEST, -20), Z = add(YEST, -11);
+  await shot('cards-calendar');
+  { const p = await pale('#tCustom .acal-pop'); ok('light: the calendar can be read', !p.length, p); }
+  await theme('dark');
+  { const p = await pale('#tCustom .acal-pop'); ok('dark: the calendar can be read', !p.length, p); await shot('cards-calendar-dark'); }
+  await theme('light');
+  await drag(day(Z), day(A));
+  await sleep(700);
+  const picked = await ev(`({ from: document.getElementById('tFrom').value, to: document.getElementById('tTo').value, open: !document.querySelector('#tCustom .acal-pop').hidden })`);
+  ok('ten days dragged over, from the last to the first: both dates filled in order, the calendar shut', picked.from === A && picked.to === Z && !picked.open, [picked, A, Z]);
+  ok('…and the page shows them', new RegExp(`^${Number(A.slice(8))}( \\w{3})? to ${Number(Z.slice(8))} `).test(await txt('#tWhen')), await txt('#tWhen'));
+  await click('#tCustom .acal-btn');
+  await sleep(300);
+  await press({ key: 'ArrowLeft' });
+  await press({ key: 'ArrowUp' });
+  await press({ key: 'Enter' });
+  await sleep(700);
+  const kb = await ev(`[document.getElementById('tFrom').value, document.getElementById('tTo').value]`);
+  ok('the keyboard: from the last day picked, one day back and one week up, Enter: that day alone', kb[0] === add(Z, -8) && kb[1] === kb[0], kb);
+  await click('#tCustom .acal-btn');
+  await sleep(200);
+  await press({ key: 'Escape' });
+  ok('Escape shuts it', await ev(`document.querySelector('#tCustom .acal-pop').hidden`));
+  await size(390, 844, true);
+  await sleep(400);
+  await ev(`document.querySelector('#tCustom .acal-btn').click()`);
+  await sleep(300);
+  ok('at 390 px the calendar is inside the window', await ev(`(() => { const r = document.querySelector('#tCustom .acal-pop').getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1; })()`), await ev(`JSON.stringify(document.querySelector('#tCustom .acal-pop').getBoundingClientRect())`));
+  await shot('cards-calendar-390');
+  await size(1440, 900);
+  await Hm(`tRangePick('y')`);
+
+  console.log('== Campaigns ==');
+  await open('camp', 8000);
+  await until(`!!document.querySelector('#campsTable .ac-cell')`, 15000, 'the ACoS column');
+  const camp = await ev(`(() => { const c = [...document.querySelectorAll('#campsTable .ac-cell')].map(e => [e.querySelector('b').textContent, e.querySelector('.ac-w').textContent, Math.round(e.querySelector('.ac-t').getBoundingClientRect().width)]); return { c, head: (document.querySelector('#campsTable .camps-good') || {}).textContent, tile: !!document.querySelector('.camps-tile.is-acos .ac-r.is-box') }; })()`);
+  const word = t => { const v = parseFloat(t); return isNaN(v) ? 'No sales' : v > 35 ? 'High' : v < 25 ? 'Low' : 'In range'; };
+  ok('each campaign\'s ACoS on a bar with its word; the range in the heading; the tile on its line', camp.c.length >= 3 && camp.c.every(([v, w, px]) => w === word(v) && px >= 40) && camp.head === 'good range 25 to 35%' && camp.tile, camp);
+  { const p = await pale('#campsTable'); ok('light: the table can be read', !p.length, p); }
+  await shot('cards-campaigns');
+  await theme('dark');
+  { const p = await pale('#campsTable'); ok('dark: the table can be read', !p.length, p); }
+  await theme('light');
+
+  console.log('== Product Performance ==');
+  await open('ppcn', 8000);
+  await until(`!!document.querySelector('#panePpcn .sb-b')`, 15000, 'the sales bars');
+  const bars = await ev(`[...document.querySelectorAll('#panePpcn .sb-b')].map(e => { const b = e.getBoundingClientRect(), i = [...e.querySelectorAll('i')].map(x => x.getBoundingClientRect().width); return { w: Math.round(b.width), sum: Math.round(i.reduce((t, x) => t + x, 0)), parts: i.length, say: e.title }; })`);
+  ok('every product\'s sales as a bar in two parts, the biggest seller\'s the longest, none past its cell', bars.length >= 3 && bars.some(b => Math.abs(b.sum - b.w) <= 1) && bars.every(b => b.sum <= b.w + 1 && /Through ads \$[\d,]+, without ads \$[\d,]+/.test(b.say)), bars);
+  ok('its ACoS box on the line too', await ev(`!!document.querySelector('#panePpcn .px-kpis .ac-r.is-box, #panePpcn .ac-r.is-box')`));
+  await shot('cards-products');
+  await ev(`[...document.querySelectorAll('#panePpcn .sx-dates button, #panePpcn .sx-dmore-list button')].find(b => b.textContent.startsWith('Your own dates')).click()`);
+  await until(`!!document.querySelector('#pxCal .acal-d')`, 5000, 'the calendar in Pick dates');
+  await sleep(300);
+  await drag(`#pxCal [data-acd="${add(YEST, -9)}"]`, `#pxCal [data-acd="${add(YEST, -5)}"]`);
+  const px = await ev(`(() => { const r = document.querySelector('#panePpcn .px-dpop').getBoundingClientRect(); return { from: document.getElementById('pxFrom').value, to: document.getElementById('pxTo').value, in: r.left >= 0 && r.right <= innerWidth, says: document.querySelector('#panePpcn .px-dcmp').textContent.replace(/\\s+/g, ' ').trim() }; })()`);
+  ok('Pick dates holds the calendar: five days dragged over fill the two boxes, and what they are compared with follows', px.from === add(YEST, -9) && px.to === add(YEST, -5) && px.in && px.says.length > 20, px);
+  await shot('cards-products-dates');
+  await click('#panePpcn [data-px="applydate"]');
+  await sleep(900);
+  ok('…Apply shows them', new RegExp(`${Number(add(YEST, -9).slice(8))}\\b.*${Number(add(YEST, -5).slice(8))}\\b`).test(await txt('#panePpcn .px-when .px-rlabel') || ''), await txt('#panePpcn .px-when .px-rlabel'));
+  await click('#panePpcn .sx-dates [data-pxdk="d7"]');
+
+  console.log('== Live vs Last Year: one day ==');
+  await open('yoy', 8000);
+  if (await ev(`!!document.querySelector('#yoyDayBox .acal-btn') && document.querySelector('#yoyDayBox .acal-btn').getClientRects().length > 0`)) {
+    await click('#yoyDayBox .acal-btn');
+    await sleep(300);
+    await click(`#yoyDayBox [data-acd="${add(YEST, -8)}"]`);
+    await sleep(500);
+    ok('its calendar picks one day', await ev(`document.getElementById('yoyDay').value`) === add(YEST, -8), await ev(`document.getElementById('yoyDay').value`));
+  } else ok('its calendar button is on the page', false, await ev(`document.getElementById('yoyDayBox').outerHTML.slice(0, 300)`));
+
+  console.log('== Word patterns: small search terms ==');
+  await open('ngram', 8000);
+  await until(`!!document.querySelector('#ngSmall .smt-w')`, 15000, 'the small terms');
+  const smt = await ev(`({ t: document.querySelector('#ngSmall .smt-h').textContent.replace(/\\s+/g, ' ').trim(), w: [...document.querySelectorAll('#ngSmall .smt-g')].map(e => e.firstChild.textContent) })`);
+  ok('what they cost together and the words that took the most, dearest first', /\$400/.test(smt.t) && /180,305 terms/.test(smt.t) && smt.w.slice(0, 3).join() === 'runner,pillow,plastic', smt);
+  for (const th of ['light', 'dark']) { await theme(th); const p = await pale('#ngSmall'); ok(`${th}: the card can be read`, !p.length, p); await ev(`document.getElementById('ngSmall').scrollIntoView({ block: 'center' })`); await shot('cards-small-terms-' + th); }
+  await theme('light');
+  await click('#ngSmall .smt-w[data-g="plastic"]');
+  await sleep(900);
+  ok('a word opens its pattern in the table', await ev(`document.getElementById('ngFilter').value`) === 'plastic' && /plastic/.test(await txt('#ngTable tbody')), await txt('#ngTable tbody'));
+  await Hm(`$('ngFilter').value = ''; $('ngBrand').value = 'ALL'; renderNg()`);
+
+  console.log('== PPC History: results of changes ==');
+  await open('ppch', 8000);
+  await until(`!!document.querySelector('#ppchRes .rsl-b')`, 15000, 'the results');
+  const tiles = () => ev(`[...document.querySelectorAll('#ppchRes .rsl-b')].map(b => b.querySelector('b').textContent + ' ' + b.querySelector('span').textContent)`);
+  ok('the counts', (await tiles()).join() === '2 Worked,1 No clear effect,1 Made worse,1 Too few clicks,2 Waiting', await tiles());
+  await shot('cards-results');
+  for (const th of ['light', 'dark']) { await theme(th); const p = (await pale('#ppchRes')).concat(await pale('#panePpch .pkg')); ok(`${th}: the card and the table can be read`, !p.length, p); if (th === 'dark') await shot('cards-results-dark'); }
+  await theme('light');
+  await click('#ppchRes [data-rsl="worse"]');
+  await sleep(400);
+  const rowsNow = await ev(`[...document.querySelectorAll('#panePpch .pkg .ppch-row .rsl-td')].map(e => [e.textContent.replace(/\\s+/g, ' ').trim(), e.title])`);
+  ok('a count pressed: those changes alone, the ACoS before and after, the ad sales in the tip', rowsNow.length === 1 && /^Made worse ?ACoS 31% to 60%$/.test(rowsNow[0][0]) && /Ad sales \$1,820 to \$1,400$/.test(rowsNow[0][1]), rowsNow);
+  await click('#ppchRes [data-rsl="worse"]');
+  await sleep(300);
+  await ev(`document.querySelector('#ppchTable [data-open="w1"]').click()`);
+  await sleep(400);
+  const OPEN = '#panePpch .pkg .ppch-steps';
+  ok('an opened change: both 14 days with every figure', /Lower ACoS, sales held.*Whole campaign.*14 days before.*\$700.*14 days after.*\$490/.test(await txt(OPEN + ' .rsl-more') || ''), await txt(OPEN));
+  const tall = await ev(`(() => { const r = document.querySelector('${OPEN}'), l = r.querySelector('.ppch-tl'), n = r.nextElementSibling, b = r.getBoundingClientRect(); return { h: Math.round(b.height), list: Math.round(l.getBoundingClientRect().bottom - b.bottom), next: n ? Math.round(n.getBoundingClientRect().top - b.bottom) : 0, steps: l.children.length }; })()`);
+  ok('…with its steps under it, one a line, all of it inside the row and the next row right after it', tall.h > 150 && tall.list <= 0 && Math.abs(tall.next) <= 1 && tall.steps >= 3, tall);
+  { const p = await pale(OPEN); ok('…and it can be read', !p.length, p); }
+  await ev(`document.querySelector('${OPEN}').scrollIntoView({ block: 'center' })`);
+  await shot('cards-results-open');
+
+  console.log('== every width ==');
+  for (const [tab, parts] of [['camp', ['.camps-tr', '.sx-bpill']], ['ppcn', ['.sx-bpill']], ['ngram', ['.smt-h', '.sx-bpill']], ['ppch', ['.rsl-b', '.sx-bpill']]]) {
+    await size(1440, 900);
+    await open(tab, 8000);
+    const bad = [];
+    for (const w of [1440, 1280, 1100, 768, 390]) { await size(w, 900, w < 500); await sleep(350); const f = await fits(parts); if (f.wide > 1 || f.cut.length) bad.push([w, f]); if (w === 390) await shot('cards-' + tab + '-390'); }
+    ok(`${tab}: from 1440 to 390 px no wider than the window, nothing of the new cards cut off`, !bad.length, bad);
+  }
+  await size(1440, 900);
+  ok('no error on any page', !errs.length, errs.slice(0, 4).join(' | '));
+  console.log('  (screenshots in ' + H.OUT + ')');
+})().catch(e => { fail++; console.log('  FAIL the check stopped: ' + (e && e.stack || e)); }).finally(() => {
+  if (H) H.stop();
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+});

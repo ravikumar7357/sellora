@@ -84,7 +84,11 @@ function stPage(o) {
 /* ---------- the Ads files in one sandbox ---------- */
 const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/side-by-side.js', 'ads/placement-decide.js',
   'ads/ppc-history.js', 'ads/ads-charts.js', 'ads/ads-health.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'ads/product-why.js'];
-const SRC = FILES.concat('ads/ads-marks.js').map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
+const readAll = list => list.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
+const SRC = readAll(FILES.concat('ads/ads-marks.js'));
+// more of the page's files, each where src/app/ORDER puts it (o.files: ads-cards-test.js)
+const ORDER = fs.readFileSync(path.join(APP, 'ORDER'), 'utf8').split('\n').map(x => x.trim());
+const withMore = more => readAll([...new Set(FILES.concat('ads/ads-marks.js', more))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)));
 function makeEl(id, vals) {
   const cls = new Set(/^pane/.test(id) ? ['hide'] : []);
   return { id, value: vals[id] != null ? vals[id] : '', checked: false, innerHTML: '', textContent: '', hidden: false, title: '', dataset: {}, style: { setProperty() {}, removeProperty() {} }, disabled: false,
@@ -95,9 +99,10 @@ function makeEl(id, vals) {
 }
 const stub = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : stub()), apply: () => stub() });
 let STUBS = [];
-// o: { now (ISO), vals (element values), store (localStorage before the page loads), baCall, timers ('now': run every timer at once) }.
+// o: { now (ISO), vals (element values), store (localStorage before the page loads), baCall, timers ('now': run every timer at once), files, globals (more of the page's own names) }.
 function ads(o) {
   o = o || {};
+  const src = o.files ? withMore(o.files) : SRC;
   for (let tries = 0; tries < 400; tries++) {
     const els = {};
     const vals = Object.assign({ tBrand: 'ALL', tSpan: '13', stBrand: 'ALL', ppchBrand: 'ALL', plcBrand: 'ALL' }, o.vals || {});
@@ -119,11 +124,12 @@ function ads(o) {
       getDocs: async () => ({ docs: [], forEach() {} }), setDoc: async () => {}, onSnapshot: () => () => {}, query: () => ({}), where: () => ({}), orderBy: () => ({}), serverTimestamp: () => 0,
       runTransaction: async () => {}, baCall: o.baCall || (async () => { throw new Error('nothing cached'); }), showTab() {},
     };
+    Object.assign(base, o.globals || {});
     STUBS.forEach(n => { if (!(n in base)) base[n] = stub(); });
     const ctx = vm.createContext(base);
     vm.runInContext(`(() => { const RD = Date; class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(globalThis.__now); } static now() { return globalThis.__now; } } globalThis.Date = FD; })();`, ctx);
     try {
-      vm.runInContext(SRC, ctx, { filename: 'ads.js' });
+      vm.runInContext(src, ctx, { filename: 'ads.js' });
       ctx.run = code => vm.runInContext(code, ctx);
       return ctx;
     } catch (e) {

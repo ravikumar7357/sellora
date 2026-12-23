@@ -13,7 +13,10 @@
  *
  * A pass a day, at the first tick at or after 18:00 India time (after dec's 15:00 and windows' 17:00; yesterday is over in the
  * US since 13:30), or after --reset: ONE report a brand, spCampaigns by campaign and day. The first pass reads BUD_FILL days (the
- * most one report holds), later ones the last BUD_REFRESH again, since Amazon takes back invalid clicks for some days.
+ * most one report holds), later ones the last BUD_REFRESH again, since Amazon takes back invalid clicks for some days and an ad's
+ * orders come in for 7.
+ * The same report also fills adCampDays (camp-days.ts): clicks, orders and ad sales a day, for PPC History's results. The first
+ * evening asks for two older reports a brand for it, once.
  * As dec and windows: 3 tries (-r2, -r3), given up after 6 hours, the tick ends at Amazon's first "slow down"; a brand that fails
  * keeps its last good copy (stale), its error in err. State BUDGETS_STATE, lease job:budgets. No mail. */
 import type { JobResult } from '../../../core/jobs/runner.ts';
@@ -21,6 +24,7 @@ import { formatDate } from '../../../core/gas/utilities.ts';
 import type { Brand } from '../../../core/amazon/types.ts';
 import { adsAsk_, ppcStatus_ } from '../ppc.ts';
 import { ORDERS_PT, msgOf, type J } from '../plumbing.ts';
+import { CD_CACHE, cdFold_, cdOlder_ } from './camp-days.ts';
 import { DEC_BRANDS, DEC_BUDGET_MS, DEC_PASS_MAX_H, DEC_TRIES, decErr_, decJobName_ } from './dec.ts';
 import { cacheRead_, cacheWrite_, hourLocal, nowStamp_, stateGet, stateSave, todayLocal, type TimerDeps } from './deps.ts';
 import { adsWideRows_ } from './wide.ts';
@@ -30,9 +34,9 @@ export const BUD_KEY = 'BUDGETS_STATE';
 export const BUD_CACHE = 'adBudgets';
 export const BUD_START_HOUR = 18;        // script time zone (India): an hour after windows' pass begins
 export const BUD_FILL = 31;              // days in the first report (Amazon allows 31 in one)
-export const BUD_REFRESH = 7;            // days read again every night
+export const BUD_REFRESH = 9;            // days read again every night: a day's orders keep coming for 7, then a night to settle
 export const BUD_KEEP = 62;              // days kept: this month and the one before it
-export const BUD_COLUMNS = ['date', 'campaignId', 'campaignName', 'campaignStatus', 'campaignBudgetAmount', 'cost'];
+export const BUD_COLUMNS = ['date', 'campaignId', 'campaignName', 'campaignStatus', 'campaignBudgetAmount', 'cost', 'clicks', 'purchases7d', 'sales7d'];
 
 const open_ = (j: J) => j.st === 'new' || j.st === 'asked';
 const back_ = (day: string, n: number) => new Date(Date.parse(day + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10);
@@ -96,16 +100,21 @@ export async function budTick(d: TimerDeps): Promise<JobResult> {
   return { rows: wrote.length, details: { day: st.day, phase: st.phase, left: st.jobs.filter(open_).length, wrote } };
 }
 
-/** Today's two jobs, one a brand: up to yesterday (Pacific), from the last 7 days, or further back over nights that were missed. */
+/** Today's jobs, one a brand: up to yesterday (Pacific), from the last 9 days, or further back over nights that were missed. Then the
+ *  older reports adCampDays still needs (the first evening alone), after both brands' own. */
 export async function budPlan_(d: TimerDeps, old: J, todayLocalDay: string): Promise<J> {
   const end = back_(formatDate(new Date(d.now()), ORDERS_PT, 'yyyy-MM-dd'), 1);
-  const c: J = (await cacheRead_(d, BUD_CACHE)) || {};
-  const jobs = DEC_BRANDS.map(b => {
-    const have = ((c.d || {})[b] || {}).to as string | undefined;
+  const c: J = (await cacheRead_(d, BUD_CACHE)) || {}, cd: J = (await cacheRead_(d, CD_CACHE)) || {};
+  const jobs: J[] = DEC_BRANDS.map(b => {
+    const held = [c, cd].map(x => ((x.d || {})[b] || {}).to as string | undefined);
+    const have = held.every(Boolean) ? (held as string[]).sort()[0]! : '';               // one of the two not there yet: the full report
     const from = have ? [back_(end, BUD_REFRESH - 1), back_(have, -1)].sort()[0]! : '';
     const first = back_(end, BUD_FILL - 1);
     return { b, k: BUD_CACHE, s: from && from > first ? from : first, e: end, st: 'new', id: '' };
   });
+  for (const b of DEC_BRANDS) {
+    for (const w of cdOlder_((cd.d || {})[b], back_(end, BUD_FILL - 1), end)) jobs.push({ b, k: CD_CACHE, s: w.s, e: w.e, st: 'new', id: '' });
+  }
   return { day: todayLocalDay, phase: 'running', jobs, startedAt: nowStamp_(d), startedMs: d.now(), errors: (old.errors || []).slice(-3) };
 }
 
@@ -117,7 +126,7 @@ async function budAsk_(d: TimerDeps, brand: Brand, j: J): Promise<string> {
     configuration: { adProduct: 'SPONSORED_PRODUCTS', groupBy: ['campaign'], columns: BUD_COLUMNS, reportTypeId: 'spCampaigns',
       timeUnit: 'DAILY', format: 'GZIP_JSON' },
   };
-  const r = await adsAsk_(d, brand, body, { brand, kind: BUD_CACHE, start: j.s, end: j.e });
+  const r = await adsAsk_(d, brand, body, { brand, kind: j.k || BUD_CACHE, start: j.s, end: j.e });
   if (!r.reportId) throw new Error('Amazon accepted the request but returned no reportId.');
   return r.reportId;
 }
@@ -168,6 +177,11 @@ export function budFold_(old: J | null | undefined, rows: J[], s: string, at: st
 
 /** Lay the report over the brand's pack. '' = stored; else why it was not (an empty report where there was spend is not believed). */
 async function budStore_(d: TimerDeps, j: J, rows: J[]): Promise<string> {
+  const older = j.k === CD_CACHE;
+  const cd: J = (await cacheRead_(d, CD_CACHE)) || {}, days = cdFold_((cd.d || {})[j.b], rows, j.s, j.e, older, nowStamp_(d));
+  if (older && !days) return 'Amazon\'s report held no campaign';
+  if (days) await cacheWrite_(d, BUD_JOB, CD_CACHE, { v: 1, at: nowStamp_(d), d: { ...(cd.d || {}), [j.b]: days } });
+  if (older) return '';
   const c: J = (await cacheRead_(d, BUD_CACHE)) || {};
   c.v = 1;
   c.d = c.d || {};
@@ -189,6 +203,11 @@ async function budRetry_(d: TimerDeps, st: J, j: J, msg: string): Promise<void> 
   j.st = 'gave';
   j.m = msg;
   try {
+    if (j.k === CD_CACHE) {                                                 // older days: not asked for again, and nothing else is touched
+      const cd: J = await cacheRead_(d, CD_CACHE), p: J | undefined = cd && cd.d && cd.d[j.b];
+      if (p && p.low > j.s) { p.low = j.s; await cacheWrite_(d, BUD_JOB, CD_CACHE, cd); }
+      return;
+    }
     const c: J = await cacheRead_(d, BUD_CACHE);
     if (c && c.d) {
       c.err = c.err || {};
@@ -212,7 +231,7 @@ export async function budReset(d: TimerDeps): Promise<J> {
 export function budSummary(st: J): string {
   const jobs: J[] = st.jobs || [], gave = jobs.filter(j => j.st === 'gave'), done = jobs.filter(j => j.st === 'done');
   return 'pass of ' + (st.day || '—') + ': ' + (st.phase || 'not started') + (st.reset ? ' (fresh pass asked for)' : '')
-    + (jobs.length ? ' · ' + done.length + ' brand(s) in of ' + jobs.length + ' · ' + jobs.map(j => j.b + ' ' + j.s + ' – ' + j.e).join(', ') : '')
+    + (jobs.length ? ' · ' + done.length + ' report(s) in of ' + jobs.length + ' · ' + jobs.map(j => j.b + ' ' + j.s + ' – ' + j.e).join(', ') : '')
     + (st.endedAt ? ' · ended ' + st.endedAt : '')
     + (gave.length ? ' · GAVE UP ' + gave.map(decJobName_).join(', ') : '')
     + ((st.errors || []).length ? ' · last error ' + st.errors[st.errors.length - 1] : '');

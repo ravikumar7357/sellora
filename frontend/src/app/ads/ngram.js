@@ -457,7 +457,7 @@ function renderNg() {
   $('ngClass').value = NGS.cls;
   // Nothing read yet: loading (with its try), or the error and "Try again" (Search Term Analysis's own words).
   if (!staHave()) {
-    staNotLoaded({ tab: 'ngram', msg: 'ngMsg', table: 'ngTable', foot: 'ngFoot', clear: ['ngBoxes', 'ngActBar'] });
+    staNotLoaded({ tab: 'ngram', msg: 'ngMsg', table: 'ngTable', foot: 'ngFoot', clear: ['ngBoxes', 'ngActBar', 'ngSmall'] });
     $('ngSub').textContent = '';
     ngSelBar();
     return;
@@ -468,7 +468,7 @@ function renderNg() {
     staStatus('ngMsg', { summary: '<span class="sta-bad">✗ No search terms yet</span>', notes: 1, block: true,
       html: '<span>The nightly run has not collected any search-term data yet, or the last one came back empty. Patterns show once it does.</span>'
         + (staSrcLine() ? '<span>' + staSrcLine() + '</span>' : '') });
-    ['ngBoxes', 'ngActBar'].forEach(id => { $(id).innerHTML = ''; });
+    ['ngBoxes', 'ngActBar', 'ngSmall'].forEach(id => { $(id).innerHTML = ''; });
     $('ngSub').textContent = '';
     $('ngTable').innerHTML = `<tbody><tr><td class="sta-state">${adsKit(() => pkEmpty({ title: 'No search terms yet.', why: 'Patterns show once the nightly run has collected search terms.', acts: [['Try again', 'data-staretry="1"']] })) || 'No search terms yet.'}</td></tr></tbody>`;
     $('ngFoot').innerHTML = '';
@@ -489,6 +489,7 @@ function renderNg() {
   const cnt = { waste: [], winner: [], mixed: [], need: [] };
   base.forEach(g => cnt[ngCls(g, f.min)].push(g));
   ngBoxes(cnt, f, M);
+  adsKit(() => smtDraw(M, X, f));   // Small search terms (ads/small-terms.js)
   ngChips(cnt, base.length, nProt);
   const wk = NG_WK_CLS[f.cls];
   const rows = ngSorted(wk ? cnt.waste.filter(g => g.wk === wk) : f.cls ? cnt[f.cls] || [] : base);
@@ -1029,7 +1030,7 @@ function ngLegend() {
       `A pattern needs <b>${NG.MIN_TERMS} or more different search terms</b>. An n-gram held by one search term is not a pattern — it is left out here, and that term is judged on its own in Search Term Analysis.`,
       'N-grams held by exactly the same search terms are one row, named by the shortest ("same terms: …" lists the others): their figures are the same, and one negative phrase covers them all.',
       'Left out: ASIN searches (product pages), rows set aside as a data check, and search terms already blocked by a negative — at Amazon, or a review item that has been done.',
-      'Terms too small to be listed one by one (under 3 clicks, no order) are added as the backend keeps them, by word.',
+      'Terms too small to be listed one by one (under 3 clicks, no order) are added as the backend keeps them, by word. <b>Small search terms</b> shows what they cost together and the words that took the most. One term holds several words, so the words\' money overlaps and is not added up.',
       'The window is Search Term Analysis\'s: settled clicks with 7-day sales when the settled report is there.'])
     + L('Classification', [
       `<b>Needs data</b>: fewer clicks than the Minimum clicks choice; or 0 orders that could still be chance — ${Math.round(NG.NEG_CHANCE * 100)}% or more at the brand's order rate over its search terms — or under ${staMoney(NG.NOSALE_MIN_SP)} spent. Shows about how many more clicks would tell.`,

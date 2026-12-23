@@ -18,7 +18,8 @@
  *
  * Layout, the same as Search Term Analysis (its classes and helpers): the bar (brand, filter, range, Filters, Export) and the
  * data line; the summary strip; the table card (By change / Every step, the change-type chips, rows per page), the table,
- * the pager. By change: a row opens to its steps as a timeline. Data: adsActions where at ≥ the range start (or this
+ * the pager. By change: a row opens to its steps as a timeline. Results of changes (the card under the strip, the Result column):
+ * ads/results.js, 23 Dec 2026. Data: adsActions where at ≥ the range start (or this
  * browser's copy when the shared list is refused), with the live review list (ST_RL) folded in.
  * Main functions: ppchEvent, ppchMoveEvent, ppchTrailOf, ppchDevLabel, ppchNeedPerson, ensurePpch, ppchLoad, ppchFilter,
  * ppchStepsOf, ppchSums, renderPpch, ppchCsvLines. */
@@ -225,7 +226,7 @@ function ppchDlgClose(ok) {
 
 /* ---------- the data ---------- */
 let PPCH = { items: [], where: '', err: '', from: 0, days: 90, loadedDays: 0, at: 0, busy: false, loading: null,
-  view: 'item', kind: '', pg: 0, size: ADS_ROWS, open: new Set() };
+  view: 'item', kind: '', res: '', pg: 0, size: ADS_ROWS, open: new Set() };
 // The rows of the last draw, every page (the export).
 let PPCH_LAST = [];
 // The items of the range: adsActions where at ≥ its start, newest first; this browser's copy when the shared list is refused.
@@ -331,11 +332,11 @@ function ppchProdHtml(m) {
 }
 
 /* ---------- the filters ---------- */
-// f: { brand ('ALL' / SP / CPC), q (lower case), person, act, kind, amz (only what reached Amazon) }.
+// f: { brand ('ALL' / SP / CPC), q (lower case), person, act, kind, amz (only what reached Amazon), res (a result: ads/results.js) }.
 const ppchStepOk = (e, f) => (!f.person || ppchName(e) === f.person) && (!f.act || e.act === f.act);
 function ppchItemOk(m, f) {
   return (!f.brand || f.brand === 'ALL' || m.brand === f.brand) && (!f.q || m.hay.includes(f.q) || ppchAsinHit(m, f.q)) && (!f.kind || m.kind === f.kind)
-    && (!f.amz || m.reached);
+    && (!f.amz || m.reached) && (!f.res || !!(m.res && m.res.k === f.res));
 }
 // By change: the changes that pass, newest step first. A person or action filter keeps a change with a step of that person
 // doing that action.
@@ -360,7 +361,7 @@ function ppchSums(models) {
 }
 function ppchFilters() {
   return { brand: $('ppchBrand').value || 'ALL', q: staLow($('ppchFilter').value), person: $('ppchFPerson').value, act: $('ppchFAct').value,
-    kind: PPCH.kind, amz: !!$('ppchFAmz').checked };
+    kind: PPCH.kind, amz: !!$('ppchFAmz').checked, res: PPCH.res };
 }
 
 /* ---------- drawing ---------- */
@@ -388,6 +389,7 @@ function renderPpch() {
   $('ppchFKind').value = PPCH.kind;
   const models = ppchAll().map(ppchModel);
   ppchPeople(models);
+  adsKit(() => rslFill(models));   // each change's result (ads/results.js)
   const f = ppchFilters();
   const nF = [f.person, f.act, f.kind, f.amz].filter(Boolean).length;
   $('ppchMoreN').textContent = nF;
@@ -401,6 +403,7 @@ function renderPpch() {
   const base = ppchFilter(models, Object.assign({}, f, { kind: '' }));
   const items = f.kind ? base.filter(m => m.kind === f.kind) : base;
   ppchSummary(loading ? null : ppchSums(items));
+  if (!loading) adsKit(() => rslCard(ppchFilter(models, Object.assign({}, f, { res: '' }))));
   if (PPCH.view === 'step') {
     const baseSteps = ppchStepsOf(models, Object.assign({}, f, { kind: '' }));
     ppchChips(baseSteps.map(s => s.m.kind));
@@ -492,7 +495,7 @@ function ppchDrawItems(items, total, loading) {
   $('ppchTitle').textContent = 'Every change made from Sellora';
   $('ppchSub').textContent = loading ? '' : `${staInt(items.length)} change${items.length === 1 ? '' : 's'}, newest step first. Open a row to see every step: who, when and from which device.`;
   const page = ppchPage(items);
-  const COLS = 7;
+  const COLS = 8;
   const body = page.map(m => {
     const x = m.x, open = PPCH.open.has(m.id), last = m.last || {}, add = m.add || {};
     const caret = `<button type="button" class="sta-caret" data-open="${staEsc(m.id)}" aria-expanded="${open}" aria-controls="ppchS-${staEsc(m.id)}" aria-label="${open ? 'Hide' : 'Show'} every step of ${staEsc(m.label)}">${open ? '▾' : '▸'}</button>`;
@@ -502,6 +505,7 @@ function ppchDrawItems(items, total, loading) {
       <td class="ppch-what">${m.ch.text ? staEsc(m.ch.text) : staDash}</td>
       <td>${ppchChip(x)}<small class="sta-s" title="Added ${staEsc(ppchWhen(add.t || x.at))} by ${staEsc(ppchName(add))}">${staInt(m.trail.length)} step${m.trail.length === 1 ? '' : 's'} since ${staEsc(staDay(add.t || x.at))}</small></td>
       <td>${staEsc(ppchVerb(last))}<small class="sta-s ppch-when">${staEsc(ppchWhen(last.t))}</small></td>
+      ${adsKit(() => rslCell(m)) || '<td></td>'}
       <td>${ppchPerson1(last, true)}</td>
       ${ppchCampCell(x)}
       <td>${ppchGoBtn(m)}</td></tr>`;
@@ -509,9 +513,9 @@ function ppchDrawItems(items, total, loading) {
     const tl = m.trail.map(e => `<li class="${e.sys ? 'sys ' : ''}${e.old ? 'old ' : ''}${PPCH_DOT[e.act] ? 'is-' + PPCH_DOT[e.act] : ''}"><span class="ppch-t">${staEsc(ppchWhen(e.t))}</span> · <b>${staEsc(ppchVerb(e))}</b>`
       + `${e.batch ? ` <span class="sta-dash">(bulk file ${staEsc(e.batch)})</span>` : ''} · ${staEsc(ppchName(e))}${e.email ? ` <span class="sta-dash">${staEsc(e.email)}</span>` : ''}`
       + `${e.sys ? '' : ` · <span class="ppch-dev">${staEsc(ppchDevName(e))}${ppchDevBrowser(e) ? ` (recorded with ${staEsc(ppchDevBrowser(e))})` : ''}${ppchDevMine(e) ? ' · this device' : ''}</span>`}${e.note ? ` · <span class="sta-bad">${staEsc(e.note)}</span>` : ''}</li>`).join('');
-    return row + `<tr class="ppch-steps" id="ppchS-${staEsc(m.id)}"><td colspan="${COLS}"><ol class="ppch-tl" aria-label="Steps of ${staEsc(m.label)}">${tl}</ol></td></tr>`;
+    return row + `<tr class="ppch-steps" id="ppchS-${staEsc(m.id)}"><td colspan="${COLS}">${adsKit(() => rslMore(m))}<ol class="ppch-tl" aria-label="Steps of ${staEsc(m.label)}">${tl}</ol></td></tr>`;
   }).join('');
-  $('ppchTable').innerHTML = `<thead><tr><th class="sta-stick">Change</th><th>What changes</th><th>Status</th><th>Last step</th><th title="The person, their login and their device">By · device</th>
+  $('ppchTable').innerHTML = `<thead><tr><th class="sta-stick">Change</th><th>What changes</th><th>Status</th><th>Last step</th><th title="The whole campaign, 14 days before the change against the 14 days after">Result</th><th title="The person, their login and their device">By · device</th>
     <th>Campaign · ad group</th><th><span class="sta-dash">Open</span></th></tr></thead><tbody>`
     + (body || ppchEmpty(COLS, loading, total)) + '</tbody>';
   ppchFoot(items.length, 'changes', 'newest step first');
@@ -593,6 +597,7 @@ function ppchNums(x) {
 function ppchXlSpec() {
   if (!PPCH.at) return null;
   const models = ppchAll().map(ppchModel), f = ppchFilters();
+  adsKit(() => rslFill(models));
   const base = ppchFilter(models, Object.assign({}, f, { kind: '' })), items = f.kind ? base.filter(m => m.kind === f.kind) : base;
   const allSteps = ppchStepsOf(models, Object.assign({}, f, { kind: '' })), steps = f.kind ? allSteps.filter(s => s.m.kind === f.kind) : allSteps;
   const prod = m => Object.assign(ppchProdOf(m.x), { brand: m.brand });
@@ -607,7 +612,7 @@ function ppchXlSpec() {
     ['What changes', 'text', m => m.ch.text], ['Why', 'text', m => m.x.why], ['Status', 'text', m => ppchStatusWord(m.x)], ['Added by', 'text', m => ppchName(m.add || {})],
     ['Added by email', 'text', m => (m.add || {}).email], ['Last step', 'text', m => ppchVerb(m.last || {})], ['Last step on', 'date', m => ppchDay((m.last || {}).t)],
     ['Last step at', 'text', m => ppchTime((m.last || {}).t)], ['Last step by', 'text', m => ppchName(m.last || {})], ['Last step by email', 'text', m => (m.last || {}).email],
-    ['Last step device', 'text', m => ppchDevOf(m.last || {})], ['Steps', 'int', m => m.trail.length], ['Reached Amazon', 'text', m => (m.reached ? 'yes' : 'no')],
+    ['Last step device', 'text', m => ppchDevOf(m.last || {})], ['Steps', 'int', m => m.trail.length], ['Reached Amazon', 'text', m => (m.reached ? 'yes' : 'no')], ...(adsKit(() => rslXl()) || []),
     ['Advertised ASINs (where it runs)', 'text', m => ppchAdvOf(m.x).join(', ')], ['Item ID', 'text', m => m.id]]), items);
   const sSteps = pkSheet('Every step', lead(s => s.m).concat([
     ['When', 'date', s => ppchDay(s.e.t)], ['Time', 'text', s => ppchTime(s.e.t)], ['Person', 'text', s => ppchName(s.e)], ['Email', 'text', s => s.e.email],
@@ -621,7 +626,7 @@ function ppchXlSpec() {
     winNote: `the last ${PPCH.days} days: changes added from ${from} (every step of them, newest first)`,
     sources: [['Sellora\'s record of ad changes', `${ppchStamp(PPCH.at)} · ${PPCH.where === 'fs' ? 'shared' : 'this browser only'}`]],
     filters: [['Brand', f.brand === 'ALL' ? '' : staBrandName(f.brand)], ['Search', String(($('ppchFilter') || {}).value || '').trim()], ['Person', f.person],
-      ['Action', f.act ? PPCH_VERB[f.act] || f.act : ''], ['Change type', f.kind ? ppchKindLabel(f.kind) : ''], ['Only changes that reached Amazon', f.amz ? 'on' : ''],
+      ['Action', f.act ? PPCH_VERB[f.act] || f.act : ''], ['Change type', f.kind ? ppchKindLabel(f.kind) : ''], ['Only changes that reached Amazon', f.amz ? 'on' : ''], ['Result', f.res ? adsKit(() => rslName(f.res)) : ''],
       ['View on screen', PPCH.view === 'step' ? 'Every step' : 'By change']],
     totals: [['Changes', S.n, 'int'], ['Steps in those changes', S.steps, 'int'], ['Reached Amazon', S.reached, 'int'], ['Waiting', S.waiting, 'int'], ['Approved', S.approved, 'int'],
       ['In a bulk file', S.exported, 'int'], ['Undone', S.undone, 'int'], ['Removed', S.removed, 'int'], ['Most active', S.top ? `${S.top.name} (${S.top.n} step${S.top.n === 1 ? '' : 's'})` : '', 'text'],
@@ -673,6 +678,7 @@ $('ppchFClear').addEventListener('click', () => {
   ['ppchFPerson', 'ppchFAct', 'ppchFKind'].forEach(id => { $(id).value = ''; });
   $('ppchFAmz').checked = false;
   PPCH.kind = '';
+  PPCH.res = '';
   ppchRe();
 });
 $('ppchMoreBtn').addEventListener('click', () => {

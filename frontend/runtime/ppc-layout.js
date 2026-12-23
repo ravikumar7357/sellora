@@ -28,12 +28,14 @@
  *      the developer setting (profile menu; off by default). The TEST LINK pill sits in the top bar (#envSlot) since UI 6.
  *   8. skeletons in place of "—" and "$0" while a page loads; the dot never says "old" before loading has finished.
  *   9. keyboard shortcuts: "/" the page's search, "f" the Filters drawer, "?" the list of shortcuts, Esc closes what is open.
- *  10. the same controls on every page (UI review, 21 Dec 2026): ONE brand picker (a drop-down, "Both brands / Ridhi /
- *      Cotton Print Club", the same width, first in the bar) and THE DATES AS BUTTONS (22 Dec 2026): a row of its own with the
+ *  10. the same controls on every page (UI review, 21 Dec 2026): ONE brand switch (23 Dec 2026: "Both | Ridhi | CPC" in one pill, as on
+ *      the Sales pages, first in the bar; the drop-down it was before stays behind it, out of sight) and THE DATES AS BUTTONS (22 Dec 2026): a row of its own with the
  *      ranges used most (Yesterday, 7, 14 and 30 days, This month), the one picked in solid blue, the others under More, and beside
  *      them the exact days on screen and what they are compared with, in words. A page
  *      whose brand is a row of buttons (Live vs Last Year, Product Performance) gets a drop-down that presses the page's own
  *      button (brandProxy); the page's row stays in place, hidden, with its handler. The cards' one look is in the CSS (12.).
+ *      AMAZON'S CLOCK (23 Dec 2026) on the Overview and Today, beside the ⓘ: Amazon's day follows US Pacific time, so "yesterday"
+ *      is often not India's; its pop-up says both times, and when Amazon's next day starts.
  *  11. CLEANER PAGES (22 Dec 2026, step 6 of the Advertising plan):
  *      a. the notes (how a figure is worked out, data dates, why two reports differ, source tags) are behind the ⓘ, each under the
  *         name of its card. What changes how the figures read RIGHT NOW comes first there ("Good to know now"), and the ⓘ wears a
@@ -44,7 +46,7 @@
  *
  * Off switch: localStorage 'sellora.layout' = 'classic', then reload: the page exactly as before.
  * The page's own values are read (never written) through window.__sxApp, which the build adds at the end of the app's module. */
-/* global document, localStorage, Event, MutationObserver, requestAnimationFrame, getComputedStyle, setTimeout, console, module */
+/* global document, localStorage, Event, MutationObserver, requestAnimationFrame, getComputedStyle, setTimeout, setInterval, console, module */
 (function () {
   'use strict';
 
@@ -147,7 +149,7 @@
     },
     yoy: {
       card: '#paneYoy > .pk-controls', brand: ['#yoyBrand'],
-      dates: ['#yoyPeriod', '#yoyPick', '#yoyDay'], when: '#yoyWhen',
+      dates: ['#yoyPeriod', '#yoyPick', '#yoyDayBox'], when: '#yoyWhen',
       inline: ['#yoyMode'], actions: ['#yoyRefresh'], menu: ['#yoyXl'], under: ['#yoyMsg'],
       // no channel toggle, so no filters drawer (no Shopify: 19 Dec 2026, Vansh — a deliberate change)
       notes: ['#yoyPnote', '#yoyAdsNote', '#paneYoy .sd-panel > .yoy-note'], msgs: ['#paneYoy .yoy-sec-sub'], legends: ['#paneYoy .yoy-legend'],
@@ -334,9 +336,10 @@
       if (!it || it.disabled) return;
       popClose();
       if (it.dataset.own) {
+        // (the page's two date boxes come with it)
         if (span.value !== 'custom') { span.value = 'custom'; span.dispatchEvent(new Event('change', { bubbles: true })); }
-        const f = q('input[type="date"]', row);
-        if (f) f.focus({ preventScroll: true });
+        const f = q('input[type="date"]', row), cal = q('.acal-btn[aria-expanded="false"]', row);
+        if (cal) cal.click(); else if (f) f.focus({ preventScroll: true });   // the sales calendar opens with it (ads/ads-cal.js)
       } else { const src = moreSrc(row)[Number(it.dataset.i)]; if (src) src.click(); }
       schedule();
     });
@@ -450,6 +453,38 @@
     const on = list.find(x => x[2]);
     if (on && sel.value !== on[0]) sel.value = on[0];
     setAttr(sel, 'disabled', list.length < 2 ? '' : null);
+  }
+
+  /* THE SWITCH ITSELF (23 Dec 2026, step 9 of the plan): "Both | Ridhi | CPC" in one pill. It sets the drop-down behind it (the page's own, or
+   * brandProxy's) and tells the page, as if it was picked there; it follows the drop-down on every pass. One brand allowed: that one
+   * alone, not to be pressed. The whole name is in each button's tip. */
+  const BRAND_PILL = { ALL: 'Both', SP: 'Ridhi', CPC: 'CPC' };
+  function pillMake(sel, cls) {
+    const p = mk('div', 'sx-bpill' + (cls ? ' ' + cls : ''));
+    p.setAttribute('role', 'group');
+    p.setAttribute('aria-label', 'Brand');
+    p.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled || sel.value === b.dataset.b) return;
+      sel.value = b.dataset.b;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      schedule();
+    });
+    p.__sxSel = sel;
+    setAttr(sel, 'aria-hidden', 'true');
+    setAttr(sel, 'tabindex', '-1');
+    return p;
+  }
+  function pillSync(p) {
+    const s = p.__sxSel;
+    setHtml(p, [...s.options].map(o => `<button type="button" data-sx data-b="${esc(o.value)}" title="${esc(words(o))}">${esc(BRAND_PILL[o.value] || words(o))}</button>`).join(''));
+    qa('button', p).forEach(b => {
+      const on = b.dataset.b === s.value;
+      toggle(b, 'on', on);
+      setAttr(b, 'aria-pressed', on ? 'true' : 'false');
+      setAttr(b, 'disabled', s.disabled ? '' : null);
+    });
+    toggle(p, 'hide', s.hidden || s.classList.contains('hide'));
   }
 
   /* ---------------------------------------------------------------- which page is on screen */
@@ -605,8 +640,36 @@
     help.setAttribute('aria-haspopup', 'dialog');
     help.setAttribute('aria-expanded', 'false');
     help.addEventListener('click', () => helpOpen(help));
-    h.append(dot, pop, help);
+    // Amazon's clock (10.)
+    const clk = btn('sx-clk hide', '<svg viewBox="0 0 24 24" aria-hidden="true" data-sx><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="sx-clk-l" data-sx>Amazon time</span><b class="sx-clk-d" data-sx></b><b class="sx-clk-t" data-sx></b>', 'Amazon time');
+    clk.setAttribute('aria-haspopup', 'dialog');
+    clk.setAttribute('aria-expanded', 'false');
+    const cp = mk('div', 'sx-pop sx-clk-pop');
+    cp.setAttribute('role', 'dialog');
+    cp.setAttribute('aria-label', 'Amazon time');
+    cp.hidden = true;
+    clk.addEventListener('click', e => { e.stopPropagation(); popOpen(cp, clk); clockFill(); });
+    h.append(dot, pop, help, clk, cp);
     title.after(h);
+  }
+  // Which day is "yesterday"? Amazon's day follows US Pacific time: said on the two pages that open on it (ads/cards-calc.js crdClock).
+  const CLOCK_ON = ['trends', 'today'];
+  let clockTick = 0;
+  function clockFill() {
+    const b = q('.sx-clk'), pop = q('.sx-clk-pop');
+    if (!b || !pop) return;
+    const C = CLOCK_ON.includes(curTab()) ? app('clock') : null;
+    toggle(b, 'hide', !C);
+    if (!C) return;
+    if (!clockTick) clockTick = setInterval(() => { if (!document.hidden) clockFill(); }, 10000);
+    setText(q('.sx-clk-d', b), C.day + ',');
+    setText(q('.sx-clk-t', b), C.time);
+    setAttr(b, 'aria-label', `Amazon time: ${C.day}, ${C.time}`);
+    setAttr(b, 'title', `Amazon's day follows US Pacific time. "Yesterday" on these pages is ${C.yday}.`);
+    if (pop.hidden) return;
+    const row = (k, v) => `<div data-sx><dt data-sx>${k}</dt><dd data-sx>${esc(v)}</dd></div>`;
+    setHtml(pop, '<b data-sx>Amazon\'s day follows US Pacific time</b><dl data-sx>' + row('Amazon now', `${C.day}, ${C.time}`) + row('India now', `${C.inDay}, ${C.inTime}`)
+      + row('"Yesterday" on these pages', C.yday) + row('Amazon\'s next day starts, in India', `${C.nextDay}, ${C.next}`) + '</dl>');
   }
 
   // The page's freshness pieces, read where the page draws them (hidden on screen: the dot says them).
@@ -904,13 +967,19 @@
       if (!f) return;
       f.classList.add('sx-brand');
       const sel = f.matches('select') ? f : q('select', f);
-      if (sel) { sel.classList.add('sx-brandsel'); return; }
+      if (sel) {
+        sel.classList.add('sx-brandsel');
+        if (f !== sel) f.classList.add('sx-src');
+        L.insertBefore(B.pill = pillMake(sel), f);
+        return;
+      }
       B.brandSel = brandProxy('', () => f);
       B.brandSrc = f;
       f.classList.add('sx-src');
       setAttr(f, 'aria-hidden', 'true');
       qa('button', f).forEach(b => setAttr(b, 'tabindex', '-1'));
       L.insertBefore(B.brandSel, f);
+      L.insertBefore(B.pill = pillMake(B.brandSel), B.brandSel);
     });
     // the dates: the page's own buttons, in the bar's second row (10.)
     if (C.dates) {
@@ -1043,6 +1112,7 @@
       // the page hides its own row (Live vs Last Year's By product): the drop-down goes with it
       toggle(B.brandSel, 'hide', B.brandSrc.hidden || B.brandSrc.classList.contains('hide') || getComputedStyle(B.brandSrc).display === 'none');
     }
+    if (B.pill) pillSync(B.pill);
     if (B.fbtn) {
       const live = drawerLive(DR[t + ':filters']);
       toggle(B.fbtn, 'hide', !live);
@@ -1078,9 +1148,12 @@
       bs = brandProxy('sx-pxbrand', () => pxBrandSrc(pane));
       bs.addEventListener('change', () => { pxBrandFocus = true; }, true);
       tb.insertBefore(bs, tb.firstChild);
-      if (pxBrandFocus) { pxBrandFocus = false; bs.focus({ preventScroll: true }); }
+      tb.insertBefore(pillMake(bs, 'sx-pxpill'), bs);
     }
     brandSync(bs, pxBrandSrc(pane));
+    const pill = q('.sx-pxpill', tb);
+    pillSync(pill);
+    if (pxBrandFocus) { pxBrandFocus = false; const b = q('button.on', pill); if (b) b.focus({ preventScroll: true }); }
     // 10. the dates in the bar's second row, as on every page: the page's own date buttons and their "Custom" pop-up (it draws
     // them over its table, on every click; moved here after each drawing, their handlers listen on the whole page). The dates in
     // words ("1 to 21 Dec compared with 1 to 21 Nov") head the six boxes right under the bar, and stand again under the table: the bar
@@ -1378,6 +1451,7 @@
       account();
       accountFill();
       header();
+      clockFill();
       stickTops();
       const t = curTab(), pane = paneOf(t);
       // a page that drew itself anew (Product Performance, on every click) dropped its drawers: back in, open or shut as they were
