@@ -59,7 +59,7 @@ const caches = () => {
 const LR = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', 'listing-rules.js'), 'utf8');
 const RULE = LR.slice(LR.indexOf('const LR_SUPPRESS_ACTS'), LR.indexOf("// The same, for one listing's Amazon facts"));
 // (the other goals, the drafts and the Launched tab: ads-builder-goals-test.js)
-const FILES = ['ads/launch-file.js', 'ads/results-calc.js', 'ads/builder-calc.js', 'ads/builder-goals.js', 'ads/launched-calc.js', 'ads/builder.js', 'ads/launched.js'];
+const FILES = ['ads/launch-file.js', 'ads/results-calc.js', 'ads/builder-calc.js', 'ads/builder-goals.js', 'ads/launched-calc.js', 'ads/builder.js', 'ads/launched.js', 'ads/builder-links.js'];
 // stock: units by SKU; pace: units a day by ASIN; st: a listing's status by SKU (none: not read)
 async function page(o) {
   o = o || {};
