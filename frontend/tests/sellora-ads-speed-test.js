@@ -68,7 +68,7 @@ function box(files, base, extra) {
     ok('Search Term Analysis left: its tables and boxes are empty, its grid dropped, no other', ['stTable', 'stBoxes', 'stSum', 'stParts'].every(id => $(id).innerHTML === '') && dropped.join() === 'stTable', dropped);
     ok('…it may not draw until it opens again', run(`adsLeft('st')`) === true && run(`adsLeft('trends')`) === false);
     run(`adsPageTurn('trends', 'health')`);
-    ok('the Overview left for a Listing screen: emptied, after its open suggestions are noted', ['tBoxes', 'tHealth', 'tCamp', 'tTable'].every(id => $(id).innerHTML === '') && left.join() === 'charts,suggestions', left);
+    ok('the Overview left for a Listing screen: emptied, after its open suggestions are noted', ['tBoxes', 'tHealth', 'tCamp', 'tSide'].every(id => $(id).innerHTML === '') && left.join() === 'charts,suggestions', left);
     run(`adsPageTurn('health', 'st')`);
     ok('…a Listing screen left: nothing of ours touched; Search Term Analysis may draw again', run(`adsLeft('st')`) === false && run(`adsLeft('trends')`) === true);
     const nav = read('core/nav.js');

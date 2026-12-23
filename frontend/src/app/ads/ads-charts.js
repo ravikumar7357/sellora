@@ -1,18 +1,19 @@
-/* ================= ADS · AD CONSOLE EXTRAS: ten boxes, two line charts and Campaign performance =================
+/* ================= ADS · AD CONSOLE EXTRAS: the boxes, two line charts and Campaign performance =================
  * Screens: Ad Console (tab 'trends', pane paneTrends). Nothing here runs by itself: renderTrends (ads/placement.js)
  * calls ADSX.draw as its very last step, inside a try, so the card, chart and table it draws are on screen whatever
  * happens here. Each of the three blocks below draws inside its own try and hides itself if it cannot; the old KPI
  * card (tKpis) is hidden only while the boxes are showing, and comes straight back if they fail.
- * Does: the boxes (tBoxes) show the same totals as the table's Total column — T_ROWS over renderTrends' own total and
- * adTot — with the change from the previous COMPLETE period (never the running one: the rule wWeekDone applies; Yesterday alone:
- * from the same day last week) and a sparkline. The two charts (tCharts) draw ad spend against ad sales, and ACoS against TACoS, over the complete periods
+ * Does: the boxes (tBoxes) show T_ROWS over renderTrends' own total and adTot, with the change of the whole range (tCompare,
+ * ads/placement.js) and a sparkline: six on view, in the order the money goes (Ad spend, Ad sales, All sales, Organic share, ACoS, TACoS),
+ * and ROAS, Order items, Sessions and Clicks under More (23 Dec 2026). A box opens its line in the side-by-side table under the charts
+ * (tSide, ads/side-by-side.js), which shows the figures now, before and the change in one row. The two charts (tCharts) draw ad spend against ad sales, and ACoS against TACoS, over the complete periods
  * that have ad figures. Campaign performance (tCamp) rolls the 30-day ad-group cache that Search Terms reads up per
  * campaign and judges each one against the break-even ACoS Search Terms already works out (cpPace, cpBreakEven), with
  * what is left after the ads. READ-ONLY: nothing here saves anything, and nothing changes anything at Amazon.
  * The bar chart (tBars) redraws the old Sales / Ad spend / TACOS chart with both axes named, where the ad figures start,
  * the spike and the hover tip, with ACoS beside TACOS on the right axis; the old chart's card is hidden only while it shows.
  * Each chart has its own period (Day / Week / Month / Qtr) and "Last N" in its own header, apart from the page's — the
- * boxes and Performance Overview follow the page's; a chart keeps its own for the visit. Both the page and each chart can also
+ * boxes and the side-by-side table follow the page's; a chart keeps its own for the visit. Both the page and each chart can also
  * take "Custom dates…" (any two days): only the days inside count, and the edge periods hold just those days. Campaign
  * performance and Recommendation stay on the nightly 30 days — those reports come as one 30-day block, not by the day.
  * A chart's legend switches its lines on and off. A campaign row opens to its products, each with its FBA stock and days of
@@ -99,22 +100,26 @@ const ADSX = (() => {
   // The ACoS chart gets a break-even line only when at least this share of the ad sales has a unit cost behind it.
   const BE_MIN_COVER = 0.5;
 
-  // The ten boxes: the T_ROWS key (sessions has none — it comes from the weekly sessions cache), the colour (--adx-…),
-  // whether up is good (null: neither — more spend is not bad by itself), the ⓘ text, and the red line.
+  // The boxes: the T_ROWS key (sessions has none — it comes from the weekly sessions cache), its name, the colour (--adx-…),
+  // whether up is good (null: neither — more spend is not bad by itself), the ⓘ text, and the red line. more: under the More button.
+  // The first six follow the money: spend brought ad sales, inside all sales; then what came without ads, and the two ratios.
   const BOXES = [
-    { k: 'sales', c: 'sales', up: true, tip: 'Ordered Product Sales from Seller Central\'s Business Reports, over all the periods in view. The newest day or two, which Amazon has not published yet, come from the Orders workbooks.' },
-    { k: 'spend', c: 'spend', up: null, tip: 'Ad spend of Sponsored Products, Brands and Display added up, as the Ads console shows it, over the periods that have ad figures. Days older than Amazon kept Brands and Display for (about 60 days before the first fill) hold Sponsored Products alone.' },
-    { k: 'adSales', c: 'adsales', up: true, tip: 'The sales Amazon credits to ads, as Campaign Manager counts them: Sponsored Products within 7 days of the click, plus Sponsored Brands and Display.' },
-    { k: 'acos', c: 'acos', up: false, bad: BAND.high, tip: `Ad spend ÷ ad sales. ${BAND.low}–${BAND.high}% is the good range.` },
-    { k: 'tacos', c: 'tacos', up: false, bad: TACOS_T, tip: `Ad spend ÷ ALL the sales of the same days. ${TACOS_T}% or under is the goal.` },
-    { k: 'roas', c: 'roas', up: true, tip: 'Ad sales ÷ ad spend: what one dollar of ads brings back.' },
-    { k: 'organicPct', c: 'org', up: true, tip: 'The sales NOT credited to ads ÷ all the sales of the same days.' },
-    { k: 'orders', c: 'orders', up: true, tip: 'Total Order Items from Seller Central\'s Business Reports, over all the periods in view. The newest day or two, which Amazon has not published yet, count this app\'s own orders instead.' },
-    { k: 'sessions', c: 'sessions', up: true, tip: 'Visits to the product pages, ads or not, from Amazon\'s Business Reports (Sessions – Total, per day). Until those are loaded it shows weekly figures: a month or quarter adds up the weeks that start in it, and the Day view has none.' },
-    { k: 'clicks', c: 'clicks', up: true, tip: 'Clicks on Sponsored Products, Brands and Display ads, over the periods that have ad figures.' },
+    { k: 'spend', n: 'Ad spend', c: 'spend', up: null, tip: 'Ad spend of Sponsored Products, Brands and Display added up, as the Ads console shows it, over the periods that have ad figures. Days older than Amazon kept Brands and Display for (about 60 days before the first fill) hold Sponsored Products alone.' },
+    { k: 'adSales', n: 'Ad sales', c: 'adsales', up: true, tip: 'The sales Amazon credits to ads, as Campaign Manager counts them: Sponsored Products within 7 days of the click, plus Sponsored Brands and Display.' },
+    { k: 'sales', n: 'All sales', c: 'sales', up: true, tip: 'Ordered Product Sales from Seller Central\'s Business Reports, over all the periods in view. The newest day or two, which Amazon has not published yet, come from the Orders workbooks.' },
+    { k: 'organicPct', n: 'Organic share', c: 'org', up: true, tip: 'The sales NOT credited to ads ÷ all the sales of the same days. Higher is better.' },
+    { k: 'acos', n: 'ACoS', c: 'acos', up: false, bad: BAND.high, tip: `Ad spend ÷ ad sales. ${BAND.low}–${BAND.high}% is the good range.` },
+    { k: 'tacos', n: 'TACoS', c: 'tacos', up: false, bad: TACOS_T, tip: `Ad spend ÷ ALL the sales of the same days. ${TACOS_T}% or under is the goal.` },
+    { k: 'roas', n: 'ROAS', c: 'roas', up: true, more: 1, tip: 'Ad sales ÷ ad spend: what one dollar of ads brings back.' },
+    { k: 'orders', n: 'Order items', c: 'orders', up: true, more: 1, tip: 'Total Order Items from Seller Central\'s Business Reports, over all the periods in view. The newest day or two, which Amazon has not published yet, count this app\'s own orders instead.' },
+    { k: 'sessions', n: 'Sessions', c: 'sessions', up: true, more: 1, tip: 'Visits to the product pages, ads or not, from Amazon\'s Business Reports (Sessions – Total, per day). Until those are loaded it shows weekly figures: a month or quarter adds up the weeks that start in it, and the Day view has none.' },
+    { k: 'clicks', n: 'Clicks', c: 'clicks', up: true, more: 1, tip: 'Clicks on Sponsored Products, Brands and Display ads, over the periods that have ad figures.' },
   ];
+  // Are the boxes under More open? Kept for the visit.
+  let MORE = false;
   // A box's name as people read it: ACoS and TACoS so spelled (UI review, 21 Dec 2026); the rows' own names (placement.js
-  // T_ROWS) stay as they are, since the Excel files use them.
+  // T_ROWS) stay as they are, since the Excel files use them. The whole of it is in the box's tip; the box itself says its short name
+  // (BOXES n); a chip "SP only" beside the change says when a figure does not count all ads (last night's report of all types is missing).
   const boxName = t => String(t || '').replace(/\bTACOS\b/g, 'TACoS').replace(/\bACOS\b/g, 'ACoS');
   // The boxes' icons: line drawings in the box's colour (stroke only, so they follow the theme).
   const ICON = {
@@ -280,7 +285,7 @@ const ADSX = (() => {
   const vsTxt = c => 'vs ' + daysTxt(c.was);
   // The Sessions box. Not one of the table's measures, so it opens nothing.
   function sessBox(b, a, finished, span) {
-    const box = (v, pill, note, sp, cap) => `<div class="adx-box adx-static" style="--c:var(--adx-${b.c})">`
+    const box = (v, pill, note, sp, cap) => `<div class="adx-box adx-static" style="--c:var(--adx-${b.c})" data-k="sessions">`
       + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.sessions}</svg></span>Sessions<span class="adx-i" title="${esc(b.tip)}">i</span></div>`
       + `<div class="adx-v"><b>${v}</b>${pill}</div><div class="adx-note" title="${esc(note)}">${cap || esc(note)}</div>${sp}</div>`;
     const blank = note => box('—', '', note, spark([]));
@@ -307,7 +312,10 @@ const ADSX = (() => {
     return box(Math.round(known.reduce((t, k) => t + s.per[k], 0)).toLocaleString('en-US'), pill, note, spark(pts.map(k => s.per[k])), cap);
   }
 
-  // The ten boxes, and the line above them (the old card's own heading, so the two can never disagree).
+  // The More button's words: what is behind it, or how to close it.
+  const moreWords = () => (MORE ? 'Show less' : `More: ${BOXES.filter(b => b.more).map((b, i) => (i && b.k !== 'roas' ? b.n.charAt(0).toLowerCase() + b.n.slice(1) : b.n)).join(', ')}`);
+
+  // The boxes, and the line above them (the old card's own heading, so the two can never disagree).
   function drawBoxes(a) {
     const { keys, agg, adKnown, total, adTot, covered } = a;
     const adAny = covered.length > 0;
@@ -321,13 +329,11 @@ const ADSX = (() => {
     const whole = k => isDone(k) && !cut(k);
     const inView = keys.filter(whole), allKeys = Object.keys(agg).sort();
     const finished = inView.length >= 2 ? inView : allKeys.slice(1).filter(whole).slice(-8);
-    // THE CHANGE IS THE WHOLE RANGE'S (placement.js, tVersus): the days on screen against as many just before them; Yesterday
-    // against the same day last week. cS: the sales, over the days that have them; cA: the ad figures, over the periods that
-    // have them, which must run from the first one (the days the value adds up).
+    // THE CHANGE IS THE WHOLE RANGE'S (placement.js, tCompare): the days on screen against as many just before them; Yesterday
+    // against the same day last week; or what "Compare with" says. cS: the sales, over the days that have them; cA: the ad figures,
+    // over the periods that have them (the days the value adds up).
     const one = tOneDay() && keys.length === 1;
-    const sh = tShown(keys), upTo = to => (sh ? { from: sh.from, to: to && to < sh.to ? to : sh.to } : null);
-    const cS = tVersus(upTo(SALES_END), false);
-    const cA = adAny && covered.every((k, i) => k === keys[i]) ? tVersus(upTo(tKeyEnd(covered[covered.length - 1])), true) : null;
+    const { sh, sales: cS, ads: cA } = tCompare(a, SALES_END), spOnly = tAdTag() === ' · all types' ? '' : '<span class="adx-chip adx-sp" title="Last night\'s report of all ad types is missing: this figure counts Sponsored Products only">SP only</span>';
     // Window and scope under each value (Stage 4): the calendar days of the periods in view (cut to the custom dates and to
     // today) and the brand(s): "last 26 weeks · calendar 1 Jun–29 Nov · both brands".
     const scopeTxt = (() => {
@@ -336,10 +342,10 @@ const ADSX = (() => {
       const a = rg.from && rg.from > a0 ? rg.from : a0, z = [z0, rg.to || z0, today].sort()[0];
       return [adsKit(() => pkWinTxt('calendar', a, z)), adsKit(() => pkBrandsTxt(brandsInView()))].filter(Boolean).join(' · ');
     })();
-    const boxes = BOXES.map(b => {
+    const boxOf = b => {
       if (b.k === 'sessions') return sessBox(b, a, finished, span);
       const r = rowOf(b.k);
-      // --- the value: exactly the table's Total / Avg cell ---
+      // --- the value: the whole range added up ---
       const v = r.ad ? (adAny ? r.get(adTot) : null) : r.get(total);
       // --- the change: the whole range against the one before it (Yesterday: against the same day last week) ---
       const pts = finished.filter(k => !r.ad || adKnown[k]);
@@ -361,24 +367,27 @@ const ADSX = (() => {
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
       const hot = b.bad && v != null && v > b.bad;
-      return `<div class="adx-box" style="--c:var(--adx-${b.c})" data-k="${b.k}" role="button" tabindex="0" aria-label="${esc(r.t)}: show it week by week">`
-        + `<span class="adx-hint">${esc(T_GRAN)} by ${esc(T_GRAN)} ↓</span>`
-        + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(boxName(r.t))}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
-        + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b>${pill}</div>`
+      // (a box whose measure has a line in the side-by-side table opens it there; ROAS and Clicks have none)
+      return `<div class="adx-box${tSideHas(b.k) ? '' : ' adx-static'}" style="--c:var(--adx-${b.c})" data-k="${b.k}"${tSideHas(b.k) ? ` role="button" tabindex="0" aria-label="${esc(b.n)}: show it beside the days before"` : ''}>`
+        + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(b.n)}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
+        + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b><span class="adx-chg">${pill}${r.ad && v != null ? spOnly : ''}</span></div>`
         + `<div class="adx-note" title="${esc(beNote ? beNote + ' · ' + note : note)}">${beNote ? esc(beNote) : cap}</div>${soon}${spark(pts.map(k => r.get(agg[k])).filter(x => x != null))}</div>`;
-    }).join('');
+    };
     const head = $('tKpis').querySelector('.kpihead');
     const name = head && head.querySelector('.kpiname'), when = head && head.querySelector('.kpiwhen');
     // The change's two stretches, by name; and, when the sales figures stop early, where — so a part week is never read as a fall.
     const cv = cS || cA, names = cv ? ` (${esc(daysTxt(cv.now))} against ${esc(daysTxt(cv.was))})` : '';
-    const chg = one ? `the coloured change is against the same day last week (${esc(tWeekday(keys[0]))} against ${esc(tWeekday(sdShift(keys[0], -7)))})`
-      : cv ? `the coloured change is this range against ${rg.mtd ? 'the same days of last month' : rg.lm ? 'the month before it' : 'the one just before it'}${names}`
+    const cmp = tCmp(), list = tCmpList().find(x => x[0] === cmp)[1], low = list.charAt(0).toLowerCase() + list.slice(1);
+    const chg = one ? `the coloured change is against ${/^the /.test(low) ? low : 'the ' + low} (${esc(tWeekday(keys[0]))} against ${esc(tWeekday(tBefore({ from: keys[0], to: keys[0] }).from))})`
+      : cv ? `the coloured change is this range against ${cmp ? (/^the /.test(low) ? low : 'the ' + low) : rg.mtd ? 'the same days of last month' : rg.lm ? 'the month before it' : 'the one just before it'}${names}`
         : 'no coloured change: the days before this range are not all held';
     const behind = SALES_END && SALES_END < sdShift(sdToday(), -1) ? SALES_END : '';
     const adChip = adAny && !adAll ? ` · <span class="adx-chip adx-adcover" title="The ad figures (spend, ad sales, ACoS, TACoS, ROAS, organic share, clicks) cover ${covered.length} of the ${esc(span(keys.length))} in view">${covered.length} of ${esc(span(keys.length))}</span> with ad figures` : '';
     $('tBoxes').innerHTML = `<div class="adx-meta"><span><b>${name ? name.innerHTML : ''}</b>${adChip} · ${chg}`
       + `${behind && !one && cS ? ' — over the days that have sales data' : ''}</span>`
-      + `<span>${when ? when.innerHTML : ''}</span></div><div class="adx-boxes">${boxes}</div>`;
+      + `<span>${when ? when.innerHTML : ''}</span></div><div class="adx-boxes adx-main">${BOXES.filter(b => !b.more).map(boxOf).join('')}</div>`
+      + `<div class="adx-morerow"><button type="button" class="ghost adx-moreb" aria-expanded="${MORE}" aria-controls="tBoxesMore">${moreWords()}</button></div>`
+      + `<div id="tBoxesMore"${MORE ? '' : ' class="hide"'}><div class="adx-boxes adx-extra">${BOXES.filter(b => b.more).map(boxOf).join('')}</div></div>`;
     if (!FX.counted) {
       FX.counted = true;
       if (FX.on) countUp();
@@ -402,7 +411,7 @@ const ADSX = (() => {
         // The boxes rise in once; after that a redraw (another brand, another period) just shows them.
         if (en.target.id === 'tBoxes') setTimeout(() => en.target.classList.add('adx-calm'), 1200);
       }), { rootMargin: '0px 0px -6% 0px' });
-      ['tBoxes', 'tHealth', 'tCharts', 'tBars', 'tCamp', 'tPerf'].forEach(id => {
+      ['tBoxes', 'tHealth', 'tCharts', 'tSide', 'tBars', 'tCamp'].forEach(id => {
         const el = $(id);
         if (!el) return;
         el.classList.add('adx-reveal');
@@ -434,34 +443,39 @@ const ADSX = (() => {
     requestAnimationFrame(step);
   }
 
-  /* ---------- Performance Overview: the table, folded away until asked for ---------- */
-  // Open it on one measure (from a box), scroll to it, and light that row up.
-  function openPerf(k) {
-    const d = $('tPerf');
-    if (!d) return;
-    d.open = true;
-    d.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    const i = T_ROWS.findIndex(r => r.k === k);
-    const tr = $('tTable').querySelectorAll('tbody tr:not(.t-chg)')[i];   // (the "vs prev" rows are not measures)
+  /* ---------- from a box to its line in the side-by-side table ---------- */
+  // Bring the measure's row to the middle of the window and light it up.
+  function openSide(k) {
+    const tr = $('tSide') && $('tSide').querySelector(`tr[data-k="${k}"]`);
     if (!tr) return;
+    tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
     tr.classList.remove('adx-flash');
     void tr.offsetWidth;
     tr.classList.add('adx-flash');
+    setTimeout(() => tr.classList.remove('adx-flash'), 2700);
   }
-  // Wire the boxes and the fold once.
+  // Wire the boxes once.
   function wireUi() {
-    const box = $('tBoxes'), perf = $('tPerf');
+    const box = $('tBoxes');
     if (box && !box.dataset.wired) {
       box.dataset.wired = '1';
       box.addEventListener('click', e => {
-        const b = e.target.closest('.adx-box');
-        if (b && b.dataset.k && !e.target.closest('.adx-i')) openPerf(b.dataset.k);
+        const m = e.target.closest('.adx-moreb');
+        if (m) {
+          MORE = !MORE;
+          m.textContent = moreWords();
+          m.setAttribute('aria-expanded', String(MORE));
+          show('tBoxesMore', MORE);
+          return;
+        }
+        const b = e.target.closest('.adx-box:not(.adx-static)');
+        if (b && !e.target.closest('.adx-i')) openSide(b.dataset.k);
       });
       box.addEventListener('keydown', e => {
-        const b = e.target.closest('.adx-box');
+        const b = e.target.closest('.adx-box:not(.adx-static)');
         if (b && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
-          openPerf(b.dataset.k);
+          openSide(b.dataset.k);
         }
       });
     }
@@ -520,15 +534,6 @@ const ADSX = (() => {
         replot(ctl.dataset.ch);
       });
     });
-    // Opened: the table shows the newest period first, as it always has.
-    if (perf && !perf.dataset.wired) {
-      perf.dataset.wired = '1';
-      perf.addEventListener('toggle', () => {
-        if (!perf.open) return;
-        const wrap = $('tTable').closest('.xlwrap');
-        if (wrap) wrap.scrollLeft = wrap.scrollWidth;
-      });
-    }
   }
 
   /* ---------- the two line charts ---------- */
@@ -666,7 +671,7 @@ const ADSX = (() => {
 
   /* ---------- each chart's own period: its toggle and its "Last N" ---------- */
   // money / pct are the two line charts, bars the bar chart. Each keeps its own period and stretch for the visit, apart from
-  // the page's (which the boxes and Performance Overview follow); a new period keeps about the same stretch of time.
+  // the page's (which the boxes and the side-by-side table follow); a new period keeps about the same stretch of time.
   // n is a number (end: the last period to show, '' = the newest), or 'custom' with from / to; off = the lines switched off in its legend.
   const CH = { money: { g: 'week', n: 26, off: {} }, pct: { g: 'week', n: 26, off: {} }, bars: { g: 'week', n: 26, off: {} } };
   const PLOT = { money: 'tChartMoney', pct: 'tChartPct', bars: 'tBarsPlot' };
@@ -1367,8 +1372,6 @@ const ADSX = (() => {
     try {
       fxSetup();
       wireUi();
-      const note = $('tPerfNote');
-      if (note) note.textContent = `All ${T_ROWS.length} measures, ${T_GRAN} by ${T_GRAN} · ${a.keys.length} ${T_GRAN}${a.keys.length === 1 ? '' : 's'} · opens on the newest`;
     } catch (e) { console.warn('[ads-charts]', e); }
     // --- Campaign performance first: it works out the break-even the ACOS box and the ACoS chart name ---
     try {
@@ -1387,6 +1390,11 @@ const ADSX = (() => {
         watchWidth();
       }
     } catch (e) { fail('tCharts', e); }
+    // --- now, before and the change side by side (ads/side-by-side.js) ---
+    try {
+      tSideDraw(a, SALES_END);
+      show('tSide', true);
+    } catch (e) { fail('tSide', e); }
     // --- the bar chart, in place of the old one (which stays in the page, hidden, and comes back if this fails) ---
     try {
       if (a.keys.length) {
@@ -1395,11 +1403,6 @@ const ADSX = (() => {
         bars(true);
       } else bars(false);
     } catch (e) { bars(false, e); }
-    // --- the table opens on the newest period ---
-    try {
-      const wrap = $('tTable').closest('.xlwrap');
-      if (wrap) wrap.scrollLeft = wrap.scrollWidth;
-    } catch (e) { /* it stays where it was */ }
   }
 
   // All sales, ad spend and ad sales of some brands from one day to another (both included), from the store the boxes read.

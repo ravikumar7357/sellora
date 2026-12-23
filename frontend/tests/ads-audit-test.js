@@ -82,7 +82,7 @@ function stPage(o) {
 }
 
 /* ---------- the Ads files in one sandbox ---------- */
-const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/placement-decide.js',
+const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/side-by-side.js', 'ads/placement-decide.js',
   'ads/ppc-history.js', 'ads/ads-charts.js', 'ads/ads-health.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'ads/product-why.js'];
 const SRC = FILES.concat('ads/ads-marks.js').map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 function makeEl(id, vals) {
@@ -270,7 +270,7 @@ if (require.main === module) (async () => {
     const meta = strip(C.els.tBoxes.innerHTML);
     // (22 Dec 2026: the change is the whole range's) the 13 weeks hold sales from 6 Sep to 23 Nov: the same days 13 weeks before
     ok('the boxes\' change compares the days that have sales, 6 Sep – 23 Nov, with the same days 13 weeks before, never with days the store has none for', /this range against the one just before it \(6 Sep – 23 Nov against 7 Jun – 24 Aug\)/.test(meta) && /over the days that have sales data/.test(meta), meta.slice(0, 260));
-    const pill = /Sales i \$[\d.,]+[kMB]? (▲|▼) ([\d.]+)%/.exec(meta);   // UI 1: a large figure is short on its tile ($3.32M)
+    const pill = /All sales i \$[\d.,]+[kMB]? (▲|▼) ([\d.]+)%/.exec(meta);   // UI 1: a large figure is short on its tile ($3.32M)
     ok('…so no ▼60%-style fall from a part week', pill && Number(pill[2]) < 20, pill ? pill[0] : meta.slice(0, 300));
     // Up to date: no note.
     const D = ads({ vals: { tSpan: '1' } });
