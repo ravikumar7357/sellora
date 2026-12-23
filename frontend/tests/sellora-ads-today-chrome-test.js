@@ -1,0 +1,232 @@
+/* OUR OWN TEST (never touched by the sync): THE TODAY PAGE and SNOOZE / DISMISS (23 Dec 2026), in a real browser (headless Chrome), on the
+ * shared stand-ins (tests/sellora-ads-harness.js) with a few campaigns more, so that every kind of action has something. The sums and
+ * the rules behind them: tests/ads-today-test.js.
+ *   PAGE    the menu's first item with its count; the headline; three cards in one row, the same height; the rows under them;
+ *   KEPT    the day's list on screen while the figures are read, and the menu's count without opening the page;
+ *   AWAY    Snooze and Dismiss with real clicks, the Undo on the message and under Snoozed; the count follows;
+ *   FILE    the window with the changes: focus, Escape, a tick, Add, then the review list's own preview of the file;
+ *   OTHERS  the two buttons on Search Term Analysis (in its table and on the bar of ticked rows), the list with Undo, and Today after it;
+ *   LOOK    light and dark: no text under 12 px, every one 4.5:1 (the window and the list of put-away ones too); a phone.
+ * Everything saved goes to the in-memory stand-in; every outside address is blocked; nothing is sent to Amazon.
+ * ADS_SHOTS=<folder>: where its pictures go. */
+'use strict';
+const { canRun, start, sleep, CACHE } = require('./sellora-ads-harness.js');
+
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 900) : '')); } };
+const why = canRun();
+if (why) {
+  if (process.env.CI) { console.log('  FAIL the real-browser check cannot run: ' + why + ' — it is required in CI'); console.log('\n0 passed, 1 failed'); process.exit(1); }
+  console.log('  SKIP the real-browser check: ' + why);
+  console.log('\n0 passed, 0 failed (skipped)');
+  process.exit(0);
+}
+
+/* ---------------- the stand-ins, with something for every kind of action ---------------- */
+{
+  const G = CACHE.adGroup.d.SP, E = CACHE.adEntities.d.SP, S = CACHE.stSettled.d.SP, lists = [CACHE.targeting.d.SP.rows, CACHE.tgtSettled.d.SP.rows].filter((x, i, l) => l.indexOf(x) === i);
+  const camp = (cid, ag, name, sku, a, o, s, sp, c) => {
+    G.rows.push({ ag, cid, a, sku, s, sp, c, o, i: c * 20, st: 'E' });
+    G.groups[ag] = { a: [a] };
+    [G.names, S.names, CACHE.targeting.d.SP.names, CACHE.tgtSettled.d.SP.names].forEach(n => { n[cid] = name; n[ag] = name; });
+    E.cp[cid] = [name, 'ENABLED', 30, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', '20260101'];
+    E.ag[ag] = [cid, name, 0.75, 'ENABLED'];
+  };
+  camp('c5', 'a5', 'Ridhi · Runner · Exact', 'RUN-01', 'B0RUNNER01', 40, 900, 800, 700);
+  camp('c6', 'a6', 'Ridhi · Runner · Best sellers', 'RUN-01', 'B0RUNNER01', 90, 4000, 240, 900);
+  camp('c7', 'a7', 'Ridhi · Runner · Test', 'RUN-01', 'B0RUNNER01', 0, 0, 130, 300);
+  const t = (term, cid, ag, c, sp, o, s) => ({ t: term, cid, ag, c, sp, o, s, i: c * 20, kw: 'long table runner', mt: 'EXACT' });
+  S.rows.push(t('long table runner', 'c5', 'a5', 700, 800, 40, 900), t('table runner 72 inch', 'c6', 'a6', 900, 240, 90, 4000), t('dog runner', 'c5', 'a5', 90, 45, 0, 0));
+  const kw = (ag, cid, text, c, sp, o, s) => ({ t: text, mt: 'EXACT', ag, cid, c, sp, o, s });
+  lists.forEach(r => r.push(kw('a5', 'c5', 'long table runner', 700, 800, 40, 900), kw('a6', 'c6', 'table runner 72 inch', 900, 240, 90, 4000)));
+  E.kw.push(['k5', 'a5', 'c5', 'long table runner', 'EXACT', 1.2, 'ENABLED', 0], ['k6', 'a6', 'c6', 'table runner 72 inch', 'EXACT', 0.4, 'ENABLED', 0]);
+  CACHE.srchTerm = { at: CACHE.stSettled.at, d: { SP: JSON.parse(JSON.stringify(S)), CPC: JSON.parse(JSON.stringify(CACHE.stSettled.d.CPC)) } };
+}
+const at = new Date().toISOString();
+const STORE = { 'stock/SP': { m: { 'RUN-01': 9000, 'NAP-01': 0, 'MAT-01': 400 }, rsv: { 'RUN-01': [0, 0] }, at }, 'stock/CPC': { m: { 'CPC-NAVY-18': 5000, 'CPC-OLIVE-18': 600 }, rsv: {}, at },
+  'adsSettings/SP': { fallbackTgt: 30, fallbackBe: 45 }, 'adsSettings/CPC': { fallbackTgt: 30, fallbackBe: 45 } };
+const J = JSON.stringify;
+
+let H = null;
+(async () => {
+  H = await start();
+  const { ev, Hm, until, open, click, key, shot, size, theme, measure, errs, MODE, LOG } = H;
+  MODE.store = STORE;
+  const store = p => ev(`JSON.stringify(window.__FB.STORE.get(${J(p)}) || null)`).then(JSON.parse);
+  const ready = () => until(`!!document.querySelector('#tdyMain [data-tdyn]') && !document.querySelector('#tdyMain [data-tdyoff][disabled]') && !document.querySelector('#paneToday .adl')`, 20000, 'the Today page ready');
+  const still = async () => { for (let i = 0; i < 20 && await ev(`document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity)`); i++) await sleep(120); };
+  const see = () => ev(`(() => { const m = document.getElementById('tdyMain'), n = m.querySelector('[data-tdyn]'); return { n: n ? Number(n.dataset.tdyn) : 0, head: (m.querySelector('.tdy-big') || {}).textContent, menu: document.getElementById('tabToday').dataset.n || '',
+    ids: [...m.querySelectorAll('[data-tdy]')].map(e => e.dataset.tdy), away: (m.querySelector('[data-tdychip="away"] b') || {}).textContent, text: m.innerText.replace(/\\s+/g, ' ') }; })()`);
+  const go = async t => { await ev(`location.hash = '#${t}'`); await sleep(300); };
+  const all = async () => { if (await ev(`!!document.querySelector('#tdyMain [data-tdyall="1"]')`)) await click('#tdyMain [data-tdyall="1"]'); };
+
+  console.log('== PAGE: the list ==');
+  await open('today', 9000);
+  await ready();
+  await still();
+  const p = await see();
+  ok('Today is the first item of the Advertising menu, with its picture and its count', await ev(`(() => { const a = document.querySelector('#secAds .nav'), s = getComputedStyle(a, '::before'); return a.id === 'tabToday' && a.dataset.n === String(${p.n}) && s.content !== 'none' && /url\\(/.test(s.maskImage || s.webkitMaskImage || ''); })()`), p.menu);
+  ok(`the headline says how many and how much ("${p.head}")`, /^\d+ things to do · \$[\d,]+ at stake$/.test(p.head) && p.n >= 8, p.head);
+  ok('the page\'s title is Today, with the freshness dot after it', await ev(`document.getElementById('pageTitle').textContent.trim() === 'Today' && !!document.querySelector('.main > .topbar .sx-hdr .sx-dot-btn')`));
+  const cards = await ev(`[...document.querySelectorAll('#tdyMain .tdy-card')].map(c => { const r = c.getBoundingClientRect(), b = c.querySelector('.tdy-btns').getBoundingClientRect(); return { x: Math.round(r.left), top: Math.round(r.top), h: Math.round(r.height), w: Math.round(r.width), btn: Math.round(b.top), n: c.querySelectorAll('.tdy-btns > *').length, in: b.right <= r.right }; })`);
+  ok('three cards in one row, the same width and height, their buttons on one line', cards.length === 3 && new Set(cards.map(c => c.top)).size === 1 && new Set(cards.map(c => c.h)).size === 1 && Math.max(...cards.map(c => c.w)) - Math.min(...cards.map(c => c.w)) <= 1
+    && new Set(cards.map(c => c.btn)).size === 1 && cards.every(c => c.n === 3 && c.in), cards);
+  const money = await ev(`[...document.querySelectorAll('#tdyMain :is(.tdy-v,.tdy-rv).is-waste b')].map(b => Number(b.textContent.replace(/[$,]/g, '')))`);
+  ok('most money first', money.length >= 3 && money.every((v, i) => !i || v <= money[i - 1]), money);
+  await shot('today-1440-light', true);
+  await all();
+  const full = await see();
+  ok('"Show n more" shows them all', full.ids.length === p.n && new Set(full.ids).size === p.n, full.ids);
+  ok('the money at stake is what the Overview calls "Named below"', await Hm(`Math.abs(TDY.T.stake - ADSH.stakeOf(ADSH.read(['SP', 'CPC']).list.filter(f => f.st === 'found')).lo) < 0.005`));
+  await click('#tdyMain .tdy-head [data-pkwhy]');
+  await sleep(300);
+  ok('…its i says how it is added up', /counted once, with its largest figure/.test(await ev('document.body.innerText')));
+  await key('Escape');
+
+  console.log('\n== KEPT: the day\'s list ==');
+  await until(`!!window.__FB.STORE.get('history/adstoday')`, 8000, 'the day\'s list kept');
+  const kept = await store('history/adstoday');
+  ok('kept for everybody, a moment after it was made', kept.list.length === p.n && kept.stake > 0, kept);
+  MODE.store = Object.assign({}, STORE, { 'history/adstoday': kept });
+  await H.fresh();
+  await H.send('Page.navigate', { url: H.BASE + '/#trends' });
+  await H.signedIn();
+  await until(`(document.getElementById('tabToday').dataset.n || '') === '${p.n}'`, 40000, 'the count in the menu').catch(() => { /* said below */ });
+  ok('on the Overview: the menu already says how many, Today not opened', (await ev(`document.getElementById('tabToday').dataset.n || ''`)) === String(p.n) && await ev(`document.getElementById('tdyMain').innerHTML === ''`));
+  MODE.wait = () => 1500;
+  await H.fresh();
+  await H.send('Page.navigate', { url: H.BASE + '/#today' });
+  await H.signedIn();
+  await until(`!!document.querySelector('#tdyMain [data-tdyn]')`, 8000, 'the kept list').catch(() => { /* said below */ });
+  const early = await see();
+  ok('opened while the figures are still being read: the kept list at once, its buttons waiting, and the page says which list it is', early.n === p.n && await ev(`!!document.querySelector('#tdyMain [data-tdyoff][disabled]')`) && /This is the list of \d+ \w+/.test(await ev(`document.getElementById('tdyMsg').textContent`)), early);
+  MODE.wait = null;
+  await ready();
+  ok('…then the live one', (await see()).n === p.n && await ev(`document.getElementById('tdyMsg').getClientRects().length === 0`));
+
+  console.log('\n== AWAY: Snooze, Dismiss, Undo ==');
+  const first = p.ids[0], second = p.ids[1];
+  await click(`#tdyMain [data-tdyoff="snooze"][data-id="${first}"]`);
+  await sleep(400);
+  let s = await see();
+  ok('Snooze: the card goes, one thing fewer, in the menu too', s.n === p.n - 1 && !s.ids.includes(first) && s.menu === String(p.n - 1) && s.away !== '0', s);
+  ok('…said at the foot of the screen, with the day it comes back and an Undo', await ev(`(() => { const t = document.getElementById('pkToast'); return !!t && t.getClientRects().length > 0 && /snoozed until \\d+ \\w+/.test(t.textContent) && [...t.querySelectorAll('button')].some(b => b.textContent === 'Undo'); })()`), await ev(`(document.getElementById('pkToast') || {}).textContent`));
+  await shot('today-snoozed');
+  await click('#pkToast .sta-linkbtn');
+  await sleep(400);
+  s = await see();
+  ok('…Undo there: back where it was', s.n === p.n && s.ids[0] === first && s.away === '0', s);
+  await click(`#tdyMain [data-tdyoff="dismiss"][data-id="${second}"]`);
+  await sleep(400);
+  s = await see();
+  ok('Dismiss: gone', s.n === p.n - 1 && !s.ids.includes(second), s);
+  await click('#tdyMain [data-tdychip="away"]');
+  await sleep(200);
+  s = await see();
+  ok('the Snoozed chip lists it, with who and when', /Snoozed and dismissed/.test(s.text) && /Dismissed on \d+ \w+ by /.test(s.text), s.text.slice(0, 400));
+  await shot('today-away');
+  const marks = await store('history/adsmarks');
+  ok('kept in the shared store, without a name in the key', marks && Object.keys(marks.marks).length >= 2 && Object.keys(marks.marks).every(k => /^today_[0-9a-z]+$/.test(k)), marks);
+  while (await ev(`!!document.querySelector('#tdyMain [data-tdyundo]')`)) { await click('#tdyMain [data-tdyundo]'); await sleep(300); }
+  if (await ev(`!!document.querySelector('#tdyMain [data-tdychip="away"].on')`)) await click('#tdyMain [data-tdychip="away"]');
+  await sleep(200);
+  ok('…Undo: all back', (await see()).n === p.n);
+
+  console.log('\n== FILE: Add to bulk file ==');
+  await all();
+  await click('#tdyMain [data-tdyadd="burn"].tdy-go');
+  await until(`!!document.querySelector('#tdyDlg [data-tdyok]')`, 8000, 'the changes worked out');
+  await sleep(300);
+  const D = () => ev(`(() => { const d = document.getElementById('tdyDlg'), b = d.querySelector('.modalbox').getBoundingClientRect(); return { on: !d.classList.contains('hide'), text: d.innerText.replace(/\\s+/g, ' '), ticks: d.querySelectorAll('[data-tdytick]').length, ticked: d.querySelectorAll('[data-tdytick]:checked').length,
+    in: b.top >= 0 && b.bottom <= innerHeight + 1 && b.left >= 0 && b.right <= innerWidth, focus: d.contains(document.activeElement) }; })()`);
+  let d = await D();
+  ok('the window lists the changes, ticked, inside the screen, the focus in it', d.on && d.ticks > 0 && d.ticked === d.ticks && d.in && d.focus && /Nothing changes at Amazon until you upload the file/.test(d.text), d);
+  await shot('today-changes');
+  await key('Escape');
+  ok('Escape closes it, the focus back on its button', await ev(`document.getElementById('tdyDlg').classList.contains('hide') && document.activeElement.dataset.tdyadd === 'burn'`));
+  await click('#tdyMain [data-tdyadd="burn"].tdy-go');
+  await until(`!!document.querySelector('#tdyDlg [data-tdyok]')`, 8000, 'the changes again');
+  await click('#tdyDlg [data-tdytick="0"]');
+  await sleep(150);
+  const n = d.ticks - 1;
+  d = await D();
+  ok('one unticked: the button counts the rest', d.ticked === n && new RegExp(`Add ${n} to bulk file`).test(d.text), d.text.slice(-200));
+  await click('#tdyDlg [data-tdyok]');
+  await until(`/added to the bulk file/.test(document.getElementById('tdyDlg').innerText)`, 8000, 'added').catch(() => { /* said below */ });
+  d = await D();
+  ok('…added, and what to do next', new RegExp(`${n} changes? added to the bulk file`).test(d.text) && /See the bulk file/.test(d.text), d.text);
+  ok('…in the shared review list, approved', await Hm(`ST_RL.items.filter(x => x.tdy === 'burn' && x.status === 'approved').length`) === n);
+  await click('#tdyDlg [data-tdyfile]');
+  await until(`!document.getElementById('stRl').classList.contains('hide')`, 8000, 'the review list');
+  await sleep(400);
+  ok('"See the bulk file": the review list\'s own preview, with Download', await ev(`(() => { const r = document.getElementById('stRl'); return r.getClientRects().length > 0 && /Download/.test(r.innerText) && document.getElementById('tdyDlg').classList.contains('hide'); })()`), await ev(`document.getElementById('stRl').innerText.slice(0, 400)`));
+  await shot('today-file');
+  await Hm('staRlClose()');
+  await sleep(400);
+  ok('back on the page: the file\'s button counts them, and so does the action', await ev(`document.getElementById('tdyDlN').textContent`) === String(n) && new RegExp(`${n} in the bulk file`).test((await see()).text), (await see()).text.slice(0, 600));
+
+  console.log('\n== OTHERS: Search Term Analysis ==');
+  await go('st');
+  await until(`!!document.querySelector('#paneSt [data-act="mk-snooze"]')`, 15000, 'its buttons');
+  await still();
+  const V = () => ev(`(() => { const vis = e => e.getClientRects().length > 0; return { n: [...document.querySelectorAll('#paneSt [data-act="mk-snooze"]')].filter(vis).length, foot: (([...document.querySelectorAll('#paneSt .mk-hid')].find(vis)) || {}).textContent || '', last: 0 }; })()`);
+  const v0 = await V(), last0 = await Hm('ST_LAST.length'), key0 = await ev(`[...document.querySelectorAll('#paneSt [data-act="mk-snooze"]')].find(e => e.getClientRects().length > 0).dataset.k`);
+  ok('Snooze and Dismiss under the next step of every row', v0.n > 0 && !v0.foot, v0);
+  await shot('today-st');
+  const idx = await ev(`(() => { const l = [...document.querySelectorAll('#paneSt [data-act="mk-dismiss"]')], e = l.find(x => x.getClientRects().length > 0); e.id = 'mkTestBtn'; return l.indexOf(e); })()`);
+  await click('#mkTestBtn');
+  await sleep(500);
+  const v1 = await V();
+  ok('Dismiss: the row leaves the list, and the foot says "1 snoozed or dismissed · Show"', await Hm('ST_LAST.length') === last0 - 1 && !await Hm(`ST_LAST.some(r => r.key === ${J(key0)})`) && /1 snoozed or dismissed/.test(v1.foot), [idx, last0, v1]);
+  await click('#paneSt .mk-hid [data-mkshow]');
+  await sleep(300);
+  ok('Show: the list, each with Undo', await ev(`(() => { const m = document.getElementById('mkDlg'); return !m.classList.contains('hide') && m.querySelectorAll('.mk-list li').length === 1 && /Dismissed on/.test(m.innerText) && m.contains(document.activeElement); })()`), await ev(`(document.getElementById('mkDlg') || {}).innerText`));
+  await shot('today-st-away');
+  await click('#mkDlg [data-mkundo]');
+  await sleep(300);
+  await key('Escape');
+  ok('Undo: the row is back', await Hm('ST_LAST.length') === last0 && !(await V()).foot);
+  await click('#paneSt .sta-cb[data-sel]');
+  await sleep(300);
+  const bar = await ev(`(() => { const b = document.getElementById('stSelBar'); return { on: b.getClientRects().length > 0, t: b.innerText.replace(/\\s+/g, ' ') }; })()`);
+  ok('a ticked row: the bar has Snooze and Dismiss too', bar.on && /Snooze/.test(bar.t) && /Dismiss/.test(bar.t), bar);
+  await click('#stSelSnooze');
+  await sleep(400);
+  ok('…and it works on the ticked ones', await Hm('ST_LAST.length') === last0 - 1);
+  await go('today');
+  await ready();
+  ok('Today again: its list goes by it', await Hm(`TDY.R !== null && mkList('st').length === 1`));
+
+  console.log('\n== LOOK: light, dark, a phone ==');
+  const fmt = l => l.slice(0, 6).map(x => `${x.sel} "${x.text}" ${x.size}px ${x.ratio}:1 (${x.color} on ${x.bg})`).join(' | ');
+  for (const th of ['light', 'dark']) {
+    await theme(th);
+    await still();
+    await all();
+    for (const [sel, what] of [['#paneToday', 'the page'], ['#tdyDlg', 'the window of changes'], ['#mkDlg', 'the list of what was put away']]) {
+      if (sel === '#tdyDlg') { await click('#tdyMain [data-tdyadd="lower"].tdy-go'); await until(`!!document.querySelector('#tdyDlg [data-tdyok]')`, 8000, 'the window'); await sleep(200); }
+      if (sel === '#mkDlg') { await Hm(`mkOpen('st')`); await sleep(200); }
+      const m = await measure(sel), small = m.filter(x => x.size < 12), low = m.filter(x => x.ratio != null && x.ratio < x.need);
+      ok(`${th}, ${what}: ${m.length} pieces of text, none under 12 px, every one 4.5:1`, m.length > 5 && !small.length && !low.length, fmt(small.concat(low)));
+      if (sel === '#tdyDlg') { await shot('today-changes-' + th); await key('Escape'); }
+      if (sel === '#mkDlg') { await key('Escape'); }
+    }
+    await ev('window.scrollTo(0, 0)');
+    if (th === 'dark') await shot('today-1440-dark', true);
+  }
+  await theme('light');
+  await size(390, 844, true);
+  await sleep(500);
+  const ph = await ev(`(() => { const W = document.documentElement.clientWidth, P = document.getElementById('paneToday'); return { wide: document.documentElement.scrollWidth - W, off: [...P.querySelectorAll('button, a, .tdy-card, .tdy-row')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > W + 1).map(e => e.className || e.id).slice(0, 5) }; })()`);
+  ok('a phone: one card under the other, nothing past the side', ph.wide <= 1 && !ph.off.length, ph);
+  await shot('today-390', true);
+  await size(1440, 900);
+
+  ok('the backend was only read: nothing sent to Amazon', LOG.every(l => l.method === 'GET' && !/apply|upload|send/i.test(J(l.q))), LOG.filter(l => l.method !== 'GET').slice(0, 3));
+  ok('no error on any page', !errs.length, errs.slice(0, 4).join(' | '));
+  console.log('  (pictures in ' + H.OUT + ')');
+})().catch(e => { fail++; console.log('  FAIL the check stopped: ' + (e && e.stack || e)); }).finally(() => {
+  if (H) H.stop();
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+});

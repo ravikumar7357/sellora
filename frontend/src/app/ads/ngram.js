@@ -88,8 +88,9 @@ let NG_LAST = [], NG_NOTE = { t: 0, text: '' };
 // model. { M, rows (every n-gram), views (size → rows on screen), solo (size → n-grams of one search term) }.
 // Under the product, campaign and stock filters (staView, 23 Nov) the patterns are summed again over the terms that pass —
 // the yardsticks (the brand's order rate, the per-campaign rates) stay the whole brand's.
-function ngBuild(M) {
-  const V = staView(M);
+// V0: the rows to sum instead of the page's own filters (the Today page: every one of them, ads/today.js).
+function ngBuild(M, V0) {
+  const V = V0 || staView(M);
   if (NGX && NGX.M === M && NGX.V === V) return NGX;
   const rows = [];
   const ix = new Map();
@@ -732,8 +733,8 @@ function ngSubRow(g, f, nx, cols) {
 // A row by its key: the size on screen first (a merged row), else any n-gram.
 const ngOf = key => (NGX ? (NGX.views[NGS.size] || []).find(g => g.key === key) || NGX.rows.find(g => g.key === key) : null);
 // One pattern's default change for the selection bar, after the same checks as the dialogs: { items } or { skip }.
-function ngQuick(g, dayUsed) {
-  const nx = ngNext(g, NGS.min);
+function ngQuick(g, dayUsed, min) {
+  const nx = ngNext(g, min || NGS.min);
   if (nx.act === 'neg') {
     const items = staWordItems(ngWordRow(g), ngWordRow(g).cps);
     if (!items.length) return { skip: 'already negated or in the review list' };

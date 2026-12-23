@@ -326,7 +326,7 @@ or under 4.5:1 contrast, a glow or pastel gradient on a card, Overview not showi
 Money at stake and the shortcuts. Its stand-ins are in **`tests/sellora-ads-harness.js`** (made-up ads caches for Ridhi and
 CPC, outside addresses blocked; `ADS_SHOTS` names a folder for screenshots): the next Advertising checks reuse it.
 
-**One loading screen (22 Dec 2026):** until its figures are in, each of the 11 Advertising pages shows one card (what is
+**One loading screen (22 Dec 2026):** until its figures are in, each of the Advertising pages shows one card (what is
 being read, how much of it is in, a moving picture) over a grey outline of the page to come: `src/app/ads/ads-loading.js`,
 its looks in `src/styles.css` "ADS · LOADING". Before, N-Gram Analysis said in red "The search terms could not be read. No
 answer from the backend" during every first load (it was drawn before the reading had started), the others an empty table,
@@ -334,9 +334,9 @@ cards full of "—" or one grey line. The count is real (a read that is in, neve
 with no count. A read that fails keeps the loading screen while it is tried again ("trying again (2 of 5)"), then the page's
 own error with "Try again" takes over. ✨ off: the same card, still. A page asks for it with `adsLoadOn(tab, { steps })` and
 takes it away with `adsLoadOff(tab)` just before it draws; no page outside Advertising uses it.
-`tests/sellora-ads-loading-chrome-test.js` opens all 11 pages with slow reads and with failing reads.
+`tests/sellora-ads-loading-chrome-test.js` opens all the pages with slow reads and with failing reads.
 
-**Speed (22 Dec 2026):** three rules for the 11 Advertising pages, checked by `tests/sellora-ads-speed-test.js` and, in headless
+**Speed (22 Dec 2026):** three rules for the Advertising pages, checked by `tests/sellora-ads-speed-test.js` and, in headless
 Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the CI run: requests, rows, what stays behind).
 
 - *25 rows at a time* (`ADS_ROWS`, `src/app/ads/ads-numbers.js`): a table draws 25 rows and has its pager under it (`adsPage` /
@@ -458,7 +458,27 @@ while the backend is asked again, so the dot stays grey until those answers are 
   hook, core/grid.js `pkGridPin`). The lines of `brief` are marked at once when the page draws them (`changed`), not with the next
   pass, so nothing above a table changes its height twice (the boxes keep the room of their longest line, `--sx-q`).
 
-`tests/sellora-ads-clean-chrome-test.js` opens the 11 pages and checks all three.
+`tests/sellora-ads-clean-chrome-test.js` opens every page and checks all three.
+
+**Today, and Snooze and Dismiss (23 Dec 2026, step 7 of the Advertising plan):** the first page of the Advertising menu, "9 things to
+do · $981 at stake", with its count beside its name.
+
+- **No new rule and no new figure.** `src/app/ads/today-calc.js` (pure) turns the suggestions other pages already make into up to 15
+  actions: the Overview's Recommendation (`ADSH.read`), Search Term Analysis's Competing paths and Worth scaling, N-Gram's Waste
+  words, Placement's changes. Money being lost comes first, the most on top, then what can grow, by the ad sales it has now. The
+  money at stake is the Overview's own "Named below": each campaign once.
+- **Add to bulk file** first shows the changes (each made by the page whose suggestion it is: `staQuick`, `ngQuick`, `plxItem`), to
+  tick; they go to the shared review list, approved, and "Download bulk file" is that list's own preview. Nothing goes to Amazon. For
+  products out of stock only a whole campaign can go in, where every ad in it is out of stock: Amazon's file pauses a product ad by
+  its Ad ID, which Sellora does not have yet.
+- **Snooze** (7 days) and **Dismiss** (until there is something new) are one file, `src/app/ads/ads-marks.js`, for Today, Search Term
+  Analysis and Inventory Guard. Kept in `history/adsmarks`, so everybody sees the same and no new permission was needed. They take
+  a suggestion off a list, never out of a figure. A suggestion put away on one of those pages leaves its action on Today too.
+- **The day's list** is kept in `history/adstoday` (kinds, counts and money, no names): the page opens on it while the figures are
+  read, and the menu can count without reading anything else. Whoever opens Today writes it; making it at night is for the new server.
+- The page adds itself to `TABS`, `TAB_TITLE`, `TAB_INHERIT` (it comes with Search Term Analysis) and `PK_PAGES` from its own file.
+
+`tests/ads-today-test.js` (the sums, the marks, the file), `tests/sellora-ads-today-chrome-test.js` (the page, with real clicks).
 
 ## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 

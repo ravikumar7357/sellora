@@ -16,6 +16,7 @@
 
 /* ---------- the parts emptied, per page (each is drawn whole by its page's own code) ---------- */
 const ADS_PARTS = {
+  today: ['tdyMain'],
   trends: ['tKpis', 'tBoxes', 'tHealth', 'tCharts', 'tBars', 'tCamp', 'tChart', 'tTable'],
   ppcn: [],                                        // the whole page is one drawing: its own pane is emptied (pxLeave)
   st: ['stSum', 'stBoxes', 'stTable'],
@@ -33,6 +34,10 @@ const ADS_PARTS = {
 function adsPageTurn(prev, now) {
   const on = adsLeft.on = adsLeft.on || {};
   delete on[now];
+  // Snooze and Dismiss: what was put away, for the three pages that show it (ads/ads-marks.js); Today is opened from here
+  // (ads/today.js), once showTab is done with the menu and the title
+  if (['today', 'st', 'invguard'].includes(now)) adsKit(() => mkLoad());
+  if (now === 'today') Promise.resolve().then(() => ensureToday());
   adsKit(() => adsFreshAsk(now));   // the data dot's last days, for the pages whose own figures do not say them (ads/ads-dates.js)
   if (!prev || prev === now || !ADS_PARTS[prev]) return;
   on[prev] = true;

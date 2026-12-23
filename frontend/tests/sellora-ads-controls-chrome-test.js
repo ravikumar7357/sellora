@@ -2,7 +2,7 @@
  * 21 Dec 2026), in a real browser (headless Chrome). The stand-ins are in tests/sellora-ads-harness.js: the page as the
  * Sellora build makes it (the PPC layout on) with a stand-in backend and an in-memory Firebase; every outside address is
  * blocked and nothing is clicked that saves.
- * On each of the 11 Advertising pages (the 10 of the harness and Campaigns), in light and in dark, it checks:
+ * On each of the 12 Advertising pages (the 11 of the harness and Campaigns), in light and in dark, it checks:
  *   - the brand: ONE drop-down, first in the bar, "Both brands / Ridhi / Cotton Print Club", the same width, height, font,
  *     border and place on every page (Live vs Last Year and Product Performance: a drop-down that presses the page's own
  *     brand buttons, which stay in the page, out of sight);
@@ -35,9 +35,9 @@ if (why) {
 }
 
 const J = JSON.stringify;
-// the 10 pages of the harness and Campaigns (the Advertising menu's 11 tabs)
+// the 11 pages of the harness and Campaigns (the Advertising menu's 12 tabs)
 const PAGES = ADS_PAGES.slice(0, 4).concat([['camp', 'paneCamp', 'Campaigns']], ADS_PAGES.slice(4));
-const NO_DATES = ['invguard'];   // Inventory Guard: stock and spend now, no date range to pick
+const NO_DATES = ['invguard', 'today'];   // Inventory Guard: stock and spend now; Today: its suggestions' own 30 days. No date range to pick
 const NO_WORDS = ['deals'];      // the Deal Calendar's weeks ahead: its buttons say how many, its columns which
 const NOTHING_READ = ['yoy', 'daypart'];   // the harness has no hourly figures for these two: no figures, so no days may be claimed
 const WORDS = ['Both brands', 'Ridhi', 'Cotton Print Club'];

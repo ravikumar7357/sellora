@@ -1,5 +1,5 @@
 /* ================= ADS · LOADING: the one loading screen of the Advertising pages (22 Dec 2026) =================
- * Screens: the pages of the Advertising menu (Overview, Product Performance, Live vs Last Year, Search Term Analysis,
+ * Screens: the pages of the Advertising menu (Today, Overview, Product Performance, Live vs Last Year, Search Term Analysis,
  * Campaigns, N-Gram Analysis, Placement, Dayparting, PPC History, Deal Calendar, Inventory Guard) — no other page uses it.
  * WHY: until its figures were in, each page showed something else: N-Gram Analysis a red "No answer from the backend" (it was
  * drawn once before the reading had started), Search Term Analysis and Placement an empty table, Live vs Last Year cards full
@@ -17,6 +17,7 @@
 
 // Each page's words, and the outline drawn under them: 'table' (tiles and rows), 'chart' (tiles and bars), 'hours' (a week by hour).
 const ADL_TXT = {
+  today: ['Making today\'s list', 'What to do first, from every Advertising page', 'table'],
   trends: ['Getting your ads overview ready', 'Sales, ad spend, ACoS and TACoS, side by side', 'chart'],
   ppcn: ['Getting your products ready', 'Sales, ads and sessions for every product', 'table'],
   yoy: ['Lining up today with last year', 'Every hour of sales, next to the same day a year ago', 'chart'],
@@ -37,7 +38,8 @@ const adsLoadShown = tab => !!ADL[tab];
 /* ---------- what can wait until the page is up (22 Dec 2026, Speed) ---------- */
 // Is the Advertising page on screen still reading what it shows? The loading screen, then what it draws after it: the Overview's
 // campaigns and suggestions, and the load Search Term Analysis, N-Gram, Campaigns, Placement and the Overview share.
-const adsBusy = () => adsLoadShown(TAB_NOW) || !!STA_LOADING || !!STA_SURE || (TAB_NOW === 'trends' && (!!T_BUSY || ADSX.busy() || ADSH.busy()));
+const adsBusy = () => adsLoadShown(TAB_NOW) || !!STA_LOADING || !!STA_SURE || (TAB_NOW === 'trends' && (!!T_BUSY || ADSX.busy() || ADSH.busy()))
+  || (TAB_NOW === 'today' && !!TDY.p);
 // A promise for work the person is not waiting for: what every sign-in starts for the other screens (the listing sync, core/auth.js;
 // the Dashboard's figures, core/dashboard.js; the bell's fixes and tasks, listing/fix-status.js and sales/tasks.js) and the
 // Overview's fresh listing statuses. Kept when the Advertising page on screen has read what it shows, at once when another page is

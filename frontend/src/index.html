@@ -138,13 +138,14 @@
       <a id="tabLhist" class="nav" href="#lhist">Listing History</a></div>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,ppch,deals,invguard">
+    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="today,trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,ppch,deals,invguard">
       <span class="caret">&#9656;</span> <span class="navlbl">Advertising</span></button>
     <div class="navsec" id="secAds">
       <!-- THE ADVERTISING DROP-DOWN (1 Dec 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups,
            numbered like the Sales menu's (class "num": a group with no screen this account can open hides, and the numbers count
            only the groups on show). Every tab id, address, title and right is as before; PPC &amp; Organic sits with the results. -->
       <div class="navcol"><div class="navcol-h num">Results</div>
+      <a id="tabToday" class="nav" href="#today">Today</a>
       <a id="tabTrends" class="nav" href="#trends">Overview</a>
       <a id="tabWeekly" class="nav" href="#weekly">PPC &amp; Organic</a>
       <a id="tabPpcn" class="nav" href="#ppcn">Product Performance</a>
@@ -1287,7 +1288,7 @@
     </div>
     <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
     <div class="pk-foot" data-pkfoot="st"></div>
-    <div id="stSelBar" class="sta-selbar hide"><span id="stSelTxt"></span><button id="stSelAdd" type="button">Add to the review list</button><button id="stSelClear" class="ghost" type="button">Clear</button></div>
+    <div id="stSelBar" class="sta-selbar hide"><span id="stSelTxt"></span><button id="stSelAdd" type="button">Add to the review list</button><button id="stSelSnooze" class="ghost" type="button" title="They leave the list for 7 days">Snooze</button><button id="stSelDismiss" class="ghost" type="button" title="They leave the list for good. Undo it under “snoozed or dismissed”">Dismiss</button><button id="stSelClear" class="ghost" type="button">Clear</button></div>
 
   </div><!-- /paneSt -->
   <!-- Search Term Analysis's dialogs, outside its pane so Placement opens the same review list (18 Nov 2026). -->
@@ -1960,6 +1961,30 @@
       <div id="rbLegendBody" class="sta-mb sta-legend"></div>
     </div></div>
   </div><!-- /rbDialogs -->
+
+  <!-- ============ Today: up to 15 things to do in the ads, most money first (ads/today.js, 23 Dec 2026) ============ -->
+  <div id="paneToday" class="hide sta-scope">
+    <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
+    <div class="pk-head" data-pkhead="today"></div>
+    <div id="tdyAsOf" class="ads-asofs"></div>
+    <div class="card sta-barcard pk-controls">
+      <div class="toolbar sta-top">
+        <div class="sta-fld"><span class="sta-lab">Brand</span>
+          <select id="tdyBrand" class="sta-brandsel" aria-label="Brand"><option value="ALL">Both brands</option><option value="SP">Ridhi</option><option value="CPC">Cotton Print Club</option></select></div>
+        <div class="sta-acts">
+          <button id="tdyRlBtn" class="ghost sta-rl" type="button" title="The shared review list: every change waiting, from every Advertising page">Review list<span id="tdyRlN" class="sta-n hide">0</span></button>
+          <button id="tdyDl" type="button">Download bulk file<span id="tdyDlN" class="sta-n hide">0</span></button>
+        </div>
+      </div>
+    </div>
+    <p id="tdyMsg" class="muted tdy-msg hide" role="status"></p>
+    <!-- The headline, the kinds, the cards and the list (today.js tdyHtml). -->
+    <div id="tdyMain"></div>
+    <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
+    <div class="pk-foot" data-pkfoot="today"></div>
+    <!-- One action: the changes it makes for the bulk file, what is left out and why, and what is behind it (today.js tdyDlgDraw). -->
+    <div id="tdyDlg" class="modal sta-modal tdy-dlg hide" role="dialog" aria-modal="true" aria-labelledby="tdyDlgT"></div>
+  </div><!-- /paneToday -->
 
   <!-- ============ Ad Console: whole-account KPIs, chart, and metrics × periods ============ -->
   <div id="paneTrends" class="hide">

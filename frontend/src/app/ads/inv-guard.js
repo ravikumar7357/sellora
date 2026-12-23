@@ -238,7 +238,7 @@ function igModel(S, b) {
     if (k === 'over') rows = rowsOf(p, p.ads.filter(r => r.st === 'a'), 'enable-ad').concat(igBidRows(p, E, +IG_RAISE, null, openKeys));
     if (k === 'low') rows = rows.concat(igBidRows(p, E, -IG_LOWER, agAsins, openKeys));
     rows.forEach(r => { if (B) { r.tick = false; r.note = B; r.blocked = true; } if (r.act === 'create' && openKeys.has(r.key)) { r.tick = false; r.note = 'Already in the review list'; } });
-    cards[k].push({ p, rows, block: B });
+    cards[k].push({ b, p, rows, block: B });
   });
   // Low cover: pause OR lower bids, the person picks per product (pause ticked by default; bids unticked).
   cards.low.forEach(c => c.rows.forEach(r => { if (r.act === 'bid') r.tick = false; }));
@@ -255,7 +255,7 @@ function igModel(S, b) {
     const deal = ps.find(p => p.deal);
     const note = B || (openKeys.has(key) ? 'Already in the review list' : STA_LAUNCH.test(cp[0] || '') ? 'Launch / ranking campaign: left alone'
       : deal ? `Deal starts ${staShortDay(deal.deal.split('|')[0])}: check stock before pausing` : '');
-    cards.camp.push({ cid, cn: cp[0], ps, block: B, rows: [{ act: 'pause-cp', cid, cn: cp[0], key, tick: !note, note, blocked: !!B }] });
+    cards.camp.push({ b, cid, cn: cp[0], ps, block: B, rows: [{ act: 'pause-cp', cid, cn: cp[0], key, tick: !note, note, blocked: !!B }] });
   });
   cards.low.sort((x, y) => (x.p.cover - y.p.cover));
   // --- the boxes: the cards' own rows ---
@@ -765,11 +765,30 @@ const igSortVal = {
 // The ticked, actionable rows of one card item.
 const igOn = r => (IG.ticks[r.key] !== undefined ? IG.ticks[r.key] : r.tick);
 const igLive = c => c.rows.filter(r => !r.blocked && igOn(r));
-// The cards after the filters: { key: { items (actionable, sorted), idle (nothing to do / blocked), block } }.
+/* SNOOZE AND DISMISS (23 Dec 2026, ads/ads-marks.js): each recommendation can be put away for 7 days or for good, per product and card
+ * (a product dismissed as "out of stock" still comes up when it is overstocked). It leaves the card, and the changes ticked on it
+ * leave the page's bars and file; the boxes and the table still count it. The Today page reads the same marks. */
+const igMarkKey = (k, c) => `${c.b}|${c.p ? c.p.asin : 'cp:' + c.cid}|${k}`;
+const igMarkOf = (k, c) => (mkAny() && !IG.demo ? mkOf('ig', igMarkKey(k, c)) : null);
+function igMarkBtns(k, c) {
+  if (IG.demo) return '';
+  const id = staEsc([k, c.b, c.p ? c.p.asin : c.cid].join('|')), m = igMarkOf(k, c);
+  if (m) return `<div class="mk-btns"><small>${staEsc(mkTxt(m))}</small><button type="button" class="mk-btn" data-igmark="undo" data-id="${id}">Undo</button></div>`;
+  return `<div class="mk-btns"><button type="button" class="mk-btn" data-igmark="snooze" data-id="${id}" title="Leaves the list for ${MK_DAYS} days">Snooze</button>`
+    + `<button type="button" class="mk-btn" data-igmark="dismiss" data-id="${id}" title="Leaves the list for good. Undo it under “snoozed or dismissed”">Dismiss</button></div>`;
+}
+function igMark(id, act) {
+  const [k, b, x] = id.split('|'), c = ((IG_M && IG_M.cards[k]) || []).find(y => y.b === b && String(y.p ? y.p.asin : y.cid) === x);
+  if (!c) return;
+  if (act === 'undo') { mkUndo([mkId('ig', igMarkKey(k, c))]); return; }
+  mkPut(act, [{ page: 'ig', key: igMarkKey(k, c), brand: c.b, label: `${c.p ? c.p.skus[0] || c.p.asin : c.cn} · ${(IG_CARDS.find(y => y[0] === k) || [])[1]}` }]);
+}
+mkOn(() => { if ($('paneInvguard') && !$('paneInvguard').classList.contains('hide')) renderInvGuard(); });
+// The cards after the filters: { key: { items (actionable, sorted), idle (nothing to do / blocked), off (snoozed or dismissed), block } }.
 function igVisible(M) {
   const out = {};
   IG_CARDS.forEach(([k]) => {
-    const all = M.cards[k].filter(c => igPass(c.p, M, c.cn, c.ps));
+    const pass = M.cards[k].filter(c => igPass(c.p, M, c.cn, c.ps)), off = pass.filter(c => igMarkOf(k, c)), all = off.length ? pass.filter(c => !off.includes(c)) : pass;
     const has = c => c.rows.some(r => !r.blocked);
     const sv = igSortVal[IG.f.sort] || igSortVal.out;
     // Out of stock: by 7-day ad spend (the money a pause saves); those with no spend in 7 days fold at the bottom.
@@ -777,7 +796,7 @@ function igVisible(M) {
     const sort = k === 'oos' && IG.f.sort === 'out' ? (a, z) => spent(z) - spent(a) : (a, z) => sv(a) - sv(z);
     let items = all.filter(c => !IG.f.act || has(c)).sort(sort), nospend = [];
     if (k === 'oos') { nospend = items.filter(c => c.p && !(c.p.spend7 > 0)); items = items.filter(c => !c.p || c.p.spend7 > 0); }
-    out[k] = { items, nospend, idle: IG.f.act ? all.filter(c => !has(c)) : [], block: (all.find(c => c.block) || {}).block || '' };
+    out[k] = { items, nospend, idle: IG.f.act ? all.filter(c => !has(c)) : [], off, block: (all.find(c => c.block) || {}).block || '' };
   });
   return out;
 }
@@ -847,7 +866,7 @@ function igItemHtml(k, c, M, locked) {
   return `<div class="ig-item" data-igitem="${staEsc(p ? p.asin : 'cp:' + c.cid)}"><div class="ig-imid">${head}`
     + `<div class="ig-isub"><button type="button" class="sta-linkbtn" data-igopen="${staEsc(p ? p.asin : 'cp:' + c.cid)}">Details</button></div>`
     + `<div class="ig-chips">${figs}</div><p class="ig-why">${staEsc(p ? p.why : 'Pause the campaign; "Back in stock" enables it again.')}</p>${rows}</div>`
-    + `<div class="ig-iact">${acts}</div></div>`;
+    + `<div class="ig-iact">${acts}${igMarkBtns(k, c)}</div></div>`;
 }
 // What fixes a card that offers no action.
 function igFixHtml(block) {
@@ -862,7 +881,7 @@ function igCardsHtml(M) {
   const V = igVisible(M), locked = staApplySteps().filter(s => !s.ok);
   return IG_CARDS.filter(([k]) => igCardShown(k)).map(([k, t]) => {
     const v = V[k], n = IG.shown[k] || IG_PAGE, shown = v.items.slice(0, n);
-    const all = v.items.flatMap(c => igLive(c).map(r => ({ card: k, r, p: c.p || null }))), any = v.items.length + v.nospend.length + v.idle.length, open = !!any && igListOpen(k), key = IG.brand + '|' + k;
+    const all = v.items.flatMap(c => igLive(c).map(r => ({ card: k, r, p: c.p || null }))), any = v.items.length + v.nospend.length + v.idle.length + v.off.length, open = !!any && igListOpen(k), key = IG.brand + '|' + k;
     const head = `<div class="ig-chead"><div class="tt"><b>${staEsc(t)} <span class="rb-count">${staInt(v.items.length + v.nospend.length + v.idle.length)}</span></b><small>${staEsc(IG_CARD_TIP[k])}`
       + `${k === 'over' ? ' <button type="button" class="sta-linkbtn" data-iggo="deals">Plan a deal →</button>' : ''}${k === 'low' && M.boxes.watch ? ` <small class="sta-dash">${staInt(M.boxes.watch)} more on the watch list</small>` : ''}</small></div>`
       // the whole card at once: the kit's bar over every ticked row the filters show in it
@@ -874,7 +893,8 @@ function igCardsHtml(M) {
     const body = !any ? '<p class="sta-dash ig-none">Nothing here with these filters.</p>' : !open ? '' : shown.map(c => igItemHtml(k, c, M, locked)).join('')
       + (v.items.length > shown.length ? `<div class="ig-more"><button type="button" class="ghost sm" data-igmore="${k}">Show ${staInt(Math.min(IG_PAGE, v.items.length - shown.length))} more (${staInt(v.items.length - shown.length)} left)</button></div>` : '')
       + sub('nospend', ' ig-nospend', v.nospend, 'with no ad spend in 7 days <span class="sta-dash">— No recent spend: pausing saves nothing now · show</span>')
-      + sub('idle', '', v.idle, `${v.block ? 'waiting for the fix above' : 'with nothing to change'} <span class="sta-dash">— show</span>`);
+      + sub('idle', '', v.idle, `${v.block ? 'waiting for the fix above' : 'with nothing to change'} <span class="sta-dash">— show</span>`)
+      + sub('off', '', v.off, 'snoozed or dismissed <span class="sta-dash">— show, to undo</span>');
     return `<div class="card sta-tcard ig-card ig-k-${k}${open || !any ? '' : ' is-shut'}" data-igcard="${k}">${head}${banner}${body ? `<div class="ig-body">${body}</div>` : ''}</div>`;
   }).join('');
 }
@@ -1103,6 +1123,8 @@ function igWire() {
   $('igBulkBtn').addEventListener('click', async () => { IG.msg = await igBulk(igTicked()); renderInvGuard(); });
   pane.addEventListener('click', async e => {
     if (e.target.closest('a.pk-asin,[data-pkcopy]')) return;   // the ASIN opens Amazon, the copy button copies: no drawer
+    const mk = e.target.closest('[data-igmark]');
+    if (mk) { igMark(mk.dataset.id, mk.dataset.igmark); return; }   // Snooze / Dismiss / Undo: with both brands on screen too
     if (igBothRoute(e)) return;
     // the product table's pages (past 25 products)
     const pg = e.target.closest('[data-igpgt] [data-pkpg]');

@@ -21,7 +21,7 @@ const cols = [...sec.matchAll(/<div class="navcol"><div class="navcol-h num">([^
   .map(m => ({ h: m[1], tabs: [...m[2].matchAll(/<a id="tab(\w+)" class="nav" href="#\w+">([^<]+)<\/a>/g)].map(x => [x[1], x[2]]) }));
 console.log('== the groups ==');
 ok('four groups in this order: Results · Optimise · Plan · Records (numbered by the browser, class "num")', cols.map(c => c.h).join() === 'Results,Optimise,Plan,Records', cols.map(c => c.h));
-ok('1 · Results: Overview, PPC & Organic, Product Performance, Live vs Last Year', JSON.stringify(cols[0].tabs) === JSON.stringify([['Trends', 'Overview'], ['Weekly', 'PPC &amp; Organic'], ['Ppcn', 'Product Performance'], ['Yoy', 'Live vs Last Year']]), cols[0].tabs);
+ok('1 · Results: Today (23 Dec 2026), Overview, PPC & Organic, Product Performance, Live vs Last Year', JSON.stringify(cols[0].tabs) === JSON.stringify([['Today', 'Today'], ['Trends', 'Overview'], ['Weekly', 'PPC &amp; Organic'], ['Ppcn', 'Product Performance'], ['Yoy', 'Live vs Last Year']]), cols[0].tabs);
 ok('2 · Optimise: Search Term Analysis, Campaigns (UI 5, 17 Dec 2026: right after it), N-Gram Analysis, Placement, Dayparting', cols[1].tabs.map(t => t[1]).join() === 'Search Term Analysis,Campaigns,N-Gram Analysis,Placement,Dayparting', cols[1].tabs);
 ok('3 · Plan: Inventory Guard (2 Dec 2026), then Deal Calendar · 4 · Records: PPC History', cols[2].tabs.map(t => t[1]).join() === 'Inventory Guard,Deal Calendar' && cols[3].tabs.map(t => t[1]).join() === 'PPC History');
 
@@ -29,12 +29,17 @@ console.log('== every Advertising tab still there, unchanged ==');
 const dataTabs = (/data-grp="ads" data-tabs="([^"]+)"/.exec(html) || [])[1].split(',');
 const cap = t => t[0].toUpperCase() + t.slice(1);
 const inMenu = cols.flatMap(c => c.tabs.map(t => t[0]));
-ok('the group owns the same ten tabs plus Inventory Guard and Campaigns (data-tabs)', dataTabs.join() === 'trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,ppch,deals,invguard', dataTabs);
+ok('the group owns the same ten tabs plus Inventory Guard, Campaigns and Today (data-tabs)', dataTabs.join() === 'today,trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,ppch,deals,invguard', dataTabs);
 ok('each of them in the menu exactly once, under its own id', dataTabs.every(t => inMenu.filter(x => x === cap(t)).length === 1) && inMenu.length === dataTabs.length
   && dataTabs.every(t => (html.match(new RegExp(`id="tab${cap(t)}"`, 'g')) || []).length === 1), inMenu);
 const TABS = new Function(nav.slice(nav.indexOf('const TABS'), nav.indexOf(';', nav.indexOf('const TABS')) + 1) + '\nreturn TABS;')();
 const title = new Function(nav.slice(nav.indexOf('const TAB_TITLE'), nav.indexOf('};', nav.indexOf('const TAB_TITLE')) + 2) + '\nreturn TAB_TITLE;')();
 const inherit = new Function(nav.slice(nav.indexOf('const TAB_INHERIT'), nav.indexOf(';', nav.indexOf('const TAB_INHERIT')) + 1) + '\nreturn TAB_INHERIT;')();
+// Today adds itself to nav.js's lists from its own file (ads/today.js: core/ is not touched), before the page starts (core/start.js).
+const own = fs.readFileSync(path.join(ROOT, 'src', 'app', 'ads', 'today.js'), 'utf8');
+const reg = [/^TABS\.push\('today'\);/m, /^TAB_TITLE\.today = 'Today';/m, /^TAB_INHERIT\.today = 'st';/m].map(r => (r.exec(own) || [''])[0]);
+ok('Today adds its address, title and right itself, from ads/today.js', reg.every(Boolean), reg);
+new Function('TABS', 'TAB_TITLE', 'TAB_INHERIT', reg.join('\n'))(TABS, title, inherit);
 ok('every one still a screen with its address and title (TABS, TAB_TITLE)', dataTabs.every(t => TABS.includes(t) && title[t]), dataTabs.filter(t => !TABS.includes(t) || !title[t]));
 ok('…and its right as before (Product Performance with PPC & Organic; N-Gram, Dayparting, PPC History and Campaigns with Search Term Analysis)',
   inherit.ppcn === 'weekly' && inherit.invguard === 'st' && inherit.camp === 'st' && inherit.ngram === 'st' && inherit.daypart === 'st' && inherit.ppch === 'st' && JSON.stringify(inherit.yoy) === '["weekly","sales"]' && !inherit.trends && !inherit.st && !inherit.deals);
@@ -44,7 +49,8 @@ console.log('== hidden screens and empty groups ==');
 // rule, and the "num" counter counts only the groups on show.
 const allowedFor = tabs => t => [].concat(inherit[t] || t).some(x => tabs.includes(x));
 const shown = tabs => cols.map(c => ({ h: c.h, tabs: c.tabs.filter(([id]) => allowedFor(tabs)(id[0].toLowerCase() + id.slice(1))) })).filter(c => c.tabs.length).map((c, i) => `${i + 1} · ${c.h}`);
-ok('an account with Search Term Analysis only: 1 · Optimise, 2 · Plan (Inventory Guard comes with it), 3 · Records (Results hidden, the numbers never skip)', shown(['st']).join() === '1 · Optimise,2 · Plan,3 · Records', shown(['st']));
+ok('an account with Search Term Analysis only: 1 · Results (only Today, which comes with it), 2 · Optimise, 3 · Plan (Inventory Guard too), 4 · Records', shown(['st']).join() === '1 · Results,2 · Optimise,3 · Plan,4 · Records'
+  && cols[0].tabs.filter(([id]) => allowedFor(['st'])(id[0].toLowerCase() + id.slice(1))).map(t => t[1]).join() === 'Today', shown(['st']));
 ok('an account with the Deal Calendar only: 1 · Plan', shown(['deals']).join() === '1 · Plan');
 ok('the shared rule hides a group with no screen on show, and numbers only the groups on show', css.includes(':is(#secListing,#secSales,#secAds) .navcol:not(:has(> .nav:not(.hide))){display:none}')
   && css.includes(':is(#secListing,#secSales,#secAds) .navcol-h.num::before{content:counter(navcol) " · "}') && css.includes(':is(#secListing,#secSales,#secAds) .navcol{counter-increment:navcol}'));

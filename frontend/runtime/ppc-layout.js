@@ -133,6 +133,8 @@
   // hold no error and nothing is loading. brief: a long line under a figure, cut to a few words (all of it in the drawer), or
   // [selector, n]: the first n parts of a line of parts ("Last 30 days · Sponsored Products · …" → "Last 30 days").
   const PAGES = {
+    // Today (step 7, 23 Dec 2026: ads/today.js): brand, the bulk file; no dates (its suggestions have their own 30 days).
+    today: { card: '#paneToday > .pk-controls', brand: ['#tdyBrand'], actions: ['#tdyDl'], review: '#tdyRlBtn', under: ['#tdyMsg'], busy: ['#tdyMsg'] },
     trends: {
       card: '#paneTrends > .pk-controls', brand: ['#tBrand'],
       dates: ['#tRangeSeg^', '#tCustom'], when: '#tWhen', span: '#tSpan',

@@ -1010,11 +1010,12 @@ const ADSX = (() => {
 
   // The campaigns of the brands in view, rolled up from the ad-group rows: ACoS, break-even, target, and what the ad sales
   // leave after the ads (before overhead) — Σ ad sales × the product's break-even margin, less the spend, costed products only.
-  function campRows() {
-    const key = brandsInView().join(',') + '|' + CAMP.ver + '|' + paceFresh();
+  // bs: the brands to add up (the Today page's own pick); left out, the ones in view here.
+  function campRows(bs) {
+    const brands = bs || brandsInView(), key = brands.join(',') + '|' + CAMP.ver + '|' + paceFresh();
     if (CAMP.rowsKey === key) return CAMP.rows;
     const by = {};
-    brandsInView().forEach(b => {
+    brands.forEach(b => {
       const pack = CAMP.ag[b] || {};
       const names = pack.names || {};
       (pack.rows || []).forEach(x => {
@@ -1111,6 +1112,11 @@ const ADSX = (() => {
     try { if (LAST) paintBoxes(LAST); } catch (e) { fail('tBoxes', e); }
   }
 
+  // The campaign figures alone, for the Today page (ads/today.js): it shows no sessions. A promise, kept when they are in.
+  async function campsIn() {
+    if (CAMP.st === 'idle' && can('st')) { CAMP.st = 'loading'; await campLoad(); }
+    for (let i = 0; CAMP.st === 'loading' && i < 240; i++) await new Promise(r => setTimeout(r, 250));   // the Overview asked first
+  }
   // Start loading the campaign figures (and Recommendation's), and the sessions, if nothing has asked yet. The requests go
   // out at once; the page does not wait for them.
   function startLoad() {
@@ -1409,18 +1415,19 @@ const ADSX = (() => {
   }
 
   // What Recommendation (ads/ads-health.js) reads: the campaign figures' state and the very rows Campaign performance draws,
-  // and the first and last day with ad figures in the store the boxes read.
-  function state() {
-    const rows = CAMP.st === 'ready' ? campRows() : [];
+  // and the first and last day with ad figures in the store the boxes read. bs: other brands than the ones in view here (the Today
+  // page, ads/today.js, has its own brand).
+  function state(bs) {
+    const brands = bs || brandsInView(), rows = CAMP.st === 'ready' ? campRows(brands) : [];
     // The last 28 days with ad figures, straight from the store the boxes read: TACOS for the whole account.
     let t28 = null;
     try {
       if (TREND.adTo) {
         const to = TREND.adTo, from = [sdShift(to, -27), TREND.adFrom || ''].sort()[1];
-        t28 = Object.assign({ from, to }, trendSum(brandsInView(), from, to));
+        t28 = Object.assign({ from, to }, trendSum(brands, from, to));
       }
     } catch (e) { t28 = null; }
-    return { st: CAMP.st, err: CAMP.err, ag: CAMP.ag, at: CAMP.at, brands: brandsInView(), rows, t28, anyCost: rows.some(r => r.nCost > 0),
+    return { st: CAMP.st, err: CAMP.err, ag: CAMP.ag, at: CAMP.at, brands, rows, t28, anyCost: rows.some(r => r.nCost > 0),
       ver: CAMP.ver, key: CAMP.rowsKey, band: BAND, ad: { from: TREND.adFrom || '', to: TREND.adTo || '' } };
   }
 
@@ -1439,5 +1446,5 @@ const ADSX = (() => {
   // Are the campaigns or the sessions still being read? (ads-loading.js adsBusy)
   const busy = () => CAMP.st === 'loading' || SESS.st === 'loading';
 
-  return { draw, busy, preload: startLoad, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp, leave };
+  return { draw, busy, preload: startLoad, campsIn, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp, leave };
 })();

@@ -67,7 +67,7 @@ function setup(opts) {
   // older search-terms.js (opts.stText), which still declares them itself; the "Data as of" bar is then a no-op.
   // core/page-kit.js first (3 Dec 2026: the Excel writer and the shared drawer / actions moved there, before every page in ORDER).
   // core/save-errors.js before it (16 Dec 2026: a failed save or read is put in words there, right after rights-mirror.js in ORDER).
-  const src = L('../core/save-errors.js') + '\n' + L('../core/page-kit.js') + '\n' + (opts.stText ? opts.stText + '\nfunction adsAsOfPaint() {}\nconst ADS_ROWS = 25;' : L('ads-numbers.js') + '\n' + L('search-terms.js')) + (opts.ngram ? '\n' + (opts.ngText || L('ngram.js')) : '') + (opts.plc ? '\n' + L('placement.js') : '') + '\n' + L('placement-decide.js') + '\n' + L('ppc-history.js')
+  const src = L('../core/save-errors.js') + '\n' + L('../core/page-kit.js') + '\n' + (opts.stText ? opts.stText + '\nfunction adsAsOfPaint() {}\nconst ADS_ROWS = 25;' : L('ads-numbers.js') + '\n' + L('ads-marks.js') + '\n' + L('search-terms.js')) + (opts.ngram ? '\n' + (opts.ngText || L('ngram.js')) : '') + (opts.plc ? '\n' + L('placement.js') : '') + '\n' + L('placement-decide.js') + '\n' + L('ppc-history.js')
     + '\n;return { ' + names.concat(opts.names || []).join(', ') + ', ST_RL, PPCH, setJust: v => { STA_JUST = v; } };';
   const C = new Function(...Object.keys(ctx), src)(...Object.values(ctx));
   C.ST_RL.where = opts.where || 'local';

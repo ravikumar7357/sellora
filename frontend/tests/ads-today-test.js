@@ -1,0 +1,364 @@
+/* OUR OWN TEST (never touched by the sync): THE TODAY PAGE and SNOOZE / DISMISS (23 Dec 2026), without a browser, over the real files in
+ * one sandbox and the made-up account of tests/sellora-ads-harness.js. The same page in a real browser: sellora-ads-today-chrome-test.js.
+ *   MARKS    ads-marks.js: ids, how long a snooze lasts, what is cleared, kept in the shared store and, when that is refused, here;
+ *   SUMS     today-calc.js: the order (money lost first), at most 15, each campaign's money once, a dismissed action back only with
+ *            what is new, a suggestion put away on another page gone from its action;
+ *   PAGE     today.js over the real pages' own figures: the money at stake is the Overview's own sum, every action's rows are the
+ *            page's it names, the day's list is kept and read back, the menu's count, the buttons;
+ *   FILE     "Add to bulk file": only ticked changes, approved, in the shared review list, and all of them fit Amazon's file;
+ *   OTHERS   Search Term Analysis and Inventory Guard: a suggestion put away leaves the list, not the figures.
+ * Nothing is sent anywhere: the store, the backend and the page are stand-ins.
+ *   node tests/ads-today-test.js */
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const { CACHE, TODAY } = require('./sellora-ads-harness.js');
+const APP = path.join(__dirname, '..', 'src', 'app');
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 600) : '')); } };
+const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+const clone = x => JSON.parse(JSON.stringify(x));
+
+/* ---------- the page's files in one sandbox ---------- */
+const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/ads-marks.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/placement-decide.js',
+  'ads/ppc-history.js', 'ads/ads-charts.js', 'ads/ads-health.js', 'ads/today-calc.js', 'ads/today.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'ads/product-why.js', 'ads/inv-guard.js'];
+const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
+const stub = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : stub()), apply: () => stub() });
+const tick = () => new Promise(r => setTimeout(r, 0));
+let MISS = [];
+// o: { store: the shared documents, refuse: path => bool (a write that is refused), cache: another set of caches, ls: this browser's }
+function app(o) {
+  o = o || {};
+  const docs = o.store || {}, writes = [], reads = [], ls = o.ls || {}, badge = {}, asked = [];
+  const make = (id, vals) => {
+    const cls = new Set(/^pane|^mkDlg|^tdyDlg/.test(id) ? ['hide'] : []);
+    return { id, value: vals[id] != null ? vals[id] : '', checked: false, innerHTML: '', textContent: '', hidden: false, title: '', dataset: {}, style: { setProperty() {}, removeProperty() {} }, disabled: false, on: {},
+      options: [{ value: 'ALL' }, { value: 'SP' }, { value: 'CPC' }], clientWidth: 900, className: '',
+      classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c), toggle: (c, on) => { const v = on === undefined ? !cls.has(c) : !!on; if (v) cls.add(c); else cls.delete(c); return v; } },
+      addEventListener(t, f) { (this.on[t] = this.on[t] || []).push(f); }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, querySelector: () => null, querySelectorAll: () => [], focus() {}, closest: () => null,
+      appendChild() {}, insertAdjacentHTML() {}, scrollIntoView() {}, remove() {}, before() {}, contains: () => false, getBoundingClientRect: () => ({ width: 900, height: 300, left: 0, top: 0 }) };
+  };
+  for (let tries = 0; tries < 400; tries++) {
+    const els = {}, vals = Object.assign({ tBrand: 'ALL', tSpan: '13', stBrand: 'ALL', ngBrand: 'ALL', ppchBrand: 'ALL', plcBrand: 'ALL', tdyBrand: 'ALL', igBrand: 'ALL' }, o.vals || {});
+    const $ = id => els[id] || (els[id] = make(id, vals));
+    const snap = p => ({ exists: () => docs[p] !== undefined, data: () => { const d = clone(docs[p]); if (d && d.at && /^stock\//.test(p)) { const t = new Date(d.at); d.at = { toDate: () => t }; } return d; } });
+    const put = (ref, v, opt) => {
+      if (o.refuse && o.refuse(ref.path)) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+      const merge = (a, b) => { Object.entries(b).forEach(([k, x]) => { if (x && typeof x === 'object' && !Array.isArray(x)) a[k] = merge(a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? a[k] : {}, x); else a[k] = x; }); return a; };
+      writes.push(ref.path);
+      docs[ref.path] = opt && opt.merge ? merge(clone(docs[ref.path] || {}), clone(v)) : clone(v);
+    };
+    const ref = (...p) => ({ path: p.slice(1).join('/'), id: p[p.length - 1] });
+    const base = {
+      $, els, console: { log() {}, warn() {}, error() {}, info() {}, table() {} }, Intl, Math, JSON, Promise, Set, Map, WeakMap, Date, Number, String, Object, Array, isFinite, isNaN, parseFloat, parseInt, Symbol, Proxy, Error, RegExp,
+      encodeURIComponent, decodeURIComponent, URLSearchParams, Blob: function () {}, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, TextEncoder, TextDecoder, Uint8Array,
+      setTimeout: (f, ms) => (ms > 9000 ? 0 : setTimeout(f, 0)), clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0, cancelAnimationFrame() {}, performance: { now: () => 0 },
+      localStorage: { getItem: k => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); }, removeItem: k => { delete ls[k]; } },
+      document: { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, createElement: () => make('x', {}), getElementById: () => null, body: make('body', {}), head: make('head', {}), visibilityState: 'visible' },
+      window: { addEventListener() {}, getSelection: () => '', matchMedia: () => ({ matches: false }) }, matchMedia: () => ({ matches: false }), location: { search: '', hash: '#today' }, history: { replaceState() {} },
+      navigator: { userAgent: '', userAgentData: { platform: 'Windows', brands: [{ brand: 'Google Chrome', version: '158' }] } }, CSS: { escape: s => s }, MutationObserver: function () { this.observe = () => {}; },
+      adBrands: () => o.brands || ['SP', 'CPC'], tBrands: () => o.brands || ['SP', 'CPC'], BRAND_NAME: { SP: 'Ridhi', CPC: 'Cotton Print Club' }, ME: Object.assign({ email: 'asha.verma@example.com', admin: true, tabs: [] }, o.me || {}),
+      TABS: ['trends', 'st'], TAB_TITLE: { trends: 'Advertising · Overview', st: 'Advertising · Search Term Analysis', camp: 'Advertising · Campaigns', invguard: 'Advertising · Inventory Guard', lerr: 'Listing Errors', ngram: 'N-Gram', plc: 'Placement' }, TAB_INHERIT: {}, TAB_OK: () => true, TAB_NOW: 'today',
+      PF_MODEL: { oh: 0, sal: 0, ref: 15, fba: 0, ret: 0 }, COST: {}, COST_AT: '', pfCostOf: () => null, loadCosts: async () => {}, CP: { costErr: '', stock: {}, loaded: false }, cpLoadBasics: async () => {},
+      HEALTH: { SP: { rows: [] }, CPC: { rows: [] } }, H_LOADED: true, PNAME: {}, IML: {}, AMZ: { map: null, snapAt: {} }, API: { url: 'https://backend.example/exec', key: 'k' }, API_ERR: '',
+      auth: { currentUser: { uid: 'u1', getIdToken: async () => 't' } }, db: {}, doc: ref, collection: ref,
+      getDoc: async r => { reads.push(r.path); return snap(r.path); }, getDocs: async () => { throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); },
+      setDoc: async (r, v, opt) => put(r, v, opt), deleteDoc: async () => {}, onSnapshot: () => () => {}, query: () => ({}), where: () => ({}), orderBy: () => ({}), serverTimestamp: () => 0,
+      runTransaction: async (d, fn) => { const later = []; await fn({ get: async r => snap(r.path), set: (r, v, opt) => { later.push([r, v, opt]); } }); later.forEach(x => put(...x)); },
+      stockSnap: async b => snap('stock/' + b), loadHealth: async () => {}, saveErrWhy: e => e.message,
+      baCall: async p => { if (o.fail) throw new Error('Script timed out'); asked.push(p.cache || Object.keys(p)[0]); const C = o.cache || CACHE; if (p.cache && C[p.cache]) return { ok: true, data: clone(C[p.cache]) }; throw new Error('nothing cached'); },
+      sbBadge: (el, n, words) => { badge.n = n; badge.words = words; }, adsLoadOn() {}, adsLoadOff() {}, adsSettled: async () => {}, adsLeft: () => false, showTab() {}, navClick: (e, f) => f(), applyBrandPicker() {},
+    };
+    MISS.forEach(n => { if (!(n in base)) base[n] = stub(); });
+    const ctx = vm.createContext(base);
+    try {
+      vm.runInContext(SRC, ctx, { filename: 'today-app.js' });
+      ctx.run = code => vm.runInContext(code, ctx);
+      return Object.assign(ctx, { docs, writes, reads, ls, badge, asked });
+    } catch (e) {
+      const m = /^([\w$]+) is not defined/.exec(e.message);
+      if (m && !MISS.includes(m[1])) { MISS.push(m[1]); continue; }
+      throw e;
+    }
+  }
+  throw new Error('sandbox: too many missing globals');
+}
+const settle = async (n = 60) => { for (let i = 0; i < n; i++) await tick(); };
+// A press on something inside an element: its handler sees closest(selector) answer with the pressed button's data.
+const press = (C, id, sel, data, type) => C.els[id].on[type || 'click'].forEach(f => f({ target: Object.assign({ closest: s => (s === sel ? { dataset: data || {} } : null) }, type === 'change' ? {} : {}), preventDefault() {} }));
+module.exports = { app, settle, press, strip };
+
+/* ---------- the made-up account, with something for every check ---------- */
+const STOCK = { 'stock/SP': { m: { 'RUN-01': 9000, 'NAP-01': 0, 'MAT-01': 40, 'OLD-01': 0 }, rsv: { 'RUN-01': [0, 0] }, at: new Date().toISOString() },
+  'stock/CPC': { m: { 'CPC-NAVY-18': 5000, 'CPC-OLIVE-18': 600 }, rsv: {}, at: new Date().toISOString() },
+  'adsSettings/SP': { fallbackTgt: 30, fallbackBe: 45 }, 'adsSettings/CPC': { fallbackTgt: 30, fallbackBe: 45 } };
+function richer() {
+  const C = clone(CACHE), G = C.adGroup.d.SP, E = C.adEntities.d.SP, S = C.stSettled.d.SP;
+  const camp = (cid, ag, name, sku, a, o, s, sp, c) => {
+    G.rows.push({ ag, cid, a, sku, s, sp, c, o, i: c * 20, st: 'E' });
+    G.groups[ag] = { a: [a] };
+    [G.names, S.names, C.targeting.d.SP.names, C.tgtSettled.d.SP.names].forEach(n => { n[cid] = name; n[ag] = name + ' group'; });
+    E.cp[cid] = [name, 'ENABLED', 30, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', '20260101'];
+    E.ag[ag] = [cid, name + ' group', 0.75, 'ENABLED'];
+  };
+  camp('c5', 'a5', 'SP - Runner - Costly', 'RUN-01', 'B0RUNNER01', 40, 900, 800, 700);       // well above the range
+  camp('c6', 'a6', 'SP - Runner - Winner', 'RUN-01', 'B0RUNNER01', 90, 4000, 240, 900);      // room to grow, stock in hand
+  camp('c7', 'a7', 'SP - Runner - Dead', 'RUN-01', 'B0RUNNER01', 0, 0, 130, 300);            // no sale
+  camp('c8', 'a8', 'SP - Old - All', 'OLD-01', 'B0OLD00001', 1, 20, 60, 70);                 // every ad of it is out of stock
+  const t = (term, cid, ag, c, sp, o, s) => ({ t: term, cid, ag, c, sp, o, s, i: c * 20, kw: 'runner costly', mt: 'EXACT' });
+  S.rows.push(t('runner costly', 'c5', 'a5', 700, 800, 40, 900), t('winner runner', 'c6', 'a6', 900, 240, 90, 4000), t('runner for dogs', 'c5', 'a5', 90, 45, 0, 0));
+  const kw = (ag, cid, text, c, sp, o, s) => ({ t: text, mt: 'EXACT', ag, cid, c, sp, o, s });
+  [C.targeting.d.SP.rows, C.tgtSettled.d.SP.rows].forEach(r => r.push(kw('a5', 'c5', 'runner costly', 700, 800, 40, 900), kw('a6', 'c6', 'winner runner', 900, 240, 90, 4000)));
+  E.kw.push(['k5', 'a5', 'c5', 'runner costly', 'EXACT', 1.2, 'ENABLED', 0], ['k6', 'a6', 'c6', 'winner runner', 'EXACT', 0.4, 'ENABLED', 0]);
+  C.srchTerm = { at: C.stSettled.at, d: { SP: clone(S), CPC: clone(C.stSettled.d.CPC) } };
+  return C;
+}
+const start = async o => {
+  const C = app(Object.assign({ store: clone(STOCK), cache: richer() }, o || {}));
+  C.run(`$('paneToday').classList.remove('hide'); ensureToday();`);
+  await settle(200);
+  return C;
+};
+
+const J = (C, code) => JSON.parse(C.run(`JSON.stringify(${code})`));
+const ids = C => J(C, 'TDY.T.list.map(a => a.id)');
+const act = (C, id) => J(C, `(a => a ? { n: a.n, v: Math.round(a.v), names: a.rows.map(r => r.n), brands: a.brands } : null)(TDY.T.list.find(a => a.id === '${id}'))`);
+
+if (require.main === module) (async () => {
+  console.log('== MARKS: snoozed and dismissed ==');
+  {
+    const C = app(), run = C.run, day = 86400000;
+    const seen = new Set(J(C, `Array.from({ length: 20000 }, (_, i) => mkId('st', 't:SP|ag' + (i % 40) + '|term ' + i))`));
+    ok('20,000 suggestions: 20,000 different ids, none longer than 14 letters, and none with a name in it', seen.size === 20000 && [...seen].every(x => /^st_[0-9a-z]{1,11}$/.test(x)));
+    ok('the same suggestion always has the same id, another page\'s its own', run(`mkId('st', 'a') === mkId('st', 'a') && mkId('st', 'a') !== mkId('ig', 'a')`));
+    ok('a snooze is in force until its day, a dismissal always, an undone one never', J(C, `[mkLive(['snooze', 1, 100], 99), mkLive(['snooze', 1, 100], 100), mkLive(['dismiss', 1, 0], 9e15), mkLive(['', 1, 0], 2), mkLive(null, 1)]`).join() === 'true,false,true,false,false');
+    const now = 1e12, old = now - 60 * day;
+    ok('cleared: what has been over for 45 days; kept: a dismissal however old, and what ended lately',
+      J(C, `Object.keys(mkTidy({ a: ['dismiss', ${old}, 0], b: ['snooze', ${old}, ${old + 7 * day}], c: ['', ${old}, 0], d: ['', ${now - day}, 0], e: ['snooze', ${now}, ${now + day}], f: 'x' }, ${now}))`).join() === 'a,d,e');
+    // two people at once: the second one's save leaves the first one's mark alone
+    const store = {}, A = app({ store }), B = app({ store, me: { email: 'ravi.k@example.com' } });
+    await A.run('mkLoad()'); await B.run('mkLoad()');
+    await A.run(`mkPut('snooze', [{ page: 'st', key: 'one', brand: 'SP', label: 'one' }])`);
+    await B.run(`mkPut('dismiss', [{ page: 'st', key: 'two', brand: 'CPC', label: 'two' }])`);
+    const D = app({ store });
+    await D.run('mkLoad()');
+    ok('kept in the shared store (history/adsmarks): everybody sees both', A.writes.join() === 'history/adsmarks' && D.run(`!!mkOf('st', 'one') && !!mkOf('st', 'two') && !mkOf('ig', 'one')`));
+    ok('…with who, and until when: 7 days', /^Snoozed until \d+ \w+ by Asha/.test(D.run(`mkTxt(mkOf('st', 'one'))`)) && /^Dismissed on \d+ \w+ by Ravi/.test(D.run(`mkTxt(mkOf('st', 'two'))`))
+      && Math.round(D.run(`(mkOf('st', 'one')[2] - mkOf('st', 'one')[1]) / 86400000`)) === 7, [D.run(`mkTxt(mkOf('st', 'one'))`), D.run(`mkTxt(mkOf('st', 'two'))`)]);
+    await D.run(`mkUndo([mkId('st', 'two')])`);
+    const E = app({ store });
+    await E.run('mkLoad()');
+    ok('Undo: back for everybody', E.run(`!mkOf('st', 'two') && !!mkOf('st', 'one')`));
+    // the shared store refuses: this browser keeps it, and says so
+    const ls = {}, L = app({ refuse: p => p === 'history/adsmarks', ls });
+    await L.run('mkLoad()');
+    await L.run(`mkPut('snooze', [{ page: 'st', key: 'three', brand: 'SP', label: 'three' }])`);
+    ok('the shared store refuses: kept in this browser, and said', L.run(`!!mkOf('st', 'three')`) && /"three"/.test(ls.adsMarks || '') && /Kept in this browser only/.test(L.els.pkToast ? L.els.pkToast.innerHTML + L.els.pkToast.textContent : '') , [ls, L.els.pkToast && L.els.pkToast.innerHTML]);
+  }
+
+  console.log('\n== SUMS: the order, the 15, the money ==');
+  {
+    const C = app(), run = C.run;
+    run(`R0 = { lower: [{ k: 'cp:SP|1', b: 'SP', v: 100, per: { 'SP|1': 100 }, n: 'A', d: {} }, { k: 'cp:SP|2', b: 'SP', v: 50, per: { 'SP|2': 50 }, n: 'B', d: {} }],
+      burn: [{ k: 't:SP|a|x', b: 'SP', v: 80, per: { 'SP|1': 80 }, n: 'x', d: {}, at: [['st', 'x|down']] }, { k: 't:CPC|a|y', b: 'CPC', v: 30, per: { 'CPC|9': 30 }, n: 'y', d: {}, at: [['st', 'y|down']] }],
+      combine: [{ k: 'g', b: 'SP', v: 900, n: 'g', d: {}, parts: [{ v: 700, at: [['st', 'p1|down']] }, { v: 200, at: [['st', 'p2|down']] }] }],
+      raise: [{ k: 'cp:SP|5', b: 'SP', v: 9000, n: 'R', d: {} }], low: [{ k: 'sku:SP|s', b: 'SP', v: 0, n: 's', days: 9, d: {} }] }; M0 = {}; O = { band: { low: 25, high: 35 }, mark: (p, k) => M0[p + ' ' + k] || null, hash: x => x };`);
+    const T = () => J(C, `(t => ({ ids: t.list.map(a => a.id), v: t.list.map(a => a.v), stake: t.stake, away: t.away.map(y => [y.id, y.b, y.n]), titles: t.list.map(a => a.title) }))(tdyBuild(R0, O))`);
+    let t = T();
+    ok('money being lost first, the most on top; then what can grow; then what has no money of its own', t.ids.join() === 'combine,lower,burn,raise,low', t);
+    ok('the money at stake: each campaign once (100 of the 180 in SP|1), and not the Consolidate money (it looks at the same spend again)', t.stake === 100 + 50 + 30, t.stake);
+    run(`M0['st x|down'] = ['dismiss', 1, 0]`);
+    t = T();
+    ok('a search term put away on Search Term Analysis leaves its action here: one fewer, its money gone', t.titles.includes('Check 1 search term') && t.v[t.ids.indexOf('burn')] === 30, t);
+    run(`M0['st p1|down'] = ['snooze', 1, 9e15]`);
+    t = T();
+    ok('…and a weaker path of a Consolidate pair takes only its own money', t.v[t.ids.indexOf('combine')] === 200);
+    run(`M0 = {}; M0['today SP|lower'] = ['snooze', 1, 9e15]`);
+    t = T();
+    ok('an action snoozed for a brand: gone, listed under Snoozed, its money out of the sum (the campaign\'s next largest counts)', !t.ids.includes('lower') && JSON.stringify(t.away) === '[["lower","SP",2]]' && t.stake === 80 + 30, t);
+    run(`M0 = {}; M0['today SP|lower'] = ['dismiss', 1, 0, '', 'today', 'SP', '', 'cp:SP|1,cp:SP|2']; `);
+    ok('dismissed: gone…', !T().ids.includes('lower'));
+    run(`R0.lower.push({ k: 'cp:SP|3', b: 'SP', v: 7, per: { 'SP|3': 7 }, n: 'C', d: {} })`);
+    t = T();
+    ok('…and back when it has a new campaign, with only that one', t.titles.includes('Bids on 1 campaign') && t.v[t.ids.indexOf('lower')] === 7 && JSON.stringify(t.away) === '[["lower","SP",2]]', t);
+    run(`M0 = {}; R1 = {}; Object.keys(TDY_KINDS).filter(k => k !== 'oos').forEach((k, i) => { R1[k] = [{ k: 'k' + i, b: 'SP', v: 10 + i, per: null, n: 'n' + i, d: {}, days: 3 }]; });`);
+    ok('15 actions at most, and there are never more kinds than that on one page', run(`tdyBuild(R1, O).list.length <= TDY_MAX && TDY_MAX === 15 && Object.keys(TDY_KINDS).length - 1 <= 15`));
+    ok('the three kinds are named as on the Overview: Reduce / Pause, Scale, Consolidate', J(C, 'TDY_GROUPS.map(g => g[1])').join() === 'Reduce / Pause,Scale,Consolidate');
+  }
+
+  console.log('\n== PAGE: over the other pages\' own figures ==');
+  const store = clone(STOCK), C = await start({ store });
+  const html = () => C.els.tdyMain.innerHTML, page = () => strip(html());
+  {
+    ok('the page is in the menu\'s lists, with Search Term Analysis\'s right', C.run(`TABS.includes('today') && TAB_TITLE.today === 'Today' && TAB_INHERIT.today === 'st'`));
+    ok('ready, with an action of every kind the account has', C.run('TDY.st') === 'ready' && ['lower', 'burn', 'oosSpend', 'words', 'pause', 'combine', 'plcDown', 'raise', 'scale'].every(k => ids(C).includes(k)), [C.run('TDY.err'), ids(C)]);
+    ok('the headline: "9 things to do · $981 at stake"', new RegExp(`^${ids(C).length} things to do · \\$[\\d,]+ at stake`).test(page()), page().slice(0, 60));
+    // the same figure as the Overview's own
+    const own = C.run(`ADSH.stakeOf(ADSH.read(['SP', 'CPC']).list.filter(f => f.st === 'found'))`);
+    ok('the money at stake is the Overview\'s own "Named below", to the cent', Math.abs(C.run('TDY.T.stake') - own.lo) < 0.005, [C.run('TDY.T.stake'), own.lo]);
+    const found = J(C, `ADSH.read(['SP', 'CPC']).list.filter(f => f.st === 'found').map(f => [f.id, f.ev && f.ev.n, f.money.v])`);
+    ok('each Recommendation action has that suggestion\'s count and money', found.filter(f => act(C, f[0])).length >= 5 && found.every(([id, n, v]) => { const a = act(C, id); return !a || (a.n === n && Math.abs(a.v - Math.round(v)) <= 1); }), [found, ids(C).map(i => [i, act(C, i).n, act(C, i).v])]);
+    ok('Consolidate = Competing paths, Scale = Worth scaling, on both brands', act(C, 'combine').n === C.run(`staModel('ALL', '30').groups.filter(g => g.paths.some(r => r.role === 'other' && r.next)).length`)
+      && act(C, 'scale').n === C.run(`staModel('ALL', '30').rows.filter(r => r.cat === 'scale' && r.act).length`));
+    ok('the biggest three as cards, each with its reasons and three buttons', (html().match(/class="card tdy-card/g) || []).length === 3 && (html().match(/data-tdyoff="snooze"/g) || []).length === 5 && /ACoS above 35%/.test(page()) && /Good range 25 to 35%/.test(page()));
+    ok('5 of 9, "Show 4 more", then all of them', /5 of 9 Show 4 more/.test(page()));
+    press(C, 'tdyMain', '[data-tdyall]', { tdyall: '1' });
+    ok('…shown', /9 of 9 Show fewer/.test(page()) && (html().match(/data-tdyoff="snooze"/g) || []).length === 9);
+    press(C, 'tdyMain', '[data-tdychip]', { tdychip: 'join' });
+    ok('the Consolidate chip: only that', (html().match(/data-tdyoff="snooze"/g) || []).length === 1 && /Consolidate 2 search terms/.test(page()) && /aria-pressed="true"/.test(html()));
+    press(C, 'tdyMain', '[data-tdychip]', { tdychip: 'join' });
+    ok('a check that could not run is said (no weekly sales in this account)', /2 checks could not run, so something may be missing here:/.test(page()), page().slice(-300));
+    ok('the menu shows the count', C.badge.n === 9 && /^9 things to do in the ads/.test(C.badge.words), C.badge);
+    await settle(20);
+    const kept = store['history/adstoday'];
+    ok('the day\'s list is kept for everybody (history/adstoday), with no name of a campaign, product or search term in it', kept && kept.list.length === 9 && kept.stake === Math.round(C.run('TDY.T.stake')) && !/runner|napkin|RUN-01|SP - /i.test(JSON.stringify(kept.list).replace(/Restock NAP-01 first~/, '')), kept);
+  }
+
+  console.log('\n== the day\'s list, the next person ==');
+  {
+    // the figures take their time: the kept list is on screen meanwhile, with buttons that wait
+    let go; const gate = new Promise(r => { go = r; });
+    const D = app({ store, cache: richer() });
+    D.run('0');
+    const real = D.baCall;
+    D.baCall = async p => { await gate; return real(p); };
+    D.run(`$('paneToday').classList.remove('hide'); ensureToday();`);
+    await settle(20);
+    const first = strip(D.els.tdyMain.innerHTML);
+    ok('it opens on the kept list at once, its buttons waiting for the figures', /^9 things to do/.test(first) && /data-tdyoff="snooze" data-id="\w+" disabled/.test(D.els.tdyMain.innerHTML) && /This is the list of \d+ \w+/.test(D.els.tdyMsg.textContent), [first.slice(0, 80), D.els.tdyMsg.textContent]);
+    ok('…and the menu has its count before the page is ever opened', await (async () => { const N = app({ store }); await N.run('Promise.all([tdySavedLoad(), mkLoad()]).then(tdyBadge)'); return N.badge.n === 9 && N.asked.length === 0; })());
+    go();
+    await settle(200);
+    ok('…then the live one, buttons on', /^9 things to do/.test(strip(D.els.tdyMain.innerHTML)) && !/ disabled/.test(D.els.tdyMain.innerHTML.replace(/<button[^>]*data-tdychip[^>]*>/g, '')) && D.els.tdyMsg.textContent === '');
+    const w = D.writes.filter(x => x === 'history/adstoday').length;
+    ok('nothing new in it: not saved again', w === 0, D.writes);
+    // an account that may not read the stock never replaces the fuller list
+    const few = clone(store); Object.keys(few).filter(k => /^stock/.test(k)).forEach(k => delete few[k]);
+    const F = await start({ store: few });
+    ok('a list with more checks missing does not replace it', !F.writes.includes('history/adstoday') && few['history/adstoday'].list.length === 9, [F.writes, F.run('TDY.H.na.length')]);
+    const old = clone(store); old['history/adstoday'].when -= 40 * 3600000;
+    const O = app({ store: old });
+    await O.run('Promise.all([tdySavedLoad(), mkLoad()]).then(tdyBadge)');
+    ok('a list over 36 hours old gives no count', O.badge.n === 0, O.badge);
+    const one = await start({ store: clone(store), brands: ['SP'], vals: { tdyBrand: 'SP' } });
+    ok('one brand picked: its own rows only, and the kept list is left alone', J(one, 'TDY.T.list.every(a => a.brands.join() === "SP")') && !one.writes.includes('history/adstoday') && one.run('TDY.T.stake') < C.run('TDY.T.stake'));
+  }
+
+  console.log('\n== SNOOZE and DISMISS on the page ==');
+  {
+    const S = await start({ store }), was = S.run('TDY.T.stake'), burn = act(S, 'burn');
+    press(S, 'tdyMain', '[data-tdyoff]', { tdyoff: 'snooze', id: 'lower' });
+    await settle(20);
+    ok('Snooze: gone from the list, 8 left, its money no longer in the headline, the menu\'s count too', !ids(S).includes('lower') && ids(S).length === 8 && S.run('TDY.T.stake') < was - 400 && S.badge.n === 8, [ids(S), S.run('TDY.T.stake'), S.badge]);
+    press(S, 'tdyMain', '[data-tdyoff]', { tdyoff: 'dismiss', id: 'burn' });
+    await settle(20);
+    ok('Dismiss: gone too, on both brands', !ids(S).includes('burn') && burn.brands.length === 2 && J(S, 'TDY.T.away.map(y => y.id + y.b)').join() === 'lowerSP,burnSP,burnCPC', J(S, 'TDY.T.away.map(y => y.id + y.b)'));
+    press(S, 'tdyMain', '[data-tdychip]', { tdychip: 'away' });
+    const aw = strip(S.els.tdyMain.innerHTML);
+    ok('the Snoozed chip lists them, with who and until when, each with Undo', /Snoozed 3/.test(aw) && /Bids on 1 campaign Ridhi · Snoozed until \d+ \w+ by Asha Undo/.test(aw) && /Check \d+ search terms? Cotton Print Club · Dismissed on/.test(aw), aw);
+    // tomorrow, another person: the same, and a new search term with no order brings the dismissed action back with that one alone
+    const cache = richer();
+    cache.srchTerm.d.SP.rows.push({ t: 'runner for cats', cid: 'c5', ag: 'a5', c: 95, sp: 51, o: 0, s: 0, i: 1900, kw: 'runner costly', mt: 'EXACT' });
+    const N = await start({ store, cache, me: { email: 'ravi.k@example.com' } });
+    ok('the next person: what was put away stays away; the dismissed action is back with only its new search term', !ids(N).includes('lower') && JSON.stringify(act(N, 'burn')) === JSON.stringify({ n: 1, v: 51, names: ['runner for cats'], brands: ['SP'] }), act(N, 'burn'));
+    press(S, 'tdyMain', '[data-tdyundo]', { tdyundo: S.run(`mkId('today', 'SP|lower')`) });
+    press(S, 'tdyMain', '[data-tdychip]', { tdychip: 'away' });
+    await settle(20);
+    ok('Undo: back in the list', ids(S).includes('lower'));
+    // one suggestion on Search Term Analysis
+    const Q = await start({ store: clone(STOCK) }), before = act(Q, 'burn');
+    Q.run(`$('paneSt').classList.remove('hide'); ST_VIEW = 'burn'; ST_SUB = 'term'; renderSt();`);
+    const box = strip(Q.els.stBoxes.innerHTML), list = Q.run('ST_LAST.length'), key = Q.run('ST_LAST[0].key'), term = Q.run('ST_LAST[0].term');
+    ok('Search Term Analysis: Snooze and Dismiss under each next step', (Q.els.stTable.innerHTML.match(/data-act="mk-snooze"/g) || []).length === list && list > 0, [list, (Q.els.stTable.innerHTML.match(/data-act="mk-snooze"/g) || []).length]);
+    Q.run(`staMarkRows([ST_LAST[0]], 'dismiss')`);
+    await settle(20);
+    ok('…dismissed: one row fewer, "1 snoozed or dismissed · Show", the boxes unchanged', Q.run('ST_LAST.length') === list - 1 && !Q.run(`ST_LAST.some(r => r.key === ${JSON.stringify(key)})`)
+      && /1 snoozed or dismissed Show/.test(strip(Object.values(Q.els).map(e => e.innerHTML).join(' '))) && strip(Q.els.stBoxes.innerHTML) === box, [Q.run('ST_LAST.length'), list]);
+    Q.run('tdyAfterChange()'); await settle(20);
+    const after = act(Q, 'burn');
+    ok('…and Today has one search term fewer in it', before.names.includes(term) ? after.n === before.n - 1 && after.v < before.v : after.n === before.n, [term, before, after]);
+    // one product on Inventory Guard
+    const kig = Q.run(`(r => r.at[0][1])(TDY.T.list.find(a => a.id === 'oosSpend').rows.find(r => r.n === 'NAP-01'))`), n0 = act(Q, 'oosSpend').n;
+    Q.run(`mkPut('snooze', [{ page: 'ig', key: ${JSON.stringify(kig)}, brand: 'SP', label: 'NAP-01 · Out of stock' }])`);
+    Q.run('tdyAfterChange()'); await settle(20);
+    ok('Inventory Guard: a product put away there leaves "Ads on out-of-stock SKUs" here', n0 === 2 && act(Q, 'oosSpend').n === 1 && kig === 'SP|B0NAPKIN01|oos', [kig, n0, act(Q, 'oosSpend')]);
+  }
+
+  console.log('\n== Inventory Guard: Snooze and Dismiss on each recommendation (the sample of inv-guard-test.js) ==');
+  {
+    const IG = require('./inv-guard-test.js'), G = IG.app({ setDoc: async () => {} });
+    IG.fixture(G);
+    G.run('IG.demo = false');
+    const M = IG.model(G), oos = M.cards.oos.length, boxes = JSON.stringify(M.boxes);
+    G.run(`IG_M = (() => { PX_MEMO = new Map(); PX_ADEND = null; return igModel(igSources(), 'SP'); })()`);
+    const seen = () => J(G, `(v => ({ on: v.items.concat(v.nospend).map(c => c.p.asin), off: v.off.map(c => c.p.asin) }))(igVisible(IG_M).oos)`);
+    const a = seen();
+    ok('its cards as before: nothing put away', a.on.length === oos && !a.off.length, a);
+    G.run(`igMark('oos|SP|B0A1', 'snooze')`);
+    const b = seen();
+    ok('Snooze: the product leaves the card, and waits under "snoozed or dismissed"', !b.on.includes('B0A1') && b.off.join() === 'B0A1' && b.on.length === oos - 1, b);
+    ok('…the boxes still count it', J(G, 'IG_M.boxes') && JSON.stringify(IG.model(G).boxes) === boxes);
+    ok('…its changes leave the page\'s file and its bars', !G.run(`igTicked(IG_M).some(x => JSON.stringify(x).includes('"B0A1"') && x.card === 'oos')`));
+    ok('…with who and until when, and an Undo; the others have both buttons', /Snoozed until \d+ \w+ by Asha.*data-igmark="undo"/.test(G.run(`igMarkBtns('oos', IG_M.cards.oos.find(c => c.p.asin === 'B0A1'))`)) && /data-igmark="snooze".*data-igmark="dismiss"/.test(G.run(`igMarkBtns('oos', IG_M.cards.oos.find(c => c.p.asin === 'B0A9'))`)));
+    G.run(`igMark('camp|SP|CP1', 'dismiss')`);
+    ok('a whole campaign (Campaign safety) can be dismissed too', J(G, `igVisible(IG_M).camp.off.map(c => c.cid)`).join() === 'CP1');
+    G.run(`igMark('oos|SP|B0A1', 'undo')`);
+    ok('Undo: back on the card', seen().on.length === oos);
+  }
+
+  console.log('\n== FILE: Add to bulk file ==');
+  {
+    const S = await start({ store: clone(STOCK) });
+    const open = async id => { press(S, 'tdyMain', '[data-tdyadd]', { tdyadd: id }); await settle(40); };
+    const dlg = () => strip(S.els.tdyDlg.innerHTML);
+    await open('burn');
+    ok('the window lists the changes first, ticked, with why, and what is left out', !S.els.tdyDlg.classList.contains('hide') && /For the bulk file 5 of 5 ticked/.test(dlg()) && /runner for dogs/.test(dlg()) && /Left out 10 Protected, or not sure yet/.test(dlg()) && /Add 5 to bulk file/.test(dlg())
+      && /Nothing changes at Amazon until you upload the file/.test(dlg()), dlg().slice(0, 900));
+    S.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus() {} });
+    S.els.tdyDlg.on.change.forEach(f => f({ target: { closest: () => ({ dataset: { tdytick: '1' }, checked: false }) } }));
+    ok('one unticked: "Add 4"', /4 of 5 ticked/.test(dlg()) && /Add 4 to bulk file/.test(dlg()));
+    press(S, 'tdyDlg', '[data-tdyok]');
+    await settle(60);
+    const items = J(S, `ST_RL.items.map(x => ({ kind: x.kind, term: x.term, status: x.status, by: x.approvedBy, skip: staRlBulk(x).skip || '', tdy: x.tdy, trail: (x.trail || []).map(t => t.act) }))`);
+    ok('…4 changes in the shared review list, approved by this person, each with its two steps in PPC History', items.length === 4 && items.every(x => x.status === 'approved' && x.by === 'asha.verma@example.com' && !x.skip && x.tdy === 'burn' && x.trail.join() === 'added,approved'), items);
+    ok('…said, with the next step: the file, or snooze it', /^.*4 changes added to the bulk file\. Download it when you are ready/.test(dlg()) && /Snooze it for 7 days See the bulk file/.test(dlg()), dlg());
+    press(S, 'tdyDlg', '[data-tdyx]');
+    await settle(20);
+    ok('the bar counts them, and the action says "4 in the bulk file"', S.els.tdyDlN.textContent === 4 && /4 in the bulk file/.test(strip(S.els.tdyMain.innerHTML)), [S.els.tdyDlN.textContent, strip(S.els.tdyMain.innerHTML).slice(0, 500)]);
+    await open('burn');
+    ok('opened again: only the one that was left is offered; the four are "already" there', /1 of 1 ticked/.test(dlg()) && /already in the review list/i.test(dlg()), dlg().slice(0, 700));
+    press(S, 'tdyDlg', '[data-tdyx]');
+    // every kind with a file: its changes fit Amazon's file, none twice
+    const bad = [];
+    for (const id of ids(S)) {
+      const r = JSON.parse(await S.run(`(async () => { const a = TDY.T.list.find(x => x.id === '${id}'); if (!a.K.file) return 'null'; const c = await tdyChanges(a); return JSON.stringify({ n: c.go.length, bad: c.go.filter(x => staRlBulk(x.it).skip).length, no: c.no, d: new Set(c.go.map(x => JSON.stringify(staRlBulk(x.it)))).size }); })()`));
+      if (r && (r.bad || r.d !== r.n || (!r.n && !r.no.length))) bad.push([id, r]);
+    }
+    ok('every action: each change fits Amazon\'s file, none is in it twice, and one with none says why', bad.length === 0, bad);
+    await open('oosSpend');
+    ok('out of stock: the whole campaign is paused only where every ad in it has no stock', /SP - Old - All/.test(dlg()) && /Every product it advertises is out of stock/.test(dlg()));
+    press(S, 'tdyDlg', '[data-tdyx]');
+    // the stock was read long ago: nothing is paused on it
+    const st = clone(STOCK); st['stock/SP'].at = new Date(Date.now() - 60 * 3600000).toISOString();
+    const X = await start({ store: st });
+    press(X, 'tdyMain', '[data-tdyadd]', { tdyadd: 'oosSpend' }); await settle(40);
+    ok('…never on a stock figure over a day old', /Nothing here can go in the bulk file right now/.test(strip(X.els.tdyDlg.innerHTML)) && /was read over 24 hours ago/.test(strip(X.els.tdyDlg.innerHTML)), strip(X.els.tdyDlg.innerHTML).slice(0, 500));
+    const mixed = clone(STOCK); mixed['stock/SP'].rsv = undefined; delete mixed['stock/SP'].rsv;
+    const Y = await start({ store: mixed });
+    press(Y, 'tdyMain', '[data-tdyadd]', { tdyadd: 'oosSpend' }); await settle(40);
+    ok('…nor when its units in FC transfer are not known', /units in FC transfer of Ridhi are not known/.test(strip(Y.els.tdyDlg.innerHTML)), strip(Y.els.tdyDlg.innerHTML).slice(0, 500));
+  }
+
+  console.log('\n== when it cannot be read ==');
+  {
+    const N = await start({ store: {}, cache: { none: 1 } });
+    ok('last night\'s run has no figures: said, never "Nothing to do", not kept, no count', /^No ad figures to go by/.test(strip(N.els.tdyMain.innerHTML)) && !N.writes.length && !N.badge.n, [strip(N.els.tdyMain.innerHTML).slice(0, 200), N.writes, N.badge]);
+    const F = await start({ store: {}, fail: true });
+    ok('nothing could be read: said, with "Try again"', /Could not make today's list/.test(strip(F.els.tdyMain.innerHTML)) && /data-tdyretry/.test(F.els.tdyMain.innerHTML), [F.run('TDY.st'), strip(F.els.tdyMain.innerHTML).slice(0, 300)]);
+    ok('…and it is not kept as "nothing to do", nor counted in the menu', !F.writes.length && !F.badge.n, [F.writes, F.badge]);
+    const src = fs.readFileSync(path.join(APP, 'ads', 'today.js'), 'utf8') + fs.readFileSync(path.join(APP, 'ads', 'ads-marks.js'), 'utf8');
+    ok('nothing on the page, or behind the two buttons, calls Amazon', !/baCall|fetch\(|apply=/.test(src));
+  }
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
