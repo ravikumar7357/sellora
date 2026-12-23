@@ -5,7 +5,7 @@
 'use strict';
 const path = require('path'), fs = require('fs'), cp = require('child_process');
 const FRONT = path.join(__dirname, '..'), TESTS = path.join(FRONT, 'tests');
-const MODE = 'new';
+const MODE = 'old';
 const S = { 'sellora-ads-builder-chrome': 130, 'sellora-ads-today-chrome': 45, 'sellora-ads-two-cards-chrome': 45, 'sellora-ads-controls-chrome': 140, 'sellora-ads-loading-chrome': 70, 'sellora-ads-clean-chrome': 95,
   'sellora-ads-look-chrome': 40, 'sellora-ads-overview-chrome': 32, 'sellora-ads-cards-chrome': 75, 'sellora-ads-speed-chrome': 60, 'sellora-ads-products-chrome': 60, 'sellora-budgets-chrome': 60, 'sellora-ads-figures-chrome': 15,
   'sellora-ads-pause-chrome': 20, 'sellora-target-acos-chrome': 14, 'sellora-dark-chrome': 121, 'sellora-grid-pages-chrome': 35, 'sellora-grid-paging-chrome': 19, 'sellora-page-fixes-chrome': 17, 'sellora-sidebar-chrome': 179,
