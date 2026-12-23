@@ -366,8 +366,13 @@ async function start(o = {}) {
     const p = await send('Page.captureScreenshot', so);
     const f = path.join(OUT, name + '.png');
     fs.writeFileSync(f, Buffer.from(p.result.data, 'base64'));
-    { const j = (await send('Page.captureScreenshot', Object.assign({}, so, { format: 'jpeg', quality: 80 }))).result.data;
-      for (let i = 0, k = 0; i < j.length; i += 6000, k++) console.log(`@@PIC ${name} ${k} ${j.slice(i, i + 6000)}`);
+    {
+      // (a whole page as a person would see it on a tall screen: nothing that sticks to the window stands in the middle)
+      const V = JSON.parse(await ev('JSON.stringify([innerWidth, innerHeight, scrollY, document.documentElement.scrollHeight])')), mob = V[0] < 700;
+      if (full) { await send('Emulation.setDeviceMetricsOverride', { width: V[0], height: Math.min(4000, V[3]), deviceScaleFactor: 1, mobile: mob }); await ev('window.scrollTo(0, 0)'); await sleep(700); }
+      const b = (await send('Page.captureScreenshot', { format: 'jpeg', quality: 82 })).result.data;
+      if (full) { await send('Emulation.setDeviceMetricsOverride', { width: V[0], height: V[1], deviceScaleFactor: 1, mobile: mob }); await ev(`window.scrollTo(0, ${V[2]})`); await sleep(500); }
+      for (let i = 0, k = 0; i < b.length; i += 6000, k++) console.log(`@@PIC ${name} ${k} ${b.slice(i, i + 6000)}`);
       console.log(`@@END ${name}`); }
     return f;
   };
