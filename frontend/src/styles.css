@@ -13,12 +13,9 @@
     border-radius:20px;border:1px solid var(--card-line);background:color-mix(in srgb,var(--card) 84%,transparent);
     -webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);box-shadow:var(--sh-3)}
   #loginView .signin{text-align:center;margin-bottom:28px}
-  #loginView .silogo{width:56px;height:56px;margin:0 auto;border-radius:16px;display:flex;align-items:center;
-    justify-content:center;background:color-mix(in srgb,var(--amazon) 13%,var(--card));
-    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--amazon) 22%,transparent)}
-  #loginView .silogo svg{width:38px;height:13px;overflow:visible}
+  #loginView .silogo{width:56px;height:56px;margin:0 auto;display:flex;align-items:center;justify-content:center}
   #loginView .signin h1{font-family:var(--serif);font-weight:400;font-size:30px;letter-spacing:-.01em;
-    line-height:1.15;margin:18px 0 6px;color:var(--si-ink)}
+    line-height:1.15;margin:18px 0 6px;color:var(--logo-ink)}
   #loginView .kicker{font-size:12px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--si-faint);margin:0}
   #loginView .sifield{margin-bottom:16px}
   #loginView .sifield label{display:block;font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;
@@ -80,10 +77,11 @@
     --fx-dot:rgba(47,111,237,.28); --fx-line:rgba(47,111,237,.09);
     /* DARK MODE TOKENS (17 Dec 2026). --shade is the colour of every shadow and scrim (mixed down with color-mix);
        --pic-bg the white behind a product photo (photos are shot on white, in both themes); --on-bad the text on a
-       filled --bad-ink badge; --amazon the Amazon mark; --live the "live now" red; --heat the top of the
+       filled --bad-ink badge; --amazon the Amazon mark; --logo-* Sellora's own logo (the S's two blues, the name); --live the "live now" red; --heat the top of the
        Dayparting calendar's scale (ink text passes on every step of it); --story-page / --story-dot the soft page
        behind Sales Dashboard's family of pages; --series-1..5 the chart series that are not a status; --deal-* the
        Deal Calendar's six deal types (a tint and its ink). */
+    --logo-1:#1C5DE2; --logo-2:#1C8BEA; --logo-ink:#07143D;
     --shade:#101828; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#fff; --amazon:#FF9900; --live:#E11D48; --on-live:#fff;
     --heat:#5B8DEF; --heat-hi:#2F6FED; --heat-deep:#0B1F4D; --on-heat:#fff; --story-page:#f5f5f7; --story-dot:rgba(29,29,31,.045); --warm:#f6b26b; --warm-ink:#3b2400;
     --series-1:#0071e3; --series-2:#e8590c; --series-3:#2f9e44; --series-4:#ae3ec9; --series-5:#c2255c;
@@ -107,6 +105,7 @@
     --si-btn:#6B9BF2; --si-btn-ink:#0B0F17;
     --aur-1:rgba(59,108,246,.18); --aur-2:rgba(124,92,255,.14); --aur-3:rgba(34,195,238,.18);
     --fx-dot:rgba(169,196,245,.70); --fx-line:rgba(169,196,245,.14);
+    --logo-1:#1C5DE2; --logo-2:#50B3FF; --logo-ink:#E8ECF4;
     --shade:#000; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#0B0F17; --amazon:#FF9900; --live:#FB7185; --on-live:#0B0F17;
     --heat:#2F5BBF; --heat-hi:#2F5BBF; --heat-deep:#0B1F4D; --on-heat:#E8ECF4; --story-page:#0a0f1e; --story-dot:rgba(255,255,255,.05); --warm:#5C3A12; --warm-ink:#FED7AA;
     --series-1:#4c9dff; --series-2:#FB923C; --series-3:#4ADE80; --series-4:#D08CF0; --series-5:#F472B6;
@@ -132,6 +131,7 @@
       --si-btn:#6B9BF2; --si-btn-ink:#0B0F17;
       --aur-1:rgba(59,108,246,.18); --aur-2:rgba(124,92,255,.14); --aur-3:rgba(34,195,238,.18);
       --fx-dot:rgba(169,196,245,.70); --fx-line:rgba(169,196,245,.14);
+      --logo-1:#1C5DE2; --logo-2:#50B3FF; --logo-ink:#E8ECF4;
       --shade:#000; --pic-bg:#fff; --pic-veil:#000; --on-pic:#fff; --on-bad:#0B0F17; --amazon:#FF9900; --live:#FB7185; --on-live:#0B0F17;
       --heat:#2F5BBF; --heat-hi:#2F5BBF; --heat-deep:#0B1F4D; --on-heat:#E8ECF4; --story-page:#0a0f1e; --story-dot:rgba(255,255,255,.05); --warm:#5C3A12; --warm-ink:#FED7AA;
       --series-1:#4c9dff; --series-2:#FB923C; --series-3:#4ADE80; --series-4:#D08CF0; --series-5:#F472B6;
@@ -172,16 +172,11 @@
     overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
     scrollbar-color:color-mix(in srgb,var(--ink) 18%,transparent) transparent;
     background:var(--card);border-right:1px solid var(--line);transition:width var(--mv-fold,190ms) cubic-bezier(.2,.8,.2,1)}
-  /* The mark: the orange swoosh in a rounded tile, then the name; « / » at the end of the row. */
+  /* The logo: the S (index.html, #selloraS) with no tile, then the name; « / » at the end of the row. */
   .side .brand{position:sticky;top:0;z-index:3;flex:none;display:flex;align-items:center;gap:10px;height:64px;padding:0 12px 0 18px;
     background:var(--card);font-size:16px;font-weight:700;letter-spacing:-.01em;line-height:1;white-space:nowrap;color:var(--ink)}
-  .brandtile{flex:none;width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;
-    justify-content:center;background:color-mix(in srgb,var(--amazon) 13%,var(--card));
-    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--amazon) 22%,transparent)}
-  .brandtile svg{width:22px;height:8px;overflow:visible}
-  .logo-arc{stroke:var(--amazon)}
-  .logo-tip{fill:var(--amazon)}
-  .side .brandname{transition:opacity var(--mv-hover,120ms) ease}
+  .brandtile{flex:none;width:34px;height:37px;display:inline-flex;align-items:center;justify-content:center}
+  .side .brandname{font-size:18px;color:var(--logo-ink);transition:opacity var(--mv-hover,120ms) ease}
   .navmini-btn{flex:none;margin-left:auto;width:30px;height:30px;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;
     border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--muted);box-shadow:none;cursor:pointer;
     transition:background-color var(--mv-hover,120ms) ease,color var(--mv-hover,120ms) ease}
@@ -8256,8 +8251,8 @@
   /* the top bar */
   #paneDash .dash-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;padding:4px 0 16px;border-bottom:1px solid var(--line)}
   #paneDash .dash-logo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
-  #paneDash .dash-logo-mark{flex:none;margin-top:2px}
-  #paneDash .dash-logo-name{font-size:19px;font-weight:700;letter-spacing:-.015em;color:var(--ink)}
+  #paneDash .dash-logo-mark{flex:none}
+  #paneDash .dash-logo-name{font-size:19px;font-weight:700;letter-spacing:-.015em;color:var(--logo-ink)}
   #paneDash .dash-logo-tag{font-size:14px;color:var(--muted)}
   #paneDash .dash-top-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
   #paneDash .dash-now{font-size:13px;color:var(--muted)}
