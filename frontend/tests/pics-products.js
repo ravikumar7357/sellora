@@ -212,6 +212,7 @@ let H = null;
 
   console.log(`\n${pass} passed, ${fail} failed`);
   { const fs = require('fs'); for (const n of fs.readdirSync(H.OUT)) { const b = fs.readFileSync(H.OUT + '/' + n).toString('base64'); for (let i = 0; i * 3000 < b.length; i++) console.log(`@@PIC y-${n.replace('.png', '')} ${i} ${b.slice(i * 3000, i * 3000 + 3000)}`); } }
+  await sleep(8000);
   H.stop();
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); if (H) H.stop(); console.log(`\n${pass} passed, ${fail + 1} failed`); process.exit(1); });

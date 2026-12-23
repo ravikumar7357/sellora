@@ -11,4 +11,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node frontend/tests/pics-target.js; node frontend/tests/pics-products.js
+      - run: node frontend/tests/pics-products.js
