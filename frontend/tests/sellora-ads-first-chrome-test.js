@@ -54,7 +54,7 @@ const NEW = "window.SELLORA_BACKEND = { newBackendUrl: location.origin, routes: 
 
 /* each page: what its first screen shows, and what moved into which fold */
 const PAGES = [
-  ['ngram', 'N-Gram Analysis', '#paneNgram .pkg .tabulator-row, #ngTable tbody tr', {}],
+  ['ngram', 'N-Gram Analysis', '#ngBoxes [aria-pressed="true"]', {}],
   ['plc', 'Placement', '#panePlc .pkg .tabulator-row, #plxTable tbody tr', { 'plc-boxes': '#plxKpis', 'plc-nightly': '#plcTable, #plcWorst' }],
   ['daypart', 'Dayparting', '#paneDaypart .dp-hrs', { 'dp-week': '.dp-heat', 'dp-cal': '#dpCal' }],
   ['invguard', 'Inventory Guard', '#igMain [data-igcard]', { 'ig-more': '[data-igbox="fc"]', 'ig-next': '.ig-fc', 'ig-products': '#igTableSP, #igTable' }],
@@ -97,7 +97,7 @@ let H = null;
         await ev(`document.querySelector('#${pane} [data-fold="${k}"] > summary').click()`);
         await sleep(350);
         const open1 = await ev(`!!(${seen(sel.split(', ').map(s => `#${pane} [data-fold="${k}"] ${s}`).join(', '))})`);
-        ok(`…"${folds.find(f => f[0] === k)[2]}" holds what it held before, one click away`, !shut && open1, [sel, shut, open1]);
+        ok(`…"${folds.find(f => f[0] === k)[2]}" holds what it held before, one click away`, !shut && open1, [sel, shut, open1, await ev(`(e => e ? [e.open, e.innerHTML.slice(0, 500)] : 'gone')(document.querySelector('#${pane} [data-fold="${k}"]'))`)]);
         await ev(`document.querySelector('#${pane} [data-fold="${k}"] > summary').click()`);
         await sleep(150);
       }
@@ -147,6 +147,13 @@ let H = null;
 
   console.log('== Deal Calendar ==');
   await open('deals', 8000);
+  // two parents more than the plan needs, the one with a deal the last by rank: it still comes first
+  const wk = add(TODAY, 7 - new Date(TODAY + 'T00:00:00Z').getUTCDay());
+  await H.Hm(`(HEALTH.SP = { rows: ['B0PARENT01', 'B0PARENT02', 'B0PARENT03'].map(p => ({ asin: p, parent: p })) }, BSR.SP = { '${add(TODAY, -7)}': { B0PARENT01: { rank: 10 }, B0PARENT02: { rank: 20 }, B0PARENT03: { rank: 30 } } }, D_PLAN = { 'B0PARENT03|${wk}': { t: 'PED', v: 20, by: 'Priya' } }, renderPlanner(), 1)`);
+  await sleep(300);
+  const d = await ev(`[...document.querySelectorAll('#dPlanTable tbody tr')].map(r => r.textContent.match(/B0PARENT0\\d/)[0])`);
+  ok('products with a deal first, then by rank', d.join() === 'B0PARENT03,B0PARENT01,B0PARENT02', d);
+  ok('…and the line over them says how many', /^1 of 3 products has a deal in the next 6 weeks/.test(await txt('#dMsg')), await txt('#dMsg'));
   await ev(`document.querySelector('#dWeeks').value`).then(v => ok('it opens on the next 6 weeks', v === '6', v));
   ok('…its longer views are still there', await ev(`[...document.querySelectorAll('#dWeeks option')].map(o => o.value).join()`).then(v => ['4', '6', '8', '13', '17', '26', '39', '52'].every(x => v.split(',').includes(x))));
   for (const [w, dev] of [[1280, 'a small laptop'], [390, 'a phone']]) {
