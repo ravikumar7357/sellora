@@ -485,8 +485,8 @@ let STA_SIDE = false;
 function staLoadScreen(tab) {
   adsKit(() => {
     const isIn = n => { const x = ST.src[n]; return !!x && (x.ok || !!x.off); };
-    const more = staMoreWin() && tab !== 'camp' ? STA_WIN_MORE : [];   // read last, and waited for only with 14 or 60 days picked (staMoreWait); not Campaigns
-    const own = STA_STEPS.concat(tab === 'plc' ? [['Placements', STA_PLC]] : []);
+    const more = staMoreWin() && tab !== 'camp' && tab !== 'today' ? STA_WIN_MORE : [];   // read last, and waited for only with 14 or 60 days picked (staMoreWait); not Campaigns, not Today
+    const own = STA_STEPS.concat(tab === 'plc' || tab === 'today' ? [['Placements', STA_PLC]] : []);
     const all = own.flatMap(x => x[1]).concat(more), n = STA_RETRY_WAITS.length + 1;
     adsLoadOn(tab, {
       steps: own.map(([t, names]) => ({ t, s: names.every(isIn) ? 'done' : 'now' })).concat({ t: 'Costs, stock and your lists', s: STA_SIDE ? 'done' : 'now' },
@@ -497,7 +497,7 @@ function staLoadScreen(tab) {
 }
 // A report came in: the loading screens on view tick it (nothing when there is none).
 function staLoadTick() {
-  adsKit(() => ['st', 'ngram', 'camp', 'plc'].filter(adsLoadShown).forEach(staLoadScreen));
+  adsKit(() => ['st', 'ngram', 'camp', 'plc', 'today'].filter(adsLoadShown).forEach(staLoadScreen));
 }
 // The three nightly caches every view needs, and how this screen names them in an error.
 const STA_CORE = [['srchTerm', 'search terms'], ['targeting', 'targets'], ['adGroup', 'ad groups']];
@@ -643,6 +643,7 @@ function staRedrawAds() {
   if (open('paneSt') && !open('stDlg') && !open('stRl')) renderSt();
   if (open('panePlc') && typeof renderPlx === 'function' && !adsKit(() => adsLoadShown('plc'))) renderPlx();   // under its loading screen: ensurePlc draws it
   if (open('paneNgram') && typeof renderNg === 'function') renderNg();
+  if (open('paneToday')) adsKit(() => tdyAfterChange());
 }
 // No search-term data to draw: loading (with the try it is on), or the error and "Try again" — in the screen's status line
 // and its table; while loading, the Advertising pages' loading screen (staLoadScreen) stands over both. Not read yet and no
@@ -1878,6 +1879,7 @@ function staPager(total, what, note, o) {
   const pages = Math.max(1, Math.ceil(total / size));
   const a = total ? pg * size + 1 : 0, z = Math.min(total, (pg + 1) * size);
   (o ? o.foot : stFoot)(`<span>Showing ${staInt(a)}–${staInt(z)} of ${staInt(total)} ${what}${note ? ' · ' + note : ''}</span>`
+    + (!o && STA_HID ? mkShowBtn('st', STA_HID) : '')
     + staPgBtns(pg, pages));
 }
 // Previous, "Page 1 of 9", Next (one page: nothing).
@@ -2202,6 +2204,7 @@ function renderSt() {
   if ($('paneSt').classList.contains('hide')) {
     if (typeof plxAfterChange === 'function') plxAfterChange();
     if (typeof ngAfterChange === 'function') ngAfterChange();   // N-Gram Analysis (ads/ngram.js) after a change made from it
+    adsKit(() => tdyAfterChange());                             // … and the Today page (ads/today.js)
     return;
   }
   const isCp = ST_VIEW === 'cp';
@@ -2259,6 +2262,8 @@ function renderSt() {
   staDataLine(L.M);
   staSummary(L);
   staBoxes(L);
+  // The suggestions snoozed or dismissed (ads/ads-marks.js) leave the lists; the boxes above still count them, as the Overview does.
+  L = staMarksOut(L);
   // The next-step chips: counted on the view's rows, then the view drawn with only the chip's rows.
   const vr = staViewRows(L);
   staActBar(vr);
@@ -2313,6 +2318,39 @@ function staStBar(L) {
   $('stSumSub').textContent = (L.narrow ? 'the listed search terms your search and filters leave' : staFOn() ? 'the products, campaigns and stock picked' : 'every keyword and target of the brands in view') + ' · ' + staWindowTxt(M);
 }
 
+/* ---------- Snooze and Dismiss (23 Dec 2026, ads/ads-marks.js) ----------
+ * Every suggestion of this page can be put away for 7 days (Snooze) or for good (Dismiss): it leaves Burning money, Worth scaling
+ * and Competing paths, and in All terms its next step says so. Kept per suggestion, not per search term: a term put away as
+ * "add a negative" still comes up when it becomes worth scaling. The Today page reads the same marks. */
+const staMarkUp = r => r.cat === 'scale' || /^(raise|exact|asinT)$/.test(r.next || '');
+const staMarkKey = r => r.key + '|' + (staMarkUp(r) ? 'up' : 'down');
+const staMarkOf = r => (mkAny() && r && r.key ? mkOf('st', staMarkKey(r)) : null);
+// Can this row be put away: it carries a suggestion, or it is listed as one (not a term that is only being watched)?
+const staMarkCan = r => !!r.key && r.status !== 'In review' && r.status !== 'Negated' && !!(r.act || r.next || /^(burn|scale|paths)$/.test(r.cat || ''));
+let STA_HID = 0;   // suggestions of the view on screen that are put away
+function staMarksOut(L) {
+  STA_HID = 0;
+  if (!mkAny()) return L;
+  const seen = r => !staMarkOf(r);
+  const X = Object.assign({}, L, { burn: L.burn.filter(seen), burnTgt: L.burnTgt.filter(seen), words: L.words.filter(seen), scale: L.scale.filter(seen),
+    groups: L.groups.map(g => Object.assign({}, g, { shown: g.shown.filter(r => r.role !== 'other' || seen(r)) })).filter(g => g.shown.some(r => r.role === 'other')) });
+  const was = staViewRows(L), now = staViewRows(X);
+  if (was && ST_VIEW !== 'all') STA_HID = was.length - now.length;
+  return X;
+}
+// "Snooze" and "Dismiss" under a row's next step; for one that is put away: by whom, until when, and Undo.
+function staMarkBtns(r) {
+  if (!staMarkCan(r)) return '';
+  return mkBtnsHtml(act => `data-act="mk-${act}" data-k="${staEsc(r.key)}"`);
+}
+// Put the rows away (snooze, dismiss), and say it with an Undo.
+function staMarkRows(rows, act) {
+  const list = rows.filter(r => r && staMarkCan(r) && !staMarkOf(r));
+  if (!list.length) return;
+  list.forEach(r => ST_SEL.delete(r.key));
+  mkPut(act, list.map(r => ({ page: 'st', key: staMarkKey(r), brand: r.brand, label: `${r.type === 'target' ? staPathLabel(r.kw, r.mt) : r.term} · ${r.type === 'word' ? 'word' : r.cn || ''}` })));
+}
+
 /* ---------- the next-step chips ---------- */
 // The suggestions, each in its own unit: rows = term rows with a next step (the All view's action chips add up to it), tgts =
 // keywords / targets with a next step (By target), words = words to negate (By word). { rows, tgts, words }.
@@ -2334,6 +2372,7 @@ function staViewRows(L) {
 }
 // The chip a row belongs to: its next step, or in review, or watch / hold.
 function staActOf(r) {
+  if (staMarkOf(r)) return 'hold';
   if (r.status === 'In review' || ((r.type === 'target' || r.type === 'word') && r.rl)) return 'review';
   if (r.status === 'Negated') return 'hold';
   const n = r.next;
@@ -2345,7 +2384,7 @@ function staActOf(r) {
   return 'hold';
 }
 // Can this row be ticked into the review list?
-const staCanTick = r => r.type === 'target' ? !!(r.next && !/limit|lowstock/.test(r.next) && !r.rl) : !!r.act;
+const staCanTick = r => staMarkOf(r) ? false : r.type === 'target' ? !!(r.next && !/limit|lowstock/.test(r.next) && !r.rl) : !!r.act;
 function staActBar(rows) {
   const bar = $('stActBar');
   if (!rows) { bar.classList.add('hide'); bar.innerHTML = ''; return; }
@@ -2784,7 +2823,7 @@ function staHead(title, sub) {
 // The first heading: the tick-all box (when given) and "sort by term".
 const staThStick = (tick, label) => `<th class="sta-stick sta-sort${ST_SORT.k === 'term' ? ' on' : ''}" data-sort="term" title="Sort by ${staEsc(label.toLowerCase())}">${tick || ''} ${label}${ST_SORT.k === 'term' ? (ST_SORT.d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
 // The tick box of a row (only rows with a next step that can go into the review list).
-const staTick = r => r.act ? `<input type="checkbox" class="sta-cb" data-sel="${staEsc(r.key)}"${ST_SEL.has(r.key) ? ' checked' : ''} aria-label="Select ${staEsc(r.term)}">` : '<span class="sta-cbgap"></span>';
+const staTick = r => r.act && !staMarkOf(r) ? `<input type="checkbox" class="sta-cb" data-sel="${staEsc(r.key)}"${ST_SEL.has(r.key) ? ' checked' : ''} aria-label="Select ${staEsc(r.term)}">` : '<span class="sta-cbgap"></span>';
 // The term cell (stays in place when the table scrolls sideways): tick, term, brand, tags.
 function staTermCell(r, opts) {
   const o = opts || {};
@@ -2817,8 +2856,13 @@ function staVerdictCell(r, long) {
   const why = r.ev || r.protectNote || r.hold || '';
   return `<td class="sta-ev${long ? '' : ' sta-ev-s'}">${main ? staBadge(main[0], main[1], main[2]) : ''}${more}${why ? `<div class="sta-why">${why}</div>` : ''}${r.key ? staDrLink(r.key) : ''}</td>`;
 }
-// The next-step cell: exactly what the button will do.
+// The next-step cell: exactly what the button will do, then Snooze and Dismiss.
 function staNextCell(r) {
+  const m = staMarkOf(r);
+  if (m) return `<td class="sta-next"><span class="sta-hold">${staEsc(mkTxt(m))}</span>${staBtn('Undo', 'mk-undo', r.key, 'dim sm', 'Back in the list')}</td>`;
+  return staNextCell1(r).replace(/<\/td>$/, staMarkBtns(r) + '</td>');
+}
+function staNextCell1(r) {
   if (r.status === 'In review') return '<td class="sta-next"><span class="sta-inrl">In the review list</span></td>';
   if (r.status === 'Negated') return `<td class="sta-next"><span class="sta-hold">Hold · ${staEsc(r.negated)}</span></td>`;
   const n = r.next;
@@ -2862,7 +2906,7 @@ const staFigHeads = () => staTh('Spend', 'sp', 1) + staTh('Sales', 's', 1) + sta
   + staTh('Clicks', 'c', 1) + staTh('CVR', 'cvr', 1) + staTh('CPC', 'cpc', 1);
 // The heading of the tick-all box.
 const staTickAll = rows => {
-  const t = rows.filter(r => r.act);
+  const t = rows.filter(r => r.act && !staMarkOf(r));
   const on = t.length && t.every(r => ST_SEL.has(r.key));
   return `<input type="checkbox" class="sta-cb" data-selall="1"${on ? ' checked' : ''} title="Tick every suggestion on this page" aria-label="Tick every suggestion on this page">`;
 };
@@ -2943,7 +2987,7 @@ function staDrawBurn(L) {
     + (body || '<tr><td colspan="9" class="muted" style="padding:14px">Nothing is burning money in this view.</td></tr>')
     + (page.length ? `<tr class="tot"><td class="sta-stick">Total, all ${staInt(rows.length)}</td><td></td><td></td><td class="num sta-money">${staMoney(tot)}</td><td colspan="5"></td></tr>` : '')
     + '</tbody>';
-  staPager(rows.length, 'term rows', `a term × its ad group · ${staMoney0(staBurnSum(rows).sp)} burned, the same as the box and the chips · "By target" has one bid line per keyword or target; "By word" the words that recur without selling`);
+  staPager(rows.length, 'term rows', `a term × its ad group · ${staMoney0(staBurnSum(rows).sp)} burned${STA_HID ? '' : ', the same as the box and the chips'} · "By target" has one bid line per keyword or target; "By word" the words that recur without selling`);
 }
 
 // Burning money, by target: the keywords and targets themselves, one bid line each.
@@ -3817,6 +3861,25 @@ async function staRlSave(it, named) {
   }
   ST_RL.stamp++;
 }
+// Save many new items at once (the Today page's "Add to bulk file"): one save for the shared list, not one per change.
+async function staRlSaveMany(items) {
+  if (!items.length) return;
+  await ppchNeedPerson();
+  const at = Date.now();
+  items.forEach(it => { ppchStampPerson(it); it.up = at; });
+  if (ST_RL.where === 'fs') {
+    await runTransaction(db, async tx => {
+      items.forEach(it => { const c = JSON.parse(JSON.stringify(it)); delete c.id; tx.set(doc(db, 'adsActions', it.id), c); });
+      return '';
+    });
+  }
+  const mine = new Set(items.map(it => it.id));
+  ST_RL.items = items.concat(ST_RL.items.filter(x => !mine.has(x.id)));
+  if (ST_RL.where !== 'fs') {
+    try { localStorage.setItem(STA_LOCAL, JSON.stringify(ST_RL.items.slice(0, 1500))); } catch (e) { throw new Error('this browser would not store it'); }
+  }
+  ST_RL.stamp++;
+}
 // Move one item to a new status only if it is still in one of `from` — inside a transaction at the shared list, so a
 // change someone else made meanwhile wins and is reported. Returns '' when done, else why not.
 // Every move adds one step to the item's trail (who, which device, when, what: ppchMoveEvent in ads/ppc-history.js), the
@@ -3966,15 +4029,17 @@ function staKindName(x) {
   if (x.kind === 'pause') return 'Pause';
   if (x.kind === 'exact') return 'Add as exact';
   // Inventory Guard's stock changes (ads/inv-guard.js) and Dayparting's schedule rules (ads/daypart.js).
+  if (x.kind === 'stock' && x.reason && x.reason !== 'stock') return ({ 'pause-cp': 'Pause campaign', 'enable-cp': 'Enable campaign', 'pause-ad': 'Pause product ad', 'enable-ad': 'Enable product ad' })[(x.stock || {}).act] || 'Change';
   if (x.kind === 'stock') return ({ 'pause-ad': 'Pause product ad (stock)', 'enable-ad': 'Enable product ad (stock)', 'pause-cp': 'Pause campaign (stock)',
     'enable-cp': 'Enable campaign (stock)', bid: 'Bid (stock)', create: 'Create auto campaign (stock)' })[(x.stock || {}).act] || 'Stock change';
   if (x.kind === 'daypart') return 'Dayparting rule';
   if (x.kind === 'asinT') return 'Target this ASIN';
   return x.kind ? `Change (${x.kind})` : 'Change';
 }
-// The default change for a ticked row (the selection bar): items, or { skip } with why.
-function staQuick(r) {
-  const M = staModel();
+// The default change for a ticked row (the selection bar): items, or { skip } with why. M0: the model the row is from, when it is
+// not this page's own (the Today page, ads/today.js).
+function staQuick(r, M0) {
+  const M = M0 || staModel();
   if (r.type === 'word') {
     if (!r.act) return { skip: 'no change' };
     const it = staWordItems(r, r.cps.filter(c => c.c == null || c.c > 0));   // never a campaign with no click
@@ -4077,6 +4142,7 @@ function staRlClose() {
     if (on('paneDaypart') && typeof renderDaypart === 'function') renderDaypart();
     if (on('paneNgram') && typeof renderNg === 'function') renderNg();
     if (on('panePlc') && typeof renderPlx === 'function') renderPlx();
+    if (on('paneToday')) tdyAfterChange();
   } catch (e) { /* the page redraws on its next change */ }
 }
 // Switch the view: each keeps its own tab (Open / Downloaded and done / Removed); the ticks are the view's own.
@@ -5306,6 +5372,11 @@ $('stTable').addEventListener('click', e => {
   const dr = e.target.closest('[data-stdr]');
   if (dr) { staDrOpen(dr.dataset.stdr); return; }
   const b = e.target.closest('button[data-act]');
+  if (b && /^mk-/.test(b.dataset.act)) {
+    const M = staModel(), r = staByKey(M, b.dataset.k) || M.words.find(w => w.key === b.dataset.k);
+    if (r && b.dataset.act === 'mk-undo') mkUndo([mkId('st', staMarkKey(r))]); else if (r) staMarkRows([r], b.dataset.act.slice(3));
+    return;
+  }
   if (b && (b.dataset.act === 'qx' || b.dataset.act === 'qp')) { staQuickNeg(b.dataset.k, b.dataset.act === 'qp', b); return; }
   if (b) { staOpen(b.dataset.act, b.dataset.k); return; }
   const op = e.target.closest('[data-open]');
@@ -5387,6 +5458,8 @@ $('stSelAdd').addEventListener('click', async () => {
   else stFoot(`<span>Nothing added${tail}.</span>`, true);
 });
 $('stSelClear').addEventListener('click', () => { ST_SEL.clear(); renderSt(); });
+// Every ticked suggestion put away at once.
+['snooze', 'dismiss'].forEach(act => $(act === 'snooze' ? 'stSelSnooze' : 'stSelDismiss').addEventListener('click', () => staMarkRows([...ST_SEL.values()], act)));
 // The dialog.
 $('stDlgBody').addEventListener('input', e => {
   if (e.target.id === 'stBidNew') e.target.dataset.touched = '1';

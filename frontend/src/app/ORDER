@@ -88,6 +88,7 @@ ads/ads-numbers.js
 ads/ads-loading.js
 ads/ads-leave.js
 ads/ads-dates.js
+ads/ads-marks.js
 ads/deal-calendar.js
 ads/planner.js
 ads/completed-deals.js
@@ -109,6 +110,8 @@ ads/budgets-calc.js
 ads/budgets.js
 ads/ads-charts.js
 ads/ads-health.js
+ads/today-calc.js
+ads/today.js
 ads/ppc-organic.js
 sales/plr-calc.js
 sales/plr-wbw-calc.js

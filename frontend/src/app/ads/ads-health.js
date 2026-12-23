@@ -250,7 +250,8 @@ const ADSH = (() => {
   // Seven checks, each a suggestion when it finds something: lower bids, pause a campaign, stop a search term, restock,
   // send stock before it runs out, raise bids, turn a paused ad back on. Every check returns { id, name, st: 'found' |
   // 'pass' | 'na' | 'wait', … }; a suggestion also carries sev, cat, title, act (the suggestion, in one sentence), why,
-  // money { v, l, kind: 'waste' | 'risk' | 'gain' | 'plain' }, kv (three figures), ev (evidence: a table, a jump to
+  // money { v, l, kind: 'waste' | 'risk' | 'gain' | 'plain' }, full (every row behind it, not only the EV_CAP listed: the Today
+  // page counts from it), kv (three figures), ev (evidence: a table, a jump to
   // Campaign performance, or both), how, src (tags) and link (the screen to act in). A data note (st: 'note') is not a
   // suggestion: it says what the suggestions cannot see — a brand missing from the 30-day figures, or figures that are old.
   function checks(c) {
@@ -366,7 +367,7 @@ const ADSH = (() => {
         why: `Above ${BAND.high}%, each ad sale costs more than your good range allows. Easing bids a little at a time (say 10–15%) and looking again after a week usually brings ACoS down without losing the sales that convert.`
           + (invHigh.length ? ` ${cnt(invHigh.length)} launch, ranking or seasonal ${plural(invHigh.length, 'campaign is', 'campaigns are')} above ${BAND.high}% too and ${invHigh.length === 1 ? 'is' : 'are'} left out here, as ${invHigh.length === 1 ? 'it may be' : 'they may be'} meant to cost more for a while.` : ''),
         money: { v: over, l: `spent above ${BAND.high}% ACoS, 30 days`, kind: 'waste' },
-        per: perMap(lower.map(r => [r.brand + '|' + r.cid, r.over])),
+        per: perMap(lower.map(r => [r.brand + '|' + r.cid, r.over])), full: lower,
         kv: [['Campaigns', cnt(lower.length)], ['Their ad spend', dollars(lower.reduce((t, r) => t + r.sp, 0))], [`Spent above ${BAND.high}%`, dollars(over)]],
         ev: { head: ['Campaign', 'ACoS', 'Spend', 'Ad sales', 'Orders', `Above ${BAND.high}%`].concat(stockHead), num: [1, 2, 3, 4, 5, 6, 7], n: lower.length,
           rows: lower.slice(0, EV_CAP).map(r => campRow(r, [pct(r.acos), dollars(r.sp), dollars(r.s), cnt(Math.round(r.o)), dollars(r.over)])),
@@ -394,7 +395,7 @@ const ADSH = (() => {
           act: `Pausing ${quote(top.name || top.cid)} could be worth considering — ${dollars(top.sp)} on ${cnt(top.cl)} clicks over 30 days without an order.`,
           why: `At your ${(cvrC * 100).toFixed(1)}% conversion rate, ${needC} clicks would usually bring about ${PAUSE_EXPECT} orders${odds ? ` — none at all happens by chance only about 1 time in ${odds}` : ''}. A look at its targets first, or a pause, stops the spend.`,
           money: { v: sp, l: 'their spend, 30 days', kind: 'waste' },
-          per: perMap(dead.map(r => [r.brand + '|' + r.cid, r.sp])),
+          per: perMap(dead.map(r => [r.brand + '|' + r.cid, r.sp])), full: dead,
           kv: [['Campaigns', cnt(dead.length)], ['Their spend', dollars(sp)], ['Clicks before judging', String(needC)]],
           ev: { head: ['Campaign', 'Clicks', 'Spend', 'Orders'].concat(stockHead), num: [1, 2, 3, 4, 5], n: dead.length,
             rows: dead.slice(0, EV_CAP).map(r => campRow(r, [cnt(r.cl), dollars(r.sp), '0'])),
@@ -422,7 +423,7 @@ const ADSH = (() => {
           act: `Adding ${quote(top.t)} as a negative in ${esc(cname(top.brand, top.cid))} might be worth it — ${dollars(top.sp)} on ${top.c} clicks and no order.`,
           why: `At your ${(cvr * 100).toFixed(1)}% conversion rate, ${need} clicks would usually bring about ${BURN_EXPECT} orders${odds ? ` — none at all happens by chance only about 1 time in ${odds}` : ''}. A negative stops paying for that search without touching the rest.`,
           money: { v: burned, l: 'spent with no order, 30 days', kind: 'waste' },
-          per: perMap(list.map(r => [r.brand + '|' + r.cid, r.sp])),
+          per: perMap(list.map(r => [r.brand + '|' + r.cid, r.sp])), full: list,
           kv: [['Search terms', cnt(list.length)], ['Spend', dollars(burned)], ['Clicks before judging', String(need)]],
           ev: { head: ['Search term', 'Campaign', 'Clicks', 'Spend'], num: [2, 3],
             n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.t), esc(cname(r.brand, r.cid)), String(r.c), dollars(r.sp)], k: r.brand + '|' + r.cid, d: r })),
@@ -462,7 +463,7 @@ const ADSH = (() => {
           title: `${cnt(oos.length)} advertised ${plural(oos.length, 'SKU is', 'SKUs are')} out of FBA stock`,
           act: `Restocking ${esc(top.sku)} may be worth putting first — its ads sold ${dollars(top.s)} in 30 days and its FBA stock is 0${stockOld(top.brand)}.`,
           why: 'While a product is out of stock, Amazon usually stops showing its ads, and the sales they were bringing pause with them.',
-          money: { v: sales, l: 'their ad sales, 30 days', kind: 'risk' },
+          money: { v: sales, l: 'their ad sales, 30 days', kind: 'risk' }, full: oos,
           kv: [['Their ad sales', dollars(sales)], ['Their ad orders', cnt(oos.reduce((t, r) => t + r.o, 0))], stockKv],
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Ad spend', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6],
             n: oos.length, rows: oos.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), '0', dollars(r.sp), cnt(r.o), dollars(r.s)],
@@ -482,7 +483,7 @@ const ADSH = (() => {
           title: `${cnt(low.length)} advertised ${plural(low.length, 'SKU', 'SKUs')} could run out within ${LOW_COVER} days`,
           act: `${esc(top.sku)} has about ${top.days} ${plural(top.days, 'day')} of stock left — sending more soon, and easing its bids until it lands, could keep it selling${stockOld(top.brand)}.`,
           why: 'Ads speed up the sales of a SKU that is about to run out. Slowing them a little keeps it on sale until the next shipment arrives.',
-          money: { v: null, l: 'fewest days left', text: top.days + ' ' + plural(top.days, 'day'), kind: 'plain' },
+          money: { v: null, l: 'fewest days left', text: top.days + ' ' + plural(top.days, 'day'), kind: 'plain' }, full: low,
           kv: [['Fewest days left', String(top.days)], ['Their ad sales', dollars(low.reduce((t, r) => t + r.s, 0))], stockKv],
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Units a day', 'Days left', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6, 7],
             n: low.length, rows: low.slice(0, EV_CAP).map(r => {
@@ -554,7 +555,7 @@ const ADSH = (() => {
           act: `Pausing the ads of ${esc(top.sku)} until it is back in stock may be worth it — they spent ${dollars(top.sp)} in 30 days${stillTxt(top.wk)}, and its FBA stock is 0${stockOld(top.brand)}.`,
           why: 'A click on a product that cannot be bought cannot turn into an order. Amazon usually stops these ads by itself, but not always — a family with other sizes in stock, or a stock figure that lags, keeps them running.',
           money: { v: sp, l: 'their ad spend, 30 days', kind: 'waste' },
-          per: perOf(list),
+          per: perOf(list), full: list,
           kv: [['SKUs', cnt(list.length)], ['Their ad spend, 30 days', dollars(sp)]].concat(wLast ? [[`Last full week (${wkTxt(wLast)})`, dollars(wk)]] : []).concat([stockKv]),
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Ad spend', 'Last full week', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6, 7],
             n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), '0', dollars(r.sp),
@@ -587,7 +588,7 @@ const ADSH = (() => {
           act: `Fixing ${esc(top.sku)}'s listing first may be worth it — Amazon shows it as buyable but not in search, yet its ads spent ${dollars(top.sp)} in 30 days${stillTxt(top.wk)}.`,
           why: 'A listing out of search sells only through a direct link; its ads tend to stop serving or to convert poorly until the listing is back. Listing Errors shows what Amazon wants fixed.',
           money: { v: sp, l: 'their ad spend, 30 days', kind: 'waste' },
-          per: perOf(list),
+          per: perOf(list), full: list,
           kv: [['Listings', cnt(list.length)], ['Their ad spend, 30 days', dollars(sp)], ['Status read', saw ? esc(saw) : 'not known']],
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'Amazon status', 'Ad spend', 'Last full week', 'Ad orders', 'Ad sales'], num: [4, 5, 6, 7],
             n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), esc(r.amzSt), dollars(r.sp),
@@ -653,7 +654,7 @@ const ADSH = (() => {
           why: 'When the ads cost more than everything a product sold — organic sales included — it loses money whatever its unit cost, so this needs no costs to be sure.'
             + (inv ? ` ${cnt(inv)} more ${plural(inv, 'product is', 'products are')} advertised only in launch, ranking or seasonal campaigns and ${inv === 1 ? 'is' : 'are'} left out, as ${inv === 1 ? 'it may be' : 'they may be'} meant to cost more for a while.` : ''),
           money: { v: ex, l: 'ad spend beyond their sales, 4 weeks', kind: 'waste' },
-          per: perMap(pairs),
+          per: perMap(pairs), full: list,
           kv: [['Products', cnt(list.length)], ['Their ad spend', dollars(sp)], ['Their sales', dollars(rev)], ['Their TACoS', rev > 0 ? pct(sp / rev * 100) : '—']],
           ev: { head: ['ASIN', 'SKU', 'Campaigns', 'Ad spend', 'Sales', 'TACoS', 'Above sales'], num: [3, 4, 5, 6], n: list.length,
             rows: list.slice(0, EV_CAP).map(r => ({ c: [asinCell(r.a), esc(r.skus.join(', ') || '—'), esc(camps(r)), dollars(r.sp), dollars(r.rev), r.tacos == null ? 'no sales' : pct(r.tacos), dollars(r.ex)],
@@ -681,7 +682,7 @@ const ADSH = (() => {
           title: `${cnt(grow.length)} ${plural(grow.length, 'campaign has', 'campaigns have')} room to grow`,
           act: `${quote(top.name || top.cid)} might be worth a small bid increase — its ACoS is ${pct(top.acos)} on ${dollars(top.s)} of ad sales, ${top.minDays != null ? `with about ${cnt(Math.round(top.minDays))} days of stock` : 'with stock in hand'}.`,
           why: `Under ${BAND.low}% ACoS there is room to bid a little higher and still stay inside your ${BAND.low}–${BAND.high}% range — usually more impressions, and more sales. Raising gently (say 10%) and looking again after a week keeps it safe. Only campaigns whose selling products have at least ${RAISE_COVER} days of stock are listed.`,
-          money: { v: sales, l: 'their ad sales, 30 days', kind: 'gain' },
+          money: { v: sales, l: 'their ad sales, 30 days', kind: 'gain' }, full: grow,
           kv: [['Campaigns', cnt(grow.length)], ['Their ad sales', dollars(sales)], ['Their ACoS', pct(sp / sales * 100)]],
           ev: { head: ['Campaign', 'ACoS', 'Spend', 'Ad sales', 'Orders'].concat(stockHead), num: [1, 2, 3, 4, 5, 6], n: grow.length,
             rows: grow.slice(0, EV_CAP).map(r => campRow(r, [pct(r.acos), dollars(r.sp), dollars(r.s), cnt(Math.round(r.o))])),
@@ -710,7 +711,7 @@ const ADSH = (() => {
           title: `${cnt(list.length)} paused ${plural(list.length, 'ad was', 'ads were')} selling at or under ${BAND.high}% ACoS`,
           act: `Turning ${esc(top.sku || top.a)} in ${esc(cname(top.brand, top.cid))} back on could be worth a look — ${top.o} orders at ${pct(top.sp / top.s * 100)} ACoS, and ${stockOf(top).toLocaleString('en-US')} in stock.`,
           why: `${list.length === 1 ? 'It was' : 'They were'} bringing orders inside your ACoS range, and there is stock to sell.`,
-          money: { v: sales, l: 'their ad sales, 30 days', kind: 'gain' },
+          money: { v: sales, l: 'their ad sales, 30 days', kind: 'gain' }, full: list,
           kv: [['Paused ads', cnt(list.length)], ['Their ad sales', dollars(sales)], ['Their orders', cnt(list.reduce((t, x) => t + x.o, 0))]],
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'Status', 'Orders', 'Ad sales', 'ACoS'].concat(stockHead), num: [4, 5, 6, 7, 8],
             n: list.length, rows: list.slice(0, EV_CAP).map(x => {
@@ -1410,6 +1411,7 @@ const ADSH = (() => {
 
   // Draw, and hide the bar quietly if that fails.
   function paint() {
+    adsKit(() => tdyNews());   // the Today page reads the same checks (ads/today.js)
     if (adsLeft('trends')) return;
     try { render(); } catch (e) {
       console.warn('[ads-health]', e);
@@ -1650,10 +1652,23 @@ const ADSH = (() => {
     HS.exp.clear();
   }
 
+  /* THE TODAY PAGE (ads/today.js, 23 Dec 2026) reads the very same checks for the brands it shows: { st: 'ready' | 'loading' |
+   * 'failed', c (ADSX.state for those brands), list (checks' answer), win (the 30 days the caches cover) }. in(): loads what the
+   * checks need, once (the campaign figures are the caller's: ADSX.campsIn). */
+  function read(brands) {
+    const c = ADSX.state(brands), st = c.st === 'failed' ? 'failed' : c.st === 'ready' && HS.st !== 'idle' ? 'ready' : 'loading';
+    const tp = brands.map(b => (HS.terms || {})[b] || {}).find(p => p.to);
+    return { st, err: c.err || '', c, list: st === 'ready' ? checks(c) : [], win: tp && tp.from ? { from: tp.from, to: tp.to } : null, at: HS.at || c.at || '' };
+  }
+  async function checksIn() {
+    warmUp();
+    for (let i = 0; HS.st === 'loading' && i < 240; i++) await new Promise(r => setTimeout(r, 250));
+  }
+
   // Is anything the page shows still being read? (ads-loading.js adsBusy; the listing statuses come after, on purpose)
   const busy = () => HS.st === 'loading' || HS.sta.st === 'loading';
 
-  return { draw, leave, busy, warmUp, stockInfo, tint, drOpen, list: () => HS.list || [], stockReady: () => (HS.src.stock === 'ready' && HS.stock ? 1 : 0), xl: xlBook };
+  return { draw, leave, busy, warmUp, read, checksIn, stakeOf, stockInfo, tint, drOpen, list: () => HS.list || [], stockReady: () => (HS.src.stock === 'ready' && HS.stock ? 1 : 0), xl: xlBook };
 })();
 
 /* EXCEL (3 Dec 2026, the page kit): the Overview's "Download Excel" (#tXl, data-pkxl="trends"), the page as it is on screen.

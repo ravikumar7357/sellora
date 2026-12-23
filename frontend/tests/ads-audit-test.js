@@ -84,7 +84,7 @@ function stPage(o) {
 /* ---------- the Ads files in one sandbox ---------- */
 const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/side-by-side.js', 'ads/placement-decide.js',
   'ads/ppc-history.js', 'ads/ads-charts.js', 'ads/ads-health.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'ads/product-why.js'];
-const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
+const SRC = FILES.concat('ads/ads-marks.js').map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 function makeEl(id, vals) {
   const cls = new Set(/^pane/.test(id) ? ['hide'] : []);
   return { id, value: vals[id] != null ? vals[id] : '', checked: false, innerHTML: '', textContent: '', hidden: false, title: '', dataset: {}, style: { setProperty() {}, removeProperty() {} }, disabled: false,

@@ -1,0 +1,204 @@
+/* ================= ADS · SNOOZE AND DISMISS: one place for both buttons (23 Dec 2026, step 7 of the Advertising plan) =================
+ * Screens: Today (ads/today.js), Search Term Analysis (search-terms.js) and Inventory Guard (inv-guard.js). In the style of Sales
+ * Alerts' two buttons (sales/sales-alerts.js); its file, its marks and its page are not touched.
+ *
+ * WHAT THEY DO. Snooze: the suggestion leaves its list for MK_DAYS days, then comes back by itself. Dismiss: it leaves for good.
+ * Both only put a suggestion away: no figure changes, nothing goes to Amazon, and every one can be brought back ("n snoozed or
+ * dismissed · Show", or the Snoozed chip on Today). Who did it and when is kept with it, and everybody sees the same.
+ *
+ * WHERE THEY ARE KEPT. One document of the shared store, history/adsmarks, which every signed-in account may read and write (the
+ * "history" documents: Sales Alerts keeps its own the same way), so no new table and no new permission. When it cannot be written
+ * the marks stay in this browser, and the page says so.
+ *   { marks: { <id>: [act, at, until, by, page, brand, label, rows] }, up }
+ *   id     the page and a short hash of what is put away (mkId): the hash keeps names out of the keys
+ *   act    'snooze' | 'dismiss' | '' (undone); at, until: ms (until: 0 for dismiss); by: the person's first name
+ *   page   'today' | 'st' | 'ig'; brand 'SP' | 'CPC'; label: what it was, for the list
+ *   rows   Today only: the rows an action had when it was dismissed (mkHash of each, joined by a comma): it comes back when it
+ *          has new ones
+ * Main functions: mkLoad, mkPut, mkUndo, mkOf, mkAny, mkId, mkTxt, mkBtnsHtml, mkOpen (the list with its Undo buttons), mkOn. */
+
+const MK_DAYS = 7;                              // how long Snooze lasts, as on Sales Alerts
+const MK_DOC = ['history', 'adsmarks'];
+const MK_LS = 'adsMarks';                       // this browser's copy: only the marks the shared store did not take
+const MK_KEEP = 45 * 86400000;                  // a mark that is over (undone, or a snooze that ended) is cleared after this long
+const MK_TIDY = 300;                            // … once there are this many of them
+const MK = { m: new Map(), st: 'idle', p: null, where: '', subs: [], back: null };
+
+/* ---------- pure (tests/ads-today-test.js) ---------- */
+// A short, stable id for any text (cyrb53): the same text always gives the same one.
+function mkHash(s) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  s = String(s);
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+const mkId = (page, key) => page + '_' + mkHash(key);
+// Is a mark still in force?
+const mkLive = (x, now) => !!x && (x[0] === 'dismiss' || (x[0] === 'snooze' && x[2] > now));
+// The marks to keep: in force, or over for less than MK_KEEP.
+const mkTidy = (marks, now) => Object.fromEntries(Object.entries(marks || {}).filter(([, x]) => Array.isArray(x) && (mkLive(x, now) || now - Math.max(x[1] || 0, x[2] || 0) < MK_KEEP)));
+// "Snoozed until 30 Dec" · "Dismissed on 23 Dec", with who.
+const mkDay = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const mkTxt = x => (x[0] === 'snooze' ? 'Snoozed until ' + mkDay(x[2]) : 'Dismissed on ' + mkDay(x[1])) + (x[3] ? ' by ' + x[3] : '');
+
+/* ---------- reading ---------- */
+const mkAny = () => MK.m.size > 0;
+// The mark in force on a page's suggestion, or null.
+function mkOf(page, key) {
+  const x = MK.m.get(mkId(page, key));
+  return mkLive(x, Date.now()) ? x : null;
+}
+// f runs after every change of the marks (each page draws itself again).
+const mkOn = f => { MK.subs.push(f); };
+const mkSay = () => MK.subs.forEach(f => adsKit(f));
+const mkLsGet = () => { try { return JSON.parse(localStorage.getItem(MK_LS) || 'null') || {}; } catch (e) { return {}; } };
+const mkLsSet = v => { try { if (Object.keys(v).length) localStorage.setItem(MK_LS, JSON.stringify(v)); else localStorage.removeItem(MK_LS); } catch (e) { /* this visit only */ } };
+
+// The marks, read once a visit (again: after ten minutes, when a page that shows them opens). Never an error for the page.
+function mkLoad() {
+  if (MK.p) return MK.p;
+  if (MK.st === 'ready' && Date.now() - MK.at < 600000) return Promise.resolve();
+  const had = MK.m.size, t0 = Date.now();
+  MK.p = (async () => {
+    const mine = mkLsGet();
+    let all = mine;
+    try {
+      const s = await getDoc(doc(db, MK_DOC[0], MK_DOC[1]));
+      const shared = (s.exists() && s.data().marks) || {};
+      // (a mark kept in this browser only goes before the shared one when it is the newer of the two)
+      all = Object.assign({}, shared);
+      Object.entries(mine).forEach(([id, x]) => { if (!all[id] || (Array.isArray(x) && x[1] > all[id][1])) all[id] = x; });
+      MK.where = 'fs';
+      const now = Date.now(), over = Object.values(shared).filter(x => !mkLive(x, now)).length;
+      if (over > MK_TIDY) mkClean();
+    } catch (e) { MK.where = 'local'; }
+    MK.m.forEach((x, id) => { if (x[1] >= t0) all[id] = x; });   // put away while this was being read
+    MK.m = new Map(Object.entries(all).filter(([, x]) => Array.isArray(x)));
+    MK.st = 'ready';
+    MK.at = Date.now();
+  })().finally(() => { MK.p = null; if (had || MK.m.size) mkSay(); });
+  return MK.p;
+}
+// The marks that have been over for long, out of the shared document (read again first, so nobody's new one is lost).
+function mkClean() {
+  runTransaction(db, async tx => {
+    const ref = doc(db, MK_DOC[0], MK_DOC[1]), s = await tx.get(ref);
+    if (s.exists()) tx.set(ref, { marks: mkTidy(s.data().marks, Date.now()), up: Date.now() });
+  }).catch(() => { /* next time */ });
+}
+
+/* ---------- writing ---------- */
+const mkWho = () => { try { return ppchPerson() || staWho(ME.email); } catch (e) { return ''; } };
+// On the page at once; then in the shared store, or in this browser when that is refused (said once).
+async function mkSave(patch) {
+  Object.entries(patch).forEach(([id, x]) => MK.m.set(id, x));
+  mkSay();
+  try {
+    await setDoc(doc(db, MK_DOC[0], MK_DOC[1]), { marks: patch, up: Date.now() }, { merge: true });
+    MK.where = 'fs';
+    const mine = mkLsGet();
+    Object.keys(patch).forEach(id => delete mine[id]);
+    mkLsSet(mine);
+  } catch (e) {
+    MK.where = 'local';
+    mkLsSet(Object.assign(mkLsGet(), patch));
+    pkMsg('Kept in this browser only: the shared copy could not be saved (' + saveErrWhy(e) + ').', true);
+  }
+}
+/** Put suggestions away. act: 'snooze' | 'dismiss'; list: [{ page, key, brand, label, rows? }]. Says it, with an Undo. */
+function mkPut(act, list) {
+  if (!list.length) return Promise.resolve();
+  const now = Date.now(), by = mkWho(), patch = {};
+  list.forEach(x => {
+    patch[mkId(x.page, x.key)] = [act, now, act === 'snooze' ? now + MK_DAYS * 86400000 : 0, by, x.page, x.brand || '', String(x.label || '').slice(0, 140), x.rows || ''];
+  });
+  // (one action of Today is put away once per brand: still one thing to the person)
+  const p = mkSave(patch), names = [...new Set(list.map(x => String(x.say || x.label || '')))], what = names.length === 1 ? `“${names[0].slice(0, 60)}”` : `${names.length} suggestions`;
+  mkToast(act === 'snooze' ? `${what} snoozed until ${mkDay(now + MK_DAYS * 86400000)}.` : `${what} dismissed.`, Object.keys(patch));
+  return p;
+}
+function mkUndo(ids) {
+  const now = Date.now(), patch = {};
+  ids.forEach(id => { const x = MK.m.get(id); if (x) patch[id] = ['', now, 0, mkWho(), x[4], x[5], x[6], '']; });
+  if (!Object.keys(patch).length) return Promise.resolve();
+  const p = mkSave(patch);
+  mkToast(Object.keys(patch).length === 1 ? 'Back in the list.' : `${Object.keys(patch).length} back in the list.`, []);
+  return p;
+}
+// The page kit's line at the foot of the screen, with an Undo for what was just put away.
+function mkToast(text, ids) {
+  pkMsg(text);
+  const t = $('pkToast'), ok = t && ids.length && t.querySelector ? t.querySelector('[data-pktoastx]') : null;
+  if (!ok) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'sta-linkbtn';
+  b.textContent = 'Undo';
+  b.addEventListener('click', () => mkUndo(ids));
+  ok.before(b);
+}
+
+/* ---------- the two buttons under one suggestion ----------
+ * at: the attributes that tell the page's own click handler what was pressed (act → text). In a table's narrow cell only the two
+ * pictures show (styles.css, .pkg .mk-btn), the words on hover and to a screen reader. */
+const MK_IC = { snooze: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2.5 5.5M19 3l2.5 2.5"/>', dismiss: '<path d="m6 6 12 12M18 6 6 18"/>' };
+const mkBtnsHtml = at => `<div class="mk-btns">${[['snooze', 'Snooze', `Snooze: leaves the list for ${MK_DAYS} days`], ['dismiss', 'Dismiss', 'Dismiss: leaves the list for good. Undo it under “snoozed or dismissed”']]
+  .map(([k, t, tip]) => `<button type="button" class="mk-btn" ${at(k)} title="${tip}"><svg viewBox="0 0 24 24" aria-hidden="true">${MK_IC[k]}</svg><span>${t}</span></button>`).join('')}</div>`;
+
+/* ---------- "n snoozed or dismissed · Show": the list, each with its Undo ---------- */
+const mkShowBtn = (page, n) => `<span class="mk-hid">${staInt(n)} snoozed or dismissed <button type="button" class="sta-linkbtn" data-mkshow="${page}">Show</button></span>`;
+// The marks in force of a page, the newest first: [{ id, x }].
+const mkList = page => { const now = Date.now(); return [...MK.m].filter(([, x]) => x[4] === page && mkLive(x, now)).map(([id, x]) => ({ id, x })).sort((p, q) => q.x[1] - p.x[1]); };
+const MK_PAGE = { st: 'Search Term Analysis', ig: 'Inventory Guard', today: 'Today' };
+function mkDlgEl() {
+  let el = $('mkDlg');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'mkDlg';
+  el.className = 'modal sta-modal mk-dlg hide';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-labelledby', 'mkDlgT');
+  ($('staModals') || document.body).appendChild(el);
+  el.addEventListener('click', e => {
+    if (e.target === el || e.target.closest('[data-mkx]')) { mkClose(); return; }
+    const u = e.target.closest('[data-mkundo]');
+    if (u) mkUndo(u.dataset.mkundo === 'all' ? mkList(el.dataset.page).map(y => y.id) : [u.dataset.mkundo]);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.classList.contains('hide')) mkClose(); });
+  mkOn(() => { if (!el.classList.contains('hide')) mkDraw(); });
+  return el;
+}
+function mkDraw() {
+  const el = $('mkDlg'), list = mkList(el.dataset.page), shown = list.slice(0, 200);
+  el.innerHTML = '<div class="modalbox"><div class="sta-mh"><div><b id="mkDlgT">Snoozed and dismissed</b>'
+    + `<small>${MK_PAGE[el.dataset.page] || ''} · everybody sees the same list${MK.where === 'local' ? ' · kept in this browser only for now' : ''}</small></div>`
+    + '<button type="button" class="sta-x" data-mkx="1" title="Close" aria-label="Close">✕</button></div>'
+    + `<div class="sta-mb">${list.length ? `<ul class="mk-list">${shown.map(({ id, x }) => `<li><div><b>${staEsc(x[6] || 'Suggestion')}</b><small>${staEsc((x[5] ? staBrandName(x[5]) + ' · ' : '') + mkTxt(x))}</small></div>`
+      + `<button type="button" class="ghost sm" data-mkundo="${staEsc(id)}">Undo</button></li>`).join('')}</ul>${list.length > shown.length ? `<p class="sta-dash">${staInt(list.length - shown.length)} more, older.</p>` : ''}`
+      : '<p class="muted">Nothing is snoozed or dismissed.</p>'}</div>`
+    + `<div class="sta-mf"><small>Snoozed ones come back by themselves after ${MK_DAYS} days.</small><div class="btns">${list.length > 1 ? '<button type="button" class="ghost" data-mkundo="all">Undo all</button>' : ''}<button type="button" class="ghost" data-mkx="1">Close</button></div></div></div>`;
+}
+function mkOpen(page, from) {
+  const el = mkDlgEl();
+  el.dataset.page = page;
+  MK.back = from || null;
+  mkDraw();
+  el.classList.remove('hide');
+  setTimeout(() => { try { el.querySelector('.sta-x').focus(); } catch (e) { /* no focus in a test */ } }, 0);
+}
+function mkClose() {
+  $('mkDlg').classList.add('hide');
+  try { if (MK.back && MK.back.isConnected) MK.back.focus(); } catch (e) { /* drawn anew */ }
+}
+if (typeof document !== 'undefined' && document && document.addEventListener) {
+  document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-mkshow]') : null; if (b) mkOpen(b.dataset.mkshow, b); });
+}
+// Search Term Analysis draws itself again after a change (its lists are made from the marks).
+mkOn(() => { if (!$('paneSt').classList.contains('hide')) renderSt(); });

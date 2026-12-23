@@ -133,6 +133,8 @@
   // hold no error and nothing is loading. brief: a long line under a figure, cut to a few words (all of it in the drawer), or
   // [selector, n]: the first n parts of a line of parts ("Last 30 days · Sponsored Products · …" → "Last 30 days").
   const PAGES = {
+    // Today (step 7, 23 Dec 2026: ads/today.js): brand, the bulk file; no dates (its suggestions have their own 30 days).
+    today: { card: '#paneToday > .pk-controls', brand: ['#tdyBrand'], actions: ['#tdyDl'], review: '#tdyRlBtn', under: ['#tdyMsg'], busy: ['#tdyMsg'] },
     trends: {
       card: '#paneTrends > .pk-controls', brand: ['#tBrand'],
       dates: ['#tRangeSeg^', '#tCustom'], when: '#tWhen', span: '#tSpan',
@@ -936,7 +938,7 @@
     // notes last (dataNotes). The ⋯ wears the number of changes waiting in the review list (barFill).
     const views = C.views && pick(C.views) ? fieldOf(pick(C.views), card) : null;
     (C.actions || []).forEach(s => { const f = moveTo(R, pick(s), card); if (f) f.classList.add('sx-act'); });
-    if (C.menu && C.menu.length) {
+    if ((C.menu && C.menu.length) || C.review) {
       const wrap = mk('div', 'sx-more');
       const b = btn('sx-more-btn', '<span data-sx aria-hidden="true">⋯</span><b class="sx-n hide" data-sx></b>', 'More');
       b.setAttribute('aria-haspopup', 'menu');
@@ -945,12 +947,12 @@
       menu.setAttribute('role', 'menu');
       menu.hidden = true;
       if (views) { views.classList.add('sx-views'); menu.appendChild(views); }
-      [C.review, ...C.menu].forEach(s => {
+      [C.review, ...(C.menu || [])].forEach(s => {
         const el = s && pick(s);
         if (!el) return;
         el.setAttribute('role', 'menuitem');
         menu.appendChild(el);
-        if (s === C.review) { B.review = el; menu.appendChild(sepLine()); }
+        if (s === C.review) { B.review = el; if ((C.menu || []).length) menu.appendChild(sepLine()); }
       });
       b.addEventListener('click', e => { e.stopPropagation(); popOpen(menu, b); });
       menu.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(popClose, 0); });

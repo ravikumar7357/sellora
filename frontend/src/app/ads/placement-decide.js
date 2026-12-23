@@ -156,12 +156,14 @@ const plxRecLine = (sp, c) => (sp > 0 || c > 0 ? `<small class="sta-s">+${sp < 1
 const plxColor = pk => plcColor((PLX_META[pk] || {}).name || pk);
 
 /* ---------- the model ---------- */
-function plxModel() {
-  const pick = $('plcBrand').value;
+// o: { brand } for every campaign of that brand over the settled 30 days, whatever this page's filters are (the Today page,
+// ads/today.js); left out, what this page shows.
+function plxModel(o) {
+  const pick = o ? o.brand : $('plcBrand').value;
   const brands = pick === 'ALL' ? ['SP', 'CPC'] : [pick];
-  const q = ($('plxFilter').value || '').trim().toLowerCase();
+  const q = o ? '' : ($('plxFilter').value || '').trim().toLowerCase();
   const qa = typeof staIsAsin === 'function' && staIsAsin(q) ? q : '';   // an ASIN typed: the campaigns advertising it too
-  const only = $('plxPlace').value;
+  const only = o ? '' : $('plxPlace').value;
   const now = Date.now(), DAY = 86400000;
   let M = null;
   try { M = staModel('ALL'); } catch (e) { M = null; }
@@ -203,7 +205,7 @@ function plxModel() {
   }
   // The window (shared with the other two pages): its report, and whether its sales are still coming in (recent: 7 days, and
   // 14 or 60 that end under 8 days back).
-  const win = plxWin(), W = plxWinPack(win);
+  const win = o ? '30' : plxWin(), W = plxWinPack(win);
   const out = { brands, camps: [], rows: [], from: '', to: '', settled: !!W, win, recent: win === '7', ent: !!ST.ent, costs: ST.costs, rlOpen: open };
   brands.forEach(b => {
     const pack = W && W.d && W.d[b];
@@ -281,7 +283,7 @@ function plxModel() {
   // Filters: text, placement, and the product, campaign and stock filters (each campaign's ad groups → products: any one
   // matching is enough); the chip filters rows (campaigns with none left drop out). Decisions are made above, on the whole
   // campaign, before any filter.
-  const fOn = staFOn();
+  const fOn = !o && staFOn();
   out.camps.forEach(c => { c.fpass = !fOn || plxCampPass(c.brand, c.cid, M); });
   out.total = out.camps.length;
   let camps = out.camps.filter(c => (!q || c.hay.includes(q) || (qa && plxAsinHit(c, qa, M))) && c.fpass);
