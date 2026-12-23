@@ -25,6 +25,7 @@ const ADL_TXT = {
   ngram: ['Finding the word patterns', 'Which words waste money and which ones sell', 'table'],
   plc: ['Reading your ad placements', 'Top of search, product pages and the rest', 'table'],
   daypart: ['Reading your hours', 'When customers buy, hour by hour', 'hours'],
+  budgets: ['Checking your budgets', 'Ad spend, your monthly plan and each campaign\'s daily budget', 'table'],
   ppch: ['Opening your PPC history', 'Every change made from Sellora, and who made it', 'table'],
   deals: ['Getting your deal calendar ready', 'Your products, their deals and what each deal did', 'table'],
   invguard: ['Checking your stock against your ads', 'Where ads are spending on products about to run out', 'table'],

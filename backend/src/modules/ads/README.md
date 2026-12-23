@@ -91,6 +91,7 @@ Apps Script runs five timers for the ads screens. They come here in four parts: 
 | `ent` (AdsEntities.gs `entTick`) | at 07:00 and 19:00 India time (by hand: `adsjobs ent` = `entRunNow`) | per brand eight Sponsored Products lists: keywords, targets, the four kinds of negative, campaigns, ad groups; and (UI 5, 17 Dec 2026, Sellora only) the portfolio names, `POST /portfolios/list` | cache `adEntities` (the Ads store), unchanged; and `adPortfolios` (main store: `{ v, at, err, d: { SP: { at, pf: { id: name }, cp: { campaignId: portfolioId } } } }`, side run: `side_adPortfolios`); no state | SHADOW |
 | `dec` (AdsDecide.gs `decStart` + `decTick`) | every 10 minutes; a pass a day at the first tick at or after 15:00 India time, or after `--reset` | per brand three SUMMARY reports — search terms (`spSearchTerm`), targets (`spTargeting`), placements (`spCampaigns` by placement) — for two windows: settled (37 to 8 days ago) and recent (the last 7 days) | caches `stSettled`, `stRecent`, `tgtSettled`, `tgtRecent`, `plcSettled`, `plcRecent` (the Ads store, one brand replaced per report); state `DEC_STATE` | SHADOW |
 | `windows` (new, 22 Dec 2026: no Apps Script twin) | every 10 minutes; a pass a day at the first tick at or after 17:00 India time, or after `--reset` | dec's three SUMMARY reports per brand, for the last 14 days and for the last 60 (two parts of 30 days), both ending yesterday (Pacific): 18 reports, at most 6 asked a tick | caches `stD14`, `stD60`, `tgtD14`, `tgtD60`, `plcD14`, `plcD60` (the main store, one brand replaced at a time); state `WINDOWS_STATE` | NEW: LIVE only when its six names are in `MIRROR_SKIP`; no parity (`docs/fill-listing.md`) |
+| `budgets` (new, 23 Dec 2026: no Apps Script twin) | every 10 minutes; a pass a day at the first tick at or after 18:00 India time, or after `--reset` | per brand ONE DAILY report, `spCampaigns` by campaign, with the campaign's daily budget: the last 7 days up to yesterday (Pacific), 31 days the first time or after missed nights | cache `adBudgets` (the main store, one brand laid over at a time, 62 days kept); state `BUDGETS_STATE` | NEW: LIVE only when `adBudgets` is in `MIRROR_SKIP`; no parity (`docs/fill-listing.md`) |
 
 **The same ticks as Apps Script.** A tick works at most 4.5 minutes, saves where it got to after every step and stops; the
 next tick carries on. Kept on purpose (not one long run that resumes): the state after every step is exactly Apps
@@ -157,7 +158,7 @@ Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/a
 | Ads `POST /reporting/reports` types `spCampaigns`, `sbCampaigns`, `sdCampaigns` (DAILY, by campaign), `GET /reporting/reports/{id}`; SP `createReport` `GET_SALES_AND_TRAFFIC_REPORT` (by date, PARENT), `getReport`, `getReportDocument` | matchTick (13c); the same three Ads report types: the live job's `liveAdsTick_`, `liveAdsBackTick_` (11b-2, `modules/sales/timers/`) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ`, `SP_REPORT_TYPES_READ`, `SP_KNOWN_READS` |
 | Shopify Admin API `GET /orders.json` (Ridhi's store; core's `shopifyGet_`, which can only GET) | the nightly's shop step (11a) | `test/shopify-readonly.test.ts` |
 | Ads `POST /sp/keywords/list`, `/sp/targets/list`, `/sp/negativeKeywords/list`, `/sp/campaignNegativeKeywords/list`, `/sp/negativeTargets/list`, `/sp/campaignNegativeTargets/list`, `/sp/campaigns/list`, `/sp/adGroups/list` (POSTs that only list) | entTick (13d) | `ADS_KNOWN_READS` (`listSponsoredProducts…`; the first six named in 13d) |
-| Ads `POST /reporting/reports` types `spSearchTerm`, `spTargeting`, `spCampaigns` (SUMMARY; placements = `spCampaigns` by `campaignPlacement`), `GET /reporting/reports/{id}` | decTick (13d); winTick (22 Dec 2026, the 14- and 60-day windows) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
+| Ads `POST /reporting/reports` types `spSearchTerm`, `spTargeting`, `spCampaigns` (SUMMARY; placements = `spCampaigns` by `campaignPlacement`), `GET /reporting/reports/{id}` | decTick (13d); winTick (22 Dec 2026, the 14- and 60-day windows); budTick (23 Dec 2026: `spCampaigns` DAILY by campaign, with `campaignBudgetAmount`) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
 
 The report download links (Ads and SP) are Amazon's own storage, fetched plain with none of our headers, as Apps Script does.
 
@@ -383,3 +384,18 @@ dec's own folds, optional columns, three tries and 6-hour limit. What is differe
 - One tick asks for at most 6 reports and stops at Amazon's first 429, because old Sellora uses the same Ads keys.
 Read only. No Apps Script function, so no parity. Code: `timers/windows.ts`; tests: `test/vishesh-windows.test.ts`, and the
 page's side in `frontend/tests/sellora-ad-windows-test.js`. Switching it on: `docs/fill-listing.md`.
+
+### NEW (23 Dec 2026): every campaign's budget and spend, every night — the timer `budgets`
+The Budgets page and the Overview's Out of budget card compare a campaign's spend with its daily budget. Amazon tells a budget
+only as it is now, so `budgets` writes it down every night. Cache `adBudgets`:
+`{ v, at, err, d: { SP: { at, from, to, days: [day, …], cp: { campaignId: [name, state, budget now, [spend per day], [budget per day or null]] } }, CPC } }`.
+- **The budget is written for the newest finished day alone, and never changed later.** Days before the first pass, and nights
+  that were missed, stay `null` (not known); the page counts only the days whose budget was saved.
+- **The spend is read again for 7 days** (Amazon takes back invalid clicks for some days) and replaced, never added twice. A day
+  Amazon has no row for yet is not written as $0.
+- **An empty report is not believed**: it counts as a failed try, and the brand keeps its last copy (`stale`, the reason in `err`).
+- Share used is not stored: it is spend ÷ budget of the same place in the two lists. Sponsored Products only.
+- 3 tries, given up after 6 hours, a tick ends at Amazon's first 429, as `windows`.
+Read only, two reports a night. No Apps Script function, so no parity. Code: `timers/budgets.ts`; tests:
+`test/vishesh-budgets.test.ts`, and the page's side in `frontend/tests/sellora-budgets-test.js`. Switching it on:
+`docs/fill-listing.md`.
