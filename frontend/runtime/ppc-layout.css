@@ -950,6 +950,22 @@ html.sx-on body.sx-ads .ovt-bar{display:inline-block;width:calc(100% - 58px);min
 html.sx-on body.sx-ads .ovt-bar i{display:block;height:100%;border-radius:inherit;background:var(--c)}
 html.sx-on body.sx-ads .ovt-ac b{margin:0 8px 0 12px}
 html.sx-on body.sx-ads .ovt-ac .ac-r{display:inline-block;width:110px;vertical-align:middle}
+/* a phone: each ad type is a block with its own labels, nothing to push sideways */
+@media (max-width:620px){
+  html.sx-on body.sx-ads .main table.ovt{display:block;min-width:0}
+  html.sx-on body.sx-ads .main table.ovt thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  html.sx-on body.sx-ads .main table.ovt tbody{display:block}
+  html.sx-on body.sx-ads .main table.ovt tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;padding:14px 0;border-top:1px solid var(--line)}
+  html.sx-on body.sx-ads .main table.ovt tbody tr.ovt-all{padding-bottom:0;border-top-color:color-mix(in srgb,var(--ink) 28%,var(--card))}
+  html.sx-on body.sx-ads .main table.ovt tbody tr :is(th,td){display:block;width:auto;padding:0;border:0;text-align:left}
+  html.sx-on body.sx-ads .main table.ovt tbody tr :is(th,.ovt-sh,.ovt-ac){grid-column:1/-1}
+  html.sx-on body.sx-ads .main table.ovt tbody tr .num{order:1;font-size:15px}
+  html.sx-on body.sx-ads .main table.ovt tbody tr .ovt-sh{order:2}
+  html.sx-on body.sx-ads .main table.ovt tbody tr .ovt-ac{order:3}
+  html.sx-on body.sx-ads .main table.ovt tbody tr.ovt-all .ovt-sh{display:none}
+  html.sx-on body.sx-ads .main table.ovt td::before{content:attr(data-l);display:block;margin-bottom:2px;font-size:12px;color:var(--muted)}
+  html.sx-on body.sx-ads .ovt-ac .ac-r{width:calc(100% - 140px)}
+}
 /* more charts: a fold, shut when the page opens */
 html.sx-on body.sx-ads .ovc-more{margin:var(--sx-gap) 0}
 html.sx-on body.sx-ads .ovc-more>summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:14px var(--sx-pad);border:1px solid var(--card-line);border-radius:var(--r-card);background:var(--card);
