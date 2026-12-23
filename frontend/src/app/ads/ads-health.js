@@ -1035,7 +1035,10 @@ const ADSH = (() => {
     el.innerHTML = `<div class="adt-sk-row"><div class="adt-sk-main" role="button" tabindex="0" data-go="list">`
       + `<span class="adt-sk-l">Potential Budget Recovery${skScope}<span class="adt-sk-per" title="Search Term Analysis's 30 days: days 8 to 37 ago, so every sale is in">30 days, final figures</span><span class="adx-i" title="${esc(tip)}">i</span></span>`
       + `<span class="adt-sk-vw">${big}</span><span class="adt-sk-sub" title="${esc(sub.replace(/<[^>]+>/g, ''))}">${N ? 'From Search Term Analysis' : sub}</span></div>`
-      + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="By the suggestions below · ${esc(recWin)}. The ad spend the Recommendation's suggestions below name as waste, by kind, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window.">Spend by Opportunity · last 30 days: ${rec}</span>${chips}</div></div>${asOfHtml(c)}`;
+      + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="By the suggestions below · ${esc(recWin)}. The ad spend the Recommendation's suggestions below name as waste, by kind, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window."><span class="adt-sk-recl">Spend by Opportunity · last 30 days:</span> ${rec}</span><span class="adt-sk-cl" style="display:contents">${chips}</span></div>`
+      // the new look (23 Dec 2026) keeps the card to one line: the reasons with the most money, how many more there are, and Review, which opens the rest
+      + `<button type="button" class="adt-sk-more" data-skopen="1" hidden></button><button type="button" class="adt-sk-review" data-skopen="1" aria-expanded="${!!HS.skOpen}" hidden>${HS.skOpen ? 'Close' : 'Review'}</button></div>${asOfHtml(c)}`;
+    el.classList.toggle('is-open', !!HS.skOpen);
     if (!el.dataset.wired) {
       el.dataset.wired = '1';
       const go = id => {
@@ -1049,6 +1052,14 @@ const ADSH = (() => {
       };
       el.addEventListener('click', e => {
         if (e.target.closest('.adx-i')) return;
+        if (e.target.closest('[data-skopen]')) {
+          HS.skOpen = !HS.skOpen;
+          el.classList.toggle('is-open', HS.skOpen);
+          const rv = el.querySelector('.adt-sk-review');
+          rv.setAttribute('aria-expanded', String(HS.skOpen));
+          rv.textContent = HS.skOpen ? 'Close' : 'Review';
+          return;
+        }
         const pz = e.target.closest('.adt-sk-pause');
         if (pz) {
           pzOpen(pz);

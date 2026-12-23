@@ -140,7 +140,8 @@
     trends: {
       card: '#paneTrends > .pk-controls', brand: ['#tBrand'],
       dates: ['#tRangeSeg^', '#tCustom'], when: '#tWhen', span: '#tSpan',
-      inline: ['#tGranDay^'], actions: ['#tRefresh'], menu: ['#tExport', '#tXl'], under: ['#tMsg'],
+      // (the new look, 18.: one row. By day, week, month or quarter is for the charts further down: in the ⋯ menu, with Refresh)
+      menu: ['#tGranDay^', '#tRefresh', '#tExport', '#tXl'], under: ['#tMsg'],
       now: ['#tHealth .adh-notes', '#paneTrends .adx-cmiss'],
       brief: [['#paneTrends .adx-ch-sub', 1], ['#paneTrends .adx-camp-head .ui-note', 1], ['#tHealth .adh-tt > small', 1]],
       notes: ['#tBoxes .adx-meta', '#paneTrends .adx-cfoot > span', '#tHealth .adh-foot > .adh-rest', '#tHealth .adh-foot > .adh-srcs'],
@@ -248,7 +249,25 @@
   const devOn = () => store(DEV_KEY) === '1';
   ROOT.classList.toggle('sx-dev', devOn());
 
+  /* ---------------------------------------------------------------- 12. five to seven columns a table (the new look, 23 Dec 2026)
+   * What each table leaves out the first time it is opened in this browser. It is the page kit's own column choice (core/page-kit.js,
+   * sellora.cols.<page>), written before the page reads it, and only where nobody chose yet: the Columns menu shows any of them again
+   * ("Show every column" too), and the Excel and CSV files always hold them all. */
+  const COLS0 = {
+    st: ['Clicks', 'CVR', 'CPC', 'Impr.', 'Path', 'Path · campaign and target', 'Campaign · ad group', 'Campaigns', 'ROAS', 'Judged from'],
+    'st-paths': ['CPC', 'Orders'],
+    ngram: ['Search terms', 'Clicks', 'No-order spend', 'CVR', 'Campaigns', 'Converting terms'],
+    plc: ['Clickshare', 'Clicks', 'Orders', 'CPC', 'CVR'],
+    invguard: ['FC transfer', 'Inbound', 'Campaigns', 'ACoS 7 d'],
+    ppch: ['By · device', 'Device'],
+    'deals-done': ['Days', 'Brand'],
+    'deals-hda': ['Days', 'Brand', 'Where from', 'Run by', 'Note'],
+  };
+  Object.keys(COLS0).forEach(p => { if (store('sellora.cols.' + p) == null) store('sellora.cols.' + p, JSON.stringify(COLS0[p])); });
+
   /* ---------------------------------------------------------------- small tools */
+  // A phone: the bar keeps the brand, ONE date button and ⋯ in its first row (18.; the CSS's 620 px).
+  const phone = () => { try { return window.matchMedia('(max-width:620px)').matches; } catch { return false; } };
   const $ = id => document.getElementById(id);
   const q = (s, r) => { try { return (r || document).querySelector(s); } catch { return null; } };
   const qa = (s, r) => { try { return [...(r || document).querySelectorAll(s)]; } catch { return []; } };
@@ -365,7 +384,8 @@
     wrap.__sxSpan = span || null;
     return wrap;
   }
-  const moreSrc = row => qa(BTNS, row).filter(b => !b.closest('.sx-dmore') && moreRank(b) > 0 && (!b.classList.contains('sx-soon') || devOn())).sort((a, b) => moreRank(a) - moreRank(b));
+  // (on a phone every range is under the one button: the row's own first, then More's)
+  const moreSrc = row => qa(BTNS, row).filter(b => !b.closest('.sx-dmore, .hide') && (moreRank(b) > 0 || phone()) && (!b.classList.contains('sx-soon') || devOn())).sort((a, b) => moreRank(a) - moreRank(b));
   function moreFill(row) {
     const wrap = q('.sx-dmore', row);
     if (!wrap) return;
@@ -376,7 +396,7 @@
     const on = all.find(isOn), picked = on && src.includes(on) ? (on.dataset.px ? 'Your own dates' : btnWords(on).name) : '';
     const o = span && !on ? span.options[span.selectedIndex] : null, mine = !!o && span.value === 'custom';
     const name = picked || (mine ? 'Your own dates' : o ? words(o) : ''), b = q('.sx-dmore-btn', wrap);
-    setText(b.firstChild, name || 'More');
+    setText(b.firstChild, name || (phone() ? 'Dates' : 'More'));
     toggle(b, 'on', !!name);
     setAttr(b, 'aria-label', name ? `More dates: ${name} is picked` : 'More dates');
     setHtml(q('.sx-dmore-list', wrap), src.map((x, i) => {
@@ -503,6 +523,53 @@
   }
   const paneOf = t => (t ? $('pane' + cap(t)) : null);
   const curTab = () => adsTabs().find(x => { const p = paneOf(x); return p && !p.classList.contains('hide'); }) || '';
+
+  /* ---------------------------------------------------------------- 18. the menu's four groups as drop-downs (the new look, 23 Dec 2026)
+   * While an Advertising page is on screen: Results, Optimise, Plan and Records open one at a time, the group of the page on view by itself.
+   * A shut group wears the count of its pages (Today's, on Results). On any other page the menu is as it always was: every mark below is
+   * taken off again. What an account may open stays core/access.js's: a group with no page to open does not show. */
+  let grpOpen = -1, grpTab = '';
+  const groups = () => qa('#secAds > .navcol');
+  function groupsMark(t) {
+    const G = groups();
+    if (!t) {
+      if (grpOpen === -1 && !grpTab) return;
+      grpOpen = -1;
+      grpTab = '';
+      G.forEach(c => {
+        const h = q('.navcol-h', c);
+        toggle(c, 'sx-shut', false);
+        ['role', 'tabindex', 'aria-expanded', 'aria-label', 'data-n'].forEach(a => setAttr(h, a, null));
+      });
+      return;
+    }
+    if (t !== grpTab) { grpTab = t; grpOpen = G.findIndex(c => q('#tab' + cap(t), c)); }
+    G.forEach((c, i) => {
+      const h = q('.navcol-h', c), open = i === grpOpen, name = words(h);
+      toggle(c, 'sx-shut', !open);
+      setAttr(h, 'role', 'button');
+      setAttr(h, 'tabindex', '0');
+      setAttr(h, 'aria-expanded', String(open));
+      const on = open ? [] : qa('.nav[data-n]:not(.hide)', c), n = on.reduce((s, x) => s + (numIn(x.dataset.n) || 0), 0);
+      setAttr(h, 'data-n', n ? (n > 99 ? '99+' : n) : null);
+      setAttr(h, 'aria-label', n ? `${name}, ${n} waiting` : null);
+    });
+  }
+  function groupPress(h) {
+    const i = groups().indexOf(h.parentElement);
+    grpOpen = grpOpen === i ? -2 : i;   // (-2: all four shut)
+    groupsMark(grpTab);
+    // the menu folded to icons: its floating panel grew, so it moves up until all of it is in the window
+    const sec = $('secAds'), r = sec.getBoundingClientRect(), over = r.bottom - (window.innerHeight - 8);
+    if (getComputedStyle(sec).position === 'fixed' && over > 0) sec.style.setProperty('--fly-top', Math.max(8, Math.round(r.top - over)) + 'px');
+  }
+  const groupHead = e => (document.body.classList.contains('sx-ads') && e.target.closest ? e.target.closest('#secAds .navcol-h[role="button"]') : null);
+  function groupsWire() {
+    const sec = $('secAds');
+    if (!sec) return;
+    sec.addEventListener('click', e => { const h = groupHead(e); if (h) { e.stopPropagation(); groupPress(h); } });
+    sec.addEventListener('keydown', e => { const h = e.key === 'Enter' || e.key === ' ' ? groupHead(e) : null; if (h) { e.preventDefault(); groupPress(h); } });
+  }
 
   /* ---------------------------------------------------------------- pop-ups and drawers */
   let openPop = null;                       // { pop, btn }
@@ -1024,7 +1091,7 @@
       [C.review, ...(C.menu || [])].forEach(s => {
         const el = s && pick(s);
         if (!el) return;
-        el.setAttribute('role', 'menuitem');
+        if (el.matches('button')) el.setAttribute('role', 'menuitem'); else el.classList.add('sx-menuset');
         menu.appendChild(el);
         if (s === C.review) { B.review = el; if ((C.menu || []).length) menu.appendChild(sepLine()); }
       });
@@ -1134,6 +1201,8 @@
       toggle(nb, 'hide', !n);
       setAttr(B.more, 'aria-label', 'More: ' + (C.views ? 'saved views, ' : '') + (B.review ? `review list${n ? ` (${n} waiting)` : ''}, ` : '') + 'export, Excel, settings');
     }
+    // 18. a second row only where the page has a search, filters or a switch of its own in the bar
+    toggle(B.bar, 'has-two', [...B.bar.firstChild.children].some(x => !x.matches('.sx-bpill, .sx-brand, .sx-src, .sx-brandsel, .hide') && !x.hidden && getComputedStyle(x).display !== 'none'));
     if (B.under) toggle(B.under, 'is-empty', ![...B.under.children].some(x => holds(x) && !x.classList.contains('sx-tohelp') && !x.classList.contains('sx-winonly')));
     // Dayparting's mode note goes into the mode's tip (the bar has no room for a sentence)
     if (t === 'daypart') { const n = $('dpModeNote'), s = $('dpModeSeg'); if (n && s) setAttr(s, 'title', words(n) || null); }
@@ -1268,6 +1337,17 @@
       const base = host.getAttribute('title') || '';
       if (!base.includes(t)) host.setAttribute('title', (base ? base + '\n' : '') + 'Dates: ' + t);
     });
+  }
+
+  /* ---------------------------------------------------------------- 18. the Overview's Potential Budget Recovery on one line
+   * The reasons stand in the order of their money (ads/ads-health.js); as many as fit show, the button after them says how many more. */
+  function stakeFit() {
+    const el = $('tStake'), b = q('.adt-sk-more', el);
+    if (!b || !shown(el)) return;
+    const all = qa('.adt-sk-cl > .adt-sk-chip', el), top = all.length ? all[0].offsetTop : 0;
+    const out = el.classList.contains('is-open') ? 0 : all.filter(c => c.offsetTop > top + 4).length;
+    setText(b, out ? `+${out} more` : '');
+    toggle(b, 'is-none', !out);
   }
 
   /* ---------------------------------------------------------------- 7. test leftovers */
@@ -1464,6 +1544,7 @@
       toggle(document.body, 'sx-ads', !!pane);
       if (document.body.dataset.sxTab !== t) document.body.dataset.sxTab = t;
       if (t !== lastTab) { popClose(); drawerClose(true); lastTab = t; }
+      groupsMark(pane ? t : '');
       devMarks(pane);
       if (!pane) return;
       if (PAGES[t] && PAGES[t].own) ppcnFit(pane); else build(t);
@@ -1474,6 +1555,7 @@
       targetLine(pane);
       notJudged(pane);
       scopes(pane);
+      if (t === 'trends') stakeFit();
       toHelp(t, pane);
       helpAgain(t, pane);
       skeletons(t, pane);
@@ -1519,6 +1601,7 @@
 
   function start() {
     noteStyles();
+    groupsWire();
     pass();
     new MutationObserver(changed).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-pressed', 'disabled'] });
     window.addEventListener('scroll', pinSoon, { passive: true });

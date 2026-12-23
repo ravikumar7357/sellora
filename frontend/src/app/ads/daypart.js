@@ -638,7 +638,7 @@ function renderDaypart() {
   DPX.prop = P;
   $('dpMain').innerHTML = dpBoxesHtml(A, L, P) + dpHeatHtml(A, L, P, sp) + dpStripHtml(A, L, sp)
     + dpEditorHtml(b) + dpPropHtml(b, P) + dpAmazonHtml(b);
-  if (typeof pkTableKit === 'function') pkTableKit('dpPropTable', { page: 'daypart', act: ['Change'] });   // Stage 6: the proposals' frame
+  if (typeof pkTableKit === 'function') pkTableKit('dpPropTable', { page: 'daypart', fit: true, act: ['Change'] });   // Stage 6: the proposals' frame
 }
 /* WHEN CUSTOMERS BUY (17 Dec 2026). On new Sellora's backend, with no hourly ad data yet, the tab shows the orders already in
  * new Sellora's Supabase by Pacific weekday × hour (?route=daypart:orders: backend/src/modules/ads/daypart-orders.ts). They

@@ -1557,3 +1557,312 @@ html.sx-on body.sx-ads .lnd-next button+.cb-why{margin-top:4px}
   html.sx-on body.sx-ads .cb-btns .sta-linkbtn{order:3;flex:1 0 100%;min-height:44px}
   html.sx-on body.sx-ads .cb-done{padding:16px 12px}
 }
+
+/* ================================================================ 18. THE NEW LOOK (PR 10, 23 Dec 2026: vishesh's pick, "light sky blue")
+ * The plan's look with Sellora's own menu, logo and words: a light sky blue menu whose four groups open one at a time, one row for the brand
+ * and the dates, boxes and cards with a clear edge, 54 px rows, one lime button a page, and a phone's own layout. While an Advertising page is
+ * on screen only: the colours are the theme's tokens given other values on body.sx-ads, so every other page keeps its white menu and its
+ * colours to the last pixel, and nothing in src/styles.css changed. Both themes: light, and the deep blue dark.
+ *   ink    navy (#07143D), quiet words #33497A, links and what is picked royal blue (#1C5DE2)
+ *   lime   #C9FF49 always with navy words on it: the menu's count and arrows, and the one button of the page (never a word in lime)
+ *   edges  1.5 px; corners 16 on boxes, 20 on cards */
+html.sx-on body.sx-ads{
+  --lime:#C9FF49;--lime-hi:#D7FF78;--on-lime:#07143D;--lime-line:#A9DD2C;--sm-onw:#fff;
+  --bg:#F3F7FE;--card-line:#B4C8EF;--ink:#07143D;--muted:#33497A;--faint:#4A5F8F;--line:#D9E4F7;--soft:#F5F8FF;--hover:#EAF2FE;--glass:rgba(243,247,254,.82);
+  --brand:#1C5DE2;--brand-bg:#E3ECFD;--brand-ink:#1A50C4;--chip:#E7EEFB;--chip-ink:#24386B;--shade:#0B2A66;
+  --ring:0 0 0 3px rgba(28,93,226,.24);--ring-line:#1C5DE2;--series-1:#1C5DE2;
+  --sh-1:0 1px 2px rgba(11,42,102,.05),0 8px 20px -14px rgba(11,42,102,.28);
+  --aur-1:rgba(80,179,255,.16);--aur-2:rgba(28,93,226,.10);--sx-ctl-line:#B4C8EF;--sx-edge:1.5px;
+  --sm-bg:#DDF0FF;--sm-open:#BFE2FE;--sm-pill:#C5E4FD;--sm-hover:#CDE8FE;--sm-ink:#07143D;--sm-txt:#1F3563;--sm-ic:#2F6DB5;--sm-line:#9CCBF3;--sm-raise:#fff;--sm-on:#1C5DE2}
+html.sx-on[data-theme="dark"] body.sx-ads{
+  --lime-line:#C9FF49;
+  --bg:#0A1230;--card:#111C44;--card-line:#2A4180;--ink:#EAF0FF;--muted:#AEBEE6;--faint:#98A9D6;--line:#223468;--soft:#0E183C;--hover:#1A2A5C;--input:#0C1638;--raise:#2A3F80;--glass:rgba(10,18,48,.82);
+  --brand:#5C8DF5;--brand-bg:#1B2F6B;--brand-ink:#A5C2FF;--on-brand:#07143D;--chip:#1C2C60;--chip-ink:#D3DEFA;--shade:#000;
+  --accent-bg:#123D3B;--bad-bg:#3B2140;--act-bg:#3A2A38;--rev-bg:#363632;
+  --ring:0 0 0 3px rgba(92,141,245,.34);--ring-line:#5C8DF5;--series-1:#5C8DF5;--sh-1:none;
+  --aur-1:rgba(28,93,226,.22);--aur-2:rgba(80,179,255,.10);--sx-ctl-line:#34508F;
+  --sm-bg:#0D1B4A;--sm-open:#1A2F70;--sm-pill:#14255C;--sm-hover:#16296A;--sm-ink:#F1F6FF;--sm-txt:#C3D5F7;--sm-ic:#7DB8F5;--sm-line:#27407F;--sm-raise:#2B4797;--sm-on:#1C5DE2}
+@media (prefers-color-scheme:dark){   /* the same, for a dark computer when nobody has chosen */
+  html.sx-on:not([data-theme="light"]) body.sx-ads{
+  --lime-line:#C9FF49;
+  --bg:#0A1230;--card:#111C44;--card-line:#2A4180;--ink:#EAF0FF;--muted:#AEBEE6;--faint:#98A9D6;--line:#223468;--soft:#0E183C;--hover:#1A2A5C;--input:#0C1638;--raise:#2A3F80;--glass:rgba(10,18,48,.82);
+  --brand:#5C8DF5;--brand-bg:#1B2F6B;--brand-ink:#A5C2FF;--on-brand:#07143D;--chip:#1C2C60;--chip-ink:#D3DEFA;--shade:#000;
+  --accent-bg:#123D3B;--bad-bg:#3B2140;--act-bg:#3A2A38;--rev-bg:#363632;
+  --ring:0 0 0 3px rgba(92,141,245,.34);--ring-line:#5C8DF5;--series-1:#5C8DF5;--sh-1:none;
+  --aur-1:rgba(28,93,226,.22);--aur-2:rgba(80,179,255,.10);--sx-ctl-line:#34508F;
+  --sm-bg:#0D1B4A;--sm-open:#1A2F70;--sm-pill:#14255C;--sm-hover:#16296A;--sm-ink:#F1F6FF;--sm-txt:#C3D5F7;--sm-ic:#7DB8F5;--sm-line:#27407F;--sm-raise:#2B4797;--sm-on:#1C5DE2}
+}
+/* the Overview's measures, one colour each, in its boxes and its charts: spend green, ad sales royal blue, all sales sky, organic teal, ACoS orange, TACoS purple */
+html.sx-on body.sx-ads #paneTrends{--adx-spend:#0F9560;--adx-adsales:#1C5DE2;--adx-sales:#1F8FE0;--adx-org:#0C8C7F;--adx-acos:#C2550C;--adx-tacos:#6A3FC4}
+html.sx-on[data-theme="dark"] body.sx-ads #paneTrends{--adx-spend:#4ADE80;--adx-adsales:#7AA5FF;--adx-sales:#50B3FF;--adx-org:#2DD4BF;--adx-acos:#FB923C;--adx-tacos:#B79BFA}
+@media (prefers-color-scheme:dark){html.sx-on:not([data-theme="light"]) body.sx-ads #paneTrends{--adx-spend:#4ADE80;--adx-adsales:#7AA5FF;--adx-sales:#50B3FF;--adx-org:#2DD4BF;--adx-acos:#FB923C;--adx-tacos:#B79BFA}}
+
+/* ---- the menu: the theme's own names, other colours, for the sidebar alone ---- */
+html.sx-on body.sx-ads #sideNav{--card:var(--sm-bg);--ink:var(--sm-ink);--muted:var(--sm-txt);--faint:var(--sm-txt);--line:var(--sm-line);--hover:var(--sm-hover);--raise:var(--sm-raise);--card-line:var(--sm-line)}
+html.sx-on body.sx-ads #sideNav :is(.navgrp,.navdash)::before{background:var(--sm-ic)}
+html.sx-on body.sx-ads #sideNav .navgrp .caret{background:var(--sm-ic);opacity:1}
+html.sx-on body.sx-ads #sideNav :is(.navgrp.here,.navgrp.here:hover){background:var(--sm-open);color:var(--sm-ink);box-shadow:none}
+html.sx-on body.sx-ads #sideNav .navgrp.here::before{background:var(--sm-ink)}
+html.sx-on body.sx-ads #sideNav .ldpill{background:var(--sm-pill);border-color:transparent}
+html.sx-on body.sx-ads #sideNav .ldpill::before{background:var(--sm-raise)}
+/* the page on view: royal blue, white words, three lime arrows */
+html.sx-on body.sx-ads #sideNav :is(.nav.on,.nav.on:hover,a.nav.on:visited,a.nav.on:visited:hover){background:var(--sm-on);color:var(--sm-onw)}
+html.sx-on body.sx-ads #sideNav .nav-ghost{background:var(--sm-on)}
+html.sx-on body.sx-ads #sideNav :is(.nav.on.nav-glide,a.nav.on.nav-glide:visited){background:transparent;color:var(--sm-ink)}
+html.sx-on body.sx-ads #sideNav .nav.on::before{width:24px;height:12px;background:var(--lime);
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 2 4 4-4 4M10 2l4 4-4 4M17 2l4 4-4 4'/%3E%3C/svg%3E") center/contain no-repeat;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 2 4 4-4 4M10 2l4 4-4 4M17 2l4 4-4 4'/%3E%3C/svg%3E") center/contain no-repeat}
+html.sx-on body.sx-ads #sideNav .nav.on.nav-glide::before{opacity:0}
+/* what waits on Today: lime with navy figures, on the page, on its shut group and on Advertising while it is shut */
+html.sx-on body.sx-ads #sideNav :is(#secAds .nav,#grpAds)[data-n]::after{background:var(--lime);color:var(--on-lime)}
+/* the four groups: a line each, its arrow; the pages under the open one (ppc-layout.js groupsMark) */
+html.sx-on body.sx-ads #secAds{margin-left:12px;padding-left:8px}
+html.sx-on body.sx-ads #secAds .navcol{--gl-top:38px}
+html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]{display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:34px;margin:1px 0;padding:6px 14px 6px 10px;border-radius:10px;
+  font-size:13.5px;font-weight:600;line-height:18px;letter-spacing:0;text-transform:none;color:var(--sm-ink);cursor:pointer;user-select:none;-webkit-user-select:none}
+html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]:hover{background:var(--sm-hover)}
+html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]::before{content:none}
+html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"][data-n]::before{content:attr(data-n);order:2;margin-left:auto;min-width:24px;height:20px;padding:0 7px;box-sizing:border-box;border-radius:999px;background:var(--lime);color:var(--on-lime);
+  font-size:12px;font-weight:700;line-height:20px;text-align:center}
+html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]::after{content:"";order:3;margin-left:auto;flex:none;width:14px;height:14px;background:var(--sm-ic);transition:transform var(--mv-chevron,150ms) cubic-bezier(.2,.8,.2,1);
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat}
+html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"][data-n]::after{margin-left:0}
+html.sx-on body.sx-ads #secAds .navcol>.navcol-h[aria-expanded="true"]::after{transform:rotate(180deg)}
+html.sx-on body.sx-ads #secAds .navcol.sx-shut>.nav,html.sx-on body.sx-ads #secAds .navcol.sx-shut::before{display:none}
+@media (max-width:860px){html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]{min-height:44px}html.sx-on body.sx-ads #secAds .navcol{--gl-top:48px}html.sx-on body.sx-ads #secAds .nav{min-height:42px}}
+
+/* ---- the top: the dot's words in its colour ---- */
+html.sx-on body.sx-ads .sx-dot-btn.is-green .sx-dot-txt{color:var(--accent-ink);font-weight:600}
+html.sx-on body.sx-ads .sx-dot-btn.is-amber .sx-dot-txt{color:var(--rev-ink);font-weight:600}
+html.sx-on body.sx-ads .sx-dot-btn.is-red .sx-dot-txt{color:var(--bad-ink);font-weight:600}
+
+/* ---- the page: 32 px at the sides on a computer, 18 between cards ---- */
+@media (min-width:1181px){html.sx-on body.sx-ads .main{padding-left:32px;padding-right:32px}html.sx-on body.sx-ads .main>.topbar{margin-left:-32px;margin-right:-32px;padding-left:32px;padding-right:32px}}
+html.sx-on body.sx-ads .main{--sx-gap:24px}
+html.sx-on body.sx-ads :is(.sta-boxes,.adx-boxes,.sd-grid,.px-pcards,.ovc-row,.rsl-row){gap:18px}
+html.sx-on body.sx-ads :is(#paneSt,#panePpch) .sta-sum,html.sx-on body.sx-ads #paneCamp .camps-sum,html.sx-on body.sx-ads #stParts{gap:18px}
+
+/* ---- the bar: the brand, the dates and the days in words, then the page's button and ⋯; the search and the filters under them ---- */
+html.sx-on body.sx-ads :is(.sx-bar,#panePpcn .px-main>.px-card.px-toolbar){border:var(--sx-edge) solid var(--card-line);border-radius:18px;padding:8px 10px;gap:8px;align-items:center}
+html.sx-on body.sx-ads .sx-bar.has-dates{row-gap:8px}
+html.sx-on body.sx-ads .sx-bar.has-dates>.sx-bar-l{display:contents}
+html.sx-on body.sx-ads .sx-bar.has-dates>.sx-bar-l>*{order:6}
+html.sx-on body.sx-ads .sx-bar.has-dates>.sx-bar-l>.sx-bpill{order:1}
+html.sx-on body.sx-ads .sx-bar.has-dates>.sx-bar-l>.sx-search{order:7}
+html.sx-on body.sx-ads .sx-bar.has-dates>.sx-bar-l>.sx-fbtn{order:8}
+html.sx-on body.sx-ads .sx-bar.has-dates>.sx-dates{order:2;flex:1 1 0;min-width:320px;padding:0 0 0 14px;margin:0 0 0 6px;border-top:0;border-left:1px solid var(--line)}
+html.sx-on body.sx-ads .sx-bar.has-dates>.sx-bar-r{order:3;margin-left:auto}
+html.sx-on body.sx-ads .sx-bar.has-dates.has-two::after{content:"";order:5;flex:1 0 100%;height:0;border-top:1px solid var(--line)}
+html.sx-on body.sx-ads .sx-dates>svg{display:none}
+html.sx-on body.sx-ads .sx-dates :is(.seg,.sd-toggle),html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchips,html.sx-on body.sx-ads .sx-dates .sx-dmore{padding:0;background:none;box-shadow:none;border:0}
+html.sx-on body.sx-ads .sx-dates{gap:4px 6px}
+html.sx-on body.sx-ads .sx-bar .sx-dates :is(.segbtn,.sd-toggle button),html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip,html.sx-on :is(body.sx-ads,#panePpcn) .sx-dates .sx-dmore-btn{border-radius:10px;color:var(--muted)}
+html.sx-on body.sx-ads .sx-bar .sx-dates :is(.segbtn,.sd-toggle button):not(.on):not([aria-pressed="true"]):not(:disabled):hover,html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:not([aria-pressed="true"]):hover,
+html.sx-on :is(body.sx-ads,#panePpcn) .sx-dates .sx-dmore-btn:not(.on):is(:hover,[aria-expanded="true"]){background:var(--hover);color:var(--ink)}
+html.sx-on :is(body.sx-ads,#panePpcn) .sx-bpill{background:var(--chip)}
+html.sx-on :is(body.sx-ads,#panePpcn) .sx-bpill button.on{background:var(--ink);color:var(--card)}
+html.sx-on body.sx-ads .sx-bar .sx-inl{background:var(--chip)}
+html.sx-on body.sx-ads .sx-bar select.sx-inl,html.sx-on body.sx-ads .sx-bar .sx-inl:has(>select){background-color:var(--input)}
+html.sx-on body.sx-ads :is(.sx-fbtn,.sx-more-btn,.sx-act){border-radius:12px}
+/* Product Performance's own bar (ppc-new.js): the same two rows */
+html.sx-on body.sx-ads #panePpcn .px-main>.px-card.px-toolbar:has(>.sx-dates){display:flex;flex-wrap:wrap}
+html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb{display:contents}
+html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb>*{order:6}
+html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb>.sx-pxpill{order:1}
+html.sx-on body.sx-ads #panePpcn .px-toolbar>.sx-dates{order:2;flex:1 1 0;min-width:320px;margin:0 0 0 6px;padding:0 0 0 14px;border-top:0;border-left:1px solid var(--line)}
+html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb>.sx-px{order:3}
+html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)::after{content:"";display:block;order:5;flex:1 0 100%;height:0;border-top:1px solid var(--line)}
+/* a switch of the page in the ⋯ menu (the Overview's Day, Week, Month, Quarter): its name over it */
+html.sx-on body.sx-ads .sx-menu>.sx-menuset{display:flex;flex-wrap:wrap;gap:2px;height:auto;margin:0;padding:4px 6px 8px;background:none;border-radius:0;border-bottom:1px solid var(--line)}
+html.sx-on body.sx-ads .sx-menu>.sx-menuset::before{content:"The charts by";flex:1 0 100%;padding:2px 4px 6px;font-size:12px;font-weight:600;color:var(--muted)}
+html.sx-on body.sx-ads .sx-menu>.sx-menuset .segbtn{flex:1 1 auto;height:32px;padding:0 10px;border-radius:8px;color:var(--muted)}
+html.sx-on body.sx-ads .sx-menu>.sx-menuset .segbtn.on{background:var(--brand);color:var(--on-brand);box-shadow:none}
+
+/* ---- cards and boxes: a clear edge ---- */
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.card,.sd-card,.kpi,.yoy-sec,.adx-box,.sta-box,.camps-tile,.rsl-b,.ovc-more>summary),
+html.sx-on body.sx-ads #panePpcn .px-card:not(.px-toolbar),html.sx-on body.sx-ads :is(#paneSt,#panePpch) .sta-sum>div,html.sx-on body.sx-ads #paneYoy :is(.yoy-sec,.yoy-evcard){border-width:var(--sx-edge);border-color:var(--card-line)}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.card,.ovc-more>summary),html.sx-on body.sx-ads #panePpcn .px-card:not(.px-toolbar),html.sx-on body.sx-ads #paneYoy .yoy-sec{border-radius:20px}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,.sta-box) .adx-ic{width:30px;height:30px;border-radius:9px;border:1.5px solid var(--c);background:var(--card);color:var(--c)}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,.sta-box) .adx-ic svg{width:16px;height:16px}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(#tBoxes,#stBoxes,#ngBoxes,#budBoxes,#cbBoxes) .adx-l{gap:10px;font-size:13px;color:var(--ink)}
+html.sx-on body.sx-ads .main>[id^="pane"] .sta-seg-on,html.sx-on body.sx-ads .main>[id^="pane"] .sta-thead .segbtn.on,html.sx-on body.sx-ads .main>[id^="pane"] :is(#stViewSeg,#ppchViewSeg,#cbTabs,.camps-sets) .segbtn.on{background:var(--brand);color:var(--on-brand);box-shadow:none}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(#stViewSeg,#ppchViewSeg,#cbTabs,.camps-sets){background:var(--chip)}
+html.sx-on body.sx-ads .camps-pick{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+/* links on these pages are the brand's blue */
+html.sx-on body.sx-ads :is(.adt-sk-see,.ovf-f .adt-sk-see){color:var(--brand-ink);text-decoration:none}
+html.sx-on body.sx-ads :is(.adt-sk-see,.ovf-f .adt-sk-see):hover{text-decoration:underline}
+
+/* ---- the one lime button of a page ---- */
+html.sx-on body.sx-ads .main>[id^="pane"] :is(#tdyDl,#budPlanBtn,#dpUpBtn,#igBulkBtn,#dHdaAdd,#stPlanBtn,.adt-sk-review,.cb-btns .cb-dl):not(:disabled){background:var(--lime);color:var(--on-lime);border:1.5px solid var(--lime-line);box-shadow:none;font-weight:700}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(#tdyDl,#budPlanBtn,#dpUpBtn,#igBulkBtn,#dHdaAdd,#stPlanBtn,.adt-sk-review,.cb-btns .cb-dl):not(:disabled):hover{background:var(--lime-hi);color:var(--on-lime)}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(#tdyDl,#budPlanBtn,#dpUpBtn,#igBulkBtn,#dHdaAdd,#stPlanBtn,.adt-sk-review,.cb-btns .cb-dl):focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on body.sx-ads #tdyDl .sta-n{background:var(--on-lime);color:var(--lime)}
+
+/* ---- the Overview's six boxes ---- */
+html.sx-on body.sx-ads #tBoxes .adx-boxes{gap:18px}
+html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-box{overflow:visible;border-radius:16px;padding-bottom:0}
+html.sx-on body.sx-ads #tBoxes .adx-vs{display:none}   /* the bar says it once, and the box's tip */
+html.sx-on body.sx-ads #tBoxes .adx-box .adx-spark{align-self:stretch;width:auto;height:44px;margin:auto calc(-1*var(--sx-boxp,20px)) 0;border-radius:0 0 14px 14px;overflow:hidden}
+html.sx-on body.sx-ads #tBoxes .adx-box svg.adx-spark{width:calc(100% + 2*var(--sx-boxp,20px))}
+html.sx-on body.sx-ads #tBoxes .adx-box .ac-r.is-box{margin:auto 0 12px}
+/* ad spend brings ad sales, ad sales are part of all sales: an arrow between the first three */
+@media (min-width:1181px){
+  html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-main>.adx-box:nth-child(-n+2)::after{content:"";display:block;position:absolute;z-index:2;top:50%;left:auto;right:-26px;bottom:auto;width:34px;height:38px;margin-top:-26px;border-radius:0;opacity:1;pointer-events:none;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 38'%3E%3Cpath d='M17 1.5 32 10v18L17 36.5 2 28V10z' fill='%23fff' stroke='%23B4C8EF' stroke-width='1.5'/%3E%3Cpath d='m14 13 6 6-6 6' fill='none' stroke='%234F8A00' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+  html.sx-on[data-theme="dark"] body.sx-ads .main>[id^="pane"] #tBoxes .adx-main>.adx-box:nth-child(-n+2)::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 38'%3E%3Cpath d='M17 1.5 32 10v18L17 36.5 2 28V10z' fill='%23111C44' stroke='%232A4180' stroke-width='1.5'/%3E%3Cpath d='m14 13 6 6-6 6' fill='none' stroke='%23C9FF49' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+}
+@media (min-width:1181px) and (prefers-color-scheme:dark){html.sx-on:not([data-theme="light"]) body.sx-ads .main>[id^="pane"] #tBoxes .adx-main>.adx-box:nth-child(-n+2)::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 38'%3E%3Cpath d='M17 1.5 32 10v18L17 36.5 2 28V10z' fill='%23111C44' stroke='%232A4180' stroke-width='1.5'/%3E%3Cpath d='m14 13 6 6-6 6' fill='none' stroke='%23C9FF49' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}}
+@media (min-width:1181px) and (max-width:1560px){html.sx-on body.sx-ads #tBoxes .adx-main{gap:16px;--sx-boxp:14px}html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-main .adx-box{padding:16px 14px 0}}
+@media (min-width:1181px) and (max-width:1420px){html.sx-on body.sx-ads #tBoxes .adx-main{gap:14px;--sx-boxp:12px}html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-main .adx-box{padding:14px 12px 0}html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-main .adx-ic{width:26px;height:26px}}
+@media (max-width:760px){html.sx-on body.sx-ads #tBoxes .adx-boxes{gap:12px;--sx-boxp:14px}html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-box{padding:14px 14px 0}}
+
+/* ---- the Overview's Potential Budget Recovery: one line, and Review opens the rest (ads/ads-health.js) ---- */
+html.sx-on body.sx-ads #tStake{position:relative;padding:14px 20px 14px 24px !important}
+html.sx-on body.sx-ads #tStake::before{content:"";position:absolute;left:-1.5px;top:18px;bottom:18px;width:5px;border-radius:0 4px 4px 0;background:var(--bad)}
+html.sx-on body.sx-ads #tStake .adt-sk-row{flex-wrap:nowrap;gap:16px}
+html.sx-on body.sx-ads #tStake .adt-sk-main{flex:none;flex-wrap:nowrap;align-items:center;gap:14px}
+html.sx-on body.sx-ads #tStake .adt-sk-l{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;gap:0 6px;font-size:14px;font-weight:650;color:var(--ink)}
+html.sx-on body.sx-ads #tStake .adt-sk-per{grid-column:1/-1;grid-row:2;padding:0;background:none;font-size:12px;font-weight:500}
+html.sx-on body.sx-ads #tStake .adt-sk-chips{flex:1 1 0;flex-wrap:nowrap;align-items:center;gap:14px;min-width:0;padding-left:16px;border-left:1px solid var(--line)}
+html.sx-on body.sx-ads #tStake .adt-sk-rec{flex:none;font-size:14px;white-space:nowrap}
+html.sx-on body.sx-ads #tStake .adt-sk-recl{display:block;font-size:12px}
+html.sx-on body.sx-ads #tStake .adt-sk-cl{display:flex !important;flex:1 1 0;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-height:28px;overflow:hidden}
+html.sx-on body.sx-ads #tStake .adt-sk-chip{height:28px}
+html.sx-on body.sx-ads #tStake .adt-sk-review{display:inline-flex !important;align-items:center;justify-content:center;flex:none;height:38px;min-height:0;margin:0;padding:0 20px;border-radius:12px;font-size:14px;cursor:pointer}
+html.sx-on body.sx-ads #tStake .adt-sk-more{display:inline-flex !important;align-items:center;flex:none;height:28px;min-height:0;margin:0;padding:0 4px;border:0;background:none;color:var(--muted);font-size:13px;font-weight:600;box-shadow:none;cursor:pointer;white-space:nowrap}
+html.sx-on body.sx-ads #tStake .adt-sk-more:hover{color:var(--brand-ink)}
+html.sx-on body.sx-ads #tStake .adt-sk-more:focus-visible{outline:none;box-shadow:var(--ring);border-radius:6px}
+html.sx-on body.sx-ads #tStake .adt-sk-more.is-none{display:none !important}
+html.sx-on body.sx-ads #tStake:not(.is-open) :is(.adt-sk-sub,.pk-stake-chips,.pk-stake-chip,.adt-sk-see,.adt-sk-pause){display:none}
+html.sx-on body.sx-ads #tStake.is-open .adt-sk-row{flex-wrap:wrap}
+html.sx-on body.sx-ads #tStake.is-open .adt-sk-main{flex:1 1 auto;flex-wrap:wrap}
+html.sx-on body.sx-ads #tStake.is-open .adt-sk-chips{order:3;flex:1 0 100%;flex-wrap:wrap;padding:14px 0 0;border-left:0;border-top:1px solid var(--line)}
+html.sx-on body.sx-ads #tStake.is-open .adt-sk-cl{flex:1 1 360px;max-height:none;overflow:visible;gap:8px}
+@media (max-width:1100px){
+  html.sx-on body.sx-ads #tStake .adt-sk-rec{display:none}
+  html.sx-on body.sx-ads #tStake.is-open .adt-sk-rec{display:block}
+}
+@media (max-width:760px){
+  html.sx-on body.sx-ads #tStake{padding:14px 16px !important}
+  html.sx-on body.sx-ads #tStake .adt-sk-row{flex-wrap:wrap;gap:12px}
+  html.sx-on body.sx-ads #tStake .adt-sk-main{flex:1 1 0;min-width:0;justify-content:space-between}
+  html.sx-on body.sx-ads #tStake .adt-sk-chips{order:3;flex:1 0 100%;padding:0;border:0}
+  html.sx-on body.sx-ads #tStake .adt-sk-review{order:4;flex:1 0 100%;height:44px}
+  html.sx-on body.sx-ads #tStake .adt-sk-more{order:3}
+}
+
+/* ---- tables: 54 px rows, a quiet head, columns that share the width (core/grid.js o.fit) ---- */
+html.sx-on body.sx-ads .main>[id^="pane"] :is(#campsTable,#budTable,.cb-words,.cb-camps,.lnd-t,#igMain .ig-rows,#panePlc table.xl:not(#plxTable))>tbody>tr>td{height:54px;box-sizing:border-box}
+html.sx-on body.sx-ads .pkg.tabulator{border-color:var(--line);border-radius:14px}
+html.sx-on body.sx-ads .pkg.tabulator .tabulator-header,html.sx-on body.sx-ads .pkg.tabulator .tabulator-header .tabulator-frozen{background:var(--soft)}
+html.sx-on body.sx-ads .pkg.tabulator .tabulator-header{border-bottom:1px solid var(--line)}
+html.sx-on body.sx-ads .pkg-rowsbtn{display:none}   /* one height on these pages */
+/* two lines in a cell: a badge, then why; a button that has no room beside the words stands under them */
+html.sx-on body.sx-ads .pkg .tabulator-cell:not(.pkg-num):not(.pkg-first)>.pkg-c:not(.pkg-span){flex-wrap:wrap;align-content:center;gap:2px 6px;max-height:48px}
+html.sx-on body.sx-ads .pkg .tabulator-cell:not(.pkg-num):not(.pkg-first)>.pkg-c:not(.pkg-span)>:not(button):not(input):not(select):not(.ui-badge):not(.pkg-ctl):not(.pkg-ctlbox):not(.sta-btn):not(a){flex:1 1 84px}
+html.sx-on body.sx-ads .pkg .pkg-c .sta-btn{border-radius:10px}
+@media (min-width:621px){html.sx-on body.sx-ads #campsTable :is(td,th):not(.camps-name){white-space:nowrap}}
+
+/* ================================================================ 18b. A PHONE (620 px and under)
+ * The page's name whole, on two lines when it is long; one row for the brand, one date button (every range in it) and ⋯; the search under it in
+ * letters big enough that an iPhone does not zoom in; and a table is a list of cards, each figure under its name, with nothing to push sideways.
+ * The colour switch and ✨ are in the menu's foot and on a computer: a phone's top line keeps the name. */
+@media (max-width:620px){
+  html.sx-on body.sx-ads .main{padding-left:12px;padding-right:12px}
+  html.sx-on body.sx-ads .main>.topbar,html.sx-on.sx-scrolled body.sx-ads .main>.topbar{min-height:60px;height:auto;margin:0 -12px 10px;padding:6px 8px 6px 10px}
+  html.sx-on body.sx-ads .main>.topbar :is(h1,h2,#pageTitle),html.sx-on.sx-scrolled body.sx-ads .main>.topbar :is(h1,h2,#pageTitle){font-size:19px;line-height:1.2;white-space:normal;overflow:visible;text-overflow:clip;letter-spacing:-.01em}
+  html.sx-on body.sx-ads .main>.topbar :is(#themeBtn,#fxBtn){display:none}
+  html.sx-on body.sx-ads .main>.topbar .hamb{width:40px;height:40px}
+  /* the bar */
+  html.sx-on body.sx-ads :is(.sx-bar,.sx-bar.has-dates){flex-wrap:wrap;margin-bottom:14px;padding:8px;gap:8px;border-radius:16px}
+  html.sx-on body.sx-ads .sx-bar>:is(.sx-bar-l,.sx-bar-r,.sx-dates),html.sx-on body.sx-ads .sx-bar.has-dates>:is(.sx-bar-l,.sx-bar-r,.sx-dates){display:contents}
+  html.sx-on body.sx-ads .sx-bar .sx-bpill{order:1}
+  html.sx-on :is(body.sx-ads,#panePpcn) .sx-bpill{height:40px}
+  html.sx-on :is(body.sx-ads,#panePpcn) .sx-bpill button{min-width:0;height:34px;padding:0 11px}
+  html.sx-on body.sx-ads .sx-dates.hide>*{display:none !important}
+  html.sx-on body.sx-ads .sx-dates>:is(.seg,.sd-toggle,.px-dchips):not(:has(.sx-dmore)){display:none !important}
+  html.sx-on body.sx-ads .sx-dates .sta-fld:has(>:is(.seg,.sd-toggle)){display:none}
+  html.sx-on body.sx-ads .sx-dates>.sx-dmore{order:2;flex:1 1 0;min-width:0}
+  html.sx-on :is(body.sx-ads,#panePpcn) .sx-dates .sx-dmore-btn,html.sx-on :is(body.sx-ads,#panePpcn) .sx-dates .sx-dmore-btn.on{justify-content:space-between;width:100%;height:40px;padding:0 12px;border:1.5px solid var(--brand);border-radius:12px;background:var(--brand-bg);color:var(--brand-ink)}
+  html.sx-on .sx-dates .sx-dmore-btn>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  html.sx-on :is(body,#panePpcn) .sx-dmore-list>button{height:44px}
+  html.sx-on body.sx-ads .sx-bar .sx-more{order:3;margin-left:auto}
+  html.sx-on :is(body,#panePpcn) .sx-more-btn{width:40px;height:40px}
+  html.sx-on :is(body,#panePpcn) .sx-menu>button{height:44px}
+  html.sx-on body.sx-ads .sx-bar .sx-dates .sx-when{order:4;flex:1 0 100%;margin:0;padding:0 4px;font-size:12.5px}
+  html.sx-on body.sx-ads .sx-bar .sx-dates>:not(.seg):not(.sd-toggle):not(.sx-dmore):not(.sx-when):not(svg):not(.sx-src){order:5}
+  html.sx-on body.sx-ads .sx-bar.has-dates.has-two::after{content:none}
+  html.sx-on body.sx-ads .sx-bar .sx-inl{order:6;flex:1 0 100%;width:100%;min-height:40px}
+  html.sx-on body.sx-ads .sx-bar .sx-inl .segbtn{flex:1 1 auto;min-height:36px;padding-left:6px;padding-right:6px}
+  html.sx-on body.sx-ads .sx-bar .sx-search{order:7;flex:1 1 0 !important;max-width:none;min-width:0}
+  html.sx-on body.sx-ads .sx-bar .sx-search input,html.sx-on body.sx-ads .sx-bar input.sx-search{height:40px;min-height:40px;font-size:16px}
+  html.sx-on body.sx-ads .sx-bar .sx-fbtn{order:8;height:40px}
+  html.sx-on body.sx-ads .sx-bar .sx-act{order:9;flex:1 1 auto;height:42px;min-height:42px;justify-content:center}
+  html.sx-on body.sx-ads .sx-bar:not(.has-dates) .sx-act{order:2;flex:1 1 0;min-width:0;height:40px;min-height:40px;padding:0 8px;font-size:12.5px}
+  html.sx-on body.sx-ads[data-sx-tab="invguard"] .sx-bar{flex-wrap:wrap}
+  /* Product Performance's own bar, the same way */
+  html.sx-on body.sx-ads #panePpcn .px-main>.px-card.px-toolbar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;border-radius:16px}
+  html.sx-on body.sx-ads #panePpcn .px-toolbar>:is(.px-tb,.sx-dates){display:contents}
+  html.sx-on body.sx-ads #panePpcn .px-toolbar .sx-px{display:contents}
+  html.sx-on body.sx-ads #panePpcn .px-toolbar .sx-px .sx-more{order:3}
+  html.sx-on body.sx-ads #panePpcn .px-toolbar .sx-px .sx-fbtn{order:8;height:40px}
+  html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb>.px-search{order:7;flex:1 0 60%;height:40px}
+  html.sx-on body.sx-ads #panePpcn .px-toolbar .px-search input{font-size:16px}
+  html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)::after{content:none}
+  /* boxes: two a row where the figures have room */
+  html.sx-on body.sx-ads .main{--sx-gap:16px;--sx-pad:16px}
+  html.sx-on body.sx-ads :is(#stBoxes,#ngBoxes,#budBoxes .adx-boxes){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:12px}
+  html.sx-on body.sx-ads .main>[id^="pane"] :is(#stBoxes,#ngBoxes,#budBoxes) .adx-box{padding:14px}
+  html.sx-on body.sx-ads .main>[id^="pane"] :is(#stBoxes,#ngBoxes,#budBoxes) .adx-l{gap:8px;white-space:normal;line-height:16px}
+  html.sx-on body.sx-ads .main>[id^="pane"] :is(#stBoxes,#ngBoxes,#budBoxes) :is(.sta-big b,.adx-v>b){font-size:24px}
+  html.sx-on body.sx-ads :is(.sta-boxes,.adx-boxes,.sd-grid,.ovc-row,.rsl-row,#paneSt .sta-sum,#panePpch .sta-sum,#paneCamp .camps-sum){gap:12px}
+  html.sx-on body.sx-ads .main>[id^="pane"] :is(.card,.ovc-more>summary),html.sx-on body.sx-ads #panePpcn .px-card:not(.px-toolbar),html.sx-on body.sx-ads #paneYoy .yoy-sec{border-radius:16px}
+  html.sx-on body.sx-ads .main>[id^="pane"] .sta-tcard{padding:14px 12px}
+  html.sx-on body.sx-ads .main>[id^="pane"] .sta-tcard>.sta-thead{padding-left:4px;padding-right:4px}
+  /* a grid table: its head a row to sort by, its rows cards */
+  html.sx-on body.sx-ads .pkg.tabulator{border:0;border-radius:0;overflow:visible;background:none}
+  html.sx-on body.sx-ads .pkg .tabulator-header{width:auto !important;overflow:hidden;border:0;border-radius:12px}
+  html.sx-on body.sx-ads .pkg .tabulator-header .tabulator-header-contents{overflow-x:auto;scrollbar-width:none}
+  html.sx-on body.sx-ads .pkg .tabulator-header .tabulator-headers{display:flex;width:max-content;height:auto !important;min-width:100%}
+  html.sx-on body.sx-ads .pkg .tabulator-header .tabulator-col{position:static !important;width:auto !important;min-width:0 !important;height:40px !important;margin:0 !important;flex:none}
+  html.sx-on body.sx-ads .pkg .tabulator-header .tabulator-col .tabulator-col-title{white-space:nowrap}
+  html.sx-on body.sx-ads .pkg .tabulator-header .tabulator-col .tabulator-col-content{padding:12px 10px}
+  html.sx-on body.sx-ads .pkg :is(.tabulator-tableholder,.tabulator-footer,.tabulator-calcs-holder){overflow:visible !important;width:auto !important;height:auto !important;max-height:none !important;min-height:0 !important}
+  html.sx-on body.sx-ads .pkg :is(.tabulator-table){width:100% !important;min-width:0 !important;padding:0 !important;background:none}
+  html.sx-on body.sx-ads .pkg .tabulator-row:not(.pkg-row-full){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;width:auto !important;min-width:0 !important;height:auto !important;min-height:0;margin:10px 0 0;padding:12px;
+    border:1.5px solid var(--line);border-radius:14px;box-shadow:none;box-sizing:border-box}
+  html.sx-on body.sx-ads .pkg .tabulator-row.pkg-sel:not(.pkg-row-full){border-color:var(--brand)}
+  html.sx-on body.sx-ads .pkg .tabulator-row:not(.pkg-row-full)>.tabulator-cell{position:static !important;display:block;width:auto !important;min-width:0;height:auto !important;margin:0 !important;padding:0;border:0 !important;background:none;box-shadow:none;grid-column:1/-1;text-align:left}
+  html.sx-on body.sx-ads .pkg .tabulator-row:not(.pkg-row-full)>.tabulator-cell[style*="display: none"],html.sx-on body.sx-ads .pkg .tabulator-row>.tabulator-col-resize-handle{display:none}
+  html.sx-on body.sx-ads .pkg .tabulator-row:not(.pkg-row-full)>.tabulator-cell.pkg-num{grid-column:auto}
+  html.sx-on body.sx-ads .pkg .tabulator-row:not(.pkg-row-full)>.tabulator-cell.pkg-num::before{content:attr(data-l);display:block;margin-bottom:1px;font-size:12px;font-weight:400;color:var(--muted)}
+  html.sx-on body.sx-ads .pkg .pkg-num .pkg-c{justify-content:flex-start;text-align:left}
+  html.sx-on body.sx-ads .pkg .tabulator-cell>.pkg-c,html.sx-on body.sx-ads .pkg .tabulator-cell:not(.pkg-num):not(.pkg-first)>.pkg-c:not(.pkg-span){max-height:none;overflow:visible}
+  html.sx-on body.sx-ads .pkg .pkg-c.pkg-span{width:auto;max-width:100%;flex-wrap:wrap}
+  html.sx-on body.sx-ads .pkg .pkg-first .pkg-c,html.sx-on body.sx-ads .pkg .pkg-first .pkg-c>*{white-space:normal !important}
+  html.sx-on body.sx-ads .pkg .pkg-c button:not(.sta-linkbtn):not(.pk-copy):not(.sta-caret){min-height:36px}
+  html.sx-on body.sx-ads .pkg .tabulator-row.pkg-row-full{position:relative;display:block;width:auto !important;min-width:0 !important;height:auto !important;margin:10px 0 0}
+  html.sx-on body.sx-ads .pkg .tabulator-row.pkg-row-full>.tabulator-cell{display:none}
+  html.sx-on body.sx-ads .pkg .tabulator-row.pkg-row-full>.pkg-full{position:static;flex-wrap:wrap;padding:10px 12px;border-radius:12px}
+  html.sx-on body.sx-ads .pkg .tabulator-footer .tabulator-calcs-holder .tabulator-row{border:0;border-radius:14px;margin:10px 0 0}
+  html.sx-on body.sx-ads .pkg .tabulator-footer .tabulator-calcs-holder{border:0;background:none !important}
+  /* the page's own tables (Campaigns): the same cards */
+  html.sx-on body.sx-ads #campsTable,html.sx-on body.sx-ads #campsTable>:is(tbody,tfoot){display:block;min-width:0}
+  html.sx-on body.sx-ads #campsTable>thead{display:block;overflow-x:auto;scrollbar-width:none;border-radius:12px;background:var(--soft);transform:none}
+  html.sx-on body.sx-ads #campsTable>thead>tr{display:flex;width:max-content}
+  html.sx-on body.sx-ads #campsTable>thead>tr>th:not(.pk-colx){position:static;display:flex;align-items:center;min-width:0;max-width:none;height:40px;padding:0 10px;border:0;background:none;white-space:nowrap}
+  html.sx-on body.sx-ads #campsTable>thead>tr>th br,html.sx-on body.sx-ads #campsTable>thead .camps-rng{display:none}
+  html.sx-on body.sx-ads #campsTable>:is(tbody,tfoot)>tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin:10px 0 0;padding:12px;border:1.5px solid var(--line);border-radius:14px}
+  html.sx-on body.sx-ads #campsTable>:is(tbody,tfoot)>tr>td{display:block;height:auto;min-width:0;max-width:none;padding:0;border:0;background:none;text-align:left;white-space:normal}
+  html.sx-on body.sx-ads #campsTable>:is(tbody,tfoot)>tr>td.pk-colx{display:none}
+  html.sx-on body.sx-ads #campsTable>:is(tbody,tfoot)>tr>:is(td.camps-name,td.camps-nextc,td[colspan]){position:relative;left:auto !important;grid-column:1/-1;min-width:0;max-width:none;padding:0 0 6px}
+  html.sx-on body.sx-ads #campsTable>:is(tbody,tfoot)>tr>td[data-l]::before{content:attr(data-l);display:block;margin-bottom:1px;font-size:12px;font-weight:400;color:var(--muted)}
+  html.sx-on body.sx-ads #campsTable>:is(tbody,tfoot)>tr>td.camps-acosc{grid-column:span 2;order:3}
+  html.sx-on body.sx-ads #campsTable>tfoot>tr{background:var(--brand-bg);border-color:transparent}
+  html.sx-on body.sx-ads #campsTable .camps-bar{left:0;bottom:0;max-width:100%}
+  html.sx-on body.sx-ads .camps-pick,html.sx-on body.sx-ads .camps-sets{width:100%}
+  html.sx-on body.sx-ads .camps-sets .segbtn{flex:1 1 0;min-height:36px}
+  html.sx-on body.sx-ads #campsSets{flex:1 1 100%}
+}

@@ -607,7 +607,7 @@ function ngBoxes(cnt, f, M) {
     box('waste', 'var(--bad)', 'Burning Money', w.length, 'patterns', `${staMoney0(dw.sp)} spend in ${staInt(dw.n)} search term${dw.n === 1 ? '' : 's'}, each counted once · `
       + `${staInt(w.filter(g => g.wk === 'nosale').length)} no sales, ${staInt(w.filter(g => g.wk === 'be').length)} over break-even.`,
     brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from ' + STA_WIN30 : 'Reduce / Pause', sc + why)
-    + box('winner', 'var(--accent)', 'Worth Scaling', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Scale Up', sc)
+    + box('winner', 'var(--accent)', 'Worth Scaling', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Harvest the best term', sc)
     + box('mixed', 'var(--rev)', 'Mixed', cnt.mixed.length, 'patterns', mixQ, mixNo && !mixTgt ? 'Set a target ACoS' : 'Watch')
     + box('need', 'var(--brand)', 'Needs data', cnt.need.length, 'patterns', `Fewer than ${staInt(f.min)} clicks, or not conclusive yet.`, 'Wait for more clicks');
 }
@@ -688,7 +688,7 @@ function ngDraw(rows, f, M, solo) {
     + '</tbody>';
   staPager(rows.length, 'patterns', 'a term counts once for every pattern it holds, so the rows do not add up to the account', { pg: NGS.pg, size: NGS.pgSize, foot: ngFoot });
   staHeadTips('ngTable');
-  if (typeof pkTableKit === 'function') pkTableKit('ngTable', { page: 'ngram', act: ['Next step'], picker: 'ngCols' });   // Stage 6: the table's frame
+  if (typeof pkTableKit === 'function') pkTableKit('ngTable', { page: 'ngram', fit: true, act: ['Next step'], picker: 'ngCols' });   // Stage 6: the table's frame
   ngSelBar();
 }
 // The footer, with the last "Added …" note for 30 seconds.

@@ -27,6 +27,10 @@ const PKG_LIB = { v: '6.7.1', js: 'vendor/tabulator-6.7.1/tabulator.min.js', css
 const PKG_ROWS_KEY = 'sellora.grid.rows';   // 'compact' (36 px, the default) | 'comfortable' (40 px)
 const PKG_OFF_KEY = 'sellora.grid';         // 'off': every table as the page draws it
 const PKG_H = { compact: 36, comfortable: 40 };
+// o.fit (the Advertising pages' new look, 23 Dec 2026): the columns share the table's own width, so nothing is pushed off to the side, and a
+// row is 54 px, room for two lines. Every other page's tables are as before.
+const PKG_FIT = { row: 54, name: 200, act: 170, text: 120, num: 80 };
+const pkgRowH = G => (G && G.o && G.o.fit ? PKG_FIT.row : PKG_H[pkGridRowsMode()]);
 // Tables that keep the page's own drawing: Campaigns (UI 5) is its own drill-down table, with its own totals, sort
 // buttons and 500-row pages, and its links are clicked in place.
 const PKG_OWN = ['campsTable'];
@@ -226,7 +230,7 @@ function pkgRowsTop(G) {
   const el = hold || (G.t && G.t.parentElement);
   return el && el.getBoundingClientRect ? el.getBoundingClientRect().top + (hold ? 0 : 48) : 0;
 }
-const pkgNeedNow = (G, ahead) => pkGridNeed(pkgRowsTop(G), window.innerHeight || 800, PKG_H[pkGridRowsMode()], (G.all || []).length, ahead);
+const pkgNeedNow = (G, ahead) => pkGridNeed(pkgRowsTop(G), window.innerHeight || 800, pkgRowH(G), (G.all || []).length, ahead);
 // The next pages, while the screen is within PKG_AHEAD pages of the last row drawn: added below the rows drawn, one page at a
 // time (each in its own moment, so scrolling stays smooth) — or, when the screen is already past the last row drawn (a jump to
 // the end), every row down to it at once, so no empty space shows.
@@ -417,13 +421,19 @@ function pkgOptions(G, heads, hc, order, hidden, lead, mode, hasTot) {
       minWidth: pos < lead ? (heads[ci] ? 220 : 40) : 64, maxWidth: pos < lead ? 340 : act.includes(ci) ? 420 : 300,
       cssClass: [num ? 'pkg-num' : '', pos === lead - 1 ? 'pkg-first' : ''].filter(Boolean).join(' ') || undefined,
       titleFormatter: () => `<div class="pkg-h${pkgSorts(c) ? ' pkg-sorts' : ''}" data-pkg="h:${ci}">${c ? c.innerHTML : ''}</div>`,
-      formatter: cell => { const el = cell.getElement(), wide = (cell.getData() || {})['s' + ci] > 1; el.classList.toggle('pkg-over', !!wide); return cell.getValue() || ''; },
+      formatter: cell => { const el = cell.getElement(), wide = (cell.getData() || {})['s' + ci] > 1; el.classList.toggle('pkg-over', !!wide); el.dataset.l = heads[ci]; return cell.getValue() || ''; },
     };
-    if (hasTot) { col.bottomCalc = () => (G.tot && G.tot[ci] != null ? G.tot[ci] : ''); col.bottomCalcFormatter = cell => cell.getValue() || ''; }
+    if (hasTot) { col.bottomCalc = () => (G.tot && G.tot[ci] != null ? G.tot[ci] : ''); col.bottomCalcFormatter = cell => { cell.getElement().dataset.l = heads[ci]; return cell.getValue() || ''; }; }
+    if (G.o.fit) {
+      const tick = pos < lead && !heads[ci], name = pos < lead && !tick, a = act.includes(ci);
+      col.minWidth = tick ? 40 : name ? PKG_FIT.name : num ? PKG_FIT.num : a && heads[ci] !== 'Open' ? PKG_FIT.act : heads[ci] === 'Open' ? 80 : PKG_FIT.text;
+      if (tick) col.maxWidth = 40; else delete col.maxWidth;
+      col.widthGrow = name || (a && !num) ? 3 : num ? 1 : 2;
+    }
     return col;
   });
   return {
-    data: G.data, columns, index: '_i', layout: 'fitDataStretch', renderVertical: 'basic', rowHeight: PKG_H[mode],
+    data: G.data, columns, index: '_i', layout: G.o.fit ? 'fitColumns' : 'fitDataStretch', renderVertical: 'basic', rowHeight: G.o.fit ? PKG_FIT.row : PKG_H[mode],
     columnHeaderVertAlign: 'bottom', placeholder: '', movableColumns: false, headerVisible: true,
     rowFormatter: row => {
       const el = row.getElement(), d = row.getData();
@@ -502,7 +512,7 @@ function pkGridPin() {
     const line = pkgLine(host);
     const down = r.top < line && r.bottom - hh > line ? Math.min(line - r.top, room) : 0;
     // the totals come up only once a few rows of the table are on screen (never over its first row)
-    const up = r.bottom > vh && r.top + hh + fh + 3 * PKG_H[pkGridRowsMode()] < vh ? Math.min(r.bottom - vh, room - down) : 0;
+    const up = r.bottom > vh && r.top + hh + fh + 3 * pkgRowH(G) < vh ? Math.min(r.bottom - vh, room - down) : 0;
     if (head) { head.style.transform = down > 0 ? `translateY(${Math.round(down)}px)` : ''; head.classList.toggle('pkg-pinned', down > 0); }
     if (foot) { foot.style.transform = up > 0 ? `translateY(${-Math.round(up)}px)` : ''; foot.classList.toggle('pkg-pinned', up > 0); }
     // PAGING: scrolled near the last row drawn → the next pages (never in the same moment as a draw: the screen first)

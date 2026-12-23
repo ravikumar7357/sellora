@@ -2339,7 +2339,7 @@ function renderSt() {
   staHeadTips('stTable');
   // Stage 6: the table's frame — sticky header, first column and the action column (Next step / What to do: never hidden),
   // the Columns picker beside the title.
-  if (typeof pkTableKit === 'function') pkTableKit('stTable', { page: 'st', act: ['Next step', 'What to do'], picker: 'stCols', totals: staGridTot(), lead: ST_VIEW === 'paths' ? 2 : 1 });
+  if (typeof pkTableKit === 'function') pkTableKit('stTable', { page: ST_VIEW === 'paths' ? 'st-paths' : 'st', fit: true, act: ['Next step', 'What to do'], picker: 'stCols', totals: staGridTot(), lead: ST_VIEW === 'paths' ? 2 : 1 });
   staSelBar();
 }
 // UI 3: the totals row of the table (core/grid.js) — every row of the view after the filters (all pages, not only the 500
