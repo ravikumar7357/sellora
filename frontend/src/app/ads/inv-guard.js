@@ -705,14 +705,15 @@ const igAnyIn = (M, k) => { const v = igVisible(M)[k]; return !!v && igCountOf(v
 // The list on screen: the box picked, the list opened by hand, else the first with anything; '' = every list ("See every list").
 function igNow(M) {
   if (IG.box) return IG.box;
-  if (IG.every) return '';
+  if (IG.every || (IG.q || '').trim()) return '';                             // a search looks through every list, as before
   const k = String(IG.list || '').split('|')[1];
   if (k && IG_CARDS.some(c => c[0] === k)) return k;
   const V = igVisible(M);
-  return IG_TABS.find(t => igCountOf(V[t]) > 0) || 'oos';
+  // (filters that leave the three empty but not the others: every list, so what they found is on the page)
+  return IG_TABS.find(t => igCountOf(V[t]) > 0) || (IG_CARDS.some(c => !IG_TABS.includes(c[0]) && igCountOf(V[c[0]]) > 0) && JSON.stringify(IG.f) !== JSON.stringify(IG_F_DEF) ? '' : 'oos');
 }
-// Spend at risk and the watch list are answered by the product table, so it stands under the boxes then.
-const igTableFirst = () => IG.box === 'watch' || IG.box === 'risk';
+// Spend at risk, the watch list and a search are answered by the product table too, so it stands on the page then, not in its fold.
+const igTableFirst = () => IG.box === 'watch' || IG.box === 'risk' || !!(IG.q || '').trim();
 const igTableSeen = () => igTableFirst() || AF_OPEN.has('ig-products');
 const igTableKit = l => { IG.tableOn = true; if (typeof pkTableKit === 'function') l.forEach(([id, cols]) => pkTableKit(id, { page: 'invguard', fit: true, act: true, picker: cols })); };   // Stage 6: the table's frame
 const igFirstHtml = (M, now, lists) => igBoxesHtml(M, IG_TABS, now) + lists;

@@ -57,7 +57,7 @@ const PAGES = [
   ['ngram', 'N-Gram Analysis', '#ngBoxes [aria-pressed="true"]', {}],
   ['plc', 'Placement', '#panePlc .pkg .tabulator-row, #plxTable tbody tr', { 'plc-boxes': '#plxKpis', 'plc-nightly': '#plcTable, #plcWorst' }],
   ['daypart', 'Dayparting', '#paneDaypart .dp-hrs', { 'dp-week': '.dp-heat', 'dp-cal': '#dpCal' }],
-  ['invguard', 'Inventory Guard', '#igMain [data-igcard]', { 'ig-more': '[data-igbox="fc"]', 'ig-next': '.ig-fc', 'ig-products': '#igTableSP, #igTable' }],
+  ['invguard', 'Inventory Guard', '#igMain [data-igcard]', { 'ig-more': '[data-igbox="fc"]', 'ig-next': '.ig-fc', 'ig-products': '.pkg .tabulator-row, #igTableSP' }],
   ['deals', 'Deal Calendar', '#dPlanTable tbody tr', { 'deals-counts': '#dKpis' }],
   ['yoy', 'Live vs Last Year', '#yoyAns', { 'yoy-against': '#yoyAmzTbl', 'yoy-more': '#yoyCum', 'yoy-trend': '#yoyTrendChart' }],
   ['ppch', 'PPC History', '#panePpch .sta-tcard', { 'ppch-counts': '#ppchSum' }],
@@ -75,7 +75,7 @@ let H = null;
   await H.fresh();
   await H.send('Page.navigate', { url: H.BASE + '/#dash' });
   await H.signedIn();
-  const seen = s => `(() => { const e = [...document.querySelectorAll(${JSON.stringify(s)})].find(x => x.getClientRects().length && (!x.checkVisibility || x.checkVisibility({ contentVisibilityAuto: true, opacityProperty: false }))); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top + scrollY), Math.round(b.left), Math.round(b.right)]; })()`;
+  const seen = s => `(() => { const e = [...document.querySelectorAll(${JSON.stringify(s)})].find(x => x.getClientRects().length && (!x.checkVisibility || x.checkVisibility())); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top + scrollY), Math.round(b.left), Math.round(b.right)]; })()`;
 
   for (const [W, HH, dev] of [[1440, 900, 'computer'], [390, 844, 'phone']]) {
     console.log(`== the first screen on a ${dev} (${W} px) ==`);

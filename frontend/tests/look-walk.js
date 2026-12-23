@@ -74,6 +74,7 @@ SETS.all = [...SETS.a, ...SETS.b, ...SETS.c];
     await ev(`document.getElementById('noSlide') || document.head.insertAdjacentHTML('beforeend', '<style id="noSlide">#sideNav,#sideNav *{transition:none!important}</style>')`);
     await sleep(WAIT[t] || 1500);
     await ev(`document.querySelectorAll('.adx-reveal').forEach(e => e.classList.add('is-in')), window.dispatchEvent(new Event('resize'))`); await sleep(500); await still();
+    if (process.argv[6]) { await ev(`document.querySelectorAll('.main>[id^="pane"]:not(.hide) details.af-fold').forEach(d => { if (!d.open) d.querySelector('summary').click(); })`); await sleep(1500); }
     await fit(t);
     if (0) console.log('@@F ' + DEV + ' ROW ' + await ev(`(() => { const r = document.querySelector('.pkg .tabulator-row .plx-ctgt'); return r ? r.closest('.tabulator-row').outerHTML.slice(0, 1500) : 'none ' + (document.querySelector('.pkg .tabulator-row') || {}).outerHTML; })()`));
     await pic(t, { full: 1, max: PHONE ? 5200 : 3600 });

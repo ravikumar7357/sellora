@@ -279,6 +279,9 @@ if (require.main === module) (async () => {
   ok('…and with "All" again it is back on "Every list", closed', !/data-igitem=/.test(R.els.igMain.innerHTML) && cardsIn(R.els.igMain.innerHTML).length === 7);
   R.run(`IG.every = false; IG.list = ''; renderInvGuard();`);
   ok('…the filters cleared: the first screen again', R.els.igMain.innerHTML === H0);
+  R.run(`IG.q = 'b0a'; renderInvGuard();`);
+  ok('…a search looks through every list, not only the one that was open, and its products are in the table on the page', cardsIn(R.els.igMain.innerHTML).length === 7 && /<table id="igTable"/.test(R.els.igMain.innerHTML) && !/data-fold="ig-products"/.test(R.els.igMain.innerHTML));
+  R.run(`IG.q = ''; renderInvGuard();`);
   const H = openAll(R);
   ok('boxes, the seven cards, the forecast, the product table', ['Out of stock &amp; advertised', 'Low cover', 'In FC transfer', 'Ready to advertise', 'Back in stock', 'Overstock', 'Spend at risk'].every(w => H.includes(w))
     && /Campaign safety/.test(H) && /Next 14 days/.test(H) && /data-igsort="cover"/.test(H));

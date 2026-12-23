@@ -538,6 +538,9 @@ its page:
 | Live vs Last Year | "Today: 17% ahead of last year", the same boxes, long money short with the exact figure in its tip | the table beside the hours, the running total and the trend: folds |
 | PPC History | the list of changes | results of changes and the counts: under the list |
 
+CSV and Excel hold what is on screen, as they always did, so press All first for every pattern or every placement. A search on Inventory Guard
+looks through every list and every product.
+
 On a phone Deal Calendar's grid is a card a product with its weeks in it, and the charts of Live vs Last Year are drawn for the narrow window.
 `tests/first-screens-test.js`, `tests/sellora-ads-first-chrome-test.js`.
 

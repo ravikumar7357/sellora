@@ -1,1 +1,1 @@
-{"1": [["sellora-ads-first-chrome-test.js"]], "2": [["sellora-same-pages-chrome-test.js"]], "3": [["look-walk.js", "f", "pc", "light", "END"]], "4": [["look-walk.js", "f", "phone", "light", "END"]], "5": [["look-walk.js", "f", "phone", "dark", "END"]], "6": [["look-walk.js", "f", "pc", "dark", "END"]]}
+{"1": [["sellora-ads-first-chrome-test.js"]], "2": [["look-walk.js", "invguard,plc,yoy,daypart", "phone", "light", "OPEN", "open"]], "3": [["look-walk.js", "invguard,plc,yoy,daypart", "laptop", "light", "OPEN", "open"]]}
