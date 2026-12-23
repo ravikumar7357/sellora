@@ -129,6 +129,10 @@ let H = null;
     b = await box();
     const wide = await ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
     ok(`${w} px wide: nothing past the side, no figure cut, the cards ${w > 1000 ? 'side by side' : 'as the width allows'}`, wide <= 1 && b.every(c => !c.past && c.figs.every(f => !f.cut)) && (w <= 1000 || b[0].y === b[1].y) && (w !== 390 || b[1].y > b[0].y), { wide, b });
+    if (w === 390) {
+      const tabs = await ev(`[...document.querySelectorAll('#stViewSeg .segbtn')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect(); return { t: e.textContent.trim(), in: r.left >= 16 && r.right <= document.documentElement.clientWidth - 16 && q.left >= r.left && q.right <= r.right, h: Math.round(r.height) }; })`);
+      ok('…on a phone every tab is in view with its name whole, high enough for a finger', tabs.length === 5 && tabs.every(t => t.in && t.h >= 40), tabs);
+    }
     if (w === 390 || w === 1280) { await ev('window.scrollTo(0, 0)'); await shot('two-cards-' + w, true); }
   }
   await size(1440, 900);

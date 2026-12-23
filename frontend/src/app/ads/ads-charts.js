@@ -340,7 +340,7 @@ const ADSX = (() => {
       if (!keys.length || typeof adsKit !== 'function') return '';
       const a0 = periodStart(keys[0]), z0 = periodEnd(keys[keys.length - 1]), today = sdToday();
       const a = rg.from && rg.from > a0 ? rg.from : a0, z = [z0, rg.to || z0, today].sort()[0];
-      return [adsKit(() => pkWinTxt('calendar', a, z)), adsKit(() => pkBrandsTxt(brandsInView()))].filter(Boolean).join(' · ');
+      return [adsKit(() => pkWinTxt('', a, z)), adsKit(() => pkBrandsTxt(brandsInView()))].filter(Boolean).join(' · ');
     })();
     const boxOf = b => {
       if (b.k === 'sessions') return sessBox(b, a, finished, span);
