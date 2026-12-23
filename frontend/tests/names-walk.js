@@ -72,7 +72,7 @@ if (TAG === 'pics' || PHONE) STORE['adsSettings/CPC'] = { fallbackTgt: 30, fallb
     await all('st-all', null, { full: 1, max: 3000 });
     for (const v of ['burn', 'scale', 'paths', 'cp', 'waste', 'tscale', 'tall', 'new']) await step('st ' + v, async () => {
       if (v === 'waste') { await click('#stParts [data-part="tgt"]'); await sleep(700); }
-      await click(`#stViewSeg [data-v="${v}"]`); await sleep(900); await ev(`document.getElementById('stBoxes').scrollIntoView({ block: 'start' })`); await all('st-' + v); });
+      await click(`#stViewSeg [data-v="${v}"]`); await sleep(900); await ev(`document.getElementById('stBoxes').scrollIntoView({ block: 'start' })`); await all('st-' + v); if (v === 'paths' || v === 'waste') { await ev(`document.getElementById('stViewSeg').scrollIntoView({ block: 'center' })`); await pic('st-tabs-' + v); } });
     await step('st word', async () => { await click('#stParts [data-part="term"]'); await sleep(600); await click('#stViewSeg [data-v="burn"]'); await sleep(500); await click('#stBurnSeg [data-s="word"]'); await sleep(700); await say('st-burn-word'); });
     await step('st plan', async () => { await click('#stPlanBtn'); await sleep(2500); await say('st-plan', '#staModals'); await pic('st-plan'); await H.key('Escape'); await sleep(400); });
   });
