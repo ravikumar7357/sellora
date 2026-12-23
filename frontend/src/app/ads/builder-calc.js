@@ -12,7 +12,8 @@
  *   ready  (also inside Find or Test) passes every rule below
  * THE RULES (page 7 of the plan; the numbers are Search Term Analysis's own, STA): 3 orders and 10 clicks, ACoS at or under the target,
  * in season, no exact keyword running in the brand, not in another launch, short enough for a keyword, no name of the sister brand.
- * THE CAMPAIGNS of one product, all exact: a word with 10 or more orders gets its own, the others share one ("More good words").
+ * THE CAMPAIGNS of one product, all exact: a word with 10 or more orders gets its own, the others share one ("More good words"). That is the
+ * goal "Best words"; what the other three goals make: ads/builder-goals.js (PR 21).
  * START BID: today's cost a click plus 20%, never more than the target ACoS allows (cost a click × target ÷ its ACoS).
  * BUDGET: what the words cost a day now plus 20%, whole dollars up, at least $5 a campaign. A total typed for all of them is shared out by
  * the same weights. */
@@ -21,25 +22,33 @@ const CBC = {
   TGT: 35,            // the target ACoS while Lists & settings has none for the brand
   ROOM: 0.2, MIN_BUD: 5, SIZES: 4,
   STOCK_DAYS: 7,      // stock read longer ago than this says nothing about today
+  OWN_TGT: STA.BRAND_TGT,   // your own brand's name is judged against Sellora's limit for brand words, not the product's target
+  IDEAS: 10,          // words a new product's phrase campaign starts with
+  PHRASE: [2, 4],     // … of this many words: one word alone finds too much; Amazon takes a negative phrase of 4 at most
+  PAGES: 20,          // own product pages picked to begin with, half of them the product's own
 };
 // The reasons a word is not ready, in the order they are looked at: [key, short words, the whole sentence].
 const CB_WHY = [
   ['own', 'Own brand', 'It has your brand name in it: that is a goal of its own.'],
   ['win', 'Runs already', 'It has its own exact keyword running in this brand.'],
-  ['launch', 'In a launch', 'Another launch, or a change in the review list, gives it an exact keyword.'],
+  ['launch', 'In a launch', 'A draft, another launch, or a change in the review list has it already.'],
   ['product', 'Other product', 'Another product of the brand sells more with it.'],
-  ['sister', 'Sister brand', 'It has the other brand\'s name in it.'],
+  ['sister', 'Sister brand', 'It is your other brand\'s.'],
   ['orders', `Under ${CBC.ORDERS} orders`, 'Too few orders to be sure.'],
   ['clicks', `Under ${CBC.CLICKS} clicks`, 'Too few clicks to be sure.'],
   ['acos', 'ACoS too high', 'Its ACoS is over the target.'],
   ['season', 'Out of season', 'Its season is over, or has not started yet.'],
   ['long', 'Too long', `A keyword takes ${STA.KW.words} words and ${STA.KW.chars} characters at most.`],
+  ['one', 'One word', 'One word alone brings searches for many other things.'],
+  ['many', `Over ${CBC.PHRASE[1]} words`, 'So few searches hold all of it that it finds nothing new.'],
+  ['inside', 'Covered', 'Another word of this campaign is in it, so the ads show for it too.'],
+  ['mine', 'Your own', 'It is one of your own products: that is the goal Own brand.'],
   ['stale', 'Old figures', 'The brand\'s search terms are too old to judge.'],
   ['you', 'Not picked', 'It passes, but it is not picked.'],
 ];
 const cbWhyOf = k => CB_WHY.find(w => w[0] === k) || ['', '', ''];
 // Reasons a person can overrule in the build: a word with one of the others can not be added by hand.
-const CB_SOFT = ['orders', 'clicks', 'acos', 'season', 'product'];
+const CB_SOFT = ['orders', 'clicks', 'acos', 'season', 'product', 'one', 'many'];
 const cbCents = v => Math.floor(v * 100 + 1e-6) / 100;
 const cbOn = s => /^ENABLED$/i.test(String(s || ''));
 
@@ -57,12 +66,13 @@ function cbRunning(E) {
   });
   return m;
 }
-/** The words the open launches and "Add as exact" changes of the review list take already: Map brand|word → the item. A removed or undone
- *  one gives its words back; a test file takes none. */
-function cbTaken(items) {
+/** What the drafts, the open launches and the "Add as exact" changes of the review list take already: Map brand|key → the item (a word; a
+ *  product page or a new product: lnfKeys). A removed or undone one gives its words back; a test file takes none. mine: the draft on
+ *  screen, which does not stand in its own way. */
+function cbTaken(items, mine) {
   const m = new Map();
   (items || []).forEach(x => {
-    if (!x || ['removed', 'undone'].includes(x.status) || !(x.kind === 'launch' || (x.kind === 'exact' && x.status !== 'done'))) return;
+    if (!x || (mine && x.id === mine) || ['removed', 'undone'].includes(x.status) || !(x.kind === 'launch' || (x.kind === 'exact' && x.status !== 'done'))) return;
     staRlWords(x).forEach(k => { if (!m.has(k)) m.set(k, x); });
   });
   return m;
@@ -78,7 +88,7 @@ const cbTop = m => [...m].sort((p, q) => q[1].o - p[1].o || q[1].s - p[1].s || q
  * are too old to judge }.
  * A word: { k (brand|key), brand, t, o, c, sp, s, acos, cpc, day (cost a day), pk (the product that sells most with it), asin, fams (every
  * product: Map pk → { o, c, sp, s, asins }), kinds (what found it, most orders first), offx (it has an exact keyword, not running), cps (its
- * campaigns), box, tgt, why ('' = ready) }.
+ * campaigns), box, run (its own exact keyword is running), tgt, why ('' = ready) }.
  */
 function cbWords(o) {
   const W = new Map(), sold = new Set(), use = r => !r.asin && !r.bad && !!(r.tk || r.tl);
@@ -104,6 +114,7 @@ function cbWords(o) {
     // running: Amazon's record says so; without the record, an exact keyword that had clicks counts as running
     const win = run ? run.has(w.key) : exact;
     x.offx = exact && !win;
+    x.run = win;
     x.box = w.tags.has('brand') ? 'own' : win ? 'win' : kinds.includes('Phrase') ? 'test' : 'find';
     x.launch = o.taken.has(w.k);
     x.tgt = o.tgt(w.brand, x.pk);
@@ -114,10 +125,11 @@ function cbWords(o) {
   return out.sort(cbByOrders);
 }
 const cbByOrders = (p, q) => q.o - p.o || q.s - p.s || (p.t < q.t ? -1 : 1);
-// Why a word is not ready against a target ACoS ('' when it is). pk: the product it is looked at for (none: its own).
-function cbWhy(w, tgt, pk) {
+// Why a word is not ready against a target ACoS ('' when it is). pk: the product it is looked at for (none: its own). own: looked at for the
+// goal Own brand, which is made of the words the others leave out.
+function cbWhy(w, tgt, pk, own) {
   const t = lnfText(w.t);
-  return w.box === 'own' ? 'own' : w.box === 'win' ? 'win' : w.launch ? 'launch' : pk && pk !== w.pk ? 'product' : w.sister ? 'sister'
+  return w.box === 'own' && !own ? 'own' : w.box === 'win' || w.run ? 'win' : w.launch ? 'launch' : pk && pk !== w.pk ? 'product' : w.sister ? 'sister'
     : w.o < CBC.ORDERS ? 'orders' : w.c < CBC.CLICKS ? 'clicks' : !(w.acos <= tgt) ? 'acos' : w.season && !w.season.inSeason ? 'season'
       : !t || t.split(' ').length > STA.KW.words || t.length > STA.KW.chars ? 'long' : '';
 }
@@ -172,19 +184,31 @@ function cbShare(total, base) {
   return out;
 }
 /**
- * The campaigns. o: { words: the words in it, prod (its name in the campaigns), asin, tgt, taken: the names in use at Amazon (lower case),
- * bids: { word → bid }, buds: { campaign key → budget }, total: a budget for all of them, or null }.
- * → [{ key, own (one strong word), n, words: [{ w, t, bid }], day (what they cost a day now), bud, lo, hi (its bids) }].
+ * The campaigns of the goal "Best words". o: { words: the words in it, prod (its name in the campaigns), asin, tgt, taken: the names in use at
+ * Amazon (lower case), bids: { word → bid }, buds: { campaign key → budget }, total: a budget for all of them, or null }.
  */
 function cbCamps(o) {
-  const list = o.words.slice().sort(cbByOrders), own = list.filter(w => w.o >= CBC.OWN), rest = list.filter(w => w.o < CBC.OWN), used = new Set(o.taken || []);
-  const make = (key, ws, name) => {
-    const words = ws.map(w => ({ w, t: lnfText(w.t).toLowerCase(), bid: o.bids && o.bids[w.k] > 0 ? o.bids[w.k] : cbBid(w, o.tgt) })), bids = words.map(x => x.bid);
-    return { key, own: ws.length === 1, n: lnfName(o.prod, o.asin, 'Exact', name, used), label: name, words, day: ws.reduce((t, w) => t + w.day, 0), lo: Math.min(...bids), hi: Math.max(...bids) };
-  };
-  const C = own.map(w => make(w.k, [w], lnfText(w.t).toLowerCase()));
-  if (rest.length) C.push(make('rest', rest, rest.length === 1 ? lnfText(rest[0].t).toLowerCase() : 'More good words'));
-  const base = C.map(c => cbBud(c.day)), share = o.total > 0 ? cbShare(o.total, base) : base;
+  const list = o.words.slice().sort(cbByOrders), own = list.filter(w => w.o >= CBC.OWN), rest = list.filter(w => w.o < CBC.OWN), name = w => lnfText(w.t).toLowerCase();
+  return cbMake(o, own.map(w => ({ key: w.k, type: 'exact', name: name(w), words: [w], own: true }))
+    .concat(rest.length ? [{ key: 'rest', type: 'exact', name: rest.length === 1 ? name(rest[0]) : 'More good words', words: rest, own: rest.length === 1 }] : []));
+}
+/**
+ * Campaigns from their plans, for every goal: [{ key, type ('exact' | 'phrase' | 'auto' | 'product'), name (the last part of its name), title (on screen, when it
+ * is another), own (one strong word), words, pages, neg: what it blocks [{ t, mt }], bud (its budget while its words cost nothing yet), first: they cost this
+ * product nothing yet }].
+ * → [{ key, type, own, label, n (its name at Amazon), words: [{ w, t, bid }], pages: [{ w, a, bid }], neg, day (what they cost a day now), bud,
+ *      bid (an auto campaign's), lo, hi (its bids) }]. o.start: { type → the bid of a word or page that never had a click }.
+ */
+function cbMake(o, plans) {
+  const used = new Set(o.taken || []), typed = k => (o.bids && o.bids[k] > 0 ? o.bids[k] : 0), first = t => (o.start || {})[t] || STA.MIN_BID;
+  const C = plans.map(p => {
+    const bid = w => typed(w.k) || (w.cpc > 0 ? cbBid(w, o.tgt) : first(p.type));
+    const words = (p.words || []).map(w => ({ w, t: lnfText(w.t).toLowerCase(), bid: bid(w) })), pages = (p.pages || []).map(w => ({ w, a: w.a, bid: bid(w) }));
+    const all = words.concat(pages), bids = p.type === 'auto' ? [typed(p.key) || first('auto')] : all.map(x => x.bid);
+    return { key: p.key, type: p.type, own: !!p.own, n: lnfName(o.prod, o.asin, LNF_TYPES[p.type], p.name, used), label: p.title || p.name, words, pages, neg: p.neg || [], base: p.bud || 0,
+      day: p.first ? 0 : all.reduce((t, x) => t + (x.w.day || 0), 0), bid: bids[0], lo: Math.min(...bids), hi: Math.max(...bids) };
+  });
+  const base = C.map(c => (c.day > 0 || !c.base ? cbBud(c.day) : Math.max(CBC.MIN_BUD, c.base))), share = o.total > 0 ? cbShare(o.total, base) : base;
   C.forEach((c, i) => { c.bud = o.buds && o.buds[c.key] > 0 ? o.buds[c.key] : share[i]; });
   return C;
 }
@@ -196,29 +220,32 @@ function cbCover(units, perDay, age) {
 }
 /**
  * The three checks before a download: [{ k, t, ok: true | false | null (not known yet), why }].
- * o: { sizes: [{ name, days, shop: 'ok' | 'sup' | 'nobuy' | 'off' | 'unk', shopWhy }], stockAge (days; null: never read), reading (the listings are being read),
- * camps, running (Map, or null: Amazon's record is not read), taken (cbTaken), brand }.
+ * o: { goal, sizes: [{ name, days, units, shop: 'ok' | 'sup' | 'nobuy' | 'off' | 'unk', shopWhy }], stockAge (days; null: never read), reading (the listings
+ * are being read), camps, running (Map, or null: Amazon's record is not read), taken (cbTaken), brand, pk, paged: the pages this product's ads
+ * are on already (Set), quiet: { min: units a size needs that has sold nothing yet } — a new product has no days of stock to work out }.
  */
 function cbChecks(o) {
   const S = o.sizes, n = l => `${l.length} of ${S.length} size${S.length === 1 ? '' : 's'}`, names = l => l.slice(0, 3).map(x => x.name).join(', ') + (l.length > 3 ? '…' : '');
-  const low = S.filter(x => x.days != null && x.days < CBC.COVER), nd = S.filter(x => x.days == null);
+  const still = x => !!o.quiet && x.days == null && x.units >= o.quiet.min;
+  const low = S.filter(x => x.days != null && x.days < CBC.COVER), nd = S.filter(x => x.days == null && !still(x)), sold = S.filter(x => x.days != null);
   const old = o.stockAge == null || o.stockAge > CBC.STOCK_DAYS;
   const stock = !S.length ? [false, 'Pick at least one size.'] : old ? [null, o.stockAge == null ? 'The stock could not be read.' : `The stock was read ${o.stockAge} days ago: open Listing Health to read it again.`]
-    : low.length ? [false, `${n(low)} under ${CBC.COVER} days of stock: ${names(low)}.`] : nd.length ? [null, `Days of stock not known for ${names(nd)}.`]
-      : [true, `At least ${CBC.COVER} days of stock: the shortest has ${Math.min(...S.map(x => x.days))}.`];
+    : low.length ? [false, `${n(low)} under ${CBC.COVER} days of stock: ${names(low)}.`] : nd.length ? [null, o.quiet && nd.every(x => x.units != null) ? `Nothing sold yet and under ${o.quiet.min} units: ${names(nd)}.` : `Days of stock not known for ${names(nd)}.`]
+      : [true, sold.length ? `At least ${CBC.COVER} days of stock: the shortest has ${Math.min(...sold.map(x => x.days))}.` : `Nothing sold yet, and at least ${o.quiet.min} units of each size.`];
   const bad = S.filter(x => ['sup', 'nobuy', 'off'].includes(x.shop)), nk = S.filter(x => x.shop === 'unk' || !x.shop);
   const listing = !S.length ? [false, 'Pick at least one size.'] : bad.length ? [false, `${n(bad)} not for sale: ${names(bad)}.${bad[0].shopWhy ? ' ' + bad[0].shopWhy : ''}`]
     : nk.length ? [null, o.reading ? 'Reading the listings…' : `The listing status is not known for ${names(nk)}.`] : [true, 'Every size is for sale and in search.'];
-  const seen = new Set(), twice = [], runs = [], taken = [];
-  o.camps.forEach(c => c.words.forEach(x => {
-    const k = staWordKey(x.t);
-    if (seen.has(k)) twice.push(x.t);
+  // a word: no exact keyword of it in the brand, nor twice here; a page: not twice for the same product
+  const seen = new Set(), twice = [], runs = [], taken = [], look = (k, t, run) => {
+    if (seen.has(k)) twice.push(t);
     seen.add(k);
-    if (o.running && o.running.has(k)) runs.push(x.t);
-    if (o.taken.has(o.brand + '|' + k)) taken.push(x.t);
-  }));
-  const dbl = [...new Set(twice.concat(runs, taken))];
-  const words = !seen.size ? [false, 'There is no word in it yet.'] : dbl.length ? [false, `Already an exact keyword, or in another launch: ${dbl.slice(0, 3).join(', ')}${dbl.length > 3 ? '…' : ''}.`]
-    : !o.running ? [null, 'Amazon\'s list of keywords could not be read.'] : [true, 'No word has another exact keyword running in this brand.'];
-  return [['stock', 'In stock', stock], ['listing', 'Listing active', listing], ['words', 'No double words', words]].map(([k, t, [ok, why]]) => ({ k, t, ok, why }));
+    if (run) runs.push(t);
+    if (o.taken.has(o.brand + '|' + k)) taken.push(t);
+  };
+  o.camps.forEach(c => { c.words.forEach(x => { const k = staWordKey(x.t); look(k, x.t, !!o.running && o.running.has(k)); }); (c.pages || []).forEach(x => look(lnfPageKey(o.pk, x.a), x.a, !!o.paged && o.paged.has(x.a))); });
+  const pages = o.goal === 'rivals', dbl = [...new Set(twice.concat(runs, taken))], first = o.goal === 'new' && o.taken.has(o.brand + '|' + lnfNewKey(o.pk));
+  const words = first ? [false, 'A draft or another launch already makes this product\'s first campaigns.'] : !seen.size ? [false, pages ? 'There is no page in it yet.' : 'There is no word in it yet.']
+    : dbl.length ? [false, `${pages ? 'Your ads are there already, or another launch has it' : o.goal === 'own' ? 'Runs already, or is in another launch' : 'Already an exact keyword, or in another launch'}: ${dbl.slice(0, 3).join(', ')}${dbl.length > 3 ? '…' : ''}.`]
+      : !o.running ? [null, 'Amazon\'s list of keywords could not be read.'] : [true, pages ? 'This product has no other ad on these pages.' : 'No word has another exact keyword running in this brand.'];
+  return [['stock', 'In stock', stock], ['listing', 'Listing active', listing], ['words', pages ? 'No double pages' : 'No double words', words]].map(([k, t, [ok, why]]) => ({ k, t, ok, why }));
 }

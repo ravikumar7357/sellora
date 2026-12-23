@@ -37,6 +37,7 @@ Replenish / FabriCrush apps; it stays in Pricing-API and is not part of this mov
 - No GitHub workflow has a schedule that touches Sellora. `sellora-hosting.yml` and `sellora-backend.yml` run on push only. The only cron is `replenish-hosting.yml`, which is ERP.
 - The core files `rights-mirror.js`, `admin-access.js` and `access-design.js` are treated as "rights / access", so they go to Vansh. `stock-doc.js` writes `stock/{brand}` for the Replenish app.
 - Could not settle with certainty (marked "unclear" in Notes): FriBooks.gs (an inventory adapter used by sales and research readers); CreatorProbe.gs (an Ads-key probe, maybe for Content Creators); the `soImpFile` Shopify-import markup in `src/index.html` with no handler in src/app; `prime-ads.json`, which nothing references now. **Settled 8 Dec (batch 13c):** AmazonMatch.gs (and its timer and caches) is ads, owner Vishesh; sales reads its caches (sales-check.js, sales-charts.js).
+- **23 Dec 2026, the ads group (table 1):** three files more, all Vishesh's and NEW: `builder-goals`, `launched-calc` and `launched` (Advertising › Campaign builder: the other goals, the team's drafts and what became of a launch). 43 files in all.
 - No secret values, spreadsheet IDs, project IDs or keys are written here. Only Script Property **names** appear.
 
 

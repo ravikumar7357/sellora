@@ -538,6 +538,23 @@ had one hidden view ("By target").
 
 `tests/sellora-ads-two-cards-test.js` (the sums and the rules), `tests/sellora-ads-two-cards-chrome-test.js` (with real clicks).
 
+**The Campaign builder's other goals, drafts and Launched (23 Dec 2026, PR 21 of the Advertising plan):** the page of the table above
+(Advertising › Optimise → Campaign builder), its second part.
+
+- **Four goals.** Best words is PR 20's. **New product** (stock, no ads running): an auto and a phrase campaign, each phrase word blocked
+  in the auto one from day 1. **Own brand**: the searches with your brand's name, and your own product pages, judged against Sellora's
+  50% for brand words. **Rivals**: the pages of the ASINs or Amazon links typed. The rules are in `src/app/ads/builder-goals.js`
+  (no page), the kinds of row Amazon gets in `LNF_ROWS` of `launch-file.js`: one place to correct a kind Amazon refuses.
+- **Save draft** keeps a build for the whole team: a launch in `adsActions` with the status `draft` and what was typed (`draft`, lists of
+  pairs, never a word as a field's name). Its words count as taken. It is on no tab of the review list and not in PPC History until it is
+  sent; then the same item goes on. A deleted one is `removed`, with its content.
+- **Launched** (`src/app/ads/launched-calc.js`, no page, and `launched.js`): the drafts; every campaign made here, found by its name and
+  later by its ID (`cids`), with where it stands, its figures (`adCampDays` from its first day; until that is saved, the 30-day targets)
+  and no verdict in its first 30 days; and, once a new exact keyword has 3 orders, a negative for its word in the old campaigns of the
+  same product. That is an ordinary item of the review list (`lid`: the launch it came from), 60 a day a brand as everywhere.
+- **Address**: `#cbuild?tab=build&goal=new|own|rivals&p=&d=` (d: a draft) and `tab=launched`.
+- **Tests**: `tests/ads-builder-goals-test.js`, and the real clicks in `tests/sellora-ads-builder-chrome-test.js`.
+
 ## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 
 The menu is a column down the left on every page (`src/index.html` `#sideNav`; the looks in `src/styles.css` "THE

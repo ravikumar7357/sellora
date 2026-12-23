@@ -32,7 +32,7 @@ const PPCH_NONAME = 'not saved: on a shared login Sellora needs the name of the 
 const PPCH_GAP = 5000;
 // What each step did, as the page says it.
 const PPCH_VERB = {
-  added: 'Added to the review list', edited: 'Changed before approving', approved: 'Approved', unapproved: 'Un-approved', restored: 'Put back on the list',
+  drafted: 'Saved as a draft', 'draft-changed': 'Draft changed', added: 'Added to the review list', edited: 'Changed before approving', approved: 'Approved', unapproved: 'Un-approved', restored: 'Put back on the list',
   removed: 'Removed', 'taken-back': 'Taken back', 'cancelled-download': 'Download cancelled', downloaded: 'Downloaded in a bulk file',
   'downloaded-again': 'Downloaded again', 'seen-at-amazon': 'Seen at Amazon', 'apply-started': 'Apply started',
   'dry-run': 'Tried at Amazon (dry run)', applied: 'Applied at Amazon', 'apply-failed': 'Apply failed', undone: 'Undone',
@@ -256,7 +256,7 @@ function ppchAll() {
     const was = m.get(x.id);
     if (!was || (x.up || 0) >= (was.up || 0)) m.set(x.id, x);
   });
-  return [...m.values()];
+  return [...m.values()].filter(x => x.status !== 'draft' && !x.draft);   // (a draft of the Campaign builder is no change yet; a deleted one never was)
 }
 const ppchKind = x => (x.kind === 'exact' || x.kind === 'asinT' ? 'kw' : x.kind);
 const ppchKindLabel = k => (PPCH_KINDS.find(y => y[0] === k) || [k, k || '—'])[1];

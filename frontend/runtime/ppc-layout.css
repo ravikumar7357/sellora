@@ -1268,9 +1268,9 @@ html.sx-on body.sx-ads #paneSt .sta-bline span:last-child{margin-left:0}
 @media (max-width:1180px){html.sx-on body.sx-ads #stParts .sta-part-f{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:860px){html.sx-on body.sx-ads #stParts{grid-template-columns:minmax(0,1fr);gap:12px}}
 
-/* ================================================================ 17. CAMPAIGN BUILDER (PR 20, 23 Dec 2026: src/app/ads/builder.js)
- * Five boxes in a row, then one card: Words (a table) or Build (the steps on the left, the campaigns on the right, the checks and
- * the buttons under them). On a phone the boxes stand in twos, a table row is a small card with its figures named, and the
+/* ================================================================ 17. CAMPAIGN BUILDER (PR 20 and 21, 23 Dec 2026: src/app/ads/builder.js, launched.js)
+ * Five boxes in a row, then one card: Words (a table), Build (the steps on the left, the campaigns on the right, the checks and
+ * the buttons under them) or Launched (the drafts, the words to block, the campaigns made here). On a phone the boxes stand in twos, a table row is a small card with its figures named, and the
  * buttons are as wide as the screen. */
 html.sx-on body.sx-ads #paneCbuild{--cb-p:var(--sx-pad);--cb-line:color-mix(in srgb,var(--ink) 9%,var(--card))}
 html.sx-on body.sx-ads #paneCbuild :is(small,.ui-badge,th,.camps-sortbtn,.adx-i,.adx-note,.sta-n){font-size:12px}
@@ -1346,7 +1346,12 @@ html.sx-on body.sx-ads .cb-build{display:grid;grid-template-columns:minmax(280px
 html.sx-on body.sx-ads .cb-left{display:grid;align-content:start;gap:20px;padding:var(--cb-p);border-right:1px solid var(--cb-line)}
 html.sx-on body.sx-ads .cb-right{min-width:0;padding:16px 0}
 html.sx-on body.sx-ads .cb-step{min-width:0;margin:0}
-html.sx-on body.sx-ads .cb-goals{display:grid;gap:8px}
+html.sx-on body.sx-ads .cb-goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html.sx-on body.sx-ads .cb-pickp .cb-goals{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:20px}
+html.sx-on body.sx-ads .cb-left .cb-goal .adx-ic{display:none}
+html.sx-on body.sx-ads .cb-others{justify-items:start;margin-top:14px}
+html.sx-on body.sx-ads .cb-others select{width:100%;max-width:420px;margin:0}
+html.sx-on body.sx-ads .cb-note{margin:8px 0 0;font-size:13px;color:var(--act-ink)}
 html.sx-on body.sx-ads button.cb-goal{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:10px 12px;border:1px solid var(--cb-line);border-radius:var(--r-row);background:var(--card);color:var(--ink);font:inherit;text-align:left;box-shadow:none;cursor:pointer;--c:var(--brand)}
 html.sx-on body.sx-ads button.cb-goal.on{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand);background:var(--brand-bg)}
 html.sx-on body.sx-ads .cb-goal .adx-ic{background:color-mix(in srgb,var(--c) 15%,var(--card));color:var(--c)}
@@ -1396,6 +1401,17 @@ html.sx-on body.sx-ads .cb-wn{flex:1 1 auto;min-width:0;white-space:normal;overf
 html.sx-on body.sx-ads .cb-wn b{font-size:13px;font-weight:500}
 html.sx-on body.sx-ads .cb-wn small{display:block;color:var(--muted)}
 html.sx-on body.sx-ads .cb-now{padding:12px var(--cb-p) 0}
+html.sx-on body.sx-ads .cb-isdraft{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:var(--r-pill);background:var(--brand-bg);color:var(--brand-ink);font-size:12px;font-weight:600}
+html.sx-on body.sx-ads .cb-addrow{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;padding:0 var(--cb-p) 14px}
+html.sx-on body.sx-ads .cb-addrow .cb-in{flex:1 1 240px;max-width:440px;min-width:0}
+html.sx-on body.sx-ads .cb-addrow input{width:100%}
+html.sx-on body.sx-ads .cb-addrow button{flex:none;height:36px;min-height:36px;margin:0}
+html.sx-on body.sx-ads .cb-addrow small{flex:1 0 100%}
+html.sx-on body.sx-ads #paneCbuild .cb-w a{color:var(--brand-ink);text-decoration:none}
+html.sx-on body.sx-ads #paneCbuild .cb-w a:hover{text-decoration:underline;text-underline-offset:2px}
+html.sx-on body.sx-ads .cb-ptt{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-wrow td.cb-w{max-width:0}
+html.sx-on body.sx-ads #paneCbuild table.xl tr.cb-blocked td{height:auto;padding:10px var(--cb-p) 10px calc(var(--cb-p) + 12px);font-size:13px;white-space:normal;color:var(--muted)}
 html.sx-on body.sx-ads .cb-leftout{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px var(--cb-p) 0;font-size:13px;color:var(--muted)}
 html.sx-on body.sx-ads button.cb-chip{min-height:28px;margin:0;padding:4px 10px;border:0;border-radius:var(--r-pill);background:var(--hover);color:var(--ink);font-size:12.5px;font-weight:500;box-shadow:none}
 html.sx-on body.sx-ads button.cb-chip.on{background:var(--ink);color:var(--card)}
@@ -1421,7 +1437,34 @@ html.sx-on body.sx-ads .cb-done .cb-check svg{width:18px;height:18px}
 html.sx-on body.sx-ads .cb-done h3{margin:0;font-size:17px;font-weight:600}
 html.sx-on body.sx-ads .cb-done ol{margin:0;padding-left:20px;font-size:14px;line-height:1.7}
 html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
-@media (max-width:1340px){html.sx-on body.sx-ads #paneCbuild{--cb-p:16px}html.sx-on body.sx-ads #cbBoxes .adx-boxes{gap:12px}html.sx-on body.sx-ads #cbBoxes .adx-ic{display:none}html.sx-on body.sx-ads .cb-build{grid-template-columns:280px minmax(0,1fr)}
+/* Launched: the drafts as cards, the words to block as a list, the campaigns as a table */
+html.sx-on body.sx-ads .lnd{display:grid;gap:24px;padding:4px 0 6px}
+html.sx-on body.sx-ads .lnd-sec{min-width:0;margin:0}
+html.sx-on body.sx-ads .lnd-sec>:is(.cb-h,.cb-dim){padding:0 var(--cb-p)}
+html.sx-on body.sx-ads .cb-h>small{font-weight:400;color:var(--muted)}
+html.sx-on body.sx-ads .lnd-ds{padding:0 var(--cb-p)}
+html.sx-on body.sx-ads .lnd-d{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--cb-line);border-radius:var(--r-row)}
+html.sx-on body.sx-ads .cb-p.lnd-d>.lnd-db{display:grid;flex:none;justify-items:stretch;gap:4px;text-align:center}
+html.sx-on body.sx-ads .lnd-db button{margin:0}
+html.sx-on body.sx-ads .lnd-db .sta-linkbtn{padding:4px 2px;font-size:13px}
+html.sx-on body.sx-ads button.lnd-sure{color:var(--bad-ink);font-weight:600}
+html.sx-on body.sx-ads .lnd-w{flex-wrap:wrap}
+html.sx-on body.sx-ads .lnd-w .cb-wn{flex:1 1 200px}
+html.sx-on body.sx-ads .lnd-w>button{flex:none;margin:0}
+html.sx-on body.sx-ads .lnd-old{flex:1 0 100%;margin:0;padding:0 12px;border-radius:var(--r-row);background:var(--soft);list-style:none;font-size:13px}
+html.sx-on body.sx-ads .lnd-old span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+html.sx-on body.sx-ads .lnd-old small{display:block;color:var(--muted)}
+html.sx-on body.sx-ads .lnd-old em{flex:none;font-style:normal;color:var(--muted)}
+html.sx-on body.sx-ads .lnd-neg>button{margin:8px var(--cb-p) 0}
+html.sx-on body.sx-ads #paneCbuild table.lnd-t :is(td,th):first-child{padding-left:var(--cb-p)}
+html.sx-on body.sx-ads #paneCbuild table.lnd-t td.cb-w{width:34%}
+html.sx-on body.sx-ads #paneCbuild table.lnd-t td:is(.lnd-st,.lnd-next){white-space:normal}
+html.sx-on body.sx-ads .lnd-st small{display:block;margin-top:3px;color:var(--muted)}
+html.sx-on body.sx-ads .lnd-st .bud-bar{width:110px;height:4px;margin-top:6px}
+html.sx-on body.sx-ads .lnd-st .bud-bar>i{background:var(--brand)}
+html.sx-on body.sx-ads .lnd-next .cb-why{display:block;margin:0}
+html.sx-on body.sx-ads .lnd-next button+.cb-why{margin-top:4px}
+@media (max-width:1340px){html.sx-on body.sx-ads #paneCbuild{--cb-p:16px}html.sx-on body.sx-ads #cbBoxes .adx-boxes{gap:12px}html.sx-on body.sx-ads #cbBoxes .adx-ic{display:none}html.sx-on body.sx-ads .cb-build{grid-template-columns:280px minmax(0,1fr)}html.sx-on body.sx-ads .cb-left button.cb-goal{align-items:flex-start;padding:8px 10px}
   html.sx-on body.sx-ads #paneCbuild table.xl :is(td,th){padding-left:8px;padding-right:8px}
   /* (the campaign's name says its type: the room goes to the name) */
   html.sx-on body.sx-ads #paneCbuild table.cb-camps :is(th,td):nth-child(2){display:none}}
@@ -1437,7 +1480,7 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads #cbBoxes .bud-bar{margin-top:10px}
   html.sx-on body.sx-ads .cb-bar{flex-wrap:wrap;padding:12px var(--cb-p)}
   html.sx-on body.sx-ads #cbTabs{flex:1 1 auto;height:40px}
-  html.sx-on body.sx-ads #cbTabs .segbtn{flex:1 1 0;justify-content:center;text-align:center}
+  html.sx-on body.sx-ads #cbTabs .segbtn{flex:1 1 0;justify-content:center;padding-left:6px;padding-right:6px;text-align:center;white-space:nowrap}
   html.sx-on body.sx-ads .cb-tools{flex:1 0 100%;flex-wrap:wrap}
   html.sx-on body.sx-ads .cb-tools input{flex:1 0 100%}
   html.sx-on body.sx-ads .cb-tools select{flex:1 1 0}
@@ -1449,11 +1492,11 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads .cb-in .seg{height:auto}
   html.sx-on body.sx-ads .cb-in .seg .segbtn{min-height:40px}
   html.sx-on body.sx-ads #paneCbuild .cb-wrap{overflow:visible}
-  html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps),html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps) tbody{display:block}
-  html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps) tr{display:grid;gap:8px 10px;padding:12px;border-top:1px solid var(--cb-line)}
-  html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps) :is(tr,tr:hover)>td{display:block;width:auto;min-width:0;height:auto;padding:0;border:0;background:none;text-align:left}
-  html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps) td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;color:var(--muted)}
+  html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps,.lnd-t),html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps,.lnd-t) tbody{display:block}
+  html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps,.lnd-t) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps,.lnd-t) tr{display:grid;gap:8px 10px;padding:12px;border-top:1px solid var(--cb-line)}
+  html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps,.lnd-t) :is(tr,tr:hover)>td{display:block;width:auto;min-width:0;height:auto;padding:0;border:0;background:none;text-align:left}
+  html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps,.lnd-t) td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;color:var(--muted)}
   html.sx-on body.sx-ads #paneCbuild table.cb-words tr{grid-template-columns:28px repeat(3,minmax(0,1fr)) auto;align-items:start}
   html.sx-on body.sx-ads #paneCbuild table.cb-words tr.on{background:color-mix(in srgb,var(--brand) 7%,var(--card))}
   html.sx-on body.sx-ads #paneCbuild table.cb-words td.cb-tick{grid-column:1;grid-row:1}
@@ -1470,6 +1513,23 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads #paneCbuild table.cb-words tr.cb-none{grid-template-columns:minmax(0,1fr)}
   html.sx-on body.sx-ads .cb-why{display:block;margin:0 0 4px}
   html.sx-on body.sx-ads .cb-ps{grid-template-columns:minmax(0,1fr)}
+  html.sx-on body.sx-ads .cb-goals,html.sx-on body.sx-ads .cb-pickp .cb-goals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html.sx-on body.sx-ads button.cb-goal,html.sx-on body.sx-ads .cb-left button.cb-goal{align-items:center;min-height:60px;padding:10px}
+  html.sx-on body.sx-ads .cb-unit{display:none}
+  html.sx-on body.sx-ads .cb-goal .adx-ic{display:none}
+  html.sx-on body.sx-ads .cb-others select{max-width:none;height:44px;min-height:44px;font-size:16px}
+  html.sx-on body.sx-ads .cb-addrow button{height:44px;min-height:44px}
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-blocked{display:block}
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-blocked>td{padding:0}
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-wrow td.cb-w{max-width:none}
+  html.sx-on body.sx-ads #paneCbuild table.lnd-t tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+  html.sx-on body.sx-ads #paneCbuild table.lnd-t td:is(.cb-w,.lnd-st){grid-column:1/-1}
+  html.sx-on body.sx-ads #paneCbuild table.lnd-t td:nth-child(2){grid-column:1;grid-row:4}
+  html.sx-on body.sx-ads #paneCbuild table.lnd-t td.lnd-next{grid-column:2/-1;grid-row:4}
+  html.sx-on body.sx-ads .lnd-st small{display:inline-block;margin:0 0 0 8px}
+  html.sx-on body.sx-ads .lnd-st .bud-bar+small{display:block;margin:4px 0 0}
+  html.sx-on body.sx-ads :is(.lnd-db>button,.lnd-w>button,.lnd-next>button){min-height:44px;padding-left:14px;padding-right:14px}
+  html.sx-on body.sx-ads .lnd-neg>button{width:calc(100% - 2*var(--cb-p));min-height:48px}
   html.sx-on body.sx-ads .cb-left{padding:14px 12px}
   html.sx-on body.sx-ads .cb-right{padding:14px 0}
   html.sx-on body.sx-ads .cb-in input,html.sx-on body.sx-ads .cb-left .cb-inb input,html.sx-on body.sx-ads .cb-camps .cb-inb input,html.sx-on body.sx-ads .cb-wl .cb-inb input{height:44px;min-height:44px}
@@ -1479,8 +1539,8 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps tr{grid-template-columns:repeat(2,minmax(0,1fr)) 44px}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps td.cb-w{grid-column:1/3}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps td.cb-xc{grid-column:3;grid-row:1}
-  /* (every campaign is exact, and its name says so; the number of words stands beside the shared one's name) */
-  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow>td:nth-child(2),html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow.is-one>td:nth-child(3),html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow:not(.is-one)>td.cb-xc{display:none}
+  /* (a campaign's name says its type; the number of its words or pages stands beside the name of one that holds several) */
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow>td:nth-child(2),html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow:is(.is-one,.is-auto)>td:nth-child(3),html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow:not(.is-one)>td.cb-xc{display:none}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow>td:nth-child(3){grid-column:3;grid-row:1;text-align:right}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow>td:nth-child(4){grid-column:1;grid-row:2}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow>td:nth-child(5){grid-column:2/4;grid-row:2}
