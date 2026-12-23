@@ -61,14 +61,15 @@ function barFigs(C, id) {
   const N = C.run(`staNumbers('ALL')`);
   const $121 = '$' + Math.round(N.stake).toLocaleString('en-US');
   // Each page's own figure.
-  const stSum = strip(C.els.stSum.innerHTML), stBox = strip(C.els.stBoxes.innerHTML), stSub = strip(C.els.stSumSub.textContent || C.els.stSumSub.innerHTML);
+  // Search Term Analysis's two cards (23 Dec 2026): Search terms with Money at stake, Targeting with the brand totals.
+  const [stTerm, stTgt] = C.els.stParts.innerHTML.split('data-part="').slice(1).map(h => strip(h.slice(h.indexOf('>') + 1))), stBox = strip(C.els.stBoxes.innerHTML), stSub = strip(C.els.stSumSub.textContent || C.els.stSumSub.innerHTML);
   // UI 1: the Overview's long line ("Search Term Analysis · settled … · Burning money …") is the tip of its short one
   const ov = strip(C.els.tStake.innerHTML) + ' ' + ((/class="adt-sk-sub" title="([^"]*)"/.exec(C.els.tStake.innerHTML) || [])[1] || ''), ng = strip(C.els.ngSub.innerHTML || C.els.ngSub.textContent);
   const own = {
-    'Search Term Analysis · Money at stake': (/Money at stake(?: · [^$]*?)? (\$[\d,]+)/.exec(stSum) || [])[1],
+    'Search Term Analysis · Money at stake': (/Money at stake(?: · [^$]*?)? (\$[\d,]+)/.exec(stTerm) || [])[1],
     'Search Term Analysis · Burning money': (/Burning money(?: · [^$]*?)?(?: i)? (\$[\d,]+) on (\d+) term rows?/.exec(stBox) || []).slice(1).join(' on '),
     'Search Term Analysis · window': (/settled (\d+ \w+ – \d+ \w+)/.exec(stSub) || [])[1],
-    'Search Term Analysis · ad spend (brands added up)': (/Ad spend(?: · [^$]*?)? (\$[\d,]+)/.exec(stSum) || [])[1],
+    'Search Term Analysis · ad spend (brands added up)': (/Ad spend(?: · [^$]*?)? (\$[\d,]+)/.exec(stTgt) || [])[1],
     'Overview · Money at stake': (/Money at stake(?: · [^$]*?)? i (\$[\d,]+)/.exec(ov) || [])[1],
     'Overview · Burning money': (/Burning money (\$[\d,]+) on (\d+) term rows?/.exec(ov) || []).slice(1).join(' on '),
     'Overview · window': (/settled, days 8–37 · (\d+ \w+ – \d+ \w+)/.exec(ov) || [])[1],
@@ -94,15 +95,14 @@ function barFigs(C, id) {
   console.log('== 2. the figures recorded before the move are the same after it ==');
   // Recorded from these sample caches at the Part A commit (6a4309d7), before ads-numbers.js.
   const BEFORE = { stake: 121, prov: 0, burn: 121, burnN: 6, from: '2026-10-14', to: '2026-11-12', settled: true, win: 'settled, days 8–37',
-    stSum: 'Money at stake $121 each term counted once Ad spend $469 Ad sales $1,140 ACoS 41.1% Orders 53 Clicks 975 Term rows 14',
+    tgt: 'Ad spend $469 Ad sales $1,140 ACoS 41.1% Orders 53 Clicks 975', stake$: 'Money at stake $121 + $100 not judged',
     box: 'Burning money $121 on 6 term rows 3 with no sales, 3 above break-even.', chips: 'Next step · term rows All 6 · $121 Negative 2 · $39 Lower bid 4 · $82',
-    tgt: 'Target ACoS: Ridhi 30% · Cotton Print Club no target →' };
+    line: 'Target ACoS: Ridhi 30% · Cotton Print Club no target →' };
   ok('staNumbers: every field as before the move', ['stake', 'prov', 'burn', 'burnN', 'from', 'to', 'settled', 'win'].every(k => N[k] === BEFORE[k]), JSON.stringify(N));
   const unscope = t => t.replace(/ · (?:settled|calendar|last 30 days|today)[^$]*?(?= (?:i )?\$)/g, '').replace(/ i (?=\$)/g, ' ');
   // Stage 4: the small terms beside Money at stake; UI 1: as a chip, "+ $100 not judged" ("each term counted once" is in the tip)
-  const small = ' + $100 not judged';
-  ok('Search Term Analysis\'s strip, box, chips and target line: as before the move', unscope(stSum).startsWith(BEFORE.stSum.replace(' each term counted once', small)) && unscope(stBox).startsWith(BEFORE.box)
-    && strip(C.els.stActBar.innerHTML) === BEFORE.chips && strip(C.els.stCpTarget.textContent || '') === BEFORE.tgt, `${stSum.slice(0, 120)} | ${stBox.slice(0, 80)} | ${strip(C.els.stActBar.innerHTML)} | ${C.els.stCpTarget.textContent}`);
+  ok('Search Term Analysis\'s cards, box, chips and target line: the figures as before the move', stTgt.includes(BEFORE.tgt) && stTerm.includes(BEFORE.stake$) && unscope(stBox).startsWith(BEFORE.box)
+    && strip(C.els.stActBar.innerHTML) === BEFORE.chips && strip(C.els.stCpTarget.textContent || '') === BEFORE.line, `${stTerm} | ${stTgt} | ${stBox.slice(0, 80)} | ${strip(C.els.stActBar.innerHTML)} | ${C.els.stCpTarget.textContent}`);
 
   console.log('== 3. the "Data as of" bar ==');
   ok('every Ads page has it, the same', Object.values(seen).every(x => x.asof === ref.asof) && /Data as of Ridhi sales to 29 Nov · ads to 28 Nov Cotton Print Club sales to 29 Nov · ads to 28 Nov/.test(ref.asof), Object.values(seen).map(x => x.asof));

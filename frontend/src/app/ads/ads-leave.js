@@ -18,7 +18,7 @@
 const ADS_PARTS = {
   trends: ['tKpis', 'tBoxes', 'tHealth', 'tCharts', 'tBars', 'tCamp', 'tChart', 'tSide'],
   ppcn: [],                                        // the whole page is one drawing: its own pane is emptied (pxLeave)
-  st: ['stSum', 'stBoxes', 'stTable'],
+  st: ['stParts', 'stSum', 'stBoxes', 'stTable'],
   today: ['tdyMain'],
   camp: ['campsSum', 'campsTable'],
   ngram: ['ngBoxes', 'ngTable'],

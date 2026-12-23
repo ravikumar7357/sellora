@@ -201,4 +201,4 @@ if (typeof document !== 'undefined' && document && document.addEventListener) {
   document.addEventListener('click', e => { const b = e.target && e.target.closest ? e.target.closest('[data-mkshow]') : null; if (b) mkOpen(b.dataset.mkshow, b); });
 }
 // Search Term Analysis draws itself again after a change (its lists are made from the marks).
-mkOn(() => { if (!$('paneSt').classList.contains('hide')) renderSt(); });
+mkOn(() => { if (!$('paneSt').classList.contains('hide') && !adsKit(() => adsLoadShown('st'))) renderSt(); });   // under its loading screen it draws itself later

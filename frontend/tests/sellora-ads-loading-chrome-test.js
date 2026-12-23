@@ -111,6 +111,11 @@ let H = null;
     const last = `document.querySelector('#${paneOf(t)} .adl-steps li:last-child')`;
     const step = await until(`(() => { const a = document.querySelector('#${paneOf(t)} .adl'); return !!a && a.querySelectorAll('.adl-steps .is-done').length === ${t === 'plc' ? 6 : 5} && ${last}.className === 'is-now' && /14 and 60 days/.test(${last}.textContent); })()`, 6000, t).then(() => true, () => false);
     ok(`${t}, 60 days picked: every other step ticked, still waiting for "14 and 60 days"`, step, JSON.stringify(await state(t)));
+    if (t === 'st') {
+      // What comes in meanwhile (the put-away suggestions, the product titles) draws nothing: the page waits for the report picked.
+      await H.Hm(`MK.subs.forEach(f => f())`);
+      ok('st: the put-away suggestions coming in meanwhile do not end the loading screen', await ev(`!!document.querySelector('#${paneOf(t)} .adl')`));
+    }
     await gone(t);
     await sleep(200);
     ok(`${t}: opened on 60 days`, /60 days/.test(await ev(`(document.querySelector('#${bar} .on') || {}).textContent || ''`)), await ev(`document.getElementById('${bar}').textContent`));
