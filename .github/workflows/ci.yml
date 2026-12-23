@@ -6,9 +6,18 @@ jobs:
   pics:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        src: [branch, main]
+        n: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - if: matrix.src == 'main'
+        run: git checkout origin/main -- frontend/src frontend/runtime
       - run: node frontend/tests/stress.js

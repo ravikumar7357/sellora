@@ -79,13 +79,13 @@ let H = null;
 
 
   let bad = 0;
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 6; i++) {
     const ph = i % 2; await size(ph ? 390 : 1440, ph ? 844 : 900, !!ph);
     await ev(`localStorage.removeItem('sellora.folds')`).catch(() => {});
     await H.send('Page.navigate', { url: 'about:blank' });
     const t0 = Date.now();
     try { await open('ngram', 9000); await until(`!!(${seen('#ngBoxes [aria-pressed="true"]')})`, 12000, 'x'); console.log('ok', i, Date.now() - t0); }
-    catch (e) { bad++; console.log('BAD', i, e.message, await ev(`JSON.stringify({ h: location.hash, t: document.getElementById('paneNgram').className + ' | ' + document.getElementById('paneNgram').innerText.replace(/\\s+/g, ' ').slice(0, 900), box: document.getElementById('ngBoxes').innerHTML.slice(0, 1500), y: scrollY, sw: innerWidth })`), await H.Hm(`JSON.stringify({ l: ST.loaded, x: !!ST.extra, err: ST.loadErr, w: STS.where, e: STS.err, p: !!ATG.p, ld: typeof STA_LOADING !== 'undefined' && !!STA_LOADING })`)); }
+    catch (e) { bad++; console.log('IDB', i, await H.Hm(`(async () => { const T = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r('HANGS'), ms))]); const one = BA_IDB ? await T(BA_IDB.then(d => d ? 'open' : 'null'), 1500) : 'not asked'; const other = await T(new Promise(r => { const q = indexedDB.open('stress-' + Date.now(), 1); q.onsuccess = () => r('ok'); q.onerror = () => r('error'); q.onblocked = () => r('blocked'); }), 3000); const rd = one === 'open' ? await T(baIdbDo('readonly', s => s.count()).then(n => 'count ' + n), 3000) : '-'; const net = await T(baCallNet({ cache: 'adGroup' }).then(() => 'ok', e => e.message), 3000); return JSON.stringify({ kept: one, otherDb: other, read: rd, net }); })()`)); console.log('BAD', i, e.message, await ev(`JSON.stringify({ h: location.hash, t: document.getElementById('paneNgram').className + ' | ' + document.getElementById('paneNgram').innerText.replace(/\\s+/g, ' ').slice(0, 200), box: document.getElementById('ngBoxes').innerHTML.slice(0, 1500), y: scrollY, sw: innerWidth })`), await H.Hm(`JSON.stringify({ l: ST.loaded, x: !!ST.extra, err: ST.loadErr, w: STS.where, e: STS.err, p: !!ATG.p, ld: typeof STA_LOADING !== 'undefined' && !!STA_LOADING })`)); }
   }
   console.log('BAD TOTAL', bad, JSON.stringify(H.errs.slice(0, 5)));
   H.stop(); process.exit(0);
