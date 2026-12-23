@@ -85,10 +85,10 @@ let H = null;
   await sleep(500);
 
   console.log('\n== TICKS ==');
-  const tick = await ev(`(() => { const c = [...document.querySelectorAll('#stTable tbody input[type="checkbox"]')].find(e => !e.disabled); if (!c) return ''; c.id = 'tickMe'; return 'tickMe'; })()`);
-  if (tick) { await click('#tickMe'); await sleep(400); }
+  await click('#paneSt .pkg .tabulator-tableholder input[data-sel]');   // the table on screen (core/grid.js); #stTable is its hidden source
+  await sleep(400);
   const bar = () => ev(`(() => { const e = document.getElementById('stSelBar'); return !e.classList.contains('hide') && e.getClientRects().length > 0; })()`);
-  ok('a ticked keyword shows the bar', !!tick && await bar());
+  ok('a ticked keyword shows the bar', await Hm(`ST_SEL.size === 1 && [...ST_SEL.values()][0].type === 'target'`) && await bar(), await ev(`document.getElementById('stSelTxt').textContent`));
   await click('#stParts [data-part="term"]');
   await sleep(700);
   g = await see();
@@ -116,7 +116,7 @@ let H = null;
       if ((await see()).on !== p) { await click(`#stParts [data-part="${p}"]`); await sleep(500); }
       await still();
       const m = [];
-      for (const sel of ['#stParts', '#stSum', '#stBoxes', '#stTable']) m.push(...await measure(sel));
+      for (const sel of ['#stParts', '#stSum', '#stBoxes', '#paneSt .pkg']) m.push(...await measure(sel));
       const small = m.filter(x => x.size < 12), low = m.filter(x => x.ratio != null && x.ratio < x.need);
       ok(`${th}, ${p === 'term' ? 'Search terms' : 'Targeting'} open: ${m.length} pieces of text, none under 12 px, every one 4.5:1`, m.length > 40 && !small.length && !low.length, fmt(small.concat(low)));
       if (th === 'dark') await shot('two-cards-' + p + '-dark', true);
