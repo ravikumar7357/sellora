@@ -1464,7 +1464,7 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads .cb-why{display:block;margin:0 0 4px}
   html.sx-on body.sx-ads .cb-ps{grid-template-columns:minmax(0,1fr)}
   html.sx-on body.sx-ads .cb-left{padding:14px 12px}
-  html.sx-on body.sx-ads .cb-right{padding:14px 0 0}
+  html.sx-on body.sx-ads .cb-right{padding:14px 0}
   html.sx-on body.sx-ads .cb-in input,html.sx-on body.sx-ads .cb-left .cb-inb input,html.sx-on body.sx-ads .cb-camps .cb-inb input,html.sx-on body.sx-ads .cb-wl .cb-inb input{height:44px;min-height:44px}
   html.sx-on body.sx-ads button.cb-szbtn{min-height:44px}
   html.sx-on body.sx-ads .cb-change{padding:12px 4px}
