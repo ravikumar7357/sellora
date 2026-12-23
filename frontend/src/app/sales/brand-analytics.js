@@ -86,10 +86,11 @@ function baIdb() {
  * while it was being made does it, until the browser is started again. Every page that reads a cache then stood on its loading screen for good,
  * while the backend would have answered (the "N-Gram Analysis opens too slowly" of the real-browser checks). So a read that gets no answer in
  * that time counts as "nothing kept", and the reads after it do not wait again until the store does answer. A write or the clearing at
- * sign-out waits as before: nobody stands waiting for it. */
+ * sign-out waits as before: nobody stands waiting for it. (wait: this read waits too, however long. Reported Returns asks for that: there "nothing
+ * kept" is not only a slower page, an upload is added to what the page holds: sales/returns.js rsKeptLoad.) */
 const BA_IDB_MS = 2000;
 let BA_IDB_STUCK = false;
-async function baIdbDo(mode, fn) {
+async function baIdbDo(mode, fn, wait) {
   const go = (async () => {
     const db = await baIdb();
     if (!db) return null;
@@ -101,7 +102,7 @@ async function baIdbDo(mode, fn) {
       } catch (e) { res(null); }
     });
   })();
-  if (mode !== 'readonly') return go;
+  if (mode !== 'readonly' || wait) return go;
   let t = 0;
   const late = new Promise(res => {
     if (BA_IDB_STUCK) res(null); else t = setTimeout(() => { BA_IDB_STUCK = true; res(null); }, BA_IDB_MS);
