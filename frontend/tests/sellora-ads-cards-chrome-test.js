@@ -313,7 +313,7 @@ let H = null;
   await until(`!!document.querySelector('#panePpch .pkg .ppch-row')`, 8000, 'the table of changes');
   const rows = await ev(`[...document.querySelectorAll('#panePpch .pkg .ppch-row')].map(r => { const b = r.getBoundingClientRect(), u = r.querySelector('.sta-under').getBoundingClientRect(), n = r.querySelector('.sta-term').getBoundingClientRect(); return [Math.round((n.top - b.top) * 10) / 10, Math.round((b.bottom - u.bottom) * 10) / 10]; })`);
   ok('each change: its name and its brand both whole in the row', rows.length > 3 && rows.every(x => x[0] >= 0 && x[1] >= 0), rows);
-  await ev(`document.querySelector('#ppchTable [data-open="w1"]').click()`);
+  await ev(`(() => { const b = document.querySelector('#ppchTable [data-open="w1"]'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); })()`);   // (a change opened before is still open on coming back)
   await until(`!!document.querySelector('#panePpch .pkg .ppch-steps .rsl-more')`, 8000, 'the opened change');
   await ev(`document.querySelector('#panePpch .pkg .ppch-steps').scrollIntoView({ block: 'center' })`);
   await sleep(300);
