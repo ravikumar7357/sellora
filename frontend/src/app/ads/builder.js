@@ -234,8 +234,9 @@ async function ensureBuilder() {
   cbWire();
   adsKit(() => applyBrandPicker('cbBrand'));
   cbFromHash(false);
+  if (!CB.ready) cbNight();              // asked before the reports: a browser may let only a few reads go at a time
   const load = staLoadSure();            // started first: the page then draws "loading", not the last failure's error
-  if (!staHave()) { renderBuilder(); cbNight(); }
+  if (!staHave()) renderBuilder();
   await load.catch(e => { ST.loadErr = String((e && e.message) || e); });
   if (cbLate(CB.win)) await cbMoreWait();   // a link to 14 or 60 days: the page opens on it
   CB.ready = true;
@@ -282,9 +283,9 @@ function renderBuilder() {
   staRlBadge();
   const tabs = n => { $('cbTabs').innerHTML = [['words', 'Words'], ['build', 'Build'], ['launched', 'Launched']].map(([k, t]) => `<button type="button" class="segbtn${CB.tab === k ? ' on' : ''}" data-cbtab="${k}" aria-pressed="${CB.tab === k}">${t}${k === 'launched' && n ? `<span class="sta-n" title="Words that can be blocked in the old campaigns">${staInt(n)}</span>` : ''}</button>`).join(''); };
   tabs(0);
+  if (!CB.ready && (STA_SURE || STA_LOADING || !ST.loadErr) && cbNightDraw()) return;
   if (!staHave()) {
     const busy = STA_SURE || STA_LOADING || !ST.loadErr;
-    if (busy && cbNightDraw()) return;
     ['cbBoxes', 'cbTablePg', 'cbMsg'].forEach(id => { $(id).innerHTML = ''; });
     if (busy) staLoadScreen('cbuild'); else adsKit(() => adsLoadOff('cbuild'));
     $('cbBody').innerHTML = busy ? pkLoading('Loading the search terms and keywords…') : pkError(ST.loadErr, 'data-cbretry="1"');
@@ -309,8 +310,8 @@ function renderBuilder() {
 let CB_NIGHT = false;      // the night's words and the review list are in
 function cbNight() {
   if (typeof niteLoad !== 'function') return;
-  const list = async () => { for (let i = 0; i < 60 && !ST_RL.stamp; i++) await new Promise(r => setTimeout(r, 200)); };   // (the load above reads it, beside the reports)
-  Promise.all([niteLoad('words'), atgLoad(), list()]).then(() => { CB_NIGHT = !!ST_RL.stamp; if (CB_NIGHT && !staHave() && cbOpen()) renderBuilder(); });
+  const list = async () => { for (let i = 0; i < 60 && !ST_RL.stamp; i++) await new Promise(r => setTimeout(r, 200)); };   // (the load reads it, beside the reports)
+  Promise.all([niteLoad('words'), atgLoad(), list()]).then(() => { CB_NIGHT = !!ST_RL.stamp; if (CB_NIGHT && !CB.ready && cbOpen()) renderBuilder(); });
 }
 function cbNightDraw() {
   const bs = cbBrands(), N = CB_NIGHT && atgReady() && CB.tab === 'words' && CB.win === '30' ? niteWords(bs, cbTaken(ST_RL.items)) : null;

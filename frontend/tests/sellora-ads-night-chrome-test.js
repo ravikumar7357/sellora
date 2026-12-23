@@ -72,7 +72,7 @@ let H = null;
     top: l[0] ? Math.round(l[0].getBoundingClientRect().top + window.scrollY) : 0, lines: l.map(e => e.innerText.replace(/, FC transfer not known/, '').replace(/\\s+/g, ' ').trim()), ids: l.map(e => e.dataset.tdy), off: m.querySelectorAll('button[data-tdyadd]:not([disabled]), button[data-tdyoff]:not([disabled])').length }; })()`);
   const words = () => ev(`(() => { const t = s => (document.querySelector(s) || { innerText: '' }).innerText.replace(/\\s+/g, ' ').trim(); return { boxes: t('#cbBoxes'), msg: t('#cbMsg'), rows: [...document.querySelectorAll('#cbBody tr.cb-row')].map(r => r.innerText.replace(/\\s+/g, ' ').trim()), off: document.querySelectorAll('#cbBody :is([data-cbgo],[data-cbtick],[data-cball]):not([disabled])').length,
     top: Math.round((document.querySelector('#cbBody tr.cb-row') || document.body).getBoundingClientRect().top + window.scrollY) }; })()`);
-  const st = () => Hm('TDY.st'), live = () => until(`window.__H("TDY.st") === 'ready' && !document.querySelector('#tdyMain [data-tdyoff][disabled]')`, 40000, 'Today with its figures');
+  const st = () => Hm('TDY.st'), live = () => until(`window.__H("TDY.st") === 'ready' && !!document.querySelector('#tdyMain [data-tdyn]') && !document.querySelector('#tdyMain [data-tdyoff][disabled]')`, 40000, 'Today with its figures');
   const wlive = () => until(`window.__H("staHave()") && !document.getElementById('cbMsg').textContent && !document.querySelector('#cbBody [data-cbgo][disabled]') && !!document.querySelector('#cbBody tr.cb-row')`, 40000, 'the builder with its figures');
   const pale = async sel => (await measure(sel)).filter(x => x.size < 12 || (x.ratio != null && x.ratio < x.need)).map(x => [x.text, x.sel, x.size, x.ratio, x.color, x.bg]).slice(0, 5);
   const wide = () => ev('document.documentElement.scrollWidth - document.documentElement.clientWidth');
@@ -109,7 +109,7 @@ let H = null;
     const a = await see();
     ok('Cotton Print Club picked: its own list, at once', await st() === 'loading' && a.n === N.today.b.CPC.list.length && J(a.ids) === J(N.today.b.CPC.list.slice(0, a.ids.length).map(x => x.i)), [a.ids, N.today.b.CPC.list.map(x => x.i)]);
     await go('trends');
-    await until(`document.querySelectorAll('#tFirst .ovf-t').length === 4`, 40000, 'Actions at a Glance');
+    await until(`document.querySelectorAll('#tFirst a.ovf-a').length === 4`, 40000, 'Actions at a Glance');
     const f = await ev(`(() => { const e = document.getElementById('tFirst'); return { n: /4 of (\\d+)/.exec(e.innerText), when: (e.querySelector('.adt-sk-see') || {}).title, menu: document.getElementById('tabToday').dataset.n }; })()`);
     ok('the Overview\'s Actions at a Glance goes by the same list', f.n && Number(f.n[1]) === LIST.length && /^Today's list, made /.test(f.when), f);
     await until(`document.getElementById('tabToday').dataset.n === '${LIST.length}'`, 15000, 'the menu\'s count').catch(() => {});
