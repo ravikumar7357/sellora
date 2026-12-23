@@ -8,7 +8,7 @@ const [WHAT, ...A] = process.argv.slice(2);
 const OLD = '26031d66936568afa9239a6227c2fe33ffdfcaa8', ROOT = path.resolve(__dirname, '..', '..');
 const sh = (c, a, o) => { try { return cp.execFileSync(c, a, Object.assign({ cwd: ROOT, encoding: 'utf8', stdio: 'pipe' }, o)); } catch (e) { throw new Error(c + ' ' + a.join(' ') + ': ' + String(e.stderr || e.message).slice(-400)); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const tree = (ref, name) => { const d = path.join(os.tmpdir(), 'wt-' + name); sh('git', ['fetch', '--no-tags', '--depth=1', 'origin', ref]); const id = sh('git', ['rev-parse', 'FETCH_HEAD']).trim(); sh('git', ['worktree', 'add', '--detach', d, id]); sh(process.execPath, ['frontend/scripts/assemble.js'], { cwd: d }); console.log(`@@TREE ${name} ${ref} ${id}`); return d; };
+const tree = (ref, name) => { const d = path.join(os.tmpdir(), 'wt-' + name + process.pid); sh('git', ['fetch', '--no-tags', '--depth=1', 'origin', ref]); const id = sh('git', ['rev-parse', 'FETCH_HEAD']).trim(); sh('git', ['worktree', 'add', '--detach', d, id]); sh(process.execPath, ['frontend/scripts/assemble.js'], { cwd: d }); console.log(`@@TREE ${name} ${ref} ${id}`); return d; };
 const up = async (d, h, o) => { for (let i = 0; ; i++) { try { return await require(path.join(d, 'frontend/tests', h)).start(o); } catch (e) { if (i > 3) throw e; await sleep(2000); } } };
 const VAR = 'sellora-variation-harness.js', ADSH = 'sellora-ads-harness.js';
 const CSS = `*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}#sellFx,#paneDash canvas{visibility:hidden!important}`;
@@ -87,4 +87,4 @@ async function pics(dev, th, ref, tag) {
   }));
   console.log('@@DONE pics');
 }
-(WHAT === 'diff' ? diff(...A) : pics(...A)).then(() => process.exit(0), e => { console.log('@@E walk | ' + (e.stack || e)); process.exit(1); });
+(WHAT === 'diff' ? diff(...A) : pics(...A)).then(() => sleep(3000)).then(() => process.exit(0), e => { console.log('@@E walk | ' + (e.stack || e)); process.exit(1); });
