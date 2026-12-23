@@ -26,6 +26,8 @@ const YOY_EVERY = 5 * 60 * 1000;
 
 const yoyMoney = v => '$' + Math.round(v || 0).toLocaleString('en-US');
 const yoyK = v => v >= 1000 ? '$' + (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : '$' + Math.round(v || 0);
+// A card's money (PR 18): from $100,000 short, "$1.68M", the exact figure in its tip (core/page-kit.js pkShort); tables and Excel keep it whole.
+const yoyBig = v => (v >= 1e5 && typeof pkShort === 'function' ? pkShort(v) : yoyMoney(v));
 const yoyPut = (id, v, pre) => { if (v >= 1e5) $(id).innerHTML = (pre || '') + yoyBig(v); else $(id).textContent = (pre || '') + yoyMoney(v); };
 const yoyInt = v => Math.round(v || 0).toLocaleString('en-US');
 const yoyZero = () => ({ orders: 0, units: 0, sales: 0 });
@@ -214,6 +216,17 @@ function yoyRenderRange() {
         + `<td>${a ? yoyMoney(a.sales) + (isToday ? ' <span class="muted">(so far)</span>' : '') : '<span class="muted">—</span>'}</td><td>${a ? yoyInt(a.orders) : ''}</td><td>${a ? yoyInt(a.units) : ''}</td>`
         + `<td>${yoyDate(lyDates[i])}</td><td>${yoyMoney(b.sales)}</td><td>${yoyInt(b.orders)}</td><td>${a && !isToday ? pct(a.sales, b.sales) : ''}</td></tr>`;
     }).join('') + '</tbody></table>';
+}
+
+/* ---------- the page's answer in one line (PR 18): ahead of last year or behind, from the two figures the cards show ----------
+ * name: "Today", "October 2026 to date"; a and b: this year's and last year's sales; when: up to when, in words. No line without last year's sales. */
+function yoyAnswer(name, a, b, when) {
+  const el = $('yoyAns');
+  if (!el) return;
+  if (!name || !(b > 0)) { el.innerHTML = ''; return; }
+  const p = Math.round((a / b - 1) * 100), up = a >= b;
+  el.innerHTML = `${name}: ` + (p === 0 ? '<b>level with last year</b>' : `<b class="${up ? 'yoy-up' : 'yoy-down'}">${Math.abs(p)}% ${up ? 'ahead of' : 'behind'} last year</b>, ${yoyBig(Math.abs(a - b))} ${up ? 'more' : 'less'}`)
+    + (when ? ` <small>${when}</small>` : '');
 }
 
 /* ---------- the brands on view, merged hour by hour ---------- */
