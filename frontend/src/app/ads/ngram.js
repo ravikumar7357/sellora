@@ -417,6 +417,15 @@ const NG_WK_CLS = { 'waste-ns': 'nosale', 'waste-be': 'be' };
 const ngIsWaste = cls => cls === 'waste' || cls in NG_WK_CLS;
 // A new classification: the Waste view sorts by No-order spend at first (the patterns costing the most first); leaving it,
 // that sort goes back to spend.
+/* THE FIRST SCREEN (PR 18): the page opens on Burning Money, the words to act on first (Worth Scaling when there are none), and the boxes over the
+ * table are its tabs. NGS.picked: a box, a link or a saved view was chosen, so the page picks none by itself any more. */
+function ngOpenOn() {
+  if (NGS.picked || NGS.cls || NGS.prot || ($('ngFilter').value || '').trim() || !staHave()) return;   // a search looks through every class
+  const base = ngRows(ngBuild(staModel('ALL', staWin())), ngFilters()), has = k => base.some(g => ngCls(g, NGS.min) === k);
+  if (!base.length) return;
+  ngSetCls(has('waste') ? 'waste' : has('winner') ? 'winner' : '');
+  NGS.picked = true;
+}
 function ngSetCls(cls) {
   const was = ngIsWaste(NGS.cls), now = ngIsWaste(cls);
   NGS.cls = cls;
@@ -440,6 +449,7 @@ async function ensureNgram() {
   try { await load; } catch (e) { ST.loadErr = String((e && e.message) || e); }
   staTitlesLater();
   if (typeof staMoreWait === 'function') await staMoreWait('ngram');
+  ngOpenOn();
   renderNg();
 }
 // After a change made anywhere (the review list, the lists): drawn again when on screen.
@@ -511,7 +521,7 @@ function ngBar(M, X, f) {
   const inB = r => f.brand === 'ALL' || r.brand === f.brand;
   const ex = [];
   if (f.q) ex.push({ k: 'q', t: 'Search', v: $('ngFilter').value.trim() });
-  if (f.cls) ex.push({ k: 'cls', t: 'Classification', v: ngClsName(f.cls) });
+  if (f.cls in NG_WK_CLS) ex.push({ k: 'cls', t: 'Classification', v: ngClsName(f.cls) });
   if (f.prot) ex.push({ k: 'prot', t: 'Protected', v: 'only' });
   staMoreTxt(NG_MORE).forEach(([k, t, v]) => ex.push({ k, t, v }));
   staFChips('ngChips', V.rows.filter(r => inB(r) && (!f.q || r.hay.includes(f.q))).length, M.rows.filter(inB).length, ex);
@@ -615,7 +625,8 @@ function ngBoxes(cnt, f, M) {
 // kinds of Waste (they add up to the Waste box), Protected only (a flag on any class, with how many) and Rows.
 function ngChips(cnt, all, nProt) {
   const wkChip = (v, t) => `<button type="button" class="sta-chip ng-wk${NGS.cls === v ? ' on' : ''}" data-wk="${v}" aria-pressed="${NGS.cls === v}" title="${staEsc(NG_WK[NG_WK_CLS[v]])}">${t}<span>${staInt(cnt.waste.filter(g => g.wk === NG_WK_CLS[v]).length)}</span></button>`;
-  $('ngActBar').innerHTML = `<span class="sta-actl" title="Pick a classification with the boxes above: ${staInt(all)} patterns in all">Burning Money</span>`
+  $('ngActBar').innerHTML = `<button type="button" class="sta-chip ng-all${NGS.cls || NGS.prot ? '' : ' on'}" data-ngall="1" aria-pressed="${!NGS.cls && !NGS.prot}">All<span>${staInt(all)}</span></button>`
+    + `<span class="sta-actl" title="Pick a classification with the boxes above: ${staInt(all)} patterns in all">Burning Money</span>`
     + `<span class="ng-wks">${wkChip('waste-ns', 'no sales')}${wkChip('waste-be', 'over break-even')}</span>`
     + `<span class="ng-flag"><button type="button" class="sta-chip ng-prot${NGS.prot ? ' on' : ''}" data-prot="1" aria-pressed="${NGS.prot}" title="Brand and sister-brand terms, product words, main keywords, seasonal words, own and sister ASINs: never negated">Protected only<span>${staInt(nProt)}</span></button></span>`
     + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[25, 50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
@@ -680,7 +691,7 @@ function ngDraw(rows, f, M, solo) {
     + th('No-order spend', 'nos', 'Its spend on search terms with no order (small terms not listed one by one included). Every pattern, every class.') + th('Ad sales', 's')
     + th('Orders', 'o') + th('ACoS', 'acos') + th('CVR', 'cvr', 'Orders ÷ clicks') + th('Campaigns', 'ncp', 'Campaigns it spent in') + th('Converting terms', 'conv', 'Its search terms with at least one order')
     + '<th>Next step</th></tr></thead><tbody>'
-    + (body || `<tr><td colspan="${COLS}" class="muted" style="padding:14px">${NGX.rows.length ? 'Nothing matches these filters.' : 'No word pattern in these search terms yet.'}</td></tr>`)
+    + (body || `<tr><td colspan="${COLS}" class="muted" style="padding:14px">${NGX.rows.length ? `${f.cls ? `No ${staEsc(ngClsName(f.cls))} pattern with these filters. <button type="button" class="sta-btn dim sm" data-ngall="1">See every pattern</button>` : 'Nothing matches these filters.'}` : 'No word pattern in these search terms yet.'}</td></tr>`)
     // The filter text found n-grams of a single search term: not patterns — pointed to where each is judged.
     + (f.q && soloTerms.length && NGS.pg === pages - 1 ? `<tr class="ng-solo"><td colspan="${COLS}"><span class="sta-s">Also ${staInt(solo.length)} n-gram${solo.length === 1 ? '' : 's'} of a single search term — not a pattern, judged as that term in Search Term Analysis: `
       + soloTerms.slice(0, 5).map(t => `"${staEsc(t)}"`).join(', ') + (soloTerms.length > 5 ? ` and ${staInt(soloTerms.length - 5)} more` : '')
@@ -1085,12 +1096,12 @@ $('ngMin').addEventListener('change', () => { NGS.min = Number($('ngMin').value)
 // Stage 5: the filters in the address ("#ngram?brand=SP&size=2") and the saved views.
 const NG_F = (typeof pkFilters === 'function') ? pkFilters('ngram', {
   form: { brand: 'ngBrand', q: 'ngFilter', mini: 'ngMinI', alo: 'ngAcosLo', ahi: 'ngAcosHi' },
-  get: () => ({ win: STA_WIN, size: String(NGS.size), min: String(NGS.min), cls: NGS.cls, prot: NGS.prot ? '1' : '' }),
+  get: () => ({ win: STA_WIN, size: String(NGS.size), min: String(NGS.min), cls: NGS.cls || (NGS.picked ? 'all' : ''), prot: NGS.prot ? '1' : '' }),
   set: (o, reset) => {
     if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } staWinShare(o.win); } else if (reset) STA_WIN = '30';
     if (['0', '1', '2', '3'].includes(o.size)) NGS.size = Number(o.size); else if (reset) NGS.size = 1;
     if ([...$('ngMin').options].some(x => x.value === o.min)) { NGS.min = Number(o.min); $('ngMin').value = o.min; } else if (reset) { NGS.min = NG.MIN_CLICKS; $('ngMin').value = String(NG.MIN_CLICKS); }
-    if (o.cls === '' || NG_CLS.some(c => c[0] === o.cls) || o.cls in NG_WK_CLS) ngSetCls(o.cls); else if (reset) ngSetCls('');
+    if (o.cls && (NG_CLS.some(c => c[0] === o.cls) || o.cls in NG_WK_CLS)) { ngSetCls(o.cls); NGS.picked = true; } else if (reset || o.cls === '' || o.cls === 'all') { ngSetCls(''); NGS.picked = true; }
     if ('prot' in o || reset) NGS.prot = o.prot === '1';
     NGS.pg = 0;
   },
@@ -1109,9 +1120,11 @@ $('ngBoxes').addEventListener('click', e => {
   if (!b) return;
   const k = b.dataset.box;
   ngSetCls(NGS.cls === k || (k === 'waste' && ngIsWaste(NGS.cls)) ? '' : k);
+  NGS.picked = true;
   ngRe();
 });
 $('ngActBar').addEventListener('click', e => {
+  if (e.target.closest('[data-ngall]')) { ngSetCls(''); NGS.prot = false; NGS.picked = true; ngRe(); return; }
   if (e.target.closest('[data-prot]')) { NGS.prot = !NGS.prot; ngRe(); return; }
   // The two kinds of Waste: one on, or back to every Waste row.
   const w = e.target.closest('[data-wk]');
@@ -1120,6 +1133,7 @@ $('ngActBar').addEventListener('click', e => {
   if (!c) return;
   const k = c.dataset.a;
   ngSetCls(NGS.cls === k || (k === 'waste' && ngIsWaste(NGS.cls)) ? '' : k);
+  NGS.picked = true;
   ngRe();
 });
 $('ngActBar').addEventListener('change', e => {
@@ -1131,6 +1145,7 @@ $('ngActBar').addEventListener('change', e => {
 try { const z = Number(localStorage.getItem('ngSize')); if ([25, 50, 100, 250].includes(z)) NGS.pgSize = z; } catch (e) { /* no storage */ }
 $('ngTable').addEventListener('click', e => {
   if (e.target.closest('[data-staretry]')) { ensureNgram(); return; }
+  if (e.target.closest('[data-ngall]')) { ngSetCls(''); NGS.picked = true; ngRe(); return; }
   const dr = e.target.closest('[data-ngdr]');
   if (dr) { ngDrOpen(dr.dataset.ngdr); return; }
   const th = e.target.closest('th[data-sort]');

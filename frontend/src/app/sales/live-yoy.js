@@ -26,6 +26,9 @@ const YOY_EVERY = 5 * 60 * 1000;
 
 const yoyMoney = v => '$' + Math.round(v || 0).toLocaleString('en-US');
 const yoyK = v => v >= 1000 ? '$' + (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : '$' + Math.round(v || 0);
+// A card's money (PR 18): from $100,000 short, "$1.68M", the exact figure in its tip (core/page-kit.js pkShort); tables and Excel keep it whole.
+const yoyBig = v => (v >= 1e5 && typeof pkShort === 'function' ? pkShort(v) : yoyMoney(v));
+const yoyPut = (id, v, pre) => { if (v >= 1e5) $(id).innerHTML = (pre || '') + yoyBig(v); else $(id).textContent = (pre || '') + yoyMoney(v); };
 const yoyInt = v => Math.round(v || 0).toLocaleString('en-US');
 const yoyZero = () => ({ orders: 0, units: 0, sales: 0 });
 const yoyAdd = (a, b) => ({ orders: a.orders + (b ? b.orders : 0), units: a.units + (b ? b.units : 0), sales: a.sales + (b ? b.sales : 0) });
@@ -215,6 +218,17 @@ function yoyRenderRange() {
     }).join('') + '</tbody></table>';
 }
 
+/* ---------- the page's answer in one line (PR 18): ahead of last year or behind, from the two figures the cards show ----------
+ * name: "Today", "October 2026 to date"; a and b: this year's and last year's sales; when: up to when, in words. No line without last year's sales. */
+function yoyAnswer(name, a, b, when) {
+  const el = $('yoyAns');
+  if (!el) return;
+  if (!name || !(b > 0)) { el.innerHTML = ''; return; }
+  const p = Math.round((a / b - 1) * 100), up = a >= b;
+  el.innerHTML = `${name}: ` + (p === 0 ? '<b>level with last year</b>' : `<b class="${up ? 'yoy-up' : 'yoy-down'}">${Math.abs(p)}% ${up ? 'ahead of' : 'behind'} last year</b>, ${yoyBig(Math.abs(a - b))} ${up ? 'more' : 'less'}`)
+    + (when ? ` <small>${when}</small>` : '');
+}
+
 /* ---------- the brands on view, merged hour by hour ---------- */
 function yoyView() {
   const keys = (YOY_BRAND === 'ALL' ? Object.keys(YOY_BRANDS) : [YOY_BRAND]).filter(k => YOY[k]);
@@ -273,21 +287,22 @@ function yoyRender() {
   const dayWin = live ? 'to ' + yoyTime(V.asOf) + ' PT' : yoyDate(V.day, false);
   $('yoyTodayLbl').innerHTML = yoyLbl(live ? 'Sales today' : 'Sales', yoyScope(dayWin));
   if ($('yoyPaceLbl')) $('yoyPaceLbl').innerHTML = yoyLbl('Pace for the day', yoyScope(live ? 'whole day' : yoyDate(V.day, false)));
-  $('yoyToday').textContent = yoyMoney(today.sales);
+  yoyPut('yoyToday', today.sales);
   $('yoyTodaySub').textContent = yoyInt(today.orders) + ' orders';
   delta('yoyVsLy', today.sales, lySame.sales);
-  $('yoyVsLySub').textContent = 'was ' + yoyMoney(lySame.sales);
+  yoyPut('yoyVsLySub', lySame.sales, 'was ');
   delta('yoyVsLw', today.sales, lwSame.sales);
-  $('yoyVsLwSub').textContent = 'was ' + yoyMoney(lwSame.sales);
+  yoyPut('yoyVsLwSub', lwSame.sales, 'was ');
+  yoyAnswer(live ? 'Today' : yoyDate(V.day, false), today.sales, lySame.sales, live ? 'to ' + yoyTime(V.asOf) + ' PT, both years' : 'the whole day');
   $('yoyCmp').textContent = (live ? 'Today, ' + yoyDate(V.day, false) + ', to ' + yoyTime(V.asOf) + ' PT' : yoyDate(V.day))
     + ' · compared with ' + yoyDate(V.ly) + ' (same weekday last year) and ' + yoyDate(V.lw, false) + ' (last week)' + (live ? ', both to the same time' : '');
   $('yoyLyDay').textContent = yoyMoney(lyDay.sales);
   $('yoyLyDaySub').textContent = (lyDay.sales ? Math.round(today.sales / lyDay.sales * 100) + '% of it reached · ' : '') + yoyInt(lyDay.orders) + ' orders';
   if (live && lySame.sales > 0) {
-    $('yoyPace').textContent = yoyMoney(today.sales * lyDay.sales / lySame.sales);
-    $('yoyPaceSub').textContent = 'last year’s whole day ' + yoyMoney(lyDay.sales);
+    yoyPut('yoyPace', today.sales * lyDay.sales / lySame.sales);
+    yoyPut('yoyPaceSub', lyDay.sales, 'last year’s whole day ');
   } else {
-    $('yoyPace').textContent = live ? '—' : yoyMoney(today.sales);
+    if (live) $('yoyPace').textContent = '—'; else yoyPut('yoyPace', today.sales);
     $('yoyPaceSub').textContent = live ? 'needs last year’s sales by this hour' : 'the day is closed';
   }
   // Average order: sales ÷ orders, against last year by the same time.
@@ -376,13 +391,13 @@ function yoyRenderAds(V, today) {
   const types = [...new Set(ads.flatMap(a => a.types || ['Products']))];
   $('yoyAdsNote').textContent = 'Ads: Sponsored ' + types.join(' + ') + (at ? ' · report asked at ' + yoyTime(at) + ' PT, so it runs behind the sales' : '');
   const sub = (y, w) => [Y ? 'Yesterday ' + y : '', haveWk || w !== null ? '7 days ' + w : ''].filter(Boolean).join(' · ');
-  $('yoyAdSpend').textContent = yoyMoney(A.spend);
-  $('yoyAdSpendSub').textContent = sub(Y && yoyMoney(Y.spend), yoyMoney(Wk.spend));
+  yoyPut('yoyAdSpend', A.spend);
+  $('yoyAdSpendSub').innerHTML = sub(Y && yoyBig(Y.spend), yoyBig(Wk.spend));
   $('yoyTacos').textContent = pc(A.spend, today.sales);
   $('yoyTacosSub').textContent = sub(Y && pc(Y.spend, salesOn[yd]), haveWk ? pc(Wk.spend, wkSales) : null) || 'ad spend ÷ all sales';
   $('yoyAcos').textContent = pc(A.spend, A.sales);
   $('yoyAcosSub').textContent = (A.spend ? 'ROAS ' + (A.sales / A.spend).toFixed(2) : '') + (Y && Y.sales ? ' · yesterday ' + pc(Y.spend, Y.sales) : '');
-  $('yoyAdSales').textContent = yoyMoney(A.sales);
+  yoyPut('yoyAdSales', A.sales);
   $('yoyAdSalesSub').textContent = yoyInt(A.orders) + ' ad orders · ' + pc(A.sales, today.sales) + ' of all sales';
   const org = Math.max(0, today.sales - A.sales);
   $('yoyOrganic').textContent = yoyMoney(org);
@@ -474,6 +489,7 @@ function yoyRenderPeriod(V, tot, lySame, lyDay) {
   const says = (a, z, la, lz) => adsKit(() => adsWhen('yoyWhen', a, z, { was: { from: la, to: lz } }));
   says(YOY_PERIOD === 'day' ? V.day : '', V.day, V.ly, V.ly);
   if (YOY_PERIOD === 'day') return;
+  yoyAnswer('');                                     // the period's own line comes with its figures below
   if (YOY_PERIOD === 'products') { yoyRenderProducts(); return; }
   const H = YOY_HIST, amzK = V.keys, T = V.day;
   yoyLoadHist();                                     // a no-op unless ten minutes have passed
@@ -516,14 +532,15 @@ function yoyRenderPeriod(V, tot, lySame, lyDay) {
   const aov = r => (r.orders ? '$' + (r.sales / r.orders).toFixed(2) : '—');
   const adNote = adFrom && adFrom > start ? ' · ads from ' + yoyDate(adFrom, false) : '';
   const [cZ, kZ] = chg(amz.sales, amzLy.sales);
+  yoyAnswer(PR.label.replace(/ \((whole|from)[^)]*\)$/, ''), amz.sales, amzLy.sales, live && V.day === sdToday() ? 'to ' + yoyTime(V.asOf) + ' PT, both years' : 'whole days');
   const sc = yoyScope(start, end);   // the period's calendar days and the brands, after each money card's label
   $('yoyPAmz').innerHTML =
-    yoyCard('sd-b-cyan', yoyLbl(NAME + ' sales', sc), yoyMoney(amz.sales), yoyInt(amz.orders) + ' orders · ' + yoyInt(amz.units) + ' units')
-    + yoyCard('sd-b-orange', 'vs last year', cZ, 'last year ' + yoyMoney(amzLy.sales) + ' · ' + yoyInt(amzLy.orders) + ' orders', kZ)
+    yoyCard('sd-b-cyan', yoyLbl(NAME + ' sales', sc), yoyBig(amz.sales), yoyInt(amz.orders) + ' orders · ' + yoyInt(amz.units) + ' units')
+    + yoyCard('sd-b-orange', 'vs last year', cZ, 'last year ' + yoyBig(amzLy.sales) + ' · ' + yoyInt(amzLy.orders) + ' orders', kZ)
     + yoyCard('sd-b-pink', 'Average order', aov(amz), amzLy.orders ? 'last year ' + aov(amzLy) : '')
-    + yoyCard('yoy-b-spend', yoyLbl('Ad spend', sc), spend ? yoyMoney(spend) : '—', adNote ? adNote.slice(3) : 'Products + Brands + Display')
+    + yoyCard('yoy-b-spend', yoyLbl('Ad spend', sc), spend ? yoyBig(spend) : '—', adNote ? adNote.slice(3) : 'Products + Brands + Display')
     + yoyCard('yoy-b-tacos', 'TACoS', spend ? pc(spend, adA) : '—', 'ad spend ÷ Amazon sales' + adNote)
-    + yoyCard('sd-b-indigo', 'Best day', best.amz ? yoyMoney(best.amz[1]) : '—', best.amz ? yoyDate(best.amz[0], false) : 'today is the first day');
+    + yoyCard('sd-b-indigo', 'Best day', best.amz ? yoyBig(best.amz[1]) : '—', best.amz ? yoyDate(best.amz[0], false) : 'today is the first day');
 }
 
 /* ---------- BY PRODUCT (Ravi, 2026-11-20: "Jan'25 to May'25 Ridhi month on month, Jan'25 to Mar'26 CPC — sales, ads /
@@ -607,10 +624,10 @@ function yoyRenderTrend(V, tot, lySame, lyDay) {
   const avg = done.length ? done.reduce((t, b) => t + b.v, 0) / done.length : 0, lyAvg = done.length ? done.reduce((t, b) => t + b.lv, 0) / done.length : 0;
   const span = wk ? 'Last 26 weeks' : 'Last 30 days';
   $('yoyTrendK').innerHTML =
-    yoyCard('sd-b-indigo', yoyLbl(span, yoyScope(B[0].a, T)), yoyMoney(tySum), yoyInt(has.reduce((t, b) => t + b.ty.o, 0)) + ' orders')
-    + yoyCard('sd-b-orange', 'vs last year', c, 'last year ' + yoyMoney(lySum), k)
-    + yoyCard('sd-b-teal', 'Average a ' + unit, done.length ? yoyMoney(avg) : '—', done.length ? 'last year ' + yoyMoney(lyAvg) + ' · finished ' + unit + 's' : '')
-    + yoyCard('sd-b-pink', 'Best ' + unit, best ? yoyMoney(best.v) : '—', best ? name(best) : '');
+    yoyCard('sd-b-indigo', yoyLbl(span, yoyScope(B[0].a, T)), yoyBig(tySum), yoyInt(has.reduce((t, b) => t + b.ty.o, 0)) + ' orders')
+    + yoyCard('sd-b-orange', 'vs last year', c, 'last year ' + yoyBig(lySum), k)
+    + yoyCard('sd-b-teal', 'Average a ' + unit, done.length ? yoyBig(avg) : '—', done.length ? 'last year ' + yoyBig(lyAvg) + ' · finished ' + unit + 's' : '')
+    + yoyCard('sd-b-pink', 'Best ' + unit, best ? yoyBig(best.v) : '—', best ? name(best) : '');
   const missA = B.some(b => !b.part && !b.ty.haveA);
   $('yoyTrendNote').textContent = `${span}${wk ? ', Monday to Sunday' : ''} · Amazon, ${amzK.map(x => YOY_BRANDS[x]).join(' + ')} · against the same weekday last year`
     + (missA ? ' · days the history has not reached yet show no bar' : '');
@@ -722,9 +739,13 @@ function yoyEl(tag, attrs, parent, text) {
   if (parent) parent.appendChild(e);
   return e;
 }
-const YOY_W = 960, YOY_H = 280, YOY_L = 54, YOY_RM = 14, YOY_T = 14, YOY_B = 34;
+// The drawing's width. On a phone it is narrower (PR 18), so the words on the axis stay readable instead of shrinking with the chart.
+let YOY_W = 960;
+const yoyPhone = () => { const w = $('paneYoy').clientWidth; return w > 0 && w <= 620; };
+const YOY_H = 280, YOY_L = 54, YOY_RM = 14, YOY_T = 14, YOY_B = 34;
 function yoyFrame(host, max) {
   host.innerHTML = '';
+  YOY_W = yoyPhone() ? 380 : 960;
   const svg = yoyEl('svg', { viewBox: `0 0 ${YOY_W} ${YOY_H}`, role: 'img' }, host);
   const y = v => YOY_T + (YOY_H - YOY_T - YOY_B) * (1 - v / max);
   for (let i = 0; i <= 4; i++) {
@@ -774,7 +795,7 @@ function yoyBars(host, labels, groups, line, tipLabel, marks) {
   labels.forEach((l, i) => {
     yoyEl('rect', { x: xc(i) - slot / 2, y: YOY_T, width: slot, height: y(0) - YOY_T, fill: 'transparent', class: 'yoy-hit' }, svg);
   });
-  yoyXLabels(svg, labels, xc, labels.length > 16 ? 2 : 1);
+  yoyXLabels(svg, labels, xc, yoyPhone() ? Math.ceil(labels.length / 6) : labels.length > 16 ? 2 : 1);
   yoyWire(host, svg, { n: labels.length, W: YOY_W, at: xc, html: i => {
     const when = groups[0].dates && groups[0].dates[i] ? yoyDate(groups[0].dates[i], false) : (tipLabel ? tipLabel(i) : String(labels[i]).replace('\n', ' '));
     const rows = groups.map(g => ({ c: g.fill, sq: true, t: g.name + (g.dates && g.dates[i] && g !== groups[0] ? ' (' + yoyDate(g.dates[i], false) + ')' : ''),
@@ -813,7 +834,7 @@ function yoyLines(host, labels, lines) {
   labels.forEach((l, i) => {
     yoyEl('rect', { x: xc(i) - step / 2, y: YOY_T, width: step, height: YOY_H - YOY_T - YOY_B, fill: 'transparent', class: 'yoy-hit' }, svg);
   });
-  yoyXLabels(svg, labels, xc, 3);
+  yoyXLabels(svg, labels, xc, yoyPhone() ? 6 : 3);
   yoyWire(host, svg, { n: labels.length, W: YOY_W, at: xc,
     html: i => pkTipHtml('By the end of ' + labels[i], lines.map(x => ({ c: x.stroke, t: x.name, v: x.vals[i] == null ? null : yoyMoney(x.vals[i]) }))) });
 }

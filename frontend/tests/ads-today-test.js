@@ -19,7 +19,7 @@ const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').rep
 const clone = x => JSON.parse(JSON.stringify(x));
 
 /* ---------- the page's files in one sandbox ---------- */
-const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/ads-marks.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/placement-decide.js',
+const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/first-screens.js', 'ads/ads-marks.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/placement-decide.js',
   'ads/ppc-history.js', 'ads/ads-charts.js', 'ads/ads-health.js', 'ads/today-calc.js', 'ads/today.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'ads/product-why.js', 'ads/inv-guard.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 const stub = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : stub()), apply: () => stub() });
