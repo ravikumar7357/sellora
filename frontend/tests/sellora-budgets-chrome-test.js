@@ -73,7 +73,18 @@ let H = null;
   MODE.answer = answer(true);
   const boxes = () => ev(`[...document.querySelectorAll('#budBoxes .adx-box')].map(b => [b.querySelector('.adx-lt').textContent, (b.querySelector('.adx-v > b') || { textContent: '' }).textContent, b.querySelector('.adx-note').textContent.trim()])`);
   const rows = () => ev(`[...document.querySelectorAll('#budTable tbody tr.bud-row')].map(r => [...r.children].map((c, i) => (i ? c : c.querySelector('a')).textContent.replace(/\\s+/g, ' ').trim()))`);
-  const drawn = () => until(`!document.getElementById('paneBudgets').classList.contains('hide') && !document.querySelector('#paneBudgets .adl') && !!document.querySelector('#budBoxes .adx-box') && !!document.querySelector('#budTable td')`, 30000, 'Budgets drawn');
+  const drawn = () => until(`!document.getElementById('paneBudgets').classList.contains('hide') && !document.querySelector('#paneBudgets .adl') && !!document.querySelector('#budBoxes .adx-box') && !!document.querySelector('#budTable td')`, 30000, 'Budgets drawn')
+    .catch(async e => { throw new Error(e.message + ' — ' + await ev(`JSON.stringify({ at: location.hash, hidden: document.getElementById('paneBudgets').classList.contains('hide'), loading: !!document.querySelector('#paneBudgets .adl'), boxes: document.querySelectorAll('#budBoxes .adx-box').length, ready: document.querySelectorAll('#budTable td').length, menu: document.getElementById('grpAds').getAttribute('aria-expanded') })`) + ' after ' + pass + ' checks'); });
+  // pressed only once it stands still: the menu's group slides open, and the Overview goes on filling around the card
+  const press = async sel => {
+    for (let i = 0, at = '', same = 0; i < 60 && same < 4; i++) {
+      const n = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return ''; const b = e.getBoundingClientRect(); return [b.left, b.top + scrollY, b.width, b.height].map(Math.round).join(); })()`);
+      same = n && n === at ? same + 1 : 0;
+      at = n;
+      await sleep(100);
+    }
+    await click(sel);
+  };
   const go = async hash => { await H.send('Page.navigate', { url: 'about:blank' }); await H.send('Page.navigate', { url: H.BASE + '/#' + hash }); await signedIn(); };
   const sideways = () => ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
   const allOut = SHARES.filter(x => x >= 0.9).length;
@@ -91,7 +102,7 @@ let H = null;
   const overviewMonth = await Hm(`ADSX.trendSum(adBrands(), '${FIRST}', '${YEST}').spend`);
   await ev(`document.getElementById('tOob').scrollIntoView({ block: 'center' })`);
   await shot('budgets-overview-card');
-  await click('#tOob .adt-sk-see');
+  await press('#tOob .adt-sk-see');
   await drawn();
   eq('"See all" opens Budgets on the campaigns out of budget', [await txt('#pageTitle'), (await rows()).length, await ev('location.hash')], ['Budgets', allOut, '#budgets?show=out']);
 
@@ -99,8 +110,8 @@ let H = null;
   LOG.length = 0;
   await fresh();
   await go('dash');
-  await click('#grpAds');
-  await click('#tabBudgets');
+  await press('#grpAds');
+  await press('#tabBudgets');
   await drawn();
   const menu = await ev(`[...document.querySelectorAll('#secAds .nav')].map(b => b.id)`);
   ok('in the menu right after Dayparting', menu.indexOf('tabBudgets') === menu.indexOf('tabDaypart') + 1, menu);
