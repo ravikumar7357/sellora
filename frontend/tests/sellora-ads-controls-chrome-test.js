@@ -231,8 +231,8 @@ let H = null;
       list: [...p.querySelectorAll('.sx-dmore-list button')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()), in: !vis(p) || (x => x.left >= 0 && x.right <= document.documentElement.clientWidth)(p.getBoundingClientRect()), when: (r.querySelector('.sx-when') || document.querySelector('#${pane} .px-rlabel') || {}).textContent }; })()`);
   const press = async (pane, name) => { await click(`#${pane} .sx-dates .sx-dmore-btn`); await sleep(200); const was = await more(pane); await ev(`[...document.querySelectorAll('#${pane} .sx-dmore-list button')].find(b => b.textContent.startsWith(${J(name)})).click()`); await sleep(700); return was; };
   for (const [tab, pane, title, row, list, pickOne] of [
-    ['trends', 'paneTrends', 'Overview', 'Yesterday | 7 days | 14 days | 30 days | This month', ['Last full week', 'Last month', '60 days', '13 weeks', 'Your own dates'], 'Last month'],
-    ['ppcn', 'panePpcn', 'Product Performance', 'Yesterday | 7 days | 14 days | 30 days | This month', ['Last full week', 'Last 4 weeks', 'Last month', '13 weeks', 'Today', 'Your own dates'], 'Last 4 weeks'],
+    ['trends', 'paneTrends', 'Overview', 'Yesterday | 7 days | 14 days | 30 days | This month', ['Last week', 'Last month', '60 days', '13 weeks', 'Your own dates'], 'Last month'],
+    ['ppcn', 'panePpcn', 'Product Performance', 'Yesterday | 7 days | 14 days | 30 days | This month', ['Last week', 'Last 4 weeks', 'Last month', '13 weeks', 'Today', 'Your own dates'], 'Last 4 weeks'],
     ['camp', 'paneCamp', 'Campaigns', '7 days | 14 days | 30 days', ['60 days', '30 days to yesterday'], '30 days to yesterday'],
     ['st', 'paneSt', 'Search Term Analysis', '7 days | 14 days | 30 days', ['60 days', '30 days to yesterday'], '30 days to yesterday'],
   ]) {

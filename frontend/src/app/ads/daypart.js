@@ -712,7 +712,7 @@ function dpBoxesHtml(A, L, P) {
   const tgtTxt = L ? `target ${staPct(L.tgt)} · break-even ${staPct(L.be)}${L.src === 'list' ? ' (Lists & settings)' : L.src === 'mixed' ? ' (unit costs and Lists & settings)' : ''}` : 'no target';
   const cls = acos == null || !L ? '' : acos <= L.tgt ? 'is-ok' : acos >= L.be ? 'is-bad' : 'is-mid';
   // Window and scope after a money box's label (Stage 4): the period's calendar days and the brand.
-  const sc = adsKit(() => pkScope(pkWinTxt('calendar', A.from, A.to), DPX.brand === 'ALL' ? 'both brands' : staBrandName(DPX.brand)));
+  const sc = adsKit(() => pkScope(pkWinTxt('', A.from, A.to), DPX.brand === 'ALL' ? 'both brands' : staBrandName(DPX.brand)));
   const box = (k, label, big, unit, q, head) => `<div class="adx-box sta-box dp-box" data-box="${k}"><div class="adx-l"><span>${label}${head || ''}</span></div><div class="sta-big"><b>${big}</b><span>${unit}</span></div><div class="sta-q">${q}</div></div>`;
   const nUp = P.list.filter(x => x.kind === 'strong').length, nDn = P.list.length - nUp;
   return '<div class="sta-boxes dp-boxes">'

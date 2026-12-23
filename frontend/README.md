@@ -387,7 +387,7 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
 **The dates on the Advertising pages (22 Dec 2026):**
 
 - **Every range ends yesterday**, the last finished day (US Pacific). Today is in no range; it has its own button on Product
-  Performance and Live vs Last Year. Only Last full week ends on its own Saturday. The shared list is `PK_RANGES` and
+  Performance and Live vs Last Year. Only Last week (the last full one) ends on its own Saturday. The shared list is `PK_RANGES` and
   `pkRangeDays` in `src/app/core/page-kit.js`.
 - **The change % is the whole range's.** Overview: `tVersus` / `tBefore` in `src/app/ads/placement.js`; 30 days against the 30
   before, 13 weeks against the same days 13 weeks before, Yesterday against the same day last week. Each box names the days it
@@ -399,7 +399,7 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
   window that suggests negatives and pauses. **30 days to yesterday** (Amazon's nightly report, with 30-day sales) is under More.
   Campaigns has 14 and 60 days too, read only when one of them is picked.
 - **The dates are buttons** in a row under the filters (`runtime/ppc-layout.js`, 10.): Yesterday, 7, 14 and 30 days and This month,
-  as far as the page has them; the one picked is solid blue. **More** holds the others: Last full week, Last month, 60 days, 13
+  as far as the page has them; the one picked is solid blue. **More** holds the others: Last week, Last month, 60 days, 13
   weeks and your own dates. The page marks a button for More with `data-more` (its number is the order; Product Performance:
   `PX_MORE` in the layout); it stays the page's own button, and More's list presses it. The row wraps, so nothing is cut off in a
   narrow or zoomed-in window. The drop-downs of ranges (PPC History, Deal Calendar) are buttons too: `selChips` presses the page's
@@ -482,13 +482,29 @@ while the backend is asked again, so the dot stays grey until those answers are 
 
 `tests/sellora-ads-clean-chrome-test.js` opens every page and checks all three.
 
+**Everyday names (23 Dec 2026, PR 11 of the Advertising plan):** the pages use the names of the photo Vishesh gave, and plain date words.
+
+| On screen | Was | In the code and the files it is still |
+|---|---|---|
+| **Burning Money**, **Worth Scaling** (N-Gram Analysis) | Waste patterns, Winner patterns | the classes `waste` and `winner`; "Waste" and "Winner" in the CSV and in the Excel table |
+| **Reduce / Pause**, **Scale Up**, **Consolidate Overlaps** (the boxes' links) | Negatives and lower bids, Raise bids, Keep the lead path… | |
+| **Actions at a Glance** | Where to act, Do first | |
+| **Potential Budget Recovery** | Money at stake | `staStake`; the Excel column "Money at stake". Product Performance's Money at stake is another figure (sales lost too) and keeps its name |
+| **Spend by Opportunity**, **Top Recommendation** | Named below, Top suggestion | |
+| **final figures**, **to confirm** | settled, provisional | `settled` and `provisional` in the data and in what was saved |
+| **Last week**, **Day before**, **Last month** (4 weeks back, same weekday) in "Compare with", each with its days | Same day last week, The day before, Same day 4 weeks ago | the keys `''`, `before`, `w4` |
+
+Saved views, links, settings, file names, sheet names, column heads and the CSV's words did not change. The page kit (`core/`) did not
+either: the Advertising files change its words for their own pages (`adsWinTxt` and `adsStakeChips` in `ads-numbers.js`, `PK_RANGES` in
+`ads-dates.js`). `tests/sellora-ads-names-test.js` fails when an old name comes back.
+
 **Today, and Snooze and Dismiss (23 Dec 2026, step 7 of the Advertising plan):** the first page of the Advertising menu, "9 things to
 do · $981 at stake", with its count beside its name.
 
 - **No new rule and no new figure.** `src/app/ads/today-calc.js` (pure) turns the suggestions other pages already make into up to 15
   actions: the Overview's Recommendation (`ADSH.read`), Search Term Analysis's Competing paths and Worth scaling, N-Gram's Waste
   words, Placement's changes. Money being lost comes first, the most on top, then what can grow, by the ad sales it has now. The
-  money at stake is the Overview's own "Named below": each campaign once.
+  money at stake is the Overview's own "Spend by Opportunity": each campaign once.
 - **Add to bulk file** first shows the changes (each made by the page whose suggestion it is: `staQuick`, `ngQuick`, `plxItem`), to
   tick; they go to the shared review list, approved, and "Download bulk file" is that list's own preview. Nothing goes to Amazon. For
   products out of stock only a whole campaign can go in, where every ad in it is out of stock: Amazon's file pauses a product ad by
@@ -508,8 +524,8 @@ orders and clicks from the targeting report and its rows, suggestions and Money 
 had one hidden view ("By target").
 
 - **Each card has its own figures, line, boxes, tabs and table** (`src/app/ads/search-terms.js` `staParts`, `staPartFigs`). Search
-  terms: Burning money (by search term, by word), Worth scaling, Competing paths, All terms. Targeting: Burning money (was "By
-  target"), Worth scaling and All targets (both new: these targets were judged before, but never listed), New. Campaign × Product is
+  terms: Burning Money (by search term, by word), Worth Scaling, Competing Paths, All Terms. Targeting: Burning Money (was "By
+  target"), Worth Scaling and All Targets (both new: these targets were judged before, but never listed), New. Campaign × Product is
   about products, so it stands under both and is part of neither.
 - **The view says which card is open** (`staPart`), so nothing new is kept: old links (`view=burn&sub=target`) open Targeting. The
   new views are `tall` and `tscale`.

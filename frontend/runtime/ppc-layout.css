@@ -325,7 +325,7 @@ html.sx-on body.sx-ads #tBoxes .adx-extra{grid-template-columns:repeat(4,minmax(
 html.sx-on body.sx-ads .adx-chip{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:var(--r-pill);
   background:var(--rev-bg);color:var(--rev-ink);font-weight:600;white-space:nowrap}
 
-/* ---- Money at stake: one big number, two small chips (the same on the Overview and Search Term Analysis) ---- */
+/* ---- Potential Budget Recovery (Money at stake until 23 Dec 2026): one big number, two small chips (the same on the Overview and Search Term Analysis) ---- */
 html.sx-on body.sx-ads .pk-stake-chips{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center}
 html.sx-on body.sx-ads .pk-stake-chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--r-pill);
   background:var(--chip);color:var(--chip-ink);font-weight:600;white-space:nowrap;cursor:help}
@@ -333,6 +333,7 @@ html.sx-on body.sx-ads .pk-stake-chip.pk-stake-prov{background:var(--rev-bg);col
 html.sx-on body.sx-ads .adt-sk-v{font-size:28px}
 html.sx-on body.sx-ads .adt-sk-vw{align-items:center;gap:8px;flex-wrap:wrap}
 html.sx-on body.sx-ads .adt-sk-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:760px){html.sx-on body.sx-ads .adt-sk-l{flex-wrap:wrap;gap:2px 6px;white-space:normal}}   /* a phone: "Potential Budget Recovery", then its days under it */
 html.sx-on body.sx-ads #stParts .sta-stake .pk-stake-chip{height:auto;min-height:22px;white-space:normal}
 
 /* ---- spacing on an 8 px grid: 24 between sections, 16 inside cards, 8 between controls ---- */
@@ -520,6 +521,7 @@ html.sx-on body.sx-ads .sx-onlyact>:not(button):not(a){display:none !important}
 html.sx-on body.sx-ads .sx-onlyact>:is(button,a){font-size:12.5px;line-height:1.4}
 /* source tags on Placement's boxes ("Settled 14 Nov – 13 Dec", "7-day sales", "Derived"): the date buttons, the heading and the ⓘ say them */
 html.sx-on body.sx-ads #plxKpis .plx-tags{display:none}
+@media (max-width:760px){html.sx-on body.sx-ads #plxKpis .adx-l{white-space:normal}}   /* a phone: "Placement proposals" whole */
 html.sx-on body.sx-ads #plxWin{display:none}   /* the table's own dates: the ones picked in the bar */
 /* boxes side by side keep their figures level, whatever is under them */
 html.sx-on body.sx-ads .main>[id^="pane"] button.adx-box.sta-box:not(.hide){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
@@ -881,7 +883,7 @@ html.sx-on body.sx-ads #panePpcn .px-mv-n small{display:block;text-align:left;fo
  * the brand's blue, sales without ads its light tint, ad spend the green accent (it stands on a line of the card's colour, so it reads on both). */
 html.sx-on body.sx-ads{--ovc-ad:var(--brand);--ovc-rest:color-mix(in srgb,var(--brand) 34%,var(--card));--ovc-sp:var(--accent)}
 
-/* ---- the Overview: Sales by day beside Do first, then Ad types ---- */
+/* ---- the Overview: Sales by day beside Actions at a Glance, then Ad types ---- */
 html.sx-on body.sx-ads .ovc-row{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:var(--sx-gap)}
 html.sx-on body.sx-ads .ovc-row.hide{display:none}
 html.sx-on body.sx-ads .ovc-row.is-one{grid-template-columns:minmax(0,1fr)}
@@ -1245,7 +1247,7 @@ html.sx-on body.sx-ads #stParts .sta-part-f{grid-template-columns:repeat(4,minma
 html.sx-on body.sx-ads #stParts .sta-part-f>div{min-width:0}
 html.sx-on body.sx-ads #stParts .sta-part-f small{font-size:12px;font-weight:600;letter-spacing:normal;text-transform:none;white-space:nowrap;color:var(--muted)}
 html.sx-on body.sx-ads #stParts .sta-part-f b{margin-top:4px;font-size:clamp(17px,1.65vw,26px);font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
-/* the fifth (Money at stake, Clicks) on a line of its own under the four, its chips beside it */
+/* the fifth (Potential Budget Recovery, Clicks) on a line of its own under the four, its chips beside it */
 html.sx-on body.sx-ads #stParts .sta-part-f>div:last-child{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:24px}
 html.sx-on body.sx-ads #stParts .sta-part-f>div:last-child b{margin:0;font-size:17px}
 html.sx-on body.sx-ads #stParts .sta-part-f .sta-stake b{color:var(--bad-ink)}
@@ -1254,6 +1256,11 @@ html.sx-on body.sx-ads #stParts .sta-part-n{display:flex;flex-wrap:wrap;align-it
   border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 html.sx-on body.sx-ads #stParts .sta-part-n b{font-weight:650;color:var(--ink)}
 html.sx-on body.sx-ads #stParts .sta-part-go{font-weight:600;color:var(--brand-ink);white-space:nowrap}
+/* a phone: the tabs in rows of three, every name whole (Campaign × Product was cut off at the side) */
+@media (max-width:620px){
+  html.sx-on body.sx-ads #paneSt #stViewSeg{display:flex;flex-wrap:wrap;width:100%;height:auto}
+  html.sx-on body.sx-ads #paneSt #stViewSeg .segbtn{flex:1 1 30%;min-height:40px;padding:6px 8px;text-align:center}
+}
 /* the open card's one line: right under the cards, quiet */
 html.sx-on body.sx-ads #paneSt #stSum{margin-top:16px}
 html.sx-on body.sx-ads #paneSt .sta-sum>div.sta-bline{padding:var(--sx-pad);font-size:13px;color:var(--muted)}

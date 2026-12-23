@@ -26,8 +26,8 @@ TABS.push('today');
 TAB_TITLE.today = 'Today';
 TAB_INHERIT.today = 'st';
 PK_PAGES.today = { t: 'Today', q: 'What should I do first?', soon: [],
-  how: 'Up to 15 actions, the most money first. Each is a suggestion another page makes, with that page\'s own rows: the Overview\'s Recommendation (ads on products out of stock, ad spend above sales, campaigns above the ACoS range, search terms and campaigns with no order, listings out of search, stock running low, campaigns with room to grow, paused ads that were selling), Search Term Analysis\'s Competing paths and Worth scaling, N-Gram Analysis\'s Waste words, and Placement\'s changes. '
-    + 'The money at stake is the Overview\'s "Named below": what the Recommendation\'s waste suggestions name over the last 30 days, each campaign counted once. The search-term, word and placement actions show their own money over the settled 30 days (every sale in) and are not added in, because they look at the same spend again. '
+  how: 'Up to 15 actions, the most money first. Each is a suggestion another page makes, with that page\'s own rows: the Overview\'s Recommendation (ads on products out of stock, ad spend above sales, campaigns above the ACoS range, search terms and campaigns with no order, listings out of search, stock running low, campaigns with room to grow, paused ads that were selling), Search Term Analysis\'s Competing Paths and Worth Scaling, N-Gram Analysis\'s Burning Money words, and Placement\'s changes. '
+    + 'The money at stake is the Overview\'s "Spend by Opportunity": what the Recommendation\'s waste suggestions name over the last 30 days, each campaign counted once. The search-term, word and placement actions show their own money over 30 days with final figures (every sale in) and are not added in, because they look at the same spend again. '
     + 'Add to bulk file shows the changes first; you tick the ones you want, and they wait in the review list, approved, until you download the file. Snooze takes an action away for 7 days. Dismiss takes it away until it has something new. Nothing changes at Amazon until someone uploads the file.' };
 $('tabToday').onclick = e => { navClick(e, () => showTab('today')); };
 
@@ -266,7 +266,7 @@ function tdyStakeWhy() {
   if (!T) return '<p>The figures are still being read.</p>';
   const inn = T.list.filter(a => a.K.stake), out = T.list.filter(a => !a.K.stake && a.K.kind === 'waste');
   return pkWhyHtml(inn.map(a => [a.title, staMoney0(a.v), staEsc(a.K.l)]),
-    `Together <b>${staMoney0(T.stake)}</b>, not their sum: a campaign that is in several of them is counted once, with its largest figure. It is the Overview's “Named below”${T.away.length ? ', less what you snoozed or dismissed' : ''}.`
+    `Together <b>${staMoney0(T.stake)}</b>, not their sum: a campaign that is in several of them is counted once, with its largest figure. It is the Overview's “Spend by Opportunity”${T.away.length ? ', less what you snoozed or dismissed' : ''}.`
     + (out.length ? ` Not added in, because they look at the same spend again over other days: ${out.map(a => staEsc(a.title)).join(', ')}.` : ''));
 }
 
@@ -306,7 +306,7 @@ async function tdyChanges(a) {
   else if (a.id === 'burn') {
     a.rows.forEach(r => {
       const x = M.byKey.get(r.k);
-      if (!x) skip('Not in the settled 30 days Search Term Analysis goes by');
+      if (!x) skip('Not in the 30 days with final figures that Search Term Analysis goes by');
       else if (!/^(neg|reduce|pause|iso)$/.test(x.next || '')) skip(x.rl || x.status === 'In review' ? 'already in the review list' : x.negated ? 'already negated' : 'Protected, or not sure yet: Search Term Analysis says why');
       else add(staQuick(x, M));
     });

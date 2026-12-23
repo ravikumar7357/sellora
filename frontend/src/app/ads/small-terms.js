@@ -31,7 +31,7 @@ function smtDraw(M, X, f) {
     brands.length > 1 ? `<i class="smt-br">${staEsc(staBrandName(w.brand))}</i>` : ''}</span><span class="smt-bar" aria-hidden="true"><i style="width:${(w.sp / max * 100).toFixed(1)}%"></i></span><b>${staMoney0(w.sp)}</b><small>${staInt(w.n)} terms</small></button></li>`;
   el.innerHTML = head + (V.on ? '<p class="smt-none">The words are not shown while a product, campaign or stock filter is on: these terms cannot be split by it.</p>'
     : S.words.length ? `<ol class="smt-l" aria-label="Words that took the most money in small search terms">${S.words.map(row).join('')}</ol>`
-    : '<p class="smt-none">Their words are kept for the settled 30 days only. Pick that window to see them.</p>');
+    : '<p class="smt-none">Their words are kept for the 30 days with final figures only. Pick that window to see them.</p>');
 }
 // A word: its pattern alone in the table, whatever its class.
 function smtOpen(brand, gram) {

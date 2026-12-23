@@ -96,7 +96,7 @@ let H = null;
   ok('each change is against the same day last week', pct(b1.sales, change(DAILY, 0)) && pct(b1.spend, change(ADS, 2)) && pct(b1.clicks, change(ADS, 1)), JSON.stringify([b1.sales.pill, change(DAILY, 0), b1.spend.pill, change(ADS, 2)]));
   ok('…and every box says so by name', Object.values(b1).every(b => b.notes[0] === 'vs ' + named(WEEK_AGO)), JSON.stringify(Object.values(b1).map(b => b.notes)));
   ok('"still coming in" on the ad sales only', Object.entries(b1).every(([k, b]) => b.notes.includes('still coming in') === (k === 'adSales')), JSON.stringify(b1.adSales));
-  ok('the line above the boxes names both days', (await H.txt('#tBoxes .adx-meta')).includes(`the same day last week (${named(YEST)} against ${named(WEEK_AGO)})`), await H.txt('#tBoxes .adx-meta'));
+  ok('the line above the boxes names both days', (await H.txt('#tBoxes .adx-meta')).includes(`against last week (${named(YEST)} against ${named(WEEK_AGO)})`), await H.txt('#tBoxes .adx-meta'));
   const sideRow = k => ev(`(() => { const r = document.querySelector('#tSide tr[data-k="${k}"]'); return r ? [...r.children].map(c => c.textContent.trim()) : []; })()`);
   const usd = v => '$' + Math.round(v).toLocaleString('en-US');
   const sRow = await sideRow('sales');
@@ -154,7 +154,7 @@ let H = null;
   await ev(`(() => { const s = document.getElementById('tCmpSel'); s.value = 'w4'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await sleep(300);
   const bw = await boxes(), want4 = `vs ${Number(add(TODAY, -35).slice(8))} `;
-  ok('"Same days 4 weeks ago": the table, the boxes and the words beside the dates all follow, and the list keeps the choice', bw.sales.notes[0].startsWith(want4) && (await sideRow('sales'))[3] === bw.sales.pill && /compared with/.test((await button()).date) && await ev(`document.getElementById('tCmpSel').value === 'w4' && document.activeElement.id === 'tCmpSel'`), JSON.stringify([bw.sales, await sideRow('sales'), await button(), want4]));
+  ok('"Last month", 4 weeks back: the table, the boxes and the words beside the dates all follow, and the list keeps the choice', bw.sales.notes[0].startsWith(want4) && (await sideRow('sales'))[3] === bw.sales.pill && /compared with/.test((await button()).date) && await ev(`document.getElementById('tCmpSel').value === 'w4' && document.activeElement.id === 'tCmpSel'`), JSON.stringify([bw.sales, await sideRow('sales'), await button(), want4]));
   await ev('window.scrollTo(0, 0)');
 
   console.log('== 2. a second visit the same day ==');
@@ -191,7 +191,7 @@ let H = null;
   ok('…the boxes hold 30 days, all ending yesterday', Math.abs(b30.sales.v - sum30(DAILY, 0, add(TODAY, -30), YEST)) < 2, JSON.stringify([b30.sales, sum30(DAILY, 0, add(TODAY, -30), YEST)]));
   ok('…their change is the whole 30 days against the 30 before, sales and ad spend, and each box names those days', pct(b30.sales, (sum30(DAILY, 0, add(TODAY, -30), YEST) / sum30(DAILY, 0, add(TODAY, -60), add(TODAY, -31)) - 1) * 100)
     && pct(b30.spend, (sum30(ADS, 2, add(TODAY, -30), YEST) / sum30(ADS, 2, add(TODAY, -60), add(TODAY, -31)) - 1) * 100) && b30.sales.notes[0].startsWith('vs ' + dmy(add(TODAY, -60))) && !Object.values(b30).some(x => x.cut), JSON.stringify([b30.sales, b30.spend]));
-  ok('…and the line above says it', /this range against the one just before it/.test(await H.txt('#tBoxes .adx-meta')) && b30.adSales.notes.includes('still coming in') && !b30.sales.notes.some(n => /coming in/.test(n)), JSON.stringify([await H.txt('#tBoxes .adx-meta'), b30.adSales.notes]));
+  ok('…and the line above says it', /this range against the 30 days before/.test(await H.txt('#tBoxes .adx-meta')) && b30.adSales.notes.includes('still coming in') && !b30.sales.notes.some(n => /coming in/.test(n)), JSON.stringify([await H.txt('#tBoxes .adx-meta'), b30.adSales.notes]));
   await go('st', 'paneSt');
   await go('trends', 'paneTrends');
   ok('another page and back: still 30 days', await range() === '30', await range());

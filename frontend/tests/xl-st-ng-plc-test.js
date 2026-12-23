@@ -226,16 +226,16 @@ console.log('== Search Term Analysis: All terms ==');
   ok('no sales → no ACoS: an empty cell, never 0', cellOf(sh, iNap, 'ACoS') != null && sh.some((r, i) => i && cellOf(sh, i, 'Ad sales') === 0 && cellOf(sh, i, 'ACoS') === null));
   const Sm = B.sheets.Summary;
   ok('the Summary\'s From and To are date cells (14 Oct and 12 Nov 2026)', sumOf(Sm, 'From') === xlDay('2026-10-14') && sumCell(Sm, 'From').s === 6 && sumOf(Sm, 'To') === xlDay('2026-11-12'), JSON.stringify(sumCell(Sm, 'From')));
-  ok('…its window says its days and which report (settled, the last 7 days beside it)', /^14 Oct.12 Nov · settled 14 Oct – 12 Nov \(30 days\)/.test(String(sumOf(Sm, 'Window'))), sumOf(Sm, 'Window'));
+  ok('…its window says its days and which report (final figures, the last 7 days beside it)', /^14 Oct.12 Nov · final figures 14 Oct – 12 Nov \(30 days\)/.test(String(sumOf(Sm, 'Window'))), sumOf(Sm, 'Window'));
   ok('…the sources with their times', Sm.some(r => r[0] && /^Data as of · Search terms, nightly/.test(r[0].v)) && Sm.some(r => r[0] && /^Data as of · IDs, bids and states at Amazon/.test(r[0].v)));
-  ok('…the filters: brand and view', /Brand: Ridhi/.test(sumOf(Sm, 'Filters applied')) && /View: All terms/.test(sumOf(Sm, 'Filters applied')), sumOf(Sm, 'Filters applied'));
+  ok('…the filters: brand and view', /Brand: Ridhi/.test(sumOf(Sm, 'Filters applied')) && /View: All Terms/.test(sumOf(Sm, 'Filters applied')), sumOf(Sm, 'Filters applied'));
   const L = C.staLists(), sp = L.all.reduce((t, r) => t + r.sp, 0);
   ok('…totals: the rows\' spend, and the boxes as the page counts them (Burning money = staBurnSum, Worth scaling, Competing paths)', near(sumOf(Sm, 'Spend'), sp)
-    && near(sumOf(Sm, 'Burning money (box)'), C.staBurnSum(L.burn).sp) && sumOf(Sm, 'Worth scaling: term rows (box)') === L.scale.length && sumOf(Sm, 'Competing paths: search terms (box)') === L.groups.length
-    && sumOf(Sm, 'Search terms (one row each on screen)') === groups.length, [sumOf(Sm, 'Spend'), sp, sumOf(Sm, 'Burning money (box)')].join());
+    && near(sumOf(Sm, 'Burning Money (box)'), C.staBurnSum(L.burn).sp) && sumOf(Sm, 'Worth Scaling: term rows (box)') === L.scale.length && sumOf(Sm, 'Competing Paths: search terms (box)') === L.groups.length
+    && sumOf(Sm, 'Search terms (one row each on screen)') === groups.length, [sumOf(Sm, 'Spend'), sp, sumOf(Sm, 'Burning Money (box)')].join());
   const cards = $('stParts').innerHTML.split('data-part="').slice(1).map(strip);
   const onCard = (i, k) => Number(((cards[i].match(new RegExp(k + '(?: · [^$]*?)? \\$([\\d,]+)')) || [])[1] || 'NaN').replace(/,/g, ''));
-  ok('…and the two cards: money at stake, and each card\'s own ad spend and ad sales (the cards show whole dollars)', Math.abs(sumOf(Sm, 'Money at stake (Search terms card)') - onCard(0, 'Money at stake')) <= 0.5
+  ok('…and the two cards: Potential Budget Recovery, and each card\'s own ad spend and ad sales (the cards show whole dollars)', Math.abs(sumOf(Sm, 'Potential Budget Recovery (Search terms card)') - onCard(0, 'Potential Budget Recovery')) <= 0.5
     && ['Ad spend', 'Ad sales'].every(k => Math.abs(sumOf(Sm, k + ' (Search terms card)') - onCard(0, k)) <= 0.5 && Math.abs(sumOf(Sm, k + ' (Targeting card)') - onCard(1, k)) <= 0.5), cards.join(' | '));
   // The ASIN link on a search term that is an ASIN.
   const t = $('stTable').innerHTML;
@@ -251,7 +251,7 @@ console.log('== Search Term Analysis: Burning money, the other views ==');
   C.renderSt();
   const B = S.download('st', C.staXlSpec), sh = B.sheets['Burning money · by search term'] || [], Sm = B.sheets.Summary;
   ok('Burning money by search term: its own sheet, every term row on screen', sh.length - 1 === C.getLast().length && C.getLast().length > 0, `${sh.length - 1} vs ${C.getLast().length}`);
-  ok('…the Summary\'s Money burned = staBurnSum of the rows = the box', near(sumOf(Sm, 'Money burned'), C.staBurnSum(C.getLast()).sp) && near(sumOf(Sm, 'Burning money (box)'), C.staBurnSum(C.staLists().burn).sp)
+  ok('…the Summary\'s Money burned = staBurnSum of the rows = the box', near(sumOf(Sm, 'Money burned'), C.staBurnSum(C.getLast()).sp) && near(sumOf(Sm, 'Burning Money (box)'), C.staBurnSum(C.staLists().burn).sp)
     && near(sumOf(Sm, 'Money burned'), sh.slice(1).reduce((t, r, i) => t + (cellOf(sh, i + 1, 'Money burned') || 0), 0)), [sumOf(Sm, 'Money burned'), C.staBurnSum(C.getLast()).sp].join());
   ok('…typed and well formed', !typedOk(B.spec.sheets[0], sh) && fileOk(B.z, B.names).ok, typedOk(B.spec.sheets[0], sh));
   C.setView('burn', 'target');
@@ -354,8 +354,8 @@ console.log('== N-Gram Analysis ==');
   iR > 0 ? [cellOf(sh, iR, 'Campaign state'), cellOf(sh, iR, 'Advertised ASINs'), cellOf(sh, iR, 'Campaign IDs')].join(' | ') : 'no row');
   ok('typed: spend, ACoS, counts as numbers with their formats', !typedOk(B.spec.sheets[0], sh), typedOk(B.spec.sheets[0], sh));
   const box = k => Number((($('ngBoxes').innerHTML.match(new RegExp(`aria-label="${k}: (\\d+) patterns`)) || [])[1]));
-  ok('the Summary\'s boxes are the page\'s (Waste, Winner, Mixed, Needs data)', sumOf(Sm, 'Waste patterns (box)') === box('Waste patterns') && sumOf(Sm, 'Winner patterns (box)') === box('Winner patterns')
-    && sumOf(Sm, 'Mixed (box)') === box('Mixed') && sumOf(Sm, 'Needs data (box)') === box('Needs data'), [sumOf(Sm, 'Waste patterns (box)'), box('Waste patterns')].join());
+  ok('the Summary\'s boxes are the page\'s (Burning Money, Worth Scaling, Mixed, Needs data)', sumOf(Sm, 'Burning Money (box)') === box('Burning Money') && sumOf(Sm, 'Worth Scaling (box)') === box('Worth Scaling')
+    && sumOf(Sm, 'Mixed (box)') === box('Mixed') && sumOf(Sm, 'Needs data (box)') === box('Needs data'), [sumOf(Sm, 'Burning Money (box)'), box('Burning Money')].join());
   ok('…the rows\' totals: patterns and spend', sumOf(Sm, 'Patterns') === rows.length && near(sumOf(Sm, 'Ad spend (patterns overlap)'), rows.reduce((t, g) => t + g.sp, 0)));
   ok('…the window\'s dates as date cells, and the filters', sumOf(Sm, 'From') === xlDay('2026-10-14') && sumCell(Sm, 'To').s === 6 && /Pattern size: 1-word/.test(sumOf(Sm, 'Filters applied'))
     && /Minimum clicks: 1/.test(sumOf(Sm, 'Filters applied')), sumOf(Sm, 'Filters applied'));
@@ -402,7 +402,7 @@ console.log('== Placement ==');
   ok('Spend with no orders: every row (not only the 200 shown), with the campaign\'s state and ASINs where its campaign is known', worst.length - 1 === 2
     && cellOf(worst, 1, 'Advertised ASINs') === 'B0NAPKIN01' && cellOf(worst, 1, 'Campaign state') === 'enabled' && cellOf(worst, 2, 'Campaign ID') === 'c1');
   ok('Placement totals: the nightly report, no TOTAL row (the Summary has it)', B.sheets['Placement totals'].length - 1 === 2 && !B.sheets['Placement totals'].some(r => r[0] && r[0].v === 'TOTAL'));
-  ok('the Summary\'s window: the decisions\' days as date cells, and what they are', sumOf(Sm, 'From') === xlDay('2026-10-14') && sumOf(Sm, 'To') === xlDay('2026-11-12') && /Settled/.test(sumOf(Sm, 'Window')), sumOf(Sm, 'Window'));
+  ok('the Summary\'s window: the decisions\' days as date cells, and what they are', sumOf(Sm, 'From') === xlDay('2026-10-14') && sumOf(Sm, 'To') === xlDay('2026-11-12') && /Final figures/.test(sumOf(Sm, 'Window')), sumOf(Sm, 'Window'));
   const kpi = strip($('plxKpis').innerHTML);
   const share = Number((kpi.match(/Top of Search share(?: · [^%]*?)? ([\d.]+)%/) || [])[1]), props = Number((kpi.match(/Placement proposals (\d+)/) || [])[1]);
   ok('…the cards\' figures (Top of Search share, proposals)', Math.abs(sumOf(Sm, 'Top of Search share (card)') * 100 - share) < 0.1 && sumOf(Sm, 'Placement proposals (card)') === props, `${sumOf(Sm, 'Top of Search share (card)')} vs ${share}; ${sumOf(Sm, 'Placement proposals (card)')} vs ${props}`);
@@ -447,30 +447,30 @@ console.log('== Stage 4: window and scope on the money tiles, dated chips, small
   C.STS.stamp++;
   C.setView('all');
   C.renderSt();
-  const sum = strip($('stParts').innerHTML), win = ' · settled 14 Oct–12 Nov · Ridhi ';
-  ok('STA\'s two cards say their window and brand ("settled 14 Oct–12 Nov · Ridhi")', ['Search terms', 'Targeting'].every(k => sum.includes(k + win)), sum.slice(0, 300));
+  const sum = strip($('stParts').innerHTML), win = ' · final figures 14 Oct–12 Nov · Ridhi ';
+  ok('STA\'s two cards say their window and brand ("final figures 14 Oct–12 Nov · Ridhi")', ['Search terms', 'Targeting'].every(k => sum.includes(k + win)), sum.slice(0, 300));
   ok('…the small terms are in the Search terms card\'s ad spend, and named in the line under it', C.staPartFigs(C.staLists()).term.small === 12.5 && /Small terms, not listed \$13 spend · 4 terms/.test(strip($('stSum').innerHTML)), strip($('stSum').innerHTML).slice(0, 200));
   // UI 1: the page kit's Money at stake chips ("each term counted once" is in the tip)
-  ok('…Money at stake adds "+ $13 not judged" (the report\'s small terms, $12.50)', /Money at stake \$122 \+ \$13 not judged/.test(sum) && /each search term counted once/i.test($('stParts').innerHTML), sum.slice(0, 200));
-  ok('…and the "Data as of" bar says it beside the figure', /Money at stake \$122 \+ \$13 in small terms not judged yet/.test(strip($('stAsOf').innerHTML)), strip($('stAsOf').innerHTML));
+  ok('…Potential Budget Recovery adds "+ $13 not judged" (the report\'s small terms, $12.50)', /Potential Budget Recovery \$122 \+ \$13 not judged/.test(sum) && /each search term counted once/i.test($('stParts').innerHTML), sum.slice(0, 200));
+  ok('…and the "Data as of" bar says it beside the figure', /Potential Budget Recovery \$122 \+ \$13 in small terms not judged yet/.test(strip($('stAsOf').innerHTML)), strip($('stAsOf').innerHTML));
   const chip = k => (new RegExp(`data-win="${k}"[^>]*>([\\s\\S]*?)</button>`).exec($('stWin').innerHTML) || [])[1] || '';
   ok('the window chips show their real days: 30 days "settled 14 Oct–12 Nov", 7 days "calendar 26 Nov–2 Dec"',
     chip('30') === '30 days<small class="pk-chipd">settled 14 Oct–12 Nov</small>' && chip('7') === '7 days<small class="pk-chipd">calendar 26 Nov–2 Dec</small>', chip('30') + ' | ' + chip('7'));
   ok('…a chip with no report yet still says "coming soon"', chip('14') === '14 days<small>coming soon</small>', chip('14'));
   const box = strip($('stBoxes').innerHTML);
-  ok('Burning money: its window and brand, and an "i"', box.startsWith(' Burning money · settled 14 Oct–12 Nov · Ridhi i $95 on 3 term rows') && /data-pkwhy="sta-burn"/.test($('stBoxes').innerHTML), box.slice(0, 120));
+  ok('Burning money: its window and brand, and an "i"', box.startsWith(' Burning Money · final figures 14 Oct–12 Nov · Ridhi i $95 on 3 term rows') && /data-pkwhy="sta-burn"/.test($('stBoxes').innerHTML), box.slice(0, 120));
   const why = strip(C.PK_WHY['sta-burn']()), G = C.ngWasteFig('SP');
   ok('…the "i": Burning money = the box ($95, 3 term rows), N-Gram\'s Waste = N-Gram\'s own figure ($345, 8 terms, 3 patterns)',
-    why.includes('Search Term Analysis · Burning money $95 (3 term rows)') && G.sp === 345 && why.includes(`N-Gram · Waste patterns $345 (${G.n} search terms, ${G.pats} patterns)`), why.slice(0, 300));
-  ok('…and names the window, the brand and the small terms neither counts', why.includes('settled 14 Oct–12 Nov · Ridhi, before each page\'s own filters') && why.includes('Neither counts the small terms ($13, not judged yet)'), why.slice(-300));
+    why.includes('Search Term Analysis · Burning Money $95 (3 term rows)') && G.sp === 345 && why.includes(`N-Gram · Burning Money $345 (${G.n} search terms, ${G.pats} patterns)`), why.slice(0, 300));
+  ok('…and names the window, the brand and the small terms neither counts', why.includes('final figures 14 Oct–12 Nov · Ridhi, before each page\'s own filters') && why.includes('Neither counts the small terms ($13, not judged yet)'), why.slice(-300));
   // N-Gram: the same two figures from the other side.
   $('paneNgram').classList.remove('hide');
   $('ngBrand').value = 'SP';
   C.NGS.size = 1; C.NGS.min = 1;
   C.renderNg();
   const ng = strip($('ngBoxes').innerHTML);
-  ok('N-Gram: Waste patterns and Winner patterns say their window and brand; Waste has the "i"', ng.includes('Waste patterns · settled 14 Oct–12 Nov · Ridhi i 3 patterns $345 spend in 8 search terms')
-    && ng.includes('Winner patterns · settled 14 Oct–12 Nov · Ridhi ') && /data-pkwhy="ng-waste"/.test($('ngBoxes').innerHTML), ng.slice(0, 260));
+  ok('N-Gram: Burning Money and Worth Scaling say their window and brand; Burning Money has the "i"', ng.includes('Burning Money · final figures 14 Oct–12 Nov · Ridhi i 3 patterns $345 spend in 8 search terms')
+    && ng.includes('Worth Scaling · final figures 14 Oct–12 Nov · Ridhi ') && /data-pkwhy="ng-waste"/.test($('ngBoxes').innerHTML), ng.slice(0, 260));
   ok('…its "i" opens the same answer as Search Term Analysis\'s', strip(C.PK_WHY['ng-waste']()) === why);
   ok('…the box\'s figure is N-Gram\'s Waste figure in the answer', C.getNGLAST().filter(g => g.sp > 0).length > 0 && /\$345 spend/.test(ng));
 }
@@ -492,7 +492,7 @@ console.log('== Stage 4: window and scope on the money tiles, dated chips, small
   C.renderPlx();
   ok('…when the two reports agree (within $1), no line', C.getPlx().settled && C.getPlx().camps.reduce((t, c) => t + c.sp, 0) === 366 && !C.plxSpendDiff(C.getPlx()) && !/differs from Search Term Analysis/.test($('plcMsg').innerHTML), strip(C.plxSpendDiff(C.getPlx())));
   const kpi = strip($('plxKpis').innerHTML);
-  ok('…the share and ACoS cards say their window and brand', /Top of Search share · settled 14 Oct–12 Nov · Ridhi [\d.]+%/.test(kpi) && /Top of Search ACoS · settled 14 Oct–12 Nov · Ridhi /.test(kpi), kpi.slice(0, 200));
+  ok('…the share and ACoS cards say their window and brand', /Top of Search share · final figures 14 Oct–12 Nov · Ridhi [\d.]+%/.test(kpi) && /Top of Search ACoS · final figures 14 Oct–12 Nov · Ridhi /.test(kpi), kpi.slice(0, 200));
   const c30 = (/data-win="30"[^>]*>([\s\S]*?)<\/button>/.exec($('plcWinSeg').innerHTML) || [])[1];
   ok('…the 30 days chip: "settled 14 Oct–12 Nov"', c30 === '30 days<small class="pk-chipd">settled 14 Oct–12 Nov</small>', c30);
 }

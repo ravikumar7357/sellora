@@ -5,19 +5,19 @@
  * ppc-organic, ppc-new, product-why — in src/app/ORDER's order), with every other global stubbed.
  * Covers:
  *   1. Plan my moves: only title, why and keys; a self-talking why cut to its first plain sentence (Claude's, the rules', a kept one)
- *   2. one definition per figure: Burning money = its chips = the plan's first line; each move's share of Burning money, each
+ *   2. one definition per figure: Burning Money = its chips = the plan's first line; each move's share of Burning Money, each
  *      term row once, the moves adding up to at most it; Claude's move and the rules' move with the same keys worth the same;
  *      the By target chips carry no $ and say their unit
- *   3. counts in one unit: Suggestions = the All view's action chips (term rows), targets and words apart; Burning money's
+ *   3. counts in one unit: Suggestions = the All view's action chips (term rows), targets and words apart; Burning Money's
  *      chips add up to its "on N term rows"
- *   4. the small terms' own line beside Burning money; 5. "N term rows not judged: no target" first on the page
+ *   4. the small terms' own line beside Burning Money; 5. "N term rows not judged: no target" first on the page
  *   6. PPC History: a device named by its id, each row with the browser it was recorded with
  *   8. the Overview: a week is complete only when every day has sales; "sales data ends 23 Nov"; Last full week = the last
  *      full one
  *   9. the cards and the bar chart: the same figures over the same days (also with the stretch picked by hand), and no
  *      half-merged store while the nightly run waits
  *  10. "Bringing in last night's figures…" ends: done, an error with its reason, or a timeout
- *  11. the Overview's Money at stake is Search Term Analysis's figure, window (settled, days 8–37) and name
+ *  11. the Overview's Potential Budget Recovery is Search Term Analysis's figure, window (final figures, days 8–37) and name
  *  12. Product Performance's Today: order items and units from one snapshot, never more order items than units; "US Pacific"
  *  13. SP sales over 7 / 14 / 30 days: one window in the report → the other two "not available", never a copy
  *  14. discontinued in one unit; "SP ACoS 55%+" one rule;  15. Why did it move: the traffic split keeps each part's sign */
@@ -177,7 +177,7 @@ if (require.main === module) (async () => {
   }
 
   /* ================= 2. one definition per figure ================= */
-  console.log('== 2. Burning money, the chips and the plan: one definition, one window ==');
+  console.log('== 2. Burning Money, the chips and the plan: one definition, one window ==');
   {
     const { C, $ } = stPage();
     $('paneSt').classList.remove('hide');
@@ -186,20 +186,20 @@ if (require.main === module) (async () => {
     const L = C.staLists(), B = C.staBurnSum(L.burn);
     const chips = $('stActBar').innerHTML;
     const chipSum = Object.values(B.by).reduce((t, x) => t + x.sp, 0);
-    ok('Burning money box = its chips added up (term rows, same window and filters)', L.burn.length > 0 && Math.abs(chipSum - B.sp) < 0.005 && $('stBoxes').innerHTML.includes(money0(B.sp)) && chips.includes(`<span>${L.burn.length} · ${money0(B.sp)}</span>`), `${B.sp} / ${chipSum}`);
+    ok('Burning Money box = its chips added up (term rows, same window and filters)', L.burn.length > 0 && Math.abs(chipSum - B.sp) < 0.005 && $('stBoxes').innerHTML.includes(money0(B.sp)) && chips.includes(`<span>${L.burn.length} · ${money0(B.sp)}</span>`), `${B.sp} / ${chipSum}`);
     const R = C.staPlanRules(L), H = C.staPlanHead(L, R);
     ok('the plan\'s first line is the same sum', Math.abs(H.sp - B.sp) < 0.005 && H.html.includes(money0(B.sp)));
-    ok('the moves add up to at most Burning money, each term row once', H.cover <= B.sp + 0.005 && H.money.reduce((t, x) => t + x.n, 0) <= L.burn.length, `${H.cover} / ${B.sp}`);
-    // A move's figure is exactly the burned $ of the term rows of Burning money it reaches.
+    ok('the moves add up to at most Burning Money, each term row once', H.cover <= B.sp + 0.005 && H.money.reduce((t, x) => t + x.n, 0) <= L.burn.length, `${H.cover} / ${B.sp}`);
+    // A move's figure is exactly the burned $ of the term rows of Burning Money it reaches.
     const burnKeys = new Map(L.burn.map(r => [r.key, r]));
     const m0 = R[0], mm = C.staMoveMoney(L, m0.keys);
-    ok('a move\'s figure = the burned $ of Burning money\'s term rows it reaches', mm.sp <= B.sp + 0.005 && mm.sp >= 0 && (m0.keys.filter(k => burnKeys.has(k)).length === 0 || mm.sp > 0), JSON.stringify(mm));
-    ok('a word or keyword move\'s reach outside Burning money is said apart, never added (beyond)', R.every((m, i) => H.money[i].sp <= B.sp + 0.005) && typeof mm.beyond === 'number');
+    ok('a move\'s figure = the burned $ of Burning Money\'s term rows it reaches', mm.sp <= B.sp + 0.005 && mm.sp >= 0 && (m0.keys.filter(k => burnKeys.has(k)).length === 0 || mm.sp > 0), JSON.stringify(mm));
+    ok('a word or keyword move\'s reach outside Burning Money is said apart, never added (beyond)', R.every((m, i) => H.money[i].sp <= B.sp + 0.005) && typeof mm.beyond === 'number');
     // Claude's move with the same keys as the rules' move: the same figure (one function, the same rows).
     C.setPlan({ at: Date.now(), src: 'ai', model: 'Claude', brand: 'ALL', view: '', note: '', moves: [{ id: 'ai0', kind: 'ai', title: 'Same move', why: 'Same rows.', keys: m0.keys.slice() }] });
     C.staPlanDraw(false);
     const aiBody = $('stPlanBody').innerHTML;
-    ok('Claude\'s move and the rules\' move with the same keys are worth the same', aiBody.includes(`<b>${money0(mm.sp)}</b> of Burning money`), strip(aiBody).slice(0, 300));
+    ok('Claude\'s move and the rules\' move with the same keys are worth the same', aiBody.includes(`<b>${money0(mm.sp)}</b> of Burning Money`), strip(aiBody).slice(0, 300));
     // By target: keywords, not term rows, and no $.
     C.setView('burn', 'target');
     C.staActBar(L.burnTgt);
@@ -232,18 +232,18 @@ if (require.main === module) (async () => {
     C.renderSt();
     const bb = $('stActBar').innerHTML;
     const n = [...bb.matchAll(/data-a="(\w+)"[^>]*>[^<]*<span>(\d+)/g)].reduce((t, m) => t + Number(m[2]), 0);
-    ok('Burning money\'s chips add up to its "on N term rows"', n === L.burn.length && new RegExp(`on ${L.burn.length} term rows?`).test(strip($('stBoxes').innerHTML)), `${n} / ${L.burn.length}`);
+    ok('Burning Money\'s chips add up to its "on N term rows"', n === L.burn.length && new RegExp(`on ${L.burn.length} term rows?`).test(strip($('stBoxes').innerHTML)), `${n} / ${L.burn.length}`);
   }
 
   /* ================= 4 and 5: small terms, no target ================= */
-  console.log('== 4. the small terms beside Burning money · 5. the no-target warning counts ==');
+  console.log('== 4. the small terms beside Burning Money · 5. the no-target warning counts ==');
   {
     const { C, $ } = stPage();
     $('paneSt').classList.remove('hide');
     C.renderSt();
     const bx = strip($('stBoxes').innerHTML);
-    ok('4. the small terms\' own line: $100 (21.3% of ad spend) on 40 search terms, not judged yet, not in Burning money',
-      /Small terms: \$100 \(21\.3% of ad spend\) on 40 search terms — not judged yet ?: needs per-campaign clicks from the backend\. Not in Burning money's \$/.test(bx), bx.slice(bx.indexOf('Small terms'), bx.indexOf('Small terms') + 200));
+    ok('4. the small terms\' own line: $100 (21.3% of ad spend) on 40 search terms, not judged yet, not in Burning Money',
+      /Small terms: \$100 \(21\.3% of ad spend\) on 40 search terms — not judged yet ?: needs per-campaign clicks from the backend\. Not in Burning Money's \$/.test(bx), bx.slice(bx.indexOf('Small terms'), bx.indexOf('Small terms') + 200));
     const w = strip($('stTgtWarn').innerHTML), M = C.staModel('ALL'), n = C.staNoTgtCount(M);
     // Cotton Print Club: 3 term rows with orders; "cotton print club napkins" is its brand term, judged against the brand limit.
     ok('5. Cotton Print Club: "2 term rows not judged: no target" (its brand term is judged), first on the page', n.CPC === 2 && n.SP === 0
@@ -275,7 +275,7 @@ if (require.main === module) (async () => {
     C.run(`$('tSpan').value = '13'; renderTrends()`);
     const meta = strip(C.els.tBoxes.innerHTML);
     // (22 Dec 2026: the change is the whole range's) the 13 weeks hold sales from 6 Sep to 23 Nov: the same days 13 weeks before
-    ok('the boxes\' change compares the days that have sales, 6 Sep – 23 Nov, with the same days 13 weeks before, never with days the store has none for', /this range against the one just before it \(6 Sep – 23 Nov against 7 Jun – 24 Aug\)/.test(meta) && /over the days that have sales data/.test(meta), meta.slice(0, 260));
+    ok('the boxes\' change compares the days that have sales, 6 Sep – 23 Nov, with the same days 13 weeks before, never with days the store has none for', /this range against the 13 weeks before \(6 Sep – 23 Nov against 7 Jun – 24 Aug\)/.test(meta) && /over the days that have sales data/.test(meta), meta.slice(0, 260));
     const pill = /All sales i \$[\d.,]+[kMB]? (▲|▼) ([\d.]+)%/.exec(meta);   // UI 1: a large figure is short on its tile ($3.32M)
     ok('…so no ▼60%-style fall from a part week', pill && Number(pill[2]) < 20, pill ? pill[0] : meta.slice(0, 300));
     // Up to date: no note.
@@ -348,17 +348,17 @@ if (require.main === module) (async () => {
     ok('nothing new, sales stopping early: said, with the day', /Nothing new from last night's run/.test(stuck.els.tMsg.textContent) && /Sales data ends 23 Nov — the nightly job may be stuck/.test(stuck.els.tMsg.textContent), stuck.els.tMsg.textContent);
   }
 
-  /* ================= 11. the Overview's Money at stake is Search Term Analysis's ================= */
-  console.log('== 11. Money at stake: Search Term Analysis\'s figure and window, on the Overview ==');
+  /* ================= 11. the Overview's Potential Budget Recovery is Search Term Analysis's ================= */
+  console.log('== 11. Potential Budget Recovery: Search Term Analysis\'s figure and window, on the Overview ==');
   {
     const S = stPage();
     S.$('paneSt').classList.remove('hide');
     S.C.renderSt();
     const sum = strip(S.$('stParts').innerHTML);
-    const stake = (/Money at stake(?: · [^$]*?)? (\$[\d,]+)/.exec(sum) || [])[1];
+    const stake = (/Potential Budget Recovery(?: · [^$]*?)? (\$[\d,]+)/.exec(sum) || [])[1];
     const N = S.C.staNumbers('ALL');
-    ok('staNumbers = the Money at stake Search Term Analysis shows (no filters)', stake === money0(N.stake), `${stake} / ${N.stake}`);
-    ok('…over its settled window, days 8–37 (14 Oct – 12 Nov here)', N.settled && N.win === 'settled, days 8–37' && N.from === '2026-10-14' && N.to === '2026-11-12');
+    ok('staNumbers = the Potential Budget Recovery Search Term Analysis shows (no filters)', stake === money0(N.stake), `${stake} / ${N.stake}`);
+    ok('…over its window with final figures, days 8–37 (14 Oct – 12 Nov here)', N.settled && N.win === 'final figures, days 8–37' && N.from === '2026-10-14' && N.to === '2026-11-12');
     // The Overview's strip, drawn by the real ads-health.js with the same account loaded.
     const C = ads();
     C.run('ST.set = null');
@@ -370,11 +370,11 @@ if (require.main === module) (async () => {
     for (let i = 0; i < 20; i++) await tick();
     const sk = strip(C.els.tStake.innerHTML);
     const N2 = C.run(`staNumbers('ALL')`);
-    ok('the Overview\'s big figure = Search Term Analysis\'s Money at stake', Math.abs(N2.stake - N.stake) < 0.005 && new RegExp(`Money at stake(?: · [^$]*?)? i ${money0(N.stake).replace('$', '\\$')}`).test(sk), sk.slice(0, 300));
+    ok('the Overview\'s big figure = Search Term Analysis\'s Potential Budget Recovery', Math.abs(N2.stake - N.stake) < 0.005 && new RegExp(`Potential Budget Recovery(?: · [^$]*?)? i ${money0(N.stake).replace('$', '\\$')}`).test(sk), sk.slice(0, 300));
     // UI 1: the long line is in the tip of the short one ("From Search Term Analysis"), and the Recommendation's in its own
     const skh = C.els.tStake.innerHTML;
-    ok('…named and dated as there: "Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov"', /From Search Term Analysis/.test(sk) && /title="Search Term Analysis · settled, days 8–37 · 14 Oct – 12 Nov/.test(skh), sk.slice(0, 300));
-    ok('the Recommendation\'s own figure stays, under its own name and dates', /Named below · last 30 days: /.test(sk) && /title="Named by the suggestions below ·/.test(skh));
+    ok('…named and dated as there: "Search Term Analysis · final figures, days 8–37 · 14 Oct – 12 Nov"', /From Search Term Analysis/.test(sk) && /title="Search Term Analysis · final figures, days 8–37 · 14 Oct – 12 Nov/.test(skh), sk.slice(0, 300));
+    ok('the Recommendation\'s own figure stays, under its own name and dates', /Spend by Opportunity · last 30 days: /.test(sk) && /title="By the suggestions below ·/.test(skh));
     // DETAILS (3 Dec 2026, the page kit): every suggestion row Sellora knows the campaign or product of has "Details", and
     // the suggestion itself "Details and actions"; each opens the drawer with Where it runs and the action bar.
     const O = ads();

@@ -57,7 +57,7 @@ let H = null;
   let b = await box(), s = await see();
   ok('two cards side by side, the same width and height, above the boxes and the table', b.length === 2 && b[0].p === 'term' && b[0].y === b[1].y && b[0].h === b[1].h && Math.abs(b[0].w - b[1].w) <= 1 && b[1].x > b[0].x + b[0].w
     && await ev(`document.getElementById('stParts').getBoundingClientRect().bottom < document.getElementById('stBoxes').getBoundingClientRect().top`), b);
-  ok('five figures each, none cut off', b.every(c => c.figs.length === 5 && c.figs.every(f => !f.cut && f.v)) && b[0].figs.map(f => f.k).join('|') === 'Ad spend|Ad sales|ACoS|Orders|Money at stake' && b[1].figs.map(f => f.k).join('|') === 'Ad spend|Ad sales|ACoS|Orders|Clicks', b.map(c => c.figs));
+  ok('five figures each, none cut off', b.every(c => c.figs.length === 5 && c.figs.every(f => !f.cut && f.v)) && b[0].figs.map(f => f.k).join('|') === 'Ad spend|Ad sales|ACoS|Orders|Potential Budget Recovery' && b[1].figs.map(f => f.k).join('|') === 'Ad spend|Ad sales|ACoS|Orders|Clicks', b.map(c => c.figs));
   ok('Search terms is open first: its tabs, its boxes, its table', s.on === 'term' && s.pressed === 'true,false' && s.tabs === 'burn,scale,paths,all,cp' && s.boxes === 'burn,scale,paths,rl' && /^Search term/.test(s.first) && /Branded/.test(s.line), s);
   await shot('two-cards-terms-light', true);
 
@@ -129,6 +129,10 @@ let H = null;
     b = await box();
     const wide = await ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
     ok(`${w} px wide: nothing past the side, no figure cut, the cards ${w > 1000 ? 'side by side' : 'as the width allows'}`, wide <= 1 && b.every(c => !c.past && c.figs.every(f => !f.cut)) && (w <= 1000 || b[0].y === b[1].y) && (w !== 390 || b[1].y > b[0].y), { wide, b });
+    if (w === 390) {
+      const tabs = await ev(`[...document.querySelectorAll('#stViewSeg .segbtn')].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e); const q = g.getBoundingClientRect(); return { t: e.textContent.trim(), in: r.left >= 16 && r.right <= document.documentElement.clientWidth - 16 && q.left >= r.left && q.right <= r.right, h: Math.round(r.height) }; })`);
+      ok('…on a phone every tab is in view with its name whole, high enough for a finger', tabs.length === 5 && tabs.every(t => t.in && t.h >= 40), tabs);
+    }
     if (w === 390 || w === 1280) { await ev('window.scrollTo(0, 0)'); await shot('two-cards-' + w, true); }
   }
   await size(1440, 900);

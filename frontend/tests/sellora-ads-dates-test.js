@@ -80,12 +80,12 @@ console.log('== 1. Overview: every range ends yesterday, and its change is the w
   }
   const chips = [...C.els.tRangeSeg.innerHTML.matchAll(/data-trange="(\w+)"[^>]*>([^<]+)<small[^>]*>([^<]*)</g)].map(m => m.slice(1).join(' | '));
   ok('the buttons carry the same days', chips.join('\n') === ['y | Yesterday | Mon 21 Dec', '7 | 7 days | calendar 15 Dec–21 Dec', '14 | 14 days | calendar 8 Dec–21 Dec', '30 | 30 days | calendar 22 Nov–21 Dec', '60 | 60 days | calendar 23 Oct–21 Dec',
-    'lw | Last full week | calendar 13 Dec–19 Dec', 'month | This month | calendar 1 Dec–21 Dec', '13w | 13 weeks | calendar 27 Sep–21 Dec', 'lm | Last month | calendar 1 Nov–30 Nov'].join('\n'), chips);
+    'lw | Last week | calendar 13 Dec–19 Dec', 'month | This month | calendar 1 Dec–21 Dec', '13w | 13 weeks | calendar 27 Sep–21 Dec', 'lm | Last month | calendar 1 Nov–30 Nov'].join('\n'), chips);
   const meta = () => strip(C.els.tBoxes.innerHTML.slice(0, C.els.tBoxes.innerHTML.indexOf('adx-boxes')));
   C.run(`tRangePick('30')`);
-  ok('the line above the boxes names both stretches', meta().includes('the coloured change is this range against the one just before it (22 Nov – 21 Dec against 23 Oct – 21 Nov)'), meta());
+  ok('the line above the boxes names both stretches', meta().includes('the coloured change is this range against the 30 days before (22 Nov – 21 Dec against 23 Oct – 21 Nov)'), meta());
   C.run(`tRangePick('y')`);
-  ok('…Yesterday: still the same day last week', meta().includes('the coloured change is against the same day last week (Mon 21 Dec against Mon 14 Dec)'), meta());
+  ok('…Yesterday: still the same day last week', meta().includes('the coloured change is against last week (Mon 21 Dec against Mon 14 Dec)'), meta());
   ok('no column for today in the table, whatever the range', ['7', '30', 'month'].every(k => { C.run(`tRangePick('${k}')`); return C.run('tSeries().keys').slice(-1)[0] === '2026-12-21'; }));
   // Weeks, months and quarters picked by hand
   C.run(`tSetGran('month'); $('tSpan').value = '3'; renderTrends()`);
@@ -97,7 +97,7 @@ console.log('== 1. Overview: every range ends yesterday, and its change is the w
   C.run(`$('tTo').value = '2026-12-22'; renderTrends()`);
   ok('…today typed as the last day: yesterday', box(C, 'sales').v === sum('2026-12-01', '2026-12-21', 'sales') && strip(C.els.tWhen.innerHTML) === '1 to 21 Dec compared with 10 to 30 Nov', C.els.tWhen.innerHTML);
   ok('Last month is the Overview\'s own: picking it leaves the other Ads pages on theirs', (() => { C.sessionStorage = (m => ({ getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = v; }, removeItem: k => { delete m[k]; } }))({}); C.run(`tRangePick('30')`); const a = C.run('pkRangeGet()'); C.run(`tRangePick('lm')`); return a === '30' && C.run('pkRangeGet()') === ''; })());
-  ok('the ranges on view: Yesterday, 7, 14, 30 days, This month; behind More, in order: Last full week, Last month, 60 days, 13 weeks', (() => { const b = [...C.els.tRangeSeg.innerHTML.matchAll(/data-trange="(\w+)"( data-more="(\d)")?/g)]; return b.filter(m => !m[3]).map(m => m[1]).join() === 'y,7,14,30,month' && b.filter(m => m[3]).sort((x, y) => x[3] - y[3]).map(m => m[1]).join() === 'lw,lm,60,13w'; })());
+  ok('the ranges on view: Yesterday, 7, 14, 30 days, This month; behind More, in order: Last week, Last month, 60 days, 13 weeks', (() => { const b = [...C.els.tRangeSeg.innerHTML.matchAll(/data-trange="(\w+)"( data-more="(\d)")?/g)]; return b.filter(m => !m[3]).map(m => m[1]).join() === 'y,7,14,30,month' && b.filter(m => m[3]).sort((x, y) => x[3] - y[3]).map(m => m[1]).join() === 'lw,lm,60,13w'; })());
   C.run(`$('tFrom').value = ''; $('tTo').value = ''; tDatesFill($('tFrom'), $('tTo'))`);
   ok('…and the date boxes offer no later day', C.els.tTo.max === '2026-12-21' && C.els.tTo.value === '2026-12-21', [C.els.tTo.max, C.els.tTo.value]);
 }
@@ -166,7 +166,7 @@ console.log('== 4. Product Performance ==');
   let s = P.st(A);
   ok('it opens on 7 days, 15 to 21 Dec: the 7 days to yesterday', P.C.run('PX.dkey') === 'd7' && s.lo === '2026-12-15' && s.hi === '2026-12-21' && s.rev === P.sum(A, '2026-12-15', '2026-12-21', 'rev'), s);
   const chips = [...P.html().matchAll(/class="px-dchip" data-pxdk="(\w+)" data-pxdays="([^"]*)"[^>]*>([^<]*)</g)].map(m => `${m[3]} | ${m[2]}`);
-  ok('its buttons, each with its days: every range but Today and the whole weeks ends yesterday; no "Last 7 complete days" beside "7 days"', chips.join('\n') === ['Today | 22 Dec', 'Yesterday | 21 Dec', '7 days | 15–21 Dec', '14 days | 8–21 Dec', '30 days | 22 Nov–21 Dec', 'Last full week | 13–19 Dec', 'Last 4 weeks | 22 Nov–19 Dec', '13 weeks | 20 Sep–19 Dec', 'This month | 1–21 Dec', 'Last month | 1–30 Nov'].join('\n'), chips);
+  ok('its buttons, each with its days: every range but Today and the whole weeks ends yesterday; no "Last 7 complete days" beside "7 days"', chips.join('\n') === ['Today | 22 Dec', 'Yesterday | 21 Dec', '7 days | 15–21 Dec', '14 days | 8–21 Dec', '30 days | 22 Nov–21 Dec', 'Last week | 13–19 Dec', 'Last 4 weeks | 22 Nov–19 Dec', '13 weeks | 20 Sep–19 Dec', 'This month | 1–21 Dec', 'Last month | 1–30 Nov'].join('\n'), chips);
   P.C.run(`PX.dkey = 'month'; pxRender()`);
   s = P.st(A);
   ok('This month: 1 to 21 Dec, against 1 to 21 Nov (it had nothing to compare with while it held today)', s.lo === '2026-12-01' && s.hi === '2026-12-21' && near(s.vp, pct(P.sum(A, '2026-12-01', '2026-12-21', 'rev'), P.sum(A, '2026-11-01', '2026-11-21', 'rev')))

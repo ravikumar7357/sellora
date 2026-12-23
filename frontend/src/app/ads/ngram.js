@@ -70,7 +70,9 @@ const NG = {
   TERMS_SHOWN: 15,                  // terms listed under an opened pattern
 };
 // The four classes: each pattern is in exactly one (the chips add up to All). Protected is a flag on top (NGS.prot).
-const NG_CLS = [['waste', 'Waste', 'bad'], ['winner', 'Winner', 'ok'], ['mixed', 'Mixed', 'warn'], ['need', 'Needs data', '']];
+// [class, its name on screen, its colour, its word in the files]. The names are the photo Vishesh gave (23 Dec 2026), the same as Search Term
+// Analysis's tabs; the CSV and the Excel tables keep the words they always had, so a sheet built on them still works.
+const NG_CLS = [['waste', 'Burning Money', 'bad', 'Waste'], ['winner', 'Worth Scaling', 'ok', 'Winner'], ['mixed', 'Mixed', 'warn', 'Mixed'], ['need', 'Needs data', '', 'Needs data']];
 const NG_CHIP = { waste: 'neg', winner: 'exact', mixed: 'reduce', need: 'hold' };
 const NG_TAGS = { brand: 'Brand term', product: 'Product word', main: 'Main keyword', season: 'Seasonal', own: 'Own product', sister: 'Sister brand',
   blocked: 'Blocked word', comp: 'Competitor brand' };
@@ -348,7 +350,7 @@ function ngNext(g, min) {
     // pop: a Waste row with no Negate button still opens its campaigns in the popup ("Campaigns & Excel").
     if (g.protect) return out('low', 'Lower bids instead →', `${NG_TAGS[g.protect]}: never negated — a lower bid on its terms instead`, { pop: true });
     if (!g.info.settled) return g.info.noNeg ? out('', g.info.softShort, g.info.softWhy + `: switch to ${STA_WIN30} to negate`)
-      : out('', 'Wait for the settled report', 'Negatives wait for the settled report (this is the 30-day one: its last 7 days\' sales are not all in)');
+      : out('', 'Wait for the final figures', 'Negatives wait for the final figures (this is the 30-day report: its last 7 days\' sales are not all in)');
     if (g.words > STA.NEG.negativePhrase.words) return out('st', 'Too long for a negative phrase', `A negative phrase takes ${STA.NEG.negativePhrase.words} words at most`, { pop: true });
     const P = ngPlan(g, 0);
     const cps = n => `${staInt(n)} campaign${n === 1 ? '' : 's'}`;
@@ -408,7 +410,9 @@ const ngNegSp = P => P.neg.reduce((t, c) => t + c.sp + (c.tsp || 0), 0);
 const NG_SORTS = { term: g => g.gram, n: g => g.n, c: g => g.c, sp: g => g.sp, s: g => g.s, o: g => g.o, acos: g => g.acos,
   cvr: g => g.cvr, ncp: g => g.ncp, conv: g => g.conv, nos: g => ngNos(g) };
 // The two kinds of Waste: which rule made it (ngClassOf's wk), and the filter values that pick one.
-const NG_WK = { nosale: 'Waste · no sales', be: 'Waste · over break-even' };
+const NG_WK = { nosale: 'Burning Money · no sales', be: 'Burning Money · over break-even' };
+const NG_WK_FILE = { nosale: 'no sales', be: 'over break-even' };   // the files' "Waste kind"
+const ngClsFile = (cls, wk) => (cls === 'waste' && NG_WK_FILE[wk] ? 'Waste · ' + NG_WK_FILE[wk] : (NG_CLS.find(x => x[0] === cls) || [])[3] || '');
 const NG_WK_CLS = { 'waste-ns': 'nosale', 'waste-be': 'be' };
 const ngIsWaste = cls => cls === 'waste' || cls in NG_WK_CLS;
 // A new classification: the Waste view sorts by No-order spend at first (the patterns costing the most first); leaving it,
@@ -478,7 +482,7 @@ function renderNg() {
   const M = staModel('ALL', staWin());
   const X = ngBuild(M);
   const f = ngFilters();
-  staTgtWarn('ngTgtWarn', f.brand === 'ALL' ? M.brands : [f.brand], '"above break-even" and Winner are off, Mixed patterns are not judged on profit');
+  staTgtWarn('ngTgtWarn', f.brand === 'ALL' ? M.brands : [f.brand], '"above break-even" and Worth Scaling are off, Mixed patterns are not judged on profit');
   adsAsOfPaint('ngAsOf', f.brand === 'ALL' ? M.brands : [f.brand], f.brand);   // the "Data as of" bar (ads/ads-numbers.js)
   ngBar(M, X, f);
   ngDataLine(M, f.brand === 'ALL' ? M.brands : [f.brand]);
@@ -518,9 +522,9 @@ function ngDataLine(M, brands) {
   const add = (h, lv) => lines.push([h, lv || '']);
   const noNeg = brands.some(b => (M.info[b] || {}).noNeg);
   if (M.win && M.win !== '30') add(`Patterns over <b>${staEsc(staWindowTxt(M))}</b>, with ${M.win === '30y' ? 'Amazon\'s 30-day' : '7-day'} sales — the same window as Search Term Analysis.`
-    + (noNeg ? ` Sales are still coming in, so no pattern is negated from this window: switch to ${STA_WIN30} to act on Waste.` : ''), '');
-  else add(M.settled ? 'Patterns over <b>settled clicks</b>, with 7-day sales as in the Ads console — the same window as Search Term Analysis.'
-    : 'Patterns over <b>the last 30 days</b> (the settled report is missing): negatives wait for it, as in Search Term Analysis.', M.settled ? '' : 'warn');
+    + (noNeg ? ` Sales are still coming in, so no pattern is negated from this window: switch to ${STA_WIN30} to act on Burning Money.` : ''), '');
+  else add(M.settled ? 'Patterns over <b>final figures</b>, with 7-day sales as in the Ads console — the same window as Search Term Analysis.'
+    : 'Patterns over <b>the last 30 days</b> (the final figures are missing): negatives wait for them, as in Search Term Analysis.', M.settled ? '' : 'warn');
   const stale = brands.filter(b => (M.info[b] || {}).stale);
   stale.forEach(b => add(`<span class="sta-bad">✗ ${staBrandName(b)}: ${staEsc(M.info[b].stale)} — no suggestions for it</span>`, 'bad'));
   const ok = brands.filter(b => !(M.info[b] || {}).stale);
@@ -529,7 +533,7 @@ function ngDataLine(M, brands) {
   if (cost) add(cost[0], cost[1]);
   const off = brands.filter(b => !(ST.costs || staFb(b)));
   // The warning itself is at the top of the page (staTgtWarn); here only what it means for the patterns.
-  if (off.length) add(`<span class="sta-dash">${off.map(staBrandName).join(' and ')}: no unit cost or target ACoS (see the warning at the top), so "above break-even" and Winner are off — only patterns with no orders, over ${NG.LOSS_ACOS}% ACoS, and your blocked words and competitor brands are judged</span>`, '');
+  if (off.length) add(`<span class="sta-dash">${off.map(staBrandName).join(' and ')}: no unit cost or target ACoS (see the warning at the top), so "above break-even" and Worth Scaling are off — only patterns with no orders, over ${NG.LOSS_ACOS}% ACoS, and your blocked words and competitor brands are judged</span>`, '');
   const neg = M.rows.filter(r => r.negated && brands.includes(r.brand)).length;
   if (neg) add(`<span class="sta-dash">${staInt(neg)} search term${neg === 1 ? '' : 's'} already blocked by a negative ${neg === 1 ? 'is' : 'are'} left out</span>`);
   const src = staSrcState();
@@ -598,12 +602,12 @@ function ngBoxes(cnt, f, M) {
     : mixNo ? STA_NOTGT + '.' : 'Between target and break-even, or few orders.';
   // The window picked and the brand(s) in view; "filtered" under the filter text or Protected only.
   const sc = adsKit(() => pkScope(adsWinWords(M), pkBrandsTxt(brands), f.q || f.prot ? 'filtered' : ''));
-  const why = adsKit(() => pkWhyI('ng-waste', () => adsBurnWhyHtml(f.brand), 'Why this differs from Search Term Analysis\'s Burning money'));
+  const why = adsKit(() => pkWhyI('ng-waste', () => adsBurnWhyHtml(f.brand), 'Why this differs from Search Term Analysis\'s Burning Money'));
   $('ngBoxes').innerHTML =
-    box('waste', 'var(--bad)', 'Waste patterns', w.length, 'patterns', `${staMoney0(dw.sp)} spend in ${staInt(dw.n)} search term${dw.n === 1 ? '' : 's'}, each counted once · `
+    box('waste', 'var(--bad)', 'Burning Money', w.length, 'patterns', `${staMoney0(dw.sp)} spend in ${staInt(dw.n)} search term${dw.n === 1 ? '' : 's'}, each counted once · `
       + `${staInt(w.filter(g => g.wk === 'nosale').length)} no sales, ${staInt(w.filter(g => g.wk === 'be').length)} over break-even.`,
-    brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from ' + STA_WIN30 : 'Negate where they don\'t sell', sc + why)
-    + box('winner', 'var(--accent)', 'Winner patterns', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Harvest the best term', sc)
+    brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from ' + STA_WIN30 : 'Reduce / Pause', sc + why)
+    + box('winner', 'var(--accent)', 'Worth Scaling', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Scale Up', sc)
     + box('mixed', 'var(--rev)', 'Mixed', cnt.mixed.length, 'patterns', mixQ, mixNo && !mixTgt ? 'Set a target ACoS' : 'Watch')
     + box('need', 'var(--brand)', 'Needs data', cnt.need.length, 'patterns', `Fewer than ${staInt(f.min)} clicks, or not conclusive yet.`, 'Wait for more clicks');
 }
@@ -611,7 +615,7 @@ function ngBoxes(cnt, f, M) {
 // kinds of Waste (they add up to the Waste box), Protected only (a flag on any class, with how many) and Rows.
 function ngChips(cnt, all, nProt) {
   const wkChip = (v, t) => `<button type="button" class="sta-chip ng-wk${NGS.cls === v ? ' on' : ''}" data-wk="${v}" aria-pressed="${NGS.cls === v}" title="${staEsc(NG_WK[NG_WK_CLS[v]])}">${t}<span>${staInt(cnt.waste.filter(g => g.wk === NG_WK_CLS[v]).length)}</span></button>`;
-  $('ngActBar').innerHTML = `<span class="sta-actl" title="Pick a classification with the boxes above: ${staInt(all)} patterns in all">Waste</span>`
+  $('ngActBar').innerHTML = `<span class="sta-actl" title="Pick a classification with the boxes above: ${staInt(all)} patterns in all">Burning Money</span>`
     + `<span class="ng-wks">${wkChip('waste-ns', 'no sales')}${wkChip('waste-be', 'over break-even')}</span>`
     + `<span class="ng-flag"><button type="button" class="sta-chip ng-prot${NGS.prot ? ' on' : ''}" data-prot="1" aria-pressed="${NGS.prot}" title="Brand and sister-brand terms, product words, main keywords, seasonal words, own and sister ASINs: never negated">Protected only<span>${staInt(nProt)}</span></button></span>`
     + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[25, 50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
@@ -620,8 +624,9 @@ function ngChips(cnt, all, nProt) {
 function ngRlBadge() {
   staRlBadge();
 }
-// The class badge; Waste says which kind ("Waste · no sales", "Waste · over break-even").
-const ngClsBadge = (g, min) => { const k = ngCls(g, min), c = NG_CLS.find(x => x[0] === k); return staBadge(k === 'waste' && NG_WK[g.wk] ? NG_WK[g.wk] : c[1], c[2]); };
+// The class badge; Burning Money says which kind ("Burning Money · no sales", "Burning Money · over break-even").
+const ngClsBadgeTxt = (g, min) => { const k = ngCls(g, min); return k === 'waste' && NG_WK[g.wk] ? NG_WK[g.wk] : ngClsName(k); };
+const ngClsBadge = (g, min) => staBadge(ngClsBadgeTxt(g, min), NG_CLS.find(x => x[0] === ngCls(g, min))[2]);
 const ngClsName = cls => (NG_WK[NG_WK_CLS[cls]] || (NG_CLS.find(x => x[0] === cls) || [])[1] || '');
 // The table: one row per pattern, with a caret that opens its terms and what the action does.
 // solo: the n-grams of one search term that pass the same filters (left out; counted in the line above the table, and listed
@@ -720,7 +725,7 @@ function ngSubRow(g, f, nx, cols) {
     const r = ngHarvestRow(nx.r);
     const c = staDestinations(r, false)[0];
     right = `<p>Adds <b>"${staEsc(r.term)}"</b> as its own exact keyword${c ? ` in <b>${staEsc(c.cn)}</b> · ${staEsc(c.agn)}` : ''} at about <b>${staMoney(r.sugBid)}</b> (CPC ${staMoney(r.cpc)} +${Math.round(STA.STEP * 100)}%, under the ceiling ${staMoney(r.ceil)}).</p>`
-      + `<p class="sta-s">${staInt(r.o)} orders at ${staPct(r.acos)} ACoS through ${staEsc(staPathLabel(r.kw, r.mt))}, target ${staPct(r.tgtUse)}.${c ? '' : ' No manual keyword ad group advertises its product yet: the dialog says so.'} Once the new keyword takes the term, Competing paths suggests the negative on the old path.</p>`;
+      + `<p class="sta-s">${staInt(r.o)} orders at ${staPct(r.acos)} ACoS through ${staEsc(staPathLabel(r.kw, r.mt))}, target ${staPct(r.tgtUse)}.${c ? '' : ' No manual keyword ad group advertises its product yet: the dialog says so.'} Once the new keyword takes the term, Competing Paths suggests the negative on the old path.</p>`;
   } else if (nx.act === 'st') {
     const any = NG_PLAN_KEYS.some(k => P[k].length);
     right = `<p>${staEsc(nx.text)}.</p>${any ? plan() : ''}<p class="sta-s">"${nx.low ? 'Lower bids where it sells' : 'Open in Search Term Analysis'}" shows its search terms there, each judged on its own.</p>`;
@@ -837,9 +842,9 @@ function ngCsvLines(rows, min) {
   return [NG_CSV_COLS.map(cell).join(',')].concat(rows.map(g => {
     // The last column stays what its heading says: the spend in the campaigns it would be negated in (its plan at $0).
     const nx = ngNext(g, min), cls = ngCls(g, min), nos = nx.act === 'neg' ? ngNegSp(ngPlan(g)) : null;
-    return [staBrandName(g.brand), g.term, g.words, NG_CLS.find(x => x[0] === cls)[1], g.protect ? NG_TAGS[g.protect] : '', g.tags.map(t => NG_TAGS[t]).join('; '),
+    return [staBrandName(g.brand), g.term, g.words, ngClsFile(cls), g.protect ? NG_TAGS[g.protect] : '', g.tags.map(t => NG_TAGS[t]).join('; '),
       g.n, g.c, staR2(g.sp), staR2(g.s), g.o, r1(g.acos), r1(g.cvr), g.ncp, g.conv, staR2(g.zsp), r1(g.tgt), r1(g.be),
-      nx.act === 'harvest' ? `Harvest "${nx.r.term}"` : nx.short.replace(/ →$/, ''), ngWhy(g, min), cls === 'waste' ? (NG_WK[g.wk] || '').replace('Waste · ', '') : '',
+      nx.act === 'harvest' ? `Harvest "${nx.r.term}"` : nx.short.replace(/ →$/, ''), ngWhy(g, min), cls === 'waste' ? NG_WK_FILE[g.wk] || '' : '',
       nos != null ? staR2(nos) : '', (g.same || []).join('; ')].map(cell).join(',');
   }));
 }
@@ -894,7 +899,7 @@ function ngPatternSheets(g, picks, floor) {
       [['Total', `${terms.length} search term${terms.length === 1 ? '' : 's'}`, '', ngSum(terms, 'c'), staR2(ngSum(terms, 'sp')), ngSum(terms, 'o'), staR2(ngSum(terms, 's')), ngAcos(ngSum(terms, 'sp'), ngSum(terms, 's')), '']]) },
     { name: 'Summary', fmt: ['', ''], rows: [['Field', 'Value'],
       ['Pattern', g.term], ['Same search terms as', (g.same || []).join(', ')], ['Brand', staBrandName(g.brand)], ['Window', staWindowTxt(NGX.M)],
-      ['Class', ngCls(g, min) === 'waste' ? NG_WK[g.wk] || 'Waste' : ngClsName(ngCls(g, min))], ['Reason', ngWhy(g, min)], ['Next step', nx.text],
+      ['Class', ngClsBadgeTxt(g, min)], ['Reason', ngWhy(g, min)], ['Next step', nx.text],
       ['Search terms', g.n], ['Clicks', g.c], ['Spend', ngXm(g.sp)], ['Sales', ngXm(g.s)], ['Orders', g.o], ['ACoS %', g.acos != null ? { v: Math.round(g.acos * 10) / 10, f: 'pct' } : ''],
       ['Campaigns', all.length], ['Campaigns to negate', picked.length], ['Spend in them', ngXm(ngSum(picked, 'sp') + ngSum(picked, 'tsp'))], ['Sales at risk', ngXm(ngSum(picked, 's'))],
       ['Of them, chosen by hand where it sells', picked.filter(c => c.what === 'kept').length ? `${picked.filter(c => c.what === 'kept').length}: ${staInt(ngSum(picked.filter(c => c.what === 'kept'), 'o'))} orders · ${staMoney(ngSum(picked.filter(c => c.what === 'kept'), 's'))} sales` : 'none'],
@@ -915,7 +920,7 @@ const NG_XL_WCP = ['Pattern', 'Campaign', 'Campaign ID', 'Negate', 'Reason', 'Sp
 function ngWasteSheets(rows, f) {
   const W = rows.filter(g => ngCls(g, f.min) === 'waste');
   const negOf = g => (ngNext(g, f.min).act === 'neg' ? ngPlan(g).neg : []);
-  const pats = W.map(g => { const neg = negOf(g); return [g.term, staBrandName(g.brand), NG_WK[g.wk] || 'Waste', ngWhy(g, f.min), staR2(ngNos(g)), staR2(g.sp), g.c, g.o, neg.length, staR2(ngNegSp({ neg })), staR2(ngSum(neg, 's'))]; });
+  const pats = W.map(g => { const neg = negOf(g); return [g.term, staBrandName(g.brand), ngClsFile('waste', g.wk), ngWhy(g, f.min), staR2(ngNos(g)), staR2(g.sp), g.c, g.o, neg.length, staR2(ngNegSp({ neg })), staR2(ngSum(neg, 's'))]; });
   // Every campaign of every Waste pattern: Negate Yes where the table's button would negate it ($0 default), else No with
   // the reason (the campaign's, or the pattern's own when nothing of it can be negated: protected, too long, the day's limit).
   const allCps = W.flatMap(g => {
@@ -933,7 +938,7 @@ function ngWasteSheets(rows, f) {
     { name: 'Summary', fmt: ['', ''], rows: [['Field', 'Value'],
       ['Brand', f.brand === 'ALL' ? 'Both brands' : staBrandName(f.brand)], ['Pattern size', f.size ? `${f.size}-word` : 'All'], ['Minimum clicks', f.min],
       ['Classification', ngClsName(f.cls) || 'Every classification'], ['Protected only', f.prot ? 'Yes' : 'No'], ['Filter text', f.q || '—'], ['Window', staWindowTxt(NGX.M)],
-      ['Waste patterns', W.length], ['No-order spend', ngXm(nos)], ['Spend in the campaigns to negate', ngXm(negSp)], ['Spend (patterns overlap)', ngXm(ngSum(W, 'sp'))], ['Campaign negatives', allNeg.length], ['Sales at risk', ngXm(ngSum(allNeg, 's'))],
+      ['Burning Money patterns (Waste in the tables)', W.length], ['No-order spend', ngXm(nos)], ['Spend in the campaigns to negate', ngXm(negSp)], ['Spend (patterns overlap)', ngXm(ngSum(W, 'sp'))], ['Campaign negatives', allNeg.length], ['Sales at risk', ngXm(ngSum(allNeg, 's'))],
       ['Downloaded at', ngNow()], ['Downloaded by', ngWho()]] },
   ];
 }
@@ -943,7 +948,7 @@ function ngXlsxWasteName(f) {
 }
 function ngXlsxWaste() {
   const f = ngFilters();
-  if (!NG_LAST.some(g => ngCls(g, f.min) === 'waste')) { $('ngFoot').innerHTML = '<span>No Waste pattern on screen to download.</span>'; $('ngFoot').classList.add('err'); return ''; }
+  if (!NG_LAST.some(g => ngCls(g, f.min) === 'waste')) { $('ngFoot').innerHTML = '<span>No Burning Money pattern on screen to download.</span>'; $('ngFoot').classList.add('err'); return ''; }
   const name = ngXlsxWasteName(f);
   staXlsxSave(name, ngWasteSheets(NG_LAST, f));
   return name;
@@ -981,12 +986,12 @@ function ngXlSpec() {
   if (!staHave() || !NGX) return null;
   const f = ngFilters(), M = NGX.M, min = f.min, rows = NG_LAST.slice();
   const memo = new WeakMap(), of = g => memo.get(g) || memo.set(g, { w: ngXlWhere(g), nx: ngNext(g, min), cls: ngCls(g, min) }).get(g);
-  const clsName = g => { const c = of(g).cls; return c === 'waste' && NG_WK[g.wk] ? NG_WK[g.wk] : ngClsName(c); };
+  const clsName = g => ngClsFile(of(g).cls, g.wk);
   const negSp = g => (of(g).nx.act === 'neg' ? ngNegSp(ngPlan(g)) : null);
   const cols = [['Campaign', 'text', g => of(g).w.cn], ['Campaign state', 'text', g => of(g).w.cpSt], ['Ad group', 'text', g => of(g).w.agn],
     ['Ad group state', 'text', g => of(g).w.agSt], ['N-gram', 'text', g => g.term], ['Words', 'int', g => g.words], ['Same search terms as', 'text', g => (g.same || []).join('; ')],
     ['Brand', 'text', g => staBrandName(g.brand)], ['Classification', 'text', clsName],
-    ['Waste kind', 'text', g => (of(g).cls === 'waste' ? (NG_WK[g.wk] || '').replace('Waste · ', '') : null)], ['Protected', 'text', g => (g.protect ? NG_TAGS[g.protect] : null)],
+    ['Waste kind', 'text', g => (of(g).cls === 'waste' ? NG_WK_FILE[g.wk] || '' : null)], ['Protected', 'text', g => (g.protect ? NG_TAGS[g.protect] : null)],
     ['Tags', 'text', g => (g.tags || []).map(t => NG_TAGS[t] || t).join('; ')], ['Advertised ASINs', 'text', g => of(g).w.asins], ['Parent ASINs', 'text', g => of(g).w.parents],
     ['Search terms', 'int', g => g.n], ['Clicks', 'int', g => g.c], ['Ad spend', 'money', g => g.sp], ['No-order spend', 'money', g => ngNos(g)], ['Ad sales', 'money', g => g.s],
     ['Orders', 'int', g => g.o], ['ACoS', 'pct', g => g.acos], ['CVR', 'pct', g => g.cvr], ['Campaigns', 'int', g => g.ncp], ['Converting terms', 'int', g => g.conv],
@@ -1003,8 +1008,8 @@ function ngXlSpec() {
   const totals = [['Patterns', rows.length, 'int'], ['Ad spend (patterns overlap)', sp, 'money'], ['Ad sales (patterns overlap)', s, 'money'],
     ['ACoS', s > 0 ? sp / s * 100 : null, 'pct'], ['Clicks', sum('c'), 'int'], ['Orders', sum('o'), 'int'], ['No-order spend', rows.reduce((t, g) => t + ngNos(g), 0), 'money'],
     ['Spend in the campaigns to negate', rows.reduce((t, g) => t + (negSp(g) || 0), 0), 'money'],
-    ['Waste patterns (box)', cnt.waste.length, 'int'], ['Waste: spend, each search term once (box)', dw.sp, 'money'], ['Waste: search terms (box)', dw.n, 'int'],
-    ['Winner patterns (box)', cnt.winner.length, 'int'], ['Winner: sales, each search term once (box)', dwi.s, 'money'], ['Winner: search terms (box)', dwi.n, 'int'],
+    ['Burning Money (box)', cnt.waste.length, 'int'], ['Burning Money: spend, each search term once (box)', dw.sp, 'money'], ['Burning Money: search terms (box)', dw.n, 'int'],
+    ['Worth Scaling (box)', cnt.winner.length, 'int'], ['Worth Scaling: sales, each search term once (box)', dwi.s, 'money'], ['Worth Scaling: search terms (box)', dwi.n, 'int'],
     ['Mixed (box)', cnt.mixed.length, 'int'], ['Needs data (box)', cnt.need.length, 'int'], ['Protected', all.filter(g => g.protect).length, 'int']];
   const filters = [['Brand', f.brand === 'ALL' ? 'Both brands' : staBrandName(f.brand)], ['Pattern size', f.size ? `${f.size}-word` : 'All sizes'], ['Minimum clicks', String(min)]];
   if (staWin() !== '30') filters.push(['Window', staWinDef(staWin()).t]);
@@ -1016,7 +1021,7 @@ function ngXlSpec() {
   const sortK = { term: 'N-gram', n: 'Search terms', c: 'Clicks', sp: 'Ad spend', s: 'Ad sales', o: 'Orders', acos: 'ACoS', cvr: 'CVR', ncp: 'Campaigns', conv: 'Converting terms', nos: 'No-order spend' };
   return { page: 'N-Gram Analysis', brand: f.brand === 'ALL' ? 'All' : staBrandName(f.brand), from: String(x.from || '').slice(0, 10), to: String(x.to || '').slice(0, 10),
     winNote: staWindowTxt(M), sources: staXlStSrc(), filters, totals,
-    note: `Sorted as on screen: ${sortK[NGS.sort.k] || NGS.sort.k}, ${NGS.sort.d > 0 ? 'lowest' : 'highest'} first. One row per pattern; patterns share search terms, so their figures overlap — the boxes count each search term once. N-grams of a single search term are left out, as on screen.`,
+    note: `Sorted as on screen: ${sortK[NGS.sort.k] || NGS.sort.k}, ${NGS.sort.d > 0 ? 'lowest' : 'highest'} first. One row per pattern; patterns share search terms, so their figures overlap — the boxes count each search term once. N-grams of a single search term are left out, as on screen. In the Classification column, Waste is Burning Money and Winner is Worth Scaling.`,
     sheets: [pkSheet(`${f.size ? f.size + '-word' : 'All'} patterns`, cols, rows)] };
 }
 
@@ -1031,28 +1036,28 @@ function ngLegend() {
       'N-grams held by exactly the same search terms are one row, named by the shortest ("same terms: …" lists the others): their figures are the same, and one negative phrase covers them all.',
       'Left out: ASIN searches (product pages), rows set aside as a data check, and search terms already blocked by a negative — at Amazon, or a review item that has been done.',
       'Terms too small to be listed one by one (under 3 clicks, no order) are added as the backend keeps them, by word. <b>Small search terms</b> shows what they cost together and the words that took the most. One term holds several words, so the words\' money overlaps and is not added up.',
-      'The window is Search Term Analysis\'s: settled clicks with 7-day sales when the settled report is there.'])
+      'The window is Search Term Analysis\'s: final figures with 7-day sales when that report is there.'])
     + L('Classification', [
       `<b>Needs data</b>: fewer clicks than the Minimum clicks choice; or 0 orders that could still be chance — ${Math.round(NG.NEG_CHANCE * 100)}% or more at the brand's order rate over its search terms — or under ${staMoney(NG.NOSALE_MIN_SP)} spent. Shows about how many more clicks would tell.`,
-      `<b>Waste</b>, in two kinds. <b>Waste · no sales</b>: 0 orders with under ${Math.round(NG.NEG_CHANCE * 100)}% chance of that and ${staMoney(NG.NOSALE_MIN_SP)}+ spent — and your blocked words and competitor brands (Lists & settings), at any spend. <b>Waste · over break-even</b>: ${NG.BE_ORDERS}+ orders above the break-even of its terms (weighted by their spend), or ACoS over ${NG.LOSS_ACOS}% with ${staMoney(NG.LOSS_MIN_SP)}+ spent, a loss even without unit costs. The Waste box and chip count both; the two small chips (and the Classification list) pick one.`,
-      `<b>Winner</b>: ${NG.WIN_ORDERS}+ orders at or under the target of its terms (weighted by their spend).`,
+      `<b>Burning Money</b>, in two kinds. <b>Burning Money · no sales</b>: 0 orders with under ${Math.round(NG.NEG_CHANCE * 100)}% chance of that and ${staMoney(NG.NOSALE_MIN_SP)}+ spent — and your blocked words and competitor brands (Lists & settings), at any spend. <b>Burning Money · over break-even</b>: ${NG.BE_ORDERS}+ orders above the break-even of its terms (weighted by their spend), or ACoS over ${NG.LOSS_ACOS}% with ${staMoney(NG.LOSS_MIN_SP)}+ spent, a loss even without unit costs. The box counts both; the two small chips pick one.`,
+      `<b>Worth Scaling</b>: ${NG.WIN_ORDERS}+ orders at or under the target of its terms (weighted by their spend).`,
       `<b>Mixed</b>: the rest — between target and break-even, or too few orders. Without unit costs or a target ACoS for a brand: "${STA_NOTGT}", as on Placement.`,
-      'Without unit costs or a target ACoS for a brand, "above break-even" and Winner are off for it; set a target in Lists & settings to switch them on.',
+      'Without unit costs or a target ACoS for a brand, "above break-even" and Worth Scaling are off for it; set a target in Lists & settings to switch them on.',
       `<b>The luck cut-off</b>: 0 orders count only when that would happen by bad luck under ${Math.round(NG.NEG_CHANCE * 100)}% of the time — the same line as Search Term Analysis's negatives. Placement lowers an adjustment at under ${Math.round(STA.CHANCE * 100)}%. On purpose: a negative is harder to undo than a lower adjustment, so it needs more proof.`])
     + '</div><div>'
     + L('Protected — never negated', [
       '<b>Brand terms</b>, the other brand\'s brand terms (<b>Sister brand</b>: "ridhi" in Cotton Print Club, and the other way round — from each brand\'s Lists & settings), the brand\'s <b>product words</b> (what its ad groups sell, and your list), <b>main keywords</b> (your own keywords, or ' + STA.MAIN_ORDERS + '+ orders across the brand), <b>seasonal</b> words, and your own and sister-brand ASINs — the same lists and checks as Search Term Analysis.',
-      'Protected is a flag, not a class: a pattern is Waste, Winner, Mixed or Needs data, and may be protected as well. "Protected only" shows just those.',
-      'A protected Waste pattern gets no negative: "Lower bids instead" opens its terms in Search Term Analysis. A campaign where every one of its terms is protected is kept out of the plan.'])
+      'Protected is a flag, not a class: a pattern is Burning Money, Worth Scaling, Mixed or Needs data, and may be protected as well. "Protected only" shows just those.',
+      'A protected Burning Money pattern gets no negative: "Lower bids instead" opens its terms in Search Term Analysis. A campaign where every one of its terms is protected is kept out of the plan.'])
     + L('What the actions do', [
-      `<b>Negate in N campaigns</b> (Waste): one negative phrase at campaign level in each campaign where the pattern has no order; campaigns where it sells are kept.`,
+      `<b>Negate in N campaigns</b> (Burning Money): one negative phrase at campaign level in each campaign where the pattern has no order; campaigns where it sells are kept.`,
       `The dialog lists every campaign by spend with the chance of its 0 orders by luck ("0 in 58 clicks · <0.1% chance" — at the campaign's own order rate, or the brand's when the campaign has under ${STA.RATE_ORDERS} orders, as in Search Term Analysis) and what happens there. <b>Minimum spend per campaign</b>: at $0 (the default, remembered on this device) every campaign with no order is ticked; at $5, $10 or $20 only those with that much spent there and under ${Math.round(NG.NEG_CHANCE * 100)}% chance — the others show "Kept: not enough data here". Any campaign with no order can be ticked or unticked by hand; never one where it sells, a protected one, or one already negated. The review list, the day's limit and the Excel file follow the ticks. Your blocked words and competitor brands are ticked in every campaign with no order, at any minimum.`,
-      `A Waste pattern with no Negate button has <b>Campaigns &amp; Excel</b>: the same dialog, every campaign with its reason and the Excel file, nothing ticked. Search Term Analysis's own checks: sales at risk, already negated at Amazon, already in the review list, at most ${STA.NEG.negativePhrase.words} words, and the day's limit of ${STA.DAY_MAX} negatives per brand.`,
-      '<b>Waste · over break-even</b> that sells in some campaigns: the negative goes where it never sold, and "Lower bids where it sells →" opens its terms in Search Term Analysis.',
-      '<b>No-order spend</b>: a pattern\'s spend in the campaigns it would be negated in. The Waste view sorts by it, highest first: the patterns costing the most come first.',
-      '<b>Download Excel</b> (the dialog, an opened row, and the toolbar in the Waste view): the pattern\'s campaigns, its search terms and a summary — or, from the toolbar, every Waste pattern on screen and each campaign it would be negated in.',
-      `<b>Harvest best term</b> (Winner): the term with the lowest ACoS among those with ${NG.HARVEST_ORDERS}+ orders, within its target and without its own exact keyword yet — Search Term Analysis's "Add as exact" dialog (CPC +${Math.round(STA.STEP * 100)}%, under the ceiling; a manual keyword ad group of the same product).`,
-      'A Waste pattern with nothing to negate says where it went, in counts ("Sells in 12 campaigns · protected in 3 · already negated in 2"), with "Open in Search Term Analysis →".',
+      `A Burning Money pattern with no Negate button has <b>Campaigns &amp; Excel</b>: the same dialog, every campaign with its reason and the Excel file, nothing ticked. Search Term Analysis's own checks: sales at risk, already negated at Amazon, already in the review list, at most ${STA.NEG.negativePhrase.words} words, and the day's limit of ${STA.DAY_MAX} negatives per brand.`,
+      '<b>Burning Money · over break-even</b> that sells in some campaigns: the negative goes where it never sold, and "Lower bids where it sells →" opens its terms in Search Term Analysis.',
+      '<b>No-order spend</b>: a pattern\'s spend in the campaigns it would be negated in. The Burning Money view sorts by it, highest first: the patterns costing the most come first.',
+      '<b>Download Excel</b> (the dialog, an opened row, and the toolbar in the Burning Money view): the pattern\'s campaigns, its search terms and a summary — or, from the toolbar, every Burning Money pattern on screen and each campaign it would be negated in.',
+      `<b>Harvest best term</b> (Worth Scaling): the term with the lowest ACoS among those with ${NG.HARVEST_ORDERS}+ orders, within its target and without its own exact keyword yet — Search Term Analysis's "Add as exact" dialog (CPC +${Math.round(STA.STEP * 100)}%, under the ceiling; a manual keyword ad group of the same product).`,
+      'A Burning Money pattern with nothing to negate says where it went, in counts ("Sells in 12 campaigns · protected in 3 · already negated in 2"), with "Open in Search Term Analysis →".',
       '<b>Mixed</b> and <b>Needs data</b>: watched, no change.',
       'Every change goes to the shared review list: approve it, then download the bulk file (or Apply, when it is switched on).'])
     + '</div></div>';
