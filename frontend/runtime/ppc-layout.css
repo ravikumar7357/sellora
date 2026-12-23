@@ -2026,7 +2026,7 @@ html.sx-on body.sx-ads #paneYoy .af-in>.yoy-tcard>.sd-h2{display:none}   /* the 
 html.sx-on body.sx-ads #paneYoy:is([data-period="events"],[data-period="products"]) .yoy-tfold{display:none}
 
 /* Deal Calendar: the six weeks in the window */
-html.sx-on body.sx-ads #dPlanTable :is(th,td){padding-left:8px;padding-right:8px}
+html.sx-on body.sx-ads #dPlanTable :is(th,td){padding-left:7px;padding-right:7px}
 html.sx-on body.sx-ads #dPlanTable thead th{letter-spacing:0;text-transform:none}
 html.sx-on body.sx-ads #dPlanTable :is(td.dplan,thead th[style]){text-align:center}
 html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
@@ -2036,6 +2036,7 @@ html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
 }
 @media (max-width:620px){
   html.sx-on body.sx-ads .main>[id^="pane"] .af-fold>summary{padding:12px 14px;border-radius:14px}
+  html.sx-on body.sx-ads .af-fold>summary>b{flex:1 1 0;min-width:0}
   html.sx-on body.sx-ads .af-fold>summary>small{flex:1 0 100%;padding-left:24px}
   html.sx-on body.sx-ads .af-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;box-sizing:border-box}
   html.sx-on body.sx-ads .main>[id^="pane"] .af-tabs>.sta-chip.af-tab{height:40px;min-height:40px;padding:0 4px;justify-content:center;text-align:center}
@@ -2052,6 +2053,17 @@ html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
   html.sx-on body.sx-ads .main>#paneDaypart .dp-hb .sta-big>b{font-size:20px;line-height:26px;white-space:nowrap}
   html.sx-on body.sx-ads .dp-hrs{gap:2px;height:180px;padding:8px 0 0}
   html.sx-on body.sx-ads .dp-hr>i{border-radius:4px 4px 0 0}
+  html.sx-on body.sx-ads .dp-hr:first-child>small{justify-content:flex-start}
+  /* the changes of a product on Inventory Guard: each a small card, its tick on the left */
+  html.sx-on body.sx-ads #igMain table.ig-rows,html.sx-on body.sx-ads #igMain table.ig-rows>tbody{display:block;width:auto;min-width:0}
+  html.sx-on body.sx-ads #igMain table.ig-rows>thead{display:none}
+  html.sx-on body.sx-ads #igMain table.ig-rows>tbody>tr{display:grid;grid-template-columns:30px minmax(0,1fr) minmax(0,1fr);gap:4px 8px;margin:0 0 8px;padding:10px;border:1px solid var(--line);border-radius:12px}
+  html.sx-on body.sx-ads #igMain table.ig-rows>tbody>tr>td{display:block;grid-column:2/-1;width:auto;min-width:0;height:auto;padding:0;border:0;background:none;text-align:left;white-space:normal;overflow-wrap:anywhere}
+  html.sx-on body.sx-ads #igMain table.ig-rows>tbody>tr>td:first-child{grid-column:1;grid-row:1/span 4}
+  html.sx-on body.sx-ads #igMain table.ig-rows>tbody>tr>td:nth-child(4){grid-column:2}
+  html.sx-on body.sx-ads #igMain table.ig-rows>tbody>tr>td:nth-child(5){grid-column:3}
+  html.sx-on body.sx-ads #igMain table.ig-rows>tbody>tr>td:nth-child(4)::before{content:"Impr. 30 d";display:block;font-size:12px;color:var(--muted)}
+  html.sx-on body.sx-ads #igMain table.ig-rows>tbody>tr>td:nth-child(5)::before{content:"Spend 30 d";display:block;font-size:12px;color:var(--muted)}
   html.sx-on body.sx-ads .dp-hr:not(:nth-child(6n+1))>small{visibility:hidden}
   /* the week by the hour: the seven days down the page keep the width of the window */
   html.sx-on body.sx-ads #paneDaypart .dp-wrap{overflow-x:auto}
