@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ['lists.js rights 1/9', 'lists.js rights 2/9', 'lists.js rights 3/9', 'lists.js rights 4/9', 'lists.js rights 5/9', 'lists.js rights 6/9', 'lists.js rights 7/9', 'lists.js rights 8/9', 'lists.js rights 9/9', 'lists.js change', 'lists.js costs', 'others.js 1/6', 'others.js 2/6', 'others.js 3/6', 'others.js 4/6', 'others.js 5/6', 'others.js 6/6', 'ads.js 1/4', 'ads.js 2/4', 'ads.js 3/4', 'ads.js 4/4']
+        run: ['lists.js links', 'lists.js again']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

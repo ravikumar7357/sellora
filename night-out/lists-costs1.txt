@@ -1,4 +1,4 @@
 products of the words ["SP B0NAPKIPAR","CPC B0CPCOLPAR"]
 real targets from unit costs [["B0RUNNER01",14.399999999999999],["B0CPCNAVY1",27.599999999999998],["B0NAPKIN01",13.079999999999991],["B0CPCOLIV1",13.520000000000005]]
-SP highest ACoS called ready 10 lowest not called ready 6 words with a hidden target 1
-CPC highest ACoS called ready 10 lowest not called ready 6 words with a hidden target 1
+SP highest ACoS called ready 10 lowest not called ready 6 words with a hidden target 1 every word [ACoS, ready] [[6,false],[10,true],[14,false],[14.2,false],[14.4,false],[14.6,false],[14.9,false],[15.2,false],[15.7,false],[16.7,false],[17,false],[18.2,false],[31.1,false],[77.9,false]]
+CPC highest ACoS called ready 10 lowest not called ready 6 words with a hidden target 1 every word [ACoS, ready] [[6,false],[10,true],[14,false],[14.2,false],[14.4,false],[14.6,false],[14.9,false],[15.2,false],[15.7,false],[16.7,false],[17,false],[18.2,false],[31.1,false],[77.9,false]]
