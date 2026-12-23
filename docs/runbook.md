@@ -77,12 +77,13 @@ When in doubt a part runs: a file that is in no list counts for every part. Also
 - A newer push still cancels the older run of the same branch.
 
 **Deploy TEST builds only the image whose files changed.** Each image is pushed to ghcr.io as `test-<commit>` and also as
-`src-<fingerprint>` (backend: `backend/` + `tools/`; frontend: `frontend/`; both also `deploy-test.yml` and the week).
-When that `src-` image already exists, it is not built again: it gets this commit's `test-<commit>` tag too. So a
-frontend-only change builds only the frontend image. Each image is still rebuilt at least once a week, so fixes in the
+`src-<fingerprint>` (backend: `backend/` + `tools/` + the page's code; frontend: `frontend/`; both also `deploy-test.yml` and the week).
+When that `src-` image already exists, it is not built again: it gets this commit's `test-<commit>` tag too. So a change of the
+page's looks (`styles.css`, `runtime/`, `index.html`), pictures or tests builds only the frontend image. A change of its code (`frontend/src/app/`)
+builds both since 24 Dec 2026: the backend makes the night's Advertising lists with that very code (`docs/fill-listing.md`). Each image is still rebuilt at least once a week, so fixes in the
 base images (Node, nginx) come in. `deploy-sellora.sh` still switches both containers to `test-<commit>`, so the backend
 container restarts on the same image. A reused backend image's `/version` shows the commit it was built from: the last
-commit that changed `backend/` or `tools/`.
+commit that changed `backend/`, `tools/` or the page's code.
 
 **The frontend suites on a PC:** `npm test --prefix frontend` still runs all of them, one after another.
 `node frontend/scripts/run-tests.js --shard 2/6` runs one of CI's six shares. The split uses each suite's running time
