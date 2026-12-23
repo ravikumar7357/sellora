@@ -19,6 +19,7 @@
  * answered with "not there". NOTHING IS WRITTEN: what the page's code saves on its way (a change found done at Amazon, …) stays in
  * this process's memory and is gone with it.
  * Tested by tests/ads-night-test.js (the same made-up account in the page and here: the same list, line by line). */
+/* global queueMicrotask, TextEncoder, TextDecoder, Blob, structuredClone, AbortController */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { nightFiles, nightVersion } = require('./night-version.js');

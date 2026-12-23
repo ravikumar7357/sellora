@@ -39,7 +39,7 @@ function open(o) {
   o = Object.assign({ store: clone(STOCK), cache: richer() }, o);
   const gate = { p: null, go: null }, asked = [];
   if (o.hold) gate.p = new Promise(r => { gate.go = r; });
-  const files = o.old ? BUILDER : BUILDER.concat(NIGHT), now = o.now ? { Date: clockOf(o.now) } : {};
+  const files = (o.old ? BUILDER : BUILDER.concat(NIGHT)).concat(o.files2 || []), now = o.now ? { Date: clockOf(o.now) } : {};
   const C = app(Object.assign({}, o, { files, vals: Object.assign({ cbBrand: 'ALL' }, o.vals), globals: Object.assign({
     LR_FYP: { SP: null, CPC: null }, lmGet: () => null, lmSettled: async () => {}, pxImages: async () => {}, pxCatFill: async () => {}, pxCatOf: () => '', onNewBackend: () => true,
     baCallNet: async q => { asked.push(q.cache); const x = (o.night || {})[q.cache]; if (o.nightFails) throw new Error('timed out'); if (!x) throw new Error(`nothing cached for "${q.cache}" yet`); return { ok: true, name: q.cache, data: clone(x) }; },
@@ -73,6 +73,15 @@ if (require.main === module) (async () => {
     const tg = Object.assign(clone(STOCK), { 'adsSettings/SP': { fallbackTgt: 18, fallbackBe: 40 }, 'adsSettings/CPC': {} }), T = await today({ store: clone(tg) }), t = await night(richer(), clone(tg));
     same('with other targets, and one brand that has none: the same', ['ALL', 'SP', 'CPC'].map(p => t.today.b[p]), ['ALL', 'SP', 'CPC'].map(p => keep(T, p)));
     ok('…judged by those: another key, another list', t.today.tg !== r.today.tg && JSON.stringify(t.today.b.SP) !== JSON.stringify(r.today.b.SP));
+    // the document a person's visit keeps (history/adstoday) against the night's, whole: the targets' key in the very same form
+    const bare = clone(STOCK); delete bare['adsSettings/SP']; delete bare['adsSettings/CPC'];
+    const none = Object.assign(clone(bare), { 'adsSettings/SP': { brandTerms: ['ridhi'] }, 'adsSettings/CPC': {} }), half = Object.assign(clone(bare), { 'adsSettings/SP': { fallbackTgt: 17.5, fallbackBe: 40 } });
+    for (const [what, st] of [['both brands with a target', clone(STOCK)], ['one brand without a target', clone(tg)], ['neither with one', none], ['a target of 17.5, and a brand never saved', half]]) {
+      const store = clone(st), P = await today({ store }); await new Promise(z => setTimeout(z, 30)); await settle(20);
+      const n = await night(richer(), clone(st)), kept = store['history/adstoday'] || {}, { when, by, ...rest } = kept;
+      same(`${what}: what the page keeps and what the night makes are the same, the targets' key too (${n.today.tg})`, Object.assign({ tg: n.today.tg }, n.today.b.ALL), Object.assign({ tg: undefined }, rest));
+      ok('…and the page goes by it', when > 0 && !!by && P.run(`NITE.today.d = ${JSON.stringify(n.today)}; !!niteToday('ALL')`) === true);
+    }
   }
   {
     const st = { 'stock/SP': { at: new Date().toISOString(), m: { 'NAP-1': 900 }, rsv: {} }, 'stock/CPC': { at: new Date().toISOString(), m: { 'PIL-1': 800 }, rsv: {} }, 'adsSettings/SP': { brandTerms: ['ridhi'], fallbackTgt: 30, fallbackBe: 45 }, 'adsSettings/CPC': { brandTerms: ['ridhi'], fallbackTgt: 30, fallbackBe: 45 },
@@ -160,6 +169,9 @@ if (require.main === module) (async () => {
     ok('one brand picked: that brand\'s own list, at once', strip(TDY(C)).startsWith(`${N.adTodayList.b.SP.list.length} things`) && lines(TDY(C)).length >= 5, strip(TDY(C)).slice(0, 80));
     C.run('$(\'tdyBrand\').value = \'ALL\'; renderToday();');
     const was = lines(TDY(C)).map(x => x.replace(/, FC transfer not known/, ''));
+    C.run('var T0 = STS.SP.fallbackTgt; STS.SP.fallbackTgt = 12; STS.stamp++; renderToday();');
+    ok('a target is changed while it is on the screen: the night\'s list goes, the page waits for its figures', !/things? to do/.test(strip(TDY(C))) && C.run('niteToday(\'ALL\')') === null, strip(TDY(C)).slice(0, 80));
+    C.run('STS.SP.fallbackTgt = T0; STS.stamp++; renderToday();');
     await C.release();
     same('the figures are in: the same lines, now with their buttons', lines(TDY(C)).map(x => x.replace(/, FC transfer not known/, '')), was);
     ok('…live', J(C, 'TDY.st') === 'ready' && !C.els.tdyMsg.textContent && !/disabled/.test(TDY(C).replace(/data-tdychip="\w*" aria-pressed="false" disabled/g, '')));
@@ -169,6 +181,12 @@ if (require.main === module) (async () => {
     const one = await today({ night: N, hold: true, brands: ['CPC'], vals: { tdyBrand: 'CPC' } });
     ok('an account with one brand opens on that brand\'s list, and its menu counts that', strip(TDY(one)).startsWith(`${N.adTodayList.b.CPC.list.length} things`) && one.badge.n === N.adTodayList.b.CPC.list.length, [strip(TDY(one)).slice(0, 60), one.badge]);
     ok('…and is never shown the list of both', one.run('niteToday(\'ALL\')') === null && one.run('niteToday(\'SP\')') === null && !/"SP/.test(J(one, 'niteToday(\'CPC\')').list.map(x => x.b).join()));
+  }
+  {
+    // the Overview's Actions at a Glance: the same list as Today opens on
+    const C = await today({ night: N, hold: true, files2: ['ads/ads-cards.js'] }), of = p => J(C, `(() => { OVC.asked = 'in'; const F = ovcFirstOf('${p}'); return F && { list: F.list.map(x => [x.id, x.n, x.v]), of: F.of, when: F.when }; })()`);
+    for (const p of ['ALL', 'SP']) same(`the Overview's Actions at a Glance, ${p}: the night's list too, in the same order`, (of(p) || {}).list, N.adTodayList.b[p].list.map(x => [x.i, x.n, x.v]));
+    ok('…with the day and time it was made', /^Today's list, made \d+ \w+ at \d\d:\d\d$/.test(of('ALL').when), of('ALL').when);
   }
   // what the page looks like without the night's lists: the page as it was before this file (o.old), at each moment
   const looks = async o => { const C = await today(o), a = TDY(C) + '|' + C.els.tdyMsg.textContent + '|' + (C.badge.n || 0); await C.release(); return [a, TDY(C) + '|' + C.els.tdyMsg.textContent + '|' + C.badge.n + '|' + C.badge.words, C.writes.join()]; };
@@ -249,7 +267,7 @@ if (require.main === module) (async () => {
     const TS = path.join(FRONT, '..', 'backend', 'src'), { runPage, pageDir, pageVersion } = await import(pathToFileURL(path.join(TS, 'modules', 'ads', 'timers', 'page-run.ts')));
     ok('it finds the page\'s files beside it, and their version', pageDir() === path.join(FRONT) || path.resolve(pageDir()) === path.resolve(FRONT), pageDir());
     const r = await runPage({ dir: pageDir(), answer: answers(richer(), clone(STOCK)) }), mine = await night(richer(), clone(STOCK));
-    same('the same lists come out of the process', [r.today.b, r.words.b, r.asked], [mine.today.b, mine.words.b, mine.asked]);
+    same('the same lists come out of the process', [r.today.b, r.words.b, r.asked.slice().sort()], [mine.today.b, mine.words.b, mine.asked.slice().sort()]);
     ok(`…of version ${V}, as the built page says of itself`, r.v === V && pageVersion(pageDir()) === V && require('../scripts/assemble.js').assemble().includes(`window.SELLORA_NIGHT_V = '${V}';`));
     ok('a page built to match Pricing-App has no such line', !require('../scripts/assemble.js').assemble({ plain: true }).includes('window.SELLORA_NIGHT_V = '));
     // the two lists of what may be read, here and in the backend, are the same

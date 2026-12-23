@@ -149,9 +149,10 @@ function ovcFirstOf(pick) {
   const T0 = tdyListOf(pick);
   if (T0) return { list: T0.list.map(brief), of: T0.list.length, when: 'as Today shows it now' };
   if (!OVC.asked || OVC.asked === 'busy') return null;
-  if (pick === 'ALL' && atgReady() && tdySavedNow()) {
-    const list = tdyBriefLeft(TDY.saved.list, TDY.saved.when, mkOf).map(x => ({ id: x.i, n: x.n, v: x.v, tags: String(x.t || '').split('|').filter(Boolean).map(t => t.split('~')) }));
-    return { list, of: list.length, when: `Today's list, made ${mkDay(TDY.saved.when)} at ${new Date(TDY.saved.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` };
+  const kept = atgReady() ? tdyKept(pick) : null;
+  if (kept) {
+    const list = tdyBriefLeft(kept.list, kept.when, mkOf).map(x => ({ id: x.i, n: x.n, v: x.v, tags: String(x.t || '').split('|').filter(Boolean).map(t => t.split('~')) }));
+    return { list, of: list.length, when: `Today's list, made ${mkDay(kept.when)} at ${new Date(kept.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` };
   }
   // no list yet: what this page's own checks say, by the same rules (the search-term, word and placement actions come once Today is opened)
   const c = ADSX.state(), L = ADSH.list();
@@ -163,9 +164,9 @@ function ovcFirstOf(pick) {
 function ovcFirst(el) {
   if (!TAB_OK('today')) return false;
   if (!OVC.asked) {
-    // two small documents, once the page has its figures: the day's list and what was put away
+    // small reads, once the page has its figures: the day's list, the night's (ads/night-list.js) and what was put away
     OVC.asked = 'busy';
-    adsSettled().then(() => Promise.all([tdySavedLoad(), mkLoad()])).catch(() => { /* none: the page's own checks */ }).then(() => { OVC.asked = 'in'; ovcFirstAgain(); });
+    adsSettled().then(() => Promise.all([tdySavedLoad(), niteLoad('today'), mkLoad()])).catch(() => { /* none: the page's own checks */ }).then(() => { OVC.asked = 'in'; ovcFirstAgain(); });
   }
   const pick = ovcPick(), F = ovcFirstOf(pick), to = adsEsc(pkHref('today', pick === 'ALL' ? {} : { brand: pick }));
   if (F && F.none) return false;
