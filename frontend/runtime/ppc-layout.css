@@ -1154,7 +1154,8 @@ html.sx-on body.sx-ads #panePpch .rsl-more th small{display:block;font-size:12px
   html.sx-on body.sx-ads #panePpch .rsl-more tbody th{grid-column:1/-1}
   html.sx-on body.sx-ads #panePpch .rsl-more th small{display:inline;margin-left:6px}
   /* Campaigns: the names give way to the figures beside them */
-  html.sx-on body.sx-ads #campsTable :is(td.sta-stick.camps-name,th:first-child){min-width:150px;max-width:150px;overflow-wrap:anywhere}
+  html.sx-on body.sx-ads #campsTable :is(td.sta-stick.camps-name,th:first-child){min-width:132px;max-width:132px;overflow-wrap:anywhere}
+  html.sx-on body.sx-ads #campsTable :is(td,th){padding-left:8px;padding-right:8px}
 }
 
 /* ================================================================ 14. BUDGETS (PR 8, 23 Dec 2026: src/app/ads/budgets.js), and the Overview's

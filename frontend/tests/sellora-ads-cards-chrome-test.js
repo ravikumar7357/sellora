@@ -227,7 +227,11 @@ let H = null;
   await click('#panePpcn [data-px="applydate"]');
   await sleep(900);
   ok('…Apply shows them', new RegExp(`${Number(add(YEST, -9).slice(8))}\\b.*${Number(add(YEST, -5).slice(8))}\\b`).test(await txt('#panePpcn .px-when .px-rlabel') || ''), await txt('#panePpcn .px-when .px-rlabel'));
+  await ev('window.scrollTo(0, 0)');
+  await sleep(400);
   await click('#panePpcn .sx-dates [data-pxdk="d7"]');
+  await sleep(700);
+  ok('…and "7 days" goes back to the newest week', new RegExp(`${Number(YEST.slice(8))}\\b`).test(await txt('#panePpcn .px-when .px-rlabel') || '') && await ev(`document.querySelector('#panePpcn .sx-dates [data-pxdk="d7"]').getAttribute('aria-pressed') === 'true'`), await txt('#panePpcn .px-when .px-rlabel'));
   });
 
   await part('Live vs Last Year: one day', async () => {
