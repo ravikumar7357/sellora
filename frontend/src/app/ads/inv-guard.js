@@ -774,8 +774,7 @@ function igMarkBtns(k, c) {
   if (IG.demo) return '';
   const id = staEsc([k, c.b, c.p ? c.p.asin : c.cid].join('|')), m = igMarkOf(k, c);
   if (m) return `<div class="mk-btns"><small>${staEsc(mkTxt(m))}</small><button type="button" class="mk-btn" data-igmark="undo" data-id="${id}">Undo</button></div>`;
-  return `<div class="mk-btns"><button type="button" class="mk-btn" data-igmark="snooze" data-id="${id}" title="Leaves the list for ${MK_DAYS} days">Snooze</button>`
-    + `<button type="button" class="mk-btn" data-igmark="dismiss" data-id="${id}" title="Leaves the list for good. Undo it under “snoozed or dismissed”">Dismiss</button></div>`;
+  return mkBtnsHtml(act => `data-igmark="${act}" data-id="${id}"`);
 }
 function igMark(id, act) {
   const [k, b, x] = id.split('|'), c = ((IG_M && IG_M.cards[k]) || []).find(y => y.b === b && String(y.p ? y.p.asin : y.cid) === x);
