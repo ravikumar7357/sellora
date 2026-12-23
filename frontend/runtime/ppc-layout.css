@@ -1807,6 +1807,7 @@ html.sx-on body.sx-ads .pkg .plx-camp .pkg-first .pkg-c{flex-direction:column;al
 html.sx-on body.sx-ads .pkg .plx-camp .pkg-first .pkg-c>div:not(.ui-badge){display:flex;flex:none;flex-wrap:nowrap;max-width:none;margin:0}
 html.sx-on body.sx-ads .pkg .plx-camp .pkg-first .pkg-c>div:not(.ui-badge)>.ui-badge{display:inline-flex;flex:0 1 auto}
 html.sx-on body.sx-ads .pkg .plx-camp .pkg-first .pkg-c>div:not(.ui-badge)>.ui-badge:first-child{flex:none}
+@media (min-width:621px){html.sx-on body.sx-ads .pkg .plx-camp .pkg-first .pkg-c>div:not(.ui-badge)>.ui-badge:nth-child(n+2){position:relative;display:block;min-width:0;padding-left:18px;overflow:hidden;text-overflow:ellipsis}html.sx-on body.sx-ads .pkg .plx-camp .pkg-first .pkg-c>div:not(.ui-badge)>.ui-badge:nth-child(n+2)::before{position:absolute;left:7px;top:6px}}
 html.sx-on body.sx-ads .pkg .tabulator-cell.pkg-num>.pkg-c{flex-wrap:wrap;gap:0 6px;align-content:center;max-height:48px}
 /* the totals: one line high */
 html.sx-on body.sx-ads .sta-wrap{overflow-y:hidden}
