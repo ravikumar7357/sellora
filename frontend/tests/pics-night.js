@@ -29,8 +29,8 @@ CACHE.adsAsinDay = { at: CACHE.dailyAsin.at, d: Object.fromEntries(BRANDS.map(b 
     put(`${tag}${n}-computer`, await shot(n));
     if (tag === '') { await theme('dark'); await sleep(300); put(`${n}-dark`, await shot(n + 'd')); }
     await size(390, 844, true); await sleep(900);
-    if (tag === '') { await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'center'})`); await sleep(300); put(`${n}-phone-dark`, await shot(n + 'pd')); await theme('light'); await sleep(300); }
-    await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'center'})`); await sleep(300);
+    if (tag === '') { await ev(`[...document.querySelectorAll('#stTable small')].find(e => /in FC transfer/.test(e.textContent)).scrollIntoView({block:'center', inline:'center'})`); await sleep(300); put(`${n}-phone-dark`, await shot(n + 'pd')); await theme('light'); await sleep(300); }
+    await ev(`[...document.querySelectorAll('#stTable small')].find(e => /in FC transfer/.test(e.textContent)).scrollIntoView({block:'center', inline:'center'})`); await sleep(300);
     put(`${tag}${n}-phone`, await shot(n + 'p'));
     await size(1440, 1000); await sleep(300);
   } catch (e) { console.log('ERR', n, e.stack); await theme('light'); } } };
@@ -39,13 +39,10 @@ CACHE.adsAsinDay = { at: CACHE.dailyAsin.at, d: Object.fromEntries(BRANDS.map(b 
   const { Hm, click } = H;
   const step = async (n, f) => { try { await f(); } catch (e) { console.log('ERR', n, e.stack); } };
   const four = async (n, sel) => { for (const [w, h, m, t] of [[1440, 1000, false, ''], [390, 844, true, '-phone']]) { await size(w, h, m); await sleep(700); for (const th of ['light', 'dark']) { await theme(th); await sleep(300);
-    await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'center'})`); await sleep(300); put(n + t + (th === 'dark' ? '-dark' : ''), await shot(n)); } } await theme('light'); await size(1440, 1000); };
-  await step('ig', async () => { await open('invguard', 12000); await until(`/ACoS/.test((document.querySelector('#igTgt') || {}).innerText || '')`, 20000, 'igTgt'); await four('n-invguard', '#igTgt'); });
+    await ev(`[...document.querySelectorAll('#stTable small')].find(e => /in FC transfer/.test(e.textContent)).scrollIntoView({block:'center', inline:'center'})`); await sleep(300); put(n + t + (th === 'dark' ? '-dark' : ''), await shot(n)); } } await theme('light'); await size(1440, 1000); };
   await step('cp', async () => { await open('st', 9000); await sleep(1500); await Hm(`staSetView('cp')`); await sleep(2500);
     console.log('NOTE cp ' + await Hm(`JSON.stringify(cpBase().filter(r => r.stock === 0).map(r => [r.sku, r.stock, r.fc, r.cover, cpVerdict(r)]))`));
     await until(`/in FC transfer/.test(document.querySelector('#stTable').innerText)`, 9000, 'the transfer cell');
     await ev(`[...document.querySelectorAll('#stTable small')].find(e => /in FC transfer/.test(e.textContent)).id = 'fcx'`); await four('n-cp', '#fcx'); });
-  await step('glance', async () => { await open('trends', 9000); await until(`document.querySelectorAll('#tFirst .ovf-t small').length > 1`, 20000, 'glance'); await size(360, 800, true); await sleep(700); await ev(`document.querySelector('#tFirst').scrollIntoView({block:'center'})`); await sleep(300); put('n-glance-phone', await shot('g')); await size(1440, 1000); });
-  await step('denied', async () => { await Hm(`STS.where = 'local', STS.err = 'permission-denied', STS.SP = null, STS.CPC = null, atgRedraw(), 1`); await sleep(1200); console.log('NOTE ' + await ev(`document.querySelector('#tTgt').innerText`)); await four('n-denied', '#tTgt'); });
   H.stop(); process.exit(0);
 })().catch(e => { console.log('ERR', e.stack); process.exit(1); });
