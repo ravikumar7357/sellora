@@ -15,7 +15,7 @@ const FILES = ['sales/sales-charts.js', 'ads/cards-calc.js', 'ads/daypart.js', '
 const NOW = '2026-12-22T20:00:00Z';                       // 22 Dec 2026, noon in California: a Tuesday
 const page = o => {
   const C = ads(Object.assign({ now: NOW, files: FILES, globals: { TAB_OK: () => true, TABS: [], TAB_TITLE: {}, TAB_INHERIT: {}, adsSettled: () => new Promise(() => {}), adsLeft: () => false } }, o));
-  C.run('pkChartWire = () => {}');                          // the mouse over a chart: the real browser's test
+  C.run("STS.where = 'fs'; pkChartWire = () => {}");                          // the mouse over a chart: the real browser's test
   return C;
 };
 const usd = v => '$' + Math.round(v).toLocaleString('en-US');
@@ -86,6 +86,15 @@ const over = (C, r) => { C.run(`$('paneTrends').classList.remove('hide'); tRange
   // the ACoS box on its line
   const box = E.tBoxes.innerHTML, at = box.indexOf('data-k="acos"'), one = box.slice(at, box.indexOf('data-k=', at + 10) > 0 ? box.indexOf('data-k=', at + 10) : undefined);
   ok('the ACoS box stands on its line with the good range named, in place of the small trend line', /class="ac-r is-box is-/.test(one) && />25 to 35%<\/small>/.test(one) && !/adx-spark/.test(one), one.slice(0, 300));
+  // two targets, 18 and 12: the range of a figure over both is worked out here again, from each brand's own ad sales of the same 7 days
+  C.run(`STS.SP = Object.assign({}, STS.SP, { fallbackTgt: 18, fallbackBe: 40 }); STS.CPC = Object.assign({}, STS.CPC, { fallbackTgt: 12, fallbackBe: 30 }); STS.stamp = 7; atgRedraw()`);
+  {
+    const a = A.sum('T', 7, '2026-12-15', '2026-12-21', ['SP']), b = A.sum('T', 7, '2026-12-15', '2026-12-21', ['CPC']), r1 = v => Math.round(v * 10) / 10;
+    const top = r1((18 * a + 12 * b) / (a + b)), low = r1((13.5 * a + 9 * b) / (a + b)), box2 = E.tBoxes.innerHTML, i2 = box2.indexOf('data-k="acos"');
+    ok(`two targets, 18 and 12: the ACoS box and Ad types say ${low} to ${top}% at once, the targets by each brand's ad sales`, box2.slice(i2).includes(`>${low} to ${top}%</small>`) && strip(E.tTypes.innerHTML).includes(`good range ${low} to ${top}%`) && top > 12 && top < 18, [strip(E.tTypes.innerHTML).slice(0, 300), a, b]);
+    ok('…and the page says both', strip(E.tTgt.innerHTML).startsWith('Target ACoS: Ridhi 18%, Cotton Print Club 12%'), strip(E.tTgt.innerHTML));
+  }
+  C.run(`STS.SP.fallbackTgt = STS.SP.fallbackBe = STS.CPC.fallbackTgt = STS.CPC.fallbackBe = null; STS.stamp = 8; atgRedraw()`);
   // one brand
   C.run(`$('tBrand').value = 'CPC'; tRangePick('30')`);
   ok('one brand and 30 days: the chart keeps its 14 days with none lit, the types are that brand\'s', !/ovc-lit/.test(E.tDaysPlot.innerHTML) && strip(E.tTypes.innerHTML).includes(usd(A.sum('sp', 2, '2026-11-22', '2026-12-21', ['CPC']))), strip(E.tTypes.innerHTML).slice(0, 300));
@@ -109,7 +118,7 @@ const over = (C, r) => { C.run(`$('paneTrends').classList.remove('hide'); tRange
   account(C);
   const list = n => JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: ['oosSpend', 'cut', 'neg', 'stBids', 'harvest'][i], n: 10 + i, v: 5000 - 900 * i, tags: [['why ' + i, '']] })));
   const kinds = C.run('Object.keys(TDY_KINDS).join()').split(',');
-  C.run(`TDY.T = { list: ${list(5)}.map((x, i) => Object.assign(x, { id: Object.keys(TDY_KINDS)[i] })), stake: 0 }; TDY.st = 'ready'; TDY.brand = 'ALL'; OVC.asked = 'in';`);
+  C.run(`TDY.T = { list: ${list(5)}.map((x, i) => Object.assign(x, { id: Object.keys(TDY_KINDS)[i] })), stake: 0, lists: tdyLists() }; TDY.st = 'ready'; TDY.brand = 'ALL'; OVC.asked = 'in';`);
   const E = over(C, '7'), h = E.tFirst.innerHTML;
   same('Actions at a Glance: four actions of Today\'s list in its order, with their money, "4 of 5" and the way to Today', [(h.match(/class="ovf-a"/g) || []).length, [...h.matchAll(/class="ovf-v">([^<]*)</g)].map(m => m[1]), /4 of 5/.test(h), /href="#today"[^>]*>Open Today</.test(h)],
     [4, ['$5,000', '$4,100', '$3,200', '$2,300'], true, true]);

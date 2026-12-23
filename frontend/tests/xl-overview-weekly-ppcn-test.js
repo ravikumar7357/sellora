@@ -220,6 +220,8 @@ function yoySandbox(now) {
     ok('Campaign performance: every campaign of the filter on screen (the screen lists the first of them)', m && CP.length - 1 === Number(m[2]), `${CP.length - 1} / ${m && m[0]}`);
     ok('…Campaign and its state first; spend biggest first; ACoS a percent, spend money', head(CP).slice(0, 4).join('|') === 'Campaign|State|Brand|Campaign ID'
       && cells(CP, 'Spend').every((c, i, a) => c.s === 2 && (!i || a[i - 1].v >= c.v)) && cells(CP, 'ACoS').filter(Boolean).every(c => c.s === 3), head(CP).join('|'));
+    ok('…"Target ACoS" is the one the verdict beside it goes by (Ridhi\'s 30%; empty for a brand with none), the one from unit costs in its own column',
+      col(CP, 'Target ACoS') >= 0 && col(CP, 'Target ACoS from unit costs') === col(CP, 'Target ACoS') + 1 && cells(CP, 'Target ACoS').some(c => c && c.v === 0.3) && cells(CP, 'Target ACoS').every((c, i) => (cells(CP, 'Brand')[i].v === 'Ridhi' ? c && c.v === 0.3 && c.s === 3 : !c)), cells(CP, 'Target ACoS'));
     const dead = CP.slice(1).find(r => r[0] && r[0].v === 'SP - Dead - Auto');
     ok('…the dead campaign: Enabled (Amazon\'s record), its advertised ASIN, spend 70', dead && dead[col(CP, 'State')].v === 'Enabled' && dead[col(CP, 'Advertised ASINs')].v === 'B0DEAD0001' && dead[col(CP, 'Spend')].v === 70);
     const CPP = B.sheets['Campaign products'];
@@ -450,8 +452,9 @@ function yoySandbox(now) {
     catalog(X);
     X.run(`PX.brand = 'ALL'; PX.level = 'parent'; PX.mode = 'range'; PX.dkey = 'c7'; PX.q = ''; PX.chip = 'all'; PX.par = ''; PX.recOpen = true; pxRender()`);
     const pl = X.run('[PX.recLast.plan.lo, PX.recLast.plan.hi]');
+    // $70 with no ad sale + what two products at 40% spent over 35% (no target saved here): 322 - 35% of 805, and 56 - 35% of 140
     ok('Product Performance: Money at stake says its days and brands ("23 Nov–29 Nov · both brands", the recommendations\' week)', pl.join() === '2026-11-23,2026-11-29'
-      && /Money at stake<span class="pk-scope"> · 23 Nov–29 Nov · both brands<\/span><\/div><b>\$70<\/b>/.test(X.els.panePpcn.innerHTML), pl);
+      && /Money at stake<span class="pk-scope"> · 23 Nov–29 Nov · both brands<\/span><\/div><b>\$117<\/b>/.test(X.els.panePpcn.innerHTML), pl);
   }
   console.log('== Stage 4: Live vs Last Year and PPC & Organic: window and scope after the money labels ==');
   {

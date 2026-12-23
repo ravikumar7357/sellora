@@ -435,6 +435,7 @@ function wSetDefaultRange() {
 // Called when the tab opens: load Listing Health and the store, draw, fold in last night's run (at most every ten
 // minutes), and collect any ad reports Amazon has finished since last time.
 async function ensureWeekly() {
+  if (!atgReady()) atgLoad().then(atgRedraw);      // the brands' target ACoS, for the colours
   // --- load data ---
   if (!H_LOADED) await loadHealthCache();          // ASIN → brand, title and parent all come from here
   if (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) {
@@ -769,7 +770,7 @@ const W_METRIC = {
   tacos:    { t: 'TACoS', pct: 1, get: c => (c.spend != null && c.rev ? c.spend / c.rev * 100 : null),
               band: v => v <= 10 ? 'gd-good' : v <= 20 ? 'gd-warn' : 'gd-bad' },
   acos:     { t: 'ACoS', pct: 1, get: c => (c.spend != null && c.adSales ? c.spend / c.adSales * 100 : null),
-              band: v => v <= 30 ? 'gd-good' : v <= 60 ? 'gd-warn' : 'gd-bad' },
+              band: (v, r) => (atgIs(v, atgOf(r.brand)) === 'high' ? 'gd-bad' : 'gd-good') },     // its brand's target (ads/ads-numbers.js)
   cvr:      { t: 'CVR', pct: 1, get: c => (c.u != null && c.sessions ? c.u / c.sessions * 100 : null),
               wow: 1, band: v => v >= 15 ? 'gd-good' : v >= 8 ? 'gd-warn' : 'gd-bad' },
   split:    { t: 'Ad % / Organic %', split: 1,
@@ -997,7 +998,7 @@ function renderWeekly() {
         return `<td class="num" title="Ad ${ad}% · Organic ${org}%"><span class="st st-pending">${ad}%</span> <span class="st st-approved">${org}%</span></td>`;
       }
       if (v == null) return '<td class="num"><span class="muted">—</span></td>';
-      const cls = M.band ? ` class="gd ${M.band(v)}"` : '';
+      const cls = M.band ? ` class="gd ${M.band(v, r)}"` : '';
       const main = M.band ? `<span${cls}>${fmt(v)}</span>` : fmt(v);
 
       /* Against the week BEFORE, for the metrics where no fixed threshold means anything. A session
@@ -1113,7 +1114,7 @@ function renderWeeklyKpis(rows, weeks) {
       <div class="metric">
         <div class="v" style="font-size:15px">${money(spend)}</div><div class="l">Ad spend${sc}</div>
         <div class="sub" title="Ad spend ÷ AD sales only — what the advertised sales cost.">ACoS <b style="color:${
-          acos != null && acos > 60 ? 'var(--bad-ink)' : 'inherit'}">${acos == null ? '—' : acos + '%'}</b></div>
+          acos != null && atgIs(acos, atgBand([...new Set(rows.map(r => r.brand))].filter(b => b === 'SP' || b === 'CPC'), b => rows.reduce((t, r) => t + (r.brand === b ? (r.weeks[last] || {}).adSales || 0 : 0), 0))) === 'high' ? 'var(--bad-ink)' : 'inherit'}">${acos == null ? '—' : acos + '%'}</b></div>
       </div>
       <div class="metric"><div class="v">${organicPct == null ? '—' : organicPct + '%'}</div><div class="l">Organic share</div></div>
       <div class="metric">
@@ -1394,7 +1395,14 @@ function renderWeeklyRange() {
 /* ---------- alerts ---------- */
 // Thresholds are deliberately blunt: a 30% fall is worth a look, a 10% one is noise. The point is a
 // short list somebody actually reads, not every wobble in the data.
-const W_ALERT = { drop: 30, organic: 30, sessions: 30, acos: 60 };
+const W_ALERT = { drop: 30, organic: 30, sessions: 30, spend: 50 };
+// Did a week's ACoS go over its brand's target ACoS (atgOf, ads/ads-numbers.js), from at or under it the week before? On at least W_ALERT.spend of
+// ad spend. A product that was over it already did not move: Product Performance's "spending too much per sale" lists those.
+function wAcosUp(c, p, brand) {
+  if (!(c.spend >= W_ALERT.spend) || !(c.adSales > 0)) return false;
+  const band = atgOf(brand), over = x => (x.adSales > 0 ? atgIs(x.spend / x.adSales * 100, band) === 'high' : x.spend > 0);
+  return over(c) && !over(p);
+}
 
 // Draw the alerts table (wAlerts): every week-on-week fall or high ACoS in the weeks shown, worst first, with
 // its likely cause.
@@ -1423,9 +1431,10 @@ function renderWeeklyAlerts(rows, weeks) {
       const dSess = pctDrop(c.sessions || 0, p.sessions || 0);
       if (dSess != null && dSess <= -W_ALERT.sessions) flags.push(`SESSIONS ▼${Math.abs(dSess)}%`);
       const acos = (c.spend != null && c.adSales) ? Math.round(c.spend / c.adSales * 100) : null;
-      if (acos != null && acos >= W_ALERT.acos) flags.push(`ACoS ${acos}%`);
+      const acosUp = wAcosUp(c, p, r.brand);
+      if (acosUp) flags.push(`ACoS ${acos}%, over target`);
       if (!flags.length) continue;
-      out.push({ r, wk: weeks[i], c, p, flags, dSales: dSales == null ? 0 : dSales, acos });
+      out.push({ r, wk: weeks[i], c, p, flags, dSales: dSales == null ? 0 : dSales, acos, acosUp });
     }
   });
   // Worst first, and only the most recent weeks matter most — sort by severity of the sales fall.
@@ -1492,9 +1501,9 @@ function wCause(x) {
   const dCvr = (cvr(c) != null && cvr(p)) ? rel(cvr(c), cvr(p)) : null;
   const soldNothing = (p.rev || 0) > 0 && !(c.rev > 0);
 
-  if (x.acos != null && x.acos >= W_ALERT.acos && !(x.dSales <= -W_ALERT.drop)) {
+  if (x.acosUp && !(x.dSales <= -W_ALERT.drop)) {
     return { t: 'Ads not paying', cls: 'st-rejected',
-      why: `ACoS ${x.acos}% — the ads are spending more than they bring back. Sales themselves are not the problem; the campaign structure or bids are.` };
+      why: `ACoS ${x.acos}%, over the brand's target of ${atgOf(x.r.brand).high}%: each ad sale costs more than it should. Sales themselves are not the problem; the campaign structure or bids are.` };
   }
   if (soldNothing) {
     return { t: 'Sold nothing', cls: 'st-rejected',
