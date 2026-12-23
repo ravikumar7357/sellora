@@ -64,18 +64,21 @@ const mkLsSet = v => { try { if (Object.keys(v).length) localStorage.setItem(MK_
 function mkLoad() {
   if (MK.p) return MK.p;
   if (MK.st === 'ready' && Date.now() - MK.at < 600000) return Promise.resolve();
-  const had = MK.m.size;
+  const had = MK.m.size, t0 = Date.now();
   MK.p = (async () => {
     const mine = mkLsGet();
     let all = mine;
     try {
       const s = await getDoc(doc(db, MK_DOC[0], MK_DOC[1]));
       const shared = (s.exists() && s.data().marks) || {};
-      all = Object.assign({}, mine, shared);
+      // (a mark kept in this browser only goes before the shared one when it is the newer of the two)
+      all = Object.assign({}, shared);
+      Object.entries(mine).forEach(([id, x]) => { if (!all[id] || (Array.isArray(x) && x[1] > all[id][1])) all[id] = x; });
       MK.where = 'fs';
       const now = Date.now(), over = Object.values(shared).filter(x => !mkLive(x, now)).length;
       if (over > MK_TIDY) mkClean();
     } catch (e) { MK.where = 'local'; }
+    MK.m.forEach((x, id) => { if (x[1] >= t0) all[id] = x; });   // put away while this was being read
     MK.m = new Map(Object.entries(all).filter(([, x]) => Array.isArray(x)));
     MK.st = 'ready';
     MK.at = Date.now();
