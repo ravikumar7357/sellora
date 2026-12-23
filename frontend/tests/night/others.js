@@ -10,7 +10,7 @@ async function visit(which) {
   MODE.lists = true; MODE.store = Object.assign({}, L.STOCK, L.TGT);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: 'light' }] });
   await H.fresh(); await send('Page.navigate', { url: H.BASE + '/#dash' }); await H.signedIn(); await sleep(1500);
-  let tabs = JSON.parse(await Hm(`JSON.stringify(TABS.filter(t => !HIDDEN_TABS.includes(t)))`)).filter(t => !ADS.includes(t)).concat(['settings/profile', 'settings/access', 'settings/ads', 'settings/data', 'settings/ai']);
+  let tabs = (process.env.ONLY && process.env.ONLY.split(',')) || JSON.parse(await Hm(`JSON.stringify(TABS.filter(t => !HIDDEN_TABS.includes(t)))`)).filter(t => !ADS.includes(t)).concat(['settings/profile', 'settings/access', 'settings/ads', 'settings/data', 'settings/ai']);
   got.tabs = tabs.join(); tabs = tabs.filter((t, i) => i % of === me - 1); got.pages = {};
   for (const t of tabs) {
     // a page opened by itself, as from a link: what it asks for belongs to it alone
@@ -26,8 +26,12 @@ async function visit(which) {
   }
   got.errs = [...new Set(errs)]; H.stop(); return got;
 }
+const cp = require('child_process');
+if (process.argv[3]) { visit(process.argv[3]).then(g => { fs.writeFileSync(path.join(L.OUT, `_v-${me}-${process.argv[3]}.json`), JSON.stringify(g, (k, v) => (v && v.type === 'Buffer' ? 'b64:' + Buffer.from(v.data).toString('base64') : v))); process.exit(0); }, e => { console.log('ERR', e.stack); process.exit(1); }); } else
 (async () => {
-  const [a, b] = await Promise.all([visit('main'), visit('pr')]);
+  // each tree in a process of its own, so that each has the whole stand-in clock to itself
+  const one = w => new Promise((r, j) => cp.spawn(process.execPath, [__filename, process.argv[2], w], { stdio: 'inherit' }).on('exit', c => { if (c) return j(new Error(w + ' stopped')); r(JSON.parse(fs.readFileSync(path.join(L.OUT, `_v-${me}-${w}.json`), 'utf8'), (k, v) => (typeof v === 'string' && v.startsWith('b64:') ? Buffer.from(v.slice(4), 'base64') : v))); }));
+  const [a, b] = await Promise.all([one('main'), one('pr')]);
   L.say('TABS the same list: ' + (a.tabs === b.tabs), b.tabs);
   let bad = 0;
   const count = l => l.reduce((m, x) => { m[x] = (m[x] || 0) + 1; return m; }, {});

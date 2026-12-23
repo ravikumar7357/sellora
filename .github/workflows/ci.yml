@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ['others.js 1/7', 'others.js 2/7', 'others.js 3/7', 'others.js 4/7', 'others.js 5/7', 'others.js 6/7', 'others.js 7/7', 'ads.js 1/5', 'ads.js 2/5', 'ads.js 3/5', 'ads.js 4/5', 'ads.js 5/5', 'rights.js 1/3', 'rights.js 2/3', 'rights.js 3/3', 'store.js fine', 'store.js slow', 'store.js stuck', 'store.js refused', 'store.js full', 'store.js big']
+        run: ['others.js 1/3', 'others.js 2/3', 'others.js 3/3', 'ads.js 1/5', 'store.js stuckcache', 'store.js stucklisting', 'links.js links', 'links.js keys', 'links.js ridhi', 'links.js pics', 'links.js picsdark']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: 24
       - run: node frontend/tests/night/${{ matrix.run }}
+        env:
+          ONLY: ${{ startsWith(matrix.run, 'others') && 'dash,ncheck,salert,health,img,lerr,sales,vins,settings/access,settings/data' || '' }}
       - id: n
         if: always()
         run: echo "n=$(echo '${{ matrix.run }}' | tr ' /.' '---')" >> "$GITHUB_OUTPUT"

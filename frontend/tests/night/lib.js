@@ -26,7 +26,7 @@ const TGT = { 'adsSettings/SP': { fallbackTgt: 18, fallbackBe: 40 }, 'adsSetting
 function more(CACHE) {
   for (const [b, sku, asin] of [['SP', 'RUN-01', 'B0RUNNER01'], ['CPC', 'CPC-NAVY-18', 'B0CPCNAVY1']]) {
     const G = CACHE.adGroup.d[b], E = CACHE.adEntities.d[b], S = CACHE.stSettled.d[b];
-    [['x1', 'Middle', 640, 4000], ['x2', 'Low', 200, 4000]].forEach(([k, n, sp, s]) => {
+    [['x1', 'Middle', 640, 4000], ['x2', 'Low', 200, 4000], ['x3', 'High', 1640, 4000]].forEach(([k, n, sp, s]) => {
       const cid = 'c' + b + k, ag = 'a' + b + k, name = `${b} - ${n}`;
       G.rows.push({ ag, cid, a: asin, sku, s, sp, c: 700, o: 90, i: 14000, st: 'E' }); G.groups[ag] = { a: [asin] };
       [G.names, S.names, CACHE.targeting.d[b].names, CACHE.tgtSettled.d[b].names].forEach(m => { m[cid] = name; m[ag] = name; });
@@ -66,7 +66,9 @@ function unzip(buf) {
   return out;
 }
 const norm = s => String(s || '').replace(/\s+/g, ' ').replace(/\b\d{1,2}:\d\d(:\d\d)?( ?[AP]M)?\b/gi, '<time>').replace(/\b(just now|\d+ (s|sec|min|h|seconds?|minutes?) ago)\b/g, '<ago>').trim();
+// a picture in the log: small, for the person who reads it
+const pic = async (H, name) => { const r = await H.send('Page.captureScreenshot', { format: 'jpeg', quality: 42 }), b = r.result.data; for (let i = 0; i * 3000 < b.length; i++) console.log(`@@PIC ${name} ${i} ${b.slice(i * 3000, i * 3000 + 3000)}`); };
 const lines = [];
 const say = (...a) => { const l = a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '); lines.push(l); console.log(l); };
 const done = name => fs.writeFileSync(path.join(OUT, name + '.txt'), lines.join('\n') + '\n');
-module.exports = { harness, STOCK, TGT, more, png, differ, unzip, norm, say, done, OUT, TREES };
+module.exports = { pic, harness, STOCK, TGT, more, png, differ, unzip, norm, say, done, OUT, TREES };
