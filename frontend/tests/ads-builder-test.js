@@ -58,7 +58,8 @@ const caches = () => {
 // THE ONE RULE for a listing, from its own file
 const LR = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', 'listing-rules.js'), 'utf8');
 const RULE = LR.slice(LR.indexOf('const LR_SUPPRESS_ACTS'), LR.indexOf("// The same, for one listing's Amazon facts"));
-const FILES = ['ads/launch-file.js', 'ads/builder-calc.js', 'ads/builder.js'];
+// (the other goals, the drafts and the Launched tab: ads-builder-goals-test.js)
+const FILES = ['ads/launch-file.js', 'ads/results-calc.js', 'ads/builder-calc.js', 'ads/builder-goals.js', 'ads/launched-calc.js', 'ads/builder.js', 'ads/launched.js'];
 // stock: units by SKU; pace: units a day by ASIN; st: a listing's status by SKU (none: not read)
 async function page(o) {
   o = o || {};
@@ -76,6 +77,8 @@ async function page(o) {
 // a press on a button, a change of a field: the page's own handlers see the element they look for
 const press = async (C, sel, data) => { C.fire('click', { closest: s => (s === sel ? { dataset: data || {}, disabled: false } : null) }); await settle(30); };
 const change = async (C, data, v) => { C.fire('change', Object.assign({ dataset: data }, typeof v === 'boolean' ? { checked: v } : { value: v })); await settle(20); };
+
+module.exports = { page, press, change, caches, NAP, TC, PC, FROM, TO, R };
 
 if (require.main === module) (async () => {
   console.log('== WORDS ==');
@@ -221,7 +224,8 @@ if (require.main === module) (async () => {
   await press(P, '[data-cbpick]', { cbpick: 'CPC|' + PC });
   same('…a build is one product, its ticked words only', P.json(`(X => [X.brand, X.words.map(w => w.t)])(cbBuild(cbModel()))`), ['CPC', ['pillow covers']]);
   const S = P.json('cbXlSpec()');
-  ok('Excel: the words on screen and the build', S.sheets.map(s => s.name).join() === 'Words,Build' && S.sheets[1].rows.length === 1);
+  const sh = n => S.sheets.find(x => x.name === n) || { rows: [], cols: [] };
+  same('Excel: the words on screen, the build, and what was launched (the build of the first product is out in a file)', [S.sheets.map(s => s.name), sh('Build').rows.length, sh('Launched').rows.length > 0], [['Words', 'Build', 'Launched'], 1, true]);
   same('the address holds the build', P.json('cbQuery()').p, 'CPC|' + PC);
   // one brand only
   const Q = await page({ globals: { adBrands: () => ['CPC'] } });

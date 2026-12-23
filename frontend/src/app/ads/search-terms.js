@@ -3918,6 +3918,7 @@ async function staDlgOk() {
  *     key / pathKey / wkey, term, target, kw, mt, kid, cid, ag, cn, agn,
  *     neg: { type, level }, bid: { from, to, dir, base }, dest: { ag, cid, cn, agn }, newBid, what, why, ev,
  *     status: review → approved → exported → done (or removed), by, at, approvedBy, exportedAt }
+ *     (draft: a launch the Campaign builder keeps for the team, on none of this list's tabs: ads/launched.js)
  * Firestore adsActions/{id}; in this browser (localStorage) while its rule is not deployed. */
 // view: the page whose items show ('all', or a key of STA_RL_PAGES); tabs: each view's own tab; q: the search; go: a row to mark.
 let ST_RL = { items: [], where: '', stamp: 0, err: '', tab: 'open', sel: new Set(), preview: false, view: 'all', tabs: {}, q: '', go: '' };
@@ -3930,8 +3931,9 @@ async function staRlLoad() {
     // The list in ONE read (22 Dec 2026, Speed: the open and the last 60 days were asked for apart, and the backend answers
     // each with the whole list), then the ones to keep.
     const since = Date.now() - 60 * 86400000, ms = x => (x && typeof x.toMillis === 'function' ? x.toMillis() : Number(x) || 0);
+    // (a launch stays, however old: the Campaign builder lists them)
     ST_RL.items = (await getDocs(collection(db, 'adsActions'))).docs.map(d => Object.assign({}, d.data(), { id: d.id }))
-      .filter(x => STA_OPEN_ST.includes(x.status) || ms(x.at) >= since).sort((p, q) => (q.at || 0) - (p.at || 0));
+      .filter(x => STA_OPEN_ST.includes(x.status) || ms(x.at) >= since || (x.kind === 'launch' && x.status !== 'removed')).sort((p, q) => (q.at || 0) - (p.at || 0));
     ST_RL.where = 'fs';
     ST_RL.err = '';
     staRlListen();
@@ -3964,6 +3966,7 @@ function staRlListen() {
         if (!$('stRl').classList.contains('hide') && !ST_RL.preview) staRlDraw();
         STM = null;
         if ($('paneSt') && !$('paneSt').classList.contains('hide') && $('stDlg').classList.contains('hide')) renderSt();
+        if ($('paneCbuild') && !$('paneCbuild').classList.contains('hide') && typeof cbLive === 'function') cbLive();
       }, 700);
     };
     STA_RL_LIVE = [query(col, where('status', 'in', STA_OPEN_ST)), query(col, where('at', '>=', since), orderBy('at', 'desc'))]
@@ -4075,7 +4078,7 @@ function staRlPage(x) {
   if (x.kind === 'plc') return 'plc';
   if (x.kind === 'stock' || x.reason === 'stock') return 'invguard';
   if (x.kind === 'daypart') return 'daypart';
-  if (x.kind === 'launch') return 'cbuild';
+  if (x.kind === 'launch' || x.lid) return 'cbuild';   // (lid: a negative the Campaign builder suggested for a launch)
   if (x.wkey) return 'ngram';
   return ['neg', 'bid', 'pause', 'exact', 'asinT'].includes(x.kind) ? 'st' : 'other';
 }
@@ -4243,7 +4246,7 @@ async function staRlSeen() {
     // new campaigns: once Amazon's record holds each of them, by name
     else if (x.kind === 'launch') seen = lnfSeen(x, E);
     else if (x.kind === 'stock' && (x.stock || {}).create) seen = lnfByName(E).has(staLow(x.stock.create.name));
-    if (seen) jobs.push(staRlMove(x, ['exported'], { status: 'done', doneAt: Date.now() }));
+    if (seen) jobs.push(staRlMove(x, ['exported'], Object.assign({ status: 'done', doneAt: Date.now() }, x.kind === 'launch' ? { cids: lnfIds(x, E) } : {})));
   });
   await Promise.all(jobs);
 }
@@ -4293,7 +4296,7 @@ function staRlInView(x) {
   const q = staLow(ST_RL.q);
   if (!q) return true;
   const s = x.stock || {}, d = x.dest || {};
-  const l = ((x.launch || {}).camps || []).flatMap(c => [c.n].concat(c.asins || [], c.skus || [], (c.words || []).map(w => w.t)));
+  const l = ((x.launch || {}).camps || []).flatMap(c => [c.n].concat(c.asins || [], c.skus || [], (c.words || []).map(w => w.t), (c.pages || []).map(p => p.a)));
   return [x.term, x.target, x.kw, x.cn, x.agn, x.cid, x.ag, s.asin, s.sku, d.cn, d.agn, x.plc && x.plc.name, x.what].concat(l).some(v => v != null && staLow(v).includes(q));
 }
 // The approved items the bulk file and Apply take: the ticked approved rows of the view on screen, else every approved item
@@ -4337,7 +4340,7 @@ function staRlDraw() {
   $('stRlSeg').querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', x.dataset.r === tab));
   const items = ST_RL.items.filter(x => x && typeof x === 'object');
   const inTab = x => tab === 'open' ? STA_RL_OPEN.includes(x.status)
-    : tab === 'done' ? ['exported', 'done', 'applied', 'applying', 'undone'].includes(x.status) : x.status === 'removed';
+    : tab === 'done' ? ['exported', 'done', 'applied', 'applying', 'undone'].includes(x.status) : x.status === 'removed' && !x.draft;   // (a deleted draft of the Campaign builder was never on this list)
   const list = items.filter(x => inTab(x) && staRlInView(x));
   // the ticks: only rows on screen
   const ids = new Set(list.map(x => x.id));
@@ -4525,9 +4528,10 @@ function staRlChip(x) {
 const STA_RL_CLASH_OPEN = ['review', 'approved', 'failed', 'exported', 'applying'];
 const STA_RL_CLASH_OUT = ['approved', 'exported', 'applying'];
 const STA_RL_NOUN = { t: 'keyword or target', a: 'product ad', c: 'campaign', p: 'placement' };
-// The words an item gives an exact keyword of their own (a launch: each of its words; "Add as exact": its term), brand|word. Two
-// launches, or a launch and "Add as exact", with the same word fight: one word has one exact keyword in a brand.
-const staRlWords = x => (x.kind === 'launch' ? ((x.launch || {}).test ? [] : lnfWordKeys(x.launch)) : x.kind === 'exact' ? [staWordKey(x.term)] : []).map(k => (x.brand || '') + '|' + k);
+// The words an item gives an exact keyword of their own (a launch: each of its words, and the pages and the new product it takes: lnfKeys;
+// "Add as exact": its term), brand|word. Two launches, or a launch and "Add as exact", with the same word fight: one word has one exact
+// keyword in a brand.
+const staRlWords = x => (x.kind === 'launch' ? ((x.launch || {}).test ? [] : lnfKeys(x.launch)) : x.kind === 'exact' ? [staWordKey(x.term)] : []).map(k => (x.brand || '') + '|' + k);
 // What one item changes at Amazon: keys it sets ('t|' a keyword or target, 'a|' a product ad, 'c|' a campaign's state, 'p|'
 // a placement), the campaign or ad group it stops (a pause), and those it needs running (it raises or adds there).
 function staRlTouch(x) {
@@ -4586,7 +4590,7 @@ function staRlClashMap(states) {
     t.stop.forEach(k => hit(I.live.get(k), stopWhy(k)));
     t.live.forEach(k => hit(I.stop.get(k), stopWhy(k)));
     if (x.term) hit((I.term.get((x.brand || '') + '|' + staLow(x.term)) || []).filter(y => y !== x && staRlNegFight(x, y)), 'a negative and a new keyword for the same term');
-    staRlWords(x).forEach(k => hit((I.word.get(k) || []).filter(y => x.kind === 'launch' || y.kind === 'launch'), 'the same word would get two exact keywords'));
+    staRlWords(x).forEach(k => { const w = (I.word.get(k) || []).filter(y => x.kind === 'launch' || y.kind === 'launch'); if (w.length) hit(w, lnfClash(k)); });
     if (mine.length) out.set(x, mine);
   });
   return out;

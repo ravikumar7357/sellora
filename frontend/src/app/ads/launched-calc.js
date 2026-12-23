@@ -1,0 +1,150 @@
+/* ================= ADS · CAMPAIGN BUILDER, LAUNCHED: the maths (PR 21, 23 Dec 2026) =================
+ * No screen: ads/launched.js draws it. Everything is worked out from what it is given, so it is checked by itself (tests/ads-launched-test.js).
+ *
+ * WHERE A NEW CAMPAIGN STANDS (lndStage), from its launch in the review list and Amazon's own record (adEntities, read twice a day):
+ *   review   in the review list, or approved and not downloaded
+ *   wait     downloaded; Amazon's record does not hold it yet. late: still not there after LND.LATE days
+ *   paused   it is there, paused
+ *   new      it runs: "Day 12 of 30", too early to judge (the same 30 days as everywhere: STA.AGE_DAYS)
+ *   on       it runs longer than that: its ACoS is held against its target
+ *   gone     it was there and is not any more; back: taken back with Undo; test: a test file's campaign
+ * It is found by its name, and by its ID once it was seen (a campaign renamed at Amazon stays the same one). Day 1 is its first day with spend when
+ * the days are known (adCampDays: a campaign made paused begins when somebody switches it on), else the day it was made.
+ * ITS FIGURES (lndFig): since it was made, from adCampDays; until the backend has saved those days, the last 30 days of its keywords.
+ *
+ * NEGATIVES IN THE OLD CAMPAIGNS (lndFind; page 8 of the plan). Only for "Best words": a word that sold in the old campaigns has now its own exact
+ * keyword. Once that keyword has LND.ORDERS orders in its new campaign, and still runs, the word can be blocked (negative exact, in the ad group)
+ * where the old campaigns of the same product still pay for it. Not suggested: a seasonal word (Sellora never negates one: the negative would still be
+ * there next season), a place that has the negative or a change waiting for it, another exact keyword, a campaign that is off.
+ * A new product's words are blocked in its auto campaign from day 1, in the file itself (builder-goals.js). */
+const LND = {
+  ORDERS: 3,          // orders of the new exact keyword before the old places may be blocked
+  LATE: 3,            // days after the download until a campaign that is not there is called late
+};
+const lndCid = (x, i, E) => { const m = E ? lnfByName(E).get(staLow((((x.launch || {}).camps || [])[i] || {}).n)) : null; return String((m && m[0]) || (x.cids || [])[i] || ''); };
+
+// The day a campaign was made (ms): Amazon's own, else when it was seen there or downloaded.
+const lndMade = (x, rec) => Number(rec && rec[8]) || x.doneAt || x.exportedAt || 0;
+/** Where one campaign of a launch stands: { k, t (a few words), s (a second line), since (ms), day, judge (ms: judged from then) }.
+ *  rec: its record in adEntities (none: not there), E: the record itself (null: not read), fig: lndFig. */
+function lndStage(x, rec, E, fig, now) {
+  const st = x.status, test = !!(x.launch || {}).test, ago = ms => Math.floor((now - ms) / 864e5);
+  if (st === 'undone') return { k: 'back', t: 'Taken back', s: rec && cbOn(rec[1]) ? 'Upload the undo file to pause it' : '' };
+  if (test && (rec || st === 'done')) return { k: 'test', t: 'Amazon took it', s: rec ? 'A test: archive it at Amazon' : 'A test' };
+  if (!rec) {
+    if (st === 'review') return { k: 'review', t: 'In the review list', s: 'Not approved yet' };
+    if (st !== 'exported' && st !== 'done') return { k: 'review', t: 'In the review list', s: 'Approved, not downloaded yet' };
+    if (!E) return { k: 'ask', t: 'Not known', s: 'Amazon\'s list of campaigns could not be read' };
+    if (st === 'done') return { k: 'gone', t: 'Not at Amazon any more', s: 'Archived there' };
+    const n = ago(x.exportedAt || x.at || now);
+    return n >= LND.LATE ? { k: 'late', t: 'Waiting for upload', s: `Not at Amazon after ${n} days` } : { k: 'wait', t: 'Waiting for upload', s: `Downloaded ${staDay(x.exportedAt || x.at)}` };
+  }
+  if (!cbOn(rec[1])) return { k: 'paused', t: 'Paused at Amazon', s: 'Switch it on there' };
+  if (fig && fig.src === 'days' && !fig.first) return { k: 'new', t: 'Running', s: 'Nothing spent yet', since: 0, day: 0, judge: 0 };
+  const since = Math.max(lndMade(x, rec), (fig && fig.first) || 0);
+  if (!since) return { k: 'on', t: 'Running', s: '', since: 0, day: 0 };
+  const day = Math.max(1, staDayNo(since)), judge = staAddDays(since, STA.AGE_DAYS);
+  return staStarted(since, STA.AGE_DAYS) ? { k: 'on', t: 'Running', s: `Since ${staDay(since)}`, since, day, judge } : { k: 'new', t: `Day ${day} of ${STA.AGE_DAYS}`, s: 'Too early to judge', since, day, judge };
+}
+/** What one campaign brought: { sp, c, o, s, acos, from, to, first (ms of its first day with spend), src: 'days' | '30' }, null when nothing is known.
+ *  pack: the brand's adCampDays; made: ms; tg: { rows, from, to } the targets of the last 30 days. */
+function lndFig(cid, made, pack, tg) {
+  if (!cid) return null;
+  const put = (t, from, to, first, src) => Object.assign(t, { acos: t.s > 0 ? t.sp / t.s * 100 : null, from, to, first, src });
+  if (pack && pack.cp && pack.from && pack.to) {
+    const day = made > 0 ? new Date(made - 864e5).toISOString().slice(0, 10) : '', from = day > pack.from ? day : pack.from;   // (a day early: Amazon's day is US Pacific)
+    const hit = (((pack.cp[cid] || [])[1]) || []).find(d => (d[1] > 0 || d[2] > 0) && rslShift(pack.from, d[0]) >= from);
+    return put(from <= pack.to ? rslSum(pack, [cid], from, pack.to) : rslZero(), hit ? rslShift(pack.from, hit[0]) : from, pack.to, hit ? Date.parse(rslShift(pack.from, hit[0]) + 'T12:00:00Z') : 0, 'days');
+  }
+  if (!tg || !tg.rows) return null;
+  const t = rslZero();
+  tg.rows.forEach(r => { if (String(r.cid) === cid) { t.sp += r.sp || 0; t.c += r.c || 0; t.o += r.o || 0; t.s += r.s || 0; } });
+  return put(t, tg.from || '', tg.to || '', 0, '30');
+}
+/** Every campaign of every launch, the newest launch first: [{ x, c, i, brand, goal, cid, rec, fig, st (lndStage), tgt }].
+ *  o: { items, ent(brand) → staEnt or null, pack(brand), tg(brand), now }. Drafts and removed ones are not in it. */
+function lndCamps(o) {
+  const now = o.now || Date.now();
+  return o.items.filter(x => x && x.kind === 'launch' && x.launch && !['draft', 'removed'].includes(x.status)).sort((p, q) => (q.at || 0) - (p.at || 0)).flatMap(x => {
+    const E = o.ent(x.brand), L = x.launch;
+    return (L.camps || []).map((c, i) => {
+      const cid = lndCid(x, i, E), rec = (E && cid && E.cp[cid]) || null, fig = rec ? lndFig(cid, lndMade(x, rec), o.pack(x.brand), o.tg(x.brand)) : null;
+      return { x, c, i, brand: x.brand, goal: L.goal || 'best', cid, rec, fig, tgt: L.tgt, st: lndStage(x, rec, E, fig, now) };
+    });
+  });
+}
+/** What to do next with a campaign, in a few words; '' while there is nothing to do. */
+function lndNext(r) {
+  const k = r.st.k, f = r.fig;
+  if (k === 'review') return 'Approve and download it';
+  if (k === 'wait') return 'Upload the file at Amazon';
+  if (k === 'late') return 'Was the file uploaded?';
+  if (k === 'paused') return 'Switch it on at Amazon';
+  if (k === 'new') return r.st.judge ? `Judged from ${staDay(r.st.judge)}` : `Judged after ${STA.AGE_DAYS} days of ads`;
+  if (k !== 'on' || !f) return '';
+  return !(f.c > 0) ? 'No click yet: raise its bids' : !(f.o > 0) ? (f.c >= STA.MIN_CLICKS ? 'No order yet: lower its bids' : 'Too few clicks to say') : r.tgt > 0 && f.acos != null ? (f.acos > r.tgt ? 'Over its target: lower its bids' : 'On target') : '';
+}
+/**
+ * The words that can be blocked in the old campaigns: [{ id, x, brand, pk, t, cid, cn (the new campaign), o (its orders there), old: [row], sp (what the
+ * old places cost in the 30 days) }], the dearest first. o: { items, rows: the search-term rows of the 30-day model, ent(brand), tgts(brand): [the rows of the target
+ * reports, one list a window], negAt(row): it is blocked there already, open(row): a change for it waits in the review list }.
+ */
+function lndFind(o) {
+  const out = [], by = new Map();
+  const L = o.items.filter(x => x && x.kind === 'launch' && x.launch && !x.launch.test && (x.launch.goal || 'best') === 'best' && ['exported', 'done'].includes(x.status));
+  if (!L.length) return out;
+  o.rows.forEach(r => { if (r.asin || r.bad || !(r.sp > 0)) return; const k = r.brand + '|' + (r.tk || r.tl); (by.get(k) || by.set(k, []).get(k)).push(r); });
+  const sold = {};   // brand → campaign|word → its orders as an exact keyword: the best of the windows (the final figures lag a week, the newest ones miss late sales)
+  const ordersOf = b => sold[b] || (sold[b] = (() => {
+    const m = new Map();
+    o.tgts(b).forEach(rows => {
+      const w = new Map();
+      (rows || []).forEach(g => { if (/^EXACT$/i.test(g.mt || '') && g.o > 0) { const k = g.cid + '|' + staWordKey(g.t); w.set(k, (w.get(k) || 0) + g.o); } });
+      w.forEach((n, k) => m.set(k, Math.max(n, m.get(k) || 0)));
+    });
+    return m;
+  })());
+  L.forEach(x => {
+    const b = x.brand, E = o.ent(b);
+    if (!E) return;
+    x.launch.camps.forEach((c, i) => {
+      const cid = lndCid(x, i, E), rec = cid && E.cp[cid];
+      if (!rec || !cbOn(rec[1]) || lnfType(c) !== 'exact') return;
+      const runs = lndKw(E);
+      (c.words || []).forEach(w => {
+        const key = staWordKey(w.t), n = ordersOf(b).get(cid + '|' + key) || 0;
+        if (n < LND.ORDERS || !runs.has(cid + '|' + key)) return;
+        const old = (by.get(b + '|' + key) || []).filter(r => String(r.cid) !== cid && r.ai.pk === x.launch.pk && !r.season && !/^EXACT$/i.test(r.mt || '') && E.cp[r.cid] && cbOn(E.cp[r.cid][1]) && !o.negAt(r) && !o.open(r))
+          .sort((p, q) => q.sp - p.sp);
+        if (old.length) out.push({ id: x.id + '|' + i + '|' + key, x, brand: b, pk: x.launch.pk, t: w.t, cid, cn: rec[0], o: n, old, sp: old.reduce((t, r) => t + r.sp, 0) });
+      });
+    });
+  });
+  return out.sort((p, q) => q.sp - p.sp || (p.t < q.t ? -1 : 1));
+}
+// The exact keywords that run, by campaign|word.
+function lndKw(E) {
+  if (E.exactBy) return E.exactBy;
+  const m = E.exactBy = new Set();
+  E.kw.forEach((k, key) => { if (key.endsWith('|exact') && cbOn(k.st) && (!E.ag[k.ag] || cbOn(E.ag[k.ag][3]))) m.add(k.cid + '|' + staWordKey(key.slice(key.indexOf('|') + 1, -6))); });
+  return m;
+}
+
+/* ---------- drafts ---------- */
+// A build as its draft keeps it. Lists of pairs, never an object with words as its names; what is not set is left out.
+const lndPairs = o => Object.keys(o || {}).map(k => ({ k, v: o[k] })), lndUnpairs = l => Object.fromEntries((l || []).filter(p => p && p.k).map(p => [p.k, p.v]));
+function lndPack(B, win) {
+  const d = { v: 1, goal: B.goal, key: B.key, state: B.state, win, force: [...B.force], drop: [...B.drop], typed: B.typed.slice(), bids: lndPairs(B.bids), buds: lndPairs(B.buds) };
+  if (B.prod != null) d.prod = B.prod;
+  if (B.tgt) d.tgt = B.tgt;
+  if (B.total) d.total = B.total;
+  if (B.sizes) d.sizes = [...B.sizes];
+  return d;
+}
+/** The build a draft holds, put into a fresh one (B: cbNew of its product and goal). */
+function lndUnpack(x, B) {
+  const d = x.draft || {}, set = l => new Set(Array.isArray(l) ? l : []);
+  return Object.assign(B, { id: x.id, up: x.up || 0, state: d.state === 'enabled' ? 'enabled' : 'paused', force: set(d.force), drop: set(d.drop), typed: [...set(d.typed)], bids: lndUnpairs(d.bids), buds: lndUnpairs(d.buds),
+    prod: d.prod || null, tgt: d.tgt > 0 ? d.tgt : null, total: d.total > 0 ? d.total : null, sizes: Array.isArray(d.sizes) && d.sizes.length ? set(d.sizes) : null });
+}
+const lndDrafts = items => items.filter(x => x && x.kind === 'launch' && x.status === 'draft' && x.launch).sort((p, q) => (q.up || q.at || 0) - (p.up || p.at || 0));

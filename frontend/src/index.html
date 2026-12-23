@@ -1417,8 +1417,8 @@
     <div class="pk-foot" data-pkfoot="camp"></div>
   </div><!-- /paneCamp -->
 
-  <!-- ============ Campaign builder (PR 20, 23 Dec 2026): words that already sell get exact campaigns of their own (ads/builder.js, its maths in
-       ads/builder-calc.js, the bulk file's rows in ads/launch-file.js). It sends nothing to Amazon: a person uploads the file it makes. -->
+  <!-- ============ Campaign builder (PR 20, 23 Dec 2026): new campaigns for a goal, their drafts and what became of them (ads/builder.js and
+       launched.js, the maths in builder-calc.js, builder-goals.js and launched-calc.js, the bulk file's rows in launch-file.js). It sends nothing to Amazon: a person uploads the file it makes. -->
   <div id="paneCbuild" class="hide sta-scope">
     <div class="pk-head" data-pkhead="cbuild"></div>
     <div id="cbAsOf" class="ads-asofs"></div>
@@ -1432,7 +1432,7 @@
           <div class="seg sta-win" id="cbWin" role="group" aria-label="Date window"></div><small id="cbWhen" class="muted"></small></div>
         <div class="sta-acts">
           <button id="cbRlBtn" class="ghost sta-rl" type="button" title="The shared review list: every change waiting, from every Advertising page">Review list<span id="cbRlN" class="sta-n hide">0</span></button>
-          <button id="cbXl" class="ghost pk-xl" type="button" data-pkxl="cbuild" title="The words on screen and the build, as an Excel file. It is not the file for Amazon.">Download Excel</button>
+          <button id="cbXl" class="ghost pk-xl" type="button" data-pkxl="cbuild" title="The words on screen, the build and what was launched, as an Excel file. It is not the file for Amazon.">Download Excel</button>
         </div>
       </div>
       <div id="cbMsg" class="sta-msg"></div>
@@ -1440,7 +1440,7 @@
     <div id="cbBoxes"></div>
     <div class="card cb-card px-flush">
       <div class="cb-bar">
-        <div class="seg" id="cbTabs" role="group" aria-label="Words or Build"></div>
+        <div class="seg" id="cbTabs" role="group" aria-label="Words, Build or Launched"></div>
         <div id="cbTools" class="cb-tools">
           <input id="cbQ" type="search" placeholder="Search word, product or ASIN" aria-label="Search word, product or ASIN">
           <select id="cbPf" aria-label="Product"></select>

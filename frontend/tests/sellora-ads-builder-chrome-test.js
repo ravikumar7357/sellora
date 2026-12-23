@@ -1,6 +1,8 @@
 /* OUR OWN TEST: Advertising › Campaign builder (PR 20, 23 Dec 2026) in a real browser (headless Chrome), with real clicks, over
  * tests/sellora-ads-harness.js: the page as the Sellora build makes it, made-up figures, an in-memory Firebase, every outside address
  * blocked. Nothing real is reached or saved, and no file leaves the browser (its download is caught and looked at here).
+ * PR 21: the other goals (New product, Own brand, Rivals) built with real clicks, a draft kept for the team, opened and deleted, and the Launched tab:
+ * where each campaign stands, its figures, and the negatives in the old campaigns. The sums: tests/ads-builder-goals-test.js.
  * What it checks: the menu entry right under Campaigns; the five boxes against the made-up words; 25 words a page, the sort, the search,
  * the filters, the address; words ticked and built; a whole product built: its campaigns, bids, budgets, the words left out; the three
  * checks, each red once, and both buttons off until they are green; "Send to review" (one item in the shared list) and "Download bulk
@@ -48,8 +50,10 @@ const NOT = {
   B0PCVPARNT: [['pillow covers', 31, 360, 0.7, 32, 'EXACT', 'win'], ['cotton print club pillow', 5, 24, 0.3, 9, 'AUTO', 'own'], ['velvet pillow covers', 2, 44, 0.5, 66, 'AUTO', 'find']],
 };
 const AUTO = 'TARGETING_EXPRESSION_PREDEFINED', HOW = { AUTO: 'Auto', BROAD: 'Broad', PHRASE: 'Phrase', EXACT: 'Exact' }, r2 = v => Math.round(v * 100) / 100;
+// a product with stock and no ads yet, for the goal New product
+const NEWF = ['SP', 'B0NEWPARNT', 'NAPKIN', [['B0NEWNAPK1', 'BOH-CLY-20', 'Clay · 20 x 20', 0, 240], ['B0NEWNAPK2', 'BOH-SND-20', 'Sand · 20 x 20', 0, 180]]], KNOWN = FAMS.concat([NEWF]);
 const AT = CACHE.daily.at, S0 = CACHE.stSettled.d.SP, D = { SP: null, CPC: null };
-const NAME = { B0NAPPARNT: 'Napkins', B0TCLPARNT: 'Tablecloths', B0RUNPARNT: 'Runners', B0PCVPARNT: 'Pillow covers' };
+const NAME = { B0NAPPARNT: 'Napkins', B0TCLPARNT: 'Tablecloths', B0RUNPARNT: 'Runners', B0PCVPARNT: 'Pillow covers', B0NEWPARNT: 'Boho cloth napkins' };
 for (const b of ['SP', 'CPC']) {
   const rows = [], tg = [], names = {}, ag = { rows: [], groups: {}, parent: {}, names }, ent = { kw: [], tg: [], neg: [], cp: {}, ag: {} };
   FAMS.filter(f => f[0] === b).forEach(([, par, , sizes]) => {
@@ -81,19 +85,50 @@ Object.assign(CACHE, { stSettled: of('st'), srchTerm: of('st'), targeting: of('t
   weekly: Object.assign({}, CACHE.weekly, { rows: Object.fromEntries(['SP', 'CPC'].map(b => [b, Object.fromEntries(FAMS.filter(f => f[0] === b).flatMap(f => f[3]).map(([a, , , u]) => [a, Object.fromEntries(WEEKS.filter(w => w <= YEST).map(w => [w, [u * 7, r2(u * 7 * 24)]]))]))])) }) });
 // the listing cache the Listing pages keep: every size for sale and in search
 const IST = new Date(Date.now() + 5.5 * 3600e3 - 3600e3).toISOString().slice(0, 16).replace('T', ' ');
-const list = b => Object.fromEntries(FAMS.filter(f => f[0] === b).flatMap(f => f[3].map(([a, sku, z]) => [sku, { sku, asin: a, as: 'BUYABLE,DISCOVERABLE', iss: [], pt: f[2], va: { color: z.split(' · ')[1] ? z.split(' · ')[0] : '', size: z.split(' · ').pop() } }])));
+const list = b => Object.fromEntries(KNOWN.filter(f => f[0] === b).flatMap(f => f[3].map(([a, sku, z]) => [sku, { sku, asin: a, as: 'BUYABLE,DISCOVERABLE', iss: [], pt: f[2], va: { color: z.split(' · ')[1] ? z.split(' · ')[0] : '', size: z.split(' · ').pop() } }])));
 const LISTS = { lmMeta: { finishedAt: IST, kind: 'full', parts: { listings: { SP: ['lmL_SP'], CPC: ['lmL_CPC'] }, catalog: {} } }, lmL_SP: { items: list('SP') }, lmL_CPC: { items: list('CPC') } };
 // the titles and the stock
 const STORE = {};
 for (const b of ['SP', 'CPC']) {
-  const mine = FAMS.filter(f => f[0] === b).flatMap(f => f[3].map(x => [f, x]));
+  const mine = KNOWN.filter(f => f[0] === b).flatMap(f => f[3].map(x => [f, x])), sells = mine.filter(([, x]) => x[3] > 0);
   STORE['health/' + b] = { at: '', chunks: 1, scope: null, parentNames: {} };
   STORE[`healthrows/${b}_0`] = { r: mine.map(([f, [a, sku, z, , q]]) => ({ s: sku, i: a, p: f[1], n: `${NAME[f[1]]}, 100% cotton, ${z}`, nf: 1, q, st: 'Active', ch: 'AMAZON_NA' })) };
   // the weeks each size sold (its units a day come from here)
   STORE['audit/weekly'] = { weeks: WEEKS, at: 'x', chunks: 2 };
-  STORE['weeklyrows/' + (b === 'SP' ? 0 : 1)] = { r: Object.fromEntries(mine.map(([, x]) => [x[0], { brand: b, weeks: Object.fromEntries(WEEKS.filter(w => w <= YEST).map(w => [w, { u: x[3] * 7, rev: x[3] * 7 * 24, spend: x[3] * 7 * 3 }])) }])) };
+  STORE['weeklyrows/' + (b === 'SP' ? 0 : 1)] = { r: Object.fromEntries(sells.map(([, x]) => [x[0], { brand: b, weeks: Object.fromEntries(WEEKS.filter(w => w <= YEST).map(w => [w, { u: x[3] * 7, rev: x[3] * 7 * 24, spend: x[3] * 7 * 3 }])) }])) };
   STORE['stock/' + b] = { at: '', m: Object.fromEntries(mine.map(([, x]) => [x[1], x[4]])), rsv: {} };
 }
+
+/* ---------------- the Launched tab's own account: what was launched before today ---------------- */
+// Napkins' first campaigns were uploaded 40 days ago: one runs with orders (its word can be blocked now), one is over its target, one is paused. The runners' went up
+// 12 days ago; the tablecloths' file was downloaded yesterday. Two drafts of two people.
+const DAY = n => Date.now() - n * 864e5, daySh = n => new Date(Date.parse(YEST + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10), STEP = (act, n, who) => ({ t: DAY(n), act, email: `${who.toLowerCase()}@example.com`, person: who, dev: { id: 'd', label: 'Windows · Chrome 158', name: '' } });
+const W = (t, bid, o) => ({ t, bid, o, c: o * 9, sp: o * 5, s: o * 25 }), CP = (par, n, words, bud) => ({ n: `${n} - ${par} - Exact - ${words.length > 1 ? 'More good words' : words[0][0]}`, type: 'exact', bud, bid: words[0][1], skus: [FAMS.find(f => f[1] === par)[3][0][1]], asins: [FAMS.find(f => f[1] === par)[3][0][0]], words: words.map(w => W(...w)) });
+const LAUNCH = (id, par, prod, goal, camps, more) => Object.assign({ v: 2, brand: par === 'B0PCVPARNT' ? 'CPC' : 'SP', kind: 'launch', key: '', term: prod, target: par, cn: camps[0] ? camps[0].n : '', what: '', why: '', by: 'Vansh', byEmail: 'vansh@example.com',
+  launch: { v: 1, goal, pk: par, prod, state: 'paused', start: daySh(0), tgt: 35, camps } }, more, { id });
+const NC = [CP('B0NAPPARNT', 'Napkin', [['cloth napkins', 0.74, 95]], 21), CP('B0NAPPARNT', 'Napkin', [['linen napkins', 0.75, 27]], 8), CP('B0NAPPARNT', 'Napkin', [['beige cloth napkins', 0.7, 8], ['farmhouse napkins', 0.6, 5]], 5)];
+const RC = [CP('B0RUNPARNT', 'Table runner', [['cotton table runner', 0.72, 13]], 6)], TCC = [CP('B0TCLPARNT', 'Tablecloth', [['cotton tablecloth', 0.8, 30]], 9)];
+const PAGES = as => as.map(a => ({ a, bid: 0.55, o: 0, c: 0, sp: 0, s: 0 }));
+const DR = (id, par, prod, goal, camp, who, n, more) => LAUNCH(id, par, prod, goal, [camp], Object.assign({ status: 'draft', at: DAY(n), up: DAY(n), trail: [STEP('drafted', n, who)], draft: Object.assign({ v: 1, goal, key: (par === 'B0PCVPARNT' ? 'CPC|' : 'SP|') + par, state: 'paused', win: '30', force: [], drop: [], typed: [], bids: [], buds: [] }, more) }));
+const MADE = {
+  'adsActions/launchNap': LAUNCH('launchNap', 'B0NAPPARNT', 'Napkin', 'best', NC, { status: 'done', at: DAY(41), exportedAt: DAY(41), doneAt: DAY(40), up: DAY(40), cids: ['n0', 'n1', 'n2'], trail: [STEP('added', 41, 'Vansh')] }),
+  'adsActions/launchRun': LAUNCH('launchRun', 'B0RUNPARNT', 'Table runner', 'best', RC, { status: 'done', at: DAY(13), exportedAt: DAY(13), doneAt: DAY(12), up: DAY(12), cids: ['n3'], trail: [STEP('added', 13, 'Vishesh')] }),
+  'adsActions/launchTc': LAUNCH('launchTc', 'B0TCLPARNT', 'Tablecloth', 'best', TCC, { status: 'exported', at: DAY(1.2), exportedAt: DAY(1.1), up: DAY(1.1), batch: 'f1', trail: [STEP('added', 1.2, 'Vishesh')] }),
+  'adsActions/draftRiv': DR('draftRiv', 'B0NAPPARNT', 'Napkin', 'rivals', { n: 'Napkin - B0NAPPARNT - Product - rivals', type: 'product', bud: 12, bid: 0.55, skus: ['NAP-NAT-20'], asins: ['B0NAPKIN01'], words: [], pages: PAGES(['B0RIVAL001', 'B0RIVAL002', 'B0RIVAL003']) }, 'Vansh', 0.2, { typed: ['B0RIVAL001', 'B0RIVAL002', 'B0RIVAL003'], total: 12 }),
+  'adsActions/draftOwn': DR('draftOwn', 'B0PCVPARNT', 'Pillow cover', 'own', { n: 'Pillow cover - B0PCVPARNT - Exact - own brand', type: 'exact', bud: 5, bid: 0.4, skus: ['PIL-NVY-18'], asins: ['B0PILLOW01'], words: [W('cotton print club', 0.4, 0)] }, 'Vishesh', 1.3),
+};
+// Amazon's record with them in it, the new keywords' own orders, and each campaign's days
+const LATER = () => {
+  const ent = JSON.parse(JSON.stringify(CACHE.adEntities)), tg = JSON.parse(JSON.stringify(CACHE.targeting)), E = ent.d.SP, days = {};
+  [[NC[0], 'n0', 'ENABLED', 40, [1.6, 3, 0.2, 8]], [NC[1], 'n1', 'ENABLED', 40, [2.4, 4, 0.12, 4]], [NC[2], 'n2', 'PAUSED', 40, null], [RC[0], 'n3', 'ENABLED', 12, [1.4, 2, 0.2, 6]]].forEach(([c, cid, st, made, d]) => {
+    E.cp[cid] = [c.n, st, c.bud, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', DAY(made)];
+    E.ag['g' + cid] = [cid, 'Exact', c.bid, 'ENABLED'];
+    c.words.forEach((w, i) => { E.kw.push(['k' + cid + i, 'g' + cid, cid, w.t, 'EXACT', w.bid, 'ENABLED', DAY(made)]); if (d) tg.d.SP.rows.push({ t: w.t, mt: 'EXACT', ag: 'g' + cid, cid, c: 90, sp: r2(d[0] * 30), o: Math.round(d[2] * 30), s: r2(d[3] * 30) }); });
+    // a day: spend, clicks, orders (whole ones, now and then), sales
+    if (d) days[cid] = [c.n, Array.from({ length: Math.min(made, 60) }, (x, i) => [60 - Math.min(made, 60) + i, d[0], d[1], i % Math.round(1 / d[2]) ? 0 : 1, i % Math.round(1 / d[2]) ? 0 : r2(d[3] / d[2])])];
+  });
+  return { adEntities: ent, targeting: tg, adCampDays: { at: AT, d: { SP: { at: AT, from: daySh(59), to: YEST, cp: days }, CPC: { at: AT, from: daySh(59), to: YEST, cp: {} } } } };
+};
 
 /* ---------------- what the page should say ---------------- */
 const all = Object.keys(READY).flatMap(p => READY[p].map(w => ({ t: w[0], p, o: w[1], how: w[5], box: w[5] === 'PHRASE' ? 'test' : 'find', ready: true })).concat(NOT[p].map(w => ({ t: w[0], p, o: w[1], how: w[5], box: w[6], ready: false }))));
@@ -303,12 +338,105 @@ let H = null;
   eq('someone who may not download: "Send to review" only', await can(), [['review', true], ['file', false]]);
   await Hm(`ME.admin = true; renderBuilder(); 1`);
 
+  console.log('== the other goals ==');
+  await fresh();
+  await go('cbuild?tab=build');
+  await until(`document.querySelectorAll('.cb-pickp .cb-goal').length === 4 && /Napkin/.test((document.querySelector('.cb-ps') || {}).textContent || '')`, 20000, 'the four goals');
+  eq('four goals over the products', await ev(`[...document.querySelectorAll('.cb-goal b')].map(b => b.textContent)`), ['Best words', 'New product', 'Own brand', 'Rivals']);
+  await click('[data-cbgoal="new"]');
+  await until(`document.querySelectorAll('.cb-ps .cb-p').length === 1`, 20000, 'the products with no ads');
+  ok('New product: only the one with stock and no ads', /B0NEWPARNT · Ridhi/.test(await txt('.cb-ps')) && /420\s*in stock/.test(await txt('.cb-ps')), await txt('.cb-ps'));
+  await shot('goals-pick');
+  const listed = () => until(`!!document.querySelector('.cb-camps') && !/Reading the listings/.test(document.querySelector('.cb-foot').textContent)`, 20000, 'the build with its listings read');
+  await click('.cb-ps .cb-p');
+  await listed();
+  await stockAt(1);
+  C = await camps();
+  eq('an auto campaign, and a phrase campaign: the words that hold another one, or are five words long, are left out', [C.map(c => c.label.replace(/ [▴▾]$/, '')), C[1].words], [['Auto campaign', 'Phrase campaign'], 7]);
+  ok('its words are what sells for your other napkins, two to four words each', await ev(`[...document.querySelectorAll('.cb-camps .cb-wrow:not(.cb-blocked) .cb-w')].map(t => t.firstChild.textContent).every(t => /napkins/.test(t) && t.split(' ').length > 1 && t.split(' ').length < 5)`), await txt('.cb-camps'));
+  eq('three green checks for a product that sold nothing yet', [await checks(), await can()], [[['In stock', 'ok'], ['Listing active', 'ok'], ['No double words', 'ok']], [['test', true], ['review', true], ['file', true]]]);
+  await click('[data-cbopen="auto"]');
+  ok('the auto campaign blocks each of them from day 1', /Blocked here from day 1, so each search has one place: cloth napkins, /.test(await txt('.cb-blocked')), await txt('.cb-blocked'));
+  await still();
+  await shot('goal-new-1440', true);
+  const typeIn = async v => { await click('[data-cbtype]'); await ev(`(() => { const e = document.querySelector('[data-cbtype]'); e.value = ${'${J(v)}'}; })()`); await H.key('Enter'); await sleep(300); };
+  await typeIn('woven boho napkins');
+  ok('a word typed, and Enter: it is the first of the phrase campaign', /^woven boho napkins/.test(await ev(`document.querySelector('.cb-camps .cb-wrow:not(.cb-blocked) .cb-w').textContent`)), await txt('.cb-camps'));
+  await click('[data-cbgoal="own"]');
+  await until(`document.querySelectorAll('.cb-ps .cb-p').length > 3`, 8000, 'the products to show for the brand');
+  ok('Own brand: a product with no ads and no sales is not one to show; the others are', !/B0NEWPARNT/.test(await txt('.cb-ps')) && /B0NAPPARNT/.test(await txt('.cb-ps')), await txt('.cb-ps'));
+  await click('[data-cbpick="SP|B0NAPPARNT"]');
+  await listed();
+  C = await camps();
+  eq('your brand words, and your own product pages', C.map(c => c.label.replace(/ [▴▾]$/, '')), ['Your brand words', 'Your product pages']);
+  await click('[data-cbopen="pages"]');
+  ok('each page links to Amazon, with its title', await ev(`[...document.querySelectorAll('.cb-wrow a')].every(a => /^https:\\/\\/www\\.amazon\\.com\\/dp\\/B0[A-Z0-9]{8}$/.test(a.href) && a.target === '_blank')`) && /Napkins, 100% cotton/.test(await txt('.cb-ptt')), await txt('.cb-ptt'));
+  await still();
+  await shot('goal-own-1440', true);
+  await click('[data-cbgoal="rivals"]');
+  await until(`/Type the ASINs/.test(document.getElementById('cbBody').textContent)`, 8000, 'the goal Rivals');
+  await typeIn('https://www.amazon.com/dp/B0RIVAL001 B0RIVAL002, b0rival003');
+  C = await camps();
+  eq('Rivals: links and ASINs, one campaign', [C.map(c => c.label.replace(/ [▴▾]$/, '')), C[0].words], [['Rivals\' pages'], 3]);
+  await typeIn('B0NAPKIN02');
+  ok('your own product is refused, with the reason', /It is one of your own products/.test(await txt('#pkToast')) && (await camps())[0].words === 3, await txt('#pkToast'));
+  await still();
+  await shot('goal-rivals-1440', true);
+
+  console.log('== a draft for the team ==');
+  await click('[data-cbdraft]');
+  await until(`/Draft saved/.test(document.getElementById('pkToast').textContent)`, 10000, 'the draft saved');
+  A = await docs();
+  eq('one item in the shared list, a draft, waiting for nobody', [A.length, A[0].status, await txt('#cbRlN')], [1, 'draft', '0']);
+  const link = await ev('location.hash');
+  ok('its address opens it', /d=a[a-z0-9]+/.test(link), link);
+  await click('#cbTabs [data-cbtab="launched"]');
+  await until(`!!document.querySelector('.lnd-d')`, 8000, 'the draft under Launched');
+  ok('under Launched for everyone: product, goal, what it holds', /Napkin\s*Rivals · Ridhi\s*1 campaign, 3 pages/.test(await txt('.lnd-d')), await txt('.lnd-d'));
+  await click('[data-lnddraft]');
+  await listed();
+  eq('Open: the same build', [(await camps())[0].words, await ev(`document.querySelector('.cb-goal.on b').textContent`)], [3, 'Rivals']);
+  await click('#cbTabs [data-cbtab="launched"]');
+  await click('[data-lnddel]');
+  ok('Delete asks once more', await txt('[data-lnddel]') === 'Yes, delete');
+  await click('[data-lnddel]');
+  await until(`!document.querySelector('.lnd-d')`, 8000, 'the draft gone');
+  ok('…and it is gone', /No campaign was launched from here yet/.test(await txt('#cbBody')), await txt('#cbBody'));
+
+  console.log('== Launched ==');
+  MODE.store = Object.assign({}, STORE, MADE);
+  const NOW = LATER();
+  MODE.answer = q => (LISTS[q.cache] ? { ok: true, data: LISTS[q.cache] } : NOW[q.cache] ? { ok: true, data: NOW[q.cache] } : undefined);
+  await fresh();
+  await go('cbuild?tab=launched');
+  await until(`document.querySelectorAll('.lnd-row').length === 5 && /since each campaign began/.test(document.getElementById('cbBody').textContent) && /Napkin/.test(document.querySelector('.lnd-row small').textContent + document.querySelector('.lnd-ds').textContent)`, 30000, 'the launched campaigns with their days');
+  await named().catch(() => 0);
+  const rowsL = () => ev(`[...document.querySelectorAll('.lnd-row')].map(r => [...r.children].map(c => c.textContent.replace(/\\s+/g, ' ').trim()))`);
+  let RL = await rowsL();
+  eq('five campaigns, the newest launch first', RL.map(x => x[2].replace(/\d+ \w+$/, '').trim()), ['Waiting for uploadDownloaded', `Day ${'${await Hm(`staDayNo(lndList()[1].st.since)`)}'} of 30Too early to judge`, 'RunningSince', 'RunningSince', 'Paused at AmazonSwitch it on there']);
+  ok('the first 30 days: no verdict, only the day it is judged from', /^Judged from \d+ \w+$/.test(RL[1][6]) && !(await ev(`!!document.querySelectorAll('.lnd-row')[1].querySelector('.cb-good, .cb-over')`)), RL[1]);
+  ok('after that its ACoS is held against its target', RL[2][6] === 'On target' && RL[3][6] === 'Over its target: lower its bids' && await ev(`!!document.querySelectorAll('.lnd-row')[2].querySelector('.cb-good') && !!document.querySelectorAll('.lnd-row')[3].querySelector('.cb-over')`), [RL[2], RL[3]]);
+  ok('a campaign opens in Campaigns', /^#camp\?brand=SP&cp=n0$/.test(await ev(`document.querySelectorAll('.lnd-row')[2].querySelector('a').getAttribute('href')`)));
+  eq('the two drafts, the newest first', await ev(`[...document.querySelectorAll('.lnd-d b')].map(b => b.textContent)`), ['Napkin', 'Pillow cover']);
+  ok('the word that has its orders can be blocked in the old campaigns, and the tab counts it', /cloth napkins/.test(await txt('.lnd-w')) && /6 orders in its new campaign · 1 old campaign, \$\d+ in 30 days/.test(await txt('.lnd-w')) && await txt('#cbTabs .sta-n') === String(await ev(`document.querySelectorAll('.lnd-w').length`)), await txt('.lnd-neg'));
+  await click('.lnd-w [data-lndopen]');
+  ok('…opened: where, and what it sold there', /Napkins - Broad/.test(await txt('.lnd-old')) && /95 orders/.test(await txt('.lnd-old')), await txt('.lnd-old'));
+  await still();
+  await shot('launched-1440', true);
+  const nW = await ev(`document.querySelectorAll('.lnd-w').length`);
+  await click('.lnd-w [data-lndblock]');
+  await until(`document.querySelectorAll('.lnd-w').length === ${'${nW - 1}'}`, 10000, 'the word sent');
+  A = (await docs()).filter(x => x.kind === 'neg');
+  eq('Block: a negative exact in the old ad group, waiting in the review list', A.map(x => [x.status, x.term, x.neg.type, x.neg.level, x.lid]), [['review', 'cloth napkins', 'negativeExact', 'ag', 'launchNap']]);
+  eq('…counted on this page\'s Review list button', await txt('#cbRlN'), '1');
+
   console.log('== every width, light and dark ==');
   await fresh();
   await go('cbuild');
   await drawn();
   await named();
-  const VIEWS = [['words', async () => { await click('#cbTabs [data-cbtab="words"]'); }], ['build', async () => { await Hm(`cbStart('SP|B0NAPPARNT'); 1`); await until(`!!document.querySelector('.cb-camps')`, 15000, 'the build'); await until(`!/Reading the listings/.test(document.querySelector('.cb-foot').textContent)`, 20000, 'the listings read'); await stockAt(1); }]];
+  const VIEWS = [['words', async () => { await click('#cbTabs [data-cbtab="words"]'); }], ['build', async () => { await Hm(`cbStart('SP|B0NAPPARNT'); 1`); await until(`!!document.querySelector('.cb-camps')`, 15000, 'the build'); await until(`!/Reading the listings/.test(document.querySelector('.cb-foot').textContent)`, 20000, 'the listings read'); await stockAt(1); }],
+    ['new', async () => { await Hm(`cbStart('SP|B0NEWPARNT', '', null, 'new'); CB.b.open = new Set(['auto', 'phrase']); 1`); await stockAt(1); await listed(); }], ['launched', async () => { await click('#cbTabs [data-cbtab="launched"]'); await Hm(`LNDS.open = (lndBlocks(cbModel())[0] || {}).id || ''; renderBuilder(); 1`); await until(`document.querySelectorAll('.lnd-row').length === 5`, 15000, 'the launched campaigns'); }]];
   for (const [w, h, m] of [[1440, 900], [1280, 800], [1170, 900], [760, 900], [390, 844, true]]) {
     await size(w, h, m);
     await sleep(500);
@@ -316,9 +444,9 @@ let H = null;
       await open();
       await sleep(400);
       ok(`${w} px, ${k}: no sideways scroll`, (await sideways()) <= 0, await sideways());
-      const cut = await ev(`[...document.querySelectorAll('#cbBoxes .adx-box, #cbBody .cb-step, #cbBody .cb-foot, #cbBody button, #cbBody .cb-inb, #cbBody .cb-crow td, .cb-bar')].filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => e.tagName + '.' + e.className + ' ' + e.textContent.trim().slice(0, 30) + ' ' + e.scrollWidth + '/' + e.clientWidth).slice(0, 6)`);
+      const cut = await ev(`[...document.querySelectorAll('#cbBoxes .adx-box, #cbBody .cb-step, #cbBody .cb-foot, #cbBody button, #cbBody .cb-inb, #cbBody .cb-crow td, #cbBody .lnd-row td, #cbBody .lnd-d, #cbBody .lnd-w, .cb-bar')].filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => e.tagName + '.' + e.className + ' ' + e.textContent.trim().slice(0, 30) + ' ' + e.scrollWidth + '/' + e.clientWidth).slice(0, 6)`);
       ok(`${w} px, ${k}: nothing is cut off`, !cut.length, cut);
-      if (w >= 1170 && k === 'words') { const t = await ev(`(() => { const t = document.getElementById('cbTable'); return [Math.ceil(t.getBoundingClientRect().width), t.parentElement.clientWidth]; })()`); ok(`${w} px: the whole table without scrolling`, t[0] <= t[1] + 1, t); }
+      if (w >= 1170 && (k === 'words' || k === 'launched')) { const t = await ev(`(() => { const t = document.getElementById('cbTable'); return [Math.ceil(t.getBoundingClientRect().width), t.parentElement.clientWidth]; })()`); ok(`${w} px, ${k}: the whole table without scrolling`, t[0] <= t[1] + 1, t); }
       if (w === 390) {
         const small = await ev(`[...document.querySelectorAll('#cbBody button, #cbBody select, #cbBody input:not([type=checkbox]), #cbTabs button')].filter(e => e.getClientRects().length && !e.disabled && !e.closest('thead')).map(e => [e.textContent.trim().slice(0, 20) || e.getAttribute('aria-label') || '', Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 32).slice(0, 6)`);
         ok(`${w} px, ${k}: every button and box is high enough for a thumb`, !small.length, small);
@@ -343,6 +471,7 @@ let H = null;
     for (const [k, open] of VIEWS) {
       await open();
       if (k === 'build') { await click('.cb-szbtn'); await click('.cb-chip'); }
+      if (k === 'new') { await click('[data-cbgoal="best"]'); await sleep(200); await open(); }
       await sleep(300);
       await still();
       const seen = await H.measure('#paneCbuild'), dim = seen.filter(x => x.ratio != null && x.ratio < x.need), small = seen.filter(x => x.size < 12);
@@ -355,10 +484,15 @@ let H = null;
   await VIEWS[1][1]();
   await still();
   await shot('builder-build-390-dark', true);
+  await VIEWS[3][1]();
+  await still();
+  await shot('builder-launched-390-dark', true);
   await size(1440, 900);
   await theme('light');
 
   console.log('== a link to a build, a failed read, nothing yet ==');
+  MODE.store = STORE;
+  MODE.answer = q => (LISTS[q.cache] ? { ok: true, data: LISTS[q.cache] } : undefined);
   await fresh();
   await go('cbuild?tab=build&p=CPC%7CB0PCVPARNT');
   await drawn();
