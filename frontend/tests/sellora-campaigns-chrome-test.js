@@ -50,6 +50,7 @@ let H = null;
   await until(`window.__H('typeof LY === "undefined" || !LY.on || !!LY.beatT')`, 15000, 'the listing sync\'s first beat');
   const fb0 = await ev('window.__FB.writes.length');
   await click('#grpAds');
+  await click('#secAds .navcol:has(#tabCamp) .navcol-h');   // its group, Optimise: a drop-down
   await click('#tabCamp');
   await until(`!document.getElementById('paneCamp').classList.contains('hide')`, 8000, 'the pane shown');
   await drawn('pf');

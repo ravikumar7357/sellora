@@ -168,6 +168,7 @@ let H = null;
   await fresh();
   await go('dash');
   await press('#grpAds');
+  await press('#secAds .navcol:has(#tabCbuild) .navcol-h');   // its group, Optimise: a drop-down
   await press('#tabCbuild');
   await drawn();
   await named();

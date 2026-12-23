@@ -111,6 +111,7 @@ let H = null;
   await fresh();
   await go('dash');
   await press('#grpAds');
+  await press('#secAds .navcol:has(#tabBudgets) .navcol-h');   // its group, Optimise: a drop-down
   await press('#tabBudgets');
   await drawn();
   const menu = await ev(`[...document.querySelectorAll('#secAds .nav')].map(b => b.id)`);
