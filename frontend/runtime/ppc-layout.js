@@ -15,8 +15,10 @@
  *   2. only the page scrolls: tables lose their inner scroll box, and their column headers stay pinned under the bar.
  *   3. the developer setting (below) is a row in the page's own profile menu at the top right (src/index.html #profMenu,
  *      since UI 6 the sidebar look: Settings, Access, Guide and Sign out live there; core/sidebar.js opens it).
- *   4. one dot beside the page title for data freshness (green fresh, amber getting stale, red out of date), the details in
- *      its pop-up; the "Data as of" strips, "Up to date" lines, "Also read" row and the date notes on cards are hidden.
+ *   4. one dot beside the page title on EVERY Advertising page for data freshness: green fresh, orange getting old, red old, grey
+ *      while newer figures are on their way (never green over a kept old copy), with its words and the last day of the sales and
+ *      of the ads beside it, the details in its pop-up; the "Data as of" strips, "Up to date" lines, "Also read" row and the
+ *      date notes on cards are hidden. What it says comes from window.__sxApp.fresh (ads/ads-dates.js adsFresh).
  *   5. the no-target banners become one line, "Set target ACoS for N brands · N term rows not judged [Set]"; in tables, a
  *      "Not judged" chip with the full sentence in its tip.
  *   6. one ⓘ per page: a help drawer with How Sellora decides, the report notes and the colour legends; the second page
@@ -24,11 +26,12 @@
  *      bar and its figures.
  *   7. test leftovers (the TEST LINK pill, "Coming", greyed "coming soon" dates, test-site notes, Demo data) show only with
  *      the developer setting (profile menu; off by default). The TEST LINK pill sits in the top bar (#envSlot) since UI 6.
- *   8. skeletons in place of "—" and "$0" while a page loads; the dot never says "out of date" before loading has finished.
+ *   8. skeletons in place of "—" and "$0" while a page loads; the dot never says "old" before loading has finished.
  *   9. keyboard shortcuts: "/" the page's search, "f" the Filters drawer, "?" the list of shortcuts, Esc closes what is open.
  *  10. the same controls on every page (UI review, 21 Dec 2026): ONE brand picker (a drop-down, "Both brands / Ridhi /
- *      Cotton Print Club", the same width, first in the bar) and THE DATES AS BUTTONS (22 Dec 2026): every range the page has is
- *      on view in a row of its own, each with its real days; before, one button hid them in a pop-up. A page
+ *      Cotton Print Club", the same width, first in the bar) and THE DATES AS BUTTONS (22 Dec 2026): a row of its own with the
+ *      ranges used most (Yesterday, 7, 14 and 30 days, This month), the one picked in solid blue, the others under More, and beside
+ *      them the exact days on screen and what they are compared with, in words. A page
  *      whose brand is a row of buttons (Live vs Last Year, Product Performance) gets a drop-down that presses the page's own
  *      button (brandProxy); the page's row stays in place, hidden, with its handler. The cards' one look is in the CSS (12.).
  *  11. CLEANER PAGES (22 Dec 2026, step 6 of the Advertising plan):
@@ -71,7 +74,23 @@
   }
   const RANK = { none: 0, green: 1, wait: 2, amber: 3, red: 4 };
   const worst = list => list.reduce((w, l) => (RANK[l] > RANK[w] ? l : w), 'none');
-  const LEVEL_WORDS = { none: 'No data dates on this page', green: 'Data is fresh', wait: 'Checking how fresh the data is…', amber: 'Data is getting stale', red: 'Data is out of date' };
+  const LEVEL_WORDS = { none: 'No data dates on this page', green: 'Data is fresh', wait: 'Checking', amber: 'Data is getting old', red: 'Data is old' };
+  // "2026-12-21" → "21 Dec"
+  const dayTxt = d => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? `${Number(d.slice(8))} ${MON[Number(d.slice(5, 7)) - 1]}` : '');
+  /* What the dot says: { level, words, days }. F: how far the page's sales and ad figures reach (ads/ads-dates.js adsFresh: { wait, st,
+   * sales, ads, newer, today, old }); own: the level of what the page reads besides them (its stock, its hourly upload), ownWords: that,
+   * in words; busy: the page is still loading. GREY FIRST: while anything newer is on its way the figures on screen may be the kept
+   * copy's, so the dot is never green then. */
+  function dotState(F, own, ownWords, busy) {
+    const none = !F && (own === 'none' || !own);
+    if (busy || own === 'wait' || (F && (F.wait || F.st === 'wait'))) return none ? { level: 'none', words: LEVEL_WORDS.none, days: '' } : { level: 'wait', words: LEVEL_WORDS.wait, days: '' };
+    if (none) return { level: 'none', words: LEVEL_WORDS.none, days: '' };
+    if (F && F.st === 'failed') return { level: 'red', words: 'Could not check the data', days: '' };
+    const days = F ? [F.sales ? 'sales to ' + dayTxt(F.sales) : 'no sales yet', F.ads ? 'ads to ' + dayTxt(F.ads) : 'no ad figures yet'].join(', ') : '';
+    const base = F ? brandLevel(F.sales, F.ads, F.today, F.old) : 'none', level = worst([base, own || 'none', F && F.newer ? 'amber' : 'none']);
+    const words = level === base ? LEVEL_WORDS[level] : level === own ? ownWords || LEVEL_WORDS[level] : 'Newer data is in';
+    return { level, words, days };
+  }
   // "1,234 term rows not judged: no target." → 1234
   const numIn = t => { const m = /(\d[\d,]*)/.exec(String(t || '')); return m ? Number(m[1].replace(/,/g, '')) : 0; };
   const nOf = (n, one, many) => `${Number(n).toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -105,7 +124,9 @@
   // filters drawer (an element inside a labelled field moves with its field). dates: the page's own date controls, moved into the
   // bar's row of dates as they are; a drop-down of ranges among them (chips) is shown as a row of buttons that press it
   // (selChips). A brand that is a row of buttons gets a drop-down in front
-  // of it (brandProxy) and the row is hidden: still the page's, pressed by the drop-down. Anything else left
+  // of it (brandProxy) and the row is hidden: still the page's, pressed by the drop-down. when: the page's own words for the days
+  // on screen, put beside the buttons; span: its drop-down of every other stretch, put under More (10.). old: what the dot says
+  // when what the page reads besides sales and ads is old. Anything else left
   // in the old card goes in the drawer too, so no filter is lost. hide: the page's own buttons this layout replaces (they
   // still work, off screen). notes / legends: shown in the help drawer (copies), hidden on the page. now: the same, for what
   // changes how the figures read right now (first in the drawer). msgs: a page's message lines, in the drawer too while they
@@ -114,7 +135,7 @@
   const PAGES = {
     trends: {
       card: '#paneTrends > .pk-controls', brand: ['#tBrand'],
-      dates: ['#tRangeSeg^', '#tSpan', '#tCustom'],
+      dates: ['#tRangeSeg^', '#tCustom'], when: '#tWhen', span: '#tSpan',
       inline: ['#tGranDay^'], actions: ['#tRefresh'], menu: ['#tExport', '#tXl'], under: ['#tMsg'],
       now: ['#tHealth .adh-notes', '#paneTrends .adx-cmiss'],
       brief: [['#paneTrends .adx-ch-sub', 1], ['#paneTrends .adx-camp-head .ui-note', 1], ['#tHealth .adh-tt > small', 1]],
@@ -124,14 +145,14 @@
     },
     yoy: {
       card: '#paneYoy > .pk-controls', brand: ['#yoyBrand'],
-      dates: ['#yoyPeriod', '#yoyPick', '#yoyDay'],
+      dates: ['#yoyPeriod', '#yoyPick', '#yoyDay'], when: '#yoyWhen',
       inline: ['#yoyMode'], actions: ['#yoyRefresh'], menu: ['#yoyXl'], under: ['#yoyMsg'],
       // no channel toggle, so no filters drawer (no Shopify: 19 Dec 2026, Vansh — a deliberate change)
       notes: ['#yoyPnote', '#yoyAdsNote', '#paneYoy .sd-panel > .yoy-note'], msgs: ['#paneYoy .yoy-sec-sub'], legends: ['#paneYoy .yoy-legend'],
       busy: ['#yoyRefresh', '#yoyMsg'], values: ['#paneYoy .sd-card .val', '#paneYoy .sd-card .sub'],
     },
     st: {
-      card: '#paneSt > .pk-controls', brand: ['#stBrand'], dates: ['#stWin'],
+      card: '#paneSt > .pk-controls', brand: ['#stBrand'], dates: ['#stWin'], when: '#stWhen',
       search: '#stFilter', views: '#stViews', actions: ['#stPlanBtn'], review: '#stRlBtn', menu: ['#stCsv', '#stXl', '#stSetBtn'],
       under: ['#stChips', '#stTgtWarn', '#stWinNote', '#stMsg'], drawer: ['#stPf', '#stMinSpend', '#stMore'],
       apply: true, chips: '#stChips', clear: ['#stChips [data-fx="all"]', '#stFClear'], hide: ['#stMoreBtn', '#stLegendBtn', '#stFClear'],
@@ -140,12 +161,12 @@
     },
     // Campaigns (UI 5, 17 Dec 2026: ads/campaigns.js): read only — brand, the 7 / 30-day window, the search, Excel.
     camp: {
-      card: '#paneCamp > .pk-controls', brand: ['#campsBrand'], dates: ['#campsWin'], search: '#campsFilter',
+      card: '#paneCamp > .pk-controls', brand: ['#campsBrand'], dates: ['#campsWin'], when: '#campsWhen', search: '#campsFilter',
       menu: ['#campsXl'], under: ['#campsMsg'], busy: ['#campsMsg'], values: ['#campsSum b'],
       msgs: ['#campsMsg'], notes: ['#campsSub', '#campsFoot .camps-split'],
     },
     ngram: {
-      card: '#paneNgram > .pk-controls', brand: ['#ngBrand'], dates: ['#ngWin'],
+      card: '#paneNgram > .pk-controls', brand: ['#ngBrand'], dates: ['#ngWin'], when: '#ngWhen',
       inline: ['#ngSize'], search: '#ngFilter', views: '#ngViews', review: '#ngRlBtn', menu: ['#ngCsv', '#ngXl', '#ngXlsx'],
       under: ['#ngChips', '#ngTgtWarn', '#ngWinNote', '#ngMsg'], drawer: ['#ngPf', '#ngMin', '#ngMinI', '#ngAcosLo'],
       apply: true, chips: '#ngChips', clear: ['#ngChips [data-fx="all"]'], hide: ['#ngLegendBtn'],
@@ -153,7 +174,7 @@
       notes: ['#paneNgram .sta-h small', '#paneNgram .sta-thead .tt > small'], busy: ['#ngMsg'], values: ['#ngBoxes b'],
     },
     plc: {
-      card: '#panePlc > .pk-controls', brand: ['#plcBrand'], dates: ['#plcWinSeg'],
+      card: '#panePlc > .pk-controls', brand: ['#plcBrand'], dates: ['#plcWinSeg'], when: '#plcWhen',
       search: '#plxFilter', views: '#plcViews', review: '#plxRlBtn', menu: ['#plcCsv', '#plcXl'],
       under: ['#plcChips', '#plcTgtWarn', '#plcWinNote', '#plcMsg'], drawer: ['#plcPf', '#plxPlace', '#plxState'],
       apply: true, chips: '#plcChips', clear: ['#plcChips [data-fx="all"]'], hide: ['#plxLegendBtn'],
@@ -164,15 +185,17 @@
       card: '#paneDaypart > .pk-controls', brand: ['#dpBrand'], dates: ['#dpPeriod'], inline: ['#dpModeSeg'],
       apply: true, views: '#dpViews', actions: ['#dpUpBtn', '#dpDemoBtn'], review: '#dpRlBtn', menu: ['#dpCsv', '#dpXl'], hide: ['#dpLegendBtn'],
       notes: ['#paneDaypart .dp-both', '#paneDaypart .dp-empty > :is(p, ol)', '#paneDaypart .sta-thead .tt > small'], brief: ['#paneDaypart .sta-q'],
+      old: 'Hourly data is old',
       legends: ['#paneDaypart .dp-legend', '#paneDaypart .dsc-legend'],
     },
     invguard: {
       card: '#paneInvguard > .pk-controls', brand: ['#igBrand'], search: '#igQ', views: '#igViews',
       apply: true, actions: ['#igBulkBtn', '#igDemoBtn'], review: '#igRlBtn', menu: ['#igCsv', '#igXl'], drawer: ['#igFilters'], hide: ['#igLegendBtn'],
       notes: ['#igMain .ig-both', '#igMain .ig-lost', '#igMain .dp-empty > p + p', '#igMain .ig-chead .tt > small', '#igMain .sta-tcard:not(.ig-fc) .sta-thead .tt > small'], brief: [['#igMain .ig-fc .sta-thead .tt > small', 3]],
+      old: 'Stock data is old',
     },
     ppch: {
-      card: '#panePpch > .pk-controls', brand: ['#ppchBrand'], dates: ['#ppchRange'], chips: ['#ppchRange'], search: '#ppchFilter',
+      card: '#panePpch > .pk-controls', brand: ['#ppchBrand'], dates: ['#ppchRange'], when: '#ppchWhen', chips: ['#ppchRange'], search: '#ppchFilter',
       menu: ['#ppchCsv', '#ppchXl'], under: ['#ppchMsg'], drawer: ['#ppchMore'], clear: ['#ppchFClear'], hide: ['#ppchMoreBtn', '#ppchFClear'],
       count: () => { const n = document.getElementById('ppchMoreN'); return n && !n.classList.contains('hide') ? numIn(n.textContent) : 0; },
       busy: ['#ppchMsg'], values: ['#ppchSum b'], msgs: ['#ppchMsg'], notes: ['#ppchSub'],
@@ -191,7 +214,7 @@
   };
 
   if (typeof module === 'object' && module && module.exports) {
-    module.exports = { isPlaceholder, ageDays, dayFromTxt, brandLevel, worst, numIn, tgtLineText, isNotJudged, isNightlyMsg, isBusyMsg, isBadMsg, shortLine, firstParts, winChip, PAGES };
+    module.exports = { isPlaceholder, ageDays, dayFromTxt, brandLevel, worst, dotState, dayTxt, numIn, tgtLineText, isNotJudged, isNightlyMsg, isBusyMsg, isBadMsg, shortLine, firstParts, winChip, PAGES };
     return;
   }
   if (typeof document === 'undefined' || !document.documentElement) return;
@@ -252,7 +275,11 @@
   const fieldOf = (el, card) => { const f = el.closest('.sta-fld'); return f && card && card.contains(f) ? f : el; };
 
   /* ---------------------------------------------------------------- 10. the dates as buttons (22 Dec 2026)
-   * The page's own date buttons, all on view in one row under the bar's filters, each with its real days on a second line. */
+   * The page's own date buttons in one row under the bar's filters. On view: the ranges used most; UNDER MORE: the ones the page
+   * marks with data-more (its number is the order there; Product Performance: PX_MORE), "Your own dates" and the page's drop-down of
+   * other stretches. The buttons stay the page's: More holds copies that press them. The one picked is solid blue; when it is one of
+   * More's, More is, and says its name. BESIDE THE BUTTONS: the days on screen in words, written by the page (when in PAGES), or else
+   * the picked button's own days. A button's days are in its tip and in More's list. */
   const DATE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" data-sx><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
   function dateRow() {
     const row = mk('div', 'sx-dates', DATE_ICON);
@@ -260,17 +287,105 @@
     row.setAttribute('aria-label', 'Dates');
     return row;
   }
-  // A button's days, shorter so that a page's ranges fit one row: "calendar 15 Dec–21 Dec" → "15–21 Dec" (every range is calendar
-  // days; "settled" stays where the button's name does not say it). The page's words stay in the button's tip.
+  // A button's days, shorter: "calendar 15 Dec–21 Dec" → "15–21 Dec" ("settled" goes too: the words beside the buttons say "final
+  // figures"). The page's words stay in the button's tip.
   function dayWords(row) {
     qa('.segbtn small', row).forEach(s => {
       const b = s.closest('.segbtn'), t = words(s);
-      const own = /^settled/i.test(b.textContent);
-      const d = t.replace(/^calendar\s+/i, '').replace(own ? /^settled\s+/i : /^$/, '').replace(/(^|\s)(\d{1,2}) ([A-Z][a-z]{2})–(\d{1,2}) \3$/, '$1$2–$4 $3');
+      const d = t.replace(/^(calendar|settled)\s+/i, '').replace(/(^|\s)(\d{1,2}) ([A-Z][a-z]{2})–(\d{1,2}) \3$/, '$1$2–$4 $3');
       if (d === t) return;
       if (!b.title) b.title = t.charAt(0).toUpperCase() + t.slice(1);
       setText(s, d);
     });
+  }
+  // Product Performance's ranges that go under More, in order (its own keys, ppc-new.js PX_DATES); "pop-date" opens its own dates.
+  const PX_MORE = ['lwk', 'w4', 'lmonth', 'w13', 'today', 'pop-date'];
+  const moreRank = b => (b.dataset.more ? Number(b.dataset.more) : b.dataset.pxdk || b.dataset.px === 'pop-date' ? PX_MORE.indexOf(b.dataset.pxdk || 'pop-date') + 1 : 0);
+  const BTNS = '.segbtn, .sd-toggle button, .px-dchip';
+  const isOn = b => b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true';
+  // A button's name and its days ("Last month", "1–30 Nov"): its second line, or (Product Performance) data-pxdays.
+  function btnWords(b) {
+    const sm = q('small', b), days = b.dataset.pxdays || words(sm);
+    const name = [...b.childNodes].filter(n => n !== sm).map(n => n.textContent).join('').replace(/\s+/g, ' ').replace(/\s*▾\s*$/, '').trim();
+    return { name, days };
+  }
+  /* More: made once per row, filled on every pass (the page draws its buttons anew; Product Performance its whole row). span: the
+   * page's drop-down of other stretches; own: what "Your own dates" does. Nothing to put in it: no button. */
+  function moreMake(row, span) {
+    const wrap = mk('div', 'sx-dmore hide');
+    const b = btn('sx-dmore-btn', '<span data-sx>More</span><i data-sx aria-hidden="true">▾</i>');
+    b.setAttribute('aria-haspopup', 'menu');
+    b.setAttribute('aria-expanded', 'false');
+    const pop = mk('div', 'sx-pop sx-dmore-pop');
+    pop.setAttribute('role', 'menu');
+    pop.setAttribute('aria-label', 'More dates');
+    pop.hidden = true;
+    const list = mk('div', 'sx-dmore-list');
+    pop.appendChild(list);
+    list.addEventListener('click', e => {
+      const it = e.target.closest('button');
+      if (!it || it.disabled) return;
+      popClose();
+      if (it.dataset.own) {
+        if (span.value !== 'custom') { span.value = 'custom'; span.dispatchEvent(new Event('change', { bubbles: true })); }
+        const f = q('input[type="date"]', row);
+        if (f) f.focus({ preventScroll: true });
+      } else { const src = moreSrc(row)[Number(it.dataset.i)]; if (src) src.click(); }
+      schedule();
+    });
+    if (span) {
+      const f = mk('label', 'sx-dmore-span', '<span data-sx>Other range</span>');
+      f.appendChild(span);
+      span.addEventListener('change', () => setTimeout(popClose, 0));
+      pop.appendChild(f);
+    }
+    b.addEventListener('click', e => {
+      e.stopPropagation();
+      popOpen(pop, b);
+      // inside the window, also where the button stands at its right edge
+      pop.style.left = '0px';
+      if (!pop.hidden) pop.style.left = Math.min(0, document.documentElement.clientWidth - 8 - pop.getBoundingClientRect().right) + 'px';
+    });
+    wrap.append(b, pop);
+    wrap.__sxSpan = span || null;
+    return wrap;
+  }
+  const moreSrc = row => qa(BTNS, row).filter(b => !b.closest('.sx-dmore') && moreRank(b) > 0 && (!b.classList.contains('sx-soon') || devOn())).sort((a, b) => moreRank(a) - moreRank(b));
+  function moreFill(row) {
+    const wrap = q('.sx-dmore', row);
+    if (!wrap) return;
+    const span = wrap.__sxSpan, src = moreSrc(row), all = qa(BTNS, row).filter(b => !b.closest('.sx-dmore'));
+    all.forEach(b => toggle(b, 'sx-inmore', src.includes(b)));
+    toggle(wrap, 'hide', !src.length && !span);
+    if (!src.length && !span) return;
+    const on = all.find(isOn), picked = on && src.includes(on) ? (on.dataset.px ? 'Your own dates' : btnWords(on).name) : '';
+    const o = span && !on ? span.options[span.selectedIndex] : null, mine = !!o && span.value === 'custom';
+    const name = picked || (mine ? 'Your own dates' : o ? words(o) : ''), b = q('.sx-dmore-btn', wrap);
+    setText(b.firstChild, name || 'More');
+    toggle(b, 'on', !!name);
+    setAttr(b, 'aria-label', name ? `More dates: ${name} is picked` : 'More dates');
+    setHtml(q('.sx-dmore-list', wrap), src.map((x, i) => {
+      const w = btnWords(x);
+      return `<button type="button" role="menuitemradio" data-sx data-i="${i}" aria-checked="${isOn(x)}"${x.disabled ? ' disabled' : ''} title="${esc(x.title)}"><span data-sx>${esc(x.dataset.px ? 'Your own dates' : w.name)}</span><small data-sx>${esc(x.dataset.px && !isOn(x) ? '' : w.days)}</small></button>`;
+    }).join('') + (span ? `<button type="button" role="menuitemradio" data-sx data-own="1" aria-checked="${mine}"><span data-sx>Your own dates</span><small data-sx>pick two days</small></button>` : ''));
+  }
+  // The days in words beside the buttons: the page's own (moved into the row once), else the days of the button picked.
+  function whenFill(row) {
+    const el = q('.sx-when', row);
+    if (!el) return;
+    if (el.hasAttribute('data-sx')) {
+      const on = qa(BTNS, row).find(b => !b.closest('.sx-dmore') && isOn(b) && !b.closest('.hide')), d = on ? btnWords(on).days : '';
+      setHtml(el, d ? `<b data-sx>${esc(d)}</b>` : '');
+    }
+    toggle(el, 'is-empty', !words(el));
+  }
+  /* The page draws its date buttons anew after each read. Until the next pass (a frame later at best) More's buttons and the greyed
+   * ones would stand in the row, wrap it to a second line and move the whole page down and up again: put right at once, before the
+   * browser draws anything (the observer runs as soon as the page's own code is done). */
+  function datesNow(list) {
+    const rows = new Set();
+    list.forEach(m => { const r = m.type === 'childList' && m.target.closest ? m.target.closest('.sx-dates') : null; if (r) rows.add(r); });
+    rows.forEach(row => { soonMarks(row); dayWords(row); moreFill(row); whenFill(row); });
   }
   /* A drop-down of ranges (PPC History's, the Deal Calendar's weeks) as a row of buttons: each sets the page's own drop-down and
    * tells the page, which does the rest; the button follows the drop-down. The drop-down stays in the bar, out of sight. */
@@ -470,7 +585,7 @@
     if (!bar || !title || q('.sx-hdr', bar)) return;
     const h = mk('div', 'sx-hdr');
     // the dot says its level in words beside it too (UI review, item 9: hovering was the only way to learn what it meant)
-    const dot = btn('sx-dot-btn hide', '<i class="sx-dot" data-sx></i><span class="sx-dot-txt" data-sx></span>', 'Data freshness');
+    const dot = btn('sx-dot-btn hide', '<i class="sx-dot" data-sx></i><span class="sx-dot-txt" data-sx></span><span class="sx-dot-days" data-sx></span>', 'Data freshness');
     dot.setAttribute('aria-haspopup', 'dialog');
     dot.setAttribute('aria-expanded', 'false');
     const pop = mk('div', 'sx-pop sx-fresh-pop');
@@ -489,17 +604,12 @@
 
   // The page's freshness pieces, read where the page draws them (hidden on screen: the dot says them).
   const FRESH_SEL = '.ads-asofs, .pk-dline, .adt-asof, .dp-dataline, .px-fresh.px-stale';
-  function freshState(t, pane) {
-    const lv = [];
-    const A = app('asof');
+  // The level of what the page reads BESIDES the sales and ad figures every page shares (those: ads/ads-dates.js adsFresh).
+  function ownState(t, pane, F) {
+    const lv = [], A = app('asof'), bars = (F && A && A.bars) || {};
     qa('.ads-asofs', pane).forEach(strip => {
-      if (!strip.innerHTML.trim()) return;
-      const bars = A && A.bars ? A.bars : null;
-      if (A && bars && strip.id && bars[strip.id]) {
-        if (A.st === 'idle' || A.st === 'loading') lv.push('wait');
-        else if (A.st === 'failed') lv.push('red');
-        else bars[strip.id].forEach(b => { const d = A.d[b] || {}; lv.push(brandLevel(d.sales, d.ads, A.today, A.old)); });
-      } else if (/reading last night/.test(words(strip))) lv.push('wait');
+      if (!strip.innerHTML.trim() || (strip.id && bars[strip.id])) return;   // the shared "Data as of" bar: adsFresh's
+      if (/reading last night/.test(words(strip))) lv.push('wait');
       else lv.push(q('.is-late, .is-old, .adt-late, .sta-bad', strip) ? 'red' : 'green');
     });
     qa('.pk-dline', pane).forEach(d => lv.push(d.classList.contains('has-old') || q('.pk-dsrc.is-old', d) ? 'red' : q('.pk-dsrc:not(.is-none)', d) ? 'green' : 'none'));
@@ -508,36 +618,45 @@
     if (q('.px-fresh.px-stale', pane)) lv.push('amber');
     const m = t === 'trends' ? $('tMsg') : null;
     if (m && isNightlyMsg(m.textContent)) lv.push(/may be stuck/.test(m.textContent) ? 'red' : 'green');
-    const level = worst(lv);
-    // 8. never "out of date" while the page is still loading: the dot waits until loading has finished
-    return pageBusy(t, pane) && level !== 'none' ? 'wait' : level;
+    return worst(lv);
   }
+  // 8. never "old" while the page is still loading, and never green over an old copy: grey until both are over (dotState).
+  function freshState(t, pane) {
+    const F = app('fresh', t), own = ownState(t, pane, F);
+    const w = (PAGES[t] || {}).old || (t === 'ppcn' ? 'Sessions are behind' : t === 'trends' ? 'The nightly run may be stuck' : 'Part of the data is old');
+    return dotState(F, own, w, pageBusy(t, pane));
+  }
+  let freshSoon = 0;
   function freshFill(force) {
     const D = q('.sx-fresh-pop'), dot = q('.sx-dot-btn');
     const t = curTab(), pane = paneOf(t);
     if (!D || !dot || !pane) return;
-    const level = freshState(t, pane);
+    const { level, words: say, days } = freshState(t, pane);
+    // an answer with nothing new changes nothing on the page, so nothing would wake this up again: looked at each second meanwhile
+    if (level === 'wait' && !freshSoon) freshSoon = setTimeout(() => { freshSoon = 0; freshFill(false); }, 1000);
     toggle(dot, 'hide', level === 'none');
     ['green', 'wait', 'amber', 'red'].forEach(l => toggle(dot, 'is-' + l, level === l));
-    setAttr(dot, 'aria-label', LEVEL_WORDS[level] + ': details');
-    setAttr(dot, 'title', LEVEL_WORDS[level]);
-    setText(q('.sx-dot-txt', dot), LEVEL_WORDS[level]);
+    const all1 = say + (days ? ': ' + days : '');
+    setAttr(dot, 'aria-label', all1 + ': details');
+    setAttr(dot, 'title', level === 'wait' ? 'Checking for newer figures: the ones on screen may be from an earlier visit' : all1);
+    setText(q('.sx-dot-txt', dot), say);
+    setText(q('.sx-dot-days', dot), days);
     if (D.hidden && !force) return;
     // the details: the page's own lines, as it last drew them (test-site notes only with the developer setting)
     const all = qa(FRESH_SEL, pane).filter(el => !el.closest('.sx-drawer, .sx-pop')), parts = all.filter(el => el.innerHTML.trim());
     const m = t === 'trends' ? $('tMsg') : null;
-    const sig = level + '|' + parts.map(p => p.innerHTML).join('|') + '|' + (m ? m.textContent : '') + '|' + devOn();
+    const sig = level + say + days + '|' + parts.map(p => p.innerHTML).join('|') + '|' + (m ? m.textContent : '') + '|' + devOn();
     if (!force && D.__sxSig === sig) return;
     D.__sxSig = sig;
     D.innerHTML = '';
-    D.appendChild(mk('div', 'sx-fresh-h', `<i class="sx-dot is-${level}" data-sx></i><b data-sx>${esc(LEVEL_WORDS[level])}</b>`));
+    D.appendChild(mk('div', 'sx-fresh-h', `<i class="sx-dot is-${level}" data-sx></i><b data-sx>${esc(say)}</b><span data-sx>${esc(days)}</span>`));
     const box = mk('div', 'sx-copy');
     parts.forEach(p => box.appendChild(copyOf(p, '#' + pane.id + ' :is(' + FRESH_SEL + ')', all.indexOf(p))));
     if (m && isNightlyMsg(m.textContent)) box.appendChild(mk('p', 'sx-fresh-msg', esc(m.textContent)));
     if (!devOn()) [...box.querySelectorAll('*')].filter(x => !x.children.length && /test site/i.test(x.textContent)).forEach(x => x.remove());
     if (!box.childNodes.length) box.appendChild(mk('p', 'sx-fresh-msg', 'This page names no data dates.'));
     D.appendChild(box);
-    D.appendChild(mk('p', 'sx-fresh-key', 'Green: fresh. Amber: sales end a day earlier than usual. Red: over the 2-day limit, or not read.'));
+    D.appendChild(mk('p', 'sx-fresh-key', 'Green: sales reach yesterday, ads are at most 2 days old. Orange: sales are one day late, or newer figures are in but not shown yet. Red: over 2 days old, or missing. Grey: newer figures are on their way.'));
   }
 
   /* ---------------------------------------------------------------- 6 + 11a. the help drawer: every note of the page */
@@ -789,6 +908,7 @@
     // the dates: the page's own buttons, in the bar's second row (10.)
     if (C.dates) {
       B.dates = dateRow();
+      const when = (C.when && pick(C.when)) || mk('span');   // (before the row is filled: what is in it is off the page until the end)
       C.dates.forEach(s => {
         const el = pick(s);
         if (!el) return;
@@ -800,6 +920,10 @@
         }
         moveTo(B.dates, el, card);
       });
+      // More right after the page's first control, the days in words at the end of the row
+      when.classList.add('sx-when');
+      B.dates.insertBefore(moreMake(B.dates, C.span ? pick(C.span) : null), B.dates.children[2] || null);
+      B.dates.appendChild(when);
     }
     (C.inline || []).forEach(s => { const f = moveTo(L, pick(s), card); if (f) f.classList.add('sx-inl'); });
     if (C.search) { const f = moveTo(L, pick(C.search), card); if (f) f.classList.add('sx-search'); }
@@ -900,6 +1024,8 @@
     if (B.dates) {
       qa('.sx-selchips', B.dates).forEach(selSync);
       dayWords(B.dates);
+      moreFill(B.dates);
+      whenFill(B.dates);
       // no date control on view in this mode (Deal Calendar's Events and HDA): no row either
       const any = C.dates.some(s => { const el = pick(s); return !!el && !selHidden(el); });
       toggle(B.dates, 'hide', !any);
@@ -950,14 +1076,17 @@
     brandSync(bs, pxBrandSrc(pane));
     // 10. the dates in the bar's second row, as on every page: the page's own date buttons and their "Custom" pop-up (it draws
     // them over its table, on every click; moved here after each drawing, their handlers listen on the whole page). The dates in
-    // words ("… compared with …") head the six boxes right under the bar, and stand again under the table: the bar stays slim.
+    // words ("1 to 21 Dec compared with 1 to 21 Nov") head the six boxes right under the bar, and stand again under the table: the bar
+    // stays slim.
     // "Columns by date" keeps its column set-up over the table: that is what the table shows, not one range for the page.
     const bar = q('.px-toolbar', pane), hb = q('.px-tcard > .px-hbar', pane), chips = hb && q('.px-dchips', hb);
-    if (chips && !q('.sx-dates', bar)) {
-      const row = dateRow();
-      row.append(chips, ...qa('.px-dpop', hb));
+    let row = q('.sx-dates', bar);
+    if (chips && !row) {
+      row = dateRow();
+      row.append(chips, moreMake(row, null), ...qa('.px-dpop', hb));
       bar.appendChild(row);
     }
+    if (row) moreFill(row);
     if (!q('.sx-px', tb)) {
       const tools = mk('span', 'sx-px');
       const f = btn('sx-fbtn sx-pxf', '<svg viewBox="0 0 24 24" aria-hidden="true" data-sx><path d="M3 5h18M6 12h12M10 19h4"/></svg><span data-sx>Filters</span><b class="sx-n hide" data-sx></b>', 'Filters: how the table is shown, one parent, quick filters');
@@ -1057,6 +1186,10 @@
   }
 
   /* ---------------------------------------------------------------- 7. test leftovers */
+  const soonMarks = root => qa('.pk-roff, .segbtn[disabled]', root).forEach(b => {
+    const sm = words(q('small', b));
+    toggle(b, 'sx-soon', b.classList.contains('pk-roff') ? !/no figures yet|from tomorrow/i.test(sm) : /^coming soon$/i.test(sm));
+  });
   function devMarks(pane) {
     // the ERP data preview's TEST LINK pill: on the page itself, or in the top bar's slot (UI 6, core/sidebar.js moves it there)
     const envSlot = $('envSlot');
@@ -1067,10 +1200,7 @@
     // on this page" or "coming soon") and a page's own chips greyed as "coming soon" (Search Terms' 14 and 60 days). A chip
     // greyed only until figures come in ("no figures yet", the Overview; This month on the 1st) is not a leftover: it stays.
     if (!pane) return;
-    qa('.pk-roff, .segbtn[disabled]', pane).forEach(b => {
-      const sm = words(q('small', b));
-      toggle(b, 'sx-soon', b.classList.contains('pk-roff') ? !/no figures yet|from tomorrow/i.test(sm) : /^coming soon$/i.test(sm));
-    });
+    soonMarks(pane);
     // the test site's own notes (Inventory Guard's "This is the test site (no backend calls): …" on a copy run locally)
     qa('small:not(tbody small)', pane).forEach(s => toggle(s, 'sx-devonly', /\btest site\b/i.test(s.textContent)));
     dataNotes(curTab(), pane);
@@ -1288,8 +1418,10 @@
     schedule();
   }
   /* The page drew itself anew: its lines that are cut or kept whole (toHelp) are marked at once, before anything is laid out, not with
-   * the next pass. Until they are marked each takes one line, so the table under them went up a line and down again. */
-  function changed() {
+   * the next pass. Until they are marked each takes one line, so the table under them went up a line and down again. The same for the
+   * row of date buttons (datesNow). */
+  function changed(list) {
+    try { datesNow(list); } catch { /* the next pass does it */ }
     try {
       const t = curTab(), C = PAGES[t] || {}, pane = C.brief ? paneOf(t) : null;
       if (pane && q(C.brief.map(x => `${selOf(x)}:not(.sx-brief):not(.sx-whole):not(:is(.sx-drawer,.sx-pop,.sx-alarm) *)`).join(), pane)) { toHelp(t, pane); pins(); gridPins(pane); }

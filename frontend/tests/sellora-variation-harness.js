@@ -204,7 +204,7 @@ async function start(o = {}) {
   chrome = cp.spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + PROF, '--no-first-run', '--no-default-browser-check', '--disable-extensions',
     '--disable-gpu', '--disable-dev-shm-usage', '--window-size=1366,900', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore' });
   let port = 0;
-  for (let i = 0; i < 100 && !port; i++) { await sleep(150); try { port = +fs.readFileSync(path.join(PROF, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { /* not up yet */ } }
+  for (let i = 0; i < 300 && !port; i++) { await sleep(150);   /* up to 45 s: the first Chrome of a fresh GitHub machine took over 15 */ try { port = +fs.readFileSync(path.join(PROF, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { /* not up yet */ } }
   if (!port) throw new Error('Chrome did not start (' + CHROME + ')');
   let target = null;
   for (let i = 0; i < 60 && !target; i++) { try { target = (await getJson(`http://127.0.0.1:${port}/json/list`)).find(t => t.type === 'page'); } catch { /* not yet */ } if (!target) await sleep(150); }

@@ -808,6 +808,7 @@ function tSeries(o) {
  *   7 … 90 days            the 7 … 90 days before
  *   weeks, months, quarters  the same days of as many weeks, months or quarters before
  *   This month             the same days of last month
+ *   Last month             the month before it, whole
  *   Custom dates           as many days just before
  * Only the days with figures count: a range whose last days have none (Amazon's ads or sessions still to come) is compared
  * over the days it has, with the same days of the stretch before. */
@@ -821,7 +822,7 @@ function tMonthsBack(day, n) {
 function tBefore(days) {
   const r = tRange(), by = f => ({ from: f(days.from), to: f(days.to) });
   if (tOneDay()) return by(d => sdShift(d, -7));
-  if (r.mtd) return by(d => tMonthsBack(d, 1));
+  if (r.mtd || r.lm) return by(d => tMonthsBack(d, 1));
   if (r.from) { const n = Math.round((Date.parse(r.to) - Date.parse(r.from)) / 864e5) + 1; return by(d => sdShift(d, -n)); }
   if (T_GRAN === 'day' || T_GRAN === 'week') return by(d => sdShift(d, -r.n * (T_GRAN === 'week' ? 7 : 1)));
   return by(d => tMonthsBack(d, r.n * (T_GRAN === 'month' ? 1 : 3)));
@@ -938,10 +939,11 @@ function renderTrends() {
   const esc = s => String(s == null ? '' : s)
     .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   tRangeBar();
-  if (T_WAIT) return;                                // old figures are never drawn: the loading screen stays (ensureTrends)
+  if (T_WAIT) { adsKit(() => tWhenPaint()); return; }              // old figures are never drawn: the loading screen stays (ensureTrends)
   if (tHave()) adsKit(() => adsLoadOff('trends'));   // before the charts, so they can measure themselves
   // --- the periods and their totals ---
   const { keys, agg, adKnown } = tSeries();
+  adsKit(() => tWhenPaint(keys));
   const total = new Array(T_LEN).fill(0);
   keys.forEach(k => { for (let i = 0; i < T_LEN; i++) total[i] += agg[k][i]; });
 
@@ -989,7 +991,7 @@ function renderTrends() {
   const behind = tBehind();
   const behindTxt = behind ? ` · <b class="ui-neg">sales data ends ${esc(tDayTxt(behind))}</b>` : '';
   $('tKpis').innerHTML = `<div class="kpi" style="flex-basis:100%">
-    <div class="kpihead"><span class="kpiname">${esc(BRAND_NAME[$('tBrand').value] || 'Both brands')} — ${tSpanName(keys.length)}${keys.length && !(tRange().from && !tRange().mtd) ? ' · ' + esc(tRangeText(tShown(keys))) : ''}</span>
+    <div class="kpihead"><span class="kpiname">${esc(BRAND_NAME[$('tBrand').value] || 'Both brands')} — ${tSpanName(keys.length)}${keys.length && !(tRange().from && !tRange().mtd && !tRange().lm) ? ' · ' + esc(tRangeText(tShown(keys))) : ''}</span>
       <span class="kpiwhen">${TREND.at ? 'sales as at ' + esc(TREND.at) : 'not pulled yet'}${behindTxt}${adNote}${spOnly}</span></div>
     <div class="metrics">
       ${kpi('Sales', money(total[T_I.sales]))}
@@ -1118,7 +1120,7 @@ const T_SPAN_DAYS = { day: 1, week: 7, month: 30.44, quarter: 91.31 };
 // The "Last N" under period `to` closest to the same stretch of time as n under `from` (26 weeks → 6 months → 90 days),
 // never under min (a chart needs at least two periods).
 function tSpanFit(from, n, to, min) {
-  if (n === 'custom' || n === 'mtd') return n;
+  if (n === 'custom' || n === 'mtd' || n === 'lm') return n;
   const want = n * (T_SPAN_DAYS[from] || 7) / (T_SPAN_DAYS[to] || 7);
   const list = (T_SPANS[to] || T_SPANS.week).filter(v => v >= (min || 1));
   return list.reduce((b, v) => (Math.abs(v - want) < Math.abs(b - want) ? v : b), list[0]);
@@ -1127,7 +1129,7 @@ function tSpanFit(from, n, to, min) {
 function tSpanOptions(g, n, min) {
   return (T_SPANS[g] || T_SPANS.week).filter(v => v >= (min || 1)).map(v => `<option value="${v}"${v === n ? ' selected' : ''}>`
     + `${v === 1 ? (g === 'day' ? 'Yesterday' : 'Last full ' + g) : `Last ${v} ${g}s`}</option>`).join('')
-    + (min > 1 ? '' : `<option value="mtd"${n === 'mtd' ? ' selected' : ''}>This month</option>`)
+    + (min > 1 ? '' : `<option value="mtd"${n === 'mtd' ? ' selected' : ''}>This month</option><option value="lm"${n === 'lm' ? ' selected' : ''}>Last month</option>`)
     + `<option value="custom"${n === 'custom' ? ' selected' : ''}>Custom dates…</option>`;
 }
 // The first and last day the store holds (any brand), and the custom range it starts on: 30 days, up to yesterday.
@@ -1150,11 +1152,14 @@ function tDates(a, b) {
   const y = sdShift(sdToday(), -1);
   return { n: 'custom', from: from > y ? y : from, to: to > y ? y : to };
 }
-// The page's stretch: { n } for "Last N", its own two days for "Custom dates…", or this month's finished days (mtd; on the 1st
-// there are none yet, and the page shows its last finished period).
+// Last month, its 1st to its last day.
+function tLastMonth() { const to = sdShift(sdToday().slice(0, 8) + '01', -1); return { from: to.slice(0, 8) + '01', to }; }
+// The page's stretch: { n } for "Last N", its own two days for "Custom dates…", this month's finished days (mtd; on the 1st
+// there are none yet, and the page shows its last finished period), or last month whole (lm).
 function tRange() {
   const v = $('tSpan').value;
   if (v === 'mtd') { const D = adsKit(() => pkRangeDays('month', sdToday())); return D ? { n: 'custom', mtd: true, from: D.from, to: D.to } : { n: 1 }; }
+  if (v === 'lm') return Object.assign({ n: 'custom', lm: true }, tLastMonth());
   return v === 'custom' ? tDates($('tFrom').value, $('tTo').value) : { n: Number(v) || 26 };
 }
 // A range as it reads: "3 Oct – 31 Oct", with the year on a day of another year.
@@ -1183,23 +1188,28 @@ const tBehind = () => tSalesBehind($('tBrand').value === 'ALL' ? tBrands() : [$(
 function tSpanName(n) {
   const r = tRange();
   if (r.mtd) return 'this month';
+  if (r.lm) return 'last month';
   if (r.from) return tRangeText(r);
   if (r.n === 1) return T_GRAN !== 'day' ? 'the last full ' + T_GRAN : tBehind() ? 'the last day with sales' : 'yesterday';
   return `last ${n} ${T_GRAN}${n === 1 ? '' : 's'}`;
 }
 /* Stage 5: the Ads pages' date ranges on the Overview, each one of the page's own period and "Last N": Yesterday = Day ·
  * Last 1, 7–60 days = Day · Last n, Last full week = Week · Last 1, This month = Day · its days from the 1st, 13 weeks = Week ·
- * Last 13 (twelve full weeks and this one to yesterday). A chip shows the days it reads
+ * Last 13 (twelve full weeks and this one to yesterday); and last month whole, this page's own (lm). A chip shows the days it reads
  * (the store's own periods, as the boxes count them); picking one sets the period and the stretch, and keeps it for the visit. */
-const T_RANGE = { y: ['day', 1], 7: ['day', 7], 14: ['day', 14], 30: ['day', 30], 60: ['day', 60], lw: ['week', 1], month: ['day', 'mtd'], '13w': ['week', 13] };
+const T_RANGE = { y: ['day', 1], 7: ['day', 7], 14: ['day', 14], 30: ['day', 30], 60: ['day', 60], lw: ['week', 1], month: ['day', 'mtd'], '13w': ['week', 13], lm: ['day', 'lm'] };
+// The ranges behind the row's More button, in its order (runtime/ppc-layout.js, 10.); the others are on view: Yesterday, 7, 14 and 30 days, This month.
+const T_MORE = ['lw', 'lm', '60', '13w'];
+const tMoreAttr = k => (T_MORE.includes(k) ? ` data-more="${T_MORE.indexOf(k) + 1}"` : '');
 function tRangeKey() {
   const r = tRange();
   if (r.mtd) return 'month';
+  if (r.lm) return 'lm';
   return r.from ? '' : Object.keys(T_RANGE).find(k => T_RANGE[k][0] === T_GRAN && T_RANGE[k][1] === r.n) || '';
 }
 // The days a range reads now: its periods' first and last day (a week to its Saturday, never past yesterday); null when none.
 function tRangeDays(k) {
-  const [g, n] = T_RANGE[k], keep = T_GRAN, M = n === 'mtd' ? pkRangeDays('month', sdToday()) : null;
+  const [g, n] = T_RANGE[k], keep = T_GRAN, M = n === 'mtd' ? pkRangeDays('month', sdToday()) : n === 'lm' ? tLastMonth() : null;
   if (n === 'mtd' && !M) return null;
   T_GRAN = g;
   try {
@@ -1221,8 +1231,22 @@ function tRangeBar() {
         title: real ? '' : `Yesterday's sales are not in yet: ${tWeekday(D.from)} is the last day that has them` };
     }
     if (!D && k === 'month' && !pkRangeDays('month', sdToday())) return { off: 'today is the 1st, so no day of this month is over yet', soon: 'from tomorrow' };
-    return D ? { attr: `data-trange="${k}"`, from: D.from, to: D.to, kind: 'calendar' } : { off: 'no figures for these days yet', soon: 'no figures yet' };
+    return D ? { attr: `data-trange="${k}"${tMoreAttr(k)}`, from: D.from, to: D.to, kind: 'calendar' } : { off: 'no figures for these days yet', soon: 'no figures yet' };
   } })) || '';
+  // Last month is this page's own (the other pages' reports have none), so the shared list does not hold it: its button here.
+  const L = T_WAIT ? tLastMonth() : tRangeDays('lm'), on = tRangeKey() === 'lm';
+  if (L && el.innerHTML) el.innerHTML += `<button type="button" class="segbtn${on ? ' on' : ''}" data-trange="lm"${tMoreAttr('lm')} aria-pressed="${on}">Last month${adsKit(() => pkChipDates('calendar', L.from, L.to)) || ''}</button>`;
+}
+/* THE DATES IN WORDS beside the buttons (ads/ads-dates.js): the days on screen and the days they are compared with, as the boxes
+ * compare them (tVersus): "1 to 20 Dec compared with 1 to 20 Nov". Sales that stop before the range does: up to the last day that
+ * has them. A range whose days before are not all held is not compared with anything, and nothing is said. */
+function tWhenPaint(keys) {
+  const k = tRangeKey();
+  if (T_WAIT) { const D = k === 'lm' ? tLastMonth() : k ? pkRangeDays(k) : null, was = D && tBefore(D); adsWhen('tWhen', D && D.from, D && D.to, { was }); return; }
+  const sh = tShown(keys);
+  if (!sh) { adsWhen('tWhen'); return; }
+  const end = tSalesEnd(tInView()), d = end && end >= sh.from && end < sh.to ? { from: sh.from, to: end } : sh, c = tVersus(d, false);
+  adsWhen('tWhen', d.from, d.to, { was: c && c.was });
 }
 // Set a range as the page's period and stretch (no redraw); tRangePick redraws.
 function tRangeApply(k) {
@@ -1237,7 +1261,7 @@ function tRangeApply(k) {
 }
 function tRangePick(k) {
   if (!tRangeApply(k)) return;
-  adsKit(() => pkRangeSet(k));
+  adsKit(() => (k === 'lm' ? pkRangeDrop() : pkRangeSet(k)));   // last month: no other page has it, so they keep their own
   renderTrends();
 }
 // A period or stretch picked by hand that is one of the seven: kept as the visit's range too.

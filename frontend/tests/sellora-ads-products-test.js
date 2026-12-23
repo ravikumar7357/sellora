@@ -152,9 +152,9 @@ console.log('== 5. the boxes and the dates ==');
   const tot = strip((/<tr class="px-total">([\s\S]*?)<\/tr>/.exec(P.table()) || [])[1]);
   ok('…the figures of the All products row', [0, 2, 3, 4].every(i => tot.includes(cells[i].v)), tot);
   const when = strip((/<div class="px-when">([\s\S]*?)<\/div>/.exec(h) || [])[1]);
-  ok('over them the dates in words, compared with the days before, and whose ad figures these are', when === '15–21 Dec 2026 compared with 8–14 Dec 2026 Ad figures: Sponsored Products only', when);
+  ok('over them the dates in words, compared with the days before, and whose ad figures these are', when === '15 to 21 Dec compared with 8 to 14 Dec Ad figures: Sponsored Products only', when);
   const foot = strip((/<div class="px-foot">([\s\S]*?)<\/div>/.exec(h) || [])[1]);
-  ok('…and the dates again under the table: "Ad figures here are Sponsored Products only."', /^15–21 Dec 2026 · Ad figures here are Sponsored Products only\. 4 of 4 parents shown/.test(foot), foot);
+  ok('…and the dates again under the table: "Ad figures here are Sponsored Products only."', /^15 to 21 Dec · Ad figures here are Sponsored Products only\. 4 of 4 parents shown/.test(foot), foot);
   ok('Organic share as the Overview counts it (all ad types) is all sales less all ad sales; nothing when a campaign report is missing', near(P.C.run('pxOrgAll({ allTypes: [0, 0, 0, 300, 0], revA: 1000 })'), 70) && P.C.run('pxOrgAll({ revA: 1000 })') === null);
 }
 

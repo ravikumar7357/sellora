@@ -30,7 +30,10 @@ html.sx-on .sx-dot-btn.hide{display:none}
 /* the dot's level in words beside it (UI review, item 9): the button grows into a small pill */
 html.sx-on .sx-dot-btn:has(.sx-dot-txt:not(:empty)){width:auto;gap:7px;padding:0 10px 0 9px;border-radius:999px}
 html.sx-on .sx-dot-txt{font-size:12.5px;font-weight:500;line-height:1;color:var(--muted);white-space:nowrap}
-html.sx-on .sx-dot-txt:empty{display:none}
+html.sx-on :is(.sx-dot-txt,.sx-dot-days):empty{display:none}
+/* the last day of the sales and of the ads, beside the words (they stay in the button's tip where there is no room) */
+html.sx-on .sx-dot-days{font-size:12.5px;font-weight:400;line-height:1;color:var(--muted);white-space:nowrap}
+@media (max-width:1180px){html.sx-on .sx-dot-days{display:none}}
 html.sx-on .sx-dot-btn:hover,html.sx-on .sx-dot-btn[aria-expanded="true"]{background:var(--hover)}
 html.sx-on .sx-dot-btn:focus-visible,html.sx-on .sx-help-btn:focus-visible{outline:none;box-shadow:var(--ring)}
 html.sx-on .sx-dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--faint)}
@@ -40,7 +43,8 @@ html.sx-on :is(.sx-dot-btn.is-red .sx-dot,.sx-dot.is-red){background:var(--bad);
 html.sx-on :is(.sx-dot-btn.is-wait .sx-dot,.sx-dot.is-wait){background:var(--faint);animation:sx-pulse 1.2s ease-in-out infinite}
 @keyframes sx-pulse{50%{opacity:.35}}
 html.sx-on .sx-fresh-pop{top:calc(100% + 8px);left:0;width:min(560px,calc(100vw - 40px));max-height:min(70vh,560px);overflow:auto;padding:12px 14px;font-size:12.5px}
-html.sx-on .sx-fresh-h{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:13.5px}
+html.sx-on .sx-fresh-h{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 10px;font-size:13.5px}
+html.sx-on .sx-fresh-h>span{color:var(--muted)}
 html.sx-on .sx-fresh-pop .sx-copy>*{margin:0 0 8px}
 html.sx-on .sx-fresh-pop .ads-asofs{margin:0}
 html.sx-on .sx-fresh-pop :is(.ads-asof,.pk-dline,.adt-asof){border:1px solid var(--line);box-shadow:none}
@@ -400,8 +404,9 @@ html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb>:is(.px-seg[aria-label="Bran
 /* ---- the layer's own buttons in the bar: the same outline as the drop-downs beside them ---- */
 html.sx-on :is(body,#panePpcn) :is(.sx-fbtn,.sx-more-btn){border-color:var(--sx-ctl-line)}
 
-/* ---- the dates: a row of buttons under the filters, in the same bar (22 Dec 2026). It takes the bar's whole width and wraps when
- *      a narrow window leaves no room; the filters above keep their one line (the left half gives way, never the row's height). ---- */
+/* ---- the dates: a row of buttons under the filters, in the same bar (22 Dec 2026): the ranges used most, More with the others,
+ *      then the days on screen in words. The one picked is solid blue. The row takes the bar's whole width and wraps when a narrow
+ *      window leaves no room; the filters above keep their one line (the left half gives way, never the row's height). ---- */
 html.sx-on .sx-bar.has-dates{flex-wrap:wrap;row-gap:6px}
 /* the filters share one row with the buttons on their right down to a small window (22 Dec 2026: down to 1,100 px before); on a phone they wrap */
 @media (min-width:621px){html.sx-on .sx-bar.has-dates>.sx-bar-l{flex:1 1 0}}
@@ -413,15 +418,38 @@ html.sx-on .sx-dates .toolbar{display:contents}
 html.sx-on .sx-bar .sx-dates .sta-fld{flex:0 1 auto;min-width:0}
 html.sx-on body.sx-ads .sx-dates :is(.seg,.sd-toggle){flex:0 1 auto;flex-wrap:wrap;height:auto;min-width:0}
 html.sx-on body.sx-ads .sx-dates :is(.segbtn,.sd-toggle button),
-html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
-  box-sizing:border-box;min-width:0;min-height:36px;padding:2px 9px;font-size:13px;font-weight:600;line-height:16px;white-space:nowrap}
-html.sx-on body.sx-ads .sx-dates .segbtn small,
-html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[data-pxdays]::after{display:block;margin:0;font-size:12px;font-weight:500;line-height:15px;letter-spacing:0;
-  color:var(--muted);white-space:nowrap}
-html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[data-pxdays]::after{content:attr(data-pxdays)}
-html.sx-on body.sx-ads .sx-dates .segbtn:is(.on,[aria-pressed="true"]) small,
-html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[aria-pressed="true"]::after{color:inherit;opacity:1}
-html.sx-on body.sx-ads .sx-bar .sx-dates .sd-toggle button.on{background:var(--brand-bg);color:var(--brand-ink)}
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip,
+html.sx-on :is(body.sx-ads,#panePpcn) .sx-dates .sx-dmore-btn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  box-sizing:border-box;min-width:0;min-height:36px;margin:0;padding:2px 12px;font-family:inherit;font-size:13px;font-weight:600;line-height:16px;white-space:nowrap}
+/* a button's days are in its tip and in the words beside the row; a second line shows only on a button that waits, to say why */
+html.sx-on body.sx-ads .sx-dates .segbtn:not(:disabled) small{display:none}
+html.sx-on body.sx-ads .sx-dates .segbtn small{display:block;margin:0;font-size:12px;font-weight:500;line-height:15px;letter-spacing:0;color:var(--muted);white-space:nowrap}
+html.sx-on body.sx-ads .sx-dates .sx-inmore{display:none !important}
+html.sx-on body.sx-ads .sx-bar .sx-dates .seg .segbtn:is(.on,[aria-pressed="true"]),
+html.sx-on body.sx-ads .sx-bar .sx-dates .sd-toggle button.on,
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[aria-pressed="true"],
+html.sx-on :is(body.sx-ads,#panePpcn) .sx-dates .sx-dmore-btn.on{background:var(--brand);color:var(--on-brand);box-shadow:none}
+/* More: one more button of the row; its list: a name and its days on each line */
+html.sx-on .sx-dmore{position:relative;flex:none;padding:3px;border-radius:var(--r-ctl);background:color-mix(in srgb,var(--ink) 6%,var(--card))}
+html.sx-on .sx-dmore.hide{display:none !important}
+html.sx-on :is(body.sx-ads,#panePpcn) .sx-dates .sx-dmore-btn{flex-direction:row;gap:5px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);box-shadow:none;cursor:pointer}
+html.sx-on :is(body.sx-ads,#panePpcn) .sx-dates .sx-dmore-btn:not(.on):is(:hover,[aria-expanded="true"]){color:var(--ink)}
+html.sx-on :is(body.sx-ads,#panePpcn) .sx-dates .sx-dmore-btn:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on .sx-dmore-btn i{font-style:normal;font-size:11px;line-height:1}
+html.sx-on .sx-dmore-pop{top:calc(100% + 6px);left:0;width:270px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:6px}
+html.sx-on .sx-dmore-list{display:flex;flex-direction:column;gap:2px}
+html.sx-on :is(body,#panePpcn) .sx-dmore-list>button{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;width:100%;height:36px;min-height:0;
+  margin:0;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;white-space:nowrap;box-shadow:none;cursor:pointer}
+html.sx-on :is(body,#panePpcn) .sx-dmore-list>button:hover:not(:disabled){background:var(--hover)}
+html.sx-on :is(body,#panePpcn) .sx-dmore-list>button:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on :is(body,#panePpcn) .sx-dmore-list>button[aria-checked="true"]{color:var(--brand-ink);font-weight:600}
+html.sx-on :is(body,#panePpcn) .sx-dmore-list>button:disabled{color:var(--faint);cursor:default}
+html.sx-on .sx-dmore-list small{font-size:12px;font-weight:400;color:var(--muted)}
+html.sx-on .sx-dmore-span{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 0;padding:8px 10px 4px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+/* the days in words */
+html.sx-on body.sx-ads .sx-dates .sx-when{flex:0 1 auto;min-width:0;margin-left:4px;font-size:13px;font-weight:400;line-height:18px;color:var(--muted);white-space:normal}
+html.sx-on body.sx-ads .sx-dates .sx-when b{font-weight:600;color:var(--ink)}
+html.sx-on body.sx-ads .sx-dates .sx-when.is-empty{display:none}
 html.sx-on body.sx-ads .sx-dates select{flex:none;width:auto;max-width:170px;height:var(--sx-ctl-h);min-height:var(--sx-ctl-h);margin:0}
 html.sx-on body.sx-ads .sx-dates input[type="date"]{flex:none;width:auto}
 /* Product Performance's row: the same buttons in the same look (its own are pills); its dates in words head the boxes under it (13.) */
@@ -429,8 +457,7 @@ html.sx-on body.sx-ads #panePpcn .sx-dates{position:relative;margin-top:6px}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchips{display:inline-flex;flex-wrap:wrap;align-items:stretch;gap:2px;padding:3px;border-radius:var(--r-ctl);
   background:color-mix(in srgb,var(--ink) 6%,var(--card))}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip{border-radius:var(--r-sm);color:var(--muted);background:transparent;cursor:pointer}
-html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:hover{color:var(--ink)}
-html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip[aria-pressed="true"]{background:var(--brand-bg);color:var(--brand-ink)}
+html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:not([aria-pressed="true"]):hover{color:var(--ink)}
 html.sx-on body.sx-ads #panePpcn .sx-dates .px-dchip:disabled{opacity:.6;cursor:default}
 html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar>.px-tb:only-child{flex:1 1 auto;min-width:0}
 html.sx-on body.sx-ads #panePpcn .px-rlabel{white-space:normal}
@@ -439,6 +466,7 @@ html.sx-on body.sx-ads #panePpcn .px-rlabel{white-space:normal}
 html.sx-on body.sx-ads #panePpcn .px-card:not(.px-toolbar){border:1px solid var(--card-line)}
 html.sx-on body.sx-ads #panePpcn .px-card:not(.px-toolbar):not(.px-flush):not(.px-clip){padding:var(--sx-pad)}
 html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard){padding:var(--sx-pad)}
+html.sx-on body.sx-ads #paneInvguard .ig-card.is-shut .ig-chead{border-bottom:0}
 html.sx-on body.sx-ads #paneYoy .yoy-sec{border:1px solid var(--card-line);border-radius:var(--r-card);padding:var(--sx-pad) var(--sx-pad) 0;box-shadow:var(--sh-1)}
 html.sx-on body.sx-ads #paneYoy :is(.sd-card,.sd-panel){padding:var(--sx-pad);border-radius:var(--r-card)}
 html.sx-on body.sx-ads #paneYoy .yoy-evcard{border:1px solid var(--card-line);border-radius:var(--r-card);padding:var(--sx-pad)}

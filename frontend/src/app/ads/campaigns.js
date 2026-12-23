@@ -11,9 +11,10 @@
  * adEntities: each brand's portfolio names and which portfolio each campaign is in), once per visit; while it is not written,
  * the page starts at the campaign level and says so in one line. A side run of ent writes side_adPortfolios (the test server):
  * read when adPortfolios is not there.
- * THE WINDOW (22 Dec 2026): 7 days and 30 days, both ending yesterday. 30 days used to be the settled report (days 8–37 ago), so
- * the latest week's spend was not on the page; it is now the nightly 30-day report. The next step of a search term is still
- * judged on the settled days, where the sales are final, as Search Term Analysis judges it.
+ * THE WINDOW (22 Dec 2026): Search Term Analysis's own (STA_WINS): 7, 14 and 30 days; under More, 60 days and 30 days to yesterday.
+ * 30 DAYS ENDS 8 DAYS BACK, so that all its sales are in ("final figures", said beside the dates); the others end yesterday. The
+ * 14- and 60-day reports are read only when one of them is picked (campsLate). The next step of a search term is judged on the
+ * 30 days whatever window is picked to yesterday, as Search Term Analysis judges it.
  *
  * Levels: a breadcrumb at the top (All portfolios › Portfolio › Campaign › Ad group › Target); a row's name is a real link one
  * level down (a click anywhere on the row follows it), the breadcrumb goes back up, and the level is in the address
@@ -24,14 +25,13 @@
  * with "Open in Search Term Analysis" as a real link (#st?brand=…&win=…&q=…). Download Excel: the level on screen (pkExport).
  * Main functions: ensureCamps, renderCamps, campsXlSpec. */
 
-// The page's state: brand ('ALL' | 'SP' | 'CPC'), window ('7' | '30'), the search, the sort, the page of rows, the level's keys
+// The page's state: brand ('ALL' | 'SP' | 'CPC'), window (a key of STA_WINS), the search, the sort, the page of rows, the level's keys
 // (address keys, see campsLevel), and adPortfolios as read (pf: the cache or null; pfFrom: which name answered; pfErr).
 const CAMPS = { brand: 'ALL', win: '30', q: '', sort: { k: 'sp', d: -1 }, pg: 0, path: {}, pf: null, pfFrom: '', pfErr: '', pfRead: false,
-  ix: null, ixKey: '', model: null, last: null };
-const CAMPS_WINS = [['7', '7 days'], ['30', '30 days']];
+  ix: null, ixKey: '', model: null, last: null, hold: false };
 const CAMPS_PF_NAMES = ['adPortfolios', 'side_adPortfolios'];
 // The figure columns, in the agreed order (after the name and the next step): [key, heading, tip].
-const CAMPS_FIGS = [['sp', 'Spend', 'Ad spend over the window'], ['s', 'Sales', 'Sales Amazon credits to the ads: within 7 days of the click on 7 days, within 30 days of it on 30 days (the Ads console shows 7-day, so 30 days reads a little higher here)'],
+const CAMPS_FIGS = [['sp', 'Spend', 'Ad spend over the window'], ['s', 'Sales', 'Sales Amazon credits to the ads within 7 days of the click, as the Ads console shows them (30 days to yesterday: within 30 days of it, so it reads a little higher)'],
   ['acos', 'ACoS', 'Spend ÷ sales, from the sums (never averaged)'], ['o', 'Orders', 'Orders Amazon credits to the ads'],
   ['cpc', 'CPC', 'Spend ÷ clicks'], ['cvr', 'CVR', 'Orders ÷ clicks'], ['i', 'Impressions', 'Times the ads were shown'], ['c', 'Clicks', 'Clicks on the ads']];
 
@@ -43,11 +43,21 @@ if (typeof PK_PAGES !== 'undefined') {
 }
 
 /* ---------- the data ---------- */
-// The window in use: the one picked, or 30 days while the 7-day report is not there.
-const campsWin = () => (CAMPS.win === '7' && staWinOn('7') ? '7' : '30');
-// The reports behind a window (search-terms.js STA_WINS): 30 days is the nightly report to yesterday, or the settled one while
-// that is not in.
-const campsSrc = k => (k === '30' && staWinOn('30y') ? '30y' : k);
+// Can this window be shown? 30 days always; the others once both their reports (search terms and targets) are in.
+const campsWinOn = k => k === '30' || (staWinOn(k) && !!(staWinCache(staWinDef(k).tg) || {}).d);
+// The window in use: the one picked, or 30 days while its reports are not there.
+const campsWin = () => (campsWinOn(CAMPS.win) ? CAMPS.win : '30');
+// 14 and 60 days are read when they are picked, not before (six big reports no other window needs: staMoreFor).
+const campsLate = k => (k === '14' || k === '60') && !campsWinOn(k) && ST.more !== 'done';
+// The reports came in, or failed (search-terms.js staWinBars): the page draws the window it waits for.
+function campsMoreIn() { if (CAMPS.hold) return; if (CAMPS.win === '14' || CAMPS.win === '60') renderCamps(); else campsWinDraw(); }
+async function campsMoreWait() {
+  staMoreFor();
+  CAMPS.hold = true;                                  // the loading screen, with the button picked already on
+  if (staHave()) { staLoadScreen('camp'); campsWinDraw(); }
+  await STA_MORE_P;
+  CAMPS.hold = false;
+}
 const campsBrands = () => (CAMPS.brand === 'ALL' ? ['SP', 'CPC'] : [CAMPS.brand]);
 // adPortfolios, once per visit (adPortfolios, else side_adPortfolios). A cache not written yet is not an error.
 let CAMPS_PF_LOADING = null;
@@ -77,11 +87,12 @@ const campsPfOf = b => (CAMPS.pf && CAMPS.pf.d && CAMPS.pf.d[b] && CAMPS.pf.d[b]
 function campsIx() {
   const win = campsWin(), brands = campsBrands();
   const key = [brands.join(','), win, ST.at, (ST.set || {}).at, (ST.tset || {}).at, (ST.rec || {}).at, (ST.trec || {}).at, (ST.ent || {}).at,
+    ((ST.wx || {})[staWinDef(win).st] || {}).at, ((ST.wx || {})[staWinDef(win).tg] || {}).at,
     (CAMPS.pf || {}).at, CAMPS.pfFrom].join('|');
   if (CAMPS.ix && CAMPS.ixKey === key) return CAMPS.ix;
   const by = {};
   brands.forEach(b => {
-    const st = staTermsOf(b, campsSrc(win)), tg = staTgtsOf(b, campsSrc(win));
+    const st = staTermsOf(b, win), tg = staTgtsOf(b, win);
     by[b] = { tg: tg.rows || [], st: st.rows || [], pf: campsPfOf(b), small: { n: st.dropped || 0, sp: st.dropSpend || 0 }, from: tg.from || st.from || '', to: tg.to || st.to || '' };
   });
   CAMPS.ix = campsIndex({ brands, by, name: staName });
@@ -91,12 +102,13 @@ function campsIx() {
   return CAMPS.ix;
 }
 // Search Term Analysis's model for the brand and window on screen (the next step of each search term), kept until the index
-// changes. On 30 days it is the settled window's ('30'): no negative is suggested on days whose sales are still coming in.
+// changes. On 30 days to yesterday it is the 30 days' ('30'): no negative is suggested on days whose sales are still coming in.
 // Its own model (STM) is put back, so that page is not made to build its model again.
+const campsNextWin = () => (campsWin() === '30y' ? '30' : campsWin());
 function campsModel() {
   if (CAMPS.model) return CAMPS.model;
   const keep = typeof STM !== 'undefined' ? STM : null;
-  try { CAMPS.model = staModel(CAMPS.brand, campsWin()); } catch (e) { CAMPS.model = { byKey: new Map(), err: String((e && e.message) || e) }; }
+  try { CAMPS.model = staModel(CAMPS.brand, campsNextWin()); } catch (e) { CAMPS.model = { byKey: new Map(), err: String((e && e.message) || e) }; }
   if (keep && keep !== CAMPS.model) STM = keep;
   return CAMPS.model;
 }
@@ -115,7 +127,7 @@ function campsFromHash(reset) {
   const h = adsKit(() => pkHashGet('camp')) || {};
   if (!reset && !Object.keys(h).length) return;
   CAMPS.brand = ['SP', 'CPC'].includes(h.brand) ? h.brand : 'ALL';
-  CAMPS.win = h.win === '7' ? '7' : '30';
+  CAMPS.win = STA_WINS.some(w => w.k === h.win) ? h.win : '30';
   CAMPS.q = h.q || '';
   const s = /^(\w+)(\.up)?$/.exec(h.sort || '');
   CAMPS.sort = s && (['name'].concat(CAMPS_FIGS.map(f => f[0]))).includes(s[1]) ? { k: s[1], d: s[2] ? 1 : -1 } : { k: 'sp', d: -1 };
@@ -140,6 +152,7 @@ async function ensureCamps() {
   if (!staHave()) renderCamps();
   await Promise.all([load.catch(e => { ST.loadErr = String((e && e.message) || e); }), campsPfLoad()]);
   staTitlesLater();
+  if (campsLate(CAMPS.win)) await campsMoreWait();   // a link to 14 or 60 days: the page opens on it
   renderCamps();
 }
 // Newer data behind the page (the backend's live updates): read again and redraw while it is open.
@@ -183,22 +196,28 @@ function campsAcosTone(b, f) {
   if (!fb) return '';
   return a <= fb.tgt ? 'good' : a > fb.be ? 'bad' : 'warn';
 }
-// The window as words: "30 days · settled 14 Oct – 12 Nov".
+// The window as words: "Last 7 days · 15 – 21 Dec · sales still coming in", "30 days · 14 Nov – 13 Dec · final figures".
 function campsWinTxt(IX) {
   const w = campsWin(), W = IX.win || {};
   const days = W.from ? staRange(W.from, W.to) : '';
-  return (w === '7' ? 'Last 7 days' : 'Last 30 days') + (days ? ' · ' + days : '') + (w === '7' ? ' · sales still coming in' : '');
+  const note = w === '7' ? 'sales still coming in' : W.from ? adsKit(() => adsFinalTxt(W.from, W.to)) : '';
+  return (w === '30' || w === '30y' ? staWinDef(w).t : 'Last ' + staWinDef(w).t) + (days ? ' · ' + days : '') + (note ? ' · ' + note : '');
 }
-// The date window's two buttons, each with its days; 7 days only once its report is in.
+// The date window's buttons, each with its days, and the days on screen in words beside them (ads/ads-dates.js). 7 days only once its
+// report is in; 14 and 60 days can be picked before they are read (campsLate).
 function campsWinDraw() {
   const el = $('campsWin');
   if (!el) return;
-  const on = campsWin();
-  el.innerHTML = CAMPS_WINS.map(([k, t]) => {
-    const can = k === '30' || staWinOn(k), D = can ? ['SP', 'CPC'].map(b => staTgtsOf(b, campsSrc(k))).find(x => x && x.from) : null;
-    const days = D ? adsKit(() => pkChipDates('calendar', D.from, D.to)) || '' : '';
-    return `<button type="button" class="segbtn${on === k ? ' on' : ''}" data-campswin="${k}" aria-pressed="${on === k}"${can ? '' : ' disabled title="No 7-day report yet"'}>${t}${days}</button>`;
+  const wait = !!CAMPS.hold && !campsWinOn(CAMPS.win), on = wait ? CAMPS.win : campsWin(), late = k => k === '14' || k === '60';
+  const daysOf = k => (campsWinOn(k) ? ['SP', 'CPC'].map(b => staTgtsOf(b, k)).find(x => x && x.from) : null);
+  el.innerHTML = STA_WINS.map(w => {
+    const k = w.k, can = campsWinOn(k), ask = campsLate(k) && ST.more !== 'busy' && staHave(), D = daysOf(k);
+    const days = D ? adsKit(() => pkChipDates(k === '30' ? 'settled' : 'calendar', D.from, D.to)) || '' : '';
+    const why = can || ask ? '' : late(k) && ST.more === 'busy' ? 'loading…' : late(k) ? 'coming soon' : 'not read yet';
+    return `<button type="button" class="segbtn${on === k ? ' on' : ''}" data-campswin="${k}"${w.more ? ` data-more="${w.more}"` : ''} aria-pressed="${on === k}"${why ? ` disabled title="${w.t}: ${why === 'coming soon' ? 'the backend has not written this report yet' : why}"` : ''}>${w.t}${days}${why ? `<small>${why}</small>` : ''}</button>`;
   }).join('');
+  const D = wait ? null : daysOf(on);
+  adsKit(() => adsWhen('campsWhen', D && D.from, D && D.to, { note: D && adsFinalTxt(D.from, D.to) }));
 }
 // The level's own columns, after the figures: [heading, cell(row) → html, value(row) for Excel, type].
 function campsCols(level) {
@@ -240,7 +259,7 @@ function campsCols(level) {
 // A search term's next step: Search Term Analysis's verdict and action, read from its model (null when it has none for it).
 function campsNext(r) {
   const M = campsModel(), m = M.byKey && M.byKey.get('t:' + r.b + '|' + r.agId + '|' + staLow(r.name));
-  const link = `<a class="camps-stlink" href="#st?${campsEsc(new URLSearchParams({ brand: r.b, win: campsWin(), q: r.name }).toString())}" title="Open this search term in Search Term Analysis${campsWin() === '30' ? ', on the settled 30 days the next step is judged on' : ''}">Open in Search Term Analysis →</a>`;
+  const link = `<a class="camps-stlink" href="#st?${campsEsc(new URLSearchParams({ brand: r.b, win: campsNextWin(), q: r.name }).toString())}" title="Open this search term in Search Term Analysis${campsNextWin() === '30' ? ', on the 30 days (final figures) the next step is judged on' : ''}">Open in Search Term Analysis →</a>`;
   if (!m) return { html: `<span class="sta-dash">Not judged</span>${link}`, txt: '' };
   const main = (m.badges || [])[0], act = (STA_ACTS.find(a => a[0] === staActOf(m)) || ['', 'No change'])[1];
   const why = String(m.hold || m.ev || '').replace(/<[^>]+>/g, '').trim();
@@ -403,9 +422,9 @@ function renderCamps() {
     $('campsCrumbs').innerHTML = campsCrumbsHtml(L);
     $('campsTitle').textContent = 'No ad figures';
     $('campsSub').textContent = '';
-    const fix = [campsWin() === '7' ? '<button type="button" class="sta-btn sm" data-campswin="30">Show 30 days</button>' : '',
+    const fix = [campsWin() !== '30' ? '<button type="button" class="sta-btn sm" data-campswin="30">Show 30 days</button>' : '',
       CAMPS.brand !== 'ALL' ? '<button type="button" class="sta-btn sm" data-campsbrand="ALL">Show both brands</button>' : ''].filter(Boolean).join(' ');
-    body.innerHTML = `<tbody><tr><td>${pkEmpty(`No keyword or target figures for ${CAMPS.brand === 'ALL' ? 'either brand' : staBrandName(CAMPS.brand)} in ${campsWin() === '7' ? 'the last 7 days' : 'the last 30 days'}.`, fix)}</td></tr></tbody>`;
+    body.innerHTML = `<tbody><tr><td>${pkEmpty(`No keyword or target figures for ${CAMPS.brand === 'ALL' ? 'either brand' : staBrandName(CAMPS.brand)} in ${campsWin() === '30' ? 'these 30 days' : 'the last ' + staWinDef(campsWin()).t}.`, fix)}</td></tr></tbody>`;
     adsKit(() => pkHashSet('camp', campsQuery()));
     return;
   }
@@ -435,7 +454,7 @@ function campsXlSpec() {
     .concat(cols.filter(c => c[0] !== 'Brand').map(c => [c[0], T[c[3]] || 'text', x => (x.kind === 'rest' ? null : c[2](x))])), list);
   const W = IX.win || {};
   return { page: 'Campaigns', brand: CAMPS.brand === 'ALL' ? 'Both brands' : staBrandName(CAMPS.brand), from: W.from || '', to: W.to || '',
-    winNote: campsWin() === '7' ? 'last 7 days, sales still coming in' : campsSrc('30') === '30y' ? 'last 30 days to yesterday, 30-day sales' : 'settled 30 days (days 8-37 ago)',
+    winNote: campsWin() === '30' ? 'final figures (days 8-37 ago)' : campsWin() === '30y' ? 'last 30 days to yesterday, 30-day sales' : `last ${staWinDef(campsWin()).t}, ${(W.from && adsKit(() => adsFinalTxt(W.from, W.to))) || 'sales still coming in'}`,
     sources: [['ad reports', ST.at || ''], ['Amazon\'s record (adEntities)', (ST.ent || {}).at || ''], ['portfolios', (CAMPS.pf || {}).at || '']],
     filters: [['Level', L.crumbs.map(c => c.name).join(' › ')], ['Search', CAMPS.q]],
     totals: [['Spend', L.total.sp, 'money'], ['Sales', L.total.s, 'money'], ['Orders', L.total.o, 'int'], ['Clicks', L.total.c, 'int'], ['Impressions', L.total.i, 'int']],
@@ -455,7 +474,12 @@ adsKit(() => pkExportReg('camp', campsXlSpec));
     const t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
     const w = t.closest('[data-campswin]');
-    if (w && !w.disabled) { CAMPS.win = w.dataset.campswin; CAMPS.pg = 0; renderCamps(); return; }
+    if (w && !w.disabled) {
+      CAMPS.win = w.dataset.campswin;
+      CAMPS.pg = 0;
+      if (campsLate(CAMPS.win)) campsMoreWait().then(() => { if (!$('paneCamp').classList.contains('hide')) renderCamps(); }); else renderCamps();
+      return;
+    }
     const b = t.closest('[data-campsbrand]');
     if (b) { CAMPS.brand = b.dataset.campsbrand; CAMPS.pg = 0; renderCamps(); return; }
     const s = t.closest('[data-campssort]');

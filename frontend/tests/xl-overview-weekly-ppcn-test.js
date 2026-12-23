@@ -483,8 +483,8 @@ function yoySandbox(now) {
     O.run('STM = null; renderTrends(); ADSH.draw()');
     for (let i = 0; i < 20; i++) await tick();
     const seg = O.els.tRangeSeg.innerHTML;
-    ok('the range row: the eight ranges in order, each a chip with its own days (or off, saying why)', (seg.match(/<button/g) || []).length === 8
-      && ['Yesterday', '7 days', '14 days', '30 days', '60 days', 'Last full week', 'This month', '13 weeks'].every((t, i, a) => i === 0 || seg.indexOf('>' + t) > seg.indexOf('>' + a[i - 1])) && /data-trange="7"[^>]*>7 days<small class="pk-chipd">calendar /.test(seg), seg.slice(0, 300));
+    ok('the range row: the eight ranges in order, then Last month, each a chip with its own days (or off, saying why)', (seg.match(/<button/g) || []).length === 9
+      && ['Yesterday', '7 days', '14 days', '30 days', '60 days', 'Last full week', 'This month', '13 weeks', 'Last month'].every((t, i, a) => i === 0 || seg.indexOf('>' + t) > seg.indexOf('>' + a[i - 1])) && /data-trange="7"[^>]*>7 days<small class="pk-chipd">calendar /.test(seg), seg.slice(0, 300));
     O.run(`tRangePick('13w')`);
     ok('…"13 weeks" picked: the period is Week, the stretch 13, and it is the visit\'s range for the other Ads pages', O.run('T_GRAN') === 'week' && String(O.els.tSpan.value) === '13' && O.run('pkRangeGet()') === '13w' && O.run('tRangeKey()') === '13w');
     O.run(`tRangePick('7')`);

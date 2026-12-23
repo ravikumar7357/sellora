@@ -353,8 +353,10 @@ const ADSX = (() => {
         : 'no ad figures in this span') + (scopeTxt ? ' · ' + scopeTxt : '');
       const cap = esc(r.ad && !adAny ? 'no ad figures in this span' : pill ? vsTxt(c) : tSpanName(keys.length));
       // The newest day's ad sales are not final: Amazon credits a sale to the day of the click, for days after it.
-      const soon = one && b.k === 'adSales' && v != null
-        ? '<div class="adx-note"><span class="adx-chip" title="Amazon keeps adding sales to earlier clicks for about a week, so this figure still grows (and ACoS still falls)">still coming in</span></div>' : '';
+      // (in a longer range only its last week is: the tip says so; the words stay short, so no box cuts them)
+      const late = b.k === 'adSales' && v != null ? adsKit(() => adsFinalTxt(sh.from, tKeyEnd(covered[covered.length - 1]))) : '';
+      const soon = late && late !== 'final figures'
+        ? `<div class="adx-note"><span class="adx-chip" title="${late === 'still coming in' ? '' : 'The newest days are not final yet. '}Amazon keeps adding sales to earlier clicks for about a week, so this figure still grows (and ACoS still falls)">still coming in</span></div>` : '';
       // The ACOS box names the campaigns' break-even once Campaign performance has worked it out (last 30 days).
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
@@ -370,7 +372,7 @@ const ADSX = (() => {
     // The change's two stretches, by name; and, when the sales figures stop early, where — so a part week is never read as a fall.
     const cv = cS || cA, names = cv ? ` (${esc(daysTxt(cv.now))} against ${esc(daysTxt(cv.was))})` : '';
     const chg = one ? `the coloured change is against the same day last week (${esc(tWeekday(keys[0]))} against ${esc(tWeekday(sdShift(keys[0], -7)))})`
-      : cv ? `the coloured change is this range against ${rg.mtd ? 'the same days of last month' : 'the one just before it'}${names}`
+      : cv ? `the coloured change is this range against ${rg.mtd ? 'the same days of last month' : rg.lm ? 'the month before it' : 'the one just before it'}${names}`
         : 'no coloured change: the days before this range are not all held';
     const behind = SALES_END && SALES_END < sdShift(sdToday(), -1) ? SALES_END : '';
     const adChip = adAny && !adAll ? ` · <span class="adx-chip adx-adcover" title="The ad figures (spend, ad sales, ACoS, TACoS, ROAS, organic share, clicks) cover ${covered.length} of the ${esc(span(keys.length))} in view">${covered.length} of ${esc(span(keys.length))}</span> with ad figures` : '';

@@ -16,7 +16,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 const same = (name, ours, theirs) => ok(name, JSON.stringify(ours) === JSON.stringify(theirs), `Inventory Guard ${JSON.stringify(ours)} ≠ source ${JSON.stringify(theirs)}`);
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
-const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
+const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
   'ads/ppc-history.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'sales/sales-insight.js', 'inventory/inventory-age.js', 'ads/inv-guard.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 
@@ -249,10 +249,24 @@ if (require.main === module) (async () => {
   ok('…"Back to real data" drops the demo stores', Dm.run('IG.demoS') === null && Dm.run('IG.demo') === false);
 
   console.log('== 5. the page and its wiring ==');
+  // The lists are closed until one is opened, one at a time (22 Dec 2026): every card's list in turn, its two smaller ones open too.
+  const LISTS = ['oos', 'fc', 'low', 'back', 'ready', 'over', 'camp'];
+  const openAll = X => LISTS.map(k => { X.run(`IG.list = 'SP|${k}'; IG.sub = { 'SP|${k}|nospend': true, 'SP|${k}|idle': true }; renderInvGuard();`); return X.els.igMain.innerHTML; }).join('');
   const R = app();
   fixture(R);
   R.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
-  const H = R.els.igMain.innerHTML;
+  const H0 = R.els.igMain.innerHTML;
+  ok('every list starts closed: the seven cards with their counts and "Show list", not one product drawn', LISTS.every(k => H0.includes(`data-igcard="${k}"`)) && !/data-igitem=/.test(H0) && !/aria-expanded="true"/.test(H0)
+    && /data-iglist="SP\|oos" aria-expanded="false">Show list</.test(H0), (H0.match(/data-igitem="[^"]*"/g) || []).slice(0, 3));
+  ok('…and no buttons for a whole card whose products are not on screen', !/data-pkid="igc:/.test(H0));
+  R.run(`IG.list = 'SP|oos'; renderInvGuard();`);
+  const H1 = R.els.igMain.innerHTML, partOf = (h, k) => { const i = h.indexOf(`data-igcard="${k}"`), j = h.indexOf('data-igcard=', i + 12); return h.slice(i, j < 0 ? undefined : j); };
+  ok('one opened: its products and "Hide list"; the others stay closed', /data-igitem="B0A1"/.test(partOf(H1, 'oos')) && /aria-expanded="true">Hide list</.test(partOf(H1, 'oos')) && LISTS.slice(1).every(k => !/data-igitem=/.test(partOf(H1, k))));
+  R.run(`IG.list = ''; IG.box = 'low'; renderInvGuard();`);
+  ok('a box or Show chip picked opens that card\'s list', /data-igitem="B0A2"/.test(R.els.igMain.innerHTML) && !/data-igcard="oos"/.test(R.els.igMain.innerHTML));
+  R.run(`IG.box = ''; renderInvGuard();`);
+  ok('…and with "All" again every list is closed', !/data-igitem=/.test(R.els.igMain.innerHTML));
+  const H = openAll(R);
   ok('boxes, the seven cards, the forecast, the product table', ['Out of stock &amp; advertised', 'Low cover', 'In FC transfer', 'Ready to advertise', 'Back in stock', 'Overstock', 'Spend at risk'].every(w => H.includes(w))
     && /Campaign safety/.test(H) && /Next 14 days/.test(H) && /data-igsort="cover"/.test(H));
   // (redesign) each recommendation carries its own buttons; the selection bar only after the person ticks something
@@ -261,7 +275,7 @@ if (require.main === module) (async () => {
     /data-pkact="review" data-pkid="ig:oos\|B0A1"/.test(H) && /data-pkact="apply" data-pkid="ig:oos\|B0A1" disabled>🔒 Apply to Amazon/.test(H) && /🔒 Apply locked: waiting for/.test(H)
     && /data-pkact="bulk" data-pkid="ig:oos\|B0A1"/.test(H) && /pk-what">Pause 1 ad/.test(H));
   ok('changes there but none ticked (S10: a deal in 3 days): "Choose changes" opens them, saying why', /data-igchoose="oos\|B0A10"/.test(H) && /Deal starts 5 Dec: check stock before pausing/.test(H));
-  R.run(`IG.open['oos|B0A10'] = true; renderInvGuard();`);
+  R.run(`IG.list = 'SP|oos'; IG.open['oos|B0A10'] = true; renderInvGuard();`);
   ok('…its change list opens (and stays open when the page draws again)', /<details class="ig-dd" open data-igdd="oos\|B0A10"/.test(R.els.igMain.innerHTML));
   ok('the selection bar stays hidden with the default ticks (no "820 ticked")', R.els.igSel.classList.contains('hide'));
   R.run(`IG.ticks['stk:pause-ad:AG1:S1'] = false; IG.touched = true; renderInvGuard();`);
@@ -283,8 +297,8 @@ if (require.main === module) (async () => {
   const C5 = app();
   fixture(C5, { stockH: 30 });
   C5.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
-  ok('a card offering no action: one banner saying why and what fixes it ("Refresh the stock in Listing Health"), its products folded', /No action offered here now:<\/b> Stock data is 30 h old/.test(C5.els.igMain.innerHTML)
-    && /data-iggo="health"/.test(C5.els.igMain.innerHTML) && /waiting for the fix above/.test(C5.els.igMain.innerHTML));
+  ok('a card offering no action: one banner saying why and what fixes it ("Refresh the stock in Listing Health"), its products folded', openAll(C5) && /No action offered here now:<\/b> Stock data is 30 h old/.test(C5.els.igMain.innerHTML)
+    && /data-iggo="health"/.test(C5.els.igMain.innerHTML) && /waiting for the fix above/.test(openAll(C5)));
   const C6 = app();
   fixture(C6);
   C6.run(`VI.data.stock.SP.at = ''; $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
@@ -296,8 +310,8 @@ if (require.main === module) (async () => {
   many.run(`for (let i = 0; i < 12; i++) IG_M = null; const base = ST.ag.SP.rows.find(r => r.a === 'B0A1');
     for (let i = 0; i < 12; i++) { const a = 'B0Z' + i, s = 'SZ' + i; VI.data.stock.SP.m[s] = 0; VI.data.stock.SP.rsv[s] = [0, 0]; VI.data.stock.SP.skuOf[a] = [s]; WDAY.rows[a] = WDAY.rows.B0A1; WEEKLY.rows[a] = { brand: 'SP', weeks: {} };
       ST.ag.SP.rows.push(Object.assign({}, base, { a, sku: s, ag: 'AGZ' + i, cid: 'CPZ' + i })); ST.ent.d.SP.cp['CPZ' + i] = ['Ridhi · Z' + i, 'ENABLED', 10]; ST.ent.d.SP.ag['AGZ' + i] = ['CPZ' + i, 'g', 0.5, 'ENABLED']; }
-    for (const k in STA_ENTX) delete STA_ENTX[k]; $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
-  ok('a long card shows 8, then "Show more" (paged, never 600 at once)', ((many.els.igMain.innerHTML.match(/data-pkact="bulk" data-pkid="ig:oos\|/g) || []).length + (many.els.igMain.innerHTML.match(/data-igchoose="oos\|/g) || []).length) === 8 && /data-igmore="oos"/.test(many.els.igMain.innerHTML));
+    for (const k in STA_ENTX) delete STA_ENTX[k]; $('paneInvguard').classList.remove('hide'); IG.loaded = true; IG.list = 'SP|oos'; renderInvGuard();`);
+  ok('a long list opens on 10, then "Show … more" (paged, never 600 at once)', ((many.els.igMain.innerHTML.match(/data-pkact="bulk" data-pkid="ig:oos\|/g) || []).length + (many.els.igMain.innerHTML.match(/data-igchoose="oos\|/g) || []).length) === 10 && /data-igmore="oos"/.test(many.els.igMain.innerHTML));
   const Q = app();
   Q.run(`location.search = '?demo=1'; $('paneInvguard').classList.remove('hide'); ensureInvGuard();`);
   ok('the test link ?demo=1 opens the page on its demo data', Q.run('IG.demo') === true);
@@ -330,7 +344,7 @@ if (require.main === module) (async () => {
   const K = app();
   fixture(K);
   K.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
-  const KH = K.els.igMain.innerHTML;
+  const KH = openAll(K);
   ok('each recommendation opens its details: a "Details" link, and a click on the item itself (data-igitem)', /data-igitem="B0A2"/.test(KH) && /data-igopen="B0A2">Details</.test(KH) && /data-igitem="cp:CP1"/.test(KH));
   ok('…and shows its product the one way: ASIN linked to amazon.com/dp, SKU, copy buttons', /href="https:\/\/www\.amazon\.com\/dp\/B0A2" target="_blank"/.test(KH) && /data-pkcopy="S2"/.test(KH));
   K.run(`igDrawerOpen('B0A2')`);
@@ -360,6 +374,7 @@ if (require.main === module) (async () => {
   Z.run(`Object.keys(WDAY.rows.B0A9.days).forEach(d => { WDAY.rows.B0A9.days[d].spend = 0; WDAY.rows.B0A9.days[d].adSales = 0; });
     Object.keys(WDAY.rows.B0A1.days).forEach(d => { WDAY.rows.B0A1.days[d].u = 0; WDAY.rows.B0A1.days[d].rev = 0; });
     WDAY.rows.B0A10.days[Object.keys(WDAY.rows.B0A10.days).pop()].spend = 50; PX_MEMO = new Map(); $('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
+  Z.run(`IG.list = 'SP|oos'; IG.sub = { 'SP|oos|nospend': true }; renderInvGuard();`);
   const ZH = Z.els.igMain.innerHTML, oosCard = ZH.slice(ZH.indexOf('data-igcard="oos"'), ZH.indexOf('data-igcard=', ZH.indexOf('data-igcard="oos"') + 5));
   const order = [...oosCard.matchAll(/data-igitem="(B0A\d+)"/g)].map(m => m[1]);
   ok('card 1 sorted by 7-day ad spend (S10 $64 before S1 $0 spend… S1 has spend, S9 none)', order.indexOf('B0A10') < order.indexOf('B0A1'), order);
@@ -496,6 +511,10 @@ if (require.main === module) (async () => {
     const main = G.els.igMain.innerHTML;
     ok('"Both brands": Ridhi\'s part, then Cotton Print Club\'s, each with its own boxes and table', /<section class="ig-bsec" data-igb="SP"><h3 class="ig-bh">Ridhi<\/h3>/.test(main) && /<section class="ig-bsec" data-igb="CPC"><h3 class="ig-bh">Cotton Print Club<\/h3>/.test(main)
       && main.indexOf('data-igb="SP"') < main.indexOf('data-igb="CPC"') && (main.match(/ig-bsec/g) || []).length === 2);
+    G.run(`IG.list = 'CPC|oos'; renderInvGuard();`);
+    ok('…a list opened in Cotton Print Club\'s part is that brand\'s alone, and opening it does not leave "Both brands"', (() => { const h = G.els.igMain.innerHTML, at = h.indexOf('data-igb="CPC"'); return G.run('IG.brand') === 'ALL' && !/data-igitem=/.test(h.slice(0, at)) && /data-igitem="B0A1"/.test(h.slice(at)); })()
+      && G.run(`igBothRoute`)({ target: { closest: s => (s === '[data-igb]' ? { dataset: { igb: 'CPC' } } : /data-iglist/.test(s) ? {} : null) } }) === false);
+    G.run(`IG.list = ''; renderInvGuard();`);
     ok('…the filter row counts both (the boxes added up, every product)', G.run(`IG_M.b`) === 'ALL' && G.run(`IG_M.boxes.oos`) === sp.boxes.oos + cpc.boxes.oos && G.run(`IG_M.boxes.risk`) === sp.boxes.risk + cpc.boxes.risk
       && G.run(`IG_M.products.length`) === sp.n + cpc.n, JSON.stringify([G.run('IG_M.boxes'), sp.boxes, cpc.boxes]));
     ok('…nothing ticked or offered for both at once (each brand acts in its own account)', G.run(`igTicked().length`) >= 0 && /0 ticked/.test(G.els.igSel.innerHTML) || G.els.igSel.classList.contains('hide'));

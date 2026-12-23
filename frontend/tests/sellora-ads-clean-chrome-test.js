@@ -149,12 +149,16 @@ let H = null;
   const ig = async () => {
     await open('invguard', 8000);
     await ev(`document.getElementById('igDemoBtn').click()`);
-    await until(`document.querySelectorAll('#igMain .pk-apply').length > 3`, 9000, 'the demo lists on Inventory Guard');
+    // the lists are closed until one is opened (inv-guard.js): the demo's longest list has three products, each with its locked button
+    await until(`document.querySelectorAll('#igMain [data-iglist]').length > 0`, 9000, 'the demo cards on Inventory Guard');
+    await until(`(() => { const n = () => document.querySelectorAll('#igMain .pk-apply').length;
+      for (const k of [...document.querySelectorAll('#igMain [data-iglist]')].map(b => b.dataset.iglist)) { if (n() > 2) break; const b = document.querySelector('#igMain [data-iglist="' + k + '"][aria-expanded="false"]'); if (b) b.click(); }
+      return n() > 2; })()`, 9000, 'a demo list with its buttons on Inventory Guard');
     await sleep(500);
     return ev(`(() => { const v = s => [...document.querySelectorAll('#igMain ' + s)].filter(e => e.getClientRects().length > 0).length; return { drawn: document.querySelectorAll('#igMain .pk-apply').length, apply: v('.pk-apply'), why: v('.pk-locked'), review: v('[data-pkact="review"]'), bulk: v('[data-pkact="bulk"]') }; })()`);
   };
   const L = await ig();
-  ok(`Inventory Guard (demo data): ${L.drawn} locked Apply buttons drawn by the page, none shown, nor the "Apply locked" lines; Send to review and Add to bulk file are`, L.drawn > 3 && L.apply === 0 && L.why === 0 && L.review > 3 && L.bulk > 3, L);
+  ok(`Inventory Guard (demo data): ${L.drawn} locked Apply buttons drawn by the page, none shown, nor the "Apply locked" lines; Send to review and Add to bulk file are`, L.drawn > 2 && L.apply === 0 && L.why === 0 && L.review > 2 && L.bulk > 2, L);
   await shot('clean-invguard-demo');
   await click('.sx-help-btn');
   await sleep(250);
@@ -171,7 +175,7 @@ let H = null;
   MODE.store = { 'config/adsApply': { on: true, route: true, dryRun: true } };
   await reload('trends');
   const U = await ig();
-  ok('Apply switched on (config/adsApply): the same buttons are on the page again, nothing changed in the layout', U.drawn > 3 && U.apply > 3 && U.why === 0, U);
+  ok('Apply switched on (config/adsApply): the same buttons are on the page again, nothing changed in the layout', U.drawn > 2 && U.apply > 2 && U.why === 0, U);
   await click('.sx-help-btn');
   await sleep(250);
   ok('…and the ⓘ no longer says they are hidden', await ev(`!/buttons are hidden/.test(document.querySelector('#paneInvguard .sx-dr-help').textContent)`));

@@ -470,6 +470,9 @@ function yoyFillPick(H, T) {
 function yoyRenderPeriod(V, tot, lySame, lyDay) {
   $('paneYoy').dataset.period = YOY_PERIOD;
   if (!['month', 'quarter'].includes(YOY_PERIOD)) $('yoyPick').hidden = true;
+  // the dates in words beside the buttons (ads/ads-dates.js): the day or the period on screen and the days of last year it is against
+  const says = (a, z, la, lz) => adsKit(() => adsWhen('yoyWhen', a, z, { was: { from: la, to: lz } }));
+  says(YOY_PERIOD === 'day' ? V.day : '', V.day, V.ly, V.ly);
   if (YOY_PERIOD === 'day') return;
   if (YOY_PERIOD === 'products') { yoyRenderProducts(); return; }
   const H = YOY_HIST, amzK = V.keys, T = V.day;
@@ -480,6 +483,7 @@ function yoyRenderPeriod(V, tot, lySame, lyDay) {
   const lyDate = d => { const y = Number(d.slice(0, 4)) - 1, md = d.slice(5) === '02-29' ? '02-28' : d.slice(5); return y + '-' + md; };
   const PR = yoyPeriodRange(YOY_PERIOD, T, YOY_PICK[YOY_PERIOD]), start = PR.start, end = PR.end, live = PR.today;
   const lyOf = d => (PR.sameWeekday ? sh(d, -364) : lyDate(d));
+  says(start, end, lyOf(start), lyOf(end));
   // The whole days of the period; the day on view, when it is in it, is added from its live figures below.
   const days = []; for (let d = start; d <= end; d = sh(d, 1)) if (d !== T) days.push(d);
   if (!live) tot = yoyZero();
