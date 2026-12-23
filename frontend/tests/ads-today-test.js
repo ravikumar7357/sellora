@@ -153,6 +153,21 @@ if (require.main === module) (async () => {
     await L.run('mkLoad()');
     await L.run(`mkPut('snooze', [{ page: 'st', key: 'three', brand: 'SP', label: 'three' }])`);
     ok('the shared store refuses: kept in this browser, and said', L.run(`!!mkOf('st', 'three')`) && /"three"/.test(ls.adsMarks || '') && /Kept in this browser only/.test(L.els.pkToast ? L.els.pkToast.innerHTML + L.els.pkToast.textContent : '') , [ls, L.els.pkToast && L.els.pkToast.innerHTML]);
+    // an Undo that could not be saved goes before the older shared mark, also after a reload
+    let shut = false;
+    const st2 = {}, ls2 = {}, P = app({ store: st2, ls: ls2, refuse: () => shut });
+    await P.run('mkLoad()');
+    await P.run(`mkPut('snooze', [{ page: 'st', key: 'four', brand: 'SP', label: 'four' }])`);
+    await new Promise(r => setTimeout(r, 5));
+    shut = true;
+    await P.run(`mkUndo([mkId('st', 'four')])`);
+    const P2 = app({ store: st2, ls: ls2 });
+    await P2.run('mkLoad()');
+    ok('an Undo kept in this browser goes before the older shared mark', !!st2['history/adsmarks'] && P2.run(`!mkOf('st', 'four')`), [st2, ls2]);
+    // pressed while the marks are still being read
+    const Q = app({ store: {} });
+    await Q.run(`(() => { const p = mkLoad(); mkPut('dismiss', [{ page: 'st', key: 'five', brand: 'SP', label: 'five' }]); return p; })()`);
+    ok('put away while the marks are being read: it stays away', Q.run(`!!mkOf('st', 'five')`));
   }
 
   console.log('\n== SUMS: the order, the 15, the money ==');
