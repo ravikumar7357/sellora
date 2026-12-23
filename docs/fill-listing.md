@@ -311,22 +311,31 @@ at most; the backend answers the pages meanwhile. If the server is ever short of
 
 **Switch it on, on the droplet** (any time of day, after the deploy that holds this code):
 
-1. A look first, if you like (a side copy only, the pages do not change): `sudo /opt/sellora/sellora adsjobs today --reset`. It says how many
-   reads, seconds and MB it took.
+1. **A look first, always** (a side copy only, the pages do not change): `sudo /opt/sellora/sellora adsjobs today --reset`. It must end with
+   `done` and say how many reads, seconds and MB it took. It is the one thing that shows that the server may read the saved targets, snoozes and
+   review list in this database. If it says an error instead, stop here: nothing has changed.
 2. Add both names to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (this line does nothing when they are there already):
    ```
    sudo grep -q '^MIRROR_SKIP=.*adTodayList' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,adTodayList,adReadyWords/' /opt/sellora/.env
+   sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
    ```
+   The second line shows it: **both names must be at its end**. (Nothing shown: there is no such line in the file, so add one by hand.)
 3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
-4. `sudo /opt/sellora/sellora adsjobs status`: `today` says `LIVE`, and within 40 minutes `made …`. (`WAITING … the page's files are not in this
+4. `sudo /opt/sellora/sellora adsjobs status`: `today` says `LIVE`, and within an hour `made …` (after a restart every report counts as new
+   once, and it waits until none has come for 30 minutes). To have it at once: `sudo /opt/sellora/sellora adsjobs today --reset`. (`WAITING … the page's files are not in this
    image`: the backend was built without them. Run "Sellora — deploy TEST" again.)
 
 **When the pages use it:** only a list made in the last 36 hours, by the same version of the page and for the target ACoS and break-even saved now, and that
-reads as it should. Lists made with unit costs (Profit & Margin) open only for accounts that may see those: the Profit or Audit right, or an admin. After a deploy that changes the page, the old lists are left out until the next look has made new ones (about 10 minutes). In
+reads as it should. Lists made with unit costs (Profit & Margin) open only for accounts that may see those: the Profit or Audit right, or an admin.
+After a deploy that changes the page, the old lists are left out until new ones are made (within an hour, or at once with the command in step 4). In
 every other case the pages work as before. On Today, a newer list that a person's visit made comes first.
 
-**Kill switch:** take the two names out of `MIRROR_SKIP` and restart as in step 3. The pages stop using the last lists after 36 hours, or
-at once after the next deploy that changes the page.
+**Kill switch:** take the two names out again, look, and restart as in step 3:
+```
+sudo sed -i 's/,adTodayList,adReadyWords//' /opt/sellora/.env
+sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+```
+The pages stop using the last lists after 36 hours, or at once after the next deploy that changes the page.
 
 ## Switch day (old Sellora turned off)
 

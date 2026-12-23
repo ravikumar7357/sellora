@@ -187,6 +187,15 @@ if (require.main === module) (async () => {
     ok('…live', J(C, 'TDY.st') === 'ready' && !WAIT(C) && !/disabled/.test(TDY(C).replace(/data-tdychip="\w*" aria-pressed="false" disabled/g, '')));
   }
   {
+    // the backend never answers about the night's list: the menu's count and the Overview's card go on without it
+    const waits = [], C = open({ files2: ['ads/ads-cards.js'], globals: { setTimeout: (f, ms) => { waits.push(ms); return setTimeout(f, 0); } } });
+    C.run('NITE.today.p = new Promise(() => {}); NITE.today.t = Date.now();');
+    await C.run('niteSoon(\'today\')');
+    ok('the backend never answers about it: who can do without it waits three seconds, no longer', waits.join() === '3000', waits);
+    ok('…that is the count in the menu and the Overview\'s card; no page waits for its answer', ['today.js', 'ads-cards.js', 'builder.js'].every(f => !/await niteLoad|await Promise\.all\(\[niteLoad/.test(fs.readFileSync(path.join(FRONT, 'src/app/ads', f), 'utf8')))
+      && /niteSoon\('today'\)/.test(fs.readFileSync(path.join(FRONT, 'src/app/ads/ads-cards.js'), 'utf8')) && !/niteLoad\(/.test(fs.readFileSync(path.join(FRONT, 'src/app/ads/ads-cards.js'), 'utf8')));
+  }
+  {
     // an account with one brand
     const one = await today({ night: N, hold: true, brands: ['CPC'], vals: { tdyBrand: 'CPC' } });
     ok('an account with one brand opens on that brand\'s list, and its menu counts that', strip(TDY(one)).startsWith(`${N.adTodayList.b.CPC.list.length} things`) && one.badge.n === N.adTodayList.b.CPC.list.length, [strip(TDY(one)).slice(0, 60), one.badge]);
@@ -392,6 +401,9 @@ if (require.main === module) (async () => {
     fs.writeFileSync(path.join(dir, 'scripts', 'night-run.js'), 'process.exit(7);');
     e = ''; await runPage({ dir, answer: async () => null }).catch(y => { e = y.message; });
     ok('one that breaks off says so', /ended early \(7\)/.test(e), e);
+    fs.writeFileSync(path.join(dir, 'scripts', 'night-run.js'), 'process.kill(process.pid, \'SIGKILL\');');
+    e = ''; await runPage({ dir, answer: async () => null }).catch(y => { e = y.message; });
+    ok('…one that the server ends for want of memory says that', /short of memory \(SIGKILL\)/.test(e), e);
     fs.rmSync(dir, { recursive: true });
     // an account of about the real size
     const big = grow(richer(), 650), t0 = Date.now(), b = await runPage({ dir: pageDir(), answer: answers(big, clone(STOCK)) }), n = big.stSettled.d.SP.rows.length + big.stSettled.d.CPC.rows.length;

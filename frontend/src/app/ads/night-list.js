@@ -88,6 +88,8 @@ function niteLoad(k) {
   return (N.p = Promise.resolve(niteV() && onNewBackend('cache=' + N.name) ? baCallNet({ cache: N.name }) : null)
     .then(r => { N.d = (r && r.data) || null; }, () => { N.d = null; }));
 }
+// The same for a page that can do without it: a few seconds at most, should the backend not answer.
+const niteSoon = k => Promise.race([niteLoad(k), new Promise(r => setTimeout(r, 3000))]);
 /** Wait for this before asking for the reports: the night's list is on its way then. A browser lets only six reads of one server go at a time, and behind
  *  the reports it would come when they do. It costs them nothing: they wait for the backend's address as well (baApiWait), and this is over with it. */
 const niteAhead = () => (!NITE.made && niteV() && onNewBackend('cache=' + NITE.today.name) ? baApiWait() : Promise.resolve());

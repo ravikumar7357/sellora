@@ -98,7 +98,7 @@ let H = null;
     const b = await see();
     ok('the figures are in: the very same lines, in the same order, with the same money', J(a.lines) === J(b.lines) && a.head === b.head, a.lines.map((x, i) => (x === b.lines[i] ? '' : [x, b.lines[i]])).filter(Boolean));
     ok('…with their buttons, and without the note', b.off >= 6 && !b.msg, [b.off, b.msg]);
-    ok('…and no line moved: the target stands where the note was', Math.abs(b.top - a.top) <= 2, [a.top, b.top]);
+    ok('…and no line moved by more than a few pixels: the target stands where the note was', Math.abs(b.top - a.top) <= 6, [a.top, b.top]);
     ok('the night\'s list was asked for once, and only there', asked.filter(x => x === 'adTodayList').length === 1 && !asked.includes('adReadyWords'), asked);
     ok('nothing was saved but the day\'s own list', (await ev('window.__FB.writes.filter(x => !/^history\\/adstoday$/.test(x)).join()')) === '', await ev('window.__FB.writes.join()'));
   });

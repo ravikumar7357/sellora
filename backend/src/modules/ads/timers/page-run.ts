@@ -55,7 +55,9 @@ export function runPage(o: { dir: string; answer: PageAnswer; tz?: string; timeo
     }
     child.stderr?.on('data', (b: Buffer) => { said = (said + b.toString('utf8')).slice(-2000); });
     child.on('error', e => fail('could not start: ' + e.message));
-    child.on('exit', (code, sig) => fail(/heap out of memory|heap limit/i.test(said) ? 'it needed more memory than its limit' : 'ended early (' + (sig ?? code) + ')' + (said.trim() ? ': ' + said.trim().split('\n').slice(-1)[0]!.slice(0, 200) : '')));
+    // (SIGKILL that is not ours, which has said its reason by then: the machine or its container ran out of memory, and this process is the first to go)
+    child.on('exit', (code, sig) => fail(/heap out of memory|heap limit/i.test(said) ? 'it needed more memory than its limit'
+      : sig === 'SIGKILL' ? 'the server ended it, most likely because it was short of memory (SIGKILL)' : 'ended early (' + (sig ?? code) + ')' + (said.trim() ? ': ' + said.trim().split('\n').slice(-1)[0]!.slice(0, 200) : '')));
     child.on('message', raw => {
       const m = raw as { ask?: number; what?: PageAsk; name?: string; done?: Omit<PageRun, 'chars'>; failed?: string };
       if (m.done) { const r = m.done; end(() => resolve({ ...r, chars })); return; }
