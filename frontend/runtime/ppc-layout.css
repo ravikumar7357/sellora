@@ -1,6 +1,6 @@
 /* SELLORA'S PPC LAYOUT, the look (frontend/runtime/ppc-layout.css; what it does: runtime/ppc-layout.js). Every rule is under
  * html.sx-on, which that script sets — with the layout off ('sellora.layout' = 'classic') none of this applies. The rules for
- * the Advertising pages are also under body.sx-ads (one of them is on screen). Only the page's own colours and sizes are used. */
+ * the Advertising pages are also under body.sx-ads (one of them is on screen); those of the left menu (18.) hold on every page. */
 
 /* ================================================================ 3. the developer setting, in the profile menu (every page)
  * UI 6: the profile menu is the page's own (src/index.html #profMenu, styled in src/styles.css); only this row is the layer's. */
@@ -1559,29 +1559,29 @@ html.sx-on body.sx-ads .lnd-next button+.cb-why{margin-top:4px}
 }
 
 /* ================================================================ 18. THE NEW LOOK (PR 10, 23 Dec 2026: vishesh's pick, "light sky blue")
- * The plan's look with Sellora's own menu, logo and words: a light sky blue menu whose four groups open one at a time, one row for the brand
- * and the dates, boxes and cards with a clear edge, 54 px rows, one lime button a page, and a phone's own layout. While an Advertising page is
- * on screen only: the colours are the theme's tokens given other values on body.sx-ads, so every other page keeps its white menu and its
- * colours to the last pixel, and nothing in src/styles.css changed. Both themes: light, and the deep blue dark.
+ * The plan's look with Sellora's own menu, logo and words: a light sky blue menu whose groups open one at a time, one row for the brand
+ * and the dates, boxes and cards with a clear edge, 54 px rows, one lime button a page, and a phone's own layout.
+ * THE MENU is the same on every page of Sellora (23 Dec 2026, vishesh: "for entire sellora"): its colours are tokens of its own (--sm-*),
+ * on <html>, and its rules start at html.sx-on #sideNav. THE PAGE's look is for an Advertising page on screen only: the theme's tokens given
+ * other values on body.sx-ads, so every other page keeps its colours to the last pixel, and nothing in src/styles.css changed.
+ * Both themes: light, and the deep blue dark.
  *   ink    navy (#07143D), quiet words #33497A, links and what is picked royal blue (#1C5DE2)
  *   lime   #C9FF49 always with navy words on it: the menu's count and arrows, and the one button of the page (never a word in lime)
  *   edges  1.5 px; corners 16 on boxes, 20 on cards */
 html.sx-on body.sx-ads{
-  --lime:#C9FF49;--lime-hi:#D7FF78;--on-lime:#07143D;--lime-line:#A9DD2C;--sm-onw:#fff;
+  --lime:#C9FF49;--lime-hi:#D7FF78;--on-lime:#07143D;--lime-line:#A9DD2C;
   --bg:#F3F7FE;--card-line:#B4C8EF;--ink:#07143D;--muted:#33497A;--faint:#4A5F8F;--line:#D9E4F7;--soft:#F5F8FF;--hover:#EAF2FE;--glass:rgba(243,247,254,.82);
   --brand:#1C5DE2;--brand-bg:#E3ECFD;--brand-ink:#1A50C4;--chip:#E7EEFB;--chip-ink:#24386B;--shade:#0B2A66;
   --ring:0 0 0 3px rgba(28,93,226,.24);--ring-line:#1C5DE2;--series-1:#1C5DE2;
   --sh-1:0 1px 2px rgba(11,42,102,.05),0 8px 20px -14px rgba(11,42,102,.28);
-  --aur-1:rgba(80,179,255,.16);--aur-2:rgba(28,93,226,.10);--sx-ctl-line:#B4C8EF;--sx-edge:1.5px;
-  --sm-bg:#DDF0FF;--sm-open:#BFE2FE;--sm-pill:#C5E4FD;--sm-hover:#CDE8FE;--sm-ink:#07143D;--sm-txt:#1F3563;--sm-ic:#2F6DB5;--sm-line:#9CCBF3;--sm-raise:#fff;--sm-on:#1C5DE2}
+  --aur-1:rgba(80,179,255,.16);--aur-2:rgba(28,93,226,.10);--sx-ctl-line:#B4C8EF;--sx-edge:1.5px}
 html.sx-on[data-theme="dark"] body.sx-ads{
   --lime-line:#C9FF49;
   --bg:#0A1230;--card:#111C44;--card-line:#2A4180;--ink:#EAF0FF;--muted:#AEBEE6;--faint:#98A9D6;--line:#223468;--soft:#0E183C;--hover:#1A2A5C;--input:#0C1638;--raise:#2A3F80;--glass:rgba(10,18,48,.82);
   --brand:#5C8DF5;--brand-bg:#1B2F6B;--brand-ink:#A5C2FF;--on-brand:#07143D;--chip:#1C2C60;--chip-ink:#D3DEFA;--shade:#000;
   --accent-bg:#123D3B;--bad-bg:#3B2140;--act-bg:#3A2A38;--rev-bg:#363632;
   --ring:0 0 0 3px rgba(92,141,245,.34);--ring-line:#5C8DF5;--series-1:#5C8DF5;--sh-1:none;
-  --aur-1:rgba(28,93,226,.22);--aur-2:rgba(80,179,255,.10);--sx-ctl-line:#34508F;
-  --sm-bg:#0D1B4A;--sm-open:#1A2F70;--sm-pill:#14255C;--sm-hover:#16296A;--sm-ink:#F1F6FF;--sm-txt:#C3D5F7;--sm-ic:#7DB8F5;--sm-line:#27407F;--sm-raise:#2B4797;--sm-on:#1C5DE2}
+  --aur-1:rgba(28,93,226,.22);--aur-2:rgba(80,179,255,.10);--sx-ctl-line:#34508F}
 @media (prefers-color-scheme:dark){   /* the same, for a dark computer when nobody has chosen */
   html.sx-on:not([data-theme="light"]) body.sx-ads{
   --lime-line:#C9FF49;
@@ -1589,49 +1589,72 @@ html.sx-on[data-theme="dark"] body.sx-ads{
   --brand:#5C8DF5;--brand-bg:#1B2F6B;--brand-ink:#A5C2FF;--on-brand:#07143D;--chip:#1C2C60;--chip-ink:#D3DEFA;--shade:#000;
   --accent-bg:#123D3B;--bad-bg:#3B2140;--act-bg:#3A2A38;--rev-bg:#363632;
   --ring:0 0 0 3px rgba(92,141,245,.34);--ring-line:#5C8DF5;--series-1:#5C8DF5;--sh-1:none;
-  --aur-1:rgba(28,93,226,.22);--aur-2:rgba(80,179,255,.10);--sx-ctl-line:#34508F;
-  --sm-bg:#0D1B4A;--sm-open:#1A2F70;--sm-pill:#14255C;--sm-hover:#16296A;--sm-ink:#F1F6FF;--sm-txt:#C3D5F7;--sm-ic:#7DB8F5;--sm-line:#27407F;--sm-raise:#2B4797;--sm-on:#1C5DE2}
+  --aur-1:rgba(28,93,226,.22);--aur-2:rgba(80,179,255,.10);--sx-ctl-line:#34508F}
 }
 /* the Overview's measures, one colour each, in its boxes and its charts: spend green, ad sales royal blue, all sales sky, organic teal, ACoS orange, TACoS purple */
 html.sx-on body.sx-ads #paneTrends{--adx-spend:#0F9560;--adx-adsales:#1C5DE2;--adx-sales:#1F8FE0;--adx-org:#0C8C7F;--adx-acos:#C2550C;--adx-tacos:#6A3FC4}
 html.sx-on[data-theme="dark"] body.sx-ads #paneTrends{--adx-spend:#4ADE80;--adx-adsales:#7AA5FF;--adx-sales:#50B3FF;--adx-org:#2DD4BF;--adx-acos:#FB923C;--adx-tacos:#B79BFA}
 @media (prefers-color-scheme:dark){html.sx-on:not([data-theme="light"]) body.sx-ads #paneTrends{--adx-spend:#4ADE80;--adx-adsales:#7AA5FF;--adx-sales:#50B3FF;--adx-org:#2DD4BF;--adx-acos:#FB923C;--adx-tacos:#B79BFA}}
 
-/* ---- the menu: the theme's own names, other colours, for the sidebar alone ---- */
-html.sx-on body.sx-ads #sideNav{--card:var(--sm-bg);--ink:var(--sm-ink);--muted:var(--sm-txt);--faint:var(--sm-txt);--line:var(--sm-line);--hover:var(--sm-hover);--raise:var(--sm-raise);--card-line:var(--sm-line)}
-html.sx-on body.sx-ads #sideNav :is(.navgrp,.navdash)::before{background:var(--sm-ic)}
-html.sx-on body.sx-ads #sideNav .navgrp .caret{background:var(--sm-ic);opacity:1}
-html.sx-on body.sx-ads #sideNav :is(.navgrp.here,.navgrp.here:hover){background:var(--sm-open);color:var(--sm-ink);box-shadow:none}
-html.sx-on body.sx-ads #sideNav .navgrp.here::before{background:var(--sm-ink)}
-html.sx-on body.sx-ads #sideNav .ldpill{background:var(--sm-pill);border-color:transparent}
-html.sx-on body.sx-ads #sideNav .ldpill::before{background:var(--sm-raise)}
-/* the page on view: royal blue, white words, three lime arrows */
-html.sx-on body.sx-ads #sideNav :is(.nav.on,.nav.on:hover,a.nav.on:visited,a.nav.on:visited:hover){background:var(--sm-on);color:var(--sm-onw)}
-html.sx-on body.sx-ads #sideNav .nav-ghost{background:var(--sm-on)}
-html.sx-on body.sx-ads #sideNav :is(.nav.on.nav-glide,a.nav.on.nav-glide:visited){background:transparent;color:var(--sm-ink)}
-html.sx-on body.sx-ads #sideNav .nav.on::before{width:24px;height:12px;background:var(--lime);
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 2 4 4-4 4M10 2l4 4-4 4M17 2l4 4-4 4'/%3E%3C/svg%3E") center/contain no-repeat;
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 2 4 4-4 4M10 2l4 4-4 4M17 2l4 4-4 4'/%3E%3C/svg%3E") center/contain no-repeat}
-html.sx-on body.sx-ads #sideNav .nav.on.nav-glide::before{opacity:0}
-/* what waits on Today: lime with navy figures, on the page, on its shut group and on Advertising while it is shut */
-html.sx-on body.sx-ads #sideNav :is(#secAds .nav,#grpAds)[data-n]::after{background:var(--lime);color:var(--on-lime)}
-/* the four groups: a line each, its arrow; the pages under the open one (ppc-layout.js groupsMark) */
-html.sx-on body.sx-ads #secAds{margin-left:12px;padding-left:8px}
-html.sx-on body.sx-ads #secAds .navcol{--gl-top:38px}
-html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]{display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:34px;margin:1px 0;padding:6px 14px 6px 10px;border-radius:10px;
-  font-size:13.5px;font-weight:600;line-height:18px;letter-spacing:0;text-transform:none;color:var(--sm-ink);cursor:pointer;user-select:none;-webkit-user-select:none}
-html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]:hover{background:var(--sm-hover)}
-html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]:focus-visible{outline:none;box-shadow:var(--ring)}
-html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]::before{content:none}
-html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"][data-n]::before{content:attr(data-n);order:2;margin-left:auto;min-width:24px;height:20px;padding:0 7px;box-sizing:border-box;border-radius:999px;background:var(--lime);color:var(--on-lime);
+/* ---- THE MENU, on every page: its own colours (--sm-*), then the theme's own names given those colours, for the sidebar alone ---- */
+html.sx-on{--sm-bg:#DDF0FF;--sm-open:#BFE2FE;--sm-pill:#C5E4FD;--sm-hover:#CDE8FE;--sm-ink:#07143D;--sm-txt:#1F3563;--sm-ic:#2F6DB5;--sm-line:#9CCBF3;--sm-raise:#fff;--sm-on:#1C5DE2;--sm-onw:#fff;
+  --sm-lime:#C9FF49;--sm-onlime:#07143D;--sm-ring:0 0 0 3px rgba(28,93,226,.24);--sm-shade:#0B2A66;
+  --sm-arrows:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 2 4 4-4 4M10 2l4 4-4 4M17 2l4 4-4 4'/%3E%3C/svg%3E");
+  --sm-chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+html.sx-on[data-theme="dark"]{--sm-bg:#0D1B4A;--sm-open:#1A2F70;--sm-pill:#14255C;--sm-hover:#16296A;--sm-ink:#F1F6FF;--sm-txt:#C3D5F7;--sm-ic:#7DB8F5;--sm-line:#27407F;--sm-raise:#2B4797;--sm-ring:0 0 0 3px rgba(92,141,245,.34);--sm-shade:#000}
+@media (prefers-color-scheme:dark){   /* the same, for a dark computer when nobody has chosen */
+  html.sx-on:not([data-theme="light"]){--sm-bg:#0D1B4A;--sm-open:#1A2F70;--sm-pill:#14255C;--sm-hover:#16296A;--sm-ink:#F1F6FF;--sm-txt:#C3D5F7;--sm-ic:#7DB8F5;--sm-line:#27407F;--sm-raise:#2B4797;--sm-ring:0 0 0 3px rgba(92,141,245,.34);--sm-shade:#000}
+}
+html.sx-on #sideNav{--card:var(--sm-bg);--ink:var(--sm-ink);--muted:var(--sm-txt);--faint:var(--sm-txt);--line:var(--sm-line);--hover:var(--sm-hover);--raise:var(--sm-raise);--card-line:var(--sm-line);--ring:var(--sm-ring);--shade:var(--sm-shade)}
+html.sx-on .navtip{background:var(--sm-ink);color:var(--sm-bg)}   /* a module's name beside its icon, the menu folded */
+html.sx-on #sideNav :is(.navgrp,.navdash)::before{background:var(--sm-ic)}
+html.sx-on #sideNav .navgrp .caret{background:var(--sm-ic);opacity:1}
+html.sx-on #sideNav :is(.navgrp.here,.navgrp.here:hover){background:var(--sm-open);color:var(--sm-ink);box-shadow:none}
+html.sx-on #sideNav .navgrp.here::before{background:var(--sm-ink)}
+html.sx-on.sb-mini #sideNav .navgrp.here[data-n]::after{box-shadow:0 0 0 2px var(--sm-open)}
+html.sx-on #sideNav .ldpill{background:var(--sm-pill);border-color:transparent}
+html.sx-on #sideNav .ldpill::before{background:var(--sm-raise)}
+/* the page on view: royal blue, white words, three lime arrows; the Dashboard, a module and a page in one, the same */
+html.sx-on #sideNav :is(.nav.on,.nav.on:hover,a.nav.on:visited,a.nav.on:visited:hover,.navdash.on,.navdash.on:hover,a.navdash.on:visited,a.navdash.on:visited:hover){background:var(--sm-on);color:var(--sm-onw);box-shadow:none}
+html.sx-on #sideNav :is(.nav,.navdash).on:focus-visible{box-shadow:var(--ring)}
+html.sx-on #sideNav .navdash.on::before{background:var(--sm-onw)}
+html.sx-on #sideNav .nav-ghost{background:var(--sm-on)}
+html.sx-on #sideNav :is(.nav.on.nav-glide,a.nav.on.nav-glide:visited){background:transparent;color:var(--sm-ink)}
+html.sx-on #sideNav .nav.on::before,html.sx-on #sideNav .navdash.on::after{content:"";flex:none;margin-left:auto;width:24px;height:12px;background:var(--sm-lime);mask:var(--sm-arrows) center/contain no-repeat;-webkit-mask:var(--sm-arrows) center/contain no-repeat}
+html.sx-on #sideNav .nav.on[data-n]::before{margin-left:6px}
+html.sx-on #sideNav .nav.on.nav-glide::before{opacity:0}
+/* what waits on Today: lime with navy figures, on the page, on its shut group and on Advertising while it is shut. The counts of Sales stay red */
+html.sx-on #sideNav :is(#secAds .nav,#grpAds)[data-n]::after{background:var(--sm-lime);color:var(--sm-onlime)}
+/* a module's groups: a line each, its arrow; the pages under the open one (ppc-layout.js groupsBuild, groupsMark). One with no page this
+   account may open does not show */
+html.sx-on #sideNav .navcol:not(:has(>.nav:not(.hide))){display:none}
+html.sx-on #sideNav .navsec:has(>.navcol){margin-left:12px;padding-left:8px}
+html.sx-on #sideNav .navcol{--gl-top:38px}
+html.sx-on #sideNav .navcol>.navcol-h[role="button"]{display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:34px;margin:1px 0;padding:6px 14px 6px 10px;border-radius:10px;
+  font-size:13.5px;font-weight:600;line-height:18px;letter-spacing:0;text-transform:none;white-space:nowrap;color:var(--sm-ink);cursor:pointer;user-select:none;-webkit-user-select:none}
+html.sx-on #sideNav .navcol>.navcol-h[role="button"]:hover{background:var(--sm-hover)}
+html.sx-on #sideNav .navcol>.navcol-h[role="button"]:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on #sideNav .navcol-h .sx-gnum{display:none}   /* Listing's "1 · ", written in its labels */
+html.sx-on #sideNav .navcol>.navcol-h[role="button"]::before{content:none}
+html.sx-on #sideNav .navcol>.navcol-h[role="button"][data-n]::before{content:attr(data-n);order:2;margin-left:auto;min-width:24px;height:20px;padding:0 7px;box-sizing:border-box;border-radius:999px;background:var(--bad-ink);color:var(--on-bad);
   font-size:12px;font-weight:700;line-height:20px;text-align:center}
-html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]::after{content:"";order:3;margin-left:auto;flex:none;width:14px;height:14px;background:var(--sm-ic);transition:transform var(--mv-chevron,150ms) cubic-bezier(.2,.8,.2,1);
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat}
-html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"][data-n]::after{margin-left:0}
-html.sx-on body.sx-ads #secAds .navcol>.navcol-h[aria-expanded="true"]::after{transform:rotate(180deg)}
-html.sx-on body.sx-ads #secAds .navcol.sx-shut>.nav,html.sx-on body.sx-ads #secAds .navcol.sx-shut::before{display:none}
-@media (max-width:860px){html.sx-on body.sx-ads #secAds .navcol>.navcol-h[role="button"]{min-height:44px}html.sx-on body.sx-ads #secAds .navcol{--gl-top:48px}html.sx-on body.sx-ads #secAds .nav{min-height:42px}}
+html.sx-on #sideNav #secAds .navcol>.navcol-h[role="button"][data-n]::before{background:var(--sm-lime);color:var(--sm-onlime)}
+html.sx-on #sideNav .navcol>.navcol-h[role="button"]::after{content:"";order:3;margin-left:auto;flex:none;width:14px;height:14px;background:var(--sm-ic);transition:transform var(--mv-chevron,150ms) cubic-bezier(.2,.8,.2,1);
+  mask:var(--sm-chev) center/contain no-repeat;-webkit-mask:var(--sm-chev) center/contain no-repeat}
+html.sx-on #sideNav .navcol>.navcol-h[role="button"][data-n]::after{margin-left:0}
+html.sx-on #sideNav .navcol>.navcol-h[aria-expanded="true"]::after{transform:rotate(180deg)}
+html.sx-on #sideNav .navcol.sx-shut>.nav,html.sx-on #sideNav .navcol.sx-shut::before{display:none}
+@media (min-width:861px){   /* folded to icons: the floating panel keeps its place and its own edges, the Dashboard is its icon alone */
+  html.sx-on.sb-mini #sideNav .navsec:has(>.navcol){margin-left:0;padding-left:10px}
+  html.sx-on.sb-mini #sideNav .navdash.on::after{content:none}
+}
+@media (max-width:860px){   /* the phone's drawer: every row easy to press */
+  html.sx-on #sideNav :is(.navgrp,.navdash){height:46px}
+  html.sx-on #sideNav .nav,html.sx-on #sideNav .navcol>.navcol-h[role="button"]{min-height:44px}
+  html.sx-on #sideNav .navcol{--gl-top:48px}
+  html.sx-on #sideNav .ldbtn{height:44px}
+  html.sx-on #sideNav .navclose{width:44px;height:44px}
+}
 
 /* ---- the top: the dot's words in its colour ---- */
 html.sx-on body.sx-ads .sx-dot-btn.is-green .sx-dot-txt{color:var(--accent-ink);font-weight:600}
