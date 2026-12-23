@@ -89,7 +89,7 @@ const PIECES = [
   ['the profile menu (UI 6)', 'id="profMenu"'], ['the top bar\'s test pill slot (UI 6)', 'id="envSlot"'], ['the Guide', 'id="guideBtn"'], ['Sign out', 'id="logoutBtn"'],
   ['the page title', 'id="pageTitle"'], ['the top bar', 'class="topbar"'], ['the Demo data switches', 'data-dpdemo'], ['', 'data-igdemo'],
   ['the notes\' places (22 Dec 2026): a card\'s line under its name', '<div class="tt"><b'], ['', 'sta-warnline'], ['', 'sta-winnote'], ['', 'plx-tags'], ['', 'ig-both'], ['', 'ig-lost'], ['', 'dp-both'], ['', 'dp-empty'],
-  ['', 'adh-notes'], ['', 'adh-srcs'], ['', 'adx-cmiss'], ['', 'adx-ch-sub'], ['', 'px-cap'], ['', 'yoy-sec-sub'], ['', 'camps-split'], ['', 'sta-stat-p'], ['', 'sta-bline'],
+  ['', 'adh-notes'], ['', 'adh-srcs'], ['', 'adx-cmiss'], ['', 'adx-ch-sub'], ['', 'yoy-sec-sub'], ['', 'camps-split'], ['', 'sta-stat-p'], ['', 'sta-bline'],
   ['the locked Apply buttons\' marks', 'pk-locked'], ['', 'ig-locked'], ['', 'dp-locked'], ['', 'plx-apply'], ['', "'Waiting for: '"], ['Product Performance\'s view and parent', 'px-view'], ['', 'id="pxPar"'],
   ['the page kit\'s explainer', 'data-pkhow'], ['the kit\'s header', 'data-pkhead'], ['the export to Excel', 'pkExportBtn'],
 ];

@@ -265,9 +265,9 @@ html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneNgram,#pa
   .adh-sn,.adh-src,.adh-srcs,.adh-tkey,.adh-uf,.ads-asof-h,.adt-asof,.adx-cfoot,.adx-ckeys,.adx-clegend,
   .adx-ctags,.adx-hint,.adx-legend,.adx-note-t,.adx-tip-h,.dp-legend,.dp-modenote,.dp-steps,.dp-sv,.dsc-legend,
   .ig-dowhat,.ig-isub,.ng-wk,.pk-dl-h,.pk-dr-esc,.pk-locked,.px-adto,.px-ch-key,.px-cz,.px-dsec,.px-flag,
-  .px-oldtag,.px-pc-adto,.px-pill,.px-testtag,.px-var,.px-why,.rb-count,.rb-st,.sta-n,.sta-pfc,.sta-rlpg,
+  .px-oldtag,.px-pill,.px-testtag,.px-var,.px-why,.rb-count,.rb-st,.sta-n,.sta-pfc,.sta-rlpg,
   .sta-rlvn,.sta-sellwarn,.sta-stat-c,.sta-tchip,.yoy-ev-pill,.yoy-evtxt,.yoy-now){font-size:12px}
-html.sx-on body.sx-ads .main>[id^="pane"] :is(td,.sta-q,.sta-big span,.px-pc-l){font-size:13px}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(td,.sta-q,.sta-big span){font-size:13px}
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.sta-chip,.adh-sevs,.adh-rest,.adh-srcs,.adx-ctags,.adx-ckeys,.adx-cfoot,.px-ch-key,.plx-key,.plx-tags,.adx-clegend) span{font-size:12px}
 html.sx-on body.sx-ads #paneDaypart :is(.dsc-n,.dsc-mo,.dsc-v,.dsc-dh,table.dsc-cal th){font-size:12px}
 html.sx-on body.sx-ads #paneYoy .sd-card .lbl{font-size:12px}
@@ -293,13 +293,9 @@ html.sx-on body.sx-ads #paneDaypart .dsc-n{opacity:1}
 
 /* ---- cards: plain, one border, no glow, no gradient ---- */
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,.adh-stat,.sta-box)::after{display:none}
-html.sx-on body.sx-ads .main>[id^="pane"] :is(.sd-card,.kpi,.yoy-sec,.px-pcard,.px-bcard,.adx-box,.sta-box){background:var(--card);border:1px solid var(--card-line)}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.sd-card,.kpi,.yoy-sec,.adx-box,.sta-box){background:var(--card);border:1px solid var(--card-line)}
 html.sx-on body.sx-ads #paneYoy .yoy-sec{background:var(--card)}   /* its border: one card (12.) */
 html.sx-on body.sx-ads #paneYoy .sd-card{background:var(--card)}
-html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard){background:var(--card);border-color:var(--card-line);box-shadow:var(--sh-1)}
-html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard)::before{display:none}   /* no coloured top edge on a card (12.) */
-html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard):hover{background:var(--hover);transform:none}
-html.sx-on body.sx-ads #panePpcn :is(.px-pcard,.px-bcard)[aria-pressed="true"]{background:var(--brand-bg)}
 html.sx-on body.sx-ads .main>[id^="pane"] .adh-ico{background:var(--act-bg)}
 html.sx-on body.sx-ads .main>[id^="pane"] .adx-fold-ic{background:var(--brand-bg)}
 html.sx-on body.sx-ads .main>[id^="pane"] .adh-urgent{background:color-mix(in srgb,var(--sev) 7%,var(--card))}
@@ -308,9 +304,9 @@ html.sx-on body.sx-ads #panePpcn .px-why{background:var(--bad-ink);color:var(--o
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,.sta-box) :is(.sta-foot,.adx-foot){border-top:0}
 
 /* ---- KPI tiles: one neutral style on every page ---- */
-html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,button.adx-box.sta-box,.sd-card,.px-pcard,.kpi){padding:16px;border-radius:var(--r-card)}
-html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-l,.sd-card .lbl,.px-pc-l small,.kpi .k,.metric .k){font-size:12px;font-weight:600;color:var(--muted)}
-html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-v>b,.sta-big b,.sd-card .val,.px-pc-big,.metric .v){font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-box,button.adx-box.sta-box,.sd-card,.kpi){padding:16px;border-radius:var(--r-card)}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-l,.sd-card .lbl,.kpi .k,.metric .k){font-size:12px;font-weight:600;color:var(--muted)}
+html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-v>b,.sta-big b,.sd-card .val,.metric .v){font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.adx-note,.sta-q,.sd-card .sub){font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}
 html.sx-on body.sx-ads .main>[id^="pane"] .adx-v{margin:8px 0 0;gap:8px}
 html.sx-on body.sx-ads .main>[id^="pane"] .adx-ic{width:26px;height:26px}
@@ -343,7 +339,7 @@ html.sx-on body.sx-ads #stParts .sta-stake .pk-stake-chip{height:auto;min-height
 html.sx-on body.sx-ads .main>[id^="pane"]>:is(.card,.sta-sec,section,.sx-under,#tBoxes,#tStake,#tHealth)+*{margin-top:var(--sx-gap)}
 html.sx-on body.sx-ads .main>[id^="pane"] .card{padding:16px}
 html.sx-on body.sx-ads .sx-bar-l,html.sx-on body.sx-ads .sx-bar-r{gap:8px}
-html.sx-on body.sx-ads :is(.sta-boxes,.adx-boxes,.sd-grid,.px-pcards){gap:16px}
+html.sx-on body.sx-ads :is(.sta-boxes,.adx-boxes,.sd-grid){gap:16px}
 /* tables: a little tighter (Tabulator comes in a later PR) */
 html.sx-on body.sx-ads .main>[id^="pane"] table:not(.dsc-cal) :is(td,th){padding-top:8px;padding-bottom:8px}
 
@@ -490,17 +486,17 @@ html.sx-on body.sx-ads #paneCamp .camps-sum{grid-template-columns:repeat(4,minma
 
 /* ---- a card's heading ---- */
 html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneCamp,#paneNgram,#panePlc,#paneDaypart,#paneInvguard,#paneDeals,#panePpch)
-  :is(.ui-card-title,.sta-thead .tt>b,.adh-tt>b,.adx-fold-tt>b,.card.dp-empty>h3,.sd-h2,.kpi .kpiname,.px-chart-t,.yoy-sec-tag,.px-pc-h>b,.px-bc-h>b){
+  :is(.ui-card-title,.sta-thead .tt>b,.adh-tt>b,.adx-fold-tt>b,.card.dp-empty>h3,.sd-h2,.kpi .kpiname,.px-chart-t,.yoy-sec-tag){
   font-size:var(--sx-card-h);font-weight:650;letter-spacing:-.01em;line-height:1.35}
 html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneCamp,#paneNgram,#panePlc,#paneDaypart,#paneInvguard,#paneDeals,#panePpch)
   :is(.ui-card-title,.sta-thead .tt>b,.adh-tt>b,.adx-fold-tt>b,.card.dp-empty>h3,.sd-h2,.kpi .kpiname,.px-chart-t){color:var(--ink)}
 
 /* ---- a tile's label and figure (the KPI tiles and the summary tiles alike) ---- */
 html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneCamp,#paneNgram,#panePlc,#paneDaypart,#paneInvguard,#paneDeals,#panePpch)
-  :is(.adx-l,.sd-card .lbl,.camps-tile>small,.sta-sum>div>small,.metric .l,.px-bc-nums small,.px-pc-l small){
+  :is(.adx-l,.sd-card .lbl,.camps-tile>small,.sta-sum>div>small,.metric .l){
   font-size:var(--sx-kpi-l);font-weight:600;letter-spacing:normal;text-transform:none;color:var(--muted)}
 html.sx-on body.sx-ads :is(#paneTrends,#panePpcn,#paneYoy,#paneSt,#paneCamp,#paneNgram,#panePlc,#paneDaypart,#paneInvguard,#paneDeals,#panePpch)
-  :is(.adx-v>b,.sta-big b,.sd-card .val,.px-pc-big,.px-bc-nums b,.metric .v,.camps-tile>b,.sta-sum>div:not(.sta-bline)>b,.plx-big b,.adh-stat>b,.adt-sk-v){
+  :is(.adx-v>b,.sta-big b,.sd-card .val,.metric .v,.camps-tile>b,.sta-sum>div:not(.sta-bline)>b,.plx-big b,.adh-stat>b,.adt-sk-v){
   font-size:var(--sx-kpi-v);font-weight:700;letter-spacing:-.02em;line-height:1.15}
 html.sx-on body.sx-ads :is(#paneCamp .camps-tile,#paneSt .sta-sum>div:not(.sta-bline),#panePpch .sta-sum>div)>b{margin-top:8px}
 html.sx-on body.sx-ads #panePpch .sta-sum>div:last-child>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -619,7 +615,7 @@ html.sx-on body.sx-ads .sta-scope h3.sta-h{margin-top:28px;margin-bottom:4px}
 /* ---- colour: each tile its own ---- */
 /* (Search Term Analysis's nine tiles are gone, 15.; this line and its name in the list below stay until the open Product Performance branch, which changes their neighbours, is in) */
 html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(9){--c:var(--series-grey)}
-html.sx-on body.sx-ads #panePpch .sta-sum>div,html.sx-on body.sx-ads #panePpcn .px-pcard,
+html.sx-on body.sx-ads #panePpch .sta-sum>div,
 html.sx-on body.sx-ads #paneDeals .metric,html.sx-on body.sx-ads #paneCamp .camps-tile{--c:var(--brand)}
 html.sx-on body.sx-ads #paneYoy .sd-card{--c:var(--glow,var(--brand))}   /* the colour of its own icon */
 html.sx-on body.sx-ads #paneCamp .camps-tile.is-sp{--c:var(--series-1)}
@@ -634,10 +630,9 @@ html.sx-on body.sx-ads #paneCamp .camps-tile.tone-good{--c:var(--accent)}
 html.sx-on body.sx-ads #paneCamp .camps-tile.tone-warn{--c:var(--act)}
 html.sx-on body.sx-ads #paneCamp .camps-tile.tone-bad{--c:var(--bad)}
 html.sx-on body.sx-ads :is(#paneTrends #tBoxes .adx-box,.main>[id^="pane"] :is(.sta-box,.plx-kpi),#paneSt .sta-sum>div:not(.sta-bline),
-  #panePpch .sta-sum>div,#paneYoy .sd-card,#panePpcn .px-pcard,#paneDeals .metric,#paneCamp .camps-tile){
+  #panePpch .sta-sum>div,#paneYoy .sd-card,#paneDeals .metric,#paneCamp .camps-tile){
   background:linear-gradient(var(--c,var(--brand)),var(--c,var(--brand))) top/100% 3px no-repeat,
     linear-gradient(180deg,color-mix(in srgb,var(--c,var(--brand)) 8%,var(--card)) 0,var(--card) 96px)}
-html.sx-on body.sx-ads #panePpcn .px-pcard[aria-pressed="true"]{background:linear-gradient(var(--c),var(--c)) top/100% 3px no-repeat,var(--brand-bg)}
 html.sx-on body.sx-ads :is(#paneTrends #tBoxes .adx-box,.main>[id^="pane"] .sta-box) .adx-ic{background:color-mix(in srgb,var(--c) 15%,var(--card));color:var(--c)}
 html.sx-on body.sx-ads #paneTrends #tBoxes .adx-box .adx-spark path{stroke:var(--c)}
 html.sx-on body.sx-ads #paneTrends #tBoxes .adx-box .adx-spark path.adx-a{stroke:none;fill:color-mix(in srgb,var(--c) 12%,transparent)}

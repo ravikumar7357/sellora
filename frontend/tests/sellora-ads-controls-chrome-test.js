@@ -44,10 +44,10 @@ const WORDS = ['Both brands', 'Ridhi', 'Cotton Print Club'];
 // the page's own date controls, found inside the row (ids as they were)
 const OWN_DATES = { trends: '#tSpan', yoy: '#yoyPeriod', st: '#stWin', camp: '#campsWin', ngram: '#ngWin', plc: '#plcWinSeg', daypart: '#dpPeriod', deals: '#dWeeks', ppch: '#ppchRange' };
 
-const CARDS = '.card, .adx-box, .sta-box, .sd-card, .sd-panel, .yoy-sec, .yoy-evcard, .px-card:not(.px-toolbar), .px-pcard, .px-bcard, .camps-tile, .sta-sum > div, .kpi';
-const HEADS = '.ui-card-title, .sta-thead .tt > b, .adh-tt > b, .adx-fold-tt > b, .card.dp-empty > h3, .sd-h2, .kpi .kpiname, .px-chart-t, .px-pc-h > b, .px-bc-h > b';
-const LABELS = '.adx-l, .sd-card .lbl, .camps-tile > small, .sta-sum > div > small, .metric .l, .px-bc-nums small, .px-pc-l small';
-const FIGS = '.adx-v > b, .sta-big b, .sd-card .val, .px-pc-big, .px-bc-nums b, .metric .v, .camps-tile > b, .sta-sum > div:not(.sta-bline) > b, .plx-big b, .adh-stat > b';
+const CARDS = '.card, .adx-box, .sta-box, .sd-card, .sd-panel, .yoy-sec, .yoy-evcard, .px-card:not(.px-toolbar), .camps-tile, .sta-sum > div, .kpi';
+const HEADS = '.ui-card-title, .sta-thead .tt > b, .adh-tt > b, .adx-fold-tt > b, .card.dp-empty > h3, .sd-h2, .kpi .kpiname, .px-chart-t';
+const LABELS = '.adx-l, .sd-card .lbl, .camps-tile > small, .sta-sum > div > small, .metric .l';
+const FIGS = '.adx-v > b, .sta-big b, .sd-card .val, .metric .v, .camps-tile > b, .sta-sum > div:not(.sta-bline) > b, .plx-big b, .adh-stat > b';
 
 // Everything the checks need from one page, as the browser draws it.
 const PROBE = pane => `(() => {
