@@ -149,7 +149,7 @@ function tdyBadge() {
     if (!ok && ++n < 400) return;
     clearInterval(t);
     if (!ok) return;
-    adsSettled().then(() => new Promise(r => setTimeout(r, 1500))).then(() => Promise.all([tdySavedLoad(), mkLoad(), typeof niteSoon === 'function' ? niteSoon('today') : null])).then(tdyBadge, () => { /* no count */ });
+    adsSettled().then(() => new Promise(r => setTimeout(r, 1500))).then(() => Promise.all([tdySavedLoad(), mkLoad(), typeof niteSoon === 'function' ? niteSoon('today', tdyBadge) : null])).then(tdyBadge, () => { /* no count */ });
   }, 1500);
   if (t && typeof t.unref === 'function') t.unref();
 })();

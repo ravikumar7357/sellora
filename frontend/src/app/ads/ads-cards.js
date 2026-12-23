@@ -166,7 +166,7 @@ function ovcFirst(el) {
   if (!OVC.asked) {
     // small reads, once the page has its figures: the day's list, the night's (ads/night-list.js) and what was put away
     OVC.asked = 'busy';
-    adsSettled().then(() => Promise.all([tdySavedLoad(), niteSoon('today'), mkLoad()])).catch(() => { /* none: the page's own checks */ }).then(() => { OVC.asked = 'in'; ovcFirstAgain(); });
+    adsSettled().then(() => Promise.all([tdySavedLoad(), niteSoon('today', ovcFirstAgain), mkLoad()])).catch(() => { /* none: the page's own checks */ }).then(() => { OVC.asked = 'in'; ovcFirstAgain(); });
   }
   const pick = ovcPick(), F = ovcFirstOf(pick), to = adsEsc(pkHref('today', pick === 'ALL' ? {} : { brand: pick }));
   if (F && F.none) return false;

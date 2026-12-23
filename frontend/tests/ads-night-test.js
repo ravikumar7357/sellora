@@ -189,11 +189,15 @@ if (require.main === module) (async () => {
   {
     // the backend never answers about the night's list: the menu's count and the Overview's card go on without it
     const waits = [], C = open({ files2: ['ads/ads-cards.js'], globals: { setTimeout: (f, ms) => { waits.push(ms); return setTimeout(f, 0); } } });
-    C.run('NITE.today.p = new Promise(() => {}); NITE.today.t = Date.now();');
-    await C.run('niteSoon(\'today\')');
-    ok('the backend never answers about it: who can do without it waits three seconds, no longer', waits.join() === '3000', waits);
+    C.run('var come, came = 0; NITE.today.p = new Promise(r => { come = r; }); NITE.today.t = Date.now();');
+    await C.run('niteSoon(\'today\', () => { came++; })');
+    ok('the backend never answers about it: who can do without it waits three seconds, no longer', waits.join() === '3000' && C.run('came') === 0, waits);
+    C.run('come();'); await settle(5);
+    ok('…and draws again when the answer comes after all', C.run('came') === 1);
+    C.run('came = 0; NITE.today.p = Promise.resolve();'); await C.run('niteSoon(\'today\', () => { came++; })'); await new Promise(z => setTimeout(z, 20));
+    ok('…once is enough when it came in time', C.run('came') === 0);
     ok('…that is the count in the menu and the Overview\'s card; no page waits for its answer', ['today.js', 'ads-cards.js', 'builder.js'].every(f => !/await niteLoad|await Promise\.all\(\[niteLoad/.test(fs.readFileSync(path.join(FRONT, 'src/app/ads', f), 'utf8')))
-      && /niteSoon\('today'\)/.test(fs.readFileSync(path.join(FRONT, 'src/app/ads/ads-cards.js'), 'utf8')) && !/niteLoad\(/.test(fs.readFileSync(path.join(FRONT, 'src/app/ads/ads-cards.js'), 'utf8')));
+      && /niteSoon\('today', ovcFirstAgain\)/.test(fs.readFileSync(path.join(FRONT, 'src/app/ads/ads-cards.js'), 'utf8')) && !/niteLoad\(/.test(fs.readFileSync(path.join(FRONT, 'src/app/ads/ads-cards.js'), 'utf8')));
   }
   {
     // an account with one brand

@@ -109,7 +109,7 @@ let H = null;
     const a = await see();
     ok('Cotton Print Club picked: its own list, at once', await st() === 'loading' && a.n === N.today.b.CPC.list.length && J(a.ids) === J(N.today.b.CPC.list.slice(0, a.ids.length).map(x => x.i)), [a.ids, N.today.b.CPC.list.map(x => x.i)]);
     await go('trends');
-    await until(`document.querySelectorAll('#tFirst a.ovf-a').length === 4`, 40000, 'Actions at a Glance');
+    await until(`document.querySelectorAll('#tFirst a.ovf-a').length === 4 && /^Today's list/.test((document.querySelector('#tFirst .adt-sk-see') || {}).title || '')`, 40000, 'Actions at a Glance by the night\'s list');
     const f = await ev(`(() => { const e = document.getElementById('tFirst'); return { n: /4 of (\\d+)/.exec(e.innerText), when: (e.querySelector('.adt-sk-see') || {}).title, menu: document.getElementById('tabToday').dataset.n }; })()`);
     ok('the Overview\'s Actions at a Glance goes by the same list', f.n && Number(f.n[1]) === LIST.length && /^Today's list, made /.test(f.when), f);
     await until(`document.getElementById('tabToday').dataset.n === '${LIST.length}'`, 15000, 'the menu\'s count').catch(() => {});
