@@ -806,13 +806,16 @@ html.sx-on body.sx-ads #budBoxes .bud-spent{--c:var(--series-1)}
 html.sx-on body.sx-ads #budBoxes .bud-plan{--c:var(--accent)}
 html.sx-on body.sx-ads #budBoxes .bud-expect{--c:var(--series-violet)}
 html.sx-on body.sx-ads #budBoxes .bud-out{--c:var(--bad)}
-html.sx-on body.sx-ads #budBoxes .adx-box{display:block;width:100%;min-height:0;margin:0;color:var(--ink);font:inherit;text-align:left;border:1px solid var(--card-line);
+html.sx-on body.sx-ads #budBoxes .adx-box{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;min-height:0;margin:0;color:var(--ink);font:inherit;text-align:left;border:1px solid var(--card-line);
   box-shadow:var(--sh-1);background:linear-gradient(var(--c),var(--c)) top/100% 3px no-repeat,linear-gradient(180deg,color-mix(in srgb,var(--c) 8%,var(--card)) 0,var(--card) 96px)}
 html.sx-on body.sx-ads #budBoxes button.adx-box{cursor:pointer}
 html.sx-on body.sx-ads #budBoxes button.adx-box:hover{box-shadow:var(--sh-2)}
 html.sx-on body.sx-ads #budBoxes button.adx-box:focus-visible{outline:none;box-shadow:var(--ring)}
 html.sx-on body.sx-ads #budBoxes button.adx-box.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
 html.sx-on body.sx-ads #budBoxes .adx-l{font-size:var(--sx-kpi-l)}
+html.sx-on body.sx-ads #budBoxes .adx-i{flex:none}
+/* a small laptop with the menu open: the names whole, without their icon */
+@media (min-width:1101px) and (max-width:1340px){html.sx-on body.sx-ads #budBoxes .adx-boxes{gap:12px}html.sx-on body.sx-ads #budBoxes .adx-box{padding-left:16px;padding-right:16px}html.sx-on body.sx-ads #budBoxes .adx-ic{display:none}}
 html.sx-on body.sx-ads #budBoxes .adx-v{min-height:36px}
 html.sx-on body.sx-ads #budBoxes .adx-chip{white-space:nowrap}
 html.sx-on body.sx-ads #budBoxes .adx-v>b{font-size:var(--sx-kpi-v)}
@@ -834,11 +837,12 @@ html.sx-on body.sx-ads #budBoxes .bud-bar{margin:22px 0 8px}
 html.sx-on body.sx-ads #paneBudgets .bud-card{margin-top:var(--sx-gap)}
 html.sx-on body.sx-ads #budTable{width:100%}
 html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:44%;max-width:none;white-space:normal;overflow-wrap:anywhere}
+@media (min-width:481px) and (max-width:1340px){html.sx-on body.sx-ads #budTable :is(td,th){padding-left:8px;padding-right:8px}html.sx-on body.sx-ads #budTable :is(td,th).bud-name{min-width:200px}}
 @media (max-width:480px){html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:150px;min-width:150px}}
 html.sx-on body.sx-ads #budTable .bud-sub{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
-html.sx-on body.sx-ads #budTable .bud-share{min-width:170px}
+html.sx-on body.sx-ads #budTable .bud-share{min-width:148px}
 html.sx-on body.sx-ads #budTable .bud-use{display:flex;align-items:center;gap:12px}
-html.sx-on body.sx-ads #budTable .bud-use .bud-bar{flex:1 1 auto;min-width:80px}
+html.sx-on body.sx-ads #budTable .bud-use .bud-bar{flex:1 1 auto;min-width:64px}
 html.sx-on body.sx-ads #budTable .bud-use b{flex:none;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
 html.sx-on body.sx-ads #budTable .bud-use b.is-bad{color:var(--bad-ink)}
 html.sx-on body.sx-ads #budTable .bud-use b.is-warn{color:var(--act-ink)}

@@ -179,7 +179,7 @@ let H = null;
   await go('budgets');
   await drawn();
   b = await boxes();
-  eq('read again on the next visit; a month without a plan goes on with the last one typed, and says so', [b[1][1], /^same as [A-Z][a-z]{2}$/.test(await txt('.bud-plan .adx-chip'))], [whole(9000 + PLAN.CPC), true]);
+  eq('read again on the next visit; a month without a plan goes on with the last one typed, and says so', [b[1][1], /^[A-Z][a-z]{2}'s plan$/.test(await txt('.bud-plan .adx-chip'))], [whole(9000 + PLAN.CPC), true]);
   await click('#budPlanBtn');
   eq('…its box is empty, with that figure in grey', await ev(`(() => { const i = document.querySelector('#budEdit [data-budin="SP|${YM}"]'); return [i.value, i.placeholder]; })()`), ['', '9,000']);
   await ev(`window.__FB.STORE.set = () => { throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); }`);
@@ -190,12 +190,16 @@ let H = null;
   await H.ev(`document.querySelector('#budEdit [data-budcancel]').click()`);
 
   console.log('== every width, light and dark ==');
-  for (const [w, h, m] of [[1440, 900], [1170, 900], [760, 900], [390, 844, true]]) {
+  for (const [w, h, m] of [[1440, 900], [1280, 800], [1170, 900], [760, 900], [390, 844, true]]) {
     await size(w, h, m);
     await sleep(700);
     ok(`${w} px: no sideways scroll`, (await sideways()) <= 0, await sideways());
     const cut = await ev(`[...document.querySelectorAll('#budBoxes .adx-box')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className + ' ' + e.scrollWidth + '/' + e.clientWidth)`);
     ok(`${w} px: nothing in a box is cut off`, !cut.length, cut);
+    const top = await ev(`[...document.querySelectorAll('#budBoxes .adx-l')].map(e => Math.round(e.getBoundingClientRect().top - e.closest('.adx-box').getBoundingClientRect().top))`);
+    ok(`${w} px: every box starts at its top`, Math.max(...top) - Math.min(...top) <= 1, top);
+    // (a tablet and a phone scroll the table inside its card, as on every page of Advertising)
+    if (w >= 1170) { const t = await ev(`(() => { const t = document.getElementById('budTable'); let p = t.parentElement; while (p && !/auto|scroll/.test(getComputedStyle(p).overflowX)) p = p.parentElement; return [Math.ceil(t.getBoundingClientRect().width), (p || t.parentElement).clientWidth]; })()`); ok(`${w} px: the whole table fits, no sideways scroll in it`, t[0] <= t[1] + 1, t); }
     await shot('budgets-' + w, w === 390);
   }
   await size(1440, 900);

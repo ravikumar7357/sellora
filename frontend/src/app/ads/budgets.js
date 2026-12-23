@@ -195,7 +195,7 @@ function budBoxesHtml(M, C) {
   const set = bs.filter(b => M.plans[b]), old = set.filter(b => M.plans[b].from !== M.ym);
   const said = p => `${staMoney0(p.plan)}, typed ${p.by ? 'by ' + p.by.split('@')[0] + ' ' : ''}${p.at ? 'on ' + tDayTxt(tPtDay(p.at)) : ''}${p.from !== M.ym ? ` for ${budMon(p.from)}` : ''}`.replace(/ +/g, ' ').trim();
   const planTip = set.length ? 'What you plan to spend on ads this month. ' + set.map(b => `${staBrandName(b)}: ${said(M.plans[b])}.`).join(' ') : 'What you plan to spend on ads in the whole month, one figure for each brand.';
-  const same = old.length ? ` <span class="adx-chip" title="No plan was typed for ${budMon(M.ym)}, so the last one goes on">same as ${budMon(old.map(b => M.plans[b].from).sort()[0])}</span>` : '';
+  const same = old.length ? ` <span class="adx-chip" title="No plan was typed for ${budMon(M.ym)}, so the last one goes on">${budMon(old.map(b => M.plans[b].from).sort()[0])}'s plan</span>` : '';
   const btn = t => `<button type="button" class="sta-btn sm bud-set" data-budedit="1">${t}</button>`;
   const plan = BUD.planErr && !BUD.planIn ? box('plan', 'Monthly plan', planTip, '<b>—</b>', `could not be read: ${budEsc(BUD.planErr)}`, '<span class="adx-spark"></span>')
     : M.plan == null ? box('plan', 'Monthly plan', planTip, btn('Set the plan'), 'Not set yet', '<span class="adx-spark"></span>')
