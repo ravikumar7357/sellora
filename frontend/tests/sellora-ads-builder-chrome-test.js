@@ -320,8 +320,18 @@ let H = null;
       ok(`${w} px, ${k}: nothing is cut off`, !cut.length, cut);
       if (w >= 1170 && k === 'words') { const t = await ev(`(() => { const t = document.getElementById('cbTable'); return [Math.ceil(t.getBoundingClientRect().width), t.parentElement.clientWidth]; })()`); ok(`${w} px: the whole table without scrolling`, t[0] <= t[1] + 1, t); }
       if (w === 390) {
-        const small = await ev(`[...document.querySelectorAll('#cbBody button, #cbBody select, #cbBody input:not([type=checkbox]), #cbTabs button')].filter(e => e.getClientRects().length && !e.disabled).map(e => [e.textContent.trim().slice(0, 20) || e.getAttribute('aria-label') || '', Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 32).slice(0, 6)`);
+        const small = await ev(`[...document.querySelectorAll('#cbBody button, #cbBody select, #cbBody input:not([type=checkbox]), #cbTabs button')].filter(e => e.getClientRects().length && !e.disabled && !e.closest('thead')).map(e => [e.textContent.trim().slice(0, 20) || e.getAttribute('aria-label') || '', Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 32).slice(0, 6)`);
         ok(`${w} px, ${k}: every button and box is high enough for a thumb`, !small.length, small);
+        if (k === 'words') {
+          await shot('builder-words-390-top');
+          await click('#cbFilt');
+          await type('#cbSort', 'acos.up');
+          const o = (await rows()).map(x => parseFloat(x[4]));
+          ok(`${w} px: no headings to press, so Filters sorts too`, o.every((v, i) => !i || v >= o[i - 1]), o);
+          await shot('builder-words-390-filters');
+          await type('#cbSort', 'o');
+          await click('#cbFilt');
+        }
       }
       await shot(`builder-${k}-${w}`, w <= 760);
     }

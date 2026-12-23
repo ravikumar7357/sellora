@@ -1298,6 +1298,7 @@ html.sx-on body.sx-ads #cbAgain{height:36px;margin:0 0 0 auto}
 html.sx-on body.sx-ads .cb-more{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px 24px;padding:0 var(--cb-p) 16px}
 html.sx-on body.sx-ads .cb-more.hide{display:none}
 html.sx-on body.sx-ads .cb-more input{width:88px}
+html.sx-on body.sx-ads .cb-sortl{display:none}
 html.sx-on body.sx-ads .cb-in{display:grid;gap:6px;margin:0;font-size:13px;font-weight:500;color:var(--muted)}
 html.sx-on body.sx-ads .cb-in .seg{justify-self:start}
 html.sx-on body.sx-ads .cb-in input{box-sizing:border-box;height:36px;min-height:36px;margin:0;font-variant-numeric:tabular-nums}
@@ -1434,6 +1435,10 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads .cb-tools :is(input,select,button),html.sx-on body.sx-ads #cbAgain{height:44px;min-height:44px}
   html.sx-on body.sx-ads .cb-tools :is(input,select),html.sx-on body.sx-ads :is(.cb-in,.cb-inb) input{font-size:16px}   /* 16px: an iPhone does not zoom in on the field */
   html.sx-on body.sx-ads .cb-more .seg{flex-wrap:wrap;height:auto}
+  html.sx-on body.sx-ads .cb-sortl{display:grid}
+  html.sx-on body.sx-ads .cb-sortl select{height:44px;min-height:44px;margin:0;font-size:16px}
+  html.sx-on body.sx-ads .cb-in .seg{height:auto}
+  html.sx-on body.sx-ads .cb-in .seg .segbtn{min-height:40px}
   html.sx-on body.sx-ads #paneCbuild .cb-wrap{overflow:visible}
   html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps),html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps) tbody{display:block}
   html.sx-on body.sx-ads #paneCbuild table.xl:is(.cb-words,.cb-camps) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -1447,12 +1452,12 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads #paneCbuild table.cb-words td.cb-w{grid-column:2/5;grid-row:1}
   html.sx-on body.sx-ads #paneCbuild table.cb-words td.cb-next{grid-column:5;grid-row:1;text-align:right}
   html.sx-on body.sx-ads #paneCbuild table.cb-words td.cb-next button{min-height:36px;padding:8px 14px}
-  html.sx-on body.sx-ads #paneCbuild table.cb-words td.cb-f{grid-column:2/-1;grid-row:4;color:var(--ink)}
+  html.sx-on body.sx-ads #paneCbuild table.cb-words td.cb-f{grid-column:3;grid-row:3;color:var(--ink);overflow-wrap:anywhere}
   html.sx-on body.sx-ads #paneCbuild table.cb-words td.num:nth-child(4){grid-column:2;grid-row:2}
   html.sx-on body.sx-ads #paneCbuild table.cb-words td.num:nth-child(5){grid-column:3;grid-row:2}
   html.sx-on body.sx-ads #paneCbuild table.cb-words td.num:nth-child(6){grid-column:4/-1;grid-row:2}
-  html.sx-on body.sx-ads #paneCbuild table.cb-words td.num:nth-child(7){grid-column:2/4;grid-row:3}
-  html.sx-on body.sx-ads #paneCbuild table.cb-words td.num:nth-child(8){grid-column:4/-1;grid-row:3}
+  html.sx-on body.sx-ads #paneCbuild table.cb-words td.num:nth-child(7){grid-column:4/-1;grid-row:3}
+  html.sx-on body.sx-ads #paneCbuild table.cb-words td.num:nth-child(8){grid-column:2;grid-row:3}
   html.sx-on body.sx-ads #paneCbuild table.cb-words tr.cb-none{grid-template-columns:minmax(0,1fr)}
   html.sx-on body.sx-ads .cb-why{display:block;margin:0 0 4px}
   html.sx-on body.sx-ads .cb-ps{grid-template-columns:minmax(0,1fr)}
@@ -1465,7 +1470,12 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps tr{grid-template-columns:repeat(2,minmax(0,1fr)) 44px}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps td.cb-w{grid-column:1/3}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps td.cb-xc{grid-column:3;grid-row:1}
-  html.sx-on body.sx-ads #paneCbuild table.cb-camps td:nth-child(5){grid-column:2/4}
+  /* (every campaign is exact, and its name says so; the number of words stands beside the shared one's name) */
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow>td:nth-child(2),html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow.is-one>td:nth-child(3),html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow:not(.is-one)>td.cb-xc{display:none}
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow>td:nth-child(3){grid-column:3;grid-row:1;text-align:right}
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow>td:nth-child(4){grid-column:1;grid-row:2}
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-crow>td:nth-child(5){grid-column:2/4;grid-row:2}
+  html.sx-on body.sx-ads button.cb-openb{min-height:44px;margin:-12px 0 -8px;text-align:left}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-wrow{grid-template-columns:minmax(0,1fr) 120px 44px;align-items:center;background:var(--soft)}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-wrow>td:empty,html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-wrow>td[data-l]::before{display:none}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-wrow>td.cb-w{grid-column:1;padding:0}
