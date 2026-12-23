@@ -177,6 +177,17 @@ let H = null;
   await click('[data-fold="plc-boxes"] > summary');
   await sleep(300);
   ok('the folds still open', !!(await ev(seen('#plxKpis .plx-kpi'))));
+
+  // This browser's store of kept copies gives no answer and no error (seen now and then after a page is closed while it is being made):
+  // the page reads the backend, and never stands on its loading screen for good (sales/brand-analytics.js baIdbDo; kept-copy-test.js)
+  console.log('== the browser\'s own store does not answer ==');
+  await ev(`localStorage.removeItem('sellora.layout')`);
+  await H.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const open = IDBFactory.prototype.open; IDBFactory.prototype.open = function (n, v) { return n === 'sellora-cache' ? {} : open.call(this, n, v); }; })();` });
+  await H.send('Page.navigate', { url: 'about:blank' });
+  await open('ngram', 9000);
+  await until(`!!(${seen('#ngBoxes [aria-pressed="true"]')})`, 12000, 'N-Gram Analysis without the kept copies');
+  ok('N-Gram Analysis opens all the same', true);
+
   ok('no page error on the way', !errs.length, errs.slice(0, 3));
 
   console.log(`\n${pass} passed, ${fail} failed`);
