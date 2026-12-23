@@ -60,7 +60,7 @@ const TDY_KINDS = {
   low: { g: 'down', w: 'Restock', ic: 'box', kind: 'plain', t: n => `Send stock for ${tdyN(n, 'SKU')}`, s: 'Running out in under 15 days', l: '',
     tags: X => (X.top && X.top.days ? [[`${tdyN(X.top.days, 'day')} left`, 'bad']] : []), go: b => ['invguard', { box: 'low', brand: b }] },
   raise: { g: 'up', w: 'Scale', ic: 'up', kind: 'gain', file: 1, t: n => `Raise ${tdyN(n, 'campaign')}`, s: 'Room to grow, with stock in hand', l: 'ad sales in 30 days',
-    tags: X => [[`ACoS under ${X.W.low}`, 'ok'], ['Stock in hand', '']], go: b => ['st', { view: 'scale', brand: b }] },
+    tags: X => [[X.W.one ? `ACoS under ${X.W.low}` : 'Well under target ACoS', 'ok'], ['Stock in hand', '']], go: b => ['st', { view: 'scale', brand: b }] },
   scale: { g: 'up', w: 'Scale', ic: 'up', kind: 'gain', file: 1, t: n => `Scale ${tdyN(n, 'search term')}`, s: 'Selling under their target ACoS', l: 'ad sales in 30 days',
     tags: () => [['Under target ACoS', 'ok']], go: b => ['st', { view: 'scale', brand: b }] },
   plcUp: { g: 'up', w: 'Scale', ic: 'up', kind: 'gain', file: 1, t: n => `Raise ${tdyN(n, 'placement')}`, s: 'Well under their target ACoS', l: 'ad sales in 30 days',

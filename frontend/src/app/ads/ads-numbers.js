@@ -256,7 +256,11 @@ function staTgtOf(b, asin) {
 }
 // A brand's own target and break-even for products without a unit cost (Lists & settings), or null. Either one is enough:
 // target only → break-even = target + overhead + salary; break-even only → target = break-even − those (at least 1%).
+// The shared lists not read (the database refused, or did not answer): no target. This browser may hold an old copy of them, one person's own;
+// it is shown in Lists & settings, but nothing is judged by a target from it (24 Dec 2026).
+const staFbLost = () => STS.where === 'local';
 function staFb(b) {
+  if (staFbLost()) return null;
   const S = staSet(b), ohSal = (PF_MODEL.oh || 0) + (PF_MODEL.sal || 0);
   const t = Number(S.fallbackTgt) > 0 ? Number(S.fallbackTgt) : null, e = Number(S.fallbackBe) > 0 ? Number(S.fallbackBe) : null;
   if (!t && !e) return null;
@@ -281,7 +285,7 @@ function staNoTgtCount(M) {
  *   a figure over both brands            atgBand(brands, salesOf): the two ranges weighted by each brand's ad sales in that figure, which is
  *                                        the ACoS the two would have together with each exactly on its own target
  * Where a page goes by a product's unit cost first (staTgtOf, staModel), it still does: atgAt draws the range of that target. */
-const ATG = { GROW: 0.75, LOW: 25, HIGH: 35, p: null };
+const ATG = { GROW: 0.75, LOW: 25, HIGH: 35, OLD: 10 * 60000, p: null };
 const atgR = v => Math.round(v * 10) / 10;
 // The range of a target: { low, high, set: is it a target, not the 25 to 35% }
 const atgAt = tgt => ({ low: atgR(tgt * ATG.GROW), high: atgR(tgt), set: true });
@@ -295,9 +299,18 @@ const atgReady = () => typeof STS === 'undefined' || !!STS.where;
 // Read them, once a visit: staSetLoad, for the Overview and Product Performance and for the load Search Term Analysis's pages share. A read
 // the database refused is tried again by the next page that asks.
 function atgLoad() {
-  if (typeof STS === 'undefined' || STS.where === 'fs') return Promise.resolve();
+  if (typeof STS === 'undefined') return Promise.resolve();
+  if (STS.where === 'fs') {
+    if (Date.now() - (STS.at || 0) > ATG.OLD) atgAgain();      // open for a while: a colleague's change is picked up behind the page
+    return Promise.resolve();
+  }
   if (!ATG.p) ATG.p = Promise.resolve().then(() => staSetLoad()).catch(() => { /* staSetLoad says why in STS.err */ }).finally(() => { ATG.p = null; });
   return ATG.p;
+}
+// The lists read again (staSetFresh), and every page of Advertising on view drawn again when they changed. → did they?
+function atgAgain() {
+  if (typeof STS === 'undefined' || typeof staSetFresh !== 'function') return Promise.resolve(false);
+  return staSetFresh().then(changed => { if (changed) { staRedrawAds(); atgRedraw(); } return changed; }, () => false);
 }
 // What the ranges stand on now: a page that keeps what it worked out keeps it only while this stays the same.
 const atgKey = () => (atgReady() ? 1 : 0) + ['SP', 'CPC'].map(b => { const x = atgOf(b); return `|${x.low}-${x.high}`; }).join('');
@@ -310,8 +323,17 @@ function atgBand(brands, salesOf) {
   const mix = k => atgR(bs.reduce((t, b, i) => t + atgOf(b)[k] * (all > 0 ? w[i] / all : 1 / bs.length), 0));
   return { low: mix('low'), high: mix('high'), set: bs.some(b => atgOf(b).set), mixed: true };
 }
-// Where an ACoS stands: 'high', 'low' or 'in'; '' when there is none.
-const atgIs = (v, band) => (v == null || !isFinite(v) ? '' : v > band.high ? 'high' : v < band.low ? 'low' : 'in');
+// Where an ACoS stands: 'high', 'low' or 'in'; '' when there is none. Judged to a tenth of a percent, as the pages show it: $280 on $2,000 is
+// 14%, never "over 14%" for the computer's 14.000000000000002, and what reads 16.0% is not too high for a target of 16%.
+const atgIs = (v, band) => (v == null || !isFinite(v) ? '' : atgR(v) > band.high ? 'high' : atgR(v) < band.low ? 'low' : 'in');
+/* MAY A BID GO UP HERE? Only with room to grow: under three quarters of the target it is judged by (tgt: a product's or a brand's; left out, the
+ * brand's), and of its brand's own target where that is lower. Just under the target is not room: a raise would take it over. */
+function atgRoom(acos, b, tgt) {
+  const own = atgOf(b), t = tgt == null ? own.high : own.set ? Math.min(tgt, own.high) : tgt;
+  return atgIs(acos, atgAt(t)) === 'low';
+}
+// A raise that a looser target allows (a product's, from its unit cost; the brand-term limit), but that would take it over its brand's own.
+const atgOverOwn = (acos, b) => { const own = atgOf(b); return own.set && atgR(acos) > own.low; };
 /* In words. "12 to 16%"; and for the rows of some brands { top: "16%" | "their target", low: "12%" | "three quarters of their target",
  * range: "12 to 16%" | "their brand's range", one: is it one range for all of them }. */
 const atgTxt = band => `${band.low} to ${band.high}%`;
@@ -319,16 +341,18 @@ function atgWords(brands) {
   const one = atgSame(brands), x = atgOf(brands[0]);
   return one ? { one, top: x.high + '%', low: x.low + '%', range: atgTxt(x), set: x.set } : { one, top: 'their target', low: 'three quarters of their target', range: 'their brand\'s range', set: true };
 }
-// "Ridhi 16%, Cotton Print Club 20%"
-const atgEach = brands => brands.filter(b => atgOf(b).set).map(b => `${adsBrandName(b)} ${atgOf(b).high}%`).join(', ');
+// "Ridhi 16%, Cotton Print Club 20%"; a brand without one beside a brand with one: "Cotton Print Club 35%, none saved". '' when none has one.
+const atgEach = brands => (brands.some(b => atgOf(b).set) ? brands.map(b => `${adsBrandName(b)} ${atgOf(b).high}%${atgOf(b).set ? '' : ', none saved'}`).join(', ') : '');
+// Why the saved targets are not here: this account may not see them (nothing is broken), or the read failed.
+const atgLostTxt = () => (/permission/i.test(STS.err || '') ? 'Your account can\'t see the brands\' target ACoS' : 'The saved targets could not be read just now');
 /* The line that says which target a page went by, and the way to change it: Lists & settings on that brand (data-settgt, search-terms.js), for
  * whoever may open Search Term Analysis. costs: the page goes by a product's unit cost first. '' until the targets are read. */
 function atgLine(brands, costs) {
   const bs = brands || [];
   if (!atgReady() || !bs.length) return '';
   const on = bs.filter(b => atgOf(b).set), off = bs.filter(b => !atgOf(b).set), names = l => l.map(adsBrandName).join(' and ');
-  const lost = !on.length && STS.where === 'local' && STS.err;
-  const none = lost ? `The saved targets could not be read, so ${ATG.LOW} to ${ATG.HIGH}% counts as good`
+  const lost = staFbLost();
+  const none = lost ? `${atgLostTxt()}, so ${ATG.LOW} to ${ATG.HIGH}% counts as good`
     : off.length ? `${names(off)} ${off.length === 1 ? 'has' : 'have'} no target ACoS yet, so ${ATG.LOW} to ${ATG.HIGH}% counts as good` : '';
   const said = on.length ? `<b>Target ACoS:</b> ${adsEsc(atgEach(on))}${costs ? ' (a product\'s unit cost comes first)' : ''}${none ? '. ' : ''}` : '';
   const tip = on.length ? `Good: from ${Math.round(ATG.GROW * 100)}% of the target up to the target (${on.map(b => `${adsBrandName(b)} ${atgTxt(atgOf(b))}`).join(', ')}). Above it: too high. Under it: room to grow.`
@@ -345,7 +369,7 @@ function atgPaint(id, brands, costs) {
   el.classList.toggle('hide', !h);
 }
 // On Search Term Analysis, N-Gram Analysis and Placement a brand without a target has its own warning (staTgtWarn): here only the others.
-const atgSetOnly = brands => brands.filter(b => atgOf(b).set);
+const atgSetOnly = brands => (staFbLost() ? brands : brands.filter(b => atgOf(b).set));
 // The targets were read or changed: the page on view is drawn again. (Search Term Analysis's own save draws that page, Placement, N-Gram
 // Analysis and Today: renderSt.)
 function atgRedraw() {

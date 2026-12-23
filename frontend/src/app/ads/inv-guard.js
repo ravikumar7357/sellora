@@ -235,8 +235,8 @@ function igModel(S, b) {
     if (k === 'fc' || k === 'back') rows = rowsOf(p, p.ads.filter(r => r.st === 'a'), 'enable-ad');
     if (k === 'ready') rows = p.ads.length ? rowsOf(p, p.ads.filter(r => r.st === 'a'), 'enable-ad').concat(rowsOf(p, p.ads.filter(r => r.st === 'c'), 'enable-cp'))
       : [{ act: 'create', asin: p.asin, sku: p.skus[0] || '', key: `stk:create:${b}:${p.skus[0] || p.asin}`, cn: `Sellora auto · ${staBrandName(b)} · ${p.skus[0] || p.asin}`, agn: 'one ad group', tick: true, note: '' }];
-    if (k === 'over') rows = rowsOf(p, p.ads.filter(r => r.st === 'a'), 'enable-ad').concat(igBidRows(p, E, +IG_RAISE, null, openKeys));
-    if (k === 'low') rows = rows.concat(igBidRows(p, E, -IG_LOWER, agAsins, openKeys));
+    if (k === 'over') rows = rowsOf(p, p.ads.filter(r => r.st === 'a'), 'enable-ad').concat(igBidRows(p, E, +IG_RAISE, null, openKeys, b));
+    if (k === 'low') rows = rows.concat(igBidRows(p, E, -IG_LOWER, agAsins, openKeys, b));
     rows.forEach(r => { if (B) { r.tick = false; r.note = B; r.blocked = true; } if (r.act === 'create' && openKeys.has(r.key)) { r.tick = false; r.note = 'Already in the review list'; } });
     cards[k].push({ b, p, rows, block: B });
   });
@@ -291,12 +291,13 @@ function igReadyWhy(p, E) {
   return `${n} fulfillable, no impression in Amazon's 30-day report.`;
 }
 // The bid changes for a product: its keywords and targets, only in campaigns where it is the only product; lower −30%, or
-// raise +15% only while the product's ACoS is under its target (never above target / break-even, ads-numbers.js).
-function igBidRows(p, E, ch, agAsins, openKeys) {
+// raise +15% only while the product's ACoS is under three quarters of its target (atgRoom, ads-numbers.js): from just under the target a raise
+// would take it over.
+function igBidRows(p, E, ch, agAsins, openKeys, b) {
   if (!E || !E.kw) return [];
   const out = [];
   const agsOnly = new Set(p.ads.filter(r => igRunning(r)).map(r => r.ag));
-  if (ch > 0 && !(p.tgt && p.acos7 != null && p.acos7 < p.tgt.tgt)) return [];
+  if (ch > 0 && !(p.tgt && p.acos7 != null && atgRoom(p.acos7, b, p.tgt.tgt))) return [];
   const alone = ag => !agAsins || (agAsins.get(ag) || new Set([p.asin])).size === 1;
   const each = (map, kind) => map.forEach((h, k) => {
     if (!agsOnly.has(h.ag) || !/ENABLED/i.test(h.st || '') || !alone(h.ag)) return;
@@ -486,7 +487,7 @@ function ensureInvGuard() {
       await step(async () => { if (!W_BUSY && Date.now() - W_NIGHT_RUN > 600000) await wNightly(); }, 'daily units');
       await step(() => staLoad(), 'Search Term Analysis');
       await step(() => staRlLoad(), 'the review list');
-      await step(() => staSetLoad(), 'Lists & settings');
+      await step(() => staSetFresh(), 'Lists & settings');
       await step(async () => { if (!TREND.at && !Object.keys(TREND.d.SP || {}).length) await loadTrends(); }, 'the Overview');
       await step(async () => { if (!Object.keys(D_PLAN || {}).length && !Object.keys(D_EVENTS || {}).length) await loadDeals(); }, 'the Deal Calendar');
       await step(async () => { if ((ME.admin || (ME.tabs || []).includes('age')) && !(AGE.SP && AGE.SP.rows)) await loadAgeCache(); }, 'Inventory Age');
@@ -511,6 +512,7 @@ function renderInvGuard() {
   $('igDemoNote').innerHTML = IG.demo ? `<b>Demo data</b> — made-up stock, sales and ads, to see the page. Nothing is saved, sent to the review list, put in a file or applied.${IG.demoMsg ? ` <span class="sta-bad">${staEsc(IG.demoMsg)}</span>` : ''} <button type="button" class="sta-linkbtn" data-igdemo="0">Back to real data</button>` : '';
   if (IG.loading && !IG.demo) igLoadScreen(); else adsKit(() => adsLoadOff('invguard'));
   if (IG.loading && !IG.demo) { $('igMain').innerHTML = '<div class="sta-msg">Reading stock, sales and ads from the pages that hold them…</div>'; return; }
+  atgPaint('igTgt', IG.demo ? [] : b === 'ALL' ? IG_BRANDS : [b], typeof ST !== 'undefined' && ST.costs);   // the target its raises go by, and the way to change it
   if (b === 'ALL') { igRenderBoth(S); return; }
   const M = IG_M = igModel(S, b);
   $('igAsOf').innerHTML = igAsOfHtml(S, M);
@@ -911,7 +913,7 @@ function igItemHtml(k, c, M, locked) {
     : chip('Products', staInt(c.ps.length)) + chip('Campaign', staEsc(c.cn));
   const rows = c.rows.length ? `<details class="ig-dd"${IG.open && IG.open[k + '|' + id] ? ' open' : ''} data-igdd="${staEsc(k + '|' + id)}"><summary>${staInt(c.rows.length)} change${c.rows.length === 1 ? '' : 's'} · ${staInt(live.length)} ticked <span class="sta-dash">— show</span></summary>`
     + `<table class="xl ig-rows"><thead><tr><th class="rbq-ck"></th><th>Change</th><th>Campaign · ad group</th><th class="num" title="Amazon's advertised-product report, 30 days">Impr. 30 d</th><th class="num">Spend 30 d</th><th></th></tr></thead><tbody>${c.rows.map(igRowHtml).join('')}</tbody></table></details>`
-    : `<p class="sta-dash ig-none">${k === 'over' && p && !p.tgt ? 'No target ACoS for it: no bid is raised (set one in Lists & settings).' : k === 'over' ? 'Its ads already run, and its ACoS is not under target: nothing to raise.' : 'No product ad to change here.'}</p>`;
+    : `<p class="sta-dash ig-none">${k === 'over' && p && !p.tgt ? 'No target ACoS for it: no bid is raised (set one in Lists & settings).' : k === 'over' ? 'Its ads already run, and its ACoS is not under three quarters of its target: no raise.' : 'No product ad to change here.'}</p>`;
   // Changes there, none ticked (a deal soon, a launch campaign, already in review): the main button opens them to choose.
   const choose = !live.length && c.rows.some(r => !r.blocked);
   const acts = c.block ? '' : choose
@@ -993,7 +995,7 @@ const IG_CARD_TIP = {
   low: 'Pause, or lower its bids −30% (only in campaigns where it is the only product), soonest to run out first.',
   back: 'Everything Sellora paused for stock whose cover is back: enable again. This is why Sellora records its stock pauses.',
   ready: 'Stock with no impressions: enable the paused ad or campaign, or create an Auto campaign (always through review).',
-  over: 'Push: enable everywhere and raise bids +15% only while its ACoS is under target; consider a deal.',
+  over: 'Push: enable everywhere and raise bids +15% only while its ACoS is under three quarters of its target; consider a deal.',
   camp: 'A running campaign whose every product is out of stock or paused for stock: pause the campaign; card "Back in stock" enables it again.',
 };
 function igForecastHtml(M) {
@@ -1289,7 +1291,7 @@ function igLegendHtml() {
   return [
     ['The data — every number from a store another page uses', 'Stock: the Forecast\'s read of the saved stock: fulfillable and inbound per SKU, with its time. FC transfer: Amazon\'s reserved units minus those kept for customer orders, when the stock was read from Amazon\'s FBA inventory; when it is not stored, shown "—", and the cards that need it offer no action. Units, sales, ad spend and ad sales per ASIN: Product Performance\'s own sums (over the nightly per-day caches; 45 days kept). Product ads, their state and 30-day impressions: Search Term Analysis\'s ad-group store (Amazon\'s advertised-product report). Campaigns, bids: the ads entities. Brand 7-day totals: the Overview. Old stock: Inventory Age. Deals: the Deal Calendar. The join SKU ↔ ASIN: Listing Health\'s snapshot, then Amazon\'s own ASIN in the stock report for the SKUs it does not list; rows that do not join are listed, never guessed.'],
     ['The numbers', `Velocity = units in the ${s.win}-day window ÷ its days (Sellora keeps no daily stock history, so days at 0 stock cannot be taken out). Cover = (fulfillable + FC transfer) ÷ velocity; with inbound (shipped + receiving) too. Runs out = today + cover. Spend at risk = the 7-day ad spend ÷ 7 × the days out of stock in the next 7.`],
-    ['The cards', `Out of stock & advertised: fulfillable 0, none in FC transfer, a product ad running → pause. In FC transfer: few fulfillable but units in transfer → keep / enable (never paused). Low cover: under ${s.low} days → pause or bids −30% (only where it is the only product); watch under ${s.watch}. Back in stock: Sellora's own stock pauses whose cover is back ≥ ${s.low} days → enable. Ready to advertise: ≥ ${s.ready} fulfillable and 0 impressions in Amazon's 30-day report → enable / create an Auto campaign (review first). Overstock: cover > ${s.over} days → enable, bids +15% only under target. Campaign safety: a running campaign whose every product is out of stock or paused for stock → pause. One product in one card.`],
+    ['The cards', `Out of stock & advertised: fulfillable 0, none in FC transfer, a product ad running → pause. In FC transfer: few fulfillable but units in transfer → keep / enable (never paused). Low cover: under ${s.low} days → pause or bids −30% (only where it is the only product); watch under ${s.watch}. Back in stock: Sellora's own stock pauses whose cover is back ≥ ${s.low} days → enable. Ready to advertise: ≥ ${s.ready} fulfillable and 0 impressions in Amazon's 30-day report → enable / create an Auto campaign (review first). Overstock: cover > ${s.over} days → enable, bids +15% only under three quarters of the target. Campaign safety: a running campaign whose every product is out of stock or paused for stock → pause. One product in one card.`],
     ['Never automatic', `Nothing here changes Amazon by itself. Apply works only with Search Term Analysis's switches (the Apply switch and your Apply right), dry run first, each change with an undo; a pause rests on stock no older than ${IG_STALE_H} hours. Launch / ranking campaigns and changes already in the review list are not pre-ticked; a deal in the next 7 days is flagged.`],
     ['Why Sellora remembers stock pauses', 'Every stock change is a review item (kind "stock") in PPC History, so "Back in stock" knows what Sellora paused — and enables only those, never a pause someone made for another reason.'],
   ].map(([t, x]) => `<h4>${t}</h4><p>${staEsc(x)}</p>`).join('');
@@ -1331,7 +1333,7 @@ function igXlSpec() {
   const cardSheets = IG_CARDS.filter(([k]) => igCardShown(k)).map(([k, t]) => {
     const v = V[k], list = [];
     let n = 0;
-    const none = p => (k === 'over' && p && !p.tgt ? 'No target ACoS for it: no bid is raised (set one in Lists & settings).' : k === 'over' ? 'Its ads already run, and its ACoS is not under target: nothing to raise.' : 'No product ad to change here.');
+    const none = p => (k === 'over' && p && !p.tgt ? 'No target ACoS for it: no bid is raised (set one in Lists & settings).' : k === 'over' ? 'Its ads already run, and its ACoS is not under three quarters of its target: no raise.' : 'No product ad to change here.');
     const add = (c, shown) => { n++; (c.rows.length ? c.rows : [null]).forEach(r => list.push({ c, p: c.p || null, r, n, shown, none: r ? '' : none(c.p), ch: r ? igChange({ card: k, r, p: c.p || null }) : null })); };
     v.items.forEach(c => add(c, IG_XL_SHOWN.items));
     v.nospend.forEach(c => add(c, IG_XL_SHOWN.nospend));
