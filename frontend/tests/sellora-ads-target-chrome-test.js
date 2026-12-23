@@ -118,7 +118,7 @@ let H = null;
     await open('today', 9000);
     await until(`/Ridhi 14%/.test((document.querySelector('#tdyMain .atg-line') || {}).innerText || '')`, 8000, 'Today says 14%').catch(() => {});
     const now = await J(`TDY.T.list.filter(a => a.id === 'lower').flatMap(a => a.rows.map(r => [r.b, r.d.acos, r.n]))`), up = await J(`TDY.T.list.filter(a => ['raise', 'scale'].includes(a.id)).flatMap(a => a.rows.map(r => [r.b, r.d.sp / r.d.s * 100]))`);
-    ok('14% saved in Settings: Today goes by it (the 16% campaign is now too high) and raises nothing above it', !said14.includes('SP - Middle') && now.some(x => x[2] === 'SP - Middle') && now.every(([b, a]) => a > 14) && up.every(([, a]) => a <= 14), { said14, now, up });
+    ok('14% saved in Settings: Today goes by it (the 16% campaign is now too high) and raises nothing above it', !said14.includes('SP - Middle') && now.some(x => x[2] === 'SP - Middle') && now.every(([, a]) => a > 14) && up.every(([, a]) => a <= 14), { said14, now, up });
     await open('trends', 9000);
     ok('…and the Overview too', /Ridhi 14%/.test(await said('#tTgt')));
   });
