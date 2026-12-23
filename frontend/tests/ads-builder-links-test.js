@@ -8,7 +8,7 @@
  *   node tests/ads-builder-links-test.js */
 'use strict';
 const { settle, strip } = require('./ads-today-test.js');
-const { page, NAP, TC, PC } = require('./ads-builder-test.js');
+const { page, press, NAP, TC, PC } = require('./ads-builder-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 900) : '')); } };
 const same = (name, a, b) => ok(name, JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a) + ' instead of ' + JSON.stringify(b));
@@ -152,6 +152,100 @@ const J = JSON.stringify;
   ok('while a file is being made: the link waits, nothing is touched', !asks() && B().total === 77 && !!C.run('!!CB.link'));
   C.run(`CB.busy = ''; cblIn(); renderBuilder();`);
   ok('…then it asks', asks() && B().total === 77);
+
+  console.log('== PICKED WORDS STAY THE PICKED WORDS (24 Dec 2026) ==');
+  // the next night: every word that sold has sold more and cheaper, so many more are ready
+  const night = P => P.run(`ST.set.d.SP.rows.forEach(r => { if (r.s > 0) { r.o += 3; r.c += 10; r.sp = r.s * 0.1; } }); STS.stamp = (STS.stamp || 0) + 1; STM = null; renderBuilder();`);
+  const seen = P => P.json(`(() => { const B = CB.b, X = cbBuild(cbModel()); return { w: X.words.map(w => w.t).sort(), n: X.camps.length, bud: X.bud, more: X.out.filter(o => o.why === 'you').length, none: X.out.filter(o => o.why === 'none').map(o => o.w.t), only: B.only && B.only.size }; })()`);
+  const one = '#cbuild?tab=build&p=SP%7C' + NAP + '&w=SP%7Ccotton+napkins&from=st', open1 = (P, h) => P.run(`location.hash = ${J(h)}; cbFromHash(true); cblIn(true); renderBuilder();`);
+  let P = await page({});
+  P.run(`ST_RL.where = 'fs'; CB.lm = 'done'; cbReadMore = () => {};`);
+  open1(P, one);
+  let x0 = seen(P); night(P); let x1 = seen(P);
+  ok('a link for one word, then newer figures: still that one word, the others offered under Left out', x0.w.join() === 'cotton napkins' && x1.w.join() === 'cotton napkins' && x1.n === 1 && x1.more > x0.more && x1.more >= 4, [x0, x1]);
+  ok('…and it says so on the page', /Not picked <b>/.test(P.run(`$('cbBody').innerHTML`)));
+  P.run(`CB.b.force.add(cbModel().words.find(w => w.t === 'dinner napkins').k); renderBuilder();`);
+  same('…one of them added by hand joins', seen(P).w, ['cotton napkins', 'dinner napkins']);
+  P.run(`cbGoal('own'); renderBuilder(); cbGoal('best'); renderBuilder();`);
+  same('another goal and back: the picked word again, not all of them', seen(P).w, ['cotton napkins']);
+  // as a draft
+  P = await page({});
+  P.run(`ST_RL.where = 'fs'; CB.lm = 'done'; cbReadMore = () => {};`);
+  open1(P, one); x0 = seen(P);
+  P.run('cbDraftSave();'); await settle(150);
+  const d1 = P.json(`ST_RL.items.find(x => x.status === 'draft')`);
+  ok('saved as a draft: the picked word is in it, and it can be stored (no list inside a list)', J(d1.draft.only) === J([{ k: P.run(`cbModel().words.find(w => w.t === 'cotton napkins').k`), t: 'cotton napkins' }]) && !/\[\[/.test(J(d1)), d1.draft);
+  P.run('CB.b = null;'); night(P); P.run(`cbDraftOpen(ST_RL.items.find(x => x.status === 'draft')); renderBuilder();`); x1 = seen(P);
+  ok('opened the next day with newer figures: the same word, one campaign, no other joined', x1.w.join() === 'cotton napkins' && x1.n === 1 && x1.bud <= x0.bud && x1.more >= 4 && !P.run('cblChanged(CB.b)'), [x0, x1]);
+  // a draft of before: no picked words in it
+  P.run(`(x => { delete x.draft.only; x.draft.drop = []; })(ST_RL.items.find(x => x.status === 'draft')); CB.b = null; cbDraftOpen(ST_RL.items.find(x => x.status === 'draft')); renderBuilder();`); x1 = seen(P);
+  same('a draft saved before this change opens, with the words of its campaigns', [x1.w, x1.n, x1.none], [['cotton napkins'], 1, []]);
+  P.run(`(x => { x.launch.camps = []; })(ST_RL.items.find(x => x.status === 'draft')); CB.b = null; cbDraftOpen(ST_RL.items.find(x => x.status === 'draft')); renderBuilder();`);
+  ok('…one that holds no word at all opens too, on the product\'s ready words', seen(P).w.length > 1 && P.run('CB.b.only') === null);
+  // ticked on the Words tab
+  P = await page({});
+  P.run(`ST_RL.where = 'fs'; CB.lm = 'done'; cbReadMore = () => {}; CB.sel = new Set([cbModel().words.find(w => w.t === 'cotton napkins').k]);`);
+  await press(P, '[data-cbpick]', { cbpick: 'SP|' + NAP });
+  x0 = seen(P); night(P); x1 = seen(P);
+  same('one word ticked on the Words tab, Build, newer figures: still that one', [x0.w, x1.w], [['cotton napkins'], ['cotton napkins']]);
+  const back = P.run(`location.hash = pkHref('cbuild', cbQuery()); location.hash`);
+  P.run('CB.b = null;'); open1(P, back);
+  same('…and a reload of its address too', seen(P).w, ['cotton napkins']);
+  P.run(`ST.set.d.SP.rows.forEach(r => { if (r.t === 'cotton napkins') Object.assign(r, { o: 0, s: 0 }); }); STS.stamp++; STM = null; renderBuilder();`); x1 = seen(P);
+  same('the picked word has no order any more: it is said, and no other takes its place', [x1.w, x1.none], [[], ['cotton napkins']]);
+  // a product, no word picked
+  P = await page({});
+  P.run(`ST_RL.where = 'fs'; CB.lm = 'done'; cbReadMore = () => {};`);
+  open1(P, '#cbuild?tab=build&p=SP%7C' + NAP + '&from=ppcn'); x0 = seen(P);
+  P.run('cbDraftSave();'); await settle(150); P.run('CB.b = null;'); night(P); P.run(`cbDraftOpen(ST_RL.items.find(x => x.status === 'draft')); renderBuilder();`); x1 = seen(P);
+  ok('a build of a whole product, saved as a draft: the draft keeps its words, the new ones are offered', x0.w.length > 1 && J(x0.w) === J(x1.w) && x1.more > x0.more, [x0, x1]);
+
+  console.log('== ADS THAT WERE TURNED OFF ==');
+  P = await page({});
+  P.run(`CBL.asked = true; ST.ag.SP.rows.forEach(r => { if (ST.ag.SP.parent[r.a] === '${TC}') { r.st = 'c'; r.sp = 300; r.s = 153; } }); ST.set.d.SP.rows.forEach(r => { if (r.ag === 'tauto') Object.assign(r, { sp: r.sp * 9 }); }); STS.stamp = (STS.stamp || 0) + 1; STM = null; CBL.f = null; cbSta('30');`);
+  let l = strip(P.run(`cblProductIn({ key: '${TC}', asins: ['B0TCLOTH01'], brand: 'SP' })`)), h0 = P.run(`cblProductIn({ key: '${TC}', asins: ['B0TCLOTH01'], brand: 'SP' })`);
+  ok('a product whose ads were all paused for what they cost: it says so with both figures, and is no new product', /None of its ads is running now\. In the last 30 days they cost more than the target allows: ACoS 196\.1%, target 35%\./.test(l) && !/href=/.test(h0) && !/It can start/.test(l), l);
+  ok('…the builder\'s goal New product says it too', /ads are off/.test(P.json(`cbGoalList(cbModel(), 'new').filter(p => p.key === 'SP|${TC}')`)[0].sub) && /None of its ads is running now\. .*196\.1%/.test(P.run(`cbStart('SP|${TC}', '', null, 'new'); $('cbBody').innerHTML`)));
+  P.run(`ST.ag.SP.rows.forEach(r => { if (ST.ag.SP.parent[r.a] === '${TC}') Object.assign(r, { sp: 0, s: 0, st: 'A' }); }); CBL.f = null; CB.b = null; CB.m = null;`);
+  ok('…archived, and without spend in the 30 days: said too, no link', /they cost nothing\. It has campaigns already/.test(strip(P.run(`cblProductIn({ key: '${TC}', asins: ['B0TCLOTH01'], brand: 'SP' })`))));
+  P.run(`ST.ag.SP.rows = ST.ag.SP.rows.filter(r => ST.ag.SP.parent[r.a] !== '${TC}'); CBL.f = null; CB.m = null; CP.stock.SP['TC-1'] = 300;`);
+  const stk = a => P.run(`cblStock({ b: 'SP', p: { asin: ${J(a)}, ads: [], skus: [] }, rows: [], block: '' })`);
+  P.run(`ST.ag.SP.rows.push({ ag: 'tauto', cid: 'cTA', a: 'B0TCLOTH09', sku: 'TC-9', c: 50, o: 1, sp: 90, s: 30, i: 900, st: 'a' }); ST.ag.SP.parent.B0TCLOTH09 = '${TC}'; CBL.f = null; CB.m = null;`);
+  l = stk('B0TCLOTH01');
+  ok('Inventory Guard, a size without ads whose other sizes\' ads were paused: no link, their figures', !/href=/.test(l) && /Other sizes of this product have had ads\. None of them is running now\..*ACoS 300\.0%, target 35%/.test(strip(l)), l);
+
+  console.log('== THE QUESTION, THE STOCK, LOW STOCK ==');
+  P = await page({});
+  open1(P, one); P.run('CB.b.total = 9;'); open1(P, '#cbuild?tab=build&p=CPC%7C' + PC + '&from=ppcn');
+  l = strip(P.run('cblAskHtml(cbModel())'));
+  ok('the question names the brand of both', /You have a build open: .+ \(Ridhi[^)]*\), Best words/.test(l) && /opens .+ \(Cotton Print Club\), Best words/.test(l), l);
+  // words of several products, in 7 days, while a build of 30 days is open
+  P = await page({});
+  P.run(`ST_RL.where = 'fs'; CB.lm = 'done'; cbReadMore = () => {};`);
+  open1(P, one); P.run('CB.b.total = 9;');
+  open1(P, href({ from: 'st', win: '7', words: [{ brand: 'SP', t: 'cotton napkins' }, { brand: 'CPC', t: 'pillow covers' }] }));
+  const w7 = [P.run('CB.tab + CB.win'), P.run('CB.b.win')];
+  await press(P, '[data-cbtab]', { cbtab: 'build' });
+  same('a link to the Words tab in 7 days: the open build keeps its 30, there again on its tab', [w7, P.run('CB.tab + CB.win'), P.run('CB.b.win'), seen(P).w], [['words7', '30'], 'build30', '30', ['cotton napkins']]);
+  await press(P, '[data-cbtab]', { cbtab: 'words' }); await press(P, '[data-cbwin]', { cbwin: '7' }); await press(P, '[data-cbtab]', { cbtab: 'build' });
+  same('…days pressed by the person count for the build too, as before', [P.run('CB.win'), P.run('CB.b.win')], ['7', '7']);
+  P.run(`CB.b = null; CB.sel = new Set();`);
+  open1(P, href({ from: 'st', words: [{ brand: 'SP', t: 'cotton napkins' }, { brand: 'CPC', t: 'pillow covers' }, { brand: 'SP', t: 'dinner napkins' }] }));
+  const ad = P.run(`pkHref('cbuild', cbQuery())`), q0 = P.json('cbQuery()');
+  ok('words a link ticked are in the address of the Words tab', q0.w.split('\n').sort().join() === 'CPC|pillow covers,SP|cotton napkins,SP|dinner napkins' && !q0.from, q0);
+  P.run(`CB.sel = new Set(); CB.tw = false; CB.note = '';`); open1(P, ad);
+  same('…so a reload ticks them again, with nothing to say', [P.json('CB.sel.size'), P.run('CB.note')], [3, '']);
+  open1(P, ad);
+  same('…and once more (Back): no word about words not picked any more', [P.json('CB.sel.size'), P.run('CB.note')], [3, '']);
+  P.run(`adBrands = () => ['SP']; CB.m = null; Object.keys(CB_STM).forEach(k => delete CB_STM[k]); STM = null;`); open1(P, ad);
+  same('an account of one brand: the other brand\'s word is left out for that reason', P.json('CB.note.miss'), [['pillow covers', 'It is a word of Cotton Print Club, which your account does not show.']]);
+  P = await page({});
+  const st0 = P.run(`cblCan(cblFacts(STM || staModel('ALL', '30')), 'SP', '${NAP}', 'best').bad`);
+  P.run(`stockSnap = async b => ({ exists: () => true, data: () => ({ m: b === 'SP' ? { 'NAP-1': 5, 'NAP-2': 5, 'NAP-3': 5, 'NAP-4': 5, 'NAP-5': 5, 'TC-1': 5 } : { 'PIL-1': 800 }, at: { toDate: () => new Date() } }) }); cpStockAgain('SP');`); await settle(40);
+  same('the stock read again on Inventory Guard: the links and the builder count the new one', [st0, P.run(`cblCan(cblFacts(STM || staModel('ALL', '30')), 'SP', '${NAP}', 'best').bad`), P.run(`cbUnits('SP', 'NAP-1')`)], ['', 'low stock', 5]);
+  P = await page({});
+  l = P.run(`(() => { staModel('ALL', '30'); STM = STM || staModel('ALL', '30'); const r = STM.rows.find(x => x.term === 'cotton napkins'); return cblRow(Object.assign({}, r, { next: 'lowstock' })); })()`);
+  ok('a row that says low stock (its ad group\'s sizes): the link says which sizes it is for', /href=/.test(l) && /Sizes with 30 days of stock only, FC transfer counted/.test(l), l);
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

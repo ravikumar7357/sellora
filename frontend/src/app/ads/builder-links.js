@@ -54,7 +54,7 @@ function cblRead(h, p, win) {
 
 /* ---------- a build: whose is it, was it touched ---------- */
 // Everything a person can change in a build, as text. born: the same when a link, an address or a draft opened it; '' for one a person began.
-const cblState = B => JSON.stringify([B.prod, B.tgt, B.sizes && [...B.sizes].sort(), [...B.force].sort(), [...B.drop].sort(), B.typed, Object.entries(B.bids).sort(), Object.entries(B.buds).sort(), B.total, B.state]);
+const cblState = B => JSON.stringify([B.prod, B.tgt, B.sizes && [...B.sizes].sort(), B.only && [...B.only.keys()].sort(), [...B.force].sort(), [...B.drop].sort(), B.typed, Object.entries(B.bids).sort(), Object.entries(B.buds).sort(), B.total, B.state]);
 const cblBorn = B => { B.born = cblState(B); return B; };
 const cblChanged = B => B.born !== cblState(B);
 const cblKept = B => !!B.id && !!lndDraft(B.id);   // it is a draft (somebody else may have sent or deleted it since)
@@ -97,9 +97,8 @@ function cblOpen(L) {
   if (CB.brand !== 'ALL' && CB.brand !== b) CB.brand = 'ALL';
   if (L.sizes.length) B.sizes = new Set(L.sizes);
   if (L.words.length) {
-    const M = cbModel(), T = cblTake(M, b, pk, L.words), on = new Set(T.on.map(w => w.k));
-    M.words.forEach(w => { if (w.brand === b && w.pk === pk && !w.why && !on.has(w.k)) B.drop.add(w.k); });
-    B.note = cblNote(T.miss, L.words.length);
+    B.only = new Map(L.words.filter(w => w.b === b).map(w => [w.k, w.t]));
+    B.note = cblNote(cblTake(cbModel(), b, pk, L.words).miss, L.words.length);
   }
   cblBorn(B);
 }
@@ -114,13 +113,15 @@ function cblTake(M, b, pk, words) {
 }
 // Words for the Words tab: the ready ones ticked, instead of the ticks that were there.
 function cblTick(L) {
-  const M = cbModel(), had = CB.sel.size, on = [], miss = [];
-  L.words.forEach(x => { const w = M.byKey.get(x.k); if (w && !w.why) on.push(w.k); else miss.push([x.t, w ? cbWhyOf(w.why)[2] : 'It has no order in these days.']); });
-  CB.sel = new Set(on);
-  CB.box = 'ready';
-  CB.note = cblNote(miss, L.words.length, [had ? `The ${cbS(had, 'word')} you had picked before ${had === 1 ? 'is' : 'are'} not picked any more.` : '',
-    CB.b && CB.b.win && CB.b.win !== CB.win ? 'The build you have open counts these days now too.' : ''].filter(Boolean).join(' '));
+  const M = cbModel(), on = [], miss = [], bs = adBrands();
+  L.words.forEach(x => { const w = M.byKey.get(x.k); if (w && !w.why) on.push(w.k); else miss.push([x.t, !bs.includes(x.b) ? `It is a word of ${staBrandName(x.b)}, which your account does not show.` : w ? cbWhyOf(w.why)[2] : 'It has no order in these days.']); });
+  const had = [...CB.sel].filter(k => !on.includes(k)).length;
+  Object.assign(CB, { sel: new Set(on), box: 'ready', tw: true });
+  if (CB.b && CB.b.win && CB.b.win !== CB.win) CB.b.own = CB.b.win;        // (the build that is open keeps its days: back on its tab they are there again)
+  CB.note = cblNote(miss, L.words.length, had ? `The ${cbS(had, 'word')} you had picked before ${had === 1 ? 'is' : 'are'} not picked any more.` : '');
 }
+// The words a link ticked, as they are ticked now: in the address of the Words tab, so a reload or a copy of it keeps them.
+const cblTicks = () => (CB.tw && CB.m ? [...CB.sel].slice(0, 1000).map(k => { const w = CB.m.byKey.get(k); return w ? w.brand + '|' + w.t : ''; }).filter(Boolean).join('\n') : '');
 const cblNote = (miss, all, more) => (miss.length || more ? { miss, all, more: more || '' } : '');
 // What did not come along, and why: as long as the build (or the ticks) it belongs to is on screen.
 function cblNoteHtml(N) {
@@ -154,14 +155,23 @@ function cblFit() {
 function cblAskHtml(M) {
   const L = CB.ask, B = CB.b;
   if (!L || !B) return '';
-  const name = (k, goal) => { const i = k.indexOf('|'); return `<b>${cbEsc(cbName(M, k.slice(0, i), k.slice(i + 1)))}</b>, ${cbEsc(cbGoalOf(goal).t)}`; };
+  const name = (k, goal) => { const i = k.indexOf('|'); return `<b>${cbEsc(cbName(M, k.slice(0, i), k.slice(i + 1)))}</b> (${cbEsc(staBrandName(k.slice(0, i)))}), ${cbEsc(cbGoalOf(goal).t)}`; };
   const x = L.d ? lndDraft(L.d) : null, n = L.words.length, add = !L.d && n > 0 && L.goal === 'best' && B.goal === 'best' && B.key === L.key, words = n ? `, with ${n === 1 ? `“${cbEsc(L.words[0].t)}”` : cbS(n, 'word')}` : '';
   const btn = (k, t, cls) => `<button type="button" class="${cls || 'ghost'}" data-cblask="${k}"${CB.busy ? ' disabled' : ''}>${t}</button>`;
-  return `<div class="cbl-ask" role="region" aria-label="A build is open already"><p>You have a build open: ${name(B.key, B.goal)}${cblKept(B) ? (cblChanged(B) ? ', a draft with changes you did not save' : ', a saved draft') : ', not saved'}.</p>`
-    + `<p>${L.from ? `The link from ${CBL_FROM[L.from]}` : 'This address'} opens ${x ? `the draft of ${name(x.brand + '|' + x.launch.pk, x.launch.goal)}` : name(L.key, L.goal)}${words}.</p><div class="cb-btns">`
+  return `<div class="cbl-ask" role="region" tabindex="-1" aria-label="A build is open already" aria-describedby="cblAskT"><div id="cblAskT"><p>You have a build open: ${name(B.key, B.goal)}${cblKept(B) ? (cblChanged(B) ? ', a draft with changes you did not save' : ', a saved draft') : ', not saved'}.</p>`
+    + `<p>${L.from ? `The link from ${CBL_FROM[L.from]}` : 'This address'} opens ${x ? `the draft of ${name(x.brand + '|' + x.launch.pk, x.launch.goal)}` : name(L.key, L.goal)}${words}.</p></div><div class="cb-btns">`
     + (add ? btn('add', n === 1 ? 'Add the word to my build' : 'Add the words to my build', 'cb-dl') + btn('open', 'Open it, without mine')
       : cblKept(B) && !cblChanged(B) ? btn('open', 'Open it. My draft stays under Launched', 'cb-dl') : btn('save', CB.busy === 'draft' ? 'Saving…' : 'Save mine as a draft, then open it', 'cb-dl') + btn('open', 'Open it, without mine'))
     + btn('keep', 'Keep mine') + '</div></div>';
+}
+// The keyboard: it goes to the question when that comes up, and stays on its buttons when the page is drawn again meanwhile (cblAt: where it is before that).
+const cblAt = () => { const a = document.activeElement, box = a && a.closest ? a.closest('.cbl-ask') : null; return box ? (a.dataset || {}).cblask || 'box' : ''; };
+function cblFocus(at) {
+  const L = CB.ask, box = L ? $('cbBody').querySelector('.cbl-ask') : null;
+  if (!box || !box.focus || (L.shown && !at)) return;
+  L.shown = true;
+  const b = at && at !== 'box' ? box.querySelector(`[data-cblask="${at}"]`) : null;
+  (b && !b.disabled ? b : box).focus({ preventScroll: true });
 }
 async function cblAnswer(k) {
   const L = CB.ask, B = CB.b;
@@ -174,7 +184,7 @@ async function cblAnswer(k) {
   else {
     if (k === 'add') {
       const i = B.key.indexOf('|'), T = cblTake(cbModel(), B.key.slice(0, i), B.key.slice(i + 1), L.words);
-      T.on.forEach(w => B.drop.delete(w.k));
+      T.on.forEach(w => { B.drop.delete(w.k); if (B.only) B.only.set(w.k, w.t); });
       B.lw = [...new Set((B.lw || []).concat(L.words.map(w => w.b + '|' + w.t)))];
       B.sig = cblSig(L);
       B.note = cblNote(T.miss, L.words.length);
@@ -183,13 +193,15 @@ async function cblAnswer(k) {
   }
   renderBuilder();
   cbUpTop();
+  const tab = document.querySelector ? document.querySelector('#cbTabs [data-cbtab="build"]') : null;      // answered: the keyboard goes on at the build
+  if (tab) tab.focus({ preventScroll: true });
 }
 
 /* ---------- what the other pages ask ---------- */
 /** What the words of a model are judged by: the builder's own facts, kept until the model, the review list or the listings change. S: Search Term Analysis's model;
  *  null: about products only (Inventory Guard holds no model). can: a product's checks, w: the words asked for, rows: the model's rows by word. */
 function cblFacts(S) {
-  const key = [ST_RL.stamp, ST_RL.items.length, staTitlesIn(), CB.lm, STS.stamp || 0, Object.keys(CP.stock || {}).length, cbStockAge('SP'), cbStockAge('CPC'), (typeof WEEKLY !== 'undefined' && WEEKLY.at) || '', S ? '' : ST.at + '|' + ((ST.ent || {}).at || '')].join('|');
+  const key = [ST_RL.stamp, ST_RL.items.length, staTitlesIn(), CB.lm, STS.stamp || 0, CP.read || 0, cbStockAge('SP'), cbStockAge('CPC'), (typeof WEEKLY !== 'undefined' && WEEKLY.at) || '', S ? '' : ST.at + '|' + ((ST.ent || {}).at || '')].join('|');
   if (CBL.f && CBL.f.S === S && CBL.f.key === key) return CBL.f;
   return (CBL.f = Object.assign(cbFacts(S, S ? S.win : '30', S ? S.brands : adBrands(), ''), { key, can: new Map(), w: new Map(), rows: null }));
 }
@@ -216,6 +228,16 @@ function cblCan(F, b, pk, goal, asins) {
 // With unit costs a product has its own target, and it may be looser than its brand's: what is within the first and over the second says so
 // ("Over Ridhi's 16%"), as no other page raises a bid there. '' when it is not so.
 const cblOwn = (b, acos) => { const own = atgOf(b); return own.set && acos != null && atgR(acos) > own.high ? `${staBrandName(b)}'s ${own.high}%` : ''; };
+const cblSum = l => l.reduce((t, r) => ({ sp: t.sp + (Number(r.sp) || 0), s: t.s + (Number(r.s) || 0) }), { sp: 0, s: 0 });
+// A product with ads of which none is running: somebody may have paused them for what they cost, so it is no new product. What they did in the last 30 days, in
+// words; '' for a product with an ad running, and for one that never had an ad. Its figures: those of its keywords and targets, as the line of Product
+// Performance has them; where no search terms are read (Inventory Guard), those of its ads.
+function cblOff(F, b, pk) {
+  const k = b + '|' + pk, t = F.tgt(b, pk);
+  if (!F.had.has(k) || F.ads.has(k)) return '';
+  const g = F.S ? cblSum(F.S.tgAll.filter(x => x.brand === b && x.ai && x.ai.pk === pk)) : null, h = g && g.sp > 0 ? g : F.had.get(k), acos = h.s > 0 ? h.sp / h.s * 100 : null, over = h.sp > 0 && (acos == null || atgR(acos) > t);
+  return 'None of its ads is running now. In the last 30 days they ' + (!(h.sp > 0) ? 'cost nothing.' : `${over ? 'cost more than the target allows' : 'were within the target'}: ${acos == null ? `${staMoney0(h.sp)} with no sale` : 'ACoS ' + staPct(acos)}, target ${t}%.`);
+}
 // The product some ASINs belong to in the builder: the one that holds the most of them.
 function cblPk(F, b, asins) {
   cbListings(F);
@@ -239,7 +261,7 @@ function cblRow(r) {
   if (!w || w.why) return '';
   const C = cblCan(F, w.brand, w.pk, 'best'), name = cbName(F, w.brand, w.pk), own = cblOwn(w.brand, w.acos), no = t => `<small class="cbl-no">${staEsc(t)}</small>`;
   if (C.bad) return `<small class="cbl-no" title="${staEsc(`${w.t}: ready for its own campaign, but ${name} is not. ${C.why}`)}">No new campaign: ${C.bad}</small>`;
-  return `<div class="cbl-row">${cblLink(cblHref({ from: 'st', key: w.brand + '|' + w.pk, words: [w], win: F.win }), 'Campaign builder →', `Build a campaign for “${w.t}” (${name}), filled in already. ${own ? `ACoS ${staPct(w.acos)}: within this product's own target of ${w.tgt}%, over ${own}. ` : ''}${C.ask ? C.ask + ' ' : ''}${CBL_SAFE}`)}${own ? no('Over ' + own) : ''}${C.ask ? no('Stock not known') : ''}</div>`;
+  return `<div class="cbl-row">${cblLink(cblHref({ from: 'st', key: w.brand + '|' + w.pk, words: [w], win: F.win }), 'Campaign builder →', `Build a campaign for “${w.t}” (${name}), filled in already. ${own ? `ACoS ${staPct(w.acos)}: within this product's own target of ${w.tgt}%, over ${own}. ` : ''}${C.ask ? C.ask + ' ' : ''}${CBL_SAFE}`)}${own ? no('Over ' + own) : ''}${r.next === 'lowstock' ? no(`Sizes with ${CBC.COVER} days of stock only, FC transfer counted`) : ''}${C.ask ? no('Stock not known') : ''}</div>`;
 }
 /** In the bar of the ticked rows: the ticked words that are ready, together. One product: its build; several: the Words tab with them ticked. */
 function cblSel(rows) {
@@ -276,11 +298,13 @@ function cblProductIn(e) {
   const words = [...new Set(mine.filter(r => r.o > 0 && !r.asin).map(r => b + '|' + (r.tk || r.tl)))].map(k => cblWord(F, k)).filter(w => w && !w.why && w.pk === pk).sort(cbByOrders), n = words.length;
   const tgt = F.tgt(b, pk), acos = s > 0 ? sp / s * 100 : null, over = sp > 0 && (acos == null || atgR(acos) > tgt);
   const cost = over ? ` Its ads are over the target in these 30 days: ACoS ${acos == null ? 'with no sale' : staPct(acos)}, target ${tgt}%.` : cblOwn(b, acos) ? ` Its ads' ACoS is ${staPct(acos)}: within this product's own target of ${tgt}%, over ${cblOwn(b, acos)}.` : '';
+  const off = cblOff(F, b, pk);
+  if (!n && off) return `${cblHead}<span>${off} It has campaigns already, so no new one is suggested.</span>`;
   if (!n && !F.ads.has(key)) return cblNewHtml(F, b, pk, one, 'ppcn');
   if (!n) return `${cblHead}<span>No word of this product is ready for its own campaign.${cost}</span>`;
   const C = cblCan(F, b, pk, 'best', one), few = words.slice(0, 3).map(w => staEsc(w.t)).join(', ') + (n > 3 ? ` and ${n - 3} more` : ''), has = `${cbS(n, 'word')} ${n === 1 ? 'is' : 'are'} ready for ${n === 1 ? 'its' : 'their'} own campaign: ${few}.`;
   if (C.bad) return `${cblHead}<span>${has} <span class="cbl-no">Not now: ${staEsc(C.why)}</span></span>`;
-  return `${cblHead}<span>${has}${over ? `${cost} Only ${n === 1 ? 'this word, which is' : 'these words, which are'} under it, go${n === 1 ? 'es' : ''} along.` : cost}${C.ask ? ` <span class="cbl-no">${staEsc(C.ask)}</span>` : ''}</span>`
+  return `${cblHead}<span>${off ? 'None of its ads is running now. ' : ''}${has}${over ? `${cost} Only ${n === 1 ? 'this word, which is' : 'these words, which are'} under it, go${n === 1 ? 'es' : ''} along.` : cost}${C.ask ? ` <span class="cbl-no">${staEsc(C.ask)}</span>` : ''}</span>`
     + cblLink(cblHref({ from: 'ppcn', key, sizes: one }), 'Open in Campaign builder', `Opens a build with ${n === 1 ? 'this word' : `these ${n} words`} filled in. ${CBL_SAFE}`, 'cbl-btn');
 }
 function cblLoad() {
@@ -321,6 +345,8 @@ function cblStock(c) {
   const F = cblFacts(null), pk = cblPk(F, b, [p.asin]), key = b + '|' + pk, no = (t, dim) => `<small class="cbl-no${dim ? ' cbl-dim' : ''}">${staEsc(t)}</small>`;
   if (!pk) return '';
   if (F.ads.has(key)) return no('Other sizes of this product have ads running already.', true);
+  const off = cblOff(F, b, pk);
+  if (off) return no('Other sizes of this product have had ads. ' + off.replace('None of its ads', 'None of them'));
   const N = cblNew(F, b, pk, (F.fam.get(key) || new Set()).size > 1 ? [p.asin] : [], 'invguard');
   return N.x ? no(cblHadTxt(N.x), true) + N.go : N.bad ? no('Campaign builder: not now. ' + N.why) : N.go + (N.ask ? no(N.ask) : '');
 }

@@ -34,6 +34,7 @@ const CB_WHY = [
   ['launch', 'In a launch', 'A draft, another launch, or a change in the review list has it already.'],
   ['product', 'Other product', 'Another product of the brand sells more with it.'],
   ['sister', 'Sister brand', 'It is your other brand\'s.'],
+  ['none', 'No order', 'This product has no order from it in these days.'],
   ['orders', `Under ${CBC.ORDERS} orders`, 'Too few orders to be sure.'],
   ['clicks', `Under ${CBC.CLICKS} clicks`, 'Too few clicks to be sure.'],
   ['acos', 'ACoS too high', 'Its ACoS is over the target.'],
@@ -167,16 +168,19 @@ function cbBid(w, tgt) {
 }
 const cbBud = day => Math.max(CBC.MIN_BUD, Math.ceil(cbCents(day * (1 + CBC.ROOM))));
 /** The words of a product: { in: ready ones, out: [{ w, why }] the others that sold 3 or more times for it }. force: words taken in whatever the
- *  softer rules say (Build pressed on it, or added by hand); drop: words taken out by hand. */
-function cbPick(words, brand, pk, tgt, force, drop) {
-  const In = [], out = [];
+ *  softer rules say (Build pressed on it, or added by hand); drop: words taken out by hand; only: the words somebody picked for this build (key → word),
+ *  or null: every ready word of the product. Picked ones stay the picked ones: what gets ready later, or in other days, is offered (why 'you'), not taken. */
+function cbPick(words, brand, pk, tgt, force, drop, only) {
+  const In = [], out = [], seen = new Set();
   words.forEach(w => {
     const f = w.brand === brand && w.fams.get(pk);
     if (!f) return;
+    seen.add(w.k);
     const why = w.stale ? 'stale' : cbWhy(w, tgt, pk), can = !why || (force.has(w.k) && CB_SOFT.includes(why));
-    if (can && !drop.has(w.k)) In.push(w);
-    else if (f.o >= CBC.ORDERS || force.has(w.k) || drop.has(w.k)) out.push({ w, why: can ? 'you' : why });
+    if (can && !drop.has(w.k) && (!only || only.has(w.k) || force.has(w.k))) In.push(w);
+    else if (f.o >= CBC.ORDERS || force.has(w.k) || drop.has(w.k) || (only && only.has(w.k))) out.push({ w, why: can ? 'you' : why });
   });
+  if (only) only.forEach((t, k) => { if (!seen.has(k) && !drop.has(k)) out.push({ w: Object.assign(cbMade(brand, t), { k }), why: 'none' }); });
   return { in: In, out };
 }
 /** A total a day shared over campaigns by their weights: whole cents, none under the lowest ($5) while the total allows it. */

@@ -73,7 +73,7 @@ run(async ({ H, MODE, ev, Hm, until, txt, press, shot, size, theme, fresh, signe
     s = await built();
     ok('another word of the same product: it asks', s.ask && s.words.length === 1 && s.words[0] === 'cotton napkins', s);
     await until(`/napkin.* opens .*napkin/i.test((document.querySelector('.cbl-ask') || {}).textContent || '')`, 15000, 'the products\' names').catch(() => {});
-    ok('…in plain words', /^You have a build open: (Napkin|Cloth napkins), Best words, not saved\.The link from Search Term Analysis opens (Napkin|Cloth napkins), Best words, with “linen napkins”\.Add the word to my buildOpen it, without mineKeep mine$/.test(await askTxt()), await askTxt());
+    ok('…in plain words', /^You have a build open: (Napkin|Cloth napkins) \(Ridhi\), Best words, not saved\.The link from Search Term Analysis opens (Napkin|Cloth napkins) \(Ridhi\), Best words, with “linen napkins”\.Add the word to my buildOpen it, without mineKeep mine$/.test(await askTxt()), await askTxt());
     await press('[data-cblask="add"]');
     s = await state();
     eq('Add: both words are in it, and in the address', [s.words.slice().sort(), s.ask, s.h.w], [['cotton napkins', 'linen napkins'], false, 'SP|cotton napkins\nSP|linen napkins']);
@@ -84,7 +84,7 @@ run(async ({ H, MODE, ev, Hm, until, txt, press, shot, size, theme, fresh, signe
     await to(O);
     s = await built();
     ok('a budget was typed: another product\'s link asks, and the build stands as it was', s.ask && s.key === NAP && s.total === 44 && s.words.length === 2, s);
-    ok('…the question', /^You have a build open: (Napkin|Cloth napkins), Best words, not saved\.The link from Product Performance opens Pillow covers?, Best words\.Save mine as a draft, then open itOpen it, without mineKeep mine$/.test(await askTxt()), await askTxt());
+    ok('…the question', /^You have a build open: (Napkin|Cloth napkins) \(Ridhi\), Best words, not saved\.The link from Product Performance opens Pillow covers? \(Cotton Print Club\), Best words\.Save mine as a draft, then open itOpen it, without mineKeep mine$/.test(await askTxt()), await askTxt());
     await ev('scrollTo(0, 0)');
     await still();
     await shot('links-ask-1440');
@@ -102,7 +102,17 @@ run(async ({ H, MODE, ev, Hm, until, txt, press, shot, size, theme, fresh, signe
     await shot('links-ask-390');
     await size(1440, 900);
     await sleep(300);
-    await press('[data-cblask="keep"]');
+    // by keyboard: it stands at the question, stays there when the page is drawn again, and goes on at the build after the answer
+    const at = `(a => (a.closest('.cbl-ask') ? 'ask:' + (a.dataset.cblask || '') : a.dataset.cbtab ? 'tab:' + a.dataset.cbtab : a.tagName))(document.activeElement)`;
+    const kb = [await ev(at)];
+    await ev(`document.querySelector('[data-cblask="keep"]').focus()`);
+    await ev(`window.__H('renderBuilder()') && 1`);
+    kb.push(await ev(at));
+    await H.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+    await H.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await sleep(200);
+    kb.push(await ev(at));
+    eq('by keyboard: at the question when it comes up, on its button when the page is drawn again, at the build after Enter', kb, ['ask:', 'ask:keep', 'tab:build']);
     s = await state();
     eq('Keep mine: nothing changed, and the address is its own again', [s.key, s.total, s.words.length, s.ask, s.h.p], [NAP, 44, 2, false, NAP]);
     await to(O);

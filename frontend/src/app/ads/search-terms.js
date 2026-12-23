@@ -5978,22 +5978,31 @@ async function ensureCp() {
   CP.base = null;
   stMsg('');
 }
+async function cpStockOf(b) {
+  try {
+    const snap = await stockSnap(b);
+    if (!snap.exists()) return;
+    const d = snap.data();
+    CP.stock[b] = d.m || {};
+    CP.stockAt[b] = d.at && d.at.toDate ? d.at.toDate() : null;
+    CP.rsv[b] = d.rsv || null;            // units in FC transfer per SKU (null: not known), for ads-health.js
+    CP.read = (CP.read || 0) + 1;
+  } catch (e) { /* no read access, or never saved — stock shows as unknown */ }
+}
+// The stock was read again on another page (Inventory Guard): the same one here, for the break-evens, the raises and the Campaign builder.
+async function cpStockAgain(b) {
+  if (!CP.basics) return;                 // (nothing held yet: the first read takes the new one)
+  await CP.basics;
+  await cpStockOf(b);
+  CP.base = null;
+  STM = null;
+}
 // The FBA stock of both brands, the weekly sales and the unit costs — what every break-even and every stock check needs.
 // Once per session, all at the same time; a second caller waits on the same promise.
 function cpLoadBasics() {
   if (CP.basics) return CP.basics;
-  const stockOf = async b => {
-    try {
-      const snap = await stockSnap(b);
-      if (!snap.exists()) return;
-      const d = snap.data();
-      CP.stock[b] = d.m || {};
-      CP.stockAt[b] = d.at && d.at.toDate ? d.at.toDate() : null;
-      CP.rsv[b] = d.rsv || null;            // units in FC transfer per SKU (null: not known), for ads-health.js
-    } catch (e) { /* no read access, or never saved — stock shows as unknown */ }
-  };
   CP.basics = Promise.all([
-    stockOf('SP'), stockOf('CPC'),
+    cpStockOf('SP'), cpStockOf('CPC'),
     (async () => {
       try {
         if (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) await loadWeekly();

@@ -141,12 +141,14 @@ function lndPack(B, win) {
   if (B.tgt) d.tgt = B.tgt;
   if (B.total) d.total = B.total;
   if (B.sizes) d.sizes = [...B.sizes];
+  if (B.only && B.goal === 'best') d.only = [...B.only].map(([k, t]) => ({ k, t }));
   return d;
 }
 /** The build a draft holds, put into a fresh one (B: cbNew of its product and goal). */
 function lndUnpack(x, B) {
   const d = x.draft || {}, set = l => new Set(Array.isArray(l) ? l : []);
   return Object.assign(B, { id: x.id, up: x.up || 0, state: d.state === 'enabled' ? 'enabled' : 'paused', force: set(d.force), drop: set(d.drop), typed: [...set(d.typed)], bids: lndUnpairs(d.bids), buds: lndUnpairs(d.buds),
-    prod: d.prod || null, tgt: d.tgt > 0 ? d.tgt : null, total: d.total > 0 ? d.total : null, sizes: Array.isArray(d.sizes) && d.sizes.length ? set(d.sizes) : null });
+    prod: d.prod || null, tgt: d.tgt > 0 ? d.tgt : null, total: d.total > 0 ? d.total : null, sizes: Array.isArray(d.sizes) && d.sizes.length ? set(d.sizes) : null,
+    only: Array.isArray(d.only) ? new Map(d.only.filter(p => p && p.k).map(p => [p.k, String(p.t || '')])) : null });
 }
 const lndDrafts = items => items.filter(x => x && x.kind === 'launch' && x.status === 'draft' && x.launch).sort((p, q) => (q.up || q.at || 0) - (p.up || p.at || 0));
