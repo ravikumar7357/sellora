@@ -328,9 +328,12 @@ function cbStart(key, force, only) {
   if (el && el.getBoundingClientRect && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
 }
 const cbStockAge = b => { const d = (CP.stockAt || {})[b]; return d instanceof Date && !isNaN(d) ? Math.max(0, Math.floor((Date.now() - d) / 864e5)) : null; };
+// Units a day (ADSX.lines) from the weeks and costs as they are now, not as they were when the page last asked.
+const cbPace = () => { try { ADSX.paceFresh(); } catch (e) { /* not there: days of stock not known */ } };
 // The sizes of a product: every ASIN of the family that Sellora knows, the best sellers first, each with the SKU that holds the most stock, its days
 // of stock and whether shoppers can buy it.
 function cbSizes(M, b, pk) {
+  cbPace();
   const S = new Map(), put = (a, sku) => { if (!a) return; const x = S.get(a) || S.set(a, new Set()).get(a); if (sku) x.add(sku); };
   const A = ST.ag[b] || {}, pm = A.parent || {}, stock = (CP.stock || {})[b] || null, age = cbStockAge(b), adO = new Map();
   (A.rows || []).forEach(x => { if ((pm[x.a] || x.a) === pk) { put(x.a, x.sku); adO.set(x.a, (adO.get(x.a) || 0) + (x.o || 0)); } });
@@ -491,6 +494,7 @@ async function cbDo(what) {
 function cbHold(x) {
   const L = x.launch || {}, b = x.brand, run = cbRunning(staEnt(b)), stock = (CP.stock || {})[b] || {}, age = cbStockAge(b);
   if (!run) return 'Amazon\'s list of keywords is not read yet.';
+  cbPace();
   const dbl = L.test ? [] : (L.camps || []).flatMap(c => c.words.map(w => w.t)).filter(t => run.has(staWordKey(t)));
   if (dbl.length) return `"${dbl[0]}"${dbl.length > 1 ? ` and ${dbl.length - 1} more have` : ' has'} an exact keyword running by now: build it again.`;
   const low = [], off = [];
