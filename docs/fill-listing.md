@@ -321,8 +321,8 @@ at most; the backend answers the pages meanwhile. If the server is ever short of
 4. `sudo /opt/sellora/sellora adsjobs status`: `today` says `LIVE`, and within 40 minutes `made …`. (`WAITING … the page's files are not in this
    image`: the backend was built without them. Run "Sellora — deploy TEST" again.)
 
-**When the pages use it:** only a list made in the last 36 hours, by the same version of the page and for the target ACoS saved now, and that
-reads as it should. After a deploy that changes the page, the old lists are left out until the next look has made new ones (about 10 minutes). In
+**When the pages use it:** only a list made in the last 36 hours, by the same version of the page and for the target ACoS and break-even saved now, and that
+reads as it should. Lists made with unit costs (Profit & Margin) open only for accounts that may see those: the Profit or Audit right, or an admin. After a deploy that changes the page, the old lists are left out until the next look has made new ones (about 10 minutes). In
 every other case the pages work as before. On Today, a newer list that a person's visit made comes first.
 
 **Kill switch:** take the two names out of `MIRROR_SKIP` and restart as in step 3. The pages stop using the last lists after 36 hours, or
