@@ -116,8 +116,9 @@ const sdDays = ch => DAYS[ch] || {};
     const block = css.slice(css.lastIndexOf('/*', css.indexOf('THE SALES DASHBOARD AS CHAPTERS')), css.indexOf('@media (prefers-reduced-motion: reduce) { #paneSales'));
     // Sellora (16 Dec 2026): Variation Insights (#paneVins) wears the same look, so a rule may be :is(#paneSales, #paneVins) — read as #paneSales here
     // and (21 Dec 2026) Home → Dashboard (#paneDash) shares its --sx-* tokens and its story background (.sdx-bg, the glow, the dots, the line
-    // colour): :is(#paneSales, #paneVins, #paneDash) — read as #paneSales too; the page's own look (type, cards, charts) stays the Sales page's
-    const one = s => s.replace(/:is\(#paneSales, #paneVins(, #paneDash)?\)/g, '#paneSales').replace(/:is\(#sdxDots, #vinsDots(, #dashDots)?\)/g, '#sdxDots');
+    // colour): :is(#paneSales, #paneVins, #paneDash) — read as #paneSales too; the page's own look (type, cards, charts) stays the Sales page's.
+    // (23 Dec 2026) Parent Performance (#panePlaudit) wears the whole look too
+    const one = s => s.replace(/:is\(#paneSales, #paneVins(, #paneDash)?, #panePlaudit\)/g, '#paneSales').replace(/:is\(#sdxDots, #vinsDots(, #dashDots)?, #plrDots\)/g, '#sdxDots');
     const sels = [...one(block).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(^|[{}])\s*([^{}@]+?)\s*\{/g)].map(m => m[2].trim()).filter(s => s && !/^(from|to|\d)/.test(s));
     ok('the styles are the Sales page\'s only (and Variation Insights\', which shares them): every rule is under #paneSales (or the page behind it while it is open)',
       sels.length > 50 && sels.every(sel => sel.split(',').every(p => /#paneSales|body:has\(#paneSales:not\(\.hide\)\)/.test(p))), sels.filter(sel => !sel.split(',').every(p => /#paneSales|body:has\(#paneSales/.test(p))).slice(0, 3).join(' | '));

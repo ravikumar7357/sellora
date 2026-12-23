@@ -1,6 +1,6 @@
 /* The change log module (owner: Vansh; NEW 21 Dec 2026, no Apps Script original): the "Change Log" tab of the manager's sheet,
  * kept in Sellora's own Supabase (sellora.change_log, migration 0012) through core's store (core/db/change-log.ts). People add,
- * edit and delete rows from Sales → Parent Listing Review → Change log. Nothing here talks to Amazon or to Firebase.
+ * edit and delete rows from Sales → Parent Performance → Change log. Nothing here talks to Amazon or to Firebase.
  *
  *   GET  ?route=chlog:list[&brand=SP|CPC]          → { ok, rows }            (newest change date first)
  *   POST ?route=chlog:add     { change }           → { ok, row }

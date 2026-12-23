@@ -497,9 +497,9 @@ const RVMS = new Function(RV_DEF + '\nreturn RV_MS;')();
     /const dashBgMotion = \(\) => DASH\.rendered && DASH\.eng === 'css' && dashShown\(\) && !\(typeof sdcPhone === 'function' && sdcPhone\(\)\);/.test(js)
     && /if \(!dashShown\(\) \|\| hidden\) \{ dashStop\(\); dashDotsStop\(\); \} else dashDots\(\);/.test(js) && /if \(!o\.alive\(\) \|\| document\.hidden\) \{ ctx\.clearRect/.test(sc));
   ok('…its CSS is the Sales Dashboard\'s too: the --sx-* tokens, .sdx-bg, .sdx-glow, the dots canvas and the line colour, shared with #paneDash',
-    /:is\(#paneSales, #paneVins, #paneDash\) \{\s+--sx-page/.test(css) && /:root\[data-theme="dark"\] :is\(#paneSales, #paneVins, #paneDash\) \{/.test(css)
-    && ['.sdx-bg { position: fixed', '.sdx-glow { position: absolute', ':is(#sdxDots, #vinsDots, #dashDots) {', '.sdx-lines path { fill: none'].every(x => css.includes(':is(#paneSales, #paneVins, #paneDash) ' + x))
-    && /:is\(#paneSales, #paneVins\) \{ position: relative; font-family: var\(--sx-font\)/.test(css));
+    /:is\(#paneSales, #paneVins, #paneDash, #panePlaudit\) \{\s+--sx-page/.test(css) && /:root\[data-theme="dark"\] :is\(#paneSales, #paneVins, #paneDash, #panePlaudit\) \{/.test(css)
+    && ['.sdx-bg { position: fixed', '.sdx-glow { position: absolute', ':is(#sdxDots, #vinsDots, #dashDots, #plrDots) {', '.sdx-lines path { fill: none'].every(x => css.includes(':is(#paneSales, #paneVins, #paneDash, #panePlaudit) ' + x))
+    && /:is\(#paneSales, #paneVins, #panePlaudit\) \{ position: relative; font-family: var\(--sx-font\)/.test(css));
   const a = css.indexOf('THE MOTION (21 Dec 2026)'), mv = css.slice(a, css.indexOf('/* narrower: the Pulse under the Briefing', a));
   const bare = mv.replace(/\/\*[\s\S]*?\*\//g, '');
   ok('the motion CSS: every time is a --mv-* variable of core/reveal.js, its fall-back the same number', a > 0 && (bare.match(/var\(--mv-(\w+),(\d+)ms\)/g) || []).length >= 10

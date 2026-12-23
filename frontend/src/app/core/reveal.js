@@ -46,7 +46,7 @@ const RV_MS = {
 };
 const RV_STAGGER_MAX = 8;                                // from the 9th screen on they come together: a long list never waits
 const RV = { io: null, seen: new WeakSet(), queued: false, glide: null };
-const RV_SKIP = ['paneDash', 'paneSales', 'paneVins'];
+const RV_SKIP = ['paneDash', 'paneSales', 'paneVins', 'panePlaudit'];
 const RV_SEL = '.card, .pk-card, .px-card, .sd-card, .fa-card, .im-card, .cw-card, .ai-card, .sta-tcard, .yoy-evcard';
 const RV_MAX = 400;
 // Quick out, soft landing: every move. The spring (a touch past the mark, settled) opens a module, where the browser has linear().
@@ -65,6 +65,24 @@ const rvShown = el => !!(el && el.getClientRects().length);
 function rvAnim(el, frames, opts) {
   if (!el || !rvOn() || typeof el.animate !== 'function') return null;
   try { return el.animate(frames, opts); } catch (e) { return null; }
+}
+
+/* A number counting to its value (RV_MS.count, ease-out) and ENDING ON THE TEXT IT ALREADY HAD, whatever happens to the frames. For a page
+ * without a counter of its own (Parent Performance); fmt(v) writes a value on the way. The page asks for reduced motion itself. */
+function rvCount(el, from, to, fmt) {
+  if (!el || !rvOn() || !isFinite(from) || !isFinite(to) || from === to || typeof requestAnimationFrame !== 'function') return;
+  const end = el.textContent, t0 = performance.now(), run = el.__rvCount = {};
+  const stop = () => { if (el.__rvCount === run) { el.__rvCount = null; el.textContent = end; } };
+  const step = t => {
+    if (el.__rvCount !== run) return;
+    const p = Math.max(0, (t - t0) / RV_MS.count);
+    if (p >= 1 || !el.isConnected) { stop(); return; }
+    el.textContent = fmt(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+    requestAnimationFrame(step);
+  };
+  el.textContent = fmt(from);
+  requestAnimationFrame(step);
+  setTimeout(stop, RV_MS.count + 600);
 }
 
 /* ---------- a module's screens: sliding open and shut ---------- */

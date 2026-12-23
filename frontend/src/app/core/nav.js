@@ -24,12 +24,17 @@ const TABS = ['dash', 'link', 'new', 'pr', 'sales', 'vins', 'yoy', 'profit', 'sa
   'lerr', 'basket', 'lhist', 'fam', 'aplus', 'ipg', 'create'];
 // 'health' → 'Health': a tab key as it appears inside element ids.
 const capId = t => t[0].toUpperCase() + t.slice(1);
+/* A screen whose address is not its tab key (23 Dec 2026): Parent Performance opens on #parents; its old address #plaudit (links,
+ * bookmarks) still opens it. The key stays 'plaudit': the menu groups and people's saved rights use it. */
+const TAB_ADDR = { plaudit: 'parents' };
+const tabAddr = t => TAB_ADDR[t] || t;                                                            // 'plaudit' → 'parents'
+const tabOfAddr = a => Object.keys(TAB_ADDR).find(t => TAB_ADDR[t] === a) || a;                   // 'parents' → 'plaudit'; anything else as it is
 // The title shown at the top of the page for each tab.
 const TAB_TITLE = { dash: 'Dashboard', link: 'By Amazon Link', new: 'New Product', pr: 'Product Research', kw: 'Keywords', ba: 'Analytics',
   age: 'Inventory Age', reimb: 'Reimbursement · Overview', rbclaim: 'Reimbursement · To Claim', reimbShip: 'Reimbursement · Shipments', health: 'Listing Health', lrules: 'Listing Rules', audit: 'Listing Audit', bsr: 'BSR Audit',
   weekly: 'PPC & Organic (old view)', ppcn: 'Product Performance',
   trends: 'Overview', st: 'Search Term Analysis', camp: 'Campaigns', ngram: 'N-Gram Analysis', plc: 'Placement', daypart: 'Advertising · Dayparting', budgets: 'Budgets', invguard: 'Advertising · Inventory Guard', ppch: 'PPC History', deals: 'Deal Calendar', sales: 'Sales Dashboard', vins: 'Variation Insights', yoy: 'Live vs Last Year',
-  profit: 'Profit & Margin', sa: 'Sales Analysis', plaudit: 'Parent Listing Review', ncheck: 'Numbers Check', salert: 'Sales Alerts', fcast: 'Forecast', atrack: 'Action Tracker',
+  profit: 'Profit & Margin', sa: 'Sales Analysis', plaudit: 'Parent Performance', ncheck: 'Numbers Check', salert: 'Sales Alerts', fcast: 'Forecast', atrack: 'Action Tracker',
   tiktok: 'TikTok Toolkit', carousel: 'Carousel Builder', opt: 'Listing Optimiser',
   img: 'Image Manager', lerr: 'Listing Errors', basket: 'Bought Together', lhist: 'Listing History',
   fam: 'Family & Category Check', aplus: 'A+ Content', ipg: 'IP & Trademark Guard', create: 'Create Listing' };
@@ -145,7 +150,7 @@ var TAB_NOW = '';
 var TAB_HASH = 'off';
 var TAB_OK = () => false;
 // The screen is the part before "?": a page keeps its filters after it (#st?brand=SP&win=7 — page-kit's pkHashSet).
-const tabFromHash = () => { try { return decodeURIComponent(String(location.hash || '').slice(1).split('?')[0]); } catch (e) { return ''; } };
+const tabFromHash = () => { try { return tabOfAddr(decodeURIComponent(String(location.hash || '').slice(1).split('?')[0])); } catch (e) { return ''; } };
 // Back / Forward (or a typed #tab): open that screen when this account may see it.
 window.addEventListener('hashchange', () => {
   const t = tabFromHash();
@@ -158,7 +163,7 @@ window.addEventListener('hashchange', () => {
 function navAnchorHash() {
   let h = '';
   try { h = decodeURIComponent(String(location.hash || '').slice(1).split('?')[0]); } catch (e) { h = ''; }
-  return !!h && !TABS.includes(h) && !!document.getElementById(h);
+  return !!h && !TABS.includes(tabOfAddr(h)) && !!document.getElementById(h);
 }
 // Is the menu folded to icons on a wide screen? Then a module's screens open in a floating panel (styles.css, html.sb-mini).
 function navFly() {
@@ -183,7 +188,7 @@ function showTab(which) {
   TAB_NOW = which;
   if (changed && !navAnchorHash() && typeof window.scrollTo === 'function') window.scrollTo(0, 0);
   // (TAB_HASH is still undefined during the load-time showTab above: only 'replace' / 'push' write the address)
-  if ((TAB_HASH === 'replace' || TAB_HASH === 'push') && tabFromHash() !== which) history[TAB_HASH === 'push' ? 'pushState' : 'replaceState'](null, '', '#' + which);
+  if ((TAB_HASH === 'replace' || TAB_HASH === 'push') && tabFromHash() !== which) history[TAB_HASH === 'push' ? 'pushState' : 'replaceState'](null, '', '#' + tabAddr(which));
   // --- buttons and panes ---
   TABS.forEach(t => {
     $('tab' + capId(t)).classList.toggle('on', which === t);
@@ -196,6 +201,8 @@ function showTab(which) {
   $('toggleSettings').classList.remove('on');
   if ($('setMenu')) $('setMenu').classList.remove('open');
   $('pageTitle').textContent = TAB_TITLE[which] || '';
+  // the browser tab's name: the screen on view, once somebody is signed in (Settings: core/settings.js)
+  if (TAB_HASH === 'replace' || TAB_HASH === 'push') document.title = (TAB_TITLE[which] ? TAB_TITLE[which] + ' · ' : '') + 'Sellora';
   // --- the menu ---
   /* The module that holds this screen is MARKED (.here, the filled pill) and, in the sidebar, OPENED under its heading, the
    * others shut (UI 6: the screens under it hang over nothing). Folded to icons, every floating panel closes instead: a panel

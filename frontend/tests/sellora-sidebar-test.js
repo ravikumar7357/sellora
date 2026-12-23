@@ -148,7 +148,7 @@ ok('nothing blocks a click while it moves: the moves set no pointer-events, and 
 ok('the rising cards only move (no fade: full contrast all along) and only say where they come FROM: without the class (or the script) they are simply in place', /@keyframes rvIn\{from\{transform:translateY\(22px\) scale\(\.985\)\}\}/.test(css) && !/@keyframes rvIn\{[^}]*opacity/.test(css) && /\.rv-in\{animation:rvIn [^}]*backwards!important\}/.test(css)
   && !/\.rv-(?:wait|hide|pre)/.test(css) && /const t = setTimeout\(off, 1400\);/.test(rv));
 ok('…only cards below the fold, never a table, a dialog, a fixed or sticky box, or one taller than 1.5 screens', /r\.top < vh \|\| r\.height > vh \* 1\.5/.test(rv) && /table, dialog/.test(rv) && /cs\.position === 'sticky'/.test(rv));
-ok('the Dashboard, the Sales Dashboard and Variation Insights keep their own motion', /const RV_SKIP = \['paneDash', 'paneSales', 'paneVins'\];/.test(rv));
+ok('the Dashboard, the Sales Dashboard, Variation Insights and Parent Performance keep their own motion', /const RV_SKIP = \['paneDash', 'paneSales', 'paneVins', 'panePlaudit'\];/.test(rv));
 
 console.log('== a group\'s screens are its children ==');
 ok('the group label stays at the left edge (its own rule unchanged; only its line height pinned)', css.includes(':is(#secListing,#secSales,#secAds) .navcol-h{padding:10px 10px 4px;font-size:12px;') && css.includes('  .side .navcol-h{line-height:18px}')

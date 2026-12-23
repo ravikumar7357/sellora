@@ -1,10 +1,10 @@
 /* ================= CORE · STOCK DOC: the Amazon stock figures saved for the Replenish app =================
- * Screens: none of its own — Listing Health and Parent Listing Review call it from their refresh buttons.
+ * Screens: none of its own — Listing Health and Parent Performance call it from their refresh buttons.
  * Does: writes one brand's Amazon stock per SKU to Firestore stock/{brand}, and refuses an empty report.
  * Main functions: saveStockDoc(brand, map, inMap) → the number of SKUs saved; stockInMap(rows) → the units on the way. */
 
 /* ================= AMAZON STOCK, SAVED FOR THE REPLENISH APP =================
- * Listing Health's and Parent Listing Review's refresh save the Amazon stock per SKU to Firestore stock/{brand}; the
+ * Listing Health's and Parent Performance's refresh save the Amazon stock per SKU to Firestore stock/{brand}; the
  * Replenish app's Shopify screen reads it. Kept here when the hidden Shopify Orders code left Sellora (2026-10-01). */
 // Save { sku: quantity } for one brand as stock/{brand} = { m: the map, n: how many SKUs, at: when }. Throws when
 // the map is empty, so a report that came back blank never wipes the quantities already saved.
@@ -63,7 +63,7 @@ async function saveStockDoc(brand, map, inMap) {
 }
 // THE COPY THE PAGES READ (3 Dec 2026): the Forecast and Inventory Guard read the stock once per visit into VI.data.stock. A save
 // here puts the new figures and time straight into that copy (the Forecast's own foRsPut, as its Refresh stock does), so a refresh
-// in Listing Health or Parent Listing Review moves "Stock read …" on Inventory Guard at once — before, it stayed on the old
+// in Listing Health or Parent Performance moves "Stock read …" on Inventory Guard at once — before, it stayed on the old
 // time until a reload. The document as saved is what the copy says: m, in, and now (it holds no reserved / on-hand).
 function stockDocInMemory(brand, map, inMap) {
   try {

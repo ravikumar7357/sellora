@@ -1,4 +1,4 @@
-/* Parent Listing Review — THE MATHS (src/app/sales/plr-calc.js, on Variation Insights' model: src/app/sales/variation-calc.js vinsBuild).
+/* Parent Performance — THE MATHS (src/app/sales/plr-calc.js, on Variation Insights' model: src/app/sales/variation-calc.js vinsBuild).
  *   node tests/plr-calc-test.js
  * Made-up figures, no page, no network. Checks: the periods and comparisons (Week, Month, Quarter, Year to date, Custom range ×
  * previous, last year, 6-week average, none), every column's sum (Sales, Share of sales, Change, Units, Sessions, Conversion, Ad spend,
@@ -73,7 +73,7 @@ console.log('== the periods offered ==');
   ok('Month: the latest complete month is Nov 2026', months[0].key === '2026-11' && months[0].label === 'Nov 2026', JSON.stringify(months.slice(0, 2)));
   ok('Quarter: the latest complete quarter is Q3 2026', A.plrKeys(D, 'quarter')[0].key === '2026-Q3', JSON.stringify(A.plrKeys(D, 'quarter').slice(0, 2)));
   eq('the kinds and comparisons offered', [A.PLR_KINDS.map(k => k[1]), A.PLR_CMPS.map(k => k[1])],
-    [['Week', 'Month', 'Quarter', 'Year to date', 'Custom range'], ['Previous period', 'Same period last year', '6-week average', 'None']]);
+    [['Week', 'Month', 'Quarter', 'YTD', 'Custom'], ['vs previous', 'vs last year', 'vs 6-wk avg', 'none']]);
 }
 function eq(name, got, want) { ok(name, JSON.stringify(got) === JSON.stringify(want), 'got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want)); }
 

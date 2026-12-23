@@ -1105,7 +1105,7 @@ async function ensureFcast() {
 }
 
 /* ----- FRESH STOCK (30 Nov 2026): today's FBA stock, by itself when the saved one is older than 24 hours -----
- * READ-ONLY on Amazon: the very FBA stock report Listing Health and Parent Listing Review pull (pollReport age create/poll), saved with
+ * READ-ONLY on Amazon: the very FBA stock report Listing Health and Parent Performance pull (pollReport age create/poll), saved with
  * the same saveStockDoc (stock/{brand}: m = sku → AVAILABLE (fulfillable) units, n, at, in). Opening Forecast on the LIVE site with a
  * saved stock older than 24 h starts it in the background; "Refresh stock" does the same on demand. ONE AT A TIME FOR THE WHOLE TEAM:
  * history/forecast_stock = { state run|done|fail, id, by, at, beat }. Another browser's run still beating (10 min) → this one waits and

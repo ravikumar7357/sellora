@@ -75,12 +75,12 @@ const NC_RULES = [
     source: 'As Sales.', formula: 'sdSum(YYYY-MM-01, last day) for each year; a month neither year has is left out.', day: 'PT.',
     incl: 'As Sales.', brand: 'As Sales.', round: 'Whole $; %Δ 1 decimal.', fresh: 'As Sales.' },
   { name: 'PPC weekly sales', line: 'Sales per ASIN per Sunday→Saturday week, added from the Orders workbooks.',
-    screens: 'PPC & Organic, Product Performance (rows), Profit & Margin, Parent Listing Review, Dashboard (PPC · weekly bars)',
+    screens: 'PPC & Organic, Product Performance (rows), Profit & Margin, Parent Performance, Dashboard (PPC · weekly bars)',
     source: 'The weekly cache (Orders workbook, per ASIN) merged into PPC & Organic\'s weekly store in Sellora\'s database.',
     formula: 'Σ revenue (col G) of the week\'s rows per ASIN; a parent adds its children.', day: 'Weeks keyed by the Sunday; rows dated by the PT purchase date.',
     incl: 'Amazon.com only, MCF and Cancelled out, refunds not taken off. Workbook figures — never Seller Central\'s.',
     brand: 'By the workbook the ASIN came from (book 0 = Ridhi, 1 = CPC). "All" keeps every row, also a row with no brand.',
-    round: 'Cents when added (wAddCell); whole $ on screen.', fresh: 'Nightly; folded in when PPC & Organic / Product Performance / Parent Listing Review open.' },
+    round: 'Cents when added (wAddCell); whole $ on screen.', fresh: 'Nightly; folded in when PPC & Organic / Product Performance / Parent Performance open.' },
   { name: 'Ad spend', line: 'What the ads cost — Sponsored Products only on most screens; all ad types on Overview.',
     screens: 'PPC & Organic, Product Performance, Dashboard (Ad spend · latest week), Overview, Placement, Search Term Analysis, Profit & Margin',
     source: 'PPC & Organic / Product Performance / Profit & Margin / Dashboard: Amazon\'s per-ASIN ad report (Sponsored Products, per ASIN per week) in PPC & Organic\'s weekly store. Product Performance "All" row: Amazon\'s campaign totals (SP). Overview: Amazon\'s campaign totals SP + SB + SD where they hold the day, else SP. Placement: nightly placement cache (SP, 30 days) or settled 7-day pack. Search Term Analysis: target rows (SP, settled 7-day or 30-day pack).',
@@ -109,7 +109,7 @@ const NC_RULES = [
   { name: 'Organic share', line: 'The part of sales not credited to ads.', screens: 'PPC & Organic (card + Ad % / Organic % grid), Product Performance, Overview',
     source: 'Sales and Ad sales.', formula: 'PPC & Organic card: (sales − ad sales) ÷ sales × 100, NOT floored. Grid: 100 − ad %, floored at 0. Overview / PP: max(0, sales − ad sales) ÷ sales.',
     day: 'As its inputs.', incl: 'As its inputs.', brand: 'As its inputs.', round: 'Whole % (card); 1 decimal (Overview).', fresh: 'As Ad sales.' },
-  { name: 'Sessions', line: 'Visits to the product pages.', screens: 'PPC & Organic, Product Performance, Overview (Sessions box), Parent Listing Review',
+  { name: 'Sessions', line: 'Visits to the product pages.', screens: 'PPC & Organic, Product Performance, Overview (Sessions box), Parent Performance',
     source: 'Per ASIN per week: Amazon traffic report. Overview box and PP All row: Seller Central "Sessions – Total", else the weekly cache.',
     formula: 'Σ sessions. A parent adds its children (one visit to two sizes counts twice).', day: 'Weeks Sunday → Saturday; PT.',
     incl: 'Amazon only.', brand: 'Per brand.', round: 'Whole numbers.', fresh: 'Weekly traffic report; can be missing for the running week.' },
@@ -149,7 +149,7 @@ const NC_RULES = [
     formula: 'qty = Σ units, amt = Σ revenue per SKU-month (each rounded); share = units ÷ all units that month; rank = this month + last month.',
     day: 'PT months.', incl: 'Amazon.com only, MCF and Cancelled out, refunds not taken off. Workbook figures — never Seller Central\'s.',
     brand: 'One brand at a time.', round: 'Whole numbers; share 1 decimal.', fresh: 'When last rebuilt.' },
-  { name: 'Parent Listing Review figures', line: 'Last week, the 6-week average, run rate and cover per parent.', screens: 'Parent Listing Review',
+  { name: 'Parent Performance figures', line: 'Last week, the 6-week average, run rate and cover per parent.', screens: 'Parent Performance',
     source: 'PPC & Organic\'s weekly store (sales, units, spend, sessions), Listing Health stock, launch dates.',
     formula: 'Avg = Σ of the last 6 finished weeks ÷ 6 (Prime Day week left out; INCLUDES last week). Run rate = last week × 52. "DOS" = stock ÷ last week\'s units ÷ (52 ÷ 12) — MONTHS of cover.',
     day: 'Finished weeks (PT).', incl: 'As PPC weekly sales.', brand: 'Ridhi / CPC / Both within the ads brands.', round: 'Whole $; % whole; DOS 1 decimal.', fresh: 'Nightly.' },
@@ -213,9 +213,9 @@ const NC_RULES = [
 
 /* ---------- THE SAME NUMBER WORKED OUT IN MORE THAN ONE PLACE ---------- */
 const NC_RISKS = [
-  'Days of cover: Parent Listing Review "DOS" (MONTHS, stock ÷ last week × 52 ÷ 12) and Forecast "Cover" (DAYS, stock used up by the forecast at its HIGH end) — two definitions, both shown as they are.',
+  'Days of cover: Parent Performance "DOS" (MONTHS, stock ÷ last week × 52 ÷ 12) and Forecast "Cover" (DAYS, stock used up by the forecast at its HIGH end) — two definitions, both shown as they are.',
   'Sales MTD / YTD: Sales Dashboard (sdSum) and Dashboard (DASH_CALC.sales, through sdSum with the channel swapped) — checked below.',
-  'Sales: Sales Dashboard uses Seller Central\'s totals where published; PPC & Organic, Profit & Margin, Parent Listing Review and Sales Analysis add up the Orders workbooks — checked below (PPC week, Profit & Margin).',
+  'Sales: Sales Dashboard uses Seller Central\'s totals where published; PPC & Organic, Profit & Margin, Parent Performance and Sales Analysis add up the Orders workbooks — checked below (PPC week, Profit & Margin).',
   '"Both" / "All": Dashboard Both = Ridhi + CPC = Sales Dashboard All; PPC & Organic All = every row, also one with no brand.',
   'Ad spend: PPC & Organic / Dashboard (SP per ASIN), Product Performance All row (Amazon\'s campaign totals, SP), Overview (SP + SB + SD), Placement and Search terms (SP, 30-day or settled 7-day) — checked below (Dashboard, Overview).',
   'TACoS: five definitions (see the rule) and three colour bands (≤10/20, 15/30, >20).',
@@ -226,7 +226,7 @@ const NC_RISKS = [
   'Organic share: floored at 0 in grids, not on the PPC & Organic card.',
   'Aged 181+ and storage: Inventory Age (renderAge / renderAgeKpis) and the Dashboard tile (DASH_CALC.age) — checked below.',
   'Fee model: Profit & Margin (returns 10 % of COGS) and Settings / New Product (returns 3 % of price) are separate copies.',
-  'Parent roll-up: Profit & Margin (pfRows), PPC & Organic (wRows) and Parent Listing Review (plrModel) each group children on their own.',
+  'Parent roll-up: Profit & Margin (pfRows), PPC & Organic (wRows) and Parent Performance (plrModel) each group children on their own.',
   'Weeks: PT everywhere except wWeeksList (browser date), which sets PPC & Organic\'s and Profit & Margin\'s week list.',
 ];
 

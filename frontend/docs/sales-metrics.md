@@ -186,14 +186,14 @@ Each month this year beside the same month last year.
 
 Sales per ASIN per Sunday→Saturday week, added from the Orders workbooks.
 
-- **Screens:** PPC & Organic, Product Performance (rows), Profit & Margin, Parent Listing Review, Dashboard (PPC · weekly bars)
+- **Screens:** PPC & Organic, Product Performance (rows), Profit & Margin, Parent Performance, Dashboard (PPC · weekly bars)
 - **Data source:** Cache "weekly" (Orders workbook, per ASIN) merged into Firestore audit/weekly + weeklyrows/* (WEEKLY).
 - **Formula:** Σ revenue (col G) of the week's rows per ASIN; a parent adds its children.
 - **Day cut-off:** Weeks keyed by the Sunday; rows dated by the PT purchase date.
 - **Included / excluded:** Amazon.com only, MCF and Cancelled out, refunds not taken off. Workbook figures — never Seller Central's.
 - **Brands:** By the workbook the ASIN came from (book 0 = Ridhi, 1 = CPC). "All" keeps every row, also a row with no brand.
 - **Rounding:** Cents when added (wAddCell); whole $ on screen.
-- **How fresh:** Nightly; folded in when PPC & Organic / Product Performance / Parent Listing Review open.
+- **How fresh:** Nightly; folded in when PPC & Organic / Product Performance / Parent Performance open.
 
 ### Ad spend
 
@@ -290,7 +290,7 @@ The part of sales not credited to ads.
 
 Visits to the product pages.
 
-- **Screens:** PPC & Organic, Product Performance, Overview (Sessions box), Parent Listing Review
+- **Screens:** PPC & Organic, Product Performance, Overview (Sessions box), Parent Performance
 - **Data source:** Per ASIN per week: Amazon traffic report (cache "sessions"). Overview box and PP All row: Seller Central "Sessions – Total" (matchBiz), else the weekly cache.
 - **Formula:** Σ sessions. A parent adds its children (one visit to two sizes counts twice).
 - **Day cut-off:** Weeks Sunday → Saturday; PT.
@@ -442,11 +442,11 @@ Units and money per SKU per month, and each one's share of the month's units.
 - **Rounding:** Whole numbers; share 1 decimal.
 - **How fresh:** When last rebuilt.
 
-### Parent Listing Review figures
+### Parent Performance figures
 
 Last week, the 6-week average, run rate and cover per parent.
 
-- **Screens:** Parent Listing Review
+- **Screens:** Parent Performance
 - **Data source:** WEEKLY (sales, units, spend, sessions), Listing Health stock, launch dates.
 - **Formula:** Avg = Σ of the last 6 finished weeks ÷ 6 (Prime Day week left out; INCLUDES last week). Run rate = last week × 52. "DOS" = stock ÷ last week's units ÷ (52 ÷ 12) — MONTHS of cover.
 - **Day cut-off:** Finished weeks (PT).
@@ -628,9 +628,9 @@ One word per family for the period: is it growing, does it need action?
 
 Each of these is a place two screens can disagree. The ones marked "checked below" are compared by Numbers Check.
 
-- Days of cover: Parent Listing Review "DOS" (MONTHS, stock ÷ last week × 52 ÷ 12) and Forecast "Cover" (DAYS, stock used up by the forecast at its HIGH end) — two definitions, both shown as they are.
+- Days of cover: Parent Performance "DOS" (MONTHS, stock ÷ last week × 52 ÷ 12) and Forecast "Cover" (DAYS, stock used up by the forecast at its HIGH end) — two definitions, both shown as they are.
 - Sales MTD / YTD: Sales Dashboard (sdSum) and Dashboard (DASH_CALC.sales, through sdSum with the channel swapped) — checked below.
-- Sales: Sales Dashboard uses Seller Central's totals where published; PPC & Organic, Profit & Margin, Parent Listing Review and Sales Analysis add up the Orders workbooks — checked below (PPC week, Profit & Margin).
+- Sales: Sales Dashboard uses Seller Central's totals where published; PPC & Organic, Profit & Margin, Parent Performance and Sales Analysis add up the Orders workbooks — checked below (PPC week, Profit & Margin).
 - "Both" / "All": Dashboard Both = Ridhi + CPC = Sales Dashboard All; PPC & Organic All = every row, also one with no brand.
 - Ad spend: PPC & Organic / Dashboard (SP per ASIN), Product Performance All row (matchAds SP), Overview (SP + SB + SD), Placement and Search terms (SP, 30-day or settled 7-day) — checked below (Dashboard, Overview).
 - TACoS: five definitions (see the rule) and three colour bands (≤10/20, 15/30, >20).
@@ -641,7 +641,7 @@ Each of these is a place two screens can disagree. The ones marked "checked belo
 - Organic share: floored at 0 in grids, not on the PPC & Organic card.
 - Aged 181+ and storage: Inventory Age (renderAge / renderAgeKpis) and the Dashboard tile (DASH_CALC.age) — checked below.
 - Fee model: Profit & Margin (audit/costs: returns 10 % of COGS) and Settings / New Product (returns 3 % of price) are separate copies.
-- Parent roll-up: Profit & Margin (pfRows), PPC & Organic (wRows) and Parent Listing Review (plRows) each group children on their own.
+- Parent roll-up: Profit & Margin (pfRows), PPC & Organic (wRows) and Parent Performance (plRows) each group children on their own.
 - Weeks: PT everywhere except wWeeksList (browser date), which sets PPC & Organic's and Profit & Margin's week list.
 
 ## The checks Numbers Check runs (per brand: Ridhi, CPC, Both)
@@ -713,7 +713,7 @@ Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can
     on Sunday morning in India the newest column is a week that has not started in the US.
 15. **Sales Dashboard Custom Range is empty on the 1st, mornings in India.** `sdDefaults` takes the month start from the local date
     and "to" from the PT date: on 1 Dec 09:00 IST it fills 2026-12-01 → 2026-11-30.
-16. **Parent Listing Review's 6-week average includes last week** and divides sales by 6 always but sessions by the weeks that have
+16. **Parent Performance's 6-week average includes last week** and divides sales by 6 always but sessions by the weeks that have
     them. Five weeks at $1,000 and last week $400: average $900, "−55.6 %" (without last week: $1,000, −60 %).
 17. **Inventory Age keeps 1,500 rows per brand when it saves** (`saveAgeCache`); straight after "Refresh both brands" the screen
     can count more SKUs than after a reload, and the Dashboard tile always counts the saved 1,500.
@@ -724,7 +724,7 @@ Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can
     difference".
 20. **Sales Analysis says its totals "cannot disagree" with the Sales Dashboard** — no longer true since the Sales Dashboard
     uses Seller Central's totals for published days.
-21. **Parent Listing Review "DOS" is months of cover** (deliberate, and the tooltip says so) — but elsewhere "DOS / days of
+21. **Parent Performance "DOS" is months of cover** (deliberate, and the tooltip says so) — but elsewhere "DOS / days of
     cover" means days; easy to misread.
 22. **(22 Nov) An ASIN in both brands' ad reports keeps ONE cell in PPC & Organic.** `wNightly` writes each brand's per-ASIN ad
     figures with `c.spend = …` (not `+=`) into the same row, so the brand merged second overwrites the first one's spend for that

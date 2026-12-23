@@ -1,8 +1,8 @@
-/* ================= SALES · PARENT LISTING REVIEW — THE CHANGE LOG (21 Dec 2026, Vansh; the manager's sheet's "Change Log" tab) =================
+/* ================= SALES · PARENT PERFORMANCE — THE CHANGE LOG (21 Dec 2026, Vansh; the manager's sheet's "Change Log" tab) =================
  * What the team changed on a listing (A+ content, title, bullets, keywords, images, price, a coupon or deal…), when, why, and what came
  * of it. Kept in Supabase through the backend (sellora.change_log, migration 0012; routes chlog:list, POST chlog:add · edit · delete in
  * backend/src/modules/changelog/), not Firebase. Until the table is made the panel says "Change log not set up yet", never an error.
- *   - a "Changes" button on each parent row (both views) and a "Change log" button in the bar open the side panel #plChlog;
+ *   - a small clock on each parent row (both views) and a "Change log" button in the bar open the side panel #plChlog;
  *   - the panel lists every change (filters: brand, ASIN, type, status), adds, edits and deletes one;
  *   - Sellora fills in what each change did: Sales, Sessions and CVR for the 7 days BEFORE against the 7 days AFTER (14 against 14 as a
  *     second choice), with Δ% green / red; "waiting (n days left)" until the days after are over; "—" with the reason (plrChEffect);
@@ -68,7 +68,8 @@ function chlOpen(pre) {
   CHL.open = true;
   if (pre) { CHL.f = Object.assign({ b: 'ALL', asin: '', type: '', status: '' }, pre); CHL.edit = null; }
   const p = $('plChlog');
-  if (p) p.hidden = false;
+  if (typeof plwWowSet === 'function') plwWowSet(false);
+  if (p && p.hidden) { p.hidden = false; if (typeof plrPanelIn === 'function') plrPanelIn(p); }
   if (CHL.state === 'idle' || CHL.state === 'error') chlLoad(); else chlDraw();
   const x = p && p.querySelector('[data-chl="close"]');
   if (x) x.focus();
@@ -150,7 +151,7 @@ function chlDraw() {
     + `<input data-chl-f="asin" type="search" placeholder="ASIN" aria-label="ASIN" value="${chlEsc(f.asin)}">`
     + `<select data-chl-f="type" aria-label="Change type">${opt(CHL_TYPES, f.type, 'Every type')}</select>`
     + `<select data-chl-f="status" aria-label="Status">${opt(CHL_STATUSES, f.status, 'Every status')}</select>`
-    + `<span class="plr-seg" role="radiogroup" aria-label="Days before and after">${[7, 14].map(n => `<button type="button" role="radio" class="plr-segb${CHL.days === n ? ' is-on' : ''}" aria-checked="${CHL.days === n}" data-chl-days="${n}">${n} vs ${n}</button>`).join('')}</span>`
+    + `<span class="sdx-seg" role="group" aria-label="Days before and after">${[7, 14].map(n => `<button type="button" aria-pressed="${CHL.days === n}" data-chl-days="${n}">${n} vs ${n}</button>`).join('')}</span>`
     + `${ready && !CHL.edit ? '<button type="button" data-chl="add">Add a change</button>' : ''}</div>`
     + `<div class="chl-msg ${CHL.msgBad ? 'err' : 'muted'}" role="status">${chlEsc(CHL.msg)}</div><div class="chl-b">${body}</div>`;
 }

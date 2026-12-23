@@ -833,7 +833,7 @@ const OWNER_EMAIL = 'ravi@thefabricrush.com';
  * they are not in the menu, so ticking them grants nothing anybody can see. */
 const SELLORA_GROUPS = [
   { name: 'Research', items: [['new', 'New Product'], ['pr', 'Product Research']] },
-  { name: 'Sales', items: [['sales', 'Sales Dashboard'], ['profit', 'Profit & Margin'], ['sa', 'Sales Analysis'], ['plaudit', 'Parent Listing Review']] },   // no Shopify Orders / Adjustments: Sellora has no Shopify (19 Dec 2026); a record's boxes are kept on saving (acxRecord)
+  { name: 'Sales', items: [['sales', 'Sales Dashboard'], ['profit', 'Profit & Margin'], ['sa', 'Sales Analysis'], ['plaudit', 'Parent Performance']] },   // no Shopify Orders / Adjustments: Sellora has no Shopify (19 Dec 2026); a record's boxes are kept on saving (acxRecord)
   { name: 'Listing', items: [['opt', 'Listing Optimiser'], ['img', 'Image Manager'], ['lerr', 'Listing Errors'], ['basket', 'Bought Together'], ['health', 'Listing Health'], ['lrules', 'Listing Rules'], ['audit', 'Listing Audit'], ['bsr', 'BSR Audit']] },
   { name: 'Advertising', items: [['trends', 'Overview'], ['weekly', 'Product Performance'], ['st', 'Search Term Analysis'], ['ngram', 'N-Gram Analysis'], ['plc', 'Placement'], ['ppch', 'PPC History'], ['deals', 'Deal Calendar']] },
   { name: 'Inventory & social', items: [['age', 'Inventory Age'], ['tiktok', 'TikTok Toolkit'], ['carousel', 'Carousel Builder']] },

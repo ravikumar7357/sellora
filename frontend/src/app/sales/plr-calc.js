@@ -1,5 +1,5 @@
-/* ================= SALES · PARENT LISTING REVIEW — THE MATHS (redesign by Vansh, 21 Dec 2026: a deliberate change, not translated) =================
- * Screen: Sales → Analyse → Parent Listing Review (sales/parent-listing-review.js draws the table, sales/plr-insights.js the cards).
+/* ================= SALES · PARENT PERFORMANCE — THE MATHS (redesign by Vansh, 21 Dec 2026: a deliberate change, not translated) =================
+ * Screen: Sales → Analyse → Parent Performance (sales/parent-listing-review.js draws the table, sales/plr-insights.js the cards).
  * This file only counts: no screen, no network, no saving. It is built ON Variation Insights' own model (sales/variation-calc.js
  * vinsBuild: the catalogue, the nightly caches weekly · adsAsin · sessions · dailyAsin, the monthly orders and ad reports, the saved
  * stock — read by sales/variation-data.js vinsLoad / vinsLoadMonths). One shared copy: nothing here reads a figure a second way.
@@ -12,8 +12,8 @@
  * source does not hold is null (the screen shows "—" with the reason on hover), never 0.
  * Main functions: plrKeys, plrSpan, plrCmp, plrSum, plrFigs, plrModel. Tests: tests/plr-calc-test.js. */
 
-const PLR_KINDS = [['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['ytd', 'Year to date'], ['custom', 'Custom range']];
-const PLR_CMPS = [['prev', 'Previous period'], ['yoy', 'Same period last year'], ['avg6', '6-week average'], ['none', 'None']];
+const PLR_KINDS = [['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['ytd', 'YTD'], ['custom', 'Custom']];
+const PLR_CMPS = [['prev', 'vs previous'], ['yoy', 'vs last year'], ['avg6', 'vs 6-wk avg'], ['none', 'none']];
 const PLR_M = { avgWeeks: 6, dayKeep: 45, daysPerMonth: 30.4 };
 // the order of the nine figures per product (Variation Insights' VINS_MET): units, sales, impressions, clicks, spend, ad orders, ad sales, sessions, page views
 const PLR_F = { u: 0, s: 1, im: 2, c: 3, sp: 4, ao: 5, as: 6, ss: 7, pv: 8 };

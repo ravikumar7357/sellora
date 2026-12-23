@@ -1,4 +1,4 @@
-/* Parent Listing Review — WEEK BY WEEK, THE SUMMARY STRIP, THE WOW TABLE, DEALS, CHANGE EFFECTS: THE MATHS (src/app/sales/plr-wbw-calc.js)
+/* Parent Performance — WEEK BY WEEK, THE SUMMARY STRIP, THE WOW TABLE, DEALS, CHANGE EFFECTS: THE MATHS (src/app/sales/plr-wbw-calc.js)
  *   node tests/plr-wbw-test.js
  * Made-up figures (the same shape as tests/plr-calc-test.js), no page, no network. Checks:
  *   - the periods shown: 6 / 12 / 24 / 52, oldest first, the newest complete one last; a period older than the figures kept is "—";

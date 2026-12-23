@@ -963,9 +963,10 @@
   .sd-h2{font-size:14px;font-weight:600;color:var(--ink);margin:0 0 12px}
   /* ================= THE SALES DASHBOARD AS CHAPTERS (23 Nov 2026) — the approved preview Pricing-App/design/sales-dashboard/style.css,
      scoped to #paneSales (and the page background while it is open). sales/sales-charts.js draws into it.
-     Variation Insights (#paneVins, 16 Dec 2026) wears the same look: every rule is :is(#paneSales, #paneVins), the same strength as #paneSales. ================= */
+     Variation Insights (#paneVins, 16 Dec 2026) wears the same look: every rule is :is(#paneSales, #paneVins, …), the same strength as #paneSales.
+     So does Parent Performance (#panePlaudit, 23 Dec 2026; its own parts: "PARENT PERFORMANCE" near the end). ================= */
   /* the tokens (--sx-*) are shared with Home → Dashboard (#paneDash), whose background is this page's story background */
-  :is(#paneSales, #paneVins, #paneDash) {
+  :is(#paneSales, #paneVins, #paneDash, #panePlaudit) {
     --sx-page: #f5f5f7; --sx-card: #ffffff; --sx-line: #e6e6eb; --sx-ink: #1d1d1f; --sx-muted: #68686d; --sx-faint: #6e6e73;
     --sx-blue: #0066cc; --sx-blue-soft: rgba(0, 113, 227, .14); --sx-ly: #a1a1a6; --sx-on-blue: #fff; --sx-heat: #4C93E6;
     --sx-up: #197d44; --sx-up-bg: #e4f5eb; --sx-down: #d70015; --sx-down-bg: #fde8ea; --sx-chip: #ececf0;
@@ -973,15 +974,15 @@
     --sx-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 12px 40px rgba(0, 0, 0, .06);
     --sx-r: 28px; --sx-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif;
   }
-  :is(#paneSales, #paneVins) { position: relative; font-family: var(--sx-font); color: var(--sx-ink); font-size: 17px; line-height: 1.47; -webkit-font-smoothing: antialiased; }
-  :root[data-theme="dark"] :is(#paneSales, #paneVins, #paneDash) {
+  :is(#paneSales, #paneVins, #panePlaudit) { position: relative; font-family: var(--sx-font); color: var(--sx-ink); font-size: 17px; line-height: 1.47; -webkit-font-smoothing: antialiased; }
+  :root[data-theme="dark"] :is(#paneSales, #paneVins, #paneDash, #panePlaudit) {
     --sx-page: #0a0f1e; --sx-card: #111a2e; --sx-line: #1e2a44; --sx-ink: #f2f4f8; --sx-muted: #9aa4b8; --sx-faint: #7c86a0;
     --sx-blue: #4c9dff; --sx-blue-soft: rgba(76, 157, 255, .18); --sx-ly: #6b7590; --sx-on-blue: #0a0f1e; --sx-heat: #2A64B0;
     --sx-up: #3ddc84; --sx-up-bg: rgba(61, 220, 132, .14); --sx-down: #ff6b6b; --sx-down-bg: rgba(255, 107, 107, .14); --sx-chip: #1a2440;
     --sx-line-art: rgba(110, 170, 255, .10); --sx-dot: rgba(120, 180, 255, .12); --sx-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 16px 48px rgba(0, 0, 0, .35);
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) :is(#paneSales, #paneVins, #paneDash) {
+    :root:not([data-theme="light"]) :is(#paneSales, #paneVins, #paneDash, #panePlaudit) {
       --sx-page: #0a0f1e; --sx-card: #111a2e; --sx-line: #1e2a44; --sx-ink: #f2f4f8; --sx-muted: #9aa4b8; --sx-faint: #7c86a0;
       --sx-blue: #4c9dff; --sx-blue-soft: rgba(76, 157, 255, .18); --sx-ly: #6b7590; --sx-on-blue: #0a0f1e; --sx-heat: #2A64B0;
       --sx-up: #3ddc84; --sx-up-bg: rgba(61, 220, 132, .14); --sx-down: #ff6b6b; --sx-down-bg: rgba(255, 107, 107, .14); --sx-chip: #1a2440;
@@ -989,111 +990,111 @@
     }
   }
   /* the page behind it while the Sales Dashboard is open: the soft page colour and the faint dotted graph paper */
-  body:has(:is(#paneSales, #paneVins, #paneDash):not(.hide)) { background-color: var(--story-page); background-image: radial-gradient(var(--story-dot) 1px, transparent 1.2px); background-size: 22px 22px; background-attachment: fixed; }
-  :is(#paneSales, #paneVins) .num, :is(#paneSales, #paneVins) .sdx-kpi-v, :is(#paneSales, #paneVins) .sdx-stat-v, :is(#paneSales, #paneVins) .sdx-mv-amt, :is(#paneSales, #paneVins) .sdx-tbl td { font-variant-numeric: tabular-nums; }
-  :is(#paneSales, #paneVins) button { font-family: inherit; }
+  body:has(:is(#paneSales, #paneVins, #paneDash, #panePlaudit):not(.hide)) { background-color: var(--story-page); background-image: radial-gradient(var(--story-dot) 1px, transparent 1.2px); background-size: 22px 22px; background-attachment: fixed; }
+  :is(#paneSales, #paneVins, #panePlaudit) .num, :is(#paneSales, #paneVins, #panePlaudit) .sdx-kpi-v, :is(#paneSales, #paneVins, #panePlaudit) .sdx-stat-v, :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv-amt, :is(#paneSales, #paneVins, #panePlaudit) .sdx-tbl td { font-variant-numeric: tabular-nums; }
+  :is(#paneSales, #paneVins, #panePlaudit) button { font-family: inherit; }
 
   /* the background layers (fixed, behind the chapters) */
-  :is(#paneSales, #paneVins, #paneDash) .sdx-bg { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-  :is(#paneSales, #paneVins, #paneDash) .sdx-glow { position: absolute; width: 760px; height: 760px; left: -160px; top: -220px; border-radius: 50%; background: var(--sx-blue); opacity: .16;
+  :is(#paneSales, #paneVins, #paneDash, #panePlaudit) .sdx-bg { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  :is(#paneSales, #paneVins, #paneDash, #panePlaudit) .sdx-glow { position: absolute; width: 760px; height: 760px; left: -160px; top: -220px; border-radius: 50%; background: var(--sx-blue); opacity: .16;
     filter: blur(110px); transform: translate3d(0, 0, 0); transition: background-color 1.2s ease, opacity .6s ease; }
-  :root[data-theme="dark"] :is(#paneSales, #paneVins, #paneDash) .sdx-glow { opacity: .22; }
-  :is(#paneSales, #paneVins, #paneDash) :is(#sdxDots, #vinsDots, #dashDots) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  :root[data-theme="dark"] :is(#paneSales, #paneVins, #paneDash, #panePlaudit) .sdx-glow { opacity: .22; }
+  :is(#paneSales, #paneVins, #paneDash, #panePlaudit) :is(#sdxDots, #vinsDots, #dashDots, #plrDots) { position: absolute; inset: 0; width: 100%; height: 100%; }
 
   /* the slim sticky bar, under the app's own top bar: ONE row — the brand on the left, the message (when there is one) beside it,
      Numbers checked · Refresh today · Story / Compact on the right; every control 36px high, 8px apart; it wraps on a phone.
      Motion and light / dark are the app's own ✨ and 🌙 in the menu bar. #sdMsg is styled by id: sdMsg() sets its className. */
-  :is(#paneSales, #paneVins) .sdx-bar { position: sticky; top: var(--sdx-top, 60px); z-index: 20; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 52px;
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-bar { position: sticky; top: var(--sdx-top, 60px); z-index: 20; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 52px;
     margin: 0 -20px; padding: 8px max(20px, calc((100% - 1160px) / 2));
     background: color-mix(in srgb, var(--sx-page) 78%, transparent); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
     border-bottom: 1px solid color-mix(in srgb, var(--sx-line) 70%, transparent); }
-  :is(#paneSales, #paneVins) #sdMsg { flex: 1 1 160px; min-width: 0; font-size: 13px; line-height: 1.35; }
-  :is(#paneSales, #paneVins) #sdMsg:empty { display: none; }
-  :is(#paneSales, #paneVins) .sdx-bar-r { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
-  :is(#paneSales, #paneVins) .sdx-seg { display: inline-flex; align-items: stretch; height: 36px; padding: 3px; border-radius: 999px; background: var(--sx-chip); gap: 2px; flex: none; }
-  :is(#paneSales, #paneVins) .sdx-seg button { border: 0; background: transparent; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--sx-muted); cursor: pointer; line-height: 1; min-height: 0; margin: 0; }
-  :is(#paneSales, #paneVins) .sdx-seg button[aria-pressed="true"] { background: var(--sx-card); color: var(--sx-ink); box-shadow: 0 1px 3px color-mix(in srgb,var(--shade) 12%,transparent); }
-  :is(#paneSales, #paneVins) .sdx-seg button:disabled { opacity: .4; cursor: not-allowed; }
-  :is(#paneSales, #paneVins) .sdx-seg button:focus-visible, :is(#paneSales, #paneVins) .sdx-link:focus-visible, :is(#paneSales, #paneVins) .sdx-btn:focus-visible, :is(#paneSales, #paneVins) #ncChipSd:focus-visible { outline: 2px solid var(--sx-blue); outline-offset: 2px; }
-  :is(#paneSales, #paneVins) #ncChipSd { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 36px; margin: 0; border: 0; font-size: 13px; font-weight: 600; padding: 0 13px; border-radius: 999px; line-height: 1; }
-  :is(#paneSales, #paneVins) #ncChipSd[hidden] { display: none; }
-  :is(#paneSales, #paneVins) .sdx-btn { display: inline-flex; align-items: center; flex: none; height: 36px; min-height: 0; margin: 0; border: 0; background: var(--sx-chip); color: var(--sx-ink); font-size: 13px; font-weight: 500; padding: 0 14px; border-radius: 999px; cursor: pointer; line-height: 1; white-space: nowrap; }
-  :is(#paneSales, #paneVins) .sdx-btn:disabled { opacity: .6; cursor: default; }
+  :is(#paneSales, #paneVins, #panePlaudit) #sdMsg { flex: 1 1 160px; min-width: 0; font-size: 13px; line-height: 1.35; }
+  :is(#paneSales, #paneVins, #panePlaudit) #sdMsg:empty { display: none; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-bar-r { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-seg { display: inline-flex; align-items: stretch; height: 36px; padding: 3px; border-radius: 999px; background: var(--sx-chip); gap: 2px; flex: none; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-seg button { border: 0; background: transparent; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--sx-muted); cursor: pointer; line-height: 1; min-height: 0; margin: 0; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-seg button[aria-pressed="true"] { background: var(--sx-card); color: var(--sx-ink); box-shadow: 0 1px 3px color-mix(in srgb,var(--shade) 12%,transparent); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-seg button:disabled { opacity: .4; cursor: not-allowed; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-seg button:focus-visible, :is(#paneSales, #paneVins, #panePlaudit) .sdx-link:focus-visible, :is(#paneSales, #paneVins, #panePlaudit) .sdx-btn:focus-visible, :is(#paneSales, #paneVins, #panePlaudit) #ncChipSd:focus-visible { outline: 2px solid var(--sx-blue); outline-offset: 2px; }
+  :is(#paneSales, #paneVins, #panePlaudit) #ncChipSd { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 36px; margin: 0; border: 0; font-size: 13px; font-weight: 600; padding: 0 13px; border-radius: 999px; line-height: 1; }
+  :is(#paneSales, #paneVins, #panePlaudit) #ncChipSd[hidden] { display: none; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-btn { display: inline-flex; align-items: center; flex: none; height: 36px; min-height: 0; margin: 0; border: 0; background: var(--sx-chip); color: var(--sx-ink); font-size: 13px; font-weight: 500; padding: 0 14px; border-radius: 999px; cursor: pointer; line-height: 1; white-space: nowrap; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-btn:disabled { opacity: .6; cursor: default; }
 
   /* the chapters */
-  :is(#paneSales, #paneVins) .sdx-main { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 0 0 120px; }
-  :is(#paneSales, #paneVins) .sdx-ch { position: relative; padding-top: 120px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-main { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 0 0 120px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-ch { position: relative; padding-top: 120px; }
   /* the trend lines bleed to the page's edges, never past them: their box is the visible page width (--sdx-l = the chapter's left
      edge on the page, --sdx-vw = the page width, both set by sales-charts.js sdcApplyState) and clips them. Until those are known the
      box is the chapter itself. */
-  :is(#paneSales, #paneVins) .sdx-lines-box { position: absolute; top: -40px; height: 560px; left: calc(-1 * var(--sdx-l, 0px)); width: var(--sdx-vw, 100%); overflow: hidden; pointer-events: none; z-index: 0; }
-  :is(#paneSales, #paneVins) .sdx-lines { position: absolute; left: calc(var(--sdx-l, 0px) - 10vw); top: 80px; height: 420px; width: 120vw; pointer-events: none; overflow: visible; }
-  :is(#paneSales, #paneVins, #paneDash) .sdx-lines path { fill: none; stroke: var(--sx-line-art); stroke-width: 2; stroke-linecap: round; }
-  :is(#paneSales, #paneVins) .sdx-h { position: relative; z-index: 1; margin: 0 0 14px; font-size: clamp(32px, 4.6vw, 56px); line-height: 1.07; font-weight: 700; letter-spacing: -.028em; color: var(--sx-ink); }
-  :is(#paneSales, #paneVins) .sdx-h .sdx-w { display: inline-block; }
-  :is(#paneSales, #paneVins) .sdx-sub { position: relative; z-index: 1; margin: 0 0 32px; max-width: 640px; color: var(--sx-muted); font-size: 19px; line-height: 1.42; letter-spacing: -.01em; }
-  :is(#paneSales, #paneVins) .sdx-card { position: relative; z-index: 1; background: var(--sx-card); border-radius: var(--sx-r); box-shadow: var(--sx-shadow); padding: clamp(22px, 3.4vw, 44px); overflow: hidden; }
-  :is(#paneSales, #paneVins) .sdx-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
-  :is(#paneSales, #paneVins) .sdx-split[hidden] { display: none; }
-  :is(#paneSales, #paneVins) .sdx-split.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
-  :is(#paneSales, #paneVins) .sdx-card-h { font-size: 21px; font-weight: 700; letter-spacing: -.015em; margin: 0 0 4px; color: var(--sx-ink); }
-  :is(#paneSales, #paneVins) .sdx-card-p { color: var(--sx-muted); font-size: 15px; margin: 0 0 18px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-lines-box { position: absolute; top: -40px; height: 560px; left: calc(-1 * var(--sdx-l, 0px)); width: var(--sdx-vw, 100%); overflow: hidden; pointer-events: none; z-index: 0; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-lines { position: absolute; left: calc(var(--sdx-l, 0px) - 10vw); top: 80px; height: 420px; width: 120vw; pointer-events: none; overflow: visible; }
+  :is(#paneSales, #paneVins, #paneDash, #panePlaudit) .sdx-lines path { fill: none; stroke: var(--sx-line-art); stroke-width: 2; stroke-linecap: round; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-h { position: relative; z-index: 1; margin: 0 0 14px; font-size: clamp(32px, 4.6vw, 56px); line-height: 1.07; font-weight: 700; letter-spacing: -.028em; color: var(--sx-ink); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-h .sdx-w { display: inline-block; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-sub { position: relative; z-index: 1; margin: 0 0 32px; max-width: 640px; color: var(--sx-muted); font-size: 19px; line-height: 1.42; letter-spacing: -.01em; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-card { position: relative; z-index: 1; background: var(--sx-card); border-radius: var(--sx-r); box-shadow: var(--sx-shadow); padding: clamp(22px, 3.4vw, 44px); overflow: hidden; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-split[hidden] { display: none; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-split.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-card-h { font-size: 21px; font-weight: 700; letter-spacing: -.015em; margin: 0 0 4px; color: var(--sx-ink); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-card-p { color: var(--sx-muted); font-size: 15px; margin: 0 0 18px; }
 
   /* 1 — the six numbers */
-  :is(#paneSales, #paneVins) .sdx-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 36px; }
-  :is(#paneSales, #paneVins) .sdx-kpi { min-width: 0; }
-  :is(#paneSales, #paneVins) .sdx-kpi-l { font-size: 14px; color: var(--sx-muted); font-weight: 600; letter-spacing: -.005em; }
-  :is(#paneSales, #paneVins) .sdx-kpi-v { font-size: clamp(30px, 3.4vw, 44px); font-weight: 700; letter-spacing: -.03em; line-height: 1.12; margin: 4px 0 6px; white-space: nowrap; color: var(--sx-ink); }
-  :is(#paneSales, #paneVins) .sdx-kpi-s { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; font-size: 13px; color: var(--sx-muted); min-height: 22px; }
-  :is(#paneSales, #paneVins) .sdx-kpi-s .muted { color: var(--sx-muted); }
-  :is(#paneSales, #paneVins) .ui-pos, :is(#paneSales, #paneVins) .ui-neg, :is(#paneSales, #paneVins) .sdx-delta { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; font-size: 13px; padding: 1px 8px; border-radius: 999px; }
-  :is(#paneSales, #paneVins) .ui-pos, :is(#paneSales, #paneVins) .sdx-delta.up { color: var(--sx-up); background: var(--sx-up-bg); }
-  :is(#paneSales, #paneVins) .ui-neg, :is(#paneSales, #paneVins) .sdx-delta.down { color: var(--sx-down); background: var(--sx-down-bg); }
-  :is(#paneSales, #paneVins) .sdx-spark svg { display: block; width: 100%; height: 34px; margin-top: 10px; overflow: visible; }
-  :is(#paneSales, #paneVins) .sdx-spark path { fill: none; stroke: var(--sx-blue); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-  :is(#paneSales, #paneVins) .sdx-spark .area { fill: var(--sx-blue-soft); stroke: none; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 36px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-kpi { min-width: 0; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-kpi-l { font-size: 14px; color: var(--sx-muted); font-weight: 600; letter-spacing: -.005em; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-kpi-v { font-size: clamp(30px, 3.4vw, 44px); font-weight: 700; letter-spacing: -.03em; line-height: 1.12; margin: 4px 0 6px; white-space: nowrap; color: var(--sx-ink); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-kpi-s { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; font-size: 13px; color: var(--sx-muted); min-height: 22px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-kpi-s .muted { color: var(--sx-muted); }
+  :is(#paneSales, #paneVins, #panePlaudit) .ui-pos, :is(#paneSales, #paneVins, #panePlaudit) .ui-neg, :is(#paneSales, #paneVins, #panePlaudit) .sdx-delta { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; font-size: 13px; padding: 1px 8px; border-radius: 999px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .ui-pos, :is(#paneSales, #paneVins, #panePlaudit) .sdx-delta.up { color: var(--sx-up); background: var(--sx-up-bg); }
+  :is(#paneSales, #paneVins, #panePlaudit) .ui-neg, :is(#paneSales, #paneVins, #panePlaudit) .sdx-delta.down { color: var(--sx-down); background: var(--sx-down-bg); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-spark svg { display: block; width: 100%; height: 34px; margin-top: 10px; overflow: visible; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-spark path { fill: none; stroke: var(--sx-blue); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-spark .area { fill: var(--sx-blue-soft); stroke: none; }
 
   /* 2 — this week, explained */
-  :is(#paneSales, #paneVins) .sdx-hl { font-size: clamp(28px, 3vw, 40px); font-weight: 700; letter-spacing: -.025em; line-height: 1.1; margin: 0 0 6px; color: var(--sx-ink); }
-  :is(#paneSales, #paneVins) .sdx-hl .sdx-delta { font-size: 15px; vertical-align: 6px; margin-left: 6px; }
-  :is(#paneSales, #paneVins) .sdx-weeks { color: var(--sx-muted); font-size: 14px; margin-bottom: 18px; }
-  :is(#paneSales, #paneVins) .sdx-summary { font-size: 17px; line-height: 1.5; margin: 0 0 18px; color: var(--sx-ink); }
-  :is(#paneSales, #paneVins) .sdx-summary.muted { color: var(--sx-muted); }
-  :is(#paneSales, #paneVins) .sdx-by { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sx-blue); margin-bottom: 6px; }
-  :is(#paneSales, #paneVins) .sdx-link { border: 0; background: none; padding: 0; color: var(--sx-blue); font-size: 15px; font-weight: 500; cursor: pointer; }
-  :is(#paneSales, #paneVins) .sdx-link:hover { text-decoration: underline; }
-  :is(#paneSales, #paneVins) .sdx-more { margin-top: 16px; font-size: 14px; color: var(--sx-muted); line-height: 1.6; }
-  :is(#paneSales, #paneVins) .sdx-more[hidden] { display: none; }
-  :is(#paneSales, #paneVins) .sdx-i { border: 0; background: none; padding: 0 0 0 3px; font-size: 13px; color: var(--sx-muted); cursor: help; }
-  :is(#paneSales, #paneVins) .sdx-cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
-  :is(#paneSales, #paneVins) .sdx-mv-h { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; margin: 0 0 12px; }
-  :is(#paneSales, #paneVins) .sdx-mv-h.up { color: var(--sx-up); } :is(#paneSales, #paneVins) .sdx-mv-h.down { color: var(--sx-down); }
-  :is(#paneSales, #paneVins) .sdx-mv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--sx-line); }
-  :is(#paneSales, #paneVins) .sdx-mv:first-of-type { border-top: 0; }
-  :is(#paneSales, #paneVins) .sdx-mv-n { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--sx-ink); }
-  :is(#paneSales, #paneVins) .sdx-mv-amt { font-size: 15px; font-weight: 700; text-align: right; }
-  :is(#paneSales, #paneVins) .sdx-mv.up .sdx-mv-amt { color: var(--sx-up); } :is(#paneSales, #paneVins) .sdx-mv.down .sdx-mv-amt { color: var(--sx-down); }
-  :is(#paneSales, #paneVins) .sdx-mv-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--sx-chip); overflow: hidden; }
-  :is(#paneSales, #paneVins) .sdx-mv-bar i { display: block; height: 100%; border-radius: 3px; transform-origin: 0 50%; }
-  :is(#paneSales, #paneVins) .sdx-mv.up .sdx-mv-bar i { background: var(--sx-up); } :is(#paneSales, #paneVins) .sdx-mv.down .sdx-mv-bar i { background: var(--sx-down); }
-  :is(#paneSales, #paneVins) .sdx-pills { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
-  :is(#paneSales, #paneVins) .vi-pill { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--sx-chip); color: var(--sx-muted); white-space: nowrap; }
-  :is(#paneSales, #paneVins) .vi-pill.is-up { background: var(--sx-up-bg); color: var(--sx-up); } :is(#paneSales, #paneVins) .vi-pill.is-dn { background: var(--sx-down-bg); color: var(--sx-down); }
-  :is(#paneSales, #paneVins) .sdx-none { color: var(--sx-muted); font-size: 14px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-hl { font-size: clamp(28px, 3vw, 40px); font-weight: 700; letter-spacing: -.025em; line-height: 1.1; margin: 0 0 6px; color: var(--sx-ink); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-hl .sdx-delta { font-size: 15px; vertical-align: 6px; margin-left: 6px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-weeks { color: var(--sx-muted); font-size: 14px; margin-bottom: 18px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-summary { font-size: 17px; line-height: 1.5; margin: 0 0 18px; color: var(--sx-ink); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-summary.muted { color: var(--sx-muted); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-by { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sx-blue); margin-bottom: 6px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-link { border: 0; background: none; padding: 0; color: var(--sx-blue); font-size: 15px; font-weight: 500; cursor: pointer; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-link:hover { text-decoration: underline; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-more { margin-top: 16px; font-size: 14px; color: var(--sx-muted); line-height: 1.6; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-more[hidden] { display: none; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-i { border: 0; background: none; padding: 0 0 0 3px; font-size: 13px; color: var(--sx-muted); cursor: help; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv-h { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; margin: 0 0 12px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv-h.up { color: var(--sx-up); } :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv-h.down { color: var(--sx-down); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--sx-line); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv:first-of-type { border-top: 0; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv-n { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--sx-ink); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv-amt { font-size: 15px; font-weight: 700; text-align: right; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv.up .sdx-mv-amt { color: var(--sx-up); } :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv.down .sdx-mv-amt { color: var(--sx-down); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--sx-chip); overflow: hidden; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv-bar i { display: block; height: 100%; border-radius: 3px; transform-origin: 0 50%; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv.up .sdx-mv-bar i { background: var(--sx-up); } :is(#paneSales, #paneVins, #panePlaudit) .sdx-mv.down .sdx-mv-bar i { background: var(--sx-down); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-pills { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+  :is(#paneSales, #paneVins, #panePlaudit) .vi-pill { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--sx-chip); color: var(--sx-muted); white-space: nowrap; }
+  :is(#paneSales, #paneVins, #panePlaudit) .vi-pill.is-up { background: var(--sx-up-bg); color: var(--sx-up); } :is(#paneSales, #paneVins, #panePlaudit) .vi-pill.is-dn { background: var(--sx-down-bg); color: var(--sx-down); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-none { color: var(--sx-muted); font-size: 14px; }
 
   /* charts */
-  :is(#paneSales, #paneVins) .sdx-chart { width: 100%; height: 360px; }
-  :is(#paneSales, #paneVins) .sdx-chart.tall { height: 400px; }
-  :is(#paneSales, #paneVins) .sdx-chart.mid { height: 320px; }
-  :is(#paneSales, #paneVins) .sdx-chart-fail { display: grid; place-items: center; height: 100%; color: var(--sx-muted); font-size: 14px; border: 1px dashed var(--sx-line); border-radius: 18px; text-align: center; padding: 0 16px; }
-  :is(#paneSales, #paneVins) .sdx-ctl { display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-  :is(#paneSales, #paneVins) .sdx-ctl-r { display: flex; gap: 8px; flex-wrap: wrap; }
-  :is(#paneSales, #paneVins) .sdx-legend { display: flex; gap: 14px; font-size: 13px; color: var(--sx-muted); }
-  :is(#paneSales, #paneVins) .sdx-legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--sx-blue); vertical-align: middle; margin-right: 6px; }
-  :is(#paneSales, #paneVins) .sdx-legend i.ly { border-top: 2px dashed var(--sx-ly); }
-  :is(#paneSales, #paneVins) .sdx-legend i.sq { width: 10px; height: 10px; border: 0; border-radius: 3px; background: var(--sx-blue); }
-  :is(#paneSales, #paneVins) .sdx-legend i.sq.ly { background: var(--sx-ly); }
-  :is(#paneSales, #paneVins) .sdx-note { margin: 8px 0 0; font-size: 12px; color: var(--sx-muted); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-chart { width: 100%; height: 360px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-chart.tall { height: 400px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-chart.mid { height: 320px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-chart-fail { display: grid; place-items: center; height: 100%; color: var(--sx-muted); font-size: 14px; border: 1px dashed var(--sx-line); border-radius: 18px; text-align: center; padding: 0 16px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-ctl { display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-ctl-r { display: flex; gap: 8px; flex-wrap: wrap; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-legend { display: flex; gap: 14px; font-size: 13px; color: var(--sx-muted); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--sx-blue); vertical-align: middle; margin-right: 6px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-legend i.ly { border-top: 2px dashed var(--sx-ly); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-legend i.sq { width: 10px; height: 10px; border: 0; border-radius: 3px; background: var(--sx-blue); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-legend i.sq.ly { background: var(--sx-ly); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-note { margin: 8px 0 0; font-size: 12px; color: var(--sx-muted); }
   /* 3 — Compare to, Daily / Weekly, the totals row and Live (21 Dec 2026, sales/sales-charts.js sdcCtlPaint / sdcLiveChart) */
   #paneSales .sdx-legend[hidden], #paneSales .sdx-cmp[hidden], #paneSales .sdx-cmp-dates[hidden], #paneSales .sdx-sum[hidden], #paneSales .sdx-live[hidden], #paneSales .sdx-live-date[hidden] { display: none; }
   #paneSales .sdx-legend[hidden] + .sdx-ctl-r { margin-left: auto; }
@@ -1112,7 +1113,7 @@
   #paneSales .sdx-sum-v { font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; margin: 2px 0 4px; color: var(--sx-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #paneSales .sdx-sum-s { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; font-size: 13px; color: var(--sx-muted); }
   #paneSales .sdx-sum-x { margin-top: 4px; font-size: 12px; color: var(--sx-muted); }
-  :is(#paneSales, #paneVins) .sdx-delta.flat { color: var(--sx-muted); background: var(--sx-chip); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-delta.flat { color: var(--sx-muted); background: var(--sx-chip); }
   #paneSales .sdx-live { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px 32px; margin: 0 0 12px; }
   #paneSales .sdx-live-s { min-width: 0; }
   #paneSales .sdx-live-s.cmp { text-align: right; }
@@ -1133,43 +1134,43 @@
   #paneSales .sdx-nametip[hidden] { display: none; }
 
   /* 7 — the details */
-  :is(#paneSales, #paneVins) .sdx-tables[hidden] { display: none; }
-  :is(#paneSales, #paneVins) .sdx-tables { margin-top: 18px; display: flex; flex-direction: column; gap: 28px; }
-  :is(#paneSales, #paneVins) .sdx-tbl-wrap { overflow-x: auto; }
-  :is(#paneSales, #paneVins) .sdx-tbl { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--sx-ink); }
-  :is(#paneSales, #paneVins) .sdx-tbl th { text-align: left; font-size: 12px; font-weight: 600; color: var(--sx-muted); padding: 8px 10px; border-bottom: 1px solid var(--sx-line); white-space: nowrap; }
-  :is(#paneSales, #paneVins) .sdx-tbl td { padding: 10px; border-bottom: 1px solid var(--sx-line); white-space: nowrap; }
-  :is(#paneSales, #paneVins) .sdx-tbl .num { text-align: right; }
-  :is(#paneSales, #paneVins) .sdx-tbl .sd-ly { color: var(--sx-muted); }
-  :is(#paneSales, #paneVins) .sdx-range-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-  :is(#paneSales, #paneVins) .sdx-range-h .sdx-card-h { margin: 0 6px 0 0; }
-  :is(#paneSales, #paneVins) .sdx-range input[type="date"] { border: 1px solid var(--sx-line); background: var(--sx-card); color: var(--sx-ink); border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 14px; }
-  :is(#paneSales, #paneVins) .sdx-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-  :is(#paneSales, #paneVins) .sdx-stat-v { font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: var(--sx-ink); }
-  :is(#paneSales, #paneVins) .sdx-foot { margin-top: 56px; font-size: 13px; color: var(--sx-faint); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-tables[hidden] { display: none; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-tables { margin-top: 18px; display: flex; flex-direction: column; gap: 28px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-tbl-wrap { overflow-x: auto; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-tbl { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--sx-ink); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-tbl th { text-align: left; font-size: 12px; font-weight: 600; color: var(--sx-muted); padding: 8px 10px; border-bottom: 1px solid var(--sx-line); white-space: nowrap; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-tbl td { padding: 10px; border-bottom: 1px solid var(--sx-line); white-space: nowrap; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-tbl .num { text-align: right; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-tbl .sd-ly { color: var(--sx-muted); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-range-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-range-h .sdx-card-h { margin: 0 6px 0 0; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-range input[type="date"] { border: 1px solid var(--sx-line); background: var(--sx-card); color: var(--sx-ink); border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 14px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-stat-v { font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: var(--sx-ink); }
+  :is(#paneSales, #paneVins, #panePlaudit) .sdx-foot { margin-top: 56px; font-size: 13px; color: var(--sx-faint); }
 
   /* COMPACT (daily work): the same content, small headings, tight spacing, no moving background */
-  :is(#paneSales, #paneVins)[data-mode="compact"] .sdx-ch { padding-top: 28px; }
-  :is(#paneSales, #paneVins)[data-mode="compact"] .sdx-h { font-size: 20px; letter-spacing: -.01em; margin-bottom: 10px; }
-  :is(#paneSales, #paneVins)[data-mode="compact"] .sdx-sub, :is(#paneSales, #paneVins)[data-mode="compact"] .sdx-lines { display: none; }
-  :is(#paneSales, #paneVins)[data-mode="compact"] .sdx-card { padding: 22px; border-radius: 20px; }
-  :is(#paneSales, #paneVins)[data-mode="compact"] .sdx-glow { opacity: .08; }
-  :is(#paneSales, #paneVins)[data-mode="compact"] :is(#sdxDots, #vinsDots) { display: none; }
-  :is(#paneSales, #paneVins).sdx-still .sdx-lines, :is(#paneSales, #paneVins).sdx-still :is(#sdxDots, #vinsDots) { display: none; }
+  :is(#paneSales, #paneVins, #panePlaudit)[data-mode="compact"] .sdx-ch { padding-top: 28px; }
+  :is(#paneSales, #paneVins, #panePlaudit)[data-mode="compact"] .sdx-h { font-size: 20px; letter-spacing: -.01em; margin-bottom: 10px; }
+  :is(#paneSales, #paneVins, #panePlaudit)[data-mode="compact"] .sdx-sub, :is(#paneSales, #paneVins, #panePlaudit)[data-mode="compact"] .sdx-lines { display: none; }
+  :is(#paneSales, #paneVins, #panePlaudit)[data-mode="compact"] .sdx-card { padding: 22px; border-radius: 20px; }
+  :is(#paneSales, #paneVins, #panePlaudit)[data-mode="compact"] .sdx-glow { opacity: .08; }
+  :is(#paneSales, #paneVins, #panePlaudit)[data-mode="compact"] :is(#sdxDots, #vinsDots, #plrDots) { display: none; }
+  :is(#paneSales, #paneVins, #panePlaudit).sdx-still .sdx-lines, :is(#paneSales, #paneVins, #panePlaudit).sdx-still :is(#sdxDots, #vinsDots, #plrDots) { display: none; }
 
   /* phone */
   @media (max-width: 760px) {
-    :is(#paneSales, #paneVins) { font-size: 16px; }
-    :is(#paneSales, #paneVins) .sdx-ch { padding-top: 72px; }
-    :is(#paneSales, #paneVins) .sdx-h { font-size: 32px; }
-    :is(#paneSales, #paneVins) .sdx-sub { font-size: 16px; margin-bottom: 22px; }
-    :is(#paneSales, #paneVins) .sdx-split, :is(#paneSales, #paneVins) .sdx-split.even, :is(#paneSales, #paneVins) .sdx-cols2 { grid-template-columns: minmax(0, 1fr); }
-    :is(#paneSales, #paneVins) .sdx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 18px; }
-    :is(#paneSales, #paneVins) .sdx-kpi-v { font-size: 28px; }
-    :is(#paneSales, #paneVins) .sdx-chart { height: 300px; } :is(#paneSales, #paneVins) .sdx-chart.tall { height: 320px; }
-    :is(#paneSales, #paneVins) .sdx-lines, :is(#paneSales, #paneVins) :is(#sdxDots, #vinsDots) { display: none; }
-    :is(#paneSales, #paneVins) .sdx-bar-r { margin-left: 0; }
-    :is(#paneSales, #paneVins) .sdx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    :is(#paneSales, #paneVins, #panePlaudit) { font-size: 16px; }
+    :is(#paneSales, #paneVins, #panePlaudit) .sdx-ch { padding-top: 72px; }
+    :is(#paneSales, #paneVins, #panePlaudit) .sdx-h { font-size: 32px; }
+    :is(#paneSales, #paneVins, #panePlaudit) .sdx-sub { font-size: 16px; margin-bottom: 22px; }
+    :is(#paneSales, #paneVins, #panePlaudit) .sdx-split, :is(#paneSales, #paneVins, #panePlaudit) .sdx-split.even, :is(#paneSales, #paneVins, #panePlaudit) .sdx-cols2 { grid-template-columns: minmax(0, 1fr); }
+    :is(#paneSales, #paneVins, #panePlaudit) .sdx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 18px; }
+    :is(#paneSales, #paneVins, #panePlaudit) .sdx-kpi-v { font-size: 28px; }
+    :is(#paneSales, #paneVins, #panePlaudit) .sdx-chart { height: 300px; } :is(#paneSales, #paneVins, #panePlaudit) .sdx-chart.tall { height: 320px; }
+    :is(#paneSales, #paneVins, #panePlaudit) .sdx-lines, :is(#paneSales, #paneVins, #panePlaudit) :is(#sdxDots, #vinsDots, #plrDots) { display: none; }
+    :is(#paneSales, #paneVins, #panePlaudit) .sdx-bar-r { margin-left: 0; }
+    :is(#paneSales, #paneVins, #panePlaudit) .sdx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #paneSales .sdx-live { flex-direction: column; }
     #paneSales .sdx-live-s.cmp { text-align: left; }
     #paneSales .sdx-live-s.cmp .sdx-live-p, #paneSales .sdx-live-s.cmp .sdx-live-v { justify-content: flex-start; }
@@ -1179,9 +1180,10 @@
   }
   @media (max-width: 520px) { #paneSales .sdx-sum-row { grid-template-columns: minmax(0, 1fr); } }
   /* the app's own gutter is 16px from 860px down: the bar bleeds exactly that far, never wider than the page */
-  @media (max-width: 860px) { :is(#paneSales, #paneVins) .sdx-bar { margin: 0 -16px; padding: 8px 16px; } }
+  @media (max-width: 860px) { :is(#paneSales, #paneVins, #panePlaudit) .sdx-bar { margin: 0 -16px; padding: 8px 16px; } }
   @media (prefers-reduced-motion: reduce) { #paneSales .sdx-lines, #paneSales #sdxDots { display: none; } #paneSales .sdx-glow { transition: none; } }
   @media (prefers-reduced-motion: reduce) { #paneVins .sdx-lines, #paneVins #vinsDots { display: none; } #paneVins .sdx-glow { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #panePlaudit .sdx-lines, #panePlaudit #plrDots { display: none; } #panePlaudit .sdx-glow { transition: none; } }
   /* ================= SALES ALERTS (24 Nov 2026, sales/sales-alerts.js) — the Sales Dashboard's look: calm cards, one accent per
      severity (red / amber / yellow), green only for wins, tabular numbers. Scoped to #paneSalert, the Sales Dashboard's strip
      (#paneSales .al-strip). The Dashboard's Wins card is styled in the DASHBOARD block. ================= */
@@ -2018,30 +2020,6 @@
   #wTable .frz{border-right:0}
   #wTable .frz2{border-right:1px solid var(--line)}
   #wTable tbody tr:nth-child(even) .frz2{background:var(--bg)}
-  /* Parent Listing Review: FOUR frozen columns — ASIN, child ASIN, picture, title. Those four are
-     what a row is identified BY; the twenty numeric columns scroll under them. Same rule as above,
-     the widths are fixed because a sticky `left` has to be a number and a measured one would need
-     recomputing on every render and every resize. */
-  #plTable .frz{min-width:116px;width:116px}
-  #plTable .frz2{position:sticky;left:116px;z-index:2;background:var(--card);
-    min-width:116px;width:116px;font-family:ui-monospace,monospace}
-  #plTable .frz3{position:sticky;left:232px;z-index:2;background:var(--card);min-width:94px;width:94px}
-  #plTable .frz4{position:sticky;left:326px;z-index:2;background:var(--card);
-    min-width:230px;width:230px;max-width:230px}
-  #plTable thead .frz2,#plTable thead .frz3,#plTable thead .frz4{z-index:6;background:var(--soft)}
-  #plTable .frz{border-right:0}
-  #plTable .frz4{border-right:1px solid var(--line)}
-  #plTable thead tr.subtot th.frz2,#plTable thead tr.subtot th.frz3,
-  #plTable thead tr.subtot th.frz4{background:var(--brand-bg);z-index:6}
-  #plTable tbody tr:nth-child(even) .frz2,#plTable tbody tr:nth-child(even) .frz3,
-  #plTable tbody tr:nth-child(even) .frz4{background:var(--bg)}
-  /* 556px of frozen column is most of a laptop and all of a phone. Below this only the ASIN holds
-     still — four pinned columns on a narrow screen leaves nothing to actually read. */
-  @media (max-width:1180px){
-    #plTable .frz2,#plTable .frz3,#plTable .frz4{position:static;width:auto;min-width:0;max-width:none}
-    #plTable .frz{border-right:1px solid var(--line)}
-    #plTable .frz4{border-right:0}
-  }
   /* the parent card */
   .pl-head{display:flex;gap:16px;align-items:flex-start}
   .pl-img{width:92px;height:92px;object-fit:contain;border-radius:8px;background:var(--bg);flex:none}
@@ -2075,8 +2053,6 @@
   .sa-key{display:inline-block;width:10px;height:10px;border-radius:2px}
   .sa-key-up{background:color-mix(in srgb,var(--accent) 34%,var(--card));border:1px solid var(--accent)}
   .sa-key-dn{background:color-mix(in srgb,var(--bad) 34%,var(--card));border:1px solid var(--bad)}
-  #plTable .pl-open{cursor:pointer;border-bottom:1px dashed var(--muted)}
-  #plTable .pl-open:hover,#plTable .pl-open:focus{color:var(--brand-ink);border-bottom-style:solid;outline:none}
   /* Multi-select, lifted verbatim from the Replenishment app so the same control behaves the same
      in both. A second implementation of one control is how two apps start feeling like two products. */
   .ms{position:relative;flex:0 0 auto}
@@ -3527,13 +3503,6 @@
   .sa-ch-ly{fill:color-mix(in srgb,var(--ink) 22%,var(--card));rx:3px}
   .sa-ch-axis{fill:var(--faint)}
   .sa-ch-label{fill:var(--muted)}
-  /* Parent Listing Review · the picture column: a 76px thumbnail in a tighter cell than the grid's own
-     padding. The 6px corner is kept — the smallest radius token (--r-sm) is 10px. */
-  table.xl td.sa-pl-piccell{padding:4px 8px}
-  .sa-pl-pic{width:76px;height:76px;object-fit:contain;border-radius:6px;background:var(--soft)}
-  /* The title column stays at most 230px even on narrow screens, where `#plTable .frz4` lifts its
-     max-width; .ui-name does the clipping. */
-  #plTable .sa-pl-title{max-width:230px}
   /* The parent card's head: its text column may shrink beside the photo, and the action tag and the
      listing age share one wrapping line. */
   .sa-shrink{min-width:0}
@@ -3542,11 +3511,11 @@
      under it sits on its own full line, tucked up to the card. */
   .sa-basis-full{flex-basis:100%}
   .sa-tuck{margin-top:-4px}
-  /* A Unit cost figure is clickable: a pointer and a dashed underline, like the Parent Listing Review links. */
+  /* A Unit cost figure is clickable: a pointer and a dashed underline, like the Parent Performance links. */
   .sa-pf-edit{cursor:pointer;border-bottom:1px dashed var(--muted)}
   /* Small text that is NOT muted (the import preview's "Changing, for example" line and its red warnings). */
   .sa-small{font-size:12px}
-  /* The sales toolbars (Profit & Margin, Sales Analysis, Parent Listing Review): a tighter card, and every control keeps its own deliberate width. Written `.toolbar>` so
+  /* The sales toolbars (Profit & Margin, Sales Analysis, Parent Performance): a tighter card, and every control keeps its own deliberate width. Written `.toolbar>` so
      a width beats `.toolbar>button{flex:0 0 auto}` and `.ms{flex:0 0 auto}`; the filter box takes the rest. */
   .card.sa-toolcard{padding:12px 14px}
   .toolbar>.sa-fix-90{flex:0 0 100px}
@@ -3571,8 +3540,7 @@
   #sdMsg{font-size:12px;margin-right:auto}
   #baMsg{margin-top:10px}
   #pfMsg,#saMsg{margin-top:8px;font-size:12px}
-  #plMsg{margin-top:8px;font-size:13px}
-  /* Parent Listing Review · the cross-check banner: a red edge down its left. */
+  /* Parent Performance · the cross-check banner: a red edge down its left. */
   .card.sa-alert{padding:10px 14px;border-left:4px solid var(--bad);font-size:13px}
   /* Sales Dashboard · the bar above the cards (message left, buttons right) and the Custom Range bar. The
      6px corner on Apply is kept — the smallest radius token is 10px. `button.` so Apply stays dark on hover. */
@@ -3591,7 +3559,7 @@
      menu bar and the page head. */
   .card.sa-frame-card{padding:0;overflow:hidden}
   .sa-frame{width:100%;height:calc(100vh - 138px);border:0;display:block}
-  /* Parent Listing Review · the parent card dialog. */
+  /* Parent Performance · the parent card dialog. */
   .modalbox.sa-plcard{width:min(660px,100%);max-height:88vh;overflow:auto}
 
   /* ===== MODULE: LISTING ===== */
@@ -3645,7 +3613,7 @@
   @keyframes saiSk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
   @media (max-width: 900px) { #paneSa .sai-charts, #paneSa .sai-cards { grid-template-columns: minmax(0, 1fr); } #paneSa .sai-cv { height: 260px; } }
   @media (prefers-reduced-motion: reduce) { #paneSa .sai-sk { animation: none; } #paneSa #saTable tr.sai-flash td { animation: none; background-color: color-mix(in srgb, var(--brand) 18%, transparent); } }
-  /* ================= PARENT LISTING REVIEW — the side panel #plrxPanel, "Show other N" and the row hover (28 Nov 2026, sales/plr-insights.js).
+  /* ================= PARENT PERFORMANCE — the side panel #plrxPanel, "Show other N" and the row hover (28 Nov 2026, sales/plr-insights.js).
      The story, the KPI strip and the action cards were removed on 21 Dec 2026 (the summary strip replaced them: sales/plr-wbw.js). ================= */
   #panePlaudit .plrx-d { font-weight: 600; font-variant-numeric: tabular-nums; }
   #panePlaudit .plrx-d.is-up, #plrxPanel .plrx-d.is-up { color: var(--accent-ink); }
@@ -3654,10 +3622,7 @@
   #panePlaudit .plrx-more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; padding: 10px; font-size: 13px; }
   #panePlaudit .plrx-more:empty { display: none; }
   #panePlaudit .plrx-btn, #plrxPanel .plrx-btn { width: auto; }
-  #panePlaudit #plTable tbody tr[data-pl-row] { cursor: pointer; }
-  #panePlaudit #plTable tbody tr[data-pl-row]:hover td { background-color: color-mix(in srgb, var(--brand) 6%, var(--card)); }
-  #panePlaudit #plTable tbody tr.is-open td { background-color: color-mix(in srgb, var(--brand) 12%, var(--card)); }
-  #panePlaudit #plTable tbody tr.is-open td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+  #plrxPanel, #plChlog, #plWow { font-size: 14px; line-height: 1.45; }
   #plrxPanel { position: fixed; top: var(--plrx-top, 0px); right: 0; bottom: 0; z-index: 60; width: min(560px, 100vw); overflow-y: auto; overscroll-behavior: contain;
     background: var(--card); color: var(--ink); border-left: 1px solid var(--card-line); box-shadow: -12px 0 48px color-mix(in srgb,var(--shade) 14%,transparent); }
   #plrxPanel[hidden] { display: none; }
@@ -8521,8 +8486,8 @@
   #paneVins .vins-chips-l{font-size:13px;color:var(--sx-muted);margin-right:2px}
   #paneVins .vins-chip{display:inline-flex;align-items:center;gap:6px;height:30px;margin:0;padding:0 12px;border:0;border-radius:999px;background:var(--sx-blue-soft);color:var(--sx-blue);font-size:13px;font-weight:600;cursor:pointer}
   #paneVins .vins-chip-all{background:none;color:var(--sx-muted);font-weight:500;text-decoration:underline}
-  #paneVins .vins-when:focus-visible,#paneVins .vins-stale:focus-visible,#paneVins .vins-chip:focus-visible,#paneVins .vins-jump button:focus-visible,
-  #paneVins .vins-card-main:focus-visible,#paneVins .vins-bar:focus-visible,#paneVins .vins-th:focus-visible,#paneVins .vins-pick:focus-visible{outline:2px solid var(--sx-blue);outline-offset:2px}
+  #paneVins .vins-when:focus-visible,#paneVins .vins-stale:focus-visible,#paneVins .vins-chip:focus-visible,:is(#paneVins, #panePlaudit) .vins-jump button:focus-visible,
+  #paneVins .vins-card-main:focus-visible,#paneVins .vins-bar:focus-visible,#paneVins .vins-th:focus-visible,:is(#paneVins, #panePlaudit) .vins-pick:focus-visible{outline:2px solid var(--sx-blue);outline-offset:2px}
   /* the list of sources (a click on Last refreshed, or on the line) */
   #paneVins .vins-pop{position:fixed;z-index:40;width:min(480px,calc(100vw - 24px));max-height:min(72vh,600px);overflow:auto;padding:20px 22px;background:var(--sx-card);color:var(--sx-ink);
     border-radius:20px;box-shadow:0 2px 6px color-mix(in srgb,var(--shade) 8%,transparent),0 24px 60px color-mix(in srgb,var(--shade) 20%,transparent);font-size:14px;line-height:1.5}
@@ -8545,13 +8510,13 @@
   #paneVins .vins-prog{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--sx-muted)}
   #paneVins .vins-prog:empty{display:none}
   #paneVins .vins-note-line{margin:0;font-size:13px;color:var(--sx-muted)}
-  #paneVins .vins-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
-  #paneVins .vins-jump{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-  #paneVins .vins-jump-l{margin-right:4px;font-size:13px;color:var(--sx-faint)}
-  #paneVins .vins-jump button{height:30px;margin:0;padding:0 12px;border:0;border-radius:999px;background:var(--sx-chip);color:var(--sx-ink);font-size:13px;font-weight:500;line-height:1;cursor:pointer;transition:background-color .2s,color .2s}
-  #paneVins .vins-jump button:hover{background:var(--sx-blue-soft);color:var(--sx-blue)}
+  :is(#paneVins, #panePlaudit) .vins-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+  :is(#paneVins, #panePlaudit) .vins-jump{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  :is(#paneVins, #panePlaudit) .vins-jump-l{margin-right:4px;font-size:13px;color:var(--sx-faint)}
+  :is(#paneVins, #panePlaudit) .vins-jump button{height:30px;margin:0;padding:0 12px;border:0;border-radius:999px;background:var(--sx-chip);color:var(--sx-ink);font-size:13px;font-weight:500;line-height:1;cursor:pointer;transition:background-color .2s,color .2s}
+  :is(#paneVins, #panePlaudit) .vins-jump button:hover{background:var(--sx-blue-soft);color:var(--sx-blue)}
   #paneVins .vins-filt{display:flex;flex-wrap:wrap;gap:8px}
-  #paneVins .vins-pick{width:auto;max-width:220px;height:36px;min-height:0;margin:0;padding:0 12px;border:0;border-radius:999px;background-color:var(--sx-chip);color:var(--sx-ink);font:inherit;font-size:13px;font-weight:500;cursor:pointer;box-shadow:none}
+  :is(#paneVins, #panePlaudit) .vins-pick{width:auto;max-width:220px;height:36px;min-height:0;margin:0;padding:0 12px;border:0;border-radius:999px;background-color:var(--sx-chip);color:var(--sx-ink);font:inherit;font-size:13px;font-weight:500;cursor:pointer;box-shadow:none}
   #paneVins .vins-sel{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13px;color:var(--sx-muted)}
   /* a section: its cards one under the other, 20px apart (two side by side in .sdx-split) */
   #paneVins .vins-body{position:relative;z-index:1;display:flex;flex-direction:column;gap:20px}
@@ -8641,7 +8606,7 @@
   #paneVins .vins-xh{stroke:var(--sx-faint);stroke-dasharray:3 3}
   #paneVins .vins-hit{fill:transparent;cursor:crosshair}
   /* the hover tip */
-  #paneVins .vins-tip{position:fixed;z-index:1000;max-width:300px;padding:9px 12px;background:var(--sx-card);color:var(--sx-ink);border:1px solid var(--sx-line);
+  :is(#paneVins, #panePlaudit) .vins-tip{position:fixed;z-index:1000;max-width:300px;padding:9px 12px;background:var(--sx-card);color:var(--sx-ink);border:1px solid var(--sx-line);
     border-radius:12px;box-shadow:var(--sx-shadow);font-size:13px;line-height:1.5;pointer-events:none;font-variant-numeric:tabular-nums}
   /* the tables (Sales Dashboard's .sdx-tbl): each scrolls in its own box, the heading stays; a heading click sorts */
   #paneVins .vins-tscroll{overflow:auto;max-height:560px}
@@ -8670,8 +8635,8 @@
   #paneVins .vins-checks li:first-child{border-top:0}
   #paneVins .vins-checks li .vi-pill{margin-right:6px}
   /* the first load */
-  #paneVins .vins-skel-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:16px}
-  #paneVins .vins-skel i,#paneVins .vins-skel-big{display:block;height:84px;border-radius:16px;
+  :is(#paneVins, #panePlaudit) .vins-skel-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:16px}
+  :is(#paneVins, #panePlaudit) .vins-skel i,#paneVins .vins-skel-big{display:block;height:84px;border-radius:16px;
     background:linear-gradient(90deg,var(--sx-chip),color-mix(in srgb,var(--sx-chip) 40%,var(--sx-card)),var(--sx-chip));background-size:200% 100%;animation:vinsShim 1.3s linear infinite}
   #paneVins .vins-skel-big{height:200px}
   @keyframes vinsShim{from{background-position:200% 0}to{background-position:0 0}}
@@ -8683,11 +8648,11 @@
     #paneVins .vins-bv{min-width:96px}
     #paneVins .vins-stale{text-align:left}
     #paneVins .vins-pts{font-size:16px}
-    #paneVins .vins-nav{flex-direction:column;align-items:stretch}
+    :is(#paneVins, #panePlaudit) .vins-nav{flex-direction:column;align-items:stretch}
     /* the bar is four rows on a phone: it scrolls away with the page instead of covering a quarter of the screen */
-    #paneVins .sdx-bar{position:relative;top:auto}
+    :is(#paneVins, #panePlaudit) .sdx-bar{position:relative;top:auto}
   }
-  @media (prefers-reduced-motion:reduce){ #paneVins .vins-skel i,#paneVins .vins-skel-big{animation:none} #paneVins .vins-card{transition:none} #paneVins .vins-card:hover{transform:none} }
+  @media (prefers-reduced-motion:reduce){ :is(#paneVins, #panePlaudit) .vins-skel i,#paneVins .vins-skel-big{animation:none} #paneVins .vins-card{transition:none} #paneVins .vins-card:hover{transform:none} }
   /* ================= THE PAGE KIT (core/page-kit.js, 3 Dec 2026) =================
    * One look for every Advertising and Reimbursement page: the product (picture, title, ASIN linked + copy, SKU + copy),
    * the details drawer on the right, "Where it runs", the action bar (Apply · Send to review · Add to bulk file), the
@@ -9198,156 +9163,237 @@
     .cd-foot button{flex:1}
   }
 
-  /* ============ PARENT LISTING REVIEW, REDESIGNED (21 Dec 2026, Vansh): the bar, the grouped table, the column picker ============
-   * sales/parent-listing-review.js. Tokens only (light and dark), the times of core/reveal.js RV_MS, still under html.sb-still. */
-  .plr-tools .toolbar + .toolbar{margin-top:8px}
-  /* the bar scrolls away with the page: the table keeps its own headings in view (its card scrolls inside) */
-  .plr-top{flex-wrap:wrap;gap:10px;align-items:center}
-  .plr-period{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;min-width:0}
-  .plr-seg{display:inline-flex;gap:2px;padding:3px;border-radius:var(--r-ctl);background:var(--chip);max-width:100%;overflow-x:auto;scrollbar-width:none}
-  .plr-seg::-webkit-scrollbar{display:none}
-  .plr-segb{flex:none;border:0;margin:0;background:transparent;color:var(--muted);font:500 13px/1 inherit;padding:8px 12px;border-radius:calc(var(--r-ctl) - 3px);cursor:pointer;box-shadow:none;transition:background-color var(--mv-hover,120ms) ease,color var(--mv-hover,120ms) ease}
-  .plr-segb:hover{color:var(--ink);background:color-mix(in srgb,var(--raise) 60%,transparent)}
-  .plr-segb.is-on{background:var(--raise);color:var(--ink);box-shadow:var(--sh-btn);font-weight:600}
-  .plr-segb[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
-  .plr-segb[aria-disabled="true"]:hover{background:transparent;color:var(--muted)}
-  .plr-segb:focus-visible,.plr-th:focus-visible,.plr-chip:focus-visible,.plr-asin:focus-visible{outline:none;box-shadow:var(--ring)}
-  .plr-vs{font-size:12px;color:var(--faint);font-weight:500}
-  .plr-pick{min-width:200px}
-  .plr-range{display:inline-flex;align-items:center;gap:6px;color:var(--faint)}
-  .plr-range input{min-width:140px}
-  .plr-msg{margin-top:8px;font-size:13px}
+  /* ============ PARENT PERFORMANCE (21 Dec 2026; in the Sales Dashboard's look since 23 Dec 2026, Vansh) ============
+   * sales/parent-listing-review.js · plr-wbw.js · plr-chlog.js. THE LOOK IS SHARED: the bar, pills, headline, cards, big numbers, change
+   * chips and sparklines are "THE SALES DASHBOARD AS CHAPTERS" (.sdx-*), "Jump to", the pill lists, the skeletons and the hover tip are
+   * Variation Insights' (.vins-*); this block adds only this page's table, grid and panels. Tokens --sx-* (light and dark), the times of
+   * core/reveal.js RV_MS, still under html.sb-still and under the computer's "reduce motion". */
+  /* a table page: wider than a story page, less air over the headline */
+  #panePlaudit .sdx-main{max-width:1560px;padding-bottom:64px}
+  #panePlaudit .sdx-ch{padding-top:52px}
+  #panePlaudit .sdx-sub{max-width:none;margin-bottom:24px}
+  /* the bar: two rows. Row 1 the view, brand, period and comparison; row 2 the filters and the three actions. */
+  #panePlaudit .plr-bar2{container:plrbar / inline-size;padding:8px max(20px,calc((100% - 1520px) / 2));gap:8px}
+  #panePlaudit .plr-slot{display:inline-flex;align-items:center;gap:8px;flex:none;min-width:0}
+  #panePlaudit .plr-br{flex:0 0 100%;height:0}
+  #panePlaudit .plr-filt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+  #panePlaudit .plw-bar{display:inline-flex;flex-wrap:wrap;gap:8px}
+  #panePlaudit .vins-pick{min-width:0;padding-right:28px;background-position:right 10px center;text-overflow:ellipsis}
+  #panePlaudit :is(.plr-wrap,.plw-bar,.plr-colsbox,#plwLegend,.plr-pop,.vins-tip)[hidden]{display:none}
+  #panePlaudit .sdx-seg button{padding:0 11px;white-space:nowrap;box-shadow:none;transition:background-color var(--mv-hover,120ms) ease,color var(--mv-hover,120ms) ease}
+  #panePlaudit .sdx-seg button[aria-pressed="true"]{box-shadow:0 1px 3px color-mix(in srgb,var(--shade) 12%,transparent)}
+  #panePlaudit .sdx-seg button:hover{color:var(--sx-ink)}
+  #panePlaudit .sdx-seg button[aria-disabled="true"]{opacity:.4;cursor:not-allowed}
+  #panePlaudit .sdx-btn{gap:6px;box-shadow:none}
+  #panePlaudit .plr-acts .sdx-btn::before{content:none}          /* it has its own icon (the shared one would double it) */
+  #panePlaudit .sdx-btn:hover{background:var(--sx-blue-soft);color:var(--sx-blue)}
+  #panePlaudit .plr-ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #panePlaudit .sdx-btn.is-busy .plr-ico{animation:pkSpin var(--mv-count,800ms) linear infinite}
+  #panePlaudit .sdx-find{width:210px;height:36px;min-height:0;margin:0;padding:0 14px;border:0;border-radius:999px;background:var(--sx-chip);color:var(--sx-ink);font:inherit;font-size:13px;box-shadow:none}
+  #panePlaudit .sdx-find::placeholder{color:var(--sx-muted)}
+  #panePlaudit .sdx-find:focus-visible{outline:2px solid var(--sx-blue);outline-offset:2px}
+  #panePlaudit .plr-range{display:inline-flex;align-items:center;gap:6px;color:var(--sx-muted);font-size:13px}
+  #panePlaudit .plr-range input{width:136px;height:36px;min-height:0;margin:0;padding:0 10px;border:0;border-radius:999px;background:var(--sx-chip);color:var(--sx-ink);font:inherit;font-size:13px}
+  /* the three actions: the right end of row 2 (row 1 is full), as icons when the grid's choices need the room */
+  #panePlaudit .plr-br{order:1}
+  #panePlaudit .plr-filt{order:2}
+  #panePlaudit .plr-acts{order:3}
+  @container plrbar (max-width:1470px){
+    #panePlaudit:is(.is-wbw,.is-range) .plr-acts .sdx-btn{padding:0 10px}
+    #panePlaudit:is(.is-wbw,.is-range) .plr-acts .sdx-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+    #panePlaudit.is-range #plPeriod{display:contents}              /* the two dates of a custom range: first in row 2 */
+    #panePlaudit .plr-range{order:2}
+  }
+  @container plrbar (max-width:1240px){
+    #panePlaudit .sdx-seg button{padding:0 6px;font-size:12.5px}
+    #panePlaudit :is(.plr-slot,.plr-filt,.plw-bar){gap:6px}
+    #panePlaudit .vins-pick{padding:0 22px 0 9px;background-position:right 7px center;font-size:12.5px;max-width:148px}
+    #panePlaudit .sdx-find{width:170px}
+    #panePlaudit.is-wbw .sdx-find{width:130px}
+    #panePlaudit #plPick{max-width:132px}
+  }
+  /* a small laptop: Snapshot's period picker starts row 2 */
+  @container plrbar (min-width:760px) and (max-width:1036px){
+    #panePlaudit:not(.is-wbw) #plPeriod{display:contents}
+    #panePlaudit:not(.is-wbw) #plPick{order:2}
+    #panePlaudit:not(.is-wbw) .plr-acts .sdx-btn{padding:0 10px}
+    #panePlaudit:not(.is-wbw) .plr-acts .sdx-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+    #panePlaudit.is-wbw :is(#plType,#plCat,#plwM){max-width:128px}
+  }
+  /* the message (loading, an error, "Downloaded …"): a small note hanging from the bar, so it is seen wherever the page is scrolled to and
+     moves nothing */
+  #panePlaudit #plMsg{position:absolute;right:max(20px,calc((100% - 1520px) / 2));top:calc(100% + 8px);z-index:3;max-width:min(560px,calc(100% - 40px));padding:8px 14px;border:1px solid var(--sx-line);border-radius:14px;
+    background:var(--sx-card);color:var(--sx-muted);box-shadow:var(--sx-shadow);font-size:13px;line-height:1.4}
+  #panePlaudit #plMsg.err{color:var(--sx-down)}
+  #panePlaudit #plMsg:empty{display:none}
+
+  /* the account summary: six big figures in a row, "More figures" folds out the other eleven */
+  #panePlaudit .plw-sum{padding:22px 26px 18px}
+  #panePlaudit .plw-sum-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:12px}
+  #panePlaudit .plw-sum-h .sdx-card-h{margin:0}
+  #panePlaudit .plw-kpis{grid-template-columns:repeat(6,minmax(0,1fr));gap:20px 28px}
+  #panePlaudit .plw-kpis .sdx-kpi-v{font-size:clamp(24px,2.1vw,34px)}
+  #panePlaudit .plw-kpis .sdx-spark svg{height:28px;margin-top:8px}
+  #panePlaudit .plw-kpis .vins-skel i{height:58px;margin-top:8px;border-radius:12px}
+  #panePlaudit .plw-wait{margin:0 0 12px;font-size:13px;color:var(--sx-muted)}
+  #panePlaudit .plw-morebtn{margin-top:12px;font-size:14px}
+  #panePlaudit .plw-morebtn i{display:inline-block;font-style:normal;transition:transform var(--mv-open,200ms) ease}
+  #panePlaudit .plw-morebtn[aria-expanded="true"] i{transform:rotate(180deg)}
+  #panePlaudit .plw-fold{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows var(--mv-open,200ms) ease,visibility var(--mv-open,200ms)}
+  #panePlaudit .plw-fold.is-open{grid-template-rows:1fr;visibility:visible}
+  #panePlaudit .plw-fold > div{min-height:0;overflow:hidden}
+  #panePlaudit .plw-figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:14px 20px;padding-top:14px;margin-top:12px;border-top:1px solid var(--sx-line)}
+  #panePlaudit .plw-st{min-width:0}
+  #panePlaudit .plw-st > span{display:block;font-size:12px;font-weight:600;color:var(--sx-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #panePlaudit .plw-st > b{margin-right:6px;font-size:16px;font-weight:700;color:var(--sx-ink);font-variant-numeric:tabular-nums}
+  #panePlaudit .plw-st .sdx-delta{font-size:11.5px;padding:0 6px}
+
+  /* "Jump to" and, on the right, the columns and the density */
+  #panePlaudit .plr-nav{position:relative;z-index:3;margin:20px 0 14px}
+  #panePlaudit .vins-jump button{box-shadow:none}
+  #panePlaudit .vins-jump button b{margin-left:4px;font-weight:600;color:var(--sx-muted);font-variant-numeric:tabular-nums}
+  #panePlaudit .vins-jump button[aria-pressed="true"]{background:var(--sx-blue);color:var(--sx-on-blue)}
+  #panePlaudit .vins-jump button[aria-pressed="true"] b{color:inherit}
+  #panePlaudit .vins-jump button:disabled{opacity:.5;cursor:default}
+  #panePlaudit .plr-tools{display:flex;align-items:center;gap:8px}
   .plr-colsbox{position:relative;display:inline-flex}
-  .plr-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:340px;max-height:min(70vh,560px);overflow:auto;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:0 14px 36px color-mix(in srgb,var(--shade) 20%,transparent);text-align:left}
+  .plr-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:340px;max-height:min(70vh,560px);overflow:auto;padding:14px 16px;background:var(--sx-card);border:1px solid var(--sx-line);border-radius:20px;box-shadow:var(--sx-shadow);text-align:left;font-size:13px}
   .plr-pop-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
   .plr-pop-x{padding:4px 8px;min-height:0}
-  .plr-fs{border:0;margin:0 0 8px;padding:8px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+  .plr-fs{border:0;margin:0 0 8px;padding:8px 0 0;border-top:1px solid var(--sx-line);display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
   .plr-fs legend{padding:0;font-weight:600;font-size:13px;margin-bottom:4px}
-  .plr-fs legend label,.plr-ck{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);cursor:pointer}
-  .plr-pop-f{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px;font-size:12px}
+  .plr-fs legend label,.plr-ck{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sx-ink);cursor:pointer}
+  .plr-pop-f{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--sx-line);padding-top:10px;font-size:12px}
 
-  .plr-wrap{padding:0;overflow:auto;max-height:calc(100vh - var(--plrx-top,0px) - 96px);min-height:420px;overscroll-behavior:contain}
-  .plr-t{border-collapse:separate;border-spacing:0;min-width:100%;width:max-content;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink)}
-  .plr-t th,.plr-t td{padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle;background:var(--card);text-align:right}
+  /* the table (both views): it scrolls inside its card, the headings and the Product column stay */
+  #panePlaudit .plr-wrap{padding:0;overflow:auto;max-height:calc(100vh - var(--sdx-top,0px) - var(--plr-bar,104px) - 24px);min-height:420px;border-radius:22px;overscroll-behavior:contain}
+  .plr-t{border-collapse:separate;border-spacing:0;min-width:100%;width:max-content;font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums;color:var(--sx-ink)}
+  .plr-t th,.plr-t td{padding:var(--plr-py,10px) 12px;border-bottom:1px solid color-mix(in srgb,var(--sx-line) 75%,transparent);white-space:nowrap;vertical-align:middle;text-align:right}
+  .plr-t thead th,.plr-t thead td,.plr-t .plr-prod,.plw-t .plw-avg{background:var(--sx-card)}
   .plr-t thead th{position:sticky;z-index:3}
-  .plr-t tr.plr-grp th{top:0;padding:7px 12px 5px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);text-align:left;border-bottom:0}
-  .plr-t tr.plr-grp th + th{border-left:1px solid var(--line)}
-  .plr-t tr.plr-grp th.plr-g-sales{box-shadow:inset 0 2px 0 var(--accent)}
-  .plr-t tr.plr-grp th.plr-g-ads{box-shadow:inset 0 2px 0 var(--brand)}
-  .plr-t tr.plr-grp th.plr-g-stock{box-shadow:inset 0 2px 0 var(--act)}
-  .plr-t tr.plr-hd th{top:var(--plr-h1,0px);font-weight:600;color:var(--muted);font-size:12px;padding:0;border-bottom:1px solid var(--line);vertical-align:bottom}
-  .plr-t tr.plr-tot th,.plr-t tr.plr-tot td{top:var(--plr-h2,0px);position:sticky;z-index:3;background:var(--soft);font-weight:600;border-bottom:2px solid var(--line)}
-  .plr-th{display:flex;align-items:flex-end;justify-content:flex-end;gap:4px;width:100%;min-height:38px;padding:8px 12px;margin:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:right;white-space:normal;max-width:132px;margin-left:auto;cursor:pointer;box-shadow:none}
-  .plr-th:hover{color:var(--ink)}
+  .plr-t tr.plr-grp th{top:0;padding:8px 12px 2px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--sx-faint);text-align:left;border-bottom:0}
+  .plr-t tr.plr-grp th.plr-g-sales{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--sx-up) 55%,transparent)}
+  .plr-t tr.plr-grp th.plr-g-ads{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--sx-blue) 55%,transparent)}
+  .plr-t tr.plr-grp th.plr-g-stock{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--act) 55%,transparent)}
+  .plr-t tr.plr-hd th{top:var(--plr-h1,0px);font-weight:600;color:var(--sx-muted);font-size:12px;padding:0;vertical-align:bottom}
+  .plr-t tr.plr-tot th,.plr-t tr.plr-tot td{top:var(--plr-h2,0px);position:sticky;z-index:3;padding-top:9px;padding-bottom:9px;background:color-mix(in srgb,var(--sx-blue) 5%,var(--sx-card));font-weight:600;border-bottom-color:var(--sx-line)}
+  .plr-th{display:flex;align-items:flex-end;justify-content:flex-end;gap:4px;width:100%;min-height:34px;padding:6px 12px 8px;margin:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:right;white-space:normal;max-width:132px;margin-left:auto;cursor:pointer;box-shadow:none}
+  .plr-th:hover{color:var(--sx-ink);background:transparent}
+  :is(.plr-th,.plr-chip,.plr-asin,.plw-mark,.plw-chbtn):focus-visible{outline:2px solid var(--sx-blue);outline-offset:1px}
   .plr-prod .plr-th{justify-content:flex-start;text-align:left;max-width:none;margin-left:0}
-  .plr-arrow{min-width:10px;color:var(--brand)}
-  .plr-t .plr-prod{position:sticky;left:0;z-index:2;text-align:left;white-space:normal;min-width:340px;max-width:380px;box-shadow:1px 0 0 var(--line)}
+  .plr-arrow{min-width:10px;color:var(--sx-blue)}
+  .plr-t .plr-prod{position:sticky;left:0;z-index:2;text-align:left;white-space:normal;width:340px;min-width:340px;max-width:340px;transition:box-shadow var(--mv-hover,120ms) ease}
   .plr-t thead .plr-prod{z-index:5}
-  .plr-totl small{display:block;font-weight:400;color:var(--faint);font-size:12px}
+  .plr-t tr.plr-tot th.plr-prod{z-index:4}                        /* over its own figures when scrolled sideways */
+  /* the pinned column's soft shadow, only while something is scrolled under it */
+  .plr-wrap.is-side .plr-t:not(.plw-t) .plr-prod,.plr-wrap.is-side .plw-t .plw-avg,.plr-wrap.is-side .plw-t .plw-avgh{box-shadow:10px 0 14px -10px color-mix(in srgb,var(--shade) 26%,transparent)}
+  .plr-totl small{display:block;font-weight:400;color:var(--sx-muted);font-size:12px}
   .plr-row{cursor:pointer}
-  .plr-row:hover > *,.plr-row.is-picked > *{background:var(--hover)}
-  .plr-row.is-open > *{border-bottom-color:transparent}
-  .plr-kid > *{background:var(--soft);font-size:12.5px}
-  .plr-kid:hover > *{background:var(--hover)}
-  .plr-pic{float:left;width:40px;height:40px;margin-right:10px;border-radius:var(--r-sm);object-fit:contain;background:var(--pic-bg);border:1px solid var(--line)}
-  .plr-nopic{display:flex;align-items:center;justify-content:center;background:var(--chip);color:var(--chip-ink);font-weight:600}
-  .plr-pm{display:block;overflow:hidden}
-  .plr-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.3}
-  .plr-ids{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px;font-size:12px;font-weight:400;color:var(--faint)}
-  .plr-chip{display:inline-flex;align-items:center;gap:4px;min-height:0;padding:2px 9px;margin:0;border:0;border-radius:var(--r-pill);background:var(--chip);color:var(--chip-ink);font:600 11.5px/1.4 inherit;cursor:pointer;box-shadow:none;transition:background-color var(--mv-hover,120ms) ease}
-  .plr-chip:hover{background:var(--brand-bg);color:var(--brand-ink)}
-  .plr-caret{display:inline-block;transition:transform var(--mv-hover,120ms) ease}
-  .plr-chip[aria-expanded="true"]{background:var(--brand-bg);color:var(--brand-ink)}
+  .plr-t tr:is(.plr-row,.plr-kid):hover > *,.plr-t tr.is-picked > *{background-color:color-mix(in srgb,var(--sx-blue) 5%,var(--sx-card))}
+  .plr-t tr.is-open > *{background-color:color-mix(in srgb,var(--sx-blue) 7%,var(--sx-card))}
+  .plr-kid > *{font-size:12.5px}
+  /* the product cell: the photo, the name, one quiet line, then the chips */
+  .plr-pbox{display:flex;align-items:center;gap:12px;min-width:0}
+  .plr-pic{flex:none;width:var(--plr-pic,54px);height:var(--plr-pic,54px);border-radius:12px;object-fit:contain;background:var(--pic-bg);border:1px solid var(--sx-line)}
+  .plr-nopic{display:flex;align-items:center;justify-content:center;background:var(--sx-chip);color:var(--sx-muted);font-weight:600}
+  .plr-pm{display:block;flex:1;min-width:0}
+  .plr-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13.5px;line-height:1.35}
+  .plr-ids{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;color:var(--sx-muted)}
+  .plr-asin{color:inherit;text-decoration:none}
+  .plr-asin:hover{color:var(--sx-blue);text-decoration:underline}
+  .plr-chips{display:flex;align-items:center;gap:6px;margin-top:4px}
+  .plr-chip{display:inline-flex;align-items:center;gap:4px;width:auto;min-height:0;height:20px;padding:0 8px;margin:0;border:0;border-radius:999px;background:var(--sx-chip);color:var(--sx-ink);font:inherit;font-size:11.5px;font-weight:600;line-height:1;cursor:pointer;box-shadow:none;transition:background-color var(--mv-hover,120ms) ease}
+  .plr-chip:hover,.plr-chip[aria-expanded="true"]{background:var(--sx-blue-soft);color:var(--sx-blue)}
+  .plr-caret{display:inline-block;transition:transform var(--mv-open,200ms) ease}
   .plr-chip[aria-expanded="true"] .plr-caret{transform:rotate(90deg)}
-  .plr-asin{color:var(--brand-ink);text-decoration:none;font-size:12px;letter-spacing:.01em}
-  .plr-asin:hover{text-decoration:underline}
-  .plr-sku,.plr-brand{color:var(--faint)}
-  .plr-act .ui-badge{font-size:10.5px}
-  .plr-t .plr-kidp{padding-left:30px}
-  .plr-sw{float:left;width:12px;height:12px;margin:3px 10px 0 0;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--shade) 18%,transparent)}
+  .plr-act{display:inline-flex}
+  .plr-act .ui-badge{height:20px;font-size:11px}
+  .plw-chbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:3px;width:auto;min-width:22px;min-height:0;height:20px;margin:0;padding:0 3px;border:0;border-radius:999px;background:transparent;color:var(--sx-faint);font:inherit;font-size:11px;cursor:pointer;box-shadow:none}
+  .plw-chbtn .plr-ico{width:14px;height:14px}
+  .plw-chbtn:hover{background:var(--sx-blue-soft);color:var(--sx-blue)}
+  .plw-chbtn b{min-width:15px;padding:0 4px;border-radius:999px;background:var(--sx-blue);color:var(--sx-on-blue);font-size:10px;font-weight:700;line-height:15px;text-align:center}
+  .plw-dealico{cursor:help;font-size:12px}
+  .plr-t .plr-kidp{padding-left:34px}
+  .plr-sw{flex:none;width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--shade) 18%,transparent)}
   .plr-barcell{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px}
-  .plr-bar{display:inline-block;width:56px;height:6px;border-radius:var(--r-pill);background:var(--chip);overflow:hidden}
-  .plr-bar i{display:block;height:100%;width:var(--w,0%);border-radius:inherit;background:var(--accent);transition:width var(--mv-open,200ms) ease}
-  .plr-c-spShare .plr-bar i{background:var(--brand)}
-  .plr-bv{min-width:42px}
-  .plr-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 3px var(--bad-bg);cursor:help}
-  .plr-chg{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.2}
-  .plr-chg b{font-weight:600}
-  .plr-chg small{font-size:11px}
-  .plr-chg.is-up{color:var(--accent-ink)}
-  .plr-chg.is-down{color:var(--bad-ink)}
-  .plr-chg.is-amber{color:var(--warn-ink)}
+  .plr-bar{display:inline-block;width:52px;height:4px;border-radius:999px;background:var(--sx-chip);overflow:hidden}
+  .plr-bar i{display:block;height:100%;width:var(--w,0%);border-radius:inherit;background:var(--sx-up)}
+  .plr-c-spShare .plr-bar i{background:var(--sx-blue)}
+  .plr-bv{min-width:40px}
+  .plr-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--sx-down);box-shadow:0 0 0 3px var(--sx-down-bg);cursor:help}
+  .plr-chg{display:inline-flex;align-items:baseline;gap:4px;padding:1px 8px;border-radius:999px;font-size:12.5px}
+  .plr-chg b{font-weight:700}
+  .plr-chg small{font-size:11.5px;font-weight:500}
+  .plr-chg.is-up{color:var(--sx-up);background:var(--sx-up-bg)}
+  .plr-chg.is-down{color:var(--sx-down);background:var(--sx-down-bg)}
+  .plr-chg.is-amber{color:var(--warn-ink);background:var(--warn-bg)}
   .plr-na{cursor:help}
   .plr-t tr.plr-sk td{padding:14px 12px}
-  .plr-t tr.plr-sk .pk-skel{display:block;height:12px;min-width:48px}
-  .plr-t tr.plr-sk td.plr-prod .pk-skel{height:30px;min-width:220px}
-  .plr-t tr.plr-more td{text-align:left;color:var(--faint);font-size:12px;padding:14px 12px}
+  .plr-t tr.plr-sk .pk-skel{display:block;width:auto;height:12px;min-width:48px}
+  .plr-t tr.plr-sk td.plr-prod .pk-skel{height:44px;min-width:220px;border-radius:12px}
+  .plr-t tr.plr-more td{text-align:left;color:var(--sx-muted);font-size:12px;padding:14px 12px}
   .plr-t tr.plr-more .pk-skel{display:inline-block;width:80px;height:8px;vertical-align:middle;margin-right:8px}
   .plr-t td.plr-state{text-align:center;padding:48px 16px;white-space:normal}
-  .plr-state b{display:block;font-size:15px;margin-bottom:6px}
-  .plr-state span{color:var(--muted)}
-  .plr-state.is-error b{color:var(--bad-ink)}
+  .plr-state b{display:block;font-size:17px;margin-bottom:6px}
+  .plr-state span{color:var(--sx-muted)}
+  .plr-state.is-error b{color:var(--sx-down)}
   .plr-t[aria-busy="true"] tbody{opacity:.72}
-  html.sb-still .plr-segb,html.sb-still .plr-chip,html.sb-still .plr-caret,html.sb-still .plr-bar i{transition:none}
-  /* ---- WEEK BY WEEK, THE SUMMARY STRIP, THE WOW TABLE, THE CHANGE LOG (21 Dec 2026, Vansh: sales/plr-wbw.js, sales/plr-chlog.js) ----
-   * The grid reuses the table's look (.plr-t); the colours are Sales Analysis's (sa-up1 / sa-dn1): --accent-bg / --bad-bg. Tokens only. */
-  .plr-viewseg:empty{display:none}
-  .plr-wrap[hidden],.plw-bar[hidden],.plw-wowbox[hidden],#plAct[hidden],.plr-colsbox[hidden]{display:none}
-  .plw-bar{flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:8px}
-  .plw-mets{flex-wrap:wrap;overflow:visible}
-  .plw-opts{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:13px;color:var(--muted)}
-  .plw-opts label{display:inline-flex;align-items:center;gap:6px}
-  .plw-opts select{width:auto}
-  .plw-legend{font-size:12px;color:var(--muted)}
-  .plw-legend .plw-up,.plw-legend .plw-dn{padding:1px 6px;border-radius:var(--r-sm)}
-  .plw-t .plr-prod{min-width:300px;max-width:340px}
+  /* density: Compact, kept per person */
+  #panePlaudit[data-density="compact"]{--plr-py:4px;--plr-pic:36px}
+  #panePlaudit[data-density="compact"] .plr-t{font-size:12.5px}
+  #panePlaudit[data-density="compact"] .plr-pbox{gap:10px}
+  #panePlaudit[data-density="compact"] .plr-name{font-size:12.5px}
+  #panePlaudit[data-density="compact"] .plr-ids{font-size:11px}
+  #panePlaudit[data-density="compact"] .plr-chips{margin-top:1px}
+  #panePlaudit[data-density="compact"] :is(.plr-chip,.plw-chbtn){height:17px}
+  #panePlaudit[data-density="compact"] .plr-act .ui-badge{height:17px;line-height:17px}
+
+  /* ---- WEEK BY WEEK: soft tints on transparent cells (never a solid fill), stronger only from twice the threshold ---- */
+  .plw-t .plr-prod{width:320px;min-width:320px;max-width:320px}
   .plw-t td.plw-c,.plw-t th.plw-p{min-width:84px}
   .plw-t tr.plr-grp th.plw-band{text-align:center;letter-spacing:.04em}
-  .plw-t tr.plr-grp th.plw-b0,.plw-t tr.plr-hd th.plw-b0{background:color-mix(in srgb,var(--brand) 8%,var(--card))}
-  .plw-t tr.plr-grp th.plw-b1,.plw-t tr.plr-hd th.plw-b1{background:color-mix(in srgb,var(--accent) 8%,var(--card))}
-  .plw-t th.plw-ev,.plw-t td.plw-ev{min-width:64px;max-width:80px;background:color-mix(in srgb,var(--warn-ink) 6%,var(--card));font-size:12px}
-  .plw-evt{display:block;padding:8px 6px;white-space:normal;line-height:1.2;font-weight:600;color:var(--warn-ink);text-align:center}
-  .plw-t td.plw-avg,.plw-t th.plw-avg{background:var(--soft);font-weight:600;box-shadow:inset -1px 0 0 var(--line)}
-  .plw-t .plw-avg,.plw-t th.plw-avgh{position:sticky;left:var(--plw-pw,300px);z-index:2}
+  .plw-t tr.plr-grp th.plw-b0,.plw-t tr.plr-hd th.plw-b0{background:color-mix(in srgb,var(--sx-blue) 3%,var(--sx-card))}
+  .plw-t th.plw-ev,.plw-t td.plw-ev{min-width:58px;max-width:76px;padding-left:6px;padding-right:6px;font-size:12px}
+  .plw-evt{display:inline-block;margin:0 4px 7px;padding:2px 6px;border-radius:8px;background:color-mix(in srgb,var(--act) 14%,transparent);color:var(--warn-ink);font-size:10.5px;font-weight:600;line-height:1.25;white-space:normal;text-align:center}
+  .plw-t td.plw-avg,.plw-t th.plw-avg{font-weight:600}
+  .plw-t .plw-avg,.plw-t th.plw-avgh{position:sticky;left:var(--plw-pw,320px);z-index:2}
   .plw-t thead th.plw-avg,.plw-t thead th.plw-avgh{z-index:5}
+  .plw-avb{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px}
+  #panePlaudit .plw-avb .sdx-spark svg{width:52px;height:18px;margin:0}
   .plw-pt{cursor:default}
+  .plr-t td.plw-up{background-color:color-mix(in srgb,var(--sx-up) 12%,transparent);color:var(--sx-up)}
+  .plr-t td.plw-dn{background-color:color-mix(in srgb,var(--sx-down) 12%,transparent);color:var(--sx-down)}
+  .plr-t td.plw-up.plw-x2{background-color:color-mix(in srgb,var(--sx-up) 18%,transparent);font-weight:600}
+  .plr-t td.plw-dn.plw-x2{background-color:color-mix(in srgb,var(--sx-down) 18%,transparent);font-weight:600}
+  .plr-t tr:is(.plr-row,.plr-kid):hover > td.plw-up{background-color:color-mix(in srgb,var(--sx-up) 18%,transparent)}
+  .plr-t tr:is(.plr-row,.plr-kid):hover > td.plw-dn{background-color:color-mix(in srgb,var(--sx-down) 18%,transparent)}
   .plw-t tr.plw-row > *{border-bottom-color:transparent}
-  .plw-t tr.plw-tacos > *{padding-top:2px;padding-bottom:6px;font-size:11.5px;font-style:italic;color:var(--muted)}
-  .plw-t tr.plw-tacos th.plr-prod{padding-left:62px;font-weight:400}
-  .plw-up{background:var(--accent-bg);color:var(--accent-ink)}
-  .plw-dn{background:var(--bad-bg);color:var(--bad-ink)}
-  .plr-t td.plw-up{background:var(--accent-bg);color:var(--accent-ink)}
-  .plr-t td.plw-dn{background:var(--bad-bg);color:var(--bad-ink)}
-  .plw-deals{display:inline-flex;gap:2px;margin-left:4px;vertical-align:middle;cursor:help}
-  .plw-deal{display:inline-block;padding:0 4px;border-radius:var(--r-sm);background:var(--chip);color:var(--chip-ink);font:600 10px/1.5 inherit;font-style:normal}
-  .plw-mark{display:inline-block;width:auto;min-height:0;margin:0 0 0 4px;padding:0 2px;border:0;background:transparent;color:var(--brand-ink);font-size:11px;line-height:1;cursor:pointer;box-shadow:none;vertical-align:middle}
-  .plw-mark:focus-visible,.plw-chbtn:focus-visible{outline:none;box-shadow:var(--ring)}
-  .plw-cat{color:var(--faint)}
-  .plw-chbtn{width:auto;min-height:0;margin:0;padding:1px 8px;border:1px solid var(--line);border-radius:var(--r-pill);background:transparent;color:var(--muted);font:500 11px/1.4 inherit;cursor:pointer;box-shadow:none}
-  .plw-chbtn:hover{color:var(--brand-ink);border-color:var(--brand)}
-  .plw-chbtn b{font-weight:700;color:var(--brand-ink)}
-  .plw-dealico{cursor:help;font-size:13px}
-  .plw-ins{margin-top:12px}
-  .plw-ins:empty{display:none}
-  .plw-strip{padding:12px 14px}
-  .plw-sh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:10px;font-size:13px}
-  .plw-sh .ghost{margin-left:auto;width:auto}
-  .plw-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
-  .plw-st{display:flex;flex-direction:column;gap:2px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card)}
-  .plw-st > span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .plw-st > b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
-  .plw-sch{align-self:flex-start;padding:0 5px;border-radius:var(--r-sm);font-size:11.5px;font-weight:600;color:var(--muted)}
-  .plw-wowbox{margin-top:12px}
-  .plw-wow{padding:12px 14px}
-  .plw-wowwrap{overflow:auto;max-height:60vh}
-  .plw-wowt .plr-prod{min-width:150px}
-  .plw-wowt tr.plw-wavg > *{background:var(--soft);font-weight:600}
-  .plw-wowt tr.plw-wmiss > *{color:var(--muted)}
-  .chl-panel{position:fixed;top:var(--plrx-top,0px);right:0;bottom:0;z-index:61;width:min(600px,100vw);overflow-y:auto;overscroll-behavior:contain;background:var(--card);color:var(--ink);border-left:1px solid var(--line);box-shadow:-12px 0 48px color-mix(in srgb,var(--shade) 14%,transparent)}
+  .plw-t tr.plw-tacos > *{padding-top:0;padding-bottom:7px;font-size:11px;font-style:italic;font-weight:400;color:var(--sx-muted)}
+  .plw-t tr.plw-tacos th.plr-prod{padding-left:calc(24px + var(--plr-pic,54px))}
+  .plw-t tr.plw-tacos > td{background-color:transparent}
+  .plw-t tr.plw-tacos > td.plw-avg{background-color:var(--sx-card)}
+  .plw-t tr.plw-tacos > td.plw-up{color:var(--sx-up)} .plw-t tr.plw-tacos > td.plw-dn{color:var(--sx-down)}
+  .plw-deals{display:inline-flex;gap:2px;margin-left:5px;vertical-align:middle}
+  .plw-deal{display:inline-block;padding:0 5px;border-radius:999px;background:var(--sx-blue-soft);color:var(--sx-blue);font-size:10px;font-weight:700;font-style:normal;line-height:15px}
+  .plw-mark{display:inline-block;width:auto;min-height:0;height:auto;margin:0 0 0 4px;padding:0 2px;border:0;background:transparent;color:var(--sx-blue);font-size:10px;line-height:1;cursor:pointer;box-shadow:none;vertical-align:middle}
+  #plwLegend :is(.plw-kup,.plw-kdn){padding:1px 7px;border-radius:999px;font-weight:600}
+  #plwLegend .plw-kup{background:color-mix(in srgb,var(--sx-up) 12%,transparent);color:var(--sx-up)}
+  #plwLegend .plw-kdn{background:color-mix(in srgb,var(--sx-down) 12%,transparent);color:var(--sx-down)}
+  .plw-tipb b{font-weight:600}
+  .plw-tipb .up{color:var(--sx-up)} .plw-tipb .dn{color:var(--sx-down)}
+  .plw-tipb p{margin:4px 0 0;color:var(--sx-muted)}
+
+  /* ---- THE PANELS on the right: the change log, Account by week (one look, sliding in) ---- */
+  .chl-panel.plw-wow{width:min(1180px,100vw)}
+  .plw-wowwrap{overflow-x:auto}
+  .plw-wowt .plr-prod{width:auto;min-width:170px;max-width:none}
+  .plw-wowt tr.plw-wavg > *{background:color-mix(in srgb,var(--sx-blue) 5%,var(--sx-card));font-weight:600}
+  .plw-wowt tr.plw-wmiss > *{color:var(--sx-muted)}
+  .chl-panel{position:fixed;top:var(--plrx-top,0px);right:0;bottom:0;z-index:61;width:min(600px,100vw);overflow-y:auto;overscroll-behavior:contain;background:var(--sx-card);color:var(--sx-ink);border-left:1px solid var(--sx-line);box-shadow:-12px 0 48px color-mix(in srgb,var(--shade) 14%,transparent)}
   .chl-panel[hidden]{display:none}
-  .chl-h{position:sticky;top:0;z-index:2;display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+  .chl-h{position:sticky;top:0;z-index:6;display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;background:var(--sx-card);border-bottom:1px solid var(--sx-line)}
   .chl-h > div{flex:1;min-width:0}
-  .chl-h h2{margin:0 0 4px;font-size:17px}
+  .chl-h h2{margin:0 0 4px;font-size:21px;font-weight:700;letter-spacing:-.015em}
   .chl-h p{margin:0;font-size:12.5px}
   .chl-h .plrx-x{flex:none;width:36px;height:36px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:var(--card-line);color:var(--ink);font-size:16px;cursor:pointer;box-shadow:none}
   .chl-h .plrx-x:focus-visible{outline:none;box-shadow:var(--ring)}
@@ -9371,8 +9417,8 @@
   .chl-eff th,.chl-eff td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
   .chl-eff .num{text-align:right;white-space:nowrap}
   .chl-eff thead th{color:var(--muted);font-weight:600}
-  .chl-eff b.plw-up{background:none;color:var(--accent-ink)}
-  .chl-eff b.plw-dn{background:none;color:var(--bad-ink)}
+  .chl-eff b.plw-up{color:var(--sx-up)}
+  .chl-eff b.plw-dn{color:var(--sx-down)}
   .chl-note{margin:6px 0 0;font-size:11.5px;line-height:1.4}
   .chl-why{cursor:help}
   .chl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:12px}
@@ -9383,25 +9429,40 @@
   .chl-form label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
   .chl-form textarea{min-height:52px;resize:vertical;font:inherit;color:var(--ink)}
   .chl-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  @media (max-width:1100px){ #panePlaudit .plw-kpis{grid-template-columns:repeat(3,minmax(0,1fr))} }
   @media (max-width:760px){
-    .plw-t .plr-prod{min-width:180px;max-width:200px}
-    .plw-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .plw-sh .ghost{margin-left:0}
-    .chl-panel{top:auto;left:0;width:100%;max-height:90vh;border-left:0;border-radius:20px 20px 0 0}
-  }
-  @media (max-width:760px){
-    .plr-period{width:100%}
-    .plr-seg{flex-wrap:wrap;overflow:visible}
-    .plr-vs{flex:1 1 100%}
-    .plr-pick{min-width:0;flex:1 1 180px}
-    .plr-top2 .sa-grow{flex:1 1 100%;order:-1}
-    .plr-wrap{max-height:calc(100vh - var(--plrx-top,0px) - 64px);min-height:360px}
+    #panePlaudit .sdx-ch{padding-top:36px}
+    /* the bar is a few rows on a phone: it scrolls away with the page (as Variation Insights'), its pills scroll sideways when too wide */
+    #panePlaudit .plr-bar2{padding:8px 16px}
+    #panePlaudit .plr-slot{flex-wrap:wrap;max-width:100%}
+    #panePlaudit .sdx-seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+    #panePlaudit .sdx-seg button{flex:none}
+    #panePlaudit .plr-br{display:none}
+    #panePlaudit .plr-filt{width:100%}
+    #panePlaudit .sdx-find,#panePlaudit.is-wbw .sdx-find{flex:1 1 100%;width:auto;order:-1}
+    #panePlaudit .plr-acts{width:100%}
+    #panePlaudit #plMsg{right:16px;max-width:calc(100% - 32px)}
+    #panePlaudit .plw-sum{padding:18px 18px 14px}
+    #panePlaudit .plw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #panePlaudit .plr-tools{flex-wrap:wrap}
+    #panePlaudit .plr-wrap{max-height:calc(100vh - var(--sdx-top,0px) - 48px);min-height:360px;border-radius:18px}
+    #panePlaudit{--plr-pic:32px}
     .plr-t{font-size:12.5px}
-    .plr-t th,.plr-t td{padding:8px 9px}
-    .plr-t .plr-prod{min-width:188px;max-width:210px}
-    .plr-pic{width:32px;height:32px;margin-right:8px}
+    .plr-t th,.plr-t td{padding-left:9px;padding-right:9px}
+    .plr-t .plr-prod,.plw-t .plr-prod{width:196px;min-width:196px;max-width:196px}
+    .plr-pbox{gap:8px;align-items:flex-start}
+    .plr-chips{flex-wrap:wrap}
+    .plr-t .plr-kidp{padding-left:16px}
     .plr-bar{width:34px}
-    .plr-th{max-width:104px;padding:7px 9px}
+    .plr-th{max-width:104px;padding:6px 9px}
+    /* on a phone only Product stays pinned: Avg scrolls with the weeks */
+    .plw-t .plw-avg,.plw-t th.plw-avgh{position:static}
+    .plw-t thead th.plw-avg,.plw-t thead th.plw-avgh{position:sticky;left:auto;z-index:3}
+    .plr-wrap.is-side .plw-t .plr-prod{box-shadow:10px 0 14px -10px color-mix(in srgb,var(--shade) 26%,transparent)}
     .plr-pop{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:70vh}
     .plr-fs{grid-template-columns:1fr}
+    .chl-panel{top:auto;left:0;width:100%;max-height:90vh;border-left:0;border-radius:20px 20px 0 0}
+    .chl-panel.plw-wow{width:100%}
   }
+  html.sb-still #panePlaudit :is(.sdx-seg button,.plr-chip,.plr-caret,.plr-prod,.plw-fold,.plw-morebtn i){transition:none}
+  @media (prefers-reduced-motion:reduce){ #panePlaudit :is(.sdx-seg button,.plr-chip,.plr-caret,.plr-prod,.plw-fold,.plw-morebtn i){transition:none} #panePlaudit .sdx-btn.is-busy .plr-ico{animation:none} }

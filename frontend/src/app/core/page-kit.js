@@ -298,10 +298,12 @@ function pkRangeAdopt(cur, has, set) {
 /* FILTERS IN THE ADDRESS: "#st?brand=SP&win=7&q=runner" — the screen is the part before "?" (core/nav.js reads only that),
  * the page's filters after it, so a link opens the same view. Written with replaceState (no Back step per keystroke), only
  * while that screen is open; read once when the screen opens. */
+// (a screen with its own address, core/nav.js TAB_ADDR: written with it, read with it or with the tab key)
+const pkAddr = tab => (typeof tabAddr === 'function' ? tabAddr(tab) : tab);
 function pkHashGet(tab) {
   try {
-    const h = String(location.hash || '').slice(1), i = h.indexOf('?');
-    if (i < 0 || decodeURIComponent(h.slice(0, i)) !== tab) return {};
+    const h = String(location.hash || '').slice(1), i = h.indexOf('?'), at = i < 0 ? '' : decodeURIComponent(h.slice(0, i));
+    if (i < 0 || (at !== tab && at !== pkAddr(tab))) return {};
     return Object.fromEntries(new URLSearchParams(h.slice(i + 1)));
   } catch (e) { return {}; }
 }
@@ -312,7 +314,7 @@ function pkHashSet(tab, o) {
     const was = pkHashGet(tab).sort;
     if (was && !Object.prototype.hasOwnProperty.call(o || {}, 'sort')) o = Object.assign({}, o, { sort: was });
     const q = new URLSearchParams(Object.entries(o || {}).filter(([, v]) => v != null && v !== '' && v !== false).map(([k, v]) => [k, String(v)])).toString();
-    const want = '#' + tab + (q ? '?' + q : '');
+    const want = '#' + pkAddr(tab) + (q ? '?' + q : '');
     if (location.hash !== want) history.replaceState(history.state, '', location.pathname + location.search + want);
   } catch (e) { /* no address to write */ }
 }
@@ -324,7 +326,7 @@ function pkHref(tab, o) {
   /* the same text pkHashSet writes; a bare test sandbox without URLSearchParams gets the plain encoding */
   const q = typeof URLSearchParams === 'function' ? new URLSearchParams(kv).toString()
     : kv.map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v).replace(/%20/g, '+')).join('&');
-  return '#' + tab + (q ? '?' + q : '');
+  return '#' + pkAddr(tab) + (q ? '?' + q : '');
 }
 
 /* A page's filters held in its own inputs and lists, map = { key: element id }: read as { key: value }, and set back — only
