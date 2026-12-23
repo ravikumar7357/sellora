@@ -23,7 +23,7 @@
  *   npm run adsjobs -- windows [--until-done] [--reset]   the same three for the last 14 and 60 days (22 Dec 2026; new, no
  *                                                   Apps Script twin): stD14 … plcD60
  *   npm run adsjobs -- budgets [--until-done] [--reset]   each campaign's daily budget and spend (23 Dec 2026; new, no
- *                                                   Apps Script twin): adBudgets
+ *                                                   Apps Script twin): adBudgets, adCampDays
  *   npm run adsjobs -- live [--until-done] [--reset]   liveSnapshotJob (batch 11b: modules/sales/timers): ONE run now;
  *                                                   --until-done: a run in each of Apps Script's quiet gaps until today's
  *                                                   months pass is done; --reset: a fresh months pass (Sellora only)

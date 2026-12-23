@@ -270,7 +270,7 @@ Sellora never had it, so there is nothing to compare it with and nothing for the
 
 | Cache into `MIRROR_SKIP` | What it holds | When it runs |
 |---|---|---|
-| adBudgets | each Sponsored Products campaign's spend a day (31 days at first, then growing to 62) and its daily budget of every night since it was switched on, both brands | a pass a day, from 18:00 India time: 2 reports |
+| adBudgets | each Sponsored Products campaign's spend a day (31 days at first, then growing to 62) and its daily budget of every night since it was switched on, both brands | a pass a day, from 18:00 India time: 2 reports (6 the first evening) |
 
 **Switch it on, on the droplet** (three commands, any time of day):
 
@@ -282,6 +282,10 @@ Sellora never had it, so there is nothing to compare it with and nothing for the
 3. `sudo /opt/sellora/sellora adsjobs status`: `budgets` says `LIVE`. Its first pass is at 18:00 that day (switched on after 18:00:
    at its next 10-minute tick). From then on the page's table has a fifth column, "Days at 90%": "0 of 1" the first evening, "of 7"
    after a week.
+
+The same switch starts PPC History's **results** (from the same reports, cache `adCampDays`: nothing to add to the line for it): the
+14 days before a change against the 14 days after. The first evening reads three months back, so changes of the last weeks have a
+result the next time the page is opened. Switched on before that part was built? The next evening's pass reads it by itself.
 
 To look before switching it on (a side copy only, the page does not change): `sudo /opt/sellora/sellora adsjobs budgets
 --until-done`, from about 18:00. A new pass by hand once it is live: `sudo /opt/sellora/sellora adsjobs budgets --reset`.

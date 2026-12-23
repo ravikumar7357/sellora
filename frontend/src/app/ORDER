@@ -88,6 +88,7 @@ ads/ads-numbers.js
 ads/ads-loading.js
 ads/ads-leave.js
 ads/ads-dates.js
+ads/cards-calc.js
 ads/ads-marks.js
 ads/deal-calendar.js
 ads/planner.js
@@ -96,14 +97,18 @@ ads/hda.js
 ads/account-trends.js
 ads/search-terms.js
 ads/ngram.js
+ads/small-terms.js
 ads/placement.js
 ads/side-by-side.js
 ads/placement-decide.js
 ads/daypart.js
 ads/daypart-cal.js
+ads/ads-cal.js
 ads/daypart-demo.js
 ads/inv-guard.js
+ads/results-calc.js
 ads/ppc-history.js
+ads/results.js
 ads/campaigns-calc.js
 ads/campaigns.js
 ads/budgets-calc.js
@@ -112,6 +117,7 @@ ads/ads-charts.js
 ads/ads-health.js
 ads/today-calc.js
 ads/today.js
+ads/ads-cards.js
 ads/ppc-organic.js
 sales/plr-calc.js
 sales/plr-wbw-calc.js

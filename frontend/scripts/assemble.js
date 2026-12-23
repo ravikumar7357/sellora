@@ -100,7 +100,7 @@ function layoutParts(front = FRONT) {
     + `<script>/* Sellora PPC layout: frontend/runtime/ppc-layout.js */\n${js}</script>\n`;
 }
 /* The layout reads a few of the page's own values (the page on screen, last night's data dates and how far they reach, the page kit's words for a
- * page, whether a page is loading, who is signed in) through window.__sxApp. Those names live in the app's one module scope,
+ * page, whether a page is loading, who is signed in, Amazon's time) through window.__sxApp. Those names live in the app's one module scope,
  * so this hook goes at its end. It only reads, and copies what it returns. One expression, no top-level name (the module's
  * names must not clash: tests/global-names-test.js). */
 const LAYOUT_HOOK = `
@@ -116,6 +116,7 @@ const LAYOUT_HOOK = `
   busy: () => ({ sta: typeof STA_LOADING !== 'undefined' && !!STA_LOADING, px: typeof PX !== 'undefined' && !!(PX && PX.loading),
     asof: typeof ADS_ASOF !== 'undefined' && ADS_ASOF.st === 'loading' }),
   locked: () => (typeof staApplySteps === 'function' ? staApplySteps().filter(x => !x.ok).map(x => String(x.s)) : null),
+  clock: () => (typeof crdClock === 'function' ? crdClock(Date.now()) : null),
   pin: () => { if (typeof pkGridPin === 'function') pkGridPin(); },
 }) }); } catch (e) { /* the layout works without it */ } })();
 `;

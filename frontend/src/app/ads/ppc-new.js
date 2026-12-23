@@ -1462,6 +1462,10 @@ const pxObar = v => (v == null ? '<span class="px-dim">—</span>'
 // Share of ad spend: the figure and a bar in the ads' colour, against the biggest share in the table (PX_SHMAX): one product
 // rarely takes more than a fifth, so bars out of 100% would all look empty.
 let PX_SHMAX = 0;
+// The sales bar under a product's sales (23 Dec 2026, step 9 of the plan; drawn by ads/ads-cards.js): through ads, without ads, and a mark at the ad
+// spend, against the biggest seller in the table (PX_REVMAX). The two parts are the row's own organic share, so the bar and that column agree.
+let PX_REVMAX = 0;
+const pxRevBar = o => (o.has && adsKit(() => adsSaleBar(o.rev, o.op == null ? null : o.rev * (1 - o.op / 100), o.spend, PX_REVMAX))) || '';
 const pxSbar = v => (v == null ? '<span class="px-dim">—</span>'
   : `<span class="px-obar px-shbar"><span>${pxPct(v)}</span><i style="--p:${PX_SHMAX ? Math.min(100, v / PX_SHMAX * 100).toFixed(0) : 0}%"></i></span>`);
 const pxTacC = v => (v == null ? 'px-dim' : v >= 30 ? 'px-neg' : v <= 15 ? 'px-pos' : '');
@@ -1524,7 +1528,7 @@ function pxRangeCells(o, tot, e) {
     adU: `<td>${cnt(o.adU)}</td>`,
     ou: `<td>${cnt(o.ou)}</td>`,
     u: `<td>${o.has ? Math.round(o.u).toLocaleString('en-US') : '—'}</td>`,
-    rev: `<td>${o.has ? (tot ? pxMoney(o.rev) : '<b>' + pxMoney(o.rev) + '</b>') : '<span class="px-dim">—</span>'}</td>`,
+    rev: `<td>${o.has ? (tot ? pxMoney(o.rev) : '<b>' + pxMoney(o.rev) + '</b>' + pxRevBar(o)) : '<span class="px-dim">—</span>'}</td>`,
     spend: `<td>${pxMoney(o.spend)}</td>`,
     sh: `<td>${tot ? pct(o.sh) : pxSbar(o.sh)}</td>`,
     adSales: `<td class="px-dim">${pxMoney(o.adSales)}</td>`,
@@ -1607,6 +1611,7 @@ const pxColTip = (k, tot) => PX_TIPS[k] + (PX_7V30.includes(k) && tot && tot.adA
 function pxRangeTable(rows, ctx, tot) {
   const sku = PX.level === 'child', vis = PX_RCOLS.filter(x => pxShown(x[0]));
   PX_SHMAX = Math.max(0, ...rows.map(e => e.st.sh || 0));
+  PX_REVMAX = Math.max(0, ...rows.map(e => (e.st.has && e.st.rev) || 0));
   // --- build table: header ---
   // Group labels over the visible columns only; PX_RCOLS is already in group order, so spans line up. The six main figures
   // need none (22 Dec 2026): the line under the table says whose ad figures they are.
@@ -1701,13 +1706,31 @@ function pxDatePop() {
   }).join('');
   return '<div class="px-pop px-dpop" style="left:16px" role="dialog" aria-label="Pick dates">'
     + `<div class="px-pop-h"><b>Pick dates</b><span>${WDAY.from ? 'Any day from ' + pxEsc(pxDM(WDAY.from)) + ', whole weeks before' : ''}</span></div>`
+    // the sales calendar first (ads/ads-cal.js, drawn by pxCalDraw): click a day or drag over several; the two boxes stay for typing
+    + '<div class="px-dgrid"><div class="px-dcal"><div id="pxCal"></div></div><div class="px-dside">'
     + '<div class="px-dsec">Whole weeks</div>'
     + `<div class="px-presets px-qps">${picks}</div>`
     + '<div class="px-dsec">Your own dates</div>'
     + `<div class="px-drow"><label><span>From</span><input class="px-inp" type="date" id="pxFrom" max="${max}" value="${d.lo}"></label>`
     + `<span class="px-darr" aria-hidden="true">→</span><label><span>To</span><input class="px-inp" type="date" id="pxTo" max="${max}" value="${d.hi}"></label></div>`
-    + `<div class="px-dcmp" aria-live="polite">${pxDateLiveHtml(d.lo, d.hi)}</div>`
+    + `<div class="px-dcmp" aria-live="polite">${pxDateLiveHtml(d.lo, d.hi)}</div></div></div>`
     + '<div class="px-pop-f"><button class="px-btn" data-px="cancel">Cancel</button><button class="px-btn px-dark" data-px="applydate">Apply</button></div></div>';
+}
+// The sales calendar in the pop-up, on the dates being picked (PX.draft): a pick fills the two boxes; Apply shows them.
+function pxCalDraw() {
+  const host = $('pxCal');
+  if (!host) return;
+  acalInto(host, {
+    brand: () => PX.brand,
+    get: () => ({ from: PX.draft.lo <= PX.draft.hi ? PX.draft.lo : PX.draft.hi, to: PX.draft.lo <= PX.draft.hi ? PX.draft.hi : PX.draft.lo }),
+    set: (a, z) => {
+      PX.draft.lo = a;
+      PX.draft.hi = z;
+      if ($('pxFrom')) $('pxFrom').value = a;
+      if ($('pxTo')) $('pxTo').value = z;
+      pxDateLive(true);
+    },
+  });
 }
 // What the dates being typed will show and what they will be compared with — redrawn as From / To change.
 function pxDateLiveHtml(a, b) {
@@ -1722,9 +1745,11 @@ function pxDateLiveHtml(a, b) {
     + `<span class="px-dnote">${whole ? '✓ Whole Sunday–Saturday weeks: Sessions and Unit session % fill in.' : 'Sessions and Unit session % stay empty — they exist only for whole Sunday–Saturday weeks.'}`
     + (old ? ` Before ${pxEsc(pxDM(WDAY.from))} only whole weeks can be shown.` : '') + '</span>';
 }
-function pxDateLive() {
+// (typed in the boxes: the calendar shows them too; from the calendar itself: it already does)
+function pxDateLive(own) {
   const el = document.querySelector('#panePpcn .px-dcmp');
   if (el) el.innerHTML = pxDateLiveHtml(PX.draft.lo, PX.draft.hi);
+  if (!own) adsKit(() => pxCalDraw());
 }
 // The Set up columns pop-up (presets, number of columns, days in each, last column's end, Apply), drawn from PX.draft.
 function pxColsPop() {
@@ -2127,6 +2152,7 @@ function pxTableInfo(ctx, tot) {
         + (tot && tot.adAmz ? '<p>Ad sales, ACoS and organic share: <b>All products</b> counts sales within 7 days of a click, as the Ads console; the rows within 30 days, so the two can differ.</p>' : ''))
     + `<p>A parent is an Amazon family (a parent with sizes), from Amazon's catalogue. Stand-alone listings have their own rows, tagged; inactive or deleted listings are gathered in one row per brand. Both are in the totals and neither is in the count.${out ? ` Now: ${out}.` : ''}</p>`
     + (pxAdEndView() && cmpI2(ctx) ? `<p>The ad report runs a day behind sales: it reaches <b>${pxEsc(pxDM(pxAdEndView()))}</b>. Ad figures stop there, and organic and TACoS are worked out on sales up to that day only.</p>` : '')
+    + '<p>The bar under Sales: the dark part is sales through Sponsored Products ads, the light part sales without them, and the mark on it is the ad spend. The longest bar is the biggest seller in the table.</p>'
     + '<p>Colours: ACoS green at 30% or less, red at 55% or more; TACoS green at 15% or less, red at 30% or more. The bar beside Organic share fills with the organic part of sales. Sessions and Unit session % exist only for whole Sunday–Saturday weeks.</p>'
     + '<p>Nothing scrolls sideways: when a window has no room for every column picked, the arrows over the table (‹ ›) show the others. The downloads always hold every column.</p>'
     + `<p>Click a column's title to sort by it (again to reverse); hover it for the sum behind it. Click <b>sizes ▸</b> to open a parent's sizes, and a product's name for <b>Why did it move?</b> right under its row.</p>`;
@@ -2160,7 +2186,7 @@ function pxBoxes(ctx, tot, prv, pp, ser) {
   const adTo = tot.adTo ? `<p><b>The ad report reaches ${pxEsc(pxDM(tot.adTo))}</b> (it runs a day behind sales), so this is worked out on sales up to that day only (${pxMoney(tot.revA)}), never against days with no ad figures yet.</p>` : '';
   const days = tot.adAmz ? 'within <b>7 days</b> of the click, as the Ads console counts them' : 'within <b>30 days</b> of the click (the per-product report; the Ads console counts 7 days, so this reads higher)';
   const box = (label, big, sub, dl, spark, note, pts) => `<div class="px-box"><small>${label}${pxI('t-' + label, label, note
-      + `<p>The pill is the change ${c.p ? `against <b>${pxEsc(c.p)}</b>, ${c.rel}` : `— none now: ${c.why}`}${pts ? ', in percentage points' : ''}. The line under it shows the figure over the days or weeks of the Trend chart, further down.</p>`)}</small>`
+      + `<p>The pill is the change ${c.p ? `against <b>${pxEsc(c.p)}</b>, ${c.rel}` : `— none now: ${c.why}`}${pts ? ', in percentage points' : ''}.${label === 'ACoS' ? '' : ' The line under it shows the figure over the days or weeks of the Trend chart, further down.'}</p>`)}</small>`
     + `<span class="px-st-big"><b>${big}</b>${dl}</span><em class="px-dim">${sub}</em>${spark}</div>`;
   const all = pxOrgAll(tot), live = ctx.span.hi >= pxToday(), pu = pxOrderPair(tot, live);
   return `<div class="px-card px-clip px-boxes">${pxWhen(ctx, tot, pp)}<div class="px-strip px-strip6">`
@@ -2179,8 +2205,8 @@ function pxBoxes(ctx, tot, prv, pp, ser) {
       pxDelta(tot.spend, P('spend'), '', ''), pxSpark(line(x => x.spend), 'px-sp-ads'),
       `<p>What Sponsored Products ads cost ${forTxt}. Brands and Display are in <b>Ads by campaign type</b>, under the table.</p><p><b>Ad sales</b> are the sales Amazon credits to a Sponsored Products click ${days}.${tot.spend && tot.adSales ? ` Every $1 of ads brought back <b>$${(tot.adSales / tot.spend).toFixed(2)}</b>.` : ''}</p>${tot.adTo ? `<p><b>Ads to ${pxEsc(pxDM(tot.adTo))}</b>: the days after it come with tonight’s run.</p>` : ''}`)
     + box('ACoS', pxPct(tot.acos), 'ad spend ÷ ad sales',
-      pxDelta(tot.acos, P('acos'), 'pt', 'down'), pxSpark(line(x => x.acos), 'px-sp-act'),
-      `<p>Ad spend ÷ ad sales of Sponsored Products, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${pxMoney(tot.adSales)}. Lower is better. In the table, 30% or less is green and 55% or more red.</p>`, true)
+      pxDelta(tot.acos, P('acos'), 'pt', 'down'), adsKit(() => adsRange(tot.acos, { band: ADSX.band, box: true })) || pxSpark(line(x => x.acos), 'px-sp-act'),
+      `<p>Ad spend ÷ ad sales of Sponsored Products, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${pxMoney(tot.adSales)}. Lower is better. The line marks the good range, 25 to 35%. In the table, 30% or less is green and 55% or more red.</p>`, true)
     + box('TACoS', pxPct(tot.tacos), 'ad spend ÷ all sales',
       pxDelta(tot.tacos, P('tacos'), 'pt', 'down'), pxSpark(line(x => x.tacos), 'px-sp-act'),
       `<p>Sponsored Products spend ÷ ALL sales, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${tot.has ? pxMoney(tot.revA != null ? tot.revA : tot.rev) : '—'}. Lower is better.</p>${adTo}`, true)
@@ -2623,6 +2649,7 @@ function pxRender(focusSel) {
   }
   PX.whyAnim = false;
   pxInfoShow();
+  if (PX.pop === 'date') adsKit(() => pxCalDraw());
   pxChartWire(pane);
   pwWfWire(pane);
   const mvd = $('pxMoved');   // (a fold drawn open says so too: only a change is somebody's click)

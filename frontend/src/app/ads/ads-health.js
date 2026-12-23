@@ -1418,6 +1418,7 @@ const ADSH = (() => {
       try { $('tHealth').classList.add('hide'); } catch (x) { /* the bar itself is missing */ }
       try { $('tStake').classList.add('hide'); } catch (x) { /* the strip is missing */ }
     }
+    adsKit(() => ovcFirstAgain());   // the Overview's "Do first" card (ads/ads-cards.js) reads the checks just drawn
   }
 
   // One set of listeners for the whole bar: open / close, the jump to Campaign performance, the screen links, Show all.

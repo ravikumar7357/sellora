@@ -3,16 +3,16 @@
  * Sellora build makes it (the PPC layout on) with a stand-in backend and an in-memory Firebase; every outside address is
  * blocked and nothing is clicked that saves.
  * On each of the 12 Advertising pages (the 11 of the harness and Campaigns), in light and in dark, it checks:
- *   - the brand: ONE drop-down, first in the bar, "Both brands / Ridhi / Cotton Print Club", the same width, height, font,
- *     border and place on every page (Live vs Last Year and Product Performance: a drop-down that presses the page's own
- *     brand buttons, which stay in the page, out of sight);
+ *   - the brand: ONE switch, first in the bar, "Both | Ridhi | CPC" in one pill (23 Dec 2026; a drop-down before), the same size, font,
+ *     colours and place on every page; it sets the drop-down behind it, or presses the page's own brand buttons (Live vs Last Year,
+ *     Product Performance), which stay in the page, out of sight;
  *   - the dates (22 Dec 2026): BUTTONS in one row under the filters, in the same place, height, font and colours on every page with
  *     dates, over the page's own date controls (ids as they were); the one picked in solid blue; the less used ranges behind one More
  *     button; beside them the days on screen in words. Inventory Guard has no dates, so no row;
  *   - the title: the h1 in one size, weight and spacing, the freshness dot and the ⓘ right after it;
  *   - the cards: one radius (--r-card), one hairline border (--card-line), one shadow (--sh-1), --sx-pad inside (20 px since 22 Dec); a card's
  *     heading 15 px; a tile's label 12 px, not in capitals; its figure 28 px bold;
- * and: the drop-down on Live vs Last Year and Product Performance changes the brand as the page's own buttons do (and the
+ * and: the switch on Live vs Last Year and Product Performance changes the brand as the page's own buttons do (and the
  * page's saved choice), Live vs Last Year's "By product" hides it (the page hides its brand there), the Deal Calendar's
  * dates follow its mode (Planner, Completed: the weeks; Events, HDA: none), a drop-down of ranges shown as buttons works as the
  * drop-down did (PPC History, Deal Calendar), no date button is cut off, covered or past the window at any width from 1440 to
@@ -40,7 +40,7 @@ const PAGES = ADS_PAGES.slice(0, 4).concat([['camp', 'paneCamp', 'Campaigns']], 
 const NO_DATES = ['invguard', 'today'];   // Inventory Guard: stock and spend now; Today: its suggestions' own 30 days. No date range to pick
 const NO_WORDS = ['deals'];      // the Deal Calendar's weeks ahead: its buttons say how many, its columns which
 const NOTHING_READ = ['yoy', 'daypart'];   // the harness has no hourly figures for these two: no figures, so no days may be claimed
-const WORDS = ['Both brands', 'Ridhi', 'Cotton Print Club'];
+const WORDS = ['Both', 'Ridhi', 'CPC'], NAMES = ['Both brands', 'Ridhi', 'Cotton Print Club'];   // on the pill; in each button's tip
 // the page's own date controls, found inside the row (ids as they were)
 const OWN_DATES = { trends: '#tSpan', yoy: '#yoyPeriod', st: '#stWin', camp: '#campsWin', ngram: '#ngWin', plc: '#plcWinSeg', daypart: '#dpPeriod', deals: '#dWeeks', ppch: '#ppchRange' };
 
@@ -71,11 +71,14 @@ const PROBE = pane => `(() => {
   const edge = P.querySelector('.sx-bar') || P.querySelector('.px-toolbar');
   const bl = edge ? edge.getBoundingClientRect().left : 0;
   const ctl = bar ? [...bar.querySelectorAll('select, button, input')].filter(e => vis(e) && !outside(e) && !e.closest('.sx-src') && e.getAttribute('aria-hidden') !== 'true') : [];
-  const brand = P.querySelector('select.sx-brandsel:not(.hide)');
+  const brand = P.querySelector('.sx-bpill:not(.hide)');
   const date = edge ? [...edge.querySelectorAll('.sx-dates')].find(vis) : null;
   const where = e => { const r = e.getBoundingClientRect(); return { dx: Math.round(r.left - bl), w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) }; };
-  const B = brand ? Object.assign(where(brand), look(brand, ['fontSize', 'fontWeight', 'color', 'backgroundColor', 'borderTopColor', 'borderTopWidth', 'borderTopLeftRadius', 'paddingLeft']),
-    { words: [...brand.options].map(o => o.textContent.trim()), value: brand.value, n: P.querySelectorAll('select.sx-brandsel:not(.hide)').length }) : null;
+  const bb = brand ? [...brand.querySelectorAll('button')] : [], bon = bb.find(e => e.getAttribute('aria-pressed') === 'true');
+  const B = brand ? Object.assign(where(brand), look(brand, ['backgroundColor', 'borderTopLeftRadius', 'paddingLeft']),
+    { words: bb.map(e => e.textContent.trim()), names: bb.map(e => e.title), ws: bb.map(e => Math.round(e.getBoundingClientRect().width)), on: bon && look(bon, ['fontSize', 'fontWeight', 'color', 'backgroundColor', 'borderTopLeftRadius']),
+      off: bb.filter(e => e !== bon).map(e => look(e, ['fontSize', 'fontWeight', 'color', 'backgroundColor']))[0],
+      value: bon && bon.dataset.b, n: P.querySelectorAll('.sx-bpill:not(.hide)').length, behind: [...P.querySelectorAll('select.sx-brandsel')].filter(e => e.getBoundingClientRect().width > 1).length }) : null;
   const BT = '.segbtn, .sd-toggle button, .px-dchip', db = date ? [...date.querySelectorAll(BT)].filter(vis) : [];
   const isOn = e => e.classList.contains('on') || e.getAttribute('aria-pressed') === 'true';
   const btnLook = e => (e ? look(e, ['fontSize', 'fontWeight', 'color', 'backgroundColor']) : null);
@@ -93,7 +96,7 @@ const PROBE = pane => `(() => {
     return { e: name(e), r: s.borderTopLeftRadius, bw: s.borderTopWidth + ' ' + s.borderBottomWidth, bc: s.borderTopColor + ' ' + s.borderBottomColor, sh: s.boxShadow,
       pad: flush ? 'flush' : px(s.paddingTop) + ' ' + px(s.paddingLeft) }; });
   const each = (sel, keys) => [...P.querySelectorAll(sel)].filter(e => vis(e) && !outside(e) && e.textContent.trim()).map(e => Object.assign({ e: name(e) }, look(e, keys)));
-  return { tok, ctl: ctl.slice(0, 2).map(e => e === brand ? 'brand' : name(e)), B, D, T, cards,
+  return { tok, ctl: ctl.slice(0, 2).map(e => brand && brand.contains(e) ? 'brand' : name(e)), B, D, T, cards,
     heads: each(${J(HEADS)}, ['fontSize', 'fontWeight']), labels: each(${J(LABELS)}, ['fontSize', 'fontWeight', 'textTransform', 'color']),
     figs: each(${J(FIGS)}, ['fontSize', 'fontWeight']) };
 })()`;
@@ -108,7 +111,7 @@ let H = null;
   ok('the build has Sellora\'s PPC layout (as people see the pages)', LAYOUT);
 
   for (const th of ['light', 'dark']) {
-    console.log(`== every Advertising page, ${th}: one brand drop-down, one row of date buttons, one title, one card ==`);
+    console.log(`== every Advertising page, ${th}: one brand switch, one row of date buttons, one title, one card ==`);
     await theme(th);
     const all = [];
     for (const [tab, pane, title] of PAGES) {
@@ -119,7 +122,8 @@ let H = null;
       const p = await ev(PROBE(pane));
       all.push([tab, p]);
       const dates = !NO_DATES.includes(tab);
-      ok(`${title} (${th}): one brand drop-down, first in the bar, "${WORDS.join(' / ')}"`, !!p.B && p.B.n === 1 && p.ctl[0] === 'brand' && J(p.B.words) === J(WORDS), { ctl: p.ctl, B: p.B });
+      ok(`${title} (${th}): one brand switch, first in the bar, "${WORDS.join(' | ')}", the one picked in solid blue, the whole names in the tips`, !!p.B && p.B.n === 1 && p.B.behind === 0 && p.ctl[0] === 'brand' && J(p.B.words) === J(WORDS) && J(p.B.names) === J(NAMES)
+        && !!p.B.on && p.B.on.backgroundColor === p.tok.blue && p.B.on.color === p.tok.onBlue && p.B.h === 36, { ctl: p.ctl, B: p.B });
       if (dates) {
         console.log(`  (${title}: ${p.D ? p.D.words : 'no row'})`);
         ok(`${title} (${th}): its dates are buttons in a row right under the filters, 36 px tall, one line each`, !!p.D && p.D.n >= 2 && p.D.under >= 0 && p.D.under <= 60 && p.D.h.join() === '36' && !p.D.small.length, p.D);
@@ -140,8 +144,8 @@ let H = null;
       if (th === 'light' && ['trends', 'ppcn', 'yoy', 'camp', 'deals', 'ppch'].includes(tab)) await shot(`controls-${tab}-${th}`);
     }
     const withB = all.filter(([, p]) => p.B), withD = all.filter(([, p]) => p.D);
-    const sb = same(withB, p => [p.B.dx, p.B.w, p.B.h, p.B.fontSize, p.B.fontWeight, p.B.color, p.B.backgroundColor, p.B.borderTopColor, p.B.borderTopWidth, p.B.borderTopLeftRadius, p.B.paddingLeft]);
-    ok(`${th}: the brand drop-down is the same on all ${withB.length} pages — place, width, height, font, colours, border`, withB.length === PAGES.length && sb.ok, sb.why);
+    const sb = same(withB, p => [p.B.dx, p.B.w, p.B.h, p.B.ws, p.B.on, p.B.off, p.B.backgroundColor, p.B.borderTopLeftRadius, p.B.paddingLeft]);
+    ok(`${th}: the brand switch is the same on all ${withB.length} pages — place, width, height, font, colours`, withB.length === PAGES.length && sb.ok, sb.why);
     const offs = withD.map(([, p]) => p.D.off).filter(Boolean);                            // (Campaigns here has read one stretch only: its other button waits, so it has no plain one to compare)
     const sd = same(withD, p => [p.D.dx, p.D.h, p.D.on, p.D.off || offs[0]]);
     ok(`${th}: the date buttons are the same on all ${withD.length} pages with dates — place, height, font, colours, the one picked`, withD.length === PAGES.length - NO_DATES.length && sd.ok, sd.why);
@@ -176,33 +180,34 @@ let H = null;
     ok(`${tab === 'ppch' ? 'PPC History' : 'Deal Calendar'}: a button sets the page's own drop-down (#${sel}) and tells the page once; the drop-down itself is out of sight`, r.v === v && r.n === 1 && r.on === v && r.seen <= 1, r);
   }
 
-  console.log('== Live vs Last Year and Product Performance: the drop-down presses the page\'s own brand buttons ==');
+  console.log('== Live vs Last Year and Product Performance: the switch presses the page\'s own brand buttons ==');
   await open('yoy', 8000);
-  const pickYoy = async v => { await ev(`(() => { const s = document.querySelector('#paneYoy select.sx-brandsel'); s.value = ${J(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await sleep(500); };
+  const pickYoy = async v => { await click(`#paneYoy .sx-bpill [data-b="${v}"]`); await sleep(500); };
+  const PILL = pane => `(document.querySelector('#${pane} .sx-bpill [aria-pressed="true"]') || { dataset: {} }).dataset.b`;
   await pickYoy('SP');
-  const y1 = await ev(`({ on: (document.querySelector('#yoyBrand button.on') || {}).dataset.ch, saved: localStorage.getItem('yoy.brand'), sel: document.querySelector('#paneYoy select.sx-brandsel').value })`);
-  ok('Live vs Last Year: "Ridhi" in the drop-down presses the page\'s Ridhi button (and keeps the choice, as the button does)', y1.on === 'SP' && y1.saved === 'SP' && y1.sel === 'SP', y1);
+  const y1 = await ev(`({ on: (document.querySelector('#yoyBrand button.on') || {}).dataset.ch, saved: localStorage.getItem('yoy.brand'), sel: ${PILL('paneYoy')} })`);
+  ok('Live vs Last Year: "Ridhi" on the switch presses the page\'s Ridhi button (and keeps the choice, as the button does)', y1.on === 'SP' && y1.saved === 'SP' && y1.sel === 'SP', y1);
   await ev(`document.querySelector('#yoyBrand button[data-ch="CPC"]').click()`);
   await sleep(400);
-  ok('…and the page\'s own button moves the drop-down with it', await ev(`document.querySelector('#paneYoy select.sx-brandsel').value === 'CPC'`));
+  ok('…and the page\'s own button moves the switch with it', await ev(`${PILL('paneYoy')} === 'CPC'`));
   await pickYoy('ALL');
   ok('…back to both brands', await ev(`document.querySelector('#yoyBrand button.on').dataset.ch === 'ALL'`));
   await ev(`document.querySelector('#yoyPeriod button[data-p="products"]').click()`);
   await sleep(600);
-  ok('Live vs Last Year, "By product": no brand drop-down (the page has no brand there)', await ev(`(() => { const s = document.querySelector('#paneYoy select.sx-brandsel'); return !s.getClientRects().length; })()`));
+  ok('Live vs Last Year, "By product": no brand switch (the page has no brand there)', await ev(`!document.querySelector('#paneYoy .sx-bpill').getClientRects().length`));
   await ev(`document.querySelector('#yoyPeriod button[data-p="day"]').click()`);
   await sleep(600);
-  ok('…"Today": the drop-down is back', await ev(`!!document.querySelector('#paneYoy select.sx-brandsel').getClientRects().length`));
+  ok('…"Today": the switch is back', await ev(`!!document.querySelector('#paneYoy .sx-bpill').getClientRects().length`));
 
   await open('ppcn', 8000);
-  await ev(`(() => { const s = document.querySelector('#panePpcn select.sx-pxbrand'); s.value = 'CPC'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await click('#panePpcn .sx-bpill [data-b="CPC"]');
   await sleep(900);
-  const p1 = await ev(`({ sel: (document.querySelector('#panePpcn select.sx-pxbrand') || {}).value, n: document.querySelectorAll('#panePpcn select.sx-pxbrand').length,
+  const p1 = await ev(`({ sel: ${PILL('panePpcn')}, n: document.querySelectorAll('#panePpcn .sx-bpill').length, focus: !!document.activeElement.closest('.sx-bpill'),
     on: ([...document.querySelectorAll('#panePpcn [data-pxbrand]')].find(b => b.getAttribute('aria-pressed') === 'true') || { getAttribute: () => null }).getAttribute('data-pxbrand') })`);
-  ok('Product Performance: "Cotton Print Club" in the drop-down presses the page\'s CPC button; the page draws itself again and the drop-down comes back with it, once', p1.sel === 'CPC' && p1.n === 1 && p1.on === 'CPC', p1);
-  await ev(`(() => { const s = document.querySelector('#panePpcn select.sx-pxbrand'); s.value = 'ALL'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  ok('Product Performance: "CPC" on the switch presses the page\'s CPC button; the page draws itself again and the switch comes back with it, once, and keeps the focus', p1.sel === 'CPC' && p1.n === 1 && p1.on === 'CPC' && p1.focus, p1);
+  await click('#panePpcn .sx-bpill [data-b="ALL"]');
   await sleep(900);
-  ok('…back to both brands', await ev(`document.querySelector('#panePpcn select.sx-pxbrand').value === 'ALL'`));
+  ok('…back to both brands', await ev(`${PILL('panePpcn')} === 'ALL'`));
 
   console.log('== Deal Calendar: the dates follow the mode ==');
   await open('deals', 8000);
@@ -248,8 +253,8 @@ let H = null;
   ok('Search Term Analysis: its date buttons drawn anew, the row keeps its one line at once', redrawn[0] > 0 && redrawn[0] === redrawn[1], redrawn);
   await open('trends', 8000);
   await press('paneTrends', 'Your own dates');
-  const own = await ev(`(() => { const i = [...document.querySelectorAll('#tCustom input')]; return { span: document.getElementById('tSpan').value, seen: i.filter(x => x.getClientRects().length).length, says: document.querySelector('#paneTrends .sx-dmore-btn').firstChild.textContent }; })()`);
-  ok('Overview, "Your own dates": the two date boxes show in the row', own.span === 'custom' && own.seen === 2 && own.says === 'Your own dates', own);
+  const own = await ev(`(() => { const i = [...document.querySelectorAll('#tCustom input')]; return { span: document.getElementById('tSpan').value, seen: i.filter(x => x.getClientRects().length).length, says: document.querySelector('#paneTrends .sx-dmore-btn').firstChild.textContent, cal: !!document.querySelector('#tCustom .acal-pop .acal-d') && document.querySelector('#tCustom .acal-pop').getClientRects().length > 0 }; })()`);
+  ok('Overview, "Your own dates": the two date boxes show in the row, and the sales calendar opens under them', own.span === 'custom' && own.seen === 2 && own.says === 'Your own dates' && own.cal, own);
   await shot('dates-own-1440');
   await click('#paneTrends .sx-dates .sx-dmore-btn');
   await sleep(200);
@@ -298,17 +303,17 @@ let H = null;
   await H.send('Page.reload');
   await H.signedIn();
 
-  console.log('== phone width: the drop-down on screen, nothing past the window ==');
+  console.log('== phone width: the brand switch on screen, nothing past the window ==');
   await size(390, 844, true);
   for (const [tab, pane, title] of PAGES) {
     await open(tab, 8000);
     await sleep(400);
     const m = await ev(`(() => { const W = document.documentElement.clientWidth, P = document.getElementById(${J(pane)});
       const r = e => e && e.getClientRects().length ? e.getBoundingClientRect() : null;
-      const b = r(P.querySelector('select.sx-brandsel:not(.hide)')), d = r([...P.querySelectorAll('.sx-dates')].find(e => e.getClientRects().length));
+      const b = r(P.querySelector('.sx-bpill:not(.hide)')), d = r([...P.querySelectorAll('.sx-dates')].find(e => e.getClientRects().length));
       return { W, wide: document.documentElement.scrollWidth - W, b: b && [Math.round(b.left), Math.round(b.right)], d: d && [Math.round(d.left), Math.round(d.right)] }; })()`);
     const inW = x => !!x && x[0] >= 0 && x[1] <= m.W;
-    ok(`${title} at 390 px: the drop-down${NO_DATES.includes(tab) ? '' : ' and the dates'} on screen, the page no wider than the window`, m.wide <= 1 && inW(m.b) && (NO_DATES.includes(tab) || inW(m.d)), m);
+    ok(`${title} at 390 px: the brand switch${NO_DATES.includes(tab) ? '' : ' and the dates'} on screen, the page no wider than the window`, m.wide <= 1 && inW(m.b) && (NO_DATES.includes(tab) || inW(m.d)), m);
     if (['ppcn', 'st'].includes(tab)) await shot(`controls-${tab}-390`);
   }
   await size(1440, 900);
@@ -318,8 +323,8 @@ let H = null;
   await H.send('Page.reload');
   await H.signedIn();
   await open('yoy', 6000);
-  const off = await ev(`({ on: document.documentElement.classList.contains('sx-on'), proxy: document.querySelectorAll('select.sx-brandsel:not(#tBrand):not(#dBrand):not(.sta-brandsel):not(#ppchBrand)').length, own: !!document.querySelector('#yoyBrand').getClientRects().length && document.querySelector('#yoyBrand').getAttribute('aria-hidden') !== 'true' })`);
-  ok('with \'sellora.layout\' = \'classic\': no layout, no added drop-down, the page\'s own brand buttons on screen', !off.on && off.proxy === 0 && off.own, off);
+  const off = await ev(`({ on: document.documentElement.classList.contains('sx-on'), proxy: document.querySelectorAll('.sx-bpill, select.sx-brandsel:not(#tBrand):not(#dBrand):not(.sta-brandsel):not(#ppchBrand)').length, own: !!document.querySelector('#yoyBrand').getClientRects().length && document.querySelector('#yoyBrand').getAttribute('aria-hidden') !== 'true' })`);
+  ok('with \'sellora.layout\' = \'classic\': no layout, no added switch, the page\'s own brand buttons on screen', !off.on && off.proxy === 0 && off.own, off);
   await ev(`localStorage.removeItem('sellora.layout')`);
   console.log('  (screenshots in ' + OUT + ')');
 

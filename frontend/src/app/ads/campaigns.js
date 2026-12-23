@@ -290,13 +290,23 @@ function campsPathOf(L, r) {
   if (r.kind === 'tg') return { pf: P.pf || '', cp: P.cp, ag: P.ag, tg: r.tg };
   return null;
 }
+/* THE ACoS AGAINST ITS RANGE (23 Dec 2026, step 9 of the plan): the good range the Overview judges campaigns by (ADSX's 25 to 35%), marked on a
+ * line from 0 to 60%, with its word: In range, Low (room to grow) or High. box: under a tile's figure, else in a row, the figure between them.
+ * The figure's own colour stays what it was: against the brand's target, where one is set. '' without the drawing (ads/ads-cards.js). */
+function campsRange(v, box) {
+  return adsKit(() => {
+    const x = crdAcos(v, ADSX.band), w = `<small class="ac-w${x ? ' is-' + x.k : ''}">${x ? x.t : 'No sales'}</small>`;
+    return box ? `<span class="camps-tr">${adsRange(v, { band: ADSX.band, box: true })}${w}</span>`
+      : `<span class="ac-cell">${adsRange(v, { band: ADSX.band })}<span class="ac-n"><b>${v == null ? '—' : staPct(v)}</b>${w}</span></span>`;
+  }) || '';
+}
 // The tiles above the table: the row the level opens (or the brands' total), its figures.
 function campsSumHtml(L) {
   const f = L.parent.f, R = campsRates(f), kind = L.parent.kind === 'all' ? '' : CAMPS_KIND[L.parent.kind];
   const tone = L.parent.b ? campsAcosTone(L.parent.b, f) : '';
-  const tile = (k, l, v, cls, tip) => `<div class="camps-tile is-${k}${cls ? ' ' + cls : ''}"${tip ? ` title="${campsEsc(tip)}"` : ''}><small>${campsEsc(l)}</small><b>${v}</b></div>`;
+  const tile = (k, l, v, cls, tip, foot) => `<div class="camps-tile is-${k}${cls ? ' ' + cls : ''}"${tip ? ` title="${campsEsc(tip)}"` : ''}><small>${campsEsc(l)}</small><b>${v}</b>${foot || ''}</div>`;
   return tile('sp', 'Spend', campsMoney0(f.sp)) + tile('s', 'Sales', campsMoney0(f.s))
-    + tile('acos', 'ACoS', R.acos == null ? '—' : staPct(R.acos), tone ? 'tone-' + tone : '', 'Spend ÷ sales of ' + (kind ? 'this ' + kind.toLowerCase() : 'the brands in view'))
+    + tile('acos', 'ACoS', R.acos == null ? '—' : staPct(R.acos), tone ? 'tone-' + tone : '', 'Spend ÷ sales of ' + (kind ? 'this ' + kind.toLowerCase() : 'the brands in view'), campsRange(R.acos, true))
     + tile('o', 'Orders', staInt(f.o)) + tile('cpc', 'CPC', R.cpc == null ? '—' : staMoney(R.cpc)) + tile('cvr', 'CVR', R.cvr == null ? '—' : staPct(R.cvr))
     + tile('i', 'Impressions', staInt(f.i)) + tile('c', 'Clicks', staInt(f.c));
 }
@@ -344,6 +354,8 @@ function campsFootHtml(L, IX, shown, total) {
   }
   return count + more;
 }
+// Under the ACoS heading: the range its bars mark.
+const campsGood = () => (typeof ADSX === 'undefined' ? '' : `<br><small class="camps-rng">good: ${ADSX.band.low} to ${ADSX.band.high}%</small>`);
 // The whole level as a table.
 function campsTableHtml(L) {
   const lvl = L.level, cols = campsCols(lvl), rows = campsRows(L), pg = pkPage(rows.length, CAMPS.pg, ADS_ROWS);
@@ -352,15 +364,15 @@ function campsTableHtml(L) {
   const sortTh = (k, label, tip, cls) => {
     const on = CAMPS.sort.k === k, arrow = on ? (CAMPS.sort.d > 0 ? ' ▲' : ' ▼') : '';
     return `<th class="${cls || 'num'} camps-sort${on ? ' on' : ''}" data-pkcol="${campsEsc(label)}" aria-sort="${on ? (CAMPS.sort.d > 0 ? 'ascending' : 'descending') : 'none'}"`
-      + `${tip ? ` title="${campsEsc(tip)}"` : ''}><button type="button" class="camps-sortbtn" data-campssort="${k}">${campsEsc(label)}${arrow}</button></th>`;
+      + `${tip ? ` title="${campsEsc(tip)}"` : ''}><button type="button" class="camps-sortbtn" data-campssort="${k}">${campsEsc(label)}${arrow}</button>${k === 'acos' ? campsGood() : ''}</th>`;
   };
   const next = lvl === 'st';
   let head = '<thead><tr>' + sortTh('name', CAMPS_KIND[lvl], 'Sort by name', 'sta-stick camps-name') + (next ? '<th data-pkcol="Next step" title="Search Term Analysis\'s verdict for this search term">Next step</th>' : '')
     + CAMPS_FIGS.map(([k, l, t]) => sortTh(k, l, t)).join('') + cols.map(c => `<th data-pkcol="${campsEsc(c[0])}">${campsEsc(c[0])}</th>`).join('') + '</tr></thead>';
   const down = CAMPS_DOWN[lvl];
   const figs = (r, b) => CAMPS_FIGS.map(([k]) => {
-    const tone = k === 'acos' ? campsAcosTone(b, r.f) : '';
-    return `<td class="num${tone ? ' camps-' + tone : ''}">${campsFigTxt(k, r.f)}</td>`;
+    const tone = k === 'acos' ? campsAcosTone(b, r.f) : '', bar = k === 'acos' && r.f.sp > 0 ? campsRange(campsRates(r.f).acos) : '';
+    return `<td class="num${tone ? ' camps-' + tone : ''}${bar ? ' camps-acosc' : ''}">${bar || campsFigTxt(k, r.f)}</td>`;
   }).join('');
   const nameCell = r => {
     const p = down ? campsPathOf(L, r) : null;

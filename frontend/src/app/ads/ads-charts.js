@@ -367,11 +367,13 @@ const ADSX = (() => {
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
       const hot = b.bad && v != null && v > b.bad;
+      // ACoS stands on its own line, with the good range marked, in place of the little line of its days (the plan's step 9)
+      const foot = (b.k === 'acos' && adsKit(() => adsRange(v, { band: BAND, box: true }))) || spark(pts.map(k => r.get(agg[k])).filter(x => x != null));
       // (a box whose measure has a line in the side-by-side table opens it there; ROAS and Clicks have none)
       return `<div class="adx-box${tSideHas(b.k) ? '' : ' adx-static'}" style="--c:var(--adx-${b.c})" data-k="${b.k}"${tSideHas(b.k) ? ` role="button" tabindex="0" aria-label="${esc(b.n)}: show it beside the days before"` : ''}>`
         + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(b.n)}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
         + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b><span class="adx-chg">${pill}${r.ad && v != null ? spOnly : ''}</span></div>`
-        + `<div class="adx-note" title="${esc(beNote ? beNote + ' · ' + note : note)}">${beNote ? esc(beNote) : cap}</div>${soon}${spark(pts.map(k => r.get(agg[k])).filter(x => x != null))}</div>`;
+        + `<div class="adx-note" title="${esc(beNote ? beNote + ' · ' + note : note)}">${beNote ? esc(beNote) : cap}</div>${soon}${foot}</div>`;
     };
     const head = $('tKpis').querySelector('.kpihead');
     const name = head && head.querySelector('.kpiname'), when = head && head.querySelector('.kpiwhen');
@@ -966,7 +968,8 @@ const ADSX = (() => {
     let queued = false;
     RO = new ResizeObserver(() => {
       const w = $('tCharts').clientWidth;
-      if (!w || Math.abs(w - RO_W) < 4 || queued || !LAST) return;
+      if (!w) { RO_W = 0; return; }                  // out of sight (its fold is closed): drawn again when it is back, whatever its width
+      if (Math.abs(w - RO_W) < 4 || queued || !LAST) return;
       queued = true;
       requestAnimationFrame(() => {
         queued = false;
@@ -1382,7 +1385,9 @@ const ADSX = (() => {
     paintBoxes(a);
     // --- Recommendation (ads/ads-health.js): ACoS and stock suggestions on the same 30 days, ranked ---
     try { ADSH.draw(); } catch (e) { fail('tHealth', e); }
-    // --- the two charts ---
+    // --- Sales by day, Do first and Ad types (ads/ads-cards.js) ---
+    try { ovcDraw(a); } catch (e) { console.warn('[ads-charts]', 'ovcDraw', e); }
+    // --- the two charts (in the page's "More charts" fold: closed they have no width, and the ResizeObserver draws them once it opens) ---
     try {
       show('tCharts', a.keys.length > 0);
       if (a.keys.length) {
@@ -1449,5 +1454,5 @@ const ADSX = (() => {
   // Are the campaigns or the sessions still being read? (ads-loading.js adsBusy)
   const busy = () => CAMP.st === 'loading' || SESS.st === 'loading';
 
-  return { draw, busy, preload: startLoad, campsIn, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp, leave };
+  return { draw, band: BAND, busy, preload: startLoad, campsIn, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp, leave };
 })();
