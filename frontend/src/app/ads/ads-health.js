@@ -688,7 +688,8 @@ const ADSH = (() => {
     if (noAg || !tgtIn) notRun('raise', NAME_R, noAg || 'wait');
     else if (!HS.stock) notRun('raise', NAME_R, stockWait ? 'wait' : noStock);
     else {
-      const grow = judged.filter(r => atgIs(r.acos, bandOf(r.brand)) === 'low').map(r => {
+      // (r.be: its products' unit costs are known. Then their own target counts too, where it is lower than the brand's)
+      const grow = judged.filter(r => atgIs(r.acos, bandOf(r.brand)) === 'low' && (!(r.be > 0) || atgRoom(r.acos, r.brand, r.tgt))).map(r => {
         const s = campStock[r.brand + '|' + r.cid] || [];
         const known = s.filter(x => x.st != null), days = known.filter(x => x.days != null).map(x => x.days);
         return Object.assign({ known: known.length, out: known.some(x => x.st <= 0), minDays: days.length ? Math.min(...days) : null }, r);
@@ -719,7 +720,7 @@ const ADSH = (() => {
       const list = agRows.filter(x => {
         if (!x.st || x.st === 'E' || x.st === 'A' || x.st === '?' || !(x.o >= 3) || !(x.s > 0) || !x.a) return false;
         const st = stockOf(x), d = daysOf(x, st);
-        return x.sp / x.s * 100 <= bandOf(x.brand).high && st > 0 && (d == null || d >= LOW_COVER);
+        return atgIs(x.sp / x.s * 100, bandOf(x.brand)) !== 'high' && st > 0 && (d == null || d >= LOW_COVER);
       }).sort((p, q) => q.s - p.s);
       if (!list.length) out.push({ id: 'resume', name: NAME_A, st: 'pass' });
       else {
@@ -1757,7 +1758,8 @@ function adshXlSpec() {
     sheets.push(pkSheet('Campaign performance', [['Campaign', 'text', r => r.name || r.cid], ['State', 'text', adshCpState], ['Brand', 'text', r => brandOf(r.brand)],
       ['Campaign ID', 'text', r => adshId(r.cid)], ['Verdict', 'text', r => X.verdict(r).t], ['ACoS', 'pct', r => r.acos], ['Spend', 'money', r => r.sp],
       ['Ad sales', 'money', r => r.s], ['Orders', 'int', r => Math.round(r.o)], ['Clicks', 'int', r => r.cl], ['CPC', 'money', r => (r.cl > 0 ? r.sp / r.cl : null)],
-      ['CVR', 'pct', r => (r.cl > 0 ? r.o / r.cl * 100 : null)], ['Target ACoS', 'pct', r => (r.be != null && r.be > 0 ? r.tgt : null)],
+      ['CVR', 'pct', r => (r.cl > 0 ? r.o / r.cl * 100 : null)], ['Target ACoS', 'pct', r => (atgOf(r.brand).set ? atgOf(r.brand).high : null)],   // the one Verdict goes by
+      ['Target ACoS from unit costs', 'pct', r => (r.be != null && r.be > 0 ? r.tgt : null)],
       ['Break-even ACoS', 'pct', r => (r.be != null && r.be > 0 ? r.be : null)], ['Left after ads', 'money', r => r.profit],
       ['Launch, ranking or seasonal', 'text', r => (r.invest ? 'yes' : null)], ['Products', 'int', r => r.prods.length], ['Products with a unit cost', 'int', r => r.nCost],
       ['FBA stock (tightest SKU)', 'int', r => { const s = X.stock(r); return s ? s.st : null; }], ['Days left', 'int', r => adshDays(X.stock(r))],

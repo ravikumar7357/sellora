@@ -368,7 +368,7 @@ const ADSX = (() => {
       const beNote = b.k === 'acos' && CAMP.pbe
         ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
       const band = b.k === 'acos' && atgReady() ? bandIn(keys[0], tKeyEnd(keys[keys.length - 1])) : null;
-      const hot = v != null && (band ? v > band.high : !!b.bad && v > b.bad);
+      const hot = v != null && (band ? atgIs(v, band) === 'high' : !!b.bad && v > b.bad);
       // ACoS stands on its own line, with the good range marked, in place of the little line of its days (the plan's step 9)
       const foot = (band && adsKit(() => adsRange(v, { band, box: true }))) || spark(pts.map(k => r.get(agg[k])).filter(x => x != null));
       // (a box whose measure has a line in the side-by-side table opens it there; ROAS and Clicks have none)
@@ -1092,9 +1092,10 @@ const ADSX = (() => {
     if (!(r.s > 0)) return { k: r.o ? 'adx-none' : 'adx-crit', t: 'Spend, no sales', tip: 'It spent in the 30 days and Amazon credits it with no sale.' };
     if (r.o < MIN_ORDERS) return { k: 'adx-none', t: 'Too few orders', tip: `Fewer than ${MIN_ORDERS} orders in the 30 days — too early to judge.` };
     const band = atgOf(r.brand), own = band.set ? `, the target of ${BRAND_NAME[r.brand] || r.brand}` : '';
-    if (r.invest && r.acos > band.high) return { k: 'adx-inv', t: 'Investing', tip: 'A launch, ranking or seasonal campaign by its name — it may be meant to cost more for a while.' };
-    if (r.acos > band.high) return { k: 'adx-crit', t: 'High ACoS', tip: `ACoS over ${band.high}%${own} — lowering bids a little may help.` };
-    if (r.acos >= band.low) return { k: 'adx-good', t: 'In range', tip: `ACoS ${atgTxt(band)}, the good range.` };
+    const at = atgIs(r.acos, band);
+    if (r.invest && at === 'high') return { k: 'adx-inv', t: 'Investing', tip: 'A launch, ranking or seasonal campaign by its name — it may be meant to cost more for a while.' };
+    if (at === 'high') return { k: 'adx-crit', t: 'High ACoS', tip: `ACoS over ${band.high}%${own} — lowering bids a little may help.` };
+    if (at === 'in') return { k: 'adx-good', t: 'In range', tip: `ACoS ${atgTxt(band)}, the good range.` };
     return { k: 'adx-low', t: 'Room to grow', tip: `ACoS under ${band.low}% — a small bid increase may bring more sales, stock allowing.` };
   }
   // Is the campaign running? From the one-letter ad status of its rows (CP_STATE): any ad live → Active.
