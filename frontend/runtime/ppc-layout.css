@@ -2094,13 +2094,17 @@ html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
 html.sx-on body.sx-ads .main .atg-line{margin:-4px 2px var(--sx-gap);font-size:13px;line-height:20px;color:var(--muted)}
 html.sx-on body.sx-ads .main .atg-line.hide,html.sx-on body.sx-ads .main .atg-line:empty{display:none}
 html.sx-on body.sx-ads .main .atg-line b{font-weight:600;color:var(--ink)}
-html.sx-on body.sx-ads .main .atg-line button.atg-set{display:inline;width:auto;height:auto;min-height:0;margin:0 0 0 6px;padding:2px 4px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--brand-ink);
-  font:inherit;font-weight:600;line-height:20px;cursor:pointer}
-html.sx-on body.sx-ads .main .atg-line button.atg-set:hover{text-decoration:underline;background:none}
-html.sx-on body.sx-ads .main .atg-line button.atg-set:focus-visible{outline:none;box-shadow:var(--ring)}
-html.sx-on body.sx-ads .main .px-boxes>.atg-line{margin:0;padding:0 var(--sx-pad) 14px}
+/* the space before the button is a wide space, not a margin, so on a phone a button on a line of its own starts at the edge. ":is(…, #panePpcn)":
+ * Product Performance resets every button in its page */
+html.sx-on body.sx-ads .main .atg-sp{word-spacing:8px}
+html.sx-on :is(body.sx-ads,#panePpcn) .atg-line button.atg-set{display:inline;box-sizing:border-box;width:auto;height:auto;min-height:0;margin:0;padding:2px 0;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--brand-ink);
+  font:inherit;font-size:13px;font-weight:600;line-height:20px;cursor:pointer}
+html.sx-on :is(body.sx-ads,#panePpcn) .atg-line button.atg-set:hover{text-decoration:underline;background:none}
+html.sx-on :is(body.sx-ads,#panePpcn) .atg-line button.atg-set:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on body.sx-ads .main .px-boxes>.atg-line{margin:0;padding:10px var(--sx-pad) 14px}
+html.sx-on body.sx-ads .main #tTgt.atg-line{margin-top:-12px}
 html.sx-on body.sx-ads .main #tdyMain>.atg-line{margin:-8px 2px 14px}
 @media (max-width:760px){
-  html.sx-on body.sx-ads .main .atg-line button.atg-set{position:relative}
-  html.sx-on body.sx-ads .main .atg-line button.atg-set::after{content:"";position:absolute;inset:-10px -12px}
+  html.sx-on :is(body.sx-ads,#panePpcn) .atg-line button.atg-set{position:relative}
+  html.sx-on :is(body.sx-ads,#panePpcn) .atg-line button.atg-set::after{content:"";position:absolute;inset:-10px -12px}
 }

@@ -334,7 +334,7 @@ function atgLine(brands, costs) {
   const tip = on.length ? `Good: from ${Math.round(ATG.GROW * 100)}% of the target up to the target (${on.map(b => `${adsBrandName(b)} ${atgTxt(atgOf(b))}`).join(', ')}). Above it: too high. Under it: room to grow.`
     + (bs.length > 1 && !atgSame(bs) ? ' Totals of both brands: the two targets, weighted by each brand\'s ad sales.' : '') : '';
   return `<span class="atg"${tip ? ` title="${adsEsc(tip)}"` : ''}>${said}${adsEsc(none)}`
-    + (adsCanSt() && !lost ? ` <button type="button" class="atg-set" data-settgt="${off.length ? off[0] : on[0]}" title="Lists &amp; settings: one target for each brand, for every Advertising page">${on.length ? 'Change' : 'Set it'}</button>` : '') + '</span>';
+    + (adsCanSt() && !lost ? `<span class="atg-sp"> </span><button type="button" class="atg-set" data-settgt="${off.length ? off[0] : on[0]}" title="Lists &amp; settings: one target for each brand, for every Advertising page">${on.length ? 'Change' : 'Set it'}</button>` : '') + '</span>';
 }
 // The same line in its own place on a page (index.html).
 function atgPaint(id, brands, costs) {

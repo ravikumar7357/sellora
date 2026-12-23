@@ -26,7 +26,7 @@ CACHE.adsAsinDay = { at: CACHE.dailyAsin.at, d: Object.fromEntries(BRANDS.map(b 
     await size(1440, 1000); await open(tab, 9000);
     await until(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && /ACoS/.test(e.innerText); })()`, 20000, sel).catch(e => console.log('NOLINE', n, e.message));
     await sleep(900); await ev('window.scrollTo(0,0)'); await sleep(300);
-    put(`${tag}${n}-computer`, await shot(n, n === 'overview'));
+    put(`${tag}${n}-computer`, await shot(n));
     if (tag === '') { await theme('dark'); await sleep(300); put(`${n}-dark`, await shot(n + 'd')); }
     await size(390, 844, true); await sleep(900);
     if (tag === '') { await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'center'})`); await sleep(300); put(`${n}-phone-dark`, await shot(n + 'pd')); await theme('light'); await sleep(300); }
