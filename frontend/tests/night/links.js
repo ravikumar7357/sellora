@@ -24,7 +24,7 @@ const RUN = {
   },
   async keys() {
     const H = await boot('pr'), { ev, open } = H;
-    for (const [t, s] of [['trends', '#tTgt'], ['today', '#tdyMain .atg-line'], ['camp', '#campsTgt'], ['ppcn', '#panePpcn .atg-line'], ['st', '#stTgt'], ['ngram', '#ngTgt'], ['plc', '#plcTgt']]) {
+    for (const [t, s] of [['trends', '#tTgt'], ['today', '#tdyMain .atg-line'], ['camp', '#campsTgt'], ['ppcn', '#panePpcn .atg-line'], ['st', '#stTgt'], ['ngram', '#ngTgt'], ['plc', '#plcTgt'], ['invguard', '#igTgt']]) {
       await open(t, 9000); await sleep(1500); const g = { page: t };
       await ev(`document.querySelector('${s} .atg-set').focus()`); await K(H, 'Enter', 'Enter', 13, '\r'); g.opens = await ev(`!document.getElementById('stSet').classList.contains('hide')`); g.on = await ev(ACT); await K(H, 'Escape', 'Escape', 27); g.shut = await ev(`document.getElementById('stSet').classList.contains('hide')`); g.focusAfterEscape = await ev(ACT);
       await ev(`document.querySelector('${s} .atg-set').focus()`); await K(H, 'Enter', 'Enter', 13, '\r'); const was = await ev(`document.getElementById('stSetTgt').value`); await K(H, 'ArrowUp', 'ArrowUp', 38); g.changed = [was, await ev(`document.getElementById('stSetTgt').value`)];
