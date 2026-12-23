@@ -8,6 +8,7 @@
  *      brands: 30 days stays the window to act on.
  *   node tests/sellora-ad-windows-test.js */
 'use strict';
+require('./sellora-test-clock.js');   // the days below count back from today: no midnight while it runs
 const { setup } = require('./ppc-history-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); } };

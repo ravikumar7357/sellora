@@ -30,6 +30,13 @@ ok('…a real menu: role="menu", its items role="menuitem", the avatar says it o
 ok('no Management module: Settings and Access are only in the profile menu', !/data-grp="(management|settings|account)"/.test(html) && !/class="nav[^"]*"[^>]*>Settings</.test(html.slice(html.indexOf('id="sideNav"'), html.indexOf('</aside>'))));
 ok('the foot of the sidebar is the Light / Dark pill, no "Upload new image" card', /<div class="ldpill" id="ldPill"/.test(html) && (html.match(/class="ldbtn" data-ld="(light|dark)"/g) || []).length === 2 && !/Upload new image/i.test(html));
 ok('every module heading still names its screens (data-tabs) and controls its section', (html.match(/class="navgrp" id="grp\w+" type="button" aria-controls="sec\w+" data-grp="\w+" data-tabs="/g) || []).length >= 6);
+// THE LOGO (23 Dec 2026): the S drawn once (#selloraS), shown by the menu, the sign-in screen and the Dashboard's top bar; the tab and home-screen pictures
+const dash = read('src/app/core/dashboard.js'), use = '<use href="#selloraS"/>', png = f => { const b = fs.readFileSync(path.join(FRONT, 'public', f)); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), alpha: b[25] === 6 }; };
+ok('the logo: the S is drawn once and shown in the menu, on the sign-in screen and on the Dashboard', (html.match(/<symbol id="selloraS"/g) || []).length === 1 && html.split(use).length === 3 && dash.split(use).length === 2
+  && /<span class="brandtile"><svg[^>]*><use/.test(html) && /<div class="silogo"><svg[^>]*><use/.test(html) && !/logo-arc|logo-tip/.test(html + css + dash));
+ok('…its colours are tokens, with their own values in dark', ['--logo-1:#1C5DE2; --logo-2:#1C8BEA; --logo-ink:#07143D'].every(x => css.split(x).length === 2) && css.split('--logo-1:#1C5DE2; --logo-2:#50B3FF; --logo-ink:#E8ECF4').length === 3);
+ok('…the tab icon is see-through, the home-screen icon is not, both 180 × 180', html.includes('<link rel="icon" href="/logo.png?v=2">') && html.includes('<link rel="apple-touch-icon" href="/logo-touch.png">')
+  && JSON.stringify([png('logo.png'), png('logo-touch.png')]) === JSON.stringify([{ w: 180, h: 180, alpha: true }, { w: 180, h: 180, alpha: false }]));
 ok('the names sit in .navlbl (hidden, still read out, when folded)', (html.match(/<span class="navlbl">/g) || []).length >= 9 && css.includes(':root.sb-mini .side .navlbl{opacity:0}'));
 
 console.log('== the order the files run in ==');

@@ -29,7 +29,7 @@ let H = null;
   const shown = id => ev(`!document.getElementById(${JSON.stringify(id)}).classList.contains('hide')`);
   const open = async hash => { await send('Page.navigate', { url: 'about:blank' }); await sleep(200); await send('Page.navigate', { url: BASE + '/' + hash }); await signedIn(); await sleep(400); };
   const pages = async () => ((await send('Target.getTargets')).result || { targetInfos: [] }).targetInfos.filter(t => t.type === 'page').map(t => t.url);
-  const writes0 = () => ev('window.__FB.writes.filter(p => p !== \'history/lsync_state\').length');   // not the Listing sync's own record: it starts once an Advertising page is up (core/auth.js), so in the middle of this check
+  const writes0 = () => ev('window.__FB.writes.filter(p => !/^(history[/](lsync_state|adstoday|tasknames)$|bsrweeks[/])/.test(p)).length');   // not what the page keeps by itself on a timer, in the middle of this check: the Listing sync's record (core/auth.js), Today's list, the Action Tracker's names list, the daily BSR snapshot (30 seconds after opening)
   // UI 6 (the sidebar): the module of the screen on view is already open, and a click on an open module's heading shuts it —
   // so the Advertising module is clicked open only when it is shut
   const openAds = async () => { if (!(await ev(`document.getElementById('grpAds').classList.contains('open')`))) await click('#grpAds'); await sleep(450); };
@@ -41,6 +41,8 @@ let H = null;
   await open('#ppcn');
   await until(`!document.getElementById('panePpcn').classList.contains('hide')`, 15000, 'Product Performance shown');
   ok('#ppcn: Product Performance, its title, the address kept', (await txt('#pageTitle')) === 'Product Performance' && (await ev('location.hash')) === '#ppcn', await txt('#pageTitle'));
+  // the page writes its own weekly record a moment after it opens: counted before that was in, the last check here failed now and then
+  await until(`window.__FB.writes.includes('audit/weekly')`, 15000, 'the weekly record the page writes itself');
   const w0 = await writes0();
   await open('#st?brand=SP');
   await until(`!document.getElementById('paneSt').classList.contains('hide')`, 15000, 'Search Term Analysis shown');
