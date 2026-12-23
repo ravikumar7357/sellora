@@ -15,7 +15,7 @@
  *   page   'today' | 'st' | 'ig'; brand 'SP' | 'CPC'; label: what it was, for the list
  *   rows   Today only: the rows an action had when it was dismissed (mkHash of each, joined by a comma): it comes back when it
  *          has new ones
- * Main functions: mkLoad, mkPut, mkUndo, mkOf, mkAny, mkId, mkTxt, mkOpen (the list with its Undo buttons), mkOn. */
+ * Main functions: mkLoad, mkPut, mkUndo, mkOf, mkAny, mkId, mkTxt, mkBtnsHtml, mkOpen (the list with its Undo buttons), mkOn. */
 
 const MK_DAYS = 7;                              // how long Snooze lasts, as on Sales Alerts
 const MK_DOC = ['history', 'adsmarks'];
@@ -115,7 +115,8 @@ function mkPut(act, list) {
   list.forEach(x => {
     patch[mkId(x.page, x.key)] = [act, now, act === 'snooze' ? now + MK_DAYS * 86400000 : 0, by, x.page, x.brand || '', String(x.label || '').slice(0, 140), x.rows || ''];
   });
-  const p = mkSave(patch), n = list.length, what = n === 1 ? `“${String(list[0].say || list[0].label || '').slice(0, 60)}”` : `${n} suggestions`;
+  // (one action of Today is put away once per brand: still one thing to the person)
+  const p = mkSave(patch), names = [...new Set(list.map(x => String(x.say || x.label || '')))], what = names.length === 1 ? `“${names[0].slice(0, 60)}”` : `${names.length} suggestions`;
   mkToast(act === 'snooze' ? `${what} snoozed until ${mkDay(now + MK_DAYS * 86400000)}.` : `${what} dismissed.`, Object.keys(patch));
   return p;
 }
@@ -139,6 +140,13 @@ function mkToast(text, ids) {
   b.addEventListener('click', () => mkUndo(ids));
   ok.before(b);
 }
+
+/* ---------- the two buttons under one suggestion ----------
+ * at: the attributes that tell the page's own click handler what was pressed (act → text). In a table's narrow cell only the two
+ * pictures show (styles.css, .pkg .mk-btn), the words on hover and to a screen reader. */
+const MK_IC = { snooze: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2.5 5.5M19 3l2.5 2.5"/>', dismiss: '<path d="m6 6 12 12M18 6 6 18"/>' };
+const mkBtnsHtml = at => `<div class="mk-btns">${[['snooze', 'Snooze', `Snooze: leaves the list for ${MK_DAYS} days`], ['dismiss', 'Dismiss', 'Dismiss: leaves the list for good. Undo it under “snoozed or dismissed”']]
+  .map(([k, t, tip]) => `<button type="button" class="mk-btn" ${at(k)} title="${tip}"><svg viewBox="0 0 24 24" aria-hidden="true">${MK_IC[k]}</svg><span>${t}</span></button>`).join('')}</div>`;
 
 /* ---------- "n snoozed or dismissed · Show": the list, each with its Undo ---------- */
 const mkShowBtn = (page, n) => `<span class="mk-hid">${staInt(n)} snoozed or dismissed <button type="button" class="sta-linkbtn" data-mkshow="${page}">Show</button></span>`;

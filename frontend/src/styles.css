@@ -7567,7 +7567,7 @@
   .tdy-sec small{font-size:13px;color:var(--muted)}
   .tdy-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 16px}
   /* (the coloured edge is drawn in the card, so its border, corners and padding stay those of every Advertising card) */
-  .card.tdy-card{position:relative;overflow:hidden;display:flex;flex-direction:column;margin:0;--tdy-c:var(--act)}
+  .card.tdy-card{container-type:inline-size;position:relative;overflow:hidden;display:flex;flex-direction:column;margin:0;--tdy-c:var(--act)}
   .card.tdy-card::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:var(--tdy-c)}
   .card.tdy-card.is-hot{--tdy-c:var(--bad)}
   .card.tdy-card.is-up{--tdy-c:var(--accent)}
@@ -7586,7 +7586,9 @@
   button.tdy-tag:hover{text-decoration:underline}
   .tdy-btns{display:flex;flex-wrap:wrap;gap:8px}
   .tdy-card .tdy-btns{margin-top:auto}
-  .tdy-btns :is(button,a){display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 15px;border-radius:var(--r-pill);font-size:13.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+  /* a narrow card: the main button over the other two, never one of them alone on a line */
+  @container (max-width:314px){.tdy-card .tdy-btns .tdy-go{flex:1 0 100%}.tdy-card .tdy-btns .tdy-soft{flex:1}}
+  .tdy-btns :is(button,a){display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 13px;border-radius:var(--r-pill);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
   .tdy-btns .tdy-go,.tdy-btns a.tdy-go:hover{background:var(--brand);color:var(--on-brand)}
   .tdy-btns .tdy-go:hover:not(:disabled){filter:brightness(1.06)}
   .tdy-btns button.tdy-soft{background:var(--chip);color:var(--chip-ink);box-shadow:none}
@@ -7637,6 +7639,14 @@
   button.mk-btn{padding:3px 8px;margin:0 0 0 -8px;border-radius:var(--r-sm);background:none;color:var(--muted);font-size:12px;font-weight:600;box-shadow:none}
   button.mk-btn+button.mk-btn{margin-left:0}
   button.mk-btn:hover{background:var(--hover);color:var(--ink)}
+  .mk-btn svg{display:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #paneInvguard .ig-iact .mk-btns{margin-top:0;gap:0}
+  #paneInvguard .ig-iact button.mk-btn{margin:0}
+  /* in a table's one-line cell: the two pictures, their words on hover and to a screen reader */
+  .pkg .pkg-c .mk-btns{flex:none;flex-wrap:nowrap;gap:2px;margin:0}
+  .pkg .pkg-c .mk-btn{display:grid;place-items:center;width:26px;height:26px;margin:0;padding:0}
+  .pkg .pkg-c .mk-btn svg{display:block}
+  .pkg .pkg-c .mk-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .mk-btns small{margin:0;font-size:12px;color:var(--muted)}
   .mk-hid{color:var(--muted)}
   .mk-list{margin:0;padding:0;list-style:none}
@@ -7647,7 +7657,7 @@
   @media (max-width:1240px){.tdy-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
     .tdy-row{grid-template-columns:38px minmax(0,1fr) auto}.tdy-row .tdy-btns{grid-column:2/-1}}
   @media (max-width:760px){.tdy-cards{grid-template-columns:minmax(0,1fr)}.tdy-big{font-size:24px}.tdy-row{gap:8px 12px}
-    .tdy-row .tdy-btns{grid-column:1/-1;flex-wrap:wrap}.tdy-row.is-away{grid-template-columns:38px minmax(0,1fr)}.tdy-sec{flex-wrap:wrap}}
+    .tdy-row .tdy-btns{grid-column:1/-1;flex-wrap:wrap}.tdy-row .tdy-btns .tdy-go{flex:1 0 100%}.tdy-row .tdy-btns .tdy-soft{flex:1}.tdy-row.is-away{grid-template-columns:38px minmax(0,1fr)}.tdy-sec{flex-wrap:wrap}}
 
   /* ===== REIMBURSEMENT (24 Nov 2026, paneReimb and paneRbclaim, reimb/reimb-overview.js and reimb-claim.js; the shared dialogs in #rbDialogs) =====
      The Advertising pages' look — sta-scope, sta-barcard, sta-box, sta-tcard, sta-chip, sta-modal, the Ad Console's adx-plot —

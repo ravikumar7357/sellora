@@ -933,7 +933,7 @@
     // notes last (dataNotes). The ⋯ wears the number of changes waiting in the review list (barFill).
     const views = C.views && pick(C.views) ? fieldOf(pick(C.views), card) : null;
     (C.actions || []).forEach(s => { const f = moveTo(R, pick(s), card); if (f) f.classList.add('sx-act'); });
-    if (C.menu && C.menu.length) {
+    if ((C.menu && C.menu.length) || C.review) {
       const wrap = mk('div', 'sx-more');
       const b = btn('sx-more-btn', '<span data-sx aria-hidden="true">⋯</span><b class="sx-n hide" data-sx></b>', 'More');
       b.setAttribute('aria-haspopup', 'menu');
@@ -942,12 +942,12 @@
       menu.setAttribute('role', 'menu');
       menu.hidden = true;
       if (views) { views.classList.add('sx-views'); menu.appendChild(views); }
-      [C.review, ...C.menu].forEach(s => {
+      [C.review, ...(C.menu || [])].forEach(s => {
         const el = s && pick(s);
         if (!el) return;
         el.setAttribute('role', 'menuitem');
         menu.appendChild(el);
-        if (s === C.review) { B.review = el; menu.appendChild(sepLine()); }
+        if (s === C.review) { B.review = el; if ((C.menu || []).length) menu.appendChild(sepLine()); }
       });
       b.addEventListener('click', e => { e.stopPropagation(); popOpen(menu, b); });
       menu.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(popClose, 0); });

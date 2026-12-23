@@ -355,7 +355,6 @@ async function tdyDlgOpen(id, from) {
   const D = TDY.dlg = { a, from, C: null, busy: false, done: '' };
   tdyDlgDraw();
   $('tdyDlg').classList.remove('hide');
-  setTimeout(() => { try { $('tdyDlg').querySelector('.sta-x').focus(); } catch (e) { /* no focus in a test */ } }, 0);
   if (!a.K.file) { D.C = { go: [], no: [] }; tdyDlgDraw(); return; }
   await new Promise(r => setTimeout(r, 0));   // the dialog first, then the work
   let C;
@@ -373,6 +372,9 @@ function tdyDlgClose() {
 function tdyDlgDraw() {
   const D = TDY.dlg;
   if (!D) return;
+  // drawn anew: the button in use keeps the focus, else the window does (✕), so the keyboard never falls out of it
+  const el = $('tdyDlg'), act = document.activeElement, had = act && el.contains(act) ? [...(act.attributes || [])].find(x => /^data-tdy/.test(x.name)) : null;
+  setTimeout(() => { try { if (!el.contains(document.activeElement)) ((had && el.querySelector(`[${had.name}="${had.value}"]:not([disabled])`)) || el.querySelector('.sta-x')).focus({ preventScroll: true }); } catch (e) { /* no focus in a test */ } }, 0);
   const a = D.a, C = D.C, on = C ? C.go.filter(x => x.on).length : 0, rows = a.rows.slice(0, 300);
   const [tab, q] = a.K.go(TDY.brand === 'ALL' ? '' : TDY.brand), page = adsKit(() => TAB_OK(tab)) ? tab : '';
   const openBtn = page ? `<a class="ghost tdy-openp" href="${staEsc(pkHref(tab, q))}">Open ${staEsc(TAB_TITLE[tab].replace(/^Advertising · /, ''))}</a>` : '';

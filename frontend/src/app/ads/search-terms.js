@@ -2325,8 +2325,8 @@ function staStBar(L) {
 const staMarkUp = r => r.cat === 'scale' || /^(raise|exact|asinT)$/.test(r.next || '');
 const staMarkKey = r => r.key + '|' + (staMarkUp(r) ? 'up' : 'down');
 const staMarkOf = r => (mkAny() && r && r.key ? mkOf('st', staMarkKey(r)) : null);
-// Can this row be put away: it carries a suggestion, or it is listed as one?
-const staMarkCan = r => !!r.key && r.status !== 'In review' && r.status !== 'Negated' && !!(r.act || r.next || (r.cat && r.cat !== 'check'));
+// Can this row be put away: it carries a suggestion, or it is listed as one (not a term that is only being watched)?
+const staMarkCan = r => !!r.key && r.status !== 'In review' && r.status !== 'Negated' && !!(r.act || r.next || /^(burn|scale|paths)$/.test(r.cat || ''));
 let STA_HID = 0;   // suggestions of the view on screen that are put away
 function staMarksOut(L) {
   STA_HID = 0;
@@ -2341,9 +2341,7 @@ function staMarksOut(L) {
 // "Snooze" and "Dismiss" under a row's next step; for one that is put away: by whom, until when, and Undo.
 function staMarkBtns(r) {
   if (!staMarkCan(r)) return '';
-  const k = staEsc(r.key);
-  return `<div class="mk-btns"><button type="button" class="mk-btn" data-act="mk-snooze" data-k="${k}" title="Leaves the list for ${MK_DAYS} days">Snooze</button>`
-    + `<button type="button" class="mk-btn" data-act="mk-dismiss" data-k="${k}" title="Leaves the list for good. Undo it under “snoozed or dismissed”">Dismiss</button></div>`;
+  return mkBtnsHtml(act => `data-act="mk-${act}" data-k="${staEsc(r.key)}"`);
 }
 // Put the rows away (snooze, dismiss), and say it with an Undo.
 function staMarkRows(rows, act) {
