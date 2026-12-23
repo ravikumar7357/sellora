@@ -1411,7 +1411,7 @@ function staVerdict(r, info) {
     if (r.chance < STA.NEG_CHANCE && info.settled) r.next = 'neg';
     else {
       r.soft = true;
-      r.softNote = !info.settled ? (info.softWhy || 'From the 30-day report (the settled one is missing): its last 7 days\' sales are not all in, so no negative yet')
+      r.softNote = !info.settled ? (info.softWhy || 'From the 30-day report (the final figures are missing): its last 7 days\' sales are not all in, so no negative yet')
         : `Not yet sure enough for a negative (about ${staNeed(r.rate.p, r.c, STA.NEG_CHANCE)} more clicks)`;
       r.next = g && r.kw ? 'reduce' : null;
       if (r.next) r.protectNote = r.softNote + ' — a lower bid on its keyword meanwhile';
@@ -1490,8 +1490,8 @@ function staVerdict(r, info) {
     r.routing = true;
   }
   const prov = r.group && r.group.provisional;
-  if (r.role === 'lead') b.push([prov ? 'Lead path · provisional' : 'Lead path', 'info', prov ? 'No unit cost, so not proven profitable: of this product\'s paths for this term, this one has the lowest ACoS with 3+ orders.' : 'Of this product\'s paths for this term, this one sells it best.']);
-  else if (r.role === 'other') b.push([prov ? 'Competing path · provisional' : 'Competing path', 'info', `The lead path sells it at ${staPct(r.leadAcos)} ACoS${prov ? ' (provisional: no unit cost to prove it profitable)' : ''}.`]);
+  if (r.role === 'lead') b.push([prov ? 'Lead path · to confirm' : 'Lead path', 'info', prov ? 'No unit cost, so not proven profitable: of this product\'s paths for this term, this one has the lowest ACoS with 3+ orders.' : 'Of this product\'s paths for this term, this one sells it best.']);
+  else if (r.role === 'other') b.push([prov ? 'Competing path · to confirm' : 'Competing path', 'info', `The lead path sells it at ${staPct(r.leadAcos)} ACoS${prov ? ' (to confirm: no unit cost to prove it profitable)' : ''}.`]);
   // --- 4. what protects it: no negative on a protected term (a main keyword only on a weaker path whose lead is its own exact) ---
   if (r.next === 'neg' || r.next === 'pause') {
     const mainOk = r.main && !r.noNeg && r.routing && r.group && r.group.lead.own;
@@ -1522,7 +1522,7 @@ function staVerdict(r, info) {
   // No negative of any kind from the 30-day fallback window (its last 7 days' sales are not all in yet).
   if (!info.settled && (r.next === 'neg' || r.next === 'pause' || r.next === 'iso')) {
     r.next = null;
-    r.hold = info.softWhy || 'Negatives wait for the settled report (this is the 30-day one: its last 7 days\' sales are not all in)';
+    r.hold = info.softWhy || 'Negatives wait for the final figures (this is the 30-day report: its last 7 days\' sales are not all in)';
   }
   if (r.next === 'reduce' || r.next === 'raise') {
     if (!g) { r.next = r.next === 'reduce' && !r.noNeg && !r.main && !r.soft ? 'neg' : null; if (!r.next) r.hold = r.softNote || "Amazon didn't report which target caught this term"; }
@@ -2007,7 +2007,7 @@ function staWinNote(id, M, pg) {
   el.classList.remove('hide');
   el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
     + `<div><b>${k === '7' ? 'Last 7 days' : staWinDef(k).t}${x.from ? ', ' + staEsc(staRange(x.from, x.to)) : ''}: ${k === '7' ? 'sales still coming in' : 'its last days\' sales are not all in'}.</b> `
-    + `A click from the last few days can still turn into an order, so Sellora suggests no negative and no pause from this window${pg === 'ng' ? ' (Waste patterns wait)' : ''}, a lower bid at most. `
+    + `A click from the last few days can still turn into an order, so Sellora suggests no negative and no pause from this window${pg === 'ng' ? ' (Burning Money patterns wait)' : ''}, a lower bid at most. `
     + '<button type="button" class="sta-linkbtn" data-win="30">Switch to ' + STA_WIN30 + '</button> to act on them.</div>';
 }
 // A list's choices, from the rows of the brands in view — the search terms (counted, with their spend) and the keywords and
@@ -2219,10 +2219,10 @@ const STA_TH_TIPS = {
   'N-gram': 'A 1-, 2- or 3-word sequence held by two or more search terms.',
   'Verdict': 'What Sellora makes of it. "How Sellora decides" has every rule with its numbers.',
   'Verdict · evidence': 'What Sellora makes of it, and the figures that say so. "How Sellora decides" has every rule.',
-  'Classification': 'Waste, Winner, Mixed or Needs data, from the rules in "How Sellora decides".',
+  'Classification': 'Burning Money, Worth Scaling, Mixed or Needs data, from the rules in "How Sellora decides".',
   'Next step': 'The one change Sellora suggests, or why there is none. Nothing changes at Amazon until a change is approved and its bulk file uploaded.',
   'Spend': 'Ad spend in the window picked.', 'Ad spend': 'Ad spend in the window picked.',
-  'Sales': 'Ad sales Amazon credits to these clicks (7-day attribution with the settled and 7-day reports).', 'Ad sales': 'Ad sales Amazon credits to these clicks.',
+  'Sales': 'Ad sales Amazon credits to these clicks (sales within 7 days of the click).', 'Ad sales': 'Ad sales Amazon credits to these clicks.',
   'ACoS': 'Ad spend ÷ ad sales.', 'ROAS': 'Ad sales ÷ ad spend.', 'Orders': 'Orders Amazon credits to these clicks.', 'Clicks': 'Clicks in the window picked.',
   'CVR': 'Conversion rate: orders ÷ clicks.', 'CPC': 'Cost per click: spend ÷ clicks.', 'Impr.': 'Impressions: how often the ad was shown.',
   'Path': 'The campaign, ad group and keyword or target that caught the search term.', 'Path · campaign and target': 'The campaign, ad group and keyword or target that caught the search term.',
@@ -2453,12 +2453,12 @@ function staActBar(rows) {
   const unit = staViewUnit(), termRows = unit === ADS_UNITS.rows;
   const money = ST_VIEW === 'burn' && termRows ? staBurnSum(rows) : null;
   const $of = k => (!money ? '' : ` · ${staMoney0(k ? (money.by[k] || { sp: 0 }).sp : money.sp)}`);
-  const chip = (k, t, c) => `<button type="button" class="sta-chip${ST_ACT === k ? ' on' : ''}${k ? ' a-' + k : ''}" data-a="${k}" aria-pressed="${ST_ACT === k}" title="${staEsc(`${staInt(c)} ${unit}${money ? ', ' + staMoney0(k ? (money.by[k] || { sp: 0 }).sp : money.sp) + ' of Burning money' : ''}`)}">${t}<span>${staInt(c)}${$of(k)}</span></button>`;
+  const chip = (k, t, c) => `<button type="button" class="sta-chip${ST_ACT === k ? ' on' : ''}${k ? ' a-' + k : ''}" data-a="${k}" aria-pressed="${ST_ACT === k}" title="${staEsc(`${staInt(c)} ${unit}${money ? ', ' + staMoney0(k ? (money.by[k] || { sp: 0 }).sp : money.sp) + ' of Burning Money' : ''}`)}">${t}<span>${staInt(c)}${$of(k)}</span></button>`;
   const shown = ST_ACT ? rows.filter(r => staActOf(r) === ST_ACT) : [];
   const tick = shown.filter(staCanTick);
   const allOn = tick.length && tick.every(r => ST_SEL.has(r.key));
-  const lbl = money ? 'Counts and the money burned, by next step: together they are Burning money\'s figure'
-    : ST_VIEW === 'burn' ? `Counts of ${unit} by next step — not the box's term rows, and no $: their own spend is not Burning money` : 'Counts by next step';
+  const lbl = money ? 'Counts and the money burned, by next step: together they are Burning Money\'s figure'
+    : ST_VIEW === 'burn' ? `Counts of ${unit} by next step — not the box's term rows, and no $: their own spend is not Burning Money` : 'Counts by next step';
   bar.innerHTML = `<span class="sta-actl" title="${staEsc(lbl)}">Next step · ${staEsc(unit)}${ST_VIEW === 'burn' && !termRows ? ' <small class="sta-dash">(not term rows)</small>' : ''}</span>` + chip('', 'All', rows.length) + STA_ACTS.filter(([k]) => n[k]).map(([k, t]) => chip(k, t, n[k])).join('')
     + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} all ${staInt(tick.length)}${tick.length > ST_SIZE ? ' (every page)' : ''}</button>` : '');
   STA_ACTSHOWN = tick;
@@ -2580,8 +2580,8 @@ function staDataLine(M) {
   } else if (M.settled) {
     const x = M.brands.map(b => h[b]).find(y => y && y.from) || {};
     const rw = ST.rec ? M.brands.map(b => ST.rec.d && ST.rec.d[b]).find(y => y && y.from) || ST.rec : null;
-    add(`Judged on <b>settled clicks${x.from ? ', ' + staEsc(staShortDay(x.from)) + ' – ' + staEsc(staShortDay(x.to)) : ''}</b>, with 7-day sales as in the Ads console.`
-      + (rw ? ` The last 7 days${rw.from ? ' (' + staEsc(staShortDay(rw.from)) + ' – ' + staEsc(staShortDay(rw.to)) + ')' : ''} show under the figures in Burning money and are not counted.` : ''));
+    add(`Judged on <b>final figures${x.from ? ', ' + staEsc(staShortDay(x.from)) + ' – ' + staEsc(staShortDay(x.to)) : ''}</b>, with 7-day sales as in the Ads console.`
+      + (rw ? ` The last 7 days${rw.from ? ' (' + staEsc(staShortDay(rw.from)) + ' – ' + staEsc(staShortDay(rw.to)) + ')' : ''} show under the figures in Burning Money and are not counted.` : ''));
     // The two windows should meet (settled ends the day before the last 7 days begin). When one report is from an older
     // run they don't, and the days between are in neither (18 Nov audit): say which, and why.
     if (rw && rw.from && x.to) {
@@ -2590,9 +2590,9 @@ function staDataLine(M) {
       if (gap > 0) {
         const days = [];
         for (let i = 1; i <= Math.min(gap, 3); i++) days.push(staShortDay(new Date(d0 + i * 86400000).toISOString()));
-        add(`<span class="sta-bad">${staEsc(days.join(', '))}${gap > 3 ? ` and ${gap - 3} more` : ''} ${gap === 1 ? 'is' : 'are'} in neither window: the settled report is from an earlier day's run than the last 7 days, so it ends before they begin. They meet again once the next settled report lands.</span>`, 'warn');
+        add(`<span class="sta-bad">${staEsc(days.join(', '))}${gap > 3 ? ` and ${gap - 3} more` : ''} ${gap === 1 ? 'is' : 'are'} in neither window: the report with final figures is from an earlier day's run than the last 7 days, so it ends before they begin. They meet again once the next one lands.</span>`, 'warn');
       } else if (gap < 0) {
-        add(`<span class="sta-dash">The last 7 days overlap the settled window by ${-gap} day${gap === -1 ? '' : 's'} (reports from different runs); only the settled days are judged.</span>`);
+        add(`<span class="sta-dash">The last 7 days overlap the days with final figures by ${-gap} day${gap === -1 ? '' : 's'} (reports from different runs); only the days with final figures are judged.</span>`);
       }
     }
   } else {
@@ -2659,7 +2659,7 @@ function staSrcState() {
     return `<span class="sta-ok">✓ ${label} ${staEsc(at)}</span>`;
   };
   const parts = [one(['srchTerm', 'targeting', 'adGroup'], 'nightly search terms'), one(['adEntities'], 'IDs, bids, negatives'),
-    one(['stSettled', 'tgtSettled'], '7-day settled reports'), one(['stRecent', 'tgtRecent'], 'last 7 days')]
+    one(['stSettled', 'tgtSettled'], 'final figures'), one(['stRecent', 'tgtRecent'], 'last 7 days')]
     // The 14- and 60-day reports only once they are there (until then the window switch says "coming soon").
     .concat([['stD14', 'tgtD14', '14 days'], ['stD60', 'tgtD60', '60 days']].map(([s, t, label]) => (src[s] && src[s].ok ? one([s, t], label) : '')))
     .filter(Boolean);
@@ -2755,9 +2755,9 @@ function staParts(L) {
   $('stParts').innerHTML = card('term', 'var(--brand)', '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 'Search terms', 'What shoppers typed',
     'What shoppers typed before they clicked your ad. Here you add negatives, and new exact keywords.',
     four(F.term, F.on ? 'the listed search terms your filters leave' : 'every search term, the small ones included')
-      + fig('Money at stake', money(stake.firm), 'Spend Sellora suggests stopping or moving, each search term counted once: the larger of its Burning money and its Competing paths overlap cost, so the boxes below add up to more.'
-        + (stake.prov >= 1 ? ` The ${staMoney0(stake.prov)} beside it is overlap cost against a provisional lead: it firms up once a unit cost or a target ACoS is set.` : ''),
-        adsKit(() => pkStakeChips(stake.prov, F.term.small)), 'sta-stake'),
+      + fig('Potential Budget Recovery', money(stake.firm), 'Spend Sellora suggests stopping or moving, each search term counted once: the larger of its Burning Money and its Competing Paths overlap cost, so the boxes below add up to more.'
+        + (stake.prov >= 1 ? ` The ${staMoney0(stake.prov)} beside it is overlap cost against a lead path still to confirm: a unit cost or a target ACoS settles it.` : ''),
+        adsStakeChips(stake.prov, F.term.small), 'sta-stake'),
     `${n(F.term.nT, 'search term', 'search terms')} · ${n(act.rows, 'suggestion', 'suggestions')}`)
     + card('tgt', 'var(--accent)', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>', 'Targeting', 'Keywords and product targets you bid on',
       'What you bid on: your keywords, product targets and Amazon\'s auto targets. Here you change bids, and pause.',
@@ -2787,7 +2787,7 @@ function staSummary(L) {
       if (r.os != null) { own.n++; own.s += r.os || 0; own.all += r.s || 0; }
     });
     html = part('Branded', br, 'Search terms holding a brand term from Lists & settings') + part('Non-branded', nb, 'Listed search terms without a brand term')
-      + (F.term.small > 0 ? `<span title="Fewer than 3 clicks and no order: too small to list one by one. Their recurring words are in Burning money, By word."><b>Small terms, not listed</b> ${staMoney0(F.term.small)} spend · ${staInt(F.term.smallN)} terms, no orders</span>` : '')
+      + (F.term.small > 0 ? `<span title="Fewer than 3 clicks and no order: too small to list one by one. Their recurring words are in Burning Money, By word."><b>Small terms, not listed</b> ${staMoney0(F.term.small)} spend · ${staInt(F.term.smallN)} terms, no orders</span>` : '')
       + (lk.n ? `<span class="sta-bad">${staInt(lk.n)} brand term${lk.n === 1 ? '' : 's'} paid for outside brand campaigns · ${staMoney0(lk.sp)}</span><button type="button" class="sta-btn dim sm" data-leaks="1">Show them</button>`
         : `<span class="sta-dash">${F.on ? 'No brand leaks among these terms' : 'No brand leaks: brand searches run only in brand campaigns'}</span>`)
       + two + (F.on ? '<span class="sta-dash">The small terms (fewer than 3 clicks and no order) are kept only as a total per brand, so they cannot be searched or filtered: they are left out here.</span>' : '')
@@ -2841,7 +2841,7 @@ function staBoxes(L) {
     waste: 'Keywords and targets with no sale, above break-even, or converting at under half the usual rate. The figure is their own money burned. The Search terms card counts the same spend term by term, so never add the two.',
     tscale: 'Keywords and targets selling well under their target ACoS, with enough orders and stock for a higher bid.',
     new: 'Campaigns, ad groups, keywords and targets in their first 30 days (launch campaigns: their first 60). Watched, not judged yet.',
-    burn: 'Term rows (a search term in one ad group) spending with no sale, above break-even, or converting at under half the usual rate. The figure is the money burned: spend with no sale, or spend above what break-even allows. The next-step chips of Burning money add up to it, and Plan my moves starts from it.',
+    burn: 'Term rows (a search term in one ad group) spending with no sale, above break-even, or converting at under half the usual rate. The figure is the money burned: spend with no sale, or spend above what break-even allows. The next-step chips of Burning Money add up to it, and Plan my moves starts from it.',
     scale: 'Term rows selling under their campaign\'s target ACoS with room to grow, or selling well without their own exact keyword yet.',
     paths: 'The same search term reaching the same product through two or more keywords or targets. Overlap cost: what the weaker paths spent above the lead path\'s ACoS.',
     rl: 'Changes picked here, waiting to be approved and downloaded as an Amazon bulk file. Nothing changes at Amazon until then.',
@@ -2868,27 +2868,27 @@ function staBoxes(L) {
     : (scN ? `${staInt(scN)} selling under target with room to grow` : '') + (scN && scB ? ', ' : '')
       + (scB ? `${staInt(scB)} brand term${scB === 1 ? '' : 's'} well under the ${STA.BRAND_TGT}% brand limit` : '') + (exact ? ` · ${staInt(exact)} not their own keyword yet` : '') + '.';
   const pathsQ = `One product reached through several targets · ${staMoney0(excess)} of overlap cost`
-    + (provEx >= 1 ? (provEx >= excess - 0.5 ? ', all provisional (no unit cost or target)' : `, ${staMoney0(provEx)} of it provisional`) : '') + '.';
+    + (provEx >= 1 ? (provEx >= excess - 0.5 ? ', all to confirm (no unit cost or target)' : `, ${staMoney0(provEx)} of it to confirm`) : '') + '.';
   const open = ST_RL.items.filter(x => x.status === 'review' || x.status === 'approved');
   const appr = open.filter(x => x.status === 'approved').length;
   const sc = adsScope(L.M, (L.V || staView(L.M)).on || L.narrow ? 'filtered' : '');
-  const why = adsKit(() => pkWhyI('sta-burn', () => adsBurnWhyHtml(($('stBrand') || {}).value || 'ALL'), 'Why this differs from N-Gram\'s Waste'));
+  const why = adsKit(() => pkWhyI('sta-burn', () => adsBurnWhyHtml(($('stBrand') || {}).value || 'ALL'), 'Why this differs from N-Gram\'s Burning Money'));
   const rlBox = box('rl', 'var(--violet-ink)', 'Review list', staInt(open.length), 'waiting',
     appr ? `${staInt(appr)} approved, ready for the bulk file.` : 'Approve, then download as an Amazon bulk file.', 'Open the review list');
   if (ST_PART === 'tgt') {
     const lost = L.burnTgt.filter(g => g.cat === 'burn'), nk = k => lost.filter(g => g.kind === k).length, up = L.scaleTgt, ready = up.filter(staTgtAct).length, fresh = staNewRows(L);
     const q = [[nk('none'), 'with no sales'], [nk('loss'), 'over 100% ACoS'], [nk('be'), 'above break-even'], [nk('poor'), 'converting poorly']].filter(x => x[0]).map(x => `${staInt(x[0])} ${x[1]}`).join(', ');
     const kt = c => (c === 1 ? 'target' : 'targets');   // (keywords are targets too: the card's name)
-    $('stBoxes').innerHTML = box('waste', 'var(--bad)', 'Burning money', staMoney0(lost.reduce((t, g) => t + (g.burned || 0), 0)), `on ${staInt(lost.length)} ${kt(lost.length)}`, q ? q + '.' : 'None is losing money here.', 'Lower bids and pauses', sc)
-      + box('tscale', 'var(--accent)', 'Worth scaling', staInt(up.length), kt(up.length), up.length ? `${staInt(ready)} ready for a higher bid.` : staNoTarget() ? 'Needs a unit cost or a target ACoS to judge what sells under target.' : 'Nothing selling well enough under target yet.', 'Raise bids')
+    $('stBoxes').innerHTML = box('waste', 'var(--bad)', 'Burning Money', staMoney0(lost.reduce((t, g) => t + (g.burned || 0), 0)), `on ${staInt(lost.length)} ${kt(lost.length)}`, q ? q + '.' : 'None is losing money here.', 'Reduce / Pause', sc)
+      + box('tscale', 'var(--accent)', 'Worth Scaling', staInt(up.length), kt(up.length), up.length ? `${staInt(ready)} ready for a higher bid.` : staNoTarget() ? 'Needs a unit cost or a target ACoS to judge what sells under target.' : 'Nothing selling well enough under target yet.', 'Scale Up')
       + box('new', 'var(--brand)', 'New', staInt(fresh.length), 'just started', 'Watched, not judged yet.', 'See how they start') + rlBox;
     return;
   }
   $('stBoxes').innerHTML =
-    box('burn', 'var(--bad)', 'Burning money', staMoney0(burned), `on ${staInt(L.burn.length)} term row${L.burn.length === 1 ? '' : 's'}`,
-      burnQ, 'Negatives and lower bids', sc + why)
-    + box('scale', 'var(--accent)', 'Worth scaling', staInt(L.scale.length), `term row${L.scale.length === 1 ? '' : 's'}`, scaleQ, 'Raise bids, add as exact')
-    + box('paths', 'var(--brand)', 'Competing paths', staInt(L.groups.length), 'search terms (one per product)', pathsQ, provEx >= 1 ? 'Keep the lead path (provisional)' : 'Keep the lead path', sc)
+    box('burn', 'var(--bad)', 'Burning Money', staMoney0(burned), `on ${staInt(L.burn.length)} term row${L.burn.length === 1 ? '' : 's'}`,
+      burnQ, 'Reduce / Pause', sc + why)
+    + box('scale', 'var(--accent)', 'Worth Scaling', staInt(L.scale.length), `term row${L.scale.length === 1 ? '' : 's'}`, scaleQ, 'Scale Up')
+    + box('paths', 'var(--brand)', 'Competing Paths', staInt(L.groups.length), 'search terms (one per product)', pathsQ, 'Consolidate Overlaps', sc)
     + rlBox + staSmallLine(staSmall(L), burned);
 }
 // The small terms' own line, right under Burning money: their spend is not judged yet, so the alarm is not the whole waste.
@@ -2896,9 +2896,9 @@ function staSmallLine(s, burned) {
   if (s.on) return '<div class="sta-smallline" role="note"><b>Small terms:</b> kept only as a total per brand, so left out under a search or filter — not judged yet (needs per-campaign clicks from the backend).</div>';
   if (!(s.sp >= 1)) return '';
   const pct = s.ad > 0 ? ` (${staPct(s.sp / s.ad * 100)} of ad spend)` : '';
-  return `<div class="sta-smallline" role="note" title="Search terms with fewer than 3 clicks and no order. The backend keeps them only as a total per brand, without their clicks per campaign, so no verdict can be drawn for them. Their recurring words are in Burning money → By word.">`
+  return `<div class="sta-smallline" role="note" title="Search terms with fewer than 3 clicks and no order. The backend keeps them only as a total per brand, without their clicks per campaign, so no verdict can be drawn for them. Their recurring words are in Burning Money → By word.">`
     + `<b>Small terms: ${staMoney0(s.sp)}</b>${pct} on ${staInt(s.n)} search term${s.n === 1 ? '' : 's'} — <b>not judged yet</b>: needs per-campaign clicks from the backend. `
-    + `Not in Burning money's ${staMoney0(burned)}.</div>`;
+    + `Not in Burning Money's ${staMoney0(burned)}.</div>`;
 }
 
 // The view's title and sub-line.
@@ -3196,16 +3196,16 @@ function staDrawPaths(L) {
   ST_LAST = groups;
   const page = staPage(groups);
   staHead('Which paths compete for the same search term?', `${staInt(groups.length)} terms reach the same product through more than one target. The lead path has ${STA.LEAD_ORDERS}+ orders and sells under break-even at the lowest ACoS;`
-    + ' a path doing as well as the lead is left alone.' + (L.M.overlap ? ` ${staInt(L.M.overlap)} more terms reach different products — shown in All terms, not changed here.` : ''));
+    + ' a path doing as well as the lead is left alone.' + (L.M.overlap ? ` ${staInt(L.M.overlap)} more terms reach different products — shown in All Terms, not changed here.` : ''));
   let html = '';
   page.forEach(g => {
     const ps = g.shown;
     const sum = ps.filter(r => r.role === 'other').reduce((t, r) => t + (r.excess || 0), 0);
     html += `<tr class="grp"><td colspan="9" class="sta-grp"><b>"${staEsc(g.term)}"</b><span>${staInt(g.paths.length)} paths · ${staInt(g.campaigns)} campaign${g.campaigns === 1 ? '' : 's'} · ${staEsc(staBrandName(g.brand))}`
-      + ` · ${staAsinA((g.lead.parents[0] || g.lead.asins[0] || '').toUpperCase())} · overlap cost <em>${staMoney(sum)}</em>${g.provisional ? ' · <b class="sta-prov" title="No unit cost for this product: the lead is the lowest ACoS with 3+ orders, not proven profitable">provisional lead</b>' : ''}</span></td></tr>`;
+      + ` · ${staAsinA((g.lead.parents[0] || g.lead.asins[0] || '').toUpperCase())} · overlap cost <em>${staMoney(sum)}</em>${g.provisional ? ' · <b class="sta-prov" title="No unit cost for this product: the lead is the lowest ACoS with 3+ orders, not proven profitable">lead to confirm</b>' : ''}</span></td></tr>`;
     ps.forEach(r => {
       const lead = r.role === 'lead', fine = r.role === 'fine';
-      const txt = lead ? `Keep: sells it best for this product (${staInt(r.o)} orders at ${staPct(r.acos)}${r.own ? ', its own exact keyword' : ''})${g.provisional ? ' — provisional, no unit cost to prove it profitable' : ''}.`
+      const txt = lead ? `Keep: sells it best for this product (${staInt(r.o)} orders at ${staPct(r.acos)}${r.own ? ', its own exact keyword' : ''})${g.provisional ? ' — to confirm, no unit cost to prove it profitable' : ''}.`
         : fine ? 'Also fine: sells it as well as the lead — left alone.'
           : r.next === 'pause' ? 'A second exact keyword for the same product: pause this one so the lead takes it.'
             : r.next === 'neg' ? `${r.asin ? 'Negative ASIN target' : 'Negative exact'} at ${r.pathLevel === 'ag' ? 'ad-group' : 'campaign'} level here${r.pathLevel === 'ag' && !r.asin ? ' (the lead is in the same campaign)' : ''}, so the term goes through the lead path.`
@@ -3219,7 +3219,7 @@ function staDrawPaths(L) {
   $('stTable').innerHTML = `<thead><tr><th class="sta-stick">Role</th><th>Path</th><th class="num">Spend</th><th class="num">Orders</th><th class="num">ACoS</th><th class="num">CPC</th>
     <th class="num" title="Spend above what the lead path's ACoS would have cost for the same sales">Overlap cost</th><th>Recommendation</th><th>Next step</th></tr></thead><tbody>`
     + (html || '<tr><td colspan="9" class="muted" style="padding:14px">No search term competes with itself for the same product in this view.</td></tr>') + '</tbody>';
-  staPager(groups.length, 'search terms (one per product)', 'without a unit cost or target, the lead is provisional: the lowest ACoS with 3+ orders, and only clearly worse paths are routed to it');
+  staPager(groups.length, 'search terms (one per product)', 'without a unit cost or target, the lead is still to confirm: the lowest ACoS with 3+ orders, and only clearly worse paths are routed to it');
 }
 
 // Can this term safely be a negative PHRASE where it ran? Not when it is protected, or when a longer term containing it
@@ -3406,7 +3406,7 @@ function staLegend() {
       'Instead: when its keyword loses as a whole (no sales, or over target), <b>a lower bid on that keyword</b>. When the keyword sells fine and only this term loses, <b>its own exact keyword at a lower bid</b> in another ad group of the same product, plus a negative exact in this ad group only — the term keeps showing, for less. Otherwise a stated hold.',
       '<b>Lower bid anyway</b> under any hold: your call, on the keyword that caught the term.'])
     + '</div><div>'
-    + L('Burning money', [
+    + L('Burning Money', [
       `<b>No sales</b>: ${STA.MIN_CLICKS}+ clicks and 0 orders, and under ${Math.round(STA.CHANCE * 100)}% chance of that by bad luck. The yardstick is the conversion rate of its keyword or target (with ${STA.RATE_ORDERS}+ orders), else its campaign's, else the brand's — named on each row.`,
       `<b>Watch</b>: 0 orders, but ${Math.round(STA.CHANCE * 100)}% or more chance of that — shows how many more clicks would tell.`,
       '<b>Above break-even</b>: ACoS over break-even (unit cost + fees; overhead and salary left out). Money burned = spend − sales × break-even.',
@@ -3418,13 +3418,13 @@ function staLegend() {
       `<b>Raise</b>: ${STA.SCALE_ORDERS}+ orders, ACoS at or under ${Math.round(STA.SCALE_SHARE * 100)}% of target, ${STA.RAISE_COVER}+ days of FBA stock, and the bid under ${STA.NOT_LIMIT}× the CPC.`,
       `<b>Add as exact</b>: ${STA.EXACT_ORDERS}+ orders under target and no exact keyword for it on that product yet.`,
       `ACoS under ${STA.LOW_ACOS}% with 3+ orders is tagged "Very low ACoS" to look at, and judged like any other.`])
-    + L('Competing paths', [
+    + L('Competing Paths', [
       'Only paths to the <b>same product</b> (the parent with the most ad sales in the ad group) compete.',
       `The lead has ${STA.LEAD_ORDERS}+ orders and ACoS under break-even; an own exact keyword first, then the lowest ACoS.`,
       'A path doing as well as the lead is never negated. Overlap cost = spend − sales × the lead\'s ACoS.',
-      `No unit cost and no target: a <b>provisional</b> lead (${STA.LEAD_ORDERS}+ orders, the lowest ACoS), and only a path with no order, or at ${STA.PROV_GAP}× the lead's ACoS or worse, is sent to it.`])
-    + L('Money at stake, brand split, one-click negatives', [
-      '<b>Money at stake</b> (in the Search terms card): no-sales and above-limit spend plus overlap cost, each term counted once (the larger of the two), so the boxes add up to more. Overlap cost against a provisional lead shows apart, as "provisional".',
+      `No unit cost and no target: a lead <b>to confirm</b> (${STA.LEAD_ORDERS}+ orders, the lowest ACoS), and only a path with no order, or at ${STA.PROV_GAP}× the lead's ACoS or worse, is sent to it.`])
+    + L('Potential Budget Recovery, brand split, one-click negatives', [
+      '<b>Potential Budget Recovery</b> (in the Search terms card): what the next steps could save. No-sales and above-limit spend plus overlap cost, each term counted once (the larger of the two), so the boxes add up to more. Overlap cost against a lead still to confirm shows apart, as "to confirm".',
       '<b>Branded / non-branded / small terms</b>: three parts that add up to the ad spend of the Search terms card. Small terms (under 3 clicks, no order) are not listed one by one. A <b>brand leak</b> is a brand term paid for in a campaign whose name has no brand term, "brand" or "defense".',
       '<b>Neg exact / Neg phrase</b> in the row add the change straight to the review list after the same checks as the dialog. Neg phrase is off when the term is protected, contains a product word, or a longer search containing it sold in the same campaign.'])
     + L('Next-step chips and New', [
@@ -3442,7 +3442,7 @@ let STD = null;   // { kind, row, fields… } of the open dialog
 // The six figures at the top of every dialog, and the line under them.
 function staFigs(r) {
   const fig = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
-  const win = STM && STM.win && STM.win !== '30' ? 'The last ' + staWinDef(STM.win).t : (STM && STM.settled) ? 'Settled clicks' : 'The last 30 days';
+  const win = STM && STM.win && STM.win !== '30' ? 'The last ' + staWinDef(STM.win).t : (STM && STM.settled) ? 'Final figures' : 'The last 30 days';
   const r7 = r.r7 ? ` Last 7 days: ${staInt(r.r7.c || 0)} more clicks, ${staMoney(r.r7.sp || 0)}, ${staInt(r.r7.o || 0)} orders.` : '';
   return `<div class="sta-figs">${fig('Clicks', staInt(r.c))}${fig('Spend', staMoney(r.sp))}${fig('Sales', staMoney(r.s))}`
     + `${fig('Orders', staInt(r.o))}${fig('ACoS', r.acos != null ? staPct(r.acos) : '—')}${fig('ROAS', r.sp > 0 ? (r.s / r.sp).toFixed(2) : '—')}</div>`
@@ -3758,7 +3758,7 @@ function staDlgCheck() {
     if (!(STD.bid >= STA.MIN_BID)) bad(`The bid must be at least ${staMoney(STA.MIN_BID)}.`);
     else if (r.ceil && STD.bid > r.ceil * 1.0001) out.push(staCheck('warn', `${staMoney(STD.bid)} is above the ceiling ${staMoney(r.ceil)}.`));
     else out.push(staCheck('ok', `Under the ceiling CPC ${staMoney(r.ceil)}`));
-    out.push(staCheck('ok', 'Once the new keyword takes the term, Competing paths will suggest the negative on the old path — not before, so no sales are lost while it ramps up.'));
+    out.push(staCheck('ok', 'Once the new keyword takes the term, Competing Paths will suggest the negative on the old path — not before, so no sales are lost while it ramps up.'));
   } else if (kind === 'iso') {
     const c = STD.cands[Number($('stExDest').value)];
     STD.dest = c || null;
@@ -4442,7 +4442,7 @@ function staRlFigs(x) {
   const at = day(x.at), asOf = at ? `as of ${at}` : '';
   const ev = x.ev;
   if (ev && typeof ev === 'object') {
-    const w = ev.win === 'settled' ? '30 days, settled' : `${parseInt(ev.win, 10) || 30} days`;
+    const w = ev.win === 'settled' ? '30 days, final figures' : `${parseInt(ev.win, 10) || 30} days`;
     return [`${staInt(ev.c)} clicks · ${staMoney(ev.sp)} · ${staInt(ev.o)} orders`, w, asOf].filter(Boolean).join(' · ');
   }
   const s = x.stock;
@@ -5307,30 +5307,30 @@ function staPlanHead(L, moves) {
   const used = new Set(), money = (moves || []).map(m => staMoveMoney(L, m.keys, used));
   const cover = money.reduce((t, x) => t + x.sp, 0);
   const part = STA_ACTS.filter(([k]) => B.by[k]).map(([k, t]) => `${t} ${staMoney0(B.by[k].sp)}`).join(' · ');
-  return { sp: B.sp, n: B.n, cover, money, html: `<div class="sta-planhead"><b>Burning money: ${staMoney0(B.sp)} on ${staInt(B.n)} term row${B.n === 1 ? '' : 's'}</b> — the same rows, window and filters as the box and the next-step chips${part ? ` (${part})` : ''}. `
-    + (moves && moves.length ? `The moves below cover <b>${staMoney0(cover)}</b> of it: each move's figure is its share of Burning money, each term row counted once. ` : '')
-    + 'What a keyword or word move also reaches outside Burning money (its other terms, the small terms) is said under it, never added in.</div>' };
+  return { sp: B.sp, n: B.n, cover, money, html: `<div class="sta-planhead"><b>Burning Money: ${staMoney0(B.sp)} on ${staInt(B.n)} term row${B.n === 1 ? '' : 's'}</b> — the same rows, window and filters as the box and the next-step chips${part ? ` (${part})` : ''}. `
+    + (moves && moves.length ? `The moves below cover <b>${staMoney0(cover)}</b> of it: each move's figure is its share of Burning Money, each term row counted once. ` : '')
+    + 'What a keyword or word move also reaches outside Burning Money (its other terms, the small terms) is said under it, never added in.</div>' };
 }
 // Draw the plan. Each move: what, why, the money, how many rows are still ready (others are in the review list already,
 // or wait), and "Tick these" (the selection bar adds them, with the usual checks).
 function staPlanDraw(busy) {
   const P = STA_PLAN;
   const M = staModel();
-  $('stPlanSub').textContent = !P ? '' : `${P.src === 'ai' ? 'Planned by ' + (P.model || 'Claude') + ' from Sellora\'s top suggestions' : 'From Sellora\'s rules'} · ${new Date(P.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+  $('stPlanSub').textContent = !P ? '' : `${P.src === 'ai' ? 'Planned by ' + (P.model || 'Claude') + ' from Sellora\'s top recommendations' : 'From Sellora\'s rules'} · ${new Date(P.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
   const live = m => m.keys.map(k => staByKey(M, k)).filter(r => { if (!r) return false; try { return !!staQuick(r).items; } catch (e) { return false; } });
   // Every move drawn through staPlanClean (a plan kept from before today's change too), and worth its share of Burning money.
   const moves = P ? P.moves.map((m, i) => staPlanClean(m, i)) : [];
   const L = staLists(), H = staPlanHead(L, moves);
-  $('stPlanBody').innerHTML = H.html + (busy ? '<div class="sta-planbusy"><span class="sta-spin" aria-hidden="true"></span>Asking Claude to plan from Sellora\'s top suggestions (up to a minute)… Sellora\'s own plan below is ready now.</div>' : '')
+  $('stPlanBody').innerHTML = H.html + (busy ? '<div class="sta-planbusy"><span class="sta-spin" aria-hidden="true"></span>Asking Claude to plan from Sellora\'s top recommendations (up to a minute)… Sellora\'s own plan below is ready now.</div>' : '')
     + (P && P.note ? `<div class="sta-plannote">${staEsc(P.note)}</div>` : '')
     + (!moves.length ? '<p class="muted" style="padding:6px 2px">Nothing worth planning: no suggestion passes its checks right now.</p>'
       : '<ol class="sta-plan">' + moves.map((m, i) => {
         const rs = live(m), x = H.money[i];
         // A move that reaches no Burning money at all (add exact, raise a bid: they grow sales) shows no $ figure.
         const none = x.sp < 0.5 && x.before < 0.5 && x.beyond < 0.5;
-        const worth = none ? 'grows sales: no Burning money in it' : `<b>${staMoney0(x.sp)}</b> of Burning money${x.n ? ` · ${staInt(x.n)} term row${x.n === 1 ? '' : 's'}` : ''}`
+        const worth = none ? 'grows sales: no Burning Money in it' : `<b>${staMoney0(x.sp)}</b> of Burning Money${x.n ? ` · ${staInt(x.n)} term row${x.n === 1 ? '' : 's'}` : ''}`
           + (x.before >= 1 ? ` · ${staMoney0(x.before)} already counted above` : '')
-          + (x.beyond >= 1 ? ` · <span title="Spend this move's keywords or words also have outside Burning money (their other terms, the small terms not listed one by one). Not added to any figure.">+ ${staMoney0(x.beyond)} outside Burning money</span>` : '');
+          + (x.beyond >= 1 ? ` · <span title="Spend this move's keywords or words also have outside Burning Money (their other terms, the small terms not listed one by one). Not added to any figure.">+ ${staMoney0(x.beyond)} outside Burning Money</span>` : '');
         return `<li class="sta-move${rs.length ? '' : ' done'}"><span class="sta-moven">${i + 1}</span><div class="sta-movet"><b>${staEsc(m.title)}</b>
           ${m.why ? `<p>${staEsc(m.why)}</p>` : ''}<small class="sta-dash">${worth} · ${rs.length ? `${rs.length} ready` : 'all already in the review list or waiting'}${rs.length < m.keys.length && rs.length ? ` · ${m.keys.length - rs.length} already handled` : ''}</small></div>
           ${rs.length ? `<button type="button" class="sta-btn sm" data-plantick="${i}">Tick ${rs.length}</button>` : staBadge('Done', 'ok')}</li>`;
@@ -5389,7 +5389,7 @@ function staSetDraw() {
   $('stSetBody').innerHTML = `<div class="sta-row2">
     ${ta('stSetBrand', 'Brand terms', S.brandTerms, 'Never negated; judged against ' + STA.BRAND_TGT + '% ACoS. Keywords in campaigns named "brand" count too.')}
     ${ta('stSetProd', 'Product words (added to the ones found)', S.productWords, 'What you sell. Never negated in the campaigns of a product they name.')}
-    ${ta('stSetBlock', 'Blocked words', S.blocked, 'Words you never want to pay for ("cheap"). Listed in Burning money → By word at any spend, for a negative phrase.')}
+    ${ta('stSetBlock', 'Blocked words', S.blocked, 'Words you never want to pay for ("cheap"). Listed in Burning Money → By word at any spend, for a negative phrase.')}
     ${ta('stSetComp', 'Competitor brands', S.competitors, 'Listed in By word the same way, unless the terms holding them sell.')}
   </div>
   <div class="sta-f" style="margin-top:12px"><label>Product words found in titles and campaign names</label><div class="sta-chips">${[...auto].sort().map(t => staBadge(t, 'info')).join('') || '<span class="sta-dash">None yet — they appear once the product titles have loaded.</span>'}</div></div>
@@ -6362,8 +6362,8 @@ function staXlCpCols(X) {
 }
 // The view on screen, in its own words (the sheet's name).
 function staXlView() {
-  if (ST_VIEW === 'burn') return 'Burning money · ' + (ST_SUB === 'target' ? 'by target' : ST_SUB === 'word' ? 'by word' : 'by search term');
-  return { scale: 'Worth scaling', paths: 'Competing paths', tscale: 'Worth scaling · targets', tall: 'All targets', new: 'New', cp: 'Campaign × Product' }[ST_VIEW] || 'All terms';
+  if (ST_VIEW === 'burn') return 'Burning Money · ' + (ST_SUB === 'target' ? 'by target' : ST_SUB === 'word' ? 'by word' : 'by search term');
+  return { scale: 'Worth Scaling', paths: 'Competing Paths', tscale: 'Worth Scaling · targets', tall: 'All Targets', new: 'New', cp: 'Campaign × Product' }[ST_VIEW] || 'All Terms';
 }
 // The rows of the view on screen, every page, in the screen's order — the last draw's: { kind ('term' | 'target' | 'word' |
 // 'new' | 'cp'), rows, groups (All terms: its search terms; Competing paths: its groups), nOf (All terms: row → its paths),
@@ -6404,7 +6404,7 @@ function staXlSrc(list) {
 function staXlStSrc() {
   const w = staWin();
   return staXlSrc([['Search terms, nightly', ['srchTerm'], ST.at], ['Keywords and targets, nightly', ['targeting'], ST.at], ['Advertised products', ['adGroup'], ST.at],
-    ['Settled 7-day reports', ['stSettled', 'tgtSettled'], ST.set && ST.set.at], ['Last 7 days', ['stRecent', 'tgtRecent'], ST.rec && ST.rec.at],
+    ['Final figures, 7-day sales', ['stSettled', 'tgtSettled'], ST.set && ST.set.at], ['Last 7 days', ['stRecent', 'tgtRecent'], ST.rec && ST.rec.at],
     ['IDs, bids and states at Amazon', ['adEntities'], ST.ent && ST.ent.at]].concat(w === '14' || w === '60' ? [[`${w} days`, ['stD' + w, 'tgtD' + w], '']] : []));
 }
 const STA_XL_SORT = { stake: 'Money at stake / burned', sp: 'Spend', s: 'Sales', acos: 'ACoS', o: 'Orders', c: 'Clicks', cvr: 'CVR', cpc: 'CPC', i: 'Impressions', term: 'Search term' };
@@ -6455,18 +6455,21 @@ function staXlSpec() {
     if (R.kind === 'word') totals.unshift(['Money burned (words)', R.rows.reduce((t, r) => t + (r.burned || 0), 0), 'money']);
     // the two cards and the boxes, as staParts and staBoxes count them (before a next-step chip)
     const stake = staStake(L.burn, L.groups.map(g => ({ prov: g.provisional, rows: g.shown }))), F = staPartFigs(L);
-    totals.push(['Money at stake (Search terms card)', stake.firm, 'money'], ['Money at stake, provisional (Search terms card)', stake.prov, 'money'],
+    totals.push(['Potential Budget Recovery (Search terms card)', stake.firm, 'money'], ['Potential Budget Recovery, to confirm (Search terms card)', stake.prov, 'money'],
       ['Ad spend (Search terms card)', F.term.sp, 'money'], ['Ad sales (Search terms card)', F.term.s, 'money'], ['Orders (Search terms card)', F.term.o, 'int'],
       ['Small terms in it, not listed', F.term.small, 'money'],
       ['Ad spend (Targeting card)', F.tgt.sp, 'money'], ['Ad sales (Targeting card)', F.tgt.s, 'money'], ['Orders (Targeting card)', F.tgt.o, 'int'], ['Clicks (Targeting card)', F.tgt.c, 'int']);
-    if (staPart() === 'tgt') totals.push(['Burning money: keywords and targets (box)', L.burnTgt.filter(g => g.cat === 'burn').length, 'int'], ['Worth scaling: keywords and targets (box)', L.scaleTgt.length, 'int']);
-    else totals.push(['Burning money (box)', staBurnSum(L.burn).sp, 'money'], ['Burning money: term rows (box)', L.burn.length, 'int'],
-      ['Worth scaling: term rows (box)', L.scale.length, 'int'], ['Competing paths: search terms (box)', L.groups.length, 'int']);
+    if (staPart() === 'tgt') totals.push(['Burning Money: keywords and targets (box)', L.burnTgt.filter(g => g.cat === 'burn').length, 'int'], ['Worth Scaling: keywords and targets (box)', L.scaleTgt.length, 'int']);
+    else totals.push(['Burning Money (box)', staBurnSum(L.burn).sp, 'money'], ['Burning Money: term rows (box)', L.burn.length, 'int'],
+      ['Worth Scaling: term rows (box)', L.scale.length, 'int'], ['Competing Paths: search terms (box)', L.groups.length, 'int']);
     note = `Sorted as on screen: ${ST_SORT.k ? `${STA_XL_SORT[ST_SORT.k] || ST_SORT.k}, ${ST_SORT.d > 0 ? 'lowest' : 'highest'} first` : 'the view\'s own order'}. `
       + (ST_VIEW === 'all' || ST_VIEW === 'paths' ? 'One row per path (a search term in one ad group), its search term\'s paths together. ' : '')
       + 'Every row under the filters, not only the page shown.';
   }
   return { page: 'Search Term Analysis', brand: pick === 'ALL' ? 'All' : staBrandName(pick), from: String(from || '').slice(0, 10), to: String(to || '').slice(0, 10),
-    winNote, sources: staXlStSrc().concat(more), filters, totals, note, sheets: [pkSheet(view, cols, R.rows)] };
+    winNote, sources: staXlStSrc().concat(more), filters, totals, note, sheets: [pkSheet(staXlTab(view), cols, R.rows)] };
 }
+// The sheet's name stays as it was before the photo's spelling (23 Dec 2026: "All terms" is "All Terms" on screen), so a file that reads
+// these workbooks by sheet name still finds it.
+const staXlTab = view => view.replace(/\b(Money|Scaling|Paths|Terms|Targets)\b/g, w => w.toLowerCase());
 if (typeof pkExportReg === 'function') pkExportReg('st', staXlSpec);

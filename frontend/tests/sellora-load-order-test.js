@@ -1,7 +1,7 @@
 /* OUR OWN TEST: reads made before sign-in has read the backend's address (16 Dec 2026).
  * Sign-in builds the menu, and the menu opens a screen, BEFORE the backend's address and key (Firestore config/api) are read:
  * that screen's first backend reads failed with "Backend not configured". Search Term Analysis then marked its optional reads
- * (IDs, bids, negatives · 7-day settled · last 7 days) done anyway and never read them again. Checked here, over the real files:
+ * (IDs, bids, negatives · final figures · last 7 days) done anyway and never read them again. Checked here, over the real files:
  *   1. a backend read waits for the address (sales/brand-analytics.js: baApiWait in baCallNet), at most 15 s;
  *   2. the race itself: sign-in (core/auth.js) and the screen its menu opens, in one scope as on the page;
  *   3. Search Term Analysis's optional reads are done only when read: tried again like the three nightly caches (2, 4, 6, 8 s);
@@ -81,7 +81,7 @@ const CACHES = {
   srchTerm: { at: AT, d: {} }, targeting: { at: AT, d: {} }, adGroup: { at: AT, d: {} },
   adEntities: { at: AT, d: {} }, stSettled: { at: AT, d: {} }, stRecent: { at: AT, d: {} }, tgtSettled: { at: AT, d: {} }, tgtRecent: { at: AT, d: {} },
 };
-// The five optional reads the page names "IDs, bids, negatives · 7-day settled reports · last 7 days".
+// The five optional reads the page names "IDs, bids, negatives · final figures · last 7 days".
 const FIVE = ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent'];
 const FAILED = 'The backend sent something that is not data: (HTTP 502)';
 // st: { n: cache → times asked, fail: cache → how many first asks fail (Infinity: always), waits: [[ms, note]] }
@@ -176,7 +176,7 @@ function page(st) {
     ok('they are tried again by themselves until read: done, nothing left "could not be read"', ST.loaded && ST.extra && ST.extraErr === '' && !/could not be read/.test(A.C.staSrcState().html), A.C.staSrcState().html);
     ok('…three tries, waiting 2 s then 4 s (as the three nightly caches: 21 Nov)', FIVE.every(k => st.n[k] === 3) && st.waits.map(w => w[0]).join(',') === '2000,4000', JSON.stringify([st.n, st.waits.map(w => w[0])]));
     const said = (st.waits[0] || [])[1] || '';
-    ok('…while waiting, the sources line says which could not be read', /IDs, bids, negatives: could not be read/.test(said) && /7-day settled reports: could not be read/.test(said) && /last 7 days: could not be read/.test(said), said || 'no wait');
+    ok('…while waiting, the sources line says which could not be read', /IDs, bids, negatives: could not be read/.test(said) && /final figures: could not be read/.test(said) && /last 7 days: could not be read/.test(said), said || 'no wait');
     ok('…the three nightly caches are read once, not again with them', st.n.srchTerm === 1 && st.n.targeting === 1 && st.n.adGroup === 1, JSON.stringify(st.n));
   }
   {

@@ -9,7 +9,7 @@
  *   from Search Term Analysis (staModel): Competing paths and Worth scaling; from N-Gram Analysis: the Waste patterns; from
  *   Placement: the adjustments to lower and to raise (all three over the settled 30 days, every sale in).
  *
- * THE MONEY AT STAKE at the top is the Overview's own "Named below": what the Recommendation's waste suggestions name, each campaign
+ * THE MONEY AT STAKE at the top is the Overview's own "Spend by Opportunity": what the Recommendation's waste suggestions name, each campaign
  * counted once — the largest of them in it (ADSH.stakeOf). The Consolidate, word and placement actions show their own money and
  * are left out of the sum: they look at the same spend again, over other days.
  *

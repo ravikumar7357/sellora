@@ -58,9 +58,9 @@ console.log('== the decisions: their window, the columns, the last 7 days ==');
   const cols = [...head.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(m => strip(m[1]).replace(/[↓↑]/g, '').trim());
   ok('Decision and Action come right after "Campaign · placement", before the numbers', cols[0] === 'Campaign · placement' && cols[1] === 'Decision' && cols[2] === 'Action' && cols[3] === 'Now', cols.join(' | '));
   ok('Impr. is no column; impressions are in the Clicks tip', !cols.includes('Impr.') && /title="5,000 impressions">200</.test(t));
-  ok('every number column\'s tip names the window: "Settled 14 Oct – 12 Nov · 7-day sales"', ['Clicks', 'Spend', 'Sales', 'Orders', 'ACoS', 'CPC', 'CVR'].every(c => new RegExp(`title="Settled 14 Oct – 12 Nov · 7-day sales[^"]*"[^>]*>${c}`).test(head)), head.slice(0, 400));
-  ok('the heading says the window', $('plxWin').textContent === 'Settled 14 Oct – 12 Nov · 7-day sales');
-  ok('the cards say it too', /<span>Settled 14 Oct – 12 Nov<\/span><span>7-day sales<\/span>/.test($('plxKpis').innerHTML), strip($('plxKpis').innerHTML).slice(0, 200));
+  ok('every number column\'s tip names the window: "Final figures 14 Oct – 12 Nov · 7-day sales"', ['Clicks', 'Spend', 'Sales', 'Orders', 'ACoS', 'CPC', 'CVR'].every(c => new RegExp(`title="Final figures 14 Oct – 12 Nov · 7-day sales[^"]*"[^>]*>${c}`).test(head)), head.slice(0, 400));
+  ok('the heading says the window', $('plxWin').textContent === 'Final figures 14 Oct – 12 Nov · 7-day sales');
+  ok('the cards say it too', /<span>Final figures 14 Oct – 12 Nov<\/span><span>7-day sales<\/span>/.test($('plxKpis').innerHTML), strip($('plxKpis').innerHTML).slice(0, 200));
   // One row's cells: the decision, then the action, then the numbers.
   const tos = t.slice(t.indexOf('Top of Search</td>'));
   ok('a placement row: decision cell, action cell, then Now', tos.indexOf('plx-dec') < tos.indexOf('plx-actc') && tos.indexOf('plx-actc') < tos.indexOf('+20%'), strip(tos.slice(0, 400)));

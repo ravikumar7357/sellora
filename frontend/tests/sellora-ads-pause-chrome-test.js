@@ -101,7 +101,7 @@ let H = null;
   await footReady();
   const P = await panel();
   ok('the list is a dialog, in the Overview\'s pane', await ev(`(() => { const e = document.getElementById('tPause'); return e.getAttribute('role') === 'dialog' && e.getAttribute('aria-modal') === 'true' && !!e.closest('#paneTrends') && e.classList.contains('sta-modal'); })()`));
-  eq('the columns: SKU, ASIN, ad group, 30-day ad spend, last full week', P.head.map(h => h.replace(/Last full week.*/, 'Last full week')), ['SKU', 'ASIN', 'Ad group', 'Ad spend, 30 days', 'Last full week']);
+  eq('the columns: SKU, ASIN, ad group, 30-day ad spend, last week', P.head.map(h => h.replace(/Last week.*/, 'Last week')), ['SKU', 'ASIN', 'Ad group', 'Ad spend, 30 days', 'Last week']);
   const ads = P.rows.filter(r => !r.camp), camps = P.rows.filter(r => r.camp);
   eq('exactly the SKUs of the suggestion, no other', [...new Set(ads.map(r => r.sku))].sort(), F.skus.map(r => r.sku).sort());
   eq('one row per running product ad behind the figure (the suggestion\'s own rows)', ads.length, F.skus.reduce((t, r) => t + r.ads.length, 0));

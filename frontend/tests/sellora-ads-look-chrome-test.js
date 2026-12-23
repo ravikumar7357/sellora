@@ -57,7 +57,7 @@ let H = null;
     await shot('look-' + tab, true);
   }
 
-  console.log('== Overview: tiles, sparklines, change badges, Money at stake ==');
+  console.log('== Overview: tiles, sparklines, change badges, Potential Budget Recovery ==');
   await open('trends', 8000);
   await sleep(800);
   const tiles = await ev(`(() => { const all = [...document.querySelectorAll('#tBoxes .adx-box')], b = all.filter(x => x.getClientRects().length); const tops = b.map(x => Math.round(x.getBoundingClientRect().top)); const first = tops.filter(t => t === tops[0]).length;
@@ -78,16 +78,16 @@ let H = null;
   const big = await ev(`(() => { const s = document.querySelector('#tBoxes [data-k="sales"] .adx-v>b'); const sh = s.querySelector('.pk-short'); return { t: s.textContent, tip: sh ? sh.title : '', v: Number(s.dataset.v) }; })()`);
   ok('large values short on a tile ("$856k"), the exact figure in its tip', /^\$[\d.]+[kMB]$/.test(big.t) && big.tip === '$' + Math.round(big.v).toLocaleString('en-US'), JSON.stringify(big));
   const stakeOv = await ev(`(() => { const c = document.querySelector('#tStake .pk-stake-chip'); return c ? { t: c.textContent, bg: getComputedStyle(c).backgroundColor, h: Math.round(c.getBoundingClientRect().height), tip: c.title } : null; })()`);
-  ok('Money at stake on the Overview: one big number and a small chip ("+ $X provisional"), what it is in its tip', stakeOv && /^\+ \$[\d,.kM]+ provisional$/.test(stakeOv.t) && /Provisional/.test(stakeOv.tip), JSON.stringify(stakeOv));
+  ok('Potential Budget Recovery on the Overview: one big number and a small chip ("+ $X to confirm"), what it is in its tip', stakeOv && /^\+ \$[\d,.kM]+ to confirm$/.test(stakeOv.t) && /To confirm/.test(stakeOv.tip), JSON.stringify(stakeOv));
 
   // what the page itself writes as it loads (its own audit and history records) goes to the in-memory stand-in; from here on,
   // nothing may be written at all
   const writes0 = await ev('window.__FB.writes.filter(p => p !== \'history/lsync_state\').length');   // not the Listing sync's own record: it starts once an Advertising page is up (core/auth.js), so in the middle of this check
-  console.log('== Search Term Analysis: Money at stake in the same look; the keyboard ==');
+  console.log('== Search Term Analysis: Potential Budget Recovery in the same look; the keyboard ==');
   await open('st', 8000);
   await sleep(800);
   const stakeSt = await ev(`(() => { const c = document.querySelector('#stParts .pk-stake-chip'); return c ? { t: c.textContent, bg: getComputedStyle(c).backgroundColor } : null; })()`);
-  ok('Money at stake on Search Term Analysis: the same chip, the same colours', stakeSt && stakeOv && /provisional/.test(stakeSt.t) && stakeSt.bg === stakeOv.bg, JSON.stringify([stakeSt, stakeOv]));
+  ok('Potential Budget Recovery on Search Term Analysis: the same chip, the same colours', stakeSt && stakeOv && /to confirm/.test(stakeSt.t) && stakeSt.bg === stakeOv.bg, JSON.stringify([stakeSt, stakeOv]));
   await ev(`document.activeElement && document.activeElement.blur && document.activeElement.blur()`);
   await key('/');
   ok('"/" puts the cursor in the page\'s search', (await ev('document.activeElement && document.activeElement.id')) === 'stFilter', await ev('document.activeElement && document.activeElement.id'));

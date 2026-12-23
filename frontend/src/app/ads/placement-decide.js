@@ -77,12 +77,12 @@ const plxStateOk = (r, st) => !st || plxStateOf(r) === st;
 const PLX_SEL = new Map();
 
 const plxPct = v => v == null ? '—' : (v > 0 ? '+' : '') + Math.round(v) + '%';
-// The top half's window, in its cards, heading and column tips: "Settled 14 Oct – 12 Nov · 7-day sales" (22 Nov review: the
+// The top half's window, in its cards, heading and column tips: "Final figures 14 Oct – 12 Nov · 7-day sales" (22 Nov review: the
 // two halves read different reports; each says which).
 const plxRange = P => (P.from ? staShortDay(P.from) + ' – ' + staShortDay(P.to) : 'days');
 const plxWinTxt = P => (!(P && P.settled) ? 'Last 30 days · 30-day sales'
   : P.win === '7' ? `Last 7 days ${plxRange(P)} · sales still coming in`
-    : P.win && P.win !== '30' ? `${P.win} days ${plxRange(P)} · ${P.recent ? 'sales still coming in' : '7-day sales'}` : `Settled ${plxRange(P)} · 7-day sales`);
+    : P.win && P.win !== '30' ? `${P.win} days ${plxRange(P)} · ${P.recent ? 'sales still coming in' : '7-day sales'}` : `Final figures ${plxRange(P)} · 7-day sales`);
 
 /* ---------- the date window (shared with Search Term Analysis and N-Gram: STA_WIN) ---------- */
 // A window's placement report: 30 days plcSettled (ST.plc), 7 days plcRecent (ST.plcr), 14 / 60 plcD14 / plcD60 (ST.wx).
@@ -324,8 +324,8 @@ function plxDecide(r, c, open, last, now) {
   if (L && c.settledTo && c.settledTo > L.t) {
     const n = Math.floor((c.settledTo - L.t) / DAY) + 1;
     const all = c.winDays || 30;
-    if (n < all) post = ` · ${n} of the ${all} ${all === 30 ? 'settled ' : ''}days are after the last change`;
-  } else if (L) post = ' · the settled days are all from before the last change';
+    if (n < all) post = ` · ${n} of the ${all} days are after the last change`;
+  } else if (L) post = ' · the days judged are all from before the last change';
   const tgt = c.tgt, be = c.be, step = PLX.STEP;
   const down = r.cur == null ? null : Math.max(0, r.cur - step);
   // No orders: the same test as Search Term Analysis — how likely is 0 in this many clicks at the usual order rate?
@@ -448,7 +448,7 @@ function plxDataLine(P) {
   if (P.settled) parts.push(P.win === '7'
     ? `Decisions over <b>the last 7 days, ${staEsc(plxRange(P))}</b>: sales still coming in — Watch only, no Raise or Lower.`
     : P.win && P.win !== '30' ? `Decisions over <b>${staEsc(P.win)} days, ${staEsc(plxRange(P))}</b>, with 7-day sales${P.recent ? ': the last days\' sales are still coming in — Watch only, no Raise or Lower.' : '.'}`
-      : `Decisions judged on <b>settled days, ${staEsc(plxRange(P))}</b>, with 7-day sales as in the Ads console. The last 7 days show under the spend and are not counted.`);
+      : `Decisions judged on <b>final figures, ${staEsc(plxRange(P))}</b>, with 7-day sales as in the Ads console. The last 7 days show under the spend and are not counted.`);
   if (staFOn()) parts.push('Filters narrow what is shown only: every decision is judged on the whole campaign. Placement figures are per campaign, so they cover every product in it.');
   const dif = plxSpendDiff(P);
   if (dif) parts.push(dif);
@@ -519,7 +519,7 @@ function plxKpis(P) {
   // Window and scope after a money card's label (Stage 4): its days, settled or calendar, and the brand(s); "filtered" when
   // the filters leave campaigns out.
   const wk = !P.settled || !P.all.length ? 'last 30 days'
-    : adsKit(() => pkWinTxt(P.win === '7' ? 'calendar' : P.win && P.win !== '30' ? (staWinFinal(P.to) ? 'settled' : 'calendar') : 'settled', P.from, P.to));
+    : adsKit(() => adsWinTxt(P.win === '7' ? 'calendar' : P.win && P.win !== '30' ? (staWinFinal(P.to) ? 'settled' : 'calendar') : 'settled', P.from, P.to));
   const sc = adsKit(() => pkScope(wk, pkBrandsTxt(P.brands), P.total > P.all.length ? 'filtered' : ''));
   const card = (ic, c, label, big, sub, tag, chip, head) => `
     <div class="adx-box plx-kpi${chip ? ' plx-click' : ''}" style="--c:${c};--adx-glow:.10" title="${staEsc(TIP[label] || `${label.replace(/ ACoS$/, '')}: ad spend ÷ ad sales of that placement over the campaigns shown, ${src || 'this window'}.`)}"${chip ? ` data-chip="${chip}" role="button" tabindex="0"` : ''}>
@@ -754,7 +754,7 @@ function plxGoSt(r, view) {
 function plxLegend() {
   const L = (t, items) => `<section><h4>${t}</h4><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul></section>`;
   $('plxLegendBody').innerHTML = L('What it is judged on', [
-    'Each campaign × placement over the <b>settled days</b> (8–37 days ago), with <b>7-day sales</b> as in the Ads console. The last 7 days show under the spend and are not counted.',
+    'Each campaign × placement over the <b>days with final figures</b> (8–37 days ago), with <b>7-day sales</b> as in the Ads console. The last 7 days show under the spend and are not counted.',
     'The <b>date window</b> is the one picked on Search Term Analysis and N-Gram too (remembered on this device). 30 days (days 8–37 ago, final figures) is the default. 7 days: sales still coming in — no Raise or Lower from it, Watch with the reason. 14 and 60 days end yesterday too, so the same; they switch on by themselves once the backend writes those reports.',
     '<b>Filters</b> (parent product, child SKU / ASIN, campaign, out of stock / under 15 days) pick campaigns through their ad groups: a campaign matches when any of its ad groups advertises the product. Placement figures are per campaign, so they cover every product in it. Filters only narrow what is shown: every decision is judged on the whole campaign.',
     'The <b>target ACoS</b> is the one every page reads: unit costs, else the brand\'s target in Lists & settings. With neither, the warning at the top says so — never a hidden default.',
@@ -770,7 +770,7 @@ function plxLegend() {
       `<b>The luck cut-off</b>: a placement is lowered for 0 orders when that would happen by bad luck under ${Math.round(STA.CHANCE * 100)}% of the time. A negative (N-Gram Analysis, Search Term Analysis) needs under ${Math.round(STA.NEG_CHANCE * 100)}%. On purpose: a lower adjustment is easy to take back, a negative is harder to undo, so it needs more proof.`,
       `<b>${staEsc(STA_NOTGT)}</b>: ${PLX.MIN_ORDERS}+ orders, but no unit cost for its products, so no target to judge them against — the same words as N-Gram Analysis. Set a break-even ACoS in Search Term Analysis → Lists & settings.`,
       `Off Amazon has no adjustment at Amazon. Paused campaigns, campaigns in their first ${STA.AGE_DAYS} days and launch campaigns (by name) in their first ${STA.LAUNCH_DAYS} are not judged.`,
-      `After a change is seen at Amazon, ${PLX.COOLDOWN} days before the next one ("Recently changed"); a downloaded change not seen at Amazon yet holds it too. After that the reason says how many of the 30 settled days are after the change.`])
+      `After a change is seen at Amazon, ${PLX.COOLDOWN} days before the next one ("Recently changed"); a downloaded change not seen at Amazon yet holds it too. After that the reason says how many of the 30 days are after the change.`])
     + L('What happens to a change', [
       '<b>Send to review</b> puts it in the shared review list (the same one as Search Term Analysis). Approved changes download as an Amazon bulk file (Entity "Bidding Adjustment", the new % as a whole number) to upload in the Ads console.',
       `<b>Apply now</b> is off: ${staEsc(ADS_APPLY.why)} Each change already carries the exact call Sellora will make then (the campaign's three placements, so the other two are not reset).`,
