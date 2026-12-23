@@ -677,12 +677,20 @@ html.sx-on body.sx-ads .sx-bar{align-items:flex-start}
 html.sx-on body.sx-ads #tBoxes .adx-boxes{gap:16px}
 html.sx-on body.sx-ads #tBoxes .adx-box{display:flex;flex-direction:column}
 html.sx-on body.sx-ads #tBoxes .adx-v{flex-direction:column;align-items:flex-start;gap:6px}
+html.sx-on body.sx-ads #tBoxes .adx-chg{display:flex;flex-wrap:wrap;gap:4px 6px}
+html.sx-on body.sx-ads #tBoxes .adx-chg:empty{display:none}
+html.sx-on body.sx-ads #tBoxes .adx-i{flex:none}
+/* a name is never cut: in a narrow box it takes a second line, and every box keeps the same height for it, so the figures stay level */
+html.sx-on body.sx-ads #tBoxes .adx-l{min-height:30px}
+html.sx-on body.sx-ads #tBoxes .adx-lt{white-space:normal;line-height:15px}
 html.sx-on body.sx-ads #tBoxes .adx-box .adx-spark{flex:none;margin-top:auto}
 html.sx-on body.sx-ads #tBoxes .adx-note:last-of-type{margin-bottom:8px}
-@media (min-width:1181px) and (max-width:1420px){   /* six in a row on a small laptop */
-  html.sx-on body.sx-ads #tBoxes .adx-main{gap:12px;--sx-kpi-v:24px}
+html.sx-on body.sx-ads #tBoxes .adx-note{white-space:normal}   /* a long caption wraps too ("break-even 31.2% · target 23.4%") */
+@media (min-width:1181px) and (max-width:1560px){   /* six in a row on a laptop */
+  html.sx-on body.sx-ads #tBoxes .adx-main{gap:12px}
   html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-main .adx-box{padding:16px 13px}
 }
+@media (min-width:1181px) and (max-width:1420px){html.sx-on body.sx-ads #tBoxes .adx-main{--sx-kpi-v:24px}}
 @media (max-width:760px){
   html.sx-on body.sx-ads #tBoxes .adx-boxes{gap:12px;--sx-kpi-v:24px}
   html.sx-on body.sx-ads .main>[id^="pane"] #tBoxes .adx-box{padding:14px}

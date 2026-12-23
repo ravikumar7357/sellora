@@ -159,7 +159,7 @@ console.log('== 3. figures late, or not held ==');
   F.run(`TREND = { d: { SP: {}, CPC: {} }, at: '', adAt: '', adFrom: '', adTo: '', pending: [], adDone: {} }; renderTrends()`);
   ok('nothing stored yet: the card says so and what to press', /Nothing stored yet\. Press Refresh/.test(strip(F.els.tSide.innerHTML)) && !/<table/.test(F.els.tSide.innerHTML), F.els.tSide.innerHTML);
   C.run(`T_MATCH.ads = null; tRangePick('7')`);
-  ok('last night\'s report of all ad types missing: the card and the boxes say "Sponsored Products only" / "SP only"', /ts-sp"[^>]*>Sponsored Products only</.test(side(C).h) && /adx-lt"[^>]*>Ad spend · SP only</.test(C.els.tBoxes.innerHTML));
+  ok('last night\'s report of all ad types missing: the card and the boxes say "Sponsored Products only" / "SP only"', /ts-sp"[^>]*>Sponsored Products only</.test(side(C).h) && (C.els.tBoxes.innerHTML.match(/adx-sp"[^>]*>SP only</g) || []).length === 7);
   // yesterday's sales not in yet
   const G = ads({ now: NOW, vals: { tSpan: '1' } }), sumG = account(G, { adTo: '2026-12-20' });
   G.run(`['SP', 'CPC'].forEach(b => { delete TREND.d[b]['2026-12-21']; delete TREND.d[b]['2026-12-22']; }); tRangePick('y')`);

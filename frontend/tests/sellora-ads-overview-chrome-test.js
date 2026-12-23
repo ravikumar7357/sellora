@@ -70,7 +70,7 @@ let H = null;
   const loading = `!!document.querySelector('#paneTrends .adl')`;
   const drawn = () => until(`!${loading} && document.querySelectorAll('#tBoxes .adx-box').length === 10`, 20000, 'the Overview drawn');
   const boxes = () => ev(`(() => { const o = {}; document.querySelectorAll('#tBoxes .adx-box').forEach(b => { const v = b.querySelector('.adx-v b');
-    o[b.dataset.k || 'sessions'] = { v: Number(v.dataset.v), txt: v.textContent, pill: (b.querySelector('.adx-v').textContent.replace(v.textContent, '')).trim(), notes: [...b.querySelectorAll('.adx-note')].map(n => n.textContent.trim()),
+    o[b.dataset.k || 'sessions'] = { v: Number(v.dataset.v), txt: v.textContent, pill: (b.querySelector('.adx-v .pk-chg') || { textContent: '' }).textContent.trim(), notes: [...b.querySelectorAll('.adx-note')].map(n => n.textContent.trim()),
       cut: [...b.querySelectorAll('.adx-note')].some(n => n.scrollWidth > n.clientWidth) }; }); return o; })()`);
   const range = () => Hm('tRangeKey()');
   const button = () => ev(`(() => { const b = document.querySelector('#paneTrends .sx-dates .segbtn.on'), s = document.getElementById('tWhen'); return { txt: b ? b.textContent.replace(/\\s+/g, ' ').trim() : '', date: !!s && !!s.closest('.sx-dates') && s.getClientRects().length > 0 ? s.textContent.trim() : '' }; })()`);
