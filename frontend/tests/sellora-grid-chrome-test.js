@@ -6,7 +6,7 @@
  * Send are never clicked. The server and Chrome are started here and both stopped at the end.
  * Two runs:
  *   SERVED: Tabulator from our own folder (vendor/tabulator-6.7.1/, never an outside address); the page's table hidden, the grid
- *     in its place; rows 36 px, 40 px after the rows switch (in the ⋯ menu); the agreed column order; the totals row = the page's
+ *     in its place; rows 54 px, one height, so no rows switch; five to seven columns first, in the agreed order; the totals row = the page's
  *     figures, in view while the table runs past the bottom of the screen, the header under the bar; a header click sorts (the
  *     page's own sort) and the address keeps it, and a link with that address opens the page sorted; a tick in the grid is the
  *     page's tick ("1 selected"); the column picker hides a grid column (same saved key); Show paths opens a group; "2 paths →"
@@ -112,10 +112,16 @@ let H = null;
     ok('the page\'s own table is kept (hidden), the grid shows in its place, every row of the page\'s table in it',
       await ev(`(() => { const t = document.getElementById('stTable'), g = t.nextElementSibling; return t.classList.contains('pkg-src') && !t.offsetParent && g && g.classList.contains('pkg') && g.offsetParent
         && t.tBodies[0].rows.length === g.querySelectorAll('.tabulator-tableholder .tabulator-row').length; })()`));
-    eq('the agreed column order: name, verdict, next step, Spend, Sales, ACoS, Orders, CPC, CVR, Impressions, then the rest',
+    eq('seven columns the first time, in the agreed order: name, verdict, next step, Spend, Sales, ACoS, Orders; the rest in the Columns picker',
+      await titles(), ['Search term', 'Verdict', 'Next step', 'Spend', 'Sales', 'ACoS', 'Orders']);
+    ok('…and they fit the table: nothing to scroll sideways', await ev(`(() => { const h = document.querySelector('#paneSt .pkg .tabulator-tableholder'); return h.scrollWidth <= h.clientWidth + 1; })()`));
+    await Hm(`(() => { pkColsSet('st', []); renderSt(); return 1; })()`);
+    await gridUp();
+    await sleep(400);
+    eq('every column shown: the agreed order, CPC, CVR, Impressions, then the rest',
       await titles(), ['Search term', 'Verdict', 'Next step', 'Spend', 'Sales', 'ACoS', 'Orders', 'CPC', 'CVR', 'Impr.', 'Clicks', 'Path · campaign and target']);
     const h0 = await rowH();
-    ok('rows 36 px (compact, the default)', h0.length > 3 && h0.every(h => h === 36), h0.join());
+    ok('rows 54 px', h0.length > 3 && h0.every(h => h === 54), h0.join());
     ok('the first column is frozen (it stays when the table scrolls sideways)', await ev(`document.querySelector('#paneSt .pkg .tabulator-row .tabulator-cell').classList.contains('tabulator-frozen')`));
     const tot = await Hm(`(() => { const f = pkFigs(pkSumFigs(ST_LAST)); return { sp: pkMoney(f.sp), s: pkMoney(f.s), acos: pkPct(f.acos), n: STA_ALLG.length }; })()`);
     const foot = await ev(`(() => { const f = document.querySelector('#paneSt .pkg .tabulator-footer .tabulator-row'); if (!f) return null; const cells = [...f.querySelectorAll('.tabulator-cell')].filter(c => c.offsetParent);
@@ -192,16 +198,12 @@ let H = null;
     await click('#stCols [data-pkcolall]');
     await sleep(300);
     ok('…"Show every column" brings it back', (await titles()).includes('Sales'));
-    // the rows switch, in the ⋯ menu
-    const inMenu = await ev(`!!document.querySelector('#paneSt .sx-menu [data-pkgrows]')`);
+    // one height on these pages: no rows switch in the ⋯ menu
     await ev('window.scrollTo(0, 0)');   // the bar stands still while the menu is open: a click scrolls to its target, and the header grows again near the top
     await sleep(400);
-    if (inMenu) { await click('#paneSt .sx-more-btn'); await click('#paneSt .sx-menu [data-pkgrows]'); } else { await ev(`document.querySelector('#stCols details').open = true`); await click('#stCols [data-pkgrows]'); }
-    await gridUp();
-    await sleep(300);
-    const h1 = await rowH();
-    ok('the rows switch (in the ⋯ menu) makes rows 40 px, kept in this browser', inMenu && h1.length > 3 && h1.every(h => h === 40) && (await ev(`localStorage.getItem('sellora.grid.rows')`)) === 'comfortable', inMenu + ' ' + h1.join());
-    await shot('3-served-comfortable');
+    await click('#paneSt .sx-more-btn');
+    ok('no rows switch in the ⋯ menu: one height, 54 px', await ev(`![...document.querySelectorAll('#paneSt [data-pkgrows]')].some(e => e.getClientRects().length)`) && (await rowH()).every(h => h === 54), (await rowH()).join());
+    await click('#paneSt .sx-more-btn');
 
     console.log('== a link with the sort opens the page sorted ==');
     const want = dir1 && dir1[1] === 'asc' ? 'desc' : 'asc';

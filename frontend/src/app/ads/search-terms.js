@@ -2339,7 +2339,7 @@ function renderSt() {
   staHeadTips('stTable');
   // Stage 6: the table's frame — sticky header, first column and the action column (Next step / What to do: never hidden),
   // the Columns picker beside the title.
-  if (typeof pkTableKit === 'function') pkTableKit('stTable', { page: 'st', act: ['Next step', 'What to do'], picker: 'stCols', totals: staGridTot(), lead: ST_VIEW === 'paths' ? 2 : 1 });
+  if (typeof pkTableKit === 'function') pkTableKit('stTable', { page: ST_VIEW === 'paths' ? 'st-paths' : 'st', fit: true, act: ['Next step', 'What to do'], picker: 'stCols', totals: staGridTot(), lead: ST_VIEW === 'paths' ? 2 : 1 });
   staSelBar();
 }
 // UI 3: the totals row of the table (core/grid.js) — every row of the view after the filters (all pages, not only the 500
@@ -2984,8 +2984,10 @@ function staNextCell1(r) {
   return `<td class="sta-next"><span class="sta-hold">${r.hold ? 'Hold · ' + staEsc(r.hold.replace(/<[^>]+>/g, '')) : 'No change needed'}</span>`
     + (canLower ? staBtn('Lower bid anyway', 'reduce', g.key, 'dim sm', 'Lower the bid on ' + staPathLabel(g.kw, g.mt) + ' anyway — it moves every search term of that keyword') : '') + '</td>';
 }
+// Under a row's ACoS, the line Campaigns has (the new look, 23 Dec 2026): the good range, 25 to 35%, marked on it. The figure and its verdict are as they were.
+const staAcBar = v => (v == null || typeof adsRange !== 'function' || typeof ADSX === 'undefined' ? '' : `<span class="sta-acb">${adsRange(v, { band: ADSX.band })}</span>`);
 // The figure cells of a row, in the order of the headings.
-const staFigCells = r => `<td class="num">${staMoney(r.sp)}</td><td class="num">${staMoney(r.s)}</td><td class="num"><b>${r.acos != null ? staPct(r.acos) : staDash}</b></td>`
+const staFigCells = r => `<td class="num">${staMoney(r.sp)}</td><td class="num">${staMoney(r.s)}</td><td class="num"><b>${r.acos != null ? staPct(r.acos) : staDash}</b>${staAcBar(r.acos)}</td>`
   + `<td class="num">${staInt(r.o)}</td><td class="num">${staInt(r.c)}</td><td class="num">${r.c > 0 ? staPct(r.o / r.c * 100) : staDash}</td>`
   + `<td class="num">${r.cpc != null ? staMoney(r.cpc) : staDash}</td>`;
 const staFigHeads = () => staTh('Spend', 'sp', 1) + staTh('Sales', 's', 1) + staTh('ACoS', 'acos', 1) + staTh('Orders', 'o', 1)

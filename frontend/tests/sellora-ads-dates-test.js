@@ -42,7 +42,7 @@ function box(C, k) {
   const h = C.els.tBoxes.innerHTML, at = h.indexOf(`data-k="${k}"`), one = h.slice(at, h.indexOf('adx-spark', at));
   const p = />([▲▼]?) ?([\d.]+)(%| pts)<\/span>/.exec(one.slice(one.indexOf('adx-v')));
   return { v: Number((/data-v="([\d.]+)"/.exec(one) || [])[1]), txt: strip((/<div class="adx-v"><b[^>]*>([\s\S]*?)<\/b>/.exec(one) || [])[1] || ''), chg: p ? (p[1] === '▼' ? -1 : 1) * Number(p[2]) : null, tip: (/pk-chg[^>]*title="([^"]*)"/.exec(one) || [])[1] || '',
-    cap: strip((/<div class="adx-note"[^>]*>([\s\S]*?)<\/div>/.exec(one) || [])[1] || '') };
+    cap: strip((/<div class="adx-note(?: adx-vs)?"[^>]*>([\s\S]*?)<\/div>/.exec(one) || [])[1] || '') };
 }
 const near = (a, b) => a != null && Math.abs(a - b) < 0.06;
 const pct = (a, b) => (a / b - 1) * 100;

@@ -63,6 +63,7 @@ let H = null;
   await H.Hm(`(() => { window.__PG = { built: [], added: [] }; const f = pkgOptions; pkgOptions = function (...a) { const o = f.apply(this, a); window.__PG.built.push(o.data.length); return o; };
     const m = pkgMore; pkgMore = function (G) { const n = G.shown; const r = m.apply(this, arguments); if (G.shown !== n) window.__PG.added.push([n, G.shown]); return r; }; return 1; })()`);
   await H.ev(`(() => { const z = document.getElementById('stSize'); z.value = '100'; z.dispatchEvent(new Event('change', { bubbles: true })); })()`);   // 100 a page, as a person picks it
+  await H.ev(`localStorage.setItem('sellora.cols.st', '[]')`);   // every column, the Path one too
   const t0 = Date.now();
   await H.ev(`location.hash = '#st'`);
   let s = await waitRows(x => x.grid && x.rows > 0, 60000);

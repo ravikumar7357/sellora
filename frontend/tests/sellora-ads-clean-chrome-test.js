@@ -6,7 +6,7 @@
  *   (b) a window whose sales are still coming in: a chip under the bar and a dot on the ⓘ; the drawer says it first, and its
  *       button goes back to the settled days;
  *   (c) what went wrong stays on the page: figures that could not be read, with their "Try again";
- *   (d) one row of filters on every page from 1440 down to 1100 px; saved views, the review list and Data notes are in the ⋯ menu
+ *   (d) the bar in two rows at most (the brand and the dates; then the search and the filters) on every page from 1440 down to 1100 px; saved views, the review list and Data notes are in the ⋯ menu
  *       and work there; the ⋯ shows how many changes wait; Product Performance's view and parent are in its Filters;
  *   (e) a locked "Apply to Amazon" is on no page (Inventory Guard's and Dayparting's demo data draw dozens), the buttons beside it
  *       are, and the ⓘ says why; switched on (config/adsApply), the buttons are back by themselves;
@@ -89,7 +89,7 @@ let H = null;
     // (d) one row of filters, from a wide window to a small one
     const got = [];
     for (const w of [1440, 1366, 1280, 1170, 1100]) { await size(w, 900); await sleep(260); got.push([w, await ev(ROWS(pane))]); }
-    ok(`${title}: one row of filters at 1440, 1366, 1280, 1170 and 1100 px, nothing past the window`, got.every(([, x]) => x.rows === 1 && !x.off.length && x.wide <= 1), got.filter(([, x]) => x.rows !== 1 || x.off.length || x.wide > 1));
+    ok(`${title}: the bar in two rows at most at 1440, 1366, 1280, 1170 and 1100 px, nothing past the window`, got.every(([, x]) => x.rows <= 2 && !x.off.length && x.wide <= 1), got.filter(([, x]) => x.rows > 2 || x.off.length || x.wide > 1));
   }
   await size(1440, 900);
 

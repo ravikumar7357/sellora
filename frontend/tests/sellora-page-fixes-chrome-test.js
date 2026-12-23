@@ -33,6 +33,8 @@ let H = null;
   // UI 6 (the sidebar): the module of the screen on view is already open, and a click on an open module's heading shuts it —
   // so the Advertising module is clicked open only when it is shut
   const openAds = async () => { if (!(await ev(`document.getElementById('grpAds').classList.contains('open')`))) await click('#grpAds'); await sleep(450); };
+  // Advertising's four groups are drop-downs on its own pages: the one with this screen, opened when it is shut
+  const openGroup = async tab => { if (await ev(`!!document.querySelector('.navcol.sx-shut #${tab}')`)) await click(`#secAds .navcol:has(#${tab}) .navcol-h`); await sleep(300); };
 
   await fresh();
   console.log('== a link opened straight shows the right page ==');
@@ -61,6 +63,7 @@ let H = null;
 
   const before = (await pages()).length;
   await openAds();
+  await openGroup('tabPlc');
   const b = await ev(`(() => { const r = document.getElementById('tabPlc').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   const mod = process.platform === 'darwin' ? 4 : 2;   // Cmd on a Mac, Ctrl elsewhere
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: b.x, y: b.y, button: 'left', clickCount: 1, modifiers: mod });
@@ -70,6 +73,7 @@ let H = null;
   const after = await pages();
   ok('…and the browser opens Placement in a new tab (#plc; the table may add its sort to the address)', after.length === before + 1 && after.some(u => /#plc($|\?)/.test(u)), JSON.stringify(after));
   await openAds();
+  await openGroup('tabSt');
   const m = await ev(`(() => { const r = document.getElementById('tabSt').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: m.x, y: m.y, button: 'middle', clickCount: 1 });
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: m.x, y: m.y, button: 'middle', clickCount: 1 });
