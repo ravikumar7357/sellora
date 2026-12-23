@@ -503,8 +503,8 @@ function yoySandbox(now) {
     const X = ads({ vals: { wBrand: 'ALL', wView: 'asin', wMetric: 'sales', wWeeks: '13', wFilter: '' } });
     catalog(X);
     X.run(`PX.brand = 'ALL'; PX.level = 'parent'; PX.mode = 'range'; PX.dkey = 'c7'; PX.q = ''; PX.chip = 'all'; PX.par = ''; pxRender()`);
-    const h = X.els.panePpcn.innerHTML, cards = (/<div class="px-bcards"[\s\S]*?<\/div><\/div><\/div>/.exec(h) || [''])[0];
-    ok('Product Performance: the brand cards only show (no buttons): the brand is picked in the bar alone', /class="px-bcard px-bc-ro/.test(h) && !/<button[^>]*px-bcard/.test(h) && /aria-current="true"/.test(h), cards.slice(0, 300));
+    const h = X.els.panePpcn.innerHTML, seg = (/<div class="px-seg" role="group" aria-label="Brand">[\s\S]*?<\/div>/.exec(h) || [''])[0];
+    ok('Product Performance: the brand is picked in the bar alone, once on the page (the brand cards are gone since 23 Dec 2026)', (seg.match(/data-pxbrand=/g) || []).length === 3 && (h.match(/data-pxbrand=/g) || []).length === 3 && !/px-bcard|px-pcard|By brand/.test(h), seg.slice(0, 300));
   }  console.log('== Stage 6: one page layout — Overview, Product Performance, Live vs Last Year, PPC & Organic ==');
   {
     // The order of each pane's blocks in index.html: Header · Data line · Controls · … · Footer.
@@ -542,11 +542,11 @@ function yoySandbox(now) {
     X.run(`PX.brand = 'ALL'; PX.level = 'parent'; PX.mode = 'range'; PX.dkey = 'c7'; PX.q = ''; PX.chip = 'all'; PX.par = ''; pxRender()`);
     const h = X.els.panePpcn.innerHTML;
     ok('Product Performance: the header first (title, its question, How Sellora decides)', /^<div class="px-main"><div class="pk-head"><div class="pk-hdr">[\s\S]*Product Performance<\/h2><p class="pk-q">Which products are weak or growing\?<\/p>[\s\S]*data-pkhow="ppcn"/.test(h), h.slice(0, 300));
-    // The Summary (brands, periods, totals; it folds) right under the bar since 22 Dec 2026 (it was under the table, UI 4, 17 Dec),
-    // then the table and its dates, then Trends & what moved at the end.
+    // The six boxes right under the bar, then the table and its dates, then Trends & what moved at the end. (The Summary, which held
+    // the brand and the period cards between the boxes and the table, is gone since 23 Dec 2026.)
     const ia = h.indexOf('id="pxAsOf"'), it = h.indexOf('px-toolbar'), ie = h.indexOf('<section class="px-end"'), itb = h.indexOf('<div class="px-card px-flush px-tcard">'), ift = h.indexOf('<div class="pk-foot">');
-    const isum = h.indexOf('<details class="px-sum"');
-    ok('…then the data line, the controls, the Summary, the table with its dates, Trends & what moved (analysis), the footer last', ia > 0 && ia < it && isum > it && itb > isum && (ie < 0 || ie > itb) && ift > Math.max(itb, ie), [ia, it, itb, isum, ie, ift].join());
+    const ibx = h.indexOf('<div class="px-card px-clip px-boxes">');
+    ok('…then the data line, the controls, the six boxes, the table with its dates, Trends & what moved (analysis), the footer last', ia > 0 && ia < it && ibx > it && itb > ibx && (ie < 0 || ie > itb) && ift > Math.max(itb, ie) && !/px-sum\b/.test(h), [ia, it, ibx, itb, ie, ift].join());
     const W = ads({ vals: { wBrand: 'SP', wView: 'asin', wMetric: 'sales', wWeeks: '13', wFilter: '' } });
     catalog(W);
     W.run('renderWeekly()');

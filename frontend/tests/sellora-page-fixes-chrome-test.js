@@ -5,7 +5,7 @@
  * these checks can move onto it.)
  * What it checks: a link opened straight (#ppcn, #st?brand=SP) shows the right page with its filters; the menu items are real
  * links — a plain click opens the screen here as one Back step, Ctrl and middle click open it in a new tab and leave this one
- * alone; Product Performance shows the Summary (By brand, Periods) first, folding, remembered, the table under it, then What moved, folded.
+ * alone; Product Performance shows the table right under its six boxes (no By brand or Periods cards), then What moved, folded.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  *   node tests/sellora-page-fixes-chrome-test.js */
 'use strict';
@@ -77,21 +77,15 @@ let H = null;
   const after2 = await pages();
   ok('a middle click: a new tab too (#st), this one unchanged', (await ev('location.hash')) === '#trends' && after2.some(u => /#st($|\?)/.test(u)), JSON.stringify(after2));
 
-  console.log('== Product Performance: the Summary first, the table under it (22 Dec 2026) ==');
+  console.log('== Product Performance: the six boxes first, the table right under them (23 Dec 2026) ==');
   await open('#ppcn');
   await until(`!!document.querySelector('#panePpcn .px-tcard')`, 20000, 'the table card');
   await sleep(800);
   const order = await ev(`(() => { const p = document.getElementById('panePpcn'), q = s => p.querySelector(s);
     const at = e => e ? [...p.querySelectorAll('*')].indexOf(e) : -1;
-    return { bar: at(q('.px-toolbar')), table: at(q('.px-tcard')), dates: at(q('.px-toolbar > .sx-dates')), sum: at(q('#pxSum')), end: at(q('.px-end')), open: q('#pxSum') ? q('#pxSum').open : null }; })()`);
-  ok('the bar with the dates in it, then the Summary, then the table', order.bar >= 0 && order.dates > order.bar && order.sum > order.dates && order.table > order.sum && (order.end < 0 || order.end > order.table), JSON.stringify(order));
-  ok('…the Summary open the first time', order.open === true);
-  await click('#pxSum > summary');
-  await sleep(300);
-  ok('…it folds on a click', (await ev(`document.getElementById('pxSum').open`)) === false);
-  await open('#ppcn');
-  await until(`!!document.getElementById('pxSum')`, 20000, 'the Summary again');
-  ok('…and stays shut after a reload (remembered in this browser)', (await ev(`document.getElementById('pxSum').open`)) === false && (await ev(`localStorage.getItem('pxSummaryOpen')`)) === '0');
+    return { bar: at(q('.px-toolbar')), table: at(q('.px-tcard')), dates: at(q('.px-toolbar > .sx-dates')), boxes: at(q('.px-boxes')), end: at(q('.px-end')), old: p.querySelectorAll('#pxSum, .px-bcard, .px-pcard').length, words: /By brand|Periods/.test(p.textContent) }; })()`);
+  ok('the bar with the dates in it, then the six boxes, then the table', order.bar >= 0 && order.dates > order.bar && order.boxes > order.dates && order.table > order.boxes && (order.end < 0 || order.end > order.table), JSON.stringify(order));
+  ok('…the By brand and Periods cards, and the Summary fold that held them, are gone', order.old === 0 && !order.words, JSON.stringify(order));
 
   console.log('== Product Performance: "What moved" is a folded card of its own under the table, the dates theirs (22 Dec 2026) ==');
   // it used to be hidden with the dates' row and to open with it, at the same place on the screen and over it
