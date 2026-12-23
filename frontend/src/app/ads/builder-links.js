@@ -271,7 +271,7 @@ function cblProductIn(e) {
   // its words, and its ads' own ACoS: of its keywords and targets, since the small search terms are in no list
   const mine = S.rows.filter(r => r.brand === b && r.ai && r.ai.pk === pk && !r.bad), tg = S.tgAll.filter(g => g.brand === b && g.ai && g.ai.pk === pk), sum = k => (tg.length ? tg : mine).reduce((t, r) => t + (Number(r[k]) || 0), 0), sp = sum('sp'), s = sum('s');
   const words = [...new Set(mine.filter(r => r.o > 0 && !r.asin).map(r => b + '|' + (r.tk || r.tl)))].map(k => cblWord(F, k)).filter(w => w && !w.why && w.pk === pk).sort(cbByOrders), n = words.length;
-  const tgt = F.tgt(b, pk), acos = s > 0 ? sp / s * 100 : null, over = sp > 0 && (acos == null || acos > tgt);
+  const tgt = F.tgt(b, pk), acos = s > 0 ? sp / s * 100 : null, over = sp > 0 && (acos == null || acos - tgt > 1e-9);   // ($280 on $2,000 comes out a hair over 14)
   const cost = over ? ` Its ads are over the target in these 30 days: ACoS ${acos == null ? 'with no sale' : staPct(acos)}, target ${tgt}%.` : '';
   if (!n && !F.ads.has(key)) return cblNewHtml(F, b, pk, one, 'ppcn');
   if (!n) return `${cblHead}<span>No word of this product is ready for its own campaign.${cost}</span>`;

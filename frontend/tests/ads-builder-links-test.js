@@ -55,6 +55,9 @@ const J = JSON.stringify;
   fc.run(`CP.rsv = { SP: { 'NAP-1': [900, 0], 'NAP-2': [600, 0] } };`);
   ok('…the same with 900 units on their way between Amazon\'s warehouses: a link', /href=/.test(fc.run(`(() => { STM = null; staModel('ALL', '30'); return cblRow(STM.rows.find(x => x.term === 'cotton napkins')); })()`)));
   same('…and the builder\'s own check counts them too', fc.json(`(() => { cbStart('SP|${NAP}'); return cbBuild(cbModel()).checks[0].ok; })()`), true);
+  // Product Performance's line: its ads at the target exactly are not over it ($280 on $2,000 comes out a hair over 14 in the computer), a cent more are
+  const line = sp => C.run(`(() => { const S = cbSta('30'), F = cblFacts(S), a = [S.tgAll, F.tgt]; CBL.asked = true; S.tgAll = [{ brand: 'SP', ai: { pk: '${NAP}' }, sp: ${sp}, s: 2000 }]; F.tgt = () => 14; try { return cblProductIn({ key: '${NAP}', asins: ['B0NAPKIN01'], brand: 'SP' }); } finally { [S.tgAll, F.tgt] = a; } })()`);
+  same('ads at their target exactly: nothing about over the target; at $290 it says so', [/ready for/.test(line(280)), /over the target/.test(line(280)), /over the target in these 30 days: ACoS 14\.5%, target 14%/.test(line(290))], [true, false, true]);
   const old = await page({ stockAge: 9 });
   const oldHtml = old.run(`(() => { STM = null; staModel('ALL', '30'); return cblRow(STM.rows.find(x => x.term === 'cotton napkins')); })()`);
   ok('stock read 9 days ago: the link says that the stock is not known', /href=/.test(oldHtml) && /Stock not known/.test(strip(oldHtml)), oldHtml);
