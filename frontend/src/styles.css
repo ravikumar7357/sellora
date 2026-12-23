@@ -175,7 +175,7 @@
   /* The logo: the S (index.html, #selloraS) with no tile, then the name; « / » at the end of the row. */
   .side .brand{position:sticky;top:0;z-index:3;flex:none;display:flex;align-items:center;gap:10px;height:64px;padding:0 12px 0 18px;
     background:var(--card);font-size:16px;font-weight:700;letter-spacing:-.01em;line-height:1;white-space:nowrap;color:var(--ink)}
-  .brandtile{flex:none;width:34px;height:37px;display:inline-flex;align-items:center;justify-content:center}
+  .brandtile{flex:none;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center}
   .side .brandname{font-size:18px;color:var(--logo-ink);transition:opacity var(--mv-hover,120ms) ease}
   .navmini-btn{flex:none;margin-left:auto;width:30px;height:30px;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;
     border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--muted);box-shadow:none;cursor:pointer;
