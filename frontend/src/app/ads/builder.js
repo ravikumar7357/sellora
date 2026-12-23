@@ -221,7 +221,7 @@ function cbFromHash(reset) {
     CB.box = CB_BOXES.some(b => b[0] === h.box) ? h.box : 'ready';
     const p = /^(SP|CPC)\|[A-Z0-9:]+$/i.test(h.p || '') ? (/\|ag:/i.test(h.p) ? h.p : h.p.toUpperCase()) : '';
     CB.pf = CB.tab === 'words' ? p : '';
-    CB.link = cblRead(h, p);   // a build, a draft or words: opened once the figures and the review list are read (cblIn)
+    CB.link = cblRead(h, p, CB.win);   // a build, a draft or words: opened once the figures and the review list are read (cblIn)
     CB.q = h.q || '';
     CB.kind = CB_KINDS.some(k => k[0] === h.in) ? h.in : '';
     CB.min = Number(h.min) > 0 ? String(Math.round(Number(h.min))) : '';
@@ -312,6 +312,7 @@ function renderBuilder() {
   $('cbMore').classList.toggle('hide', CB.tab !== 'words' || !CB.more);
   $('cbAgain').classList.toggle('hide', !(CB.tab === 'build' && (CB.b || CB.done)));
   if (CB.tab === 'build') { cbReadMore(); cbBuildDraw(); } else if (CB.tab === 'launched') lndDraw(M); else cbWordsDraw(M, words);
+  if (CB.b && !CB.link) CB.b.win = CB.win;   // the days the build on screen counts
   if (!CB.link && !(CB.ask && CB.tab === 'build')) adsKit(() => pkHashSet('cbuild', cbQuery()));   // (a link still to be opened stays in the address)
 }
 function cbBoxesHtml(B, all) {

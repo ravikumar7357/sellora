@@ -39,16 +39,16 @@ function cblWordsIn(text) {
   return [...m.values()];
 }
 const cblSizesIn = s => [...new Set(String(s || '').toUpperCase().split(',').filter(a => /^[A-Z0-9]{10}$/.test(a)))].slice(0, 200);
-/** What an address asks for (h: its parts, p: its product, both read by cbFromHash): { d: a draft, key, goal, words, sizes, from }, or null for one that only says
- *  what to show. */
-function cblRead(h, p) {
+/** What an address asks for (h: its parts, p: its product, win: its days, all read by cbFromHash): { d: a draft, key, goal, words, sizes, win, from }, or null for one
+ *  that only says what to show. */
+function cblRead(h, p, win) {
   const from = Object.prototype.hasOwnProperty.call(CBL_FROM, h.from || '') ? h.from : '';
   if (CB.tab === 'build') {
     const d = /^[a-z0-9]+$/.test(h.d || '') ? h.d : '';
-    return p || d ? { d, key: p, goal: CB.goal, words: CB.goal === 'best' ? cblWordsIn(h.w) : [], sizes: cblSizesIn(h.s), from } : null;
+    return p || d ? { d, key: p, goal: CB.goal, words: CB.goal === 'best' ? cblWordsIn(h.w) : [], sizes: cblSizesIn(h.s), win, from } : null;
   }
   const words = CB.tab === 'words' ? cblWordsIn(h.w) : [];
-  return words.length ? { d: '', key: '', goal: 'best', words, sizes: [], from } : null;
+  return words.length ? { d: '', key: '', goal: 'best', words, sizes: [], win, from } : null;
 }
 
 /* ---------- a build: whose is it, was it touched ---------- */
@@ -58,6 +58,8 @@ const cblBorn = B => { B.born = cblState(B); return B; };
 const cblChanged = B => B.born !== cblState(B);
 const cblKept = B => !!B.id && !!lndDraft(B.id);   // it is a draft (somebody else may have sent or deleted it since)
 const cblSig = L => JSON.stringify([L.key, L.goal, L.words.map(w => w.k).sort(), L.sizes.slice().sort()]);
+// Is it what the link opened before? (An address without from is this page's own, met again by Back, Forward or a copy: the words in it are enough.)
+const cblSame = (B, L) => (L.d ? B.id === L.d : B.key === L.key && B.goal === L.goal && (L.from ? B.sig === cblSig(L) : L.words.every(w => (B.lw || []).includes(w.b + '|' + w.t))));
 // Does this build stand in the way of what a link opens?
 const cblHeld = (B, L) => !!B.id || cblChanged(B) || (!!L.words.length && !!B.lw && B.lw.length > 0 && B.key === L.key && B.goal === L.goal);
 
@@ -69,14 +71,17 @@ function cblIn(now) {
   if (!L || !CB.ready || CB.busy || !staHave() || adsLeft('cbuild') || (cbLate(CB.win) && !now)) return;
   CB.link = null;
   if (!L.key && !L.d) { cblTick(L); return; }
-  if (!(L.d && lndDraft(L.d))) L.d = '';                                   // sent or deleted since: its product alone
-  if (!L.d && !L.key) return;
-  if (!L.d && !adBrands().includes(L.key.split('|')[0])) { pkMsg(`This link is for ${staBrandName(L.key.split('|')[0])}, which your account does not show.`, true); return; }
-  if (B && (L.d ? B.id === L.d : B.key === L.key && B.goal === L.goal && (!L.from || B.sig === cblSig(L)))) { if (L.from) CB.done = null; return; }
-  if (B && cblHeld(B, L)) Object.assign(CB, { ask: L, done: null, tab: 'build', goal: B.goal }); else cblOpen(L);
+  const x = L.d ? lndDraft(L.d) : null, b = x ? x.brand : L.key.split('|')[0];
+  if (!x) L.d = '';                                                        // sent or deleted since: its product alone
+  if (!b) return;
+  if (!adBrands().includes(b)) { pkMsg(`This link is for ${staBrandName(b)}, which your account does not show.`, true); return; }
+  // the build on screen keeps its days, whatever days the link counts
+  if (B && cblSame(B, L) && (L.d || B.win === L.win || cblChanged(B))) Object.assign(CB, { win: B.win || L.win, done: L.from ? null : CB.done });
+  else if (B && !cblSame(B, L) && cblHeld(B, L)) Object.assign(CB, { ask: L, done: null, tab: 'build', goal: B.goal, win: B.win || CB.win });
+  else cblOpen(L);
 }
 function cblOpen(L) {
-  Object.assign(CB, { ask: null, note: '', done: null, tab: 'build' });
+  Object.assign(CB, { ask: null, note: '', done: null, tab: 'build', win: L.win });
   const x = L.d ? lndDraft(L.d) : null;
   if (x) { cbDraftOpen(x); return; }
   const [b, pk] = [L.key.slice(0, L.key.indexOf('|')), L.key.slice(L.key.indexOf('|') + 1)];
@@ -106,7 +111,8 @@ function cblTick(L) {
   L.words.forEach(x => { const w = M.byKey.get(x.k); if (w && !w.why) on.push(w.k); else miss.push([x.t, w ? cbWhyOf(w.why)[2] : 'It has no order in these days.']); });
   CB.sel = new Set(on);
   CB.box = 'ready';
-  CB.note = cblNote(miss, L.words.length, had ? `The ${cbS(had, 'word')} you had picked before ${had === 1 ? 'is' : 'are'} not picked any more.` : '');
+  CB.note = cblNote(miss, L.words.length, [had ? `The ${cbS(had, 'word')} you had picked before ${had === 1 ? 'is' : 'are'} not picked any more.` : '',
+    CB.b && CB.b.win && CB.b.win !== CB.win ? 'The build you have open counts these days now too.' : ''].filter(Boolean).join(' '));
 }
 const cblNote = (miss, all, more) => (miss.length || more ? { miss, all, more: more || '' } : '');
 // What did not come along, and why: as long as the build (or the ticks) it belongs to is on screen.
@@ -251,7 +257,8 @@ function cblProductIn(e) {
   const b = e.brand, S = cbSta('30'), F = cblFacts(S), pk = cblPk(F, b, e.asins), key = b + '|' + pk, one = e.asins.length === 1 && (F.fam.get(key) || new Set()).size > 1 ? e.asins : [];
   if (!pk) return '';
   if (S.info[b] && S.info[b].stale) return `${cblHead}<span>${staEsc(S.info[b].stale)}. No word can be launched now.</span>`;
-  const mine = S.rows.filter(r => r.brand === b && r.ai && r.ai.pk === pk && !r.bad), sp = mine.reduce((t, r) => t + (r.sp || 0), 0), s = mine.reduce((t, r) => t + (r.s || 0), 0);
+  // its words, and its ads' own ACoS: of its keywords and targets, since the small search terms are in no list
+  const mine = S.rows.filter(r => r.brand === b && r.ai && r.ai.pk === pk && !r.bad), tg = S.tgAll.filter(g => g.brand === b && g.ai && g.ai.pk === pk), sum = k => (tg.length ? tg : mine).reduce((t, r) => t + (r[k] || 0), 0), sp = sum('sp'), s = sum('s');
   const words = [...new Set(mine.filter(r => r.o > 0 && !r.asin).map(r => b + '|' + (r.tk || r.tl)))].map(k => cblWord(F, k)).filter(w => w && !w.why && w.pk === pk).sort(cbByOrders), n = words.length;
   const tgt = F.tgt(b, pk), acos = s > 0 ? sp / s * 100 : null, over = sp > 0 && (acos == null || acos > tgt);
   const cost = over ? ` Its ads are over the target in these 30 days: ACoS ${acos == null ? 'with no sale' : staPct(acos)}, target ${tgt}%.` : '';

@@ -1,5 +1,5 @@
 /* OUR OWN TEST (never touched by the sync): THE WAYS INTO THE CAMPAIGN BUILDER (PR 22, 23 Dec 2026), ads/builder-links.js without a browser, over the real files
- * and the made-up account of ads-builder-test.js. The same with real clicks: sellora-ads-builder-links-chrome-test.js.
+ * and the made-up account of ads-builder-test.js. The same with real clicks: sellora-ads-builder-links-chrome-test.js, sellora-ads-builder-open-chrome-test.js.
  *   ADDRESS   what a link says is what is read from it again: odd characters, many words, twice the same, nonsense
  *   OFFERED   a word has a link exactly when the builder calls it ready and the product passes its stock and listing checks
  *   ARRIVES   the words that are ready, the others with the builder's own reason; the other brand's; a product not known yet
