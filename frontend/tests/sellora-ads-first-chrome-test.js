@@ -57,7 +57,7 @@ const PAGES = [
   ['ngram', 'N-Gram Analysis', '#ngBoxes [aria-pressed="true"]', {}],
   ['plc', 'Placement', '#panePlc .pkg .tabulator-row, #plxTable tbody tr', { 'plc-boxes': '#plxKpis', 'plc-nightly': '#plcTable, #plcWorst' }],
   ['daypart', 'Dayparting', '#paneDaypart .dp-hrs', { 'dp-week': '.dp-heat', 'dp-cal': '#dpCal' }],
-  ['invguard', 'Inventory Guard', '#igMain [data-igcard]', { 'ig-more': '[data-igbox="fc"]', 'ig-next': '.ig-fc', 'ig-products': '#igTableSP, #igTable' }],
+  ['invguard', 'Inventory Guard', '#igMain [data-igcard]', { 'ig-more': '[data-igbox="fc"]', 'ig-next': '.ig-fc', 'ig-products': '.pkg .tabulator-row, #igTableSP' }],
   ['deals', 'Deal Calendar', '#dPlanTable tbody tr', { 'deals-counts': '#dKpis' }],
   ['yoy', 'Live vs Last Year', '#yoyAns', { 'yoy-against': '#yoyAmzTbl', 'yoy-more': '#yoyCum', 'yoy-trend': '#yoyTrendChart' }],
   ['ppch', 'PPC History', '#panePpch .sta-tcard', { 'ppch-counts': '#ppchSum' }],

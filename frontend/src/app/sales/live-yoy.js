@@ -773,7 +773,7 @@ function yoyBars(host, labels, groups, line, tipLabel, marks) {
   const xc = i => YOY_L + slot * i + slot / 2;
   (marks || []).forEach(m => {
     yoyEl('rect', { x: xc(m.i) - slot / 2 + 1, y: YOY_T, width: slot - 2, height: y(0) - YOY_T, class: 'yoy-evband', rx: 4 }, svg);
-    yoyEl('text', { x: xc(m.i), y: YOY_T + 11, 'text-anchor': 'middle', class: 'yoy-evtxt' }, svg, m.text);
+    yoyEl('text', { x: xc(m.i), y: YOY_T + 11, 'text-anchor': 'middle', class: 'yoy-evtxt' }, svg, yoyPhone() ? m.text.replace(/(\w)\w*\s*/g, '$1') : m.text);   // "BF", "CM" on a phone, where the two names touch
   });
   groups.forEach((g, gi) => g.vals.forEach((v, i) => {
     if (v == null) return;
