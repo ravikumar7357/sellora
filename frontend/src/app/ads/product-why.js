@@ -384,6 +384,8 @@ function pwWfWire(root) {
     mark: i => rects.forEach((r, j) => r.classList.toggle('pw-wf-on', j === i)) });
 }
 
+// The way to the Campaign builder for the product opened, with its ready words (ads/builder-links.js).
+const pwBuild = e => (typeof cblTry === 'function' ? cblTry(() => cblProduct(e)) : '');
 // The whole panel for PX.why, or '' when it is closed.
 function pwDrawer(ctx) {
   if (!PX.why) return '';
@@ -517,7 +519,7 @@ function pwDrawer(ctx) {
     + `<span class="pw-meta">${pxEsc(e.key)} · ${pxEsc(BRAND_NAME[e.brand] || e.brand || '')}${nSizes > 1 ? ` · ${nSizes} sizes` : ''}</span></div>`
     + `<div class="pw-per"><div class="px-seg px-segsm" role="group" aria-label="Weeks compared">${nChips}</div>`
     + `<span>${perTxt}</span>${info('per', 'Which weeks are compared', `<p>This compares <b>${pxEsc(fmtR(per.cur))}</b> (the ${w.n === 1 ? 'week' : w.n + ' weeks'} you are looking at) with <b>${pxEsc(fmtR(per.prev))}</b> — the same number of weeks just before.</p><p>The weeks are ${whyWk}. Change it with 1 / 2 / 4 weeks.</p><p>Every figure in this breakdown is for <b>${pxEsc(name)}</b>${nSizes > 1 ? ` and its ${nSizes} sizes together` : ''} only.</p>`)}</div>`
-    + `<button class="pw-x" data-pwclose="1" aria-label="Close the breakdown" title="Close (Esc)">${PW_IC.close}</button></header>`
+    + `<button class="pw-x" data-pwclose="1" aria-label="Close the breakdown" title="Close (Esc)">${PW_IC.close}</button></header>${pwBuild(e)}`
     + `<div class="pw-body pw-wide">`
     + `<div class="pw-col">${hero.replace(' compared in colour</small>', ' compared in colour' + info('hero', 'The weekly sales bars', `<p>One bar per Sunday–Saturday week, the last 8 finished weeks of <b>${pxEsc(name)}</b>'s sales.</p><p>The ${w.n === 1 ? 'week' : w.n + ' weeks'} compared (${pxEsc(fmtR(per.cur))}) are in colour — red when sales fell against the ${w.n === 1 ? 'week' : 'weeks'} before, green when they grew. The grey bars are context only.</p><p>The figures above them are each “before → now”: ${pxEsc(fmtR(per.prev))} → ${pxEsc(fmtR(per.cur))}.</p>`) + '</small>')}${verdict}</div>`
     + `<section class="pw-sec pw-col"><h4>Where the ${dS < 0 ? '−' : '+'}${pxMoney(Math.abs(dS))} came from <small>each size split, then added up · % of the ${fell ? 'fall' : 'rise'}</small>${info('wf', 'The waterfall', `<p>It walks from sales before to sales now. The grey bar on the left is <b>${pxEsc(fmtR(per.prev))}</b> (${pxMoney(P.rev)}); the blue bar on the right is <b>${pxEsc(fmtR(per.cur))}</b> (${pxMoney(C.rev)}).</p><p>Each bar between them is one cause — how many dollars it added (green, up) or took away (red, down). Together they add up exactly to the ${dS < 0 ? 'fall' : 'rise'} of ${pxMoney(Math.abs(dS))}.</p><p>Each size is split on its own first, then the sizes are added up, so one size running out does not hide behind another selling more.</p>`)}</h4><div class="pw-wf-wrap">${pwWaterfall(P, C, Z)}</div></section>`

@@ -21,6 +21,9 @@
  * ACoS (unit costs, else Lists & settings, else CBC.TGT), its stock. Only the Build tab reads more: the listing statuses, titles and
  * pictures the Listing pages keep.
  *
+ * OPENED FROM ANOTHER PAGE (PR 22): Search Term Analysis, Product Performance and Inventory Guard link here with a product, its words or its size filled in
+ * (the address: #cbuild?tab=build&goal=&p=&w=&s=). What such an address opens, and the question when a build is on screen already: ads/builder-links.js.
+ *
  * The page adds itself to the menu's lists here (TABS, TAB_TITLE, TAB_INHERIT, PK_PAGES): core/ stays as it is.
  * Main functions: ensureBuilder, renderBuilder, cbModel, cbGoalList (a goal's products), cbStart (a build begins), cbBuild (what it makes), cbLaunch,
  * cbDraftSave, cbDo, cbHold. */
@@ -29,7 +32,7 @@
 TABS.push('cbuild');
 TAB_TITLE.cbuild = 'Campaign builder';
 TAB_INHERIT.cbuild = 'st';
-PK_PAGES.cbuild = { t: 'Campaign builder', q: 'Which words deserve a campaign of their own?', soon: ['Links from Search Term Analysis, Product Performance and Inventory Guard'],
+PK_PAGES.cbuild = { t: 'Campaign builder', q: 'Which words deserve a campaign of their own?', soon: [],
   how: 'A word is one search term of one brand with at least one order in the days picked, all its campaigns together. '
     + `Ready to launch: ${CBC.ORDERS} orders and ${CBC.CLICKS} clicks, ACoS at or under the target (${CBC.TGT}% until one is set in Lists & settings), in season, and no exact keyword running in that brand. These words are also inside Find or Test. `
     + 'Find: an auto, broad or product ad found it. Test: a phrase keyword found it. Win: its own exact keyword is running. Own brand: your brand name is in it. '
@@ -67,15 +70,17 @@ const cbGoalNow = () => (CB.b ? CB.b.goal : CB.goal);
 const cbS = (n, one, many) => `${staInt(n)} ${n === 1 ? one : many || one + 's'}`;
 
 // The page's state. sel: the words ticked; b: the build (cbNew), null before one begins; more: the Filters row is open; lm: the Build
-// tab's own reads ('' not asked, 'busy', 'done'); done: what the last send or download left on the screen.
+// tab's own reads ('' not asked, 'busy', 'done'); done: what the last send or download left on the screen. link: what the address asks for, until it
+// is opened; ask: the same while a build on screen stands in its way; note: what did not come along to the Words tab (ads/builder-links.js).
 const CB_SORT = { k: 'o', d: -1 };
-const CB = { brand: 'ALL', win: '30', tab: 'words', goal: 'best', box: 'ready', pf: '', q: '', kind: '', min: '', more: false, sort: Object.assign({}, CB_SORT), sel: new Set(), b: null, m: null, mKey: '', lm: '', hold: false, busy: '', done: null, ready: false };
+const CB = { brand: 'ALL', win: '30', tab: 'words', goal: 'best', box: 'ready', pf: '', q: '', kind: '', min: '', more: false, sort: Object.assign({}, CB_SORT), sel: new Set(), b: null, m: null, mKey: '', lm: '', hold: false, busy: '', done: null, ready: false, link: null, ask: null, note: '' };
 const cbBrands = () => (CB.brand === 'ALL' ? adBrands() : [CB.brand]);
 const cbOpen = () => !!$('paneCbuild') && !$('paneCbuild').classList.contains('hide');
-// A build: key brand|product; prod, tgt, sizes: null while Sellora's own choice stands; force / drop: words put in or taken out by hand; bids,
+// A build: key brand|product; prod, tgt, sizes: null while Sellora's own choice stands; force / drop: words put in or taken out by hand; only: the words
+// picked for the goal Best words (key → word; null: every ready word of the product); bids,
 // buds: typed ones; total: a budget typed for all campaigns; typed: words or pages added by hand; open: campaigns whose words are listed (null:
 // the goal's own); left: the reason whose words are listed; id, up: the draft it was opened from or saved as, and when that was last saved.
-const cbNew = (key, goal) => ({ key, goal: goal || 'best', id: '', up: 0, typed: [], prod: null, tgt: null, sizes: null, force: new Set(), drop: new Set(), bids: {}, buds: {}, total: null, state: 'paused', open: null, left: '', sz: false });
+const cbNew = (key, goal) => ({ key, goal: goal || 'best', id: '', up: 0, typed: [], prod: null, tgt: null, sizes: null, only: null, force: new Set(), drop: new Set(), bids: {}, buds: {}, total: null, state: 'paused', open: null, left: '', sz: false });
 // The campaigns that are open when a build begins: the ones whose words are worth a look first.
 const cbOpened = B => B.open || (B.open = new Set(['phrase', 'brand'].concat(B.goal === 'rivals' ? ['pages'] : [])));
 
@@ -120,13 +125,27 @@ function cbSta(win) {
 function cbModel() {
   const win = cbWin(), bs = adBrands(), S = cbSta(win), mine = CB.b && CB.b.id && lndDraft(CB.b.id) ? CB.b.id : '', key = [mine, ST_RL.stamp].join('|');
   if (CB.m && CB.m.S === S && CB.mKey === key) return CB.m;
+  const M = cbFacts(S, win, bs, mine);
+  bs.forEach(b => { M.paged[b] = cbPageMap(staEnt(b), cbPkOf(b, S.agInfo[b])); });
+  M.words = cbWords({ rows: S.rows.filter(r => bs.includes(r.brand)), running: M.run, taken: M.taken, days: M.days, tgt: M.tgt, stale: M.stale });
+  M.byKey = new Map(M.words.map(w => [w.k, w]));
+  M.prods = cbProducts(M.words);
+  M.pages = cbPages(S.rows, M.days);
+  CB.sel = new Set([...CB.sel].filter(k => { const w = M.byKey.get(k); return w && !w.why; }));
+  CB.m = M;
+  CB.mKey = key;
+  return M;
+}
+// What the words are judged by, and the products of some brands: the days, the exact keywords running, what is taken, the names in use, the targets. The
+// links on the other pages (ads/builder-links.js) judge by the same. S: Search Term Analysis's model, or null (Inventory Guard asks about products only).
+function cbFacts(S, win, bs, mine) {
   // (mine: the draft on screen, while it is one: once somebody sent it, its words are taken like any other's)
-  // ads: the products with an ad running; skus: brand|ASIN → its SKUs; paged: brand → product → the pages its ads are on; lists: each goal's products
-  const M = { S, win, days: {}, run: {}, stale: {}, taken: cbTaken(ST_RL.items.filter(x => !lndGone(x, staEnt(x && x.brand))), mine), top: new Map(), names: {}, nm: new Map(), fam: new Map(), ads: new Set(), skus: new Map(), paged: {}, lists: {}, kinds: new Map(), listed: false };
+  // ads: the products with an ad running; had: those with an ad of any kind, and what their ads of the last 30 days cost and sold ({ sp, s }); skus: brand|ASIN → its SKUs; paged: brand → product → the pages its ads are on; lists: each goal's products
+  const M = { S, win, days: {}, run: {}, stale: {}, taken: cbTaken(ST_RL.items.filter(x => !lndGone(x, staEnt(x && x.brand))), mine), top: new Map(), names: {}, nm: new Map(), fam: new Map(), ads: new Set(), had: new Map(), skus: new Map(), paged: {}, lists: {}, kinds: new Map(), listed: false };
   bs.forEach(b => {
-    const H = S.have[b] || {}, n = H.from && H.to ? Math.round((Date.parse(H.to) - Date.parse(H.from)) / 864e5) + 1 : staWinN(win);
+    const H = (S && S.have[b]) || {}, n = H.from && H.to ? Math.round((Date.parse(H.to) - Date.parse(H.from)) / 864e5) + 1 : staWinN(win);
     M.days[b] = n > 0 ? n : staWinN(win);
-    M.stale[b] = (S.info[b] || {}).stale || '';
+    M.stale[b] = ((S && S.info[b]) || {}).stale || '';
     const E = staEnt(b);
     M.run[b] = cbRunning(E);
     M.names[b] = new Set((E ? Object.values(E.cp).map(c => staLow(c[0])) : []).concat(ST_RL.items.filter(x => x && x.kind === 'launch' && x.brand === b && x.status !== 'removed' && x.id !== mine).flatMap(x => x.launch.camps.map(c => staLow(c.n)))));
@@ -136,12 +155,13 @@ function cbModel() {
       const pk = pm[x.a] || x.a, k = b + '|' + pk;
       cbPut(M, b, pk, x.a, x.sku);
       if (x.st === 'E') M.ads.add(k);
+      const h = M.had.get(k) || M.had.set(k, { sp: 0, s: 0 }).get(k);
+      h.sp += Number(x.sp) || 0;
+      h.s += Number(x.s) || 0;
       const q = o.get(k) || o.set(k, new Map()).get(k);
       q.set(x.a, (q.get(x.a) || 0) + (x.o || 0));
     });
     o.forEach((q, k) => M.top.set(k, [...q].sort((p, z) => z[1] - p[1] || (p[0] < z[0] ? -1 : 1))[0][0]));
-    const ai = S.agInfo[b];
-    M.paged[b] = cbPageMap(E, cbPkOf(b, ai));
   });
   const T = new Map();
   M.tgtOf = (b, pk) => {
@@ -150,13 +170,6 @@ function cbModel() {
     return T.get(k);
   };
   M.tgt = (b, pk) => { const x = M.tgtOf(b, pk); return x && x.tgt > 0 ? Math.round(x.tgt * 10) / 10 : CBC.TGT; };
-  M.words = cbWords({ rows: S.rows.filter(r => bs.includes(r.brand)), running: M.run, taken: M.taken, days: M.days, tgt: M.tgt, stale: M.stale });
-  M.byKey = new Map(M.words.map(w => [w.k, w]));
-  M.prods = cbProducts(M.words);
-  M.pages = cbPages(S.rows, M.days);
-  CB.sel = new Set([...CB.sel].filter(k => { const w = M.byKey.get(k); return w && !w.why; }));
-  CB.m = M;
-  CB.mKey = key;
   return M;
 }
 // The product an ad group advertises: as Search Term Analysis read it (ai: its agInfo), else its first ASIN's.
@@ -201,7 +214,7 @@ function cbName(M, b, pk) {
 
 /* ---------- opening the page ---------- */
 const cbQuery = () => ({ brand: CB.brand !== 'ALL' ? CB.brand : '', win: CB.win !== '30' ? CB.win : '', tab: CB.tab === 'words' ? '' : CB.tab, goal: CB.tab === 'build' && cbGoalNow() !== 'best' ? cbGoalNow() : '', d: CB.tab === 'build' && CB.b ? CB.b.id : '', box: CB.tab === 'words' && CB.box !== 'ready' ? CB.box : '',
-  p: CB.tab === 'build' ? (CB.b ? CB.b.key : '') : CB.tab === 'words' ? CB.pf : '', q: CB.tab === 'words' ? CB.q : '', in: CB.kind, min: CB.min, sort: CB.sort.k !== CB_SORT.k || CB.sort.d !== CB_SORT.d ? CB.sort.k + (CB.sort.d > 0 ? '.up' : '') : '' });
+  p: CB.tab === 'build' ? (CB.b ? CB.b.key : '') : CB.tab === 'words' ? CB.pf : '', w: CB.tab === 'words' ? cblTicks() : CB.tab === 'build' && CB.b && CB.b.lw ? CB.b.lw.join('\n') : '', s: CB.tab === 'build' && CB.b && CB.b.ls ? CB.b.ls.join() : '', q: CB.tab === 'words' ? CB.q : '', in: CB.kind, min: CB.min, sort: CB.sort.k !== CB_SORT.k || CB.sort.d !== CB_SORT.d ? CB.sort.k + (CB.sort.d > 0 ? '.up' : '') : '' });
 function cbFromHash(reset) {
   const h = adsKit(() => pkHashGet('cbuild')) || {};
   if (reset || Object.keys(h).length) {
@@ -210,10 +223,9 @@ function cbFromHash(reset) {
     CB.tab = ['build', 'launched'].includes(h.tab) ? h.tab : 'words';
     CB.goal = cbGoalOf(h.goal).k;
     CB.box = CB_BOXES.some(b => b[0] === h.box) ? h.box : 'ready';
-    const p = /^(SP|CPC)\|[A-Z0-9:]+$/i.test(h.p || '') ? h.p : '';
+    const p = /^(SP|CPC)\|[A-Z0-9:]+$/i.test(h.p || '') ? (/\|ag:/i.test(h.p) ? h.p : h.p.toUpperCase()) : '';
     CB.pf = CB.tab === 'words' ? p : '';
-    CB.draft = CB.tab === 'build' && /^[a-z0-9]+$/.test(h.d || '') && !(CB.b && CB.b.id === h.d) ? h.d : '';   // a link to a draft: opened once the list is read
-    if (CB.tab === 'build' && p && !(CB.b && CB.b.key === p && CB.b.goal === CB.goal)) CB.b = cbNew(p, CB.goal);
+    CB.link = cblRead(h, p, CB.win);   // a build, a draft or words: opened once the figures and the review list are read (cblIn)
     CB.q = h.q || '';
     CB.kind = CB_KINDS.some(k => k[0] === h.in) ? h.in : '';
     CB.min = Number(h.min) > 0 ? String(Math.round(Number(h.min))) : '';
@@ -228,11 +240,15 @@ function cbFromHash(reset) {
 window.addEventListener('hashchange', () => {
   if (TAB_NOW !== 'cbuild' || !cbOpen() || String(location.hash || '').slice(1).split('?')[0] !== 'cbuild') return;
   cbFromHash(true);
-  if (CB.ready) renderBuilder();
+  if (!CB.ready) return;
+  if (CB.link && cbLate(CB.win)) cbMoreWait().then(() => { cblIn(true); renderBuilder(); });   // a link to 14 or 60 days that are not read yet
+  cblIn();
+  renderBuilder();
 });
 async function ensureBuilder() {
   cbWire();
   adsKit(() => applyBrandPicker('cbBrand'));
+  Object.assign(CB, { link: null, ask: null });   // (a link that was never opened, or a question never answered, is not asked for by the next visit)
   cbFromHash(false);
   if (!CB.ready && typeof niteLoad === 'function') {
     cbNight();
@@ -244,7 +260,7 @@ async function ensureBuilder() {
   await load.catch(e => { ST.loadErr = String((e && e.message) || e); });
   if (cbLate(CB.win)) await cbMoreWait();   // a link to 14 or 60 days: the page opens on it
   CB.ready = true;
-  if (CB.draft) { const x = lndDraft(CB.draft); CB.draft = ''; if (x) cbDraftOpen(x); }
+  cblIn(true);
   LNDS.asked = false;
   renderBuilder();
   // the names of the products: their titles, and Amazon's product types when this browser has none yet, once the page has its figures
@@ -306,8 +322,9 @@ function renderBuilder() {
   $('cbTools').classList.toggle('hide', CB.tab !== 'words');
   $('cbMore').classList.toggle('hide', CB.tab !== 'words' || !CB.more);
   $('cbAgain').classList.toggle('hide', !(CB.tab === 'build' && (CB.b || CB.done)));
-  if (CB.tab === 'build') { cbReadMore(); cbBuildDraw(M); } else if (CB.tab === 'launched') lndDraw(M); else cbWordsDraw(M, words);
-  adsKit(() => pkHashSet('cbuild', cbQuery()));
+  if (CB.tab === 'build') { cbReadMore(); cbBuildDraw(); } else if (CB.tab === 'launched') lndDraw(M); else cbWordsDraw(M, words);
+  if (CB.b && !CB.link && !CB.b.own) CB.b.win = CB.win;   // the days the build on screen counts (own: its own, while the Words tab shows a link's words in others)
+  if (!CB.link && !(CB.ask && CB.tab === 'build')) adsKit(() => pkHashSet('cbuild', cbQuery()));   // (a link still to be opened stays in the address)
 }
 /* THE NIGHT'S WORDS (night-list.js), while the figures are read: the boxes and Ready to launch as the server made them last night, less the words a launch or the
  * review list has by now. To look at: ticks and Build come with the figures, a moment later, and so does a start bid that hangs on a unit cost
@@ -355,7 +372,7 @@ function cbKindTxt(w) {
 }
 function cbList(M, words) {
   const q = CB.q.toLowerCase().trim(), key = q ? staWordKey(q) : '', k = CB.sort.k, min = Number(CB.min) || 0;
-  const val = w => (k === 'bid' ? (w.why ? null : cbBid(w, w.tgt)) : w[k]);
+  const val = w => (k === 'bid' ? (w.why ? null : cbBid(w, w.lift || w.tgt)) : w[k]);
   const hit = w => w.t.includes(q) || (key && w.key.includes(key)) || w.pk.toLowerCase().includes(q) || cbName(M, w.brand, w.pk).toLowerCase().includes(q)
     || (q.length > 5 && [...(M.fam.get(w.brand + '|' + w.pk) || [])].some(a => a.toLowerCase().includes(q)));
   return words.filter(w => (CB.box === 'ready' ? !w.why : w.box === CB.box) && (!CB.pf || w.brand + '|' + w.pk === CB.pf) && (!CB.kind || w.kinds.includes(CB.kind)) && w.o >= min && (!q || hit(w)))
@@ -389,13 +406,13 @@ function cbWordsDraw(M, words) {
     return `<tr class="cb-row${on ? ' on' : ''}"><td class="cb-tick">${w.why ? '' : `<input type="checkbox" class="sta-cb" data-cbtick="${cbEsc(w.k)}"${on ? ' checked' : ''} aria-label="Pick ${cbEsc(w.t)}">`}</td>`
       + `<td class="cb-w"><b>${cbEsc(w.t)}</b><small>${cbEsc(cbName(M, w.brand, w.pk))} · ${staBrandName(w.brand)}</small></td><td class="cb-f" data-l="Found in">${cbKindTxt(w)}</td>`
       + `<td class="num" data-l="Orders"><b>${staInt(w.o)}</b></td><td class="num" data-l="Sales">${staMoney0(w.s)}</td><td class="num" data-l="ACoS"><span class="${w.acos == null ? '' : w.acos <= w.tgt ? 'cb-good' : 'cb-over'}">${staPct(w.acos)}</span></td>`
-      + `<td class="num" data-l="Campaigns now">${staInt(w.cps)}</td><td class="num" data-l="Start bid">${w.why ? '—' : staMoney(cbBid(w, w.tgt))}</td>`
+      + `<td class="num" data-l="Campaigns now">${staInt(w.cps)}</td><td class="num" data-l="Start bid">${w.why ? '—' : staMoney(cbBid(w, w.lift || w.tgt))}</td>`
       + `<td class="cb-next">${w.why ? `<span class="cb-why" title="${cbEsc(y[2])}">${y[1]}</span>` : ''}${can ? `<button type="button" class="sta-btn sm" data-cbgo="${cbEsc(w.k)}" aria-label="Build with ${cbEsc(w.t)}">Build</button>` : ''}</td></tr>`;
   };
   const all = shown.filter(w => !w.why), allOn = !!all.length && all.every(w => CB.sel.has(w.k)), off = CB.q || CB.pf || CB.kind || CB.min;
   const none = off ? pkEmpty('No word matches these filters.', '<button type="button" class="sta-btn sm" data-cbclear="1">Show all words</button>')
     : pkEmpty(ready ? 'No word is ready in these days.' : 'No word here in these days.');
-  $('cbBody').innerHTML = cbSelHtml(M) + `<div class="sta-wrap cb-wrap"><table id="cbTable" class="xl cb-words"><thead><tr><th class="cb-tick">${all.length ? `<input type="checkbox" class="sta-cb" data-cball="1"${allOn ? ' checked' : ''} aria-label="Pick every ready word on this page">` : ''}</th>${CB_COLS.map(th).join('')}</tr></thead>`
+  $('cbBody').innerHTML = cblNoteHtml(CB.note) + cbSelHtml(M) + `<div class="sta-wrap cb-wrap"><table id="cbTable" class="xl cb-words"><thead><tr><th class="cb-tick">${all.length ? `<input type="checkbox" class="sta-cb" data-cball="1"${allOn ? ' checked' : ''} aria-label="Pick every ready word on this page">` : ''}</th>${CB_COLS.map(th).join('')}</tr></thead>`
     + `<tbody>${shown.map(row).join('') || `<tr class="cb-none"><td colspan="9">${none}</td></tr>`}</tbody></table></div>`
     + `<p class="cb-rule">${cbRuleTxt(words)}</p>`;
   adsPager('cbTable', list.length, 'words', renderBuilder);
@@ -418,7 +435,8 @@ function cbSelHtml(M) {
 
 /* ---------- a goal's products ---------- */
 const cbPer = a => { try { return (ADSX.lines(a) || {}).perDay || 0; } catch (e) { return 0; } };
-const cbUnits = (b, sku) => { const m = (CP.stock || {})[b]; return m && Object.prototype.hasOwnProperty.call(m, sku) ? Number(m[sku]) || 0 : null; };
+// Units of a SKU as Inventory Guard counts them: in stock, and on their way between Amazon's warehouses (FC transfer) where that is known; null: no record.
+const cbUnits = (b, sku) => { const m = (CP.stock || {})[b], fc = ((CP.rsv || {})[b] || {})[sku]; return m && Object.prototype.hasOwnProperty.call(m, sku) ? (Number(m[sku]) || 0) + (Number((fc || [])[0]) || 0) : null; };
 const cbFam = (M, b, pk) => [...(M.fam.get(b + '|' + pk) || [])];
 const cbFamUnits = (M, b, pk) => cbFam(M, b, pk).reduce((t, a) => t + Math.max(0, ...[...(M.skus.get(b + '|' + a) || [])].map(k => cbUnits(b, k) || 0)), 0);
 /** The products a goal can be built for, the best to begin with first: [{ key, brand, pk, n, s, note: 'what stands beside its name', sold }]. Best words: those with
@@ -435,7 +453,7 @@ function cbGoalList(M, goal) {
     const [brand, pk] = key.split('|'), ads = M.ads.has(key), per = [...as].reduce((t, a) => t + cbPer(a), 0), x = own.get(key) || { n: 0, s: 0 };
     if (goal === 'new') {
       const u = ads ? 0 : cbFamUnits(M, brand, pk);
-      if (u > 0) out.push({ key, brand, pk, n: u, s: 0, per, note: staInt(u), sub: 'in stock' });
+      if (u > 0) out.push({ key, brand, pk, n: u, s: 0, per, note: staInt(u), sub: M.had.has(key) ? 'in stock, its ads are off' : 'in stock' });
     } else if (ads || per > 0) out.push({ key, brand, pk, n: x.n, s: x.s, per, note: x.n ? cbS(x.n, goal === 'own' ? 'word' : 'page') : '', sub: x.n ? staMoney0(x.s) : '' });
   });
   return (M.lists[goal] = out.sort((p, q) => q.s - p.s || q.per - p.per || q.n - p.n || (p.key < q.key ? -1 : 1)));
@@ -465,17 +483,15 @@ function cbOwnPages(M, b, pk) {
 const cbIsOwn = (M, b, a) => M.skus.has(b + '|' + a) || !!(M.S.protect[b] && M.S.protect[b].own.has(a.toLowerCase()));
 
 /* ---------- a build ---------- */
-// It begins on a product. force: a word to take in whatever the softer rules say; only: the words ticked (its other ready words are left out); goal: none, the goal Best words.
+// It begins on a product. force: a word to take in whatever the softer rules say; only: the words ticked (its other ready words stay out, now and later); goal: none, the goal Best words.
 function cbStart(key, force, only, goal) {
   const B = CB.b = cbNew(key, goal), M = cbModel(), [b, pk] = key.split('|');
   if (force) B.force.add(force);
   if (only && only.length && B.goal === 'best') {
-    const on = new Set(only);
-    M.words.forEach(w => { if (w.brand === b && w.pk === pk && !w.why && !on.has(w.k)) B.drop.add(w.k); });
+    B.only = new Map(only.map(k => [k, (M.byKey.get(k) || { t: k.slice(k.indexOf('|') + 1) }).t]));
+    B.lw = [...B.only].map(([k, t]) => k.slice(0, k.indexOf('|') + 1) + t);      // (in the address too: a reload keeps to them)
   }
-  CB.goal = B.goal;
-  CB.done = null;
-  CB.tab = 'build';
+  Object.assign(CB, { goal: B.goal, done: null, tab: 'build', ask: null, note: '' });
   renderBuilder();
   cbUpTop();
 }
@@ -490,7 +506,7 @@ function cbGoal(goal) {
   CB.goal = goal;
   if (!B) return;
   const can = cbGoalList(M, goal).some(p => p.key === B.key);
-  CB.b = can ? Object.assign(cbNew(B.key, goal), { id: B.id, up: B.up, prod: B.prod, sizes: B.sizes, state: B.state, sz: B.sz }) : null;
+  CB.b = can ? Object.assign(cbNew(B.key, goal), { id: B.id, up: B.up, prod: B.prod, sizes: B.sizes, state: B.state, sz: B.sz, only: B.only, lw: B.lw }) : null;
 }
 // Words or pages typed by hand: into the build, or why not.
 function cbType(text) {
@@ -545,10 +561,10 @@ function cbBuild(M) {
   if (!B) return null;
   const i = B.key.indexOf('|'), brand = B.key.slice(0, i), pk = B.key.slice(i + 1), goal = B.goal, mine = goal === 'own' ? { tgt: CBC.OWN_TGT, src: 'own' } : M.tgtOf(brand, pk), tgt = B.tgt || (goal === 'own' ? CBC.OWN_TGT : M.tgt(brand, pk));
   const quiet = cbQuiet(goal, brand), sizes = cbSizes(M, brand, pk), on = B.sizes || cbSizePick(sizes, quiet), S = sizes.filter(x => on.has(x.asin)), prod = B.prod != null ? B.prod : cbName(M, brand, pk);
-  const base = { prod: lnfText(prod) || pk, asin: pk, tgt, taken: M.names[brand], bids: B.bids, buds: B.buds, total: B.total }, paged = M.paged[brand].get(pk);
+  const base = { prod: lnfText(prod) || pk, asin: pk, tgt, roof: B.tgt ? 0 : cbRoof(brand, tgt), taken: M.names[brand], bids: B.bids, buds: B.buds, total: B.total }, paged = M.paged[brand].get(pk);
   let words = [], pages = [], out = [], camps;
   if (goal === 'best') {
-    const pick = cbPick(M.words, brand, pk, tgt, B.force, B.drop);
+    const pick = cbPick(M.words, brand, pk, tgt, B.force, B.drop, B.only);
     words = pick.in;
     out = pick.out;
     camps = cbCamps(Object.assign({ words }, base));
@@ -561,7 +577,7 @@ function cbBuild(M) {
     words = w.in;
     pages = p.in;
     out = w.out.concat(p.out);
-    camps = cbMake(Object.assign({ start: cbStart0(M.S.tgAll, brand, like, tgt, set.bid) }, base), cbPlans(goal, words, pages, set.budget));
+    camps = cbMake(Object.assign({ start: cbStart0(M.S.tgAll, brand, like, tgt, set.bid, base.roof) }, base), cbPlans(goal, words, pages, set.budget));
   }
   const checks = cbChecks({ goal, pk, sizes: S, stockAge: cbStockAge(brand), reading: CB.lm !== 'done', camps, running: M.run[brand], taken: M.taken, brand, paged, quiet });
   return { B, goal, brand, pk, tgt, src: B.tgt ? 'you' : mine ? mine.src : '', prod, words, pages, out, sizes, on: S, camps, checks, ok: checks.every(c => c.ok === true),
@@ -572,21 +588,24 @@ function cbBuild(M) {
 const cbStep = (n, t, html) => `<section class="cb-step"><h3 class="cb-h"><i>${n}</i>${t}</h3>${html}</section>`;
 const cbGoalsHtml = goal => `<div class="cb-goals" role="radiogroup" aria-label="Goal">${CB_GOALS.map(g => `<button type="button" class="cb-goal${goal === g.k ? ' on' : ''}" role="radio" aria-checked="${goal === g.k}" data-cbgoal="${g.k}"><span class="adx-ic">${cbIc(g.ic)}</span><span><b>${g.t}</b><small>${g.s}</small></span></button>`).join('')}</div>`;
 const cbOptTxt = (M, p) => `${cbName(M, p.brand, p.pk)} · ${p.pk} · ${staBrandName(p.brand)}${p.note ? ` (${p.note}${p.sub === 'in stock' ? ' in stock' : ''})` : ''}`;
-function cbBuildDraw(M) {
+function cbBuildDraw() {
   $('cbTablePg').innerHTML = '';
+  cblFit();
+  const M = cbModel();
   if (CB.done) { $('cbBody').innerHTML = cbDoneHtml(CB.done); return; }
   const G = cbGoalOf(cbGoalNow()), P = cbGoalList(M, G.k).filter(p => cbBrands().includes(p.brand));
   if (!CB.b) {
     // no product picked yet: the goal, and the first products to try
     const all = G.k === 'best' ? P.filter(p => p.n) : P, top = all.slice(0, 8), wait = G.k !== 'best' && !staTitlesIn();
-    $('cbBody').innerHTML = `<div class="cb-pickp"><h3 class="cb-h">Goal</h3>${cbGoalsHtml(G.k)}<h3 class="cb-h">${G.pick}</h3>${top.length ? `<div class="cb-ps">${top.map(p => `<button type="button" class="cb-p" data-cbpick="${cbEsc(p.key)}">${cbPic(M, p.brand, p.pk)}<span><b>${cbEsc(cbName(M, p.brand, p.pk))}</b><small>${cbEsc(p.pk)} · ${staBrandName(p.brand)}</small></span>${p.note ? `<em>${p.note}<small>${p.sub}</small></em>` : ''}</button>`).join('')}</div>`
+    $('cbBody').innerHTML = `${cblNoteHtml(CB.note)}<div class="cb-pickp"><h3 class="cb-h">Goal</h3>${cbGoalsHtml(G.k)}<h3 class="cb-h">${G.pick}</h3>${top.length ? `<div class="cb-ps">${top.map(p => `<button type="button" class="cb-p" data-cbpick="${cbEsc(p.key)}">${cbPic(M, p.brand, p.pk)}<span><b>${cbEsc(cbName(M, p.brand, p.pk))}</b><small>${cbEsc(p.pk)} · ${staBrandName(p.brand)}</small></span>${p.note ? `<em>${p.note}<small>${p.sub}</small></em>` : ''}</button>`).join('')}</div>`
       + (all.length > top.length ? `<label class="cb-in cb-others"><span>${cbS(all.length - top.length, 'more product')}</span><select data-cbprod="1"><option value="">Pick another product</option>${all.slice(top.length).map(p => `<option value="${cbEsc(p.key)}">${cbEsc(cbOptTxt(M, p))}</option>`).join('')}</select></label>` : '')
       : wait ? pkLoading('Reading the listings…') : pkEmpty(G.none)}</div>`;
     return;
   }
-  const X = cbBuild(M), typing = $('cbBody').querySelector('[data-cbtype]'), text = typing ? typing.value : '';
-  $('cbBody').innerHTML = `<div class="cb-build"><div class="cb-left">${cbStepsHtml(M, X, P)}</div><div class="cb-right">${cbCampsHtml(M, X)}</div></div>${cbFootHtml(X)}`;
+  const X = cbBuild(M), typing = $('cbBody').querySelector('[data-cbtype]'), text = typing ? typing.value : '', at = cblAt();
+  $('cbBody').innerHTML = `${cblAskHtml(M)}${cblNoteHtml(CB.b.note)}<div class="cb-build"><div class="cb-left">${cbStepsHtml(M, X, P)}</div><div class="cb-right">${cbCampsHtml(M, X)}</div></div>${cbFootHtml(X)}`;
   if (text) { const el = $('cbBody').querySelector('[data-cbtype]'); if (el) el.value = text; }   // (half a word stays when the page is drawn again)
+  cblFocus(at);
 }
 const cbPic = (M, b, pk) => adsKit(() => pxPic([M.top.get(b + '|' + pk), pk].concat([...(M.fam.get(b + '|' + pk) || [])]).filter(Boolean), cbName(M, b, pk), true)) || '';
 function cbStepsHtml(M, X, P) {
@@ -599,8 +618,8 @@ function cbStepsHtml(M, X, P) {
     + `<label class="cb-change"><span>Change</span><select data-cbprod="1" aria-label="Product">${list.map(p => `<option value="${cbEsc(p.key)}"${p.key === B.key ? ' selected' : ''}>${cbEsc(cbOptTxt(M, p))}</option>`).join('')}</select></label></div>`
     + `<button type="button" class="cb-szbtn" data-cbsz="1" aria-expanded="${B.sz}">${all && X.on.length ? `${!X.on.some(x => x.per > 0 || x.o > 0) ? cbS(X.on.length, 'size') : X.on.length === 1 ? 'The best-selling size' : `${X.on.length} best-selling sizes`}` : `${cbS(X.on.length, 'size')} picked`} ${B.sz ? '▴' : '▾'}</button>`
     + (B.sz ? `<div class="cb-szs">${sizes.map(x => `<label class="cb-sz"><input type="checkbox" class="sta-cb" data-cbsize="${cbEsc(x.asin)}"${X.on.includes(x) ? ' checked' : ''}><span><b>${cbEsc(x.name)}</b><small>${cbEsc(x.sku)}</small></span>`
-      + `<em class="${x.days != null && x.days < CBC.COVER ? 'cb-over' : ''}">${x.days == null ? (x.units == null ? 'stock not known' : cbS(x.units, 'unit')) : cbS(x.days, 'day') + ' of stock'}${szName(x) ? '<br>' + szName(x) : ''}</em></label>`).join('') || '<p class="cb-dim">Sellora knows no size of this product.</p>'}</div>` : '')
-    + (X.goal === 'new' && M.ads.has(B.key) ? '<p class="cb-note">This product has ads running already. Best words may fit it better.</p>' : '')
+      + `<em class="${x.days != null && x.days < CBC.COVER ? 'cb-over' : ''}">${x.days == null ? (x.units == null ? 'stock not known' : cbS(x.units, 'unit')) : cbS(x.days, 'day') + ' of stock'}${szName(x) ? '<br>' + szName(x) : ''}</em></label>`).join('') || `<p class="cb-dim">${CB.lm === 'done' ? 'Sellora knows no size of this product.' : 'Reading the listings…'}</p>`}</div>` : '')
+    + (X.goal === 'new' && M.ads.has(B.key) ? '<p class="cb-note">This product has ads running already. Best words may fit it better.</p>' : X.goal === 'new' && M.had.has(B.key) ? `<p class="cb-note">${cbEsc(cblOff(M, X.brand, X.pk))}</p>` : '')
     + `<label class="cb-in cb-inw"><span>Name in the campaigns</span><input type="text" maxlength="40" data-cbname="1" value="${cbEsc(X.prod)}" autocomplete="off"></label>`;
   const src = { cost: 'From the product\'s unit cost', list: 'From Lists & settings', own: 'Sellora\'s limit for your brand words', you: 'Your own for this build', '': `No target is set for ${staBrandName(X.brand)} yet, so ${CBC.TGT}%` }[X.src];
   const limits = `<div class="cb-lims"><label class="cb-in" title="${cbEsc(src)}"><span>Target ACoS</span><span class="cb-inb is-pct"><input type="text" inputmode="decimal" data-cbtgt="1" value="${X.tgt}" autocomplete="off"><i>%</i></span></label>`
@@ -632,13 +651,13 @@ function cbCampsHtml(M, X) {
       + `<td class="cb-xc">${one ? drop(w.w, w.t) : ''}</td></tr>`
       + (on && auto ? `<tr class="cb-wrow cb-blocked"><td colspan="6">Blocked here from day 1, so each search has one place: ${c.neg.map(x => cbEsc(x.t)).join(', ')}.</td></tr>` : on ? all.map(itemRow).join('') : '');
   };
-  const left = B.left ? `<ul class="cb-wl cb-outl">${out.get(B.left).map(w => { const can = B.left === 'you' || CB_SOFT.includes(B.left), t = w.a ? cbPageTxt(w.a) : ''; return `<li><span class="cb-wn"><b>${cbItemName(w)}</b><small>${t ? `<span class="cb-ptt">${cbEsc(t)}</span>` : ''}${w.c > 0 || w.o > 0 ? `${cbS(w.o, 'order')} · ${cbS(w.c, 'click')} · ACoS ${staPct(w.acos)}` : 'No clicks yet'}${B.left === 'season' && w.season ? ' · ' + cbEsc(w.season.t) : ''}</small></span>${can ? `<button type="button" class="sta-btn sm" data-cbadd="${cbEsc(w.k)}" aria-label="Add ${cbEsc(w.a || w.t)}">Add</button>` : ''}</li>`; }).join('')}</ul>` : '';
+  const left = B.left ? `<ul class="cb-wl cb-outl">${out.get(B.left).map(w => { const can = B.left === 'you' || CB_SOFT.includes(B.left), t = w.a ? cbPageTxt(w.a) : ''; return `<li><span class="cb-wn"><b>${cbItemName(w)}</b><small>${t ? `<span class="cb-ptt">${cbEsc(t)}</span>` : ''}${w.c > 0 || w.o > 0 ? `${cbS(w.o, 'order')} · ${cbS(w.c, 'click')} · ACoS ${staPct(w.acos)}` : B.left === 'none' ? 'No order in these days' : 'No clicks yet'}${B.left === 'season' && w.season ? ' · ' + cbEsc(w.season.t) : ''}</small></span>${can ? `<button type="button" class="sta-btn sm" data-cbadd="${cbEsc(w.k)}" aria-label="Add ${cbEsc(w.a || w.t)}">Add</button>` : ''}</li>`; }).join('')}</ul>` : '';
   const A = CB_ADDS[X.goal], add = A ? `<div class="cb-addrow"><label class="cb-in"><span>${A[0]}</span><input type="text" data-cbtype="1" placeholder="${A[1]}" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="button" class="ghost" data-cbtypeadd="1">Add</button>${A[2] ? `<small class="cb-dim">${A[2]}</small>` : ''}</div>` : '';
   const draft = B.id ? lndDraft(B.id) : null, holds = [n || !np ? cbS(n, 'word') : '', np ? cbS(np, 'page') : ''].filter(Boolean).join(' and '), any = n || np, now = staMoney0(X.day);
   return `<div class="cb-ch"><b>${cbS(X.camps.length, 'campaign')}</b> <span>${holds}${n + np > 1 ? ', each in one place' : ''}</span>${draft ? `<span class="cb-isdraft">Draft · ${lndWho(draft)}</span>` : ''}</div>${add}`
     + (any || X.goal === 'new' ? `<table class="xl cb-camps"><thead><tr><th>Campaign</th><th>Type</th><th class="num">${X.goal === 'rivals' ? 'Pages' : 'Words'}</th><th class="num">Start bid</th><th class="num">Budget a day</th><th></th></tr></thead><tbody>${X.camps.map(row).join('')}</tbody></table>`
       + (X.day >= 0.5 ? `<p class="cb-dim cb-now">${X.goal === 'rivals' ? 'These pages cost' : np ? 'These words and pages cost' : 'These words cost'} ${now} a day now.</p>` : '')
-      : X.goal === 'best' ? pkEmpty('No word of this product is ready in these days.', order.length ? '' : '<button type="button" class="sta-btn sm" data-cbtab="words">See the ready words</button>') : X.goal === 'rivals' ? pkEmpty('Type the ASINs of the products you want to beat.') : pkEmpty('No word with your brand\'s name yet.'))
+      : X.goal === 'best' ? pkEmpty(out.has('you') ? 'No word is picked.' : 'No word of this product is ready in these days.', order.length ? '' : '<button type="button" class="sta-btn sm" data-cbtab="words">See the ready words</button>') : X.goal === 'rivals' ? pkEmpty('Type the ASINs of the products you want to beat.') : pkEmpty('No word with your brand\'s name yet.'))
     + (order.length ? `<div class="cb-leftout"><span>Left out:</span>${order.map(k => `<button type="button" class="cb-chip${B.left === k ? ' on' : ''}" data-cbleft="${k}" aria-pressed="${B.left === k}" title="${cbEsc(cbWhyOf(k)[2])}">${cbWhyOf(k)[1]} <b>${out.get(k).length}</b></button>`).join('')}</div>${left}` : '');
 }
 // The three checks and the buttons.
@@ -698,6 +717,8 @@ async function cbDraftSave() {
     pkMsg(`This draft was changed meanwhile (${lndWhoTxt(had)}). Save again to put yours over it, or open theirs under Launched.`, true);
     return;
   }
+  if (B.goal === 'best' && !B.only && X.words.length) B.only = new Map(X.words.map(w => [w.k, w.t]));      // a draft keeps the words it was saved with
+  const kept = cblState(B);   // (what is changed while it is being saved is not in the draft)
   CB.busy = 'draft';
   renderBuilder();
   try {
@@ -712,17 +733,25 @@ async function cbDraftSave() {
       await staRlSave(it, true);
       Object.assign(B, { id: it.id, up: it.up });
     }
+    B.born = kept;
     pkMsg('Draft saved. Everyone sees it under Launched.');
   } catch (e) { pkMsg(`Draft not saved: ${saveErrWhy(e)}`, true); }
   CB.busy = '';
+  cblIn();
   renderBuilder();
 }
 // A draft goes on: as it was saved, in the days it was made with.
 function cbDraftOpen(x) {
   const d = x.draft || {}, key = /^(SP|CPC)\|/.test(d.key || '') ? d.key : x.brand + '|' + x.launch.pk;
-  CB.b = lndUnpack(x, cbNew(key, cbGoalOf(d.goal).k));
+  const B = CB.b = lndUnpack(x, cbNew(key, cbGoalOf(d.goal).k)), t = (x.launch.camps || []).flatMap(c => (c.words || []).map(w => w.t)).filter(Boolean);
   if (d.win && staWinOn(d.win)) CB.win = d.win;
-  Object.assign(CB, { goal: CB.b.goal, tab: 'build', done: null });
+  // a draft of before 24 Dec 2026 holds no picked words: those of its campaigns are the ones
+  if (B.goal === 'best' && !B.only && t.length) {
+    const of = new Map(cbModel().words.filter(w => w.brand === x.brand).map(w => [lnfText(w.t).toLowerCase(), w.k]));
+    B.only = new Map(t.map(y => [of.get(y) || x.brand + '|' + staWordKey(y), y]));
+  }
+  cblBorn(B);
+  Object.assign(CB, { goal: CB.b.goal, tab: 'build', done: null, ask: null, note: '' });
 }
 // what: 'review' (it waits there), 'file' (approved by this person, downloaded at once and kept as downloaded), 'test' (the same, the small one).
 // A build that is a draft becomes that item (its steps go on); a test file leaves the draft as it is.
@@ -754,15 +783,17 @@ async function cbDo(what) {
       CB.done = { brand: X.brand, test: !!L.test, n: L.camps.length, paused: L.state === 'paused', t: `The ${L.test ? 'test ' : ''}file is on this device: ${n}.` };
     }
     if (what !== 'test') { CB.b = null; CB.sel = new Set(); }
+    if (CB.link) pkMsg(CB.done.t);
   } catch (e) { pkMsg(`Not ${what === 'review' ? 'sent' : 'downloaded'}: ${saveErrWhy(e)}`, true); }
   CB.busy = '';
   staRlBadge();
+  cblIn();
   renderBuilder();
 }
 /** A launch that waits in the review list, looked at again when its file is made: '' or why it is held. (What was green when it was sent may not
  *  be by now: a size sold out, somebody else gave a word its exact keyword or put the product on a page.) */
 function cbHold(x) {
-  const L = x.launch || {}, b = x.brand, E = staEnt(b), run = cbRunning(E), stock = (CP.stock || {})[b] || {}, age = cbStockAge(b);
+  const L = x.launch || {}, b = x.brand, E = staEnt(b), run = cbRunning(E), age = cbStockAge(b);
   if (!run) return 'Amazon\'s list of keywords is not read yet.';
   cbPace();
   const more = (l, one, many) => `${l[0]}${l.length > 1 ? ` and ${l.length - 1} more ${many}` : ' ' + one} by now: build it again.`;
@@ -773,7 +804,7 @@ function cbHold(x) {
   const low = [], off = [];
   (L.camps || []).forEach(c => c.skus.forEach((sku, i) => {
     let m = null;
-    const per = cbPer(c.asins[i]), u = Object.prototype.hasOwnProperty.call(stock, sku) ? Number(stock[sku]) || 0 : null, d = cbCover(u, per, age);
+    const per = cbPer(c.asins[i]), u = cbUnits(b, sku), d = cbCover(u, per, age);
     if (d != null && d < CBC.COVER && !low.includes(sku)) low.push(sku);
     try { m = lmGet(sku, b); } catch (e) { m = null; }
     if (m && ['sup', 'nobuy', 'off'].includes(lrShopOf({ st: m.as, iss: m.iss, qty: u, brand: b, sku }).k) && !off.includes(sku)) off.push(sku);
@@ -787,7 +818,7 @@ function cbXlSpec() {
   const M = cbModel(), bs = cbBrands(), words = M.words.filter(w => bs.includes(w.brand)), list = cbList(M, words), X = CB.b ? cbBuild(M) : null, r1 = v => (v == null ? null : Math.round(v * 10) / 10);
   const W = ['SP', 'CPC'].map(b => staTermsOf(b, M.win)).find(x => x && x.from) || {}, box = CB_BOXES.find(b => b[0] === CB.box);
   const sheets = [pkSheet('Words', [['Brand', 'text', w => staBrandName(w.brand)], ['Word', 'text', w => w.t], ['Product', 'text', w => cbName(M, w.brand, w.pk)], ['Product ASIN', 'text', w => w.pk], ['Found in', 'text', cbKindTxt], ['Orders', 'int', w => w.o],
-    ['Clicks', 'int', w => w.c], ['Ad spend', 'money', w => w.sp], ['Sales', 'money', w => w.s], ['ACoS', 'pct', w => r1(w.acos)], ['Target ACoS', 'pct', w => w.tgt], ['Campaigns now', 'int', w => w.cps], ['Start bid', 'money', w => (w.why ? null : cbBid(w, w.tgt))],
+    ['Clicks', 'int', w => w.c], ['Ad spend', 'money', w => w.sp], ['Sales', 'money', w => w.s], ['ACoS', 'pct', w => r1(w.acos)], ['Target ACoS', 'pct', w => w.tgt], ['Campaigns now', 'int', w => w.cps], ['Start bid', 'money', w => (w.why ? null : cbBid(w, w.lift || w.tgt))],
     ['Ready', 'text', w => (w.why ? 'No: ' + cbWhyOf(w.why)[1] : 'Yes')]], list)];
   // a campaign's words and pages, a row each; what an auto campaign blocks under it
   if (X) sheets.push(pkSheet('Build', [['Campaign', 'text', r => r.c.n], ['Type', 'text', r => LNF_TYPES[r.c.type]], ['Word or page', 'text', r => (r.x.neg ? 'Blocked: ' : '') + (r.x.a || r.x.t)], ['Start bid', 'money', r => (r.x.neg ? null : r.x.bid)], ['Budget a day', 'money', r => r.c.bud],
@@ -832,15 +863,21 @@ function cbWire() {
     if ((b = at('[data-cbwin]'))) {
       if (b.disabled || CB.win === b.dataset.cbwin) return;
       CB.win = b.dataset.cbwin;
+      if (CB.b) CB.b.own = '';
       if (cbLate(CB.win)) await cbMoreWait();
       renderBuilder();
-    } else if ((b = at('[data-cbtab]'))) { CB.tab = b.dataset.cbtab; again(`#cbTabs [data-cbtab="${CB.tab}"]`); }
+    } else if ((b = at('[data-cbtab]'))) {
+      CB.tab = b.dataset.cbtab;
+      CB.note = '';
+      if (CB.tab === 'build' && CB.b && CB.b.own) { CB.win = CB.b.own; CB.b.own = ''; }
+      again(`#cbTabs [data-cbtab="${CB.tab}"]`);
+    }
     else if ((b = at('[data-cbbox]'))) { CB.box = b.dataset.cbbox; CB.tab = 'words'; again(`[data-cbbox="${CB.box}"]`); }
     else if ((b = at('[data-cbsort]'))) { const k = b.dataset.cbsort; CB.sort = CB.sort.k === k ? { k, d: -CB.sort.d } : { k, d: k === 't' ? 1 : -1 }; again(`[data-cbsort="${k}"]`); }
     else if ((b = at('[data-cbkind]'))) { CB.kind = b.dataset.cbkind; again(`[data-cbkind="${CB.kind}"]`); }
     else if (at('#cbFilt')) { CB.more = !CB.more; renderBuilder(); }
     else if (at('[data-cbclear]')) { Object.assign(CB, { q: '', pf: '', kind: '', min: '' }); $('cbQ').value = ''; $('cbMin').value = ''; renderBuilder(); }
-    else if (at('[data-cbunpick]')) { CB.sel = new Set(); renderBuilder(); }
+    else if (at('[data-cbunpick]')) { CB.sel = new Set(); CB.note = ''; CB.tw = false; renderBuilder(); }
     else if (at('[data-cbretry]')) { ST.loadErr = ''; ensureBuilder(); }
     else if ((b = at('[data-cbgo]'))) {
       // the ticked words of the same product come along; with none ticked, every ready word of it
@@ -852,6 +889,7 @@ function cbWire() {
     else if (at('[data-cbrl]')) staRlOpen('cbuild');
     else if (at('#cbAgain') || at('[data-cbagain]')) { if (!(CB.done && CB.done.test) || at('#cbAgain')) CB.b = at('#cbAgain') && CB.b ? cbNew(CB.b.key, CB.b.goal) : null; CB.done = null; renderBuilder(); }
     else if ((b = at('[data-cbgoal]'))) { cbGoal(b.dataset.cbgoal); again(`[data-cbgoal="${b.dataset.cbgoal}"]`); }
+    else if ((b = at('[data-cblask]'))) await cblAnswer(b.dataset.cblask);
     else if (await lndClick(at, again)) return;
     else if (CB.b) {
       const B = CB.b;

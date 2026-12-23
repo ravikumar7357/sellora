@@ -606,6 +606,30 @@ had one hidden view ("By target").
 - **Address**: `#cbuild?tab=build&goal=new|own|rivals&p=&d=` (d: a draft) and `tab=launched`.
 - **Tests**: `tests/ads-builder-goals-test.js`, and the real clicks in `tests/sellora-ads-builder-chrome-test.js`.
 
+**The Campaign builder from the other pages (23 Dec 2026, PR 22 of the Advertising plan):** `src/app/ads/builder-links.js`, called by the pages below and by
+`builder.js`.
+
+- **Search Term Analysis**: a search term that is ready for its own campaign has "Campaign builder →" under its next step (that word, in the days on screen);
+  several ticked: "Build with N words →" in the bar of the ticked rows (one product: its build; several: the Words tab with them ticked, kept in the address;
+  an open build keeps its own days).
+- **Product Performance**: a product opened by its name says how many of its words are ready and opens the builder with them; with no ads running, the goal New
+  product. The search terms are read then, not when the page opens.
+- **Inventory Guard**, Ready to advertise: a size in no campaign opens the goal New product with that size.
+- **What is offered is what the builder would take**: the same functions decide (`cbWords`, `cbChecks`). Under 30 days of stock or not for sale: the reason instead of
+  a link; ads over the target ACoS: it says so, and with unit costs also a word within its product's own target but over its brand's. No start bid is raised over the
+  brand's own target (`cbLift`, as `atgOverOwn` on the other pages) unless the target was typed in the build. An ACoS is judged to a
+  tenth of a percent, as it is shown (`atgR`). Stock counts the units in FC transfer, as Inventory Guard does (`cbUnits`). An account that may not open the
+  builder sees none of it.
+- **A build that is open already is never replaced without asking**: one begun or changed by a person, or a draft. Add to it, save it as a draft first, open the
+  other one, or keep it. Only a build another link opened and nobody touched makes room. Words that are not ready any more stay out, and the page says why.
+- **Picked words stay the picked words** (`B.only`, 24 Dec): a build made for some words (a link, or ticks on the Words tab) holds those, also in other days, after
+  newer figures and as a draft; what gets ready later is offered under "Left out: Not picked". A draft of a whole product keeps the words it was saved with. A
+  draft saved before has no `only`: the words of its campaigns count.
+- **A product whose ads are all off** is no new product (`cblOff`): Product Performance, Inventory Guard and the goal New product say what those ads did in the last
+  30 days, and the two pages give no link.
+- **Address**: `#cbuild?tab=build&goal=&p=SP|<ASIN>&w=<SP|word, a line each>&s=<sizes>&win=&from=st|ppcn|invguard`; `from` goes once it is opened.
+- **Tests**: `tests/ads-builder-links-test.js`, and the real clicks in `tests/sellora-ads-builder-links-chrome-test.js` and `tests/sellora-ads-builder-open-chrome-test.js`.
+
 ## The sidebar and the top bar (UI 6, 17–18 Dec 2026)
 
 The menu is a column down the left on every page (`src/index.html` `#sideNav`; the looks in `src/styles.css` "THE
