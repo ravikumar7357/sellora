@@ -81,7 +81,7 @@ Replenish / FabriCrush apps; it stays in Pricing-API and is not part of this mov
 | index.html (generated) | The built single-file Sellora page | Pricing-App/public/index.html | Vishesh | AS | build output of src/ (Replenish-App/tests/assemble.js; firebase.json predeploy check); edit src/, not this |
 | live-data.js | Turns Supabase sellora.page_data into live-page shapes | Pricing-App/public/live-data.js | Vansh | AS | sales; loaded by live.html and Sellora (src/index.html:22); reads Sellora-Backend's Supabase data |
 | live.html | Live vs Last Year standalone page, no sign-in | Pricing-App/public/live.html | Vansh | AS | sales; Supabase via live-data.js, plus the published CSV fallback (live.html:330) |
-| logo.png | Sellora logo image | Pricing-App/public/logo.png | Vansh | AS | core asset |
+| logo.png, logo-touch.png | The Sellora S: the browser tab's icon (see-through) and the phone home screen's (on white) | frontend/public/ (logo.png was Pricing-App's, changed 23 Dec 2026) | Vansh | AS | core asset; src/index.html |
 | monthly-report.js | live.html month-by-month report card plus Excel download | Pricing-App/public/monthly-report.js | Vansh | AS | sales (live.html only) |
 | msi.js | live.html MSI tab: traffic, inventory, age, SQP, basket | Pricing-App/public/msi.js | Vansh | AS | sales; data from SalesLive.gs liveAmzTick_ (amzPage) |
 | prime-ads.json | One day's SP/CPC ad totals JSON (Prime Day) | Pricing-App/public/prime-ads.json | Vansh | AS | sales; **unclear**: nothing in public/ or src/ references it now (added 4684483f for prime.html); possible retire |
