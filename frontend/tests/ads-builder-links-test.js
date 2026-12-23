@@ -202,11 +202,11 @@ const J = JSON.stringify;
 
   console.log('== ADS THAT WERE TURNED OFF ==');
   P = await page({});
-  P.run(`CBL.asked = true; ST.ag.SP.rows.forEach(r => { if (ST.ag.SP.parent[r.a] === '${TC}') { r.st = 'c'; r.sp = 300; r.s = 153; } }); ST.set.d.SP.rows.forEach(r => { if (r.ag === 'tauto') Object.assign(r, { sp: r.sp * 9 }); }); STS.stamp = (STS.stamp || 0) + 1; STM = null; CBL.f = null; cbSta('30');`);
+  P.run(`CBL.asked = true; ST.ag.SP.rows.forEach(r => { if (ST.ag.SP.parent[r.a] === '${TC}') r.st = 'c'; }); ST.tset.d.SP.rows.forEach(r => { if (r.ag === 'tauto') Object.assign(r, { sp: 300, s: 153 }); }); ST.set.d.SP.rows.forEach(r => { if (r.ag === 'tauto') Object.assign(r, { sp: r.sp * 9 }); }); STS.stamp = (STS.stamp || 0) + 1; STM = null; CBL.f = null; cbSta('30');`);
   let l = strip(P.run(`cblProductIn({ key: '${TC}', asins: ['B0TCLOTH01'], brand: 'SP' })`)), h0 = P.run(`cblProductIn({ key: '${TC}', asins: ['B0TCLOTH01'], brand: 'SP' })`);
   ok('a product whose ads were all paused for what they cost: it says so with both figures, and is no new product', /None of its ads is running now\. In the last 30 days they cost more than the target allows: ACoS 196\.1%, target 35%\./.test(l) && !/href=/.test(h0) && !/It can start/.test(l), l);
   ok('…the builder\'s goal New product says it too', /ads are off/.test(P.json(`cbGoalList(cbModel(), 'new').filter(p => p.key === 'SP|${TC}')`)[0].sub) && /None of its ads is running now\. .*196\.1%/.test(P.run(`cbStart('SP|${TC}', '', null, 'new'); $('cbBody').innerHTML`)));
-  P.run(`ST.ag.SP.rows.forEach(r => { if (ST.ag.SP.parent[r.a] === '${TC}') Object.assign(r, { sp: 0, s: 0, st: 'A' }); }); CBL.f = null; CB.b = null; CB.m = null;`);
+  P.run(`ST.ag.SP.rows.forEach(r => { if (ST.ag.SP.parent[r.a] === '${TC}') Object.assign(r, { sp: 0, s: 0, st: 'A' }); }); ST.tset.d.SP.rows.forEach(r => { if (r.ag === 'tauto') Object.assign(r, { sp: 0, s: 0 }); }); STS.stamp++; STM = null; cbSta('30'); CBL.f = null; CB.b = null; CB.m = null;`);
   ok('…archived, and without spend in the 30 days: said too, no link', /they cost nothing\. It has campaigns already/.test(strip(P.run(`cblProductIn({ key: '${TC}', asins: ['B0TCLOTH01'], brand: 'SP' })`))));
   P.run(`ST.ag.SP.rows = ST.ag.SP.rows.filter(r => ST.ag.SP.parent[r.a] !== '${TC}'); CBL.f = null; CB.m = null; CP.stock.SP['TC-1'] = 300;`);
   const stk = a => P.run(`cblStock({ b: 'SP', p: { asin: ${J(a)}, ads: [], skus: [] }, rows: [], block: '' })`);
