@@ -239,6 +239,12 @@ if (require.main === module) (async () => {
     ok('a word that went into the review list this morning is not called ready', d.rows.length === a.rows.length - 1 && !d.rows.some(x => x.startsWith(key[1] + ' ')), [key[1], d.rows]);
     ok('…and the box counts one less', d.boxes.includes(`Ready to launch i ${a.rows.length - 1} `) || strip(d.boxes).includes(` ${a.rows.length - 1} `), d.boxes.slice(0, 120));
     await D.release(); same('…as the live page then says', show(D).rows, d.rows);
+    // ACoS on and around the target of 30%, and the whole of each row, colours too
+    const EW = words(), raw = P => (P.els.cbBody.innerHTML.match(/<tr class="cb-row[\s\S]*?<\/tr>/g) || []).map(x => x.replace(/ disabled/g, '')); let k = 0;
+    for (const n of ['stSettled', 'srchTerm']) Object.values(EW[n].d).forEach(x => x.rows.forEach(r => { if (r.s > 0 && r.o >= 3) { r.s = Math.round(r.sp / [30, 30.04, 29.96, 30.06, 22.5][k % 5] * 1e4) / 100; k++; } }));
+    const EB = inCache(await night(EW, clone(st))), E = await builder({ night: EB, hold: true, cache: EW, store: clone(st) }), e1 = [show(E).boxes, raw(E)];
+    await E.release();
+    same(`words exactly on their target, a hair over and under: the same ${e1[1].length} rows, letter for letter`, e1, [show(E).boxes, raw(E)]);
     // a product with a unit cost: judged by its own target, which only an account that may see the costs gets
     const wk = n => { const d = new Date(Date.now() - (n * 7 + 7) * 864e5); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); }, weeks = [4, 3, 2, 1].map(wk);
     const cst = Object.assign(clone(st), { 'audit/costs': { c: { B0NAPKIN01: { c: 5 }, B0NAPKIN02: { c: 5 } }, at: '2026-12-01 10:00' }, 'audit/weekly': { weeks, at: 'x', chunks: 1, doneWeeks: {} },

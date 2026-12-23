@@ -122,7 +122,7 @@ function niteWords(brands, taken) {
       NITE_W.forEach((k, i) => { w[k] = a[i]; });
       if (!(w.o > 0) || !(w.c > 0) || !Number.isFinite(w.sp) || !Number.isFinite(w.s) || !(w.tgt > 0 || (w.tgt === 0 && x.u)) || !Array.isArray(w.kinds)) return null;
       if (!w.tgt) w.tgt = Infinity;      // its target comes with the figures: no start bid until then (cbBid)
-      Object.assign(w, { k: b + '|' + w.key, acos: w.s > 0 ? w.sp / w.s * 100 : null, cpc: w.sp / w.c, fams: new Map([[w.pk, { o: w.o }]]) });
+      Object.assign(w, { k: b + '|' + w.key, acos: w.s > 0 ? Math.min(w.sp / w.s * 100, w.tgt) : null, cpc: w.sp / w.c, fams: new Map([[w.pk, { o: w.o }]]) });
       nm.set(b + '|' + w.pk, w.name);
       if (taken.has(w.k)) { B.ready.n--; B.ready.s -= w.s; } else words.push(w);
     }
