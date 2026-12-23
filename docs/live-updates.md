@@ -88,6 +88,7 @@ data: {"at":"2026-12-07T10:00:25.000Z"}
 | Ads charts (`ads/ads-charts.js`) | `cache:adGroup`, `cache:sessions` |
 | Daypart (`ads/daypart.js`) | `cache:adEntities` |
 | Placement (`ads/placement.js`) | `cache:placement` |
+| Budgets, and the Overview's Out of budget card (`ads/budgets.js`) | `cache:adEntities`, `cache:adBudgets`, `cache:tgtRecent` (until the nightly save is there); on the page also `cache:ads`, `cache:matchAds` |
 | PPC vs organic (`ads/ppc-organic.js`) | `cache:adsAsin`, `cache:adsAsinDay`, `cache:dailyAsin`, `cache:sessions`, `cache:weekly` |
 | Search terms, Placement decide, PPC new (`ads/search-terms.js`, `ads/placement-decide.js`, `ads/ppc-new.js`) | `cache:stSettled`, `cache:stRecent`, `cache:tgtSettled`, `cache:tgtRecent`, `cache:plcSettled`, `cache:plcRecent`; and once their windows are read, `cache:stD14`, `cache:stD60`, `cache:tgtD14`, `cache:tgtD60`, `cache:plcD14`, `cache:plcD60` |
 | Keyword win (`listing/kw-win.js`) | `cache:kwScout` |

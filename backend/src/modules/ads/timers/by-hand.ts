@@ -22,6 +22,8 @@
  *                                                   decRunNow)
  *   npm run adsjobs -- windows [--until-done] [--reset]   the same three for the last 14 and 60 days (22 Dec 2026; new, no
  *                                                   Apps Script twin): stD14 … plcD60
+ *   npm run adsjobs -- budgets [--until-done] [--reset]   each campaign's daily budget and spend (23 Dec 2026; new, no
+ *                                                   Apps Script twin): adBudgets
  *   npm run adsjobs -- live [--until-done] [--reset]   liveSnapshotJob (batch 11b: modules/sales/timers): ONE run now;
  *                                                   --until-done: a run in each of Apps Script's quiet gaps until today's
  *                                                   months pass is done; --reset: a fresh months pass (Sellora only)
@@ -41,7 +43,7 @@
  * --until-done it waits for a gap — the first one too — a check a minute, at most 30 minutes each time. A gap check may
  * itself wait (the live job watches two of Apps Script's caches for 2 minutes, 12-0): Ctrl-C cuts that wait short too.
  * Every tick goes through the runner (one job_runs row: "nightly" or "side_nightly", "v2" or "side_v2", "match", "matchbiz", "ent",
- * "dec", "windows" or their side_ names; its lease). Amazon: reads only.
+ * "dec", "windows", "budgets" or their side_ names; its lease). Amazon: reads only.
  * Exit 0 = ok, 1 = a tick failed, 2 = refused / not set up. */
 import type { Services } from '../../../core/services.ts';
 import { liveCheck, mirrorSkipOf, naming } from '../../../core/jobs/live.ts';

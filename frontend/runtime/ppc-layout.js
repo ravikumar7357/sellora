@@ -190,6 +190,11 @@
       old: 'Hourly data is old',
       legends: ['#paneDaypart .dp-legend', '#paneDaypart .dsc-legend'],
     },
+    // Budgets (PR 8, 23 Dec 2026: ads/budgets.js): always this month, so no row of dates (each box says its own days).
+    budgets: {
+      card: '#paneBudgets > .pk-controls', brand: ['#budBrand'], inline: ['#budShow'], search: '#budQ', actions: ['#budPlanBtn'], menu: ['#budXl'],
+      under: ['#budMsg'], values: ['#budBoxes .adx-v > b'],
+    },
     invguard: {
       card: '#paneInvguard > .pk-controls', brand: ['#igBrand'], search: '#igQ', views: '#igViews',
       apply: true, actions: ['#igBulkBtn', '#igDemoBtn'], review: '#igRlBtn', menu: ['#igCsv', '#igXl'], drawer: ['#igFilters'], hide: ['#igLegendBtn'],
