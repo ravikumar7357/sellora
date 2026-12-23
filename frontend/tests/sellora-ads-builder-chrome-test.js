@@ -81,7 +81,7 @@ Object.assign(CACHE, { stSettled: of('st'), srchTerm: of('st'), targeting: of('t
   weekly: Object.assign({}, CACHE.weekly, { rows: Object.fromEntries(['SP', 'CPC'].map(b => [b, Object.fromEntries(FAMS.filter(f => f[0] === b).flatMap(f => f[3]).map(([a, , , u]) => [a, Object.fromEntries(WEEKS.filter(w => w <= YEST).map(w => [w, [u * 7, r2(u * 7 * 24)]]))]))])) }) });
 // the listing cache the Listing pages keep: every size for sale and in search
 const IST = new Date(Date.now() + 5.5 * 3600e3 - 3600e3).toISOString().slice(0, 16).replace('T', ' ');
-const list = b => Object.fromEntries(FAMS.filter(f => f[0] === b).flatMap(f => f[3].map(([a, sku, z]) => [sku, { sku, asin: a, as: 'BUYABLE,DISCOVERABLE', iss: [], pt: f[2], va: { size: [{ value: z }] } }])));
+const list = b => Object.fromEntries(FAMS.filter(f => f[0] === b).flatMap(f => f[3].map(([a, sku, z]) => [sku, { sku, asin: a, as: 'BUYABLE,DISCOVERABLE', iss: [], pt: f[2], va: { color: z.split(' · ')[1] ? z.split(' · ')[0] : '', size: z.split(' · ').pop() } }])));
 const LISTS = { lmMeta: { finishedAt: IST, kind: 'full', parts: { listings: { SP: ['lmL_SP'], CPC: ['lmL_CPC'] }, catalog: {} } }, lmL_SP: { items: list('SP') }, lmL_CPC: { items: list('CPC') } };
 // the titles and the stock
 const STORE = {};
@@ -89,6 +89,9 @@ for (const b of ['SP', 'CPC']) {
   const mine = FAMS.filter(f => f[0] === b).flatMap(f => f[3].map(x => [f, x]));
   STORE['health/' + b] = { at: '', chunks: 1, scope: null, parentNames: {} };
   STORE[`healthrows/${b}_0`] = { r: mine.map(([f, [a, sku, z, , q]]) => ({ s: sku, i: a, p: f[1], n: `${NAME[f[1]]}, 100% cotton, ${z}`, nf: 1, q, st: 'Active', ch: 'AMAZON_NA' })) };
+  // the weeks each size sold (its units a day come from here)
+  STORE['audit/weekly'] = { weeks: WEEKS, at: 'x', chunks: 2 };
+  STORE['weeklyrows/' + (b === 'SP' ? 0 : 1)] = { r: Object.fromEntries(mine.map(([, x]) => [x[0], { brand: b, weeks: Object.fromEntries(WEEKS.filter(w => w <= YEST).map(w => [w, { units: x[3] * 7, revenue: x[3] * 7 * 24, spend: x[3] * 7 * 3 }])) }])) };
   STORE['stock/' + b] = { at: '', m: Object.fromEntries(mine.map(([, x]) => [x[1], x[4]])), rsv: {} };
 }
 
@@ -247,7 +250,7 @@ let H = null;
   await click('.cb-crow:nth-child(2) [data-cbdrop]');
   ok('a word taken out', (await camps()).length === strong.length && await chip('you') === '1', (await camps()).map(c => c.label));
   await click('[data-cbopen="rest"]');
-  eq('the shared campaign opens on its words', await ev(`document.querySelectorAll('.cb-sub .cb-wl li').length`), more);
+  eq('the shared campaign opens on its words', await ev(`document.querySelectorAll('.cb-camps .cb-wrow').length`), more);
   await shot('builder-build-open');
   await click('[data-cbopen="rest"]');
 

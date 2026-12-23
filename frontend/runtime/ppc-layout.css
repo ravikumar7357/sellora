@@ -1379,7 +1379,8 @@ html.sx-on body.sx-ads .cb-xc{width:36px}
 html.sx-on body.sx-ads button.cb-x{display:grid;place-items:center;width:28px;height:28px;min-height:0;margin:0;padding:0;border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);box-shadow:none}
 html.sx-on body.sx-ads button.cb-x:hover{background:var(--bad-bg);color:var(--bad-ink)}
 html.sx-on body.sx-ads .cb-x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-html.sx-on body.sx-ads #paneCbuild table.xl tr.cb-sub td{height:auto;padding:0;background:var(--soft)}
+html.sx-on body.sx-ads #paneCbuild table.xl tr.cb-wrow td{background:var(--soft)}
+html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-wrow>td:first-child{padding-left:calc(var(--cb-p) + 12px)}
 html.sx-on body.sx-ads .cb-wl{margin:0;padding:4px var(--cb-p);list-style:none}
 html.sx-on body.sx-ads .cb-wl li{display:flex;align-items:center;gap:12px;padding:6px 0}
 html.sx-on body.sx-ads .cb-wl li+li{border-top:1px solid var(--cb-line)}
@@ -1402,8 +1403,9 @@ html.sx-on body.sx-ads .cb-check.is-no>i{background:var(--bad)}
 html.sx-on body.sx-ads .cb-check svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 html.sx-on body.sx-ads .cb-btns{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-left:auto}
 html.sx-on body.sx-ads .cb-btns button{margin:0}
+html.sx-on body.sx-ads .cb-btns button:not(.sta-linkbtn):disabled{opacity:1;border-color:transparent;background:var(--chip);color:var(--muted);box-shadow:none}
 html.sx-on body.sx-ads .cb-btns .sta-linkbtn{padding:8px 4px;font-size:13px;font-weight:600}
-html.sx-on body.sx-ads .cb-btns .sta-linkbtn:disabled{color:var(--muted);text-decoration:none;cursor:not-allowed}
+html.sx-on body.sx-ads .cb-btns .sta-linkbtn:disabled{opacity:1;color:var(--muted);text-decoration:none;cursor:not-allowed}
 html.sx-on body.sx-ads .cb-saywhy{flex:1 0 100%;margin:0;font-size:13px;color:var(--act-ink)}
 html.sx-on body.sx-ads .cb-done{display:grid;justify-items:start;gap:12px;padding:20px 24px 24px}
 html.sx-on body.sx-ads .cb-done .cb-check>i{width:32px;height:32px}
@@ -1464,8 +1466,9 @@ html.sx-on body.sx-ads .cb-done .cb-btns{margin:4px 0 0}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps td.cb-w{grid-column:1/3}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps td.cb-xc{grid-column:3;grid-row:1}
   html.sx-on body.sx-ads #paneCbuild table.cb-camps td:nth-child(5){grid-column:2/4}
-  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-sub{grid-template-columns:minmax(0,1fr);padding:0;border-top:0}
-  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-sub>td{background:var(--soft)}
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-wrow{grid-template-columns:minmax(0,1fr) 120px 44px;align-items:center;background:var(--soft)}
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-wrow>td:empty,html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-wrow>td[data-l]::before{display:none}
+  html.sx-on body.sx-ads #paneCbuild table.cb-camps tr.cb-wrow>td.cb-w{grid-column:1;padding:0}
   html.sx-on body.sx-ads button.cb-x{width:44px;height:44px}
   html.sx-on body.sx-ads .cb-camps .cb-inb{width:120px}
   html.sx-on body.sx-ads button.cb-chip{min-height:36px}
