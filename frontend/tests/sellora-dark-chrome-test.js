@@ -61,7 +61,7 @@ async function runSet(harness, label, pick) {
   const flip = async () => { await ev(`document.getElementById('themeBtn').click()`); await sleep(700); };
 
   console.log(`== ${label}: the sun / moon button ==`);
-  const writes0 = await ev('window.__FB.writes.filter(p => p !== \'history/lsync_state\').length');   // not the Listing sync's own record: it starts once an Advertising page is up (core/auth.js), so in the middle of this check
+  const writes0 = await ev('window.__FB.writes.filter(p => !/^(history[/](lsync_state|adstoday|tasknames)$|bsrweeks[/])/.test(p)).length');   // not what the page keeps by itself on a timer, in the middle of this check: the Listing sync's record (core/auth.js), Today's list, the Action Tracker's names list, the daily BSR snapshot (30 seconds after opening)
   ok('the computer is set to light here: the page starts light', (await theme()) === 'light');
   await flip();
   ok('a press: dark, remembered in this browser, the button says so', (await theme()) === 'dark' && (await ev(`localStorage.getItem('selloraTheme')`)) === 'dark'
@@ -69,7 +69,7 @@ async function runSet(harness, label, pick) {
   ok('…and the switch is instant: no fade is left running after it', await ev(`!document.documentElement.classList.contains('theme-swap') && !document.getAnimations().some(a => a instanceof CSSTransition && a.playState === 'running' && /color|background/.test(a.transitionProperty))`));
   await flip();
   ok('a second press: light again', (await theme()) === 'light');
-  ok('…and the switch saved nothing (only the choice, in this browser)', (await ev('window.__FB.writes.filter(p => p !== \'history/lsync_state\').length')) === writes0, await ev('JSON.stringify(window.__FB.writes.slice(' + writes0 + '))'));
+  ok('…and the switch saved nothing (only the choice, in this browser)', (await ev('window.__FB.writes.filter(p => !/^(history[/](lsync_state|adstoday|tasknames)$|bsrweeks[/])/.test(p)).length')) === writes0, await ev('JSON.stringify(window.__FB.writes.slice(' + writes0 + '))'));
 
   const screens = (await Hm(SCREENS)).filter(pick).filter(s => !only.length || only.includes(s.tab));
   for (const s of screens) {

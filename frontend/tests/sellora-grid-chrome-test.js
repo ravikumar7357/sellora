@@ -105,7 +105,7 @@ let H = null;
     await open('#st');
     await gridUp();
     await allDrawn();
-    writes0 = await ev('window.__FB.writes.filter(p => p !== \'history/lsync_state\').length');   // not the Listing sync's own record: it starts once an Advertising page is up (core/auth.js), so in the middle of this check
+    writes0 = await ev('window.__FB.writes.filter(p => !/^(history[/](lsync_state|adstoday|tasknames)$|bsrweeks[/])/.test(p)).length');   // not what the page keeps by itself on a timer, in the middle of this check: the Listing sync's record (core/auth.js), Today's list, the Action Tracker's names list, the daily BSR snapshot (30 seconds after opening)
     ok('Tabulator 6.7.1 is on the page, loaded from our own site (vendor/tabulator-6.7.1/), not from any outside address',
       await ev(`!!window.Tabulator && [...document.scripts].some(s => s.src === location.origin + '/vendor/tabulator-6.7.1/tabulator.min.js')`) && !blocked.some(u => /tabulator/i.test(u)), blocked.join(' '));
     ok('…with its look and ours (two stylesheets from the same folder and pk-grid.css)', await ev(`[...document.styleSheets].filter(s => s.href && (s.href.endsWith('/vendor/tabulator-6.7.1/tabulator.min.css') || s.href.endsWith('/pk-grid.css'))).length === 2`));
@@ -213,7 +213,7 @@ let H = null;
     ok('…and the address still says so', decodeURIComponent(await ev('location.hash')).includes('sort=ACoS~' + want), await ev('location.hash'));
 
     ok('no error on the page', !errs.length, errs.join(' | '));
-    ok('nothing saved: no write to Firebase, no POST to the backend', (await ev('window.__FB.writes.filter(p => p !== \'history/lsync_state\').length')) === writes0 && !LOG.some(l => l.method === 'POST'), JSON.stringify(LOG.filter(l => l.method === 'POST').slice(0, 3)));
+    ok('nothing saved: no write to Firebase, no POST to the backend', (await ev('window.__FB.writes.filter(p => !/^(history[/](lsync_state|adstoday|tasknames)$|bsrweeks[/])/.test(p)).length')) === writes0 && !LOG.some(l => l.method === 'POST'), JSON.stringify(LOG.filter(l => l.method === 'POST').slice(0, 3)));
 
     console.log('== BLOCKED: the library cannot load ==');
     await send('Network.enable');
