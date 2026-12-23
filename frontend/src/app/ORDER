@@ -105,6 +105,8 @@ ads/inv-guard.js
 ads/ppc-history.js
 ads/campaigns-calc.js
 ads/campaigns.js
+ads/budgets-calc.js
+ads/budgets.js
 ads/ads-charts.js
 ads/ads-health.js
 ads/today-calc.js

@@ -1038,6 +1038,8 @@ function renderTrends() {
   // --- the boxes, the two line charts and Campaign performance (ads/ads-charts.js) ---
   // Last, and fenced off: whatever happens in there, everything above is already on screen.
   try { ADSX.draw({ keys, agg, adKnown, total, adTot, covered }); } catch (e) { console.warn('[ads-charts]', e); }
+  // The Out of budget card (ads/budgets.js): its own rows, on its own.
+  try { budCard(); } catch (e) { console.warn('[budgets]', e); }
 }
 
 /* ---------- the chart: sales and ad spend as bars, TACOS as a line ---------- */

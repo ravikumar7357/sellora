@@ -42,7 +42,7 @@ function plannedWith(jobs: JobDef[], config: ReturnType<typeof loadConfig>): str
   return names;
 }
 
-const PPC_SALES = ['nightly', 'v2', 'match', 'matchbiz', 'ent', 'dec', 'windows', 'live'];
+const PPC_SALES = ['nightly', 'v2', 'match', 'matchbiz', 'ent', 'dec', 'windows', 'budgets', 'live'];
 const REIMB = ['reimbPaid', 'reimbLedger', 'reimbInbound'];
 const CORE = ['cacheMirror', 'erpCopy', 'jobRunsTrim'];
 

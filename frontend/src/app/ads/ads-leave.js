@@ -24,6 +24,7 @@ const ADS_PARTS = {
   ngram: ['ngBoxes', 'ngTable'],
   plc: ['plxKpis', 'plxTable', 'plcKpis', 'plcChart', 'plcTable', 'plcWorst'],
   daypart: ['dpMain', 'dpCal'],
+  budgets: ['budBoxes', 'budTable'],
   invguard: ['igMain'],
   ppch: ['ppchSum', 'ppchTable'],
   deals: ['dKpis', 'dPlanTable', 'dEventsTable', 'dDoneKpis', 'dDoneTable', 'dHdaKpis', 'dHdaTable'],
