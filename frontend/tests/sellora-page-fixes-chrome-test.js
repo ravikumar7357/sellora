@@ -39,6 +39,8 @@ let H = null;
   await open('#ppcn');
   await until(`!document.getElementById('panePpcn').classList.contains('hide')`, 15000, 'Product Performance shown');
   ok('#ppcn: Product Performance, its title, the address kept', (await txt('#pageTitle')) === 'Product Performance' && (await ev('location.hash')) === '#ppcn', await txt('#pageTitle'));
+  // the page writes its own weekly record a moment after it opens: counted before that was in, the last check here failed now and then
+  await until(`window.__FB.writes.includes('audit/weekly')`, 15000, 'the weekly record the page writes itself');
   const w0 = await writes0();
   await open('#st?brand=SP');
   await until(`!document.getElementById('paneSt').classList.contains('hide')`, 15000, 'Search Term Analysis shown');
