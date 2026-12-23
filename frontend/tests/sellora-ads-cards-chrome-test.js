@@ -193,10 +193,12 @@ let H = null;
   await part('Campaigns', async () => {
   await open('camp', 8000);
   await until(`!!document.querySelector('#campsTable .ac-cell')`, 15000, 'the ACoS column');
-  const camp = await ev(`(() => { const c = [...document.querySelectorAll('#campsTable .ac-cell')].map(e => [e.querySelector('b').textContent, e.querySelector('.ac-w').textContent, Math.round(e.querySelector('.ac-t').getBoundingClientRect().width)]); return { c, head: (document.querySelector('#campsTable .camps-good') || {}).textContent, tile: !!document.querySelector('.camps-tile.is-acos .ac-r.is-box') }; })()`);
+  const camp = await ev(`(() => { const c = [...document.querySelectorAll('#campsTable .ac-cell')].map(e => [e.querySelector('b').textContent, e.querySelector('.ac-w').textContent, Math.round(e.querySelector('.ac-t').getBoundingClientRect().width)]); return { c, head: (document.querySelector('#campsTable .camps-rng') || {}).textContent, tile: !!document.querySelector('.camps-tile.is-acos .ac-r.is-box') }; })()`);
   const word = t => { const v = parseFloat(t); return isNaN(v) ? 'No sales' : v > 35 ? 'High' : v < 25 ? 'Low' : 'In range'; };
   ok('each campaign\'s ACoS on a bar with its word; the range in the heading; the tile on its line', camp.c.length >= 3 && camp.c.every(([v, w, px]) => w === word(v) && px >= 40) && camp.head === 'good: 25 to 35%' && camp.tile, camp);
-  const seen = '#campsTable .ac-cell, #campsTable .camps-good, .camps-tile.is-acos';   // (the table's own headings are not this step's)
+  const rows = await ev(`[...document.querySelectorAll('#campsTable tbody tr')].filter(r => r.querySelector('.ac-cell')).flatMap(r => { const h = r.getBoundingClientRect().height; return [...r.children].filter(c => Math.abs(c.getBoundingClientRect().height - h) > 1).map(c => [c.textContent.trim().slice(0, 30), c.getBoundingClientRect().height, h]); })`);
+  ok('every cell as high as its row: one line under each campaign', !rows.length, rows);
+  const seen = '#campsTable .ac-cell, #campsTable .camps-rng, .camps-tile.is-acos';   // (the table's own headings are not this step's)
   { const p = await pale(seen); ok('light: the ACoS column and its tile can be read', !p.length, p); }
   await shot('cards-campaigns');
   await theme('dark');
@@ -256,6 +258,8 @@ let H = null;
   await until(`!!document.querySelector('#ppchRes .rsl-b')`, 15000, 'the results');
   const tiles = () => ev(`[...document.querySelectorAll('#ppchRes .rsl-b')].map(b => b.querySelector('b').textContent + ' ' + b.querySelector('span').textContent)`);
   ok('the counts', (await tiles()).join() === '2 Worked,1 No clear effect,1 Made worse,1 Too few clicks,2 Waiting', await tiles());
+  const cut = await ev(`[...document.querySelectorAll('#panePpch .pkg .ppch-row .rsl-td')].map(e => { const c = e.closest('.tabulator-cell').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e); return [e.textContent.trim(), Math.round(r.getBoundingClientRect().right - c.right)]; })`);
+  ok('each change\'s result whole in its column, though it came in after the table', cut.length === 8 && cut.every(x => x[1] <= 0), cut);
   await shot('cards-results');
   for (const th of ['light', 'dark']) { await theme(th); const p = (await pale('#ppchRes')).concat(await pale('#panePpch .pkg')); ok(`${th}: the card and the table can be read`, !p.length, p); if (th === 'dark') await shot('cards-results-dark'); }
   await theme('light');

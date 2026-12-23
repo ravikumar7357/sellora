@@ -990,7 +990,7 @@ html.sx-on body.sx-ads .ac-t>i{position:absolute;top:2px;bottom:2px;left:0;width
 html.sx-on body.sx-ads .ac-r.is-box{margin-top:12px;padding-bottom:17px}
 html.sx-on body.sx-ads .ac-r.is-box .ac-t{overflow:visible}
 html.sx-on body.sx-ads .ac-r.is-box .ac-t>i{top:-4px;bottom:-4px;left:var(--w);width:4px;min-width:0;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--card)}
-html.sx-on body.sx-ads .main .ac-r.is-box>small{position:absolute;bottom:0;display:block;margin:0;transform:translateX(-50%);font-size:12px;font-weight:500;line-height:14px;color:var(--muted)}
+html.sx-on body.sx-ads .main .ac-r.is-box>small{position:absolute;bottom:0;display:block;margin:0;transform:translateX(-50%);font-size:12px;font-weight:500;line-height:14px;white-space:nowrap;color:var(--muted)}
 html.sx-on body.sx-ads .main .ac-w{display:inline;margin:0;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
 html.sx-on body.sx-ads .main .ac-w.is-in{color:var(--accent-ink)}
 html.sx-on body.sx-ads .main .ac-w.is-high{color:var(--bad-ink)}
@@ -998,7 +998,7 @@ html.sx-on body.sx-ads .main .ac-w.is-low{color:var(--brand-ink)}
 /* Campaigns: the column, its heading and the tile */
 html.sx-on body.sx-ads .ac-cell{display:inline-grid;grid-template-columns:60px 56px;align-items:center;gap:8px;text-align:right}
 html.sx-on body.sx-ads .main .ac-cell .ac-w{display:block}
-html.sx-on body.sx-ads .main .camps-good{display:inline;margin:0;font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted);white-space:nowrap}
+html.sx-on body.sx-ads .main .camps-rng{display:inline;margin:0;font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted);white-space:nowrap}
 html.sx-on body.sx-ads .camps-tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px}
 html.sx-on body.sx-ads .main .camps-tr .ac-w{margin-top:8px}
 
@@ -1119,6 +1119,8 @@ html.sx-on body.sx-ads .rsl-b>small{margin-top:2px;font-size:12px;font-weight:40
 html.sx-on body.sx-ads .rsl-none{margin:0;padding:14px var(--sx-pad);border:1px solid var(--card-line);border-radius:var(--r-card);background:var(--card);font-size:13px;color:var(--muted);box-shadow:var(--sh-1)}
 html.sx-on body.sx-ads #panePpch .rsl-td{white-space:nowrap;font-variant-numeric:tabular-nums}
 html.sx-on body.sx-ads #panePpch .rsl-td .ui-badge{font-size:12px}
+/* the results come in after the table: its column has their width from the start */
+html.sx-on body.sx-ads #panePpch .rsl-th{display:inline-block;min-width:236px}
 html.sx-on body.sx-ads #panePpch .rsl-td .sta-s{font-size:12px}
 html.sx-on body.sx-ads #panePpch td.rsl-td .sta-s{display:block;margin-top:3px}
 /* an opened change in the grid takes the height it needs (every row was held to 36 px, so its steps stood on one cut line) */

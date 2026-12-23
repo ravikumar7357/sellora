@@ -515,7 +515,7 @@ function ppchDrawItems(items, total, loading) {
       + `${e.sys ? '' : ` · <span class="ppch-dev">${staEsc(ppchDevName(e))}${ppchDevBrowser(e) ? ` (recorded with ${staEsc(ppchDevBrowser(e))})` : ''}${ppchDevMine(e) ? ' · this device' : ''}</span>`}${e.note ? ` · <span class="sta-bad">${staEsc(e.note)}</span>` : ''}</li>`).join('');
     return row + `<tr class="ppch-steps" id="ppchS-${staEsc(m.id)}"><td colspan="${COLS}">${adsKit(() => rslMore(m))}<ol class="ppch-tl" aria-label="Steps of ${staEsc(m.label)}">${tl}</ol></td></tr>`;
   }).join('');
-  $('ppchTable').innerHTML = `<thead><tr><th class="sta-stick">Change</th><th>What changes</th><th>Status</th><th title="The whole campaign, 14 days before the change against the 14 days after">Result</th><th>Last step</th><th title="The person, their login and their device">By · device</th>
+  $('ppchTable').innerHTML = `<thead><tr><th class="sta-stick">Change</th><th>What changes</th><th>Status</th><th title="The whole campaign, 14 days before the change against the 14 days after"><span class="rsl-th">Result</span></th><th>Last step</th><th title="The person, their login and their device">By · device</th>
     <th>Campaign · ad group</th><th><span class="sta-dash">Open</span></th></tr></thead><tbody>`
     + (body || ppchEmpty(COLS, loading, total)) + '</tbody>';
   ppchFoot(items.length, 'changes', 'newest step first');

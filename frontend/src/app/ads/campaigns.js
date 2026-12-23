@@ -355,7 +355,7 @@ function campsFootHtml(L, IX, shown, total) {
   return count + more;
 }
 // Under the ACoS heading: the range its bars mark.
-const campsGood = () => (typeof ADSX === 'undefined' ? '' : `<br><small class="camps-good">good: ${ADSX.band.low} to ${ADSX.band.high}%</small>`);
+const campsGood = () => (typeof ADSX === 'undefined' ? '' : `<br><small class="camps-rng">good: ${ADSX.band.low} to ${ADSX.band.high}%</small>`);
 // The whole level as a table.
 function campsTableHtml(L) {
   const lvl = L.level, cols = campsCols(lvl), rows = campsRows(L), pg = pkPage(rows.length, CAMPS.pg, ADS_ROWS);
