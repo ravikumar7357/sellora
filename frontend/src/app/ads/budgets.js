@@ -31,7 +31,6 @@ const budEsc = s => staEsc(s);
 const budUse = () => (typeof PLX !== 'undefined' && PLX.BUDGET_USE) || 0.9;       // Placement's own line
 const budBrandsOf = pick => (pick === 'SP' || pick === 'CPC' ? [pick] : adBrands());
 const budMon = ym => ADS_MON[Number(ym.slice(5, 7)) - 1];
-const budShort = b => (b === 'SP' ? 'Ridhi' : 'CPC');
 
 if (typeof PK_PAGES !== 'undefined') {
   PK_PAGES.budgets = { t: 'Budgets', q: 'Are we inside the plan, and which campaigns run out of budget?',
@@ -201,7 +200,7 @@ function budBoxesHtml(M, C) {
   const plan = BUD.planErr && !BUD.planIn ? box('plan', 'Monthly plan', planTip, '<b>—</b>', `could not be read: ${budEsc(BUD.planErr)}`, '<span class="adx-spark"></span>')
     : M.plan == null ? box('plan', 'Monthly plan', planTip, btn('Set the plan'), 'Not set yet', '<span class="adx-spark"></span>')
     : box('plan', 'Monthly plan', planTip, `<b>${staMoney0(M.plan)}</b>${same}`,
-      M.none.length ? `${budShort(set[0])} only. ${M.none.map(budShort).join(' and ')} not set yet` : `${budPct(M.use)} used, day ${M.done} of ${M.len}`,
+      M.none.length ? `${staBrandName(set[0])} only. ${M.none.map(staBrandName).join(' and ')} not set yet` : `${budPct(M.use)} used, day ${M.done} of ${M.len}`,
       M.use == null ? '<span class="adx-spark"></span>' : `<span class="bud-bar" role="img" aria-label="${budPct(M.use)} of the plan is used, ${budPct(M.gone)} of the month is gone"><i class="${M.use > 100 ? 'is-bad' : M.use > M.gone + 5 ? 'is-warn' : ''}" style="width:${Math.min(100, M.use).toFixed(1)}%"></i>`
         + `<u style="left:${Math.min(100, M.gone).toFixed(1)}%" title="Today: ${budPct(M.gone)} of the month is gone"></u></span>`);
   // --- expected at the end of the month: what is spent, and the last 7 days' average for each day that is left ---
@@ -284,7 +283,7 @@ function budEditDraw() {
   const bs = budBrandsOf('ALL'), now = budYm(sdToday()), months = [now, budYmShift(now, 1)];
   const cell = (ym, b) => {
     const own = (((BUD.plans[b] || {}).months || {})[ym] || {}).plan, on = budPlanOf(BUD.plans[b], ym);
-    return `<label class="bud-in"><span class="bud-inl">${budShort(b)}</span><span class="bud-inb"><i aria-hidden="true">$</i><input type="text" inputmode="decimal" autocomplete="off" data-budin="${b}|${ym}" value="${own > 0 ? staInt(own) : ''}"`
+    return `<label class="bud-in"><span class="bud-inl">${staBrandName(b)}</span><span class="bud-inb"><i aria-hidden="true">$</i><input type="text" inputmode="decimal" autocomplete="off" data-budin="${b}|${ym}" value="${own > 0 ? staInt(own) : ''}"`
       + ` placeholder="${on ? staInt(on.plan) : 'not set'}" aria-label="${staBrandName(b)}, plan for ${budMon(ym)} ${ym.slice(0, 4)}, in dollars"></span></label>`;
   };
   el.innerHTML = '<form class="bud-form" novalidate><b class="ui-card-title">Monthly plan</b>'
