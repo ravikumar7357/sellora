@@ -416,7 +416,7 @@ if (require.main === module) (async () => {
     ok('Today: 784 order items beside the same read\'s 802 units — never more order items than units', m && m[1] === '784' && m[2] === '802', tc);
     ok('…and the line says the two reads differ while the day runs', /same read of the Orders workbooks \(read 11-29 15:40\)[^"]*571 units then\. The day is still running/.test(card), card.slice(0, 600));
     ok('…as the box\'s note does', /<p>The order items and the 802 units beside them come from the same read/.test(C.run(`PX_INFO['t-Units'][1]`)));
-    ok('"Today" stays US Pacific and says so', new RegExp(`${C.run(`pxFmtRange('${today}', '${today}')`).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(today so far\\)`).test(strip(C.els.panePpcn.innerHTML)) && /US Pacific time/.test(C.run(`PX_INFO['t-All sales'][1]`)));
+    ok('"Today" stays US Pacific and says so', new RegExp(`${C.run(`pxDaysTxt('${today}', '${today}')`).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(today so far\\)`).test(strip(C.els.panePpcn.innerHTML)) && /US Pacific time/.test(C.run(`PX_INFO['t-All sales'][1]`)));
     // DETAILS (3 Dec 2026, the page kit): a recommendation's row opens the drawer — its campaigns, the right action, numbers.
     C.run(`ST.ag = { SP: { rows: [{ ag: 'a1', cid: 'c1', a: 'B0A', sku: 'A-1', sp: 40, s: 0, o: 0, c: 60, st: 'E' }], names: { c1: 'SP - A - Auto', a1: 'A auto' } } };
       PX.recLast = { plan: pxPlan('${today}', '${today}'), dTxt: 'Today', found: [{ id: 'nosale', sev: 'high', cat: 'Ads', title: '1 product with ad spend and no ad sales',
