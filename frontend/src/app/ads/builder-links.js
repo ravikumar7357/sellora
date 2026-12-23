@@ -19,8 +19,9 @@
  * Nothing goes to Amazon from here. Main functions: cblRow, cblSel, cblProduct, cblStock, cblHref; cblRead, cblIn, cblOpen, cblAskHtml. */
 
 const CBL_FROM = { st: 'Search Term Analysis', ppcn: 'Product Performance', invguard: 'Inventory Guard' };
-// f: what the words of a model are judged by (cblFacts), p: the read Product Performance asked for, err: why it failed, e: the product on screen there.
-const CBL = { f: null, p: null, err: '', e: null };
+// f: what the words of a model are judged by (cblFacts), p: the read Product Performance asked for, err: why it failed, asked: the listings were asked for, e: the product
+// on screen there.
+const CBL = { f: null, p: null, err: '', asked: false, e: null };
 // A link that cannot be worked out is left out: the page it stands on is drawn all the same.
 const cblTry = f => { try { return f() || ''; } catch (e) { console.error('Campaign builder link:', e); return ''; } };
 const cblMay = () => typeof TAB_OK === 'function' && !!TAB_OK('cbuild');
@@ -259,13 +260,16 @@ function cblProduct(e) {
 }
 const cblHead = '<b class="cbl-t">Campaign builder</b>';
 function cblProductIn(e) {
-  if (CBL.err) return `${cblHead}<span>The search terms could not be read. <button type="button" class="sta-linkbtn" data-cblagain="1">Try again</button></span>`;
-  if (!(ST.loaded && ST.extra) || !staTitlesIn() || !CB_STM['30']) { cblLoad(); return `${cblHead}<span class="cbl-wait">Looking for words that are ready…</span>`; }
+  if (!(ST.loaded && ST.extra) || !(staTitlesIn() || CBL.asked) || !CB_STM['30']) {
+    if (CBL.err) return `${cblHead}<span>The search terms could not be read. <button type="button" class="sta-linkbtn" data-cblagain="1">Try again</button></span>`;
+    cblLoad();
+    return `${cblHead}<span class="cbl-wait">Looking for words that are ready…</span>`;
+  }
   const b = e.brand, S = cbSta('30'), F = cblFacts(S), pk = cblPk(F, b, e.asins), key = b + '|' + pk, one = e.asins.length === 1 && (F.fam.get(key) || new Set()).size > 1 ? e.asins : [];
   if (!pk) return '';
   if (S.info[b] && S.info[b].stale) return `${cblHead}<span>${staEsc(S.info[b].stale)}. No word can be launched now.</span>`;
   // its words, and its ads' own ACoS: of its keywords and targets, since the small search terms are in no list
-  const mine = S.rows.filter(r => r.brand === b && r.ai && r.ai.pk === pk && !r.bad), tg = S.tgAll.filter(g => g.brand === b && g.ai && g.ai.pk === pk), sum = k => (tg.length ? tg : mine).reduce((t, r) => t + (r[k] || 0), 0), sp = sum('sp'), s = sum('s');
+  const mine = S.rows.filter(r => r.brand === b && r.ai && r.ai.pk === pk && !r.bad), tg = S.tgAll.filter(g => g.brand === b && g.ai && g.ai.pk === pk), sum = k => (tg.length ? tg : mine).reduce((t, r) => t + (Number(r[k]) || 0), 0), sp = sum('sp'), s = sum('s');
   const words = [...new Set(mine.filter(r => r.o > 0 && !r.asin).map(r => b + '|' + (r.tk || r.tl)))].map(k => cblWord(F, k)).filter(w => w && !w.why && w.pk === pk).sort(cbByOrders), n = words.length;
   const tgt = F.tgt(b, pk), acos = s > 0 ? sp / s * 100 : null, over = sp > 0 && (acos == null || acos > tgt);
   const cost = over ? ` Its ads are over the target in these 30 days: ACoS ${acos == null ? 'with no sale' : staPct(acos)}, target ${tgt}%.` : '';
@@ -282,8 +286,8 @@ function cblLoad() {
     await new Promise(r => setTimeout(r, 400));                              // what was pressed is drawn, and moves in, first
     if (!(await staLoadSure())) throw new Error(ST.loadErr || 'no answer');
     if (!ST.extra) throw new Error(ST.extraErr || 'no answer');
-    await staTitlesLoad();
-    if (!staTitlesIn()) throw new Error('no listings');
+    await staTitlesLoad();                                                   // (the listings not read: the words stand without them)
+    CBL.asked = true;
     await new Promise(r => setTimeout(r, 30));                               // the line is on screen before the model is worked out
     cbSta('30');
   })().then(() => '', e => String((e && e.message) || e) || 'no answer').then(err => { CBL.err = err; CBL.p = null; cblPaint(); });
