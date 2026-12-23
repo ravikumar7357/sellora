@@ -616,6 +616,8 @@ html.sx-on body.sx-ads #tBoxes .adx-boxes,html.sx-on body.sx-ads :is(#paneSt,#pa
 html.sx-on body.sx-ads .sta-scope h3.sta-h{margin-top:28px;margin-bottom:4px}
 
 /* ---- colour: each tile its own ---- */
+/* (Search Term Analysis's nine tiles are gone, 15.; this line and its name in the list below stay until the open Product Performance branch, which changes their neighbours, is in) */
+html.sx-on body.sx-ads #paneSt .sta-sum>div:nth-child(9){--c:var(--series-grey)}
 html.sx-on body.sx-ads #panePpch .sta-sum>div,html.sx-on body.sx-ads #panePpcn .px-pcard,
 html.sx-on body.sx-ads #paneDeals .metric,html.sx-on body.sx-ads #paneCamp .camps-tile{--c:var(--brand)}
 html.sx-on body.sx-ads #paneYoy .sd-card{--c:var(--glow,var(--brand))}   /* the colour of its own icon */
@@ -630,7 +632,7 @@ html.sx-on body.sx-ads #paneCamp .camps-tile.is-c{--c:var(--series-4)}
 html.sx-on body.sx-ads #paneCamp .camps-tile.tone-good{--c:var(--accent)}
 html.sx-on body.sx-ads #paneCamp .camps-tile.tone-warn{--c:var(--act)}
 html.sx-on body.sx-ads #paneCamp .camps-tile.tone-bad{--c:var(--bad)}
-html.sx-on body.sx-ads :is(#paneTrends #tBoxes .adx-box,.main>[id^="pane"] :is(.sta-box,.plx-kpi),
+html.sx-on body.sx-ads :is(#paneTrends #tBoxes .adx-box,.main>[id^="pane"] :is(.sta-box,.plx-kpi),#paneSt .sta-sum>div:not(.sta-bline),
   #panePpch .sta-sum>div,#paneYoy .sd-card,#panePpcn .px-pcard,#paneDeals .metric,#paneCamp .camps-tile){
   background:linear-gradient(var(--c,var(--brand)),var(--c,var(--brand))) top/100% 3px no-repeat,
     linear-gradient(180deg,color-mix(in srgb,var(--c,var(--brand)) 8%,var(--card)) 0,var(--card) 96px)}
