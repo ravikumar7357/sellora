@@ -14,7 +14,58 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ['drafts.js']
+        include:
+          - { tree: joined, run: 'lists.js rights 1/12' }
+          - { tree: joined, run: 'lists.js rights 2/12' }
+          - { tree: joined, run: 'lists.js rights 3/12' }
+          - { tree: joined, run: 'lists.js rights 4/12' }
+          - { tree: joined, run: 'lists.js rights 5/12' }
+          - { tree: joined, run: 'lists.js rights 6/12' }
+          - { tree: joined, run: 'lists.js rights 7/12' }
+          - { tree: joined, run: 'lists.js rights 8/12' }
+          - { tree: joined, run: 'lists.js rights 9/12' }
+          - { tree: joined, run: 'lists.js rights 10/12' }
+          - { tree: joined, run: 'lists.js rights 11/12' }
+          - { tree: joined, run: 'lists.js rights 12/12' }
+          - { tree: joined, run: 'lists.js change' }
+          - { tree: joined, run: 'lists.js links' }
+          - { tree: joined, run: 'lists.js away' }
+          - { tree: pr78, run: 'lists.js rights 2/12' }
+          - { tree: pr78, run: 'lists.js rights 4/12' }
+          - { tree: pr78, run: 'lists.js rights 5/12' }
+          - { tree: pr78, run: 'lists.js rights 9/12' }
+          - { tree: pr78, run: 'lists.js rights 10/12' }
+          - { tree: pr78, run: 'lists.js rights 11/12' }
+          - { tree: pr78, run: 'lists.js rights 12/12' }
+          - { tree: pr78, run: 'lists.js change' }
+          - { tree: pr78, run: 'lists.js links' }
+          - { tree: pr78, run: 'lists.js away' }
+          - { tree: pr78, run: 'lists.js costs' }
+          - { tree: joined, run: 'lists.js again' }
+          - { tree: joined, run: 'others.js 1/6' }
+          - { tree: joined, run: 'others.js 2/6' }
+          - { tree: joined, run: 'others.js 3/6' }
+          - { tree: joined, run: 'others.js 4/6' }
+          - { tree: joined, run: 'others.js 5/6' }
+          - { tree: joined, run: 'others.js 6/6' }
+          - { tree: pr78, run: 'others.js 1/6' }
+          - { tree: pr78, run: 'others.js 2/6' }
+          - { tree: pr78, run: 'others.js 3/6' }
+          - { tree: pr78, run: 'others.js 4/6' }
+          - { tree: pr78, run: 'others.js 5/6' }
+          - { tree: pr78, run: 'others.js 6/6' }
+          - { tree: joined, run: 'ads.js 1/8' }
+          - { tree: joined, run: 'ads.js 2/8' }
+          - { tree: joined, run: 'ads.js 3/8' }
+          - { tree: joined, run: 'ads.js 4/8' }
+          - { tree: joined, run: 'ads.js 5/8' }
+          - { tree: joined, run: 'ads.js 6/8' }
+          - { tree: joined, run: 'ads.js 7/8' }
+          - { tree: joined, run: 'ads.js 8/8' }
+          - { tree: joined, run: 'builder.js fix' }
+          - { tree: joined, run: 'builder.js ask' }
+          - { tree: joined, run: 'builder.js askphone' }
+          - { tree: joined, run: 'builder.js back' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -27,21 +78,27 @@ jobs:
           path: base76
       - uses: actions/checkout@v4
         with:
-          ref: a6e9144bbf0b75a9bf2dd02885dc646b413f5ed4
-          path: pr77
+          ref: 7ceb90ca76c757c99adb9ae08c3572f2b6a527da
+          path: pr78
+      - uses: actions/checkout@v4
+        with:
+          ref: 7ceb90ca76c757c99adb9ae08c3572f2b6a527da
+          fetch-depth: 0
+          path: joined
+      - run: git -C joined fetch -q origin a6e9144bbf0b75a9bf2dd02885dc646b413f5ed4 && git -C joined -c user.name=night -c user.email=night@example.com merge -q -m joined a6e9144bbf0b75a9bf2dd02885dc646b413f5ed4 && git -C joined log --oneline -1
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: node frontend/tests/night/${{ matrix.run }}
         env:
-          ONLY: ${{ startsWith(matrix.run, 'ads') && 'st,ppcn,invguard,cbuild' || '' }}
-          RICH: ${{ startsWith(matrix.run, 'ads') && '1' || '' }}
-          NIGHT: ''
-          PR_TREE: ${{ github.workspace }}/pr77
+          ONLY: ${{ startsWith(matrix.run, 'ads') && 'today,trends,cbuild,st,camp,ngram,plc,invguard' || '' }}
+          RICH: ''
+          NIGHT: '1'
+          PR_TREE: ${{ github.workspace }}/${{ matrix.tree }}
           MAIN_TREE: ${{ github.workspace }}/${{ startsWith(matrix.run, 'others') && 'main' || 'base76' }}
       - id: n
         if: always()
-        run: echo "n=$(echo '${{ matrix.run }}' | tr ' /.' '---')" >> "$GITHUB_OUTPUT"
+        run: echo "n=$(echo '${{ matrix.tree }} ${{ matrix.run }}' | tr ' /.' '---')" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
