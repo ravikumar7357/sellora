@@ -14,8 +14,8 @@ const S = { 'sellora-ads-builder-chrome': 130, 'sellora-ads-today-chrome': 45, '
 const OTHER = { 'sellora-plr-chrome': 52, 'sellora-variation-chrome': 42, 'sellora-dashboard-chrome': 22, 'sellora-grid-chrome': 27, 'sellora-campaigns-chrome': 14, 'sellora-settings-chrome': 37 };
 const MID = Date.parse('2026-12-23T08:00:00Z');
 const jobs = [];
-for (let i = 0; i < 24; i++) jobs.push({ t: 'sellora-page-fixes-chrome', s: 17, name: 'run ' + i, start: MID + 12 * 3600e3 + i });
-for (let i = 0; i < 6; i++) ['sellora-ads-look-chrome', 'sellora-grid-chrome'].forEach(t => jobs.push({ t, s: 70, name: 'slow, run ' + i, start: MID + 12 * 3600e3 + i }));
+for (let i = 0; i < 6; i++) ['sellora-ads-look-chrome', 'sellora-grid-chrome', 'sellora-page-fixes-chrome'].forEach(t => jobs.push({ t, s: 65, name: 'slow, run ' + i, start: MID + 12 * 3600e3 + i }));
+for (let i = 0; i < 3; i++) jobs.push({ t: 'sellora-dark-chrome', s: 190, name: 'slow, run ' + i, start: MID + 12 * 3600e3 + i });
 const [k, n] = process.argv[process.argv.indexOf('--shard') + 1].split('/').map(Number);
 const shares = Array.from({ length: n }, () => ({ s: 0, jobs: [] }));
 jobs.slice().sort((a, b) => b.s - a.s || (a.t + a.name < b.t + b.name ? -1 : 1)).forEach(j => { const to = shares.reduce((m, x) => (x.s < m.s ? x : m)); to.s += j.s + 1; to.jobs.push(j); });

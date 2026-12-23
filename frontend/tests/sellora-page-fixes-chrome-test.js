@@ -29,7 +29,7 @@ let H = null;
   const shown = id => ev(`!document.getElementById(${JSON.stringify(id)}).classList.contains('hide')`);
   const open = async hash => { await send('Page.navigate', { url: 'about:blank' }); await sleep(200); await send('Page.navigate', { url: BASE + '/' + hash }); await signedIn(); await sleep(400); };
   const pages = async () => ((await send('Target.getTargets')).result || { targetInfos: [] }).targetInfos.filter(t => t.type === 'page').map(t => t.url);
-  const writes0 = () => ev('window.__FB.writes.filter(p => !/^(history[/](lsync_state|adstoday)$|bsrweeks[/])/.test(p)).length');   // not what the page keeps by itself on a timer, in the middle of this check: the Listing sync's record (core/auth.js), Today's list, the daily BSR snapshot (30 seconds after opening)
+  const writes0 = () => ev('window.__FB.writes.filter(p => !/^(history[/](lsync_state|adstoday|tasknames)$|bsrweeks[/])/.test(p)).length');   // not what the page keeps by itself on a timer, in the middle of this check: the Listing sync's record (core/auth.js), Today's list, the Action Tracker's names list, the daily BSR snapshot (30 seconds after opening)
   // UI 6 (the sidebar): the module of the screen on view is already open, and a click on an open module's heading shuts it —
   // so the Advertising module is clicked open only when it is shut
   const openAds = async () => { if (!(await ev(`document.getElementById('grpAds').classList.contains('open')`))) await click('#grpAds'); await sleep(450); };
@@ -108,6 +108,8 @@ let H = null;
   await ev('window.scrollTo(0, 0)');
 
   console.log('== nothing saved, nothing outside ==');
+  await sleep(32000);   // SIDE BRANCH ONLY: past the daily BSR snapshot, as on a slow machine
+  console.log('  WRITES ' + await ev('JSON.stringify(window.__FB.writes)'));
   ok('no write to the database from any of this', (await writes0()) === w0 || (await writes0()) === 0, await writes0());
   ok('no change sent to the backend (reads only)', !LOG.some(x => x.method === 'POST' && x.body && /save|apply|send|upload/i.test(JSON.stringify(x.body).slice(0, 200))), JSON.stringify(LOG.filter(x => x.method === 'POST').slice(0, 3)));
   ok('no page error', !errs.length, errs.join(' | '));
