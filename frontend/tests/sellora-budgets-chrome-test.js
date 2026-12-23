@@ -146,13 +146,14 @@ let H = null;
   console.log('== the monthly plan ==');
   await click('.bud-plan .bud-set');
   eq('two months, a box a brand, the first one ready to type in', [await ev(`document.querySelectorAll('#budEdit input').length`), await ev(`document.activeElement.dataset.budin`)], [4, 'SP|' + YM]);
-  const type = (k, v) => ev(`(() => { const i = document.querySelector('#budEdit [data-budin="${k}"]'); i.value = ${JSON.stringify(v)}; })()`);
+  const type = (k, v) => ev(`(() => { const i = document.querySelector('#budEdit [data-budin="${k}"]'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await type('SP|' + YM, 'lots');
   await click('#budEdit .bud-save');
   ok('words are refused, nothing is saved', /Type an amount in dollars/.test(await txt('.bud-emsg')) && !(await ev(`window.__FB.writes.some(w => /adsSettings/.test(JSON.stringify(w)))`)), await txt('.bud-emsg'));
   // a plan the month will go over, for one brand: the other one has none yet
   const PLAN = { SP: Math.round(EXPECT('SP') * 0.9 / 100) * 100, CPC: Math.round(EXPECT('CPC') * 0.9 / 100) * 100 };
   await type('SP|' + YM, '$' + PLAN.SP.toLocaleString('en-US'));
+  eq('…and the words go once it is typed again', await txt('.bud-emsg'), '');
   await shot('budgets-plan-typing');
   await click('#budEdit .bud-save');
   await until(`document.getElementById('budEdit').classList.contains('hide')`, 8000, 'the plan saved');

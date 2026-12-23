@@ -391,6 +391,7 @@ adsKit(() => pkExportReg('budgets', budXlSpec));
     if (t.closest('[data-budclear]')) { BUD.q = ''; BUD.only = ''; $('budQ').value = ''; renderBudgets(); return; }
     if (t.closest('[data-budretry]')) { BUD_C.st = 'idle'; ensureBudgets(); }
   });
+  pane.addEventListener('input', e => { if (e.target.matches('[data-budin]')) budEditMsg(''); });       // what was wrong is being put right
   pane.addEventListener('submit', e => { if (e.target.closest('.bud-form')) { e.preventDefault(); budPlanSave(); } });
   pane.addEventListener('keydown', e => { if (e.key === 'Escape' && BUD.edit && e.target.closest('#budEdit')) { e.stopPropagation(); edit(false); } });
   applyBrandPicker('budBrand');
