@@ -195,6 +195,8 @@ let H = null;
   await sleep(300);
   const bar = await ev(`(() => { const b = document.getElementById('stSelBar'); return { on: b.getClientRects().length > 0, t: b.innerText.replace(/\\s+/g, ' ') }; })()`);
   ok('a ticked row: the bar has Snooze and Dismiss too', bar.on && /Snooze/.test(bar.t) && /Dismiss/.test(bar.t), bar);
+  const apart = await ev(`(() => { const a = document.getElementById('pkToast').getBoundingClientRect(), b = document.getElementById('stSelBar').getBoundingClientRect(); return [document.getElementById('pkToast').getClientRects().length > 0, Math.round(b.top - a.bottom)]; })()`);
+  ok('…and the line with Undo stands over it, not on it', !apart[0] || apart[1] >= 0, apart);
   await click('#stSelSnooze');
   await sleep(400);
   ok('…and it works on the ticked ones', await Hm('ST_LAST.length') === last0 - 1);

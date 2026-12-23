@@ -7637,6 +7637,8 @@
   .tdy-done{margin:0;font-size:14.5px;line-height:1.5}
   a.tdy-openp{display:inline-flex;align-items:center;padding:8px 14px;border-radius:var(--r-ctl);color:var(--brand-ink);font-size:13.5px;font-weight:600;text-decoration:none}
   a.tdy-openp:hover{background:var(--brand-bg)}
+  /* the line "… snoozed until 30 Dec. Undo" stands over the bar of the ticked rows, never on it */
+  body:has(#paneSt:not(.hide) #stSelBar:not(.hide)) .pk-toast{bottom:78px}
   /* Snooze and Dismiss under a suggestion, and the list of what was put away */
   .mk-btns{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin-top:6px}
   button.mk-btn{padding:3px 8px;margin:0 0 0 -8px;border-radius:var(--r-sm);background:none;color:var(--muted);font-size:12px;font-weight:600;box-shadow:none}
