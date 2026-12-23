@@ -3,7 +3,7 @@
  * calls to the backend. OLD is opened twice, so a screen that differs from itself (a clock, a random order) is not blamed on us. */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
-const OLD = 'e346fc94765ade479da15b567fca84a591c4e9ed';
+const OLD = 'c860653b5e7859034694f1915967a42be324dcaf';
 const NEWH = require('./sellora-variation-harness.js');
 const ADS = require('./sellora-ads-harness.js').ADS_PAGES.map(p => p[0]).concat('camp', 'budgets');
 const { SCREENS } = require('./sellora-theme-audit.js');
