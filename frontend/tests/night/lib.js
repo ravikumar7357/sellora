@@ -15,6 +15,9 @@ function harness(which) {
   rep('export const getDocs = async c => {', "export const getDocs = async c => { guard('r', c.path + '/*');");
   rep('export const setDoc = async (ref, v, o) => {', "export const setDoc = async (ref, v, o) => { guard('w', ref.path);");
   rep('export const updateDoc = async (ref, v) => {', "export const updateDoc = async (ref, v) => { guard('w', ref.path);");
+  // a transaction as Firestore's own: the writes go out after the function is done, and a refused one refuses the whole
+  rep('export const runTransaction = async (db, fn) => fn({ get: getDoc, set: (r, v) => setDoc(r, v), update: (r, v) => setDoc(r, v, { merge: true }), delete: r => deleteDoc(r) });',
+    'export const runTransaction = async (db, fn) => { const l = []; const out = await fn({ get: getDoc, set: (r, v) => { l.push(() => setDoc(r, v)); }, update: (r, v) => { l.push(() => setDoc(r, v, { merge: true })); }, delete: r => { l.push(() => deleteDoc(r)); } }); for (const f of l) await f(); return out; };');
   const t = path.join(path.dirname(f), '_night_harness.js');
   fs.writeFileSync(t, s);
   return require(t);

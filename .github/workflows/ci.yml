@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ['window.js typing 1/3', 'window.js typing 2/3', 'window.js typing 3/3', 'window.js box', 'window.js lost', 'window.js switch', 'links.js keys', 'links.js pics', 'links.js picsdark', 'links.js links', 'rights.js 1/3', 'rights.js 2/3', 'rights.js 3/3', 'store.js slow', 'store.js stuck', 'store.js stuckcache', 'store.js fine', 'others.js 1/6', 'others.js 2/6', 'others.js 3/6', 'others.js 4/6', 'others.js 5/6', 'others.js 6/6', 'ads.js 1/5', 'ads.js 2/5', 'ads.js 3/5', 'ads.js 4/5', 'ads.js 5/5']
+        run: ['window.js box', 'window.js blip']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

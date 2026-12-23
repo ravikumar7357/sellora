@@ -54,6 +54,14 @@ const RUN = {
     for (const t of ['trends', 'camp', 'trends', 'plc', 'today', 'trends']) { await open(t, 9000).catch(() => {}); await sleep(2500); L.say('allowed again, no reload:', t, await ev(LINE(S[t]))); }
     L.say('errors', [...new Set(H.errs)].slice(0, 6)); H.stop();
   },
+  // the read fails for a moment only, while the Overview is the page on view
+  async blip() {
+    const H = await boot('pr', `window.__RULES = (o, p) => !(p.startsWith('adsSettings/'));`), { ev, open } = H; await open('trends', 9000); await sleep(2500); L.say('failed:', await ev(LINE('#tTgt'))); await ev('window.__RULES = null');
+    for (const [t, s] of [['sales', '#x'], ['trends', '#tTgt'], ['camp', '#campsTgt'], ['trends', '#tTgt']]) { await open(t, 9000).catch(() => {}); await sleep(3500); L.say('works again, no reload:', t, await ev(LINE(s))); }
+    H.stop();
+    // Change on Today and the way in from Search Term Analysis's own menu: where the keyboard is after closing, as main does it
+    for (const w of ['main', 'pr']) { const H2 = await boot(w); await H2.open('st', 9000); await sleep(3000); const m = await H2.ev(`(() => { const b = document.getElementById('stSetBtn'), p = b.closest('[role=menu], .pk-menu, .menu, details') || b.parentElement; return [b.getClientRects().length, p.className, p.id]; })()`); L.say(w, 'the button Lists & settings: on screen without a menu', m); H2.stop(); }
+  },
   async switch() {
     for (const w of ['main', 'pr']) { const H = await boot(w), { ev, open } = H; await open('st', 9000); await sleep(2500); await ev(`document.getElementById('stSetBtn').click()`); await sleep(900); await ev(`document.getElementById('stSetComp').focus()`); await H.send('Input.insertText', { text: 'solino' }); await H.click('#stSetSeg [data-b="CPC"]'); await sleep(300); await H.click('#stSetSeg [data-b="SP"]'); await sleep(300); L.say(w, 'typed for Ridhi, other brand and back:', await ev(`document.getElementById('stSetComp').value`) || 'GONE'); H.stop(); }
     // a colleague's change behind an open Overview: is it ever read again there?
