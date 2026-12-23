@@ -37,13 +37,16 @@ const clockOf = now => { const D = Date; return class extends D { constructor(..
 const NIGHT = ['ads/night-list.js'], BUILDER = ['ads/launch-file.js', 'ads/results-calc.js', 'ads/builder-calc.js', 'ads/builder-goals.js', 'ads/launched-calc.js', 'ads/builder.js', 'ads/launched.js', 'ads/builder-links.js'].filter(f => fs.existsSync(path.join(FRONT, 'src/app', f)));   // (builder-links: GitHub 77, once it is in)
 function open(o) {
   o = Object.assign({ store: clone(STOCK), cache: richer() }, o);
-  const gate = { p: null, go: null }, asked = [];
+  const gate = { p: null, go: null }, asked = [], wait = ms => new Promise(z => setTimeout(z, ms));
+  // (late: the backend's address comes a moment after the page asks for it, as right after a sign-in; whoever waits looks every 20 ms, brand-analytics.js)
+  let there = !o.late; if (o.late) setTimeout(() => { there = true; }, 10);
+  const api = async () => { while (!there) await wait(20); };
   if (o.hold) gate.p = new Promise(r => { gate.go = r; });
   const files = (o.old ? BUILDER : BUILDER.concat(NIGHT)).concat(o.files2 || []), now = o.now ? { Date: clockOf(o.now) } : {};
   const C = app(Object.assign({}, o, { files, vals: Object.assign({ cbBrand: 'ALL' }, o.vals), globals: Object.assign({
-    LR_FYP: { SP: null, CPC: null }, lmGet: () => null, lmSettled: async () => {}, pxImages: async () => {}, pxCatFill: async () => {}, pxCatOf: () => '', onNewBackend: () => true,
-    baCallNet: async q => { asked.push(q.cache); const x = (o.night || {})[q.cache]; if (o.nightFails) throw new Error('timed out'); if (!x) throw new Error(`nothing cached for "${q.cache}" yet`); return { ok: true, name: q.cache, data: clone(x) }; },
-    baCall: async p => { asked.push(p.cache); if (gate.p && !(o.some && o.some.test(p.cache))) await gate.p; if (o.cache[p.cache]) return { ok: true, data: clone(o.cache[p.cache]) }; throw new Error('nothing cached'); },
+    LR_FYP: { SP: null, CPC: null }, lmGet: () => null, lmSettled: async () => {}, pxImages: async () => {}, pxCatFill: async () => {}, pxCatOf: () => '', onNewBackend: () => true, baApiWait: api,
+    baCallNet: async q => { if (o.late) await api(); asked.push(q.cache); const x = (o.night || {})[q.cache]; if (o.nightFails) throw new Error('timed out'); if (!x) throw new Error(`nothing cached for "${q.cache}" yet`); return { ok: true, name: q.cache, data: clone(x) }; },
+    baCall: async p => { if (o.late) { await wait(12); await api(); } asked.push(p.cache); if (gate.p && !(o.some && o.some.test(p.cache))) await gate.p; if (o.cache[p.cache]) return { ok: true, data: clone(o.cache[p.cache]) }; throw new Error('nothing cached'); },
     getDocs: async c => { const p = String((c && c.path) || ''); return { docs: Object.entries(o.store).filter(([k]) => p && k.startsWith(p + '/')).map(([k, d]) => ({ id: k.split('/')[1], data: () => clone(d) })) }; },
   }, now, o.globals || {}) }));
   C.run(`window.SELLORA_NIGHT_V = ${JSON.stringify(o.v === undefined ? V : o.v)};`);
@@ -220,6 +223,8 @@ if (require.main === module) (async () => {
     const C = await builder({ night: B, hold: true, store: clone(st) }), a = show(C);
     ok('the Campaign builder opens on the boxes and the ready words, and says of when', a.rows.length === B.adReadyWords.b.SP.words.length + B.adReadyWords.b.CPC.words.length && /^Reading last night's figures… These are the words of \d+ \w+, \d\d:\d\d\.$/.test(a.msg), a);
     ok('its words were asked for before any report', C.nightAsked[0] === 'adReadyWords' && C.nightAsked.length > 3, C.nightAsked);
+    const late = [await builder({ night: B, hold: true, late: true, store: clone(st) }), await today({ night: N, hold: true, late: true })]; await new Promise(z => setTimeout(z, 90)); await settle(40);
+    ok('…also when the page opens before the backend\'s address is known, on both pages', ['adReadyWords', 'adTodayList'].every((k, i) => { const l = late[i].nightAsked, at = l.indexOf(k); return at >= 0 && at < 5 && at < l.indexOf('srchTerm') && l.length > 8; }), late.map(x => x.nightAsked));
     const H = await builder({ night: B, hold: true, some: /^(srchTerm|targeting|adGroup)$/, store: clone(st) });
     ok('the first reports are in, the others not yet: it still stands on the night\'s words, not on half the figures', H.run('staHave()') && JSON.stringify(show(H)) === JSON.stringify(a), show(H));
     await H.release(); ok('…and then on the live ones', H.run('CB.ready') === true && H.els.cbMsg.innerHTML === '' && show(H).rows.length === a.rows.length, show(H));

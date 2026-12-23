@@ -87,6 +87,9 @@ function niteLoad(k) {
   return (N.p = Promise.resolve(niteV() && onNewBackend('cache=' + N.name) ? baCallNet({ cache: N.name }) : null)
     .then(r => { N.d = (r && r.data) || null; }, () => { N.d = null; }));
 }
+/** Wait for this before asking for the reports: the night's list is on its way then. A browser lets only six reads of one server go at a time, and behind
+ *  the reports it would come when they do. It costs them nothing: they wait for the backend's address as well (baApiWait), and this is over with it. */
+const niteAhead = () => (!NITE.made && niteV() && onNewBackend('cache=' + NITE.today.name) ? baApiWait() : Promise.resolve());
 // Is it one to go by now? any: whatever targets it was made with (Today's count in the menu, as with the list Today keeps).
 function niteOk(k, any) {
   const d = NITE[k].d, age = d ? Date.now() - d.when : NaN;

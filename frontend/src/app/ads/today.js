@@ -64,7 +64,7 @@ function tdyLoad() {
   TDY.p = (async () => {
     const early = () => { if (TDY.st === 'loading') renderToday(); };
     Promise.all([tdySavedLoad(), atgLoad()]).then(early);
-    if (typeof niteLoad === 'function') Promise.all([niteLoad('today'), atgLoad()]).then(early);
+    if (typeof niteLoad === 'function') { Promise.all([niteLoad('today'), atgLoad()]).then(early); await niteAhead(); }
     await Promise.all([staLoadSure(), staPlcLoad().catch(() => { /* no placement actions */ }), mkLoad()]);
     if (!staHave()) throw new Error(ST.loadErr || 'the search terms could not be read');
     await ADSX.campsIn();

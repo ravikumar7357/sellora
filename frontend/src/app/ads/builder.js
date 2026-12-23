@@ -234,7 +234,11 @@ async function ensureBuilder() {
   cbWire();
   adsKit(() => applyBrandPicker('cbBrand'));
   cbFromHash(false);
-  if (!CB.ready) cbNight();              // asked before the reports: a browser may let only a few reads go at a time
+  if (!CB.ready && typeof niteLoad === 'function') {
+    cbNight();
+    if (!staHave() && !ST.loadErr) renderBuilder();
+    await niteAhead();                   // the night's words first, then the reports
+  }
   const load = staLoadSure();            // started first: the page then draws "loading", not the last failure's error
   if (!staHave()) renderBuilder();
   await load.catch(e => { ST.loadErr = String((e && e.message) || e); });
@@ -309,7 +313,6 @@ function renderBuilder() {
  * (no target is known until then). The other boxes list their words then too. */
 let CB_NIGHT = false;      // the night's words and the review list are in
 function cbNight() {
-  if (typeof niteLoad !== 'function') return;
   const list = async () => { for (let i = 0; i < 60 && !ST_RL.stamp; i++) await new Promise(r => setTimeout(r, 200)); };   // (the load reads it, beside the reports)
   Promise.all([niteLoad('words'), atgLoad(), list()]).then(() => { CB_NIGHT = !!ST_RL.stamp; if (CB_NIGHT && !CB.ready && cbOpen()) renderBuilder(); });
 }
