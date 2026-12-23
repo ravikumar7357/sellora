@@ -1,11 +1,11 @@
-/* Parent Listing Review — THE PAGE'S RULES (src/app/sales/parent-listing-review.js + plr-insights.js), redesigned 21 Dec 2026 (Vansh).
+/* Parent Performance — THE PAGE'S RULES (src/app/sales/parent-listing-review.js + plr-insights.js), redesigned 21 Dec 2026 (Vansh).
  *   node tests/plr-test.js
  * No page and no network: the page's own files in a small sandbox, with Variation Insights' maths (variation-calc.js) and this page's
  * maths (plr-calc.js) under them. The sums themselves are checked in tests/plr-calc-test.js; the real page in Chrome in
  * tests/sellora-plr-chrome-test.js. Here:
  *   - the suggested action (plAction): every rule, in its order, the per-week limits scaled by the period's weeks, a missing figure
  *     never read as 0;
- *   - the cards, the KPIs and the summary sentence were removed on 21 Dec 2026 (the summary strip replaced them: tests/plr-wbw-test.js):
+ *   - the cards, the KPIs and the summary sentence were removed on 21 Dec 2026 (the account summary replaced them: tests/plr-wbw-test.js):
  *     their code is gone (checked here);
  *   - the view: the comparisons each period can have (plrCmpWhy), the defaults (plrViewFix), the address first then the person's
  *     own last choice (plrViewRead); the Week by week settings (view, metric, periods, threshold) in the same view;
@@ -72,7 +72,7 @@ ok('stock and no sales (days of stock "no sales") → no stock rule fires', act(
 ok('every action has its badge', ['Restock — out', 'Restock — low', 'Traffic drop', 'Fix the page', 'Cut spend', 'Spend too high', 'Add budget', 'Overstocked', 'New — watch', 'Steady'].every(a => A.PL_ACT_TAG[a]));
 
 /* =========================== 2. the cards, KPIs and the sentence: removed (21 Dec 2026) =========================== */
-console.log('\n2. The cards, the KPIs and the summary sentence are gone (the summary strip replaced them)');
+console.log('\n2. The cards, the KPIs and the summary sentence are gone (the account summary replaced them)');
 {
   const ins = SRC('plr-insights.js'), pl = SRC('parent-listing-review.js');
   ok('no card, KPI or sentence code is left in plr-insights.js', !/PLRX_CARDS|plrxModel|plrxCardOf|plrxStake|plrxShell|plrxFilter|plrx-cards|plrx-kpi|plrx-story/.test(ins));
@@ -88,11 +88,12 @@ ok('Month / Quarter: previous and last year; not the 6-week average', ['month', 
 ok('Year to date: last year only (no previous period)', !A.plrCmpWhy('ytd', 'yoy') && /no previous period/.test(A.plrCmpWhy('ytd', 'prev')));
 ok('Custom range: previous and last year', !A.plrCmpWhy('custom', 'prev') && !A.plrCmpWhy('custom', 'yoy'));
 const fx = v => A.plrViewFix(v);
-ok('nothing chosen → Both brands, Week against the 6-week average (the old page\'s view), the Table; Sales, 12 periods, ±10 % for Week by week', JSON.stringify(fx({})) === JSON.stringify({ b: 'ALL', p: 'week', k: '', c: 'avg6', from: '', to: '', v: 'table', m: 's', n: 12, t: 10 }), JSON.stringify(fx({})));
+ok('nothing chosen → Both brands, Week against the 6-week average (the old page\'s view), Snapshot; Sales, 12 periods, ±10 % for Week by week', JSON.stringify(fx({})) === JSON.stringify({ b: 'ALL', p: 'week', k: '', c: 'avg6', from: '', to: '', v: 'table', m: 's', n: 12, t: 10 }), JSON.stringify(fx({})));
 ok('Week by week: a metric, 6 / 12 / 24 / 52 periods and ±5 / 10 / 15 / 20 % are kept; anything else falls back', (v => v.v === 'wbw' && v.m === 'sp' && v.n === 24 && v.t === 15)(fx({ v: 'wbw', m: 'sp', n: '24', t: '15' }))
   && (v => v.m === 's' && v.n === 12 && v.t === 10)(fx({ v: 'wbw', m: 'nope', n: '7', t: '3' })));
 ok('Week by week works with Week, Month or Quarter: Year to date or a custom range become Week', fx({ v: 'wbw', p: 'ytd' }).p === 'week' && fx({ v: 'wbw', p: 'custom', from: '2026-11-01', to: '2026-11-02' }).p === 'week' && fx({ v: 'wbw', p: 'month' }).p === 'month');
-ok('the Table keeps Year to date', fx({ v: 'table', p: 'ytd' }).p === 'ytd');
+ok('Week by week with nothing chosen → against the week before, not the 6-week average', fx({ v: 'wbw' }).c === 'prev' && fx({ v: 'wbw', p: 'month' }).c === 'prev' && fx({ v: 'wbw', c: 'avg6' }).c === 'avg6');
+ok('Snapshot keeps Year to date', fx({ v: 'table', p: 'ytd' }).p === 'ytd');
 ok('Month with no comparison chosen → previous period', fx({ p: 'month' }).c === 'prev');
 ok('Year to date → same period last year', fx({ p: 'ytd' }).c === 'yoy');
 ok('a refused pair is mended (Week + last year → previous; YTD + previous → last year)', fx({ p: 'week', c: 'yoy' }).c === 'prev' && fx({ p: 'ytd', c: 'prev' }).c === 'yoy');
@@ -116,7 +117,7 @@ ok('…the Week by week view, metric, periods and threshold too', (v => v.v === 
 const SW4 = sandbox({ store: { [me]: JSON.stringify({ p: 'week', c: 'prev', b: 'SP', v: 'wbw', m: 'acos', n: 6, t: 20 }) } });
 ok('…and read back next time', (v => v.v === 'wbw' && v.m === 'acos' && v.n === 6 && v.t === 20)(SW4.A.plrViewRead()));
 const SW5 = sandbox({ hash: { p: 'week', v: 'wbw', m: 'ss', n: '52' } });
-ok('the address holds them as well (#plaudit?v=wbw&m=ss&n=52)', (v => v.v === 'wbw' && v.m === 'ss' && v.n === 52)(SW5.A.plrViewRead()));
+ok('the address holds them as well (#parents?v=wbw&m=ss&n=52)', (v => v.v === 'wbw' && v.m === 'ss' && v.n === 52)(SW5.A.plrViewRead()));
 
 /* =========================== 4. the columns =========================== */
 console.log('\n4. The columns and the picker\'s default (PLR_COLS, plrColsRead)');
@@ -151,7 +152,7 @@ ok('Share of parent\'s ad spend on a parent row → "—" (sizes only)', /plr-na
 ok('… on a size row → the %', /18%|18\.0%/.test(cell('spPar', { sp: 10, spPar: 0.18, child: true })), cell('spPar', { sp: 10, spPar: 0.18, child: true }));
 ok('no comparison chosen → Change "—" saying so', /No comparison chosen/.test(cell('ch', { ch: null, d: null }, Object.assign({}, M, { cmpSpan: { none: true } }))));
 ok('a refused comparison → Change "—" with its reason', /26 weeks/.test(cell('ch', { ch: null, d: null }, Object.assign({}, M, { cmpSpan: { ok: false, why: 'Sellora keeps 26 weeks …' } }))));
-ok('sales up → green, % and $', /plr-chg is-up"><b>\+12%<\/b><small>\+\$130<\/small>/.test(cell('ch')), cell('ch'));
+ok('sales up → green, % and $', /plr-chg is-up"><b>\+12%<\/b><small>\(\+\$130\)<\/small>/.test(cell('ch')), cell('ch'));
 ok('sales down → red', /plr-chg is-down/.test(cell('ch', { ch: -0.1, d: -50 })));
 ok('ad spend up → amber, not green', /plr-chg is-amber/.test(cell('spCh', { sp: 10, spCh: 0.3, spD: 20 })));
 ok('ad spend down → red', /plr-chg is-down/.test(cell('spCh', { sp: 10, spCh: -0.3, spD: -20 })));

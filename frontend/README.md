@@ -45,7 +45,7 @@ the copy as the base, only when it is in step (used once, on 16 Dec 2026, right 
 | Advertising › Optimise → **Budgets** (23 Dec 2026), and the Overview's **Out of budget** card. Ad spend of the month against a monthly plan typed on the page (one figure a brand; saved in `adsSettings/budget_SP` and `budget_CPC`, the only thing it saves), what the month will come to, and the running Sponsored Products campaigns with their daily budget, spend a day and share used. Out of budget is Placement's rule (`PLX.BUDGET_USE`: 90% or more). Reads the Overview's store, `adEntities`, and `adBudgets` (the backend's nightly save) or, until that runs, `tgtRecent`, which the Overview has read already. Address: `#budgets?brand=&show=out&q=&sort=` | `src/app/ads/budgets-calc.js` (the maths, no page), `src/app/ads/budgets.js` (the page and the card); `#paneBudgets` and `#tOob` in `index.html`; section 14 of `runtime/ppc-layout.css`; `PAGES.budgets` in `runtime/ppc-layout.js` | `tests/sellora-budgets-test.js` (the maths), `tests/sellora-budgets-chrome-test.js` (real clicks, the plan saved and refused, light, dark and narrow), over `tests/sellora-ads-harness.js` |
 | Advertising › Optimise → **Campaign builder** (23 Dec 2026, PR 20: the plan's "First: launch best words"). **Words**: every search term with an order in one of Find, Test, Win or Own brand, and the ones **Ready to launch** (3 orders, 10 clicks, ACoS at or under the target, in season, no exact keyword running in the brand). **Build**: one product, its sizes, the target ACoS and the budget; it makes exact campaigns, a word with 10 or more orders in one of its own, the others in one together. Three checks before anything leaves: 30 days of stock, every size for sale, no word in two places. **Send to review** saves one item (kind `launch`) in the shared list, `adsActions`; **Download bulk file** (admins and the Apply right) writes new campaigns for the Ads console, paused unless the person says otherwise. Nothing goes to Amazon from the page. Reads Search Term Analysis's shared load; the Build tab also the listing cache, the titles and the stock. Address: `#cbuild?brand=&win=&tab=build&p=&box=&q=&in=&min=&sort=` | `src/app/ads/builder-calc.js` (the maths, no page), `src/app/ads/launch-file.js` (the rows of a launch and its place in the review list, no page), `src/app/ads/builder.js` (the page); the review list's own code in `src/app/ads/search-terms.js`; `#paneCbuild` in `index.html`; section 17 of `runtime/ppc-layout.css`; `PAGES.cbuild` in `runtime/ppc-layout.js` | `tests/ads-builder-test.js` (the rules, the file, the review list), `tests/sellora-ads-builder-chrome-test.js` (real clicks, light, dark and narrow), over `tests/sellora-ads-harness.js` |
 | Advertising's **new cards** (23 Dec 2026, step 9 of the plan). Overview: **Sales by day** (14 days, sales through ads and without, ad spend over them), **Do first** (the first four of Today's actions), **Ad types** (Sponsored Products, Brands and Display apart); the older charts are in a fold, More charts. **ACoS against 25 to 35%** on the Overview's box, Campaigns and Product Performance; a **sales bar** under each product's sales; a **sales calendar** to pick own dates (Overview, Product Performance, Live vs Last Year): click a day or drag over several; **small search terms** by word on Word patterns; **results of changes** on PPC History (14 days before a change against the 14 after); **Amazon's clock** beside the title; **one brand switch**, "Both, Ridhi, CPC", on every page. Reads only, saves nothing. From the pages' own stores; new is only `adCampDays` (the backend's `budgets` timer), read by PPC History | `src/app/ads/cards-calc.js` and `results-calc.js` (the maths, no page), `ads-cards.js`, `ads-cal.js`, `small-terms.js`, `results.js`; `#tDaysRow`, `#tTypes`, `#tMore`, `#ngSmall`, `#ppchRes` in `index.html`; section 16 of `runtime/ppc-layout.css`, the pill and the clock in `runtime/ppc-layout.js` (10.) | `tests/ads-cards-test.js` (every figure), `tests/sellora-ads-cards-chrome-test.js` (real clicks, light and dark, 1440 to 390 px); the days saved: `backend/test/vishesh-budgets.test.ts` |
-| Sales → 3 · Analyse → **Parent Listing Review**, redesigned (21 Dec 2026, see below). Reads only (Refresh stock & ranks saves the stock, as before): Variation Insights' loader and model, the period maths on top | `src/app/sales/plr-calc.js` (the maths, no page), `parent-listing-review.js` (the Table), `plr-insights.js` (side panel), `plr-wbw-calc.js` (Week by week, strip, WOW, deals, change effects: the maths), `plr-wbw.js` (Week by week, the strip, the WOW table), `plr-chlog.js` (the change log), `sale-events.js` (the sale events list); `#panePlaudit` in `index.html`; the `PARENT LISTING REVIEW, REDESIGNED` block at the end of `styles.css` | `tests/plr-calc-test.js`, `tests/plr-test.js`, `tests/plr-wbw-test.js`, `tests/sellora-plr-chrome-test.js` with `tests/sellora-plr-fixture.js` |
+| Sales → 3 · Analyse → **Parent Performance**, redesigned (21 and 23 Dec 2026, see below; address `#parents`). Reads only (Refresh stock & ranks saves the stock, as before): Variation Insights' loader and model, the period maths on top | `src/app/sales/plr-calc.js` (the maths, no page), `parent-listing-review.js` (Snapshot), `plr-insights.js` (side panel), `plr-wbw-calc.js` (Week by week, Account summary, Account by week, deals, change effects: the maths), `plr-wbw.js` (Week by week, the Account summary, Account by week), `plr-chlog.js` (the change log), `sale-events.js` (the sale events list); `#panePlaudit` in `index.html`; the `PARENT PERFORMANCE` block near the end of `styles.css` | `tests/plr-calc-test.js`, `tests/plr-test.js`, `tests/plr-wbw-test.js`, `tests/sellora-plr-chrome-test.js` with `tests/sellora-plr-fixture.js` |
 
 `sellora-variation-chrome-test.js` opens the page as the build makes it (the PPC layout on, as people see it) minus the
 backend switch, in **headless Chrome** (or Edge), with a stand-in backend and an in-memory Firebase: nothing real is
@@ -124,12 +124,31 @@ that copy has no reserved column; new Sellora's `stock:get` has it. `DASH_CALC.s
 Tests: `tests/dashboard-test.js` (the builders and the page on stand-ins: normal, empty, month down, both brands) and
 `tests/sellora-dashboard-chrome-test.js` (the page in headless Chrome, on the Variation Insights harness's stand-ins).
 
-## Sales → Analyse → Parent Listing Review, redesigned (21 Dec 2026, Vansh — a deliberate change, not "translated")
+## Sales → Analyse → Parent Performance, redesigned (21 and 23 Dec 2026, Vansh — a deliberate change, not "translated")
+
+**Names and look (23 Dec 2026).** The page was called "Parent Listing Review". Only names, look and layout changed: every
+column, figure and calculation is as it was. It uses Sales Dashboard's and Variation Insights' own classes and helpers.
+
+- **Address:** `#parents`; the old `#plaudit` still opens it (`TAB_ADDR` in `core/nav.js`; inside the code the tab is still
+  `plaudit`). Every screen's name is now on the browser tab too ("Parent Performance · Sellora").
+- **The control bar** (sticky, two rows): Snapshot / Week by week · brand · period and its picker · comparison; then listings,
+  category, search, and only in Week by week the Metric list (12, in Sales / Advertising), periods shown, colour threshold;
+  Change log, Export, Refresh stock & ranks at the right.
+- **Headline** "How each parent is doing." and one line that says the choices. The dates are written only there.
+- **Account summary:** six big figures with a change chip and a sparkline; "More figures" opens the other 11; "Account by week"
+  opens the weekly table in a panel on the right.
+- **Jump to:** Needs attention · Restock · Fix the page · Traffic drop · Overstocked · Healthy. A click filters the table (both
+  views), a second click shows all. It replaced the Action list. A search sets it aside.
+- **Row height** Comfortable / Compact, kept per person. Each view keeps its own comparison: Week by week starts with "vs
+  previous", Snapshot's Week with the 6-week average.
+- **Week by week:** soft tints, stronger from twice the threshold; a cell's tip gives the value, the one before, the change %,
+  the deals and the changes.
+- Shared pieces added once: `rvCount` (`core/reveal.js`), `sdcEdgesOf` (`sales-charts.js`), `vinsTipPut` (`variation-insights.js`).
 
 New Sellora owns this page, so this is a redesign on purpose, not a copy of Pricing-App. It reads only. The one thing it saves
 is the same as before: "Refresh stock & ranks" saves the fresh stock (`saveStockDoc`).
 
-**The table.** The columns are in four groups, with a group header row above them:
+**Snapshot (the table).** The columns are in four groups, with a group header row above them:
 
 - **Product**: photo, parent name, "N sizes ▸" (opens each size with every column), the parent ASIN (links to Amazon).
 - **Sales**: Sales · Share of sales · Change · Units · Sessions · Conversion.
@@ -164,7 +183,7 @@ Gone: BSR, 52-week run rate, LW page views and budget share %. Ranks are still r
 - Each ratio is worked out from its two sums: ACoS, TACoS, ROAS, CTR, CPC, Conversion, Ad conversion, Ad share of sales.
 - Days of stock = stock ÷ the period's units per day.
 
-**Period and comparison.** The period is Week · Month · Quarter · Year to date · Custom range. A picker chooses which one
+**Period and comparison.** The period is Week · Month · Quarter · Year to date · Custom. A picker chooses which one
 (the latest complete one by default). Compare with:
 
 | Compare with | Week | Month | Quarter | Year to date | Custom range |
@@ -176,7 +195,7 @@ Gone: BSR, 52-week run rate, LW page views and budget share %. Ranks are still r
 The 6-week average is the old page's baseline. It leaves out the `PL_EXCLUDE` weeks, as before.
 
 A choice a period cannot have is greyed out, with the reason on hover. The choice is kept in the address
-(`#plaudit?b=&p=&k=&c=&from=&to=`), so links and Back / Forward work. Each person's last choice is also remembered
+(`#parents?b=&p=&k=&c=&from=&to=`), so links and Back / Forward work. Each person's last choice is also remembered
 (`sellora.plr.view.<email>`). The exact week or month is not remembered: a week later, the latest one is the one wanted.
 
 **"—" means "no figure", never 0.** Hovering it gives the reason:
@@ -205,27 +224,27 @@ How it is fast:
 
 **The rest of the manager's sheet "Ridhi Dashboard" (21 Dec 2026).**
 
-- **The summary strip** replaces the old sentence, the 4 figure cards and the 5 action cards (their code and CSS are gone; the
-  per-row action labels and the Action filter stay). It is the sheet's "WOW Summary" for the brand choice and the period
+- **The Account summary** replaces the old sentence, the 4 figure cards and the 5 action cards (their code and CSS are gone; the
+  per-row action labels stay). It is the sheet's "WOW Summary" for the brand choice and the period
   chosen: Sessions, Clicks, Ad spend, Ad orders, Ad sales, CPC, CVR, ACoS, ROAS, Cost per ad order, AOV ads, Total orders,
   Total sales, TACoS, AOV, Organic orders, Organic sales, each with its change against Compare with (green / red, costs
-  reversed). Orders and AOV come from Sales Dashboard's own days (`vinsSdOf`). "Show weekly table" opens the WOW table:
+  reversed). Orders and AOV come from Sales Dashboard's own days (`vinsSdOf`). "Account by week" opens the WOW table:
   one row per period, newest at the bottom, an Avg row on top, Growth % of ad sales, total sales and organic sales;
   Export (Excel).
-- **Week by week** (the view switch "Table · Week by week"; `#plaudit?v=wbw&m=&n=&t=`, kept per person): one row per parent
-  (photo, name, brand, category, parent ASIN, "N sizes ▸", Changes), then Avg (pinned) and one column per period, oldest on
+- **Week by week** (the view switch "Snapshot · Week by week"; `#parents?v=wbw&m=&n=&t=`, kept per person): one row per parent
+  (photo, name, brand, category, parent ASIN, "N sizes ▸", the clock), then Avg (pinned) and one column per period, oldest on
   the left, newest on the right (scrolled to on open). 6 / 12 / 24 / 52 Weeks (Sun–Sat), Months or Quarters. "↳ TACoS" under
   each parent. Each cell is green / red against the period before (or Compare with) at ±5 / 10 / 15 / 20 %; Ad spend, ACoS,
   TACoS, CPC and the ads' share are costs (up = red). The head has a light band per month (per year for months and quarters).
   A sale event (`src/app/sales/sale-events.js`, both years) gets a narrow column after its week, worked from the per-day
-  figures. The metric switch: Sales $, Units, Ad spend $, Sessions, CVR %, TACoS %, ACoS %, Organic vs Paid ("Ad 57% / Org
+  figures. The metric list: Sales $, Units, Ad spend $, Sessions, CVR %, TACoS %, ACoS %, Organic vs Paid ("Ad 57% / Org
   43%"), Ad sales $, Organic sales $, Share of total ad spend %, Share of parent's ad spend % (size rows only). Every period's
   figures are built once in memory (`wbwCube`): switching metric, periods, threshold or comparison asks the backend nothing.
-  Search, brand, Listings and Category are shared with the Table; the Action filter and the column picker are the Table's.
+  Search, brand, Listings and Category and Jump to are shared with Snapshot; the column picker is Snapshot's.
 - **Deal badges**, read only from the Deal Calendar (`D_PLAN` planner cells, `D_HDA` list; no new call, no write): "LD"
   Lightning Deal, "BD" Best Deal, "7D" the planner's "DEAL" (a 7-day deal), "Coupon", and also "PED" and "Disc" (price
-  discount); names and dates on hover. The Table shows 🏷 next to a parent with a deal in the period.
-- **The change log** ("Changes" on each parent, "Change log" in the bar): add / edit / delete a change (date, parent or
+  discount); names and dates on hover. Snapshot shows 🏷 next to a parent with a deal in the period.
+- **The change log** (the clock on each parent, "Change log" in the bar): add / edit / delete a change (date, parent or
   child ASIN, type, what, why, status, result / notes) kept in Supabase `sellora.change_log` through the backend
   (`chlog:*` routes, migration 0012). Sellora fills in Sales (per day), Sessions and CVR (whole weeks: Amazon gives sessions
   per week) for the 7 days before against the 7 after (14 against 14 as the second choice), with Δ% green / red, "waiting (n
@@ -236,7 +255,7 @@ How it is fast:
 
 - The suggested action uses the old rules, in the old order. The per-week limits (300 sessions, $5 spend) are multiplied
   by the number of weeks in the period.
-- Week by week's "6-week average" colours a week against the 6 weeks BEFORE it (the Table's average includes the week itself).
+- Week by week's "6-week average" colours a week against the 6 weeks BEFORE it (Snapshot's average includes the week itself).
 - Week by week colours the sizes against their own week before; a cell whose comparison is "—" (older than the figures kept)
   stays plain.
 
@@ -247,13 +266,13 @@ How it is fast:
 
 **Files**
 
-- `src/app/sales/plr-calc.js` (the maths), `parent-listing-review.js` (the Table and the bar), `plr-insights.js` (the side
-  panel), `plr-wbw-calc.js` · `plr-wbw.js` · `plr-chlog.js` · `sale-events.js` (Week by week, the strip, the WOW table, deals,
+- `src/app/sales/plr-calc.js` (the maths), `parent-listing-review.js` (Snapshot, the bar, Jump to), `plr-insights.js` (the side
+  panel), `plr-wbw-calc.js` · `plr-wbw.js` · `plr-chlog.js` · `sale-events.js` (Week by week, the Account summary, Account by week, deals,
   the change log).
 - `vinsTell` in `variation-data.js` now also sends a `sellora-vins` window event, so this page redraws when the monthly
   figures arrive.
 - `#panePlaudit` in `index.html`.
-- The `PARENT LISTING REVIEW, REDESIGNED` block at the end of `styles.css`.
+- The `PARENT PERFORMANCE` block near the end of `styles.css`; the shared look is the `.sdx-…` and `.vins-…` blocks.
 
 **Tests**
 
@@ -691,7 +710,7 @@ three lists for its own names.
 - **A new colour is a token**, added to all three lists under one name, never a `#hex` or `rgb()` in a rule, in the
   markup or in a screen's code. Code that draws (an SVG chart, an ECharts option) writes `var(--name)` into the SVG, or
   reads the token when it draws and draws again when `data-theme` changes on `<html>` (sales-charts.js, the Sales
-  Analysis charts and the Parent Listing Review / BSR panels do this).
+  Analysis charts and the Parent Performance / BSR panels do this).
 - Text is `--ink`, `--muted` or `--faint` (each at least 4.5:1 on the cards, in both themes), or a status `-ink`
   (`--accent-ink`, `--bad-ink`, `--act-ink`, `--rev-ink`) on its own `-bg` tint. Text on a filled colour: `--on-brand`
   on `--brand`, `--on-bad` on `--bad-ink`.

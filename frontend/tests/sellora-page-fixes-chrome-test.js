@@ -48,7 +48,7 @@ let H = null;
 
   console.log('== the menu: real links ==');
   await open('#trends');
-  ok('every menu item is a link with its screen\'s address', await ev(`[...document.querySelectorAll('.navsec .nav, #tabDash')].every(a => a.tagName === 'A' && a.getAttribute('href') === '#' + a.id.slice(3, 4).toLowerCase() + a.id.slice(4))`));
+  ok('every menu item is a link with its screen\'s address', await ev(`[...document.querySelectorAll('.navsec .nav, #tabDash')].every(a => a.tagName === 'A' && a.getAttribute('href') === '#' + (a.id === 'tabPlaudit' ? 'parents' : a.id.slice(3, 4).toLowerCase() + a.id.slice(4)))`));
   ok('…and a tab this account may not open stays hidden (Keywords, Analytics, PPC & Organic, By Amazon Link)', await ev(`['tabKw', 'tabBa', 'tabWeekly', 'tabLink'].every(id => document.getElementById(id).classList.contains('hide') && !document.getElementById(id).getClientRects().length)`));
   const h0 = await ev('history.length');
   await openAds();

@@ -1,6 +1,6 @@
 /* ONE SCOPE, NO CLASHES (28 Nov 2026). The whole app is ONE <script type="module"> in public/index.html: every file of src/app/ORDER
  * joined into one scope. In a module, a top-level name declared twice — const, let, class, OR function — is a SyntaxError, and the
- * browser then runs NOTHING ("Uncaught SyntaxError: Identifier 'PLX' has already been declared" — Parent Listing Review's PLX
+ * browser then runs NOTHING ("Uncaught SyntaxError: Identifier 'PLX' has already been declared" — Parent Performance's PLX
  * against the Ads Placement page's, 096b327f, found on localhost). This test fails on any such clash before it can ship:
  *   1. the page's module script, exactly as the browser gets it, must compile as a module (node --check on it);
  *   2. every top-level name of every file (const / let / var / function / class / import), and which files declare it — a name in

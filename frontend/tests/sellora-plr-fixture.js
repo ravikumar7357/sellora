@@ -1,4 +1,4 @@
-/* Made-up figures for Parent Listing Review in a real browser (tests/sellora-plr-chrome-test.js, Vansh's own helper, 21 Dec 2026).
+/* Made-up figures for Parent Performance in a real browser (tests/sellora-plr-chrome-test.js, Vansh's own helper, 21 Dec 2026).
  * Built on the Variation Insights harness (tests/sellora-variation-harness.js: the page, the stand-in backend, the in-memory Firebase);
  * this file only adds a bigger catalogue: `parents` parents per brand, each with `kids` sizes, and every store the page reads:
  *   the backend: the catalogue (sales:cat), the nightly caches weekly · adsAsin · adsAsinDay · sessions · dailyAsin, the monthly orders

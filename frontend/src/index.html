@@ -111,7 +111,7 @@
       <div class="navcol"><div class="navcol-h num">Analyse</div>
       <a id="tabProfit" class="nav" href="#profit">Profit &amp; Margin</a>
       <a id="tabSa" class="nav" href="#sa">Sales Analysis</a>
-      <a id="tabPlaudit" class="nav" href="#plaudit">Parent Listing Review</a></div>
+      <a id="tabPlaudit" class="nav" href="#parents">Parent Performance</a></div>
       <div class="navcol"><div class="navcol-h num">Act</div></div>
       <a id="tabBa" class="nav" href="#ba">Analytics</a>
     </div></div>
@@ -2481,68 +2481,71 @@
     </div>
   </div><!-- /paneSales -->
 
-  <!-- ============ Parent Listing Review: one row per parent, last week against its own recent
-       average, with how new the listing is and how long the stock lasts ============ -->
+  <!-- ============ Parent Performance (#parents; #plaudit still opens it): one row per parent, in the Sales Dashboard's look
+       (23 Dec 2026): the sticky bar, the headline, the account summary, "Jump to", then Snapshot or Week by week ============ -->
   <div id="panePlaudit" class="hide">
-    <!-- (21 Dec 2026, redesigned by Vansh) The nightly cross-check's held weeks, when the period chosen has one (parent-listing-review.js). -->
-    <div id="plCheckBanner" class="card hide sa-alert mb-12" role="status"></div>
-    <div class="card sa-toolcard plr-tools">
-      <div class="toolbar plr-top">
-        <!-- (21 Dec 2026) Table · Week by week (sales/plr-wbw.js), drawn by plrBarDraw -->
-        <div id="plViewSeg" class="plr-viewseg"></div>
-        <select id="plBrand" class="sa-fix-150" aria-label="Brand"><option value="ALL">Both brands</option>
-          <option value="SP">Ridhi</option><option value="CPC">CPC</option></select>
-        <div id="plPeriod" class="plr-period"></div>
+    <div class="sdx-bg" aria-hidden="true"><div class="sdx-glow"></div><canvas id="plrDots"></canvas></div>
+    <!-- ONE sticky bar, two rows: the pills are drawn by parent-listing-review.js plrBarDraw, the grid's three choices by plr-wbw.js plwBarDraw -->
+    <header class="sdx-bar plr-bar2" id="plBar">
+      <div id="plViewSeg" class="plr-slot"></div>
+      <div id="plBrandSeg" class="plr-slot"></div>
+      <div id="plPeriod" class="plr-slot"></div>
+      <div id="plCmpSeg" class="plr-slot"></div>
+      <div class="sdx-bar-r plr-acts">
+        <button id="plChlogBtn" class="sdx-btn" type="button" aria-haspopup="dialog" aria-controls="plChlog" title="What changed on a listing, why, and what it did"><svg class="plr-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Change log</span></button>
+        <button id="plExport" class="sdx-btn" type="button" title="Excel: every column and every size, whatever the column picker shows (Week by week: every period of the metric shown)"><svg class="plr-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19.5h14"/></svg><span>Export</span></button>
+        <button id="plRefresh" class="sdx-btn" type="button"
+                title="Pulls FBA stock from Amazon and re-reads the latest rank snapshot. Sales, ads and sessions come from the nightly run and need no button. A NEW rank snapshot is taken on the BSR Audit tab."><svg class="plr-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5"/></svg><span>Refresh stock &amp; ranks</span></button>
       </div>
-      <div class="toolbar plr-top2">
-        <select id="plType" class="sa-fix-190" aria-label="Listings" title="New means the listing went live inside the last 120 days.">
+      <i class="plr-br" aria-hidden="true"></i>
+      <div class="plr-filt">
+        <select id="plType" class="vins-pick" aria-label="Listings" title="New means the listing went live inside the last 120 days.">
           <option value="ALL">All listings</option>
           <option value="New">New only</option>
           <option value="Old">Old only</option>
           <option value="?">Launch date unknown</option>
         </select>
-        <select id="plAct" class="sa-fix-200" aria-label="Action" title="What the period says to do about each parent — stock first, then traffic, then spend.">
-          <option value="TODO">Needs attention</option>
-          <option value="ALL">All</option>
-          <option value="Restock — out">Restock — out</option>
-          <option value="Restock — low">Restock — low</option>
-          <option value="Traffic drop">Traffic drop</option>
-          <option value="Fix the page">Fix the page</option>
-          <option value="Cut spend">Cut spend</option>
-          <option value="Spend too high">Spend too high</option>
-          <option value="Add budget">Add budget</option>
-          <option value="Overstocked">Overstocked</option>
-          <option value="New — watch">New — watch</option>
-          <option value="Steady">Steady</option>
-        </select>
-        <select id="plCat" class="sa-fix-190" aria-label="Category"><option value="ALL">Every category</option></select>
-        <input id="plFilter" class="sa-grow" type="search" placeholder="Search ASIN, SKU or title" aria-label="Search ASIN, SKU or title">
-        <span class="plr-colsbox">
-          <button id="plCols" class="ghost" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="plColsPop">Columns</button>
-          <div id="plColsPop" class="plr-pop" role="dialog" aria-labelledby="plColsH" hidden></div>
-        </span>
-        <button id="plExport" class="ghost" type="button" title="Every column and every size, whatever the column picker shows (Week by week: every period of the metric shown)">Export (Excel)</button>
-        <button id="plChlogBtn" class="ghost" type="button" aria-controls="plChlog" title="What changed on a listing, why, and what it did (sales/plr-chlog.js)">Change log</button>
-        <button id="plRefresh" type="button"
-                title="Pulls FBA stock from Amazon and re-reads the latest rank snapshot. Sales, ads and sessions come from the nightly run and need no button. A NEW rank snapshot is taken on the BSR Audit tab.">Refresh stock &amp; ranks</button>
+        <select id="plCat" class="vins-pick" aria-label="Category"><option value="ALL">Every category</option></select>
+        <input id="plFilter" class="sdx-find" type="search" placeholder="Search ASIN, SKU or title" aria-label="Search ASIN, SKU or title">
+        <span id="plWbwBar" class="plw-bar" hidden></span>
       </div>
-      <!-- Week by week: the metric, the periods, the threshold (sales/plr-wbw.js plwBarDraw) -->
-      <div id="plWbwBar" class="toolbar plw-bar" hidden></div>
       <div id="plMsg" class="muted" role="status"></div>
-    </div>
+    </header>
 
-    <!-- The summary strip (the sheet's "WOW Summary") and, on "Show weekly table", the WOW table (sales/plr-wbw.js). -->
-    <section id="plIns" class="plw-ins" aria-label="The period at a glance"></section>
-    <section id="plWow" class="plw-wowbox" aria-label="Week on week" hidden></section>
-    <div id="plWrap" class="card plr-wrap">
-      <table id="plTable" class="plr-t" aria-label="Parent Listing Review: one row per parent, its sizes under it"></table>
+    <div class="sdx-main">
+      <section class="sdx-ch" aria-labelledby="plHead">
+        <div class="sdx-lines-box" aria-hidden="true"><svg class="sdx-lines" viewBox="0 0 1200 420" preserveAspectRatio="none"></svg></div>
+        <h2 class="sdx-h" id="plHead">How each parent is doing.</h2>
+        <p class="sdx-sub" id="plSub"></p>
+        <!-- The nightly cross-check's held weeks, when the period chosen has one. -->
+        <div id="plCheckBanner" class="card hide sa-alert mb-12" role="status"></div>
+        <!-- The account summary: six figures, "More figures" (sales/plr-wbw.js plrStripDraw) -->
+        <section id="plIns" aria-label="Account summary"></section>
+        <div class="vins-nav plr-nav">
+          <div class="vins-jump" id="plJump" role="group" aria-label="Show only these parents"></div>
+          <div class="plr-tools">
+            <span class="plr-colsbox">
+              <button id="plCols" class="sdx-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="plColsPop">Columns</button>
+              <div id="plColsPop" class="plr-pop" role="dialog" aria-labelledby="plColsH" hidden></div>
+            </span>
+            <div id="plDens" class="plr-slot"></div>
+          </div>
+        </div>
+        <div id="plWrap" class="sdx-card plr-wrap">
+          <table id="plTable" class="plr-t" aria-label="Parent Performance: one row per parent, its sizes under it"></table>
+        </div>
+        <div id="plwWrap" class="sdx-card plr-wrap plw-wrap" hidden>
+          <table id="plwTable" class="plr-t plw-t" aria-label="Week by week: one row per parent, one column per period, the newest on the right"></table>
+        </div>
+        <p id="plwLegend" class="sdx-note" hidden></p>
+        <div id="plMore" class="plrx-more"></div>
+      </section>
     </div>
-    <div id="plwWrap" class="card plr-wrap plw-wrap" hidden>
-      <table id="plwTable" class="plr-t plw-t" aria-label="Week by week: one row per parent, one column per period, the newest on the right"></table>
-    </div>
-    <div id="plMore" class="plrx-more"></div>
+    <div class="vins-tip" id="plTip" role="tooltip" hidden></div>
     <aside id="plrxPanel" class="plrx-panel" hidden aria-label="One parent"></aside>
     <aside id="plChlog" class="chl-panel" hidden aria-labelledby="chlH"></aside>
+    <!-- "Account by week": one row per period (sales/plr-wbw.js plwWowDraw) -->
+    <aside id="plWow" class="chl-panel plw-wow" role="dialog" hidden aria-labelledby="plwWowH"></aside>
   </div><!-- /panePlaudit -->
 
   <!-- ============ Profit & Margin ==================================================================

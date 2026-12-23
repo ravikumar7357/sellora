@@ -184,8 +184,9 @@ console.log('== 4. real links: the menu and the links between pages ==');
   const items = [...HTML.matchAll(/<(a|button) id="tab(\w+)" class="(nav|navdash)"([^>]*)>/g)].filter(m => !/<!--/.test(HTML.slice(HTML.lastIndexOf('\n', m.index), m.index)));
   const TABS = new Function(NAV.slice(NAV.indexOf('const TABS'), NAV.indexOf(';', NAV.indexOf('const TABS')) + 1) + '\nreturn TABS;')();
   const key = id => id[0].toLowerCase() + id.slice(1);
+  const ADDR = new Function(NAV.slice(NAV.indexOf('const TAB_ADDR'), NAV.indexOf(';', NAV.indexOf('const TAB_ADDR')) + 1) + '\nreturn TAB_ADDR;')();   // a screen whose address is not its tab name (#parents)
   ok('every menu item is a link (<a>), none a button', items.length >= TABS.length && items.every(m => m[1] === 'a'), items.filter(m => m[1] !== 'a').map(m => m[2]));
-  ok('…each with the address of its own tab (href="#st"), and every tab has one', items.every(m => new RegExp(`^ href="#${key(m[2])}"`).test(m[4])) && TABS.every(t => items.some(m => key(m[2]) === t)), items.map(m => m[2] + m[4]).slice(0, 5));
+  ok('…each with the address of its own tab (href="#st"), and every tab has one', items.every(m => new RegExp(`^ href="#${ADDR[key(m[2])] || key(m[2])}"`).test(m[4])) && TABS.every(t => items.some(m => key(m[2]) === t)), items.map(m => m[2] + m[4]).slice(0, 5));
   ok('…the same id and class as before (nav.js, access.js and the layout layer find them as they did)', items.every(m => (m[2] === 'Dash' ? m[3] === 'navdash' : m[3] === 'nav')) && /\$\('tab' \+ capId\(t\)\)\.classList\.toggle\('hide', hide\)/.test(SRC('core/access.js')));
   ok('…the moved Shopify Orders and Adjustments screens are gone (no Shopify, 19 Dec 2026): no button, no pane, not in TABS', !/id="tabShop"|id="tabAdj"|id="paneShop"|id="paneAdj"/.test(HTML) && !/'shop'|'adj'/.test((SRC('core/nav.js').match(/const TABS = \[[^\]]*\]/) || [''])[0]) && /const TABS = \[/.test(SRC('core/nav.js')));
   const N = vm.createContext({});
@@ -201,7 +202,7 @@ console.log('== 4. real links: the menu and the links between pages ==');
 }
 {
   const C = vm.createContext({ URLSearchParams, Object, String, location: { hash: '', pathname: '/', search: '' }, history: { state: null, replaceState(s, t, u) { C.location.hash = u.slice(u.indexOf('#')); } } });
-  vm.runInContext(cut(KIT, 'pkHref') + '\n' + cut(KIT, 'pkHashGet') + '\n' + cut(KIT, 'pkHashSet') + '\nthis.H = { pkHref, pkHashSet };', C);
+  vm.runInContext('const pkAddr = t => t;\n' + cut(KIT, 'pkHref') + '\n' + cut(KIT, 'pkHashGet') + '\n' + cut(KIT, 'pkHashSet') + '\nthis.H = { pkHref, pkHashSet };', C);
   const o = { brand: 'SP', win: 30, q: 'table runner', view: '' };
   C.H.pkHashSet('st', o);
   ok('a link\'s address is written exactly as the page writes its own (pkHref = pkHashSet): #st?brand=SP&win=30&q=table+runner', C.H.pkHref('st', o) === '#st?brand=SP&win=30&q=table+runner' && C.location.hash === C.H.pkHref('st', o), C.H.pkHref('st', o));

@@ -830,10 +830,9 @@ function vinsFocus(kind) {
   vinsGo(VINS_TAB_SEC[c.focus.tab] || 'over');
   return undefined;
 }
-function vinsTipShow(t, x, y) {
-  const tip = $('vinsTip');
-  if (!tip) return;
-  tip.innerHTML = t.dataset.tip;
+// A hover tip beside the pointer, inside the window (Parent Performance's grid uses it too, with its own box)
+function vinsTipPut(tip, html, x, y) {
+  if (tip._html !== html) { tip.innerHTML = html; tip._html = html; }
   tip.hidden = false;
   const r = tip.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
   let lx = x + 14, ly = y + 14;
@@ -841,6 +840,11 @@ function vinsTipShow(t, x, y) {
   if (ly + r.height > vh - 8) ly = Math.max(8, y - r.height - 14);
   tip.style.left = lx + 'px';
   tip.style.top = ly + 'px';
+}
+function vinsTipShow(t, x, y) {
+  const tip = $('vinsTip');
+  if (!tip) return;
+  vinsTipPut(tip, t.dataset.tip, x, y);
   const svg = t.closest('svg'), xh = svg && svg.querySelector('.vins-xh');
   if (xh && t.dataset.x) { xh.setAttribute('x1', t.dataset.x); xh.setAttribute('x2', t.dataset.x); xh.setAttribute('visibility', 'visible'); }
 }

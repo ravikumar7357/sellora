@@ -35,6 +35,7 @@ function openSetPage(which, how) {
   $('settingsCard').classList.remove('hide');
   $('toggleSettings').classList.add('on');
   $('pageTitle').textContent = 'Settings';
+  document.title = 'Settings · Sellora';
   setMenuOpen(false);
   if (NARROW()) setNavOpen(false, false);
   if (!was && typeof window.scrollTo === 'function') window.scrollTo(0, 0);

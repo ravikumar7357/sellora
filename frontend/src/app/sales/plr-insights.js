@@ -1,11 +1,11 @@
-/* ================= SALES · PARENT LISTING REVIEW — THE SIDE PANEL (28 Nov 2026; for any period since 21 Dec 2026) =================
- * Screen: Sales → Analyse → Parent Listing Review. The figures, the table and the bar are sales/parent-listing-review.js (on
- * sales/plr-calc.js); the summary strip and Week by week are sales/plr-wbw.js. This file draws:
+/* ================= SALES · PARENT PERFORMANCE — THE SIDE PANEL (28 Nov 2026; for any period since 21 Dec 2026) =================
+ * Screen: Sales → Analyse → Parent Performance. The figures, the table and the bar are sales/parent-listing-review.js (on
+ * sales/plr-calc.js); the account summary and Week by week are sales/plr-wbw.js. This file draws:
  *   · a row click opens a SIDE PANEL: photo, name, the action + "+ Task", the parent's weeks (sales bars, ad spend line, the period's
  *     weeks highlighted), stock and days of cover (the Forecast's when it is loaded), the rank as Amazon writes it, its sizes for the
  *     period, links to Listing Health · BSR Audit · Sales Alerts, and the parent card ("All figures");
  *   · the Sales Alerts drop of each parent in the period (plrxMark), shown in the panel.
- * (21 Dec 2026, Vansh: the story line, the KPI strip and the five action cards above the table are gone: the summary strip of
+ * (21 Dec 2026, Vansh: the story line, the KPI strip and the five action cards above the table are gone: the account summary of
  * sales/plr-wbw.js takes their place. Each row's action badge stays.) READ-ONLY.
  * ECharts via the Sales Dashboard's loader (sdcLoadCharts), a plain bar list without it; ✨ off = no animation. Names plrx / PLRX.
  * Tests: tests/plr-test.js. */
@@ -63,13 +63,8 @@ function plrxAfter(info) {
   if (!PLRX.topped) { PLRX.topped = true; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(plrxTop); }
   PLRX.info = info || null;
   PLRX.lastAll = (info && info.every) || [];
-  // under the table: a search sets the Action filter aside
-  const more = plrxEl('plMore');
-  if (more) {
-    const q = plrxEl('plFilter') ? String(plrxEl('plFilter').value || '').trim() : '';
-    const act = plrxEl('plAct') ? plrxEl('plAct').value : 'ALL';
-    more.innerHTML = q && act !== 'ALL' ? '<span class="muted">Searching every parent — the Action filter is set aside while you search</span>' : '';
-  }
+  // under the table: a search sets the Jump to button aside
+  plrPut('plMore', PLR.act && plrSearch() ? '<span class="muted">Searching every parent — the Jump to button is set aside while you search</span>' : '');
   if (PLRX.panel) plrxPanelDraw();
 }
 // ✨ on and no reduced motion: the panel's chart animates

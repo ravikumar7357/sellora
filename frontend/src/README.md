@@ -13,12 +13,12 @@ src/
     core/           setup, rights mirror, sign-in, access, admin Access screen, navigation, settings, backend calls,
                     version check
     research/       By Amazon Link, New Product, Product Research, Keywords, fee tables, costing maths
-    sales/          Sales Dashboard, Profit & Margin, Sales Analysis, Parent Listing Review, Brand Analytics
+    sales/          Sales Dashboard, Profit & Margin, Sales Analysis, Parent Performance, Brand Analytics
     listing/        Listing Health (+ its data), Listing Rules (+ tab), parent check, Listing Audit, launch, BSR Audit,
                     Listing Optimiser, Bought Together
     ads/            Deal Calendar, Planner, completed deals, HDA, account trends, Search Terms, Placement, PPC & Organic
     inventory/      Inventory Age
-    (core/stock-doc.js: saveStockDoc — Listing Health's and Parent Listing Review's refresh write the Amazon stock to
+    (core/stock-doc.js: saveStockDoc — Listing Health's and Parent Performance's refresh write the Amazon stock to
      Firestore stock/{brand}, which the Replenish app's Shopify screen reads)
 
 Removed 1 Oct 2026 at Ravi's word: the hidden Shopify Orders + Adjustments code and the shared blocks only it used

@@ -1,4 +1,4 @@
-/* ================= SALES · PARENT LISTING REVIEW — WEEK BY WEEK, THE SUMMARY STRIP, DEALS, CHANGE EFFECTS: THE MATHS (21 Dec 2026, Vansh) =================
+/* ================= SALES · PARENT PERFORMANCE — WEEK BY WEEK, THE SUMMARY STRIP, DEALS, CHANGE EFFECTS: THE MATHS (21 Dec 2026, Vansh) =================
  * No screen and no network: Variation Insights' model (vinsBuild → D) and this page's sums (sales/plr-calc.js) in, plain figures out.
  * The screen is sales/plr-wbw.js; the change log's panel is sales/plr-chlog.js. Tests: tests/plr-wbw-test.js.
  *
@@ -10,7 +10,7 @@
  *   wbwVal(metric, acc)                       one metric from summed figures (a period, an average, an event, a whole brand)
  *   wbwColour(v, base, t, cost)               '' | 'up' | 'dn': green / red at ±t %, reversed for a cost (Ad spend, ACoS, TACoS, CPC)
  *   wbwEvents(P, list)                        the sale events inside the periods shown, each after its period
- *   wbwStrip / wbwWowRows                     the summary strip (latest period vs the comparison) and the WOW table (one row a period)
+ *   wbwStrip / wbwWowRows                     the account summary (latest period vs the comparison) and the WOW table (one row a period)
  *   wbwDealsOf(plan, hda, parent, asins, from, to)   the Deal Calendar's deals touching the dates (read only)
  *   plrChEffect(change, o)                    a change's 7 (or 14) days before vs after: sales, sessions, CVR; "waiting (n days left)"
  * A figure a source does not hold is null, with its reason (wbwWhy): never 0 as if real. */
@@ -262,7 +262,7 @@ function wbwEventCell(cube, ref, k, es) {
   return { v: val, why: val != null ? '' : m.fam === 'ad' && !ad ? es.adWhy || 'No ad figures for these days.' : m.fam === 'sess' ? es.sessWhy : wbwWhy(k, { g: 'day', ad, ss: false, tOk: es.tOk }) };
 }
 
-/* ---------- the summary strip and the WOW table ---------- */
+/* ---------- the account summary and the WOW table ---------- */
 /* The strip's figures, in the sheet's "WOW Summary" order. cost: up is red. sd: from Sales Dashboard's days (orders). */
 const WBW_STRIP = [
   ['ss', 'Sessions', 'int'], ['c', 'Clicks', 'int'], ['sp', 'Ad spend', 'money', 1], ['ao', 'Ad orders', 'int'], ['as', 'Ad sales', 'money'],

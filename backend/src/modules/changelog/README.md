@@ -1,6 +1,6 @@
 # Module: changelog — owner Vansh
 
-The **Change log** of Sales → Parent Listing Review: the "Change Log" tab of the manager's "Ridhi Dashboard" sheet, kept in
+The **Change log** of Sales → Parent Performance: the "Change Log" tab of the manager's "Ridhi Dashboard" sheet, kept in
 Sellora. **NEW (21 Dec 2026), no Apps Script original:** never in parity.
 
 Each row records a change the team made to a listing: when, which ASIN (parent or size), the type, what changed, why

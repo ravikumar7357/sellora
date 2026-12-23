@@ -8,7 +8,8 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'core', 'nav.js'), 'utf8');
 const from = src.indexOf('function navAnchorHash()'), to = src.indexOf('/* BOUND FROM THE TAB LIST');
-const code = src.slice(from, to);
+const addr = src.slice(src.indexOf('const TAB_ADDR ='), src.indexOf('\n', src.indexOf('const tabOfAddr =')));   // a screen whose address is not its tab name
+const code = addr + '\n' + src.slice(from, to);
 ok('showTab and navAnchorHash found in nav.js', from > 0 && to > from && /function showTab\(which\)/.test(code));
 
 function page(hash) {
@@ -51,6 +52,19 @@ function page(hash) {
   const { run } = page('#ngram');
   ok('a screen\'s own address (#ngram) is not an anchor', run.navAnchorHash() === false);
   ok('an address naming nothing on the page is not an anchor', page('#nothing-here').run.navAnchorHash() === false);
+}
+{
+  // Parent Performance (23 Dec 2026): the tab is still 'plaudit', its address is #parents; the old #plaudit names the same screen
+  for (const h of ['#parents', '#plaudit', '#parents?v=wbw']) {
+    const { run, known } = page(h);
+    known.TABS = ['st', 'plaudit'];
+    ok(h + ' is a screen\'s address, not an anchor', run.navAnchorHash() === false);
+  }
+  const { run, known } = page('#st'), wrote = [];
+  Object.assign(known, { TABS: ['st', 'plaudit'], TAB_HASH: 'push', tabFromHash: () => 'st', history: { pushState: (a, b, u) => wrote.push(u), replaceState() {} } });
+  known.document.title = '';
+  run.showTab('plaudit');
+  ok('opening it writes #parents', wrote.join() === '#parents', wrote.join());
 }
 {
   // Reimbursement › Overview (24 Nov 2026): its own tab, its own loader.

@@ -1072,9 +1072,10 @@ function sdcApplyState() {
 }
 // The trend lines' box (styles.css .sdx-lines-box): the page's visible width, from the chapters' left edge — so they bleed to the
 // page's edges and never past them (no sideways scroll). Measured when the page shows and whenever its width changes.
-function sdcEdges() {
-  const p = sdcPane();
-  if (!p || !sdcShown() || !p.querySelector) return;
+function sdcEdges() { if (sdcShown()) sdcEdgesOf(sdcPane()); }
+// The same for any page with these chapters (Parent Performance uses it too)
+function sdcEdgesOf(p) {
+  if (!p || !p.querySelector) return;
   const ch = p.querySelector('.sdx-ch'), root = document.documentElement;
   if (!ch || !root) return;
   const l = Math.round(ch.getBoundingClientRect().left), vw = root.clientWidth;

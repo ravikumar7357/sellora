@@ -31,7 +31,7 @@
  *   (localStorage VI_LS) per brand + week + movers, so Refresh re-reads the data and never asks Claude twice for the same movers.
  * READS ONLY, through the existing read-only loaders: PPC & Organic's store (WEEKLY, else the Dashboard's own copy — dashLoadAds), the
  *   nightly per-day cache (baCall cache: 'dailyAsin'), Amazon stock (stock/{brand}, only with Listing Health / Inventory Age
- *   rights, as Ads Health reads it) and Listing Health's snapshot for the parents (loadHealthCache, as Parent Listing Review does).
+ *   rights, as Ads Health reads it) and Listing Health's snapshot for the parents (loadHealthCache, as Parent Performance does).
  *   NEVER wNightly (it saves), an Amazon refresh or a write anywhere but this browser.
  * Main functions: viCompute (pure: the movers, drivers and check), viDriver, viRuleText, viAiFacts, viNumbersOk, viLoad, viDraw,
  *   viBoxHtml, viDashOf. Every name starts with vi / VI. Tests: tests/sales-insight-test.js. */
@@ -334,7 +334,7 @@ function viLoad(force) {
       data.days = { d, brand, from: (r && r.data && r.data.from) || '', upTo: all.length ? all.sort().pop() : '', at: (r && r.data && r.data.at) || '' };
     } catch (e) { data.days = null; }
     try {
-      // the parents (Parent Listing Review does the same); the Dashboard may be reading the same snapshot just now — wait for it then
+      // the parents (Parent Performance does the same); the Dashboard may be reading the same snapshot just now — wait for it then
       const dashH = () => typeof DASH !== 'undefined' && DASH.st && DASH.st.health && DASH.st.health.s === 'loading';
       for (let i = 0; !H_LOADED && dashH() && i < 400; i++) await new Promise(r => setTimeout(r, 50));
       if (!H_LOADED && viCan('health') && typeof loadHealthCache === 'function') await loadHealthCache();

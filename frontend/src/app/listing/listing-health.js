@@ -3,7 +3,7 @@
  *          listing-health-data.js, and the scoring function healthOf is in listing-rules.js. This file holds only what those read.
  * Does: the scoring thresholds (H_RULES), what is left out (H_BUNDLE_RE, H_FBA_RE), the run limits (H_CONTENT_MAX, H_PAGE,
  *       H_SWEEP_PAR, H_APLUS_MAX) and the page state (HEALTH, H_LOADED, H_SORT, H_RENDER, H_VIEW, H_SCOPE_NOTE, H_LAST_RUN).
- *       HEALTH and H_LOADED are also read by the ads screens, Parent Listing Review, Profit & Margin and Listing Rules.
+ *       HEALTH and H_LOADED are also read by the ads screens, Parent Performance, Profit & Margin and Listing Rules.
  * Main functions: hMsg — the status line under the toolbar. */
 /* ---------- Listing health ---------- */
 /*
