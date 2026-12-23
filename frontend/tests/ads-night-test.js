@@ -34,7 +34,7 @@ const clockOf = now => { const D = Date; return class extends D { constructor(..
 
 /* ---------- the open page: the sandbox of ads-today-test.js, with night-list.js in it ----------
  * o: { night: the two caches as the backend holds them, hold: true while the reports have not come in, v: the page's version, … app()'s own } */
-const NIGHT = ['ads/night-list.js'], BUILDER = ['ads/launch-file.js', 'ads/results-calc.js', 'ads/builder-calc.js', 'ads/builder-goals.js', 'ads/launched-calc.js', 'ads/builder.js', 'ads/launched.js'];
+const NIGHT = ['ads/night-list.js'], BUILDER = ['ads/launch-file.js', 'ads/results-calc.js', 'ads/builder-calc.js', 'ads/builder-goals.js', 'ads/launched-calc.js', 'ads/builder.js', 'ads/launched.js', 'ads/builder-links.js'].filter(f => fs.existsSync(path.join(FRONT, 'src/app', f)));   // (builder-links: GitHub 77, once it is in)
 function open(o) {
   o = Object.assign({ store: clone(STOCK), cache: richer() }, o);
   const gate = { p: null, go: null }, asked = [];
