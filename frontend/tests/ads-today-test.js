@@ -25,9 +25,10 @@ const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), '
 const stub = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : stub()), apply: () => stub() });
 const tick = () => new Promise(r => setTimeout(r, 0));
 let MISS = [];
-// o: { store: the shared documents, refuse: path => bool (a write that is refused), cache: another set of caches, ls: this browser's }
+// o: { files: more of the app's files (ads-builder-test.js), globals: more of the page's own names, store: the shared documents, refuse: path => bool (a write that is refused), cache: another set of caches, ls: this browser's }
 function app(o) {
   o = o || {};
+  const src = [SRC].concat((o.files || []).map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8'))).join('\n;\n');
   const docs = o.store || {}, writes = [], reads = [], ls = o.ls || {}, badge = {}, asked = [];
   const make = (id, vals) => {
     const cls = new Set(/^pane|^mkDlg|^tdyDlg/.test(id) ? ['hide'] : []);
@@ -68,10 +69,11 @@ function app(o) {
       baCall: async p => { if (o.fail) throw new Error('Script timed out'); asked.push(p.cache || Object.keys(p)[0]); const C = o.cache || CACHE; if (p.cache && C[p.cache]) return { ok: true, data: clone(C[p.cache]) }; throw new Error('nothing cached'); },
       sbBadge: (el, n, words) => { badge.n = n; badge.words = words; }, adsLoadOn() {}, adsLoadOff() {}, adsSettled: async () => {}, adsLeft: () => false, showTab() {}, navClick: (e, f) => f(), applyBrandPicker() {},
     };
+    Object.assign(base, o.globals || {});
     MISS.forEach(n => { if (!(n in base)) base[n] = stub(); });
     const ctx = vm.createContext(base);
     try {
-      vm.runInContext(SRC, ctx, { filename: 'today-app.js' });
+      vm.runInContext(src, ctx, { filename: 'today-app.js' });
       ctx.run = code => vm.runInContext(code, ctx);
       return Object.assign(ctx, { docs, writes, reads, ls, badge, asked });
     } catch (e) {

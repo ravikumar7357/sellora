@@ -22,14 +22,14 @@ const cols = [...sec.matchAll(/<div class="navcol"><div class="navcol-h num">([^
 console.log('== the groups ==');
 ok('four groups in this order: Results · Optimise · Plan · Records (numbered by the browser, class "num")', cols.map(c => c.h).join() === 'Results,Optimise,Plan,Records', cols.map(c => c.h));
 ok('1 · Results: Today (23 Dec 2026), Overview, PPC & Organic, Product Performance, Live vs Last Year', JSON.stringify(cols[0].tabs) === JSON.stringify([['Today', 'Today'], ['Trends', 'Overview'], ['Weekly', 'PPC &amp; Organic'], ['Ppcn', 'Product Performance'], ['Yoy', 'Live vs Last Year']]), cols[0].tabs);
-ok('2 · Optimise: Search Term Analysis, Campaigns (UI 5, 17 Dec 2026: right after it), N-Gram Analysis, Placement, Dayparting, Budgets (23 Dec 2026)', cols[1].tabs.map(t => t[1]).join() === 'Search Term Analysis,Campaigns,N-Gram Analysis,Placement,Dayparting,Budgets', cols[1].tabs);
+ok('2 · Optimise: Search Term Analysis, Campaigns (UI 5, 17 Dec 2026: right after it), Campaign builder (PR 20, 23 Dec 2026: right after it), N-Gram Analysis, Placement, Dayparting, Budgets (23 Dec 2026)', cols[1].tabs.map(t => t[1]).join() === 'Search Term Analysis,Campaigns,Campaign builder,N-Gram Analysis,Placement,Dayparting,Budgets', cols[1].tabs);
 ok('3 · Plan: Inventory Guard (2 Dec 2026), then Deal Calendar · 4 · Records: PPC History', cols[2].tabs.map(t => t[1]).join() === 'Inventory Guard,Deal Calendar' && cols[3].tabs.map(t => t[1]).join() === 'PPC History');
 
 console.log('== every Advertising tab still there, unchanged ==');
 const dataTabs = (/data-grp="ads" data-tabs="([^"]+)"/.exec(html) || [])[1].split(',');
 const cap = t => t[0].toUpperCase() + t.slice(1);
 const inMenu = cols.flatMap(c => c.tabs.map(t => t[0]));
-ok('the group owns the same ten tabs plus Inventory Guard, Campaigns, Budgets and Today (data-tabs)', dataTabs.join() === 'today,trends,weekly,ppcn,yoy,st,camp,ngram,plc,daypart,budgets,ppch,deals,invguard', dataTabs);
+ok('the group owns the same ten tabs plus Inventory Guard, Campaigns, Budgets, Today and Campaign builder (data-tabs)', dataTabs.join() === 'today,trends,weekly,ppcn,yoy,st,camp,cbuild,ngram,plc,daypart,budgets,ppch,deals,invguard', dataTabs);
 ok('each of them in the menu exactly once, under its own id', dataTabs.every(t => inMenu.filter(x => x === cap(t)).length === 1) && inMenu.length === dataTabs.length
   && dataTabs.every(t => (html.match(new RegExp(`id="tab${cap(t)}"`, 'g')) || []).length === 1), inMenu);
 const TABS = new Function(nav.slice(nav.indexOf('const TABS'), nav.indexOf(';', nav.indexOf('const TABS')) + 1) + '\nreturn TABS;')();
@@ -40,6 +40,11 @@ const own = fs.readFileSync(path.join(ROOT, 'src', 'app', 'ads', 'today.js'), 'u
 const reg = [/^TABS\.push\('today'\);/m, /^TAB_TITLE\.today = 'Today';/m, /^TAB_INHERIT\.today = 'st';/m].map(r => (r.exec(own) || [''])[0]);
 ok('Today adds its address, title and right itself, from ads/today.js', reg.every(Boolean), reg);
 new Function('TABS', 'TAB_TITLE', 'TAB_INHERIT', reg.join('\n'))(TABS, title, inherit);
+// Campaign builder (23 Dec 2026) in the same way, from ads/builder.js.
+const bld = fs.readFileSync(path.join(ROOT, 'src', 'app', 'ads', 'builder.js'), 'utf8');
+const reg2 = [/^TABS\.push\('cbuild'\);/m, /^TAB_TITLE\.cbuild = 'Campaign builder';/m, /^TAB_INHERIT\.cbuild = 'st';/m].map(r => (r.exec(bld) || [''])[0]);
+ok('Campaign builder too, from ads/builder.js', reg2.every(Boolean), reg2);
+new Function('TABS', 'TAB_TITLE', 'TAB_INHERIT', reg2.join('\n'))(TABS, title, inherit);
 ok('every one still a screen with its address and title (TABS, TAB_TITLE)', dataTabs.every(t => TABS.includes(t) && title[t]), dataTabs.filter(t => !TABS.includes(t) || !title[t]));
 ok('…and its right as before (Product Performance with PPC & Organic; N-Gram, Dayparting, PPC History and Campaigns with Search Term Analysis)',
   inherit.ppcn === 'weekly' && inherit.invguard === 'st' && inherit.camp === 'st' && inherit.ngram === 'st' && inherit.daypart === 'st' && inherit.budgets === 'st' && inherit.ppch === 'st' && JSON.stringify(inherit.yoy) === '["weekly","sales"]' && !inherit.trends && !inherit.st && !inherit.deals);

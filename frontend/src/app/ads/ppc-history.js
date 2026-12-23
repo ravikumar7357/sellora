@@ -41,7 +41,7 @@ const PPCH_VERB = {
 const PPCH_SYS = new Set(['seen-at-amazon']);
 // The change types (chips and the filter): key, label, the chip colour Search Term Analysis already has.
 const PPCH_KINDS = [['bid', 'Bid', 'reduce'], ['neg', 'Negative', 'neg'], ['pause', 'Pause', 'pause'], ['kw', 'New keyword', 'exact'], ['plc', 'Placement', 'review'],
-  ['stock', 'Stock (Inventory Guard)', 'pause'], ['daypart', 'Dayparting', 'review']];
+  ['stock', 'Stock (Inventory Guard)', 'pause'], ['daypart', 'Dayparting', 'review'], ['launch', 'New campaigns', 'exact']];
 const PPCH_REACHED = ['done', 'applied', 'undone'];
 const PPCH_WAITING = ['review', 'approved', 'exported', 'applying', 'failed'];
 // Formatters made once.
@@ -268,7 +268,7 @@ function ppchChange(x) {
   else if (x.kind === 'plc' && x.plc) { from = plxPct(x.plc.from); to = plxPct(x.plc.to); }
   else if (x.kind === 'pause') { from = 'Enabled'; to = 'Paused'; }
   else if ((x.kind === 'exact' || x.kind === 'asinT') && x.newBid != null) to = staMoney(x.newBid);
-  else if (x.kind === 'neg' && x.neg) to = x.what || '';
+  else if ((x.kind === 'neg' && x.neg) || x.kind === 'launch') to = x.what || '';
   return { from, to, text: x.what || (from ? from + ' → ' + to : to) };
 }
 const ppchStatusWord = x => ({ review: 'Waiting', approved: 'Approved', failed: 'Apply failed', applying: 'Applying', done: 'Seen at Amazon',
@@ -295,6 +295,7 @@ const ppchAsinQ = q => { const t = String(q || '').trim().toUpperCase(); return 
 function ppchProdOf(x) {
   const s = (x && x.stock) || {};
   if (s.asin) return { asin: String(s.asin).toUpperCase(), sku: s.sku || '' };
+  if (x && x.launch) return { asin: PPCH_ASIN_RE.test(x.launch.pk || '') ? x.launch.pk : '', sku: '' };
   const t = String((x && x.term) || '').trim().toUpperCase();
   if (PPCH_ASIN_RE.test(t)) return { asin: t, sku: '' };
   const m = /asin\s*=\s*"?([a-z0-9]{10})"?/i.exec(String((x && (x.kw || x.target)) || ''));
@@ -641,6 +642,7 @@ function ppchGo(id) {
   const x = ppchAll().find(y => y.id === id);
   if (!x) return;
   const pickBrand = (sel, b) => { const el = $(sel); if (el && [...el.options].some(o => o.value === b)) el.value = b; };
+  if (x.kind === 'launch') { showTab('cbuild'); return; }
   if (x.kind === 'plc') {
     pickBrand('plcBrand', x.brand);
     $('plxFilter').value = x.cn || '';

@@ -53,8 +53,8 @@ const ADS_USES = {
 };
 const ADS_STA = ['srchTerm', 'targeting', 'adGroup', 'adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent'];
 // (the 14- and 60-day reports count only while one of those windows is picked)
-const adsUses = tab => ADS_USES[tab] || (['st', 'ngram', 'plc', 'camp'].includes(tab)
-  ? ADS_STA.concat(tab === 'plc' ? ['plcSettled', 'plcRecent', 'placement'] : tab === 'camp' ? 'adPortfolios' : [], (tab === 'camp' ? typeof CAMPS !== 'undefined' && /^(14|60)$/.test(CAMPS.win) : staMoreWin()) ? STA_WIN_MORE : []) : []);
+const adsUses = tab => ADS_USES[tab] || (['st', 'ngram', 'plc', 'camp', 'cbuild'].includes(tab)
+  ? ADS_STA.concat(tab === 'plc' ? ['plcSettled', 'plcRecent', 'placement'] : tab === 'camp' ? 'adPortfolios' : [], (tab === 'camp' ? typeof CAMPS !== 'undefined' && /^(14|60)$/.test(CAMPS.win) : tab === 'cbuild' ? /^(14|60)$/.test(CB.win) : staMoreWin()) ? STA_WIN_MORE : []) : []);
 // name → when the backend last answered for that cache (every answer the browser notes, read by nobody else); seen: is it noted at all?
 const ADS_NET = { at: {}, seen: false, newer: 0 };
 if (typeof window !== 'undefined' && typeof PerformanceObserver === 'function') {
@@ -79,7 +79,7 @@ function adsAsking(tab) {
 
 /* ---------- how far the figures reach ---------- */
 // The brands on the page: the ones its "Data as of" bar is for, or its own brand picker's, among those this account may see.
-const ADS_BARS = { today: 'tdyAsOf', trends: 'tAsOf', ppcn: 'pxAsOf', st: 'stAsOf', camp: 'campsAsOf', ngram: 'ngAsOf', plc: 'plcAsOf', daypart: 'dpAsOf', budgets: 'budAsOf', ppch: 'ppchAsOf' };
+const ADS_BARS = { today: 'tdyAsOf', trends: 'tAsOf', ppcn: 'pxAsOf', st: 'stAsOf', camp: 'campsAsOf', cbuild: 'cbAsOf', ngram: 'ngAsOf', plc: 'plcAsOf', daypart: 'dpAsOf', budgets: 'budAsOf', ppch: 'ppchAsOf' };
 function adsFreshBrands(tab) {
   const bar = ADS_ASOF.bars.get(ADS_BARS[tab]);
   if (bar && bar.brands.length) return bar.brands;

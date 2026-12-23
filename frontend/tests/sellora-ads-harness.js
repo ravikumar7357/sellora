@@ -34,12 +34,12 @@ const CHROME = [process.env.CHROME, process.env.CHROME_BIN, 'C:/Program Files/Go
   .filter(Boolean).find(p => { try { return fs.statSync(p).isFile(); } catch { return false; } });
 const canRun = () => (!CHROME ? 'no Chrome found (set CHROME=<path>)' : typeof WebSocket !== 'function' ? 'this Node has no WebSocket (Node 22 or newer)' : '');
 
-/* ---------------- the 11 pages: tab id (nav.js), pane, title (Today last: the checks below count on the others' order) ---------------- */
+/* ---------------- the 12 pages: tab id (nav.js), pane, title (Today last: the checks below count on the others' order) ---------------- */
 const ADS_PAGES = [
   ['trends', 'paneTrends', 'Overview'], ['ppcn', 'panePpcn', 'Product Performance'], ['yoy', 'paneYoy', 'Live vs Last Year'],
   ['st', 'paneSt', 'Search Term Analysis'], ['ngram', 'paneNgram', 'N-Gram Analysis'], ['plc', 'panePlc', 'Placement'],
   ['daypart', 'paneDaypart', 'Dayparting'], ['invguard', 'paneInvguard', 'Inventory Guard'], ['deals', 'paneDeals', 'Deal Calendar'],
-  ['ppch', 'panePpch', 'PPC History'], ['today', 'paneToday', 'Today'],
+  ['ppch', 'panePpch', 'PPC History'], ['cbuild', 'paneCbuild', 'Campaign builder'], ['today', 'paneToday', 'Today'],
 ];
 
 /* ---------------- made-up figures ---------------- */

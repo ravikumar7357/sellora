@@ -260,6 +260,8 @@ const staKey = s => {
   if (v === undefined) { v = n.split(' ').map(staSing).join(''); if (STA_KEYC.size > 300000) STA_KEYC.clear(); STA_KEYC.set(n, v); }
   return v;
 };
+// The same, never empty: a word in another script has no letters of ours, so it stands for itself.
+const staWordKey = s => staKey(s) || staLow(s);
 const staIsAsin = t => /^b0[a-z0-9]{8}$/i.test(String(t || '').trim());
 const staDash = '<span class="sta-dash">—</span>';
 const staBadge = (t, k, tip) => `<span class="ui-badge${k ? ' is-' + k : ''}"${tip ? ` title="${staEsc(tip)}"` : ''}>${staEsc(t)}</span>`;
@@ -502,7 +504,7 @@ let STA_SIDE = false;
 function staLoadScreen(tab) {
   adsKit(() => {
     const isIn = n => { const x = ST.src[n]; return !!x && (x.ok || !!x.off); };
-    const more = staMoreWin() && tab !== 'camp' && tab !== 'today' ? STA_WIN_MORE : [];   // read last, and waited for only with 14 or 60 days picked (staMoreWait); not Campaigns, not Today
+    const more = staMoreWin() && tab !== 'camp' && tab !== 'cbuild' && tab !== 'today' ? STA_WIN_MORE : [];   // read last, and waited for only with 14 or 60 days picked (staMoreWait); not Campaigns, not the Campaign builder, not Today
     const own = STA_STEPS.concat(tab === 'plc' || tab === 'today' ? [['Placements', STA_PLC]] : []);
     const all = own.flatMap(x => x[1]).concat(more), n = STA_RETRY_WAITS.length + 1;
     adsLoadOn(tab, {
@@ -514,7 +516,7 @@ function staLoadScreen(tab) {
 }
 // A report came in: the loading screens on view tick it (nothing when there is none).
 function staLoadTick() {
-  adsKit(() => ['st', 'ngram', 'camp', 'plc', 'today'].filter(adsLoadShown).forEach(staLoadScreen));
+  adsKit(() => ['st', 'ngram', 'camp', 'cbuild', 'plc', 'today'].filter(adsLoadShown).forEach(staLoadScreen));
 }
 // The three nightly caches every view needs, and how this screen names them in an error.
 const STA_CORE = [['srchTerm', 'search terms'], ['targeting', 'targets'], ['adGroup', 'ad groups']];
@@ -566,6 +568,7 @@ function staWinBars() {
   if (open('paneNgram')) staWinBar('ngWin');
   if (open('panePlc') && typeof plxWinBar === 'function') plxWinBar();
   if (open('paneCamp') && typeof campsMoreIn === 'function') campsMoreIn();
+  if (open('paneCbuild') && typeof cbMoreIn === 'function') cbMoreIn();
 }
 async function staLoad_() {
   {
@@ -661,6 +664,7 @@ function staRedrawAds() {
   if (open('panePlc') && typeof renderPlx === 'function' && !adsKit(() => adsLoadShown('plc'))) renderPlx();   // under its loading screen: ensurePlc draws it
   if (open('paneNgram') && typeof renderNg === 'function') renderNg();
   if (open('paneToday')) adsKit(() => tdyAfterChange());
+  if (open('paneCbuild') && typeof cbAfterChange === 'function') cbAfterChange();
 }
 // No search-term data to draw: loading (with the try it is on), or the error and "Try again" — in the screen's status line
 // and its table; while loading, the Advertising pages' loading screen (staLoadScreen) stands over both. Not read yet and no
@@ -4055,15 +4059,15 @@ function staRlIndex() {
   return m;
 }
 /* THE VIEWS (4 Dec 2026): every page that sends changes here has its own view of the list — All · Search terms · N-Gram ·
- * Placement · Inventory Guard · Dayparting — and its own "Review list (N)" button opening on it (N: that page's open items:
+ * Placement · Inventory Guard · Dayparting · Campaign builder — and its own "Review list (N)" button opening on it (N: that page's open items:
  * waiting, approved, or an apply that failed). An item's page is read from its kind (staRlPage); a kind this release does
  * not know goes under Other and is still drawn. [key, chip, page name] */
 const STA_RL_PAGES = [['st', 'Search terms', 'Search Term Analysis'], ['ngram', 'N-Gram', 'N-Gram Analysis'], ['plc', 'Placement', 'Placement'],
-  ['invguard', 'Inventory Guard', 'Inventory Guard'], ['daypart', 'Dayparting', 'Dayparting'], ['other', 'Other', 'another page']];
+  ['invguard', 'Inventory Guard', 'Inventory Guard'], ['daypart', 'Dayparting', 'Dayparting'], ['cbuild', 'Campaign builder', 'Campaign builder'], ['other', 'Other', 'another page']];
 const STA_RL_VIEWS = ['all'].concat(STA_RL_PAGES.map(p => p[0]));
 const STA_RL_OPEN = ['review', 'approved', 'failed'];
 // Each page's button and its count.
-const STA_RL_BTN = { st: ['stRlBtn', 'stRlN'], ngram: ['ngRlBtn', 'ngRlN'], plc: ['plxRlBtn', 'plxRlN'], daypart: ['dpRlBtn', 'dpRlN'], invguard: ['igRlBtn', 'igRlN'] };
+const STA_RL_BTN = { st: ['stRlBtn', 'stRlN'], ngram: ['ngRlBtn', 'ngRlN'], plc: ['plxRlBtn', 'plxRlN'], daypart: ['dpRlBtn', 'dpRlN'], invguard: ['igRlBtn', 'igRlN'], cbuild: ['cbRlBtn', 'cbRlN'] };
 const STA_RL_TIP_LOCAL = 'Kept in this browser until the shared review list is switched on.';
 const STA_RL_TIP_FS = 'The shared review list: changes from every Ads page, waiting to be approved, then applied or downloaded as an Amazon bulk file. Opens on this page\'s changes.';
 function staRlPage(x) {
@@ -4071,6 +4075,7 @@ function staRlPage(x) {
   if (x.kind === 'plc') return 'plc';
   if (x.kind === 'stock' || x.reason === 'stock') return 'invguard';
   if (x.kind === 'daypart') return 'daypart';
+  if (x.kind === 'launch') return 'cbuild';
   if (x.wkey) return 'ngram';
   return ['neg', 'bid', 'pause', 'exact', 'asinT'].includes(x.kind) ? 'st' : 'other';
 }
@@ -4156,6 +4161,7 @@ function staKindName(x) {
   if (x.kind === 'stock') return ({ 'pause-ad': 'Pause product ad (stock)', 'enable-ad': 'Enable product ad (stock)', 'pause-cp': 'Pause campaign (stock)',
     'enable-cp': 'Enable campaign (stock)', bid: 'Bid (stock)', create: 'Create auto campaign (stock)' })[(x.stock || {}).act] || 'Stock change';
   if (x.kind === 'daypart') return 'Dayparting rule';
+  if (x.kind === 'launch') return 'Launch campaigns';   // new campaigns from the Campaign builder (ads/launch-file.js)
   if (x.kind === 'asinT') return 'Target this ASIN';
   return x.kind ? `Change (${x.kind})` : 'Change';
 }
@@ -4234,6 +4240,9 @@ async function staRlSeen() {
       const hit = staEntOf(x.brand, x.ag, x.kw, x.mt);
       seen = !!hit && (x.kind === 'pause' ? /PAUSED/i.test(hit.st || '') : Math.abs((hit.bid || 0) - x.bid.to) < 0.005);
     }
+    // new campaigns: once Amazon's record holds each of them, by name
+    else if (x.kind === 'launch') seen = lnfSeen(x, E);
+    else if (x.kind === 'stock' && (x.stock || {}).create) seen = lnfByName(E).has(staLow(x.stock.create.name));
     if (seen) jobs.push(staRlMove(x, ['exported'], { status: 'done', doneAt: Date.now() }));
   });
   await Promise.all(jobs);
@@ -4266,6 +4275,7 @@ function staRlClose() {
     if (on('paneNgram') && typeof renderNg === 'function') renderNg();
     if (on('panePlc') && typeof renderPlx === 'function') renderPlx();
     if (on('paneToday')) tdyAfterChange();
+    if (on('paneCbuild') && typeof cbAfterChange === 'function') cbAfterChange();
   } catch (e) { /* the page redraws on its next change */ }
 }
 // Switch the view: each keeps its own tab (Open / Downloaded and done / Removed); the ticks are the view's own.
@@ -4283,7 +4293,8 @@ function staRlInView(x) {
   const q = staLow(ST_RL.q);
   if (!q) return true;
   const s = x.stock || {}, d = x.dest || {};
-  return [x.term, x.target, x.kw, x.cn, x.agn, x.cid, x.ag, s.asin, s.sku, d.cn, d.agn, x.plc && x.plc.name, x.what].some(v => v != null && staLow(v).includes(q));
+  const l = ((x.launch || {}).camps || []).flatMap(c => [c.n].concat(c.asins || [], c.skus || [], (c.words || []).map(w => w.t)));
+  return [x.term, x.target, x.kw, x.cn, x.agn, x.cid, x.ag, s.asin, s.sku, d.cn, d.agn, x.plc && x.plc.name, x.what].concat(l).some(v => v != null && staLow(v).includes(q));
 }
 // The approved items the bulk file and Apply take: the ticked approved rows of the view on screen, else every approved item
 // of the view (each page's view files and applies its own).
@@ -4418,6 +4429,7 @@ function staRlChange(x) {
     const v = x.dp.v;
     return { now: 'Normal bids', to: v === 'P' ? 'Paused' : isFinite(Number(v)) ? `${Number(v) > 0 ? '+' : '−'}${Math.abs(Number(v))}% bids` : '—', sub: 'in those hours, every week' };
   }
+  if (x.kind === 'launch') return { now: '—', to: lnfTxt(x.launch), sub: `${(x.launch || {}).state === 'enabled' ? 'running from the upload' : 'start paused'}${(x.launch || {}).test ? ' · a test file' : ''}` };
   return { now: '', to: '', sub: '' };
 }
 // The figures it was based on, with their dates: Search Term Analysis's, N-Gram's and Placement's clicks, spend and orders
@@ -4513,6 +4525,9 @@ function staRlChip(x) {
 const STA_RL_CLASH_OPEN = ['review', 'approved', 'failed', 'exported', 'applying'];
 const STA_RL_CLASH_OUT = ['approved', 'exported', 'applying'];
 const STA_RL_NOUN = { t: 'keyword or target', a: 'product ad', c: 'campaign', p: 'placement' };
+// The words an item gives an exact keyword of their own (a launch: each of its words; "Add as exact": its term), brand|word. Two
+// launches, or a launch and "Add as exact", with the same word fight: one word has one exact keyword in a brand.
+const staRlWords = x => (x.kind === 'launch' ? ((x.launch || {}).test ? [] : lnfWordKeys(x.launch)) : x.kind === 'exact' ? [staWordKey(x.term)] : []).map(k => (x.brand || '') + '|' + k);
 // What one item changes at Amazon: keys it sets ('t|' a keyword or target, 'a|' a product ad, 'c|' a campaign's state, 'p|'
 // a placement), the campaign or ad group it stops (a pause), and those it needs running (it raises or adds there).
 function staRlTouch(x) {
@@ -4550,7 +4565,7 @@ function staRlNegFight(x, y) {
 // Every clash among the items in `states`: item → [{ y (the other), why }].
 function staRlClashMap(states) {
   const xs = ST_RL.items.filter(y => y && typeof y === 'object' && states.includes(y.status));
-  const T = new Map(), I = { set: new Map(), stop: new Map(), live: new Map(), term: new Map() };
+  const T = new Map(), I = { set: new Map(), stop: new Map(), live: new Map(), term: new Map(), word: new Map() };
   const put = (m, k, y) => (m.get(k) || m.set(k, []).get(k)).push(y);
   xs.forEach(y => {
     let t;
@@ -4560,6 +4575,7 @@ function staRlClashMap(states) {
     t.stop.forEach(k => put(I.stop, k, y));
     t.live.forEach(k => put(I.live, k, y));
     if ((y.kind === 'neg' || y.kind === 'exact' || y.kind === 'asinT') && y.term) put(I.term, (y.brand || '') + '|' + staLow(y.term), y);
+    staRlWords(y).forEach(k => put(I.word, k, y));
   });
   const stopWhy = k => `one pauses ${k.startsWith('cp|') ? 'the campaign' : 'a product ad of the ad group'}, the other raises a bid or adds in it`;
   const out = new Map();
@@ -4570,6 +4586,7 @@ function staRlClashMap(states) {
     t.stop.forEach(k => hit(I.live.get(k), stopWhy(k)));
     t.live.forEach(k => hit(I.stop.get(k), stopWhy(k)));
     if (x.term) hit((I.term.get((x.brand || '') + '|' + staLow(x.term)) || []).filter(y => y !== x && staRlNegFight(x, y)), 'a negative and a new keyword for the same term');
+    staRlWords(x).forEach(k => hit((I.word.get(k) || []).filter(y => x.kind === 'launch' || y.kind === 'launch'), 'the same word would get two exact keywords'));
     if (mine.length) out.set(x, mine);
   });
   return out;
@@ -4712,6 +4729,7 @@ function staRlDetails(id) {
     head: staRlObj(x),
     why: `<p>${staEsc(x.why || '—')}</p><p class="pk-dim">${staEsc(staRlFigs(x))}</p>`,
     act: `<p>${ch.to ? `${staEsc(ch.now || '—')} → <b>${staEsc(ch.to)}</b>` : staEsc(x.what || '')}${ch.sub ? ' · ' + staEsc(ch.sub) : ''}</p>`
+      + (x.kind === 'launch' ? lnfListHtml(x.launch) : '')
       + (b.skip ? `<p class="pk-dim">Can't go in a bulk file: ${staEsc(b.skip)}</p>` : '')
       + (cl.length ? `<p class="sta-clashtxt">Clashes with ${cl.map(c => staEsc(staRlLabel(c.y))).join('; ')} — ${staEsc(cl[0].why)}.</p>` : '')
       + '<p class="pk-dim">Approve, remove or change it in the review list.</p>',
@@ -4738,11 +4756,14 @@ function staRlGo(id) {
 }
 
 /* ================= THE BULK FILE ================= */
-// { row: { column → value } } for one item, or { skip: why it cannot go into a file yet }.
+// { row: { column → value } } for one item, { rows: [...] } for one that is several rows (a new campaign: a launch of the Campaign
+// builder, or Inventory Guard's "Create auto campaign"), or { skip: why it cannot go into a file yet }. staRowsOf: its rows as a list.
+const staRowsOf = b => (!b || b.skip ? [] : b.rows || [b.row]);
 function staBulkRow(x) {
-  if (x.kind === 'stock') {   // Inventory Guard's rows (ads/inv-guard.js); a new campaign is three rows: downloaded from that page
-    const r = typeof igBulkRow === 'function' ? igBulkRow(x) : { skip: 'Inventory Guard is not loaded.' };
-    return r.rows ? { skip: 'A new campaign is three rows: download it from Inventory Guard.' } : r;
+  if (x.kind === 'stock') return typeof igBulkRow === 'function' ? igBulkRow(x) : { skip: 'Inventory Guard is not loaded.' };   // Inventory Guard's rows (ads/inv-guard.js)
+  if (x.kind === 'launch') {   // the Campaign builder's (ads/launch-file.js); one still waiting is checked again (ads/builder.js cbHold)
+    const no = !lnfMay() ? LNF_NO : ['review', 'approved'].includes(x.status) ? cbHold(x) : '';
+    return no ? { skip: no } : lnfRows(x.launch);
   }
   if (x.kind === 'daypart') return { skip: 'A dayparting rule changes bids by the hour: a bulk file cannot carry it. Apply it from Dayparting.' };
   if (!['neg', 'bid', 'pause', 'exact', 'asinT', 'plc'].includes(x.kind)) return { skip: `Sellora cannot write this kind of change (${x.kind || 'no kind'}) in a bulk file.` };
@@ -4809,18 +4830,25 @@ function staPreview() {
   $('stRlBack').classList.remove('hide');
   ['stRlRemove', 'stRlApprove', 'stRlUnapprove', 'stRlRestore', 'stRlCancel', 'stRlApply'].forEach(id => { if ($(id)) $(id).classList.add('hide'); });
   $('stRlDl').classList.remove('hide');
-  const brands = [...new Set(ready.map(y => y.x.brand))];
-  $('stRlSub').textContent = `${ready.length} row${ready.length === 1 ? '' : 's'} in ${brands.length} file${brands.length === 1 ? '' : 's'} (${brands.map(staBrandName).join(', ')}), sheet "Sponsored Products Campaigns".`
+  const brands = [...new Set(ready.map(y => y.x.brand))], rowsIn = ys => ys.reduce((t, y) => t + staRowsOf(y.b).length, 0), nRows = rowsIn(ready);
+  $('stRlSub').textContent = `${nRows} row${nRows === 1 ? '' : 's'} in ${brands.length} file${brands.length === 1 ? '' : 's'} (${brands.map(staBrandName).join(', ')}), sheet "Sponsored Products Campaigns".`
     + (pn ? ` ${pn}'s view.` : '') + (wait.length ? ` ${wait.length} can't go in the file: listed at the bottom.` : '');
   const td = v => `<td>${staEsc(v == null ? '' : v)}</td>`;
   const was = x => (x.bid && x.bid.from ? x.bid.from : x.stock && x.stock.bid && x.stock.bid.from ? x.stock.bid.from : 0);
-  const rowHtml = ({ x, b: { row }, c }) => `<tr${c ? ' class="sta-clash"' : ''}><td></td>${td(staBrandName(x.brand))}${td(row['Entity'])}${td(row['Operation'])}${td((x.dest && x.dest.cn) || x.cn)}${td(row['Ad Group ID'] ? ((x.dest && x.dest.agn) || x.agn || row['Ad Group ID']) : '— (whole campaign)')}`
+  // a new campaign: each of its rows, the clash (when there is one) on its first
+  const newHtml = ({ x, b, c }) => b.rows.map((row, i) => {
+    const p = lnfPreview(x, row);
+    return `<tr${c ? ' class="sta-clash"' : ''}><td></td>${td(staBrandName(x.brand))}${td(row['Entity'])}${td(row['Operation'])}${td(p.cn)}${td(p.agn)}`
+      + `<td>${staEsc(p.what)}${c && !i ? `<small class="sta-s sta-clashtxt">Clash: ${staEsc(c)}</small>` : ''}</td>${td(row['Match Type'])}<td class="num">${staEsc(p.bid)}</td>${td(row['State'])}</tr>`;
+  }).join('');
+  const rowHtml = y => (y.b.rows ? newHtml(y) : oneHtml(y));
+  const oneHtml = ({ x, b: { row }, c }) => `<tr${c ? ' class="sta-clash"' : ''}><td></td>${td(staBrandName(x.brand))}${td(row['Entity'])}${td(row['Operation'])}${td((x.dest && x.dest.cn) || x.cn)}${td(row['Ad Group ID'] ? ((x.dest && x.dest.agn) || x.agn || row['Ad Group ID']) : '— (whole campaign)')}`
     + `<td>${staEsc(row['Keyword Text'] || row['Product Targeting Expression'] || row['Keyword ID'] || row['Product Targeting ID'] || row['Placement'] || (row['Entity'] === 'Campaign' ? `the campaign · ${row['State'] || ''}` : ''))}${c ? `<small class="sta-s sta-clashtxt">Clash: ${staEsc(c)}</small>` : ''}</td>${td(row['Match Type'])}`
     + `<td class="num">${row['Bid'] != null ? staMoney(row['Bid']) + (was(x) ? ` <small class="sta-s">was ${staMoney(was(x))}</small>` : '') : row['Percentage'] != null ? staEsc(row['Percentage'] + '%' + (x.plc && x.plc.from != null ? ' (was ' + x.plc.from + '%)' : '')) : ''}</td>${td(row['State'])}</tr>`;
   const head = (t, n, cls) => `<tr class="sta-batch${cls ? ' ' + cls : ''}"><td></td><td colspan="9"><b>${staEsc(t)}</b> <span class="sta-dash">${n}</span></td></tr>`;
   const groups = STA_RL_PAGES.map(([k, , name]) => [name, ready.filter(y => staRlPage(y.x) === k)]).filter(g => g[1].length);
   $('stRlTable').innerHTML = '<thead><tr><th></th><th>File</th><th>Entity</th><th>Operation</th><th>Campaign</th><th>Ad group</th><th>Keyword / target / placement</th><th>Match type</th><th class="num">Bid / %</th><th>State</th></tr></thead><tbody>'
-    + groups.map(([name, ys]) => head(name, `${ys.length} row${ys.length === 1 ? '' : 's'}`) + ys.map(rowHtml).join('')).join('')
+    + groups.map(([name, ys]) => head(name, `${rowsIn(ys)} row${rowsIn(ys) === 1 ? '' : 's'}`) + ys.map(rowHtml).join('')).join('')
     + (wait.length ? head('Can\'t go in the file', `${wait.length} approved change${wait.length === 1 ? '' : 's'} — still approved; each says why and what to do instead`, 'sta-cant')
       + wait.map(({ x, b }) => `<tr class="sta-wait"><td></td>${td(staBrandName(x.brand))}<td colspan="5">${staEsc(staKindName(x) + ' · ' + staRlPageName(x) + ' · ' + (x.term || x.target || x.cn || ''))}</td><td colspan="3">${staEsc(b.skip)}</td></tr>`).join('') : '')
     + (appr.length ? '' : `<tr><td colspan="10" class="muted" style="padding:14px 22px">Nothing approved${pn ? ' in ' + staEsc(pn) + '\'s view' : ''}.</td></tr>`)
@@ -4831,7 +4859,7 @@ function staPreview() {
     + (ST_RL.where === 'local' ? '<b>This list is kept in this browser only</b> — nobody else has approved or seen it. ' : '')
     + 'Upload each file in its own brand\'s Ads console (Campaign manager → Bulk operations → Upload). Start with a small file and check its upload report; if Amazon rejects the headers, tell the team before uploading more. The file is kept: you can download it again or undo it from "Downloaded and done".';
   $('stRlSel').textContent = wait.length ? `${wait.length} approved change${wait.length === 1 ? '' : 's'} can't go in the file and stay${wait.length === 1 ? 's' : ''} approved.` : '';
-  $('stRlDl').textContent = `Download ${brands.length > 1 ? brands.length + ' files' : 'file'} · ${ready.length} row${ready.length === 1 ? '' : 's'}`;
+  $('stRlDl').textContent = `Download ${brands.length > 1 ? brands.length + ' files' : 'file'} · ${nRows} row${nRows === 1 ? '' : 's'}`;
   $('stRlDl').disabled = !ready.length || !!clash.length;
 }
 // One .xlsx per brand from [{ x, row }], named for the day (and "UNDO" for a reverse file).
@@ -4851,6 +4879,11 @@ async function staBulkFiles(pairs, tag) {
   }
   return brands.length;
 }
+// The rows of a download, kept with its item: { bulk } one row, { bulkRows } several (a new campaign).
+function staBulkKeep(b) {
+  const one = row => STA_BULK_COLS.reduce((o, c) => { if (row[c] != null && row[c] !== '') o[c] = row[c]; return o; }, {});
+  return b.rows ? { bulkRows: b.rows.map(one) } : { bulk: one(b.row) };
+}
 // Download every approved item that can go into a file, one file per brand, kept as one batch (who, when, which items) so
 // it can be downloaded again or undone; each item moves to "in bulk file" only if nobody else downloaded it meanwhile.
 async function staDownload() {
@@ -4860,9 +4893,8 @@ async function staDownload() {
   const me = String(ME.email || ''), batch = 'f' + Date.now().toString(36), at = Date.now();
   const mine = [], fails = [];
   for (const y of ready) {
-    const why = await staRlMove(y.x, ['approved'], { status: 'exported', exportedAt: at, exportedBy: me, batch, batchAt: at, batchBy: me,
-      bulk: STA_BULK_COLS.reduce((o, c) => { if (y.b.row[c] != null && y.b.row[c] !== '') o[c] = y.b.row[c]; return o; }, {}) });
-    if (why) fails.push(`${y.x.term || y.x.target}: ${why}`); else mine.push({ x: y.x, row: y.b.row });
+    const why = await staRlMove(y.x, ['approved'], Object.assign({ status: 'exported', exportedAt: at, exportedBy: me, batch, batchAt: at, batchBy: me }, staBulkKeep(y.b)));
+    if (why) fails.push(`${y.x.term || y.x.target}: ${why}`); else staRowsOf(y.b).forEach(row => mine.push({ x: y.x, row }));
   }
   if (mine.length) await staBulkFiles(mine, '');
   ST_RL.preview = false;
@@ -4876,12 +4908,13 @@ async function staDownload() {
 // (who, which device: PPC History) — whatever its status now, so the status itself is left as it is.
 async function staRedownload(batch) {
   const xs = ST_RL.items.filter(x => x.batch === batch);
-  const pairs = xs.map(x => ({ x, row: x.bulk || (staBulkRow(x).row || null) })).filter(y => y.row);
+  // (new campaigns are written anew: their first day may be over by now, and Amazon takes no past one)
+  const pairs = xs.flatMap(x => (x.kind === 'launch' ? staRowsOf(staBulkRow(x)) : x.bulkRows || (x.bulk ? [x.bulk] : staRowsOf(staBulkRow(x)))).map(row => ({ x, row })));
   if (!pairs.length) return;
   try { await ppchNeedPerson(); } catch (e) { $('stRlSel').innerHTML = `<span style="color:var(--rev-ink)">Not downloaded — ${staEsc(e.message || e)}</span>`; return; }
   await staBulkFiles(pairs, 'again');
   const any = ['review', 'approved', 'exported', 'done', 'applying', 'applied', 'failed', 'undone', 'removed'];
-  for (const y of pairs) await staRlMove(y.x, any, {}, { act: 'downloaded-again', batch });
+  for (const x of new Set(pairs.map(y => y.x))) await staRlMove(x, any, {}, { act: 'downloaded-again', batch });
 }
 // The reverse of one change as a bulk row, or { skip }: bid → the old bid; pause → enabled; placement → the old %; a
 // negative → archived (by the ID Amazon's record shows for it); a new keyword or ASIN target → paused.
@@ -4917,6 +4950,7 @@ function staUndoRow(x) {
     return { row: Object.assign(base, { 'Campaign ID': d.cid, 'Ad Group ID': d.ag, 'Operation': 'Update', 'State': 'paused' },
       x.kind === 'exact' ? { 'Entity': 'Keyword', 'Keyword ID': hit.id } : { 'Entity': 'Product Targeting', 'Product Targeting ID': hit.id }) };
   }
+  if (x.kind === 'launch') return lnfUndoRows(x, E);   // its campaigns paused
   return { skip: 'no undo for this kind' };
 }
 // "Undo this file": a bulk file that puts every change of one batch back; the items say so once downloaded. Changes not yet
@@ -4928,15 +4962,16 @@ async function staUndoBatch(batch) {
   xs.forEach(x => {
     if (x.status === 'exported') { skip.push(`${x.term || x.target}: not seen at Amazon, nothing to undo`); return; }
     const u = staUndoRow(x);
-    if (u.skip) skip.push(`${x.term || x.target}: ${u.skip}`); else pairs.push({ x, row: u.row });
+    if (u.skip) skip.push(`${x.term || x.target}: ${u.skip}`); else staRowsOf(u).forEach(row => pairs.push({ x, row }));
   });
   if (!pairs.length) { $('stRlSel').innerHTML = `<span style="color:var(--rev-ink)">Nothing to undo — ${staEsc(skip.slice(0, 3).join('; ') || 'no change in this file is at Amazon')}</span>`; return; }
   await staBulkFiles(pairs, 'UNDO');
   const me = String(ME.email || '');
-  for (const p of pairs) await staRlMove(p.x, ['done', 'applied'], { status: 'undone', undoneAt: Date.now(), undoneBy: me });
+  const undone = [...new Set(pairs.map(p => p.x))];
+  for (const x of undone) await staRlMove(x, ['done', 'applied'], { status: 'undone', undoneAt: Date.now(), undoneBy: me });
   STM = null;
   staRlDraw();
-  $('stRlSel').innerHTML = `Undo file downloaded: ${pairs.length} change${pairs.length === 1 ? '' : 's'}${skip.length ? ` · ${skip.length} left out (${staEsc(skip.slice(0, 2).join('; '))})` : ''}. Upload it in the Ads console like any bulk file.`;
+  $('stRlSel').innerHTML = `Undo file downloaded: ${undone.length} change${undone.length === 1 ? '' : 's'}${skip.length ? ` · ${skip.length} left out (${staEsc(skip.slice(0, 2).join('; '))})` : ''}. Upload it in the Ads console like any bulk file.`;
   renderSt();
 }
 

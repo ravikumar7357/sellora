@@ -169,6 +169,11 @@
       menu: ['#campsXl'], under: ['#campsMsg'], busy: ['#campsMsg'], values: ['#campsSum b'],
       msgs: ['#campsMsg'], notes: ['#campsSub', '#campsFoot .camps-split'],
     },
+    // Campaign builder (PR 20, 23 Dec 2026: ads/builder.js): brand, the dates; its search and product stand over its own table.
+    cbuild: {
+      card: '#paneCbuild > .pk-controls', brand: ['#cbBrand'], dates: ['#cbWin'], when: '#cbWhen', review: '#cbRlBtn', menu: ['#cbXl'],
+      under: ['#cbMsg'], values: ['#cbBoxes .adx-v > b'],
+    },
     ngram: {
       card: '#paneNgram > .pk-controls', brand: ['#ngBrand'], dates: ['#ngWin'], when: '#ngWhen',
       inline: ['#ngSize'], search: '#ngFilter', views: '#ngViews', review: '#ngRlBtn', menu: ['#ngCsv', '#ngXl', '#ngXlsx'],

@@ -599,7 +599,7 @@ async function runSales() {
   const want = 'tabDash,grpAds' + (local ? ',grpReimb' : '');
   ok('only the Dashboard and Advertising are in the menu' + (local ? ' (and Reimbursement, open to all on a local copy)' : ''), r1.join() === want, r1);
   const r2 = await ev(`[...document.querySelectorAll('#secAds .nav')].filter(b => !b.classList.contains('hide')).map(b => b.id).join()`);
-  ok('…and under Advertising only what comes with it (Placement has its own right)', r2 === 'tabToday,tabSt,tabCamp,tabNgram,tabDaypart,tabBudgets,tabInvguard,tabPpch', r2);
+  ok('…and under Advertising only what comes with it (Placement has its own right)', r2 === 'tabToday,tabSt,tabCamp,tabCbuild,tabNgram,tabDaypart,tabBudgets,tabInvguard,tabPpch', r2);
   await click('#navMini');
   await sleep(600);
   ok('…folded too', (await ev(seen)).join() === want);

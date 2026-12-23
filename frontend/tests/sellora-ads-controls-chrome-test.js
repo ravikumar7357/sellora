@@ -35,14 +35,14 @@ if (why) {
 }
 
 const J = JSON.stringify;
-// the 11 pages of the harness and Campaigns (the Advertising menu's 12 tabs)
+// the 12 pages of the harness and Campaigns (the Advertising menu's tabs but PPC & Organic and Budgets)
 const PAGES = ADS_PAGES.slice(0, 4).concat([['camp', 'paneCamp', 'Campaigns']], ADS_PAGES.slice(4));
 const NO_DATES = ['invguard', 'today'];   // Inventory Guard: stock and spend now; Today: its suggestions' own 30 days. No date range to pick
 const NO_WORDS = ['deals'];      // the Deal Calendar's weeks ahead: its buttons say how many, its columns which
 const NOTHING_READ = ['yoy', 'daypart'];   // the harness has no hourly figures for these two: no figures, so no days may be claimed
 const WORDS = ['Both', 'Ridhi', 'CPC'], NAMES = ['Both brands', 'Ridhi', 'Cotton Print Club'];   // on the pill; in each button's tip
 // the page's own date controls, found inside the row (ids as they were)
-const OWN_DATES = { trends: '#tSpan', yoy: '#yoyPeriod', st: '#stWin', camp: '#campsWin', ngram: '#ngWin', plc: '#plcWinSeg', daypart: '#dpPeriod', deals: '#dWeeks', ppch: '#ppchRange' };
+const OWN_DATES = { trends: '#tSpan', yoy: '#yoyPeriod', st: '#stWin', camp: '#campsWin', cbuild: '#cbWin', ngram: '#ngWin', plc: '#plcWinSeg', daypart: '#dpPeriod', deals: '#dWeeks', ppch: '#ppchRange' };
 
 const CARDS = '.card, .adx-box, .sta-box, .sd-card, .sd-panel, .yoy-sec, .yoy-evcard, .px-card:not(.px-toolbar), .camps-tile, .sta-sum > div, .kpi';
 const HEADS = '.ui-card-title, .sta-thead .tt > b, .adh-tt > b, .adx-fold-tt > b, .card.dp-empty > h3, .sd-h2, .kpi .kpiname, .px-chart-t';
