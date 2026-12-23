@@ -1575,6 +1575,7 @@ html.sx-on body.sx-ads .cbl-prod:empty{display:none}
 html.sx-on body.sx-ads .cbl-prod>span{flex:1 1 320px;min-width:0;overflow-wrap:anywhere}
 html.sx-on body.sx-ads .cbl-t{flex:none;font-weight:600}
 html.sx-on body.sx-ads .cbl-wait{color:var(--muted)}
+html.sx-on body.sx-ads #paneInvguard .ig-iact a.cbl-btn{min-height:28px;padding:0 10px;font-size:12px}
 html.sx-on body.sx-ads #paneInvguard .ig-iact small.cbl-no{flex:0 1 auto;font-size:12px;white-space:normal}
 html.sx-on body.sx-ads :is(.cbl-note,.cbl-ask){margin:0 var(--cb-p) 14px;padding:12px 14px;border-radius:var(--r-row);font-size:13px;line-height:1.5}
 html.sx-on body.sx-ads .cbl-note{background:var(--soft);color:var(--ink)}
