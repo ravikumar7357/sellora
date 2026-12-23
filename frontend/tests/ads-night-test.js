@@ -122,6 +122,8 @@ if (require.main === module) (async () => {
     ok('Amazon\'s catalogue pages and the A+ are not asked for', !r.asked.some(a => /lmCatalog|lmAplus/.test(a)), r.asked.join(', '));
     // (withoutTexts: with the texts in the cache or not, the same)
     same('without the listings\' texts and pictures: the same lists', [r.today.b, r.words.b], [q.today.b, q.words.b]);
+    const gone = async (f, w) => { const x = clone(C); f(x); try { await night(x, st); return 'made'; } catch (e) { return w.test(e.message) ? 'none' : e.message; } };
+    same('a part of the listing cache is missing for a moment, or one brand\'s: no list; no listing cache at all: made without that check, as the page', [await gone(x => { x.lmMeta.parts.listings.SP.push('lmListings_SP_2_1'); }, /listing statuses: 1 of 3 cache parts/), await gone(x => { delete x.lmListings_CPC_1_0; }, /listing statuses: /), await gone(x => { delete x.lmMeta; }, /x/)], ['none', 'none', 'made']);
   }
 
   console.log('== WHOLE: half a list is never made ==');

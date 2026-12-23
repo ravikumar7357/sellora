@@ -36,7 +36,12 @@ async function niteMake() {
   const when = Date.now();
   NITE.made = true;              // (made from the reports, never from last night's lists)
   // Amazon's listing statuses first: the page asks for them last and lays newer ones over older, here they are waited for once
-  if (typeof lmEnsure === 'function') { await lmEnsure(); if (LM.busy) await LM.busy; }
+  if (typeof lmEnsure === 'function') {
+    await lmEnsure();
+    if (LM.busy) await LM.busy;
+    // (no listing cache at all: that check is left out, as on the page. A part of it missing, in the moment it is written anew: no half a count)
+    if (LM.err && LM.state !== 'empty') throw new Error('the listing statuses: ' + LM.err);
+  }
   await tdyLoad();
   if (TDY.st !== 'ready') throw new Error(TDY.err || 'the figures could not be read');
   if (!ST.extra) throw new Error('a report could not be read: ' + (ST.extraErr || 'no answer'));
