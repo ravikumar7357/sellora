@@ -11,7 +11,7 @@ const { ads, stAccount, strip, day, tick } = require('./ads-audit-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 700) : '')); } };
 const same = (name, a, b) => ok(name, JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a) + ' instead of ' + JSON.stringify(b));
-const FILES = ['sales/sales-charts.js', 'ads/cards-calc.js', 'ads/daypart.js', 'ads/daypart-cal.js', 'ads/ads-cal.js', 'ads/today-calc.js', 'ads/today.js', 'ads/ads-cards.js', 'ads/small-terms.js', 'ads/results-calc.js', 'ads/results.js'];
+const FILES = ['sales/sales-charts.js', 'ads/cards-calc.js', 'ads/daypart.js', 'ads/daypart-cal.js', 'ads/ads-cal.js', 'ads/today-calc.js', 'ads/today.js', 'ads/night-list.js', 'ads/ads-cards.js', 'ads/small-terms.js', 'ads/results-calc.js', 'ads/results.js'];
 const NOW = '2026-12-22T20:00:00Z';                       // 22 Dec 2026, noon in California: a Tuesday
 const page = o => {
   const C = ads(Object.assign({ now: NOW, files: FILES, globals: { TAB_OK: () => true, TABS: [], TAB_TITLE: {}, TAB_INHERIT: {}, adsSettled: () => new Promise(() => {}), adsLeft: () => false } }, o));

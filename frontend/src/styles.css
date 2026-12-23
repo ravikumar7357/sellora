@@ -7505,7 +7505,6 @@
 
   /* ============ ADS · TODAY (23 Dec 2026): the page of what to do first (ads/today.js), and the Snooze and Dismiss buttons and their
      list (ads/ads-marks.js; on Search Term Analysis and Inventory Guard too). Tokens only (light and dark). ============ */
-  .tdy-msg{margin:12px 2px 0;font-size:13px}
   .tdy-head{display:flex;align-items:center;gap:10px;margin:18px 2px 14px}
   .tdy-big{margin:0;font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.025em;color:var(--ink)}
   .tdy-big b{color:var(--bad-ink);font-weight:800;font-variant-numeric:tabular-nums}

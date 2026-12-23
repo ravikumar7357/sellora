@@ -48,6 +48,7 @@ const KNOWN_FAILING = {
 
 // Running time of each suite in seconds, from CI's run of 21 Dec 2026 (run 50804928828) on GitHub's runner. Only for the split into shards.
 const SECONDS = {
+  'ads-night-test.js': 35, 'sellora-ads-night-chrome-test.js': 130,
   'sellora-ads-builder-chrome-test.js': 130, 'ads-builder-test.js': 3, 'ads-builder-goals-test.js': 3,
   'sellora-ads-builder-links-chrome-test.js': 130, 'sellora-ads-builder-open-chrome-test.js': 140, 'ads-builder-links-test.js': 3,
   'sellora-ads-today-chrome-test.js': 45, 'sellora-ads-first-chrome-test.js': 120, 'ads-today-test.js': 2, 'sellora-ads-two-cards-chrome-test.js': 45, 'sellora-ads-two-cards-test.js': 1,
