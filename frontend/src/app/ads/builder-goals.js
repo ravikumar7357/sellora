@@ -105,7 +105,7 @@ function cbPickPages(o) {
     if (!why && o.drop.has(p.k)) why = 'you';
     if (why) out.push({ w: p, why }); else In.push(p);
   };
-  const of = a => o.seen.get(a) || cbPageOf(a), rule = p => (p.o < CBC.ORDERS ? 'orders' : p.c < CBC.CLICKS ? 'clicks' : !(p.acos <= o.tgt) ? 'acos' : '');
+  const of = a => o.seen.get(a) || cbPageOf(a), rule = p => (p.o < CBC.ORDERS ? 'orders' : p.c < CBC.CLICKS ? 'clicks' : !(atgR(p.acos) <= o.tgt) ? 'acos' : '');
   if (!rivals) { (o.mine || []).forEach((a, i) => put(of(a), i < CBC.PAGES ? '' : 'you')); return { in: In, out }; }
   (o.typed || []).forEach(a => put(of(a), o.isOwn(a) ? 'mine' : o.isSister(a) ? 'sister' : ''));
   [...o.seen.values()].filter(p => p.o > 0 && !o.isOwn(p.a)).sort((x, y) => y.o - x.o || y.s - x.s || (x.a < y.a ? -1 : 1)).forEach(p => put(p, o.isSister(p.a) ? 'sister' : rule(p)));
@@ -122,11 +122,11 @@ function cbPlans(goal, words, pages, bud) {
 }
 /** What a click costs such ads now, as the bid a word or page without clicks starts with: { auto, phrase, exact, product }. tgs: the keywords and targets of the
  *  model; like(pk): a product of the same kind; none of them: the whole brand; no clicks at all: bid (the setting of the brand). */
-function cbStart0(tgs, brand, like, tgt, bid) {
+function cbStart0(tgs, brand, like, tgt, bid, roof) {
   const out = {}, T = tgs.filter(g => g.brand === brand && !g.bad && g.c > 0);
   [['auto', 'Auto'], ['phrase', 'Phrase'], ['exact', 'Exact'], ['product', 'Product']].forEach(([k, kind]) => {
-    const l = T.filter(g => cbKind(g.mt) === kind), near = l.filter(g => g.ai && like(g.ai.pk)), sum = (near.length ? near : l).reduce((t, g) => cbSum(t, g), cbZero());
-    out[k] = sum.c >= CBC.CLICKS ? cbBid({ cpc: sum.sp / sum.c, acos: sum.s > 0 ? sum.sp / sum.s * 100 : null }, tgt) : bid;
+    const l = T.filter(g => cbKind(g.mt) === kind), near = l.filter(g => g.ai && like(g.ai.pk)), sum = (near.length ? near : l).reduce((t, g) => cbSum(t, g), cbZero()), acos = sum.s > 0 ? sum.sp / sum.s * 100 : null;
+    out[k] = sum.c >= CBC.CLICKS ? cbBid({ cpc: sum.sp / sum.c, acos }, cbLift(acos, tgt, roof)) : bid;
   });
   return out;
 }

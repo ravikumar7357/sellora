@@ -74,7 +74,7 @@ async function lndDelete(id) {
   if (x) {
     const bad = await staRlMove(x, ['draft'], { status: 'removed', removedAt: Date.now(), removedBy: String(ME.email || '') });
     if (bad) pkMsg(`Not deleted: ${bad}`, true);
-    else if (CB.b && CB.b.id === id) Object.assign(CB.b, { id: '', up: 0 });
+    else if (CB.b && CB.b.id === id) Object.assign(CB.b, { id: '', up: 0, born: '' });   // (what is on screen is in no draft any more)
   }
   renderBuilder();
 }
@@ -85,7 +85,7 @@ function lndList() {
 }
 const LND_CLS = { review: 'info', wait: 'warn', late: 'bad', paused: 'warn', new: 'info', on: 'ok', gone: '', back: '', test: 'ok', ask: '' };
 function lndRowHtml(M, r) {
-  const L = r.x.launch, f = r.fig, old = r.st.k === 'on', col = !old || !f || f.acos == null || !(r.tgt > 0) ? '' : f.acos <= r.tgt ? 'cb-good' : 'cb-over', list = ['review', 'wait', 'late'].includes(r.st.k), v = (x, t) => (f ? t(x) : '—');
+  const L = r.x.launch, f = r.fig, old = r.st.k === 'on', col = !old || !f || f.acos == null || !(r.tgt > 0) ? '' : atgR(f.acos) <= r.tgt ? 'cb-good' : 'cb-over', list = ['review', 'wait', 'late'].includes(r.st.k), v = (x, t) => (f ? t(x) : '—');
   const name = cbEsc((r.rec && r.rec[0]) || r.c.n);
   return `<tr class="lnd-row"><td class="cb-w">${r.rec ? `<a href="${cbEsc(`#camp?brand=${encodeURIComponent(r.brand)}&cp=${encodeURIComponent(r.cid)}`)}" title="Open it in Campaigns"><b>${name}</b></a>` : `<b>${name}</b>`}<small>${cbEsc(cbName(M, r.brand, L.pk))} · ${staBrandName(r.brand)}</small></td>`
     + `<td data-l="Goal">${L.test ? 'Test file' : LNF_GOALS[r.goal] || LNF_GOALS.best}</td>`

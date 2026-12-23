@@ -118,6 +118,7 @@ ads/builder-goals.js
 ads/launched-calc.js
 ads/builder.js
 ads/launched.js
+ads/builder-links.js
 ads/budgets-calc.js
 ads/budgets.js
 ads/ads-charts.js

@@ -583,7 +583,7 @@ function igMerge(Ms) {
 function igBothRoute(e) {
   if (IG.brand !== 'ALL' || !e.target || !e.target.closest) return false;
   const sec = e.target.closest('[data-igb]');
-  if (!sec || e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igmore],[data-iglist],a.pk-asin,[data-pkcopy],summary,[data-igrs],[data-igfo],.pk-colpick,[data-pkpg]')) return false;
+  if (!sec || e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igmore],[data-iglist],a.pk-asin,a[data-cbl],[data-pkcopy],summary,[data-igrs],[data-igfo],.pk-colpick,[data-pkpg]')) return false;
   if (!e.target.closest('button,input,select,[data-igitem],[data-igopen]')) return false;
   IG.brand = sec.dataset.igb;
   IG.ticks = {};
@@ -673,6 +673,7 @@ async function igRsGo(how) {
   try {
     if (how === 'pull') { const p = foRsGo(true); IG_M = null; renderInvGuard(); await p; }
     else if (typeof foRsReadStock === 'function') { if (typeof stockSnapForget === 'function') stockSnapForget(); await foRsReadStock(b); }
+    if (typeof cpStockAgain === 'function') await Promise.all((how === 'pull' || b === 'ALL' ? ['SP', 'CPC'] : [b]).map(cpStockAgain));      // (the links to the Campaign builder count the same stock)
     const F = typeof foRsS === 'function' ? foRsS() : {}, now = at();
     IG.rsMsg = how === 'pull' && F.err ? `Could not get today's stock: ${F.err}` : now && now !== before ? `Stock now read ${igWhen(now)}.`
       : (how === 'pull' && F.note) || 'The saved stock has not changed since it was read.';
@@ -923,8 +924,10 @@ function igItemHtml(k, c, M, locked) {
   return `<div class="ig-item" data-igitem="${staEsc(p ? p.asin : 'cp:' + c.cid)}"><div class="ig-imid">${head}`
     + `<div class="ig-isub"><button type="button" class="sta-linkbtn" data-igopen="${staEsc(p ? p.asin : 'cp:' + c.cid)}">Details</button></div>`
     + `<div class="ig-chips">${figs}</div><p class="ig-why">${staEsc(p ? p.why : 'Pause the campaign; "Back in stock" enables it again.')}</p>${rows}</div>`
-    + `<div class="ig-iact">${acts}${igMarkBtns(k, c)}</div></div>`;
+    + `<div class="ig-iact">${acts}${k === 'ready' ? igBuild(c) : ''}${igMarkBtns(k, c)}</div></div>`;
 }
+// The way to the Campaign builder for a product with stock and no ads (ads/builder-links.js); none in the demo.
+const igBuild = c => (!IG.demo && typeof cblTry === 'function' ? cblTry(() => cblStock(c)) : '');
 // What fixes a card that offers no action.
 function igFixHtml(block) {
   if (/old|time unknown|time is unknown/.test(block)) return igRsHtml();
@@ -1114,7 +1117,7 @@ function igDrawerOpen(asin) {
       na: { i: 'The daily figures hold no impressions', u: 'No ad units for these days' } });
   pkRecOpen({ key: 'ig:' + asin, brand: b, reason: 'stock', title: p.title || asin, sub: `${staEsc(staBrandName(b))} · ${staEsc(card)}`, demo: () => IG.demo,
     head: pkProduct(asin, p.skus, p.title, '', { parent: igParent(asin) }),
-    why: `<p><b>${staEsc(card)}</b> — ${staEsc(p.why || 'Nothing to do now.')}</p>${c && c.block ? `<p class="pk-rnote">No action offered now: ${staEsc(c.block)}.</p>${/old|time is unknown/.test(c.block) ? `<p class="ig-rs">${igRsHtml(true)}</p>` : ''}` : ''}`,
+    why: `<p><b>${staEsc(card)}</b> — ${staEsc(p.why || 'Nothing to do now.')}</p>${c && c.block ? `<p class="pk-rnote">No action offered now: ${staEsc(c.block)}.</p>${/old|time is unknown/.test(c.block) ? `<p class="ig-rs">${igRsHtml(true)}</p>` : ''}` : ''}${p.card === 'ready' && c ? igBuild(c) : ''}`,
     own, rows: wrows, where: wspec, win: 'Window (advertised-product report, 30 d)', d7: 'Last 7 days (search terms, its ad group)',
     numbers: pkNumbersHtml(W.win, { label: `Ads · 7 d · ${pkRange(lo7, end(x7.adTo, hi7))} · ${DAY}`, m: x7.has ? fig(x7) : null, na: { i: 'The daily figures hold no impressions', u: 'No ad units for these days' } },
       Object.assign([['Total sales (ads + organic)', pkMoney(V.rev)], ['Units (ads + organic)', pkInt(V.u)], ['Organic sales', pkMoney(p.org)], ['TACoS', V.rev > 0 && V.sp != null ? pkPct(V.sp / V.rev * 100) : pkNa('No sales in the window')]], { label: `All sales · ${win} · ${DAY}` }), W.note),
