@@ -33,8 +33,8 @@ let H = null;
   // UI 6 (the sidebar): the module of the screen on view is already open, and a click on an open module's heading shuts it —
   // so the Advertising module is clicked open only when it is shut
   const openAds = async () => { if (!(await ev(`document.getElementById('grpAds').classList.contains('open')`))) await click('#grpAds'); await sleep(450); };
-  // Advertising's four groups are drop-downs on its own pages: the one with this screen, opened when it is shut
-  const openGroup = async tab => { if (await ev(`!!document.querySelector('.navcol.sx-shut #${tab}')`)) await click(`#secAds .navcol:has(#${tab}) .navcol-h`); await sleep(300); };
+  // a module's groups are drop-downs: the one with this screen, opened when it is shut
+  const openGroup = async tab => { if (await ev(`!!document.querySelector('.navcol.sx-shut #${tab}')`)) await click(`#sideNav .navcol:has(#${tab}) .navcol-h`); await sleep(300); };
 
   await fresh();
   console.log('== a link opened straight shows the right page ==');

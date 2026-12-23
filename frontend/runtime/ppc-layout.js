@@ -8,6 +8,7 @@
  * id, handler and saved view keeps working), shows COPIES of its notes, legends and data dates in pop-ups (a click on a copy
  * is passed to the original), and hides clutter with CSS. No figure, filter, verdict or next step is worked out here.
  *
+ * On EVERY page: the left menu's groups as drop-downs, in every module (18.; its colours are in the CSS, 18. "THE MENU"), and 3.
  * On the Advertising pages (the Ads menu, without the retired PPC & Organic view):
  *   1. one slim bar (pinned) in place of the big filter card: brand, search, Filters, saved views, the page's main actions and
  *      a ⋯ menu (Export, Excel, settings); under them, in the same bar, the page's dates as a row of buttons (10.). Every other filter goes in a side drawer; the active
@@ -527,51 +528,90 @@
   const paneOf = t => (t ? $('pane' + cap(t)) : null);
   const curTab = () => adsTabs().find(x => { const p = paneOf(x); return p && !p.classList.contains('hide'); }) || '';
 
-  /* ---------------------------------------------------------------- 18. the menu's four groups as drop-downs (the new look, 23 Dec 2026)
-   * While an Advertising page is on screen: Results, Optimise, Plan and Records open one at a time, the group of the page on view by itself.
-   * A shut group wears the count of its pages (Today's, on Results). On any other page the menu is as it always was: every mark below is
-   * taken off again. What an account may open stays core/access.js's: a group with no page to open does not show. */
-  let grpOpen = -1, grpTab = '';
-  const groups = () => qa('#secAds > .navcol');
-  function groupsMark(t) {
-    const G = groups();
-    if (!t) {
-      if (grpOpen === -1 && !grpTab) return;
-      grpOpen = -1;
-      grpTab = '';
-      G.forEach(c => {
-        const h = q('.navcol-h', c);
-        toggle(c, 'sx-shut', false);
-        ['role', 'tabindex', 'aria-expanded', 'aria-label', 'data-n'].forEach(a => setAttr(h, a, null));
+  /* ---------------------------------------------------------------- 18. the menu's groups as drop-downs, in every module (the new look, 23 Dec 2026)
+   * On every page of Sellora, not only Advertising: a module's groups open one at a time. A module opens on the group of the page on view,
+   * else on its first group with a page this account may open. A shut group wears the count of its pages (Today's, on Results; Sales Alerts'
+   * and Action Tracker's, on Check & alerts). What an account may open stays core/access.js's: a group with no page to open does not show.
+   * WHICH PAGE IS IN WHICH GROUP: Sales, Listing and Advertising have theirs in src/index.html; those of the other modules, and Analytics'
+   * place in Sales, are the list below, the one place to change a name. A page added to a module and to no group joins its last one. */
+  const MENU = {
+    secResearch: [['Products', ['link', 'new', 'pr']], ['Keywords', ['kw']]],
+    secSales: [['Analyse', ['ba']]],
+    secInv: [['Stock', ['age']]],
+    secReimb: [['Results', ['reimb']], ['Claims', ['rbclaim', 'reimbShip']]],
+    secSocial: [['TikTok', ['tiktok']], ['Posts', ['carousel']]],
+  };
+  const GRP = {};                           // 'secSales' → { open: the group open (-2: all shut by hand), on: the page on view in it }
+  const grpName = h => words(h).replace(/^\d+\s*·\s*/, '');
+  const grpHas = c => !!(c && q('.nav:not(.hide)', c));
+  // The page's own links are moved (id, address, right and click stay with them), so nothing in core/ knows of it.
+  function groupsBuild() {
+    Object.keys(MENU).forEach(id => {
+      const sec = $(id);
+      if (!sec) return;
+      MENU[id].forEach(([name, tabs]) => {
+        const links = tabs.map(t => $('tab' + cap(t))).filter(a => a && sec.contains(a));
+        let col = qa('.navcol', sec).find(c => grpName(q('.navcol-h', c)) === name);
+        if (!col && links.length) col = sec.appendChild(mk('div', 'navcol', `<div class="navcol-h" data-sx>${esc(name)}</div>`));
+        links.forEach(a => col.appendChild(a));
       });
-      return;
-    }
-    if (t !== grpTab) { grpTab = t; grpOpen = G.findIndex(c => q('#tab' + cap(t), c)); }
-    G.forEach((c, i) => {
-      const h = q('.navcol-h', c), open = i === grpOpen, name = words(h);
-      toggle(c, 'sx-shut', !open);
-      setAttr(h, 'role', 'button');
-      setAttr(h, 'tabindex', '0');
-      setAttr(h, 'aria-expanded', String(open));
-      const on = open ? [] : qa('.nav[data-n]:not(.hide)', c), n = on.reduce((s, x) => s + (numIn(x.dataset.n) || 0), 0);
-      setAttr(h, 'data-n', n ? (n > 99 ? '99+' : n) : null);
-      setAttr(h, 'aria-label', n ? `${name}, ${n} waiting` : null);
+      const cols = qa('.navcol', sec);
+      if (cols.length) qa(':scope > .nav', sec).forEach(a => cols[cols.length - 1].appendChild(a));
+    });
+    // Listing's labels hold their number ("1 · Fix & improve"): out of sight, as the others' (the trail over the title takes it off itself)
+    qa('#sideNav .navcol-h').forEach(h => {
+      const m = /^(\s*\d+\s*·\s*)(.+)$/.exec(h.textContent);
+      if (m) h.innerHTML = `<span class="sx-gnum" data-sx>${esc(m[1])}</span>${esc(m[2])}`;
+    });
+  }
+  function groupsMark() {
+    qa('#sideNav .navsec').forEach(sec => {
+      const G = qa('.navcol', sec), S = GRP[sec.id] || (GRP[sec.id] = { open: -1, on: '' }), was = S.open;
+      const on = q('.nav.on', sec), id = on ? on.id : '';
+      const shut = !sec.classList.contains('open') && !sec.classList.contains('is-closing');
+      if (shut || (id && id !== S.on)) S.open = on ? G.indexOf(on.closest('.navcol')) : -1;
+      S.on = id;
+      if (S.open !== -2 && !grpHas(G[S.open])) S.open = G.findIndex(grpHas);
+      G.forEach((c, i) => {
+        const h = q('.navcol-h', c), open = i === S.open, name = grpName(h);
+        toggle(c, 'sx-shut', !open);
+        setAttr(h, 'role', 'button');
+        setAttr(h, 'tabindex', '0');
+        setAttr(h, 'aria-expanded', String(open));
+        const wait = open ? [] : qa('.nav[data-n]:not(.hide)', c), n = wait.reduce((t, x) => t + (numIn(x.dataset.n) || 0), 0);
+        setAttr(h, 'data-n', n ? (n > 99 ? '99+' : n) : null);
+        setAttr(h, 'aria-label', n ? `${name}, ${n} waiting` : null);
+      });
+      // a page opened by a link, in another group than the one its module opens on: the module is sliding open to the height it had measured
+      if (was !== S.open && sec.classList.contains('open') && sec.classList.contains('is-sliding')) {
+        try {
+          const move = sec.getAnimations()[0].effect, k = move.getKeyframes();
+          k[k.length - 1].height = sec.scrollHeight + 'px';
+          move.setKeyframes(k);
+        } catch { /* it takes its own height when the slide ends */ }
+      }
     });
   }
   function groupPress(h) {
-    const i = groups().indexOf(h.parentElement);
-    grpOpen = grpOpen === i ? -2 : i;   // (-2: all four shut)
-    groupsMark(grpTab);
+    const sec = h.closest('.navsec'), S = GRP[sec.id], i = qa('.navcol', sec).indexOf(h.parentElement);
+    S.open = S.open === i ? -2 : i;
+    groupsMark();
     // the menu folded to icons: its floating panel grew, so it moves up until all of it is in the window
-    const sec = $('secAds'), r = sec.getBoundingClientRect(), over = r.bottom - (window.innerHeight - 8);
+    const r = sec.getBoundingClientRect(), over = r.bottom - (window.innerHeight - 8);
     if (getComputedStyle(sec).position === 'fixed' && over > 0) sec.style.setProperty('--fly-top', Math.max(8, Math.round(r.top - over)) + 'px');
   }
-  const groupHead = e => (document.body.classList.contains('sx-ads') && e.target.closest ? e.target.closest('#secAds .navcol-h[role="button"]') : null);
+  const groupHead = e => (e.target.closest ? e.target.closest('.navcol-h[role="button"]') : null);
   function groupsWire() {
-    const sec = $('secAds');
-    if (!sec) return;
-    sec.addEventListener('click', e => { const h = groupHead(e); if (h) { e.stopPropagation(); groupPress(h); } });
-    sec.addEventListener('keydown', e => { const h = e.key === 'Enter' || e.key === ' ' ? groupHead(e) : null; if (h) { e.preventDefault(); groupPress(h); } });
+    const side = $('sideNav');
+    if (!side) return;
+    groupsBuild();
+    qa('.navsec', side).forEach(sec => {
+      sec.addEventListener('click', e => { const h = groupHead(e); if (h) { e.stopPropagation(); groupPress(h); } });
+      sec.addEventListener('keydown', e => { const h = e.key === 'Enter' || e.key === ' ' ? groupHead(e) : null; if (h) { e.preventDefault(); groupPress(h); } });
+    });
+    groupsMark();
+    // another page, a module opened or shut, the rights, a count: marked at once, before anything is drawn
+    new MutationObserver(() => { try { groupsMark(); } catch { /* the menu stays as it was */ } }).observe(side, { subtree: true, attributes: true, attributeFilter: ['class', 'data-n'] });
   }
 
   /* ---------------------------------------------------------------- pop-ups and drawers */
@@ -1559,7 +1599,6 @@
       toggle(document.body, 'sx-ads', !!pane);
       if (document.body.dataset.sxTab !== t) document.body.dataset.sxTab = t;
       if (t !== lastTab) { popClose(); drawerClose(true); lastTab = t; }
-      groupsMark(pane ? t : '');
       devMarks(pane);
       if (!pane) return;
       if (PAGES[t] && PAGES[t].own) ppcnFit(pane); else build(t);
@@ -1617,7 +1656,7 @@
 
   function start() {
     noteStyles();
-    groupsWire();
+    try { groupsWire(); } catch (e) { console.warn('Sellora layout, the menu:', e); }   // the page's own menu stays
     pass();
     new MutationObserver(changed).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-pressed', 'disabled'] });
     window.addEventListener('scroll', pinSoon, { passive: true });

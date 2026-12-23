@@ -60,6 +60,17 @@ for (const sel of [...new Set(owns)]) {
 }
 ok('the screens\' own palettes were found and checked', checkedOwn >= 6, checkedOwn);
 
+console.log('== 2b. the menu\'s own colours (runtime/ppc-layout.css 18.): on every page, apart from the Advertising pages\' ==');
+{
+  const lay = noComments(read('runtime/ppc-layout.css')), at = lay.indexOf('html.sx-on{--sm-bg');
+  const l = block(lay, 'html.sx-on', at), d = block(lay, 'html.sx-on[data-theme="dark"]', at), o = block(lay, 'html.sx-on:not([data-theme="light"])', at);
+  ok('the menu has its light list, its dark list and the copy for a computer set to dark, the two dark ones identical', at >= 0 && !!(l && d && o) && !diff(d.vars, o.vars).length, d && o ? diff(d.vars, o.vars).join(' · ') : 'missing');
+  // the same in both themes on purpose: the page on view (royal blue, white words, lime) and the two drawings
+  const both = ['--sm-on', '--sm-onw', '--sm-lime', '--sm-onlime', '--sm-arrows', '--sm-chev'], lost = Object.keys(l.vars).filter(k => !(k in d.vars) && !both.includes(k));
+  ok('…every colour of it that changes in the dark has its dark value; it holds the menu\'s names only', !lost.length && Object.keys(l.vars).concat(Object.keys(d.vars)).every(k => k.startsWith('--sm-')), lost.join(', '));
+  ok('…and no rule of the menu waits for an Advertising page, nor does an Advertising page set the menu\'s colours', !/body\.sx-ads[^{}]*#(?:sideNav|secAds)/.test(lay) && !/body\.sx-ads\s*\{[^}]*--sm-/.test(lay));
+}
+
 console.log('== 3. fixed colours can go down, never up ==');
 // a fixed colour: #hex, rgb(), hsl() in a declaration that is not a token definition (`--name: …`)
 function fixedCss(src) {
