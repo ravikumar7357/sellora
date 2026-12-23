@@ -367,6 +367,8 @@ function plxDecide(r, c, open, last, now) {
   if (tgt == null) return set('hold', `${STA_NOTGT}: no unit cost for its products — set a break-even ACoS in Search Term Analysis → Lists & settings`, null, 'notgt');
   const src = c.fallback ? ' (your setting)' : '';
   if (r.acos <= PLX.RAISE_SHARE * tgt) {
+    // room by its products' unit costs, but nothing is told to rise above its brand's own target (atgOverOwn, ads-numbers.js)
+    if (atgOverOwn(r.acos, r.brand)) return set('keep', `ACoS ${staPct(r.acos)} is under its products' target of ${staPct(tgt)}, but a raise would take it over ${staBrandName(r.brand)}'s target of ${atgOf(r.brand).high}%`);
     if (c.cover != null && c.cover < STA.RAISE_COVER) return set('hold', `Sells well, but only ${Math.round(c.cover)} days of FBA stock: no raise`);
     if (r.cur != null && r.cur >= PLX.MAX_PCT) return set('cap', `ACoS ${staPct(r.acos)} is well under target, but it is at Sellora's ${PLX.MAX_PCT}% cap`);
     if (c.budget > 0 && c.daySp >= PLX.BUDGET_USE * c.budget)

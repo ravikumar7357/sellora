@@ -3,6 +3,8 @@
  *   1. the store answers: the kept copy is shown first, a newer answer is kept
  *   2. the store never answers: the backend's answer after BA_IDB_MS, and the reads after it do not wait again
  *   3. it answers after all: kept copies are used again; what was to be kept, and the clearing at sign-out, still happen
+ *   4. Reported Returns (sales/returns.js) waits for its copy, as it did before the limit: an upload is added to what the page holds, so a slow
+ *      store and an unread shared copy together must never leave it with nothing
  *   node tests/kept-copy-test.js. In a real browser: sellora-ads-first-chrome-test.js, its last part. */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -26,7 +28,7 @@ function page(b, backend) {
     document: { getElementById: () => ({}), body: { appendChild() {} } }, $: id => els[id] || (els[id] = { addEventListener(t, f) { this.on = f; } }),
     baCallNet: async p => { asked.push(p.cache); const d = { ok: true, data: backend(p.cache) }; return { data: d, text: JSON.stringify(d) }; } });
   vm.runInContext(code, ctx);
-  return { asked, els, get: n => vm.runInContext(`baCache(${JSON.stringify(n)})`, ctx), stuck: () => vm.runInContext('BA_IDB_STUCK', ctx) };
+  return { ctx, asked, els, get: n => vm.runInContext(`baCache(${JSON.stringify(n)})`, ctx), stuck: () => vm.runInContext('BA_IDB_STUCK', ctx) };
 }
 const copy = (v, ago) => ({ t: Date.now() - (ago || 0), text: JSON.stringify({ ok: true, data: v }) });
 
@@ -58,6 +60,30 @@ const copy = (v, ago) => ({ t: Date.now() - (ago || 0), text: JSON.stringify({ o
     b.let();
     await sleep(60);
     ok('signing out while it does not answer: the kept copies go as soon as it does', b.data.size === 0, [...b.data.keys()]);
+  }
+  console.log('== Reported Returns ==');
+  {
+    const row = i => ({ d: '2026-11-0' + i, s: 'S-' + i, a: 'A', q: 1, r: 'DEFECTIVE', c: '', x: '', o: 'o' + i, l: 'L' + i });
+    const six = [1, 2, 3, 4, 5, 6].map(row), u = { SP: { brand: 'SP', uploadedAt: 5, of: 1, trail: [], meta: {}, rows: six } };
+    const b = browser({ 'u1|rs-uploads': { t: Date.now(), u } }, false), P = page(b, () => 'x'), C = P.ctx, docs = {}, ret = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'sales', 'returns.js'), 'utf8');
+    const stub = () => new Proxy(function () {}, { get: (t, key) => (key === 'then' ? undefined : key === Symbol.toPrimitive ? () => '' : stub()), apply: () => stub() });
+    Object.assign(C, { ME: { email: 'asha.verma@example.com' }, sqIsTest: () => false, db: {}, doc: (d, c, id) => c + '/' + id, setDoc: async (r, v) => { docs[r] = v; }, deleteDoc: async () => {},
+      getDocs: async () => { throw new Error('The network is down'); }, query: () => ({}), collection: () => ({}), where: () => ({}), readErrWhy: e => e.message, saveErrWords: e => e.message, baCall: async () => ({ ok: false }),
+      rbParseTable: t => { const l = t.split('\n').map(x => x.split('\t')); return { head: l[0], rows: l.slice(1) }; } });
+    for (let i = 0; i < 80; i++) {
+      try { vm.runInContext(`(() => { ${ret}\n;globalThis.R = { RS, rsLoad, rsUpload, rsMerge, rsTest }; })()`, C); break; } catch (e) { const m = /^(\w+) is not defined/.exec(e.message); if (!m) throw e; C[m[1]] = stub(); }
+    }
+    const load = C.R.rsLoad(false, () => {});
+    await sleep(200);                                      // well over the limit: the store has not answered
+    ok('the store is slow: the page waits for its copy, it does not go on with nothing', !C.R.RS.loaded && !C.R.RS.uploads.SP);
+    b.let();                                               // …it answers now; the shared copy cannot be read
+    await load;
+    ok('…then it holds the older returns, although the shared copy could not be read', !!C.R.RS.uploads.SP && C.R.RS.uploads.SP.rows.length === 6 && !!C.R.RS.err, [C.R.RS.err]);
+    await sleep(20);
+    ok('…and this browser\'s copy still has them', b.data.get('u1|rs-uploads').u.SP.rows.length === 6);
+    const file = 'return-date\torder-id\tsku\tasin\tquantity\treason\tlicense-plate-number\n2026-11-09T10:00:00+00:00\to9\tS-9\tA\t1\tDEFECTIVE\tL9';
+    const said = await C.R.rsUpload('SP', file, 'returns.txt');
+    ok('…so an upload adds to them: seven, never only the file\'s one', docs['history/returns_SP_0'] && docs['history/returns_SP_0'].rows.length === 7, [said, docs]);
   }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

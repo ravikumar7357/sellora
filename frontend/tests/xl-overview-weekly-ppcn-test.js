@@ -220,6 +220,8 @@ function yoySandbox(now) {
     ok('Campaign performance: every campaign of the filter on screen (the screen lists the first of them)', m && CP.length - 1 === Number(m[2]), `${CP.length - 1} / ${m && m[0]}`);
     ok('…Campaign and its state first; spend biggest first; ACoS a percent, spend money', head(CP).slice(0, 4).join('|') === 'Campaign|State|Brand|Campaign ID'
       && cells(CP, 'Spend').every((c, i, a) => c.s === 2 && (!i || a[i - 1].v >= c.v)) && cells(CP, 'ACoS').filter(Boolean).every(c => c.s === 3), head(CP).join('|'));
+    ok('…"Target ACoS" is the one the verdict beside it goes by (Ridhi\'s 30%; empty for a brand with none), the one from unit costs in its own column',
+      col(CP, 'Target ACoS') >= 0 && col(CP, 'Target ACoS from unit costs') === col(CP, 'Target ACoS') + 1 && cells(CP, 'Target ACoS').some(c => c && c.v === 0.3) && cells(CP, 'Target ACoS').every((c, i) => (cells(CP, 'Brand')[i].v === 'Ridhi' ? c && c.v === 0.3 && c.s === 3 : !c)), cells(CP, 'Target ACoS'));
     const dead = CP.slice(1).find(r => r[0] && r[0].v === 'SP - Dead - Auto');
     ok('…the dead campaign: Enabled (Amazon\'s record), its advertised ASIN, spend 70', dead && dead[col(CP, 'State')].v === 'Enabled' && dead[col(CP, 'Advertised ASINs')].v === 'B0DEAD0001' && dead[col(CP, 'Spend')].v === 70);
     const CPP = B.sheets['Campaign products'];

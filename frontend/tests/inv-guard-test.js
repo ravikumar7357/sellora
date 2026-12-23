@@ -58,7 +58,7 @@ function app(o) {
     try {
       vm.runInContext(o.src || SRC, ctx, { filename: 'inv-guard.js' });
       ctx.run = code => vm.runInContext(code, ctx);
-      ctx.run(`ST_RL.where = 'local'; STS.where = 'local';`);
+      ctx.run(`ST_RL.where = 'local'; STS.where = 'fs';`);
       return ctx;
     } catch (e) {
       const m = /^(\w+) is not defined/.exec(e.message);
