@@ -865,12 +865,15 @@ html.sx-on body.sx-ads #stParts>.sta-part:focus-visible{outline:2px solid var(--
 html.sx-on body.sx-ads #stParts .adx-l{gap:10px}
 html.sx-on body.sx-ads #stParts .sta-part-t{font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--ink)}
 html.sx-on body.sx-ads #stParts .sta-part-w{margin:6px 0 0;font-size:13px;line-height:1.4;color:var(--muted)}
-html.sx-on body.sx-ads #stParts .sta-part-f{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 14px;margin:16px 0;padding:0;border:0;background:none}
+html.sx-on body.sx-ads #stParts .sta-part-f{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px;margin:16px 0;padding:0;border:0;background:none}
 html.sx-on body.sx-ads #stParts .sta-part-f>div{min-width:0}
 html.sx-on body.sx-ads #stParts .sta-part-f small{font-size:12px;font-weight:600;letter-spacing:normal;text-transform:none;white-space:nowrap;color:var(--muted)}
-html.sx-on body.sx-ads #stParts .sta-part-f b{margin-top:4px;font-size:clamp(17px,1.5vw,24px);font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+html.sx-on body.sx-ads #stParts .sta-part-f b{margin-top:4px;font-size:clamp(17px,1.65vw,26px);font-weight:700;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+/* the fifth (Money at stake, Clicks) on a line of its own under the four, its chips beside it */
+html.sx-on body.sx-ads #stParts .sta-part-f>div:last-child{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:24px}
+html.sx-on body.sx-ads #stParts .sta-part-f>div:last-child b{margin:0;font-size:17px}
 html.sx-on body.sx-ads #stParts .sta-part-f .sta-stake b{color:var(--bad-ink)}
-html.sx-on body.sx-ads #stParts .sta-part-f .pk-stake-chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0}
+html.sx-on body.sx-ads #stParts .sta-part-f .pk-stake-chips{display:flex;flex-wrap:wrap;gap:4px;margin:0}
 html.sx-on body.sx-ads #stParts .sta-part-n{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 14px;margin-top:auto;padding-top:12px;
   border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 html.sx-on body.sx-ads #stParts .sta-part-n b{font-weight:650;color:var(--ink)}
@@ -879,5 +882,5 @@ html.sx-on body.sx-ads #stParts .sta-part-go{font-weight:600;color:var(--brand-i
 html.sx-on body.sx-ads #paneSt #stSum{margin-top:16px}
 html.sx-on body.sx-ads #paneSt .sta-sum>div.sta-bline{padding:12px var(--sx-pad);font-size:13px;color:var(--muted)}
 html.sx-on body.sx-ads #paneSt .sta-bline span:last-child{margin-left:0}
-@media (max-width:1180px){html.sx-on body.sx-ads #stParts .sta-part-f{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1180px){html.sx-on body.sx-ads #stParts .sta-part-f{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:860px){html.sx-on body.sx-ads #stParts{grid-template-columns:minmax(0,1fr);gap:12px}}

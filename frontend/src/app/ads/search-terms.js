@@ -719,7 +719,8 @@ function staTitlesLoad() {
 }
 function staTitlesLater() {
   if (STA_TITLES || staTitlesIn()) return;
-  setTimeout(() => staTitlesLoad().then(() => { if (!$('paneSt').classList.contains('hide')) renderSt(); }), 50);
+  // (not under the loading screen: with 60 days picked the page still waits for that report, and draws itself when it is in)
+  setTimeout(() => staTitlesLoad().then(() => { if (!$('paneSt').classList.contains('hide') && !adsKit(() => adsLoadShown('st'))) renderSt(); }), 50);
 }
 // A product's title, when Listing Health has it.
 const staTitle = a => {
@@ -2872,8 +2873,8 @@ function staBoxes(L) {
     appr ? `${staInt(appr)} approved, ready for the bulk file.` : 'Approve, then download as an Amazon bulk file.', 'Open the review list');
   if (ST_PART === 'tgt') {
     const lost = L.burnTgt.filter(g => g.cat === 'burn'), nk = k => lost.filter(g => g.kind === k).length, up = L.scaleTgt, ready = up.filter(staTgtAct).length, fresh = staNewRows(L);
-    const q = [[nk('none'), 'with no sales'], [nk('loss'), 'over 100% ACoS'], [nk('be'), 'above break-even or the brand limit'], [nk('poor'), 'converting poorly']].filter(x => x[0]).map(x => `${staInt(x[0])} ${x[1]}`).join(', ');
-    const kt = c => (c === 1 ? 'keyword or target' : ADS_UNITS.tgts);
+    const q = [[nk('none'), 'with no sales'], [nk('loss'), 'over 100% ACoS'], [nk('be'), 'above break-even'], [nk('poor'), 'converting poorly']].filter(x => x[0]).map(x => `${staInt(x[0])} ${x[1]}`).join(', ');
+    const kt = c => (c === 1 ? 'target' : 'targets');   // (keywords are targets too: the card's name)
     $('stBoxes').innerHTML = box('waste', 'var(--bad)', 'Burning money', staMoney0(lost.reduce((t, g) => t + (g.burned || 0), 0)), `on ${staInt(lost.length)} ${kt(lost.length)}`, q ? q + '.' : 'None is losing money here.', 'Lower bids and pauses', sc)
       + box('tscale', 'var(--accent)', 'Worth scaling', staInt(up.length), kt(up.length), up.length ? `${staInt(ready)} ready for a higher bid.` : staNoTarget() ? 'Needs a unit cost or a target ACoS to judge what sells under target.' : 'Nothing selling well enough under target yet.', 'Raise bids')
       + box('new', 'var(--brand)', 'New', staInt(fresh.length), 'just started', 'Watched, not judged yet.', 'See how they start') + rlBox;
