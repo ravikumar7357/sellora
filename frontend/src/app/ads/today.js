@@ -15,8 +15,8 @@
  *
  * THE DAY'S LIST is kept for everybody (history/adstoday: { when, day, by, data, from, to, na, stake, list }), so the page opens on it at once
  * while the full figures are read, and the menu can say how many things wait. It is written by whoever opens the page with newer
- * figures than the ones it was made from: on this server there is no nightly job for it yet (a later step of the plan makes it on
- * the new server). READS only what the pages above read (staLoad, staPlcLoad, ADSX.campsIn, ADSH.checksIn), once a visit.
+ * figures than the ones it was made from. The server makes one too, every night once it is switched on (ads/night-list.js): the page opens on
+ * the newer of the two (tdyKept). READS only what the pages above read (staLoad, staPlcLoad, ADSX.campsIn, ADSH.checksIn), once a visit.
  *
  * The page adds itself to the menu's lists here (TABS, TAB_TITLE, TAB_INHERIT, PK_PAGES): core/ stays as it is.
  * Main functions: ensureToday, renderToday, tdyRead (the rows), tdyChanges (an action's changes), tdyDlgOpen, tdyAdd, tdyBadge. */
@@ -62,7 +62,9 @@ function tdyLoad() {
   if (TDY.st === 'ready' && ST.loaded && ST.extra) return Promise.resolve();
   if (TDY.st !== 'ready') TDY.st = 'loading';
   TDY.p = (async () => {
-    Promise.all([tdySavedLoad(), atgLoad()]).then(() => { if (TDY.st === 'loading') renderToday(); });
+    const early = () => { if (TDY.st === 'loading') renderToday(); };
+    Promise.all([tdySavedLoad(), atgLoad()]).then(early);
+    if (typeof niteLoad === 'function') Promise.all([niteLoad('today'), atgLoad()]).then(early);
     await Promise.all([staLoadSure(), staPlcLoad().catch(() => { /* no placement actions */ }), mkLoad()]);
     if (!staHave()) throw new Error(ST.loadErr || 'the search terms could not be read');
     await ADSX.campsIn();
@@ -98,6 +100,14 @@ function tdySavedLoad() {
 // where it no longer holds: only its count is used, until Today has made the list again.
 const tdySavedNow = () => tdySavedOk() && TDY.saved.tg === atgKey();
 const tdySavedOk = () => !!TDY.saved && Date.now() - (TDY.saved.when || 0) < TDY_SAVED_H * 3600000;
+// The list to open on for a brand pick, or null: the one kept above (both brands only) or the night's (night-list.js), whichever is newer. One made
+// from the same reports with more checks missing (an account that may not read the stock) does not stand before the fuller one.
+// any: whatever targets it was made with (the menu's count).
+function tdyKept(pick, any) {
+  const own = pick === 'ALL' && (any ? tdySavedOk() : tdySavedNow()) ? TDY.saved : null, night = typeof niteToday === 'function' ? niteToday(pick, any) : null;
+  if (!own || !night) return own || night;
+  return (own.data === night.data && (own.na || 0) > night.na) || night.when >= own.when ? night : own;
+}
 // Kept again when what it says has changed. Only the list of both brands, by an account that sees both, with every source in.
 function tdyKeep() {
   const T = TDY.T, H = TDY.H;
@@ -120,12 +130,13 @@ function tdyKeep() {
 function tdyBadge() {
   const el = $('tabToday');
   if (!el || typeof sbBadge !== 'function') return;
-  const live = TDY.T && TDY.st === 'ready' && TDY.brand === 'ALL';
-  const n = live ? TDY.T.list.length : tdySavedOk() ? tdyBriefLeft(TDY.saved.list, TDY.saved.when, mkOf).length : 0;
-  const when = live ? 'now' : tdySavedOk() ? mkDay(TDY.saved.when) + ', ' + new Date(TDY.saved.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+  const live = TDY.T && TDY.st === 'ready' && TDY.brand === 'ALL', bs = adsKit(() => adBrands()) || [];
+  const kept = live ? null : tdyKept(bs.length === 1 ? bs[0] : 'ALL', true) || (tdySavedOk() ? TDY.saved : null);
+  const n = live ? TDY.T.list.length : kept ? tdyBriefLeft(kept.list, kept.when, mkOf).length : 0;
+  const when = live ? 'now' : kept ? mkDay(kept.when) + ', ' + new Date(kept.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
   sbBadge(el, n, `${n} thing${n === 1 ? '' : 's'} to do in the ads (${when})`);
 }
-// Once after sign-in, when the screen that opened has its own figures: the menu's count. Two small reads, never waited for.
+// Once after sign-in, when the screen that opened has its own figures: the menu's count. Three small reads, never waited for.
 (() => {
   if (typeof window === 'undefined' || typeof setInterval !== 'function') return;
   let n = 0;
@@ -135,7 +146,7 @@ function tdyBadge() {
     if (!ok && ++n < 400) return;
     clearInterval(t);
     if (!ok) return;
-    adsSettled().then(() => new Promise(r => setTimeout(r, 1500))).then(() => Promise.all([tdySavedLoad(), mkLoad()])).then(tdyBadge, () => { /* no count */ });
+    adsSettled().then(() => new Promise(r => setTimeout(r, 1500))).then(() => Promise.all([tdySavedLoad(), mkLoad(), typeof niteLoad === 'function' ? niteLoad('today') : null])).then(tdyBadge, () => { /* no count */ });
   }, 1500);
   if (t && typeof t.unref === 'function') t.unref();
 })();
@@ -202,7 +213,7 @@ function renderToday() {
   adsAsOfPaint('tdyAsOf', tdyBrands(), TDY.brand);
   tdyFileBtn();
   const main = $('tdyMain'), msg = $('tdyMsg'), say = t => { msg.textContent = t || ''; msg.classList.toggle('hide', !t); };
-  const kept = TDY.st === 'loading' && TDY.brand === 'ALL' && atgReady() && tdySavedNow() ? TDY.saved : null;
+  const kept = TDY.st === 'loading' && atgReady() ? tdyKept(TDY.brand) : null;
   if (TDY.st === 'failed') {
     adsLoadOff('today');
     say('');

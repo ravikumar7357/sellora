@@ -293,6 +293,41 @@ To look before switching it on (a side copy only, the page does not change): `su
 **Kill switch:** take `adBudgets` out of `MIRROR_SKIP` and restart as in step 2. The page goes back to the last 7 days' report by
 itself once the last saved night is over two days old. The nights that are missed cannot be filled in later.
 
+## Today's list and the ready words, every night (from 24 Dec 2026, Vishesh)
+
+Advertising's Today page and the Campaign builder work out their lists in the browser, from about 20 reports, each time somebody opens
+them. The timer `today` (`backend/src/modules/ads/timers/today.ts`) makes both once the night's reports are in, so the pages open on them at
+once and everybody sees the same. It uses the page's own code (`frontend/scripts/night-run.js`), so there are no second rules that could
+say something else. **It makes no Amazon call.** It reads what Sellora keeps and writes the two caches below, nothing else: a snooze, a
+dismissal and the review list are read, never written. Old Sellora never had it, so there is nothing to compare it with and nothing
+for the mirror to copy: it can go live on **any day**. **No SQL and no new setting is needed.**
+
+| Caches into `MIRROR_SKIP` (both together) | What they hold | When it runs |
+|---|---|---|
+| adTodayList, adReadyWords | Today's list for both brands and for each; the Campaign builder's five boxes and the words ready to launch, a brand | a look every 10 minutes: it runs when an ad report is newer than its last lists, none came in the last 30 minutes, and the last lists are 2 hours old. On an ordinary day 3 to 5 times, from the early morning on |
+
+One run is about 40 reads of Sellora's own database (30 to 50 MB) and 5 to 10 seconds, in a process of its own with about 400 MB of memory
+at most; the backend answers the pages meanwhile. If the server is ever short of memory, that process ends first and the last lists stay.
+
+**Switch it on, on the droplet** (any time of day, after the deploy that holds this code):
+
+1. A look first, if you like (a side copy only, the pages do not change): `sudo /opt/sellora/sellora adsjobs today --reset`. It says how many
+   reads, seconds and MB it took.
+2. Add both names to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (this line does nothing when they are there already):
+   ```
+   sudo grep -q '^MIRROR_SKIP=.*adTodayList' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,adTodayList,adReadyWords/' /opt/sellora/.env
+   ```
+3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+4. `sudo /opt/sellora/sellora adsjobs status`: `today` says `LIVE`, and within 40 minutes `made …`. (`WAITING … the page's files are not in this
+   image`: the backend was built without them. Run "Sellora — deploy TEST" again.)
+
+**When the pages use it:** only a list made in the last 36 hours, by the same version of the page and for the target ACoS saved now, and that
+reads as it should. After a deploy that changes the page, the old lists are left out until the next look has made new ones (about 10 minutes). In
+every other case the pages work as before. On Today, a newer list that a person's visit made comes first.
+
+**Kill switch:** take the two names out of `MIRROR_SKIP` and restart as in step 3. The pages stop using the last lists after 36 hours, or
+at once after the next deploy that changes the page.
+
 ## Switch day (old Sellora turned off)
 
 New Sellora's listing timers already run: Apps Script's `lmTick`, `apmTick` and `kwsTick` triggers go off. So do the

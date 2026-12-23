@@ -235,7 +235,7 @@ async function ensureBuilder() {
   adsKit(() => applyBrandPicker('cbBrand'));
   cbFromHash(false);
   const load = staLoadSure();            // started first: the page then draws "loading", not the last failure's error
-  if (!staHave()) renderBuilder();
+  if (!staHave()) { renderBuilder(); cbNight(); }
   await load.catch(e => { ST.loadErr = String((e && e.message) || e); });
   if (cbLate(CB.win)) await cbMoreWait();   // a link to 14 or 60 days: the page opens on it
   CB.ready = true;
@@ -284,6 +284,7 @@ function renderBuilder() {
   tabs(0);
   if (!staHave()) {
     const busy = STA_SURE || STA_LOADING || !ST.loadErr;
+    if (busy && cbNightDraw()) return;
     ['cbBoxes', 'cbTablePg', 'cbMsg'].forEach(id => { $(id).innerHTML = ''; });
     if (busy) staLoadScreen('cbuild'); else adsKit(() => adsLoadOff('cbuild'));
     $('cbBody').innerHTML = busy ? pkLoading('Loading the search terms and keywords…') : pkError(ST.loadErr, 'data-cbretry="1"');
@@ -301,6 +302,29 @@ function renderBuilder() {
   $('cbAgain').classList.toggle('hide', !(CB.tab === 'build' && (CB.b || CB.done)));
   if (CB.tab === 'build') { cbReadMore(); cbBuildDraw(M); } else if (CB.tab === 'launched') lndDraw(M); else cbWordsDraw(M, words);
   adsKit(() => pkHashSet('cbuild', cbQuery()));
+}
+/* THE NIGHT'S WORDS (night-list.js), while the figures are read: the boxes and Ready to launch as the server made them last night, less the words a launch or the
+ * review list has by now. To look at: ticks and Build come with the figures, a moment later. The other boxes list their words then too. */
+let CB_NIGHT = false;      // the night's words and the review list are in
+function cbNight() {
+  if (typeof niteLoad !== 'function') return;
+  const list = async () => { for (let i = 0; i < 60 && !ST_RL.stamp; i++) await new Promise(r => setTimeout(r, 200)); };   // (the load above reads it, beside the reports)
+  Promise.all([niteLoad('words'), atgLoad(), list()]).then(() => { CB_NIGHT = !!ST_RL.stamp; if (CB_NIGHT && !staHave() && cbOpen()) renderBuilder(); });
+}
+function cbNightDraw() {
+  const bs = cbBrands(), N = CB_NIGHT && atgReady() && CB.tab === 'words' && CB.win === '30' ? niteWords(bs, cbTaken(ST_RL.items)) : null;
+  if (!N) return false;
+  adsKit(() => adsLoadOff('cbuild'));
+  $('cbMsg').textContent = `Reading last night's figures… These are the words of ${mkDay(N.when)}, ${new Date(N.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
+  $('cbBoxes').innerHTML = cbBoxesHtml(N.B, N.all);
+  $('cbTools').classList.remove('hide');
+  $('cbMore').classList.toggle('hide', !CB.more);
+  $('cbAgain').classList.add('hide');
+  if (CB.box === 'ready') {
+    cbWordsDraw(N.M, N.words);
+    $('cbBody').querySelectorAll('[data-cbgo], [data-cbtick], [data-cball]').forEach(x => { x.disabled = true; });
+  } else { $('cbBody').innerHTML = pkLoading('Loading the search terms and keywords…'); $('cbTablePg').innerHTML = ''; }
+  return true;
 }
 function cbBoxesHtml(B, all) {
   return `<div class="adx-boxes cb-boxes">${CB_BOXES.map(([k, t, sub, tip]) => {
