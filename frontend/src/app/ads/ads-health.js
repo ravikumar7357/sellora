@@ -429,7 +429,7 @@ const ADSH = (() => {
             n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.t), esc(cname(r.brand, r.cid)), String(r.c), dollars(r.sp)], k: r.brand + '|' + r.cid, d: r })),
             tot: ['Total', '', cnt(sum(list, r => r.c)), dollars(burned)] },
           how: `Search terms with no order after ${need} or more clicks in the 30 days: enough for ${BURN_EXPECT} orders at the account's own conversion rate (orders ÷ clicks over every search term in view), and never fewer than ${CP_MIN_CLICKS}.`,
-          src: ['ADS', 'DERIVED'], link: { tab: 'St', v: 'burn', t: 'Open Search Term Analysis · Burning money' } });
+          src: ['ADS', 'DERIVED'], link: { tab: 'St', v: 'burn', t: 'Open Search Term Analysis · Burning Money' } });
       }
     }
 
@@ -538,7 +538,7 @@ const ADSH = (() => {
       const c = wLast && a && wRows[a] && wRows[a].weeks ? wRows[a].weeks[wLast] : null;
       return c && c.spend != null ? c.spend : (wLast && a && wRows[a] ? 0 : null);
     };
-    const stillTxt = wk => (wk > 0 ? `, ${dollars(wk)} of the product's in the last full week (${wkTxt(wLast)})` : '');
+    const stillTxt = wk => (wk > 0 ? `, ${dollars(wk)} of the product's last week (${wkTxt(wLast)})` : '');
 
     /* 8 · pause: ads still spending on a product that is out of FBA stock */
     const NAME_OS = 'No running ad spends on a product that is out of FBA stock';
@@ -556,13 +556,13 @@ const ADSH = (() => {
           why: 'A click on a product that cannot be bought cannot turn into an order. Amazon usually stops these ads by itself, but not always — a family with other sizes in stock, or a stock figure that lags, keeps them running.',
           money: { v: sp, l: 'their ad spend, 30 days', kind: 'waste' },
           per: perOf(list), full: list,
-          kv: [['SKUs', cnt(list.length)], ['Their ad spend, 30 days', dollars(sp)]].concat(wLast ? [[`Last full week (${wkTxt(wLast)})`, dollars(wk)]] : []).concat([stockKv]),
-          ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Ad spend', 'Last full week', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6, 7],
+          kv: [['SKUs', cnt(list.length)], ['Their ad spend, 30 days', dollars(sp)]].concat(wLast ? [[`Last week (${wkTxt(wLast)})`, dollars(wk)]] : []).concat([stockKv]),
+          ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Ad spend', 'Last week', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6, 7],
             n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), '0', dollars(r.sp),
               r.wk == null ? '—' : dollars(r.wk), cnt(r.o), dollars(r.s)], t: 'adh-k0', k: Object.keys(r.per).join(','), d: r })),
             tot: ['Total', '', '', '0', dollars(sp), wLast ? dollars(wk) : '—', cnt(sum(list, r => r.o)), dollars(sum(list, r => r.s))] },
           how: 'Ads that are running (ad enabled) and spent in the 30 days, on a SKU whose FBA stock is 0'
-            + (wLast ? ` — and, where the weekly figures have the product, that still spent in the last finished week (${wkTxt(wLast)}; "Last full week" is the whole product's (ASIN's) ad spend that week)` : '') + '.' + stockHow,
+            + (wLast ? ` — and, where the weekly figures have the product, that still spent in the last finished week (${wkTxt(wLast)}; "Last week" is the whole product's (ASIN's) ad spend that week)` : '') + '.' + stockHow,
           src: ['ADS', 'STOCK'].concat(wLast ? ['WEEKLY'] : []) });
       }
     }
@@ -590,7 +590,7 @@ const ADSH = (() => {
           money: { v: sp, l: 'their ad spend, 30 days', kind: 'waste' },
           per: perOf(list), full: list,
           kv: [['Listings', cnt(list.length)], ['Their ad spend, 30 days', dollars(sp)], ['Status read', saw ? esc(saw) : 'not known']],
-          ev: { head: ['SKU', 'ASIN', 'Campaign', 'Amazon status', 'Ad spend', 'Last full week', 'Ad orders', 'Ad sales'], num: [4, 5, 6, 7],
+          ev: { head: ['SKU', 'ASIN', 'Campaign', 'Amazon status', 'Ad spend', 'Last week', 'Ad orders', 'Ad sales'], num: [4, 5, 6, 7],
             n: list.length, rows: list.slice(0, EV_CAP).map(r => ({ c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), esc(r.amzSt), dollars(r.sp),
               r.wk == null ? '—' : dollars(r.wk), cnt(r.o), dollars(r.s)], k: Object.keys(r.per).join(','), d: r })),
             tot: ['Total', '', '', '', dollars(sp), wLast ? dollars(sum(list, r => r.wk)) : '—', cnt(sum(list, r => r.o)), dollars(sum(list, r => r.s))] },
@@ -928,7 +928,7 @@ const ADSH = (() => {
     // --- the top suggestion ---
     const f = found[0];
     const urgent = f
-      ? `<div class="adh-urgent adh-${f.sev}"><div class="adh-ul">${pill(f.sev)}<span>Top suggestion · ${esc(f.cat)}</span></div>`
+      ? `<div class="adh-urgent adh-${f.sev}"><div class="adh-ul">${pill(f.sev)}<span>Top Recommendation · ${esc(f.cat)}</span></div>`
         + `<div class="adh-ua">${f.act}</div><div class="adh-uw">${esc(f.title)}. ${esc(f.why)}</div>`
         + `<div class="adh-uf"><button type="button" class="ghost adh-open" data-f="${f.id}">See the details</button>`
         + `<span>Shown first: ${SEV[f.sev].t.toLowerCase()} priority${f.money.v != null ? `, ${dollars(Math.abs(f.money.v))} involved` : ''}.</span></div></div>`
@@ -974,7 +974,7 @@ const ADSH = (() => {
     if (am) parts.push(item('Listing status', new Date(am), '', 'When the Image Manager last read Amazon\'s listing status (out of search or not)', 7));
     return parts.length ? `<div class="adt-asof"><b>Also read</b>${parts.join('')}</div>` : '';
   }
-  /* MONEY AT STAKE IS SEARCH TERM ANALYSIS'S (30 Nov audit: $24,883 here over 30 Oct – 28 Nov, $1,712 there over 23 Oct – 21
+  /* MONEY AT STAKE (on screen: Potential Budget Recovery, since 23 Dec 2026) IS SEARCH TERM ANALYSIS'S (30 Nov audit: $24,883 here over 30 Oct – 28 Nov, $1,712 there over 23 Oct – 21
    * Nov, both called money at stake). The big figure is now that page's own — staNumbers: Burning money and Competing paths,
    * each term counted once, over its settled window (days 8–37, every sale in) — with its dates and its name, exactly as it
    * reads there. What the Recommendation's suggestions name (their own checks over the nightly 30 days) is a different figure:
@@ -1006,17 +1006,17 @@ const ADSH = (() => {
     // --- the big figure: Search Term Analysis's Money at stake, its window and its name ---
     const F = staFig(), N = F.n;
     const winTxt = N && N.from ? `${dayTxt(N.from)} – ${dayTxt(N.to)}` : '';
-    // Window and scope after the label (Stage 4): "Money at stake · settled 14 Oct–12 Nov · both brands".
-    const skScope = N ? adsKit(() => pkScope(N.settled && N.from ? pkWinTxt('settled', N.from, N.to) : 'last 30 days', pkBrandsTxt($('tBrand').value || 'ALL'))) : '';
-    const tip = 'Search Term Analysis\'s Money at stake, exactly as that page shows it: what Burning money and Competing paths would save, each search term counted once (the larger of the two), '
-      + 'over its 30-day window — settled, days 8 to 37 ago, so every sale is in. Overlap against a provisional lead (no unit cost or target to prove it profitable) is shown apart. '
-      + 'The figure under it, "named by the suggestions below", is the Recommendation\'s own: its checks over the nightly 30 days, a different window and a different measure.';
-    // One big figure and two small chips, "+ $X provisional" and "+ $Y not judged" (the page kit's Money at stake, the same on
+    // Window and scope after the label (Stage 4): "… · final figures 14 Oct–12 Nov · both brands".
+    const skScope = N ? adsKit(() => pkScope(N.settled && N.from ? adsWinTxt('settled', N.from, N.to) : 'last 30 days', pkBrandsTxt($('tBrand').value || 'ALL'))) : '';
+    const tip = 'Search Term Analysis\'s Potential Budget Recovery, exactly as that page shows it: what Burning Money and Competing Paths would save, each search term counted once (the larger of the two), '
+      + 'over its 30 days with final figures: days 8 to 37 ago, so every sale is in. Overlap against a lead path still to confirm (no unit cost or target to prove it profitable) is shown apart. '
+      + 'Spend by Opportunity beside it is the Recommendation\'s own: its checks over the nightly 30 days, a different window and a different measure.';
+    // One big figure and two small chips, "+ $X to confirm" and "+ $Y not judged" (adsStakeChips, the same on
     // Search Term Analysis); the figures exactly as before.
-    const big = N ? `<b class="adt-sk-v">${adsKit(() => pkShort(N.stake)) || dollars(N.stake)}</b>${adsKit(() => pkStakeChips(N.prov, N.small))}`
+    const big = N ? `<b class="adt-sk-v">${adsKit(() => pkShort(N.stake)) || dollars(N.stake)}</b>${adsStakeChips(N.prov, N.small)}`
       : F.st === 'failed' ? `<b class="adt-sk-v">—</b><small>Search Term Analysis's figures could not be read${F.err ? ': ' + esc(F.err) : ''}</small>`
       : '<b class="adt-sk-v"><span class="adh-skel adh-skel-w"></span></b>';
-    const sub = N ? `Search Term Analysis · ${esc(N.win)} · ${esc(winTxt)} · ${brandTxt} · Burning money ${dollars(N.burn)} on ${cnt(N.burnN)} term row${N.burnN === 1 ? '' : 's'}`
+    const sub = N ? `Search Term Analysis · ${esc(N.win)} · ${esc(winTxt)} · ${brandTxt} · Burning Money ${dollars(N.burn)} on ${cnt(N.burnN)} term row${N.burnN === 1 ? '' : 's'}`
       : `Search Term Analysis · ${F.st === 'failed' ? 'not available' : 'loading its figures…'} · ${brandTxt}`;
     // --- the Recommendation's own figure, under its own name and window ---
     const tp = c.brands.map(b => (HS.terms || {})[b] || {}).find(p => p.to);
@@ -1033,9 +1033,9 @@ const ADSH = (() => {
       + (f.id === 'oosSpend' && pzCan() ? '<button type="button" class="adt-sk-pause" title="Lists the out-of-stock product ads behind this figure, by campaign, to pause them (admins only). Never a whole campaign.">Pause these</button>' : '')).join('')
       + (waiting ? '<span class="adt-sk-wait">still adding up…</span>' : '');
     el.innerHTML = `<div class="adt-sk-row"><div class="adt-sk-main" role="button" tabindex="0" data-go="list">`
-      + `<span class="adt-sk-l">Money at stake${skScope}<span class="adt-sk-per" title="Search Term Analysis's settled 30 days: days 8 to 37 ago, so every sale is in">30 days, settled</span><span class="adx-i" title="${esc(tip)}">i</span></span>`
+      + `<span class="adt-sk-l">Potential Budget Recovery${skScope}<span class="adt-sk-per" title="Search Term Analysis's 30 days: days 8 to 37 ago, so every sale is in">30 days, final figures</span><span class="adx-i" title="${esc(tip)}">i</span></span>`
       + `<span class="adt-sk-vw">${big}</span><span class="adt-sk-sub" title="${esc(sub.replace(/<[^>]+>/g, ''))}">${N ? 'From Search Term Analysis' : sub}</span></div>`
-      + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="Named by the suggestions below · ${esc(recWin)}. What the Recommendation's suggestions below name as waste, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window.">Named below · last 30 days: ${rec}</span>${chips}</div></div>${asOfHtml(c)}`;
+      + `<div class="adt-sk-chips"><span class="adt-sk-rec" title="By the suggestions below · ${esc(recWin)}. The ad spend the Recommendation's suggestions below name as waste, by kind, each campaign counted once (to every suggestion added up), over the nightly 30-day figures — not Search Term Analysis's measure or window.">Spend by Opportunity · last 30 days: ${rec}</span>${chips}</div></div>${asOfHtml(c)}`;
     if (!el.dataset.wired) {
       el.dataset.wired = '1';
       const go = id => {
@@ -1155,11 +1155,11 @@ const ADSH = (() => {
   }
   // the lock Search Term Analysis's locked Apply buttons carry (.sta-mf button svg.sta-lock)
   const PZ_LOCK = '<svg class="sta-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-  const PZ_WK_TIP = 'The whole product\'s (ASIN\'s) ad spend in the last full week, all its campaigns, as the suggestion shows it';
+  const PZ_WK_TIP = 'The whole product\'s (ASIN\'s) ad spend last week (Sunday to Saturday), all its campaigns, as the suggestion shows it';
   function pzTable(M) {
     const asin = a => (a && typeof pkAsinLink === 'function' ? pkAsinLink(a) : esc(a || '—'));
     const head = `<thead><tr><th>SKU</th><th>ASIN</th><th>Ad group</th><th class="num">Ad spend, 30 days</th>`
-      + `<th class="num" title="${esc(PZ_WK_TIP)}">Last full week${M.wkTxt ? `<small>${esc(M.wkTxt)}</small>` : ''}</th></tr></thead>`;
+      + `<th class="num" title="${esc(PZ_WK_TIP)}">Last week${M.wkTxt ? `<small>${esc(M.wkTxt)}</small>` : ''}</th></tr></thead>`;
     const body = M.camps.map(c => {
       const n = new Set(c.ads.map(a => a.sku)).size;
       return `<tr class="adp-camp" data-k="${esc(c.k)}"><td colspan="3"><b>${esc(c.cn || '—')}</b><small>${esc(BRAND_NAME[c.brand] || c.brand)} · ${cnt(n)} out-of-stock ${plural(n, 'SKU')}</small></td>`
@@ -1272,7 +1272,7 @@ const ADSH = (() => {
     if (!quiet) { try { if (b && !b.disabled) b.focus(); } catch (e) { /* not on screen */ } }
   }
   const pzWhy = a => `Advertising Overview · Out of stock, still spending: FBA stock 0, yet this product ad spent ${dollars(a.sp)} in 30 days`
-    + (a.wk > 0 ? ` (the product ${dollars(a.wk)} in the last full week)` : '') + '.';
+    + (a.wk > 0 ? ` (the product ${dollars(a.wk)} last week)` : '') + '.';
   // Confirmed: the switches are read again, then ONLY the page kit's shared Apply path (one review item per product ad).
   async function pzGo() {
     const go = PZ.conf;
@@ -1390,7 +1390,7 @@ const ADSH = (() => {
       + (wait.length ? '<span class="adh-skel adh-skel-s"></span>' : '');
     // --- the top suggestion, in one line, on the bar itself (or the data note, when there is nothing to suggest) ---
     const top = found[0];
-    const urgent = top ? `<span class="adh-urg adh-${top.sev}"><span class="adh-urgl">Top suggestion</span><span class="adh-urga">${top.act}</span></span>`
+    const urgent = top ? `<span class="adh-urg adh-${top.sev}"><span class="adh-urgl">Top Recommendation</span><span class="adh-urga">${top.act}</span></span>`
       : wait.length ? '<span class="adh-urg adh-wait"><span class="adh-skel adh-skel-w"></span></span>'
       : notes.length ? `<span class="adh-urg adh-high"><span class="adh-urgl">Data note</span><span class="adh-urga">${esc(notes[0].text)}</span></span>`
       : '<span class="adh-urg adh-ok"><span class="adh-urgl">All clear</span><span class="adh-urga">Nothing to suggest for the last 30 days.</span></span>';
@@ -1753,7 +1753,7 @@ function adshXlSpec() {
     totals.push(['Recommendation · suggestions', R.found.length, 'int'], ['Recommendation · checks passed', R.passed, 'int']);
     R.found.forEach(f => { if (f.money && f.money.v != null) totals.push([`Recommendation · ${f.title} · ${f.money.l}`, f.money.v, 'money']); });
     if (R.found.length) totals.push(['Money named by the suggestions (each campaign once)', R.stake.lo, 'money'], ['Money named by the suggestions (every suggestion added up)', R.stake.hi, 'money']);
-    if (R.sta) totals.push([`Money at stake · Search Term Analysis (${R.sta.win}${R.sta.from ? `, ${R.sta.from} to ${R.sta.to}` : ''})`, R.sta.stake, 'money']);
+    if (R.sta) totals.push([`Potential Budget Recovery · Search Term Analysis (${R.sta.win}${R.sta.from ? `, ${R.sta.from} to ${R.sta.to}` : ''})`, R.sta.stake, 'money']);
   }
   const from = per[0].from, to = per[per.length - 1].to;
   const adNote = !TREND.adFrom ? 'no ad figures pulled yet' : covered.length === keys.length ? `ad figures ${TREND.adFrom} to ${TREND.adTo}`
@@ -1763,7 +1763,7 @@ function adshXlSpec() {
     winNote: `${tSpanName(keys.length)}, by ${T_GRAN} · ${adNote} · Campaign performance and Recommendation: the nightly 30 days${R && R.win ? ` (${R.win.from} to ${R.win.to})` : ''}`,
     sources: [['Sales (daily store)', TREND.at || ''], ['Ad figures (daily store)', TREND.adFrom ? `${TREND.adFrom} to ${TREND.adTo}` : ''],
       ['Campaign figures (30 days)', X ? X.at : '']].concat(R ? R.sources : []),
-    filters: [['Brand', BRAND_NAME[bv] || 'Both brands'], ['Period', T_GRAN], ['Stretch', tSpanName(keys.length)], ['Compared with', tCmpList().find(x => x[0] === tCmp())[1].toLowerCase()],
+    filters: [['Brand', BRAND_NAME[bv] || 'Both brands'], ['Period', T_GRAN], ['Stretch', tSpanName(keys.length)], ['Compared with', tCmpSaid(tCmpList().find(x => x[0] === tCmp())[1])],
       ['Campaign performance', X && X.only ? `only the ${camps.length} campaigns from ${X.only}` : '']],
     totals,
     note: (X && X.st === 'ready' && X.shown < camps.length ? `Campaign performance lists ${X.shown} of these ${camps.length} campaigns so far ("Show more" lists more); the file has every one. ` : '')

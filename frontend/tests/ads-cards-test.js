@@ -111,7 +111,7 @@ const over = (C, r) => { C.run(`$('paneTrends').classList.remove('hide'); tRange
   const kinds = C.run('Object.keys(TDY_KINDS).join()').split(',');
   C.run(`TDY.T = { list: ${list(5)}.map((x, i) => Object.assign(x, { id: Object.keys(TDY_KINDS)[i] })), stake: 0 }; TDY.st = 'ready'; TDY.brand = 'ALL'; OVC.asked = 'in';`);
   const E = over(C, '7'), h = E.tFirst.innerHTML;
-  same('Do first: four actions of Today\'s list in its order, with their money, "4 of 5" and the way to Today', [(h.match(/class="ovf-a"/g) || []).length, [...h.matchAll(/class="ovf-v">([^<]*)</g)].map(m => m[1]), /4 of 5/.test(h), /href="#today"[^>]*>Open Today</.test(h)],
+  same('Actions at a Glance: four actions of Today\'s list in its order, with their money, "4 of 5" and the way to Today', [(h.match(/class="ovf-a"/g) || []).length, [...h.matchAll(/class="ovf-v">([^<]*)</g)].map(m => m[1]), /4 of 5/.test(h), /href="#today"[^>]*>Open Today</.test(h)],
     [4, ['$5,000', '$4,100', '$3,200', '$2,300'], true, true]);
   ok('…each line starts with what to do', [...h.matchAll(/class="ovf-t"><b>([^<]*)</g)].every((m, i) => m[1].length > 5 && /\d/.test(m[1])), [kinds.slice(0, 4), h.slice(0, 200)]);
   C.run(`TDY.T.list = []; ovcFirstAgain();`);

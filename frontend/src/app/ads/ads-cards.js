@@ -2,7 +2,7 @@
  * Screen: Overview (tab 'trends', pane paneTrends), under the boxes and Money at stake:
  *   SALES BY DAY  (tDays)   one chart of 14 days up to the last day on screen: each day's sales in two parts, through ads and without, and
  *                           the ad spend as a line over them. The days picked above are lit when they are fewer than the 14.
- *   DO FIRST      (tFirst)  the first four actions of the Today page, with their money, and "Open Today". For whoever may open Today.
+ *   ACTIONS AT A GLANCE (tFirst)  the first four actions of the Today page, with their money, and "Open Today". For whoever may open Today.
  *   AD TYPES      (tTypes)  Sponsored Products, Brands and Display apart, for the dates picked: ad spend, its share, ad sales, ACoS against the
  *                           good range, each against the same days before. The Overview adds the three up; most other pages count only
  *                           Sponsored Products, so this card says where the difference is.
@@ -19,7 +19,9 @@
 if (typeof ADS_PARTS !== 'undefined') ADS_PARTS.trends.push('tDays', 'tFirst', 'tTypes');   // emptied with the Overview when it is left (ads/ads-leave.js)
 if (typeof PK_PAGES !== 'undefined' && PK_PAGES.trends) {
   PK_PAGES.trends.how += ' Sales by day: the days up to the last one picked; sales without ads are all sales less the sales Amazon credits to ads, and a day whose ad figures are not in is drawn whole. '
-    + 'Do first is the start of the Today page. Ad types adds up the days that have every brand\'s report, each type as Amazon counts its sales. The mark on the ACoS line stands between 0 and 60%, with the good range, 25 to 35%, shaded.';
+    + 'Actions at a Glance is the start of the Today page. Ad types adds up the days that have every brand\'s report, each type as Amazon counts its sales. The mark on the ACoS line stands between 0 and 60%, with the good range, 25 to 35%, shaded.';
+  // the kit's own sentence, in this page's words (the kit is every page's, so it is said here and not there)
+  PK_PAGES.trends.how = PK_PAGES.trends.how.replace('Money at stake is Search Term Analysis\'s figure for the same settled days', 'Potential Budget Recovery is Search Term Analysis\'s figure for the same 30 days, final figures');
 }
 
 /* ---------- the two bars ---------- */
@@ -139,7 +141,7 @@ function ovcPlot(el, M, lit) {
   });
 }
 
-/* ---------- do first ---------- */
+/* ---------- actions at a glance ---------- */
 // The first actions to do: { list: [{ id, n, v, tags }], of: how many Today has (null: not known), when: whose list it is } or null while
 // nothing is ready. The Today page's own list first, so both pages say the same.
 function ovcFirstOf(pick) {
@@ -172,7 +174,7 @@ function ovcFirst(el) {
     return `<li><a class="ovf-a" href="${to}" title="${adsEsc(`${K.s}${x.v >= 0.5 ? ` · ${staMoney0(x.v)} ${K.l}` : ''}`)}"><span class="ovf-ic is-${K.g}">${tdyIc(K.ic)}</span>`
       + `<span class="ovf-t"><b>${adsEsc(ovcFirstName(K, x.n))}</b><small>${adsEsc(sub)}</small></span><span class="ovf-v">${x.v >= 0.5 ? staMoney0(x.v) : ''}</span></a></li>`;
   };
-  const html = `<div class="ovc-h"><h3 class="ui-card-title">Do first</h3></div>`
+  const html = `<div class="ovc-h"><h3 class="ui-card-title">Actions at a Glance</h3></div>`
     + (!F ? `<ul class="ovf" aria-busy="true">${'<li><span class="ovf-a"><span class="ovf-ic"></span><span class="ovf-t"><span class="adh-skel"></span></span></span></li>'.repeat(4)}</ul>`
       : list.length ? `<ul class="ovf">${list.map(row).join('')}</ul>` : '<p class="ovf-none">Nothing to do in the ads right now.</p>')
     + `<div class="ovf-f"><span>${F && F.of > list.length ? `${list.length} of ${F.of}` : ''}</span><a class="adt-sk-see" href="${to}"${F && F.when ? ` title="${adsEsc(F.when.charAt(0).toUpperCase() + F.when.slice(1))}"` : ''}>Open Today</a></div>`;

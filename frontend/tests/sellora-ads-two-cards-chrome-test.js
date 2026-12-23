@@ -57,7 +57,7 @@ let H = null;
   let b = await box(), s = await see();
   ok('two cards side by side, the same width and height, above the boxes and the table', b.length === 2 && b[0].p === 'term' && b[0].y === b[1].y && b[0].h === b[1].h && Math.abs(b[0].w - b[1].w) <= 1 && b[1].x > b[0].x + b[0].w
     && await ev(`document.getElementById('stParts').getBoundingClientRect().bottom < document.getElementById('stBoxes').getBoundingClientRect().top`), b);
-  ok('five figures each, none cut off', b.every(c => c.figs.length === 5 && c.figs.every(f => !f.cut && f.v)) && b[0].figs.map(f => f.k).join('|') === 'Ad spend|Ad sales|ACoS|Orders|Money at stake' && b[1].figs.map(f => f.k).join('|') === 'Ad spend|Ad sales|ACoS|Orders|Clicks', b.map(c => c.figs));
+  ok('five figures each, none cut off', b.every(c => c.figs.length === 5 && c.figs.every(f => !f.cut && f.v)) && b[0].figs.map(f => f.k).join('|') === 'Ad spend|Ad sales|ACoS|Orders|Potential Budget Recovery' && b[1].figs.map(f => f.k).join('|') === 'Ad spend|Ad sales|ACoS|Orders|Clicks', b.map(c => c.figs));
   ok('Search terms is open first: its tabs, its boxes, its table', s.on === 'term' && s.pressed === 'true,false' && s.tabs === 'burn,scale,paths,all,cp' && s.boxes === 'burn,scale,paths,rl' && /^Search term/.test(s.first) && /Branded/.test(s.line), s);
   await shot('two-cards-terms-light', true);
 

@@ -11,7 +11,7 @@
  *                                sale, or spend above what break-even — or the target, or the 100% loss line, or the brand-term
  *                                limit — allows), with its count of term rows and its split by next step. Search Term Analysis's
  *                                box, its chips and Plan my moves' first line read it; a plan move is worth its share of it.
- *   Money at stake (staStake)    what Burning money and Competing paths would save, each search term counted once (the larger
+ *   Money at stake (staStake)    on screen "Potential Budget Recovery" (the names of Vishesh's photo, 23 Dec 2026): what Burning money and Competing paths would save, each search term counted once (the larger
  *                                of its burned money and its overlap cost); overlap against a PROVISIONAL lead apart (prov).
  *   Small-term spend (staSmall)  the search terms under 3 clicks with no order, which the backend keeps only as a total per
  *                                brand: their spend and count, never judged (no clicks per campaign), never in Burning money.
@@ -136,7 +136,7 @@ function staSmall(L) {
 }
 
 /* ---------- the window and its dates ---------- */
-// The data window as one short phrase for the status line: "settled 14 Oct – 12 Nov · last 7 days 13 – 19 Nov", or the
+// The data window as one short phrase for the status line: "final figures 14 Oct – 12 Nov · last 7 days 13 – 19 Nov", or the
 // 30-day fallback. M: a model (its brands and what each one has).
 // Another window: "last 7 days 16 – 22 Nov · sales still coming in", "14 days 2 – 15 Nov".
 function staWindowTxt(M) {
@@ -148,7 +148,7 @@ function staWindowTxt(M) {
   }
   if (!M.settled) return 'last 30 days';
   const rw = ST.rec ? M.brands.map(b => ST.rec.d && ST.rec.d[b]).find(y => y && y.from) || ST.rec : null;
-  return 'settled' + (x.from ? ' ' + staRange(x.from, x.to) : '') + ' (30 days)' + (rw && rw.from ? ' · last 7 days ' + staRange(rw.from, rw.to) : '');
+  return 'final figures' + (x.from ? ' ' + staRange(x.from, x.to) : '') + ' (30 days)' + (rw && rw.from ? ' · last 7 days ' + staRange(rw.from, rw.to) : '');
 }
 /* ---------- a money tile's window and scope, and why two figures differ (Stage 4) ---------- */
 // The page kit's pieces (core/page-kit.js, first on the page), the loading screen (ads/ads-loading.js) and the dates in words
@@ -156,14 +156,20 @@ function staWindowTxt(M) {
 function adsKit(f) {
   try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^(pk|adsLoad|adsWhen|adsDays|adsFinal|adsFresh|tdy|crd|adsRange|adsSaleBar|ovc|acal|smt|rsl)\w* is not defined/.test(e.message)) return ''; throw e; }
 }
-// A model's window in a tile's words: "settled 14 Oct–12 Nov" (30 days, days 8–37), "calendar 23–29 Nov" (7 days, sales still
-// coming in), "settled 2–15 Nov" (14 or 60 days whose last day is 8+ days back), "last 30 days" (no dates known).
+// The page kit's words for a window (pkWinTxt) as the Advertising pages say them: "settled" is "final figures 14 Oct–12 Nov", and
+// "calendar" goes, "23–29 Nov".
+const adsWinTxt = (kind, from, to) => pkWinTxt(kind === 'settled' ? 'final figures' : kind === 'calendar' ? '' : kind, from, to);
+// The two chips beside Potential Budget Recovery (the page kit's pkStakeChips): "+ $X to confirm", overlap cost against a lead path no unit cost
+// or target proves profitable yet, and "+ $Y not judged", the small terms.
+const adsStakeChips = (prov, small) => String(adsKit(() => pkStakeChips(prov, small, { provTip: 'To confirm: overlap cost against a lead path that no unit cost or target ACoS proves profitable yet. Set one of them to confirm it.' })) || '').replace(/ provisional<\/span>/, ' to confirm</span>');
+// A model's window in a tile's words: "final figures 14 Oct–12 Nov" (30 days, days 8–37), "23–29 Nov" (7 days, sales still
+// coming in), "final figures 2–15 Nov" (14 or 60 days whose last day is 8+ days back), "last 30 days" (no dates known).
 function adsWinWords(M) {
   const W = adsWinOf(M), k = M.win || '30';
-  if (!W.from) return k === '30' ? (M.settled ? 'settled' : 'last 30 days') : staWinDef(k).t;
-  return pkWinTxt(k === '30' ? (M.settled ? 'settled' : 'calendar') : pkWinKind(W.to), W.from, W.to);
+  if (!W.from) return k === '30' ? (M.settled ? 'final figures' : 'last 30 days') : staWinDef(k).t;
+  return adsWinTxt(k === '30' ? (M.settled ? 'settled' : 'calendar') : pkWinKind(W.to), W.from, W.to);
 }
-// The tag after a money tile's label: " · settled 14 Oct–12 Nov · both brands" (more: a last part, e.g. "filtered").
+// The tag after a money tile's label: " · final figures 14 Oct–12 Nov · both brands" (more: a last part, e.g. "filtered").
 const adsScope = (M, more) => adsKit(() => pkScope(adsWinWords(M), pkBrandsTxt(M.brands), more));
 // The small terms' spend of a model's brands (fewer than 3 clicks and no order: kept as a total per brand, not judged yet).
 const adsSmallSp = M => M.brands.reduce((t, b) => t + ((M.have[b] || {}).dropSpend || 0), 0);
@@ -177,10 +183,10 @@ function adsBurnWhyHtml(pick) {
   const B = staBurnSum(M.rows.filter(r => r.cat === 'burn'));
   const G = typeof ngWasteFig === 'function' ? ngWasteFig(pick) : null;
   const dim = t => ` <span class="pk-dim">(${t})</span>`;
-  const rows = [['Search Term Analysis · Burning money', staMoney0(B.sp) + dim(`${staInt(B.n)} term row${B.n === 1 ? '' : 's'}`),
+  const rows = [['Search Term Analysis · Burning Money', staMoney0(B.sp) + dim(`${staInt(B.n)} term row${B.n === 1 ? '' : 's'}`),
     'only the part of a term row\'s spend that bought nothing: all of it where there was no sale, else what sits above break-even, the target ACoS or the brand limit. Judged term by term, in each ad group.']];
-  if (G) rows.push(['N-Gram · Waste patterns', staMoney0(G.sp) + dim(`${staInt(G.n)} search term${G.n === 1 ? '' : 's'}, ${staInt(G.pats)} pattern${G.pats === 1 ? '' : 's'}`),
-    'the WHOLE spend of every listed search term holding a word or phrase classed Waste (no sale on it across many terms, or over break-even), its sales included, each term counted once.']);
+  if (G) rows.push(['N-Gram · Burning Money', staMoney0(G.sp) + dim(`${staInt(G.n)} search term${G.n === 1 ? '' : 's'}, ${staInt(G.pats)} pattern${G.pats === 1 ? '' : 's'}`),
+    'the WHOLE spend of every listed search term holding a word or phrase in it (no sale on it across many terms, or over break-even), its sales included, each term counted once.']);
   return pkWhyHtml(rows, `${staEsc(adsWinWords(M))} · ${staEsc(pkBrandsTxt(M.brands))}, before each page's own filters. The same search-term report and window: N-Gram's is larger because it counts a term's whole spend and judges words across terms, not the part beyond break-even of each term. `
     + `Neither counts the small terms (${staMoney0(adsSmallSp(M))}, not judged yet).`);
 }
@@ -195,7 +201,7 @@ function adsOosWhyHtml() {
   const dim = t => ` <span class="pk-dim">(${t})</span>`;
   return pkWhyHtml([
     ['Overview · Out of stock, still spending', O ? staMoney0(O.v) + dim(`${staInt(O.n)} SKU${O.n === 1 ? '' : 's'}, ${staEsc(pkBrandsTxt(O.brands))}`) : '<span class="pk-dim">not worked out yet: open the Overview</span>',
-      'money <b>already spent</b>: the last 30 days\' ad spend (the nightly ad-group figures) of running ads on SKUs whose FBA stock is 0 now and which still spent in the last full week. Per SKU, the whole 30 days, whatever day the stock ran out.'],
+      'money <b>already spent</b>: the last 30 days\' ad spend (the nightly ad-group figures) of running ads on SKUs whose FBA stock is 0 now and which still spent last week. Per SKU, the whole 30 days, whatever day the stock ran out.'],
     ['Inventory Guard · Spend at risk, 7 days', G ? staMoney0(G.boxes.risk) + dim(`${staInt(G.boxes.riskN)} product${G.boxes.riskN === 1 ? '' : 's'}, ${staEsc(staBrandName(G.b))}`) : '<span class="pk-dim">not worked out yet: open Inventory Guard</span>',
       'money <b>about to be spent</b>: each product\'s ad spend of the last 7 days ÷ 7 × the days it will be out of stock in the next 7 (all 7 when it is out now, fewer when its cover runs out during the week). Per product (ASIN), at the stock read last.'],
   ], 'One looks back 30 days, the other 7 days ahead; one counts the SKUs out now, the other also the products running out this week, and Inventory Guard shows one brand at a time. Pausing the ads of the products out of stock lowers both.');
@@ -205,7 +211,7 @@ function adsOosWhyHtml() {
 function adsWinOf(M) {
   const x = M.brands.map(b => M.have[b]).find(y => y && y.from) || {};
   return { from: x.from || '', to: x.to || '', settled: !!M.settled,
-    win: M.win && M.win !== '30' ? staWinDef(M.win).t : M.settled ? 'settled, days 8–37' : 'last 30 days (the settled report is missing)' };
+    win: M.win && M.win !== '30' ? staWinDef(M.win).t : M.settled ? 'final figures, days 8–37' : 'last 30 days (the final figures are missing)' };
 }
 
 /* ---------- Search Term Analysis's figures for the other pages ---------- */
@@ -229,7 +235,7 @@ function staNumbers(pick) {
   const W = adsWinOf(M);
   // small: the small terms' spend (not judged yet), said beside Money at stake (Stage 4).
   ADS_FIG = { key, v: { stake: S.firm, prov: S.prov, burn: B.sp, burnN: B.n, from: W.from, to: W.to, settled: W.settled, small: adsSmallSp(M),
-    win: M.settled ? 'settled, days 8–37' : 'last 30 days (the settled report is missing)', tot: adsBrandTotals(M), brands: M.brands.slice() } };
+    win: M.settled ? 'final figures, days 8–37' : 'last 30 days (the final figures are missing)', tot: adsBrandTotals(M), brands: M.brands.slice() } };
   return ADS_FIG.v;
 }
 
@@ -340,11 +346,11 @@ function adsFigLine(pick) {
   try { N = staNumbers(pick); } catch (e) { return ''; }
   const days = N.from ? `${tDayTxt(N.from)} – ${tDayTxt(N.to)}` : '';
   const spend = N.brands.map(b => `${adsEsc(adsBrandName(b))} ${adsMoney((N.tot[b] || {}).sp)}`).join(' · ');
-  return `<span class="ads-asof-f" title="Search Term Analysis's figures, the same on every Ads page: its 30-day window (settled: days 8 to 37 ago, every sale in), Money at stake and Burning money as that page counts them, and each brand's Sponsored Products ad spend over those days.">`
+  return `<span class="ads-asof-f" title="Search Term Analysis's figures, the same on every Ads page: its 30 days with final figures (days 8 to 37 ago, every sale in), Potential Budget Recovery and Burning Money as that page counts them, and each brand's Sponsored Products ad spend over those days.">`
     + `<em>Search terms</em> ${adsEsc(N.win)} · <b class="ads-asof-days">${adsEsc(days)}</b>`
-    + ` · Money at stake <b class="ads-asof-stake">${adsMoney(N.stake)}</b>`
+    + ` · Potential Budget Recovery <b class="ads-asof-stake">${adsMoney(N.stake)}</b>`
     + (N.small >= 1 ? ` <span class="ads-asof-small" title="Search terms with fewer than 3 clicks and no order: the backend keeps them only as a total per brand, so no verdict can be drawn for them yet.">+ ${adsMoney(N.small)} in small terms not judged yet</span>` : '')
-    + ` · Burning money <b class="ads-asof-burn">${adsMoney(N.burn)}</b> on ${N.burnN.toLocaleString('en-US')} ${N.burnN === 1 ? 'term row' : ADS_UNITS.rows}`
+    + ` · Burning Money <b class="ads-asof-burn">${adsMoney(N.burn)}</b> on ${N.burnN.toLocaleString('en-US')} ${N.burnN === 1 ? 'term row' : ADS_UNITS.rows}`
     + ` · ad spend <b class="ads-asof-tot">${spend}</b></span>`;
 }
 // The bar for some brands ('SP' / 'CPC'), and the brand pick its shared figures are for ('ALL', 'SP', 'CPC').

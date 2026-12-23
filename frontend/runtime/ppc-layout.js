@@ -302,13 +302,13 @@
     return row;
   }
   // A button's days, shorter: "calendar 15 Dec–21 Dec" → "15–21 Dec" ("settled" goes too: the words beside the buttons say "final
-  // figures"). The page's words stay in the button's tip.
+  // figures"). The button's tip has them whole: "Final figures, 16 Nov–15 Dec".
   function dayWords(row) {
     qa('.segbtn small', row).forEach(s => {
       const b = s.closest('.segbtn'), t = words(s);
       const d = t.replace(/^(calendar|settled)\s+/i, '').replace(/(^|\s)(\d{1,2}) ([A-Z][a-z]{2})–(\d{1,2}) \3$/, '$1$2–$4 $3');
       if (d === t) return;
-      if (!b.title) b.title = t.charAt(0).toUpperCase() + t.slice(1);
+      if (!b.title) b.title = t.replace(/^calendar\s+/i, '').replace(/^settled\s+/i, 'Final figures, ');
       setText(s, d);
     });
   }

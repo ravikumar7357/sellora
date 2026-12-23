@@ -141,7 +141,7 @@ let H = null;
   ok('"Try again": the loading screen at once, not the old error', a.on && !a.bad && !a.note, JSON.stringify(a));
   await gone('ngram');
   await sleep(300);
-  ok('…and then the page draws', /Waste patterns/.test((await state('ngram')).text));
+  ok('…and then the page draws', /Burning Money/.test((await state('ngram')).text));
   // Every other page, every read failing: the loading screen must never stay up.
   for (const [t, , name] of PAGES.filter(p => p[0] !== 'ngram')) {
     await fresh(() => 60, 0);
