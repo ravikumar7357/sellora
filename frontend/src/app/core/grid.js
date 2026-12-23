@@ -29,7 +29,7 @@ const PKG_OFF_KEY = 'sellora.grid';         // 'off': every table as the page dr
 const PKG_H = { compact: 36, comfortable: 40 };
 // o.fit (the Advertising pages' new look, 23 Dec 2026): the columns share the table's own width, so nothing is pushed off to the side, and a
 // row is 54 px, room for two lines. Every other page's tables are as before.
-const PKG_FIT = { row: 54, name: 200, act: 170, text: 120, num: 80 };
+const PKG_FIT = { row: 54, name: 190, act: 210, text: 150, num: 84 };
 const pkgRowH = G => (G && G.o && G.o.fit ? PKG_FIT.row : PKG_H[pkGridRowsMode()]);
 // Tables that keep the page's own drawing: Campaigns (UI 5) is its own drill-down table, with its own totals, sort
 // buttons and 500-row pages, and its links are clicked in place.
@@ -426,8 +426,9 @@ function pkgOptions(G, heads, hc, order, hidden, lead, mode, hasTot) {
     if (hasTot) { col.bottomCalc = () => (G.tot && G.tot[ci] != null ? G.tot[ci] : ''); col.bottomCalcFormatter = cell => { cell.getElement().dataset.l = heads[ci]; return cell.getValue() || ''; }; }
     if (G.o.fit) {
       const tick = pos < lead && !heads[ci], name = pos < lead && !tick, a = act.includes(ci);
-      col.minWidth = tick ? 40 : name ? PKG_FIT.name : num ? PKG_FIT.num : a && heads[ci] !== 'Open' ? PKG_FIT.act : heads[ci] === 'Open' ? 80 : PKG_FIT.text;
-      if (tick) col.maxWidth = 40; else delete col.maxWidth;
+      const open = heads[ci] === 'Open';   // PPC History's: one short button
+      col.minWidth = tick ? 40 : open ? 80 : name ? PKG_FIT.name : num ? PKG_FIT.num : a ? PKG_FIT.act : PKG_FIT.text;
+      if (tick) col.maxWidth = 40; else if (open) col.maxWidth = 100; else delete col.maxWidth;
       col.widthGrow = name || (a && !num) ? 3 : num ? 1 : 2;
     }
     return col;

@@ -151,7 +151,7 @@
     yoy: {
       card: '#paneYoy > .pk-controls', brand: ['#yoyBrand'],
       dates: ['#yoyPeriod', '#yoyPick', '#yoyDayBox'], when: '#yoyWhen',
-      inline: ['#yoyMode'], actions: ['#yoyRefresh'], menu: ['#yoyXl'], under: ['#yoyMsg'],
+      inline: ['#yoyMode'], menu: ['#yoyRefresh', '#yoyXl'], under: ['#yoyMsg'],
       // no channel toggle, so no filters drawer (no Shopify: 19 Dec 2026, Vansh — a deliberate change)
       notes: ['#yoyPnote', '#yoyAdsNote', '#paneYoy .sd-panel > .yoy-note'], msgs: ['#paneYoy .yoy-sec-sub'], legends: ['#paneYoy .yoy-legend'],
       busy: ['#yoyRefresh', '#yoyMsg'], values: ['#paneYoy .sd-card .val', '#paneYoy .sd-card .sub'],
@@ -1350,6 +1350,18 @@
     toggle(b, 'is-none', !out);
   }
 
+  // 18b. a phone: the page's own small tables as cards, each figure under its column's name (the CSS lays them out)
+  const CARDS = '#campsTable, #budTable, #plcTable, #plcWorst';
+  function phoneCards(pane) {
+    const on = phone();
+    qa(CARDS, pane).forEach(t => {
+      toggle(t, 'sx-cards', on);
+      if (!on || !t.tHead) return;
+      const names = qa('thead tr:last-child > th', t).map(h => words(h).replace(/\s*[▲▼↑↓]\s*/g, ' ').replace(/ good: .*$/, '').trim());
+      qa('tbody > tr, tfoot > tr', t).forEach(r => { if (r.cells.length === names.length) [...r.cells].forEach((c, i) => { if (i && !c.dataset.l) c.dataset.l = names[i]; }); });
+    });
+  }
+
   /* ---------------------------------------------------------------- 7. test leftovers */
   const soonMarks = root => qa('.pk-roff, .segbtn[disabled]', root).forEach(b => {
     const sm = words(q('small', b));
@@ -1556,6 +1568,7 @@
       notJudged(pane);
       scopes(pane);
       if (t === 'trends') stakeFit();
+      phoneCards(pane);
       toHelp(t, pane);
       helpAgain(t, pane);
       skeletons(t, pane);
