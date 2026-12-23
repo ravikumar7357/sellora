@@ -517,7 +517,7 @@ function renderInvGuard() {
   if (!S.stock[b]) { $('igFilters').innerHTML = ''; $('igMain').innerHTML = igEmptyHtml(S); igActBar(); return; }
   $('igFilters').innerHTML = igFiltersHtml(M);
   $('igMain').innerHTML = igBoxesHtml(M) + igLostHtml(M) + igCardsHtml(M) + igForecastHtml(M) + igTableHtml(M, S);
-  if (typeof pkTableKit === 'function') pkTableKit('igTable', { page: 'invguard', act: true, picker: 'igCols' });   // Stage 6: the table's frame
+  if (typeof pkTableKit === 'function') pkTableKit('igTable', { page: 'invguard', fit: true, act: true, picker: 'igCols' });   // Stage 6: the table's frame
   igActBar();
 }
 /* ---------- Both brands (Stage 5) ----------
@@ -543,7 +543,7 @@ function igRenderBoth(S) {
   $('igFilters').innerHTML = IG_M ? igFiltersHtml(IG_M) : '';
   $('igMain').innerHTML = '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
     + 'Each brand\'s ads change in its own account: a button, a tick or a product\'s details opens that brand.</div>' + parts.join('');
-  if (typeof pkTableKit === 'function') ['SP', 'CPC'].forEach(x => pkTableKit('igTable' + x, { page: 'invguard', act: true, picker: 'igCols' + x }));
+  if (typeof pkTableKit === 'function') ['SP', 'CPC'].forEach(x => pkTableKit('igTable' + x, { page: 'invguard', fit: true, act: true, picker: 'igCols' + x }));
   igActBar();
 }
 // The two brands' models as one, for the filter row's counts, the CSV and Download Excel: products, cards and the next 14 days

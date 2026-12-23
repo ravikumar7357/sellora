@@ -64,7 +64,7 @@ let H = null;
     const v = getComputedStyle(document.querySelector('#tBoxes .adx-v>b')), l = getComputedStyle(document.querySelector('#tBoxes .adx-l'));
     return { all: all.length, n: b.length, first, rows: new Set(tops).size, big: parseFloat(v.fontSize), weight: Number(v.fontWeight), label: parseFloat(l.fontSize) }; })()`);
   ok('six tiles in one row; four more under More', tiles.all === 10 && tiles.n === 6 && tiles.first === 6 && tiles.rows === 1, JSON.stringify(tiles));
-  ok('…each a 12 px label and a number about 28 px, bold', tiles.label === 12 && tiles.big >= 26 && tiles.big <= 30 && tiles.weight >= 600, JSON.stringify(tiles));
+  ok('…each a 13 px label and a number about 28 px, bold', tiles.label === 13 && tiles.big >= 26 && tiles.big <= 30 && tiles.weight >= 600, JSON.stringify(tiles));
   // each sparkline in its tile's own colour (--c), as its 3 px band (22 Dec 2026, "a bit more colours")
   const sp = await ev(`[...document.querySelectorAll('#tBoxes .adx-box')].map(b => { const probe = document.createElement('i'); probe.style.color = 'var(--c)'; b.appendChild(probe); const want = getComputedStyle(probe).color; probe.remove();
     const s = getComputedStyle(b); return { k: b.dataset.k || 'sessions', want, band: /^100% 3px,/.test(s.backgroundSize) && s.backgroundImage.startsWith('linear-gradient(' + want + ', ' + want + ')'), got: [...new Set([...b.querySelectorAll('.adx-spark path:not(.adx-a)')].map(p => getComputedStyle(p).stroke))] }; })`);

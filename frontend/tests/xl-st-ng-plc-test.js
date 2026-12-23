@@ -712,7 +712,7 @@ console.log('== Stage 6: one page layout — Search Term Analysis, N-Gram, Place
 }
 {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app', 'ads', 'daypart.js'), 'utf8');
-  ok('Dayparting: the proposals table has an id and the frame after each draw (Change never hidden)', /<table id="dpPropTable" class="xl dp-prop">/.test(src) && /pkTableKit\('dpPropTable', \{ page: 'daypart', act: \['Change'\] \}\)/.test(src));
+  ok('Dayparting: the proposals table has an id and the frame after each draw (Change never hidden)', /<table id="dpPropTable" class="xl dp-prop">/.test(src) && /pkTableKit\('dpPropTable', \{ page: 'daypart', fit: true, act: \['Change'\] \}\)/.test(src));
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

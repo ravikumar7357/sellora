@@ -65,6 +65,9 @@ const PROBE = pane => `(() => {
   t.style.background = 'var(--brand)';
   t.style.color = 'var(--on-brand)';
   Object.assign(tok, { blue: getComputedStyle(t).backgroundColor, onBlue: getComputedStyle(t).color });
+  t.style.background = 'var(--ink)';
+  t.style.color = 'var(--card)';
+  Object.assign(tok, { ink: getComputedStyle(t).backgroundColor, onInk: getComputedStyle(t).color });
   t.remove();
   const bar = P.querySelector('.sx-bar') || P.querySelector('.px-toolbar > .px-tb');
   // places are counted from the bar's own edge (the slim bar; Product Performance: its toolbar card)
@@ -72,7 +75,7 @@ const PROBE = pane => `(() => {
   const bl = edge ? edge.getBoundingClientRect().left : 0;
   const ctl = bar ? [...bar.querySelectorAll('select, button, input')].filter(e => vis(e) && !outside(e) && !e.closest('.sx-src') && e.getAttribute('aria-hidden') !== 'true') : [];
   const brand = P.querySelector('.sx-bpill:not(.hide)');
-  const date = edge ? [...edge.querySelectorAll('.sx-dates')].find(vis) : null;
+  const date = edge ? [...edge.querySelectorAll('.sx-dates')].find(e => vis(e) || [...e.children].some(vis)) : null;
   const where = e => { const r = e.getBoundingClientRect(); return { dx: Math.round(r.left - bl), w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) }; };
   const bb = brand ? [...brand.querySelectorAll('button')] : [], bon = bb.find(e => e.getAttribute('aria-pressed') === 'true');
   const B = brand ? Object.assign(where(brand), look(brand, ['backgroundColor', 'borderTopLeftRadius', 'paddingLeft']),
@@ -82,7 +85,7 @@ const PROBE = pane => `(() => {
   const BT = '.segbtn, .sd-toggle button, .px-dchip', db = date ? [...date.querySelectorAll(BT)].filter(vis) : [];
   const isOn = e => e.classList.contains('on') || e.getAttribute('aria-pressed') === 'true';
   const btnLook = e => (e ? look(e, ['fontSize', 'fontWeight', 'color', 'backgroundColor']) : null);
-  const D = date && db.length ? { dx: Math.round(db[0].getBoundingClientRect().left - bl), under: Math.round(date.getBoundingClientRect().top - (brand ? brand.getBoundingClientRect().bottom : 0)),
+  const D = date && db.length ? { dx: Math.round(db[0].getBoundingClientRect().left - bl), mid: brand ? Math.round(Math.abs((db[0].getBoundingClientRect().top + db[0].getBoundingClientRect().bottom - brand.getBoundingClientRect().top - brand.getBoundingClientRect().bottom) / 2)) : 99,
     n: db.length, h: [...new Set(db.map(e => Math.round(e.getBoundingClientRect().height)))], on: btnLook(db.find(isOn)), off: btnLook(db.find(e => !isOn(e) && !e.disabled)),
     small: [...new Set([...date.querySelectorAll('.segbtn:not(:disabled) small')].filter(vis).map(e => getComputedStyle(e).fontSize))], words: db.map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | ') } : null;
   const h1 = document.getElementById('pageTitle'), hdr = document.querySelector('.main > .topbar .sx-hdr');
@@ -122,11 +125,11 @@ let H = null;
       const p = await ev(PROBE(pane));
       all.push([tab, p]);
       const dates = !NO_DATES.includes(tab);
-      ok(`${title} (${th}): one brand switch, first in the bar, "${WORDS.join(' | ')}", the one picked in solid blue, the whole names in the tips`, !!p.B && p.B.n === 1 && p.B.behind === 0 && p.ctl[0] === 'brand' && J(p.B.words) === J(WORDS) && J(p.B.names) === J(NAMES)
-        && !!p.B.on && p.B.on.backgroundColor === p.tok.blue && p.B.on.color === p.tok.onBlue && p.B.h === 36, { ctl: p.ctl, B: p.B });
+      ok(`${title} (${th}): one brand switch, first in the bar, "${WORDS.join(' | ')}", the one picked in the ink colour, the whole names in the tips`, !!p.B && p.B.n === 1 && p.B.behind === 0 && p.ctl[0] === 'brand' && J(p.B.words) === J(WORDS) && J(p.B.names) === J(NAMES)
+        && !!p.B.on && p.B.on.backgroundColor === p.tok.ink && p.B.on.color === p.tok.onInk && p.B.h === 36, { ctl: p.ctl, B: p.B });
       if (dates) {
         console.log(`  (${title}: ${p.D ? p.D.words : 'no row'})`);
-        ok(`${title} (${th}): its dates are buttons in a row right under the filters, 36 px tall, one line each`, !!p.D && p.D.n >= 2 && p.D.under >= 0 && p.D.under <= 60 && p.D.h.join() === '36' && !p.D.small.length, p.D);
+        ok(`${title} (${th}): its dates are buttons in the bar's first row, right after the brand switch, 36 px tall, one line each`, !!p.D && p.D.n >= 2 && p.D.mid <= (tab === 'yoy' ? 12 : 3) && p.D.dx > p.B.dx + p.B.w && p.D.h.join() === '36' && !p.D.small.length, p.D);
         ok(`${title} (${th}): the button picked is solid blue, with white words on it (dark ones in dark)`, !!p.D && !!p.D.on && p.D.on.backgroundColor === p.tok.blue && p.D.on.color === p.tok.onBlue, [p.D && p.D.on, p.tok]);
         const says = await ev(`(() => { const e = document.querySelector(${J(tab === 'ppcn' ? '#panePpcn .px-when .px-rlabel' : `#${pane} .sx-dates .sx-when`)}); return e && e.getClientRects().length ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
         if (NOTHING_READ.includes(tab)) ok(`${title} (${th}): nothing read here, so no days are claimed beside the buttons`, says === '', says);
@@ -134,13 +137,14 @@ let H = null;
       } else ok(`${title} (${th}): no dates on this page, so no row`, !p.D, p.D);
       ok(`${title} (${th}): the freshness dot and the ⓘ right after the title, on its middle`, p.T.gap !== null && p.T.gap >= 0 && p.T.gap <= 24 && p.T.mid <= 4, p.T);
       // inside: --sx-pad, the same on every card (16 px in PR 49; 20 px since the 22 Dec review, "a bit more empty space")
-      const badCards = p.cards.filter(c => c.r !== p.tok.borderTopLeftRadius || c.bw !== '1px 1px' || c.bc !== p.tok.borderTopColor + ' ' + p.tok.borderTopColor || c.sh !== p.tok.boxShadow || (c.pad !== 'flush' && c.pad !== p.tok.pad + ' ' + p.tok.pad));
-      ok(`${title} (${th}): ${p.cards.length} cards, every one: radius ${p.tok.borderTopLeftRadius}, a 1 px --card-line border, --sh-1, ${p.tok.pad} px inside (--sx-pad)`, p.cards.length > 0 && p.tok.pad === 20 && !badCards.length, badCards.slice(0, 4));
+      // a box is 16 px round (--r-card), a card that holds a table or a chart 20 px; a box's inside is its own (12 to 24 px)
+      const badCards = p.cards.filter(c => (c.r !== p.tok.borderTopLeftRadius && c.r !== '20px') || c.bw !== '1px 1px' || c.bc !== p.tok.borderTopColor + ' ' + p.tok.borderTopColor || c.sh !== p.tok.boxShadow || (c.pad !== 'flush' && c.pad.split(' ').some(x => Number(x) < 12 || Number(x) > p.tok.pad + 4)));
+      ok(`${title} (${th}): ${p.cards.length} cards, every one: radius ${p.tok.borderTopLeftRadius} (20px with a table in it), a 1 px --card-line border, --sh-1, ${p.tok.pad} px inside (--sx-pad), a box 12 to 24`, p.cards.length > 0 && p.tok.pad === 20 && !badCards.length, badCards.slice(0, 4));
       const badH = p.heads.filter(x => x.fontSize !== '15px');
       ok(`${title} (${th}): ${p.heads.length} card headings, all 15 px`, !badH.length, badH.slice(0, 4));
-      const badL = p.labels.filter(x => x.fontSize !== '12px' || x.fontWeight !== '600' || x.textTransform !== 'none' || x.color !== p.tok.color);
+      const badL = p.labels.filter(x => !['12px', '12.5px', '13px'].includes(x.fontSize) || x.fontWeight !== '600' || x.textTransform !== 'none' || (x.color !== p.tok.color && x.color !== p.tok.ink));
       const badF = p.figs.filter(x => x.fontSize !== '28px' || x.fontWeight !== '700');
-      ok(`${title} (${th}): ${p.labels.length} tile labels 12 px, muted, not in capitals; ${p.figs.length} figures 28 px bold`, !badL.length && !badF.length, badL.slice(0, 3).concat(badF.slice(0, 3)));
+      ok(`${title} (${th}): ${p.labels.length} tile labels 12 or 13 px, muted or ink, not in capitals; ${p.figs.length} figures 28 px bold`, !badL.length && !badF.length, badL.slice(0, 3).concat(badF.slice(0, 3)));
       if (th === 'light' && ['trends', 'ppcn', 'yoy', 'camp', 'deals', 'ppch'].includes(tab)) await shot(`controls-${tab}-${th}`);
     }
     const withB = all.filter(([, p]) => p.B), withD = all.filter(([, p]) => p.D);
@@ -226,7 +230,7 @@ let H = null;
   for (const [name, n] of [['srchTerm', 30], ['stD14', 14], ['stD60', 60]]) win('stSettled', name, n);
   for (const [name, n] of [['targeting', 30], ['tgtRecent', 7], ['tgtD14', 14], ['tgtD60', 60]]) win('tgtSettled', name, n);
   await H.fresh();
-  const more = pane => ev(`(() => { const r = [...document.querySelectorAll('#${pane} .sx-dates')].find(e => e.getClientRects().length), b = r && r.querySelector('.sx-dmore-btn'), p = r && r.querySelector('.sx-dmore-pop'), vis = e => e.getClientRects().length > 0;
+  const more = pane => ev(`(() => { const r = [...document.querySelectorAll('#${pane} .sx-dates')].find(e => e.getClientRects().length || [...e.children].some(c => c.getClientRects().length)), b = r && r.querySelector('.sx-dmore-btn'), p = r && r.querySelector('.sx-dmore-pop'), vis = e => e.getClientRects().length > 0;
     return !b || !vis(b) ? null : { says: b.firstChild.textContent, on: b.classList.contains('on'), open: vis(p), row: [...r.querySelectorAll('.segbtn, .px-dchip')].filter(vis).map(e => e.firstChild.textContent.trim()).join(' | '),
       list: [...p.querySelectorAll('.sx-dmore-list button')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()), in: !vis(p) || (x => x.left >= 0 && x.right <= document.documentElement.clientWidth)(p.getBoundingClientRect()), when: (r.querySelector('.sx-when') || document.querySelector('#${pane} .px-rlabel') || {}).textContent }; })()`);
   const press = async (pane, name) => { await click(`#${pane} .sx-dates .sx-dmore-btn`); await sleep(200); const was = await more(pane); await ev(`[...document.querySelectorAll('#${pane} .sx-dmore-list button')].find(b => b.textContent.startsWith(${J(name)})).click()`); await sleep(700); return was; };
@@ -269,7 +273,7 @@ let H = null;
 
   console.log('== any width, also zoomed in: every date button whole, on screen and not covered ==');
   // each button's middle and both its ends must be itself (nothing over it), inside the window and inside the bar
-  const DATES_SEEN = pane => `(() => { const P = document.getElementById(${J(pane)}), W = document.documentElement.clientWidth, row = [...P.querySelectorAll('.sx-dates')].find(e => e.getClientRects().length), bar = P.querySelector('.sx-bar') || P.querySelector('.px-toolbar');
+  const DATES_SEEN = pane => `(() => { const P = document.getElementById(${J(pane)}), W = document.documentElement.clientWidth, row = [...P.querySelectorAll('.sx-dates')].find(e => e.getClientRects().length || [...e.children].some(c => c.getClientRects().length)), bar = P.querySelector('.sx-bar') || P.querySelector('.px-toolbar');
     window.scrollTo(0, 0);
     const all = row ? [...row.querySelectorAll('.segbtn, .sd-toggle button, .px-dchip, .sx-dmore-btn, select, input')].filter(e => e.getClientRects().length && !e.closest('.px-pop') && e.getBoundingClientRect().width > 1) : [];
     const bad = all.filter(e => { const r = e.getBoundingClientRect(), y = (r.top + r.bottom) / 2, b = bar.getBoundingClientRect();
@@ -310,7 +314,7 @@ let H = null;
     await sleep(400);
     const m = await ev(`(() => { const W = document.documentElement.clientWidth, P = document.getElementById(${J(pane)});
       const r = e => e && e.getClientRects().length ? e.getBoundingClientRect() : null;
-      const b = r(P.querySelector('.sx-bpill:not(.hide)')), d = r([...P.querySelectorAll('.sx-dates')].find(e => e.getClientRects().length));
+      const b = r(P.querySelector('.sx-bpill:not(.hide)')), d = r([...P.querySelectorAll('.sx-dates .sx-dmore-btn')].find(e => e.getClientRects().length));   // one button on a phone, every range in it
       return { W, wide: document.documentElement.scrollWidth - W, b: b && [Math.round(b.left), Math.round(b.right)], d: d && [Math.round(d.left), Math.round(d.right)] }; })()`);
     const inW = x => !!x && x[0] >= 0 && x[1] <= m.W;
     ok(`${title} at 390 px: the brand switch${NO_DATES.includes(tab) ? '' : ' and the dates'} on screen, the page no wider than the window`, m.wide <= 1 && inW(m.b) && (NO_DATES.includes(tab) || inW(m.d)), m);

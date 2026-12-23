@@ -625,7 +625,7 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     C.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; IG.shown = {}; renderInvGuard();`);
     const h0 = C.els.igMain.innerHTML;
     ok('Inventory Guard: the table has its id and the Columns picker\'s place; framed after each draw (Status never hidden)', /<table id="igTable" class="xl ig-table">/.test(h0) && /<span id="igCols" class="pk-colhost"><\/span><\/div>/.test(h0)
-      && C.run(`JSON.stringify(PK_TBL.igTable)`) === JSON.stringify({ page: 'invguard', act: true, picker: 'igCols' }) && !/data-pkpg/.test(h0), C.run(`JSON.stringify(PK_TBL.igTable)`));
+      && C.run(`JSON.stringify(PK_TBL.igTable)`) === JSON.stringify({ page: 'invguard', fit: true, act: true, picker: 'igCols' }) && !/data-pkpg/.test(h0), C.run(`JSON.stringify(PK_TBL.igTable)`));
     const real = C.run(`igTableRows(IG_M).length`);
     C.run(`(() => { const one = igTableRows; igTableRows = M => { const r = one(M); return Array.from({ length: 1203 }, (_, i) => Object.assign({}, r[i % r.length], { asin: 'B0X' + String(i).padStart(7, '0') })); }; })()`);
     C.run(`IG.shown = {}; renderInvGuard();`);
@@ -650,7 +650,7 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     const { C, $ } = PHT.setup({ names: ['PK_TBL'] });
     $('panePpch').classList.remove('hide');
     C.renderPpch();
-    ok('PPC History: the table framed, Open never hidden, the picker beside the title', JSON.stringify(C.PK_TBL.ppchTable) === JSON.stringify({ page: 'ppch', act: true, picker: 'ppchCols' }), JSON.stringify(C.PK_TBL.ppchTable));
+    ok('PPC History: the table framed, Open never hidden, the picker beside the title', JSON.stringify(C.PK_TBL.ppchTable) === JSON.stringify({ page: 'ppch', fit: true, act: true, picker: 'ppchCols' }), JSON.stringify(C.PK_TBL.ppchTable));
   }
   {
     // Deal Calendar: the data line; Completed and HDA framed with their pickers.
@@ -660,9 +660,9 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     const dl = C.els.dDataLine.innerHTML;
     ok('Deal Calendar: the data line — the trends (not read here: grey), the recommendations file uploaded (no age flag), the BSR week', /pk-dline/.test(dl) && /Sales and ad trends <b>not read yet<\/b>/.test(dl)
       && /title="Recommendations file: up to date"><i class="pk-dot" aria-hidden="true"><\/i>Recommendations file <b>uploaded 1 Dec, /.test(dl) && /BSR snapshot/.test(dl) && !/over 24 h old/.test(dl), dl);
-    ok('…Completed framed, its picker in #dDoneCols', C.run(`JSON.stringify(PK_TBL.dDoneTable)`) === JSON.stringify({ page: 'deals-done', picker: 'dDoneCols' }));
+    ok('…Completed framed, its picker in #dDoneCols', C.run(`JSON.stringify(PK_TBL.dDoneTable)`) === JSON.stringify({ page: 'deals-done', fit: true, picker: 'dDoneCols' }));
     C.run(`dSetMode('hda')`);
-    ok('…HDA framed, its picker in #dHdaCols', C.run(`JSON.stringify(PK_TBL.dHdaTable)`) === JSON.stringify({ page: 'deals-hda', picker: 'dHdaCols' }));
+    ok('…HDA framed, its picker in #dHdaCols', C.run(`JSON.stringify(PK_TBL.dHdaTable)`) === JSON.stringify({ page: 'deals-hda', fit: true, picker: 'dHdaCols' }));
   }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

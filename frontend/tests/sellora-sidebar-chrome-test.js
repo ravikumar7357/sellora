@@ -123,7 +123,7 @@ const STICKS = `(() => {
 const PXBAR = `(() => { const tb = document.querySelector('#panePpcn .px-toolbar > .px-tb'); if (!tb) return null;
   const wrap = tb.classList.contains('sx-pxwrap'), more = document.querySelector('#panePpcn .sx-px .sx-more-btn'), r = more.getBoundingClientRect(), W = document.documentElement.clientWidth;
   const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-  return { wrap, need: tb.sxNeed || 0, room: tb.clientWidth, overflow: tb.scrollWidth - tb.clientWidth, wide: document.documentElement.scrollWidth - W,
+  return { wrap, need: tb.sxNeed || 0, room: (tb.clientWidth || tb.parentElement.clientWidth), overflow: tb.scrollWidth - tb.clientWidth, wide: document.documentElement.scrollWidth - W,
     moreIn: r.left >= 0 && r.right <= W, moreTop: top === more || more.contains(top) }; })()`;
 const pxBarOk = p => !!p && p.wide <= 1 && p.overflow <= 1 && p.moreIn && p.moreTop && (p.wrap ? p.need > p.room : true);
 // is this point free for the element (nothing of ours over it)?
@@ -194,6 +194,11 @@ async function menuClick(sel) {
   await H.ev(MENU_STILL);                    // and what the click started in the menu has ended (a check mid-move uses rawClick)
 }
 
+/** On the Advertising pages its four groups are drop-downs (ppc-layout.js groupsMark): the screen's own, opened when it is shut. */
+async function openGroup(tab) {
+  if (await H.ev(`!!document.querySelector('.navcol.sx-shut > #tab${cap(tab)}, .navcol.sx-shut #tab${cap(tab)}')`)) await menuClick(`#secAds .navcol:has(#tab${cap(tab)}) .navcol-h`);
+}
+
 /** Open a screen the way a person does: its module's heading (when its screens are not showing), then its own button. */
 async function openByMenu(s) {
   const { Hm, ev, until } = H;
@@ -202,6 +207,7 @@ async function openByMenu(s) {
     const g = await Hm(`(NAV_GROUPS.find(g => g.tabs.includes(${J(s.tab)})) || {}).key || ''`);
     const head = '#grp' + cap(g);
     if (!(await ev(`document.querySelector(${J(head)}).classList.contains('open')`))) await menuClick(head);
+    await openGroup(s.tab);
     await menuClick('#tab' + cap(s.tab));                                                    // waits for the slide (or the panel) to end
   }
   await until(`(() => { const p = document.getElementById(${J(s.pane)}); return !!p && !p.classList.contains('hide'); })()`, 12000, s.title + ' shown');

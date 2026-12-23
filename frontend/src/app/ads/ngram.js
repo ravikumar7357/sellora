@@ -607,7 +607,7 @@ function ngBoxes(cnt, f, M) {
     box('waste', 'var(--bad)', 'Burning Money', w.length, 'patterns', `${staMoney0(dw.sp)} spend in ${staInt(dw.n)} search term${dw.n === 1 ? '' : 's'}, each counted once · `
       + `${staInt(w.filter(g => g.wk === 'nosale').length)} no sales, ${staInt(w.filter(g => g.wk === 'be').length)} over break-even.`,
     brands.some(b => (M.info[b] || {}).noNeg) ? 'Sales still coming in: negated from ' + STA_WIN30 : 'Reduce / Pause', sc + why)
-    + box('winner', 'var(--accent)', 'Worth Scaling', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Scale Up', sc)
+    + box('winner', 'var(--accent)', 'Worth Scaling', wi.length, 'patterns', `${staMoney0(dwi.s)} sales in ${staInt(dwi.n)} search term${dwi.n === 1 ? '' : 's'}, each counted once.`, 'Harvest the best term', sc)
     + box('mixed', 'var(--rev)', 'Mixed', cnt.mixed.length, 'patterns', mixQ, mixNo && !mixTgt ? 'Set a target ACoS' : 'Watch')
     + box('need', 'var(--brand)', 'Needs data', cnt.need.length, 'patterns', `Fewer than ${staInt(f.min)} clicks, or not conclusive yet.`, 'Wait for more clicks');
 }
@@ -658,8 +658,8 @@ function ngDraw(rows, f, M, solo) {
     // A Waste row with no Negate button: its campaigns in the same popup (every campaign, each one's reason, the Excel).
     const pop = nx.pop ? `<button type="button" class="sta-btn dim sm ng-gost" data-ngact="cps" data-k="${staEsc(g.key)}" title="Every campaign it spent in, what happens in each, and its Excel file">Campaigns &amp; Excel</button>` : '';
     // Waste with nothing to negate: the exact reason, and its terms in Search Term Analysis.
-    const nextCell = btn ? `<td class="sta-next">${nx.sellTxt ? `<small>${staEsc(nx.sellTxt)}</small>` : ''}${btn}${lowSell}${pop}</td>`
-      : nx.act === 'st' ? `<td class="sta-next"><span class="sta-hold" title="${tip}">${staEsc(nx.short)}</span>${lowSell || `<a class="sta-btn dim sm ng-gost" href="${staEsc(ngStHref(g.brand, g.gram))}" data-ngact="st" data-k="${staEsc(g.key)}">Open in Search Term Analysis →</a>`}${pop}</td>`
+    const nextCell = btn ? `<td class="sta-next${nx.sellTxt && lowSell ? ' has-low' : ''}">${nx.sellTxt ? `<small>${staEsc(nx.sellTxt)}</small>` : ''}${btn}${lowSell}${pop}</td>`
+      : nx.act === 'st' ? `<td class="sta-next${pop ? ' has-low' : ''}"><span class="sta-hold" title="${tip}">${staEsc(nx.short)}</span>${lowSell || `<a class="sta-btn dim sm ng-gost" href="${staEsc(ngStHref(g.brand, g.gram))}" data-ngact="st" data-k="${staEsc(g.key)}" title="${tip}">Open in Search Term Analysis →</a>`}${pop}</td>`
         : `<td class="sta-next"><span class="sta-hold" title="${tip}">${staEsc(nx.short)}</span></td>`;
     const same = g.same && g.same.length ? `<div class="sta-s ng-same" title="${staEsc(g.same.join(', '))}">same terms: ${staEsc(g.same.slice(0, 3).map(x => '"' + x + '"').join(', '))}${g.same.length > 3 ? ` +${g.same.length - 3}` : ''}</div>` : '';
     const nos = ngNos(g), why = ngWhy(g, f.min);
@@ -688,7 +688,7 @@ function ngDraw(rows, f, M, solo) {
     + '</tbody>';
   staPager(rows.length, 'patterns', 'a term counts once for every pattern it holds, so the rows do not add up to the account', { pg: NGS.pg, size: NGS.pgSize, foot: ngFoot });
   staHeadTips('ngTable');
-  if (typeof pkTableKit === 'function') pkTableKit('ngTable', { page: 'ngram', act: ['Next step'], picker: 'ngCols' });   // Stage 6: the table's frame
+  if (typeof pkTableKit === 'function') pkTableKit('ngTable', { page: 'ngram', fit: true, act: ['Next step'], picker: 'ngCols' });   // Stage 6: the table's frame
   ngSelBar();
 }
 // The footer, with the last "Added …" note for 30 seconds.
