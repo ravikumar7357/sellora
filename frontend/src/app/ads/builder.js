@@ -118,10 +118,11 @@ function cbSta(win) {
   return S;
 }
 function cbModel() {
-  const win = cbWin(), bs = adBrands(), S = cbSta(win), mine = (CB.b && CB.b.id) || '', key = [mine, ST_RL.stamp].join('|');
+  const win = cbWin(), bs = adBrands(), S = cbSta(win), mine = CB.b && CB.b.id && lndDraft(CB.b.id) ? CB.b.id : '', key = [mine, ST_RL.stamp].join('|');
   if (CB.m && CB.m.S === S && CB.mKey === key) return CB.m;
+  // (mine: the draft on screen, while it is one: once somebody sent it, its words are taken like any other's)
   // ads: the products with an ad running; skus: brand|ASIN → its SKUs; paged: brand → product → the pages its ads are on; lists: each goal's products
-  const M = { S, win, days: {}, run: {}, stale: {}, taken: cbTaken(ST_RL.items, mine), top: new Map(), names: {}, nm: new Map(), fam: new Map(), ads: new Set(), skus: new Map(), paged: {}, lists: {}, kinds: new Map(), listed: false };
+  const M = { S, win, days: {}, run: {}, stale: {}, taken: cbTaken(ST_RL.items.filter(x => !lndGone(x, staEnt(x && x.brand))), mine), top: new Map(), names: {}, nm: new Map(), fam: new Map(), ads: new Set(), skus: new Map(), paged: {}, lists: {}, kinds: new Map(), listed: false };
   bs.forEach(b => {
     const H = S.have[b] || {}, n = H.from && H.to ? Math.round((Date.parse(H.to) - Date.parse(H.from)) / 864e5) + 1 : staWinN(win);
     M.days[b] = n > 0 ? n : staWinN(win);

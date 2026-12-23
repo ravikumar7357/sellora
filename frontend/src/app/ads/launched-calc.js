@@ -23,6 +23,8 @@ const LND = {
 };
 const lndCid = (x, i, E) => { const m = E ? lnfByName(E).get(staLow((((x.launch || {}).camps || [])[i] || {}).n)) : null; return String((m && m[0]) || (x.cids || [])[i] || ''); };
 
+// A launch Amazon had, and of which nothing is there any more (all archived): its words, pages and product are free again.
+const lndGone = (x, E) => !!x && x.kind === 'launch' && x.status === 'done' && !!E && !((x.launch || {}).camps || []).some((c, i) => E.cp[lndCid(x, i, E)]);
 // The day a campaign was made (ms): Amazon's own, else when it was seen there or downloaded.
 const lndMade = (x, rec) => Number(rec && rec[8]) || x.doneAt || x.exportedAt || 0;
 /** Where one campaign of a launch stands: { k, t (a few words), s (a second line), since (ms), day, judge (ms: judged from then) }.
