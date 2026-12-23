@@ -7,6 +7,7 @@
  * missing is LEFT OUT with the names (both brands' SP-API and Ads logins, and the database).
  *   13a: nightly. 13b: v2. 13c: match. 13d: ent, dec. 22 Dec 2026: windows (the 14 and 60 days; new, no Apps Script twin).
  *   23 Dec 2026: budgets (each campaign's daily budget and spend, every night; new, no Apps Script twin).
+ *   24 Dec 2026: today (Today's list and the Campaign builder's ready words, every night; new, no Apps Script twin, no Amazon call).
  *   13c split (21 Dec 2026, Vishesh; docs/fill-listing.md "Sales from Amazon"): matchbiz builds matchBiz (sales) and match
  *        builds matchAds (PPC), each its own timer, so matchBiz can come from Amazon while matchAds is still mirrored.
  *   11b: live — Apps Script's liveSnapshotJob (SalesLive.gs), the sales module's timer: modules/sales/timers/job.ts. It runs
@@ -38,6 +39,7 @@ import {
 import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightlyTick, nightlyWaiting } from './nightly.ts';
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
 import { BUD_CACHE, BUD_JOB, BUD_KEY, budReset, budSummary, budTick } from './budgets.ts';
+import { TL_CACHES, TL_JOB, TL_KEY, tlReset, tlSummary, tlTick, tlWaiting } from './today.ts';
 import { WIN_JOB, WIN_JOBS, WIN_KEY, winReset, winSummary, winTick } from './windows.ts';
 import { LIVE_TIMER } from '../../sales/timers/job.ts';
 import { LM_TIMER } from '../../listing/timers/lm.ts';
@@ -342,7 +344,26 @@ export const BUDGETS_TIMER: AdsTimer = {
   summary: budSummary,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, BUDGETS_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
+/** Today's list and the Campaign builder's ready words, made every night with the page's own code (today.ts, 24 Dec 2026). As budgets: its names in
+ *  MIRROR_SKIP are only the switch that starts it. It makes no Amazon call, and needs no Amazon login: the database alone. */
+export const TODAY_TIMER: AdsTimer = {
+  name: TL_JOB,
+  replaces: 'nothing in Apps Script (new, 24 Dec 2026): Today\'s list and the Campaign builder\'s ready words, made when the night\'s ad reports are in',
+  schedule: { everyMinutes: 10 },
+  leaseMs: 7 * MIN,
+  stateKey: TL_KEY,
+  writes: TL_CACHES,
+  waiting: () => tlWaiting(),
+  tick: d => tlTick(d),
+  appsScriptDone: async () => ({ done: true, why: 'it reads only what Sellora keeps, so there is no Apps Script pass to wait for' }),
+  passDone: st => st.phase === 'done' && !st.reset,
+  reset: tlReset,
+  needs: s => { const c = s.config, l = NEEDS['the database (cache, state, job log)']!(c).filter(n => !c[n]).map(String); return l.length || (s.cacheDocs && s.props && s.scratch) ? l : ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY']; },
+  summary: tlSummary,
+  noAmazon: true,
+};
+
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, BUDGETS_TIMER, TODAY_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
  *  job needs the same (the Sales API, the Ads reports). */

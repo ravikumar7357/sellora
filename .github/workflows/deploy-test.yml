@@ -10,9 +10,10 @@
 #              deploy-sellora login (its key can run nothing else). The script checks both containers' health and goes
 #              back to the last good tag by itself. The switches stay 0 (forced in infra/server/docker-compose.yml).
 #              ONLY THE CHANGED IMAGE IS BUILT (21 Dec 2026): each image is also pushed as src-<fingerprint of the files it is
-#              built from> (backend/ + tools/, or frontend/, + this file + the week). When an image with that fingerprint is
-#              already in ghcr.io, it is not built again: it gets this commit's test-<commit> tag too (a frontend-only change
-#              builds only the frontend image). Both are rebuilt at least once a week, so the base images' fixes come in.
+#              built from> (backend/ + tools/ + the page's code, or frontend/, + this file + the week). When an image with that fingerprint is
+#              already in ghcr.io, it is not built again: it gets this commit's test-<commit> tag too (a change of the page's
+#              looks, its public files or tests builds only the frontend image; one of its code both, because the backend makes the
+#              night's Advertising lists with it: backend/Dockerfile). Both are rebuilt at least once a week, so the base images' fixes come in.
 #              A reused backend image's /version shows the commit it was built from (the last one that changed its files).
 #
 # DEPLOY IS OFF until the secrets exist. Without them the images are still built (checked) and nothing is pushed or
@@ -101,7 +102,7 @@ jobs:
         run: |
           IB=$(echo "$IMAGE_BACKEND" | tr '[:upper:]' '[:lower:]'); IF=$(echo "$IMAGE_FRONTEND" | tr '[:upper:]' '[:lower:]')
           week=$(date -u +%G-W%V)
-          kb=$( { git rev-parse HEAD:backend HEAD:tools HEAD:.github/workflows/deploy-test.yml; echo "$week"; } | sha256sum | cut -c1-40)
+          kb=$( { git rev-parse HEAD:backend HEAD:tools HEAD:frontend/src/app HEAD:frontend/config HEAD:frontend/scripts HEAD:.github/workflows/deploy-test.yml; echo "$week"; } | sha256sum | cut -c1-40)
           kf=$( { git rev-parse HEAD:frontend HEAD:.github/workflows/deploy-test.yml; echo "$week"; } | sha256sum | cut -c1-40)
           for x in "backend $IB $kb" "frontend $IF $kf"; do
             read -r part image key <<< "$x"
@@ -117,7 +118,7 @@ jobs:
           WHAT_F: ${{ steps.img.outputs.frontend }}
         run: |
           if [ "$WHAT_B" = build ]; then
-            docker build --build-context tools=tools -t sellora-backend:check --build-arg SELLORA_COMMIT="$COMMIT" --build-arg SELLORA_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" backend
+            docker build --build-context tools=tools --build-context page=frontend -t sellora-backend:check --build-arg SELLORA_COMMIT="$COMMIT" --build-arg SELLORA_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" backend
           else echo "backend: not built, its files did not change (the image built from them gets this commit's tag)"; fi
           if [ "$WHAT_F" = build ]; then
             docker build -t sellora-frontend:check frontend
