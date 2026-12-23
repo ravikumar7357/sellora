@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sellora</title>
-<!-- The Ridhi Block Print mark, same as the Pillow Tracker and Amazon Hub, so the tab is
-     recognisable in a strip of twenty. Served from this site — the hosting config rewrites every
+<!-- The Sellora S (23 Dec 2026): see-through in the tab, on white for a phone's home screen (a phone paints black behind a
+     see-through one). Bump ?v= when a picture changes: pictures are kept a day. Served from this site — the hosting config rewrites every
      UNMATCHED path to index.html, so a typo in this filename would hand the browser a page of HTML
      labelled as an image and the tab would silently fall back to the blank globe. -->
-<link rel="icon" href="/logo.png">
+<link rel="icon" href="/logo.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Inter for everything that is read (variable: optical size 14–32, weights 400–700), Libre
      Caslon Text for the name on the sign-in screen, and Fraunces for one thing on the Dashboard: its headline
      (core/dashboard.js, 19 Dec 2026). -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..600&family=Inter:opsz,wght@14..32,400..700&family=Libre+Caslon+Text:wght@400&display=swap">
-<link rel="apple-touch-icon" href="/logo.png">
+<link rel="apple-touch-icon" href="/logo-touch.png">
 <!-- The "By product" report on Live vs Last Year, shared with live.html (public/products.js). Bump ?v= when it changes:
      .js files are served with an hour's cache. -->
 <script src="/products.js?v=3" defer></script>
@@ -27,6 +27,10 @@
 </head>
 <body>
 
+<!-- THE SELLORA S (23 Dec 2026), drawn once: the sign-in screen, the menu and the Dashboard's top bar show it with <use>. Its two
+     blues are tokens (--logo-1, --logo-2 in styles.css), so it follows the light / dark switch. No tile behind it. -->
+<svg style="display:none" aria-hidden="true"><symbol id="selloraS" viewBox="96 149 349 402"><path style="fill:var(--logo-1)" d="M271 149 96 249l79 29 96-56zM271 478l96-56 78 29-174 100z"/><path style="fill:var(--logo-2)" d="M271 149l174 101v73L271 222zM96 377l175 101v73L96 451zM96 249l349 128v74L96 323z"/></symbol></svg>
+
 <!-- ============ LOGIN ============ -->
 <!-- Shown until Firebase says whether this browser is signed in (core/auth.js): no sign-in flash on a refresh. -->
 <div id="bootView" class="wrap" role="status" style="max-width:340px;margin:30vh auto;text-align:center;color:var(--muted);font-size:14px">Loading Sellora…</div>
@@ -36,14 +40,8 @@
   <div class="fx-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
   <canvas id="sellFx" aria-hidden="true"></canvas>
   <div class="card">
-    <!-- Drawn inline, not fetched: the page's CSP blocks external images, and this is a plain smile
-         arrow rather than Amazon's actual wordmark, which is theirs and not ours to ship. -->
     <div class="signin">
-      <div class="silogo"><svg width="104" height="34" viewBox="0 0 86 30" aria-label="Sellora" role="img">
-        <path class="logo-arc" d="M4 21 C20 30, 62 30, 78 20" stroke-width="4.4"
-              stroke-linecap="round" fill="none"/>
-        <path class="logo-tip" d="M78 20 l-1.5 7.5 l7 -4.5 z"/>
-      </svg></div>
+      <div class="silogo"><svg width="49" height="56" aria-label="Sellora" role="img"><use href="#selloraS"/></svg></div>
       <h1>Sellora</h1>
       <p class="kicker">The Fabric Rush</p>
     </div>
@@ -59,11 +57,7 @@
 <div id="appView" class="shell hide">
   <aside class="side" id="sideNav" aria-label="Main menu">
     <div class="brand">
-      <span class="brandtile"><svg width="30" height="12" viewBox="0 0 86 30" aria-hidden="true">
-        <path class="logo-arc" d="M4 21 C20 30, 62 30, 78 20" stroke-width="7"
-              stroke-linecap="round" fill="none"/>
-        <path class="logo-tip" d="M78 20 l-1.5 7.5 l7 -4.5 z"/>
-      </svg></span>
+      <span class="brandtile"><svg width="32" height="37" aria-hidden="true"><use href="#selloraS"/></svg></span>
       <span class="brandname">Sellora</span>
       <!-- « / » (UI 6, 17 Dec 2026): the menu with its names, or as icons only (core/sidebar.js; remembered in this browser,
            localStorage selloraNav). Not on a phone, where the menu is the drawer the ☰ opens. -->

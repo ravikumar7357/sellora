@@ -580,7 +580,8 @@ The menu is a column down the left on every page (`src/index.html` `#sideNav`; t
 SIDEBAR (UI 6"; when things open, fold and glide in `src/app/core/sidebar.js`; every move itself in `core/reveal.js`;
 what opens is still decided by `core/nav.js`):
 
-- the logo, then the modules with their icons: Dashboard, Research, Sales, Listing, Advertising, Inventory, Reimbursement,
+- the logo (the Sellora S, 23 Dec 2026: drawn once in `src/index.html` as `#selloraS`, its colours `--logo-*` in `styles.css`; the sign-in
+  screen and the Dashboard show the same one; a click opens the Dashboard), then the modules with their icons: Dashboard, Research, Sales, Listing, Advertising, Inventory, Reimbursement,
   Social. A module's screens slide open under it, one module at a time; the module of the screen on view opens by itself.
   The module and the screen on view are dark pills (the screen with a ›); a module opened only to look in has the soft
   tint. Rights hide modules and screens as before (`applyPerms` puts `.hide` on them; `#sideNav .hide` always wins).

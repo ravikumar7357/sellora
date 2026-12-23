@@ -523,8 +523,7 @@ function dashClock() {
 function dashTopHtml() {
   const brand = (v, t) => `<button type="button" data-dash-brand="${v}" aria-pressed="${DASH.brand === v}">${t}</button>`;
   DASH.clock = dashNowText();
-  return `<header class="dash-top"><div class="dash-logo"><svg class="dash-logo-mark" width="34" height="14" viewBox="0 0 86 30" aria-hidden="true">`
-    + '<path class="logo-arc" d="M4 21 C20 30, 62 30, 78 20" stroke-width="7" stroke-linecap="round" fill="none"/><path class="logo-tip" d="M78 20 l-1.5 7.5 l7 -4.5 z"/></svg>'
+  return `<header class="dash-top"><div class="dash-logo"><svg class="dash-logo-mark" width="24" height="28" aria-hidden="true"><use href="#selloraS"/></svg>`
     + '<b class="dash-logo-name">Sellora</b><span class="dash-logo-tag">· your end-to-end seller partner</span></div>'
     + `<div class="dash-top-r"><span class="dash-now">${dashEsc(DASH.clock)}</span><span class="dash-upd"></span>`
     + `<div class="dash-seg dash-brands" role="group" aria-label="Brand">${brand('SP', 'Ridhi')}${brand('CPC', 'CPC')}${brand('ALL', 'All')}</div></div></header>`;

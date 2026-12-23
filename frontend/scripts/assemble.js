@@ -130,7 +130,7 @@ const LAYOUT_HOOK = `
 const ROOT_PATHS = [
   ['src="/products.js', 'src="products.js', 1],     // the "By product" report on Live vs Last Year
   ['src="/live-data.js', 'src="live-data.js', 1],   // Live vs Last Year's figures from Supabase (sellora.page_data)
-  ['href="/logo.png"', 'href="logo.png"', 2],       // the tab icon and the home-screen icon
+  ['href="/logo', 'href="logo', 2],                 // the tab icon (logo.png) and the home-screen icon (logo-touch.png)
   ["open('/guide/'", "open('guide/'", 1],           // the Guide button
   ["fetch('/', { method: 'HEAD'", "fetch('./', { method: 'HEAD'", 1],  // "a new version is out": Sellora's page, not the ERP's
 ];
