@@ -2018,7 +2018,7 @@
     </div></div>
   </div><!-- /rbDialogs -->
 
-  <!-- ============ Ad Console: whole-account KPIs, chart, and metrics × periods ============ -->
+  <!-- ============ Ad Console: whole-account KPIs, charts, and the figures side by side ============ -->
   <div id="paneTrends" class="hide">
     <!-- Stage 6, one page layout: Header · Data line · Controls · Tiles · Do this first · Analysis · Table · Footer (core/page-kit.js). -->
     <div class="pk-head" data-pkhead="trends"></div>
@@ -2069,6 +2069,9 @@
     <!-- Recommendation (ads/ads-health.js): suggestions from ACoS and stock over the last 30 days, ranked. -->
     <div id="tHealth" class="card adh hide"></div>
     <div id="tCharts" class="adx-charts hide"></div>
+    <!-- Now, before and the change in one row (ads/side-by-side.js, 23 Dec 2026), in place of the Performance Overview table: nine measures here,
+         all 16 in the Excel file. -->
+    <div id="tSide" class="card ts-card hide"></div>
     <!-- Sales, ad spend, ACoS & TACOS (ads/ads-charts.js), with its own period, in place of the old chart below, which shows again if it cannot draw. -->
     <div id="tBars" class="card adx-bars hide"></div>
     <div id="tCamp" class="card adx-camp hide"></div>
@@ -2082,17 +2085,6 @@
       </div>
     </div>
 
-    <!-- Performance Overview: the metrics × periods table, folded away until opened (ads/ads-charts.js opens it on the newest period). -->
-    <details id="tPerf" class="card adx-fold">
-      <summary class="adx-fold-sum">
-        <span class="adx-fold-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9 9.5V20"/></svg></span>
-        <span class="adx-fold-tt"><b>Performance Overview</b><small id="tPerfNote">Every measure, period by period</small></span>
-        <span class="adx-fold-chev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
-      </summary>
-      <div class="card xlwrap">
-        <table id="tTable" class="xl"></table>
-      </div>
-    </details>
     <div class="pk-foot" data-pkfoot="trends"></div>
   </div><!-- /paneTrends -->
 
