@@ -228,6 +228,26 @@ if (require.main === module) (async () => {
     ok('a word that went into the review list this morning is not called ready', d.rows.length === a.rows.length - 1 && !d.rows.some(x => x.startsWith(key[1] + ' ')), [key[1], d.rows]);
     ok('…and the box counts one less', d.boxes.includes(`Ready to launch i ${a.rows.length - 1} `) || strip(d.boxes).includes(` ${a.rows.length - 1} `), d.boxes.slice(0, 120));
     await D.release(); same('…as the live page then says', show(D).rows, d.rows);
+    // a product with a unit cost: judged by its own target, which only an account that may see the costs gets
+    const wk = n => { const d = new Date(Date.now() - (n * 7 + 7) * 864e5); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d.toISOString().slice(0, 10); }, weeks = [4, 3, 2, 1].map(wk);
+    const cst = Object.assign(clone(st), { 'audit/costs': { c: { B0NAPKIN01: { c: 5 }, B0NAPKIN02: { c: 5 } }, at: '2026-12-01 10:00' }, 'audit/weekly': { weeks, at: 'x', chunks: 1, doneWeeks: {} },
+      'weeklyrows/0': { r: Object.fromEntries(['B0NAPKIN01', 'B0NAPKIN02'].map(a => [a, { brand: 'SP', weeks: Object.fromEntries(weeks.map(w => [w, { u: 70, rev: 1750, spend: 200 }])) }])) } });
+    const cr = await night(W, clone(cst)), NP = nightPage({ front: FRONT, ask: answers(W, clone(cst)) }), own = JSON.parse(await NP.run('niteMake().then(() => JSON.stringify([\'B0NAPKIN01\', \'B0NAPKIN02\'].map(a => [a, ADSX.lines(a).tgt])))'));
+    ok('(two products have a unit cost, so a target of their own)', own.every(x => x[1] > 5 && x[1] < 60 && Math.round(x[1]) !== 30), own);
+    const napk = cr.words.b.SP.words.filter(w => w[12] !== undefined && w[11] === 0);
+    ok('the night judges their words by it, and does not write the target down', cr.words.b.SP.u === 1 && cr.words.b.CPC.u === 0 && napk.length > 0 && !cr.words.b.SP.words.some(w => own.some(x => w.includes(Math.round(x[1] * 10) / 10))), [cr.words.b.SP.words, own]);
+    const lines2 = `ADSX.lines = (l => a => (${JSON.stringify(Object.fromEntries(own))}[a] ? { perDay: 10, tgt: ${JSON.stringify(Object.fromEntries(own))}[a], be: 45 } : l(a)))(ADSX.lines || (() => ({ perDay: 0, tgt: null, be: null })));`, see = async me => {
+      const P = open({ cache: words(), night: inCache(cr), hold: true, store: clone(st), globals: { ME: Object.assign({ email: 'asha.verma@example.com' }, me) } });
+      if (me.admin || me.tabs.includes('profit')) P.run(lines2);
+      P.run('$(\'paneCbuild\').classList.remove(\'hide\'); ensureBuilder();'); await settle(40);
+      const x = show(P); await P.release(); return [x, show(P)];
+    };
+    const [n1, l1] = await see({ admin: false, tabs: ['st', 'profit'] }), bid = r => r.map(x => x.replace(/ (\$[\d.]+|…) Build$/, ''));
+    ok('an account with the Profit right opens on them, those start bids to come', n1.rows.length === cr.words.b.SP.words.length + cr.words.b.CPC.words.length && n1.rows.some(x => /… Build$/.test(x)) && n1.rows.some(x => /\$\d+\.\d\d Build$/.test(x)), n1.rows);
+    same('…the same words, orders, sales, ACoS and campaigns as when the figures are in', [n1.boxes, bid(n1.rows)], [l1.boxes, bid(l1.rows)]);
+    ok('…now with every start bid', l1.rows.every(x => /\$\d+\.\d\d Build$/.test(x)), l1.rows);
+    const [n2, l2] = await see({ admin: false, tabs: ['st'] });
+    ok('an account without it waits for its own figures, as before, and never sees a list judged by unit costs', !n2.rows.length && l2.rows.length > 0, n2);
     const one = await builder({ night: B, hold: true, store: clone(st), brands: ['CPC'], vals: { cbBrand: 'CPC' } });
     ok('an account with one brand sees that brand\'s words alone', show(one).rows.length === B.adReadyWords.b.CPC.words.length && show(one).rows.every(x => /Cotton Print Club/.test(x)), show(one).rows);
     // exactly as before

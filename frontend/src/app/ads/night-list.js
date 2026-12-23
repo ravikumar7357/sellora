@@ -12,7 +12,9 @@
  *            it was judged by (atgKey), b: { … } }
  *   today    b: { ALL | SP | CPC: { day, data, from, to, na, stake, list } } as history/adstoday keeps it (tdyBrief): one for each pick of the
  *            page; a pick is left out when one of its brands had no ad figures that night
- *   words    b: { SP | CPC: { from, to, n: words with an order, box: { ready, find, test, win, own: { n, s } }, words: [[ … NITE_W ]] } }
+ *   words    b: { SP | CPC: { from, to, n: words with an order, box: { ready, find, test, win, own: { n, s } }, words: [[ … NITE_W ]], u: 1 when unit
+ *            costs were gone by } }. UNIT COSTS STAY WITH WHO MAY SEE THEM: a target ACoS that comes from one is not in the list (0; its start bid
+ *            comes with the figures), and an account without that right, whose own list goes by other targets, is not shown such a brand's words
  * USED ONLY when it was made by this same version of the page, with the targets saved now, in the last NITE_H hours, and reads as it should.
  * Otherwise the page does as before.
  *
@@ -64,8 +66,9 @@ function niteTodayOf(pick) {
 function niteWordsOf(M, b) {
   const H = M.S.have[b] || {}, all = M.words.filter(w => w.brand === b);
   if (!H.terms || !M.run[b] || M.stale[b]) return null;
-  return { from: H.from || '', to: H.to || '', n: all.length, box: cbBoxes(all),
-    words: all.filter(w => !w.why).map(w => { const x = Object.assign({}, w, { offx: w.offx ? 1 : 0, name: cbName(M, b, w.pk) }); return NITE_W.map(k => x[k]); }) };
+  const cost = w => (M.tgtOf(b, w.pk) || {}).src === 'cost';
+  return { from: H.from || '', to: H.to || '', n: all.length, box: cbBoxes(all), u: all.some(cost) ? 1 : 0,
+    words: all.filter(w => !w.why).map(w => { const x = Object.assign({}, w, { offx: w.offx ? 1 : 0, tgt: cost(w) ? 0 : w.tgt, name: cbName(M, b, w.pk) }); return NITE_W.map(k => x[k]); }) };
 }
 
 /* ---------- reading them ---------- */
@@ -84,6 +87,8 @@ function niteOk(k, any) {
   const d = NITE[k].d, age = d ? Date.now() - d.when : NaN;
   return !!d && !!d.b && d.v === niteV() && age > -600000 && age < NITE_H * 3600000 && (any || d.tg === atgKey());
 }
+// May this account read the unit costs? (as ads-charts.js campLoad asks before it reads them)
+const niteCosts = () => !!ME && (ME.admin || ['profit', 'audit'].some(t => (ME.tabs || []).includes(t)));
 // May this account see all brands of a pick?
 const niteMay = pick => { const bs = adBrands(); return pick === 'ALL' ? bs.length > 1 : bs.includes(pick); };
 /** Today's list of a brand pick ('ALL', 'SP', 'CPC') in the shape of history/adstoday, or null. */
@@ -102,6 +107,7 @@ function niteWords(brands, taken) {
   NITE_BOX.forEach(k => { B[k] = { n: 0, s: 0 }; });
   for (const b of brands) {
     const x = d.b[b];
+    if (x.u && !niteCosts()) return null;
     if (!Array.isArray(x.words) || !NITE_BOX.every(k => x.box && x.box[k] && Number.isFinite(x.box[k].n) && Number.isFinite(x.box[k].s))) return null;
     all += x.n || 0;
     NITE_BOX.forEach(k => { B[k].n += x.box[k].n; B[k].s += x.box[k].s; });
@@ -109,7 +115,7 @@ function niteWords(brands, taken) {
       if (!Array.isArray(a) || a.length !== NITE_W.length) return null;
       const w = { brand: b, why: '' };
       NITE_W.forEach((k, i) => { w[k] = a[i]; });
-      if (!(w.o > 0) || !(w.c > 0) || !Number.isFinite(w.sp) || !Number.isFinite(w.s) || !(w.tgt > 0) || !Array.isArray(w.kinds)) return null;
+      if (!(w.o > 0) || !(w.c > 0) || !Number.isFinite(w.sp) || !Number.isFinite(w.s) || !(w.tgt > 0 || (w.tgt === 0 && x.u)) || !Array.isArray(w.kinds)) return null;
       Object.assign(w, { k: b + '|' + w.key, acos: w.s > 0 ? w.sp / w.s * 100 : null, cpc: w.sp / w.c, fams: new Map([[w.pk, { o: w.o }]]) });
       nm.set(b + '|' + w.pk, w.name);
       if (taken.has(w.k)) { B.ready.n--; B.ready.s -= w.s; } else words.push(w);
