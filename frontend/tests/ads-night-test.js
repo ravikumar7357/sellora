@@ -54,7 +54,7 @@ function open(o) {
 }
 const today = async o => { const C = open(o); C.run('$(\'paneToday\').classList.remove(\'hide\'); ensureToday();'); await settle(o.hold ? 40 : 200); return C; };
 const builder = async o => { const C = open(Object.assign({ cache: words() }, o)); C.run('$(\'paneCbuild\').classList.remove(\'hide\'); ensureBuilder();'); await settle(o.hold ? 40 : 200); return C; };
-const TDY = C => C.els.tdyMain.innerHTML, lines = h => (h.match(/<article[\s\S]*?<\/article>|<div class="tdy-row"[\s\S]*?<\/div><\/div>/g) || []).map(strip);
+const TDY = C => C.els.tdyMain.innerHTML, WAIT = C => ((/tdy-wait"[^>]*>([^<]*)</.exec(TDY(C)) || [])[1] || '').replace(/&#39;/g, '\''), lines = h => (h.match(/<article[\s\S]*?<\/article>|<div class="tdy-row"[\s\S]*?<\/div><\/div>/g) || []).map(strip);
 const keep = (C, pick) => J(C, `(() => { TDY.brand = '${pick}'; TDY.R = null; const T = tdyMake(), H = TDY.H; return { day: sdToday(), data: H.at, from: H.win.from, to: H.win.to, na: H.na.length, u: ST.costs ? 1 : 0, stake: Math.round(T.stake), list: tdyBrief(T) }; })()`);
 const inCache = r => ({ adTodayList: r.today, adReadyWords: r.words });
 
@@ -172,7 +172,7 @@ if (require.main === module) (async () => {
   const N = inCache(await night(richer(), clone(STOCK)));
   {
     const C = await today({ night: N, hold: true }), h = TDY(C);
-    ok('Today opens on it while the reports are read, and says so', /9 things/.test(strip(h)) && /^Reading last night's figures… This is the list of \d+ \w+, \d\d:\d\d\.$/.test(C.els.tdyMsg.textContent) && J(C, 'TDY.st') === 'loading', C.els.tdyMsg.textContent);
+    ok('Today opens on it while the reports are read, and says so', /9 things/.test(strip(h)) && /^Reading last night's figures… This is the list of \d+ \w+, \d\d:\d\d\.$/.test(WAIT(C)) && J(C, 'TDY.st') === 'loading', WAIT(C));
     ok('…to look at: its buttons come with the figures', (h.match(/data-tdyoff/g) || []).length > 0 && (h.match(/data-tdyoff="\w+" data-id="\w+"(?! disabled)/g) || []).length === 0);
     ok('…and the menu\'s count is there', C.badge.n === 9, C.badge);
     C.run('$(\'tdyBrand\').value = \'SP\'; renderToday();');
@@ -184,12 +184,16 @@ if (require.main === module) (async () => {
     C.run('STS.SP.fallbackTgt = T0; STS.stamp++; renderToday();');
     await C.release();
     same('the figures are in: the same lines, now with their buttons', lines(TDY(C)).map(x => x.replace(/, FC transfer not known/, '')), was);
-    ok('…live', J(C, 'TDY.st') === 'ready' && !C.els.tdyMsg.textContent && !/disabled/.test(TDY(C).replace(/data-tdychip="\w*" aria-pressed="false" disabled/g, '')));
+    ok('…live', J(C, 'TDY.st') === 'ready' && !WAIT(C) && !/disabled/.test(TDY(C).replace(/data-tdychip="\w*" aria-pressed="false" disabled/g, '')));
   }
   {
     // an account with one brand
     const one = await today({ night: N, hold: true, brands: ['CPC'], vals: { tdyBrand: 'CPC' } });
     ok('an account with one brand opens on that brand\'s list, and its menu counts that', strip(TDY(one)).startsWith(`${N.adTodayList.b.CPC.list.length} things`) && one.badge.n === N.adTodayList.b.CPC.list.length, [strip(TDY(one)).slice(0, 60), one.badge]);
+    const less = clone(N); less.adTodayList.b.CPC.list.pop();
+    const live1 = await today({ night: less, hold: true, brands: ['CPC'], vals: { tdyBrand: 'CPC' } }), n1 = live1.badge.n;
+    await live1.release();
+    ok('…and once its figures are in, the menu counts what the page says', n1 === N.adTodayList.b.CPC.list.length - 1 && live1.badge.n === J(live1, 'TDY.T.list.length') && live1.badge.n === n1 + 1, [n1, live1.badge]);
     ok('…and is never shown the list of both', one.run('niteToday(\'ALL\')') === null && one.run('niteToday(\'SP\')') === null && !/"SP/.test(J(one, 'niteToday(\'CPC\')').list.map(x => x.b).join()));
   }
   {
@@ -230,7 +234,7 @@ if (require.main === module) (async () => {
     ok('…with the day and time it was made', /^Today's list, made \d+ \w+ at \d\d:\d\d$/.test(of('ALL').when), of('ALL').when);
   }
   // what the page looks like without the night's lists: the page as it was before this file (o.old), at each moment
-  const looks = async o => { const C = await today(o), a = TDY(C) + '|' + C.els.tdyMsg.textContent + '|' + (C.badge.n || 0); await C.release(); return [a, TDY(C) + '|' + C.els.tdyMsg.textContent + '|' + C.badge.n + '|' + C.badge.words, C.writes.join()]; };
+  const looks = async o => { const C = await today(o), a = TDY(C) + '|' + WAIT(C) + '|' + (C.badge.n || 0); await C.release(); return [a, TDY(C) + '|' + WAIT(C) + '|' + C.badge.n + '|' + C.badge.words, C.writes.join()]; };
   {
     const before = await looks({ old: true, hold: true }), day = Date.now() - 10 * HOUR, mine = Object.assign(clone(STOCK), { 'history/adstoday': { when: day, day: 'x', by: 'Asha', data: 'y', tg: N.adTodayList.tg, from: '', to: '', na: 0, stake: 700, list: [{ i: 'burn', n: 3, v: 70, b: 'SP', t: 'No order in 30 days~bad' }] } });
     const before2 = await looks({ old: true, hold: true, store: clone(mine) });
@@ -269,6 +273,17 @@ if (require.main === module) (async () => {
     const z = show(C);
     same('the figures are in: the same boxes and the same words', [z.boxes, z.rows], [a.boxes, a.rows]);
     ok('…and the note is gone', !C.els.cbMsg.innerHTML, C.els.cbMsg.innerHTML);
+    // an address that picks a product: with a ready word, without one (all its words wait in the review list), and one that does not exist
+    const few = J(C, `(() => { const M = cbModel(), p = M.prods.filter(x => x.n).sort((x, y) => x.n - y.n)[0]; return { key: p.key, words: M.words.filter(w => !w.why && w.brand + '|' + w.pk === p.key).map(w => w.t) }; })()`);
+    const gone = Object.assign(clone(st), Object.fromEntries(few.words.map((t, k) => ['adsActions/y' + k, { id: 'y' + k, kind: 'exact', status: 'approved', brand: few.key.split('|')[0], term: t, at: Date.now(), up: 1, dest: { ag: 'nexact' } }])));
+    for (const [what, pf, store] of [['a product picked in the address: its words alone', few.key, st], ['…one without a ready word: it stays picked, and no other product\'s words stand there', few.key, gone], ['…one that does not exist: no words either', 'SP|B0NOSUCH00', st]]) {
+      const at = async o => { const P = open(Object.assign({ cache: words(), store: clone(store) }, o)); P.run(`location.hash = '#cbuild?p=${encodeURIComponent(pf)}'; $('paneCbuild').classList.remove('hide'); ensureBuilder();`); await settle(o.hold ? 40 : 200); return P; };
+      const off = await at({}), P = await at({ night: B, hold: true }), on = show(P).rows, opts = P.els.cbPf.innerHTML, was = J(P, 'CB.pf'), full = pf === few.key && store === st;
+      ok(what, was === pf && opts.includes(`value="${pf}"`) && on.length === (full ? few.words.length : 0) && (full || /No word matches these filters/.test(P.els.cbBody.innerHTML)), [was, on, opts.slice(0, 200)]);
+      await P.release();
+      same('…then the page is what it is without the night\'s words', [J(P, 'CB.pf'), show(P).rows, P.els.cbPf.innerHTML], [J(off, 'CB.pf'), show(off).rows, off.els.cbPf.innerHTML]);
+      if (store === gone) ok('…with the product still picked', J(off, 'CB.pf') === pf && !show(off).rows.length);
+    }
     // a launch made in the day takes its word, a build address goes its own way
     const key = B.adReadyWords.b.SP.words[0], day = Object.assign(clone(st), { 'adsActions/x9': { id: 'x9', kind: 'exact', status: 'approved', brand: 'SP', term: key[1], at: Date.now(), up: 1, dest: { ag: 'nexact' } } });
     const D = await builder({ night: B, hold: true, store: day }), d = show(D);

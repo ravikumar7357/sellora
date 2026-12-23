@@ -288,6 +288,7 @@ function renderBuilder() {
   const tabs = n => { $('cbTabs').innerHTML = [['words', 'Words'], ['build', 'Build'], ['launched', 'Launched']].map(([k, t]) => `<button type="button" class="segbtn${CB.tab === k ? ' on' : ''}" data-cbtab="${k}" aria-pressed="${CB.tab === k}">${t}${k === 'launched' && n ? `<span class="sta-n" title="Words that can be blocked in the old campaigns">${staInt(n)}</span>` : ''}</button>`).join(''); };
   tabs(0);
   if (!CB.ready && (STA_SURE || STA_LOADING || !ST.loadErr) && cbNightDraw()) return;
+  if (CB_NIGHT_ON) { CB_NIGHT_ON = false; niteHold($('paneCbuild')); }
   if (!staHave()) {
     const busy = STA_SURE || STA_LOADING || !ST.loadErr;
     ['cbBoxes', 'cbTablePg', 'cbMsg'].forEach(id => { $(id).innerHTML = ''; });
@@ -312,6 +313,7 @@ function renderBuilder() {
  * review list has by now. To look at: ticks and Build come with the figures, a moment later, and so does a start bid that hangs on a unit cost
  * (no target is known until then). The other boxes list their words then too. */
 let CB_NIGHT = false;      // the night's words and the review list are in
+let CB_NIGHT_ON = false;   // … and stand on the screen
 function cbNight() {
   const list = async () => { for (let i = 0; i < 60 && !ST_RL.stamp; i++) await new Promise(r => setTimeout(r, 200)); };   // (the load reads it, beside the reports)
   Promise.all([niteLoad('words'), atgLoad(), list()]).then(() => { CB_NIGHT = !!ST_RL.stamp; if (CB_NIGHT && !CB.ready && cbOpen()) renderBuilder(); });
@@ -319,6 +321,9 @@ function cbNight() {
 function cbNightDraw() {
   const bs = cbBrands(), N = CB_NIGHT && atgReady() && CB.tab === 'words' && CB.win === '30' ? niteWords(bs, cbTaken(ST_RL.items)) : null;
   if (!N) return false;
+  CB_NIGHT_ON = true;
+  // the product picked in the address has no ready word: it stays picked, with none (whether there is such a product, the figures say)
+  if (CB.pf && !N.M.prods.some(p => p.key === CB.pf)) N.M.prods.push({ key: CB.pf, brand: CB.pf.split('|')[0], pk: CB.pf.slice(CB.pf.indexOf('|') + 1), n: 0 });
   adsKit(() => adsLoadOff('cbuild'));
   $('cbMsg').textContent = `Reading last night's figures… These are the words of ${mkDay(N.when)}, ${new Date(N.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
   $('cbBoxes').innerHTML = cbBoxesHtml(N.B, N.all);

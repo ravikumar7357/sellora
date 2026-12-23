@@ -68,7 +68,7 @@ let H = null;
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.SELLORA_BACKEND = { newBackendUrl: location.origin + '/exec', default: 'old', routes: { 'cache=adTodayList': 'new', 'cache=adReadyWords': 'new' } }; window.SELLORA_NIGHT_V = ${J(N.v)};` });
   const go = async (hash, store, more) => { MODE.store = Object.assign(clone(STORE), store || {}); given = more || { adTodayList: N.today, adReadyWords: N.words }; asked = []; await H.fresh(); await send('Page.navigate', { url: `${BASE}/#${hash}` }); await H.signedIn(); };
   const still = async () => { for (let i = 0; i < 25 && await ev(`document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity)`); i++) await sleep(120); };
-  const see = () => ev(`(() => { const m = document.getElementById('tdyMain'), n = m.querySelector('[data-tdyn]'), l = [...m.querySelectorAll('.tdy-card, .tdy-row')]; return { n: n ? Number(n.dataset.tdyn) : 0, head: (m.querySelector('.tdy-big') || {}).textContent || '', menu: document.getElementById('tabToday').dataset.n || '', msg: document.getElementById('tdyMsg').textContent,
+  const see = () => ev(`(() => { const m = document.getElementById('tdyMain'), n = m.querySelector('[data-tdyn]'), l = [...m.querySelectorAll('.tdy-card, .tdy-row')]; return { n: n ? Number(n.dataset.tdyn) : 0, head: (m.querySelector('.tdy-big') || {}).textContent || '', menu: document.getElementById('tabToday').dataset.n || '', msg: (m.querySelector('.tdy-wait') || {}).textContent || '',
     top: l[0] ? Math.round(l[0].getBoundingClientRect().top + window.scrollY) : 0, lines: l.map(e => e.innerText.replace(/, FC transfer not known/, '').replace(/\\s+/g, ' ').trim()), ids: l.map(e => e.dataset.tdy), off: m.querySelectorAll('button[data-tdyadd]:not([disabled]), button[data-tdyoff]:not([disabled])').length }; })()`);
   const words = () => ev(`(() => { const t = s => (document.querySelector(s) || { innerText: '' }).innerText.replace(/\\s+/g, ' ').trim(); return { boxes: t('#cbBoxes'), msg: t('#cbMsg'), rows: [...document.querySelectorAll('#cbBody tr.cb-row')].map(r => r.innerText.replace(/\\s+/g, ' ').trim()), off: document.querySelectorAll('#cbBody :is([data-cbgo],[data-cbtick],[data-cball]):not([disabled])').length,
     top: Math.round((document.querySelector('#cbBody tr.cb-row') || document.body).getBoundingClientRect().top + window.scrollY) }; })()`);
@@ -98,7 +98,7 @@ let H = null;
     const b = await see();
     ok('the figures are in: the very same lines, in the same order, with the same money', J(a.lines) === J(b.lines) && a.head === b.head, a.lines.map((x, i) => (x === b.lines[i] ? '' : [x, b.lines[i]])).filter(Boolean));
     ok('…with their buttons, and without the note', b.off >= 6 && !b.msg, [b.off, b.msg]);
-    ok('…and nothing moved but by the line of the note', Math.abs(b.top - a.top) <= 48, [a.top, b.top]);
+    ok('…and no line moved: the target stands where the note was', Math.abs(b.top - a.top) <= 2, [a.top, b.top]);
     ok('the night\'s list was asked for once, and only there', asked.filter(x => x === 'adTodayList').length === 1 && !asked.includes('adReadyWords'), asked);
     ok('nothing was saved but the day\'s own list', (await ev('window.__FB.writes.filter(x => !/^history\\/adstoday$/.test(x)).join()')) === '', await ev('window.__FB.writes.join()'));
   });
@@ -135,6 +135,20 @@ let H = null;
     ok('the figures are in: the same boxes and the same words, in the same order', a.boxes === b.boxes && J(a.rows) === J(b.rows), [a.boxes, b.boxes, a.rows.find((x, i) => x !== b.rows[i]), b.rows.find((x, i) => x !== a.rows[i])]);
     ok('…and they can be launched', b.off >= n, b.off);
     ok('…and nothing moved but by the line of the note', Math.abs(b.top - a.top) <= 48, [a.top, b.top]);
+    // the keyboard stays at the button it is on when the figures come in
+    for (const [hash, row, sel, done] of [['cbuild', '#cbBody tr.cb-row', '[data-cbbox="ready"]', wlive], ['cbuild', '#cbBody tr.cb-row', '#cbBody [data-cbsort="s"]', wlive], ['today', '#tdyMain [data-tdyn]', '#tdyMain [data-tdyall]', live], ['today', '#tdyMain [data-tdyn]', '#tdyMain [data-tdychip="down"]', live]]) {
+      await go(hash);
+      await until(`!!document.querySelector('${row}')`, 15000, 'the night\'s list');
+      await ev(`document.querySelector('${sel}').focus({ preventScroll: true })`);
+      const was = await ev(`document.activeElement.matches('${sel}')`) && !(await Hm(hash === 'today' ? 'TDY.st === "ready"' : 'CB.ready'));
+      await done();
+      await sleep(300);
+      ok(`the keyboard at ${sel}: still there once the figures are in`, was && await ev(`document.activeElement.matches('${sel}')`), [was, await ev('document.activeElement.outerHTML.slice(0, 120)')]);
+    }
+    // a product picked in the address that has no ready word: it stays picked, with no other product's words
+    await go('cbuild?p=' + encodeURIComponent('SP|B0NOSUCH00'));
+    await until(`/No word matches/.test(document.getElementById('cbBody').textContent)`, 15000, 'no word of that product');
+    ok('a product without a ready word picked in the address: none stands there, and it stays picked', !(await Hm('CB.ready')) && await ev(`document.getElementById('cbPf').value`) === 'SP|B0NOSUCH00' && !(await words()).rows.length);
     // an address that goes straight to building is not touched by it
     await go('cbuild?tab=build');
     await sleep(1200);
@@ -172,10 +186,17 @@ let H = null;
         if (th === 'dark') await theme('dark');
         await until(`!!document.querySelector('${row}')`, 15000, 'the night\'s list on a phone');
         await still();
-        const say = await ev(`(() => { const e = document.getElementById('${name === 'today' ? 'tdyMsg' : 'cbMsg'}'), r = e.getBoundingClientRect(); return { t: e.textContent, in: r.left >= 0 && r.right <= document.documentElement.clientWidth + 1 && e.scrollWidth <= e.clientWidth + 1 }; })()`);
+        const say = await ev(`(() => { const e = document.querySelector('${name === 'today' ? '#tdyMain .tdy-wait' : '#cbMsg'}'), r = e.getBoundingClientRect(); return { t: e.textContent, in: r.left >= 0 && r.right <= document.documentElement.clientWidth + 1 && e.scrollWidth <= e.clientWidth + 1 }; })()`);
         const q = await pale('#' + (name === 'today' ? 'paneToday' : 'paneCbuild'));
         ok(`${name} at 390 px, ${th}: nothing wider than the phone, the note whole, every word readable`, await wide() <= 1 && say.in && /^Reading last night/.test(say.t) && !q.length, [await wide(), say, q]);
         await shot(`${name}-night-390-${th}`, true);
+        if (name === 'today' && th === 'light') {
+          const a = await see();
+          await live();
+          await still();
+          const b = await see();
+          ok('today at 390 px: no line moves by more than one line of text when the figures come in', a.lines.length > 0 && Math.abs(b.top - a.top) <= 22, [a.top, b.top]);
+        }
         await size(1440, 900);
       }
     }

@@ -133,8 +133,8 @@ function tdyKeep() {
 function tdyBadge() {
   const el = $('tabToday');
   if (!el || typeof sbBadge !== 'function') return;
-  const live = TDY.T && TDY.st === 'ready' && TDY.brand === 'ALL', bs = adsKit(() => adBrands()) || [];
-  const kept = live ? null : tdyKept(bs.length === 1 ? bs[0] : 'ALL', true) || (tdySavedOk() ? TDY.saved : null);
+  const bs = adsKit(() => adBrands()) || [], mine = bs.length === 1 ? bs[0] : 'ALL', live = TDY.T && TDY.st === 'ready' && (TDY.brand === 'ALL' || TDY.brand === mine);
+  const kept = live ? null : tdyKept(mine, true) || (tdySavedOk() ? TDY.saved : null);
   const n = live ? TDY.T.list.length : kept ? tdyBriefLeft(kept.list, kept.when, mkOf).length : 0;
   const when = live ? 'now' : kept ? mkDay(kept.when) + ', ' + new Date(kept.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
   sbBadge(el, n, `${n} thing${n === 1 ? '' : 's'} to do in the ads (${when})`);
@@ -216,15 +216,14 @@ function renderToday() {
   if (TDY_F) TDY_F.write();
   adsAsOfPaint('tdyAsOf', tdyBrands(), TDY.brand);
   tdyFileBtn();
-  const main = $('tdyMain'), msg = $('tdyMsg'), say = t => { msg.textContent = t || ''; msg.classList.toggle('hide', !t); };
+  const main = $('tdyMain');
   const kept = TDY.st === 'loading' && atgReady() ? tdyKept(TDY.brand) : null;
   if (TDY.st === 'failed') {
     adsLoadOff('today');
-    say('');
     main.innerHTML = pkError({ title: 'Could not make today\'s list', why: TDY.err.replace(/\.?$/, '.'), retry: 'data-tdyretry="1"' });
     return;
   }
-  if (TDY.st !== 'ready' && !kept) { say(''); main.innerHTML = ''; tdyScreen(); return; }
+  if (TDY.st !== 'ready' && !kept) { main.innerHTML = ''; tdyScreen(); return; }
   let T, list;
   if (kept) {
     // the day's list as it was kept, while the figures behind it are read: to look at, its buttons come a moment later
@@ -236,13 +235,14 @@ function renderToday() {
     list = T.list;
   }
   adsLoadOff('today');
-  say(kept ? `Reading last night's figures… This is the list of ${mkDay(kept.when)}, ${new Date(kept.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.` : '');
-  main.innerHTML = tdyHtml(T, !kept);
+  if (typeof niteHold === 'function') niteHold(main);
+  main.innerHTML = tdyHtml(T, !kept, kept ? `Reading last night's figures… This is the list of ${mkDay(kept.when)}, ${new Date(kept.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.` : '');
   tdyBadge();
   if (!kept) tdyKeep();
 }
-// The whole page under its bar. live: the figures are in, so the buttons work.
-function tdyHtml(T, live) {
+// The whole page under its bar. live: the figures are in, so the buttons work. said: until then, of when the list is; it stands where the target
+// line comes after it, so that no row moves under a finger.
+function tdyHtml(T, live, said) {
   const n = T.list.length, count = g => T.list.filter(a => a.g === g).length;
   if (TDY.chip && TDY.chip !== 'away' && !count(TDY.chip)) TDY.chip = '';
   const why = pkWhyI('tdy-stake', tdyStakeWhy, 'How this money is added up');
@@ -255,11 +255,11 @@ function tdyHtml(T, live) {
   const note = gone.length ? `<div class="sta-tgtwarn tdy-note" role="note"><b>${gone.map(staBrandName).join(' and ')}</b>: no ad figures in last night's run, so most of ${gone.length === 1 ? 'its' : 'their'} suggestions are missing here.</div>` : '';
   const na = live && H && !gone.length ? [...new Set(H.na.map(f => f.why))] : [];
   const foot = na.length ? `<p class="tdy-na">${tdyN(H.na.length, 'check')} could not run, so something may be missing here: ${na.map(staEsc).join('; ')}.</p>` : '';
-  const tgt = live ? `<p class="atg-line">${atgLine(tdyBrands())}</p>` : '';
-  if (TDY.chip === 'away') return head + chips + note + tdyAwayHtml(T);
+  const tgt = live ? `<p class="atg-line">${atgLine(tdyBrands())}</p>` : `<p class="atg-line tdy-wait" role="status">${staEsc(said)}</p>`, wait = live ? '' : tgt;
+  if (TDY.chip === 'away') return head + wait + chips + note + tdyAwayHtml(T);
   const list = TDY.chip ? T.list.filter(a => a.g === TDY.chip) : T.list;
   if (!list.length) {
-    return head + chips + note + pkEmpty({ title: T.away.length ? 'Everything is snoozed or dismissed' : 'Nothing to do today', why: T.away.length ? 'Look under Snoozed to bring something back.' : 'No page of Advertising has a suggestion for these brands right now.' }) + foot;
+    return head + wait + chips + note + pkEmpty({ title: T.away.length ? 'Everything is snoozed or dismissed' : 'Nothing to do today', why: T.away.length ? 'Look under Snoozed to bring something back.' : 'No page of Advertising has a suggestion for these brands right now.' }) + foot;
   }
   const show = TDY.all ? list.length : TDY_SHOW, cards = list.slice(0, TDY_FIRST), rows = list.slice(TDY_FIRST, Math.max(show, TDY_FIRST));
   const seen = cards.length + rows.length, left = list.length - seen;

@@ -22,7 +22,7 @@
  * WHAT PEOPLE DO IN THE DAY STAYS THEIRS. The server never writes a document that people write: a snooze or a dismissal (history/adsmarks), a list Today
  * kept (history/adstoday) and the review list are only read. The page lays what was snoozed or dismissed since over the night's list, takes
  * out the words a launch or the review list has by now, and of the night's list and a person's newer one it opens on the newer.
- * Main functions: niteMake (the server's), niteLoad, niteToday (today.js), niteWords (builder.js). */
+ * Main functions: niteMake (the server's), niteLoad, niteToday (today.js), niteWords (builder.js), niteHold (the keyboard stays where it was). */
 
 const NITE = { made: false, today: { name: 'adTodayList', p: null, d: null }, words: { name: 'adReadyWords', p: null, d: null } };
 const NITE_H = TDY_SAVED_H;      // older than this: not shown (as the list Today keeps)
@@ -91,6 +91,15 @@ function niteLoad(k) {
 /** Wait for this before asking for the reports: the night's list is on its way then. A browser lets only six reads of one server go at a time, and behind
  *  the reports it would come when they do. It costs them nothing: they wait for the backend's address as well (baApiWait), and this is over with it. */
 const niteAhead = () => (!NITE.made && niteV() && onNewBackend('cache=' + NITE.today.name) ? baApiWait() : Promise.resolve());
+/** The page is about to be drawn anew by itself: whoever is at one of its buttons with the keyboard is at the same one after it. */
+function niteHold(el) {
+  const at = typeof document !== 'undefined' ? document.activeElement : null;
+  if (!at || at === el || !el.contains || !el.contains(at) || !at.attributes) return;
+  const a = [...at.attributes].find(x => /^data-(tdy|cb)/.test(x.name)), id = [...at.attributes].find(x => x.name === 'data-id');
+  if (!a) return;
+  const s = `[${a.name}="${CSS.escape(a.value)}"]${id ? `[data-id="${CSS.escape(id.value)}"]` : ''}`;
+  Promise.resolve().then(() => { if (el.contains(document.activeElement)) return; const b = el.querySelector(s + ':not([disabled])'); if (b) b.focus({ preventScroll: true }); });
+}
 // Is it one to go by now? any: whatever targets it was made with (Today's count in the menu, as with the list Today keeps).
 function niteOk(k, any) {
   const d = NITE[k].d, age = d ? Date.now() - d.when : NaN;
