@@ -191,7 +191,7 @@ let H = null;
   ok('…the boxes hold 30 days, all ending yesterday', Math.abs(b30.sales.v - sum30(DAILY, 0, add(TODAY, -30), YEST)) < 2, JSON.stringify([b30.sales, sum30(DAILY, 0, add(TODAY, -30), YEST)]));
   ok('…their change is the whole 30 days against the 30 before, sales and ad spend, and each box names those days', pct(b30.sales, (sum30(DAILY, 0, add(TODAY, -30), YEST) / sum30(DAILY, 0, add(TODAY, -60), add(TODAY, -31)) - 1) * 100)
     && pct(b30.spend, (sum30(ADS, 2, add(TODAY, -30), YEST) / sum30(ADS, 2, add(TODAY, -60), add(TODAY, -31)) - 1) * 100) && b30.sales.notes[0].startsWith('vs ' + dmy(add(TODAY, -60))) && !Object.values(b30).some(x => x.cut), JSON.stringify([b30.sales, b30.spend]));
-  ok('…and the line above says it', /this range against the one just before it/.test(await H.txt('#tBoxes .adx-meta')) && b30.adSales.notes.includes('still coming in') && !b30.sales.notes.some(n => /coming in/.test(n)), JSON.stringify([await H.txt('#tBoxes .adx-meta'), b30.adSales.notes]));
+  ok('…and the line above says it', /this range against the 30 days before/.test(await H.txt('#tBoxes .adx-meta')) && b30.adSales.notes.includes('still coming in') && !b30.sales.notes.some(n => /coming in/.test(n)), JSON.stringify([await H.txt('#tBoxes .adx-meta'), b30.adSales.notes]));
   await go('st', 'paneSt');
   await go('trends', 'paneTrends');
   ok('another page and back: still 30 days', await range() === '30', await range());
