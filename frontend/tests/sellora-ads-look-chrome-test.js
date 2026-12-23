@@ -8,7 +8,7 @@
  *   - no visible text under 12 px, and every text at least 4.5:1 against what is behind it (3:1 for large text), in light;
  *   - no glow circle on a card or tile; a tile's own colour only as a 3 px top band and a faint wash (UI review, 22 Dec 2026:
  *     "a bit more colours" — it was "the cards plain" in UI 1);
- * and: Overview's ten tiles in rows of five, each sparkline in its tile's colour (one colour, --brand, until 22 Dec), the
+ * and: Overview's six tiles in one row and four more under More (23 Dec 2026; ten in two rows of five before), each sparkline in its tile's colour (one colour, --brand, until 22 Dec), the
  * room at the top (the breadcrumb off the top edge, the slim bar 16 px or more below the top bar), the change badges coloured good or bad
  * (spend grey), Money at stake in one look on the Overview and Search Term Analysis, the keyboard shortcuts ("/", "f", "?",
  * Esc, never while typing), and the off switch ('sellora.layout' = 'classic') still gives the old page.
@@ -60,10 +60,10 @@ let H = null;
   console.log('== Overview: tiles, sparklines, change badges, Money at stake ==');
   await open('trends', 8000);
   await sleep(800);
-  const tiles = await ev(`(() => { const b = [...document.querySelectorAll('#tBoxes .adx-box')]; const tops = b.map(x => Math.round(x.getBoundingClientRect().top)); const first = tops.filter(t => t === tops[0]).length;
+  const tiles = await ev(`(() => { const all = [...document.querySelectorAll('#tBoxes .adx-box')], b = all.filter(x => x.getClientRects().length); const tops = b.map(x => Math.round(x.getBoundingClientRect().top)); const first = tops.filter(t => t === tops[0]).length;
     const v = getComputedStyle(document.querySelector('#tBoxes .adx-v>b')), l = getComputedStyle(document.querySelector('#tBoxes .adx-l'));
-    return { n: b.length, first, rows: new Set(tops).size, big: parseFloat(v.fontSize), weight: Number(v.fontWeight), label: parseFloat(l.fontSize) }; })()`);
-  ok('ten tiles in two rows of five', tiles.n === 10 && tiles.first === 5 && tiles.rows === 2, JSON.stringify(tiles));
+    return { all: all.length, n: b.length, first, rows: new Set(tops).size, big: parseFloat(v.fontSize), weight: Number(v.fontWeight), label: parseFloat(l.fontSize) }; })()`);
+  ok('six tiles in one row; four more under More', tiles.all === 10 && tiles.n === 6 && tiles.first === 6 && tiles.rows === 1, JSON.stringify(tiles));
   ok('…each a 12 px label and a number about 28 px, bold', tiles.label === 12 && tiles.big >= 26 && tiles.big <= 30 && tiles.weight >= 600, JSON.stringify(tiles));
   // each sparkline in its tile's own colour (--c), as its 3 px band (22 Dec 2026, "a bit more colours")
   const sp = await ev(`[...document.querySelectorAll('#tBoxes .adx-box')].map(b => { const probe = document.createElement('i'); probe.style.color = 'var(--c)'; b.appendChild(probe); const want = getComputedStyle(probe).color; probe.remove();

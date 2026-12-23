@@ -7,8 +7,8 @@
  *   2. the grid (pkChartGrid: faint, horizontal only, four steps) and the target band (pkBand: a soft fill with its label inside) —
  *      Overview's ACoS & TACoS chart draws the target ACoS range and the TACoS goal as bands, and no red dashed "high ACoS" line;
  *   3. the "vs previous" columns: the previous range is the days just before (pxPrevPlan); each change column right after its
- *      figure, Sales on by default (22 Dec 2026: the table opens on six figures); ACoS down = good (green), spend neither; Overview's Performance table gets a
- *      "vs prev" row from the periods it already holds (the period just before, never the running one);
+ *      figure, Sales on by default (22 Dec 2026: the table opens on six figures); ACoS down = good (green), spend neither; Overview's
+ *      "vs prev" rows are gone (23 Dec 2026: tests/sellora-ads-side-test.js);
  *   4. the menu and the links between pages: every menu item is <a class="nav" href="#tab"> with its old id; a plain click opens
  *      the screen here (one history step: the browser's own jump is stopped), Ctrl / Cmd / Shift / middle click is the browser's;
  *      the links inside pages carry the page's filters in their address, written as pkHashSet writes it.
@@ -21,7 +21,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
 const SRC = f => fs.readFileSync(path.join(APP, f), 'utf8');
-const KIT = SRC('core/page-kit.js'), CHARTS = SRC('ads/ads-charts.js'), PPCN = SRC('ads/ppc-new.js'), PLC = SRC('ads/placement.js'), NUMS = SRC('ads/ads-numbers.js');
+const KIT = SRC('core/page-kit.js'), CHARTS = SRC('ads/ads-charts.js'), PPCN = SRC('ads/ppc-new.js'), PLC = SRC('ads/placement.js');
 const NAV = SRC('core/nav.js'), HTML = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8');
 
 // One top-level function or const of a file, cut out by its name: a function to its closing brace; a const to the line before the
@@ -173,37 +173,10 @@ console.log('== 3. "vs previous": the days just before, good or bad ==');
   ok('…the CSV and the Excel download carry them (per cent, or points)', /'SP ACoS vs prev \(pt\)'/.test(PPCN) && /num\(s\.vpAc, 1\)\]/.test(PPCN) && /pxIsPct\(k\) \|\| pxIsChg\(k\) \? 'pct'/.test(PPCN));
 }
 {
-  // Overview's Performance Overview table: the periods it already holds.
-  const C = vm.createContext({ Math, String, Object, Number, Array });
-  C.sdShift = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
-  C.sdToday = () => '2026-12-17';
-  C.T_GRAN = 'week';
-  C.span = 26;
-  vm.runInContext('const tRange = () => ({ n: span });\n' + [cut(NUMS, 'ADS_MON'), cut(NUMS, 'tDayTxt'), cut(PLC, 'tOneDay'), cut(PLC, 'tWeekday'), cut(PLC, 'tPeriodKey'), cut(PLC, 'tKeyLast'), cut(PLC, 'tKeyEnd'), cut(PLC, 'T_CHG'), cut(PLC, 'tChg'), cut(PLC, 'tPrevKey'), cut(PLC, 'tChgRow')].join('\n')
-    + '\nthis.T = { tChg, tPrevKey, tChgRow };', C);
-  const T = C.T;
-  // Sunday–Saturday weeks, the week of 13 Dec still running on 17 Dec
-  const agg = { '2026-11-22': [1000, 30], '2026-11-29': [1200, 25], '2026-12-06': [900, 40], '2026-12-13': [100, 20] };
-  ok('the period just before is the one the page holds right before it (29 Nov → 22 Nov)', T.tPrevKey('2026-11-29', agg) === '2026-11-22' && T.tPrevKey('2026-11-22', agg) === '');
-  ok('…never one further back when a period is missing', T.tPrevKey('2026-12-06', { '2026-11-22': [1], '2026-12-06': [1] }) === '');
-  const sales = { k: 'sales', money: 1, get: v => v[0] }, acos = { k: 'acos', pct: 1, ad: 1, get: v => v[1] };
-  const row = T.tChgRow(sales, Object.keys(agg), agg, {});
-  ok('a "vs prev" row under Sales: +20.0% (green), −25.0% (red), the running week none', /<tr class="t-chg"><td class="frz">vs prev<\/td>/.test(row) && /t-chg-up">▲ 20\.0%/.test(row) && /t-chg-dn">▼ 25\.0%/.test(row)
-    && /title="Still running: compared once it is over"><span class="muted">—/.test(row) && /title="The period before is not on this page"/.test(row), row);
-  const ar = T.tChgRow(acos, Object.keys(agg), agg, { '2026-11-22': true, '2026-11-29': true, '2026-12-06': false });
-  ok('ACOS in points, a fall green (30 → 25: ▼ 5.0 pt good); none where a period has no ad figures', /t-chg-up">▼ 5\.0 pt/.test(ar) && /No ad figures for one of the two periods/.test(ar), ar);
-  ok('only Sales, Ad Spend, ACOS, Order items and CVR get the row; spend is neither good nor bad', T.tChgRow({ k: 'roas', get: v => v[0] }, ['2026-11-29'], agg, {}) === ''
-    && /T_CHG = \{ sales: 'up', spend: '', acos: 'down', orders: 'up', cvr: 'up' \}/.test(PLC));
-  // Yesterday on its own (22 Dec 2026): against the same weekday of the week before, not the day before. 16 Dec 2026 = a Wednesday.
-  C.T_GRAN = 'day';
-  C.span = 1;
-  const days = { '2026-12-08': [500, 30], '2026-12-09': [1000, 30], '2026-12-15': [2000, 20], '2026-12-16': [1100, 25] };
-  const yd = T.tChgRow(sales, ['2026-12-16'], days, {});
-  ok('Yesterday alone: a "vs last week" row, 16 Dec against 9 Dec (+10.0%), never against 15 Dec', /<td class="frz">vs last week<\/td>/.test(yd) && /t-chg-up">▲ 10\.0%/.test(yd) && /title="Against Wed 9 Dec, the same day last week"/.test(yd), yd);
-  ok('…no figure for that day last week: a dash, never another day', /The period before is not on this page"><span class="muted">—/.test(T.tChgRow(sales, ['2026-12-16'], { '2026-12-15': [2000], '2026-12-16': [1100] }, {})));
-  C.span = 30;
-  ok('more than one day on screen: still "vs prev", each day against the day before', /vs prev/.test(T.tChgRow(sales, ['2026-12-15', '2026-12-16'], days, {})) && /t-chg-dn">▼ 45\.0%/.test(T.tChgRow(sales, ['2026-12-15', '2026-12-16'], days, {})));
-  ok('…drawn under its measure; the box that opens the table still lights the measure\'s own row', /'<\/tr>' \+ tChgRow\(row, keys, agg, adKnown\)/.test(PLC) && /querySelectorAll\('tbody tr:not\(\.t-chg\)'\)\[i\]/.test(CHARTS));
+  // Overview (23 Dec 2026): its table of 16 measures with a "vs prev" row under each is now one table with now, before and the change
+  // in one row (ads/side-by-side.js; tests/sellora-ads-side-test.js has the figures).
+  ok('Overview: no "vs prev" rows any more; the change stands beside its figures', !/tChgRow|T_CHG|vs prev/.test(PLC) && !/id="(tPerf|tTable)"/.test(HTML) && /id="tSide"/.test(HTML));
+  ok('…and a box above lights its line there', /querySelector\(`tr\[data-k="\$\{k\}"\]`\)/.test(CHARTS));
 }
 
 console.log('== 4. real links: the menu and the links between pages ==');

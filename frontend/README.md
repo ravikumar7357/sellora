@@ -306,7 +306,7 @@ and next step is still the page's own). Sizes, colours, spacing and borders are 
 CALMER LOOK", under `html.sx-on body.sx-ads`, so `'classic'` still shows the old page): nothing under 12 px, text from
 `--ink` or `--muted` only (`--faint` reads as `--muted` there), tabular numbers, plain cards (no glow, no pastel
 gradient), one tile style (12 px label, ~28 px number, one short caption; sparklines in `--brand`; each tile keeps its
-coloured icon), Overview's ten tiles in two rows of five, an 8 px grid. How a figure is written goes through ONE helper
+coloured icon), Overview's boxes in one row (six since 23 Dec 2026, see "now, before and the change"), an 8 px grid. How a figure is written goes through ONE helper
 each in `core/page-kit.js` (tested in `tests/page-kit-test.js`):
 
 - `pkDiff(now, was, { pts, good, cls, tip })` / `pkMove(d, …)`: every ▲/▼ change, coloured GOOD or BAD (not up or down):
@@ -323,7 +323,7 @@ Keyboard on these pages (`ppc-layout.js`, 9): `/` the page's search, `f` the Fil
 closes what is open; never while typing in a field.
 
 `tests/sellora-ads-look-chrome-test.js` opens each of the 10 pages in headless Chrome and fails on visible text under 12 px
-or under 4.5:1 contrast, a glow or pastel gradient on a card, Overview not showing five tiles a row, and checks the badges,
+or under 4.5:1 contrast, a glow or pastel gradient on a card, Overview not showing six boxes in one row, and checks the badges,
 Money at stake and the shortcuts. Its stand-ins are in **`tests/sellora-ads-harness.js`** (made-up ads caches for Ridhi and
 CPC, outside addresses blocked; `ADS_SHOTS` names a folder for screenshots): the next Advertising checks reuse it.
 
@@ -411,6 +411,22 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
 - **"Still coming in"** marks the Overview's Ad sales: Amazon adds a sale to the day of its click for about a week.
 - Product Performance's row of dates used to open together with What moved's header, which lay over it. Each now stays in its
   own place: the date buttons in the bar, the dates in words over the six boxes, Split into columns over the table, What moved in its card.
+
+**The Overview: now, before and the change in one row (23 Dec 2026, step 4 of the Advertising plan):**
+
+- **The table** (`tSideDraw` in `src/app/ads/side-by-side.js`, `#tSide`, look in `runtime/ppc-layout.css` 13a.) has nine measures, one line each:
+  now, before, the change. Sales: All sales, Order items, Ad sales, Organic sales, Organic share. Ads: Ad spend, ACoS, TACoS, Cost per click.
+  Order items stand under Sales, because they count every order and not only the ones from ads. The day-by-day table of 16 measures that
+  stood at the foot of the page is gone; **all 16 are in the Excel file** (`T_ROWS`), whose first sheet, "Side by side", is this table (`tSideSheet`).
+- **One comparison for the page** (`tCompare` in `src/app/ads/placement.js`): a box, its line in the table and the Excel sheet read the same sum, so
+  they cannot disagree. Shares and costs of sale change in points ("pp"), the rest in %.
+- **Compare with** (`tCmpList`, `T_CMP`) offers what fits the range: the same days 4 weeks ago, or for Yesterday also the day before. It changes the boxes,
+  the words beside the dates and the table together. Another range starts at its own comparison again. Ranges with one comparison say it in words.
+- **Six boxes in one row**: Ad spend, Ad sales, All sales, **Organic share** (new), ACoS, TACoS. ROAS, Order items, Sessions and Clicks are under
+  More (`MORE` in `src/app/ads/ads-charts.js`). A press on a box brings its line in the table into view and lights it.
+
+`tests/sellora-ads-side-test.js` checks each line against sums written out by hand; `tests/sellora-ads-overview-chrome-test.js` (1b.) opens the page at
+six widths, light and dark, and fails when a figure is cut off or the page scrolls sideways.
 
 **Product Performance fits its window (22 Dec 2026, Palak ma'am's comments; `src/app/ads/ppc-new.js`, look in `runtime/ppc-layout.css` 13.):**
 
