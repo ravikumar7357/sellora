@@ -1557,6 +1557,43 @@ html.sx-on body.sx-ads .lnd-next button+.cb-why{margin-top:4px}
   html.sx-on body.sx-ads .cb-btns .sta-linkbtn{order:3;flex:1 0 100%;min-height:44px}
   html.sx-on body.sx-ads .cb-done{padding:16px 12px}
 }
+/* PR 22 (src/app/ads/builder-links.js): the ways here from Search Term Analysis, Product Performance and Inventory Guard; what did not come along; the
+ * question when a build is open already */
+html.sx-on body.sx-ads a.cbl-go{white-space:nowrap}
+/* in a table cell of two lines: the row's button first, the way to the builder (or why there is none) under it; what the button does is in its tip and in Details */
+html.sx-on body.sx-ads .pkg .tabulator-cell:not(.pkg-num):not(.pkg-first)>.pkg-c.sta-next:not(.pkg-span)>:is(.cbl-row,.cbl-no){order:2;flex:1 1 calc(100% - 64px) !important;font-size:12px}
+@media (min-width:621px){html.sx-on body.sx-ads .pkg .tabulator-cell>.pkg-c.sta-next:has(>:is(.cbl-row,.cbl-no))>:is(small:not(.cbl-no),.sta-hold){display:none}}
+html.sx-on body.sx-ads a.cbl-btn{display:inline-flex;align-items:center;flex:none;box-sizing:border-box;min-height:36px;padding:0 14px;border-radius:var(--r-ctl);background:var(--brand-bg);color:var(--brand-ink);font-size:13px;font-weight:600;text-decoration:none}
+html.sx-on body.sx-ads a.cbl-btn:hover{background:color-mix(in srgb,var(--brand) 16%,var(--card))}
+html.sx-on body.sx-ads a.cbl-btn:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on body.sx-ads .cbl-no{color:var(--act-ink)}
+html.sx-on body.sx-ads .cbl-no.cbl-dim{color:var(--muted)}
+html.sx-on body.sx-ads #stSelBuild:empty{display:none}
+html.sx-on body.sx-ads #stSelBuild a.cbl-go{color:var(--card);font-size:12.5px;font-weight:600}
+html.sx-on body.sx-ads .cbl-prod{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:12px 22px;border-bottom:1px solid var(--line);background:var(--card);font-size:13px;line-height:1.45;color:var(--ink)}
+html.sx-on body.sx-ads .cbl-prod:empty{display:none}
+html.sx-on body.sx-ads .cbl-prod>span{flex:1 1 320px;min-width:0;overflow-wrap:anywhere}
+html.sx-on body.sx-ads .cbl-t{flex:none;font-weight:600}
+html.sx-on body.sx-ads .cbl-wait{color:var(--muted)}
+html.sx-on body.sx-ads #paneInvguard .ig-iact small.cbl-no{flex:0 1 auto;font-size:12px;white-space:normal}
+html.sx-on body.sx-ads :is(.cbl-note,.cbl-ask){margin:0 var(--cb-p) 14px;padding:12px 14px;border-radius:var(--r-row);font-size:13px;line-height:1.5}
+html.sx-on body.sx-ads .cbl-note{background:var(--soft);color:var(--ink)}
+html.sx-on body.sx-ads .cbl-ask{border:1px solid color-mix(in srgb,var(--act) 40%,var(--card));background:color-mix(in srgb,var(--act) 9%,var(--card))}
+html.sx-on body.sx-ads :is(.cbl-note,.cbl-ask) p{margin:0}
+html.sx-on body.sx-ads :is(.cbl-note,.cbl-ask) p+p{margin-top:2px}
+html.sx-on body.sx-ads .cbl-note ul{margin:4px 0 0;padding-left:18px}
+html.sx-on body.sx-ads .cbl-note b{overflow-wrap:anywhere}
+html.sx-on body.sx-ads .cbl-note li>span{color:var(--muted)}
+html.sx-on body.sx-ads .cbl-ask .cb-btns{margin:10px 0 0}
+@media (max-width:760px){
+  html.sx-on body.sx-ads .cbl-prod{padding:12px 14px}
+  html.sx-on body.sx-ads #stSelBar{flex-wrap:wrap;justify-content:center;gap:8px;width:auto}
+  html.sx-on body.sx-ads #stSelBar :is(#stSelTxt,#stSelBuild){flex:1 0 100%;text-align:center}
+  html.sx-on body.sx-ads #stSelBar :is(#stSelBuild a,button){display:inline-block;min-height:40px;line-height:20px;padding-top:10px;padding-bottom:10px}
+  html.sx-on body.sx-ads .cbl-prod>a.cbl-btn{flex:1 0 100%;justify-content:center;min-height:44px}
+  html.sx-on body.sx-ads #paneInvguard .ig-iact a.cbl-btn{min-height:44px}
+  html.sx-on body.sx-ads .cbl-ask .cb-btns button{flex:1 0 100%}
+}
 
 /* ================================================================ 18. THE NEW LOOK (PR 10, 23 Dec 2026: vishesh's pick, "light sky blue")
  * The plan's look with Sellora's own menu, logo and words: a light sky blue menu whose groups open one at a time, one row for the brand

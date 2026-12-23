@@ -74,7 +74,7 @@ async function lndDelete(id) {
   if (x) {
     const bad = await staRlMove(x, ['draft'], { status: 'removed', removedAt: Date.now(), removedBy: String(ME.email || '') });
     if (bad) pkMsg(`Not deleted: ${bad}`, true);
-    else if (CB.b && CB.b.id === id) Object.assign(CB.b, { id: '', up: 0 });
+    else if (CB.b && CB.b.id === id) Object.assign(CB.b, { id: '', up: 0, born: '' });   // (what is on screen is in no draft any more)
   }
   renderBuilder();
 }

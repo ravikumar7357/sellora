@@ -229,11 +229,12 @@ function cbChecks(o) {
   const still = x => !!o.quiet && x.days == null && x.units >= o.quiet.min;
   const low = S.filter(x => x.days != null && x.days < CBC.COVER), nd = S.filter(x => x.days == null && !still(x)), sold = S.filter(x => x.days != null);
   const old = o.stockAge == null || o.stockAge > CBC.STOCK_DAYS;
-  const stock = !S.length ? [false, 'Pick at least one size.'] : old ? [null, o.stockAge == null ? 'The stock could not be read.' : `The stock was read ${o.stockAge} days ago: open Listing Health to read it again.`]
+  const none = o.reading ? [null, 'Reading the listings…'] : [false, 'Pick at least one size.'];   // (a product without ads is not known before they are read)
+  const stock = !S.length ? none : old ? [null, o.stockAge == null ? 'The stock could not be read.' : `The stock was read ${o.stockAge} days ago: open Listing Health to read it again.`]
     : low.length ? [false, `${n(low)} under ${CBC.COVER} days of stock: ${names(low)}.`] : nd.length ? [null, o.quiet && nd.every(x => x.units != null) ? `Nothing sold yet and under ${o.quiet.min} units: ${names(nd)}.` : `Days of stock not known for ${names(nd)}.`]
       : [true, sold.length ? `At least ${CBC.COVER} days of stock: the shortest has ${Math.min(...sold.map(x => x.days))}.` : `Nothing sold yet, and at least ${o.quiet.min} units of each size.`];
   const bad = S.filter(x => ['sup', 'nobuy', 'off'].includes(x.shop)), nk = S.filter(x => x.shop === 'unk' || !x.shop);
-  const listing = !S.length ? [false, 'Pick at least one size.'] : bad.length ? [false, `${n(bad)} not for sale: ${names(bad)}.${bad[0].shopWhy ? ' ' + bad[0].shopWhy : ''}`]
+  const listing = !S.length ? none : bad.length ? [false, `${n(bad)} not for sale: ${names(bad)}.${bad[0].shopWhy ? ' ' + bad[0].shopWhy : ''}`]
     : nk.length ? [null, o.reading ? 'Reading the listings…' : `The listing status is not known for ${names(nk)}.`] : [true, 'Every size is for sale and in search.'];
   // a word: no exact keyword of it in the brand, nor twice here; a page: not twice for the same product
   const seen = new Set(), twice = [], runs = [], taken = [], look = (k, t, run) => {

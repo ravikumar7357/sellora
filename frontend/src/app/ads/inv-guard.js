@@ -581,7 +581,7 @@ function igMerge(Ms) {
 function igBothRoute(e) {
   if (IG.brand !== 'ALL' || !e.target || !e.target.closest) return false;
   const sec = e.target.closest('[data-igb]');
-  if (!sec || e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igmore],[data-iglist],a.pk-asin,[data-pkcopy],summary,[data-igrs],[data-igfo],.pk-colpick,[data-pkpg]')) return false;
+  if (!sec || e.target.closest('[data-igbox],[data-igsort],[data-igday],[data-igmore],[data-iglist],a.pk-asin,a[data-cbl],[data-pkcopy],summary,[data-igrs],[data-igfo],.pk-colpick,[data-pkpg]')) return false;
   if (!e.target.closest('button,input,select,[data-igitem],[data-igopen]')) return false;
   IG.brand = sec.dataset.igb;
   IG.ticks = {};
@@ -921,8 +921,10 @@ function igItemHtml(k, c, M, locked) {
   return `<div class="ig-item" data-igitem="${staEsc(p ? p.asin : 'cp:' + c.cid)}"><div class="ig-imid">${head}`
     + `<div class="ig-isub"><button type="button" class="sta-linkbtn" data-igopen="${staEsc(p ? p.asin : 'cp:' + c.cid)}">Details</button></div>`
     + `<div class="ig-chips">${figs}</div><p class="ig-why">${staEsc(p ? p.why : 'Pause the campaign; "Back in stock" enables it again.')}</p>${rows}</div>`
-    + `<div class="ig-iact">${acts}${igMarkBtns(k, c)}</div></div>`;
+    + `<div class="ig-iact">${acts}${k === 'ready' ? igBuild(c) : ''}${igMarkBtns(k, c)}</div></div>`;
 }
+// The way to the Campaign builder for a product with stock and no ads (ads/builder-links.js); none in the demo.
+const igBuild = c => (!IG.demo && typeof cblTry === 'function' ? cblTry(() => cblStock(c)) : '');
 // What fixes a card that offers no action.
 function igFixHtml(block) {
   if (/old|time unknown|time is unknown/.test(block)) return igRsHtml();
@@ -1120,7 +1122,7 @@ function igDrawerOpen(asin) {
       ['Units a day', p.v === 0 ? `no sales in ${M.set.win} d` : `${igVel(p.v)} · 7 d ${igVel(p.v7)}`], ['Cover · with inbound', p.outNow ? 'Out now' : `${igDays(p.cover)} · ${igDays(p.coverIn)}`], ['Runs out', p.outNow ? 'Out now' : p.outDate ? staShortDay(p.outDate) : '—']])
       + `<h5 class="pk-h5">Units, the last 60 days <small>${S.wFrom ? 'held from ' + staShortDay(S.wFrom) : ''}; daily stock is not stored, so only today's is known</small></h5><div class="ig-spark">${bars}</div>`
       // where to act on the stock itself: its forecast (reorder, lead time) and, overstocked, a deal
-      + (IG.demo ? '' : `<p class="ig-dract">${typeof foDrawerOpen === 'function' ? `<button type="button" class="sta-linkbtn" data-igfo="${staEsc(asin)}">Open its forecast (reorder, lead time) →</button>` : ''}${p.card === 'over' ? ' <a class="sta-linkbtn" href="#deals" data-pkgo="deals">Plan a deal →</a>' : ''}</p>`),
+      + (IG.demo ? '' : `<p class="ig-dract">${typeof foDrawerOpen === 'function' ? `<button type="button" class="sta-linkbtn" data-igfo="${staEsc(asin)}">Open its forecast (reorder, lead time) →</button>` : ''}${p.card === 'over' ? ' <a class="sta-linkbtn" href="#deals" data-pkgo="deals">Plan a deal →</a>' : ''}</p>${p.card === 'ready' && c ? igBuild(c) : ''}`),
     history: pkHistoryHtml(x => x.kind === 'stock' && x.stock && x.stock.asin === asin, 'No stock change by Sellora for it yet.'),
     done: () => { IG_M = null; renderInvGuard(); } });
 }
