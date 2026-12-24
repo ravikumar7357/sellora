@@ -330,6 +330,11 @@ jobs:
           cat /tmp/h.json; echo
           grep -q '"ok":true' /tmp/h.json
           curl -fsS http://localhost:8081/ | grep -q 'Sellora backend switch'
+          # on every answer, once (a page, a picture, an unknown path, the health check), and only the kind that blocks nothing
+          for f in / /index.html /logo.png /no-such-page /healthz; do
+            echo "$f"; curl -fsS -o /dev/null -D - "http://localhost:8081$f" | tr -d '\r' | grep -i '^content-security-policy' | tee /tmp/csp.txt
+            [ "$(tr 'A-Z' 'a-z' < /tmp/csp.txt)" = "content-security-policy-report-only: frame-ancestors 'self'" ]
+          done
           code=$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:3000/exec?lh=poll'); echo "unported route without a key → $code"
           docker compose -f infra/docker-compose.yml down
 
