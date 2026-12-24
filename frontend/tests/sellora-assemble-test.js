@@ -14,6 +14,8 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 
 const plain = assemble({ plain: true });
 const built = assemble();
+// the same build with every file in the page (src/app/LATER left aside; tests/sellora-later-test.js checks what LATER changes)
+const whole = assemble({ later: false });
 
 /* 1. The plain page is Pricing-App's page, byte for byte — when the copy is in step with Pricing-App AND no page file
  *    (src/, public/) has been changed or made here. New Sellora owns its page since 16 Dec 2026, so once the page is
@@ -50,8 +52,11 @@ ok('the plain page (Pricing-App\'s) has no layout and no hook', !plain.includes(
 const strip = s => s.replace(/<!-- =+\n {5}GENERATED FILE[\s\S]*?=+ -->/, '<!--banner-->');
 /* the build writes the root paths relative (ROOT_PATHS); undo that to compare with the plain page */
 const unroot = s => ROOT_PATHS.reduce((t, [from, to]) => t.split(to).join(from), s);
-ok('apart from the layout, the switch, the banner and the relative paths, the built page is the plain page',
-  strip(unroot(built.replace(sw[0] || '', '').replace(lay[0] || '', '').replace(LAYOUT_HOOK, ''))) === strip(plain));
+ok('apart from the layout, the switch, the banner and the relative paths, the built page (with every file in it) is the plain page',
+  strip(unroot(whole.replace(sw[0] || '', '').replace(lay[0] || '', '').replace(LAYOUT_HOOK, ''))) === strip(plain));
+ok('…and the page as built differs from that one only inside the app\'s module (the files that come later)',
+  built.slice(0, built.indexOf('<script type="module"')).replace(/it is the \d+ files/, '') === whole.slice(0, whole.indexOf('<script type="module"')).replace(/it is the \d+ files/, '')
+  && built.slice(built.indexOf(LAYOUT_HOOK)) === whole.slice(whole.indexOf(LAYOUT_HOOK)));
 
 /* 2b. No address in the built page starts at the domain's root: under /sellora/ it would ask the ERP's site (404). */
 for (const [from, to, want] of ROOT_PATHS) {

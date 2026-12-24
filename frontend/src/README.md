@@ -9,6 +9,8 @@ src/
   index.html      the page: head, screen markup, and two include lines
   styles.css      the stylesheet (inside <style>)
   app/ORDER       the order the app files are joined in (every .js file under app/ listed exactly once)
+  app/LATER       the files of ORDER that are not in the page when it opens: fetched when the first Advertising page
+                  opens (frontend/README.md, "The files that come later"). Empty = every file in the page
   app/<group>/    the app, one ES module cut into files and filed by group:
     core/           setup, rights mirror, sign-in, access, admin Access screen, navigation, settings, backend calls,
                     version check
