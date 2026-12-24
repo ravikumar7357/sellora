@@ -2575,13 +2575,13 @@ function pxRender(focusSel) {
   }
   // --- the warning when the dates cannot be answered ---
   // Say plainly when the dates cannot be answered, rather than showing a column of dashes.
-  let warn = '';
+  let warn = W_UNREAD ? `<div class="px-warn">${pxEsc(W_UNREAD)}</div>` : '';   // the weekly store did not load (ads/ppc-organic.js loadWeekly)
   const nonePlans = cm
     ? ctx.cols.filter(c => c.src === 'none')
     : (ctx.span.src === 'none' ? [ctx.span] : []);
   if (!empty && nonePlans.length) {
     const old = nonePlans.some(c => c.why === 'old'), first = pxOldestSaleWeek();
-    warn = `<div class="px-warn">${cm ? nonePlans.length + ' column' + (nonePlans.length === 1 ? '' : 's') + ' fall' + (nonePlans.length === 1 ? 's' : '') : 'These dates fall'} `
+    warn += `<div class="px-warn">${cm ? nonePlans.length + ' column' + (nonePlans.length === 1 ? '' : 's') + ' fall' + (nonePlans.length === 1 ? 's' : '') : 'These dates fall'} `
       + (old ? `on weeks with no stored sales figures${first ? ' — the oldest week there are figures for is <b>' + pxEsc(pxFmtRange(first, sdShift(first, 6))) + '</b>' : ''}.`
         : `before ${WDAY.from ? '<b>' + pxEsc(pxFmtRange(WDAY.from, WDAY.from)) + '</b>, where the day-by-day figures start' : 'the day-by-day figures'}. Earlier dates can only be shown as whole Sunday–Saturday weeks.`)
       + '</div>';

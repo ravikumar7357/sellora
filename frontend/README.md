@@ -425,6 +425,8 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
   products and `audit/weekly` last. Saves go one after the other, each with the store as it stood when it was asked for. A save cut off half way
   leaves last night's stamps out of `audit/weekly`, so the next opening does it again. The browser asks before the tab is closed meanwhile.
   `tests/ads-weekly-save-test.js`, and in headless Chrome `tests/sellora-ads-save-after-chrome-test.js` (it prints how long both openings took).
+  A store that did not load, or came back half, is never saved over: the page shows last night's figures, says that the older ones are missing,
+  and the next opening that reads it saves (`loadWeekly`; `tests/ads-weekly-read-test.js`).
 
 **Figures that said the wrong thing (22 Dec 2026):** four Advertising pages, each checked by
 `tests/sellora-ads-figures-chrome-test.js` in headless Chrome:
