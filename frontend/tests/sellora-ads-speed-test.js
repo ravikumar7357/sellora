@@ -146,7 +146,7 @@ function box(files, base, extra) {
     const { C } = setup({ names: ['staLoad', 'staPlcLoad', 'staRlLoad', 'ST', 'staTitlesLoad', 'staTitlesIn'],
       getDocs: async c => { lists.push(c && c.c ? c.c : c); return { docs: docs.map(d => ({ id: d.id, data: () => d })) }; },
       ctx: { baCall: async q => { asks.push(q.cache); return { ok: true, data: { at: 'x', d: {} } }; }, H_LOADED: false, loadHealthCache: async () => { asks.push('titles'); },
-        COST: {}, COST_AT: '', WEEKLY: { weeks: ['x'], rows: {} }, loadCosts: async () => {}, stockSnap: async () => ({ exists: () => false }) } });
+        WEEKLY: { weeks: ['x'], rows: {} }, stockSnap: async () => ({ exists: () => false }) } });
     await C.staLoad();
     ok('the shared load: the three core reports and five more — not Placement\'s two, not the listing titles', asks.sort().join() === 'adEntities,adGroup,srchTerm,stRecent,stSettled,targeting,tgtRecent,tgtSettled', asks);
     ok('the review list is read once', lists.length === 1 && lists[0] === 'adsActions', lists);

@@ -25,7 +25,7 @@ function page() {
   const S = setup({ plc: true, names: NAMES });
   const { C, $ } = S;
   const ST = C.ST;
-  ST.loaded = true; ST.extra = true; ST.costs = false;
+  ST.loaded = true; ST.extra = true; C.STS.where = 'fs';
   ST.plc = { from: '2026-10-14', to: '2026-11-12', d: { SP: { from: '2026-10-14', to: '2026-11-12', rows: [
     { cid: 'c1', cn: 'SP - Runner - Broad', p: 'Top of Search on-Amazon', i: 5000, c: 200, sp: 150, o: 12, s: 600 },
     { cid: 'c1', cn: 'SP - Runner - Broad', p: 'Other on-Amazon', i: 3000, c: 100, sp: 60, o: 0, s: 0 },
@@ -75,9 +75,9 @@ console.log('== the decisions: their window, the columns, the last 7 days ==');
   // Sorting still works.
   $('plxTable').listeners.click.forEach(f => f({ target: { closest: s => (s === '[data-sort]' ? { dataset: { sort: 'c' } } : null) } }));
   ok('sorting still works (Clicks)', C.getSort().k === 'c' && /plx-sort on" data-sort="c"/.test($('plxTable').innerHTML));
-  // 13 orders, no unit cost: N-Gram's words.
+  // 13 orders, no target: N-Gram's words.
   ok(`no target: the chip reads "${C.STA_NOTGT}", as on N-Gram Analysis`, C.PLX_CHIPS.find(c => c[0] === 'notgt')[1] === C.STA_NOTGT && $('plxActBar').innerHTML.includes(C.STA_NOTGT)
-    && t.includes(C.STA_NOTGT + ': no unit cost'), strip($('plxActBar').innerHTML));
+    && t.includes(C.STA_NOTGT + ': set a target ACoS for Ridhi in '), strip($('plxActBar').innerHTML));
   C.plxLegend();
   const lg = strip($('plxLegendBody').innerHTML);
   ok('How Sellora decides: the luck cut-off, 5% for a placement and 1% for a negative, and why', /under 5% of the time/.test(lg) && /needs under 1%/.test(lg) && /harder to undo/.test(lg), lg.slice(0, 200));
@@ -183,9 +183,9 @@ console.log('== 24 Nov: the same bar, filters, date window, target warning and h
   const orderBy = d => { C.setPlxSort({ k: 'acos', d }); C.renderPlx(); return [...$('plxTable').innerHTML.matchAll(/plx-camp[\s\S]*?<b>([^<]+)<\/b>/g)].map(m => m[1]); };
   const up = orderBy(1), down = orderBy(-1);
   ok('empty values sort last in both directions (ACoS: the campaign with no sales)', up[up.length - 1] === 'SP - No sales' && down[down.length - 1] === 'SP - No sales', up.join(', ') + ' / ' + down.join(', '));
-  // No hidden target: with no unit cost and no target, the warning at the top; nothing raised against a target.
+  // No hidden target: with no target, the warning at the top; nothing raised against a target.
   C.renderPlx();
-  ok('no hidden target: no unit cost and no target for Ridhi → the warning at the top with "Set a target ACoS" on Ridhi; 13 orders → "no target", never Raise',
+  ok('no hidden target: no target for Ridhi → the warning at the top with "Set a target ACoS" on Ridhi; 13 orders → "no target", never Raise',
     !$('plcTgtWarn').classList.contains('hide') && /data-settgt="SP"/.test($('plcTgtWarn').innerHTML) && C.getLast().rowsAll.some(r => r.chip === 'notgt')
     && C.getLast().rowsAll.every(r => r.dec !== 'raise'));
   C.STS.SP = Object.assign({}, C.STA_SET_DEF.SP, { fallbackTgt: 30, fallbackBe: 45 });

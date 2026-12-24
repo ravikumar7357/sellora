@@ -139,7 +139,7 @@ function account(C, o) {
   ST.ag = { SP: { rows: [{ ag: 'a1', a: 'B0RUNNER01', s: 600, sp: 150 }, { ag: 'a2', a: 'B0NAPKIN01', s: 300, sp: 160 }, { ag: 'a3', a: 'B0NAPKIN01', s: 50, sp: 23 }],
     groups: { a1: { a: ['B0RUNNER01'] }, a2: { a: ['B0NAPKIN01'] }, a3: { a: ['B0NAPKIN01'] } }, parent: {} }, CPC: { rows: [{ ag: 'b1', a: 'B0CPCNAP01', s: 100, sp: 18 }], groups: { b1: { a: ['B0CPCNAP01'] } }, parent: {} } };
   ST.ent = { at: nowIst(), d: { SP: { kw: [], tg: [], neg: [['cp', 'n1', 'c1', '', 'velvet runner', 'NEGATIVE_EXACT']], cp: {}, ag: {} }, CPC: { kw: [], tg: [], neg: [], cp: {}, ag: {} } } };
-  ST.loaded = true; ST.extra = true; ST.costs = false;
+  ST.loaded = true; ST.extra = true;
   const fresh = { ok: true, at: nowIst(), err: {} };
   ST.src = { srchTerm: fresh, targeting: fresh, adGroup: fresh, adEntities: fresh, stSettled: fresh, tgtSettled: fresh };
   C.STS.SP = Object.assign({}, C.STA_SET_DEF.SP, { competitors: ['acme'] }, o.noTarget ? {} : { fallbackTgt: 30, fallbackBe: 45 });
@@ -196,19 +196,23 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
   console.log('== classification rules ==');
   {
     const { C } = A;
-    const G = o => Object.assign({ o: 0, c: 100, sp: 30, s: 0, acos: null, p: 0.05, chance: 0.004, tgt: 30, be: 45, costsOn: true, tag: '' }, o);
+    const G = o => Object.assign({ o: 0, c: 100, sp: 30, s: 0, acos: null, p: 0.05, chance: 0.004, tgt: 30, be: 45, tag: '' }, o);
     const cls = o => C.ngClassOf(G(o)).base;
     ok('Waste (a): 0 orders, under 1% chance, $10+ spent', cls({}) === 'waste' && /only 0\.4% chance/.test(C.ngClassOf(G({})).why));
     ok('Needs data: 0 orders, 1% chance or more — "about N more clicks to tell"', cls({ chance: 0.01 }) === 'need' && /more clicks to tell/.test(C.ngClassOf(G({ chance: 0.02 })).why));
     ok('Needs data: 0 orders under $10 (the floor)', cls({ sp: 9.99 }) === 'need' && cls({ sp: 10 }) === 'waste' && /judged from \$10\.00/.test(C.ngClassOf(G({ sp: 8 })).why));
     ok('Needs data: nothing in the brand sold yet', cls({ p: null, chance: null }) === 'need');
     ok('Waste (b): 3+ orders above break-even', cls({ o: 3, s: 50, sp: 30, acos: 60 }) === 'waste' && cls({ o: 2, s: 50, sp: 30, acos: 60 }) === 'mixed');
-    ok('Waste (c): ACoS over 100% with $20+, even without unit costs', cls({ o: 1, s: 15, sp: 20, acos: 133, tgt: null, be: null, costsOn: false }) === 'waste'
-      && cls({ o: 1, s: 15, sp: 19, acos: 127, tgt: null, be: null, costsOn: false }) === 'mixed');
+    ok('Waste (c): ACoS over 100% with $20+, even without a target ACoS', cls({ o: 1, s: 15, sp: 20, acos: 133, tgt: null, be: null, noTgt: true }) === 'waste'
+      && cls({ o: 1, s: 15, sp: 19, acos: 127, tgt: null, be: null, noTgt: true }) === 'mixed');
     ok('Winner: 2+ orders at or under target', cls({ o: 2, s: 100, sp: 30, acos: 30 }) === 'winner' && cls({ o: 1, s: 100, sp: 30, acos: 30 }) === 'mixed');
     ok('Mixed: between target and break-even', cls({ o: 5, s: 100, sp: 40, acos: 40 }) === 'mixed' && /between target 30\.0% and break-even 45\.0%/.test(C.ngClassOf(G({ o: 5, s: 100, sp: 40, acos: 40 })).why));
-    ok('No unit costs or target: above break-even and Winner are off', cls({ o: 5, s: 100, sp: 10, acos: 10, tgt: null, be: null, costsOn: false }) === 'mixed'
-      && cls({ o: 5, s: 100, sp: 60, acos: 60, tgt: null, be: null, costsOn: false }) === 'mixed');
+    ok('No target ACoS: above break-even and Winner are off', cls({ o: 5, s: 100, sp: 10, acos: 10, tgt: null, be: null, noTgt: true }) === 'mixed'
+      && cls({ o: 5, s: 100, sp: 60, acos: 60, tgt: null, be: null, noTgt: true }) === 'mixed');
+    // The brand has a target, but no listed term of the pattern is held to it (24 Dec 2026: such a pattern asked for a target that was set).
+    const free = o => C.ngClassOf(G(Object.assign({ o: 5, s: 100, sp: 10, acos: 10, tgt: null, be: null, brand: 'SP', terms: [{}, {}], tn: 0 }, o)));
+    ok('only your own brand\'s terms: Mixed, held to their own limit, and never "set a target"', free({}).base === 'mixed' && /^Only brand terms: held to the 50% brand-term limit, not to the target\. 5 orders at ACoS 10\.0%$/.test(free({}).why)
+      && /^Only brand terms among those listed: /.test(free({ tn: 3 }).why) && /^Only terms too small to list: not held to the target\. /.test(free({ terms: [], tn: 3 }).why), [free({}).why, free({ tn: 3 }).why, free({ terms: [], tn: 3 }).why].join(' / '));
     ok('blocked word or competitor brand: Waste at any spend', cls({ tag: 'blocked', sp: 0.5, c: 1, chance: 0.9 }) === 'waste' && cls({ tag: 'comp', sp: 0.2, c: 1 }) === 'waste');
     ok('Minimum clicks: fewer is Needs data, except your lists', C.ngCls({ tag: '', c: 9, base: 'waste' }, 10) === 'need' && C.ngCls({ tag: '', c: 10, base: 'waste' }, 10) === 'waste' && C.ngCls({ tag: 'blocked', c: 1, base: 'waste' }, 10) === 'waste');
     // On the sample.
@@ -270,13 +274,13 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
       && /<button id="stCpTarget"/.test(HTML) && !/localStorage\.(get|set)Item\('stCpTarget'/.test(ST_SRC) && /\$\('stCpTarget'\)\.addEventListener\('click', \(\) => staSetOpen\(/.test(ST_SRC));
     const T = page({ noTarget: true }), TC = T.C;
     const cpr = o => TC.cpVerdict(Object.assign({ brand: 'SP', st: 'E', stock: 80, cover: 60, c: 120, o: 6, sp: 60, s: 150, be: null, tgt: null }, o));
-    ok('1. Campaign × Product with no unit cost and no target: "No target", nothing judged against one', cpr({}).act === 'No target' && cpr({}).v === '' && /no target ACoS/.test(cpr({}).why));
+    ok('1. Campaign × Product with no target: "No target", nothing judged against one', cpr({}).act === 'No target' && cpr({}).v === '' && /^No target ACoS for Ridhi: not judged against a target\./.test(cpr({}).why));
     ok('…over 100% ACoS still loses money whatever the cost: "Lower bids"', cpr({ sp: 200, s: 150 }).act === 'Lower bids' && /cost more than the sales/.test(cpr({ sp: 200, s: 150 }).why));
-    ok('…with the brand\'s target from Lists & settings: judged against it, and it says where it came from', cpr({ tgt: 25, tgtSrc: 'list' }).act === 'Lower bids' && /target 25% \(Lists & settings\)/.test(cpr({ tgt: 25, tgtSrc: 'list' }).why));
-    ok('1. staTgtOf: no unit cost and no target → none; a target in Lists & settings → that one', TC.staTgtOf('SP', 'B0NONE') === null && (() => {
+    ok('…with the brand\'s target from Lists & settings: judged against it, and it says where it came from', cpr({ tgt: 25 }).act === 'Lower bids' && /target 25% \(Lists & settings\)/.test(cpr({ tgt: 25 }).why));
+    ok('1. staTgtOf: no target → none; a target in Lists & settings → that one, for every product of the brand', TC.staTgtOf('SP') === null && (() => {
       TC.STS.CPC = Object.assign({}, TC.STA_SET_DEF.CPC, { fallbackTgt: 22 });
-      const t = TC.staTgtOf('CPC', 'B0NONE');
-      return t && t.tgt === 22 && t.src === 'list';
+      const t = TC.staTgtOf('CPC');
+      return t && t.tgt === 22 && t.be === 42;
     })());
     TC.STS.CPC = Object.assign({}, TC.STA_SET_DEF.CPC, { fallbackTgt: null, fallbackBe: null });
     TC.STS.stamp = (TC.STS.stamp || 0) + 1;
@@ -290,7 +294,7 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     T.$('paneNgram').classList.remove('hide');
     await TC.ensureNgram();
     ok('1. N-Gram with no target: no Winner, no pattern with a target', TC.getNGX().rows.every(x => x.tgt == null && x.base !== 'winner'));
-    ok('1. the loss line is never a target: N-Gram averages only targets really set (r.tgtSet)', /r\.tgtSet && r\.tgtUse != null/.test(NG_SRC) && /r\.tgtSet = tgt != null/.test(ST_SRC));
+    ok('1. the loss line and the limit of your own brand terms are never a target: N-Gram asks for a term with a target really set (r.tgtSet)', /if \(r\.tgtSet\) held = true;/.test(NG_SRC) && /r\.tgtSet = tgt != null && !brandTerm;/.test(ST_SRC));
     // The no-target warning: at the top of N-Gram too, and "Set a target ACoS" opens Lists & settings on that brand's target field.
     ok('6. the warning at the top of N-Gram (the same piece), per brand', !T.$('ngTgtWarn').classList.contains('hide') && /data-settgt="SP"/.test(T.$('ngTgtWarn').innerHTML)
       && HTML.indexOf('id="ngTgtWarn"') < HTML.indexOf('id="ngWin"') && HTML.indexOf('id="stTgtWarn"') < HTML.indexOf('id="stWin"'));
@@ -414,11 +418,11 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     const h = B.$('stMsg').innerHTML;
     ok('a brand with no search terms: red, and the panel opens by itself', /class="ghost sta-stat is-bad" aria-expanded="true"/.test(h) && /✗ Cotton Print Club: no suggestions/.test(h) && /id="stMsgP" class="sta-more-f sta-msg sta-stat-p"/.test(h), strip(h).slice(0, 160));
     ok('the notes count the warning and error lines (no data, a data-check row, this browser only)', /3 notes/.test(strip(h)), strip(h).slice(0, 120));
-    // No unit costs and no target: the yellow banner and its button, in the panel.
+    // No target: the yellow banner and its button, in the panel.
     const N = page({ noTarget: true });
     N.$('paneSt').classList.remove('hide');
     N.C.renderSt();
-    ok('no costs and no target (24 Nov): the warning at the top, per brand, each with "Set a target ACoS" on its brand — not inside the notes',
+    ok('no target (24 Nov): the warning at the top, per brand, each with "Set a target ACoS" on its brand — not inside the notes',
       !N.$('stTgtWarn').classList.contains('hide') && /data-settgt="SP"/.test(N.$('stTgtWarn').innerHTML) && /data-settgt="CPC"/.test(N.$('stTgtWarn').innerHTML)
       && /Ridhi: no target ACoS/.test(strip(N.$('stTgtWarn').innerHTML)) && !/sta-costwarn|data-settgt/.test(N.$('stMsg').innerHTML), strip(N.$('stTgtWarn').innerHTML).slice(0, 160));
   }
@@ -542,12 +546,12 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     const bohoN = Number((/Wait for more clicks \(~(\d+)\)/.exec(nextOf('boho')) || [])[1]);
     ok(`Needs data: "Wait for more clicks (~N)" (boho ~${bohoN})`, /Wait for more clicks \(~\d+\)/.test(nextOf('cotton')) && bohoN >= 4, strip(nextOf('boho')));
     ok('Mixed: "Watch"', /<span class="sta-hold"[^>]*>Watch</.test(nextOf('floral')));
-    // No unit cost and no target: "Set a target ACoS →" opens Lists & settings on that brand.
+    // No target: "Set a target ACoS →" opens Lists & settings on that brand.
     const N = page({ noTarget: true });
     N.$('paneNgram').classList.remove('hide');
     await N.C.ensureNgram();
     const nt = N.$('ngTable').innerHTML, ni = nt.indexOf('"linen"'), nrow = nt.slice(ni, nt.indexOf('</tr>', ni));
-    ok('no unit cost or target: "Set a target ACoS →"', /data-ngact="tgt"[^>]*>Set a target ACoS →</.test(nrow), strip(nrow));
+    ok('no target: "Set a target ACoS →"', /data-ngact="tgt"[^>]*>Set a target ACoS →</.test(nrow), strip(nrow));
     N.$('ngTable').listeners.click.forEach(f => f({ target: { closest: s => (s === 'button[data-ngact]' ? { dataset: { ngact: 'tgt', k: 'w:SP|linen' } } : null) } }));
     ok('…and it opens Lists & settings', !N.$('stSet').classList.contains('hide'));
     const csv = C.ngCsvLines(rows, 10);
@@ -636,7 +640,7 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     // Chances under 0.1%.
     const C = A2.C;
     ok('chances under 0.1% read "<0.1%", never "0.0%"', C.staChance(0.0004) === '<0.1%' && C.staChance(0.00099) === '<0.1%' && C.staChance(0.001) === '0.1%' && C.staChance(0.004) === '0.4%' && C.staChance(null) === '—');
-    const why = C.ngClassOf({ o: 0, c: 400, sp: 30, s: 0, acos: null, p: 0.05, chance: 0.0002, tgt: 30, be: 45, costsOn: true, tag: '' }).why;
+    const why = C.ngClassOf({ o: 0, c: 400, sp: 30, s: 0, acos: null, p: 0.05, chance: 0.0002, tgt: 30, be: 45, tag: '' }).why;
     ok('…in N-Gram\'s reason', /only <0\.1% chance/.test(why) && !/0\.0%/.test(why), why);
     const plas = C.staModel('ALL').rows.find(r => r.term === 'plastic table runner');
     ok('…and Search Term Analysis uses the same helper', !/0\.0% of the time/.test(JSON.stringify(plas.badges || [])) && /staChance\(r\.chance\)/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app', 'ads', 'search-terms.js'), 'utf8')));

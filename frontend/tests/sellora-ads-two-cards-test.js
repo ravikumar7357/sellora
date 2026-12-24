@@ -24,7 +24,7 @@ const NAMES = ['ST', 'STS', 'STA_SET_DEF', 'STA_F', 'STA_PART_TABS', 'STA_PART_T
 function page(o) {
   const files = [];
   let last = '';
-  const S = setup({ names: NAMES, ctx: { WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, wTitle: () => '', pfCostOf: () => null, Blob: class { constructor(p) { last = p.join(''); } }, URL: { createObjectURL: () => 'blob:1', revokeObjectURL() {} },
+  const S = setup({ names: NAMES, ctx: { WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, wTitle: () => '', Blob: class { constructor(p) { last = p.join(''); } }, URL: { createObjectURL: () => 'blob:1', revokeObjectURL() {} },
     document: { addEventListener() {}, querySelectorAll: () => [], createElement: () => { const a = { click() { files.push({ name: a.download, text: last }); } }; return a; } } } });
   const { C, $ } = S;
   stAccount(C.ST, C.STS, C.STA_SET_DEF, o);

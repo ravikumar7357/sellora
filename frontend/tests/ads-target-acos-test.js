@@ -38,9 +38,8 @@ const withTgt = (t, more) => { const s = Object.assign(clone(STOCK), more || {})
 
   console.log('\n== 2. the words ==');
   {
-    const C = app(), line = (sp, cpc, bs, costs) => strip(C.run(`STS.where = 'fs'; STS.SP = Object.assign({}, STS.SP, { fallbackTgt: ${sp}, fallbackBe: ${sp ? 60 : 0} }); STS.CPC = Object.assign({}, STS.CPC, { fallbackTgt: ${cpc}, fallbackBe: ${cpc ? 60 : 0} }); atgLine(${JSON.stringify(bs)}, ${!!costs})`));
+    const C = app(), line = (sp, cpc, bs) => strip(C.run(`STS.where = 'fs'; STS.SP = Object.assign({}, STS.SP, { fallbackTgt: ${sp}, fallbackBe: ${sp ? 60 : 0} }); STS.CPC = Object.assign({}, STS.CPC, { fallbackTgt: ${cpc}, fallbackBe: ${cpc ? 60 : 0} }); atgLine(${JSON.stringify(bs)})`));
     same('both targets, and the way to change them', line(24, 12, ['SP', 'CPC']), 'Target ACoS: Ridhi 24%, Cotton Print Club 12% Change');
-    same('…on a page that goes by a unit cost first', line(24, 12, ['SP'], 1), 'Target ACoS: Ridhi 24% (a product\'s unit cost comes first) Change');
     same('one brand without: both said', line(24, 0, ['SP', 'CPC']), 'Target ACoS: Ridhi 24%. Cotton Print Club has no target ACoS yet, so 25 to 35% counts as good Change');
     same('none', line(0, 0, ['SP', 'CPC']), 'Ridhi and Cotton Print Club have no target ACoS yet, so 25 to 35% counts as good Set it');
     ok('Change opens Lists & settings on a brand', /data-settgt="CPC"/.test(C.run(`atgLine(['CPC'])`)));

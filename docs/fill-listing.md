@@ -331,7 +331,7 @@ at most; the backend answers the pages meanwhile. If the server is ever short of
    image`: the backend was built without them. Run "Sellora — deploy TEST" again.)
 
 **When the pages use it:** only a list made in the last 36 hours, by the same version of the page and for the target ACoS and break-even saved now, and that
-reads as it should. Lists made with unit costs (Profit & Margin) open only for accounts that may see those: the Profit or Audit right, or an admin.
+reads as it should. No list goes by a unit cost (Profit & Margin's `audit/costs` is not read for them).
 After a deploy that changes the page, the old lists are left out until new ones are made (within an hour, or at once with the command in step 4). In
 every other case the pages work as before. On Today, a newer list that a person's visit made comes first.
 

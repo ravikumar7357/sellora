@@ -6,7 +6,7 @@
  *   the bar        (23 Nov) brand, date window (stWin), product / campaign / stock filters (stPf), then Plan my moves,
  *                  Review list, Export, Lists & settings; below it the search, minimum spend and Filters (match type,
  *                  campaign type, verdict, tag); the chips of every active filter (stChips); the 7-day note (stWinNote);
- *                  the data line (stMsg): window, completeness, data checks, unit costs. THE DATE WINDOW and the
+ *                  the data line (stMsg): window, completeness, data checks, targets. THE DATE WINDOW and the
  *                  PRODUCT, CAMPAIGN AND STOCK FILTERS are shared with N-Gram Analysis (ads/ngram.js).
  *   TWO CARDS      (stParts, 23 Dec 2026) Search terms (what shoppers typed) and Targeting (the keywords, product targets and
  *                  auto targets bid on), each with its own figures. The card that is open decides the tabs, the boxes and the
@@ -29,8 +29,7 @@
  *   4. Never a negative on: brand terms, own and sister-brand ASINs, the product's own product words, main keywords
  *      (our own keywords, or 10+ orders), seasonal terms. These get a lower bid on their target, or a stated hold.
  *   5. No sales: judged only when 0 orders in that many clicks is unlikely to be chance (under 5%); otherwise Watch.
- *   6. No unit cost: no profit verdict (above break-even, converts poorly, worth scaling), unless a target ACoS is set
- *      in Lists & settings for that brand.
+ *   6. No target ACoS in Lists & settings for the brand: no profit verdict (above break-even, converts poorly, worth scaling).
  *   7. Bids are worked out per keyword or target, from the whole target's figures — one bid line per target.
  *   8. Competing paths only within the same product; the lead path needs 3+ orders and must be under break-even; a
  *      path doing as well as the lead is never negated.
@@ -38,16 +37,16 @@
  * Data: three nightly caches (search terms, targets, ad groups) read through baCall — the Overview may hand them over
  * (ads-health.js) — and five optional ones that switch parts on: adEntities (AdsEntities.gs: IDs, bids, negatives,
  * ages), stSettled / stRecent and tgtSettled / tgtRecent (AdsDecide.gs: 7-day sales, settled days 8–37 and the last 7,
- * and the word roll-up of the terms too small to be kept). Break-even and target per ad group from Overview's lines
- * (ADSX.lines); stock, weekly sales and unit costs from cpLoadBasics; product titles from Listing Health.
+ * and the word roll-up of the terms too small to be kept). Break-even and target from the brand's Lists & settings (staFb);
+ * a product's pace and price from Overview's lines (ADSX.lines); stock and weekly sales from cpLoadBasics; titles from Listing Health.
  *
  * Stored in Firestore: the review list (adsActions/{id}) and the lists (adsSettings/{brand}). Until their rules are
  * deployed (firestore.rules) a read is refused, both are kept in this browser instead, and the page says so.
  *
  * 24 Nov 2026:
  *   ONE TARGET ACoS. Every view (this page, Campaign × Product, N-Gram, Plan my moves, Placement) reads the target and the
- *   break-even from one place: the products' unit costs (Overview's lines), else the brand's own in Lists & settings (staFb)
- *   — staTgtOf for one product, staModel's per ad group. No default, nothing typed in only on one view. A brand with neither
+ *   break-even from one place: the brand's own in Lists & settings (staFb), never a unit cost, saved or not (24 Dec 2026).
+ *   No default, nothing typed in only on one view. A brand with none
  *   is judged against no target: no Winner, no "under target", Campaign × Product says "no target", and Plan my moves
  *   neither sends nor writes a target or break-even that is not set (r.tgtSet: the 100% loss line is not a target).
  *   THE NO-TARGET WARNING (staTgtWarn): per brand, at the top of the page (not inside the notes), one piece shared with
@@ -63,13 +62,13 @@
  * several products. A PATH is one way a term reaches us: the campaign, ad group and keyword or target that caught it.
  * Bids belong to the keyword or target, never to the search term, so a bid change moves every term of that target. */
 
-// The three caches and the optional five (each null until the backend writes it); costErr when unit costs could not be read.
+// The three caches and the optional five (each null until the backend writes it).
 // wx: the 14- and 60-day caches (stD14, stD60, tgtD14, tgtD60) by name, once the backend writes them (THE DATE WINDOW); more:
 // '' not asked for yet, 'busy' on their way, 'done' (staMoreFor).
 // extra: every optional one read (or not written yet); one that could not be read leaves it false — extraErr says why — and
 // the next try reads them again (staLoadSure).
 let ST = { at: '', terms: {}, tgts: {}, ag: {}, loaded: false, extra: false, extraErr: '',
-  ent: null, set: null, rec: null, tset: null, trec: null, wx: {}, more: '', costs: true, costErr: '', src: {} };
+  ent: null, set: null, rec: null, tset: null, trec: null, wx: {}, more: '', src: {} };
 // The view, Burning money's sub-view (term / target / word), the rows of the last draw (for the export), the page and its
 // size, the sort ({ k: column, d: 1 / -1 }), the ticked rows by key, the open groups of All terms.
 // Views: Search terms' burn (sub term / word), scale, paths, all; Targeting's burn (sub target), tscale, tall, new; cp.
@@ -99,7 +98,7 @@ const STA = {
   NEG_CHANCE: 0.01,    // a negative or a pause (hard to undo) needs under 1%: with ~19,000 terms tested, 5% alone would
                        // flag about 1 in 20 normal terms by bad luck (19 Nov audit); between 1% and 5% → a lower bid
   NOSALE_MIN_SP: 10,   // "no sales" needs at least this much spend ($) before anything is suggested
-  LOSS_ACOS: 100,      // over this ACoS the ad costs more than the sale whatever the unit cost: acted on without costs
+  LOSS_ACOS: 100,      // over this ACoS the ad costs more than the sale whatever the product costs: acted on without a target
   LOSS_MIN_SP: 20,     // … once at least this much was spent
   BE_ORDERS: 3,        // "above break-even" needs this many orders; fewer → Watch (one order is not a pattern)
   RATE_ORDERS: 3,      // orders a target or campaign needs before its own conversion rate is the yardstick
@@ -109,7 +108,7 @@ const STA = {
   SCALE_SHARE: 0.75,   // a raise needs ACoS at or under 75% of the target
   EXACT_ORDERS: 3,     // orders before "add as exact"
   LEAD_ORDERS: 3,      // a competing path's lead needs this many orders, and ACoS under break-even
-  PROV_GAP: 1.5,       // no unit cost: a provisional lead; a path is routed to it only at this many times its ACoS or worse
+  PROV_GAP: 1.5,       // no target: a provisional lead; a path is routed to it only at this many times its ACoS or worse
   MAIN_ORDERS: 10,     // a term with this many orders across the brand is a main keyword
   STEP: 0.20,          // a bid moves at most 20% a step
   MIN_BID: 0.02,       // Amazon's lowest Sponsored Products bid (USD)
@@ -230,7 +229,7 @@ const staMoney0 = v => '$' + STA_NF0.format(Math.round(Number(v) || 0));
 const staPct = v => v == null || !isFinite(v) ? '—' : v.toFixed(1) + '%';
 // A chance (0–1) as a %: under 0.1% reads "<0.1%", never "0.0%" (N-Gram Analysis, Search Term Analysis, the dialogs).
 const staChance = v => v == null || !isFinite(v) ? '—' : v < 0.001 ? '<0.1%' : (v * 100).toFixed(1) + '%';
-// Orders, but no unit cost or target to judge them against: one wording on every page (Placement's chip, N-Gram's Mixed).
+// Orders, but no target to judge them against: one wording on every page (Placement's chip, N-Gram's Mixed).
 const STA_NOTGT = 'Has orders · not judged (no target)';
 // ROAS from an ACoS in % (ROAS = 100 ÷ ACoS).
 const staRoas = acos => acos > 0 && isFinite(acos) ? (100 / acos).toFixed(2) : '—';
@@ -549,7 +548,7 @@ async function ensureSt() {
   renderSt();
 }
 // Everything Search Term Analysis and Placement read, once (both pages share it): the nightly caches, the Ads backend's,
-// unit costs, the review list and the lists. Concurrent callers share one load.
+// the stock and weekly sales, the review list and the lists. Concurrent callers share one load.
 let STA_LOADING = null;
 function staLoad() {
   if (ST.loaded && ST.extra) return Promise.resolve();
@@ -558,7 +557,7 @@ function staLoad() {
 }
 /* THE LOADING SCREEN (ads/ads-loading.js) of the pages that share this load — Search Term Analysis, N-Gram Analysis, Campaigns,
  * Placement: its steps, each with the caches behind it, ticked as their answers come in (read, or not written yet). Then what is
- * read beside them (unit costs, stock, the review list, the lists: STA_SIDE, they are in) and the 14- and 60-day reports. */
+ * read beside them (stock, weekly sales, the review list, the lists: STA_SIDE, they are in) and the 14- and 60-day reports. */
 const STA_STEPS = [['Search terms', ['srchTerm', 'stSettled', 'stRecent']], ['Targets', ['targeting', 'tgtSettled', 'tgtRecent']],
   ['Ad groups', ['adGroup']], ["Amazon's record", ['adEntities']]];
 let STA_SIDE = false;
@@ -669,14 +668,12 @@ async function staLoad_() {
         Object.keys(STA_ENTX).forEach(k => delete STA_ENTX[k]);
       }));
       // (the lists read earlier in this visit: newer nightly figures are in, and they are read again with them, as a colleague may have changed them)
-      const side = [cpLoadBasics().catch(() => { /* break-even and stock stay unknown */ }), staRlLoad(), STS.where === 'fs' && Date.now() - (STS.at || 0) > 30000 ? atgAgain() : atgLoad(), staApplyCfg().catch(() => { /* Apply stays off */ })];
+      const side = [cpLoadBasics().catch(() => { /* the stock stays unknown */ }), staRlLoad(), STS.where === 'fs' && Date.now() - (STS.at || 0) > 30000 ? atgAgain() : atgLoad(), staApplyCfg().catch(() => { /* Apply stays off */ })];
       jobs.push(...side);
       Promise.all(side).then(() => { STA_SIDE = true; staLoadTick(); }, () => { /* the load itself says it */ });
     }
     await Promise.all(jobs);
     await staRlSeen();
-    ST.costs = Object.keys(COST || {}).length > 0;
-    ST.costErr = CP.costErr || '';
     STM = null;
   }
 }
@@ -905,7 +902,7 @@ function staModel(pickArg, winArg) {
   const brands = pick === 'ALL' ? ['SP', 'CPC'] : [pick];
   const M = { key, brands, win, rows: [], tgRows: [], tgAll: [], words: [], groups: [], overlap: 0, byKey: new Map(), settled: false,
     have: {}, info: {}, protect: {}, dest: {}, agInfo: {} };
-  try { ADSX.paceFresh(); } catch (e) { /* Overview's lines are not there: no unit costs */ }
+  try { ADSX.paceFresh(); } catch (e) { /* Overview's lines are not there: no pace, so no days of stock */ }
   const rlOpen = staRlIndex();
   M.rlOpen = rlOpen;   // the filtered view rebuilds By word with it (staView)
   brands.forEach(b => staModelBrand(b, M, rlOpen));
@@ -963,28 +960,20 @@ function staModelBrand(b, M, rlOpen) {
     if (infoOf.has(ag)) return infoOf.get(ag);
     const p = stProductsOf(b, ag);
     const list = agRows.get(ag) || [];
-    // Break-even and target: the products' Overview lines, weighted by their ad sales in this ad group.
-    let w = 0, tw = 0, bw = 0, cover = null, s = 0, os = 0;
+    let cover = null, s = 0, os = 0;
     const stock = CP.stock[b];
     list.forEach(x => {
       s += x.s || 0; os += x.os || 0;
       let ln = null;
       try { ln = ADSX.lines(x.a); } catch (e) { ln = null; }
-      if (ln && ln.tgt != null) {
-        const wt = (x.s || 0) + (x.sp || 0) * 0.01 + 0.001;
-        w += wt; tw += wt * ln.tgt; bw += wt * ln.be;
-      }
       const st = stock && x.sku && Object.prototype.hasOwnProperty.call(stock, x.sku) ? Number(stock[x.sku]) || 0 : null;
       if (st != null && ln && ln.perDay > 0) {
         const cv = adsRaiseDays(st, ln.perDay);      // what a raise may count on: FBA alone, never the units in FC transfer (ads-numbers.js)
         cover = cover == null ? cv : Math.min(cover, cv);
       }
     });
-    // Products without a unit cost: the brand's own break-even and/or target from Lists & settings (19 Nov audit: not
-    // "target + overhead" alone — a brand's real break-even is often known even when unit costs are not loaded).
-    const fbt = staFb(b);
-    const lines = w > 0 ? { tgt: tw / w, be: bw / w, known: true, cover }
-      : fbt ? { tgt: fbt.tgt, be: fbt.be, known: false, fallback: true, cover } : { tgt: null, be: null, known: false, cover };
+    // The one target and break-even: the brand's own in Lists & settings (staFb); none: not judged against a target.
+    const own = staFb(b), lines = { tgt: own ? own.tgt : null, be: own ? own.be : null, cover };
     // Product words: the product types named in the titles, the campaign and the ad group, plus the brand's own list.
     const cn = staName(b, cid), agn = staName(b, ag);
     const hay = staKey([cn, agn].concat(p.asins.map(staTitle)).join(' '));
@@ -1235,10 +1224,10 @@ function staModelBrand(b, M, rlOpen) {
     products.forEach(pk => {
       const paths = list.filter(r => r.ai.pk === pk);
       if (paths.length < 2) return;
-      // The lead: 3+ orders, under break-even (needs a unit cost or a set target), not a suspect ACoS; an own exact
+      // The lead: 3+ orders, under break-even (needs a target ACoS), not a suspect ACoS; an own exact
       // keyword first, then the lowest ACoS.
       let can = paths.filter(r => r.o >= STA.LEAD_ORDERS && r.ln.be != null && r.acos != null && r.acos <= r.ln.be && !r.suspect);
-      // No unit cost and no target anywhere on these paths (18 Nov): a PROVISIONAL lead — 3+ orders and the lowest ACoS —
+      // No target on these paths (18 Nov): a PROVISIONAL lead — 3+ orders and the lowest ACoS —
       // so overlap still shows. Then only a path with no order, or at 1.5× the lead's ACoS or worse, is routed to it.
       const provisional = !can.length && paths.every(r => r.ln.be == null);
       if (provisional) can = paths.filter(r => r.o >= STA.LEAD_ORDERS && r.acos != null && !r.suspect);
@@ -1346,7 +1335,7 @@ function staTgtVerdict(g, info, P) {
     return;
   }
   if (tgt == null) {
-    // No unit cost and no target: an ACoS over 100% still loses money on every sale (19 Nov audit).
+    // No target: an ACoS over 100% still loses money on every sale (19 Nov audit).
     if (g.acos > STA.LOSS_ACOS && g.sp >= STA.LOSS_MIN_SP) {
       g.cat = 'burn'; g.kind = 'loss'; g.burned = g.sp - g.s; g.next = 'reduce'; g.tgtUse = STA.LOSS_ACOS;
       if (cool) { g.hold = `Bid changed by Sellora ${staDay(last)}: judged again after ${STA.COOLDOWN} days`; g.next = null; }
@@ -1354,7 +1343,7 @@ function staTgtVerdict(g, info, P) {
       staTgtBid(g);
       return;
     }
-    g.hold = 'No unit cost: profit not judged'; return;
+    g.hold = 'No target ACoS: profit not judged'; return;
   }
   const poor = g.c >= STA.POOR_CLICKS && g.rate && g.o / g.c < g.rate.p * STA.POOR_SHARE && staBinomLe(g.o, g.c, g.rate.p) < STA.CHANCE;
   g.beBrand = g.brandTerm;   // a brand term is held to the brand-term limit, not a break-even (18 Nov audit)
@@ -1362,7 +1351,6 @@ function staTgtVerdict(g, info, P) {
   else if (g.acos > be) { g.cat = 'burn'; g.kind = 'be'; g.burned = g.sp - g.s * be / 100; g.next = 'reduce'; }
   else if (poor && g.acos > tgt) { g.cat = 'burn'; g.kind = 'poor'; g.burned = g.sp - g.s * tgt / 100; g.next = 'reduce'; }
   else if (g.acos > tgt) g.hold = `Between target ${staPct(tgt)} and break-even ${staPct(be)}: covers its costs`;
-  else if (g.o >= STA.SCALE_ORDERS && g.acos <= tgt * STA.SCALE_SHARE && !g.brandTerm && atgOverOwn(g.acos, g.brand)) g.hold = staOwnHold(g.brand, g.acos);
   else if (g.o >= STA.SCALE_ORDERS && g.acos <= tgt * STA.SCALE_SHARE) {
     g.cat = 'scale';
     const bid = g.ent && g.ent.bid;
@@ -1373,14 +1361,6 @@ function staTgtVerdict(g, info, P) {
   if (cool && /reduce|raise/.test(g.next || '')) { g.hold = `Bid changed by Sellora ${staDay(last)}: judged again after ${STA.COOLDOWN} days`; g.next = null; }
   if (g.rl) g.next = null;
   staTgtBid(g);
-}
-// Room to grow by its product's unit cost, and no raise all the same: nothing is told to rise above its brand's own target (24 Dec 2026). Why, as
-// it is: over the brand's target already (its product's unit cost allows more), or between three quarters of it and the target, where a bid never
-// goes up (atgRoom). "It would go over the target" was said of both, and was true of neither for sure.
-function staOwnHold(b, acos) {
-  const own = atgOf(b), nm = staBrandName(b);
-  return atgIs(acos, own) === 'high' ? `Within its product's own target, but over ${nm}'s target of ${own.high}%: no raise`
-    : `Selling within target. No raise: it is over three quarters of ${nm}'s target of ${own.high}%`;
 }
 // The no-sales half of a target's verdict.
 function staTgtNoSale(g, cool, last) {
@@ -1422,7 +1402,7 @@ function staBidRound(v, from) {
 }
 
 /* THE VERDICT of one search term on one path: its badges, money burned, evidence, and the one next step or the reason
- * there is none. Order: data check → incomplete data → 30 days / launch → no sales → no unit cost → above break-even
+ * there is none. Order: data check → incomplete data → 30 days / launch → no sales → no target → above break-even
  * → converts poorly → between → worth scaling; then a weaker competing path; then what protects it; then the queue. */
 function staVerdict(r, info) {
   const ln = r.ln;
@@ -1433,7 +1413,7 @@ function staVerdict(r, info) {
   r.burned = 0;
   r.kind = '';
   r.ev = '';
-  r.noTgt = false;   // has orders, but no unit cost and no target to judge them against (the no-target warning counts these)
+  r.noTgt = false;   // has orders, but no target to judge them against (the no-target warning counts these)
   const b = r.badges;
   const brandTerm = r.tagSet.has('brand');
   const tgt = brandTerm ? STA.BRAND_TGT : ln.tgt, be = brandTerm ? STA.BRAND_TGT : ln.be;
@@ -1489,18 +1469,18 @@ function staVerdict(r, info) {
       else r.hold = r.softNote;
     }
   } else if (tgt == null) {
-    // No unit cost: profit is not judged — except an ACoS over 100%, where every sale costs more in ads than it brings
-    // whatever the cost (19 Nov audit: 190% and 110% sat on Hold), and a clearly weaker path of a provisional lead.
+    // No target: profit is not judged — except an ACoS over 100%, where every sale costs more in ads than it brings
+    // whatever the product costs (19 Nov audit: 190% and 110% sat on Hold), and a clearly weaker path of a provisional lead.
     if (r.acos > STA.LOSS_ACOS && r.sp >= STA.LOSS_MIN_SP && r.c >= STA.MIN_CLICKS) {
       r.cat = 'burn';
       r.kind = 'loss';
       r.burned = Math.max(0, r.sp - r.s);
       r.tgtUse = r.beUse = STA.LOSS_ACOS;
       r.next = g && g.acos != null && g.acos > STA.LOSS_ACOS ? 'reduce' : 'neg';
-      b.push(['Above 100% ACoS', 'bad', `${staMoney(r.sp)} of ads for ${staMoney(r.s)} of sales: every sale costs more in ads than it brings, whatever the unit cost.`]);
+      b.push(['Above 100% ACoS', 'bad', `${staMoney(r.sp)} of ads for ${staMoney(r.s)} of sales: every sale costs more in ads than it brings, whatever the product costs.`]);
       r.ev = short;
     } else if (!(r.role === 'other' && r.excess > 0.5 && r.group && r.group.provisional)) {
-      r.hold = 'No unit cost: profit not judged';
+      r.hold = 'No target ACoS: profit not judged';
       r.noTgt = true;
       b.push(['Selling', 'ok']);
       return finish();
@@ -1518,8 +1498,8 @@ function staVerdict(r, info) {
     // The bid belongs to the target: lower it when the target as a whole is over target; otherwise this one term is the
     // problem, and a negative stops it without touching the terms that sell.
     r.next = g && g.acos != null && g.acos > tgt ? 'reduce' : 'neg';
-    b.push(brandTerm ? ['Above brand limit', 'bad', `ACoS ${staPct(r.acos)} vs the ${STA.BRAND_TGT}% limit for brand terms (Lists & settings): ${staMoney(r.burned)} more than that limit allows. Not a break-even — brand terms are held to this limit with or without unit costs.`]
-      : ['Above break-even', 'bad', `ACoS ${staPct(r.acos)} vs break-even ${staPct(be)} (target ${staPct(tgt)}${ln.fallback ? ', from your setting' : ''}): ${staMoney(r.burned)} more than break-even allows.`
+    b.push(brandTerm ? ['Above brand limit', 'bad', `ACoS ${staPct(r.acos)} vs the ${STA.BRAND_TGT}% limit for brand terms (Lists & settings): ${staMoney(r.burned)} more than that limit allows. Not a break-even — brand terms are held to this limit, not to the brand's target.`]
+      : ['Above break-even', 'bad', `ACoS ${staPct(r.acos)} vs break-even ${staPct(be)} (target ${staPct(tgt)}): ${staMoney(r.burned)} more than break-even allows.`
       + (r.next === 'neg' && g ? ` Its keyword sells at ${staPct(g.acos)} overall, so the fix is for this term alone.` : '')]);
     r.ev = short;
   } else if (r.c >= STA.POOR_CLICKS && r.rate && r.o / r.c < r.rate.p * STA.POOR_SHARE && staBinomLe(r.o, r.c, r.rate.p) < STA.CHANCE && r.acos > tgt) {
@@ -1535,7 +1515,6 @@ function staVerdict(r, info) {
   } else {
     b.push([r.o >= STA.SCALE_ORDERS ? 'Winner' : 'Selling', 'ok']);
     if (r.asin && (r.tagSet.has('own') || r.tagSet.has('sister'))) r.hold = 'Own or sister-brand ASIN: not scaled here';
-    else if (r.own && r.o >= STA.SCALE_ORDERS && r.acos <= tgt * STA.SCALE_SHARE && !brandTerm && atgOverOwn(r.acos, r.brand)) r.hold = staOwnHold(r.brand, r.acos);
     else if (r.own && r.o >= STA.SCALE_ORDERS && r.acos <= tgt * STA.SCALE_SHARE) {
       r.cat = 'scale';
       r.scaleKind = 'raise';
@@ -1562,8 +1541,8 @@ function staVerdict(r, info) {
     r.routing = true;
   }
   const prov = r.group && r.group.provisional;
-  if (r.role === 'lead') b.push([prov ? 'Lead path · to confirm' : 'Lead path', 'info', prov ? 'No unit cost, so not proven profitable: of this product\'s paths for this term, this one has the lowest ACoS with 3+ orders.' : 'Of this product\'s paths for this term, this one sells it best.']);
-  else if (r.role === 'other') b.push([prov ? 'Competing path · to confirm' : 'Competing path', 'info', `The lead path sells it at ${staPct(r.leadAcos)} ACoS${prov ? ' (to confirm: no unit cost to prove it profitable)' : ''}.`]);
+  if (r.role === 'lead') b.push([prov ? 'Lead path · to confirm' : 'Lead path', 'info', prov ? 'No target ACoS, so not proven profitable: of this product\'s paths for this term, this one has the lowest ACoS with 3+ orders.' : 'Of this product\'s paths for this term, this one sells it best.']);
+  else if (r.role === 'other') b.push([prov ? 'Competing path · to confirm' : 'Competing path', 'info', `The lead path sells it at ${staPct(r.leadAcos)} ACoS${prov ? ' (to confirm: no target ACoS to prove it profitable)' : ''}.`]);
   // --- 4. what protects it: no negative on a protected term (a main keyword only on a weaker path whose lead is its own exact) ---
   if (r.next === 'neg' || r.next === 'pause') {
     const mainOk = r.main && !r.noNeg && r.routing && r.group && r.group.lead.own;
@@ -2348,7 +2327,7 @@ function renderSt() {
   const brandsNow = $('stBrand').value === 'ALL' ? ['SP', 'CPC'] : [$('stBrand').value];
   const noTgtWhat = 'only search terms with no sales, over 100% ACoS and brand terms are judged: nothing is called above break-even, a Winner or worth scaling, and Campaign × Product says "no target"';
   staTgtWarn('stTgtWarn', brandsNow, noTgtWhat);
-  $('stCpTarget').textContent = `Target ACoS: ${ST.costs ? 'unit costs, else ' : ''}${brandsNow.map(b => { const f = staFb(b); return `${staBrandName(b)} ${f ? Math.round(f.tgt) + '%' : 'no target'}`; }).join(' · ')} →`;
+  $('stCpTarget').textContent = `Target ACoS: ${brandsNow.map(b => { const f = staFb(b); return `${staBrandName(b)} ${f ? Math.round(f.tgt) + '%' : 'no target'}`; }).join(' · ')} →`;
   const nF = staMoreN();
   $('stMoreN').textContent = nF;
   // Stage 5: the filters in the address, and the saved views.
@@ -2382,7 +2361,7 @@ function renderSt() {
   let L = staLists();
   // The warning again, first on the page, now with how many term rows of the window each such brand leaves unjudged.
   staTgtWarn('stTgtWarn', brandsNow, noTgtWhat, staNoTgtCount(L.M));
-  atgPaint('stTgt', atgSetOnly(brandsNow), ST.costs);       // which target the page goes by, and the way to change it (ads/ads-numbers.js)
+  atgPaint('stTgt', atgSetOnly(brandsNow));       // which target the page goes by, and the way to change it (ads/ads-numbers.js)
   adsAsOfPaint('stAsOf', brandsNow, $('stBrand').value);   // the "Data as of" bar, one look on every Ads page
   staStBar(L);
   staDataLine(L.M);
@@ -2638,7 +2617,7 @@ function staRange(a, z) {
   return ap.length === 2 && zp.length === 2 && ap[1] === zp[1] ? ap[0] + ' – ' + Z : A + ' – ' + Z;
 }
 
-// The data line: window, completeness per brand, data checks, unit costs, Amazon's record, where the lists are kept — every
+// The data line: window, completeness per brand, data checks, the targets, Amazon's record, where the lists are kept — every
 // line in the status panel, and one summary line over it (staStatus). Each line has a level: '' (information), 'warn' (a
 // note) or 'bad' (a note that stops suggestions: a brand with no or old search terms, a cache that could not be read).
 function staDataLine(M) {
@@ -2684,10 +2663,10 @@ function staDataLine(M) {
   if (bad) add(`<span class="sta-bad">${staInt(bad)} row${bad === 1 ? '' : 's'} set aside as a data check (orders without sales, or sales without a click): left out of every verdict, still counted in the totals above</span>`, 'warn');
   const multi = M.rows.filter(r => r.tagSet && r.tagSet.has('multi')).length;
   if (multi) add(`<span class="sta-dash">${staInt(multi)} row${multi === 1 ? ' has' : 's have'} more orders than clicks — normal with 7-day attribution (a shopper orders again, or several products, after one click): kept and judged</span>`);
-  // #1 (18 Nov): without unit costs nothing can be "above break-even". Say per brand exactly what is still judged — the
-  // brand-term limit works without costs, so the cards may show brand terms (18 Nov audit: "10 above break-even").
-  const cost = staCostLine(M.brands);
-  if (cost) add(cost[0], cost[1]);
+  // #1 (18 Nov): without a target nothing can be "above break-even". Say per brand what it is judged against — the
+  // brand-term limit works without a target, so the cards may show brand terms (18 Nov audit: "10 above break-even").
+  const by = staTgtLine(M.brands);
+  if (by) add(by);
   const src = staSrcState();
   if (src.html) add(src.html, src.block ? 'bad' : src.notes ? 'warn' : '');
   if (!ST.ent) add('Until Amazon IDs and bids are read, bids are worked from the CPC and bid changes wait in the review list');
@@ -2701,16 +2680,13 @@ function staDataLine(M) {
   const notes = lines.filter(l => l[1] === 'warn' || l[1] === 'bad').length + Math.max(0, src.notes - 1);
   staStatus('stMsg', { summary: sum.join(' · '), notes, block: stale.length > 0 || src.block, html: lines.map(l => `<span>${l[0]}</span>`).join('') });
 }
-// The unit-cost line for the brands in view, or null when every brand has costs: [html, level]. The yellow banner (with its
-// "Set a target ACoS" button) when a brand has neither costs nor a target; else a quiet line naming the settings used.
-function staCostLine(brands) {
-  if (ST.costs) return null;
-  const noTgt = brands.filter(b => !staFb(b)), withTgt = brands.filter(b => !!staFb(b));
-  const why = ST.costErr ? 'Unit costs could not be read for your account (Profit &amp; Margin access needed)' : 'No unit costs in Profit &amp; Margin';
-  // A brand with no target: the warning at the top of the page says so (staTgtWarn); here only a quiet line.
-  return noTgt.length
-    ? [`<span class="sta-dash">${why}. ${noTgt.map(staBrandName).join(' and ')}: no target ACoS (see the warning at the top)${withTgt.length ? '; ' + withTgt.map(b => staBrandName(b) + ' against your ' + staFbTxt(b)).join('; ') : ''}.</span>`, '']
-    : [`<span class="sta-dash">${why}: judged against your settings (${brands.map(b => staBrandName(b) + ' ' + staFbTxt(b)).join(', ')}) from Lists &amp; settings</span>`, ''];
+// What the brands in view are judged against, one quiet line: each brand's target and break-even in Lists & settings. A brand with none: the
+// warning at the top of the page says so (staTgtWarn). '' when the lists could not be read: the line under the filters says that (atgLine).
+function staTgtLine(brands) {
+  if (staFbLost()) return '';
+  const noTgt = brands.filter(b => !staFb(b)), withTgt = brands.filter(b => !!staFb(b)), each = withTgt.map(b => `${staBrandName(b)} ${staFbTxt(b)}`).join(', ');
+  return `<span class="sta-dash">${noTgt.length ? `${noTgt.map(staBrandName).join(' and ')}: no target ACoS (see the warning at the top)${each ? `; judged against your settings: ${each}` : ''}.`
+    : `Judged against your settings (${each}) from Lists &amp; settings`}</span>`;
 }
 
 // Where every figure comes from, and how fresh it is: the three nightly caches and the five of the Ads backend.
@@ -2832,7 +2808,7 @@ function staParts(L) {
     'What shoppers typed before they clicked your ad. Here you add negatives, and new exact keywords.',
     four(F.term, F.on ? 'the listed search terms your filters leave' : 'every search term, the small ones included')
       + fig('Potential Budget Recovery', money(stake.firm), 'Spend Sellora suggests stopping or moving, each search term counted once: the larger of its Burning Money and its Competing Paths overlap cost, so the boxes below add up to more.'
-        + (stake.prov >= 1 ? ` The ${staMoney0(stake.prov)} beside it is overlap cost against a lead path still to confirm: a unit cost or a target ACoS settles it.` : ''),
+        + (stake.prov >= 1 ? ` The ${staMoney0(stake.prov)} beside it is overlap cost against a lead path still to confirm: a target ACoS settles it.` : ''),
         adsStakeChips(stake.prov, F.term.small), 'sta-stake'),
     `${n(F.term.nT, 'search term', 'search terms')} · ${n(act.rows, 'suggestion', 'suggestions')}`)
     + card('tgt', 'var(--accent)', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>', 'Targeting', 'Keywords and product targets you bid on',
@@ -2879,10 +2855,10 @@ function staSummary(L) {
   el.innerHTML = html ? `<div class="sta-bline">${html}</div>` : '';
 }
 
-/* THE NO-TARGET WARNING, one piece for Search Term Analysis, N-Gram and Placement: per brand with neither unit costs nor a
+/* THE NO-TARGET WARNING, one piece for Search Term Analysis, N-Gram and Placement: per brand with no
  * target ACoS, a banner at the top of the page (never inside the notes), each with "Set a target ACoS" opening Lists &
  * settings on that brand, scrolled to its target field and focused (staSetOpen). what: the page's own words for what stays
- * off without it. */
+ * off without it (they follow "Until one is set in Lists & settings, "). */
 // unjudged (Search Term Analysis): brand → how many term rows it leaves unjudged ("1,234 term rows not judged: no target"),
 // counted over the whole window (staNoTgtCount); left out on the pages that do not count them.
 function staTgtWarn(id, brands, what, unjudged) {
@@ -2891,17 +2867,15 @@ function staTgtWarn(id, brands, what, unjudged) {
   const no = staFbLost() ? [] : staNoTgtBrands(brands);      // not read: the line under the filters says so (atgLine), never "no target"
   el.classList.toggle('hide', !no.length);
   if (!no.length) { el.innerHTML = ''; return; }
-  const why = ST.costErr ? 'Unit costs could not be read for your account (Profit &amp; Margin access needed)' : 'No unit costs in Profit &amp; Margin';
   const cnt = b => (unjudged && unjudged[b] != null ? ` <b class="sta-tgtwarn-n">${staInt(unjudged[b])} term row${unjudged[b] === 1 ? '' : 's'} not judged: no target.</b>` : '');
   el.innerHTML = no.map(b => `<div class="sta-tgtwarn" role="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>`
-    + `<div><b>${staEsc(staBrandName(b))}: no target ACoS.</b>${cnt(b)} ${why}, and no target in Lists &amp; settings — ${staEsc(what || 'nothing is judged against a target')}. `
-    + 'Unit costs replace it product by product when they arrive.</div>'
+    + `<div><b>${staEsc(staBrandName(b))}: no target ACoS.</b>${cnt(b)} Until one is set in Lists &amp; settings, ${staEsc(what || 'nothing is judged against a target')}.</div>`
     + `<button type="button" class="sta-btn sm" data-settgt="${b}">Set a target ACoS</button></div>`).join('');
 }
-// Is any brand in view without unit costs AND without a target ACoS (only no-sales and brand terms are judged)?
+// Is any brand in view without a target ACoS (only no-sales and brand terms are judged)?
 function staNoTarget() {
   const pick = ($('stBrand') || {}).value || 'ALL';
-  return !ST.costs && (pick === 'ALL' ? ['SP', 'CPC'] : [pick]).some(b => !staFb(b));
+  return (pick === 'ALL' ? ['SP', 'CPC'] : [pick]).some(b => !staFb(b));
 }
 // The four boxes over the table: the open card's (with Campaign × Product, the card's open last).
 function staBoxes(L) {
@@ -2940,11 +2914,11 @@ function staBoxes(L) {
   const loss = L.burn.filter(r => r.kind === 'loss').length;
   const burnQ = [`${staInt(none)} with no sales`].concat(loss ? [`${staInt(loss)} over 100% ACoS`] : []).concat(be ? [`${staInt(be)} above break-even`] : [])
     .concat(beB ? [`${staInt(beB)} brand term${beB === 1 ? '' : 's'} over the ${STA.BRAND_TGT}% brand limit`] : []).concat(poor ? [`${staInt(poor)} converting poorly`] : []).join(', ') + '.';
-  const scaleQ = !L.scale.length ? (staNoTarget() ? 'Needs a unit cost or a target ACoS to judge what sells under target.' : 'Nothing selling well enough under target yet.')
+  const scaleQ = !L.scale.length ? (staNoTarget() ? 'Needs a target ACoS to judge what sells under target.' : 'Nothing selling well enough under target yet.')
     : (scN ? `${staInt(scN)} selling under target with room to grow` : '') + (scN && scB ? ', ' : '')
       + (scB ? `${staInt(scB)} brand term${scB === 1 ? '' : 's'} well under the ${STA.BRAND_TGT}% brand limit` : '') + (exact ? ` · ${staInt(exact)} not their own keyword yet` : '') + '.';
   const pathsQ = `One product reached through several targets · ${staMoney0(excess)} of overlap cost`
-    + (provEx >= 1 ? (provEx >= excess - 0.5 ? ', all to confirm (no unit cost or target)' : `, ${staMoney0(provEx)} of it to confirm`) : '') + '.';
+    + (provEx >= 1 ? (provEx >= excess - 0.5 ? ', all to confirm (no target ACoS)' : `, ${staMoney0(provEx)} of it to confirm`) : '') + '.';
   const open = ST_RL.items.filter(x => x.status === 'review' || x.status === 'approved');
   const appr = open.filter(x => x.status === 'approved').length;
   const sc = adsScope(L.M, (L.V || staView(L.M)).on || L.narrow ? 'filtered' : '');
@@ -2956,7 +2930,7 @@ function staBoxes(L) {
     const q = [[nk('none'), 'with no sales'], [nk('loss'), 'over 100% ACoS'], [nk('be'), 'above break-even'], [nk('poor'), 'converting poorly']].filter(x => x[0]).map(x => `${staInt(x[0])} ${x[1]}`).join(', ');
     const kt = c => (c === 1 ? 'target' : 'targets');   // (keywords are targets too: the card's name)
     $('stBoxes').innerHTML = box('waste', 'var(--bad)', 'Burning Money', staMoney0(lost.reduce((t, g) => t + (g.burned || 0), 0)), `on ${staInt(lost.length)} ${kt(lost.length)}`, q ? q + '.' : 'None is losing money here.', 'Reduce / Pause', sc)
-      + box('tscale', 'var(--accent)', 'Worth Scaling', staInt(up.length), kt(up.length), up.length ? `${staInt(ready)} ready for a higher bid.` : staNoTarget() ? 'Needs a unit cost or a target ACoS to judge what sells under target.' : 'Nothing selling well enough under target yet.', 'Scale Up')
+      + box('tscale', 'var(--accent)', 'Worth Scaling', staInt(up.length), kt(up.length), up.length ? `${staInt(ready)} ready for a higher bid.` : staNoTarget() ? 'Needs a target ACoS to judge what sells under target.' : 'Nothing selling well enough under target yet.', 'Scale Up')
       + box('new', 'var(--brand)', 'New', staInt(fresh.length), 'just started', 'Watched, not judged yet.', 'See how they start') + rlBox;
     return;
   }
@@ -3063,7 +3037,7 @@ function staNextCell1(r) {
     + (canLower ? staBtn('Lower bid anyway', 'reduce', g.key, 'dim sm', 'Lower the bid on ' + staPathLabel(g.kw, g.mt) + ' anyway — it moves every search term of that keyword') : '') + '</td>';
 }
 // Under a row's ACoS, the line Campaigns has (the new look, 23 Dec 2026): the good range marked on it. The figure and its verdict are as they were.
-// The range is the row's own: of the target its verdict went by (a unit cost first, the brand-term limit), else its brand's (atgOf).
+// The range is the row's own: of the target its verdict went by (the brand's, or the brand-term limit), else its brand's 25 to 35% (atgOf).
 const staAcBand = r => (r.brandTerm || (r.tagSet && r.tagSet.has('brand')) ? atgAt(STA.BRAND_TGT) : r.tgtSet && r.tgtUse > 0 ? atgAt(r.tgtUse) : atgOf(r.brand));
 const staAcBar = r => (r.acos == null || typeof adsRange !== 'function' ? '' : `<span class="sta-acb">${adsRange(r.acos, { band: staAcBand(r) })}</span>`);
 // The figure cells of a row, in the order of the headings.
@@ -3169,7 +3143,7 @@ function staTgtShow(g) {
   let ev = `${orders} in <b>${staInt(g.c)} clicks</b> · ROAS <b>${g.sp > 0 ? (g.s / g.sp).toFixed(2) : '—'}</b>`
     + (g.beUse ? ` · break-even ${staRoas(g.beUse)}` : '') + (g.kind === 'poor' ? ' · converts at under half the usual rate' : '');
   const tip = g.kind === 'none' && g.chance != null && p ? `0 orders in ${g.c} clicks happens only ${staChance(g.chance)} of the time at ${(p * 100).toFixed(1)}% (${g.rate.w}).`
-    : g.kind === 'loss' ? `${staMoney(g.sp)} of ads for ${staMoney(g.s)} of sales: every sale costs more in ads than it brings, whatever the unit cost.`
+    : g.kind === 'loss' ? `${staMoney(g.sp)} of ads for ${staMoney(g.s)} of sales: every sale costs more in ads than it brings, whatever the product costs.`
     : g.kind === 'be' ? `ACoS ${staPct(g.acos)} vs break-even ${staPct(g.beUse)}: ${staMoney(g.burned)} over.`
       : g.kind === 'poor' ? `Under half ${g.rate.w}'s rate; ACoS ${staPct(g.acos)} over target ${staPct(g.tgtUse)}.` : (g.hold || '');
   let badge;
@@ -3258,11 +3232,11 @@ function staDrawScale(L) {
   const page = staPage(rows);
   const scB = rows.filter(r => r.scaleBrand).length;
   staHead('Which search terms are worth scaling?', `${staInt(rows.length)} terms sell under their target ACoS with enough orders: ${STA.SCALE_ORDERS}+ to raise a bid, ${STA.EXACT_ORDERS}+ to add as exact.`
-    + (scB ? ` ${scB === rows.length ? 'All' : staInt(scB)} of them ${scB === 1 ? 'is a brand term' : 'are brand terms'}, judged against the ${STA.BRAND_TGT}% brand-term limit${staNoTarget() ? ' — the only target that works without unit costs' : ''}.` : '')
+    + (scB ? ` ${scB === rows.length ? 'All' : staInt(scB)} of them ${scB === 1 ? 'is a brand term' : 'are brand terms'}, judged against the ${STA.BRAND_TGT}% brand-term limit${staNoTarget() ? ' — the only limit that works without a target ACoS' : ''}.` : '')
     + ' The ceiling is the CPC that would land on target, capped at twice today\'s CPC.');
   const body = page.map(r => {
     const under = r.tgtUse - r.acos;
-    const v = Object.assign({}, r, { ev: `<b>${staPct(r.acos)}</b> ACoS, ${under.toFixed(1)} pts under ${staPct(r.tgtUse)}${r.scaleBrand ? ' (brand-term limit)' : r.ln.fallback ? ' (your setting)' : ''} · CPC ${staMoney(r.cpc)} → ceiling ${staMoney(r.ceil)}` });
+    const v = Object.assign({}, r, { ev: `<b>${staPct(r.acos)}</b> ACoS, ${under.toFixed(1)} pts under ${staPct(r.tgtUse)}${r.scaleBrand ? ' (brand-term limit)' : ''} · CPC ${staMoney(r.cpc)} → ceiling ${staMoney(r.ceil)}` });
     return `<tr${ST_SEL.has(r.key) ? ' class="sel"' : ''}>${staTermCell(r)}${staVerdictCell(v, true)}${staNextCell(r)}
       <td class="num">${staInt(r.o)}</td><td class="num">${staMoney(r.s)}</td><td class="num">${staMoney(r.sp)}</td><td class="num"><b>${staPct(r.acos)}</b></td>${staPathCell(r)}</tr>`;
   }).join('');
@@ -3284,10 +3258,10 @@ function staDrawPaths(L) {
     const ps = g.shown;
     const sum = ps.filter(r => r.role === 'other').reduce((t, r) => t + (r.excess || 0), 0);
     html += `<tr class="grp"><td colspan="9" class="sta-grp"><b>"${staEsc(g.term)}"</b><span>${staInt(g.paths.length)} paths · ${staInt(g.campaigns)} campaign${g.campaigns === 1 ? '' : 's'} · ${staEsc(staBrandName(g.brand))}`
-      + ` · ${staAsinA((g.lead.parents[0] || g.lead.asins[0] || '').toUpperCase())} · overlap cost <em>${staMoney(sum)}</em>${g.provisional ? ' · <b class="sta-prov" title="No unit cost for this product: the lead is the lowest ACoS with 3+ orders, not proven profitable">lead to confirm</b>' : ''}</span></td></tr>`;
+      + ` · ${staAsinA((g.lead.parents[0] || g.lead.asins[0] || '').toUpperCase())} · overlap cost <em>${staMoney(sum)}</em>${g.provisional ? ' · <b class="sta-prov" title="No target ACoS for this brand: the lead is the lowest ACoS with 3+ orders, not proven profitable">lead to confirm</b>' : ''}</span></td></tr>`;
     ps.forEach(r => {
       const lead = r.role === 'lead', fine = r.role === 'fine';
-      const txt = lead ? `Keep: sells it best for this product (${staInt(r.o)} orders at ${staPct(r.acos)}${r.own ? ', its own exact keyword' : ''})${g.provisional ? ' — to confirm, no unit cost to prove it profitable' : ''}.`
+      const txt = lead ? `Keep: sells it best for this product (${staInt(r.o)} orders at ${staPct(r.acos)}${r.own ? ', its own exact keyword' : ''})${g.provisional ? ' — to confirm, no target ACoS to prove it profitable' : ''}.`
         : fine ? 'Also fine: sells it as well as the lead — left alone.'
           : r.next === 'pause' ? 'A second exact keyword for the same product: pause this one so the lead takes it.'
             : r.next === 'neg' ? `${r.asin ? 'Negative ASIN target' : 'Negative exact'} at ${r.pathLevel === 'ag' ? 'ad-group' : 'campaign'} level here${r.pathLevel === 'ag' && !r.asin ? ' (the lead is in the same campaign)' : ''}, so the term goes through the lead path.`
@@ -3301,7 +3275,7 @@ function staDrawPaths(L) {
   $('stTable').innerHTML = `<thead><tr><th class="sta-stick">Role</th><th>Path</th><th class="num">Spend</th><th class="num">Orders</th><th class="num">ACoS</th><th class="num">CPC</th>
     <th class="num" title="Spend above what the lead path's ACoS would have cost for the same sales">Overlap cost</th><th>Recommendation</th><th>Next step</th></tr></thead><tbody>`
     + (html || '<tr><td colspan="9" class="muted" style="padding:14px">No search term competes with itself for the same product in this view.</td></tr>') + '</tbody>';
-  staPager(groups.length, 'search terms (one per product)', 'without a unit cost or target, the lead is still to confirm: the lowest ACoS with 3+ orders, and only clearly worse paths are routed to it');
+  staPager(groups.length, 'search terms (one per product)', 'without a target ACoS, the lead is still to confirm: the lowest ACoS with 3+ orders, and only clearly worse paths are routed to it');
 }
 
 // Can this term safely be a negative PHRASE where it ran? Not when it is protected, or when a longer term containing it
@@ -3479,9 +3453,9 @@ function staLegend() {
       `<b>Incomplete data</b>: a brand with no search terms, or ones older than ${STA.STALE_H} hours, gets no suggestions.`,
       `<b>30 days first</b>: judged from the start date + ${STA.AGE_DAYS} days (Day ${STA.AGE_DAYS + 1}), the same rule for a new campaign, keyword or target (Amazon's start date) and a new product (the last day of its first week with ad spend — the weekly figures give only the week).`,
       `<b>Launch / ranking campaigns</b> (by their name): left alone for ${STA.LAUNCH_DAYS} days from their start, then judged like any other.`,
-      `<b>No unit cost</b>: no profit verdict — only "no sales", and brand terms against the ${STA.BRAND_TGT}% brand-term limit — unless a target ACoS is set for the brand in Lists & settings.`])
+      `<b>No target ACoS</b> for the brand in Lists & settings: no profit verdict — only "no sales", over ${STA.LOSS_ACOS}% ACoS, and brand terms against the ${STA.BRAND_TGT}% brand-term limit.`])
     + L('Never a negative on', [
-      '<b>Brand terms</b> (Lists & settings, and keywords in campaigns named "brand"): held to the ' + STA.BRAND_TGT + '% brand-term limit, with or without unit costs — over it they show as "Above brand limit", well under it as worth scaling.',
+      '<b>Brand terms</b> (Lists & settings, and keywords in campaigns named "brand"): held to the ' + STA.BRAND_TGT + '% brand-term limit, with or without a target ACoS — over it they show as "Above brand limit", well under it as worth scaling.',
       '<b>Own and sister-brand ASINs</b>: defence placements, never negated or scaled.',
       '<b>Product words</b>: what the ad group sells — found in the titles and the campaign and ad-group names, plus your list.',
       `<b>Main keywords</b>: your own keywords for that product, or terms with ${STA.MAIN_ORDERS}+ orders. Only negated on a weaker path when its own exact keyword keeps the term.`,
@@ -3492,7 +3466,7 @@ function staLegend() {
     + L('Burning Money', [
       `<b>No sales</b>: ${STA.MIN_CLICKS}+ clicks and 0 orders, and under ${Math.round(STA.CHANCE * 100)}% chance of that by bad luck. The yardstick is the conversion rate of its keyword or target (with ${STA.RATE_ORDERS}+ orders), else its campaign's, else the brand's — named on each row.`,
       `<b>Watch</b>: 0 orders, but ${Math.round(STA.CHANCE * 100)}% or more chance of that — shows how many more clicks would tell.`,
-      '<b>Above break-even</b>: ACoS over break-even (unit cost + fees; overhead and salary left out). Money burned = spend − sales × break-even.',
+      `<b>Above break-even</b>: ACoS over the brand's break-even: the one typed in Lists & settings, else always its target + ${STA_BE_GAP} points. Money burned = spend − sales × break-even.`,
       `<b>Converts poorly</b>: ${STA.POOR_CLICKS}+ clicks, under ${Math.round(STA.POOR_SHARE * 100)}% of the yardstick's rate, unlikely to be chance, and over target.`,
       '<b>By word</b>: a word or short phrase in ' + STA.WORD_TERMS + '+ terms with $' + STA.WORD_SPEND + '+ spend, ' + STA.WORD_CLICKS + '+ clicks and no order; your blocked words and competitor brands at any spend.'])
     + L('Bids and scaling', [
@@ -3505,7 +3479,7 @@ function staLegend() {
       'Only paths to the <b>same product</b> (the parent with the most ad sales in the ad group) compete.',
       `The lead has ${STA.LEAD_ORDERS}+ orders and ACoS under break-even; an own exact keyword first, then the lowest ACoS.`,
       'A path doing as well as the lead is never negated. Overlap cost = spend − sales × the lead\'s ACoS.',
-      `No unit cost and no target: a lead <b>to confirm</b> (${STA.LEAD_ORDERS}+ orders, the lowest ACoS), and only a path with no order, or at ${STA.PROV_GAP}× the lead's ACoS or worse, is sent to it.`])
+      `No target ACoS: a lead <b>to confirm</b> (${STA.LEAD_ORDERS}+ orders, the lowest ACoS), and only a path with no order, or at ${STA.PROV_GAP}× the lead's ACoS or worse, is sent to it.`])
     + L('Potential Budget Recovery, brand split, one-click negatives', [
       '<b>Potential Budget Recovery</b> (in the Search terms card): what the next steps could save. No-sales and above-limit spend plus overlap cost, each term counted once (the larger of the two), so the boxes add up to more. Overlap cost against a lead still to confirm shows apart, as "to confirm".',
       '<b>Branded / non-branded / small terms</b>: three parts that add up to the ad spend of the Search terms card. Small terms (under 3 clicks, no order) are not listed one by one. A <b>brand leak</b> is a brand term paid for in a campaign whose name has no brand term, "brand" or "defense".',
@@ -3794,7 +3768,7 @@ function staDlgCheck() {
     const byFormula = r.o > 0 && r.acos > 0 && tgt != null && (up ? tgt / r.acos > 1 : tgt / r.acos < 1);
     $('stBidCalc').innerHTML = `${cur && ref === cur ? 'The bid' : cur ? 'What you pay a click' : 'The CPC'} ${staMoney(base)} × ${byFormula ? `target ${staPct(tgt)} ÷ ACoS ${staPct(r.acos)}`
       : !(r.o > 0) ? `${Math.round((1 - STA.STEP) * 100)}% (no sales)` : `${Math.round((1 - STA.STEP) * 100)}% (a lower bid you asked for)`}, within ±${Math.round(STA.STEP * 100)}% a step.`
-      + (tgt != null ? ` Target ${staPct(tgt)} · break-even ${staPct(r.beUse)}${r.brandTerm ? ' (brand term)' : r.ln.known ? '' : r.ln.fallback ? ' (your setting)' : ''}.` : '');
+      + (tgt != null ? ` Target ${staPct(tgt)} · break-even ${staPct(r.beUse)}${r.brandTerm ? ' (brand term)' : ''}.` : '');
     if (!(nbv >= STA.MIN_BID)) bad(`The new bid must be at least ${staMoney(STA.MIN_BID)}.`);
     if (up) {
       const cv = r.ln.cover;
@@ -5549,12 +5523,12 @@ function staSetDraw() {
     ${ta('stSetComp', 'Competitor brands', S.competitors, 'Listed in By word the same way, unless the terms holding them sell.')}
   </div>
   <div class="sta-f" style="margin-top:12px"><label>Product words found in titles and campaign names</label><div class="sta-chips">${[...auto].sort().map(t => staBadge(t, 'info')).join('') || '<span class="sta-dash">None yet — they appear once the product titles have loaded.</span>'}</div></div>
-  <div class="sta-row2" style="margin-top:12px"><div class="sta-f"><label for="stSetTgt">Target ACoS when a product has no unit cost (%)</label>
+  <div class="sta-row2" style="margin-top:12px"><div class="sta-f"><label for="stSetTgt">Target ACoS for ${staEsc(staBrandName(b))} (%)</label>
     <select id="stSetTgt">${staTgtOpts(S.fallbackTgt)}</select>
-    <small>What Sellora aims for: every Advertising page calls an ACoS too high above it. Blank with a break-even below: break-even minus overhead and salary (${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)} points).</small></div>
+    <small>What Sellora aims for: every Advertising page calls an ACoS too high above it. Blank with a break-even below: break-even minus ${STA_BE_GAP} points.</small></div>
     <div class="sta-f"><label for="stSetBe">Break-even ACoS for ${staEsc(staBrandName(b))} (%)</label>
-    <input id="stSetBe" type="number" min="1" max="150" step="1" value="${S.fallbackBe || ''}" placeholder="Blank: target + ${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)}">
-    <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Both blank: profit verdicts stay off for products without a unit cost.</small>
+    <input id="stSetBe" type="number" min="1" max="150" step="1" value="${S.fallbackBe || ''}" placeholder="Blank: target + ${STA_BE_GAP}">
+    <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Blank: always the target + ${STA_BE_GAP} points, whatever overhead and salary are in Profit &amp; Margin. Both blank: profit verdicts stay off for this brand.</small>
     <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`
     + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '');   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
   const kept = Object.keys(STS_DRAFT).filter(x => x !== b).map(staBrandName);
@@ -5690,7 +5664,6 @@ staBarWire({ pg: 'st', win: 'stWin', pf: 'stPf', chips: 'stChips', note: 'stWinN
   else return false;
   return true;
 } });
-// "Set a target ACoS" in the data line (no unit costs) opens Lists & settings.
 // ("Set a target ACoS" buttons anywhere: the one data-settgt handler, with staSetOpen.)
 $('stMsg').addEventListener('click', e => { if (e.target.closest('[data-staretry]')) ensureSt(); });
 // "Try again" after a load that failed every try.
@@ -6004,13 +5977,12 @@ $('stCsv').onclick = () => {
  * One row per (campaign, ad group, SKU) over the same 30-day window as the search terms, from the advertised-product
  * report the nightly run asks for. Beside it: whether that ad is running today (one letter per row, from Amazon's
  * product-ad / ad-group / campaign lists, read nightly), the FBA stock of that SKU (stock/{brand}), days of cover and the
- * ASIN's own TACoS over the last four finished weeks (PPC & Organic's store), and the break-even ACoS where the unit
- * cost is known (Profit & Margin).
+ * ASIN's own TACoS over the last four finished weeks (PPC & Organic's store).
  *
  * The verdict asks: is it running at all, then STOCK, then evidence (under CP_MIN_CLICKS clicks with no order nothing
- * can be said yet), then the money against the break-even ACoS, else the target from the one place every view reads (staTgtOf:
- * unit costs, else the brand's target in Lists & settings) — never a default (24 Nov: the 30% CP_TARGET_DEFAULT and the
- * typed box are gone; stCpTarget now opens Lists & settings). No target: "no target", nothing judged against one. Sellora only ADVISES — nothing
+ * can be said yet), then the money against the target from the one place every view reads (staTgtOf: the brand's in Lists &
+ * settings) — never a unit cost (24 Dec 2026: the break-even column, which only a cost can fill, is gone), never a default (24 Nov:
+ * the 30% CP_TARGET_DEFAULT and the typed box are gone; stCpTarget now opens Lists & settings). No target: "no target", nothing judged against one. Sellora only ADVISES — nothing
  * here changes a bid, a state or a campaign at Amazon.
  *
  * SPEED: everything that does not depend on the target ACoS is worked out ONCE per load (cpBase); a keystroke in the
@@ -6029,15 +6001,15 @@ const CP_STATE = {
   '?': { t: 'Not found', tip: "Not in Amazon's lists when they were last read." },
 };
 // stock = per brand { sku → FBA units }, stockAt = when each was saved, base = cpBase's list once worked out.
-let CP = { loaded: false, basics: null, stock: {}, stockAt: {}, rsv: {}, base: null, costErr: '' };
+let CP = { loaded: false, basics: null, stock: {}, stockAt: {}, rsv: {}, base: null };
 // The rows of the last cp draw, for the export.
 let CP_LAST = [];
 
-// First use of the cp view: the stock, sales and costs (cpLoadBasics, often already in from Search Term Analysis), and
+// First use of the cp view: the stock and sales (cpLoadBasics, often already in from Search Term Analysis), and
 // Listing Health for the product titles.
 async function ensureCp() {
   if (CP.loaded) return;
-  stMsg('Loading the FBA stock, weekly sales, unit costs and product titles…');
+  stMsg('Loading the FBA stock, weekly sales and product titles…');
   await Promise.all([
     cpLoadBasics(),
     (async () => {
@@ -6061,7 +6033,7 @@ async function cpStockOf(b) {
     CP.read = (CP.read || 0) + 1;
   } catch (e) { /* no read access, or never saved — stock shows as unknown */ }
 }
-// The stock was read again on another page (Inventory Guard): the same one here, for the break-evens, the raises and the Campaign builder.
+// The stock was read again on another page (Inventory Guard): the same one here, for Campaign × Product, the raises and the Campaign builder.
 async function cpStockAgain(b) {
   if (!CP.basics) return;                 // (nothing held yet: the first read takes the new one)
   await CP.basics;
@@ -6069,7 +6041,7 @@ async function cpStockAgain(b) {
   CP.base = null;
   STM = null;
 }
-// The FBA stock of both brands, the weekly sales and the unit costs — what every break-even and every stock check needs.
+// The FBA stock of both brands and the weekly sales — what every stock check needs. (No unit costs: Advertising reads none.)
 // Once per session, all at the same time; a second caller waits on the same promise.
 function cpLoadBasics() {
   if (CP.basics) return CP.basics;
@@ -6079,11 +6051,6 @@ function cpLoadBasics() {
       try {
         if (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) await loadWeekly();
       } catch (e) { /* cover unknown */ }
-    })(),
-    (async () => {
-      try {
-        await loadCosts();
-      } catch (e) { CP.costErr = String((e && (e.code || e.message)) || e); /* break-even unknown, and the page says why */ }
     })(),
   ]);
   return CP.basics;
@@ -6115,6 +6082,7 @@ function cpPace(asin) {
 
 /** The ACoS at which an ad sale makes nothing — what is left of the price after cost and fees, as a % of it. */
 // Break-even ACoS % for one ASIN at the price given, from Profit & Margin's unit cost and fee model; null if unknown.
+// For Listing's Keyword Winner alone (listing/kw-win.js): no Advertising page asks for it (24 Dec 2026).
 function cpBreakEven(asin, price) {
   const cost = pfCostOf(asin);
   if (!(cost > 0) || !(price > 0)) return null;
@@ -6129,8 +6097,8 @@ const cpFcOf = (b, sku) => { const R = (CP.rsv || {})[b]; return R ? Number((R[s
 function cpVerdict(r) {
   const money = v => '$' + Math.round(v).toLocaleString('en-US');
   const acos = r.s > 0 ? r.sp / r.s * 100 : null;
-  const tgt = r.be != null ? r.be : r.tgt != null ? r.tgt : null;
-  const tgtTxt = r.be != null ? `break-even ${Math.round(r.be)}%` : r.tgt != null ? `target ${Math.round(r.tgt)}%${r.tgtSrc === 'list' ? ' (Lists & settings)' : ''}` : 'no target';
+  const tgt = r.tgt != null ? r.tgt : null;
+  const tgtTxt = tgt != null ? `target ${Math.round(tgt)}% (Lists & settings)` : 'no target';
   // Advice to spend more ("worth turning back on", "Scale up") counts only what is in FBA now (r.raise; a row without it: its cover): units in FC
   // transfer earn nothing more until they are there, with 1 unit in FBA as with none (ads-numbers.js adsRaiseDays).
   const up = r.raise !== undefined ? r.raise : r.cover;
@@ -6138,7 +6106,7 @@ function cpVerdict(r) {
   /* Not running today: nothing to cut. Only worth a word when it was working and the stock is there to sell. */
   if (r.st && r.st !== 'E' && r.st !== '?') {
     const where = (CP_STATE[r.st] || {}).t || 'Stopped';
-    if (r.st !== 'A' && r.o >= 3 && acos != null && tgt > 0 && acos <= tgt && r.stock > 0
+    if (r.st !== 'A' && r.o >= 3 && acos != null && tgt != null && acos <= tgt && r.stock > 0
       && (up == null || up >= CP_LOW_COVER)) {
       return { v: 'watch', act: 'Paused but was working',
         why: `${where}. In the 30 days it made ${r.o} orders at ACoS ${Math.round(acos)}% (within the ${tgtTxt}) and ${r.stock.toLocaleString('en-US')} are in stock — worth turning back on.` };
@@ -6167,17 +6135,12 @@ function cpVerdict(r) {
     return { v: 'bad', act: 'Pause / cut bids', why: `${money(r.sp)} on ${r.c} clicks and not one order.` };
   }
   // --- money ---
-  // No unit cost and no target for the brand: nothing judged against a target — only a loss over 100% ACoS.
+  // No target for the brand: nothing judged against a target — only a loss over 100% ACoS.
   if (tgt == null) {
     if (acos != null && acos > STA.LOSS_ACOS && r.sp >= STA.LOSS_MIN_SP) {
-      return { v: 'bad', act: 'Lower bids', why: `ACoS ${Math.round(acos)}%: the ads cost more than the sales, whatever the unit cost.` };
+      return { v: 'bad', act: 'Lower bids', why: `ACoS ${Math.round(acos)}%: the ads cost more than the sales, whatever the product costs.` };
     }
-    return { v: '', act: 'No target', why: `No unit cost and no target ACoS for ${staBrandName(r.brand)}: not judged against a target. ACoS ${acos != null ? Math.round(acos) + '%' : '—'} on ${r.o} order${r.o === 1 ? '' : 's'}. Set a target in Lists & settings.` };
-  }
-  if (tgt <= 0) {
-    return { v: 'bad', act: 'Loses money',
-      why: 'At this price and unit cost the product loses money before any ad, so every ad sale adds to the loss. '
-        + 'Fix the price or the cost first.' };
+    return { v: '', act: 'No target', why: `No target ACoS for ${staBrandName(r.brand)}: not judged against a target. ACoS ${acos != null ? Math.round(acos) + '%' : '—'} on ${r.o} order${r.o === 1 ? '' : 's'}. Set a target in Lists & settings.` };
   }
   if (acos > tgt) {
     return { v: 'bad', act: 'Lower bids',
@@ -6193,7 +6156,7 @@ function cpVerdict(r) {
 }
 
 /** Everything that does not change with the target ACoS, worked out once per load. */
-// One row per advertised product of both brands, with pace, stock, cover, TACoS and break-even; cached in CP.base.
+// One row per advertised product of both brands, with pace, stock, cover and TACoS; cached in CP.base.
 function cpBase() {
   if (CP.base) return CP.base;
   const out = [], paceOf = {};
@@ -6225,8 +6188,7 @@ function cpBase() {
         fc,
         cover: st != null && pace && pace.perDay > 0 ? has / pace.perDay : null,
         raise: st != null && pace ? adsRaiseDays(st, pace.perDay) : null,   // what "Scale up" may count on: FBA alone (ads-numbers.js)
-        tacos: pace ? pace.tacos : null,
-        be: cpBreakEven(x.a, pace && pace.price)
+        tacos: pace ? pace.tacos : null
       };
       r.hay = [r.cn, r.agn, r.asin, r.sku, r.parent, r.title, (CP_STATE[r.st] || {}).t || '']
         .join(' ').toLowerCase();
@@ -6251,10 +6213,9 @@ function cpRows() {
     if (pick !== 'ALL' && b.brand !== pick) return;
     if (minSp > 0 && b.sp < minSp) return;
     if (fOn && !staFPassCp(b)) return;
-    // The one target (unit cost's break-even is b.be already): else the brand's own in Lists & settings; else none.
-    const T = b.be != null ? null : staTgtOf(b.brand, b.a);
+    // The one target: the brand's own in Lists & settings; else none.
+    const T = staTgtOf(b.brand);
     b.tgt = T ? T.tgt : null;
-    b.tgtSrc = T ? T.src : '';
     Object.assign(b, cpVerdict(b));
     if (show === 'running' ? b.st !== 'E' : show === 'stopped' ? (b.st === 'E' || !b.st) : show && b.v !== show) return;
     if (q && !(b.hay + ' ' + b.act.toLowerCase()).includes(q)) return;
@@ -6303,8 +6264,6 @@ function renderCp() {
       + 'Amazon counts in an ad sale what the shopper bought of OTHER products after the click, '
       + 'so an ad can look cheap while the product it advertises sells little itself.">TACoS (ASIN)</th>'
     + '<th class="num" title="Orders ÷ clicks.">Conv.</th>'
-    + '<th class="num" title="The ACoS at which an ad sale makes nothing: price less unit cost and fees, as a % of the price. '
-      + 'Blank when the unit cost is not in Profit &amp; Margin.">Break-even</th>'
     + '<th class="num" title="FBA stock of this SKU that Amazon can sell now.">FBA stock</th>'
     + '<th class="num" title="FBA stock, with the units in FC transfer, ÷ units a day over the last four finished weeks of this ASIN.">Days of cover</th>'
     + '<th>Verdict</th><th>What to do</th>'
@@ -6331,7 +6290,6 @@ function renderCp() {
     + `<td class="num">${r.os == null ? dash : r.os > 0 ? Math.round(r.sp * 100 / r.os) + '%' : (r.sp > 0 ? '<span class="muted" title="Spent, and not one of this SKU sold from it">no own sale</span>' : dash)}</td>`
     + `<td class="num">${r.tacos != null ? Math.round(r.tacos) + '%' : dash}</td>`
     + `<td class="num">${r.c > 0 ? (r.o / r.c * 100).toFixed(1) + '%' : dash}</td>`
-    + `<td class="num">${r.be != null ? Math.round(r.be) + '%' : dash}</td>`
     + `<td class="num"${staIsOut({ st: r.stock, fc: r.fc }) ? ' style="color:var(--bad-ink);font-weight:700"' : ''}>${r.stock != null ? r.stock.toLocaleString('en-US') : dash}`
     + `${r.fc > 0 ? `<br><small class="sta-dash">${r.fc.toLocaleString('en-US')} in FC transfer</small>` : ''}</td>`
     + `<td class="num">${r.cover != null ? Math.round(r.cover) : dash}</td>`
@@ -6339,7 +6297,7 @@ function renderCp() {
     + `<td style="min-width:260px;white-space:normal">${esc(r.why)}</td>`
     + '</tr>').join('');
   $('stTable').innerHTML = head + '<tbody>' + (body
-    || '<tr><td colspan="19" class="muted" style="padding:14px">Nothing matches.</td></tr>') + '</tbody>';
+    || '<tr><td colspan="18" class="muted" style="padding:14px">Nothing matches.</td></tr>') + '</tbody>';
 
   // --- the summary in the message line ---
   const sum = v => rows.filter(r => r.v === v).reduce((a, r) => {
@@ -6380,7 +6338,7 @@ function cpCsv() {
   };
   // --- header line, then one line per row ---
   const cols = ['Brand', 'Campaign', 'Ad group', 'ASIN', 'SKU', 'Parent', 'Ad status', 'Impressions', 'Clicks', 'Spend',
-    'Orders', 'Sales', 'ACoS %', 'Own sales', 'ACoS own %', 'TACoS (ASIN) %', 'Break-even ACoS %', 'FBA stock', 'In FC transfer',
+    'Orders', 'Sales', 'ACoS %', 'Own sales', 'ACoS own %', 'TACoS (ASIN) %', 'FBA stock', 'In FC transfer',
     'Days of cover (FBA + FC transfer)', 'Verdict', 'What to do'];
   const lines = [cols.map(cell).join(',')];
   CP_LAST.forEach(r => lines.push([
@@ -6390,7 +6348,6 @@ function cpCsv() {
     r.os != null ? r.os : '',
     r.os > 0 ? Math.round(r.sp * 100 / r.os) : '',
     r.tacos != null ? Math.round(r.tacos) : '',
-    r.be != null ? Math.round(r.be) : '',
     r.stock,
     r.fc != null ? r.fc : '',
     r.cover != null ? Math.round(r.cover) : '',
@@ -6560,7 +6517,7 @@ function staXlCpCols(X) {
       ['Impressions', 'int', r => r.i], ['Clicks', 'int', r => r.c], ['Spend', 'money', r => r.sp], ['Orders', 'int', r => r.o], ['Sales', 'money', r => r.s],
       ['ACoS', 'pct', r => (r.s > 0 ? r.sp / r.s * 100 : null)], ['Own sales', 'money', r => r.os], ['Own orders', 'int', r => r.oo],
       ['ACoS (own)', 'pct', r => (r.os > 0 ? r.sp / r.os * 100 : null)], ['TACoS (ASIN)', 'pct', r => r.tacos], ['Conv.', 'pct', r => (r.c > 0 ? r.o / r.c * 100 : null)],
-      ['Break-even ACoS', 'pct', r => r.be], ['Target ACoS', 'pct', r => r.tgt], ['FBA stock', 'int', r => r.stock], ['In FC transfer', 'int', r => r.fc], ['Days of cover (FBA + FC transfer)', 'num', r => r.cover],
+      ['Target ACoS', 'pct', r => r.tgt], ['FBA stock', 'int', r => r.stock], ['In FC transfer', 'int', r => r.fc], ['Days of cover (FBA + FC transfer)', 'num', r => r.cover],
       ['Verdict', 'text', r => r.act], ['What to do', 'text', r => r.why], ['Campaign ID', 'text', r => (r.cid ? String(r.cid) : null)], ['Ad group ID', 'text', r => (r.ag ? String(r.ag) : null)]]);
 }
 // The view on screen, in its own words (the sheet's name).

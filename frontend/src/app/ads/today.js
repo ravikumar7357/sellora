@@ -13,7 +13,7 @@
  *   Snooze, Dismiss    ads/ads-marks.js: away for 7 days, or for good (back when it has new rows). Under the Snoozed chip, with Undo.
  * NOTHING GOES TO AMAZON from here: the file is uploaded by a person, as today.
  *
- * THE DAY'S LIST is kept for everybody (history/adstoday: { when, day, by, data, from, to, na, u: made with unit costs, s: made with the FBA stock, stake, list }), so the page opens on it at once
+ * THE DAY'S LIST is kept for everybody (history/adstoday: { when, day, by, data, from, to, na, u: 0 (1: judged by unit costs, by the page of before 24 Dec 2026), s: made with the FBA stock, stake, list }), so the page opens on it at once
  * while the full figures are read, and the menu can say how many things wait. It is written by whoever opens the page with newer
  * figures than the ones it was made from. The server makes one too, every night once it is switched on (ads/night-list.js): the page opens on
  * the newer of the two (tdyKept). READS only what the pages above read (staLoad, staPlcLoad, ADSX.campsIn, ADSH.checksIn), once a visit.
@@ -98,21 +98,19 @@ function tdySavedLoad() {
 }
 // Was the kept list made with the targets saved now? One made before a target was changed (or before pages went by the target) may say raise
 // where it no longer holds: only its count is used, until Today has made the list again.
-const tdySavedNow = () => tdySavedOk() && TDY.saved.tg === atgKey();
+// One judged by unit costs (u; the page made such lists until 24 Dec 2026, and a tab left open on it still may) says things this page does not.
+const tdySavedNow = () => tdySavedOk() && TDY.saved.tg === atgKey() && TDY.saved.u === 0;
 const tdySavedOk = () => !!TDY.saved && Date.now() - (TDY.saved.when || 0) < TDY_SAVED_H * 3600000;
-// May this account read the unit costs? (as ads-charts.js campLoad asks before it reads them) A list made with them (u) is not opened for one that may
-// not: its own goes by other targets. Its count in the menu says nothing of them.
-const tdyCosts = () => !!ME && (!!ME.admin || ['profit', 'audit'].some(t => (ME.tabs || []).includes(t)));
 // May this account read the FBA stock? (as ads-health.js asks before it reads it: the Listing Health or the Inventory Age right) A list made with it (s)
 // names products out of stock and running low: one that may not read the stock does not open on it. Its own list has no stock checks (24 Dec 2026).
 const tdyStock = () => !!ME && (!!ME.admin || ['health', 'age'].some(t => (ME.tabs || []).includes(t)));
 // The list to open on for a brand pick, or null: the one kept above (both brands only) or the night's (night-list.js), whichever is newer. One made
-// from the same reports with more checks missing (an account that may not read the stock, or the unit costs) does not stand before the fuller one.
+// from the same reports with more checks missing (an account that may not read the stock) does not stand before the fuller one.
 // any: whatever targets it was made with (the menu's count).
 function tdyKept(pick, any) {
-  const own = pick === 'ALL' && (any ? tdySavedOk() : tdySavedNow() && (TDY.saved.u === 0 || tdyCosts()) && (TDY.saved.s === 0 || tdyStock())) ? TDY.saved : null, night = typeof niteToday === 'function' ? niteToday(pick, any) : null;
+  const own = pick === 'ALL' && (any ? tdySavedOk() : tdySavedNow() && (TDY.saved.s === 0 || tdyStock())) ? TDY.saved : null, night = typeof niteToday === 'function' ? niteToday(pick, any) : null;
   if (!own || !night) return own || night;
-  return (own.data === night.data && ((own.na || 0) > night.na || (own.u || 0) < night.u)) || night.when >= own.when ? night : own;
+  return (own.data === night.data && (own.na || 0) > night.na) || night.when >= own.when ? night : own;
 }
 // Kept again when what it says has changed. Only the list of both brands, by an account that sees both, with every source in.
 function tdyKeep() {
@@ -123,7 +121,7 @@ function tdyKeep() {
   if (TDY.saved && TDY.saved.day === day && (TDY.saved.na || 0) < na) return;
   if (typeof STS !== 'undefined' && STS.where !== 'fs') return;      // the saved targets could not be read: this list may be judged by the wrong ones
   const sig = x => JSON.stringify([x.day, x.data, x.stake, x.tg || '', x.u || 0, x.s == null ? '' : x.s, x.list]);
-  const next = { when: Date.now(), day, by: mkWho(), data: H.at || '', tg: atgKey(), from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na, u: ST.costs ? 1 : 0, s: ADSH.stockReady(), stake, list };
+  const next = { when: Date.now(), day, by: mkWho(), data: H.at || '', tg: atgKey(), from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na, u: 0, s: ADSH.stockReady(), stake, list };
   if (TDY.saved && sig(TDY.saved) === sig(next)) return;
   clearTimeout(TDY.saveT);
   TDY.saveT = setTimeout(() => {
@@ -173,7 +171,7 @@ function tdyRead() {
     return { k: g.key, b: g.brand, v: parts.reduce((t, p) => t + p.v, 0), n: g.term, d: g, prov: g.provisional, parts };
   }).filter(r => r.parts.length);
   // Today never says raise above a brand's own target. Your own brand name's searches are held to a looser limit on Search Term Analysis
-  // (STA.BRAND_TGT), so there one can be "worth scaling" above the target: it stays on that page. So does one that a product's unit cost allows.
+  // (STA.BRAND_TGT), so there one can be "worth scaling" above the target: it stays on that page.
   R.scale = M.rows.filter(r => mine(r) && r.cat === 'scale' && r.act && !tdyOverTgt(r)).map(r => ({ k: r.key, b: r.brand, v: r.s, n: r.term, d: r, at: [['st', r.key + '|up']] }));
   adsKit(() => {
     if (!TDY.V || TDY.V.M !== M) TDY.V = { M, sig: '', f: null, on: false, byKey: new Map(), rows: M.rows, tgRows: M.tgRows, tgAll: M.tgAll, words: M.words, gx: M.grams || {} };

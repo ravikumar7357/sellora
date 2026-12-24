@@ -160,7 +160,8 @@ function igModel(S, b) {
   const fcKnown = !!(st && st.rsv);
   const adsOk = !!(E && ((S.ag || {})[b] || {}).rows);
   const hi7 = sdShift(S.today, -1), lo7 = sdShift(S.today, -7);
-  const T = (typeof staTgtOf === 'function') ? a => { try { return staTgtOf(b, a); } catch (e) { return null; } } : () => null;
+  let tgt = null;                        // the brand's target ACoS, for every product of it (ads-numbers.js)
+  try { tgt = staTgtOf(b); } catch (e) { tgt = null; }
   const dealsSoon = igDeals(S, b);
   // Which ASINs each ad group advertises (a bid is lowered only where the product is the only one).
   const agAsins = new Map();
@@ -183,7 +184,7 @@ function igModel(S, b) {
     return Object.assign(p, { ful, fc, inb, v, v7: V7.v, trend: v > 0 && V7.v != null ? (V7.v - v) / v : null, win: V, cover, coverIn,
       outDate: ful !== 0 && cover != null && isFinite(cover) ? sdShift(S.today, Math.floor(cover)) : '', outNow: ful === 0,
       org: V.rev != null && V.as != null ? Math.max(0, V.rev - V.as) : null, spend7, sales7, acos7: sales7 > 0 && spend7 != null ? spend7 / sales7 * 100 : null,
-      imp30, price, risk7: spend7 == null ? null : spend7 / 7 * daysOut7, daysOut7, deal: dealsSoon.get(p.asin) || dealsSoon.get(igParent(p.asin)) || '', tgt: T(p.asin),
+      imp30, price, risk7: spend7 == null ? null : spend7 / 7 * daysOut7, daysOut7, deal: dealsSoon.get(p.asin) || dealsSoon.get(igParent(p.asin)) || '', tgt,
       card: '', why: '', title: igTitle(p.asin), age: igAge(S, b, p),
       cpn: p.ads.map(r => (E && E.cp && E.cp[r.cid] ? E.cp[r.cid][0] : '')).join(' ') });   // its campaigns' names (the search finds them)
   });
@@ -512,7 +513,7 @@ function renderInvGuard() {
   $('igDemoNote').innerHTML = IG.demo ? `<b>Demo data</b> — made-up stock, sales and ads, to see the page. Nothing is saved, sent to the review list, put in a file or applied.${IG.demoMsg ? ` <span class="sta-bad">${staEsc(IG.demoMsg)}</span>` : ''} <button type="button" class="sta-linkbtn" data-igdemo="0">Back to real data</button>` : '';
   if (IG.loading && !IG.demo) igLoadScreen(); else adsKit(() => adsLoadOff('invguard'));
   if (IG.loading && !IG.demo) { $('igMain').innerHTML = '<div class="sta-msg">Reading stock, sales and ads from the pages that hold them…</div>'; return; }
-  atgPaint('igTgt', IG.demo ? [] : b === 'ALL' ? IG_BRANDS : [b], typeof ST !== 'undefined' && ST.costs);   // the target its raises go by, and the way to change it
+  atgPaint('igTgt', IG.demo ? [] : b === 'ALL' ? IG_BRANDS : [b]);   // the target its raises go by, and the way to change it
   if (b === 'ALL') { igRenderBoth(S); return; }
   const M = IG_M = igModel(S, b);
   $('igAsOf').innerHTML = igAsOfHtml(S, M);

@@ -60,7 +60,7 @@ function account(C) {
       ag: { a1: ['c1', 'Runner broad', 0.75, 'ENABLED'], a2: ['c2', 'Napkins auto', 0.5, 'ENABLED'], a3: ['c3', 'Runner phrase', 0.5, 'ENABLED'] } },
     CPC: { kw: [['kq1', 'g1', 'k1', 'pillow cover', 'EXACT', 1.1, 'ENABLED', 0]], tg: [], neg: [], cp: { k1: ['CPC - Pillow - Exact', 'ENABLED', 30, 'MANUAL', 0, 0, 0, 'MANUAL', 0] },
       ag: { g1: ['k1', 'Pillow exact', 1, 'ENABLED'] } } } };
-  ST.loaded = true; ST.extra = true; ST.costs = false; ST.at = at;
+  ST.loaded = true; ST.extra = true; ST.at = at;
   const fresh = { ok: true, at, err: {} };
   ST.src = { srchTerm: fresh, targeting: fresh, adGroup: fresh, adEntities: fresh, stSettled: fresh, tgtSettled: fresh };
   C.STS.SP = Object.assign({}, C.STA_SET_DEF.SP, { fallbackTgt: 30, fallbackBe: 45 });
@@ -88,7 +88,7 @@ function page(o = {}) {
   };
   const S = setup({ ngram: true, ngText: L('ngram.js') + '\n' + L('campaigns-calc.js') + '\n' + L('campaigns.js'), names: RETURN,
     ctx: { location: loc, history: { state: null, replaceState: (s, t, u) => { hist.push(u); loc.hash = u.slice(u.indexOf('#')); } }, TAB_NOW: 'camp', baCall,
-      wTitle: () => '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, pfCostOf: () => null, BRAND_NAME: { SP: 'Ridhi' } } });
+      wTitle: () => '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, BRAND_NAME: { SP: 'Ridhi' } } });
   if (!o.empty) account(S.C);
   S.$('paneCamp').classList.remove('hide');
   return Object.assign(S, { loc, hist, reads });

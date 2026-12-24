@@ -681,7 +681,7 @@ html.sx-on body.sx-ads #tBoxes .adx-l{min-height:30px}
 html.sx-on body.sx-ads #tBoxes .adx-lt{white-space:normal;line-height:15px}
 html.sx-on body.sx-ads #tBoxes .adx-box .adx-spark{flex:none;margin-top:auto}
 html.sx-on body.sx-ads #tBoxes .adx-note:last-of-type{margin-bottom:8px}
-html.sx-on body.sx-ads #tBoxes .adx-note{white-space:normal}   /* a long caption wraps too ("break-even 31.2% · target 23.4%") */
+html.sx-on body.sx-ads #tBoxes .adx-note{white-space:normal}   /* a long caption wraps too */
 @media (min-width:1181px) and (max-width:1560px){   /* six in a row on a laptop */
   html.sx-on body.sx-ads #tBoxes .adx-main{gap:12px}
   html.sx-on body.sx-ads #tBoxes .adx-main .adx-l{gap:5px}

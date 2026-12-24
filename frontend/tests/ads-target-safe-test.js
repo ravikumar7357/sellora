@@ -3,7 +3,7 @@
  *   1. Lists & settings, opened by "Change": two people saving at nearly the same time keep each other's words, limits and targets; a read or
  *      a write that fails changes nothing and says so; what a colleague saved is read again on opening, and with new nightly figures
  *   2. an ACoS exactly on the target, or exactly on three quarters of it, is good: never too high for the computer's 14.000000000000002
- *   3. no raise from just under the target: Inventory Guard's Overstock (+15%); with unit costs, nothing rises above the brand's own target
+ *   3. no raise from just under the target: Inventory Guard's Overstock (+15%); nothing rises above the brand's own target
  *   4. a SKU at 0 with units in FC transfer is not out of stock: Campaign × product, the Out of stock chip, Product Performance
  *   5. the words when only one brand has a target; the Overview's Excel shows the target its verdict goes by
  *   6. the shared targets cannot be read: an old copy in this browser is never shown as the brand's target, and the page says why
@@ -191,16 +191,14 @@ const note = C => strip(C.$('stSetNote').innerHTML || C.$('stSetNote').textConte
     const up = (acos, tgt) => J(C, `igBidRows({ asin: 'A1', acos7: ${acos}, tgt: ${tgt ? `{ tgt: ${tgt} }` : `staTgtOf('SP', 'A1')`}, ads: [{ ag: 'g1', st: 'E' }] },
       { kw: new Map([['g1|runner|exact', { ag: 'g1', cid: 'c1', st: 'ENABLED', bid: 1, id: 'k1' }]]), tg: new Map(), ag: { g1: ['c1', 'ag', 1, 'ENABLED'] }, cp: { c1: ['C', 'ENABLED'] } }, 0.15, null, null, 'SP')`).length;
     same('Overstock, target 16%: 11.9% may rise; 12%, 15.99% and 16% may not', [11.9, 12, 15.99, 16, 20].map(a => up(a)), [1, 0, 0, 0, 0]);
-    same('…a product whose unit cost allows 32%: not above its brand\'s 16% either; one held to 10%: under 7.5% only', [up(14, 32), up(11, 32), up(9, 10), up(7, 10)], [0, 1, 0, 1]);
-    // Search Term Analysis and Placement, with unit costs
+    same('…asked for a looser target, 32%: not above the brand\'s 16% either; for a stricter one, 10%: under 7.5% only', [up(14, 32), up(11, 32), up(9, 10), up(7, 10)], [0, 1, 0, 1]);
+    // Search Term Analysis: one target for every product of the brand, and the looser limit of the brand's own name
     const verdict = (acos, tgt, brandTerm) => J(C, `(() => { const g = { brand: 'SP', kw: 'kitchen towels', ai: { types: new Set() }, c: 200, sp: 100, s: ${100 / acos * 100}, o: 20, acos: ${acos}, ln: { tgt: ${tgt}, be: ${tgt * 1.5}, cover: 90 }, ent: { bid: 1 }, cpc: 1, rate: { p: 0.05 } };
       staTgtVerdict(g, {}, { isBrand: () => ${!!brandTerm}, brandOrders: new Map() }); return [g.cat, g.next, g.hold]; })()`);
-    same('a keyword at 20%, its product allowing 32%, its brand 16%: no raise, and why', verdict(20, 32), ['', null, 'Within its product\'s own target, but over Ridhi\'s target of 16%: no raise']);
-    same('…at 14%, under the brand\'s target and over three quarters of it: no raise, and the reason is that one', verdict(14, 32), ['', null, 'Selling within target. No raise: it is over three quarters of Ridhi\'s target of 16%']);
-    same('…at 11%: a raise, as before', verdict(11, 32).slice(0, 2), ['scale', 'raise']);
+    same('a keyword at 14%, its brand 16%: over three quarters of the target, no raise, and why', verdict(14, 16), ['', null, 'Selling within target']);
+    same('…at 11%: a raise, as before', verdict(11, 16).slice(0, 2), ['scale', 'raise']);
+    same('…at 20%, over the target and under the break-even: none', verdict(20, 16).slice(0, 2), ['', null]);
     same('…your own brand name\'s searches keep their looser limit on that page', verdict(20, 32, true).slice(0, 2), ['scale', 'raise']);
-    C.run('STS.SP = {}');
-    same('…no target for the brand: the product\'s own counts', verdict(20, 32).slice(0, 2), ['scale', 'raise']);
     C.run(`STS.SP = { fallbackTgt: 24, fallbackBe: 40 }`);
     same('Today, target 24%: a term to add as its own keyword at 20% stays, at 30% it does not; a raise at 20% does not, at 18% it does', J(C, `[{ scaleKind: 'exact', acos: 20 }, { scaleKind: 'exact', acos: 30 }, { scaleKind: 'raise', acos: 20 }, { scaleKind: 'raise', acos: 18 }].map(r => tdyOverTgt(Object.assign({ brand: 'SP' }, r)))`), [false, true, true, false]);
   }
@@ -217,7 +215,7 @@ const note = C => strip(C.$('stSetNote').innerHTML || C.$('stSetNote').textConte
     ok('…the transfer not known: pause as before, and it says to check first', v({ fc: null })[0] === 'Pause — no stock' && /FC transfer is not known/.test(v({ fc: null })[1]));
     same('the Out of stock chip', J(C, `[{ st: 0, fc: 0, days: 0 }, { st: 0, fc: 40, days: 30 }, { st: 0, fc: null, days: 0 }, { st: 5, fc: 0, days: 9 }].map(s => [staStockOk(s, 'oos'), staStockOk(s, 'low')])`), [[true, true], [false, false], [true, true], [false, true]]);
     // the rows themselves: the SKU's own transfer, and the days it covers
-    C.run(`cpPace = () => ({ perDay: 2, tacos: 5, price: 20 }); CP = { loaded: true, stock: { SP: { 'S-1': 0, 'S-2': 0, 'S-3': 10 } }, rsv: { SP: { 'S-1': [40, 0] } }, costErr: '', base: null };
+    C.run(`cpPace = () => ({ perDay: 2, tacos: 5, price: 20 }); CP = { loaded: true, stock: { SP: { 'S-1': 0, 'S-2': 0, 'S-3': 10 } }, rsv: { SP: { 'S-1': [40, 0] } }, base: null };
       ST.ag = { SP: { rows: ['S-1', 'S-2', 'S-3'].map((sku, i) => ({ a: 'A' + i, sku, cid: 'c', ag: 'g', st: 'E', c: 50, sp: 20, s: 200, o: 9 })) }, CPC: {} };`);
     same('…each row\'s own stock, transfer and days', J(C, `cpBase().map(r => [r.sku, r.stock, r.fc, r.cover])`), [['S-1', 0, 40, 20], ['S-2', 0, 0, 0], ['S-3', 10, 0, 5]]);
   }
@@ -237,11 +235,12 @@ const note = C => strip(C.$('stSetNote').innerHTML || C.$('stSetNote').textConte
     same('only one brand has a target: the other is named with what it was judged by', [C.run(`atgEach(['SP', 'CPC'])`), C.run(`atgEach(['SP'])`), C.run(`atgEach(['CPC'])`)], ['Ridhi 14%, Cotton Print Club 35%, none saved', 'Ridhi 14%', '']);
   }
   {
-    // the Overview's Excel (the file itself: xl-overview-weekly-ppcn-test.js): the column holds the brand's target, the one beside it the unit costs'
+    // the Overview's Excel (the file itself: xl-overview-weekly-ppcn-test.js): the column holds the brand's target, whatever a row may bring of its own
     const C = app(), src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app', 'ads', 'ads-health.js'), 'utf8');
     const get = h => { const m = new RegExp(`\\['${h}', 'pct', (r => \\(.*?\\))\\],`).exec(src); return m && m[1]; };
     C.run(`STS.where = 'fs'; STS.SP = { fallbackTgt: 14, fallbackBe: 40 }; STS.CPC = {};`);
-    same('the Overview\'s Excel: the target its verdict goes by, and the one from unit costs', J(C, `[{ brand: 'SP', be: 40, tgt: 32 }, { brand: 'SP' }, { brand: 'CPC' }].map(r => [(${get('Target ACoS')})(r), (${get('Target ACoS from unit costs')})(r)])`), [[14, 32], [14, null], [null, null]]);
+    same('the Overview\'s Excel: the target its verdict goes by', J(C, `[{ brand: 'SP', be: 40, tgt: 32 }, { brand: 'SP' }, { brand: 'CPC' }].map(r => (${get('Target ACoS')})(r))`), [14, 14, null]);
+    ok('…and no column from a unit cost', !get('Target ACoS from unit costs') && !get('Break-even ACoS'));
   }
 
   console.log('\n== 6. the shared targets cannot be read ==');

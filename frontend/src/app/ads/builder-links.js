@@ -226,15 +226,12 @@ function cblCan(F, b, pk, goal, asins) {
   F.can.set(k, out);
   return out;
 }
-// With unit costs a product has its own target, and it may be looser than its brand's: what is within the first and over the second says so
-// ("Over Ridhi's 16%"), as no other page raises a bid there. '' when it is not so.
-const cblOwn = (b, acos) => { const own = atgOf(b); return own.set && acos != null && atgR(acos) > own.high ? `${staBrandName(b)}'s ${own.high}%` : ''; };
 const cblSum = l => l.reduce((t, r) => ({ sp: t.sp + (Number(r.sp) || 0), s: t.s + (Number(r.s) || 0) }), { sp: 0, s: 0 });
 // A product with ads of which none is running: somebody may have paused them for what they cost, so it is no new product. What they did in the last 30 days, in
 // words; '' for a product with an ad running, and for one that never had an ad. Its figures: those of its keywords and targets, as the line of Product
 // Performance has them; where no search terms are read (Inventory Guard), those of its ads.
 function cblOff(F, b, pk) {
-  const k = b + '|' + pk, t = F.tgt(b, pk);
+  const k = b + '|' + pk, t = F.tgt(b);
   if (!F.had.has(k) || F.ads.has(k)) return '';
   const g = F.S ? cblSum(F.S.tgAll.filter(x => x.brand === b && x.ai && x.ai.pk === pk)) : null, h = g && g.sp > 0 ? g : F.had.get(k), acos = h.s > 0 ? h.sp / h.s * 100 : null, over = h.sp > 0 && (acos == null || atgR(acos) > t);
   return 'None of its ads is running now. In the last 30 days they ' + (!(h.sp > 0) ? 'cost nothing.' : `${over ? 'cost more than the target allows' : 'were within the target'}: ${acos == null ? `${staMoney0(h.sp)} with no sale` : 'ACoS ' + staPct(acos)}, target ${t}%.`);
@@ -260,9 +257,9 @@ function cblRow(r) {
   if (!cblMay() || !cblUp(r) || !staHave()) return '';
   const F = cblFacts(STM || staModel()), w = cblWord(F, r.brand + '|' + (r.tk || r.tl));
   if (!w || w.why) return '';
-  const C = cblCan(F, w.brand, w.pk, 'best'), name = cbName(F, w.brand, w.pk), own = cblOwn(w.brand, w.acos), no = t => `<small class="cbl-no">${staEsc(t)}</small>`;
+  const C = cblCan(F, w.brand, w.pk, 'best'), name = cbName(F, w.brand, w.pk), no = t => `<small class="cbl-no">${staEsc(t)}</small>`;
   if (C.bad) return `<small class="cbl-no" title="${staEsc(`${w.t}: ready for its own campaign, but ${name} is not. ${C.why}`)}">No new campaign: ${C.bad}</small>`;
-  return `<div class="cbl-row">${cblLink(cblHref({ from: 'st', key: w.brand + '|' + w.pk, words: [w], win: F.win }), 'Campaign builder →', `Build a campaign for “${w.t}” (${name}), filled in already. ${own ? `ACoS ${staPct(w.acos)}: within this product's own target of ${w.tgt}%, over ${own}. ` : ''}${C.ask ? C.ask + ' ' : ''}${CBL_SAFE}`)}${own ? no('Over ' + own) : ''}${r.next === 'lowstock' ? no(`Sizes with ${CBC.COVER} days of stock only, FC transfer counted`) : ''}${C.ask ? no('Stock not known') : ''}</div>`;
+  return `<div class="cbl-row">${cblLink(cblHref({ from: 'st', key: w.brand + '|' + w.pk, words: [w], win: F.win }), 'Campaign builder →', `Build a campaign for “${w.t}” (${name}), filled in already. ${C.ask ? C.ask + ' ' : ''}${CBL_SAFE}`)}${r.next === 'lowstock' ? no(`Sizes with ${CBC.COVER} days of stock only, FC transfer counted`) : ''}${C.ask ? no('Stock not known') : ''}</div>`;
 }
 /** In the bar of the ticked rows: the ticked words that are ready, together. One product: its build; several: the Words tab with them ticked. */
 function cblSel(rows) {
@@ -297,8 +294,8 @@ function cblProductIn(e) {
   // its words, and its ads' own ACoS: of its keywords and targets, since the small search terms are in no list
   const mine = S.rows.filter(r => r.brand === b && r.ai && r.ai.pk === pk && !r.bad), tg = S.tgAll.filter(g => g.brand === b && g.ai && g.ai.pk === pk), sum = k => (tg.length ? tg : mine).reduce((t, r) => t + (Number(r[k]) || 0), 0), sp = sum('sp'), s = sum('s');
   const words = [...new Set(mine.filter(r => r.o > 0 && !r.asin).map(r => b + '|' + (r.tk || r.tl)))].map(k => cblWord(F, k)).filter(w => w && !w.why && w.pk === pk).sort(cbByOrders), n = words.length;
-  const tgt = F.tgt(b, pk), acos = s > 0 ? sp / s * 100 : null, over = sp > 0 && (acos == null || atgR(acos) > tgt);
-  const cost = over ? ` Its ads are over the target in these 30 days: ACoS ${acos == null ? 'with no sale' : staPct(acos)}, target ${tgt}%.` : cblOwn(b, acos) ? ` Its ads' ACoS is ${staPct(acos)}: within this product's own target of ${tgt}%, over ${cblOwn(b, acos)}.` : '';
+  const tgt = F.tgt(b), acos = s > 0 ? sp / s * 100 : null, over = sp > 0 && (acos == null || atgR(acos) > tgt);
+  const cost = over ? ` Its ads are over the target in these 30 days: ACoS ${acos == null ? 'with no sale' : staPct(acos)}, target ${tgt}%.` : '';
   const off = cblOff(F, b, pk);
   if (!n && off) return `${cblHead}<span>${off} It has campaigns already, so no new one is suggested.</span>`;
   if (!n && !F.ads.has(key)) return cblNewHtml(F, b, pk, one, 'ppcn');

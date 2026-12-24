@@ -91,7 +91,7 @@ const cbZero = () => ({ o: 0, c: 0, sp: 0, s: 0 });
 const cbTop = m => [...m].sort((p, q) => q[1].o - p[1].o || q[1].s - p[1].s || q[1].c - p[1].c || (p[0] < q[0] ? -1 : 1));
 /**
  * Every word with an order. o: { rows: the search-term rows of Search Term Analysis's model (one per term and ad group), running: brand →
- * cbRunning, taken: cbTaken, days: brand → the days of the window, tgt: (brand, product) → target ACoS, stale: brand → '' or why its terms
+ * cbRunning, taken: cbTaken, days: brand → the days of the window, tgt: brand → target ACoS, stale: brand → '' or why its terms
  * are too old to judge }.
  * A word: { k (brand|key), brand, t, o, c, sp, s, acos, cpc, day (cost a day), pk (the product that sells most with it), asin, fams (every
  * product: Map pk → { o, c, sp, s, asins }), kinds (what found it, most orders first), offx (it has an exact keyword, not running), cps (its
@@ -124,7 +124,7 @@ function cbWords(o) {
     x.run = win;
     x.box = w.tags.has('brand') ? 'own' : win ? 'win' : kinds.includes('Phrase') ? 'test' : 'find';
     x.launch = o.taken.has(w.k);
-    x.tgt = o.tgt(w.brand, x.pk);
+    x.tgt = o.tgt(w.brand);
     if (x.acos > x.tgt && atgR(x.acos) <= x.tgt) x.acos = x.tgt;      // shown as its target (to a tenth of a percent): it is on it, not over it
     x.lift = cbLift(x.acos, x.tgt, cbRoof(w.brand, x.tgt));
     x.stale = (o.stale || {})[w.brand] || '';
@@ -134,7 +134,7 @@ function cbWords(o) {
   return out.sort(cbByOrders);
 }
 const cbByOrders = (p, q) => q.o - p.o || q.s - p.s || (p.t < q.t ? -1 : 1);
-// A target looser than the brand's own (a product's, from its unit cost; the limit of your brand's words): the brand's own, else 0. No bid is raised over it
+// A target looser than the brand's own (the limit of your brand's words): the brand's own, else 0. No bid is raised over it
 // (as atgOverOwn on the other pages): cbLift is the ACoS a bid may rise to, today's where that is over the brand's own already. A target typed in the
 // build is the person's own choice: no roof there.
 const cbRoof = (b, tgt) => { const own = atgOf(b); return own.set && own.high < tgt ? own.high : 0; };
@@ -167,9 +167,8 @@ function cbProducts(words) {
 }
 
 /* ---------- a build: one product's campaigns ---------- */
-// The bid a word starts with; null while its target is not known (Infinity: the night's words, ads/night-list.js).
+// The bid a word starts with.
 function cbBid(w, tgt) {
-  if (tgt === Infinity) return null;
   const up = (w.cpc || 0) * (1 + CBC.STEP), cap = w.acos > 0 ? w.cpc * tgt / w.acos : up;
   return Math.max(STA.MIN_BID, cbCents(Math.min(up, cap)));
 }

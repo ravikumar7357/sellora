@@ -8,8 +8,8 @@
  * and ROAS, Order items, Sessions and Clicks under More (23 Dec 2026). A box opens its line in the side-by-side table under the charts
  * (tSide, ads/side-by-side.js), which shows the figures now, before and the change in one row. The two charts (tCharts) draw ad spend against ad sales, and ACoS against TACoS, over the complete periods
  * that have ad figures. Campaign performance (tCamp) rolls the 30-day ad-group cache that Search Terms reads up per
- * campaign and judges each one against the break-even ACoS Search Terms already works out (cpPace, cpBreakEven), with
- * what is left after the ads. READ-ONLY: nothing here saves anything, and nothing changes anything at Amazon.
+ * campaign and judges each one against its brand's own target ACoS (atgOf, ads/ads-numbers.js), never a unit cost.
+ * READ-ONLY: nothing here saves anything, and nothing changes anything at Amazon.
  * The bar chart (tBars) redraws the old Sales / Ad spend / TACOS chart with both axes named, where the ad figures start,
  * the spike and the hover tip, with ACoS beside TACOS on the right axis; the old chart's card is hidden only while it shows.
  * Each chart has its own period (Day / Week / Month / Qtr) and "Last N" in its own header, apart from the page's — the
@@ -23,18 +23,11 @@
  * ADSX.trendSum, and is drawn from here, inside a try.
  * Main functions: ADSX.draw, ADSX.state, ADSX.trendSum — and inside them drawBoxes, paintBoxes, drawCharts, lineChart, campLoad, campRows, drawCamp. */
 const ADSX = (() => {
-  /* THE TWO LINES A CAMPAIGN IS JUDGED AGAINST.
-   * Break-even: the ACoS at which an ad sale brings in nothing — the price less the unit cost, returns, referral and FBA,
-   * BEFORE overhead and salary. Overhead and salary are paid whether or not an ad runs, so cutting an ad that is under
-   * this line loses money rather than saves it.
-   * Target: the same less Profit & Margin's overhead and salary % — exactly the break-even Search Terms shows (cpBreakEven).
-   * Under it, an ad sale also pays its share of overhead and salary. Between the two, it covers its costs, not its share. */
-  const ohPts = () => (Number(PF_MODEL.oh) || 0) + (Number(PF_MODEL.sal) || 0);
   // Fewer orders than this in the 30 days and a campaign's ACoS is too noisy to judge.
   const MIN_ORDERS = 10;
   // THE ACoS RANGE every campaign is judged by is its own brand's (atgOf, ads/ads-numbers.js: the target in Lists & settings; 25 to 35%
   // while a brand has none): over it is high, worth lowering bids; under it is room to grow, worth a small bid increase where the stock
-  // allows. Unit costs, where Profit & Margin has them, only add the target and break-even ticks on each campaign's bar.
+  // allows. No unit cost is read here (24 Dec 2026): "left after ads" and the products' own break-even, which only a cost can give, are gone.
   // A figure over the brands in view from one day to another: their ranges, weighted by the ad sales of those days.
   const bandIn = (from, to) => atgBand(brandsInView(), b => trendSum([b], from, to).adSales);
   // TACoS at or under this is the account's goal: the dashed line on the ACoS & TACoS chart and the TACOS box's red line.
@@ -47,7 +40,7 @@ const ADSX = (() => {
    * A product's pace and price are Search Terms' (cpPace): the last four finished weeks of its sales. cpPace asks
    * wWeekDone about every week of every product, and wWeekDone reads the Pacific date afresh each time — on a full
    * catalogue that was seconds per click. Here each week is asked once, each product is summed once, and the results are
-   * kept until the weekly figures, the unit costs, the fee model or the day change. The sums are cpPace's, line for line. */
+   * kept until the weekly figures or the day change. The sums are cpPace's, line for line. */
   const PACE = { key: '', map: new Map(), done: {}, day: '', dayAt: 0 };
   // Start of every pass that reads products: drop the kept sums when what they were made from has changed.
   function paceFresh() {
@@ -55,9 +48,7 @@ const ADSX = (() => {
       PACE.day = sdToday();
       PACE.dayAt = Date.now();
     }
-    const m = PF_MODEL || {};
-    const key = [PACE.day, WEEKLY.at, WEEKLY.weeks.length, Object.keys(WEEKLY.rows).length, COST_AT, Object.keys(COST).length,
-      m.ref, m.fba, m.ret, m.oh, m.sal].join('|');
+    const key = [PACE.day, WEEKLY.at, WEEKLY.weeks.length, Object.keys(WEEKLY.rows).length].join('|');
     if (key !== PACE.key) {
       PACE.key = key;
       PACE.map = new Map();
@@ -65,8 +56,7 @@ const ADSX = (() => {
     }
     return PACE.key;
   }
-  // { perDay, price, tacos, tgt, be } for one ASIN: cpPace's three, and the two lines a campaign is judged against —
-  // tgt = cpBreakEven (Search Terms' break-even, after overhead and salary), be = the same before them. Null parts when unknown.
+  // { perDay, price, tacos } for one ASIN: cpPace's three. Null parts when unknown.
   function lines(a) {
     let out = PACE.map.get(a);
     if (out) return out;
@@ -88,9 +78,7 @@ const ADSX = (() => {
         pace = { perDay: u / (wks.length * 7), price: u > 0 ? rev / u : null, tacos: spendKnown && rev > 0 ? spend / rev * 100 : null };
       }
     }
-    const tgt = cpBreakEven(a, pace && pace.price);
-    out = { perDay: pace ? pace.perDay : null, price: pace ? pace.price : null, tacos: pace ? pace.tacos : null,
-      tgt, be: tgt == null ? null : tgt + ohPts() };
+    out = pace || { perDay: null, price: null, tacos: null };
     PACE.map.set(a, out);
     return out;
   }
@@ -98,8 +86,6 @@ const ADSX = (() => {
   const INVEST = /launch|new product|preset|ranking|season|christmas|xmas|valentine|diwali|halloween|thanksgiving|prime ?day|black friday|cyber monday|bfcm/i;
   // Campaign rows shown before "Show more" (then ADS_ROWS, 25, more at each press).
   const CAMP_ROWS = 8;
-  // The ACoS chart gets a break-even line only when at least this share of the ad sales has a unit cost behind it.
-  const BE_MIN_COVER = 0.5;
 
   // The boxes: the T_ROWS key (sessions has none — it comes from the weekly sessions cache), its name, the colour (--adx-…),
   // whether up is good (null: neither — more spend is not bad by itself), the ⓘ text, and the red line. more: under the More button.
@@ -135,7 +121,7 @@ const ADSX = (() => {
     sessions: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>',
     clicks: '<path d="M9 9l10 4.2-4.4 1.4-1.4 4.4L9 9Z"/><path d="M4.5 4.5 6 6M9 3v2M3 9h2"/>',
   };
-  // A campaign's verdict → its icon. adx-none has none (no unit cost, or no break-even anywhere).
+  // A campaign's verdict → its icon. adx-none has none (too few orders to judge).
   const STATUS = {
     'adx-good': '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     'adx-warn': '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>',
@@ -148,12 +134,12 @@ const ADSX = (() => {
   // What the last draw was given, kept for a redraw on resize and when the campaign figures arrive.
   let LAST = null;
   // Campaign performance: st = idle / loading / ready / failed; ag = the ad-group cache per brand; at = when it was built;
-  // show = how many rows are shown; pbe = the break-even over everything in view, for the ACoS chart (null when too little is costed).
+  // show = how many rows are shown.
   // ver = bumped when the figures arrive; rows / rowsKey = the last roll-up and what it was made from; sig = what the card
   // last drew, so a click that changes nothing it shows (Day / Week / Month) does not redraw it.
   // only = { keys, t }: the campaigns a suggestion named, when Recommendation has narrowed the list to them; open = the rows
   // opened to their products.
-  const CAMP = { st: 'idle', ag: {}, at: '', err: '', show: CAMP_ROWS, pbe: null, ver: 0, rows: [], rowsKey: '', sig: '', only: null, open: new Set() };
+  const CAMP = { st: 'idle', ag: {}, at: '', err: '', show: CAMP_ROWS, ver: 0, rows: [], rowsKey: '', sig: '', only: null, open: new Set() };
   // The ResizeObserver on the charts, and the width they were last drawn at.
   let RO = null, RO_W = 0;
 
@@ -364,9 +350,6 @@ const ADSX = (() => {
       const late = b.k === 'adSales' && v != null ? adsKit(() => adsFinalTxt(sh.from, tKeyEnd(covered[covered.length - 1]))) : '';
       const soon = late && late !== 'final figures'
         ? `<div class="adx-note"><span class="adx-chip" title="${late === 'still coming in' ? '' : 'The newest days are not final yet. '}Amazon keeps adding sales to earlier clicks for about a week, so this figure still grows (and ACoS still falls)">still coming in</span></div>` : '';
-      // The ACOS box names the campaigns' break-even once Campaign performance has worked it out (last 30 days).
-      const beNote = b.k === 'acos' && CAMP.pbe
-        ? `break-even ${CAMP.pbe.be.toFixed(1)}% · target ${CAMP.pbe.tgt.toFixed(1)}% (30 days)` : '';
       const band = b.k === 'acos' && atgReady() ? bandIn(keys[0], tKeyEnd(keys[keys.length - 1])) : null;
       const hot = v != null && (band ? atgIs(v, band) === 'high' : !!b.bad && v > b.bad);
       // ACoS stands on its own line, with the good range marked, in place of the little line of its days (the plan's step 9)
@@ -375,7 +358,7 @@ const ADSX = (() => {
       return `<div class="adx-box${tSideHas(b.k) ? '' : ' adx-static'}" style="--c:var(--adx-${b.c})" data-k="${b.k}"${tSideHas(b.k) ? ` role="button" tabindex="0" aria-label="${esc(b.n)}: show it beside the days before"` : ''}>`
         + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(b.n)}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
         + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b><span class="adx-chg">${pill}${r.ad && v != null ? spOnly : ''}</span></div>`
-        + `<div class="adx-note${pill && !beNote && cap === esc(vsTxt(c)) ? ' adx-vs' : ''}" title="${esc(beNote ? beNote + ' · ' + note : note)}">${beNote ? esc(beNote) : cap}</div>${soon}${foot}</div>`;
+        + `<div class="adx-note${pill && cap === esc(vsTxt(c)) ? ' adx-vs' : ''}" title="${esc(note)}">${cap}</div>${soon}${foot}</div>`;
     };
     const head = $('tKpis').querySelector('.kpihead');
     const name = head && head.querySelector('.kpiname'), when = head && head.querySelector('.kpiwhen');
@@ -989,15 +972,14 @@ const ADSX = (() => {
   }
 
   /* ---------- Campaign performance ---------- */
-  // Once per session: the ad-group cache (unless Search Terms already holds it), then the unit costs and the weekly sales
-  // the break-even needs — those two only for an account the database lets read them (audit/costs is gated on Profit).
+  // Once per session: the ad-group cache (unless Search Terms already holds it), and the weekly sales each product's days of
+  // stock are worked out from — those only for an account the database lets read them.
   async function campLoad() {
     try {
-      // The ad-group cache, the unit costs and the weekly sales all at once (they used to come one after another).
+      // Both at once (they used to come one after another).
       const jobs = [];
-      if (can('profit') || can('audit')) jobs.push(loadCosts().catch(() => { /* the break-even stays unknown */ }));
       if ((can('weekly') || can('profit') || can('audit')) && !WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) {
-        jobs.push(loadWeekly().catch(() => { /* the price stays unknown */ }));
+        jobs.push(loadWeekly().catch(() => { /* the pace stays unknown */ }));
       }
       if (ST.loaded) {
         CAMP.ag = ST.ag || {};
@@ -1017,13 +999,10 @@ const ADSX = (() => {
     }
     CAMP.ver++;
     try { drawCamp(); } catch (e) { fail('tCamp', e); }
-    try { if (LAST && LAST.keys.length) drawCharts(); } catch (e) { fail('tCharts', e); }   // the break-even line, now known
-    if (LAST) paintBoxes(LAST);                                                                  // and the ACOS box's note
     try { ADSH.draw(); } catch (e) { fail('tHealth', e); }                                       // the checks can run now
   }
 
-  // The campaigns of the brands in view, rolled up from the ad-group rows: ACoS, break-even, target, and what the ad sales
-  // leave after the ads (before overhead) — Σ ad sales × the product's break-even margin, less the spend, costed products only.
+  // The campaigns of the brands in view, rolled up from the ad-group rows: spend, ad sales, orders, ACoS and their products.
   // bs: the brands to add up (the Today page's own pick); left out, the ones in view here.
   function campRows(bs) {
     const brands = bs || brandsInView(), key = brands.join(',') + '|' + CAMP.ver + '|' + paceFresh();
@@ -1034,8 +1013,7 @@ const ADSX = (() => {
       const names = pack.names || {};
       (pack.rows || []).forEach(x => {
         const id = b + '|' + x.cid;
-        const c = by[id] || (by[id] = { brand: b, cid: x.cid, name: names[x.cid] || '', sp: 0, s: 0, o: 0, cl: 0, cs: 0, csp: 0, pre: 0, preT: 0,
-          asins: new Set(), costed: new Set(), st: new Set(), prods: new Map() });
+        const c = by[id] || (by[id] = { brand: b, cid: x.cid, name: names[x.cid] || '', sp: 0, s: 0, o: 0, cl: 0, st: new Set(), prods: new Map() });
         c.sp += x.sp || 0;
         c.s += x.s || 0;
         c.o += x.o || 0;
@@ -1052,27 +1030,12 @@ const ADSX = (() => {
           if (x.st) p.st.add(x.st);
           c.prods.set(pk, p);
         }
-        if (!x.a) return;
-        c.asins.add(x.a);
-        // The break-even of the ASIN at its own recent price — the very figure Search Terms shows for it, and the same before
-        // overhead and salary.
-        const ln = lines(x.a);
-        if (ln.tgt == null) return;
-        c.costed.add(x.a);
-        c.cs += x.s || 0;
-        c.csp += x.sp || 0;
-        c.pre += (x.s || 0) * ln.be / 100;    // what the ad sales leave before the ads, overhead and salary
-        c.preT += (x.s || 0) * ln.tgt / 100;  // … and after overhead and salary (Search Terms' break-even)
       });
     });
     CAMP.rowsKey = key;
-    CAMP.rows = Object.values(by).filter(c => c.sp > 0).map(c => {
-      const be = c.cs > 0 ? c.pre / c.cs * 100 : null;
-      return { brand: c.brand, cid: c.cid, name: c.name, sp: c.sp, s: c.s, o: c.o, cl: c.cl, cs: c.cs, pre: c.pre, preT: c.preT, st: c.st,
-        prods: [...c.prods.values()].sort((p, q) => q.sp - p.sp),
-        acos: c.s > 0 ? c.sp / c.s * 100 : null, be, tgt: be != null ? c.preT / c.cs * 100 : null,
-        invest: INVEST.test(c.name), profit: c.costed.size ? c.pre - c.csp : null, nAsin: c.asins.size, nCost: c.costed.size };
-    }).sort((p, q) => q.sp - p.sp);
+    CAMP.rows = Object.values(by).filter(c => c.sp > 0).map(c => ({ brand: c.brand, cid: c.cid, name: c.name, sp: c.sp, s: c.s, o: c.o, cl: c.cl, st: c.st,
+      prods: [...c.prods.values()].sort((p, q) => q.sp - p.sp), acos: c.s > 0 ? c.sp / c.s * 100 : null, invest: INVEST.test(c.name) }))
+      .sort((p, q) => q.sp - p.sp);
     return CAMP.rows;
   }
 
@@ -1284,7 +1247,6 @@ const ADSX = (() => {
       [...CAMP.open].join(','), (() => { try { return ADSH.stockReady(); } catch (e) { return 0; } })()].join('|') : CAMP.st + '|' + CAMP.err;
     if (sig === CAMP.sig && el.innerHTML) return;
     CAMP.sig = sig;
-    CAMP.pbe = null;
     const headOf = sub => '<div class="adx-camp-head"><div><h3 class="ui-card-title">Campaign performance</h3>'
       + `<div class="ui-note">${sub}</div></div>`
       + '<a class="adx-link" href="https://advertising.amazon.com/" target="_blank" rel="noopener noreferrer">Open in Amazon Ads ↗</a></div>';
@@ -1313,12 +1275,7 @@ const ADSX = (() => {
     const goneNote = gone.length
       ? `<div class="adx-cmiss"><b>${who} ${gone.length > 1 ? 'are' : 'is'} not in last night's campaign figures</b> — ${goneSp} of ad spend in the last 30 days with ad figures is missing, so only ${esc([...new Set(rows.map(r => BRAND_NAME[r.brand] || r.brand))].join(' and '))}'s campaigns are listed.</div>`
       : '';
-    // --- the break-even over everything in view, for the ACoS chart ---
-    const s = rows.reduce((t, r) => t + r.s, 0), cs = rows.reduce((t, r) => t + r.cs, 0), pre = rows.reduce((t, r) => t + r.pre, 0);
-    const preT = rows.reduce((t, r) => t + r.preT, 0);
-    if (cs > 0 && cs >= s * BE_MIN_COVER && pre > 0) CAMP.pbe = { be: pre / cs * 100, tgt: preT / cs * 100 };
     // --- the rows ---
-    const anyCost = rows.some(r => r.nCost > 0);
     // Narrowed by Recommendation: those campaigns only.
     const pool = CAMP.only ? rows.filter(r => CAMP.only.keys.has(r.brand + '|' + r.cid)) : rows;
     const list = pool.slice(0, CAMP.show);
@@ -1326,27 +1283,18 @@ const ADSX = (() => {
       const v = verdict(r);
       // The track is tinted in the range's three zones: room to grow, the good range, high.
       const zt = atgOf(r.brand).low, zb = atgOf(r.brand).high;
-      const marks = r.be != null && r.be > 0
-        ? `<b class="adx-t" style="left:${Math.max(0, Math.min(100, r.tgt)).toFixed(1)}%" title="Target ${r.tgt.toFixed(1)}%"></b>`
-          + `<b class="adx-be" style="left:${Math.min(100, r.be).toFixed(1)}%" title="Break-even ${r.be.toFixed(1)}%"></b>` : '';
       const keys = `<b class="${v.k}">ACoS ${r.acos == null ? '—' : r.acos.toFixed(1) + '%'}</b>`
-        + (r.be != null && r.be > 0 ? `<span class="adx-t">Target ${r.tgt.toFixed(1)}%</span><span class="adx-be">Break-even ${r.be.toFixed(1)}%</span>` : '')
-        + `<span>${dollars(r.sp)} spent · ${dollars(r.s)} ad sales · ${Math.round(r.o).toLocaleString('en-US')} orders</span>`
-        + (anyCost ? `<span>costs for ${r.nCost} of ${r.nAsin} product${r.nAsin === 1 ? '' : 's'}</span>` : '');
-      const pc = r.profit == null ? '<b class="ui-dim">—</b><small>needs a unit cost</small>'
-        : `<b${r.profit < 0 ? ' class="ui-neg"' : ''}>${dollars(r.profit)}</b><small title="Ad sales × the products' break-even margin, less the spend — before overhead and salary. Products with a unit cost only.">left after ads</small>`;
-      const profit = !anyCost ? '' : `<div class="adx-cprofit">${pc}</div>`;
+        + `<span>${dollars(r.sp)} spent · ${dollars(r.s)} ad sales · ${Math.round(r.o).toLocaleString('en-US')} orders</span>`;
       const id = r.brand + '|' + r.cid, open = CAMP.open.has(id);
       return `<div class="adx-crow${open ? ' is-open' : ''}" data-k="${esc(id)}" role="button" tabindex="0" aria-expanded="${open}" title="${open ? 'Close' : 'Open'} its products and their stock">`
         + `<div class="adx-cname"><span class="ui-name" title="${esc(r.name || r.cid)}">${esc(r.name || r.cid)}</span>`
         + `<div class="adx-ctags">${runTag(r.st)}${v.t ? `<span class="adx-st ${v.k}" title="${esc(v.tip || '')}">${STATUS[v.k] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${STATUS[v.k]}</svg>` : ''}${esc(v.t)}</span>` : ''}`
         + `${stockChip(r)}<span>${esc(BRAND_NAME[r.brand] || r.brand)}</span><span class="adx-copen">${r.prods.length} ${r.prods.length === 1 ? 'product' : 'products'} ${open ? '▴' : '▾'}</span></div></div>`
-        + `<div class="adx-cbar"><div class="adx-track" style="--zt:${zt.toFixed(1)}%;--zb:${zb.toFixed(1)}%"><i class="${v.k}" style="width:${Math.min(100, r.acos || 0).toFixed(1)}%"></i>${marks}</div>`
-        + `<div class="adx-ckeys">${keys}</div></div>${profit}</div>${open ? campDetail(r) : ''}`;
+        + `<div class="adx-cbar"><div class="adx-track" style="--zt:${zt.toFixed(1)}%;--zb:${zb.toFixed(1)}%"><i class="${v.k}" style="width:${Math.min(100, r.acos || 0).toFixed(1)}%"></i></div>`
+        + `<div class="adx-ckeys">${keys}</div></div></div>${open ? campDetail(r) : ''}`;
     }).join('');
     // --- the foot: what the figures are, and the button ---
-    const why = `each campaign is coloured by its ACoS: under ${W.low} blue (room to grow), up to ${W.top} green (the good range), over ${W.top} red (high) · fewer than ${MIN_ORDERS} orders is too early to judge`
-      + (anyCost ? ' · the ticks mark each campaign\'s target and break-even (Profit &amp; Margin)' : '');
+    const why = `each campaign is coloured by its ACoS: under ${W.low} blue (room to grow), up to ${W.top} green (the good range), over ${W.top} red (high) · fewer than ${MIN_ORDERS} orders is too early to judge`;
     // The key to the colours, under the title.
     const key = (c, t) => `<span><i class="${c}"></i>${t}</span>`;
     const legend = '<div class="adx-clegend">'
@@ -1358,7 +1306,6 @@ const ADSX = (() => {
       : !CAMP.only && pool.length > CAMP_ROWS ? '<button class="ghost adx-more" type="button" data-fewer="1">Show fewer</button>' : '';
     const filt = CAMP.only ? `<div class="adx-cfilter"><span>Showing the ${pool.length} ${pool.length === 1 ? 'campaign' : 'campaigns'} from <b>${esc(CAMP.only.t)}</b> · click a row for its products and stock</span>`
       + '<button class="ghost adx-unfilter" type="button">Show every campaign ✕</button></div>' : '';
-    el.classList.toggle('adx-acosonly', !anyCost);
     el.classList.remove('adx-camp-wait');
     el.innerHTML = head + legend + filt + goneNote + body + `<div class="adx-cfoot"><span>${list.length} of ${rows.length} campaigns with spend${CAMP.at ? ` · built ${esc(CAMP.at)}` : ''}`
       + `${stAt ? ` · ad status read ${esc(stAt)}` : ''} · ${why} · advice only: nothing here changes a bid at Amazon</span>${more}</div>`;
@@ -1387,7 +1334,7 @@ const ADSX = (() => {
       fxSetup();
       wireUi();
     } catch (e) { console.warn('[ads-charts]', e); }
-    // --- Campaign performance first: it works out the break-even the ACOS box and the ACoS chart name ---
+    // --- Campaign performance first: its figures start loading here ---
     try {
       startLoad();
       drawCamp();
@@ -1447,7 +1394,7 @@ const ADSX = (() => {
         t28 = Object.assign({ from, to }, trendSum(brands, from, to));
       }
     } catch (e) { t28 = null; }
-    return { st: CAMP.st, err: CAMP.err, ag: CAMP.ag, at: CAMP.at, brands, rows, t28, anyCost: rows.some(r => r.nCost > 0),
+    return { st: CAMP.st, err: CAMP.err, ag: CAMP.ag, at: CAMP.at, brands, rows, t28,
       ver: CAMP.ver, key: CAMP.rowsKey, ad: { from: TREND.adFrom || '', to: TREND.adTo || '' } };
   }
 

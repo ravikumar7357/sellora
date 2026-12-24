@@ -18,8 +18,9 @@
  *   The window and its dates     staWindowTxt (its words) and adsWinOf (its days): the search-term window in use — 30 days =
  *                                the settled report, days 8–37 ago with every sale in; 7 / 14 / 60 days their own reports.
  *                                Shared figures for OTHER pages (staNumbers) are always the 30-day settled window.
- *   Target / break-even (staFb,  per brand: the products' unit costs (Overview's lines), else the brand's own target or
- *     staTgtOf, staNoTgtBrands)  break-even in Lists & settings, else none — no default, never the 100% loss line.
+ *   Target / break-even (staFb,  per brand: its own target ACoS or break-even in Lists & settings, else none — no default, never
+ *     staTgtOf, staNoTgtBrands)  the 100% loss line. NEVER a unit cost, saved or not (24 Dec 2026: there will be none; before, a
+ *                                product's cost came first). Profit & Margin alone reads costs. tests/ads-no-unit-costs-test.js holds it.
  *   The ACoS standard (atgOf,    what is good, too high and room to grow, from the brand's own target; 25 to 35% while it has none. Every
  *     atgBand, atgLine)         Advertising page that judges an ACoS reads it here, and says which target it used (step 12, 23 Dec 2026).
  *   Brand totals (adsBrandTotals) per brand, over the window: the Sponsored Products ad spend, ad sales, orders and clicks of
@@ -93,7 +94,7 @@ function staBurnSum(rows) {
 
 /* ---------- Money at stake ---------- */
 // Money at stake: what Burning money and Competing paths would save, each term counted once (the larger of the two).
-// Overlap cost of a PROVISIONAL lead (no unit cost to prove it profitable) is kept apart (18 Nov audit: it was 94% of the
+// Overlap cost of a PROVISIONAL lead (no target ACoS to prove it profitable) is kept apart (18 Nov audit: it was 94% of the
 // figure, shown as if final): firm is what is sure; prov the provisional part, shown under it. burn: Burning money's term
 // rows; groups: [{ prov (the lead is provisional), rows (its paths) }]. { firm, prov }.
 function staStake(burn, groups) {
@@ -161,9 +162,9 @@ function adsKit(f) {
 // The page kit's words for a window (pkWinTxt) as the Advertising pages say them: "settled" is "final figures 14 Oct–12 Nov", and
 // "calendar" goes, "23–29 Nov".
 const adsWinTxt = (kind, from, to) => pkWinTxt(kind === 'settled' ? 'final figures' : kind === 'calendar' ? '' : kind, from, to);
-// The two chips beside Potential Budget Recovery (the page kit's pkStakeChips): "+ $X to confirm", overlap cost against a lead path no unit cost
-// or target proves profitable yet, and "+ $Y not judged", the small terms.
-const adsStakeChips = (prov, small) => String(adsKit(() => pkStakeChips(prov, small, { provTip: 'To confirm: overlap cost against a lead path that no unit cost or target ACoS proves profitable yet. Set one of them to confirm it.' })) || '').replace(/ provisional<\/span>/, ' to confirm</span>');
+// The two chips beside Potential Budget Recovery (the page kit's pkStakeChips): "+ $X to confirm", overlap cost against a lead path no target
+// ACoS proves profitable yet, and "+ $Y not judged", the small terms.
+const adsStakeChips = (prov, small) => String(adsKit(() => pkStakeChips(prov, small, { provTip: 'To confirm: overlap cost against a lead path that no target ACoS proves profitable yet. Set the brand\'s target ACoS to confirm it.' })) || '').replace(/ provisional<\/span>/, ' to confirm</span>');
 // A model's window in a tile's words: "final figures 14 Oct–12 Nov" (30 days, days 8–37), "23–29 Nov" (7 days, sales still
 // coming in), "final figures 2–15 Nov" (14 or 60 days whose last day is 8+ days back), "last 30 days" (no dates known).
 function adsWinWords(M) {
@@ -226,7 +227,7 @@ function adsWinOf(M) {
 let ADS_FIG = { key: '', v: null };
 function staNumbers(pick) {
   pick = pick || 'ALL';
-  const key = [pick, ST.at, ST.set && ST.set.at, ST_RL.stamp, STS.stamp || 0, typeof COST_AT !== 'undefined' ? COST_AT : '', Object.keys((typeof COST !== 'undefined' && COST) || {}).length].join('|');
+  const key = [pick, ST.at, ST.set && ST.set.at, ST_RL.stamp, STS.stamp || 0].join('|');
   if (ADS_FIG.key === key && ADS_FIG.v) return ADS_FIG.v;
   const keep = STM;
   const M = staModel(pick, '30');
@@ -242,29 +243,28 @@ function staNumbers(pick) {
 }
 
 /* ---------- target and break-even, per brand ---------- */
-// The brands of a list with neither unit costs nor a target ACoS in Lists & settings: judged against no target.
-const staNoTgtBrands = brands => (ST.costs ? [] : (brands || []).filter(b => !staFb(b)));
-// The target and break-even of one product, from the one place every view reads (staModel per ad group does the same):
-// its unit cost (Overview's lines: ADSX.lines), else the brand's own in Lists & settings (staFb), else none.
-// { tgt, be, src: 'cost' | 'list' } or null.
-function staTgtOf(b, asin) {
-  let ln = null;
-  try { ln = asin && typeof ADSX !== 'undefined' && ADSX.lines ? ADSX.lines(asin) : null; } catch (e) { ln = null; }
-  if (ln && ln.tgt != null) return { tgt: ln.tgt, be: ln.be != null ? ln.be : null, src: 'cost' };
+// The brands of a list with no target ACoS in Lists & settings: judged against no target. None until the lists are read (nothing is said before).
+const staNoTgtBrands = brands => (atgReady() ? (brands || []).filter(b => !staFb(b)) : []);
+// The target and break-even a product of this brand is judged by, from the one place every view reads (staModel per ad group does the
+// same): the brand's own (staFb). { tgt, be } or null: the brand has none.
+function staTgtOf(b) {
   const f = staFb(b);
-  return f ? { tgt: f.tgt, be: f.be, src: 'list' } : null;
+  return f ? { tgt: f.tgt, be: f.be } : null;
 }
-// A brand's own target and break-even for products without a unit cost (Lists & settings), or null. Either one is enough:
-// target only → break-even = target + overhead + salary; break-even only → target = break-even − those (at least 1%).
+// A brand's own target and break-even (Lists & settings), or null. Either one is enough: target only → break-even = target + STA_BE_GAP;
+// break-even only → target = break-even − STA_BE_GAP (at least 1%).
+// STA_BE_GAP: overhead and salary, as points of ACoS: 10% + 10% of sales. A fixed number (24 Dec 2026). It was read from Profit & Margin's cost
+// model, 10 and 10 there too; but that is saved with the unit costs, so a brand's break-even hung on whether that document had been read.
+const STA_BE_GAP = 20;
 // The shared lists not read (the database refused, or did not answer): no target. This browser may hold an old copy of them, one person's own;
 // it is shown in Lists & settings, but nothing is judged by a target from it (24 Dec 2026).
 const staFbLost = () => STS.where === 'local';
 function staFb(b) {
   if (staFbLost()) return null;
-  const S = staSet(b), ohSal = (PF_MODEL.oh || 0) + (PF_MODEL.sal || 0);
+  const S = staSet(b);
   const t = Number(S.fallbackTgt) > 0 ? Number(S.fallbackTgt) : null, e = Number(S.fallbackBe) > 0 ? Number(S.fallbackBe) : null;
   if (!t && !e) return null;
-  const tgt = t || Math.max(1, e - ohSal), be = Math.max(e || t + ohSal, tgt);
+  const tgt = t || Math.max(1, e - STA_BE_GAP), be = Math.max(e || t + STA_BE_GAP, tgt);
   return { tgt, be, setBe: !!e };
 }
 const staFbTxt = b => { const f = staFb(b); return f ? `${Math.round(f.tgt)}% target · ${Math.round(f.be)}% break-even` : 'no target'; };
@@ -284,7 +284,7 @@ function staNoTgtCount(M) {
  *   one brand's row, campaign, product   atgOf(brand)
  *   a figure over both brands            atgBand(brands, salesOf): the two ranges weighted by each brand's ad sales in that figure, which is
  *                                        the ACoS the two would have together with each exactly on its own target
- * Where a page goes by a product's unit cost first (staTgtOf, staModel), it still does: atgAt draws the range of that target. */
+ * One target for a brand and every product of it: no page goes by a product's unit cost (staTgtOf). */
 const ATG = { GROW: 0.75, LOW: 25, HIGH: 35, OLD: 10 * 60000, p: null, tried: 0, fails: 0 };
 // A read that failed is tried again behind the pages (atgTouch): not before this long after the first, second, third and every later failure in a row.
 const ATG_WAIT = [3000, 10000, 30000, 60000], ATG_SOON = 12000;
@@ -357,13 +357,13 @@ function atgBand(brands, salesOf) {
 // Where an ACoS stands: 'high', 'low' or 'in'; '' when there is none. Judged to a tenth of a percent, as the pages show it: $280 on $2,000 is
 // 14%, never "over 14%" for the computer's 14.000000000000002, and what reads 16.0% is not too high for a target of 16%.
 const atgIs = (v, band) => (v == null || !isFinite(v) ? '' : atgR(v) > band.high ? 'high' : atgR(v) < band.low ? 'low' : 'in');
-/* MAY A BID GO UP HERE? Only with room to grow: under three quarters of the target it is judged by (tgt: a product's or a brand's; left out, the
- * brand's), and of its brand's own target where that is lower. Just under the target is not room: a raise would take it over. */
+/* MAY A BID GO UP HERE? Only with room to grow: under three quarters of the target it is judged by (tgt: the brand's, or the limit of its own
+ * brand's words; left out, the brand's), and of its brand's own target where that is lower. Just under the target is not room: a raise would take it over. */
 function atgRoom(acos, b, tgt) {
   const own = atgOf(b), t = tgt == null ? own.high : own.set ? Math.min(tgt, own.high) : tgt;
   return atgIs(acos, atgAt(t)) === 'low';
 }
-// A raise that a looser target allows (a product's, from its unit cost; the brand-term limit), but that would take it over its brand's own.
+// A raise that a looser limit allows (the brand-term limit), but that would take it over its brand's own target.
 const atgOverOwn = (acos, b) => { const own = atgOf(b); return own.set && atgR(acos) > own.low; };
 /* In words. "12 to 16%"; and for the rows of some brands { top: "16%" | "their target", low: "12%" | "three quarters of their target",
  * range: "12 to 16%" | "their brand's range", one: is it one range for all of them }. */
@@ -377,25 +377,25 @@ const atgEach = brands => (brands.some(b => atgOf(b).set) ? brands.map(b => `${a
 // Why the saved targets are not here: this account may not see them (nothing is broken), or the read failed.
 const atgLostTxt = () => (/permission/i.test(STS.err || '') ? 'Your account can\'t see the brands\' target ACoS' : 'The saved targets could not be read just now');
 /* The line that says which target a page went by, and the way to change it: Lists & settings on that brand (data-settgt, search-terms.js), for
- * whoever may open Search Term Analysis. costs: the page goes by a product's unit cost first. '' until the targets are read. */
-function atgLine(brands, costs) {
+ * whoever may open Search Term Analysis. '' until the targets are read. */
+function atgLine(brands) {
   const bs = brands || [];
   if (!atgReady() || !bs.length) return '';
   const on = bs.filter(b => atgOf(b).set), off = bs.filter(b => !atgOf(b).set), names = l => l.map(adsBrandName).join(' and ');
   const lost = staFbLost();
   const none = lost ? `${atgLostTxt()}, so ${ATG.LOW} to ${ATG.HIGH}% counts as good`
     : off.length ? `${names(off)} ${off.length === 1 ? 'has' : 'have'} no target ACoS yet, so ${ATG.LOW} to ${ATG.HIGH}% counts as good` : '';
-  const said = on.length ? `<b>Target ACoS:</b> ${adsEsc(atgEach(on))}${costs ? ' (a product\'s unit cost comes first)' : ''}${none ? '. ' : ''}` : '';
+  const said = on.length ? `<b>Target ACoS:</b> ${adsEsc(atgEach(on))}${none ? '. ' : ''}` : '';
   const tip = on.length ? `Good: from ${Math.round(ATG.GROW * 100)}% of the target up to the target (${on.map(b => `${adsBrandName(b)} ${atgTxt(atgOf(b))}`).join(', ')}). Above it: too high. Under it: room to grow.`
     + (bs.length > 1 && !atgSame(bs) ? ' Totals of both brands: the two targets, weighted by each brand\'s ad sales.' : '') : '';
   return `<span class="atg"${tip ? ` title="${adsEsc(tip)}"` : ''}>${said}${adsEsc(none)}`
     + (adsCanSt() && !lost ? `<span class="atg-sp"> </span><button type="button" class="atg-set" data-settgt="${off.length ? off[0] : on[0]}" title="Lists &amp; settings: one target for each brand, for every Advertising page">${on.length ? 'Change' : 'Set it'}</button>` : '') + '</span>';
 }
 // The same line in its own place on a page (index.html).
-function atgPaint(id, brands, costs) {
+function atgPaint(id, brands) {
   const el = typeof $ === 'function' ? $(id) : null;
   if (!el) return;
-  const h = atgLine(brands, costs);
+  const h = atgLine(brands);
   if (el.atg !== h) { el.atg = h; el.innerHTML = h; }
   el.classList.toggle('hide', !h);
 }

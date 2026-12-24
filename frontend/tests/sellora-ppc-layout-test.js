@@ -40,8 +40,8 @@ eq('a count in the page\'s words', L.numIn('1,234 term rows not judged: no targe
 eq('the target line, with the page\'s counts', L.tgtLineText(2, 46), 'Set target ACoS for 2 brands · 46 term rows not judged');
 eq('…one of each', L.tgtLineText(1, 1), 'Set target ACoS for 1 brand · 1 term row not judged');
 eq('…a page that does not count rows (N-Gram, Placement)', L.tgtLineText(2, null), 'Set target ACoS for 2 brands');
-['No unit cost: profit not judged', 'Hold · No unit cost: profit not judged', 'Has orders · not judged (no target)',
-  'Has orders · not judged (no target): 3 orders at ACoS 41%, no unit cost or target ACoS for Ridhi']
+['No target ACoS: profit not judged', 'Hold · No target ACoS: profit not judged', 'Has orders · not judged (no target)',
+  'Has orders · not judged (no target): 3 orders at ACoS 41%, no target ACoS for Ridhi']
   .forEach(t => ok(`"Not judged" chip for: ${t}`, L.isNotJudged(t)));
 ['Hold · Too early: about 92 more clicks to tell', 'Selling', 'Not judged yet: new'].forEach(t => ok(`no chip for: ${t}`, !L.isNotJudged(t)));
 ok('the Overview\'s nightly lines go to the dot', ['Up to date — nightly run of 15 Dec', 'Brought in nightly run of 15 Dec. Sales data ends 12 Dec — the nightly job may be stuck.', 'Nothing new from last night\'s run — showing what was stored.'].every(L.isNightlyMsg));
@@ -49,9 +49,9 @@ ok('…its other messages stay on the page', !L.isNightlyMsg('Could not load the
 // a line under a figure, cut to a few words (22 Dec 2026): all of it when short, else its first clause that says something
 eq('a short line stays whole', L.shortLine('0 raise · 0 lower'), '0 raise · 0 lower');
 eq('…a long one: its first clause', L.shortLine('$190 spend in 8 search terms, each counted once · 3 no sales, 0 over break-even.'), '$190 spend in 8 search terms');
-eq('…or the first one that is short', L.shortLine('One product reached through several targets · $109 of overlap cost, all provisional (no unit cost or target).'), '$109 of overlap cost');
+eq('…or the first one that is short', L.shortLine('One product reached through several targets · $109 of overlap cost, all provisional (no target ACoS).'), '$109 of overlap cost');
 eq('…never the end of a sentence, never one word', L.shortLine('Approve, then download as an Amazon bulk file.'), '');
-eq('…nothing when no clause is short', L.shortLine('Needs a unit cost or a target ACoS to judge what sells under target.'), '');
+eq('…nothing when no clause is short', L.shortLine('Needs a target ACoS to judge what sells under target.'), '');
 eq('the first parts of a line of figures', L.firstParts('4 products run out · spend at risk $1,134 · sales at risk $6,962 · inbound would fix 0 if it arrives in time', 3), '4 products run out · spend at risk $1,134 · sales at risk $6,962');
 eq('the chip of a window still coming in', L.winChip('Last 7 days, 14 – 20 Dec: sales still coming in.'), 'Sales still coming in');
 eq('…of a 14- or 60-day window', L.winChip("14 days, 7 – 20 Dec: its last days' sales are not all in."), "Its last days' sales are not all in");
@@ -105,7 +105,7 @@ ok('the sticky bars and pinned headers measure the top bar (main > .topbar), nev
 ok('the TEST LINK pill is found in the top bar\'s slot too (#envSlot)', /\$\('envSlot'\)/.test(layJs));
 const WORDS = [
   ["the no-target sentence (search-terms.js STA_NOTGT)", "const STA_NOTGT = 'Has orders · not judged (no target)'"],
-  ['the no-unit-cost hold (search-terms.js r.hold)', "r.hold = 'No unit cost: profit not judged'"],
+  ['the no-target hold (search-terms.js r.hold)', "r.hold = 'No target ACoS: profit not judged'"],
   ['the banner\'s count, in term rows', 'term row${unjudged[b] === 1 ? \'\' : \'s\'} not judged: no target.'],
   ["the Overview's nightly lines (placement.js tNightlyWords)", "${behind ? 'Brought in' : 'Up to date —'} nightly run of"], ['', "Nothing new from last night's run"],
   ['…and their error look (account-trends.js tMsg)', "m.className = bad ? 'err' : 'muted'"],
