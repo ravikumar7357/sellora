@@ -599,12 +599,27 @@ had one hidden view ("By target").
 - **Save draft** keeps a build for the whole team: a launch in `adsActions` with the status `draft` and what was typed (`draft`, lists of
   pairs, never a word as a field's name). Its words count as taken. It is on no tab of the review list and not in PPC History until it is
   sent; then the same item goes on. A deleted one is `removed`, with its content.
+- **A saved draft stays as it was saved** (24 Dec 2026, every goal; until then only Best words kept its picked words, and a draft of the other goals picked
+  again with each day's figures: 2 pages became 40 in one check). Saving makes the words and pages in the build the picked ones (`B.only`, in `draft.only`), and
+  keeps the campaigns they are in with their budgets and what else passed then (`draft.camps`, `draft.seen`; `cbKeep`, `cbKept` in `builder-calc.js`). Opened
+  another day: only the picked ones, each in the campaign it was saved in (a word of Best words gets no campaign of its own for reaching 10 orders later), and a
+  campaign that holds exactly what it held then has the budget it had then (`cbKeptBud`); a typed budget or total goes first, as before. **The rules are looked at
+  every day all the same**: a picked word or page that does not pass today is left out with its reason (no order any more: "No order"), and is back when it
+  passes. What passes today and did not then is listed apart under "Left out: **New since saved**" (`cbNewer`), with Add, and a line over the build says how many
+  and which of the draft's own are left out today (`cbSince`). Start bids are not kept: they follow today's cost a click and the target, unless typed. A build
+  that is **not** saved follows the days and the figures as before. A draft saved before this change opens with the words, pages and budgets of its saved
+  campaigns (`lndKeepOf`); nothing can be called new there. The picked ones belong to their goal: another goal picks its own, and they are back with the first.
+  Tests: `tests/ads-builder-drafts-test.js`, and with real clicks `tests/sellora-ads-builder-drafts-chrome-test.js`.
+- **The words stay where they stand when the night's line goes** (24 Dec 2026): "Reading last night's figures…" went and every word jumped up, 57 px on a
+  phone. `cbNightOver` keeps the line's place and fits it after Advertising's layer has drawn (the row under the bar loses its margin, on a phone the line of the
+  dates comes in), so the words are back where they stood before the screen is painted; `cbMsgFree` gives the place back with the next press of days, brand, tab
+  or box. And a link button of the builder is no longer filled blue under the mouse (`ppc-layout.css`): its blue words were lost in it.
 - **Launched** (`src/app/ads/launched-calc.js`, no page, and `launched.js`): the drafts; every campaign made here, found by its name and
   later by its ID (`cids`), with where it stands, its figures (`adCampDays` from its first day; until that is saved, the 30-day targets)
   and no verdict in its first 30 days; and, once a new exact keyword has 3 orders, a negative for its word in the old campaigns of the
   same product. That is an ordinary item of the review list (`lid`: the launch it came from), 60 a day a brand as everywhere.
 - **Address**: `#cbuild?tab=build&goal=new|own|rivals&p=&d=` (d: a draft) and `tab=launched`.
-- **Tests**: `tests/ads-builder-goals-test.js`, and the real clicks in `tests/sellora-ads-builder-chrome-test.js`.
+- **Tests**: `tests/ads-builder-goals-test.js` (its made-up account is also `ads-builder-drafts-test.js`'s), and the real clicks in `tests/sellora-ads-builder-chrome-test.js`.
 
 **The Campaign builder from the other pages (23 Dec 2026, PR 22 of the Advertising plan):** `src/app/ads/builder-links.js`, called by the pages below and by
 `builder.js`.
