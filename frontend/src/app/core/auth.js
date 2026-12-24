@@ -2,9 +2,10 @@
  * Screens: the login view (loginView), the "confirm your email address" box at the top of the app view
  * (verifyBox), and the start of every session — the onAuthStateChanged handler at the end is where the
  * app comes to life after sign-in.
- * Does: wires the login view (Sign in, Show, Keep me signed in, Forgot password?) and Sign out; decides whether a signed-in account must confirm its email address
- * (vfNeeded) and wires that box (vfWire); on every sign-in loads the account's permissions, builds the
- * menu, reads the backend address and key (Firestore config/api) and then the settings.
+ * Does: wires the login view (Sign in, Show, Keep me signed in, Forgot password?) and Sign out; decides
+ * whether a signed-in account must confirm its email address (vfNeeded) and wires that box (vfWire); on
+ * every sign-in loads the account's permissions, builds the menu, reads the backend address and key
+ * (Firestore config/api) and then the settings.
  * Main functions: loginSay, loginShow, loginKeep, vfInvented, vfNeeded, vfWire, and the onAuthStateChanged handler. */
 
 /* ---------- auth ---------- */
