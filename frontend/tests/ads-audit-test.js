@@ -63,7 +63,7 @@ function stAccount(ST, STS, DEF, o) {
     groups: { a1: { a: ['B0RUNNER01'] }, a2: { a: ['B0NAPKIN01'] }, a3: { a: ['B0NAPKIN01'] } }, parent: {} },
   CPC: { rows: [{ ag: 'b1', a: 'B0CPCNAP01', s: 140, sp: 27 }], groups: { b1: { a: ['B0CPCNAP01'] } }, parent: {} } };
   ST.ent = { at: nowIst(), d: { SP: { kw: [], tg: [], neg: [], cp: {}, ag: {} }, CPC: { kw: [], tg: [], neg: [], cp: {}, ag: {} } } };
-  ST.loaded = true; ST.extra = true; ST.costs = false;
+  ST.loaded = true; ST.extra = true;
   const fresh = { ok: true, at: nowIst(), err: {} };
   ST.src = { srchTerm: fresh, targeting: fresh, adGroup: fresh, adEntities: fresh, stSettled: fresh, tgtSettled: fresh };
   STS.SP = Object.assign({}, DEF.SP, { fallbackTgt: 30, fallbackBe: 45 });
@@ -118,7 +118,7 @@ function ads(o) {
       window: { addEventListener() {}, getSelection: () => '' }, navigator: { userAgent: '', userAgentData: null }, CSS: { escape: s => s },
       ResizeObserver: undefined, IntersectionObserver: undefined, MutationObserver: function () { this.observe = () => {}; },
       adBrands: () => ['SP', 'CPC'], tBrands: () => ['SP', 'CPC'], BRAND_NAME: { SP: 'Ridhi', CPC: 'CPC' }, ME: { email: 'x@example.com', admin: true, tabs: ['st', 'trends', 'ppcn', 'weekly'] },
-      PF_MODEL: { oh: 0, sal: 0, ref: 15, fba: 0, ret: 0 }, COST: {}, COST_AT: '', pfCostOf: () => null, CP: { costErr: '', stock: {}, loaded: false }, cpLoadBasics: async () => {}, loadCosts: async () => {},
+      CP: { stock: {}, loaded: false }, cpLoadBasics: async () => {},
       HEALTH: { SP: { rows: [] }, CPC: { rows: [] } }, PNAME: {}, IML: {}, AMZ: { map: null, snapAt: {} }, TAB_NOW: '', API: { url: '', key: '' },
       auth: { currentUser: { uid: 'u1', getIdToken: async () => 't' } }, db: {}, doc: () => ({}), collection: () => ({}), getDoc: async () => ({ exists: () => false, data: () => ({}) }),
       getDocs: async () => ({ docs: [], forEach() {} }), setDoc: async () => {}, onSnapshot: () => () => {}, query: () => ({}), where: () => ({}), orderBy: () => ({}), serverTimestamp: () => 0,

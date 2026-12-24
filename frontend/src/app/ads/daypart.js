@@ -26,10 +26,10 @@
  * staApplyOn / staApplySteps), and then only the increases, as schedule bid rules, after a dry run. Each rule is a review item
  * (adsActions, kind 'daypart') with the usual trail, so PPC History records it; Undo pauses the rule (staUnapply).
  *
- * Reuses (never copies): ads-numbers.js (staFb, ADS_UNITS, adsAsOfPaint), search-terms.js (ADS_CFG, staApplyCfg, staApplyOn,
+ * Reuses (never copies): ads-numbers.js (staTgtOf, ADS_UNITS, adsAsOfPaint), search-terms.js (ADS_CFG, staApplyCfg, staApplyOn,
  * staApplySteps, adsPost, staRlLoad, staRlSave, staRlMove, staUnapply, staEnt, staStarted, staShortDay and the formatters), ppc-history.js
  * (ppchEvent, ppchNeedPerson), reimb-core.js (rbParseTable, rbParseDate, rbNum, rbHead), listing-content.js (lcReadXlsx).
- * Main functions: dpParse, dpMerge, dpAgg, dpLines, dpPropose, dpRules, dpRuleBody, dpRuleCall, dpElig, dpApply, dpSave,
+ * Main functions: dpParse, dpMerge, dpAgg, dpPropose, dpRules, dpRuleBody, dpRuleCall, dpElig, dpApply, dpSave,
  * renderDaypart, ensureDaypart. */
 
 /* ---------- the lines every number on the page is drawn with ---------- */
@@ -40,7 +40,7 @@ const DP = {
   STRONG_MAX: 3,         // strong hours per weekday at most, highest CVR first
   WEAK: -20,             // a weak hour's change (Paused when it had no sales)
   STRONG: 10,            // a strong hour's change
-  LOSS: 100,             // with no break-even, an ACoS over this still loses money whatever the cost (Search Term Analysis's line)
+  LOSS: 100,             // with no break-even, an ACoS over this still loses money whatever the product costs (Search Term Analysis's line)
   PROPOSE_DAYS: 30,      // the proposal always reads the last 30 days of the uploaded data
   PERIODS: [7, 14, 30],
   CHUNK: 2000,           // hourly rows per adsHourly document (well inside Firestore's 1 MB)
@@ -341,33 +341,16 @@ function dpAgg(rows, from, to, only) {
 }
 const dpAcos = x => (x && x.s > 0 ? x.sp / x.s * 100 : null);
 const dpCvr = x => (x && x.c > 0 ? x.o / x.c * 100 : null);
-/* THE TARGET AND BREAK-EVEN of a brand's campaigns, spend-weighted: each campaign's own (Campaign performance's, from the
- * products' unit costs: ADSX.state rows) where Sellora has one, else the brand's own in Lists & settings (staFb, from
- * ads-numbers.js), weighted by that campaign's spend over the 30 days. { tgt, be, src: 'cost' | 'list' | 'mixed' } or null
- * (no target anywhere: the page says "no target", and no strong hour is proposed). */
-function dpLines(b, only) {
-  let rows = [];
-  try { rows = typeof ADSX !== 'undefined' && ADSX.state ? (ADSX.state().rows || []) : []; } catch (e) { rows = []; }
-  const fb = staFb(b);
-  let w = 0, tgt = 0, be = 0;
-  const srcs = new Set();
-  dpCampaigns(b).filter(c => !only || only.has(c.id)).forEach(c => {
-    const r = rows.find(x => x.brand === b && String(x.cid) === String(c.cid) && x.be != null && x.tgt != null);
-    const L = r ? { tgt: r.tgt, be: r.be, src: 'cost' } : fb ? { tgt: fb.tgt, be: fb.be, src: 'list' } : null;
-    if (!L || !(c.sp > 0)) return;
-    w += c.sp; tgt += L.tgt * c.sp; be += L.be * c.sp; srcs.add(L.src);
-  });
-  if (!w) return fb ? { tgt: fb.tgt, be: fb.be, src: 'list' } : null;
-  return { tgt: tgt / w, be: be / w, src: srcs.size > 1 ? 'mixed' : [...srcs][0] };
-}
+// The target and break-even of a brand's campaigns are the brand's own in Lists & settings (staTgtOf, ads-numbers.js), or null: the page says
+// "no target", and no strong hour is proposed.
 
 /* ---------- 4. the proposal ---------- */
 /**
  * The hours worth changing, from the last 30 days of brand b's upload, the campaigns `only`, and the saved schedule `cells`
- * (only slots Normal there are proposed). o: { minSpend, lift, lines (dpLines) }. Returns { list, why } — list of
+ * (only slots Normal there are proposed). o: { minSpend, lift, lines (staTgtOf's) }. Returns { list, why } — list of
  * { d, h, ch (-20 | 'P' | 10), kind 'weak' | 'strong', finding, sp, s, o, c, acos, cvr, dCvr }.
- *   WEAK: at least minSpend in the slot, and ACoS above the spend-weighted break-even (with no break-even: over 100%, which
- *     loses money whatever the cost) → −20%; no sales at all → Paused. At most 4 a weekday, highest ACoS first (no sales first).
+ *   WEAK: at least minSpend in the slot, and ACoS above the brand's break-even (with no break-even: over 100%, which
+ *     loses money whatever the product costs) → −20%; no sales at all → Paused. At most 4 a weekday, highest ACoS first (no sales first).
  *   STRONG: at least minSpend, CVR at least `lift`% above that weekday's CVR, ACoS under three quarters of the target (atgRoom: +10%
  *     from just under it would go over) → +10%. At most 3 a weekday, highest CVR first. No target → none, and `why` says so.
  */
@@ -375,7 +358,7 @@ function dpPropose(b, only, cells, o) {
   o = o || {};
   const span = dpSpan(b, DP.PROPOSE_DAYS);
   if (!span) return { list: [], why: 'No hourly data uploaded for this brand.' };
-  const A = dpAgg(dpRowsOf(b), span.from, span.to, only), L = o.lines !== undefined ? o.lines : dpLines(b, only);
+  const A = dpAgg(dpRowsOf(b), span.from, span.to, only), L = o.lines !== undefined ? o.lines : staTgtOf(b);
   const min = Number(o.minSpend) > 0 ? Number(o.minSpend) : DP.MIN_SPEND, lift = Math.min(300, Math.max(5, Number(o.lift) || DP.LIFT));
   const list = [];
   for (let d = 0; d < 7; d++) {
@@ -399,7 +382,7 @@ function dpPropose(b, only, cells, o) {
   }
   list.sort((a, z) => a.d - z.d || a.h - z.h);
   list.forEach(x => { delete x.rank; });
-  return { list, why: L ? '' : `No target ACoS for ${staBrandName(b)} (no unit costs, nothing in Lists & settings): no strong hours are proposed, and weak hours are judged against ${DP.LOSS}% ACoS.`, lines: L, span };
+  return { list, why: L ? '' : `No target ACoS for ${staBrandName(b)} in Lists & settings: no strong hours are proposed, and weak hours are judged against ${DP.LOSS}% ACoS.`, lines: L, span };
 }
 
 /* ---------- 5. the schedule as Amazon rules ---------- */
@@ -633,8 +616,8 @@ function renderDaypart() {
     return;
   }
   const sched = dpSched(b), only = dpTicked(b, { cids: dpCidsNow(b) });
-  const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, only), L = dpLines(b, only);
-  const P = dpPropose(b, dpTicked(b, sched), sched.cells || {}, { minSpend: DPX.minSpend, lift: DPX.lift, lines: dpLines(b, dpTicked(b, sched)) });
+  const sp = dpSpan(b, DPX.period), A = dpAgg(dpRowsOf(b), sp.from, sp.to, only), L = staTgtOf(b);
+  const P = dpPropose(b, dpTicked(b, sched), sched.cells || {}, { minSpend: DPX.minSpend, lift: DPX.lift, lines: L });
   DPX.prop = P;
   const nProp = P.list.length, nSet = Object.keys(dpCellsNow(b)).length, hrs = n => `${staInt(n)} hour${n === 1 ? '' : 's'}`;
   $('dpMain').innerHTML = dpHoursHtml(A, L, P, sp)
@@ -745,7 +728,7 @@ function dpEmptyHtml(b) {
 }
 function dpBoxesHtml(A, L, P) {
   const acos = dpAcos(A.tot);
-  const tgtTxt = L ? `target ${staPct(L.tgt)} · break-even ${staPct(L.be)}${L.src === 'list' ? ' (Lists & settings)' : L.src === 'mixed' ? ' (unit costs and Lists & settings)' : ''}` : 'no target';
+  const tgtTxt = L ? `target ${staPct(L.tgt)} · break-even ${staPct(L.be)} (Lists & settings)` : 'no target';
   const cls = acos == null || !L ? '' : acos <= L.tgt ? 'is-ok' : acos >= L.be ? 'is-bad' : 'is-mid';
   // Window and scope after a money box's label (Stage 4): the period's calendar days and the brand.
   const sc = adsKit(() => pkScope(pkWinTxt('', A.from, A.to), DPX.brand === 'ALL' ? 'both brands' : staBrandName(DPX.brand)));
@@ -951,7 +934,7 @@ function dpLegendOpen() {
     ['The data', 'Only the Sponsored Products campaign report with Time unit Hourly that a person uploads (Ads console → Reports). No hour column: the file is refused. Uploading again replaces the rows with the same brand, date, hour and campaign — never adds them twice.'],
     ['The time zone', 'Every hour and day is Amazon\'s marketplace time, US Pacific, as the report writes it — not this computer\'s.'],
     ['The figures', 'Spend, 7-day sales, 7-day orders and clicks of the campaigns in the schedule, over the period picked (7, 14 or 30 days ending on the last uploaded day). ACoS = spend ÷ sales; CVR = orders ÷ clicks. The heatmap\'s cells add up to the boxes.'],
-    ['Target and break-even', 'Each campaign\'s own from the products\' unit costs where Sellora has them, else the brand\'s target in Lists & settings, weighted by each campaign\'s spend. No target: ACoS is shown without colours and no strong hour is proposed.'],
+    ['Target and break-even', 'The brand\'s own in Lists & settings, for every campaign. No target: ACoS is shown without colours and no strong hour is proposed.'],
     ['Weak hours', `A slot (weekday × hour, last 30 days) with at least $${DPX.minSpend} of spend and ACoS above break-even → −20%; with no sales at all → Paused. Without a break-even, only ACoS over ${DP.LOSS}% (or no sales). At most ${DP.WEAK_MAX} a weekday, highest ACoS first.`],
     ['Strong hours', `At least $${DPX.minSpend} of spend, CVR at least ${DPX.lift}% above that weekday's CVR, and ACoS under three quarters of the target → +10%. At most ${DP.STRONG_MAX} a weekday. Only hours Normal in the saved schedule are proposed.`],
     ['What reaches Amazon', 'Nothing, until Search Term Analysis\'s Apply switches allow it (the Apply switch and your Apply right). Then only the INCREASES of the saved schedule, as Amazon\'s schedule bid rules — a dry run first, then for real, each rule recorded in PPC History with an Undo that pauses it. Decreases and pauses cannot be set by Amazon\'s rules: they wait, approved, for Sellora\'s hourly job on the new server. "Set it in Amazon" lists the same rules as steps to make by hand, today.'],
@@ -1211,9 +1194,9 @@ function dpXlSpec() {
   const b = DPX.brand;
   if (!dpHas(b)) return null;
   const sched = dpSched(b), saved = dpTicked(b, sched), cells = dpCellsNow(b), only = dpTicked(b, { cids: dpCidsNow(b) });
-  const sp = dpSpan(b, DPX.period), rows = dpRowsOf(b), A = dpAgg(rows, sp.from, sp.to, only), L = dpLines(b, only);
+  const sp = dpSpan(b, DPX.period), rows = dpRowsOf(b), A = dpAgg(rows, sp.from, sp.to, only), L = staTgtOf(b);
   // the proposal exactly as renderDaypart makes it (the saved schedule's campaigns and cells)
-  const P = dpPropose(b, saved, sched.cells || {}, { minSpend: DPX.minSpend, lift: DPX.lift, lines: dpLines(b, saved) });
+  const P = dpPropose(b, saved, sched.cells || {}, { minSpend: DPX.minSpend, lift: DPX.lift, lines: L });
   const prop = new Map(P.list.map(x => [dpKey(x.d, x.h), x]));
   const camps = dpCampaigns(b), nameOf = id => (camps.find(c => c.id === id) || {}).cn || id, cidOf = id => (camps.find(c => c.id === id) || {}).cid || '';
   const hasU = rows.some(x => x.u != null), hasI = rows.some(x => Number(x.i) > 0);

@@ -528,7 +528,7 @@ const ADSH = (() => {
 
     /* 8, 9, 10 · MONEY GOING WHERE IT CANNOT COME BACK (the TrainAdz comparison, 18 Nov 2026): running ads that still spend on
      * a product out of FBA stock, or on a listing Amazon has taken out of search; and products whose ad spend is above all their
-     * sales (TACoS over 100%) — a loss whatever the unit cost, so it needs no costs. */
+     * sales (TACoS over 100%) — a loss whatever the product costs. */
     // The running ads (ad enabled) that spent in the 30 days, per SKU matching rule, with their campaigns and spend per campaign.
     // ads: each running product ad behind the figure (its campaign, ad group, names and 30-day spend), the same rows added up
     // here — what "Pause these" lists and pauses (stakePaint, pzModel), so its figures are the suggestion's own.
@@ -680,7 +680,7 @@ const ADSH = (() => {
         out.push({ id: 'tacos', name: NAME_T, st: 'found', sev: 'high', cat: 'Lower bids',
           title: `${cnt(list.length)} ${plural(list.length, 'product spends', 'products spend')} more on ads than ${list.length === 1 ? 'it sells' : 'they sell'}`,
           act: `${esc(top.a)} might be worth looking at first — ${dollars(top.sp)} of ad spend on ${dollars(top.rev)} of sales (${top.tacos == null ? 'no sales' : pct(top.tacos) + ' TACoS'}) over ${w4Txt}. Lowering its bids, or pausing its weakest targets, stops the loss.`,
-          why: 'When the ads cost more than everything a product sold — organic sales included — it loses money whatever its unit cost, so this needs no costs to be sure.'
+          why: 'When the ads cost more than everything a product sold — organic sales included — it loses money, whatever the product costs.'
             + (inv ? ` ${cnt(inv)} more ${plural(inv, 'product is', 'products are')} advertised only in launch, ranking or seasonal campaigns and ${inv === 1 ? 'is' : 'are'} left out, as ${inv === 1 ? 'it may be' : 'they may be'} meant to cost more for a while.` : ''),
           money: { v: ex, l: 'ad spend beyond their sales, 4 weeks', kind: 'waste' },
           per: perMap(pairs), full: list,
@@ -699,8 +699,7 @@ const ADSH = (() => {
     if (noAg || !tgtIn) notRun('raise', NAME_R, noAg || 'wait');
     else if (!HS.stock) notRun('raise', NAME_R, stockWait ? 'wait' : noStock);
     else {
-      // (r.be: its products' unit costs are known. Then their own target counts too, where it is lower than the brand's)
-      const grow = judged.filter(r => atgIs(r.acos, bandOf(r.brand)) === 'low' && (!(r.be > 0) || atgRoom(r.acos, r.brand, r.tgt))).map(r => {
+      const grow = judged.filter(r => atgIs(r.acos, bandOf(r.brand)) === 'low').map(r => {
         const s = campStock[r.brand + '|' + r.cid] || [];
         const known = s.filter(x => x.st != null), days = known.filter(x => x.up != null).map(x => x.up);   // FBA alone: upOf
         return Object.assign({ known: known.length, out: known.some(x => x.st <= 0), minDays: days.length ? Math.min(...days) : null }, r);
@@ -1040,7 +1039,7 @@ const ADSH = (() => {
     // Window and scope after the label (Stage 4): "… · final figures 14 Oct–12 Nov · both brands".
     const skScope = N ? adsKit(() => pkScope(N.settled && N.from ? adsWinTxt('settled', N.from, N.to) : 'last 30 days', pkBrandsTxt($('tBrand').value || 'ALL'))) : '';
     const tip = 'Search Term Analysis\'s Potential Budget Recovery, exactly as that page shows it: what Burning Money and Competing Paths would save, each search term counted once (the larger of the two), '
-      + 'over its 30 days with final figures: days 8 to 37 ago, so every sale is in. Overlap against a lead path still to confirm (no unit cost or target to prove it profitable) is shown apart. '
+      + 'over its 30 days with final figures: days 8 to 37 ago, so every sale is in. Overlap against a lead path still to confirm (no target ACoS to prove it profitable) is shown apart. '
       + 'Spend by Opportunity beside it is the Recommendation\'s own: its checks over the nightly 30 days, a different window and a different measure.';
     // One big figure and two small chips, "+ $X to confirm" and "+ $Y not judged" (adsStakeChips, the same on
     // Search Term Analysis); the figures exactly as before.
@@ -1777,9 +1776,7 @@ function adshXlSpec() {
       ['Campaign ID', 'text', r => adshId(r.cid)], ['Verdict', 'text', r => X.verdict(r).t], ['ACoS', 'pct', r => r.acos], ['Spend', 'money', r => r.sp],
       ['Ad sales', 'money', r => r.s], ['Orders', 'int', r => Math.round(r.o)], ['Clicks', 'int', r => r.cl], ['CPC', 'money', r => (r.cl > 0 ? r.sp / r.cl : null)],
       ['CVR', 'pct', r => (r.cl > 0 ? r.o / r.cl * 100 : null)], ['Target ACoS', 'pct', r => (atgOf(r.brand).set ? atgOf(r.brand).high : null)],   // the one Verdict goes by
-      ['Target ACoS from unit costs', 'pct', r => (r.be != null && r.be > 0 ? r.tgt : null)],
-      ['Break-even ACoS', 'pct', r => (r.be != null && r.be > 0 ? r.be : null)], ['Left after ads', 'money', r => r.profit],
-      ['Launch, ranking or seasonal', 'text', r => (r.invest ? 'yes' : null)], ['Products', 'int', r => r.prods.length], ['Products with a unit cost', 'int', r => r.nCost],
+      ['Launch, ranking or seasonal', 'text', r => (r.invest ? 'yes' : null)], ['Products', 'int', r => r.prods.length],
       ['FBA stock (tightest SKU)', 'int', r => { const s = X.stock(r); return s ? s.st : null; }],
       ['In FC transfer (tightest SKU)', 'int', r => { const s = X.stock(r); return s && s.fc != null ? s.fc : null; }], ['Days left (FBA + FC transfer)', 'int', r => adshDays(X.stock(r))],
       ['Tightest SKU', 'text', r => (X.stock(r) || {}).sku || null], ['Advertised ASINs', 'text', r => uniq(r.prods.map(p => String(p.a || '').toUpperCase()))],

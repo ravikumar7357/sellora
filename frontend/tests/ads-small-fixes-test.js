@@ -249,7 +249,7 @@ const two = () => ({ [SP]: clone(ONE), [CPC]: clone(TWO) });
     same('the rule: FBA and transfer together; transfer not known: FBA alone; no pace: not known; nothing at all: 0 days', J(C, `[adsStockDays(5, 600, 10), adsStockDays(5, null, 10), adsStockDays(5, 600, 0), adsStockDays(0, 0, 10), adsStockDays(null, 600, 10), adsStockUnits(0, 40), adsStockUnits(7, -3)]`), [60.5, 0.5, null, 0, null, 40, 7]);
     // Campaign × product
     C.run(`STS.where = 'fs'; STS.SP = { fallbackTgt: 16, fallbackBe: 40 }; STS.CPC = {};
-      cpPace = () => ({ perDay: 10, tacos: 5, price: 20 }); CP = { loaded: true, stock: { SP: { 'S-1': 5, 'S-2': 5, 'S-3': 0, 'S-4': 5 } }, rsv: { SP: { 'S-1': [600, 0], 'S-3': [40, 0] } }, costErr: '', base: null };
+      cpPace = () => ({ perDay: 10, tacos: 5, price: 20 }); CP = { loaded: true, stock: { SP: { 'S-1': 5, 'S-2': 5, 'S-3': 0, 'S-4': 5 } }, rsv: { SP: { 'S-1': [600, 0], 'S-3': [40, 0] } }, base: null };
       ST.ag = { SP: { rows: ['S-1', 'S-2', 'S-3', 'S-4'].map((sku, i) => ({ a: 'A' + i, sku, cid: 'c', ag: 'g', st: 'E', c: 50, sp: 20, s: 200, o: 9 })) }, CPC: {} };`);
     same('Campaign × product: 5 in FBA and 600 in transfer is 60 days, not half a day; without transfer it is half a day; at 0 with 40 in transfer, 4 days', J(C, `cpBase().map(r => [r.sku, r.stock, r.fc, r.cover])`), [['S-1', 5, 600, 60.5], ['S-2', 5, 0, 0.5], ['S-3', 0, 40, 4], ['S-4', 5, 0, 0.5]]);
     same('…so it is not told to slow down, and the one that is really short still is', J(C, `cpBase().map(r => cpVerdict(Object.assign({ tgt: 16, be: null }, r)).act)`).map(a => /low stock/.test(a)), [false, true, true, true]);
@@ -335,7 +335,7 @@ const two = () => ({ [SP]: clone(ONE), [CPC]: clone(TWO) });
     // "worth turning back on": a paused ad that sold well, 5 in FBA and 600 on their way (10 a day)
     const C = app();
     C.run(`STS.where = 'fs'; STS.SP = { fallbackTgt: 16, fallbackBe: 40 }; STS.CPC = {}; cpPace = () => ({ perDay: 10, tacos: 5, price: 20 });
-      CP = { loaded: true, stock: { SP: { 'S-1': 5, 'S-2': 200 } }, rsv: { SP: { 'S-1': [600, 0] } }, costErr: '', base: null };
+      CP = { loaded: true, stock: { SP: { 'S-1': 5, 'S-2': 200 } }, rsv: { SP: { 'S-1': [600, 0] } }, base: null };
       ST.ag = { SP: { rows: ['S-1', 'S-2'].map((sku, i) => ({ a: 'A' + i, sku, cid: 'c', ag: 'g', st: 'P', c: 50, sp: 20, s: 200, o: 9 })) }, CPC: {} };`);
     same('Campaign × product, a paused ad: 5 in FBA with 600 on their way is not "worth turning back on"; 200 in FBA (20 days) is', J(C, `cpBase().map(r => cpVerdict(Object.assign({ tgt: 16, be: null }, r)).act)`), ['Not running', 'Paused but was working']);
   }

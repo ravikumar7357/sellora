@@ -166,7 +166,7 @@ function account(C) {
     { cid: 'c1', cn: 'SP - Runner - Broad', p: 'Detail Page on-Amazon', i: 2000, c: 50, sp: 20, o: 1, s: 40 }, { cid: 'c2', cn: 'SP - Napkins - Auto', p: 'Top of Search on-Amazon', i: 4000, c: 150, sp: 80, o: 9, s: 180 },
     { cid: 'c2', cn: 'SP - Napkins - Auto', p: 'Other on-Amazon', i: 9000, c: 400, sp: 69, o: 0, s: 0 }] } } };
   ST.plcr = { d: { SP: { rows: [{ cid: 'c1', p: 'Other on-Amazon', sp: 14.6, c: 20, o: 0, s: 0 }] } } };
-  ST.loaded = true; ST.extra = true; ST.costs = false;
+  ST.loaded = true; ST.extra = true;
   const fresh = { ok: true, at: nowIst(), err: {} };
   ST.src = { srchTerm: fresh, targeting: fresh, adGroup: fresh, adEntities: fresh, stSettled: fresh, tgtSettled: fresh, plcSettled: fresh };
   C.STS.SP = Object.assign({}, C.STA_SET_DEF.SP, { fallbackTgt: 30, fallbackBe: 45 });
@@ -176,7 +176,7 @@ function account(C) {
 const NAMES = ['ST', 'STS', 'STA_SET_DEF', 'renderSt', 'staLists', 'staXlSpec', 'renderPlx', 'PK_TBL', 'pkFigs', 'pkSumFigs',
   'setView: (v, s) => { ST_VIEW = v; ST_SUB = s || ST_SUB; ST_PG = 0; ST_SIZE = 1; }', 'getLast: () => ST_LAST', 'getAllG: () => STA_ALLG', 'getPlx: () => PLX_LAST'];
 function page() {
-  const S = setup({ ngram: true, plc: true, names: NAMES, ctx: { wTitle: () => '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, pfCostOf: () => null, BRAND_NAME: { SP: 'Ridhi' } } });
+  const S = setup({ ngram: true, plc: true, names: NAMES, ctx: { wTitle: () => '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, BRAND_NAME: { SP: 'Ridhi' } } });
   account(S.C);
   S.$('stBrand').value = 'SP';
   S.$('paneSt').classList.remove('hide');

@@ -11,8 +11,8 @@
  *                     plcRecent = last 7 days). Decisions are judged on settled days only; the last 7 show under the spend.
  *   ST.ent            Amazon's record (AdsEntities.gs): per campaign [name, state, budget, strategy, Top %, Rest %, Product %,
  *                     targeting type, start]. Without it the direction is shown, not the new percentage.
- *   staModel('ALL')   each ad group's target and break-even ACoS (Profit & Margin costs), age, launch name, FBA cover —
- *                     weighted per campaign by its keywords' and targets' spend + sales.
+ *   staTgtOf          the brand's own target and break-even ACoS (Lists & settings), never a unit cost.
+ *   staModel('ALL')   each ad group's age, launch name and FBA cover, brought together per campaign.
  *   ST_RL             open placement items (In review) and recent ones (cooldown).
  *
  * THE RULES (PLX; 19 Nov audit):
@@ -193,7 +193,7 @@ function plxModel(o) {
       if (!was || t > was.t) last.set(x.key, { t, st: x.status });
     }
   });
-  // Per campaign: target and break-even weighted by its targets' spend + sales; youngest age; lowest FBA cover.
+  // Per campaign: youngest age; lowest FBA cover.
   const info = new Map();
   if (M) {
     const seen = new Set();
@@ -201,15 +201,8 @@ function plxModel(o) {
       const ai = g.ai;
       if (!ai) return;
       const k = g.brand + '|' + (g.cid || ai.cid);
-      const x = info.get(k) || info.set(k, { w: 0, tw: 0, bw: 0, w0: 0, tw0: 0, bw0: 0, known: false, fallback: false, isNew: false, launch: false, newFrom: 0, cover: null }).get(k);
+      const x = info.get(k) || info.set(k, { isNew: false, launch: false, newFrom: 0, cover: null }).get(k);
       const ln = ai.ln || {};
-      const w = (g.sp || 0) + (g.s || 0);
-      if (ln.tgt != null) {
-        x.tw += ln.tgt * w; x.bw += ln.be * w; x.w += w;
-        x.tw0 += ln.tgt; x.bw0 += ln.be; x.w0 += 1;
-        if (ln.known) x.known = true;
-        if (ln.fallback) x.fallback = true;
-      }
       if (!seen.has(g.brand + '|' + ai.ag)) {
         seen.add(g.brand + '|' + ai.ag);
         if (ai.launch) { x.launch = true; x.launchTo = Math.max(x.launchTo || 0, ai.launchTo || 0); }
@@ -221,7 +214,7 @@ function plxModel(o) {
   // The window (shared with the other two pages): its report, and whether its sales are still coming in (recent: 7 days, and
   // 14 or 60 that end under 8 days back).
   const win = o ? '30' : plxWin(), W = plxWinPack(win);
-  const out = { brands, camps: [], rows: [], from: '', to: '', settled: !!W, win, recent: win === '7', ent: !!ST.ent, costs: ST.costs, rlOpen: open };
+  const out = { brands, camps: [], rows: [], from: '', to: '', settled: !!W, win, recent: win === '7', ent: !!ST.ent, rlOpen: open };
   brands.forEach(b => {
     const pack = W && W.d && W.d[b];
     if (!pack) return;
@@ -232,7 +225,7 @@ function plxModel(o) {
     const recOf = new Map(rec.map(x => [x.cid + '|' + x.p, x]));
     const E = ST.ent && ST.ent.d && ST.ent.d[b];
     const cpRec = (E && E.cp) || {};
-    const byC = new Map();
+    const byC = new Map(), T = staTgtOf(b);
     const f0 = Date.parse(pack.from || W.from || ''), t0 = Date.parse(pack.to || W.to || '');
     const winDays = f0 && t0 && t0 >= f0 ? Math.round((t0 - f0) / 86400000) + 1 : 30;
     let bc = 0, bo = 0;
@@ -255,9 +248,8 @@ function plxModel(o) {
       c.strategy = ent ? ent[3] : '';
       c.started = ent ? Number(ent[8]) || 0 : 0;
       const ci = info.get(b + '|' + c.cid) || {};
-      c.tgt = ci.w > 0 ? ci.tw / ci.w : ci.w0 > 0 ? ci.tw0 / ci.w0 : null;
-      c.be = ci.w > 0 ? ci.bw / ci.w : ci.w0 > 0 ? ci.bw0 / ci.w0 : null;
-      c.fallback = !!ci.fallback && !ci.known;
+      c.tgt = T ? T.tgt : null;
+      c.be = T ? T.be : null;
       // Launch / ranking campaigns (by name) are left alone for STA.LAUNCH_DAYS from their start, as in Search Term Analysis
       // (18 Nov audit: the name alone used to exempt them for good). The name test here only covers a campaign whose ad
       // groups Search Term Analysis has not seen.
@@ -364,22 +356,19 @@ function plxDecide(r, c, open, last, now) {
     }
     return set('thin', `${staInt(r.o)} of ${PLX.MIN_ORDERS} orders needed before it is judged`);
   }
-  if (tgt == null) return set('hold', `${STA_NOTGT}: no unit cost for its products — set a break-even ACoS in Search Term Analysis → Lists & settings`, null, 'notgt');
-  const src = c.fallback ? ' (your setting)' : '';
+  if (tgt == null) return set('hold', `${STA_NOTGT}: set a target ACoS for ${staBrandName(r.brand)} in Search Term Analysis → Lists & settings`, null, 'notgt');
   if (r.acos <= PLX.RAISE_SHARE * tgt) {
-    // room by its products' unit costs, but nothing is told to rise above its brand's own target (atgOverOwn, ads-numbers.js)
-    if (atgOverOwn(r.acos, r.brand)) return set('keep', `ACoS ${staPct(r.acos)} is under its products' target of ${staPct(tgt)}, but a raise would take it over ${staBrandName(r.brand)}'s target of ${atgOf(r.brand).high}%`);
     if (c.cover != null && c.cover < STA.RAISE_COVER) return set('hold', `Sells well, but only ${Math.round(c.cover)} days of FBA stock: no raise`);
     if (r.cur != null && r.cur >= PLX.MAX_PCT) return set('cap', `ACoS ${staPct(r.acos)} is well under target, but it is at Sellora's ${PLX.MAX_PCT}% cap`);
     if (c.budget > 0 && c.daySp >= PLX.BUDGET_USE * c.budget)
       return set('hold', `Sells well, but it already spends about ${staMoney0(c.daySp)} of its $${staInt(c.budget)}/day budget: raise the budget first — a higher adjustment would only move money between placements`, null, 'budget');
     const dyn = c.strategy === 'AUTO_FOR_SALES' && r.pk === 'tos' ? ' · with "up and down" bids Amazon may add up to 100% more on Top of Search' : '';
-    return set('raise', `ACoS ${staPct(r.acos)} is at or below 75% of the ${staPct(tgt)} target${src}, with ${staInt(r.o)} orders${dyn}`,
+    return set('raise', `ACoS ${staPct(r.acos)} is at or below 75% of the ${staPct(tgt)} target, with ${staInt(r.o)} orders${dyn}`,
       r.cur == null ? null : Math.min(PLX.MAX_PCT, r.cur + step));
   }
   if (be != null && r.acos > be) {
     if (r.cur === 0) return set('keep0', `ACoS ${staPct(r.acos)} is above break-even ${staPct(be)}, and already at 0%: lower the keyword bids instead`);
-    return set('lower', `ACoS ${staPct(r.acos)} is above break-even ${staPct(be)}${src}, with ${staInt(r.o)} orders`, down);
+    return set('lower', `ACoS ${staPct(r.acos)} is above break-even ${staPct(be)}, with ${staInt(r.o)} orders`, down);
   }
   return set('keep', `ACoS ${staPct(r.acos)} is between 75% of target (${staPct(PLX.RAISE_SHARE * tgt)}) and break-even (${staPct(be)})`);
 }
@@ -419,7 +408,7 @@ function plxBar(P) {
   let M = null;
   try { M = staModel('ALL'); } catch (e) { M = null; }
   staTgtWarn('plcTgtWarn', P.brands, 'placements get no Raise or Lower beyond "no orders", and campaigns with enough orders show "' + STA_NOTGT + '"');
-  atgPaint('plcTgt', atgSetOnly(P.brands), ST.costs);
+  atgPaint('plcTgt', atgSetOnly(P.brands));
   adsAsOfPaint('plcAsOf', P.brands, P.brands.length > 1 ? 'ALL' : P.brands[0]);   // the "Data as of" bar (ads/ads-numbers.js)
   // days: each chip's own days, from Placement's report for that window (the first brand holding it).
   plxWinBar();
@@ -483,16 +472,9 @@ function plxDataLine(P) {
   const warn = [];
   if (!P.settled) warn.push('<b>No decisions yet:</b> they need the Ads backend\'s 7-day placement reports, which your Sellora admin switches on. The chart and tables below are from the nightly run.');
   if (P.settled && !P.ent) warn.push('Amazon\'s current adjustments are not read yet: decisions show the direction, and cannot go into a bulk file until they are.');
-  // No unit costs and no target: the warning at the top of the page says so (staTgtWarn); a brand with its own target is judged on it.
-  if (P.settled && !ST.costs && staNoTgtBrands(P.brands).length) warn.push('No unit costs and no target ACoS for ' + staNoTgtBrands(P.brands).map(staBrandName).join(' and ') + ': see the warning at the top.');
-  // Per brand: how many campaigns have no target, or a target from the setting rather than unit costs.
-  if (P.settled && ST.costs) P.brands.forEach(b => {
-    const cs = P.camps.filter(c => c.brand === b && c.sp > 0);
-    if (!cs.length) return;
-    const none = cs.filter(c => c.tgt == null).length, fb = cs.filter(c => c.tgt != null && c.fallback).length;
-    if (none) warn.push(`<b>${staEsc(staBrandName(b))}:</b> ${staInt(none)} of ${staInt(cs.length)} campaigns have no unit cost, so no target — set a break-even ACoS for ${staEsc(staBrandName(b))} in Search Term Analysis → Lists & settings.`);
-    else if (fb) warn.push(`<b>${staEsc(staBrandName(b))}:</b> ${staInt(fb)} of ${staInt(cs.length)} campaigns use the break-even you set, not unit costs.`);
-  });
+  // No target: the warning at the top of the page says so (staTgtWarn). Not when the lists could not be read: then the line under the filters does.
+  const none = staFbLost() ? [] : staNoTgtBrands(P.brands);
+  if (P.settled && none.length) warn.push('No target ACoS for ' + none.map(staBrandName).join(' and ') + ': see the warning at the top.');
   if (!ST_RL.where) warn.push('The review list has not loaded yet: "In review" and "Recently changed" are not known, so decisions may repeat one already waiting.');
   plcMsg(parts.join('<br>') + (warn.length ? '<div class="sta-warnline">' + warn.join('<br>') + '</div>' : ''));
 }
@@ -648,7 +630,7 @@ function plxTable(P) {
   const body = page.map(c => {
     const rec = c.rows.reduce((a, r) => (r.rec && !P.recent ? [a[0] + (r.rec.sp || 0), a[1] + (r.rec.c || 0)] : a), [0, 0]);
     const strat = PLX_STRAT[c.strategy] || '';
-    const tgtTxt = c.tgt != null ? `target ${staPct(c.tgt)} · break-even ${staPct(c.be)}${c.fallback ? ' (fallback)' : ''}` : 'no unit cost: no target';
+    const tgtTxt = c.tgt != null ? `target ${staPct(c.tgt)} · break-even ${staPct(c.be)}` : 'no target ACoS';
     const nAct = c.rows.filter(r => r.dec === 'raise' || r.dec === 'lower').length;
     const head = `<tr class="sta-grprow plx-camp">
       <td class="sta-stick"><div class="sta-pl"><b>${staEsc(c.cn)}</b>${staCopy(c.cn, 'campaign')}</div>
@@ -733,7 +715,7 @@ function plxDrOpen(key) {
   const one = camp ? null : r0;
   const numbers = pkNumbersHtml({ label: `${W.win}${one ? ' · ' + one.name : ' · the campaign'}`, m: pkFigs(one || c) },
     P.win === '7' ? null : { label: W.d7 + (one ? ' · ' + one.name : ' · the campaign'), m: one ? pkFigs(one.rec) : recs.length ? pkFigs(pkSumFigs(recs)) : null, why: 'No 7-day placement report read' },
-    Object.assign([['Target ACoS', pkHas(c.tgt) ? pkPct(c.tgt) : pkNa('No unit cost: no target')], ['Break-even ACoS', pkHas(c.be) ? pkPct(c.be) : pkNa('No unit cost')], ['Strategy', pkEsc(PLX_STRAT[c.strategy] || c.strategy || '—')]], { label: 'The campaign' }));
+    Object.assign([['Target ACoS', pkHas(c.tgt) ? pkPct(c.tgt) : pkNa('No target ACoS')], ['Break-even ACoS', pkHas(c.be) ? pkPct(c.be) : pkNa('No target ACoS')], ['Strategy', pkEsc(PLX_STRAT[c.strategy] || c.strategy || '—')]], { label: 'The campaign' }));
   const clean = h => h.replace(/^<td[^>]*>|<\/td>$/g, '').replace(/<button[\s\S]*?<\/button>/g, '');
   const n = own.length;
   const why = one ? clean(plxDecCell(one)) : `<p>${n ? `<b>${n} placement change${n === 1 ? '' : 's'}</b> proposed in this campaign.` : 'No placement change proposed in this campaign.'}</p>`;
@@ -791,9 +773,8 @@ function plxLegend() {
     'Each campaign × placement over the <b>days with final figures</b> (8–37 days ago), with <b>7-day sales</b> as in the Ads console. The last 7 days show under the spend and are not counted.',
     'The <b>date window</b> is the one picked on Search Term Analysis and N-Gram too (remembered on this device). 30 days (days 8–37 ago, final figures) is the default. 7 days: sales still coming in — no Raise or Lower from it, Watch with the reason. 14 and 60 days end yesterday too, so the same; they switch on by themselves once the backend writes those reports.',
     '<b>Filters</b> (parent product, child SKU / ASIN, campaign, out of stock / under 15 days) pick campaigns through their ad groups: a campaign matches when any of its ad groups advertises the product. Placement figures are per campaign, so they cover every product in it. Filters only narrow what is shown: every decision is judged on the whole campaign.',
-    'The <b>target ACoS</b> is the one every page reads: unit costs, else the brand\'s target in Lists & settings. With neither, the warning at the top says so — never a hidden default.',
+    'The <b>target ACoS</b> and break-even are the ones every page reads: the brand\'s own in Lists & settings. With none, the warning at the top says so — never a hidden default.',
     'The chart and the two tables under the decisions come from a different report — the nightly one, the <b>last 30 days with 30-day sales</b> — so their totals differ slightly from the cards and decisions. Each part says its window.',
-    'The target and break-even ACoS of the campaign\'s products, from Profit & Margin costs, weighted by what each of its keywords and targets spent and sold — the same numbers as Search Term Analysis.',
     'The adjustment set now, from Amazon\'s record of the campaign (read twice a day).'])
     + L('The decision', [
       `<b>0 orders</b>: Lower only when that is unlikely to be chance at the campaign's order rate (the brand's when the campaign has under ${STA.RATE_ORDERS} orders) and it spent ${staMoney(STA.NOSALE_MIN_SP)} or more — the same test as Search Term Analysis.`,
@@ -802,7 +783,7 @@ function plxLegend() {
       `<b>Lower −${PLX.STEP} points</b> when ACoS is above break-even (never below 0%). Already at 0%: the bids themselves are the lever — "Lower keyword bids" opens Search Term Analysis on that campaign.`,
       '<b>Keep</b> in between.',
       `<b>The luck cut-off</b>: a placement is lowered for 0 orders when that would happen by bad luck under ${Math.round(STA.CHANCE * 100)}% of the time. A negative (N-Gram Analysis, Search Term Analysis) needs under ${Math.round(STA.NEG_CHANCE * 100)}%. On purpose: a lower adjustment is easy to take back, a negative is harder to undo, so it needs more proof.`,
-      `<b>${staEsc(STA_NOTGT)}</b>: ${PLX.MIN_ORDERS}+ orders, but no unit cost for its products, so no target to judge them against — the same words as N-Gram Analysis. Set a break-even ACoS in Search Term Analysis → Lists & settings.`,
+      `<b>${staEsc(STA_NOTGT)}</b>: ${PLX.MIN_ORDERS}+ orders, but no target ACoS for the brand to judge them against — the same words as N-Gram Analysis. Set one in Search Term Analysis → Lists & settings.`,
       `Off Amazon has no adjustment at Amazon. Paused campaigns, campaigns in their first ${STA.AGE_DAYS} days and launch campaigns (by name) in their first ${STA.LAUNCH_DAYS} are not judged.`,
       `After a change is seen at Amazon, ${PLX.COOLDOWN} days before the next one ("Recently changed"); a downloaded change not seen at Amazon yet holds it too. After that the reason says how many of the 30 days are after the change.`])
     + L('What happens to a change', [
@@ -844,7 +825,6 @@ function plxXlSpec() {
   try { M = staModel('ALL'); } catch (e) { M = null; }
   const pm = new Map(), prod = (b, cid) => { const k = b + '|' + cid; return pm.get(k) || pm.set(k, plxAsinsOf(b, cid, M)).get(k); };
   const cpState = (b, cid, st) => { const e = ((pkEnt(b) || {}).cp || {})[cid]; return pkState(e ? e[1] : st) || null; };
-  const tgtFrom = c => (c.tgt == null ? null : c.fallback ? 'your setting' : 'unit costs');
   const camps = P.sorted || [], rows = camps.flatMap(c => c.rowsShown || []);
   const rec = (x, k) => (x.rec ? x.rec[k] || 0 : null);
   const decCols = [['Campaign', 'text', r => r.cn], ['Campaign state', 'text', r => cpState(r.brand, r.cid, r.camp.state)], ['Placement', 'text', r => r.name],
@@ -854,7 +834,7 @@ function plxXlSpec() {
     ['Click share', 'pct', r => (r.share == null ? null : r.share * 100)], ['Spend', 'money', r => r.sp], ['Ad sales', 'money', r => r.s], ['Orders', 'int', r => r.o],
     ['ACoS', 'pct', r => r.acos], ['CPC', 'money', r => r.cpc], ['CVR', 'pct', r => r.cvr], ['Spend · last 7 days', 'money', r => rec(r, 'sp')],
     ['Ad sales · last 7 days', 'money', r => rec(r, 's')], ['Orders · last 7 days', 'int', r => rec(r, 'o')], ['Clicks · last 7 days', 'int', r => rec(r, 'c')],
-    ['Target ACoS', 'pct', r => r.camp.tgt], ['Break-even ACoS', 'pct', r => r.camp.be], ['Target from', 'text', r => tgtFrom(r.camp)],
+    ['Target ACoS', 'pct', r => r.camp.tgt], ['Break-even ACoS', 'pct', r => r.camp.be],
     ['Bidding strategy', 'text', r => PLX_STRAT[r.camp.strategy] || r.camp.strategy || null], ['Daily budget', 'money', r => r.camp.budget || null],
     ['Spend a day', 'money', r => r.camp.daySp], ['FBA cover (days)', 'num', r => r.camp.cover], ['Campaign ID', 'text', r => (r.cid ? String(r.cid) : null)]];
   const cRec = (c, k) => (c.rows.some(r => r.rec) ? c.rows.reduce((t, r) => t + (r.rec ? r.rec[k] || 0 : 0), 0) : null);
@@ -863,7 +843,7 @@ function plxXlSpec() {
     ['Placements shown', 'int', c => (c.rowsShown || []).length], ['Changes proposed', 'int', c => c.rows.filter(r => r.dec === 'raise' || r.dec === 'lower').length],
     ['Impressions', 'int', c => c.i], ['Clicks', 'int', c => c.c], ['Spend', 'money', c => c.sp], ['Ad sales', 'money', c => c.s], ['Orders', 'int', c => c.o],
     ['ACoS', 'pct', c => c.acos], ['CPC', 'money', c => (c.c > 0 ? c.sp / c.c : null)], ['CVR', 'pct', c => (c.c > 0 ? c.o / c.c * 100 : null)],
-    ['Spend · last 7 days', 'money', c => cRec(c, 'sp')], ['Target ACoS', 'pct', c => c.tgt], ['Break-even ACoS', 'pct', c => c.be], ['Target from', 'text', tgtFrom],
+    ['Spend · last 7 days', 'money', c => cRec(c, 'sp')], ['Target ACoS', 'pct', c => c.tgt], ['Break-even ACoS', 'pct', c => c.be],
     ['Bidding strategy', 'text', c => PLX_STRAT[c.strategy] || c.strategy || null], ['Daily budget', 'money', c => c.budget || null], ['Spend a day', 'money', c => c.daySp],
     ['FBA cover (days)', 'num', c => c.cover], ['Launch / new', 'text', c => (c.launch ? 'Launch' : c.isNew ? 'New' : null)], ['Campaign ID', 'text', c => (c.cid ? String(c.cid) : null)]];
   // The lower half: the nightly report (its own window), as plcAgg sums it for the brands picked.

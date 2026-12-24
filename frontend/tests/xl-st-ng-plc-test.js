@@ -162,7 +162,7 @@ function account(C) {
     { cid: 'c2', cn: 'SP - Napkins - Auto', p: 'Other on-Amazon', i: 9000, c: 400, sp: 69, o: 0, s: 0 },
   ] } } };
   ST.plcr = { d: { SP: { rows: [{ cid: 'c1', p: 'Other on-Amazon', sp: 14.6, c: 20, o: 0, s: 0 }] } } };
-  ST.loaded = true; ST.extra = true; ST.costs = false;
+  ST.loaded = true; ST.extra = true;
   const fresh = { ok: true, at: nowIst(), err: {} };
   ST.src = { srchTerm: fresh, targeting: fresh, adGroup: fresh, adEntities: fresh, stSettled: fresh, tgtSettled: fresh, plcSettled: fresh };
   C.STS.SP = Object.assign({}, C.STA_SET_DEF.SP, { fallbackTgt: 30, fallbackBe: 45 });
@@ -180,7 +180,7 @@ const NIGHTLY = { at: '03 Dec, 06:10', loaded: true, d: { SP: {
 function page(extra) {
   const dl = { files: [], revoked: [], timers: [] };
   const S = setup({ ngram: true, plc: true, names: NAMES,
-    ctx: Object.assign(dlCtx(dl), { wTitle: a => TITLES[a] || '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, pfCostOf: () => null, BRAND_NAME: { SP: 'Ridhi' } }, extra || {}) });
+    ctx: Object.assign(dlCtx(dl), { wTitle: a => TITLES[a] || '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, BRAND_NAME: { SP: 'Ridhi' } }, extra || {}) });
   account(S.C);
   S.$('stBrand').value = 'SP';
   S.$('paneSt').classList.remove('hide');

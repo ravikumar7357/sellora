@@ -22,13 +22,14 @@
  *   Waste       two kinds (ngClassOf's wk; the badge, the chips and the filter show which):
  *               · no sales — 0 orders, under NG.NEG_CHANCE chance and NG.NOSALE_MIN_SP+ spent; a blocked word or a competitor
  *                 brand (Lists & settings) at any spend;
- *               · over break-even — NG.BE_ORDERS+ orders above the spend-weighted break-even of its terms; or ACoS over
+ *               · over break-even — NG.BE_ORDERS+ orders above the brand's break-even; or ACoS over
  *                 NG.LOSS_ACOS with NG.LOSS_MIN_SP+ spent.
- *   Winner      NG.WIN_ORDERS+ orders at or under the spend-weighted target of its terms.
+ *   Winner      NG.WIN_ORDERS+ orders at or under the brand's target.
  *   Mixed       the rest: between target and break-even, or too few orders; with no target, "Has orders · not judged".
  *   Protected   a flag on any class, not a class: brand term, sister-brand term, product word, main keyword, seasonal, own
  *               or sister ASIN — never negated. "Protected only" shows just them.
- *   Without unit costs or a target setting for a brand, "above break-even" and Winner are off for it.
+ *   Without a target ACoS for a brand, "above break-even" and Winner are off for it. A pattern found in brand terms alone has no
+ *   target either: those are held to the brand-term limit (STA.BRAND_TGT).
  *
  * THE ACTIONS, always through the shared review list and Search Term Analysis's own dialogs and checks:
  *   Waste   "Negate in N campaigns": a campaign-level negative phrase in each campaign where the pattern has no order and
@@ -61,7 +62,7 @@ const NG = {
   NEG_CHANCE: STA.NEG_CHANCE,       // 0 orders is Waste only under this chance of it by bad luck (1%)
   NOSALE_MIN_SP: STA.NOSALE_MIN_SP, // … and with this much spent ($10)
   BE_ORDERS: STA.BE_ORDERS,         // orders before "above break-even" is Waste (3)
-  LOSS_ACOS: STA.LOSS_ACOS,         // ACoS over this is a loss whatever the unit cost (100%) …
+  LOSS_ACOS: STA.LOSS_ACOS,         // ACoS over this is a loss whatever the product costs (100%) …
   LOSS_MIN_SP: STA.LOSS_MIN_SP,     // … once this much was spent ($20)
   WIN_ORDERS: 2,                    // orders a Winner needs, at or under target
   HARVEST_ORDERS: STA.EXACT_ORDERS, // orders the harvested term needs (3), as "Add as exact" in Search Term Analysis
@@ -107,7 +108,7 @@ function ngBuild(M, V0) {
     let bc = 0, bo = 0;
     M.rows.forEach(r => { if (r.brand === b && !r.bad) { bc += r.c || 0; bo += Math.min(r.o || 0, r.c || 0); } });
     const p = bc > 0 && bo > 0 ? bo / bc : null;
-    const costsOn = !!(ST.costs || staFb(b));
+    const T = staTgtOf(b);
     const rt = (M.rate || {})[b] || null;   // the per-campaign yardsticks (ngCpRate)
     idx.forEach(x => {
       const wds = x.gram.split(' ');
@@ -117,15 +118,14 @@ function ngBuild(M, V0) {
       if (!live.length && !x.tn) return;
       const g = { key: 'w:' + b + '|' + x.gram, brand: b, gram: x.gram, words: x.words, terms: live, n: live.length + x.tn, tn: x.tn,
         c: x.tc, sp: x.tail, s: x.ts, o: x.to, zsp: x.to > 0 ? 0 : x.tail, conv: 0, cps: new Map(), negN: x.terms.length - live.length, p, rt, info, i: 0 };
-      let tw = 0, bw = 0, w = 0;
+      let held = false;   // is one of its terms judged against the target? (a brand term is not)
       live.forEach(r => {
         g.c += r.c; g.sp += r.sp; g.s += r.s; g.o += r.o;
         g.i += r.i || 0;   // impressions of the listed search terms (Stage 5's Min impressions; the small ones have none)
         if (r.o > 0) g.conv++; else g.zsp += r.sp;
         const cp = g.cps.get(r.cid) || g.cps.set(r.cid, { cid: r.cid, cn: r.cn, c: 0, sp: 0, tsp: 0, s: 0, o: 0, n: 0 }).get(r.cid);
         cp.c += r.c; cp.sp += r.sp; cp.s += r.s; cp.o += r.o; cp.n++;
-        // Only a target that is really set (r.tgtSet): never the 100% loss line of a term with no target.
-        if (r.tgtSet && r.tgtUse != null && r.beUse != null) { const wt = r.sp + 0.001; w += wt; tw += wt * r.tgtUse; bw += wt * r.beUse; }
+        if (r.tgtSet) held = true;
       });
       // The tail's spend in each campaign, kept apart (tsp): its clicks and terms are not split by campaign, so adding it to
       // the campaign's spend made spend without clicks.
@@ -134,9 +134,9 @@ function ngBuild(M, V0) {
         cp.tsp += sp;
       });
       if (!(g.sp > 0) && !(g.o > 0)) return;
-      g.tgt = costsOn && w > 0 ? tw / w : null;
-      g.be = costsOn && w > 0 ? bw / w : null;
-      g.costsOn = costsOn;
+      g.tgt = T && held ? T.tgt : null;
+      g.be = T && held ? T.be : null;
+      g.noTgt = !T;       // the brand has no target
       g.acos = g.s > 0 ? g.sp / g.s * 100 : null;
       g.cvr = g.c > 0 ? g.o / g.c * 100 : null;
       g.chance = p && g.c > 0 ? Math.pow(1 - p, g.c) : p ? 1 : null;
@@ -207,8 +207,9 @@ function ngClassOf(g) {
   if (g.be != null && g.o >= NG.BE_ORDERS && g.acos > g.be) return { base: 'waste', wk: 'be', why: `ACoS ${staPct(g.acos)} over break-even ${staPct(g.be)} on ${staInt(g.o)} orders` };
   if (g.acos != null && g.acos > NG.LOSS_ACOS && g.sp >= NG.LOSS_MIN_SP) return { base: 'waste', wk: 'be', why: `ACoS ${staPct(g.acos)}: the ads cost more than the sales` };
   if (g.tgt != null && g.o >= NG.WIN_ORDERS && g.acos <= g.tgt) return { base: 'winner', why: `ACoS ${staPct(g.acos)} at or under target ${staPct(g.tgt)} on ${staInt(g.o)} orders` };
-  if (!g.costsOn) return { base: 'mixed', why: `${STA_NOTGT}: ${staInt(g.o)} order${g.o === 1 ? '' : 's'} at ACoS ${staPct(g.acos)}, no unit cost or target ACoS for ${staBrandName(g.brand)}` };
-  if (g.tgt == null) return { base: 'mixed', why: `${STA_NOTGT}: ${staInt(g.o)} order${g.o === 1 ? '' : 's'} at ACoS ${staPct(g.acos)}, its products have no unit cost` };
+  if (g.noTgt) return { base: 'mixed', why: `${STA_NOTGT}: ${staInt(g.o)} order${g.o === 1 ? '' : 's'} at ACoS ${staPct(g.acos)}, no target ACoS for ${staBrandName(g.brand)}` };
+  // The brand has a target and none of the pattern's listed terms is held to it: they are your own brand's, or all of them are too small to list.
+  if (g.tgt == null) return { base: 'mixed', why: `${g.terms.length ? `Only brand terms${g.tn ? ' among those listed' : ''}: held to the ${STA.BRAND_TGT}% brand-term limit, not to the target` : 'Only terms too small to list: not held to the target'}. ${staInt(g.o)} order${g.o === 1 ? '' : 's'} at ACoS ${staPct(g.acos)}` };
   if (g.o < NG.WIN_ORDERS || (g.acos > g.be && g.o < NG.BE_ORDERS)) return { base: 'mixed', why: `${staInt(g.o)} order${g.o === 1 ? '' : 's'} at ACoS ${staPct(g.acos)}: too few orders to judge` };
   return { base: 'mixed', why: `ACoS ${staPct(g.acos)}: between target ${staPct(g.tgt)} and break-even ${staPct(g.be)}` };
 }
@@ -383,8 +384,8 @@ function ngNext(g, min) {
     const more = Math.max(g.c < min ? min - g.c : 0, toTell);
     return more > 0 ? out('', `Wait for more clicks (~${staInt(more)})`, 'Watch: ' + ngWhy(g, min)) : out('', 'Wait for more spend', 'Watch: ' + ngWhy(g, min));
   }
-  // Mixed: with no unit cost or target ACoS it cannot be judged on profit — a target switches that on.
-  if (g.tgt == null) return out('tgt', 'Set a target ACoS →', `No unit cost or target ACoS for ${staBrandName(g.brand)}: set one in Lists & settings to judge it on profit`);
+  // Mixed: with no target ACoS it cannot be judged on profit — a target switches that on.
+  if (g.noTgt) return out('tgt', 'Set a target ACoS →', `No target ACoS for ${staBrandName(g.brand)}: set one in Lists & settings to judge it on profit`);
   return out('', 'Watch', 'Watch: ' + ngWhy(g, min));
 }
 /* ---------- the rows on screen ---------- */
@@ -493,7 +494,7 @@ function renderNg() {
   const X = ngBuild(M);
   const f = ngFilters();
   staTgtWarn('ngTgtWarn', f.brand === 'ALL' ? M.brands : [f.brand], '"above break-even" and Worth Scaling are off, Mixed patterns are not judged on profit');
-  atgPaint('ngTgt', atgSetOnly(f.brand === 'ALL' ? M.brands : [f.brand]), ST.costs);
+  atgPaint('ngTgt', atgSetOnly(f.brand === 'ALL' ? M.brands : [f.brand]));
   adsAsOfPaint('ngAsOf', f.brand === 'ALL' ? M.brands : [f.brand], f.brand);   // the "Data as of" bar (ads/ads-numbers.js)
   ngBar(M, X, f);
   ngDataLine(M, f.brand === 'ALL' ? M.brands : [f.brand]);
@@ -527,7 +528,7 @@ function ngBar(M, X, f) {
   staMoreTxt(NG_MORE).forEach(([k, t, v]) => ex.push({ k, t, v }));
   staFChips('ngChips', V.rows.filter(r => inB(r) && (!f.q || r.hay.includes(f.q))).length, M.rows.filter(inB).length, ex);
 }
-// The status dropdown: the window, the brands, unit costs and targets, Amazon's data.
+// The status dropdown: the window, the brands, their targets, Amazon's data.
 function ngDataLine(M, brands) {
   const lines = [];
   const add = (h, lv) => lines.push([h, lv || '']);
@@ -540,11 +541,11 @@ function ngDataLine(M, brands) {
   stale.forEach(b => add(`<span class="sta-bad">✗ ${staBrandName(b)}: ${staEsc(M.info[b].stale)} — no suggestions for it</span>`, 'bad'));
   const ok = brands.filter(b => !(M.info[b] || {}).stale);
   if (ok.length) add(`<span class="sta-ok">✓ ${ok.map(staBrandName).join(' and ')}${ok.length > 1 ? ' both' : ''} complete</span>`);
-  const cost = staCostLine(brands);
-  if (cost) add(cost[0], cost[1]);
-  const off = brands.filter(b => !(ST.costs || staFb(b)));
+  const by = staTgtLine(brands);
+  if (by) add(by);
+  const off = brands.filter(b => !staFb(b));
   // The warning itself is at the top of the page (staTgtWarn); here only what it means for the patterns.
-  if (off.length) add(`<span class="sta-dash">${off.map(staBrandName).join(' and ')}: no unit cost or target ACoS (see the warning at the top), so "above break-even" and Worth Scaling are off — only patterns with no orders, over ${NG.LOSS_ACOS}% ACoS, and your blocked words and competitor brands are judged</span>`, '');
+  if (off.length) add(`<span class="sta-dash">${off.map(staBrandName).join(' and ')}: no target ACoS${staFbLost() ? '' : ' (see the warning at the top)'}, so "above break-even" and Worth Scaling are off — only patterns with no orders, over ${NG.LOSS_ACOS}% ACoS, and your blocked words and competitor brands are judged</span>`, '');
   const neg = M.rows.filter(r => r.negated && brands.includes(r.brand)).length;
   if (neg) add(`<span class="sta-dash">${staInt(neg)} search term${neg === 1 ? '' : 's'} already blocked by a negative ${neg === 1 ? 'is' : 'are'} left out</span>`);
   const src = staSrcState();
@@ -607,8 +608,8 @@ function ngBoxes(cnt, f, M) {
   const w = cnt.waste, wi = cnt.winner, dw = ngDistinct(w), dwi = ngDistinct(wi);
   // Mixed: "between target and break-even" only where a target exists; without one, Placement's words for the same thing.
   const brands = f.brand === 'ALL' ? M.brands : [f.brand];
-  const on = brands.filter(b => ST.costs || staFb(b)).length;
-  const mixTgt = cnt.mixed.length ? cnt.mixed.some(g => g.tgt != null) : on > 0, mixNo = cnt.mixed.length ? cnt.mixed.some(g => g.tgt == null) : on < brands.length;
+  const on = brands.filter(b => staFb(b)).length;
+  const mixTgt = cnt.mixed.length ? cnt.mixed.some(g => !g.noTgt) : on > 0, mixNo = cnt.mixed.length ? cnt.mixed.some(g => g.noTgt) : on < brands.length;
   const mixQ = mixTgt && mixNo ? `Between target and break-even, or few orders · without a target: ${STA_NOTGT.toLowerCase()}.`
     : mixNo ? STA_NOTGT + '.' : 'Between target and break-even, or few orders.';
   // The window picked and the brand(s) in view; "filtered" under the filter text or Protected only.
@@ -1051,10 +1052,10 @@ function ngLegend() {
       'The window is Search Term Analysis\'s: final figures with 7-day sales when that report is there.'])
     + L('Classification', [
       `<b>Needs data</b>: fewer clicks than the Minimum clicks choice; or 0 orders that could still be chance — ${Math.round(NG.NEG_CHANCE * 100)}% or more at the brand's order rate over its search terms — or under ${staMoney(NG.NOSALE_MIN_SP)} spent. Shows about how many more clicks would tell.`,
-      `<b>Burning Money</b>, in two kinds. <b>Burning Money · no sales</b>: 0 orders with under ${Math.round(NG.NEG_CHANCE * 100)}% chance of that and ${staMoney(NG.NOSALE_MIN_SP)}+ spent — and your blocked words and competitor brands (Lists & settings), at any spend. <b>Burning Money · over break-even</b>: ${NG.BE_ORDERS}+ orders above the break-even of its terms (weighted by their spend), or ACoS over ${NG.LOSS_ACOS}% with ${staMoney(NG.LOSS_MIN_SP)}+ spent, a loss even without unit costs. The box counts both; the two small chips pick one.`,
-      `<b>Worth Scaling</b>: ${NG.WIN_ORDERS}+ orders at or under the target of its terms (weighted by their spend).`,
-      `<b>Mixed</b>: the rest — between target and break-even, or too few orders. Without unit costs or a target ACoS for a brand: "${STA_NOTGT}", as on Placement.`,
-      'Without unit costs or a target ACoS for a brand, "above break-even" and Worth Scaling are off for it; set a target in Lists & settings to switch them on.',
+      `<b>Burning Money</b>, in two kinds. <b>Burning Money · no sales</b>: 0 orders with under ${Math.round(NG.NEG_CHANCE * 100)}% chance of that and ${staMoney(NG.NOSALE_MIN_SP)}+ spent — and your blocked words and competitor brands (Lists & settings), at any spend. <b>Burning Money · over break-even</b>: ${NG.BE_ORDERS}+ orders above the brand's break-even, or ACoS over ${NG.LOSS_ACOS}% with ${staMoney(NG.LOSS_MIN_SP)}+ spent, a loss whatever the product costs. The box counts both; the two small chips pick one.`,
+      `<b>Worth Scaling</b>: ${NG.WIN_ORDERS}+ orders at or under the brand's target ACoS.`,
+      `<b>Mixed</b>: the rest — between target and break-even, or too few orders. Without a target ACoS for a brand: "${STA_NOTGT}", as on Placement. A pattern found only in your own brand terms is held to their ${STA.BRAND_TGT}% limit, not to the target.`,
+      'Without a target ACoS for a brand, "above break-even" and Worth Scaling are off for it; set one in Lists & settings to switch them on.',
       `<b>The luck cut-off</b>: 0 orders count only when that would happen by bad luck under ${Math.round(NG.NEG_CHANCE * 100)}% of the time — the same line as Search Term Analysis's negatives. Placement lowers an adjustment at under ${Math.round(STA.CHANCE * 100)}%. On purpose: a negative is harder to undo than a lower adjustment, so it needs more proof.`])
     + '</div><div>'
     + L('Protected — never negated', [

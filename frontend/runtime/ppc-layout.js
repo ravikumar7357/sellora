@@ -101,7 +101,7 @@
   const tgtLineText = (brands, rows) => `Set target ACoS for ${nOf(brands, 'brand', 'brands')}` + (rows == null ? '' : ` · ${nOf(rows, 'term row', 'term rows')} not judged`);
   // The full sentences a table row says when no target ACoS judges it: search-terms.js r.hold (as the verdict's reason, and
   // as the next step "Hold · …"), and STA_NOTGT, with what follows it, on N-Gram and Placement.
-  const NOT_JUDGED = [/^No unit cost: profit not judged$/, /^Hold · No unit cost: profit not judged$/, /^Has orders · not judged \(no target\)/];
+  const NOT_JUDGED = [/^No target ACoS: profit not judged$/, /^Hold · No target ACoS: profit not judged$/, /^Has orders · not judged \(no target\)/];
   const isNotJudged = t => NOT_JUDGED.some(re => re.test(String(t || '').replace(/\s+/g, ' ').trim()));
   // The Overview's freshness message ("Up to date — nightly run of …"): the dot says it. Its other messages stay on the page.
   const isNightlyMsg = t => /^(Up to date — nightly run of |Brought in nightly run of |Nothing new from last night's run)/.test(String(t || '').trim());
@@ -958,7 +958,7 @@
    * Three things never leave the page: an error, a message while the page loads, and a button inside a note (a card's "Plan a
    * deal →" stays where it was, without the sentence before it). */
   const BAD = '.sta-bad, .err';
-  const SAID = /^No unit costs and no target ACoS[^.:]*: see the warning at the top\.$/;   // the target line under the bar says it (5.)
+  const SAID = /^No target ACoS[^.:]*: see the warning at the top\.$/;   // the target line under the bar says it (5.)
   const selOf = x => (Array.isArray(x) ? x[0] : x);
   const nowSels = t => (PAGES[t] || {}).now || [];
   const stays = el => el.matches('.err') || isBusyMsg(words(el)) || isBadMsg(words(el)) || !!q('.sta-stat.is-bad, [data-staretry]', el);

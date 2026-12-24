@@ -59,7 +59,7 @@ function app(o) {
       navigator: { userAgent: '', userAgentData: { platform: 'Windows', brands: [{ brand: 'Google Chrome', version: '158' }] } }, CSS: { escape: s => s }, MutationObserver: function () { this.observe = () => {}; },
       adBrands: () => o.brands || ['SP', 'CPC'], tBrands: () => o.brands || ['SP', 'CPC'], BRAND_NAME: { SP: 'Ridhi', CPC: 'Cotton Print Club' }, ME: Object.assign({ email: 'asha.verma@example.com', admin: true, tabs: [] }, o.me || {}),
       TABS: ['trends', 'st'], TAB_TITLE: { trends: 'Advertising · Overview', st: 'Advertising · Search Term Analysis', camp: 'Advertising · Campaigns', invguard: 'Advertising · Inventory Guard', lerr: 'Listing Errors', ngram: 'N-Gram', plc: 'Placement' }, TAB_INHERIT: {}, TAB_OK: () => true, TAB_NOW: 'today',
-      PF_MODEL: { oh: 0, sal: 0, ref: 15, fba: 0, ret: 0 }, COST: {}, COST_AT: '', pfCostOf: () => null, loadCosts: async () => {}, CP: { costErr: '', stock: {}, loaded: false }, cpLoadBasics: async () => {},
+      CP: { stock: {}, loaded: false }, cpLoadBasics: async () => {},
       HEALTH: { SP: { rows: [] }, CPC: { rows: [] } }, H_LOADED: true, PNAME: {}, IML: {}, AMZ: { map: null, snapAt: {} }, API: { url: 'https://backend.example/exec', key: 'k' }, API_ERR: '',
       auth: { currentUser: { uid: 'u1', getIdToken: async () => 't' } }, db: {}, doc: ref, collection: ref,
       getDoc: async r => { reads.push(r.path); return snap(r.path); }, getDocs: async () => { throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); },

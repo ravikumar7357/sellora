@@ -11,12 +11,9 @@
  *   both     { v: the version of the page's code that made it (niteV), when: ms, just before its figures were read, at: in words, tg: the targets
  *            it was judged by (atgKey), b: { … } }
  *   today    b: { ALL | SP | CPC: { day, data, from, to, na, u, s, stake, list } } as history/adstoday keeps it (tdyBrief): one for each pick of the
- *            page; a pick is left out when one of its brands had no ad figures that night. u: 1 when unit costs are saved, so that it was made with
- *            them: an account that may not see them does not open on it (tdyKept, for the list a visit kept as well), its count in the menu apart.
+ *            page; a pick is left out when one of its brands had no ad figures that night. u: 0 (no unit cost is gone by, ads/today.js).
  *            s: 1 when it was made with the FBA stock (the server always has it): the same for an account that may not read the stock
- *   words    b: { SP | CPC: { from, to, n: words with an order, box: { ready, find, test, win, own: { n, s } }, words: [[ … NITE_W ]], u: 1 when unit
- *            costs were gone by } }. UNIT COSTS STAY WITH WHO MAY SEE THEM: a target ACoS that comes from one is not in the list (0; its start bid
- *            comes with the figures), and an account without that right, whose own list goes by other targets, is not shown such a brand's words
+ *   words    b: { SP | CPC: { from, to, n: words with an order, box: { ready, find, test, win, own: { n, s } }, words: [[ … NITE_W ]] } }
  * USED ONLY when it was made by this same version of the page, with the targets saved now, in the last NITE_H hours, and reads as it should.
  * Otherwise the page does as before.
  *
@@ -67,15 +64,14 @@ function niteTodayOf(pick) {
   const T = tdyMake(), H = TDY.H;
   if (H.wait) throw new Error('a source of the checks did not arrive');
   if (H.gone.length) return null;
-  return { day: sdToday(), data: H.at || '', from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na: H.na.length, u: ST.costs ? 1 : 0, s: ADSH.stockReady(), stake: Math.round(T.stake), list: tdyBrief(T) };
+  return { day: sdToday(), data: H.at || '', from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na: H.na.length, u: 0, s: ADSH.stockReady(), stake: Math.round(T.stake), list: tdyBrief(T) };
 }
 // One brand's boxes and ready words; null when it had no search terms or Amazon's list of keywords could not be read (Win would miss words).
 function niteWordsOf(M, b) {
   const H = M.S.have[b] || {}, all = M.words.filter(w => w.brand === b);
   if (!H.terms || !M.run[b] || M.stale[b]) return null;
-  const cost = w => (M.tgtOf(b, w.pk) || {}).src === 'cost';
-  return { from: H.from || '', to: H.to || '', n: all.length, box: cbBoxes(all), u: all.some(cost) ? 1 : 0,
-    words: all.filter(w => !w.why).map(w => { const x = Object.assign({}, w, { offx: w.offx ? 1 : 0, tgt: cost(w) ? 0 : w.tgt, name: cbName(M, b, w.pk) }); return NITE_W.map(k => x[k]); }) };
+  return { from: H.from || '', to: H.to || '', n: all.length, box: cbBoxes(all),
+    words: all.filter(w => !w.why).map(w => { const x = Object.assign({}, w, { offx: w.offx ? 1 : 0, name: cbName(M, b, w.pk) }); return NITE_W.map(k => x[k]); }) };
 }
 
 /* ---------- reading them ---------- */
@@ -117,7 +113,6 @@ const niteMay = pick => { const bs = adBrands(); return pick === 'ALL' ? bs.leng
 /** Today's list of a brand pick ('ALL', 'SP', 'CPC') in the shape of history/adstoday, or null. */
 function niteToday(pick, any) {
   const d = NITE.today.d, x = niteOk('today', any) && niteMay(pick) ? d.b[pick] : null;
-  if (x && x.u !== 0 && !any && !tdyCosts()) return null;
   if (x && x.s !== 0 && !any && !tdyStock()) return null;      // made with the FBA stock: its own list has no stock checks, and it may not see what they say
   if (!x || !Array.isArray(x.list) || !Number.isFinite(x.stake) || x.list.some(a => !a || !TDY_KINDS[a.i] || !(a.n > 0) || !Number.isFinite(a.v))) return null;
   return Object.assign({}, x, { when: d.when, tg: d.tg, night: 1 });
@@ -132,7 +127,6 @@ function niteWords(brands, taken) {
   NITE_BOX.forEach(k => { B[k] = { n: 0, s: 0 }; });
   for (const b of brands) {
     const x = d.b[b];
-    if (x.u && !tdyCosts()) return null;
     if (!Array.isArray(x.words) || !NITE_BOX.every(k => x.box && x.box[k] && Number.isFinite(x.box[k].n) && Number.isFinite(x.box[k].s))) return null;
     all += x.n || 0;
     NITE_BOX.forEach(k => { B[k].n += x.box[k].n; B[k].s += x.box[k].s; });
@@ -140,8 +134,7 @@ function niteWords(brands, taken) {
       if (!Array.isArray(a) || a.length !== NITE_W.length) return null;
       const w = { brand: b, why: '' };
       NITE_W.forEach((k, i) => { w[k] = a[i]; });
-      if (!(w.o > 0) || !(w.c > 0) || !Number.isFinite(w.sp) || !Number.isFinite(w.s) || !(w.tgt > 0 || (w.tgt === 0 && x.u)) || !Array.isArray(w.kinds)) return null;
-      if (!w.tgt) w.tgt = Infinity;      // its target comes with the figures: no start bid until then (cbBid)
+      if (!(w.o > 0) || !(w.c > 0) || !Number.isFinite(w.sp) || !Number.isFinite(w.s) || !(w.tgt > 0) || !Array.isArray(w.kinds)) return null;
       Object.assign(w, { k: b + '|' + w.key, acos: w.s > 0 ? Math.min(w.sp / w.s * 100, w.tgt) : null, cpc: w.sp / w.c, fams: new Map([[w.pk, { o: w.o }]]) });
       nm.set(b + '|' + w.pk, w.name);
       if (taken.has(w.k)) { B.ready.n--; B.ready.s -= w.s; } else words.push(w);

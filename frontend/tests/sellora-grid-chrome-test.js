@@ -57,7 +57,7 @@ const FIXTURE = `(() => {
     cp: { c1: [names.c1, 'ENABLED', 25, 'LEGACY_FOR_SALES', 20, 10, 10, 'MANUAL', '20260101'], c2: ['SP - Napkins - Auto', 'ENABLED', 15, 'LEGACY_FOR_SALES', 0, 0, 0, 'AUTO', '20260101'],
       c3: ['SP - Runner - Phrase', 'PAUSED', 10, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', '20260101'] },
     ag: { a1: ['c1', 'Runner broad', 0.75, 'ENABLED'], a2: ['c2', 'Napkins auto', 0.5, 'PAUSED'], a3: ['c3', 'Runner phrase', 0.5, 'ENABLED'] } } } };
-  ST.loaded = true; ST.extra = true; ST.costs = false;
+  ST.loaded = true; ST.extra = true;
   const fresh = { ok: true, at: nowIst(), err: {} };
   ST.src = { srchTerm: fresh, targeting: fresh, adGroup: fresh, adEntities: fresh, stSettled: fresh, tgtSettled: fresh, plcSettled: fresh };
   STS.SP = Object.assign({}, STA_SET_DEF.SP, { fallbackTgt: 30, fallbackBe: 45 });

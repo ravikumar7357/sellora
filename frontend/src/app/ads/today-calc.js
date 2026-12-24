@@ -54,7 +54,7 @@ const TDY_KINDS = {
   plcDown: { g: 'down', w: 'Reduce', ic: 'down', kind: 'waste', file: 1, t: n => `Lower ${tdyN(n, 'placement')}`, s: 'Above break-even, or no order', l: 'above break-even, 30 days',
     tags: () => [['Above break-even', 'bad']], go: b => ['plc', { act: 'lower', brand: b }] },
   combine: { g: 'join', w: 'Consolidate', ic: 'join', kind: 'waste', file: 1, t: n => `Consolidate ${tdyN(n, 'search term')}`, s: 'One product bids on them more than once', l: 'overlap cost, 30 days',
-    tags: X => [['Bid on more than once', 'bad']].concat(X.prov ? [[`No unit cost for ${X.prov}`, '']] : []), go: b => ['st', { view: 'paths', brand: b }] },
+    tags: X => [['Bid on more than once', 'bad']].concat(X.prov ? [[`No target ACoS for ${X.prov}`, '']] : []), go: b => ['st', { view: 'paths', brand: b }] },
   oos: { g: 'down', w: 'Restock', ic: 'box', kind: 'plain', t: n => `Restock ${tdyN(n, 'SKU')}`, s: 'Out of stock, and their ads were selling', l: 'ad sales in 30 days',
     tags: () => [['Stock 0', 'bad']], go: b => ['invguard', { box: 'oos', brand: b }] },
   low: { g: 'down', w: 'Restock', ic: 'box', kind: 'plain', t: n => `Send stock for ${tdyN(n, 'SKU')}`, s: 'Running out in under 15 days', l: '',

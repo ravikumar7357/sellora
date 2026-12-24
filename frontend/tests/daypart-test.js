@@ -47,7 +47,7 @@ function app(o) {
       getDocs: async () => { throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); },
       setDoc: async () => { throw new Error('not expected'); }, deleteDoc: async () => {}, runTransaction: async () => { throw new Error('not expected'); }, onSnapshot: () => () => {},
       indexedDB: { open: () => { throw new Error('no IndexedDB here'); } }, baCall: async () => { throw new Error('nothing cached'); },
-      BRAND_NAME: { SP: 'Ridhi', CPC: 'CPC' }, PF_MODEL: { oh: 0, sal: 0 }, COST: {}, COST_AT: '', adBrands: () => ['SP', 'CPC'], tBrands: () => ['SP', 'CPC'],
+      BRAND_NAME: { SP: 'Ridhi', CPC: 'CPC' }, adBrands: () => ['SP', 'CPC'], tBrands: () => ['SP', 'CPC'],
     };
     STUBS.forEach(n => { if (!(n in base)) base[n] = stub(); });
     const ctx = vm.createContext(base);

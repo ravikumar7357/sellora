@@ -73,13 +73,13 @@ function plcMsg(t, bad) {
 }
 
 // Called when the tab opens: the nightly placement cache (chart, totals, spend with no orders) and everything the decisions read
-// (Search Term Analysis's load: the Ads backend's 7-day placement reports, Amazon's record, unit costs, the review list),
+// (Search Term Analysis's load: the Ads backend's 7-day placement reports, Amazon's record, the review list),
 // together, once; then draw both halves.
 async function ensurePlc() {
   if (typeof PLX_F !== 'undefined' && PLX_F) PLX_F.read();
   if (typeof staRangeAdopt === 'function') staRangeAdopt();
   if (!PLC.loaded || !(ST.loaded && ST.extra && ST.plcIn)) {
-    plcMsg('Loading the placements, Amazon\'s record of your campaigns, unit costs and the review list…');
+    plcMsg('Loading the placements, Amazon\'s record of your campaigns and the review list…');
     const one = PLC.loaded ? Promise.resolve() : baCall({ cache: 'placement' }).then(r => {
       PLC = { at: (r.data && r.data.at) || '', d: (r.data && r.data.d) || {}, loaded: true, err: '' };
     }).catch(e => {
