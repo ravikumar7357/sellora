@@ -40,8 +40,9 @@ const adsLoadShown = tab => !!ADL[tab];
 /* ---------- what can wait until the page is up (22 Dec 2026, Speed) ---------- */
 // Is the Advertising page on screen still reading what it shows? The loading screen, then what it draws after it: the Overview's
 // campaigns and suggestions, and the load Search Term Analysis, N-Gram, Campaigns, Placement and the Overview share.
-const adsBusy = () => adsLoadShown(TAB_NOW) || !!STA_LOADING || !!STA_SURE || (TAB_NOW === 'trends' && (!!T_BUSY || ADSX.busy() || ADSH.busy()))
-  || (TAB_NOW === 'today' && !!TDY.p);
+// A page that still waits for its code (ads/ads-code.js) has read nothing yet: busy.
+const adsBusy = () => (typeof adsCodeWaits === 'function' && adsCodeWaits(TAB_NOW)) || adsLoadShown(TAB_NOW) || !!STA_LOADING || !!STA_SURE
+  || (TAB_NOW === 'trends' && (!!T_BUSY || ADSX.busy() || ADSH.busy())) || (TAB_NOW === 'today' && !!TDY.p);
 // A promise for work the person is not waiting for: what every sign-in starts for the other screens (the listing sync, core/auth.js;
 // the Dashboard's figures, core/dashboard.js; the bell's fixes and tasks, listing/fix-status.js and sales/tasks.js) and the
 // Overview's fresh listing statuses. Kept when the Advertising page on screen has read what it shows, at once when another page is
@@ -78,6 +79,18 @@ function adlGhost(kind) {
 /* ---------- on, and its progress ---------- */
 // Steps made one after the other, from their names and how many are done: the next one is being read now.
 const adsLoadSteps = (names, done) => names.map((t, i) => ({ t, s: i < done ? 'done' : i === done ? 'now' : 'wait' }));
+// The card itself, from a page's words [title, line under it, outline]: the picture, the words, an empty bar and list of steps, and
+// the outline. adsLoadOn fills in the bar and the steps; ads/ads-code.js shows the card while a page waits for its code.
+function adlCard(T) {
+  const el = document.createElement('section');
+  el.className = 'adl';
+  el.setAttribute('aria-busy', 'true');
+  el.innerHTML = `<div class="adl-hero"><div class="adl-sky" aria-hidden="true"><i></i><i></i><i></i></div>${ADL_ART}<div class="adl-main">`
+    + `<div role="status"><h3 class="adl-t">${adlEsc(T[0])}</h3><p class="adl-s">${adlEsc(T[1])}</p></div>`
+    + '<div class="adl-pr"><div class="adl-bar" role="progressbar" aria-label="Loading"><i></i></div><span class="adl-n"></span></div>'
+    + `<ul class="adl-steps"></ul><p class="adl-note" role="status" hidden></p></div></div><div class="adl-ghost" aria-hidden="true">${adlGhost(T[2])}</div>`;
+  return el;
+}
 /** Show the page's loading card, or bring the one on screen up to date.
  *  steps: [{ t: words, s: 'done' | 'now' | 'wait' }] (none: one read); n, of: the reads in and all of them (default: the
  *  steps); note: words when a read is tried again; why: the last try's reason (its tip). */
@@ -89,15 +102,7 @@ function adsLoadOn(tab, o) {
   const bar = pane.querySelector(tab === 'ppcn' ? '.px-toolbar' : '.pk-controls');
   if (!bar) return;
   let el = ADL[tab];
-  if (!el) {
-    el = document.createElement('section');
-    el.className = 'adl';
-    el.setAttribute('aria-busy', 'true');
-    el.innerHTML = `<div class="adl-hero"><div class="adl-sky" aria-hidden="true"><i></i><i></i><i></i></div>${ADL_ART}<div class="adl-main">`
-      + `<div role="status"><h3 class="adl-t">${adlEsc(T[0])}</h3><p class="adl-s">${adlEsc(T[1])}</p></div>`
-      + '<div class="adl-pr"><div class="adl-bar" role="progressbar" aria-label="Loading"><i></i></div><span class="adl-n"></span></div>'
-      + `<ul class="adl-steps"></ul><p class="adl-note" role="status" hidden></p></div></div><div class="adl-ghost" aria-hidden="true">${adlGhost(T[2])}</div>`;
-  }
+  if (!el) el = adlCard(T);
   // --- the steps: the list is made once, then only their marks change (so a tick can move) ---
   const steps = o.steps || [], ul = el.querySelector('.adl-steps'), sig = steps.map(x => x.t).join('|');
   if (el.__adlSig !== sig) { el.__adlSig = sig; ul.innerHTML = steps.map(x => `<li><i aria-hidden="true"></i>${adlEsc(x.t)}</li>`).join(''); }

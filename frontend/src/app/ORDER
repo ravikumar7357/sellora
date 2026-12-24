@@ -86,6 +86,7 @@ sales/sales-dashboard.js
 sales/live-yoy.js
 ads/ads-numbers.js
 ads/ads-loading.js
+ads/ads-code.js
 ads/ads-leave.js
 ads/ads-dates.js
 ads/first-screens.js

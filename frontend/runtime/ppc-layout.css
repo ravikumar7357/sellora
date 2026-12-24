@@ -212,6 +212,11 @@ html.sx-on .sx-skel{position:relative;display:inline-block;min-width:3.2em;borde
 html.sx-on .sx-skel *{visibility:hidden}
 @keyframes sx-shine{from{background-position:100% 0}to{background-position:0 0}}
 @media (prefers-reduced-motion:reduce){html.sx-on .sx-skel,html.sx-on .sx-dot,html.sx-on .sx-drawer{animation:none}}
+/* 8b. A page that waits for its code (24 Dec 2026; src/app/ads/ads-code.js). The loading card stood in the page's place while
+ * the code was on its way, so the loader's own card does not fade in a second time when the page opens; and the card that
+ * says the code could not be loaded has one button, tall enough for a finger on a phone. */
+html.sx-on .adc-swap .adl{animation:none}
+@media (max-width:760px){html.sx-on .adc-fail .pk-state-acts button{min-height:44px;padding-inline:18px}}
 
 /* ================================================================ Product Performance: its own bar, made slim (nothing of it is moved) */
 /* the bar itself looks like every page's slim bar (12.): one height, one padding, one border */

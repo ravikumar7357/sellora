@@ -19,12 +19,17 @@
  * It also writes the page's few "/…" addresses without the leading "/" (ROOT_PATHS below), so they work under /sellora/.
  * And it lays Sellora's PPC layout over the Advertising pages (runtime/ppc-layout.css + .js, just before the switch; see
  * layoutParts below): how those pages look, never what they work out.
+ * THE FILES THAT COME LATER (24 Dec 2026; not with --plain): the files src/app/LATER names are left out of the page and joined
+ * into public/sellora-later-<fingerprint>.js, which the page fetches and runs when the first Advertising page opens
+ * (scripts/later.js says how the one scope stays one scope; src/app/ads/ads-code.js does the fetching). An empty LATER, or
+ * assemble({ later: false }), puts every file in the page as before.
  *
  * Not supported here (Pricing-App's ORDER uses none of them today; this stops loudly if it ever does): "@shared/" and
  * "@meera/" entries, and .ts files. */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { nightVersion } = require('./night-version.js');
+const LATER = require('./later.js');   // used when called: later.js asks for this file too
 
 const FRONT = path.join(__dirname, '..');
 const SRC = path.join(FRONT, 'src'), PUB = path.join(FRONT, 'public', 'index.html');
@@ -145,12 +150,29 @@ function relativePaths(out) {
   return out;
 }
 
-function assemble({ plain = false, src = SRC, front = FRONT } = {}) {
+/* The files that come later (scripts/later.js): which they are, and the file made of them. Nothing with --plain or later: false. */
+function laterOf({ plain = false, src = SRC, later = true } = {}) {
+  const all = appFiles(src), names = plain || !later ? [] : LATER.laterFiles(src, all);
+  return { all, names, chunk: names.length ? LATER.laterChunk(joinApp(names, src), names) : null };
+}
+/* The later file must be where the page looks for it: beside public/index.html. The name carries the fingerprint of what is in
+ * it, so writing it twice is the same file, and a file of another build is never touched here (the build's own run clears them). */
+function laterPut(chunk, front = FRONT) {
+  const dir = path.join(front, 'public'), f = path.join(dir, chunk.file);
+  if (!fs.existsSync(dir) || (fs.existsSync(f) && fs.readFileSync(f, 'utf8') === chunk.text)) return;
+  const tmp = f + '.' + process.pid + '.tmp';
+  fs.writeFileSync(tmp, chunk.text);
+  fs.renameSync(tmp, f);
+}
+
+function assemble({ plain = false, src = SRC, front = FRONT, later = true } = {}) {
   const shell = fs.readFileSync(path.join(src, 'index.html'), 'utf8');
-  const files = appFiles(src);
+  const L = laterOf({ plain, src, later });
+  const files = L.chunk ? L.all.filter(f => !L.names.includes(f)) : L.all;   // the files in the page
+  if (L.chunk) laterPut(L.chunk, front);   // whoever serves this page from public/ (the test servers do) finds its later file there
   const parts = {
     'styles.css': () => fs.readFileSync(path.join(src, 'styles.css'), 'utf8'),
-    'app/': () => joinApp(files, src) + (plain ? '' : LAYOUT_HOOK),
+    'app/': () => joinApp(files, src) + (L.chunk ? L.chunk.section : '') + (plain ? '' : LAYOUT_HOOK),
   };
   let seen = 0;
   let out = shell.replace(/^<!--@include ([^>]+?)-->\r?\n/gm, (m, name) => {
@@ -174,15 +196,25 @@ function assemble({ plain = false, src = SRC, front = FRONT } = {}) {
 if (require.main === module) {
   // no process.exit() right after the write: on a pipe it cut the 7 MB page off at 64 KB
   if (process.argv.includes('--plain')) { process.stdout.write(assemble({ plain: true })); return; }
-  const out = assemble();
-  const cur = fs.existsSync(PUB) ? fs.readFileSync(PUB, 'utf8') : '';
-  if (process.argv.includes('--check')) {
-    if (cur === out) { console.log('public/index.html is what src/ + config/ make'); process.exit(0); }
-    console.error('public/index.html is NOT what src/ + config/ make — run: node scripts/assemble.js');
+  const check = process.argv.includes('--check');
+  const { chunk } = laterOf();
+  const dir = path.dirname(PUB), lf = chunk ? path.join(dir, chunk.file) : '';
+  // the later files of other builds (the name carries the fingerprint, so an old one is never asked for again)
+  const stale = () => (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter(f => /^sellora-later-[0-9a-f]+\.js$/.test(f) && (!chunk || f !== chunk.file));
+  if (check) {
+    const cur = fs.existsSync(PUB) ? fs.readFileSync(PUB, 'utf8') : '';
+    const laterOk = !chunk || (fs.existsSync(lf) && fs.readFileSync(lf, 'utf8') === chunk.text);   // read before assemble() could put it there
+    const out = assemble();
+    if (cur === out && laterOk && !stale().length) { console.log('public/index.html is what src/ + config/ make' + (chunk ? ', and so is public/' + chunk.file : '')); process.exit(0); }
+    console.error('public/index.html' + (chunk ? ' or public/' + chunk.file : '') + ' is NOT what src/ + config/ make — run: node scripts/assemble.js');
     process.exit(1);
   }
-  fs.mkdirSync(path.dirname(PUB), { recursive: true });
+  const out = assemble();
+  fs.mkdirSync(dir, { recursive: true });
+  stale().forEach(f => fs.rmSync(path.join(dir, f)));
+  if (chunk) laterPut(chunk);
   fs.writeFileSync(PUB, out);
   console.log(`public/index.html assembled from src/ (${(Buffer.byteLength(out) / 1024).toFixed(0)} KB, sha256 ${sha(out).slice(0, 16)})`);
+  if (chunk) console.log(`public/${chunk.file}: ${laterOf().names.length} files that come later (${(Buffer.byteLength(chunk.text) / 1024).toFixed(0)} KB)`);
 }
-module.exports = { assemble, appFiles, ROOT_PATHS, LAYOUT_HOOK };
+module.exports = { assemble, appFiles, joinApp, laterOf, ROOT_PATHS, LAYOUT_HOOK };
