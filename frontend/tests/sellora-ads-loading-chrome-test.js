@@ -159,7 +159,12 @@ let H = null;
   MODE.fail = false;
 
   console.log('== 4. the look ==');
-  await fresh(() => 60000, 0);
+  await fresh(null, 0);
+  // The Advertising pages' code first (ads/ads-code.js; 24 Dec 2026). From here on no backend answer comes, and this test's
+  // server speaks HTTP/1.1: the browser keeps six calls open at a time, so the code file would wait in line behind six that
+  // hang. (The live site's front door speaks HTTP/2, where nothing waits in line.) This part is about the page's own loading screen.
+  await H.Hm(`typeof adsCodeLoad === 'function' ? adsCodeLoad().then(() => true) : true`);
+  MODE.wait = () => 60000;
   await go('ngram');
   await until(`!!document.querySelector('#paneNgram .adl')`, 4000, 'the loading screen');
   await sleep(700);
