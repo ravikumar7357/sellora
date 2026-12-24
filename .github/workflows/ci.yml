@@ -8,16 +8,11 @@ jobs:
   pics:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        how: [helper, old]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: node frontend/scripts/assemble.js
-      - run: node probe.cjs
-        env:
-          HOW: ${{ matrix.how }}
+      - run: node frontend/tests/sellora-ads-brand-lock-chrome-test.js
+      - run: node frontend/tests/sellora-settings-chrome-test.js
