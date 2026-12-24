@@ -11,6 +11,7 @@
 | `scripts/sync-from-pricing-app.js` | Switched off 16 Dec 2026: a plain run refuses. `--check` lists what Pricing-App changed since the last copy (for copying a fix by hand); `--copy` (only if both agreed) never overwrites our work (below) | Yes |
 | `SYNCED-FROM.txt`, `SYNCED-FILES.json` | The ridhi-apps commit last copied, and a fingerprint of each file as copied then | Only through the sync |
 | `scripts/assemble.js` | This page's own build. A port of the current join, with no dependency on Replenish-App | Yes |
+| `scripts/later.js`, `src/app/LATER` | The files that are not in the page when it opens: one file beside it, fetched when the first Advertising page opens (below) | Yes |
 | `scripts/run-tests.js` | Runs every suite and summarises | Yes |
 | `scripts/serve.js` | Serves `public/` on :8081 without Docker | Yes |
 | `nginx.conf`, `Dockerfile` | Serves `public/` the way Firebase Hosting does today, as a non-root user | Yes |
@@ -296,6 +297,31 @@ with the reason, once the page is edited here, which is expected since 16 Dec 20
 before `</head>` (config + switch). With every route on `"apps-script"`, that script hands every request to the
 browser's own fetch with the same arguments, so the page behaves exactly as today. It also adds the PPC layout (below):
 how the Advertising pages look, not what they do.
+
+## The files that come later (24 Dec 2026)
+
+All of Sellora is one page, and every screen's code used to come with it. Now the files named in `src/app/LATER` (24 of
+Advertising's files, about 1 MB of the page's 9) are left out of the page. The build joins them into one file beside it,
+`public/sellora-later-<fingerprint>.js` (not in git, like `public/index.html`), and the page fetches and runs it the first
+time a page of the Advertising menu is opened. Somebody who only works in Sales, Listing or Reimbursement never fetches it.
+
+| Piece | What it does |
+|---|---|
+| `src/app/LATER` | The list. A file may be on it when nothing outside the Advertising pages needs it, no file that stays uses its names while the page is being set up, and what its own top-level lines do can wait until the first Advertising page opens (the file's header says it in full). **To put every file back in the page: empty the list.** Nothing else changes |
+| `scripts/later.js` | Makes the later file. The app stays **one scope**: the page declares every top-level name of the later files, empty (`var a, b;`), and runs the later file's text inside its own module (`sxLaterRun`, a direct `eval`: the only way in, since a module's names cannot be seen from outside it, and the server's build, `vendor/erp-data/build.js`, swaps the Firestore functions inside the module). A later file's top-level `const` / `let` / `var` lose their keyword, so each name is one variable, on the same line and column as in the source. The parser is Node's own (`node --expose-internals`, as `tests/global-names-test.js`): nothing to install |
+| `src/app/ads/ads-code.js` | Fetches it once and runs it once. `showTab` (`core/nav.js`, one line) asks `adsCodeWait` before it calls a page's loader. **Until the file is in, the page is not open:** its pane is hidden again and the loading card with the page's own words stands in its place, so nothing on the page can be pressed and no file that stays draws into it (they all ask the pane's `hide` class). Then `showTab` runs again for the page on screen. No answer from the server: "Try again". Another version's file, or none (a newer Sellora went live while the tab was open; the file's first line is its fingerprint): "A new version of Sellora is ready", "Update now". It is never run twice |
+| `tests/sellora-later-test.js` | The build (the page and the later file together are the whole app, line for line), **the border** (no file outside `src/app/ads/` uses a later name; none is used while the page is set up; what the other modules can reach uses none: the few listed exceptions carry their reason), one scope (a made-up app, whole and split, answers the same), and the loader with made-up answers. When it fails after a change it names the file, the name and the place: put the use behind the page's opening, or take the file out of `LATER` |
+| `tests/sellora-later-chrome-test.js` | In a real browser: nothing fetched outside Advertising; fetched once by the first Advertising page; on a slow connection the page stays closed under its loading card, also with another page picked meanwhile; the two failure cards, light and dark, on a computer and a phone |
+
+What stays in the page on purpose: the Advertising files that Sales, Listing, Reimbursement or the page kit use
+(`search-terms.js`, `ppc-new.js`, `ppc-organic.js`, `ppc-history.js`, `account-trends.js`, the deal files, `ads-numbers.js`,
+`ads-dates.js`), the two that add their own tab (`today.js`, `builder.js`) with what they need at page start, and the three
+that show and load the rest. Moving the shared pieces of the first group into files of their own would let those big files
+wait too (about 0.8 MB more).
+
+Whoever serves the page serves the later file from the same folder: nginx and `scripts/serve.js` serve everything in
+`public/`, the Docker build makes both, and `assemble()` itself puts the file in `public/` when a test server asks for the
+page. `node scripts/assemble.js --check` checks both and fails on a later file left over from another build.
 
 ## The PPC layout (the Advertising pages)
 

@@ -217,6 +217,8 @@ function showTab(which) {
   if (NARROW()) setNavOpen(false, false);
   // the trail over the title, the pill gliding to the screen picked, the cards rising into view (core/sidebar.js, core/reveal.js)
   if (typeof sbAfterShow === 'function') sbAfterShow(which, prev);
+  // An Advertising page whose code is still on its way: its loader runs when the code is in (ads/ads-code.js; 24 Dec 2026)
+  if (typeof adsCodeWait === 'function' && adsCodeWait(which)) return;
   // --- the screen's own loader: each ensure… lives in that screen's file and loads it on the first visit ---
   if (which === 'dash') ensureDash();     // the Dashboard: what the other screens already hold, no Amazon call
   if (which === 'kw') loadNiches();       // lazy-load the niche list the first time

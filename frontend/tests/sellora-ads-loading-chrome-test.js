@@ -61,7 +61,8 @@ let H = null;
       now: a ? Number(a.querySelector('.adl-bar').getAttribute('aria-valuenow')) : null, done: a ? a.querySelectorAll('.adl-steps .is-done').length : 0,
       bad: at < 0 ? '' : said.slice(Math.max(0, at - 80), at + 80), text: said.slice(0, 1500),
       blocks: [...p.querySelectorAll('${BLOCKS}')].filter(e => seen(e) && !e.closest('.adl, .pk-controls, .px-toolbar, .sx-drawer, .sx-bar, #dpCal')).map(e => e.id || e.className).slice(0, 6) }; })()`);
-  const gone = t => until(`!document.querySelector('#${paneOf(t)} .adl')`, 20000, t + ' loaded');
+  // (the page on screen: the first Advertising page of a session is closed until its code is in, ads/ads-code.js; 24 Dec 2026)
+  const gone = t => until(`!document.getElementById('${paneOf(t)}').classList.contains('hide') && !document.querySelector('#${paneOf(t)} .adl')`, 20000, t + ' loaded');
 
   console.log('== 1. every Advertising page: the loading screen while it reads, its own blocks after ==');
   const titles = new Set();
@@ -92,6 +93,7 @@ let H = null;
         if (a) { window.__seen.on++; const n = Number(a.querySelector('.adl-bar').getAttribute('aria-valuenow')); if (window.__seen.n[window.__seen.n.length - 1] !== n) window.__seen.n.push(n); } };
       new MutationObserver(look).observe(p, { subtree: true, childList: true, attributes: true, characterData: true }); })()`);
     await go(t);
+    await until(`(() => { const a = document.querySelector('#${paneOf(t)} .adl'); return !!a && a.getClientRects().length > 0; })()`, 6000, t + ' loading screen').catch(() => { /* said below: seen.on */ });
     await gone(t);
     await sleep(300);
     const seen = await ev('window.__seen');
