@@ -661,11 +661,33 @@ makes the test picture bucket `listing-images-test`.
 
 **0021 waits for switch day** ("Live vs Last Year" above). A later number does not need it: run 0022 and 0023 without it.
 
-**A login that can only read** (0023, `sellora_reader`): for looking things up and checking figures by hand. It reads every
-table of the schema `sellora`, changes nothing, and sees no other schema's tables. Only Vishesh sets its password, in
-Supabase; it is never in a file, a log or a message. How to set it, how to sign in and how to take the login out again are
-at the top and the end of the file. When the file has run, it shows a small table: what the login can read and change, next
-to what it should say.
+**A login that can only read** (0023, `sellora_reader`): for looking things up and checking figures by hand. It changes
+nothing. It reads every table of the schema `sellora`, so also the team's email addresses (who may save, who changed or
+asked what). When the file has run, it shows a small table: what the login can read and change, next to what it should say.
+Use the login only when every line says what it should. How to sign in and how to take it out again are in the file.
+
+Only Vishesh sets its password, and the password never goes into a file, a message or the SQL editor: the database keeps the
+text of what was typed there. Supabase gets a hash instead, as psql's `\password` does it. On a Windows PC without psql,
+paste this into PowerShell. It makes a password, shows it once, and puts the line for the SQL editor on the clipboard:
+
+```powershell
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$raw = New-Object byte[] 24; $rng.GetBytes($raw)
+$salt = New-Object byte[] 16; $rng.GetBytes($salt)
+$pass = [BitConverter]::ToString($raw).Replace('-', '').ToLower()
+$utf8 = [Text.Encoding]::UTF8
+$key = New-Object Security.Cryptography.Rfc2898DeriveBytes($utf8.GetBytes($pass), $salt, 4096, [Security.Cryptography.HashAlgorithmName]::SHA256)
+$mac = New-Object Security.Cryptography.HMACSHA256
+$mac.Key = $key.GetBytes(32)
+$stored = [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash($mac.ComputeHash($utf8.GetBytes('Client Key'))))
+$server = [Convert]::ToBase64String($mac.ComputeHash($utf8.GetBytes('Server Key')))
+$hash = 'SCRAM-SHA-256$4096:' + [Convert]::ToBase64String($salt) + '$' + $stored + ':' + $server
+Set-Clipboard "alter role sellora_reader password '$hash';"
+"Password: $pass"
+```
+
+Save the password in a password manager, paste the clipboard into a new query of the SQL editor and run it, then close the
+PowerShell window. The same steps change the password later.
 
 Run `supabase/migrations/0001_foundation.sql` in the Supabase SQL editor. It can be run again safely, and it does not
 touch Sellora-Backend's tables. Backups use Supabase's own, plus the nightly Drive backup that runs today.
