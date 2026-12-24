@@ -598,6 +598,13 @@ on new Sellora, and a call with only the publishable key answers "permission den
   `update sellora.job_runs set status = 'failed', finished_at = now(), error = 'crashed: closed by hand' where id = <id>;`
   — the next trim then treats it like any finished row.
 
+## Something is wrong with a switched route
+
+1. Switch it back: delete its line in `frontend/config/backend.js`, then build and deploy the page. Apps Script answers
+   again at once.
+2. Then look, on the droplet: the backend log (JSON lines; request lines carry query names, never values) and
+   `sellora parity <route> …` (`sellora logs backend 500` shows the log).
+
 ## The server's logs (24 Dec 2026)
 
 **Every deploy makes new containers, and Docker deletes a container's log together with the container.** So `deploy-sellora.sh` packs both logs into
@@ -636,13 +643,6 @@ sudo ls -lh /opt/sellora/logs
 
 `df` must show at least 3 GB under "Avail". `diff` shows what will change: if it shows anything besides the known changes of the file, stop and ask. The
 deploy ends with `deployed …`, and the last line lists two files. To go back: put the two `.before` files in place and run the deploy line again.
-
-## Something is wrong with a switched route
-
-1. Switch it back: delete its line in `frontend/config/backend.js`, then build and deploy the page. Apps Script answers
-   again at once.
-2. Then look, on the droplet: the backend log (JSON lines; request lines carry query names, never values) and
-   `sellora parity <route> …` (`sellora logs backend 500` shows the log).
 
 ## Secrets — names only (values never in git, chat or logs)
 
