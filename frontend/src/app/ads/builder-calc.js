@@ -161,8 +161,9 @@ function cbProducts(words) {
 }
 
 /* ---------- a build: one product's campaigns ---------- */
-// The bid a word starts with.
+// The bid a word starts with; null while its target is not known (Infinity: the night's words, ads/night-list.js).
 function cbBid(w, tgt) {
+  if (tgt === Infinity) return null;
   const up = (w.cpc || 0) * (1 + CBC.STEP), cap = w.acos > 0 ? w.cpc * tgt / w.acos : up;
   return Math.max(STA.MIN_BID, cbCents(Math.min(up, cap)));
 }

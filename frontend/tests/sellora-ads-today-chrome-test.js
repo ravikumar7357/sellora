@@ -99,10 +99,10 @@ let H = null;
   await H.signedIn();
   await until(`!!document.querySelector('#tdyMain [data-tdyn]')`, 8000, 'the kept list').catch(() => { /* said below */ });
   const early = await see();
-  ok('opened while the figures are still being read: the kept list at once, its buttons waiting, and the page says which list it is', early.n === p.n && await ev(`!!document.querySelector('#tdyMain [data-tdyoff][disabled]')`) && /This is the list of \d+ \w+/.test(await ev(`document.getElementById('tdyMsg').textContent`)), early);
+  ok('opened while the figures are still being read: the kept list at once, its buttons waiting, and the page says which list it is', early.n === p.n && await ev(`!!document.querySelector('#tdyMain [data-tdyoff][disabled]')`) && /This is the list of \d+ \w+/.test(await ev(`(document.querySelector('#tdyMain .tdy-wait') || {}).textContent || ''`)), early);
   MODE.wait = null;
   await ready();
-  ok('…then the live one', (await see()).n === p.n && await ev(`document.getElementById('tdyMsg').getClientRects().length === 0`));
+  ok('…then the live one', (await see()).n === p.n && await ev(`!document.querySelector('#tdyMain .tdy-wait')`));
 
   console.log('\n== AWAY: Snooze, Dismiss, Undo ==');
   const first = p.ids[0], second = p.ids[1];
