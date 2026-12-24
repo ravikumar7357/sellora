@@ -1,343 +1,45 @@
-# SELLORA — checks on every push and pull request, and every night. Deploys nothing.
-#   lint · typecheck · backend tests · backend build · frontend build + tests · ownership + infra checks · both Docker
-#   images build (with busybox wget for the health checks, and parity inside the backend image) · the shared droplet's
-#   compose file and front-door file pass `docker compose config` and `nginx -t`
-# deploy-test.yml deploys a push to main only after this workflow passed on that commit, and calls this whole workflow
-# first when it is started by hand (workflow_call), so nothing is deployed unless these checks pass.
-#
-# FAST (21 Dec 2026; docs/runbook.md "CI and test deploys"). It used to be one machine doing everything in a row (about 18
-# minutes, 16 of them the frontend suites). Now:
-#   1. "What to check" (plan) works out, in seconds, which parts this run needs. Each part has a FINGERPRINT: every file in
-#      the repository except the ones that part never reads (the lists in plan). When a part passes, it leaves a small note
-#      (an artifact named after its fingerprint, kept 7 days). A later run whose fingerprint for that part is the same, so
-#      exactly the same files, skips it. So a backend-only change skips the frontend tests and the reverse; a merge to main
-#      whose files are the ones a pull request's run just passed skips everything; a file in no list counts for every part.
-#      Never skipped: the nightly run (schedule) and a run started by hand (workflow_dispatch, and deploy-test's by-hand
-#      checks), which run everything. A push to a branch that has an open pull request skips everything: the pull request's
-#      own run checks the same code merged with main.
-#   2. The parts run side by side, each on its own machine: lint · backend · frontend tests in 6 shares of about 3 minutes
-#      (frontend/scripts/run-tests.js --shard) · docker.
-# The run's summary page lists each part: ran, or skipped and why (with the run that already passed those files).
-#
-# The frontend is a copy of today's Sellora (ridhi-apps/Pricing-App). Some copied tests read files that stay in ridhi-apps
-# (the Apps Script files, the database rules, its git history), so the frontend shares also check out ridhi-apps — it is
-# public — at the exact commit the copy was taken from (frontend/SYNCED-FROM.txt, line "commit <sha>").
-name: Sellora — CI
-
+name: Load on open, checks and pictures (never merged)
 on:
   push:
-  pull_request:
-  workflow_dispatch:
-  workflow_call:
-  schedule:
-    - cron: '30 21 * * *'   # 03:00 in India, every night: everything runs, nothing is skipped
-
-# github.workflow is the CALLER's name when deploy-test.yml calls this, so a deploy's checks never cancel (and are never
-# cancelled by) the CI run of the same push. A newer push cancels the older run of the same branch. The nightly run has a
-# group of its own, so it never cancels a push to main (that push's deploy waits for its CI).
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
-  cancel-in-progress: true
-
+    branches: ['tmp/do-not-merge-load-on-open-check']
 permissions:
   contents: read
-  actions: read          # plan: the notes earlier runs left (artifacts)
-  pull-requests: read    # plan: is a pull request open for this branch?
-
+concurrency:
+  group: load-on-open-check
+  cancel-in-progress: true
 jobs:
-  plan:
-    name: What to check
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      lint: ${{ steps.plan.outputs.lint }}
-      backend: ${{ steps.plan.outputs.backend }}
-      frontend: ${{ steps.plan.outputs.frontend }}
-      docker: ${{ steps.plan.outputs.docker }}
-      lint_key: ${{ steps.plan.outputs.lint_key }}
-      backend_key: ${{ steps.plan.outputs.backend_key }}
-      frontend_key: ${{ steps.plan.outputs.frontend_key }}
-      docker_key: ${{ steps.plan.outputs.docker_key }}
-      shards: ${{ steps.plan.outputs.shards }}
-      shard_count: ${{ steps.plan.outputs.shard_count }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Which parts this run needs
-        id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
-          SHARDS: 6   # the frontend suites run in this many shares, side by side
-        run: |
-          set -euo pipefail
-          # A part's fingerprint: every file in the repository (path, mode and content) except those matching NEVER (the
-          # files that part never reads), plus those matching ALSO among them. A file in no list counts for every part.
-          fingerprint() {
-            git -c core.quotePath=false ls-tree -r --full-tree HEAD \
-              | NEVER="$1" ALSO="$2" awk -F '\t' '!($2 ~ ENVIRON["NEVER"]) || (ENVIRON["ALSO"] != "" && $2 ~ ENVIRON["ALSO"])' \
-              | sha256sum | cut -c1-40
-          }
-          # lint, typecheck, the page build and the ownership/infra checks read the whole repository
-          lint_key=$(git rev-parse 'HEAD^{tree}')
-          # backend tests read every file but the copied page (backend/test/erp-readonly.test.ts walks the whole repository),
-          # and of the page only frontend/src/app/reimb/ (backend/test/reimb-standin.ts) and its list of files (frontend/src/app/ORDER: the
-          # timer `today` looks for it)
-          backend_key=$(fingerprint '^frontend/(src|public|tests)/' '^frontend/src/app/(reimb/|ORDER$)')
-          # frontend tests read frontend/ (and ridhi-apps at the commit in frontend/SYNCED-FROM.txt), the root files, and
-          # backend/package.json (tests/sellora-grid-test.js) and the three backend files that run the page's code at night
-          # (tests/ads-night-test.js runs the first and compares its lists with the other two)
-          frontend_key=$(fingerprint '^(backend|docs|tools|infra|supabase)/|^(README|CLAUDE)\.md$|^\.env\.example$|^\.github/scripts/|^\.github/workflows/deploy-(test|live)\.yml$' '^backend/(package\.json|src/modules/ads/timers/(page-run|today)\.ts|src/core/db/page-docs\.ts)$')
-          # the images, the compose and front-door files, and tools/infra-server.test.js: not the docs, tests or migrations
-          docker_key=$(fingerprint '^(docs|supabase)/|^(README|CLAUDE)\.md$|^backend/(test|apps-script)/|^frontend/tests/' '')
-
-          # → the id of a run in THIS repository (not a fork's) that left the note $1, still kept; nothing when none
-          passed_in() {
-            gh api -X GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$1" -f per_page=30 \
-              --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty' \
-              2>/dev/null || true
-          }
-
-          everything=''; pr=''
-          if [ "$EVENT" != push ] && [ "$EVENT" != pull_request ]; then
-            everything="run by $EVENT: everything runs"
-          elif [ "$EVENT" = push ] && [[ "$GITHUB_REF" == refs/heads/* ]] && [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]; then
-            pr=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" -f per_page=1 \
-              --jq '.[0].number // empty' 2>/dev/null || true)
-          fi
-
-          summary="| Part | This run | Why |\n|---|---|---|\n"
-          decide() {   # $1 part, $2 its title, then the notes it needs (all of them)
-            local part=$1 title=$2 run_id='' n
-            shift 2
-            if [ -n "$pr" ]; then
-              echo "$part=skip" >> "$GITHUB_OUTPUT"
-              summary+="| $title | skipped | pull request #$pr is open for this branch: its run checks this code merged with main |\n"
-              return
-            fi
-            if [ -z "$everything" ]; then
-              for n in "$@"; do run_id=$(passed_in "$n"); [ -n "$run_id" ] || break; done
-            fi
-            if [ -n "$run_id" ]; then
-              echo "$part=skip" >> "$GITHUB_OUTPUT"
-              summary+="| $title | skipped | these exact files already passed in [run $run_id]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id) |\n"
-            else
-              echo "$part=run" >> "$GITHUB_OUTPUT"
-              summary+="| $title | **runs** | ${everything:-no run in the last 7 days passed these exact files} |\n"
-            fi
-          }
-          frontend_notes=()
-          for i in $(seq 1 "$SHARDS"); do frontend_notes+=("ci-passed-frontend-$frontend_key-$i-of-$SHARDS"); done
-          decide lint 'Lint, types, page build, ownership' "ci-passed-lint-$lint_key"
-          decide backend 'Backend tests and build' "ci-passed-backend-$backend_key"
-          decide frontend "Frontend tests ($SHARDS shares)" "${frontend_notes[@]}"
-          decide docker 'Docker images and server files' "ci-passed-docker-$docker_key"
-          {
-            echo "lint_key=$lint_key"; echo "backend_key=$backend_key"; echo "frontend_key=$frontend_key"; echo "docker_key=$docker_key"
-            echo "shards=[$(seq -s, 1 "$SHARDS")]"; echo "shard_count=$SHARDS"
-          } >> "$GITHUB_OUTPUT"
-          printf '### What this run checks\n\n%b' "$summary" | tee -a "$GITHUB_STEP_SUMMARY"
-
-  lint:
-    name: Lint, types, page build, ownership
-    needs: plan
-    if: needs.plan.outputs.lint == 'run'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
-
-      - name: Install (exact versions from the lock files)
-        run: |
-          npm ci --no-audit --no-fund
-          npm ci --prefix backend --no-audit --no-fund
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck (TypeScript strict)
-        run: npm run typecheck
-
-      - name: Frontend build (src/ → public/index.html)
-        run: |
-          node frontend/scripts/assemble.js
-          node frontend/scripts/assemble.js --check
-
-      - name: Ownership check (every row of docs/ownership.md has an Owner) + the shared droplet's files (tools/*.test.js)
-        run: |
-          node tools/check-ownership.js
-          npm run test:ownership
-
-      - name: Leave a note that these exact files passed (a later run with the same files skips this part)
-        run: echo "lint passed in run $GITHUB_RUN_ID on $GITHUB_SHA" > "$RUNNER_TEMP/passed.txt"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ci-passed-lint-${{ needs.plan.outputs.lint_key }}
-          path: ${{ runner.temp }}/passed.txt
-          retention-days: 7
-          overwrite: true
-
-  backend:
-    name: Backend tests and build
-    needs: plan
-    if: needs.plan.outputs.backend == 'run'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
-
-      - name: Install (exact versions from the lock files)
-        run: |
-          npm ci --no-audit --no-fund
-          npm ci --prefix backend --no-audit --no-fund
-
-      - name: Backend tests
-        run: npm run test:backend
-
-      - name: Backend builds (TypeScript → dist/)
-        run: npm run build --prefix backend
-
-      - name: Leave a note that these exact files passed (a later run with the same files skips this part)
-        run: echo "backend passed in run $GITHUB_RUN_ID on $GITHUB_SHA" > "$RUNNER_TEMP/passed.txt"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ci-passed-backend-${{ needs.plan.outputs.backend_key }}
-          path: ${{ runner.temp }}/passed.txt
-          retention-days: 7
-          overwrite: true
-
-  frontend:
-    name: Frontend tests   # GitHub adds the share: "Frontend tests (1)" … "(6)"
-    needs: plan
-    if: needs.plan.outputs.frontend == 'run'
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
-      fail-fast: false   # every share reports its own result
+      fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
-    defaults:
-      run:
-        working-directory: sellora
+        include:
+          - { run: 'others.js 1/6', only: '' }
+          - { run: 'others.js 2/6', only: '' }
+          - { run: 'others.js 3/6', only: '' }
+          - { run: 'others.js 4/6', only: '' }
+          - { run: 'others.js 5/6', only: '' }
+          - { run: 'others.js 6/6', only: '' }
+          - { run: 'others.js 1/3', only: 'trends,ppcn,yoy,st,camp,cbuild,ngram,plc,daypart,budgets,ppch,deals,invguard,today' }
+          - { run: 'others.js 2/3', only: 'trends,ppcn,yoy,st,camp,cbuild,ngram,plc,daypart,budgets,ppch,deals,invguard,today' }
+          - { run: 'others.js 3/3', only: 'trends,ppcn,yoy,st,camp,cbuild,ngram,plc,daypart,budgets,ppch,deals,invguard,today' }
+          - { run: 'pics.js', only: '' }
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: sellora
-
-      - name: Which ridhi-apps commit the copy came from
-        id: src
-        run: echo "sha=$(sed -n 's/^commit //p' frontend/SYNCED-FROM.txt)" >> "$GITHUB_OUTPUT"
-
-      # next to this repo (…/ridhi-apps beside …/sellora), where the copied tests look for it; full history for git show
       - uses: actions/checkout@v4
         with:
-          repository: ravikumar7357/ridhi-apps
-          ref: ${{ steps.src.outputs.sha }}
-          path: ridhi-apps
-          fetch-depth: 0
-
-      # no npm install: the frontend suites use only Node's own modules (and Chrome, which the runner has)
+          ref: ca079f834f463edc261282887a65f7e7c92e60e7
+          path: main
+      - uses: actions/checkout@v4
+        with:
+          ref: 7e96415a55d2615f856de2f6d1d3025ef678a1d0
+          path: pr
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-
-      - name: Frontend build (src/ → public/index.html)
-        run: node frontend/scripts/assemble.js
-
-      - name: Frontend tests, share ${{ matrix.shard }} of ${{ needs.plan.outputs.shard_count }} (today's Sellora's suites, on the copy)
-        run: node frontend/scripts/run-tests.js --shard ${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}
-
-      - name: Leave a note that these exact files passed (a later run with the same files skips this part)
-        run: echo "frontend share ${{ matrix.shard }} passed in run $GITHUB_RUN_ID on $GITHUB_SHA" > "$RUNNER_TEMP/passed.txt"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ci-passed-frontend-${{ needs.plan.outputs.frontend_key }}-${{ matrix.shard }}-of-${{ needs.plan.outputs.shard_count }}
-          path: ${{ runner.temp }}/passed.txt
-          retention-days: 7
-          overwrite: true
-
-      # (Until 16 Dec a step here checked that frontend/ was an exact copy of ridhi-apps. Removed: new Sellora owns its
-      #  page now, so frontend/ is edited here. ridhi-apps is still checked out above, because some copied tests read
-      #  its Pricing-API/*.gs and rules files at the commit in frontend/SYNCED-FROM.txt.)
-
-  docker:
-    name: Docker images and server files
-    needs: plan
-    if: needs.plan.outputs.docker == 'run'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Backend image builds (with tools/parity.ts and the page's code inside)
-        run: docker build --build-context tools=tools --build-context page=frontend -t sellora-backend:ci backend
-      - name: Frontend image builds
-        run: docker build -t sellora-frontend:ci frontend
-      - name: Both images have busybox wget (the health checks use it), and the infra checks pass
-        run: INFRA_IMAGES="sellora-backend:ci sellora-frontend:ci" node --test tools/infra-server.test.js
-      - name: Parity runs inside the backend image (it loads and asks for a route)
-        run: |
-          out=$(docker run --rm sellora-backend:ci node parity/tools/parity.ts 2>&1 || true); echo "$out"
-          echo "$out" | grep -q 'Which route?'
-      - name: The page's own code runs inside the backend image, as the timer today starts it (made-up empty answers, no network, read only)
-        run: |
-          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true -m 1g sellora-backend:ci node -e "
-            import('/app/dist/modules/ads/timers/page-run.js').then(async m => { const dir = m.pageDir(), r = await m.runPage({ dir, answer: async (what, name) => (what === 'stock' ? JSON.stringify({ ok: true, brand: name, none: true }) : null) });
-              if (r.v !== m.pageVersion(dir) || Object.keys(r.today.b).length) throw new Error('not what it should be'); console.log('ran in ' + dir + ', version ' + r.v + ', ' + r.asked.length + ' reads, ' + r.ms + ' ms, ' + r.rss + ' MB'); }).catch(e => { console.error(e); process.exit(1); })"
-      - name: Both images hold the same version of the page's code (the page only uses lists made by its own version)
-        run: |
-          page=$(docker run --rm --entrypoint sh sellora-frontend:ci -c "grep -o \"SELLORA_NIGHT_V = '[0-9a-f]*'\" /usr/share/nginx/html/index.html" | cut -d"'" -f2)
-          back=$(docker run --rm sellora-backend:ci node -p "require('/app/page/scripts/night-version.js').nightVersion('/app/page')")
-          echo "page $page, backend $back"; [ -n "$page" ] && [ "$page" = "$back" ]
-      - name: The shared droplet's compose file is valid (a made-up tag and an empty .env)
-        run: |
-          d=$(mktemp -d); cp infra/server/docker-compose.yml "$d/"; touch "$d/.env"
-          IMAGE_TAG=test-0000000000000000000000000000000000000000 docker compose -f "$d/docker-compose.yml" config -q
-      - name: The front-door file passes nginx -t (a made-up certificate for its name; nothing else changed)
-        run: |
-          d=$(mktemp -d); mkdir -p "$d/conf.d" "$d/acme"
-          name=$(awk '$1 == "server_name" { sub(/;$/, "", $2); print $2; exit }' infra/server/front-door-sellora.conf)
-          mkdir -p "$d/le/live/$name"
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$name" \
-            -keyout "$d/le/live/$name/privkey.pem" -out "$d/le/live/$name/fullchain.pem" 2>/dev/null
-          cp infra/server/front-door-sellora.conf "$d/conf.d/sellora.conf"
-          docker run --rm -v "$d/conf.d:/etc/nginx/conf.d:ro" -v "$d/le:/etc/letsencrypt:ro" -v "$d/acme:/var/www/acme:ro" \
-            nginx:1.27-alpine nginx -t
-      - name: The two run together (compose), /health and the page answer
-        run: |
-          docker compose -f infra/docker-compose.yml config -q
-          docker compose -f infra/docker-compose.yml up -d --build
-          for i in $(seq 1 30); do curl -fsS http://localhost:3000/health > /tmp/h.json && break; sleep 2; done
-          cat /tmp/h.json; echo
-          grep -q '"ok":true' /tmp/h.json
-          curl -fsS http://localhost:8081/ | grep -q 'Sellora backend switch'
-          code=$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:3000/exec?lh=poll'); echo "unported route without a key → $code"
-          docker compose -f infra/docker-compose.yml down
-
-      - name: Leave a note that these exact files passed (a later run with the same files skips this part)
-        run: echo "docker passed in run $GITHUB_RUN_ID on $GITHUB_SHA" > "$RUNNER_TEMP/passed.txt"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ci-passed-docker-${{ needs.plan.outputs.docker_key }}
-          path: ${{ runner.temp }}/passed.txt
-          retention-days: 7
-          overwrite: true
+      - run: node frontend/tests/night/${{ matrix.run }}
+        env:
+          ONLY: ${{ matrix.only }}
+          PR_TREE: ${{ github.workspace }}/pr
+          MAIN_TREE: ${{ github.workspace }}/main
