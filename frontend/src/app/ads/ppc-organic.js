@@ -14,7 +14,7 @@
  * traffic report per brand per week. renderWeekly draws the grid (W_METRIC decides the cell), renderWeeklyKpis
  * the card, renderWeeklyRange the range report (wRangePlan picks the store by the dates), renderWeeklyAlerts the
  * falls with a worked-out cause (wCause), renderWeeklyLog the change log.
- * Main functions: wMsg, wWeekDone, wDaysIn, wLabel, wKeyOfDate, wWeeksList, loadWeekly, saveWeekly,
+ * Main functions: wMsg, wWeekDone, wDaysIn, wLabel, wKeyOfDate, wWeeksList, loadWeekly, saveWeekly, wKeep,
  * saveWeeklyLog, wClearFields, wNightly, wDefaultWeek, wSetDefaultRange, ensureWeekly, weeklyRefresh, wCollect,
  * wAwaitTrafficReport, wBuildLookups, wTitle, wParentOf, wRenderCheck, wAddCell, wRows, renderWeekly,
  * renderWeeklyKpis, wDayAdsReady, wDaysBetween, wRangePlan, renderWeeklyRange, renderWeeklyAlerts, wCause,
@@ -169,17 +169,24 @@ async function loadWeeklyLog() {
   } catch (e) { /* same */ }
 }
 // Write WEEKLY to Firestore: the rows in weeklyrows/n chunks of W_CHUNK ASINs, then audit/weekly.
+//
+// ONE SAVE AT A TIME, EACH OF ONE MOMENT (24 Dec 2026). Since the pages no longer wait while last night's figures are saved (wKeep, below),
+// another save can be asked for meanwhile (Refresh, an ad report that came in). So a save takes the store as it stands when it is asked for, as
+// text, and starts once the one before it is over, also when that one failed: two never write in between each other, and the newest is what stays.
+// audit/weekly goes LAST, and with it the stamps of the nightly caches that are in (nAt): a save cut off half way (the tab closed, no connection)
+// leaves the old stamps there, so the next opening folds the night in again and saves all of it.
+let W_SAVE_LAST = Promise.resolve();
 async function saveWeekly() {
   // --- the row chunks ---
   const asins = Object.keys(WEEKLY.rows);
-  const chunks = Math.ceil(asins.length / W_CHUNK) || 1;
+  const chunks = Math.ceil(asins.length / W_CHUNK) || 1, texts = [];
   for (let i = 0; i < chunks; i++) {
     const slice = {};
     asins.slice(i * W_CHUNK, (i + 1) * W_CHUNK).forEach(a => { slice[a] = WEEKLY.rows[a]; });
-    await setDoc(doc(db, 'weeklyrows', String(i)), { r: slice });
+    texts.push(JSON.stringify({ r: slice }));
   }
   // --- the one document ---
-  await setDoc(doc(db, 'audit', 'weekly'), {
+  const one = JSON.stringify({
     chunks,
     n: asins.length,
     weeks: WEEKLY.weeks,
@@ -191,8 +198,29 @@ async function saveWeekly() {
     adDone: WEEKLY.adDone,
     check: WEEKLY.check || null,
     by: ME.email,
-    saved: serverTimestamp(),
   });
+  // --- written in its turn ---
+  const mine = W_SAVE_LAST.then(async () => {
+    for (let i = 0; i < chunks; i++) await setDoc(doc(db, 'weeklyrows', String(i)), JSON.parse(texts[i]));
+    await setDoc(doc(db, 'audit', 'weekly'), Object.assign(JSON.parse(one), { saved: serverTimestamp() }));
+  });
+  W_SAVE_LAST = mine.catch(() => { /* told to the one who asked for it; the next save starts all the same */ });
+  return mine;
+}
+/* LAST NIGHT'S FIGURES ARE SAVED BEHIND THE PAGE (24 Dec 2026). The first opening of the day folds the night into the store and saves the whole of
+ * it, one request per 60 products, one after the other. The page used to wait for all of them on its loading screen, though everything it draws
+ * is in WEEKLY and WDAY before the first one goes out. Now it is drawn, and this goes on behind it, also when another screen of Sellora is opened.
+ * Closing or reloading the tab before it is over: the browser asks first (its own question; Chrome only after a click on the page). Left all the
+ * same, nothing is lost: see saveWeekly. A save that is refused says nothing, as before: an account that may only read has the figures on screen. */
+let W_KEEPS = 0;             // how many of these saves are not over yet
+function wKeepAsk(e) {
+  e.preventDefault();
+  e.returnValue = '';
+}
+function wKeep() {
+  if (!W_KEEPS++) window.addEventListener('beforeunload', wKeepAsk);
+  saveWeekly().catch(() => { /* read-only account — the merge is on screen regardless */ })
+    .then(() => { if (!--W_KEEPS) window.removeEventListener('beforeunload', wKeepAsk); });
 }
 // Write the change log to audit/weeklylog.
 async function saveWeeklyLog() {
@@ -231,7 +259,7 @@ function wClearFields(brand, weeks, fields) {
  */
 let W_NIGHT_RUN = 0;
 // Merge last night's caches (weekly sales, per-ASIN ads, sessions, the per-day store) into WEEKLY and WDAY,
-// each once per stamp; save when anything changed; return the run's stamp ('' when nothing changed).
+// each once per stamp; when anything changed, have it saved behind the page (wKeep); return the run's stamp ('' when nothing changed).
 async function wNightly() {
   const brands = adBrands();
   let changed = false, at = '', adAt = '';
@@ -397,7 +425,7 @@ async function wNightly() {
     // truth, and it is also how you can tell at a glance that last night's pass really happened.
     if (at) WEEKLY.at = at;
     if (adAt) WEEKLY.adAt = adAt;
-    try { await saveWeekly(); } catch (e) { /* read-only account — the merge is on screen regardless */ }
+    wKeep();                                         // not waited for: the page is drawn meanwhile
   }
   W_NIGHT_RUN = Date.now();
   return changed ? (at || adAt || 'last night') : '';
