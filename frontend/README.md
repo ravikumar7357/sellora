@@ -404,6 +404,8 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
 - *A page is emptied when it is left* (`src/app/ads/ads-leave.js`, called by `showTab`): its tables, charts and grids go, what was
   read stays in memory, so coming back draws it again and reads nothing. A new Advertising page, or a new big block on one, is
   added to `ADS_PARTS` there; a drawing function that an old load can still call asks `adsLeft(page)` first.
+- *The Overview works out what day it is once for a chart* (24 Dec 2026; `tSeries`, `src/app/ads/placement.js`): "Yesterday" and "Last full week"
+  asked for the date in California again for every day the page holds, over 400 times a chart, and that was most of the wait after a button.
 - *Inventory Guard's lists are closed until one is opened* (`igListOpen`, `src/app/ads/inv-guard.js`): each card shows its heading and
   count; "Show list" draws its first 10 products (then 10 more) and closes the list that was open. A box or a Show chip opens its own.
 - *The Overview asks for what it shows*: not the listing names (read when a page that shows them opens, or by the Overview's
