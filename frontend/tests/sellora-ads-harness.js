@@ -387,15 +387,20 @@ async function start(o = {}) {
   const open = async (tab, ms) => {
     const pane = (ADS_PAGES.find(p => p[0] === tab) || [])[1] || 'pane' + tab.charAt(0).toUpperCase() + tab.slice(1);
     const cur = await ev('location.href').catch(() => '');
+    let from = '';                                 // the address of the page that is left
     if (!String(cur).startsWith(BASE)) { await send('Page.navigate', { url: BASE + '/#' + tab }); await signedIn(); }
     else {
       // Advertising's own code still on its way (ads/ads-code.js)? Then the page that waits for it opens first: when the code comes in just between a new address
       // and the browser's word of it, that page takes the address back and the new one never opens (24 Dec 2026: 2 of 20 with a slowed browser)
       const t0 = Date.now();
       while (Date.now() - t0 < 10000 && await Hm(`typeof adsCodeState === 'function' && adsCodeState().st === 'loading'`).catch(() => false)) await sleep(50);
-      await ev(`location.hash = ${JSON.stringify('#' + tab)}`);
+      from = await ev(`(() => { const at = location.hash.split('?')[0]; location.hash = ${JSON.stringify('#' + tab)}; return at; })()`);
     }
-    await until(`(() => { const p = document.getElementById(${JSON.stringify(pane)}); return p && !p.classList.contains('hide'); })()`, 15000, pane + ' on screen');
+    // THE PAGE THAT IS LEFT CAN WRITE ITS OWN ADDRESS BACK. Each time a page with filters draws, it puts them in the address (core/page-kit.js pkHashSet). When
+    // it does so between the new address and the browser's word of it, the new address is gone and the page asked for never opens. The Campaign builder draws again
+    // as names come in, so it happened right after a reload (24 Dec 2026: 5 of 139 with a slowed browser, none from a page that is quiet). Then it is asked for again.
+    const back = from && from !== '#' + tab ? `if (location.hash.split('?')[0] === ${JSON.stringify(from)}) location.hash = ${JSON.stringify('#' + tab)};` : '';
+    await until(`(() => { const p = document.getElementById(${JSON.stringify(pane)}); if (p && !p.classList.contains('hide')) return true; ${back} return false; })()`, 15000, pane + ' on screen');
     const t0 = Date.now();
     while (Date.now() - t0 < (ms || 6000)) {
       const busy = await ev(`(() => { const p = document.getElementById(${JSON.stringify(pane)}); return !!p.querySelector('.pk-loading, .sx-skel, [aria-busy="true"]') || /^(Loading|Reading)/.test((document.querySelector('#' + ${JSON.stringify(pane)} + ' .sta-msg') || {}).textContent || ''); })()`).catch(() => true);
