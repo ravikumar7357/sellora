@@ -74,6 +74,7 @@ export const getAuth = () => ({ currentUser: USER });
 export const signInWithEmailAndPassword = async () => ({ user: USER });
 export const signOut = async () => {};
 export const sendEmailVerification = async () => {};
+export const sendPasswordResetEmail = async () => {}, setPersistence = async () => {}, indexedDBLocalPersistence = { type: 'LOCAL' }, browserSessionPersistence = { type: 'SESSION' };
 export const onAuthStateChanged = (auth, cb) => { setTimeout(() => cb(USER), 30); return () => {}; };
 export const getFirestore = () => ({});
 export const doc = (db, ...parts) => ({ path: parts.join('/'), id: parts[parts.length - 1] });

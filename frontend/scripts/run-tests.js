@@ -56,7 +56,7 @@ const SECONDS = {
   'sellora-ads-clean-chrome-test.js': 95, 'sellora-variation-chrome-test.js': 42, 'sellora-ads-look-chrome-test.js': 40, 'sellora-ads-newlook-chrome-test.js': 90, 'sellora-settings-chrome-test.js': 37, 'sellora-ads-overview-chrome-test.js': 32,
   'sellora-grid-pages-chrome-test.js': 35, 'create-ditto-test.js': 34, 'fix-order-test.js': 31, 'fix-stable-test.js': 30,
   'sellora-ads-cards-chrome-test.js': 75, 'ads-cards-test.js': 2, 'sellora-ads-target-chrome-test.js': 90, 'ads-target-acos-test.js': 3,
-  'sellora-later-chrome-test.js': 80, 'sellora-later-test.js': 5, 'sellora-ads-no-unit-costs-chrome-test.js': 150,
+  'sellora-later-chrome-test.js': 80, 'sellora-later-test.js': 5, 'sellora-login-chrome-test.js': 45, 'sellora-ads-no-unit-costs-chrome-test.js': 150,
   'create-print-method-test.js': 28, 'image-errors-test.js': 28, 'listing-feed-test.js': 27, 'sellora-grid-chrome-test.js': 27,
   'create-sku-seq-test.js': 24, 'sellora-dashboard-chrome-test.js': 22, 'sellora-grid-paging-chrome-test.js': 19,
   'create-template-words-test.js': 18, 'sellora-page-fixes-chrome-test.js': 17, 'sellora-target-acos-chrome-test.js': 14,

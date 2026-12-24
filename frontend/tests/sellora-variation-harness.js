@@ -120,6 +120,7 @@ export const getAuth = () => ({ currentUser: USER });
 export const signInWithEmailAndPassword = async () => ({ user: USER });
 export const signOut = async () => {};
 export const sendEmailVerification = async () => {};
+export const sendPasswordResetEmail = async () => {}, setPersistence = async () => {}, indexedDBLocalPersistence = { type: 'LOCAL' }, browserSessionPersistence = { type: 'SESSION' };
 export const onAuthStateChanged = (auth, cb) => { setTimeout(() => cb(USER), 30); return () => {}; };
 export const getFirestore = () => ({});
 export const doc = (db, ...parts) => ({ path: parts.join('/'), id: parts[parts.length - 1] });
@@ -161,7 +162,8 @@ const money = v => '$' + Math.round(v).toLocaleString('en-US');
 
 /** Start the server and Chrome. o: { outside: false (default: outside addresses blocked), out: the screenshot folder,
  *  docs: more Firestore documents ({ 'path/id': data }), backend: q => an answer for a request this file does not stand in for
- *  (asked first; undefined = this file's own answer) — both left out by the Variation Insights checks }. */
+ *  (asked first; undefined = this file's own answer) — both left out by the Variation Insights checks;
+ *  fb: text => text, changes the Firebase stand-in (tests/sellora-login-chrome-test.js: nobody is signed in yet) }. */
 async function start(o = {}) {
   const OUT = path.resolve(o.out || process.env.VINS_SHOTS || path.join(os.tmpdir(), 'sellora-variation-chrome'));
   fs.mkdirSync(OUT, { recursive: true });
@@ -183,7 +185,7 @@ async function start(o = {}) {
       return;
     }
     if (u.pathname === '/' || u.pathname === '/index.html') { res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(PAGE); return; }
-    if (u.pathname === '/fb.js') { res.setHeader('content-type', 'text/javascript; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(fbModule(o.docs)); return; }
+    if (u.pathname === '/fb.js') { res.setHeader('content-type', 'text/javascript; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end((o.fb || String)(fbModule(o.docs))); return; }
     const f = path.join(PUB, decodeURIComponent(u.pathname));
     if (f.startsWith(PUB) && fs.existsSync(f) && fs.statSync(f).isFile()) { fs.createReadStream(f).pipe(res); return; }
     res.statusCode = 404; res.end('not found');
