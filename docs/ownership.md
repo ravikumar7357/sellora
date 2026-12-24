@@ -27,7 +27,7 @@ Replenish / FabriCrush apps; it stays in Pricing-API and is not part of this mov
 
 ## Scan notes (what the scan found)
 
-- Counts (data rows): 1 Frontend file groups **23** (7 groups + 14 core files + index.html + styles.css; 126 .js files in all on 16 Dec 2026) · 2 Public pages **16** · 3 Backend routes **100** · 4 Pricing-API .gs files **53** (52 .gs + appsscript.json), plus Nightly.gs parts **12** · 5 Sellora-Backend files **27** · 6 Firestore / RTDB **49** rows · 7 Browser stores **48** rows (71 keys and databases) · 8 Uploads **14** · 9 Timers and schedules **38** · 10 Sheets cache tabs **39** rows (58 tab names or families) · 11 Platform **16** · 12 New backend core **8**.
+- Counts (data rows): 1 Frontend file groups **22** (7 groups + 13 core files + index.html + styles.css; 126 .js files in all on 16 Dec 2026) · 2 Public pages **16** · 3 Backend routes **100** · 4 Pricing-API .gs files **53** (52 .gs + appsscript.json), plus Nightly.gs parts **12** · 5 Sellora-Backend files **27** · 6 Firestore / RTDB **49** rows · 7 Browser stores **48** rows (71 keys and databases) · 8 Uploads **14** · 9 Timers and schedules **38** · 10 Sheets cache tabs **39** rows (58 tab names or families) · 11 Platform **16** · 12 New backend core **8**.
 - Routes Sellora's pages never send, found by searching the whole repository: `ping`, `cacheState`, `ba:check`, `agNow:ask`, `agNow:get`, `adState:build`, `listing:audit`, `listing:keywords`, `lh:aplus`, `shopSkuBuild`, `shopify:daily` have no caller anywhere (they may be run by hand or from the Apps Script editor — confirm before retiring); `ads:profiles` and `weekly:keys` are used only by R-one's `Backend/` port.
 - **Firestore is not what the live page talks to.** `shared/erp-data/mode.json` is `{ "data": "supabase" }`, and `.github/workflows/sellora-hosting.yml:56-64` runs `shared/erp-data/build.js sellora` on every deploy. That step rewrites every getDoc / getDocs / onSnapshot / setDoc / addDoc / deleteDoc / updateDoc in the **deployed copy** so it goes to ERP data (Supabase). Only `config/*` (the API keys) stays in Firebase (`build.js:8,42,76,101`). Firebase is kept as a backup: the server copies saves back. The paths in table 5 are the logical documents. Status stays **AS** because today's code serves them.
 - Sellora's Live vs Last Year screen and `public/live.html` read **Supabase `sellora.page_data`**, filled by Sellora-Backend every 10 min, through `public/live-data.js`, which `src/index.html:22` loads. It is not Firestore and not a ?cache= tab, so it is listed only here.
@@ -46,16 +46,15 @@ Replenish / FabriCrush apps; it stays in Pricing-API and is not part of this mov
 
 | Item | What it is (≤12 words) | Where | Owner | Status | Files | Notes |
 |---|---|---|---|---|---|---|
-| core (group) | Sign-in, rights, nav, settings, dashboard, theme, shared helpers | Pricing-App/src/app/core/ | Vansh | AS | 14: access-design, access, admin-access, auth, backend, dashboard, fx, nav, rights-mirror, settings, setup, stock-doc, theme, version-check | one row per file below |
+| core (group) | Sign-in, rights, nav, settings, dashboard, theme, shared helpers | Pricing-App/src/app/core/ | Vansh | AS | 13: access-design, access, admin-access, auth, backend, dashboard, nav, rights-mirror, settings, setup, stock-doc, theme, version-check | one row per file below |
 | core/setup.js | Firebase SDK imports, config, `app` + `auth` | core/setup.js | Vansh | AS | 1 | first file in ORDER |
 | core/rights-mirror.js | Firestore handle `db`, $/money/pct, rights mirror to RTDB pt_perms | core/rights-mirror.js | Vansh | AS | 1 | writes RTDB pt_perms (table 5) |
-| core/auth.js | Sign-in/out, email confirm, reads config/api | core/auth.js | Vansh | AS | 1 | |
+| core/auth.js | Sign-in/out, email confirm, reads config/api | core/auth.js | Vansh | AS | 1 | 24 Dec 2026: also "Show", "Keep me signed in" and "Forgot password?" of the new sign-in screen; core/fx.js (the old screen's drifting dots) is gone |
 | core/access.js | Who is signed in, which tabs/brands they see | core/access.js | Vansh | AS | 1 | reads perms/{email} |
 | core/admin-access.js | Settings → Access: grant/revoke rights | core/admin-access.js | Vansh | AS | 1 | |
 | core/access-design.js | "Access by role" page (roles, config/accessRoles) | core/access-design.js | Vansh | AS | 1 | |
 | core/nav.js | Tab list, sidebar menu, switching screens | core/nav.js | Vansh | AS | 1 | |
 | core/theme.js | Light/dark switch (localStorage selloraTheme) | core/theme.js | Vansh | AS | 1 | |
-| core/fx.js | Sign-in screen drifting dots | core/fx.js | Vansh | AS | 1 | |
 | core/settings.js | Settings screen, saving the Access form | core/settings.js | Vansh | AS | 1 | |
 | core/backend.js | Message line plus one Amazon lookup via backend | core/backend.js | Vansh | AS | 1 | |
 | core/stock-doc.js | Saves Amazon stock figures to stock/{brand} for Replenish | core/stock-doc.js | Vansh | AS | 1 | |
@@ -349,7 +348,7 @@ In the deployed page these go to ERP data (Supabase), except `config/*`. See the
 
 | Item | What it is (≤12 words) | Where (rules) | Reads | Writes | Which files | Owner | Status | Notes |
 |---|---|---|---|---|---|---|---|---|
-| perms/{email} | A person's rights and tabs | firestore.rules:101 | yes | yes | R core/access.js:69, core/admin-access.js:47 (collection), listing/launch.js:1025 (collection), sales/tasks.js:98 (collection), Pricing-API Code.gs writerOf_ (REST, :445); W core/access-design.js:1081,1092 (+delete :1098), core/settings.js:197, core/admin-access.js:29 (delete) | Vansh | AS | after the freeze the backend's save check reads sellora.perms (migration 0004, AUTH_PROVIDER=supabase) |
+| perms/{email} | A person's rights and tabs | firestore.rules:101 | yes | yes | R core/access.js:69, core/admin-access.js:47 (collection), listing/launch.js:1025 (collection), sales/tasks.js:98 (collection), Pricing-API Code.gs writerOf_ (REST, :445); W core/access-design.js:1081,1092 (+delete :1098), core/settings.js:197, core/admin-access.js:29 (delete) | Vansh | AS | after the freeze the backend's save check reads sellora.perms (migration 0004, AUTH_PROVIDER=supabase). `adsApply` ("Apply at Amazon") is read here by the backend too, through core.fs_get (core/db/rights.ts, 24 Dec 2026) |
 | config/api | Backend address and key for the browser | firestore.rules:110, :399 | yes | no (set by hand) | R core/auth.js:131 | Vansh | AS | stays in Firebase in supabase mode |
 | config/accessRoles | Role definitions for Access by role | firestore.rules:115 | yes | yes | core/access-design.js:1107,1710 | Vansh | AS | |
 | config/adsApply | Ads apply switch/settings | firestore.rules:110 (config/{doc}) | yes | no Sellora writer | R ads/search-terms.js:4083 | Vishesh | AS | |
@@ -608,7 +607,7 @@ Other spreadsheets the backend writes (not served by ?cache=): **LIVE_SHEET_ID**
 | Part | What it is | Where | Owner | Status | Notes |
 |---|---|---|---|---|---|
 | router ("same door") | ?route= / ?cache= / POST bodies like Code.gs; 501 for unported | core/router/ | Vansh | NEW | route-key.ts must follow Code.gs's order (tested) |
-| auth | whoIs(token) for AUTH_PROVIDER: firebase = Code.gs writerOf_ (today), supabase (after the freeze, table perms), none (PC: every POST refused) | core/auth/ | Vansh | NEW | docs/providers.md |
+| auth | whoIs(token) for AUTH_PROVIDER: firebase = Code.gs writerOf_ (today), supabase (after the freeze, table perms), none (PC: every POST refused); route-rights.ts: the routes that need a right of their own (ads:apply, ads:undo → adsApply) | core/auth/ | Vansh | NEW | docs/providers.md |
 | data (providers) | builds every store for DATA_PROVIDER: supabase or memory; the one place that chooses | core/data/ | Vansh | NEW | docs/providers.md; one store test set for every provider (test/stores.contract.test.ts) |
 | amazon (SP-API gateway) | client + gateway, rate limits, retries — stub, no real calls | core/amazon/ | Vansh | NEW | |
 | ads (Ads login) | Amazon Ads login — stub | core/ads/ | Vishesh | NEW | |

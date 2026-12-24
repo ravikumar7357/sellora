@@ -32,6 +32,8 @@
     'listing:review', 'ai:plan', 'ai:sales_insight', 'limg:upload', 'mcf:preview', 'mcf:create', 'mcf:status',
     'creator:report', 'shopify:fulfil',
   ];
+  /* New Sellora's own POSTs named in the body; Apps Script never had them (the backend's POST_NEW). */
+  var POST_NEW = ['ads:apply', 'ads:undo'];
 
   function pick(order, get) {
     for (var i = 0; i < order.length; i++) {
@@ -51,7 +53,8 @@
       if (explicit) return explicit.indexOf('POST ') === 0 ? explicit : 'POST ' + explicit;
       if (q('creator') === 'order') return 'POST ?creator=order';
       var b = body || {};
-      var k = pick(POST_ORDER, function (n) { return b[n]; });
+      var inBody = function (n) { return b[n]; };
+      var k = pick(POST_ORDER, inBody) || pick(POST_NEW, inBody);
       return k ? 'POST ' + k : 'POST unknown';
     }
     if (explicit) return explicit;

@@ -7,7 +7,8 @@
  * Main names: firebaseConfig, app, auth. (The Firestore handle `db` and the helpers $, money and pct are
  * created in core/rights-mirror.js, the next file.) */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendEmailVerification }
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
+  setPersistence, indexedDBLocalPersistence, browserSessionPersistence }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, addDoc, query, orderBy, limit, getDocs,
   getDocsFromServer, serverTimestamp, where, onSnapshot, runTransaction }
