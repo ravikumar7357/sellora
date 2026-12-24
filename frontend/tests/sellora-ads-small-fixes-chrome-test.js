@@ -7,6 +7,7 @@
  *   KEYBOARD  after Save on Today the keyboard is on Change again; closed after it was opened from Search Term Analysis's "More" menu, it is on
  *             that menu's button; Product Performance's search box keeps it while the page is drawn again
  *   STOCK     5 units in FBA and 600 in FC transfer is not "could run out"
+ *   PHONE     the Overview's "Compare with" stays inside its card at 360 px
  * Today's headline on a phone: sellora-ads-night-chrome-test.js. The same without a browser: ads-small-fixes-test.js.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  *   node tests/sellora-ads-small-fixes-chrome-test.js */
@@ -210,6 +211,18 @@ let H = null;
     ok('5 in FBA and 600 in transfer: days of both together; at 0 with 60 in transfer: the days those cover', s[0][0] === 5 && s[0][1] === 600 && (s[0][2] > 0 ? Math.abs(s[0][3] - 605 / s[0][2]) < 1e-9 : s[0][3] === null) && (s[1][2] > 0 ? Math.abs(s[1][3] - 60 / s[1][2]) < 1e-9 : s[1][3] === null), s);
     const low = await J(`((ADSH.read(['SP', 'CPC']).list.find(f => f.id === 'low') || {}).full || []).map(r => r.sku)`);
     ok('…so the size with 600 on their way is not on the list of products about to run out', !low.includes('MAT-01'), low);
+  });
+
+  await part('PHONE: the Overview\'s "Compare with" stays in its card', async () => {
+    for (const w of [390, 360]) {
+      await size(w, 844, true);
+      await go('trends');
+      await until(`!!document.querySelector('#tSide .ts-cmp')`, 25000, 'the side-by-side table');
+      await sleep(600);
+      const x = await ev(`(() => { const W = document.documentElement, c = document.getElementById('tSide').getBoundingClientRect(), l = document.querySelector('#tSide .ts-cmp').getBoundingClientRect(), s = document.querySelector('#tSide .ts-cmp select'); return { wide: W.scrollWidth - W.clientWidth, out: Math.round(l.right - c.right), list: s ? Math.round(s.getBoundingClientRect().width) : 0, card: Math.round(c.width) }; })()`);
+      ok(`${w} px: "Compare with" and its list end inside the card, and the list is still wide enough to read`, x.wide <= 1 && x.out <= 0 && (!x.list || x.list >= 120), x);
+    }
+    await size(1440, 900);
   });
 
   ok('no error in the browser', !errs.length, [...new Set(errs)].slice(0, 5));
