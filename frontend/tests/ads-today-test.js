@@ -123,6 +123,7 @@ const start = async o => {
 
 const J = (C, code) => JSON.parse(C.run(`JSON.stringify(${code})`));
 const ids = C => J(C, 'TDY.T.list.map(a => a.id)');
+Object.assign(module.exports, { STOCK, richer, start, J, ids });     // ads-target-acos-test.js: the same account
 const act = (C, id) => J(C, `(a => a ? { n: a.n, v: Math.round(a.v), names: a.rows.map(r => r.n), brands: a.brands } : null)(TDY.T.list.find(a => a.id === '${id}'))`);
 
 if (require.main === module) (async () => {
@@ -178,7 +179,7 @@ if (require.main === module) (async () => {
     run(`R0 = { lower: [{ k: 'cp:SP|1', b: 'SP', v: 100, per: { 'SP|1': 100 }, n: 'A', d: {} }, { k: 'cp:SP|2', b: 'SP', v: 50, per: { 'SP|2': 50 }, n: 'B', d: {} }],
       burn: [{ k: 't:SP|a|x', b: 'SP', v: 80, per: { 'SP|1': 80 }, n: 'x', d: {}, at: [['st', 'x|down']] }, { k: 't:CPC|a|y', b: 'CPC', v: 30, per: { 'CPC|9': 30 }, n: 'y', d: {}, at: [['st', 'y|down']] }],
       combine: [{ k: 'g', b: 'SP', v: 900, n: 'g', d: {}, parts: [{ v: 700, at: [['st', 'p1|down']] }, { v: 200, at: [['st', 'p2|down']] }] }],
-      raise: [{ k: 'cp:SP|5', b: 'SP', v: 9000, n: 'R', d: {} }], low: [{ k: 'sku:SP|s', b: 'SP', v: 0, n: 's', days: 9, d: {} }] }; M0 = {}; O = { band: { low: 25, high: 35 }, mark: (p, k) => M0[p + ' ' + k] || null, hash: x => x };`);
+      raise: [{ k: 'cp:SP|5', b: 'SP', v: 9000, n: 'R', d: {} }], low: [{ k: 'sku:SP|s', b: 'SP', v: 0, n: 's', days: 9, d: {} }] }; M0 = {}; O = { words: tdyWords, mark: (p, k) => M0[p + ' ' + k] || null, hash: x => x };`);
     const T = () => J(C, `(t => ({ ids: t.list.map(a => a.id), v: t.list.map(a => a.v), stake: t.stake, away: t.away.map(y => [y.id, y.b, y.n]), titles: t.list.map(a => a.title) }))(tdyBuild(R0, O))`);
     let t = T();
     ok('money being lost first, the most on top; then what can grow; then what has no money of its own', t.ids.join() === 'combine,lower,burn,raise,low', t);
@@ -216,7 +217,7 @@ if (require.main === module) (async () => {
     ok('each Recommendation action has that suggestion\'s count and money', found.filter(f => act(C, f[0])).length >= 5 && found.every(([id, n, v]) => { const a = act(C, id); return !a || (a.n === n && Math.abs(a.v - Math.round(v)) <= 1); }), [found, ids(C).map(i => [i, act(C, i).n, act(C, i).v])]);
     ok('Consolidate = Competing paths, Scale = Worth scaling, on both brands', act(C, 'combine').n === C.run(`staModel('ALL', '30').groups.filter(g => g.paths.some(r => r.role === 'other' && r.next)).length`)
       && act(C, 'scale').n === C.run(`staModel('ALL', '30').rows.filter(r => r.cat === 'scale' && r.act).length`));
-    ok('the biggest three as cards, each with its reasons and three buttons', (html().match(/class="card tdy-card/g) || []).length === 3 && (html().match(/data-tdyoff="snooze"/g) || []).length === 5 && /ACoS above 35%/.test(page()) && /Good range 25 to 35%/.test(page()));
+    ok('the biggest three as cards, each with its reasons and three buttons', (html().match(/class="card tdy-card/g) || []).length === 3 && (html().match(/data-tdyoff="snooze"/g) || []).length === 5 && /ACoS above 30%/.test(page()) && /Target: 30%/.test(page()));
     ok('5 of 9, "Show 4 more", then all of them', /5 of 9 Show 4 more/.test(page()));
     press(C, 'tdyMain', '[data-tdyall]', { tdyall: '1' });
     ok('…shown', /9 of 9 Show fewer/.test(page()) && (html().match(/data-tdyoff="snooze"/g) || []).length === 9);

@@ -20,7 +20,7 @@
  *  11. the Overview's Potential Budget Recovery is Search Term Analysis's figure, window (final figures, days 8–37) and name
  *  12. Product Performance's Today: order items and units from one snapshot, never more order items than units; "US Pacific"
  *  13. SP sales over 7 / 14 / 30 days: one window in the report → the other two "not available", never a copy
- *  14. discontinued in one unit; "SP ACoS 55%+" one rule;  15. Why did it move: the traffic split keeps each part's sign */
+ *  14. discontinued in one unit; "SP ACoS over target" one rule;  15. Why did it move: the traffic split keeps each part's sign */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { setup } = require('./ppc-history-test.js');
 let pass = 0, fail = 0;
@@ -449,8 +449,8 @@ if (require.main === module) (async () => {
     ok('13. the same figure in all three windows: 14- and 30-day "not available", never the copy', /14-day and 30-day .*not available/.test(one) && (one.match(/156,313/g) || []).length === 0, one);
     const three = C.run('pxSpWindows([1, 2, 3, 156313, 3484, 162000, 3550, 168400, 3610, 3])');
     ok('13. three real windows: each its own', /14-day \$162,000 \/ 3,550 · 30-day \$168,400 \/ 3,610/.test(three), three);
-    // 14. One rule for SP ACoS 55%+: $4 of spend at 60% is in neither.
-    ok('14. "SP ACoS 55%+" = $50+ of spend at 55%+, for the filter and the Recommendation alike', C.run('pxAcosHigh({ spend: 4, acos: 60 })') === false && C.run('pxAcosHigh({ spend: 80, acos: 56 })') === true
+    // 14. One rule for SP ACoS over target (35% while the brand has none): $4 of spend at 60% is in neither.
+    ok('14. "SP ACoS over 35%" = $50+ of spend above the range, for the filter and the Recommendation alike', C.run('pxAcosHigh({ spend: 4, acos: 60 })') === false && C.run('pxAcosHigh({ spend: 80, acos: 36 })') === true && C.run('pxAcosHigh({ spend: 80, acos: 35 })') === false
       && C.run('PX_FILTERS.cut[1] === pxAcosHigh'));
     ok('14. discontinued in one unit: ASINs and families', C.run('pxDiscTxt(6, 2)') === '6 ASINs in 2 families' && C.run('pxDiscTxt(1, 1)') === '1 ASIN in 1 family');
     // 15. Sessions fell 12% while ad clicks fell more: organic sessions rose, and Traffic says so.

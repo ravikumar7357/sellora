@@ -3,7 +3,7 @@
  * ads/ads-cards.js (the Overview's Sales by day, Do first and Ad types, and the two small bars other pages use), ads/campaigns.js,
  * ads/ppc-new.js and ads/small-terms.js.
  *
- * THE ACoS RANGE (crdAcos). 25 to 35% is the good range the Overview already judges campaigns by (ADSX's BAND, handed in): under it
+ * THE ACoS RANGE (crdAcos). The good range is the brand's (atgOf, ads/ads-numbers.js), handed in: under it
  * is Low (room to grow), over it High. The bar runs from 0 to CRD_TOP; a higher ACoS fills it.
  * SALES THROUGH ADS AND WITHOUT (crdSplit, crdDays). The sales Amazon credits to ads are never more than all sales; what is left came
  * without an ad. A day whose ad figures are not in is "not split yet": never read as a day without ads.
@@ -22,7 +22,7 @@ const CRD_ACOS = { in: 'In range', low: 'Low', high: 'High' };
 // { k: 'in' | 'low' | 'high', t: its word, w: where it stands on the bar (0 to 100) }; null when there is no ACoS (no ad sales).
 function crdAcos(v, band) {
   if (v == null || !isFinite(v)) return null;
-  const k = v > band.high ? 'high' : v < band.low ? 'low' : 'in';
+  const k = atgIs(v, band);
   return { k, t: CRD_ACOS[k], w: Math.max(0, Math.min(100, v / CRD_TOP * 100)) };
 }
 

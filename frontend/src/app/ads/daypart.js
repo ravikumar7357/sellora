@@ -368,8 +368,8 @@ function dpLines(b, only) {
  * { d, h, ch (-20 | 'P' | 10), kind 'weak' | 'strong', finding, sp, s, o, c, acos, cvr, dCvr }.
  *   WEAK: at least minSpend in the slot, and ACoS above the spend-weighted break-even (with no break-even: over 100%, which
  *     loses money whatever the cost) → −20%; no sales at all → Paused. At most 4 a weekday, highest ACoS first (no sales first).
- *   STRONG: at least minSpend, CVR at least `lift`% above that weekday's CVR, ACoS within the target → +10%. At most 3 a
- *     weekday, highest CVR first. No target → none, and `why` says so.
+ *   STRONG: at least minSpend, CVR at least `lift`% above that weekday's CVR, ACoS under three quarters of the target (atgRoom: +10%
+ *     from just under it would go over) → +10%. At most 3 a weekday, highest CVR first. No target → none, and `why` says so.
  */
 function dpPropose(b, only, cells, o) {
   o = o || {};
@@ -389,9 +389,9 @@ function dpPropose(b, only, cells, o) {
       else if (L ? acos > L.be : acos > DP.LOSS) {
         weak.push(Object.assign(base, { ch: DP.WEAK, kind: 'weak', rank: acos,
           finding: `ACoS ${staPct(acos)} over ${L ? 'break-even ' + staPct(L.be) : `${DP.LOSS}% (no break-even: every sale costs more in ads than it brings)`}` }));
-      } else if (L && dCvr != null && cvr != null && cvr >= dCvr * (1 + lift / 100) && acos <= L.tgt) {
+      } else if (L && dCvr != null && cvr != null && cvr >= dCvr * (1 + lift / 100) && atgRoom(acos, b, L.tgt)) {
         strong.push(Object.assign(base, { ch: DP.STRONG, kind: 'strong', rank: cvr,
-          finding: `CVR ${staPct(cvr)}, ${Math.round((cvr / dCvr - 1) * 100)}% above ${DP_DAYS[d]}'s ${staPct(dCvr)}, ACoS ${staPct(acos)} within target ${staPct(L.tgt)}` }));
+          finding: `CVR ${staPct(cvr)}, ${Math.round((cvr / dCvr - 1) * 100)}% above ${DP_DAYS[d]}'s ${staPct(dCvr)}, ACoS ${staPct(acos)}, under three quarters of the target ${staPct(L.tgt)}` }));
       }
     }
     weak.sort((a, z) => z.rank - a.rank).slice(0, DP.WEAK_MAX).forEach(x => list.push(x));
@@ -953,7 +953,7 @@ function dpLegendOpen() {
     ['The figures', 'Spend, 7-day sales, 7-day orders and clicks of the campaigns in the schedule, over the period picked (7, 14 or 30 days ending on the last uploaded day). ACoS = spend ÷ sales; CVR = orders ÷ clicks. The heatmap\'s cells add up to the boxes.'],
     ['Target and break-even', 'Each campaign\'s own from the products\' unit costs where Sellora has them, else the brand\'s target in Lists & settings, weighted by each campaign\'s spend. No target: ACoS is shown without colours and no strong hour is proposed.'],
     ['Weak hours', `A slot (weekday × hour, last 30 days) with at least $${DPX.minSpend} of spend and ACoS above break-even → −20%; with no sales at all → Paused. Without a break-even, only ACoS over ${DP.LOSS}% (or no sales). At most ${DP.WEAK_MAX} a weekday, highest ACoS first.`],
-    ['Strong hours', `At least $${DPX.minSpend} of spend, CVR at least ${DPX.lift}% above that weekday's CVR, and ACoS within the target → +10%. At most ${DP.STRONG_MAX} a weekday. Only hours Normal in the saved schedule are proposed.`],
+    ['Strong hours', `At least $${DPX.minSpend} of spend, CVR at least ${DPX.lift}% above that weekday's CVR, and ACoS under three quarters of the target → +10%. At most ${DP.STRONG_MAX} a weekday. Only hours Normal in the saved schedule are proposed.`],
     ['What reaches Amazon', 'Nothing, until Search Term Analysis\'s Apply switches allow it (the Apply switch and your Apply right). Then only the INCREASES of the saved schedule, as Amazon\'s schedule bid rules — a dry run first, then for real, each rule recorded in PPC History with an Undo that pauses it. Decreases and pauses cannot be set by Amazon\'s rules: they wait, approved, for Sellora\'s hourly job on the new server. "Set it in Amazon" lists the same rules as steps to make by hand, today.'],
   ].concat(dscLegendHtml()).map(([t, x]) => `<h4>${t}</h4><p>${dpEsc(x)}</p>`).join('');
   $('dpLegend').classList.remove('hide');
