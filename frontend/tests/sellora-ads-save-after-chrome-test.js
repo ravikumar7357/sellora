@@ -93,7 +93,8 @@ let H = null;
   await Hm('pxRender()');
   const after = await ev(WORDS);
   ok('…and every figure on it is the same once the save is over', JSON.stringify(after) === JSON.stringify(one.words), [one.words.slice(0, 8), after.slice(0, 8)]);
-  const saved = async () => JSON.parse(await ev(`JSON.stringify({ order: window.__FB.saved.slice(window.__T.first).filter(p => /^(weeklyrows|audit)/.test(p)), store: [...window.__FB.STORE].filter(([p]) => /^(weeklyrows|audit)/.test(p)) })`));
+  // (the weekly store's own documents: the Overview keeps one of its own beside them, audit/trends)
+  const saved = async () => JSON.parse(await ev(`(() => { const mine = p => /^(weeklyrows\\/|audit\\/weekly$)/.test(p); return JSON.stringify({ order: window.__FB.saved.slice(window.__T.first).filter(mine), store: [...window.__FB.STORE].filter(([p]) => mine(p)) }); })()`));
   const s1 = await saved(), docs1 = Object.fromEntries(s1.store), rows1 = Object.assign({}, ...Array.from({ length: DOCS }, (_, i) => docs1['weeklyrows/' + i].r));
   ok(`the store holds all ${N} products with last night's figures, audit/weekly written last with last night's stamp`, s1.order.length === DOCS + 1 && s1.order[DOCS] === 'audit/weekly' && docs1['audit/weekly'].nAt.weekly === LAST
     && Object.keys(rows1).length === N && P.every(p => { const w = OVER[OVER.length - 1], v = CACHE.weekly.rows[p.b][p.a][w], c = rows1[p.a].weeks[w]; return c.u === v[0] && c.rev === v[1]; }), [s1.order.length, s1.order.slice(-2), docs1['audit/weekly'].nAt]);
