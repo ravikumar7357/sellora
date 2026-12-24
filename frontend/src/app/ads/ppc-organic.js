@@ -131,8 +131,11 @@ async function wChunks(n) {
   return Promise.all(Array.from({ length: n }, (_, i) => by.get(String(i)) || getDoc(doc(db, 'weeklyrows', String(i)))));
 }
 // Read audit/weekly, its weeklyrows chunks and audit/weeklylog from Firestore into WEEKLY and W_LOG. Callers at the same time
-// share one read.
+// share one read. ALL OF IT OR NOTHING (24 Dec 2026): when the read fails, or one of its chunks does not come, nothing of it is taken. The page
+// goes on with last night's caches, as before, but saveWeekly refuses: those caches reach back a few months, the store holds the older ad figures
+// and sessions too, and a save over it lost them for good. No store yet (the database says so) is not a failure: the first one can be saved.
 let W_READING = null;
+let W_UNREAD = '';           // what the page says while the store could not be read, else ''
 function loadWeekly() {
   if (!W_READING) W_READING = loadWeekly_().finally(() => { W_READING = null; });
   return W_READING;
@@ -141,8 +144,20 @@ async function loadWeekly_() {
   // --- the store ---
   try {
     const meta = await getDoc(doc(db, 'audit', 'weekly'));
-    if (!meta.exists()) return loadWeeklyLog();
+    if (!meta.exists()) {
+      listRead('audit/weekly');
+      W_UNREAD = '';
+      return loadWeeklyLog();
+    }
     const d = meta.data();
+    let rows = {};
+    if (d.chunks) {
+      const got = await wChunks(d.chunks);
+      got.forEach(s => {
+        if (!s.exists()) throw new Error('weeklyrows/' + s.id + ' did not come');
+        Object.assign(rows, s.data().r || {});
+      });
+    }
     WEEKLY.weeks = d.weeks || [];
     WEEKLY.at = d.at || '';
     WEEKLY.adAt = d.adAt || '';
@@ -151,13 +166,13 @@ async function loadWeekly_() {
     WEEKLY.pending = d.pending || [];
     WEEKLY.adDone = d.adDone || {};
     WEEKLY.check = d.check || null;              // the nightly cross-check's last verdict
-    let rows = {};
-    if (d.chunks) {
-      const got = await wChunks(d.chunks);
-      got.forEach(s => { if (s.exists()) Object.assign(rows, s.data().r || {}); });
-    }
     WEEKLY.rows = rows;
-  } catch (e) { /* nothing stored yet, or no read access */ }
+    listRead('audit/weekly');                    // all of it: the chunks too
+    W_UNREAD = '';
+  } catch (e) {
+    // (an account that may not read it is told nothing, as before)
+    if (!e || e.code !== 'permission-denied') W_UNREAD = 'The saved weekly figures did not load, so older ad spend and sessions are missing here. Nothing was saved over them. Reload the page to try again.';
+  }
   return loadWeeklyLog();
 }
 // The change log, read with the store above (also when there is no store yet).
@@ -177,6 +192,7 @@ async function loadWeeklyLog() {
 // leaves the old stamps there, so the next opening folds the night in again and saves all of it.
 let W_SAVE_LAST = Promise.resolve();
 async function saveWeekly() {
+  listMustBeRead('audit/weekly');                // never over a store that did not load (loadWeekly; core/save-errors.js)
   // --- the row chunks ---
   const asins = Object.keys(WEEKLY.rows);
   const chunks = Math.ceil(asins.length / W_CHUNK) || 1, texts = [];
@@ -488,6 +504,7 @@ async function ensureWeekly() {
     renderWeekly();
     wMsg(from ? `Up to date — nightly run of ${from}.` : '');
   }
+  if (W_UNREAD) wMsg(W_UNREAD, true);
   // --- queued ad reports ---
   // One cheap sweep for ad reports that finished since last time — opening the tab is the reminder.
   if (WEEKLY.pending.length) {
