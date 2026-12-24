@@ -136,7 +136,7 @@ test('match split, side runs by hand: match (matchAds) then matchbiz (matchBiz),
   assert.ok(amazon.calls.filter(c => c.api === 'ads').every(c => !isAdsWrite(c.method, c.path)));
   assert.ok(amazon.calls.filter(c => c.api === 'sp').every(c => !isSpWrite(c.method, c.path)));
   same(amazon.calls.filter(c => c.api === 'apps').map(c => c.path.replace(/^\?key=…&/, '')), ['cache=matchAds', 'cache=matchBiz']);
-  same(t.services.mail.sentCount, { logged: 0, sent: 0 });
+  same(t.services.jobMail.sentCount, { logged: 0, sent: 0 });
 });
 
 test('match, live first fill: two years of Business Reports (182-day slices, 3 asks a tick) and as much ad history as Amazon keeps (its refusal moves the start)', async () => {
@@ -189,7 +189,7 @@ test('match: a failed report is asked again (3 tries), then GIVEN UP — the old
   same(await docs.read('main', 'matchBiz'), OLD_BIZ());
   const ads = await docs.read('main', 'matchAds') as J;
   same([ads.d.SP['2026-12-07'].sd, ads.d.SP['2026-12-07'].sb, ads.d.SP['2026-11-06'].sd], [undefined, SB_END, SB_END]);
-  same(t.services.mail.sentCount, { logged: 1, sent: 0 });
+  same(t.services.jobMail.sentCount, { logged: 1, sent: 0 });
   // an ad report asked again keeps its name: Amazon answers the same body with 425 "duplicate of" the one it has
   same(amazon.adsAsked.filter(a => a.name === 'amm-sd-SP-2026-11-07-to-2026-12-07').length, 1);
 });
@@ -213,7 +213,7 @@ test('match: Amazon slowing us down (429) is no try — biz asks stop for the ti
   await matchTick(d2); x.t.clock.t += 10 * MIN; await matchTick(d2);
   st = await ammState_(d2);
   same([st.phase, st.jobs], ['done', [{ k: 'biz', b: 'SP', s: '2026-12-06', e: YEST, st: 'skip', id: 'T1', t: 1, m: 'not published by Amazon yet' }]]);
-  same(x.t.services.mail.sentCount, { logged: 0, sent: 0 });
+  same(x.t.services.jobMail.sentCount, { logged: 0, sent: 0 });
 
   // the cache write fails once: the reports count as not collected and are downloaded again next tick
   x = await setup();

@@ -14,7 +14,8 @@ import type { CacheDocStore } from '../../../core/gas/cache-doc.ts';
 import type { PropertyStore } from '../../../core/gas/properties.ts';
 import { readAll, type ScratchStore } from '../../../core/gas/scratch.ts';
 import { readCache, writeCache, type Naming } from '../../../core/jobs/live.ts';
-import { jobAlert_ } from '../../../core/jobs/alert.ts';
+import { startAlert } from '../../../core/jobs/alert.ts';
+import { secretValues } from '../../../core/config/env.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
 import { adsDeps, type AdsDeps, type J } from '../plumbing.ts';
 
@@ -28,8 +29,9 @@ export interface TimerDeps extends AdsDeps {
   /** Session.getScriptTimeZone(). */
   tz: string;
   sleep: (ms: number) => Promise<void>;
-  /** Notifications.gs jobAlert_ (core/jobs/alert.ts): mails only when MAIL_OUT = 1, at most once in 6 hours per problem. */
-  alert: (job: string, msg: string) => Promise<void>;
+  /** Notifications.gs jobAlert_ (core/jobs/alert.ts): mails only when JOB_MAILS or MAIL_OUT is 1, at most once in 6 hours per problem.
+   *  It answers nothing: the timer goes on at once and never waits for the mail (startAlert). */
+  alert: (job: string, msg: string) => void;
   /** The leases (sellora.job_cursor), for the by-hand reset that waits for a running tick. */
   leases: Services['leases'];
   /** sellora.live_snapshot (the live job, batch 11b: written only when it runs LIVE); null without a database. */
@@ -58,7 +60,7 @@ export function timerDeps(s: Services, nm: Naming, o: { log?: TimerLog; now?: ()
     scratch: need(s, s.scratch, 'The scratch table (sellora.job_scratch)'),
     tz: s.session.getScriptTimeZone(),
     sleep: s.sleep,
-    alert: (job, msg) => jobAlert_({ config: s.config, mail: s.mail, scriptCache: s.scriptCache, session: s.session,
+    alert: (job, msg) => startAlert({ config: s.config, mail: s.jobMail, scriptCache: s.scriptCache, session: s.session, hide: secretValues(s.config),
       log: { warn: (x, m) => (log.warn ?? log.info)(x, m) }, now: () => new Date(now()) }, job, msg),
     leases: s.leases,
     liveSnapshot: s.liveSnapshot,

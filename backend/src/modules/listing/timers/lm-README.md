@@ -120,9 +120,9 @@ timer stays WAITING, even with all its names in `MIRROR_SKIP`. It never goes liv
     A write that fails ends the tick for both brands (the error in `LM_STATE`); the next tick writes that part again.
 - **The end of a pass (`lmFinishFull_`).** `lmMeta` gets `kind: 'full'`, `lastFull` (the brands done and the brands given
   up), the pass's last 8 errors and last 6 notes, and what runs next. A brand given up (its All Listings report failed 3
-  times) keeps its last parts and counts, and an alert goes out (`jobAlert_`: mailed only with `MAIL_OUT = 1`, else only
-  logged; a side run alerts too, as `matchTick` does). If `lmMeta` cannot be written then, the error goes to `LM_STATE`
-  and the pass is over all the same. The light passes start from the moment the full pass started.
+  times) keeps its last parts and counts, and an alert goes out (`jobAlert_`: mailed only with `JOB_MAILS` or
+  `MAIL_OUT` = 1, else only logged; the pass never waits for the mail; a side run alerts too, as `matchTick` does). If
+  `lmMeta` cannot be written then, the error goes to `LM_STATE` and the pass is over all the same. The light passes start from the moment the full pass started.
 
 - **The light pass (`lmLight_`).** 09:00–21:00, 15 minutes or more after the last pass, when no full pass and no A+
   read is under way. Per brand it asks Amazon for the listings changed since the last pass, from 5 minutes before it

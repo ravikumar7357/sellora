@@ -175,10 +175,10 @@ test('nightly weekly: checked against the daily cache (a bad week listed, publis
   assert.equal(st.lastErrorAt, '2026-12-08 05:30');
   assert.equal(a2.adsAsked.length, 14, 'went on to adsAsk');
   assert.equal(await t2.services.cacheDocs!.read('main', 'side_weekly'), null, 'no weekly cache from a failed scan');
-  same(t2.services.mail.sentCount, { logged: 1, sent: 0 });
+  same(t2.services.jobMail.sentCount, { logged: 1, sent: 0 });
   // the same failure again within 6 hours: no second mail
   await nSaveState_(d2, weeklyStep); await nightlyTick(d2);
-  same(t2.services.mail.sentCount, { logged: 1, sent: 0 });
+  same(t2.services.jobMail.sentCount, { logged: 1, sent: 0 });
 });
 
 test('nightly adsGet: still building waits; FAILED is dropped (the brand vanishes from that cache); an ask with no id is an error; a redo gets the 425 duplicates', async () => {
@@ -282,7 +282,7 @@ test('nightly: a tick that crashes keeps the error in the state and mails (once)
   assert.equal(r.details!.lastError, 'scratch table down');
   const st = await nState_(d);
   assert.equal(st.phase, 'daily'); assert.equal(st.lastError, 'scratch table down');          // the first step that appends
-  same(t.services.mail.sentCount, { logged: 1, sent: 0 });
+  same(t.services.jobMail.sentCount, { logged: 1, sent: 0 });
 });
 
 test('ad on/off letters: E running · a ad paused · g group paused · c campaign paused · A archived · ? unknown; a brand whose lists fail keeps its letters', async () => {

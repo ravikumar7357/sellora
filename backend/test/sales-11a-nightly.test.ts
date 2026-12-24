@@ -78,7 +78,7 @@ test('11a side run by hand: daily (the orders, both brands) → shop (Ridhi\'s S
   same(t.logs.filter(l => l.msg === 'nightly: step skipped').map(l => l.o), [{ phase: 'shopSku', why: 'stays with the ERP', next: 'weekly' }]);
   assert.ok(t.logs.some(l => l.msg === 'merge daily: 15 slice(s) written, 15 counted, 0 dropped as repeats'));
   same(runsOf(t.jobLog).map(r => r.job), ['side_nightly', 'side_nightly', 'side_nightly']);
-  same(t.services.mail.sentCount, { logged: 0, sent: 0 });
+  same(t.services.jobMail.sentCount, { logged: 0, sent: 0 });
   void T0;
 });
 
@@ -105,7 +105,7 @@ test('11a shop: no Shopify settings → a note, `daily` without SHOP; an empty s
   while (st.phase === 'shop') await nPhaseShop_(st, x.ctx());
   same([st.phase, st.shopTo, st.lastError, st.lastErrorAt], ['shopSku', '2026-10-07', 'shopify: Shopify 500: {"errors":"stand-in 500"}', '2026-12-08 05:30']);
   same((await x.docs.read('main', 'side_daily') as J).d.SHOP, { '2026-12-05': [41, 3, 2], '2026-11-20': [30, 1, 1] });
-  same(x.t.services.mail.sentCount, { logged: 0, sent: 0 });
+  same(x.t.services.jobMail.sentCount, { logged: 0, sent: 0 });
   same(await x.t.services.scratch!.readRaw('side_nightly', 'daily'), []);          // emptied once `daily` is written
 });
 

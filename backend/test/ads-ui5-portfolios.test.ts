@@ -57,7 +57,7 @@ test('adPortfolios: both brands\' names and each campaign\'s portfolio (a campai
     ['SP', 'POST', 'application/vnd.spPortfolio.v3+json', {}], ['SP', 'POST', 'application/vnd.spPortfolio.v3+json', { nextToken: '2' }],
     ['CPC', 'POST', 'application/vnd.spPortfolio.v3+json', {}], ['CPC', 'POST', 'application/vnd.spPortfolio.v3+json', { nextToken: '2' }]]);
   for (const x of amazon.calls.filter(y => y.api === 'ads')) assert.ok(knownAdsRead(x.method, x.path) && !isAdsWrite(x.method, x.path), x.path);
-  same(t.services.mail.sentCount, { logged: 0, sent: 0 });
+  same(t.services.jobMail.sentCount, { logged: 0, sent: 0 });
 });
 
 test('adPortfolios: an account with no portfolios is saved as such; a brand\'s campaigns all outside portfolios → cp empty', async () => {

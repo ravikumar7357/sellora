@@ -7,7 +7,7 @@
  *   - the layout (P parts) is the last pass's, unless a part would pass 1,000,000 characters: then the brand is laid out
  *     again in twice the parts, under new names (a note in LM_STATE).
  *   - then lmMeta names the new parts, with the brand's counts. A pass ends with lmFinishFull_: lmMeta's lastFull, and an
- *     alert (jobAlert_: mailed only with MAIL_OUT = 1) when a brand gave up.
+ *     alert (jobAlert_: mailed only with JOB_MAILS or MAIL_OUT = 1) when a brand gave up.
  * The caches: sellora.cache_doc, store 'lm', through the timer's naming (a side run writes side_ names only and reads its
  * old records from Apps Script's mirrored copies while it has none of its own). Nothing here calls Amazon. */
 import type { Brand } from '../../../core/amazon/types.ts';
@@ -193,7 +193,7 @@ export async function lmFinishFull_(x: LmCtx, st: J): Promise<void> {
   M.nextRun = lmNextRun_(st, x.d.now(), x.d.tz);
   try { await lmPut_(x, 'lmMeta', M); } catch (e) { lmErr_(x, st, 'could not write lmMeta: ' + msgOf(e).slice(0, 120)); }
   if (gave.length) {
-    await x.d.alert('ListingMatch', 'The full listing pass could not read ' + gave.map(b => LM_LABEL[b]).join(' and ')
+    x.d.alert('ListingMatch', 'The full listing pass could not read ' + gave.map(b => LM_LABEL[b]).join(' and ')
       + ' (All Listings report failed ' + LM_TRIES + ' times). The cache keeps the last good data.');
   }
   x.d.log.info({ job: x.d.nm.job(LM_JOB) }, 'lmTick: full pass finished.');

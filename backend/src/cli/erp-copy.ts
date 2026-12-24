@@ -11,6 +11,7 @@ import { loadConfig, ConfigError } from '../core/config/env.ts';
 import { createServices } from '../core/services.ts';
 import { createLogger } from '../core/lib/logger.ts';
 import { erpCopyJob } from '../core/jobs/jobs.ts';
+import { alertsGone } from '../core/jobs/alert.ts';
 import type { Services } from '../core/services.ts';
 import type { Brand } from '../core/amazon/types.ts';
 import { amazonDeps, compareSources } from '../core/jobs/sources.ts';
@@ -51,4 +52,4 @@ async function compare(s: Services, n: number): Promise<number> {
   return 0;
 }
 
-main().then(code => process.exit(code), e => { console.error(String(e instanceof Error ? e.message : e)); process.exit(1); });
+main().finally(() => alertsGone(line => console.log(line))).then(code => process.exit(code), e => { console.error(String(e instanceof Error ? e.message : e)); process.exit(1); });
