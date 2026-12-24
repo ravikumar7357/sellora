@@ -248,12 +248,15 @@ function plxModel(o) {
       c.strategy = ent ? ent[3] : '';
       c.started = ent ? Number(ent[8]) || 0 : 0;
       const ci = info.get(b + '|' + c.cid) || {};
+      // Has Search Term Analysis seen it (its keywords and targets)? Its stock, age and launch come from there: a campaign it has not seen, or
+      // every one when that report could not be read, is not judged against the target (plxDecide). It was so before too (24 Dec 2026).
+      c.seen = info.has(b + '|' + c.cid);
       c.tgt = T ? T.tgt : null;
       c.be = T ? T.be : null;
       // Launch / ranking campaigns (by name) are left alone for STA.LAUNCH_DAYS from their start, as in Search Term Analysis
       // (18 Nov audit: the name alone used to exempt them for good). The name test here only covers a campaign whose ad
       // groups Search Term Analysis has not seen.
-      c.launch = !!ci.launch || (!info.has(b + '|' + c.cid) && STA_LAUNCH.test(c.cn) && (!c.started || !staStarted(c.started, STA.LAUNCH_DAYS)));
+      c.launch = !!ci.launch || (!c.seen && STA_LAUNCH.test(c.cn) && (!c.started || !staStarted(c.started, STA.LAUNCH_DAYS)));
       c.launchTo = ci.launchTo || (c.started ? staAddDays(c.started, STA.LAUNCH_DAYS) : 0);
       c.cover = ci.cover != null ? ci.cover : null;
       c.isNew = !!ci.isNew || (!!c.started && !staStarted(c.started, STA.AGE_DAYS));
@@ -302,6 +305,8 @@ function plxModel(o) {
   return out;
 }
 
+// A campaign the keywords-and-targets report does not have (c.seen): why it is not judged.
+const PLX_UNSEEN = 'Not judged: Search Term Analysis has no keywords of this campaign, so its FBA stock and its age are not known';
 // One campaign × placement's decision: r.dec (raise / lower / keep / keep0 / cap / thin / review / cool / new / hold / na),
 // r.chip (the chip it counts under), r.to (the proposed %), r.why (one line), r.can (can go to the review list).
 function plxDecide(r, c, open, last, now) {
@@ -347,7 +352,7 @@ function plxDecide(r, c, open, last, now) {
   }
   if (r.o < PLX.MIN_ORDERS) {
     // A few orders: lower only when even MORE_ORDERS more at its average order value would leave it above break-even.
-    if (be != null && r.s > 0) {
+    if (c.seen && be != null && r.s > 0) {
       const with2 = r.sp / (r.s + PLX.MORE_ORDERS * r.s / r.o) * 100;
       if (with2 > be) {
         if (r.cur === 0) return set('keep0', `ACoS ${staPct(r.acos)} on ${staInt(r.o)} orders, and already at 0%: lower the keyword bids instead`);
@@ -357,6 +362,8 @@ function plxDecide(r, c, open, last, now) {
     return set('thin', `${staInt(r.o)} of ${PLX.MIN_ORDERS} orders needed before it is judged`);
   }
   if (tgt == null) return set('hold', `${STA_NOTGT}: set a target ACoS for ${staBrandName(r.brand)} in Search Term Analysis → Lists & settings`, null, 'notgt');
+  // Never a raise without its stock checked, and no lower either while its age and launch are not known.
+  if (!c.seen) return set('hold', PLX_UNSEEN);
   if (r.acos <= PLX.RAISE_SHARE * tgt) {
     if (c.cover != null && c.cover < STA.RAISE_COVER) return set('hold', `Sells well, but only ${Math.round(c.cover)} days of FBA stock: no raise`);
     if (r.cur != null && r.cur >= PLX.MAX_PCT) return set('cap', `ACoS ${staPct(r.acos)} is well under target, but it is at Sellora's ${PLX.MAX_PCT}% cap`);
@@ -784,6 +791,7 @@ function plxLegend() {
       '<b>Keep</b> in between.',
       `<b>The luck cut-off</b>: a placement is lowered for 0 orders when that would happen by bad luck under ${Math.round(STA.CHANCE * 100)}% of the time. A negative (N-Gram Analysis, Search Term Analysis) needs under ${Math.round(STA.NEG_CHANCE * 100)}%. On purpose: a lower adjustment is easy to take back, a negative is harder to undo, so it needs more proof.`,
       `<b>${staEsc(STA_NOTGT)}</b>: ${PLX.MIN_ORDERS}+ orders, but no target ACoS for the brand to judge them against — the same words as N-Gram Analysis. Set one in Search Term Analysis → Lists & settings.`,
+      'A campaign whose keywords Search Term Analysis does not have is not judged against the target either: its FBA stock and its age are not known, so it never gets a Raise.',
       `Off Amazon has no adjustment at Amazon. Paused campaigns, campaigns in their first ${STA.AGE_DAYS} days and launch campaigns (by name) in their first ${STA.LAUNCH_DAYS} are not judged.`,
       `After a change is seen at Amazon, ${PLX.COOLDOWN} days before the next one ("Recently changed"); a downloaded change not seen at Amazon yet holds it too. After that the reason says how many of the 30 days are after the change.`])
     + L('What happens to a change', [

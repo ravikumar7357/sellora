@@ -3466,7 +3466,7 @@ function staLegend() {
     + L('Burning Money', [
       `<b>No sales</b>: ${STA.MIN_CLICKS}+ clicks and 0 orders, and under ${Math.round(STA.CHANCE * 100)}% chance of that by bad luck. The yardstick is the conversion rate of its keyword or target (with ${STA.RATE_ORDERS}+ orders), else its campaign's, else the brand's — named on each row.`,
       `<b>Watch</b>: 0 orders, but ${Math.round(STA.CHANCE * 100)}% or more chance of that — shows how many more clicks would tell.`,
-      `<b>Above break-even</b>: ACoS over the brand's break-even: the one typed in Lists & settings, else its target + ${STA_BE_GAP} points (overhead and salary). Money burned = spend − sales × break-even.`,
+      `<b>Above break-even</b>: ACoS over the brand's break-even: the one typed in Lists & settings, else always its target + ${STA_BE_GAP} points. Money burned = spend − sales × break-even.`,
       `<b>Converts poorly</b>: ${STA.POOR_CLICKS}+ clicks, under ${Math.round(STA.POOR_SHARE * 100)}% of the yardstick's rate, unlikely to be chance, and over target.`,
       '<b>By word</b>: a word or short phrase in ' + STA.WORD_TERMS + '+ terms with $' + STA.WORD_SPEND + '+ spend, ' + STA.WORD_CLICKS + '+ clicks and no order; your blocked words and competitor brands at any spend.'])
     + L('Bids and scaling', [
@@ -5525,10 +5525,10 @@ function staSetDraw() {
   <div class="sta-f" style="margin-top:12px"><label>Product words found in titles and campaign names</label><div class="sta-chips">${[...auto].sort().map(t => staBadge(t, 'info')).join('') || '<span class="sta-dash">None yet — they appear once the product titles have loaded.</span>'}</div></div>
   <div class="sta-row2" style="margin-top:12px"><div class="sta-f"><label for="stSetTgt">Target ACoS for ${staEsc(staBrandName(b))} (%)</label>
     <select id="stSetTgt">${staTgtOpts(S.fallbackTgt)}</select>
-    <small>What Sellora aims for: every Advertising page calls an ACoS too high above it. Blank with a break-even below: break-even minus overhead and salary (${STA_BE_GAP} points).</small></div>
+    <small>What Sellora aims for: every Advertising page calls an ACoS too high above it. Blank with a break-even below: break-even minus ${STA_BE_GAP} points.</small></div>
     <div class="sta-f"><label for="stSetBe">Break-even ACoS for ${staEsc(staBrandName(b))} (%)</label>
     <input id="stSetBe" type="number" min="1" max="150" step="1" value="${S.fallbackBe || ''}" placeholder="Blank: target + ${STA_BE_GAP}">
-    <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Both blank: profit verdicts stay off for this brand.</small>
+    <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Blank: always the target + ${STA_BE_GAP} points, whatever overhead and salary are in Profit &amp; Margin. Both blank: profit verdicts stay off for this brand.</small>
     <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`
     + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '');   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
   const kept = Object.keys(STS_DRAFT).filter(x => x !== b).map(staBrandName);

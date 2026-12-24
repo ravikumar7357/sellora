@@ -4,12 +4,13 @@
  *   THE CODE     no ad page's file names a cost, the cost model or what reads them, but for the one sum that Listing's Keyword Winner asks for
  *   THE TARGET   one for a brand and all its products; 20 points between target and break-even, whatever Profit & Margin has saved
  *   THE PAGES    Today works with every way to a unit cost blocked, and is the same with costs saved; Campaign × product and Inventory Guard judge by the brand
+ *   THE STOCK    Placement never says Raise for a campaign whose stock could not be checked, now that every campaign has a target
  *   THE WORDS    no page asks for a unit cost, says one is missing or that one would come first
  * The night's lists, and that the server's run never asks for a cost: ads-night-test.js. In a real browser, every page: sellora-ads-no-unit-costs-chrome-test.js.
  *   node tests/ads-no-unit-costs-test.js */
 'use strict';
 const fs = require('fs'), path = require('path');
-const { app, settle, strip, STOCK, J } = require('./ads-today-test.js');
+const { app, settle, strip, STOCK, J, richer, start } = require('./ads-today-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 700) : '')); } };
 const same = (name, a, b) => ok(name, JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a) + ' instead of ' + JSON.stringify(b));
@@ -63,6 +64,31 @@ const NAMES = ['COST', 'COST_AT', 'COST_BY', 'loadCosts', 'pfCostOf', 'pfModel',
     ok('…each reason names the brand\'s target, never a break-even or a cost', [cp(300), cp(150), cp(80)].every(x => /target 16% \(Lists & settings\)/.test(x[1])) && ![cp(300), cp(150), cp(80), cp(300, 'CPC')].some(x => /break-even|unit cost/i.test(x[1])), [cp(300), cp(300, 'CPC')]);
   }
 
+  console.log('\n== THE STOCK ==');
+  {
+    // Placement goes by Search Term Analysis for a campaign's stock and age. One it has no keywords of had no target before (it came with the
+    // product), so it was never judged. It has the brand's target now, and must still never be told to spend more (24 Dec 2026).
+    const row = (cid, p, c, sp, o, s) => ({ cid, cn: cid === 'c6' ? 'SP - Runner - Winner' : 'SP - Not in the keywords report', p: p + ' on-Amazon', i: c * 20, c, sp, o, s });
+    const acc = cut => {
+      const c = richer();
+      c.plcSettled.d.SP.rows.push(row('c6', 'Top of Search', 300, 60, 40, 1500), row('c77', 'Top of Search', 300, 60, 40, 1500), row('c77', 'Other', 300, 600, 40, 900), row('c77', 'Detail Page', 300, 90, 2, 60), row('c77', 'Off', 9, 1, 0, 0));
+      c.adEntities.d.SP.cp.c77 = ['SP - Not in the keywords report', 'ENABLED', 500, 'LEGACY_FOR_SALES', 10, 10, 10, 'MANUAL', '20260101'];
+      if (cut) cut.forEach(n => { delete c[n]; });
+      return start({ cache: c, globals: traps });
+    };
+    const dec = (C, cid) => J(C, `plxModel({ brand: 'SP' }).rowsAll.filter(r => r.cid === '${cid}').map(r => [r.pk, r.dec, r.why])`), of = (l, pk) => (l.find(x => x[0] === pk) || []);
+    const todays = C => J(C, 'TDY.T.list.flatMap(a => (a.rows || []).map(r => a.id + " " + (r.k || r.n)))').filter(x => /plc\|/.test(x)).sort();
+    const C = await acc(), a = dec(C, 'c6'), b = dec(C, 'c77');
+    same('a placement at 4% ACoS with 40 orders: Raise, when Search Term Analysis has the campaign and it has the stock', of(a, 'tos')[1], 'raise');
+    same('…the same figures in a campaign that Search Term Analysis has no keywords of: no Raise', of(b, 'tos')[1], 'hold');
+    ok('…the reason: its stock and age are not known; no word of a cost or of a missing target', /^Not judged: .*FBA stock and its age are not known$/.test(of(b, 'tos')[2]) && !/cost|target/i.test(of(b, 'tos')[2]), of(b, 'tos'));
+    same('…nor is it judged against the target or the break-even in its other placements, as before', b.filter(x => ['raise', 'lower', 'keep', 'keep0', 'cap'].includes(x[1])), []);
+    ok('…and Today lists the first of the two only', todays(C).some(x => x.includes('plc|SP|c6|tos')) && !todays(C).some(x => x.includes('c77')), todays(C));
+    const N = await acc(['targeting', 'tgtSettled']), n = J(N, `plxModel({ brand: 'ALL' }).rowsAll.map(r => [r.key, r.dec])`);
+    ok('with no keywords report at all: no Raise for any campaign, on Placement or on Today', n.length > 4 && !n.some(x => x[1] === 'raise') && !todays(N).some(x => x.includes('|tos')), [n.filter(x => x[1] === 'raise'), todays(N)]);
+    ok('nothing looked for a unit cost', !touched.length, touched);
+  }
+
   console.log('\n== THE WORDS ==');
   {
     // the text of the files without their comments: whole-line and trailing ones, and blocks (a name in a comment explains, on screen it would ask)
@@ -73,6 +99,7 @@ const NAMES = ['COST', 'COST_AT', 'COST_BY', 'loadCosts', 'pfCostOf', 'pfModel',
     const cut = id => { const i = html.indexOf(`id="${id}"`); if (i < 0) return null; const j = html.slice(i + 10).search(/\sid="pane[A-Z]\w*"/); return html.slice(i, j < 0 ? undefined : i + 10 + j); };
     ok('…nor does the page\'s own HTML, in any of the 11 panes', panes.every(p => cut(p) !== null) && !panes.some(p => /unit cost/i.test(cut(p))), panes.filter(p => cut(p) === null || /unit cost/i.test(cut(p))));
     ok('Lists & settings asks for each brand\'s target by its name', /Target ACoS for \$\{staEsc\(staBrandName\(|Target ACoS for \$\{staBrandName\(/.test(read(ADS, 'search-terms.js')));
+    ok('…and beside its break-even: blank is always the target and 20 points, whatever Profit & Margin has', /<small>Above this a sale loses money\.[^<]*Blank: always the target \+ \$\{STA_BE_GAP\} points, whatever overhead and salary are in Profit &amp; Margin\./.test(read(ADS, 'search-terms.js')));
   }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
