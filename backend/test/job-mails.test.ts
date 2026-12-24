@@ -11,16 +11,21 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, missingNames, secretValues } from '../src/core/config/env.ts';
 import { createServices } from '../src/core/services.ts';
-import type { MailMessage, MailTransport } from '../src/core/gas/mail.ts';
+import { MailApp, type MailMessage, type MailTransport } from '../src/core/gas/mail.ts';
 import { smtpPort, smtpTransport } from '../src/core/gas/smtp.ts';
 import { ScriptCache } from '../src/core/gas/script-cache.ts';
 import { JobRunner, MemoryJobRunLog, type JobRun } from '../src/core/jobs/runner.ts';
 import { MemoryLeaseStore } from '../src/core/gas/lock.ts';
 import { JobMails, mailTestByHand, SLOW_MAX } from '../src/core/jobs/job-mails.ts';
-import { JOB_MAILS_AN_HOUR, jobAlert_ } from '../src/core/jobs/alert.ts';
+import { alertsGone, JOB_MAILS_AN_HOUR, jobAlert_ } from '../src/core/jobs/alert.ts';
 import { mailSafe } from '../src/core/jobs/mail-text.ts';
 import { decGaveUp_ } from '../src/modules/ads/timers/dec.ts';
+import { ammSave_, matchTick } from '../src/modules/ads/timers/match.ts';
+import { nightlyTick } from '../src/modules/ads/timers/nightly.ts';
+import { lmCtx } from '../src/modules/listing/timers/lm-core.ts';
+import { lmFinishFull_ } from '../src/modules/listing/timers/lm-write.ts';
 import { amazonPart, tellSlowDown } from '../src/core/amazon/slow-down.ts';
+import { Amazon13, timers13 } from './ads-13-standin.ts';
 
 const T0 = Date.parse('2026-12-24T13:30:00Z');     // 19:00 in India
 const HOUR = 3600_000;
@@ -243,9 +248,12 @@ test('mail-test: switched off, a name missing, a mail that cannot go', async () 
 
 /* ---------------- the real sender, against a mail server on this machine ---------------- */
 
-/** A mail server that says what a test needs: STARTTLS (with the certificate given) or not. Keeps every line it was sent. */
+/** A mail server that says what a test needs: STARTTLS (with the certificate given) or not. Keeps every line it was sent.
+ *  silent = it takes the call and says nothing until speak(). */
 function mailServer(o: { cert?: { key: string; cert: string }; silent?: boolean } = {}) {
   const got: { tls: boolean; line: string }[] = [], open = new Set<Socket>();
+  let silent = !!o.silent;
+  const greet = (s: Socket) => { s.write('220 standin\r\n'); talk(s, false); };
   const talk = (sock: Socket, tls: boolean) => {
     let buf = '', data = false;
     const say = (s: string) => sock.write(s + '\r\n');
@@ -271,12 +279,22 @@ function mailServer(o: { cert?: { key: string; cert: string }; silent?: boolean 
     };
     sock.on('data', onData);
   };
-  const server: Server = createServer(s => { open.add(s); s.on('error', () => undefined); if (o.silent) return; s.write('220 standin\r\n'); talk(s, false); });
+  const server: Server = createServer(s => { open.add(s); s.on('error', () => undefined); if (!silent) greet(s); });
   return {
     got,
+    speak: () => { silent = false; for (const s of open) greet(s); },
     start: () => new Promise<string>(r => server.listen(0, '127.0.0.1', () => r(String((server.address() as { port: number }).port)))),
     stop: () => new Promise<void>(r => { for (const s of open) s.destroy(); server.close(() => r()); }),
   };
+}
+/** A certificate for this machine, made now, and its file; null = no openssl here (CI has it). remove() when done. */
+function certificate(): { key: string; cert: string; file: string; remove: () => void } | null {
+  const dir = mkdtempSync(join(tmpdir(), 'sellora-mail-')), remove = () => rmSync(dir, { recursive: true, force: true });
+  const k = join(dir, 'k.pem'), file = join(dir, 'c.pem');
+  const r = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=standin', '-addext', 'subjectAltName=IP:127.0.0.1',
+    '-keyout', k, '-out', file], { encoding: 'utf8' });
+  if (r.status !== 0) { remove(); return null; }
+  return { key: readFileSync(k, 'utf8'), cert: readFileSync(file, 'utf8'), file, remove };
 }
 /** npm run job-runs -- mail-test, in a process of its own, with these settings only. */
 function command(env: Record<string, string>): Promise<{ code: number | null; out: string }> {
@@ -313,13 +331,11 @@ test('SMTP: a server that never answers is given up on', async () => {
 });
 
 test('SMTP: a mail goes over TLS, whole, to the one address', async t => {
-  const dir = mkdtempSync(join(tmpdir(), 'sellora-mail-'));
+  const own = certificate();
+  if (!own) { t.skip('no openssl on this machine to make a certificate: CI runs this'); return; }
   try {
-    const r = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=standin', '-addext', 'subjectAltName=IP:127.0.0.1',
-      '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem')], { encoding: 'utf8' });
-    if (r.status !== 0) { t.skip('no openssl on this machine to make a certificate: CI runs this'); return; }
-    const cert = readFileSync(join(dir, 'c.pem'), 'utf8');
-    const srv = mailServer({ cert: { key: readFileSync(join(dir, 'k.pem'), 'utf8'), cert } }), port = await srv.start();
+    const cert = own.cert;
+    const srv = mailServer({ cert: own }), port = await srv.start();
     try {
       await assert.rejects(smtpTransport(cfg(port), { waitMs: 2000 })(MSG), 'a certificate nobody vouches for is refused');
       assert.ok(!srv.got.some(x => /^AUTH/i.test(x.line)));
@@ -332,7 +348,7 @@ test('SMTP: a mail goes over TLS, whole, to the one address', async t => {
       for (const l of ['Subject: New Sellora: the job ent failed', 'To: ops@standin.test', 'From: sellora@standin.test', 'It said: boom', '..', 'end']) assert.ok(tls.includes(l), l + '\n' + tls.join('\n'));
       // the whole way, as on the server: the command itself, its settings from the environment, the real sender
       srv.got.length = 0;
-      const env = { DATA_PROVIDER: 'memory', ...cfg(port), MAIL_FROM: 'sellora@standin.test', ALERT_TO: 'ops@standin.test, two@standin.test', NODE_EXTRA_CA_CERTS: join(dir, 'c.pem') };
+      const env = { DATA_PROVIDER: 'memory', ...cfg(port), MAIL_FROM: 'sellora@standin.test', ALERT_TO: 'ops@standin.test, two@standin.test', NODE_EXTRA_CA_CERTS: own.file };
       const on = await command({ ...env, JOB_MAILS: '1' });
       assert.equal(on.code, 0, on.out);
       assert.match(on.out, /^JOB_MAILS=1 {2}MAIL_OUT=0 {2}addresses: 2\nmail "the job mailTest failed": handed to the mail service\nmail "the job mailTest failed twice in a row": handed to the mail service\nNow look in the inbox/);
@@ -341,5 +357,54 @@ test('SMTP: a mail goes over TLS, whole, to the one address', async t => {
       const off = await command(env);
       assert.deepEqual([off.code, off.out.split('\n')[0]], [2, 'JOB_MAILS=0  MAIL_OUT=0  addresses: 2']);
     } finally { await srv.stop(); }
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { own.remove(); }
+});
+
+/* ---------------- no job waits for its mail ---------------- */
+
+/** The nightly (no orders workbook), AmazonMatch and ListingMatch (one brand given up), run by the real runner until each has told of it. */
+async function threeGiveUp(send: MailTransport) {
+  const t = timers13(new Amazon13(), { orders: null, env: { ALERT_TO: 'ops@standin.test', SMTP_PASS: 'a-long-mail-password' } });
+  const mail = t.services.jobMail = new MailApp({ ...cfg('0'), MAIL_FROM: 'sellora@standin.test', MAIL_OUT: '1' }, t.log as never, send);
+  const d = t.deps(false), x = lmCtx(d);
+  await ammSave_(d, { day: '2026-12-08', phase: 'run', jobs: [{ b: 'CPC', k: 'biz', s: '2026-10-07', e: '2026-12-06', st: 'gave', t: 3, m: 'no answer' }] });
+  const run = { startedAt: '2026-12-08 05:00', startMs: d.now(), B: { SP: { ph: 'done' }, CPC: { ph: 'gave' } } };
+  const ended = [
+    await t.services.runner.runJob('nightly', () => nightlyTick(d)),
+    await t.services.runner.runJob('match', () => matchTick(d)),
+    await t.services.runner.runJob('lm', async () => { await lmFinishFull_(x, { run }); return {}; }),
+  ].map(r => r.status);
+  return { mail, ended, refused: () => t.logs.filter(l => l.msg === 'jobAlert_ could not send') };
+}
+const SUBJECTS = ['Pricing-API nightly orders scan (daily)', 'Pricing-API nightly orders scan (weekly)', 'AmazonMatch', 'ListingMatch'].map(j => 'Subject: New Sellora: job failed: ' + j);
+
+test('a slow mail server holds up no job: the jobs are over before it says a word, and the mails still arrive when it does', async t => {
+  const own = certificate();
+  if (!own) { t.skip('no openssl on this machine to make a certificate: CI runs this'); return; }
+  const srv = mailServer({ cert: own, silent: true }), port = await srv.start();
+  try {
+    const r = await threeGiveUp(smtpTransport(cfg(port), { waitMs: 10_000, tls: { ca: own.cert } }));
+    assert.deepEqual([r.ended, r.mail.sentCount.sent, srv.got.length], [['ok', 'ok', 'ok'], 0, 0]);
+    srv.speak();
+    const said: string[] = [];
+    await alertsGone(l => said.push(l));                    // what a run by hand does before its process ends
+    assert.deepEqual(srv.got.map(l => l.line).filter(l => l.startsWith('Subject')).sort(), [...SUBJECTS].sort());
+    assert.deepEqual([r.mail.sentCount.sent, r.refused().length], [4, 0]);
+    await alertsGone(l => said.push(l));
+    assert.equal(said.length, 1, 'nothing left to wait for: nothing said');
+  } finally { await srv.stop(); own.remove(); }
+});
+
+test('a dead mail server holds up no job: the jobs are over at once, and each mail given up on is one line in the log', async () => {
+  const srv = mailServer({ silent: true }), port = await srv.start();
+  try {
+    const r = await threeGiveUp(smtpTransport(cfg(port), { waitMs: 1500 }));
+    assert.deepEqual([r.ended, r.refused().length], [['ok', 'ok', 'ok'], 0], 'over before the first mail is given up on');
+    await alertsGone();
+    assert.deepEqual([r.mail.sentCount.sent, r.refused().length], [0, 4]);
+  } finally { await srv.stop(); }
+  // a mail service that refuses: its words go into the log without the login
+  const no = await threeGiveUp(async () => { throw new Error('535 a-long-mail-password refused'); });
+  await alertsGone();
+  assert.deepEqual([no.ended, no.refused().map(l => l.o.error)], [['ok', 'ok', 'ok'], Array(4).fill('535 [hidden] refused')]);
 });

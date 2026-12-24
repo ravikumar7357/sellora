@@ -130,7 +130,7 @@ export async function nightlyTick(d: TimerDeps): Promise<JobResult> {
     }
   } catch (e) {
     st.lastErrorAt = nowStamp_(d); st.lastError = msgOf(e).slice(0, 300);
-    await d.alert('Pricing-API nightly (' + (st.phase || '?') + ')', st.lastError);
+    d.alert('Pricing-API nightly (' + (st.phase || '?') + ')', st.lastError);
   }
   await nSaveState_(d, st);
   return { rows: x.wrote.length, details: { day: st.day, phase: st.phase, pending: (st.pending || []).length, wrote: x.wrote,
@@ -145,7 +145,7 @@ export async function nPhaseOrders_(st: J, kind: 'daily' | 'weekly', x: StepCtx)
     : await weeklySalesChunk_(d, st.book, st.row, NIGHTLY_ROWS, 26, true);   // true: also bucket by day
   if (!r.ok) {
     st.lastErrorAt = nowStamp_(d); st.lastError = r.error;
-    await d.alert('Pricing-API nightly orders scan (' + kind + ')', r.error);
+    d.alert('Pricing-API nightly orders scan (' + kind + ')', r.error);
     st.phase = (kind === 'daily') ? 'weekly' : 'adsAsk'; st.book = 0; st.row = 2;
     return true;
   }

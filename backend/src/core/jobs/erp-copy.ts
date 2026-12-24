@@ -101,8 +101,8 @@ export interface ErpCopyDeps {
   tableWritten: (table: string, brand: Brand) => Promise<void>;
   full?: boolean;
   log?: { info(o: object, msg: string): void; warn(o: object, msg: string): void };
-  /** core's jobAlert_ (core/jobs/alert.ts): never throws; mails only when JOB_MAILS or MAIL_OUT is 1. */
-  alert?: (job: string, msg: string) => Promise<void>;
+  /** core's jobAlert_ (core/jobs/alert.ts startAlert): never throws, never waited for; mails only when JOB_MAILS or MAIL_OUT is 1. */
+  alert?: (job: string, msg: string) => void;
   now?: () => number;
 }
 
@@ -143,7 +143,7 @@ export async function copyFromErp(d: ErpCopyDeps): Promise<JobResult> {
     const e = (state.incomplete[name] ??= { since: now() });
     if (!e.alerted && now() - e.since > INCOMPLETE_ALERT_MS) {
       e.alerted = true;
-      await d.alert?.(ERP_COPY_JOB, `The ERP's set "${name}" has been incomplete for more than 12 hours (since ${new Date(e.since).toISOString()}): ${r.why}. `
+      d.alert?.(ERP_COPY_JOB, `The ERP's set "${name}" has been incomplete for more than 12 hours (since ${new Date(e.since).toISOString()}): ${r.why}. `
         + `Index ${r.index} at ${r.indexTime ?? '?'}` + (r.chunk ? `, chunk ${r.chunk} at ${r.chunkTime ?? 'missing'}` : '') + '. Sellora keeps its old copy. Ask the ERP team.');
     }
   };

@@ -11,7 +11,8 @@
  * Each at most once in six hours for the same job, and JOB_MAILS_AN_HOUR in one hour whatever happens (alert.ts mailOnce_). The counts live in this
  * process: a restart or a deploy starts them again. A skipped run (its lease was held) says nothing about the job, so it counts for nothing.
  *
- * NO JOB WAITS FOR A MAIL OR FAILS BY IT: the runner does not wait, and what goes wrong here is one line in the log.
+ * NO JOB WAITS FOR A MAIL OR FAILS BY IT: the runner does not wait, nor do the jobs that call jobAlert_ themselves (alert.ts startAlert), and what goes
+ * wrong here is one line in the log.
  * WHAT A MAIL SAYS: the job, when, and the error through mailSafe (mail-text.ts): no key, no customer's detail, no raw answer.
  *
  * BY HAND, to see that a mail arrives:  npm run job-runs -- mail-test   (on the droplet: sellora job-runs mail-test). A made-up job, mailTest,

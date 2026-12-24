@@ -617,7 +617,8 @@ wrong. Every other mail (the approval mails) stays off with `MAIL_OUT=0`.
   down altogether.
 - **What it says:** the job, the time in India and the error, without keys, addresses, order numbers or Amazon's raw answers. The whole text is in the
   server's log and in `sellora.job_runs`.
-- **A mail that cannot go never stops a job.** The log then says `job mail could not be sent`, and why.
+- **No job waits for a mail, and none fails by it**, however slow or dead the mail service is. A mail is given up on after 45 seconds; the log then says
+  `job mail could not be sent` (or `jobAlert_ could not send`), and why.
 
 **Switch it on, on the server** (after the deploy that holds this code):
 
@@ -630,6 +631,7 @@ wrong. Every other mail (the approval mails) stays off with `MAIL_OUT=0`.
    is needed (Mailgun and others have it). Every port but 465 must offer STARTTLS; without it nothing is sent.
 2. `sudo nano /opt/sellora/.env` (values are typed there and nowhere else): `SMTP_HOST`, `SMTP_PORT` (empty = 587), `SMTP_USER`, `SMTP_PASS`,
    `MAIL_FROM` (an address that account may send from), `ALERT_TO` (who gets the mails, comma-separated) and `JOB_MAILS=1`.
+   **A password with a `$` in it goes in single quotes:** `SMTP_PASS='...'`. Without them Docker takes what follows the `$` for a name and leaves it out.
 3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
 4. `sudo docker exec sellora-backend printenv JOB_MAILS` must print `1`.
 5. **A test that breaks nothing:** `sudo /opt/sellora/sellora job-runs mail-test`. A made-up job fails twice. It must print
