@@ -9,9 +9,10 @@ services:
   backend:
     build:
       context: ../backend
-      # tools/parity.ts goes into the image too (backend/Dockerfile, "PARITY INSIDE THE IMAGE")
+      # tools/parity.ts goes into the image too (backend/Dockerfile, "PARITY INSIDE THE IMAGE"), and the page's code ("THE PAGE'S CODE …")
       additional_contexts:
         tools: ../tools
+        page: ../frontend
     image: sellora-backend:local
     env_file:
       - path: ../.env

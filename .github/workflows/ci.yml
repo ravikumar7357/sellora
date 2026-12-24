@@ -82,11 +82,13 @@ jobs:
           # lint, typecheck, the page build and the ownership/infra checks read the whole repository
           lint_key=$(git rev-parse 'HEAD^{tree}')
           # backend tests read every file but the copied page (backend/test/erp-readonly.test.ts walks the whole repository),
-          # and of the page only frontend/src/app/reimb/ (backend/test/reimb-standin.ts)
-          backend_key=$(fingerprint '^frontend/(src|public|tests)/' '^frontend/src/app/reimb/')
+          # and of the page only frontend/src/app/reimb/ (backend/test/reimb-standin.ts) and its list of files (frontend/src/app/ORDER: the
+          # timer `today` looks for it)
+          backend_key=$(fingerprint '^frontend/(src|public|tests)/' '^frontend/src/app/(reimb/|ORDER$)')
           # frontend tests read frontend/ (and ridhi-apps at the commit in frontend/SYNCED-FROM.txt), the root files, and
-          # backend/package.json (tests/sellora-grid-test.js)
-          frontend_key=$(fingerprint '^(backend|docs|tools|infra|supabase)/|^(README|CLAUDE)\.md$|^\.env\.example$|^\.github/scripts/|^\.github/workflows/deploy-(test|live)\.yml$' '^backend/package\.json$')
+          # backend/package.json (tests/sellora-grid-test.js) and the three backend files that run the page's code at night
+          # (tests/ads-night-test.js runs the first and compares its lists with the other two)
+          frontend_key=$(fingerprint '^(backend|docs|tools|infra|supabase)/|^(README|CLAUDE)\.md$|^\.env\.example$|^\.github/scripts/|^\.github/workflows/deploy-(test|live)\.yml$' '^backend/(package\.json|src/modules/ads/timers/(page-run|today)\.ts|src/core/db/page-docs\.ts)$')
           # the images, the compose and front-door files, and tools/infra-server.test.js: not the docs, tests or migrations
           docker_key=$(fingerprint '^(docs|supabase)/|^(README|CLAUDE)\.md$|^backend/(test|apps-script)/|^frontend/tests/' '')
 
@@ -286,8 +288,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Backend image builds (with tools/parity.ts inside)
-        run: docker build --build-context tools=tools -t sellora-backend:ci backend
+      - name: Backend image builds (with tools/parity.ts and the page's code inside)
+        run: docker build --build-context tools=tools --build-context page=frontend -t sellora-backend:ci backend
       - name: Frontend image builds
         run: docker build -t sellora-frontend:ci frontend
       - name: Both images have busybox wget (the health checks use it), and the infra checks pass
@@ -296,6 +298,16 @@ jobs:
         run: |
           out=$(docker run --rm sellora-backend:ci node parity/tools/parity.ts 2>&1 || true); echo "$out"
           echo "$out" | grep -q 'Which route?'
+      - name: The page's own code runs inside the backend image, as the timer today starts it (made-up empty answers, no network, read only)
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true -m 1g sellora-backend:ci node -e "
+            import('/app/dist/modules/ads/timers/page-run.js').then(async m => { const dir = m.pageDir(), r = await m.runPage({ dir, answer: async (what, name) => (what === 'stock' ? JSON.stringify({ ok: true, brand: name, none: true }) : null) });
+              if (r.v !== m.pageVersion(dir) || Object.keys(r.today.b).length) throw new Error('not what it should be'); console.log('ran in ' + dir + ', version ' + r.v + ', ' + r.asked.length + ' reads, ' + r.ms + ' ms, ' + r.rss + ' MB'); }).catch(e => { console.error(e); process.exit(1); })"
+      - name: Both images hold the same version of the page's code (the page only uses lists made by its own version)
+        run: |
+          page=$(docker run --rm --entrypoint sh sellora-frontend:ci -c "grep -o \"SELLORA_NIGHT_V = '[0-9a-f]*'\" /usr/share/nginx/html/index.html" | cut -d"'" -f2)
+          back=$(docker run --rm sellora-backend:ci node -p "require('/app/page/scripts/night-version.js').nightVersion('/app/page')")
+          echo "page $page, backend $back"; [ -n "$page" ] && [ "$page" = "$back" ]
       - name: The shared droplet's compose file is valid (a made-up tag and an empty .env)
         run: |
           d=$(mktemp -d); cp infra/server/docker-compose.yml "$d/"; touch "$d/.env"

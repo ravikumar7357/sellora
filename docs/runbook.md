@@ -77,12 +77,13 @@ When in doubt a part runs: a file that is in no list counts for every part. Also
 - A newer push still cancels the older run of the same branch.
 
 **Deploy TEST builds only the image whose files changed.** Each image is pushed to ghcr.io as `test-<commit>` and also as
-`src-<fingerprint>` (backend: `backend/` + `tools/`; frontend: `frontend/`; both also `deploy-test.yml` and the week).
-When that `src-` image already exists, it is not built again: it gets this commit's `test-<commit>` tag too. So a
-frontend-only change builds only the frontend image. Each image is still rebuilt at least once a week, so fixes in the
+`src-<fingerprint>` (backend: `backend/` + `tools/` + the page's code; frontend: `frontend/`; both also `deploy-test.yml` and the week).
+When that `src-` image already exists, it is not built again: it gets this commit's `test-<commit>` tag too. So a change of the
+page's looks (`styles.css`, `runtime/`, `index.html`), pictures or tests builds only the frontend image. A change of its code (`frontend/src/app/`)
+builds both since 24 Dec 2026: the backend makes the night's Advertising lists with that very code (`docs/fill-listing.md`). Each image is still rebuilt at least once a week, so fixes in the
 base images (Node, nginx) come in. `deploy-sellora.sh` still switches both containers to `test-<commit>`, so the backend
 container restarts on the same image. A reused backend image's `/version` shows the commit it was built from: the last
-commit that changed `backend/` or `tools/`.
+commit that changed `backend/`, `tools/` or the page's code.
 
 **The frontend suites on a PC:** `npm test --prefix frontend` still runs all of them, one after another.
 `node frontend/scripts/run-tests.js --shard 2/6` runs one of CI's six shares. The split uses each suite's running time
@@ -161,6 +162,7 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | dec: the same as match (`decRunNow` = `--reset`; `decStatus` = `status`) | `sellora adsjobs dec` · `sellora adsjobs dec --until-done` · `sellora adsjobs dec --reset` |
 | windows (22 Dec 2026): the 14- and 60-day reports of the Advertising pages; new here, no Apps Script twin and no parity (`docs/fill-listing.md`) | `sellora adsjobs windows` · `sellora adsjobs windows --until-done` · `sellora adsjobs windows --reset` |
 | budgets (23 Dec 2026): each campaign's daily budget and spend, every night; new here, no Apps Script twin and no parity (`docs/fill-listing.md`) | `sellora adsjobs budgets` · `sellora adsjobs budgets --until-done` · `sellora adsjobs budgets --reset` |
+| today (24 Dec 2026): Today's list and the Campaign builder's ready words, every night; new here, no Apps Script twin, no parity, no Amazon call (`docs/fill-listing.md`) | `sellora adsjobs today` · `sellora adsjobs today --reset` (made now) |
 | live, first (once): Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*` into its side state (no Apps Script route shows them: editor → Project Settings → Script properties) | `sellora adsjobs state:copy LIVE_ADS_SP --side`, paste, Ctrl-D; the same for `LIVE_ADS_CPC`, `LIVE_ADSB_SP`, `LIVE_ADSB_CPC`. Without them a live side run is refused (unless `--force`) |
 | live: one run now (in a quiet gap) · a fresh months pass, then a run in each quiet gap until it is done | `sellora adsjobs live` · `sellora adsjobs live --reset --until-done` (`--until-done` waits for each gap, the first one too: a check a minute, at most 30 minutes) |
 | lm (batch 12a): one tick now · a fresh full pass now (`lmRunNow`), then a tick every 10 minutes until it, and (after 13:00) the day's A+ read, are done · A+ now (`lmAplusNow`) | `sellora adsjobs lm` · `sellora adsjobs lm --reset --until-done` · `sellora adsjobs lm --aplus-now` (after the gate above: run it once Apps Script's latest full pass has finished, best after 13:30 so its A+ read of the day is done too) |
