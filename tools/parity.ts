@@ -144,7 +144,7 @@ export const IGNORE: Record<string, string[]> = {
   // batch 3: the second side may be rate-limited by the first side's pricing calls (same keys)
   'research': ['priceErr'],
   // batch 4: each side asks Amazon for its own report
-  'age:create': ['reportId'],
+  'age:create': ['reportId', 'at', 'shared'],   // at, shared: new Sellora only (one report shared for 30 minutes, 24 Dec 2026)
   // batch 5: the moment of the answer. live:yoy's `ads` is null here until batch 11 moves liveAdsTick_ (LIVE_ADS_<b> is a
   // stored value Apps Script's 15-minute job writes; the mirror cannot copy it) — "SHADOW: switch only after batch 11".
   // `at` there is meta.at (when Meta was asked).
