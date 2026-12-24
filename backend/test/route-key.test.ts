@@ -35,6 +35,10 @@ const CASES: [string, string, Record<string, unknown> | null, string][] = [
   ['POST', '', { listing: 'review' }, 'POST listing:review'],
   ['POST', '', { ai: 'sales_insight' }, 'POST ai:sales_insight'],
   ['POST', '', { nope: 1 }, 'POST unknown'],
+  ['POST', '', { ads: 'apply', calls: [] }, 'POST ads:apply'],   // new Sellora's own (POST_NEW), after everything Code.gs names
+  ['POST', '', { ads: 'undo' }, 'POST ads:undo'],
+  ['POST', '', { ads: 'ppcFetch' }, 'POST unknown'],
+  ['POST', '', { ads: 'apply', lfix: 'patch' }, 'POST lfix:patch'],
   ['POST', 'route=lfix:patch', {}, 'POST lfix:patch'],
 ];
 

@@ -201,6 +201,9 @@ $('accessSave').onclick = async () => {
       admin, approve: $('accessApprove').checked, repl, replTabs, replProj, prodEdit, fgiEdit, fgiEntry, rateApprove,
       shopAssign, b2bAssign, accEntry, accEdit, mdbEdit, soApprove, vlogAccept,
       vreqApprove, rfdApprove, rfdSend, attendMark, empEdit, prod, tabs, brands };
+    // What this form has no box for (Apply at Amazon, See the Access page, the boards' buttons, the person's roles) stays as it was.
+    const had = ACCESS_ROWS.find(x => x.email === email) || {};
+    Object.keys(had).forEach(k => { if (!(k in rights) && !['email', 'at', 'by'].includes(k)) rights[k] = had[k]; });
     await setDoc(doc(db, 'perms', email), Object.assign({}, rights, { at: serverTimestamp(), by: ME.email }));
     /* AND THE DATABASE'S COPY. A failure here is said out loud and not swallowed: the screen would
      * show a right the database does not honour, and the person would be refused with no reason. */

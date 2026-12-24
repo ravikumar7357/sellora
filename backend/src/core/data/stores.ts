@@ -19,6 +19,7 @@ import { MemoryJobRunLog, SupabaseJobRunLog, type JobRunLog } from '../jobs/runn
 import { MemoryChangeStore, SupabaseChangeStore, type ChangeStore } from '../live/changes.ts';
 import { MemoryCatalogStore, SupabaseCatalogStore, type CatalogTable } from '../db/catalog.ts';
 import { MemoryPermsStore, SupabasePermsStore, type PermsStore } from '../db/perms.ts';
+import { MemoryRightsStore, SupabaseRightsStore, type RightsStore } from '../db/rights.ts';
 import { MemoryAiCallStore, SupabaseAiCallStore, type AiCallStore } from '../db/ai-calls.ts';
 import { MemoryOrdersStore, SupabaseOrdersStore, type OrdersTable } from '../db/orders.ts';
 import { MemoryAiSavedStore, SupabaseAiSavedStore, type AiSavedStore } from '../db/ai-saved.ts';
@@ -43,6 +44,7 @@ export interface DataStores {
   changes: ChangeStore;                // sellora.live_changes (memory when no database)
   catalog: CatalogTable | null;        // sellora.catalog (readers read; only the ERP copy job writes)
   perms: PermsStore | null;            // sellora.perms (Supabase sign-in)
+  rights: RightsStore | null;          // core.fs_get: one person's access record, as the Access page saves it, read-only (db/rights.ts)
   aiCalls: AiCallStore | null;         // sellora.ai_calls (the AI log, the month's Claude spend)
   orders: OrdersTable | null;          // sellora.orders (readers read; only the ERP copy job writes)
   aiSaved: AiSavedStore | null;        // sellora.ai_saved (kept AI answers: SAI_KEEP)
@@ -61,7 +63,7 @@ export function memoryStores(): DataStores {
   return {
     cacheDocs: new MemoryCacheDocStore(), props: new MemoryPropertyStore(), leases: new MemoryLeaseStore(),
     files: new MemoryFileStore(), listingChanges: new MemoryListingChanges(), jobLog: new MemoryJobRunLog(),
-    changes: new MemoryChangeStore(), catalog: new MemoryCatalogStore(), perms: new MemoryPermsStore(),
+    changes: new MemoryChangeStore(), catalog: new MemoryCatalogStore(), perms: new MemoryPermsStore(), rights: new MemoryRightsStore(),
     aiCalls: new MemoryAiCallStore(), orders: new MemoryOrdersStore(), aiSaved: new MemoryAiSavedStore(),
     scratch: new MemoryScratchStore(), liveSnapshot: new MemoryLiveSnapshotStore(), reimbCopy: new MemoryReimbCopyStore(),
     erpStock: new MemoryErpStockStore(), replDocs: new MemoryReplDocsStore(), pageDocs: new MemoryPageDocsStore(), ddCache: new MemoryDdCacheStore(),
@@ -73,7 +75,7 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
   if (!db) {
     return {
       cacheDocs: null, props: null, leases: null, files: null, listingChanges: null,
-      jobLog: new MemoryJobRunLog(), changes: new MemoryChangeStore(), catalog: null, perms: null, aiCalls: null, orders: null, aiSaved: null,
+      jobLog: new MemoryJobRunLog(), changes: new MemoryChangeStore(), catalog: null, perms: null, rights: null, aiCalls: null, orders: null, aiSaved: null,
       scratch: null, liveSnapshot: null, reimbCopy: null, erpStock: null, replDocs: null, pageDocs: null, ddCache: null, liveFigures: null, changeLog: null,
     };
   }
@@ -81,7 +83,7 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
     cacheDocs: new SupabaseCacheDocStore(db), props: new SupabasePropertyStore(db), leases: new SupabaseLeaseStore(db),
     files: new SupabaseFileStore(db, cfg.STORAGE_BUCKET), listingChanges: new SupabaseListingChanges(db),
     jobLog: new SupabaseJobRunLog(db), changes: new SupabaseChangeStore(db), catalog: new SupabaseCatalogStore(db),
-    perms: new SupabasePermsStore(db), aiCalls: new SupabaseAiCallStore(db), orders: new SupabaseOrdersStore(db),
+    perms: new SupabasePermsStore(db), rights: new SupabaseRightsStore(db), aiCalls: new SupabaseAiCallStore(db), orders: new SupabaseOrdersStore(db),
     aiSaved: new SupabaseAiSavedStore(db), scratch: new SupabaseScratchStore(db), liveSnapshot: new SupabaseLiveSnapshotStore(db), reimbCopy: new SupabaseReimbCopyStore(db),
     erpStock: new SupabaseErpStockStore(db), replDocs: new SupabaseReplDocsStore(db), pageDocs: new SupabasePageDocsStore(db), ddCache: new SupabaseDdCacheStore(db),
     liveFigures: new SupabaseLiveFiguresStore(db), changeLog: new SupabaseChangeLogStore(db),

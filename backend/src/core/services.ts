@@ -29,6 +29,7 @@ import type { AiCallStore } from './db/ai-calls.ts';
 import type { AiSavedStore } from './db/ai-saved.ts';
 import type { OrdersTable } from './db/orders.ts';
 import type { PermsStore } from './db/perms.ts';
+import type { RightsStore } from './db/rights.ts';
 import type { ReimbCopyStore } from './db/reimb-copy.ts';
 import type { ErpStockStore } from './db/erp-stock.ts';
 import type { ReplDocsStore } from './db/repl-docs.ts';
@@ -58,6 +59,9 @@ export interface Services {
   catalog: CatalogTable | null;
   /** sellora.perms: who may save, for AUTH_PROVIDER=supabase (core/db/perms.ts). */
   perms: PermsStore | null;
+  /** One person's extra rights ("Apply at Amazon"), from the access record the Access page saves (core/db/rights.ts). Only the
+   *  door asks it (core/auth/route-rights.ts). */
+  rights: RightsStore | null;
   /** sellora.ai_calls: one row per Claude call; the month's spend (core/db/ai-calls.ts). */
   aiCalls: AiCallStore | null;
   /** sellora.ai_saved: kept AI answers — SAI_KEEP (core/db/ai-saved.ts). */
@@ -148,6 +152,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     listingChanges: listingChanges ? listingChangesWithChanges(listingChanges, live) : null,
     catalog: pick('catalog'),
     perms,
+    rights: pick('rights'),
     aiCalls: pick('aiCalls'),
     aiSaved: pick('aiSaved'),
     orders: pick('orders'),

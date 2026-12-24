@@ -184,6 +184,35 @@ async function adminRun() {
     ok('the Account menu\'s Access: Settings on its Access section, the Access screen loaded', (await ev('location.hash')) === '#settings/access' && (await ev(visible('#accessCard'))) && (await ev(visible('#setxNav [data-sec="access"]'))));
     await shot('access');
 
+    /* ---------- Access: "Apply at Amazon" stays saved (24 Dec 2026; the record itself: tests/access-apply-test.js) ---------- */
+    const PAT = 'pat@example.com', recOf = () => ev(`JSON.parse(JSON.stringify(window.__FB.STORE.get('perms/${PAT}') || null))`);
+    const people = rec => Hm(`window.confirm = () => true; ACCESS_ROWS = [${JSON.stringify(Object.assign({ email: PAT }, rec))}]; acxMount(ACCESS_ROWS); 1`);
+    const box = v => `#acx-drawerBody input[value="${v}"]`;
+    await Hm(`permMirror = async () => {}; 1`);   // the factory database's copy is an outside address
+    await people({ tabs: ['st'], replTabs: ['fgi'], adsApply: true });
+    await click('#acx-sidenav [data-nav="special"]');
+    await click(`#acx-content [data-open-person="${PAT}"]`);
+    ok('Access: a person who has "Apply at Amazon" is shown with it', /Apply at Amazon/.test(await txt('#acx-drawerBody')), await txt('#acx-drawerBody'));
+    await click('#acx-drawerFoot [data-edit]');
+    ok('…Edit boxes: its box is there, ticked', await ev(`document.querySelector('${box('adsApply')}').checked`));
+    await ev(`document.querySelector('${box('adsApply')}').scrollIntoView({ block: 'center' })`);
+    await shot('access-apply');
+    await click(box('trends'));
+    await click('#acx-drawerFoot [data-save]');
+    await until(`window.__FB.writes.includes('perms/${PAT}')`, 5000, 'the access record saved');
+    let rec = await recOf();
+    eq('…another box ticked and saved: "Apply at Amazon" is still in the record', [rec.adsApply, rec.tabs.sort(), rec.replTabs], [true, ['st', 'trends'], ['fgi']]);
+    await people(rec);
+    await click('#acx-sidenav [data-nav="special"]');
+    await click(`#acx-content [data-open-person="${PAT}"]`);
+    await click('#acx-drawerFoot [data-edit]');
+    await click(box('adsApply'));
+    await ev('window.__FB.writes.length = 0');
+    await click('#acx-drawerFoot [data-save]');
+    await until(`window.__FB.writes.includes('perms/${PAT}')`, 5000, 'the access record saved again');
+    rec = await recOf();
+    eq('…unticked and saved: taken away, the rest kept', [rec.adsApply, rec.tabs.sort(), rec.replTabs], [false, ['st', 'trends'], ['fgi']]);
+
     /* ---------- dark ---------- */
     await theme('dark');
     for (const s of ['profile', 'ads', 'data', 'ai']) { await click(`#setxNav [data-sec="${s}"]`); await sleep(300); await shot(s + '-dark'); }

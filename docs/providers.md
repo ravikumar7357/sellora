@@ -60,6 +60,7 @@ place, `backend/src/core/data/stores.ts`.
 | `live_changes` | ChangeStore (`core/live/changes.ts`) | live update signals |
 | `catalog` | CatalogStore (`core/db/catalog.ts`) | the ERP's Catalog (13 columns, hand edits applied), copied every hour; read through `bookOpen_` (`core/data/books.ts`), SKU → parent ASIN, "any ASIN" for the seller id. Only the ERP copy job writes |
 | `perms` | PermsStore (`core/db/perms.ts`) | who may save, with `AUTH_PROVIDER=supabase` |
+| the ERP's `perms/<email>` document (`core.fs_get`), read only | RightsStore (`core/db/rights.ts`, `services.rights`) | one person's extra rights, from the record the Access page saves. Today one: `adsApply` ("Apply at Amazon"), which the door asks for before `ads:apply` and `ads:undo` (`core/auth/route-rights.ts`), with either `AUTH_PROVIDER`. No record, no database or a failed read = refused |
 | `ai_calls` | AiCallStore (`core/db/ai-calls.ts`) | one row per Claude call (✨ `ai:ask`, `ai:sales_insight`); this month's spend is the sum of it |
 | `ai_saved` | AiSavedStore (`core/db/ai-saved.ts`) | kept AI answers: `ai:sales_insight`'s kept weeks (Script Property `SAI_KEEP` before; one row per brand-week, kind `sales_insight`). Later the house style (batch 12) |
 | `job_scratch` | ScratchStore (`core/gas/scratch.ts`) | the timers' scratch tabs (`_daily` … `_sessions`, v2's), one row per piece; a side run's pieces under job `side_<job>` (batch 13) |

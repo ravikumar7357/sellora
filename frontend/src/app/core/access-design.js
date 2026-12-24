@@ -883,6 +883,10 @@ const RIGHTS = [
   ['mdbEdit', 'Change the Master Database'],
   /* ACCESS VIEWER (3 Nov): sees this page — everybody's access — and changes nothing */
   ['accessView', 'See the Access page (view only)'],
+  /* APPLY AT AMAZON (24 Dec 2026): may change ads at Amazon from Sellora, once Apply is switched on (config/adsApply). Never part of a screen's
+   * box. Until now this page had no box for it, so every save here dropped it from the record. The backend checks the same field
+   * (backend/src/core/auth/route-rights.ts). */
+  ['adsApply', 'Apply at Amazon — change ads from Sellora'],
   /* THE BOARDS' BUTTONS (4 Nov): given any of these, a person does exactly these steps on the SHP / AMZ / B2B / SPY boards */
   ['bdCut', 'Board — Cut'], ['bdIssue', 'Board — Issue'], ['bdRecv', 'Board — Receive'], ['bdQc', 'Board — QC pass'], ['bdPress', 'Board — Press'], ['bdFill', 'Board — Filler vendor (quilts)'],
   /* THE BOARDS' REPORT (25 Nov): the Report button — what is pending per step and printer, as a PDF to WhatsApp or mail — only for whoever is given it */
@@ -895,8 +899,8 @@ const RIGHTS = [
  * A person has a role on each side (accessRole = ERP, selloraRole = Sellora), matched on that side's boxes only; saving here never
  * touches the other half. Admin is given and taken only on the ERP side; deleting a login altogether too. */
 const SIDE = (typeof ACX_SIDE !== 'undefined' && ACX_SIDE === 'erp') ? 'erp' : 'sellora';
-const SELLORA_RIGHTS = ['approve', 'accessView'];
-const SIDE_RIGHT = k => SIDE === 'sellora' ? SELLORA_RIGHTS.includes(k) : (k !== 'approve');
+const SELLORA_RIGHTS = ['approve', 'accessView', 'adsApply'];
+const SIDE_RIGHT = k => SIDE === 'sellora' ? SELLORA_RIGHTS.includes(k) : !['approve', 'adsApply'].includes(k);   // Sellora's own two: the ERP side keeps them as they are
 const SIDE_NAME = SIDE === 'erp' ? 'the ERP' : 'Sellora';
 const ROLE_TAG = SIDE === 'erp' ? 'accessRole' : 'selloraRole';
 const ALL_SELLORA = SELLORA_GROUPS.flatMap(g => g.items.map(i => i[0]));
