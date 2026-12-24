@@ -186,8 +186,8 @@ let H = null;
     const at = await asked();
     await go(t);
     await sleep(900);
-    // (left out: the listing sync's own beat; Product Performance's questions this stand-in has no answer to, so it asks again)
-    const b = await asked(), extra = b.net.slice(at.net.length).concat(b.docs.slice(at.docs.length)).filter(x => !/^history\/|^bsrweeks\/|^matchBiz$|^matchAds$|^parents=/.test(x));
+    // (left out: the listing sync's own beat, and BSR Audit's daily snapshot, 30 s after the sign-in whatever page is open: its ranks, lh=bsr, as its bsrweeks; Product Performance's questions this stand-in has no answer to, so it asks again)
+    const b = await asked(), extra = b.net.slice(at.net.length).concat(b.docs.slice(at.docs.length)).filter(x => !/^history\/|^bsrweeks\/|^matchBiz$|^matchAds$|^parents=|^lh=bsr&/.test(x));
     if (extra.length && t !== 'ppch') again.push([name, extra]);   // PPC History reads the shared list again on purpose when its copy is a minute old
     const w1 = await words(t);
     if (w0 !== w1) { let i = 0; while (w0[i] === w1[i]) i++; differ.push([name, w0.slice(Math.max(0, i - 40), i + 60), w1.slice(Math.max(0, i - 40), i + 60)]); }

@@ -15,7 +15,7 @@
  * Box per Sunday–Saturday week, never per day.
  * Reads WEEKLY (sessions, page views, bbv = page views with the Buy Box — from the 12 Nov backend change), WDAY (days
  * without a sale), HEALTH (Amazon stock now, from Listing Health) and W_LOG (the change log). Keeps no store of its own.
- * Main functions: pwOpen, pwPeriod, pwQty, pwSum, pwSplit, pwBreak, pwTrend, pwWaterfall, pwDrawer. */
+ * Main functions: pwOpen, pwPeriod, pwQty, pwFcLoad, pwOut, pwSum, pwSplit, pwBreak, pwTrend, pwWaterfall, pwDrawer. */
 
 // The icons: one per cause, plus the sparkle used on hints. Stroke icons in currentColor, so each takes its cause's colour.
 const pwIc = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -130,6 +130,28 @@ function pwQty(a) {
   }
   return a in PW_QTY ? PW_QTY[a] : null;
 }
+/* FC TRANSFER (24 Dec 2026): units between Amazon's warehouses, per SKU, from the same stock Inventory Guard, Today and the Overview read. A size
+ * at 0 with units in transfer is not out of stock: they are back within days. Not known (no right to the stock, or a stock read without it):
+ * at 0 counts as out, as before. */
+const PW_FC = { rsv: {}, p: null, of: [], set: null };
+function pwFcLoad() {
+  if (!(ME.admin || ['health', 'age'].some(t => (ME.tabs || []).includes(t)))) return Promise.resolve(false);
+  if (!PW_FC.p) PW_FC.p = Promise.all(['SP', 'CPC'].map(async b => {
+    try { const s = await stockSnap(b); PW_FC.rsv[b] = (s.exists() && s.data().rsv) || null; } catch (e) { PW_FC.p = null; }
+  })).then(() => ['SP', 'CPC'].some(b => PW_FC.rsv[b]));
+  return PW_FC.p;
+}
+// The ASINs with units in transfer, over their SKUs; worked out once per snapshot and stock read.
+function pwInFc(a) {
+  const of = [HEALTH.SP, HEALTH.CPC, PW_FC.rsv.SP, PW_FC.rsv.CPC];
+  if (!PW_FC.set || of.some((x, i) => x !== PW_FC.of[i])) {
+    PW_FC.of = of;
+    PW_FC.set = new Set();
+    ['SP', 'CPC'].forEach(b => { const R = PW_FC.rsv[b]; if (R) (HEALTH[b]?.rows || []).forEach(r => { if ((R[r.sku] || [])[0] > 0) PW_FC.set.add(String(r.asin || '').trim().toUpperCase()); }); });
+  }
+  return PW_FC.set.has(a);
+}
+const pwOut = a => pwQty(a) === 0 && !pwInFc(a);
 // One size's weeks added up: sales, units, sessions, page views, Buy Box page views, spend, clicks, ad sales. Sessions
 // are null when the brand's report for any of the weeks is not in; Buy Box is null unless every week with page views
 // carries it (weeks collected before the backend change do not).
@@ -254,7 +276,7 @@ function pwBreak(asins, per) {
     // OUT OF STOCK: at 0 at Amazon now and not selling, or many days without a sale on a size that sells most days and
     // is all but empty. An estimate (stock is known now, not per day) — the card says so.
     const perDay = p.u / days.length;
-    const oos = c.rev < p.rev && ((qty === 0 && (zero == null || zero >= 2))
+    const oos = c.rev < p.rev && ((pwOut(a) && (zero == null || zero >= 2))
       || (zero != null && qty != null && qty <= 5 && perDay >= 1 && zero >= Math.max(3, Math.ceil(days.length * 0.4))));
     const z = pwSplit(p, c, oos);
     Object.keys(Z).forEach(k => { Z[k] += z[k]; });

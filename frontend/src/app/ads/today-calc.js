@@ -4,7 +4,7 @@
  *
  * NO NEW RULE. Every action is a suggestion another page already makes, with that page's own rows:
  *   from the Overview's Recommendation (ads-health.js checks, the last 30 days): ads on products out of stock, ad spend above sales,
- *   campaigns above the ACoS range, search terms and campaigns with no order, listings out of search, stock running low, campaigns
+ *   campaigns above their brand's target ACoS, search terms and campaigns with no order, listings out of search, stock running low, campaigns
  *   with room to grow, paused ads that were selling;
  *   from Search Term Analysis (staModel): Competing paths and Worth scaling; from N-Gram Analysis: the Waste patterns; from
  *   Placement: the adjustments to lower and to raise (all three over the settled 30 days, every sale in).
@@ -30,17 +30,19 @@ const TDY_GROUPS = [['down', 'Reduce / Pause'], ['up', 'Scale'], ['join', 'Conso
 
 const tdyN = (n, one, many) => `${Number(n).toLocaleString('en-US')} ${n === 1 ? one : many || one + 's'}`;
 const tdyCpKey = r => r.brand + '|' + r.cid;
+// Units on their way between Amazon's warehouses are not known: a SKU at 0 may not be out of stock.
+const TDY_NOFC = 'FC transfer not known';
 /* Each action: g its kind, w the word on its card, ic its picture, hot (a red edge: money going where nothing can come back), kind:
  * 'waste' money being lost · 'gain' ad sales it has now · 'plain' none; stake: part of the money at stake; t(n, X) its title, s its line,
  * tags(X) the reasons on its card ([words, 'bad' | '']), l what its money is; file: does it make changes for the bulk file; go: the
- * page to open. X = { rows, top, band, oos, … }. */
+ * page to open. X = { rows, top, W: the ACoS range of the rows' brands in words, oos, … }. */
 const TDY_KINDS = {
   oosSpend: { g: 'down', w: 'Pause', ic: 'pause', hot: 1, kind: 'waste', stake: 1, file: 1, t: n => `Ads on ${tdyN(n, 'out-of-stock SKU')}`, s: 'Still spending with no stock', l: 'spent in 30 days',
-    tags: X => [['Stock 0', 'bad']].concat(X.oos ? [[`Restock ${X.oos} first`, '']] : []), go: b => ['invguard', { box: 'oos', brand: b }] },
+    tags: X => [['Stock 0', 'bad']].concat(X.fcNo ? [[TDY_NOFC, '']] : [], X.oos ? [[`Restock ${X.oos} first`, '']] : []), go: b => ['invguard', { box: 'oos', brand: b }] },
   tacos: { g: 'down', w: 'Reduce', ic: 'down', kind: 'waste', stake: 1, file: 1, t: n => `Bids on ${tdyN(n, 'product')}`, s: 'Ads cost more than the sales', l: 'above their sales, 4 weeks',
     tags: () => [['Ads cost more than sales', 'bad']], go: b => ['st', { view: 'burn', sub: 'target', brand: b }] },
   lower: { g: 'down', w: 'Reduce', ic: 'down', kind: 'waste', stake: 1, file: 1, t: n => `Bids on ${tdyN(n, 'campaign')}`, s: 'ACoS above the good range', l: 'above the range, 30 days',
-    tags: X => [[`ACoS above ${X.band.high}%`, 'bad'], [`Good range ${X.band.low} to ${X.band.high}%`, '']], go: b => ['st', { view: 'burn', sub: 'target', brand: b }] },
+    tags: X => [[`ACoS above ${X.W.top}`, 'bad'], [X.W.each ? `Target: ${X.W.each}` : `Good range ${X.W.range}`, '']], go: b => ['st', { view: 'burn', sub: 'target', brand: b }] },
   burn: { g: 'down', w: 'Reduce', ic: 'find', kind: 'waste', stake: 1, file: 1, t: n => `Check ${tdyN(n, 'search term')}`, s: 'No order in 30 days', l: 'spent in 30 days',
     tags: () => [['No order in 30 days', 'bad']], go: b => ['st', { view: 'burn', brand: b }] },
   pause: { g: 'down', w: 'Pause', ic: 'pause', hot: 1, kind: 'waste', stake: 1, file: 1, t: n => `Stop ${tdyN(n, 'campaign')}`, s: 'No sale in 30 days', l: 'spent in 30 days',
@@ -58,7 +60,7 @@ const TDY_KINDS = {
   low: { g: 'down', w: 'Restock', ic: 'box', kind: 'plain', t: n => `Send stock for ${tdyN(n, 'SKU')}`, s: 'Running out in under 15 days', l: '',
     tags: X => (X.top && X.top.days ? [[`${tdyN(X.top.days, 'day')} left`, 'bad']] : []), go: b => ['invguard', { box: 'low', brand: b }] },
   raise: { g: 'up', w: 'Scale', ic: 'up', kind: 'gain', file: 1, t: n => `Raise ${tdyN(n, 'campaign')}`, s: 'Room to grow, with stock in hand', l: 'ad sales in 30 days',
-    tags: X => [[`ACoS under ${X.band.low}%`, 'ok'], ['Stock in hand', '']], go: b => ['st', { view: 'scale', brand: b }] },
+    tags: X => [[X.W.one ? `ACoS under ${X.W.low}` : 'Well under target ACoS', 'ok'], ['Stock in hand', '']], go: b => ['st', { view: 'scale', brand: b }] },
   scale: { g: 'up', w: 'Scale', ic: 'up', kind: 'gain', file: 1, t: n => `Scale ${tdyN(n, 'search term')}`, s: 'Selling under their target ACoS', l: 'ad sales in 30 days',
     tags: () => [['Under target ACoS', 'ok']], go: b => ['st', { view: 'scale', brand: b }] },
   plcUp: { g: 'up', w: 'Scale', ic: 'up', kind: 'gain', file: 1, t: n => `Raise ${tdyN(n, 'placement')}`, s: 'Well under their target ACoS', l: 'ad sales in 30 days',
@@ -110,7 +112,7 @@ function tdyStake(acts) {
   return Object.values(best).reduce((t, v) => t + v, 0);
 }
 
-/** The page's list. R: { id: rows } (tdyRowsOf, and the other pages' rows in the same shape); o: { band: { low, high }, money: { id: rows
+/** The page's list. R: { id: rows } (tdyRowsOf, and the other pages' rows in the same shape); o: { words(brands) → the ACoS range they are judged by, in words (atgWords, and each: "Ridhi 16%"), money: { id: rows
  *  → $ } for a kind whose rows overlap, mark(page, key) → the mark in force or null, hash(text) }.
  *  → { list: the actions to do, away: the ones put away ({ id, b, x: the mark, n }), stake } */
 function tdyBuild(R, o) {
@@ -138,7 +140,7 @@ function tdyBuild(R, o) {
     rows = rows.slice().sort((p, q) => (id === 'low' ? (p.days || 0) - (q.days || 0) : (q.v || 0) - (p.v || 0)));
     const sum = o.money && o.money[id] ? o.money[id](rows) : rows.reduce((t, r) => t + (r.v || 0), 0);
     const oos = (R.oos || []).slice().sort((p, q) => q.v - p.v)[0] || rows[0];
-    const X = { rows, top: rows[0], band: o.band, oos: id === 'oosSpend' && oos ? oos.n : '', prov: rows.filter(r => r.prov).length };
+    const X = { rows, top: rows[0], W: o.words([...new Set(rows.map(r => r.b))]), fcNo: rows.some(r => r.d && r.d.fcNo), oos: id === 'oosSpend' && oos ? oos.n : '', prov: rows.filter(r => r.prov).length };
     list.push({ id, K, g: K.g, rows, n: rows.length, v: sum, brands: [...new Set(rows.map(r => r.b))], title: K.t(rows.length), tags: K.tags(X) });
   });
   const rank = a => ({ waste: 0, gain: 1, plain: 2 })[a.K.kind];

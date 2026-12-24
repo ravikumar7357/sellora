@@ -419,6 +419,7 @@ async function staSetLoad() {
       STS[b] = snap.exists() ? Object.assign({}, STA_SET_DEF[b], snap.data()) : null;
     }
     STS.where = 'fs';
+    STS.at = Date.now();
   } catch (e) {
     STS.where = 'local';
     STS.err = String((e && (e.code || e.message)) || e);
@@ -426,6 +427,66 @@ async function staSetLoad() {
     try { loc = JSON.parse(localStorage.getItem(STA_SET_LOCAL) || '{}'); } catch (x) { loc = {}; }
     ['SP', 'CPC'].forEach(b => { STS[b] = loc[b] ? Object.assign({}, STA_SET_DEF[b], loc[b]) : null; });
   }
+}
+/* THE LISTS READ AGAIN (24 Dec 2026): what a colleague saved since this page read them. Only new values are taken: a read that fails, or one
+ * that was overtaken by a save made here, leaves the lists as they are. → true when something changed (then the figures that go by them are
+ * worked out again: STS.stamp). Callers share one read. */
+let STS_P = null;
+function staSetFresh() {
+  if (STS.where !== 'fs') return atgLoad().then(() => { if (STS.where !== 'fs') return false; STS.stamp = (STS.stamp || 0) + 1; STM = null; return true; });   // could not be read before
+  if (!STS_P) STS_P = (async () => {
+    const was = STS.stamp || 0, got = {};
+    try {
+      for (const b of ['SP', 'CPC']) {
+        const snap = await getDoc(doc(db, 'adsSettings', b));
+        got[b] = snap.exists() ? Object.assign({}, STA_SET_DEF[b], snap.data()) : null;
+      }
+    } catch (e) { return false; }
+    if ((STS.stamp || 0) !== was) return false;
+    STS.at = Date.now();
+    const sig = o => JSON.stringify(o && Object.keys(o).sort().map(k => [k, o[k]]));
+    if (['SP', 'CPC'].every(b => sig(got[b]) === sig(STS[b]))) return false;
+    STS.SP = got.SP;
+    STS.CPC = got.CPC;
+    STS.stamp = was + 1;
+    STM = null;
+    return true;
+  })().finally(() => { STS_P = null; });
+  return STS_P;
+}
+/* ONE BRAND'S LISTS SAVED WITHOUT UNDOING ANYBODY ELSE'S (24 Dec 2026). The window holds every list, so saving it as a whole wrote old brand
+ * terms, blocked words and Inventory Guard limits over what a colleague had saved since. So: the document is read again inside the save, and
+ * only what was changed in the window (was → now, as the window held them) goes on top of it. A list takes the words added and loses the words
+ * taken out; every other field there stays. A read or a write that fails changes nothing and says so. */
+const STA_SET_LISTS = ['brandTerms', 'productWords', 'blocked', 'competitors'];
+function staSetMerge(cur, was, now) {
+  const out = Object.assign({}, cur), same = (x, y) => JSON.stringify(x == null ? null : x) === JSON.stringify(y == null ? null : y);
+  STA_SET_LISTS.forEach(k => {
+    const a = was[k] || [], z = now[k] || [];
+    if (same(a, z)) return;
+    const gone = new Set(a.filter(x => !z.includes(x))), there = (cur[k] || []).filter(x => !gone.has(x));
+    out[k] = there.concat(z.filter(x => !a.includes(x) && !there.includes(x)));
+  });
+  ['fallbackTgt', 'fallbackBe'].forEach(k => { if (!same(was[k], now[k])) out[k] = now[k]; });
+  const wi = was.ig || {}, ni = now.ig || {}, ch = Object.keys(ni).filter(k => !same(wi[k], ni[k]));
+  if (ch.length) out.ig = Object.assign({}, cur.ig || {}, Object.fromEntries(ch.map(k => [k, ni[k]])));
+  return out;
+}
+async function staSetSaveOver(b, was, now) {
+  if (STS.where !== 'fs') { await staSetSave(b, now); return; }
+  const ref = doc(db, 'adsSettings', b);
+  let clean = null, bad = false;
+  await runTransaction(db, async tx => {
+    const snap = await tx.get(ref);
+    const next = snap.exists() ? staSetMerge(Object.assign({}, STA_SET_DEF[b], snap.data()), was, now) : now;
+    bad = next.fallbackTgt > 0 && next.fallbackBe > 0 && next.fallbackBe <= next.fallbackTgt;
+    if (bad) return;
+    clean = JSON.parse(JSON.stringify(Object.assign({}, next, { up: Date.now(), by: String(ME.email || '') })));
+    tx.set(ref, clean);
+  });
+  if (bad) throw Object.assign(new Error('bad'), { said: 'Somebody else changed the target or the break-even meanwhile, and the two no longer fit: the break-even must be above the target. Close this and open it again.' });
+  if (!clean) throw new Error('the lists were not saved');
+  STS[b] = Object.assign({}, STA_SET_DEF[b], clean);
 }
 // Save one brand's lists.
 async function staSetSave(b, data) {
@@ -607,7 +668,8 @@ async function staLoad_() {
         ST.extraErr = bad ? String(ST.src[bad].err || '') : '';
         Object.keys(STA_ENTX).forEach(k => delete STA_ENTX[k]);
       }));
-      const side = [cpLoadBasics().catch(() => { /* break-even and stock stay unknown */ }), staRlLoad(), staSetLoad(), staApplyCfg().catch(() => { /* Apply stays off */ })];
+      // (the lists read earlier in this visit: newer nightly figures are in, and they are read again with them, as a colleague may have changed them)
+      const side = [cpLoadBasics().catch(() => { /* break-even and stock stay unknown */ }), staRlLoad(), STS.where === 'fs' && Date.now() - (STS.at || 0) > 30000 ? atgAgain() : atgLoad(), staApplyCfg().catch(() => { /* Apply stays off */ })];
       jobs.push(...side);
       Promise.all(side).then(() => { STA_SIDE = true; staLoadTick(); }, () => { /* the load itself says it */ });
     }
@@ -1300,6 +1362,7 @@ function staTgtVerdict(g, info, P) {
   else if (g.acos > be) { g.cat = 'burn'; g.kind = 'be'; g.burned = g.sp - g.s * be / 100; g.next = 'reduce'; }
   else if (poor && g.acos > tgt) { g.cat = 'burn'; g.kind = 'poor'; g.burned = g.sp - g.s * tgt / 100; g.next = 'reduce'; }
   else if (g.acos > tgt) g.hold = `Between target ${staPct(tgt)} and break-even ${staPct(be)}: covers its costs`;
+  else if (g.o >= STA.SCALE_ORDERS && g.acos <= tgt * STA.SCALE_SHARE && !g.brandTerm && atgOverOwn(g.acos, g.brand)) g.hold = staOwnHold(g.brand);
   else if (g.o >= STA.SCALE_ORDERS && g.acos <= tgt * STA.SCALE_SHARE) {
     g.cat = 'scale';
     const bid = g.ent && g.ent.bid;
@@ -1311,6 +1374,8 @@ function staTgtVerdict(g, info, P) {
   if (g.rl) g.next = null;
   staTgtBid(g);
 }
+// Room to grow by its product's unit cost, and no raise all the same: nothing is told to rise above its brand's own target (24 Dec 2026).
+const staOwnHold = b => `Selling within target. No raise: it would go over ${staBrandName(b)}'s target of ${atgOf(b).high}%`;
 // The no-sales half of a target's verdict.
 function staTgtNoSale(g, cool, last) {
   const p = g.rate && g.rate.p;
@@ -1464,6 +1529,7 @@ function staVerdict(r, info) {
   } else {
     b.push([r.o >= STA.SCALE_ORDERS ? 'Winner' : 'Selling', 'ok']);
     if (r.asin && (r.tagSet.has('own') || r.tagSet.has('sister'))) r.hold = 'Own or sister-brand ASIN: not scaled here';
+    else if (r.own && r.o >= STA.SCALE_ORDERS && r.acos <= tgt * STA.SCALE_SHARE && !brandTerm && atgOverOwn(r.acos, r.brand)) r.hold = staOwnHold(r.brand);
     else if (r.own && r.o >= STA.SCALE_ORDERS && r.acos <= tgt * STA.SCALE_SHARE) {
       r.cat = 'scale';
       r.scaleKind = 'raise';
@@ -1715,14 +1781,16 @@ function staStockIdx(M, b) {
     const st = Number(stock[x.sku]) || 0;
     let per = 0;
     try { per = (ADSX.lines(x.a) || {}).perDay || 0; } catch (e) { per = 0; }
-    const days = st === 0 ? 0 : per > 0 ? st / per : null;
+    const fc = cpFcOf(b, x.sku), n = st === 0 && fc > 0 ? fc : st;      // at 0 with units in FC transfer: not out of stock, its days are the transfer's
+    const days = n === 0 ? 0 : per > 0 ? n / per : null;
     const was = m.get(x.a);
-    if (!was || (days != null && (was.days == null || days < was.days))) m.set(x.a, { st, days, sku: x.sku });
+    if (!was || (days != null && (was.days == null || days < was.days))) m.set(x.a, { st, fc, days, sku: x.sku });
   });
   return (all[b] = m);
 }
+const staIsOut = s => s.st === 0 && !(s.fc > 0);
 // Does an ASIN's stock pass the stock chip? 'oos': out of stock; 'low': under STA_F_LOW days, out of stock included.
-const staStockOk = (s, want) => !!s && (want === 'oos' ? s.st === 0 : s.st === 0 || (s.days != null && s.days < STA_F_LOW));
+const staStockOk = (s, want) => !!s && (want === 'oos' ? staIsOut(s) : staIsOut(s) || (s.days != null && s.days < STA_F_LOW));
 // The filters as one test for a row of the model — a search term, a keyword or target, or a New row ({ brand, cid, asins,
 // parents } or its ad group's ai) — or null with none on. The stock chip looks at the products the other filters picked in
 // that ad group (all of them with none picked).
@@ -1750,7 +1818,7 @@ function staFPassCp(r) {
   if (F.cp.size && !F.cp.has(b + '|' + r.cid)) return false;
   if (F.par.size && !F.par.has(b + '|' + r.parent)) return false;
   if (F.asin.size && !F.asin.has(b + '|' + r.asin)) return false;
-  if (F.stock && !staStockOk(r.stock == null ? null : { st: r.stock, days: r.stock === 0 ? 0 : r.cover }, F.stock)) return false;
+  if (F.stock && !staStockOk(r.stock == null ? null : { st: r.stock, fc: r.fc, days: r.stock === 0 && !(r.fc > 0) ? 0 : r.cover }, F.stock)) return false;
   return true;
 }
 
@@ -2052,7 +2120,8 @@ function staFOpts(M, k, brands) {
       const sku = k === 'asin' ? skuOf(o.b, o.id) : '';
       label = String(o.id).toUpperCase() + (sku ? ' · ' + sku : '');
       const s = k === 'asin' ? staStockIdx(M, o.b).get(o.id) : null;
-      const stock = !s ? '' : s.st === 0 ? ' · <b class="sta-popoos">out of stock</b>'
+      const stock = !s ? '' : staIsOut(s) ? ' · <b class="sta-popoos">out of stock</b>'
+        : s.st === 0 ? ' · <b class="sta-poplow">in FC transfer</b>'
         : s.days != null && s.days < STA_F_LOW ? ` · <b class="sta-poplow">${staInt(Math.floor(s.days))} day${Math.floor(s.days) === 1 ? '' : 's'} left</b>` : '';
       sub = (title ? staEsc(brand + title) : `${staEsc(brand)}<i>No title in Sellora</i>`) + stock;
       hay = label + ' ' + title;
@@ -2100,7 +2169,7 @@ function staPfBar(id, pg, M, brands) {
     return `<span class="sta-pfw"><button type="button" class="ghost sta-pfb${n ? ' on' : ''}" data-pf="${k}" aria-haspopup="dialog" aria-expanded="${open(k)}" title="${staEsc(STA_F_TIP)}">${t}`
       + `${n ? `<span class="sta-n">${staInt(n)}</span>` : ''}<span class="sta-pfc" aria-hidden="true">${open(k) ? '▴' : '▾'}</span></button>${open(k) ? staPfPop(k, M, brands) : ''}</span>`;
   }).join('')
-    + `<div class="seg sta-pfstock" role="group" aria-label="FBA stock">${sb('oos', 'Out of stock', 'Only ad groups advertising a product with no FBA stock')}`
+    + `<div class="seg sta-pfstock" role="group" aria-label="FBA stock">${sb('oos', 'Out of stock', 'Only ad groups advertising a product with no FBA stock and none in FC transfer')}`
     + `${sb('low', 'Under 15 days', `Only ad groups advertising a product with under ${STA_F_LOW} days of FBA stock at its pace over the last four finished weeks (out of stock included)`)}</div>`;
 }
 // A pick's name on its chip.
@@ -2307,6 +2376,7 @@ function renderSt() {
   let L = staLists();
   // The warning again, first on the page, now with how many term rows of the window each such brand leaves unjudged.
   staTgtWarn('stTgtWarn', brandsNow, noTgtWhat, staNoTgtCount(L.M));
+  atgPaint('stTgt', atgSetOnly(brandsNow), ST.costs);       // which target the page goes by, and the way to change it (ads/ads-numbers.js)
   adsAsOfPaint('stAsOf', brandsNow, $('stBrand').value);   // the "Data as of" bar, one look on every Ads page
   staStBar(L);
   staDataLine(L.M);
@@ -2812,7 +2882,7 @@ function staSummary(L) {
 function staTgtWarn(id, brands, what, unjudged) {
   const el = $(id);
   if (!el) return;
-  const no = staNoTgtBrands(brands);
+  const no = staFbLost() ? [] : staNoTgtBrands(brands);      // not read: the line under the filters says so (atgLine), never "no target"
   el.classList.toggle('hide', !no.length);
   if (!no.length) { el.innerHTML = ''; return; }
   const why = ST.costErr ? 'Unit costs could not be read for your account (Profit &amp; Margin access needed)' : 'No unit costs in Profit &amp; Margin';
@@ -2984,10 +3054,12 @@ function staNextCell1(r) {
   return `<td class="sta-next"><span class="sta-hold">${r.hold ? 'Hold · ' + staEsc(r.hold.replace(/<[^>]+>/g, '')) : 'No change needed'}</span>`
     + (canLower ? staBtn('Lower bid anyway', 'reduce', g.key, 'dim sm', 'Lower the bid on ' + staPathLabel(g.kw, g.mt) + ' anyway — it moves every search term of that keyword') : '') + '</td>';
 }
-// Under a row's ACoS, the line Campaigns has (the new look, 23 Dec 2026): the good range, 25 to 35%, marked on it. The figure and its verdict are as they were.
-const staAcBar = v => (v == null || typeof adsRange !== 'function' || typeof ADSX === 'undefined' ? '' : `<span class="sta-acb">${adsRange(v, { band: ADSX.band })}</span>`);
+// Under a row's ACoS, the line Campaigns has (the new look, 23 Dec 2026): the good range marked on it. The figure and its verdict are as they were.
+// The range is the row's own: of the target its verdict went by (a unit cost first, the brand-term limit), else its brand's (atgOf).
+const staAcBand = r => (r.brandTerm || (r.tagSet && r.tagSet.has('brand')) ? atgAt(STA.BRAND_TGT) : r.tgtSet && r.tgtUse > 0 ? atgAt(r.tgtUse) : atgOf(r.brand));
+const staAcBar = r => (r.acos == null || typeof adsRange !== 'function' ? '' : `<span class="sta-acb">${adsRange(r.acos, { band: staAcBand(r) })}</span>`);
 // The figure cells of a row, in the order of the headings.
-const staFigCells = r => `<td class="num">${staMoney(r.sp)}</td><td class="num">${staMoney(r.s)}</td><td class="num"><b>${r.acos != null ? staPct(r.acos) : staDash}</b>${staAcBar(r.acos)}</td>`
+const staFigCells = r => `<td class="num">${staMoney(r.sp)}</td><td class="num">${staMoney(r.s)}</td><td class="num"><b>${r.acos != null ? staPct(r.acos) : staDash}</b>${staAcBar(r)}</td>`
   + `<td class="num">${staInt(r.o)}</td><td class="num">${staInt(r.c)}</td><td class="num">${r.c > 0 ? staPct(r.o / r.c * 100) : staDash}</td>`
   + `<td class="num">${r.cpc != null ? staMoney(r.cpc) : staDash}</td>`;
 const staFigHeads = () => staTh('Spend', 'sp', 1) + staTh('Sales', 's', 1) + staTh('ACoS', 'acos', 1) + staTh('Orders', 'o', 1)
@@ -5351,16 +5423,44 @@ let STS_B = 'SP';
 // brand: the brand to open on ('SP' / 'CPC'; else the one picked on this page); focus 'tgt': scrolled to the target ACoS
 // field and focused (the no-target warning's "Set a target ACoS", here, on N-Gram and on Placement).
 function staSetOpen(brand, focus) {
+  STS_FROM = document.activeElement;
   STS_B = brand === 'SP' || brand === 'CPC' ? brand : $('stBrand').value === 'CPC' ? 'CPC' : 'SP';
   $('stSet').classList.remove('hide');
   staSetDraw();
-  if (focus === 'tgt') {
-    const f = $('stSetTgt');
-    if (f) {
+  const toTgt = () => {
+    if (focus === 'tgt') {
+      const f = $('stSetTgt');
+      if (!f) return;
       try { f.scrollIntoView({ block: 'center' }); } catch (e) { /* old browser */ }
       f.focus();
     }
-  }
+  };
+  toTgt();
+  // What a colleague saved since: drawn as soon as it is read, unless something was typed here already (the save looks again: staSetSaveOver).
+  atgAgain().then(changed => {
+    if (!changed || $('stSet').classList.contains('hide') || JSON.stringify(staSetForm()) !== JSON.stringify(STS_WAS)) return;
+    staSetDraw();
+    toTgt();
+  });
+}
+// Closed: the keyboard goes back to the button that opened it, or to the one drawn in its place (a save draws the page again).
+let STS_FROM = null;
+function staSetShut() {
+  $('stSet').classList.add('hide');
+  const el = STS_FROM;
+  STS_FROM = null;
+  if (!el || !el.dataset) return;
+  const to = el.isConnected ? el : el.dataset.settgt ? [...document.querySelectorAll('[data-settgt]')].find(x => x.offsetParent) : null;
+  if (to) to.focus({ preventScroll: true });
+}
+// The window as it stands, and as it was drawn (STS_WAS): the difference is what the person changed.
+let STS_WAS = null;
+function staSetForm() {
+  const lines = id => $(id).value.split(/\n|,/).map(s => s.trim()).filter(Boolean);
+  const tgt = Number($('stSetTgt').value), be = Number($('stSetBe').value);
+  return { brandTerms: lines('stSetBrand'), productWords: lines('stSetProd'), blocked: lines('stSetBlock'), competitors: lines('stSetComp'),
+    fallbackTgt: tgt > 0 ? tgt : null, fallbackBe: be > 0 ? be : null,
+    ig: typeof igSetRead === 'function' ? igSetRead(staSet(STS_B)) : (staSet(STS_B).ig || null) };     // Inventory Guard's thresholds from their fields
 }
 // Any "Set a target ACoS" button on any page (data-settgt="SP" / "CPC", or "1" for the brand picked).
 document.addEventListener('click', e => {
@@ -5397,32 +5497,31 @@ function staSetDraw() {
   <div class="sta-f" style="margin-top:12px"><label>Product words found in titles and campaign names</label><div class="sta-chips">${[...auto].sort().map(t => staBadge(t, 'info')).join('') || '<span class="sta-dash">None yet — they appear once the product titles have loaded.</span>'}</div></div>
   <div class="sta-row2" style="margin-top:12px"><div class="sta-f"><label for="stSetTgt">Target ACoS when a product has no unit cost (%)</label>
     <select id="stSetTgt">${staTgtOpts(S.fallbackTgt)}</select>
-    <small>What Sellora aims for. Blank with a break-even below: break-even minus overhead and salary (${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)} points).</small></div>
+    <small>What Sellora aims for: every Advertising page calls an ACoS too high above it. Blank with a break-even below: break-even minus overhead and salary (${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)} points).</small></div>
     <div class="sta-f"><label for="stSetBe">Break-even ACoS for ${staEsc(staBrandName(b))} (%)</label>
     <input id="stSetBe" type="number" min="1" max="150" step="1" value="${S.fallbackBe || ''}" placeholder="Blank: target + ${(PF_MODEL.oh || 0) + (PF_MODEL.sal || 0)}">
     <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Both blank: profit verdicts stay off for products without a unit cost.</small>
     <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`
     + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '');   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
-  $('stSetNote').textContent = STS.where === 'local' ? 'Kept in this browser until the lists are switched on for everyone.' : 'Shared with everyone who has this tab.';
+  $('stSetNote').textContent = STS.where === 'local' ? 'The shared lists could not be read. What is saved here stays in this browser, and no page goes by a target from it.' : 'Shared with everyone who has this tab.';
+  STS_WAS = staSetForm();
 }
 async function staSetOk() {
-  const lines = id => $(id).value.split(/\n|,/).map(s => s.trim()).filter(Boolean);
-  const tgt = Number($('stSetTgt').value), be = Number($('stSetBe').value);
-  if (tgt > 0 && be > 0 && be <= tgt) { $('stSetBeErr').classList.remove('hide'); $('stSetBe').focus(); return; }
+  const now = staSetForm();
+  if (now.fallbackTgt && now.fallbackBe && now.fallbackBe <= now.fallbackTgt) { $('stSetBeErr').classList.remove('hide'); $('stSetBe').focus(); return; }
   try {
-    await staSetSave(STS_B, { brandTerms: lines('stSetBrand'), productWords: lines('stSetProd'), blocked: lines('stSetBlock'),
-    competitors: lines('stSetComp'), fallbackTgt: tgt > 0 ? tgt : null, fallbackBe: be > 0 ? be : null,
-    // kept on every save (the whole document is written): Inventory Guard's thresholds from their fields
-    ig: typeof igSetRead === 'function' ? igSetRead(staSet(STS_B)) : (staSet(STS_B).ig || null) });
+    await staSetSaveOver(STS_B, STS_WAS, now);
   } catch (e) {
-    $('stSetNote').innerHTML = `<span class="sta-bad">${staEsc(saveErrWords(e))} Nothing changed.</span>`;
+    $('stSetNote').innerHTML = `<span class="sta-bad">${staEsc(e.said || saveErrWords(e))} Nothing changed.</span>`;
     return;
   }
   STS.stamp = (STS.stamp || 0) + 1;
   STM = null;
   $('stSet').classList.add('hide');
   renderSt();
+  atgRedraw();                  // the pages of Advertising that renderSt does not draw: their ACoS goes by the target too
   stFoot(`<span>Lists for ${staBrandName(STS_B)} saved${STS.where === 'local' ? ' in this browser' : ''}.</span>`);
+  staSetShut();
 }
 
 /* ================= EVENTS ================= */
@@ -5748,8 +5847,8 @@ $('stRlDl').addEventListener('click', () => {
 $('stRlBack').addEventListener('click', () => { ST_RL.preview = false; staRlDraw(); });
 // Lists & settings; the legend.
 $('stSetBtn').addEventListener('click', staSetOpen);
-$('stSetX').addEventListener('click', () => $('stSet').classList.add('hide'));
-$('stSetCancel').addEventListener('click', () => $('stSet').classList.add('hide'));
+$('stSetX').addEventListener('click', staSetShut);
+$('stSetCancel').addEventListener('click', staSetShut);
 $('stSetOk').addEventListener('click', staSetOk);
 $('stSetSeg').addEventListener('click', e => {
   const b = e.target.closest('[data-b]');
@@ -5763,7 +5862,10 @@ $('stLegend').addEventListener('click', e => { if (e.target === $('stLegend')) $
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('stDlg').classList.contains('hide')) staClose();
-  else ['stRl', 'stSet', 'stLegend', 'stPlan'].forEach(id => $(id).classList.add('hide'));
+  else {
+    if (!$('stSet').classList.contains('hide')) staSetShut();
+    ['stRl', 'stLegend', 'stPlan'].forEach(id => $(id).classList.add('hide'));
+  }
 });
 // Plan my moves.
 $('stPlanBtn').addEventListener('click', () => { if (ST.loaded) staPlanOpen(); });
@@ -5852,7 +5954,7 @@ const CP_STATE = {
   '?': { t: 'Not found', tip: "Not in Amazon's lists when they were last read." },
 };
 // stock = per brand { sku → FBA units }, stockAt = when each was saved, base = cpBase's list once worked out.
-let CP = { loaded: false, basics: null, stock: {}, stockAt: {}, base: null, costErr: '' };
+let CP = { loaded: false, basics: null, stock: {}, stockAt: {}, rsv: {}, base: null, costErr: '' };
 // The rows of the last cp draw, for the export.
 let CP_LAST = [];
 
@@ -5884,6 +5986,7 @@ function cpLoadBasics() {
       const d = snap.data();
       CP.stock[b] = d.m || {};
       CP.stockAt[b] = d.at && d.at.toDate ? d.at.toDate() : null;
+      CP.rsv[b] = d.rsv || null;            // units in FC transfer per SKU (null: not known), for ads-health.js
     } catch (e) { /* no read access, or never saved — stock shows as unknown */ }
   };
   CP.basics = Promise.all([
@@ -5936,6 +6039,8 @@ function cpBreakEven(asin, price) {
 }
 
 /** { v: 'bad' | 'watch' | 'good' | '', act, why } — running?, then stock, then evidence, then money. */
+// Units of a SKU in FC transfer (between Amazon's warehouses); null when that brand's stock does not carry it.
+const cpFcOf = (b, sku) => { const R = (CP.rsv || {})[b]; return R ? Number((R[sku] || [])[0]) || 0 : null; };
 // The verdict for one cp row: v = its colour class, act = the short advice, why = the sentence behind it.
 function cpVerdict(r) {
   const money = v => '$' + Math.round(v).toLocaleString('en-US');
@@ -5954,13 +6059,16 @@ function cpVerdict(r) {
     return { v: '', act: 'Not running', why: `${where} — nothing to change. It spent ${money(r.sp)} in the 30 days.` };
   }
   // --- stock ---
-  if (r.stock === 0 && r.sp > 0) {
+  // Out of stock as on Inventory Guard, Today and the Overview: nothing in FBA and nothing in FC transfer (r.fc; null: not known).
+  // At 0 with units in transfer the ad is judged like any other, on the days the transfer covers (cpBase), and never told to scale.
+  const inFc = r.stock === 0 && r.fc > 0 ? ` FBA stock is 0 now, but ${r.fc.toLocaleString('en-US')} unit${r.fc === 1 ? ' is' : 's are'} in FC transfer and back within days.` : '';
+  if (r.stock === 0 && !inFc && r.sp > 0) {
     return { v: 'bad', act: 'Pause — no stock',
-      why: `FBA stock is 0 and this ad spent ${money(r.sp)} in 30 days. Pause it until stock lands.` };
+      why: `FBA stock is 0 and this ad spent ${money(r.sp)} in 30 days. Pause it until stock lands.${r.fc == null ? ' FC transfer is not known: check Seller Central first, some units may be on their way.' : ''}` };
   }
   if (r.cover != null && r.cover < CP_LOW_COVER && r.o > 0) {
     return { v: 'watch', act: 'Slow down — low stock',
-      why: `About ${Math.round(r.cover)} days of stock left. Lower the bids so it does not run out before the next shipment.` };
+      why: `About ${Math.round(r.cover)} days of stock left. Lower the bids so it does not run out before the next shipment.${inFc}` };
   }
   // --- evidence ---
   if (!(r.o > 0) && r.c < CP_MIN_CLICKS) {
@@ -5987,12 +6095,12 @@ function cpVerdict(r) {
     return { v: 'bad', act: 'Lower bids',
       why: `ACoS ${Math.round(acos)}% is over the ${tgtTxt} — each ad sale costs more than it should.` };
   }
-  if (acos <= tgt * 0.7 && r.o >= 3 && r.cover != null && r.cover >= CP_SCALE_COVER) {
+  if (acos <= tgt * 0.7 && atgRoom(acos, r.brand, tgt) && r.o >= 3 && !inFc && r.cover != null && r.cover >= CP_SCALE_COVER) {
     return { v: 'good', act: 'Scale up',
       why: `ACoS ${Math.round(acos)}% is well under the ${tgtTxt}, ${r.o} orders, ${Math.round(r.cover)} days of stock. Raise the budget or bids.` };
   }
   return { v: 'good', act: 'Keep', why: `ACoS ${Math.round(acos)}% is within the ${tgtTxt}.`
-    + (r.cover == null ? ' Stock cover is not known, so no advice to spend more.'
+    + (inFc ? inFc + ' No raise until it is.' : r.cover == null ? ' Stock cover is not known, so no advice to spend more.'
       : r.cover < CP_SCALE_COVER ? ` Only ${Math.round(r.cover)} days of stock — hold here.` : '') };
 }
 
@@ -6009,6 +6117,7 @@ function cpBase() {
       const pace = x.a in paceOf ? paceOf[x.a] : (paceOf[x.a] = cpPace(x.a));
       const st = stock && x.sku && Object.prototype.hasOwnProperty.call(stock, x.sku)
         ? Number(stock[x.sku]) || 0 : null;
+      const fc = cpFcOf(b, x.sku), has = st === 0 && fc > 0 ? fc : st;   // at 0 with units in FC transfer: the days those cover
       // --- the row ---
       const r = {
         brand: b,
@@ -6025,7 +6134,8 @@ function cpBase() {
         os: x.os != null ? x.os : null,
         oo: x.oo != null ? x.oo : null,
         stock: st,
-        cover: st != null && pace && pace.perDay > 0 ? st / pace.perDay : null,
+        fc,
+        cover: st != null && pace && pace.perDay > 0 ? has / pace.perDay : null,
         tacos: pace ? pace.tacos : null,
         be: cpBreakEven(x.a, pace && pace.price)
       };
@@ -6133,7 +6243,8 @@ function renderCp() {
     + `<td class="num">${r.tacos != null ? Math.round(r.tacos) + '%' : dash}</td>`
     + `<td class="num">${r.c > 0 ? (r.o / r.c * 100).toFixed(1) + '%' : dash}</td>`
     + `<td class="num">${r.be != null ? Math.round(r.be) + '%' : dash}</td>`
-    + `<td class="num"${r.stock === 0 ? ' style="color:var(--bad-ink);font-weight:700"' : ''}>${r.stock != null ? r.stock.toLocaleString('en-US') : dash}</td>`
+    + `<td class="num"${staIsOut({ st: r.stock, fc: r.fc }) ? ' style="color:var(--bad-ink);font-weight:700"' : ''}>${r.stock != null ? r.stock.toLocaleString('en-US') : dash}`
+    + `${r.stock === 0 && r.fc > 0 ? `<br><small class="sta-dash">${r.fc.toLocaleString('en-US')} in FC transfer</small>` : ''}</td>`
     + `<td class="num">${r.cover != null ? Math.round(r.cover) : dash}</td>`
     + `<td style="white-space:nowrap">${r.v ? `<span class="st ${TAG[r.v]}">${esc(r.act)}</span>` : `<span class="muted">${esc(r.act)}</span>`}</td>`
     + `<td style="min-width:260px;white-space:normal">${esc(r.why)}</td>`
@@ -6359,7 +6470,7 @@ function staXlCpCols(X) {
       ['Impressions', 'int', r => r.i], ['Clicks', 'int', r => r.c], ['Spend', 'money', r => r.sp], ['Orders', 'int', r => r.o], ['Sales', 'money', r => r.s],
       ['ACoS', 'pct', r => (r.s > 0 ? r.sp / r.s * 100 : null)], ['Own sales', 'money', r => r.os], ['Own orders', 'int', r => r.oo],
       ['ACoS (own)', 'pct', r => (r.os > 0 ? r.sp / r.os * 100 : null)], ['TACoS (ASIN)', 'pct', r => r.tacos], ['Conv.', 'pct', r => (r.c > 0 ? r.o / r.c * 100 : null)],
-      ['Break-even ACoS', 'pct', r => r.be], ['Target ACoS', 'pct', r => r.tgt], ['FBA stock', 'int', r => r.stock], ['Days of cover', 'num', r => r.cover],
+      ['Break-even ACoS', 'pct', r => r.be], ['Target ACoS', 'pct', r => r.tgt], ['FBA stock', 'int', r => r.stock], ['In FC transfer', 'int', r => r.fc], ['Days of cover', 'num', r => r.cover],
       ['Verdict', 'text', r => r.act], ['What to do', 'text', r => r.why], ['Campaign ID', 'text', r => (r.cid ? String(r.cid) : null)], ['Ad group ID', 'text', r => (r.ag ? String(r.ag) : null)]]);
 }
 // The view on screen, in its own words (the sheet's name).

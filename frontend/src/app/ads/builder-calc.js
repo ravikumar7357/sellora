@@ -19,7 +19,7 @@
  * the same weights. */
 const CBC = {
   ORDERS: STA.EXACT_ORDERS, CLICKS: STA.MIN_CLICKS, OWN: STA.MAIN_ORDERS, STEP: STA.STEP, COVER: STA.RAISE_COVER,
-  TGT: 35,            // the target ACoS while Lists & settings has none for the brand
+  TGT: ATG.HIGH,      // the target ACoS while Lists & settings has none for the brand: the top of the range every page goes by then
   ROOM: 0.2, MIN_BUD: 5, SIZES: 4,
   STOCK_DAYS: 7,      // stock read longer ago than this says nothing about today
   OWN_TGT: STA.BRAND_TGT,   // your own brand's name is judged against Sellora's limit for brand words, not the product's target
