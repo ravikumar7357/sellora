@@ -1,35 +1,36 @@
-name: Pictures (never merged)
+name: Which test stops (never merged)
 on:
   push:
     branches: ['tmp/login-pictures']
 permissions:
   contents: read
 jobs:
-  pics:
+  watch:
+    name: ${{ matrix.tree.name }} ${{ matrix.suite.f }} ${{ matrix.n }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        tree:
+          - { name: 'main', sha: '8ae55a93f95cb03039074d4c35dd5e7a36fbdd8f' }
+          - { name: 'login', sha: '803d460eff3b6b2259790d74c0c490ff30ac5a7a' }
+        suite:
+          - { f: 'sellora-ads-controls-chrome-test.js', k: 2 }
+          - { f: 'sellora-ads-first-chrome-test.js', k: 5 }
+          - { f: 'sellora-ads-builder-chrome-test.js', k: 3 }
+        n: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 'ui/login-ribbon-ride'
+          ref: ${{ matrix.tree.sha }}
           path: tree
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: git -C tree log -1 --format=%H
-      - run: node pics.js
+      - run: node tree/frontend/scripts/assemble.js
+      - run: node watch.js ${{ matrix.suite.f }} ${{ matrix.suite.k }}
         env:
           TREE: ${{ github.workspace }}/tree
-  screen:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 'ui/login-ribbon-ride'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: node frontend/tests/sellora-login-test.js
-      - run: node frontend/tests/sellora-login-chrome-test.js
+          CI: '1'
