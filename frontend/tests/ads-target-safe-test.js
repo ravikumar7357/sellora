@@ -195,7 +195,8 @@ const note = C => strip(C.$('stSetNote').innerHTML || C.$('stSetNote').textConte
     // Search Term Analysis and Placement, with unit costs
     const verdict = (acos, tgt, brandTerm) => J(C, `(() => { const g = { brand: 'SP', kw: 'kitchen towels', ai: { types: new Set() }, c: 200, sp: 100, s: ${100 / acos * 100}, o: 20, acos: ${acos}, ln: { tgt: ${tgt}, be: ${tgt * 1.5}, cover: 90 }, ent: { bid: 1 }, cpc: 1, rate: { p: 0.05 } };
       staTgtVerdict(g, {}, { isBrand: () => ${!!brandTerm}, brandOrders: new Map() }); return [g.cat, g.next, g.hold]; })()`);
-    same('a keyword at 20%, its product allowing 32%, its brand 16%: no raise, and why', verdict(20, 32), ['', null, 'Selling within target. No raise: it would go over Ridhi\'s target of 16%']);
+    same('a keyword at 20%, its product allowing 32%, its brand 16%: no raise, and why', verdict(20, 32), ['', null, 'Within its product\'s own target, but over Ridhi\'s target of 16%: no raise']);
+    same('…at 14%, under the brand\'s target and over three quarters of it: no raise, and the reason is that one', verdict(14, 32), ['', null, 'Selling within target. No raise: it is over three quarters of Ridhi\'s target of 16%']);
     same('…at 11%: a raise, as before', verdict(11, 32).slice(0, 2), ['scale', 'raise']);
     same('…your own brand name\'s searches keep their looser limit on that page', verdict(20, 32, true).slice(0, 2), ['scale', 'raise']);
     C.run('STS.SP = {}');

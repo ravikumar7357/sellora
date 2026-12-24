@@ -133,7 +133,7 @@ function pwQty(a) {
 /* FC TRANSFER (24 Dec 2026): units between Amazon's warehouses, per SKU, from the same stock Inventory Guard, Today and the Overview read. A size
  * at 0 with units in transfer is not out of stock: they are back within days. Not known (no right to the stock, or a stock read without it):
  * at 0 counts as out, as before. */
-const PW_FC = { rsv: {}, p: null, of: [], set: null };
+const PW_FC = { rsv: {}, p: null, of: [], set: null, n: null };
 function pwFcLoad() {
   if (!(ME.admin || ['health', 'age'].some(t => (ME.tabs || []).includes(t)))) return Promise.resolve(false);
   if (!PW_FC.p) PW_FC.p = Promise.all(['SP', 'CPC'].map(async b => {
@@ -141,16 +141,23 @@ function pwFcLoad() {
   })).then(() => ['SP', 'CPC'].some(b => PW_FC.rsv[b]));
   return PW_FC.p;
 }
-// The ASINs with units in transfer, over their SKUs; worked out once per snapshot and stock read.
-function pwInFc(a) {
+// The ASINs with units in transfer, over their SKUs, and how many (PW_FC.n); worked out once per snapshot and stock read.
+function pwFcOf() {
   const of = [HEALTH.SP, HEALTH.CPC, PW_FC.rsv.SP, PW_FC.rsv.CPC];
   if (!PW_FC.set || of.some((x, i) => x !== PW_FC.of[i])) {
     PW_FC.of = of;
     PW_FC.set = new Set();
-    ['SP', 'CPC'].forEach(b => { const R = PW_FC.rsv[b]; if (R) (HEALTH[b]?.rows || []).forEach(r => { if ((R[r.sku] || [])[0] > 0) PW_FC.set.add(String(r.asin || '').trim().toUpperCase()); }); });
+    PW_FC.n = new Map();
+    ['SP', 'CPC'].forEach(b => { const R = PW_FC.rsv[b]; if (R) (HEALTH[b]?.rows || []).forEach(r => {
+      const n = Number((R[r.sku] || [])[0]) || 0, a = String(r.asin || '').trim().toUpperCase();
+      if (n > 0 && a) { PW_FC.set.add(a); PW_FC.n.set(a, (PW_FC.n.get(a) || 0) + n); }
+    }); });
   }
-  return PW_FC.set.has(a);
+  return PW_FC;
 }
+const pwInFc = a => pwFcOf().set.has(a);
+// Its units in transfer; 0 when it has none or the transfer is not known.
+const pwFcUnits = a => pwFcOf().n.get(a) || 0;
 const pwOut = a => pwQty(a) === 0 && !pwInFc(a);
 // One size's weeks added up: sales, units, sessions, page views, Buy Box page views, spend, clicks, ad sales. Sessions
 // are null when the brand's report for any of the weeks is not in; Buy Box is null unless every week with page views

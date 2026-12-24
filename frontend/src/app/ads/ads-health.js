@@ -98,16 +98,19 @@ const ADSH = (() => {
   const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
   const pct0 = v => (v == null ? '…' : Math.round(v) + '%');
   // A day as "5 Oct": a yyyy-mm-dd day as it is written, a Date in this computer's own time.
-  // The light tint a stock level { st, days } gets: out of stock, under 7 days, under 15 days — none above, or when not known.
-  const tint = s => (!s || s.st == null || (s.st <= 0 && s.fc > 0) ? '' : s.st <= TINT.out ? 'adh-k0' : s.days == null ? '' : s.days < TINT.soon ? 'adh-k7' : s.days < TINT.low ? 'adh-k15' : '');
-  // { st, days } of one SKU from the FBA stock (days at its product's pace over the last four finished weeks), or null.
+  // The light tint a stock level { st, days, fc } gets: out of stock (nothing in FBA and nothing in FC transfer), under 7 days, under 15 days — none
+  // above, or when not known.
+  const tint = s => (!s || s.st == null ? '' : s.st <= TINT.out && !(s.fc > 0) ? 'adh-k0' : s.days == null ? '' : s.days < TINT.soon ? 'adh-k7' : s.days < TINT.low ? 'adh-k15' : '');
+  // { st, days, fc } of one SKU from the FBA stock (days: FBA and FC transfer together, at its product's pace over the last four finished weeks:
+  // adsStockDays), or null.
   function stockInfo(b, sku, a) {
     const m = HS.stock && HS.stock[b];
     if (!m || !sku || !has(m, sku)) return null;
     const st = Number(m[sku]) || 0;
     ADSX.paceFresh();
     const p = a ? ADSX.lines(a) : null;
-    return { st, days: p && p.perDay > 0 ? st / p.perDay : null, perDay: p ? p.perDay : null, fc: fcOf(b, sku) };
+    const fc = fcOf(b, sku);
+    return { st, days: adsStockDays(st, fc, p ? p.perDay : 0), perDay: p ? p.perDay : null, fc };
   }
   // Units of a SKU on their way between Amazon's warehouses (FC transfer), from the same stock; null when that brand's stock does not
   // carry it. A SKU at 0 with units in transfer is not out of stock: Inventory Guard's own rule (ads/inv-guard.js, "In FC transfer").
@@ -287,10 +290,15 @@ const ADSH = (() => {
     const isOut = x => stockOf(x) === 0 && !(fcOf(x.brand, x.sku) > 0);
     const fcGap = brands.filter(b => HS.stock && HS.stock[b] && !(HS.rsv && HS.rsv[b]));
     const fcSaid = list => { const n = fcGap.filter(b => list.some(r => r.brand === b)).map(b => BRAND_NAME[b] || b); return n.length ? ` FC transfer is not known for ${n.join(' and ')}: check Seller Central before pausing, some units may be on their way.` : ''; };
-    // Days of stock at the product's own pace; null when the pace is not known.
+    // Days of stock at the product's own pace, FBA and FC transfer together (adsStockDays); null when the pace is not known.
     const daysOf = (x, st) => {
       const p = x.a ? beOf(x.a) : null;
-      return st != null && p && p.perDay > 0 ? st / p.perDay : null;
+      return st == null ? null : adsStockDays(st, fcOf(x.brand, x.sku), p ? p.perDay : 0);
+    };
+    // The days an advice to spend more may count on ("raise bids", "turn back on"): FBA alone, never the units in FC transfer (adsRaiseDays).
+    const upOf = (x, st) => {
+      const p = x.a ? beOf(x.a) : null;
+      return st == null ? null : adsRaiseDays(st, p ? p.perDay : 0);
     };
     // --- the search terms of the brands in view ---
     const terms = [].concat(...brands.map(flat));
@@ -340,18 +348,19 @@ const ADSH = (() => {
     agRows.forEach(x => {
       if (!x.sku || !(x.o > 0)) return;
       const k = x.brand + '|' + x.cid, st = stockOf(x);
-      (campStock[k] || (campStock[k] = [])).push({ sku: x.sku, st, days: daysOf(x, st) });
+      (campStock[k] || (campStock[k] = [])).push({ sku: x.sku, st, fc: fcOf(x.brand, x.sku), days: daysOf(x, st), up: upOf(x, st) });
     });
     // The tightest stock among a campaign's selling SKUs: { sku, st, days, n } or null when none is known.
     const tight = r => {
       const s = (campStock[r.brand + '|' + r.cid] || []).filter(x => x.st != null);
       if (!s.length) return null;
-      const rank = x => (x.st <= 0 ? -1 : x.days == null ? 1e9 : x.days);
+      const rank = x => (x.st <= 0 && !(x.fc > 0) ? -1 : x.days == null ? 1e9 : x.days);
       return Object.assign({ n: new Set(s.map(x => x.sku)).size }, s.slice().sort((p, q) => rank(p) - rank(q))[0]);
     };
     // Whole days left, rounded down (6.6 days is "6", so the number always agrees with its tint).
-    const daysCell = s => (!s ? '—' : s.st <= 0 ? '0' : s.days == null ? '—' : cnt(Math.max(1, Math.floor(s.days))));
-    const stockCells = s => (s ? [`<span title="${esc(s.sku)}${s.n > 1 ? ` — the tightest of the ${s.n} products it sells` : ''}">${cnt(s.st)}</span>`, daysCell(s)] : ['—', '—']);
+    const daysCell = s => (!s ? '—' : s.st <= 0 && !(s.fc > 0) ? '0' : s.days == null ? '—' : cnt(Math.max(1, Math.floor(s.days))));
+    const fcTip = s => (s && s.fc > 0 ? ` — ${cnt(s.fc)} more in FC transfer, counted in the days left` : '');
+    const stockCells = s => (s ? [`<span title="${esc(s.sku)}${s.n > 1 ? ` — the tightest of the ${s.n} products it sells` : ''}${fcTip(s)}">${cnt(s.st)}</span>`, daysCell(s)] : ['—', '—']);
     // One evidence row for a campaign: its name, the figures, the stock of what it sells; tinted by that stock, and
     // opening the campaign in Campaign performance.
     const campRow = (r, figs) => {
@@ -490,9 +499,10 @@ const ADSH = (() => {
           how: 'An ad that is running (ad, ad group and campaign all enabled) and sold in the 30 days, on a SKU whose FBA stock is 0, with none in FC transfer.' + stockHow,
           src: ['ADS', 'STOCK'] });
       }
+      // (at 0 in FBA with units in FC transfer: not out of stock, above. It can still run low, on the days the transfer covers)
       const low = bySku((x, st) => {
         const d = daysOf(x, st);
-        return st > 0 && x.o > 0 && d != null && d < LOW_COVER;
+        return adsStockUnits(st, fcOf(x.brand, x.sku)) > 0 && x.o > 0 && d != null && d < LOW_COVER;
       }).map(r => Object.assign(r, { exact: daysOf(r, r.stock), days: Math.max(1, Math.floor(daysOf(r, r.stock))) })).sort((p, q) => p.exact - q.exact);
       if (!low.length) out.push({ id: 'low', name: NAME_L, st: 'pass' });
       else {
@@ -506,11 +516,12 @@ const ADSH = (() => {
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Units a day', 'Days left', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6, 7],
             n: low.length, rows: low.slice(0, EV_CAP).map(r => {
               const pd = r.a ? (beOf(r.a) || {}).perDay : null;
-              return { c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), cnt(r.stock), pd ? pd.toFixed(1) : '—', String(r.days), cnt(r.o), dollars(r.s)],
-                t: tint({ st: r.stock, days: r.exact }), k: [...r.ks].join(','), d: r };
+              const fc = fcOf(r.brand, r.sku);
+              return { c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), fc > 0 ? `<span title="${cnt(fc)} more in FC transfer, counted in the days left">${cnt(r.stock)}</span>` : cnt(r.stock), pd ? pd.toFixed(1) : '—', String(r.days), cnt(r.o), dollars(r.s)],
+                t: tint({ st: r.stock, days: r.exact, fc }), k: [...r.ks].join(','), d: r };
             }),
             tot: ['Total', '', '', cnt(sum(low, r => r.stock)), '', '', cnt(sum(low, r => r.o)), dollars(sum(low, r => r.s))] },
-          how: `FBA stock ÷ units a day over the product's last four finished weeks (about the last month's pace), under ${LOW_COVER} days, on a running ad that sold in the 30 days.${stockHow}`,
+          how: `FBA stock, with the units in FC transfer, ÷ units a day over the product's last four finished weeks (about the last month's pace), under ${LOW_COVER} days, on a running ad that sold in the 30 days.${stockHow}`,
           src: ['ADS', 'STOCK', 'DERIVED'] });
       }
     }
@@ -691,7 +702,7 @@ const ADSH = (() => {
       // (r.be: its products' unit costs are known. Then their own target counts too, where it is lower than the brand's)
       const grow = judged.filter(r => atgIs(r.acos, bandOf(r.brand)) === 'low' && (!(r.be > 0) || atgRoom(r.acos, r.brand, r.tgt))).map(r => {
         const s = campStock[r.brand + '|' + r.cid] || [];
-        const known = s.filter(x => x.st != null), days = known.filter(x => x.days != null).map(x => x.days);
+        const known = s.filter(x => x.st != null), days = known.filter(x => x.up != null).map(x => x.up);   // FBA alone: upOf
         return Object.assign({ known: known.length, out: known.some(x => x.st <= 0), minDays: days.length ? Math.min(...days) : null }, r);
       }).filter(r => r.known > 0 && !r.out && (r.minDays == null || r.minDays >= RAISE_COVER)).sort((p, q) => q.s - p.s);
       if (!grow.length) out.push({ id: 'raise', name: NAME_R, st: 'pass' });
@@ -699,15 +710,15 @@ const ADSH = (() => {
         const top = grow[0], sales = grow.reduce((t, r) => t + r.s, 0), sp = grow.reduce((t, r) => t + r.sp, 0);
         out.push({ id: 'raise', name: NAME_R, st: 'found', sev: 'low', cat: 'Raise bids',
           title: `${cnt(grow.length)} ${plural(grow.length, 'campaign has', 'campaigns have')} room to grow`,
-          act: `${quote(top.name || top.cid)} might be worth a small bid increase — its ACoS is ${pct(top.acos)} on ${dollars(top.s)} of ad sales, ${top.minDays != null ? `with about ${cnt(Math.round(top.minDays))} days of stock` : 'with stock in hand'}.`,
-          why: `Under ${W.low}${W.one ? ' ACoS' : ''} there is room to bid a little higher and still stay ${W.set ? `under ${W.one ? `your ${W.top} target` : 'it'}` : `inside the ${W.range} range`} — usually more impressions, and more sales. Raising gently (say 10%) and looking again after a week keeps it safe. Only campaigns whose selling products have at least ${RAISE_COVER} days of stock are listed.`,
+          act: `${quote(top.name || top.cid)} might be worth a small bid increase — its ACoS is ${pct(top.acos)} on ${dollars(top.s)} of ad sales, ${top.minDays != null ? `with about ${cnt(Math.round(top.minDays))} days of FBA stock` : 'with stock in hand'}.`,
+          why: `Under ${W.low}${W.one ? ' ACoS' : ''} there is room to bid a little higher and still stay ${W.set ? `under ${W.one ? `your ${W.top} target` : 'it'}` : `inside the ${W.range} range`} — usually more impressions, and more sales. Raising gently (say 10%) and looking again after a week keeps it safe. Only campaigns whose selling products have at least ${RAISE_COVER} days of FBA stock are listed.`,
           money: { v: sales, l: 'their ad sales, 30 days', kind: 'gain' }, full: grow,
           kv: [['Campaigns', cnt(grow.length)], ['Their ad sales', dollars(sales)], ['Their ACoS', pct(sp / sales * 100)]],
           ev: { head: ['Campaign', 'ACoS', 'Spend', 'Ad sales', 'Orders'].concat(stockHead), num: [1, 2, 3, 4, 5, 6], n: grow.length,
             rows: grow.slice(0, EV_CAP).map(r => campRow(r, [pct(r.acos), dollars(r.sp), dollars(r.s), cnt(Math.round(r.o))])),
             tot: ['Total', pct(sp / sales * 100), dollars(sp), dollars(sales), cnt(Math.round(sum(grow, r => r.o))), '', ''],
             jump: grow.map(r => r.brand + '|' + r.cid), text: `${grow.length === 1 ? 'It is the blue row' : 'They are the blue rows'} in Campaign performance, below.` },
-          how: `Running campaigns with ${MIN_ORDERS} or more orders in the 30 days and an ACoS under ${W.low}, where every SKU that sold through them is in FBA stock with at least ${RAISE_COVER} days of it at its pace over the last four finished weeks (or the pace is not known).${tgtSaid}${stockHow}`,
+          how: `Running campaigns with ${MIN_ORDERS} or more orders in the 30 days and an ACoS under ${W.low}, where every SKU that sold through them is in FBA stock with at least ${RAISE_COVER} days of it at its pace over the last four finished weeks (or the pace is not known). Units in FC transfer are not counted for a raise.${tgtSaid}${stockHow}`,
           src: ['ADS', 'STOCK', 'DERIVED'] });
       }
     }
@@ -719,7 +730,7 @@ const ADSH = (() => {
     else {
       const list = agRows.filter(x => {
         if (!x.st || x.st === 'E' || x.st === 'A' || x.st === '?' || !(x.o >= 3) || !(x.s > 0) || !x.a) return false;
-        const st = stockOf(x), d = daysOf(x, st);
+        const st = stockOf(x), d = upOf(x, st);
         return atgIs(x.sp / x.s * 100, bandOf(x.brand)) !== 'high' && st > 0 && (d == null || d >= LOW_COVER);
       }).sort((p, q) => q.s - p.s);
       if (!list.length) out.push({ id: 'resume', name: NAME_A, st: 'pass' });
@@ -734,11 +745,11 @@ const ADSH = (() => {
           kv: [['Paused ads', cnt(list.length)], ['Their ad sales', dollars(sales)], ['Their orders', cnt(list.reduce((t, x) => t + x.o, 0))]],
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'Status', 'Orders', 'Ad sales', 'ACoS'].concat(stockHead), num: [4, 5, 6, 7, 8],
             n: list.length, rows: list.slice(0, EV_CAP).map(x => {
-              const s = { sku: x.sku, st: stockOf(x), days: daysOf(x, stockOf(x)), n: 1 };
+              const s = { sku: x.sku, st: stockOf(x), fc: fcOf(x.brand, x.sku), days: daysOf(x, stockOf(x)), n: 1 };
               return { c: [esc(x.sku || '—'), asinCell(x.a), esc(cname(x.brand, x.cid)), esc(where(x)), cnt(x.o), dollars(x.s), pct(x.sp / x.s * 100)].concat(stockCells(s)), t: tint(s), k: x.brand + '|' + x.cid, d: x };
             }),
             tot: ['Total', '', '', '', cnt(sum(list, x => x.o)), dollars(sales), pct(sum(list, x => x.sp) / sales * 100), '', ''] },
-          how: `Paused (not archived) ads with 3 or more orders in the 30 days at an ACoS of ${W.top} or less, stock in hand and at least ${LOW_COVER} days of it.${tgtSaid}${stockHow}`,
+          how: `Paused (not archived) ads with 3 or more orders in the 30 days at an ACoS of ${W.top} or less, FBA stock in hand and at least ${LOW_COVER} days of it (units in FC transfer are not counted).${tgtSaid}${stockHow}`,
           src: ['ADS', 'STOCK'], link: { tab: 'St', v: 'cp', t: 'Open Search Term Analysis · Campaign × product' } });
       }
     }
@@ -785,7 +796,8 @@ const ADSH = (() => {
     const xlBrand = ['Brand', 'text', r => BRAND_NAME[r.d.brand] || r.d.brand || null];
     const xlCamp = figs => [['Campaign', 'text', r => r.d.name || cname(r.d.brand, r.d.cid)], ['State', 'text', r => adshCpState(r.d)], xlBrand,
       ['Campaign ID', 'text', r => adshId(r.d.cid)]].concat(figs, [
-      ['FBA stock (tightest SKU)', 'int', r => { const s = tight(r.d); return s ? s.st : null; }], ['Days left', 'int', r => adshDays(tight(r.d))],
+      ['FBA stock (tightest SKU)', 'int', r => { const s = tight(r.d); return s ? s.st : null; }],
+      ['In FC transfer (tightest SKU)', 'int', r => { const s = tight(r.d); return s && s.fc != null ? s.fc : null; }], ['Days left (FBA + FC transfer)', 'int', r => adshDays(tight(r.d))],
       ['Tightest SKU', 'text', r => (tight(r.d) || {}).sku || null],
       ['Advertised ASINs', 'text', r => xlAdv(r.d.brand, r.d.cid, 'a')], ['Advertised SKUs', 'text', r => xlAdv(r.d.brand, r.d.cid, 's')]]);
     const xlProd = (get, figs) => pkProdCols(r => get(r.d)).concat([xlBrand], figs);
@@ -806,8 +818,8 @@ const ADSH = (() => {
         r => `Add "${r.d.t}" as a negative in ${cname(r.d.brand, r.d.cid)}`],
       oos: ['Restock - out of stock', () => xlProd(xlOne, [xlCamps, ['FBA stock', 'int', () => 0], ['Ad spend', 'money', r => r.d.sp]].concat(xlSales)),
         r => `Restock ${r.d.sku}: its FBA stock is 0`],
-      low: ['Restock - running low', () => xlProd(xlOne, [xlCamps, ['FBA stock', 'int', r => r.d.stock],
-        ['Units a day', 'num', r => { const p = r.d.a ? beOf(r.d.a) : null; return p && p.perDay ? Math.round(p.perDay * 10) / 10 : null; }], ['Days left', 'int', r => r.d.days]].concat(xlSales)),
+      low: ['Restock - running low', () => xlProd(xlOne, [xlCamps, ['FBA stock', 'int', r => r.d.stock], ['In FC transfer', 'int', r => fcOf(r.d.brand, r.d.sku)],
+        ['Units a day', 'num', r => { const p = r.d.a ? beOf(r.d.a) : null; return p && p.perDay ? Math.round(p.perDay * 10) / 10 : null; }], ['Days left (FBA + FC transfer)', 'int', r => r.d.days]].concat(xlSales)),
         r => `Send more stock soon, and ease its bids until it lands (about ${r.d.days} ${plural(r.d.days, 'day')} left)`],
       oosSpend: ['Out of stock, still spending', () => xlProd(xlOne, [xlCamps, ['FBA stock', 'int', () => 0], ['Ad spend', 'money', r => r.d.sp],
         ['Last full week', 'money', r => r.d.wk]].concat(xlSales)),
@@ -822,7 +834,7 @@ const ADSH = (() => {
       resume: ['Turn back on', () => xlProd(xlOne, [['Campaign', 'text', r => cname(r.d.brand, r.d.cid)], ['Campaign ID', 'text', r => adshId(r.d.cid)],
         ['Status', 'text', r => (CP_STATE[r.d.st] || {}).t || 'Paused'], ['Orders', 'int', r => r.d.o], ['Ad sales', 'money', r => r.d.s], ['Ad spend', 'money', r => r.d.sp],
         ['ACoS', 'pct', r => (r.d.s > 0 ? r.d.sp / r.d.s * 100 : null)], ['Clicks', 'int', r => r.d.c], ['FBA stock', 'int', r => stockOf(r.d)],
-        ['Days left', 'int', r => adshDays({ st: stockOf(r.d), days: daysOf(r.d, stockOf(r.d)) })]]),
+        ['In FC transfer', 'int', r => fcOf(r.d.brand, r.d.sku)], ['Days left (FBA + FC transfer)', 'int', r => adshDays({ st: stockOf(r.d), fc: fcOf(r.d.brand, r.d.sku), days: daysOf(r.d, stockOf(r.d)) })]]),
         r => `Turn the ad back on in ${cname(r.d.brand, r.d.cid)}`],
     };
     out.forEach(f => {
@@ -853,7 +865,7 @@ const ADSH = (() => {
 
   // The key to the stock tints, under a table that uses them.
   const TINT_KEY = `<div class="adh-tkey"><span><i class="adh-k0"></i>Out of stock</span><span><i class="adh-k7"></i>Under ${TINT.soon} days</span>`
-    + `<span><i class="adh-k15"></i>Under ${TINT.low} days</span><span class="adh-tkn">days of FBA stock at each product's pace over its last four finished weeks</span></div>`;
+    + `<span><i class="adh-k15"></i>Under ${TINT.low} days</span><span class="adh-tkn">days of stock (FBA, with the units in FC transfer) at each product's pace over its last four finished weeks</span></div>`;
   // An evidence table: the first EV_ROWS rows, then "Show 25 more" adds ADS_ROWS at a press (22 Dec 2026, Speed: only the rows
   // showing are on the page; every row up to EV_CAP was). key keeps how many are showing over a redraw (HS.exp) and finds the
   // table again (HS.tabs): the suggestion's id, or the data note's place. A total row, over every row; the tint key when a row
@@ -1487,7 +1499,13 @@ const ADSH = (() => {
     const m = pkFigs({ i: null, c: ds.some(d => d.cl != null || d.c != null) ? ds.reduce((t, d) => t + (Number(d.cl != null ? d.cl : d.c) || 0), 0) : null, sp: sumOf('sp'), s: fid === 'tacos' ? null : sumOf('s'), o: fid === 'tacos' ? null : sumOf('o') });
     const p7 = asins.length === 1 ? pkProduct7(asins[0]) : null;
     const extra = [];
-    if (isProd && d0.stock != null && !all) extra.push(['FBA stock', pkUnits(d0.stock)], ['Days left', d0.stock <= 0 ? 'Out now' : d0.exact != null ? pkDays(d0.exact) : pkNa('Pace not known')]);
+    if (isProd && d0.stock != null && !all) {
+      // (at 0 in FBA with units in FC transfer it is not out: the days are the ones the transfer covers)
+      const fc = d0.sku ? fcOf(d0.brand, d0.sku) : null;
+      extra.push(['FBA stock', pkUnits(d0.stock)]);
+      if (fc > 0) extra.push(['In FC transfer', pkUnits(fc)]);
+      extra.push(['Days left', d0.stock <= 0 && !(fc > 0) ? 'Out now' : d0.exact != null ? pkDays(d0.exact) : pkNa('Pace not known')]);
+    }
     if (fid === 'tacos') extra.push(['Total sales', pkMoney(sumOf('rev'))], ['TACoS', sumOf('rev') > 0 ? pkPct(sumOf('sp') / sumOf('rev') * 100) : 'no sales']);
     if (fid === 'sup' && !all) extra.push(['At Amazon', esc(d0.amzSt || '')]);
     // NUMBERS (3 Dec 2026): a product's window is Amazon's advertised-product report — Where it runs' rows added up, so the two
@@ -1724,7 +1742,7 @@ function adshId(v) {
 }
 // Whole days of stock left, as the tables show them (0 when out; null when not known).
 function adshDays(s) {
-  return !s || s.st == null ? null : s.st <= 0 ? 0 : s.days == null ? null : Math.max(1, Math.floor(s.days));
+  return !s || s.st == null ? null : s.st <= 0 && !(s.fc > 0) ? 0 : s.days == null ? null : Math.max(1, Math.floor(s.days));
 }
 function adshXlSpec() {
   if (typeof TREND === 'undefined' || !TREND.d || !Object.keys(TREND.d).length || T_WAIT) return null;
@@ -1762,7 +1780,8 @@ function adshXlSpec() {
       ['Target ACoS from unit costs', 'pct', r => (r.be != null && r.be > 0 ? r.tgt : null)],
       ['Break-even ACoS', 'pct', r => (r.be != null && r.be > 0 ? r.be : null)], ['Left after ads', 'money', r => r.profit],
       ['Launch, ranking or seasonal', 'text', r => (r.invest ? 'yes' : null)], ['Products', 'int', r => r.prods.length], ['Products with a unit cost', 'int', r => r.nCost],
-      ['FBA stock (tightest SKU)', 'int', r => { const s = X.stock(r); return s ? s.st : null; }], ['Days left', 'int', r => adshDays(X.stock(r))],
+      ['FBA stock (tightest SKU)', 'int', r => { const s = X.stock(r); return s ? s.st : null; }],
+      ['In FC transfer (tightest SKU)', 'int', r => { const s = X.stock(r); return s && s.fc != null ? s.fc : null; }], ['Days left (FBA + FC transfer)', 'int', r => adshDays(X.stock(r))],
       ['Tightest SKU', 'text', r => (X.stock(r) || {}).sku || null], ['Advertised ASINs', 'text', r => uniq(r.prods.map(p => String(p.a || '').toUpperCase()))],
       ['Advertised SKUs', 'text', r => uniq(r.prods.map(p => p.sku))]], camps));
     const adTxt = st => (st.has('E') ? 'Running' : st.size && [...st].every(x => x === 'A') ? 'Archived' : st.size && ![...st].every(x => x === '?') ? 'Paused' : null);
@@ -1770,7 +1789,8 @@ function adshXlSpec() {
     sheets.push(pkSheet('Campaign products', pkProdCols(x => ({ asin: x.p.a, sku: x.p.sku, brand: x.r.brand })).concat([
       ['Brand', 'text', x => brandOf(x.r.brand)], ['Campaign', 'text', x => x.r.name || x.r.cid], ['Campaign ID', 'text', x => adshId(x.r.cid)], ['Ad', 'text', x => adTxt(x.p.st)],
       ['Spend', 'money', x => x.p.sp], ['Ad sales', 'money', x => x.p.s], ['Orders', 'int', x => Math.round(x.p.o)], ['Clicks', 'int', x => x.p.cl],
-      ['ACoS', 'pct', x => (x.p.s > 0 ? x.p.sp / x.p.s * 100 : null)], ['FBA stock', 'int', x => (x.s ? x.s.st : null)], ['Days left', 'int', x => adshDays(x.s)]]), prods));
+      ['ACoS', 'pct', x => (x.p.s > 0 ? x.p.sp / x.p.s * 100 : null)], ['FBA stock', 'int', x => (x.s ? x.s.st : null)], ['In FC transfer', 'int', x => (x.s && x.s.fc != null ? x.s.fc : null)],
+      ['Days left (FBA + FC transfer)', 'int', x => adshDays(x.s)]]), prods));
     const sp = camps.reduce((t, r) => t + r.sp, 0), s = camps.reduce((t, r) => t + r.s, 0);
     totals.push(['Campaign performance · campaigns', camps.length, 'int'], ['Campaign performance · spend, 30 days', sp, 'money'],
       ['Campaign performance · ad sales, 30 days', s, 'money'], ['Campaign performance · orders, 30 days', Math.round(camps.reduce((t, r) => t + r.o, 0)), 'int'],

@@ -134,7 +134,7 @@ let H = null;
     const b = await words();
     ok('the figures are in: the same boxes and the same words, in the same order', a.boxes === b.boxes && J(a.rows) === J(b.rows), [a.boxes, b.boxes, a.rows.find((x, i) => x !== b.rows[i]), b.rows.find((x, i) => x !== a.rows[i])]);
     ok('…and they can be launched', b.off >= n, b.off);
-    ok('…and nothing moved but by the line of the note', Math.abs(b.top - a.top) <= 48, [a.top, b.top]);
+    ok('…and no word moved: the note\'s place is kept when it goes', Math.abs(b.top - a.top) <= 2, [a.top, b.top]);
     // the keyboard stays at the button it is on when the figures come in
     for (const [hash, row, sel, done] of [['cbuild', '#cbBody tr.cb-row', '[data-cbbox="ready"]', wlive], ['cbuild', '#cbBody tr.cb-row', '#cbBody [data-cbsort="s"]', wlive], ['today', '#tdyMain [data-tdyn]', '#tdyMain [data-tdyall]', live], ['today', '#tdyMain [data-tdyn]', '#tdyMain [data-tdychip="down"]', live]]) {
       await go(hash);
@@ -197,9 +197,48 @@ let H = null;
           const b = await see();
           ok('today at 390 px: no line moves by more than one line of text when the figures come in', a.lines.length > 0 && Math.abs(b.top - a.top) <= 22, [a.top, b.top]);
         }
+        if (name === 'builder' && th === 'light') {
+          // on a phone the note takes three lines: when it went, every word jumped up by them (57 px), under a finger about to tap Build
+          const a = await words();
+          await wlive();
+          await still();
+          const b = await words();
+          ok('the builder at 390 px: no word moves when the figures come in', a.rows.length > 0 && Math.abs(b.top - a.top) <= 2, [a.top, b.top]);
+          await ev(`document.querySelector('[data-cbbox="find"]').click()`);
+          await sleep(300);
+          ok('…and the note\'s place is given back with the next box pressed', (await ev(`document.getElementById('cbMsg').style.minHeight`)) === '', await ev(`document.getElementById('cbMsg').style.minHeight`));
+        }
         await size(1440, 900);
       }
     }
+  });
+
+  // 24 Dec 2026, the night check's P: something that adds to the money at stake was put away since the night. The night's headline then has no
+  // money (it is not known until the figures are in), and on a phone the money came on a second line and pushed every row down by 33 px.
+  await part('PHONE: the money at stake comes with the figures, and no row moves', async () => {
+    await go('today');
+    await live();
+    const id = await Hm(`(TDY.T.list.find(a => a.K.stake && a.brands.length === 2) || TDY.T.list.find(a => a.K.stake) || {}).id || ''`);
+    await click(`#tdyMain [data-tdyoff="snooze"][data-id="${id}"]`);
+    await until(`!document.querySelector('#tdyMain [data-tdy="${id}"]')`, 8000, 'the line gone');
+    await sleep(400);
+    const marks = await ev(`JSON.stringify(window.__FB.STORE.get('history/adsmarks'))`).then(JSON.parse);
+    for (const [w, th] of [[390, 'light'], [360, 'light'], [390, 'dark'], [1440, 'light']]) {
+      await size(w, w > 500 ? 900 : 844, w <= 500);
+      await go('today', { 'history/adsmarks': marks });
+      if (th === 'dark') await theme('dark');
+      await until(`!!document.querySelector('#tdyMain [data-tdyn]')`, 15000, 'the night\'s list');
+      await still();
+      const a = await see(), s = await st(), q = await pale('#tdyMain .tdy-head');
+      if (w === 390) await shot(`today-night-put-away-390-${th}`, true);
+      await live();
+      await still();
+      const b = await see();
+      if (w === 390) await shot(`today-night-put-away-390-${th}-after`, true);
+      ok(`${w} px, ${th}: the night's headline keeps the money's place ("… at stake") and can be read`, s === 'loading' && !!id && /to do\s*·\s*… at stake$/.test(a.head.trim()) && !q.length && await wide() <= 1, [s, id, a.head, q]);
+      ok(`${w} px, ${th}: the money comes with the figures and no row moves`, /\$[\d,]+ at stake$/.test(b.head.trim()) && a.lines.length > 0 && Math.abs(b.top - a.top) <= 4, [a.head, b.head, a.top, b.top]);
+    }
+    await size(1440, 900);
   });
 
   await part('OFF: as before', async () => {
