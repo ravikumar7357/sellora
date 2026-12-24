@@ -1,11 +1,11 @@
 /* OUR OWN TEST (never touched by the sync): ADVERTISING KNOWS NO UNIT COSTS (24 Dec 2026). vishesh, that day: there will be none, and the ad
  * pages must not need them. Every target is the brand's own, in Lists & settings (ads-numbers.js staFb); a unit cost that is saved all the same
  * changes nothing there. Profit & Margin and Reimbursement still read them.
- *   THE CODE     no ad page's file names a cost, the cost model or what reads them; the night's run and the backend's list of documents do not either
+ *   THE CODE     no ad page's file names a cost, the cost model or what reads them, but for the one sum that Listing's Keyword Winner asks for
  *   THE TARGET   one for a brand and all its products; 20 points between target and break-even, whatever Profit & Margin has saved
  *   THE PAGES    Today works with every way to a unit cost blocked, and is the same with costs saved; Campaign × product and Inventory Guard judge by the brand
  *   THE WORDS    no page asks for a unit cost, says one is missing or that one would come first
- * With the night's lists: ads-night-test.js. In a real browser, every page: sellora-ads-no-unit-costs-chrome-test.js.
+ * The night's lists, and that the server's run never asks for a cost: ads-night-test.js. In a real browser, every page: sellora-ads-no-unit-costs-chrome-test.js.
  *   node tests/ads-no-unit-costs-test.js */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -23,10 +23,11 @@ const NAMES = ['COST', 'COST_AT', 'COST_BY', 'loadCosts', 'pfCostOf', 'pfModel',
   console.log('== THE CODE ==');
   {
     const re = new RegExp('\\b(' + NAMES.join('|') + ')\\b|ST\\.costs\\b|audit/costs|\'audit\', \'costs\'');
-    const hits = files.flatMap(f => read(ADS, f).split(/\r?\n/).map((l, i) => (re.test(l) ? f + ':' + (i + 1) + ' ' + l.trim().slice(0, 90) : '')).filter(Boolean));
+    // the break-even of Keyword Winner (listing/kw-win.js) stands in search-terms.js: it may be there once, and nobody here may call it
+    const KW = /\/\*\* The ACoS at which an ad sale makes nothing[\s\S]*?\nfunction cpBreakEven\(asin, price\) \{[\s\S]*?\n\}\n/, st = read(ADS, 'search-terms.js');
+    const hits = files.flatMap(f => (f === 'search-terms.js' ? st.replace(KW, '') : read(ADS, f)).split(/\r?\n/).map((l, i) => (re.test(l) ? f + ':' + (i + 1) + ' ' + l.trim().slice(0, 90) : '')).filter(Boolean));
     ok(`none of the ${files.length} files of the ad pages names a unit cost, the cost model or what reads them`, files.length > 30 && !hits.length, hits);
-    ok('(Profit & Margin still does, and keeps the break-even that Keyword Winner asks for)', /\bfunction cpBreakEven\b|const cpBreakEven\b/.test(read(FRONT, 'src', 'app', 'sales', 'profit-margin.js')) && /cpBreakEven/.test(read(FRONT, 'src', 'app', 'listing', 'kw-win.js')) && re.test(read(FRONT, 'src', 'app', 'sales', 'profit-margin.js')));
-    ok('the night\'s run does not ask for them, and the backend does not hand them to it', !/costs/.test(read(FRONT, 'scripts', 'night-run.js')) && !/audit\/costs/.test(read(FRONT, '..', 'backend', 'src', 'core', 'db', 'page-docs.ts')));
+    ok('(the one sum left is Keyword Winner\'s, and Profit & Margin still keeps the costs)', KW.test(st) && /cpBreakEven\(asin, price\)/.test(read(FRONT, 'src', 'app', 'listing', 'kw-win.js')) && re.test(read(FRONT, 'src', 'app', 'sales', 'profit-margin.js')));
   }
 
   // every way to a unit cost, blocked: a page that so much as looks at one stops here

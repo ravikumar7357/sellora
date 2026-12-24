@@ -94,16 +94,6 @@ function pfCostOf(asin) {
   return (cost > 0) ? cost : null;
 }
 
-/** The ACoS at which an ad sale makes nothing — what is left of the price after cost and fees, as a % of it. */
-// Break-even ACoS % for one ASIN at the price given, from its unit cost and the fee model; null if unknown. Listing's keyword
-// picker asks for it (listing/kw-win.js kwBreakEven). It stood in ads/search-terms.js until 24 Dec 2026: Advertising reads no cost.
-function cpBreakEven(asin, price) {
-  const cost = pfCostOf(asin);
-  if (!(cost > 0) || !(price > 0)) return null;
-  const pctOfPrice = (PF_MODEL.ref + PF_MODEL.fba + PF_MODEL.oh + PF_MODEL.sal) / 100;
-  return (price * (1 - pctOfPrice) - cost * (1 + PF_MODEL.ret / 100)) / price * 100;
-}
-
 /**
  * One row's money, or null when it cannot be worked out honestly.
  *

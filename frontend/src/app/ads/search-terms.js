@@ -6080,6 +6080,16 @@ function cpPace(asin) {
   };
 }
 
+/** The ACoS at which an ad sale makes nothing — what is left of the price after cost and fees, as a % of it. */
+// Break-even ACoS % for one ASIN at the price given, from Profit & Margin's unit cost and fee model; null if unknown.
+// For Listing's Keyword Winner alone (listing/kw-win.js): no Advertising page asks for it (24 Dec 2026).
+function cpBreakEven(asin, price) {
+  const cost = pfCostOf(asin);
+  if (!(cost > 0) || !(price > 0)) return null;
+  const pctOfPrice = (PF_MODEL.ref + PF_MODEL.fba + PF_MODEL.oh + PF_MODEL.sal) / 100;
+  return (price * (1 - pctOfPrice) - cost * (1 + PF_MODEL.ret / 100)) / price * 100;
+}
+
 /** { v: 'bad' | 'watch' | 'good' | '', act, why } — running?, then stock, then evidence, then money. */
 // Units of a SKU in FC transfer (between Amazon's warehouses); null when that brand's stock does not carry it.
 const cpFcOf = (b, sku) => { const R = (CP.rsv || {})[b]; return R ? Number((R[sku] || [])[0]) || 0 : null; };

@@ -1,7 +1,7 @@
 /* THE PAGE'S OWN SAVED DOCUMENTS, READ-ONLY (24 Dec 2026, Vishesh: the lists made every night, modules/ads/timers/today.ts).
  *
  * What people save on the Advertising pages (target ACoS, brand names, the review list, what was snoozed or dismissed) and the weekly
- * sales are documents, kept as Firestore keeps them in the ERP's database (schema core). The page reads them there through
+ * sales and unit costs are documents, kept as Firestore keeps them in the ERP's database (schema core). The page reads them there through
  * core.fs_get and core.fs_list (frontend/vendor/erp-data/build.js) with the person's own sign-in. This store asks the SAME two functions
  * with the server's key, so the server reads exactly what the page reads, and nothing new has to be set up in the database.
  *
@@ -11,7 +11,7 @@
 import type { Db } from './supabase.ts';
 
 /** The documents the night's lists are made from, and no other (frontend/scripts/night-run.js DOCS and LISTS name the same; a test compares them). */
-export const PAGE_DOC = /^(adsSettings\/(SP|CPC)|history\/adsmarks|audit\/(weekly|weeklylog)|weeklyrows\/[\w.-]+|imgsnap\/(SP|CPC)|imgrows\/(SP|CPC)_\d+)$/;
+export const PAGE_DOC = /^(adsSettings\/(SP|CPC)|history\/adsmarks|audit\/(weekly|weeklylog|costs)|weeklyrows\/[\w.-]+|imgsnap\/(SP|CPC)|imgrows\/(SP|CPC)_\d+)$/;
 export const PAGE_LIST = /^(adsActions|weeklyrows)$/;
 
 export interface PageDocsStore {

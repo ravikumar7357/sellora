@@ -130,11 +130,11 @@ function pkShort(v, sym) {
   return `<span class="pk-short" title="${pkEsc(x)}">${pkEsc(t)}</span>`;
 }
 /* MONEY AT STAKE, ONE LOOK on the Overview (ads-health.js stakePaint) and Search Term Analysis (#stSum's first cell): the
- * figure each page works out, then up to two small chips: "+ $X provisional" (overlap cost against a lead that no target
- * ACoS proves profitable yet) and "+ $Y not judged" (small terms, fewer than 3 clicks and no order, kept only as a total).
+ * figure each page works out, then up to two small chips: "+ $X provisional" (overlap cost against a lead that no unit cost or
+ * target proves profitable yet) and "+ $Y not judged" (small terms, fewer than 3 clicks and no order, kept only as a total).
  * A chip under $1 is not shown. o.provTip / o.njTip: the chips' tips (each says what it is). */
 const PK_STAKE_TIPS = {
-  prov: 'Provisional: overlap cost against a lead path that no target ACoS proves profitable yet. It firms up once a target is set.',
+  prov: 'Provisional: overlap cost against a lead path that no unit cost or target ACoS proves profitable yet. It firms up once costs or a target are set.',
   nj: 'Not judged: search terms with fewer than 3 clicks and no order. The report keeps them only as a total per brand, so no verdict can be drawn for them yet.',
 };
 function pkStakeChips(prov, nj, o) {
