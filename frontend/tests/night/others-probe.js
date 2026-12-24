@@ -23,6 +23,7 @@ async function visit(which) {
       p.text[n] = L.norm(await ev('document.body.innerText'));
       p.wide[n] = await ev('document.documentElement.scrollWidth - document.documentElement.clientWidth');
       const r = await send('Page.captureScreenshot', { format: 'png' }); p.shot[n] = Buffer.from(r.result.data, 'base64');
+      if (n === 'light') p.css = await ev(`(() => { const b = document.querySelector('#paneSt .sx-bpill button.on'); if (!b) return 'no button'; const c = getComputedStyle(b), r = b.getBoundingClientRect(); return JSON.stringify({ shadow: c.boxShadow, bg: c.backgroundColor, tr: c.transitionProperty + ' ' + c.transitionDuration, y: r.top, h: r.height, x: r.left, focus: document.activeElement && document.activeElement.tagName, hover: b.matches(':hover'), anim: document.getAnimations().length }); })()`);
       if (n === 'light') p.probe = await ev(`JSON.stringify([[320,152],[334,152],[350,152],[334,140],[334,165]].map(([x, y]) => document.elementsFromPoint(x, y).slice(0, 3).map(e => e.tagName + '#' + e.id + '.' + String(e.className).slice(0, 60) + ' [' + (e.textContent || '').replace(/\\s+/g, ' ').slice(0, 50) + '] ' + JSON.stringify(e.getBoundingClientRect().toJSON ? Object.values(e.getBoundingClientRect().toJSON()).slice(0, 4).map(Math.round) : ''))))`);
     }
     await theme('light'); await size(1440, 900);
@@ -43,8 +44,8 @@ if (process.argv[3]) { visit(process.argv[3]).then(g => { fs.writeFileSync(path.
     for (const [n] of LOOKS) {
       if (x.text[n] !== y.text[n]) { let i = 0; while (x.text[n][i] === y.text[n][i]) i++; out.push(`${n} WORDS main "${x.text[n].slice(Math.max(0, i - 40), i + 80)}" now "${y.text[n].slice(Math.max(0, i - 40), i + 80)}"`); }
       const d = L.differ(x.shot[n], y.shot[n]);
-      if (n === 'light') { L.say('PROBE main ' + x.probe); L.say('PROBE now  ' + y.probe); }
-      if (d.n) { for (const [w, b] of [['main', x.shot[n]], ['now', y.shot[n]]]) { const s64 = Buffer.from(b).toString('base64'); for (let i = 0; i * 3000 < s64.length; i++) fs.writeSync(1, `@@PIC ${t}-${n}-${w} ${i} ${s64.slice(i * 3000, i * 3000 + 3000)}\n`); }
+      if (n === 'light') { L.say('CSS main ' + x.css); L.say('CSS now  ' + y.css); }
+      if (d.n) { for (const [w, b] of [['main', x.shot[n]], ['now', y.shot[n]]]) { const s64 = Buffer.from(b).toString('base64'); const put = str => { const bb = Buffer.from(str + '\n'); let o = 0; while (o < bb.length) { try { o += fs.writeSync(1, bb, o); } catch (e) { if (e.code !== 'EAGAIN') throw e; } } }; for (let i = 0; i * 3000 < s64.length; i++) put(`@@PIC ${t}-${n}-${w} ${i} ${s64.slice(i * 3000, i * 3000 + 3000)}`); }
         out.push(`${n} LOOKS ${JSON.stringify(d)}`); fs.writeFileSync(path.join(L.OUT, `${t.replace('/', '-')}-${n}-main.png`), x.shot[n]); fs.writeFileSync(path.join(L.OUT, `${t.replace('/', '-')}-${n}-now.png`), y.shot[n]); }
       if (x.wide[n] !== y.wide[n]) out.push(`${n} WIDTH ${x.wide[n]} now ${y.wide[n]}`);
     }
