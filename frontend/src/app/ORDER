@@ -11,7 +11,6 @@ core/admin-access.js
 core/access-design.js
 core/nav.js
 core/theme.js
-core/fx.js
 core/settings.js
 core/ads-targets.js
 core/settings-page.js

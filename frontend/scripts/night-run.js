@@ -132,7 +132,7 @@ function page(o) {
     CustomEvent: class { constructor(type, x) { this.type = type; this.detail = x && x.detail; } }, Event: class { constructor(type) { this.type = type; } }, MutationObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} disconnect() {} unobserve() {} },
     IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} }, CSS: { escape: String, supports: () => false },
     // what core/setup.js brings in from Google's sign-in and document kit: nobody is signed in, and the documents are the ones above
-    initializeApp: () => ({}), app: {}, getAuth: () => ({}), auth: { currentUser: null }, onAuthStateChanged: none, signInWithEmailAndPassword: async () => { throw new Error('nobody signs in here'); }, signOut: async () => {}, sendEmailVerification: async () => {},
+    initializeApp: () => ({}), app: {}, getAuth: () => ({}), auth: { currentUser: null }, onAuthStateChanged: none, signInWithEmailAndPassword: async () => { throw new Error('nobody signs in here'); }, signOut: async () => {}, sendEmailVerification: async () => {}, sendPasswordResetEmail: async () => {}, setPersistence: async () => {}, indexedDBLocalPersistence: {}, browserSessionPersistence: {},
     getFirestore: () => ({}), doc, collection, getDoc, getDocs, getDocsFromServer: getDocs, setDoc: (r, v, opt) => write(r.path, v, opt), addDoc: async (c, v) => { const r = doc(null, c.path, 'n' + kept.size); await write(r.path, v); return r; }, deleteDoc: async () => {},
     runTransaction, serverTimestamp: () => new PageDate().toISOString(), onSnapshot: () => none, query: (col, ...cs) => ({ col, cs }), where: (...a) => a, orderBy: (...a) => a, limit: n => n,
   };

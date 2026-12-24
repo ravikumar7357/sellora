@@ -2,28 +2,77 @@
  * Screens: the login view (loginView), the "confirm your email address" box at the top of the app view
  * (verifyBox), and the start of every session — the onAuthStateChanged handler at the end is where the
  * app comes to life after sign-in.
- * Does: wires Sign in / Sign out; decides whether a signed-in account must confirm its email address
+ * Does: wires the login view (Sign in, Show, Keep me signed in, Forgot password?) and Sign out; decides whether a signed-in account must confirm its email address
  * (vfNeeded) and wires that box (vfWire); on every sign-in loads the account's permissions, builds the
  * menu, reads the backend address and key (Firestore config/api) and then the settings.
- * Main functions: vfInvented, vfNeeded, vfWire, and the onAuthStateChanged handler. */
+ * Main functions: loginSay, loginShow, loginKeep, vfInvented, vfNeeded, vfWire, and the onAuthStateChanged handler. */
 
 /* ---------- auth ---------- */
-// Sign in with the typed email and password. A wrong pair gets one plain sentence; anything else shows
-// the raw message from Firebase.
-$('loginBtn').onclick = async () => {
-  $('loginErr').classList.add('hide');
+// The login view's one message, over the button: red, or blue when it is good news. No text takes it away.
+function loginSay(text, good) {
+  $('loginErr').textContent = text || '';
+  $('loginErr').classList.toggle('sigood', !!good);
+  $('loginErr').classList.toggle('hide', !text);
+}
+// "Show" / "Hide": the password in plain letters, or as dots.
+function loginShow(on) {
+  $('pass').type = on ? 'text' : 'password';
+  $('passShow').textContent = on ? 'Hide' : 'Show';
+  $('passShow').setAttribute('aria-label', on ? 'Hide password' : 'Show password');
+}
+/* "Keep me signed in". Ticked, as the screen opens: Firebase remembers the sign-in in this browser until somebody signs out, as it
+ * always did here, and nothing is asked of it. Not ticked: it remembers it for this tab only, so the sign-in ends when the tab is closed.
+ * That choice stays with the tab (a reload finds it too), so a later sign-in in the same tab with the tick ON puts Firebase's own first
+ * choice back. It has to be that one (indexedDB): with browserLocalPersistence a second open tab would sign the first one out. */
+const LOGIN_TAB = 'selloraSignInTab';   // sessionStorage: this tab's last sign-in was for the tab only
+async function loginKeep(keep) {
+  let tab = false;
+  try { tab = sessionStorage.getItem(LOGIN_TAB) === '1'; } catch (e) { /* no storage: nothing was kept for the tab */ }
+  if (keep && !tab) return;
+  await setPersistence(auth, keep ? indexedDBLocalPersistence : browserSessionPersistence);
+  try { if (keep) sessionStorage.removeItem(LOGIN_TAB); else sessionStorage.setItem(LOGIN_TAB, '1'); } catch (e) { /* as above */ }
+}
+// Sign in with the typed email and password (the button, or Enter in either box). An empty box is named; a wrong pair gets one
+// plain sentence; anything else shows the raw message from Firebase.
+$('loginForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const email = $('email').value.trim();
+  if (!/^\S+@\S+\.\S+$/.test(email)) { loginSay('Enter your work email, like you@company.com.'); $('email').focus(); return; }
+  if (!$('pass').value) { loginSay('Enter your password.'); $('pass').focus(); return; }
+  loginSay('');
   $('loginBtn').disabled = true;
   try {
-    await signInWithEmailAndPassword(auth, $('email').value.trim(), $('pass').value);
+    await loginKeep($('keepIn').checked);
+    await signInWithEmailAndPassword(auth, email, $('pass').value);
+    loginShow(false);   // never left readable for whoever signs out later
   } catch (e) {
-    $('loginErr').textContent = /invalid|wrong|not-found/i.test(e.code || '')
-      ? 'Wrong email or password.' : (e.message || String(e));
-    $('loginErr').classList.remove('hide');
+    loginSay(/invalid|wrong|not-found/i.test(e.code || '') ? 'Wrong email or password.' : (e.message || String(e)));
   }
   $('loginBtn').disabled = false;
+});
+$('passShow').onclick = () => loginShow($('pass').type === 'password');
+// Typing takes an old message away.
+['email', 'pass'].forEach(id => $(id).addEventListener('input', () => loginSay('')));
+/* "Forgot password?": Firebase mails a link to choose a new one, as on the ERP's sign-in screen (the accounts are the same, so the new
+ * password is for both). The answer never says whether the address has an account. */
+$('resetLink').onclick = async () => {
+  const email = $('email').value.trim();
+  if (!email) { loginSay('Type your work email above first, then press "Forgot password?" again.'); $('email').focus(); return; }
+  $('resetLink').disabled = true;
+  loginSay('Sending…', true);
+  const sent = () => loginSay('If there is an account for ' + email + ', a link to set a new password is on its way. Check the spam folder too.', true);
+  try {
+    await sendPasswordResetEmail(auth, email);
+    sent();
+  } catch (e) {
+    const code = String(e.code || '');
+    if (/user-not-found/.test(code)) sent();
+    else loginSay(/invalid-email/.test(code) ? 'Enter your work email, like you@company.com.'
+      : /too-many-requests/.test(code) ? 'Too many tries. Wait a few minutes, then press "Forgot password?" again.'
+        : 'Could not send it: ' + (e.message || e));
+  }
+  $('resetLink').disabled = false;
 };
-// Enter in the password box presses Sign in.
-$('pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
 // Sign out; onAuthStateChanged below then shows the login view again.
 $('logoutBtn').onclick = () => signOut(auth);
 
