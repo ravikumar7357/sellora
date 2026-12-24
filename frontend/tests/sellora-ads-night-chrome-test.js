@@ -223,6 +223,7 @@ let H = null;
       await live();
       await still();
       const b = await see();
+      if (w === 390) await shot(`today-night-put-away-390-${th}-after`, true);
       ok(`${w} px, ${th}: the night's headline keeps the money's place ("… at stake") and can be read`, s === 'loading' && !!id && /to do\s*·\s*… at stake$/.test(a.head.trim()) && !q.length && await wide() <= 1, [s, id, a.head, q]);
       ok(`${w} px, ${th}: the money comes with the figures and no row moves`, /\$[\d,]+ at stake$/.test(b.head.trim()) && a.lines.length > 0 && Math.abs(b.top - a.top) <= 4, [a.head, b.head, a.top, b.top]);
     }

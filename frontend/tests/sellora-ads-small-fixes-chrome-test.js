@@ -27,7 +27,7 @@ if (why) {
 let H = null;
 (async () => {
   H = await start();
-  const { ev, Hm, until, click, size, open, send, MODE, errs } = H;
+  const { ev, Hm, until, click, size, open, send, shot, MODE, errs } = H;
   const at = new Date().toISOString(), clone = x => JSON.parse(JSON.stringify(x));
   const STORE = { 'stock/SP': { m: { 'RUN-01': 90000, 'NAP-01': 0, 'MAT-01': 5 }, rsv: { 'NAP-01': [60, 0], 'MAT-01': [600, 0] }, at }, 'stock/CPC': { m: { 'CPC-NAVY-18': 50000, 'CPC-OLIVE-18': 6000 }, rsv: {}, at },
     'adsSettings/SP': { fallbackTgt: 18, fallbackBe: 40, brandTerms: ['ridhi'], blocked: ['cheap', 'free'], competitors: [] },
@@ -103,6 +103,7 @@ let H = null;
     await click('#stSetSeg [data-b="CPC"]');
     await sleep(300);
     const note = await line('#stSetNote'), seg = await ev(`[...document.querySelectorAll('#stSetSeg [data-b]')].map(b => b.textContent)`);
+    await shot('small-fixes-lists-1440');
     ok('Cotton Print Club pressed: its own lists, and the window says Ridhi\'s changes are kept', /What you changed for Ridhi is kept: Save saves it too/.test(note) && await ev(`document.getElementById('stSetBrand').value`) === 'cotton print club' && seg[0] === 'Ridhi •', [note, seg]);
     await click('#stSetSeg [data-b="SP"]');
     await sleep(300);
@@ -125,6 +126,7 @@ let H = null;
     await click('#stSetSeg [data-b="CPC"]');
     await sleep(300);
     const ph = await ev(`(() => { const W = document.documentElement, e = document.getElementById('stSetNote'), r = e.getBoundingClientRect(), b = document.querySelector('#stSetSeg [data-b="SP"]').getBoundingClientRect(); return { wide: W.scrollWidth - W.clientWidth, in: r.left >= 0 && r.right <= W.clientWidth + 1 && b.right <= W.clientWidth + 1, cut: e.scrollWidth > e.clientWidth + 1, t: e.innerText }; })()`);
+    await shot('small-fixes-lists-390');
     ok('at 390 px the window, its brand buttons and that line fit the phone', ph.wide <= 1 && ph.in && !ph.cut && /is kept/.test(ph.t), ph);
     await click('#stSetCancel');
     await gone();
