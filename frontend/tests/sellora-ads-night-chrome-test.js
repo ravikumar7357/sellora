@@ -134,7 +134,7 @@ let H = null;
     const b = await words();
     ok('the figures are in: the same boxes and the same words, in the same order', a.boxes === b.boxes && J(a.rows) === J(b.rows), [a.boxes, b.boxes, a.rows.find((x, i) => x !== b.rows[i]), b.rows.find((x, i) => x !== a.rows[i])]);
     ok('…and they can be launched', b.off >= n, b.off);
-    ok('…and nothing moved but by the line of the note', Math.abs(b.top - a.top) <= 48, [a.top, b.top]);
+    ok('…and no word moved: the note\'s place is kept when it goes', Math.abs(b.top - a.top) <= 2, [a.top, b.top]);
     // the keyboard stays at the button it is on when the figures come in
     for (const [hash, row, sel, done] of [['cbuild', '#cbBody tr.cb-row', '[data-cbbox="ready"]', wlive], ['cbuild', '#cbBody tr.cb-row', '#cbBody [data-cbsort="s"]', wlive], ['today', '#tdyMain [data-tdyn]', '#tdyMain [data-tdyall]', live], ['today', '#tdyMain [data-tdyn]', '#tdyMain [data-tdychip="down"]', live]]) {
       await go(hash);
@@ -196,6 +196,17 @@ let H = null;
           await still();
           const b = await see();
           ok('today at 390 px: no line moves by more than one line of text when the figures come in', a.lines.length > 0 && Math.abs(b.top - a.top) <= 22, [a.top, b.top]);
+        }
+        if (name === 'builder' && th === 'light') {
+          // on a phone the note takes three lines: when it went, every word jumped up by them (57 px), under a finger about to tap Build
+          const a = await words();
+          await wlive();
+          await still();
+          const b = await words();
+          ok('the builder at 390 px: no word moves when the figures come in', a.rows.length > 0 && Math.abs(b.top - a.top) <= 2, [a.top, b.top]);
+          await ev(`document.querySelector('[data-cbbox="find"]').click()`);
+          await sleep(300);
+          ok('…and the note\'s place is given back with the next box pressed', (await ev(`document.getElementById('cbMsg').style.minHeight`)) === '', await ev(`document.getElementById('cbMsg').style.minHeight`));
         }
         await size(1440, 900);
       }

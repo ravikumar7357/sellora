@@ -134,14 +134,17 @@ function lndKw(E) {
 
 /* ---------- drafts ---------- */
 // A build as its draft keeps it. Lists of pairs, never an object with words as its names; what is not set is left out.
+// only: the picked words and pages, of every goal (before 24 Dec 2026: of Best words alone); camps, seen: the campaigns they were saved in, with their budgets, and
+// what passed then and was not picked (builder-calc.js cbKeep), so that it opens as it was saved.
 const lndPairs = o => Object.keys(o || {}).map(k => ({ k, v: o[k] })), lndUnpairs = l => Object.fromEntries((l || []).filter(p => p && p.k).map(p => [p.k, p.v]));
-function lndPack(B, win) {
+function lndPack(B, win, keep) {
   const d = { v: 1, goal: B.goal, key: B.key, state: B.state, win, force: [...B.force], drop: [...B.drop], typed: B.typed.slice(), bids: lndPairs(B.bids), buds: lndPairs(B.buds) };
   if (B.prod != null) d.prod = B.prod;
   if (B.tgt) d.tgt = B.tgt;
   if (B.total) d.total = B.total;
   if (B.sizes) d.sizes = [...B.sizes];
-  if (B.only && B.goal === 'best') d.only = [...B.only].map(([k, t]) => ({ k, t }));
+  if (B.only) d.only = [...B.only].map(([k, t]) => ({ k, t }));
+  if (keep && keep.camps.length) Object.assign(d, { camps: keep.camps, seen: keep.seen });
   return d;
 }
 /** The build a draft holds, put into a fresh one (B: cbNew of its product and goal). */
@@ -149,6 +152,19 @@ function lndUnpack(x, B) {
   const d = x.draft || {}, set = l => new Set(Array.isArray(l) ? l : []);
   return Object.assign(B, { id: x.id, up: x.up || 0, state: d.state === 'enabled' ? 'enabled' : 'paused', force: set(d.force), drop: set(d.drop), typed: [...set(d.typed)], bids: lndUnpairs(d.bids), buds: lndUnpairs(d.buds),
     prod: d.prod || null, tgt: d.tgt > 0 ? d.tgt : null, total: d.total > 0 ? d.total : null, sizes: Array.isArray(d.sizes) && d.sizes.length ? set(d.sizes) : null,
-    only: Array.isArray(d.only) ? new Map(d.only.filter(p => p && p.k).map(p => [p.k, String(p.t || '')])) : null });
+    only: Array.isArray(d.only) ? new Map(d.only.filter(p => p && p.k).map(p => [p.k, String(p.t || '')])) : null, kept: cbKept(d) });
+}
+/** A draft that kept less (saved before 24 Dec 2026): what its saved campaigns say. → { only: Map key → word or ASIN, keep: as cbKeep makes it, without seen (nobody
+ *  knows what else passed then) }. L: its launch; keyOf(word) → the word's key in the brand. A campaign's key is the builder's own: a new product's 'auto' and
+ *  'phrase'; 'brand' and 'pages'; Best words: the word's key for one that stands alone with CBC.OWN orders or more (the figures it was saved with), else 'rest'. */
+function lndKeepOf(L, keyOf) {
+  const only = new Map(), goal = (L && L.goal) || 'best';
+  const camps = ((L && L.camps) || []).map(c => {
+    const type = lnfType(c), ws = (c.words || []).filter(w => w && w.t).map(w => [keyOf(w.t), w.t, w]), ps = (c.pages || []).filter(p => p && p.a).map(p => ['a:' + String(p.a).toUpperCase(), String(p.a).toUpperCase()]);
+    ws.concat(ps).forEach(([k, t]) => only.set(k, t));
+    const k = goal === 'best' ? (ws.length === 1 && (ws[0][2].o || 0) >= CBC.OWN ? ws[0][0] : 'rest') : type === 'auto' ? 'auto' : type === 'phrase' ? 'phrase' : type === 'product' ? 'pages' : 'brand';
+    return { k, bud: Number(c.bud) || 0, ks: ws.concat(ps).map(x => x[0]) };
+  });
+  return { only, keep: { camps } };
 }
 const lndDrafts = items => items.filter(x => x && x.kind === 'launch' && x.status === 'draft' && x.launch).sort((p, q) => (q.up || q.at || 0) - (p.up || p.at || 0));

@@ -34,7 +34,10 @@ async function page(o) {
   return C;
 }
 
-(async () => {
+// (the same made-up account, for ads-builder-drafts-test.js)
+module.exports = { page, NEW };
+
+if (require.main === module) (async () => {
   console.log('== NEW PRODUCT ==');
   const C = await page();
   C.run(`CB.tab = 'build'; CB.goal = 'new'; renderBuilder();`);
