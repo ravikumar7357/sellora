@@ -1,0 +1,156 @@
+/* OUR OWN TEST (never touched by the sync): ONE-BRAND ACCOUNTS (24 Dec 2026), the setting in Lists & settings that is switched off, in a real
+ * browser (headless Chrome), over the made-up figures of sellora-ads-harness.js and made-up accounts. What it checks:
+ *   1. off: an account of one brand opens the other brand's target from Campaigns and saves it, as before, and sees nothing of the setting
+ *   2. on: the same way in is view only: seen, not changed, said why, readable in light and dark, whole on a phone; its own brand is saved
+ *   3. an admin's switch: asks once, goes on and off, with the keyboard staying on it; readable in light and dark, whole on a phone
+ *   4. Settings → Brands & ad targets shows an account of one brand its own brand only
+ * Every kind of account, and a switch pressed while a page is open: ads-brand-lock-test.js.
+ * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
+ *   node tests/sellora-ads-brand-lock-chrome-test.js */
+'use strict';
+const { canRun, start, sleep } = require('./sellora-ads-harness.js');
+
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 900) : '')); } };
+
+const why = canRun();
+if (why) {
+  if (process.env.CI) { console.log('  FAIL the real-browser check cannot run: ' + why + ' — it is required in CI'); console.log('\n0 passed, 1 failed'); process.exit(1); }
+  console.log('  SKIP the real-browser check: ' + why);
+  console.log('\n0 passed, 0 failed (skipped)');
+  process.exit(0);
+}
+
+const LOCK = 'adsSettings/brandLock', ON = { [LOCK]: { on: true, up: Date.now() - 864e5, by: 'ravi@example.com' } };
+const LISTS = { 'adsSettings/SP': { fallbackTgt: 18, fallbackBe: 40, brandTerms: ['ridhi'], blocked: ['cheap'] }, 'adsSettings/CPC': { fallbackTgt: 14, fallbackBe: 36, brandTerms: ['cotton print club'], blocked: ['cheap', 'free'] } };
+const RIDHI = { 'perms/tester@example.com': { admin: false, tabs: ['trends', 'st', 'ppcn'], brands: ['SP'] } };
+
+let H = null;
+(async () => {
+  H = await start();
+  const { ev, Hm, until, click, key, size, theme, open, send, shot, MODE, errs } = H;
+  const go = async (...store) => { MODE.store = JSON.parse(JSON.stringify(Object.assign({}, LISTS, ...store))); await H.fresh(); await send('Page.navigate', { url: H.BASE + '/#trends' }); await H.signedIn(); };
+  const kept = p => ev(`JSON.parse(JSON.stringify(window.__FB.STORE.get(${JSON.stringify(p)}) || null))`);
+  const text = sel => H.txt(sel), isOpen = `!document.getElementById('stSet').classList.contains('hide')`, isShut = `document.getElementById('stSet').classList.contains('hide')`;
+  const fields = () => ev(`(l => [l.length, l.filter(x => x.disabled).length])([...document.querySelectorAll('#stSetBody textarea,#stSetBody input,#stSetBody select')])`);
+  const pick = v => ev(`(() => { const f = document.getElementById('stSetTgt'); f.value = '${v}'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  // what a person reads in the window: not the words inside a shut field, which are grey on purpose
+  const pale = async () => (await H.measure('#stSet')).filter(x => !/^(textarea|option|select)/.test(x.sel) && (x.size < 12 || (x.ratio != null && x.ratio < x.need))).map(x => [x.text, x.sel, x.size, x.ratio, x.color, x.bg]).slice(0, 6);
+  const part = async (name, fn) => { console.log(`== ${name} ==`); try { await fn(); } catch (e) { fail++; console.log(`  FAIL ${name}: stopped — ` + String((e && e.stack) || e).slice(0, 500)); } };
+  // Campaigns, Cotton Print Club picked, and the button beside its target
+  const fromCampaigns = async () => {
+    await open('camp', 9000);
+    await ev(`(() => { const s = document.getElementById('campsBrand'); s.value = 'CPC'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await until(`/Cotton Print Club 14%/.test((document.querySelector('#campsTgt') || {}).innerText || '') && !!document.querySelector('#campsTgt [data-settgt]')`, 15000, 'the target line of Campaigns');
+    await click('#campsTgt [data-settgt]');
+    await until(isOpen, 8000, 'Lists & settings open');
+    await until(`window.__FB.reads.includes(${JSON.stringify(LOCK)})`, 8000, 'the setting read');
+    await sleep(400);
+  };
+  // on a phone: nothing wider than the window's box, and every button of the foot on screen
+  const phone = async sel => {
+    await size(390, 844, true);
+    await sleep(600);
+    if (sel) await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: 'center' })`);
+    await sleep(200);
+    return ev(`(() => { const W = document.documentElement, b = document.querySelector('#stSet .sta-mb'), s = document.getElementById('stSetOk').getBoundingClientRect(); return { page: W.scrollWidth - W.clientWidth, box: b.scrollWidth - b.clientWidth, save: s.left >= 0 && s.right <= W.clientWidth && s.bottom <= window.innerHeight + 1 }; })()`);
+  };
+  const desk = async () => { await size(1440, 900); await sleep(400); };
+
+  await part('off: an account of one brand, as before', async () => {
+    await go(RIDHI);
+    await fromCampaigns();
+    const f = await fields();
+    ok('Cotton Print Club opens from Campaigns, every field open', await Hm('STS_B') === 'CPC' && f[0] > 8 && f[1] === 0 && !(await ev(`document.getElementById('stSetOk').disabled`)), f);
+    ok('…the keyboard is on the target', await ev(`document.activeElement === document.getElementById('stSetTgt')`));
+    ok('…and nothing in the window speaks of the setting', await text('#stSetNote') === 'Shared with everyone who has this tab.' && !(await ev(`/One-brand accounts|View only/i.test(document.getElementById('stSet').innerText)`)), await text('#stSetNote'));
+    await pick(20);
+    await click('#stSetOk');
+    await until(isShut, 8000, 'closed after Save');
+    ok('…20% is saved for Cotton Print Club', (await kept('adsSettings/CPC')).fallbackTgt === 20, await kept('adsSettings/CPC'));
+  });
+
+  await part('on: the other brand is view only', async () => {
+    await go(RIDHI, ON);
+    await fromCampaigns();
+    const f = await fields();
+    ok('the same way in: every field is shut, and Save is off', await Hm('STS_B') === 'CPC' && f[0] > 8 && f[1] === f[0] && await ev(`document.getElementById('stSetOk').disabled`), f);
+    ok('…the saved target can be seen, and it says why', await ev(`document.getElementById('stSetTgt').value`) === '14' && await text('#stSetNote') === "View only. Your account is for Ridhi, so it can't change Cotton Print Club's target or lists.", await text('#stSetNote'));
+    ok('…the keyboard is inside the window', await ev(`document.getElementById('stSet').contains(document.activeElement)`), await ev('document.activeElement.outerHTML.slice(0, 120)'));
+    await shot('on-one-brand-computer');
+    const light = await pale();
+    await theme('dark');
+    const dark = await pale();
+    await shot('on-one-brand-computer-dark');
+    await theme('light');
+    ok('…readable, light and dark', !light.length && !dark.length, { light, dark });
+    const ph = await phone();
+    await shot('on-one-brand-phone');
+    ok('…whole on a phone', ph.page <= 1 && ph.box <= 1 && ph.save, ph);
+    await desk();
+    await click('#stSetSeg [data-b="SP"]');
+    await sleep(200);
+    const own = await fields();
+    ok('Ridhi pressed: open', own[1] === 0 && !(await ev(`document.getElementById('stSetOk').disabled`)), own);
+    await pick(20);
+    await click('#stSetOk');
+    await until(isShut, 8000, 'closed after Save');
+    ok('…and saved; Cotton Print Club as it was', (await kept('adsSettings/SP')).fallbackTgt === 20 && (await kept('adsSettings/CPC')).fallbackTgt === 14);
+    await click('#campsTgt [data-settgt]');
+    await until(isOpen, 8000, 'open again');
+    ok('opened again: view only from the first moment', (await fields())[1] > 8);
+    await key('Escape');
+    ok('Escape closes it', await ev(isShut));
+  });
+
+  await part('the admin\'s switch', async () => {
+    await go();
+    await open('trends', 9000);
+    const openIt = async () => { await Hm(`staSetOpen('SP'); 1`); await until(isOpen, 8000, 'open'); await until(`!!document.querySelector('#stSetLock [data-stalock]')`, 8000, 'the switch'); };
+    await openIt();
+    ok('off, at the foot of the window', /^One-brand accounts Off: everyone who can open this window can change both brands\./.test(await text('#stSetLock')) && await text('#stSetLock [data-stalock]') === 'Switch on', await text('#stSetLock'));
+    await ev(`document.getElementById('stSetLock').scrollIntoView({ block: 'center' })`);
+    await shot('off-admin-computer');
+    const light = await pale();
+    await theme('dark');
+    const dark = await pale();
+    await theme('light');
+    ok('…readable, light and dark', !light.length && !dark.length, { light, dark });
+    const ph = await phone('#stSetLock');
+    await shot('off-admin-phone');
+    ok('…whole on a phone', ph.page <= 1 && ph.box <= 1 && ph.save, ph);
+    await desk();
+    await click('#stSetLock [data-stalock="ask"]');
+    ok('Switch on asks first, and the keyboard is on the answer', /Switch it on for everybody\?/.test(await text('#stSetLock')) && await ev(`document.activeElement === document.querySelector('#stSetLock [data-stalock="on"]')`) && await kept(LOCK) === null);
+    await shot('asks-admin-computer');
+    await click('#stSetLock [data-stalock="on"]');
+    await until(`!!document.querySelector('#stSetLock [data-stalock="off"]')`, 8000, 'on');
+    const d = await kept(LOCK);
+    ok('Yes: on, kept with who and when, and said', d.on === true && d.by === 'tester@example.com' && d.up > 0 && /On: someone whose account has one brand.*by tester@example\.com/.test(await text('#stSetLock')), [d, await text('#stSetLock')]);
+    ok('…the keyboard is on Switch off, and the lists are still there to change', await ev(`document.activeElement === document.querySelector('#stSetLock [data-stalock="off"]')`) && (await fields())[1] === 0);
+    await shot('on-admin-computer');
+    await key('Escape');
+    await openIt();
+    ok('opened again: still on', /On: someone/.test(await text('#stSetLock')));
+    await click('#stSetLock [data-stalock="off"]');
+    await until(`!!document.querySelector('#stSetLock [data-stalock="ask"]')`, 8000, 'off');
+    ok('Switch off: off at once, and neither brand\'s lists were touched', (await kept(LOCK)).on === false && (await kept('adsSettings/SP')).fallbackTgt === 18 && (await kept('adsSettings/CPC')).fallbackTgt === 14);
+    await key('Escape');
+  });
+
+  await part('Settings → Brands & ad targets', async () => {
+    for (const [how, more] of [['off', {}], ['on', ON]]) {
+      await go(RIDHI, more);
+      await ev(`location.hash = '#settings/ads'`);
+      await until(`!!document.querySelector('#setxAdsBody .setx-brand #setxTgtSP')`, 15000, 'the targets in Settings');
+      const cards = await ev(`[...document.querySelectorAll('#setxAdsBody .setx-brand')].map(x => x.dataset.b).join()`);
+      ok(`${how}: an account of one brand has its own brand there and no other`, cards === 'SP', cards);
+    }
+  });
+
+  const bad = errs.filter(e => !/Failed to load resource|BlockedByClient|net::ERR/.test(e));
+  ok('no error in the page', !bad.length, bad.slice(0, 3).join(' | '));
+  console.log(`\n${pass} passed, ${fail} failed`);
+  H.stop();
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.log('  FAIL the test itself threw: ' + (e && e.stack || e)); console.log(`\n${pass} passed, ${fail + 1} failed`); if (H) H.stop(); process.exit(1); });

@@ -473,10 +473,12 @@ function staSetMerge(cur, was, now) {
 }
 async function staSetSaveOver(b, was, now) {
   if (STS.where !== 'fs') { await staSetSave(b, now); return; }
-  const ref = doc(db, 'adsSettings', b);
-  let clean = null, bad = false;
+  const ref = doc(db, 'adsSettings', b), mine = staMyBrands().includes(b);
+  let clean = null, bad = false, shut = false;
   await runTransaction(db, async tx => {
     const snap = await tx.get(ref);
+    // the other brand's lists, saved by an account of one brand: refused while "One-brand accounts" is on (below, STA_LOCK), as the switch stands at this moment
+    if (!mine) { shut = staLockOf(await tx.get(doc(db, 'adsSettings', STA_LOCK_DOC))).on; if (shut) return; }
     const next = snap.exists() ? staSetMerge(Object.assign({}, STA_SET_DEF[b], snap.data()), was, now) : now;
     bad = next.fallbackTgt > 0 && next.fallbackBe > 0 && next.fallbackBe <= next.fallbackTgt;
     if (bad) return;
@@ -484,6 +486,7 @@ async function staSetSaveOver(b, was, now) {
     tx.set(ref, clean);
   });
   if (bad) throw Object.assign(new Error('bad'), { said: 'Somebody else changed the target or the break-even meanwhile, and the two no longer fit: the break-even must be above the target. Close this and open it again.' });
+  if (shut) { STA_LOCK.on = true; throw Object.assign(new Error('one brand'), { said: staLockWhy(b), shut }); }
   if (!clean) throw new Error('the lists were not saved');
   STS[b] = Object.assign({}, STA_SET_DEF[b], clean);
 }
@@ -5401,6 +5404,64 @@ async function staPlanOpen() {
   staPlanDraw(false);
 }
 
+/* ================= ONE-BRAND ACCOUNTS: a setting for later, SWITCHED OFF (24 Dec 2026) =================
+ * Asked for by vishesh as a setting to have ready, not to use yet. An account can have one brand ticked on the Access page (perms.brands;
+ * adBrands() in core/access.js), and this window lets it change the other brand too. The switch stands at the foot of the window, for an admin
+ * only, and is kept in adsSettings/brandLock { on, up, by }: the lists' own collection, so its right and no new rule.
+ *   OFF, or never switched on   nothing is different for anybody.
+ *   ON    an account of one brand sees the other brand's lists here and cannot change them: target, break-even, words, Inventory Guard's limits.
+ *         The fields are shut, and the save looks at the switch again (staSetSaveOver), so a page opened before the switch is refused too.
+ *         An admin, an account with both brands and one with none ticked (that means both): as before.
+ * A GUARD AGAINST MISTAKES, NOT A LOCK: this page refuses, the database does not. Its rule for adsSettings asks for Search Term Analysis or
+ * Listing Audit, never for the brand (firestore.rules, core.fs_can in the ERP's database).
+ * Settings → Brands & ad targets needs nothing: it shows an account its own brands only, on or off.
+ * Read by an admin and by an account of one brand, when the window opens. An account with both brands never asks for it. */
+const STA_LOCK_DOC = 'brandLock';
+const STA_LOCK = { st: '', on: false, up: 0, by: '', ask: false, busy: false, msg: '' };   // st: '' not read yet | 'ok' | 'err'; on: as last read (never read: off)
+const staLockOf = snap => { const v = (snap.exists() && snap.data()) || {}; return { on: v.on === true, up: Number(v.up) || 0, by: String(v.by || '') }; };
+// Is brand b shut for this account?
+const staMyBrands = () => (typeof adBrands === 'function' ? adBrands() : ['SP', 'CPC']);
+const staLockShut = b => STA_LOCK.on && !staMyBrands().includes(b);
+const staLockWhy = b => `Your account is for ${staMyBrands().map(staBrandName).join(' and ') || 'no brand'}, so it can't change ${staBrandName(b)}'s target or lists.`;
+async function staLockLoad() {
+  try { Object.assign(STA_LOCK, staLockOf(await getDoc(doc(db, 'adsSettings', STA_LOCK_DOC))), { st: 'ok' }); } catch (e) { STA_LOCK.st = 'err'; }
+}
+// The switch, at the foot of the window: an admin's only, '' for everybody else.
+function staLockHtml() {
+  if (!ME.admin) return '';
+  const L = STA_LOCK, btn = (act, words) => `<button type="button" class="sta-btn sm" data-stalock="${act}"${L.busy ? ' disabled' : ''}>${words}</button>`;
+  const what = 'someone whose account has one brand can see the other brand\'s target and lists here, but not change them';
+  const by = L.up ? ` Switched ${L.on ? 'on' : 'off'} ${new Date(L.up).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}${L.by ? ' by ' + staEsc(L.by) : ''}.` : '';
+  const now = L.st === '' ? '<small>Reading whether it is on…</small>'
+    : L.st === 'err' ? '<small class="sta-bad">Whether it is on could not be read. Close this window and open it again.</small>'
+    : L.on ? `<small><b>On:</b> ${what}. Admins and people with both brands are not affected.${by}</small>${btn('off', 'Switch off')}`
+    : L.ask ? `<small><b>Switch it on for everybody?</b> From then on, ${what}.</small>${btn('on', 'Yes, switch on')} ${btn('no', 'Not now')}`
+    : `<small><b>Off:</b> everyone who can open this window can change both brands. Switched on, ${what}.${by}</small>${btn('ask', 'Switch on')}`;
+  return `<div id="stSetLock"><h4 class="ig-seth">One-brand accounts</h4><div class="sta-f">${now}
+    <small>It stops mistakes on this page. It is not a lock: the database does not check the brand yet. Only an admin sees this setting.</small>
+    <small class="sta-bad" role="status">${staEsc(L.msg)}</small></div></div>`;
+}
+// The switch was read or changed: only its own part of the window is drawn again; the lists only when the brand on view opened or shut with it.
+function staLockDraw() {
+  if ($('stSet').classList.contains('hide')) return;
+  const own = ME.admin && document.getElementById('stSetLock');
+  if (own) { own.outerHTML = staLockHtml(); return; }
+  Object.keys(STS_DRAFT).filter(staLockShut).forEach(b => { delete STS_DRAFT[b]; });
+  if (staLockShut(STS_B) === STS_SHUT) return;
+  const inBody = $('stSetBody').contains(document.activeElement);
+  staSetDraw();
+  if (inBody) $('stSetCancel').focus({ preventScroll: true });       // the field that had the keyboard is gone
+}
+async function staLockSet(on) {
+  if (!ME.admin || STA_LOCK.busy) return;
+  const v = { on, up: Date.now(), by: String(ME.email || '') };
+  Object.assign(STA_LOCK, { busy: true, msg: '' });
+  staLockDraw();
+  try { await setDoc(doc(db, 'adsSettings', STA_LOCK_DOC), v); Object.assign(STA_LOCK, v, { st: 'ok' }); } catch (e) { STA_LOCK.msg = saveErrWords(e) + ' Nothing changed.'; }
+  Object.assign(STA_LOCK, { busy: false, ask: false });
+  staLockDraw();
+}
+
 /* ================= LISTS & SETTINGS ================= */
 let STS_B = 'SP';
 // brand: the brand to open on ('SP' / 'CPC'; else the one picked on this page); focus 'tgt': scrolled to the target ACoS
@@ -5409,14 +5470,17 @@ function staSetOpen(brand, focus) {
   STS_FROM = document.activeElement;
   STS_B = brand === 'SP' || brand === 'CPC' ? brand : $('stBrand').value === 'CPC' ? 'CPC' : 'SP';
   STS_DRAFT = {};
+  Object.assign(STA_LOCK, { ask: false, msg: '' });
   $('stSet').classList.remove('hide');
   staSetDraw();
+  if (ME.admin || staMyBrands().length < 2) staLockLoad().then(staLockDraw);
   const toTgt = () => {
     if (focus === 'tgt') {
       const f = $('stSetTgt');
       if (!f) return;
       try { f.scrollIntoView({ block: 'center' }); } catch (e) { /* old browser */ }
       f.focus();
+      if (f.disabled) $('stSetCancel').focus();       // view only: a shut field cannot have the keyboard
     }
   };
   toTgt();
@@ -5465,7 +5529,7 @@ function staSetTab(e) {
   else if (!e.shiftKey && (at === last || !box.contains(at))) { e.preventDefault(); first.focus(); }
 }
 // The window as it stands, and as it was drawn (STS_WAS): the difference is what the person changed.
-let STS_WAS = null;
+let STS_WAS = null, STS_SHUT = false;     // STS_SHUT: drawn as view only (One-brand accounts, above)
 /* THE OTHER BRAND PRESSED BEFORE SAVE (24 Dec 2026): what was typed for the first brand was dropped without a word. Now it is kept while the window is
  * open (STS_DRAFT: { brand: { was: the window as it was drawn for it, now: as the person left it } }), shown again when its brand is pressed, marked on
  * the brand's button, and Save saves every brand that was changed, each in its own save (staSetSaveOver). Cancel, the cross and Escape drop it all. */
@@ -5474,7 +5538,7 @@ const staSetSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // The brand on view is kept as it stands, when something in it was changed.
 function staSetKeep() {
   const now = staSetForm();
-  if (STS_WAS && !staSetSame(now, STS_WAS)) STS_DRAFT[STS_B] = { was: STS_WAS, now }; else delete STS_DRAFT[STS_B];
+  if (STS_WAS && !STS_SHUT && !staSetSame(now, STS_WAS)) STS_DRAFT[STS_B] = { was: STS_WAS, now }; else delete STS_DRAFT[STS_B];
 }
 // Has the person changed anything in the window, for either brand?
 const staSetTyped = () => Object.keys(STS_DRAFT).some(b => b !== STS_B) || !staSetSame(staSetForm(), STS_WAS);
@@ -5530,9 +5594,13 @@ function staSetDraw() {
     <input id="stSetBe" type="number" min="1" max="150" step="1" value="${S.fallbackBe || ''}" placeholder="Blank: target + ${STA_BE_GAP}">
     <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Blank: always the target + ${STA_BE_GAP} points, whatever overhead and salary are in Profit &amp; Margin. Both blank: profit verdicts stay off for this brand.</small>
     <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`
-    + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '');   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
+    + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '')   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
+    + staLockHtml();
+  STS_SHUT = staLockShut(b);
+  if (STS_SHUT) $('stSetBody').querySelectorAll('textarea,input,select').forEach(x => { x.disabled = true; });
   const kept = Object.keys(STS_DRAFT).filter(x => x !== b).map(staBrandName);
-  $('stSetNote').textContent = (STS.where === 'local' ? 'The shared lists could not be read. What is saved here stays in this browser, and no page goes by a target from it.' : 'Shared with everyone who has this tab.')
+  $('stSetOk').disabled = STS_SHUT && !kept.length;
+  $('stSetNote').textContent = (STS_SHUT ? 'View only. ' + staLockWhy(b) : STS.where === 'local' ? 'The shared lists could not be read. What is saved here stays in this browser, and no page goes by a target from it.' : 'Shared with everyone who has this tab.')
     + (kept.length ? ` What you changed for ${kept.join(' and ')} is kept: Save saves it too.` : '');
   STS_WAS = D ? D.was : staSetForm();
 }
@@ -5541,7 +5609,7 @@ function staSetDraw() {
 async function staSetOk() {
   if (STS_BUSY) return;
   staSetKeep();
-  const todo = [STS_B].concat(Object.keys(STS_DRAFT).filter(b => b !== STS_B)).map(b => (STS_DRAFT[b] ? Object.assign({ b }, STS_DRAFT[b]) : { b, was: STS_WAS, now: staSetForm() }));
+  const todo = [STS_B].concat(Object.keys(STS_DRAFT).filter(b => b !== STS_B)).filter(b => !staLockShut(b)).map(b => (STS_DRAFT[b] ? Object.assign({ b }, STS_DRAFT[b]) : { b, was: STS_WAS, now: staSetForm() }));
   const bad = todo.find(x => x.now.fallbackTgt && x.now.fallbackBe && x.now.fallbackBe <= x.now.fallbackTgt);
   if (bad) {
     if (bad.b !== STS_B) { STS_B = bad.b; staSetDraw(); }
@@ -5557,7 +5625,9 @@ async function staSetOk() {
         await staSetSaveOver(x.b, x.was, x.now);
       } catch (e) {
         if (x.b !== STS_B) STS_B = x.b;
-        if (done.length) { staSetDraw(); after(); }
+        if (e.shut) delete STS_DRAFT[x.b];
+        if (done.length || e.shut) staSetDraw();
+        if (done.length) after();
         $('stSetNote').innerHTML = `<span class="sta-bad">${staEsc(e.said || saveErrWords(e))} ${done.length ? `${staEsc(done.map(staBrandName).join(' and '))}'s lists are saved, ${staEsc(staBrandName(x.b))}'s are not.` : 'Nothing changed.'}</span>`;
         return;
       }
@@ -5896,6 +5966,14 @@ $('stSetBtn').addEventListener('click', staSetOpen);
 $('stSetX').addEventListener('click', staSetShut);
 $('stSetCancel').addEventListener('click', staSetShut);
 $('stSetOk').addEventListener('click', staSetOk);
+$('stSetBody').addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-stalock]'), act = b && b.dataset.stalock;
+  if (!act) return;
+  if (act === 'on' || act === 'off') await staLockSet(act === 'on');
+  else { Object.assign(STA_LOCK, { ask: act === 'ask', msg: '' }); staLockDraw(); }
+  const next = document.querySelector('#stSetLock [data-stalock]');       // the keyboard stays on the switch: its button was drawn again
+  if (next) next.focus({ preventScroll: true });
+});
 $('stSetSeg').addEventListener('click', e => {
   const b = e.target.closest('[data-b]');
   if (!b || b.dataset.b === STS_B) return;
