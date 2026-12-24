@@ -19,6 +19,7 @@ import { MemoryLeaseStore } from '../src/core/gas/lock.ts';
 import { JobMails, mailTestByHand, SLOW_MAX } from '../src/core/jobs/job-mails.ts';
 import { JOB_MAILS_AN_HOUR, jobAlert_ } from '../src/core/jobs/alert.ts';
 import { mailSafe } from '../src/core/jobs/mail-text.ts';
+import { decGaveUp_ } from '../src/modules/ads/timers/dec.ts';
 import { amazonPart, tellSlowDown } from '../src/core/amazon/slow-down.ts';
 
 const T0 = Date.parse('2026-12-24T13:30:00Z');     // 19:00 in India
@@ -82,6 +83,10 @@ test('a run that ended well but gave up on a part of its work says which', async
   assert.equal(await t.run('dec', 'ok', { failedParts: ['CPC stRecent 2026-12-01…2026-12-23 (try 3): Amazon could not build it: INTERNAL {"code":"x"}'] }), 'sent');
   assert.equal(t.subjects()[0], 'the job dec could not finish everything');
   assert.match(t.sent[0]!.body!, /gave up on one part\. The pages keep the last good figures of each\.\n\n- CPC stRecent 2026-12-01…2026-12-23 \(try 3\): Amazon could not build it: INTERNAL \(its whole answer is in the server's log\)\n/);
+  // what the ads timers put there (dec, windows and budgets alike): only once the pass is over, only what was given up
+  const jobs = [{ b: 'SP', k: 'stRecent', s: '2026-12-01', e: '2026-12-23', st: 'done', t: 1 }, { b: 'CPC', k: 'stRecent', s: '2026-12-01', e: '2026-12-23', st: 'gave', t: 3, m: 'no answer' }];
+  assert.deepEqual(decGaveUp_({ phase: 'done', jobs }), { failedParts: ['CPC stRecent 2026-12-01…2026-12-23 (try 3): no answer'] });
+  assert.deepEqual([decGaveUp_({ phase: 'running', jobs }), decGaveUp_({ phase: 'done', jobs: jobs.slice(0, 1) }), decGaveUp_({ phase: 'done' })], [{}, {}, {}]);
   await t.run('windows', 'ok', { failedParts: Array.from({ length: 15 }, (_x, i) => 'part ' + i) });
   assert.match(t.sent[1]!.body!, /gave up on 15 parts[\s\S]*- part 11\n- and 3 more\n/);
 });

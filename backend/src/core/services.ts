@@ -140,11 +140,11 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
   const scriptCache = o.scriptCache ?? new ScriptCache();
   const leases = pick('leases');
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, Math.max(0, ms))));
+  const smtp = opts.mailTransport ?? smtpTransport(config);
   const jobLog = pick('jobLog');
   const live = o.live ?? new ChangeHub(st.changes, { log: logger });
   const cacheDocs = pick('cacheDocs'), props = pick('props'), listingChanges = pick('listingChanges'), perms = pick('perms');
   const liveSnapshot = pick('liveSnapshot');
-  const smtp = opts.mailTransport ?? smtpTransport(config);
   return {
     config,
     db,

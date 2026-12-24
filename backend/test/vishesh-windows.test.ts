@@ -112,7 +112,10 @@ test('a failing half: only it is asked again (-r2, -r3), then given up: that bra
   const old = { v: 1, at: '2026-12-07 17:40', from: 'x', to: 'y', err: {}, d: { SP: { rows: [{ old: 1 }] }, CPC: { rows: [{ old: 2 }] } } };
   await x.t.services.cacheDocs!.write('main', 'stD60', old);
   x.amazon.adsStatus = a => (a.name.startsWith('win-stD60-CPC-' + OLD30[0]) ? 'FAILED' : 'COMPLETED');
-  await x.ticks();
+  let r = await winTick(x.d);
+  for (let n = 0; n < 12 && (await winState_(x.d)).phase !== 'done'; n++) { assert.equal(r.failedParts, undefined); x.t.clock.t += 10 * MIN; r = await winTick(x.d); }
+  same(r.failedParts, ['CPC stD60 2026-10-09…2026-12-07 (try 3): Amazon could not build it: stand-in failure']);      // told in a mail, once (core/jobs/job-mails.ts)
+  assert.equal((await winTick(x.d)).failedParts, undefined);
   same(x.amazon.adsAsked.filter(a => a.name.startsWith('win-stD60-CPC')).map(a => a.name.replace('win-stD60-CPC-', '')),
     ['2026-11-08-to-2026-12-07', '2026-10-09-to-2026-11-07', '2026-10-09-to-2026-11-07-r2', '2026-10-09-to-2026-11-07-r3']);
   const c = await x.read('stD60');
