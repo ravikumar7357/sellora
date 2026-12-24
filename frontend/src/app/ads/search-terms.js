@@ -5597,7 +5597,7 @@ function staSetDraw() {
     + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '')   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
     + staLockHtml();
   STS_SHUT = staLockShut(b);
-  if (STS_SHUT) $('stSetBody').querySelectorAll('textarea,input,select').forEach(x => { x.disabled = true; });
+  if (STS_SHUT) $('stSetBody').querySelectorAll('textarea,input,select').forEach(x => { x.disabled = true; Object.assign(x.style, { opacity: '.6', cursor: 'not-allowed' }); });
   const kept = Object.keys(STS_DRAFT).filter(x => x !== b).map(staBrandName);
   $('stSetOk').disabled = STS_SHUT && !kept.length;
   $('stSetNote').textContent = (STS_SHUT ? 'View only. ' + staLockWhy(b) : STS.where === 'local' ? 'The shared lists could not be read. What is saved here stays in this browser, and no page goes by a target from it.' : 'Shared with everyone who has this tab.')

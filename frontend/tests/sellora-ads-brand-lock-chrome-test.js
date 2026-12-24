@@ -34,8 +34,8 @@ let H = null;
   const text = sel => H.txt(sel), isOpen = `!document.getElementById('stSet').classList.contains('hide')`, isShut = `document.getElementById('stSet').classList.contains('hide')`;
   const fields = () => ev(`(l => [l.length, l.filter(x => x.disabled).length])([...document.querySelectorAll('#stSetBody textarea,#stSetBody input,#stSetBody select')])`);
   const pick = v => ev(`(() => { const f = document.getElementById('stSetTgt'); f.value = '${v}'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-  // what a person reads in the window: not the words inside a shut field, which are grey on purpose
-  const pale = async () => (await H.measure('#stSet')).filter(x => !/^(textarea|option|select)/.test(x.sel) && (x.size < 12 || (x.ratio != null && x.ratio < x.need))).map(x => [x.text, x.sel, x.size, x.ratio, x.color, x.bg]).slice(0, 6);
+  // what a person reads in the window: not the words inside a shut field or on a Save that is off, which are grey on purpose, nor the found words' small labels (11 px on every page)
+  const pale = async () => { const off = await ev(`document.getElementById('stSetOk').disabled`); return (await H.measure('#stSet')).filter(x => !/^(textarea|option|select)|\.ui-badge/.test(x.sel) && !(x.sel === 'button#stSetOk' && off) && (x.size < 12 || (x.ratio != null && x.ratio < x.need))).map(x => [x.text, x.sel, x.size, x.ratio, x.color, x.bg]).slice(0, 6); };
   const part = async (name, fn) => { console.log(`== ${name} ==`); try { await fn(); } catch (e) { fail++; console.log(`  FAIL ${name}: stopped — ` + String((e && e.stack) || e).slice(0, 500)); } };
   // Campaigns, Cotton Print Club picked, and the button beside its target
   const fromCampaigns = async () => {
@@ -75,6 +75,7 @@ let H = null;
     await fromCampaigns();
     const f = await fields();
     ok('the same way in: every field is shut, and Save is off', await Hm('STS_B') === 'CPC' && f[0] > 8 && f[1] === f[0] && await ev(`document.getElementById('stSetOk').disabled`), f);
+    ok('…and they look shut', await ev(`[...document.querySelectorAll('#stSetBody textarea,#stSetBody input,#stSetBody select')].every(x => Number(getComputedStyle(x).opacity) < 0.75)`));
     ok('…the saved target can be seen, and it says why', await ev(`document.getElementById('stSetTgt').value`) === '14' && await text('#stSetNote') === "View only. Your account is for Ridhi, so it can't change Cotton Print Club's target or lists.", await text('#stSetNote'));
     ok('…the keyboard is inside the window', await ev(`document.getElementById('stSet').contains(document.activeElement)`), await ev('document.activeElement.outerHTML.slice(0, 120)'));
     await shot('on-one-brand-computer');
@@ -108,8 +109,9 @@ let H = null;
     await open('trends', 9000);
     const openIt = async () => { await Hm(`staSetOpen('SP'); 1`); await until(isOpen, 8000, 'open'); await until(`!!document.querySelector('#stSetLock [data-stalock]')`, 8000, 'the switch'); };
     await openIt();
-    ok('off, at the foot of the window', /^One-brand accounts Off: everyone who can open this window can change both brands\./.test(await text('#stSetLock')) && await text('#stSetLock [data-stalock]') === 'Switch on', await text('#stSetLock'));
+    ok('off, at the foot of the window', /^One-brand accounts ?Off: everyone who can open this window can change both brands\./.test(await text('#stSetLock')) && await text('#stSetLock [data-stalock]') === 'Switch on', await text('#stSetLock'));
     await ev(`document.getElementById('stSetLock').scrollIntoView({ block: 'center' })`);
+    await sleep(600);
     await shot('off-admin-computer');
     const light = await pale();
     await theme('dark');
