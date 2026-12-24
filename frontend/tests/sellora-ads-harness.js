@@ -384,7 +384,13 @@ async function start(o = {}) {
     const pane = (ADS_PAGES.find(p => p[0] === tab) || [])[1] || 'pane' + tab.charAt(0).toUpperCase() + tab.slice(1);
     const cur = await ev('location.href').catch(() => '');
     if (!String(cur).startsWith(BASE)) { await send('Page.navigate', { url: BASE + '/#' + tab }); await signedIn(); }
-    else await ev(`location.hash = ${JSON.stringify('#' + tab)}`);
+    else {
+      // Advertising's own code still on its way (ads/ads-code.js)? Then the page that waits for it opens first: when the code comes in just between a new address
+      // and the browser's word of it, that page takes the address back and the new one never opens (24 Dec 2026: 2 of 20 with a slowed browser)
+      const t0 = Date.now();
+      while (Date.now() - t0 < 10000 && await Hm(`typeof adsCodeState === 'function' && adsCodeState().st === 'loading'`).catch(() => false)) await sleep(50);
+      await ev(`location.hash = ${JSON.stringify('#' + tab)}`);
+    }
     await until(`(() => { const p = document.getElementById(${JSON.stringify(pane)}); return p && !p.classList.contains('hide'); })()`, 15000, pane + ' on screen');
     const t0 = Date.now();
     while (Date.now() - t0 < (ms || 6000)) {
