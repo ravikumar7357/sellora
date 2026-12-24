@@ -29,7 +29,9 @@ let H = null;
 (async () => {
   H = await start();
   const { ev, Hm, until, click, key, size, theme, open, send, shot, MODE, errs } = H;
-  const go = async (...store) => { MODE.store = JSON.parse(JSON.stringify(Object.assign({}, LISTS, ...store))); await H.fresh(); await send('Page.navigate', { url: H.BASE + '/#trends' }); await H.signedIn(); };
+  // Signed in, and the first page really open: its code comes in a file of its own, and until that is in, a new address can be overtaken by the page that was waiting for it
+  const go = async (...store) => { MODE.store = JSON.parse(JSON.stringify(Object.assign({}, LISTS, ...store))); await H.fresh(); await send('Page.navigate', { url: H.BASE + '/#trends' }); await H.signedIn();
+    await until(`!document.getElementById('paneTrends').classList.contains('hide')`, 30000, 'the Overview open'); };
   const kept = p => ev(`JSON.parse(JSON.stringify(window.__FB.STORE.get(${JSON.stringify(p)}) || null))`);
   const text = sel => H.txt(sel), isOpen = `!document.getElementById('stSet').classList.contains('hide')`, isShut = `document.getElementById('stSet').classList.contains('hide')`;
   const fields = () => ev(`(l => [l.length, l.filter(x => x.disabled).length])([...document.querySelectorAll('#stSetBody textarea,#stSetBody input,#stSetBody select')])`);
