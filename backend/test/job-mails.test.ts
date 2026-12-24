@@ -4,10 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server, type Socket } from 'node:net';
 import { TLSSocket, createSecureContext } from 'node:tls';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadConfig, missingNames, secretValues } from '../src/core/config/env.ts';
 import { createServices } from '../src/core/services.ts';
 import type { MailMessage, MailTransport } from '../src/core/gas/mail.ts';
@@ -272,6 +273,15 @@ function mailServer(o: { cert?: { key: string; cert: string }; silent?: boolean 
     stop: () => new Promise<void>(r => { for (const s of open) s.destroy(); server.close(() => r()); }),
   };
 }
+/** npm run job-runs -- mail-test, in a process of its own, with these settings only. */
+function command(env: Record<string, string>): Promise<{ code: number | null; out: string }> {
+  return new Promise(done => {
+    const p = spawn(process.execPath, [fileURLToPath(new URL('../src/cli/job-runs.ts', import.meta.url)), 'mail-test'], { env: { PATH: process.env.PATH ?? '', ...env } });
+    let out = '';
+    for (const s of [p.stdout, p.stderr]) s.on('data', d => { out += String(d); });
+    p.on('close', code => done({ code, out }));
+  });
+}
 const cfg = (port: string) => ({ SMTP_HOST: '127.0.0.1', SMTP_PORT: port, SMTP_USER: 'user', SMTP_PASS: 'a-long-mail-password' });
 const MSG = { to: 'ops@standin.test', from: 'sellora@standin.test', subject: 'New Sellora: the job ent failed', body: 'It said: boom\n.\nend' };
 
@@ -315,6 +325,16 @@ test('SMTP: a mail goes over TLS, whole, to the one address', async t => {
       assert.ok(tls.includes('AUTH PLAIN ' + Buffer.from('\0user\0a-long-mail-password').toString('base64')));
       assert.deepEqual(tls.filter(l => /^RCPT/.test(l)), ['RCPT TO:<ops@standin.test>']);
       for (const l of ['Subject: New Sellora: the job ent failed', 'To: ops@standin.test', 'From: sellora@standin.test', 'It said: boom', '..', 'end']) assert.ok(tls.includes(l), l + '\n' + tls.join('\n'));
+      // the whole way, as on the server: the command itself, its settings from the environment, the real sender
+      srv.got.length = 0;
+      const env = { DATA_PROVIDER: 'memory', ...cfg(port), MAIL_FROM: 'sellora@standin.test', ALERT_TO: 'ops@standin.test, two@standin.test', NODE_EXTRA_CA_CERTS: join(dir, 'c.pem') };
+      const on = await command({ ...env, JOB_MAILS: '1' });
+      assert.equal(on.code, 0, on.out);
+      assert.match(on.out, /^JOB_MAILS=1 {2}MAIL_OUT=0 {2}addresses: 2\nmail "the job mailTest failed": handed to the mail service\nmail "the job mailTest failed twice in a row": handed to the mail service\nNow look in the inbox/);
+      assert.deepEqual(srv.got.filter(x => /^(RCPT|Subject)/.test(x.line)).map(x => x.line), ['RCPT TO:<ops@standin.test>', 'RCPT TO:<two@standin.test>', 'Subject: New Sellora: the job mailTest failed',
+        'RCPT TO:<ops@standin.test>', 'RCPT TO:<two@standin.test>', 'Subject: New Sellora: the job mailTest failed twice in a row']);
+      const off = await command(env);
+      assert.deepEqual([off.code, off.out.split('\n')[0]], [2, 'JOB_MAILS=0  MAIL_OUT=0  addresses: 2']);
     } finally { await srv.stop(); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
