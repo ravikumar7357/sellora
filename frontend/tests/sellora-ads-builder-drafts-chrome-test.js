@@ -9,7 +9,9 @@
 'use strict';
 const { run, ok, eq, sleep, J, NAP } = require('./sellora-ads-builder-links-harness.js');
 
-run(async ({ ev, Hm, until, txt, press, shot, size, theme, built, readAll, to, enc, builder, sideways, still, pale, part }) => {
+run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, built, readAll, to, enc, builder, sideways, still, pale, part }) => {
+  // the mouse on something, without a click; is it on it?
+  const hover = async sel => { const c = await ev(`(() => { const e = document.querySelector(${J(sel)}); e.scrollIntoView({ block: 'nearest' }); const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`); await H.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c.x, y: c.y }); await sleep(250); return ev(`document.querySelector(${J(sel)}).matches(':hover')`); };
   // what stands in the build: its words and pages, each campaign with its budget and what it holds, what is new since it was saved
   const see = () => Hm(`(() => { const X = cbBuild(cbModel()); return { w: X.words.map(w => w.t).sort(), p: X.pages.map(p => p.a), camps: X.camps.map(c => [c.key, c.bud, c.words.length + c.pages.length]), bud: X.bud, fresh: X.out.filter(o => o.why === 'newer').map(o => o.w.a || o.w.t).sort(), id: CB.b.id, changed: cblChanged(CB.b) }; })()`);
   const save = async () => { await press('[data-cbdraft]'); await until(`/Draft saved/.test(document.getElementById('pkToast').textContent) && window.__H('!CB.busy && !!CB.b.id')`, 10000, 'the draft saved'); };
@@ -17,6 +19,7 @@ run(async ({ ev, Hm, until, txt, press, shot, size, theme, built, readAll, to, e
   const nextDay = (add, each) => Hm(`(() => { const R = ST.set.d.SP.rows; ${J(add)}.forEach(([t, c, sp, o, s]) => R.push({ t, cid: 'cAB0NAPPARNT', ag: 'aAB0NAPPARNT', c, sp, o, s, i: c * 24, kw: 'close-match', mt: 'TARGETING_EXPRESSION_PREDEFINED' }));
     (${each || '() => {}'})(R); STS.stamp = (STS.stamp || 0) + 1; STM = null; Object.keys(CB_STM).forEach(k => delete CB_STM[k]); CB.m = null; CB.b = null; CB.tab = 'launched'; renderBuilder(); return 1; })()`);
   const open = async id => {
+    await ev(`(() => { const x = document.querySelector('#pkToast [data-pktoastx]'); if (x) x.click(); return 1; })()`);   // ("Draft saved" is yesterday's by now)
     await until(`!!document.querySelector('[data-lnddraft="${id}"]')`, 8000, 'the draft under Launched');
     const card = await ev(`document.querySelector('[data-lnddraft="${id}"]').closest('.lnd-d').textContent.replace(/\\s+/g, ' ')`);
     await press(`[data-lnddraft="${id}"]`);
@@ -48,14 +51,18 @@ run(async ({ ev, Hm, until, txt, press, shot, size, theme, built, readAll, to, e
     await until(`document.querySelectorAll('.cb-outl [data-cbadd]').length === 3`, 6000, 'the new pages listed');
     ok('"see New since saved" lists the three, each with Add, and the keyboard is on that list\'s own button', await ev(`document.activeElement === document.querySelector('.cb-leftout [data-cbleft="newer"]') && document.activeElement.getAttribute('aria-pressed') === 'true'`));
     await still();
+    // under the mouse a button of Sellora is filled blue: a link button must not be, or its blue words are lost in it (1.2 to 1, as GitHub's first run showed)
+    ok('readable in light, the link too with the mouse on it', await hover('.cb-since [data-cbsee]') && !(await pale('.cb-since')).length && !(await pale('.cb-leftout')).length, [await pale('.cb-since'), await pale('.cb-leftout')]);
+    ok('…and the builder\'s other link button, Small test file', await hover('.cb-btns button.sta-linkbtn') && !(await pale('.cb-btns')).length, await pale('.cb-btns'));
+    await hover('.cb-ch');
     await shot('drafts-rivals-next-day-1440', true);
-    ok('readable in light', !(await pale('.cb-since')).length && !(await pale('.cb-leftout')).length, [await pale('.cb-since'), await pale('.cb-leftout')]);
     await theme('dark');
-    ok('…and dark', !(await pale('.cb-since')).length && !(await pale('.cb-leftout')).length, [await pale('.cb-since'), await pale('.cb-leftout')]);
+    ok('…and dark', await hover('.cb-since [data-cbsee]') && !(await pale('.cb-since')).length && !(await pale('.cb-leftout')).length, [await pale('.cb-since'), await pale('.cb-leftout')]);
+    await hover('.cb-ch');
     await shot('drafts-rivals-next-day-1440-dark', true);
     await size(390, 844, true);
     await sleep(600);
-    await ev(`document.querySelector('.cb-since').scrollIntoView({ block: 'start' })`);
+    await ev(`document.querySelector('.cb-since').scrollIntoView({ block: 'center' })`);
     await still();
     ok('on a phone: nothing wider than the screen, the line whole', await sideways() <= 1 && await ev(`(() => { const r = document.querySelector('.cb-since').getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth + 1; })()`), await sideways());
     ok('…readable, dark', !(await pale('.cb-since')).length, await pale('.cb-since'));
@@ -86,12 +93,12 @@ run(async ({ ev, Hm, until, txt, press, shot, size, theme, built, readAll, to, e
     eq('the draft, opened: the same words in the same campaigns, each with the budget it was saved with', [b.w, b.camps, b.bud, b.changed], [a.w, a.camps, a.bud, false]);
     eq('…the two words that pass now stand apart', b.fresh, ['everyday napkins', 'holiday napkins']);
     ok('the card under Launched and the build say the same', new RegExp(`${a.camps.length} campaigns, ${a.w.length} words · \\$${a.bud} a day`).test(card) && Number(await ev(`document.querySelector('[data-cbtotal]').value`)) === a.bud, [card, await ev(`document.querySelector('[data-cbtotal]').value`)]);
-    await ev(`document.querySelector('.cb-since').scrollIntoView({ block: 'start' })`);
+    await ev(`document.querySelector('.cb-since').scrollIntoView({ block: 'center' })`);
     await still();
     await shot('drafts-best-next-day-1440', true);
     await size(390, 844, true);
     await sleep(600);
-    await ev(`document.querySelector('.cb-since').scrollIntoView({ block: 'start' })`);
+    await ev(`document.querySelector('.cb-since').scrollIntoView({ block: 'center' })`);
     await still();
     ok('on a phone: nothing wider than the screen', await sideways() <= 1, await sideways());
     await shot('drafts-best-next-day-390', true);

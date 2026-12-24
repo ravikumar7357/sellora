@@ -301,6 +301,7 @@ window.addEventListener('sellora-cache', e => {
 /* ---------- drawing: the page ---------- */
 function renderBuilder() {
   if (!$('paneCbuild') || adsLeft('cbuild')) return;
+  const y0 = CB_NIGHT_ON ? cbBodyTop() : null;   // where the night's words stand, before anything is drawn anew (cbNightOver)
   $('cbBrand').value = CB.brand;
   cbWinDraw();
   adsKit(() => adsAsOfPaint('cbAsOf', cbBrands(), CB.brand));
@@ -308,7 +309,7 @@ function renderBuilder() {
   const tabs = n => { $('cbTabs').innerHTML = [['words', 'Words'], ['build', 'Build'], ['launched', 'Launched']].map(([k, t]) => `<button type="button" class="segbtn${CB.tab === k ? ' on' : ''}" data-cbtab="${k}" aria-pressed="${CB.tab === k}">${t}${k === 'launched' && n ? `<span class="sta-n" title="Words that can be blocked in the old campaigns">${staInt(n)}</span>` : ''}</button>`).join(''); };
   tabs(0);
   if (!CB.ready && (STA_SURE || STA_LOADING || !ST.loadErr) && cbNightDraw()) return;
-  if (CB_NIGHT_ON) { CB_NIGHT_ON = false; niteHold($('paneCbuild')); cbNightOver(); }
+  if (CB_NIGHT_ON) { CB_NIGHT_ON = false; niteHold($('paneCbuild')); cbNightOver(y0); }
   if (!staHave()) {
     const busy = STA_SURE || STA_LOADING || !ST.loadErr;
     ['cbBoxes', 'cbTablePg', 'cbMsg'].forEach(id => { $(id).innerHTML = ''; });
@@ -335,11 +336,25 @@ function renderBuilder() {
  * (no target is known until then). The other boxes list their words then too. */
 let CB_NIGHT = false;      // the night's words and the review list are in
 let CB_NIGHT_ON = false;   // … and stand on the screen
-// The figures are in and the line "Reading last night's figures…" goes: its place stays (cbNightOver), so the words under it do not jump up while somebody is
-// about to tap one (57 px on a phone). The place is given back when the page changes under the person's own hand anyway: other days, another brand, tab or box,
-// or the next visit (cbMsgFree).
-function cbNightOver() { const el = $('cbMsg'), h = el.offsetHeight; if (h > 0) el.style.minHeight = h + 'px'; }
-function cbMsgFree() { const el = $('cbMsg'); if (el.style.minHeight) el.style.minHeight = ''; }
+// The figures are in and the line "Reading last night's figures…" goes: the words under it stay where they stand, so nobody about to tap one taps another
+// (they jumped up 57 px on a phone). cbNightOver keeps the line's place, then fits it: Advertising's layer draws after the page (the row under the bar loses
+// its margin when it is empty; on a phone the line of the dates comes in), and each time something over the words has changed, the place is set so that the
+// words are back where they stood (y0), before the screen is painted. It watches for a second and a half; the place itself stays until the page changes under
+// the person's own hand anyway: other days, another brand, tab or box, or the next visit (cbMsgFree).
+let CB_HELD = null;
+const cbBodyTop = () => { const e = $('cbBody'); return e && e.getBoundingClientRect ? e.getBoundingClientRect().top + (typeof scrollY === 'number' ? scrollY : 0) : null; };
+function cbNightOver(y0) {
+  const el = $('cbMsg'), h = el.offsetHeight;
+  if (!(h > 0) || y0 == null || typeof MutationObserver !== 'function') return;
+  el.style.minHeight = h + 'px';
+  const fit = () => { const d = y0 - cbBodyTop(); if (el.style.minHeight && Math.abs(d) >= 0.5) el.style.minHeight = Math.max(0, parseFloat(el.style.minHeight) + d) + 'px'; };
+  cbHeldOff();
+  const mo = new MutationObserver(fit);
+  mo.observe($('paneCbuild').parentNode, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  CB_HELD = { mo, t: setTimeout(cbHeldOff, 1500) };
+}
+function cbHeldOff() { if (CB_HELD) { CB_HELD.mo.disconnect(); clearTimeout(CB_HELD.t); CB_HELD = null; } }
+function cbMsgFree() { cbHeldOff(); const el = $('cbMsg'); if (el.style.minHeight) el.style.minHeight = ''; }
 function cbNight() {
   const list = async () => { for (let i = 0; i < 60 && !ST_RL.stamp; i++) await new Promise(r => setTimeout(r, 200)); };   // (the load reads it, beside the reports)
   Promise.all([niteLoad('words'), atgLoad(), list()]).then(() => { CB_NIGHT = !!ST_RL.stamp; if (CB_NIGHT && !CB.ready && cbOpen()) renderBuilder(); });

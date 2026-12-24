@@ -609,7 +609,11 @@ had one hidden view ("By target").
   and which of the draft's own are left out today (`cbSince`). Start bids are not kept: they follow today's cost a click and the target, unless typed. A build
   that is **not** saved follows the days and the figures as before. A draft saved before this change opens with the words, pages and budgets of its saved
   campaigns (`lndKeepOf`); nothing can be called new there. The picked ones belong to their goal: another goal picks its own, and they are back with the first.
-  Tests: `tests/ads-builder-drafts-test.js`.
+  Tests: `tests/ads-builder-drafts-test.js`, and with real clicks `tests/sellora-ads-builder-drafts-chrome-test.js`.
+- **The words stay where they stand when the night's line goes** (24 Dec 2026): "Reading last night's figures…" went and every word jumped up, 57 px on a
+  phone. `cbNightOver` keeps the line's place and fits it after Advertising's layer has drawn (the row under the bar loses its margin, on a phone the line of the
+  dates comes in), so the words are back where they stood before the screen is painted; `cbMsgFree` gives the place back with the next press of days, brand, tab
+  or box. And a link button of the builder is no longer filled blue under the mouse (`ppc-layout.css`): its blue words were lost in it.
 - **Launched** (`src/app/ads/launched-calc.js`, no page, and `launched.js`): the drafts; every campaign made here, found by its name and
   later by its ID (`cids`), with where it stands, its figures (`adCampDays` from its first day; until that is saved, the 30-day targets)
   and no verdict in its first 30 days; and, once a new exact keyword has 3 orders, a negative for its word in the old campaigns of the
