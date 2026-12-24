@@ -14,6 +14,8 @@
 #   job-runs trim [--dry-run] [--days N]         npm run job-runs  (deletes job_runs rows older than N days, 7 or more;
 #                                                not given = JOB_RUNS_KEEP_DAYS, else 30. Never a running row, never a
 #                                                job's newest row. --dry-run only counts)
+#   job-runs mail-test                           does a mail about a failed job arrive? A made-up job fails twice, two mails go
+#                                                to ALERT_TO (needs JOB_MAILS=1: docs/runbook.md). No real job, no table
 #   reimb [paid|ledger|inbound] [--full] [--brand SP|CPC]          npm run reimb
 #   keywords <SKU|ASIN> [--brand SP|CPC] [--niche <id>] [--refresh] [--raw]   npm run keywords: a product's DataDive niche,
 #                                                its top 30 keywords and the search terms Sellora would write. Reads only

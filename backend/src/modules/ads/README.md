@@ -99,7 +99,7 @@ next tick carries on. Kept on purpose (not one long run that resumes): the state
 Script's `NIGHTLY_STATE` (the page shows it through `?cacheState`, and it is copied on switch day); a tick that dies loses
 at most one step; and Amazon sees the same pace of calls as today. What changed: the scratch tabs (`_weekly`, `_ads` …) are
 rows in `sellora.job_scratch` (core's scratch store); the script lock is the runner's lease `job:nightly` (9 minutes);
-failures mail through core's `jobAlert_` (only when `MAIL_OUT` = 1, once in 6 hours per problem).
+failures mail through core's `jobAlert_` (only when `JOB_MAILS` or `MAIL_OUT` = 1, once in 6 hours per problem).
 
 **The steps, in Apps Script's order:** daily → shop → shopSku → weekly → adsAsk → adsGet → sess → done.
 `NIGHTLY_PHASES` (`timers/nightly.ts`) lists the steps that have code here: all but `shopSku` (`daily` and `shop` came in
@@ -279,7 +279,7 @@ The report download links (Ads and SP) are Amazon's own storage, fetched plain w
     a window wholly older is skipped. A refusal about dates without a date falls back to 60 days back.
 41. **match retries:** a failed report is asked again under the SAME name (v2 uses a new `ppcwur-` name), so Amazon may
     answer with the report it already has; after 3 tries it is given up (the old figures kept) and the pass mails one
-    alert, "ERP job failed: AmazonMatch" (only when `MAIL_OUT` = 1). A 429 / quota / throttling answer is not a try: it
+    alert, "New Sellora: job failed: AmazonMatch" (only when `JOB_MAILS` or `MAIL_OUT` = 1). A 429 / quota / throttling answer is not a try: it
     waits for the next tick, and Business Report asks stop for that tick. A refresh that gives up does not undo a first
     fill; a first fill that gives up anything fills again next pass.
 42. **match state:** done jobs leave the list; the last 8 errors are kept, and errors give way first if the state passes

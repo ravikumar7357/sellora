@@ -21,10 +21,13 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: "3000"
-      # THE THREE SWITCHES, forced here (rule 4). A value in .env does nothing: these lines win. Turning one on is a
+      # THE THREE SWITCHES (AMAZON_WRITES, MAIL_OUT, TIMERS), forced here (rule 4). A value in .env does nothing: these lines win. Turning one on is a
       # reviewed change to THIS file (docs/ownership.md, "Batch 10 — the go-live rule").
       AMAZON_WRITES: "0"
       MAIL_OUT: "0"
+      # JOB_MAILS, a switch of its own (24 Dec 2026): 1 = a mail when a job fails, to ALERT_TO only (docs/runbook.md, "Mails when a job
+      # fails"). It turns on no other mail: MAIL_OUT stays 0. OFF here; to turn it on, the line JOB_MAILS=1 in .env, then redeploy.
+      JOB_MAILS: "${JOB_MAILS:-0}"
       # TIMERS = 1 (19 Dec 2026, reviewed: "listing from Amazon", docs/fill-listing.md). Runs on its own: the cache mirror
       # (every 15 min), the job_runs trim, erpCopy (every hour), and ONLY the timers whose caches are ALL in MIRROR_SKIP
       # (.env: the six listing names → lm, apm, kws). Every other timer and the reimbursement jobs wait (no Amazon call).

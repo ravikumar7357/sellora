@@ -135,6 +135,7 @@ next deploy. Check: `sudo /opt/sellora/sellora logs backend 300 | grep -i mirror
 | `sellora reimb [paid\|ledger\|inbound] [--full] [--brand SP\|CPC]` | the reimbursement caches (reads at Amazon only) |
 | `sellora adsjobs status` (`nightly --until-done`, `state:copy MATCH_STATE`, …) | the ads timers by hand, by the rules in docs/runbook.md |
 | `sellora job-runs trim [--dry-run] [--days N]` | deletes `job_runs` rows older than N days (7 or more; not given = `JOB_RUNS_KEEP_DAYS`, else 30). Never a running row, never a job's newest row. `--dry-run` only counts. With `TIMERS=1` the server does it itself every day at 03:00 India time |
+| `sellora job-runs mail-test` | does a mail about a failed job arrive? A made-up job fails twice, two mails go to `ALERT_TO`. Needs `JOB_MAILS=1` and the mail settings (docs/runbook.md). No real job, no table, no Amazon call |
 | `sellora keywords <SKU|ASIN> [--brand SP|CPC] [--niche <id>] [--refresh] [--raw]` | the search terms from DataDive, by hand: the niche, its top 30 keywords and the search terms Sellora would write. Reads only (DataDive GET, never a dive); writes only `sellora.dd_cache`; nothing to Amazon. Needs `DD_API_KEY` (docs/runbook.md) |
 | `sellora copy-once [--dry-run] [--only …] [--id-token]` | the one-time data copy, switch day only (docs/runbook.md): hand exports read from `/opt/sellora/copy-in` (read-only); `--id-token` asks for a signed-in person's token, for Firestore |
 | `sellora parity --examples batch-7a` | parity, from inside the live image. `--post`, `--ai`, `--dd` = `PARITY_POST/AI/DD=1` for that run; `--id-token` asks for a signed-in person's token on the keyboard. `--record` is refused here |
@@ -159,6 +160,8 @@ one-off container of the live image with the same settings, forced switches and 
   folder. Sellora's front-door file is its own, `conf.d/sellora.conf`.
 - The three switches stay forced to `0` in `docker-compose.yml`. Turning one on is a reviewed change to that file, on
   go-live day only (docs/ownership.md, "Batch 10 — the go-live rule"). `.env` cannot turn them on.
+- `JOB_MAILS` is not one of the three: it sends one kind of mail only (a job failed) to `ALERT_TO`, changes nothing anywhere, and is off
+  until `.env` says `JOB_MAILS=1` (docs/runbook.md, "Mails when a job fails").
 - `SELLORA_COMMIT`, `SELLORA_BUILT_AT`, `NODE_ENV`, `HOST` and `PORT` are not put in `.env` (an empty line there would hide
   the image's own value).
 

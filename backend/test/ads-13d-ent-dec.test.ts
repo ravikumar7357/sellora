@@ -10,7 +10,7 @@ import { moduleJobs } from '../src/modules/index.ts';
 import { adsByHand } from '../src/modules/ads/timers/by-hand.ts';
 import { DEC_TIMER, ENT_TIMER, entSlot } from '../src/modules/ads/timers/jobs.ts';
 import { entExpr_, entTick, scriptTimeMs_ } from '../src/modules/ads/timers/ent.ts';
-import { decFoldPlc_, decGrams_, decReset, decState_, decTick } from '../src/modules/ads/timers/dec.ts';
+import { decFoldPlc_, decGaveUp_, decGrams_, decReset, decState_, decTick } from '../src/modules/ads/timers/dec.ts';
 import { SIDE_BATCHES } from '../../tools/parity.ts';
 import { same } from './ads-standin.ts';
 import { Amazon13, MIN, T0, runsOf, timers13, type AdsAsk, type J, type Lists } from './ads-13-standin.ts';
@@ -128,6 +128,7 @@ test('ent: a brand that fails keeps its last good copy (stale) with its error; n
   const d = t.deps(false);
   const r = await entTick(d);
   same([r.details!.SP, String(r.details!.CPC).slice(0, 60)], [{ kw: 0, tg: 0, neg: 0, cp: 0, ag: 0 }, 'FAILED: Ads API 500 on /sp/keywords/list :: {"code":"INTERNA']);
+  same(r.failedParts!.map(p => p.slice(0, 52)), ['CPC campaigns: Ads API 500 on /sp/keywords/list :: {']);   // told in a mail (core/jobs/job-mails.ts)
   let c = await docs.read('ads', 'adEntities') as J;                                 // live: the real name, in the Ads store
   same(c.d.SP, { at: '2026-12-08 07:30', kw: [], tg: [], neg: [], cp: {}, ag: {}, n: { kw: 0, tg: 0, neg: 0, cp: 0, ag: 0 } });
   same(c.d.CPC, { ...OLD_ENT().d.CPC, stale: true });
@@ -309,6 +310,8 @@ test('dec: Amazon refuses an optional column → asked without them for good (-b
     ['dec-stRecent-CPC-2026-12-01-to-2026-12-07-b', 'dec-stRecent-CPC-2026-12-01-to-2026-12-07-b-r2', 'dec-stRecent-CPC-2026-12-01-to-2026-12-07-b-r3']);
   assert.ok(x.amazon.adsAsked.every(a => a.name.includes('-b') && !a.columns.includes('keywordId')));
   same(st.jobs.filter((j: J) => j.st !== 'done').map((j: J) => [j.b, j.k, j.st, j.t, j.m]), [['CPC', 'stRecent', 'gave', 3, 'Amazon could not build it: stand-in failure']]);
+  same(decGaveUp_(st), { failedParts: ['CPC stRecent 2026-12-01…2026-12-07 (try 3): Amazon could not build it: stand-in failure'] });
+  same((await decTick(x.t.deps(false))).failedParts, undefined, 'told once, by the tick that ended the pass');
   const sr = await x.docs.read('ads', 'stRecent') as J;
   same([sr.d.CPC, sr.err, sr.d.SP.from, sr.cols], [{ ...OLD_DEC('stRecent').d.CPC, stale: true }, { CPC: 'Amazon could not build it: stand-in failure' }, '2026-12-01',
     'without targeting, keywordId, attributedSalesSameSku7d, purchasesSameSku7d']);

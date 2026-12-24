@@ -20,7 +20,7 @@
  *   - the ERP answers NOTHING for orders / a catalog / stock that Sellora has rows for;
  *   - a set is INCOMPLETE in the ERP (inventory.ts readSet: a chunk missing after the index was read once more, or a chunk
  *     STRICTLY newer than its index) — the set and both times go to the log, it is tried again next hour, and after more
- *     than 12 hours in a row jobAlert_ is called ONCE for that set (a mail only when MAIL_OUT = 1);
+ *     than 12 hours in a row jobAlert_ is called ONCE for that set (a mail only when JOB_MAILS or MAIL_OUT is 1);
  *   - a part FAILS (the endpoint down, 200 + ok:false, 429 that does not clear, a broken answer): that part's error is in
  *     the run's details, the other parts go on. Every part failing fails the run.
  *   A refused token (401) stops the run at once, naming ERP_SYNC_TOKEN. A month no longer in the ERP's summary is left as
@@ -101,7 +101,7 @@ export interface ErpCopyDeps {
   tableWritten: (table: string, brand: Brand) => Promise<void>;
   full?: boolean;
   log?: { info(o: object, msg: string): void; warn(o: object, msg: string): void };
-  /** core's jobAlert_ (core/jobs/alert.ts): never throws; mails only when MAIL_OUT = 1. */
+  /** core's jobAlert_ (core/jobs/alert.ts): never throws; mails only when JOB_MAILS or MAIL_OUT is 1. */
   alert?: (job: string, msg: string) => Promise<void>;
   now?: () => number;
 }

@@ -25,7 +25,7 @@ import type { Brand } from '../../../core/amazon/types.ts';
 import { adsAsk_, ppcStatus_ } from '../ppc.ts';
 import { ORDERS_PT, msgOf, type J } from '../plumbing.ts';
 import { CD_CACHE, cdFold_, cdOlder_ } from './camp-days.ts';
-import { DEC_BRANDS, DEC_BUDGET_MS, DEC_PASS_MAX_H, DEC_TRIES, decErr_, decJobName_ } from './dec.ts';
+import { DEC_BRANDS, DEC_BUDGET_MS, DEC_PASS_MAX_H, DEC_TRIES, decErr_, decGaveUp_, decJobName_ } from './dec.ts';
 import { cacheRead_, cacheWrite_, hourLocal, nowStamp_, stateGet, stateSave, todayLocal, type TimerDeps } from './deps.ts';
 import { adsWideRows_ } from './wide.ts';
 
@@ -97,7 +97,7 @@ export async function budTick(d: TimerDeps): Promise<JobResult> {
     }
     await budSave_(d, st);
   }
-  return { rows: wrote.length, details: { day: st.day, phase: st.phase, left: st.jobs.filter(open_).length, wrote } };
+  return { rows: wrote.length, details: { day: st.day, phase: st.phase, left: st.jobs.filter(open_).length, wrote }, ...decGaveUp_(st) };
 }
 
 /** Today's jobs, one a brand: up to yesterday (Pacific), from the last 9 days, or further back over nights that were missed. Then the

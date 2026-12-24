@@ -15,6 +15,8 @@
  *                        NEVER deleted: the runner finishes a run by updating that very row. An old 'running' row is a
  *                        crashed run: counted and listed (at most 20) for a person to look at. The trim reads and writes
  *                        job_runs only — never job_cursor (no lease is looked at). dryRun: the same count, nothing deleted.
+ *   ended                WHO IS TOLD when a run ended, ok or failed (24 Dec 2026: a mail when a job fails, core/jobs/job-mails.ts; src/index.ts sets
+ *                        it, so a run by hand tells nobody). The runner does not wait for it, and nothing it does can reach the job.
  * LIVE UPDATES: every finished job_runs row (ok, failed, kept_old, skipped) publishes job:<name>; its cache_doc writes
  * publish cache:<name> by themselves. A job that writes a table of its own calls services.live.tableWritten(table, brand)
  * after the write (core/live/changes.ts).
@@ -31,6 +33,8 @@ export interface JobResult {
    *  one-off trigger 60 s on). Only the scheduler acts on it (scheduler.ts kick: TIMERS=1 and the job planned); a run by
    *  hand ignores it. */
   againInMs?: number;
+  /** What this run gave up on although it ended well, one line each (a report Amazon never made): told in a mail. Not kept in job_runs. */
+  failedParts?: string[];
 }
 
 export interface JobRun {
@@ -43,6 +47,8 @@ export interface JobRun {
   details?: Record<string, unknown>;
   /** The work's againInMs, on an ok run (JobResult). */
   againInMs?: number;
+  /** The work's failedParts (JobResult). */
+  failedParts?: string[];
 }
 
 /** The fewest days the trim keeps: a typo (0, 1 …) can never empty the table. The database function refuses less too. */
@@ -150,7 +156,13 @@ export const DEFAULT_LEASE_MS = 30 * 60_000;
 export class JobRunner {
   private running = new Set<string>();
   private readonly deps: RunnerDeps;
+  /** Told each run that ended (not a skipped one). Set by src/index.ts. */
+  ended: ((run: JobRun) => unknown) | null = null;
   constructor(deps: RunnerDeps) { this.deps = deps; }
+
+  private tell(run: JobRun): void {
+    try { void Promise.resolve(this.ended?.(run)).catch(() => undefined); } catch { /* never the job's trouble */ }
+  }
 
   isRunning(job: string): boolean { return this.running.has(job); }
 
@@ -181,10 +193,12 @@ export class JobRunner {
       const res = await work();
       const details = opts.via ? { ...(res.details ?? {}), via: opts.via } : res.details;
       const run: JobRun = { job, startedAt, finishedAt: now(), status: res.keptOld ? 'kept_old' : 'ok', rows: res.rows, details,
-        ...(res.againInMs && res.againInMs > 0 ? { againInMs: res.againInMs } : {}) };
+        ...(res.againInMs && res.againInMs > 0 ? { againInMs: res.againInMs } : {}),
+        ...(res.failedParts?.length ? { failedParts: res.failedParts } : {}) };
       await this.deps.log.finish(id, { status: run.status, finishedAt: run.finishedAt!, rows: run.rows, details: run.details });
       await this.deps.publish?.('job:' + job);
       this.deps.logger?.info({ job, status: run.status, rows: run.rows, ms: run.finishedAt!.getTime() - startedAt.getTime() }, 'job finished');
+      this.tell(run);
       return run;
     } catch (e) {
       const error = String(e instanceof Error ? e.message : e).slice(0, 1000);
@@ -194,6 +208,7 @@ export class JobRunner {
         if (finished) await this.deps.publish?.('job:' + job);
       }
       this.deps.logger?.error({ job, error }, 'job failed');
+      this.tell(run);
       return run;
     } finally {
       if (lease && this.deps.leases) await this.deps.leases.release(lease).catch(() => undefined);
