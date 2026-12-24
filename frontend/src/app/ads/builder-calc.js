@@ -34,6 +34,7 @@ const CB_WHY = [
   ['launch', 'In a launch', 'A draft, another launch, or a change in the review list has it already.'],
   ['product', 'Other product', 'Another product of the brand sells more with it.'],
   ['sister', 'Sister brand', 'It is your other brand\'s.'],
+  ['none', 'No order', 'This product has no order from it in these days.'],
   ['orders', `Under ${CBC.ORDERS} orders`, 'Too few orders to be sure.'],
   ['clicks', `Under ${CBC.CLICKS} clicks`, 'Too few clicks to be sure.'],
   ['acos', 'ACoS too high', 'Its ACoS is over the target.'],
@@ -118,6 +119,8 @@ function cbWords(o) {
     x.box = w.tags.has('brand') ? 'own' : win ? 'win' : kinds.includes('Phrase') ? 'test' : 'find';
     x.launch = o.taken.has(w.k);
     x.tgt = o.tgt(w.brand, x.pk);
+    if (x.acos > x.tgt && atgR(x.acos) <= x.tgt) x.acos = x.tgt;      // shown as its target (to a tenth of a percent): it is on it, not over it
+    x.lift = cbLift(x.acos, x.tgt, cbRoof(w.brand, x.tgt));
     x.stale = (o.stale || {})[w.brand] || '';
     x.why = x.stale ? 'stale' : cbWhy(x, x.tgt);
     out.push(x);
@@ -125,12 +128,17 @@ function cbWords(o) {
   return out.sort(cbByOrders);
 }
 const cbByOrders = (p, q) => q.o - p.o || q.s - p.s || (p.t < q.t ? -1 : 1);
+// A target looser than the brand's own (a product's, from its unit cost; the limit of your brand's words): the brand's own, else 0. No bid is raised over it
+// (as atgOverOwn on the other pages): cbLift is the ACoS a bid may rise to, today's where that is over the brand's own already. A target typed in the
+// build is the person's own choice: no roof there.
+const cbRoof = (b, tgt) => { const own = atgOf(b); return own.set && own.high < tgt ? own.high : 0; };
+const cbLift = (acos, tgt, roof) => (roof && acos > 0 ? Math.max(roof, Math.min(acos, tgt)) : tgt);
 // Why a word is not ready against a target ACoS ('' when it is). pk: the product it is looked at for (none: its own). own: looked at for the
 // goal Own brand, which is made of the words the others leave out.
 function cbWhy(w, tgt, pk, own) {
   const t = lnfText(w.t);
   return w.box === 'own' && !own ? 'own' : w.box === 'win' || w.run ? 'win' : w.launch ? 'launch' : pk && pk !== w.pk ? 'product' : w.sister ? 'sister'
-    : w.o < CBC.ORDERS ? 'orders' : w.c < CBC.CLICKS ? 'clicks' : !(w.acos <= tgt) ? 'acos' : w.season && !w.season.inSeason ? 'season'
+    : w.o < CBC.ORDERS ? 'orders' : w.c < CBC.CLICKS ? 'clicks' : !(atgR(w.acos) <= tgt) ? 'acos' : w.season && !w.season.inSeason ? 'season'
       : !t || t.split(' ').length > STA.KW.words || t.length > STA.KW.chars ? 'long' : '';
 }
 // The five boxes: { ready, find, test, win, own } → { n, s (sales) }.
@@ -160,16 +168,19 @@ function cbBid(w, tgt) {
 }
 const cbBud = day => Math.max(CBC.MIN_BUD, Math.ceil(cbCents(day * (1 + CBC.ROOM))));
 /** The words of a product: { in: ready ones, out: [{ w, why }] the others that sold 3 or more times for it }. force: words taken in whatever the
- *  softer rules say (Build pressed on it, or added by hand); drop: words taken out by hand. */
-function cbPick(words, brand, pk, tgt, force, drop) {
-  const In = [], out = [];
+ *  softer rules say (Build pressed on it, or added by hand); drop: words taken out by hand; only: the words somebody picked for this build (key → word),
+ *  or null: every ready word of the product. Picked ones stay the picked ones: what gets ready later, or in other days, is offered (why 'you'), not taken. */
+function cbPick(words, brand, pk, tgt, force, drop, only) {
+  const In = [], out = [], seen = new Set();
   words.forEach(w => {
     const f = w.brand === brand && w.fams.get(pk);
     if (!f) return;
+    seen.add(w.k);
     const why = w.stale ? 'stale' : cbWhy(w, tgt, pk), can = !why || (force.has(w.k) && CB_SOFT.includes(why));
-    if (can && !drop.has(w.k)) In.push(w);
-    else if (f.o >= CBC.ORDERS || force.has(w.k) || drop.has(w.k)) out.push({ w, why: can ? 'you' : why });
+    if (can && !drop.has(w.k) && (!only || only.has(w.k) || force.has(w.k))) In.push(w);
+    else if (f.o >= CBC.ORDERS || force.has(w.k) || drop.has(w.k) || (only && only.has(w.k))) out.push({ w, why: can ? 'you' : why });
   });
+  if (only) only.forEach((t, k) => { if (!seen.has(k) && !drop.has(k)) out.push({ w: Object.assign(cbMade(brand, t), { k }), why: 'none' }); });
   return { in: In, out };
 }
 /** A total a day shared over campaigns by their weights: whole cents, none under the lowest ($5) while the total allows it. */
@@ -184,7 +195,7 @@ function cbShare(total, base) {
   return out;
 }
 /**
- * The campaigns of the goal "Best words". o: { words: the words in it, prod (its name in the campaigns), asin, tgt, taken: the names in use at
+ * The campaigns of the goal "Best words". o: { words: the words in it, prod (its name in the campaigns), asin, tgt, roof (cbRoof), taken: the names in use at
  * Amazon (lower case), bids: { word → bid }, buds: { campaign key → budget }, total: a budget for all of them, or null }.
  */
 function cbCamps(o) {
@@ -202,7 +213,7 @@ function cbCamps(o) {
 function cbMake(o, plans) {
   const used = new Set(o.taken || []), typed = k => (o.bids && o.bids[k] > 0 ? o.bids[k] : 0), first = t => (o.start || {})[t] || STA.MIN_BID;
   const C = plans.map(p => {
-    const bid = w => typed(w.k) || (w.cpc > 0 ? cbBid(w, o.tgt) : first(p.type));
+    const bid = w => typed(w.k) || (w.cpc > 0 ? cbBid(w, cbLift(w.acos, o.tgt, o.roof)) : first(p.type));
     const words = (p.words || []).map(w => ({ w, t: lnfText(w.t).toLowerCase(), bid: bid(w) })), pages = (p.pages || []).map(w => ({ w, a: w.a, bid: bid(w) }));
     const all = words.concat(pages), bids = p.type === 'auto' ? [typed(p.key) || first('auto')] : all.map(x => x.bid);
     return { key: p.key, type: p.type, own: !!p.own, n: lnfName(o.prod, o.asin, LNF_TYPES[p.type], p.name, used), label: p.title || p.name, words, pages, neg: p.neg || [], base: p.bud || 0,
@@ -229,11 +240,12 @@ function cbChecks(o) {
   const still = x => !!o.quiet && x.days == null && x.units >= o.quiet.min;
   const low = S.filter(x => x.days != null && x.days < CBC.COVER), nd = S.filter(x => x.days == null && !still(x)), sold = S.filter(x => x.days != null);
   const old = o.stockAge == null || o.stockAge > CBC.STOCK_DAYS;
-  const stock = !S.length ? [false, 'Pick at least one size.'] : old ? [null, o.stockAge == null ? 'The stock could not be read.' : `The stock was read ${o.stockAge} days ago: open Listing Health to read it again.`]
+  const none = o.reading ? [null, 'Reading the listings…'] : [false, 'Pick at least one size.'];   // (a product without ads is not known before they are read)
+  const stock = !S.length ? none : old ? [null, o.stockAge == null ? 'The stock could not be read.' : `The stock was read ${o.stockAge} days ago: open Listing Health to read it again.`]
     : low.length ? [false, `${n(low)} under ${CBC.COVER} days of stock: ${names(low)}.`] : nd.length ? [null, o.quiet && nd.every(x => x.units != null) ? `Nothing sold yet and under ${o.quiet.min} units: ${names(nd)}.` : `Days of stock not known for ${names(nd)}.`]
       : [true, sold.length ? `At least ${CBC.COVER} days of stock: the shortest has ${Math.min(...sold.map(x => x.days))}.` : `Nothing sold yet, and at least ${o.quiet.min} units of each size.`];
   const bad = S.filter(x => ['sup', 'nobuy', 'off'].includes(x.shop)), nk = S.filter(x => x.shop === 'unk' || !x.shop);
-  const listing = !S.length ? [false, 'Pick at least one size.'] : bad.length ? [false, `${n(bad)} not for sale: ${names(bad)}.${bad[0].shopWhy ? ' ' + bad[0].shopWhy : ''}`]
+  const listing = !S.length ? none : bad.length ? [false, `${n(bad)} not for sale: ${names(bad)}.${bad[0].shopWhy ? ' ' + bad[0].shopWhy : ''}`]
     : nk.length ? [null, o.reading ? 'Reading the listings…' : `The listing status is not known for ${names(nk)}.`] : [true, 'Every size is for sale and in search.'];
   // a word: no exact keyword of it in the brand, nor twice here; a page: not twice for the same product
   const seen = new Set(), twice = [], runs = [], taken = [], look = (k, t, run) => {
