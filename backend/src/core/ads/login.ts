@@ -7,11 +7,13 @@
  *   adsCall_       status ≥ 300 throws "Ads API <code> on <path> :: <answer>"; JSON in, JSON out
  *   adsProfileId_  <brand>_ADS_PROFILE_ID, else the ONE seller profile of <brand>_ADS_COUNTRY (US) in /v2/profiles, kept
  *                  6 hours; none or more than one → the same errors as AdsApi.gs
- * Every call passes the AMAZON_WRITES guard first (core/amazon/writes.ts). */
+ * Every call passes the AMAZON_WRITES guard first (core/amazon/writes.ts), and every call sent by adsCall_ is noted in
+ * sellora.amazon_calls (core/amazon/calls.ts): that never holds a call back and never changes its answer. */
 import type { Config } from '../config/env.ts';
 import { ScriptCache } from '../gas/script-cache.ts';
 import { urlFetch, type FetchLike } from '../gas/url-fetch.ts';
 import { guardAmazonWrite, type WriteGuardLog } from '../amazon/writes.ts';
+import { AmazonCalls } from '../amazon/calls.ts';
 import { LWA_URL, type Brand } from '../amazon/types.ts';
 import { NotPortedError } from '../lib/errors.ts';
 
@@ -37,7 +39,7 @@ type AdsConfig = Pick<Config, 'AMAZON_WRITES' | 'SP_REGION' | 'CPC_REGION' | 'SP
   'SP_ADS_REFRESH_TOKEN' | 'CPC_ADS_CLIENT_ID' | 'CPC_ADS_CLIENT_SECRET' | 'CPC_ADS_REFRESH_TOKEN' | 'SP_ADS_REGION' |
   'CPC_ADS_REGION' | 'SP_ADS_PROFILE_ID' | 'CPC_ADS_PROFILE_ID' | 'SP_ADS_COUNTRY' | 'CPC_ADS_COUNTRY'>;
 
-export interface AdsApiDeps { config: AdsConfig; fetch?: FetchLike; cache?: ScriptCache; log?: WriteGuardLog }
+export interface AdsApiDeps { config: AdsConfig; fetch?: FetchLike; cache?: ScriptCache; log?: WriteGuardLog; calls?: AmazonCalls }
 
 const val = (cfg: AdsConfig, key: string) => String((cfg as Record<string, string | undefined>)[key] ?? '').trim();
 
@@ -48,11 +50,13 @@ export class AdsApi implements AdsLogin {
   private readonly doFetch: FetchLike;
   private readonly cache: ScriptCache;
   private readonly log: WriteGuardLog | undefined;
+  private readonly calls: AmazonCalls;
   constructor(deps: AdsApiDeps) {
     this.cfg = deps.config;
     this.doFetch = deps.fetch ?? fetch;
     this.cache = deps.cache ?? new ScriptCache();
     this.log = deps.log;
+    this.calls = deps.calls ?? new AmazonCalls({ store: null });
   }
 
   adsHost_(brand: Brand): string {
@@ -89,10 +93,10 @@ export class AdsApi implements AdsLogin {
     };
     if (profileId) headers['Amazon-Advertising-API-Scope'] = String(profileId);
     if (accept) headers.Accept = accept;
-    const resp = await urlFetch(this.adsHost_(brand) + path, {
+    const resp = await this.calls.watch({ api: 'Ads API', brand, method, path, payload }, () => urlFetch(this.adsHost_(brand) + path, {
       method, muteHttpExceptions: true, headers,
       ...(payload ? { contentType: accept || 'application/json', payload: JSON.stringify(payload) } : {}),
-    }, this.doFetch);
+    }, this.doFetch));
     const text = resp.getContentText();
     if (resp.getResponseCode() >= 300) throw new Error('Ads API ' + resp.getResponseCode() + ' on ' + path + ' :: ' + text);
     return (text ? JSON.parse(text) : {}) as T;
