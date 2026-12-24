@@ -93,8 +93,9 @@ async function loadAgeCache() {
   }
   AGE_LOADED = true;
 }
-// Write one brand's snapshot to Firestore age/{brand} with compact keys and at most 1500 rows.
-async function saveAgeCache(brand, cols, rows) {
+// Write one brand's snapshot to Firestore age/{brand} with compact keys and at most 1500 rows. at: when Amazon was asked for
+// the report, as the backend says it; left out = now.
+async function saveAgeCache(brand, cols, rows, at) {
   await setDoc(doc(db, 'age', brand), {
     cols,
     rows: rows.slice(0, 1500).map(r => ({                 // compact keys + capped, to stay under 1 MB
@@ -106,7 +107,7 @@ async function saveAgeCache(brand, cols, rows) {
       g: r.storage || 0,
       a: cols.map(c => (r.age && r.age[c]) || 0),
     })),
-    at: serverTimestamp(),
+    at: at || serverTimestamp(),
   });
 }
 // Called when the tab opens: load the parent names, then the cached snapshots (first time only), and draw.
@@ -129,7 +130,9 @@ $('ageGo').onclick = async () => {
   // --- busy ---
   $('ageGo').disabled = true;
   $('ageGo').innerHTML = '<span class="spin"></span>Refreshing…';
-  const failed = [];
+  // ONE REPORT FOR 30 MINUTES (24 Dec 2026): when someone asked for this brand's report a little while ago, the backend hands over that
+  // one (shared). It also says when Amazon was asked (at): the snapshot wears that time. Old Apps Script says neither: now.
+  const failed = [], shared = [];
   // --- one brand at a time: create the report, poll, cache, draw ---
   for (const brand of ['SP', 'CPC']) {
     try {
@@ -145,8 +148,10 @@ $('ageGo').onclick = async () => {
       }
       if (!done) throw new Error('report took too long');
       const cols = done.ageCols || [], rows = done.rows || [];
-      AGE[brand] = { cols, rows, at: new Date() };
-      await saveAgeCache(brand, cols, rows);
+      const asked = c.at && !isNaN(Date.parse(c.at)) ? new Date(c.at) : null;
+      AGE[brand] = { cols, rows, at: asked || new Date() };
+      if (asked && c.shared) shared.push(`${asked.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} (${BRAND_NAME[brand]})`);
+      await saveAgeCache(brand, cols, rows, asked);
       renderAge();
     } catch (e) { failed.push(`${BRAND_NAME[brand]}: ${e.message || e}`); }
   }
@@ -158,7 +163,7 @@ $('ageGo').onclick = async () => {
   ageMsg(quota
     ? 'Amazon’s report quota is used up (it allows about one report a minute). '
       + 'Wait ~10 minutes and refresh again — the snapshot below is the last successful pull.'
-    : failed.join('  ·  '), failed.length > 0);
+    : failed.concat(shared.length ? `Someone had just asked Amazon, so this is the report of ${shared.join(' and ')}. A new one can be made 30 minutes after that.` : []).join('  ·  '), failed.length > 0);
   // --- back to normal ---
   $('ageGo').disabled = false;
   $('ageGo').textContent = 'Refresh both brands';
