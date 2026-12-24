@@ -37,6 +37,10 @@ export const POST_ORDER = [
   'creator:report', 'shopify:fulfil',
 ] as const;
 
+/** NEW Sellora's own POSTs that the page names in the body, the way Code.gs's are named ({ ads: 'apply' }). Apps Script never had
+ *  them, so they are looked for after POST_ORDER: what Code.gs answers is named as before. The page's switch has the same list. */
+export const POST_NEW = ['ads:apply', 'ads:undo'] as const;
+
 export type Query = Record<string, string | undefined>;
 
 /* Apps Script's `if (p.x)`: any value but the empty string. Bodies are JSON, so false / 0 / null count as "no" too. */
@@ -61,7 +65,7 @@ export function routeKeyGet(q: Query): string {
 export function routeKeyPost(q: Query, body: Record<string, unknown>): string {
   if (q.route) return q.route.startsWith('POST ') ? q.route : 'POST ' + q.route;
   if (q.creator === 'order') return 'POST ?creator=order';
-  const k = pick(POST_ORDER, n => body[n]);
+  const k = pick(POST_ORDER, n => body[n]) ?? pick(POST_NEW, n => body[n]);
   return k ? 'POST ' + k : 'POST unknown';
 }
 

@@ -349,7 +349,7 @@ In the deployed page these go to ERP data (Supabase), except `config/*`. See the
 
 | Item | What it is (≤12 words) | Where (rules) | Reads | Writes | Which files | Owner | Status | Notes |
 |---|---|---|---|---|---|---|---|---|
-| perms/{email} | A person's rights and tabs | firestore.rules:101 | yes | yes | R core/access.js:69, core/admin-access.js:47 (collection), listing/launch.js:1025 (collection), sales/tasks.js:98 (collection), Pricing-API Code.gs writerOf_ (REST, :445); W core/access-design.js:1081,1092 (+delete :1098), core/settings.js:197, core/admin-access.js:29 (delete) | Vansh | AS | after the freeze the backend's save check reads sellora.perms (migration 0004, AUTH_PROVIDER=supabase) |
+| perms/{email} | A person's rights and tabs | firestore.rules:101 | yes | yes | R core/access.js:69, core/admin-access.js:47 (collection), listing/launch.js:1025 (collection), sales/tasks.js:98 (collection), Pricing-API Code.gs writerOf_ (REST, :445); W core/access-design.js:1081,1092 (+delete :1098), core/settings.js:197, core/admin-access.js:29 (delete) | Vansh | AS | after the freeze the backend's save check reads sellora.perms (migration 0004, AUTH_PROVIDER=supabase). `adsApply` ("Apply at Amazon") is read here by the backend too, through core.fs_get (core/db/rights.ts, 24 Dec 2026) |
 | config/api | Backend address and key for the browser | firestore.rules:110, :399 | yes | no (set by hand) | R core/auth.js:131 | Vansh | AS | stays in Firebase in supabase mode |
 | config/accessRoles | Role definitions for Access by role | firestore.rules:115 | yes | yes | core/access-design.js:1107,1710 | Vansh | AS | |
 | config/adsApply | Ads apply switch/settings | firestore.rules:110 (config/{doc}) | yes | no Sellora writer | R ads/search-terms.js:4083 | Vishesh | AS | |
@@ -607,7 +607,7 @@ Other spreadsheets the backend writes (not served by ?cache=): **LIVE_SHEET_ID**
 | Part | What it is | Where | Owner | Status | Notes |
 |---|---|---|---|---|---|
 | router ("same door") | ?route= / ?cache= / POST bodies like Code.gs; 501 for unported | core/router/ | Vansh | NEW | route-key.ts must follow Code.gs's order (tested) |
-| auth | whoIs(token) for AUTH_PROVIDER: firebase = Code.gs writerOf_ (today), supabase (after the freeze, table perms), none (PC: every POST refused) | core/auth/ | Vansh | NEW | docs/providers.md |
+| auth | whoIs(token) for AUTH_PROVIDER: firebase = Code.gs writerOf_ (today), supabase (after the freeze, table perms), none (PC: every POST refused); route-rights.ts: the routes that need a right of their own (ads:apply, ads:undo → adsApply) | core/auth/ | Vansh | NEW | docs/providers.md |
 | data (providers) | builds every store for DATA_PROVIDER: supabase or memory; the one place that chooses | core/data/ | Vansh | NEW | docs/providers.md; one store test set for every provider (test/stores.contract.test.ts) |
 | amazon (SP-API gateway) | client + gateway, rate limits, retries — stub, no real calls | core/amazon/ | Vansh | NEW | |
 | ads (Ads login) | Amazon Ads login — stub | core/ads/ | Vishesh | NEW | |
