@@ -2255,7 +2255,8 @@ const PX_TRI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 
 const pxPill = sev => `<span class="adh-pill adh-${sev}">${sev === 'crit' || sev === 'high' ? PX_TRI : ''}${PX_SEV[sev].t}</span>`;
 // The products' stock picture: per product, the sizes that sold in the last 30 days, how many are at 0 FBA stock now,
 // and the days of stock left at the 30-day pace (null when Listing Health has no FBA stock for them — e.g. MFN). The days count the units in
-// FC transfer too (fc), as every Advertising page does (ads-numbers.js adsStockDays): they are back within days.
+// FC transfer too (fc), as every Advertising page does (ads-numbers.js adsStockDays): they are back within days. raise: the days "could take more ad
+// spend" may count on, FBA alone (adsRaiseDays): units on their way earn no raise until they are there.
 // A size counts as OUT only at 0 FBA stock with none in FC transfer (pwOut) AND with no unit sold in the last 5 days: Listing Health knows FBA stock only,
 // so a size still selling at 0 FBA stock is being sent some other way (merchant-fulfilled) and is not out.
 function pxStockOf(e) {
@@ -2272,7 +2273,7 @@ function pxStockOf(e) {
     fc += pwFcUnits(a);
     if (pwOut(a) && pxQuickU(a, p5) === 0) out++;
   });
-  return { sold, out, qty, fc, u30, cover: known ? adsStockDays(qty, fc, u30 / 30) : null, known };
+  return { sold, out, qty, fc, u30, cover: known ? adsStockDays(qty, fc, u30 / 30) : null, raise: known ? adsRaiseDays(qty, u30 / 30) : null, known };
 }
 // The checks: [{ id, sev, title, cat, act, why, how, money: { v, l, kind }, cols, rows: [{ e, cells }] }], found only.
 function pxRecs(ctx) {
@@ -2370,12 +2371,12 @@ function pxRecs(ctx) {
   e => { const o = S.get(e); return [prod(e), pxN(o.cl), `<b class="ui-neg">${P(o.cr)}</b>`, M(o.spend)]; },
   { v: lowCr.reduce((s, e) => s + S.get(e).spend, 0), l: 'ad spend on them', kind: 'info' });
   // 8. Room to grow: well under its brand's target (atgOf), with stock
-  const grow = live.filter(e => { const o = S.get(e), st = stock(e); return atgIs(o.acos, atgOf(e.brand)) === 'low' && (o.adO || 0) >= 10 && !(st.cover != null && st.cover < 30) && !st.out; })
+  const grow = live.filter(e => { const o = S.get(e), st = stock(e); return atgIs(o.acos, atgOf(e.brand)) === 'low' && (o.adO || 0) >= 10 && !(st.raise != null && st.raise < 30) && !st.out; })
     .sort((a, b) => S.get(b).adSales - S.get(a).adSales);
   add({ id: 'grow', sev: 'low', cat: 'Ads', title: `${grow.length} product${grow.length === 1 ? '' : 's'} could take more ad spend`,
     act: 'Raise bids 10–15% on these — they sell cheaply through ads and have stock to back it.',
-    why: `ACoS under ${W.low} on at least 10 ad orders, ${dTxt}, and at least 30 days of stock (or stock not tracked).`,
-    how: `ACoS under ${W.low}${each ? ` (${each})` : ''}, 10+ ad orders, no selling size at 0, and 30+ days of FBA stock where Listing Health has it.`,
+    why: `ACoS under ${W.low} on at least 10 ad orders, ${dTxt}, and at least 30 days of FBA stock (or stock not tracked).`,
+    how: `ACoS under ${W.low}${each ? ` (${each})` : ''}, 10+ ad orders, no selling size at 0, and 30+ days of FBA stock where Listing Health has it. Units in FC transfer are not counted for a raise.`,
     cols: ['Product', 'SP ad sales', 'SP ACoS', 'SP ad orders'] }, grow,
   e => { const o = S.get(e); return [prod(e), M(o.adSales), `<b class="adh-pos">${P(o.acos)}</b>`, pxN(o.adO)]; },
   { v: grow.reduce((s, e) => s + S.get(e).adSales, 0), l: 'ad sales now', kind: 'gain' });
@@ -2422,7 +2423,8 @@ function pxDrOpen(fid, idx) {
       { label: `${R.dTxt} · ads + organic · PPC & Organic's daily figures` }), W.note);
   const product = (list.length > 1 ? list.slice(0, 8).map(e => pkProduct(e.key, e.sku || '', String(e.title || '').replace(/^~\s*/, ''), '', { small: true })).join('') : '')
     + pkFigTiles([['FBA stock', st.known ? pkUnits(st.qty) : pkNa('Not in Listing Health\'s snapshot')], ['Units a day, 30 days', pkHas(st.u30) ? (st.u30 / 30).toFixed(1) : PK_NA],
-      ['Days of stock', st.cover != null ? pkDays(st.cover) : pkNa('Pace or stock not known')], ['Sizes at 0 (selling)', `${st.out} of ${st.sold}`]]);
+      ['Days of stock', st.cover != null ? pkDays(st.cover) : pkNa('Pace or stock not known')], ['Sizes at 0 (selling)', `${st.out} of ${st.sold}`]]
+      .concat(st.fc > 0 ? [['In FC transfer', pkUnits(st.fc) + ', counted in the days']] : []));
   const keys = new Set(asins);
   const history = pkHistoryHtml(x => x.brand === b && x.stock && keys.has(String(x.stock.asin || '').toUpperCase()), 'No change by Sellora for this product yet.');
   const why = `<p><b>${pxEsc(f.title)}</b></p><p>${pxEsc(f.act)}</p><p class="pk-dim">${pxEsc(f.why)}</p>`
@@ -2831,8 +2833,8 @@ const PX_XL_RECS = {
     ['Over target', 'money', o => pxOverSp(o)]]],
   nosale: ['Ad spend, no ad sales', [['SP ad spend', 'money', o => o.spend], ['SP clicks', 'int', o => o.cl], ['Sales (all)', 'money', o => o.rev]]],
   fall: ['Fell 30% or more', [['Sales before', 'money', o => o.rev / (1 + o.vp / 100)], ['Sales now', 'money', o => o.rev], ['Change', 'pct', o => o.vp]]],
-  low: ['Under 2 weeks of stock', [['FBA stock', 'int', (o, p, s) => s.qty], ['Units / day', 'num', (o, p, s) => Math.round(s.u30 / 30 * 10) / 10],
-    ['Days left', 'int', (o, p, s) => (s.cover == null ? null : Math.floor(s.cover))]]],
+  low: ['Under 2 weeks of stock', [['FBA stock', 'int', (o, p, s) => s.qty], ['In FC transfer', 'int', (o, p, s) => s.fc], ['Units / day', 'num', (o, p, s) => Math.round(s.u30 / 30 * 10) / 10],
+    ['Days left (FBA + FC transfer)', 'int', (o, p, s) => (s.cover == null ? null : Math.floor(s.cover))]]],
   cvr: ['Clicks that rarely convert', [['SP clicks', 'int', o => o.cl], ['SP conv. rate', 'pct', o => o.cr], ['SP ad spend', 'money', o => o.spend]]],
   grow: ['Could take more ad spend', [['SP ad sales', 'money', o => o.adSales], ['SP ACoS', 'pct', o => o.acos], ['SP ad orders', 'int', o => o.adO]]],
   org: ['Selling on their own', [['Sales', 'money', o => o.rev], ['Organic share', 'pct', o => o.op], ['SP ad spend', 'money', o => o.spend]]],

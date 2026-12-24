@@ -417,9 +417,15 @@ function atgRedraw() {
  * warehouses, back within days), as Inventory Guard counts its cover (inv-guard.js). Before, the transfer counted only where FBA stood at exactly 0:
  * a size with 5 units in FBA and 600 in transfer was told to ease its bids on the Overview and Today and "Slow down, low stock" on Campaign × product,
  * while Inventory Guard said to keep it advertised. fc null: not known (no right to the stock, or a stock read without it); then FBA alone, as before.
- * Out of stock stays what it was: nothing in FBA and nothing in transfer. */
+ * Out of stock stays what it was: nothing in FBA and nothing in transfer.
+ * That rule answers "is it running out?": out of stock, low stock, "ease its bids", "slow down", the days left a page shows.
+ * THE OTHER QUESTION, "may it spend more?" (a raise, "scale up", "room to grow", "turn back on"), counts only what is in FBA now: adsRaiseDays.
+ * Units on their way keep a product advertised, but they earn it nothing more until they are there, with 1 unit in FBA and 600 in transfer as with
+ * 0 and 600. So every advice to spend more is what it was before the transfer was counted, on every page the same (the check of GitHub 79 found
+ * a product at 0 in FBA told to raise its bids on Search Term Analysis, Placement and Today, and held on Campaign × product and the Overview). */
 const adsStockUnits = (fba, fc) => (fba == null ? null : (Number(fba) || 0) + (fc > 0 ? Number(fc) : 0));
 const adsStockDays = (fba, fc, perDay) => { const n = adsStockUnits(fba, fc); return n == null || !(perDay > 0) ? null : n / perDay; };
+const adsRaiseDays = (fba, perDay) => (fba == null || !(perDay > 0) ? null : (Number(fba) || 0) / perDay);
 
 /* ---------- where the data ends ---------- */
 /* WHERE THE SALES FIGURES END (30 Nov audit: "Last complete week" with sales only to 23 Nov read ▼63%). A period is complete

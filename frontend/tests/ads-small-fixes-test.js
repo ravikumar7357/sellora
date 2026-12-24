@@ -4,12 +4,14 @@
  *   WINDOW    Lists & settings: what was typed for one brand stays when the other is pressed, and Save saves both; the keyboard stays where it was
  *             put, goes back to the right button when the window shuts, and Tab stays inside
  *   STOCK     days of stock count the units in FC transfer everywhere, not only where FBA stands at exactly 0
+ *   RAISE     …but no advice to spend more does: a raise, "Scale up", "room to grow" and "turn back on" count only what is in FBA now, on every
+ *             page the same (the separate check of GitHub 79: a product at 0 in FBA with units in transfer was told to raise its bids)
  *   KEYBOARD  Product Performance's search box and Today's Change button keep the keyboard when the page is drawn again by itself
  * The sentence on a held-back search term: ads-target-safe-test.js. The night's list and the stock right, Today's headline: ads-night-test.js.
  * The same in a real browser: sellora-ads-small-fixes-chrome-test.js.
  *   node tests/ads-small-fixes-test.js */
 'use strict';
-const { app, settle, strip, press, STOCK, start, J } = require('./ads-today-test.js');
+const { app, settle, strip, press, STOCK, start, J, richer } = require('./ads-today-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 700) : '')); } };
 const same = (name, a, b) => ok(name, JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a) + ' instead of ' + JSON.stringify(b));
@@ -280,6 +282,62 @@ const two = () => ({ [SP]: clone(ONE), [CPC]: clone(TWO) });
     same('Product Performance, before the transfer is read: FBA alone (15 units at 2 a day)', J(C, `(s => [s.qty, s.fc, s.cover])(pxStockOf({ asins: ['A1', 'A2'] }))`), [15, 0, 7.5]);
     await C.run('pwFcLoad()');
     same('…with 600 of one size in transfer: 615 units, 307 days, so no "plan an FBA shipment now"', J(C, `(s => [s.qty, s.fc, s.cover])(pxStockOf({ asins: ['A1', 'A2'] }))`), [15, 600, 307.5]);
+    same('…but "could take more ad spend" counts the 15 in FBA alone: 7 days, under the 30 a raise needs', J(C, `pxStockOf({ asins: ['A1', 'A2'] }).raise`), 7.5);
+  }
+
+  console.log('\n== RAISE: advice to spend more counts only what is in FBA now ==');
+  {
+    const C = app();
+    same('the rule: FBA alone, whatever is in transfer; no pace or no stock read: not known', J(C, `[adsRaiseDays(5, 10), adsRaiseDays(0, 10), adsRaiseDays(400, 10), adsRaiseDays(5, 0), adsRaiseDays(null, 10)]`), [0.5, 0, 40, null, null]);
+  }
+  // one product (RUN-01, 10 a day) of the made-up account, whose campaign "SP - Runner - Winner" sells at 6% ACoS with a target of 30%: every page
+  // would raise it. The pace is known before the page opens, as on the live site.
+  const runner = async (fba, fc) => {
+    const store = clone(STOCK);
+    store['stock/SP'].m['RUN-01'] = fba;
+    store['stock/SP'].rsv = { 'RUN-01': [fc, 0] };
+    const C = app({ store, cache: richer() });
+    C.run(`ADSX.lines = a => ({ perDay: 10, tgt: null, be: null }); ADSX.paceFresh = () => {}; cpPace = () => ({ perDay: 10, tacos: 5, price: 20 });
+      $('paneToday').classList.remove('hide'); ensureToday();`);
+    await settle(200);
+    const M = `staModel('ALL', '30')`;
+    return {
+      keyword: J(C, `${M}.tgAll.filter(g => (g.kw || g.text) === 'winner runner').map(g => g.next)`).join(),                // Search Term Analysis, Worth scaling
+      group: J(C, `(${M}.agInfo.SP.get('a6') || { ln: {} }).ln.cover`),                            // what Placement's "no raise" reads
+      today: J(C, `TDY.T.list.filter(a => a.id === 'raise').map(a => a.n)`).join() || 'none',                                  // Today, "Raise bids"
+      overview: J(C, `((ADSH.read(['SP', 'CPC']).list.find(f => f.id === 'raise') || {}).full || []).map(r => r.name || r.cid)`).join() || 'none',
+      cxp: J(C, `cpRows().filter(r => r.sku === 'RUN-01' && r.cid === 'c6').map(r => [r.act, Math.round(r.cover), r.raise, r.why])`)[0],
+      low: J(C, `((ADSH.read(['SP', 'CPC']).list.find(f => f.id === 'low') || {}).full || []).map(r => r.sku)`).join() || 'none',
+    };
+  };
+  {
+    const R = await runner(9000, 0);
+    same('9,000 in FBA: raised on every page (the keyword, the ad group\'s 900 days, Today, the Overview, Campaign × product)', [R.keyword, R.group, R.today, R.overview, R.cxp[0]], ['raise', 900, '1', 'SP - Runner - Winner', 'Scale up']);
+    ok('…and Campaign × product says the days are FBA\'s', /900 days of stock in FBA\. Raise the budget or bids\.$/.test(R.cxp[3]), R.cxp[3]);
+  }
+  {
+    const R = await runner(0, 5000);
+    same('0 in FBA and 5,000 in FC transfer: no page raises it', [R.keyword, R.group, R.today, R.overview, R.cxp[0]], ['lowstock', 0, 'none', 'none', 'Keep']);
+    ok('…it is not out of stock and not "about to run out" either (500 days with the transfer), and Campaign × product says why there is no raise', R.low === 'none' && R.cxp[1] === 500 && /FBA stock is 0 now, but 5,000 units are in FC transfer and back within days\. No raise until it is\.$/.test(R.cxp[3]), [R.low, R.cxp]);
+  }
+  {
+    const R = await runner(1, 5000);
+    same('1 in FBA and 5,000 in transfer: the same as with 0, no page raises it', [R.keyword, R.group, R.today, R.overview, R.cxp[0]], ['lowstock', 0.1, 'none', 'none', 'Keep']);
+    ok('…and Campaign × product says so: the days in FBA, and the units on their way', R.cxp[1] === 500 && R.cxp[2] === 0.1 && /Only 0 days of stock in FBA now\. 5,000 more units are in FC transfer: no raise until they are there\.$/.test(R.cxp[3]), R.cxp);
+  }
+  {
+    const R = await runner(200, 5000);
+    same('200 in FBA (20 days) and 5,000 in transfer: under the 30 days a raise needs, held on every page', [R.keyword, R.group, R.today, R.overview, R.cxp[0]], ['lowstock', 20, 'none', 'none', 'Keep']);
+    const Q = await runner(400, 5000);
+    same('400 in FBA (40 days): a keyword\'s raise and the Overview\'s need 30 days and give it; "Scale up" needs 45 of FBA and waits', [Q.keyword, Q.group, Q.today, Q.overview, Q.cxp[0], /Only 40 days of stock in FBA now\./.test(Q.cxp[3])], ['raise', 40, '1', 'SP - Runner - Winner', 'Keep', true]);
+  }
+  {
+    // "worth turning back on": a paused ad that sold well, 5 in FBA and 600 on their way (10 a day)
+    const C = app();
+    C.run(`STS.where = 'fs'; STS.SP = { fallbackTgt: 16, fallbackBe: 40 }; STS.CPC = {}; cpPace = () => ({ perDay: 10, tacos: 5, price: 20 });
+      CP = { loaded: true, stock: { SP: { 'S-1': 5, 'S-2': 200 } }, rsv: { SP: { 'S-1': [600, 0] } }, costErr: '', base: null };
+      ST.ag = { SP: { rows: ['S-1', 'S-2'].map((sku, i) => ({ a: 'A' + i, sku, cid: 'c', ag: 'g', st: 'P', c: 50, sp: 20, s: 200, o: 9 })) }, CPC: {} };`);
+    same('Campaign × product, a paused ad: 5 in FBA with 600 on their way is not "worth turning back on"; 200 in FBA (20 days) is', J(C, `cpBase().map(r => cpVerdict(Object.assign({ tgt: 16, be: null }, r)).act)`), ['Not running', 'Paused but was working']);
   }
 
   console.log('\n== KEYBOARD: a page drawn again by itself ==');

@@ -976,7 +976,7 @@ function staModelBrand(b, M, rlOpen) {
       }
       const st = stock && x.sku && Object.prototype.hasOwnProperty.call(stock, x.sku) ? Number(stock[x.sku]) || 0 : null;
       if (st != null && ln && ln.perDay > 0) {
-        const cv = adsStockDays(st, cpFcOf(b, x.sku), ln.perDay);      // FBA and FC transfer together, as everywhere (ads-numbers.js)
+        const cv = adsRaiseDays(st, ln.perDay);      // what a raise may count on: FBA alone, never the units in FC transfer (ads-numbers.js)
         cover = cover == null ? cv : Math.min(cover, cv);
       }
     });
@@ -1765,12 +1765,12 @@ function staWords(b, M, mine, P, info, rlOpen, bAgg, o) {
  * Top right of Search Term Analysis and N-Gram Analysis, one set for both screens, kept for this visit only: parent product,
  * child product (SKU / ASIN) and campaign — searchable lists, several picks each (any of them inside a list, every list at
  * once) — built from the rows' own parents, asins and campaign IDs, titled from Listing Health where Sellora has the title;
- * and a stock chip (out of stock / under 15 days of FBA stock). A search term belongs to an ad group, so it shows under every
+ * and a stock chip (out of stock / under 15 days of stock, FBA and FC transfer together). A search term belongs to an ad group, so it shows under every
  * product in that ad group. A filter never changes a verdict (each is judged on the whole brand); it narrows what is shown:
  * the two cards, the boxes, the tables, the n-grams, Plan my moves and Export. By word and the n-grams are summed again
  * over the terms that pass (staView). */
 const STA_F = { par: new Set(), asin: new Set(), cp: new Set(), stock: '' };
-const STA_F_LOW = 15;   // "under 15 days" of FBA stock (out of stock included)
+const STA_F_LOW = 15;   // "under 15 days" of stock, FBA and FC transfer together (out of stock included)
 const STA_F_TIP = 'A search term belongs to an ad group, so it shows under every product in that ad group.';
 const STA_F_KINDS = [['par', 'Parent product', 'Parent'], ['asin', 'Child product (SKU / ASIN)', 'Child'], ['cp', 'Campaign', 'Campaign']];
 const staFOn = () => !!(STA_F.par.size || STA_F.asin.size || STA_F.cp.size || STA_F.stock);
@@ -2175,8 +2175,8 @@ function staPfBar(id, pg, M, brands) {
     return `<span class="sta-pfw"><button type="button" class="ghost sta-pfb${n ? ' on' : ''}" data-pf="${k}" aria-haspopup="dialog" aria-expanded="${open(k)}" title="${staEsc(STA_F_TIP)}">${t}`
       + `${n ? `<span class="sta-n">${staInt(n)}</span>` : ''}<span class="sta-pfc" aria-hidden="true">${open(k) ? '▴' : '▾'}</span></button>${open(k) ? staPfPop(k, M, brands) : ''}</span>`;
   }).join('')
-    + `<div class="seg sta-pfstock" role="group" aria-label="FBA stock">${sb('oos', 'Out of stock', 'Only ad groups advertising a product with no FBA stock and none in FC transfer')}`
-    + `${sb('low', 'Under 15 days', `Only ad groups advertising a product with under ${STA_F_LOW} days of FBA stock at its pace over the last four finished weeks (out of stock included)`)}</div>`;
+    + `<div class="seg sta-pfstock" role="group" aria-label="Stock">${sb('oos', 'Out of stock', 'Only ad groups advertising a product with no FBA stock and none in FC transfer')}`
+    + `${sb('low', 'Under 15 days', `Only ad groups advertising a product with under ${STA_F_LOW} days of stock, FBA and FC transfer together, at its pace over the last four finished weeks (out of stock included)`)}</div>`;
 }
 // A pick's name on its chip.
 function staFName(k, key) {
@@ -6131,12 +6131,15 @@ function cpVerdict(r) {
   const acos = r.s > 0 ? r.sp / r.s * 100 : null;
   const tgt = r.be != null ? r.be : r.tgt != null ? r.tgt : null;
   const tgtTxt = r.be != null ? `break-even ${Math.round(r.be)}%` : r.tgt != null ? `target ${Math.round(r.tgt)}%${r.tgtSrc === 'list' ? ' (Lists & settings)' : ''}` : 'no target';
+  // Advice to spend more ("worth turning back on", "Scale up") counts only what is in FBA now (r.raise; a row without it: its cover): units in FC
+  // transfer earn nothing more until they are there, with 1 unit in FBA as with none (ads-numbers.js adsRaiseDays).
+  const up = r.raise !== undefined ? r.raise : r.cover;
   // --- running at all? ---
   /* Not running today: nothing to cut. Only worth a word when it was working and the stock is there to sell. */
   if (r.st && r.st !== 'E' && r.st !== '?') {
     const where = (CP_STATE[r.st] || {}).t || 'Stopped';
     if (r.st !== 'A' && r.o >= 3 && acos != null && tgt > 0 && acos <= tgt && r.stock > 0
-      && (r.cover == null || r.cover >= CP_LOW_COVER)) {
+      && (up == null || up >= CP_LOW_COVER)) {
       return { v: 'watch', act: 'Paused but was working',
         why: `${where}. In the 30 days it made ${r.o} orders at ACoS ${Math.round(acos)}% (within the ${tgtTxt}) and ${r.stock.toLocaleString('en-US')} are in stock — worth turning back on.` };
     }
@@ -6145,6 +6148,7 @@ function cpVerdict(r) {
   // --- stock ---
   // Out of stock as on Inventory Guard, Today and the Overview: nothing in FBA and nothing in FC transfer (r.fc; null: not known).
   // At 0 with units in transfer the ad is judged like any other, on the days the transfer covers (cpBase), and never told to scale.
+  const onWay = r.stock > 0 && r.fc > 0 ? ` ${r.fc.toLocaleString('en-US')} more unit${r.fc === 1 ? ' is' : 's are'} in FC transfer: no raise until ${r.fc === 1 ? 'it is' : 'they are'} there.` : '';
   const inFc = r.stock === 0 && r.fc > 0 ? ` FBA stock is 0 now, but ${r.fc.toLocaleString('en-US')} unit${r.fc === 1 ? ' is' : 's are'} in FC transfer and back within days.` : '';
   if (r.stock === 0 && !inFc && r.sp > 0) {
     return { v: 'bad', act: 'Pause — no stock',
@@ -6179,13 +6183,13 @@ function cpVerdict(r) {
     return { v: 'bad', act: 'Lower bids',
       why: `ACoS ${Math.round(acos)}% is over the ${tgtTxt} — each ad sale costs more than it should.` };
   }
-  if (acos <= tgt * 0.7 && atgRoom(acos, r.brand, tgt) && r.o >= 3 && !inFc && r.cover != null && r.cover >= CP_SCALE_COVER) {
+  if (acos <= tgt * 0.7 && atgRoom(acos, r.brand, tgt) && r.o >= 3 && !inFc && up != null && up >= CP_SCALE_COVER) {
     return { v: 'good', act: 'Scale up',
-      why: `ACoS ${Math.round(acos)}% is well under the ${tgtTxt}, ${r.o} orders, ${Math.round(r.cover)} days of stock. Raise the budget or bids.` };
+      why: `ACoS ${Math.round(acos)}% is well under the ${tgtTxt}, ${r.o} orders, ${Math.round(up)} days of stock in FBA. Raise the budget or bids.` };
   }
   return { v: 'good', act: 'Keep', why: `ACoS ${Math.round(acos)}% is within the ${tgtTxt}.`
-    + (inFc ? inFc + ' No raise until it is.' : r.cover == null ? ' Stock cover is not known, so no advice to spend more.'
-      : r.cover < CP_SCALE_COVER ? ` Only ${Math.round(r.cover)} days of stock — hold here.` : '') };
+    + (inFc ? inFc + ' No raise until it is.' : up == null ? ' Stock cover is not known, so no advice to spend more.'
+      : up < CP_SCALE_COVER ? (onWay ? ` Only ${Math.round(up)} days of stock in FBA now.${onWay}` : ` Only ${Math.round(up)} days of stock — hold here.`) : '') };
 }
 
 /** Everything that does not change with the target ACoS, worked out once per load. */
@@ -6220,6 +6224,7 @@ function cpBase() {
         stock: st,
         fc,
         cover: st != null && pace && pace.perDay > 0 ? has / pace.perDay : null,
+        raise: st != null && pace ? adsRaiseDays(st, pace.perDay) : null,   // what "Scale up" may count on: FBA alone (ads-numbers.js)
         tacos: pace ? pace.tacos : null,
         be: cpBreakEven(x.a, pace && pace.price)
       };
@@ -6301,7 +6306,7 @@ function renderCp() {
     + '<th class="num" title="The ACoS at which an ad sale makes nothing: price less unit cost and fees, as a % of the price. '
       + 'Blank when the unit cost is not in Profit &amp; Margin.">Break-even</th>'
     + '<th class="num" title="FBA stock of this SKU that Amazon can sell now.">FBA stock</th>'
-    + '<th class="num" title="FBA stock ÷ units a day over the last four finished weeks of this ASIN.">Days of cover</th>'
+    + '<th class="num" title="FBA stock, with the units in FC transfer, ÷ units a day over the last four finished weeks of this ASIN.">Days of cover</th>'
     + '<th>Verdict</th><th>What to do</th>'
     + '</tr></thead>';
   // --- build table: the Ad status cell ---
@@ -6328,7 +6333,7 @@ function renderCp() {
     + `<td class="num">${r.c > 0 ? (r.o / r.c * 100).toFixed(1) + '%' : dash}</td>`
     + `<td class="num">${r.be != null ? Math.round(r.be) + '%' : dash}</td>`
     + `<td class="num"${staIsOut({ st: r.stock, fc: r.fc }) ? ' style="color:var(--bad-ink);font-weight:700"' : ''}>${r.stock != null ? r.stock.toLocaleString('en-US') : dash}`
-    + `${r.stock === 0 && r.fc > 0 ? `<br><small class="sta-dash">${r.fc.toLocaleString('en-US')} in FC transfer</small>` : ''}</td>`
+    + `${r.fc > 0 ? `<br><small class="sta-dash">${r.fc.toLocaleString('en-US')} in FC transfer</small>` : ''}</td>`
     + `<td class="num">${r.cover != null ? Math.round(r.cover) : dash}</td>`
     + `<td style="white-space:nowrap">${r.v ? `<span class="st ${TAG[r.v]}">${esc(r.act)}</span>` : `<span class="muted">${esc(r.act)}</span>`}</td>`
     + `<td style="min-width:260px;white-space:normal">${esc(r.why)}</td>`
@@ -6375,8 +6380,8 @@ function cpCsv() {
   };
   // --- header line, then one line per row ---
   const cols = ['Brand', 'Campaign', 'Ad group', 'ASIN', 'SKU', 'Parent', 'Ad status', 'Impressions', 'Clicks', 'Spend',
-    'Orders', 'Sales', 'ACoS %', 'Own sales', 'ACoS own %', 'TACoS (ASIN) %', 'Break-even ACoS %', 'FBA stock',
-    'Days of cover', 'Verdict', 'What to do'];
+    'Orders', 'Sales', 'ACoS %', 'Own sales', 'ACoS own %', 'TACoS (ASIN) %', 'Break-even ACoS %', 'FBA stock', 'In FC transfer',
+    'Days of cover (FBA + FC transfer)', 'Verdict', 'What to do'];
   const lines = [cols.map(cell).join(',')];
   CP_LAST.forEach(r => lines.push([
     r.brand, r.cn, r.agn, r.asin, r.sku, r.parent, (CP_STATE[r.st] || {}).t || '',
@@ -6387,6 +6392,7 @@ function cpCsv() {
     r.tacos != null ? Math.round(r.tacos) : '',
     r.be != null ? Math.round(r.be) : '',
     r.stock,
+    r.fc != null ? r.fc : '',
     r.cover != null ? Math.round(r.cover) : '',
     r.act, r.why].map(cell).join(',')));
   // --- download ---
@@ -6554,7 +6560,7 @@ function staXlCpCols(X) {
       ['Impressions', 'int', r => r.i], ['Clicks', 'int', r => r.c], ['Spend', 'money', r => r.sp], ['Orders', 'int', r => r.o], ['Sales', 'money', r => r.s],
       ['ACoS', 'pct', r => (r.s > 0 ? r.sp / r.s * 100 : null)], ['Own sales', 'money', r => r.os], ['Own orders', 'int', r => r.oo],
       ['ACoS (own)', 'pct', r => (r.os > 0 ? r.sp / r.os * 100 : null)], ['TACoS (ASIN)', 'pct', r => r.tacos], ['Conv.', 'pct', r => (r.c > 0 ? r.o / r.c * 100 : null)],
-      ['Break-even ACoS', 'pct', r => r.be], ['Target ACoS', 'pct', r => r.tgt], ['FBA stock', 'int', r => r.stock], ['In FC transfer', 'int', r => r.fc], ['Days of cover', 'num', r => r.cover],
+      ['Break-even ACoS', 'pct', r => r.be], ['Target ACoS', 'pct', r => r.tgt], ['FBA stock', 'int', r => r.stock], ['In FC transfer', 'int', r => r.fc], ['Days of cover (FBA + FC transfer)', 'num', r => r.cover],
       ['Verdict', 'text', r => r.act], ['What to do', 'text', r => r.why], ['Campaign ID', 'text', r => (r.cid ? String(r.cid) : null)], ['Ad group ID', 'text', r => (r.ag ? String(r.ag) : null)]]);
 }
 // The view on screen, in its own words (the sheet's name).
@@ -6585,7 +6591,7 @@ function staXlRows() {
 // The product, campaign and stock filters on (STA_F, one set for the three pages), as [label, value] pairs for a Summary.
 function staXlPf() {
   const out = STA_F_KINDS.filter(([k]) => STA_F[k].size).map(([k, t]) => [t, [...STA_F[k]].map(key => staFName(k, key)).join(', ')]);
-  if (STA_F.stock) out.push(['FBA stock', STA_F.stock === 'oos' ? 'out of stock' : `under ${STA_F_LOW} days`]);
+  if (STA_F.stock) out.push(['Stock', STA_F.stock === 'oos' ? 'out of stock' : `under ${STA_F_LOW} days (FBA + FC transfer)`]);
   return out;
 }
 // Each source's time for a Summary, from the load's record (ST.src): [name, its time (the oldest of its parts), or why none].
