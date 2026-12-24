@@ -27,6 +27,7 @@ import { MemoryLiveSnapshotStore, SupabaseLiveSnapshotStore, type LiveSnapshotSt
 import { MemoryReimbCopyStore, SupabaseReimbCopyStore, type ReimbCopyStore } from '../db/reimb-copy.ts';
 import { MemoryErpStockStore, SupabaseErpStockStore, type ErpStockStore } from '../db/erp-stock.ts';
 import { MemoryReplDocsStore, SupabaseReplDocsStore, type ReplDocsStore } from '../db/repl-docs.ts';
+import { MemoryPageDocsStore, SupabasePageDocsStore, type PageDocsStore } from '../db/page-docs.ts';
 import { MemoryDdCacheStore, SupabaseDdCacheStore, type DdCacheStore } from '../db/dd-cache.ts';
 import { MemoryLiveFiguresStore, SupabaseLiveFiguresStore, type LiveFiguresStore } from '../db/live-figures.ts';
 import { MemoryChangeLogStore, SupabaseChangeLogStore, type ChangeLogStore } from '../db/change-log.ts';
@@ -50,6 +51,7 @@ export interface DataStores {
   reimbCopy: ReimbCopyStore | null;    // sellora.reimb_uploads + reimb_cases (the page's Firestore data, copied once: 0008)
   erpStock: ErpStockStore | null;      // sellora.erp_stock (the ERP's stock per brand; only the ERP copy job writes: 0010)
   replDocs: ReplDocsStore | null;      // sellora.repl_docs() (the Replenish snapshot in core.fs_docs, read-only: 0020; the repl bridge)
+  pageDocs: PageDocsStore | null;      // core.fs_get / fs_list: the few saved documents the night's Advertising lists are made from, read-only (db/page-docs.ts)
   ddCache: DdCacheStore | null;        // sellora.dd_cache (what Sellora keeps of its DataDive reads, and hand-picked niches: 0011)
   liveFigures: LiveFiguresStore | null; // sellora.page_data() (Sellora-Backend's live figures, read only: Live vs Last Year)
   changeLog: ChangeLogStore | null;    // sellora.change_log (the listing change log people keep: 0012)
@@ -62,7 +64,7 @@ export function memoryStores(): DataStores {
     changes: new MemoryChangeStore(), catalog: new MemoryCatalogStore(), perms: new MemoryPermsStore(),
     aiCalls: new MemoryAiCallStore(), orders: new MemoryOrdersStore(), aiSaved: new MemoryAiSavedStore(),
     scratch: new MemoryScratchStore(), liveSnapshot: new MemoryLiveSnapshotStore(), reimbCopy: new MemoryReimbCopyStore(),
-    erpStock: new MemoryErpStockStore(), replDocs: new MemoryReplDocsStore(), ddCache: new MemoryDdCacheStore(),
+    erpStock: new MemoryErpStockStore(), replDocs: new MemoryReplDocsStore(), pageDocs: new MemoryPageDocsStore(), ddCache: new MemoryDdCacheStore(),
     liveFigures: new MemoryLiveFiguresStore(), changeLog: new MemoryChangeLogStore(),
   };
 }
@@ -72,7 +74,7 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
     return {
       cacheDocs: null, props: null, leases: null, files: null, listingChanges: null,
       jobLog: new MemoryJobRunLog(), changes: new MemoryChangeStore(), catalog: null, perms: null, aiCalls: null, orders: null, aiSaved: null,
-      scratch: null, liveSnapshot: null, reimbCopy: null, erpStock: null, replDocs: null, ddCache: null, liveFigures: null, changeLog: null,
+      scratch: null, liveSnapshot: null, reimbCopy: null, erpStock: null, replDocs: null, pageDocs: null, ddCache: null, liveFigures: null, changeLog: null,
     };
   }
   return {
@@ -81,7 +83,7 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
     jobLog: new SupabaseJobRunLog(db), changes: new SupabaseChangeStore(db), catalog: new SupabaseCatalogStore(db),
     perms: new SupabasePermsStore(db), aiCalls: new SupabaseAiCallStore(db), orders: new SupabaseOrdersStore(db),
     aiSaved: new SupabaseAiSavedStore(db), scratch: new SupabaseScratchStore(db), liveSnapshot: new SupabaseLiveSnapshotStore(db), reimbCopy: new SupabaseReimbCopyStore(db),
-    erpStock: new SupabaseErpStockStore(db), replDocs: new SupabaseReplDocsStore(db), ddCache: new SupabaseDdCacheStore(db),
+    erpStock: new SupabaseErpStockStore(db), replDocs: new SupabaseReplDocsStore(db), pageDocs: new SupabasePageDocsStore(db), ddCache: new SupabaseDdCacheStore(db),
     liveFigures: new SupabaseLiveFiguresStore(db), changeLog: new SupabaseChangeLogStore(db),
   };
 }

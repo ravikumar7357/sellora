@@ -33,6 +33,7 @@ owner to review through `.github/CODEOWNERS`.
 - The cache tabs the pages read but no `.gs` file writes (`stD14/60`, `tgtD14/60`, `plcD14/60`, `reimbPaid`,
   `reimbLedger`, `reimbInbound`): these are marked NEW. They are built here first (the three
   `reimb*` on 8 Dec, the six ads ones on 22 Dec 2026, by the ads job `windows`; and
-  `adBudgets` on 23 Dec 2026, by the ads job `budgets`).
+  `adBudgets` on 23 Dec 2026, by the ads job `budgets`; and `adTodayList`, `adReadyWords` on
+  24 Dec 2026, by the ads job `today`).
 - `public/prime-ads.json` (nothing refers to it) and the `soImpFile` dialog in `src/index.html` (it has no handler):
   retire them?

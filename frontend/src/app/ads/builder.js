@@ -250,6 +250,11 @@ async function ensureBuilder() {
   adsKit(() => applyBrandPicker('cbBrand'));
   Object.assign(CB, { link: null, ask: null });   // (a link that was never opened, or a question never answered, is not asked for by the next visit)
   cbFromHash(false);
+  if (!CB.ready && typeof niteLoad === 'function') {
+    cbNight();
+    if (!staHave() && !ST.loadErr) renderBuilder();
+    await niteAhead();                   // the night's words first, then the reports
+  }
   const load = staLoadSure();            // started first: the page then draws "loading", not the last failure's error
   if (!staHave()) renderBuilder();
   await load.catch(e => { ST.loadErr = String((e && e.message) || e); });
@@ -298,6 +303,8 @@ function renderBuilder() {
   staRlBadge();
   const tabs = n => { $('cbTabs').innerHTML = [['words', 'Words'], ['build', 'Build'], ['launched', 'Launched']].map(([k, t]) => `<button type="button" class="segbtn${CB.tab === k ? ' on' : ''}" data-cbtab="${k}" aria-pressed="${CB.tab === k}">${t}${k === 'launched' && n ? `<span class="sta-n" title="Words that can be blocked in the old campaigns">${staInt(n)}</span>` : ''}</button>`).join(''); };
   tabs(0);
+  if (!CB.ready && (STA_SURE || STA_LOADING || !ST.loadErr) && cbNightDraw()) return;
+  if (CB_NIGHT_ON) { CB_NIGHT_ON = false; niteHold($('paneCbuild')); }
   if (!staHave()) {
     const busy = STA_SURE || STA_LOADING || !ST.loadErr;
     ['cbBoxes', 'cbTablePg', 'cbMsg'].forEach(id => { $(id).innerHTML = ''; });
@@ -318,6 +325,34 @@ function renderBuilder() {
   if (CB.tab === 'build') { cbReadMore(); cbBuildDraw(); } else if (CB.tab === 'launched') lndDraw(M); else cbWordsDraw(M, words);
   if (CB.b && !CB.link && !CB.b.own) CB.b.win = CB.win;   // the days the build on screen counts (own: its own, while the Words tab shows a link's words in others)
   if (!CB.link && !(CB.ask && CB.tab === 'build')) adsKit(() => pkHashSet('cbuild', cbQuery()));   // (a link still to be opened stays in the address)
+}
+/* THE NIGHT'S WORDS (night-list.js), while the figures are read: the boxes and Ready to launch as the server made them last night, less the words a launch or the
+ * review list has by now. To look at: ticks and Build come with the figures, a moment later, and so does a start bid that hangs on a unit cost
+ * (no target is known until then). The other boxes list their words then too. */
+let CB_NIGHT = false;      // the night's words and the review list are in
+let CB_NIGHT_ON = false;   // … and stand on the screen
+function cbNight() {
+  const list = async () => { for (let i = 0; i < 60 && !ST_RL.stamp; i++) await new Promise(r => setTimeout(r, 200)); };   // (the load reads it, beside the reports)
+  Promise.all([niteLoad('words'), atgLoad(), list()]).then(() => { CB_NIGHT = !!ST_RL.stamp; if (CB_NIGHT && !CB.ready && cbOpen()) renderBuilder(); });
+}
+function cbNightDraw() {
+  const bs = cbBrands(), N = CB_NIGHT && atgReady() && CB.tab === 'words' && CB.win === '30' ? niteWords(bs, cbTaken(ST_RL.items)) : null;
+  if (!N) return false;
+  CB_NIGHT_ON = true;
+  // the product picked in the address has no ready word: it stays picked, with none (whether there is such a product, the figures say)
+  if (CB.pf && !N.M.prods.some(p => p.key === CB.pf)) N.M.prods.push({ key: CB.pf, brand: CB.pf.split('|')[0], pk: CB.pf.slice(CB.pf.indexOf('|') + 1), n: 0 });
+  adsKit(() => adsLoadOff('cbuild'));
+  $('cbMsg').textContent = `Reading last night's figures… These are the words of ${mkDay(N.when)}, ${new Date(N.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
+  $('cbBoxes').innerHTML = cbBoxesHtml(N.B, N.all);
+  $('cbTools').classList.remove('hide');
+  $('cbMore').classList.toggle('hide', !CB.more);
+  $('cbAgain').classList.add('hide');
+  if (CB.box === 'ready') {
+    cbWordsDraw(N.M, N.words);
+    if (N.words.some(w => w.tgt === Infinity)) $('cbBody').innerHTML = $('cbBody').innerHTML.replace(/(data-l="Start bid">)\$0\.00</g, '$1…<');      // (no bid is ever 0: it is not known yet)
+    $('cbBody').querySelectorAll('[data-cbgo], [data-cbtick], [data-cball]').forEach(x => { x.disabled = true; });
+  } else { $('cbBody').innerHTML = pkLoading('Loading the search terms and keywords…'); $('cbTablePg').innerHTML = ''; }
+  return true;
 }
 function cbBoxesHtml(B, all) {
   return `<div class="adx-boxes cb-boxes">${CB_BOXES.map(([k, t, sub, tip]) => {
@@ -386,7 +421,7 @@ function cbWordsDraw(M, words) {
 function cbRuleTxt(words) {
   if (CB.box !== 'ready') return cbEsc(CB_BOXES.find(b => b[0] === CB.box)[3]) + ' At least one order.';
   const t = [...new Set(words.filter(w => !w.why).map(w => w.tgt))];
-  return `${CBC.ORDERS} orders, ${CBC.CLICKS} clicks, ACoS ${t.length === 1 ? `${t[0]}% or less` : t.length ? 'at or under each product\'s target' : `${CBC.TGT}% or less`}, in season, no exact keyword running.`;
+  return `${CBC.ORDERS} orders, ${CBC.CLICKS} clicks, ACoS ${t.length === 1 && Number.isFinite(t[0]) ? `${t[0]}% or less` : t.length ? 'at or under each product\'s target' : `${CBC.TGT}% or less`}, in season, no exact keyword running.`;
 }
 // The words ticked, by product: a build is always one product.
 function cbSelHtml(M) {

@@ -19,7 +19,7 @@
  * SNOOZED AND DISMISSED (ads-marks.js). A whole action is put away per brand: snoozed, it is gone until its day; dismissed, the rows it
  * had then are gone, and it comes back when it has new ones. A single suggestion put away on Search Term Analysis or Inventory
  * Guard also leaves the action it is part of. The count and the money are always those of the rows left.
- * Main functions: tdyRowsOf, tdyBuild, tdyStake, tdyBrief (the list as it is saved for the menu's count). */
+ * Main functions: tdyRowsOf, tdyBuild, tdyStake, tdyBrief (the list as it is saved for the menu's count), tdyBriefLeft (less what was put away since). */
 
 const TDY_MAX = 15;      // actions at most (the plan: "up to 15 actions")
 const TDY_FIRST = 3;     // the ones shown as cards
@@ -101,6 +101,8 @@ function tdyRowsOf(found) {
   return out;
 }
 
+// The order of two actions: the money being lost, what can grow, the ones without money; the most first.
+const tdyRank = (p, q, i, j) => { const r = k => ({ waste: 0, gain: 1, plain: 2 })[TDY_KINDS[k].kind]; return r(i) - r(j) || q.v - p.v || TDY_ORDER.indexOf(i) - TDY_ORDER.indexOf(j); };
 // Each campaign counted once: the largest of the actions' money in it, added up (ads-health.js stakeOf over the rows left).
 function tdyStake(acts) {
   const best = {};
@@ -138,21 +140,38 @@ function tdyBuild(R, o) {
     });
     if (!rows.length) return;
     rows = rows.slice().sort((p, q) => (id === 'low' ? (p.days || 0) - (q.days || 0) : (q.v || 0) - (p.v || 0)));
-    const sum = o.money && o.money[id] ? o.money[id](rows) : rows.reduce((t, r) => t + (r.v || 0), 0);
-    const oos = (R.oos || []).slice().sort((p, q) => q.v - p.v)[0] || rows[0];
-    const X = { rows, top: rows[0], W: o.words([...new Set(rows.map(r => r.b))]), fcNo: rows.some(r => r.d && r.d.fcNo), oos: id === 'oosSpend' && oos ? oos.n : '', prov: rows.filter(r => r.prov).length };
-    list.push({ id, K, g: K.g, rows, n: rows.length, v: sum, brands: [...new Set(rows.map(r => r.b))], title: K.t(rows.length), tags: K.tags(X) });
+    const brandsOf = rs => [...new Set(rs.map(r => r.b))], brands = brandsOf(rows);
+    const line = rs => {
+      const oos = (R.oos || []).slice().sort((p, q) => q.v - p.v)[0] || rs[0];
+      const X = { rows: rs, top: rs[0], W: o.words(brandsOf(rs)), fcNo: rs.some(r => r.d && r.d.fcNo), oos: id === 'oosSpend' && oos ? oos.n : '', prov: rs.filter(r => r.prov).length };
+      return { n: rs.length, v: o.money && o.money[id] ? o.money[id](rs) : rs.reduce((t, r) => t + (r.v || 0), 0), tags: K.tags(X) };
+    };
+    // by: an action of both brands, as it is for each of them alone (what is left of a kept list when one is put away)
+    list.push(Object.assign({ id, K, g: K.g, rows, brands, title: K.t(rows.length), by: brands.length > 1 ? brands.map(b => Object.assign({ b }, line(rows.filter(r => r.b === b)))) : null }, line(rows)));
   });
-  const rank = a => ({ waste: 0, gain: 1, plain: 2 })[a.K.kind];
-  list.sort((p, q) => rank(p) - rank(q) || q.v - p.v || TDY_ORDER.indexOf(p.id) - TDY_ORDER.indexOf(q.id));
+  list.sort((p, q) => tdyRank(p, q, p.id, q.id));
   return { list: list.slice(0, TDY_MAX), away, stake: tdyStake(list) };
 }
 
 /* ---------- the list as it is kept for everybody (history/adstoday) ----------
  * Only what the page's first look and the menu's count need: per action i its id, n its count, v its money, b the brands in it,
- * t its tags. */
-const tdyBrief = T => T.list.map(a => ({ i: a.id, n: a.n, v: Math.round(a.v), b: a.brands.join(','), t: a.tags.map(x => x.join('~')).join('|') }));
-// The saved list, less what was put away since it was made: an action goes when every brand in it is.
+ * t its tags; p, for one of both brands: [brand, n, v, t] of each alone. */
+const tdyTagTxt = tags => tags.map(x => x.join('~')).join('|');
+const tdyBrief = T => T.list.map(a => Object.assign({ i: a.id, n: a.n, v: Math.round(a.v), b: a.brands.join(','), t: tdyTagTxt(a.tags) }, a.by ? { p: a.by.map(y => [y.b, y.n, Math.round(y.v), tdyTagTxt(y.tags)]) } : null));
+// The saved list, less what was put away since it was made: an action goes when every brand in it is; put away for one of two, what the
+// other has in it is left.
 function tdyBriefLeft(brief, at, mark) {
-  return (brief || []).filter(x => x && TDY_KINDS[x.i] && String(x.b || '').split(',').some(b => { const m = mark('today', b + '|' + x.i); return !(m && m[1] > at); }));
+  let cut = false;
+  const out = (brief || []).filter(x => x && TDY_KINDS[x.i]).map(x => {
+    const bs = String(x.b || '').split(','), left = bs.filter(b => { const m = mark('today', b + '|' + x.i); return !(m && m[1] > at); });
+    if (left.length === bs.length || !left.length) return left.length ? x : null;
+    const y = left.length === 1 && Array.isArray(x.p) ? x.p.find(z => Array.isArray(z) && z[0] === left[0]) : null;
+    if (!y || !(y[1] > 0) || !Number.isFinite(y[2])) return x;      // (a list from before the two were kept apart)
+    cut = true;
+    return { i: x.i, n: y[1], v: y[2], b: y[0], t: String(y[3] || '') };
+  }).filter(Boolean);
+  return cut ? out.sort((p, q) => tdyRank(p, q, p.i, q.i)) : out;
 }
+// The money at stake of a saved list, less what was put away: not known (0, so the headline leaves it out) once one of the actions it adds up
+// was, since it counts each campaign once over all of them.
+const tdyStakeLeft = (kept, mark) => ((kept.list || []).some(x => x && TDY_KINDS[x.i] && TDY_KINDS[x.i].stake && String(x.b || '').split(',').some(b => { const m = mark('today', b + '|' + x.i); return !!m && m[1] > kept.when; })) ? 0 : kept.stake);
