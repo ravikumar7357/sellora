@@ -1173,7 +1173,7 @@ const ADSX = (() => {
       return s ? Object.assign({ sku: p.sku }, s) : null;
     }).filter(Boolean);
     if (!list.length) return null;
-    const rank = s => (s.st <= 0 ? -1 : s.days == null ? 1e9 : s.days);
+    const rank = s => (s.st <= 0 && !(s.fc > 0) ? -1 : s.days == null ? 1e9 : s.days);
     list.sort((p, q) => rank(p) - rank(q));
     return Object.assign({ n: list.length }, list[0]);
   }
@@ -1183,7 +1183,7 @@ const ADSX = (() => {
   function stockChip(r) {
     const s = campStock(r);
     if (!s) return '';
-    const tip = `FBA stock of ${s.sku}: ${s.st.toLocaleString('en-US')} units${s.days != null ? `, about ${Math.floor(s.days)} days at its pace over the last four finished weeks` : ''}`
+    const tip = `FBA stock of ${s.sku}: ${s.st.toLocaleString('en-US')} units${s.fc > 0 ? ` and ${s.fc.toLocaleString('en-US')} in FC transfer` : ''}${s.days != null ? `, about ${Math.floor(s.days)} days at its pace over the last four finished weeks` : ''}`
       + (s.n > 1 ? ` — the tightest of the ${s.n} products it sells` : '');
     return `<span class="adx-stk ${tintOf(s)}" title="${esc(tip)}">${esc(stockWords(s))}</span>`;
   }
@@ -1195,7 +1195,7 @@ const ADSX = (() => {
     const rows = r.prods.slice(0, 60).map(p => {
       const s = p.sku ? stockOf(r.brand, p.sku, p.a) : null, t = s ? tintOf(s) : '';
       const cells = [esc(p.sku || '—'), p.a && typeof pkAsinLink === 'function' ? pkAsinLink(p.a) : esc(p.a || '—'), stTxt(p.st), dollars(p.sp), dollars(p.s), Math.round(p.o).toLocaleString('en-US'),
-        p.s > 0 ? (p.sp / p.s * 100).toFixed(1) + '%' : '—', s ? s.st.toLocaleString('en-US') : '—', s && s.st <= 0 ? '0' : s && s.days != null ? String(Math.max(1, Math.floor(s.days))) : '—'];
+        p.s > 0 ? (p.sp / p.s * 100).toFixed(1) + '%' : '—', s ? s.st.toLocaleString('en-US') : '—', s && s.st <= 0 && !(s.fc > 0) ? '0' : s && s.days != null ? String(Math.max(1, Math.floor(s.days))) : '—'];
       return `<tr${t ? ` class="${t}"` : ''}>` + cells.map((v, j) => `<td${num.has(j) ? ' class="num"' : ''}>${v}</td>`).join('') + '</tr>';
     }).join('');
     const more = r.prods.length > 60 ? `<div class="adh-evmore">and ${r.prods.length - 60} more products</div>` : '';
@@ -1204,7 +1204,7 @@ const ADSX = (() => {
   }
   // The key to the stock tints, under a table that uses them.
   const STOCK_KEY = '<div class="adh-tkey"><span><i class="adh-k0"></i>Out of stock</span><span><i class="adh-k7"></i>Under 7 days</span>'
-    + '<span><i class="adh-k15"></i>Under 15 days</span><span class="adh-tkn">days of FBA stock at each product\'s pace over the last four finished weeks</span></div>';
+    + '<span><i class="adh-k15"></i>Under 15 days</span><span class="adh-tkn">days of stock (FBA, with the units in FC transfer) at each product\'s pace over the last four finished weeks</span></div>';
   // Narrow Campaign performance to some campaigns (from Recommendation), scroll to it and light them up; one campaign opens.
   function focus(keys, label) {
     CAMP.only = { keys: new Set(keys), t: label || 'Recommendation' };

@@ -213,6 +213,34 @@ let H = null;
     }
   });
 
+  // 24 Dec 2026, the night check's P: something that adds to the money at stake was put away since the night. The night's headline then has no
+  // money (it is not known until the figures are in), and on a phone the money came on a second line and pushed every row down by 33 px.
+  await part('PHONE: the money at stake comes with the figures, and no row moves', async () => {
+    await go('today');
+    await live();
+    const id = await Hm(`(TDY.T.list.find(a => a.K.stake && a.brands.length === 2) || TDY.T.list.find(a => a.K.stake) || {}).id || ''`);
+    await click(`#tdyMain [data-tdyoff="snooze"][data-id="${id}"]`);
+    await until(`!document.querySelector('#tdyMain [data-tdy="${id}"]')`, 8000, 'the line gone');
+    await sleep(400);
+    const marks = await ev(`JSON.stringify(window.__FB.STORE.get('history/adsmarks'))`).then(JSON.parse);
+    for (const [w, th] of [[390, 'light'], [360, 'light'], [390, 'dark'], [1440, 'light']]) {
+      await size(w, w > 500 ? 900 : 844, w <= 500);
+      await go('today', { 'history/adsmarks': marks });
+      if (th === 'dark') await theme('dark');
+      await until(`!!document.querySelector('#tdyMain [data-tdyn]')`, 15000, 'the night\'s list');
+      await still();
+      const a = await see(), s = await st(), q = await pale('#tdyMain .tdy-head');
+      if (w === 390) await shot(`today-night-put-away-390-${th}`, true);
+      await live();
+      await still();
+      const b = await see();
+      if (w === 390) await shot(`today-night-put-away-390-${th}-after`, true);
+      ok(`${w} px, ${th}: the night's headline keeps the money's place ("… at stake") and can be read`, s === 'loading' && !!id && /to do\s*·\s*… at stake$/.test(a.head.trim()) && !q.length && await wide() <= 1, [s, id, a.head, q]);
+      ok(`${w} px, ${th}: the money comes with the figures and no row moves`, /\$[\d,]+ at stake$/.test(b.head.trim()) && a.lines.length > 0 && Math.abs(b.top - a.top) <= 4, [a.head, b.head, a.top, b.top]);
+    }
+    await size(1440, 900);
+  });
+
   await part('OFF: as before', async () => {
     const odd = f => { const g = clone({ adTodayList: N.today, adReadyWords: N.words }); f(g.adTodayList); f(g.adReadyWords); return g; };
     for (const [name, g] of [['nothing saved (the switch is off)', {}], ['two days old', odd(x => { x.when -= 48 * 3600e3; })], ['made for other targets', odd(x => { x.tg = '1|10-12|10-12'; })], ['made by another version of the page', odd(x => { x.v = '0'; })]]) {
