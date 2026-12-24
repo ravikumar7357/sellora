@@ -14,7 +14,7 @@
  *   every file starts with a "FILE:" comment and every group with a "GROUP:" heading; a banner goes before <title>.
  *
  * What this build adds (and --plain leaves out): ONE classic <script> just before </head> holding config/backend.js (which
- * backend answers each route) and runtime/backend-switch.js (sends a route to that backend). With every route on
+ * backend answers each route), runtime/backend-switch.js (sends a route to that backend) and the page's version for the night's lists. With every route on
  * "apps-script" — the default — the switch passes every request through untouched, so the page works exactly as today.
  * It also writes the page's few "/…" addresses without the leading "/" (ROOT_PATHS below), so they work under /sellora/.
  * And it lays Sellora's PPC layout over the Advertising pages (runtime/ppc-layout.css + .js, just before the switch; see
@@ -24,6 +24,7 @@
  * "@meera/" entries, and .ts files. */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { nightVersion } = require('./night-version.js');
 
 const FRONT = path.join(__dirname, '..');
 const SRC = path.join(FRONT, 'src'), PUB = path.join(FRONT, 'public', 'index.html');
@@ -84,7 +85,8 @@ function switchScript(front = FRONT) {
   const cfg = fs.readFileSync(path.join(front, 'config', 'backend.js'), 'utf8');
   const run = fs.readFileSync(path.join(front, 'runtime', 'backend-switch.js'), 'utf8');
   if (/<\/script/i.test(cfg + run)) throw new Error('config/backend.js or runtime/backend-switch.js contains "</script"');
-  return `<script>/* Sellora backend switch: frontend/config/backend.js + runtime/backend-switch.js */\n${cfg}\n${run}</script>\n`;
+  // and the version of the page's code, for the lists the server makes with it at night (night-version.js, src/app/ads/night-list.js)
+  return `<script>/* Sellora backend switch: frontend/config/backend.js + runtime/backend-switch.js */\n${cfg}\n${run}\nwindow.SELLORA_NIGHT_V = '${nightVersion(front)}';\n</script>\n`;
 }
 
 /* SELLORA'S PPC LAYOUT (not with --plain): the Advertising pages' layout — one slim filter bar, the filters and help in
