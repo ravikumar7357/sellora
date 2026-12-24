@@ -659,5 +659,13 @@ project's folder.
 Vishesh runs every migration in the Supabase SQL editor, in number order (each is safe to run twice). 0007 (batch 10)
 makes the test picture bucket `listing-images-test`.
 
+**0021 waits for switch day** ("Live vs Last Year" above). A later number does not need it: run 0022 and 0023 without it.
+
+**A login that can only read** (0023, `sellora_reader`): for looking things up and checking figures by hand. It reads every
+table of the schema `sellora`, changes nothing, and sees no other schema's tables. Only Vishesh sets its password, in
+Supabase; it is never in a file, a log or a message. How to set it, how to sign in and how to take the login out again are
+at the top and the end of the file. When the file has run, it shows a small table: what the login can read and change, next
+to what it should say.
+
 Run `supabase/migrations/0001_foundation.sql` in the Supabase SQL editor. It can be run again safely, and it does not
 touch Sellora-Backend's tables. Backups use Supabase's own, plus the nightly Drive backup that runs today.
