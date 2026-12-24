@@ -245,7 +245,7 @@ test('a brand that gave up (its All Listings report failed 3 times): lastFull na
   const meta = t.gsTab('lmMeta');
   same([meta.lastFull.brands, meta.lastFull.gaveUp, meta.parts.listings.CPC, meta.counts.CPC, meta.readAt.CPC], [['SP'], ['CPC'], before.parts.listings.CPC, before.counts.CPC, before.readAt.CPC]);
   same(t.ourAlerts, ['ListingMatch: The full listing pass could not read CPC (All Listings report failed 3 times). The cache keeps the last good data.']);
-  same(t.t.services.mail.sentCount.sent, 0);
+  same(t.t.services.jobMail.sentCount.sent, 0);
 });
 
 test('a side run writes side_ names only, never Apps Script\'s; with no lmMeta of its own it reads the last pass\'s records from Apps Script\'s (mirrored) copies, as the .gs reads its own', async () => {

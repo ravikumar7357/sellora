@@ -41,6 +41,7 @@ test('compose: two services, no published port, on the external edge network, th
   for (const [k, v] of [['AMAZON_WRITES', '"0"'], ['MAIL_OUT', '"0"'], ['TIMERS', '"1"'], ['NODE_ENV', 'production']]) {
     assert.match(be, new RegExp('^ {6}' + k + ': ' + v + '$', 'm'), k + ' is forced to ' + v);
   }
+  assert.match(be, /^ {6}JOB_MAILS: "\$\{JOB_MAILS:-0\}"$/m, 'mails about failed jobs: a switch of its own, off unless .env says 1');
   for (const [s, mem] of [[be, '1g'], [fe, '128m']]) {
     assert.match(s, /read_only: true/);
     assert.match(s, /- no-new-privileges:true/);
