@@ -9,6 +9,8 @@
  *      wrong → as Code.gs   4. writerOf(idToken): logged as Code.gs logs it ("POST <action> by <email>");
  *      REQUIRE_SIGNIN = 1 refuses a write with no signed-in person   5. idToken removed from the body   6. the route →
  *      handler, "Unknown POST action." or 501.
+ * A ROUTE THAT NEEDS A RIGHT OF ITS OWN ("Apply at Amazon": core/auth/route-rights.ts) is refused to anyone without it, before
+ * the route is even looked for, GET or POST.
  * AUTH_PROVIDER=none (a PC only, docs/providers.md): every POST is refused first, with SAVING_OFF; GETs are unchanged.
  * Like Code.gs every answer is HTTP 200 with ok:true/false — except 501 for a route not ported yet. A handler that throws
  * answers { ok:false, error } cut to 300 characters (GET) / 400 (POST), as Code.gs does.
@@ -20,6 +22,7 @@ import type { Writer } from '../auth/writer-of.ts';
 import { NOT_PORTED_BODY, errorBody, statusOf } from '../lib/errors.ts';
 import { isPrepared, prepared, sendWithEtag } from '../http/fast.ts';
 import { SAVING_OFF } from '../auth/who-is.ts';
+import { rightRefusal } from '../auth/route-rights.ts';
 import { hideSecrets } from '../lib/logger.ts';
 import type { Registry } from './registry.ts';
 import type { Services } from '../services.ts';
@@ -48,8 +51,10 @@ export async function door(app: FastifyInstance, deps: DoorDeps): Promise<void> 
   app.addContentTypeParser(['text/plain', 'application/json'], { parseAs: 'string', bodyLimit: 16 * 1024 * 1024 },
     (_req, body, done) => done(null, body));
 
-  const answer = async (reply: FastifyReply, route: string, run: () => Promise<unknown>, max: number, req?: FastifyRequest) => {
+  const answer = async (reply: FastifyReply, route: string, who: Writer | null, run: () => Promise<unknown>, max: number, req?: FastifyRequest) => {
     reply.header('x-sellora-route', route);
+    const no = await rightRefusal(route, who, services.rights);
+    if (no) return reply.code(200).send({ ok: false, error: no });
     const h = registry.find(route);
     if (!h) return reply.code(501).send(NOT_PORTED_BODY);
     try {
@@ -70,7 +75,7 @@ export async function door(app: FastifyInstance, deps: DoorDeps): Promise<void> 
     const route = routeKeyGet(q);
     if ((DEBUG_ROUTES as readonly string[]).includes(route) && config.DEBUG_ROUTES !== '1')
       return reply.send({ ok: false, error: 'Diagnostic routes are switched off (Script Property DEBUG_ROUTES).' });
-    return answer(reply, route, () => registry.find(route)!.handle({ route, query: q, body: {}, who: null, config, log: req.log, services }), 300, req);
+    return answer(reply, route, null, () => registry.find(route)!.handle({ route, query: q, body: {}, who: null, config, log: req.log, services }), 300, req);
   };
 
   const onPost = async (req: FastifyRequest, reply: FastifyReply) => {
@@ -88,7 +93,7 @@ export async function door(app: FastifyInstance, deps: DoorDeps): Promise<void> 
     const body: Record<string, unknown> = typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
     if (q.creator === 'order' && !q.route) {
       const route = 'POST ?creator=order';
-      return answer(reply, route, () => registry.find(route)!.handle({ route, query: q, body, who: null, config, log: req.log, services }), 400);
+      return answer(reply, route, null, () => registry.find(route)!.handle({ route, query: q, body, who: null, config, log: req.log, services }), 400);
     }
     const wkey = config.WRITE_KEY ?? config.API_KEY;
     if (!wkey) return reply.send({ ok: false, error: 'WRITE_KEY / API_KEY is not set on the backend.' });
@@ -101,7 +106,7 @@ export async function door(app: FastifyInstance, deps: DoorDeps): Promise<void> 
       return reply.send({ ok: false, error: 'Sign in again before saving — the backend could not confirm who you are (' + who.why + ').' });
     delete body.idToken;
     if (route === 'POST unknown') return reply.send({ ok: false, error: 'Unknown POST action.' });
-    return answer(reply, route, () => registry.find(route)!.handle({ route, query: q, body, who, config, log: req.log, services }), 400);
+    return answer(reply, route, who, () => registry.find(route)!.handle({ route, query: q, body, who, config, log: req.log, services }), 400);
   };
 
   for (const p of PATHS) {
