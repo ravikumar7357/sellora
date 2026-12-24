@@ -22,6 +22,8 @@
  * load on, over the two above (e.g. stock/SP, config/adsApply, or perms/tester@example.com for an account that is not admin).
  * MODE.wait = q => ms (optional): how long the stand-in backend takes over a call (to see a page while it loads). In the page,
  * window.__FB.wait = ms does the same for the in-memory Firestore's reads.
+ * MODE.readMs, MODE.saveMs = ms (optional): the same from the next page load on, for the in-memory Firestore's reads and for its saves (window.__FB.saveWait in
+ * the page). window.__FB.writes: every save asked for; window.__FB.saved: every setDoc that is over. dialogs (of start()): every browser question that opened.
  * MODE.answer = q => object (optional): the stand-in backend's own answer to a call, e.g. a route it does not know (undefined: as usual).
  * window.__FB.reads: every document the page read ('audit/weekly') and every whole collection ('weeklyrows/*'), in order.
  * window.__FB_REFUSE = path => bool (optional, off by default; set it before the page loads with Page.addScriptToEvaluateOnNewDocument, or
@@ -175,7 +177,7 @@ function backend(q) {
 const fbModule = () => `// Firebase stand-in: one admin account, Firestore in memory (config/api → this server's /exec)
 const USER = { email: 'tester@example.com', emailVerified: true, uid: 't1', getIdToken: async () => 'tok' };
 const STORE = new Map(Object.entries(Object.assign({ 'perms/tester@example.com': { admin: true }, 'config/api': { url: location.origin + '/exec', key: 'k', writeKey: '' } }, ${JSON.stringify(MODE.store || {})})));
-window.__FB = { STORE, writes: [], reads: [], wait: 0 };
+window.__FB = { STORE, writes: [], saved: [], reads: [], wait: ${Number(MODE.readMs) || 0}, saveWait: ${Number(MODE.saveMs) || 0} };
 const LISTS = ${MODE.lists === true};
 const late = async () => { if (window.__FB.wait) await new Promise(r => setTimeout(r, window.__FB.wait)); };
 const snapOf = (path, v) => ({ id: String(path).split('/').pop(), ref: { path }, exists: () => v !== undefined, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))), get: k => (v || {})[k] });
@@ -192,7 +194,7 @@ export const doc = (db, ...parts) => ({ path: parts.join('/'), id: parts[parts.l
 export const collection = (db, ...parts) => ({ path: parts.join('/') });
 const refused = p => { if (typeof window.__FB_REFUSE === 'function' && window.__FB_REFUSE(p)) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); };
 export const getDoc = async ref => { window.__FB.reads.push(ref.path); await late(); refused(ref.path); return snapOf(ref.path, STORE.get(ref.path)); };
-export const setDoc = async (ref, v, o) => { window.__FB.writes.push(ref.path); STORE.set(ref.path, o && o.merge ? Object.assign({}, STORE.get(ref.path), v) : v); };
+export const setDoc = async (ref, v, o) => { window.__FB.writes.push(ref.path); if (window.__FB.saveWait) { v = JSON.parse(JSON.stringify(v)); await new Promise(r => setTimeout(r, window.__FB.saveWait)); } STORE.set(ref.path, o && o.merge ? Object.assign({}, STORE.get(ref.path), v) : v); window.__FB.saved.push(ref.path); };
 export const updateDoc = async (ref, v) => { window.__FB.writes.push(ref.path); STORE.set(ref.path, Object.assign({}, STORE.get(ref.path), v)); };
 export const deleteDoc = async ref => { window.__FB.writes.push('delete ' + ref.path); STORE.delete(ref.path); };
 export const addDoc = async (col, v) => { const p = col.path + '/x' + Math.random().toString(36).slice(2, 8); STORE.set(p, v); window.__FB.writes.push(p); return { id: p.split('/').pop(), path: p }; };
@@ -325,13 +327,14 @@ async function start(o = {}) {
   ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.addEventListener('open', r); ws.addEventListener('error', j); });
   let id = 0;
-  const wait = new Map(), errs = [], blocked = [];
+  const wait = new Map(), errs = [], blocked = [], dialogs = [];
   const send = (method, params) => new Promise(r => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
   ws.addEventListener('message', m => {
     const x = JSON.parse(m.data);
     if (x.id && wait.has(x.id)) { wait.get(x.id)(x); wait.delete(x.id); return; }
     if (x.method === 'Runtime.exceptionThrown') errs.push('EXCEPTION ' + ((x.params.exceptionDetails.exception || {}).description || x.params.exceptionDetails.text));
     if (x.method === 'Runtime.consoleAPICalled' && x.params.type === 'error') errs.push('console.error ' + x.params.args.map(a => a.value || a.description || '').join(' '));
+    if (x.method === 'Page.javascriptDialogOpening') dialogs.push(x.params);
     if (x.method === 'Fetch.requestPaused') {
       const u = x.params.request.url;
       if (u.startsWith(BASE) || o.outside) send('Fetch.continueRequest', { requestId: x.params.requestId });
@@ -412,7 +415,7 @@ async function start(o = {}) {
   await send('Browser.setDownloadBehavior', { behavior: 'deny' });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   await size(1440, 900);
-  return { BASE, OUT, LAYOUT, LOG, MODE, errs, blocked, send, ev, Hm, until, txt, settle, box, click, key, shot, size, theme, fresh, signedIn, open, measure, stop };
+  return { BASE, OUT, LAYOUT, LOG, MODE, errs, blocked, dialogs, send, ev, Hm, until, txt, settle, box, click, key, shot, size, theme, fresh, signedIn, open, measure, stop };
 }
 
 module.exports = { CHROME, canRun, start, sleep, pad, add, sunday, sumDays, ADS_PAGES, PRODUCTS, DAILY, ADS, CACHE, TODAY, YEST, WEEKS };

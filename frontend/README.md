@@ -412,6 +412,11 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
   every sign-in reads for the other screens when the app opens on an Advertising page (the listing sync, the Dashboard's figures,
   the bell's fixes and tasks: one `await adsSettled()` each, in Vansh's files), and the newest listing statuses for the
   suggestion about listings out of search (the ones kept from the last visit, at most a day old, show meanwhile).
+- *The first opening of the day does not wait for the save* (24 Dec 2026; `wKeep` and `saveWeekly`, `src/app/ads/ppc-organic.js`): last night's
+  figures are folded into the weekly store in memory, the page is drawn from there, and the whole store is saved behind it, one document per 60
+  products and `audit/weekly` last. Saves go one after the other, each with the store as it stood when it was asked for. A save cut off half way
+  leaves last night's stamps out of `audit/weekly`, so the next opening does it again. The browser asks before the tab is closed meanwhile.
+  `tests/ads-weekly-save-test.js`, and in headless Chrome `tests/sellora-ads-save-after-chrome-test.js` (it prints how long both openings took).
 
 **Figures that said the wrong thing (22 Dec 2026):** four Advertising pages, each checked by
 `tests/sellora-ads-figures-chrome-test.js` in headless Chrome:
