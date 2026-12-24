@@ -84,7 +84,7 @@ test('a live pass: six caches, both brands; 14 days = the last 14 to yesterday, 
   same([st60.d.SP.names.C1, Array.isArray(st60.d.SP.grams)], ['New name', true]);
   same((await x.read('tgtD60')).d.CPC.rows.map((r: J) => [r.t, r.c, r.sp]), [['pillow', 8, 4.02]]);
   same((await x.read('plcD60')).d.SP.rows, [{ cid: 'C1', cn: 'New name', p: 'Top of Search on-Amazon', i: 20, c: 4, sp: 2.01, o: 0, s: 0 }]);
-  same(x.t.services.mail.sentCount, { logged: 0, sent: 0 });
+  same(x.t.services.jobMail.sentCount, { logged: 0, sent: 0 });
 });
 
 test('when: nothing before 17:00, a pass at the first tick after, nothing once done, again the next day; --reset asks for a fresh one; at most 6 new reports a tick', async () => {
