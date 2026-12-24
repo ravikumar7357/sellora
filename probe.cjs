@@ -15,6 +15,7 @@ const { start, sleep } = require('./frontend/tests/sellora-ads-harness.js');
       await load();
       if (how === 'new') await until(`!document.getElementById('paneTrends').classList.contains('hide')`, 30000);
       else await sleep(i * 20);
+      if (how === 'helper') { try { await H.open('camp', 1); } catch (e) { lost++; } continue; }
       await ev(`location.hash = '#camp'`);
       try { await until(`!document.getElementById('paneCamp').classList.contains('hide')`, 6000); } catch (e) { lost++; seen.push(await Hm(`[TAB_NOW, location.hash, adsCodeState().st].join(' ')`)); }
     }
