@@ -392,7 +392,7 @@ console.log('== 14. the wiring: tab, menu, pane, ORDER, styles only for this pag
   const rsA = FO_SRC.indexOf('/* ----- FRESH STOCK'), rsB = FO_SRC.indexOf('/* ----- ⬇ CSV'), RS = FO_SRC.slice(rsA, rsB), NO_RS = FO_SRC.slice(0, rsA) + FO_SRC.slice(rsB);
   ok('the engine never calls Amazon or writes a number: only the settings document (outside the fresh-stock block)', rsA > 0 && rsB > rsA && !/baCall\(|spCall|adsPost|saveStockDoc|saveHealthCache|pollReport/.test(NO_RS) && (NO_RS.match(/setDoc\(/g) || []).length === 1 && /FO_DOC = \['history', 'forecast'\]/.test(NO_RS));
   ok('…the fresh-stock block: READ-ONLY on Amazon (the FBA stock report only), saved with saveStockDoc, one lock document', !/baCall\(|spCall|adsPost|saveHealthCache|setDoc\(doc\(db, 'stock'/.test(RS) && (RS.match(/pollReport\(/g) || []).length === 1
-    && /pollReport\(\{ age: 'create', brand: b \}, \{ age: 'poll', brand: b \}/.test(RS) && (RS.match(/saveStockDoc\(/g) || []).length === 1 && /saveStockDoc\(b, map, inMap\)/.test(RS) && (RS.match(/setDoc\(/g) || []).length === 1 && /doc: \['history', 'forecast_stock'\]/.test(RS));
+    && /pollReport\(\{ age: 'create', brand: b \}, \{ age: 'poll', brand: b \}/.test(RS) && (RS.match(/saveStockDoc\(/g) || []).length === 1 && /saveStockDoc\(b, map, inMap, report\.askedAt\)/.test(RS) && (RS.match(/setDoc\(/g) || []).length === 1 && /doc: \['history', 'forecast_stock'\]/.test(RS));
   ok('docs/sales-metrics.md has the forecast rules', ['### Forecast — weeks used', '### Forecast — base', '### Forecast — season', '### Forecast — trend', '### Forecast — range and confidence', '### Days of cover and runs out', '### Reorder status'].every(s => fs.readFileSync(path.join(__dirname, '..', 'docs', 'sales-metrics.md'), 'utf8').includes(s)));
 }
 
@@ -492,7 +492,8 @@ function fakeFs(pullMs) {
         getDoc: async k => ({ exists: () => k in docs, data: () => { const v = clone(docs[k]); if (k.startsWith('stock/')) v.at = { toDate: () => new Date(v.atMs) }; return v; } }),
         stockSnap: async b => P.ctx.getDoc('stock/' + b),   // core/stock-doc.js: the shared copy here (not on new Sellora's backend)
         setDoc: async (k, v) => { docs[k] = clone(v); },
-        pollReport: async c => { calls.pull.push(who + ':' + c.brand); await new Promise(r => setTimeout(r, pullMs)); return { rows: [{ sku: 'K1-SKU', available: 320, reserved: 20, onhand: 344, total: 999, inb: [0, 5, 0] }] }; },
+        pollReport: async c => { calls.pull.push(who + ':' + c.brand); await new Promise(r => setTimeout(r, pullMs)); return { ...(opt.askedAt ? { askedAt: opt.askedAt } : {}), rows: [{ sku: 'K1-SKU', available: 320, reserved: 20, onhand: 344, total: 999, inb: [0, 5, 0] }] }; },
+        stockAskedAt: v => (v ? new Date(v) : null),   // core/stock-doc.js (its own checks: sellora-stock-report-test.js)
         stockInMap: rows => { const o = {}; rows.forEach(r => { if (r.inb) o[r.sku] = r.inb; }); return o; },
         saveStockDoc: async (b, map, inMap) => { calls.save.push(who + ':' + b); docs['stock/' + b] = { m: map, n: Object.keys(map).length, atMs: Date.now(), in: inMap }; return 1; },
       });
@@ -521,6 +522,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok('…the shared lock says done, by whom', F.docs['history/forecast_stock'].state === 'done' && F.docs['history/forecast_stock'].by === 'a@x.com');
     ok('…the badge is green "Stock as of … IST" and the button shows the last refresh time', /fo-rs-b is-fresh">Stock as of \d+ \w{3} \d\d:\d\d IST</.test(A.foRsLineHtml()) && /title="Last refresh [^"]+ by a@x\.com"/.test(A.foRsBtnHtml()) && /Refresh stock <small class="muted">\d\d:\d\d IST<\/small>/.test(A.foRsBtnHtml()), A.foRsBtnHtml());
     ok('the bar has the Refresh stock button and the stock line', /data-fo-act="rstock"/.test(A.foBarHtml()) && /<p class="fo-rs" id="foRs" role="status">/.test(A.foBarHtml()));
+  }
+  {
+    const asked = iso(Date.now() - 25 * 60000), F = fakeFs(5), A = F.user('a@x.com', { askedAt: asked });
+    await A.foRsAuto();
+    ok('a report shared with a colleague who asked 25 minutes ago: "Stock as of" says that time, not now', A.ctx.VI.data.stock.SP.at === asked && A.ctx.VI.data.stock.CPC.at === asked && new RegExp('Stock as of \\d+ \\w{3} ' + iso(Date.parse(asked) + 5.5 * H).slice(11, 16) + ' IST').test(A.foRsLineHtml()), A.foRsLineHtml());
   }
   {
     const F = fakeFs(5), A = F.user('a@x.com', { at: Date.now() - 2 * H });

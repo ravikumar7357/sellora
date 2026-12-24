@@ -1106,14 +1106,14 @@ $('plRefresh').onclick = async () => {
       const map = {};
       (report.rows || []).forEach(row => { if (row.sku) map[row.sku] = row.available || 0; });
       if (report.availCol) usedCol.add(report.availCol);
-      await saveStockDoc(brand, map, stockInMap(report.rows));
+      await saveStockDoc(brand, map, stockInMap(report.rows), report.askedAt);
       // straight into what this tab reads: Listing Health's rows and Variation Insights' stock (a SKU missing from the report is left alone)
       ((HEALTH[brand] || {}).rows || []).forEach(row => {
         if (row.sku && Object.prototype.hasOwnProperty.call(map, row.sku)) { row.qty = map[row.sku]; updated++; }
       });
       if (typeof VINS !== 'undefined' && VINS.L) {
         VINS.L.stock[brand] = Object.assign({}, VINS.L.stock[brand] || {}, map);
-        VINS.L.stockAt[brand] = new Date().toISOString();
+        VINS.L.stockAt[brand] = (stockAskedAt(report.askedAt) || new Date()).toISOString();
         VINS.L.stockOk = true;
       }
     } catch (e) {

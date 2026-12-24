@@ -255,10 +255,11 @@ function vinsStockFresh() {
   const F = VINS.fresh = { state: 'asking', txt: 'Asking Amazon for the inventory report…', err: '', busy: null, cut: 0 };
   vinsTell('stock');
   F.busy = (async () => {
-    const got = {};
+    const got = {}, at = {};
     for (const b of L.brands) {
       const c = await baCallNet({ age: 'create', brand: b });
       if (!c || !c.reportId) throw new Error((c && c.error) || 'Amazon did not take the request.');
+      at[b] = stockAskedAt(c.at);                                   // when Amazon was asked: a shared report can be 30 minutes old
       let rows = null;
       for (let t = 0; t < 40 && !rows; t++) {
         await vinsSleep(t < 3 ? 8000 : 12000);
@@ -270,8 +271,10 @@ function vinsStockFresh() {
       const m = got[b] = {};
       rows.forEach(r => { if (r && r.sku) m[r.sku] = (m[r.sku] || 0) + (+r.available || 0); });
     }
-    const now = new Date().toISOString();
-    L.brands.forEach(b => { L.stock[b] = got[b]; L.stockAt[b] = now; L.src['stock' + b] = { m: got[b], at: now, err: '', fresh: true }; });
+    L.brands.forEach(b => {
+      const when = (at[b] || new Date()).toISOString();
+      L.stock[b] = got[b]; L.stockAt[b] = when; L.src['stock' + b] = { m: got[b], at: when, err: '', fresh: true };
+    });
     L.stockOk = true;
     F.state = 'done';
     F.txt = '';

@@ -1,7 +1,7 @@
 /* ================= CORE · STOCK DOC: the Amazon stock figures saved for the Replenish app =================
  * Screens: none of its own — Listing Health and Parent Performance call it from their refresh buttons.
  * Does: writes one brand's Amazon stock per SKU to Firestore stock/{brand}, and refuses an empty report.
- * Main functions: saveStockDoc(brand, map, inMap) → the number of SKUs saved; stockInMap(rows) → the units on the way. */
+ * Main functions: saveStockDoc(brand, map, inMap, askedAt) → the number of SKUs saved; stockInMap(rows) → the units on the way. */
 
 /* ================= AMAZON STOCK, SAVED FOR THE REPLENISH APP =================
  * Listing Health's and Parent Performance's refresh save the Amazon stock per SKU to Firestore stock/{brand}; the
@@ -11,6 +11,14 @@
 // STOCK ON THE WAY (25 Nov 2026): `inMap` (from stockInMap below) is saved as one EXTRA field, in = { sku: [working,
 // shipped, receiving] }. m, n and at are written exactly as before, and the Replenish app reads only those. With no
 // inMap (a backend that does not send inbound yet) the field is left out, so the Forecast says "Inbound: unknown".
+/* THE TIME IS THE REPORT'S (24 Dec 2026). People who ask within 30 minutes share one Amazon report (backend: modules/inventory/share.ts), so
+ * "now" can be half an hour too new. The backend says when Amazon was asked (`at` of age:create): pollReport hands it on as askedAt,
+ * and it is what is saved and shown. stockAskedAt(askedAt) → that Date, or null when the backend does not say (old Apps Script) or says
+ * no time: then it is now, as before. */
+function stockAskedAt(askedAt) {
+  const t = askedAt ? new Date(askedAt) : null;
+  return t && !isNaN(t.getTime()) ? t : null;
+}
 /* NEW SELLORA'S OWN STOCK (16 Dec 2026). On new Sellora's backend the stock comes from new Sellora's Supabase, kept fresh by
  * its copy (sellora erp-copy) (Amazon → Supabase → backend → page), through the read-only route stock:get — not from the shared saved copy
  * stock/{brand}, which the Replenish app reads and which the page must not write from here. stockSnap(b) answers exactly as
@@ -46,29 +54,30 @@ async function stockSnap(brand) {
   if (d && r.rsv && typeof r.rsv === 'object') d.rsv = Object.assign({}, r.rsv);
   return { exists: () => !!d, data: () => d, fromSellora: true };
 }
-async function saveStockDoc(brand, map, inMap) {
+async function saveStockDoc(brand, map, inMap, askedAt) {
   const n = Object.keys(map || {}).length;
   if (!n) {
     throw new Error(`Amazon's stock report for ${BRAND_NAME[brand] || brand} came back with no rows, `
       + 'so nothing was saved — the quantities you already had are untouched. '
       + 'Amazon is usually still building the report; try again in a few minutes.');
   }
-  const data = { m: map, n, at: serverTimestamp() };
+  const at = stockAskedAt(askedAt);
+  const data = { m: map, n, at: at || serverTimestamp() };
   if (inMap && typeof inMap === 'object') data.in = inMap;
   // On new Sellora's backend the stock is new Sellora's own (stockSnap): the shared copy the Replenish app reads is never
   // written from here. What was just read from Amazon is used on this page until the next visit.
   if (!stockFromSellora()) await setDoc(doc(db, 'stock', brand), data);
-  stockDocInMemory(brand, map, inMap);
+  stockDocInMemory(brand, map, inMap, at);
   return n;
 }
 // THE COPY THE PAGES READ (3 Dec 2026): the Forecast and Inventory Guard read the stock once per visit into VI.data.stock. A save
 // here puts the new figures and time straight into that copy (the Forecast's own foRsPut, as its Refresh stock does), so a refresh
 // in Listing Health or Parent Performance moves "Stock read …" on Inventory Guard at once — before, it stayed on the old
-// time until a reload. The document as saved is what the copy says: m, in, and now (it holds no reserved / on-hand).
-function stockDocInMemory(brand, map, inMap) {
+// time until a reload. The document as saved is what the copy says: m, in, and its time (it holds no reserved / on-hand).
+function stockDocInMemory(brand, map, inMap, at) {
   try {
     if (typeof VI === 'undefined' || !VI.data || typeof foRsPut !== 'function') return;
-    foRsPut(brand, { m: map, in: inMap && typeof inMap === 'object' ? inMap : null, at: new Date().toISOString(), rs: null, oh: null }, (VI.data.stock || {})[brand]);
+    foRsPut(brand, { m: map, in: inMap && typeof inMap === 'object' ? inMap : null, at: (at || new Date()).toISOString(), rs: null, oh: null }, (VI.data.stock || {})[brand]);
   } catch (e) { /* the saved document is what counts; the copy is read again on the next visit */ }
 }
 
