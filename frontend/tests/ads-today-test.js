@@ -1,12 +1,14 @@
-/* OUR OWN TEST (never touched by the sync): THE TODAY PAGE and SNOOZE / DISMISS (23 Dec 2026), without a browser, over the real files in
+/* OUR OWN TEST (never touched by the sync): THE TODAY PAGE and POSTPONE / REMOVE (23 Dec 2026), without a browser, over the real files in
  * one sandbox and the made-up account of tests/sellora-ads-harness.js. The same page in a real browser: sellora-ads-today-chrome-test.js.
- *   MARKS    ads-marks.js: ids, how long a snooze lasts, what is cleared, kept in the shared store and, when that is refused, here;
- *   SUMS     today-calc.js: the order (money lost first), at most 15, each campaign's money once, a dismissed action back only with
+ *   MARKS    ads-marks.js: ids, how long Postpone lasts, what is cleared, kept in the shared store and, when that is refused, here;
+ *            what was put away while the buttons still said Snooze and Dismiss stays put away, and is still saved the same way;
+ *   SUMS     today-calc.js: the order (money lost first), at most 15, each campaign's money once, a removed action back only with
  *            what is new, a suggestion put away on another page gone from its action;
  *   PAGE     today.js over the real pages' own figures: the money at stake is the Overview's own sum, every action's rows are the
  *            page's it names, the day's list is kept and read back, the menu's count, the buttons;
  *   FILE     "Add to bulk file": only ticked changes, approved, in the shared review list, and all of them fit Amazon's file;
- *   OTHERS   Search Term Analysis and Inventory Guard: a suggestion put away leaves the list, not the figures.
+ *   OTHERS   Search Term Analysis and Inventory Guard: a suggestion put away leaves the list, not the figures;
+ *   WORDS    the three pages say Postpone and Remove everywhere, and Remove says that only the suggestion goes.
  * Nothing is sent anywhere: the store, the backend and the page are stand-ins.
  *   node tests/ads-today-test.js */
 'use strict';
@@ -17,6 +19,9 @@ let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 600) : '')); } };
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const clone = x => JSON.parse(JSON.stringify(x));
+// Everything a person reads or hears of some HTML: its text, its hover texts and its names for a screen reader.
+const said = h => strip(h) + ' ' + [...String(h).matchAll(/ (?:title|aria-label|placeholder)="([^"]*)"/g)].map(m => m[1]).join(' ');
+const OLD = /snooz|dismiss/i;   // the two words of before 24 Dec 2026
 
 /* ---------- the page's files in one sandbox ---------- */
 const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/first-screens.js', 'ads/ads-marks.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/placement-decide.js',
@@ -127,15 +132,15 @@ Object.assign(module.exports, { STOCK, richer, start, J, ids });     // ads-targ
 const act = (C, id) => J(C, `(a => a ? { n: a.n, v: Math.round(a.v), names: a.rows.map(r => r.n), brands: a.brands } : null)(TDY.T.list.find(a => a.id === '${id}'))`);
 
 if (require.main === module) (async () => {
-  console.log('== MARKS: snoozed and dismissed ==');
+  console.log('== MARKS: postponed and removed ==');
   {
     const C = app(), run = C.run, day = 86400000;
     const seen = new Set(J(C, `Array.from({ length: 20000 }, (_, i) => mkId('st', 't:SP|ag' + (i % 40) + '|term ' + i))`));
     ok('20,000 suggestions: 20,000 different ids, none longer than 14 letters, and none with a name in it', seen.size === 20000 && [...seen].every(x => /^st_[0-9a-z]{1,11}$/.test(x)));
     ok('the same suggestion always has the same id, another page\'s its own', run(`mkId('st', 'a') === mkId('st', 'a') && mkId('st', 'a') !== mkId('ig', 'a')`));
-    ok('a snooze is in force until its day, a dismissal always, an undone one never', J(C, `[mkLive(['snooze', 1, 100], 99), mkLive(['snooze', 1, 100], 100), mkLive(['dismiss', 1, 0], 9e15), mkLive(['', 1, 0], 2), mkLive(null, 1)]`).join() === 'true,false,true,false,false');
+    ok('postponed is in force until its day, removed always, undone never', J(C, `[mkLive(['snooze', 1, 100], 99), mkLive(['snooze', 1, 100], 100), mkLive(['dismiss', 1, 0], 9e15), mkLive(['', 1, 0], 2), mkLive(null, 1)]`).join() === 'true,false,true,false,false');
     const now = 1e12, old = now - 60 * day;
-    ok('cleared: what has been over for 45 days; kept: a dismissal however old, and what ended lately',
+    ok('cleared: what has been over for 45 days; kept: a removed one however old, and what ended lately',
       J(C, `Object.keys(mkTidy({ a: ['dismiss', ${old}, 0], b: ['snooze', ${old}, ${old + 7 * day}], c: ['', ${old}, 0], d: ['', ${now - day}, 0], e: ['snooze', ${now}, ${now + day}], f: 'x' }, ${now}))`).join() === 'a,d,e');
     // two people at once: the second one's save leaves the first one's mark alone
     const store = {}, A = app({ store }), B = app({ store, me: { email: 'ravi.k@example.com' } });
@@ -145,8 +150,20 @@ if (require.main === module) (async () => {
     const D = app({ store });
     await D.run('mkLoad()');
     ok('kept in the shared store (history/adsmarks): everybody sees both', A.writes.join() === 'history/adsmarks' && D.run(`!!mkOf('st', 'one') && !!mkOf('st', 'two') && !mkOf('ig', 'one')`));
-    ok('…with who, and until when: 7 days', /^Snoozed until \d+ \w+ by Asha/.test(D.run(`mkTxt(mkOf('st', 'one'))`)) && /^Dismissed on \d+ \w+ by Ravi/.test(D.run(`mkTxt(mkOf('st', 'two'))`))
+    ok('…with who, and until when: 7 days', /^Postponed until \d+ \w+ by Asha/.test(D.run(`mkTxt(mkOf('st', 'one'))`)) && /^Removed on \d+ \w+ by Ravi/.test(D.run(`mkTxt(mkOf('st', 'two'))`))
       && Math.round(D.run(`(mkOf('st', 'one')[2] - mkOf('st', 'one')[1]) / 86400000`)) === 7, [D.run(`mkTxt(mkOf('st', 'one'))`), D.run(`mkTxt(mkOf('st', 'two'))`)]);
+    // the words changed on 24 Dec 2026, what is saved did not: a page still open with the older code reads these marks as before
+    ok('…saved as it always was: \'snooze\' with its day, \'dismiss\' without one', (m => Object.keys(m).length === 2 && m[D.run(`mkId('st', 'one')`)][0] === 'snooze' && m[D.run(`mkId('st', 'one')`)][2] > Date.now()
+      && m[D.run(`mkId('st', 'two')`)].slice(0, 1).concat(m[D.run(`mkId('st', 'two')`)][2]).join() === 'dismiss,0')(store['history/adsmarks'].marks), store);
+    // … and what the team put away while the buttons said Snooze and Dismiss (the very words of that page's document)
+    const t0 = Date.now() - 2 * day, was = { 'history/adsmarks': { up: t0, marks: {
+      [C.run(`mkId('st', 'x|down')`)]: ['snooze', t0, t0 + 7 * day, 'Asha', 'st', 'SP', 'dog runner · SP - Runner', ''], [C.run(`mkId('ig', 'SP|B0A1|oos')`)]: ['dismiss', t0, 0, 'Ravi', 'ig', 'SP', 'NAP-01 · Out of stock', ''],
+      [C.run(`mkId('st', 'y|down')`)]: ['snooze', t0 - 7 * day, t0, 'Asha', 'st', 'SP', 'over', ''] } } }, O = app({ store: was });
+    await O.run('mkLoad()');
+    ok('put away before the words changed: still away, said in the new words; one whose 7 days are over is back', /^Postponed until \d+ \w+ by Asha$/.test(O.run(`mkTxt(mkOf('st', 'x|down'))`)) && /^Removed on \d+ \w+ by Ravi$/.test(O.run(`mkTxt(mkOf('ig', 'SP|B0A1|oos'))`)) && O.run(`!mkOf('st', 'y|down')`)
+      && !O.writes.length, [O.run(`mkTxt(mkOf('st', 'x|down'))`), O.writes]);
+    await O.run(`mkUndo([mkId('ig', 'SP|B0A1|oos')])`);
+    ok('…and its Undo works', O.run(`!mkOf('ig', 'SP|B0A1|oos') && !!mkOf('st', 'x|down')`));
     await D.run(`mkUndo([mkId('st', 'two')])`);
     const E = app({ store });
     await E.run('mkLoad()');
@@ -192,9 +209,9 @@ if (require.main === module) (async () => {
     ok('…and a weaker path of a Consolidate pair takes only its own money', t.v[t.ids.indexOf('combine')] === 200);
     run(`M0 = {}; M0['today SP|lower'] = ['snooze', 1, 9e15]`);
     t = T();
-    ok('an action snoozed for a brand: gone, listed under Snoozed, its money out of the sum (the campaign\'s next largest counts)', !t.ids.includes('lower') && JSON.stringify(t.away) === '[["lower","SP",2]]' && t.stake === 80 + 30, t);
+    ok('an action postponed for a brand: gone, listed under Postponed, its money out of the sum (the campaign\'s next largest counts)', !t.ids.includes('lower') && JSON.stringify(t.away) === '[["lower","SP",2]]' && t.stake === 80 + 30, t);
     run(`M0 = {}; M0['today SP|lower'] = ['dismiss', 1, 0, '', 'today', 'SP', '', 'cp:SP|1,cp:SP|2']; `);
-    ok('dismissed: gone…', !T().ids.includes('lower'));
+    ok('removed: gone…', !T().ids.includes('lower'));
     run(`R0.lower.push({ k: 'cp:SP|3', b: 'SP', v: 7, per: { 'SP|3': 7 }, n: 'C', d: {} })`);
     t = T();
     ok('…and back when it has a new campaign, with only that one', t.titles.includes('Bids on 1 campaign') && t.v[t.ids.indexOf('lower')] === 7 && JSON.stringify(t.away) === '[["lower","SP",2]]', t);
@@ -261,23 +278,29 @@ if (require.main === module) (async () => {
     ok('one brand picked: its own rows only, and the kept list is left alone', J(one, 'TDY.T.list.every(a => a.brands.join() === "SP")') && !one.writes.includes('history/adstoday') && one.run('TDY.T.stake') < C.run('TDY.T.stake'));
   }
 
-  console.log('\n== SNOOZE and DISMISS on the page ==');
+  console.log('\n== POSTPONE and REMOVE on the page ==');
   {
-    const S = await start({ store }), was = S.run('TDY.T.stake'), burn = act(S, 'burn');
+    const S = await start({ store }), was = S.run('TDY.T.stake'), burn = act(S, 'burn'), toast = () => strip(S.els.pkToast.innerHTML);
+    const btn = a => (S.els.tdyMain.innerHTML.match(new RegExp(`<button[^>]*data-tdyoff="${a}"[^>]*>[^<]*<`)) || [''])[0];
+    ok('the two buttons: Postpone, and Remove, which says on hover and to a screen reader that only the suggestion goes', />Postpone<$/.test(btn('snooze')) && />Remove<$/.test(btn('dismiss')) && /aria-label="Postpone this suggestion for 7 days: /.test(btn('snooze'))
+      && /aria-label="Remove this suggestion: /.test(btn('dismiss')) && /title="Only leaves this list, until it has something new\. Nothing is deleted at Amazon"/.test(btn('dismiss')), [btn('snooze'), btn('dismiss')]);
     press(S, 'tdyMain', '[data-tdyoff]', { tdyoff: 'snooze', id: 'lower' });
     await settle(20);
-    ok('Snooze: gone from the list, 8 left, its money no longer in the headline, the menu\'s count too', !ids(S).includes('lower') && ids(S).length === 8 && S.run('TDY.T.stake') < was - 400 && S.badge.n === 8, [ids(S), S.run('TDY.T.stake'), S.badge]);
+    ok('…said at the foot of the screen', /^“[^”]+” postponed until \d+ \w+\./.test(toast()), toast());
+    ok('Postpone: gone from the list, 8 left, its money no longer in the headline, the menu\'s count too', !ids(S).includes('lower') && ids(S).length === 8 && S.run('TDY.T.stake') < was - 400 && S.badge.n === 8, [ids(S), S.run('TDY.T.stake'), S.badge]);
     press(S, 'tdyMain', '[data-tdyoff]', { tdyoff: 'dismiss', id: 'burn' });
     await settle(20);
-    ok('Dismiss: gone too, on both brands', !ids(S).includes('burn') && burn.brands.length === 2 && J(S, 'TDY.T.away.map(y => y.id + y.b)').join() === 'lowerSP,burnSP,burnCPC', J(S, 'TDY.T.away.map(y => y.id + y.b)'));
+    ok('…said too: the suggestion is removed, nothing else', /^Suggestion “[^”]+” removed\./.test(toast()), toast());
+    ok('Remove: gone too, on both brands', !ids(S).includes('burn') && burn.brands.length === 2 && J(S, 'TDY.T.away.map(y => y.id + y.b)').join() === 'lowerSP,burnSP,burnCPC', J(S, 'TDY.T.away.map(y => y.id + y.b)'));
     press(S, 'tdyMain', '[data-tdychip]', { tdychip: 'away' });
     const aw = strip(S.els.tdyMain.innerHTML);
-    ok('the Snoozed chip lists them, with who and until when, each with Undo', /Snoozed 3/.test(aw) && /Bids on 1 campaign Ridhi · Snoozed until \d+ \w+ by Asha Undo/.test(aw) && /Check \d+ search terms? Cotton Print Club · Dismissed on/.test(aw), aw);
-    // tomorrow, another person: the same, and a new search term with no order brings the dismissed action back with that one alone
+    ok('the Postponed chip lists them, with who and until when, each with Undo', /Postponed 3/.test(aw) && /Bids on 1 campaign Ridhi · Postponed until \d+ \w+ by Asha Undo/.test(aw) && /Check \d+ search terms? Cotton Print Club · Removed on/.test(aw), aw);
+    ok('no Snooze and no Dismiss left in what the page says: the list, the two put away, the help text', !OLD.test(said(S.els.tdyMain.innerHTML)) && !OLD.test(S.run('PK_PAGES.today.how')) && /Postpone takes an action off this list for 7 days\. Remove takes it off this list until it has something new; nothing is deleted\./.test(S.run('PK_PAGES.today.how')), said(S.els.tdyMain.innerHTML));
+    // tomorrow, another person: the same, and a new search term with no order brings the removed action back with that one alone
     const cache = richer();
     cache.srchTerm.d.SP.rows.push({ t: 'runner for cats', cid: 'c5', ag: 'a5', c: 95, sp: 51, o: 0, s: 0, i: 1900, kw: 'runner costly', mt: 'EXACT' });
     const N = await start({ store, cache, me: { email: 'ravi.k@example.com' } });
-    ok('the next person: what was put away stays away; the dismissed action is back with only its new search term', !ids(N).includes('lower') && JSON.stringify(act(N, 'burn')) === JSON.stringify({ n: 1, v: 51, names: ['runner for cats'], brands: ['SP'] }), act(N, 'burn'));
+    ok('the next person: what was put away stays away; the removed action is back with only its new search term', !ids(N).includes('lower') && JSON.stringify(act(N, 'burn')) === JSON.stringify({ n: 1, v: 51, names: ['runner for cats'], brands: ['SP'] }), act(N, 'burn'));
     press(S, 'tdyMain', '[data-tdyundo]', { tdyundo: S.run(`mkId('today', 'SP|lower')`) });
     press(S, 'tdyMain', '[data-tdychip]', { tdychip: 'away' });
     await settle(20);
@@ -286,11 +309,23 @@ if (require.main === module) (async () => {
     const Q = await start({ store: clone(STOCK) }), before = act(Q, 'burn');
     Q.run(`$('paneSt').classList.remove('hide'); ST_VIEW = 'burn'; ST_SUB = 'term'; renderSt();`);
     const box = strip(Q.els.stBoxes.innerHTML), list = Q.run('ST_LAST.length'), key = Q.run('ST_LAST[0].key'), term = Q.run('ST_LAST[0].term');
-    ok('Search Term Analysis: Snooze and Dismiss under each next step', (Q.els.stTable.innerHTML.match(/data-act="mk-snooze"/g) || []).length === list && list > 0, [list, (Q.els.stTable.innerHTML.match(/data-act="mk-snooze"/g) || []).length]);
+    ok('Search Term Analysis: Postpone and Remove under each next step', (Q.els.stTable.innerHTML.match(/data-act="mk-snooze"/g) || []).length === list && list > 0, [list, (Q.els.stTable.innerHTML.match(/data-act="mk-snooze"/g) || []).length]);
+    const pair = (Q.els.stTable.innerHTML.match(/<div class="mk-btns">.*?<\/div>/) || [''])[0];
+    ok('…only pictures in the table, so the hover text starts with the word, and Remove says that nothing is deleted at Amazon', /title="Postpone: the suggestion leaves its list for 7 days" aria-label="Postpone this suggestion for 7 days"/.test(pair)
+      && /title="Remove: only the suggestion leaves its list, nothing is deleted at Amazon\. Undo it under “postponed or removed”" aria-label="Remove this suggestion"/.test(pair), pair);
     Q.run(`staMarkRows([ST_LAST[0]], 'dismiss')`);
     await settle(20);
-    ok('…dismissed: one row fewer, "1 snoozed or dismissed · Show", the boxes unchanged', Q.run('ST_LAST.length') === list - 1 && !Q.run(`ST_LAST.some(r => r.key === ${JSON.stringify(key)})`)
-      && /1 snoozed or dismissed Show/.test(strip(Object.values(Q.els).map(e => e.innerHTML).join(' '))) && strip(Q.els.stBoxes.innerHTML) === box, [Q.run('ST_LAST.length'), list]);
+    ok('…removed: one row fewer, "1 postponed or removed · Show", the boxes unchanged', Q.run('ST_LAST.length') === list - 1 && !Q.run(`ST_LAST.some(r => r.key === ${JSON.stringify(key)})`)
+      && /1 postponed or removed Show/.test(strip(Object.values(Q.els).map(e => e.innerHTML).join(' '))) && strip(Q.els.stBoxes.innerHTML) === box, [Q.run('ST_LAST.length'), list]);
+    Q.run(`ST_VIEW = 'all'; renderSt();`);
+    const all = Q.run(`staNextCell(ST_LAST.find(r => r.key === ${JSON.stringify(key)}) || staModel('ALL').rows.find(r => r.key === ${JSON.stringify(key)}))`);
+    ok('…under All it stands beside the search term, so it says that the suggestion went: "Suggestion removed on 24 Dec by Asha", with Undo', /^Suggestion removed on \d+ \w+ by Asha Undo$/.test(strip(all)) && /title="Suggestion removed on [^"]*\. Only the suggestion left its list, nothing was deleted at Amazon"/.test(all), all);
+    Q.run(`ST_VIEW = 'burn'; renderSt(); mkOpen('st')`);
+    ok('…Show lists it, in the same words', /Postponed and removed/.test(strip(Q.els.mkDlg.innerHTML)) && /Removed on \d+ \w+ by Asha Undo/.test(strip(Q.els.mkDlg.innerHTML)) && /Nothing was deleted at Amazon/.test(strip(Q.els.mkDlg.innerHTML)), strip(Q.els.mkDlg.innerHTML));
+    const spoke = Object.entries(Q.els).filter(([, e]) => OLD.test(said(e.innerHTML))).map(([id]) => id), bar = (fs.readFileSync(path.join(APP, '..', 'index.html'), 'utf8').match(/<div id="stSelBar".*<\/div>/) || [''])[0];
+    ok('…no Snooze and no Dismiss left on the page, nor on the bar of the ticked rows', !spoke.length && /id="stSelSnooze"[^>]*>Postpone</.test(bar) && /id="stSelDismiss"[^>]*>Remove</.test(bar) && !OLD.test(said(bar)), [spoke, bar]);
+    ok('its two Remove buttons say what they remove: the ticked suggestions, or changes out of the review list', /id="stSelDismiss"[^>]*title="Only the ticked suggestions leave their list, nothing is deleted at Amazon[^>]*aria-label="Remove the ticked suggestions"/.test(bar)
+      && /id="stRlRemove"[^>]*title="Takes the ticked changes out of the review list">Remove</.test(fs.readFileSync(path.join(APP, '..', 'index.html'), 'utf8')), bar);
     Q.run('tdyAfterChange()'); await settle(20);
     const after = act(Q, 'burn');
     ok('…and Today has one search term fewer in it', before.names.includes(term) ? after.n === before.n - 1 && after.v < before.v : after.n === before.n, [term, before, after]);
@@ -301,7 +336,7 @@ if (require.main === module) (async () => {
     ok('Inventory Guard: a product put away there leaves "Ads on out-of-stock SKUs" here', n0 === 2 && act(Q, 'oosSpend').n === 1 && kig === 'SP|B0NAPKIN01|oos', [kig, n0, act(Q, 'oosSpend')]);
   }
 
-  console.log('\n== Inventory Guard: Snooze and Dismiss on each recommendation (the sample of inv-guard-test.js) ==');
+  console.log('\n== Inventory Guard: Postpone and Remove on each recommendation (the sample of inv-guard-test.js) ==');
   {
     const IG = require('./inv-guard-test.js'), G = IG.app({ setDoc: async () => {} });
     IG.fixture(G);
@@ -313,12 +348,15 @@ if (require.main === module) (async () => {
     ok('its cards as before: nothing put away', a.on.length === oos && !a.off.length, a);
     G.run(`igMark('oos|SP|B0A1', 'snooze')`);
     const b = seen();
-    ok('Snooze: the product leaves the card, and waits under "snoozed or dismissed"', !b.on.includes('B0A1') && b.off.join() === 'B0A1' && b.on.length === oos - 1, b);
+    ok('Postpone: the product leaves the card, and waits under "postponed or removed"', !b.on.includes('B0A1') && b.off.join() === 'B0A1' && b.on.length === oos - 1, b);
     ok('…the boxes still count it', J(G, 'IG_M.boxes') && JSON.stringify(IG.model(G).boxes) === boxes);
     ok('…its changes leave the page\'s file and its bars', !G.run(`igTicked(IG_M).some(x => JSON.stringify(x).includes('"B0A1"') && x.card === 'oos')`));
-    ok('…with who and until when, and an Undo; the others have both buttons', /Snoozed until \d+ \w+ by Asha.*data-igmark="undo"/.test(G.run(`igMarkBtns('oos', IG_M.cards.oos.find(c => c.p.asin === 'B0A1'))`)) && /data-igmark="snooze".*data-igmark="dismiss"/.test(G.run(`igMarkBtns('oos', IG_M.cards.oos.find(c => c.p.asin === 'B0A9'))`)));
+    ok('…with who and until when, and an Undo; the others have both buttons', /Suggestion postponed until \d+ \w+ by Asha.*data-igmark="undo"/.test(G.run(`igMarkBtns('oos', IG_M.cards.oos.find(c => c.p.asin === 'B0A1'))`)) && /data-igmark="snooze".*data-igmark="dismiss"/.test(G.run(`igMarkBtns('oos', IG_M.cards.oos.find(c => c.p.asin === 'B0A9'))`)));
     G.run(`igMark('camp|SP|CP1', 'dismiss')`);
-    ok('a whole campaign (Campaign safety) can be dismissed too', J(G, `igVisible(IG_M).camp.off.map(c => c.cid)`).join() === 'CP1');
+    ok('a whole campaign (Campaign safety) can be removed too', J(G, `igVisible(IG_M).camp.off.map(c => c.cid)`).join() === 'CP1');
+    const out = G.run(`igMarkBtns('oos', IG_M.cards.oos.find(c => c.p.asin === 'B0A9')) + igMarkBtns('camp', IG_M.cards.camp.find(c => c.cid === 'CP1')) + igCardsHtml(IG_M, 'oos')`);
+    ok('…it says that only the suggestion went, and Remove beside the others says the same on hover and to a screen reader; no Snooze and no Dismiss', /Suggestion removed on \d+ \w+ by Asha/.test(strip(out)) && /title="Suggestion removed on [^"]*\. Only the suggestion left its list, nothing was deleted at Amazon"/.test(out)
+      && /aria-label="Remove this suggestion"/.test(out) && /nothing is deleted at Amazon/.test(out) && /1 postponed or removed/.test(strip(out)) && !OLD.test(said(out)), said(out).slice(0, 900));
     G.run(`igMark('oos|SP|B0A1', 'undo')`);
     ok('Undo: back on the card', seen().on.length === oos);
   }
@@ -338,7 +376,7 @@ if (require.main === module) (async () => {
     await settle(60);
     const items = J(S, `ST_RL.items.map(x => ({ kind: x.kind, term: x.term, status: x.status, by: x.approvedBy, skip: staRlBulk(x).skip || '', tdy: x.tdy, trail: (x.trail || []).map(t => t.act) }))`);
     ok('…4 changes in the shared review list, approved by this person, each with its two steps in PPC History', items.length === 4 && items.every(x => x.status === 'approved' && x.by === 'asha.verma@example.com' && !x.skip && x.tdy === 'burn' && x.trail.join() === 'added,approved'), items);
-    ok('…said, with the next step: the file, or snooze it', /^.*4 changes added to the bulk file\. Download it when you are ready/.test(dlg()) && /Snooze it for 7 days See the bulk file/.test(dlg()), dlg());
+    ok('…said, with the next step: the file, or postpone it', /^.*4 changes added to the bulk file\. Download it when you are ready/.test(dlg()) && /Postpone it for 7 days See the bulk file/.test(dlg()), dlg());
     press(S, 'tdyDlg', '[data-tdyx]');
     await settle(20);
     ok('the bar counts them, and the action says "4 in the bulk file"', S.els.tdyDlN.textContent === 4 && /4 in the bulk file/.test(strip(S.els.tdyMain.innerHTML)), [S.els.tdyDlN.textContent, strip(S.els.tdyMain.innerHTML).slice(0, 500)]);

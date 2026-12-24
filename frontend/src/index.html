@@ -1354,7 +1354,7 @@
     </div>
     <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
     <div class="pk-foot" data-pkfoot="st"></div>
-    <div id="stSelBar" class="sta-selbar hide"><span id="stSelTxt"></span><button id="stSelAdd" type="button">Add to the review list</button><span id="stSelBuild"></span><button id="stSelSnooze" class="ghost" type="button" title="They leave the list for 7 days">Snooze</button><button id="stSelDismiss" class="ghost" type="button" title="They leave the list for good. Undo it under “snoozed or dismissed”">Dismiss</button><button id="stSelClear" class="ghost" type="button">Clear</button></div>
+    <div id="stSelBar" class="sta-selbar hide"><span id="stSelTxt"></span><button id="stSelAdd" type="button">Add to the review list</button><span id="stSelBuild"></span><button id="stSelSnooze" class="ghost" type="button" title="The ticked suggestions leave their list for 7 days" aria-label="Postpone the ticked suggestions for 7 days">Postpone</button><button id="stSelDismiss" class="ghost" type="button" title="Only the ticked suggestions leave their list, nothing is deleted at Amazon. Undo it under “postponed or removed”" aria-label="Remove the ticked suggestions">Remove</button><button id="stSelClear" class="ghost" type="button">Clear</button></div>
 
   </div><!-- /paneSt -->
   <!-- Search Term Analysis's dialogs, outside its pane so Placement opens the same review list (18 Nov 2026). -->
@@ -1380,7 +1380,7 @@
       <div class="sta-mb sta-rlbody"><table id="stRlTable" class="xl"></table></div>
       <div id="stRlNote" class="sta-rlnote"></div>
       <div class="sta-mf"><small id="stRlSel"></small>
-        <div class="btns"><button id="stRlBack" class="ghost hide" type="button">Back</button><button id="stRlRemove" class="ghost" type="button">Remove</button><button id="stRlUnapprove" class="ghost" type="button">Un-approve</button><button id="stRlApprove" class="ghost" type="button">Approve</button><button id="stRlRestore" class="ghost hide" type="button">Put back</button><button id="stRlCancel" class="ghost hide" type="button" title="For a download that was never uploaded">Cancel download</button><button id="stRlApply" class="ghost" type="button" disabled><svg class="sta-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Apply approved</button><button id="stRlDl" type="button">Preview bulk file</button></div></div>
+        <div class="btns"><button id="stRlBack" class="ghost hide" type="button">Back</button><button id="stRlRemove" class="ghost" type="button" title="Takes the ticked changes out of the review list">Remove</button><button id="stRlUnapprove" class="ghost" type="button">Un-approve</button><button id="stRlApprove" class="ghost" type="button">Approve</button><button id="stRlRestore" class="ghost hide" type="button">Put back</button><button id="stRlCancel" class="ghost hide" type="button" title="For a download that was never uploaded">Cancel download</button><button id="stRlApply" class="ghost" type="button" disabled><svg class="sta-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Apply approved</button><button id="stRlDl" type="button">Preview bulk file</button></div></div>
     </div></div>
 
     <!-- Plan my moves: the 5–7 moves worth making first; each ticks its rows (search-terms.js, PLAN MY MOVES). -->

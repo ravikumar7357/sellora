@@ -2370,7 +2370,7 @@ function renderSt() {
   staDataLine(L.M);
   staSummary(L);
   staBoxes(L);
-  // The suggestions snoozed or dismissed (ads/ads-marks.js) leave the lists; the boxes above still count them, as the Overview does.
+  // The suggestions postponed or removed (ads/ads-marks.js) leave the lists; the boxes above still count them, as the Overview does.
   L = staMarksOut(L);
   // The next-step chips: counted on the view's rows, then the view drawn with only the chip's rows.
   const vr = staViewRows(L);
@@ -2429,8 +2429,8 @@ function staStBar(L) {
   $('stSumSub').textContent = (L.narrow ? 'what your search and filters leave' : staFOn() ? 'the products, campaigns and stock picked' : 'everything of the brands in view') + ' · ' + staWindowTxt(M);
 }
 
-/* ---------- Snooze and Dismiss (23 Dec 2026, ads/ads-marks.js) ----------
- * Every suggestion of this page can be put away for 7 days (Snooze) or for good (Dismiss): it leaves Burning money, Worth scaling
+/* ---------- Postpone and Remove (23 Dec 2026, ads/ads-marks.js) ----------
+ * Every suggestion of this page can be put away for 7 days (Postpone) or for good (Remove): it leaves Burning money, Worth scaling
  * and Competing paths, and in All terms its next step says so. Kept per suggestion, not per search term: a term put away as
  * "add a negative" still comes up when it becomes worth scaling. The Today page reads the same marks. */
 const staMarkUp = r => r.cat === 'scale' || /^(raise|exact|asinT)$/.test(r.next || '');
@@ -2449,12 +2449,12 @@ function staMarksOut(L) {
   if (was && ST_VIEW !== 'all' && ST_VIEW !== 'tall') STA_HID = was.length - now.length;
   return X;
 }
-// "Snooze" and "Dismiss" under a row's next step; for one that is put away: by whom, until when, and Undo.
+// "Postpone" and "Remove" under a row's next step; for one that is put away: by whom, until when, and Undo.
 function staMarkBtns(r) {
   if (!staMarkCan(r)) return '';
   return mkBtnsHtml(act => `data-act="mk-${act}" data-k="${staEsc(r.key)}"`);
 }
-// Put the rows away (snooze, dismiss), and say it with an Undo.
+// Put the rows away (act: 'snooze', 'dismiss'), and say it with an Undo.
 function staMarkRows(rows, act) {
   const list = rows.filter(r => r && staMarkCan(r) && !staMarkOf(r));
   if (!list.length) return;
@@ -2997,10 +2997,10 @@ function staVerdictCell(r, long) {
 }
 // The way to the Campaign builder for a search term that is ready for a campaign of its own (ads/builder-links.js); '' where it says nothing.
 const staBuild = r => (typeof cblTry === 'function' && ST_VIEW !== 'paths' ? cblTry(() => cblRow(r)) : '');
-// The next-step cell: exactly what the button will do, that link, then Snooze and Dismiss. sub: a path under its search term, whose row has the link.
+// The next-step cell: exactly what the button will do, that link, then Postpone and Remove. sub: a path under its search term, whose row has the link.
 function staNextCell(r, sub) {
   const m = staMarkOf(r);
-  if (m) return `<td class="sta-next"><span class="sta-hold">${staEsc(mkTxt(m))}</span>${staBtn('Undo', 'mk-undo', r.key, 'dim sm', 'Back in the list')}</td>`;
+  if (m) return `<td class="sta-next">${mkTxtHtml(m, 'span', 'sta-hold mk-said')}${staBtn('Undo', 'mk-undo', r.key, 'dim sm', 'Back in the list')}</td>`;
   return staNextCell1(r).replace(/<\/td>$/, () => (sub ? '' : staBuild(r)) + staMarkBtns(r) + '</td>');
 }
 function staNextCell1(r) {

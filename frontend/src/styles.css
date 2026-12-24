@@ -7487,7 +7487,7 @@
   html.sb-still .adl,html.sb-still .adl *,html.sb-still .adl *::before,html.sb-still .adl *::after{animation:none!important;transition:none!important}
   html.sb-still .adl-ghost::after,html.sb-still .adl-bar i::after{display:none}
 
-  /* ============ ADS · TODAY (23 Dec 2026): the page of what to do first (ads/today.js), and the Snooze and Dismiss buttons and their
+  /* ============ ADS · TODAY (23 Dec 2026): the page of what to do first (ads/today.js), and the Postpone and Remove buttons and their
      list (ads/ads-marks.js; on Search Term Analysis and Inventory Guard too). Tokens only (light and dark). ============ */
   .tdy-head{display:flex;align-items:center;gap:10px;margin:18px 2px 14px}
   .tdy-big{margin:0;font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.025em;color:var(--ink)}
@@ -7532,7 +7532,8 @@
   button.tdy-tag:hover{text-decoration:underline}
   .tdy-btns{display:flex;flex-wrap:wrap;gap:8px}
   .tdy-card .tdy-btns{margin-top:auto}
-  /* a narrow card: the main button over the other two, never one of them alone on a line */
+  /* a narrow card: the three buttons closer together; a narrower one: the main button over the other two, never one of them alone on a line */
+  @container (min-width:314.02px) and (max-width:334px){.tdy-card .tdy-btns{gap:6px}.tdy-card .tdy-btns :is(button,a){padding:0 10px}}
   @container (max-width:314px){.tdy-card .tdy-btns .tdy-go{flex:1 0 100%}.tdy-card .tdy-btns .tdy-soft{flex:1}}
   .tdy-btns :is(button,a){display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 13px;border-radius:var(--r-pill);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
   .tdy-btns .tdy-go,.tdy-btns a.tdy-go:hover{background:var(--brand);color:var(--on-brand)}
@@ -7582,9 +7583,9 @@
   .tdy-done{margin:0;font-size:14.5px;line-height:1.5}
   a.tdy-openp{display:inline-flex;align-items:center;padding:8px 14px;border-radius:var(--r-ctl);color:var(--brand-ink);font-size:13.5px;font-weight:600;text-decoration:none}
   a.tdy-openp:hover{background:var(--brand-bg)}
-  /* the line "… snoozed until 30 Dec. Undo" stands over the bar of the ticked rows, never on it */
+  /* the line "… postponed until 30 Dec. Undo" stands over the bar of the ticked rows, never on it */
   body:has(#paneSt:not(.hide) #stSelBar:not(.hide)) .pk-toast{bottom:78px}
-  /* Snooze and Dismiss under a suggestion, and the list of what was put away */
+  /* Postpone and Remove under a suggestion, and the list of what was put away */
   .mk-btns{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin-top:6px}
   button.mk-btn{padding:3px 8px;margin:0 0 0 -8px;border-radius:var(--r-sm);background:none;color:var(--muted);font-size:12px;font-weight:600;box-shadow:none}
   button.mk-btn+button.mk-btn{margin-left:0}

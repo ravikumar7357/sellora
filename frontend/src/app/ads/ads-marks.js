@@ -1,10 +1,13 @@
-/* ================= ADS · SNOOZE AND DISMISS: one place for both buttons (23 Dec 2026, step 7 of the Advertising plan) =================
+/* ================= ADS · POSTPONE AND REMOVE: one place for both buttons (23 Dec 2026, step 7 of the Advertising plan) =================
  * Screens: Today (ads/today.js), Search Term Analysis (search-terms.js) and Inventory Guard (inv-guard.js). In the style of Sales
  * Alerts' two buttons (sales/sales-alerts.js); its file, its marks and its page are not touched.
+ * THE WORDS (24 Dec 2026): the two buttons said Snooze and Dismiss, as Sales Alerts' still do. Only what people read changed: the
+ * marks are saved as 'snooze' and 'dismiss' as before, and the code keeps those names, so what was put away before stays put away.
  *
- * WHAT THEY DO. Snooze: the suggestion leaves its list for MK_DAYS days, then comes back by itself. Dismiss: it leaves for good.
- * Both only put a suggestion away: no figure changes, nothing goes to Amazon, and every one can be brought back ("n snoozed or
- * dismissed · Show", or the Snoozed chip on Today). Who did it and when is kept with it, and everybody sees the same.
+ * WHAT THEY DO. Postpone: the suggestion leaves its list for MK_DAYS days, then comes back by itself. Remove: it leaves for good.
+ * Both only put a suggestion away: no figure changes, nothing goes to Amazon, and every one can be brought back ("n postponed or
+ * removed · Show", or the Postponed chip on Today). Remove stands beside keywords, products and campaigns, so its hover text and its
+ * name for a screen reader say that it only leaves the list. Who did it and when is kept with it, and everybody sees the same.
  *
  * WHERE THEY ARE KEPT. One document of the shared store, history/adsmarks, which every signed-in account may read and write (the
  * "history" documents: Sales Alerts keeps its own the same way), so no new table and no new permission. When it cannot be written
@@ -13,14 +16,14 @@
  *   id     the page and a short hash of what is put away (mkId): the hash keeps names out of the keys
  *   act    'snooze' | 'dismiss' | '' (undone); at, until: ms (until: 0 for dismiss); by: the person's first name
  *   page   'today' | 'st' | 'ig'; brand 'SP' | 'CPC'; label: what it was, for the list
- *   rows   Today only: the rows an action had when it was dismissed (mkHash of each, joined by a comma): it comes back when it
+ *   rows   Today only: the rows an action had when it was removed (mkHash of each, joined by a comma): it comes back when it
  *          has new ones
- * Main functions: mkLoad, mkPut, mkUndo, mkOf, mkAny, mkId, mkTxt, mkBtnsHtml, mkOpen (the list with its Undo buttons), mkOn. */
+ * Main functions: mkLoad, mkPut, mkUndo, mkOf, mkAny, mkId, mkTxt, mkTxtHtml, mkBtnsHtml, mkOpen (the list with its Undo buttons), mkOn. */
 
-const MK_DAYS = 7;                              // how long Snooze lasts, as on Sales Alerts
+const MK_DAYS = 7;                              // how long Postpone lasts, as Snooze on Sales Alerts
 const MK_DOC = ['history', 'adsmarks'];
 const MK_LS = 'adsMarks';                       // this browser's copy: only the marks the shared store did not take
-const MK_KEEP = 45 * 86400000;                  // a mark that is over (undone, or a snooze that ended) is cleared after this long
+const MK_KEEP = 45 * 86400000;                  // a mark that is over (undone, or its 7 days ended) is cleared after this long
 const MK_TIDY = 300;                            // … once there are this many of them
 const MK = { m: new Map(), st: 'idle', p: null, where: '', subs: [], back: null };
 
@@ -43,9 +46,14 @@ const mkId = (page, key) => page + '_' + mkHash(key);
 const mkLive = (x, now) => !!x && (x[0] === 'dismiss' || (x[0] === 'snooze' && x[2] > now));
 // The marks to keep: in force, or over for less than MK_KEEP.
 const mkTidy = (marks, now) => Object.fromEntries(Object.entries(marks || {}).filter(([, x]) => Array.isArray(x) && (mkLive(x, now) || now - Math.max(x[1] || 0, x[2] || 0) < MK_KEEP)));
-// "Snoozed until 30 Dec" · "Dismissed on 23 Dec", with who.
+// "Postponed until 30 Dec" · "Removed on 23 Dec", with who.
 const mkDay = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const mkTxt = x => (x[0] === 'snooze' ? 'Snoozed until ' + mkDay(x[2]) : 'Dismissed on ' + mkDay(x[1])) + (x[3] ? ' by ' + x[3] : '');
+const mkTxt = x => (x[0] === 'snooze' ? 'Postponed until ' + mkDay(x[2]) : 'Removed on ' + mkDay(x[1])) + (x[3] ? ' by ' + x[3] : '');
+// The same where it stands beside the keyword, product or campaign itself: "Suggestion removed on 23 Dec by Ravi", so that nobody reads it as deleted.
+function mkTxtHtml(x, tag, cls) {
+  const t = staEsc('Suggestion ' + mkTxt(x).replace(/^./, c => c.toLowerCase()));
+  return `<${tag}${cls ? ` class="${cls}"` : ''} title="${t}. Only the suggestion left its list, nothing was deleted at Amazon">${t}</${tag}>`;
+}
 
 /* ---------- reading ---------- */
 const mkAny = () => MK.m.size > 0;
@@ -120,7 +128,7 @@ function mkPut(act, list) {
   });
   // (one action of Today is put away once per brand: still one thing to the person)
   const p = mkSave(patch), names = [...new Set(list.map(x => String(x.say || x.label || '')))], what = names.length === 1 ? `“${names[0].slice(0, 60)}”` : `${names.length} suggestions`;
-  mkToast(act === 'snooze' ? `${what} snoozed until ${mkDay(now + MK_DAYS * 86400000)}.` : `${what} dismissed.`, Object.keys(patch));
+  mkToast(act === 'snooze' ? `${what} postponed until ${mkDay(now + MK_DAYS * 86400000)}.` : `${names.length === 1 ? 'Suggestion ' : ''}${what} removed.`, Object.keys(patch));
   return p;
 }
 function mkUndo(ids) {
@@ -146,13 +154,14 @@ function mkToast(text, ids) {
 
 /* ---------- the two buttons under one suggestion ----------
  * at: the attributes that tell the page's own click handler what was pressed (act → text). In a table's narrow cell only the two
- * pictures show (styles.css, .pkg .mk-btn), the words on hover and to a screen reader. */
+ * pictures show (styles.css, .pkg .mk-btn), the words on hover and to a screen reader (its name: aria-label, then the hover text). */
 const MK_IC = { snooze: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2.5 5.5M19 3l2.5 2.5"/>', dismiss: '<path d="m6 6 12 12M18 6 6 18"/>' };
-const mkBtnsHtml = at => `<div class="mk-btns">${[['snooze', 'Snooze', `Snooze: leaves the list for ${MK_DAYS} days`], ['dismiss', 'Dismiss', 'Dismiss: leaves the list for good. Undo it under “snoozed or dismissed”']]
-  .map(([k, t, tip]) => `<button type="button" class="mk-btn" ${at(k)} title="${tip}"><svg viewBox="0 0 24 24" aria-hidden="true">${MK_IC[k]}</svg><span>${t}</span></button>`).join('')}</div>`;
+const mkBtnsHtml = at => `<div class="mk-btns">${[['snooze', 'Postpone', ` for ${MK_DAYS} days`, `Postpone: the suggestion leaves its list for ${MK_DAYS} days`],
+  ['dismiss', 'Remove', '', 'Remove: only the suggestion leaves its list, nothing is deleted at Amazon. Undo it under “postponed or removed”']]
+  .map(([k, t, more, tip]) => `<button type="button" class="mk-btn" ${at(k)} title="${tip}" aria-label="${t} this suggestion${more}"><svg viewBox="0 0 24 24" aria-hidden="true">${MK_IC[k]}</svg><span>${t}</span></button>`).join('')}</div>`;
 
-/* ---------- "n snoozed or dismissed · Show": the list, each with its Undo ---------- */
-const mkShowBtn = (page, n) => `<span class="mk-hid">${staInt(n)} snoozed or dismissed <button type="button" class="sta-linkbtn" data-mkshow="${page}">Show</button></span>`;
+/* ---------- "n postponed or removed · Show": the list, each with its Undo ---------- */
+const mkShowBtn = (page, n) => `<span class="mk-hid">${staInt(n)} postponed or removed <button type="button" class="sta-linkbtn" data-mkshow="${page}">Show</button></span>`;
 // The marks in force of a page, the newest first: [{ id, x }].
 const mkList = page => { const now = Date.now(); return [...MK.m].filter(([, x]) => x[4] === page && mkLive(x, now)).map(([id, x]) => ({ id, x })).sort((p, q) => q.x[1] - p.x[1]); };
 const MK_PAGE = { st: 'Search Term Analysis', ig: 'Inventory Guard', today: 'Today' };
@@ -177,13 +186,13 @@ function mkDlgEl() {
 }
 function mkDraw() {
   const el = $('mkDlg'), list = mkList(el.dataset.page), shown = list.slice(0, 200);
-  el.innerHTML = '<div class="modalbox"><div class="sta-mh"><div><b id="mkDlgT">Snoozed and dismissed</b>'
+  el.innerHTML = '<div class="modalbox"><div class="sta-mh"><div><b id="mkDlgT">Postponed and removed</b>'
     + `<small>${MK_PAGE[el.dataset.page] || ''} · everybody sees the same list${MK.where === 'local' ? ' · kept in this browser only for now' : ''}</small></div>`
     + '<button type="button" class="sta-x" data-mkx="1" title="Close" aria-label="Close">✕</button></div>'
     + `<div class="sta-mb">${list.length ? `<ul class="mk-list">${shown.map(({ id, x }) => `<li><div><b>${staEsc(x[6] || 'Suggestion')}</b><small>${staEsc((x[5] ? staBrandName(x[5]) + ' · ' : '') + mkTxt(x))}</small></div>`
       + `<button type="button" class="ghost sm" data-mkundo="${staEsc(id)}">Undo</button></li>`).join('')}</ul>${list.length > shown.length ? `<p class="sta-dash">${staInt(list.length - shown.length)} more, older.</p>` : ''}`
-      : '<p class="muted">Nothing is snoozed or dismissed.</p>'}</div>`
-    + `<div class="sta-mf"><small>Snoozed ones come back by themselves after ${MK_DAYS} days.</small><div class="btns">${list.length > 1 ? '<button type="button" class="ghost" data-mkundo="all">Undo all</button>' : ''}<button type="button" class="ghost" data-mkx="1">Close</button></div></div></div>`;
+      : '<p class="muted">Nothing is postponed or removed.</p>'}</div>`
+    + `<div class="sta-mf"><small>Postponed ones come back by themselves after ${MK_DAYS} days. Nothing was deleted at Amazon.</small><div class="btns">${list.length > 1 ? '<button type="button" class="ghost" data-mkundo="all">Undo all</button>' : ''}<button type="button" class="ghost" data-mkx="1">Close</button></div></div></div>`;
 }
 function mkOpen(page, from) {
   const el = mkDlgEl();
