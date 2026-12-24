@@ -7,7 +7,8 @@
  *   1. 45 nights in a row, two brands: every whole week stays whole, also once it is out of the report; all other weeks are the report's own;
  *   2. a new store; one last saved five weeks ago; one last saved 13 weeks ago, in the middle of a week; a week saved only in part before;
  *   3. a brand whose report starts a month later than the other's, and one with no report at all;
- *   4. Refresh by hand, 2 to 26 weeks, the reports coming in in both orders, and the night after it: what is asked from Amazon, and the weeks. */
+ *   4. a brand that begins its ads, or begins again after 14 weeks: its first weeks take the ad sales Amazon adds later; one that stops them;
+ *   5. Refresh by hand, 2 to 26 weeks, the reports coming in in both orders, and the night after it: what is asked from Amazon, and the weeks. */
 'use strict';
 const { database, open, turn, copy } = require('./ads-weekly-save-test.js');
 
@@ -94,7 +95,36 @@ const oneNight = async (D, day, cache, name) => { const X = open(D, { adsAsin: c
     ok('no report for one brand: its figures are as they were, the other\'s are in', same(rows(E)[P[3][0]], before[P[3][0]]) && held(E, 0)[sunday(day)] === 3 && before[P[0][0]].weeks[sunday(day)].spend === 14, held(E, 0));
   }
 
-  console.log('== 4. Refresh by hand ==');
+  console.log('== 4. a brand that begins its ads, or stops them ==');
+  {
+    // Amazon adds ad sales and orders for 14 days after a click: a day `age` days back has min(age, 14) / 14 of them, and its last cents of spend go after 3
+    const NEW = ['B0CCCCCCC0', 'B0CCCCCCC1'], cents = x => Math.round(x * 100) / 100;
+    const ads = (today, from, to) => { const d = {}; NEW.forEach((a, i) => { const w = d[a] = {}; for (let x = from > add(today, -93) ? from : add(today, -93); x < today && x <= to; x = add(x, 1)) { const c = w[sunday(x)] || (w[sunday(x)] = [0, 0, 0, 0, 0]), n = Math.min(14, (Date.parse(today) - Date.parse(x)) / 864e5); c[1] += 2; c[2] += 5 * (i + 1) + (n < 4 ? 0.25 : 0); c[3] += n / 14; c[4] += 28 * n / 14; } }); return d; };
+    const final = (from, to, i) => { const w = {}; for (let x = from; x <= to; x = add(x, 1)) { const c = w[sunday(x)] || (w[sunday(x)] = [0, 0, 0, 0]); c[0] += 2; c[1] += 5 * (i + 1); c[2] += 1; c[3] += 28; } return w; };
+    const run = async (first, from, to, nights, every, store) => {
+      const D = database(store || {}, { open: true }), wrong = [];
+      let day = first;
+      for (let n = 0; n <= nights; n += every) { day = add(first, n); await oneNight(D, day, night(day, { CPC: ads(day, from, to) })); }
+      NEW.forEach((a, i) => Object.entries(final(from, to < day ? to : add(day, -1), i)).forEach(([w, v]) => {
+        const c = (rows(D)[a] || { weeks: {} }).weeks[w] || {}, whole = Date.parse(day) - Date.parse(w) > 21 * 864e5;     // (every day of it is settled)
+        if (whole && !same([c.clicks, c.spend, c.adOrders, c.adSales].map(cents), v.map(cents))) wrong.push([a, w, [c.clicks, c.spend, c.adOrders, c.adSales], v]);
+      }));
+      return wrong;
+    };
+    const wrong = [], again = [], stops = [];
+    for (let k = 0; k < 7; k++) for (const every of [1, 3]) {
+      const from = add('2026-08-02', k);                              // its ads begin on every day of the week
+      wrong.push(...await run(from, from, '2027-12-31', 120, every));
+      const S = saved(add(from, -100), 6);                            // it had ads until 14 weeks ago
+      again.push(...await run(add(from, -99), from, '2027-12-31', 99 + 60, every, S));
+      stops.push(...await run(add(from, -1), add(from, -40), add(from, 17), 130, every));
+    }
+    ok('a brand\'s first ads, on every day of a week, opened every day or every third: every week ends as Amazon\'s final figures, the first one too', !wrong.length, wrong.slice(0, 3));
+    ok('…and so when they begin again after 14 weeks without any', !again.length, again.slice(0, 3));
+    ok('a brand that stops its ads: its last weeks stay whole while the report moves past them', !stops.length, stops.slice(0, 3));
+  }
+
+  console.log('== 5. Refresh by hand ==');
   {
     // Amazon, made up: a report per question; `newestLast`: the newest one is ready only after the others were taken
     const amazon = newestLast => { const A = { asked: [], call: async q => {

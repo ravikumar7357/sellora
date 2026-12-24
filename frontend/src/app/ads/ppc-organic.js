@@ -340,10 +340,13 @@ async function wNightly() {
       Object.values(byAsin).forEach(byWeek => Object.keys(byWeek).forEach(w => weeks.add(w)));
       /* THE REPORT'S FIRST WEEK IS CUT (24 Dec 2026). The report reaches back 93 days, so it starts in the middle of a week, a day later every night.
        * Written over the whole week that is stored, that week lost a day a night, until only its Saturday was left when it fell out of the report: every
-       * ad week older than about 13 weeks ended that way. So of that one week the store keeps what it has, unless the report holds more of it. */
+       * ad week older than about 13 weeks ended that way. So of that one week the store keeps what it has, unless the report holds more of it.
+       * A first week that began less than 31 days before the report is not cut (it comes in parts of 31 days, so it never starts later than that): the
+       * brand began its ads there. It goes in like every other week, with the ad sales that Amazon still adds in the two weeks after a click. */
       const cut = [...weeks].sort()[0], sum = list => list.reduce((n, x) => n + (x || 0), 0);
       const stored = sum(Object.values(WEEKLY.rows).map(r => (r.brand === b && r.weeks && r.weeks[cut] ? r.weeks[cut].spend : 0)));
-      if (stored && stored >= sum(Object.values(byAsin).map(byWeek => (byWeek[cut] ? byWeek[cut][2] : 0)))) weeks.delete(cut);
+      const old = Date.parse(adAt.slice(0, 10)) - Date.parse(cut) > 30 * 86400000;
+      if (old && stored && stored >= sum(Object.values(byAsin).map(byWeek => (byWeek[cut] ? byWeek[cut][2] : 0)))) weeks.delete(cut);
       wClearFields(b, weeks, ['clicks', 'spend', 'adOrders', 'adSales']);
       Object.entries(byAsin).forEach(([a, byWeek]) => {
         const row = WEEKLY.rows[a] || (WEEKLY.rows[a] = { brand: b, weeks: {} });
