@@ -2254,12 +2254,13 @@ const PX_CHEV = '<svg class="adh-chev" viewBox="0 0 24 24" aria-hidden="true"><p
 const PX_TRI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>';
 const pxPill = sev => `<span class="adh-pill adh-${sev}">${sev === 'crit' || sev === 'high' ? PX_TRI : ''}${PX_SEV[sev].t}</span>`;
 // The products' stock picture: per product, the sizes that sold in the last 30 days, how many are at 0 FBA stock now,
-// and the days of stock left at the 30-day pace (null when Listing Health has no FBA stock for them — e.g. MFN).
+// and the days of stock left at the 30-day pace (null when Listing Health has no FBA stock for them — e.g. MFN). The days count the units in
+// FC transfer too (fc), as every Advertising page does (ads-numbers.js adsStockDays): they are back within days.
 // A size counts as OUT only at 0 FBA stock with none in FC transfer (pwOut) AND with no unit sold in the last 5 days: Listing Health knows FBA stock only,
 // so a size still selling at 0 FBA stock is being sent some other way (merchant-fulfilled) and is not out.
 function pxStockOf(e) {
   const t = pxToday(), p30 = pxPlan(sdShift(t, -30), sdShift(t, -1)), p5 = pxPlan(sdShift(t, -5), sdShift(t, -1));
-  let sold = 0, out = 0, qty = 0, u30 = 0, known = false;
+  let sold = 0, out = 0, qty = 0, fc = 0, u30 = 0, known = false;
   e.asins.forEach(a => {
     const u = pxQuickU(a, p30), q = pwQty(a);
     if (u <= 0) return;
@@ -2268,9 +2269,10 @@ function pxStockOf(e) {
     if (q == null) return;
     known = true;
     qty += q;
+    fc += pwFcUnits(a);
     if (pwOut(a) && pxQuickU(a, p5) === 0) out++;
   });
-  return { sold, out, qty, u30, cover: known && u30 > 0 ? qty / (u30 / 30) : null, known };
+  return { sold, out, qty, fc, u30, cover: known ? adsStockDays(qty, fc, u30 / 30) : null, known };
 }
 // The checks: [{ id, sev, title, cat, act, why, how, money: { v, l, kind }, cols, rows: [{ e, cells }] }], found only.
 function pxRecs(ctx) {
@@ -2351,10 +2353,10 @@ function pxRecs(ctx) {
     .sort((a, b) => stock(a).cover - stock(b).cover);
   add({ id: 'low', sev: 'med', cat: 'Stock', title: `${low.length} product${low.length === 1 ? '' : 's'} with under 2 weeks of stock`,
     act: 'Plan an FBA shipment now — at today’s pace these run out within 14 days.',
-    why: 'FBA stock now ÷ the units a day they sold over the last 30 days.',
-    how: 'Days of stock = FBA stock now ÷ (units sold in the last 30 days ÷ 30), on the sizes that sold.',
+    why: 'FBA stock now, with the units in FC transfer, ÷ the units a day they sold over the last 30 days.',
+    how: 'Days of stock = (FBA stock now + units in FC transfer) ÷ (units sold in the last 30 days ÷ 30), on the sizes that sold.',
     cols: ['Product', 'FBA stock', 'Units / day', 'Days left'] }, low,
-  e => { const st = stock(e); return [prod(e), pxN(st.qty), (st.u30 / 30).toFixed(1), `<b class="ui-neg">${Math.floor(st.cover)}</b>`]; },
+  e => { const st = stock(e); return [prod(e), st.fc > 0 ? `<span title="${pxN(st.fc)} more in FC transfer, counted in the days left">${pxN(st.qty)}</span>` : pxN(st.qty), (st.u30 / 30).toFixed(1), `<b class="ui-neg">${Math.floor(st.cover)}</b>`]; },
   { v: low.length, l: low.length === 1 ? 'product' : 'products', kind: 'count' });
   // 7. Clicks that do not convert
   // Judged against the account's own rate over the same dates (13 Nov: 4.1%), not a fixed figure: under 60% of it.
@@ -2498,6 +2500,9 @@ function pxRender(focusSel) {
   PX_SALEWK = null;   // WEEKLY may have been refreshed since the last render
   PX_INFO = {};
   const old = pane.querySelector('.px-tw'), sc = old ? [old.scrollLeft, old.scrollTop] : null;
+  // Somebody is typing in the search box while the page is drawn again by itself (a colleague's new target, last night's figures coming in): the
+  // box is made anew with everything else, so what it holds and where the cursor stands are put back (24 Dec 2026: the keyboard was lost).
+  const at = document.activeElement, typing = !focusSel && at && at.id === 'pxQ' ? { v: at.value, a: at.selectionStart, z: at.selectionEnd } : null;
   const cm = PX.mode === 'cols';
   const empty = pxWaiting() || (!Object.keys(WEEKLY.rows).length && !Object.keys(WDAY.rows).length);
   const ctx = pxCtx();
@@ -2667,6 +2672,10 @@ function pxRender(focusSel) {
       el.focus();
       if (el.id === 'pxQ') el.setSelectionRange(el.value.length, el.value.length);
     }
+  } else if (typing && q) {
+    q.value = typing.v;
+    q.focus({ preventScroll: true });
+    try { q.setSelectionRange(typing.a, typing.z); } catch (e) { /* no cursor to set */ }
   }
   pxStick();
 }

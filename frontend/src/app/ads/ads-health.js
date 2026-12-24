@@ -98,16 +98,19 @@ const ADSH = (() => {
   const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
   const pct0 = v => (v == null ? '…' : Math.round(v) + '%');
   // A day as "5 Oct": a yyyy-mm-dd day as it is written, a Date in this computer's own time.
-  // The light tint a stock level { st, days } gets: out of stock, under 7 days, under 15 days — none above, or when not known.
-  const tint = s => (!s || s.st == null || (s.st <= 0 && s.fc > 0) ? '' : s.st <= TINT.out ? 'adh-k0' : s.days == null ? '' : s.days < TINT.soon ? 'adh-k7' : s.days < TINT.low ? 'adh-k15' : '');
-  // { st, days } of one SKU from the FBA stock (days at its product's pace over the last four finished weeks), or null.
+  // The light tint a stock level { st, days, fc } gets: out of stock (nothing in FBA and nothing in FC transfer), under 7 days, under 15 days — none
+  // above, or when not known.
+  const tint = s => (!s || s.st == null ? '' : s.st <= TINT.out && !(s.fc > 0) ? 'adh-k0' : s.days == null ? '' : s.days < TINT.soon ? 'adh-k7' : s.days < TINT.low ? 'adh-k15' : '');
+  // { st, days, fc } of one SKU from the FBA stock (days: FBA and FC transfer together, at its product's pace over the last four finished weeks:
+  // adsStockDays), or null.
   function stockInfo(b, sku, a) {
     const m = HS.stock && HS.stock[b];
     if (!m || !sku || !has(m, sku)) return null;
     const st = Number(m[sku]) || 0;
     ADSX.paceFresh();
     const p = a ? ADSX.lines(a) : null;
-    return { st, days: p && p.perDay > 0 ? st / p.perDay : null, perDay: p ? p.perDay : null, fc: fcOf(b, sku) };
+    const fc = fcOf(b, sku);
+    return { st, days: adsStockDays(st, fc, p ? p.perDay : 0), perDay: p ? p.perDay : null, fc };
   }
   // Units of a SKU on their way between Amazon's warehouses (FC transfer), from the same stock; null when that brand's stock does not
   // carry it. A SKU at 0 with units in transfer is not out of stock: Inventory Guard's own rule (ads/inv-guard.js, "In FC transfer").
@@ -287,10 +290,10 @@ const ADSH = (() => {
     const isOut = x => stockOf(x) === 0 && !(fcOf(x.brand, x.sku) > 0);
     const fcGap = brands.filter(b => HS.stock && HS.stock[b] && !(HS.rsv && HS.rsv[b]));
     const fcSaid = list => { const n = fcGap.filter(b => list.some(r => r.brand === b)).map(b => BRAND_NAME[b] || b); return n.length ? ` FC transfer is not known for ${n.join(' and ')}: check Seller Central before pausing, some units may be on their way.` : ''; };
-    // Days of stock at the product's own pace; null when the pace is not known.
+    // Days of stock at the product's own pace, FBA and FC transfer together (adsStockDays); null when the pace is not known.
     const daysOf = (x, st) => {
       const p = x.a ? beOf(x.a) : null;
-      return st != null && p && p.perDay > 0 ? st / p.perDay : null;
+      return st == null ? null : adsStockDays(st, fcOf(x.brand, x.sku), p ? p.perDay : 0);
     };
     // --- the search terms of the brands in view ---
     const terms = [].concat(...brands.map(flat));
@@ -340,18 +343,19 @@ const ADSH = (() => {
     agRows.forEach(x => {
       if (!x.sku || !(x.o > 0)) return;
       const k = x.brand + '|' + x.cid, st = stockOf(x);
-      (campStock[k] || (campStock[k] = [])).push({ sku: x.sku, st, days: daysOf(x, st) });
+      (campStock[k] || (campStock[k] = [])).push({ sku: x.sku, st, fc: fcOf(x.brand, x.sku), days: daysOf(x, st) });
     });
     // The tightest stock among a campaign's selling SKUs: { sku, st, days, n } or null when none is known.
     const tight = r => {
       const s = (campStock[r.brand + '|' + r.cid] || []).filter(x => x.st != null);
       if (!s.length) return null;
-      const rank = x => (x.st <= 0 ? -1 : x.days == null ? 1e9 : x.days);
+      const rank = x => (x.st <= 0 && !(x.fc > 0) ? -1 : x.days == null ? 1e9 : x.days);
       return Object.assign({ n: new Set(s.map(x => x.sku)).size }, s.slice().sort((p, q) => rank(p) - rank(q))[0]);
     };
     // Whole days left, rounded down (6.6 days is "6", so the number always agrees with its tint).
-    const daysCell = s => (!s ? '—' : s.st <= 0 ? '0' : s.days == null ? '—' : cnt(Math.max(1, Math.floor(s.days))));
-    const stockCells = s => (s ? [`<span title="${esc(s.sku)}${s.n > 1 ? ` — the tightest of the ${s.n} products it sells` : ''}">${cnt(s.st)}</span>`, daysCell(s)] : ['—', '—']);
+    const daysCell = s => (!s ? '—' : s.st <= 0 && !(s.fc > 0) ? '0' : s.days == null ? '—' : cnt(Math.max(1, Math.floor(s.days))));
+    const fcTip = s => (s && s.fc > 0 ? ` — ${cnt(s.fc)} more in FC transfer, counted in the days left` : '');
+    const stockCells = s => (s ? [`<span title="${esc(s.sku)}${s.n > 1 ? ` — the tightest of the ${s.n} products it sells` : ''}${fcTip(s)}">${cnt(s.st)}</span>`, daysCell(s)] : ['—', '—']);
     // One evidence row for a campaign: its name, the figures, the stock of what it sells; tinted by that stock, and
     // opening the campaign in Campaign performance.
     const campRow = (r, figs) => {
@@ -490,9 +494,10 @@ const ADSH = (() => {
           how: 'An ad that is running (ad, ad group and campaign all enabled) and sold in the 30 days, on a SKU whose FBA stock is 0, with none in FC transfer.' + stockHow,
           src: ['ADS', 'STOCK'] });
       }
+      // (at 0 in FBA with units in FC transfer: not out of stock, above. It can still run low, on the days the transfer covers)
       const low = bySku((x, st) => {
         const d = daysOf(x, st);
-        return st > 0 && x.o > 0 && d != null && d < LOW_COVER;
+        return adsStockUnits(st, fcOf(x.brand, x.sku)) > 0 && x.o > 0 && d != null && d < LOW_COVER;
       }).map(r => Object.assign(r, { exact: daysOf(r, r.stock), days: Math.max(1, Math.floor(daysOf(r, r.stock))) })).sort((p, q) => p.exact - q.exact);
       if (!low.length) out.push({ id: 'low', name: NAME_L, st: 'pass' });
       else {
@@ -506,11 +511,12 @@ const ADSH = (() => {
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'FBA stock', 'Units a day', 'Days left', 'Ad orders', 'Ad sales'], num: [3, 4, 5, 6, 7],
             n: low.length, rows: low.slice(0, EV_CAP).map(r => {
               const pd = r.a ? (beOf(r.a) || {}).perDay : null;
-              return { c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), cnt(r.stock), pd ? pd.toFixed(1) : '—', String(r.days), cnt(r.o), dollars(r.s)],
-                t: tint({ st: r.stock, days: r.exact }), k: [...r.ks].join(','), d: r };
+              const fc = fcOf(r.brand, r.sku);
+              return { c: [esc(r.sku), asinCell(r.a), esc([...r.camps].join(', ')), fc > 0 ? `<span title="${cnt(fc)} more in FC transfer, counted in the days left">${cnt(r.stock)}</span>` : cnt(r.stock), pd ? pd.toFixed(1) : '—', String(r.days), cnt(r.o), dollars(r.s)],
+                t: tint({ st: r.stock, days: r.exact, fc }), k: [...r.ks].join(','), d: r };
             }),
             tot: ['Total', '', '', cnt(sum(low, r => r.stock)), '', '', cnt(sum(low, r => r.o)), dollars(sum(low, r => r.s))] },
-          how: `FBA stock ÷ units a day over the product's last four finished weeks (about the last month's pace), under ${LOW_COVER} days, on a running ad that sold in the 30 days.${stockHow}`,
+          how: `FBA stock, with the units in FC transfer, ÷ units a day over the product's last four finished weeks (about the last month's pace), under ${LOW_COVER} days, on a running ad that sold in the 30 days.${stockHow}`,
           src: ['ADS', 'STOCK', 'DERIVED'] });
       }
     }
@@ -734,7 +740,7 @@ const ADSH = (() => {
           kv: [['Paused ads', cnt(list.length)], ['Their ad sales', dollars(sales)], ['Their orders', cnt(list.reduce((t, x) => t + x.o, 0))]],
           ev: { head: ['SKU', 'ASIN', 'Campaign', 'Status', 'Orders', 'Ad sales', 'ACoS'].concat(stockHead), num: [4, 5, 6, 7, 8],
             n: list.length, rows: list.slice(0, EV_CAP).map(x => {
-              const s = { sku: x.sku, st: stockOf(x), days: daysOf(x, stockOf(x)), n: 1 };
+              const s = { sku: x.sku, st: stockOf(x), fc: fcOf(x.brand, x.sku), days: daysOf(x, stockOf(x)), n: 1 };
               return { c: [esc(x.sku || '—'), asinCell(x.a), esc(cname(x.brand, x.cid)), esc(where(x)), cnt(x.o), dollars(x.s), pct(x.sp / x.s * 100)].concat(stockCells(s)), t: tint(s), k: x.brand + '|' + x.cid, d: x };
             }),
             tot: ['Total', '', '', '', cnt(sum(list, x => x.o)), dollars(sales), pct(sum(list, x => x.sp) / sales * 100), '', ''] },
@@ -822,7 +828,7 @@ const ADSH = (() => {
       resume: ['Turn back on', () => xlProd(xlOne, [['Campaign', 'text', r => cname(r.d.brand, r.d.cid)], ['Campaign ID', 'text', r => adshId(r.d.cid)],
         ['Status', 'text', r => (CP_STATE[r.d.st] || {}).t || 'Paused'], ['Orders', 'int', r => r.d.o], ['Ad sales', 'money', r => r.d.s], ['Ad spend', 'money', r => r.d.sp],
         ['ACoS', 'pct', r => (r.d.s > 0 ? r.d.sp / r.d.s * 100 : null)], ['Clicks', 'int', r => r.d.c], ['FBA stock', 'int', r => stockOf(r.d)],
-        ['Days left', 'int', r => adshDays({ st: stockOf(r.d), days: daysOf(r.d, stockOf(r.d)) })]]),
+        ['Days left', 'int', r => adshDays({ st: stockOf(r.d), fc: fcOf(r.d.brand, r.d.sku), days: daysOf(r.d, stockOf(r.d)) })]]),
         r => `Turn the ad back on in ${cname(r.d.brand, r.d.cid)}`],
     };
     out.forEach(f => {
@@ -1724,7 +1730,7 @@ function adshId(v) {
 }
 // Whole days of stock left, as the tables show them (0 when out; null when not known).
 function adshDays(s) {
-  return !s || s.st == null ? null : s.st <= 0 ? 0 : s.days == null ? null : Math.max(1, Math.floor(s.days));
+  return !s || s.st == null ? null : s.st <= 0 && !(s.fc > 0) ? 0 : s.days == null ? null : Math.max(1, Math.floor(s.days));
 }
 function adshXlSpec() {
   if (typeof TREND === 'undefined' || !TREND.d || !Object.keys(TREND.d).length || T_WAIT) return null;

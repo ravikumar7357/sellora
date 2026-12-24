@@ -10,9 +10,10 @@
  * backend answers "nothing cached", and both pages work as before.
  *   both     { v: the version of the page's code that made it (niteV), when: ms, just before its figures were read, at: in words, tg: the targets
  *            it was judged by (atgKey), b: { … } }
- *   today    b: { ALL | SP | CPC: { day, data, from, to, na, u, stake, list } } as history/adstoday keeps it (tdyBrief): one for each pick of the
+ *   today    b: { ALL | SP | CPC: { day, data, from, to, na, u, s, stake, list } } as history/adstoday keeps it (tdyBrief): one for each pick of the
  *            page; a pick is left out when one of its brands had no ad figures that night. u: 1 when unit costs are saved, so that it was made with
- *            them: an account that may not see them does not open on it (tdyKept, for the list a visit kept as well), its count in the menu apart
+ *            them: an account that may not see them does not open on it (tdyKept, for the list a visit kept as well), its count in the menu apart.
+ *            s: 1 when it was made with the FBA stock (the server always has it): the same for an account that may not read the stock
  *   words    b: { SP | CPC: { from, to, n: words with an order, box: { ready, find, test, win, own: { n, s } }, words: [[ … NITE_W ]], u: 1 when unit
  *            costs were gone by } }. UNIT COSTS STAY WITH WHO MAY SEE THEM: a target ACoS that comes from one is not in the list (0; its start bid
  *            comes with the figures), and an account without that right, whose own list goes by other targets, is not shown such a brand's words
@@ -66,7 +67,7 @@ function niteTodayOf(pick) {
   const T = tdyMake(), H = TDY.H;
   if (H.wait) throw new Error('a source of the checks did not arrive');
   if (H.gone.length) return null;
-  return { day: sdToday(), data: H.at || '', from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na: H.na.length, u: ST.costs ? 1 : 0, stake: Math.round(T.stake), list: tdyBrief(T) };
+  return { day: sdToday(), data: H.at || '', from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na: H.na.length, u: ST.costs ? 1 : 0, s: ADSH.stockReady(), stake: Math.round(T.stake), list: tdyBrief(T) };
 }
 // One brand's boxes and ready words; null when it had no search terms or Amazon's list of keywords could not be read (Win would miss words).
 function niteWordsOf(M, b) {
@@ -96,11 +97,12 @@ function niteSoon(k, late) {
 /** Wait for this before asking for the reports: the night's list is on its way then. A browser lets only six reads of one server go at a time, and behind
  *  the reports it would come when they do. It costs them nothing: they wait for the backend's address as well (baApiWait), and this is over with it. */
 const niteAhead = () => (!NITE.made && niteV() && onNewBackend('cache=' + NITE.today.name) ? baApiWait() : Promise.resolve());
-/** The page is about to be drawn anew by itself: whoever is at one of its buttons with the keyboard is at the same one after it. */
+/** The page is about to be drawn anew by itself: whoever is at one of its buttons with the keyboard is at the same one after it. (Also the target
+ *  line's Change, data-settgt: saving the target draws Today's list again a moment after the window has shut and given the keyboard back to it.) */
 function niteHold(el) {
   const at = typeof document !== 'undefined' ? document.activeElement : null;
   if (!at || at === el || !el.contains || !el.contains(at) || !at.attributes) return;
-  const a = [...at.attributes].find(x => /^data-(tdy|cb)/.test(x.name)), id = [...at.attributes].find(x => x.name === 'data-id');
+  const a = [...at.attributes].find(x => /^data-(tdy|cb|settgt)/.test(x.name)), id = [...at.attributes].find(x => x.name === 'data-id');
   if (!a) return;
   const s = `[${a.name}="${CSS.escape(a.value)}"]${id ? `[data-id="${CSS.escape(id.value)}"]` : ''}`;
   Promise.resolve().then(() => { if (el.contains(document.activeElement)) return; const b = el.querySelector(s + ':not([disabled])'); if (b) b.focus({ preventScroll: true }); });
@@ -116,6 +118,7 @@ const niteMay = pick => { const bs = adBrands(); return pick === 'ALL' ? bs.leng
 function niteToday(pick, any) {
   const d = NITE.today.d, x = niteOk('today', any) && niteMay(pick) ? d.b[pick] : null;
   if (x && x.u !== 0 && !any && !tdyCosts()) return null;
+  if (x && x.s !== 0 && !any && !tdyStock()) return null;      // made with the FBA stock: its own list has no stock checks, and it may not see what they say
   if (!x || !Array.isArray(x.list) || !Number.isFinite(x.stake) || x.list.some(a => !a || !TDY_KINDS[a.i] || !(a.n > 0) || !Number.isFinite(a.v))) return null;
   return Object.assign({}, x, { when: d.when, tg: d.tg, night: 1 });
 }

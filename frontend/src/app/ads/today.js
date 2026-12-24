@@ -13,7 +13,7 @@
  *   Snooze, Dismiss    ads/ads-marks.js: away for 7 days, or for good (back when it has new rows). Under the Snoozed chip, with Undo.
  * NOTHING GOES TO AMAZON from here: the file is uploaded by a person, as today.
  *
- * THE DAY'S LIST is kept for everybody (history/adstoday: { when, day, by, data, from, to, na, u: made with unit costs, stake, list }), so the page opens on it at once
+ * THE DAY'S LIST is kept for everybody (history/adstoday: { when, day, by, data, from, to, na, u: made with unit costs, s: made with the FBA stock, stake, list }), so the page opens on it at once
  * while the full figures are read, and the menu can say how many things wait. It is written by whoever opens the page with newer
  * figures than the ones it was made from. The server makes one too, every night once it is switched on (ads/night-list.js): the page opens on
  * the newer of the two (tdyKept). READS only what the pages above read (staLoad, staPlcLoad, ADSX.campsIn, ADSH.checksIn), once a visit.
@@ -103,11 +103,14 @@ const tdySavedOk = () => !!TDY.saved && Date.now() - (TDY.saved.when || 0) < TDY
 // May this account read the unit costs? (as ads-charts.js campLoad asks before it reads them) A list made with them (u) is not opened for one that may
 // not: its own goes by other targets. Its count in the menu says nothing of them.
 const tdyCosts = () => !!ME && (!!ME.admin || ['profit', 'audit'].some(t => (ME.tabs || []).includes(t)));
+// May this account read the FBA stock? (as ads-health.js asks before it reads it: the Listing Health or the Inventory Age right) A list made with it (s)
+// names products out of stock and running low: one that may not read the stock does not open on it. Its own list has no stock checks (24 Dec 2026).
+const tdyStock = () => !!ME && (!!ME.admin || ['health', 'age'].some(t => (ME.tabs || []).includes(t)));
 // The list to open on for a brand pick, or null: the one kept above (both brands only) or the night's (night-list.js), whichever is newer. One made
 // from the same reports with more checks missing (an account that may not read the stock, or the unit costs) does not stand before the fuller one.
 // any: whatever targets it was made with (the menu's count).
 function tdyKept(pick, any) {
-  const own = pick === 'ALL' && (any ? tdySavedOk() : tdySavedNow() && (TDY.saved.u === 0 || tdyCosts())) ? TDY.saved : null, night = typeof niteToday === 'function' ? niteToday(pick, any) : null;
+  const own = pick === 'ALL' && (any ? tdySavedOk() : tdySavedNow() && (TDY.saved.u === 0 || tdyCosts()) && (TDY.saved.s === 0 || tdyStock())) ? TDY.saved : null, night = typeof niteToday === 'function' ? niteToday(pick, any) : null;
   if (!own || !night) return own || night;
   return (own.data === night.data && ((own.na || 0) > night.na || (own.u || 0) < night.u)) || night.when >= own.when ? night : own;
 }
@@ -119,8 +122,8 @@ function tdyKeep() {
   // on the same day, a list with more checks missing (an account that may not read the stock, a read that failed) never replaces a fuller one
   if (TDY.saved && TDY.saved.day === day && (TDY.saved.na || 0) < na) return;
   if (typeof STS !== 'undefined' && STS.where !== 'fs') return;      // the saved targets could not be read: this list may be judged by the wrong ones
-  const sig = x => JSON.stringify([x.day, x.data, x.stake, x.tg || '', x.u || 0, x.list]);
-  const next = { when: Date.now(), day, by: mkWho(), data: H.at || '', tg: atgKey(), from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na, u: ST.costs ? 1 : 0, stake, list };
+  const sig = x => JSON.stringify([x.day, x.data, x.stake, x.tg || '', x.u || 0, x.s == null ? '' : x.s, x.list]);
+  const next = { when: Date.now(), day, by: mkWho(), data: H.at || '', tg: atgKey(), from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na, u: ST.costs ? 1 : 0, s: ADSH.stockReady(), stake, list };
   if (TDY.saved && sig(TDY.saved) === sig(next)) return;
   clearTimeout(TDY.saveT);
   TDY.saveT = setTimeout(() => {
@@ -229,7 +232,10 @@ function renderToday() {
     // the day's list as it was kept, while the figures behind it are read: to look at, its buttons come a moment later
     list = tdyBriefLeft(kept.list, kept.when, mkOf).map(x => ({ id: x.i, K: TDY_KINDS[x.i], g: TDY_KINDS[x.i].g, n: x.n, v: x.v, brands: String(x.b || '').split(','), title: TDY_KINDS[x.i].t(x.n),
       tags: x.t ? String(x.t).split('|').map(t => t.split('~')) : [], rows: [] }));
-    T = { list, away: [], stake: tdyStakeLeft(kept, mkOf) };
+    // soon: the money is left out until the figures are in (something that adds to it was put away since), and the list will have some: its place is
+    // kept in the headline, so that on a phone, where it stands on a line of its own, no row moves when it comes
+    const stake = tdyStakeLeft(kept, mkOf);
+    T = { list, away: [], stake, soon: !(stake >= 1) && kept.stake >= 1 && list.some(a => a.K.stake && a.v >= 1) };
   } else {
     T = TDY.T = tdyMake();
     list = T.list;
@@ -246,7 +252,9 @@ function tdyHtml(T, live, said) {
   const n = T.list.length, count = g => T.list.filter(a => a.g === g).length;
   if (TDY.chip && TDY.chip !== 'away' && !count(TDY.chip)) TDY.chip = '';
   const why = pkWhyI('tdy-stake', tdyStakeWhy, 'How this money is added up');
-  const head = `<div class="tdy-head"><h2 class="tdy-big">${n ? `<span data-tdyn="${n}">${tdyN(n, 'thing')}</span> to do` : 'Nothing to do'}${n && T.stake >= 1 ? ` <i aria-hidden="true">·</i> <b>${staMoney0(T.stake)}</b> at stake` : ''}</h2>${n && T.stake >= 1 ? why : ''}</div>`;
+  const money = n && T.stake >= 1 ? `<span class="tdy-st"> <i aria-hidden="true">·</i> <b>${staMoney0(T.stake)}</b> at stake</span>`
+    : n && T.soon ? '<span class="tdy-st tdy-soon" title="The money at stake comes with the figures"> <i aria-hidden="true">·</i> <b aria-hidden="true">…</b> at stake</span>' : '';
+  const head = `<div class="tdy-head"><h2 class="tdy-big">${n ? `<span data-tdyn="${n}">${tdyN(n, 'thing')}</span> to do` : 'Nothing to do'}${money}</h2>${n && T.stake >= 1 ? why : ''}</div>`;
   const chip = (k, t, c, ic) => `<button type="button" class="tdy-chip${TDY.chip === k ? ' on' : ''}" data-tdychip="${k}" aria-pressed="${TDY.chip === k}"${c || TDY.chip === k || k === 'away' || !k ? '' : ' disabled'}><span class="tdy-hex">${tdyIc(ic)}</span>${t}<b>${staInt(c)}</b></button>`;
   const chips = `<div class="tdy-chips" role="group" aria-label="Show">${chip('', 'All', n, 'all')}${TDY_GROUPS.map(([g, t]) => chip(g, t, count(g), { down: 'down', up: 'up', join: 'join' }[g])).join('')}${chip('away', 'Snoozed', T.away.length, 'pause')}</div>`;
   const H = TDY.H, gone = live && H && H.gone.length ? H.gone : [];

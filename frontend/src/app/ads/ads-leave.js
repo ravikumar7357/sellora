@@ -42,6 +42,9 @@ function adsPageTurn(prev, now) {
   if (now === 'today') Promise.resolve().then(() => ensureToday());
   if (now === 'cbuild') Promise.resolve().then(() => ensureBuilder());   // the Campaign builder, the same way (ads/builder.js)
   adsKit(() => adsFreshAsk(now));   // the data dot's last days, for the pages whose own figures do not say them (ads/ads-dates.js)
+  // the brands' target ACoS, kept current behind the pages (ads/ads-numbers.js atgTouch). The very first screen opens before these files have run:
+  // nothing was read then that could be out of date
+  try { if (ADS_PARTS[now]) atgTouch(); } catch (e) { if (!e || e.name !== 'ReferenceError') throw e; }
   if (!prev || prev === now || !ADS_PARTS[prev]) return;
   on[prev] = true;
   // what a page keeps of its look before it is emptied
@@ -54,4 +57,8 @@ function adsPageTurn(prev, now) {
     adsKit(() => Object.keys(PKG.grids).forEach(k => { const t = PKG.grids[k].t; if (t === el || (el.contains && el.contains(t))) pkgDrop(k); }));
     el.innerHTML = '';
   });
+}
+// The tab is looked at again (it stood behind another, or the computer slept): the targets may have been changed meanwhile.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof TAB_NOW === 'string' && ADS_PARTS[TAB_NOW]) atgTouch(); });
 }

@@ -24,6 +24,8 @@
  * window.__FB.wait = ms does the same for the in-memory Firestore's reads.
  * MODE.answer = q => object (optional): the stand-in backend's own answer to a call, e.g. a route it does not know (undefined: as usual).
  * window.__FB.reads: every document the page read ('audit/weekly') and every whole collection ('weeklyrows/*'), in order.
+ * window.__FB_REFUSE = path => bool (optional, off by default; set it before the page loads with Page.addScriptToEvaluateOnNewDocument, or
+ * later in the page): a document the in-memory Firestore refuses to read, as the database's rules would ("permission-denied").
  * MODE.lists = true (optional, off by default): a whole collection answers with the documents it has in MODE.store (off: always empty). */
 /* global WebSocket */
 'use strict';
@@ -187,7 +189,8 @@ export const onAuthStateChanged = (auth, cb) => { setTimeout(() => cb(USER), 30)
 export const getFirestore = () => ({});
 export const doc = (db, ...parts) => ({ path: parts.join('/'), id: parts[parts.length - 1] });
 export const collection = (db, ...parts) => ({ path: parts.join('/') });
-export const getDoc = async ref => { window.__FB.reads.push(ref.path); await late(); return snapOf(ref.path, STORE.get(ref.path)); };
+const refused = p => { if (typeof window.__FB_REFUSE === 'function' && window.__FB_REFUSE(p)) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); };
+export const getDoc = async ref => { window.__FB.reads.push(ref.path); await late(); refused(ref.path); return snapOf(ref.path, STORE.get(ref.path)); };
 export const setDoc = async (ref, v, o) => { window.__FB.writes.push(ref.path); STORE.set(ref.path, o && o.merge ? Object.assign({}, STORE.get(ref.path), v) : v); };
 export const updateDoc = async (ref, v) => { window.__FB.writes.push(ref.path); STORE.set(ref.path, Object.assign({}, STORE.get(ref.path), v)); };
 export const deleteDoc = async ref => { window.__FB.writes.push('delete ' + ref.path); STORE.delete(ref.path); };

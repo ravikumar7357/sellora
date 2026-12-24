@@ -976,7 +976,7 @@ function staModelBrand(b, M, rlOpen) {
       }
       const st = stock && x.sku && Object.prototype.hasOwnProperty.call(stock, x.sku) ? Number(stock[x.sku]) || 0 : null;
       if (st != null && ln && ln.perDay > 0) {
-        const cv = st / ln.perDay;
+        const cv = adsStockDays(st, cpFcOf(b, x.sku), ln.perDay);      // FBA and FC transfer together, as everywhere (ads-numbers.js)
         cover = cover == null ? cv : Math.min(cover, cv);
       }
     });
@@ -1362,7 +1362,7 @@ function staTgtVerdict(g, info, P) {
   else if (g.acos > be) { g.cat = 'burn'; g.kind = 'be'; g.burned = g.sp - g.s * be / 100; g.next = 'reduce'; }
   else if (poor && g.acos > tgt) { g.cat = 'burn'; g.kind = 'poor'; g.burned = g.sp - g.s * tgt / 100; g.next = 'reduce'; }
   else if (g.acos > tgt) g.hold = `Between target ${staPct(tgt)} and break-even ${staPct(be)}: covers its costs`;
-  else if (g.o >= STA.SCALE_ORDERS && g.acos <= tgt * STA.SCALE_SHARE && !g.brandTerm && atgOverOwn(g.acos, g.brand)) g.hold = staOwnHold(g.brand);
+  else if (g.o >= STA.SCALE_ORDERS && g.acos <= tgt * STA.SCALE_SHARE && !g.brandTerm && atgOverOwn(g.acos, g.brand)) g.hold = staOwnHold(g.brand, g.acos);
   else if (g.o >= STA.SCALE_ORDERS && g.acos <= tgt * STA.SCALE_SHARE) {
     g.cat = 'scale';
     const bid = g.ent && g.ent.bid;
@@ -1374,8 +1374,14 @@ function staTgtVerdict(g, info, P) {
   if (g.rl) g.next = null;
   staTgtBid(g);
 }
-// Room to grow by its product's unit cost, and no raise all the same: nothing is told to rise above its brand's own target (24 Dec 2026).
-const staOwnHold = b => `Selling within target. No raise: it would go over ${staBrandName(b)}'s target of ${atgOf(b).high}%`;
+// Room to grow by its product's unit cost, and no raise all the same: nothing is told to rise above its brand's own target (24 Dec 2026). Why, as
+// it is: over the brand's target already (its product's unit cost allows more), or between three quarters of it and the target, where a bid never
+// goes up (atgRoom). "It would go over the target" was said of both, and was true of neither for sure.
+function staOwnHold(b, acos) {
+  const own = atgOf(b), nm = staBrandName(b);
+  return atgIs(acos, own) === 'high' ? `Within its product's own target, but over ${nm}'s target of ${own.high}%: no raise`
+    : `Selling within target. No raise: it is over three quarters of ${nm}'s target of ${own.high}%`;
+}
 // The no-sales half of a target's verdict.
 function staTgtNoSale(g, cool, last) {
   const p = g.rate && g.rate.p;
@@ -1529,7 +1535,7 @@ function staVerdict(r, info) {
   } else {
     b.push([r.o >= STA.SCALE_ORDERS ? 'Winner' : 'Selling', 'ok']);
     if (r.asin && (r.tagSet.has('own') || r.tagSet.has('sister'))) r.hold = 'Own or sister-brand ASIN: not scaled here';
-    else if (r.own && r.o >= STA.SCALE_ORDERS && r.acos <= tgt * STA.SCALE_SHARE && !brandTerm && atgOverOwn(r.acos, r.brand)) r.hold = staOwnHold(r.brand);
+    else if (r.own && r.o >= STA.SCALE_ORDERS && r.acos <= tgt * STA.SCALE_SHARE && !brandTerm && atgOverOwn(r.acos, r.brand)) r.hold = staOwnHold(r.brand, r.acos);
     else if (r.own && r.o >= STA.SCALE_ORDERS && r.acos <= tgt * STA.SCALE_SHARE) {
       r.cat = 'scale';
       r.scaleKind = 'raise';
@@ -1781,7 +1787,7 @@ function staStockIdx(M, b) {
     const st = Number(stock[x.sku]) || 0;
     let per = 0;
     try { per = (ADSX.lines(x.a) || {}).perDay || 0; } catch (e) { per = 0; }
-    const fc = cpFcOf(b, x.sku), n = st === 0 && fc > 0 ? fc : st;      // at 0 with units in FC transfer: not out of stock, its days are the transfer's
+    const fc = cpFcOf(b, x.sku), n = adsStockUnits(st, fc);      // FBA and FC transfer together (ads-numbers.js); at 0 with units in transfer: not out of stock
     const days = n === 0 ? 0 : per > 0 ? n / per : null;
     const was = m.get(x.a);
     if (!was || (days != null && (was.days == null || days < was.days))) m.set(x.a, { st, fc, days, sku: x.sku });
@@ -5428,6 +5434,7 @@ let STS_B = 'SP';
 function staSetOpen(brand, focus) {
   STS_FROM = document.activeElement;
   STS_B = brand === 'SP' || brand === 'CPC' ? brand : $('stBrand').value === 'CPC' ? 'CPC' : 'SP';
+  STS_DRAFT = {};
   $('stSet').classList.remove('hide');
   staSetDraw();
   const toTgt = () => {
@@ -5440,24 +5447,63 @@ function staSetOpen(brand, focus) {
   };
   toTgt();
   // What a colleague saved since: drawn as soon as it is read, unless something was typed here already (the save looks again: staSetSaveOver).
+  // The keyboard stays where the person has put it meanwhile: only someone still at the target field, or nowhere in the window, is taken to it.
   atgAgain().then(changed => {
-    if (!changed || $('stSet').classList.contains('hide') || JSON.stringify(staSetForm()) !== JSON.stringify(STS_WAS)) return;
+    const box = $('stSet');
+    if (!changed || box.classList.contains('hide') || staSetTyped()) return;
+    const at = document.activeElement, inBox = !!at && at !== box && !!box.contains && box.contains(at), id = inBox ? at.id || '' : '';
+    const sel = id && typeof at.selectionStart === 'number' ? [at.selectionStart, at.selectionEnd] : null;
     staSetDraw();
-    toTgt();
+    if (!inBox || id === 'stSetTgt') return toTgt();
+    if (at.isConnected || !id) return;               // one of the window's own buttons: it is still there
+    const f = $(id);
+    if (!f) return;
+    f.focus({ preventScroll: true });
+    if (sel) { try { f.setSelectionRange(sel[0], sel[1]); } catch (e) { /* a field without a cursor */ } }
   });
 }
-// Closed: the keyboard goes back to the button that opened it, or to the one drawn in its place (a save draws the page again).
+// Closed: the keyboard goes back to the button that opened it; to the one drawn in its place when a save drew the page again; and, when that
+// button stood in a menu that has shut since (Search Term Analysis's own, under "More"), to the button that opens the menu.
 let STS_FROM = null;
+function staSetBack(el) {
+  const seen = x => !!x && x.isConnected && (typeof x.getClientRects !== 'function' || x.getClientRects().length > 0);
+  if (!el || !el.dataset) return null;
+  if (seen(el)) return el;
+  if (el.dataset.settgt) return [...document.querySelectorAll('[data-settgt]')].find(seen) || null;
+  const menu = el.isConnected && el.closest ? el.closest('[role="menu"]') : null, more = menu && menu.parentElement ? menu.parentElement.querySelector('[aria-haspopup="menu"]') : null;
+  return seen(more) ? more : null;
+}
 function staSetShut() {
   $('stSet').classList.add('hide');
-  const el = STS_FROM;
+  STS_DRAFT = {};
+  const to = staSetBack(STS_FROM);
   STS_FROM = null;
-  if (!el || !el.dataset) return;
-  const to = el.isConnected ? el : el.dataset.settgt ? [...document.querySelectorAll('[data-settgt]')].find(x => x.offsetParent) : null;
   if (to) to.focus({ preventScroll: true });
+}
+// Tab and Shift+Tab stay inside the open window (24 Dec 2026: they walked out of it, into the page underneath).
+function staSetTab(e) {
+  const box = $('stSet');
+  if (e.key !== 'Tab' || box.classList.contains('hide')) return;
+  const f = [...box.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')].filter(x => x.getClientRects().length);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1], at = document.activeElement;
+  if (e.shiftKey && (at === first || !box.contains(at))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (at === last || !box.contains(at))) { e.preventDefault(); first.focus(); }
 }
 // The window as it stands, and as it was drawn (STS_WAS): the difference is what the person changed.
 let STS_WAS = null;
+/* THE OTHER BRAND PRESSED BEFORE SAVE (24 Dec 2026): what was typed for the first brand was dropped without a word. Now it is kept while the window is
+ * open (STS_DRAFT: { brand: { was: the window as it was drawn for it, now: as the person left it } }), shown again when its brand is pressed, marked on
+ * the brand's button, and Save saves every brand that was changed, each in its own save (staSetSaveOver). Cancel, the cross and Escape drop it all. */
+let STS_DRAFT = {}, STS_BUSY = false;
+const staSetSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// The brand on view is kept as it stands, when something in it was changed.
+function staSetKeep() {
+  const now = staSetForm();
+  if (STS_WAS && !staSetSame(now, STS_WAS)) STS_DRAFT[STS_B] = { was: STS_WAS, now }; else delete STS_DRAFT[STS_B];
+}
+// Has the person changed anything in the window, for either brand?
+const staSetTyped = () => Object.keys(STS_DRAFT).some(b => b !== STS_B) || !staSetSame(staSetForm(), STS_WAS);
 function staSetForm() {
   const lines = id => $(id).value.split(/\n|,/).map(s => s.trim()).filter(Boolean);
   const tgt = Number($('stSetTgt').value), be = Number($('stSetBe').value);
@@ -5485,8 +5531,13 @@ function staTgtOpts(cur) {
     + list.map(n => `<option value="${n}"${n === v ? ' selected' : ''}>${n}%${STA_TGT_CHOICES.includes(n) ? '' : ' (saved earlier)'}</option>`).join('');
 }
 function staSetDraw() {
-  const b = STS_B, S = staSet(b);
-  $('stSetSeg').querySelectorAll('[data-b]').forEach(x => x.classList.toggle('on', x.dataset.b === b));
+  const b = STS_B, D = STS_DRAFT[b], S = D ? Object.assign({}, staSet(b), D.now) : staSet(b);
+  $('stSetSeg').querySelectorAll('[data-b]').forEach(x => {
+    const edited = x.dataset.b !== b && !!STS_DRAFT[x.dataset.b];
+    x.classList.toggle('on', x.dataset.b === b);
+    x.textContent = staBrandName(x.dataset.b) + (edited ? ' •' : '');
+    x.title = edited ? 'Changed here, not saved yet: Save saves it too' : '';
+  });
   const auto = new Set();
   const infoOf = STM && STM.agInfo && STM.agInfo[b];
   if (infoOf) infoOf.forEach(a => a.types.forEach(k => auto.add(STA_TYPES.find(t => staKey(t) === k) || k)));
@@ -5506,24 +5557,43 @@ function staSetDraw() {
     <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Both blank: profit verdicts stay off for products without a unit cost.</small>
     <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`
     + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '');   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
-  $('stSetNote').textContent = STS.where === 'local' ? 'The shared lists could not be read. What is saved here stays in this browser, and no page goes by a target from it.' : 'Shared with everyone who has this tab.';
-  STS_WAS = staSetForm();
+  const kept = Object.keys(STS_DRAFT).filter(x => x !== b).map(staBrandName);
+  $('stSetNote').textContent = (STS.where === 'local' ? 'The shared lists could not be read. What is saved here stays in this browser, and no page goes by a target from it.' : 'Shared with everyone who has this tab.')
+    + (kept.length ? ` What you changed for ${kept.join(' and ')} is kept: Save saves it too.` : '');
+  STS_WAS = D ? D.was : staSetForm();
 }
+// Save: the brand on view (as before, also with nothing changed in it), then the other one when something was changed for it. A break-even that is
+// not above its target stops everything before the first save, on the brand it is in. A save that fails: said, with what was saved before it.
 async function staSetOk() {
-  const now = staSetForm();
-  if (now.fallbackTgt && now.fallbackBe && now.fallbackBe <= now.fallbackTgt) { $('stSetBeErr').classList.remove('hide'); $('stSetBe').focus(); return; }
-  try {
-    await staSetSaveOver(STS_B, STS_WAS, now);
-  } catch (e) {
-    $('stSetNote').innerHTML = `<span class="sta-bad">${staEsc(e.said || saveErrWords(e))} Nothing changed.</span>`;
+  if (STS_BUSY) return;
+  staSetKeep();
+  const todo = [STS_B].concat(Object.keys(STS_DRAFT).filter(b => b !== STS_B)).map(b => (STS_DRAFT[b] ? Object.assign({ b }, STS_DRAFT[b]) : { b, was: STS_WAS, now: staSetForm() }));
+  const bad = todo.find(x => x.now.fallbackTgt && x.now.fallbackBe && x.now.fallbackBe <= x.now.fallbackTgt);
+  if (bad) {
+    if (bad.b !== STS_B) { STS_B = bad.b; staSetDraw(); }
+    $('stSetBeErr').classList.remove('hide');
+    $('stSetBe').focus();
     return;
   }
-  STS.stamp = (STS.stamp || 0) + 1;
-  STM = null;
+  const done = [], after = () => { STS.stamp = (STS.stamp || 0) + 1; STM = null; renderSt(); atgRedraw(); };     // atgRedraw: the pages of Advertising that renderSt does not draw
+  STS_BUSY = true;
+  try {
+    for (const x of todo) {
+      try {
+        await staSetSaveOver(x.b, x.was, x.now);
+      } catch (e) {
+        if (x.b !== STS_B) STS_B = x.b;
+        if (done.length) { staSetDraw(); after(); }
+        $('stSetNote').innerHTML = `<span class="sta-bad">${staEsc(e.said || saveErrWords(e))} ${done.length ? `${staEsc(done.map(staBrandName).join(' and '))}'s lists are saved, ${staEsc(staBrandName(x.b))}'s are not.` : 'Nothing changed.'}</span>`;
+        return;
+      }
+      done.push(x.b);
+      delete STS_DRAFT[x.b];
+    }
+  } finally { STS_BUSY = false; }
   $('stSet').classList.add('hide');
-  renderSt();
-  atgRedraw();                  // the pages of Advertising that renderSt does not draw: their ACoS goes by the target too
-  stFoot(`<span>Lists for ${staBrandName(STS_B)} saved${STS.where === 'local' ? ' in this browser' : ''}.</span>`);
+  after();
+  stFoot(`<span>Lists for ${done.map(staBrandName).join(' and ')} saved${STS.where === 'local' ? ' in this browser' : ''}.</span>`);
   staSetShut();
 }
 
@@ -5855,10 +5925,12 @@ $('stSetCancel').addEventListener('click', staSetShut);
 $('stSetOk').addEventListener('click', staSetOk);
 $('stSetSeg').addEventListener('click', e => {
   const b = e.target.closest('[data-b]');
-  if (!b) return;
+  if (!b || b.dataset.b === STS_B) return;
+  staSetKeep();                 // what was typed for the brand on view waits for Save
   STS_B = b.dataset.b;
   staSetDraw();
 });
+document.addEventListener('keydown', staSetTab);
 $('stLegendBtn').addEventListener('click', () => { staLegend(); $('stLegend').classList.remove('hide'); });
 $('stLegendX').addEventListener('click', () => $('stLegend').classList.add('hide'));
 $('stLegend').addEventListener('click', e => { if (e.target === $('stLegend')) $('stLegend').classList.add('hide'); });
@@ -6129,7 +6201,7 @@ function cpBase() {
       const pace = x.a in paceOf ? paceOf[x.a] : (paceOf[x.a] = cpPace(x.a));
       const st = stock && x.sku && Object.prototype.hasOwnProperty.call(stock, x.sku)
         ? Number(stock[x.sku]) || 0 : null;
-      const fc = cpFcOf(b, x.sku), has = st === 0 && fc > 0 ? fc : st;   // at 0 with units in FC transfer: the days those cover
+      const fc = cpFcOf(b, x.sku), has = adsStockUnits(st, fc);   // FBA and FC transfer together (ads-numbers.js)
       // --- the row ---
       const r = {
         brand: b,

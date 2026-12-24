@@ -285,7 +285,9 @@ function staNoTgtCount(M) {
  *   a figure over both brands            atgBand(brands, salesOf): the two ranges weighted by each brand's ad sales in that figure, which is
  *                                        the ACoS the two would have together with each exactly on its own target
  * Where a page goes by a product's unit cost first (staTgtOf, staModel), it still does: atgAt draws the range of that target. */
-const ATG = { GROW: 0.75, LOW: 25, HIGH: 35, OLD: 10 * 60000, p: null };
+const ATG = { GROW: 0.75, LOW: 25, HIGH: 35, OLD: 10 * 60000, p: null, tried: 0, fails: 0 };
+// A read that failed is tried again behind the pages (atgTouch): not before this long after the first, second, third and every later failure in a row.
+const ATG_WAIT = [3000, 10000, 30000, 60000], ATG_SOON = 12000;
 const atgR = v => Math.round(v * 10) / 10;
 // The range of a target: { low, high, set: is it a target, not the 25 to 35% }
 const atgAt = tgt => ({ low: atgR(tgt * ATG.GROW), high: atgR(tgt), set: true });
@@ -297,15 +299,38 @@ function atgOf(b) {
 // Have the saved targets been read? Until then nothing is judged by a range that may be the wrong one.
 const atgReady = () => typeof STS === 'undefined' || !!STS.where;
 // Read them, once a visit: staSetLoad, for the Overview and Product Performance and for the load Search Term Analysis's pages share. A read
-// the database refused is tried again by the next page that asks.
+// the database refused is tried again by the next page that asks, and behind the pages (atgTouch).
 function atgLoad() {
   if (typeof STS === 'undefined') return Promise.resolve();
   if (STS.where === 'fs') {
     if (Date.now() - (STS.at || 0) > ATG.OLD) atgAgain();      // open for a while: a colleague's change is picked up behind the page
     return Promise.resolve();
   }
-  if (!ATG.p) ATG.p = Promise.resolve().then(() => staSetLoad()).catch(() => { /* staSetLoad says why in STS.err */ }).finally(() => { ATG.p = null; });
+  if (!ATG.p) ATG.p = Promise.resolve().then(() => staSetLoad()).catch(() => { /* staSetLoad says why in STS.err */ }).finally(() => { ATG.p = null; atgTried(); });
   return ATG.p;
+}
+// A try is over. Not read: counted, for the pause before the next one; and after the first failure one more try comes by itself a little later, so
+// that a read that failed for a moment (the sign-in not ready yet, the network) mends without the page being left or loaded again.
+function atgTried() {
+  ATG.tried = Date.now();
+  if (STS.where === 'fs') { ATG.fails = 0; return; }
+  ATG.fails++;
+  if (ATG.fails !== 1 || typeof setTimeout !== 'function') return;
+  const t = setTimeout(atgTouch, ATG_SOON);
+  if (t && typeof t.unref === 'function') t.unref();          // (the server's run of this code never waits for it)
+}
+/* KEPT CURRENT BEHIND THE PAGES (24 Dec 2026). Called when a page of Advertising opens (ads-leave.js adsPageTurn) and when the tab is looked at
+ * again; before that only Today and Product Performance, opened for the first time, asked, so an open tab kept a colleague's old target for as
+ * long as it stayed on the other pages, and a read that failed once at the start was never tried again.
+ *   read             read again once it is older than ATG.OLD (atgAgain draws the page on view when something changed)
+ *   could not be read  tried again, with a growing pause (ATG_WAIT). Also for an account the database refuses: its "no" and a sign-in that was not
+ *                    ready yet look the same, and one small refused read a minute is all it costs
+ *   never asked for  nothing: the page that needs the targets asks for them (atgLoad), so no page reads what it did not read before */
+function atgTouch() {
+  if (typeof STS === 'undefined' || !STS.where || ATG.p) return;
+  if (STS.where === 'fs') { if (Date.now() - (STS.at || 0) > ATG.OLD) atgAgain(); return; }
+  if (Date.now() - ATG.tried < (ATG_WAIT[Math.min(ATG.fails, ATG_WAIT.length) - 1] || 0)) return;
+  atgAgain();
 }
 // The lists read again (staSetFresh), and every page of Advertising on view drawn again when they changed. → did they?
 function atgAgain() {
@@ -386,6 +411,15 @@ function atgRedraw() {
     try { draw(); } catch (e) { console.warn('[target acos]', id, e); }
   });
 }
+
+/* ---------- days of stock ---------- */
+/* ONE RULE (24 Dec 2026): what a product has to sell is its fulfillable units in FBA and the units in FC transfer (on their way between Amazon's
+ * warehouses, back within days), as Inventory Guard counts its cover (inv-guard.js). Before, the transfer counted only where FBA stood at exactly 0:
+ * a size with 5 units in FBA and 600 in transfer was told to ease its bids on the Overview and Today and "Slow down, low stock" on Campaign × product,
+ * while Inventory Guard said to keep it advertised. fc null: not known (no right to the stock, or a stock read without it); then FBA alone, as before.
+ * Out of stock stays what it was: nothing in FBA and nothing in transfer. */
+const adsStockUnits = (fba, fc) => (fba == null ? null : (Number(fba) || 0) + (fc > 0 ? Number(fc) : 0));
+const adsStockDays = (fba, fc, perDay) => { const n = adsStockUnits(fba, fc); return n == null || !(perDay > 0) ? null : n / perDay; };
 
 /* ---------- where the data ends ---------- */
 /* WHERE THE SALES FIGURES END (30 Nov audit: "Last complete week" with sales only to 23 Nov read ▼63%). A period is complete

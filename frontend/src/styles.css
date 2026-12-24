@@ -7509,6 +7509,7 @@
   .tdy-big{margin:0;font-size:30px;line-height:1.2;font-weight:700;letter-spacing:-.025em;color:var(--ink)}
   .tdy-big b{color:var(--bad-ink);font-weight:800;font-variant-numeric:tabular-nums}
   .tdy-big i{font-style:normal;color:var(--faint)}
+  .tdy-big .tdy-soon,.tdy-big .tdy-soon b{color:var(--faint)}
   .tdy-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
   button.tdy-chip{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 8px;border-radius:var(--r-pill);background:var(--card);color:var(--ink);
     font-size:13.5px;font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
@@ -7622,7 +7623,7 @@
   .mk-list small{display:block;margin-top:2px;font-size:12.5px;color:var(--muted)}
   @media (max-width:1240px){.tdy-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
     .tdy-row{grid-template-columns:38px minmax(0,1fr) auto}.tdy-row .tdy-btns{grid-column:2/-1}}
-  @media (max-width:760px){.tdy-cards{grid-template-columns:minmax(0,1fr)}.tdy-big{font-size:24px}.tdy-row{gap:8px 12px}
+  @media (max-width:760px){.tdy-cards{grid-template-columns:minmax(0,1fr)}.tdy-big{font-size:24px}.tdy-big .tdy-st{display:block}.tdy-big .tdy-st i{display:none}.tdy-row{gap:8px 12px}
     .tdy-row .tdy-btns{grid-column:1/-1;flex-wrap:wrap}.tdy-row .tdy-btns .tdy-go{flex:1 0 100%}.tdy-row .tdy-btns .tdy-soft{flex:1}.tdy-row.is-away{grid-template-columns:38px minmax(0,1fr)}.tdy-sec{flex-wrap:wrap}}
 
   /* ===== REIMBURSEMENT (24 Nov 2026, paneReimb and paneRbclaim, reimb/reimb-overview.js and reimb-claim.js; the shared dialogs in #rbDialogs) =====
