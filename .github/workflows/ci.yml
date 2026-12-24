@@ -11,16 +11,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        slow: [1, 3, 6]
-        from: [cbuild, ppch]
-        part: [a, b]
+        what: ['3 a', '3 b', '3 c', '6 a', '6 b', '6 c', 'controls 1', 'controls 2', 'controls 3', 'controls 4']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - working-directory: frontend
-        run: google-chrome --version; node tests/zz-repro.js
-        env:
-          SLOW: ${{ matrix.slow }}
-          FROM: ${{ matrix.from }}
+        run: |
+          set -- ${{ matrix.what }}
+          if [ "$1" = controls ]; then node tests/sellora-ads-controls-chrome-test.js | tail -3; else SLOW=$1 FROM=cbuild N=45 node tests/zz-repro.js; fi

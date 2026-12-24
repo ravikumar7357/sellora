@@ -17,9 +17,8 @@ const N = +process.env.N || 40, SLOW = +process.env.SLOW || 1, FROM = process.en
     const b = ms(), m1 = await ev('window.__doc');
     await size(390, 844, true);
     const st = await Hm(`adsCodeState().st + '|' + TAB_HASH + '|' + TAB_NOW`).catch(e => 'ERR ' + String(e).slice(0, 60));
-    let w = 0;
-    for (const t1 = Date.now(); Date.now() - t1 < 10000 && await Hm(`typeof adsCodeState === 'function' && adsCodeState().st === 'loading'`).catch(() => false);) { w++; await sleep(50); }
-    const m2 = await ev(`(() => { location.hash = '#trends'; return [window.__doc || 0, location.hash]; })()`).catch(e => 'ERR ' + String(e).slice(0, 60));
+    const w = 0, m2 = [0, 'H.open'];
+    await H.open('trends', 300).catch(e => console.log('   ' + e.message));
     const c = ms();
     let on = false;
     for (let k = 0; k < 60 && !on; k++) { on = await ev(`(() => { const p = document.getElementById('paneTrends'); return !!p && !p.classList.contains('hide'); })()`).catch(() => false); if (!on) await sleep(100); }
