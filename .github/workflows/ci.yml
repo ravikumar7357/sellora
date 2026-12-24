@@ -1,0 +1,29 @@
+name: Pictures (never merged)
+on:
+  push:
+    branches: ['tmp/no-costs-pictures']
+permissions:
+  contents: read
+jobs:
+  pics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { which: before, sha: 'e88c6bdc88a0637de9c89b757239a97eba617456' }
+          - { which: after, sha: '67beb7e488905ca9406f44416e0a9103c7b376a8' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          path: tree
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tree/frontend/scripts/assemble.js
+      - run: node pics.js ${{ matrix.which }}
+        env:
+          TREE: ${{ github.workspace }}/tree
