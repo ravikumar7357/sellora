@@ -26,6 +26,7 @@ import { rightRefusal } from '../auth/route-rights.ts';
 import { hideSecrets } from '../lib/logger.ts';
 import type { Registry } from './registry.ts';
 import type { Services } from '../services.ts';
+import { askedBy } from '../amazon/calls.ts';
 import { DEBUG_ROUTES, routeKeyGet, routeKeyPost, type Query } from './route-key.ts';
 
 export interface DoorDeps {
@@ -58,7 +59,7 @@ export async function door(app: FastifyInstance, deps: DoorDeps): Promise<void> 
     const h = registry.find(route);
     if (!h) return reply.code(501).send(NOT_PORTED_BODY);
     try {
-      const out = await run();
+      const out = await askedBy('route:' + route, run);   // its Amazon calls are noted under its name
       if (req && (isPrepared(out) || h.etag)) return sendWithEtag(req, reply, isPrepared(out) ? out : prepared(JSON.stringify(out)));
       return reply.code(200).send(out);
     } catch (err) {
