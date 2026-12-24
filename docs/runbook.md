@@ -624,10 +624,10 @@ wrong. Every other mail (the approval mails) stays off with `MAIL_OUT=0`.
 1. **Which mail port is open?** DigitalOcean keeps 25, 465 and 587 closed on its servers unless its support opens them
    (docs.digitalocean.com/support/why-is-smtp-blocked), so look first:
    ```
-   for p in smtp.gmail.com:587 smtp.gmail.com:465 smtp-relay.brevo.com:2525; do timeout 5 bash -c "</dev/tcp/${p%:*}/${p#*:}" 2>/dev/null && echo "$p open" || echo "$p closed"; done
+   for p in smtp.gmail.com:587 smtp.gmail.com:465 smtp.mailgun.org:2525; do timeout 5 bash -c "</dev/tcp/${p%:*}/${p#*:}" 2>/dev/null && echo "$p open" || echo "$p closed"; done
    ```
    587 open: the company's own mail account can send (for Google: an app password, not the normal one). Only 2525 open: a mail service that takes 2525
-   is needed (Brevo and others have it). Every port but 465 must offer STARTTLS; without it nothing is sent.
+   is needed (Mailgun and others have it). Every port but 465 must offer STARTTLS; without it nothing is sent.
 2. `sudo nano /opt/sellora/.env` (values are typed there and nowhere else): `SMTP_HOST`, `SMTP_PORT` (empty = 587), `SMTP_USER`, `SMTP_PASS`,
    `MAIL_FROM` (an address that account may send from), `ALERT_TO` (who gets the mails, comma-separated) and `JOB_MAILS=1`.
 3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
