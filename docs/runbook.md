@@ -605,6 +605,45 @@ on new Sellora, and a call with only the publishable key answers "permission den
 2. Then look, on the droplet: the backend log (JSON lines; request lines carry query names, never values) and
    `sellora parity <route> …` (`sellora logs backend 500` shows the log).
 
+## The server's logs (24 Dec 2026)
+
+**Every deploy makes new containers, and Docker deletes a container's log together with the container.** So `deploy-sellora.sh` packs both logs into
+`/opt/sellora/logs` right before it switches (and before it goes back from a version that did not come up). A deploy never waits long for it and never
+fails because of it.
+
+| Where | What is kept |
+|---|---|
+| the running containers (`sellora logs backend 200`) | backend: 10 files of 20 MB, page: 5 of 10 MB, the finished ones packed |
+| `/opt/sellora/logs`, one file a container: `sellora-backend-<made, UTC>-<id>.log.gz` | 14 days, at most 300 MB (the oldest go first); nothing new is kept while the disk has less than 2 GB free (`deploy.log` says so) |
+
+Root only, because a log names people's addresses on the web. Look in it, with sudo on the server:
+
+```
+sudo ls -lh /opt/sellora/logs
+sudo sh -c 'zgrep -h "job failed" /opt/sellora/logs/sellora-backend-*.gz; docker logs --timestamps sellora-backend 2>&1 | grep "job failed"' | cut -c1-300
+```
+
+The second line shows every failed job of the last two weeks: each line starts with its time (UTC). Put another word in both places of `job failed` to look
+for something else.
+
+**To put a change of these two files on the server** (a deploy does not copy them): from a PC with `main` checked out,
+`scp infra/server/docker-compose.yml infra/server/deploy-sellora.sh <user>@<droplet>:/tmp/`, then on the server:
+
+```
+df -h /opt/sellora; free -m
+sudo cp /opt/sellora/docker-compose.yml /opt/sellora/docker-compose.yml.before
+sudo cp /opt/sellora/deploy-sellora.sh /opt/sellora/deploy-sellora.sh.before
+diff /opt/sellora/docker-compose.yml /tmp/docker-compose.yml
+sudo install -m 644 -o root -g root /tmp/docker-compose.yml /opt/sellora/docker-compose.yml
+sudo install -m 755 -o root -g root /tmp/deploy-sellora.sh /opt/sellora/deploy-sellora.sh
+sudo sed -i 's/\r$//' /opt/sellora/docker-compose.yml /opt/sellora/deploy-sellora.sh
+sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"
+sudo ls -lh /opt/sellora/logs
+```
+
+`df` must show at least 3 GB under "Avail". `diff` shows what will change: if it shows anything besides the known changes of the file, stop and ask. The
+deploy ends with `deployed …`, and the last line lists two files. To go back: put the two `.before` files in place and run the deploy line again.
+
 ## Secrets — names only (values never in git, chat or logs)
 
 **On the droplet only**, in `/opt/sellora/.env` (mode 600, root only), typed on the server (infra/server/README.md, step 8). No PC has these values. The names are
