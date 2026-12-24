@@ -17,8 +17,8 @@
  * USED ONLY when it was made by this same version of the page, with the targets saved now, in the last NITE_H hours, and reads as it should.
  * Otherwise the page does as before.
  *
- * WHAT PEOPLE DO IN THE DAY STAYS THEIRS. The server never writes a document that people write: a snooze or a dismissal (history/adsmarks), a list Today
- * kept (history/adstoday) and the review list are only read. The page lays what was snoozed or dismissed since over the night's list, takes
+ * WHAT PEOPLE DO IN THE DAY STAYS THEIRS. The server never writes a document that people write: what was postponed or removed (history/adsmarks), a list Today
+ * kept (history/adstoday) and the review list are only read. The page lays what was postponed or removed since over the night's list, takes
  * out the words a launch or the review list has by now, and of the night's list and a person's newer one it opens on the newer.
  * Main functions: niteMake (the server's), niteLoad, niteToday (today.js), niteWords (builder.js), niteHold (the keyboard stays where it was). */
 
@@ -45,7 +45,7 @@ async function niteMake() {
   if (TDY.st !== 'ready') throw new Error(TDY.err || 'the figures could not be read');
   if (!ST.extra) throw new Error('a report could not be read: ' + (ST.extraErr || 'no answer'));
   if (STS.where !== 'fs') throw new Error('the saved targets could not be read: ' + (STS.err || 'no answer'));
-  if (MK.where !== 'fs') throw new Error('the snoozed and dismissed suggestions could not be read');
+  if (MK.where !== 'fs') throw new Error('the postponed and removed suggestions could not be read');
   if (ST_RL.where !== 'fs') throw new Error('the review list could not be read: ' + (ST_RL.err || 'no answer'));
   for (let i = 0; i < 120 && ADSH.read(['SP', 'CPC']).list.some(f => f.st === 'wait'); i++) await new Promise(r => setTimeout(r, 250));
   const head = { v: niteV(), when, at: new Date(when).toISOString(), tg: atgKey() };

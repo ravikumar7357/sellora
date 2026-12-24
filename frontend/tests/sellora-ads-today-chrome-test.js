@@ -1,12 +1,13 @@
-/* OUR OWN TEST (never touched by the sync): THE TODAY PAGE and SNOOZE / DISMISS (23 Dec 2026), in a real browser (headless Chrome), on the
+/* OUR OWN TEST (never touched by the sync): THE TODAY PAGE and POSTPONE / REMOVE (23 Dec 2026), in a real browser (headless Chrome), on the
  * shared stand-ins (tests/sellora-ads-harness.js) with a few campaigns more, so that every kind of action has something. The sums and
  * the rules behind them: tests/ads-today-test.js.
  *   PAGE    the menu's first item with its count; the headline; three cards in one row, the same height; the rows under them;
  *   KEPT    the day's list on screen while the figures are read, and the menu's count without opening the page;
- *   AWAY    Snooze and Dismiss with real clicks, the Undo on the message and under Snoozed; the count follows;
+ *   AWAY    Postpone and Remove with real clicks, the Undo on the message and under Postponed; the count follows;
  *   FILE    the window with the changes: focus, Escape, a tick, Add, then the review list's own preview of the file;
- *   OTHERS  the two buttons on Search Term Analysis (in its table and on the bar of ticked rows), the list with Undo, and Today after it;
- *   LOOK    light and dark: no text under 12 px, every one 4.5:1 (the window and the list of put-away ones too); a phone.
+ *   OTHERS  the two buttons on Search Term Analysis (in its table and on the bar of ticked rows), the list with Undo, the review list's own Remove, and Today after it;
+ *   LOOK    light and dark: no text under 12 px, every one 4.5:1 (the window and the list of put-away ones too); a phone; the three buttons
+ *           of a card at every width between.
  * Everything saved goes to the in-memory stand-in; every outside address is blocked; nothing is sent to Amazon.
  * ADS_SHOTS=<folder>: where its pictures go. */
 'use strict';
@@ -58,6 +59,13 @@ let H = null;
   const see = () => ev(`(() => { const m = document.getElementById('tdyMain'), n = m.querySelector('[data-tdyn]'); return { n: n ? Number(n.dataset.tdyn) : 0, head: (m.querySelector('.tdy-big') || {}).textContent, menu: document.getElementById('tabToday').dataset.n || '',
     ids: [...m.querySelectorAll('[data-tdy]')].map(e => e.dataset.tdy), away: (m.querySelector('[data-tdychip="away"] b') || {}).textContent, text: m.innerText.replace(/\\s+/g, ' ') }; })()`);
   const go = async t => { await ev(`location.hash = '#${t}'`); await sleep(300); };
+  // what a screen reader says of a button: [its name, its description]
+  const heard = async sel => {
+    const o = await H.send('Runtime.evaluate', { expression: `document.querySelector(${J(sel)})` }), t = await H.send('Accessibility.getPartialAXTree', { objectId: o.result.result.objectId, fetchRelatives: false });
+    return ['name', 'description'].map(k => ((t.result.nodes[0] || {})[k] || {}).value || '');
+  };
+  // the buttons in sel whose words are cut, or that stand past the side of the screen
+  const cut = sel => ev(`[...document.querySelectorAll(${J(sel)})].filter(e => e.getClientRects().length && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 || e.getBoundingClientRect().left < 0)).map(e => e.textContent)`);
   const all = async () => { if (await ev(`!!document.querySelector('#tdyMain [data-tdyall="1"]')`)) await click('#tdyMain [data-tdyall="1"]'); };
 
   console.log('== PAGE: the list ==');
@@ -104,15 +112,15 @@ let H = null;
   await ready();
   ok('…then the live one', (await see()).n === p.n && await ev(`!document.querySelector('#tdyMain .tdy-wait')`));
 
-  console.log('\n== AWAY: Snooze, Dismiss, Undo ==');
+  console.log('\n== AWAY: Postpone, Remove, Undo ==');
   const first = p.ids[0], second = p.ids[1];
   await click(`#tdyMain [data-tdyoff="snooze"][data-id="${first}"]`);
   await sleep(400);
   let s = await see();
-  ok('Snooze: the card goes, one thing fewer, in the menu too', s.n === p.n - 1 && !s.ids.includes(first) && s.menu === String(p.n - 1) && s.away !== '0', s);
+  ok('Postpone: the card goes, one thing fewer, in the menu too', s.n === p.n - 1 && !s.ids.includes(first) && s.menu === String(p.n - 1) && s.away !== '0', s);
   ok('the review list is in the ⋯ menu of the bar, and there is no empty Filters', await ev(`!!document.querySelector('#paneToday .sx-menu #tdyRlBtn') && ![...document.querySelectorAll('#paneToday .sx-fbtn')].some(e => e.getClientRects().length)`));
-  ok('…said at the foot of the screen, with the day it comes back and an Undo', await ev(`(() => { const t = document.getElementById('pkToast'); return !!t && t.getClientRects().length > 0 && /snoozed until \\d+ \\w+/.test(t.textContent) && [...t.querySelectorAll('button')].some(b => b.textContent === 'Undo'); })()`), await ev(`(document.getElementById('pkToast') || {}).textContent`));
-  await shot('today-snoozed');
+  ok('…said at the foot of the screen, with the day it comes back and an Undo', await ev(`(() => { const t = document.getElementById('pkToast'); return !!t && t.getClientRects().length > 0 && /postponed until \\d+ \\w+/.test(t.textContent) && [...t.querySelectorAll('button')].some(b => b.textContent === 'Undo'); })()`), await ev(`(document.getElementById('pkToast') || {}).textContent`));
+  await shot('today-postponed');
   await click('#pkToast .sta-linkbtn');
   await sleep(400);
   s = await see();
@@ -120,11 +128,11 @@ let H = null;
   await click(`#tdyMain [data-tdyoff="dismiss"][data-id="${second}"]`);
   await sleep(400);
   s = await see();
-  ok('Dismiss: gone', s.n === p.n - 1 && !s.ids.includes(second), s);
+  ok('Remove: gone', s.n === p.n - 1 && !s.ids.includes(second), s);
   await click('#tdyMain [data-tdychip="away"]');
   await sleep(200);
   s = await see();
-  ok('the Snoozed chip lists it, with who and when', /Snoozed and dismissed/.test(s.text) && /Dismissed on \d+ \w+ by /.test(s.text), s.text.slice(0, 400));
+  ok('the Postponed chip lists it, with who and when', /Postponed and removed/.test(s.text) && /Removed on \d+ \w+ by /.test(s.text), s.text.slice(0, 400));
   await shot('today-away');
   const marks = await store('history/adsmarks');
   ok('kept in the shared store, without a name in the key', marks && Object.keys(marks.marks).length >= 2 && Object.keys(marks.marks).every(k => /^today_[0-9a-z]+$/.test(k)), marks);
@@ -173,18 +181,20 @@ let H = null;
   await still();
   const V = () => ev(`(() => { const vis = e => e.getClientRects().length > 0; return { n: [...document.querySelectorAll('#paneSt [data-act="mk-snooze"]')].filter(vis).length, foot: (([...document.querySelectorAll('#paneSt .mk-hid')].find(vis)) || {}).textContent || '', last: 0 }; })()`);
   const v0 = await V(), last0 = await Hm('ST_LAST.length'), key0 = await ev(`[...document.querySelectorAll('#paneSt [data-act="mk-snooze"]')].find(e => e.getClientRects().length > 0).dataset.k`);
-  ok('Snooze and Dismiss beside the next step of every row', v0.n > 0 && !v0.foot, v0);
+  ok('Postpone and Remove beside the next step of every row', v0.n > 0 && !v0.foot, v0);
   const cell = await ev(`(() => { const e = [...document.querySelectorAll('#paneSt [data-act="mk-snooze"]')].find(x => x.getClientRects().length > 0), c = e.closest('.pkg-c') || e.closest('td'), b = e.closest('.mk-btns').getBoundingClientRect(), r = c.getBoundingClientRect(); return { words: e.textContent, tip: e.title, in: b.right <= r.right + 1 && b.left >= r.left, w: Math.round(b.width), h: Math.round(r.height) }; })()`);
-  ok('…as two small pictures inside the cell, with their words for a screen reader and on hover', cell.words === 'Snooze' && /leaves the list for 7 days/.test(cell.tip) && cell.in && cell.w <= 60, cell);
+  ok('…as two small pictures inside the cell, with their words for a screen reader and on hover', cell.words === 'Postpone' && /leaves its list for 7 days/.test(cell.tip) && cell.in && cell.w <= 60, cell);
+  const gone = await heard('#paneSt .pkg [data-act="mk-dismiss"]');
+  ok('…Remove is heard as "Remove this suggestion", and that nothing is deleted at Amazon', gone[0] === 'Remove this suggestion' && /only the suggestion leaves its list, nothing is deleted at Amazon/.test(gone[1]), gone);
   await shot('today-st');
   const idx = await ev(`(() => { const l = [...document.querySelectorAll('#paneSt [data-act="mk-dismiss"]')], e = l.find(x => x.getClientRects().length > 0); e.id = 'mkTestBtn'; return l.indexOf(e); })()`);
   await click('#mkTestBtn');
   await sleep(500);
   const v1 = await V();
-  ok('Dismiss: the row leaves the list, and the foot says "1 snoozed or dismissed · Show"', await Hm('ST_LAST.length') === last0 - 1 && !await Hm(`ST_LAST.some(r => r.key === ${J(key0)})`) && /1 snoozed or dismissed/.test(v1.foot), [idx, last0, v1]);
+  ok('Remove: the row leaves the list, and the foot says "1 postponed or removed · Show"', await Hm('ST_LAST.length') === last0 - 1 && !await Hm(`ST_LAST.some(r => r.key === ${J(key0)})`) && /1 postponed or removed/.test(v1.foot), [idx, last0, v1]);
   await click('#paneSt .mk-hid [data-mkshow]');
   await sleep(300);
-  ok('Show: the list, each with Undo', await ev(`(() => { const m = document.getElementById('mkDlg'); return !m.classList.contains('hide') && m.querySelectorAll('.mk-list li').length === 1 && /Dismissed on/.test(m.innerText) && m.contains(document.activeElement); })()`), await ev(`(document.getElementById('mkDlg') || {}).innerText`));
+  ok('Show: the list, each with Undo', await ev(`(() => { const m = document.getElementById('mkDlg'); return !m.classList.contains('hide') && m.querySelectorAll('.mk-list li').length === 1 && /Removed on/.test(m.innerText) && m.contains(document.activeElement); })()`), await ev(`(document.getElementById('mkDlg') || {}).innerText`));
   await shot('today-st-away');
   await click('#mkDlg [data-mkundo]');
   await sleep(300);
@@ -194,9 +204,21 @@ let H = null;
   await click('#mkTestTick');
   await sleep(300);
   const bar = await ev(`(() => { const b = document.getElementById('stSelBar'); return { on: b.getClientRects().length > 0, t: b.innerText.replace(/\\s+/g, ' ') }; })()`);
-  ok('a ticked row: the bar has Snooze and Dismiss too', bar.on && /Snooze/.test(bar.t) && /Dismiss/.test(bar.t), bar);
+  ok('a ticked row: the bar has Postpone and Remove too', bar.on && /Postpone/.test(bar.t) && /Remove/.test(bar.t), bar);
   const apart = await ev(`(() => { const a = document.getElementById('pkToast').getBoundingClientRect(), b = document.getElementById('stSelBar').getBoundingClientRect(); return [document.getElementById('pkToast').getClientRects().length > 0, Math.round(b.top - a.bottom)]; })()`);
   ok('…and the line with Undo stands over it, not on it', !apart[0] || apart[1] >= 0, apart);
+  // the review list has a Remove of its own: in its own window, over the bar, and it says what it removes
+  const mine = await heard('#stSelDismiss');
+  await Hm(`staRlOpen('all')`);
+  await until(`!!document.querySelector('#stRlTable input[data-rl]')`, 8000, 'the review list');
+  await click('#stRlTable input[data-rl]');
+  await sleep(200);
+  const its = await heard('#stRlRemove');
+  ok('its two Remove buttons are never both in reach, and each is heard as what it removes', await ev(`(() => { const r = document.getElementById('stSelDismiss').getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !t || !!t.closest('#stRl'); })()`)
+    && mine[0] === 'Remove the ticked suggestions' && /nothing is deleted at Amazon/.test(mine[1]) && its[0] === 'Remove 1' && its[1] === 'Takes the ticked changes out of the review list', [mine, its]);
+  await shot('today-st-review-list');
+  await Hm('staRlClose()');
+  await sleep(300);
   await click('#stSelSnooze');
   await sleep(400);
   ok('…and it works on the ticked ones', await Hm('ST_LAST.length') === last0 - 1);
@@ -222,11 +244,27 @@ let H = null;
     if (th === 'dark') await shot('today-1440-dark', true);
   }
   await theme('light');
+  // the main button over the other two, or all three on one line: never one of them alone
+  const odd = [];
+  for (const w of [1440, 1400, 1300, 1160, 1090, 1080, 1060, 1024, 900, 800, 780, 761]) {
+    await size(w, 900);
+    await sleep(250);
+    odd.push(...await ev(`[...document.querySelectorAll('#tdyMain .tdy-card')].map(c => [...c.querySelectorAll('.tdy-btns > *')].map(b => Math.round(b.getBoundingClientRect().top))).filter(t => !(t[1] === t[2] && t[0] <= t[1])).map(t => ${w} + ': ' + t.join(' '))`), ...(await cut('#tdyMain .tdy-btns > *')).map(t => w + ': ' + t + ' cut'));
+  }
+  ok('the three buttons of a card, at every width: one line, or the main one over the other two; no word cut', !odd.length, odd);
   await size(390, 844, true);
   await sleep(500);
   const ph = await ev(`(() => { const W = document.documentElement.clientWidth, P = document.getElementById('paneToday'); return { wide: document.documentElement.scrollWidth - W, off: [...P.querySelectorAll('button, a, .tdy-card, .tdy-row')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > W + 1).map(e => e.className || e.id).slice(0, 5) }; })()`);
   ok('a phone: one card under the other, nothing past the side', ph.wide <= 1 && !ph.off.length, ph);
+  ok('…the buttons and chips whole, no word cut', !(await cut('#tdyMain :is(.tdy-btns > *, .tdy-chip)')).length, await cut('#tdyMain :is(.tdy-btns > *, .tdy-chip)'));
   await shot('today-390', true);
+  await go('st');
+  await until(`[...document.querySelectorAll('#paneSt .sta-cb[data-sel]')].some(x => x.getClientRects().length > 0)`, 15000, 'its rows on a phone');
+  await Hm('ST_SEL.set(ST_LAST[0].key, ST_LAST[0]); renderSt()');
+  await sleep(500);
+  ok('…Search Term Analysis: the bar of the ticked rows inside the screen, no words cut', await ev(`document.getElementById('stSelBar').getClientRects().length > 0`) && !(await cut('#stSelBar button')).length, await cut('#stSelBar button'));
+  await shot('today-st-390');
+  await Hm('ST_SEL.clear(); renderSt()');
   await size(1440, 900);
 
   ok('the backend was only read: nothing sent to Amazon', LOG.every(l => l.method === 'GET' && !/apply|upload|send/i.test(J(l.q))), LOG.filter(l => l.method !== 'GET').slice(0, 3));

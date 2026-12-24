@@ -390,7 +390,7 @@ In the deployed page these go to ERP data (Supabase), except `config/*`. See the
 | history/fftpl_{pt}_{n}, fftpl_index, ffdraft_{me} | Flat-file templates (bytes), index, drafts | firestore.rules:126 | yes | yes | listing/flat-file.js:386-430,1915,1922 | Vansh | AS | |
 | history/forecast + history/forecast_stock | Forecast settings plus fresh-stock lock | firestore.rules:126 | yes | yes | sales/forecast.js:50,506,513,1116,1166,1168 | Vansh | AS | |
 | history/salesalerts | Sales Alerts dismiss/snooze/settings | firestore.rules:126 | yes | yes | sales/sales-alerts.js:59,716,727 | Vansh | AS | |
-| history/adsmarks | Ads suggestions snoozed or dismissed (who, when) | firestore.rules:126 | yes | yes (merge, +transaction) | ads/ads-marks.js; R ads/today.js, ads/search-terms.js, ads/inv-guard.js | Vishesh | AS | NEW here (23 Dec 2026) |
+| history/adsmarks | Ads suggestions postponed or removed (who, when) | firestore.rules:126 | yes | yes (merge, +transaction) | ads/ads-marks.js; R ads/today.js, ads/search-terms.js, ads/inv-guard.js | Vishesh | AS | NEW here (23 Dec 2026) |
 | history/adstoday | The Today page's list of the day (kinds, counts and money only) | firestore.rules:126 | yes | yes | ads/today.js | Vishesh | AS | NEW here (23 Dec 2026); written by whoever opens Today. The server makes its own every night, in the cache `adTodayList` (never this document); the page opens on the newer |
 | history/tasknames, task_{day}_{rand}, taskseen_{hash} | Action Tracker names, tasks, seen | firestore.rules:126 | yes (query kind=task) | yes (+transaction) | sales/tasks.js:88-173,717,722 | Vansh | AS | |
 | history/returns_{brand}_{n} | Uploaded returns report chunks | firestore.rules:126 | yes (query kind=returns) | yes (+delete) | sales/returns.js:99,122,124 | Vansh | AS | |
@@ -415,7 +415,7 @@ localStorage unless the Kind column says otherwise.
 | staWin | localStorage | Search-term window (7/14/30/60) | ads/search-terms.js:155; ads/ngram.js | Vishesh | AS |
 | staSettings | localStorage | Search Term Analysis settings (local copy) | ads/search-terms.js:373 | Vishesh | AS |
 | staStatOpen | localStorage | Stats box open/closed | ads/search-terms.js:2356 | Vishesh | AS |
-| adsMarks | localStorage | Snoozed / dismissed ads suggestions the shared store refused | ads/ads-marks.js | Vishesh | AS |
+| adsMarks | localStorage | Postponed / removed ads suggestions the shared store refused | ads/ads-marks.js | Vishesh | AS |
 | staReview | localStorage | Review queue kept locally if rule missing | ads/search-terms.js:3405; ads/ppc-history.js:243 | Vishesh | AS |
 | staPlan | localStorage | Search-term plan | ads/search-terms.js:4217 | Vishesh | AS |
 | stSize | localStorage | Search-terms page size | ads/search-terms.js | Vishesh | AS |

@@ -16,7 +16,7 @@
  * THE ORDER. The money being lost first, the most of it on top; then what can grow, by the ad sales it has now; then the ones with
  * no money of their own. TDY_MAX actions at most.
  *
- * SNOOZED AND DISMISSED (ads-marks.js). A whole action is put away per brand: snoozed, it is gone until its day; dismissed, the rows it
+ * POSTPONED AND REMOVED (ads-marks.js). A whole action is put away per brand: postponed, it is gone until its day; removed, the rows it
  * had then are gone, and it comes back when it has new ones. A single suggestion put away on Search Term Analysis or Inventory
  * Guard also leaves the action it is part of. The count and the money are always those of the rows left.
  * Main functions: tdyRowsOf, tdyBuild, tdyStake, tdyBrief (the list as it is saved for the menu's count), tdyBriefLeft (less what was put away since). */
@@ -71,7 +71,7 @@ const TDY_KINDS = {
 const TDY_ORDER = Object.keys(TDY_KINDS);
 
 /* ---------- a suggestion's rows, all in one shape ----------
- * { k: its key (what a dismissed action remembers), b: brand, v: its money, per: { 'brand|campaign': $ } for the money at stake, n: its
+ * { k: its key (what a removed action remembers), b: brand, v: its money, per: { 'brand|campaign': $ } for the money at stake, n: its
  * name, d: the row behind it, at: [[page, key]] the marks of the other pages that put it away too, days, parts: a row made of several
  * suggestions ([{ v, at }], Competing paths: its weaker paths) goes when all of them are put away } */
 const TDY_ROW = {
