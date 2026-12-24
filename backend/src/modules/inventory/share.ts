@@ -8,8 +8,9 @@
  *   first ask     { ok, reportId, brand, at }                  as before, and when Amazon was asked for it (ISO time)
  *   shared        { ok, reportId, brand, at, shared: true }    the same report, with the time of that first ask
  *
- * Forgotten before the 30 minutes are over, so the next ask makes a new one: a report that ended FATAL or CANCELLED, and one that
- * could not be read. Not for a "slow down" (429, quota): the report is fine then. An ask that failed is never kept.
+ * Forgotten before the 30 minutes are over, so the next ask makes a new one: a report that ended FATAL or CANCELLED, one that could
+ * not be read, and one that came back with no rows (Amazon was still building it; the pages say "try again in a few minutes").
+ * Not for a "slow down" (429, quota): the report is fine then. An ask that failed is never kept.
  * ONLY THE ROUTES share. The timers (listing/timers/lm-reports.ts, sales/timers/amz.ts) call ageCreate_ themselves, as before.
  * Kept in this server's memory (the script cache): a restart forgets it, and the next ask makes a new report. */
 import type { Brand } from '../../core/amazon/types.ts';
@@ -48,9 +49,12 @@ export async function ageCreateShared(d: InventoryDeps, cache: Cache, brand: Bra
   } finally { mine.delete(brand); }
 }
 
-/** age:poll, as it was; a report that will never give its rows is not handed to the next person. */
+/** age:poll, as it was; a report that will never give its rows, or gave none, is not handed to the next person. */
 export async function agePollShared(d: InventoryDeps, cache: Cache, brand: Brand, id: string | undefined): Promise<J> {
   const r = await agePoll_(d, brand, id);
-  if (id && !r.ok && !/429|quota/i.test(String(r.error).replaceAll(id, '')) && kept(cache, brand)?.id === id) cache.remove(keyOf(brand));
+  const useless = r.ok
+    ? r.status === 'done' && !(r.rows as unknown[]).length
+    : !/429|quota/i.test(String(r.error).replaceAll(id ?? '', ''));
+  if (id && useless && kept(cache, brand)?.id === id) cache.remove(keyOf(brand));
   return r;
 }

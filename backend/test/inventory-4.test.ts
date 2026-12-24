@@ -127,6 +127,28 @@ test('shared report: an ask that failed is not kept; a dead or unreadable report
   await s.app.close();
 });
 
+test('shared report: one that came back with no rows is not handed out again; one with rows is', async () => {
+  let n = 0;
+  const s = await invServer(r => {
+    if (r.method === 'POST') return { status: 202, json: { reportId: 'R' + (++n) } };
+    const id = r.path.split('/').pop()!;
+    if (r.path.startsWith(REPORTS + '/')) return { json: { processingStatus: 'DONE', reportDocumentId: 'DOC-' + id } };
+    return { json: { url: 'https://tortuga.example/' + id, compressionAlgorithm: 'GZIP' } };
+  }, { files: {
+    'https://tortuga.example/DOC-R1': { bytes: gzipSync('sku\tavailable\n') },
+    'https://tortuga.example/DOC-R2': { bytes: gzipSync('sku\tavailable\nA-1\t5\n') },
+  } });
+  const id = async () => (await s.get('age=create&brand=SP')).reportId as string;
+  const rows = async (r: string) => { const p = await s.get('age=poll&brand=SP&id=' + r); return [p.ok, p.status, p.rows.length]; };
+  same([await id(), await id()], ['R1', 'R1']);
+  same(await rows('R1'), [true, 'done', 0]);                                         // the page says: try again in a few minutes
+  same(await id(), 'R2');                                                            // …and trying again asks Amazon for a new one
+  same(await rows('R1'), [true, 'done', 0]);                                         // a late look at the empty one leaves the new one alone
+  same(await rows('R2'), [true, 'done', 1]);
+  same(await id(), 'R2');
+  await s.app.close();
+});
+
 test('shared report: age:poll without an id answers as before and forgets nothing', async () => {
   const cache = new ScriptCache();
   cache.put('age_report_SP', JSON.stringify({ id: 'R1', at: '2026-12-24T06:00:00.000Z' }), AGE_SHARE_S);
