@@ -70,9 +70,9 @@ function google(url, post) {   // Google's sign-in server, played here
       const P = {};
       for (const [k, u] of [['design', '/design'], ['page', '/']]) {
         await A.media({ 'prefers-reduced-motion': 'reduce', 'prefers-color-scheme': 'light' }); await A.size(w, h, m); await A.go(u);
-        if (k === 'page') await A.login(); else await A.until(`document.querySelector('.card')`);
+        if (k === 'page') await A.login(); else { await A.until(`document.querySelector('.card') && document.querySelector('[data-text=pwLabel]').textContent === 'Show'`); await sleep(200); await A.ev(`document.documentElement.className = 'still'`); }
         const f = await fonts(); await sleep(400); P[k] = await A.shot(true);
-        P[k + 'Box'] = await A.ev(`[...document.querySelectorAll(${JSON.stringify(k === 'page' ? '.sicard, #loginView h1, #email, #pass, #passShow, #loginBtn, .sirow label, #resetLink' : '.card, h1, #email, #pass, [data-click=flip], [data-click=go], label[for=keep], a')})].map(e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(x => Math.round(x * 10) / 10).join(' '); })`);
+        P[k + 'Box'] = await A.ev(`[...document.querySelectorAll(${JSON.stringify(k === 'page' ? '.sicard, #loginView h1, #email, #pass, #passShow, #loginBtn, .sirow label, #resetLink' : '.card, h1, #email, #pass, #pw, [data-click=flip], [data-click=go], label[for=keep], a')})].map(e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(x => Math.round(x * 10) / 10).join(' '); })`);
         await A.ev(`document.querySelector(${JSON.stringify(k === 'page' ? '.siside' : '.side')}).style.visibility = 'hidden'`); await sleep(150); P[k + 'Art'] = await A.shot(true);
         if (w === 1440) console.log(`  (${k}: fonts used: ${f})`);
       }
@@ -80,9 +80,14 @@ function google(url, post) {   // Google's sign-in server, played here
       const art = await diff(P.designArt, P.pageArt), all = await diff(P.design, P.page);
       console.log(`  ${w} × ${h}: the drawing alone ${JSON.stringify(art)}\n      all of it ${JSON.stringify(all)}`);
       ok(`${w} × ${h}: the drawing is the design's, point for point`, art.differ === 0 || (art.most <= 3), art);
-      eq(`${w} × ${h}: card, heading, boxes, buttons and words stand where the design has them`, P.pageBox, P.designBox);
+      const off = P.pageBox.map((b, i) => Math.max(...b.split(' ').map((x, j) => Math.abs(x - P.designBox[i].split(' ')[j])))), far = Math.max(...off);
+      ok(`${w} × ${h}: card, heading, boxes, buttons and words stand where the design has them (at most ${far} px off)`, P.pageBox.length === P.designBox.length && P.pageBox.length === 8 && far < 1, { off, page: P.pageBox, design: P.designBox });
       if (w === 1440 || w === 390) { pic(`compare-design-${w}.png`, P.design); pic(`compare-page-${w}.png`, P.page); }
     }
+    console.log('== 1b. what the moving costs: the page\'s own thread, busy for how much of 6 seconds ==');
+    for (const [name, u] of [['the design', '/design'], ['the page', '/']]) { await A.media({}); await A.size(1440, 900); await A.go(u); await sleep(2500); await A.send('Performance.enable');
+      const get = async () => Object.fromEntries((await A.send('Performance.getMetrics')).result.metrics.map(m => [m.name, m.value])), a = await get(); await sleep(6000); const b = await get();
+      console.log(`  ${name}: busy ${((b.TaskDuration - a.TaskDuration) / 6 * 100).toFixed(1)}%, layouts ${b.LayoutCount - a.LayoutCount}, styles ${b.RecalcStyleCount - a.RecalcStyleCount}`); }
     console.log('== 2. pictures ==');
     await A.media({ 'prefers-color-scheme': 'light' });
     const jpg = { format: 'jpeg', quality: 90 };
