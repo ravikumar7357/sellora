@@ -16,7 +16,10 @@
  * goal "Best words"; what the other three goals make: ads/builder-goals.js (PR 21).
  * START BID: today's cost a click plus 20%, never more than the target ACoS allows (cost a click × target ÷ its ACoS).
  * BUDGET: what the words cost a day now plus 20%, whole dollars up, at least $5 a campaign. A total typed for all of them is shared out by
- * the same weights. */
+ * the same weights.
+ * A SAVED DRAFT STAYS AS IT WAS SAVED, for every goal (cbKeep, cbKept): its words and pages are the picked ones, each in the campaign it was saved in,
+ * and a campaign that holds what it held then keeps the budget it had then. The rules are looked at again every time, so a picked word that does not
+ * pass today is left out with its reason; what passes today and was not there then is offered apart ("New since saved"), never taken in by itself. */
 const CBC = {
   ORDERS: STA.EXACT_ORDERS, CLICKS: STA.MIN_CLICKS, OWN: STA.MAIN_ORDERS, STEP: STA.STEP, COVER: STA.RAISE_COVER,
   TGT: ATG.HIGH,      // the target ACoS while Lists & settings has none for the brand: the top of the range every page goes by then
@@ -45,11 +48,14 @@ const CB_WHY = [
   ['inside', 'Covered', 'Another word of this campaign is in it, so the ads show for it too.'],
   ['mine', 'Your own', 'It is one of your own products: that is the goal Own brand.'],
   ['stale', 'Old figures', 'The brand\'s search terms are too old to judge.'],
+  ['newer', 'New since saved', 'It passes now. It did not when this draft was saved, so it is not in it.'],
   ['you', 'Not picked', 'It passes, but it is not picked.'],
 ];
 const cbWhyOf = k => CB_WHY.find(w => w[0] === k) || ['', '', ''];
 // Reasons a person can overrule in the build: a word with one of the others can not be added by hand.
 const CB_SOFT = ['orders', 'clicks', 'acos', 'season', 'product', 'one', 'many'];
+// … and the reasons whose words and pages have an Add button in the build: those, and what passes and is only not picked.
+const CB_ADD = CB_SOFT.concat('you', 'newer');
 const cbCents = v => Math.floor(v * 100 + 1e-6) / 100;
 const cbOn = s => /^ENABLED$/i.test(String(s || ''));
 
@@ -197,10 +203,12 @@ function cbShare(total, base) {
 }
 /**
  * The campaigns of the goal "Best words". o: { words: the words in it, prod (its name in the campaigns), asin, tgt, roof (cbRoof), taken: the names in use at
- * Amazon (lower case), bids: { word → bid }, buds: { campaign key → budget }, total: a budget for all of them, or null }.
+ * Amazon (lower case), bids: { word → bid }, buds: { campaign key → budget }, total: a budget for all of them, or null, kept: a saved draft's campaigns
+ * (cbKept), or null }. A word of a saved draft stays where it was saved: alone or with the others, whatever orders it has by now.
  */
 function cbCamps(o) {
-  const list = o.words.slice().sort(cbByOrders), own = list.filter(w => w.o >= CBC.OWN), rest = list.filter(w => w.o < CBC.OWN), name = w => lnfText(w.t).toLowerCase();
+  const at = o.kept ? o.kept.where : null, solo = w => (at && at.has(w.k) ? at.get(w.k) !== 'rest' : w.o >= CBC.OWN);
+  const list = o.words.slice().sort(cbByOrders), own = list.filter(solo), rest = list.filter(w => !solo(w)), name = w => lnfText(w.t).toLowerCase();
   return cbMake(o, own.map(w => ({ key: w.k, type: 'exact', name: name(w), words: [w], own: true }))
     .concat(rest.length ? [{ key: 'rest', type: 'exact', name: rest.length === 1 ? name(rest[0]) : 'More good words', words: rest, own: rest.length === 1 }] : []));
 }
@@ -221,8 +229,42 @@ function cbMake(o, plans) {
       day: p.first ? 0 : all.reduce((t, x) => t + (x.w.day || 0), 0), bid: bids[0], lo: Math.min(...bids), hi: Math.max(...bids) };
   });
   const base = C.map(c => (c.day > 0 || !c.base ? cbBud(c.day) : Math.max(CBC.MIN_BUD, c.base))), share = o.total > 0 ? cbShare(o.total, base) : base;
-  C.forEach((c, i) => { c.bud = o.buds && o.buds[c.key] > 0 ? o.buds[c.key] : share[i]; });
+  // a typed budget first; then, with no total typed, the one a saved draft's campaign had; else the rule
+  C.forEach((c, i) => { c.bud = o.buds && o.buds[c.key] > 0 ? o.buds[c.key] : (!(o.total > 0) && cbKeptBud(o.kept, c)) || share[i]; });
   return C;
+}
+
+/* ---------- a saved draft: what it keeps ---------- */
+/** What a draft keeps of the build it is saved from, beside the picked words and pages themselves: { camps: [{ k: a campaign's key, bud, ks: [the keys of its
+ *  words and pages] }], seen: [the keys of what passed then and was not picked] }. X: { camps (cbMake), out: [{ w, why }] }. Lists only, so it can be stored. */
+function cbKeep(X) {
+  return { camps: X.camps.map(c => ({ k: c.key, bud: c.bud, ks: c.words.concat(c.pages).map(x => x.w.k) })), seen: X.out.filter(o => o.why === 'you' || o.why === 'newer').map(o => o.w.k) };
+}
+/** The same, ready to ask: { camps: Map campaign → { bud, ks: Set }, where: Map word or page → its campaign, seen: Set, or null when it was not kept (a draft
+ *  of before 24 Dec 2026: nothing can be called new then), bud: the budget of all its campaigns }; null when d holds no campaign. d: what cbKeep made. */
+function cbKept(d) {
+  const l = (d && Array.isArray(d.camps) ? d.camps : []).filter(c => c && c.k), camps = new Map(), where = new Map();
+  if (!l.length) return null;
+  l.forEach(c => { const ks = (Array.isArray(c.ks) ? c.ks : []).map(String); camps.set(String(c.k), { bud: Number(c.bud) > 0 ? Number(c.bud) : 0, ks: new Set(ks) }); ks.forEach(k => where.set(k, String(c.k))); });
+  return { camps, where, seen: Array.isArray(d.seen) ? new Set(d.seen.map(String)) : null, bud: staR2([...camps.values()].reduce((t, c) => t + c.bud, 0)) };
+}
+/** The budget a campaign keeps from its draft: the one it was saved with, as long as it holds the very words and pages it held then; else 0 (the rule's).
+ *  K: cbKept, or null; c: a campaign of cbMake before its budget is set. */
+function cbKeptBud(K, c) {
+  const k = K ? K.camps.get(c.key) : null, now = c.words.concat(c.pages);
+  return k && now.length === k.ks.size && now.every(x => k.ks.has(x.w.k)) ? k.bud : 0;
+}
+/** What is different from the draft as it was saved, for the line over the build: { gone: [{ w, why }] its words and pages that are left out now (not those a
+ *  person took out since), fresh: [w] what passes now and did not then }. X: { words, pages, out }, K: cbKept, drop: what was taken out by hand. */
+function cbSince(X, K, drop) {
+  if (!K) return { gone: [], fresh: [] };
+  return { gone: X.out.filter(o => K.where.has(o.w.k) && !drop.has(o.w.k) && o.why !== 'you'), fresh: X.out.filter(o => o.why === 'newer').map(o => o.w) };
+}
+/** What passes and is not picked (why 'you') is told apart in a saved draft: "New since saved" (why 'newer') when it did not pass, or was not there, when the
+ *  draft was saved. out: [{ w, why }], changed in place. */
+function cbNewer(out, K, drop) {
+  if (K && K.seen) out.forEach(o => { if (o.why === 'you' && !K.seen.has(o.w.k) && !K.where.has(o.w.k) && !drop.has(o.w.k)) o.why = 'newer'; });
+  return out;
 }
 // Days of stock now: what was in stock ÷ units a day, less the days since it was read; null when one of them is not known.
 function cbCover(units, perDay, age) {

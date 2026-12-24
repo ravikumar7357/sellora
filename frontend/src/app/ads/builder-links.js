@@ -116,7 +116,8 @@ function cblTick(L) {
   const M = cbModel(), on = [], miss = [], bs = adBrands();
   L.words.forEach(x => { const w = M.byKey.get(x.k); if (w && !w.why) on.push(w.k); else miss.push([x.t, !bs.includes(x.b) ? `It is a word of ${staBrandName(x.b)}, which your account does not show.` : w ? cbWhyOf(w.why)[2] : 'It has no order in these days.']); });
   const had = [...CB.sel].filter(k => !on.includes(k)).length;
-  Object.assign(CB, { sel: new Set(on), box: 'ready', tw: true });
+  // a link from another page shows its words in Ready to launch; the page's own address (a reload, Back, a copy) keeps the box it names
+  Object.assign(CB, { sel: new Set(on), box: L.from ? 'ready' : CB.box, tw: true });
   if (CB.b && CB.b.win && CB.b.win !== CB.win) CB.b.own = CB.b.win;        // (the build that is open keeps its days: back on its tab they are there again)
   CB.note = cblNote(miss, L.words.length, had ? `The ${cbS(had, 'word')} you had picked before ${had === 1 ? 'is' : 'are'} not picked any more.` : '');
 }

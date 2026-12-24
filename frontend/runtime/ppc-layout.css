@@ -1432,6 +1432,9 @@ html.sx-on body.sx-ads .cb-btns button{margin:0}
 html.sx-on body.sx-ads .cb-btns button:not(.sta-linkbtn):disabled{opacity:1;border-color:transparent;background:var(--chip);color:var(--muted);box-shadow:none}
 html.sx-on body.sx-ads .cb-btns .sta-linkbtn{padding:8px 4px;font-size:13px;font-weight:600}
 html.sx-on body.sx-ads .cb-btns .sta-linkbtn:disabled{opacity:1;color:var(--muted);text-decoration:none;cursor:not-allowed}
+/* a link button of the builder under the mouse ("see New since saved", Small test file, Delete, Try again): the fill every button gets there (styles.css,
+   button:hover) does not go under it. With it the words were blue on blue, 1.2 to 1 */
+html.sx-on body.sx-ads #paneCbuild button.sta-linkbtn:hover{background:none}
 html.sx-on body.sx-ads .cb-saywhy{flex:1 0 100%;margin:0;font-size:13px;color:var(--act-ink)}
 html.sx-on body.sx-ads .cb-done{display:grid;justify-items:start;gap:12px;padding:20px 24px 24px}
 html.sx-on body.sx-ads .cb-done .cb-check>i{width:32px;height:32px}
