@@ -34,6 +34,7 @@ import {
 } from '../src/modules/listing/timers/lm-core.ts';
 import { same } from './ads-standin.ts';
 import { Amazon13, Clock, asin, sku, timers13, type J } from './ads-13-standin.ts';
+import { gsTryAgain } from './try-again-standin.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const LM_GS = readFileSync(join(HERE, '..', 'apps-script', 'ListingMatch.gs'), 'utf8');
@@ -265,6 +266,7 @@ export function gsLmAmazon(ctx: J, lm: LmReports, tabs: Map<string, string>,
   for (const [file, name] of [['ListingImages.gs', 'LIMG_ATTR'], ['ListingImages.gs', 'limgSp_'], ['ListingImages.gs', 'limgErr_'], ['Research.gs', 'attrVal_']]) {
     vm.runInContext(gsPiece(file!, name!), ctx);
   }
+  gsTryAgain(ctx);
   ctx.getToken_ = () => 'tok-' + ctx.ACTIVE_PREFIX;
   ctx.spHost_ = () => SP_HOSTS.na;
   ctx.limgSeller_ = () => 'SELLER' + ctx.ACTIVE_PREFIX;

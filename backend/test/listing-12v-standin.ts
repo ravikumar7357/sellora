@@ -10,7 +10,7 @@
  *   timers12v      the services: both brands' SP-API logins, the memory stores, a clock
  *   gsBox          old .gs files in a sandbox: their own clock (Date, Utilities.sleep moves it), Script Properties, the
  *                  Listing cache tabs (lmGet_ / lmPut_) and the main cache tabs (cacheRead_ / cacheWrite_) as maps,
- *                  LockService, ScriptApp's triggers, and limgSp_ (ListingImages.gs's own retry loop) on the same Amazon
+ *                  LockService, ScriptApp's triggers, and limgSp_ (tried again by Sellora's rule) on the same Amazon
  *                  plan: a port is checked against what the .gs gives on the same input */
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
@@ -20,6 +20,7 @@ import { formatDate } from '../src/core/gas/utilities.ts';
 import { SP_HOSTS } from '../src/core/amazon/types.ts';
 import { APPS, Amazon13, Clock, timers13, type J } from './ads-13-standin.ts';
 import { AI_URL } from '../src/modules/listing/ai.ts';
+import { gsTryAgain } from './try-again-standin.ts';
 
 /* ============================== a stand-in Claude (12d) ============================== */
 
@@ -194,8 +195,8 @@ export interface GsBox {
   logs: string[];
 }
 
-/** Old .gs files in a sandbox, on `clock`. `sp` answers its SP-API calls (limgSp_: ListingImages.gs's own loop — a 429 is
- *  asked again 3 times, 1.5 s × try); each call takes `latencyMs` on the clock. */
+/** Old .gs files in a sandbox, on `clock`. `sp` answers its SP-API calls (limgSp_, tried again by Sellora's
+ *  rule: try-again-standin.ts); each call takes `latencyMs` on the clock. */
 export function gsBox(o: { files: string[]; clock: Clock; props?: Map<string, string>; lm?: Map<string, string>; main?: Map<string, string>;
   sp?: (brand: string, method: string, path: string) => SpReply | undefined; latencyMs?: number; tz?: string; down?: boolean;
   /** 12d: the stand-in Claude (UrlFetchApp to AI_URL), what each call takes on the clock, and the settings prop_ gives. */
@@ -252,19 +253,16 @@ export function gsBox(o: { files: string[]; clock: Clock; props?: Map<string, st
   ctx.lmNow_ = () => formatDate(new RealDate(clock.now()), o.tz ?? 'Asia/Kolkata', 'yyyy-MM-dd HH:mm');
   ctx.ACTIVE_PREFIX = 'SP';
   ctx.setBrand_ = (b: string) => { ctx.ACTIVE_PREFIX = b; };
-  // ListingImages.gs limgSp_, its loop word for word, on the stand-in's answers
+  // ListingImages.gs limgSp_ on the stand-in's answers: one ask; gsTryAgain (below) asks again
   ctx.limgSp_ = (path: string, method?: string) => {
-    for (let a = 0; a < 4; a++) {
-      if (o.down) throw new Error('Address unavailable: ' + SP_HOSTS.na + path);
-      const r = o.sp?.(ctx.ACTIVE_PREFIX, method || 'get', path);
-      if (!r) throw new Error('the stand-in Amazon does not know sp ' + (method || 'get') + ' ' + path);
-      calls.push(callLine(ctx.ACTIVE_PREFIX, method || 'get', path));
-      clock.t += o.latencyMs ?? 0;
-      if (r.status === 429 && a < 3) { ctx.Utilities.sleep(1500 * (a + 1)); continue; }
-      return { code: r.status, body: JSON.parse(JSON.stringify(r.json)) };
-    }
-    return undefined;
+    if (o.down) throw new Error('Address unavailable: ' + SP_HOSTS.na + path);
+    const r = o.sp?.(ctx.ACTIVE_PREFIX, method || 'get', path);
+    if (!r) throw new Error('the stand-in Amazon does not know sp ' + (method || 'get') + ' ' + path);
+    calls.push(callLine(ctx.ACTIVE_PREFIX, method || 'get', path));
+    clock.t += o.latencyMs ?? 0;
+    return { code: r.status, body: JSON.parse(JSON.stringify(r.json)) };
   };
+  gsTryAgain(ctx);
   vm.createContext(ctx);
   for (const f of o.files) vm.runInContext(GS(f), ctx, { filename: f });
   return { ctx, props, lm, main, calls, triggers, logs };

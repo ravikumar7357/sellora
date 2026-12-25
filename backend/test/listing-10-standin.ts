@@ -24,6 +24,7 @@ import { MemoryFileStore } from '../src/core/gas/drive.ts';
 import { SP_HOSTS } from '../src/core/amazon/types.ts';
 import type { Writer } from '../src/core/auth/writer-of.ts';
 import { CREDS, MP, SELLERS, errorsBody, standIn, type Answer, type Req } from './listing-standin.ts';
+import { gsTryAgain } from './try-again-standin.ts';
 
 export { MP, SELLERS, same, errorsBody, ROLE } from './listing-standin.ts';
 export type { Req } from './listing-standin.ts';
@@ -215,6 +216,7 @@ export function oldSide(w: World) {
   const setBrand = code.match(/function setBrand_\(b\) \{[\s\S]*?\n\}/)![0];
   vm.runInContext(code.match(/var ACTIVE_PREFIX = 'SP';/)![0] + '\n' + setBrand, ctx, { filename: 'Code.gs (setBrand_)' });
   for (const f of ['SpApi.gs', 'ListingImages.gs', 'ListingFix.gs', 'ListingCreate.gs', 'ListingFeed.gs']) vm.runInContext(GS(f), ctx, { filename: f });
+  gsTryAgain(ctx);
   // the login (SpApi.gs getToken_ asks LWA and caches): the stand-in Amazon tells the brands apart by it, as on the new side
   vm.runInContext(`getToken_ = function () { return 'tok-' + ACTIVE_PREFIX; };`, ctx);
   // the feed log sheet (lfeedLogSheet_ + appendRow): the rows, in order
