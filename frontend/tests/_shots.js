@@ -36,6 +36,7 @@ let H = null;
   H = await start();
   const { ev, Hm, until, open, click, key, send, size, theme, MODE } = H;
   MODE.store = STORE;
+  await H.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__STOCK_TIME = true;' });
   const pic = async (name, full) => {
     let clip; if (full) { const m = await ev('({ w: document.documentElement.clientWidth, h: Math.min(2600, document.documentElement.scrollHeight) })'); clip = { x: 0, y: 0, width: m.w, height: m.h, scale: 1 }; }
     const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 72, captureBeyondViewport: !!full, ...(clip ? { clip } : {}) }), b = r.result.data;
