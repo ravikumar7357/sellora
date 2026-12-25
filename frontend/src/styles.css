@@ -7525,6 +7525,8 @@
   .tdy-v small{font-size:12.5px;color:var(--muted)}
   :is(.tdy-v,.tdy-rv).is-waste b{color:var(--bad-ink)}
   :is(.tdy-v,.tdy-rv).is-gain b{color:var(--accent-ink)}
+  /* what a card leaves out, and why: two lines are kept for it, so that nothing under it moves when it comes */
+  .tdy-card .tdy-left{min-height:36px;margin:6px 0 0;font-size:12.5px;line-height:18px;color:var(--muted)}
   .tdy-tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 16px}
   .tdy-tag,button.tdy-tag{display:inline-flex;align-items:center;min-height:26px;padding:2px 11px;border-radius:var(--r-pill);background:var(--chip);color:var(--chip-ink);font-size:12.5px;font-weight:600}
   .tdy-tag.is-bad{background:var(--bad-bg);color:var(--bad-ink)}
@@ -7548,6 +7550,7 @@
   .tdy-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto auto;align-items:center;gap:8px 18px;padding:14px 0;border-bottom:1px solid var(--line)}
   .tdy-rt{min-width:0;font-size:14.5px;font-weight:600;color:var(--ink)}
   .tdy-rt small{display:block;margin-top:2px;font-size:13px;font-weight:400;color:var(--muted)}
+  .tdy-rt small.tdy-left:empty{display:none}
   .tdy-rt .tdy-tag{margin-top:6px}
   .tdy-rv{text-align:right}
   .tdy-rv b{display:block;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
