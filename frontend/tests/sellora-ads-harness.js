@@ -180,7 +180,9 @@ const STORE = new Map(Object.entries(Object.assign({ 'perms/tester@example.com':
 window.__FB = { STORE, writes: [], saved: [], reads: [], wait: ${Number(MODE.readMs) || 0}, saveWait: ${Number(MODE.saveMs) || 0} };
 const LISTS = ${MODE.lists === true};
 const late = async () => { if (window.__FB.wait) await new Promise(r => setTimeout(r, window.__FB.wait)); };
-const snapOf = (path, v) => ({ id: String(path).split('/').pop(), ref: { path }, exists: () => v !== undefined, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))), get: k => (v || {})[k] });
+// (window.__STOCK_TIME: a stock document's time as the page really gets it, a thing with toDate(); a check that needs a fresh stock asks for it)
+const timed = (path, d) => { if (window.__STOCK_TIME && path.startsWith('stock/') && d && typeof d.at === 'string') { const t = new Date(d.at); d.at = { toDate: () => t }; } return d; };
+const snapOf = (path, v) => ({ id: String(path).split('/').pop(), ref: { path }, exists: () => v !== undefined, data: () => (v === undefined ? undefined : timed(path, JSON.parse(JSON.stringify(v)))), get: k => (v || {})[k] });
 const qsnap = () => ({ docs: [], empty: true, size: 0, forEach() {}, docChanges: () => [] });
 export const initializeApp = cfg => ({ cfg });
 export const getAuth = () => ({ currentUser: USER });
