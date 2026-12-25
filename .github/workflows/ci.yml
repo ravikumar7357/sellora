@@ -14,7 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        look: [1, 2, 3]
+        look: ['1440 900 0 light', '1440 900 0 dark', '1100 800 0 dark']
+        again: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +29,8 @@ jobs:
           node-version: 24
       - run: |
           mkdir -p "$RUNNER_TEMP/m1" "$RUNNER_TEMP/m2" "$RUNNER_TEMP/p1"; cp pr/tmpcheck/*.cjs "$RUNNER_TEMP"
-          node "$RUNNER_TEMP/more.cjs" main &
-          node "$RUNNER_TEMP/more.cjs" pr &
-          node "$RUNNER_TEMP/more.cjs" main &
-          wait
+          for r in 1 2; do
+          for n in m1 m2 p1; do t=main; [ $n = p1 ] && t=pr; node "$RUNNER_TEMP/look.cjs" $t "$RUNNER_TEMP/$n/o.json" ${{ matrix.look }} & done; wait
+          node "$RUNNER_TEMP/compare.cjs" "$RUNNER_TEMP/m1/o.json" "$RUNNER_TEMP/m2/o.json" main-again
+          node "$RUNNER_TEMP/compare.cjs" "$RUNNER_TEMP/m1/o.json" "$RUNNER_TEMP/p1/o.json" pr
+          done

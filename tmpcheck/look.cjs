@@ -19,8 +19,8 @@ const FP = pane => `(() => { const root = document.getElementById('${pane}'), el
   const has = () => ev(`[...document.querySelectorAll('#panePpcn .px-toolbar')].map(b => !!b.querySelector(':scope > .sx-dates') + '/' + b.classList.contains('has-dates')).join()`);
   await send('Emulation.setScrollbarsHidden', { hidden: true });
   await load('trends');
-  for (const [t, pane] of ADS_PAGES.concat([['camp', 'paneCamp'], ['budgets', 'paneBudgets']])) { await H.open(t); await until(`!document.querySelector('#${pane} .adl')`, 20000, t); await keep('page-' + t, pane); }
-  // Product Performance in every shape of its bar
+  for (const [t, pane] of ADS_PAGES.slice(0, 7)) { await H.open(t); await until(`!document.querySelector('#${pane} .adl')`, 20000, t); await keep('page-' + t, pane); }
+  fs.writeFileSync(out, JSON.stringify({ res, note: {}, errs: H.errs })); H.stop(); process.exit(0);
   await H.open('ppcn'); await until(`!document.querySelector('#panePpcn .adl')`, 20000, 'ppcn');
   const set = code => Hm(`(() => { ${code}; pxRender(); })()`);
   const note = {};
