@@ -817,6 +817,12 @@ html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod>div{min-width:0}
 html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod b{font-size:13px;font-weight:600;overflow-wrap:anywhere}
 html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;width:fit-content;max-width:100%}
 html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod small{display:block;font-family:inherit;font-size:12px;font-weight:500;line-height:1.5;color:var(--muted)}
+/* the pencil that corrects a sub-category, after its last word with its own room: there with the mouse on the row, by keyboard, and always on a touch screen */
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-nm{display:flex;align-items:flex-start;gap:2px}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-ren{flex:none;width:18px;height:18px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--brand-ink);font-size:13px;line-height:18px;opacity:0;cursor:pointer}
+html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-ren:hover{background:var(--brand-bg)}
+html.sx-on body.sx-ads #panePpcn .px-tbl :is(tr:hover .px-ren,.px-ren:focus-visible){opacity:1}
+@media (hover:none){html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-ren{opacity:.75}}
 html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod :is(.px-var,.px-oldtag){display:inline-block;margin:2px 0 0;white-space:normal}
 html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-sizes{margin:0 0 0 4px;padding:0 7px;line-height:18px;vertical-align:baseline;white-space:nowrap}
 html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-pic:not(.px-sm){width:44px;height:44px}
@@ -851,12 +857,14 @@ html.sx-on body.sx-ads #panePpcn .px-cpage b{color:var(--ink)}
 html.sx-on body.sx-ads #panePpcn .px-cpage .px-btn{justify-content:center;width:32px;height:32px;padding:0;font-size:17px;line-height:1}
 html.sx-on body.sx-ads #panePpcn .px-cpage .px-btn:disabled{opacity:.45;cursor:default}
 html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar .px-colsum{margin-left:auto}
-html.sx-on body.sx-ads #panePpcn .px-tcard>.px-hbar>.px-colsum{margin-left:0}
 @media (max-width:640px){
   html.sx-on body.sx-ads #panePpcn .px-tcard .px-tbl :is(th,td).stick{width:158px;padding-left:12px}
   html.sx-on body.sx-ads #panePpcn .px-tcard .px-tbl .px-prod{width:138px;gap:8px}
   html.sx-on body.sx-ads #panePpcn .px-tcard .px-tbl .px-prod .px-pic{width:34px;height:34px}
   html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-sizes{margin-left:0}
+  /* a phone has room for the name or the pencil: the name, on three lines when it needs them */
+  html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-ren{display:none}
+  html.sx-on body.sx-ads #panePpcn .px-tbl .px-prod .px-name{-webkit-line-clamp:3}
 }
 
 /* ---- the other tables of the page: their words wrap, so they fit their card too ---- */

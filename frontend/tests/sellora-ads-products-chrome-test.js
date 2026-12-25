@@ -11,6 +11,8 @@
  *   - the dates in words and the six boxes stand right under the bar with the dates, six in a row, three, or two;
  *   - the All products row is the only row of totals; the dates are written again under the table;
  *   - the category comes from the listing cache, and is there at once on the next visit;
+ *   - the switch Category | Sub-category stands right over the names at every width, in both views; a press changes the rows at once and the
+ *     next visit keeps it; the pencil beside a sub-category covers no letter and opens Listing Audit's own name window;
  *   - the off switch ('sellora.layout' = 'classic') draws the same table with nothing cut off either.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.
@@ -192,6 +194,62 @@ let H = null;
   const foot = await txt('#panePpcn .px-foot');
   ok('one All products row, with one count of parents and children', await ev(`document.querySelectorAll('#panePpcn .px-tcard .px-total').length === 1`) && /^All products 44 active parents · \d+ active children$/.test(await txt('#panePpcn .px-tcard .px-total .px-all')), await txt('#panePpcn .px-tcard .px-total .px-all'));
   ok('under the table its dates and "Ad figures here are Sponsored Products only."', /^\d.* · Ad figures here are Sponsored Products only\./.test(foot), foot);
+
+  console.log('== Category | Sub-category, right over the names (25 Dec 2026) ==');
+  const main = FAMS[0].par, long = FAMS[1].par, rowOf = a => `[...document.querySelectorAll('#panePpcn .px-tcard tbody tr')].find(r => r.querySelector('.px-name[data-pxwhy="${a}"]'))`;
+  const called = a => `(${rowOf(a)}.querySelector('.px-name') || {}).textContent`, pens = () => ev(`document.querySelectorAll('#panePpcn .px-tcard .px-ren').length`);
+  MODE.store['parentnames/SP'] = { n: { [main]: { v: 'Table Runner Main' }, [long]: { v: 'Rectangle Tablecloth with a ruffle border, extra long' } } };
+  await H.fresh();
+  await at(1440);
+  await open('ppcn', 15000);
+  await until(`${called(main)} === 'Table runner'`, 25000, 'the category');
+  ok('the page opens on Category, whatever names were typed; no pencil', await ev(`document.querySelector('#panePpcn [data-pxnm="cat"]').getAttribute('aria-pressed')`) === 'true' && await pens() === 0);
+  const SWITCH = `(() => { const c = document.querySelector('#panePpcn .px-tcard'), sw = c.querySelector('.px-seg[aria-label="What a product is called"]'), r = e => e.getBoundingClientRect(), s = r(sw), t = r(c.querySelector('.px-chart-t')), b = [...sw.children].map(r);
+    const clash = [...c.querySelectorAll('.px-hbar .px-chart-t, .px-hbar .px-colsum, .px-hbar .px-cpage, .px-hbar .px-tb:nth-child(2) .px-seg')].filter(e => { const x = r(e); return x.width && x.left < s.right && x.right > s.left && x.top < s.bottom && x.bottom > s.top; }).length;
+    return { left: Math.round(s.left - t.right), title: Math.round(s.top + s.height / 2 - t.top - t.height / 2), over: Math.round(r(c.querySelector('.px-tbl thead tr:last-child th')).top - s.bottom), line: b.length === 2 && Math.abs(b[0].top - b[1].top) < 1, inside: s.left >= r(c).left && s.right <= r(c).right, clash }; })()`;
+  for (const [mode, code] of [['the range report', `PX.mode = 'range'`], ['Columns by date', `PX.mode = 'cols'; PX.metric = 'rev'; PX.pc = { n: 4, len: 7, end: '', preset: null }`]]) {
+    for (const w of WIDTHS) {
+      await at(w);
+      await set(code);
+      const x = await ev(SWITCH);
+      ok(`${w} px, ${mode}: the switch is beside the title "Products", over the table, on one line, touching nothing`, x.left >= 8 && x.left <= 30 && Math.abs(x.title) <= 3 && x.over >= 0 && x.line && x.inside && !x.clash, x);
+    }
+  }
+  await at(1440);
+  await set(`PX.mode = 'range'`);
+  await click('#panePpcn [data-pxnm="sub"]');
+  await until(`${called(main)} === 'Table Runner Main'`, 3000, 'the typed name');
+  ok('one press on Sub-category: the rows say their names at once (typed ones too, with no Listing screen opened before), and the keyboard stays on the switch', await ev(`document.activeElement.dataset.pxnm`) === 'sub' && await pens() > 20);
+  await until(`${called(FAMS[3].par)} === ${JSON.stringify(names[3 % names.length])}`, 25000, 'the category of a parent with no name of its own');
+  // (the name's box and the pencil's: apart, so no letter is under it; on a phone the name has the room and there is no pencil)
+  const PEN = `(() => { const n = ${rowOf(long)}, a = n.querySelector('.px-name').getBoundingClientRect(), p = n.querySelector('.px-ren'), b = p.getClientRects().length ? p.getBoundingClientRect() : null; return { h: Math.round(a.height), pen: !!b, gap: b ? Math.round(b.left - a.right) : null }; })()`;
+  for (const w of [1440, 1280, 390]) {
+    await at(w);
+    const x = await ev(LOOK), n = await ev(PEN);
+    ok(`${w} px: with a long name the table fits, the name on ${w < 500 ? 'three lines at most, no pencil' : 'two lines at most, the pencil beside it'}`, fits(x) && (w < 500 ? n.h <= 56 && !n.pen : n.h <= 40 && n.gap >= 0), [x.over, x.page, x.cut, n]);
+  }
+  await at(1440);
+  await shot('products-sub-1440');
+  const xl = await Hm(`(() => { const s = pxXlSpec().sheets[0], i = s.cols.findIndex(c => c.h === 'Category'), r = s.rows.find(r => r.includes(${JSON.stringify(main)})); return [s.cols[i].h, s.cols[i + 1].h, r[i], r[i + 1]].join(' | '); })()`);
+  ok('the Excel file has both, whichever is on the page', xl === 'Category | Sub-category | Table runner | Table Runner Main', xl);
+  const penSeen = () => ev(`+getComputedStyle(${rowOf(main)}.querySelector('.px-ren')).opacity`);
+  const before = await penSeen();
+  await click(`#panePpcn .px-tcard .px-ren[data-pxren="SP|${main}"]`);
+  await until(`!document.getElementById('pnModal').classList.contains('hide')`, 4000, 'the name window');
+  ok('the pencil shows with the mouse on the row (always on a touch screen) and opens Listing Audit\'s own name window on that parent', before === (await ev(`matchMedia('(hover: none)').matches`) ? 0.75 : 0) && (await txt('#pnAsin')).startsWith(main) && await ev(`document.getElementById('pnInput').value`) === 'Table Runner Main', [before, await txt('#pnAsin')]);
+  await ev(`(() => { document.getElementById('pnInput').value = 'Runner, main'; })()`);
+  await click('#pnSave');
+  await until(`${called(main)} === 'Runner, main'`, 5000, 'the new name on the row');
+  await until(`(window.__FB.writes || []).some(w => JSON.stringify(w).includes('parentnames/SP'))`, 5000, 'the save');
+  ok('…a saved name is on the row at once, and goes to the one list of names', true);
+  await H.send('Page.reload');
+  await H.signedIn();
+  await until(`document.querySelectorAll('#panePpcn .px-tcard .px-name').length > 5`, 20000, 'the table again');
+  ok('the next visit opens on Sub-category, with the names from its first drawing', await ev(`document.querySelector('#panePpcn [data-pxnm="sub"]').getAttribute('aria-pressed')`) === 'true' && await ev(called(main)) === 'Table Runner Main', await ev(called(main)));
+  await click('#panePpcn [data-pxnm="cat"]');
+  await until(`${called(main)} === 'Table runner'`, 3000, 'the category again');
+  ok('…and a press on Category brings the categories back, with no pencil', await pens() === 0);
+  delete MODE.store['parentnames/SP'];
 
   console.log('== the next visit, and the off switch ==');
   await H.send('Page.navigate', { url: 'about:blank' });

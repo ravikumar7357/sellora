@@ -8,7 +8,9 @@
  *   2. SHARE OF AD SPEND: the product's spend ÷ all ad spend of the brand(s) in view, the rows adding up to 100%, the sizes to their
  *      parent; a search changes no product's share; in the CSV and the Excel file too;
  *   3. one count, of active parents and active children, in the All products row;
- *   4. the product: its category (Amazon's product type, kept in the browser), its title behind the picture, found by a search;
+ *   4. the product: its category (Amazon's product type, kept in the browser), its title behind the picture, found by a search; the switch
+ *      Category | Sub-category over it (Category first, kept in the browser): the name typed by hand, else Amazon's for the parent, with
+ *      its pencil; a sort by Product goes by the words shown;
  *   5. the six boxes under the date bar, the figures of the All products row, each with its change; the Overview's organic share (all
  *      ad types) behind the (i); the dates in words over them and again under the table, "Sponsored Products only" with both;
  *   6. "What moved": its own card under the table, folded, nothing drawn in it until it is open;
@@ -136,6 +138,38 @@ console.log('== 4. picture, category, ASIN ==');
   P.draw(`PX.q = 'table runner'`);
   ok('a search finds the category', P.C.run('pxCtx().found.map(e => e.key).join()') === 'B0RUNPAR01');
   P.draw(`PX.q = ''`);
+  // CATEGORY | SUB-CATEGORY (25 Dec 2026), right over the names. Category is what the page opens on; a sub-category is the name typed by hand,
+  // else Amazon's for the parent without brand, size and filler words, else the category.
+  const SW = /<div class="px-hbar">(?:<div class="px-dchips"[\s\S]*?)?<div class="px-tb"><span class="px-chart-t">Products<\/span><div class="px-seg px-segsm" role="group" aria-label="What a product is called">([\s\S]*?)<\/div>/;
+  const sw = () => [...((SW.exec(P.html()) || [])[1] || '').matchAll(/data-pxnm="(\w+)" aria-pressed="(\w+)"[^>]*>([^<]+)</g)].map(m => m.slice(1).join(' ')).join(' | ');
+  P.C.run(`globalThis.__pn = PNAME; PNAME = { SP: { B0RUNPAR01: { v: 'Table Runner Main' } }, CPC: {} }; HEALTH.SP.parentNames = { B0RUNPAR01: 'Ridhi Hand Block Print Table Runner 100% Cotton' }; HEALTH.CPC.parentNames = { B0PILPAR01: 'CPC Hand Block Print Ruffle Pillow Cover 18x18 Inch, Pack of 2 | 100% Cotton' }; openParentNameEditor = (b, a, after) => { globalThis.__ed = [b, a]; after(); }; pxRender()`);
+  const range = sw();
+  P.draw(`PX.mode = 'cols'`);
+  ok('the switch Category | Sub-category stands beside the title "Products", right over the names, in the range report and in Columns by date', range === 'cat true Category | sub false Sub-category' && sw() === range, [range, sw()]);
+  P.draw(`PX.mode = 'range'`);
+  ok('the page opens on Category: with a name typed by hand the row still says its category, and there is no pencil', words('B0RUNPAR01') === 'T Table runner B0RUNPAR01 3 sizes ▸' && !/data-pxren/.test(P.table()), words('B0RUNPAR01'));
+  P.draw(`PX.q = 'runner main'`);
+  ok('…the search finds a product by its sub-category all the same', P.C.run('pxCtx().found.map(e => e.key).join()') === 'B0RUNPAR01');
+  P.draw(`PX.q = ''; PX.nm = 'sub'`);
+  ok('on Sub-category the switch says so, and the browser keeps it for the next visit; anything else kept there is Category', sw() === 'cat false Category | sub true Sub-category' && (k => page({ [k]: P.C.localStorage.getItem(k) }).C.run('PX.nm') === 'sub' && page({ [k]: JSON.stringify({ nm: 'x' }) }).C.run('PX.nm') === 'cat')(P.C.run('PX_KEY')), sw());
+  ok('a name typed by hand is what the row says, with its ASIN and sizes', /^T Table Runner Main ✎ B0RUNPAR01 3 sizes ▸$/.test(words('B0RUNPAR01')), words('B0RUNPAR01'));
+  ok('…with none typed, Amazon\'s own name for the parent, without the brand, the size, the pack and the filler words', /^C CPC Ruffle Pillow Cover ✎ B0PILPAR01/.test(words('B0PILPAR01')), words('B0PILPAR01'));
+  ok('…the category (or the title) where the parent has neither', words('B0SOLO0001').includes('Woven basket'), words('B0SOLO0001'));
+  const cut = t => P.C.run(`pxNameCut(${JSON.stringify(t)})`), cpc = v => P.C.run(`PNAME.CPC = { B0X: { v: ${JSON.stringify(v)} } }, pxNameOf({ key: 'B0X', brand: 'CPC', asins: ['B0X'] })`);
+  ok('…its first words only: no brand (Whimsical Corner\'s too), nothing after a comma, a bar, "for" or "with"', cut('CPC COTTON PRINT CLUB Bath Towels') === 'Bath Towels' && cut('THE WHIMSICAL CORNER Pillow Insert') === 'Pillow Insert' && cut('CPC Throw Pillow Covers for Couch, 20x20 Inch Decorative') === 'Throw Pillow Covers', [cut('CPC COTTON PRINT CLUB Bath Towels'), cut('THE WHIMSICAL CORNER Pillow Insert'), cut('CPC Throw Pillow Covers for Couch, 20x20 Inch Decorative')]);
+  ok('…a name of nothing but brand and filler words is no name: the category', cut('Ridhi Hand Block Print 100% Cotton') === '' && cut('') === '');
+  ok('Cotton Print Club\'s start with CPC, typed with it or without: both brands have a Ruffle Pillow Cover', cpc('Ruffle Pillow Cover') === 'CPC Ruffle Pillow Cover' && cpc('CPC Tablecloth main') === 'CPC Tablecloth main', [cpc('Ruffle Pillow Cover'), cpc('CPC Tablecloth main')]);
+  ok('the pencil carries the brand and the parent for Listing Audit\'s editor, and a screen reader hears which name', /data-pxren="SP\|B0RUNPAR01" title="Correct this name" aria-label="Correct the name Table Runner Main"/.test(row('B0RUNPAR01')), row('B0RUNPAR01').slice(0, 700));
+  P.draw(`PX.level = 'child'`);
+  ok('a size, in the Child view, shows its parent\'s name', /Table Runner Main/.test(strip(row('B0RUN00001'))), strip(row('B0RUN00001')).slice(0, 160));
+  // a sort by Product goes by the words on the rows (it went by the long title nobody sees)
+  const order = q => { P.draw(q); return P.C.run('pxSorted(pxCtx().found, pxCtx()).map(e => e.key).join()'); };
+  ok('a sort by Product goes by the words shown: here the sub-categories, A to Z', order(`PX.level = 'parent'; PNAME.SP.B0NAPPAR01 = { v: 'Plain Napkin' }; PX.sk = 't'; PX.sd = 1`) === 'B0PILPAR01,B0NAPPAR01,B0RUNPAR01,B0SOLO0001', order(''));
+  P.C.run(`globalThis.__cats = PX_CAT; PX_CAT = Object.assign({}, pxCats(), { B0NAP00001: 'TABLE_RUNNER', B0NAP00002: 'TABLE_RUNNER', B0SOLO0001: 'TABLE_RUNNER' }); PX_CATM = new Map()`);
+  ok('…on Category the same categories stand together, the biggest seller first, whichever way it is sorted', order(`PX.nm = 'cat'`) === 'B0PILPAR01,B0RUNPAR01,B0NAPPAR01,B0SOLO0001' && order('PX.sd = -1') === 'B0RUNPAR01,B0NAPPAR01,B0SOLO0001,B0PILPAR01', [order('PX.sd = 1'), order('PX.sd = -1')]);
+  P.C.run(`PX_CAT = globalThis.__cats; PX_CATM = new Map(); PX.sk = 'rev'; PX.sd = -1; PX.nm = 'sub'; PNAME = globalThis.__pn; delete HEALTH.SP.parentNames; delete HEALTH.CPC.parentNames; openParentNameEditor = undefined; pxRender()`);
+  ok('no pencil where there is no editor', !/data-pxren/.test(P.table()));
+  P.draw(`PX.nm = 'cat'`);
   // the types come from the listing cache the Listing screens read, once the page has its figures, and are kept for the next visit
   P.C.run(`lmEnsure = async () => {}; lmSettled = async () => {}; adsSettled = async () => {}; LM = { list: { SP: [{ sku: 'x', asin: 'b0solo0001', pt: 'STORAGE_BASKET' }, { sku: 'y', asin: 'B0NAP00001' }], CPC: null } }; TAB_NOW = 'ppcn'; globalThis.__cat = pxCatFill();`);
 }
