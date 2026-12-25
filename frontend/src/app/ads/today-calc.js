@@ -19,7 +19,12 @@
  * POSTPONED AND REMOVED (ads-marks.js). A whole action is put away per brand: postponed, it is gone until its day; removed, the rows it
  * had then are gone, and it comes back when it has new ones. A single suggestion put away on Search Term Analysis or Inventory
  * Guard also leaves the action it is part of. The count and the money are always those of the rows left.
- * Main functions: tdyRowsOf, tdyBuild, tdyStake, tdyBrief (the list as it is saved for the menu's count), tdyBriefLeft (less what was put away since). */
+ *
+ * WHAT IS READY (25 Dec 2026). An action finds more than the bulk file can take: a campaign above its target may have no keyword that is too
+ * expensive, a search term may wait in the review list. So an action with changes is titled by the ones that are ready ("9 bids ready to
+ * lower"), and a small line says what it leaves out and why (tdyCountOf over the changes the page's window lists, tdyHead, tdyLeftOut). The
+ * order, the money and the number of actions stay those of everything found.
+ * Main functions: tdyRowsOf, tdyBuild, tdyStake, tdyCountOf, tdyBrief (the list as it is saved for the menu's count), tdyBriefLeft (less what was put away since). */
 
 const TDY_MAX = 15;      // actions at most (the plan: "up to 15 actions")
 const TDY_FIRST = 3;     // the ones shown as cards
@@ -28,42 +33,57 @@ const TDY_SHOW = 5;      // cards and rows shown before "Show n more"
 // rename them here.
 const TDY_GROUPS = [['down', 'Reduce / Pause'], ['up', 'Scale'], ['join', 'Consolidate']];
 
+const tdyInt = n => Number(n).toLocaleString('en-US');
 const tdyN = (n, one, many) => `${Number(n).toLocaleString('en-US')} ${n === 1 ? one : many || one + 's'}`;
 const tdyCpKey = r => r.brand + '|' + r.cid;
 // Units on their way between Amazon's warehouses are not known: a SKU at 0 may not be out of stock.
 const TDY_NOFC = 'FC transfer not known';
+// Bids to lower, some of them keywords to pause (c: what is ready, tdyCountOf).
+const tdyBids = c => (c.d >= c.n ? `${tdyN(c.n, 'keyword')} ready to pause` : `${tdyN(c.n - c.d, 'bid')} ready to lower${c.d ? `, ${tdyInt(c.d)} to pause` : ''}`);
 /* Each action: g its kind, w the word on its card, ic its picture, hot (a red edge: money going where nothing can come back), kind:
  * 'waste' money being lost · 'gain' ad sales it has now · 'plain' none; stake: part of the money at stake; t(n, X) its title, s its line,
- * tags(X) the reasons on its card ([words, 'bad' | '']), l what its money is; file: does it make changes for the bulk file; go: the
+ * only with file: 1: r(c) its title by what is ready (own: it counts the changes themselves, not the rows), u what its rows are, at what is
+ * counted of a row when that is not the row itself; tags(X) the reasons on its card ([words, 'bad' | '']), l what its money is; file: does it make changes for the bulk file; go: the
  * page to open. X = { rows, top, W: the ACoS range of the rows' brands in words, oos, … }. */
 const TDY_KINDS = {
   oosSpend: { g: 'down', w: 'Pause', ic: 'pause', hot: 1, kind: 'waste', stake: 1, file: 1, t: n => `Ads on ${tdyN(n, 'out-of-stock SKU')}`, s: 'Still spending with no stock', l: 'spent in 30 days',
+    own: 1, u: 'SKU', at: 'ad', r: c => `${tdyN(c.n, 'campaign')} ready to pause`,
     tags: X => [['Stock 0', 'bad']].concat(X.fcNo ? [[TDY_NOFC, '']] : [], X.oos ? [[`Restock ${X.oos} first`, '']] : []), go: b => ['invguard', { box: 'oos', brand: b }] },
   tacos: { g: 'down', w: 'Reduce', ic: 'down', kind: 'waste', stake: 1, file: 1, t: n => `Bids on ${tdyN(n, 'product')}`, s: 'Ads cost more than the sales', l: 'above their sales, 4 weeks',
+    own: 1, u: 'product', r: tdyBids,
     tags: () => [['Ads cost more than sales', 'bad']], go: b => ['st', { view: 'burn', sub: 'target', brand: b }] },
   lower: { g: 'down', w: 'Reduce', ic: 'down', kind: 'waste', stake: 1, file: 1, t: n => `Bids on ${tdyN(n, 'campaign')}`, s: 'ACoS above the good range', l: 'above the range, 30 days',
+    own: 1, u: 'campaign', r: tdyBids,
     tags: X => [[`ACoS above ${X.W.top}`, 'bad'], [X.W.each ? `Target: ${X.W.each}` : `Good range ${X.W.range}`, '']], go: b => ['st', { view: 'burn', sub: 'target', brand: b }] },
   burn: { g: 'down', w: 'Reduce', ic: 'find', kind: 'waste', stake: 1, file: 1, t: n => `Check ${tdyN(n, 'search term')}`, s: 'No order in 30 days', l: 'spent in 30 days',
+    u: 'search term', r: c => `${tdyN(c.m, 'search term')} ready to reduce`,
     tags: () => [['No order in 30 days', 'bad']], go: b => ['st', { view: 'burn', brand: b }] },
   pause: { g: 'down', w: 'Pause', ic: 'pause', hot: 1, kind: 'waste', stake: 1, file: 1, t: n => `Stop ${tdyN(n, 'campaign')}`, s: 'No sale in 30 days', l: 'spent in 30 days',
+    u: 'campaign', r: c => `${tdyN(c.m, 'campaign')} ready to stop`,
     tags: () => [['No sale in 30 days', 'bad']], go: b => ['camp', { brand: b }] },
   sup: { g: 'down', w: 'Fix listing', ic: 'fix', hot: 1, kind: 'waste', stake: 1, t: n => `Fix ${tdyN(n, 'listing')}`, s: 'Out of Amazon search, ads still spending', l: 'spent in 30 days',
     tags: () => [['Out of Amazon search', 'bad']], go: () => ['lerr', {}] },
   words: { g: 'down', w: 'Reduce', ic: 'word', kind: 'waste', file: 1, t: n => `Block ${tdyN(n, 'word')}`, s: 'Cost money across many searches', l: 'spent on them, 30 days',
+    u: 'word', r: c => `${tdyN(c.m, 'word')} ready to block`,
     tags: () => [['Costly across many searches', 'bad']], go: b => ['ngram', { cls: 'waste', brand: b }] },
   plcDown: { g: 'down', w: 'Reduce', ic: 'down', kind: 'waste', file: 1, t: n => `Lower ${tdyN(n, 'placement')}`, s: 'Above break-even, or no order', l: 'above break-even, 30 days',
+    u: 'placement', r: c => `${tdyN(c.m, 'placement')} ready to lower`,
     tags: () => [['Above break-even', 'bad']], go: b => ['plc', { act: 'lower', brand: b }] },
   combine: { g: 'join', w: 'Consolidate', ic: 'join', kind: 'waste', file: 1, t: n => `Consolidate ${tdyN(n, 'search term')}`, s: 'One product bids on them more than once', l: 'overlap cost, 30 days',
+    u: 'search term', r: c => `${tdyN(c.m, 'search term')} ready to consolidate`,
     tags: X => [['Bid on more than once', 'bad']].concat(X.prov ? [[`No target ACoS for ${X.prov}`, '']] : []), go: b => ['st', { view: 'paths', brand: b }] },
   oos: { g: 'down', w: 'Restock', ic: 'box', kind: 'plain', t: n => `Restock ${tdyN(n, 'SKU')}`, s: 'Out of stock, and their ads were selling', l: 'ad sales in 30 days',
     tags: () => [['Stock 0', 'bad']], go: b => ['invguard', { box: 'oos', brand: b }] },
   low: { g: 'down', w: 'Restock', ic: 'box', kind: 'plain', t: n => `Send stock for ${tdyN(n, 'SKU')}`, s: 'Running out in under 15 days', l: '',
     tags: X => (X.top && X.top.days ? [[`${tdyN(X.top.days, 'day')} left`, 'bad']] : []), go: b => ['invguard', { box: 'low', brand: b }] },
   raise: { g: 'up', w: 'Scale', ic: 'up', kind: 'gain', file: 1, t: n => `Raise ${tdyN(n, 'campaign')}`, s: 'Room to grow, with stock in hand', l: 'ad sales in 30 days',
+    own: 1, u: 'campaign', r: c => `${tdyN(c.n, 'bid')} ready to raise`,
     tags: X => [[X.W.one ? `ACoS under ${X.W.low}` : 'Well under target ACoS', 'ok'], ['Stock in hand', '']], go: b => ['st', { view: 'scale', brand: b }] },
   scale: { g: 'up', w: 'Scale', ic: 'up', kind: 'gain', file: 1, t: n => `Scale ${tdyN(n, 'search term')}`, s: 'Selling under their target ACoS', l: 'ad sales in 30 days',
+    u: 'search term', r: c => `${tdyN(c.m, 'search term')} ready to scale`,
     tags: () => [['Under target ACoS', 'ok']], go: b => ['st', { view: 'scale', brand: b }] },
   plcUp: { g: 'up', w: 'Scale', ic: 'up', kind: 'gain', file: 1, t: n => `Raise ${tdyN(n, 'placement')}`, s: 'Well under their target ACoS', l: 'ad sales in 30 days',
+    u: 'placement', r: c => `${tdyN(c.m, 'placement')} ready to raise`,
     tags: () => [['Well under target ACoS', 'ok']], go: b => ['plc', { act: 'raise', brand: b }] },
   resume: { g: 'up', w: 'Scale', ic: 'play', kind: 'gain', t: n => `Turn ${tdyN(n, 'paused ad')} back on`, s: 'They were selling in range, with stock', l: 'ad sales in 30 days',
     tags: () => [['Was selling in range', 'ok'], ['Stock in hand', '']], go: b => ['st', { view: 'cp', brand: b }] },
@@ -153,11 +173,56 @@ function tdyBuild(R, o) {
   return { list: list.slice(0, TDY_MAX), away, stake: tdyStake(list) };
 }
 
+/* ---------- what is ready ----------
+ * A reason as the small line says it: without what stands in brackets or after a colon (the window has it whole). */
+const TDY_WHY = [[/^The campaign has other products in stock/, 'other products in the campaign are in stock, so pause these ads in Amazon']];
+function tdyWhy(w) {
+  const own = TDY_WHY.find(x => x[0].test(w));
+  if (own) return own[1];
+  const t = String(w || '').replace(/\s*\(.*$/, '').split(': ')[0].replace(/\.$/, '').trim();
+  return /^(Amazon|Sellora)/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1);
+}
+/** An action's changes in figures. C: { go: [{ it }], per: Map(row, or what is counted of it → true: a change is ready for it, else why not) } (today.js
+ *  tdyChanges); b: one brand's part of it.
+ *  → { n: changes ready, m: rows with one, of: rows, d: pauses among the changes, w: the reason most rows are left out for, k: how many of them } */
+function tdyCountOf(a, C, b) {
+  const rows = a.rows.filter(r => !b || r.b === b), of = a.K.at ? rows.flatMap(r => (r.d && r.d.ads) || []) : rows, no = new Map();
+  let m = 0;
+  of.forEach(r => {
+    const x = C.per.get(r);
+    if (x === true) { m++; return; }
+    const w = tdyWhy(x || 'No change Sellora is sure of');
+    no.set(w, (no.get(w) || 0) + 1);
+  });
+  const go = C.go.filter(x => !b || x.it.brand === b), top = [...no].sort((p, q) => q[1] - p[1])[0] || ['', 0];
+  return { n: go.length, m, of: of.length, d: go.filter(x => x.it.kind === 'pause').length, w: top[0], k: top[1] };
+}
+// An action's title: by what is ready, and while that is not known, or is nothing, by what was found.
+const tdyHead = (K, n, c) => (c && c.n > 0 && K.r ? K.r(c) : K.t(n));
+/** The small line under it: what is left out, and why. '' when all of it is ready. */
+function tdyLeftOut(K, c) {
+  if (!c) return '';
+  const left = c.of - c.m, one = c.k === left;
+  if (!c.n) return `Nothing ready for the bulk file${!c.w ? '' : one ? ': ' + c.w : `. ${tdyInt(c.k)} of ${tdyInt(c.of)}: ${c.w}`}`;
+  // more changes than rows, or fewer: said, since the window and the file count the changes
+  const more = K.own || c.n === c.m ? '' : tdyN(c.n, 'change') + ' ready';
+  return [more, left > 0 ? `${tdyInt(left)} of ${tdyN(c.of, K.at || K.u)} left out${one ? '' : `, ${tdyInt(c.k)} of them`}: ${c.w}` : ''].filter(Boolean).join('. ');
+}
+// What an action's money is: of everything found, so it says so where the title counts fewer.
+const tdyMoneyL = (K, n, c) => (c && c.n > 0 && c.m < c.of && K.l ? `${K.l}, all ${tdyN(n, K.u)}` : K.l);
+
 /* ---------- the list as it is kept for everybody (history/adstoday) ----------
  * Only what the page's first look and the menu's count need: per action i its id, n its count, v its money, b the brands in it,
- * t its tags; p, for one of both brands: [brand, n, v, t] of each alone. */
+ * t its tags, c what was ready ([n, m, of, d, k, w], tdyCountOf; not there: not counted); p, for one of both brands: [brand, n, v, t, c] of each alone. */
 const tdyTagTxt = tags => tags.map(x => x.join('~')).join('|');
-const tdyBrief = T => T.list.map(a => Object.assign({ i: a.id, n: a.n, v: Math.round(a.v), b: a.brands.join(','), t: tdyTagTxt(a.tags) }, a.by ? { p: a.by.map(y => [y.b, y.n, Math.round(y.v), tdyTagTxt(y.tags)]) } : null));
+const tdyCountTxt = c => [c.n, c.m, c.of, c.d, c.k, c.w];
+const tdyBrief = T => T.list.map(a => Object.assign({ i: a.id, n: a.n, v: Math.round(a.v), b: a.brands.join(','), t: tdyTagTxt(a.tags) }, a.c ? { c: tdyCountTxt(a.c) } : null,
+  a.by ? { p: a.by.map(y => [y.b, y.n, Math.round(y.v), tdyTagTxt(y.tags)].concat(a.c && y.c ? [tdyCountTxt(y.c)] : [])) } : null));
+// … and read back; null: a list from before they were counted, or one that does not read as it should
+function tdyCountIn(c) {
+  if (!Array.isArray(c) || c.length !== 6 || !c.slice(0, 5).every(x => Number.isFinite(x) && x >= 0) || typeof c[5] !== 'string') return null;
+  return { n: c[0], m: c[1], of: c[2], d: c[3], k: c[4], w: c[5] };
+}
 // The saved list, less what was put away since it was made: an action goes when every brand in it is; put away for one of two, what the
 // other has in it is left.
 function tdyBriefLeft(brief, at, mark) {
@@ -168,7 +233,7 @@ function tdyBriefLeft(brief, at, mark) {
     const y = left.length === 1 && Array.isArray(x.p) ? x.p.find(z => Array.isArray(z) && z[0] === left[0]) : null;
     if (!y || !(y[1] > 0) || !Number.isFinite(y[2])) return x;      // (a list from before the two were kept apart)
     cut = true;
-    return { i: x.i, n: y[1], v: y[2], b: y[0], t: String(y[3] || '') };
+    return Object.assign({ i: x.i, n: y[1], v: y[2], b: y[0], t: String(y[3] || '') }, y[4] ? { c: y[4] } : null);
   }).filter(Boolean);
   return cut ? out.sort((p, q) => tdyRank(p, q, p.i, q.i)) : out;
 }

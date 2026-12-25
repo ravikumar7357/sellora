@@ -142,16 +142,16 @@ function ovcPlot(el, M, lit) {
 }
 
 /* ---------- actions at a glance ---------- */
-// The first actions to do: { list: [{ id, n, v, tags }], of: how many Today has (null: not known), when: whose list it is } or null while
+// The first actions to do: { list: [{ id, n, v, tags, c: what is ready }], of: how many Today has (null: not known), when: whose list it is } or null while
 // nothing is ready. The Today page's own list first, so both pages say the same.
 function ovcFirstOf(pick) {
-  const brief = x => ({ id: x.id, n: x.n, v: x.v, tags: x.tags });
+  const brief = x => ({ id: x.id, n: x.n, v: x.v, tags: x.tags, c: tdyReadyOf(x) });
   const T0 = tdyListOf(pick);
   if (T0) return { list: T0.list.map(brief), of: T0.list.length, when: 'as Today shows it now' };
   if (!OVC.asked || OVC.asked === 'busy') return null;
   const kept = atgReady() ? tdyKept(pick) : null;
   if (kept) {
-    const list = tdyBriefLeft(kept.list, kept.when, mkOf).map(x => ({ id: x.i, n: x.n, v: x.v, tags: String(x.t || '').split('|').filter(Boolean).map(t => t.split('~')) }));
+    const list = tdyBriefLeft(kept.list, kept.when, mkOf).map(x => ({ id: x.i, n: x.n, v: x.v, c: tdyCountIn(x.c), tags: String(x.t || '').split('|').filter(Boolean).map(t => t.split('~')) }));
     return { list, of: list.length, when: `Today's list, made ${mkDay(kept.when)} at ${new Date(kept.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` };
   }
   // no list yet: what this page's own checks say, by the same rules (the search-term, word and placement actions come once Today is opened)
@@ -173,8 +173,8 @@ function ovcFirst(el) {
   const list = F ? F.list.slice(0, 4) : [];
   const row = x => {
     const K = TDY_KINDS[x.id], why = x.tags && x.tags[0] ? x.tags[0][0] : '', sub = x.id === 'oosSpend' && x.tags[1] ? x.tags[1][0] : why || K.s;
-    return `<li><a class="ovf-a" href="${to}" title="${adsEsc(`${K.s}${x.v >= 0.5 ? ` · ${staMoney0(x.v)} ${K.l}` : ''}`)}"><span class="ovf-ic is-${K.g}">${tdyIc(K.ic)}</span>`
-      + `<span class="ovf-t"><b>${adsEsc(ovcFirstName(K, x.n))}</b><small>${adsEsc(sub)}</small></span><span class="ovf-v">${x.v >= 0.5 ? staMoney0(x.v) : ''}</span></a></li>`;
+    return `<li><a class="ovf-a" href="${to}" title="${adsEsc(`${K.s}${x.v >= 0.5 ? ` · ${staMoney0(x.v)} ${tdyMoneyL(K, x.n, x.c)}` : ''}`)}"><span class="ovf-ic is-${K.g}">${tdyIc(K.ic)}</span>`
+      + `<span class="ovf-t"><b>${adsEsc(ovcFirstName(K, x.n, x.c))}</b><small>${adsEsc(sub)}</small></span><span class="ovf-v">${x.v >= 0.5 ? staMoney0(x.v) : ''}</span></a></li>`;
   };
   const html = `<div class="ovc-h"><h3 class="ui-card-title">Actions at a Glance</h3></div>`
     + (!F ? `<ul class="ovf" aria-busy="true">${'<li><span class="ovf-a"><span class="ovf-ic"></span><span class="ovf-t"><span class="adh-skel"></span></span></span></li>'.repeat(4)}</ul>`
@@ -183,8 +183,9 @@ function ovcFirst(el) {
   if (OVC.first !== html || !el.innerHTML) { OVC.first = html; el.innerHTML = html; }
   return true;
 }
-// An action in one line: "Pause ads on 61 out-of-stock SKUs", "Reduce bids on 41 products"; a title that starts with its own act stays.
-const ovcFirstName = (K, n) => { const t = K.t(n); return /^(Ads|Bids) on /.test(t) ? K.w + ' ' + t.charAt(0).toLowerCase() + t.slice(1) : t; };
+// An action in one line, as Today says it: "9 bids ready to lower", else "Pause ads on 61 out-of-stock SKUs", "Reduce bids on 41 products"; a title that
+// starts with its own act stays.
+const ovcFirstName = (K, n, c) => { const t = tdyHead(K, n, c); return /^(Ads|Bids) on /.test(t) ? K.w + ' ' + t.charAt(0).toLowerCase() + t.slice(1) : t; };
 // The list may have changed (it was read, the checks have run, an action was put away): drawn again when it says something else. Called
 // by the checks themselves too (ads/ads-health.js paint).
 function ovcFirstAgain() {
