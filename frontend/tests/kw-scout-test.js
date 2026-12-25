@@ -94,10 +94,10 @@ console.log('== weekly, and failures ==');
 
 console.log('== Code.gs routes ==');
 {
-  const code = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'Code.gs'), 'utf8');
+  const code = require('./sellora-old-code.js').read('Pricing-API/Code.gs');
   ok('?kwscout=run and ?kwscout=status — and the words are read through the existing ?cache= route (cacheRead_, no change there)', /if \(p\.kwscout === 'run'\) return json_\(kwsAsk_\(p\.types\)\);/.test(code) && /if \(p\.kwscout === 'status'\) return json_\(kwsStatus_\(\)\);/.test(code)
     && /: cacheRead_\(String\(p\.cache\)\);/.test(code));
-  const gs = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'KeywordScout.gs'), 'utf8');
+  const gs = require('./sellora-old-code.js').read('Pricing-API/KeywordScout.gs');
   ok('KeywordScout.gs: read-only on Amazon — no POST / PUT / PATCH / DELETE, no listings or feeds call', !/'(post|put|patch|delete)'/i.test(gs) && !/listings\/2021|feeds\/|\/reports\//.test(gs));
 }
 console.log(`\n${pass} passed, ${fail} failed`);

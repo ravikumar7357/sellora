@@ -3,7 +3,7 @@
  * cannot reach Amazon, so no real search result is here. scoutWorld() runs Pricing-API/KeywordScout.gs in a sandbox (fake Apps Script
  * services, a fake Catalog Items API); scoutTab() returns the kwScout tab it writes — what Sellora reads with ?cache=kwScout. */
 const fs = require('fs'), path = require('path');
-const SRC = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'KeywordScout.gs'), 'utf8');
+const SRC = require('./sellora-old-code.js').read('Pricing-API/KeywordScout.gs');
 
 // Per product type: the brands of the results (best rank first), and which results (by place) say each feature.
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);

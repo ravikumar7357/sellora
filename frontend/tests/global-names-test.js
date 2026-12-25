@@ -121,7 +121,7 @@ console.log('== 4. the checker catches a clash ==');
   ok('…named with both files and lines: "PLX: src/app/ads/a.js:1 const · src/app/sales/b.js:1 const"', show(r.clashes).includes('PLX: src/app/ads/a.js:1 const  ·  src/app/sales/b.js:1 const'), show(r.clashes));
   ok('…and the module compile check fails on it too', /already been declared/.test(moduleError(planted)), moduleError(planted));
   let bad = '';
-  try { bad = cp.execSync('git show f2f553b5:Pricing-App/public/index.html', { cwd: path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps'))), maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); } catch (e) { bad = ''; }
+  try { bad = require('./sellora-old-code.js').show('f2f553b5', 'Pricing-App/public/index.html'); } catch (e) { bad = ''; }
   if (!bad) ok('(the page of f2f553b5 is not in this checkout — skipped)', true);
   else {
     const code = scriptsOf(bad).modules[0];

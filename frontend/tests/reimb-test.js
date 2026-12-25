@@ -242,7 +242,7 @@ console.log('== the sample ==');
     ok('…and saving there keeps any Sellora box it has no row for (acxRecord: keepS)', /const keepS = \(old\.tabs \|\| \[\]\)\.filter\(t => !ALL_SELLORA\.includes\(t\)\)/.test(AX)
       && /rec\.tabs = SIDE === 'sellora' \? \[\.\.\.new Set\(a\.sellora\.concat\(keepS\)\)\]/.test(AX));
   }
-  const rules = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-App', 'firestore.rules'), 'utf8');
+  const rules = require('./sellora-old-code.js').read('Pricing-App/firestore.rules');
   ok('firestore.rules: reimbCases written like adsActions (read, create, update with the right; never delete)',
     /match \/reimbCases\/\{id\} \{\s*allow read, create, update: if can\('reimb'\) \|\| can\('audit'\);\s*allow delete: if false;\s*\}/.test(rules));
   ok('firestore.rules: reimbData (the uploads) read and written with the right', /match \/reimbData\/\{id\} \{\s*allow read, write: if can\('reimb'\) \|\| can\('audit'\);\s*\}/.test(rules));
@@ -428,7 +428,7 @@ console.log('== the sample ==');
       && run('sellora-dev.web.app', {}, [{ key: 'reimb', tabs: ['reimb', 'reimbpaid'] }]).allowed('reimbpaid') === false
       && run('localhost', {}, [{ key: 'reimb', tabs: ['reimb', 'reimbpaid'] }, { key: 'inv', tabs: ['age'] }]).allowed('age') === false);
     ok('an admin: everything, on any host (unchanged)', ['localhost', 'sellora-dev.web.app'].every(h => TABS_T.every(t => run(h, { admin: true }).allowed(t))));
-    ok('the data still follows firestore.rules: the rule is not loosened for a local host', !/localhost/.test(fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-App', 'firestore.rules'), 'utf8')));
+    ok('the data still follows firestore.rules: the rule is not loosened for a local host', !/localhost/.test(require('./sellora-old-code.js').read('Pricing-App/firestore.rules')));
     // To Claim: the real menu group (src/index.html) and the real TAB_INHERIT (core/nav.js).
     const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8');
     const grp = { key: 'reimb', tabs: (/data-grp="reimb" data-tabs="([^"]+)"/.exec(html) || [])[1].split(',') };
@@ -624,7 +624,7 @@ console.log('== the sample ==');
     ok('nav: \'rbclaim\' after \'reimb\', its title, inherited from reimb, its loader', /'reimb', 'rbclaim'/.test(nav) && /rbclaim: 'Reimbursement · To Claim'/.test(nav)
       && /TAB_INHERIT = \{[^}]*rbclaim: 'reimb'/.test(nav) && /if \(which === 'rbclaim'\) ensureRbclaim\(\);/.test(nav));
     ok('the Access page has no To Claim box (only the reimb card), and firestore.rules is unchanged for it', /\{ key: 'reimb', sellora: \['reimb'\] \}/.test(read('core/admin-access.js'))
-      && !/rbclaim/.test(fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-App', 'firestore.rules'), 'utf8')));
+      && !/rbclaim/.test(require('./sellora-old-code.js').read('Pricing-App/firestore.rules')));
     ok('To Claim reuses Overview\'s dialog, archive, upload and legend (no copies)', /rbOpen\(/.test(CLAIM) && /rbArchOpen\(/.test(CLAIM) && /rbUpOpen\(/.test(CLAIM) && /rbLegendHtml\(\)/.test(CLAIM)
       && !/function rbOpen|function rbLegendHtml|function rbUpOpen/.test(CLAIM));
     ok('Overview: "See all in To Claim →", and Owed now / Expiring open To Claim with the same filter', /See all in To Claim →/.test(PAGE) && /rbqGo\(\{ brand: RBS\.brand, focus: k === 'exp' \? 'exp' : '' \}\)/.test(PAGE));

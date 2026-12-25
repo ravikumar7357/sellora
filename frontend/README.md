@@ -864,7 +864,11 @@ They pass on the copy exactly as they do on Pricing-App. On 4 Dec 2026 (devA `3b
 lists those two as KNOWN_FAILING. The run still fails if any other assertion fails, and it fails if one of them starts to
 pass, so the list is kept up to date.
 
-The sync points a few test paths at the real files in **ridhi-apps** (next to this repo, or `RIDHI_APPS`):
-`Pricing-API/*.gs`, `Pricing-App/firestore.rules`, `database.rules.next.json`, and ridhi-apps' git history for the tests
-that compare with an older version. They are only read. The list is `REWRITES` in the sync script. CI checks out
-ridhi-apps at the commit named in `SYNCED-FROM.txt`.
+**The old files they compare with** (25 Dec 2026). Some suites check the page against files that are not part of it: the Apps
+Script code (`Pricing-API/*.gs`), `firestore.rules`, `database.rules.next.json`, and older versions of page files. Those 114
+files are kept in `tests/sellora-old-code.json.br`, unchanged, each under its ridhi-apps commit and with git's own id, and the
+suites read them through `tests/sellora-old-code.js` (`node tests/sellora-old-code.js` lists them, `… show HEAD
+Pricing-API/Code.gs` prints one, `… check <folder of ridhi-apps>` compares them all with a real checkout). So neither a PC nor
+CI needs ridhi-apps to run the tests. They are a record of the past: never edit them. If a test is ever copied over again with
+the sync, its paths point at ridhi-apps (`REWRITES` in the sync script): change them to `sellora-old-code.js`.
+`tests/sellora-old-code-test.js` fails until that is done, and when a kept file is missing or changed.

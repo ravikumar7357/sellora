@@ -3,11 +3,9 @@
  * Inch, a shape, a pattern or cotton unless the page gives it. The prompt text and the facts Claude is sent, for both cases; and NOTHING
  * else in the prompt (every other task) changed since 1aeb341e.
  *   node tests/listing-ai-newlisting-test.js */
-const fs = require('fs'), path = require('path'), cp = require('child_process');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 900) : '')); } };
-const FILE = path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'ListingAI.gs');
-const gs = fs.readFileSync(FILE, 'utf8');
+const gs = require('./sellora-old-code.js').read('Pricing-API/ListingAI.gs');
 const G = new Function(gs + '\n;return { AI_SYSTEM, AI_TASKS, aiPageFacts_, aiShapePage_ };')();
 const NL = G.AI_SYSTEM.slice(G.AI_SYSTEM.indexOf('NEW LISTING FROM COMPETITORS'), G.AI_SYSTEM.indexOf('READ-ONLY ANSWERS'));
 const one = s => s.replace(/'\s*\n\s*'\s*/g, ' ').replace(/\s+/g, ' ');           // the prompt as one line (its rows joined)
@@ -60,7 +58,7 @@ ok('a page from before (no textile flag): treated as a textile, as before', old.
 
 console.log('== nothing else changed ==');
 let base = '';
-try { base = cp.execSync('git show 1aeb341e:Pricing-API/ListingAI.gs', { cwd: path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps'))), maxBuffer: 1e8 }).toString('utf8'); } catch (e) { base = ''; }
+try { base = require('./sellora-old-code.js').show('1aeb341e', 'Pricing-API/ListingAI.gs'); } catch (e) { base = ''; }
 // (2 Dec 2026) NO SIZE ORDER / SIZE FORMAT: the size lines of the prompt were changed on purpose ("keep every size exactly as given") —
 // the same edits are made to the baseline here, so every OTHER word must still be as it was
 const SIZE_EDITS = [

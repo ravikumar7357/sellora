@@ -318,7 +318,7 @@ if (require.main === module) (async () => {
     const ids = [...new Set([...SHIP.matchAll(/\$\('([A-Za-z0-9]+)'\)/g)].map(m => m[1]))];
     const missing = ids.filter(id => !html.includes(`id="${id}"`) && !SHIP.includes(`id="${id}"`));
     ok('every element the page reaches for is in src/index.html (or drawn by the drawer)', ids.length > 20 && !missing.length, missing.join(', '));
-    const rules = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-App', 'firestore.rules'), 'utf8');
+    const rules = require('./sellora-old-code.js').read('Pricing-App/firestore.rules');
     ok('no new collection: the cases in reimbCases, the uploads in reimbData (firestore.rules unchanged for it)', !/reimbShip|rbsh/i.test(rules) && /rbCaseSave\(/.test(SHIP) && !/collection\(db/.test(SHIP));
     const code = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     ok('nothing on Shipments calls out (no fetch, no baCall), and no !important', !/\bfetch\(|baCall\(/.test(code(SHIP)) && !/!important/.test(SHIP));

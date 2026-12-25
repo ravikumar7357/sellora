@@ -9,7 +9,7 @@
 const fs = require('fs'), path = require('path');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 700) : '')); } };
-const GS = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'ListingAI.gs'), 'utf8');
+const GS = require('./sellora-old-code.js').read('Pricing-API/ListingAI.gs');
 
 /* ----- the listings: three product types, both brands; "good" = live, in stock, no Amazon error ----- */
 function listings() {

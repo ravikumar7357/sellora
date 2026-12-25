@@ -10,7 +10,6 @@
  * drawn, the CSV, and the speed of a re-filter on 20,000 terms. 26 Nov: the per-campaign evidence before a negative, the
  * popup's campaign table and its ticks, the popup's and the page's Excel files (names, sheets, columns, totals), the bulk
  * file's bytes unchanged by the several-sheet writer, the two kinds of Waste and their filters, and No-order spend. */
-const cp = require('child_process');
 const { setup } = require('./ppc-history-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
@@ -374,7 +373,7 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
   const legacyWords = ws => ws.map(w => Object.assign({}, w, { cps: w.cps.map(x => ({ cid: x.cid, cn: x.cn, sp: x.sp + (x.tsp || 0), s: x.s, o: x.o, n: x.n })) }));
   {
     let old = null;
-    try { old = cp.execSync(`git show ${BEFORE}:Pricing-App/src/app/ads/search-terms.js`, { cwd: (process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), maxBuffer: 1e8 }).toString('utf8'); } catch (e) { old = null; }
+    try { old = require('./sellora-old-code.js').show(BEFORE, 'Pricing-App/src/app/ads/search-terms.js'); } catch (e) { old = null; }
     // placement-decide.js (today's) reads the shared "no target" wording made later in search-terms.js.
     const oldPlus = old && old + "\nconst STA_NOTGT = 'Has orders · not judged (no target)';";
     if (!old) ok('commit ' + BEFORE + ' readable with git', false);
@@ -910,7 +909,7 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
 
     // 2. The bulk file's bytes: the same as before the writer took several sheets.
     let old = null;
-    try { old = cp.execSync('git show 7b86904c:Pricing-App/src/app/ads/search-terms.js', { cwd: (process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), maxBuffer: 1e8 }).toString('utf8'); } catch (e) { old = null; }
+    try { old = require('./sellora-old-code.js').show('7b86904c', 'Pricing-App/src/app/ads/search-terms.js'); } catch (e) { old = null; }
     if (!old) ok('commit 7b86904c readable with git', false);
     else {
       const dlo = { files: [], revoked: [], timers: [] }, dln = { files: [], revoked: [], timers: [] };

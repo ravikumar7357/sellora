@@ -41,6 +41,8 @@
  *
  * TEST PATH FIXES. A copied test that reads a file outside its own app — the Apps Script files (Pricing-API/*.gs),
  * firestore.rules, the rules draft, or ridhi-apps' git history — is pointed at the real one in ridhi-apps (read only).
+ * (25 Dec 2026: the tests here read those files from tests/sellora-old-code.js instead, so they need no ridhi-apps. After a
+ *  --copy, change a newly copied test to it too: tests/sellora-old-code-test.js names it.)
  * Each fix is listed in REWRITES; the count of each is printed so a fix that stops matching is noticed. */
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
@@ -266,7 +268,7 @@ function run(argv, o = {}) {
         from = `ridhi-apps ${git(['rev-parse', '--abbrev-ref', 'HEAD'])} ${git(['log', '-1', '--format=%h %cs %s'])}\ncommit ${git(['rev-parse', 'HEAD'])}`;
       } catch { from = 'ridhi-apps (git not readable)'; }
     }
-    /* line 2 "commit <sha>": CI checks out exactly this ridhi-apps commit for the copied tests */
+    /* line 2 "commit <sha>": the ridhi-apps commit this copy is from */
     fs.writeFileSync(RECORD, `Copied from ${from}\n`);
     writeRecord(FILES, shaOf(from), files);
     log('copied from: ' + from);

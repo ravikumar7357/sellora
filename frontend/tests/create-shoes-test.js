@@ -294,7 +294,7 @@ const bare = t => /^[^.!?]{1,60}(?::|\s[-–—])\s*$/.test(String(t).trim());
 
   console.log('\n9 · the backend (sandbox)');
   {
-    const read = f => fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', f), 'utf8');
+    const read = f => require('./sellora-old-code.js').read('Pricing-API/' + f);
     const props = {};
     const G = new Function('prop_', 'PropertiesService', 'Utilities', 'Session', read('ListingAI.gs') + '\n;return { AI_TASKS, AI_SYSTEM, aiPageFacts_, aiShapePage_, aiAsk_, aiTruthTest };')(
       k => props[k] || '', { getScriptProperties: () => ({ getProperty: () => null }) }, { formatDate: () => '202612' }, { getScriptTimeZone: () => 'Asia/Kolkata' });

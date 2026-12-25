@@ -95,7 +95,7 @@ console.log('== a title with no size at all → "Size missing" (the one size iss
 
 console.log('== the AI is told to keep sizes exactly as given ==');
 {
-  const gs = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'ListingAI.gs'), 'utf8');
+  const gs = require('./sellora-old-code.js').read('Pricing-API/ListingAI.gs');
   const sys = new Function(gs + '\n;return AI_SYSTEM;')().replace(/'\s*\n\s*'\s*/g, ' ').replace(/\s+/g, ' ');
   ok('no "bigger first" in any task (title, new_listing, follow_family, search terms)', !/bigger number first|BIGGER number first|never 80x120|length x breadth: the BIGGER/i.test(sys), (sys.match(/.{60}bigger.{60}/i) || [''])[0]);
   ok('"KEEP EVERY SIZE EXACTLY AS GIVEN … never turn it round, never reformat it"; the title keeps its own size; FACTS.sizeFormat = the size as typed', /KEEP EVERY SIZE EXACTLY AS GIVEN/.test(sys) && /never turn it round, never reformat it/.test(sys) && /Keep the size EXACTLY as the title writes it/.test(sys) && /FACTS\.sizeFormat is the new size exactly as typed/.test(sys));

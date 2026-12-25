@@ -88,7 +88,7 @@ const rowOf = (C, sku) => ['SP', 'CPC'].map(b => C.HEALTH[b].rows.find(r => r.sk
     ok('only listing/listing-match.js names lmMeta / lmListings_ / lmCatalog_', readers.join() === 'listing/listing-match.js', readers.join());
     const order = fs.readFileSync(path.join(dir, 'ORDER'), 'utf8');
     const list = (text, name) => (text.match(new RegExp(name + ' = (\\[[^\\]]*\\])')) || [])[1];
-    const gs = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'ListingMatch.gs'), 'utf8'), ws = fs.readFileSync(path.join(dir, 'listing', 'listing-workspace.js'), 'utf8');
+    const gs = require('./sellora-old-code.js').read('Pricing-API/ListingMatch.gs'), ws = fs.readFileSync(path.join(dir, 'listing', 'listing-workspace.js'), 'utf8');
     const same = JSON.stringify(eval(list(gs, 'LM_SPEC_ATTRS'))) === JSON.stringify(eval(list(ws, 'LI_WS_SPECS')));
     ok('ListingMatch.gs keeps the same 12 spec attributes as the Workspace checks (LM_SPEC_ATTRS = LI_WS_SPECS)', same && eval(list(gs, 'LM_SPEC_ATTRS')).length === 12);
     ok('listing-match.js is in ORDER, right after listing-rules.js', /listing\/listing-rules\.js\r?\nlisting\/listing-match\.js\r?\n/.test(order));

@@ -278,7 +278,7 @@ if (require.main === module) (async () => {
   console.log('== 7. wiring ==');
   {
     const NAV = fs.readFileSync(path.join(APP, 'core', 'nav.js'), 'utf8'), HTML = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8');
-    const ORDER = fs.readFileSync(path.join(APP, 'ORDER'), 'utf8').split(/\r?\n/), RULES = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-App', 'firestore.rules'), 'utf8');
+    const ORDER = fs.readFileSync(path.join(APP, 'ORDER'), 'utf8').split(/\r?\n/), RULES = require('./sellora-old-code.js').read('Pricing-App/firestore.rules');
     const inherit = new Function(NAV.slice(NAV.indexOf('const TAB_INHERIT'), NAV.indexOf(';', NAV.indexOf('const TAB_INHERIT')) + 1) + '\nreturn TAB_INHERIT;')();
     ok('Dayparting inherits Search Term Analysis\'s right (TAB_INHERIT daypart: \'st\')', inherit.daypart === 'st');
     ok('TABS: daypart right after plc; TAB_TITLE "Dayparting"; showTab → ensureDaypart', /'plc', 'daypart', 'budgets', 'ppch'/.test(NAV) && /daypart: 'Dayparting'/.test(NAV) && /which === 'daypart'\) ensureDaypart\(\)/.test(NAV));

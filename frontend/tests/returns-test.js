@@ -163,7 +163,7 @@ function fileSP(extra) {
     ok('returnsCheck(\'tablecloth\'): the weeks, the rate, the baseline, the rule', c.length === 1 && c[0].rateNow === '11%' && c[0].baseline === '3%' && c[0].spike && c[0].weeks.length >= 9 && /2× baseline/.test(c[0].rule));
     const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'sales-metrics.md'), 'utf8');
     ok('docs/sales-metrics.md and the Numbers Check list: Return rate, Return spike', /### Return rate\n/.test(doc) && /### Return spike\n/.test(doc) && /name: 'Return spike'/.test(SRC('app/sales/sales-check.js')));
-    const gs = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'Returns.gs'), 'utf8');
+    const gs = require('./sellora-old-code.js').read('Pricing-API/Returns.gs');
     ok('the backend for later: Returns.gs asks GET_FBA_FULFILLMENT_CUSTOMER_RETURNS_DATA and writes the cache "returns" (not deployed)', /GET_FBA_FULFILLMENT_CUSTOMER_RETURNS_DATA/.test(gs) && /cacheWrite_\('returns'/.test(gs) && /NOT DEPLOYED/.test(gs));
     ok('writes only history/returns_* (no sales, listing or stock document); no Amazon call from the page', !/setDoc\(doc\(db, '(stock|health|age|perms|reimbData)'/.test(SRC('app/sales/returns.js')) && !/spCall|adsPost/.test(SRC('app/sales/returns.js')) && /ORDER/.test('ORDER') && /sales\/tasks\.js\r?\nsales\/returns\.js/.test(SRC('app/ORDER')));
   }
@@ -199,7 +199,7 @@ function fileSP(extra) {
     ok('worked out in small pieces = all at once, to the number', n > 2 && JSON.stringify(j.out) === JSON.stringify(S.rsCompute({ fams: famsSP, data: S.rsData(), brand: 'SP' })), n);
     // the latest week, exactly as before this change (dc67ba4e)
     let old = null;
-    try { old = require('child_process').execSync('git show dc67ba4e:Pricing-App/src/app/sales/returns.js', { cwd: path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps'))), stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); } catch (e) { old = null; }
+    try { old = require('./sellora-old-code.js').show('dc67ba4e', 'Pricing-App/src/app/sales/returns.js'); } catch (e) { old = null; }
     if (!old) ok('(the returns file before this change is not in this checkout — skipped)', true);
     else {
       const O = world({ fams: FAMS, files: { 'app/sales/returns.js': old } });

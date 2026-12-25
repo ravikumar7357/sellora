@@ -23,13 +23,8 @@ docs/           architecture, migration plan, runbook, work split, ownership (wh
 
 ## Set up (once)
 
-Clone this repo **next to ridhi-apps** (same parent folder), because the copy script and some tests read ridhi-apps:
-
-```
-Desktop\
-  ridhi-apps\     today's Sellora (keep pulling it as usual)
-  sellora\        this repo
-```
+This repo needs no other one: the old files that some tests compare with are kept in it (`frontend/README.md`, "The copied
+tests").
 
 ```
 cd Desktop
@@ -39,7 +34,8 @@ npm ci
 npm ci --prefix backend
 ```
 
-If ridhi-apps is somewhere else, set `RIDHI_APPS` to its folder.
+Only `frontend/scripts/sync-from-pricing-app.js --check` ("Keep the copy fresh", below) looks at ridhi-apps: in the folder next to
+this one, or in the folder that `RIDHI_APPS` names.
 
 ## On your PC: build and test only
 

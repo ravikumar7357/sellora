@@ -19,9 +19,9 @@
 #      (frontend/scripts/run-tests.js --shard) · docker.
 # The run's summary page lists each part: ran, or skipped and why (with the run that already passed those files).
 #
-# The frontend is a copy of today's Sellora (ridhi-apps/Pricing-App). Some copied tests read files that stay in ridhi-apps
-# (the Apps Script files, the database rules, its git history), so the frontend shares also check out ridhi-apps — it is
-# public — at the exact commit the copy was taken from (frontend/SYNCED-FROM.txt, line "commit <sha>").
+# The frontend started as a copy of today's Sellora (ridhi-apps/Pricing-App). The old files some copied tests compare with (the
+# Apps Script files, the database rules, older versions of the page) are kept in frontend/tests/sellora-old-code.json.br since
+# 25 Dec 2026, so no run needs another repository. (Until then every share checked out ridhi-apps too.)
 name: Sellora — CI
 
 on:
@@ -85,9 +85,9 @@ jobs:
           # and of the page only frontend/src/app/reimb/ (backend/test/reimb-standin.ts) and its list of files (frontend/src/app/ORDER: the
           # timer `today` looks for it)
           backend_key=$(fingerprint '^frontend/(src|public|tests)/' '^frontend/src/app/(reimb/|ORDER$)')
-          # frontend tests read frontend/ (and ridhi-apps at the commit in frontend/SYNCED-FROM.txt), the root files, and
-          # backend/package.json (tests/sellora-grid-test.js) and the three backend files that run the page's code at night
-          # (tests/ads-night-test.js runs the first and compares its lists with the other two)
+          # frontend tests read frontend/, the root files, backend/package.json (tests/sellora-grid-test.js) and the three
+          # backend files that run the page's code at night (tests/ads-night-test.js runs the first and compares its lists
+          # with the other two)
           frontend_key=$(fingerprint '^(backend|docs|tools|infra|supabase)/|^(README|CLAUDE)\.md$|^\.env\.example$|^\.github/scripts/|^\.github/workflows/deploy-(test|live)\.yml$' '^backend/(package\.json|src/modules/ads/timers/(page-run|today)\.ts|src/core/db/page-docs\.ts)$')
           # the images, the compose and front-door files, and tools/infra-server.test.js: not the docs, tests or migrations
           docker_key=$(fingerprint '^(docs|supabase)/|^(README|CLAUDE)\.md$|^backend/(test|apps-script)/|^frontend/tests/' '')
@@ -233,25 +233,8 @@ jobs:
       fail-fast: false   # every share reports its own result
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
-    defaults:
-      run:
-        working-directory: sellora
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: sellora
-
-      - name: Which ridhi-apps commit the copy came from
-        id: src
-        run: echo "sha=$(sed -n 's/^commit //p' frontend/SYNCED-FROM.txt)" >> "$GITHUB_OUTPUT"
-
-      # next to this repo (…/ridhi-apps beside …/sellora), where the copied tests look for it; full history for git show
-      - uses: actions/checkout@v4
-        with:
-          repository: ravikumar7357/ridhi-apps
-          ref: ${{ steps.src.outputs.sha }}
-          path: ridhi-apps
-          fetch-depth: 0
 
       # no npm install: the frontend suites use only Node's own modules (and Chrome, which the runner has)
       - uses: actions/setup-node@v4
@@ -274,8 +257,7 @@ jobs:
           overwrite: true
 
       # (Until 16 Dec a step here checked that frontend/ was an exact copy of ridhi-apps. Removed: new Sellora owns its
-      #  page now, so frontend/ is edited here. ridhi-apps is still checked out above, because some copied tests read
-      #  its Pricing-API/*.gs and rules files at the commit in frontend/SYNCED-FROM.txt.)
+      #  page now, so frontend/ is edited here.)
 
   docker:
     name: Docker images and server files
