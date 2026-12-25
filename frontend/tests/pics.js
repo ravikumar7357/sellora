@@ -38,7 +38,7 @@ const { answer, CUT } = new Function('add', 'CACHE', 'TODAY', 'YEST', src.slice(
   }
   for (const [name, f] of files) {
     const t = fs.readFileSync(f).toString('base64');
-    for (let i = 0; i * 4000 < t.length; i++) console.log(`@@PIC ${TAG}-${name} ${i} ${t.slice(i * 4000, i * 4000 + 4000)}`);
+    for (let i = 0; i * 4000 < t.length; i++) fs.writeFileSync(path.join(OUT, 'log.txt'), `@@PIC ${TAG}-${name} ${i} ${t.slice(i * 4000, i * 4000 + 4000)}\n`, { flag: 'a' });
   }
   H.stop();
   setTimeout(() => process.exit(0), 400);
