@@ -852,7 +852,7 @@ function staEnt(b) {
   if (b in STA_ENTX) return STA_ENTX[b];
   const E = ST.ent && ST.ent.d && ST.ent.d[b];
   if (!E || !E.kw) return (STA_ENTX[b] = null);
-  const kw = new Map(), tg = new Map(), neg = new Set(), negPh = [], negId = new Map();
+  const kw = new Map(), tg = new Map(), neg = new Set(), negBy = new Map(), negId = new Map();
   (E.kw || []).forEach(k => kw.set(k[1] + '|' + staLow(k[3]) + '|' + staLow(k[4]), { id: String(k[0]), ag: k[1], cid: k[2], bid: k[5], st: k[6], made: k[7] || 0, kind: 'kw' }));
   (E.tg || []).forEach(t => tg.set(t[1] + '|' + staLow(t[3]), { id: String(t[0]), ag: t[1], cid: t[2], bid: t[4], st: t[5], made: t[6] || 0, kind: 'tg' }));
   (E.neg || []).forEach(n => {
@@ -860,9 +860,10 @@ function staEnt(b) {
     const where = n[0] === 'cp' ? 'cp|' + n[2] : 'ag|' + n[3];
     neg.add(where + '|' + staLow(n[4]) + '|' + kind);
     if (n[1]) negId.set(where + '|' + staLow(n[4]) + '|' + kind, String(n[1]));
-    if (kind === 'np') negPh.push({ where, text: staLow(n[4]) });
+    // Phrases kept per place (campaign or ad group), so a term is compared with the phrases of its own place only (staNegAtAmazon).
+    if (kind === 'np') (negBy.get(where) || negBy.set(where, []).get(where)).push(' ' + staNorm(staLow(n[4])) + ' ');
   });
-  return (STA_ENTX[b] = { kw, tg, neg, negPh, negId, cp: E.cp || {}, ag: E.ag || {}, at: E.at || (ST.ent && ST.ent.at) || '' });
+  return (STA_ENTX[b] = { kw, tg, neg, negBy, negId, cp: E.cp || {}, ag: E.ag || {}, at: E.at || (ST.ent && ST.ent.at) || '' });
 }
 // The keyword or target behind a path at Amazon: { id, bid, st, made, kind } (the ad group's default bid when the keyword
 // has none of its own); null when adEntities does not know it.
@@ -886,8 +887,10 @@ function staNegAtAmazon(b, where, term, kind) {
   if (kind === 'na') return E.neg.has(where + '|asin="' + t + '"|na');
   if (kind === 'np') return E.neg.has(where + '|' + t + '|np');
   if (E.neg.has(where + '|' + t + '|nx')) return true;
+  const here = E.negBy.get(where);
+  if (!here) return false;
   const words = ' ' + staNorm(t) + ' ';
-  return E.negPh.some(p => p.where === where && words.includes(' ' + staNorm(p.text) + ' '));
+  return here.some(p => words.includes(p));
 }
 
 /* ================= THE MODEL: every verdict, once per load, brand, list or review-list change ================= */
