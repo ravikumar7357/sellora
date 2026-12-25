@@ -22,7 +22,7 @@ const T_SIDE = [
 // Has a measure a line in the table? (a box with one opens it)
 const tSideHas = k => T_SIDE.some(g => g[1].some(m => m[0] === k));
 // Lines made of ad sales, which Amazon keeps adding to for about a week after the click: "not final" on the newest days, and in grey while all the
-// days are that new, as in the boxes above (ads/ads-charts.js LATE).
+// days are that new, as in the boxes above (ads/ads-charts.js LATE). The change of Ad sales is grey then too.
 const T_SIDE_LATE = ['organic', 'organicPct', 'acos'];
 // The ranges' names over the first column; any other stretch is called as the page calls it (tSpanName).
 const T_SIDE_NOW = { y: 'Yesterday', 7: '7 days', 14: '14 days', 30: '30 days', 60: '60 days', lw: 'Last week', month: 'This month', '13w': '13 weeks', lm: 'Last month' };
@@ -76,7 +76,7 @@ function tSideDraw(A, salesEnd) {
   const line = ([k, name, good]) => {
     const { row, a, b, why } = T.rows[i++], bar = v => (k === 'organicPct' && v != null ? `<i class="ts-bar" style="--w:${Math.max(0, Math.min(100, v)).toFixed(1)}%" aria-hidden="true"></i>` : '');
     const wait = T_SIDE_LATE.includes(k), cls = [k === 'organicPct' ? 'ts-key' : '', wait && whole ? 'ts-late' : ''].filter(Boolean).join(' ');
-    const chg = pkDiff(a, b, { pts: row.pct, good: wait && whole ? '' : good, cls: { good: 'ui-badge is-ok', bad: 'ui-badge is-bad', neutral: 'ui-badge', flat: 'ui-badge' } });
+    const chg = pkDiff(a, b, { pts: row.pct, good: (wait || k === 'adSales') && whole ? '' : good, cls: { good: 'ui-badge is-ok', bad: 'ui-badge is-bad', neutral: 'ui-badge', flat: 'ui-badge' } });
     const none = tip => `<span class="muted" title="${adsEsc(tip)}">—</span>`;
     return `<tr data-k="${k}"${cls ? ` class="${cls}"` : ''}><th scope="row">${name}${k === 'adSales' ? late : wait ? soft : ''}</th>`
       + `<td class="num ts-now">${a == null ? none(why || 'Nothing to divide by on these days') : `${bar(a)}<b>${tFmt(row, a)}</b>`}</td>`

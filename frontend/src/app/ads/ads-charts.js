@@ -104,8 +104,8 @@ const ADSX = (() => {
   ];
   // NOT FINAL (25 Dec 2026). Amazon adds a sale to the day of its click for about a week, so on the newest days every figure made of ad sales
   // still moves: the ad sales grow, ACoS and organic share come down, ROAS (ACoS the other way round) goes up. The Ad sales box says "still
-  // coming in"; the three say "not final", and stand in grey, their change too, while ALL their days are that new (Yesterday, 7 days): a red
-  // or green there would judge a figure that is not there yet. The rule is adsFinalTxt's (ads/ads-dates.js). No sum changes.
+  // coming in"; the three say "not final", and stand in grey while ALL their days are that new (Yesterday, 7 days). The change of all four is grey
+  // then: a red or green there would judge a figure that is not there yet. The rule is adsFinalTxt's (ads/ads-dates.js). No sum changes.
   // TACoS, ad spend and all sales need no ad sales, so nothing is said about them.
   const LATE = { adSales: '', acos: 'too high: it comes down', organicPct: 'too high: it comes down', roas: 'too low: it goes up' };
   // Are the boxes under More open? Kept for the visit.
@@ -353,8 +353,8 @@ const ADSX = (() => {
       // The newest days' ad sales are not final: Amazon credits a sale to the day of the click, for days after it.
       // (in a longer range only its last week is: the tip says so; the words stay short, so no box cuts them)
       const late = b.k in LATE && v != null ? adsKit(() => adsFinalTxt(sh.from, tKeyEnd(covered[covered.length - 1]))) : '';
-      const grey = !!LATE[b.k] && late === 'still coming in';
-      const pill = c ? pillOf(r.get(c.a), r.get(c.b), r.pct, grey ? null : b.up, c) : '';
+      const young = late === 'still coming in', grey = !!LATE[b.k] && young;
+      const pill = c ? pillOf(r.get(c.a), r.get(c.b), r.pct, young ? null : b.up, c) : '';
       // --- the line under the value ---
       // One short line (UI 1): the stretch; the full sentence, the window and the brands are in its tip. Ad figures that miss
       // some periods are said once, by the chip above the boxes ("12 of 13 weeks"), not on every box.
@@ -370,7 +370,10 @@ const ADSX = (() => {
       const hot = v != null && (band ? atgIs(v, band) === 'high' : !!b.bad && v > b.bad);
       // ACoS stands on its own line, with the good range marked, in place of the little line of its days (the plan's step 9)
       const line = pts.map(k => [k, r.get(agg[k])]).filter(x => x[1] != null);
-      const soft = b.k in LATE ? line.findIndex(x => /coming in/.test(adsKit(() => adsFinalTxt(periodStart(x[0]), periodEnd(x[0]))))) : -1;
+      // (looked for from the newest day back, so a year of days asks about the last week of them only)
+      let soft = b.k in LATE ? line.length : -1;
+      while (soft > 0 && /coming in/.test(adsKit(() => adsFinalTxt(periodStart(line[soft - 1][0]), periodEnd(line[soft - 1][0]))))) soft--;
+      if (soft === line.length) soft = -1;
       const foot = (band && adsKit(() => adsRange(v, { band, box: true }))) || spark(line.map(x => x[1]), soft);
       // (a box whose measure has a line in the side-by-side table opens it there; ROAS and Clicks have none)
       return `<div class="adx-box${tSideHas(b.k) ? '' : ' adx-static'}" style="--c:var(--adx-${b.c})" data-k="${b.k}"${tSideHas(b.k) ? ` role="button" tabindex="0" aria-label="${esc(b.n)}: show it beside the days before"` : ''}>`
