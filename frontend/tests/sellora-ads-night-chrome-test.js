@@ -100,7 +100,8 @@ let H = null;
     ok('…with their buttons, and without the note', b.off >= 6 && !b.msg, [b.off, b.msg]);
     ok('…and no line moved by more than a few pixels: the target stands where the note was', Math.abs(b.top - a.top) <= 6, [a.top, b.top]);
     ok('the night\'s list was asked for once, and only there', asked.filter(x => x === 'adTodayList').length === 1 && !asked.includes('adReadyWords'), asked);
-    ok('nothing was saved but the day\'s own list', (await ev('window.__FB.writes.filter(x => !/^history\\/adstoday$/.test(x)).join()')) === '', await ev('window.__FB.writes.join()'));
+    // (the listing sync's turn and the tasks' names are not this page's: every sign-in saves them, sooner or later)
+    ok('nothing was saved but the day\'s own list', (await ev('window.__FB.writes.filter(x => !/^history\\/(adstoday|lsync_state|tasknames)$/.test(x)).join()')) === '', await ev('window.__FB.writes.join()'));
   });
 
   await part('OPEN: one brand, and the Overview', async () => {

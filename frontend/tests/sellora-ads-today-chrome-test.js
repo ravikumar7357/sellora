@@ -102,7 +102,7 @@ let H = null;
     // counted once the list is there: the words change where they stand
     await Hm(`(() => { TDY.N.by.clear(); clearTimeout(TDY.saveT); TDY.saved = null; const real = tdyChanges; window.__REAL = real; let held = true; window.__GO = () => { held = false; };
       tdyChanges = async x => { while (held) await new Promise(r => setTimeout(r, 20)); return x.id === 'lower' ? { go: [], no: [], per: new Map(x.rows.map(r => [r, 'No keyword there is judged too expensive yet'])) } : real(x); };
-      renderToday(); document.querySelectorAll('#tdyMain [data-tdy]').forEach(e => { e.dataset.mine = '1'; }); document.querySelector('#tdyMain [data-tdy="lower"] .tdy-go').focus({ preventScroll: true }); })()`);
+      TDY.T = null; renderToday(); document.querySelectorAll('#tdyMain [data-tdy]').forEach(e => { e.dataset.mine = '1'; }); document.querySelector('#tdyMain [data-tdy="lower"] .tdy-go').focus({ preventScroll: true }); })()`);
     const b = await says();
     ok('until it is counted: the titles by what was found, "Counting what is ready…"', b.length === p.n && b.filter(x => want.find(w => w.id === x.id).add).every(x => x.left === 'Counting what is ready…' && x.go === 'Add to bulk file' && !/ready to/.test(x.name)), b);
     await shot('today-counting', true);
