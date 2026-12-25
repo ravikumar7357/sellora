@@ -10,7 +10,7 @@
  *                      whole campaign to pause: page kit), each with a tick, and what the file cannot take, with why. "Add" saves them to
  *                      the shared review list, approved by this person (each move a step in PPC History, as everywhere); "Download
  *                      bulk file" is the review list's own preview and download. An action with nothing for the file has "Open".
- *   Snooze, Dismiss    ads/ads-marks.js: away for 7 days, or for good (back when it has new rows). Under the Snoozed chip, with Undo.
+ *   Postpone, Remove   ads/ads-marks.js: away for 7 days, or for good (back when it has new rows). Under the Postponed chip, with Undo.
  * NOTHING GOES TO AMAZON from here: the file is uploaded by a person, as today.
  *
  * THE DAY'S LIST is kept for everybody (history/adstoday: { when, day, by, data, from, to, na, u: 0 (1: judged by unit costs, by the page of before 24 Dec 2026), s: made with the FBA stock, stake, list }), so the page opens on it at once
@@ -28,12 +28,12 @@ TAB_INHERIT.today = 'st';
 PK_PAGES.today = { t: 'Today', q: 'What should I do first?', soon: [],
   how: 'Up to 15 actions, the most money first. Each is a suggestion another page makes, with that page\'s own rows: the Overview\'s Recommendation (ads on products out of stock, ad spend above sales, campaigns above their brand\'s target ACoS, search terms and campaigns with no order, listings out of search, stock running low, campaigns with room to grow, paused ads that were selling), Search Term Analysis\'s Competing Paths and Worth Scaling, N-Gram Analysis\'s Burning Money words, and Placement\'s changes. '
     + 'The money at stake is the Overview\'s "Spend by Opportunity": what the Recommendation\'s waste suggestions name over the last 30 days, each campaign counted once. The search-term, word and placement actions show their own money over 30 days with final figures (every sale in) and are not added in, because they look at the same spend again. '
-    + 'Add to bulk file shows the changes first; you tick the ones you want, and they wait in the review list, approved, until you download the file. Snooze takes an action away for 7 days. Dismiss takes it away until it has something new. Nothing changes at Amazon until someone uploads the file.' };
+    + 'Add to bulk file shows the changes first; you tick the ones you want, and they wait in the review list, approved, until you download the file. Postpone takes an action off this list for 7 days. Remove takes it off this list until it has something new; nothing is deleted. Nothing changes at Amazon until someone uploads the file.' };
 $('tabToday').onclick = e => { navClick(e, () => showTab('today')); };
 
 const TDY_DOC = ['history', 'adstoday'];
 const TDY_SAVED_H = 36;        // a day's list older than this is not shown, in the page or in the menu
-// brand: the pick; chip: the kind shown ('' all, 'away' the snoozed); all: every action listed; st: idle / loading / ready / failed;
+// brand: the pick; chip: the kind shown ('' all, 'away' the postponed and removed); all: every action listed; st: idle / loading / ready / failed;
 // R, H: the rows and what they were read from (null: to be read again); T: the list as last built; saved: the day's list as kept
 const TDY = { brand: 'ALL', chip: '', all: false, st: 'idle', err: '', p: null, R: null, H: null, T: null, saved: null, savedP: null, saveT: 0, drawT: 0, dlg: null, wired: false };
 const tdyBrands = () => (TDY.brand === 'ALL' ? ['SP', 'CPC'] : [TDY.brand]);
@@ -254,7 +254,7 @@ function tdyHtml(T, live, said) {
     : n && T.soon ? '<span class="tdy-st tdy-soon" title="The money at stake comes with the figures"> <i aria-hidden="true">·</i> <b aria-hidden="true">…</b> at stake</span>' : '';
   const head = `<div class="tdy-head"><h2 class="tdy-big">${n ? `<span data-tdyn="${n}">${tdyN(n, 'thing')}</span> to do` : 'Nothing to do'}${money}</h2>${n && T.stake >= 1 ? why : ''}</div>`;
   const chip = (k, t, c, ic) => `<button type="button" class="tdy-chip${TDY.chip === k ? ' on' : ''}" data-tdychip="${k}" aria-pressed="${TDY.chip === k}"${c || TDY.chip === k || k === 'away' || !k ? '' : ' disabled'}><span class="tdy-hex">${tdyIc(ic)}</span>${t}<b>${staInt(c)}</b></button>`;
-  const chips = `<div class="tdy-chips" role="group" aria-label="Show">${chip('', 'All', n, 'all')}${TDY_GROUPS.map(([g, t]) => chip(g, t, count(g), { down: 'down', up: 'up', join: 'join' }[g])).join('')}${chip('away', 'Snoozed', T.away.length, 'pause')}</div>`;
+  const chips = `<div class="tdy-chips" role="group" aria-label="Show">${chip('', 'All', n, 'all')}${TDY_GROUPS.map(([g, t]) => chip(g, t, count(g), { down: 'down', up: 'up', join: 'join' }[g])).join('')}${chip('away', 'Postponed', T.away.length, 'pause')}</div>`;
   const H = TDY.H, gone = live && H && H.gone.length ? H.gone : [];
   // no figures at all is not "nothing to do"
   if (!n && !T.away.length && gone.length === tdyBrands().length) return pkEmpty({ title: 'No ad figures to go by', why: `Last night's run has none for ${gone.map(staBrandName).join(' and ')}. The list comes back with the next run.` });
@@ -265,7 +265,7 @@ function tdyHtml(T, live, said) {
   if (TDY.chip === 'away') return head + wait + chips + note + tdyAwayHtml(T);
   const list = TDY.chip ? T.list.filter(a => a.g === TDY.chip) : T.list;
   if (!list.length) {
-    return head + wait + chips + note + pkEmpty({ title: T.away.length ? 'Everything is snoozed or dismissed' : 'Nothing to do today', why: T.away.length ? 'Look under Snoozed to bring something back.' : 'No page of Advertising has a suggestion for these brands right now.' }) + foot;
+    return head + wait + chips + note + pkEmpty({ title: T.away.length ? 'Everything is postponed or removed' : 'Nothing to do today', why: T.away.length ? 'Look under Postponed to bring something back.' : 'No page of Advertising has a suggestion for these brands right now.' }) + foot;
   }
   const show = TDY.all ? list.length : TDY_SHOW, cards = list.slice(0, TDY_FIRST), rows = list.slice(TDY_FIRST, Math.max(show, TDY_FIRST));
   const seen = cards.length + rows.length, left = list.length - seen;
@@ -276,14 +276,14 @@ function tdyHtml(T, live, said) {
 }
 const tdyMoney = a => (a.v >= 0.5 ? staMoney0(a.v) : '');
 const tdyInFile = id => ST_RL.items.filter(x => x.tdy === id && x.status === 'approved').length;
-// The buttons of an action: its main one (Add to bulk file, or Open), Snooze, Dismiss.
+// The buttons of an action: its main one (Add to bulk file, or Open), Postpone, Remove.
 function tdyBtns(a, live) {
   const d = live ? '' : ' disabled', nm = staEsc(a.title);
   const [tab, q] = a.K.go(TDY.brand === 'ALL' ? '' : TDY.brand), can = adsKit(() => TAB_OK(tab));
   const main = a.K.file ? `<button type="button" class="tdy-go" data-tdyadd="${a.id}"${d} aria-label="Add to bulk file: ${nm}">Add to bulk file</button>`
     : can ? `<a class="tdy-go" href="${staEsc(pkHref(tab, q))}" data-tdygo="${a.id}" aria-label="Open: ${nm}">Open</a>` : `<button type="button" class="tdy-go" data-tdyadd="${a.id}"${d} aria-label="See: ${nm}">See them</button>`;
-  return `<div class="tdy-btns">${main}<button type="button" class="tdy-soft" data-tdyoff="snooze" data-id="${a.id}"${d} title="Away for ${MK_DAYS} days" aria-label="Snooze: ${nm}">Snooze</button>`
-    + `<button type="button" class="tdy-soft" data-tdyoff="dismiss" data-id="${a.id}"${d} title="Away until it has something new" aria-label="Dismiss: ${nm}">Dismiss</button></div>`;
+  return `<div class="tdy-btns">${main}<button type="button" class="tdy-soft" data-tdyoff="snooze" data-id="${a.id}"${d} title="Leaves this list for ${MK_DAYS} days" aria-label="Postpone this suggestion for ${MK_DAYS} days: ${nm}">Postpone</button>`
+    + `<button type="button" class="tdy-soft" data-tdyoff="dismiss" data-id="${a.id}"${d} title="Only leaves this list, until it has something new. Nothing is deleted at Amazon" aria-label="Remove this suggestion: ${nm}">Remove</button></div>`;
 }
 const tdyFileTag = a => { const n = tdyInFile(a.id); return n ? `<button type="button" class="tdy-tag is-ok" data-tdyfile="1" title="Open the bulk file">${staInt(n)} in the bulk file</button>` : ''; };
 const tdyTags = a => a.tags.map(([t, k]) => `<span class="tdy-tag${k ? ' is-' + staEsc(k) : ''}">${staEsc(t)}</span>`).join('') + tdyFileTag(a);
@@ -299,10 +299,10 @@ function tdyRow(a, live) {
   return `<div class="tdy-row" data-tdy="${a.id}"><span class="tdy-hex">${tdyIc(a.K.ic)}</span><div class="tdy-rt">${tdyTitle(a, live)}<small>${staEsc(tdySub(a))}</small>${tdyFileTag(a)}</div>`
     + `<div class="tdy-rv is-${a.K.kind}">${m ? `<b>${m}</b><small>${staEsc(a.K.l)}</small>` : ''}</div>${tdyBtns(a, live)}</div>`;
 }
-// The Snoozed chip: the actions put away, by brand, each with Undo.
+// The Postponed chip: the actions put away, by brand, each with Undo.
 function tdyAwayHtml(T) {
-  if (!T.away.length) return pkEmpty({ title: 'Nothing is snoozed or dismissed', why: 'An action you snooze or dismiss waits here, with an Undo.' });
-  return `<div class="tdy-sec"><h3>Snoozed and dismissed</h3><small>Snoozed ones come back by themselves</small></div><div class="card tdy-rows">`
+  if (!T.away.length) return pkEmpty({ title: 'Nothing is postponed or removed', why: 'An action you postpone or remove waits here, with an Undo.' });
+  return `<div class="tdy-sec"><h3>Postponed and removed</h3><small>Postponed ones come back by themselves</small></div><div class="card tdy-rows">`
     + T.away.map(y => `<div class="tdy-row is-away"><span class="tdy-hex">${tdyIc(y.K.ic)}</span><div class="tdy-rt"><span class="tdy-name">${staEsc(y.title)}</span><small>${staEsc(staBrandName(y.b))} · ${staEsc(mkTxt(y.x))}</small></div>`
       + `<div class="tdy-btns"><button type="button" class="tdy-soft" data-tdyundo="${staEsc(mkId('today', y.b + '|' + y.id))}">Undo</button></div></div>`).join('') + '</div>';
 }
@@ -311,7 +311,7 @@ function tdyStakeWhy() {
   if (!T) return '<p>The figures are still being read.</p>';
   const inn = T.list.filter(a => a.K.stake), out = T.list.filter(a => !a.K.stake && a.K.kind === 'waste');
   return pkWhyHtml(inn.map(a => [a.title, staMoney0(a.v), staEsc(a.K.l)]),
-    `Together <b>${staMoney0(T.stake)}</b>, not their sum: a campaign that is in several of them is counted once, with its largest figure. It is the Overview's “Spend by Opportunity”${T.away.length ? ', less what you snoozed or dismissed' : ''}.`
+    `Together <b>${staMoney0(T.stake)}</b>, not their sum: a campaign that is in several of them is counted once, with its largest figure. It is the Overview's “Spend by Opportunity”${T.away.length ? ', less what you postponed or removed' : ''}.`
     + (out.length ? ` Not added in, because they look at the same spend again over other days: ${out.map(a => staEsc(a.title)).join(', ')}.` : ''));
 }
 
@@ -439,7 +439,7 @@ function tdyDlgDraw() {
     + `<b id="tdyDlgT">${staEsc(a.title)}</b><small>${staEsc(tdySub(a))}${tdyMoney(a) ? ' · ' + tdyMoney(a) + ' ' + staEsc(a.K.l) : ''}</small></div><button type="button" class="sta-x" data-tdyx="1" title="Close" aria-label="Close">✕</button></div>`
     + `<div class="sta-mb">${D.done ? `<p class="tdy-done" role="status">${D.done}</p>` : file + what}</div>`
     + `<div class="sta-mf"><small id="tdyDlgNote" role="status">${D.busy ? 'Saving…' : D.done ? '' : a.K.file ? 'Nothing changes at Amazon until you upload the file.' : ''}</small><div class="btns">${D.done
-      ? `<button type="button" class="ghost" data-tdysnz="1">Snooze it for ${MK_DAYS} days</button><button type="button" data-tdyfile="1">See the bulk file</button>`
+      ? `<button type="button" class="ghost" data-tdysnz="1">Postpone it for ${MK_DAYS} days</button><button type="button" data-tdyfile="1">See the bulk file</button>`
       : `${openBtn}<button type="button" class="ghost" data-tdyx="1">Close</button>${a.K.file ? `<button type="button" id="tdyDlgOk" data-tdyok="1"${on && !D.busy ? '' : ' disabled'}>Add ${staInt(on)} to bulk file</button>` : ''}`}</div></div></div>`;
 }
 /* The ticked changes, into the shared review list as approved by this person — the two steps every change has (added, approved). One
