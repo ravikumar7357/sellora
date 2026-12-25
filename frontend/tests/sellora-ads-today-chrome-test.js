@@ -53,8 +53,9 @@ let H = null;
   H = await start();
   const { ev, Hm, until, open, click, key, shot, size, theme, measure, errs, MODE, LOG } = H;
   MODE.store = STORE;
+  await H.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__STOCK_TIME = true;' });
   const store = p => ev(`JSON.stringify(window.__FB.STORE.get(${J(p)}) || null)`).then(JSON.parse);
-  const ready = () => until(`!!document.querySelector('#tdyMain [data-tdyn]') && !document.querySelector('#tdyMain [data-tdyoff][disabled]') && !document.querySelector('#paneToday .adl') && !/Counting what is ready/.test(document.getElementById('tdyMain').textContent)`, 20000, 'the Today page ready');
+  const ready = () => until(`!!document.querySelector('#tdyMain [data-tdyn]') && !document.querySelector('#tdyMain [data-tdyoff][disabled]') && !document.querySelector('#paneToday .adl') && window.__H('tdyCounted(TDY.T)')`, 20000, 'the Today page ready');
   const still = async () => { for (let i = 0; i < 20 && await ev(`document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity)`); i++) await sleep(120); };
   const see = () => ev(`(() => { const m = document.getElementById('tdyMain'), n = m.querySelector('[data-tdyn]'); return { n: n ? Number(n.dataset.tdyn) : 0, head: (m.querySelector('.tdy-big') || {}).textContent, menu: document.getElementById('tabToday').dataset.n || '',
     ids: [...m.querySelectorAll('[data-tdy]')].map(e => e.dataset.tdy), away: (m.querySelector('[data-tdychip="away"] b') || {}).textContent, text: m.innerText.replace(/\\s+/g, ' ') }; })()`);
