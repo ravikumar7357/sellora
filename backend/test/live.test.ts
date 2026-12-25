@@ -245,6 +245,40 @@ test('/events: a write is delivered as {topic, brand, at} with its id; heartbeat
   assert.ok(L.lines.map(l => JSON.parse(l)).some(l => l.msg === 'live connection closed'));
 });
 
+test('a badly formed address (a bad % code), with and without the right key: answered, logged safely, the server keeps running', async () => {
+  const L = await live();
+  const base = await listening(L.app);
+  const bad = '%zz=bad-value&%E0%A4%A=1';
+  const logged = (msg: string) => L.lines.map(l => JSON.parse(l)).filter(l => l.msg === msg).map(l => l.url);
+  try {
+    for (const path of ['/health', '/exec', '/changes', '/events']) {        // no key
+      const r = await fetch(`${base}${path}?${bad}`);
+      assert.equal(r.status, 200, path);
+      assert.equal(((await r.json()) as { ok: boolean }).ok, path === '/health', path);
+      await waitFor(() => logged('request').includes(path + '?(unreadable)&(unreadable)'));
+    }
+    const c = await fetch(`${base}/changes?key=${KEY}&since=${Date.now()}&${bad}`);
+    assert.equal(((await c.json()) as { ok: boolean }).ok, true);
+    await waitFor(() => logged('request').includes('/changes?key&since&(unreadable)&(unreadable)'));
+
+    /* a live connection writes a line when it opens and when it closes */
+    const s = await openEvents(base, `key=${KEY}&idToken=${TOKEN}&${bad}`);
+    assert.equal(s.r.status, 200);
+    await waitFor(() => L.hub.listening === 1);
+    await L.services.cacheDocs!.write('main', 'daily', { a: 1 });
+    await s.next(e => Boolean(e.data?.includes('cache:daily')));
+    s.close();
+    await waitFor(() => logged('live connection closed').length === 1);
+    const names = ['/events?key&idToken&(unreadable)&(unreadable)'];
+    assert.deepEqual([logged('live connection opened'), logged('live connection closed')], [names, names]);
+
+    assert.equal((await fetch(base + '/health?x=1')).status, 200, 'still running');
+    await waitFor(() => logged('request').includes('/health?x'));
+    const all = L.lines.join('\n');
+    assert.ok(!all.includes(KEY) && !all.includes(TOKEN) && !all.includes('bad-value'), all);
+  } finally { await L.app.close(); }
+});
+
 test('/events reconnect: Last-Event-ID → the changes since then come first, then live ones; too old → "reset"', async () => {
   let t = Date.parse('2026-12-07T10:00:00Z');
   const L = await live({ now: () => new Date(t) });
