@@ -13,7 +13,7 @@ jobs:
       matrix:
         include:
           - { which: before, sha: 'c7020491fc0e09cfd8cf33a212010e18bfc3a284' }
-          - { which: after, sha: '6be5f60c65efae8de4254decabccbb22d4c809af' }
+          - { which: after, sha: '5641e3cfcd659ee1dd358579ca1d173e84c916f6' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
