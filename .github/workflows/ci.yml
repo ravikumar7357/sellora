@@ -13,13 +13,16 @@ jobs:
       matrix:
         include:
           - { which: before, sha: 'c7020491fc0e09cfd8cf33a212010e18bfc3a284' }
-          - { which: after, sha: '5641e3cfcd659ee1dd358579ca1d173e84c916f6' }
+          - { which: after, sha: 'a4144b6da2caed8264796274bd7bb6fed57927af', with: 'ba4c83ac4a38a0b70e63e0f2029ba138b44a3cf4' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.sha }}
           path: tree
+          fetch-depth: 0
+      - if: matrix.with
+        run: git -C tree -c user.name=joined -c user.email=joined@example.invalid merge -q --no-edit ${{ matrix.with }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
