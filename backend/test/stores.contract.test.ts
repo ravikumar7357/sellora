@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { memoryStores, supabaseStores, type DataStores } from '../src/core/data/stores.ts';
 import { MemoryCatalogStore, type CatalogLine, type CatalogRow } from '../src/core/db/catalog.ts';
 import { MemoryPermsStore } from '../src/core/db/perms.ts';
+import { MemoryAmazonCallsStore } from '../src/core/db/amazon-calls.ts';
 import type { OrderLine } from '../src/core/db/orders.ts';
 import { MemoryJobRunLog } from '../src/core/jobs/runner.ts';
 import { newBlob } from '../src/core/gas/utilities.ts';
@@ -17,6 +18,7 @@ interface UnderTest {
   seedCatalog(rows: CatalogRow[]): void;
   seedPerms(emails: string[]): void;
   jobRuns(): { job: string; status: string; rows?: unknown; error?: unknown }[];
+  amazonCalls(): unknown[];
 }
 
 const PROVIDERS: { name: string; make(): UnderTest }[] = [
@@ -29,6 +31,7 @@ const PROVIDERS: { name: string; make(): UnderTest }[] = [
         seedCatalog: rows => { (stores.catalog as MemoryCatalogStore).all.push(...rows); },
         seedPerms: emails => { for (const e of emails) (stores.perms as MemoryPermsStore).emails.add(e.toLowerCase()); },
         jobRuns: () => [...(stores.jobLog as MemoryJobRunLog).runs.values()].map(r => ({ job: r.job, status: r.status, rows: r.rows, error: r.error })),
+        amazonCalls: () => (stores.amazonCalls as MemoryAmazonCallsStore).rows,
       };
     },
   },
@@ -41,6 +44,7 @@ const PROVIDERS: { name: string; make(): UnderTest }[] = [
         seedCatalog: rows => { (sb.tables.catalog ??= []).push(...rows.map(r => ({ ...r }))); },
         seedPerms: emails => { (sb.tables.perms ??= []).push(...emails.map(email => ({ email: email.toLowerCase() }))); },
         jobRuns: () => (sb.tables.job_runs ?? []).map(r => ({ job: String(r.job), status: String(r.status), rows: r.rows ?? undefined, error: r.error ?? undefined })),
+        amazonCalls: () => sb.tables.amazon_calls ?? [],
       };
     },
   },
@@ -394,6 +398,17 @@ for (const p of PROVIDERS) {
     assert.deepEqual((await ls.read('months'))!.data, { ok: true, d: null }, 'a refused write changes nothing');
   });
 
+  test(`[${p.name}] amazon_calls (0022): the rows as given; the same id again is not a second row; the old ones go`, async () => {
+    const u = p.make(), ac = u.stores.amazonCalls!;
+    const row = (id: string, at: string, status: number | null) => ({ id, at, api: 'Ads API' as const, brand: 'SP' as const, operation: 'createAsyncReport', report_type: 'spSearchTerm', status, ms: 240, rate_limit: null, asked_by: 'job:dec' });
+    const a = row('a', '2026-11-20T10:00:00.000Z', 200), b = row('b', '2026-12-23T10:00:00.000Z', 429), c = row('c', '2026-12-24T10:00:00.000Z', null);
+    await ac.add([a, b]);
+    await ac.add([{ ...b, status: 200 }, c]);
+    assert.deepEqual(u.amazonCalls(), [a, b, c]);
+    await ac.trim(new Date('2026-11-24T10:00:00Z'));
+    assert.deepEqual(u.amazonCalls(), [b, c]);
+  });
+
   test(`[${p.name}] perms: a row means "may save", any case; no row → no rights`, async () => {
     const u = p.make();
     assert.equal(await u.stores.perms!.hasRights('pat@example.com'), false);
@@ -428,7 +443,7 @@ for (const p of PROVIDERS) {
 
 test('supabase provider without its settings: the stores that need the database are null (as before providers), the job log and signals stay in memory', () => {
   const s = supabaseStores(null, { STORAGE_BUCKET: 'listing-images' });
-  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'rights', 'aiCalls', 'orders', 'aiSaved', 'scratch', 'liveSnapshot', 'reimbCopy', 'erpStock', 'replDocs', 'pageDocs', 'ddCache', 'liveFigures', 'changeLog']);
+  assert.deepEqual(Object.entries(s).filter(([, v]) => v === null).map(([k]) => k), ['cacheDocs', 'props', 'leases', 'files', 'listingChanges', 'catalog', 'perms', 'rights', 'aiCalls', 'orders', 'aiSaved', 'scratch', 'liveSnapshot', 'reimbCopy', 'erpStock', 'replDocs', 'pageDocs', 'ddCache', 'liveFigures', 'changeLog', 'amazonCalls']);
   assert.ok(s.jobLog instanceof MemoryJobRunLog);
 });
 
