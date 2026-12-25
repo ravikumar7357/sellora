@@ -71,6 +71,8 @@ place, `backend/src/core/data/stores.ts`.
 
 | `dd_cache` (0011) | DdCacheStore (`core/db/dd-cache.ts`, `services.ddCache`) | what Sellora keeps of its DataDive READS (a niche's keywords, the ASIN index, an ASIN search; 7 days) and the niche a person picked; one row per `<kind>:<name>`. Without the database it is kept in memory (`where: 'memory'`), like the job log. Used by Create Listing · DataDive and the search terms from DataDive (`st:*`, `sellora keywords`) |
 
+| `amazon_calls` (0022) | AmazonCallsStore (`core/db/amazon-calls.ts`; the recorder is `core/amazon/calls.ts`, `services.amazonCalls`) | one row per call sent to Amazon, kept 30 days: when, which API, whose account, which operation, the answer's status (429 = "slow down"), how long it took, which job or page asked. No key, no address, nothing of what was sent or answered. The Ads calls are recorded (`core/ads/login.ts` `adsCall_`); an SP-API call goes in through the same `calls.watch(…)`. Saved a few seconds later, many at once: a call never waits for it, and nothing stops when the table is missing or the database is away. Questions to ask it are at the end of the migration |
+
 Every table in `0002_tables.sql` now has a store. A new table gets its store in both versions, plus its tests in the
 shared store tests (`backend/test/stores.contract.test.ts`).
 

@@ -18,7 +18,8 @@ async function main(): Promise<number> {
   const s = createServices(config, { logger });
   const stop = new AbortController();
   for (const sig of ['SIGINT', 'SIGHUP', 'SIGTERM'] as const) process.on(sig, () => stop.abort());
-  return adsByHand(s, process.argv.slice(2), { out: line => console.log(line), signal: stop.signal, stdin: readStdin }, { log: logger });
+  return adsByHand(s, process.argv.slice(2), { out: line => console.log(line), signal: stop.signal, stdin: readStdin }, { log: logger })
+    .finally(() => s.amazonCalls.close());   // the Amazon calls noted last are saved before the process ends
 }
 
 main().then(code => process.exit(code), e => { console.error(String(e instanceof Error ? e.message : e)); process.exit(1); });
