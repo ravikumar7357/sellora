@@ -23,7 +23,7 @@ vm.createContext(box);
 vm.runInContext(SRC('variation-calc.js') + '\n' + SRC('plr-calc.js') + '\n' + SRC('plr-wbw-calc.js') + '\n' + SRC('sale-events.js') + `
 const PL_EXCLUDE = [{ from: '2026-11-24', to: '2026-11-26', why: 'Test event' }];
 function plExcludedWeek(wk) { const end = vinsAdd(wk, 6); return PL_EXCLUDE.find(r => wk <= r.to && end >= r.from) || null; }
-this.api = { vinsBuild, vinsAdd, vinsSunday, plrModel, plrSpan, plrCmp, plrSum, wbwCube, wbwPeriods, wbwRow, wbwVal, wbwColour, wbwEvents, wbwEventSum,
+this.api = { vinsBuild, vinsAdd, vinsSunday, plrModel, plrSpan, plrCmp, plrSum, wbwCube, wbwPeriods, wbwRow, wbwTotalRef, wbwVal, wbwColour, wbwEvents, wbwEventSum,
   wbwEventCell, wbwStrip, wbwWowRows, wbwDealsOf, plrChEffect, plrChItems, wbwMetric, WBW_METRICS, WBW_NS, WBW_TS, WBW_STRIP, SALE_EVENTS, wbwDayRange };`, box);
 const A = box.api;
 
@@ -153,6 +153,23 @@ console.log('== both brands, and each alone ==');
   const Ps = A.wbwPeriods(build({}, ['SP']).D, 'week', '', 12);
   const sh = A.wbwRow(sp, { fam: famOf(sp, 'PA').j }, Ps, 'spShare', opt());
   ok('Ridhi only: PA is 100 % of the brand choice\'s ad spend', near(last(sh).v, 1), last(sh).v);
+}
+
+console.log('== the TOTAL row ==');
+{
+  const f2 = B.cube.fams, tr = A.wbwTotalRef(B.cube, f2), row = k => A.wbwRow(B.cube, tr, P12, k, opt());
+  const sumOf = (k, j) => f2.reduce((t, f) => t + (A.wbwRow(B.cube, { fam: f.j }, P12, k, opt()).cells[j].v || 0), 0);
+  ok('every week\'s sales and units are the parents\' added up', P12.keys.every((w, j) => near(row('s').cells[j].v, sumOf('s', j)) && near(row('u').cells[j].v, sumOf('u', j))), JSON.stringify([last(row('s')).v, sumOf('s', 11)]));
+  ok('its TACoS is the sums divided (never an average of the parents\' TACoS)', near(last(row('tacos')).v, sumOf('sp', 11) / sumOf('s', 11)), last(row('tacos')).v);
+  ok('its colour is worked out against its own week before', last(row('s')).cls === A.wbwColour(last(row('s')).v, row('s').cells[10].v, 10, false) && near(last(row('s')).base, row('s').cells[10].v));
+  const pa = A.wbwTotalRef(B.cube, [famOf(B.cube, 'PA')]);
+  ok('of one parent (a filter): that parent\'s own row', JSON.stringify(A.wbwRow(B.cube, pa, P12, 's', opt())) === JSON.stringify(A.wbwRow(B.cube, { fam: famOf(B.cube, 'PA').j }, P12, 's', opt())));
+  ok('Share of parent\'s ad spend is for sizes: "—" with the reason', last(row('spPar')).v === null && /size rows/.test(last(row('spPar')).why));
+  ok('a share of the total ad spend: all parents = 100 %', near(last(row('spShare')).v, 1), last(row('spShare')).v);
+  const old = A.wbwPeriods(B.D, 'week', '', 24);
+  ok('weeks with no ad figures: "—" with the reason, not $0', A.wbwRow(B.cube, tr, old, 'sp', opt()).cells[0].v === null && /13 weeks|26 weeks/.test(A.wbwRow(B.cube, tr, old, 'sp', opt()).cells[0].why));
+  const es = A.wbwEventSum(B.D, X(B.r), B.cube, { from: '2026-11-27', to: '2026-12-01' }), ev = A.wbwEventCell(B.cube, tr, 's', es);
+  ok('a sale event\'s days: the parents added up too', near(ev.v, f2.reduce((t, f) => t + (A.wbwEventCell(B.cube, { fam: f.j }, 's', es).v || 0), 0)), JSON.stringify(ev));
 }
 
 console.log('== the colour rule ==');

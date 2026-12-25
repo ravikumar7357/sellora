@@ -8434,48 +8434,81 @@
   }
   @media (prefers-reduced-motion:reduce){ .nc-rules summary::before{transition:none} }
   /* ============ VARIATION INSIGHTS (Sales → 1 · Overview; sales/variation-insights.js draws all of #vinsPane) ============
-   * Our own page work (16 Dec 2026). THE LOOK IS SALES DASHBOARD'S STORY VIEW: the block "THE SALES DASHBOARD AS CHAPTERS" above
-   * styles #paneVins too (:is(#paneSales, #paneVins)) — the sticky bar and its pills, the sections' titles and subtitles, the
-   * rounded cards, the numbers, the sparklines, the background, the phone layout. This block adds only this screen's own parts:
-   * the action cards, the bars and the colour × size grid, the sortable tables, the jump row, "Last refreshed" and its list of
-   * sources, the orange dot. Its tokens are Sales Dashboard's (--sx-*), light, dark and the system setting.
-   * Chart colours, checked with the dataviz palette validator on the cards (#fff light, #111a2e dark), all checks pass:
-   * sales = Sales Dashboard's blue (--sx-blue), ad spend = orange (#EA580C light / #EC7A35 dark). Bars are one hue; a swatch dot
-   * carries a colour. The orange dot (out of date) always comes with words. */
-  #paneVins{--vins-a:#EA580C;--vins-warn:#a3530a;--vins-warn-bg:#fdf0dc;--vins-old:#f97316}
-  :root[data-theme="dark"] #paneVins{--vins-a:#EC7A35;--vins-warn:#fbbf24;--vins-warn-bg:rgba(251,191,36,.14);--vins-old:#fb923c}
-  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) #paneVins{--vins-a:#EC7A35;--vins-warn:#fbbf24;--vins-warn-bg:rgba(251,191,36,.14);--vins-old:#fb923c} }
+   * THE LOOK IS THE SALES PAGES' OWN: the block "THE SALES DASHBOARD AS CHAPTERS" above styles #paneVins too — the background, the cards,
+   * the titles, the pills, the change chips, the "What moved" rows, the tables. This block adds only this screen's parts (25 Dec 2026, one
+   * section at a time): the page header, the two-row sticky bar, the menu on the left, the tiles, the heatmaps, the Breakdown, the stock bar.
+   * Its tokens are Sales Dashboard's (--sx-*) and four of its own: --vins-cy (the active pill, the current period, the heatmap's tint) with
+   * --vins-cyi (the ink on it), --vins-pu (the period compared with), --vins-warn / --vins-old (out of date; always with words). */
+  #paneVins{--vins-cy:#06b6d4;--vins-cyi:#06222b;--vins-cyt:#0e7490;--vins-pu:#7c5cd6;--vins-warn:#a3530a;--vins-warn-bg:#fdf0dc;--vins-old:#f97316;--vins-pad:10px;font-size:15px}
+  :root[data-theme="dark"] #paneVins{--vins-cyt:#22d3ee;--vins-pu:#a78bfa;--vins-warn:#fbbf24;--vins-warn-bg:rgba(251,191,36,.14);--vins-old:#fb923c}
+  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) #paneVins{--vins-cyt:#22d3ee;--vins-pu:#a78bfa;--vins-warn:#fbbf24;--vins-warn-bg:rgba(251,191,36,.14);--vins-old:#fb923c} }
+  #paneVins[data-density="compact"]{--vins-pad:5px}
   #vinsPane.is-busy .vins-body>*{opacity:.55;transition:opacity .2s}
   #paneVins .vins-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   #paneVins .vins-mute{color:var(--sx-muted)}
   #paneVins .vins-bad{color:var(--sx-down)}
-  #paneVins .vins-link{font-size:14px}
-  #paneVins .vins-sec[hidden]{display:none}
-  #paneVins :is(.vins-card-main,.vins-bar,.vins-when,.vins-stale,.vins-th,.vins-card-more,.vins-chip-all){box-shadow:none}
-  /* the bar: Last refreshed (opens the list of sources) · Refresh, with an orange dot when a source is out of date · Download
-     Excel; under them the one short line, then the filters in force (they stay in sight down the page) */
-  #paneVins .vins-when{display:inline-flex;align-items:center;height:36px;margin:0;padding:0 6px;border:0;background:none;color:var(--sx-muted);font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;border-radius:999px}
+  #paneVins .vins-up{color:var(--sx-up);font-weight:600} #paneVins .vins-dn{color:var(--sx-down);font-weight:600}
+  #paneVins .vins-na{color:var(--sx-muted);cursor:help}
+  #paneVins .vins-small{margin:6px 0 0;font-size:13px;color:var(--sx-muted)}
+  #paneVins .vins-link{font-size:13px}
+  #paneVins .vins-i{flex:none;width:16px;height:16px;fill:none;stroke:var(--sx-blue);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #paneVins :is(.vins-card-main,.vins-when,.vins-stale,.vins-th,.vins-card-more,.vins-m,.vins-gap,.vins-mv,.vins-dates,.vins-sleg button){box-shadow:none}
+  #paneVins :is(.vins-when,.vins-stale,.vins-chip,.vins-card-main,.vins-card-more,.vins-th,.vins-m,.vins-gap,.vins-mv,.vins-dates,.vins-sleg button,tr[data-v]):focus-visible,:is(#paneVins, #panePlaudit) .vins-jump button:focus-visible,:is(#paneVins, #panePlaudit) .vins-pick:focus-visible{outline:2px solid var(--sx-blue);outline-offset:2px}
+  #paneVins tr[data-v]:focus-visible{outline-offset:-2px}
+  /* every pill of the page: the one in force is filled cyan, like the menu's */
+  #paneVins .sdx-seg{height:32px}
+  #paneVins .sdx-seg button{padding:0 11px;font-size:12.5px;box-shadow:none}
+  #paneVins .sdx-seg button[aria-pressed="true"],#paneVins .vins-quick .sdx-btn[aria-pressed="true"]{background:var(--vins-cy);color:var(--vins-cyi);font-weight:600;box-shadow:none}
+  #paneVins .sdx-seg button[aria-disabled="true"],#paneVins .vins-quick .sdx-btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+  #paneVins .sdx-btn{height:32px;padding:0 13px}
+  #paneVins .vins-x{width:32px;justify-content:center;padding:0}
+  /* the page header: what is out of date · Last refreshed (opens the list of sources) · row height · Refresh · Download Excel */
+  #paneVins .vins-head{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;max-width:1560px;margin:0 auto;padding:4px 0 10px}
+  #paneVins .vins-q{font-size:14px;color:var(--sx-muted)}
+  #paneVins .vins-when{display:inline-flex;align-items:center;height:32px;margin:0;padding:0 6px;border:0;background:none;color:var(--sx-muted);font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;border-radius:999px}
   #paneVins .vins-when:hover{color:var(--sx-ink)}
   #paneVins .vins-refresh{position:relative}
-  #paneVins .vins-old-dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--vins-old);box-shadow:0 0 0 2px var(--sx-page)}
-  #paneVins .vins-stale{flex:1 0 100%;order:8;margin:-4px 0 0;padding:0 2px;border:0;background:none;color:var(--vins-warn);font-size:13px;font-weight:500;text-align:right;cursor:pointer}
+  #paneVins .vins-old-dot{position:absolute;top:2px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--vins-old);box-shadow:0 0 0 2px var(--sx-page)}
+  #paneVins .vins-stale{min-width:0;margin:0;padding:0;border:0;background:none;color:var(--vins-warn);font-size:13px;font-weight:500;text-align:left;cursor:pointer}
   #paneVins .vins-stale::before{content:'';display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--vins-old);vertical-align:1px}
   #paneVins .vins-stale:hover{text-decoration:underline}
-  #paneVins .vins-chips{flex:1 0 100%;order:9;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-  #paneVins .vins-chips-l{font-size:13px;color:var(--sx-muted);margin-right:2px}
-  #paneVins .vins-chip{display:inline-flex;align-items:center;gap:6px;height:30px;margin:0;padding:0 12px;border:0;border-radius:999px;background:var(--sx-blue-soft);color:var(--sx-blue);font-size:13px;font-weight:600;cursor:pointer}
-  #paneVins .vins-chip-all{background:none;color:var(--sx-muted);font-weight:500;text-decoration:underline}
-  #paneVins .vins-when:focus-visible,#paneVins .vins-stale:focus-visible,#paneVins .vins-chip:focus-visible,:is(#paneVins, #panePlaudit) .vins-jump button:focus-visible,
-  #paneVins .vins-card-main:focus-visible,#paneVins .vins-bar:focus-visible,#paneVins .vins-th:focus-visible,:is(#paneVins, #panePlaudit) .vins-pick:focus-visible{outline:2px solid var(--sx-blue);outline-offset:2px}
-  /* the list of sources (a click on Last refreshed, or on the line) */
-  #paneVins .vins-pop{position:fixed;z-index:40;width:min(480px,calc(100vw - 24px));max-height:min(72vh,600px);overflow:auto;padding:20px 22px;background:var(--sx-card);color:var(--sx-ink);
-    border-radius:20px;box-shadow:0 2px 6px color-mix(in srgb,var(--shade) 8%,transparent),0 24px 60px color-mix(in srgb,var(--shade) 20%,transparent);font-size:14px;line-height:1.5}
+  /* the sticky bar: two rows, never more on a computer (what is measured; the filters) */
+  #paneVins .vins-bar2{display:block;min-height:0;padding:8px max(20px,calc((100% - 1560px)/2))}
+  #paneVins :is(.vins-r1,.vins-r2){display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0}
+  #paneVins .vins-r2{margin-top:7px;gap:6px}
+  #paneVins .vins-dates{display:inline-flex;align-items:center;gap:7px;flex:0 1 auto;min-width:120px;height:32px;margin:0;padding:0 12px;border:0;border-radius:999px;background:var(--sx-chip);color:var(--sx-ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  #paneVins .vins-dates span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #paneVins .vins-dates small{font-size:12px;font-weight:500;color:var(--sx-muted)}
+  #paneVins .vins-dd{position:relative;display:inline-flex;align-items:center;flex:0 1 auto;min-width:64px;height:32px;padding:0 24px 0 11px;border-radius:999px;background:var(--sx-chip);color:var(--sx-muted);font-size:12.5px;font-weight:500;line-height:1.2}
+  #paneVins .vins-dd::after{content:"▾";position:absolute;right:9px;font-size:11px;pointer-events:none}
+  #paneVins :is(.vins-dd,.vins-sel){margin:0}
+  #paneVins .vins-dt{display:flex;min-width:0;white-space:nowrap}
+  #paneVins .vins-dt :is(.vins-dl,b){min-width:0;overflow:hidden;text-overflow:ellipsis}
+  #paneVins .vins-ds{flex:none;font-style:normal;white-space:pre}
+  #paneVins .vins-dd b{color:var(--sx-ink);font-weight:600}
+  /* the filters where the row is too short for one line each: the name small, its choice and count under it */
+  @media (max-width:1700px){
+    #paneVins .vins-r2 .vins-dd{height:36px;border-radius:12px;padding:0 20px 0 10px}
+    #paneVins .vins-r2 .vins-dt{flex-direction:column;gap:1px;line-height:1.15}
+    #paneVins .vins-r2 .vins-dl{font-size:11px}
+    #paneVins .vins-r2 .vins-ds{display:none}
+  }
+  #paneVins .vins-dd.on{background:color-mix(in srgb,var(--vins-cy) 18%,var(--sx-chip));box-shadow:inset 0 0 0 1px var(--vins-cy)}
+  #paneVins .vins-dd select{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;cursor:pointer;font-size:14px}
+  #paneVins .vins-dd:focus-within{outline:2px solid var(--sx-blue);outline-offset:2px}
+  #paneVins .vins-r1 .vins-dd{margin-left:auto}
+  #paneVins .vins-find{flex:0 1 110px;width:110px;min-width:84px;height:32px;min-height:0;margin:0 0 0 auto;padding:0 12px;border:1px solid var(--sx-line);border-radius:999px;background:var(--sx-card);color:var(--sx-ink);font:inherit;font-size:12.5px;box-shadow:none}
+  #paneVins .vins-find:focus-visible{outline:2px solid var(--sx-blue);outline-offset:1px}
+  #paneVins .vins-find::placeholder{color:var(--sx-muted);opacity:1}
+  #paneVins .vins-reset{flex:none}
+  /* the list of sources, and the dates: two panels over the page */
+  #paneVins .vins-pop{position:fixed;z-index:40;width:min(500px,calc(100vw - 24px));max-height:min(72vh,620px);overflow:auto;padding:18px 20px;background:var(--sx-card);color:var(--sx-ink);
+    border:1px solid var(--sx-line);border-radius:20px;box-shadow:0 2px 6px color-mix(in srgb,var(--shade) 8%,transparent),0 24px 60px color-mix(in srgb,var(--shade) 20%,transparent);font-size:14px;line-height:1.5}
   #paneVins .vins-pop[hidden]{display:none}
-  #paneVins .vins-pop-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
-  #paneVins .vins-pop-h h3{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em}
-  #paneVins .vins-pop-x{width:36px;justify-content:center;padding:0}
-  #paneVins .vins-src{list-style:none;margin:0;padding:0}
-  #paneVins .vins-src li{display:grid;grid-template-columns:10px minmax(0,1fr);gap:2px 10px;padding:9px 0;border-top:1px solid var(--sx-line)}
+  #paneVins .vins-pop-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  #paneVins .vins-pop h3{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
+  #paneVins .vins-src,#paneVins .vins-checks ul{list-style:none;margin:0;padding:0}
+  #paneVins .vins-src li{display:grid;grid-template-columns:10px minmax(0,1fr);gap:2px 10px;padding:8px 0;border-top:1px solid var(--sx-line)}
   #paneVins .vins-src li:first-child{border-top:0}
   #paneVins .vins-src i{width:8px;height:8px;margin-top:7px;border-radius:50%;background:var(--sx-up)}
   #paneVins .vins-src li.is-old i{background:var(--vins-old)}
@@ -8484,151 +8517,225 @@
   #paneVins .vins-src-st{color:var(--sx-muted)}
   #paneVins .vins-src small{grid-column:2;font-size:13px;color:var(--sx-muted)}
   #paneVins .vins-pop-f{margin:10px 0 0;font-size:13px;color:var(--sx-muted)}
-  /* under the bar: progress, the window's note, the jump row and the two filters */
-  #paneVins .vins-top{position:relative;z-index:1;display:flex;flex-direction:column;gap:10px;padding-top:18px}
+  #paneVins .vins-checks{margin-top:16px;padding-top:14px;border-top:1px solid var(--sx-line)}
+  #paneVins .vins-checks li{padding:8px 0;border-top:1px solid var(--sx-line)}
+  #paneVins .vins-checks li:first-child{border-top:0}
+  #paneVins .vi-pill.is-warn{background:var(--vins-warn-bg);color:var(--vins-warn)}
+  #paneVins .vins-quick{display:flex;flex-wrap:wrap;gap:7px}
+  #paneVins .vins-range-d{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px;font-size:13px;color:var(--sx-muted)}
+  #paneVins .vins-range-d input{height:32px;min-height:0;margin:0 0 0 4px;padding:0 8px;border:1px solid var(--sx-line);border-radius:10px;background:var(--sx-card);color:var(--sx-ink);font:inherit;font-size:13px}
+  #paneVins .vins-range-d label{display:inline-flex;flex-direction:row;align-items:center;gap:4px;margin:0;font-weight:500}
+  #paneVins .vins-range-d input{width:138px}
+  #paneVins .vins-ai-btn{background:var(--sx-blue);color:var(--sx-on-blue);font-weight:600}
+  #paneVins .vins-ai-btn:disabled{cursor:progress}
+  /* the menu on the left (sticky under the bar; the same dark box in both themes) and the one section beside it */
+  #paneVins .vins-grid{position:relative;z-index:1;display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start;max-width:1560px;margin:0 auto;padding:16px 0 80px}
+  #paneVins .vins-side{position:sticky;top:calc(var(--sdx-top,60px) + var(--vins-bar,96px) + 12px);max-height:calc(100vh - var(--sdx-top,60px) - var(--vins-bar,96px) - 24px);overflow:auto;scrollbar-width:none;border-radius:14px}
+  #paneVins .vins-side::-webkit-scrollbar{display:none}
+  #paneVins .vins-menu{padding:9px;border:1px solid #24324F;border-radius:14px;background:#0E1729}
+  #paneVins .vins-mcap{margin:7px 10px 4px;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#8b97b0}
+  #paneVins .vins-mcap:first-child{margin-top:2px}
+  #paneVins .vins-m{display:flex;align-items:center;gap:8px;width:100%;height:34px;min-height:0;margin:0 0 2px;padding:0 9px;border:0;border-radius:999px;background:transparent;color:#d6deec;font:inherit;font-size:13px;font-weight:500;text-align:left;cursor:pointer;transition:background-color .15s}
+  #paneVins .vins-m>span{flex:1 1 auto;min-width:0;line-height:1.12}
+  #paneVins .vins-m .vins-i{stroke:#4c9dff}
+  #paneVins .vins-m:hover{background:rgba(76,157,255,.13)}
+  #paneVins .vins-m[aria-current="page"]{background:var(--vins-cy);color:var(--vins-cyi);font-weight:700}
+  #paneVins .vins-m[aria-current="page"] .vins-i{stroke:var(--vins-cyi)}
+  #paneVins .vins-badge{flex:none;padding:1px 7px;border-radius:999px;background:#1c2944;color:#b8c4da;font-size:11px;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
+  #paneVins .vins-badge.bad{background:rgba(255,107,107,.18);color:#ff9d9d}
+  #paneVins .vins-m[aria-current="page"] .vins-badge{background:rgba(6,34,43,.16);color:var(--vins-cyi)}
+  #paneVins .vins-read{margin-top:10px;padding:10px 13px;border:1px solid var(--sx-line);border-radius:14px;background:var(--sx-card);color:var(--sx-muted);font-size:12.5px;line-height:1.5}
+  #paneVins .vins-read b{color:var(--sx-ink);font-variant-numeric:tabular-nums}
+  #paneVins .vins-sec{min-width:0}
+  #paneVins .vins-sec .sdx-h{margin:0 0 6px;font-size:clamp(26px,2.7vw,36px)}
+  #paneVins .vins-sec .sdx-sub{max-width:900px;margin:0 0 18px;font-size:16px}
+  #paneVins .vins-sec .sdx-sub:empty{display:none}
+  #paneVins .vins-top{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
   #paneVins .vins-prog{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--sx-muted)}
-  #paneVins .vins-prog:empty{display:none}
-  #paneVins .vins-note-line{margin:0;font-size:13px;color:var(--sx-muted)}
+  #paneVins .vins-prog:empty,#paneVins .vins-top:has(>.vins-prog:only-child:empty){display:none}
+  #paneVins .vins-note-line,#paneVins .vins-chips{margin:0;font-size:13px;color:var(--sx-muted)}
+  #paneVins .vins-chip{display:inline-flex;align-items:center;gap:6px;height:28px;margin:0 0 0 4px;padding:0 11px;border:0;border-radius:999px;background:var(--sx-blue-soft);color:var(--sx-blue);font-size:13px;font-weight:600;cursor:pointer}
+  #paneVins .vins-body{display:flex;flex-direction:column;gap:16px}
+  #paneVins .vins-c{min-width:0;padding:18px 20px;border-radius:20px;border:1px solid var(--sx-line)}
+  #paneVins .vins-ch-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 12px}
+  #paneVins .sdx-card-h{margin:0;font-size:17px}
+  #paneVins .sdx-card-h small{font-size:13px;font-weight:500;letter-spacing:0;color:var(--sx-muted)}
+  #paneVins .vins-basis,#paneVins .vins-hint{margin:10px 0 0;font-size:12.5px;color:var(--sx-muted)}
+  #paneVins .vins-kpis+.vins-basis,#paneVins .vins-three+.vins-basis,#paneVins .vins-hint{margin:-4px 0 0}
+  #paneVins .vins-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+  #paneVins .vins-c>.vins-tools{margin-bottom:12px}
+  #paneVins .vins-tools .sdx-seg{height:auto;min-height:32px;flex:0 1 auto;flex-wrap:wrap;border-radius:18px}
+  #paneVins .vins-tools .sdx-seg button{height:26px}
+  #paneVins .vins-grow{flex:1 1 auto}
+  #paneVins :is(.vins-two,.vins-three,.vins-duo){display:grid;gap:16px;align-items:stretch}
+  #paneVins .vins-two{grid-template-columns:minmax(0,1fr)} #paneVins .vins-two.on{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #paneVins .vins-three{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+  #paneVins .vins-duo{grid-template-columns:minmax(0,1fr)}
+  #paneVins .vins-duo.open{grid-template-columns:minmax(0,1fr) 300px;align-items:start}
+  /* the action cards: a tone bar on the left, an icon and the label say what kind (never colour alone) */
+  #paneVins .vins-cards{display:grid;grid-template-columns:repeat(var(--vins-cn,3),minmax(0,1fr));gap:12px}
+  #paneVins .vins-card{--tone:var(--sx-blue);position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--sx-card);border:1px solid var(--sx-line);border-radius:18px;box-shadow:var(--sx-shadow);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+  #paneVins .vins-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--tone)}
+  #paneVins .vins-card:hover{transform:translateY(-2px)}
+  #paneVins .vins-card.vins-bad{--tone:var(--sx-down)} #paneVins .vins-card.vins-act{--tone:var(--vins-old)} #paneVins .vins-card.vins-good{--tone:var(--sx-up)}
+  #paneVins .vins-card.on{box-shadow:0 0 0 2px var(--tone),var(--sx-shadow)}
+  #paneVins .vins-card-main{display:flex;flex-direction:column;align-items:flex-start;gap:3px;flex:1 1 auto;width:100%;margin:0;padding:13px 16px 11px 18px;background:none;border:0;color:var(--sx-ink);font:inherit;text-align:left;cursor:pointer}
+  #paneVins .vins-card-l{font-size:12.5px;font-weight:700;color:var(--sx-muted)}
+  #paneVins .vins-card-h{font-size:15px;font-weight:700;line-height:1.3;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #paneVins .vins-card-n{font-size:13px;color:var(--sx-muted);font-variant-numeric:tabular-nums}
+  #paneVins .vins-card-more{align-self:flex-start;margin:-5px 0 11px 18px;padding:0;border:0;background:none;color:var(--sx-blue);font-size:13px;font-weight:600;cursor:pointer}
+  #paneVins .vins-cards-none span{color:var(--sx-muted)}
+  #paneVins .vins-also{margin:-4px 0 0;font-size:13px;color:var(--sx-muted)}
+  #paneVins .vins-more ol{margin:0;padding-left:22px;font-size:14px;line-height:1.6;max-height:320px;overflow:auto}
+  #paneVins .vins-pts{margin:0;padding-left:20px;font-size:15px;line-height:1.5;color:var(--sx-ink)}
+  #paneVins .vins-pts li{margin:4px 0}
+  #paneVins .vins-ins-f{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:10px;font-size:12.5px;color:var(--sx-muted)}
+  /* the tiles: the number, its change, its last 12 months (the period compared with purple, the current one cyan) */
+  #paneVins .vins-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  #paneVins .vins-kpi{display:flex;flex-direction:column;padding:14px 16px;border-radius:18px}
+  #paneVins .vins-kpi .sdx-kpi-l{font-size:13px}
+  #paneVins .vins-kpi .sdx-kpi-v{margin:1px 0 3px;font-size:clamp(22px,2.2vw,30px)}
+  #paneVins .vins-kpi .sdx-kpi-s{gap:4px 6px;font-size:12px}
+  #paneVins .sdx-delta{padding:1px 7px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  #paneVins .vins-mini{display:flex;align-items:flex-end;gap:3px;height:34px;margin-top:auto;padding-top:8px}
+  #paneVins .vins-mini i{flex:1 1 0;min-width:0;border-radius:3px 3px 0 0;background:color-mix(in srgb,var(--sx-ly) 45%,var(--sx-card))}
+  #paneVins .vins-mini i.cmp{background:var(--vins-pu)} #paneVins .vins-mini i.now{background:var(--vins-cy)}
+  #paneVins .vins-mini i.none{background:repeating-linear-gradient(135deg,var(--sx-chip) 0 3px,transparent 3px 6px)}
+  #paneVins .vins-k{display:inline-block;width:10px;height:10px;margin:0 6px 0 0;border-radius:3px;vertical-align:-1px}
+  #paneVins .vins-basis .vins-k{margin-left:6px}
+  #paneVins .vins-k.now{background:var(--vins-cy)} #paneVins .vins-k.cmp{background:var(--vins-pu)}
+  #paneVins :is(.vins-k,.vins-st-b i).l1{background:var(--sx-blue)} #paneVins :is(.vins-k,.vins-st-b i).l2{background:var(--vins-cy)} #paneVins :is(.vins-k,.vins-st-b i).l3{background:var(--sx-ly)}
+  /* sales at risk, the thin bars, what moved */
+  #paneVins .vins-risk{background:color-mix(in srgb,var(--sx-down) 7%,var(--sx-card));border-color:color-mix(in srgb,var(--sx-down) 28%,var(--sx-line))}
+  #paneVins .vins-risk-v .sdx-kpi-v{margin:0;font-size:clamp(28px,2.8vw,38px);color:var(--sx-down)}
+  #paneVins .vins-cap{margin:14px 0 6px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--sx-muted)}
+  #paneVins .vins-gap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(40px,1fr) 66px 58px;align-items:center;gap:10px;width:100%;min-height:0;margin:0;padding:5px 0;border:0;background:none;color:var(--sx-ink);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+  #paneVins .vins-gap:hover .vins-cut,#paneVins .vins-mv:hover .sdx-mv-n{text-decoration:underline}
+  #paneVins .vins-gap>:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+  #paneVins .vins-bt{display:block;height:7px;border-radius:4px;background:var(--sx-chip);overflow:hidden}
+  #paneVins .vins-bt>i{display:block;height:100%;border-radius:4px;background:var(--vins-cy);transform-origin:0 50%}
+  #paneVins .vins-bt.bad>i{background:var(--sx-down)} #paneVins .vins-bt.cmp>i{background:var(--vins-pu)}
+  #paneVins .vins-mv{width:100%;min-height:0;margin:0;padding:7px 0;border:0;border-top:1px solid var(--sx-line);background:none;font:inherit;text-align:left;cursor:pointer}
+  #paneVins .vins-mv .sdx-mv-n,#paneVins .vins-mv .sdx-mv-amt{font-size:14px}
+  /* the line charts */
+  #paneVins .vins-plot svg{display:block;width:100%;height:auto;touch-action:pan-y}
+  #paneVins .vins-plot text{font-size:11.5px;fill:var(--sx-muted);font-variant-numeric:tabular-nums}
+  #paneVins .vins-plot text.vins-mk{font-size:12.5px;font-weight:700;fill:var(--sx-ink)}
+  #paneVins .vins-gl{stroke:var(--sx-line)}
+  #paneVins .vins-ln{fill:none;stroke:var(--vins-cy);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+  #paneVins .vins-ln.l1{stroke:var(--sx-blue)} #paneVins .vins-ln.l3{stroke:var(--sx-ly)}
+  #paneVins .vins-area{fill:color-mix(in srgb,var(--vins-cy) 14%,transparent)}
+  #paneVins .vins-dot{stroke:var(--sx-card);stroke-width:2} #paneVins .vins-dot.now{fill:var(--vins-cy)} #paneVins .vins-dot.cmp{fill:var(--vins-pu)}
+  #paneVins .vins-xh{stroke:var(--sx-faint);stroke-dasharray:3 3}
+  #paneVins .vins-hit{fill:transparent;cursor:crosshair}
+  #paneVins .vins-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 10px;font-size:13px;color:var(--sx-muted)}
+  #paneVins .vins-sl line{stroke:var(--sx-ly);stroke-width:2} #paneVins .vins-sl circle{fill:var(--sx-ly)} #paneVins .vins-sl text{fill:var(--sx-ink)}
+  #paneVins .vins-sl.up line{stroke:var(--sx-up)} #paneVins .vins-sl.up circle{fill:var(--sx-up)} #paneVins .vins-sl.dn line{stroke:var(--sx-down)} #paneVins .vins-sl.dn circle{fill:var(--sx-down)}
+  #paneVins .vins-stack{display:flex;gap:4px;height:210px}
+  #paneVins .vins-stack>div{display:flex;flex:1 1 0;flex-direction:column;justify-content:flex-end;min-width:0;text-align:center}
+  #paneVins .vins-stack small,#paneVins .vins-st-v{display:flex;justify-content:center;font-size:10.5px;white-space:nowrap;color:var(--sx-muted)}
+  #paneVins .vins-st-b{display:flex;flex:0 1 auto;flex-direction:column;gap:1px;min-height:2px;margin:3px 0 4px;border-radius:4px 4px 0 0;overflow:hidden}
+  #paneVins .vins-st-b i{flex:0 0 0}
+  /* the hover tip */
+  :is(#paneVins, #panePlaudit) .vins-tip{position:fixed;z-index:1000;max-width:300px;padding:9px 12px;background:var(--sx-card);color:var(--sx-ink);border:1px solid var(--sx-line);
+    border-radius:12px;box-shadow:var(--sx-shadow);font-size:13px;line-height:1.5;pointer-events:none;font-variant-numeric:tabular-nums}
+  /* the tables (Sales Dashboard's .sdx-tbl): each scrolls in its own box; the heading and the first column stay; a heading click sorts */
+  #paneVins .vins-tscroll{overflow:auto;max-height:min(70vh,640px)}
+  #paneVins .vins-table{border-collapse:separate;border-spacing:0;font-size:13px}
+  #paneVins .vins-table th,#paneVins .vins-table td{padding:var(--vins-pad) 8px}
+  #paneVins .vins-table .num{text-align:right}
+  #paneVins .vins-table thead th{position:sticky;top:0;z-index:2;padding:6px 8px;background:var(--sx-card)}
+  #paneVins .vins-th{min-height:0;margin:0;padding:0;border:0;background:none;color:var(--sx-muted);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+  #paneVins .vins-th:hover,#paneVins th[aria-sort] .vins-th{color:var(--sx-ink)}
+  #paneVins .vins-table .vins-first{position:sticky;left:0;z-index:1;width:160px;min-width:120px;max-width:190px;background:var(--sx-card);font-weight:600}
+  #paneVins .vins-table .vins-first.wide{width:210px;max-width:230px}
+  #paneVins .vins-first.wide .vins-cut{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.3}
+  #paneVins .vins-table thead .vins-first{z-index:3;font-weight:600}
+  #paneVins .vins-table .vins-cc{max-width:92px} #paneVins .vins-table .vins-cc :is(button,span),#paneVins .vins-table th.vins-cc{overflow:hidden;text-overflow:ellipsis}
+  #paneVins .vins-table .vins-cc button{max-width:100%}
+  #paneVins .vins-table tr[data-v]{cursor:pointer}
+  #paneVins .vins-table tbody tr:hover>td:not(.vins-hc){background:color-mix(in srgb,var(--sx-chip) 55%,var(--sx-card))}
+  #paneVins .vins-table tr.on>td{border-top:1px solid var(--vins-cy);border-bottom:1px solid var(--vins-cy)}
+  #paneVins .vins-table tr.on>td:not(.vins-hc){background:color-mix(in srgb,var(--vins-cy) 12%,var(--sx-card))}
+  #paneVins .vins-table tr.on>td:first-child{box-shadow:inset 3px 0 0 var(--vins-cy)}
+  #paneVins .vins-table tr.tot td{font-weight:700;border-top:2px solid var(--sx-line)}
+  #paneVins .vins-table .sdx-spark svg{width:74px;height:24px;margin:0 0 0 auto}
+  #paneVins .vins-nm{display:flex;align-items:center;min-width:0}
+  #paneVins .vins-cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #paneVins .vins-sw{display:inline-block;flex:none;width:10px;height:10px;margin-right:7px;border-radius:50%;vertical-align:-1px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--shade) 25%,transparent)}
+  #paneVins .vins-odd{flex:none;width:7px;height:7px;margin-left:6px;border-radius:50%;background:var(--vins-old);cursor:help}
+  #paneVins .vins-sku{display:block;overflow:hidden;font-size:11.5px;font-weight:500;color:var(--sx-muted);text-overflow:ellipsis}
+  #paneVins .vins-rk{display:inline-block;min-width:16px}
+  #paneVins .vins-tfoot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--sx-muted)}
+  #paneVins .vins-mini-t{font-size:13px} #paneVins .vins-mini-t th,#paneVins .vins-mini-t td{padding:5px 4px}
+  #paneVins .vins-mini-t th:first-child,#paneVins .vins-mini-t td:first-child{padding-left:0}
+  #paneVins .vins-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:10px;font-size:14px;color:var(--sx-muted)}
+  #paneVins .vins-crumb .sdx-link{max-width:300px;overflow:hidden;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
+  #paneVins .vins-crumb [aria-current]{color:var(--sx-ink);font-weight:700}
+  /* a heatmap cell: a tint of the card, never a solid block (38% at most: the ink reads 4.5:1 or better, light and dark) */
+  #paneVins .vins-heatbox .vins-table th,#paneVins .vins-heatbox .vins-table td{padding-left:6px;padding-right:6px;font-size:12.5px}
+  #paneVins .vins-hc{--tint:var(--vins-cy);background:color-mix(in srgb,var(--tint) var(--h,0%),var(--sx-card));color:var(--sx-ink)}
+  #paneVins .vins-hc.up{--tint:var(--sx-up)} #paneVins .vins-hc.dn{--tint:var(--sx-down)}
+  #paneVins .vins-addz{background:var(--sx-up-bg);color:var(--sx-up);font-weight:700}
+  #paneVins .vins-scale{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:var(--sx-muted)}
+  #paneVins .vins-scale i{--tint:var(--vins-cy);width:16px;height:12px;border-radius:3px;background:color-mix(in srgb,var(--tint) var(--h),var(--sx-card));box-shadow:inset 0 0 0 1px var(--sx-line)}
+  #paneVins .vins-scale i.up{--tint:var(--sx-up)} #paneVins .vins-scale i.dn{--tint:var(--sx-down)}
+  /* the Breakdown: beside the table when there is room, else over the page on the right */
+  #paneVins .vins-break:not(.is-over){position:sticky;top:calc(var(--sdx-top,60px) + var(--vins-bar,96px) + 12px);max-height:calc(100vh - var(--sdx-top,60px) - var(--vins-bar,96px) - 24px);overflow:auto}
+  #paneVins .vins-break.is-over{position:fixed;z-index:30;top:calc(var(--sdx-top,60px) + var(--vins-bar,96px) + 12px);right:16px;width:min(320px,calc(100vw - 32px));max-height:calc(100vh - var(--sdx-top,60px) - var(--vins-bar,96px) - 28px);overflow:auto;box-shadow:0 24px 60px color-mix(in srgb,var(--shade) 34%,transparent)}
+  #paneVins .vins-bk-n{font-size:16px;font-weight:700} #paneVins .vins-bk-v{margin-top:4px} #paneVins .vins-bk-v b{margin-right:4px;font-size:24px;letter-spacing:-.02em}
+  #paneVins .vins-bk-say{margin:10px 0 0;font-size:14px;line-height:1.45}
+  #paneVins .vins-bk-r{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:3px 8px;padding:5px 0;font-size:13px}
+  #paneVins .vins-bk-r .vins-bt{grid-column:1/-1;height:5px}
+  #paneVins .vins-bk-go{margin-top:12px;font-size:14px;font-weight:600}
+  /* stock: the status chips and the one bar */
+  #paneVins{--st-out:var(--sx-down);--st-crit:#e8590c;--st-low:#d99a06;--st-ok:var(--sx-up);--st-over:var(--vins-pu);--st-none:var(--sx-ly)}
+  #paneVins .s-out{--st:var(--st-out)} #paneVins .s-crit{--st:var(--st-crit)} #paneVins .s-low{--st:var(--st-low)} #paneVins .s-ok{--st:var(--st-ok)} #paneVins .s-over{--st:var(--st-over)} #paneVins .s-none{--st:var(--st-none)}
+  #paneVins .vins-stat{display:inline-block;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--st) 16%,var(--sx-card));color:color-mix(in srgb,var(--st) 55%,var(--sx-ink));font-size:12px;font-weight:600}
+  #paneVins .vins-sbar{display:flex;gap:2px;height:16px;border-radius:8px;overflow:hidden}
+  #paneVins .vins-sbar i{flex:1 1 0;min-width:3px;background:var(--st)} #paneVins .vins-k[class*=" s-"]{background:var(--st)}
+  #paneVins .vins-sleg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 14px;margin-top:12px}
+  #paneVins .vins-sleg button{display:flex;align-items:center;gap:4px;min-height:0;margin:0;padding:5px 8px;border:0;border-radius:10px;background:none;color:var(--sx-ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+  #paneVins .vins-sleg button b{margin-left:auto;font-variant-numeric:tabular-nums} #paneVins .vins-sleg button span{min-width:44px;color:var(--sx-muted);text-align:right;font-variant-numeric:tabular-nums}
+  #paneVins .vins-sleg button small{color:var(--sx-muted);font-size:11.5px;white-space:nowrap}
+  #paneVins .vins-sleg button:hover{background:var(--sx-chip)} #paneVins .vins-sleg button[aria-pressed="true"]{background:color-mix(in srgb,var(--vins-cy) 18%,var(--sx-card));box-shadow:inset 0 0 0 1px var(--vins-cy)}
+  /* compare: two bars per number */
+  #paneVins .vins-hh{display:grid;grid-template-columns:150px minmax(0,1fr) 84px;align-items:center;gap:6px 16px;padding:8px 0;border-top:1px solid var(--sx-line);font-size:14px}
+  #paneVins .vins-legend+.vins-hh{border-top:0}
+  #paneVins .vins-hh small{color:var(--sx-muted);font-size:12px} #paneVins .vins-hh>:last-child{justify-self:end}
+  #paneVins .vins-hh-b{display:grid;grid-template-columns:minmax(0,1fr) 78px;align-items:center;gap:10px;padding:2px 0} #paneVins .vins-hh-b b{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+  #paneVins .vins-sel{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:13px;color:var(--sx-muted)}
+  #paneVins .sdx-foot{margin-top:28px} #paneVins .sdx-foot .sdx-link{font-size:13px}
+  /* shared with Parent Performance: its jump row, a list drawn as a pill */
   :is(#paneVins, #panePlaudit) .vins-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
   :is(#paneVins, #panePlaudit) .vins-jump{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
   :is(#paneVins, #panePlaudit) .vins-jump-l{margin-right:4px;font-size:13px;color:var(--sx-faint)}
   :is(#paneVins, #panePlaudit) .vins-jump button{height:30px;margin:0;padding:0 12px;border:0;border-radius:999px;background:var(--sx-chip);color:var(--sx-ink);font-size:13px;font-weight:500;line-height:1;cursor:pointer;transition:background-color .2s,color .2s}
   :is(#paneVins, #panePlaudit) .vins-jump button:hover{background:var(--sx-blue-soft);color:var(--sx-blue)}
-  #paneVins .vins-filt{display:flex;flex-wrap:wrap;gap:8px}
   :is(#paneVins, #panePlaudit) .vins-pick{width:auto;max-width:220px;height:36px;min-height:0;margin:0;padding:0 12px;border:0;border-radius:999px;background-color:var(--sx-chip);color:var(--sx-ink);font:inherit;font-size:13px;font-weight:500;cursor:pointer;box-shadow:none}
-  #paneVins .vins-sel{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:13px;color:var(--sx-muted)}
-  /* a section: its cards one under the other, 20px apart (two side by side in .sdx-split) */
-  #paneVins .vins-body{position:relative;z-index:1;display:flex;flex-direction:column;gap:20px}
-  #paneVins .vins-ch-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 16px}
-  #paneVins .vins-ch-h .sdx-card-h{margin:0}
-  #paneVins .sdx-card-h small{font-size:14px;font-weight:500;letter-spacing:0;color:var(--sx-muted)}
-  #paneVins .vins-take{margin:16px 0 0;font-size:15px;line-height:1.5;color:var(--sx-muted)}
-  #paneVins .vins-take b{color:var(--sx-ink);font-weight:600}
-  #paneVins .vins-more-btn{display:inline-block;margin-top:12px;font-size:14px}
-  #paneVins .vins-small{margin:8px 0 0;font-size:13px;color:var(--sx-muted)}
-  #paneVins .sdx-foot .sdx-link{font-size:13px}
-  /* 1 — the action cards: a tone bar on the left, an icon and the label say what kind (never colour alone); they lift on hover */
-  #paneVins .vins-do{display:flex;flex-direction:column;gap:16px}
-  #paneVins .vins-do .vins-take{margin:0}
-  #paneVins .vins-cards{display:grid;grid-template-columns:repeat(var(--vins-cn,3),minmax(0,1fr));gap:16px}
-  #paneVins .vins-card{--tone:var(--sx-blue);position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--sx-card);border-radius:22px;box-shadow:var(--sx-shadow);
-    transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
-  #paneVins .vins-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--tone)}
-  #paneVins .vins-card:hover{transform:translateY(-3px)}
-  #paneVins .vins-card.vins-bad{--tone:var(--sx-down)} #paneVins .vins-card.vins-act{--tone:var(--vins-old)}
-  #paneVins .vins-card.vins-good{--tone:var(--sx-up)} #paneVins .vins-card.vins-info{--tone:var(--sx-blue)}
-  #paneVins .vins-card.on{box-shadow:0 0 0 2px var(--tone),var(--sx-shadow)}
-  #paneVins .vins-card-main{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;margin:0;padding:20px 22px 14px;background:none;border:0;border-radius:22px;
-    color:var(--sx-ink);font:inherit;text-align:left;cursor:pointer}
-  #paneVins .vins-card-l{font-size:13px;font-weight:700;color:var(--sx-muted)}
-  #paneVins .vins-card-h{font-size:17px;font-weight:700;line-height:1.3;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  #paneVins .vins-card-n{font-size:14px;color:var(--sx-muted);font-variant-numeric:tabular-nums}
-  #paneVins .vins-card-more{align-self:flex-start;margin:-4px 0 16px 22px;padding:0;border:0;background:none;color:var(--sx-blue);font-size:13px;font-weight:600;cursor:pointer}
-  #paneVins .vins-cards-none{font-size:15px}
-  #paneVins .vins-cards-none span{color:var(--sx-muted)}
-  #paneVins .vins-also{margin:0;font-size:14px;color:var(--sx-muted)}
-  #paneVins .vins-more-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
-  #paneVins .vins-more-h b{flex:1 1 auto;font-size:17px}
-  #paneVins .vins-more ol{margin:0;padding-left:22px;font-size:14px;line-height:1.6;max-height:360px;overflow:auto}
-  /* ✨ Insights */
-  #paneVins .vins-ai-btn{background:var(--sx-blue);color:var(--sx-on-blue);font-weight:600}
-  #paneVins .vins-ai-btn:disabled{cursor:progress}
-  #paneVins .vins-pts{margin:0;padding-left:22px;font-size:17px;line-height:1.5;color:var(--sx-ink)}
-  #paneVins .vins-pts li{margin:6px 0}
-  #paneVins .vins-ins-f{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:14px;font-size:13px;color:var(--sx-muted)}
-  /* 2 — the headline numbers: four in a row (two on a phone); "In view" under them when a filter is on */
-  #paneVins .vins-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
-  #paneVins .vins-kpi .sdx-kpi-s{min-height:0;margin-top:2px}
-  #paneVins .vins-kpi .sdx-kpi-v{font-size:clamp(28px,2.9vw,40px)}
-  #paneVins .vins-kpi-in{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding-top:20px;border-top:1px solid var(--sx-line)}
-  #paneVins .vins-kpi-in .sdx-kpi-v{margin:0;font-size:28px}
-  #paneVins .vi-pill.is-warn{background:var(--vins-warn-bg);color:var(--vins-warn)}
-  #paneVins .vins-kpi .vi-pill{white-space:normal}
-  /* ranked bars: thin, one hue, the data end rounded; the whole row is the hover and click target; they grow in (motion) */
-  #paneVins .vins-bars{display:flex;flex-direction:column;gap:2px}
-  #paneVins .vins-bar{display:grid;grid-template-columns:minmax(90px,34%) minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;margin:0;padding:7px 8px;background:none;border:0;border-radius:10px;
-    color:var(--sx-ink);font:inherit;font-size:14px;text-align:left;cursor:pointer;transition:background-color .15s}
-  #paneVins .vins-bar:hover{background:color-mix(in srgb,var(--sx-chip) 55%,transparent)}
-  #paneVins .vins-bar.on{background:var(--sx-blue-soft)}
-  #paneVins .vins-bl{display:flex;align-items:center;gap:8px;min-width:0}
-  #paneVins .vins-bl>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #paneVins .vins-sw{display:inline-block;flex:none;width:10px;height:10px;margin-right:6px;border-radius:50%;vertical-align:-1px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--shade) 18%,transparent)}
-  #paneVins .vins-bl .vins-sw{margin-right:0}
-  #paneVins .vins-bt{position:relative;height:10px;background:var(--sx-chip);border-radius:0 5px 5px 0;overflow:hidden}
-  #paneVins .vins-bt>i{display:block;height:100%;background:var(--sx-blue);border-radius:0 5px 5px 0;transform-origin:0 50%}
-  #paneVins .vins-bv{min-width:132px;font-size:14px;font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-  #paneVins .vins-ch{margin-left:6px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
-  #paneVins .vins-ch.up{color:var(--sx-up)} #paneVins .vins-ch.dn{color:var(--sx-down)}
-  /* share of sales vs share of ad spend: two dots on one line */
-  #paneVins .vins-dbt{position:relative;height:16px;background:linear-gradient(var(--sx-line),var(--sx-line)) center/100% 1px no-repeat}
-  #paneVins .vins-dbl{position:absolute;top:50%;height:2px;transform:translateY(-50%);background:var(--sx-faint)}
-  #paneVins .vins-dbl.bad{background:var(--sx-down)}
-  #paneVins .vins-dt{position:absolute;top:50%;width:11px;height:11px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px var(--sx-card)}
-  #paneVins .vins-dt.s{background:var(--sx-blue)} #paneVins .vins-dt.a{background:var(--vins-a)}
-  #paneVins .vins-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0 0 10px;font-size:13px;color:var(--sx-muted)}
-  #paneVins .vins-legend i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;vertical-align:-1px}
-  #paneVins .vins-k-s{background:var(--sx-blue)} #paneVins .vins-k-a{background:var(--vins-a)}
-  #paneVins .vins-legend i.vins-k-h1{border-radius:3px;background:color-mix(in srgb,var(--sx-blue) 15%,var(--sx-card))}
-  #paneVins .vins-legend i.vins-k-h2{border-radius:3px;background:color-mix(in srgb,var(--sx-blue) 88%,var(--sx-card))}
-  /* the trend: the line draws in (motion) */
-  #paneVins .vins-plot{overflow-x:auto}
-  #paneVins .vins-plot svg{display:block;max-width:none;touch-action:pan-y}
-  #paneVins .vins-plot text{font-size:11px;fill:var(--sx-muted);font-variant-numeric:tabular-nums}
-  #paneVins .vins-plot text.vins-xl-on{fill:var(--sx-ink);font-weight:700}
-  #paneVins .vins-gl{stroke:var(--sx-line)}
-  #paneVins .vins-ln{fill:none;stroke:var(--sx-blue);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
-  #paneVins .vins-ln-thin{stroke-dasharray:4 4}
-  #paneVins .vins-dot{fill:var(--sx-blue);stroke:var(--sx-card);stroke-width:2}
-  #paneVins .vins-dot-thin{fill:var(--sx-card);stroke:var(--sx-blue);stroke-width:1.5}
-  #paneVins .vins-band{fill:var(--sx-blue);opacity:.1}
-  #paneVins .vins-band2{fill:var(--sx-ink);opacity:.045}
-  #paneVins .vins-xh{stroke:var(--sx-faint);stroke-dasharray:3 3}
-  #paneVins .vins-hit{fill:transparent;cursor:crosshair}
-  /* the hover tip */
-  :is(#paneVins, #panePlaudit) .vins-tip{position:fixed;z-index:1000;max-width:300px;padding:9px 12px;background:var(--sx-card);color:var(--sx-ink);border:1px solid var(--sx-line);
-    border-radius:12px;box-shadow:var(--sx-shadow);font-size:13px;line-height:1.5;pointer-events:none;font-variant-numeric:tabular-nums}
-  /* the tables (Sales Dashboard's .sdx-tbl): each scrolls in its own box, the heading stays; a heading click sorts */
-  #paneVins .vins-tscroll{overflow:auto;max-height:560px}
-  #paneVins .vins-table thead th{position:sticky;top:0;z-index:1;background:var(--sx-card)}
-  #paneVins .vins-table td{font-variant-numeric:tabular-nums}
-  #paneVins .vins-th{margin:0;padding:0;border:0;background:none;color:var(--sx-muted);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
-  #paneVins .vins-th:hover{color:var(--sx-ink)}
-  #paneVins .vins-table tr[data-f]{cursor:pointer}
-  #paneVins .vins-table tbody tr:hover{background:color-mix(in srgb,var(--sx-chip) 55%,transparent)}
-  #paneVins .vins-table tr.on{background:var(--sx-blue-soft)}
-  #paneVins .vins-table .win{background:color-mix(in srgb,var(--sx-blue) 9%,transparent)}
-  #paneVins .vins-table .cmp{background:color-mix(in srgb,var(--sx-ink) 4%,transparent)}
-  #paneVins .vins-ptable tbody th{position:sticky;left:0;background:var(--sx-card);font-size:14px;font-weight:600;color:var(--sx-ink);border-bottom:1px solid var(--sx-line)}
-  #paneVins .vins-ptable tr.tot th,#paneVins .vins-ptable tr.tot td{font-weight:700;border-top:2px solid var(--sx-line)}
-  /* colour × size: one hue, darker = more sales */
-  #paneVins .vins-heat{width:auto;border-collapse:separate;border-spacing:3px;font-size:13px;font-variant-numeric:tabular-nums}
-  #paneVins .vins-heat th{padding:4px 6px;font-weight:600;color:var(--sx-muted);text-align:left;white-space:nowrap}
-  #paneVins .vins-hc{min-width:64px;padding:8px 4px;text-align:center;border-radius:8px;color:var(--sx-ink);background:color-mix(in srgb,var(--sx-heat) var(--h,0%),var(--sx-card));cursor:pointer}
-  #paneVins .vins-hc.dark{color:var(--sx-ink)}   /* the scale ends at --sx-heat, where the ink still reads 4.5:1 */
-  #paneVins .vins-hc.zero{background:color-mix(in srgb,var(--sx-chip) 70%,var(--sx-card));color:var(--sx-faint);cursor:default}
-  #paneVins .vins-hc.gap{background:transparent;border:1px dashed var(--sx-line);color:var(--sx-faint);cursor:default}
-  #paneVins .vins-hc.add{background:var(--sx-up-bg);color:var(--sx-up);border:1px dashed var(--sx-up);font-weight:700;cursor:default}
-  /* data checks: open, the last section */
-  #paneVins .vins-checks ul{margin:0;padding:0;list-style:none}
-  #paneVins .vins-checks li{margin:0;padding:10px 0;border-top:1px solid var(--sx-line);font-size:15px;line-height:1.5}
-  #paneVins .vins-checks li:first-child{border-top:0}
-  #paneVins .vins-checks li .vi-pill{margin-right:6px}
+  #paneVins .vins-pick{height:32px;padding-right:28px}
   /* the first load */
   :is(#paneVins, #panePlaudit) .vins-skel-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:16px}
   :is(#paneVins, #panePlaudit) .vins-skel i,#paneVins .vins-skel-big{display:block;height:84px;border-radius:16px;
     background:linear-gradient(90deg,var(--sx-chip),color-mix(in srgb,var(--sx-chip) 40%,var(--sx-card)),var(--sx-chip));background-size:200% 100%;animation:vinsShim 1.3s linear infinite}
-  #paneVins .vins-skel-big{height:200px}
+  #paneVins .vins-skel-big{height:340px}
   @keyframes vinsShim{from{background-position:200% 0}to{background-position:0 0}}
-  @media (max-width:900px){ #paneVins .vins-cards{grid-template-columns:repeat(2,minmax(0,1fr))} #paneVins .vins-kpis{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  @media (max-width:1100px){ #paneVins .vins-grid{grid-template-columns:176px minmax(0,1fr);gap:16px} #paneVins .vins-cards{grid-template-columns:repeat(2,minmax(0,1fr))} #paneVins .vins-kpis{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  /* narrower than a small laptop: the bar wraps; a phone: the menu is a row of pills at the top and the bar scrolls away with the page */
+  @media (max-width:1100px){ #paneVins :is(.vins-r1,.vins-r2){flex-wrap:wrap} #paneVins .vins-r1 .vins-dd,#paneVins .vins-find{margin-left:0} }
   @media (max-width:760px){
+    #paneVins .vins-grid{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:12px}
+    #paneVins .vins-side{top:var(--sdx-top,60px);z-index:19;max-height:none;overflow:visible}
+    #paneVins .vins-menu{display:flex;gap:4px;padding:6px;overflow-x:auto;scrollbar-width:none}
+    #paneVins .vins-mcap,#paneVins .vins-read{display:none}
+    #paneVins .vins-m{flex:none;width:auto;margin:0}
     #paneVins .vins-cards{grid-template-columns:minmax(0,1fr)}
-    #paneVins .vins-kpi:nth-child(odd):last-child{grid-column:1/-1}
-    #paneVins .vins-bar{grid-template-columns:minmax(80px,38%) minmax(0,1fr) auto;gap:8px}
-    #paneVins .vins-bv{min-width:96px}
-    #paneVins .vins-stale{text-align:left}
-    #paneVins .vins-pts{font-size:16px}
+    #paneVins .vins-kpi{padding:12px}
+    #paneVins .vins-hh{grid-template-columns:minmax(0,1fr) auto} #paneVins .vins-hh>div{grid-column:1/-1;grid-row:2}
+    #paneVins .vins-table .vins-first,#paneVins .vins-table .vins-first.wide{width:130px;min-width:110px;max-width:140px}
+    #paneVins .vins-break.is-over{top:auto;bottom:12px;max-height:70vh}
     :is(#paneVins, #panePlaudit) .vins-nav{flex-direction:column;align-items:stretch}
-    /* the bar is four rows on a phone: it scrolls away with the page instead of covering a quarter of the screen */
+    /* the bar is several rows on a phone: it scrolls away with the page instead of covering a quarter of the screen */
     :is(#paneVins, #panePlaudit) .sdx-bar{position:relative;top:auto}
   }
   @media (prefers-reduced-motion:reduce){ :is(#paneVins, #panePlaudit) .vins-skel i,#paneVins .vins-skel-big{animation:none} #paneVins .vins-card{transition:none} #paneVins .vins-card:hover{transform:none} }
@@ -9202,7 +9309,9 @@
     #panePlaudit .sdx-seg button{padding:0 4px}
     #panePlaudit:not(.is-wbw) .plr-acts .sdx-btn{padding:0 10px}
     #panePlaudit:not(.is-wbw) .plr-acts .sdx-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-    #panePlaudit.is-wbw :is(#plType,#plCat,#plwM){max-width:128px}
+    #panePlaudit.is-wbw .sdx-seg button{padding:0 3px;font-size:12px}
+    #panePlaudit.is-wbw .vins-pick{max-width:118px;font-size:12px}
+    #panePlaudit.is-wbw #plPick{max-width:124px}
   }
   /* the message (loading, an error, "Downloaded …"): a small note hanging from the bar, so it is seen wherever the page is scrolled to and
      moves nothing */
@@ -9335,10 +9444,16 @@
 
   /* ---- WEEK BY WEEK: soft tints on transparent cells (never a solid fill), stronger only from twice the threshold ---- */
   .plw-t .plr-prod{width:320px;min-width:320px;max-width:320px}
-  .plw-t td.plw-c,.plw-t th.plw-p{min-width:84px}
+  /* one width for every period (plr-wbw.js plwFit: a whole number of columns between the Avg and the right edge), and sideways scrolling
+     that stops on a column's edge: no column is left half under the Avg */
+  .plw-t th.plw-p{min-width:max(84px,var(--plw-cw,0px));scroll-snap-align:start}
+  #panePlaudit .plw-wrap{scroll-snap-type:x mandatory;scroll-padding-left:var(--plw-pin,0px)}
   .plw-t tr.plr-grp th.plw-band{text-align:center;letter-spacing:.04em}
   .plw-t tr.plr-grp th.plw-b0,.plw-t tr.plr-hd th.plw-b0{background:color-mix(in srgb,var(--sx-blue) 3%,var(--sx-card))}
   .plw-t th.plw-ev,.plw-t td.plw-ev{min-width:58px;max-width:76px;padding-left:6px;padding-right:6px;font-size:12px}
+  .plw-t :is(th,td).plw-evthin{width:24px;min-width:24px;max-width:24px;padding:0;cursor:help}
+  .plw-evm{display:block;width:4px;height:26px;margin:0 auto 6px;border-radius:999px;background:color-mix(in srgb,var(--act) 60%,transparent)}
+  .plw-t td.plw-evthin{background-image:linear-gradient(color-mix(in srgb,var(--act) 26%,transparent),color-mix(in srgb,var(--act) 26%,transparent));background-size:2px 100%;background-position:center;background-repeat:no-repeat}
   .plw-evt{display:inline-block;margin:0 4px 7px;padding:2px 6px;border-radius:8px;background:color-mix(in srgb,var(--act) 14%,transparent);color:var(--warn-ink);font-size:10.5px;font-weight:600;line-height:1.25;white-space:normal;text-align:center}
   .plw-t td.plw-avg,.plw-t th.plw-avg{font-weight:600}
   .plw-t .plw-avg,.plw-t th.plw-avgh{position:sticky;left:var(--plw-pw,320px);z-index:2}
@@ -9348,20 +9463,39 @@
   .plw-pt{cursor:default}
   .plr-t td.plw-up{background-color:color-mix(in srgb,var(--sx-up) 12%,transparent);color:var(--sx-up)}
   .plr-t td.plw-dn{background-color:color-mix(in srgb,var(--sx-down) 12%,transparent);color:var(--sx-down)}
-  .plr-t td.plw-up.plw-x2{background-color:color-mix(in srgb,var(--sx-up) 18%,transparent);font-weight:600}
-  .plr-t td.plw-dn.plw-x2{background-color:color-mix(in srgb,var(--sx-down) 18%,transparent);font-weight:600}
+  .plr-t td.plw-up.plw-x2{background-color:color-mix(in srgb,var(--sx-up) 22%,transparent);font-weight:600}
+  .plr-t td.plw-dn.plw-x2{background-color:color-mix(in srgb,var(--sx-down) 22%,transparent);font-weight:600}
   .plr-t tr:is(.plr-row,.plr-kid):hover > td.plw-up{background-color:color-mix(in srgb,var(--sx-up) 18%,transparent)}
   .plr-t tr:is(.plr-row,.plr-kid):hover > td.plw-dn{background-color:color-mix(in srgb,var(--sx-down) 18%,transparent)}
+  .plr-t tr:is(.plr-row,.plr-kid):hover > td.plw-up.plw-x2{background-color:color-mix(in srgb,var(--sx-up) 28%,transparent)}
+  .plr-t tr:is(.plr-row,.plr-kid):hover > td.plw-dn.plw-x2{background-color:color-mix(in srgb,var(--sx-down) 28%,transparent)}
+  /* the change under the value: the cell's colour from the threshold, grey under it; Compact hides it */
+  .plw-ch{display:block;font-size:11px;font-weight:500;line-height:1.25;color:var(--sx-muted)}
+  :is(.plw-up,.plw-dn) > .plw-ch{color:inherit}
+  #panePlaudit[data-density="compact"] .plw-ch{display:none}
   .plw-t tr.plw-row > *{border-bottom-color:transparent}
   .plw-t tr.plw-tacos > *{padding-top:0;padding-bottom:7px;font-size:11px;font-style:italic;font-weight:400;color:var(--sx-muted)}
   .plw-t tr.plw-tacos th.plr-prod{padding-left:calc(24px + var(--plr-pic,54px))}
-  .plw-t tr.plw-tacos > td{background-color:transparent}
+  /* only its text takes a colour, never the cell (from twice the threshold neither) */
+  .plw-t tr.plw-tacos > td.plw-c{background-color:transparent;font-weight:400}
   .plw-t tr.plw-tacos > td.plw-avg{background-color:var(--sx-card)}
   .plw-t tr.plw-tacos > td.plw-up{color:var(--sx-up)} .plw-t tr.plw-tacos > td.plw-dn{color:var(--sx-down)}
+  /* the TOTAL and its TACoS line stay under the heads: solid behind (the rows pass under them), the tints mixed with the card */
+  .plw-t tr.plw-tot > :is(th,td){border-bottom-color:transparent}
+  .plw-t tr.plw-tot > td.plw-up{background-color:color-mix(in srgb,var(--sx-up) 12%,var(--sx-card))}
+  .plw-t tr.plw-tot > td.plw-dn{background-color:color-mix(in srgb,var(--sx-down) 12%,var(--sx-card))}
+  .plw-t tr.plw-tot > td.plw-up.plw-x2{background-color:color-mix(in srgb,var(--sx-up) 22%,var(--sx-card))}
+  .plw-t tr.plw-tot > td.plw-dn.plw-x2{background-color:color-mix(in srgb,var(--sx-down) 22%,var(--sx-card))}
+  .plw-t tr.plw-tott > *{position:sticky;top:var(--plr-h3,0px);z-index:3;border-bottom-color:var(--sx-line)}
+  .plw-t tr.plw-tott > :is(th.plr-prod,td.plw-c,td.plw-avg){background-color:color-mix(in srgb,var(--sx-blue) 5%,var(--sx-card))}
+  .plw-t tr.plw-tott th.plr-prod{padding-left:24px}
+  .plw-t tr:is(.plw-tot,.plw-tott) > :is(th.plr-prod,td.plw-avg){z-index:4}
   .plw-deals{display:inline-flex;gap:2px;margin-left:5px;vertical-align:middle}
   .plw-deal{display:inline-block;padding:0 5px;border-radius:999px;background:var(--sx-blue-soft);color:var(--sx-blue);font-size:10px;font-weight:700;font-style:normal;line-height:15px}
   .plw-mark{display:inline-block;width:auto;min-height:0;height:auto;margin:0 0 0 4px;padding:0 2px;border:0;background:transparent;color:var(--sx-blue);font-size:10px;line-height:1;cursor:pointer;box-shadow:none;vertical-align:middle}
+  #panePlaudit #plwLegend{margin:0 0 10px;font-size:12.5px}
   #plwLegend :is(.plw-kup,.plw-kdn){padding:1px 7px;border-radius:999px;font-weight:600}
+  .plw-nodeal{margin-left:10px}
   #plwLegend .plw-kup{background:color-mix(in srgb,var(--sx-up) 12%,transparent);color:var(--sx-up)}
   #plwLegend .plw-kdn{background:color-mix(in srgb,var(--sx-down) 12%,transparent);color:var(--sx-down)}
   .plw-tipb b{font-weight:600}
@@ -9442,7 +9576,7 @@
     .plr-th{max-width:104px;padding:6px 9px}
     /* on a phone only Product stays pinned: Avg scrolls with the weeks */
     .plw-t .plw-avg,.plw-t th.plw-avgh{position:static}
-    .plw-t thead th.plw-avg,.plw-t thead th.plw-avgh{position:sticky;left:auto;z-index:3}
+    .plw-t thead :is(th.plw-avg,th.plw-avgh,td.plw-avg){position:sticky;left:auto;z-index:3}
     .plr-wrap.is-side .plw-t .plr-prod{box-shadow:10px 0 14px -10px color-mix(in srgb,var(--shade) 26%,transparent)}
     .plr-pop{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:70vh}
     .plr-fs{grid-template-columns:1fr}

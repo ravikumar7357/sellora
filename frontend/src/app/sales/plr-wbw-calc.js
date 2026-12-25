@@ -7,6 +7,7 @@
  *                                             metric, number of periods, threshold and comparison is read from it (no new request)
  *   wbwPeriods(D, g, key, n)                  the n periods shown, oldest first, ending at key (the latest complete one by default)
  *   wbwRow(cube, ref, P, metric, o)           one row's cells: value, colour against the comparison, the reason when "—"; and its Avg
+ *   wbwTotalRef(cube, fams)                   the TOTAL of some parents (those the filters left), as one row for wbwRow / wbwEventCell
  *   wbwVal(metric, acc)                       one metric from summed figures (a period, an average, an event, a whole brand)
  *   wbwColour(v, base, t, cost)               '' | 'up' | 'dn': green / red at ±t %, reversed for a cost (Ad spend, ACoS, TACoS, CPC)
  *   wbwEvents(P, list)                        the sale events inside the periods shown, each after its period
@@ -88,12 +89,23 @@ function wbwCube(D, g, brands, parentOf, health) {
   for (let p = 0; p < P; p++) T[p] = br.reduce((t, b) => t + bv[b][p * NF + 4], 0);
   return { D, g, G, P, NF, brands: br, iv, fv, bv, T, fams, pos: new Map(G.keys.map((k, p) => [k, p])) };
 }
-// One row's nine figures at period p (a view, not a copy): ref = { fam: j } or { item: i }
+// One row's nine figures at period p (a view, not a copy): ref = { fam: j }, { item: i } or wbwTotalRef's { tot }
 function wbwVec(cube, ref, p) {
   if (p < 0 || (ref.item != null && ref.item < 0)) return null;
+  if (ref.tot) return ref.tot.v.subarray(p * cube.NF, (p + 1) * cube.NF);
   const NF = cube.NF, o = ((ref.fam != null ? ref.fam : ref.item) * cube.P + p) * NF;
   return (ref.fam != null ? cube.fv : cube.iv).subarray(o, o + NF);
 }
+/** The TOTAL of some parents: their figures added up period by period. Its ad figures and sessions are known only where every brand among
+ *  them holds them (never a sum with a part missing). */
+function wbwTotalRef(cube, fams) {
+  const n = cube.P * cube.NF, v = new Float64Array(n);
+  fams.forEach(x => { const o = x.j * n; for (let q = 0; q < n; q++) v[q] += cube.fv[o + q]; });
+  return { tot: { v, brands: [...new Set(fams.map(x => x.brand))], items: fams.flatMap(x => x.kids.map(c => c.item).filter(i => i >= 0)) } };
+}
+// The brands a row's figures come from, and whether it is a size (only a size has a share of its parent's ad spend)
+const wbwRefBrands = (cube, ref) => (ref.tot ? ref.tot.brands : [cube.fams[ref.fam != null ? ref.fam : ref.famJ].brand]);
+const wbwIsKid = ref => ref.item != null;
 const wbwAdOk = (cube, b, p) => !!(p >= 0 && cube.G.adBy[b] && cube.G.adBy[b][p]);
 const wbwSsOk = (cube, b, p) => !!(p >= 0 && cube.G.sessBy[b] && cube.G.sessBy[b][p]);
 // Is the brand choice's ad spend known at p (every brand)?
@@ -187,25 +199,26 @@ function wbwWhy(k, o) {
 }
 
 /* ---------- one row: its cells, its Avg, its colours ---------- */
-/** ref: { fam: j } (a parent) or { item: i, famJ: j } (a size). P: wbwPeriods. o: { cmp, t, adWait(b, key) }.
+/** ref: { fam: j } (a parent), { item: i, famJ: j } (a size) or wbwTotalRef (the TOTAL). P: wbwPeriods. o: { cmp, t, adWait(b, key) }.
  *  → { cells: [{ v, cls, why, base }], avg: { v, why } } */
 function wbwRow(cube, ref, P, k, o) {
-  const opt = o || {}, m = wbwMetric(k), fam = cube.fams[ref.fam != null ? ref.fam : ref.famJ], b = fam.brand;
-  const kidOnly = m.kidOnly && ref.fam != null;
-  const parVec = p => wbwVec(cube, { fam: fam.j }, p);
+  const opt = o || {}, m = wbwMetric(k), bs = wbwRefBrands(cube, ref);
+  const kidOnly = m.kidOnly && !wbwIsKid(ref);
+  const parVec = p => (wbwIsKid(ref) ? wbwVec(cube, { fam: ref.famJ }, p) : wbwVec(cube, ref, p));
+  const adOk = p => bs.every(b => wbwAdOk(cube, b, p)), ssOk = p => bs.every(b => wbwSsOk(cube, b, p));
   const accOf = keys => {
     const a = wbwAcc();
     keys.forEach(key => {
       const p = cube.pos.has(key) ? cube.pos.get(key) : -1, v = wbwVec(cube, ref, p);
       if (!v) return;
       const pv = parVec(p);
-      wbwAdd(a, v, wbwAdOk(cube, b, p), wbwSsOk(cube, b, p), wbwTOk(cube, p) ? cube.T[p] : null, pv ? pv[4] : 0);
+      wbwAdd(a, v, adOk(p), ssOk(p), wbwTOk(cube, p) ? cube.T[p] : null, pv ? pv[4] : 0);
     });
     return a;
   };
-  const wait = key => !!(opt.adWait && opt.adWait(b, key));
+  const wait = key => !!(opt.adWait && bs.some(b => opt.adWait(b, key)));
   const cells = P.keys.map((key, j) => {
-    const p = P.pos[j], ad = wbwAdOk(cube, b, p), ss = wbwSsOk(cube, b, p);
+    const p = P.pos[j], ad = adOk(p), ss = ssOk(p);
     if (kidOnly) return { v: null, cls: '', why: wbwWhy(k, { g: cube.g, kidOnly: true }) };
     const a = accOf([key]), v = wbwVal(k, a);
     const cell = { v, cls: '', why: '' };
@@ -250,14 +263,16 @@ function wbwEventSum(D, X, cube, e) {
 }
 /** One row's figure over an event's days → { v, why }. */
 function wbwEventCell(cube, ref, k, es) {
-  const m = wbwMetric(k), fam = cube.fams[ref.fam != null ? ref.fam : ref.famJ];
+  const m = wbwMetric(k), kid = wbwIsKid(ref), bs = wbwRefBrands(cube, ref);
   if (!es.ok) return { v: null, why: es.why };
-  if (m.kidOnly && ref.fam != null) return { v: null, why: wbwWhy(k, { g: cube.g, kidOnly: true }) };
-  const items = ref.fam != null ? fam.kids.map(x => x.item).filter(i => i >= 0) : [ref.item];
-  const v = new Float64Array(PLR_NF), par = new Float64Array(PLR_NF);
+  if (m.kidOnly && !kid) return { v: null, why: wbwWhy(k, { g: cube.g, kidOnly: true }) };
+  const famItems = j => cube.fams[j].kids.map(x => x.item).filter(i => i >= 0);
+  const items = ref.tot ? ref.tot.items : kid ? [ref.item] : famItems(ref.fam);
+  const v = new Float64Array(PLR_NF);
+  let par = 0;
   items.forEach(i => { const c = es.sum.by.get(i); if (c) for (let q = 0; q < PLR_NF; q++) v[q] += c[q]; });
-  fam.kids.forEach(x => { const c = x.item >= 0 && es.sum.by.get(x.item); if (c) par[4] += c[4]; });
-  const ad = !!es.sum.ad[fam.brand], a = wbwAdd(wbwAcc(), v, ad, false, es.tOk ? es.T : null, par[4]);
+  if (kid) famItems(ref.famJ).forEach(i => { const c = es.sum.by.get(i); if (c) par += c[4]; });
+  const ad = bs.every(b => es.sum.ad[b]), a = wbwAdd(wbwAcc(), v, ad, false, es.tOk ? es.T : null, par);
   const val = wbwVal(k, a);
   return { v: val, why: val != null ? '' : m.fam === 'ad' && !ad ? es.adWhy || 'No ad figures for these days.' : m.fam === 'sess' ? es.sessWhy : wbwWhy(k, { g: 'day', ad, ss: false, tOk: es.tOk }) };
 }

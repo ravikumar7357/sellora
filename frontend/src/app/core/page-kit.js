@@ -303,9 +303,17 @@ const pkAddr = tab => (typeof tabAddr === 'function' ? tabAddr(tab) : tab);
 function pkHashGet(tab) {
   try {
     const h = String(location.hash || '').slice(1), i = h.indexOf('?'), at = i < 0 ? '' : decodeURIComponent(h.slice(0, i));
-    if (i < 0 || (at !== tab && at !== pkAddr(tab))) return {};
+    const scr = at.split('/')[0];                          // #vins/colour?… : the screen, then its open section (pkHashPart)
+    if (i < 0 || (scr !== tab && scr !== pkAddr(tab))) return {};
     return Object.fromEntries(new URLSearchParams(h.slice(i + 1)));
   } catch (e) { return {}; }
+}
+// The open section a page names after a slash (#vins/colour → 'colour'); '' when the address has none, or is another screen's.
+function pkHashPart(tab) {
+  try {
+    const [scr, part] = decodeURIComponent(String(location.hash || '').slice(1).split('?')[0]).split('/');
+    return scr === tab || scr === pkAddr(tab) ? part || '' : '';
+  } catch (e) { return ''; }
 }
 function pkHashSet(tab, o) {
   try {
@@ -321,12 +329,12 @@ function pkHashSet(tab, o) {
 
 // The same address as a link's href (UI 4, 17 Dec 2026: links between pages are real links): pkHref('st', { brand: 'SP', win: 30 })
 // → '#st?brand=SP&win=30', written exactly as pkHashSet writes it, so the page opened from it in a new tab reads its filters back.
-function pkHref(tab, o) {
+function pkHref(tab, o, part) {
   const kv = Object.entries(o || {}).filter(([, v]) => v != null && v !== '' && v !== false).map(([k, v]) => [k, String(v)]);
   /* the same text pkHashSet writes; a bare test sandbox without URLSearchParams gets the plain encoding */
   const q = typeof URLSearchParams === 'function' ? new URLSearchParams(kv).toString()
     : kv.map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v).replace(/%20/g, '+')).join('&');
-  return '#' + pkAddr(tab) + (q ? '?' + q : '');
+  return '#' + pkAddr(tab) + (part ? '/' + encodeURIComponent(part) : '') + (q ? '?' + q : '');
 }
 
 /* A page's filters held in its own inputs and lists, map = { key: element id }: read as { key: value }, and set back — only
@@ -1238,6 +1246,24 @@ function pkExportBook(spec) {
 function pkSheet(name, cols, list) {
   return { name, cols: cols.map(c => ({ h: c[0], t: c[1] || 'text' })),
     rows: (list || []).map((x, i) => cols.map(c => { const v = c[2](x, i); return v === undefined || v === '' ? null : v; })) };
+}
+/* A list as a CSV file for a spreadsheet: pkSheet's columns, a heading row, then every row (UTF-8 with its mark, so Excel reads the names
+ * right). A figure nobody has is an empty cell. Text that a spreadsheet would run as a formula gets a leading '. → the text saved */
+function pkCsvText(cols, list) {
+  const cell = v => {
+    if (v == null || (typeof v === 'number' && !isFinite(v))) return '';
+    const s = typeof v === 'number' ? String(Math.round(v * 100) / 100) : /^[=+@\t]|^-(?!\d)/.test(String(v)) ? "'" + v : String(v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const sh = pkSheet('', cols, list);
+  return [sh.cols.map(c => cell(c.h))].concat(sh.rows.map(r => r.map(cell))).map(r => r.join(',')).join('\r\n');
+}
+function pkCsvSave(name, cols, list) {
+  const text = '\uFEFF' + pkCsvText(cols, list), url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8;' })), a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return text;
 }
 // A product's parent ASIN from whichever cache knows it (Search Term Analysis's adGroup cache, PPC & Organic's weekly rows);
 // '' for a stand-alone listing or when none knows it.

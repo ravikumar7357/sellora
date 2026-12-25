@@ -41,7 +41,7 @@ the copy as the base, only when it is in step (used once, on 16 Dec 2026, right 
 
 | Screen | Files | Tests |
 |---|---|---|
-| Sales → 1 · Overview → **Variation Insights** (16 Dec 2026). Reads only, saves nothing: the backend's caches, the catalogue, the stock record and Sales Dashboard's own figures; the only POST is the ✨ Ask AI click (`ai:variation_insight`) | `src/app/sales/variation-calc.js` (the maths, no page), `variation-data.js` (the reads), `variation-insights.js` (the screen), `variation-motion.js` (its motion); `#paneVins` in `index.html`; the `VARIATION INSIGHTS` block in `styles.css` (before the page kit's block), and Sales Dashboard's own `sdx` block, which it shares | `tests/sellora-variation-insights-test.js` (the maths), `tests/sellora-variation-chrome-test.js` (real clicks), with its helper `tests/sellora-variation-harness.js` |
+| Sales → 1 · Overview → **Variation Insights** (16 Dec 2026; the command centre, one section at a time, 25 Dec 2026: see below). Reads only, saves nothing: the backend's caches, the catalogue, the stock record and Sales Dashboard's own figures; the only POST is the ✨ Ask AI click (`ai:variation_insight`) | `src/app/sales/variation-calc.js` and `variation-range.js` (the maths, no page), `variation-data.js` (the reads), `variation-sections.js` (the nine sections), `variation-insights.js` (the bar, the menu, every click), `variation-motion.js` (its motion); `#paneVins` in `index.html`; the `VARIATION INSIGHTS` block in `styles.css` (before the page kit's block), and Sales Dashboard's own `sdx` block, which it shares | `tests/sellora-variation-insights-test.js` and `sellora-vins-range-test.js` (the maths), `tests/sellora-variation-chrome-test.js`, `sellora-variation-sections-chrome-test.js` and `sellora-variation-states-chrome-test.js` (real clicks), with their helpers `tests/sellora-variation-harness.js` and `sellora-variation-fixture.js` |
 | Advertising › Optimise → **Campaigns** (17 Dec 2026). Reads only, saves nothing: Search Term Analysis's shared load (no second read) and the `adPortfolios` cache; a drill-down Portfolio → Campaign → Ad group → Target → Search term, the level in the address (`#camp?brand=&win=&pf=&cp=&ag=&tg=`), each level's total = the row above, the next step read from Search Term Analysis with a link to it | `src/app/ads/campaigns-calc.js` (the maths, no page), `src/app/ads/campaigns.js` (the screen); `#paneCamp` in `index.html`; the `CAMPAIGNS (UI 5…)` block at the end of `styles.css`; `PAGES.camp` in `runtime/ppc-layout.js` | `tests/sellora-campaigns-test.js` (maths and page), `tests/sellora-campaigns-chrome-test.js` (real clicks, four levels down and back), with its helper `tests/sellora-campaigns-harness.js` |
 | Advertising › Optimise → **Budgets** (23 Dec 2026), and the Overview's **Out of budget** card. Ad spend of the month against a monthly plan typed on the page (one figure a brand; saved in `adsSettings/budget_SP` and `budget_CPC`, the only thing it saves), what the month will come to, and the running Sponsored Products campaigns with their daily budget, spend a day and share used. Out of budget is Placement's rule (`PLX.BUDGET_USE`: 90% or more). Reads the Overview's store, `adEntities`, and `adBudgets` (the backend's nightly save) or, until that runs, `tgtRecent`, which the Overview has read already. Address: `#budgets?brand=&show=out&q=&sort=` | `src/app/ads/budgets-calc.js` (the maths, no page), `src/app/ads/budgets.js` (the page and the card); `#paneBudgets` and `#tOob` in `index.html`; section 14 of `runtime/ppc-layout.css`; `PAGES.budgets` in `runtime/ppc-layout.js` | `tests/sellora-budgets-test.js` (the maths), `tests/sellora-budgets-chrome-test.js` (real clicks, the plan saved and refused, light, dark and narrow), over `tests/sellora-ads-harness.js` |
 | Advertising › Optimise → **Campaign builder** (23 Dec 2026, PR 20: the plan's "First: launch best words"). **Words**: every search term with an order in one of Find, Test, Win or Own brand, and the ones **Ready to launch** (3 orders, 10 clicks, ACoS at or under the target, in season, no exact keyword running in the brand). **Build**: one product, its sizes, the target ACoS and the budget; it makes exact campaigns, a word with 10 or more orders in one of its own, the others in one together. Three checks before anything leaves: 30 days of stock, every size for sale, no word in two places. **Send to review** saves one item (kind `launch`) in the shared list, `adsActions`; **Download bulk file** (admins and the Apply right) writes new campaigns for the Ads console, paused unless the person says otherwise. Nothing goes to Amazon from the page. Reads Search Term Analysis's shared load; the Build tab also the listing cache, the titles and the stock. Address: `#cbuild?brand=&win=&tab=build&p=&box=&q=&in=&min=&sort=` | `src/app/ads/builder-calc.js` (the maths, no page), `src/app/ads/launch-file.js` (the rows of a launch and its place in the review list, no page), `src/app/ads/builder.js` (the page); the review list's own code in `src/app/ads/search-terms.js`; `#paneCbuild` in `index.html`; section 17 of `runtime/ppc-layout.css`; `PAGES.cbuild` in `runtime/ppc-layout.js` | `tests/ads-builder-test.js` (the rules, the file, the review list), `tests/sellora-ads-builder-chrome-test.js` (real clicks, light, dark and narrow), over `tests/sellora-ads-harness.js` |
@@ -60,18 +60,23 @@ reached (it stops if the switch is still in the page). Without Chrome it says SK
 `CHROME` (or `CHROME_BIN`) names a browser that is not in the usual place; `VINS_SHOTS` names a folder for its
 screenshots (else a temp folder). Both are for test runs only, not droplet settings.
 
-**The look (Story view, 16 Dec 2026):** Variation Insights wears Sales Dashboard's own look: the `sdx` rules in
-`styles.css` are written `:is(#paneSales, #paneVins)` (same weight as `#paneSales`, so Sales Dashboard is unchanged), and
-`variation-motion.js` makes the same motion from `sales-charts.js`'s own helpers (`sdcLoadMotion`, `sdcWords`, …) without
-touching that file: title words rising, cards sliding in, the slow drift, the background lines and dots, smooth
-scrolling, plus numbers counting up and bars and the trend line drawing in. The motion libraries come from jsDelivr, as for
-Sales Dashboard; the Chrome test blocks every outside address, so it checks the path where they never load: nothing may
-stay hidden. One long page, every section open (What to do now → Overview → Colours → Sizes → Categories → Products →
-Stock → Period table → Data checks), a jump row at the top, long lists show 10 then "Show more". No "Data as of" strip:
-"Last refreshed HH:MM" beside Refresh; a source older than 24 h (stock 36 h) or not read puts an orange dot on Refresh and
-one short line under the bar; a click on either lists every source. `sales-charts-test.js` (a copied file) reads the
-widened rules as `#paneSales` (one small, marked change). `eslint.config.js` now really lints `tests/sellora-*.js` (the old
-`frontend/tests/**` ignored the whole folder, so the `!` exception did nothing).
+**Variation Insights, the command centre (25 Dec 2026).** It wears Sales Dashboard's own look: the `sdx` rules in `styles.css` are written
+`:is(#paneSales, #paneVins, #panePlaudit)`, and `variation-motion.js` uses the same background helpers (`sdcLinePaths`, `sdcDotsRun`, `sdcEdgesOf`)
+and `core/reveal.js` (`rvCount`, `rvAnim`). No library is loaded for it.
+
+- **The page:** a header (Last refreshed, with every source and the data checks · row height · Refresh · Download Excel), a sticky bar of two rows
+  (brand, dates, compared with, change basis, metric; then the filters with their counts), a menu on the left (sticky; a row of pills on a phone)
+  and ONE section beside it. A switch draws from what is already read, no request.
+- **The address:** `#vins/<section>?b=&p=&from=&to=&c=&r=&m=&cat=&sub=…` (`pkHashPart`, `pkHref` in `core/page-kit.js`). The section, brand, dates,
+  comparison, basis, metric and row height are kept per person in the browser; the filters are in the address only.
+- **The dates:** `plrPick`, `plrRange` and `plrCmpRange` in `plr-calc.js`: any range put together from whole months, whole weeks and days. A month,
+  quarter or year still running is compared with the whole one before; anything else with as many days just before, or the same days last year.
+  The figures shown are totals; the **change** is at a daily rate (the default) or of the totals, and every table names it.
+- **What is read when:** opening the page reads the nightly caches, the catalogue, the stock and the ads per day. The monthly orders are read only when a section or
+  the dates need them (Sellora's own orders). Amazon's monthly ad reports are asked for only on a click ("Read monthly ads").
+- **"—" and why:** orders are known per brand, not per product; ads per product go back 45 days per day, about 13 whole weeks, and whole months for
+  about 95 days; sessions exist for whole weeks (26). Each "—" says its reason on hover.
+- **Out of date:** a source older than 24 h (stock 36 h) puts an orange dot on Refresh and one short line in the header; a click lists every source.
 
 ## No Shopify (19 Dec 2026, decided by Vansh — a deliberate change, not "translated")
 
@@ -150,7 +155,7 @@ column, figure and calculation is as it was. It uses Sales Dashboard's and Varia
   previous", Snapshot's Week with the 6-week average.
 - **Week by week:** soft tints, stronger from twice the threshold; a cell's tip gives the value, the one before, the change %,
   the deals and the changes.
-- Shared pieces added once: `rvCount` (`core/reveal.js`), `sdcEdgesOf` (`sales-charts.js`), `vinsTipPut` (`variation-insights.js`).
+- Shared pieces added once: `rvCount` (`core/reveal.js`), `sdcEdgesOf` (`sales-charts.js`), `vinsTipPut` (`variation-insights.js`), `pkCsvSave` (`core/page-kit.js`, a CSV from a sheet's columns).
 
 New Sellora owns this page, so this is a redesign on purpose, not a copy of Pricing-App. It reads only. The one thing it saves
 is the same as before: "Refresh stock & ranks" saves the fresh stock (`saveStockDoc`).

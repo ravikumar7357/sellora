@@ -55,7 +55,7 @@ const SECONDS = {
   'sellora-ads-builder-links-chrome-test.js': 130, 'sellora-ads-builder-open-chrome-test.js': 140, 'ads-builder-links-test.js': 3,
   'sellora-ads-today-chrome-test.js': 45, 'sellora-ads-first-chrome-test.js': 120, 'ads-today-test.js': 2, 'sellora-ads-two-cards-chrome-test.js': 45, 'sellora-ads-two-cards-test.js': 1,
   'sellora-sidebar-chrome-test.js': 179, 'sellora-dark-chrome-test.js': 121, 'sellora-ads-controls-chrome-test.js': 140, 'sellora-ads-loading-chrome-test.js': 70, 'sellora-plr-chrome-test.js': 52,
-  'sellora-ads-clean-chrome-test.js': 95, 'sellora-variation-chrome-test.js': 42, 'sellora-ads-look-chrome-test.js': 40, 'sellora-ads-newlook-chrome-test.js': 90, 'sellora-settings-chrome-test.js': 37, 'sellora-ads-overview-chrome-test.js': 32,
+  'sellora-ads-clean-chrome-test.js': 95, 'sellora-variation-chrome-test.js': 62, 'sellora-variation-sections-chrome-test.js': 56, 'sellora-variation-states-chrome-test.js': 22, 'sellora-ads-look-chrome-test.js': 40, 'sellora-ads-newlook-chrome-test.js': 90, 'sellora-settings-chrome-test.js': 37, 'sellora-ads-overview-chrome-test.js': 32,
   'sellora-grid-pages-chrome-test.js': 35, 'create-ditto-test.js': 34, 'fix-order-test.js': 31, 'fix-stable-test.js': 30,
   'sellora-ads-cards-chrome-test.js': 75, 'ads-cards-test.js': 2, 'sellora-ads-target-chrome-test.js': 90, 'ads-target-acos-test.js': 3,
   'sellora-later-chrome-test.js': 80, 'sellora-later-test.js': 5, 'sellora-login-chrome-test.js': 45, 'sellora-ads-no-unit-costs-chrome-test.js': 150,
