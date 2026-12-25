@@ -85,7 +85,8 @@ export interface TrimIo { out(line: string): void }
 /** npm run job-runs -- trim [--dry-run] [--days N]. */
 export async function jobRunsByHand(s: Services, args: string[], io: TrimIo, givenLog?: Log): Promise<number> {
   const logger: Log = givenLog ?? s.log;
-  const USAGE = 'job-runs trim [--dry-run] [--days N]   (N: a whole number, ' + TRIM_MIN_DAYS + ' or more; not given = JOB_RUNS_KEEP_DAYS, else ' + KEEP_DAYS_DEFAULT + ')';
+  const USAGE = 'job-runs trim [--dry-run] [--days N]   (N: a whole number, ' + TRIM_MIN_DAYS + ' or more; not given = JOB_RUNS_KEEP_DAYS, else ' + KEEP_DAYS_DEFAULT + ')'
+    + '  ·  job-runs mail-test   (does a mail about a failed job arrive?)';
   if (args[0] !== 'trim') { io.out(USAGE); return 2; }
   let dryRun = false, given: number | null = null;
   for (let i = 1; i < args.length; i++) {

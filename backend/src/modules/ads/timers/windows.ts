@@ -20,7 +20,7 @@ import { formatDate } from '../../../core/gas/utilities.ts';
 import type { Brand } from '../../../core/amazon/types.ts';
 import { ppcStatus_ } from '../ppc.ts';
 import { ORDERS_PT, msgOf, type J } from '../plumbing.ts';
-import { DEC_BRANDS, DEC_BUDGET_MS, DEC_PASS_MAX_H, DEC_TRIES, decAskRep_, decErr_, decFoldPlc_, decFoldSt_, decFoldTgt_, decJobName_ } from './dec.ts';
+import { DEC_BRANDS, DEC_BUDGET_MS, DEC_PASS_MAX_H, DEC_TRIES, decAskRep_, decErr_, decFoldPlc_, decFoldSt_, decFoldTgt_, decGaveUp_, decJobName_ } from './dec.ts';
 import { cacheRead_, cacheWrite_, hourLocal, nowStamp_, stateGet, stateSave, todayLocal, type TimerDeps } from './deps.ts';
 import { adsWideRows_ } from './wide.ts';
 
@@ -104,7 +104,7 @@ export async function winTick(d: TimerDeps): Promise<JobResult> {
     }
     await winSave_(d, st);
   }
-  return { rows: wrote.length, details: { day: st.day, phase: st.phase, left: st.jobs.filter(open_).length, wrote: [...new Set(wrote)] } };
+  return { rows: wrote.length, details: { day: st.day, phase: st.phase, left: st.jobs.filter(open_).length, wrote: [...new Set(wrote)] }, ...decGaveUp_(st) };
 }
 
 /** Today's twelve jobs, each window cut into parts of at most 30 days (Pacific dates, up to yesterday); the 14 days first.

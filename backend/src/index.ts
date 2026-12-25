@@ -1,12 +1,14 @@
 /* Start the backend: read the settings (a bad one stops the start, naming it — never its value), say which parts are
  * skipped for missing settings (names only), listen, and — ONLY when TIMERS = 1 — start the scheduled jobs (with TIMERS = 0,
  * only the read-only ones TIMERS_ONLY names: cacheMirror, jobRunsTrim). Stop cleanly. */
-import { loadConfig, describeConfig, providers, switches, timersOnlyOf, ConfigError } from './core/config/env.ts';
+import { loadConfig, describeConfig, jobMailsOn, providers, switches, timersOnlyOf, ConfigError } from './core/config/env.ts';
 import { createServices } from './core/services.ts';
 import { buildServer } from './server.ts';
 import { createLogger } from './core/lib/logger.ts';
 import { Scheduler } from './core/jobs/scheduler.ts';
 import { coreJobs } from './core/jobs/jobs.ts';
+import { JobMails } from './core/jobs/job-mails.ts';
+import { tellSlowDown } from './core/amazon/slow-down.ts';
 import { moduleJobs } from './modules/index.ts';
 import { mirrorSkipOf } from './core/jobs/live.ts';
 import { listenAcrossProcesses, type RealtimeLike } from './core/live/realtime.ts';
@@ -20,11 +22,16 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const jobLogger = createLogger(config.LOG_LEVEL);
-  const services = createServices(config, { logger: jobLogger });
+  /* A mail when a job fails or Amazon says "slow down" too often, behind JOB_MAILS (core/jobs/job-mails.ts). */
+  let mails: JobMails | null = null;
+  const services = createServices(config, { logger: jobLogger, fetch: tellSlowDown(fetch, part => void mails?.slowDown(part)) });
+  mails = new JobMails(services);
+  services.runner.ended = run => mails.ended(run);
   const app = await buildServer(config, { services });
   app.log.info({ settings: describeConfig(config), switches: switches(config), providers: providers(config), amazonLimiter: config.AMAZON_LIMITER }, 'settings read (names only)');
   if (!config.API_KEY) app.log.warn('API_KEY is not set: every GET will answer "API_KEY is not set on the backend." (as Code.gs does)');
   for (const [part, names] of Object.entries(services.missing)) app.log.warn({ part, notSet: names }, 'skipped until these are set');
+  app.log.info({ JOB_MAILS: config.JOB_MAILS, sent: jobMailsOn(config) }, jobMailsOn(config) ? 'mails about jobs are on' : 'mails about jobs are off');
 
   /* Live updates from OTHER server processes (Supabase Realtime), from the first open /events connection on. */
   const db = services.db;

@@ -160,7 +160,7 @@ test('v2 orders: more than three finished weeks off the main weekly → NOT publ
   assert.match(st.lastError, /^orders: Could not open orders workbook #0: /);
   assert.equal(await t3.services.cacheDocs!.read('main', 'side_v2_weekly'), null);
   assert.equal(st.phase, 'done');
-  same(t3.services.mail.sentCount, { logged: 0, sent: 0 });                         // v2 never mails
+  same(t3.services.jobMail.sentCount, { logged: 0, sent: 0 });                         // v2 never mails
 });
 
 test('v2 ads: a refused ask is asked again (3 tries, then MISSING); a FAILED report once more as ppcwur- (then MISSING); published with `missing`', async () => {

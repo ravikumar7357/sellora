@@ -229,7 +229,8 @@ test('scheduler: a waiting job is never planned (logged with the names missing f
   });
 });
 
-test('jobAlert_: ALERT_TO (else MAIL_FROM) gets "ERP job failed: <job>", at most once in 6 hours per job + problem; never throws', async () => {
+test('jobAlert_: ALERT_TO (else MAIL_FROM) gets "New Sellora: job failed: <job>",'
+  + ' at most once in 6 hours per job + problem; never throws', async () => {
   let clock = T0;
   const sent: { to: string; subject: string; body: string }[] = [];
   const warn: string[] = [];
@@ -238,7 +239,7 @@ test('jobAlert_: ALERT_TO (else MAIL_FROM) gets "ERP job failed: <job>", at most
     log: { warn: (_o: object, m: string) => { warn.push(m); } }, now: () => new Date(clock) };
   await jobAlert_(d, 'Pricing-API nightly (weekly)', 'boom');
   await jobAlert_(d, 'Pricing-API nightly (weekly)', 'boom');
-  same(sent, [{ to: 'ops@standin.test', subject: 'ERP job failed: Pricing-API nightly (weekly)', body: 'Pricing-API nightly (weekly) failed at 2026-12-08T00:00:00.000Z\n\nboom'
+  same(sent, [{ to: 'ops@standin.test', subject: 'New Sellora: job failed: Pricing-API nightly (weekly)', body: 'Pricing-API nightly (weekly) failed at 2026-12-08T00:00:00.000Z\n\nboom'
     + '\n\nThis mail repeats at most once every 6 hours for the same problem. The server\'s log and sellora.job_runs have the full story.' }]);
   await jobAlert_(d, 'Pricing-API nightly (weekly)', 'another problem');
   await jobAlert_(d, 'AmazonMatch', 'boom');

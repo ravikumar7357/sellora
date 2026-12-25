@@ -42,6 +42,8 @@ export const ENV_SCHEMA = z.object({
   /* THE THREE SWITCHES — all 0 unless set. Only the live server ever sets them to 1. */
   AMAZON_WRITES: flag('0'),     // 1 = calls that CHANGE Amazon (listing patch / put, feeds, Ads changes) are sent
   MAIL_OUT: flag('0'),          // 1 = mails are really sent (0 = written to the log only)
+  /* A switch of its own (24 Dec 2026): with MAIL_OUT = 0, 1 still sends ONE kind of mail, "a job failed", to ALERT_TO (core/jobs/job-mails.ts). */
+  JOB_MAILS: flag('0'),
   TIMERS: flag('0'),            // 1 = scheduled jobs run on their own (0 = only by hand: npm run mirror …)
   /* 17 Dec 2026: with TIMERS = 0, these jobs ONLY still run on their own schedule. Allowed: cacheMirror (Apps Script's caches
    * → sellora.cache_doc every 15 min; reads Apps Script only) and jobRunsTrim (daily). Nothing else may be named: a job that
@@ -86,7 +88,7 @@ export const ENV_SCHEMA = z.object({
    * number; not set = the page shows "not configured". META_API_VERSION not set = v23.0. Settings, not secrets. */
   META_AD_ACCOUNT: opt(), CPC_META_AD_ACCOUNT: opt(), META_API_VERSION: opt(),
 
-  /* Mail (MailApp) — used only when MAIL_OUT = 1 */
+  /* Mail (MailApp) — used only when MAIL_OUT or JOB_MAILS is 1. SMTP_PORT not set = 587 (core/gas/smtp.ts) */
   SMTP_HOST: opt(), SMTP_PORT: opt(), SMTP_USER: opt(), SMTP_PASS: opt(), MAIL_FROM: opt(),
   ALERT_TO: opt(),              // job-failure mails (Notifications.gs jobAlert_); not set = MAIL_FROM
 
@@ -133,6 +135,12 @@ export const SECRET_NAMES = [
   'CLAUDE_API_KEY', 'DD_API_KEY', 'META_TOKEN', 'SHOPIFY_TOKEN', 'CPC_SHOPIFY_TOKEN', 'SMTP_PASS', 'ERP_SYNC_TOKEN',
 ] as const;
 
+/** The values of the settings above that are set (a mail's text is searched for them: core/jobs/mail-text.ts). Never log this. */
+export const secretValues = (cfg: Config): string[] => SECRET_NAMES.map(n => cfg[n] ?? '').filter(v => v.length >= 6);
+
+/** Are mails about jobs sent here? */
+export const jobMailsOn = (cfg: Pick<Config, 'MAIL_OUT' | 'JOB_MAILS'>): boolean => cfg.MAIL_OUT === '1' || cfg.JOB_MAILS === '1';
+export const MAIL_PART = 'mail (only when MAIL_OUT or JOB_MAILS is 1)';
 export const ERP_COPY_PART = 'the orders, catalog + stock copy (reads the ERP)';
 
 /** What each part of the backend needs. A part whose names are missing is SKIPPED (and says which names), never fatal. */
@@ -149,7 +157,7 @@ export const NEEDS: Record<string, (cfg: Config) => (keyof Config)[]> = {
   [ERP_COPY_PART]: cfg => (cfg.ORDERS_SOURCE === 'none' && cfg.CATALOG_SOURCE === 'none' && cfg.STOCK_SOURCE === 'none' ? []
     : [...([cfg.ORDERS_SOURCE, cfg.CATALOG_SOURCE, cfg.STOCK_SOURCE].includes('erp-sync') ? ['ERP_SYNC_URL', 'ERP_SYNC_TOKEN'] as const : []),
       ...(cfg.DATA_PROVIDER === 'supabase' ? ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] as const : [])]),
-  'mail (only when MAIL_OUT = 1)': cfg => (cfg.MAIL_OUT === '1' ? ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM'] : []),
+  [MAIL_PART]: cfg => (jobMailsOn(cfg) ? ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM'] : []),
 };
 
 /** The endpoint's base from ERP_SYNC_URL (no slash at the end), or null when it cannot be used: it must be https, with

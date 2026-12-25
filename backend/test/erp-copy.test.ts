@@ -15,6 +15,7 @@ import { MemoryPropertyStore } from '../src/core/gas/properties.ts';
 import { MemoryJobRunLog } from '../src/core/jobs/runner.ts';
 import { Scheduler } from '../src/core/jobs/scheduler.ts';
 import { coreJobs, erpCopyJob } from '../src/core/jobs/jobs.ts';
+import { alertsGone } from '../src/core/jobs/alert.ts';
 import { copyFromErp, ERP_COPY_STATE, catalogForTable, type ErpCopyDeps } from '../src/core/jobs/erp-copy.ts';
 import { ErpSync, type ErpFetch } from '../src/core/erp/sync-docs.ts';
 import { orderLine } from '../src/core/erp/inventory.ts';
@@ -458,6 +459,28 @@ test('the job: one job_runs row, signals table:orders / catalog / erp_stock; pla
   assert.throws(() => loadConfig({ ORDERS_SOURCE: 'shopify' }), /ORDERS_SOURCE/, 'an unknown source');
   assert.throws(() => loadConfig({ STOCK_SOURCE: 'erp-' + 'supabase' }), /STOCK_SOURCE/, 'the old source is gone');
   same([loadConfig({}).ORDERS_SOURCE, loadConfig({}).CATALOG_SOURCE, loadConfig({}).STOCK_SOURCE], ['erp-sync', 'erp-sync', 'erp-sync']);
+});
+
+test('the job does not wait for its alert: a mail service that does not answer holds up nothing, and the mail goes when it does', async () => {
+  const e = normalErp();
+  let answer: () => void = () => undefined;
+  const slow = () => new Promise<void>(go => { answer = go; });
+  const s = createServices(loadConfig({ ...ENV, JOB_MAILS: '1', SMTP_HOST: 'mail.standin', SMTP_USER: 'u', SMTP_PASS: 'a-long-mail-password', MAIL_FROM: 'sellora@standin.test' }),
+    { fetch: e.fetch as never, mailTransport: slow, overrides: noWait });
+  const job = erpCopyJob(s);
+  assert.ok(!('skipped' in job));
+  await s.runner.runJob(job.name, job.run, job);
+  e.touch('inv/SP_0');                                             // half-written, and for 13 hours already
+  await s.runner.runJob(job.name, job.run, job);
+  const st = JSON.parse((await s.props!.getProperty(ERP_COPY_STATE))!);
+  st.incomplete['inv SP'].since -= 13 * HOUR;
+  await s.props!.setProperty(ERP_COPY_STATE, JSON.stringify(st));
+  const run = await s.runner.runJob(job.name, job.run, job);
+  same([run.status !== 'failed', s.jobMail.sentCount.sent], [true, 0]);
+  assert.equal(JSON.parse((await s.props!.getProperty(ERP_COPY_STATE))!).incomplete['inv SP'].alerted, true);
+  answer();
+  await alertsGone();
+  same(s.jobMail.sentCount, { logged: 0, sent: 1 });
 });
 
 test('a bad or missing ERP_SYNC_URL / ERP_SYNC_TOKEN fails ONLY the ERP copy: named (never the value) in the job list and /health; the backend starts and other routes answer', async () => {

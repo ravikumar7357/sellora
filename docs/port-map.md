@@ -368,7 +368,7 @@ environment on DigitalOcean (no `.env` on our PCs); `.env.example` lists the nam
 `META_API_VERSION`, `AI_MODEL`, `AI_MODEL_FAST`, `AI_MODEL_PLAN`, `AI_FALLBACK`, `AI_MONTH_LIMIT_USD`, `ALERT_TO`,
 `FIX_EMAIL_TO`, `TEST_ASIN`, `AI_TEST_SKU`, `AUTH_ALWAYS_ALLOW` (replaces the one address `writerOf_` accepts in code).
 New switches, **0 by default everywhere**: `AMAZON_WRITES` (table 6), `TIMERS` (scheduled jobs run on their own),
-`MAIL_OUT` (mails really sent); and `SCRIPT_TZ` (empty = Asia/Kolkata). New settings for the new backend only:
+`MAIL_OUT` (mails really sent), `JOB_MAILS` (only the mails about failed jobs, 24 Dec); and `SCRIPT_TZ` (empty = Asia/Kolkata). New settings for the new backend only:
 `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (secret), `MAIL_FROM` (mail); `STORAGE_BUCKET` (empty =
 `listing-images`); `APPS_SCRIPT_URL` + `MIRROR_SKIP` (the cache mirror); `SEARCH_TERMS_SOURCE` (`legacy` = today's rules, the default; `datadive` = the search terms from the product's DataDive niche, 17 Dec). All are listed by name in `.env.example`.
 
@@ -383,7 +383,7 @@ New switches, **0 by default everywhere**: `AMAZON_WRITES` (table 6), `TIMERS` (
 | `PropertiesService` | secrets and settings → `.env`, checked at start (`core/config/env.ts`); stored values → `job_cursor` (`core/gas/properties.ts`), and later `listing_changes`, `ai_calls`, `ai_saved` |
 | `CacheService` | `core/gas/script-cache.ts`: in memory in the Node process, with expiry (default 600 s, at most 6 h) and Apps Script's size limits (one droplet, so one copy is enough). The cache sheets (`cacheRead_` / `cacheWrite_` / `cacheTrim_`, `adsPut_`, `lmPut_`) → `cache_doc` (`core/gas/cache-doc.ts`) |
 | `LockService` | a lease in `job_cursor` (`core/gas/lock.ts`: row `lease:<name>`, `lease_until`; taken in one conditional update, so it holds across processes) |
-| `MailApp` | `core/gas/mail.ts`, behind `MAIL_OUT`: off = written to the log only (subject + count). On = SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) through `nodemailer` — **not installed yet** (no network on 7 Dec), so `MAIL_OUT` = 1 refuses loudly until it is |
+| `MailApp` | `core/gas/mail.ts`, behind `MAIL_OUT`: off = written to the log only (subject + count). On = SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`) through `nodemailer` (`core/gas/smtp.ts`, 24 Dec). The mails about jobs have a sender of their own (`services.jobMail`), on when `JOB_MAILS` or `MAIL_OUT` is 1 |
 | `DriveApp` | `core/gas/drive.ts`: Supabase Storage, public bucket `listing-images` (`STORAGE_BUCKET`; the test server: `listing-images-test`, migration 0007) |
 | `SpreadsheetApp` | Supabase tables (table 3d). The only sheet that may need to stay is the published live sheet (table 8) |
 | `Utilities` | `core/gas/utilities.ts`: `formatDate` with Java's patterns and explicit zones (the same strings, tested against the patterns the code uses); `sleep` → `await` a timer; `computeDigest` / `base64*` → `node:crypto` / `Buffer`; `ungzip` → `node:zlib`; `newBlob` → `Buffer` |
