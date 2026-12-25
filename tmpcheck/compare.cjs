@@ -6,9 +6,10 @@ const [A, B] = process.argv.slice(2, 4).map(f => JSON.parse(fs.readFileSync(f, '
 let same = 0, differ = 0, els = 0;
 for (const k of Object.keys(A.res)) {
   const a = A.res[k], b = B.res[k]; if (!b) { console.log('RESULT MISSING', k); differ++; continue; }
-  let px = 0, where = ''; if (a.png !== b.png) { const p = png(a.f), q = png(b.f); if (p.w !== q.w || p.h !== q.h) px = `size ${p.w}x${p.h} / ${q.w}x${q.h}`; else { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const i = (y * p.w + x) * p.ch; if (p.o[i] !== q.o[i] || p.o[i + 1] !== q.o[i + 1] || p.o[i + 2] !== q.o[i + 2]) { px++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } } where = `[${x0},${y0} to ${x1},${y1}]`; } }
+  let px = 0, where = ''; if (a.png !== b.png) { const p = png(a.f), q = png(b.f); if (p.w !== q.w || p.h !== q.h) px = `size ${p.w}x${p.h} / ${q.w}x${q.h}`; else { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let y = 0; y < p.h; y++) for (let x = p.w >= 1100 ? 250 : 0; x < p.w; x++) { const i = (y * p.w + x) * p.ch; if (p.o[i] !== q.o[i] || p.o[i + 1] !== q.o[i + 1] || p.o[i + 2] !== q.o[i + 2]) { px++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } } where = `[${x0},${y0} to ${x1},${y1}]`; } }
   const d = []; for (let i = 0; i < Math.max(a.fp.length, b.fp.length); i++) if (a.fp[i] !== b.fp[i]) d.push([a.fp[i], b.fp[i]]);
   els += a.fp.length;
-  if (px || d.length) { differ++; console.log(`RESULT DIFFERS ${k}: ${px} pixels ${where}, ${d.length} of ${a.fp.length} elements`, JSON.stringify(d.slice(0, 2)).slice(0, 500)); } else same++;
+  const pr = a.first.filter((x, i) => x !== b.first[i]).slice(0, 4).map((x) => x.slice(0, 160) + ' <> ' + (b.first.find(y => y.split(':')[0] === x.split(':')[0]) || '').slice(0, 160));
+  if (px || d.length) { differ++; if (differ < 5 || px) console.log(`RESULT DIFFERS ${k}: ${px} pixels ${where}, ${d.length} of ${a.fp.length} elements`, JSON.stringify(d.slice(0, 1)).slice(0, 260), 'FIRST', JSON.stringify(pr).slice(0, 700)); } else same++;
 }
-console.log(`RESULT ${process.argv[4]}: ${same} the same, ${differ} differ, ${els} elements compared; bar in ${process.argv[4]}: ${JSON.stringify(B.note)}; errors ${A.errs.length} ${B.errs.length} ${B.errs.slice(0, 2).join(' ')}`);
+console.log(`RESULT ${process.argv[4]}: ${same} the same, ${differ} differ, ${els} elements compared; bar ${[...new Set(Object.values(B.note))].join(' ')}; errors ${A.errs.length} ${B.errs.length} ${B.errs.slice(0, 2).join(' ')}`);

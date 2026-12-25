@@ -7,14 +7,15 @@ const STORE = { 'adsSettings/SP': { fallbackTgt: 30, fallbackBe: 45 }, 'adsSetti
 const FP = pane => `(() => { const root = document.getElementById('${pane}'), els = [root, ...root.querySelectorAll('*')], o = []; const T = '::';
   const h = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36); };
   let props = null; const st = (e, p) => { const c = getComputedStyle(e, p); if (p && (c.content === 'none' || c.content === 'normal')) return ''; if (!props) props = [...c]; let s = ''; for (const k of props) s += c.getPropertyValue(k) + ';'; return h(s); };
-  for (const e of els) { const r = e.getBoundingClientRect(), cl = (typeof e.className === 'string' ? e.className : '').split(/\\s+/).filter(x => x && x !== 'has-dates').join('.'); o.push([e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (cl ? '.' + cl : ''), [r.x, r.y + scrollY, r.width, r.height].map(v => Math.round(v * 10) / 10).join(), st(e), st(e, '::before'), st(e, '::after')].join(' | ')); }
+  { const c = getComputedStyle(root); window.__first = [...c].map(k => k + ':' + c.getPropertyValue(k)); }
+  for (const e of els) { const r = e.getBoundingClientRect(), cl = (typeof e.className === 'string' ? e.className : '').split(/\\s+/).filter(x => x && x !== 'has-dates').join('.'); o.push([e.tagName.toLowerCase() + (e.id ? '#' + e.id.replace(/^tabulator-.*/, 'tab') : '') + (cl ? '.' + cl : ''), [r.x, r.y + scrollY, r.width, r.height].map(v => Math.round(v * 10) / 10).join(), st(e), st(e, '::before'), st(e, '::after')].join(' | ')); }
   const bars = [...document.querySelectorAll('.px-toolbar')]; o.unshift('BARS ' + bars.map(b => [!!b.querySelector(':scope > .sx-dates'), getComputedStyle(b, '::after').content].join()).join(' ') ); return o; })()`;
 (async () => {
   const H = await start({ out: path.dirname(path.resolve(out)) + '/shots' }), { ev, Hm, send, until, MODE } = H, res = {};
   MODE.lists = true;
   const load = async (hash, store) => { MODE.store = Object.assign({}, STORE, store || {}); await H.fresh(); await H.size(+W, +HH, mob === '1'); await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
     await send('Page.navigate', { url: H.BASE + '/#' + hash }); await H.signedIn(); await H.theme(theme); };
-  const keep = async (name, pane) => { await ev('document.fonts && document.fonts.ready.then(() => 1)'); await ev('window.scrollTo(0, 0)'); await sleep(900); const f = await H.shot(name, true); res[name] = { png: crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'), fp: await ev(FP(pane)), f }; };
+  const keep = async (name, pane) => { await ev('document.fonts && document.fonts.ready.then(() => 1)'); await ev('window.scrollTo(0, 0)'); await sleep(900); const f = await H.shot(name, true); res[name] = { png: crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'), fp: await ev(FP(pane)), first: await ev('window.__first'), f }; };
   const has = () => ev(`[...document.querySelectorAll('#panePpcn .px-toolbar')].map(b => !!b.querySelector(':scope > .sx-dates') + '/' + b.classList.contains('has-dates')).join()`);
   await load('trends');
   for (const [t, pane] of ADS_PAGES.concat([['camp', 'paneCamp'], ['budgets', 'paneBudgets']])) { await H.open(t); await until(`!document.querySelector('#${pane} .adl')`, 20000, t); await keep('page-' + t, pane); }
