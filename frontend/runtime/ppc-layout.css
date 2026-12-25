@@ -1744,14 +1744,15 @@ html.sx-on :is(body.sx-ads,#panePpcn) .sx-bpill button.on{background:var(--ink);
 html.sx-on body.sx-ads .sx-bar :is(.seg.sx-inl,.sx-inl>.seg){background:var(--chip)}
 html.sx-on body.sx-ads .sx-bar .sx-inl{border-radius:var(--r-ctl)}
 html.sx-on body.sx-ads :is(.sx-fbtn,.sx-more-btn,.sx-act){border-radius:12px}
-/* Product Performance's own bar (ppc-new.js): the same two rows */
-html.sx-on body.sx-ads #panePpcn .px-main>.px-card.px-toolbar:has(>.sx-dates){display:flex;flex-wrap:wrap}
-html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb{display:contents}
-html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb>*{order:6}
-html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb>.sx-pxpill{order:1}
+/* Product Performance's own bar (ppc-new.js): the same two rows. has-dates: the date row is on it (ppc-layout.js ppcnFit). Not :has(>.sx-dates): with
+   that, Chrome checked the whole page again for each cell a table drew, and Search Term Analysis and N-Gram stood still for over a second */
+html.sx-on body.sx-ads #panePpcn .px-main>.px-card.px-toolbar.has-dates{display:flex;flex-wrap:wrap}
+html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates>.px-tb{display:contents}
+html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates>.px-tb>*{order:6}
+html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates>.px-tb>.sx-pxpill{order:1}
 html.sx-on body.sx-ads #panePpcn .px-toolbar>.sx-dates{order:2;flex:1 1 0;min-width:320px;margin:0 0 0 6px;padding:0 0 0 14px;border-top:0;border-left:1px solid var(--line)}
-html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb>.sx-px{order:3}
-html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)::after{content:"";display:block;order:5;flex:1 0 100%;height:0;border-top:1px solid var(--line)}
+html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates>.px-tb>.sx-px{order:3}
+html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates::after{content:"";display:block;order:5;flex:1 0 100%;height:0;border-top:1px solid var(--line)}
 /* a switch of the page in the ⋯ menu (the Overview's Day, Week, Month, Quarter): its name over it */
 html.sx-on body.sx-ads .sx-menu>.sx-menuset{display:flex;flex-wrap:wrap;gap:2px;width:276px;box-sizing:border-box;height:auto;margin:0;padding:4px 6px 8px;background:none;border-radius:0;border-bottom:1px solid var(--line)}
 html.sx-on body.sx-ads .sx-menu>.sx-menuset::before{content:"The charts by";flex:1 0 100%;padding:2px 4px 6px;font-size:12px;font-weight:600;color:var(--muted)}
@@ -1955,7 +1956,7 @@ html.sx-on body.sx-ads #paneDaypart tr.dsc-avg th{white-space:normal;line-height
   html.sx-on body.sx-ads #panePpcn .px-toolbar .sx-px .sx-fbtn{order:8;height:40px}
   html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb>.px-search{order:7;flex:1 0 60%;height:40px}
   html.sx-on body.sx-ads #panePpcn .px-toolbar .px-search input{font-size:16px}
-  html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)::after{content:none}
+  html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates::after{content:none}
   /* boxes: two a row where the figures have room */
   html.sx-on body.sx-ads .main{--sx-gap:16px;--sx-pad:16px}
   html.sx-on body.sx-ads :is(#stBoxes,#ngBoxes,#budBoxes .adx-boxes){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:12px}
