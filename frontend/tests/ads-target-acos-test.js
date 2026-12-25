@@ -2,6 +2,7 @@
  * stand-in page of ads-today-test.js. Every campaign and product is judged here again, from its own spend and sales.
  *   1. the rule (ads/ads-numbers.js, atgOf): good from three quarters of a brand's target up to it; no target: 25 to 35%; two brands together
  *   2. the words: which target a page went by, where to change it, and what it says without one
+ *  2b. (25 Dec 2026) a break-even nobody typed in: said in orange, with what is used in its place; the sum itself stays target + 20
  *   3. the Overview's suggestions and Today, with one brand's target far under the other's: each campaign by its own brand's; nothing is
  *      told to rise above the target; a list kept with other targets is not shown
  *   4. Campaigns and Product Performance: the same campaign or product, good or bad by its own brand
@@ -44,6 +45,26 @@ const withTgt = (t, more) => { const s = Object.assign(clone(STOCK), more || {})
     same('none', line(0, 0, ['SP', 'CPC']), 'Ridhi and Cotton Print Club have no target ACoS yet, so 25 to 35% counts as good Set it');
     ok('Change opens Lists & settings on a brand', /data-settgt="CPC"/.test(C.run(`atgLine(['CPC'])`)));
     ok('the saved targets could not be read: said, never "no target"', /^The saved targets could not be read just now, so 25 to 35% counts as good$/.test(strip(C.run(`STS.where = 'local'; STS.err = 'denied'; atgLine(['SP'])`))));
+  }
+
+  console.log('\n== 2b. a break-even nobody typed in ==');
+  {
+    const C = app(), set = (sp, cpc) => C.run(`STS.where = 'fs'; STS.SP = Object.assign({}, STS.SP, { fallbackTgt: ${sp[0]}, fallbackBe: ${sp[1]} }); STS.CPC = Object.assign({}, STS.CPC, { fallbackTgt: ${cpc[0]}, fallbackBe: ${cpc[1]} })`);
+    const line = (sp, cpc, bs, o) => { set(sp, cpc); return strip(C.run(`atgLine(${JSON.stringify(bs || ['SP', 'CPC'])}${o ? ', ' + o : ''})`)); }, USED = 'is used until it is typed in Change';
+    same('both boxes empty, one target', line([24, null], [24, null]), `Target ACoS: Ridhi 24%, Cotton Print Club 24%. Break-even not set: target + 20 points (44%) ${USED}`);
+    same('both empty, two targets: what is used for each', line([24, null], [12, 0]), `Target ACoS: Ridhi 24%, Cotton Print Club 12%. Break-even not set: target + 20 points (Ridhi 44%, Cotton Print Club 32%) ${USED}`);
+    same('one typed in: the other is named', line([24, 40], [12, null]), `Target ACoS: Ridhi 24%, Cotton Print Club 12%. Break-even not set for Cotton Print Club: target + 20 points (32%) ${USED}`);
+    same('one brand on view', line([24, null], [12, 30], ['SP']), `Target ACoS: Ridhi 24%. Break-even not set: target + 20 points (44%) ${USED}`);
+    same('…both typed in: nothing more is said', line([24, 40], [12, 30]), 'Target ACoS: Ridhi 24%, Cotton Print Club 12% Change');
+    same('a brand with no target has no break-even to miss', line([24, null], [0, 0]), `Target ACoS: Ridhi 24%. Cotton Print Club has no target ACoS yet, so 25 to 35% counts as good. Break-even not set for Ridhi: target + 20 points (44%) ${USED}`);
+    same('…and a break-even alone is one that was typed in', line([0, 45], [0, 45]), 'Target ACoS: Ridhi 25%, Cotton Print Club 25% Change');
+    same('a page that goes by the target alone (Product Performance, Inventory Guard) does not say it', line([24, null], [24, null], null, '{ be: false }'), 'Target ACoS: Ridhi 24%, Cotton Print Club 24% Change');
+    ok('the words are in orange (atg-nobe), and only they', (set([24, null], [24, null]), /<span class="atg-nobe">Break-even not set:<\/span> target/.test(C.run(`atgLine(['SP'])`)) && /<span class="atg-nobe">break-even not set<\/span> \(44% used\)/.test(C.run(`staFbTxt('SP')`))), C.run(`staFbTxt('SP')`));
+    ok('the lists could not be read: nothing about a break-even', !/reak-even/.test(C.run(`STS.where = 'local'; STS.err = 'denied'; atgLine(['SP', 'CPC'])`)));
+    // the sum is as it was: an empty box is the target + 20, a typed one itself (never under the target), a break-even alone gives the target
+    const want = (t, e) => (!t && !e ? null : t && !e ? { tgt: t, be: t + 20 } : !t ? { tgt: Math.max(1, e - 20), be: e } : { tgt: t, be: Math.max(e, t) });
+    const cases = [[24, null], [24, 0], [12.5, null], [24, 40], [24, 20], [0, 45], [0, 15], [0, 0]];
+    same('the target and break-even every page judges by are the same as before', cases.map(c => { set(c, [0, 0]); return J(C, `staTgtOf('SP')`); }), cases.map(c => want(...c)));
   }
 
   console.log('\n== 3. the Overview\'s suggestions and Today ==');

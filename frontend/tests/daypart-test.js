@@ -121,6 +121,9 @@ if (require.main === module) (async () => {
     const boxHas = (l, v) => new RegExp(l + '(?: · [^$]*?)? ' + v.replace('$', '\\$')).test(main);   // Stage 4: " · calendar … · brand" after the label
     ok('the boxes show those totals', boxHas('Ad spend', C.run(`staMoney0(${A.tot.sp})`)) && boxHas('Ad sales', C.run(`staMoney0(${A.tot.s})`)), main.slice(0, 200));
     ok('the ACoS box against target and break-even from Lists & settings', /ACoS [\d.]+% target 30\.0% · break-even 45\.0% \(Lists & settings\)/.test(main), main.slice(0, 300));
+    C.run(`STS.SP = Object.assign({}, STA_SET_DEF.SP, { fallbackTgt: 30, fallbackBe: null }); renderDaypart();`);
+    ok('…its break-even never typed in: said in orange, with the target + 20 that is used', /ACoS [\d.]+% target 30\.0% · break-even not set \(50\.0% used: target \+ 20 points\)/.test(strip(C.els.dpMain.innerHTML)) && /<span class="atg-nobe">break-even not set<\/span>/.test(C.els.dpMain.innerHTML), strip(C.els.dpMain.innerHTML).slice(0, 400));
+    C.run(`STS.SP = Object.assign({}, STA_SET_DEF.SP, { fallbackTgt: 30, fallbackBe: 45 }); renderDaypart();`);
     ok('the heatmap says US Pacific and is 7 × 24', /US Pacific/.test(main) && (C.els.dpMain.innerHTML.match(/data-dpd="\d" data-dph="\d+"/g) || []).length === 168);
     ok('the data line: the hourly data\'s last day, US Pacific', /Hourly data Ridhi: to 1 Dec/.test(strip(C.els.dpDataLine.innerHTML)) && /US Pacific/.test(C.els.dpDataLine.innerHTML), strip(C.els.dpDataLine.innerHTML));
     const L = { tgt: 30, be: 45 };
