@@ -68,7 +68,7 @@ function database(docs, o) {
 /* ---------- a page ---------- */
 function open(D, caches, o) {
   o = o || {};
-  const leave = new Set(), C = ads({ now: NOW, baCall: async q => { if (o.read) await o.read(); if (!q || !caches[q.cache]) throw new Error('nothing cached'); return { ok: true, data: copy(caches[q.cache]) }; },
+  const leave = new Set(), C = ads({ now: o.now || NOW, baCall: async q => { if (o.read) await o.read(); if (!q || !caches[q.cache]) throw new Error('nothing cached'); return { ok: true, data: copy(caches[q.cache]) }; },
     vals: { wBrand: 'ALL', wView: 'asin', wMetric: 'sales', wWeeks: '13', wFilter: '', wScope: '2' },
     globals: Object.assign({ H_LOADED: true, TAB_NOW: 'ppcn', ME: { email: (o.who || 'a') + '@example.com', admin: true, tabs: ['ppcn', 'weekly'], brands: [] },
       window: { addEventListener: (t, f) => { if (t === 'beforeunload') leave.add(f); }, removeEventListener: (t, f) => { if (t === 'beforeunload') leave.delete(f); }, getSelection: () => '', scrollTo() {}, innerHeight: 900 } }, D.names(o.who || 'a', o.read), o.globals) });
