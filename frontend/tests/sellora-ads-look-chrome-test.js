@@ -69,12 +69,17 @@ let H = null;
   const sp = await ev(`[...document.querySelectorAll('#tBoxes .adx-box')].map(b => { const probe = document.createElement('i'); probe.style.color = 'var(--c)'; b.appendChild(probe); const want = getComputedStyle(probe).color; probe.remove();
     const s = getComputedStyle(b); return { k: b.dataset.k || 'sessions', want, band: /^100% 3px,/.test(s.backgroundSize) && s.backgroundImage.startsWith('linear-gradient(' + want + ', ' + want + ')'), got: [...new Set([...b.querySelectorAll('.adx-spark path:not(.adx-a)')].map(p => getComputedStyle(p).stroke))] }; })`);
   ok('each tile wears its own colour: a 3 px band on top and its sparkline in that colour — ten tiles, ten colours', sp.length === 10 && new Set(sp.map(x => x.want)).size === 10 && sp.every(x => x.band && x.got.length <= 1 && (!x.got.length || x.got[0] === x.want)), JSON.stringify(sp.filter(x => !x.band || x.got[0] !== x.want).slice(0, 3)));
-  const pills = await ev(`[...document.querySelectorAll('#tBoxes .adx-box')].map(b => { const p = b.querySelector('.pk-chg'); return { k: b.dataset.k || 'sessions', t: p ? p.textContent : '', c: p ? p.className : '' }; })`);
+  const PILLS = `[...document.querySelectorAll('#tBoxes .adx-box')].map(b => { const p = b.querySelector('.pk-chg'); return { k: b.dataset.k || 'sessions', t: p ? p.textContent : '', c: p ? p.className : '' }; })`;
+  let pills = await ev(PILLS);
   const pillOf = k => pills.find(p => p.k === k) || {};
   ok('change badges: Spend is grey (neither good nor bad)', /pk-chg-(neutral|flat)/.test(pillOf('spend').c), JSON.stringify(pillOf('spend')));
-  ok('…ACoS and TACoS: down is good (green), up is bad (red)', ['acos', 'tacos'].every(k => { const p = pillOf(k); return !p.t || (/▼/.test(p.t) ? /pk-chg-good/.test(p.c) : /▲/.test(p.t) ? /pk-chg-bad/.test(p.c) : true); }), JSON.stringify([pillOf('acos'), pillOf('tacos')]));
+  const lessIsGood = k => { const p = pillOf(k); return !p.t || (/▼/.test(p.t) ? /pk-chg-good/.test(p.c) : /▲/.test(p.t) ? /pk-chg-bad/.test(p.c) : true); };
+  // yesterday's ACoS is not final (25 Dec 2026): too high until its sales are in, so its change says nothing good or bad yet
+  ok('…TACoS: down is good (green), up is bad (red); yesterday\'s ACoS is not final, so its change is grey', lessIsGood('tacos') && /pk-chg-(neutral|flat)/.test(pillOf('acos').c), JSON.stringify([pillOf('acos'), pillOf('tacos')]));
   ok('…Sales and Orders: up is good, down is bad', ['sales', 'orders'].every(k => { const p = pillOf(k); return !p.t || (/▲/.test(p.t) ? /pk-chg-good/.test(p.c) : /▼/.test(p.t) ? /pk-chg-bad/.test(p.c) : true); }), JSON.stringify([pillOf('sales'), pillOf('orders')]));
   await H.Hm(`tRangePick('13w')`);   // the page opens on Yesterday (22 Dec 2026): a large value needs a longer range
+  pills = await ev(PILLS);
+  ok('…over 13 weeks ACoS has its colours too: down is good (green), up is bad (red)', ['acos', 'tacos'].every(lessIsGood) && !/pk-chg-neutral/.test(pillOf('acos').c), JSON.stringify([pillOf('acos'), pillOf('tacos')]));
   const big = await ev(`(() => { const s = document.querySelector('#tBoxes [data-k="sales"] .adx-v>b'); const sh = s.querySelector('.pk-short'); return { t: s.textContent, tip: sh ? sh.title : '', v: Number(s.dataset.v) }; })()`);
   ok('large values short on a tile ("$856k"), the exact figure in its tip', /^\$[\d.]+[kMB]$/.test(big.t) && big.tip === '$' + Math.round(big.v).toLocaleString('en-US'), JSON.stringify(big));
   const stakeOv = await ev(`(() => { const c = document.querySelector('#tStake .pk-stake-chip'); return c ? { t: c.textContent, bg: getComputedStyle(c).backgroundColor, h: Math.round(c.getBoundingClientRect().height), tip: c.title } : null; })()`);
