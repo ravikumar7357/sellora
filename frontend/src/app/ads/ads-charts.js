@@ -102,6 +102,12 @@ const ADSX = (() => {
     { k: 'sessions', n: 'Sessions', c: 'sessions', up: true, more: 1, tip: 'Visits to the product pages, ads or not, from Amazon\'s Business Reports (Sessions – Total, per day). Until those are loaded it shows weekly figures: a month or quarter adds up the weeks that start in it, and the Day view has none.' },
     { k: 'clicks', n: 'Clicks', c: 'clicks', up: true, more: 1, tip: 'Clicks on Sponsored Products, Brands and Display ads, over the periods that have ad figures.' },
   ];
+  // NOT FINAL (25 Dec 2026). Amazon adds a sale to the day of its click for about a week, so on the newest days every figure made of ad sales
+  // still moves: the ad sales grow, ACoS and organic share come down, ROAS (ACoS the other way round) goes up. The Ad sales box says "still
+  // coming in"; the three say "not final", and stand in grey, their change too, while ALL their days are that new (Yesterday, 7 days): a red
+  // or green there would judge a figure that is not there yet. The rule is adsFinalTxt's (ads/ads-dates.js). No sum changes.
+  // TACoS, ad spend and all sales need no ad sales, so nothing is said about them.
+  const LATE = { adSales: '', acos: 'too high: it comes down', organicPct: 'too high: it comes down', roas: 'too low: it goes up' };
   // Are the boxes under More open? Kept for the visit.
   let MORE = false;
   // A box's name as people read it: ACoS and TACoS so spelled (UI review, 21 Dec 2026); the rows' own names (placement.js
@@ -195,12 +201,19 @@ const ADSX = (() => {
 
   /* ---------- the boxes ---------- */
   // A sparkline: the line and a faint fill under it, stretched to the box (it has no text, so stretching is safe). Smooth
-  // but never past a real value (the same curve as the charts).
-  function spark(vals) {
+  // but never past a real value (the same curve as the charts). soft: the first value that is not final yet (none: -1); the
+  // line is dotted from the last final value on. The same curve, cut in two: no value and no height changes.
+  function spark(vals, soft = -1) {
     if (vals.length < 2) return '<div class="adx-spark"></div>';
     const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
     const d = curve(vals.map((v, i) => [i / (vals.length - 1) * 100, 29 - (v - lo) / span * 25]));
-    return `<svg class="adx-spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="adx-a" d="${d} L100,32 L0,32 Z"/><path d="${d}"/></svg>`;
+    let line = `<path d="${d}"/>`;
+    if (soft >= 0) {
+      const part = d.split(/ (?=[CL])/), at = Math.max(1, soft);          // part[i] draws up to value i
+      const from = 'M' + part[at - 1].split(' ').pop().replace(/^[ML]/, '');
+      line = (at > 1 ? `<path d="${part.slice(0, at).join(' ')}"/>` : '') + `<path class="adx-soft" stroke-dasharray=".1 4.5" d="${[from, ...part.slice(at)].join(' ')}"/>`;
+    }
+    return `<svg class="adx-spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="adx-a" d="${d} L100,32 L0,32 Z"/>${line}</svg>`;
   }
 
   // The coloured change of a box: a ratio moves in points (31.2% → 30.1% is −1.1 pts); money and counts move in per cent.
@@ -337,7 +350,11 @@ const ADSX = (() => {
       // --- the change: the whole range against the one before it (Yesterday: against last week) ---
       const pts = finished.filter(k => !r.ad || adKnown[k]);
       const c = r.ad ? cA : cS;
-      const pill = c ? pillOf(r.get(c.a), r.get(c.b), r.pct, b.up, c) : '';
+      // The newest days' ad sales are not final: Amazon credits a sale to the day of the click, for days after it.
+      // (in a longer range only its last week is: the tip says so; the words stay short, so no box cuts them)
+      const late = b.k in LATE && v != null ? adsKit(() => adsFinalTxt(sh.from, tKeyEnd(covered[covered.length - 1]))) : '';
+      const grey = !!LATE[b.k] && late === 'still coming in';
+      const pill = c ? pillOf(r.get(c.a), r.get(c.b), r.pct, grey ? null : b.up, c) : '';
       // --- the line under the value ---
       // One short line (UI 1): the stretch; the full sentence, the window and the brands are in its tip. Ad figures that miss
       // some periods are said once, by the chip above the boxes ("12 of 13 weeks"), not on every box.
@@ -345,19 +362,20 @@ const ADSX = (() => {
         : adAny ? `over ${covered.length} of ${span(keys.length)} with ad figures`
         : 'no ad figures in this span') + (scopeTxt ? ' · ' + scopeTxt : '');
       const cap = esc(r.ad && !adAny ? 'no ad figures in this span' : pill ? vsTxt(c) : tSpanName(keys.length));
-      // The newest day's ad sales are not final: Amazon credits a sale to the day of the click, for days after it.
-      // (in a longer range only its last week is: the tip says so; the words stay short, so no box cuts them)
-      const late = b.k === 'adSales' && v != null ? adsKit(() => adsFinalTxt(sh.from, tKeyEnd(covered[covered.length - 1]))) : '';
-      const soon = late && late !== 'final figures'
-        ? `<div class="adx-note"><span class="adx-chip" title="${late === 'still coming in' ? '' : 'The newest days are not final yet. '}Amazon keeps adding sales to earlier clicks for about a week, so this figure still grows (and ACoS still falls)">still coming in</span></div>` : '';
+      const adds = `${late === 'still coming in' ? '' : 'The newest days are not final yet. '}Amazon keeps adding sales to earlier clicks for about a week, so this figure`;
+      const soon = !late || late === 'final figures' ? '' : `<div class="adx-note">${LATE[b.k]
+        ? `<span class="adx-chip adx-chip-soft" title="${adds} still reads ${LATE[b.k]} as they arrive">not final</span>`
+        : `<span class="adx-chip" title="${adds} still grows (and ACoS still falls)">still coming in</span>`}</div>`;
       const band = b.k === 'acos' && atgReady() ? bandIn(keys[0], tKeyEnd(keys[keys.length - 1])) : null;
       const hot = v != null && (band ? atgIs(v, band) === 'high' : !!b.bad && v > b.bad);
       // ACoS stands on its own line, with the good range marked, in place of the little line of its days (the plan's step 9)
-      const foot = (band && adsKit(() => adsRange(v, { band, box: true }))) || spark(pts.map(k => r.get(agg[k])).filter(x => x != null));
+      const line = pts.map(k => [k, r.get(agg[k])]).filter(x => x[1] != null);
+      const soft = b.k in LATE ? line.findIndex(x => /coming in/.test(adsKit(() => adsFinalTxt(periodStart(x[0]), periodEnd(x[0]))))) : -1;
+      const foot = (band && adsKit(() => adsRange(v, { band, box: true }))) || spark(line.map(x => x[1]), soft);
       // (a box whose measure has a line in the side-by-side table opens it there; ROAS and Clicks have none)
       return `<div class="adx-box${tSideHas(b.k) ? '' : ' adx-static'}" style="--c:var(--adx-${b.c})" data-k="${b.k}"${tSideHas(b.k) ? ` role="button" tabindex="0" aria-label="${esc(b.n)}: show it beside the days before"` : ''}>`
         + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(b.n)}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
-        + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b><span class="adx-chg">${pill}${r.ad && v != null ? spOnly : ''}</span></div>`
+        + `<div class="adx-v"><b${grey ? ' class="adx-late"' : hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b><span class="adx-chg">${pill}${r.ad && v != null ? spOnly : ''}</span></div>`
         + `<div class="adx-note${pill && cap === esc(vsTxt(c)) ? ' adx-vs' : ''}" title="${esc(note)}">${cap}</div>${soon}${foot}</div>`;
     };
     const head = $('tKpis').querySelector('.kpihead');

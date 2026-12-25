@@ -682,6 +682,13 @@ html.sx-on body.sx-ads #tBoxes .adx-lt{white-space:normal;line-height:15px}
 html.sx-on body.sx-ads #tBoxes .adx-box .adx-spark{flex:none;margin-top:auto}
 html.sx-on body.sx-ads #tBoxes .adx-note:last-of-type{margin-bottom:8px}
 html.sx-on body.sx-ads #tBoxes .adx-note{white-space:normal}   /* a long caption wraps too */
+/* ---- not final (25 Dec 2026): the newest days' ACoS, ROAS and organic share in grey, in the boxes, the side-by-side table and Ad types; the
+ *      small lines dotted over those days (the dots themselves are the drawing's, ads/ads-charts.js spark). --late (18.) is a real grey: the
+ *      page's muted text is a dark blue, too near the figures' own colour. 4.5:1 on the table's tinted cells too, in light and dark ---- */
+html.sx-on body.sx-ads :is(#tBoxes .adx-v>b.adx-late,#tSide .ts-t tr.ts-late td.ts-now b,.ovt.is-late .ovt-ac b){color:var(--late)}
+html.sx-on body.sx-ads .adx-chip.adx-chip-soft{background:var(--chip);color:var(--chip-ink)}
+html.sx-on body.sx-ads .main .ovt.is-late .ac-w{color:var(--muted)}
+html.sx-on body.sx-ads .ovt.is-late .ac-r{--ac:var(--faint)}
 @media (min-width:1181px) and (max-width:1560px){   /* six in a row on a laptop */
   html.sx-on body.sx-ads #tBoxes .adx-main{gap:12px}
   html.sx-on body.sx-ads #tBoxes .adx-main .adx-l{gap:5px}
@@ -1625,14 +1632,14 @@ html.sx-on body.sx-ads .cbl-ask .cb-btns{margin:10px 0 0}
  *   edges  1.5 px; corners 16 on boxes, 20 on cards */
 html.sx-on body.sx-ads{
   --lime:#C9FF49;--lime-hi:#D7FF78;--on-lime:#07143D;--lime-line:#A9DD2C;
-  --bg:#F3F7FE;--card-line:#B4C8EF;--ink:#07143D;--muted:#33497A;--faint:#4A5F8F;--line:#D9E4F7;--soft:#F5F8FF;--hover:#EAF2FE;--glass:rgba(243,247,254,.82);
+  --bg:#F3F7FE;--card-line:#B4C8EF;--ink:#07143D;--muted:#33497A;--faint:#4A5F8F;--late:#58647F;--line:#D9E4F7;--soft:#F5F8FF;--hover:#EAF2FE;--glass:rgba(243,247,254,.82);
   --brand:#1C5DE2;--brand-bg:#E3ECFD;--brand-ink:#1A50C4;--chip:#E7EEFB;--chip-ink:#24386B;--shade:#0B2A66;
   --ring:0 0 0 3px rgba(28,93,226,.24);--ring-line:#1C5DE2;--series-1:#1C5DE2;
   --sh-1:0 1px 2px rgba(11,42,102,.05),0 8px 20px -14px rgba(11,42,102,.28);
   --aur-1:rgba(80,179,255,.16);--aur-2:rgba(28,93,226,.10);--sx-ctl-line:#B4C8EF;--sx-edge:1.5px}
 html.sx-on[data-theme="dark"] body.sx-ads{
   --lime-line:#C9FF49;
-  --bg:#0A1230;--card:#111C44;--card-line:#2A4180;--ink:#EAF0FF;--muted:#AEBEE6;--faint:#98A9D6;--line:#223468;--soft:#0E183C;--hover:#1A2A5C;--input:#0C1638;--raise:#2A3F80;--glass:rgba(10,18,48,.82);
+  --bg:#0A1230;--card:#111C44;--card-line:#2A4180;--ink:#EAF0FF;--muted:#AEBEE6;--faint:#98A9D6;--late:#9CA5BB;--line:#223468;--soft:#0E183C;--hover:#1A2A5C;--input:#0C1638;--raise:#2A3F80;--glass:rgba(10,18,48,.82);
   --brand:#5C8DF5;--brand-bg:#1B2F6B;--brand-ink:#A5C2FF;--on-brand:#07143D;--chip:#1C2C60;--chip-ink:#D3DEFA;--shade:#000;
   --accent-bg:#123D3B;--bad-bg:#3B2140;--act-bg:#3A2A38;--rev-bg:#363632;
   --ring:0 0 0 3px rgba(92,141,245,.34);--ring-line:#5C8DF5;--series-1:#5C8DF5;--sh-1:none;
@@ -1640,7 +1647,7 @@ html.sx-on[data-theme="dark"] body.sx-ads{
 @media (prefers-color-scheme:dark){   /* the same, for a dark computer when nobody has chosen */
   html.sx-on:not([data-theme="light"]) body.sx-ads{
   --lime-line:#C9FF49;
-  --bg:#0A1230;--card:#111C44;--card-line:#2A4180;--ink:#EAF0FF;--muted:#AEBEE6;--faint:#98A9D6;--line:#223468;--soft:#0E183C;--hover:#1A2A5C;--input:#0C1638;--raise:#2A3F80;--glass:rgba(10,18,48,.82);
+  --bg:#0A1230;--card:#111C44;--card-line:#2A4180;--ink:#EAF0FF;--muted:#AEBEE6;--faint:#98A9D6;--late:#9CA5BB;--line:#223468;--soft:#0E183C;--hover:#1A2A5C;--input:#0C1638;--raise:#2A3F80;--glass:rgba(10,18,48,.82);
   --brand:#5C8DF5;--brand-bg:#1B2F6B;--brand-ink:#A5C2FF;--on-brand:#07143D;--chip:#1C2C60;--chip-ink:#D3DEFA;--shade:#000;
   --accent-bg:#123D3B;--bad-bg:#3B2140;--act-bg:#3A2A38;--rev-bg:#363632;
   --ring:0 0 0 3px rgba(92,141,245,.34);--ring-line:#5C8DF5;--series-1:#5C8DF5;--sh-1:none;

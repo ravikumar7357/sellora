@@ -21,6 +21,9 @@ const T_SIDE = [
 ];
 // Has a measure a line in the table? (a box with one opens it)
 const tSideHas = k => T_SIDE.some(g => g[1].some(m => m[0] === k));
+// Lines made of ad sales, which Amazon keeps adding to for about a week after the click: "not final" on the newest days, and in grey while all the
+// days are that new, as in the boxes above (ads/ads-charts.js LATE).
+const T_SIDE_LATE = ['organic', 'organicPct', 'acos'];
 // The ranges' names over the first column; any other stretch is called as the page calls it (tSpanName).
 const T_SIDE_NOW = { y: 'Yesterday', 7: '7 days', 14: '14 days', 30: '30 days', 60: '60 days', lw: 'Last week', month: 'This month', '13w': '13 weeks', lm: 'Last month' };
 const tCap = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -66,14 +69,16 @@ function tSideDraw(A, salesEnd) {
     : T.adNow ? `There are ad figures from ${adsDaysTxt(T.adNow.from, T.adNow.to)} only` : '';
   const chip = T.adShort ? `<span class="adx-chip ts-ad" title="${adsEsc(adTip)}">Ads: ${days(T.adNow)}</span>` : '';
   const spOnly = tAdTag() === ' · all types' ? '' : '<span class="adx-chip ts-sp" title="Last night\'s report of all ad types is missing: the ad figures count Sponsored Products only">Sponsored Products only</span>';
-  const late = T.adNow && adsFinalTxt(T.adNow.from, T.adNow.to) !== 'final figures'
-    ? '<span class="adx-chip" title="Amazon keeps adding sales to earlier clicks for about a week, so the newest ad sales still grow (and ACoS still falls)">still coming in</span>' : '';
+  const fin = T.adNow ? adsFinalTxt(T.adNow.from, T.adNow.to) : 'final figures', open = fin !== 'final figures', whole = fin === 'still coming in';
+  const late = open ? '<span class="adx-chip" title="Amazon keeps adding sales to earlier clicks for about a week, so the newest ad sales still grow (and ACoS still falls)">still coming in</span>' : '';
+  const soft = open ? '<span class="adx-chip adx-chip-soft" title="Amazon keeps adding sales to earlier clicks for about a week, so on the newest days this still reads too high">not final</span>' : '';
   let i = 0;
   const line = ([k, name, good]) => {
     const { row, a, b, why } = T.rows[i++], bar = v => (k === 'organicPct' && v != null ? `<i class="ts-bar" style="--w:${Math.max(0, Math.min(100, v)).toFixed(1)}%" aria-hidden="true"></i>` : '');
-    const chg = pkDiff(a, b, { pts: row.pct, good, cls: { good: 'ui-badge is-ok', bad: 'ui-badge is-bad', neutral: 'ui-badge', flat: 'ui-badge' } });
+    const wait = T_SIDE_LATE.includes(k), cls = [k === 'organicPct' ? 'ts-key' : '', wait && whole ? 'ts-late' : ''].filter(Boolean).join(' ');
+    const chg = pkDiff(a, b, { pts: row.pct, good: wait && whole ? '' : good, cls: { good: 'ui-badge is-ok', bad: 'ui-badge is-bad', neutral: 'ui-badge', flat: 'ui-badge' } });
     const none = tip => `<span class="muted" title="${adsEsc(tip)}">—</span>`;
-    return `<tr data-k="${k}"${k === 'organicPct' ? ' class="ts-key"' : ''}><th scope="row">${name}${k === 'adSales' ? late : ''}</th>`
+    return `<tr data-k="${k}"${cls ? ` class="${cls}"` : ''}><th scope="row">${name}${k === 'adSales' ? late : wait ? soft : ''}</th>`
       + `<td class="num ts-now">${a == null ? none(why || 'Nothing to divide by on these days') : `${bar(a)}<b>${tFmt(row, a)}</b>`}</td>`
       + `<td class="num ts-was">${b == null ? none(why || 'Nothing to divide by on these days') : `${bar(b)}<span>${tFmt(row, b)}</span>`}</td>`
       + `<td class="num ts-chg">${chg || none(why || 'Nothing to compare with')}</td></tr>`;

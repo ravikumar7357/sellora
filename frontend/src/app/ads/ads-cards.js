@@ -19,7 +19,7 @@
 if (typeof ADS_PARTS !== 'undefined') ADS_PARTS.trends.push('tDays', 'tFirst', 'tTypes');   // emptied with the Overview when it is left (ads/ads-leave.js)
 if (typeof PK_PAGES !== 'undefined' && PK_PAGES.trends) {
   PK_PAGES.trends.how += ' Sales by day: the days up to the last one picked; sales without ads are all sales less the sales Amazon credits to ads, and a day whose ad figures are not in is drawn whole. '
-    + 'Actions at a Glance is the start of the Today page. Ad types adds up the days that have every brand\'s report, each type as Amazon counts its sales. The mark on the ACoS line stands between 0 and 60%, with the good range shaded: from three quarters of the target ACoS up to the target (Lists & settings; 25 to 35% while a brand has none), and for both brands together the two weighted by their ad sales.';
+    + 'Actions at a Glance is the start of the Today page. Ad types adds up the days that have every brand\'s report, each type as Amazon counts its sales. ACoS, ROAS and organic share of the newest days say "not final", and stand in grey while all the days picked are from the last week: Amazon keeps adding sales to earlier clicks for about a week. The small lines are dotted over those days. The mark on the ACoS line stands between 0 and 60%, with the good range shaded: from three quarters of the target ACoS up to the target (Lists & settings; 25 to 35% while a brand has none), and for both brands together the two weighted by their ad sales.';
   // the kit's own sentence, in this page's words (the kit is every page's, so it is said here and not there)
   PK_PAGES.trends.how = PK_PAGES.trends.how.replace('Money at stake is Search Term Analysis\'s figure for the same settled days', 'Potential Budget Recovery is Search Term Analysis\'s figure for the same 30 days, final figures');
 }
@@ -216,9 +216,11 @@ function ovcTypes(el, a) {
       + `<td class="ovt-ac" data-l="ACoS">${none ? '<span class="muted">not used</span>' : `${adsRange(ac, { band })}<b>${ac == null ? '—' : ac.toFixed(1) + '%'}</b><small class="ac-w${r ? ' is-' + r.k : ''}">${r ? r.t : 'No ad sales'}</small>`}</td></tr>`;
   };
   const short = N.n < N.of ? ` · ${N.n} of ${N.of} days in` : '';
+  // the newest days' ad sales are still coming in: this ACoS is said to be not final, and in grey while all the days are that new (as in the boxes)
+  const fin = adsFinalTxt(N.from, N.to), wait = fin && fin !== 'final figures' ? ' · ACoS not final' : '';
   const how = 'Amazon counts Sponsored Products sales within 7 days of the click, and adds sales after a view for some Brands and Display campaigns. The Overview adds the three up; Search Term Analysis, Campaigns, Placement and Product Performance count Sponsored Products only.';
-  el.innerHTML = `<div class="ovc-h"><div><h3 class="ui-card-title">Ad types</h3><small>${adsEsc(adsDaysTxt(N.from, N.to))}${short}${W ? `, compared with ${adsEsc(adsDaysTxt(was.from, was.to))}` : ''}</small></div><span class="adx-i" title="${adsEsc(how)}">i</span></div>`
-    + `<div class="ovt-wrap"><table class="ovt"><thead><tr><th scope="col">Ad type</th><th scope="col" class="num">Ad spend</th><th scope="col">Share of ad spend</th><th scope="col" class="num">Ad sales</th><th scope="col">ACoS, good range ${atgTxt(band)}</th></tr></thead><tbody>`
+  el.innerHTML = `<div class="ovc-h"><div><h3 class="ui-card-title">Ad types</h3><small>${adsEsc(adsDaysTxt(N.from, N.to))}${short}${W ? `, compared with ${adsEsc(adsDaysTxt(was.from, was.to))}` : ''}${wait}</small></div><span class="adx-i" title="${adsEsc(how)}">i</span></div>`
+    + `<div class="ovt-wrap"><table class="ovt${fin === 'still coming in' ? ' is-late' : ''}"><thead><tr><th scope="col">Ad type</th><th scope="col" class="num">Ad spend</th><th scope="col">Share of ad spend</th><th scope="col" class="num">Ad sales</th><th scope="col">ACoS, good range ${atgTxt(band)}</th></tr></thead><tbody>`
     + CRD_TYPES.map(([k, t]) => row(k, t)).join('') + row('all', 'All ad types') + '</tbody></table></div>';
   return true;
 }
