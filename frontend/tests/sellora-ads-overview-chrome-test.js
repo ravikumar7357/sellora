@@ -143,7 +143,7 @@ let H = null;
 
   console.log('== 1c. not final yet ==');
   const LOOK = `(() => { const at = s => document.querySelector(s), col = e => (e ? getComputedStyle(e).color : ''), p = document.createElement('p'), root = document.getElementById('tBoxes'); root.append(p);
-    const token = v => { p.style.color = 'var(' + v + ')'; return col(p); }, grey = token('--muted'), out = { grey, ink: token('--ink'), box: {}, row: {}, dots: {} }; p.remove();
+    const token = v => { p.style.color = 'var(' + v + ')'; return col(p); }, grey = token('--late'), out = { grey, ink: token('--ink'), box: {}, row: {}, dots: {} }; p.remove();
     for (const k of ['acos', 'organicPct', 'tacos', 'spend']) { const b = at('#tBoxes [data-k="' + k + '"]'), s = b.querySelector('.adx-soft'), r = s && s.getBoundingClientRect();
       out.box[k] = [col(b.querySelector('.adx-v>b')), (b.querySelector('.adx-chip-soft') || { textContent: '' }).textContent]; out.row[k] = col(at('#tSide tr[data-k="' + k + '"] td.ts-now b'));
       out.dots[k] = s ? [getComputedStyle(s).strokeDasharray, getComputedStyle(s).stroke !== 'none', r.width > 10] : null; }
@@ -156,7 +156,7 @@ let H = null;
     const L = await ev(LOOK);
     ok(`${th}, 7 days: ACoS and organic share in grey with "not final", in the box and in the table; TACoS and ad spend are not`, ['acos', 'organicPct'].every(k => L.box[k].join() === [L.grey, 'not final'].join() && L.row[k] === L.grey) && ['tacos', 'spend'].every(k => L.box[k][0] !== L.grey && !L.box[k][1] && L.row[k] !== L.grey), JSON.stringify(L));
     ok('…the line of organic share is dotted over those days, that of ad spend is not', !!L.dots.organicPct && L.dots.organicPct[0] !== 'none' && L.dots.organicPct[1] && L.dots.organicPct[2] && !L.dots.spend, JSON.stringify(L.dots));
-    const low = [...await H.measure('#tBoxes [data-k="acos"]'), ...await H.measure('#tBoxes [data-k="organicPct"]')].filter(x => x.size < 12 || (x.ratio != null && x.ratio < x.need));
+    const low = [...await H.measure('#tBoxes [data-k="acos"]'), ...await H.measure('#tBoxes [data-k="organicPct"]'), ...await H.measure('#tSide')].filter(x => x.size < 12 || (x.ratio != null && x.ratio < x.need));
     ok('…and it can be read (4.5:1, 12 px)', !low.length, JSON.stringify(low.slice(0, 5)));
   }
   await H.theme('light');
