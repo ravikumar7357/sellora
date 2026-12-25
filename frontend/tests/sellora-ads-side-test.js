@@ -49,12 +49,12 @@ function side(C) {
   return { h, heads, rows, order: Object.keys(rows), opts: [...h.matchAll(/<option value="(\w*)"( selected)?>([^<]*)</g)].map(m => [m[1], !!m[2], m[3]]) };
 }
 // Is every line right for these two stretches? Its two figures, and a change that is what THEY give. Returns what is wrong.
-// (a line in grey, not final yet, has a grey change too: which lines are grey, and when, is checked by name below and in ads-not-final-test.js)
+// (a line in grey, not final yet, has a grey change too, and so has Ad sales beside it: which lines are grey, and when, is checked by name below and in ads-not-final-test.js)
 const GOOD = { sales: 1, orders: 1, adSales: 1, organic: 1, organicPct: 1, spend: 0, acos: -1, tacos: -1, cpc: -1 };
 function wrong(T, A, B, keys) {
   return (keys || KEYS).filter(k => {
     const a = DEF[k](A), b = DEF[k](B), r = T.rows[k] || {}, d = PCT.includes(k) ? a - b : (a / b - 1) * 100, flat = Math.abs(d) < 0.05;
-    const chg = (flat ? '' : d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + (PCT.includes(k) ? ' pts' : '%'), tone = flat ? 'flat' : !GOOD[k] || r.grey ? 'neutral' : (d > 0) === (GOOD[k] > 0) ? 'good' : 'bad';
+    const chg = (flat ? '' : d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + (PCT.includes(k) ? ' pts' : '%'), tone = flat ? 'flat' : !GOOD[k] || r.grey || (k === 'adSales' && (T.rows.acos || {}).grey) ? 'neutral' : (d > 0) === (GOOD[k] > 0) ? 'good' : 'bad';
     return !(r.now === shown(k, a) && r.was === shown(k, b) && r.chg === chg && r.tone === tone && r.cells === 3);
   }).map(k => [k, T.rows[k], shown(k, DEF[k](A)), shown(k, DEF[k](B))]);
 }

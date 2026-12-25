@@ -212,7 +212,7 @@ function ovcTypes(el, a) {
     return `<tr class="ovt-${k}${none ? ' is-none' : ''}"><th scope="row"><i aria-hidden="true"></i>${name}</th>`
       + `<td class="num" data-l="Ad spend"><b>${none ? '$0' : ovcMoney(x.sp)}</b>${none ? '' : chg(x.sp, y && y.sp, { good: '' })}</td>`
       + `<td class="ovt-sh" data-l="Share of ad spend">${k === 'all' ? '' : `<span class="ovt-bar"><i style="width:${(sha || 0).toFixed(1)}%"></i></span><span>${sha == null ? '—' : sha.toFixed(1) + '%'}</span>`}</td>`
-      + `<td class="num" data-l="Ad sales"><b>${none ? '$0' : ovcMoney(x.s)}</b>${none ? '' : chg(x.s, y && y.s, { good: 'up' })}</td>`
+      + `<td class="num" data-l="Ad sales"><b>${none ? '$0' : ovcMoney(x.s)}</b>${none ? '' : chg(x.s, y && y.s, { good: fin === 'still coming in' ? '' : 'up' })}</td>`
       + `<td class="ovt-ac" data-l="ACoS">${none ? '<span class="muted">not used</span>' : `${adsRange(ac, { band })}<b>${ac == null ? '—' : ac.toFixed(1) + '%'}</b><small class="ac-w${r ? ' is-' + r.k : ''}">${r ? r.t : 'No ad sales'}</small>`}</td></tr>`;
   };
   const short = N.n < N.of ? ` · ${N.n} of ${N.of} days in` : '';

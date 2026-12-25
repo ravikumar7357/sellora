@@ -63,14 +63,15 @@ for (const [k, a, z, pa, pz, how] of RANGES) {
   const B = boxes(C), A = C.sum(a, z), P = C.sum(pa, pz);
   ok(`${k}: ${how === 'all' ? 'in grey, "not final"' : how === 'some' ? '"not final", in their own colours' : 'nothing said, every sale is in'}: ACoS, organic share and ROAS, no other box`,
     ALL.every(x => B[x].grey === (how === 'all' && SOFT.includes(x)) && (B[x].chip === 'not final') === (how !== 'none' && SOFT.includes(x)) && (!B[x].grey || (!B[x].red && ['neutral', 'flat'].includes(B[x].tone) && B[x].cls === 'ui-badge'))), B);
-  ok('…ad sales say "still coming in", as before', B.adSales.chip === (how === 'none' ? '' : 'still coming in') && !B.adSales.soft && !B.adSales.grey);
+  ok(`…ad sales say "still coming in", as before${how === 'all' ? ', and their change is grey: no good or bad until they are in' : ''}`, B.adSales.chip === (how === 'none' ? '' : 'still coming in') && !B.adSales.soft && !B.adSales.grey
+    && (how !== 'all' || (['neutral', 'flat'].includes(B.adSales.tone) && B.adSales.cls === 'ui-badge')), B.adSales);
   ok('…the tip says which way it goes, and in a longer range that only its newest days are open', how === 'none' || (/still reads too high: it comes down as they arrive$/.test(B.acos.tip) && /too high: it comes down/.test(B.organicPct.tip) && /too low: it goes up/.test(B.roas.tip)
     && SOFT.concat('adSales').every(x => /^The newest days are not final yet\. /.test(B[x].tip) === (how === 'some'))), [B.acos.tip, B.organicPct.tip, B.roas.tip]);
   ok('…each figure is the sum of its days, each change what its two figures give', ALL.every(x => {
     const v = VAL[x](A), w = VAL[x](P), d = PTS.includes(x) ? v - w : (v / w - 1) * 100;
     return near(B[x].v, v) && B[x].chg === (Math.abs(d) < 0.05 ? '' : d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + (PTS.includes(x) ? ' pts' : '%');
   }), ALL.map(x => [x, B[x].v, VAL[x](A), B[x].chg]));
-  ok('…where it is not in grey, the colours are as before: over the target red, a change good or bad', ALL.filter(x => !B[x].grey).every(x => {
+  ok('…where it is not in grey, the colours are as before: over the target red, a change good or bad', ALL.filter(x => !B[x].grey && !(x === 'adSales' && how === 'all')).every(x => {
     const v = VAL[x](A), w = VAL[x](P), d = PTS.includes(x) ? v - w : (v / w - 1) * 100;
     return B[x].tone === (Math.abs(d) < 0.05 ? 'flat' : !UP[x] ? 'neutral' : (d > 0) === (UP[x] > 0) ? 'good' : 'bad') && B[x].red === (x === 'acos' ? Math.round(v * 10) / 10 > 22 : x === 'tacos' && v > 20);
   }), ALL.map(x => [x, B[x].tone, B[x].red]));
@@ -97,15 +98,21 @@ console.log('== 3. the small lines ==');
   const W = read(boxes(C).organicPct.svg);
   ok('weeks: the last finished week, 13 to 19 Dec, has open days: its step alone is dotted', W.n[1] === 1 && W.n[0] >= 8 && fits(W), W.n);
   C.run(`tSetGran('day')`);
+  // the first open day is looked for from the newest day back: a long range by day asks for the age of its last week only, not of every day
+  C.run(`asked = 0; const was = adsFinalTxt; adsFinalTxt = (a, z) => { asked++; return was(a, z); }; $('tSpan').value = 'custom'; $('tFrom').value = '2026-05-10'; $('tTo').value = '${YEST}'; renderTrends()`);
+  const L = read(boxes(C).organicPct.svg);
+  ok('226 days, one by one: the last 7 steps dotted, and the days are not all asked about', L.n.join() === '218,7' && fits(L) && C.run('asked') < 60, [L.n, C.run('asked')]);
 }
 
 console.log('== 4. the Ad types card, own dates, figures late or missing ==');
 {
   const T = () => C.els.tTypes.innerHTML;
   C.run(`tRangePick('y')`);
+  const tones = () => [...T().matchAll(/data-l="Ad sales">[\s\S]*?<\/td>/g)].map(m => (/pk-chg-(\w+)/.exec(m[0]) || [])[1]).filter(Boolean);
   ok('Yesterday: "ACoS not final", the ACoS column in grey', /<table class="ovt is-late">/.test(T()) && / · ACoS not final<\/small>/.test(T()), T().slice(0, 400));
+  ok('…the change of its ad sales is grey too', tones().length === 2 && tones().every(t => t === 'neutral' || t === 'flat'), tones());
   C.run(`tRangePick('30')`);
-  ok('30 days: said, in its colours', /<table class="ovt">/.test(T()) && / · ACoS not final<\/small>/.test(T()), T().slice(0, 400));
+  ok('30 days: said, in its colours', /<table class="ovt">/.test(T()) && / · ACoS not final<\/small>/.test(T()) && tones().length === 2 && tones().every(t => t === 'good' || t === 'bad'), [T().slice(0, 400), tones()]);
   C.run(`tRangePick('lm')`);
   ok('last month: not said', /<table class="ovt">/.test(T()) && !/not final/.test(T()), T().slice(0, 400));
   const own = (a, z) => { C.run(`tSetGran('day'); $('tSpan').value = 'custom'; $('tFrom').value = '${a}'; $('tTo').value = '${z}'; renderTrends()`); return boxes(C); };
