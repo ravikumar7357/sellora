@@ -482,16 +482,27 @@ function ensureInvGuard() {
         IG.step++;
         if (adsKit(() => adsLoadShown('invguard'))) igLoadScreen();
       };
+      /* READ TOGETHER, TAKEN IN ORDER (24 Dec 2026, Speed). Every store used to wait for the one before it: ten waits in a row. Now the ones that need
+       * nothing from the others start early (ahead), and each is still waited for, ticked and its failure said at its own step below. Not
+       * early: Search Term Analysis's load before the stock (both read the weekly store: the stock keeps the one it always had), and the
+       * Overview's (its own page may be folding the night into it at that moment). */
+      const ahead = f => { const p = Promise.resolve().then(f); p.catch(() => { /* said at its step */ }); return p; };
+      const t0 = Date.now(), listToo = !ST.extra;       // listToo: Search Term Analysis's load is going to read the review list itself
+      const deals = ahead(async () => { if (!Object.keys(D_PLAN || {}).length && !Object.keys(D_EVENTS || {}).length) await loadDeals(); });
+      const age = ahead(async () => { if ((ME.admin || (ME.tabs || []).includes('age')) && !(AGE.SP && AGE.SP.rows)) await loadAgeCache(); });
       await step(async () => { if (!H_LOADED) await loadHealthCache(); }, 'Listing Health');
       await step(() => viLoad(), 'stock');
-      await step(async () => { if (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) await loadWeekly(); }, 'PPC & Organic');
+      const terms = ahead(() => staLoad());
+      // (W_READING: another page is reading the store at this moment. Waited for: it was used half read)
+      await step(async () => { if (W_READING || (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length)) await loadWeekly(); }, 'PPC & Organic');
       await step(async () => { if (!W_BUSY && Date.now() - W_NIGHT_RUN > 600000) await wNightly(); }, 'daily units');
-      await step(() => staLoad(), 'Search Term Analysis');
-      await step(() => staRlLoad(), 'the review list');
-      await step(() => staSetFresh(), 'Lists & settings');
+      await step(() => terms, 'Search Term Analysis');
+      // (these two not a second time when that load has just read them; one it could not read is tried again)
+      await step(async () => { if (!listToo || ST_RL.where !== 'fs') await staRlLoad(); }, 'the review list');
+      await step(async () => { if (STS.where !== 'fs' || (STS.at || 0) < t0) await staSetFresh(); }, 'Lists & settings');
       await step(async () => { if (!TREND.at && !Object.keys(TREND.d.SP || {}).length) await loadTrends(); }, 'the Overview');
-      await step(async () => { if (!Object.keys(D_PLAN || {}).length && !Object.keys(D_EVENTS || {}).length) await loadDeals(); }, 'the Deal Calendar');
-      await step(async () => { if ((ME.admin || (ME.tabs || []).includes('age')) && !(AGE.SP && AGE.SP.rows)) await loadAgeCache(); }, 'Inventory Age');
+      await step(() => deals, 'the Deal Calendar');
+      await step(() => age, 'Inventory Age');
       IG.loaded = true;
     })().finally(() => { IG.loading = null; renderInvGuard(); });
   }

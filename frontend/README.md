@@ -406,6 +406,9 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
   added to `ADS_PARTS` there; a drawing function that an old load can still call asks `adsLeft(page)` first.
 - *Inventory Guard's lists are closed until one is opened* (`igListOpen`, `src/app/ads/inv-guard.js`): each card shows its heading and
   count; "Show list" draws its first 10 products (then 10 more) and closes the list that was open. A box or a Show chip opens its own.
+- *Inventory Guard and the Deal Calendar read together what does not hang together* (24 Dec 2026; `ensureInvGuard`, `ensureDeals`): their stores were
+  read one after the other. They are still taken in the same order, so the page, its messages and its loading steps are the same; Inventory Guard
+  reads the review list and the lists once, not twice. `tests/ads-guard-ahead-test.js` answers the reads in 60 and 40 orders.
 - *The Overview asks for what it shows*: not the listing names (read when a page that shows them opens, or by the Overview's
   details drawer and Excel file), the weekly store in one request, the review list once, and not Placement's two reports. What
   the person is not waiting for comes after the page has its figures (`adsSettled`, `src/app/ads/ads-loading.js`): what
