@@ -44,7 +44,10 @@
  * 23 Dec 2026 (Vishesh): the "By brand" and "Periods" cards of 13 Nov, and the Summary fold that held them, are gone: the table stands
  * right under the six boxes. The bar's Brand switch and date buttons show one brand or one period. What only the cards said has moved:
  * how many products sold is in the All products row's tip (pxSold), and an unfinished day's order items stand beside the units of the
- * same read in the Units box (pxOrderPair). */
+ * same read in the Units box (pxOrderPair).
+ * 25 Dec 2026 (Vishesh): a switch right over the table, CATEGORY | SUB-CATEGORY (PX.nm, kept in this browser): what the rows call a
+ * product. Category is what the page opens on, as before; sub-category is the product's own name (pxNameOf: the one typed by hand, else
+ * Amazon's for the parent, made short) with a pencil beside it, Listing Audit's own name editor. */
 
 /* ================= PPC & ORGANIC · NEW (test) =================
  * The redesigned PPC & Organic, BESIDE the old tab rather than over it (Ravi, 2026-10-29): one toolbar
@@ -85,6 +88,7 @@ let PX = {
   // why: the "Why did it move?" panel when open — { key, n (weeks compared), end (the last week's Sunday), fit }
   why: null, whyAnim: false,
   cOff: null, cKey: '', moved: false,
+  nm: 'cat',   // what a product is called: 'cat' its category, 'sub' its sub-category (pxCalled)
 };
 /* An opened parent shows its biggest sizes first and only this many — a 246-size tablecloth opened in
  * full buries every other product under it. Per parent; 0 means all. (b20ba1a, 29 Oct; restored 2 Nov.) */
@@ -96,7 +100,7 @@ let PX_SAVED_KNOWN = null;
 const PX_HIDE0 = PX.hide;
 try {
   const s = JSON.parse(localStorage.getItem(PX_KEY) || '{}');
-  ['mode', 'level', 'metric', 'dkey', 'hide', 'cgran', 'chart'].forEach(k => {
+  ['mode', 'level', 'metric', 'dkey', 'hide', 'cgran', 'chart', 'nm'].forEach(k => {
     if (s[k] != null) PX[k] = s[k];
   });
   if (s.pc) PX.pc = { n: s.pc.n || 4, len: s.pc.len || 7, end: '', preset: s.pc.preset || null };
@@ -117,14 +121,15 @@ try {
 // A remembered choice this version no longer has would break every render — fall back to the defaults.
 if (!['range', 'cols'].includes(PX.mode)) PX.mode = 'range';
 if (!['parent', 'child'].includes(PX.level)) PX.level = 'parent';
+if (!['cat', 'sub'].includes(PX.nm)) PX.nm = 'cat';
 if (!Array.isArray(PX.hide)) PX.hide = [];
 if (!['auto', 'day', 'week'].includes(PX.cgran)) PX.cgran = 'auto';
 PX.chart = PX.chart !== false;
-// Remember the choices (mode, level, metric, date chip, hidden columns, column set-up, chart) in localStorage.
+// Remember the choices (mode, level, metric, date chip, hidden columns, column set-up, chart, category or sub-category) in localStorage.
 function pxSave() {
   try {
     localStorage.setItem(PX_KEY, JSON.stringify({
-      mode: PX.mode, level: PX.level, metric: PX.metric, cgran: PX.cgran, chart: PX.chart,
+      mode: PX.mode, level: PX.level, metric: PX.metric, cgran: PX.cgran, chart: PX.chart, nm: PX.nm,
       dkey: PX.dkey, hide: PX.hide, known: PX_RCOLS.map(x => x[0]), c7: 1, main: 1,
       pc: { n: PX.pc.n, len: PX.pc.len, preset: PX.pc.preset } }));
   } catch (e) { /* fine */ }
@@ -949,6 +954,34 @@ function pxCatOf(e) {
   PX_CATM.set(key, v);
   return v;
 }
+/* ---------- sub-category: the product's own name (25 Dec 2026, Vishesh: "I need updated names here") ----------
+ * Many families share one category ("Decorative pillow cover") while Sellora has a name of its own for them. In this order:
+ *   1. the name typed by hand (PNAME, parentnames/{brand}: Listing Audit, or the pencil beside the name here);
+ *   2. Amazon's own name for the parent (Listing Health's parentNames), without the brand, the size, the pack and the filler words;
+ *   3. '' = none, so the row keeps its category: a listing with no parent, or a parent known only by a size's title.
+ * Cotton Print Club's start with "CPC", as most of the typed ones do: both brands have a Round Tablecloth and a Ruffle Pillow Cover.
+ * A size shows its parent's name. */
+const PX_BRANDW = /^(?:ridhi|cpc|cotton print club|(?:(?:the|my) )?whims\w+ corner)\b[\s,:–-]*/i;
+const PX_FILLW = /\b(?:hand )?block print(?:ed)?\b|\b100% (?:pure )?cotton\b|\b(?:set|pack) of \d+\b|\b\d+(?:\.\d+)?["”]?(?:\s*x\s*\d+(?:\.\d+)?["”]?)+(?:\s*(?:inches|inch|in)\b)?/gi;
+function pxNameCut(t) {
+  let x = String(t || '').trim(), was;
+  do { was = x; x = x.replace(PX_BRANDW, ''); } while (x !== was);
+  x = x.split(/\s*[|,]|\s+[-–]\s+|\s+(?:for|with)\s+/i)[0].replace(PX_FILLW, ' ').replace(/\s+/g, ' ').trim();
+  if (x.length > 44) x = x.slice(0, 44).replace(/\s+\S*$/, '');
+  return x.charAt(0).toUpperCase() + x.slice(1);
+}
+function pxNameOf(e) {
+  if (!e || e.old) return '';
+  const p = e.parent || e.key, n = PNAME[e.brand]?.[p]?.v || pxNameCut(HEALTH[e.brand]?.parentNames?.[p]);
+  return n && e.brand === 'CPC' && !/^cpc\b/i.test(n) ? 'CPC ' + n : n;
+}
+// What the rows call a product, as the switch over the table says (PX.nm): its category (Palak ma'am's of 22 Dec, what the page opens
+// on) or its sub-category. "What moved" and a sort by Product follow it; the search finds both words whichever is on.
+const pxCalled = e => (PX.nm === 'sub' && pxNameOf(e)) || pxCatOf(e) || String((e && (e.title || e.key)) || '').replace(/^~\s*/, '');
+// The pencil beside a sub-category: Listing Audit's own editor, so there is one list of names. Shown with the mouse on the row, and by keyboard.
+const pxPen = (e, name) => (PX.nm !== 'sub' || typeof openParentNameEditor !== 'function' || !e || e.old ? ''
+  : `<button type="button" class="px-ren" data-pxren="${pxEsc(e.brand + '|' + (e.parent || e.key))}" title="Correct this name" aria-label="Correct the name ${pxEsc(name)}">✎</button>`);
+
 // Take the product types from the listing cache: this browser's copy of it, then the backend's when that one has none. Redraws
 // when they changed something. Never in the page's way: it starts when the page has its figures.
 async function pxCatFill() {
@@ -1342,7 +1375,7 @@ function pxCtx() {
   const qa = /^[a-z0-9]{10}$/.test(q) ? q.toUpperCase() : '';
   pxDatesFit();
   let found = q
-    ? ents.filter(e => (e.title + ' ' + e.key + ' ' + (e.sku || '') + ' ' + (e.size || '') + (e.find || '') + ' ' + pxCatOf(e)).toLowerCase().includes(q)
+    ? ents.filter(e => (e.title + ' ' + e.key + ' ' + (e.sku || '') + ' ' + (e.size || '') + (e.find || '') + ' ' + pxNameOf(e) + ' ' + pxCatOf(e)).toLowerCase().includes(q)
       || (qa && (e.parent === qa || e.asins.includes(qa))))
     : ents;
   // THE PARENT ASIN FILTER (3 Dec 2026, the toolbar's select): one parent and its sizes only. Its list: the parents in view
@@ -1380,9 +1413,9 @@ function pxParSel(ctx) {
   const o = (ctx.pars || []).map(([p, t, n]) => `<option value="${pxEsc(p)}"${PX.par === p ? ' selected' : ''}>${pxEsc(p)}${n > 1 ? ` · ${n} sizes` : ''}${t ? ' · ' + pxEsc(t.slice(0, 32)) : ''}</option>`).join('');
   return `<select id="pxPar" class="px-btn" aria-label="Parent ASIN" title="Only one parent ASIN and its sizes"><option value="">All parent ASINs</option>${o}</select>`;
 }
-// A row's value for a sort key: title, SKU, one column's metric ('c:n'), the change ('chg'), or a totals field.
+// A row's value for a sort key: what the row is called, SKU, one column's metric ('c:n'), the change ('chg'), or a totals field.
 function pxVal(e, k, ctx) {
-  if (k === 't') return e.title || e.key;
+  if (k === 't') return pxCalled(e);
   if (k === 'sku') return e.sku || '';
   if (k.startsWith('c:')) return pxStats(e.asins, ctx.cols[+k.slice(2)])[PX.metric];
   if (k === 'chg') {
@@ -1418,7 +1451,8 @@ function pxSorted(list, ctx) {
     if (a == null) return 1;
     if (b == null) return -1;
     const c = typeof a === 'string' ? a.localeCompare(b) : a - b;
-    return c * PX.sd;
+    // (many products share a category: among the same words the biggest seller first)
+    return c * PX.sd || (PX.sk === 't' ? (y.e.st.rev || 0) - (x.e.st.rev || 0) : 0);
   }).map(x => x.e);
 }
 
@@ -1478,7 +1512,7 @@ const pxTacC = v => (v == null ? 'px-dim' : v >= 30 ? 'px-neg' : v <= 15 ? 'px-p
 function pxAsinTxt(a, sku) {
   return (a && typeof pkAsinLink === 'function' ? pkAsinLink(a) : pxEsc(a)) + (sku ? ` · ${pxEsc(sku)}` : '');
 }
-// The Product cell, narrow (22 Dec 2026): picture, category (Amazon's product type; the title while it is not known) and ASIN; the
+// The Product cell, narrow (22 Dec 2026): picture, category or sub-category (pxCalled; the title while neither is known) and ASIN; the
 // long title shows with the mouse on the picture. A size shows its colour and size; a parent with several sizes gets the button.
 function pxProd(e, kid, bare) {
   if (kid) {
@@ -1488,9 +1522,10 @@ function pxProd(e, kid, bare) {
   const oldTag = e.disc ? '<span class="px-oldtag px-disctag" title="Discontinued by the team: shown last, not counted as a parent, left out of the recommendations. Its sales stay in the totals.">Discontinued</span>'
     : e.solo ? '<span class="px-oldtag px-solotag" title="Amazon lists this ASIN with no parent: a stand-alone listing, not counted as a parent.">stand-alone</span>'
     : '<span class="px-oldtag" title="In no family, and with no sales or ads in 30 days (or no longer on Amazon). Its figures are real and are in every total.">inactive or deleted</span>';
-  const name = pxCatOf(e) || String(e.title || e.key).replace(/^~\s*/, '');
+  const name = pxCalled(e), pen = pxPen(e, name), nm = `<span class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(name)}</span>`;
+  const named = pen && !bare ? `<span class="px-nm">${nm}${pen}</span>` : nm;
   if (PX.level === 'child') {
-    return `<div class="px-prod">${pxPic([e.key], name, false, e.title || e.key)}<div><b><span class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(name)}</span>${e.size ? `<span class="px-var">${pxEsc(e.size)}</span>` : ''}${e.old || e.solo || e.disc ? oldTag : ''}</b>`
+    return `<div class="px-prod">${pxPic([e.key], name, false, e.title || e.key)}<div><b>${named}${e.size ? `<span class="px-var">${pxEsc(e.size)}</span>` : ''}${e.old || e.solo || e.disc ? oldTag : ''}</b>`
       + `<small>${pxAsinTxt(e.key)}${e.parent && e.parent !== e.key ? ' · parent ' + pxAsinTxt(e.parent) : ''}</small></div></div>`;
   }
   const n = e.asins.length;
@@ -1503,7 +1538,7 @@ function pxProd(e, kid, bare) {
   // bare (the "What moved" card): the count only — its sizes open in the table, not there.
   const tag = n > 1 ? (bare ? `<span class="px-sizes px-sizes-q">${n} sizes</span>`
     : `<button class="px-sizes" data-pxopen="${pxEsc(e.key)}" aria-expanded="${PX.open.has(e.key)}">${n} sizes <i>▸</i></button>`) : '';
-  return `<div class="px-prod">${pxPic([e.key].concat(e.asins), name, false, e.title || e.key)}<div><b><span class="px-name" data-pxwhy="${pxEsc(e.key)}" title="Why did it move?">${pxEsc(name)}</span>${e.solo || e.disc ? oldTag : ''}</b><small>${pxAsinTxt(e.key)}${tag ? ' ' + tag : ''}</small></div></div>`;
+  return `<div class="px-prod">${pxPic([e.key].concat(e.asins), name, false, e.title || e.key)}<div><b>${named}${e.solo || e.disc ? oldTag : ''}</b><small>${pxAsinTxt(e.key)}${tag ? ' ' + tag : ''}</small></div></div>`;
 }
 // One change column's pill for a totals object (pxChgFill), or a dim dash.
 function pxChgPill(o, k) {
@@ -2099,8 +2134,8 @@ function pxAlertsCard(ctx) {
   const falls = mv.filter(x => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 6);
   const gains = mv.filter(x => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 6);
   const big = Math.max(1, ...falls.concat(gains).map(x => Math.abs(x.d)));
-  // (named as in the table: category and ASIN, the long title on the picture; a long title cut to its first words is the brand's name)
-  const mvName = e => (PX.level === 'child' && pxSize(e.key)) || pxCatOf(e) || String(e.title || e.key).replace(/^~\s*/, '');
+  // (named as in the table: name and ASIN, the long title on the picture; a long title cut to its first words is the brand's name)
+  const mvName = e => (PX.level === 'child' && pxSize(e.key)) || pxCalled(e);
   const mvRow = x => `<button class="px-mv${x.d < 0 ? ' px-mv-dn' : ' px-mv-up'}" data-pxwhy="${pxEsc(x.e.key)}" title="Why did it move?">`
     + `${pxPic([x.e.key].concat(x.e.asins), mvName(x.e), true, x.e.title || x.e.key)}<span class="px-mv-n">${pxEsc(mvName(x.e))} <small>${pxEsc(x.e.key)}</small></span>`
     + `<span class="px-mv-bar"><i style="--w:${(Math.abs(x.d) / big * 100).toFixed(1)}%"></i></span>`
@@ -2148,7 +2183,7 @@ const cmpI2 = ctx => !!(ctx.span && ctx.span.hi && pxAdEndView() && ctx.span.hi 
 function pxTableInfo(ctx, tot) {
   const c = pxCmp(ctx), cm = PX.mode === 'cols', out = pxNotCounted(ctx);
   return `<p>One row per ${PX.level === 'child' ? 'child ASIN (one size or colour)' : 'parent product, its sizes added together'}, for ${pxWhoTxt(ctx)}. The blue <b>All products</b> row is everything in view added up, with one count: the active parents and the active children (sizes and colours) under them.</p>`
-    + '<p>Each product shows its picture, its category (Amazon’s product type) and its ASIN. Put the mouse on the picture for the long title.</p>'
+    + '<p>Each product shows its picture, its category or sub-category, and its ASIN: pick which over the table. <b>Category</b> is Amazon’s product type. <b>Sub-category</b> is the product’s own name: the one typed in Sellora, else Amazon’s; the pencil ✎ corrects it for every page. Put the mouse on the picture for the long title.</p>'
     + (cm ? `<p>Each column is one stretch of dates (${pxEsc(pxColsDesc(PX.pc))}), showing the figure chosen in “Each column shows”. The bar in each cell is that figure against the row's biggest. <b>vs column before</b> compares the last full column with the one before it. Striped columns include today, so they are not finished.</p>`
       : `<p>Every figure is for <b>${pxEsc(c.d)}</b>. <b>Change</b> is sales ${pxCmpTxt(c)}. A red stripe on the left marks a product whose sales fell 30% or more.</p>`
         + '<p><b>Share of ad spend</b> is the product’s ad spend ÷ all ad spend of the brand(s) in view for the same dates; its bar is against the biggest share in the table. Ad figures here are <b>Sponsored Products only</b>.</p>'
@@ -2554,7 +2589,12 @@ function pxRender(focusSel) {
   // --- the dates and the six boxes ---
   const boxes = empty ? '' : pxBoxes(ctx, tot, prv, pp, pxSeries(allAsins, ctx).s);
 
-  // --- the bar over the table: date chips (range) or the column set-up (cols), with its pop-up ---
+  // --- the bar over the table: its title with the switch Category | Sub-category (25 Dec 2026), right over the names in both views;
+  //     then the date chips (range) or the column set-up (cols), with its pop-up ---
+  const title = '<span class="px-chart-t">Products</span><div class="px-seg px-segsm" role="group" aria-label="What a product is called">'
+    + [['cat', 'Category', 'What it is, in Amazon’s words: Tablecloth, Table runner'],
+      ['sub', 'Sub-category', 'The product’s own name: Round Tablecloth, Ruffle Pillow Cover. The pencil beside a name corrects it']]
+      .map(([k, l, tip]) => `<button data-pxnm="${k}" aria-pressed="${PX.nm === k}" title="${tip}">${l}</button>`).join('') + '</div>';
   let hbar;
   if (!cm) {
     const [lo, hi] = pxRange();
@@ -2563,12 +2603,12 @@ function pxRender(focusSel) {
         .map(([k, v]) => (k === 'month' && pxMon1() ? `<button class="px-dchip" disabled title="Today is the 1st: no day of this month is over yet">${v[0]}</button>`
           : `<button class="px-dchip" data-pxdk="${k}" data-pxdays="${pxEsc(pxDays(...v[1](pxToday())))}" aria-pressed="${PX.dkey === k}"${v[2] ? ` title="${pxEsc(v[2])}"` : ''}>${v[0]}</button>`)).join('')
       + `<button class="px-dchip" data-px="pop-date" aria-pressed="${PX.dkey === 'custom'}" aria-expanded="${PX.pop === 'date'}">${PX.dkey === 'custom' ? pxFmtRange(lo, hi) + ' ▾' : 'Custom ▾'}</button>${pxI('dates', 'Dates and what they are compared with', pxDatesNote(ctx))}</div>`
-      + '<div class="px-tb"><span class="px-chart-t">Products</span><span class="px-cpage" hidden></span>'
+      + `<div class="px-tb">${title}<span class="px-cpage" hidden></span>`
       + `<button class="px-colsum" data-px="split">${PX_IC_COLS}Split into columns <span class="px-ed">＋</span></button></div>`
       + (PX.pop === 'date' ? pxDatePop() : '') + '</div>';
   } else {
     const cs = ctx.cols;
-    hbar = `<div class="px-hbar"><button class="px-colsum" data-px="pop-cols" aria-expanded="${PX.pop === 'cols'}">${PX_IC_COLS}${pxEsc(pxColsDesc(PX.pc))} <small>${pxFmtRange(cs[0].lo, cs[cs.length - 1].hi)}</small><span class="px-ed">Edit</span></button>`
+    hbar = `<div class="px-hbar"><div class="px-tb">${title}<button class="px-colsum" data-px="pop-cols" aria-expanded="${PX.pop === 'cols'}">${PX_IC_COLS}${pxEsc(pxColsDesc(PX.pc))} <small>${pxFmtRange(cs[0].lo, cs[cs.length - 1].hi)}</small><span class="px-ed">Edit</span></button></div>`
       + '<div class="px-tb"><span class="px-lbl">Each column shows</span><div class="px-seg px-segsm" role="group" aria-label="Each column shows">'
       + Object.entries(PX_METRICS).map(([k, v]) => `<button data-pxm="${k}" aria-pressed="${PX.metric === k}">${v}</button>`).join('') + '</div><span class="px-cpage" hidden></span></div>'
       + (PX.pop === 'cols' ? pxColsPop() : '') + '</div>';
@@ -2850,7 +2890,7 @@ function pxXlSpec() {
     : { asin: e.key, parent: child ? e.parent || '' : e.solo ? '' : e.key, brand: e.brand, title: clean(e.title),
       sku: child ? e.sku : [...new Set(e.asins.map(a => (look[a] || {}).sku).filter(Boolean))] });
   const kind = e => (e.old ? 'inactive or deleted listings' : e.disc ? 'discontinued' : e.solo ? 'stand-alone listing' : child ? 'size of a family' : 'family');
-  const lead = [['Brand', 'text', e => BRAND_NAME[e.brand] || e.brand || null], ['Kind', 'text', kind], ['Category', 'text', e => pxCatOf(e) || null]]
+  const lead = [['Brand', 'text', e => BRAND_NAME[e.brand] || e.brand || null], ['Kind', 'text', kind], ['Category', 'text', e => pxCatOf(e) || null], ['Sub-category', 'text', e => pxNameOf(e) || null]]
     .concat(child ? [['Size', 'text', e => e.size || null]] : [['ASINs', 'int', e => e.asins.length], ['Child ASINs', 'text', e => e.asins.join(', ')]]);
   const figs = PX_RCOLS.filter(x => x[0] !== 'tr');
   const sheets = [];
@@ -2944,6 +2984,7 @@ function pxWire() {
       PX.info = PX.info === d.pxinfo ? null : d.pxinfo;
       return pxInfoShow();
     }
+    if (d.pxren) return openParentNameEditor(...d.pxren.split('|'), () => go());
     if (d.pxwhy) {
       pwOpen(d.pxwhy, d.pxat || (t.closest('.px-alerts') ? 'moved' : 'table'));
       return go();
@@ -2988,6 +3029,10 @@ function pxWire() {
       PX.show = PX_PAGE;
       if (PX.sk === 'sku' && PX.level === 'parent') PX.sk = 'rev';
       return go(true);
+    }
+    if (d.pxnm) {
+      PX.nm = d.pxnm;
+      return go(false, `[data-pxnm="${d.pxnm}"]`);   // (the keyboard stays on the switch)
     }
     if (d.pxdk) {
       PX.dkey = d.pxdk;
@@ -3276,8 +3321,10 @@ async function ensurePpcn() {
   const store = W_READING || (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) ? loadWeekly() : null;
   pxAhead();
   const tg = atgLoad();                            // the brands' target ACoS: what every ACoS here is judged by
+  const own = typeof loadParentNames === 'function' ? loadParentNames().catch(() => {}) : null;   // the names typed by hand (pxNameOf)
   pwFcLoad().then(known => { if (known && !PX.loading && TAB_NOW === 'ppcn') pxRender(); });   // units in FC transfer: such a size is not out
   if (!H_LOADED) await loadHealthCache();          // ASIN → brand, title, parent and SKU come from here
+  await own;
   step(1);
   PX_LOOK = null;
   PW_QTY = null;                                   // stock now, from the same Listing Health snapshot
