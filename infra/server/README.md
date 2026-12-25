@@ -22,7 +22,7 @@ the page still asks Apps Script for everything.
 | File | What it is | On the droplet |
 |---|---|---|
 | `docker-compose.yml` | the two containers: no published port, memory caps, health checks, read-only, the three switches **forced to 0**, the ERP's database keys **forced empty** | `/opt/sellora/` |
-| `deploy-sellora.sh` | switches to `test-<commit>` or `live-<commit>`, waits until both are healthy, goes back to the last good tag by itself (root-owned) | `/opt/sellora/` |
+| `deploy-sellora.sh` | switches to `test-<commit>` or `live-<commit>`, waits until both are healthy, goes back to the last good tag by itself (root-owned); keeps the logs of the containers it replaces in `/opt/sellora/logs` (docs/runbook.md, "The server's logs") | `/opt/sellora/` |
 | `setup-deploy-sellora-user.sh` | run once with sudo: the `deploy-sellora` login (and, optionally, `sellora-ops`) | `/opt/sellora/` |
 | `front-door-sellora.conf` | Sellora's own front-door file (its subdomain) | `/opt/sellora/`, copied to `/opt/edge/conf.d/sellora.conf` by the next one |
 | `install-front-door.sh` | puts that file live, runs `nginx -t`, takes it away again if nginx refuses, reloads only if the test passed | `/opt/sellora/` |

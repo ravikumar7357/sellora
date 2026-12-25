@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { MemoryCatalogStore, type CatalogTable } from '../src/core/db/catalog.ts';
 import { SP_REPORT_TYPES_READ, AmazonWritesOffError, guardAmazonWrite, isSpWrite, knownRead } from '../src/core/amazon/writes.ts';
+import { ScriptCache } from '../src/core/gas/script-cache.ts';
+import { AGE_SHARE_S, ageCreateShared, agePollShared } from '../src/modules/inventory/share.ts';
+import type { InventoryDeps } from '../src/modules/inventory/age.ts';
 import { MP, errorsBody, invServer, same, spErr } from './inventory-standin.ts';
 
 const REPORTS = '/reports/2021-06-30/reports';
@@ -35,12 +38,18 @@ test('age:create: asks for GET_FBA_INVENTORY_PLANNING_DATA with AMAZON_WRITES=0 
       if (r.brand === 'CPC') return { status: 202, json: { reportId: 'R-AGE-CPC' } };
     }
   }, { env: { AMAZON_WRITES: '0' } });
-  same(await s.get('age=create&brand=SP'), { ok: true, reportId: 'R-AGE-SP', brand: 'SP' });
-  same(await s.get('age=create&brand=CPC'), { ok: true, reportId: 'R-AGE-CPC', brand: 'CPC' });
-  same(await s.get('age=create&brand=cpc'), { ok: true, reportId: 'R-AGE-CPC', brand: 'CPC' });
-  same(await s.get('age=create'), { ok: true, reportId: 'R-AGE-SP', brand: 'SP' });
-  same(await s.get('age=create&brand=nope'), { ok: true, reportId: 'R-AGE-SP', brand: 'SP' });
-  assert.deepEqual(s.calls.map(c => [c.method, c.brand]), [['POST', 'SP'], ['POST', 'CPC'], ['POST', 'CPC'], ['POST', 'SP'], ['POST', 'SP']]);
+  for (const b of ['SP', 'CPC']) {
+    const r = await s.get('age=create&brand=' + b);
+    same(r, { ok: true, reportId: 'R-AGE-' + b, brand: b, at: r.at });
+    assert.equal(new Date(r.at).toISOString(), r.at);
+  }
+  assert.deepEqual(s.calls.map(c => [c.method, c.brand]), [['POST', 'SP'], ['POST', 'CPC']]);
+  // any spelling of the brand is the same brand, so these are handed the two reports above (share.ts)
+  for (const [q, b] of [['&brand=cpc', 'CPC'], ['', 'SP'], ['&brand=nope', 'SP']] as const) {
+    const r = await s.get('age=create' + q);
+    same([r.ok, r.reportId, r.brand, r.shared], [true, 'R-AGE-' + b, b, true]);
+  }
+  assert.equal(s.calls.length, 2);
   await s.app.close();
 });
 
@@ -58,6 +67,93 @@ test('age:create: Amazon gives no reportId (field left out); Amazon errors (cut 
   same(await nocreds.get('age=create&brand=CPC'), { ok: false, error: 'CPC credentials missing in Script Properties.' });
   assert.equal(nocreds.calls.length, 0);
   await nocreds.app.close();
+});
+
+/* ================================ one report for everyone who asks within 30 minutes (share.ts) ================================ */
+
+test('shared report: two people at the same moment and a third a little later → one request to Amazon a brand; the shared ones say when it was asked', async () => {
+  let n = 0;
+  const s = await invServer(r => (r.method === 'POST' ? { status: 202, json: { reportId: 'R' + (++n) } } : { json: { processingStatus: 'IN_PROGRESS' } }));
+  const t0 = Date.now();
+  const [a, b] = await Promise.all([s.get('age=create&brand=SP'), s.get('age=create&brand=SP')]);
+  const c = await s.get('age=create&brand=SP');
+  same([a.reportId, b.reportId, c.reportId], ['R1', 'R1', 'R1']);
+  same([a, b].map(x => x.shared ?? false).sort(), [false, true]);
+  same([a.at === b.at, c.shared, c.at, Object.keys(c)], [true, true, a.at, ['ok', 'reportId', 'brand', 'at', 'shared']]);
+  assert.ok(Date.parse(c.at) >= t0 && Date.parse(c.at) <= Date.now(), c.at);
+  same((await s.get('age=create&brand=CPC')).reportId, 'R2');                       // the other brand has its own
+  same(s.calls.filter(x => x.method === 'POST').map(x => x.brand), ['SP', 'CPC']);
+  await s.get('age=poll&brand=SP&id=R1');                                            // still being built: kept
+  same((await s.get('age=create&brand=SP')).reportId, 'R1');
+  await s.app.close();
+});
+
+test('shared report: for 30 minutes from the ask, then a new one', async () => {
+  let clock = Date.parse('2026-12-24T06:00:00Z'), n = 0;
+  const cache = new ScriptCache(() => clock);
+  const d = { sp: { marketplaceId_: () => MP, sp_: async () => ({ reportId: 'R' + (++n) }) }, catalog: null, fetch, log: { info: () => undefined } } as unknown as InventoryDeps;
+  const ask = () => ageCreateShared(d, cache, 'SP', () => clock);
+  same(AGE_SHARE_S, 1800);
+  same(await ask(), { ok: true, reportId: 'R1', brand: 'SP', at: '2026-12-24T06:00:00.000Z' });
+  clock += 29 * 60_000;
+  same(await ask(), { ok: true, reportId: 'R1', brand: 'SP', at: '2026-12-24T06:00:00.000Z', shared: true });
+  clock += 60_000;                                                                    // being handed out does not make it last longer
+  same(await ask(), { ok: true, reportId: 'R2', brand: 'SP', at: '2026-12-24T06:30:00.000Z' });
+});
+
+test('shared report: an ask that failed is not kept; a dead or unreadable report is forgotten; "slow down" and another report\'s end are not a reason to', async () => {
+  let n = 0, fail = true, state: { status?: number; json: unknown } = { json: { processingStatus: 'FATAL' } };
+  const s = await invServer(r => {
+    if (r.method === 'POST') return fail ? { status: 429, json: errorsBody('QuotaExceeded', 'You exceeded your quota') } : { status: 202, json: { reportId: 'R429-' + (++n) } };
+    return state;
+  });
+  const [x, y] = await Promise.all([s.get('age=create&brand=SP'), s.get('age=create&brand=SP')]);
+  same([x.ok, y.ok, x.error === y.error, x.shared], [false, false, true, undefined]);
+  assert.equal(s.calls.length, 1, 'two asks at once that Amazon refuses are one request');
+  fail = false;
+  const id = async () => (await s.get('age=create&brand=SP')).reportId as string;
+  same(await id(), 'R429-1');
+  state = { status: 429, json: errorsBody('QuotaExceeded', 'You exceeded your quota') };
+  same((await s.get('age=poll&brand=SP&id=R429-1')).ok, false);
+  same(await id(), 'R429-1');                                                        // busy: the report itself is fine
+  state = { json: { processingStatus: 'FATAL' } };
+  same((await s.get('age=poll&brand=SP&id=OLD')).status, 'FATAL');
+  same(await id(), 'R429-1');                                                        // another report's end
+  same((await s.get('age=poll&brand=SP&id=R429-1')).status, 'FATAL');
+  same(await id(), 'R429-2');
+  state = { status: 404, json: errorsBody('NotFound', 'no such report') };
+  same((await s.get('age=poll&brand=SP&id=R429-2')).ok, false);                      // (the digits 429 in its id are not a "slow down")
+  same(await id(), 'R429-3');
+  await s.app.close();
+});
+
+test('shared report: one that came back with no rows is not handed out again; one with rows is', async () => {
+  let n = 0;
+  const s = await invServer(r => {
+    if (r.method === 'POST') return { status: 202, json: { reportId: 'R' + (++n) } };
+    const id = r.path.split('/').pop()!;
+    if (r.path.startsWith(REPORTS + '/')) return { json: { processingStatus: 'DONE', reportDocumentId: 'DOC-' + id } };
+    return { json: { url: 'https://tortuga.example/' + id, compressionAlgorithm: 'GZIP' } };
+  }, { files: {
+    'https://tortuga.example/DOC-R1': { bytes: gzipSync('sku\tavailable\n') },
+    'https://tortuga.example/DOC-R2': { bytes: gzipSync('sku\tavailable\nA-1\t5\n') },
+  } });
+  const id = async () => (await s.get('age=create&brand=SP')).reportId as string;
+  const rows = async (r: string) => { const p = await s.get('age=poll&brand=SP&id=' + r); return [p.ok, p.status, p.rows.length]; };
+  same([await id(), await id()], ['R1', 'R1']);
+  same(await rows('R1'), [true, 'done', 0]);                                         // the page says: try again in a few minutes
+  same(await id(), 'R2');                                                            // …and trying again asks Amazon for a new one
+  same(await rows('R1'), [true, 'done', 0]);                                         // a late look at the empty one leaves the new one alone
+  same(await rows('R2'), [true, 'done', 1]);
+  same(await id(), 'R2');
+  await s.app.close();
+});
+
+test('shared report: age:poll without an id answers as before and forgets nothing', async () => {
+  const cache = new ScriptCache();
+  cache.put('age_report_SP', JSON.stringify({ id: 'R1', at: '2026-12-24T06:00:00.000Z' }), AGE_SHARE_S);
+  same(await agePollShared({} as InventoryDeps, cache, 'SP', undefined), { ok: false, error: 'no report id' });
+  assert.ok(cache.get('age_report_SP'));
 });
 
 /* ================================ age:poll: states and errors ================================ */
@@ -228,7 +324,7 @@ test('parity, batch 4: both inventory routes have 2 examples (one per brand); th
   assert.deepEqual(fillExample(EXAMPLES['age:poll']![0]!, { PARITY_SP_AGE_REPORT_ID: '123' }).words, ['brand=SP', 'id=123']);
   const { readFileSync } = await import('node:fs');
   const parity = readFileSync(new URL('../../tools/parity.ts', import.meta.url), 'utf8');
-  assert.match(parity, /'age:create': \['reportId'\]/);
+  assert.match(parity, /'age:create': \['reportId', 'at', 'shared'\]/);
   const names = readFileSync(new URL('../../.env.example', import.meta.url), 'utf8');
   assert.match(names, /^PARITY_SP_AGE_REPORT_ID=$/m);
   assert.match(names, /^PARITY_CPC_AGE_REPORT_ID=$/m);

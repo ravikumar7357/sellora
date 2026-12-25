@@ -12,7 +12,10 @@
  * does nothing unless a pass is due (the first tick at or after 15:00 on a new day, or --reset) or running — the same
  * work at the same times, with no timer that turns another on. One sweep a tick (4.5 minutes at most), 3 tries a report
  * (a retry under its own name, -r2, -r3), and after 6 hours what is left gives up. State DEC_STATE; its lease DEC_LEASE
- * (7 minutes) is the runner's lease `job:dec`. No mail (decTick never mailed). Amazon: reads only. */
+ * (7 minutes) is the runner's lease `job:dec`. No mail (decTick never mailed). Amazon: reads only.
+ *
+ * "SLOW DOWN" (24 Dec 2026): a tick ends at Amazon's first 429, as windows.ts and budgets.ts do; what is left waits for the
+ * next tick. Apps Script went on to the next report. The same reports under the same names, only later. */
 import type { JobResult } from '../../../core/jobs/runner.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
 import type { Brand } from '../../../core/amazon/types.ts';
@@ -107,7 +110,7 @@ export async function decTick(d: TimerDeps): Promise<JobResult> {
         await decSave_(d, st);
       } catch (e) {
         const m = msgOf(e);
-        if (/429|quota|throttl|too many/i.test(m)) { decErr_(d, st, decJobName_(j) + ': Amazon asked us to slow down — next tick'); continue; }
+        if (decSlow_(m)) { decErr_(d, st, decJobName_(j) + ': Amazon asked us to slow down — next tick'); break; }
         if (j.st === 'new') j.t = (j.t || 0) + 1;
         await decRetry_(d, st, j, m.slice(0, 200));
       }
@@ -129,6 +132,10 @@ export function decGaveUp_(st: J): { failedParts?: string[] } {
   const gave = st.phase === 'done' ? (st.jobs || []).filter((j: J) => j.st === 'gave') : [];
   return gave.length ? { failedParts: gave.map((j: J) => decJobName_(j) + ': ' + (j.m || '?')) } : {};
 }
+
+/** Did Amazon say "slow down"? A report's id is left out first: it may hold the digits 429 by chance, and one report that keeps
+ *  failing for another reason must not hold the others up. */
+export const decSlow_ = (m: string): boolean => /429|quota|throttl|too many/i.test(m.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, ''));
 
 /** Today's twelve reports: six caches × two brands, with today's two windows (Pacific dates). */
 export function decPlan_(d: TimerDeps, old: J, todayLocalDay: string): J {

@@ -14,11 +14,16 @@ export const REDACT_PATHS = [
   'req.headers.authorization', 'req.headers.cookie', 'headers.authorization', 'headers.cookie',
 ];
 
-/** "/exec?key=abc&lh=poll" → "/exec?key&lh" (names only). */
+/** A query name as it reads; one with a bad % code (e.g. "%zz") cannot be decoded and becomes "(unreadable)". */
+function readName(raw: string): string {
+  try { return decodeURIComponent(raw); } catch { return '(unreadable)'; }
+}
+
+/** "/exec?key=abc&lh=poll" → "/exec?key&lh" (names only). Never throws: a throw here could stop the server. */
 export function safeUrl(url: string): string {
   const q = url.indexOf('?');
   if (q < 0) return url;
-  const names = url.slice(q + 1).split('&').filter(Boolean).map(kv => decodeURIComponent(kv.split('=')[0] ?? ''));
+  const names = url.slice(q + 1).split('&').filter(Boolean).map(kv => readName(kv.split('=')[0] ?? ''));
   return url.slice(0, q) + (names.length ? '?' + names.join('&') : '');
 }
 

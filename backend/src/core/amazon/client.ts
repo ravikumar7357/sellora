@@ -13,12 +13,17 @@
  *   limgSp_(…)             { code, body } — never throws on a status; a 429 is asked again 3 times (1.5 s × try)
  *
  * EVERY CALL passes guardAmazonWrite first: a call that changes Amazon is refused unless AMAZON_WRITES = 1 (writes.ts).
+ * EVERY CALL SENT IS NOTED in sellora.amazon_calls (calls.ts): when, brand, operation, who asked, Amazon's answer code, ms, its
+ * limit and which try it was. Never a token, an address or what was sent. Noting never holds a call back or changes its
+ * answer. A refused change and the login are not noted: they are not SP-API calls that were sent.
  * Tests give a fake fetch: no test ever reaches Amazon. */
 import type { Config } from '../config/env.ts';
 import { NotPortedError } from '../lib/errors.ts';
 import { ScriptCache } from '../gas/script-cache.ts';
 import { urlFetch, retryOn429, type FetchLike, type HttpResponse } from '../gas/url-fetch.ts';
+import { AmazonCalls } from './calls.ts';
 import { SpApiGateway } from './gateway.ts';
+import { spOperationOf } from './operations.ts';
 import { guardAmazonWrite, type WriteGuardLog } from './writes.ts';
 import { LWA_URL, SP_HOSTS, type Brand, type SpApiRequest, type SpApiResponse, type SpApiTransport } from './types.ts';
 
@@ -33,6 +38,8 @@ export interface SpApiDeps {
   cache?: ScriptCache;
   log?: WriteGuardLog;
   sleep?: (ms: number) => Promise<void>;
+  /** Where each call is noted (services.amazonCalls). Not given = nothing is noted. */
+  calls?: AmazonCalls;
 }
 
 const val = (cfg: SpConfig, brand: Brand, suffix: string) =>
@@ -44,6 +51,7 @@ export class SpApi {
   private readonly cache: ScriptCache;
   private readonly log: WriteGuardLog | undefined;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly calls: AmazonCalls;
 
   constructor(deps: SpApiDeps) {
     this.cfg = deps.config;
@@ -51,6 +59,7 @@ export class SpApi {
     this.cache = deps.cache ?? new ScriptCache();
     this.log = deps.log;
     this.sleep = deps.sleep ?? (ms => new Promise(r => setTimeout(r, ms)));
+    this.calls = deps.calls ?? new AmazonCalls({ store: null });
   }
 
   marketplaceId_(brand: Brand): string { return val(this.cfg, brand, 'MARKETPLACE_ID') || DEFAULT_MARKETPLACE; }
@@ -76,19 +85,20 @@ export class SpApi {
     return body.access_token;
   }
 
-  /** One request, after the write guard. Answers Apps Script's HTTPResponse. */
-  async fetchRaw(brand: Brand, path: string, method = 'get', payload?: unknown): Promise<HttpResponse> {
+  /** One request, after the write guard. Answers Apps Script's HTTPResponse. `tryNo` is only for the note: 1 = the first try. */
+  async fetchRaw(brand: Brand, path: string, method = 'get', payload?: unknown, tryNo = 1): Promise<HttpResponse> {
     guardAmazonWrite('SP-API', this.cfg.AMAZON_WRITES === '1', method, path, this.log);
     const token = await this.getToken_(brand);
-    return urlFetch(this.spHost_(brand) + path, {
+    const operation = spOperationOf(method, path);
+    return this.calls.watch({ api: 'SP-API', brand, method, path, payload, operation, tryNo }, () => urlFetch(this.spHost_(brand) + path, {
       method, muteHttpExceptions: true, headers: { 'x-amz-access-token': token }, contentType: 'application/json',
       ...(payload ? { payload: JSON.stringify(payload) } : {}),
-    }, this.doFetch);
+    }, this.doFetch));
   }
 
   /** SpApi.gs sp_. */
-  async sp_<T = unknown>(brand: Brand, path: string, method = 'get', payload?: unknown): Promise<T> {
-    const resp = await this.fetchRaw(brand, path, method, payload);
+  async sp_<T = unknown>(brand: Brand, path: string, method = 'get', payload?: unknown, tryNo = 1): Promise<T> {
+    const resp = await this.fetchRaw(brand, path, method, payload, tryNo);
     const text = resp.getContentText();
     if (resp.getResponseCode() >= 300) throw new Error('SP-API ' + resp.getResponseCode() + ' on ' + path + ' :: ' + text);
     return (text ? JSON.parse(text) : {}) as T;
@@ -97,18 +107,19 @@ export class SpApi {
   /** SpApi.gs spRetry_. */
   async spRetry_<T = unknown>(brand: Brand, path: string, method = 'get', payload?: unknown): Promise<T> {
     for (let a = 0; a < 4; a++) {
-      try { return await this.sp_<T>(brand, path, method, payload); } catch (e) {
+      try { return await this.sp_<T>(brand, path, method, payload, a + 1); } catch (e) {
         const m = String((e as Error)?.message ?? '').toLowerCase();
         if (m.indexOf('429') < 0 && m.indexOf('quota') < 0) throw e;
         await this.sleep(1500 * (a + 1));
       }
     }
-    return this.sp_<T>(brand, path, method, payload);
+    return this.sp_<T>(brand, path, method, payload, 5);
   }
 
   /** ListingImages.gs limgSp_: { code, body }; body is the JSON, or { raw: first 500 characters } when it is not JSON. */
   async limgSp_<T = Record<string, unknown>>(brand: Brand, path: string, method = 'get', payload?: unknown): Promise<{ code: number; body: T }> {
-    const resp = await retryOn429(() => this.fetchRaw(brand, path, method, payload), 3, this.sleep);
+    let tries = 0;
+    const resp = await retryOn429(() => this.fetchRaw(brand, path, method, payload, ++tries), 3, this.sleep);
     const text = resp.getContentText();
     let body: unknown = {};
     try { body = text ? JSON.parse(text) : {}; } catch { body = { raw: text.slice(0, 500) }; }

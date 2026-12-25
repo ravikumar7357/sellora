@@ -57,9 +57,11 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    # LOGS (24 Dec 2026): 10 files of 20 MB, the finished ones packed, so weeks of one container fit in about 50 MB of the shared disk. Docker
+    # deletes them with the container: deploy-sellora.sh packs them into /opt/sellora/logs first (docs/runbook.md, "The server's logs").
     logging:
       driver: json-file
-      options: { max-size: "10m", max-file: "3" }
+      options: { max-size: "20m", max-file: "10", compress: "true" }
 
   sellora-frontend:
     image: ghcr.io/ravikumar7357/sellora-frontend:${IMAGE_TAG:?IMAGE_TAG must be test-<commit> or live-<commit>; use deploy-sellora.sh}
@@ -83,7 +85,7 @@ services:
       start_period: 10s
     logging:
       driver: json-file
-      options: { max-size: "10m", max-file: "3" }
+      options: { max-size: "10m", max-file: "5", compress: "true" }
 
 networks:
   edge:

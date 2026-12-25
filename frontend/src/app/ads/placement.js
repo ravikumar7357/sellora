@@ -800,7 +800,10 @@ function tSeries(o) {
   // whose days run past the last day with sales figures is not full either (30 Nov audit: a stuck nightly, sales to 23 Nov,
   // and "Last full week" read the week of 23–29 Nov at ▼63%).
   const se = tSalesEnd(brands);
-  const pool = span === 1 ? keys.filter(k => k < tPeriodKey(sdToday()) && (!se || k < tPeriodKey(sdShift(se, 1)))) : keys;
+  // (the two limits worked out once, not again for every period: asking what day it is in California is slow, and "Yesterday" asked it once for
+  // every day the page holds, in every chart: 24 Dec 2026, Speed)
+  const running = tPeriodKey(today), short = se ? tPeriodKey(sdShift(se, 1)) : '';
+  const pool = span === 1 ? keys.filter(k => k < running && (!se || k < short)) : keys;
   return { keys: pool.slice(-span), agg, adKnown };
 }
 

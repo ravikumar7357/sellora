@@ -401,17 +401,32 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
 - *25 rows at a time* (`ADS_ROWS`, `src/app/ads/ads-numbers.js`): a table draws 25 rows and has its pager under it (`adsPage` /
   `adsPager` for one without a footer of its own; a size picked on Search Term Analysis, N-Gram or PPC History is kept). Totals,
   counts and downloads are those of every row. Before: 100 to 500 rows, and the rest of some tables could not be reached.
+- *Product Performance asks for everything it reads as it opens* (24 Dec 2026; `pxAhead`, `src/app/ads/ppc-new.js`): its twelve nightly reports and
+  the weekly store used to be asked for one after the other. They are still used in the same order, so the figures are the same whatever comes in
+  first; a report that fails is asked for again where it is used. `tests/ads-products-ahead-test.js` answers the reads in 40 orders.
 - *A page is emptied when it is left* (`src/app/ads/ads-leave.js`, called by `showTab`): its tables, charts and grids go, what was
   read stays in memory, so coming back draws it again and reads nothing. A new Advertising page, or a new big block on one, is
   added to `ADS_PARTS` there; a drawing function that an old load can still call asks `adsLeft(page)` first.
+- *The Overview works out what day it is once for a chart* (24 Dec 2026; `tSeries`, `src/app/ads/placement.js`): "Yesterday" and "Last full week"
+  asked for the date in California again for every day the page holds, over 400 times a chart, and that was most of the wait after a button.
 - *Inventory Guard's lists are closed until one is opened* (`igListOpen`, `src/app/ads/inv-guard.js`): each card shows its heading and
   count; "Show list" draws its first 10 products (then 10 more) and closes the list that was open. A box or a Show chip opens its own.
+- *Inventory Guard and the Deal Calendar read together what does not hang together* (24 Dec 2026; `ensureInvGuard`, `ensureDeals`): their stores were
+  read one after the other. They are still taken in the same order, so the page, its messages and its loading steps are the same; Inventory Guard
+  reads the review list and the lists once, not twice. `tests/ads-guard-ahead-test.js` answers the reads in 60 and 40 orders.
 - *The Overview asks for what it shows*: not the listing names (read when a page that shows them opens, or by the Overview's
   details drawer and Excel file), the weekly store in one request, the review list once, and not Placement's two reports. What
   the person is not waiting for comes after the page has its figures (`adsSettled`, `src/app/ads/ads-loading.js`): what
   every sign-in reads for the other screens when the app opens on an Advertising page (the listing sync, the Dashboard's figures,
   the bell's fixes and tasks: one `await adsSettled()` each, in Vansh's files), and the newest listing statuses for the
   suggestion about listings out of search (the ones kept from the last visit, at most a day old, show meanwhile).
+- *The first opening of the day does not wait for the save* (24 Dec 2026; `wKeep` and `saveWeekly`, `src/app/ads/ppc-organic.js`): last night's
+  figures are folded into the weekly store in memory, the page is drawn from there, and the whole store is saved behind it, one document per 60
+  products and `audit/weekly` last. Saves go one after the other, each with the store as it stood when it was asked for. A save cut off half way
+  leaves last night's stamps out of `audit/weekly`, so the next opening does it again. The browser asks before the tab is closed meanwhile.
+  `tests/ads-weekly-save-test.js`, and in headless Chrome `tests/sellora-ads-save-after-chrome-test.js` (it prints how long both openings took).
+  A store that did not load, or came back half, is never saved over: the page shows last night's figures, says that the older ones are missing,
+  and the next opening that reads it saves (`loadWeekly`; `tests/ads-weekly-read-test.js`).
 
 **Figures that said the wrong thing (22 Dec 2026):** four Advertising pages, each checked by
 `tests/sellora-ads-figures-chrome-test.js` in headless Chrome:

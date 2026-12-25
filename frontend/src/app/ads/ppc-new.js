@@ -2575,13 +2575,13 @@ function pxRender(focusSel) {
   }
   // --- the warning when the dates cannot be answered ---
   // Say plainly when the dates cannot be answered, rather than showing a column of dashes.
-  let warn = '';
+  let warn = W_UNREAD ? `<div class="px-warn">${pxEsc(W_UNREAD)}</div>` : '';   // the weekly store did not load (ads/ppc-organic.js loadWeekly)
   const nonePlans = cm
     ? ctx.cols.filter(c => c.src === 'none')
     : (ctx.span.src === 'none' ? [ctx.span] : []);
   if (!empty && nonePlans.length) {
     const old = nonePlans.some(c => c.why === 'old'), first = pxOldestSaleWeek();
-    warn = `<div class="px-warn">${cm ? nonePlans.length + ' column' + (nonePlans.length === 1 ? '' : 's') + ' fall' + (nonePlans.length === 1 ? 's' : '') : 'These dates fall'} `
+    warn += `<div class="px-warn">${cm ? nonePlans.length + ' column' + (nonePlans.length === 1 ? '' : 's') + ' fall' + (nonePlans.length === 1 ? 's' : '') : 'These dates fall'} `
       + (old ? `on weeks with no stored sales figures${first ? ' — the oldest week there are figures for is <b>' + pxEsc(pxFmtRange(first, sdShift(first, 6))) + '</b>' : ''}.`
         : `before ${WDAY.from ? '<b>' + pxEsc(pxFmtRange(WDAY.from, WDAY.from)) + '</b>, where the day-by-day figures start' : 'the day-by-day figures'}. Earlier dates can only be shown as whole Sunday–Saturday weeks.`)
       + '</div>';
@@ -3251,6 +3251,18 @@ function pxWire() {
   window.addEventListener('scroll', restick, { passive: true });
 }
 
+/* ASKED FOR TOGETHER, USED IN ORDER (24 Dec 2026, Speed). The page uses its nightly reports one after the other, and each was asked for only when
+ * the one before it was in: at the first opening of the day that is a row of waits. Now every report this opening is going to use is asked for
+ * as the page opens. baCall keeps the answer, so the use below finds it there or on its way and nothing is asked for twice; the order they are
+ * used in, and so every figure, is what it was. One that fails is asked for again where it is used, as before.
+ * The three questions are the ones pxExtra, tMatchEnsure and wNightly are called with below. */
+function pxAhead() {
+  const due = t => Date.now() - t > 600000, names = [];
+  if (due(PXN.run)) names.push('v2_weekly', 'v2_dailyAsin', 'v2_adsAsin', 'v2_adsAsinDay', 'daily');
+  if (!(T_MATCH.biz || T_MATCH.ads) || due(T_MATCH_AT)) names.push('matchBiz', 'matchAds');
+  if (!W_BUSY && due(W_NIGHT_RUN)) names.push('weekly', 'adsAsin', 'sessions', 'dailyAsin', 'adsAsinDay');
+  names.forEach(name => Promise.resolve().then(() => baCall({ cache: name })).catch(() => { /* asked for again where it is used */ }));
+}
 // Called when the tab opens: wire once, draw, load Listing Health and the weekly store, read the orders and ad
 // units caches (ten-minute throttle), draw again, start the pictures, then fold in last night's run.
 async function ensurePpcn() {
@@ -3260,13 +3272,16 @@ async function ensurePpcn() {
   pxRender();
   const step = n => { PX.step = n; if (adsKit(() => adsLoadShown('ppcn'))) pxLoadScreen(true); };
   // --- load data ---
+  // (the weekly store beside Listing Health, not after it; one that another page is reading at this moment is waited for, never used half read)
+  const store = W_READING || (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) ? loadWeekly() : null;
+  pxAhead();
   const tg = atgLoad();                            // the brands' target ACoS: what every ACoS here is judged by
   pwFcLoad().then(known => { if (known && !PX.loading && TAB_NOW === 'ppcn') pxRender(); });   // units in FC transfer: such a size is not out
   if (!H_LOADED) await loadHealthCache();          // ASIN → brand, title, parent and SKU come from here
   step(1);
   PX_LOOK = null;
   PW_QTY = null;                                   // stock now, from the same Listing Health snapshot
-  if (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length) await loadWeekly();
+  await store;
   step(2);
   // Orders and ad units: their own read of the nightly caches, same ten-minute throttle as wNightly.
   if (Date.now() - PXN.run > 600000) {

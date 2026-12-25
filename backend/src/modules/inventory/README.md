@@ -68,3 +68,11 @@ copy (which the Replenish app reads). Code: `stock.ts`; tests: `test/vishesh-sto
   column. The Replenish snapshot (`STOCK_SOURCE=repl`) has no `reserved`, so FC transfer stays unknown until the stock comes
   from Amazon's FBA inventory (`STOCK_SOURCE=amazon`, Vansh) or the ERP's set. Nothing new is stored: both come from the
   same one row per brand.
+
+### 24 Dec 2026: one report for everyone who asks within 30 minutes (`share.ts`)
+Five screens ask for the same report. The first `age:create` of a brand goes to Amazon; whoever asks for that brand in the next 30
+minutes, or at the same moment, gets the same `reportId`. The answer has one more field, `at` (when Amazon was asked, ISO time), and a
+shared one also `shared: true`; `tools/parity.ts` leaves both out of the comparison. Inventory Age shows `at` as the brand's "updated" time
+and says in its message line when a report was shared; the other screens work unchanged. A report that ended FATAL or CANCELLED, could
+not be read, or came back with no rows is forgotten at once, so the next ask makes a new one; a "slow down" from Amazon does not forget it.
+The timers ask for their own reports, as before. It is kept in the server's memory only. Tests: `test/inventory-4.test.ts`, `frontend/tests/sellora-stock-report-test.js`.

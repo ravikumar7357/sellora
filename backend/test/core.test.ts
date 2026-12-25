@@ -63,6 +63,15 @@ test('logs: query values and secret fields never reach a log line', () => {
   assert.ok(!out.includes('the-key') && !out.includes('the-token'), out);
 });
 
+test('logs: a badly formed address never throws; the bad name becomes (unreadable), good names stay', () => {
+  assert.equal(safeUrl('/exec?%=1'), '/exec?(unreadable)');
+  assert.equal(safeUrl('/exec?key=the-key&%zz=the-value&lh=poll'), '/exec?key&(unreadable)&lh');
+  assert.equal(safeUrl('/exec?%E0%A4%A=1&%ff'), '/exec?(unreadable)&(unreadable)');
+  assert.equal(safeUrl('/exec?key=%zz&lh=%'), '/exec?key&lh', 'a value is never read, good or bad');
+  assert.equal(safeUrl('/%zz'), '/%zz');
+  assert.equal(safeUrl('/exec?a%20b=1&%E0%A4%A8=2'), '/exec?a b&\u0928', 'good % codes as before');
+});
+
 test('errors: not ported = 501 and the exact body', () => {
   const e = new NotPortedError();
   assert.equal(statusOf(e), 501);

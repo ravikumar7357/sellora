@@ -22,6 +22,8 @@
  * load on, over the two above (e.g. stock/SP, config/adsApply, or perms/tester@example.com for an account that is not admin).
  * MODE.wait = q => ms (optional): how long the stand-in backend takes over a call (to see a page while it loads). In the page,
  * window.__FB.wait = ms does the same for the in-memory Firestore's reads.
+ * MODE.readMs, MODE.saveMs = ms (optional): the same from the next page load on, for the in-memory Firestore's reads and for its saves (window.__FB.saveWait in
+ * the page). window.__FB.writes: every save asked for; window.__FB.saved: every setDoc that is over. dialogs (of start()): every browser question that opened.
  * MODE.answer = q => object (optional): the stand-in backend's own answer to a call, e.g. a route it does not know (undefined: as usual).
  * window.__FB.reads: every document the page read ('audit/weekly') and every whole collection ('weeklyrows/*'), in order.
  * window.__FB_REFUSE = path => bool (optional, off by default; set it before the page loads with Page.addScriptToEvaluateOnNewDocument, or
@@ -175,7 +177,7 @@ function backend(q) {
 const fbModule = () => `// Firebase stand-in: one admin account, Firestore in memory (config/api → this server's /exec)
 const USER = { email: 'tester@example.com', emailVerified: true, uid: 't1', getIdToken: async () => 'tok' };
 const STORE = new Map(Object.entries(Object.assign({ 'perms/tester@example.com': { admin: true }, 'config/api': { url: location.origin + '/exec', key: 'k', writeKey: '' } }, ${JSON.stringify(MODE.store || {})})));
-window.__FB = { STORE, writes: [], reads: [], wait: 0 };
+window.__FB = { STORE, writes: [], saved: [], reads: [], wait: ${Number(MODE.readMs) || 0}, saveWait: ${Number(MODE.saveMs) || 0} };
 const LISTS = ${MODE.lists === true};
 const late = async () => { if (window.__FB.wait) await new Promise(r => setTimeout(r, window.__FB.wait)); };
 const snapOf = (path, v) => ({ id: String(path).split('/').pop(), ref: { path }, exists: () => v !== undefined, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))), get: k => (v || {})[k] });
@@ -192,7 +194,7 @@ export const doc = (db, ...parts) => ({ path: parts.join('/'), id: parts[parts.l
 export const collection = (db, ...parts) => ({ path: parts.join('/') });
 const refused = p => { if (typeof window.__FB_REFUSE === 'function' && window.__FB_REFUSE(p)) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); };
 export const getDoc = async ref => { window.__FB.reads.push(ref.path); await late(); refused(ref.path); return snapOf(ref.path, STORE.get(ref.path)); };
-export const setDoc = async (ref, v, o) => { window.__FB.writes.push(ref.path); STORE.set(ref.path, o && o.merge ? Object.assign({}, STORE.get(ref.path), v) : v); };
+export const setDoc = async (ref, v, o) => { window.__FB.writes.push(ref.path); if (window.__FB.saveWait) { v = JSON.parse(JSON.stringify(v)); await new Promise(r => setTimeout(r, window.__FB.saveWait)); } STORE.set(ref.path, o && o.merge ? Object.assign({}, STORE.get(ref.path), v) : v); window.__FB.saved.push(ref.path); };
 export const updateDoc = async (ref, v) => { window.__FB.writes.push(ref.path); STORE.set(ref.path, Object.assign({}, STORE.get(ref.path), v)); };
 export const deleteDoc = async ref => { window.__FB.writes.push('delete ' + ref.path); STORE.delete(ref.path); };
 export const addDoc = async (col, v) => { const p = col.path + '/x' + Math.random().toString(36).slice(2, 8); STORE.set(p, v); window.__FB.writes.push(p); return { id: p.split('/').pop(), path: p }; };
@@ -325,13 +327,14 @@ async function start(o = {}) {
   ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.addEventListener('open', r); ws.addEventListener('error', j); });
   let id = 0;
-  const wait = new Map(), errs = [], blocked = [];
+  const wait = new Map(), errs = [], blocked = [], dialogs = [];
   const send = (method, params) => new Promise(r => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params: params || {} })); });
   ws.addEventListener('message', m => {
     const x = JSON.parse(m.data);
     if (x.id && wait.has(x.id)) { wait.get(x.id)(x); wait.delete(x.id); return; }
     if (x.method === 'Runtime.exceptionThrown') errs.push('EXCEPTION ' + ((x.params.exceptionDetails.exception || {}).description || x.params.exceptionDetails.text));
     if (x.method === 'Runtime.consoleAPICalled' && x.params.type === 'error') errs.push('console.error ' + x.params.args.map(a => a.value || a.description || '').join(' '));
+    if (x.method === 'Page.javascriptDialogOpening') dialogs.push(x.params);
     if (x.method === 'Fetch.requestPaused') {
       const u = x.params.request.url;
       if (u.startsWith(BASE) || o.outside) send('Fetch.continueRequest', { requestId: x.params.requestId });
@@ -384,15 +387,20 @@ async function start(o = {}) {
   const open = async (tab, ms) => {
     const pane = (ADS_PAGES.find(p => p[0] === tab) || [])[1] || 'pane' + tab.charAt(0).toUpperCase() + tab.slice(1);
     const cur = await ev('location.href').catch(() => '');
+    let from = '';                                 // the address of the page that is left
     if (!String(cur).startsWith(BASE)) { await send('Page.navigate', { url: BASE + '/#' + tab }); await signedIn(); }
     else {
       // Advertising's own code still on its way (ads/ads-code.js)? Then the page that waits for it opens first: when the code comes in just between a new address
       // and the browser's word of it, that page takes the address back and the new one never opens (24 Dec 2026: 2 of 20 with a slowed browser)
       const t0 = Date.now();
       while (Date.now() - t0 < 10000 && await Hm(`typeof adsCodeState === 'function' && adsCodeState().st === 'loading'`).catch(() => false)) await sleep(50);
-      await ev(`location.hash = ${JSON.stringify('#' + tab)}`);
+      from = await ev(`(() => { const at = location.hash.split('?')[0]; location.hash = ${JSON.stringify('#' + tab)}; return at; })()`);
     }
-    await until(`(() => { const p = document.getElementById(${JSON.stringify(pane)}); return p && !p.classList.contains('hide'); })()`, 15000, pane + ' on screen');
+    // THE PAGE THAT IS LEFT CAN WRITE ITS OWN ADDRESS BACK. Each time a page with filters draws, it puts them in the address (core/page-kit.js pkHashSet). When
+    // it does so between the new address and the browser's word of it, the new address is gone and the page asked for never opens. The Campaign builder draws again
+    // as names come in, so it happened right after a reload (24 Dec 2026: 5 of 139 with a slowed browser, none from a page that is quiet). Then it is asked for again.
+    const back = from && from !== '#' + tab ? `if (location.hash.split('?')[0] === ${JSON.stringify(from)}) location.hash = ${JSON.stringify('#' + tab)};` : '';
+    await until(`(() => { const p = document.getElementById(${JSON.stringify(pane)}); if (p && !p.classList.contains('hide')) return true; ${back} return false; })()`, 15000, pane + ' on screen');
     const t0 = Date.now();
     while (Date.now() - t0 < (ms || 6000)) {
       const busy = await ev(`(() => { const p = document.getElementById(${JSON.stringify(pane)}); return !!p.querySelector('.pk-loading, .sx-skel, [aria-busy="true"]') || /^(Loading|Reading)/.test((document.querySelector('#' + ${JSON.stringify(pane)} + ' .sta-msg') || {}).textContent || ''); })()`).catch(() => true);
@@ -412,7 +420,7 @@ async function start(o = {}) {
   await send('Browser.setDownloadBehavior', { behavior: 'deny' });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   await size(1440, 900);
-  return { BASE, OUT, LAYOUT, LOG, MODE, errs, blocked, send, ev, Hm, until, txt, settle, box, click, key, shot, size, theme, fresh, signedIn, open, measure, stop };
+  return { BASE, OUT, LAYOUT, LOG, MODE, errs, blocked, dialogs, send, ev, Hm, until, txt, settle, box, click, key, shot, size, theme, fresh, signedIn, open, measure, stop };
 }
 
 module.exports = { CHROME, canRun, start, sleep, pad, add, sunday, sumDays, ADS_PAGES, PRODUCTS, DAILY, ADS, CACHE, TODAY, YEST, WEEKS };

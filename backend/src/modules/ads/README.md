@@ -322,7 +322,9 @@ The report download links (Ads and SP) are Amazon's own storage, fetched plain w
     optional columns of the report that was refused first (search terms, in practice).
 54. **dec retries:** a failed report (Amazon's FAILED / CANCELLED, or an error) is asked again under a NEW name (`-r2`,
     `-r3`); after 3 tries it is given up: the brand keeps its last copy, marked `stale: true`, the reason in the cache's
-    `err`. A 429 / quota / throttling answer is not a try (next tick). A pass still not finished after 6 hours gives up
+    `err`. A 429 / quota / throttling answer is not a try, and **since 24 Dec 2026 it ends the tick** (as `windows` and
+    `budgets`; Apps Script went on asking for the other reports): the rest waits for the next tick, 10 minutes later, and the
+    reports and their names stay the same. A pass still not finished after 6 hours gives up
     what is left the same way. No mail (Apps Script's AdsDecide never mails).
 55. **dec state:** done jobs stay in the list (twelve); the last 8 errors are kept (3 carried into the next pass);
     errors give way first if the state passes 8,800 characters.

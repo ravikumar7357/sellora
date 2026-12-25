@@ -10,7 +10,7 @@ import { moduleJobs } from '../src/modules/index.ts';
 import { adsByHand } from '../src/modules/ads/timers/by-hand.ts';
 import { DEC_TIMER, ENT_TIMER, entSlot } from '../src/modules/ads/timers/jobs.ts';
 import { entExpr_, entTick, scriptTimeMs_ } from '../src/modules/ads/timers/ent.ts';
-import { decFoldPlc_, decGrams_, decReset, decState_, decTick } from '../src/modules/ads/timers/dec.ts';
+import { decFoldPlc_, decGrams_, decReset, decSlow_, decState_, decTick } from '../src/modules/ads/timers/dec.ts';
 import { SIDE_BATCHES } from '../../tools/parity.ts';
 import { same } from './ads-standin.ts';
 import { Amazon13, MIN, T0, runsOf, timers13, type AdsAsk, type J, type Lists } from './ads-13-standin.ts';
@@ -338,6 +338,45 @@ test('dec: Amazon refuses an optional column → asked without them for good (-b
   same([st.phase, st.jobs.find((j: J) => j.k === 'plcRecent' && j.b === 'SP').m], ['done', 'not ready after 6 h — this brand keeps its last good copy']);
   same((await x.docs.read('ads', 'plcRecent') as J).d.SP, { ...OLD_DEC('plcRecent').d.SP, stale: true });
   same(x.t.services.jobMail.sentCount, { logged: 0, sent: 0 });                         // decTick never mails
+});
+
+test('dec: a tick ends at Amazon\'s first "slow down", on an ask or on a check; no try is used up; the next tick goes on and every report comes in', async () => {
+  const x = await decSetup(), d = x.t.deps(false);
+  const busy = { status: 429, json: { code: '429', details: 'Too Many Requests' } };
+  const posts = () => x.amazon.calls.filter(c => c.api === 'ads' && c.method === 'POST').length;
+  const slowErrs = (st: J) => st.errors.filter((e: string) => /slow down — next tick$/.test(e)).length;
+  // on an ask: the third report is refused, the nine after it are not asked for in this tick
+  let slow = true;
+  x.amazon.adsCreate = a => (slow && a.name.startsWith('dec-tgtSettled-SP') ? busy : undefined);
+  await decTick(d);
+  let st = await decState_(d);
+  same([posts(), x.amazon.adsAsked.map(a => a.name.split('-').slice(1, 3).join(' '))], [3, ['stSettled SP', 'stRecent SP']]);
+  same([st.phase, st.jobs.map((j: J) => j.st), st.jobs[2].t ?? 0, slowErrs(st)], ['running', ['asked', 'asked', ...Array(10).fill('new')], 0, 1]);
+
+  // on a check: the first report's state is refused, so nothing else is checked or asked for in this tick
+  slow = false;
+  const amazon = x.amazon as unknown as { adsAnswer(c: { method: string }): unknown };
+  const answer = amazon.adsAnswer.bind(x.amazon);
+  amazon.adsAnswer = c => (c.method === 'GET' ? busy : answer(c));
+  const before = x.amazon.calls.length;
+  x.t.clock.t += 10 * MIN;
+  await decTick(d);
+  st = await decState_(d);
+  same([x.amazon.calls.slice(before).filter(c => c.api === 'ads').length, st.jobs[0].st, st.jobs[0].t, slowErrs(st)], [1, 'asked', 1, 2]);
+
+  // Amazon answers again: the pass goes on where it stood; the same twelve names, none asked twice, no retry
+  amazon.adsAnswer = answer;
+  x.t.clock.t += 10 * MIN;
+  await x.ticks();
+  st = await decState_(d);
+  same([st.phase, st.doneN, st.jobs.every((j: J) => j.st === 'done' && j.t === 1)], ['done', 12, true]);
+  same([x.amazon.adsAsked.length, new Set(x.amazon.adsAsked.map(a => a.brand + a.name)).size, x.amazon.adsAsked.some(a => /-r\d$/.test(a.name))], [12, 12, false]);
+});
+
+test('dec: what counts as "slow down": 429, quota, throttling; never the digits of a report\'s id', () => {
+  same(['Ads API 429 on /reporting/reports :: {}', 'Ads API 400 on /x :: QuotaExceeded', 'Request was throttled', 'Too many requests'].map(decSlow_), [true, true, true, true]);
+  same(['Ads API 500 on /reporting/reports/4291a429-4290-4429-8429-429429429429 :: boom', 'Ads API 404 on /reporting/reports/x :: no report'].map(decSlow_), [false, false]);
+  same(decSlow_('Ads API 429 on /reporting/reports/00000000-0000-4000-8000-000000000001 :: {}'), true);
 });
 
 test('dec side gate (Apps Script\'s six caches today after 15:00, quiet 30 minutes) and its optional columns copied; switch day: DEC_STATE pasted, no second pass', async () => {

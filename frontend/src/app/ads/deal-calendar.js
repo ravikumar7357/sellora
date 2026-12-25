@@ -136,16 +136,19 @@ async function ensureDeals() {
   const first = !PNAME_LOADED || !H_LOADED || !BSR_LOADED;
   const step = n => { if (first) adsKit(() => adsLoadOn('deals', { steps: adsLoadSteps(['Product names', 'Listing Health', 'BSR snapshot', 'Your deals', 'Sales and ad trends'], n) })); };
   try {
+    // The first four stand alone, so they are asked for together and waited for in order (24 Dec 2026, Speed: each used to wait for the one before).
+    const names = loadParentNames(), health = H_LOADED ? null : loadHealthCache(), bsr = BSR_LOADED ? null : loadBsrCache();
+    const deals = !DEALS.recs.length && !D_ENTRIES.length && !DEALS.at ? loadDeals() : null;
     step(0);
-    await loadParentNames();
+    await names;
     step(1);
-    if (!H_LOADED) await loadHealthCache();          // parent names and brands come from here
+    await health;                                    // parent names and brands come from here
     // The planner's rows ARE the BSR snapshot — that is what keeps the list from being maintained by
     // hand. Loading it here means the tab works on its own, without visiting BSR Audit first.
     step(2);
-    if (!BSR_LOADED) await loadBsrCache();
+    await bsr;
     step(3);
-    if (!DEALS.recs.length && !D_ENTRIES.length && !DEALS.at) await loadDeals();
+    await deals;
     step(4);
     if (!TREND.at && !Object.keys(TREND.d.SP).length) await loadTrends();   // for the effect columns
   } finally { adsKit(() => adsLoadOff('deals')); }
