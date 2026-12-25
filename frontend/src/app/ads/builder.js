@@ -867,6 +867,27 @@ function cbXlSpec() {
 }
 adsKit(() => pkExportReg('cbuild', cbXlSpec));
 
+/* ---------- a press counts, also while the page fills in (24 Dec 2026) ----------
+ * While the page opens, its reports, names and stock come in one after another and each draws it again. When that happened between the press and the
+ * release of the mouse, the button pressed was gone by then, the browser gave no click, and nothing opened. Now the button that stands in its place is
+ * clicked, when it is the same one (the same product, tab, box, goal or word) and the mouse is let go on it. Only the buttons that choose what is on
+ * screen or in the build on screen: what saves, sends, deletes or makes a file waits for a press on what is shown now, as before. */
+const CB_KEPT = ['cbpick', 'cbgo', 'cbtab', 'cbbox', 'cbgoal', 'cbleft', 'cbopen', 'cbadd', 'cbdrop'];
+const cbKeptOf = el => { const b = el && el.closest ? el.closest('button') : null, k = b ? CB_KEPT.find(x => b.dataset[x] !== undefined) : ''; return k ? { b, id: k + '|' + b.dataset[k] } : null; };
+function cbPressKept(pane) {
+  let was = null;
+  pane.addEventListener('mousedown', e => { was = e.button ? null : cbKeptOf(e.target); }, true);
+  pane.addEventListener('mouseup', e => {
+    const p = was, at = p && !p.b.isConnected ? cbKeptOf(e.target) : null;
+    was = null;
+    if (!at || at.id !== p.id) return;
+    let own = false;                                   // (a browser that gives the click after all: once is enough)
+    const seen = () => { own = true; };
+    at.b.addEventListener('click', seen);
+    setTimeout(() => { at.b.removeEventListener('click', seen); if (!own && at.b.isConnected) at.b.click(); }, 0);
+  }, true);
+}
+
 /* ---------- the page's controls: once ---------- */
 // The ticked words of a product (the goal Best words begins with them).
 const cbSelOf = p => [...CB.sel].filter(k => { const y = cbModel().byKey.get(k); return y && y.brand + '|' + y.pk === p; });
@@ -892,6 +913,7 @@ function cbWire() {
     again('[data-cbtype]');
     if (say) pkMsg(say, true);
   };
+  cbPressKept(pane);
   pane.addEventListener('click', async e => {
     const at = s => (e.target && e.target.closest ? e.target.closest(s) : null);
     let b;

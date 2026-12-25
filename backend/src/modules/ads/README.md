@@ -418,7 +418,7 @@ open at once and everybody sees the same. **There is no rule in it.** The page's
 - `timers/today.ts` decides **when**, hands over the caches (`TL_CACHE_OK`), the stock (`stock:get`'s own answer) and the page's documents, looks the answer
   over and saves two caches, `adTodayList` and `adReadyWords`: `{ v, when, at, tg, b }`, `b` by brand (what is in it: `night-list.js`). `v` is the version
   of the page's code (a hash of every file, `frontend/scripts/night-version.js`), `tg` the targets it was judged by, `when` the moment **before** anything was read.
-- **What people save is never written.** A snooze made while it runs is newer than `when`, so the page lays it over the list.
+- **What people save is never written.** A suggestion postponed or removed while it runs is newer than `when`, so the page lays it over the list.
 - **Half a list is never saved**: a read that fails, a source missing, or something new the page's code asks for (the error names it: add it to
   `night-run.js` and to `page-docs.ts` or `TL_CACHE_OK`) ends the run, and the last lists stay. A brand without figures that night is left out.
 - **The page's files are in the backend's image** (`backend/Dockerfile`, `--build-context page=frontend`), so a change of the page's code builds the backend's

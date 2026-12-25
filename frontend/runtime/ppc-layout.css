@@ -1854,6 +1854,7 @@ html.sx-on body.sx-ads .pkg .plx-dec>a.sta-btn{display:block;flex:none;order:1;o
 /* what to do: the button and the two small ones on the first line, the words under them */
 html.sx-on body.sx-ads .pkg .pkg-c.sta-next>.mk-btns{order:1;flex:none;margin-left:auto !important}
 html.sx-on body.sx-ads .pkg .tabulator-cell:not(.pkg-num):not(.pkg-first)>.pkg-c.sta-next:not(.pkg-span)>:is(small,.sta-hold){order:2;flex:1 1 calc(100% - 64px) !important}
+html.sx-on body.sx-ads .pkg .tabulator-cell:not(.pkg-num):not(.pkg-first)>.pkg-c.sta-next:not(.pkg-span)>.sta-hold.mk-said{flex-basis:100% !important}   /* put away: its day needs the whole line, under Undo */
 html.sx-on body.sx-ads .pkg .pkg-c.sta-next>.sta-negq{display:inline-flex}
 html.sx-on body.sx-ads .pkg .pkg-c.sta-next>.sta-negq~.mk-btns{order:3}
 html.sx-on body.sx-ads .pkg .pkg-c a:not(.is-bad){color:var(--brand-ink)}

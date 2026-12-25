@@ -298,8 +298,8 @@ itself once the last saved night is over two days old. The nights that are misse
 Advertising's Today page and the Campaign builder work out their lists in the browser, from about 20 reports, each time somebody opens
 them. The timer `today` (`backend/src/modules/ads/timers/today.ts`) makes both once the night's reports are in, so the pages open on them at
 once and everybody sees the same. It uses the page's own code (`frontend/scripts/night-run.js`), so there are no second rules that could
-say something else. **It makes no Amazon call.** It reads what Sellora keeps and writes the two caches below, nothing else: a snooze, a
-dismissal and the review list are read, never written. Old Sellora never had it, so there is nothing to compare it with and nothing
+say something else. **It makes no Amazon call.** It reads what Sellora keeps and writes the two caches below, nothing else: what people
+postponed or removed and the review list are read, never written. Old Sellora never had it, so there is nothing to compare it with and nothing
 for the mirror to copy: it can go live on **any day**. **No SQL and no new setting is needed.**
 
 | Caches into `MIRROR_SKIP` (both together) | What they hold | When it runs |
@@ -317,7 +317,7 @@ at most; the backend answers the pages meanwhile. If the server is ever short of
    ```
    tick 1: ok · made 2026-12-24 08:05 in 5.1 s (37 reads, 49 MB; 390 MB of memory) · Today: both 9, SP 7, CPC 4 · ready words: SP 20, CPC 12 · wrote side_adTodayList, side_adReadyWords
    ```
-   This is the one thing that shows that the server may read the saved targets, snoozes and review list in this database. If it says
+   This is the one thing that shows that the server may read the saved targets, the postponed and removed suggestions and the review list in this database. If it says
    `tick 1: failed (…)` instead, stop here and pass on what stands in the brackets.
 2. Add both names to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (this line does nothing when they are there already):
    ```
