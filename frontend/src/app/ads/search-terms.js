@@ -6711,9 +6711,9 @@ function staXlSpec() {
     if (staPart() === 'tgt') totals.push(['Burning Money: keywords and targets (box)', L.burnTgt.filter(g => g.cat === 'burn').length, 'int'], ['Worth Scaling: keywords and targets (box)', L.scaleTgt.length, 'int']);
     else totals.push(['Burning Money (box)', staBurnSum(L.burn).sp, 'money'], ['Burning Money: term rows (box)', L.burn.length, 'int'],
       ['Worth Scaling: term rows (box)', L.scale.length, 'int'], ['Competing Paths: search terms (box)', L.groups.length, 'int']);
-    note = `Sorted as on screen: ${ST_SORT.k ? `${STA_XL_SORT[ST_SORT.k] || ST_SORT.k}, ${ST_SORT.d > 0 ? 'lowest' : 'highest'} first` : 'the view\'s own order'}. `
+    note = staBeXl(brands, `Sorted as on screen: ${ST_SORT.k ? `${STA_XL_SORT[ST_SORT.k] || ST_SORT.k}, ${ST_SORT.d > 0 ? 'lowest' : 'highest'} first` : 'the view\'s own order'}. `
       + (ST_VIEW === 'all' || ST_VIEW === 'paths' ? 'One row per path (a search term in one ad group), its search term\'s paths together. ' : '')
-      + 'Every row under the filters, not only the page shown.';
+      + 'Every row under the filters, not only the page shown.');
   }
   return { page: 'Search Term Analysis', brand: pick === 'ALL' ? 'All' : staBrandName(pick), from: String(from || '').slice(0, 10), to: String(to || '').slice(0, 10),
     winNote, sources: staXlStSrc().concat(more), filters, totals, note, sheets: [pkSheet(staXlTab(view), cols, R.rows)] };
