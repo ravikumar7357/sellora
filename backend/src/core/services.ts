@@ -174,7 +174,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     scriptCache,
     session: o.session ?? createSession(config),
     mail: o.mail ?? new MailApp(config, logger as unknown as MailLog, opts.mailTransport ?? null),
-    sp: o.sp ?? new SpApi({ config, fetch: doFetch, cache: scriptCache, log: logger, sleep }),
+    sp: o.sp ?? new SpApi({ config, fetch: doFetch, cache: scriptCache, log: logger, sleep, calls: amazonCalls }),
     ads: o.ads ?? new AdsApi({ config, fetch: doFetch, cache: scriptCache, log: logger, calls: amazonCalls }),
     amazonCalls,
     jobLog,
