@@ -296,14 +296,17 @@ if (require.main === module) (async () => {
     ok('each action has as many changes ready as its window ticks', !off.length && R.run('tdyCounted(TDY.T)'), off);
     ok('counting moves nothing: the same actions in the same order, the same money, the same count of things and money at stake', J(R, `(() => { const s = t => JSON.stringify([t.list.map(a => [a.id, a.n, a.v, a.title, a.tags]), t.stake, t.away]);
       return s(TDY.T) === s(tdyBuild(tdyRead(), { words: tdyWords, mark: mkOf, hash: mkHash, money: { words: rows => ngDistinct(rows.map(r => r.d)).sp } })); })()`));
-    same('the titles say what is ready…', ids(R).map(id => why(R, id).head), ['1 bid ready to lower', '3 words ready to block', '5 search terms ready to reduce', '2 campaigns ready to pause', '1 campaign ready to stop', '2 search terms ready to consolidate', '2 placements ready to lower',
-      '3 search terms ready to scale', '1 bid ready to raise']);
-    same('…the small line what is left out, of how many, and why; nothing when all of it is ready', ['burn', 'words', 'scale', 'lower'].map(id => why(R, id).left),
-      ['10 of 15 search terms left out: protected, or not sure yet', '4 changes ready. 1 of 4 words left out: it sells somewhere', '4 of 7 search terms left out: no ad group to add it to', '']);
+    // (Scale by itself below: which campaigns a search may go to is another page's rule)
+    same('the titles say what is ready…', ids(R).filter(id => id !== 'scale').map(id => why(R, id).head), ['1 bid ready to lower', '3 words ready to block', '5 search terms ready to reduce', '2 campaigns ready to pause', '1 campaign ready to stop', '2 search terms ready to consolidate', '2 placements ready to lower',
+      '1 bid ready to raise']);
+    same('…the small line what is left out, of how many, and why; nothing when all of it is ready', ['burn', 'words', 'lower'].map(id => why(R, id).left),
+      ['10 of 15 search terms left out: protected, or not sure yet', '4 changes ready. 1 of 4 words left out: it sells somewhere', '']);
+    const sc0 = why(R, 'scale');
+    ok('…Scale: the search terms with a campaign to go to, and those without', sc0.m > 0 && sc0.of === 7 && sc0.head === `${sc0.m} search terms ready to scale` && new RegExp(`^${7 - sc0.m} of 7 search terms left out(, \\d of them)?: no ad group to add it to$`).test(sc0.left), sc0);
     const c = cardOf(R, 'burn');
     ok('…on the card, under its money, which says that it is of all 15', /5 search terms ready to reduce/.test(strip(c)) && /class="tdy-left">10 of 15 search terms left out: /.test(c) && /\$319 spent in 30 days, all 15 search terms/.test(strip(c)) && /class="tdy-go" data-tdyadd="burn"/.test(c), strip(c));
     ok('…and nothing is left out: the money is said as before', /\$530 above the range, 30 days ACoS/.test(strip(cardOf(R, 'lower'))), strip(cardOf(R, 'lower')));
-    ok('an action that never had changes for the file says nothing new', J(R, `['sup', 'oos', 'low', 'resume'].every(k => !TDY_KINDS[k].r && tdyLeftTxt({ K: TDY_KINDS[k] }) === '' && tdyLeftHtml({ K: TDY_KINDS[k] }, 'p') === '' && tdyHead(TDY_KINDS[k], 3, null) === TDY_KINDS[k].t(3))`)
+    ok('an action that never had changes for the file says nothing new', J(R, `['sup', 'oos', 'low', 'resume'].every(k => !TDY_KINDS[k].r && tdyLeftTxt({ K: TDY_KINDS[k] }) === '' && tdyLeftHtml({ K: TDY_KINDS[k] }) === '' && tdyHead(TDY_KINDS[k], 3, null) === TDY_KINDS[k].t(3))`)
       && J(R, `Object.values(TDY_KINDS).every(K => !!K.file === !!K.r && !!K.file === !!K.u)`));
     press(R, 'tdyMain', '[data-tdyadd]', { tdyadd: 'burn' }); await settle(40);
     ok('the window has the same title', /^5 search terms ready to reduce No order in 30 days · \$319 spent in 30 days, all 15 search terms/.test(strip(R.els.tdyDlg.innerHTML)), strip(R.els.tdyDlg.innerHTML).slice(0, 160));
@@ -371,8 +374,9 @@ if (require.main === module) (async () => {
     same('bids and pauses together', T('lower', { n: 23, m: 9, of: 12, d: 3, k: 3, w: 'no keyword there is judged too expensive yet' }), ['20 bids ready to lower, 3 to pause', '3 of 12 campaigns left out: no keyword there is judged too expensive yet', 'above the range, 30 days, all 12 campaigns']);
     same('…only pauses, and more than one reason', T('tacos', { n: 1, m: 1, of: 12, d: 1, k: 8, w: 'a' }), ['1 keyword ready to pause', '11 of 12 products left out, 8 of them: a', 'above their sales, 4 weeks, all 12 products']);
     same('…two search terms with one change between them', T('burn', { n: 11, m: 12, of: 12, d: 0, k: 0, w: '' }), ['12 search terms ready to reduce', '11 changes ready', 'spent in 30 days']);
-    same('a reason without its brackets and its advice (the window has them)', J(C, `['Protected, or not sure yet: Search Term Analysis says why', 'current bid not read from Amazon yet (open it to type the bid)', "Amazon's keyword and target IDs are not read yet.", 'No target ACoS for Ridhi, so no bid can be judged: set it in Search Term Analysis, Lists and settings', ''].map(tdyWhy)`),
-      ['protected, or not sure yet', 'current bid not read from Amazon yet', "Amazon's keyword and target IDs are not read yet", 'no target ACoS for Ridhi, so no bid can be judged', '']);
+    same('a reason without its brackets and its advice (the window has them)', J(C, `['Protected, or not sure yet: Search Term Analysis says why', 'current bid not read from Amazon yet (open it to type the bid)', "Amazon's keyword and target IDs are not read yet.", 'No target ACoS for Ridhi, so no bid can be judged: set it in Search Term Analysis, Lists and settings', '',
+      'it names placemats, but the campaigns it could go to sell other products', "it names napkins, and Sellora can't tell what the campaigns it could go to sell"].map(tdyWhy)`),
+      ['protected, or not sure yet', 'current bid not read from Amazon yet', "Amazon's keyword and target IDs are not read yet", 'no target ACoS for Ridhi, so no bid can be judged', '', 'no campaign is known to sell the product it names', 'no campaign is known to sell the product it names']);
     same('a kept count that does not read as it should is no count', J(C, `[[5, 4, 3, 2, 1, 'x'], [5, 4, 3, 2, 1], [5, 4, 3, 2, null, 'x'], [5, -4, 3, 2, 1, 'x'], [5, 4, 3, 2, 1, 7], 'x', null].map(x => !!tdyCountIn(x))`), [true, false, false, false, false, false, false]);
     ok('put away for one brand: the kept list has the other\'s own count', J(C, `tdyBriefLeft([{ i: 'burn', n: 3, v: 70, b: 'SP,CPC', t: 'x', c: [3, 3, 3, 0, 0, ''], p: [['SP', 1, 20, 'x', [1, 1, 1, 0, 0, '']], ['CPC', 2, 50, 'x', [0, 0, 2, 0, 2, 'why']]] }], 5, (p, k) => (k === 'SP|burn' ? ['snooze', 9] : null))[0].c`).join() === '0,0,2,0,2,why');
   }

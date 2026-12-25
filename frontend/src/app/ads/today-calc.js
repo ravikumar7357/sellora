@@ -175,7 +175,8 @@ function tdyBuild(R, o) {
 
 /* ---------- what is ready ----------
  * A reason as the small line says it: without what stands in brackets or after a colon (the window has it whole). */
-const TDY_WHY = [[/^The campaign has other products in stock/, 'other products in the campaign are in stock, so pause these ads in Amazon']];
+const TDY_WHY = [[/^The campaign has other products in stock/, 'other products in the campaign are in stock, so pause these ads in Amazon'],
+  [/^it names .* the campaigns it could go to/, 'no campaign is known to sell the product it names']];      // (one reason for every kind of product)
 function tdyWhy(w) {
   const own = TDY_WHY.find(x => x[0].test(w));
   if (own) return own[1];
