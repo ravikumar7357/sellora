@@ -1,0 +1,43 @@
+# THE FILES THAT COME LATER (24 Dec 2026). These files of ORDER are NOT in the page when it opens. The build joins them, in
+# ORDER's order, into one file beside the page; the page fetches and runs it when the first Advertising page opens
+# (scripts/later.js: how; ads/ads-code.js: when; tests/sellora-later-test.js: what guards it).
+#
+# A file may be here when all of this holds (the test checks the first three):
+#   1. nothing outside the Advertising menu's pages needs it: no file of core/, sales/, listing/, research/, inventory/ or
+#      reimb/ uses one of its names, except behind a "typeof … !== 'undefined'" that is listed in the test with its reason;
+#   2. no file that stays uses one of its names while the page is being set up (only inside functions that run later);
+#   3. it does not import, export, or assign to one of its own top-level functions;
+#   4. what its own top-level lines do can wait until the first Advertising page opens. They now run then, after every file
+#      that stays. So a file that adds a tab (TABS, TAB_TITLE, TAB_INHERIT), or that starts something on every page (Today's
+#      count in the menu), stays in the page.
+# To put every file back in the page: empty this list. Nothing else changes.
+#
+# Not here on purpose: search-terms.js, ppc-new.js, ppc-organic.js, ppc-history.js, account-trends.js, deal-calendar.js,
+# planner.js, completed-deals.js, ads-numbers.js, ads-dates.js (Sales, Listing, Reimbursement or the page kit use their
+# names); today.js, builder.js (they add their tab) and the files those two cannot run without at page start (ads-marks.js,
+# today-calc.js, night-list.js, builder-calc.js, builder-goals.js, launched-calc.js, launched.js, builder-links.js);
+# ads-loading.js, ads-leave.js, ads-code.js (they are what shows and loads the rest).
+ads/first-screens.js
+ads/cards-calc.js
+ads/hda.js
+ads/launch-file.js
+ads/ngram.js
+ads/small-terms.js
+ads/placement.js
+ads/side-by-side.js
+ads/placement-decide.js
+ads/daypart.js
+ads/daypart-cal.js
+ads/ads-cal.js
+ads/daypart-demo.js
+ads/inv-guard.js
+ads/results-calc.js
+ads/results.js
+ads/campaigns-calc.js
+ads/campaigns.js
+ads/budgets-calc.js
+ads/budgets.js
+ads/ads-charts.js
+ads/ads-health.js
+ads/ads-cards.js
+ads/product-why.js

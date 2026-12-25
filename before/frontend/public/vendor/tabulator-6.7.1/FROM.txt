@@ -1,0 +1,11 @@
+Tabulator 6.7.1 (MIT licence, see LICENSE), copied once on 17 Dec 2026 for Sellora's Advertising tables (src/app/core/grid.js).
+Never edited here. Served from our own site; loaded only when a page with a table opens.
+
+From: the npm registry tarball https://registry.npmjs.org/tabulator-tables/-/tabulator-tables-6.7.1.tgz
+  (sha1 7c961734f82c10fd5d50df7da0904e2ac03c7907, integrity sha512-6CMy17XdemQaIdg1BOqD5K6nzF2xoD47eRNiBYJBK+QrLWji7sgukyPjKXYrjRdWLwbGENdUsiAYJrNS3XeUfw==,
+  both as the registry publishes them), package/package.json "version": "6.7.1".
+Files: package/dist/js/tabulator.min.js, package/dist/css/tabulator.min.css, package/LICENSE.
+Checked by tests/sellora-grid-test.js (version banner, sizes, sha256 below).
+tabulator.min.js 455489 4e218e8d309e9b704089e7808f5484f5257ea645ba4e4808c0ae13969500d55c
+tabulator.min.css 28383 ff598d8e961398e09a8e52ab21740e5ed952c84feebbdacec8f8a362dd3f73db
+LICENSE 1082 191a2ee554684e1064c897b432f0e1bc6dfa714ca045d3f6ea2cf692cbd398b7
