@@ -310,6 +310,10 @@ if (require.main === module) (async () => {
       && J(R, `Object.values(TDY_KINDS).every(K => !!K.file === !!K.r && !!K.file === !!K.u)`));
     press(R, 'tdyMain', '[data-tdyadd]', { tdyadd: 'burn' }); await settle(40);
     ok('the window has the same title', /^5 search terms ready to reduce No order in 30 days · \$319 spent in 30 days, all 15 search terms/.test(strip(R.els.tdyDlg.innerHTML)), strip(R.els.tdyDlg.innerHTML).slice(0, 160));
+    // something landed late, or changed elsewhere: drawn anew at once, with what it last said until it is counted again
+    const saw = JSON.parse(await R.run(`(async () => { const was = $('tdyMain').innerHTML; TDY.saved = null; TDY.R = null; renderToday(); return JSON.stringify([was === $('tdyMain').innerHTML, tdyCounted(TDY.T), /Counting/.test($('tdyMain').innerHTML)]); })()`));
+    await settle(60);
+    ok('drawn anew while it is open: the same words until it is counted again, no "Counting…" in between', saw.join() === 'true,false,false' && R.run('tdyCounted(TDY.T)'), saw);
     // all of them added: counted again, nothing left for the file, so no button for it
     press(R, 'tdyDlg', '[data-tdyok]'); await settle(200);
     const after = why(R, 'burn'), ac = cardOf(R, 'burn');

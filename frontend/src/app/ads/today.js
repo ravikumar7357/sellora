@@ -316,11 +316,14 @@ function renderToday() {
     const stake = tdyStakeLeft(kept, mkOf);
     T = { list, away: [], stake, soon: !(stake >= 1) && kept.stake >= 1 && list.some(a => a.K.stake && a.v >= 1) };
   } else {
+    const last = TDY.T ? TDY.T.list : [];
     T = TDY.T = tdyMake();
     list = T.list;
-    // until they are counted: what the kept list says of the same figures
+    // until they are counted (again): what the page last said of the same action, else what the kept list says of the same figures, so that no row
+    // moves under a finger
     const old = tdyCounted(T) ? null : tdyKept(TDY.brand);
     if (old && old.data === (TDY.H.at || '')) tdyBriefLeft(old.list, old.when, mkOf).forEach(x => { const a = list.find(y => y.id === x.i && y.n === x.n); if (a) a.was = tdyCountIn(x.c); });
+    last.forEach(x => { const a = tdyReadyOf(x) && list.find(y => y.id === x.id && y.n === x.n && y.brands.join() === x.brands.join()); if (a) a.was = tdyReadyOf(x); });
   }
   adsLoadOff('today');
   if (typeof niteHold === 'function') niteHold(main);
