@@ -28,10 +28,10 @@ async function main(): Promise<void> {
   mails = new JobMails(services);
   services.runner.ended = run => mails.ended(run);
   const app = await buildServer(config, { services });
-  app.log.info({ settings: describeConfig(config), switches: switches(config), providers: providers(config) }, 'settings read (names only)');
-  app.log.info({ JOB_MAILS: config.JOB_MAILS, sent: jobMailsOn(config) }, jobMailsOn(config) ? 'mails about jobs are on' : 'mails about jobs are off');
+  app.log.info({ settings: describeConfig(config), switches: switches(config), providers: providers(config), amazonLimiter: config.AMAZON_LIMITER }, 'settings read (names only)');
   if (!config.API_KEY) app.log.warn('API_KEY is not set: every GET will answer "API_KEY is not set on the backend." (as Code.gs does)');
   for (const [part, names] of Object.entries(services.missing)) app.log.warn({ part, notSet: names }, 'skipped until these are set');
+  app.log.info({ JOB_MAILS: config.JOB_MAILS, sent: jobMailsOn(config) }, jobMailsOn(config) ? 'mails about jobs are on' : 'mails about jobs are off');
 
   /* Live updates from OTHER server processes (Supabase Realtime), from the first open /events connection on. */
   const db = services.db;

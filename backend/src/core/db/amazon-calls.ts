@@ -23,6 +23,7 @@ export interface AmazonCallRow {
   rate_limit: number | null;
   asked_by: string | null;     // 'job:<name>' | 'route:<name>'
   try_no?: number;             // SP-API only (migration 0013): 1 = the first try, 2 = asked again …; an Ads row has none
+  wait_ms?: number;            // SP-API only (migration 0014): the limiter's wait before it was sent, or the wait it would have had
 }
 
 export class AmazonCallsError extends Error {
@@ -54,6 +55,8 @@ export class MemoryAmazonCallsStore implements AmazonCallsStore {
 const WAIT_MS = 20_000;
 /** "There is no such column": PostgREST's code, and Postgres's own. */
 const NO_COLUMN = new Set(['PGRST204', '42703']);
+/** The columns that came later, each with its own migration (0013, 0014). */
+const LATER = ['try_no', 'wait_ms'] as const;
 
 export class SupabaseAmazonCallsStore implements AmazonCallsStore {
   private readonly db: Db;
@@ -64,9 +67,12 @@ export class SupabaseAmazonCallsStore implements AmazonCallsStore {
   }
   async add(rows: AmazonCallRow[]) {
     let { error } = await this.save(rows);
-    /* 0022 is run but 0013 (the column try_no) is not: the same rows without the try number, so that nothing is held up */
-    if (error && NO_COLUMN.has(error.code) && rows.some(r => r.try_no !== undefined)) {
-      ({ error } = await this.save(rows.map(r => { const row = { ...r }; delete row.try_no; return row; })));
+    /* 0022 is run but 0013 or 0014 is not: the same rows without the column the database names, so that nothing is held up */
+    for (let left = LATER.filter(c => rows.some(r => r[c] !== undefined)); error && NO_COLUMN.has(error.code) && left.length;) {
+      const said = error.message, named = left.filter(c => said.includes(c)), out = named.length ? named : left;
+      left = left.filter(c => !out.includes(c));
+      rows = rows.map(r => { const row = { ...r }; for (const c of out) delete row[c]; return row; });
+      ({ error } = await this.save(rows));
     }
     if (error) throw new AmazonCallsError('write', error);
   }

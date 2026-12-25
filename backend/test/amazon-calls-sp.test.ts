@@ -183,12 +183,12 @@ test('0022 is run and 0013 is not: the rows go in without the try number, the Ad
   assert.deepEqual(rows.slice(2).map(r => [r.operation, r.try_no]), [['listProfiles', undefined], ['getCatalogItem', 1]], 'an Ads row is as before: no try number');
   assert.equal(new Set(rows.map(r => r.id)).size, 4);
 
-  // the columns written are the columns of the two migrations
+  // the columns written are the columns of the three migrations
   const sql = (n: string) => readFileSync(new URL('../../supabase/migrations/' + n, import.meta.url), 'utf8');
   const table = /create table if not exists sellora\.amazon_calls \(([\s\S]*?)\n\);/.exec(sql('0022_amazon_calls.sql'))![1]!;
   const made = [...table.matchAll(/^ {2}(\w+) +(?:uuid|timestamptz|text|integer|numeric)/gm)].map(m => m[1]);
-  const added = [...sql('0013_amazon_calls_try.sql').matchAll(/^alter table sellora\.amazon_calls add column if not exists (\w+) integer;/gm)].map(m => m[1]);
-  assert.deepEqual(added, ['try_no']);
+  const added = ['0013_amazon_calls_try.sql', '0014_amazon_calls_wait.sql'].flatMap(f => [...sql(f).matchAll(/^alter table sellora\.amazon_calls add column if not exists (\w+) integer;/gm)].map(m => m[1]));
+  assert.deepEqual(added, ['try_no', 'wait_ms']);
   assert.deepEqual(Object.keys(rows[3]!), [...made, ...added]);
 });
 

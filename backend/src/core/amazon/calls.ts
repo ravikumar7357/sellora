@@ -43,12 +43,15 @@ export interface AmazonCall { api: AmazonApi; brand: Brand; method: string; path
   /** SP-API: Amazon's name for the call (core/amazon/operations.ts); not given = operationOf below. */
   operation?: string;
   /** SP-API: 1 = the first time this call is sent, 2 = asked again after "slow down" … Not given = not in the row. */
-  tryNo?: number }
+  tryNo?: number;
+  /** SP-API: how long the limiter made it wait before it was sent, or would have (gateway.ts). Not given = not in the row. */
+  waitMs?: number }
 
 /* ---- who asked ---- */
 
 const asking = new AsyncLocalStorage<string>();
 export const askedBy = <T>(who: string, run: () => T): T => asking.run(who, run);
+export const whoAsked = (): string | null => asking.getStore() ?? null;
 
 /* ---- what a row says about a call ---- */
 
@@ -110,7 +113,7 @@ export class AmazonCalls {
         id: randomUUID(), at: new Date(at).toISOString(), api: c.api, brand: c.brand, operation: c.operation ?? operationOf(c.api, c.method, c.path),
         report_type: reportTypeOf(c.payload), status: r ? r.getResponseCode() : null, ms: Math.max(0, Math.round(this.now() - at)),
         rate_limit: rateLimitOf(r), asked_by: asking.getStore()?.slice(0, 100) ?? null,
-        ...(c.tryNo ? { try_no: c.tryNo } : {}),
+        ...(c.tryNo ? { try_no: c.tryNo } : {}), ...(c.waitMs === undefined ? {} : { wait_ms: c.waitMs }),
       });
       this.dropOldest();
       if (!this.saving) this.saveIn(SAVE_AFTER_MS);

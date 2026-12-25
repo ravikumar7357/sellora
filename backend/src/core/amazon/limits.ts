@@ -31,7 +31,8 @@ export const SP_LIMITS: Record<string, Limit> = {
   getReport: { rate: 2, burst: 15 },                          // https://developer-docs.amazon/sp-api/reference/getreport
   getReportDocument: { rate: 0.0167, burst: 15 },             // https://developer-docs.amazon/sp-api/reference/getreportdocument
   // Feeds 2021-06-30. The same page: a JSON_LISTINGS_FEED (the feed the backend sends) also has its own limit, 5 feeds per
-  // account per 5 minutes. A rate and a burst per operation cannot say that: look at it before the limiter is connected.
+  // account per 5 minutes. A rate and a burst per operation cannot say that: look at it before AMAZON_LIMITER=on
+  // where AMAZON_WRITES=1 (a feed is a change: with AMAZON_WRITES=0 none is sent).
   createFeedDocument: { rate: 0.5, burst: 15 },               // https://developer-docs.amazon/sp-api/docs/feeds-api-rate-limits
   createFeed: { rate: 0.0083, burst: 15 },                    // https://developer-docs.amazon/sp-api/docs/feeds-api-rate-limits
   getFeed: { rate: 2, burst: 15 },                            // https://developer-docs.amazon/sp-api/docs/feeds-api-rate-limits
