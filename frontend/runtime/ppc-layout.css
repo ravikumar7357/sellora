@@ -1199,6 +1199,7 @@ html.sx-on body.sx-ads #budBoxes .adx-v{min-height:36px}
 html.sx-on body.sx-ads #budBoxes .adx-chip{white-space:nowrap}
 html.sx-on body.sx-ads #budBoxes .adx-v>b{font-size:var(--sx-kpi-v)}
 html.sx-on body.sx-ads #budBoxes .adx-note{display:block}
+html.sx-on body.sx-ads #budBoxes .bud-out .adx-note{white-space:normal}
 html.sx-on body.sx-ads #budBoxes .adx-note.is-bad{color:var(--bad-ink);font-weight:600}
 html.sx-on body.sx-ads #budBoxes .adx-note.is-good{color:var(--accent-ink);font-weight:600}
 html.sx-on body.sx-ads #budBoxes .adx-ic{background:color-mix(in srgb,var(--c) 15%,var(--card));color:var(--c)}
@@ -1217,9 +1218,10 @@ html.sx-on body.sx-ads #paneBudgets .bud-card{margin-top:var(--sx-gap)}
 html.sx-on body.sx-ads #budTable{width:100%}
 html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:44%;max-width:none;white-space:normal;overflow-wrap:anywhere}
 @media (min-width:481px) and (max-width:1340px){html.sx-on body.sx-ads #budTable :is(td,th){padding-left:8px;padding-right:8px}html.sx-on body.sx-ads #budTable :is(td,th).bud-name{min-width:200px}}
-@media (max-width:480px){html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:150px;min-width:150px}}
+@media (max-width:480px){html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:150px;min-width:150px}
+  html.sx-on body.sx-ads #budTable.sx-cards>tbody>tr>td.bud-name{width:auto;min-width:0;border-right:0;box-shadow:none}html.sx-on body.sx-ads #budTable.sx-cards>tbody>tr>td.bud-name::after{content:none}}
 html.sx-on body.sx-ads #budTable .bud-sub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:4px}
-html.sx-on body.sx-ads #budTable .bud-sub small{font-size:12px;color:var(--muted)}
+html.sx-on body.sx-ads #budTable .bud-sub small{font-size:12px;font-weight:400;color:var(--muted)}
 html.sx-on body.sx-ads #budTable .bud-share{min-width:148px}
 html.sx-on body.sx-ads #budTable .bud-use{display:flex;align-items:center;gap:12px}
 html.sx-on body.sx-ads #budTable .bud-use .bud-bar{flex:1 1 auto;min-width:64px}
@@ -1244,7 +1246,7 @@ html.sx-on body.sx-ads #tOob .bud-n{font-size:var(--sx-kpi-v);font-weight:700;le
 html.sx-on body.sx-ads #tOob .bud-n.is-bad{color:var(--bad-ink)}
 html.sx-on body.sx-ads #tOob .bud-of{font-size:13px;color:var(--muted)}
 html.sx-on body.sx-ads #tOob .bud-top{display:flex;flex:1 1 320px;flex-wrap:wrap;gap:6px;min-width:0}
-html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip{max-width:min(100%,320px);text-decoration:none}
+html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip{max-width:min(100%,300px);text-decoration:none}
 html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip b{color:var(--bad-ink)}
 /* a name too long for its chip loses its middle, not its end (budgets.js budCard) */
