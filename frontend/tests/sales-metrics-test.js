@@ -24,7 +24,6 @@ const near = (name, got, want, eps) => ok(name, typeof got === 'number' && Math.
 const strip = html => String(html).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..');
 const APP = path.join(ROOT, 'src', 'app');
-const API = path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API');
 const read = p => fs.readFileSync(p, 'utf8');
 
 // A fixed clock inside a sandbox: new Date() and Date.now() read ctx.__now.
@@ -34,7 +33,7 @@ const CLOCK = `(() => { const RD = Date; class FD extends RD { constructor(...a)
 /* =============================== 1. THE BACKEND RULES (Pricing-API, read only) =============================== */
 // One top-level function's source out of an Apps Script file.
 function gsFn(file, name) {
-  const src = read(path.join(API, file));
+  const src = require('./sellora-old-code.js').read('Pricing-API/' + file);
   const at = src.indexOf('function ' + name + '(');
   if (at < 0) throw new Error(name + ' not in ' + file);
   // match the braces (strings and comments skipped)

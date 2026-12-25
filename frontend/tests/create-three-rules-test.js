@@ -67,7 +67,7 @@ const OPTS = { items };
     ok('…the next option that passes is taken', P.by === 'ai' && /^Decorative Boho Farmhouse Rustic/.test(P.text), JSON.stringify(P));
     const P2 = C.cpyPick('hl', [bad], hl, ctx);
     ok('…none passes: our rules\' highlight, and why', P2.by === 'rules' && P2.text === hl && /repeats title words/.test(P2.why), JSON.stringify(P2));
-    const gs = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'ListingAI.gs'), 'utf8');
+    const gs = require('./sellora-old-code.js').read('Pricing-API/ListingAI.gs');
     ok('the same rule in the AI\'s prompt (ListingAI.gs THE WRITING): never a word of the title, singular = plural, joined = split, the connector words', /NEVER A WORD OF THE TITLE \(any of the titles\)/.test(gs) && /singular = plural, joined = split \("tablecloth" = "table cloth"/.test(gs) && /only for, and, with, the, of, a, an, in, on, to may repeat/.test(gs));
 
     // Check rows: a highlight typed by hand that repeats the title

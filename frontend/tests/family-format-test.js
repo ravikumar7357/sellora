@@ -502,7 +502,7 @@ const allText = L => [L.ai.title.text].concat(L.ai.bullets.text, [L.ai.desc.text
 
   console.log('== 5 · ListingAI.gs: the follow_family task (deployed by Umesh) ==');
   {
-    const gs = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'ListingAI.gs'), 'utf8');
+    const gs = require('./sellora-old-code.js').read('Pricing-API/ListingAI.gs');
     const G = new Function(gs + '\n;return { AI_SYSTEM, AI_TASKS, aiPageFacts_, aiShapePage_ };')();
     const one = s => s.replace(/'\s*\n\s*'\s*/g, ' ').replace(/\s+/g, ' ');
     const sys = one(G.AI_SYSTEM);

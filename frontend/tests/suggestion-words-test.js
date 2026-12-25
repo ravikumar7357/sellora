@@ -5,8 +5,8 @@
  *   node tests/suggestion-words-test.js
  * RULE 1 protected words never go the first time they appear; RULE 2 what may go, in order, stopping once it fits; RULE 3 titles keep
  * "Hand Block Print", product, shape, material and colour in the template's order. The two real cases (RTC-627-5454, RT146-70118) and
- * the small rules one by one; the house rule's short forms a 74–75 title may use (19 Nov 2026, later). With git, the code of HEAD's parent is run on the same cases too and its answers printed (before / after). */
-const cp = require('child_process'), fs = require('fs'), path = require('path');
+ * the small rules one by one; the house rule's short forms a 74–75 title may use (19 Nov 2026, later). The code this page was copied from (HEAD in tests/sellora-old-code.js) is run on the same cases too and its answers printed (before / after). */
+const fs = require('fs'), path = require('path');
 const { load } = require('./listing-rules-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 700) : '')); } };
@@ -43,15 +43,13 @@ function page(files) {
 const rowOf = (C, sku) => C.HEALTH.SP.rows.find(r => r.sku === sku);
 const factsOf = (C, sku) => C.lrSwFacts({ brand: 'SP', sku }, null, REAL[sku].va, { title: REAL[sku].title, pt: 'TABLECLOTH' });
 
-// the code before this change (HEAD's parent of this commit, or HEAD while it is not committed yet), when git can show it
+// the code this page was copied from (tests/sellora-old-code.js)
 function oldFiles() {
-  const root = path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')));
-  const rev = (() => { try { const log = cp.execSync('git log -1 --format=%s', { cwd: root }).toString(); return /suggestion words/i.test(log) ? 'HEAD~1' : 'HEAD'; } catch (e) { return ''; } })();
-  if (!rev) return null;
+  const rev = 'HEAD';
   const out = {};
   try {
     fs.readdirSync(path.join(__dirname, '..', 'src', 'app', 'listing')).filter(f => f.endsWith('.js')).forEach(f => {
-      try { out[f] = cp.execSync(`git show ${rev}:Pricing-App/src/app/listing/${f}`, { cwd: root, maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); } catch (e) { out[f] = ''; }
+      try { out[f] = require('./sellora-old-code.js').show(rev, `Pricing-App/src/app/listing/${f}`); } catch (e) { out[f] = ''; }
     });
   } catch (e) { return null; }
   return out['listing-rules.js'] ? { rev, files: out } : null;

@@ -159,7 +159,7 @@ const TABLE_WORDS = /\b(?:tables?|drap(?:e|es|ed|ing)|place settings?|seats?|sea
     ok('a description with "table": refused', D.by === 'rules');
     const d = C.cnAiFacts(C.cnFacts());
     ok('the AI is told: vocab.never (table, drape, place setting … overhang) and the type\'s own words', d.vocab && d.vocab.productType === 'TOTE_BAG' && ['table', 'drape', 'place setting', 'overhang'].every(x => d.vocab.never.includes(x)) && d.vocab.own.length > 5, JSON.stringify(d.vocab).slice(0, 400));
-    const gs = require('fs').readFileSync(require('path').join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'ListingAI.gs'), 'utf8');
+    const gs = require('./sellora-old-code.js').read('Pricing-API/ListingAI.gs');
     ok('ListingAI.gs: WORDS OF THE TYPE (FACTS.vocab) — never a word in FACTS.vocab.never; "this tote bag", never "the table" unless a table linen', /WORDS OF THE TYPE \(FACTS\.vocab, 4 Dec 2026\)/.test(gs) && /NEVER use a word or phrase in FACTS\.vocab\.never/.test(gs) && /never "the table" unless it is a table/.test(gs));
   }
 

@@ -7,7 +7,7 @@ const { assemble, ROOT_PATHS, LAYOUT_HOOK } = require('../scripts/assemble.js');
 const { status: syncStatus } = require('../scripts/sync-from-pricing-app.js');
 
 const FRONT = path.join(__dirname, '..');
-/* today's Sellora: ridhi-apps next to this repo, or RIDHI_APPS (the same rule as scripts/sync-from-pricing-app.js) */
+/* today's Sellora, only if it is there: ridhi-apps next to this repo, or RIDHI_APPS (the same rule as scripts/sync-from-pricing-app.js) */
 const RIDHI = process.env.RIDHI_APPS ? path.resolve(process.env.RIDHI_APPS) : path.join(FRONT, '..', '..', 'ridhi-apps');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
@@ -25,7 +25,9 @@ const paPage = path.join(RIDHI, 'Pricing-App', 'public', 'index.html');
 const mine = st ? st.ours.filter(k => /^(src|public)\//.test(k)) : [];
 if (st && !st.take.length && !st.clash.length && !mine.length && fs.existsSync(paPage)) {
   ok('the page made here (without the switch) is byte for byte Pricing-App/public/index.html', plain === fs.readFileSync(paPage, 'utf8'));
-} else if (!st || st.take.length || st.clash.length) {
+} else if (!st) {
+  console.log('  SKIP the byte-for-byte check: no ridhi-apps beside this repository (nothing here needs it)');
+} else if (st.take.length || st.clash.length) {
   console.log('  SKIP the byte-for-byte check: the copy is not in step with Pricing-App (run node frontend/scripts/sync-from-pricing-app.js --check)');
 } else {
   console.log(`  SKIP the byte-for-byte check: ${mine.length} page file(s) changed or made here (ours, kept by the sync), e.g. ${mine.slice(0, 3).join(', ')}`);

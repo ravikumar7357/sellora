@@ -218,7 +218,7 @@ const cents = rows => Object.values(rows).reduce((s, r) => s + Math.round(((r.we
 
   console.log('== 7. the backend (Pricing-API/SalesAI.gs) with a fake Claude ==');
   {
-    const GS = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'SalesAI.gs'), 'utf8');
+    const GS = require('./sellora-old-code.js').read('Pricing-API/SalesAI.gs');
     const props = { CLAUDE_API_KEY: 'k' }, calls = [], logs = [];
     let answer = '';
     const B = vm.createContext({ JSON, Math, Number, String, Object, Array, isFinite, Date,

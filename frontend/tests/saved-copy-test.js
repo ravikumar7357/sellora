@@ -70,7 +70,7 @@ function savedStore(C, records) {
   console.log('== where it is saved: /history/lcache_<brand>_<0..9>, no rule change ==');
   {
     const fs = require('fs');
-    const rules = fs.readFileSync(require('path').join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-App', 'firestore.rules'), 'utf8');
+    const rules = require('./sellora-old-code.js').read('Pricing-App/firestore.rules');
     ok('firestore.rules already lets every listing user (canAny) read and write /history — nothing to add', /match \/history\/\{doc\} \{\s*allow read, write: if canAny\(\);/.test(rules));
     const { C } = setup();
     const ids = new Set(Array.from({ length: 500 }, (_, i) => C.svDocId('SP', 'SKU-' + i)));

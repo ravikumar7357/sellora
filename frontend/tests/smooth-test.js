@@ -1,6 +1,6 @@
 /* SMOOTH TO USE — the same screens, the same answers (18 Nov 2026).
- *   node tests/smooth-test.js            → compares the Listing screens drawn by the code of a commit (default HEAD) and by the code now
- *   node tests/smooth-test.js <commit>   → against another commit (before the speed work: 05c7f59 or a21b0a7)
+ *   node tests/smooth-test.js            → compares the Listing screens drawn by the code this page was copied from (HEAD in
+ *                                          tests/sellora-old-code.js) and by the code now
  * The speed work changes only how often things are worked out and how the screen is drawn — never what it says. So on the full-size mock
  * catalogue (~4,400 listings, the biggest parent "Tablecloth Main" with 490 children — tests/smooth-bench.js) every screen is drawn by
  * BOTH versions of the files, the same way, and what they draw must be the very same text: Listing Health (Parent ASINs with every sort,
@@ -8,7 +8,6 @@
  * the Workspace list and its side panel, the Season planner list and its biggest parent, Fix all's block, the Listing Errors card for
  * search terms, Listing History; and each number format gives the same text as toLocaleString('en-US').
  * Then the kept answers must follow the data: a listing changed (stock 0, a new title) is judged again, and the screens still match. */
-const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { bigPage, healthPage } = require('./smooth-bench.js');
@@ -18,12 +17,11 @@ const ok = (name, cond, info) => { if (cond) { pass++; console.log('  ok  ', nam
 const firstDiff = (a, b) => { a = String(a); b = String(b); let i = 0; while (i < a.length && a[i] === b[i]) i++; return i >= a.length && i >= b.length ? '' : `at ${i}:\n       was …${a.slice(Math.max(0, i - 80), i + 120)}…\n       now …${b.slice(Math.max(0, i - 80), i + 120)}…`; };
 const same = (name, a, b) => ok(name, a === b, firstDiff(a, b));
 
-const REV = process.argv[2] || 'HEAD';
-const ROOT = path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')));
+const REV = 'HEAD';
 const DIR = 'Pricing-App/src/app/listing/';
 const FILES = fs.readdirSync(path.join(__dirname, '..', 'src', 'app', 'listing')).filter(f => f.endsWith('.js'));
 const old = {};
-FILES.forEach(f => { try { old[f] = cp.execSync(`git show ${REV}:${DIR}${f}`, { cwd: (process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); } catch (e) { /* new file */ } });
+FILES.forEach(f => { try { old[f] = require('./sellora-old-code.js').show(REV, `${DIR}${f}`); } catch (e) { /* new file */ } });
 const changed = FILES.filter(f => old[f] !== undefined && old[f] !== fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', f), 'utf8'));
 console.log(`== ${REV} → now: ${changed.length} listing file(s) differ: ${changed.join(', ') || '(none)'}`);
 
