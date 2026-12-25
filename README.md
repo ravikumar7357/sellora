@@ -80,7 +80,8 @@ is gone.
 ## Check it
 
 ```
-npm run lint                         # ESLint on everything written here (not on the copy)
+npm run lint                         # ESLint on everything written here, and the page's Advertising, Inventory and Reimbursement code
+                                     # for names that exist nowhere and code that never runs (tools/check-page-code.js)
 npm run typecheck                    # TypeScript strict
 npm test                             # backend tests, the copied frontend tests, the ownership check
 node frontend/scripts/run-tests.js   # only the frontend tests
