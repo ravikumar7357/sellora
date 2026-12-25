@@ -378,17 +378,17 @@ function tdyGoBtn(a, live) {
 const tdyFileTag = a => { const n = tdyInFile(a.id); return n ? `<button type="button" class="tdy-tag is-ok" data-tdyfile="1" title="Open the bulk file">${staInt(n)} in the bulk file</button>` : ''; };
 const tdyTags = a => a.tags.map(([t, k]) => `<span class="tdy-tag${k ? ' is-' + staEsc(k) : ''}">${staEsc(t)}</span>`).join('') + tdyFileTag(a);
 const tdyTitle = (a, live) => (live ? `<button type="button" class="tdy-name" data-tdyadd="${a.id}" title="See what is behind it">${staEsc(tdyHead(a.K, a.n, tdyReadyOf(a)))}</button>` : `<span class="tdy-name">${staEsc(tdyHead(a.K, a.n, tdyReadyOf(a)))}</span>`);
-const tdyLeftHtml = (a, tag) => (a.K.file ? `<${tag} class="tdy-left">${staEsc(tdyLeftTxt(a))}</${tag}>` : '');
+const tdyLeftHtml = a => (a.K.file ? `<p class="tdy-left">${staEsc(tdyLeftTxt(a))}</p>` : '');
 const tdyMoneyHtml = a => `<small class="tdy-l">${staEsc(tdyMoneyL(a.K, a.n, tdyReadyOf(a)))}</small>`;
 function tdyCard(a, live) {
   const m = tdyMoney(a), edge = a.K.hot ? ' is-hot' : a.g === 'up' ? ' is-up' : a.g === 'join' ? ' is-join' : '';
   return `<article class="card tdy-card${edge}" data-tdy="${a.id}"><div class="tdy-w"><span class="tdy-hex">${tdyIc(a.K.ic)}</span><b>${staEsc(a.K.w)}</b></div>`
     + `<h4>${tdyTitle(a, live)}</h4><div class="tdy-v is-${a.K.kind}">${m ? `<b>${m}</b> ${tdyMoneyHtml(a)}` : `<small>${staEsc(a.K.s)}</small>`}</div>`
-    + tdyLeftHtml(a, 'p') + `<div class="tdy-tags">${tdyTags(a)}</div>${tdyBtns(a, live)}</article>`;
+    + tdyLeftHtml(a) + `<div class="tdy-tags">${tdyTags(a)}</div>${tdyBtns(a, live)}</article>`;
 }
 function tdyRow(a, live) {
   const m = tdyMoney(a);
-  return `<div class="tdy-row" data-tdy="${a.id}"><span class="tdy-hex">${tdyIc(a.K.ic)}</span><div class="tdy-rt">${tdyTitle(a, live)}<small>${staEsc(tdySub(a))}</small>${tdyLeftHtml(a, 'small')}${tdyFileTag(a)}</div>`
+  return `<div class="tdy-row" data-tdy="${a.id}"><span class="tdy-hex">${tdyIc(a.K.ic)}</span><div class="tdy-rt">${tdyTitle(a, live)}<small>${staEsc(tdySub(a))}</small>${tdyFileTag(a)}</div>${tdyLeftHtml(a)}`
     + `<div class="tdy-rv is-${a.K.kind}">${m ? `<b>${m}</b>${tdyMoneyHtml(a)}` : ''}</div>${tdyBtns(a, live)}</div>`;
 }
 // The Postponed chip: the actions put away, by brand, each with Undo.
