@@ -6,6 +6,7 @@
  *   FIRST    what the person is not waiting for (the listing sync, the newest listing statuses) starts once the Advertising page
  *            on screen has its figures, at once on any other screen, after 20 seconds at most;
  *   SHARED   the load every page shares leaves Placement's two reports to Placement; the review list is read once.
+ *   TODAY    the Overview's sums ask what day it is once, not once for every day held (24 Dec 2026), and give the same periods.
  *   node tests/sellora-ads-speed-test.js */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -158,6 +159,21 @@ function box(files, base, extra) {
     asks.length = 0;
     await Promise.all([C.staTitlesLoad(), C.staTitlesLoad()]);
     ok('the listing titles: read once, when a page asks for them', asks.join() === 'titles', asks);
+  }
+
+  console.log('\n== TODAY: worked out once for a chart ==');
+  {
+    const day = n => new Date(Date.UTC(2026, 11, 24 - n)).toISOString().slice(0, 10), shift = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    const days = (from, to) => Object.fromEntries(Array.from({ length: from - to + 1 }, (_, i) => [day(from - i), [100 + i, 5, 4, 900, 30, 12, 2, 40]]));
+    let asked = 0;
+    const page = (sp, cpc) => box(['ads/ads-numbers.js', 'ads/placement.js'], { sdToday: () => { asked++; return day(0); }, sdShift: shift, adBrands: () => ['SP', 'CPC'], tBrands: () => ['SP', 'CPC'], $: id => ({ id, value: id === 'tBrand' ? 'ALL' : '', classList: { contains: () => true, toggle() {}, add() {}, remove() {} }, addEventListener() {} }),
+      TREND: { d: { SP: sp, CPC: cpc }, adFrom: day(60), adTo: day(1) }, T_LEN: 8, T_GRAN: 'day', T_I: { sales: 0, units: 1 } });
+    const run = page(days(420, 0), days(420, 0)), of = (g, o) => { run(`T_GRAN = '${g}'`); asked = 0; const x = JSON.parse(run(`JSON.stringify(tSeries(${o}))`)); return Object.assign(x, { asked }); };
+    const y = of('day', '{ n: 1 }');
+    ok('"Yesterday" with 420 days held: asked once, not 420 times', y.asked === 1 && y.keys.join() === day(1), [y.asked, y.keys]);
+    ok('…the last full week, month and quarter are the ones over', of('week', '{ n: 1 }').keys.join() === '2026-12-13' && of('month', '{ n: 1 }').keys.join() === '2026-11' && of('quarter', '{ n: 1 }').keys.join() === '2026-Q3', ['week', 'month', 'quarter'].map(g => of(g, '{ n: 1 }').keys));
+    const late = page(days(420, 6), days(420, 0));                                       // Ridhi's sales end on Friday 18 December: "Yesterday" is the last day both have
+    ok('…and a day or a week the sales do not reach is not full', late(`T_GRAN = 'day', tSeries({ n: 1 }).keys.join()`) === day(6) && late(`T_GRAN = 'week', tSeries({ n: 1 }).keys.join()`) === '2026-12-06', late(`T_GRAN = 'week', tSeries({ n: 1 }).keys.join()`));
   }
 })().catch(e => { fail++; console.log('  FAIL the check stopped: ' + (e && e.stack || e)); }).finally(() => {
   console.log(`\n${pass} passed, ${fail} failed`);
