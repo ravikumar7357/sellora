@@ -409,6 +409,10 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
   added to `ADS_PARTS` there; a drawing function that an old load can still call asks `adsLeft(page)` first.
 - *The Overview works out what day it is once for a chart* (24 Dec 2026; `tSeries`, `src/app/ads/placement.js`): "Yesterday" and "Last full week"
   asked for the date in California again for every day the page holds, over 400 times a chart, and that was most of the wait after a button.
+- *A search term is compared with the blocked phrases of its own place only* (25 Dec 2026; `staEnt`, `staNegAtAmazon`, `src/app/ads/search-terms.js`):
+  a phrase blocked at Amazon counts in one campaign or ad group, so they are kept by campaign and ad group. Before, every term went through every
+  blocked phrase of the brand, and with a big account the Overview stood still for seconds. `tests/ads-blocked-words-test.js` compares the answers with
+  the slow way; `tests/sellora-ads-big-account-chrome-test.js` opens the pages with a big made-up account and fails on a long freeze.
 - *Inventory Guard's lists are closed until one is opened* (`igListOpen`, `src/app/ads/inv-guard.js`): each card shows its heading and
   count; "Show list" draws its first 10 products (then 10 more) and closes the list that was open. A box or a Show chip opens its own.
 - *Inventory Guard and the Deal Calendar read together what does not hang together* (24 Dec 2026; `ensureInvGuard`, `ensureDeals`): their stores were
