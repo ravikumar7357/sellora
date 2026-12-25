@@ -13,23 +13,25 @@
  *   limgSp_(…)             { code, body } — never throws on a status; a 429 is asked again 3 times (1.5 s × try)
  *
  * EVERY CALL passes guardAmazonWrite first: a call that changes Amazon is refused unless AMAZON_WRITES = 1 (writes.ts).
+ * EVERY CALL PASSES THE LIMITER (gateway.ts SpApiLimiter, the setting AMAZON_LIMITER = off | measure | on; not set = measure):
+ * each try, per brand + operation. Only "on" makes a call wait, clicks before jobs, 60 seconds at most; it never fails a call.
  * EVERY CALL SENT IS NOTED in sellora.amazon_calls (calls.ts): when, brand, operation, who asked, Amazon's answer code, ms, its
- * limit and which try it was. Never a token, an address or what was sent. Noting never holds a call back or changes its
+ * limit, which try it was and how long it waited for its turn (or would have). Never a token, an address or what was sent. Noting never holds a call back or changes its
  * answer. A refused change and the login are not noted: they are not SP-API calls that were sent.
  * Tests give a fake fetch: no test ever reaches Amazon. */
 import type { Config } from '../config/env.ts';
 import { NotPortedError } from '../lib/errors.ts';
 import { ScriptCache } from '../gas/script-cache.ts';
 import { urlFetch, retryOn429, type FetchLike, type HttpResponse } from '../gas/url-fetch.ts';
-import { AmazonCalls } from './calls.ts';
-import { SpApiGateway } from './gateway.ts';
+import { AmazonCalls, whoAsked } from './calls.ts';
+import { SpApiGateway, SpApiLimiter } from './gateway.ts';
 import { spOperationOf } from './operations.ts';
 import { guardAmazonWrite, type WriteGuardLog } from './writes.ts';
 import { LWA_URL, SP_HOSTS, type Brand, type SpApiRequest, type SpApiResponse, type SpApiTransport } from './types.ts';
 
 export const DEFAULT_MARKETPLACE = 'ATVPDKIKX0DER';
 
-type SpConfig = Pick<Config, 'AMAZON_WRITES' | 'SP_CLIENT_ID' | 'SP_CLIENT_SECRET' | 'SP_REFRESH_TOKEN' | 'CPC_CLIENT_ID' |
+type SpConfig = Pick<Config, 'AMAZON_WRITES' | 'AMAZON_LIMITER' | 'SP_CLIENT_ID' | 'SP_CLIENT_SECRET' | 'SP_REFRESH_TOKEN' | 'CPC_CLIENT_ID' |
   'CPC_CLIENT_SECRET' | 'CPC_REFRESH_TOKEN' | 'SP_REGION' | 'CPC_REGION' | 'SP_MARKETPLACE_ID' | 'CPC_MARKETPLACE_ID'>;
 
 export interface SpApiDeps {
@@ -52,6 +54,7 @@ export class SpApi {
   private readonly log: WriteGuardLog | undefined;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly calls: AmazonCalls;
+  private readonly limiter: SpApiLimiter;
 
   constructor(deps: SpApiDeps) {
     this.cfg = deps.config;
@@ -60,6 +63,7 @@ export class SpApi {
     this.log = deps.log;
     this.sleep = deps.sleep ?? (ms => new Promise(r => setTimeout(r, ms)));
     this.calls = deps.calls ?? new AmazonCalls({ store: null });
+    this.limiter = new SpApiLimiter({ mode: deps.config.AMAZON_LIMITER, ...(deps.log ? { log: deps.log } : {}) });
   }
 
   marketplaceId_(brand: Brand): string { return val(this.cfg, brand, 'MARKETPLACE_ID') || DEFAULT_MARKETPLACE; }
@@ -89,8 +93,9 @@ export class SpApi {
   async fetchRaw(brand: Brand, path: string, method = 'get', payload?: unknown, tryNo = 1): Promise<HttpResponse> {
     guardAmazonWrite('SP-API', this.cfg.AMAZON_WRITES === '1', method, path, this.log);
     const token = await this.getToken_(brand);
-    const operation = spOperationOf(method, path);
-    return this.calls.watch({ api: 'SP-API', brand, method, path, payload, operation, tryNo }, () => urlFetch(this.spHost_(brand) + path, {
+    const operation = spOperationOf(method, path), turn = this.limiter.take(brand, operation, whoAsked());
+    const waitMs = turn instanceof Promise ? await turn : turn;
+    return this.calls.watch({ api: 'SP-API', brand, method, path, payload, operation, tryNo, ...(waitMs === undefined ? {} : { waitMs }) }, () => urlFetch(this.spHost_(brand) + path, {
       method, muteHttpExceptions: true, headers: { 'x-amz-access-token': token }, contentType: 'application/json',
       ...(payload ? { payload: JSON.stringify(payload) } : {}),
     }, this.doFetch));
@@ -127,7 +132,7 @@ export class SpApi {
   }
 }
 
-/** A transport for the rate-limited gateway (gateway.ts), on the real client: same login, same write guard. */
+/** A transport for SpApiGateway (gateway.ts), on the real client: same login, same write guard. Not used today (see there). */
 export class HttpSpApiTransport implements SpApiTransport {
   private readonly api: SpApi;
   constructor(api: SpApi) { this.api = api; }

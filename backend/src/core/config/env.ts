@@ -49,6 +49,10 @@ export const ENV_SCHEMA = z.object({
   TIMERS_ONLY: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : v),
     z.string().regex(/^\s*(cacheMirror|jobRunsTrim)\s*(,\s*(cacheMirror|jobRunsTrim)\s*)*$/,
       'TIMERS_ONLY may only name cacheMirror and jobRunsTrim (comma-separated)').optional()),
+  /* Taking turns at Amazon's SP-API (core/amazon/gateway.ts): off = as without it; measure = nothing waits, each call's row in
+   * sellora.amazon_calls says how long it would have waited; on = calls wait their turn, people's clicks first, 60 s at most. */
+  AMAZON_LIMITER: z.preprocess(v => (typeof v === 'string' && v.trim() === '' ? undefined : typeof v === 'string' ? v.trim().toLowerCase() : v),
+    z.enum(['off', 'measure', 'on']).default('measure')),
   /* How many days of sellora.job_runs the daily trim keeps (core/jobs/job-runs-trim.ts). Not set = 30; a whole number, 7 or more. */
   JOB_RUNS_KEEP_DAYS: opt(),
   /* Apps Script's script time zone (appsscript.json): job schedules and Session.getScriptTimeZone() */

@@ -22,7 +22,7 @@ async function main(): Promise<void> {
   const jobLogger = createLogger(config.LOG_LEVEL);
   const services = createServices(config, { logger: jobLogger });
   const app = await buildServer(config, { services });
-  app.log.info({ settings: describeConfig(config), switches: switches(config), providers: providers(config) }, 'settings read (names only)');
+  app.log.info({ settings: describeConfig(config), switches: switches(config), providers: providers(config), amazonLimiter: config.AMAZON_LIMITER }, 'settings read (names only)');
   if (!config.API_KEY) app.log.warn('API_KEY is not set: every GET will answer "API_KEY is not set on the backend." (as Code.gs does)');
   for (const [part, names] of Object.entries(services.missing)) app.log.warn({ part, notSet: names }, 'skipped until these are set');
 
