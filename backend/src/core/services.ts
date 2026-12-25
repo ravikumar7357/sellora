@@ -22,6 +22,7 @@ import type { FileStore } from './gas/drive.ts';
 import type { FetchLike } from './gas/url-fetch.ts';
 import { SpApi } from './amazon/client.ts';
 import { AdsApi } from './ads/login.ts';
+import { AmazonCalls } from './amazon/calls.ts';
 import { JobRunner, type JobRunLog } from './jobs/runner.ts';
 import type { ListingChangesStore } from './db/listing-changes.ts';
 import type { CatalogTable } from './db/catalog.ts';
@@ -101,6 +102,9 @@ export interface Services {
   mail: MailApp;
   sp: SpApi;
   ads: AdsApi;
+  /** Notes every call sent to Amazon in sellora.amazon_calls (core/amazon/calls.ts, migration 0022). Never null: with no database
+   *  it only sends. close() saves what is waiting before the process ends. */
+  amazonCalls: AmazonCalls;
   jobLog: JobRunLog;
   runner: JobRunner;
   fetch: FetchLike;
@@ -141,6 +145,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
   const live = o.live ?? new ChangeHub(st.changes, { log: logger });
   const cacheDocs = pick('cacheDocs'), props = pick('props'), listingChanges = pick('listingChanges'), perms = pick('perms');
   const liveSnapshot = pick('liveSnapshot');
+  const amazonCalls = o.amazonCalls ?? new AmazonCalls({ store: st.amazonCalls, log: logger });
   return {
     config,
     db,
@@ -170,7 +175,8 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     session: o.session ?? createSession(config),
     mail: o.mail ?? new MailApp(config, logger as unknown as MailLog, opts.mailTransport ?? null),
     sp: o.sp ?? new SpApi({ config, fetch: doFetch, cache: scriptCache, log: logger, sleep }),
-    ads: o.ads ?? new AdsApi({ config, fetch: doFetch, cache: scriptCache, log: logger }),
+    ads: o.ads ?? new AdsApi({ config, fetch: doFetch, cache: scriptCache, log: logger, calls: amazonCalls }),
+    amazonCalls,
     jobLog,
     runner: o.runner ?? new JobRunner({ log: jobLog, ...(leases ? { leases } : {}), logger, publish: (topic: string) => live.publishChange(topic) }),
     fetch: doFetch,

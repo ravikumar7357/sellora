@@ -45,6 +45,7 @@ async function main(): Promise<void> {
     scheduler.stop();
     await app.close();
     services.live.close();
+    await services.amazonCalls.close();
     process.exit(0);
   };
   process.on('SIGTERM', () => void stop('SIGTERM'));

@@ -22,6 +22,7 @@
 import type { Logger } from 'pino';
 import type { Db } from '../db/supabase.ts';
 import type { LeaseStore } from '../gas/lock.ts';
+import { askedBy } from '../amazon/calls.ts';
 
 export type RunStatus = 'running' | 'ok' | 'failed' | 'kept_old' | 'skipped';
 
@@ -178,7 +179,7 @@ export class JobRunner {
         if (!lease) return await this.skipped(job, startedAt, 'its lease is held (running elsewhere)');
       }
       id = await this.deps.log.start(job, startedAt);
-      const res = await work();
+      const res = await askedBy('job:' + job, work);   // its Amazon calls are noted under its name
       const details = opts.via ? { ...(res.details ?? {}), via: opts.via } : res.details;
       const run: JobRun = { job, startedAt, finishedAt: now(), status: res.keptOld ? 'kept_old' : 'ok', rows: res.rows, details,
         ...(res.againInMs && res.againInMs > 0 ? { againInMs: res.againInMs } : {}) };

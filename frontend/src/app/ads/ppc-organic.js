@@ -131,8 +131,11 @@ async function wChunks(n) {
   return Promise.all(Array.from({ length: n }, (_, i) => by.get(String(i)) || getDoc(doc(db, 'weeklyrows', String(i)))));
 }
 // Read audit/weekly, its weeklyrows chunks and audit/weeklylog from Firestore into WEEKLY and W_LOG. Callers at the same time
-// share one read.
+// share one read. ALL OF IT OR NOTHING (24 Dec 2026): when the read fails, or one of its chunks does not come, nothing of it is taken. The page
+// goes on with last night's caches, as before, but saveWeekly refuses: those caches reach back a few months, the store holds the older ad figures
+// and sessions too, and a save over it lost them for good. No store yet (the database says so) is not a failure: the first one can be saved.
 let W_READING = null;
+let W_UNREAD = '';           // what the page says while the store could not be read, else ''
 function loadWeekly() {
   if (!W_READING) W_READING = loadWeekly_().finally(() => { W_READING = null; });
   return W_READING;
@@ -141,8 +144,20 @@ async function loadWeekly_() {
   // --- the store ---
   try {
     const meta = await getDoc(doc(db, 'audit', 'weekly'));
-    if (!meta.exists()) return loadWeeklyLog();
+    if (!meta.exists()) {
+      listRead('audit/weekly');
+      W_UNREAD = '';
+      return loadWeeklyLog();
+    }
     const d = meta.data();
+    let rows = {};
+    if (d.chunks) {
+      const got = await wChunks(d.chunks);
+      got.forEach(s => {
+        if (!s.exists()) throw new Error('weeklyrows/' + s.id + ' did not come');
+        Object.assign(rows, s.data().r || {});
+      });
+    }
     WEEKLY.weeks = d.weeks || [];
     WEEKLY.at = d.at || '';
     WEEKLY.adAt = d.adAt || '';
@@ -151,13 +166,13 @@ async function loadWeekly_() {
     WEEKLY.pending = d.pending || [];
     WEEKLY.adDone = d.adDone || {};
     WEEKLY.check = d.check || null;              // the nightly cross-check's last verdict
-    let rows = {};
-    if (d.chunks) {
-      const got = await wChunks(d.chunks);
-      got.forEach(s => { if (s.exists()) Object.assign(rows, s.data().r || {}); });
-    }
     WEEKLY.rows = rows;
-  } catch (e) { /* nothing stored yet, or no read access */ }
+    listRead('audit/weekly');                    // all of it: the chunks too
+    W_UNREAD = '';
+  } catch (e) {
+    // (an account that may not read it is told nothing, as before)
+    if (!e || e.code !== 'permission-denied') W_UNREAD = 'The saved weekly figures did not load, so older ad spend and sessions are missing here. Nothing was saved over them. Reload the page to try again.';
+  }
   return loadWeeklyLog();
 }
 // The change log, read with the store above (also when there is no store yet).
@@ -177,6 +192,7 @@ async function loadWeeklyLog() {
 // leaves the old stamps there, so the next opening folds the night in again and saves all of it.
 let W_SAVE_LAST = Promise.resolve();
 async function saveWeekly() {
+  listMustBeRead('audit/weekly');                // never over a store that did not load (loadWeekly; core/save-errors.js)
   // --- the row chunks ---
   const asins = Object.keys(WEEKLY.rows);
   const chunks = Math.ceil(asins.length / W_CHUNK) || 1, texts = [];
@@ -338,11 +354,21 @@ async function wNightly() {
       const byAsin = d[b] || {};
       const weeks = new Set();
       Object.values(byAsin).forEach(byWeek => Object.keys(byWeek).forEach(w => weeks.add(w)));
+      /* THE REPORT'S FIRST WEEK IS CUT (24 Dec 2026). The report reaches back 93 days, so it starts in the middle of a week, a day later every night.
+       * Written over the whole week that is stored, that week lost a day a night, until only its Saturday was left when it fell out of the report: every
+       * ad week older than about 13 weeks ended that way. So of that one week the store keeps what it has, unless the report holds more of it.
+       * A first week that began less than 31 days before the report is not cut (it comes in parts of 31 days, so it never starts later than that): the
+       * brand began its ads there. It goes in like every other week, with the ad sales that Amazon still adds in the two weeks after a click. */
+      const cut = [...weeks].sort()[0], sum = list => list.reduce((n, x) => n + (x || 0), 0);
+      const stored = sum(Object.values(WEEKLY.rows).map(r => (r.brand === b && r.weeks && r.weeks[cut] ? r.weeks[cut].spend : 0)));
+      const old = Date.parse(adAt.slice(0, 10)) - Date.parse(cut) > 30 * 86400000;
+      if (old && stored && stored >= sum(Object.values(byAsin).map(byWeek => (byWeek[cut] ? byWeek[cut][2] : 0)))) weeks.delete(cut);
       wClearFields(b, weeks, ['clicks', 'spend', 'adOrders', 'adSales']);
       Object.entries(byAsin).forEach(([a, byWeek]) => {
         const row = WEEKLY.rows[a] || (WEEKLY.rows[a] = { brand: b, weeks: {} });
         row.brand = row.brand || b;
         Object.entries(byWeek).forEach(([wk, v]) => {
+          if (!weeks.has(wk)) return;                 // the cut week: the store has more of it
           const c = row.weeks[wk] || (row.weeks[wk] = {});
           c.clicks = v[1] || 0;
           c.spend = Math.round((v[2] || 0) * 100) / 100;
@@ -488,6 +514,7 @@ async function ensureWeekly() {
     renderWeekly();
     wMsg(from ? `Up to date — nightly run of ${from}.` : '');
   }
+  if (W_UNREAD) wMsg(W_UNREAD, true);
   // --- queued ad reports ---
   // One cheap sweep for ad reports that finished since last time — opening the tab is the reminder.
   if (WEEKLY.pending.length) {
@@ -581,7 +608,7 @@ async function weeklyRefresh() {
     WEEKLY.at = new Date().toISOString().slice(0, 16).replace('T', ' ');
     await saveWeekly();
 
-    /* --- 2. ad spend + ad sales, in 31-day slices (the Ads API limit) --- */
+    /* --- 2. ad spend + ad sales, in slices of four whole weeks (the Ads API takes 31 days at most) --- */
     // Only the last ~95 days exist at Amazon's end, so the older weeks stay blank for good. Walking
     // back further would just burn minutes to be told the same thing.
     if (!W_STOP) {
@@ -590,14 +617,12 @@ async function weeklyRefresh() {
       const iso = d => d.toISOString().slice(0, 10);
       // Reach back far enough to cover the chosen weeks, but never past Amazon's ~95-day retention —
       // asking for older days spends minutes to be told there is nothing there.
-      const wantDays = Math.min(W_ADS_LOOKBACK,
-        Math.ceil((end0.getTime() - wDate(scopeWeeks[0]).getTime()) / 86400000) + 1);
-      const slices = [];
-      for (let off = 0; off < wantDays; off += 31) {
-        const e = new Date(end0.getTime() - off * 86400000);
-        const s = new Date(e.getTime() - Math.min(30, wantDays - off - 1) * 86400000);
-        slices.push([iso(s), iso(e)]);
-      }
+      // Every slice starts on a Sunday (24 Dec 2026): of a week cut between two slices only one part stayed (wCollect replaces whole weeks), and the
+      // week cut at the far end was counted twice. Two days short of the retention, as the nightly run: a slice that starts too early is refused whole.
+      const DAY = 86400000, slices = [];
+      let from = wDate(scopeWeeks[0]).getTime();
+      while (end0.getTime() - from >= (W_ADS_LOOKBACK - 2) * DAY) from += 7 * DAY;
+      for (let s = from; s <= end0.getTime(); s += 28 * DAY) slices.unshift([iso(new Date(s)), iso(new Date(Math.min(s + 27 * DAY, end0.getTime())))]);
       // ASK NOW, COLLECT LATER — the same design as the Ad Console, for the same reason: Amazon can
       // leave a report at PENDING for longer than anyone will sit and watch. The reportId is stored
       // and the download happens whenever it is ready, including the next time this tab is opened.
@@ -729,6 +754,7 @@ async function wCollect(rounds, wait) {
           const row = WEEKLY.rows[a] || (WEEKLY.rows[a] = { brand: job.brand, weeks: {} });
           row.brand = row.brand || job.brand;
           Object.entries(byWeek).forEach(([wk, v]) => {
+            if (wk < job.start) return;               // a slice that starts inside a week (old Sellora asks for those): that week stays as it is
             const cell = row.weeks[wk] || (row.weeks[wk] = {});
             cell.clicks = (cell.clicks || 0) + (v[1] || 0);
             cell.spend = Math.round(((cell.spend || 0) + (v[2] || 0)) * 100) / 100;
