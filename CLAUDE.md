@@ -79,6 +79,7 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
       and `dec` run there, one timer a day in that order, once their caches are in `MIRROR_SKIP` (rule 4), while Apps
       Script's `entTick`, `matchTick` and `decStart` / `decTick` keep running. The nightly, v2 and live ads parts still
       move at switch time. The ads timers `windows` (22 Dec 2026) and `budgets` (23 Dec 2026), `today` (24 Dec 2026) and `weeksave` (25 Dec 2026), the last two without an Amazon call, have no Apps Script twin, so they are never "both at once".
+      `weeksave` is the one exception to "reads only": it saves Sellora's weekly store (`audit/weekly`, `weeklyrows`) in the ERP's database, and is switched on only after the ERP side's okay.
 13. **On a PC: build and test only, with stand-ins** (`npm run check`, `npm run build --prefix backend`). **Real runs
     happen on the droplet**: `npm run mirror`, `tools/parity.ts`, `/health` with real settings (`docs/runbook.md`).
 

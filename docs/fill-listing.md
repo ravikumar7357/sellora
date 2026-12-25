@@ -364,8 +364,9 @@ day does what it always did.
 
 One run is under a minute (some 10 to 20 MB read and saved), with the sums in a process of their own as for Today's list.
 
-**Before it goes live:** whoever looks after the ERP's database knows about it. **Only one server may have it on.** No SQL and no new setting is
-needed.
+**Before it goes live: the ERP side says okay.** It is the first save from Sellora's server into the ERP's live database, and into the very documents
+that old Sellora reads and saves every morning. Merging changes nothing yet; without that okay, stop before step 2 below. **Only one server may have
+it on.** No SQL and no new setting is needed.
 
 **Switch it on, on the droplet** (any time of day, after the deploy that holds this code):
 
