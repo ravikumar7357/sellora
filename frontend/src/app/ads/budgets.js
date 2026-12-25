@@ -5,6 +5,8 @@
  * THE PAGE: four boxes (Spent this month, Monthly plan, Expected at month end, Out of budget), then the running campaigns, 25 a
  * page: daily budget, spend a day, share used and, from the nightly save, how many of the last 7 days reached 90%. No sentence on
  * the page: what each figure is, and what it leaves out, is in How Sellora decides (behind the ⓘ).
+ * OUT OF BUDGET goes by each day's own budget (ads/budgets-calc.js budCamps says the whole rule). A campaign whose budget was just cut, and one
+ * whose days are not known yet, is never counted: it says "Budget cut" or "Not known yet". Placement and Today go by the same answer.
  * CHANGES NOTHING AT AMAZON. The one thing it saves is the monthly plan people type here.
  *
  * WHERE THE FIGURES COME FROM (the maths: ads/budgets-calc.js)
@@ -20,7 +22,7 @@
  * (adsSettled), and at most for one small cache the Overview has not read.
  * Main functions: ensureBudgets, renderBudgets, budCard, budRows, budPlanSave, budXlSpec. */
 
-// The page's state: brand ('ALL' | 'SP' | 'CPC'), only ('' all running campaigns | 'out'), the search and the sort; plans: the two
+// The page's state: brand ('ALL' | 'SP' | 'CPC'), only ('' all running campaigns | 'out' | 'cut'), the search and the sort; plans: the two
 // documents as read (planErr: why they could not be); spendErr: what could not be read of the ad spend; edit: the plan's boxes are open.
 const BUD = { brand: 'ALL', only: '', q: '', sort: { k: 'share', d: -1 }, plans: {}, planIn: false, planErr: '', spendErr: '', edit: false, ready: false };
 // The campaigns' three reads, shared by the page and the Overview's card.
@@ -37,8 +39,10 @@ if (typeof PK_PAGES !== 'undefined') {
     how: 'Spent this month is the ad spend of every ad type (Sponsored Products, Brands and Display) from the 1st to the last finished day: the Overview\'s own figures. '
       + 'Expected at month end adds the average of the last 7 finished days for each day that is left, today included. '
       + 'The monthly plan is what you type here, one figure for each brand; a month with no figure of its own goes on with the last one typed. '
-      + 'A campaign is out of budget when its spend a day over the last 7 days is 90% or more of its daily budget: the same rule as on Placement. '
-      + 'Days at 90% counts the single days that reached it, from the budgets saved every night. '
+      + 'A campaign is out of budget when it used 90% or more of that day\'s own budget on both of the last two days: the same answer as on Placement. Every day\'s budget is saved the evening after it. '
+      + 'Share used is the lower of those two days. Days at 90% counts the days of the last 7 that reached it. '
+      + 'Budget cut: the budget was lowered in the last 14 days, so these are listed apart. A day that spent more than twice today\'s budget shows a cut too, because Amazon lets a day go to twice the budget at most. '
+      + 'Not known yet: a day\'s budget was not saved, so Sellora does not say that it ran out. '
       + 'The table holds the running Sponsored Products campaigns: Sellora does not hold the budgets of Sponsored Brands and Display campaigns. '
       + 'Nothing here changes a budget at Amazon.',
     soon: ['Changing a daily budget from here: comes with Apply'] };
@@ -135,7 +139,7 @@ function budFromHash(reset) {
   const h = adsKit(() => pkHashGet('budgets')) || {};
   if (reset || Object.keys(h).length) {
     BUD.brand = ['SP', 'CPC'].includes(h.brand) ? h.brand : 'ALL';
-    BUD.only = h.show === 'out' ? 'out' : '';
+    BUD.only = ['out', 'cut'].includes(h.show) ? h.show : '';
     BUD.q = h.q || '';
     const s = /^(n|budget|day|share|hot)(\.up)?$/.exec(h.sort || '');
     BUD.sort = s ? { k: s[1], d: s[2] ? 1 : -1 } : { k: 'share', d: -1 };
@@ -179,6 +183,19 @@ function budLine(vals) {
   return `<svg class="adx-spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="adx-a" d="${d} L100,32 L0,32 Z"/><path d="${d}"/></svg>`;
 }
 const budPct = v => (v == null ? '—' : Math.round(v) + '%');
+// What the count goes by, for the ⓘ of the box and of the Overview's card. C: budRows, or null.
+const budRule = C => `Running Sponsored Products campaigns that used ${Math.round(budUse() * 100)}% or more of that day's own budget on both of the last two days${C && C.to ? ` (${adsDaysTxt(budShift(C.to, -1), C.to)})` : ''}.`
+  + (C && C.cut ? ` ${staInt(C.cut)} more had their budget cut in the last ${BUD_CUT_DAYS} days: they are listed apart.` : '')
+  + (C && C.few ? ` ${staInt(C.few)} ${C.few === 1 ? 'is' : 'are'} not known yet: the budget of one of the two days was not saved.` : '');
+// No brand on screen has its last two days' budgets, so nothing can be said: "—", never 0. One of two: that one is named.
+const budBlind = C => !Object.keys(C.src).some(b => C.src[b] && !C.wait.includes(b));
+const budAvg = C => !Object.values(C.src).includes('night');       // no nightly save at all: Share used is the 7 days' average
+const budOf = C => (budBlind(C) ? 'not known yet: it takes two nights of saved budgets' : `of ${staInt(C.running)} running campaigns`);
+const budFew = C => (budBlind(C) || !C.few ? '' : C.wait.length ? `${C.wait.map(staBrandName).join(' and ')} not known yet` : `${staInt(C.few)} not known yet`);
+// A campaign's cut in a few words: "was $50.00 on 21 Dec", or, cut before the budgets were saved, "spent $48.20 on 19 Dec".
+const budCutTxt = r => (r.cut.v ? `was ${staMoney(r.cut.v)}` : `spent ${staMoney(r.cut.sp)}`) + (r.cut.day ? ` on ${tDayTxt(r.cut.day)}` : ' a day');
+// The last two days, for the tip of a share: "23 Dec: $10.40 of $10.00, 24 Dec: …".
+const budTwoTxt = r => r.two.map(([d, sp, own]) => `${tDayTxt(d)}: ${staMoney(sp)} of ${own ? staMoney(own) : 'a budget that was not saved'}`).join(', ');
 function budBoxesHtml(M, C) {
   const both = BUD.brand === 'ALL' && budBrandsOf(BUD.brand).length > 1, bs = budBrandsOf(BUD.brand);
   const box = (k, name, tip, val, note, foot, o) => {
@@ -212,8 +229,8 @@ function budBoxesHtml(M, C) {
     budLine(M.days.map(x => (run += x[1]))), { tone: over == null ? '' : over > 0 ? 'bad' : 'good' });
   // --- campaigns out of budget: a press shows only them ---
   const has = C && C.running > 0;
-  const out = box('out', 'Out of budget', `Running Sponsored Products campaigns that spend ${Math.round(budUse() * 100)}% or more of their daily budget, on average over the last 7 days${C && C.from ? ` (${adsDaysTxt(C.from, C.to)})` : ''}: Placement's rule.${both && has ? each(b => (C.src[b] ? String(C.per[b].out) : 'no figures')) : ''}${C && C.trend.length > 1 ? ' The line: campaigns that reached it on each day.' : ''}`,
-    `<b${has && C.out ? ' class="ui-neg"' : ''}>${has ? staInt(C.out) : '—'}</b>`, has ? `of ${staInt(C.running)} running campaigns` : 'no campaign figures yet', budLine(C ? C.trend.slice(-14).map(x => x[1]) : []),
+  const out = box('out', 'Out of budget', `${budRule(C)}${both && has ? each(b => (!C.src[b] ? 'no figures' : C.wait.includes(b) ? 'not known yet' : String(C.per[b].out))) : ''}${C && C.trend.length > 1 ? ' The line: campaigns that reached it on each day.' : ''}`,
+    `<b${has && C.out ? ' class="ui-neg"' : ''}>${has && !budBlind(C) ? staInt(C.out) : '—'}</b>`, has ? [budOf(C), budFew(C)].filter(Boolean).join('. ') : 'no campaign figures yet', budLine(C ? C.trend.slice(-14).map(x => x[1]) : []),
     { act: `data-budshow="${BUD.only === 'out' ? '' : 'out'}" aria-pressed="${BUD.only === 'out'}"`, on: BUD.only === 'out' });
   return `<div class="adx-boxes">${spent}${plan}${expect}${out}</div>`;
 }
@@ -221,19 +238,19 @@ function budBoxesHtml(M, C) {
 /* ---------- drawing: the table ---------- */
 // [key, heading, tip]; "Days at 90%" only once the nightly save holds a budget to count with.
 const budCols = C => [['n', 'Campaign', 'Sort by name'], ['budget', 'Daily budget', 'The budget at Amazon now'], ['day', 'Spend a day', `The average of the last 7 days${C.from ? ': ' + adsDaysTxt(C.from, C.to) : ''}`],
-  ['share', 'Share used', 'Spend a day ÷ daily budget']].concat(C.rows.some(r => r.of) ? [['hot', 'Days at 90%', 'Of the last 7 days whose budget was saved, how many reached 90% of it']] : []);
+  ['share', 'Share used', budAvg(C) ? 'Spend a day ÷ daily budget' : 'Of each day\'s own budget, on the last two days: the lower of the two']].concat(C.rows.some(r => r.of) ? [['hot', 'Days at 90%', 'Of the last 7 days whose budget was saved, how many reached 90% of it']] : []);
 function budList(C) {
   const q = BUD.q.toLowerCase(), k = BUD.sort.k;
   const val = r => (k === 'n' ? r.n : k === 'hot' ? (r.of ? r.hot : null) : r[k]);
-  return C.rows.filter(r => (!BUD.only || r.out) && (!q || r.n.toLowerCase().includes(q) || r.cid.includes(q)))
+  return C.rows.filter(r => (!BUD.only || r[BUD.only]) && (!q || r.n.toLowerCase().includes(q) || r.cid.includes(q)))
     .sort((a, z) => pkSortCmp(val(a), val(z), BUD.sort.d) || (z.share || 0) - (a.share || 0) || pkSortCmp(a.n, z.n, 1));
 }
-function budRowHtml(r, hot) {
+function budRowHtml(r, hot, C) {
   const tone = r.out ? 'bad' : r.share >= 75 ? 'warn' : 'ok';
   return `<tr class="bud-row"><td class="sta-stick bud-name"><a class="camps-down" href="${budEsc(pkHref('camp', { cp: r.key }))}" title="Open ${budEsc(r.n)} on Campaigns">${budEsc(r.n)}</a>`
-    + `<span class="bud-sub">${staBadge(staBrandName(r.b), 'brand-' + r.b)}${r.out ? staBadge('Out of budget', 'bad') : ''}</span></td>`
+    + `<span class="bud-sub">${staBadge(staBrandName(r.b), 'brand-' + r.b)}${r.out ? staBadge('Out of budget', 'bad') : r.cut ? `${staBadge('Budget cut', '')}<small>${budCutTxt(r)}</small>` : r.up ? staBadge('Budget raised', '') : r.few && !C.wait.includes(r.b) ? staBadge('Not known yet', '') : ''}</span></td>`
     + `<td class="num">${r.budget == null ? '—' : staMoney(r.budget)}</td><td class="num">${staMoney(r.day)}</td>`
-    + `<td class="bud-share"><span class="bud-use"><span class="bud-bar" aria-hidden="true"><i class="is-${tone}" style="width:${Math.min(100, r.share || 0).toFixed(1)}%"></i></span><b class="is-${tone}">${budPct(r.share)}</b></span></td>`
+    + `<td class="bud-share"${r.two.length ? ` title="${budEsc(budTwoTxt(r))}"` : ''}><span class="bud-use"><span class="bud-bar" aria-hidden="true"><i class="is-${tone}" style="width:${Math.min(100, r.share || 0).toFixed(1)}%"></i></span><b class="is-${tone}">${budPct(r.share)}</b></span></td>`
     + (hot ? `<td class="num">${r.of ? `<b>${r.hot}</b> of ${r.of}` : '—'}</td>` : '') + '</tr>';
 }
 function budTableHtml(C, list, pg) {
@@ -244,8 +261,8 @@ function budTableHtml(C, list, pg) {
       + `<button type="button" class="camps-sortbtn" data-budsort="${k}">${t}${on ? (BUD.sort.d > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
   };
   const none = BUD.q ? pkEmpty(`No campaign matches "${BUD.q}".`, '<button type="button" class="sta-btn sm" data-budclear="1">Show all campaigns</button>')
-    : BUD.only ? pkEmpty('No campaign is out of budget.', '<button type="button" class="sta-btn sm" data-budclear="1">Show all campaigns</button>') : pkEmpty('No running campaign.');
-  return `<thead><tr>${cols.map(th).join('')}</tr></thead><tbody>${list.slice(pg.from, pg.to).map(r => budRowHtml(r, hot)).join('') || `<tr><td colspan="${cols.length}">${none}</td></tr>`}</tbody>`;
+    : BUD.only ? pkEmpty(BUD.only === 'cut' ? `No budget was cut in the last ${BUD_CUT_DAYS} days.` : budBlind(C) ? 'Not known yet: it takes two nights of saved budgets.' : 'No campaign is out of budget.', '<button type="button" class="sta-btn sm" data-budclear="1">Show all campaigns</button>') : pkEmpty('No running campaign.');
+  return `<thead><tr>${cols.map(th).join('')}</tr></thead><tbody>${list.slice(pg.from, pg.to).map(r => budRowHtml(r, hot, C)).join('') || `<tr><td colspan="${cols.length}">${none}</td></tr>`}</tbody>`;
 }
 
 /* ---------- drawing: the page ---------- */
@@ -262,7 +279,7 @@ function renderBudgets() {
   $('budMsg').innerHTML = bad.map(t => `<span class="sta-bad">${budEsc(t)}</span>`).join('');
   $('budBoxes').innerHTML = budBoxesHtml(M, C);
   const seg = $('budShow');
-  if (seg) seg.innerHTML = [['', 'All running'], ['out', 'Out of budget']].map(([k, t]) => `<button type="button" class="segbtn${BUD.only === k ? ' on' : ''}" data-budshow="${k}" aria-pressed="${BUD.only === k}">${t}</button>`).join('');
+  if (seg) seg.innerHTML = [['', 'All running'], ['out', 'Out of budget'], ['cut', `Budget cut${C && C.cut ? ' ' + staInt(C.cut) : ''}`]].map(([k, t]) => `<button type="button" class="segbtn${BUD.only === k ? ' on' : ''}" data-budshow="${k}" aria-pressed="${BUD.only === k}">${t}</button>`).join('');
   if (!C || !C.rows.length) {
     $('budTable').innerHTML = `<tbody><tr><td>${BUD_C.st === 'failed' ? pkError(BUD_C.err, 'data-budretry="1"')
       : pkEmpty('No campaign budgets in Sellora yet. They come with the nightly ad reports.')}</td></tr></tbody>`;
@@ -347,10 +364,13 @@ function budCard() {
   }
   const to = o => budEsc(pkHref('budgets', Object.assign({ brand: pick !== 'ALL' ? pick : '' }, o)));
   const top = C ? C.rows.filter(r => r.out).sort((a, z) => z.share - a.share) : [];
-  const tip = `Running Sponsored Products campaigns that spend ${Math.round(budUse() * 100)}% or more of their daily budget, on average over the last 7 days${C && C.from ? ` (${adsDaysTxt(C.from, C.to)})` : ''}: Placement's rule.`;
-  el.innerHTML = `<span class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${BUD_ICON.out}</svg></span>Out of budget<span class="adx-i" title="${budEsc(tip)}">i</span></span>`
-    + (C ? `<b class="bud-n${C.out ? ' is-bad' : ''}">${staInt(C.out)}</b><span class="bud-of">of ${staInt(C.running)} running campaigns</span>` : '<b class="bud-n"><span class="adh-skel adh-skel-w"></span></b>')
-    + `<span class="bud-top">${top.slice(0, 3).map(r => `<a class="adt-sk-chip" href="${to({ show: 'out', q: r.n })}" title="${budEsc(r.n)}: ${staMoney(r.day)} a day of ${staMoney(r.budget)}"><span>${budEsc(r.n)}</span><b>${budPct(r.share)}</b></a>`).join('')}</span>`
+  // a long name is cut in the middle, not at its end: that is where campaigns that begin alike differ
+  const three = top.slice(0, 3), ends = budEnds(three.map(r => r.n));
+  el.innerHTML = `<span class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${BUD_ICON.out}</svg></span>Out of budget<span class="adx-i" title="${budEsc(budRule(C))}">i</span></span>`
+    + (C ? `<b class="bud-n${C.out ? ' is-bad' : ''}">${budBlind(C) ? '—' : staInt(C.out)}</b><span class="bud-of">${budOf(C)}</span>` : '<b class="bud-n"><span class="adh-skel adh-skel-w"></span></b>')
+    + `<span class="bud-top">${three.map((r, i) => `<a class="adt-sk-chip" href="${to({ show: 'out', q: r.n })}" title="${budEsc(r.n)}. ${budEsc(budTwoTxt(r))}"><span class="bud-nm">${ends[i].map(t => `<i>${budEsc(t)}</i>`).join('')}</span><b>${budPct(r.share)}</b></a>`).join('')}`
+    + (C && C.cut ? `<a class="adt-sk-chip bud-cut" href="${to({ show: 'cut' })}" title="Their budget was lowered in the last ${BUD_CUT_DAYS} days, so they are not counted as out of budget"><span>Budget just cut</span><b>${staInt(C.cut)}</b></a>` : '')
+    + (C && budFew(C) ? `<span class="bud-few">${budFew(C)}</span>` : '') + '</span>'
     + (C ? `<a class="adt-sk-see" href="${to(C.out ? { show: 'out' } : {})}">${C.out ? 'See all' : 'Open Budgets'}</a>` : '');
 }
 
@@ -359,12 +379,12 @@ function budXlSpec() {
   if (!BUD.ready) return null;
   const M = budMonthOf(BUD.brand), C = BUD_C.st === 'ready' ? budRows(BUD.brand) : null, bs = budBrandsOf(BUD.brand), r1 = v => (v == null ? null : Math.round(v * 10) / 10);
   const camps = pkSheet('Campaigns', [['Brand', 'text', r => staBrandName(r.b)], ['Campaign', 'text', r => r.n], ['Daily budget', 'money', r => r.budget], ['Spend a day', 'money', r => r.day],
-    ['Share used', 'pct', r => r1(r.share)], ['Out of budget', 'text', r => (r.out ? 'Yes' : 'No')], ['Days at 90%', 'int', r => (r.of ? r.hot : null)], ['Days with a saved budget', 'int', r => (r.of ? r.of : null)]], C ? budList(C) : []);
+    ['Share used', 'pct', r => r1(r.share)], ['Out of budget', 'text', r => (r.out ? 'Yes' : r.few ? 'Not known yet' : 'No')], ['Budget cut', 'text', r => (r.cut ? budCutTxt(r) : '')], ['Days at 90%', 'int', r => (r.of ? r.hot : null)], ['Days with a saved budget', 'int', r => (r.of ? r.of : null)]], C ? budList(C) : []);
   const month = pkSheet('Month', [['Brand', 'text', b => staBrandName(b)], ['Spent this month', 'money', b => M.per[b].spent], ['Monthly plan', 'money', b => (M.plans[b] ? M.plans[b].plan : null)], ['Expected at month end', 'money', b => M.per[b].expect]], bs);
   return { page: 'Budgets', brand: BUD.brand === 'ALL' ? 'Both brands' : staBrandName(BUD.brand), from: M.first, to: M.last || M.first,
-    winNote: C && C.from ? `spend a day: the average of ${adsDaysTxt(C.from, C.to)}` : '', sources: [['ad spend', TREND.adAt || TREND.at || ''], ['Amazon\'s record (adEntities)', (BUD_C.ent || {}).at || '']],
-    filters: [['Campaigns', BUD.only ? 'Out of budget' : 'All running'], ['Search', BUD.q]],
-    totals: [['Spent this month', M.spent, 'money'], ['Monthly plan', M.plan, 'money'], ['Expected at month end', M.expect, 'money'], ['Out of budget', C ? C.out : null, 'int']],
+    winNote: C && C.from ? `spend a day: the average of ${adsDaysTxt(C.from, C.to)}${budAvg(C) ? '' : `; share used: the lower of ${adsDaysTxt(budShift(C.to, -1), C.to)}, each day against its own budget`}` : '', sources: [['ad spend', TREND.adAt || TREND.at || ''], ['Amazon\'s record (adEntities)', (BUD_C.ent || {}).at || '']],
+    filters: [['Campaigns', BUD.only === 'cut' ? 'Budget cut' : BUD.only ? 'Out of budget' : 'All running'], ['Search', BUD.q]],
+    totals: [['Spent this month', M.spent, 'money'], ['Monthly plan', M.plan, 'money'], ['Expected at month end', M.expect, 'money'], ['Out of budget', C && !budBlind(C) ? C.out : null, 'int']],
     note: 'Spent this month: every ad type. The campaigns: Sponsored Products.', sheets: [camps, month] };
 }
 adsKit(() => pkExportReg('budgets', budXlSpec));
