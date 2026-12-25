@@ -4,6 +4,7 @@
  *   calls.watch(call, send)   sends one call with `send()` and gives its answer back untouched (or lets its error through),
  *                             then notes it. Used by core/ads/login.ts adsCall_; an SP-API call is recorded the same way:
  *                               calls.watch({ api: 'SP-API', brand, method, path, payload }, () => urlFetch(…))
+ *                             (core/amazon/client.ts fetchRaw: it also gives the operation's name and which try this is)
  *   askedBy(who, run)         everything `run` calls is noted as asked by `who`: the job runner says job:<name>, the door
  *                             route:<name>
  *   isSlowDown(status)        Amazon's "slow down": 429, and only 429, on both APIs. (425 from Ads = this very report was
@@ -38,7 +39,11 @@ const DAY_MS = 86_400_000;
 
 export const isSlowDown = (status: number | null | undefined): boolean => status === 429;
 
-export interface AmazonCall { api: AmazonApi; brand: Brand; method: string; path: string; payload?: unknown }
+export interface AmazonCall { api: AmazonApi; brand: Brand; method: string; path: string; payload?: unknown;
+  /** SP-API: Amazon's name for the call (core/amazon/operations.ts); not given = operationOf below. */
+  operation?: string;
+  /** SP-API: 1 = the first time this call is sent, 2 = asked again after "slow down" … Not given = not in the row. */
+  tryNo?: number }
 
 /* ---- who asked ---- */
 
@@ -102,9 +107,10 @@ export class AmazonCalls {
     if (!this.d.store) return;
     try {
       this.waiting.push({
-        id: randomUUID(), at: new Date(at).toISOString(), api: c.api, brand: c.brand, operation: operationOf(c.api, c.method, c.path),
+        id: randomUUID(), at: new Date(at).toISOString(), api: c.api, brand: c.brand, operation: c.operation ?? operationOf(c.api, c.method, c.path),
         report_type: reportTypeOf(c.payload), status: r ? r.getResponseCode() : null, ms: Math.max(0, Math.round(this.now() - at)),
         rate_limit: rateLimitOf(r), asked_by: asking.getStore()?.slice(0, 100) ?? null,
+        ...(c.tryNo ? { try_no: c.tryNo } : {}),
       });
       this.dropOldest();
       if (!this.saving) this.saveIn(SAVE_AFTER_MS);

@@ -20,6 +20,10 @@ async function main(): Promise<number> {
   try { config = loadConfig(); } catch (e) { console.error(e instanceof ConfigError ? e.message : String(e)); return 2; }
   const logger = createLogger(config.LOG_LEVEL === 'silent' ? 'info' : config.LOG_LEVEL);
   const s = createServices(config, { logger });
+  return run(s).finally(() => s.amazonCalls.close());   // the Amazon calls noted last are saved before the process ends
+}
+
+async function run(s: Services): Promise<number> {
   const ci = process.argv.indexOf('--compare');
   if (ci >= 0) return compare(s, Math.max(1, Math.min(50, Number(process.argv[ci + 1]) || 5)));
   const full = process.argv.includes('--full');
@@ -30,10 +34,10 @@ async function main(): Promise<number> {
   }
   const c = s.config;
   console.log(`Copying orders (${c.ORDERS_SOURCE}), catalog (${c.CATALOG_SOURCE}) and stock (${c.STOCK_SOURCE}) into Sellora${full ? ' (everything)' : ' (only what changed)'}… read-only on every source`);
-  const run = await s.runner.runJob(job.name, job.run, job);
-  console.log(`status: ${run.status} · rows written ${run.rows ?? 0}` + (run.error ? ` · ${run.error}` : ''));
-  for (const [part, d] of Object.entries(run.details ?? {})) if (d && typeof d === 'object') console.log(`  ${part}: ${JSON.stringify(d)}`);
-  return run.status === 'failed' ? 1 : 0;
+  const done = await s.runner.runJob(job.name, job.run, job);
+  console.log(`status: ${done.status} · rows written ${done.rows ?? 0}` + (done.error ? ` · ${done.error}` : ''));
+  for (const [part, d] of Object.entries(done.details ?? {})) if (d && typeof d === 'object') console.log(`  ${part}: ${JSON.stringify(d)}`);
+  return done.status === 'failed' ? 1 : 0;
 }
 
 /** --compare [n]: Sellora's own Amazon stock + catalog, built NOW and written nowhere, next to what sellora.erp_stock /

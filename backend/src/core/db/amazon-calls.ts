@@ -22,6 +22,7 @@ export interface AmazonCallRow {
   ms: number;
   rate_limit: number | null;
   asked_by: string | null;     // 'job:<name>' | 'route:<name>'
+  try_no?: number;             // SP-API only (migration 0013): 1 = the first try, 2 = asked again …; an Ads row has none
 }
 
 export class AmazonCallsError extends Error {
@@ -51,13 +52,22 @@ export class MemoryAmazonCallsStore implements AmazonCallsStore {
 
 /** The database gets this long to answer: a save that hangs must not hold the next ones back for ever. */
 const WAIT_MS = 20_000;
+/** "There is no such column": PostgREST's code, and Postgres's own. */
+const NO_COLUMN = new Set(['PGRST204', '42703']);
 
 export class SupabaseAmazonCallsStore implements AmazonCallsStore {
   private readonly db: Db;
   constructor(db: Db) { this.db = db; }
-  async add(rows: AmazonCallRow[]) {
-    const { error } = await this.db.from('amazon_calls').upsert(rows.map(r => ({ ...r })), { onConflict: 'id', ignoreDuplicates: true })
+  private save(rows: AmazonCallRow[]) {
+    return this.db.from('amazon_calls').upsert(rows.map(r => ({ ...r })), { onConflict: 'id', ignoreDuplicates: true })
       .abortSignal(AbortSignal.timeout(WAIT_MS));
+  }
+  async add(rows: AmazonCallRow[]) {
+    let { error } = await this.save(rows);
+    /* 0022 is run but 0013 (the column try_no) is not: the same rows without the try number, so that nothing is held up */
+    if (error && NO_COLUMN.has(error.code) && rows.some(r => r.try_no !== undefined)) {
+      ({ error } = await this.save(rows.map(r => { const row = { ...r }; delete row.try_no; return row; })));
+    }
     if (error) throw new AmazonCallsError('write', error);
   }
   async trim(before: Date) {
