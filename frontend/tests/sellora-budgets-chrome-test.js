@@ -4,7 +4,8 @@
  * What it checks: the Overview's card and its links; the menu entry; the four boxes against the made-up figures (Spent this month
  * = the Overview's "This month"); 25 of 60 campaigns, the sort, the search, the pages, the Out of budget filter and its address; the
  * monthly plan typed, checked, saved in documents of its own, read again after a reload, and a refused save in plain words; the
- * page before the first nightly save, with no figures and with a failed read; nothing of Placement's asked for; the page opens on its title, bar,
+ * page before the first nightly save, with no figures and with a failed read; budgets just cut, shown apart, and long names that begin alike, told apart by
+ * their ends, on a computer and on a phone (26 Dec 2026); nothing of Placement's asked for; the page opens on its title, bar,
  * boxes and table with no sentence; no sideways scroll at 1440, 1170, 760 and 390 px; every text readable in light and dark.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.
@@ -49,10 +50,22 @@ const ENT = { at: CACHE.adEntities.at, d: {} }, NIGHT = { v: 1, at: CACHE.adEnti
   NIGHT.d[b] = { at: CACHE.adEntities.at, from: NIGHT_DAYS[0], to: YEST, days: NIGHT_DAYS, cp: ncp };
   TGT.d[b] = { rows, from: add(YEST, -6), to: YEST, names: {} };
 });
-const answer = night => q => {
-  if (q.cache === 'adEntities') return { ok: true, data: ENT };
+// The same account with four budgets just cut (three between two saves, one before the first), one campaign whose last night was not saved, and three
+// out of budget whose long names differ only near their end.
+const LONG = ['SP - Made-up table runner with tassels - Dining room - Exact - Green 72 in', 'SP - Made-up table runner with tassels - Dining room - Exact - White 72 in', 'SP - Made-up table runner with tassels - Dining room - Phrase - Green 72 in'];
+const CUT = (() => {
+  const E = JSON.parse(JSON.stringify(ENT)), N = JSON.parse(JSON.stringify(NIGHT)), of = i => [i % 10 < 7 ? 'SP' : 'CPC', 'k' + (100 + i)], n = NIGHT_DAYS.length;
+  const set = (i, f) => { const [b, cid] = of(i); f(E.d[b].cp[cid], N.d[b].cp[cid]); };
+  LONG.forEach((t, i) => set(i, (e, c) => { e[0] = c[0] = t; }));
+  [3, 4, 5].forEach(i => set(i, (e, c) => { const was = c[2]; e[2] = c[2] = 3; c[4] = c[4].map((v, k) => (v == null ? null : k < n - 2 ? was : 3)); c[3][n - 2] = 3.2; c[3][n - 1] = 3; }));      // saved higher, two nights at $3
+  set(20, (e, c) => { e[2] = c[2] = 2; c[4] = c[4].map(v => (v == null ? null : 2)); c[3] = c[3].map((v, k) => (k < n - SAVED ? 60 : 2)); });                                                    // cut before the first save
+  set(12, (e, c) => { c[3][n - 1] = c[3][n - 2] = c[2]; c[4][n - 1] = null; });                                                                                                                  // full, one night not saved
+  return { ENT: E, NIGHT: N };
+})();
+const answer = (night, x) => q => {
+  if (q.cache === 'adEntities') return { ok: true, data: x ? x.ENT : ENT };
   if (q.cache === 'tgtRecent') return { ok: true, data: TGT };
-  if (q.cache === 'adBudgets') return night ? { ok: true, data: NIGHT } : { ok: false, error: 'nothing cached for "adBudgets" yet' };
+  if (q.cache === 'adBudgets') return night ? { ok: true, data: x ? x.NIGHT : NIGHT } : { ok: false, error: 'nothing cached for "adBudgets" yet' };
   return undefined;
 };
 
@@ -242,8 +255,41 @@ let H = null;
   await drawn();
   b = await boxes();
   r = await rows();
-  eq('no nightly save yet: the same counts and figures, from the reports the pages already read', [b[3][1], r[0].slice(1), r[6][3]], [String(allOut), ['$10.00', '$11.20', '112%'], '89%']);
+  eq('no nightly save yet: the same figures, from the reports the pages already read; nothing is called out of budget', [b[3][1], b[3][2], r[0].slice(1), r[6][3], await ev(`document.querySelectorAll('#budTable .ui-badge.is-bad').length`)],
+    ['—', 'not known yet: it takes two nights of saved budgets', ['$10.00', '$11.20', '112%'], '89%', 0]);
   eq('…without the column only the nightly save can fill', await ev(`document.querySelectorAll('#budTable thead th').length`), 4);
+  await go('trends');
+  await until(`!!document.querySelector('#tOob .bud-of')`, 45000, 'the card without a nightly save');
+  eq('…on the Overview too: "—", and why', [await txt('#tOob .bud-n'), await txt('#tOob .bud-of'), await ev(`document.querySelectorAll('#tOob .bud-top a').length`)], ['—', 'not known yet: it takes two nights of saved budgets', 0]);
+
+  console.log('== budgets just cut, and names that begin alike ==');
+  MODE.answer = answer(true, CUT);
+  await fresh();
+  for (const [w, h, m] of [[1440, 900], [390, 844, true]]) {
+    await size(w, h, m);
+    await go('trends');
+    await until(`!!document.querySelector('#tOob .bud-of')`, 45000, 'the card with cut budgets');
+    eq(`${w} px: the three out of budget are counted, the four just cut are not, one night is not known`, [await txt('#tOob .bud-n'), await txt('#tOob .bud-cut b'), await txt('#tOob .bud-few')], ['3', '4', '1 not known yet']);
+    const names = await ev(`[...document.querySelectorAll('#tOob .bud-nm')].map(e => { const z = e.lastElementChild, b = z.getBoundingClientRect(), c = e.getBoundingClientRect(); return { all: e.textContent, end: z.textContent, seen: b.right <= c.right + 1 && b.left >= c.left - 1, cut: e.firstElementChild.scrollWidth > e.firstElementChild.clientWidth }; })`);
+    ok(`${w} px: each name shows its end, and no two look the same`, names.length === 3 && names.every(x => x.seen) && new Set(names.map(x => x.end)).size === 3 && names.every(x => LONG.includes(x.all)), names);
+    const wide = await ev(`(() => { const c = document.getElementById('tOob').getBoundingClientRect(); return [...document.querySelectorAll('#tOob *')].filter(e => e.getBoundingClientRect().right > c.right + 1).length; })()`);
+    ok(`${w} px: nothing stands out of the card, no sideways scroll`, !wide && (await sideways()) <= 0, [wide, await sideways()]);
+    await sleep(1200);
+    await ev(`document.getElementById('tOob').scrollIntoView({ block: 'center' })`);
+    await shot('budgets-cut-card-' + w);
+    await press('#tOob .bud-cut');
+    await drawn();
+    r = await rows();
+    eq(`${w} px: "Budget just cut" opens those four`, [r.length, await ev('location.hash'), await ev(`document.querySelectorAll('#budTable .ui-badge.is-bad').length`)], [4, '#budgets?show=cut', 0]);
+    const why = await ev(`[...document.querySelectorAll('#budTable .bud-sub small')].map(e => e.textContent).sort()`);
+    ok(`${w} px: …each with what it was, or what it spent, and when`, why.length === 4 && why.filter(t => /^was \$\d+\.00 on \d+ [A-Z][a-z]{2}$/.test(t)).length === 3 && why.filter(t => /^spent \$\d+\.\d\d on \d+ [A-Z][a-z]{2}$/.test(t)).length === 1, why);
+    ok(`${w} px: Budgets does not scroll sideways`, (await sideways()) <= 0, await sideways());
+    await shot('budgets-cut-list-' + w);
+    await click('#budShow [data-budshow=""]');
+    await sleep(300);
+    await shot('budgets-cut-all-' + w, w === 390);
+  }
+  await size(1440, 900);
   MODE.answer = null;
   MODE.empty = true;
   await fresh();
