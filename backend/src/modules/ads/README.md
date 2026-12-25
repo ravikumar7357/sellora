@@ -93,6 +93,7 @@ Apps Script runs five timers for the ads screens. They come here in four parts: 
 | `windows` (new, 22 Dec 2026: no Apps Script twin) | every 10 minutes; a pass a day at the first tick at or after 17:00 India time, or after `--reset` | dec's three SUMMARY reports per brand, for the last 14 days and for the last 60 (two parts of 30 days), both ending yesterday (Pacific): 18 reports, at most 6 asked a tick | caches `stD14`, `stD60`, `tgtD14`, `tgtD60`, `plcD14`, `plcD60` (the main store, one brand replaced at a time); state `WINDOWS_STATE` | NEW: LIVE only when its six names are in `MIRROR_SKIP`; no parity (`docs/fill-listing.md`) |
 | `budgets` (new, 23 Dec 2026: no Apps Script twin) | every 10 minutes; a pass a day at the first tick at or after 18:00 India time, or after `--reset` | per brand ONE DAILY report, `spCampaigns` by campaign, with the campaign's daily budget, spend, clicks, orders and sales: the last 9 days up to yesterday (Pacific), 31 days the first time or after missed nights; the first evening also the two 31-day reports before that | cache `adBudgets` (the main store, one brand laid over at a time, 62 days kept) and, from the same reports, `adCampDays` (120 days; not in `writes`, as `adPortfolios`); state `BUDGETS_STATE` | NEW: LIVE only when `adBudgets` is in `MIRROR_SKIP`; no parity (`docs/fill-listing.md`) |
 | `today` (new, 24 Dec 2026: no Apps Script twin, no Amazon call) | a look every 10 minutes; a run when an ad report is newer than its last lists, none was saved in the last 30 minutes and the last lists are 2 hours old, or the page's code is another version, or after `--reset` | what Sellora keeps: ten ad reports, the stock, the listing cache, and the page's own documents (`core/db/page-docs.ts`) | caches `adTodayList`, `adReadyWords` (the main store); state `TODAY_LIST_STATE` | NEW: LIVE only when both names are in `MIRROR_SKIP` |
+| `weeksave` (new, 25 Dec 2026: no Apps Script twin, no Amazon call) | a look every 10 minutes; a run when `weekly`, `adsAsin` or `sessions` is newer than at its last run and none was saved in the last 20 minutes, or after `--reset`; six tries, then the next report | those three reports and the weekly store (`core/db/page-docs.ts`) | the weekly store itself, `audit/weekly` + `weeklyrows/<n>` (`core/db/weekly-save.ts`), only when LIVE; cache `weekSaved` (a few words about it; side run: `side_weekSaved`); state `WEEK_SAVE_STATE` | NEW: LIVE only when `weekSaved` is in `MIRROR_SKIP` |
 
 **The same ticks as Apps Script.** A tick works at most 4.5 minutes, saves where it got to after every step and stops; the
 next tick carries on. Kept on purpose (not one long run that resumes): the state after every step is exactly Apps
@@ -425,3 +426,19 @@ open at once and everybody sees the same. **There is no rule in it.** The page's
   image too. Without them the timer says it is WAITING.
 Tests: `test/vishesh-today.test.ts` (when, what is handed over, what is saved), `frontend/tests/ads-night-test.js` (the lists against the page's own, line by line),
 `frontend/tests/sellora-ads-night-chrome-test.js` (in a real browser). Switching it on: `docs/fill-listing.md`.
+
+### NEW (25 Dec 2026): last night's figures saved before anybody opens a page: the timer `weeksave`
+The first page of the day used to put the night's reports into the weekly store and save all of it. `weeksave` does it first, so every page, new or old,
+finds nothing new to save. **There is no rule in it**: `frontend/scripts/night-weekly.js` runs the page's own `loadWeekly()`, `wNightly()` and `saveWeekly()`
+in the process of its own that `today` uses too (`timers/page-run.ts`, one at a time), and hands back what the page would have saved.
+- **Never over a store that is not whole**: a document that is missing, or fewer products than `audit/weekly` counts, ends the run. A report that is not
+  newer than the one in the store is left out.
+- **The look-over** (`weeklyWrong`): every product, week and figure must be as it was, unless a new report has that week. Else nothing is saved.
+- **Somebody else is saving**: the store is read before and after the sums, 10 seconds apart or more; not the same, and it waits for the next look. `audit/weekly`
+  is looked at once more before it is written.
+- **Cut off half way**: `audit/weekly`, with the stamps, goes last, as the page has it. Until then the old stamps stand, and the next look or the next page
+  saves the whole of the same night.
+- Written like the page writes, one document a call through `core.rt_save`, then read back for a minute. A document that the database took and never filed:
+  the old `audit/weekly` is put back, so the store is as after a save cut off half way, and all of it is saved again.
+Tests: `test/vishesh-week-save.test.ts` (when, in which order, what never), `frontend/tests/ads-week-save-test.js` (the store against a page's own, a page and the
+timer mixed, cut off, not whole). Switching it on: `docs/fill-listing.md`.

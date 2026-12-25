@@ -297,7 +297,8 @@ Names the frontend asks for that **nothing writes yet**: `stD14`, `stD60`, `tgtD
 the cache mirror never copies them). **22 Dec 2026: the six ads names are built** by the ads job `windows` (14 and 60 days to
 yesterday; NEW in the same way; `backend/src/modules/ads/timers/windows.ts`, `docs/fill-listing.md`). **23 Dec 2026: `adBudgets`**, asked for by the Budgets page, is
 written by the ads job `budgets` (NEW in the same way; `backend/src/modules/ads/timers/budgets.ts`). **24 Dec 2026: `adTodayList`, `adReadyWords`**, asked for by Today and the
-Campaign builder, are written by the ads job `today` (NEW in the same way; `backend/src/modules/ads/timers/today.ts`).
+Campaign builder, are written by the ads job `today` (NEW in the same way; `backend/src/modules/ads/timers/today.ts`). **25 Dec 2026: `weekSaved`**, which no page
+asks for, by the ads job `weeksave`: it says what that job last saved into Sellora's own weekly store (`docs/fill-listing.md`).
 
 ### 3c. Script Properties that are stored values (not keys)
 
@@ -487,7 +488,7 @@ v2, match and live also write PPC caches, so their sales part cannot go live on 
 | Question | Decision |
 |---|---|
 | Which Supabase (risk 10) | **Sellora's own new project** — not the ERP's, and not Sellora-Backend's tables. |
-| Orders + catalog + stock (risk 3) | **Copied read-only from the ERP's data** — through the ERP team's endpoint ERP_SYNC (10 Dec; GET only, Sellora's own token); **every hour, only what changed** (changed 7 Dec, batch 2, from "nightly"). No extra Amazon calls; Sellora never writes ERP data (`test/erp-readonly.test.ts`). The source is a setting (`ORDERS_SOURCE`, `CATALOG_SOURCE`, `STOCK_SOURCE`). Revisit after the switch. |
+| Orders + catalog + stock (risk 3) | **Copied read-only from the ERP's data** — through the ERP team's endpoint ERP_SYNC (10 Dec; GET only, Sellora's own token); **every hour, only what changed** (changed 7 Dec, batch 2, from "nightly"). No extra Amazon calls; Sellora never writes ERP data (`test/erp-readonly.test.ts`); Sellora's own page documents, which lie in the ERP's database, are another matter: the server writes two kinds of them, the weekly store (25 Dec 2026, `core/db/weekly-save.ts`). The source is a setting (`ORDERS_SOURCE`, `CATALOG_SOURCE`, `STOCK_SOURCE`). Revisit after the switch. |
 | The published live sheet (risk 5) | **Apps Script keeps writing it** until the page changes after the freeze; `liveSnapshotJob` moves last. |
 | Time (risk 6) | Schedules in **Asia/Kolkata** as today; Amazon days in **Pacific**, exactly as the Apps Script code does. |
 | Claude and mail (risk 9) | Test has its own small `AI_MONTH_LIMIT_USD`. `MAIL_OUT` = 0 and `TIMERS` = 0 on local and test. |

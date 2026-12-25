@@ -427,6 +427,9 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
   `tests/ads-weekly-save-test.js`, and in headless Chrome `tests/sellora-ads-save-after-chrome-test.js` (it prints how long both openings took).
   A store that did not load, or came back half, is never saved over: the page shows last night's figures, says that the older ones are missing,
   and the next opening that reads it saves (`loadWeekly`; `tests/ads-weekly-read-test.js`).
+  From 25 Dec 2026 the server can do this save before anybody is there (its timer `weeksave`, **off** until switched on, `docs/fill-listing.md`):
+  the same functions, run by `scripts/night-weekly.js`. A new document or cache that `loadWeekly`, `wNightly` or `saveWeekly` needs must be on the
+  list at its top (its error names what is missing). `tests/ads-week-save-test.js`.
 
 **Figures that said the wrong thing (22 Dec 2026):** four Advertising pages, each checked by
 `tests/sellora-ads-figures-chrome-test.js` in headless Chrome:
