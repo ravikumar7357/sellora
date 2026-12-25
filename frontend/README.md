@@ -415,6 +415,9 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
   the slow way; `tests/sellora-ads-big-account-chrome-test.js` opens the pages with a big made-up account and fails on a long freeze.
 - *Inventory Guard's lists are closed until one is opened* (`igListOpen`, `src/app/ads/inv-guard.js`): each card shows its heading and
   count; "Show list" draws its first 10 products (then 10 more) and closes the list that was open. A box or a Show chip opens its own.
+- *No `:has()` for what the script knows already* (25 Dec 2026; `runtime/ppc-layout.css`): one rule, `.px-toolbar:has(>.sx-dates)>.px-tb>*`, made Chrome check
+  the whole page again for each cell a table drew, on every page. The script that puts the dates on Product Performance's bar now says so with a class
+  (`has-dates`). Measured one by one, the other `:has()` rules of that file cost nothing that can be seen.
 - *Inventory Guard and the Deal Calendar read together what does not hang together* (24 Dec 2026; `ensureInvGuard`, `ensureDeals`): their stores were
   read one after the other. They are still taken in the same order, so the page, its messages and its loading steps are the same; Inventory Guard
   reads the review list and the lists once, not twice. `tests/ads-guard-ahead-test.js` answers the reads in 60 and 40 orders.
