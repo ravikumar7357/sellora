@@ -2173,6 +2173,8 @@ html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
 html.sx-on body.sx-ads .main .atg-line{margin:-4px 2px var(--sx-gap);font-size:13px;line-height:20px;color:var(--muted)}
 html.sx-on body.sx-ads .main .atg-line.hide,html.sx-on body.sx-ads .main .atg-line:empty{display:none}
 html.sx-on body.sx-ads .main .atg-line b{font-weight:600;color:var(--ink)}
+/* a break-even nobody typed in (25 Dec 2026): said in orange, here, on Dayparting and in Lists & settings */
+html.sx-on body.sx-ads .atg-nobe{font-weight:600;color:var(--warn-ink)}
 /* the space before the button is a wide space, not a margin, so on a phone a button on a line of its own starts at the edge. ":is(…, #panePpcn)":
  * Product Performance resets every button in its page */
 html.sx-on body.sx-ads .main .atg-sp{word-spacing:8px}

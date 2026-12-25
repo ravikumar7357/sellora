@@ -43,6 +43,23 @@ const save = async C => { await C.run('staSetOk()'); await settle(4); };
 const note = C => strip(C.$('stSetNote').innerHTML || C.$('stSetNote').textContent), shut = C => C.$('stSet').classList.contains('hide');
 
 (async () => {
+  console.log('== 0. an empty break-even box says so ==');
+  {
+    const docs = { [P]: Object.assign(clone(ONE), { fallbackBe: null }) }, A = await person(docs), say = () => { A.run('staSetBeSay()'); return A.$('stSetBeNot').classList.contains('hide') ? '' : strip(A.$('stSetBeNot').innerHTML); };
+    await open(A);
+    same('empty: not set, in orange, and what is used', [strip(A.$('stSetBeNot').innerHTML), /class="atg-nobe">Break-even not set\./.test(A.$('stSetBeNot').innerHTML)], ['Break-even not set. 44% is used until it is typed in: the target + 20 points.', true]);
+    A.$('stSetTgt').value = '18';
+    same('…it follows the target picked', say(), 'Break-even not set. 38% is used until it is typed in: the target + 20 points.');
+    A.$('stSetBe').value = '35';
+    same('…and goes as soon as one is typed', say(), '');
+    A.$('stSetBe').value = '';
+    A.$('stSetTgt').value = '';
+    same('…no target either: nothing is judged, nothing is said', say(), '');
+    A.$('stSetTgt').value = '18';
+    await save(A);
+    same('an empty box is saved empty, never filled in', [docs[P].fallbackTgt, docs[P].fallbackBe], [18, null]);
+  }
+
   console.log('== 1. the lists: nobody\'s save undoes another\'s ==');
   {
     const docs = { [P]: clone(ONE) }, A = await person(docs), B = await person(docs);
