@@ -256,8 +256,11 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     const q = C.ngQuick(v, {});
     ok('the selection bar: one negative phrase per no-order campaign (staWordItems)', q.items && q.items.length === 2 && q.items.every(x => x.kind === 'neg' && x.neg.type === 'negativePhrase' && x.neg.level === 'cp' && x.wkey === 'w:SP|vinyl')
       && q.items.map(x => x.cid).sort().join(',') === 'c1,c2', JSON.stringify(q.skip || q.items.map(x => x.cid)));
+    // (25 Dec 2026) a search that names a kind of product goes only to an ad group that sells it: ad group a3 is "Exact napkins"
     const qh = C.ngQuick(byGram(C, 'SP', 'linen'), {});
-    ok('the selection bar: the harvested term as an exact keyword in an ad group of its product', qh.items && qh.items[0].kind === 'exact' && qh.items[0].term === 'linen placemats' && qh.items[0].dest.ag === 'a3', JSON.stringify(qh.skip || qh.items[0].dest));
+    ok('the selection bar: a harvested term that names placemats does not go to a napkin ad group, and why', !qh.items && qh.skip === 'it names placemats, but the campaigns it could go to sell other products', JSON.stringify(qh.skip || qh.items[0].dest));
+    const lr = byGram(C, 'SP', 'linen'), run = Object.assign({}, lr, { _harv: { r: Object.assign({}, h.r, { term: 'linen napkins', tl: 'linen napkins' }) } }), qr = C.ngQuick(run, {});
+    ok('…one that names napkins does, as an exact keyword', qr.items && qr.items[0].kind === 'exact' && qr.items[0].term === 'linen napkins' && qr.items[0].dest.ag === 'a3', JSON.stringify(qr.skip || qr.items[0].dest));
     ok('the day\'s limit: no more than 60 negatives a brand', /day's limit/.test((C.ngQuick(v, { SP: 59 }) || {}).skip || ''));
     ok('a protected pattern is never quick-negated', !!C.ngQuick(ridhi, {}).skip);
   }
