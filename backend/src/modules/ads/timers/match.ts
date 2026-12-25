@@ -262,7 +262,7 @@ async function ammFinish_(d: TimerDeps, st: J, part: MatchPart = MATCH_WHOLE): P
     st.phase = 'done'; st.doneAt = ammNow_(d); st.reset = false;
     const gave = (st.jobs || []).filter((j: J) => j.st === 'gave');
     if (gave.length) {
-      await d.alert('AmazonMatch', gave.length + ' report(s) could not be collected after ' + MATCH_TRIES + ' tries; the old figures were kept.\n'
+      d.alert('AmazonMatch', gave.length + ' report(s) could not be collected after ' + MATCH_TRIES + ' tries; the old figures were kept.\n'
         + gave.map((j: J) => ammJobName_(j) + ' :: ' + (j.m || '?')).join('\n'));
     }
   }

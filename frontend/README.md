@@ -432,6 +432,9 @@ Chrome, `tests/sellora-ads-speed-chrome-test.js` (it prints the numbers on the C
   `tests/ads-weekly-save-test.js`, and in headless Chrome `tests/sellora-ads-save-after-chrome-test.js` (it prints how long both openings took).
   A store that did not load, or came back half, is never saved over: the page shows last night's figures, says that the older ones are missing,
   and the next opening that reads it saves (`loadWeekly`; `tests/ads-weekly-read-test.js`).
+  From 25 Dec 2026 the server can do this save before anybody is there (its timer `weeksave`, **off** until switched on, `docs/fill-listing.md`):
+  the same functions, run by `scripts/night-weekly.js`. A new document or cache that `loadWeekly`, `wNightly` or `saveWeekly` needs must be on the
+  list at its top (its error names what is missing). `tests/ads-week-save-test.js`.
 
 **Figures that said the wrong thing (22 Dec 2026):** four Advertising pages, each checked by
 `tests/sellora-ads-figures-chrome-test.js` in headless Chrome:
@@ -516,8 +519,15 @@ six widths, light and dark, and fails when a figure is cut off or the page scrol
 - **The table opens on six figures** (`PX_MAIN`: Sales, Change, Ad spend, Share of ad spend, ACoS, Organic share). The other columns are in
   "Show" and "Columns". A browser that still had the 17 columns of before opens on the six once; columns somebody picked stay.
 - **Share of ad spend** (`pxShare`) is the product's Sponsored Products spend ÷ all of it for the brand(s) in view. A search does not change it.
-- **The product column is about 250 px** (it was 781): picture, category, ASIN. The category is Amazon's product type from the listing
+- **The product column is about 250 px** (it was 781): picture, category (or sub-category, below), ASIN. The category is Amazon's product type from the listing
   cache (`pxCatFill`, kept in this browser as `pxCats`); the long title shows with the mouse on the picture.
+- **Category | Sub-category** (25 Dec 2026, Vishesh): a switch beside the table's title, right over the names, in the range report and in
+  Columns by date (`PX.nm`, kept in the browser). The page opens on Category, as before. Sub-category is the product's own name
+  (`pxNameOf`): the one typed by hand (`parentnames/{brand}`), else Amazon's own name for the parent without the brand, the size, the pack
+  and the filler words, else the category. Cotton Print Club's start with "CPC". The pencil beside one (not on a phone) opens Listing
+  Audit's own editor, so there is one list of names; a correction shows on every page that uses that list. "What moved" and a sort by
+  Product go by the words shown; the search and the Excel file have both. It is not the catalogue's Sub Category (Variation Insights,
+  Sales Analysis), which is the same for several parents.
 - **No sideways scrolling** (`pxFit`): columns the window has no room for wait behind ‹ › over the table. The downloads hold every column.
 - **One count**, active parents and active children, in the All products row. What else is in the totals is in the row's tip.
 - **What moved** is a folded card under the table (`pxMovedOpen`), and the dates are written again under the table.

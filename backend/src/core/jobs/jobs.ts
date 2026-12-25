@@ -6,8 +6,8 @@ import type { JobDef } from './scheduler.ts';
 import { mirrorCaches, MIRROR_JOB } from './cache-mirror.ts';
 import { copyFromErp, ERP_COPY_JOB } from './erp-copy.ts';
 import { erpSyncFrom, type ErpFetch } from '../erp/sync-docs.ts';
-import { ERP_COPY_PART, missingFor } from '../config/env.ts';
-import { jobAlert_ } from './alert.ts';
+import { ERP_COPY_PART, missingFor, secretValues } from '../config/env.ts';
+import { startAlert } from './alert.ts';
 import { jobRunsTrimJob } from './job-runs-trim.ts';
 import { SOURCE_RUNNERS } from './sources.ts';
 import type { PartName, PartRunner } from './erp-copy.ts';
@@ -63,7 +63,7 @@ export function erpCopyJob(s: Services, opts: { full?: boolean } = {}): JobDef |
       others,
       orders, catalog, stock, props, log: s.log,
       tableWritten: (table, brand) => s.live.tableWritten(table, brand),
-      alert: (job, msg) => jobAlert_({ config: c, mail: s.mail, scriptCache: s.scriptCache, session: s.session, log: s.log }, job, msg),
+      alert: (job, msg) => startAlert({ config: c, mail: s.jobMail, scriptCache: s.scriptCache, session: s.session, log: s.log, hide: secretValues(c) }, job, msg),
       ...(opts.full ? { full: true } : {}),
     }),
   };

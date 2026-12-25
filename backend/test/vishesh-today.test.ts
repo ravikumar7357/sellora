@@ -58,7 +58,7 @@ test('a night: nothing without reports; waits until they have been in for 30 min
   same(await x.names(), ['adGroup', 'adReadyWords', 'adTodayList', 'srchTerm', 'targeting']);   // its two caches and nothing else
   same([(await x.read('adTodayList')).v, (await x.read('adTodayList')).b.ALL.list.length, (await x.read('adReadyWords')).b.SP.n], [V, 9, 3]);
   same(x.amazon.calls.length, 0);                                            // no Amazon call, no Apps Script
-  same(x.t.services.mail.sentCount, { logged: 0, sent: 0 });
+  same(x.t.services.jobMail.sentCount, { logged: 0, sent: 0 });
 });
 
 test('the day: a newer report makes them again, but not within 2 hours of the last; another version of the page does at once', async () => {

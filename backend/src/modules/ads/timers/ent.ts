@@ -88,7 +88,8 @@ export async function entTick(d: TimerDeps): Promise<JobResult> {
   ENT_BRANDS.forEach(b => { sum[b] = out.err[b] ? 'FAILED: ' + out.err[b] : (out.d[b] || {}).n; });
   sum.portfolios = Object.fromEntries(ENT_BRANDS.map(b => [b, pf.err[b] ? 'FAILED: ' + pf.err[b] : pfCount_(pf.d[b])]));
   d.log.info({ side: d.nm.side, ...sum }, 'entTick: adEntities and adPortfolios written');
-  return { rows: 1, details: { ...sum, wrote: ['adEntities', PF_CACHE] } };
+  const failedParts = ENT_BRANDS.flatMap(b => (out.err[b] ? [b + ' campaigns: ' + out.err[b]] : pf.err[b] ? [b + ' portfolios: ' + pf.err[b]] : []));
+  return { rows: 1, details: { ...sum, wrote: ['adEntities', PF_CACHE] }, ...(failedParts.length ? { failedParts } : {}) };
 }
 
 /** One brand's portfolio names, { portfolioId: name }, every page. More than 300 pages: an error (never cut short). */

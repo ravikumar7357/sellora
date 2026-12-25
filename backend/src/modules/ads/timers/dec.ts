@@ -124,7 +124,13 @@ export async function decTick(d: TimerDeps): Promise<JobResult> {
     await decSave_(d, st);
   }
   return { rows: wrote.length, details: { day: st.day, phase: st.phase, left: st.jobs.filter((x: J) => x.st === 'new' || x.st === 'asked').length,
-    wrote: [...new Set(wrote)] } };
+    wrote: [...new Set(wrote)] }, ...decGaveUp_(st) };
+}
+
+/** What a pass that is over gave up on, for the mail (JobResult.failedParts); windows and budgets say it the same way. */
+export function decGaveUp_(st: J): { failedParts?: string[] } {
+  const gave = st.phase === 'done' ? (st.jobs || []).filter((j: J) => j.st === 'gave') : [];
+  return gave.length ? { failedParts: gave.map((j: J) => decJobName_(j) + ': ' + (j.m || '?')) } : {};
 }
 
 /** Did Amazon say "slow down"? A report's id is left out first: it may hold the digits 429 by chance, and one report that keeps

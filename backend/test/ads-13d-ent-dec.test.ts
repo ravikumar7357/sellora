@@ -118,7 +118,7 @@ test('ent, side run by hand: both brands\' keywords, targets, negatives, campaig
     assert.ok(knownAdsRead(x.method, x.path) && !isAdsWrite(x.method, x.path), x.path);
   }
   same(runsOf(t.jobLog).map(x => [x.job, x.status, x.rows]), [['side_ent', 'ok', 1]]);
-  same(t.services.mail.sentCount, { logged: 0, sent: 0 });
+  same(t.services.jobMail.sentCount, { logged: 0, sent: 0 });
 });
 
 test('ent: a brand that fails keeps its last good copy (stale) with its error; never written empty; an empty answer is saved; more than 300 pages stops', async () => {
@@ -128,6 +128,7 @@ test('ent: a brand that fails keeps its last good copy (stale) with its error; n
   const d = t.deps(false);
   const r = await entTick(d);
   same([r.details!.SP, String(r.details!.CPC).slice(0, 60)], [{ kw: 0, tg: 0, neg: 0, cp: 0, ag: 0 }, 'FAILED: Ads API 500 on /sp/keywords/list :: {"code":"INTERNA']);
+  same(r.failedParts!.map(p => p.slice(0, 52)), ['CPC campaigns: Ads API 500 on /sp/keywords/list :: {']);   // told in a mail (core/jobs/job-mails.ts)
   let c = await docs.read('ads', 'adEntities') as J;                                 // live: the real name, in the Ads store
   same(c.d.SP, { at: '2026-12-08 07:30', kw: [], tg: [], neg: [], cp: {}, ag: {}, n: { kw: 0, tg: 0, neg: 0, cp: 0, ag: 0 } });
   same(c.d.CPC, { ...OLD_ENT().d.CPC, stale: true });
@@ -275,7 +276,7 @@ test('dec, side run by hand: twelve SUMMARY reports (6 caches × 2 brands, settl
   assert.ok(amazon.calls.filter(c => c.api === 'ads').every(c => !isAdsWrite(c.method, c.path)));
   same((await decState_(t.deps(true))).phase, 'done');
   assert.equal(await t.services.props!.getProperty('DEC_STATE'), null);
-  same(t.services.mail.sentCount, { logged: 0, sent: 0 });
+  same(t.services.jobMail.sentCount, { logged: 0, sent: 0 });
 });
 
 test('dec when: nothing before 15:00, a pass at the first tick after, nothing once done (decTick "off"); --reset (decRunNow) a fresh pass whose asks come back as 425 duplicates', async () => {
@@ -336,7 +337,7 @@ test('dec: Amazon refuses an optional column → asked without them for good (-b
   st = await decState_(d);
   same([st.phase, st.jobs.find((j: J) => j.k === 'plcRecent' && j.b === 'SP').m], ['done', 'not ready after 6 h — this brand keeps its last good copy']);
   same((await x.docs.read('ads', 'plcRecent') as J).d.SP, { ...OLD_DEC('plcRecent').d.SP, stale: true });
-  same(x.t.services.mail.sentCount, { logged: 0, sent: 0 });                         // decTick never mails
+  same(x.t.services.jobMail.sentCount, { logged: 0, sent: 0 });                         // decTick never mails
 });
 
 test('dec: a tick ends at Amazon\'s first "slow down", on an ask or on a check; no try is used up; the next tick goes on and every report comes in', async () => {

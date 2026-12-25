@@ -70,7 +70,7 @@ test('the first pass: one report a brand, 31 days by campaign and day, reads onl
   same([p.cp.C1[3], p.cp.C1[4]], [Array(31).fill(9.5), [...Array(30).fill(null), 10]]);
   same([p.cp.C2[1], p.cp.C2[3][0], p.cp.C2[3][1], p.cp.C2[4]], ['PAUSED', 1.25, 0, [...Array(30).fill(null), 5]]);   // no row that day: $0, and Amazon's budget of tonight
   same([c.d.CPC.cp.C1[2], c.d.CPC.cp.C1[3][0]], [20, 19]);
-  same(x.t.services.mail.sentCount, { logged: 0, sent: 0 });
+  same(x.t.services.jobMail.sentCount, { logged: 0, sent: 0 });
 });
 
 test('the next nights: the last 9 days again; a budget changed at Amazon is tonight\'s, last night\'s stays as it was', async () => {

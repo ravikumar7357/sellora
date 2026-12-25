@@ -147,9 +147,9 @@ test('status and state:copy (switch day): live or waiting with the names missing
   r = await run(['state:copy', 'NIGHTLY_STATE'], { stdin: '[1]' });
   same([r.code, r.out], [2, ['That is not a JSON object; nothing saved.']]);
   r = await run(['state:copy', 'NO_SUCH_STATE']);
-  same([r.code, r.out], [2, ['Which stored value? NIGHTLY_STATE, V2N_STATE, MATCH_STATE, MATCH_BIZ_STATE, DEC_STATE, WINDOWS_STATE, BUDGETS_STATE, TODAY_LIST_STATE, LIVE_ADS_SP, LIVE_ADS_CPC, LIVE_ADSB_SP, LIVE_ADSB_CPC, LM_STATE, APM_STATE, KWS_STATE, AI_STYLE_STATE']]);
+  same([r.code, r.out], [2, ['Which stored value? NIGHTLY_STATE, V2N_STATE, MATCH_STATE, MATCH_BIZ_STATE, DEC_STATE, WINDOWS_STATE, BUDGETS_STATE, TODAY_LIST_STATE, WEEK_SAVE_STATE, LIVE_ADS_SP, LIVE_ADS_CPC, LIVE_ADSB_SP, LIVE_ADSB_CPC, LM_STATE, APM_STATE, KWS_STATE, AI_STYLE_STATE']]);
   r = await run(['nothing']);
-  same([r.code, r.out], [2, ['Which one? status · state:copy <NAME> · nightly · v2 · match · matchbiz · ent · dec · windows · budgets · today · live · lm · apm · kws · style']]);
+  same([r.code, r.out], [2, ['Which one? status · state:copy <NAME> · nightly · v2 · match · matchbiz · ent · dec · windows · budgets · today · weeksave · live · lm · apm · kws · style']]);
   assert.equal(amazon.calls.filter(c => c.api !== 'apps').length, 0);
 
   // once LIVE (every name in MIRROR_SKIP and the ERP hold lifted), its own ticks write NIGHTLY_STATE: copying is refused
@@ -229,7 +229,8 @@ test('scheduler: a waiting job is never planned (logged with the names missing f
   });
 });
 
-test('jobAlert_: ALERT_TO (else MAIL_FROM) gets "ERP job failed: <job>", at most once in 6 hours per job + problem; never throws', async () => {
+test('jobAlert_: ALERT_TO (else MAIL_FROM) gets "New Sellora: job failed: <job>",'
+  + ' at most once in 6 hours per job + problem; never throws', async () => {
   let clock = T0;
   const sent: { to: string; subject: string; body: string }[] = [];
   const warn: string[] = [];
@@ -238,7 +239,7 @@ test('jobAlert_: ALERT_TO (else MAIL_FROM) gets "ERP job failed: <job>", at most
     log: { warn: (_o: object, m: string) => { warn.push(m); } }, now: () => new Date(clock) };
   await jobAlert_(d, 'Pricing-API nightly (weekly)', 'boom');
   await jobAlert_(d, 'Pricing-API nightly (weekly)', 'boom');
-  same(sent, [{ to: 'ops@standin.test', subject: 'ERP job failed: Pricing-API nightly (weekly)', body: 'Pricing-API nightly (weekly) failed at 2026-12-08T00:00:00.000Z\n\nboom'
+  same(sent, [{ to: 'ops@standin.test', subject: 'New Sellora: job failed: Pricing-API nightly (weekly)', body: 'Pricing-API nightly (weekly) failed at 2026-12-08T00:00:00.000Z\n\nboom'
     + '\n\nThis mail repeats at most once every 6 hours for the same problem. The server\'s log and sellora.job_runs have the full story.' }]);
   await jobAlert_(d, 'Pricing-API nightly (weekly)', 'another problem');
   await jobAlert_(d, 'AmazonMatch', 'boom');

@@ -163,6 +163,7 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | windows (22 Dec 2026): the 14- and 60-day reports of the Advertising pages; new here, no Apps Script twin and no parity (`docs/fill-listing.md`) | `sellora adsjobs windows` · `sellora adsjobs windows --until-done` · `sellora adsjobs windows --reset` |
 | budgets (23 Dec 2026): each campaign's daily budget and spend, every night; new here, no Apps Script twin and no parity (`docs/fill-listing.md`) | `sellora adsjobs budgets` · `sellora adsjobs budgets --until-done` · `sellora adsjobs budgets --reset` |
 | today (24 Dec 2026): Today's list and the Campaign builder's ready words, every night; new here, no Apps Script twin, no parity, no Amazon call (`docs/fill-listing.md`) | `sellora adsjobs today` · `sellora adsjobs today --reset` (made now) |
+| weeksave (25 Dec 2026): last night's figures saved into the weekly store before anybody opens a page; new here, no Apps Script twin, no parity, no Amazon call (`docs/fill-listing.md`) | `sellora adsjobs weeksave --reset` (now; while it is not switched on: a look, nothing saved) |
 | live, first (once): Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*` into its side state (no Apps Script route shows them: editor → Project Settings → Script properties) | `sellora adsjobs state:copy LIVE_ADS_SP --side`, paste, Ctrl-D; the same for `LIVE_ADS_CPC`, `LIVE_ADSB_SP`, `LIVE_ADSB_CPC`. Without them a live side run is refused (unless `--force`) |
 | live: one run now (in a quiet gap) · a fresh months pass, then a run in each quiet gap until it is done | `sellora adsjobs live` · `sellora adsjobs live --reset --until-done` (`--until-done` waits for each gap, the first one too: a check a minute, at most 30 minutes) |
 | lm (batch 12a): one tick now · a fresh full pass now (`lmRunNow`), then a tick every 10 minutes until it, and (after 13:00) the day's A+ read, are done · A+ now (`lmAplusNow`) | `sellora adsjobs lm` · `sellora adsjobs lm --reset --until-done` · `sellora adsjobs lm --aplus-now` (after the gate above: run it once Apps Script's latest full pass has finished, best after 13:30 so its A+ read of the day is done too) |
@@ -597,6 +598,52 @@ on new Sellora, and a call with only the publishable key answers "permission den
   Look at it, then close it by hand in the SQL editor if it is truly dead (Vishesh):
   `update sellora.job_runs set status = 'failed', finished_at = now(), error = 'crashed: closed by hand' where id = <id>;`
   — the next trim then treats it like any finished row.
+
+## Mails when a job fails (`JOB_MAILS`, 24 Dec 2026)
+
+Off until somebody switches it on. One switch for one kind of mail: with `JOB_MAILS=1` the server tells the people in `ALERT_TO` when a job went
+wrong. Every other mail (the approval mails) stays off with `MAIL_OUT=0`.
+
+| A mail comes when | Its subject |
+|---|---|
+| a job the server runs by itself fails | New Sellora: the job ent failed |
+| it fails again at its next run | New Sellora: the job ent failed twice in a row |
+| a run ends well but gave up on a part (ent, dec, windows, budgets: a report Amazon did not make after 3 tries) | New Sellora: the job dec could not finish everything |
+| the nightly, AmazonMatch, ListingMatch or the ERP copy gives up (as before) | New Sellora: job failed: AmazonMatch |
+| Amazon answers "slow down" (429) more than 10 times in an hour | New Sellora: Amazon said "slow down" 11 times in an hour |
+
+- **Never a flood:** each of these at most once in 6 hours for the same job, and 10 mails in one hour whatever happens. The rest is in the log.
+  The counts are kept in the server's memory, so a deploy starts them again.
+- **No mail comes** for: a run that was skipped because the same job was still running; a run by hand (it says it on the screen); a server that is
+  down altogether.
+- **What it says:** the job, the time in India and the error, without keys, addresses, order numbers or Amazon's raw answers. The whole text is in the
+  server's log and in `sellora.job_runs`.
+- **No job waits for a mail, and none fails by it**, however slow or dead the mail service is. A mail is given up on after 45 seconds; the log then says
+  `job mail could not be sent` (or `jobAlert_ could not send`), and why.
+
+**Switch it on, on the server** (after the deploy that holds this code):
+
+1. **Which mail port is open?** DigitalOcean keeps 25, 465 and 587 closed on its servers unless its support opens them
+   (docs.digitalocean.com/support/why-is-smtp-blocked), so look first:
+   ```
+   for p in smtp.gmail.com:587 smtp.gmail.com:465 smtp.mailgun.org:2525; do timeout 5 bash -c "</dev/tcp/${p%:*}/${p#*:}" 2>/dev/null && echo "$p open" || echo "$p closed"; done
+   ```
+   587 open: the company's own mail account can send (for Google: an app password, not the normal one). Only 2525 open: a mail service that takes 2525
+   is needed (Mailgun and others have it). Every port but 465 must offer STARTTLS; without it nothing is sent.
+2. `sudo nano /opt/sellora/.env` (values are typed there and nowhere else): `SMTP_HOST`, `SMTP_PORT` (empty = 587), `SMTP_USER`, `SMTP_PASS`,
+   `MAIL_FROM` (an address that account may send from), `ALERT_TO` (who gets the mails, comma-separated) and `JOB_MAILS=1`.
+   **A password with a `$` in it goes in single quotes:** `SMTP_PASS='...'`. Without them Docker takes what follows the `$` for a name and leaves it out.
+3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+4. `sudo docker exec sellora-backend printenv JOB_MAILS` must print `1`.
+5. **A test that breaks nothing:** `sudo /opt/sellora/sellora job-runs mail-test`. A made-up job fails twice. It must print
+   ```
+   JOB_MAILS=1  MAIL_OUT=0  addresses: 1
+   mail "the job mailTest failed": handed to the mail service
+   mail "the job mailTest failed twice in a row": handed to the mail service
+   ```
+   and two mails arrive (look in Spam too). `NOT sent: …` says why; `Not set: …` names what is missing in `.env`.
+
+**Off again:** `JOB_MAILS=0` in `.env`, then step 3.
 
 ## Something is wrong with a switched route
 

@@ -342,6 +342,60 @@ sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
 ```
 The pages stop using the last lists after 36 hours, or at once after the next deploy that changes the page.
 
+## Last night's figures, saved before anybody opens Sellora (from 25 Dec 2026, Vishesh)
+
+Units, sales, ads and sessions of every product, a week each, are kept in one store (`audit/weekly` and `weeklyrows/0, 1, 2 …`) that Product
+Performance, PPC & Organic, Inventory Guard and Parent Performance read, in new and in old Sellora. Until now the **first page opened in the
+morning** put the night's three reports (`weekly`, `adsAsin`, `sessions`) into it and saved the whole of it, some 60 documents, one after the
+other. The timer `weeksave` (`backend/src/modules/ads/timers/week-save.ts`) does that once the reports are in. Every page opened after it, new or
+old, finds the night in the store and saves nothing. No figure and no page changes. **It makes no Amazon call.**
+
+It uses the page's own code (`frontend/scripts/night-weekly.js`), saves the same documents in the same order and through the same function as a
+page (`core.rt_save`, `audit/weekly` last), and holds the result against the old store first: a product, week or figure that changed without a
+new report for it, and nothing is saved. When somebody is saving at that moment it waits 10 minutes. If it does not run, the first page of the
+day does what it always did.
+
+**This is the one place where Sellora's server writes into the ERP's database**: these two kinds of documents, which are Sellora's own
+(`docs/ownership.md`), and nothing else (`backend/src/core/db/weekly-save.ts`). Its saves stand in the ERP's log as `sellora server weeksave`.
+
+| Name into `MIRROR_SKIP` | What it holds | When it runs |
+|---|---|---|
+| weekSaved | nothing a page reads: a few words about the last save | a look every 10 minutes: it runs when one of the three reports is newer than at its last run and none came in the last 20 minutes. On an ordinary day about three times, early in the morning (the reports come more than 20 minutes apart) |
+
+One run is under a minute (some 10 to 20 MB read and saved), with the sums in a process of their own as for Today's list.
+
+**Before it goes live: the ERP side says okay.** It is the first save from Sellora's server into the ERP's live database, and into the very documents
+that old Sellora reads and saves every morning. Merging changes nothing yet; without that okay, stop before step 2 below. **Only one server may have
+it on.** No SQL and no new setting is needed.
+
+**Switch it on, on the droplet** (any time of day, after the deploy that holds this code):
+
+1. **A look first, always:** `sudo /opt/sellora/sellora adsjobs weeksave --reset`. While its name is not in `MIRROR_SKIP` it does everything but
+   the save. Its first line says `SIDE RUN`. Its last line must read like this, with today's figures:
+   ```
+   tick 1: ok · looked (nothing saved) 2026-12-26 09:05: 3660 products (4 new) in 61 parts, from weekly 2026-12-26 05:12, sessions 2026-12-26 07:20 (3.1 s, 14 MB; 320 MB of memory) · wrote side_weekSaved
+   ```
+   `tick 1: ok · nothing saved yet · weeksave: nothing newer than what is in the store: a page had saved it` is just as good: somebody opened
+   Sellora first that day, and the server read the whole store. If it says `tick 1: failed (…)` instead, stop here and pass on what stands in the brackets.
+2. Add the name to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (the first line does nothing when it is there already):
+   ```
+   sudo grep -q '^MIRROR_SKIP=.*weekSaved' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,weekSaved/' /opt/sellora/.env
+   sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+   ```
+   The second line shows it: **`weekSaved` must be at its end**.
+3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+4. `sudo /opt/sellora/sellora adsjobs status`: `weeksave` says `LIVE`. The next morning it says `saved …` with that morning's time.
+
+**Later, when the server makes the sales reports itself** (sales switch 2 above): their stamps are then other ones than Apps Script's, so old Sellora
+saves once more when it is opened, as it does today. New Sellora does not.
+
+**Kill switch:** take the name out again, look, and restart as in step 3:
+```
+sudo sed -i 's/,weekSaved//' /opt/sellora/.env
+sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+```
+From the next morning on the first page saves the night again, as before. Nothing has to be put back.
+
 ## Switch day (old Sellora turned off)
 
 New Sellora's listing timers already run: Apps Script's `lmTick`, `apmTick` and `kwsTick` triggers go off. So do the

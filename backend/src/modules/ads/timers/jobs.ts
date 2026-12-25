@@ -8,6 +8,7 @@
  *   13a: nightly. 13b: v2. 13c: match. 13d: ent, dec. 22 Dec 2026: windows (the 14 and 60 days; new, no Apps Script twin).
  *   23 Dec 2026: budgets (each campaign's daily budget and spend, every night; new, no Apps Script twin).
  *   24 Dec 2026: today (Today's list and the Campaign builder's ready words, every night; new, no Apps Script twin, no Amazon call).
+ *   25 Dec 2026: weeksave (last night's figures into the weekly store before anybody opens a page; new, no Apps Script twin, no Amazon call).
  *   13c split (21 Dec 2026, Vishesh; docs/fill-listing.md "Sales from Amazon"): matchbiz builds matchBiz (sales) and match
  *        builds matchAds (PPC), each its own timer, so matchBiz can come from Amazon while matchAds is still mirrored.
  *   11b: live — Apps Script's liveSnapshotJob (SalesLive.gs), the sales module's timer: modules/sales/timers/job.ts. It runs
@@ -40,6 +41,7 @@ import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightly
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
 import { BUD_CACHE, BUD_JOB, BUD_KEY, budReset, budSummary, budTick } from './budgets.ts';
 import { TL_CACHES, TL_JOB, TL_KEY, tlReset, tlSummary, tlTick, tlWaiting } from './today.ts';
+import { WS_CACHES, WS_JOB, WS_KEY, wsReset, wsSummary, wsTick } from './week-save.ts';
 import { WIN_JOB, WIN_JOBS, WIN_KEY, winReset, winSummary, winTick } from './windows.ts';
 import { LIVE_TIMER } from '../../sales/timers/job.ts';
 import { LM_TIMER } from '../../listing/timers/lm.ts';
@@ -363,7 +365,26 @@ export const TODAY_TIMER: AdsTimer = {
   noAmazon: true,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, BUDGETS_TIMER, TODAY_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
+/** Last night's figures, saved into the weekly store before anybody opens a page (week-save.ts, 25 Dec 2026). As today: its name in MIRROR_SKIP is only the
+ *  switch, there is no Amazon call and no Amazon login. The database and the page's files are all it needs. */
+export const WEEK_SAVE_TIMER: AdsTimer = {
+  name: WS_JOB,
+  replaces: 'nothing in Apps Script (new, 25 Dec 2026): the first page of the day, which saved last night\'s figures into the weekly store',
+  schedule: { everyMinutes: 10 },
+  leaseMs: 15 * MIN,                                  // the page's code 4 minutes at most, the save 5, reading back 1
+  stateKey: WS_KEY,
+  writes: WS_CACHES,
+  waiting: () => tlWaiting(),
+  tick: d => wsTick(d),
+  appsScriptDone: async () => ({ done: true, why: 'it reads only what Sellora keeps, so there is no Apps Script pass to wait for' }),
+  passDone: st => st.phase === 'done' && !st.reset,
+  reset: wsReset,
+  needs: TODAY_TIMER.needs!,
+  summary: wsSummary,
+  noAmazon: true,
+};
+
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, BUDGETS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
  *  job needs the same (the Sales API, the Ads reports). */

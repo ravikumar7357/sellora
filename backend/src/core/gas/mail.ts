@@ -5,8 +5,11 @@
  *                carries on exactly as if it had been sent.
  *   MAIL_OUT = 1: sent by SMTP (settings SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM).
  *
- * THE SMTP SENDER IS NOT IN YET: the package it needs (nodemailer) could not be installed when this was written (no
- * network). Until it is, MAIL_OUT = 1 throws "Mail cannot be sent yet: …" — loudly, never silently.
+ * THE SENDER is smtp.ts (24 Dec 2026; the package nodemailer); services.ts gives it. A MailApp made without one throws "Mail cannot be sent
+ * yet: …" — loudly, never silently.
+ *
+ * JOB_MAILS (24 Dec 2026): services.jobMail is a second MailApp for the mails about jobs only. It sends when JOB_MAILS or MAIL_OUT is 1, so those
+ * mails can be on while every other mail stays off.
  *
  * Same calls as MailApp: sendEmail(to, subject, body[, options]) or sendEmail({ to, subject, body, htmlBody, name, replyTo,
  * cc, bcc }); getRemainingDailyQuota(). */

@@ -103,7 +103,7 @@ test('matchbiz live (both brands): a 62-day refresh on top of the mirror\'s matc
   same([await docs.read('main', 'side_matchBiz'), await props.getProperty('MATCH_STATE')], [null, null]);
   same(amazon.bizAsked.map(a => [a.brand, a.start, a.end]), [['SP', '2026-10-06', TODAY], ['CPC', '2026-10-06', TODAY]]);
   same(amazon.adsAsked, []);
-  same(t.services.mail.sentCount, { logged: 0, sent: 0 });
+  same(t.services.jobMail.sentCount, { logged: 0, sent: 0 });
   // by hand: LIVE (matchBiz in MIRROR_SKIP), the real state; before 14:00 the next day nothing happens
   t.clock.set('2026-12-09T08:20:00Z');
   const r = await run(['matchbiz']);
@@ -196,7 +196,7 @@ test('matchbiz errors: a failed Business Report is asked again (3 tries), then G
     ['CPC', 'biz', 'gave', 3, 'Amazon could not build it (FATAL)']]);
   same([st.phase, st.filled['SP|biz'], st.filled['CPC|biz']], ['done', 1, 1]);
   same(await docs.read('main', 'matchBiz'), OLD_BIZ());
-  same(t.services.mail.sentCount, { logged: 1, sent: 0 });
+  same(t.services.jobMail.sentCount, { logged: 1, sent: 0 });
 });
 
 test('status: matchbiz has its own line, its real and side state; the side run is refused before Apps Script\'s pass of the day is over', async () => {
