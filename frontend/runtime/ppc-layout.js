@@ -1281,6 +1281,7 @@
     if (chips && !row) {
       row = dateRow();
       row.append(chips, moreMake(row, null), ...qa('.px-dpop', hb));
+      bar.classList.add('has-dates');   // its two rows (ppc-layout.css); the page draws a new bar each time, so it never stays behind
       bar.appendChild(row);
     }
     if (row) moreFill(row);
