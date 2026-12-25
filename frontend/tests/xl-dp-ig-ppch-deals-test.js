@@ -322,6 +322,12 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     ok('…picked: the table and the file only that parent\'s products; "Parent ASIN: B0P10" in the filters', tbl().join() === 'B0A10' && vals(B3.sheets.Products, 'ASIN').join() === 'B0A10'
       && /Parent ASIN: B0P10/.test(S3['Filters applied'].v), [tbl(), S3['Filters applied'].v]);
     C.run(`IG.f.parent = '';`);
+    // a break-even nobody typed in (25 Dec 2026): the Break-even ACoS column holds the target + 20 then, and the Summary's note says so
+    const noteOf = be => { C.run(`STS.SP = Object.assign({}, STS.SP, { fallbackBe: ${be} }); STS.stamp = (STS.stamp || 0) + 1;`); draw(); const X = download(C.run, dl, 'invguard'); return [String((summary(X).Note || { v: '' }).v), vals(X.sheets.Products, 'Break-even ACoS').filter(v => v !== '')]; };
+    const typedIn = noteOf(45), empty = noteOf('null');
+    noteOf(45);
+    ok('no break-even typed in: the note names the brand and what is used; the column holds it', /^Break-even not set for Ridhi: target \+ 20 points \(50%\) is used until it is typed in\./.test(empty[0]) && empty[1].length > 0 && empty[1].every(v => Number(v) === 50 || Number(v) === 0.5), [empty[0].slice(0, 200), empty[1].slice(0, 3)]);
+    ok('…typed in: nothing more is said, the rest of the note is the same', !/reak-even/.test(typedIn[0]) && empty[0].endsWith(typedIn[0]), typedIn[0].slice(0, 200));
   }
   {
     const Dm = IGT.app();
@@ -573,6 +579,11 @@ const tiles = html => Object.fromEntries([...String(html).matchAll(/<div class="
     const X = C.run(`dpXlSpec()`);
     ok('…Download Excel: both brands\' files as one ("Ridhi + Cotton Print Club"), a Brand column first', X && X.brand === 'Ridhi + Cotton Print Club' && X.sheets.every(s => !s.cols || s.cols[0].h === 'Brand' || s.cols.some(c => c.h === 'Brand'))
       && X.sheets.some(s => s.rows.some(r => r[0] === 'Ridhi')) && X.sheets.some(s => s.rows.some(r => r[0] === 'Cotton Print Club')), X && X.sheets.map(s => s.name).join());
+    // a break-even nobody typed in is said in the Summary's note, for each brand (25 Dec 2026)
+    const note = (sp, cpc) => { C.run(`STS.SP = Object.assign({}, STS.SP, { fallbackTgt: 30, fallbackBe: ${sp} }); STS.CPC = Object.assign({}, STS.CPC, { fallbackTgt: 20, fallbackBe: ${cpc} });`); return C.run('dpXlSpec()').note; };
+    ok('…both break-evens empty: the note says what is used for each brand; one typed in: the other only', note(null, null) === 'Break-even not set for Ridhi: target + 20 points (50%) is used until it is typed in. · Break-even not set for Cotton Print Club: target + 20 points (40%) is used until it is typed in.'
+      && note(45, null) === 'Break-even not set for Cotton Print Club: target + 20 points (40%) is used until it is typed in.' && note(45, 38) === '', [note(null, null), note(45, null), note(45, 38)]);
+    C.run(`STS.CPC = Object.assign({}, STS.CPC, { fallbackTgt: null, fallbackBe: null });`);
     // the shared range, from another Ads page
     C.run(`globalThis.__ss = new Map(); globalThis.sessionStorage = { getItem: k => (__ss.has(k) ? __ss.get(k) : null), setItem: (k, v) => __ss.set(k, String(v)) };`);
     C.run(`sessionStorage.setItem('sellora.adsRange', '14'); DPX.period = 30; pkRangeAdopt(String(DPX.period), k => DP.PERIODS.includes(Number(k)), k => { DPX.period = Number(k); });`);

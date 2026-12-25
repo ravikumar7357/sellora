@@ -907,8 +907,8 @@ function plxXlSpec() {
   return { page: 'Placement', brand: pick === 'ALL' ? 'All' : staBrandName(pick),
     from: String((P.settled ? P.from : A && A.first) || '').slice(0, 10), to: String((P.settled ? P.to : A && A.last) || '').slice(0, 10),
     winNote: P.settled ? plxWinTxt(P) : lowWin, sources, filters, totals,
-    note: `Decisions and Campaigns: sorted as on screen (${sortK[PLX_SORT.k] || PLX_SORT.k}, ${PLX_SORT.d < 0 ? 'highest' : 'lowest'} first), every page; judged on the whole campaign before any filter. `
-      + `Placement totals and Spend with no orders: the nightly report, ${lowWin} — a different report from the decisions, so totals differ slightly; not split by campaign, so the filters narrow only Spend with no orders.`,
+    note: staBeXl(pick === 'ALL' ? ['SP', 'CPC'] : [pick], `Decisions and Campaigns: sorted as on screen (${sortK[PLX_SORT.k] || PLX_SORT.k}, ${PLX_SORT.d < 0 ? 'highest' : 'lowest'} first), every page; judged on the whole campaign before any filter. `
+      + `Placement totals and Spend with no orders: the nightly report, ${lowWin} — a different report from the decisions, so totals differ slightly; not split by campaign, so the filters narrow only Spend with no orders.`),
     sheets };
 }
 

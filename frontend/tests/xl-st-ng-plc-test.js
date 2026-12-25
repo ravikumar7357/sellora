@@ -711,6 +711,27 @@ console.log('== Stage 6: one page layout — Search Term Analysis, N-Gram, Place
   C.renderPlc();
   ok('…every row can be reached: the last page has the 7 left', wn($('plcWorst').innerHTML) === 7 && /Rows 226–232 of 232/.test($('plcWorstPg').innerHTML), $('plcWorstPg').innerHTML.slice(0, 200));
 }
+console.log('== a break-even nobody typed in (25 Dec 2026): said in each file\'s note ==');
+{
+  const S = page(), { C, $ } = S, SAY = 'Break-even not set for Ridhi: target + 20 points (50%) is used until it is typed in. ';
+  C.setView('all');
+  C.renderSt();
+  $('paneNgram').classList.remove('hide');
+  $('ngBrand').value = 'SP';
+  C.NGS.size = 1; C.NGS.min = 1;
+  C.renderNg();
+  C.setPlc(JSON.parse(JSON.stringify(NIGHTLY)));
+  $('plcBrand').value = 'SP';
+  $('panePlc').classList.remove('hide');
+  C.renderPlc();
+  C.renderPlx();
+  for (const [name, spec] of [['Search Term Analysis', C.staXlSpec], ['N-Gram Analysis', C.ngXlSpec], ['Placement', C.plxXlSpec]]) {
+    const at = be => { C.STS.SP = Object.assign({}, C.STS.SP, { fallbackBe: be }); return String((spec() || {}).note || ''); };
+    const typedIn = at(45), empty = at(null);
+    at(45);
+    ok(`${name}: an empty box is said first, then the page's own note; typed in, nothing more`, typedIn.length > 20 && !/reak-even not set/.test(typedIn) && empty === SAY + typedIn, [empty.slice(0, 160), typedIn.slice(0, 60)].join(' | '));
+  }
+}
 {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app', 'ads', 'daypart.js'), 'utf8');
   ok('Dayparting: the proposals table has an id and the frame after each draw (Change never hidden)', /<table id="dpPropTable" class="xl dp-prop">/.test(src) && /pkTableKit\('dpPropTable', \{ page: 'daypart', fit: true, act: \['Change'\] \}\)/.test(src));
