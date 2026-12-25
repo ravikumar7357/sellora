@@ -118,6 +118,30 @@ test('an answer that is not whole is not saved; a save that does not read back i
   }
 });
 
+test('a document that the database took and never filed: the old audit/weekly goes back, and the next look saves the whole night again', async () => {
+  const lose = (x: ReturnType<typeof setup>, at: string, times: number) => { const put = x.saves.save.bind(x.saves); let n = 0; x.saves.save = async (p, v) => { if (p === at && n++ < times) { x.saves.log.push(p + ' (lost)'); return; } await put(p, v); }; };
+  for (const at of ['weeklyrows/0', 'weeklyrows/1', 'weeklyrows/2', 'audit/weekly']) {      // (weeklyrows/2: a new one, so there is none to read)
+    const x = setup(); lose(x, at, 1);
+    await x.report('weekly'); x.wait(20 * MIN);
+    assert.match(await x.fail(), /does not read back the same, so the old audit\/weekly was put back; all of it is saved again at the next look/, at);
+    same([x.pages.docs.get('audit/weekly'), (await x.state()).phase, x.saves.log.length], [OLD['audit/weekly'], 'failed', 5]);
+    x.wait(10 * MIN); await x.tick();                                                       // no newer report: what the error promised
+    same([x.store(), (await x.state()).phase, (await x.state()).lastError, x.saves.log.length], [sorted(NEW), 'done', undefined, 9]);
+  }
+  // one that is never filed, however often: six tries, and the old stamps are left for the first page of the day
+  const x = setup(); lose(x, 'weeklyrows/1', 99);
+  await x.report('weekly'); x.wait(20 * MIN);
+  for (let i = 0; i < WS_TRIES; i++) { assert.match(await x.fail(), /does not read back/); x.wait(10 * MIN); }
+  assert.match((await x.tick()).note, /given up until the next report/);
+  same(x.pages.docs.get('audit/weekly'), OLD['audit/weekly']);
+  // somebody else's save is never put back
+  const y = setup(), theirs = { ...OLD['audit/weekly'], saved: '2026-12-08T02:59:00.000Z' }, get = y.pages.get.bind(y.pages); lose(y, 'weeklyrows/1', 1);
+  y.pages.get = async p => { if (y.saves.log.includes('audit/weekly')) y.pages.docs.set('audit/weekly', theirs); return get(p); };
+  await y.report('weekly'); y.wait(20 * MIN);
+  assert.match(await y.fail(), /somebody else saved these figures meanwhile/);
+  same([y.pages.docs.get('audit/weekly'), y.saves.log.length], [theirs, 4]);
+});
+
 test('what it hands over: the store as it was read and the three reports, nothing else', async () => {
   const x = setup(), ans = wsAnswer_(x.d, { meta: OLD['audit/weekly'], rows: [{ id: '0', data: 1 }] });
   await x.report(...WS_READS, 'daily');

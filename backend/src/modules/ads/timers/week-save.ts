@@ -10,7 +10,9 @@
  * stamps are still there, so the next look, or the next page, folds the same night in again and saves all of it.
  *
  * WHEN. Looked at every 10 minutes (one small read: when each report was last saved). It runs when one of WS_READS is newer than at its last run and no
- * report came in the last 20 minutes (they come one after the other, sessions last). On an ordinary day once or twice, early in the morning.
+ * report came in the last 20 minutes (they come one after the other, sessions last). On an ordinary day about three times, early in the morning.
+ * SAVED AND NOT THERE. What was saved is read back for a minute. When the database took a document and never filed it, the old audit/weekly is put back: the store
+ * is then as after a save cut off half way, and all of it is saved again.
  * SOMEBODY ELSE IS SAVING. The store is read twice, before the sums and after them, 10 seconds apart or more: when it is not the same any more, a person is
  * saving at that moment, and this waits for the next look. audit/weekly is looked at once more before it is written: never over a newer one.
  * A run that fails, or has to wait, is tried again at the next looks, six in all, then with the next report; the pages do then what they always did.
@@ -81,7 +83,7 @@ export async function wsTick(d: TimerDeps, o: { run?: typeof runWeekly; dir?: st
   try {
     // --- the store, and what the page's code makes of it ---
     let was: Stored | null = await wsRead_(d);
-    const before = mark_(was), at = d.now(), stamp = String(was.meta?.saved ?? '');
+    const before = mark_(was), at = d.now(), old = was.meta;
     const r = await (o.run ?? runWeekly)({ dir, answer: wsAnswer_(d, was), tz: d.tz });
     was = null;                                          // (some MB: not held while the next ones come in)
     if (!r.meta) return await done({ checkedAt: nowStamp_(d) }, 'nothing newer than what is in the store: a page had saved it');
@@ -96,7 +98,7 @@ export async function wsTick(d: TimerDeps, o: { run?: typeof runWeekly; dir?: st
     }
     const about = { from: r.from, products: r.n, added: r.n - r.was, parts: parts.length, secs: Math.round(r.ms / 100) / 10, mb: Math.round(r.chars / 1e5) / 10, memory: r.rss };
     // --- the save ---
-    if (!d.nm.side) await wsSave_(d, parts, meta, stamp);
+    if (!d.nm.side) await wsSave_(d, parts, meta, old);
     await cacheWrite_(d, WS_JOB, WS_CACHES[0], { at: nowStamp_(d), saved: !d.nm.side, ...about });
     d.log.info({ side: d.nm.side, ...about }, d.nm.side ? 'weeksave: looked, nothing saved' : 'weeksave: last night is in the weekly store');
     return await done({ savedAt: nowStamp_(d), ...about, docs: d.nm.side ? 0 : parts.length + 1 });
@@ -107,9 +109,9 @@ export async function wsTick(d: TimerDeps, o: { run?: typeof runWeekly; dir?: st
   }
 }
 
-/** The documents one after the other, as the page saves them, audit/weekly last; then read back. */
-async function wsSave_(d: TimerDeps, parts: WeeklyRun['parts'], meta: Record<string, unknown>, stamp: string): Promise<void> {
-  const save = d.weeklySave, docs = d.pageDocs!, from = d.now(), saved = String(meta.saved);
+/** The documents one after the other, as the page saves them, audit/weekly last; then read back. old: audit/weekly as it was. */
+async function wsSave_(d: TimerDeps, parts: WeeklyRun['parts'], meta: Record<string, unknown>, old: J): Promise<void> {
+  const save = d.weeklySave, docs = d.pageDocs!, from = d.now(), saved = String(meta.saved), stamp = String(old?.saved ?? '');
   if (!save) throw new Error('the weekly store can not be saved on this backend');
   for (const [i, part] of parts.entries()) {
     if (d.now() - from > WS_WRITE_MS) throw new Error('the save took too long and was stopped after ' + i + ' of ' + parts.length + ' documents; all of it is saved again at the next look');
@@ -127,7 +129,11 @@ async function wsSave_(d: TimerDeps, parts: WeeklyRun['parts'], meta: Record<str
     }
     await d.sleep(5000);
   }
-  throw new Error('what was saved does not read back the same; all of it is saved again at the next look');
+  // Taken and never filed. With the new stamps in the store nobody would save this night again, so the old audit/weekly goes back (never over somebody
+  // else's): the next look, or a page before it, finds the night not in yet.
+  if (![saved, stamp].includes(String(((await docs.get(META)) as J)?.saved ?? ''))) throw new Error('what was saved does not read back the same: somebody else saved these figures meanwhile');
+  await save.save(META, old);
+  throw new Error('what was saved does not read back the same, so the old audit/weekly was put back; all of it is saved again at the next look');
 }
 
 /** The next look runs, whatever the time and whatever it did before. */

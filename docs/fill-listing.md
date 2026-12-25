@@ -360,7 +360,7 @@ day does what it always did.
 
 | Name into `MIRROR_SKIP` | What it holds | When it runs |
 |---|---|---|
-| weekSaved | nothing a page reads: a few words about the last save | a look every 10 minutes: it runs when one of the three reports is newer than at its last run and none came in the last 20 minutes. On an ordinary day once or twice, early in the morning |
+| weekSaved | nothing a page reads: a few words about the last save | a look every 10 minutes: it runs when one of the three reports is newer than at its last run and none came in the last 20 minutes. On an ordinary day about three times, early in the morning (the reports come more than 20 minutes apart) |
 
 One run is under a minute (some 10 to 20 MB read and saved), with the sums in a process of their own as for Today's list.
 

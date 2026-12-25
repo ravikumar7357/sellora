@@ -438,6 +438,7 @@ in the process of its own that `today` uses too (`timers/page-run.ts`, one at a 
   is looked at once more before it is written.
 - **Cut off half way**: `audit/weekly`, with the stamps, goes last, as the page has it. Until then the old stamps stand, and the next look or the next page
   saves the whole of the same night.
-- Written like the page writes, one document a call through `core.rt_save`, then read back.
+- Written like the page writes, one document a call through `core.rt_save`, then read back for a minute. A document that the database took and never filed:
+  the old `audit/weekly` is put back, so the store is as after a save cut off half way, and all of it is saved again.
 Tests: `test/vishesh-week-save.test.ts` (when, in which order, what never), `frontend/tests/ads-week-save-test.js` (the store against a page's own, a page and the
 timer mixed, cut off, not whole). Switching it on: `docs/fill-listing.md`.

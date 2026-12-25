@@ -4,7 +4,7 @@
  *   SAME      started as the backend starts it: the very store the first page of the day would leave; nothing newer, nothing to save
  *   AFTER     pages opened after it: the same words and figures, and not one save; also when a page's own read of the products fails
  *   MIXED     a page and the timer at the same time, their reads and saves mixed in 90 ways: no older week lost, and the same store in the end
- *   CUT OFF   the save ended after any number of documents: the next look, or the next page, leaves the same store
+ *   CUT OFF   the save ended after any number of documents, or one of them never got there: the next look, or the next page, leaves the same store
  *   ALONE     a store that is not whole is left alone, and so is one whose reports are older or empty
  *   LOOKED    a figure, week or product that came out changed without a new report for it: found, each of them
  * Nothing is sent anywhere.
@@ -109,6 +109,16 @@ if (require.main === module) (async () => {
       res.push(old && kept(D.store) === whole);
     }
     ok(`after ${k} of 6 documents: the old stamps stand; the next look, or the next page, leaves the whole store`, res.join() === 'true,true', res);
+  }
+
+  for (let k = 0; k < 5; k++) {                               // one document never filed: the timer puts the old audit/weekly back (week-save.ts)
+    const res = [], p = 'weeklyrows/' + k, was = A.docs[p];
+    for (const next of ['timer', 'page']) {
+      const D = await after(); D.store['audit/weekly'] = copy(A.docs['audit/weekly']); if (was) D.store[p] = copy(was); else delete D.store[p];
+      if (next === 'timer') await server(D, A.caches); else await visit(D, A.caches);
+      res.push(kept(D.store) === whole);
+    }
+    ok(`${p} never got there: the next look, or the next page, leaves the whole store`, res.join() === 'true,true', res);
   }
 
   console.log('== ALONE: a store it must not save over ==');
