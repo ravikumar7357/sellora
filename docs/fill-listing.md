@@ -262,9 +262,10 @@ put in their place, so the two chips keep showing the last reports, with their d
 
 ## Campaign budgets, every night (from 23 Dec 2026, Vishesh)
 
-The Advertising menu's Budgets page and the Overview's Out of budget card say which campaigns run out of their daily budget. They
-work without this step (today's budgets and the last 7 days' spend are in Sellora already). What is missing until it is on: how
-many of the last 7 days a campaign ran at 90% or more, because Amazon tells a budget only as it is now. The timer `budgets`
+The Advertising menu's Budgets page and the Overview's Out of budget card say which campaigns run out of their daily budget. Since
+26 Dec 2026 a campaign is out of budget when it used 90% or more of that day's own budget on both of the last two days, so both need
+this step and two nights of it: Amazon tells a budget only as it is now. Without it they show today's budgets and the last 7 days' spend,
+and say "not known yet". The timer `budgets`
 (`backend/src/modules/ads/timers/budgets.ts`) writes every campaign's budget and spend down each night, from Amazon, read only. Old
 Sellora never had it, so there is nothing to compare it with and nothing for the mirror to copy: it can go live on **any day**.
 
@@ -291,7 +292,7 @@ To look before switching it on (a side copy only, the page does not change): `su
 --until-done`, from about 18:00. A new pass by hand once it is live: `sudo /opt/sellora/sellora adsjobs budgets --reset`.
 
 **Kill switch:** take `adBudgets` out of `MIRROR_SKIP` and restart as in step 2. The page goes back to the last 7 days' report by
-itself once the last saved night is over two days old. The nights that are missed cannot be filled in later.
+itself once the last saved night is over two days old, and calls no campaign out of budget then. The nights that are missed cannot be filled in later.
 
 ## Today's list and the ready words, every night (from 24 Dec 2026, Vishesh)
 
