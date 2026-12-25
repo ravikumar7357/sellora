@@ -227,6 +227,21 @@ if (require.main === module) (async () => {
   const sh = n => S.sheets.find(x => x.name === n) || { rows: [], cols: [] };
   same('Excel: the words on screen, the build, and what was launched (the build of the first product is out in a file)', [S.sheets.map(s => s.name), sh('Build').rows.length, sh('Launched').rows.length > 0], [['Words', 'Build', 'Launched'], 1, true]);
   same('the address holds the build', P.json('cbQuery()').p, 'CPC|' + PC);
+  // the page drawn again between the press and the release of the mouse: the button pressed is gone, the one in its place gets the click (24 Dec 2026)
+  {
+    const btn = (data, on) => { const b = { dataset: data, isConnected: on !== false, n: 0, L: new Set(), closest: s => (s === 'button' ? b : null), addEventListener: (t, f) => b.L.add(f), removeEventListener: (t, f) => b.L.delete(f), click: () => { b.n++; b.L.forEach(f => f()); } }; return b; };
+    const mouse = async (down, up, own) => { P.fire('mousedown', down); P.fire('mouseup', up); if (own) up.click(); await settle(20); return [up.n, up.L.size]; };
+    const nap = { cbpick: 'SP|' + NAP }, other = { cbpick: 'CPC|' + PC };
+    same('a product pressed while the page is drawn again: its new button is clicked, once', await mouse(btn(nap, false), btn(nap)), [1, 0]);
+    const still = btn(nap);
+    same('…nothing is added while the button is still there: the browser gives that click', await mouse(still, still), [0, 0]);
+    same('…nor when another product came under the mouse', await mouse(btn(nap, false), btn(other)), [0, 0]);
+    same('…and a browser that gives the click by itself: still once', await mouse(btn(nap, false), btn(nap), true), [1, 0]);
+    same('…a tab, a box, a goal, Build, and a word put in or taken out too', await Promise.all([{ cbtab: 'words' }, { cbbox: 'find' }, { cbgoal: 'new' }, { cbgo: 'x' }, { cbleft: 'you' }, { cbopen: 'x' }, { cbadd: 'x' }, { cbdrop: 'x' }].map(async d => { const b = btn(d); P.fire('mousedown', btn(d, false)); P.fire('mouseup', b); await settle(20); return b.n; })), [1, 1, 1, 1, 1, 1, 1, 1]);
+    same('…never what sends, saves, deletes or makes a file: that waits for a press on what is shown now', await Promise.all([{ cbdo: 'file' }, { cbdo: 'review' }, { cbdraft: '1' }, { lnddel: 'x' }, { lndblock: 'x' }].map(async d => { const b = btn(d); P.fire('mousedown', btn(d, false)); P.fire('mouseup', b); await settle(20); return b.n; })), [0, 0, 0, 0, 0]);
+    P.fire('mousedown', btn(nap, false)); P.fire('mousedown', { closest: () => null }); const late = btn(nap); P.fire('mouseup', late); await settle(20);
+    same('…and only for the press just made', late.n, 0);
+  }
   // one brand only
   const Q = await page({ globals: { adBrands: () => ['CPC'] } });
   ok('an account with one brand sees only that brand\'s words', Q.json('cbModel().words.map(w => w.brand)').every(b => b === 'CPC'));

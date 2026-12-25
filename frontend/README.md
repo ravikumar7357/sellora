@@ -657,6 +657,10 @@ had one hidden view ("By target").
   phone. `cbNightOver` keeps the line's place and fits it after Advertising's layer has drawn (the row under the bar loses its margin, on a phone the line of the
   dates comes in), so the words are back where they stood before the screen is painted; `cbMsgFree` gives the place back with the next press of days, brand, tab
   or box. And a link button of the builder is no longer filled blue under the mouse (`ppc-layout.css`): its blue words were lost in it.
+- **A press counts while the page fills in** (24 Dec 2026). Reports, names and stock come in one after another, and each draws the page again. When that
+  happened between the press and the release of the mouse, the button was gone and nothing opened (4 of 318 openings in a real browser). `cbPressKept` now
+  clicks the button in its place, when it is the same product, tab, box, goal, Build or word. Buttons that save, send, delete or make a file are left out: they wait
+  for a press on what is shown now.
 - **Launched** (`src/app/ads/launched-calc.js`, no page, and `launched.js`): the drafts; every campaign made here, found by its name and
   later by its ID (`cids`), with where it stands, its figures (`adCampDays` from its first day; until that is saved, the 30-day targets)
   and no verdict in its first 30 days; and, once a new exact keyword has 3 orders, a negative for its word in the old campaigns of the

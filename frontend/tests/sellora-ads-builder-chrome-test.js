@@ -243,6 +243,15 @@ let H = null;
   await sleep(500);
   ok('Build with no product yet: the products to pick, most ready sales first', /^Napkin/.test(await txt('.cb-ps .cb-p b')) && await ev(`document.querySelectorAll('.cb-ps .cb-p').length`) === 4, await txt('.cb-ps'));
   await shot('builder-pick');
+  // the page fills in and draws itself again while the mouse is down on a product: the press counts (24 Dec 2026: 4 of 318 openings lost it)
+  const spot = n => ev(`(() => { const b = document.querySelectorAll('.cb-ps .cb-p')[${n}].getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+  const mouse = (type, at) => H.send('Input.dispatchMouseEvent', Object.assign({ type, button: 'left', clickCount: 1 }, at));
+  await ev(`window.__clicks = 0; document.getElementById('paneCbuild').addEventListener('click', e => { if (e.target.closest('[data-cbpick]')) window.__clicks++; }, true)`);
+  const pressed = async (from, to, draw) => { const a = await spot(from), b = await spot(to); await ev('window.__clicks = 0'); await mouse('mousePressed', a); if (draw) await Hm('renderBuilder(); 1'); await mouse('mouseReleased', b); await sleep(400);
+    const got = [await ev('window.__clicks'), await Hm('CB.b ? CB.b.key : null')]; await Hm(`CB.b = null; CB.tab = 'build'; renderBuilder(); 1`); await sleep(200); return got; };
+  eq('a product pressed while the page is drawn again: it opens, with one click', await pressed(0, 0, true), [1, 'SP|B0NAPPARNT']);
+  eq('…as when nothing is drawn', await pressed(0, 0, false), [1, 'SP|B0NAPPARNT']);
+  eq('…let go on another product: nothing opens', await pressed(0, 1, true), [0, null]);
   await click('.cb-ps .cb-p');
   await until(`!!document.querySelector('.cb-camps')`, 15000, 'the build');
   await until(`!/Reading the listings/.test(document.querySelector('.cb-foot').textContent)`, 20000, 'the listings read');
