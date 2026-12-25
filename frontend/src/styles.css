@@ -8439,8 +8439,9 @@
    * the titles, the pills, the change chips, the "What moved" rows, the tables. This block adds only this screen's parts (25 Dec 2026, one
    * section at a time): the page header, the two-row sticky bar, the menu on the left, the tiles, the heatmaps, the Breakdown, the stock bar.
    * Its tokens are Sales Dashboard's (--sx-*) and four of its own: --vins-cy (the active pill, the current period, the heatmap's tint) with
-   * --vins-cyi (the ink on it), --vins-pu (the period compared with), --vins-warn / --vins-old (out of date; always with words). */
-  #paneVins{--vins-cy:#06b6d4;--vins-cyi:#06222b;--vins-cyt:#0e7490;--vins-pu:#7c5cd6;--vins-warn:#a3530a;--vins-warn-bg:#fdf0dc;--vins-old:#f97316;--vins-pad:10px;font-size:15px}
+   * --vins-cyi (the ink on it), --vins-pu (the period compared with), --vins-warn / --vins-old (out of date; always with words). The menu is the same dark box in both themes (--vm-*). */
+  #paneVins{--vins-cy:#06b6d4;--vins-cyi:#06222b;--vins-cyt:#0e7490;--vins-pu:#7c5cd6;--vins-warn:#a3530a;--vins-warn-bg:#fdf0dc;--vins-old:#f97316;
+    --vm-bg:#0E1729;--vm-line:#24324F;--vm-ink:#d6deec;--vm-cap:#8b97b0;--vm-icon:#4c9dff;--vm-hover:rgba(76,157,255,.13);--vm-chip:#1c2944;--vm-chip-ink:#b8c4da;--vm-bad:rgba(255,107,107,.18);--vm-bad-ink:#ff9d9d;--vins-pad:10px;font-size:15px}
   :root[data-theme="dark"] #paneVins{--vins-cyt:#22d3ee;--vins-pu:#a78bfa;--vins-warn:#fbbf24;--vins-warn-bg:rgba(251,191,36,.14);--vins-old:#fb923c}
   @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) #paneVins{--vins-cyt:#22d3ee;--vins-pu:#a78bfa;--vins-warn:#fbbf24;--vins-warn-bg:rgba(251,191,36,.14);--vins-old:#fb923c} }
   #paneVins[data-density="compact"]{--vins-pad:5px}
@@ -8533,18 +8534,18 @@
   #paneVins .vins-grid{position:relative;z-index:1;display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start;max-width:1560px;margin:0 auto;padding:16px 0 80px}
   #paneVins .vins-side{position:sticky;top:calc(var(--sdx-top,60px) + var(--vins-bar,96px) + 12px);max-height:calc(100vh - var(--sdx-top,60px) - var(--vins-bar,96px) - 24px);overflow:auto;scrollbar-width:none;border-radius:14px}
   #paneVins .vins-side::-webkit-scrollbar{display:none}
-  #paneVins .vins-menu{padding:9px;border:1px solid #24324F;border-radius:14px;background:#0E1729}
-  #paneVins .vins-mcap{margin:7px 10px 4px;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#8b97b0}
+  #paneVins .vins-menu{padding:9px;border:1px solid var(--vm-line);border-radius:14px;background:var(--vm-bg)}
+  #paneVins .vins-mcap{margin:7px 10px 4px;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--vm-cap)}
   #paneVins .vins-mcap:first-child{margin-top:2px}
-  #paneVins .vins-m{display:flex;align-items:center;gap:8px;width:100%;height:34px;min-height:0;margin:0 0 2px;padding:0 9px;border:0;border-radius:999px;background:transparent;color:#d6deec;font:inherit;font-size:13px;font-weight:500;text-align:left;cursor:pointer;transition:background-color .15s}
+  #paneVins .vins-m{display:flex;align-items:center;gap:8px;width:100%;height:34px;min-height:0;margin:0 0 2px;padding:0 9px;border:0;border-radius:999px;background:transparent;color:var(--vm-ink);font:inherit;font-size:13px;font-weight:500;text-align:left;cursor:pointer;transition:background-color .15s}
   #paneVins .vins-m>span{flex:1 1 auto;min-width:0;line-height:1.12}
-  #paneVins .vins-m .vins-i{stroke:#4c9dff}
-  #paneVins .vins-m:hover{background:rgba(76,157,255,.13)}
+  #paneVins .vins-m .vins-i{stroke:var(--vm-icon)}
+  #paneVins .vins-m:hover{background:var(--vm-hover)}
   #paneVins .vins-m[aria-current="page"]{background:var(--vins-cy);color:var(--vins-cyi);font-weight:700}
   #paneVins .vins-m[aria-current="page"] .vins-i{stroke:var(--vins-cyi)}
-  #paneVins .vins-badge{flex:none;padding:1px 7px;border-radius:999px;background:#1c2944;color:#b8c4da;font-size:11px;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
-  #paneVins .vins-badge.bad{background:rgba(255,107,107,.18);color:#ff9d9d}
-  #paneVins .vins-m[aria-current="page"] .vins-badge{background:rgba(6,34,43,.16);color:var(--vins-cyi)}
+  #paneVins .vins-badge{flex:none;padding:1px 7px;border-radius:999px;background:var(--vm-chip);color:var(--vm-chip-ink);font-size:11px;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
+  #paneVins .vins-badge.bad{background:var(--vm-bad);color:var(--vm-bad-ink)}
+  #paneVins .vins-m[aria-current="page"] .vins-badge{background:color-mix(in srgb,var(--vins-cyi) 16%,transparent);color:var(--vins-cyi)}
   #paneVins .vins-read{margin-top:10px;padding:10px 13px;border:1px solid var(--sx-line);border-radius:14px;background:var(--sx-card);color:var(--sx-muted);font-size:12.5px;line-height:1.5}
   #paneVins .vins-read b{color:var(--sx-ink);font-variant-numeric:tabular-nums}
   #paneVins .vins-sec{min-width:0}

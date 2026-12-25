@@ -9,7 +9,8 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'core', 'nav.js'), 'utf8');
 const from = src.indexOf('function navAnchorHash()'), to = src.indexOf('/* BOUND FROM THE TAB LIST');
 const addr = src.slice(src.indexOf('const TAB_ADDR ='), src.indexOf('\n', src.indexOf('const tabOfAddr =')));   // a screen whose address is not its tab name
-const code = addr + '\n' + src.slice(from, to);
+const tabOf = src.slice(src.indexOf('function navTabOfHash('), src.indexOf('const tabFromHash ='));       // "vins/colour" is the screen vins
+const code = addr + '\n' + tabOf + src.slice(from, to);
 ok('showTab and navAnchorHash found in nav.js', from > 0 && to > from && /function showTab\(which\)/.test(code));
 
 function page(hash) {
