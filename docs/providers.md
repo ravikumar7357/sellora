@@ -80,6 +80,10 @@ which can only send GET requests to `ERP_SYNC_URL`, the token only in the Author
 from is the setting `ORDERS_SOURCE` / `CATALOG_SOURCE` / `STOCK_SOURCE` (`erp-sync` or `none`). Sellora holds no login to
 the ERP's database. `test/erp-readonly.test.ts` fails if anything writes to the ERP, or sends the token anywhere else.
 
+**What Sellora's own pages save** (targets, snoozes, the weekly store) lies in the ERP's database too, in schema `core`. Two stores of ours go
+through the functions the page itself uses: `core/db/page-docs.ts` reads the documents it names, and `core/db/weekly-save.ts` saves the weekly
+store, `audit/weekly` and `weeklyrows/<n>`, and nothing else (25 Dec 2026, the job `weeksave`; off until switched on).
+
 **The rule:** modules (`backend/src/modules/…`) never talk to the database. They don't import the Supabase client, and
 they don't call `.from('<table>')`, `.rpc(` or `.storage`. They go through a store. Two checks enforce this:
 

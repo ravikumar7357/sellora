@@ -22,8 +22,8 @@ test('the gate: without noAmazon the refusal is word for word the old one; with 
   same(err, { ok: false, why: 'could not ask Apps Script: down. Try again once it is done, or add --force.' });
 });
 
-test('the timers: only today and style say they use no Amazon; by hand, kws\'s refusal keeps the Amazon sentence and style\'s leaves it out', async () => {
-  same(ADS_TIMERS.filter(t => t.noAmazon).map(t => t.name), ['today', 'style']);
+test('the timers: only today, weeksave and style say they use no Amazon; by hand, kws\'s refusal keeps the Amazon sentence and style\'s leaves it out', async () => {
+  same(ADS_TIMERS.filter(t => t.noAmazon).map(t => t.name), ['today', 'weeksave', 'style']);
   const amazon = new Amazon12v();
   amazon.kwsStatus = { ok: true, running: true, asked: 0, progress: { done: 2, of: 7, by: 'weekly' } };
   amazon.styleGet = { ok: true, style: { guides: {} }, learning: { run: 1, at: IST('10:00') - 60_000, done: 1, of: 4, finished: false, stopped: '', costUsd: 0.12 } };

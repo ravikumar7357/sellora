@@ -32,7 +32,7 @@ test('moduleJobs: the three reimbursement jobs, nightly in India time (06:00, 07
   const all = moduleJobs(services({ DATA_PROVIDER: 'memory', ...CREDS })), m = reimbOf(all);
   // without Ads keys only these run, and lmTick (batch 12a: it needs both brands' SP-API logins and the database, no Ads login)
   // and Vansh's apm (batch 12b: the same needs); and today (24 Dec 2026: Today's list and the ready words, the database alone)
-  assert.deepEqual(all.jobs.map(j => j.name), ['today', 'lm', 'apm', 'kws', ...m.jobs.map(j => j.name)], 'without Ads keys, only these run (and today, lm, apm, kws)');
+  assert.deepEqual(all.jobs.map(j => j.name), ['today', 'weeksave', 'lm', 'apm', 'kws', ...m.jobs.map(j => j.name)], 'without Ads keys, only these run (and today, weeksave, lm, apm, kws)');
   assert.deepEqual(m.left, []);
   assert.deepEqual(m.jobs.map(j => [j.name, j.schedule, j.leaseMs]), [
     ['reimbPaid', { atHours: [6] }, 60 * 60_000], ['reimbLedger', { atHours: [7] }, 240 * 60_000], ['reimbInbound', { atHours: [8] }, 120 * 60_000]]);

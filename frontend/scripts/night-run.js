@@ -18,7 +18,10 @@
  * rules read must be added here, never quietly missed. NONE is what the page reads for its own drawing and the lists do not need:
  * answered with "not there". NOTHING IS WRITTEN: what the page's code saves on its way (a change found done at Amazon, …) stays in
  * this process's memory and is gone with it.
- * Tested by tests/ads-night-test.js (the same made-up account in the page and here: the same list, line by line). */
+ * Tested by tests/ads-night-test.js (the same made-up account in the page and here: the same list, line by line).
+ *
+ * A SECOND JOB (25 Dec 2026): started with the word `weekly` it folds last night's reports into the weekly store instead (night-weekly.js, for
+ * the timer `weeksave`), with the same page without a screen and a list of its own of what it may read. */
 /* global queueMicrotask, TextEncoder, TextDecoder, Blob, structuredClone, AbortController */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -61,9 +64,11 @@ function snapOf(ref, v) {
   return { id: ref.id, ref, exists: () => v != null, data: () => out, get: f => (out || {})[f] };
 }
 
-/** The page's code in a sandbox. o: { front, ask(what, name) → text or null, now: () => ms (a test's clock) }
- *  → { run(code), asked: ['cache srchTerm', …], failed: Map 'cache srchTerm' → it and why, missing: what it asked for that is not on the lists } */
+/** The page's code in a sandbox. o: { front, ask(what, name) → text or null, now: () => ms (a test's clock), may: another list of what it may read }
+ *  → { run(code), asked: ['cache srchTerm', …], failed: Map 'cache srchTerm' → it and why, missing: what it asked for that is not on the lists,
+ *  kept: Map path → what the page's code saved, as text (it stays in this process) } */
 function page(o) {
+  const may = o.may || { CACHES, DOCS, LISTS, NONE };
   const app = path.join(o.front, 'src', 'app'), asked = [], failed = new Map(), missing = [], kept = new Map();
   // One thing from the parent. A failure is written down as well as thrown: the page's code goes on without what it could not read, and a list
   // made so would be a wrong one. (Some it asks for again by itself after a moment: read then, it is no failure any more.)
@@ -77,7 +82,7 @@ function page(o) {
   const fetch = async url => {
     const q = new URL(String(url)).searchParams, name = q.get('cache'), brand = q.get('brand');
     let text;
-    if (name && CACHES.test(name)) {
+    if (name && may.CACHES.test(name)) {
       const t = await ask('cache', name);
       text = t == null ? JSON.stringify({ ok: false, error: `nothing cached for "${name}" yet` }) : `{"ok":true,"name":${JSON.stringify(name)},"data":${name === 'lmMeta' ? listingsOnly(t) : /^lmListings_/.test(name) ? withoutTexts(t) : t}}`;
     } else if (q.get('route') === 'stock:get' && /^(SP|CPC)$/.test(brand || '')) text = await ask('stock', brand);
@@ -87,8 +92,8 @@ function page(o) {
   // --- the saved documents ---
   const read = async p => {
     if (kept.has(p)) return JSON.parse(kept.get(p));
-    if (NONE.test(p)) return null;
-    if (!DOCS.test(p)) throw not('the document ' + p);
+    if (may.NONE.test(p)) return null;
+    if (!may.DOCS.test(p)) throw not('the document ' + p);
     const t = await ask('doc', p);
     return t == null ? null : JSON.parse(t);
   };
@@ -99,7 +104,7 @@ function page(o) {
   const collection = (...a) => ({ id: a.slice(1).join('/'), path: a.slice(1).join('/') });
   const getDocs = async q => {
     const c = q && q.col ? q.col : q;
-    if (!LISTS.test(c.path) || (q && q.col)) throw not('the collection ' + c.path + (q && q.col ? ' (a search in it)' : ''));
+    if (!may.LISTS.test(c.path) || (q && q.col)) throw not('the collection ' + c.path + (q && q.col ? ' (a search in it)' : ''));
     const t = await ask('list', c.path), docs = (t == null ? [] : JSON.parse(t)).map(x => snapOf({ id: x.id, path: c.path + '/' + x.id, parent: c }, x.data));
     return { docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f) };
   };
@@ -144,7 +149,7 @@ function page(o) {
   // who the page's code thinks is looking: an account that may see everything, of both brands, with no name and no address
   run(`ME = { email: '', admin: true, approve: false, tabs: TABS.slice(), brands: [], accessView: false }; TAB_OK = t => TABS.includes(t); TAB_NOW = ''; API = { url: 'https://night.invalid/exec', key: '' };`);
   loaded = true;
-  return { run, asked, failed, missing };
+  return { run, asked, failed, missing, kept };
 }
 // The listing cache's index without the parts these lists do not use (Amazon's catalogue pages, A+): the page's code then does not ask for them.
 function listingsOnly(text) {
@@ -175,7 +180,7 @@ module.exports = { nightRun, page, CACHES, DOCS, LISTS, NONE };
 
 /* ---------- as a process of the backend ---------- */
 if (require.main === module) {
-  if (!process.send) { console.error('Run by the backend (backend/src/modules/ads/timers/today.ts), not by hand.'); process.exit(2); }
+  if (!process.send) { console.error('Run by the backend (backend/src/modules/ads/timers/page-run.ts), not by hand.'); process.exit(2); }
   const wait = new Map(), t0 = Date.now();
   let n = 0;
   process.on('message', m => { const w = m && wait.get(m.to); if (!w) return; wait.delete(m.to); if (m.err) w.no(new Error(m.err)); else w.yes(m.text == null ? null : m.text); });
@@ -184,7 +189,8 @@ if (require.main === module) {
   const ask = (what, name) => new Promise((yes, no) => { const id = ++n; wait.set(id, { yes, no }); process.send({ ask: id, what, name }); });
   process.on('uncaughtException', e => end({ failed: String((e && e.message) || e).slice(0, 400) }));
   process.on('unhandledRejection', () => {});            // a side read of the page's code that nobody waits for; the ones that count are in failed
-  nightRun({ front: path.join(__dirname, '..'), ask }).then(
+  const job = process.argv[2] === 'weekly' ? require('./night-weekly.js').weeklyRun : nightRun;
+  job({ front: path.join(__dirname, '..'), ask }).then(
     r => end({ done: Object.assign(r, { ms: Date.now() - t0, rss: Math.round(process.resourceUsage().maxRSS / 1024) }) }),
     e => end({ failed: String((e && e.message) || e).slice(0, 400) }));
 }

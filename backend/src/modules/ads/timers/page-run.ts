@@ -7,6 +7,7 @@
  *   NOTHING SECRET goes into it: an empty environment (its time zone alone), no address, no key. It may read the page's files and
  *   nothing else on the disk, write nowhere and start nothing (Node's --permission). It asks for things by name over the line between the
  *   two, one at a time; `answer` decides.
+ * The same for last night's figures in the weekly store (25 Dec 2026, week-save.ts): runWeekly.
  * No import from outside Node here: frontend/tests/ads-night-test.js runs this very file too. */
 import { fork } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -37,11 +38,26 @@ export type PageAsk = 'cache' | 'stock' | 'doc' | 'list';
 export type PageAnswer = (what: PageAsk, name: string) => Promise<string | null>;
 /** One of the two caches as it is made (frontend/src/app/ads/night-list.js says what is in it). */
 export interface PageList { v: string; when: number; at: string; tg: string; b: Record<string, Record<string, unknown>> }
-export interface PageRun { v: string; today: PageList; words: PageList; asked: string[]; ms: number; rss: number; chars: number }
+interface RunFigures { v: string; asked: string[]; ms: number; rss: number; chars: number }
+export interface PageRun extends RunFigures { today: PageList; words: PageList }
+/** Last night folded into the weekly store (frontend/scripts/night-weekly.js): the documents to save, meta null when there is nothing newer; from: the
+ *  stamp of each report that went in; was, n: the products before and after. */
+export interface WeeklyRun extends RunFigures { from: Record<string, string>; was: number; n: number; meta: Record<string, unknown> | null; parts: Record<string, unknown>[] }
 
-export function runPage(o: { dir: string; answer: PageAnswer; tz?: string; timeoutMs?: number; heapMb?: number }): Promise<PageRun> {
+interface RunOpts { dir: string; answer: PageAnswer; tz?: string; timeoutMs?: number; heapMb?: number }
+export const runPage = (o: RunOpts): Promise<PageRun> => inTurn(() => run<PageRun>(o, []));
+export const runWeekly = (o: RunOpts): Promise<WeeklyRun> => inTurn(() => run<WeeklyRun>(o, ['weekly']));
+/** One of these processes at a time: two of them at once, on the same ten-minute mark, could need more memory than the container has. */
+let last: Promise<unknown> = Promise.resolve();
+function inTurn<T>(start: () => Promise<T>): Promise<T> {
+  const mine = last.then(start);
+  last = mine.catch(() => undefined);
+  return mine;
+}
+
+function run<T extends RunFigures>(o: RunOpts, args: string[]): Promise<T> {
   return new Promise((resolve, reject) => {
-    const child = fork(join(o.dir, 'scripts', 'night-run.js'), [], {
+    const child = fork(join(o.dir, 'scripts', 'night-run.js'), args, {
       cwd: o.dir, env: { TZ: o.tz ?? 'Asia/Kolkata' }, serialization: 'advanced', stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
       execArgv: ['--max-old-space-size=' + (o.heapMb ?? PAGE_HEAP_MB), '--permission', '--allow-fs-read=' + join(o.dir, '*')],
     });
@@ -59,8 +75,8 @@ export function runPage(o: { dir: string; answer: PageAnswer; tz?: string; timeo
     child.on('exit', (code, sig) => fail(/heap out of memory|heap limit/i.test(said) ? 'it needed more memory than its limit'
       : sig === 'SIGKILL' ? 'the server ended it, most likely because it was short of memory (SIGKILL)' : 'ended early (' + (sig ?? code) + ')' + (said.trim() ? ': ' + said.trim().split('\n').slice(-1)[0]!.slice(0, 200) : '')));
     child.on('message', raw => {
-      const m = raw as { ask?: number; what?: PageAsk; name?: string; done?: Omit<PageRun, 'chars'>; failed?: string };
-      if (m.done) { const r = m.done; end(() => resolve({ ...r, chars })); return; }
+      const m = raw as { ask?: number; what?: PageAsk; name?: string; done?: Omit<T, 'chars'>; failed?: string };
+      if (m.done) { const r = m.done; end(() => resolve({ ...r, chars } as T)); return; }
       if (m.failed != null) { fail(m.failed); return; }
       if (typeof m.ask !== 'number') return;
       const to = m.ask;

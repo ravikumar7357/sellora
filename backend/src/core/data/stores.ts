@@ -29,6 +29,7 @@ import { MemoryReimbCopyStore, SupabaseReimbCopyStore, type ReimbCopyStore } fro
 import { MemoryErpStockStore, SupabaseErpStockStore, type ErpStockStore } from '../db/erp-stock.ts';
 import { MemoryReplDocsStore, SupabaseReplDocsStore, type ReplDocsStore } from '../db/repl-docs.ts';
 import { MemoryPageDocsStore, SupabasePageDocsStore, type PageDocsStore } from '../db/page-docs.ts';
+import { MemoryWeeklySaveStore, SupabaseWeeklySaveStore, type WeeklySaveStore } from '../db/weekly-save.ts';
 import { MemoryDdCacheStore, SupabaseDdCacheStore, type DdCacheStore } from '../db/dd-cache.ts';
 import { MemoryLiveFiguresStore, SupabaseLiveFiguresStore, type LiveFiguresStore } from '../db/live-figures.ts';
 import { MemoryChangeLogStore, SupabaseChangeLogStore, type ChangeLogStore } from '../db/change-log.ts';
@@ -54,6 +55,7 @@ export interface DataStores {
   erpStock: ErpStockStore | null;      // sellora.erp_stock (the ERP's stock per brand; only the ERP copy job writes: 0010)
   replDocs: ReplDocsStore | null;      // sellora.repl_docs() (the Replenish snapshot in core.fs_docs, read-only: 0020; the repl bridge)
   pageDocs: PageDocsStore | null;      // core.fs_get / fs_list: the few saved documents the night's Advertising lists are made from, read-only (db/page-docs.ts)
+  weeklySave?: WeeklySaveStore;        // core.rt_save: the weekly store's documents and no other, saved as the page saves them (db/weekly-save.ts); goes with pageDocs, not there without a database
   ddCache: DdCacheStore | null;        // sellora.dd_cache (what Sellora keeps of its DataDive reads, and hand-picked niches: 0011)
   liveFigures: LiveFiguresStore | null; // sellora.page_data() (Sellora-Backend's live figures, read only: Live vs Last Year)
   changeLog: ChangeLogStore | null;    // sellora.change_log (the listing change log people keep: 0012)
@@ -92,5 +94,8 @@ export function supabaseStores(db: Db | null, cfg: Pick<Config, 'STORAGE_BUCKET'
 
 /** The stores for DATA_PROVIDER. `db` is the Supabase client (or null), used only by the supabase provider. */
 export function createStores(cfg: Pick<Config, 'DATA_PROVIDER' | 'STORAGE_BUCKET'>, db: Db | null): DataStores {
-  return cfg.DATA_PROVIDER === 'memory' ? memoryStores() : supabaseStores(db, cfg);
+  const s = cfg.DATA_PROVIDER === 'memory' ? memoryStores() : supabaseStores(db, cfg);
+  if (s.pageDocs instanceof MemoryPageDocsStore) s.weeklySave = new MemoryWeeklySaveStore(s.pageDocs);   // (into the documents pageDocs reads)
+  else if (db) s.weeklySave = new SupabaseWeeklySaveStore(db);
+  return s;
 }

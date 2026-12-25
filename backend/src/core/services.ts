@@ -34,6 +34,7 @@ import type { ReimbCopyStore } from './db/reimb-copy.ts';
 import type { ErpStockStore } from './db/erp-stock.ts';
 import type { ReplDocsStore } from './db/repl-docs.ts';
 import type { PageDocsStore } from './db/page-docs.ts';
+import type { WeeklySaveStore } from './db/weekly-save.ts';
 import type { LiveFiguresStore } from './db/live-figures.ts';
 import { MemoryDdCacheStore, type DdCacheStore } from './db/dd-cache.ts';
 import type { ChangeLogStore } from './db/change-log.ts';
@@ -84,8 +85,11 @@ export interface Services {
    *  migration 0020). Only the repl bridge of the ERP copy (core/erp/repl.ts) reads it. */
   replDocs: ReplDocsStore | null;
   /** The page's own saved documents (target ACoS, the review list, …), read-only, through the ERP's core.fs_get / fs_list as the page reads
-   *  them (core/db/page-docs.ts). Only the ads timer `today` reads it. */
+   *  them (core/db/page-docs.ts). Only the ads timers `today` and `weeksave` read it. */
   pageDocs: PageDocsStore | null;
+  /** The weekly store's own documents (audit/weekly, weeklyrows/<n>), saved through the ERP's core.rt_save as the page saves them, and no other
+   *  document (core/db/weekly-save.ts). Only the ads timer `weeksave` writes. */
+  weeklySave: WeeklySaveStore | null;
   /** sellora.page_data(): the live figures Live vs Last Year reads (core/db/live-figures.ts), read only. */
   liveFigures: LiveFiguresStore | null;
   /** sellora.dd_cache: what Sellora keeps of its DataDive reads and the niches people picked (core/db/dd-cache.ts, migration
@@ -162,6 +166,7 @@ export function createServices(config: Config, opts: ServiceOptions = {}): Servi
     erpStock: pick('erpStock'),
     replDocs: pick('replDocs'),
     pageDocs: pick('pageDocs'),
+    weeklySave: pick('weeklySave') ?? null,
     liveFigures: pick('liveFigures'),
     ddCache: pick('ddCache') ?? new MemoryDdCacheStore(),
     changeLog: pick('changeLog'),

@@ -39,6 +39,8 @@ export interface TimerDeps extends AdsDeps {
   erpStock: Services['erpStock'];
   /** The page's own saved documents, read-only (core/db/page-docs.ts): what the timer `today` makes its lists from. */
   pageDocs: Services['pageDocs'];
+  /** The weekly store's documents, saved as the page saves them (core/db/weekly-save.ts): the timer `weeksave` alone. */
+  weeklySave: Services['weeklySave'];
   /** Ctrl-C on a by-hand run (HandIo.signal). Only waits that are safe to cut short use it (stopWait_): the live job's
    *  2-minute watch of Apps Script's caches (12-0). A tick's own waits never do. */
   stop?: AbortSignal;
@@ -64,6 +66,7 @@ export function timerDeps(s: Services, nm: Naming, o: { log?: TimerLog; now?: ()
     liveSnapshot: s.liveSnapshot,
     erpStock: s.erpStock,
     pageDocs: s.pageDocs,
+    weeklySave: s.weeklySave,
     ...(o.stop ? { stop: o.stop } : {}),
   };
 }
