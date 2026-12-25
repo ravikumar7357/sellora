@@ -210,7 +210,7 @@ function tdyLeftOut(K, c) {
   return [more, left > 0 ? `${tdyInt(left)} of ${tdyN(c.of, K.at || K.u)} left out${one ? '' : `, ${tdyInt(c.k)} of them`}: ${c.w}` : ''].filter(Boolean).join('. ');
 }
 // What an action's money is: of everything found, so it says so where the title counts fewer.
-const tdyMoneyL = (K, n, c) => (c && c.n > 0 && c.m < c.of && K.l ? `${K.l}, all ${tdyN(n, K.u)}` : K.l);
+const tdyMoneyL = (K, n, c) => (c && c.n > 0 && c.m < c.of && K.l && n > 1 ? `${K.l}, all ${tdyN(n, K.u)}` : K.l);
 
 /* ---------- the list as it is kept for everybody (history/adstoday) ----------
  * Only what the page's first look and the menu's count need: per action i its id, n its count, v its money, b the brands in it,
