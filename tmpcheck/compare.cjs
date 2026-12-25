@@ -7,7 +7,7 @@ const x_none = w => w === '[1000000000,1000000000 to -1,-1]';
 let same = 0, differ = 0, els = 0;
 for (const k of Object.keys(A.res)) {
   const a = A.res[k], b = B.res[k]; if (!b) { console.log('RESULT MISSING', k); differ++; continue; }
-  let px = 0, where = ''; if (a.png !== b.png) { const p = png(a.f), q = png(b.f); if (p.w !== q.w || p.h !== q.h) px = `size ${p.w}x${p.h} / ${q.w}x${q.h}`; else { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let y = 0; y < p.h; y++) for (let x = p.w >= 1100 ? 258 : 0; x < p.w; x++) { const i = (y * p.w + x) * p.ch; if (p.o[i] !== q.o[i] || p.o[i + 1] !== q.o[i + 1] || p.o[i + 2] !== q.o[i + 2]) { px++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } } where = `[${x0},${y0} to ${x1},${y1}]`; } }
+  let px = 0, where = ''; if (a.png !== b.png) { const p = png(a.f), q = png(b.f); if (p.w !== q.w || p.h !== q.h) px = `size ${p.w}x${p.h} / ${q.w}x${q.h}`; else { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let y = 0; y < p.h; y++) for (let x = p.w > 1200 ? 258 : p.w >= 1100 ? 100 : 0; x < p.w; x++) { const i = (y * p.w + x) * p.ch; if (p.o[i] !== q.o[i] || p.o[i + 1] !== q.o[i + 1] || p.o[i + 2] !== q.o[i + 2]) { px++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } } where = `[${x0},${y0} to ${x1},${y1}]`; } }
   const d = []; for (let i = 0; i < Math.max(a.fp.length, b.fp.length); i++) if (a.fp[i] !== b.fp[i]) d.push([a.fp[i], b.fp[i]]);
   els += a.fp.length;
   const pr = a.first.filter((x, i) => x !== b.first[i]).slice(0, 4).map((x) => x.slice(0, 160) + ' <> ' + (b.first.find(y => y.split(':')[0] === x.split(':')[0]) || '').slice(0, 160));

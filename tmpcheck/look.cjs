@@ -17,6 +17,7 @@ const FP = pane => `(() => { const root = document.getElementById('${pane}'), el
     await send('Page.navigate', { url: H.BASE + '/#' + hash }); await H.signedIn(); await H.theme(theme); };
   const keep = async (name, pane) => { await ev('document.fonts && document.fonts.ready.then(() => 1)'); await ev('window.scrollTo(0, 0)'); await sleep(700); let last = '', now = ''; for (let i = 0; i < 12; i++) { now = crypto.createHash('sha256').update(JSON.stringify(await ev(FP(pane)))).digest('hex'); if (now === last) break; last = now; await sleep(500); } const f = await H.shot(name, true); res[name] = { png: crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'), fp: await ev(FP(pane)), first: await ev('window.__first'), f }; };
   const has = () => ev(`[...document.querySelectorAll('#panePpcn .px-toolbar')].map(b => !!b.querySelector(':scope > .sx-dates') + '/' + b.classList.contains('has-dates')).join()`);
+  await send('Emulation.setScrollbarsHidden', { hidden: true });
   await load('trends');
   for (const [t, pane] of ADS_PAGES.concat([['camp', 'paneCamp'], ['budgets', 'paneBudgets']])) { await H.open(t); await until(`!document.querySelector('#${pane} .adl')`, 20000, t); await keep('page-' + t, pane); }
   // Product Performance in every shape of its bar
