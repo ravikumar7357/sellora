@@ -4807,14 +4807,15 @@ function staRlPlainRow(x, o, err) {
       <td class="sta-ev">${txt(x.why)}${err ? `<small class="sta-s">Shown plainly: ${txt(String((err && err.message) || err).slice(0, 120))}</small>` : ''}</td>
       <td style="color:var(--muted)">${txt(x.by)}</td><td>${chip}</td></tr>`;
 }
-// Downloaded more than 3 days ago and still not seen in Amazon's record.
-const staNotSeen = x => !!x && x.status === 'exported' && Date.now() - (x.exportedAt || 0) > 3 * 86400000;
+// Downloaded more than 3 days ago and still not seen in Amazon's record. (One ticked as done by hand is not seen until it is there: nothing was downloaded.)
+const staLate = x => Date.now() - (x.exportedAt || 0) > 3 * 86400000;
+const staNotSeen = x => !!x && x.status === 'exported' && (!!x.hand || staLate(x));
 // An item's status as a chip — the review list's, and PPC History's (the same words and colours on both).
 function staRlChip(x) {
   const age = Math.floor((Date.now() - (x.exportedAt || 0)) / 86400000);
   return x.status === 'review' ? staBadge('Waiting') : x.status === 'approved' ? staBadge('Approved', 'ok')
     : x.status === 'failed' ? staBadge('Apply failed', 'bad', x.err || '')
-    : x.status === 'exported' && x.hand ? (staNotSeen(x) ? staBadge(`Not seen at Amazon · ${age} days`, 'warn', `Marked as done by hand, but Amazon's record does not show it. Was it saved in Amazon? After ${STA_HAND_DAYS} days Sellora suggests it again.`)
+    : x.status === 'exported' && x.hand ? (staLate(x) ? staBadge(`Not seen at Amazon · ${age} days`, 'warn', `Marked as done by hand, but Amazon's record does not show it. Was it saved in Amazon? After ${STA_HAND_DAYS} days Sellora suggests it again.`)
       : staBadge('Done by hand · ' + staDay(x.exportedAt), 'info', 'Sellora looks for it in Amazon\'s record, which it reads every day'))
     : x.status === 'done' && x.said ? staBadge('Done by hand · ' + staDay(x.exportedAt), 'ok', 'Made before Amazon\'s record was last read, so the value there is the new one')
     : x.status === 'exported' ? (staNotSeen(x) ? staBadge(`Not seen at Amazon · ${age} days`, 'warn', 'Downloaded, but Amazon\'s record does not show it yet. Was the file uploaded? Download again, or cancel it.')

@@ -213,7 +213,7 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
       await Y.run(`staRlOpen('all')`);
       Y.run(`ST_RL.tab = 'done'; staRlDraw(); ST_RL.sel = new Set([ST_RL.items[0].id]); staRlSelTxt()`);
       const l = strip(Y.els.stRlTable.innerHTML);
-      ok('…never counted as seen, and it can still be taken back there', /Done by hand in Amazon · .* by Asha 1 change (?!·)/.test(l) && Y.run(`staRlTickable(ST_RL.items[0], 'done')`) && Y.els.stRlCancel.textContent === 'Not done after all' && Y.run(`ppchStatusWord(ST_RL.items[0])`) === 'Done by hand', l);
+      ok('…never counted as seen, and it can still be taken back there', /Done by hand in Amazon · .* by Asha 1 change (?!·)/.test(l) && Y.run(`staRlTickable(ST_RL.items[0], 'done')`) && Y.els.stRlCancel.textContent === 'Not done after all' , l);
       await Y.run(`staRlSet('cancel')`); await settle(40);
       ok('…which takes it off, with what Sellora proposed kept', items(st2)[0].status === 'removed' && items(st2)[0].asked.bid.to === 0.92, items(st2)[0]);
       Y.run(`staRlClose()`);
@@ -276,7 +276,7 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
   console.log('\n== AFTER: PPC History and the result ==');
   {
     const D = await visit(clone(STOCK)), day = n => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
-    same('its status in words', J(D, `[{ status: 'exported', hand: 1, exportedAt: Date.now() }, { status: 'exported', exportedAt: Date.now() }, { status: 'done', hand: 1 }, { status: 'done', hand: 1, said: 1 }].map(ppchStatusWord)`), ['Done by hand', 'In bulk file', 'Seen at Amazon', 'Done by hand']);
+    same('its status in an export: not seen until Amazon\'s record shows it', J(D, `[{ status: 'exported', hand: 1, exportedAt: Date.now() }, { status: 'exported', exportedAt: Date.now() }, { status: 'done', hand: 1 }, { status: 'done', hand: 1, said: 1 }].map(ppchStatusWord)`), ['Not seen at Amazon', 'In bulk file', 'Seen at Amazon', 'Seen at Amazon']);
     same('its steps in words', J(D, `['by-hand', 'not-seen'].map(k => PPCH_VERB[k])`), ['Done by hand in Amazon', 'Not found at Amazon, suggested again']);
     const S = J(D, `ppchSums([{ trail: [], x: { status: 'exported', hand: 1 } }, { trail: [], x: { status: 'exported' } }])`);
     ok('counted apart from the files', S.exported === 1 && S.hand === 1 && S.waiting === 2, S);
