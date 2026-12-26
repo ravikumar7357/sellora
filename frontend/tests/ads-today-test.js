@@ -557,6 +557,7 @@ if (require.main === module) (async () => {
     const X = await start({ store: st });
     press(X, 'tdyMain', '[data-tdyadd]', { tdyadd: 'oosSpend' }); await settle(40);
     ok('…never on a stock figure over a day old', /Nothing here can go in the bulk file right now/.test(strip(X.els.tdyDlg.innerHTML)) && /was read over 24 hours ago/.test(strip(X.els.tdyDlg.innerHTML)), strip(X.els.tdyDlg.innerHTML).slice(0, 500));
+    ok('…and then it does not say to use a button that is shut', !/Use Add to bulk file/.test(strip(X.els.tdyDlg.innerHTML)) && /Add 0 to bulk file/.test(strip(X.els.tdyDlg.innerHTML)), strip(X.els.tdyDlg.innerHTML).slice(-500));
     const mixed = clone(STOCK); mixed['stock/SP'].rsv = undefined; delete mixed['stock/SP'].rsv;
     const Y = await start({ store: mixed });
     press(Y, 'tdyMain', '[data-tdyadd]', { tdyadd: 'oosSpend' }); await settle(40);

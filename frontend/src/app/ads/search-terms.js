@@ -638,7 +638,7 @@ async function ensureSt() {
 // the stock and weekly sales, the review list and the lists. Concurrent callers share one load.
 let STA_LOADING = null;
 function staLoad() {
-  if (ST.loaded && ST.extra) return Promise.resolve();
+  if (ST.loaded && ST.extra) { staPfLoad(); return Promise.resolve(); }      // (a page opened again, "Try again" too: portfolios that could not be read are asked for once more)
   if (!STA_LOADING) STA_LOADING = staLoad_().finally(() => { STA_LOADING = null; });
   return STA_LOADING;
 }
@@ -5281,7 +5281,7 @@ async function staPfRead(n) {
 function staPfDraw() {
   const open = id => $(id) && !$(id).classList.contains('hide');
   if (typeof TDY !== 'undefined' && TDY.N && ['pause', 'oosSpend'].some(k => TDY.N.by.has(k))) tdyAfterChange();
-  if (open('paneInvguard') && typeof renderInvGuard === 'function' && IG.loaded) adsKit(() => { IG_M = null; renderInvGuard(); });
+  if (open('paneInvguard') && typeof renderInvGuard === 'function' && (IG.loaded || IG_M) && !IG.loading) adsKit(() => { IG_M = null; renderInvGuard(); });
   if (open('stRl') && ST_RL.where) staRlDraw();
 }
 window.addEventListener('sellora-cache', e => { if (e.detail && STA_PF.includes(e.detail.name) && (ST.pf || STA_PF_AT)) { e.detail.handled = true; staPfLoad(true); } });

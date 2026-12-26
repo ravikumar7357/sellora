@@ -158,6 +158,12 @@ const base = (cid, state) => ({ 'Product': 'Sponsored Products', 'Entity': 'Camp
     X.run('ST.pf = null; STA_PF_AT = 0; ASKED = []; baCall = async q => { ASKED.push(q.cache); return { ok: true, data: KEEP }; }');
     await X.run(`staRlOpen('all')`); await settle(40);
     same('the review list opened from a page that reads less (Dayparting): they are read then, and it is drawn again', [J(X, 'ASKED').includes('adPortfolios'), /not read yet/.test(list())], [true, false]);
+    // a part of the page could not be read (its line offers "Try again"): the portfolios that come in later are drawn all the same
+    same('Inventory Guard with a part unread: its card says nothing of them any more once they are in', J(X, `(() => { ST.pf = null; IG_M = null; renderInvGuard(); IG.loaded = false; const M = IG_M; ST.pf = KEEP; staPfDraw(); const seen = IG_M !== M; IG.loaded = true; return seen; })()`), true);
+    X.run('ST.pf = null; STA_PF_AT = 0; ASKED = []; ST.loaded = true; ST.extra = {};');
+    await X.run('staLoad()'); await settle(20);
+    ok('a page opened again, "Try again" too, asks once more for portfolios that could not be read', J(X, 'ASKED').includes('adPortfolios'), J(X, 'ASKED'));
+    same('…and not when they are good', await X.run('ASKED = []; ST.pf = { d: { SP: KEEP.d.SP, CPC: KEEP.d.SP } }; STA_PF_AT = 0; staLoad()').then(() => J(X, 'ASKED')), []);
     X.run('ST.pf = null; igDemoSet(true)');
     ok('the demo\'s made-up campaigns get no such reason', J(X, `(() => { IG_M = null; renderInvGuard(); const c = IG_M.cards.camp[0]; return c ? [igChange({ card: 'camp', r: c.rows[0], p: null }).bulkSkip, /Not in the bulk file/.test(igItemHtml('camp', c, IG_M, false))] : ['', false]; })()`).join() === ',false');
   }
