@@ -190,7 +190,10 @@ function igModel(S, b) {
   });
   // --- the cards: one product in ONE card (this order); campaign safety is per campaign ---
   const cards = Object.fromEntries(IG_CARDS.map(([k]) => [k, []]));
-  const openKeys = new Set(S.rl.filter(x => ['review', 'approved', 'exported', 'applying'].includes(x.status)).map(x => x.key));
+  // on the review list already, or a bid changed lately (left alone for as long as Search Term Analysis leaves one): key → why it is not ticked
+  const openKeys = new Map(S.rl.filter(x => ['done', 'applied'].includes(x.status) && x.stock && x.stock.bid && Date.now() - (x.doneAt || x.appliedAt || 0) < STA.COOLDOWN * 864e5)
+    .map(x => [x.key, `Bid changed ${staDay(x.doneAt || x.appliedAt)}, wait ${STA.COOLDOWN} days`])
+    .concat(S.rl.filter(x => ['review', 'approved', 'exported', 'applying'].includes(x.status)).map(x => [x.key, 'Already in the review list'])));
   const paused = igStockPauses(S, b);
   const L = set.low, W = set.watch;
   const coverOf = (n, p) => (p.v > 0 ? n / p.v : n > 0 ? Infinity : 0);
@@ -307,7 +310,7 @@ function igBidRows(p, E, ch, agAsins, openKeys, b) {
     const to = Math.max(0.02, Math.round(from * (1 + ch) * 100) / 100);
     const [ag, text, mt] = k.split('|');
     out.push({ act: 'bid', asin: p.asin, cid: h.cid, ag: h.ag, cn: (E.cp[h.cid] || [h.cid])[0], agn: g ? g[1] : h.ag, kw: text, mt: kind === 'kw' ? mt : '', bid: { from, to, id: h.id, kind },
-      key: `stk:bid:${h.id}`, tick: !(openKeys && openKeys.has(`stk:bid:${h.id}`)), note: openKeys && openKeys.has(`stk:bid:${h.id}`) ? 'Already in the review list' : '' });
+      key: `stk:bid:${h.id}`, tick: !(openKeys && openKeys.has(`stk:bid:${h.id}`)), note: (openKeys && openKeys.get(`stk:bid:${h.id}`)) || '' });
   });
   each(E.kw, 'kw');
   each(E.tg, 'tg');
@@ -415,6 +418,13 @@ function igBulkRow(x) {
   }
   return { skip: 'A product ad needs its Ad ID in Amazon\'s bulk sheet, which Sellora\'s record does not hold yet: Apply, or pause it in Campaign Manager.' };
 }
+// The reverse of a stock item as bulk rows (Search Term Analysis's staUndoRow hands kind 'stock' here): the other state, the bid it had, a new campaign paused.
+function igUndoRow(x, E) {
+  const s = x.stock || {}, back = { 'pause-ad': 'enable-ad', 'enable-ad': 'pause-ad', 'pause-cp': 'enable-cp', 'enable-cp': 'pause-cp' }[s.act], as = o => igBulkRow(Object.assign({}, x, { stock: Object.assign({}, s, o) }));
+  if (s.create) return lnfUndoRows({ launch: { camps: [{ n: s.create.name }] } }, E);
+  if (s.bid) return s.bid.from > 0 ? as({ bid: Object.assign({}, s.bid, { to: s.bid.from }) }) : { skip: 'the old bid is not on record' };
+  return back ? as({ act: back }) : { skip: 'no undo for this kind' };
+}
 // The ticked rows, as { card, r, p }: of the recommendations the filters show (k: one card; id: one recommendation of it).
 function igTicked(k, id) {
   const out = [];
@@ -446,17 +456,16 @@ async function igApply(list, dry) {
   if (IG.demo) return { msg: igDemoRefuse('Apply to Amazon'), results: [] };
   return pkApplyItems(list.map(o => igItem(IG.brand, o.r, o.p, o.card, 'approved')), dry);
 }
-// The bulk file for the ticked rows — works today, with no switch (one file per brand, Search Term Analysis's writer).
+// The bulk file for the ticked rows — works today, with no switch (one file per brand, Search Term Analysis's writer). What goes in it is kept in the review list as
+// downloaded (staFileNow, 26 Dec 2026), so those rows are "already in the review list" from then on: a tick made by hand goes too.
 async function igBulk(list) {
   if (IG.demo) return igDemoRefuse('The bulk file');
-  const pairs = [], skips = [];
-  list.forEach(o => {
-    const x = igItem(IG.brand, o.r, o.p, o.card, 'review'), b = igBulkRow(x);
-    if (b.skip) skips.push(`${o.r.sku || o.r.cn}: ${b.skip}`);
-    else (b.rows || [b.row]).forEach(row => pairs.push({ x, row }));
-  });
-  if (pairs.length) await staBulkFiles(pairs, 'stock');
-  return `${pairs.length} row${pairs.length === 1 ? '' : 's'} in the bulk file${skips.length ? ` · ${skips.length} left out (${skips.slice(0, 2).join('; ')}${skips.length > 2 ? '…' : ''})` : ''}.`;
+  IG.msg = 'Saving…';
+  igActBar();
+  const msg = await staFileNow(list.map(o => igItem(IG.brand, o.r, o.p, o.card, 'review')), 'stock');
+  IG.msg = '';
+  list.forEach(o => { if (staRlOpenFor(x => x.key === o.r.key)) delete IG.ticks[o.r.key]; });
+  return msg;
 }
 
 /* ---------- loading: each store through its own page's loader ---------- */
@@ -1093,6 +1102,7 @@ function igDrawerOpen(asin) {
   const S = igSources(), b = IG.brand, M = IG_M;
   // Demo data: Where it runs reads the demo's own product ads and campaign record (the caches hold the real account's)
   const src = S.demo ? { pack: (S.ag || {})[b] || null, ent: S.ent(b) } : {};
+  IG.sel = asin;       // (drawn again with the page: a change that was sent is not offered twice)
   if (String(asin).startsWith('cp:')) {
     const cid = asin.slice(3), c = M.cards.camp.find(x => x.cid === cid);
     if (!c) return;
@@ -1106,7 +1116,6 @@ function igDrawerOpen(asin) {
   }
   const p = M.products.find(x => x.asin === asin);
   if (!p) return;
-  IG.sel = asin;
   const days = [];
   for (let i = 60; i >= 1; i--) { const d = sdShift(S.today, -i), x = S.day(asin, d); days.push({ d, u: x ? x.u || 0 : null }); }
   const mx = Math.max(1, ...days.map(x => x.u || 0));

@@ -626,6 +626,12 @@ do · $981 at stake", with its count beside its name.
   there, and PPC History compares the 14 days before with the 14 after. Not in the record 7 days later: it is off again by itself and
   suggested again. Product ads to pause or turn on are listed there too, which Amazon's file cannot do. The review list has the same for
   changes that wait there ("Done by hand"). `search-terms.js`, DONE BY HAND; tests: `tests/ads-done-by-hand-test.js`.
+- **A file made at once** (26 Dec 2026: "Add to bulk file" in the details of a row, "Download bulk file" on Inventory Guard) is a record too:
+  its changes are first saved in the same shared review list (`adsActions`, no new table or rule) as downloaded, with the person and the time,
+  and then the file comes. So they stand under Downloaded and done with "Download again" and "Undo this file", in PPC History, and are
+  marked done when Amazon's data shows them, like every other bulk file. Not saved: no file, and the page says why. A change that is on the
+  list already is moved on, never written twice. Nothing in the file itself changed. `search-terms.js`, A FILE MADE AT ONCE; tests:
+  `tests/ads-file-record-test.js`, `tests/sellora-ads-file-record-chrome-test.js`.
 - **Postpone** (7 days) and **Remove** (until there is something new) are one file, `src/app/ads/ads-marks.js`, for Today, Search Term
   Analysis and Inventory Guard. Kept in `history/adsmarks`, so everybody sees the same and no new permission was needed. They take
   a suggestion off a list, never out of a figure. A suggestion put away on one of those pages leaves its action on Today too.
