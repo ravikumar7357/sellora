@@ -23,7 +23,7 @@ const J = JSON.stringify;
 // An hourly upload of 30 days for Ridhi: a poor hour at night, good ones in the evening.
 const HOURS = [];
 for (let i = 29; i >= 0; i--) for (let h = 0; h < 24; h++) HOURS.push(Object.assign({ d: add(YEST, -i), h, cid: 'c1', cn: 'SP - Runner - Broad', i: 300 }, h === 3 ? { c: 12, sp: 9, s: 0, o: 0, u: 0 } : h === 20 ? { c: 10, sp: 3, s: 90, o: 4, u: 4 } : { c: 10, sp: 5, s: 40, o: 1, u: 1 }));
-const STORE = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 50, 'MAT-01': 4000 }, n: 3, at: new Date().toISOString() }, 'stock/CPC': { m: { 'CPC-NAVY-18': 0, 'CPC-OLIVE-18': 20 }, n: 2, at: new Date().toISOString() },
+const STORE = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 50, 'MAT-01': 4000 }, rsv: { 'RUN-01': [0, 0], 'NAP-01': [0, 0], 'MAT-01': [0, 0] }, n: 3, at: new Date().toISOString() }, 'stock/CPC': { m: { 'CPC-NAVY-18': 0, 'CPC-OLIVE-18': 20 }, rsv: { 'CPC-NAVY-18': [0, 0], 'CPC-OLIVE-18': [0, 0] }, n: 2, at: new Date().toISOString() },
   'adsSettings/SP': { fallbackTgt: 18, fallbackBe: 40, brandTerms: ['ridhi'] }, 'adsSettings/CPC': { fallbackTgt: 18, fallbackBe: 40 },
   'adsHourly/SP_0': { brand: 'SP', n: 0, of: 1, uploadedAt: Date.now() - 36e5, trail: [], meta: {}, rows: HOURS } };
 

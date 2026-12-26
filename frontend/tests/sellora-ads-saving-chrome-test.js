@@ -40,7 +40,7 @@ let H = null;
   const slow = ms => ev(`(() => { window.__FB.saveWait = ${ms}; window.__FB.wait = ${ms}; return 1; })()`);
   // the connection drops: a save is refused as the database's own library does it
   const drop = on => ev(`(() => { const S = window.__FB.STORE; S.__set = S.__set || S.set; S.set = ${on ? `() => { throw Object.assign(new Error('Failed to get document because the client is offline.'), { code: 'unavailable' }); }` : 'S.__set'}; return 1; })()`);
-  const saved = re => ev(`[...window.__FB.STORE].filter(([k]) => k.startsWith('adsActions/')).filter(([, v]) => ${re || '() => true'}(v)).length`);
+  const saved = re => ev(`[...window.__FB.STORE].filter(([k]) => k.startsWith("adsActions/")).filter(([, v]) => (${re || "() => true"})(v)).length`);
   const tap = async p => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 }); };
   const look = sel => ev(`(() => { const b = document.querySelector(${J(sel)}); if (!b) return null; const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), off: b.disabled, w: Math.round(r.width), x: Math.round(r.left), o: Number(getComputedStyle(b).opacity) }; })()`);
   // Press it, look at it while the save is on its way (its words, readable), press the same place again, wait for the end. → what was seen
