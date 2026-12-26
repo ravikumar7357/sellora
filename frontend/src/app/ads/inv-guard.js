@@ -28,8 +28,7 @@
  *   settings   Lists & settings (adsSettings/{brand}, staSet(b).ig, IG_DEF).
  * FRESHNESS: each source's time is in the "data as of" bar; stock older than 24 h, or a source missing, and the cards that need
  * it say so and offer no action. Missing is never zero.
- * NOTHING REACHES AMAZON unless Search Term Analysis's Apply switches allow it (config/adsApply on + the person's adsApply
- * right): the same staApplyCfg / staApplyOn / adsPost, dry run first, every call with expect and undo, every change a review
+ * NOTHING REACHES AMAZON unless the lock on Apply is open (search-terms.js staApplySteps: every step of it): the same staApplyCfg / staApplyOn / adsPost, dry run first, every call with expect and undo, every change a review
  * item (kind 'stock', reason 'stock') with its trail in PPC History. Search Term Analysis's own Apply and Download take these
  * items too (staApiCall / staBulkRow hand kind 'stock' to igApiCall / igBulkRow). Demo data like Dayparting's: made-up stores,
  * nothing saved, sent or applied.
@@ -50,7 +49,7 @@ const IG_CARDS = [
 const IG_CT = { ad: 'application/vnd.spProductAd.v3+json', cp: 'application/vnd.spCampaign.v3+json', ag: 'application/vnd.spAdGroup.v3+json' };
 // f: the filter row (IG_F_DEF); shown: recommendations shown per card; open: the change lists opened; touched: the person ticked
 // or unticked something (the selection bar shows only then — the default ticks live on each recommendation's own buttons).
-const IG = { brand: 'ALL', q: '', box: '', sort: { k: 'cover', dir: 1 }, ticks: {}, sel: '', fday: -1, msg: '', demo: false, loaded: false, loading: null, err: '',
+const IG = { brand: 'ALL', q: '', box: '', sort: { k: 'cover', dir: 1 }, ticks: {}, sel: '', fday: -1, msg: '', demo: false, loaded: false, loading: null, bad: [],
   f: { ads: '', cover: '', cmin: '', cmax: '', sell: '', act: true, deal: false, sort: 'out', parent: '' }, shown: {}, open: {}, list: '', sub: {}, touched: false };
 let IG_M = null;   // the model of the last draw
 
@@ -449,9 +448,21 @@ function igTicked(k, id) {
 // Send to review: one item per ticked row (the review list and PPC History take them as every other item).
 async function igSend(list) {
   if (IG.demo) return igDemoRefuse('Send to review');
-  let n = 0;
-  for (const o of list) { await staRlSave(igItem(IG.brand, o.r, o.p, o.card, 'review')); n++; }
-  return `${n} change${n === 1 ? '' : 's'} sent to the review list (reason: stock).`;
+  return Object.assign(await staRlAdd(list.map(o => igItem(IG.brand, o.r, o.p, o.card, 'review')), ' (reason: stock)'), { view: 'invguard' });
+}
+// "Send to review" of the bar over every ticked change: "Saving…" on it until they are in, one send at a time. What it did, with its Undo, is said at the foot of
+// the screen, as for the button of one recommendation; a save that failed is said on the bar.
+async function igReview(btn, list) {
+  if (IG.saving) return;
+  IG.saving = true;
+  const saved = staSaving(btn);
+  let r = '';
+  IG.msg = '';
+  try { r = await igSend(list || igTicked()); } catch (e) { IG.msg = 'Could not send to review: ' + saveErrWhy(e) + '.'; }
+  IG.saving = false;
+  saved();
+  renderInvGuard();
+  if (r) pkSaySent(r, () => { IG_M = null; renderInvGuard(); });
 }
 /**
  * Apply the ticked rows at Amazon through the page kit's shared path (core/page-kit.js pkApplyItems, the Search Term Analysis
@@ -491,10 +502,11 @@ function ensureInvGuard() {
   }
   if (!IG.loading && !IG.loaded) {
     IG.step = 0;
+    IG.bad = [];                      // what a step below could not read: said on the page (igUnread)
     IG.loading = (async () => {
       renderInvGuard();
       const step = async (f, what) => {
-        try { await f(); } catch (e) { IG.err = (IG.err ? IG.err + '; ' : '') + what + ': ' + ((e && e.message) || e); }
+        try { await f(); } catch (e) { IG.bad.push([what, e]); }
         IG.step++;
         if (adsKit(() => adsLoadShown('invguard'))) igLoadScreen();
       };
@@ -503,29 +515,63 @@ function ensureInvGuard() {
        * early: Search Term Analysis's load before the stock (both read the weekly store: the stock keeps the one it always had), and the
        * Overview's (its own page may be folding the night into it at that moment). */
       const ahead = f => { const p = Promise.resolve().then(f); p.catch(() => { /* said at its step */ }); return p; };
+      // What an earlier opening could not read is asked for again: these stores keep their answer, the failed one too.
+      const lost = !!D_UNREAD;
+      adsKit(() => pkReadAgain());
       const t0 = Date.now(), listToo = !ST.extra;       // listToo: Search Term Analysis's load is going to read the review list itself
       const deals = ahead(async () => { if (!Object.keys(D_PLAN || {}).length && !Object.keys(D_EVENTS || {}).length) await loadDeals(); });
       const age = ahead(async () => { if ((ME.admin || (ME.tabs || []).includes('age')) && !(AGE.SP && AGE.SP.rows)) await loadAgeCache(); });
-      await step(async () => { if (!H_LOADED) await loadHealthCache(); }, 'Listing Health');
-      await step(() => viLoad(), 'stock');
+      await step(async () => { if (!H_LOADED) await loadHealthCache(); }, 'the products of Listing Health');
+      await step(() => viLoad(!!(VI.data && VI.data.noStock)), 'the stock');
       const terms = ahead(() => staLoad());
       // (W_READING: another page is reading the store at this moment. Waited for: it was used half read)
-      await step(async () => { if (W_READING || (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length)) await loadWeekly(); }, 'PPC & Organic');
-      await step(async () => { if (!W_BUSY && Date.now() - W_NIGHT_RUN > 600000) await wNightly(); }, 'daily units');
-      await step(() => terms, 'Search Term Analysis');
+      await step(async () => { if (W_READING || (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length)) await loadWeekly(); }, 'the weekly figures');
+      await step(async () => { if (!W_BUSY && Date.now() - W_NIGHT_RUN > 600000) await wNightly(); }, 'the units sold by day');
+      await step(() => terms, 'the ads of Search Term Analysis');
       // (these two not a second time when that load has just read them; one it could not read is tried again)
       await step(async () => { if (!listToo || ST_RL.where !== 'fs') await staRlLoad(); }, 'the review list');
       await step(async () => { if (STS.where !== 'fs' || (STS.at || 0) < t0) await staSetFresh(); }, 'Lists & settings');
       await step(async () => { if (!TREND.at && !Object.keys(TREND.d.SP || {}).length) await loadTrends(); }, 'the Overview');
-      await step(() => deals, 'the Deal Calendar');
+      await step(async () => { await deals; if (lost && D_UNREAD) await loadDeals(); }, 'the Deal Calendar');
       await step(() => age, 'Inventory Age');
       IG.loaded = true;
-    })().finally(() => { IG.loading = null; renderInvGuard(); });
+    })().finally(() => {
+      IG.loading = null;
+      if (igUnread().length) IG.loaded = false;      // (asked for again at the next opening, too)
+      renderInvGuard();
+    });
   }
   renderInvGuard();
 }
 
 /* ---------- drawing ---------- */
+/* WHAT THIS PAGE COULD NOT READ (26 Dec 2026), in one line over the lists, with the reason and "Try again". Each load kept its failure to itself, so the lists
+ * were drawn from what was left and nothing said that a part was missing. [{ what, why }]; a person without the right to a part is told nothing, as before. */
+function igUnread() {
+  const why = e => adsKit(() => pkUnreadWhy(e)) || '', L = (IG.bad || []).map(([what, e]) => ({ what, why: why(e) }));
+  L.push(...(adsKit(() => pkListsBad(true)) || []));
+  const no = (VI.data && VI.data.noStock) || {}, gone = (IG.brand === 'ALL' ? IG_BRANDS : [IG.brand]).filter(x => no[x]);
+  if (gone.length) L.push({ what: 'the stock' + (IG.brand === 'ALL' && gone.length === 1 ? ' of ' + staBrandName(gone[0]) : ''), why: why(no[gone[0]]) });
+  const rep = STA_CORE.map(x => x[0]).concat('adEntities').map(n => ST.src[n]).find(x => x && x.err && !x.ok && !x.off);      // (its load keeps a failure to itself)
+  if (rep) L.push({ what: 'the ad reports', why: why(rep.err) });
+  L.push({ what: 'the weekly figures', why: W_UNREAD ? W_UNREAD_WHY : '' });
+  L.push(...W_NIGHT_BAD);
+  if (ST_RL.where === 'local' && ST_RL.err) L.push({ what: 'the review list', why: why(ST_RL.err) });
+  if (STS.where === 'local' && STS.err) L.push({ what: 'Lists & settings', why: why(STS.err) });
+  L.push({ what: 'the Overview\'s figures', why: typeof tHave === 'function' && !tHave() ? T_STORE_ERR : '' }, { what: 'the Deal Calendar', why: D_UNREAD });
+  return L.filter(x => x.why);
+}
+function igUnreadHtml() {
+  const L = IG.demo || IG.loading ? [] : igUnread(), say = L.length ? pkUnread(L) : '', aloud = pkAloud('invguard', say);
+  return say ? `<div class="sta-msg ig-unread"${aloud}><span class="sta-bad">${staEsc(say)}</span> The lists below are made without it. ${pkRetryBtn('invguard', igAgain)}</div>` : '';
+}
+async function igAgain() {
+  if (W_UNREAD || W_NIGHT_BAD.length) W_NIGHT_RUN = 0;
+  if (W_UNREAD) await loadWeekly();
+  IG.loaded = false;
+  ensureInvGuard();
+  await IG.loading;
+}
 function renderInvGuard() {
   if (!$('paneInvguard') || $('paneInvguard').classList.contains('hide')) return;
   const S = igSources(), b = IG.brand;
@@ -544,10 +590,10 @@ function renderInvGuard() {
   if (b === 'ALL') { igRenderBoth(S); return; }
   const M = IG_M = igModel(S, b);
   $('igAsOf').innerHTML = igAsOfHtml(S, M);
-  if (!S.stock[b]) { $('igFilters').innerHTML = ''; $('igMain').innerHTML = igEmptyHtml(S); igActBar(); return; }
+  if (!S.stock[b]) { $('igFilters').innerHTML = ''; $('igMain').innerHTML = igNoStockHtml() || igUnreadHtml() + igEmptyHtml(S); igActBar(); return; }
   $('igFilters').innerHTML = igFiltersHtml(M);
   const now = igNow(M), alone = igTableFirst();
-  $('igMain').innerHTML = igFirstHtml(M, now, igCardsHtml(M, now) + (alone ? igTableHtml(M, S) : ''))
+  $('igMain').innerHTML = igUnreadHtml() + igFirstHtml(M, now, igCardsHtml(M, now) + (alone ? igTableHtml(M, S) : ''))
     + igMoreHtml(M, now) + igForecastFold(igForecastHtml(M)) + (alone ? '' : igProductsFold(M, igTableHtml(M, S))) + igLostHtml(M);
   if (igTableSeen()) igTableKit([['igTable', 'igCols']]);
   igActBar();
@@ -563,7 +609,7 @@ function igRenderBoth(S) {
   const by = {};
   IG_BRANDS.forEach(x => {
     IG.brand = x;
-    if (!S.stock[x]) { asof.push(igAsOfHtml(S, null)); by[x] = { empty: igEmptyHtml(S) }; return; }
+    if (!S.stock[x]) { asof.push(igAsOfHtml(S, null)); by[x] = { empty: igNoStockHtml() || igEmptyHtml(S) }; return; }
     const M = IG_M = igModel(S, x);
     Ms.push(M);
     asof.push(igAsOfHtml(S, M));
@@ -587,7 +633,8 @@ function igRenderBoth(S) {
   $('igAsOf').innerHTML = asof.join('');
   $('igFilters').innerHTML = IG_M ? igFiltersHtml(IG_M) : '';
   const both = o => IG_BRANDS.map(x => sec(x, o[x])).join('');
-  $('igMain').innerHTML = '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
+  const lost = all ? '' : igNoStockHtml();
+  $('igMain').innerHTML = lost || igUnreadHtml() + '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
     + 'Each brand\'s ads change in its own account: a button, a tick or a product\'s details opens that brand.</div>'
     + (all ? igFirstHtml(all, now, IG_BRANDS.map(x => sec(x, by[x].empty || cards[x])).join('')) + igMoreHtml(all, now) + igForecastFold(both(fc)) + (alone ? '' : igProductsFold(all, both(tb)))
       + Ms.map(M => igLostHtml(M)).join('') : IG_BRANDS.map(x => sec(x, by[x].empty)).join(''));
@@ -718,6 +765,11 @@ function igTrend7(T, b, today) {
   let spend = 0, sales = 0, n = 0;
   for (let i = 1; i <= 7; i++) { const v = d[sdShift(today, -i)]; if (v) { spend += v[T_I.spend] || 0; sales += v[T_I.adSales] || 0; n++; } }
   return n ? { spend: Math.round(spend * 100) / 100, sales: Math.round(sales * 100) / 100, n } : null;
+}
+// The stock could not be read: that, not "No stock is saved".
+function igNoStockHtml() {
+  const x = IG.demo ? null : igUnread().find(u => u.what === 'the stock');
+  return x ? pkError({ title: 'Could not load the stock', why: x.why + '.', retry: pkRetry('invguard', igAgain) }) : '';
 }
 function igEmptyHtml(S) {
   const can = ME.admin || ['health', 'age'].some(t => (ME.tabs || []).includes(t));
@@ -852,7 +904,7 @@ const igSortVal = {
 // The ticked, actionable rows of one card item.
 const igOn = r => (IG.ticks[r.key] !== undefined ? IG.ticks[r.key] : r.tick);
 const igLive = c => c.rows.filter(r => !r.blocked && igOn(r));
-/* POSTPONE AND REMOVE (23 Dec 2026, ads/ads-marks.js): each recommendation can be put away for 7 days or for good, per product and card
+/* POSTPONE AND REMOVE (23 Dec 2026, ads/ads-marks.js): each recommendation can be put away until a day or for good, per product and card
  * (a product removed as "out of stock" still comes up when it is overstocked). It leaves the card, and the changes ticked on it
  * leave the page's bars and file; the boxes and the table still count it. The Today page reads the same marks. */
 const igMarkKey = (k, c) => `${c.b}|${c.p ? c.p.asin : 'cp:' + c.cid}|${k}`;
@@ -863,11 +915,11 @@ function igMarkBtns(k, c) {
   if (m) return `<div class="mk-btns">${mkTxtHtml(m, 'small')}<button type="button" class="mk-btn" data-igmark="undo" data-id="${id}">Undo</button></div>`;
   return mkBtnsHtml(act => `data-igmark="${act}" data-id="${id}"`);
 }
-function igMark(id, act) {
+function igMark(id, act, from) {
   const [k, b, x] = id.split('|'), c = ((IG_M && IG_M.cards[k]) || []).find(y => y.b === b && String(y.p ? y.p.asin : y.cid) === x);
   if (!c) return;
   if (act === 'undo') { mkUndo([mkId('ig', igMarkKey(k, c))]); return; }
-  mkPut(act, [{ page: 'ig', key: igMarkKey(k, c), brand: c.b, label: `${c.p ? c.p.skus[0] || c.p.asin : c.cn} · ${(IG_CARDS.find(y => y[0] === k) || [])[1]}` }]);
+  mkAsk(act, [{ page: 'ig', key: igMarkKey(k, c), brand: c.b, label: `${c.p ? c.p.skus[0] || c.p.asin : c.cn} · ${(IG_CARDS.find(y => y[0] === k) || [])[1]}` }], { from });
 }
 mkOn(() => { if ($('paneInvguard') && !$('paneInvguard').classList.contains('hide')) renderInvGuard(); });
 // The cards after the filters: { key: { items (actionable, sorted), idle (nothing to do / blocked), off (postponed or removed), block } }.
@@ -1083,9 +1135,10 @@ function igActBar() {
   const list = IG.brand === 'ALL' ? [] : igTicked(), el = $('igSel'), left = staApplySteps().filter(s => !s.ok);
   el.classList.toggle('hide', !(IG.touched && list.length) && !IG.msg);
   el.innerHTML = `<span><b>${staInt(list.length)} ticked</b> <small>in what the filters show</small></span>${IG.msg ? `<span class="rbq-why">${staEsc(IG.msg)}</span><button type="button" class="sta-linkbtn" data-igmsgx="1">OK</button>` : ''}`
-    + `<button type="button" data-igact="apply"${list.length && !left.length ? '' : ' disabled'} title="${staEsc(left.length ? 'Locked — waiting for: ' + left.map(s => s.t + ' (' + s.who + ')').join('; ') : 'Dry run first, then for real, with an undo')}">${left.length ? '🔒 ' : ''}Apply…</button>`
+    + (left.length ? adsKit(() => pkLockBtn(`data-igact="apply" title="${staEsc('Locked — waiting for: ' + left.map(s => s.t + ' (' + s.who + ')').join('; '))}"`))
+      : `<button type="button" data-igact="apply"${list.length ? '' : ' disabled'} title="Dry run first, then for real, with an undo">Apply…</button>`)
     + `<button type="button" class="ghost" data-igact="review"${list.length ? '' : ' disabled'}>Send to review</button><button type="button" class="ghost" data-igact="bulk"${list.length ? '' : ' disabled'}>Download bulk file</button>`
-    + (left.length ? `<small class="ig-locked">${adsKit(() => pkLockWhy(left))}<span class="pk-lsteps"> Apply locked: ${left.map(s => staEsc(s.s)).join(', ')}</span></small>` : '');
+    + (left.length ? adsKit(() => pkLockNote(left, undefined, `Apply locked: ${left.map(s => staEsc(s.s)).join(', ')}`)) : '');
 }
 // The confirm dialog: every change listed, the stock's age for any pause, the dry run first.
 function igConfirmOpen(only) {
@@ -1225,7 +1278,7 @@ function igWire() {
   pane.addEventListener('click', async e => {
     if (e.target.closest('a.pk-asin,[data-pkcopy]')) return;   // the ASIN opens Amazon, the copy button copies: no drawer
     const mk = e.target.closest('[data-igmark]');
-    if (mk) { igMark(mk.dataset.id, mk.dataset.igmark); return; }   // Postpone / Remove / Undo: with both brands on screen too
+    if (mk) { igMark(mk.dataset.id, mk.dataset.igmark, mk); return; }   // Postpone / Remove / Undo: with both brands on screen too
     if (igBothRoute(e)) return;
     // the product table's pages (past 25 products)
     const pg = e.target.closest('[data-igpgt] [data-pkpg]');
@@ -1240,7 +1293,7 @@ function igWire() {
       const list = d.igdo ? igTicked(d.igk, d.igid) : igTicked(d.igk), what = d.igdo || d.igcdo;
       if (!list.length) return;
       if (what === 'apply') igConfirmOpen(list);
-      else { IG.msg = what === 'review' ? await igSend(list) : await igBulk(list); renderInvGuard(); }
+      else if (what === 'review') await igReview(t, list); else { IG.msg = await igBulk(list); renderInvGuard(); }
       return;
     }
     if (d.igmore) { IG.shown[d.igmore] = (IG.shown[d.igmore] || IG_PAGE) + IG_PAGE; renderInvGuard(); return; }
@@ -1269,7 +1322,7 @@ function igWire() {
       showTab(d.iggo);
     }
     else if (d.igact === 'apply') igConfirmOpen();
-    else if (d.igact === 'review') { IG.msg = await igSend(igTicked()); renderInvGuard(); }
+    else if (d.igact === 'review') await igReview(t);
     else if (d.igact === 'bulk') { IG.msg = await igBulk(igTicked()); renderInvGuard(); }
   });
   pane.addEventListener('change', e => {
@@ -1328,7 +1381,7 @@ function igLegendHtml() {
     ['The data — every number from a store another page uses', 'Stock: the Forecast\'s read of the saved stock: fulfillable and inbound per SKU, with its time. FC transfer: Amazon\'s reserved units minus those kept for customer orders, when the stock was read from Amazon\'s FBA inventory; when it is not stored, shown "—", and the cards that need it offer no action. Units, sales, ad spend and ad sales per ASIN: Product Performance\'s own sums (over the nightly per-day caches; 45 days kept). Product ads, their state and 30-day impressions: Search Term Analysis\'s ad-group store (Amazon\'s advertised-product report). Campaigns, bids: the ads entities. Brand 7-day totals: the Overview. Old stock: Inventory Age. Deals: the Deal Calendar. The join SKU ↔ ASIN: Listing Health\'s snapshot, then Amazon\'s own ASIN in the stock report for the SKUs it does not list; rows that do not join are listed, never guessed.'],
     ['The numbers', `Velocity = units in the ${s.win}-day window ÷ its days (Sellora keeps no daily stock history, so days at 0 stock cannot be taken out). Cover = (fulfillable + FC transfer) ÷ velocity; with inbound (shipped + receiving) too. Runs out = today + cover. Spend at risk = the 7-day ad spend ÷ 7 × the days out of stock in the next 7.`],
     ['The cards', `Out of stock & advertised: fulfillable 0, none in FC transfer, a product ad running → pause. In FC transfer: few fulfillable but units in transfer → keep / enable (never paused). Low cover: under ${s.low} days → pause or bids −30% (only where it is the only product); watch under ${s.watch}. Back in stock: Sellora's own stock pauses whose cover is back ≥ ${s.low} days → enable. Ready to advertise: ≥ ${s.ready} fulfillable and 0 impressions in Amazon's 30-day report → enable / create an Auto campaign (review first). Overstock: cover > ${s.over} days → enable, bids +15% only under three quarters of the target. Campaign safety: a running campaign whose every product is out of stock or paused for stock → pause. One product in one card.`],
-    ['Never automatic', `Nothing here changes Amazon by itself. Apply works only with Search Term Analysis's switches (the Apply switch and your Apply right), dry run first, each change with an undo; a pause rests on stock no older than ${IG_STALE_H} hours. Launch / ranking campaigns and changes already in the review list are not pre-ticked; a deal in the next 7 days is flagged.`],
+    ['Never automatic', `Nothing here changes Amazon by itself. Apply works only once its lock opens (the safety checks on the server, the Apply switch, your Apply right), dry run first, each change with an undo; a pause rests on stock no older than ${IG_STALE_H} hours. Launch / ranking campaigns and changes already in the review list are not pre-ticked; a deal in the next 7 days is flagged.`],
     ['Why Sellora remembers stock pauses', 'Every stock change is a review item (kind "stock") in PPC History, so "Back in stock" knows what Sellora paused — and enables only those, never a pause someone made for another reason.'],
   ].map(([t, x]) => `<h4>${t}</h4><p>${staEsc(x)}</p>`).join('');
 }

@@ -35,6 +35,6 @@ owner to review through `.github/CODEOWNERS`.
   `reimb*` on 8 Dec, the six ads ones on 22 Dec 2026, by the ads job `windows`; and
   `adBudgets` on 23 Dec 2026, by the ads job `budgets`; and `adTodayList`, `adReadyWords` on
   24 Dec 2026, by the ads job `today`; `weekSaved` on 25 Dec 2026, by the ads job `weeksave`; `adChanges` on 26 Dec 2026, by the
-  ads job `changes`).
+  ads job `changes`; `adIds` on 26 Dec 2026, by the ads job `adids`).
 - `public/prime-ads.json` (nothing refers to it) and the `soImpFile` dialog in `src/index.html` (it has no handler):
   retire them?

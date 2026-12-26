@@ -999,6 +999,7 @@ const ADSX = (() => {
   /* ---------- Campaign performance ---------- */
   // Once per session: the ad-group cache (unless Search Terms already holds it), and the weekly sales each product's days of
   // stock are worked out from — those only for an account the database lets read them.
+  const campAgain = () => { CAMP.st = 'loading'; drawCamp(); return campLoad(); };      // its "Try again"
   async function campLoad() {
     try {
       // Both at once (they used to come one after another).
@@ -1020,7 +1021,7 @@ const ADSX = (() => {
       CAMP.st = 'ready';
     } catch (e) {
       CAMP.st = 'failed';
-      CAMP.err = (e && e.message) || String(e);
+      CAMP.err = readErrWhy(e);
     }
     CAMP.ver++;
     try { drawCamp(); } catch (e) { fail('tCamp', e); }
@@ -1283,7 +1284,7 @@ const ADSX = (() => {
       return;
     }
     if (CAMP.st === 'failed') {
-      el.innerHTML = head + `<div class="ui-error">Could not load the campaign figures — ${esc(CAMP.err)}. Reload the page to try again.</div>`;
+      el.innerHTML = head + `<div class="ui-error">Could not load the campaign figures: ${esc(CAMP.err)}. ${adsKit(() => pkRetryBtn('trends-camp', campAgain)) || ''}</div>`;
       return;
     }
     const rows = campRows();
@@ -1450,5 +1451,10 @@ const ADSX = (() => {
   // Are the campaigns or the sessions still being read? (ads-loading.js adsBusy)
   const busy = () => CAMP.st === 'loading' || SESS.st === 'loading';
 
-  return { draw, targets, busy, preload: startLoad, campsIn, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp, leave };
+  // The Overview's "Try again" (ads/account-trends.js tAgain): the campaign figures and the sessions that could not be read, with the rest.
+  function again() {
+    if (CAMP.st === 'failed') campAgain();
+    if (SESS.st === 'failed') { SESS.st = 'idle'; startLoad(); }
+  }
+  return { draw, targets, busy, again, preload: startLoad, campsIn, state, lines, paceFresh, trendSum, focus, campRedraw, xlCamp, leave };
 })();

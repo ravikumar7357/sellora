@@ -300,6 +300,7 @@ written by the ads job `budgets` (NEW in the same way; `backend/src/modules/ads/
 Campaign builder, are written by the ads job `today` (NEW in the same way; `backend/src/modules/ads/timers/today.ts`). **25 Dec 2026: `weekSaved`**, which no page
 asks for, by the ads job `weeksave`: it says what that job last saved into Sellora's own weekly store (`docs/fill-listing.md`).
 **26 Dec 2026: `adChanges`**, asked for by PPC History, by the ads job `changes` (NEW in the same way; `backend/src/modules/ads/timers/changes.ts`).
+**26 Dec 2026: `adIds`**, Amazon's Ad ID of every product ad, by the ads job `adids` (NEW in the same way; `backend/src/modules/ads/timers/ad-ids.ts`).
 
 ### 3c. Script Properties that are stored values (not keys)
 
@@ -380,7 +381,7 @@ New switches, **0 by default everywhere**: `AMAZON_WRITES` (table 6), `TIMERS` (
 | Apps Script | Becomes |
 |---|---|
 | `doGet` / `doPost` | the Fastify door (`core/router/door.ts`), same key check and `{ ok, … }` answers |
-| `UrlFetchApp` | `core/gas/url-fetch.ts` on Node's built-in `fetch`: the same options, `muteHttpExceptions`, and Apps Script's error texts. The code's own retries are ported as they are (`spRetry_`, `limgSp_` in `core/amazon/client.ts`; `retryOn429`). Amazon only through `core/amazon`, Ads only through `core/ads` |
+| `UrlFetchApp` | `core/gas/url-fetch.ts` on Node's built-in `fetch`: the same options, `muteHttpExceptions`, and Apps Script's error texts. The code's own retries (`spRetry_`, `limgSp_` in `core/amazon/client.ts`) follow one rule, `core/amazon/try-again.ts`: at most 4 tries in all, on 429, 5xx or no answer, about 2 s, 4 s, 8 s apart, or as long as Amazon asks. Amazon only through `core/amazon`, Ads only through `core/ads` |
 | `PropertiesService` | secrets and settings → `.env`, checked at start (`core/config/env.ts`); stored values → `job_cursor` (`core/gas/properties.ts`), and later `listing_changes`, `ai_calls`, `ai_saved` |
 | `CacheService` | `core/gas/script-cache.ts`: in memory in the Node process, with expiry (default 600 s, at most 6 h) and Apps Script's size limits (one droplet, so one copy is enough). The cache sheets (`cacheRead_` / `cacheWrite_` / `cacheTrim_`, `adsPut_`, `lmPut_`) → `cache_doc` (`core/gas/cache-doc.ts`) |
 | `LockService` | a lease in `job_cursor` (`core/gas/lock.ts`: row `lease:<name>`, `lease_until`; taken in one conditional update, so it holds across processes) |

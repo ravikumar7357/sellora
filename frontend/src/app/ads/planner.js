@@ -444,8 +444,8 @@ function renderPlanner() {
   const rows = dPlanParents();
   renderPlannerKpis(rows, weeks);
   if (!rows.length) {
-    $('dPlanTable').innerHTML = '<tbody><tr><td class="muted" style="padding:14px">No parents yet — take a snapshot on the BSR Audit tab first. '
-      + 'The rows here come from it, so nothing has to be typed.</td></tr></tbody>';
+    $('dPlanTable').innerHTML = '<tbody><tr><td class="muted" style="padding:14px">'
+      + (D_UNREAD || (adsKit(() => pkListsBad()) || []).length ? 'The rows could not be read: the message at the top says why.' : 'No parents yet — take a snapshot on the BSR Audit tab first. The rows here come from it, so nothing has to be typed.') + '</td></tr></tbody>';
     adsPager('dPlanTable', 0, '', renderPlanner);
     return;
   }
@@ -668,6 +668,7 @@ async function dPlanSave(clear) {
   D_PLAN_EDIT = null;
   // Whichever view is open, not always the planner — a deal edited from Completed must redraw there.
   renderDealsAny();
+  dMsg('Saving…');
   try {
     await saveDeals(false);
     dMsg('Saved.');
@@ -745,6 +746,7 @@ $('devSave').onclick = async () => {
   }
   D_EVENTS[n] = { start: s, end: e2 };
   renderEvents();
+  $('devMsg').textContent = 'Saving…';
   try {
     await saveDeals(false);
     $('devMsg').textContent = `Saved — ${n} is now ${s} → ${e2}.`;

@@ -360,7 +360,27 @@ html.sx-on body.sx-ads .main>[id^="pane"] table:not(.dsc-cal) :is(td,th){padding
 /* ---- empty, loading and error: one look (the kit's pkEmpty / pkLoading / pkError, like Dayparting's "Connect hourly data") ---- */
 html.sx-on body.sx-ads .pk-state{padding:24px 16px;border:1px solid var(--card-line);border-style:solid;background:var(--card);text-align:left}
 html.sx-on body.sx-ads td.sta-state{padding:16px}
+/* a table with nothing in it because it could not be read (26 Dec 2026): the card with the reason and "Try again" is its one row, as high as it needs */
+html.sx-on body.sx-ads .pkg .tabulator-row.pk-lost{height:auto !important}
+html.sx-on body.sx-ads .pkg .tabulator-row.pk-lost>:not(.pkg-full){display:none !important}
+html.sx-on body.sx-ads .pkg .tabulator-row.pk-lost>.pkg-full{position:static;display:block;padding:0}
+html.sx-on body.sx-ads .pkg .pk-lost .pkg-c{display:block;overflow:visible;max-height:none;padding:0;border:0;line-height:1.5;white-space:normal}
+html.sx-on body.sx-ads .pkg .pk-lost .pk-state{display:block !important;border:0}
+html.sx-on body.sx-ads .pkg .pk-lost .pk-state,html.sx-on body.sx-ads .pkg .pk-lost .pk-state *{white-space:normal !important}
+html.sx-on body.sx-ads .pkg .pk-lost .pk-state>:is(b,p){display:block !important}
+html.sx-on body.sx-ads .pkg .pk-lost .pk-state>div{display:flex !important}
+html.sx-on body.sx-ads .pkg .pk-lost .pk-state button{white-space:nowrap !important}
+@media (max-width:760px){html.sx-on body.sx-ads [data-pkretry]{min-height:44px;padding-inline:16px}}   /* a finger */
 
+/* ---- a save on its way (26 Dec 2026; search-terms.js staSaving): the button pressed says "Saving…", grey and readable, not half gone like a button that is off ---- */
+html.sx-on body.sx-ads button[data-saving]:disabled{opacity:1;background:var(--chip);color:var(--muted);border-color:transparent;box-shadow:none;cursor:progress;transition:none}   /* (at once: half way through the change of color the words were hard to read) */
+/* Dayparting draws itself anew when a save starts and when it has answered: its table is a plain one for a moment, and the browser moved the page by the
+ * difference, so a second press on the same place opened a row's details. Here the page stays where it is. */
+html.sx-on body.sx-ads #dpMain{overflow-anchor:none}
+/* …an Undo (search-terms.js staUndoAdd) is a link in a line of words, in the note or on the dark message at the foot: it keeps the line's color */
+html.sx-on body.sx-ads .sta-linkbtn[data-saving]:disabled{background:none;color:inherit;text-decoration:none}
+html.sx-on body.sx-ads .pk-toast .sta-linkbtn{flex:none;white-space:nowrap}
+html.sx-on body.sx-ads .plx-note.sta-bad{color:var(--bad-ink)}
 /* ---- 9. keyboard shortcuts: the "?" list ---- */
 html.sx-on .sx-keys{position:fixed;z-index:90;right:24px;bottom:24px;width:280px;padding:12px 16px 16px;background:var(--card);color:var(--ink);
   border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-3);font-size:13px}
@@ -580,18 +600,34 @@ html.sx-on body.sx-ads .sx-help-now .sx-copy>*{color:var(--ink)}
 html.sx-on body.sx-ads .sx-note-g .sx-copy :is(ol,ul){margin:0;padding-left:20px}
 html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(ol,ul){padding-left:20px}
 
-/* ---- a locked "Apply to Amazon" shows in its place, with its lock (11c.; vishesh, 26 Dec 2026: "you can lock it, but dont hide it") ----
+/* ---- a locked "Apply to Amazon" shows in its place, with its lock (11c.; vishesh, 26 Dec 2026: "you can lock it, but dont hide it", and then
+ * "apply to amazon should appear everywhere") ---- one look wherever it stands: every locked one is .pk-apply.is-locked (twice below: a bar's own rule for
+ * buttons that are off gives way).
  * It looks shut, not like the button to press, and beside it stands why in a few plain words (core/page-kit.js pkLockWhy). What each step
  * waits for, and on whom, is long: behind the page's ⓘ and in the line's tip. Nothing here to remove on the day Apply works. */
-html.sx-on body.sx-ads :is(.pk-apply.is-locked,#igSel [data-igact="apply"],#paneDaypart [data-dpamz],#stDlgApply,#stRlApply)[disabled]{opacity:1;background:var(--soft);color:var(--muted);
-  box-shadow:inset 0 0 0 1px var(--line);cursor:not-allowed}
-html.sx-on body.sx-ads :is(.pk-locked,.ig-locked) .pk-lsteps{display:none}
-html.sx-on body.sx-ads :is(.pk-locked,.ig-locked) .pk-lwhy{font-weight:500}
-html.sx-on body.sx-ads #igSel .ig-locked{flex-basis:100%;color:var(--card)}
-html.sx-on body.sx-ads #plxActBar>.plx-lockwhy{flex:1 0 100%}
+html.sx-on body.sx-ads button.pk-apply.is-locked.is-locked[disabled]{opacity:1;background:var(--soft);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line);border-color:transparent;cursor:not-allowed;white-space:nowrap}
+html.sx-on body.sx-ads .pk-lsteps{display:none}
+html.sx-on body.sx-ads .pk-lwhy{font-weight:500}
+/* the button and its words as items of the bar that holds them: the button in its row, why on a line under them all (in the bar of ticked rows, as wide as
+ * its buttons, the words take no width of their own). Over a list (Today, the words to block): both on one line, where there is room */
+html.sx-on body.sx-ads .pk-lockset{display:contents}
+html.sx-on body.sx-ads :is(.sta-selbar,.sta-actbar,.sta-more,.cb-foot) .pk-locked{order:9;flex:1 0 100%;margin:0}
+html.sx-on body.sx-ads :is(.tdy-lock,.lnd-lock){display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 2px 12px}
+html.sx-on body.sx-ads :is(.tdy-lock,.lnd-lock):empty{display:none}
+html.sx-on body.sx-ads :is(.tdy-lock,.lnd-lock) .pk-locked{flex:1 1 280px}
+html.sx-on body.sx-ads .lnd-lock{margin:0;padding:8px var(--cb-p)}
+html.sx-on body.sx-ads .sta-actbar .pk-lockset>.pk-apply{margin-left:auto}
+html.sx-on body.sx-ads #tdyDlg .sta-mf{flex-wrap:wrap}   /* why on a line of its own, over the buttons, as in Search Term Analysis's window */
+html.sx-on body.sx-ads #tdyDlg .sta-mf>small{flex:1 1 100%;max-width:none}
+html.sx-on body.sx-ads #tdyDlg .sta-mf>small:empty{display:none}
+html.sx-on body.sx-ads #tdyDlg .sta-mf>.btns{margin-left:auto}
+html.sx-on body.sx-ads #tdyDlgNote .pk-locked{display:block;margin-top:2px}
+html.sx-on body.sx-ads .sta-selbar{flex-wrap:wrap;row-gap:8px}
+html.sx-on body.sx-ads .sta-selbar .pk-locked{contain:inline-size;color:var(--card)}
+html.sx-on body.sx-ads .sta-selbar button.pk-apply.is-locked.is-locked[disabled]{background:color-mix(in srgb,var(--card) 10%,transparent);color:color-mix(in srgb,var(--card) 80%,var(--ink));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--card) 24%,transparent)}   /* the bar is dark: shut there is dim */
 html.sx-on body.sx-ads #igMain .ig-card.has-bar .ig-body .pk-locked{display:none}   /* said once, by the list's own bar */
 @media (min-width:861px){html.sx-on body.sx-ads #igMain .ig-chead>.ig-cact{flex:0 1 620px}}   /* its name, its bar and Hide list still share the line */
-@media (max-width:620px){   /* a phone: the two dialogs' buttons go on to the next line (the last ones stood past the side of the screen) */
+@media (max-width:620px){   /* a phone: the dialogs' buttons go on to the next line (the last ones stood past the side of the screen) */
   html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf{flex-wrap:wrap;row-gap:10px}
   html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf>small{flex:1 1 100%;max-width:none}
   html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf>.btns{flex:1 1 100%;flex-wrap:wrap}
@@ -2223,6 +2259,71 @@ html.sx-on body.sx-ads .tdy-dlg .tdy-day{display:flex;flex-wrap:wrap;align-items
 html.sx-on body.sx-ads .tdy-dlg .tdy-day select{width:auto;min-width:0;max-width:100%;height:38px;margin:0}
 html.sx-on body.sx-ads .tdy-dlg .tdy-dayn{display:block;margin:-8px 0 16px;font-size:12.5px;color:var(--muted)}
 html.sx-on body.sx-ads .tdy-dlg .tdy-swap{margin:0 0 16px;font-size:13px;color:var(--muted)}
+
+/* ================================================================ 19c. POSTPONE AND REMOVE: UNTIL WHEN, AND WHY (26 Dec 2026, step 2 of the final plan; ads/ads-marks.js)
+ * The small window of both buttons, on Today, Search Term Analysis and Inventory Guard: a row of days, a date of one's own, a row of reasons, a line of text. */
+html.sx-on body.sx-ads .modal.mk-ask .modalbox{width:min(520px,100%)}
+html.sx-on body.sx-ads .mk-ask .sta-mh>div{min-width:0;overflow-wrap:anywhere}
+html.sx-on body.sx-ads .mk-ask .mk-q+.mk-q{margin-top:18px}
+html.sx-on body.sx-ads .mk-ask .mk-q>b{display:block;margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--ink)}
+html.sx-on body.sx-ads .mk-ask .mk-q>b span{font-weight:400;color:var(--muted)}
+html.sx-on body.sx-ads .mk-ask .mk-picks{display:flex;flex-wrap:wrap;gap:8px}
+html.sx-on body.sx-ads .mk-ask button.mk-pick{height:34px;margin:0;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;font-weight:500;box-shadow:none}
+html.sx-on body.sx-ads .mk-ask button.mk-pick:hover{background:var(--hover)}
+html.sx-on body.sx-ads .mk-ask button.mk-pick[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-bg);color:var(--brand-ink);font-weight:600}
+html.sx-on body.sx-ads .mk-ask .mk-day{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads .mk-ask .mk-day input{width:auto;height:38px;margin:0}
+html.sx-on body.sx-ads .mk-ask .mk-q>input[type="text"]{width:100%;height:38px;margin:10px 0 0}
+@media (max-width:640px){
+  html.sx-on body.sx-ads .mk-ask button.mk-pick{height:44px;padding:0 15px}
+  html.sx-on body.sx-ads .mk-ask .sta-mf{flex-wrap:wrap}
+  html.sx-on body.sx-ads .mk-ask .sta-mf>small{flex:1 1 100%;max-width:none}
+  html.sx-on body.sx-ads .mk-ask .sta-mf .btns{flex:1 1 100%}
+  html.sx-on body.sx-ads .mk-ask .sta-mf .btns button{flex:1}
+}
+
+/* ================================================================ 19d. TODAY: THE BIGGEST KEYWORDS, ONE JOB A LINE (26 Dec 2026, step 4 of the final plan; ads/today-jobs.js)
+ * A table where there is room for its six columns, else each keyword a block: its name, its figures two by two with their names, its buttons. */
+html.sx-on body.sx-ads #tdyJobs:not(:empty){margin-top:26px;container-type:inline-size}
+html.sx-on body.sx-ads .main .card.tdj-card{margin:0}
+html.sx-on body.sx-ads .main table.tdj{width:100%;border-collapse:collapse;font-size:13.5px}
+html.sx-on body.sx-ads #tdyJobs .tdj :is(th,td){padding:11px 14px 11px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;vertical-align:top;white-space:normal}
+html.sx-on body.sx-ads #tdyJobs .tdj thead th{padding-top:0;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+html.sx-on body.sx-ads #tdyJobs .tdj tbody th{width:23%;font-size:14px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+html.sx-on body.sx-ads .main .tdj small{display:block;margin-top:2px;font-size:12.5px;font-weight:400;line-height:1.4;color:var(--muted)}
+html.sx-on body.sx-ads .main .tdj td>b{font-size:14px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+html.sx-on body.sx-ads .main .tdj td>b.tdj-over{font-weight:700;color:var(--bad-ink)}
+html.sx-on body.sx-ads .main .tdj small.tdj-much{font-weight:600;color:var(--warn-ink)}
+html.sx-on body.sx-ads .main .tdj td>a{display:inline-block;margin-top:3px;font-size:12.5px;font-weight:600;color:var(--brand-ink)}
+html.sx-on body.sx-ads #tdyJobs .tdj .tdj-act{width:1%;padding-right:0}
+html.sx-on body.sx-ads .main .tdj td:not([data-l^="Bid"])>small{white-space:nowrap}
+html.sx-on body.sx-ads .main .tdj .tdy-tag{white-space:nowrap}
+html.sx-on body.sx-ads .main .tdj .tdy-btns{flex-wrap:nowrap;align-items:center;justify-content:flex-end}
+html.sx-on body.sx-ads .main .tdj .tdy-btns :is(.tdy-go,.tdy-soft){min-height:36px;padding:0 14px}
+html.sx-on body.sx-ads .main .tdj .mk-btns{flex-wrap:nowrap;gap:2px;margin:0}
+html.sx-on body.sx-ads .main .tdj button.mk-btn{display:grid;place-items:center;width:30px;min-height:30px;height:30px;margin:0;padding:0;border-radius:8px}
+html.sx-on body.sx-ads .main .tdj .mk-btn svg{display:block}
+html.sx-on body.sx-ads .main .tdj :is(.mk-btn span,.tdj-sr){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html.sx-on body.sx-ads .main .tdj-card .tdy-more .mk-hid button{font-size:13px}
+html.sx-on body.sx-ads .main #tdyJobs .tdy-na{margin:12px 2px 0}
+@container (max-width:959px){
+  html.sx-on body.sx-ads .main .tdj :is(table,tbody){display:block}
+  html.sx-on body.sx-ads .main table.tdj{display:block}
+  html.sx-on body.sx-ads .main .tdj thead{display:none}
+  html.sx-on body.sx-ads .main .tdj tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px;padding:14px 0;border-bottom:1px solid var(--line)}
+  html.sx-on body.sx-ads .main .tdj tbody tr:first-child{padding-top:0}
+  html.sx-on body.sx-ads #tdyJobs .tdj tbody :is(th,td){display:block;width:auto;padding:0;border:0}
+  html.sx-on body.sx-ads .main .tdj tbody :is(th,.tdj-act){grid-column:1/-1}
+  html.sx-on body.sx-ads #tdyJobs .tdj .tdj-act{width:auto}
+  html.sx-on body.sx-ads .main .tdj tbody td[data-l]::before{content:attr(data-l);display:block;margin-bottom:2px;font-size:12px;color:var(--muted)}
+  html.sx-on body.sx-ads .main .tdj .tdy-btns{justify-content:flex-start}
+}
+@container (max-width:560px){
+  html.sx-on body.sx-ads .main .tdj tbody tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html.sx-on body.sx-ads .main .tdj .tdy-btns .tdy-go{flex:1}
+  html.sx-on body.sx-ads .main .tdj .tdy-btns :is(.tdy-go,.tdy-soft){min-height:44px}
+  html.sx-on body.sx-ads .main .tdj button.mk-btn{width:44px;height:44px;min-height:44px}
+}
 
 /* ================= 20. ONE TARGET ACoS (23 Dec 2026, step 12 of the plan) =================
  * The line that says which target ACoS a page goes by, with the button to change it (ads/ads-numbers.js atgLine): under the boxes it is about.

@@ -698,9 +698,9 @@ function cbFootHtml(X) {
   const took = new Set(ST_RL.items.filter(x => x && x.kind === 'launch' && (x.launch || {}).test && x.status === 'done').flatMap(x => x.launch.camps.map(lnfType))), tried = X.camps.every(c => took.has(c.type));
   return `<div class="cb-foot"><div class="cb-checks">${X.checks.map(c => `<span class="cb-check is-${c.ok ? 'ok' : c.ok === false ? 'no' : 'ask'}" title="${cbEsc(c.why)}"><i>${cbIc(c.ok ? 'ok' : c.ok === false ? 'no' : 'ask')}</i>${c.t}</span>`).join('')}</div>`
     + `<div class="cb-btns">${may && !tried ? `<button type="button" class="sta-linkbtn" data-cbdo="test"${ok ? '' : ' disabled'} title="One paused campaign of each kind here, with one size and one word or page: upload it first, to see that Amazon takes the file">Small test file</button>` : ''}`
-    + `<button type="button" class="ghost" data-cbdraft="1"${CB.busy ? ' disabled' : ''} title="Kept for the whole team, under Launched">${CB.busy === 'draft' ? 'Saving…' : 'Save draft'}</button>`
-    + `<button type="button" class="ghost" data-cbdo="review"${ok ? '' : ' disabled'}>Send to review</button><button type="button" class="cb-dl" data-cbdo="file"${ok && may ? '' : ' disabled'}>${CB.busy === 'file' ? 'Making the file…' : 'Download bulk file'}</button></div>`
-    + (say.length || !may ? `<p class="cb-saywhy" role="status">${say.map(c => cbEsc(c.why)).concat(may ? [] : [LNF_NO]).join(' ')}</p>` : '') + '</div>';
+    + `<button type="button" class="ghost" data-cbdraft="1"${CB.busy ? ' disabled' : ''} title="Kept for the whole team, under Launched">${CB.busy === 'draft' ? STA_SAVING : 'Save draft'}</button>`
+    + `${adsKit(() => pkLockNew(pkLockBtn()))}<button type="button" class="ghost" data-cbdo="review"${ok ? '' : ' disabled'}>${CB.busy === 'review' ? STA_SAVING : 'Send to review'}</button><button type="button" class="cb-dl" data-cbdo="file"${ok && may ? '' : ' disabled'}>${CB.busy === 'file' ? 'Making the file…' : 'Download bulk file'}</button></div>`
+    + (say.length || !may ? `<p class="cb-saywhy" role="status">${say.map(c => cbEsc(c.why)).concat(may ? [] : [LNF_NO]).join(' ')}</p>` : '') + adsKit(() => pkLockNew(pkLockNote(pkLockHere()))) + '</div>';
 }
 function cbDoneHtml(D) {
   const li = D.review ? ['Someone approves it in the review list.', 'Then the bulk file is downloaded there, and uploaded at Amazon.']
@@ -708,7 +708,7 @@ function cbDoneHtml(D) {
       D.test ? `If Amazon takes it, ${D.n === 1 ? 'one paused campaign is there. You can archive it.' : `${D.n} paused campaigns are there. You can archive them.`}` : D.paused ? 'The campaigns are there, paused. Switch them on when you are ready.' : 'The campaigns run from their first day.',
       ].concat(D.test ? [] : ['Launched shows where each one stands.']);
   return `<div class="cb-done"><span class="cb-check is-ok"><i>${cbIc('ok')}</i></span><h3>${cbEsc(D.t)}</h3><ol>${li.map(x => `<li>${cbEsc(x)}</li>`).join('')}</ol>`
-    + `<div class="cb-btns"><button type="button" class="ghost" data-cbrl="1">Open the review list</button><button type="button" data-cbagain="1">${D.test ? 'Back to the build' : 'Build another'}</button></div></div>`;
+    + `<div class="cb-btns">${D.undo ? staUndoBtn(D.undo) : ''}<button type="button" class="ghost" data-cbrl="1">Open the review list</button><button type="button" data-cbagain="1">${D.test ? 'Back to the build' : 'Build another'}</button></div></div>`;
 }
 
 /* ---------- a launch: to the review list, or as a file ---------- */
@@ -801,11 +801,12 @@ async function cbDo(what) {
   try {
     await ppchNeedPerson();
     const me = String(ME.email || ''), now = Date.now(), n = `${cbS(L.camps.length, 'campaign')}${L.test ? '' : ', ' + lnfHolds(lnfSum(L))}`, fresh = cbItem(X, M, L), draft = what !== 'test' && X.B.id ? lndDraft(X.B.id) : null, it = draft || fresh;
+    const old = draft ? JSON.parse(JSON.stringify(draft)) : null, was = { b: CB.b, sel: CB.sel };      // (as they are now, for the Undo)
     const go = async (from, patch, extra) => { const bad = await staRlMove(it, from, patch, extra); if (bad) throw new Error(bad); }, ok = { status: 'approved', approvedBy: me, approvedAt: now };
     if (draft) await go(['draft'], cbPatch(fresh, { status: 'review', at: now, by: fresh.by, byEmail: fresh.byEmail, draft: null }), { act: 'added' });
     if (what === 'review') {
       if (!draft) await staRlSave(it, true);
-      CB.done = { review: true, brand: X.brand, t: `Sent to the review list: ${n}.` };
+      CB.done = { review: true, brand: X.brand, t: `Sent to the review list: ${n}.`, undo: staAdded([it], cbUndoOf(was, old)) };
     } else {
       if (draft) await go(['review'], ok); else {
         Object.assign(it, ok);
@@ -818,12 +819,25 @@ async function cbDo(what) {
       CB.done = { brand: X.brand, test: !!L.test, n: L.camps.length, paused: L.state === 'paused', t: `The ${L.test ? 'test ' : ''}file is on this device: ${n}.` };
     }
     if (what !== 'test') { CB.b = null; CB.sel = new Set(); }
-    if (CB.link) pkMsg(CB.done.t);
+    if (CB.link && CB.done.undo) staSayAdded(cbEsc(CB.done.t), CB.done.undo); else if (CB.link) pkMsg(CB.done.t);
   } catch (e) { pkMsg(`Not ${what === 'review' ? 'sent' : 'downloaded'}: ${saveErrWhy(e)}`, true); }
   CB.busy = '';
   staRlBadge();
   cblIn();
   renderBuilder();
+}
+/* THE UNDO OF "SEND TO REVIEW" (26 Dec 2026): for 30 seconds, as on every page (search-terms.js staAdded). The launch leaves the review list, and the build is back
+ * on screen as it was, to change and send again. One that was a draft is that draft again, with what it was saved with. was: the build and the ticked words as they
+ * were; old: the draft, null for a build that was none. */
+function cbUndoOf(was, old) {
+  return { view: 'cbuild',
+    move: old ? x => staRlMove(x, ['review'], Object.assign(Object.fromEntries(['cn', 'term', 'target', 'what', 'why', 'ev', 'launch', 'draft', 'at', 'by', 'byEmail'].filter(k => k in old).map(k => [k, old[k]])), { status: 'draft' }), { act: 'taken-back' }) : null,
+    back: () => {
+      if (CB.b || (CB.done && !CB.done.review)) return;     // (another build was begun meanwhile: that one stays)
+      const d = was.b.id ? lndDraft(was.b.id) : null;
+      if (d) was.b.up = d.up;                               // (it was changed by this Undo, not by somebody else)
+      Object.assign(CB, { b: was.b, sel: was.sel, done: null, tab: 'build' });
+    } };
 }
 /** A launch that waits in the review list, looked at again when its file is made: '' or why it is held. (What was green when it was sent may not
  *  be by now: a size sold out, somebody else gave a word its exact keyword or put the product on a page.) */

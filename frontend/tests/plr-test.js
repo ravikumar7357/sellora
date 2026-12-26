@@ -88,7 +88,7 @@ ok('Month / Quarter: previous and last year; not the 6-week average', ['month', 
 ok('Year to date: last year only (no previous period)', !A.plrCmpWhy('ytd', 'yoy') && /no previous period/.test(A.plrCmpWhy('ytd', 'prev')));
 ok('Custom range: previous and last year', !A.plrCmpWhy('custom', 'prev') && !A.plrCmpWhy('custom', 'yoy'));
 const fx = v => A.plrViewFix(v);
-ok('nothing chosen → Both brands, Week against the 6-week average (the old page\'s view), Snapshot; Sales, 12 periods, ±10 % for Week by week', JSON.stringify(fx({})) === JSON.stringify({ b: 'ALL', p: 'week', k: '', c: 'avg6', from: '', to: '', v: 'table', m: 's', n: 12, t: 10 }), JSON.stringify(fx({})));
+ok('nothing chosen → Both brands, Week against the week before (both views), Snapshot; Sales, 12 periods, ±10 % for Week by week', JSON.stringify(fx({})) === JSON.stringify({ b: 'ALL', p: 'week', k: '', c: 'prev', from: '', to: '', v: 'table', m: 's', n: 12, t: 10 }), JSON.stringify(fx({})));
 ok('Week by week: a metric, 6 / 12 / 24 / 52 periods and ±5 / 10 / 15 / 20 % are kept; anything else falls back', (v => v.v === 'wbw' && v.m === 'sp' && v.n === 24 && v.t === 15)(fx({ v: 'wbw', m: 'sp', n: '24', t: '15' }))
   && (v => v.m === 's' && v.n === 12 && v.t === 10)(fx({ v: 'wbw', m: 'nope', n: '7', t: '3' })));
 ok('Week by week works with Week, Month or Quarter: Year to date or a custom range become Week', fx({ v: 'wbw', p: 'ytd' }).p === 'week' && fx({ v: 'wbw', p: 'custom', from: '2026-11-01', to: '2026-11-02' }).p === 'week' && fx({ v: 'wbw', p: 'month' }).p === 'month');
@@ -97,7 +97,7 @@ ok('Snapshot keeps Year to date', fx({ v: 'table', p: 'ytd' }).p === 'ytd');
 ok('Month with no comparison chosen → previous period', fx({ p: 'month' }).c === 'prev');
 ok('Year to date → same period last year', fx({ p: 'ytd' }).c === 'yoy');
 ok('a refused pair is mended (Week + last year → previous; YTD + previous → last year)', fx({ p: 'week', c: 'yoy' }).c === 'prev' && fx({ p: 'ytd', c: 'prev' }).c === 'yoy');
-ok('a made-up period or comparison falls back', fx({ p: 'decade', c: 'whatever' }).p === 'week' && fx({ p: 'decade', c: 'whatever' }).c === 'avg6');
+ok('a made-up period or comparison falls back', fx({ p: 'decade', c: 'whatever' }).p === 'week' && fx({ p: 'decade', c: 'whatever' }).c === 'prev');
 ok('the dates stay only on a custom range; the period key only on week / month / quarter', fx({ p: 'month', from: '2026-01-01', to: '2026-01-31', k: '2026-11' }).from === '' && fx({ p: 'ytd', k: '2026-11' }).k === ''
   && fx({ p: 'custom', from: '2026-11-01', to: '2026-11-30' }).to === '2026-11-30');
 ok('one brand only on the account → that brand', sandbox({ brands: ['CPC'] }).A.plrViewFix({}).b === 'CPC');
@@ -118,6 +118,12 @@ const SW4 = sandbox({ store: { [me]: JSON.stringify({ p: 'week', c: 'prev', b: '
 ok('…and read back next time', (v => v.v === 'wbw' && v.m === 'acos' && v.n === 6 && v.t === 20)(SW4.A.plrViewRead()));
 const SW5 = sandbox({ hash: { p: 'week', v: 'wbw', m: 'ss', n: '52' } });
 ok('the address holds them as well (#parents?v=wbw&m=ss&n=52)', (v => v.v === 'wbw' && v.m === 'ss' && v.n === 52)(SW5.A.plrViewRead()));
+
+// Snapshot started on the 6-week average until 23 Dec 2026: that kept start is dropped once, a choice made after it stays
+const SV = v => { const s = sandbox({ store: { [me]: JSON.stringify(v) } }); return { v: s.A.plrViewRead(), cv: s.A.PLR.cv, s }; };
+ok('a kept Snapshot on the old start (6-week average) opens on "vs previous"', SV({ p: 'week', c: 'avg6', b: 'SP', v: 'table', cv: { table: 'avg6' } }).v.c === 'prev'
+  && SV({ p: 'week', c: 'prev', v: 'wbw', cv: { table: 'avg6', wbw: 'prev' } }).cv.table === undefined);
+ok('…a 6-week average chosen in Week by week, or after the change (dv 2), is kept', SV({ p: 'week', c: 'avg6', v: 'wbw', cv: { wbw: 'avg6' } }).v.c === 'avg6' && SV({ p: 'week', c: 'avg6', v: 'table', cv: { table: 'avg6' }, dv: 2 }).v.c === 'avg6');
 
 /* =========================== 4. the columns =========================== */
 console.log('\n4. The columns and the picker\'s default (PLR_COLS, plrColsRead)');

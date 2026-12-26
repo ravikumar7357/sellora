@@ -337,7 +337,7 @@ if (require.main === module) (async () => {
     const bad = ads({ baCall: async () => { throw new Error('Script timed out'); } });
     trendStore(bad, '2026-11-29', '2026-11-28');
     await bad.run('tNightlyShow()');
-    ok('calls that fail: the reason is said', /Could not be read: daily sales: Script timed out/.test(bad.els.tMsg.textContent) && !/Bringing in/.test(bad.els.tMsg.textContent), bad.els.tMsg.textContent);
+    ok('calls that fail: the reason is said', /The daily sales, the ad figures, the last five days and Amazon's own totals could not be read: Script timed out\./.test(bad.els.tMsg.textContent) && !/Bringing in/.test(bad.els.tMsg.textContent), bad.els.tMsg.textContent);
     const good = ads({ baCall: async p => (p.cache === 'daily' ? { data: { at: '2026-11-30 05:10', d: { SP: { '2026-11-29': [100, 1, 1] } } } } : Promise.reject(new Error('nothing cached'))) });
     trendStore(good, '2026-11-29', '2026-11-28');
     await good.run('tNightlyShow()');

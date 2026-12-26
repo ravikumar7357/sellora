@@ -164,7 +164,7 @@ let H = null;
   await shot('clean-invguard-demo');
   await click('.sx-help-btn');
   await sleep(250);
-  ok('…the ⓘ says they are locked, what they wait for, and what to use until then', await ev(`(() => { const t = document.querySelector('#paneInvguard .sx-dr-help').textContent; return /Changes at Amazon/.test(t) && /buttons are locked/.test(t) && /waits for: /.test(t) && /bulk file/.test(t); })()`), await ev(`document.querySelector('#paneInvguard .sx-dr-help').textContent.slice(0, 600)`));
+  ok('…the ⓘ says they are locked, what they wait for, and what to use until then', await ev(`(() => { const t = document.querySelector('#paneInvguard .sx-dr-help').textContent; return /Changes at Amazon/.test(t) && /buttons are locked/.test(t) && /They wait for: .*the safety checks on the server/.test(t) && /bulk file/.test(t); })()`), await ev(`document.querySelector('#paneInvguard .sx-dr-help').textContent.slice(0, 600)`));
   await key('Escape');
   await open('daypart', 8000);
   await ev(`document.getElementById('dpDemoBtn').click()`);
@@ -174,13 +174,18 @@ let H = null;
   await sleep(400);
   await ev(`(() => { for (let d = document.querySelector('#dpMain [data-dpamz]').closest('details'); d; d = d.parentElement.closest('details')) d.open = true; })()`);
   await sleep(300);
-  ok('Dayparting (demo data): the locked Apply button shows, shut, with its list of steps, beside the rest of the card', await shown('#dpMain [data-dpamz][disabled]') === 1 && await shown('#dpMain .dp-locked') === 1 && await shown('#dpMain [data-dpcopy]') === 1
+  ok('Dayparting (demo data): the locked Apply button shows, shut, with why and what to do until then, beside the rest of the card', await shown('#dpMain [data-dpamz][disabled]') === 1 && await ev(`[...document.querySelectorAll('#dpMain .pk-locked')].some(e => e.innerText.trim() === "Apply is locked: Sellora can't change ads at Amazon yet. Set it in Amazon yourself for now, with the steps in this card.")`) && await shown('#dpMain [data-dpcopy]') === 1
     && await ev(`document.querySelector('#dpMain [data-dpamz]').textContent`) === '🔒 Apply to Amazon');
 
-  MODE.store = { 'config/adsApply': { on: true, route: true, dryRun: true } };
+  // THE SWITCH ALONE opens nothing (vishesh, 26 Dec 2026: "that lock will wait for these safety parts"): only with the safety checks built too
+  MODE.store = { 'config/adsApply': { on: true, editor: true, route: true, dryRun: true } };
   await reload('trends');
+  const S = await ig();
+  ok('Apply switched on (config/adsApply), the safety checks not built: every button still shut', S.drawn > 2 && S.shut === S.drawn && S.why === S.bars, S);
+  await reload('trends');
+  await H.Hm('({ d: STA_SAFE.forEach(x => { x.ok = true; }), r: 1 }).r');
   const U = await ig();
-  ok('Apply switched on (config/adsApply): the same buttons are open, nothing changed in the layout', U.drawn > 2 && U.apply === U.drawn && U.shut === 0 && U.why === 0, U);
+  ok('…and with the safety checks there too: the same buttons are open, nothing changed in the layout', U.drawn > 2 && U.apply === U.drawn && U.shut === 0 && U.why === 0, U);
   await click('.sx-help-btn');
   await sleep(250);
   ok('…and the ⓘ no longer says they are locked', await ev(`!/buttons are locked/.test(document.querySelector('#paneInvguard .sx-dr-help').textContent)`));

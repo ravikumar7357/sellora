@@ -7,10 +7,14 @@
  * (impressions, clicks, spend, ad orders, ad sales per ASIN per day, 45 days) — only for a Custom range inside those 45 days.
  *
  * PERIODS: Week · Month · Quarter (Variation Insights' own periods) · Year to date (the whole months of this year) · Custom range.
- * COMPARE WITH: Previous period · Same period last year · 6-week average (the old page's baseline: the six weeks up to and including
- * the week, Prime Day weeks left out) · None. A period or comparison with no source says why (plrSpan / plrCmp .why); a figure the
+ * USED BY Parent Performance AND Variation Insights (sales/variation-calc.js vinsWindow, vinsCtx; 23 Dec 2026): one copy of these sums.
+ * COMPARE WITH: Previous period · Same period last year · 6-period average (six weeks, months or quarters up to and including the one
+ * chosen; Prime Day weeks left out of the weekly one, the old page's baseline; Parent Performance offers it for Week only) · None. A period or comparison with no source says why (plrSpan / plrCmp .why); a figure the
  * source does not hold is null (the screen shows "—" with the reason on hover), never 0.
- * Main functions: plrKeys, plrSpan, plrCmp, plrSum, plrFigs, plrModel. Tests: tests/plr-calc-test.js. */
+ * ANY DATES (Variation Insights' date range, 25 Dec 2026): plrPick (the quick picks), plrRange (from–to put together from whole months, whole
+ * weeks and days, plrCover) and plrCmpRange (what it is compared with). plrSum adds such a range up; a comparison can be brought to the
+ * range's own number of days (scaleTo: its daily rate × those days), so a part month compares fairly.
+ * Main functions: plrKeys, plrSpan, plrCmp, plrRange, plrCmpRange, plrSum, plrFigs, plrModel. Tests: tests/plr-calc-test.js, tests/sellora-vins-range-test.js. */
 
 const PLR_KINDS = [['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['ytd', 'YTD'], ['custom', 'Custom']];
 const PLR_CMPS = [['prev', 'vs previous'], ['yoy', 'vs last year'], ['avg6', 'vs 6-wk avg'], ['none', 'none']];
@@ -102,30 +106,43 @@ function plrRangeLabel(f, t) {
   return f === t ? m(f) + ', ' + f.slice(0, 4) : m(f) + (f.slice(0, 4) === t.slice(0, 4) ? '' : ', ' + f.slice(0, 4)) + ' – ' + m(t) + ', ' + t.slice(0, 4);
 }
 
-/** The comparison for a span: → { none } · { ok: false, why } · a span (plrSpan's shape) · the 6-week average { avg: true, pos, … }. */
+/** The comparisons a kind of period can never have, with the reason ('' = it can; the data may still refuse it: plrCmp says why). */
+function plrCmpRule(kind, cmp) {
+  if (cmp === 'avg6' && (kind === 'ytd' || kind === 'custom')) return 'An average needs periods of one length: pick Week, Month or Quarter to compare with the 6 up to it.';
+  if (cmp === 'yoy' && kind === 'week') return 'Sellora keeps 26 weeks of weekly figures per product, so a week a year ago has none. Pick Month, Quarter or Year to date to compare with last year.';
+  if (cmp === 'prev' && kind === 'ytd') return 'Year to date has no previous period of the same kind: compare with the same period last year.';
+  return '';
+}
+/** The comparison for a span: → { none } · { ok: false, why } · a span (plrSpan's shape) · the 6-period average { avg: true, pos, keys, … }. */
 function plrCmp(D, X, span, cmp) {
   if (cmp === 'none') return { none: true, ok: false, why: '', label: 'no comparison' };
   if (!span || !span.ok) return { ok: false, why: '' };
-  const k = span.kind;
+  const k = span.kind, rule = plrCmpRule(k, cmp);
+  if (rule) return { ok: false, why: rule };
+  if (cmp === 'avg6' && k !== 'week') {
+    // months or quarters: the last six complete ones up to and including the one chosen, as the weeks below
+    const G = D.grans[k], keys = G.keys.filter((x, p) => !G.thin[p] && x <= span.key).slice(-PLR_M.avgWeeks), n = keys.length;
+    if (n < 2) return { ok: false, why: 'Only one complete ' + k + ' is held: nothing to average.' };
+    const from = vinsSpan(k, keys[0])[0], to = vinsSpan(k, keys[n - 1])[1];
+    return { ok: true, avg: true, kind: k, src: k, G, pos: keys.map(x => G.keys.indexOf(x)), keys, skipped: [], nDays: Math.round(plrDays(from, to) / n), from, to,
+      label: n + '-' + k + ' average (' + vinsLabel(k, keys[0]) + ' to ' + vinsLabel(k, keys[n - 1]) + ')' };
+  }
   if (cmp === 'avg6') {
-    if (k !== 'week') return { ok: false, why: 'The 6-week average is a weekly baseline: pick Week to compare with it.' };
     const G = D.grans.week, done = G.keys.filter((w, p) => !G.thin[p] && w <= span.key);
     const weeks = done.filter(w => !plExcludedWeekSafe(w)).slice(-PLR_M.avgWeeks);
     if (!weeks.length) return { ok: false, why: 'No complete weeks to average.' };
     const skipped = done.slice(done.indexOf(weeks[0])).filter(w => plExcludedWeekSafe(w)).map(w => vinsLabel('week', w) + ' (' + plExcludedWeekSafe(w).why + ')');
-    return { ok: true, avg: true, kind: 'week', src: 'week', G, pos: weeks.map(w => G.keys.indexOf(w)), weeks, skipped, nDays: 7,
+    return { ok: true, avg: true, kind: 'week', src: 'week', G, pos: weeks.map(w => G.keys.indexOf(w)), weeks, keys: weeks, skipped, nDays: 7,
       from: weeks[0], to: vinsAdd(weeks[weeks.length - 1], 6),
       label: weeks.length + '-week average (' + vinsLabel('week', weeks[0]) + ' to ' + vinsLabel('week', weeks[weeks.length - 1]) + ')' + (skipped.length ? ', leaving out ' + skipped.join(', ') : '') };
   }
   if (cmp === 'prev') {
-    if (k === 'ytd') return { ok: false, why: 'Year to date has no previous period of the same kind: compare with the same period last year.' };
     if (k === 'custom') { const n = span.nDays; return plrNamed(plrSpan(D, X, 'custom', '', vinsAdd(span.from, -n), vinsAdd(span.from, -1)), 'the ' + n + ' days before'); }
     const prev = vinsShift(k, span.key, -1);
     const r = plrSpan(D, X, k, prev);
     return r.key === prev ? r : { ok: false, why: 'No figures for ' + vinsLabel(k, prev, true) + '.' };
   }
   // the same period last year
-  if (k === 'week') return { ok: false, why: 'Sellora keeps 26 weeks of weekly figures per product, so a week a year ago has none. Pick Month, Quarter or Year to date to compare with last year.' };
   if (k === 'month' || k === 'quarter') {
     const ly = vinsShift(k, span.key, k === 'month' ? -12 : -4);
     const r = plrSpan(D, X, k, ly);
@@ -145,6 +162,114 @@ const plrNamed = (r, name) => (r.ok ? Object.assign(r, { label: r.label + ' (' +
 const plExcludedWeekSafe = w => (typeof plExcludedWeek === 'function' ? plExcludedWeek(w) : null);
 
 /* ==================================================================================================================
+ * ANY DATES. A range is covered by pieces that touch end to end: whole months, whole weeks (Sunday–Saturday) and, in the last 45 days, days.
+ * Sales, ads and sessions are kept for different times, so each finds its own pieces (fam: 's' · 'ad' · 'ss'); no pieces = not known ("—").
+ * ================================================================================================================== */
+const PLR_FAM = { s: [0, 2], ad: [2, 7], ss: [7, 9] };   // the places of each kind of figure in the nine (PLR_F)
+const PLR_SNAP = 3;                                       // a comparison at a daily rate may start or end up to 3 days off, when only whole weeks or months are kept
+const PLR_PICKS = [['mtd', 'This month to date'], ['lm', 'Last month'], ['d7', 'Last 7 days'], ['d14', 'Last 14 days'], ['d30', 'Last 30 days'], ['d90', 'Last 90 days'],
+  ['qtd', 'This quarter'], ['ytd', 'Year to date'], ['custom', 'Custom']];
+/** A quick pick's days: today is still running, so they end on the last complete day. → { from, to, why } (why: it has no complete day yet) */
+function plrPick(k, today, last) {
+  const m0 = today.slice(0, 7) + '-01', n = { d7: 7, d14: 14, d30: 30, d90: 90 }[k];
+  if (n) return { from: vinsAdd(last, 1 - n), to: last, why: '' };
+  if (k === 'lm') { const ym = vinsMonthShift(today.slice(0, 7), -1); return { from: ym + '-01', to: vinsMonthEnd(ym), why: '' }; }
+  const from = k === 'mtd' ? m0 : k === 'qtd' ? vinsSpan('quarter', vinsQOf(today.slice(0, 7)))[0] : today.slice(0, 4) + '-01-01';
+  return { from, to: last, why: from > last ? 'It has no complete day yet.' : '' };
+}
+/** Days as the date button says them: "1 Dec – 20 Dec 2026". */
+function plrDayText(a, b) {
+  const d = x => +x.slice(8) + ' ' + VINS_MON[+x.slice(5, 7) - 1], y = x => ' ' + x.slice(0, 4);
+  return a === b ? d(a) + y(a) : d(a) + (a.slice(0, 4) === b.slice(0, 4) ? '' : y(a)) + ' – ' + d(b) + y(b);
+}
+/** Days in few letters, for headings and chips: "Nov'26", "Q3'26", "2025", "Nov 1–23", "Oct 26–Nov 24". */
+function plrShort(a, b) {
+  const yy = "'" + b.slice(2, 4), m = d => VINS_MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8);
+  if (plrWholeMonths(a, b)) {
+    const ms = plrMonthsIn(a, b);
+    if (ms.length === 1) return plrMonthName(ms[0]) + yy;
+    if (ms.length === 3 && vinsQOf(ms[0]) === vinsQOf(ms[2])) return vinsQOf(ms[0]).slice(5) + yy;
+    if (ms.length === 12 && a.slice(5) === '01-01') return a.slice(0, 4);
+    if (a.slice(0, 4) === b.slice(0, 4)) return plrMonthName(ms[0]) + '–' + plrMonthName(ms[ms.length - 1]) + yy;
+  }
+  return a === b ? m(a) : a.slice(0, 7) === b.slice(0, 7) ? m(a) + '–' + +b.slice(8) : m(a) + '–' + m(b);
+}
+/** The pieces that make up from..to exactly for one kind of figure of one brand, the fewest there are; null when there are none.
+ *  → [{ src: 'day', from, to } | { src: 'week' | 'month', p (its place in the grid) }] */
+function plrCover(D, X, fam, b, from, to) {
+  const x = X || {}, known = fam === 'ad' ? 'adBy' : 'sessBy';
+  const day = fam === 's' ? x.daily && x.dailyFrom && [x.dailyFrom, x.dailyTo || x.yest] : fam === 'ad' ? x.adsDay && x.adsDay[b] && x.adsDayFrom && [x.adsDayFrom, x.adsDayTo || x.yest] : null;
+  const at = (g, key) => { const G = D.grans[g], p = G ? G.keys.indexOf(key) : -1; return p >= 0 && !G.thin[p] && (fam === 's' || (G[known][b] && G[known][b][p])) ? p : -1; };
+  const memo = new Map();
+  const go = cur => {
+    if (cur > to) return [];
+    if (memo.has(cur)) return memo.get(cur);
+    let best = day && cur >= day[0] && to <= day[1] ? [{ src: 'day', from: cur, to }] : null;
+    const take = (src, p, end) => { if (p < 0 || end > to) return; const rest = go(vinsAdd(end, 1)); if (rest && (!best || rest.length + 1 < best.length)) best = [{ src, p }].concat(rest); };
+    if (!best && cur.slice(8) === '01') take('month', at('month', cur.slice(0, 7)), vinsMonthEnd(cur.slice(0, 7)));
+    if (!best || best.length > 1) if (vinsSunday(cur) === cur) take('week', at('week', cur), vinsAdd(cur, 6));
+    memo.set(cur, best);
+    return best;
+  };
+  return from <= to ? go(from) : null;
+}
+/** The same, or with both ends moved by at most snap days (the smallest move) → { parts, from, to, n } or null. */
+function plrCoverNear(D, X, fam, b, from, to, snap) {
+  const last = (X && X.yest) || vinsAdd(D.today, -1), s = snap || 0;
+  for (let off = 0; off <= 2 * s; off++) for (let a = -Math.min(off, s); a <= Math.min(off, s); a++) for (const z of off - Math.abs(a) ? [Math.abs(a) - off, off - Math.abs(a)] : [0]) {
+    if (Math.abs(z) > s) continue;
+    const f = vinsAdd(from, a), t = vinsAdd(to, z);
+    if (t > last || f > t) continue;
+    const parts = plrCover(D, X, fam, b, f, t);
+    if (parts) return { parts, from: f, to: t, n: plrDays(f, t) };
+  }
+  return null;
+}
+/** Any from..to as a span plrSum adds up. o: { snap: true (the ends may move up to 3 days), scaleTo: n (its daily rate × n days) } */
+function plrRange(D, X, from, to, o) {
+  const opt = o || {}, f = String(from || ''), t = String(to || ''), x = X || {}, valid = /^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{4}-\d{2}-\d{2}$/.test(t);
+  const base = { kind: 'range', key: f + '_' + t, from: f, to: t, scaleTo: opt.scaleTo || 0, label: valid ? vinsDates(f, t) : 'Custom range' };
+  if (!D) return Object.assign(base, { ok: false, loading: true, why: 'The figures are still loading.' });
+  if (!valid) return Object.assign(base, { ok: false, why: 'Pick the first and the last day.' });
+  if (f > t) return Object.assign(base, { ok: false, why: 'The first day is after the last day.' });
+  if (t > (x.yest || vinsAdd(D.today, -1))) return Object.assign(base, { ok: false, why: 'The range runs past yesterday: today is not complete yet.' });
+  const hit = plrCoverNear(D, x, 's', D.brands[0], f, t, opt.snap ? PLR_SNAP : 0);
+  if (!hit) return Object.assign(base, { ok: false, loading: !D.grans.month && !!x.monLoading,
+    why: 'No figures per product for ' + base.label + ': Sellora keeps ' + PLR_M.dayKeep + ' days per day' + (x.dailyFrom ? ' (from ' + x.dailyFrom + ')' : '') + ', 26 whole weeks, and whole months before that'
+      + (!D.grans.month && x.monLoading ? ' (the monthly orders are still being read)' : '') + '.' });
+  return Object.assign(base, { ok: true, why: '', src: 'mix', parts: hit.parts, asked: [f, t], from: hit.from, to: hit.to, nDays: hit.n, label: vinsDates(hit.from, hit.to) });
+}
+/** What a range is compared with. o: { cmp: prev · yoy · none, pick: the quick pick, rate: true = at a daily rate (the comparison is brought to
+ *  the range's own number of days), false = the plain totals }.
+ *  Before it: a month, quarter or year still running is set against the WHOLE one before (at a daily rate; as totals: its first days); the last
+ *  month against the month before; anything else against as many days just before. Last year: the same days; when only whole months are kept
+ *  that far back, the whole months (at a daily rate only). */
+function plrCmpRange(D, X, span, o) {
+  const opt = o || {}, rate = !!opt.rate;
+  if (opt.cmp === 'none') return { none: true, ok: false, why: '', label: 'no comparison' };
+  if (!span || !span.ok) return { ok: false, why: '' };
+  const n = span.nDays, to1 = opt.pick === 'mtd' || opt.pick === 'qtd' || opt.pick === 'ytd', ym = span.from.slice(0, 7);
+  const tries = [];
+  if (opt.cmp === 'yoy') {
+    const f = plrYearBack(span.from), t = plrYearBack(span.to);
+    tries.push([f, plrWholeMonths(span.from, span.to) ? vinsMonthEnd(t.slice(0, 7)) : t]);
+    if (rate && to1) tries.push([f, vinsMonthEnd(t.slice(0, 7))]);
+  } else if (to1 && !plrWholeMonths(span.from, span.to)) {
+    const f = opt.pick === 'mtd' ? vinsMonthShift(ym, -1) : opt.pick === 'qtd' ? vinsMonthShift(ym, -3) : vinsMonthShift(ym, -12);
+    tries.push([f + '-01', rate ? vinsAdd(span.from, -1) : vinsAdd(f + '-01', n - 1)]);
+  } else if (plrWholeMonths(span.from, span.to)) {
+    tries.push([vinsMonthShift(ym, -plrMonthsIn(span.from, span.to).length) + '-01', vinsAdd(span.from, -1)]);
+  } else tries.push([vinsAdd(span.from, -n), vinsAdd(span.from, -1)]);
+  let first = null;
+  for (const [f, t] of tries) {
+    const r = plrRange(D, X, f, t, { snap: rate, scaleTo: rate ? n : 0 });
+    if (r.ok) return r;
+    first = first || r;
+  }
+  return first;
+}
+
+/* ==================================================================================================================
  * ADDING UP a span per product: Map(item → Float64Array(9)) and what is known per brand: { ad: {b}, sess: {b}, adWhy, sessWhy }.
  * The 6-week average divides each figure by the weeks that hold it (ads and sessions per brand), as the old page did for sessions.
  * ================================================================================================================== */
@@ -153,6 +278,7 @@ function plrSum(D, X, span) {
   if (!span || !span.ok) return out;
   const x = X || {}, brands = D.brands;
   const cell = i => { let c = out.by.get(i); if (!c) { c = new Float64Array(PLR_NF); out.by.set(i, c); } return c; };
+  if (span.src === 'mix') return plrSumMix(D, x, span, out, cell);
   if (span.src === 'day') {
     const idx = plrIdx(D);
     brands.forEach(b => Object.entries((x.daily || {})[b] || {}).forEach(([a, days]) => {
@@ -167,7 +293,8 @@ function plrSum(D, X, span) {
       if (i === undefined) return;
       Object.entries(days || {}).forEach(([d, v]) => { if (d < span.from || d > span.to) return; const c = cell(i); for (let k = 0; k < 5; k++) c[2 + k] += +v[k] || 0; });
     }));
-    out.adWhy = adOk ? '' : 'The ad figures per day reach ' + (x.adsDayTo ? 'up to ' + x.adsDayTo : 'only the last ' + PLR_M.dayKeep + ' days') + ', so they do not cover ' + span.label + '.';
+    out.adWhy = adOk ? '' : !x.adsDay && x.adsDayState === 'reading' ? 'The ad figures per day are still being read.'
+      : !x.adsDayFrom ? 'No ad figures per day came back from the backend.' : 'The ad figures per day reach ' + (x.adsDayTo ? 'up to ' + x.adsDayTo : 'only the last ' + PLR_M.dayKeep + ' days') + ', so they do not cover ' + span.label + '.';
     // sessions come per week: only a range of whole weeks has them
     const G = D.grans.week, wk = plrWholeWeeks(span.from, span.to) && G ? plrWeeksIn(span.from, vinsSunday(span.to)).map(w => G.keys.indexOf(w)) : null;
     if (wk && wk.every(p => p >= 0)) {
@@ -204,6 +331,60 @@ function plrSum(D, X, span) {
     : span.src === 'week' ? 'No ad figures for ' + span.label + ': the weekly ad figures cover about 13 weeks.'
       : 'No ad figures for ' + span.label + ': Amazon keeps about 95 days of ad reports.';
   out.sessWhy = 'No sessions for ' + span.label + ': Sellora keeps 26 weeks of sessions per product' + (span.src === 'month' ? ', and a month needs every one of its weeks.' : '.');
+  return out;
+}
+/* A per-day cache as flat columns (item, day number, its figures), made once per model and cache: every range then reads the same ones. */
+function plrDayRows(D, src, nf) {
+  if (!D._dayRows) D._dayRows = new Map();
+  if (D._dayRows.has(src)) return D._dayRows.get(src);
+  const idx = plrIdx(D), i = [], d = [], v = [], num = new Map();
+  const dayNo = s => { let n = num.get(s); if (n === undefined) { n = Math.round(Date.parse(s + 'T00:00:00Z') / 86400000); num.set(s, n); } return n; };
+  D.brands.forEach(b => Object.entries((src || {})[b] || {}).forEach(([a, days]) => {
+    const it = idx.get(b + '|' + String(a).toUpperCase());
+    if (it === undefined) return;
+    Object.entries(days || {}).forEach(([day, row]) => { i.push(it); d.push(dayNo(day)); for (let k = 0; k < nf; k++) v.push(+row[k] || 0); });
+  }));
+  const R = { n: i.length, i: Int32Array.from(i), d: Int32Array.from(d), v: Float64Array.from(v), nf };
+  D._dayRows.set(src, R);
+  return R;
+}
+// A range (plrRange): each brand's sales, ads and sessions from their own pieces, each at the range's days (scaleTo) when it is a comparison
+function plrSumMix(D, x, span, out, cell) {
+  const NO = s => Math.round(Date.parse(s + 'T00:00:00Z') / 86400000), take = { week: {}, month: {} }, days = [];
+  D.brands.forEach(b => Object.keys(PLR_FAM).forEach(fam => {
+    const cov = fam === 's' ? { parts: span.parts, n: span.nDays } : plrCoverNear(D, x, fam, b, span.from, span.to, span.scaleTo ? PLR_SNAP : 0);
+    if (fam !== 's') out[fam === 'ad' ? 'ad' : 'sess'][b] = !!cov;
+    if (!cov) return;
+    const k = span.scaleTo ? span.scaleTo / cov.n : 1;
+    cov.parts.forEach(p => {
+      if (p.src === 'day') days.push({ b, fam, from: NO(p.from), to: NO(p.to), k });
+      else { const T = take[p.src]; (T[p.p] || (T[p.p] = [])).push([b, PLR_FAM[fam], k]); }
+    });
+  }));
+  days.forEach(q => {
+    const [f0] = PLR_FAM[q.fam], R = plrDayRows(D, q.fam === 's' ? x.daily : x.adsDay, q.fam === 's' ? 2 : 5);
+    for (let r = 0; r < R.n; r++) {
+      if (R.d[r] < q.from || R.d[r] > q.to || D.items[R.i[r]].b !== q.b) continue;
+      const c = cell(R.i[r]);
+      for (let k = 0; k < R.nf; k++) c[f0 + k] += R.v[r * R.nf + k] * q.k;
+    }
+  });
+  ['week', 'month'].forEach(g => {
+    const T = take[g], G = D.grans[g];
+    if (!G || !Object.keys(T).length) return;
+    const f = G.f, cols = VINS_MET.map(k => f[k]);
+    for (let r = 0; r < f.n; r++) {
+      const list = T[f.p[r]];
+      if (!list) continue;
+      const b = D.items[f.i[r]].b;
+      for (const [who, [a, z], k] of list) if (who === b) { const c = cell(f.i[r]); for (let j = a; j < z; j++) c[j] += cols[j][r] * k; }
+    }
+  });
+  const wait = x.adWait && D.brands.some(b => plrMonthsIn(span.from, span.to).some(m => (x.adWait[b] || {})[m]));
+  out.adWhy = !x.adsDay && x.adsDayState === 'reading' ? 'The ad figures per day are still being read.'
+    : wait ? 'Amazon is still building the monthly ad report for ' + span.label + ' (usually 2–5 minutes).'
+      : 'No ad figures per product for ' + span.label + ': Sellora keeps them for ' + PLR_M.dayKeep + ' days per day and about 13 whole weeks. Older whole months come from Amazon\'s monthly ad reports (Read monthly ads, at the top).';
+  out.sessWhy = 'No sessions for ' + span.label + ': Amazon gives them per week (Sunday to Saturday), so they need whole weeks or whole months.';
   return out;
 }
 // brand|ASIN → item, made once per model

@@ -315,6 +315,7 @@ async function hdaSave() {
   $('hdaModal').classList.add('hide');
   D_HDA_EDIT = null;
   renderDealsAny();
+  dMsg('Saving…');
   try {
     await saveDeals(false);
     dMsg('Saved.');
@@ -330,6 +331,7 @@ async function hdaDelete() {
   $('hdaModal').classList.add('hide');
   D_HDA_EDIT = null;
   renderDealsAny();
+  dMsg('Saving…');
   try {
     await saveDeals(false);
     dMsg('Deleted.');
@@ -359,8 +361,10 @@ $('dHdaMin').addEventListener('change', async () => {
   D_HDA_MIN = Number($('dHdaMin').value);
   renderHda();
   // Saved, because "high" has to mean the same thing to everyone looking at this tab.
+  dMsg('Saving…');
   try {
     await saveDeals(false);
+    dMsg('Saved.');
   } catch (err) { dMsg('Could not save the threshold: ' + saveErrWhy(err) + '.', true); }
 });
 
@@ -665,6 +669,7 @@ $('hdaImpSave').onclick = async () => {
   HDA_IMP_STAGED = null;
   $('hdaImpModal').classList.add('hide');
   renderDealsAny();
+  dMsg('Saving…');
   try {
     await saveDeals(false);
     dMsg(`Imported — ${added} added, ${updated} updated.`);

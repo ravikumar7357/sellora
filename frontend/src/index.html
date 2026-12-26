@@ -1354,7 +1354,7 @@
     </div>
     <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
     <div class="pk-foot" data-pkfoot="st"></div>
-    <div id="stSelBar" class="sta-selbar hide"><span id="stSelTxt"></span><button id="stSelAdd" type="button">Add to the review list</button><span id="stSelBuild"></span><button id="stSelSnooze" class="ghost" type="button" title="The ticked suggestions leave their list for 7 days" aria-label="Postpone the ticked suggestions for 7 days">Postpone</button><button id="stSelDismiss" class="ghost" type="button" title="Only the ticked suggestions leave their list, nothing is deleted at Amazon. Undo it under “postponed or removed”" aria-label="Remove the ticked suggestions">Remove</button><button id="stSelClear" class="ghost" type="button">Clear</button></div>
+    <div id="stSelBar" class="sta-selbar hide"><span id="stSelTxt"></span><span id="stSelLock" class="pk-lockset"></span><button id="stSelAdd" type="button">Add to the review list</button><span id="stSelBuild"></span><button id="stSelSnooze" class="ghost" type="button" title="The ticked suggestions leave their list until the day you pick" aria-label="Postpone the ticked suggestions">Postpone</button><button id="stSelDismiss" class="ghost" type="button" title="Only the ticked suggestions leave their list, nothing is deleted at Amazon. Undo it under “postponed or removed”" aria-label="Remove the ticked suggestions">Remove</button><button id="stSelClear" class="ghost" type="button">Clear</button></div>
 
   </div><!-- /paneSt -->
   <!-- Search Term Analysis's dialogs, outside its pane so Placement opens the same review list (18 Nov 2026). -->
@@ -1596,7 +1596,7 @@
     <div id="ngSmall" class="card smt hide"></div>
     <!-- The footer: what is coming, How Sellora decides again (the page kit). -->
     <div class="pk-foot" data-pkfoot="ngram"></div>
-    <div id="ngSelBar" class="sta-selbar hide"><span id="ngSelTxt"></span><button id="ngSelAdd" type="button">Add to the review list</button><button id="ngSelClear" class="ghost" type="button">Clear</button></div>
+    <div id="ngSelBar" class="sta-selbar hide"><span id="ngSelTxt"></span><span id="ngSelLock" class="pk-lockset"></span><button id="ngSelAdd" type="button">Add to the review list</button><button id="ngSelClear" class="ghost" type="button">Clear</button></div>
 
     <div id="ngLegend" class="modal sta-modal sta-wide hide" role="dialog" aria-modal="true" aria-label="How Sellora decides word patterns"><div class="modalbox">
       <div class="sta-mh"><div><b>How Sellora decides word patterns</b><small>Every rule on this page, with its numbers. Nothing here changes anything at Amazon by itself.</small></div><button id="ngLegendX" class="sta-x" type="button" title="Close" aria-label="Close">✕</button></div>
@@ -1659,7 +1659,7 @@
       <div class="sta-wrap"><table id="plxTable" class="xl"></table></div>
       <div id="plxFoot" class="sta-more"></div>
     </div>
-    <div id="plxSelBar" class="sta-selbar hide"><span id="plxSelTxt"></span><button id="plxSelAdd" type="button">Send to review</button><button id="plxSelClear" class="ghost" type="button">Clear</button></div>
+    <div id="plxSelBar" class="sta-selbar hide"><span id="plxSelTxt"></span><span id="plxSelLock" class="pk-lockset"></span><button id="plxSelAdd" type="button">Send to review</button><button id="plxSelClear" class="ghost" type="button">Clear</button></div>
 
     <details class="af-fold" data-fold="plc-boxes"><summary><b>Share and ACoS by placement</b><small>Top of Search, Rest of Search, Product Page</small></summary><div class="af-in">
     <div id="plxKpis" class="plx-kpis"></div>
@@ -1769,8 +1769,8 @@
        Search Term Analysis's look (sta-scope): boxes that filter, recommendation cards with ticked rows that end in Apply /
        Send to review / the bulk file, the product table, the 14-day forecast and a drawer per product. Every number from a store
        another page already uses (stock: the Forecast's viLoad; units and ad figures: Product Performance's WDAY sums; product
-       ads and campaigns: Search Term Analysis's caches). Nothing reaches Amazon unless Search Term Analysis's Apply switches
-       allow it. Demo data: nothing saved, sent or applied. -->
+       ads and campaigns: Search Term Analysis's caches). Nothing reaches Amazon unless the lock on Apply is
+       open (ads/search-terms.js staApplySteps). Demo data: nothing saved, sent or applied. -->
   <div id="paneInvguard" class="hide sta-scope">
     <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
     <div class="pk-head" data-pkhead="invguard"></div>
@@ -2588,10 +2588,10 @@
         <div id="plWrap" class="sdx-card plr-wrap">
           <table id="plTable" class="plr-t" aria-label="Parent Performance: one row per parent, its sizes under it"></table>
         </div>
+        <p id="plwLegend" class="sdx-note" hidden></p>
         <div id="plwWrap" class="sdx-card plr-wrap plw-wrap" hidden>
           <table id="plwTable" class="plr-t plw-t" aria-label="Week by week: one row per parent, one column per period, the newest on the right"></table>
         </div>
-        <p id="plwLegend" class="sdx-note" hidden></p>
         <div id="plMore" class="plrx-more"></div>
       </section>
     </div>

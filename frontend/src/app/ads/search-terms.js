@@ -133,8 +133,9 @@ const STA = {
 const STA_STRATEGY_BULK = { LEGACY_FOR_SALES: 'Dynamic bids - down only', AUTO_FOR_SALES: 'Dynamic bids - up and down', MANUAL: 'Fixed bid' };
 // "Apply now" — Sellora making the change at Amazon itself. Off: the Ads login is read-only and the write route
 // (AdsActions.gs, POST ?ads=act, dry-run first) is not built. Every review item already carries what that route needs
-// (IDs, from → to, and for placements the full placementBidding to send). Switch on here, behind the adsApply right.
-const ADS_APPLY = { on: false, why: 'Needs Amazon edit permission for Sellora. Until then: Send to review, then the bulk file.' };
+// (IDs, from → to, and for placements the full placementBidding to send). Opened by the lock alone (staApplySteps below);
+// why: what it still waits for, as staApplyCfg read it last.
+const ADS_APPLY = { why: 'Needs Amazon edit permission for Sellora. Until then: Send to review, then the bulk file.' };
 const STA_BULK_COLS = ['Product', 'Entity', 'Operation', 'Campaign ID', 'Ad Group ID', 'Portfolio ID', 'Ad ID', 'Keyword ID',
   'Product Targeting ID', 'Campaign Name', 'Ad Group Name', 'Start Date', 'End Date', 'Targeting Type', 'State', 'Daily Budget',
   'SKU', 'Ad Group Default Bid', 'Bid', 'Keyword Text', 'Native Language Keyword', 'Native Language Locale', 'Match Type',
@@ -316,31 +317,113 @@ function stFoot(t, bad) {
   m.innerHTML = t || '';
   m.classList.toggle('err', !!bad);
 }
-// "Added … · Undo": for 30 seconds the footer can take back what was just added (each only while still waiting).
-let STA_JUST = { ids: [], t: 0 };
-function staAddedFoot(items, text) {
-  STA_JUST = { ids: items.map(x => x.id), t: Date.now() };
-  stFoot(`<span class="sta-added">${text} <button type="button" class="sta-linkbtn" data-undoadd="1">Undo</button> · <button type="button" class="sta-linkbtn" data-openrl="1">Open the list</button></span>`);
-  setTimeout(() => { const b = $('stFoot').querySelector('[data-undoadd]'); if (b && Date.now() - STA_JUST.t >= 29000) b.remove(); }, 30000);
-  if (typeof ngAdded === 'function') ngAdded(text);   // the same note on N-Gram Analysis, when the change was made there
+/* "SAVING…" (26 Dec 2026): what every Advertising page shows while a save is on its way, the way Budgets, the Campaign builder's drafts and Today's
+ * window did already. The button pressed says so and takes no second press until the save has answered. Where a page draws itself anew meanwhile, its
+ * own state holds that it is saving, and it draws the button so (Dayparting DPX.busy, the Campaign builder CB.busy, the review list ST_RL.busy); a
+ * window with a line for its messages says it there (Lists & settings, the Targets box). */
+const STA_SAVING = 'Saving…';
+/** The button pressed says "Saving…" (or `text`) and is off. → what puts it back once the save has answered: its words, unless the page has written
+ *  others on it meanwhile, and the keyboard, when it stood there. */
+function staSaving(btn, text) {
+  if (!btn || btn.staSaves) return () => {};
+  const mark = on => { if (btn.dataset) { if (on) btn.dataset.saving = '1'; else delete btn.dataset.saving; } };      // (its look: runtime/ppc-layout.css)
+  const was = btn.innerHTML, off = !!btn.disabled, had = typeof document !== 'undefined' && document.activeElement === btn, say = text || STA_SAVING, st = btn.style || {}, w = st.minWidth || '';
+  btn.staSaves = true;
+  if (btn.offsetWidth) st.minWidth = btn.offsetWidth + 'px';      // (the shorter words do not make the buttons beside it move)
+  btn.textContent = say;
+  btn.disabled = true;
+  mark(true);
+  return () => {
+    if (!btn.staSaves) return;
+    btn.staSaves = false;
+    mark(false);
+    st.minWidth = w;
+    if (btn.textContent === say) btn.innerHTML = was;
+    btn.disabled = off;
+    if (had && btn.isConnected && !btn.disabled && document.activeElement === document.body) btn.focus({ preventScroll: true });
+  };
 }
-async function staUndoAdd() {
-  const ids = STA_JUST.ids;
-  STA_JUST = { ids: [], t: 0 };
-  let n = 0;
+/* UNDO AFTER EVERY "ADD TO REVIEW LIST" (26 Dec 2026), on every Advertising page as it was here and on N-Gram Analysis: where the page says what was added,
+ * "Undo · Open the list" stands beside it for 30 seconds. Undo takes back only what that press added, and each change only while it still waits there.
+ *   A NOTE HAS A NUMBER (STA_ADDS): the page can draw itself anew and give the note its buttons again (staUndoBtns), and a newer note never undoes an older one's.
+ *   WHAT CAME OF IT is said where the note stood (say), else at the foot of the screen (staSayAdded). A change that could not be saved is said so, with the
+ *   reason and "Try again": until then it read "already approved or changed", whatever had happened.
+ * o: { view: the review list's view that "Open the list" opens; say(text, note, bad): where the page writes the answer (HTML; note: '' or the number whose buttons
+ *   belong to it); move(change): another way back than off the list → '' or why not; back(): what the page puts right once something was taken back }. */
+const STA_UNDO_MS = 30000, STA_ADDS = { n: 0, of: new Map() };
+const staUndoOn = k => { const U = STA_ADDS.of.get(k); return !!U && U.ids.length > 0 && Date.now() - U.t < STA_UNDO_MS; };
+function staUndoStart(U) {
+  U.t = Date.now();
+  setTimeout(() => { if (!staUndoOn(U.k)) document.querySelectorAll(`[data-undobox="${U.k}"]`).forEach(x => x.remove()); }, STA_UNDO_MS);
+}
+function staAdded(items, o) {
+  const k = 'n' + (++STA_ADDS.n), U = Object.assign({ view: 'all' }, o, { k, ids: items.map(x => x.id) });
+  STA_ADDS.of.set(k, U);
+  staUndoStart(U);
+  return k;
+}
+// A note's Undo, while it can be pressed. dot: what stands between it and the button after it.
+function staUndoBtn(k, dot) {
+  const U = STA_ADDS.of.get(k);
+  return staUndoOn(k) ? `<span data-undobox="${k}"><button type="button" class="sta-linkbtn" data-undoadd="${k}">${U.again ? 'Try again' : 'Undo'}</button>${dot || ''}</span>` : '';
+}
+const staUndoBtns = (k, dot) => (STA_ADDS.of.has(k) ? staUndoBtn(k, dot == null ? ' · ' : dot) + `<button type="button" class="sta-linkbtn" data-openrl="${staEsc(STA_ADDS.of.get(k).view)}">Open the list</button>` : '');
+// Takes changes off the list again. → { n: taken back, gone: approved or changed since, left: the ids whose save was refused, why }
+async function staTakeBack(ids, move) {
+  const R = { n: 0, gone: 0, left: [], why: '' }, me = String(ME.email || '');
+  const off = x => staRlMove(x, ['review'], { status: 'removed', removedBy: me, removedAt: Date.now(), note: 'Taken back right after adding' }, { act: 'taken-back' });
   for (const id of ids) {
-    const x = ST_RL.items.find(y => y.id === id);
-    if (x && !(await staRlMove(x, ['review'], { status: 'removed', removedBy: String(ME.email || ''), removedAt: Date.now(), note: 'Taken back right after adding' }, { act: 'taken-back' }))) n++;
+    const x = ST_RL.items.find(y => y && y.id === id), why = x ? await (move || off)(x) : 'it is no longer in the list';
+    if (!why) R.n++; else if (/^(could not save|not saved): /.test(why)) { R.left.push(id); R.why = why.replace(/^(could not save|not saved): /, ''); } else R.gone++;
   }
-  STM = null;
-  renderSt();
-  staRlBadge();
-  stFoot(`<span>${n ? `Taken back: ${n} change${n === 1 ? '' : 's'}.` : 'Nothing taken back — it was already approved or changed.'}</span>`, !n);
+  return R;
 }
-$('stFoot').addEventListener('click', e => {
-  if (e.target.closest('[data-undoadd]')) staUndoAdd();
-  else if (e.target.closest('[data-openrl]')) staRlOpen('st');
+function staTakenTxt(R) {
+  const s = n => `${n} change${n === 1 ? '' : 's'}`;
+  return R.left.length ? `${R.n ? `Taken back: ${s(R.n)}. ` : ''}${s(R.left.length)} not taken back: ${R.why}.`
+    : R.n ? `Taken back: ${s(R.n)}.${R.gone ? ` ${s(R.gone)} not: already approved or changed.` : ''}` : 'Nothing taken back — it was already approved or changed.';
+}
+async function staUndoAdd(k, btn) {
+  const U = STA_ADDS.of.get(k);
+  if (!U || U.busy || !U.ids.length) return;
+  U.busy = true;
+  const saved = staSaving(btn, 'Taking back…'), R = await staTakeBack(U.ids, U.move);
+  U.busy = false;
+  saved();
+  Object.assign(U, { ids: R.left, again: true });
+  if (R.left.length) staUndoStart(U);
+  STM = null;
+  staRlBadge();
+  if (R.n && U.back) U.back();
+  renderSt();
+  staPagesDraw();
+  (U.say || staSayAdded)(staEsc(staTakenTxt(R)), R.left.length ? k : '', !R.n || R.left.length > 0);
+}
+document.addEventListener('click', e => {
+  const at = s => (e.target && e.target.closest ? e.target.closest(s) : null), u = at('[data-undoadd]'), l = u ? null : at('[data-openrl]');
+  if (u) { staUndoAdd(u.dataset.undoadd, u); return; }
+  if (!l) return;
+  if (at('#pkToast')) { $('pkToast').classList.add('hide'); if (pkDrawerIsOpen()) pkDrawerClose(); }     // (both would stand over the list)
+  staRlOpen(l.dataset.openrl);
 });
+// What was added, or what came of its Undo, at the foot of the screen: there as long as the Undo can be pressed. text: HTML.
+function staSayAdded(text, k, bad) {
+  pkMsg('', bad);
+  const t = $('pkToast'), words = t.querySelector ? t.querySelector('span') : null, ok = t.querySelector ? t.querySelector('[data-pktoastx]') : null;
+  if (!words || !ok) { t.innerHTML = `<span>${text}</span>` + (k ? staUndoBtns(k, '') : ''); return; }
+  words.innerHTML = text;
+  if (PK.dr && $('pkDrMsg')) $('pkDrMsg').textContent = words.textContent;
+  if (!k) return;
+  ok.insertAdjacentHTML('beforebegin', staUndoBtns(k, ''));
+  clearTimeout(PK.toastT);
+  PK.toastT = setTimeout(() => t.classList.add('hide'), STA_UNDO_MS);
+}
+// "Added … · Undo" under the table here, and on N-Gram Analysis when the change was made there (staDlgOk's dialog is both pages').
+function staSayFoot(text, k, bad) {
+  stFoot(`<span class="${bad ? '' : 'sta-added'}">${text}${k ? ' ' + staUndoBtns(k) : ''}</span>`, bad);
+  if (typeof ngAdded === 'function') ngAdded(text, k, bad);
+}
+function staAddedFoot(items, text) { staSayFoot(text, staAdded(items, { view: 'st', say: staSayFoot })); }
 // The words a target is shown with: "tablecloth (broad)", "Auto · close-match", 'asin="B0…"'.
 function staPathLabel(kw, mt) {
   const M = String(mt || '').toUpperCase();
@@ -2435,7 +2518,7 @@ function staStBar(L) {
 }
 
 /* ---------- Postpone and Remove (23 Dec 2026, ads/ads-marks.js) ----------
- * Every suggestion of this page can be put away for 7 days (Postpone) or for good (Remove): it leaves Burning money, Worth scaling
+ * Every suggestion of this page can be put away until a day (Postpone) or for good (Remove): it leaves Burning money, Worth scaling
  * and Competing paths, and in All terms its next step says so. Kept per suggestion, not per search term: a term put away as
  * "add a negative" still comes up when it becomes worth scaling. The Today page reads the same marks. */
 const staMarkUp = r => r.cat === 'scale' || /^(raise|exact|asinT)$/.test(r.next || '');
@@ -2459,12 +2542,11 @@ function staMarkBtns(r) {
   if (!staMarkCan(r)) return '';
   return mkBtnsHtml(act => `data-act="mk-${act}" data-k="${staEsc(r.key)}"`);
 }
-// Put the rows away (act: 'snooze', 'dismiss'), and say it with an Undo.
-function staMarkRows(rows, act) {
+// Put the rows away (act: 'snooze', 'dismiss'), once the day and the reason are given. from: the button pressed.
+function staMarkRows(rows, act, from) {
   const list = rows.filter(r => r && staMarkCan(r) && !staMarkOf(r));
   if (!list.length) return;
-  list.forEach(r => ST_SEL.delete(r.key));
-  mkPut(act, list.map(r => ({ page: 'st', key: staMarkKey(r), brand: r.brand, label: `${r.type === 'target' ? staPathLabel(r.kw, r.mt) : r.term} · ${r.type === 'word' ? 'word' : r.cn || ''}` })));
+  mkAsk(act, list.map(r => ({ page: 'st', key: staMarkKey(r), brand: r.brand, label: `${r.type === 'target' ? staPathLabel(r.kw, r.mt) : r.term} · ${r.type === 'word' ? 'word' : r.cn || ''}` })), { from, go: () => list.forEach(r => ST_SEL.delete(r.key)) });
 }
 
 /* ---------- the next-step chips ---------- */
@@ -2523,7 +2605,8 @@ function staActBar(rows) {
   const lbl = money ? 'Counts and the money burned, by next step: together they are Burning Money\'s figure'
     : ST_VIEW === 'burn' ? `Counts of ${unit} by next step — not the box's term rows, and no $: their own spend is not Burning Money` : 'Counts by next step';
   bar.innerHTML = `<span class="sta-actl" title="${staEsc(lbl)}">Next step · ${staEsc(unit)}${ST_VIEW === 'burn' && !termRows ? ' <small class="sta-dash">(not term rows)</small>' : ''}</span>` + chip('', 'All', rows.length) + STA_ACTS.filter(([k]) => n[k]).map(([k, t]) => chip(k, t, n[k])).join('')
-    + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} all ${staInt(tick.length)}${tick.length > ST_SIZE ? ' (every page)' : ''}</button>` : '');
+    + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} all ${staInt(tick.length)}${tick.length > ST_SIZE ? ' (every page)' : ''}</button>` : '')
+    + ((ST_ACT ? shown : rows).some(r => staCanTick(r) || staCanLower(r)) ? adsKit(() => pkLockSet('Use the buttons in the table for now.', ' sm')) : '');      // (once over the table, not on each line)
   STA_ACTSHOWN = tick;
 }
 let STA_ACTSHOWN = [];
@@ -3008,6 +3091,11 @@ function staNextCell(r, sub) {
   if (m) return `<td class="sta-next">${mkTxtHtml(m, 'span', 'sta-hold mk-said')}${staBtn('Undo', 'mk-undo', r.key, 'dim sm', 'Back in the list')}</td>`;
   return staNextCell1(r).replace(/<\/td>$/, () => (sub ? '' : staBuild(r)) + staMarkBtns(r) + '</td>');
 }
+// A hold can still be overruled with a lower bid on its keyword: the person decides.
+function staCanLower(r) {
+  const g = r.type === 'target' ? r : r.tr;
+  return !!g && g.cpc > 0 && r.type !== 'word' && r.cat !== 'check' && !g.rl && !(STM && STM.info[r.brand] && STM.info[r.brand].stale) && !(r.status === 'In review' || r.status === 'Negated');
+}
 function staNextCell1(r) {
   if (r.status === 'In review') return `<td class="sta-next"><span class="sta-inrl">${(r.rl || r.rlPath || {}).hand ? 'Done by hand' : 'In the review list'}</span></td>`;
   if (r.status === 'Negated') return `<td class="sta-next"><span class="sta-hold">Hold · ${staEsc(r.negated)}</span></td>`;
@@ -3038,11 +3126,8 @@ function staNextCell1(r) {
     return `<td class="sta-next"><div class="sta-limit"><b>The bid isn't the limit.</b> It is ${x}× the CPC already. Check the campaign's budget and top-of-search placement.</div></td>`;
   }
   if (n === 'lowstock') return `<td class="sta-next"><div class="sta-limit"><b>Low stock.</b> About ${Math.round((r.ln || {}).cover || 0)} days of FBA stock: no raise under ${STA.RAISE_COVER} days.</div></td>`;
-  // A hold can still be overruled with a lower bid on its keyword: the person decides.
-  const canLower = g && g.cpc > 0 && r.type !== 'word' && r.cat !== 'check' && !g.rl && !(STM && STM.info[r.brand] && STM.info[r.brand].stale)
-    && !(r.status === 'In review' || r.status === 'Negated');
   return `<td class="sta-next"><span class="sta-hold">${r.hold ? 'Hold · ' + staEsc(r.hold.replace(/<[^>]+>/g, '')) : 'No change needed'}</span>`
-    + (canLower ? staBtn('Lower bid anyway', 'reduce', g.key, 'dim sm', 'Lower the bid on ' + staPathLabel(g.kw, g.mt) + ' anyway — it moves every search term of that keyword') : '') + '</td>';
+    + (staCanLower(r) ? staBtn('Lower bid anyway', 'reduce', g.key, 'dim sm', 'Lower the bid on ' + staPathLabel(g.kw, g.mt) + ' anyway — it moves every search term of that keyword') : '') + '</td>';
 }
 // Under a row's ACoS, the line Campaigns has (the new look, 23 Dec 2026): the good range marked on it. The figure and its verdict are as they were.
 // The range is the row's own: of the target its verdict went by (the brand's, or the brand-term limit), else its brand's 25 to 35% (atgOf).
@@ -3325,8 +3410,8 @@ async function staQuickNeg(key, phrase, btn) {
     const lvl = items[0] && items[0].neg ? items[0].neg.level : 'cp';
     items = [staNegItem(r, 'negativePhrase', lvl)];
   }
-  if (btn) btn.disabled = true;
-  try { for (const it of items) await staRlSave(it); } catch (e) { stFoot(`<span>Could not add it: ${staEsc(saveErrWhy(e))}.</span>`, true); return; }
+  const saved = staSaving(btn);
+  try { for (const it of items) await staRlSave(it); } catch (e) { stFoot(`<span>Could not add it: ${staEsc(saveErrWhy(e))}.</span>`, true); return; } finally { saved(); }
   STM = null;
   renderSt();
   staAddedFoot(items, `Added a ${phrase ? 'negative phrase' : r.asin ? 'negative ASIN target' : 'negative exact'} for "${staEsc(r.term)}" to the review list.`);
@@ -3442,6 +3527,7 @@ function staSelBar() {
   const rows = [...ST_SEL.values()];
   $('stSelTxt').innerHTML = `<b>${staInt(rows.length)} selected</b> · ${staMoney(rows.reduce((t, r) => t + (r.stake || r.burned || 0), 0))} at stake`;
   $('stSelAdd').textContent = `Add ${rows.length} to the review list`;
+  $('stSelLock').innerHTML = adsKit(() => pkLockSet('Use Add to the review list for now.'));
   $('stSelBuild').innerHTML = typeof cblTry === 'function' ? cblTry(() => cblSel(rows)) : '';   // those that are ready, in the Campaign builder
 }
 
@@ -4014,13 +4100,19 @@ function staClose() {
   STD = null;
 }
 
-// What "Apply at Amazon" still waits for, in the order it can happen (each step owned by someone outside this page).
+/* THE LOCK ON APPLY: one answer for every Advertising page. It opens when every step below is done, and not before: no step stands in for another
+ * (until 26 Dec 2026 the switch alone counted for the first two as well).
+ * STA_SAFE: the safety checks on the server that come before Apply. What each one is stands in vishesh's plan for Advertising (a document outside this
+ * repo: rows 1 to 5 of its part E), not here. A check is done when the pull request that builds it sets its ok to true, with its test. No setting, switch or right can do that. */
+const STA_SAFE = [{ e: 1, ok: false }, { e: 2, ok: false }, { e: 3, ok: false }, { e: 4, ok: false }, { e: 5, ok: false }];
+// What Apply still waits for, in the order it can happen (each step owned by someone outside this page).
 function staApplySteps() {
-  const c = ADS_CFG;
+  const c = ADS_CFG, safe = STA_SAFE.filter(x => x.ok === true).length;
   return [
-    { ok: !!(c.editor || c.on), s: 'Amazon edit permission (Editor role on the Ads login)', t: 'Amazon lets Sellora edit ads (the Ads login gets the Editor role)', who: 'Amazon Ads account admin' },
-    { ok: !!(c.route || c.on), s: 'the backend Apply route', t: 'The backend\'s Apply and Undo route', who: 'your Sellora admin' },
-    { ok: !!c.on, s: 'the Apply switch', t: 'Apply switched on', who: 'your Sellora admin' },
+    { ok: c.editor === true, s: 'Amazon edit permission (Editor role on the Ads login)', t: 'Amazon lets Sellora edit ads (the Ads login gets the Editor role)', who: 'Amazon Ads account admin' },
+    { ok: c.route === true, s: 'the backend Apply route', t: 'The backend\'s Apply and Undo route', who: 'your Sellora admin' },
+    { ok: STA_SAFE.length === 5 && safe === 5, s: `the safety checks on the server (${safe} of 5 ready)`, t: `The safety checks on the server: ${safe} of 5 are ready`, who: 'your Sellora admin' },
+    { ok: c.on === true, s: 'the Apply switch', t: 'Apply switched on', who: 'your Sellora admin' },
     { ok: !!(ME.admin || ME.adsApply === true), s: 'your Apply right', t: 'Your Apply right (Access screen)', who: 'an admin' },
   ];
 }
@@ -4029,9 +4121,10 @@ function staDlgApplyNote() {
   const st = staApplySteps(), left = st.filter(s => !s.ok);
   const b = $('stDlgApply');
   b.disabled = !!left.length;
+  adsKit(() => pkLockFace(b, !!left.length, 'Apply at Amazon'));
   b.title = left.length ? 'Waiting for: ' + left.map(s => s.t + ' — ' + s.who).join('; ') : 'Changes this at Amazon now, and keeps an undo';
   $('stDlgNote').innerHTML = left.length
-    ? `<b>Apply at Amazon is locked</b> — waiting for ${left.map(s => staEsc(s.s)).join(', ')}. Until then: add it to the review list, approve, and upload the bulk file.`
+    ? adsKit(() => pkLockNote(left, 'Use Add to review list for now.'))
     : `Apply changes it at Amazon now${ADS_CFG.dryRun ? ' — <b>dry run</b>: Amazon is only asked, nothing changes' : ''}, with an undo in the review list. Or add it to the review list to approve first.`;
 }
 // "Apply at Amazon" from the dialog: the same items as "Add to review list", approved by this person, then applied.
@@ -4050,7 +4143,7 @@ async function staDlgApply() {
     staClose();
     STM = null;
     renderSt();
-    stFoot(`<span>${staEsc(msg)} <button type="button" class="sta-linkbtn" data-openrl="1">Open the review list</button></span>`, /failed|not|Nothing/.test(msg));
+    stFoot(`<span>${staEsc(msg)} <button type="button" class="sta-linkbtn" data-openrl="st">Open the review list</button></span>`, /failed|not|Nothing/.test(msg));
   } catch (e) {
     $('stDlgOk').disabled = false;
     staDlgApplyNote();
@@ -4078,15 +4171,16 @@ async function staDlgOk() {
   else if (kind === 'word') items = staWordItems(r, STD.picks);
   else if (kind === 'iso') items = staIsoItems(r, STD.dest, STD.bid, STD.negAt);
   else items = [staExactItem(r, kind, STD.dest, STD.bid)];
-  $('stDlgOk').disabled = true;
+  const saved = staSaving($('stDlgOk'));
   try {
     for (const it of items) await staRlSave(it);
+    saved();
     staClose();
     STM = null;
     renderSt();
     staAddedFoot(items, `Added ${items.length === 1 ? staEsc(staKindName(items[0])) + ' · ' + staEsc(items[0].term || items[0].target) : items.length + ' changes'} to the review list.`);
   } catch (e) {
-    $('stDlgOk').disabled = false;
+    saved();
     $('stDlgChecks').insertAdjacentHTML('beforeend', staCheck('bad', staEsc(saveErrWords(e))));
   }
 }
@@ -4100,8 +4194,9 @@ async function staDlgOk() {
  *     (draft: a launch the Campaign builder keeps for the team, on none of this list's tabs: ads/launched.js)
  *     (hand: 1, someone made it in Amazon and ticked it here: DONE BY HAND, below)
  * Firestore adsActions/{id}; in this browser (localStorage) while its rule is not deployed. */
-// view: the page whose items show ('all', or a key of STA_RL_PAGES); tabs: each view's own tab; q: the search; go: a row to mark.
-let ST_RL = { items: [], where: '', stamp: 0, err: '', tab: 'open', sel: new Set(), preview: false, view: 'all', tabs: {}, q: '', go: '' };
+// view: the page whose items show ('all', or a key of STA_RL_PAGES); tabs: each view's own tab; q: the search; go: a row to mark;
+// busy: the button whose changes are being saved (its id), '' = none.
+let ST_RL = { items: [], where: '', stamp: 0, err: '', tab: 'open', sel: new Set(), preview: false, view: 'all', tabs: {}, q: '', go: '', busy: '' };
 const STA_LOCAL = 'staReview';
 
 async function staRlLoad() {
@@ -4154,6 +4249,7 @@ function staRlListen() {
         STM = null;
         if ($('paneSt') && !$('paneSt').classList.contains('hide') && $('stDlg').classList.contains('hide')) renderSt();
         if ($('paneCbuild') && !$('paneCbuild').classList.contains('hide') && typeof cbLive === 'function') cbLive();
+        if (typeof tdyJobsOn === 'function' && tdyOpen()) tdyJobsOn();      // the lines of the biggest keywords say where each change stands
       }, 700);
     };
     STA_RL_LIVE = [query(col, where('status', 'in', STA_OPEN_ST)), query(col, where('at', '>=', since), orderBy('at', 'desc'))]
@@ -4177,6 +4273,22 @@ async function staRlSave(it, named) {
     try { localStorage.setItem(STA_LOCAL, JSON.stringify(ST_RL.items.slice(0, 1500))); } catch (e) { throw new Error('this browser would not store it'); }
   }
   ST_RL.stamp++;
+}
+// The details keep their own changes: one that was sent, taken back and is sent again is a new change. The one taken back stays in the history as it was.
+function staRlRenew(it) {
+  const i = ST_RL.items.indexOf(it), first = (it.trail || [])[0];
+  if (i >= 0) ST_RL.items[i] = Object.assign({}, it);
+  ['removedBy', 'removedAt', 'note', 'up'].forEach(k => { delete it[k]; });
+  Object.assign(it, { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), status: 'review', at: Date.now(), trail: [ppchEvent('added', first && first.reason ? { reason: first.reason } : undefined)] });
+}
+// Adds changes one after the other, for the buttons that say it in one line. → { added: the ones that are in the list, msg, bad }. One that is refused stops it: with
+// none in, that is an error like any other; with some in, the line says how many, and Undo takes back those.
+async function staRlAdd(items, tail) {
+  const added = [], n = items.length;
+  let why = '';
+  items.forEach(it => { const own = ST_RL.items.find(x => x.id === it.id) || it; if (it.status === 'removed' || own.status === 'removed') staRlRenew(it); });      // (own: the list may have been read again since)
+  for (const it of items) { try { await staRlSave(it); added.push(it); } catch (e) { if (!added.length) throw e; why = saveErrWhy(e); break; } }
+  return { added, bad: !!why, msg: why ? `${added.length} of ${n} changes sent to the review list${tail || ''}. The others could not be saved: ${why}.` : `${n} change${n === 1 ? '' : 's'} sent to the review list${tail || ''}.` };
 }
 // Save many new items at once (the Today page's "Add to bulk file"): one save for the shared list, not one per change.
 async function staRlSaveMany(items) {
@@ -4207,10 +4319,14 @@ async function staRlMove(x, from, patch, extra) {
   if (patch.status !== 'done' && !(extra && PPCH_SYS.has(extra.act))) { try { await ppchNeedPerson(); } catch (e) { return String(e.message || e); } }
   if (ST_RL.where !== 'fs') {
     if (!from.includes(x.status)) return `it is ${fromTxt(x.status)} now`;
-    const ev = ppchMoveEvent(x.status, patch, extra);
+    const ev = ppchMoveEvent(x.status, patch, extra), was = Object.assign({}, x);
     Object.assign(x, patch);
     x.trail = (x.trail || []).concat(ev);
-    try { await staRlSave(x, true); return ''; } catch (e) { return 'could not save: ' + saveErrWhy(e); }
+    try { await staRlSave(x, true); return ''; } catch (e) {
+      Object.keys(x).forEach(k => { delete x[k]; });          // (not stored, so not moved either: it can be tried again)
+      Object.assign(x, was);
+      return 'could not save: ' + saveErrWhy(e);
+    }
   }
   try {
     const ref = doc(db, 'adsActions', x.id);
@@ -4579,6 +4695,10 @@ function staRlClose() {
   $('stRl').classList.add('hide');
   ST_RL.go = '';
   staRlBadge();
+  staPagesDraw();
+}
+// The page on screen, drawn again: what it shows as "in review" follows the list. (Search Term Analysis: renderSt)
+function staPagesDraw() {
   const on = id => $(id) && !$(id).classList.contains('hide');
   try {
     if (on('paneInvguard') && typeof renderInvGuard === 'function') renderInvGuard();
@@ -4697,7 +4817,7 @@ function staRlDraw() {
   let tail = '';
   try {
     tail = staApplyOn() ? `"Apply approved" changes them at Amazon now${ADS_CFG.dryRun ? ' (dry run: nothing changes yet)' : ''}; or download them`
-      : '<b>Apply at Amazon is locked</b> — waiting for ' + staApplySteps().filter(s => !s.ok).map(s => staEsc(s.s) + ' (' + staEsc(s.who) + ')').join(', ') + '. Until then approved changes download';
+      : adsKit(() => pkLockTxt(staApplySteps().filter(s => !s.ok), 'Use the bulk file for now.')) + ' Approved changes download';
   } catch (e) { tail = 'Approved changes download'; }
   note.innerHTML = (ST_RL.where === 'local'
     ? '<b>Kept in this browser only.</b> The shared review list needs its database rule (ask your Sellora admin to allow this). Until then nobody else sees these, and clearing the browser loses them. '
@@ -4938,12 +5058,25 @@ function staRlSelTxt() {
   if ($('stRlHand')) { const n = sel.filter(staHandCan).length; $('stRlHand').textContent = n ? `Done by hand ${n}` : 'Done by hand'; $('stRlHand').disabled = tab !== 'open' || !n; }
   $('stRlDl').textContent = `Preview bulk file · ${ready} approved`;
   $('stRlDl').disabled = !ready;
-  if ($('stRlApply')) {
-    let can = false;
-    try { can = staApplyOn(); } catch (e) { can = false; }
-    $('stRlApply').disabled = !pool.length || !can;
-    $('stRlApply').title = can ? 'Change the approved items of this view at Amazon now' : staApplyWhy();
-  }
+  staRlApplyBtn(pool.length);
+  if ($('stRlRestore')) $('stRlRestore').textContent = 'Put back';
+  // While changes are being saved the button pressed says so, and none of them takes a press: no file is made from a list that is half approved.
+  ['stRlRemove', 'stRlUnapprove', 'stRlHand', 'stRlApprove', 'stRlRestore', 'stRlCancel', 'stRlDl', 'stRlApply'].map(id => $(id)).filter(Boolean).forEach(b => {
+    delete b.dataset.saving;
+    if (!ST_RL.busy) return;
+    b.disabled = true;
+    if (b.id === ST_RL.busy) { b.textContent = STA_SAVING; b.dataset.saving = '1'; }
+  });
+}
+// "Apply approved": n changes for it. Locked: shut, as every other one. file: the look at the bulk file, which is about the file (Apply is one step back, in the list).
+function staRlApplyBtn(n, file) {
+  const b = $('stRlApply');
+  if (!b) return;
+  let can = false;
+  try { can = !file && staApplyOn(); } catch (e) { can = false; }
+  b.disabled = !n || !can;
+  adsKit(() => pkLockFace(b, !can, 'Apply approved'));
+  b.title = can ? 'Change the approved items of this view at Amazon now' : staApplyWhy() || 'Go back to the list to apply';
 }
 // Approve / un-approve / remove / restore / cancel the ticked items of the view on screen — each a checked move, so a change
 // someone else made meanwhile is reported, never overwritten; a failed save is shown (19 Nov audit). Two changes that clash
@@ -4951,6 +5084,7 @@ function staRlSelTxt() {
 // (of Inventory Guard's: campaigns and product ads paused or turned on; a bid of its own is looked for only once it went out in a file)
 const staHandCan = x => STA_HAND_KINDS.includes(x.kind) && (x.kind !== 'stock' || /-(cp|ad)$/.test((x.stock || {}).act)) && ['review', 'approved'].includes(x.status);
 async function staRlSet(status) {
+  if (ST_RL.busy) return;
   const me = String(ME.email || ''), hand = status === 'hand' ? staHandMake() : null;
   const moves = { approved: [['review'], { status: 'approved', approvedBy: me, approvedAt: Date.now() }],
     review: [['approved', 'removed'], { status: 'review', approvedBy: '', approvedAt: 0, restoredBy: me }],
@@ -4969,11 +5103,17 @@ async function staRlSet(status) {
       return !c;
     });
   }
-  for (const x of sel) {
-    const back = status === 'cancel' && x.hand ? { note: 'Marked as done by hand: taken back' } : null;
-    const why = await staRlMove(x, back && x.said ? ['done'] : from, Object.assign({}, patch, hand ? hand.patch(x) : status === 'review' ? staHandOff(x) : back), hand ? { act: 'by-hand' } : back ? { act: 'taken-back' } : undefined);
-    if (why) fails.push(`${x.term || x.target}: ${why}`);
+  if (sel.length) {
+    ST_RL.busy = { approved: 'stRlApprove', review: ST_RL.tab === 'removed' ? 'stRlRestore' : 'stRlUnapprove', removed: 'stRlRemove', cancel: 'stRlCancel', hand: 'stRlHand' }[status];
+    staRlSelTxt();
   }
+  try {
+    for (const x of sel) {
+      const back = status === 'cancel' && x.hand ? { note: 'Marked as done by hand: taken back' } : null;
+      const why = await staRlMove(x, back && x.said ? ['done'] : from, Object.assign({}, patch, hand ? hand.patch(x) : status === 'review' ? staHandOff(x) : back), hand ? { act: 'by-hand' } : back ? { act: 'taken-back' } : undefined);
+      if (why) fails.push(`${x.term || x.target}: ${why}`);
+    }
+  } finally { ST_RL.busy = ''; }
   ST_RL.sel = new Set();
   STM = null;
   staRlDraw();
@@ -5022,6 +5162,7 @@ async function staRlEdit(id, raw) {
   const f = n => (e.unit === '%' ? (n > 0 ? '+' : '') + n + '%' : staMoney(n));
   const patch = staRlEditPatch(x, v);
   if (!patch) return 'no edit';
+  say(STA_SAVING);
   const why = await staRlMove(x, ['review'], patch, { act: 'edited', note: `${e.what} ${f(e.val)} → ${f(v)}`, from: e.val, to: v });
   STM = null;
   staRlDraw();
@@ -5157,8 +5298,9 @@ function staPreview() {
   $('stRlSeg').classList.add('hide');
   if ($('stRlBar')) $('stRlBar').classList.add('hide');
   $('stRlBack').classList.remove('hide');
-  ['stRlRemove', 'stRlApprove', 'stRlUnapprove', 'stRlHand', 'stRlRestore', 'stRlCancel', 'stRlApply'].forEach(id => { if ($(id)) $(id).classList.add('hide'); });
-  $('stRlDl').classList.remove('hide');
+  ['stRlRemove', 'stRlApprove', 'stRlUnapprove', 'stRlHand', 'stRlRestore', 'stRlCancel'].forEach(id => { if ($(id)) $(id).classList.add('hide'); });
+  ['stRlDl', 'stRlApply'].forEach(id => { if ($(id)) $(id).classList.remove('hide'); });
+  staRlApplyBtn(0, true);
   const brands = [...new Set(ready.map(y => y.x.brand))], rowsIn = ys => ys.reduce((t, y) => t + staRowsOf(y.b).length, 0), nRows = rowsIn(ready);
   $('stRlSub').textContent = `${nRows} row${nRows === 1 ? '' : 's'} in ${brands.length} file${brands.length === 1 ? '' : 's'} (${brands.map(staBrandName).join(', ')}), sheet "Sponsored Products Campaigns".`
     + (pn ? ` ${pn}'s view.` : '') + (wait.length ? ` ${wait.length} can't go in the file: listed at the bottom.` : '');
@@ -5186,6 +5328,7 @@ function staPreview() {
   note.classList.toggle('warn', ST_RL.where === 'local' || !!clash.length);
   note.innerHTML = (clash.length ? `<b>${clash.length} clashing change${clash.length === 1 ? '' : 's'}.</b> Go back and un-approve or remove one side of each before downloading. ` : '')
     + (ST_RL.where === 'local' ? '<b>This list is kept in this browser only</b> — nobody else has approved or seen it. ' : '')
+    + adsKit(() => pkLockTxt(pkLockHere(), 'Use the file for now.')) + ' '
     + 'Upload each file in its own brand\'s Ads console (Campaign manager → Bulk operations → Upload). Start with a small file and check its upload report; if Amazon rejects the headers, tell the team before uploading more. The file is kept: you can download it again or undo it from "Downloaded and done".';
   $('stRlSel').textContent = wait.length ? `${wait.length} approved change${wait.length === 1 ? '' : 's'} can't go in the file and stay${wait.length === 1 ? 's' : ''} approved.` : '';
   $('stRlDl').textContent = `Download ${brands.length > 1 ? brands.length + ' files' : 'file'} · ${nRows} row${nRows === 1 ? '' : 's'}`;
@@ -5381,8 +5524,8 @@ async function staUndoBatch(batch) {
 /* ================= APPLY AT AMAZON (ready, switched off) =================
  * One function for every "Apply": staApply(items). Each item's Amazon call is built at apply time from what is on record
  * then (staApiCall), with its reverse (staApiUndo) and the value Amazon must still have (expect), so the backend route
- * can refuse a change that is out of date. The switch is a Firestore document (config/adsApply { on, dryRun }) AND the
- * person's adsApply right — no new release to turn it on. Until the backend route exists every call answers
+ * can refuse a change that is out of date. The switch is a Firestore document (config/adsApply { on, dryRun, editor, route }) AND the
+ * person's adsApply right AND the safety checks (STA_SAFE, in the code: staApplySteps above). Until the backend route exists every call answers
  * "not available yet". The backend contract (POST, ads: 'apply'): docs claude/backend-requests-19-nov.md. */
 const ADS_CFG = { read: false, on: false, dryRun: true, at: 0 };
 async function staApplyCfg() {
@@ -5397,11 +5540,10 @@ async function staApplyCfg() {
   } catch (e) { ADS_CFG.on = false; }
   ADS_CFG.read = true;
   ADS_CFG.at = Date.now();
-  ADS_APPLY.on = staApplyOn();
-  if (!ADS_APPLY.on) ADS_APPLY.why = staApplyWhy();
+  if (!staApplyOn()) ADS_APPLY.why = staApplyWhy();
   return ADS_CFG;
 }
-const staApplyOn = () => ADS_CFG.on && (ME.admin || ME.adsApply === true);
+const staApplyOn = () => staApplySteps().every(s => s.ok === true);
 const staApplyWhy = () => { const left = staApplySteps().filter(s => !s.ok); return left.length ? 'Waiting for: ' + left.map(s => s.t + ' — ' + s.who).join('; ') : ''; };
 // The Amazon Ads API call for one item (Sponsored Products v3), or null when an ID it needs is not on record.
 function staApiCall(x) {
@@ -5851,6 +5993,7 @@ function staSetBack(el) {
   return seen(more) ? more : null;
 }
 function staSetShut() {
+  if (STS_BUSY) return;                 // what is being saved cannot be taken back by closing: what came of it would be said to nobody
   $('stSet').classList.add('hide');
   STS_DRAFT = {};
   const to = staSetBack(STS_FROM);
@@ -5943,7 +6086,7 @@ function staSetDraw() {
   STS_SHUT = staLockShut(b);
   if (STS_SHUT) $('stSetBody').querySelectorAll('textarea,input,select').forEach(x => { x.disabled = true; Object.assign(x.style, { opacity: '.6', cursor: 'not-allowed' }); });
   const kept = Object.keys(STS_DRAFT).filter(x => x !== b).map(staBrandName);
-  $('stSetOk').disabled = STS_SHUT && !kept.length;
+  $('stSetOk').disabled = STS_BUSY || (STS_SHUT && !kept.length);
   $('stSetNote').textContent = (STS_SHUT ? 'View only. ' + staLockWhy(b) : STS.where === 'local' ? 'The shared lists could not be read. What is saved here stays in this browser, and no page goes by a target from it.' : 'Shared with everyone who has this tab.')
     + (kept.length ? ` What you changed for ${kept.join(' and ')} is kept: Save saves it too.` : '');
   STS_WAS = D ? D.was : staSetForm();
@@ -5963,6 +6106,15 @@ function staSetSaved() {
   renderSt();
   atgRedraw();
 }
+// While it saves: the line says so, Save is off, and what is being saved cannot be typed over. on = false: as it was, the keyboard where it stood.
+let STS_AT = null;
+function staSetWait(on) {
+  STS_BUSY = on;
+  if (on) STS_AT = document.activeElement;
+  $('stSetBody').inert = $('stSetSeg').inert = on;
+  $('stSetOk').disabled = on || (STS_SHUT && !Object.keys(STS_DRAFT).some(b => b !== STS_B));
+  if (on) $('stSetNote').textContent = STA_SAVING;
+}
 // Save: the brand on view (as before, also with nothing changed in it), then the other one when something was changed for it. A break-even that is
 // not above its target stops everything before the first save, on the brand it is in. A save that fails: said, with what was saved before it.
 async function staSetOk() {
@@ -5977,23 +6129,26 @@ async function staSetOk() {
     return;
   }
   const done = [];
-  STS_BUSY = true;
+  staSetWait(true);
   try {
     for (const x of todo) {
       try {
         await staSetSaveOver(x.b, x.was, x.now);
       } catch (e) {
+        staSetWait(false);
         if (x.b !== STS_B) STS_B = x.b;
         if (e.shut) delete STS_DRAFT[x.b];
         if (done.length || e.shut) staSetDraw();
         if (done.length) staSetSaved();
         $('stSetNote').innerHTML = `<span class="sta-bad">${staEsc(e.said || saveErrWords(e))} ${done.length ? `${staEsc(done.map(staBrandName).join(' and '))}'s lists are saved, ${staEsc(staBrandName(x.b))}'s are not.` : 'Nothing changed.'}</span>`;
+        const at = STS_AT && STS_AT.id ? $(STS_AT.id) : STS_AT;       // (a window drawn again has its fields anew)
+        if (at && at.isConnected && !at.disabled) at.focus({ preventScroll: true });
         return;
       }
       done.push(x.b);
       delete STS_DRAFT[x.b];
     }
-  } finally { STS_BUSY = false; }
+  } finally { staSetWait(false); }
   $('stSet').classList.add('hide');
   staSetSaved();
   stFoot(`<span>Lists for ${done.map(staBrandName).join(' and ')} saved${STS.where === 'local' ? ' in this browser' : ''}.</span>`);
@@ -6120,7 +6275,7 @@ $('stTable').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]');
   if (b && /^mk-/.test(b.dataset.act)) {
     const M = staModel(), r = staByKey(M, b.dataset.k) || M.words.find(w => w.key === b.dataset.k);
-    if (r && b.dataset.act === 'mk-undo') mkUndo([mkId('st', staMarkKey(r))]); else if (r) staMarkRows([r], b.dataset.act.slice(3));
+    if (r && b.dataset.act === 'mk-undo') mkUndo([mkId('st', staMarkKey(r))]); else if (r) staMarkRows([r], b.dataset.act.slice(3), b);
     return;
   }
   if (b && (b.dataset.act === 'qx' || b.dataset.act === 'qp')) { staQuickNeg(b.dataset.k, b.dataset.act === 'qp', b); return; }
@@ -6186,8 +6341,7 @@ async function staCopyText(text, btn) {
 // The selection bar: each ticked row's default change, after the same checks the dialog runs.
 $('stSelAdd').addEventListener('click', async () => {
   const added = [];
-  const skipped = [];
-  $('stSelAdd').disabled = true;
+  const skipped = [], saved = staSaving($('stSelAdd'));
   await staSellsIn();
   for (const r of [...ST_SEL.values()]) {
     const q = staQuick(r);
@@ -6198,7 +6352,7 @@ $('stSelAdd').addEventListener('click', async () => {
   }
   ST_SEL.clear();
   STM = null;
-  $('stSelAdd').disabled = false;
+  saved();
   renderSt();
   const tail = skipped.length ? ` · left out ${skipped.length}: ${staEsc(skipped.slice(0, 4).join(', '))}${skipped.length > 4 ? '…' : ''}` : '';
   if (added.length) staAddedFoot(added, `Added ${added.length} change${added.length === 1 ? '' : 's'} to the review list${tail}.`);
@@ -6206,7 +6360,7 @@ $('stSelAdd').addEventListener('click', async () => {
 });
 $('stSelClear').addEventListener('click', () => { ST_SEL.clear(); renderSt(); });
 // Every ticked suggestion put away at once.
-['snooze', 'dismiss'].forEach(act => $(act === 'snooze' ? 'stSelSnooze' : 'stSelDismiss').addEventListener('click', () => staMarkRows([...ST_SEL.values()], act)));
+['snooze', 'dismiss'].forEach(act => $(act === 'snooze' ? 'stSelSnooze' : 'stSelDismiss').addEventListener('click', e => staMarkRows([...ST_SEL.values()], act, e.currentTarget)));
 // The dialog.
 $('stDlgBody').addEventListener('input', e => {
   if (e.target.id === 'stBidNew') e.target.dataset.touched = '1';

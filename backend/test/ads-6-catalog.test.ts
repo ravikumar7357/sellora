@@ -90,7 +90,7 @@ test('parents: the variation parent per ASIN (the first one found); single = kno
   same(await s.get('parents=B0CPC00001&brand=CPC'), { ok: true, parents: {}, single: [], notFound: ['B0CPC00001'] });
   same(await s.get('parents=nope&brand=SP'), { ok: false, error: 'no valid ASINs in the request' });
   same(await s.get('parents=B0ERR00001&brand=SP'), { ok: false, error: spErr(500, search(['B0ERR00001'], 'relationships'), errorsBody('InternalFailure', 'try later')) });
-  assert.deepEqual(s.calls.map(c => c.brand), ['SP', 'CPC', 'SP']);
+  assert.deepEqual(s.calls.map(c => c.brand), ['SP', 'CPC', 'SP', 'SP', 'SP', 'SP'], 'a 500 is tried 4 times');
   await s.app.close();
 });
 

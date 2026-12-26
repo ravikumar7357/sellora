@@ -53,6 +53,10 @@ let H = null;
 (async () => {
   H = await start();
   const { ev, Hm, until, open, click, key, shot, size, theme, measure, errs, MODE, LOG } = H;
+  // The locked "Apply to Amazon" buttons on screen in one place, each with the reason beside it; "past the side" when one is not whole on the screen.
+  const LOCKED = "🔒 Apply to Amazon · Apply is locked: Sellora can't change ads at Amazon yet. Use Add to bulk file for now.";
+  const locks = sel => ev(`(() => { const on = e => e.getClientRects().length > 0, w = document.documentElement.clientWidth, R = document.querySelector(${JSON.stringify(sel)}), y = [...R.querySelectorAll('.pk-lwhy')].filter(on);
+    return [...R.querySelectorAll('.pk-apply')].filter(on).map((b, i) => [b, y[i]].map(e => (!e ? 'no reason' : e.getBoundingClientRect().right > w + 1 ? 'past the side' : e.innerText.trim())).join(' · ') + (b.disabled && b.matches('.is-locked') ? '' : ' OPEN')); })()`);
   MODE.store = STORE;
   await H.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__STOCK_TIME = true;' });
   const store = p => ev(`JSON.stringify(window.__FB.STORE.get(${J(p)}) || null)`).then(JSON.parse);
@@ -143,6 +147,25 @@ let H = null;
   console.log('\n== AWAY: Postpone, Remove, Undo ==');
   const first = p.ids[0], second = p.ids[1];
   await click(`#tdyMain [data-tdyoff="snooze"][data-id="${first}"]`);
+  await sleep(300);
+  // the small window: until which day, and why
+  const Ask = () => ev(`(() => { const m = document.getElementById('mkAsk'), b = m.querySelector('.modalbox').getBoundingClientRect(), d = m.querySelector('[data-mkday]'); return { on: !m.classList.contains('hide'), t: m.innerText.replace(/\\s+/g, ' '), ok: m.querySelector('[data-mkok]').textContent, focus: document.activeElement === m.querySelector('[data-mkok]'),
+    day: d ? d.value : '', on7: [...m.querySelectorAll('[aria-pressed="true"]')].map(x => x.textContent).join(), in: b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth }; })()`);
+  let q = await Ask();
+  ok('Postpone asks until which day, 7 days on at first, and why; Enter is enough', q.on && q.in && q.focus && q.on7 === '7 days' && /^Postpone until \d+ \w+$/.test(q.ok) && /Until when/.test(q.t) && /Why \(can stay empty\)/.test(q.t) && (await see()).n === p.n, q);
+  await shot('today-postpone-ask');
+  await key('Escape');
+  ok('…Escape: nothing happened, the focus back on Postpone', !(await Ask()).on && (await see()).n === p.n && await ev(`document.activeElement.dataset.tdyoff === 'snooze' && document.activeElement.dataset.id === '${first}'`), await ev('document.activeElement.outerHTML.slice(0, 160)'));
+  await click(`#tdyMain [data-tdyoff="snooze"][data-id="${first}"]`);
+  await sleep(200);
+  await click('#mkAsk [data-mkpick]:nth-of-type(2)');
+  await click('#mkAsk [data-mkwhy]:nth-of-type(1)');
+  q = await Ask();
+  ok('another day and a reason, each with one press', q.on7 === '3 days,Waiting for stock' && await ev(`document.querySelector('#mkAsk [data-mkreason]').value`) === 'Waiting for stock' && q.day === await Hm('mkIso(mkIn(3))'), q);
+  await ev(`(() => { const d = document.querySelector('#mkAsk [data-mkday]'); d.value = '2020-01-01'; d.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  ok('…a day that has passed: the button waits', await ev(`document.querySelector('#mkAsk [data-mkok]').disabled`));
+  await click('#mkAsk [data-mkpick]:nth-of-type(3)');
+  await click('#mkAsk [data-mkok]');
   await sleep(400);
   let s = await see();
   ok('Postpone: the card goes, one thing fewer, in the menu too', s.n === p.n - 1 && !s.ids.includes(first) && s.menu === String(p.n - 1) && s.away !== '0', s);
@@ -154,13 +177,16 @@ let H = null;
   s = await see();
   ok('…Undo there: back where it was', s.n === p.n && s.ids[0] === first && s.away === '0', s);
   await click(`#tdyMain [data-tdyoff="dismiss"][data-id="${second}"]`);
+  await sleep(300);
+  await ev(`(() => { const w = document.querySelector('#mkAsk [data-mkreason]'); w.focus(); w.value = 'Agreed with the team'; w.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await key('Enter');
   await sleep(400);
   s = await see();
   ok('Remove: gone', s.n === p.n - 1 && !s.ids.includes(second), s);
   await click('#tdyMain [data-tdychip="away"]');
   await sleep(200);
   s = await see();
-  ok('the Postponed chip lists it, with who and when', /Postponed and removed/.test(s.text) && /Removed on \d+ \w+ by /.test(s.text), s.text.slice(0, 400));
+  ok('the Postponed chip lists it, with who and when', /Postponed and removed/.test(s.text) && /Removed on \d+ \w+ by [^·]+ · Agreed with the team/.test(s.text), s.text.slice(0, 400));
   await shot('today-away');
   const marks = await store('history/adsmarks');
   ok('kept in the shared store, without a name in the key', marks && Object.keys(marks.marks).length >= 2 && Object.keys(marks.marks).every(k => /^today_[0-9a-z]+$/.test(k)), marks);
@@ -249,6 +275,44 @@ let H = null;
   ok('taken back: nothing is marked any more', await Hm(`ST_RL.items.filter(x => x.hand && x.status !== 'removed').length`) === 0);
   await ready();
 
+  console.log('\n== BIGGEST: one job a line, under the actions ==');
+  {
+    await go('today');
+    await ready();
+    const jobs = () => ev(`(() => { const s = document.getElementById('tdyJobs'), l = [...s.querySelectorAll('tbody tr')], w = document.documentElement.clientWidth, last = [...document.querySelectorAll('#tdyMain [data-tdy]')].pop(); return { n: l.length, on: s.getClientRects().length > 0, under: !!last && s.getBoundingClientRect().top > last.getBoundingClientRect().bottom,
+      keys: l.map(r => r.dataset.tdjk), over: [...s.querySelectorAll('*')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > w + 1).length, first: l.length ? l[0].innerText.replace(/\\s+/g, ' ') : '', btns: l.length ? [...l[0].querySelectorAll('button')].map(b => b.textContent.trim()) : [] }; })()`);
+    await until(`!!document.querySelector('#tdyJobs tbody tr')`, 8000, 'the biggest keywords').catch(() => { /* said below */ });
+    const g = await jobs();
+    ok('the biggest keywords stand under the actions, each once, with the bid now and new and four buttons', g.n > 0 && g.on && g.under && new Set(g.keys).size === g.n && /(\$\d+\.\d\d → \$\d+\.\d\d|Pause)/.test(g.first) && g.btns.join() === 'Add to bulk file,Done,Postpone,Remove', g);
+    // the locked "Apply to Amazon" (26 Dec 2026): once over each list, not on every line (every other place: tests/sellora-ads-apply-everywhere-chrome-test.js)
+    ok('the locked "Apply to Amazon" stands once over the actions and once over the biggest keywords, shut, with why', (await locks('#tdyMain')).join('|') === [LOCKED, LOCKED].join('|') && (await locks('#tdyJobs')).join('|') === LOCKED, [await locks('#tdyMain'), await locks('#tdyJobs')]);
+    for (const w of [1440, 1100, 900]) {
+      await size(w, 900);
+      await sleep(250);
+      const o = await jobs();
+      ok(`…${w} px wide: nothing past the side, no button's words cut`, !o.over && !(await cut('#tdyJobs :is(.tdy-go, .tdy-soft)')).length, [o.over, await cut('#tdyJobs :is(.tdy-go, .tdy-soft)')]);
+      if (w === 1440) await shot('today-biggest');
+    }
+    await size(1440, 900);
+    await click('#tdyJobs tbody tr:first-child [data-tdj="done"]');
+    await until(`!!document.querySelector('#tdyDlg [data-tdymark]') && !document.querySelector('#tdyDlg .tdy-wait')`, 8000, 'its Done');
+    d = await D();
+    ok('Done on a line: the window with that one change, ticked', d.on && d.ticks === 1 && d.ticked === 1 && await ev(`document.getElementById('tdyDlgOk').textContent`) === 'Mark 1 as done', d);
+    await key('Escape');
+    ok('…Escape: the focus is back on it', await ev(`document.activeElement.dataset.tdj === 'done'`), await ev('document.activeElement.outerHTML.slice(0, 160)'));
+    const before = await Hm('ST_RL.items.length');
+    await click('#tdyJobs tbody tr:first-child [data-tdj="add"]');
+    await until(`/In the bulk file|In the review list/.test((document.querySelector('#tdyJobs tbody tr') || {}).innerText || '')`, 8000, 'where it is now').catch(() => { /* said below */ });
+    ok('Add to bulk file: in the shared review list, and the line says where it is', await Hm('ST_RL.items.length') === before + 1 && (await jobs()).keys[0] === g.keys[0], [before, await Hm('ST_RL.items.length'), (await jobs()).first]);
+    await ready();
+    ok('…the focus stays on that line', await ev(`((document.activeElement.closest && document.activeElement.closest('tr[data-tdjk]')) || { dataset: {} }).dataset.tdjk || ''`) === g.keys[0], await ev('document.activeElement.outerHTML.slice(0, 160)'));
+    // (out again, so that what follows finds the lists as they were)
+    await Hm(`staRlMove(ST_RL.items.find(x => x.pathKey === ${J(g.keys[0])} && x.status !== 'removed'), ['review', 'approved'], { status: 'removed', removedBy: '', removedAt: Date.now() }).then(() => { STM = null; staRlBadge(); tdyAfterChange(); return 1; })`);
+    await sleep(300);
+    await ready();
+    ok('…taken off the list there: its buttons are back', (await jobs()).btns.length === 4, await jobs());
+  }
+
   console.log('\n== OTHERS: Search Term Analysis ==');
   await go('st');
   await until(`!!document.querySelector('#paneSt [data-act="mk-snooze"]')`, 15000, 'its buttons');
@@ -258,12 +322,15 @@ let H = null;
   const v0 = await V(), last0 = await Hm('ST_LAST.length'), key0 = await ev(`[...document.querySelectorAll('#paneSt [data-act="mk-snooze"]')].find(e => e.getClientRects().length > 0).dataset.k`);
   ok('Postpone and Remove beside the next step of every row', v0.n > 0 && !v0.foot, v0);
   const cell = await ev(`(() => { const e = [...document.querySelectorAll('#paneSt [data-act="mk-snooze"]')].find(x => x.getClientRects().length > 0), c = e.closest('.pkg-c') || e.closest('td'), b = e.closest('.mk-btns').getBoundingClientRect(), r = c.getBoundingClientRect(); return { words: e.textContent, tip: e.title, in: b.right <= r.right + 1 && b.left >= r.left, w: Math.round(b.width), h: Math.round(r.height) }; })()`);
-  ok('…as two small pictures inside the cell, with their words for a screen reader and on hover', cell.words === 'Postpone' && /leaves its list for 7 days/.test(cell.tip) && cell.in && cell.w <= 60, cell);
+  ok('…as two small pictures inside the cell, with their words for a screen reader and on hover', cell.words === 'Postpone' && /leaves its list until the day you pick/.test(cell.tip) && cell.in && cell.w <= 60, cell);
   const gone = await heard('#paneSt .pkg [data-act="mk-dismiss"]');
   ok('…Remove is heard as "Remove this suggestion", and that nothing is deleted at Amazon', gone[0] === 'Remove this suggestion' && /only the suggestion leaves its list, nothing is deleted at Amazon/.test(gone[1]), gone);
   await shot('today-st');
   const idx = await ev(`(() => { const l = [...document.querySelectorAll('#paneSt [data-act="mk-dismiss"]')], e = l.find(x => x.getClientRects().length > 0); e.id = 'mkTestBtn'; return l.indexOf(e); })()`);
   await click('#mkTestBtn');
+  await sleep(300);
+  ok('…it asks why first, and the row is still there', await ev(`!document.getElementById('mkAsk').classList.contains('hide')`) && await Hm('ST_LAST.length') === last0);
+  await click('#mkAsk [data-mkok]');
   await sleep(500);
   const v1 = await V();
   ok('Remove: the row leaves the list, and the foot says "1 postponed or removed · Show"', await Hm('ST_LAST.length') === last0 - 1 && !await Hm(`ST_LAST.some(r => r.key === ${J(key0)})`) && /1 postponed or removed/.test(v1.foot), [idx, last0, v1]);
@@ -295,6 +362,8 @@ let H = null;
   await Hm('staRlClose()');
   await sleep(300);
   await click('#stSelSnooze');
+  await sleep(300);
+  await click('#mkAsk [data-mkok]');
   await sleep(400);
   ok('…and it works on the ticked ones', await Hm('ST_LAST.length') === last0 - 1);
   await go('today');
@@ -316,13 +385,14 @@ let H = null;
       await shot('today-done-' + th);
       await key('Escape');
     }
-    for (const [sel, what] of [['#paneToday', 'the page'], ['#tdyDlg', 'the window of changes'], ['#mkDlg', 'the list of what was put away']]) {
+    for (const [sel, what] of [['#paneToday', 'the page'], ['#tdyDlg', 'the window of changes'], ['#mkDlg', 'the list of what was put away'], ['#mkAsk', 'the window that asks until when']]) {
       if (sel === '#tdyDlg') { await click('#tdyMain [data-tdyadd="lower"].tdy-go'); await until(`!!document.querySelector('#tdyDlg [data-tdyok]')`, 8000, 'the window'); await sleep(200); }
       if (sel === '#mkDlg') { await Hm(`mkOpen('st')`); await sleep(200); }
+      if (sel === '#mkAsk') { await click('#tdyMain [data-tdyoff="snooze"][data-id="lower"]'); await sleep(300); await shot('today-postpone-' + th); }
       const m = await measure(sel), small = m.filter(x => x.size < 12), low = m.filter(x => x.ratio != null && x.ratio < x.need);
       ok(`${th}, ${what}: ${m.length} pieces of text, none under 12 px, every one 4.5:1`, m.length > 5 && !small.length && !low.length, fmt(small.concat(low)));
       if (sel === '#tdyDlg') { await shot('today-changes-' + th); await key('Escape'); }
-      if (sel === '#mkDlg') { await key('Escape'); }
+      if (sel === '#mkDlg' || sel === '#mkAsk') { await key('Escape'); }
     }
     await ev('window.scrollTo(0, 0)');
     if (th === 'dark') await shot('today-1440-dark', true);
@@ -344,10 +414,13 @@ let H = null;
   const narrow = await ev(`[...document.querySelectorAll('#tdyMain .tdy-row .tdy-rt')].map(e => Math.round(e.getBoundingClientRect().width))`);
   ok('…the words of a row keep their room beside its money', narrow.length >= 2 && Math.min(...narrow) >= 120, narrow);
   await shot('today-390', true);
+  ok('…the locked "Apply to Amazon" over both lists, with why, nothing past the side', (await locks('#tdyMain')).join('|') === [LOCKED, LOCKED].join('|'), await locks('#tdyMain'));
+  ok('…the biggest keywords too, each a block with its figures named', await ev(`(() => { const t = document.querySelector('#tdyJobs tbody tr'), w = document.documentElement.clientWidth; return !!t && getComputedStyle(t).display === 'grid' && [...document.querySelectorAll('#tdyJobs *')].every(e => !e.getClientRects().length || e.getBoundingClientRect().right <= w + 1); })()`) && !(await cut('#tdyJobs :is(.tdy-go, .tdy-soft)')).length, await cut('#tdyJobs :is(.tdy-go, .tdy-soft)'));
   await click('#tdyMain [data-tdyadd="lower"].tdy-go');
   await until(`!!document.querySelector('#tdyDlg [data-tdyok]') && !document.querySelector('#tdyDlg .tdy-wait')`, 8000, 'the window on a phone');
   await sleep(200);
   ok('…the window\'s buttons are all inside the screen, no word cut', !(await cut('#tdyDlg .btns > *')).length && await ev(`(() => { const r = document.getElementById('tdyDlgOk').getBoundingClientRect(); return r.bottom <= innerHeight && document.getElementById('tdyDlgOk').contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`), await cut('#tdyDlg .btns > *'));
+  ok('…the locked "Apply to Amazon" and why among them', (await locks('#tdyDlg')).join('|') === LOCKED, await locks('#tdyDlg'));
   await shot('today-changes-390');
   await key('Escape');
   await click('#tdyMain [data-tdyhand="lower"]');
@@ -356,6 +429,11 @@ let H = null;
   ok('…and those of the window of what was done, with the day', !(await cut('#tdyDlg :is(.btns > *, select)')).length && await ev(`document.getElementById('tdyDlgOk').getBoundingClientRect().bottom <= innerHeight`), await cut('#tdyDlg :is(.btns > *, select)'));
   ok('…its longest day fits too: nothing to push sideways', await ev(`(() => { const m = document.querySelector('#tdyDlg .sta-mb'); return m.scrollWidth <= m.clientWidth + 1; })()`), await ev(`(() => { const m = document.querySelector('#tdyDlg .sta-mb'); return [m.scrollWidth, m.clientWidth]; })()`));
   await shot('today-done-390');
+  await key('Escape');
+  await click('#tdyMain [data-tdyoff="snooze"][data-id="lower"]');
+  await sleep(300);
+  ok('the window that asks until when, on a phone: all of it inside the screen, no word cut', !(await cut('#mkAsk :is(button, input)')).length && await ev(`(() => { const b = document.querySelector('#mkAsk .modalbox').getBoundingClientRect(), m = document.querySelector('#mkAsk .sta-mb'); return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && m.scrollWidth <= m.clientWidth + 1; })()`), await cut('#mkAsk :is(button, input)'));
+  await shot('today-postpone-390');
   await key('Escape');
   await go('st');
   await until(`[...document.querySelectorAll('#paneSt .sta-cb[data-sel]')].some(x => x.getClientRects().length > 0)`, 15000, 'its rows on a phone');

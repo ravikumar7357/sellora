@@ -26,6 +26,8 @@
  *                                                   Apps Script twin): adBudgets, adCampDays
  *   npm run adsjobs -- changes [--until-done] [--reset]   Amazon's own record of ad changes, for PPC History (26 Dec 2026; new, no
  *                                                   Apps Script twin): adChanges
+ *   npm run adsjobs -- adids [--until-done] [--reset]   Amazon's Ad ID of every product ad, for pausing one in the bulk file (26 Dec 2026;
+ *                                                   new, no Apps Script twin): adIds
  *   npm run adsjobs -- today [--reset]              Today's list and the Campaign builder's ready words, with the page's own code (24 Dec
  *                                                   2026; new, no Apps Script twin, no Amazon call): adTodayList, adReadyWords; --reset =
  *                                                   made now, whatever the time of the last one
@@ -51,7 +53,7 @@
  * --until-done it waits for a gap — the first one too — a check a minute, at most 30 minutes each time. A gap check may
  * itself wait (the live job watches two of Apps Script's caches for 2 minutes, 12-0): Ctrl-C cuts that wait short too.
  * Every tick goes through the runner (one job_runs row: "nightly" or "side_nightly", "v2" or "side_v2", "match", "matchbiz", "ent",
- * "dec", "windows", "budgets", "changes", "today", "weeksave" or their side_ names; its lease). Amazon: reads only.
+ * "dec", "windows", "budgets", "changes", "adids", "today", "weeksave" or their side_ names; its lease). Amazon: reads only.
  * Exit 0 = ok, 1 = a tick failed, 2 = refused / not set up. */
 import type { Services } from '../../../core/services.ts';
 import { liveCheck, mirrorSkipOf, naming } from '../../../core/jobs/live.ts';

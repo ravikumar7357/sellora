@@ -88,7 +88,16 @@ async function loadDeals() {
       DEALS.recs = recs;
     }
     listRead('audit/deals');                    // all of it: the chunks too
-  } catch (e) { /* nothing stored yet, or no read access */ }
+    D_UNREAD = '';
+  } catch (e) { D_UNREAD = typeof pkUnreadWhy === 'function' ? pkUnreadWhy(e) : ''; }     // ('' for a person who may not read it: nothing is said, as before)
+}
+let D_UNREAD = '';                              // why the saved deals could not be read, in words, else ''
+// What the calendar could not read, in red with "Try again": the deals, or the figures behind its effect columns.
+function dSayUnread() {
+  const say = adsKit(() => pkUnread([{ what: 'the saved deals', why: D_UNREAD }, { what: 'the sales and ad figures', why: tHave() ? '' : T_STORE_ERR }].concat(pkListsBad())));
+  if (!say) return;
+  dMsg(say + (D_UNREAD ? ' Nothing can be saved here until they are.' : ''), true);
+  adsKit(() => $('dMsg').insertAdjacentHTML('beforeend', ' ' + pkRetryBtn('deals', () => { pkReadAgain(); return ensureDeals(); })));
 }
 // Write everything back: the recommendation chunks too when withRecs is set (an import), else only audit/deals.
 async function saveDeals(withRecs) {
@@ -138,7 +147,7 @@ async function ensureDeals() {
   try {
     // The first four stand alone, so they are asked for together and waited for in order (24 Dec 2026, Speed: each used to wait for the one before).
     const names = loadParentNames(), health = H_LOADED ? null : loadHealthCache(), bsr = BSR_LOADED ? null : loadBsrCache();
-    const deals = !DEALS.recs.length && !D_ENTRIES.length && !DEALS.at ? loadDeals() : null;
+    const deals = D_UNREAD || (!DEALS.recs.length && !D_ENTRIES.length && !DEALS.at) ? loadDeals() : null;
     step(0);
     await names;
     step(1);
@@ -154,6 +163,7 @@ async function ensureDeals() {
   } finally { adsKit(() => adsLoadOff('deals')); }
   dMsg('');
   renderDealsAny();
+  dSayUnread();
 }
 
 /* ---------- import ---------- */
