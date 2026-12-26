@@ -5494,16 +5494,16 @@ async function staFileKeep(go) {
   ST_RL.items.forEach(x => {
     if (!x || x.kind === 'launch' || far(x) < 0) return;
     const b = staRlBulk(x), k = b.skip ? '' : key(x, b);
-    if (k && !(open.has(k) && far(open.get(k).had) >= far(x))) open.set(k, { had: x });
+    if (k && !(open.has(k) && far(open.get(k).had) >= far(x))) open.set(k, { had: x, st: x.status });      // (st: as it is now. Taken back while the others are being saved: not in the file)
   });
   for (const y of go) {
     const k = key(y.x, y.b), o = open.get(k);
     if (o && !o.had) { y.as = o; continue; }               // twice in this file: one change
     open.set(k, y);
     if (!o) { fresh.push(y); continue; }
-    const x = o.had, ok = ['approved', 'exported'].includes(x.status);
-    if (x.status === 'exported' && !x.hand) y.no = await staRlMove(x, ['exported'], {}, { act: 'downloaded-again', batch: x.batch });
-    else y.no = await staRlMove(x, [x.status], Object.assign({}, staHandOff(x), ok ? null : yes, sent(y.b)), { act: 'downloaded' });      // (in one save: approved and downloaded, or neither)
+    const x = o.had, ok = ['approved', 'exported'].includes(o.st);
+    if (o.st === 'exported' && !x.hand) y.no = await staRlMove(x, ['exported'], {}, { act: 'downloaded-again', batch: x.batch });
+    else y.no = await staRlMove(x, [o.st], Object.assign({}, staHandOff(x), ok ? null : yes, sent(y.b)), { act: 'downloaded' });      // (in one save: approved and downloaded, or neither)
     y.no = y.no.replace(/^could not save: /, '');
   }
   for (let i = 0; i < fresh.length; i += 150) {

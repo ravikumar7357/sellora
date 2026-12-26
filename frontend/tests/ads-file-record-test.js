@@ -224,6 +224,14 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     W.run(`ST_RL.items = [${JSON.stringify(base)}]; FILES = [];`);
     const msg = await W.run('igBulk([__o])');
     ok('somebody removed it meanwhile: theirs stands, no file, and why', W.docs.wait.status === 'removed' && W.J('FILES').length === 0 && msg === 'Not downloaded: someone made it removed meanwhile.', msg);
+    // two that wait, and the second is taken back while the first is being saved
+    Object.keys(W.docs).forEach(k => delete W.docs[k]);
+    W.run(`ST_RL.items = ['C1', 'C2'].map(c => Object.assign(pkStateItem('SP', { cid: c, cn: c }, 'pause-cp', { reason: 'stock' }), { id: c })); FILES = []; __two = ['C1', 'C2'].map(c => pkStateItem('SP', { cid: c, cn: c }, 'pause-cp', { reason: 'stock' }));`);
+    W.J('ST_RL.items').forEach(x => { W.docs[x.id] = x; });
+    W.refuse = () => { W.docs.C2.status = 'removed'; W.run(`ST_RL.items.find(x => x.id === 'C2').status = 'removed'`); return false; };
+    const back = await W.run(`staFileNow(__two, 'stock')`);
+    W.refuse = () => false;
+    ok('one taken back while the file is being saved: not in the file, and it stays taken back', W.docs.C1.status === 'exported' && W.docs.C2.status === 'removed' && W.J('FILES[0].rows').map(r => r['Campaign ID']).join() === 'C1' && /1 left out/.test(back), [back, W.docs.C2.status, W.J('FILES')]);
     // one row twice in one press (a panel lists a campaign once for each of its ad groups): the file as before, one change
     Object.keys(W.docs).forEach(k => delete W.docs[k]);
     W.run('ST_RL.items = []; FILES = [];');
