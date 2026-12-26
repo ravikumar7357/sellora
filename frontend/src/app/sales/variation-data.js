@@ -170,21 +170,28 @@ function vinsMonTxt(M) {
   if (!M) return '';
   if (M.err) return 'The monthly orders could not be read: ' + M.err;
   if (M.done) return '';
-  return 'Reading the orders for Month and Quarter: ' + M.brands.map(b => (VINS_BRAND[b] || b) + ' ' + (M.last[b] ? vinsInt(M.rows[b] || 0) + ' of ' + vinsInt(M.last[b]) + ' rows' : 'starting'))
-    .join(' · ') + '. Week stays usable meanwhile.';
+  return 'Reading the monthly orders: ' + M.brands.map(b => (VINS_BRAND[b] || b) + ' ' + (M.last[b] ? vinsInt(M.rows[b] || 0) + ' of ' + vinsInt(M.last[b]) + ' rows' : 'starting'))
+    .join(' · ') + '.';
 }
-function vinsLoadMonths() {
+/** noAds (Variation Insights, 25 Dec 2026): the orders only; Amazon's monthly ad reports then wait for a click (vinsAdMonthsAsk). */
+function vinsLoadMonths(noAds) {
   const L = VINS.L;
   if (!L) return Promise.resolve(null);
+  if (VINS.mon && !noAds) vinsAdMonthsAsk();
   if (VINS.mon && (VINS.mon.done || VINS.mon.busy)) return VINS.mon.busy || Promise.resolve(VINS.mon);
   const M = VINS.mon = vinsMonInit(L.brands);
   const t0 = Date.now();
-  vinsAdMonths(M);                                  // not awaited: Amazon takes minutes, the orders are drawn first
+  if (!noAds) vinsAdMonths(M);                      // not awaited: Amazon takes minutes, the orders are drawn first
   M.busy = Promise.all(M.brands.map(b => vinsWalkBook(M, b)))
     .then(() => { M.done = true; M.at = Date.now(); M.ms = M.at - t0; })
     .catch(e => { M.err = vinsErr(e); })
     .then(() => { M.busy = null; vinsTell('mon'); return M; });
   return M.busy;
+}
+/** Ask Amazon for the monthly ad reports of a load that has not asked yet (once per load). */
+function vinsAdMonthsAsk() {
+  const M = VINS.mon;
+  if (M && !M.ad.state) vinsAdMonths(M);
 }
 // The whole months inside Amazon's ad-report window (about 95 days; 90 to be safe), up to yesterday (PT).
 function vinsAdMonthsWanted(today) {

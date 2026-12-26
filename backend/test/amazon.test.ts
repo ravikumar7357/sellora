@@ -64,27 +64,27 @@ test('SP-API sp_: the token header, JSON back, SpApi.gs\'s error text', async ()
   await assert.rejects(sp.sp_('SP', '/x'), { message: 'SP-API 404 on /x :: nope' });
 });
 
-test('SP-API spRetry_: waits 1.5 s × try on 429 / quota, 4 times, then one last try; other errors at once', async () => {
+test('SP-API spRetry_: busy or 5xx is tried again, 4 tries in all; other errors at once (the rule itself: amazon-try-again.test.ts)', async () => {
   const run = async (answers: { status: number; body: string }[]) => {
     const waits: number[] = [];
     const a = fakeAmazon(answers);
-    const sp = new SpApi({ config: cfg(), fetch: a.f, sleep: async ms => { waits.push(ms); } });
+    const sp = new SpApi({ config: cfg(), fetch: a.f, sleep: async ms => { waits.push(ms); }, random: () => 0.5 });
     let out: unknown;
     try { out = await sp.spRetry_('SP', '/r'); } catch (e) { out = (e as Error).message; }
     return { out, waits, calls: a.api().length };
   };
   const t429 = { status: 429, body: 'TooManyRequests' };
-  assert.deepEqual(await run([t429, { status: 503, body: 'QuotaExceeded' }, { status: 200, body: '{"ok":1}' }]), { out: { ok: 1 }, waits: [1500, 3000], calls: 3 });
+  assert.deepEqual(await run([t429, { status: 503, body: 'QuotaExceeded' }, { status: 200, body: '{"ok":1}' }]), { out: { ok: 1 }, waits: [2000, 4000], calls: 3 });
   assert.deepEqual(await run([{ status: 400, body: 'bad' }]), { out: 'SP-API 400 on /r :: bad', waits: [], calls: 1 });
-  assert.deepEqual(await run([t429, t429, t429, t429, t429]), { out: 'SP-API 429 on /r :: TooManyRequests', waits: [1500, 3000, 4500, 6000], calls: 5 });
+  assert.deepEqual(await run([t429, t429, t429, t429, t429]), { out: 'SP-API 429 on /r :: TooManyRequests', waits: [2000, 4000, 8000], calls: 4 });
 });
 
 test('SP-API limgSp_: {code, body}, never throws on a status, 429 asked again, a non-JSON body as {raw}', async () => {
   const waits: number[] = [];
-  const a = fakeAmazon([{ status: 429, body: '' }, { status: 400, body: '{"errors":[{"code":"InvalidInput"}]}' }, { status: 502, body: '<html>bad gateway</html>' }]);
-  const sp = new SpApi({ config: cfg(), fetch: a.f, sleep: async ms => { waits.push(ms); } });
+  const a = fakeAmazon([{ status: 429, body: '' }, { status: 400, body: '{"errors":[{"code":"InvalidInput"}]}' }, ...Array.from({ length: 4 }, () => ({ status: 502, body: '<html>bad gateway</html>' }))]);
+  const sp = new SpApi({ config: cfg(), fetch: a.f, sleep: async ms => { waits.push(ms); }, random: () => 0.5 });
   assert.deepEqual(await sp.limgSp_('SP', '/listings/2021-08-01/items/S/x'), { code: 400, body: { errors: [{ code: 'InvalidInput' }] } });
-  assert.deepEqual(waits, [1500]);
+  assert.deepEqual(waits, [2000]);
   assert.deepEqual(await sp.limgSp_('SP', '/x'), { code: 502, body: { raw: '<html>bad gateway</html>' } });
 });
 

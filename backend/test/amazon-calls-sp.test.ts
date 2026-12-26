@@ -81,17 +81,17 @@ test('who asked: the job\'s name, the page\'s route', async () => {
 test('a 429 is noted, and every try after it with its number', async () => {
   const store = new MemoryAmazonCallsStore(), calls = new AmazonCalls({ store });
   const slow = (n: number): Answer[] => Array.from({ length: n }, () => ({ status: 429, body: '{}', headers: { 'x-amzn-ratelimit-limit': '0.5' } }));
-  const a = fakeAmazon([...slow(2), { status: 200 }, ...slow(4), ...slow(5)]);
-  const waits: number[] = [], sp = new SpApi({ config: cfg(), fetch: a.f, calls, sleep: async ms => { waits.push(ms); } });
+  const a = fakeAmazon([...slow(2), { status: 200 }, ...slow(4), ...slow(4)]);
+  const waits: number[] = [], sp = new SpApi({ config: cfg(), fetch: a.f, calls, sleep: async ms => { waits.push(ms); }, random: () => 0.5 });
   assert.equal((await sp.limgSp_('SP', CATALOG)).code, 200);
   assert.equal((await sp.limgSp_('SP', CATALOG)).code, 429);
   await assert.rejects(sp.spRetry_('CPC', '/sales/v1/orderMetrics'), /SP-API 429/);
   await calls.close();
   assert.deepEqual(store.rows.map(r => [r.brand, r.status, r.try_no]), [
     ['SP', 429, 1], ['SP', 429, 2], ['SP', 200, 3], ['SP', 429, 1], ['SP', 429, 2], ['SP', 429, 3], ['SP', 429, 4],
-    ['CPC', 429, 1], ['CPC', 429, 2], ['CPC', 429, 3], ['CPC', 429, 4], ['CPC', 429, 5]]);
+    ['CPC', 429, 1], ['CPC', 429, 2], ['CPC', 429, 3], ['CPC', 429, 4]]);
   assert.ok(store.rows.filter(r => r.status === 429).every(r => r.rate_limit === 0.5));
-  assert.deepEqual(waits, [1500, 3000, 1500, 3000, 4500, 1500, 3000, 4500, 6000], 'the waits are the old ones');
+  assert.deepEqual(waits, [2200, 4000, 2200, 4000, 8000, 2200, 4000, 8000], 'one place every 2 s (0.5 a second) is longer than our first wait only');
 });
 
 test('names: Amazon\'s own for every operation the backend calls; never an id, also for a call nobody named', () => {

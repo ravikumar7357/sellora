@@ -1,11 +1,12 @@
 /* ================= SALES · PARENT PERFORMANCE — WEEK BY WEEK, THE ACCOUNT SUMMARY, ACCOUNT BY WEEK, DEAL BADGES (21 Dec 2026; the look: 23 Dec 2026, Vansh) =================
  * The rest of the manager's Google Sheet "Ridhi Dashboard", on the same page and the same figures as the Snapshot view:
- *   WEEK BY WEEK (#plwTable): one row per parent (its sizes under it, "N sizes ▸"), Avg then one column per period, oldest on the left,
- *     newest on the RIGHT (scrolled to on open); 6 / 12 / 24 / 52 periods of Week (Sun–Sat), Month or Quarter; "↳ TACoS" under each
+ *   WEEK BY WEEK (#plwTable): a pinned TOTAL of the parents the filters left (with its own TACoS line), then one row per parent (its sizes
+ *     under it, "N sizes ▸"), Avg then one column per period, oldest on the left, newest on the RIGHT (scrolled to on open; the columns are
+ *     fitted so that none is cut off beside the Avg: plwFit); 6 / 12 / 24 / 52 periods of Week (Sun–Sat), Month or Quarter; "↳ TACoS" under each
  *     parent; each cell softly tinted green / red against the period before (or the comparison chosen) at ±5 / 10 / 15 / 20 %, a little stronger from
- *     twice that, costs reversed; a cell's tip (#plTip, made on hover) says the value, the one before, the change, the deals and the
+ *     twice that, costs reversed, the change in small letters under the value (not in Compact); the TACoS lines only colour their text; a cell's tip (#plTip, made on hover) says the value, the one before, the change, the deals and the
  *     changes; a sparkline beside the Avg; a very light
- *     band per month in the head; a narrow column after a week holding a sale event (sales/sale-events.js); deal badges from the Deal
+ *     band per month in the head; a narrow column after a week holding a sale event (sales/sale-events.js), only a thin marker when no row has a figure for it; deal badges from the Deal
  *     Calendar (read only); ● where a change was logged (sales/plr-chlog.js). The metric list, the periods, the threshold and the
  *     comparison redraw from figures already in memory (wbwCube: built once): no request.
  *   THE ACCOUNT SUMMARY (#plIns, both views): the sheet's "WOW Summary" for the brand choice and the period chosen, each figure against
@@ -16,7 +17,8 @@
  * tests/sellora-plr-chrome-test.js. */
 
 const PLW = { cube: null, cubeV: '', P: null, rows: [], all: [], drawn: 0, gen: 0, io: null, sort: { k: 'avg', dir: -1 }, open: new Set(),
-  es: null, esV: '', events: [], wow: false, more: false, shown: {}, spk: { key: '', by: null }, tipTd: null, firstMs: 0, dec: new Map() };
+  es: null, esV: '', events: [], wow: false, more: false, shown: {}, spk: { key: '', by: null }, tipTd: null, firstMs: 0, dec: new Map(),
+  tot: null, thin: new Set(), fitW: 0 };       // the TOTAL's rows · the sale events shown as a thin marker · the width the columns were fitted to
 const PLW_PAGE = 25;
 
 /* ---------- the cube for a grain and the brand choice (built once per data version) ---------- */
@@ -109,19 +111,35 @@ function plwMarks(fam, asins, from, to) {
 }
 // One cell. at: its place for the tip ('a' = Avg, '3' = the 4th period, 'e0' = the first sale event). The tint is wbwRow's own colour; plw-x2 =
 // at least twice the threshold.
-function plwCell(cell, k, extra, cls, at) {
+const plwChTxt = ch => { const n = Math.round(Math.abs(ch) * 100); return (n ? (ch > 0 ? '+' : '−') : '') + n.toLocaleString('en-US') + '%'; };
+function plwCell(cell, k, extra, cls, at, noCh) {
+  const ch = !noCh && cell.v != null && plrOk(cell.base) && cell.base !== 0 ? `<small class="plw-ch">${plwChTxt((cell.v - cell.base) / Math.abs(cell.base))}</small>` : '';
   const v = plwFmt(k, cell.v), x2 = cell.cls && Math.abs(cell.v - cell.base) / Math.abs(cell.base) >= 2 * PLR.view.t / 100 - 1e-12;
   return `<td class="num plw-c${cell.cls ? ' plw-' + cell.cls : ''}${x2 ? ' plw-x2' : ''}${cls ? ' ' + cls : ''}" data-at="${at}">`
-    + (v == null ? `<span class="ui-dim plr-na" aria-label="${plrEsc('No figure: ' + (cell.why || ''))}">—</span>` : v) + (extra || '') + '</td>';
+    + (v == null ? `<span class="ui-dim plr-na" aria-label="${plrEsc('No figure: ' + (cell.why || ''))}">—</span>` : v) + (extra || '') + ch + '</td>';
+}
+/** A row's cells: its periods, each sale event after its own. ref: wbwRow's; badges(j): what stands beside a period's value; noCh: no change line. */
+function plwCells(row, ref, k, badges, noCh) {
+  const none = ref.item != null && ref.item < 0;
+  return row.cells.map((c, j) => plwCell(c, k, badges ? badges(j) : '', '', j, noCh) + PLW.events.map((e, n) => {
+    if (e.after !== j) return '';
+    const x = none ? { v: null, why: 'No figures for this size.' } : wbwEventCell(PLW.cube, ref, k, plwEventSum(e));
+    return PLW.thin.has(e.label) ? `<td class="plw-c plw-ev plw-evthin" data-at="e${n}" aria-label="${plrEsc(e.label + ': no figure. ' + (x.why || ''))}"></td>` : plwCell(x, k, '', 'plw-ev', 'e' + n, true);
+  }).join('')).join('');
+}
+// The sale events no row has a figure for (too old for the per-day figures, or a metric that has none per day): a thin marker, not a column of "—"
+function plwThin(fams, k) {
+  const m = wbwMetric(k).kidOnly ? 'sp' : k;       // the share of a parent's spend is on the size rows: known when the spend is
+  return new Set(PLW.events.filter(e => { const es = plwEventSum(e); return !es.ok || !fams.some(f => wbwEventCell(PLW.cube, { fam: f.j }, m, es).v != null); }).map(e => e.label));
 }
 /* ---------- a cell's tip, made only when the pointer is on it ---------- */
 const PLW_BASE = { prev: { week: 'Week before', month: 'Month before', quarter: 'Quarter before' }, yoy: { month: 'Same month last year', quarter: 'Same quarter last year' }, avg6: { week: 'Average of the 6 weeks before' } };
 function plwTipHtml(td) {
-  const tr = td.parentNode, d = tr.dataset, key = d.plwRow || d.plwOf || d.plwKid, x = PLW.rows.find(y => y.fam.key === key), P = PLW.P, at = td.dataset.at;
+  const tr = td.parentNode, d = tr.dataset, key = d.plwRow || d.plwOf || d.plwKid, tot = d.plwTot ? PLW.tot : null, x = tot || PLW.rows.find(y => y.fam.key === key), P = PLW.P, at = td.dataset.at;
   if (!x || !P || !at) return '';
-  const kid = d.plwKid ? x.fam.kids.find(c => c.asin === d.asin) : null, k = d.plwOf ? 'tacos' : PLR.view.m;
-  const ref = kid ? { item: kid.item, famJ: x.fam.j } : { fam: x.fam.j };
-  const row = kid ? wbwRow(PLW.cube, ref, P, k, plwOpt()) : d.plwOf ? x.tacos : x.row;
+  const kid = d.plwKid ? x.fam.kids.find(c => c.asin === d.asin) : null, ta = d.plwOf || d.plwTot === 'tacos', k = ta ? 'tacos' : PLR.view.m;
+  const ref = tot ? tot.ref : kid ? { item: kid.item, famJ: x.fam.j } : { fam: x.fam.j };
+  const row = kid ? wbwRow(PLW.cube, ref, P, k, plwOpt()) : ta ? x.tacos : x.row;
   const ev = at[0] === 'e' ? PLW.events[+at.slice(1)] : null, j = at === 'a' || ev ? -1 : +at;
   const cell = ev ? (kid && kid.item < 0 ? { v: null, why: 'No figures for this size.' } : wbwEventCell(PLW.cube, ref, k, plwEventSum(ev))) : j < 0 ? row.avg : row.cells[j];
   const head = ev ? ev.ev.name + ' · ' + ev.from + ' to ' + ev.to : j < 0 ? 'Average of the ' + P.n + ' ' + P.g + 's shown' : P.long[j];
@@ -132,7 +150,7 @@ function plwTipHtml(td) {
     if (cell.base !== 0) out.push('Change: <b class="' + cell.cls + '">' + vinsChg((cell.v - cell.base) / Math.abs(cell.base)) + '</b>' + (cell.cls ? '' : ' (inside ±' + PLR.view.t + '%)'));
   }
   let html = '<div class="plw-tipb">' + out.join('<br>');
-  if (j >= 0 && !d.plwOf) {
+  if (j >= 0 && !ta && !tot) {
     const [from, to] = P.spans[j], asins = kid ? [kid.asin] : x.fam.kids.map(c => c.asin);
     const deals = plwDeals(kid ? '\u0000' : x.fam.parent, asins, from, to), chs = plwChanges(x.fam.brand, kid ? kid.asin : x.fam.parent, asins, from, to);
     if (deals.length) html += '<p>Deals: ' + plrEsc(plwDealTip(deals)).replace(/\n/g, '<br>') + '</p>';
@@ -166,31 +184,36 @@ function plwHead(P, evs, k) {
   let cols = '';
   P.keys.forEach((key, j) => {
     cols += sortTh(key, P.labels[j], P.long[j] + ' (' + plwSpanTxt(P, j) + '): sort by it', 'plw-p plw-b' + (bands.findIndex(x => x.b === bandOf(j)) % 2));
-    evs.filter(e => e.after === j).forEach(e => { cols += `<th scope="col" class="num plw-ev" title="${plrEsc(e.ev.name + ': ' + e.from + ' to ' + e.to + ' (its own days, from the per-day figures)')}"><span class="plw-evt">${plrEsc(e.label)}</span></th>`; });
+    evs.filter(e => e.after === j).forEach(e => {
+      const thin = PLW.thin.has(e.label), es = thin ? plwEventSum(e) : null, why = !thin ? 'its own days, from the per-day figures' : !es.ok ? es.why : wbwMetric(k).fam === 'sess' ? es.sessWhy : es.adWhy || 'no figure for its days';
+      cols += `<th scope="col" class="num plw-ev${thin ? ' plw-evthin' : ''}" title="${plrEsc((thin ? e.label + '\n' : '') + e.ev.name + ': ' + e.from + ' to ' + e.to + ' (' + why + ')')}">`
+        + (thin ? `<span class="plw-evm" role="img" aria-label="${plrEsc(e.label + ': no figures')}"></span>` : `<span class="plw-evt">${plrEsc(e.label)}</span>`) + '</th>';
+    });
   });
   return '<thead>'
     + `<tr class="plr-grp"><th scope="colgroup" class="plr-prod">${plrEsc(wbwMetric(k).t)}</th><th scope="colgroup" class="plw-avgh"></th>`
     + bands.map((b, i) => `<th scope="colgroup" colspan="${b.n}" class="plw-band plw-b${i % 2}">${plrEsc(bandName(b.b))}</th>`).join('') + '</tr>'
     + `<tr class="plr-hd"><th scope="col" class="plr-prod"><span class="plr-th plw-pt">Product</span></th>`
-    + sortTh('avg', 'Avg', 'The average of the ' + P.n + ' periods shown (ratios from their sums): sort by it', 'plw-avg') + cols + '</tr></thead>';
+    + sortTh('avg', 'Avg', 'The average of the ' + P.n + ' periods shown (ratios from their sums): sort by it', 'plw-avg') + cols + '</tr>' + plwTotHtml(k) + '</thead>';
+}
+/** The TOTAL of the parents the filters left, pinned under the heads, and its own TACoS line. */
+function plwTotHtml(k) {
+  const x = PLW.tot;
+  if (!x) return '';
+  return `<tr class="plr-tot plw-tot" data-plw-tot="1"><th scope="row" class="plr-prod plr-totl">TOTAL <small>${x.n.toLocaleString('en-US')} parent${x.n === 1 ? '' : 's'}</small></th>${plwAvgCell(x.row, k)}${plwCells(x.row, x.ref, k)}</tr>`
+    + `<tr class="plw-tacos plw-tott" data-plw-tot="tacos"><th scope="row" class="plr-prod"><i>↳ TACoS</i></th>${plwCell(x.tacos.avg, 'tacos', '', 'plw-avg', 'a', true)}${plwCells(x.tacos, x.ref, 'tacos', null, true)}</tr>`;
 }
 // one parent: its row, its TACoS line, its sizes when open
-function plwFamHtml(x, P, evs, k, M) {
+function plwFamHtml(x, P, k, M) {
   const fam = x.fam, d = plwDecor(fam, M), open = PLW.open.has(fam.key), asins = fam.kids.map(c => c.asin);
   const prod = plrProdHtml({ key: fam.key, brand: fam.brand, parent: fam.parent, title: d.title, img: d.img, n: fam.kids.length, cat: d.cat, action: d.action, why: d.why,
     extras: plwChangesBtn(fam.brand, fam.parent, asins) }, 'data-plw-open', open);
-  const evAt = e => 'e' + evs.indexOf(e);
-  const cells = x.row.cells.map((c, j) => {
-    const [from, to] = P.spans[j];
-    const extra = plwBadges(plwDeals(fam.parent, asins, from, to)) + plwMarks(fam, asins, from, to);
-    return plwCell(c, k, extra, '', j) + evs.filter(e => e.after === j).map(e => plwCell(wbwEventCell(PLW.cube, { fam: fam.j }, k, plwEventSum(e)), k, '', 'plw-ev', evAt(e))).join('');
-  }).join('');
+  const cells = plwCells(x.row, { fam: fam.j }, k, j => plwBadges(plwDeals(fam.parent, asins, P.spans[j][0], P.spans[j][1])) + plwMarks(fam, asins, P.spans[j][0], P.spans[j][1]));
   let html = `<tr class="plr-row plw-row${open ? ' is-open' : ''}" data-plw-row="${plrEsc(fam.key)}">${prod}${plwAvgCell(x.row, k)}${cells}</tr>`;
   // ↳ TACoS: ad spend ÷ total sales, every period (cost: up is red)
   const ta = x.tacos || (x.tacos = wbwRow(PLW.cube, { fam: fam.j }, P, 'tacos', plwOpt()));
-  html += `<tr class="plw-tacos" data-plw-of="${plrEsc(fam.key)}"><th scope="row" class="plr-prod"><i>↳ TACoS</i></th>${plwCell(ta.avg, 'tacos', '', 'plw-avg', 'a')}`
-    + ta.cells.map((c, j) => plwCell(c, 'tacos', '', '', j) + evs.filter(e => e.after === j).map(e => plwCell(wbwEventCell(PLW.cube, { fam: fam.j }, 'tacos', plwEventSum(e)), 'tacos', '', 'plw-ev', evAt(e))).join('')).join('') + '</tr>';
-  if (open) html += plwKidsHtml(x, P, evs, k);
+  html += `<tr class="plw-tacos" data-plw-of="${plrEsc(fam.key)}"><th scope="row" class="plr-prod"><i>↳ TACoS</i></th>${plwCell(ta.avg, 'tacos', '', 'plw-avg', 'a', true)}${plwCells(ta, { fam: fam.j }, 'tacos', null, true)}</tr>`;
+  if (open) html += plwKidsHtml(x, P, k);
   return html;
 }
 // Avg, with the row's own little line beside it
@@ -199,19 +222,14 @@ function plwAvgCell(row, k) {
   if (v == null) return plwCell(row.avg, k, '', 'plw-avg', 'a');
   return `<td class="num plw-c plw-avg" data-at="a"><span class="plw-avb">${plwSpark(row.cells.map(c => c.v))}<span>${v}</span></span></td>`;
 }
-function plwKidsHtml(x, P, evs, k) {
+function plwKidsHtml(x, P, k) {
   const fam = x.fam, o = plwOpt();
   const kids = fam.kids.map(c => ({ c, row: wbwRow(PLW.cube, { item: c.item, famJ: fam.j }, P, k, o) }));
   const sv = y => (PLW.sort.k === 'avg' ? y.row.avg.v : (y.row.cells[P.keys.indexOf(PLW.sort.k)] || {}).v);
   kids.sort((a, b) => plwCmp(sv(a), sv(b), PLW.sort.dir));
   return kids.map(y => {
     const c = y.c, prod = plrKidCell(c);
-    const ref = { item: c.item, famJ: fam.j };
-    const cells = y.row.cells.map((cell, j) => {
-      const [from, to] = P.spans[j];
-      const extra = plwBadges(plwDeals('\u0000', [c.asin], from, to));
-      return plwCell(cell, k, extra, '', j) + evs.filter(e => e.after === j).map(e => plwCell(c.item < 0 ? { v: null, why: 'No figures for this size.' } : wbwEventCell(PLW.cube, ref, k, plwEventSum(e)), k, '', 'plw-ev', 'e' + evs.indexOf(e))).join('');
-    }).join('');
+    const cells = plwCells(y.row, { item: c.item, famJ: fam.j }, k, j => plwBadges(plwDeals('\u0000', [c.asin], P.spans[j][0], P.spans[j][1])));
     return `<tr class="plr-kid plw-kid" data-plw-kid="${plrEsc(fam.key)}" data-asin="${plrEsc(c.asin)}">${prod}${plwCell(y.row.avg, k, '', 'plw-avg', 'a')}${cells}</tr>`;
   }).join('');
 }
@@ -269,13 +287,17 @@ function plwRender(M, keepRows) {
   const sv = x => (PLW.sort.k === 'avg' ? x.row.avg.v : x.row.cells[j].v);
   const order = rows.slice().sort((a, b) => plwCmp(sv(a), sv(b), PLW.sort.dir) || ((b.row.avg.v || 0) - (a.row.avg.v || 0)));
   PLW.rows = order;
+  // the TOTAL of these parents, and the sale events that are only a marker
+  const tref = fams.length ? wbwTotalRef(cube, fams) : null;
+  PLW.tot = tref && { ref: tref, n: fams.length, row: wbwRow(cube, tref, P, k, o), tacos: wbwRow(cube, tref, P, 'tacos', o) };
+  PLW.thin = plwThin(fams, k);
   PLW.gen++;
   const gen = PLW.gen;
   t.removeAttribute('aria-busy');
   PLW.drawn = Math.min(order.length, PLW_PAGE);
   const nCols = 2 + P.n + evs.length;
   t.innerHTML = plwHead(P, evs, k) + '<tbody>'
-    + (order.length ? order.slice(0, PLW.drawn).map(x => plwFamHtml(x, P, evs, k, M)).join('') + plwSentinel(nCols)
+    + (order.length ? order.slice(0, PLW.drawn).map(x => plwFamHtml(x, P, k, M)).join('') + plwSentinel(nCols)
       : `<tr><td colspan="${nCols}" class="plr-state is-empty"><b>Nothing matches</b><span>${q ? 'No parent, size or SKU contains “' + plrEsc(q) + '”.' : 'No parent is left after the filters: press the Jump to button again to see all, or pick another category.'}</span></td></tr>`)
     + '</tbody>';
   plwPinHead();
@@ -284,7 +306,7 @@ function plwRender(M, keepRows) {
   if (!PLW.firstMs) PLW.firstMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - PLR.t0);
   // the newest period is on the right: scroll to it on open (and when the periods change)
   const wrap = $('plwWrap'), at = P.g + P.end + P.n;
-  if (wrap && PLW.scrolled !== at) { PLW.scrolled = at; wrap.scrollLeft = wrap.scrollWidth; }
+  if (wrap && PLW.scrolled !== at) { PLW.scrolled = at; PLW.toEnd = true; wrap.scrollLeft = wrap.scrollWidth; }
   [1, 2].forEach(n => setTimeout(() => { if (PLW.gen === gen) plwMore(); }, 30 * n));
 }
 const plwRowsKey = P => [PLR.Mv, PLW.cube && PLW.cube.g, P.end, P.n, PLR.view.m, PLR.view.c, PLR.view.t, PLR.act, $('plType').value, ($('plCat') || {}).value, $('plFilter').value].join('|');
@@ -296,7 +318,8 @@ function plwMore() {
   const old = tb.querySelector('tr.plr-more');
   if (old) old.remove();
   PLW.drawn = to;
-  tb.insertAdjacentHTML('beforeend', PLW.rows.slice(from, to).map(x => plwFamHtml(x, P, PLW.events, PLR.view.m, PLR.M)).join('') + plwSentinel(2 + P.n + PLW.events.length));
+  tb.insertAdjacentHTML('beforeend', PLW.rows.slice(from, to).map(x => plwFamHtml(x, P, PLR.view.m, PLR.M)).join('') + plwSentinel(2 + P.n + PLW.events.length));
+  plwPinHead(true);                                   // a wider figure further down can widen a column
   plwWatch();
 }
 function plwWatch() {
@@ -307,16 +330,48 @@ function plwWatch() {
   PLW.io.disconnect();
   PLW.io.observe(row);
 }
-function plwPinHead() {
+/** Where the pinned parts stand (the heads, the TOTAL and its TACoS line, the Avg beside Product), then the columns' width (plwFit).
+ *  more: rows were added under the same heads: only fit again if a column got wider. */
+function plwPinHead(more) {
   const go = () => {
-    const t = $('plwTable');
-    if (!t) return;
-    const g = t.querySelector('tr.plr-grp'), p = t.querySelector('tr.plr-hd th.plr-prod');
-    t.style.setProperty('--plr-h1', (g ? Math.round(g.getBoundingClientRect().height) : 0) + 'px');
-    // the Avg column stays pinned next to Product while the weeks scroll (the grid opens scrolled to the newest)
-    if (p) t.style.setProperty('--plw-pw', Math.round(p.getBoundingClientRect().width) + 'px');
+    const t = $('plwTable'), hd = t && t.querySelector('tr.plr-hd');
+    if (!hd) return;
+    if (!more) {
+      const h = sel => { const r = t.querySelector('thead ' + sel); return r ? r.getBoundingClientRect().height : 0; };
+      const g = h('tr.plr-grp'), d = h('tr.plr-hd'), tot = h('tr.plw-tot');
+      const p = hd.querySelector('th.plr-prod').getBoundingClientRect().width;
+      const set = (k, v) => t.style.setProperty(k, v + 'px');
+      set('--plr-h1', g); set('--plr-h2', g + d); set('--plr-h3', g + d + tot);
+      // the Avg column stays pinned next to Product while the weeks scroll: at Product's exact width (rounded, a line of the week behind showed)
+      set('--plw-pw', p);
+    }
+    plwFit(more);
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go); else go();
+}
+/** No column cut off beside the pinned Avg: the periods get one width, so that a whole number of columns fills the room between the Avg and
+ *  the right edge. Scrolling sideways then stops on a column's edge (scroll-snap in styles.css). All of them fit: nothing to do. */
+function plwFit(more) {
+  const t = $('plwTable'), wrap = $('plwWrap'), hd = t && t.querySelector('tr.plr-hd');
+  if (!hd || !wrap || !wrap.clientWidth) return;
+  const w = el => el.getBoundingClientRect().width, cols = [...hd.children].slice(2), per = cols.filter(c => c.classList.contains('plw-p'));
+  if (!per.length) return;
+  if (more && !per.some(c => w(c) > PLW.fitW + 0.5)) return;
+  const end = PLW.toEnd || wrap.scrollLeft >= wrap.scrollWidth - wrap.clientWidth - 2;
+  t.style.setProperty('--plw-cw', '0px');
+  const avg = hd.querySelector('th.plw-avg'), pinned = w(hd.children[0]) + (getComputedStyle(t.querySelector('td.plw-avg') || avg).position === 'sticky' ? w(avg) : 0);
+  wrap.style.setProperty('--plw-pin', pinned + 'px');
+  const room = wrap.clientWidth - pinned, need = Math.max(...per.map(w));
+  let n = 0, other = 0;                                // from the newest back: how many periods fit whole, and the events among them
+  for (let j = cols.length - 1; j >= 0; j--) {
+    const c = cols[j], isP = c.classList.contains('plw-p');
+    if ((isP ? (n + 1) : n) * need + other + (isP ? 0 : w(c)) > room + 0.01) break;
+    if (isP) n++; else other += w(c);
+  }
+  PLW.fitW = n && n < per.length ? (room - other) / n : need;
+  t.style.setProperty('--plw-cw', PLW.fitW + 'px');
+  if (end) wrap.scrollLeft = wrap.scrollWidth;
+  PLW.toEnd = false;
 }
 function plwToggle(key) {
   const t = $('plwTable'), x = PLW.rows.find(y => y.fam.key === key);
@@ -329,14 +384,14 @@ function plwToggle(key) {
   } else {
     PLW.open.add(key);
     const ta = t.querySelector(`tr[data-plw-of="${CSS.escape(key)}"]`);
-    if (ta) ta.insertAdjacentHTML('afterend', plwKidsHtml(x, PLW.P, PLW.events, PLR.view.m));
+    if (ta) ta.insertAdjacentHTML('afterend', plwKidsHtml(x, PLW.P, PLR.view.m));
     plrKidsIn(kids());
   }
   if (tr) tr.classList.toggle('is-open', PLW.open.has(key));
   if (btn) { btn.setAttribute('aria-expanded', String(PLW.open.has(key))); btn.title = (PLW.open.has(key) ? 'Hide' : 'Show') + ' its sizes'; }
 }
 
-/* ---------- the grid's own choices, in the bar (Week by week only): the metric, the periods, the threshold; and the legend under it ---------- */
+/* ---------- the grid's own choices, in the bar (Week by week only): the metric, the periods, the threshold; and the legend over the grid ---------- */
 const PLW_MGROUPS = [['Sales', ['s', 'u', 'ss', 'cvr', 'os']], ['Advertising', ['sp', 'as', 'acos', 'tacos', 'op', 'spShare', 'spPar']]];
 function plwBarDraw() {
   const v = PLR.view, word = { week: 'weeks', month: 'months', quarter: 'quarters' }[v.p] || 'periods';
@@ -344,8 +399,9 @@ function plwBarDraw() {
   plrPut('plWbwBar', '<select id="plwM" class="vins-pick" aria-label="Metric">' + PLW_MGROUPS.map(([g, ks]) => `<optgroup label="${g}">` + ks.map(k => opt(k, wbwMetric(k).t + (wbwMetric(k).kidOnly ? ' (sizes)' : ''), v.m)).join('') + '</optgroup>').join('') + '</select>'
     + `<select id="plwN" class="vins-pick" aria-label="Periods shown">${WBW_NS.map(n => opt(n, 'Show ' + n + ' ' + word, v.n)).join('')}</select>`
     + `<select id="plwT" class="vins-pick" aria-label="Colour threshold">${WBW_TS.map(n => opt(n, 'Colour at ±' + n + '%', v.t)).join('')}</select>`);
-  const cmpTxt = { prev: 'the ' + v.p + ' before', yoy: 'the same ' + v.p + ' last year', avg6: 'the 6 weeks before' }[v.c];
-  plrPut('plwLegend', cmpTxt ? `<span class="plw-kup">up</span> <span class="plw-kdn">down</span> by ${v.t}% or more against ${cmpTxt}, a stronger tint from ${2 * v.t}%. For Ad spend, ACoS, TACoS and the ads' share, up is red.` : 'No comparison chosen, so no colours.');
+  const cmpTxt = { prev: 'previous ' + v.p, yoy: 'the same ' + v.p + ' last year', avg6: 'the average of the 6 weeks before' }[v.c];
+  const noDeals = PLR.dealsRead && plwDealsOk() && !Object.keys(D_PLAN).length && !D_HDA.length ? ' <span class="plw-nodeal">No deals came from the Deal Calendar, so no deal badges.</span>' : '';
+  plrPut('plwLegend', (cmpTxt ? `<span title="A stronger tint from ${2 * v.t}%. The ads' share (Organic vs Paid) is reversed too."><b class="plw-kup">▲ green</b> / <b class="plw-kdn">▼ red</b> = up/down ≥${v.t}% vs ${cmpTxt} (Ad spend, ACoS, TACoS reversed)</span>` : 'No comparison chosen, so no colours.') + noDeals);
 }
 
 /* ==================================================================================================================
@@ -487,10 +543,11 @@ function plwExportSpec() {
   const k = PLR.view.m, m = wbwMetric(k), o = plwOpt();
   const val = x => (x == null ? null : m.f === 'pct' || m.f === 'op' ? Math.round(x * 10000) / 100 : x);
   const typ = m.f === 'pct' || m.f === 'op' ? 'pct' : m.f === 'money' ? 'money' : 'num';
-  const cols = [['Row', 'text', x => x.lvl], ['Brand', 'text', x => BRAND_NAME[x.b] || x.b], ['Parent ASIN', 'text', x => x.parent], ['ASIN', 'text', x => x.asin || null],
+  const cols = [['Row', 'text', x => x.lvl], ['Brand', 'text', x => BRAND_NAME[x.b] || x.b || null], ['Parent ASIN', 'text', x => x.parent || null], ['ASIN', 'text', x => x.asin || null],
     ['Name', 'text', x => x.name || null], ['Category', 'text', x => x.cat || null], ['Avg', typ, x => val(x.row.avg.v)]]
     .concat(P.keys.map((key, j) => [P.long[j], typ, x => val(x.row.cells[j].v)]));
   const list = [];
+  if (PLW.tot) list.push({ lvl: 'TOTAL · ' + m.t, name: PLW.tot.n + ' parents', row: PLW.tot.row }, { lvl: 'TOTAL · TACoS %', row: PLW.tot.tacos, pctRow: 1 });
   PLW.rows.forEach(x => {
     const d = plwDecor(x.fam, PLR.M);
     list.push({ lvl: 'Parent · ' + m.t, b: x.fam.brand, parent: x.fam.parent, name: d.title, cat: x.fam.cat, row: x.row });
@@ -502,7 +559,7 @@ function plwExportSpec() {
   list.forEach((x, i) => { if (x.pctRow) P.keys.forEach((key, j) => { const v = x.row.cells[j].v; sheet.rows[i][7 + j] = v == null ? null : Math.round(v * 10000) / 100; }); if (x.pctRow) sheet.rows[i][6] = x.row.avg.v == null ? null : Math.round(x.row.avg.v * 10000) / 100; });
   return { page: 'Parent Performance — week by week', brand: PLR.view.b === 'ALL' ? 'Ridhi + CPC' : BRAND_NAME[PLR.view.b] || PLR.view.b,
     from: P.spans[0][0], to: P.spans[P.n - 1][1], winNote: m.t + ' · ' + P.n + ' ' + P.g + 's', sheets: [sheet],
-    note: 'Every parent (its TACoS line under it) and every size; percentages as numbers (12.5 = 12.5%). "—" on screen is an empty cell here.' };
+    note: 'The TOTAL of the parents shown, then every parent (its TACoS line under it) and every size; percentages as numbers (12.5 = 12.5%). "—" on screen is an empty cell here.' };
 }
 
 /* ---------- the controls (wired once, from plrWire) ---------- */

@@ -741,8 +741,16 @@ function plxDrOpen(key) {
     why, own, rows, win: W.win, d7: W.d7, bidH: 'Adjustment', numbers, history, advertised: [String(c.cid)], winShort: P.win === '7' ? '7 d' : (P.win || '30') + ' d',
     done: () => renderPlx(), reopen: () => plxDrOpen(key), whereEmpty: 'No placement read for this campaign.' });
 }
-// Send rows to the review list. Two changes to the same placement never both wait.
-async function plxSend(rows) {
+// Send rows to the review list. Two changes to the same placement never both wait. btn: the button pressed ("Saving…" until every row has answered);
+// one send at a time: a row's button drawn anew meanwhile (another filter) takes no second press.
+let PLX_BUSY = false;
+async function plxSend(rows, btn) {
+  if (PLX_BUSY) return;
+  PLX_BUSY = true;
+  const saved = staSaving(btn);
+  try { await plxSendRows(rows); } finally { PLX_BUSY = false; saved(); }
+}
+async function plxSendRows(rows) {
   const open = new Set(ST_RL.items.filter(x => x.kind === 'plc' && STA_OPEN_ST.includes(x.status)).map(x => x.key));
   let n = 0, skip = 0;
   const errs = [];
@@ -1014,7 +1022,7 @@ $('plxTable').addEventListener('click', async e => {
   const send = e.target.closest('[data-send]');
   if (send) {
     const r = plxRowOf(send.dataset.send);
-    if (r) { send.disabled = true; await plxSend([r]); }
+    if (r) await plxSend([r], send);
     return;
   }
   const go = e.target.closest('[data-gost]');
@@ -1051,10 +1059,7 @@ $('plxFoot').addEventListener('click', e => {
   renderPlx();
   $('plxTable').scrollIntoView({ block: 'start' });
 });
-$('plxSelAdd').onclick = async () => {
-  $('plxSelAdd').disabled = true;
-  try { await plxSend([...PLX_SEL.keys()].map(plxRowOf).filter(Boolean)); } finally { $('plxSelAdd').disabled = false; }
-};
+$('plxSelAdd').onclick = () => plxSend([...PLX_SEL.keys()].map(plxRowOf).filter(Boolean), $('plxSelAdd'));
 $('plxSelClear').onclick = () => { PLX_SEL.clear(); renderPlx(); };
 $('plcWorst').addEventListener('click', e => {
   const cp = e.target.closest('button[data-copy]');

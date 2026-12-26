@@ -183,7 +183,15 @@ console.log('== the 6-week average (the old page\'s baseline) ==');
   ok('the average sales: (5 × $600 + $720) ÷ 6 = $620; change +16.1%', near(a.sC, 620) && near(a.ch, 720 / 620 - 1), JSON.stringify([a.sC, a.ch]));
   ok('the average ad spend: (5 × 100 + 200) ÷ 6', near(a.spC, 700 / 6), a.spC);
   const m = model({ kind: 'month', key: '2026-11', cmp: 'avg6' }).M;
-  ok('Month with the 6-week average: refused with the reason (a weekly baseline)', !m.cmpSpan.ok && /pick Week/.test(m.cmpSpan.why), m.cmpSpan.why);
+  ok('Month with the average: the complete months up to and including it (Variation Insights offers it; this page does not)', m.cmpSpan.ok && m.cmpSpan.avg && m.cmpSpan.keys.length >= 2 && m.cmpSpan.keys.length <= 6
+    && m.cmpSpan.keys[m.cmpSpan.keys.length - 1] === '2026-11' && /-month average/.test(m.cmpSpan.label), JSON.stringify(m.cmpSpan.keys));
+  {
+    // the average is the plain mean of those months' own sums
+    const a = row(m, 'PA'), each = m.cmpSpan.keys.map(k => row(model({ kind: 'month', key: k, cmp: 'none' }).M, 'PA').s);
+    ok('…its sales: those months added up ÷ how many', near(a.sC, each.reduce((t, x) => t + x, 0) / each.length), JSON.stringify([a.sC, each]));
+  }
+  const y = model({ kind: 'ytd', cmp: 'avg6' }).M, c = model({ kind: 'custom', from: '2026-12-14', to: '2026-12-18', cmp: 'avg6' }).M;
+  ok('Year to date and Custom: no average, with the reason', !y.cmpSpan.ok && !c.cmpSpan.ok && /one length/.test(y.cmpSpan.why) && /one length/.test(c.cmpSpan.why), c.cmpSpan.why);
 }
 
 console.log('== Custom range ==');

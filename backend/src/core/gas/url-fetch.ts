@@ -7,8 +7,7 @@
  *   errors        muteHttpExceptions false and a status ≥ 400 → throws, with Apps Script's message:
  *                 "Request failed for https://host returned code 404. Truncated server response: … (use muteHttpExceptions
  *                 option to examine full response)". A network failure throws "Address unavailable: <url>".
- * There is no retry inside UrlFetchApp: the code retries itself (SpApi.gs spRetry_, ListingImages.gs limgSp_). Those loops
- * are ported with the Amazon client (core/amazon/client.ts); retryOn429 below is the shared piece. */
+ * There is no retry inside UrlFetchApp: the code retries itself. For SP-API that is one rule, core/amazon/try-again.ts. */
 import { Blob } from './utilities.ts';
 
 export interface FetchParams {
@@ -83,16 +82,4 @@ export async function urlFetch(url: string, params: FetchParams = {}, doFetch: F
       + out.getContentText().slice(0, TRUNCATE_AT) + ' (use muteHttpExceptions option to examine full response)');
   }
   return out;
-}
-
-/** The retry the code wraps around its own calls: on 429, wait 1.5 s, 3 s, 4.5 s… (1500 × try) and ask again, at most
- *  `retries` more times; the last answer is returned whatever it is (ListingImages.gs limgSp_: retries = 3). */
-export async function retryOn429<T extends { getResponseCode(): number }>(
-  call: () => Promise<T>, retries = 3, wait: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms)),
-): Promise<T> {
-  for (let a = 0; ; a++) {
-    const r = await call();
-    if (r.getResponseCode() !== 429 || a >= retries) return r;
-    await wait(1500 * (a + 1));
-  }
 }

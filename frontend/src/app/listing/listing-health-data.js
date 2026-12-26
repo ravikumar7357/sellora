@@ -486,7 +486,7 @@ $('hGo').onclick = async () => {
     const neverChecked = fresh.SP.length + fresh.CPC.length;
     // Catalog allows 20 ASINs per call, so the only way to go faster is more calls in flight.
     // H_SWEEP_PAR at a time — a bad chunk resolves to null instead of killing the whole sweep, and
-    // spRetry_ on the backend absorbs the occasional 429 that concurrency provokes.
+    // the backend asks a busy Amazon again itself (4 tries in all), which absorbs the 429s that concurrency provokes.
     // A batch is 20 ASINs of ONE brand, because the call runs under that brand's credentials.
     // Batches are then interleaved so both brands advance together.
     // --- batches of 20 per brand, interleaved, then H_SWEEP_PAR calls at a time ---
@@ -510,15 +510,11 @@ $('hGo').onclick = async () => {
       const grp = batches.slice(i, i + H_SWEEP_PAR);
       swept += grp.reduce((sum, batch) => sum + batch.asins.length, 0);
       hMsg(`Checking listing content… ${swept} / ${work.length} ASINs`);
-      /* A batch that fails (Amazon's 429 under three calls at once) is tried ONCE more on its own (2026-10-03): it was
-       * simply skipped, which is how RTME-S-001-1420 kept "no image" through a refresh while Amazon had one. */
+      /* A batch is asked ONCE from here (25 Dec 2026). The page used to ask a failed batch a second time (2026-10-03), but the
+       * backend has by then tried Amazon 4 times with growing waits, so a busy Amazon got twice that. A batch that still fails
+       * keeps the content it had, with its old date, so the next refresh reads it before the ones read since. */
       const ask = batch => baCall({ lh: 'content', brand: batch.brand, asins: batch.asins.join(',') }).catch(() => null);
       const results = await Promise.all(grp.map(ask));
-      for (let k = 0; k < grp.length; k++) {
-        if (results[k] && results[k].ok !== false) continue;
-        await new Promise(res => setTimeout(res, 1500));
-        results[k] = await ask(grp[k]);
-      }
       const got = Object.assign({}, ...results.filter(Boolean).map(reply => reply.content || {}));
       // Mark everything in this group as ATTEMPTED, whether or not Amazon had data for it. An ASIN
       // the catalog knows nothing about is a different thing from one that was never looked at, and

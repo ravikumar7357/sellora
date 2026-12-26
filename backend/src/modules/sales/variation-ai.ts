@@ -47,8 +47,8 @@ export function vaiTask_(): AiTask { return { fast: true, effort: 'low', schema:
 export function vaiFacts_(f: J): J {
   if (!f || typeof f !== 'object') return null;
   const brand = ['Ridhi', 'CPC', 'Ridhi + CPC'].indexOf(String(f.brand)) >= 0 ? String(f.brand) : '';
-  const period = ['week', 'month', 'quarter'].indexOf(String(f.period)) >= 0 ? String(f.period) : '';
-  const compare = ['previous period', 'same period last year'].indexOf(String(f.compare)) >= 0 ? String(f.compare) : '';
+  const period = ['week', 'month', 'quarter', 'year to date', 'custom range'].indexOf(String(f.period)) >= 0 ? String(f.period) : '';
+  const compare = ['previous period', 'same period last year', 'no comparison'].indexOf(String(f.compare)) >= 0 ? String(f.compare) : '';
   const totals: J = {};
   const t = f.totals && typeof f.totals === 'object' ? f.totals : {};
   for (const k of VAI_TOTALS) { const v = aiCut_(t[k], 24); if (v) totals[k] = v; }

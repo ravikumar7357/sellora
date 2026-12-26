@@ -60,6 +60,10 @@ test('ai:variation_insight is a NEW sales route (no Apps Script original), behin
   const { EXAMPLES, BATCHES } = await import('../../tools/parity.ts');
   assert.equal(EXAMPLES['POST ai:variation_insight'], undefined, 'nothing to compare with');
   assert.ok(!Object.values(BATCHES).some(b => b.includes('POST ai:variation_insight')));
+  // the page's date range (25 Dec 2026): any dates, the year to date, and no comparison are known words too
+  for (const [period, compare] of [['custom range', 'no comparison'], ['year to date', 'same period last year']] as const) {
+    same(VAI.vaiFacts_(facts('Dec 1–20, 2026', { period, compare }) as never)?.period, period);
+  }
   // the prompt: the rules that keep it honest
   assert.match(VAI.VAI_SYSTEM, /use ONLY the facts given/);
   assert.match(VAI.VAI_SYSTEM, /Copy every number EXACTLY/);

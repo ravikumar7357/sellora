@@ -145,8 +145,8 @@ test('the next pass keeps the layout and the last good data: a SKU not read this
     same([meta.readAt[b].reports.F, meta.readAt[b].reports.S], ['', '']);
   }
   same(meta.errors.length, 8);                                             // the last 8 of the pass
-  same(meta.errors.at(-1), '[2026-12-08 18:10] CPC: gave up on 20 listings from CPC-021 after 3 tries — their last good data is kept');
-  assert.ok(meta.errors.some((e: string) => /^\[2026-12-08 18:10\] CPC Suppressed listings report: SP-API 400 on \/reports\/2021-06-30\/reports :: /.test(e)));
+  same(meta.errors.at(-1), '[2026-12-08 18:11] CPC: gave up on 20 listings from CPC-021 after 3 tries — their last good data is kept');
+  assert.ok(meta.errors.some((e: string) => /^\[2026-12-08 18:1\d\] CPC Suppressed listings report: SP-API 400 on \/reports\/2021-06-30\/reports :: /.test(e)));
   same(t.dropped, []);
   // the next day: both reports are back, SKUs 21–40 still cannot be read — their records (stale again) take this pass's
   // report facts and stock, no longer marked fypStale / fbaStale

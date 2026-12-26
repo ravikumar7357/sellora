@@ -316,6 +316,32 @@ function stFoot(t, bad) {
   m.innerHTML = t || '';
   m.classList.toggle('err', !!bad);
 }
+/* "SAVING…" (26 Dec 2026): what every Advertising page shows while a save is on its way, the way Budgets, the Campaign builder's drafts and Today's
+ * window did already. The button pressed says so and takes no second press until the save has answered. Where a page draws itself anew meanwhile, its
+ * own state holds that it is saving, and it draws the button so (Dayparting DPX.busy, the Campaign builder CB.busy, the review list ST_RL.busy); a
+ * window with a line for its messages says it there (Lists & settings, the Targets box). */
+const STA_SAVING = 'Saving…';
+/** The button pressed says "Saving…" (or `text`) and is off. → what puts it back once the save has answered: its words, unless the page has written
+ *  others on it meanwhile, and the keyboard, when it stood there. */
+function staSaving(btn, text) {
+  if (!btn || btn.staSaves) return () => {};
+  const mark = on => { if (btn.dataset) { if (on) btn.dataset.saving = '1'; else delete btn.dataset.saving; } };      // (its look: runtime/ppc-layout.css)
+  const was = btn.innerHTML, off = !!btn.disabled, had = typeof document !== 'undefined' && document.activeElement === btn, say = text || STA_SAVING, st = btn.style || {}, w = st.minWidth || '';
+  btn.staSaves = true;
+  if (btn.offsetWidth) st.minWidth = btn.offsetWidth + 'px';      // (the shorter words do not make the buttons beside it move)
+  btn.textContent = say;
+  btn.disabled = true;
+  mark(true);
+  return () => {
+    if (!btn.staSaves) return;
+    btn.staSaves = false;
+    mark(false);
+    st.minWidth = w;
+    if (btn.textContent === say) btn.innerHTML = was;
+    btn.disabled = off;
+    if (had && btn.isConnected && !btn.disabled && document.activeElement === document.body) btn.focus({ preventScroll: true });
+  };
+}
 // "Added … · Undo": for 30 seconds the footer can take back what was just added (each only while still waiting).
 let STA_JUST = { ids: [], t: 0 };
 function staAddedFoot(items, text) {
@@ -3324,8 +3350,8 @@ async function staQuickNeg(key, phrase, btn) {
     const lvl = items[0] && items[0].neg ? items[0].neg.level : 'cp';
     items = [staNegItem(r, 'negativePhrase', lvl)];
   }
-  if (btn) btn.disabled = true;
-  try { for (const it of items) await staRlSave(it); } catch (e) { stFoot(`<span>Could not add it: ${staEsc(saveErrWhy(e))}.</span>`, true); return; }
+  const saved = staSaving(btn);
+  try { for (const it of items) await staRlSave(it); } catch (e) { stFoot(`<span>Could not add it: ${staEsc(saveErrWhy(e))}.</span>`, true); return; } finally { saved(); }
   STM = null;
   renderSt();
   staAddedFoot(items, `Added a ${phrase ? 'negative phrase' : r.asin ? 'negative ASIN target' : 'negative exact'} for "${staEsc(r.term)}" to the review list.`);
@@ -4077,15 +4103,16 @@ async function staDlgOk() {
   else if (kind === 'word') items = staWordItems(r, STD.picks);
   else if (kind === 'iso') items = staIsoItems(r, STD.dest, STD.bid, STD.negAt);
   else items = [staExactItem(r, kind, STD.dest, STD.bid)];
-  $('stDlgOk').disabled = true;
+  const saved = staSaving($('stDlgOk'));
   try {
     for (const it of items) await staRlSave(it);
+    saved();
     staClose();
     STM = null;
     renderSt();
     staAddedFoot(items, `Added ${items.length === 1 ? staEsc(staKindName(items[0])) + ' · ' + staEsc(items[0].term || items[0].target) : items.length + ' changes'} to the review list.`);
   } catch (e) {
-    $('stDlgOk').disabled = false;
+    saved();
     $('stDlgChecks').insertAdjacentHTML('beforeend', staCheck('bad', staEsc(saveErrWords(e))));
   }
 }
@@ -4099,8 +4126,9 @@ async function staDlgOk() {
  *     (draft: a launch the Campaign builder keeps for the team, on none of this list's tabs: ads/launched.js)
  *     (hand: 1, someone made it in Amazon and ticked it here: DONE BY HAND, below)
  * Firestore adsActions/{id}; in this browser (localStorage) while its rule is not deployed. */
-// view: the page whose items show ('all', or a key of STA_RL_PAGES); tabs: each view's own tab; q: the search; go: a row to mark.
-let ST_RL = { items: [], where: '', stamp: 0, err: '', tab: 'open', sel: new Set(), preview: false, view: 'all', tabs: {}, q: '', go: '' };
+// view: the page whose items show ('all', or a key of STA_RL_PAGES); tabs: each view's own tab; q: the search; go: a row to mark;
+// busy: the button whose changes are being saved (its id), '' = none.
+let ST_RL = { items: [], where: '', stamp: 0, err: '', tab: 'open', sel: new Set(), preview: false, view: 'all', tabs: {}, q: '', go: '', busy: '' };
 const STA_LOCAL = 'staReview';
 
 async function staRlLoad() {
@@ -4960,6 +4988,14 @@ function staRlSelTxt() {
     $('stRlApply').disabled = !pool.length || !can;
     $('stRlApply').title = can ? 'Change the approved items of this view at Amazon now' : staApplyWhy();
   }
+  if ($('stRlRestore')) $('stRlRestore').textContent = 'Put back';
+  // While changes are being saved the button pressed says so, and none of them takes a press: no file is made from a list that is half approved.
+  ['stRlRemove', 'stRlUnapprove', 'stRlHand', 'stRlApprove', 'stRlRestore', 'stRlCancel', 'stRlDl', 'stRlApply'].map(id => $(id)).filter(Boolean).forEach(b => {
+    delete b.dataset.saving;
+    if (!ST_RL.busy) return;
+    b.disabled = true;
+    if (b.id === ST_RL.busy) { b.textContent = STA_SAVING; b.dataset.saving = '1'; }
+  });
 }
 // Approve / un-approve / remove / restore / cancel the ticked items of the view on screen — each a checked move, so a change
 // someone else made meanwhile is reported, never overwritten; a failed save is shown (19 Nov audit). Two changes that clash
@@ -4967,6 +5003,7 @@ function staRlSelTxt() {
 // (of Inventory Guard's: campaigns and product ads paused or turned on; a bid of its own is looked for only once it went out in a file)
 const staHandCan = x => STA_HAND_KINDS.includes(x.kind) && (x.kind !== 'stock' || /-(cp|ad)$/.test((x.stock || {}).act)) && ['review', 'approved'].includes(x.status);
 async function staRlSet(status) {
+  if (ST_RL.busy) return;
   const me = String(ME.email || ''), hand = status === 'hand' ? staHandMake() : null;
   const moves = { approved: [['review'], { status: 'approved', approvedBy: me, approvedAt: Date.now() }],
     review: [['approved', 'removed'], { status: 'review', approvedBy: '', approvedAt: 0, restoredBy: me }],
@@ -4985,11 +5022,17 @@ async function staRlSet(status) {
       return !c;
     });
   }
-  for (const x of sel) {
-    const back = status === 'cancel' && x.hand ? { note: 'Marked as done by hand: taken back' } : null;
-    const why = await staRlMove(x, back && x.said ? ['done'] : from, Object.assign({}, patch, hand ? hand.patch(x) : status === 'review' ? staHandOff(x) : back), hand ? { act: 'by-hand' } : back ? { act: 'taken-back' } : undefined);
-    if (why) fails.push(`${x.term || x.target}: ${why}`);
+  if (sel.length) {
+    ST_RL.busy = { approved: 'stRlApprove', review: ST_RL.tab === 'removed' ? 'stRlRestore' : 'stRlUnapprove', removed: 'stRlRemove', cancel: 'stRlCancel', hand: 'stRlHand' }[status];
+    staRlSelTxt();
   }
+  try {
+    for (const x of sel) {
+      const back = status === 'cancel' && x.hand ? { note: 'Marked as done by hand: taken back' } : null;
+      const why = await staRlMove(x, back && x.said ? ['done'] : from, Object.assign({}, patch, hand ? hand.patch(x) : status === 'review' ? staHandOff(x) : back), hand ? { act: 'by-hand' } : back ? { act: 'taken-back' } : undefined);
+      if (why) fails.push(`${x.term || x.target}: ${why}`);
+    }
+  } finally { ST_RL.busy = ''; }
   ST_RL.sel = new Set();
   STM = null;
   staRlDraw();
@@ -5038,6 +5081,7 @@ async function staRlEdit(id, raw) {
   const f = n => (e.unit === '%' ? (n > 0 ? '+' : '') + n + '%' : staMoney(n));
   const patch = staRlEditPatch(x, v);
   if (!patch) return 'no edit';
+  say(STA_SAVING);
   const why = await staRlMove(x, ['review'], patch, { act: 'edited', note: `${e.what} ${f(e.val)} → ${f(v)}`, from: e.val, to: v });
   STM = null;
   staRlDraw();
@@ -5871,6 +5915,7 @@ function staSetBack(el) {
   return seen(more) ? more : null;
 }
 function staSetShut() {
+  if (STS_BUSY) return;                 // what is being saved cannot be taken back by closing: what came of it would be said to nobody
   $('stSet').classList.add('hide');
   STS_DRAFT = {};
   const to = staSetBack(STS_FROM);
@@ -5963,7 +6008,7 @@ function staSetDraw() {
   STS_SHUT = staLockShut(b);
   if (STS_SHUT) $('stSetBody').querySelectorAll('textarea,input,select').forEach(x => { x.disabled = true; Object.assign(x.style, { opacity: '.6', cursor: 'not-allowed' }); });
   const kept = Object.keys(STS_DRAFT).filter(x => x !== b).map(staBrandName);
-  $('stSetOk').disabled = STS_SHUT && !kept.length;
+  $('stSetOk').disabled = STS_BUSY || (STS_SHUT && !kept.length);
   $('stSetNote').textContent = (STS_SHUT ? 'View only. ' + staLockWhy(b) : STS.where === 'local' ? 'The shared lists could not be read. What is saved here stays in this browser, and no page goes by a target from it.' : 'Shared with everyone who has this tab.')
     + (kept.length ? ` What you changed for ${kept.join(' and ')} is kept: Save saves it too.` : '');
   STS_WAS = D ? D.was : staSetForm();
@@ -5983,6 +6028,15 @@ function staSetSaved() {
   renderSt();
   atgRedraw();
 }
+// While it saves: the line says so, Save is off, and what is being saved cannot be typed over. on = false: as it was, the keyboard where it stood.
+let STS_AT = null;
+function staSetWait(on) {
+  STS_BUSY = on;
+  if (on) STS_AT = document.activeElement;
+  $('stSetBody').inert = $('stSetSeg').inert = on;
+  $('stSetOk').disabled = on || (STS_SHUT && !Object.keys(STS_DRAFT).some(b => b !== STS_B));
+  if (on) $('stSetNote').textContent = STA_SAVING;
+}
 // Save: the brand on view (as before, also with nothing changed in it), then the other one when something was changed for it. A break-even that is
 // not above its target stops everything before the first save, on the brand it is in. A save that fails: said, with what was saved before it.
 async function staSetOk() {
@@ -5997,23 +6051,26 @@ async function staSetOk() {
     return;
   }
   const done = [];
-  STS_BUSY = true;
+  staSetWait(true);
   try {
     for (const x of todo) {
       try {
         await staSetSaveOver(x.b, x.was, x.now);
       } catch (e) {
+        staSetWait(false);
         if (x.b !== STS_B) STS_B = x.b;
         if (e.shut) delete STS_DRAFT[x.b];
         if (done.length || e.shut) staSetDraw();
         if (done.length) staSetSaved();
         $('stSetNote').innerHTML = `<span class="sta-bad">${staEsc(e.said || saveErrWords(e))} ${done.length ? `${staEsc(done.map(staBrandName).join(' and '))}'s lists are saved, ${staEsc(staBrandName(x.b))}'s are not.` : 'Nothing changed.'}</span>`;
+        const at = STS_AT && STS_AT.id ? $(STS_AT.id) : STS_AT;       // (a window drawn again has its fields anew)
+        if (at && at.isConnected && !at.disabled) at.focus({ preventScroll: true });
         return;
       }
       done.push(x.b);
       delete STS_DRAFT[x.b];
     }
-  } finally { STS_BUSY = false; }
+  } finally { staSetWait(false); }
   $('stSet').classList.add('hide');
   staSetSaved();
   stFoot(`<span>Lists for ${done.map(staBrandName).join(' and ')} saved${STS.where === 'local' ? ' in this browser' : ''}.</span>`);
@@ -6206,8 +6263,7 @@ async function staCopyText(text, btn) {
 // The selection bar: each ticked row's default change, after the same checks the dialog runs.
 $('stSelAdd').addEventListener('click', async () => {
   const added = [];
-  const skipped = [];
-  $('stSelAdd').disabled = true;
+  const skipped = [], saved = staSaving($('stSelAdd'));
   await staSellsIn();
   for (const r of [...ST_SEL.values()]) {
     const q = staQuick(r);
@@ -6218,7 +6274,7 @@ $('stSelAdd').addEventListener('click', async () => {
   }
   ST_SEL.clear();
   STM = null;
-  $('stSelAdd').disabled = false;
+  saved();
   renderSt();
   const tail = skipped.length ? ` · left out ${skipped.length}: ${staEsc(skipped.slice(0, 4).join(', '))}${skipped.length > 4 ? '…' : ''}` : '';
   if (added.length) staAddedFoot(added, `Added ${added.length} change${added.length === 1 ? '' : 's'} to the review list${tail}.`);

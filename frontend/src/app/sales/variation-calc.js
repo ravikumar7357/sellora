@@ -16,8 +16,9 @@
  * Total sales and units are NOT added up here: they are Sales Dashboard's own day figures (sdDays), so the two screens agree;
  * the per-product split is shown under them with the part that could not be split (vinsHeadline).
  *
- * ONE WINDOW FOR THE WHOLE SCREEN (vinsWindow): the last COMPLETE week, month or quarter, against the one before it or the
- * same one a year earlier. Week vs last year is not possible: Sellora keeps 26 weeks of weekly figures. */
+ * ONE WINDOW FOR THE WHOLE SCREEN (vinsWindow, vinsCtx): the last COMPLETE week, month or quarter, the year to date or a custom range,
+ * against the one before it, the same one a year earlier, the average of six, or nothing. Which days that is, whether the data can give it
+ * and the sums per product are Parent Performance's own (sales/plr-calc.js plrSpan / plrCmp / plrSum): one shared helper, no copy here. */
 
 /* ---------- thresholds: every rule's number, in one place ---------- */
 const VINS_CFG = {
@@ -111,8 +112,6 @@ const vinsOk = v => typeof v === 'number' && isFinite(v);
 const vinsRatio = (x, y) => (vinsOk(x) && vinsOk(y) && y ? x / y : null);
 const vinsInt = v => (vinsOk(v) ? Math.round(v).toLocaleString('en-US') : '—');
 const vinsMoney = v => (vinsOk(v) ? (v < 0 ? '−' : '') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US') : '—');
-const vinsMoneyShort = v => (!vinsOk(v) ? '—' : Math.abs(v) >= 1e6 ? '$' + +(v / 1e6).toFixed(1) + 'M' : Math.abs(v) >= 1e4 ? '$' + Math.round(v / 1e3) + 'K'
-  : Math.abs(v) >= 1e3 ? '$' + +(v / 1e3).toFixed(1) + 'K' : '$' + Math.round(v));
 // a share or a rate: 22% (10% and over: whole), 6.1% (under 10%: one decimal)
 const vinsPct = v => (!vinsOk(v) ? '—' : Math.abs(v) >= 0.1 ? Math.round(v * 100) + '%' : (v * 100).toFixed(1) + '%');
 // a change: +38%, −24%, +6.1% (under 10%: one decimal)
@@ -130,6 +129,11 @@ const vinsMonthShift = (ym, n) => { const t = +ym.slice(0, 4) * 12 + (+ym.slice(
 const vinsQShift = (q, n) => { const t = +q.slice(0, 4) * 4 + (+q.slice(6) - 1) + n; return Math.floor(t / 4) + '-Q' + (t % 4 + 1); };
 const vinsShift = (gran, key, n) => (gran === 'week' ? vinsAdd(key, 7 * n) : gran === 'month' ? vinsMonthShift(key, n) : vinsQShift(key, n));
 const vinsMonthEnd = ym => vinsIso(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0));
+/** Days as a person writes them: "Nov 1–30, 2026", "Nov 28–Dec 4, 2026", "Dec 28, 2025–Jan 3, 2026", "Nov 5, 2026". */
+function vinsDates(a, b) {
+  const m = d => VINS_MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8), y = d => ', ' + d.slice(0, 4);
+  return a === b ? m(a) + y(a) : a.slice(0, 7) === b.slice(0, 7) ? m(a) + '–' + +b.slice(8) + y(b) : m(a) + (y(a) === y(b) ? '' : y(a)) + '–' + m(b) + y(b);
+}
 /** The first and last day of a period: [from, to], both 'YYYY-MM-DD'. */
 function vinsSpan(gran, key) {
   if (gran === 'week') return [key, vinsAdd(key, 6)];
@@ -167,7 +171,6 @@ function vinsPacker() {
     },
   };
 }
-const VINS_K = Object.fromEntries(VINS_MET.map((k, j) => [k, j]));
 
 function vinsBuild(raw) {
   const brands = (raw.brands || []).filter(b => b === 'SP' || b === 'CPC');
@@ -276,35 +279,81 @@ function vinsKnown(G, brands) {
 }
 
 /* ==================================================================================================================
- * THE WINDOW: the last complete period, and the one it is compared with.
+ * THE WINDOW: the period chosen (S.gran: week · month · quarter · ytd · custom with S.from / S.to) and what it is compared with (S.cmp: prev ·
+ * yoy · avg6 · none), from plr-calc.js. G is the grid the trend, the sparklines and the checks run on: weeks (Week, Custom), months (Month,
+ * Year to date, a custom range of old whole months) or quarters; winP / cmpP: its periods inside the window and the comparison.
+ * S.gran 'range' (this page's date range, 25 Dec 2026): S.from – S.to put together from days, weeks and months (vinsWindowRange).
+ * X: what plr-calc.js takes beside the model (parent-listing-review.js plrExtras: the daily caches, what is still loading).
  * ================================================================================================================== */
-function vinsWindow(D, gran, cmp) {
-  const G = D.grans[gran];
-  if (!G) return { gran, cmp, why: gran === 'week' ? 'No weekly figures came back from the backend.' : 'The monthly orders are still loading.' };
-  let last = G.keys.length - 1;
-  while (last >= 0 && G.thin[last]) last--;
-  if (last < 0) return { gran, cmp, G, why: 'No complete ' + gran + ' yet.' };
-  const key = G.keys[last], yoy = cmp === 'yoy';
-  const want = yoy ? (gran === 'week' ? vinsAdd(key, -364) : vinsShift(gran, key, -G.lag)) : vinsShift(gran, key, -1);
-  const prev = G.keys.indexOf(want);
-  const out = { gran, cmp, G, last, key, prev, prevKey: want, label: vinsLabel(gran, key, true), prevLabel: vinsLabel(gran, want, true),
-    days: vinsSpan(gran, key), prevDays: vinsSpan(gran, want), why: '' };
-  out.nDays = Math.round((Date.parse(out.days[1]) - Date.parse(out.days[0])) / 86400000) + 1;
-  if (yoy && gran === 'week') out.why = 'Week vs last year needs a year of weekly figures, and Sellora keeps 26 weeks. Pick Month or Quarter to compare with last year.';
-  else if (prev < 0) out.why = 'No figures for ' + vinsLabel(gran, want, true) + ' to compare with.';
+const vinsX = (D, X) => X || { today: D.today, yest: vinsAdd(D.today, -1), monLoading: !D.grans.month };
+/** The positions of a grid's periods that a span touches (an average: its own periods). */
+function vinsPosIn(G, span) {
+  if (!G || !span || !span.ok) return [];
+  if (span.avg && span.src === G.gran) return span.pos.slice();
+  const out = [];
+  G.keys.forEach((k, p) => { const [a, b] = vinsSpan(G.gran, k); if (b >= span.from && a <= span.to) out.push(p); });
   return out;
 }
+// Any dates (the page's date range, 25 Dec 2026): S.from – S.to, S.pick (the quick pick it came from), S.rate (the change basis: daily rate or
+// total). The figures are totals; at a daily rate the comparison is brought to the range's number of days (plr-calc.js plrCmpRange).
+function vinsWindowRange(D, cmp, S) {
+  const X = vinsX(D, S.X), span = plrRange(D, X, S.from, S.to, { snap: true });
+  if (!span.ok) return { gran: 'range', cmp, span, cmpSpan: null, why: span.why, loading: !!span.loading, last: -1, prev: -1 };
+  const c = plrCmpRange(D, X, span, { cmp, pick: S.pick, rate: S.rate }), G = D.grans.month || D.grans.week || VINS_NOGRID(D);
+  const winP = vinsPosIn(G, span), cmpP = vinsPosIn(G, c), days = c.from ? c.asked || [c.from, c.to] : null;
+  return { gran: 'range', rate: !!S.rate, cmp, G, span, cmpSpan: c, X, winP, cmpP, last: winP.length ? winP[winP.length - 1] : -1, prev: c.ok && cmpP.length ? cmpP[cmpP.length - 1] : -1,
+    key: span.key, prevKey: c.key || '', label: span.label, prevLabel: c.ok ? c.label : '', short: plrShort(span.from, span.to), prevShort: days ? plrShort(days[0], days[1]) : '',
+    days: [span.from, span.to], prevDays: days, nDays: span.nDays, cmpOk: !!c.ok, none: !!c.none, why: c.ok || c.none ? '' : c.why };
+}
+const VINS_NOGRID = D => ({ gran: 'week', keys: [], thin: [], lag: 52, f: Object.assign({ n: 0, i: [], p: [] }, Object.fromEntries(VINS_MET.map(k => [k, []]))),
+  adBy: Object.fromEntries(D.brands.map(b => [b, []])), sessBy: Object.fromEntries(D.brands.map(b => [b, []])) });
+function vinsWindow(D, gran, cmp, o) {
+  if (gran === 'range') return vinsWindowRange(D, cmp, o || {});
+  const S = o || {}, X = vinsX(D, S.X), span = plrSpan(D, X, gran, '', S.from, S.to);
+  if (!span.ok) return { gran, cmp, span, cmpSpan: null, why: span.why, loading: !!span.loading, last: -1, prev: -1 };
+  const c = plrCmp(D, X, span, cmp);
+  const G = D.grans[gran === 'ytd' ? 'month' : gran !== 'custom' ? gran : span.src === 'month' || !D.grans.week ? 'month' : 'week'];
+  const winP = vinsPosIn(G, span), cmpP = vinsPosIn(G, c);
+  return { gran, cmp, G, span, cmpSpan: c, X, winP, cmpP, last: winP.length ? winP[winP.length - 1] : -1, prev: c.ok && !c.avg && cmpP.length ? cmpP[cmpP.length - 1] : -1,
+    key: span.key, prevKey: c.key || '', label: span.label, prevLabel: c.ok ? c.label : '', days: [span.from, span.to], prevDays: c.from ? [c.from, c.to] : null,
+    nDays: span.nDays, cmpOk: !!c.ok, none: !!c.none, why: c.ok || c.none ? '' : c.why };
+}
 const vinsChange = (now, was) => (vinsOk(now) && vinsOk(was) && was > 0 ? now / was - 1 : null);
-const vinsCmpWord = w => (w.cmp === 'yoy' ? 'vs last year' : w.gran === 'week' ? 'vs the week before' : w.gran === 'month' ? 'vs the month before' : 'vs the quarter before');
+// what a change is against, in words ("vs same month last year"); the same words everywhere on the screen
+function vinsCmpWord(w) {
+  if (w.cmp === 'none') return 'no comparison';
+  if (w.gran === 'range') return 'vs ' + (w.prevShort || 'nothing');
+  if (w.cmp === 'avg6') return 'vs the ' + ((w.cmpSpan && w.cmpSpan.keys) || { length: 6 }).length + '-' + w.gran + ' average';
+  if (w.cmp === 'yoy') return 'vs same ' + ({ ytd: 'months', custom: 'dates' }[w.gran] || w.gran) + ' last year';
+  return w.gran === 'custom' ? 'vs the ' + (w.nDays === 1 ? 'day' : w.nDays + ' days') + ' before' : 'vs the ' + w.gran + ' before';
+}
+/** The sums per product of a span (plr-calc.js plrSum), kept with the model: a redraw and every section read the same ones. */
+function vinsSumOf(D, X, span) {
+  const key = [span.src, span.from, span.to, span.avg ? 'avg' : '', span.pos ? span.pos.join() : '', span.scaleTo || '', X.adsDayFrom || '', X.adsDayTo || '', X.adsDayState || '', JSON.stringify(X.adWait || 0)].join('|');
+  if (!D._sums || D._sums.size > 160) D._sums = new Map();
+  if (!D._sums.has(key)) D._sums.set(key, plrSum(D, X, span));
+  return D._sums.get(key);
+}
+// Which products have any row in a grid (a colour that sold in another week is still listed, with 0 for the window)
+function vinsInGrid(D, G) {
+  if (!D._inG) D._inG = {};
+  if (!D._inG[G.gran]) { const m = D._inG[G.gran] = new Uint8Array(D.items.length); for (let r = 0; r < G.f.n; r++) m[G.f.i[r]] = 1; }
+  return D._inG[G.gran];
+}
 
 /* ==================================================================================================================
  * ADDING UP: a mask of the products on view, then one group per key (colour, size, …) with every measure per period.
  * ================================================================================================================== */
 function vinsMask(D, S) {
   const m = new Uint8Array(D.items.length), q = String(S.color || '').toLowerCase(), list = S.list ? new Set(S.list.ids) : null;
+  const find = String(S.find || '').trim().toLowerCase();
   D.items.forEach((it, i) => {
     if (S.brand !== 'ALL' && it.b !== S.brand) return;
     if (S.cat && it.cat !== S.cat) return;
+    if (S.sub && it.sub !== S.sub) return;
+    if (S.par && it.par !== S.par) return;
+    if (S.launch && it.launch !== S.launch) return;
+    if (find && !it.color.toLowerCase().includes(find)) return;
     if (S.fam && it.fam !== S.fam) return;
     if (S.size && it.size !== S.size) return;
     if (q && it.color.toLowerCase() !== q) return;
@@ -345,50 +394,88 @@ function vinsVal(g, k, p, K) {
     default: return null;
   }
 }
-/** Stock per group (the products on view only): { q, l30, cover, n }. */
-function vinsStockBy(D, mask, keyFn) {
+/** One measure of a row's nine figures (Float64Array, plr-calc.js's order); null when its ads or sessions are not known. */
+function vinsMetOf(c, k, adOk, ssOk) {
+  if (!c) return null;
+  const ad = v => (adOk ? v : null), ss = v => (ssOk ? v : null);
+  switch (k) {
+    case 's': return c[1];
+    case 'u': return c[0];
+    case 'sp': return ad(c[4]);
+    case 'as': return ad(c[6]);
+    case 'ao': return ad(c[5]);
+    case 'ss': return ss(c[7]);
+    case 'org': return ad(c[1] - c[6]);
+    case 'acos': return ad(vinsRatio(c[4], c[6]));
+    case 'tacos': return ad(vinsRatio(c[4], c[1]));
+    case 'cvr': return ss(vinsRatio(c[0], c[7]));
+    case 'aov': return vinsRatio(c[1], c[0]);
+    default: return null;
+  }
+}
+/** Units a day, for the days of stock: the period's own pace when it has at least 28 days, else the last 30 days' (a week is too short to
+ *  judge stock by). → { own, txt, rate(i): units a day of product i, null = not known } */
+function vinsPace(D, w, now) {
+  if (w.nDays >= 28) return { own: true, txt: 'the pace of ' + w.label, rate: i => { const c = now.by.get(i); return (c ? c[0] : 0) / w.nDays; } };
+  return { own: false, txt: 'the last 30 days\' pace', rate: i => { const s = D.stock.get(i); return s && s.l30 != null ? s.l30 / 30 : null; } };
+}
+const vinsCover = (q, rate) => (rate == null ? null : rate > 0 ? q / rate : q > 0 ? Infinity : null);
+/** Stock per group (the products on view only): { q, l30, cover, n }. pace: vinsPace's (none: the last 30 days'). */
+function vinsStockBy(D, mask, keyFn, pace) {
   const out = new Map();
   D.stock.forEach((s, i) => {
     if (!mask[i]) return;
     const k = keyFn(D.items[i]);
     if (k == null) return;
-    const t = out.get(k) || { q: 0, l30: 0, n: 0, known: true };
+    const t = out.get(k) || { q: 0, l30: 0, n: 0, known: true, rate: 0 };
     t.q += s.q; t.n++;
     if (s.l30 == null) t.known = false; else t.l30 += s.l30;
+    if (pace && pace.own) t.rate += pace.rate(i);
     out.set(k, t);
   });
-  out.forEach(t => { t.cover = !t.known ? null : t.l30 > 0 ? t.q / (t.l30 / 30) : t.q > 0 ? Infinity : null; });
+  out.forEach(t => { t.cover = pace && pace.own ? vinsCover(t.q, t.rate) : !t.known ? null : t.l30 > 0 ? t.q / (t.l30 / 30) : t.q > 0 ? Infinity : null; });
   return out;
 }
-/** The rows of one grouping for the window: sales, change, shares, ads, sessions, stock — biggest sales first. */
+/** The rows of one grouping for the window: sales, units, their changes and shares, ads, sessions, stock — biggest sales first.
+ *  c / k: the nine figures now and in the comparison (null: no comparison). */
 function vinsRows(D, ctx, keyFn, o) {
   o = o || {};
-  const { G, K, w, mask } = ctx, p = w.last, q = w.prev;
-  const map = vinsGroup(D, G, mask, keyFn), stk = vinsStockBy(D, mask, keyFn);
-  if (o.withStock) stk.forEach((_, k) => { if (!map.has(k)) { const g = { key: k, items: new Set() }; VINS_MET.forEach(m => { g[m] = new Float64Array(G.keys.length); }); map.set(k, g); } });
-  let T = 0, SP = 0;
-  map.forEach(g => { T += g.s[p] || 0; SP += g.sp[p] || 0; });
-  const adOk = !!K.ad[p];
-  const rows = [...map.values()].map(g => {
-    const s = g.s[p] || 0, sP = q >= 0 ? g.s[q] || 0 : null, st = stk.get(g.key) || null;
+  const { G, mask, now, was, adOk, ssOk, adPOk } = ctx, inG = vinsInGrid(D, G), map = new Map(), stk = vinsStockBy(D, mask, keyFn, ctx.pace);
+  const of = key => { let g = map.get(key); if (!g) { g = { key, n: 0, c: new Float64Array(VINS_MET.length), k: was ? new Float64Array(VINS_MET.length) : null }; map.set(key, g); } return g; };
+  const add = (into, c) => { if (c) for (let j = 0; j < into.length; j++) into[j] += c[j]; };
+  D.items.forEach((it, i) => {
+    if (!mask[i]) return;
+    const a = now.by.get(i), b = was ? was.by.get(i) : null;
+    if (!inG[i] && !a && !b) return;
+    const key = keyFn(it);
+    if (key == null) return;
+    const g = of(key);
+    g.n++; add(g.c, a); if (was) add(g.k, b);
+  });
+  if (o.withStock) stk.forEach((_, k) => of(k));
+  let T = 0, U = 0, SP = 0;
+  map.forEach(g => { T += g.c[1]; U += g.c[0]; SP += g.c[4]; });
+  const rows = [...map.values()].map(({ key, n, c, k }) => {
+    const s = c[1], u = c[0], sP = k ? k[1] : null, uP = k ? k[0] : null, st = stk.get(key) || null, m = x => vinsMetOf(c, x, adOk, ssOk);
     return {
-      key: g.key, g, s, u: g.u[p] || 0, sP, uP: q >= 0 ? g.u[q] || 0 : null, ch: vinsChange(s, sP), d: sP == null ? null : s - sP,
-      share: T ? s / T : null, sp: vinsVal(g, 'sp', p, K), as: vinsVal(g, 'as', p, K), ao: vinsVal(g, 'ao', p, K),
-      spshare: adOk && SP ? (g.sp[p] || 0) / SP : null, acos: vinsVal(g, 'acos', p, K), tacos: vinsVal(g, 'tacos', p, K),
-      ss: vinsVal(g, 'ss', p, K), cvr: vinsVal(g, 'cvr', p, K), aov: vinsVal(g, 'aov', p, K),
-      st, q: st ? st.q : null, l30: st ? st.l30 : null, cover: st ? st.cover : null, n: g.items.size,
+      key, c, k, s, u, sP, uP, ch: vinsChange(s, sP), d: sP == null ? null : s - sP, uCh: vinsChange(u, uP), uD: uP == null ? null : u - uP,
+      share: T ? s / T : null, uShare: U ? u / U : null, sp: m('sp'), spP: vinsMetOf(k, 'sp', adPOk, false), as: m('as'), ao: m('ao'),
+      spshare: adOk && SP ? c[4] / SP : null, acos: m('acos'), tacos: m('tacos'), ss: m('ss'), cvr: m('cvr'), aov: m('aov'),
+      st, q: st ? st.q : null, l30: st ? st.l30 : null, cover: st ? st.cover : null, n,
     };
   });
   rows.sort((a, b) => b.s - a.s || (b.q || 0) - (a.q || 0) || String(a.key).localeCompare(String(b.key)));
-  rows.total = { s: T, sp: adOk ? SP : null };
+  rows.total = { s: T, u: U, sp: adOk ? SP : null };
   return rows;
 }
-/** The screen's context: the window, what is known, the mask. Built once per redraw. */
+/** The screen's context: the window, its sums and the comparison's, what is known, the mask, the pace the days of stock use. */
 function vinsCtx(D, S) {
-  const w = vinsWindow(D, S.gran, S.cmp);
-  if (!w.G || w.last == null || w.last < 0) return { w, D, S };
-  const brands = vinsBrandsOf(D, S);
-  return { w, D, S, G: w.G, K: vinsKnown(w.G, brands), mask: vinsMask(D, S), brands };
+  const w = vinsWindow(D, S.gran, S.cmp, S);
+  if (!w.G) return { w, D, S };
+  const brands = vinsBrandsOf(D, S), now = vinsSumOf(D, w.X, w.span), was = w.cmpOk ? vinsSumOf(D, w.X, w.cmpSpan) : null;
+  const all = by => brands.length > 0 && brands.every(b => by[b]);
+  return { w, D, S, G: w.G, K: vinsKnown(w.G, brands), mask: vinsMask(D, S), brands, now, was, adOk: all(now.ad), ssOk: all(now.sess), adPOk: !!was && all(was.ad), ssPOk: !!was && all(was.sess),
+    adWhy: now.adWhy, ssWhy: now.sessWhy, pace: vinsPace(D, w, now) };
 }
 
 /* ==================================================================================================================
@@ -396,21 +483,35 @@ function vinsCtx(D, S) {
  * sdDays: { SP: {day: [sales, units, orders]}, CPC: {…} } — only the brands on view are read. split: the products' sum.
  * ================================================================================================================== */
 function vinsSdSum(sdDays, brands, from, to) {
-  let s = 0, u = 0, n = 0;
-  brands.forEach(b => Object.entries((sdDays || {})[b] || {}).forEach(([day, v]) => { if (day < from || day > to) return; s += +v[0] || 0; u += +v[1] || 0; n++; }));
-  return { s, u, days: n };
+  let s = 0, u = 0, o = 0, n = 0;
+  brands.forEach(b => Object.entries((sdDays || {})[b] || {}).forEach(([day, v]) => { if (day < from || day > to) return; s += +v[0] || 0; u += +v[1] || 0; o += +v[2] || 0; n++; }));
+  return { s, u, o, days: n };
 }
 function vinsHeadline(ctx, sdDays) {
   const { w, brands } = ctx;
   const split = vinsRows(ctx.D, Object.assign({}, ctx, { mask: vinsMask(ctx.D, { brand: ctx.S.brand }) }), () => 'ALL')[0] || { s: 0, u: 0, sP: 0, uP: 0 };
-  const want = brands.length * w.nDays;
+  const want = brands.length * w.nDays, c = w.cmpSpan || {};
   const now = sdDays ? vinsSdSum(sdDays, brands, w.days[0], w.days[1]) : null;
-  const was = sdDays && w.prev >= 0 ? vinsSdSum(sdDays, brands, w.prevDays[0], w.prevDays[1]) : null;
+  let was = null;
+  if (sdDays && c.avg) {
+    // an average: each of its periods' own total, only when every one is complete
+    const each = c.keys.map(k => { const [a, b] = vinsSpan(c.kind, k), t = vinsSdSum(sdDays, brands, a, b); return t.days >= brands.length * plrDays(a, b) ? t : null; });
+    if (each.every(Boolean)) was = { s: each.reduce((t, x) => t + x.s, 0) / each.length, u: each.reduce((t, x) => t + x.u, 0) / each.length, days: want };
+  } else if (sdDays && w.prevDays && (w.cmpOk || w.gran === 'custom' || w.gran === 'range')) {
+    // a custom range's comparison may be older than the per-product figures: Sales Dashboard still has its days, so the total is compared
+    was = vinsSdSum(sdDays, brands, w.prevDays[0], w.prevDays[1]);
+    // Week, Month and Quarter: the comparison needs as many days as the window (the page's own rule); the others: all of its own days
+    if (w.gran === 'range') {
+      // the same basis as the products: at a daily rate the comparison counts for as many days as the range
+      const own = plrDays(w.prevDays[0], w.prevDays[1]), k = w.rate ? w.nDays / own : 1;
+      was = was.days >= brands.length * own && (w.rate || own === w.nDays || w.cmpOk) ? { s: was.s * k, u: was.u * k, o: was.o * k, days: want } : null;
+    } else if ((w.gran === 'ytd' || w.gran === 'custom') && was.days >= brands.length * plrDays(w.prevDays[0], w.prevDays[1])) was.days = Math.max(was.days, want);
+  }
   const full = x => !!x && x.days >= want;
   const sales = full(now) ? now.s : null, units = full(now) ? now.u : null;
   const gap = sales == null ? null : sales - split.s;
   return {
-    sales, units, salesP: full(was) ? was.s : null, unitsP: full(was) ? was.u : null, split: split.s, splitU: split.u,
+    sales, units, orders: full(now) ? now.o : null, ordersP: full(was) ? was.o : null, salesP: full(was) ? was.s : null, unitsP: full(was) ? was.u : null, split: split.s, splitU: split.u,
     splitP: split.sP, gap, gapPct: sales ? gap / sales : null, ok: sales != null && Math.abs(gap / (sales || 1)) < VINS_CFG.gapOk,
     sd: !!sdDays, missing: sdDays && now && now.days < want ? want - now.days : 0,
   };
@@ -425,7 +526,7 @@ const VINS_SEV = { crit: 0, high: 1, med: 2, low: 3 };
 const VINS_KIND_ORDER = ['restock', 'cap', 'waste', 'shrink', 'dead', 'grow', 'size'];
 const vinsName = it => [it.color, it.sub, it.size].filter(x => x && x !== 'Unknown').join(' ') || it.asin;
 function vinsCards(D, S) {
-  const ctxB = vinsCtx(D, { brand: S.brand, gran: S.gran, cmp: S.cmp });   // the brand only: a card never hides itself
+  const ctxB = vinsCtx(D, { brand: S.brand, gran: S.gran, cmp: S.cmp, from: S.from, to: S.to, pick: S.pick, rate: S.rate, X: S.X });   // the brand only: a card never hides itself
   const out = [], bMask = vinsMask(D, { brand: S.brand }), both = S.brand === 'ALL' && D.brands.length > 1;
   const bn = it => (both ? ' (' + VINS_BRAND[it.b] + ')' : '');
   /* --- stock now (the same whatever the window) --- */
@@ -472,9 +573,9 @@ function vinsCards(D, S) {
   }
   /* --- the window: colours (ad money, growing, shrinking) --- */
   const w = ctxB.w;
-  if (ctxB.G && !w.why) {
+  if (ctxB.G) {
     const scale = w.nDays / 30, cs = vinsRows(D, ctxB, it => it.color).filter(r => r.key !== 'Unknown');
-    if (ctxB.K.ad[w.last]) {
+    if (ctxB.adOk) {
       const wa = cs.filter(r => vinsOk(r.spshare) && vinsOk(r.share) && r.spshare >= VINS_CFG.wasteRatio * r.share && r.spshare - r.share >= VINS_CFG.wastePts && (r.sp || 0) >= VINS_CFG.wasteMinSpend30 * scale)
         .sort((a, b) => (b.spshare - b.share) - (a.spshare - a.share));
       if (wa.length) {
@@ -485,20 +586,20 @@ function vinsCards(D, S) {
           focus: { tab: 'colours', color: t.key } });
       }
     }
-    if (w.prev >= 0) {
-      const min = VINS_CFG.moveMinSales30 * scale, word = vinsCmpWord(w);
+    if (w.cmpOk) {
+      const min = VINS_CFG.moveMinSales30 * scale, word = vinsCmpWord(w), at = w.gran === 'range' && w.rate ? ' at ' + w.prevShort + '\'s daily rate' : '';
       const up = cs.filter(r => vinsOk(r.ch) && r.ch >= VINS_CFG.movePct && r.s >= min && r.sP > 0).sort((a, b) => b.d - a.d);
       const dn = cs.filter(r => vinsOk(r.ch) && r.ch <= -VINS_CFG.movePct && r.sP >= min).sort((a, b) => a.d - b.d);
       if (dn.length) {
         const t = dn[0];
         out.push({ kind: 'shrink', sev: 'med', label: 'Shrinking', head: t.key, num: vinsChg(t.ch) + ' ' + word + ' (' + vinsMoney(-t.d) + ' less)',
-          text: t.key + ' sales ' + vinsChg(t.ch) + ' ' + word + ': ' + vinsMoney(t.s) + ' in ' + w.label + ' against ' + vinsMoney(t.sP),
+          text: t.key + ' sales ' + vinsChg(t.ch) + ' ' + word + ': ' + vinsMoney(t.s) + ' in ' + w.label + ' against ' + vinsMoney(t.sP) + at,
           items: dn.map(x => ({ name: x.key, text: vinsChg(x.ch) + ' · ' + vinsMoney(x.s) + ' against ' + vinsMoney(x.sP) })), focus: { tab: 'colours', color: t.key } });
       }
       if (up.length) {
         const t = up[0];
         out.push({ kind: 'grow', sev: 'low', label: 'Growing', head: t.key, num: vinsChg(t.ch) + ' ' + word + ' (' + vinsMoney(t.d) + ' more)',
-          text: t.key + ' sales ' + vinsChg(t.ch) + ' ' + word + ': ' + vinsMoney(t.s) + ' in ' + w.label + ' against ' + vinsMoney(t.sP),
+          text: t.key + ' sales ' + vinsChg(t.ch) + ' ' + word + ': ' + vinsMoney(t.s) + ' in ' + w.label + ' against ' + vinsMoney(t.sP) + at,
           items: up.map(x => ({ name: x.key, text: vinsChg(x.ch) + ' · ' + vinsMoney(x.s) + ' against ' + vinsMoney(x.sP) })), focus: { tab: 'colours', color: t.key } });
       }
     }
@@ -564,12 +665,15 @@ function vinsSizeGaps(D, S) {
 function vinsChecks(D, ctx) {
   const out = [], G = ctx && ctx.G;
   if (!G) return out;
-  const f = G.f, p0 = ctx.w.last;
+  const f = G.f;
   let s = 0, noA = 0, noC = 0, noS = 0, noK = 0, adRows = 0, adOver = 0;
+  ctx.now.by.forEach((c, i) => {
+    if (!ctx.mask[i]) return;
+    const it = D.items[i], v = c[1];
+    s += v; if (it.noAsin) noA += v; if (it.color === 'Unknown') noC += v; if (it.size === 'Unknown') noS += v; if (it.cat === 'Unknown') noK += v;
+  });
   for (let r = 0; r < f.n; r++) {
     if (!ctx.mask[f.i[r]]) continue;
-    const it = D.items[f.i[r]], v = f.s[r];
-    if (f.p[r] === p0) { s += v; if (it.noAsin) noA += v; if (it.color === 'Unknown') noC += v; if (it.size === 'Unknown') noS += v; if (it.cat === 'Unknown') noK += v; }
     if (f.ao[r] > 0) { adRows++; if (f.ao[r] > f.u[r]) adOver++; }
   }
   const sh = x => vinsPct(x / (s || 1));
@@ -579,8 +683,7 @@ function vinsChecks(D, ctx) {
   out.push({ ok: noK / (s || 1) < 0.01, t: 'Every sale has a category', d: noK ? sh(noK) + ' of sales have no category (worked out from the sub-category; a new one goes in VINS_SUBMAP).' : 'Yes.' });
   out.push({ ok: adOver / (adRows || 1) < 0.05, t: 'Ad orders no higher than units', d: vinsInt(adOver) + ' of ' + vinsInt(adRows) + ' product-periods show more ad orders than units (partly expected: an ad is credited with other products bought after the click).' });
   const nAd = ctx.K.ad.reduce((a, x) => a + x, 0);
-  out.push({ ok: !!ctx.K.ad[p0], t: 'Ad figures for the window', d: ctx.K.ad[p0] ? 'Yes: ' + nAd + ' of ' + G.keys.length + ' ' + G.gran + 's have them (Sponsored Products only).'
-    : 'None for ' + ctx.w.label + (G.gran === 'week' ? ': the weekly ad figures cover about 13 weeks.' : ': Amazon keeps about 95 days of ad reports, so older months have none.') });
+  out.push({ ok: ctx.adOk, t: 'Ad figures for the window', d: ctx.adOk ? 'Yes: ' + nAd + ' of ' + G.keys.length + ' ' + G.gran + 's have them (Sponsored Products only).' : ctx.adWhy });
   out.push({ ok: D.hasStock, t: 'Stock figures', d: D.hasStock ? vinsInt(D.stock.size) + ' products with stock figures.' : 'Not read: this account cannot read the saved stock, or none is saved yet.' });
   return out;
 }
@@ -609,8 +712,9 @@ function vinsFacts(ctx, head, cards, mix) {
   if (mix && mix.adSpend != null) { t.adSpend = vinsMoney(mix.adSpend); if (vinsOk(mix.tacos)) t.tacos = vinsPct(mix.tacos); if (vinsOk(mix.acos)) t.acos = vinsPct(mix.acos); }
   const findings = cards.map(c => c.text).concat((mix && mix.lines) || []).slice(0, 14);
   return {
-    brand: S.brand === 'ALL' ? 'Ridhi + CPC' : VINS_BRAND[S.brand], period: S.gran, window: (w.label + ' vs ' + w.prevLabel).slice(0, 80),
-    compare: S.cmp === 'yoy' ? 'same period last year' : 'previous period', totals: t, findings,
+    brand: S.brand === 'ALL' ? 'Ridhi + CPC' : VINS_BRAND[S.brand], period: { ytd: 'year to date', custom: 'custom range', range: 'custom range' }[S.gran] || S.gran,
+    window: (w.label + (w.cmpOk ? ' vs ' + w.prevLabel : '')).slice(0, 80),
+    compare: !w.cmpOk && !(head && head.salesP != null) ? 'no comparison' : { yoy: 'same period last year', avg6: '6-period average' }[S.cmp] || 'previous period', totals: t, findings,
   };
 }
 // The numbers in a text — "$9,400", "12.3%", "60x90" → 9400, 12.3, 60, 90 (the backend's saiNums_, the same rule)
