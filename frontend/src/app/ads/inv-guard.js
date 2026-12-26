@@ -971,7 +971,7 @@ function igCardsHtml(M, now, first) {
       + sub('nospend', ' ig-nospend', v.nospend, 'with no ad spend in 7 days <span class="sta-dash">— No recent spend: pausing saves nothing now · show</span>')
       + sub('idle', '', v.idle, `${v.block ? 'waiting for the fix above' : 'with nothing to change'} <span class="sta-dash">— show</span>`)
       + sub('off', '', v.off, 'postponed or removed <span class="sta-dash">— show, to undo</span>');
-    return `<div class="card sta-tcard ig-card ig-k-${k}${open || !any ? '' : ' is-shut'}" data-igcard="${k}">${head}${banner}${body ? `<div class="ig-body">${body}</div>` : ''}</div>`;
+    return `<div class="card sta-tcard ig-card ig-k-${k}${open || !any ? '' : ' is-shut'}${open && all.length ? ' has-bar' : ''}" data-igcard="${k}">${head}${banner}${body ? `<div class="ig-body">${body}</div>` : ''}</div>`;
   }).join('');
 }
 // The filter row: what to show (with counts), ads, cover, selling, actionable only, deal soon, sort.
@@ -1067,9 +1067,9 @@ function igActBar() {
   const list = IG.brand === 'ALL' ? [] : igTicked(), el = $('igSel'), left = staApplySteps().filter(s => !s.ok);
   el.classList.toggle('hide', !(IG.touched && list.length) && !IG.msg);
   el.innerHTML = `<span><b>${staInt(list.length)} ticked</b> <small>in what the filters show</small></span>${IG.msg ? `<span class="rbq-why">${staEsc(IG.msg)}</span><button type="button" class="sta-linkbtn" data-igmsgx="1">OK</button>` : ''}`
-    + `<button type="button" data-igact="apply"${list.length && !left.length ? '' : ' disabled'} title="${staEsc(left.length ? 'Locked — waiting for: ' + left.map(s => s.t + ' (' + s.who + ')').join('; ') : 'Dry run first, then for real, with an undo')}">Apply…</button>`
+    + `<button type="button" data-igact="apply"${list.length && !left.length ? '' : ' disabled'} title="${staEsc(left.length ? 'Locked — waiting for: ' + left.map(s => s.t + ' (' + s.who + ')').join('; ') : 'Dry run first, then for real, with an undo')}">${left.length ? '🔒 ' : ''}Apply…</button>`
     + `<button type="button" class="ghost" data-igact="review"${list.length ? '' : ' disabled'}>Send to review</button><button type="button" class="ghost" data-igact="bulk"${list.length ? '' : ' disabled'}>Download bulk file</button>`
-    + (left.length ? `<small class="ig-locked">Apply locked: ${left.map(s => staEsc(s.s)).join(', ')}</small>` : '');
+    + (left.length ? `<small class="ig-locked">${adsKit(() => pkLockWhy(left))}<span class="pk-lsteps"> Apply locked: ${left.map(s => staEsc(s.s)).join(', ')}</span></small>` : '');
 }
 // The confirm dialog: every change listed, the stock's age for any pause, the dry run first.
 function igConfirmOpen(only) {

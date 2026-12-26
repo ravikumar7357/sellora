@@ -561,9 +561,10 @@ while the backend is asked again, so the dot stays grey until those answers are 
 - **One row of filters** on every page down to a 1,100 px window: Saved views, Review list and Data notes are in the ⋯ menu, which
   wears the number of changes waiting in the review list. On Product Performance the view (Range report / Columns by date) and the
   parent are in Filters. The chip of the date window is gone when it is the only one: the row of dates shows it.
-- **A locked "Apply to Amazon" is not shown**, nor the line on what it waits for (the ⓘ says it). The CSS asks for the page's own
-  lock (`.pk-locked`, `.ig-locked`, `.dp-locked`, a disabled button's reason), so the buttons are back by themselves the day
-  `config/adsApply` switches Apply on: nothing has to be undone.
+- **A locked "Apply to Amazon" shows in its place, shut, with its lock** (since 26 Dec 2026: "you can lock it, but dont hide it"; from 22 Dec
+  until then it was hidden). Why stands beside it in a few plain words (`pkLockWhy` in `core/page-kit.js`): Sellora can't change ads at Amazon
+  yet, or only this account may not. What it waits for, step by step, is behind the ⓘ and in the line's tip. The lock is the page's own
+  (`staApplySteps`): the buttons open by themselves the day `config/adsApply` switches Apply on, nothing has to be undone.
 
 - **A pinned table header stays under the bar** when what stands above the table changes height with no scroll (a message goes, a
   box gets a second line, the top bar gets compact): the layout asks the grid to place it again (`gridPins`; `pin` in the build's
@@ -571,6 +572,11 @@ while the backend is asked again, so the dot stays grey until those answers are 
   pass, so nothing above a table changes its height twice (the boxes keep the room of their longest line, `--sx-q`).
 
 `tests/sellora-ads-clean-chrome-test.js` opens every page and checks all three.
+
+**The details panel (26 Dec 2026)** (`#pkDrawer`, core/page-kit.js) stands over the page's top bar on the Advertising pages, so its name, its line
+and its Close button are always in view; on a computer it ends where the left menu begins. A phone's left menu, the box that confirms an Apply and
+the message line still open over it (the z-index numbers: `runtime/ppc-layout.css` 1.). `tests/sellora-ads-details-panel-chrome-test.js` looks up what
+lies over each of them at four window sizes, and checks that Apply shows shut wherever a page has it.
 
 **Everyday names (23 Dec 2026, PR 11 of the Advertising plan):** the pages use the names of the photo Vishesh gave, and plain date words.
 

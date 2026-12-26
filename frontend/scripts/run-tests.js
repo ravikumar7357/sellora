@@ -62,6 +62,7 @@ const SECONDS = {
   'sellora-later-chrome-test.js': 80, 'sellora-later-test.js': 5, 'sellora-login-chrome-test.js': 45, 'sellora-ads-no-unit-costs-chrome-test.js': 150,
   'create-print-method-test.js': 28, 'image-errors-test.js': 28, 'listing-feed-test.js': 27, 'sellora-grid-chrome-test.js': 27,
   'create-sku-seq-test.js': 24, 'sellora-dashboard-chrome-test.js': 22, 'sellora-grid-paging-chrome-test.js': 19,
+  'sellora-ads-details-panel-chrome-test.js': 110,
   'create-template-words-test.js': 18, 'sellora-page-fixes-chrome-test.js': 17, 'sellora-target-acos-chrome-test.js': 14,
   'sellora-ads-speed-chrome-test.js': 60, 'sellora-ads-big-account-chrome-test.js': 50, 'ads-blocked-words-test.js': 3, 'sellora-ads-products-chrome-test.js': 60, 'sellora-campaigns-chrome-test.js': 14, 'sellora-budgets-chrome-test.js': 60, 'sellora-ads-figures-chrome-test.js': 14, 'smooth-test.js': 13, 'create-hand-edits-test.js': 12, 'create-sku-size-test.js': 12,
   'create-copyfrom-test.js': 11, 'create-family-parent-test.js': 11, 'create-row-text-test.js': 10, 'create-sku-auto-test.js': 9,
