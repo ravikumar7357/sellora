@@ -1213,8 +1213,7 @@ $('ngFoot').addEventListener('click', e => {
   $('ngTable').closest('.sta-wrap').scrollTop = 0;
 });
 $('ngSelAdd').addEventListener('click', async () => {
-  const added = [], skipped = [], dayUsed = {};
-  $('ngSelAdd').disabled = true;
+  const added = [], skipped = [], dayUsed = {}, saved = staSaving($('ngSelAdd'));
   await staSellsIn();
   for (const k of [...NGS.sel.keys()]) {
     const g = ngOf(k);   // the pattern as the model has it now (a change rebuilds it)
@@ -1225,7 +1224,7 @@ $('ngSelAdd').addEventListener('click', async () => {
   }
   NGS.sel.clear();
   STM = null;
-  $('ngSelAdd').disabled = false;
+  saved();
   const tail = skipped.length ? ` · left out ${skipped.length}: ${staEsc(skipped.slice(0, 4).join(', '))}${skipped.length > 4 ? '…' : ''}` : '';
   if (added.length) { STA_JUST = { ids: added.map(x => x.id), t: Date.now() }; NG_NOTE = { t: Date.now(), text: `Added ${added.length} change${added.length === 1 ? '' : 's'} to the review list${tail}.` }; }
   else NG_NOTE = { t: Date.now(), text: `Nothing added${tail}.` };

@@ -54,7 +54,8 @@ function build(o) {
   const doneWeeks = WEEKS.filter(w => add(w, 6) <= YEST);
   const CACHE = {
     weekly: { at: NOW, check: { bad: [] }, rows: byB(k => Object.fromEntries(WEEKS.filter(w => w <= YEST).map(w => [w, sumDays(k, w, add(w, 6))]))) },
-    adsAsin: { at: NOW, d: byB(k => (k.ad ? Object.fromEntries(doneWeeks.slice(-13).map(w => [w, adOf(k, sumDays(k, w, add(w, 6))[1])])) : null)) },
+    // ads: in the last week every 10th parent (from the 2nd) spent 15% more, every 10th (from the 4th) half (the Week by week tints)
+    adsAsin: { at: NOW, d: byB(k => (k.ad ? Object.fromEntries(doneWeeks.slice(-13).map(w => { const a = adOf(k, sumDays(k, w, add(w, 6))[1]), f = w !== LAST ? 1 : k.pi % 10 === 1 ? 1.15 : k.pi % 10 === 3 ? 0.5 : 1; a[2] = Math.round(a[2] * f * 100) / 100; return [w, a]; })) : null)) },
     // sessions: every 6th parent (from the 4th) lost 70% of its traffic in the last complete week (Traffic drop)
     sessions: { at: NOW, d: byB(k => Object.fromEntries(doneWeeks.map(w => { const f = w === LAST && k.pi % 6 === 3 ? 0.3 : 1; return [w, [Math.round(k.u * 7 * 12 * f), Math.round(k.u * 7 * 18 * f), 90]]; }))) },
     dailyAsin: { at: NOW, from: add(YEST, -44), d: byB(k => Object.fromEntries(DAYS.slice(-45).map(d => [d, dayFig(k, d)]))) },

@@ -9,8 +9,8 @@
  *                          Errors: "<SP|CPC> credentials missing in Script Properties." · "LWA token failed: <answer>"
  *   sp_(brand, path, method, payload)       the raw call: JSON in, JSON out; status ≥ 300 throws
  *                                           "SP-API <code> on <path> :: <answer>"
- *   spRetry_(…)            sp_ again after 1.5 s, 3 s, 4.5 s, 6 s when the error says 429 or quota; then a last try
- *   limgSp_(…)             { code, body } — never throws on a status; a 429 is asked again 3 times (1.5 s × try)
+ *   spRetry_(…)            sp_, tried again when Amazon is busy or does not answer: 4 tries in all (try-again.ts, the one rule)
+ *   limgSp_(…)             { code, body } — never throws on a status; tried again by the same rule
  *
  * EVERY CALL passes guardAmazonWrite first: a call that changes Amazon is refused unless AMAZON_WRITES = 1 (writes.ts).
  * EVERY CALL PASSES THE LIMITER (gateway.ts SpApiLimiter, the setting AMAZON_LIMITER = off | measure | on; not set = measure):
@@ -22,10 +22,11 @@
 import type { Config } from '../config/env.ts';
 import { NotPortedError } from '../lib/errors.ts';
 import { ScriptCache } from '../gas/script-cache.ts';
-import { urlFetch, retryOn429, type FetchLike, type HttpResponse } from '../gas/url-fetch.ts';
+import { urlFetch, type FetchLike, type HttpResponse } from '../gas/url-fetch.ts';
 import { AmazonCalls, whoAsked } from './calls.ts';
 import { SpApiGateway, SpApiLimiter } from './gateway.ts';
 import { spOperationOf } from './operations.ts';
+import { markLost, tryAgain } from './try-again.ts';
 import { guardAmazonWrite, type WriteGuardLog } from './writes.ts';
 import { LWA_URL, SP_HOSTS, type Brand, type SpApiRequest, type SpApiResponse, type SpApiTransport } from './types.ts';
 
@@ -40,6 +41,8 @@ export interface SpApiDeps {
   cache?: ScriptCache;
   log?: WriteGuardLog;
   sleep?: (ms: number) => Promise<void>;
+  /** 0 ≤ n < 1: the chance in the waits between tries. Not given = Math.random. */
+  random?: () => number;
   /** Where each call is noted (services.amazonCalls). Not given = nothing is noted. */
   calls?: AmazonCalls;
 }
@@ -53,6 +56,7 @@ export class SpApi {
   private readonly cache: ScriptCache;
   private readonly log: WriteGuardLog | undefined;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly random: () => number;
   private readonly calls: AmazonCalls;
   private readonly limiter: SpApiLimiter;
 
@@ -62,6 +66,7 @@ export class SpApi {
     this.cache = deps.cache ?? new ScriptCache();
     this.log = deps.log;
     this.sleep = deps.sleep ?? (ms => new Promise(r => setTimeout(r, ms)));
+    this.random = deps.random ?? Math.random;
     this.calls = deps.calls ?? new AmazonCalls({ store: null });
     this.limiter = new SpApiLimiter({ mode: deps.config.AMAZON_LIMITER, ...(deps.log ? { log: deps.log } : {}) });
   }
@@ -95,36 +100,36 @@ export class SpApi {
     const token = await this.getToken_(brand);
     const operation = spOperationOf(method, path), turn = this.limiter.take(brand, operation, whoAsked());
     const waitMs = turn instanceof Promise ? await turn : turn;
-    return this.calls.watch({ api: 'SP-API', brand, method, path, payload, operation, tryNo, ...(waitMs === undefined ? {} : { waitMs }) }, () => urlFetch(this.spHost_(brand) + path, {
+    return markLost(this.calls.watch({ api: 'SP-API', brand, method, path, payload, operation, tryNo, ...(waitMs === undefined ? {} : { waitMs }) }, () => urlFetch(this.spHost_(brand) + path, {
       method, muteHttpExceptions: true, headers: { 'x-amz-access-token': token }, contentType: 'application/json',
       ...(payload ? { payload: JSON.stringify(payload) } : {}),
-    }, this.doFetch));
+    }, this.doFetch)));
+  }
+
+  /** fetchRaw, tried again by the one rule (try-again.ts); each try is noted with its number. */
+  private fetchAgain(brand: Brand, path: string, method: string, payload: unknown): Promise<HttpResponse> {
+    return tryAgain(tryNo => this.fetchRaw(brand, path, method, payload, tryNo), { sleep: this.sleep, random: this.random, now: Date.now });
   }
 
   /** SpApi.gs sp_. */
-  async sp_<T = unknown>(brand: Brand, path: string, method = 'get', payload?: unknown, tryNo = 1): Promise<T> {
-    const resp = await this.fetchRaw(brand, path, method, payload, tryNo);
+  async sp_<T = unknown>(brand: Brand, path: string, method = 'get', payload?: unknown): Promise<T> {
+    return this.jsonOf<T>(await this.fetchRaw(brand, path, method, payload), path);
+  }
+
+  private jsonOf<T>(resp: HttpResponse, path: string): T {
     const text = resp.getContentText();
     if (resp.getResponseCode() >= 300) throw new Error('SP-API ' + resp.getResponseCode() + ' on ' + path + ' :: ' + text);
     return (text ? JSON.parse(text) : {}) as T;
   }
 
-  /** SpApi.gs spRetry_. */
+  /** SpApi.gs spRetry_: sp_ with the tries. */
   async spRetry_<T = unknown>(brand: Brand, path: string, method = 'get', payload?: unknown): Promise<T> {
-    for (let a = 0; a < 4; a++) {
-      try { return await this.sp_<T>(brand, path, method, payload, a + 1); } catch (e) {
-        const m = String((e as Error)?.message ?? '').toLowerCase();
-        if (m.indexOf('429') < 0 && m.indexOf('quota') < 0) throw e;
-        await this.sleep(1500 * (a + 1));
-      }
-    }
-    return this.sp_<T>(brand, path, method, payload, 5);
+    return this.jsonOf<T>(await this.fetchAgain(brand, path, method, payload), path);
   }
 
   /** ListingImages.gs limgSp_: { code, body }; body is the JSON, or { raw: first 500 characters } when it is not JSON. */
   async limgSp_<T = Record<string, unknown>>(brand: Brand, path: string, method = 'get', payload?: unknown): Promise<{ code: number; body: T }> {
-    let tries = 0;
-    const resp = await retryOn429(() => this.fetchRaw(brand, path, method, payload, ++tries), 3, this.sleep);
+    const resp = await this.fetchAgain(brand, path, method, payload);
     const text = resp.getContentText();
     let body: unknown = {};
     try { body = text ? JSON.parse(text) : {}; } catch { body = { raw: text.slice(0, 500) }; }

@@ -140,7 +140,7 @@ test('lmItems_ as the .gs: 429 (after limgSp_\'s own three waits) → next tick;
     const t0 = t.clock.t;
     await t.items(b);
     await t.same();
-    same([t.clock.t - t0, t.xb(b).i, t.xb(b).nL, t.xb(b).ki, t.ost.errors], [250 + 1500 + 3000 + 4500, 20, 1, 0, [ERR(b, 'Amazon asked us to slow down (Listings) — next tick')]]);
+    same([t.clock.t - t0, t.xb(b).i, t.xb(b).nL, t.xb(b).ki, t.ost.errors], [250 + 2000 + 4000 + 8000, 20, 1, 0, [ERR(b, 'Amazon asked us to slow down (Listings) — next tick')]]);
     await t.items(b);
     await t.same();
     same([t.xb(b).i, t.xb(b).ki], [45, 1]);

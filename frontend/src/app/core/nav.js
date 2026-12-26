@@ -150,7 +150,12 @@ var TAB_NOW = '';
 var TAB_HASH = 'off';
 var TAB_OK = () => false;
 // The screen is the part before "?": a page keeps its filters after it (#st?brand=SP&win=7 — page-kit's pkHashSet).
-const tabFromHash = () => { try { return tabOfAddr(decodeURIComponent(String(location.hash || '').slice(1).split('?')[0])); } catch (e) { return ''; } };
+// A page may name its open section after a slash (#vins/colour, 25 Dec 2026: core/page-kit.js pkHashPart reads it): still that screen.
+function navTabOfHash(h) {
+  const t = tabOfAddr(h.split('/')[0]);
+  return TABS.includes(t) ? t : tabOfAddr(h);
+}
+const tabFromHash = () => { try { return navTabOfHash(decodeURIComponent(String(location.hash || '').slice(1).split('?')[0])); } catch (e) { return ''; } };
 // Back / Forward (or a typed #tab): open that screen when this account may see it.
 window.addEventListener('hashchange', () => {
   const t = tabFromHash();
@@ -163,7 +168,7 @@ window.addEventListener('hashchange', () => {
 function navAnchorHash() {
   let h = '';
   try { h = decodeURIComponent(String(location.hash || '').slice(1).split('?')[0]); } catch (e) { h = ''; }
-  return !!h && !TABS.includes(tabOfAddr(h)) && !!document.getElementById(h);
+  return !!h && !TABS.includes(navTabOfHash(h)) && !!document.getElementById(h);
 }
 // Is the menu folded to icons on a wide screen? Then a module's screens open in a floating panel (styles.css, html.sb-mini).
 function navFly() {

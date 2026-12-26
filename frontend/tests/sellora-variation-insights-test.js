@@ -9,11 +9,12 @@ let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); } };
 const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), 'got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want));
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'sales', 'variation-calc.js'), 'utf8');
+// the period and comparison maths is Parent Performance's (plr-calc.js): one shared helper
+const SRC = ['plr-calc.js', 'variation-calc.js'].map(f => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'sales', f), 'utf8')).join('\n');
 const ctx = vm.createContext({ console });
 vm.runInContext(SRC + `;this.V = { VINS_CFG, vinsBuild, vinsWindow, vinsCtx, vinsRows, vinsMask, vinsKnown, vinsVal, vinsGroup, vinsCards, vinsSizeGaps,
   vinsHeadline, vinsChecks, vinsPoints, vinsFacts, vinsNumsOk, vinsAiCost, vinsCostTxt, vinsColor, vinsFamily, vinsSize, vinsCat, vinsSwatch, vinsLabel,
-  vinsSpan, vinsSunday, vinsMoney, vinsMoneyShort, vinsPct, vinsChg, vinsInt, vinsDaysTxt, vinsStockBy, vinsStale, vinsStaleLine, VINS_OLD_H };`, ctx, { filename: 'variation-calc.js' });
+  vinsSpan, vinsSunday, vinsMoney, vinsPct, vinsChg, vinsInt, vinsDaysTxt, vinsStockBy, vinsStale, vinsStaleLine, VINS_OLD_H };`, ctx, { filename: 'variation-calc.js' });
 const V = ctx.V;
 
 /* ---------------- made-up figures: today is Wednesday 16 Dec 2026 (US Pacific) ---------------- */
@@ -83,8 +84,8 @@ eq('a colour family', [V.vinsFamily('Sage Green'), V.vinsFamily('Navy Blue'), V.
 eq('a size: "60X90" and "60 x 90" are one size', [V.vinsSize('60X90'), V.vinsSize('60 x 90'), V.vinsSize('')], ['60 x 90', '60 x 90', 'Unknown']);
 eq('a category from the sub-category (the table, then a guess)', [V.vinsCat('Square Tablecloth'), V.vinsCat('Embroidery Table Napkins'), V.vinsCat('Fancy table runner'), V.vinsCat('Zzz')], ['Tablecloth', 'Napkins', 'Table Runner', 'Unknown']);
 ok('a swatch for a known colour, else its family\'s', V.vinsSwatch('Sage Green') === '#a3b18a' && /^#/.test(V.vinsSwatch('Zebra Green')));
-eq('numbers as text', [V.vinsMoney(48200.4), V.vinsMoney(-1200), V.vinsMoneyShort(48200), V.vinsPct(0.2213), V.vinsPct(0.0612), V.vinsChg(0.38), V.vinsChg(-0.24), V.vinsChg(0.061), V.vinsInt(1930), V.vinsDaysTxt(12.4), V.vinsDaysTxt(Infinity), V.vinsDaysTxt(null)],
-  ['$48,200', '−$1,200', '$48K', '22%', '6.1%', '+38%', '−24%', '+6.1%', '1,930', '12 days', 'no sales', '—']);
+eq('numbers as text', [V.vinsMoney(48200.4), V.vinsMoney(-1200), V.vinsPct(0.2213), V.vinsPct(0.0612), V.vinsChg(0.38), V.vinsChg(-0.24), V.vinsChg(0.061), V.vinsInt(1930), V.vinsDaysTxt(12.4), V.vinsDaysTxt(Infinity), V.vinsDaysTxt(null)],
+  ['$48,200', '−$1,200', '22%', '6.1%', '+38%', '−24%', '+6.1%', '1,930', '12 days', 'no sales', '—']);
 eq('periods: a week Sunday to Saturday, a month, a quarter', [V.vinsSpan('week', '2026-11-29'), V.vinsSpan('month', '2026-02'), V.vinsSpan('quarter', '2026-Q3')],
   [['2026-11-29', '2026-12-05'], ['2026-02-01', '2026-02-28'], ['2026-07-01', '2026-09-30']]);
 eq('period names', [V.vinsLabel('week', '2026-12-06'), V.vinsLabel('week', '2026-11-29'), V.vinsLabel('month', '2026-11'), V.vinsLabel('quarter', '2026-Q4')], ['Dec 6–12', 'Nov 29–Dec 5', 'Nov 2026', 'Q4 2026']);
@@ -108,7 +109,7 @@ eq('Week vs previous: the last complete week against the one before', [w.key, w.
 w = V.vinsWindow(D, 'week', 'yoy');
 ok('Week vs last year: not possible (26 weeks kept), and it says why', /26 weeks/.test(w.why) && w.prev === -1, w.why);
 w = V.vinsWindow(D, 'month', 'prev');
-ok('Month before the monthly orders are in: "still loading"', /still loading/.test(w.why));
+ok('Month before the monthly orders are in: it says they are being read', /Reading the monthly orders/.test(w.why) && w.loading, w.why);
 
 /* ---------------- each view's numbers ---------------- */
 console.log('the views (week, SP)');
@@ -273,11 +274,11 @@ console.log('== how old the figures are: an orange dot only when a source is out
 }
 
 console.log('== reads only: the screen\'s files never write or save ==');
-const SCREEN = ['variation-calc.js', 'variation-data.js', 'variation-insights.js', 'variation-motion.js'].map(f => [f, fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'sales', f), 'utf8')]);
+const SCREEN = ['variation-calc.js', 'variation-range.js', 'variation-data.js', 'variation-sections.js', 'variation-insights.js', 'variation-motion.js'].map(f => [f, fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'sales', f), 'utf8')]);
 const WRITES = /\b(setDoc|addDoc|updateDoc|deleteDoc|runTransaction|writeBatch|baSave|localStorage\.setItem|sessionStorage\.setItem)\s*\(|\bindexedDB\.open\s*\(/;
 SCREEN.forEach(([f, s]) => ok(f + ': no Firestore write, no saved copy (no setDoc/addDoc/updateDoc/deleteDoc, no local storage)', !WRITES.test(s), (s.match(WRITES) || [])[0]));
 const posts = SCREEN.map(([f, s]) => [f, (s.match(/method:\s*'POST'/g) || []).length]);
-ok('one POST in all four files: the ✨ Ask AI call (variation-data.js)', posts.every(([f, n]) => n === (f === 'variation-data.js' ? 1 : 0)), JSON.stringify(posts));
+ok('one POST in all six files: the ✨ Ask AI call (variation-data.js)', posts.every(([f, n]) => n === (f === 'variation-data.js' ? 1 : 0)), JSON.stringify(posts));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

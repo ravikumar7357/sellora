@@ -668,6 +668,7 @@ async function dPlanSave(clear) {
   D_PLAN_EDIT = null;
   // Whichever view is open, not always the planner — a deal edited from Completed must redraw there.
   renderDealsAny();
+  dMsg('Saving…');
   try {
     await saveDeals(false);
     dMsg('Saved.');
@@ -745,6 +746,7 @@ $('devSave').onclick = async () => {
   }
   D_EVENTS[n] = { start: s, end: e2 };
   renderEvents();
+  $('devMsg').textContent = 'Saving…';
   try {
     await saveDeals(false);
     $('devMsg').textContent = `Saved — ${n} is now ${s} → ${e2}.`;
