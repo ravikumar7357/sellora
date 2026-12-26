@@ -5413,7 +5413,7 @@ async function staFileMake(items, tag, name) {
 }
 // Keep the changes of a file as downloaded. y.no: why one could not be.
 async function staFileKeep(go) {
-  const me = String(ME.email || ''), at = Date.now(), batch = 'f' + at.toString(36), open = new Map(), fresh = [];
+  const me = String(ME.email || ''), at = Date.now(), batch = 'f' + at.toString(36) + Math.random().toString(36).slice(2, 5), open = new Map(), fresh = [];      // (two files can be made in one moment)
   const yes = { status: 'approved', approvedBy: me, approvedAt: at }, sent = b => Object.assign({ status: 'exported', exportedAt: at, exportedBy: me, batch, batchAt: at, batchBy: me }, staBulkKeep(b));
   // the same change: the same rows for the same brand (a new campaign's first day moves on by itself). On the list more than once: the one that got furthest.
   // One that is out stays with the file it first left in: that one has its undo.
@@ -5429,10 +5429,10 @@ async function staFileKeep(go) {
     if (o && !o.had) { y.as = o; continue; }               // twice in this file: one change
     open.set(k, y);
     if (!o) { fresh.push(y); continue; }
-    const x = o.had, ok = ['approved', 'exported'].includes(x.status), was = JSON.stringify(x);
+    const x = o.had, ok = ['approved', 'exported'].includes(x.status);
     if (x.status === 'exported' && !x.hand) y.no = await staRlMove(x, ['exported'], {}, { act: 'downloaded-again', batch: x.batch });
     else y.no = await staRlMove(x, [x.status], Object.assign({}, staHandOff(x), ok ? null : yes, sent(y.b)), { act: 'downloaded' });      // (in one save: approved and downloaded, or neither)
-    if (y.no && ST_RL.where !== 'fs') { Object.keys(x).forEach(f => delete x[f]); Object.assign(x, JSON.parse(was)); }      // (this browser would not store it: shown as it was)
+    y.no = y.no.replace(/^could not save: /, '');
   }
   for (let i = 0; i < fresh.length; i += 150) {
     const part = fresh.slice(i, i + 150), its = part.map(y => {

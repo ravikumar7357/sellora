@@ -22,7 +22,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
   console.log('== PANEL: "Add to bulk file" in Search Term Analysis\'s details ==');
   {
     const NAMES = ['ST', 'STS', 'STA_SET_DEF', 'staModel', 'renderSt', 'staDrOpen', 'staBulkRow', 'staXlsx', 'STA_BULK_COLS', 'PK_REC', 'pkRun', 'pkDrawerIsOpen', 'pkActionsHtml',
-      'setView: (v, s) => { ST_VIEW = v; ST_SUB = s || ST_SUB; }', 'getLast: () => ST_LAST'];
+      'setView: (v, s) => { ST_VIEW = v; ST_SUB = s || ST_SUB; }', 'staFileNow', 'getLast: () => ST_LAST'];
     // sheets: each file as it is written; refuse: a save that the store turns away; gate: a save that waits
     const mk = o => {
       const W = { sheets: [], names: [], refuse: false, gate: null }, docs = {};
@@ -63,29 +63,28 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
 
     const P = mk(), pid = P.C.staDrOpen(P.row.key);
     let go; P.gate = new Promise(r => { go = r; });
-    const a = P.C.pkRun(pid, 'bulk'), b = P.C.pkRun(pid, 'bulk');
+    const btn = { innerHTML: 'Add to bulk file', textContent: 'Add to bulk file', disabled: false }, a = P.C.pkRun(pid, 'bulk', btn), b = P.C.pkRun(pid, 'bulk'), c = P.C.pkRun(pid, 'review');
     await settle();
-    ok('while it is being saved it says so', /^Saving…/.test(P.said()), P.said());
+    ok('while it is being saved its button says so, and is off', btn.textContent === 'Saving…' && btn.disabled === true, btn);
     go();
-    await Promise.all([a, b]);
-    ok('two quick presses: one file, one change', P.sheets.length === 1 && P.items().length === 1, [P.sheets.length, P.items().length]);
+    await Promise.all([a, b, c]);
+    ok('…then it is itself again', btn.innerHTML === 'Add to bulk file' && btn.disabled === false, btn);
+    ok('two quick presses, and "Send to review" in between: one file, one change', P.sheets.length === 1 && P.items().length === 1, [P.sheets.length, P.items().length]);
 
-    // two changes in one panel, one of them taken off by hand; and two presses for different changes while the first is still being saved
+    // two changes in one panel, one of them taken off by hand
     const T = mk(), tid = T.C.staDrOpen(T.row.key), own = () => T.C.PK_REC[tid].own;
     own().push(Object.assign({}, own()[0], { on: false, item: Object.assign({}, own()[0].item, { term: 'another word', key: own()[0].item.key + 'x' }) }));
     T.refuse = true;
     await T.C.pkRun(tid, 'bulk');
     ok('a save that fails leaves the ticks as the person set them', own().map(c => !!c.on).join() === 'true,false', own().map(c => c.on));
+    // two files for different changes while the first is still being saved (from a panel and from the page behind it)
     T.refuse = false;
     T.gate = new Promise(r => { go = r; });
-    const one = T.C.pkRun(tid, 'bulk');
-    await settle();
-    own().forEach(c => { c.on = !c.on; });
-    const two = T.C.pkRun(tid, 'bulk');
+    const both = own().map(c => T.C.staFileNow([c.item], 'x'));
     await settle();
     go();
-    await Promise.all([one, two]);
-    ok('a press for another change meanwhile: a file of its own, and both are kept', T.sheets.length === 2 && /plastic table runner/.test(T.sheets[0]) && !/another word/.test(T.sheets[0]) && /another word/.test(T.sheets[1]) && !/plastic table runner/.test(T.sheets[1])
+    await Promise.all(both);
+    ok('a file asked for meanwhile, for another change: a file of its own, and both are kept', T.sheets.length === 2 && /plastic table runner/.test(T.sheets[0]) && !/another word/.test(T.sheets[0]) && /another word/.test(T.sheets[1]) && !/plastic table runner/.test(T.sheets[1])
       && T.items().map(x => x.term).sort().join() === 'another word,plastic table runner' && new Set(T.items().map(x => x.batch)).size === 2, [T.sheets.length, T.items().map(x => [x.term, x.batch])]);
 
     const N = mk({ me: { email: 'it@example.com' } }), nid = N.C.staDrOpen(N.row.key), run = N.C.pkRun(nid, 'bulk');
@@ -172,6 +171,12 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     const sent = W.J(`PK.acts['dr:ig:${P}'].list().map(c => c.item.key)`);
     await W.run(`pkRun('dr:ig:${P}', 'bulk')`);
     ok('sent from its panel: the page does not tick it any more, though a person had', sent.includes('stk:enable-cp:CPZ') && W.docs.w1.status === 'exported' && on().every(r => !r[1] && r[2] === 'Already in the review list'), [sent, W.docs.w1.status, on()]);
+    // what the person set in the panel stays: an action chosen for an ad, a change unticked; only what went out is unticked, and says so
+    W.run(`ST_RL.items = []; IG.ticks = {}; IG_M = null; renderInvGuard(); igDrawerOpen('${P}'); (l => { l[0].pick = 'pause-cp'; l[0].on = true; l[1].on = false; })(PK.where['dr:ig:${P}'].filter(r => r.cid === 'CPZ'));`);
+    await W.run(`pkRun('dr:ig:${P}', 'bulk')`);
+    same('after a button the panel keeps what was chosen in it', W.J(`PK.where['dr:ig:${P}'].filter(r => r.cid === 'CPZ').map(r => [r.pick || '', r.on, r.act.note])`), [['pause-cp', false, 'Already in the review list'], ['', false, W.J(`PK.where['dr:ig:${P}'].filter(r => r.cid === 'CPZ')[1].act.note`)]]);
+    W.run(`ST_RL.items.forEach(x => { x.status = 'removed'; }); IG_M = null; renderInvGuard(); PK.acts['dr:ig:${P}'].done('undo');`);
+    same('…and the change can go again once it was taken back', W.J(`PK.where['dr:ig:${P}'].filter(r => r.cid === 'CPZ').map(r => [r.pick || '', r.on == null ? 'ticked' : r.on])`), [['pause-cp', 'ticked'], ['', false]]);
     // opened from the review list: closing the panel goes back there, also after a button
     W.run(`__back = 0; igDrawerOpen('${P}'); { const d = PK.dr, prev = d.o.onClose; d.o.onClose = () => { prev(); __back++; }; } PK.acts['dr:ig:${P}'].done('bulk'); pkDrawerClose();`);
     ok('closing it still goes back to where it was opened', W.run('__back') === 1);
@@ -259,7 +264,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     ok('…the browser would not store it: no file, and nothing shown as if it were kept', no === 'Not downloaded: this browser would not store it.' && W.J('FILES').length === 0 && W.run('ST_RL.items.length') === 0, [no, W.J('ST_RL.items')]);
     W.run(`ST_RL.items = [Object.assign(igItem('SP', __l[0].r, __l[0].p, __l[0].card, 'review'), { id: 'w' })];`);
     const no2 = await W.run('igBulk(__l.slice(0, 1))');
-    ok('…nor one that waited there: it waits still', /^Not downloaded: could not save/.test(no2) && W.J('FILES').length === 0 && W.J('ST_RL.items.map(x => [x.id, x.status, x.batch || 0, x.trail.length])').join() === 'w,review,0,1', [no2, W.J('ST_RL.items')]);
+    ok('…nor one that waited there: it waits still', no2 === 'Not downloaded: this browser would not store it.' && W.J('FILES').length === 0 && W.J('ST_RL.items.map(x => [x.id, x.status, x.batch || 0, x.trail.length])').join() === 'w,review,0,1', [no2, W.J('ST_RL.items')]);
   }
 
   console.log('\n== SEEN and UNDO: Amazon\'s record, for what Inventory Guard sends ==');

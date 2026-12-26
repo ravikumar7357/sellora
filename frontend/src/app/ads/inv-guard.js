@@ -477,13 +477,20 @@ async function igApply(list, dry) {
 // downloaded (staFileNow, 26 Dec 2026), so those rows are "already in the review list" from then on: a tick made by hand goes too.
 async function igBulk(list) {
   if (IG.demo) return igDemoRefuse('The bulk file');
-  IG.msg = 'Saving…';
-  igActBar();
   // (each change in its own brand's file: with "Both brands" on screen the button above holds both, and each brand's ads are in an account of its own)
   const msg = await staFileNow(list.map(o => igItem(o.b || IG.brand, o.r, o.p, o.card, 'review')), 'stock', x => x.stock.sku || x.cn);
-  IG.msg = '';
   if (!/^Not downloaded/.test(msg)) igTicksOut();
   return msg;
+}
+// "Download bulk file" of the bar, a card or the page: "Saving…" on it until the file comes, one at a time, as "Send to review" (igReview).
+async function igFile(btn, list) {
+  if (IG.saving) return;
+  IG.saving = true;
+  const saved = staSaving(btn);
+  IG.msg = await igBulk(list || igTicked());
+  IG.saving = false;
+  saved();
+  renderInvGuard();
 }
 
 /* ---------- loading: each store through its own page's loader ---------- */
@@ -1157,26 +1164,30 @@ function igConfirmOpen(only) {
 // The details (the page kit's drawer): why, Act (the card's own bid changes + the bar), Where it runs (every campaign × ad group
 // the product is in, its states and the right action for its stock, the window and the last 7 days), Numbers, Product
 // (stock, velocity, cover, 60 days of units), History. A campaign (campaign safety): its ad groups and the products in it.
-function igDrawerOpen(asin) {
+function igDrawerOpen(asin, was) {
   if (!IG_M) return;
   const S = igSources(), b = IG.brand, M = IG_M;
   // Demo data: Where it runs reads the demo's own product ads and campaign record (the caches hold the real account's)
   const src = S.demo ? { pack: (S.ag || {})[b] || null, ent: S.ent(b) } : {};
   // after a button, once the page is drawn again: this panel too, on what is now true (what closing it does stays: back to the review list, when it was opened from there)
+  // was: what the person unticked or chose in it, so that it stays so
+  const id = 'dr:ig:' + asin, ad = r => `${r.cid}|${r.ag}|${r.sku}`;
   const reopen = () => {
-    const shut = PK.dr && PK.dr.o.onClose;
+    const shut = PK.dr && PK.dr.o.onClose, own = (PK_REC[id] || {}).own || [];
+    const now = { off: new Set(own.filter(c => !c.on && !c.note).map(c => c.item.key)), rows: new Map((PK.where[id] || []).map(r => [ad(r), { pick: r.pick, on: r.out ? undefined : r.on }])) };
     if (igTicksOut()) { IG_M = null; renderInvGuard(); }
-    igDrawerOpen(asin);
+    igDrawerOpen(asin, now);
     if (shut && PK.dr) PK.dr.o.onClose = shut;
   };
+  const kept = rows => { if (was) rows.forEach(r => Object.assign(r, was.rows.get(ad(r)))); return rows; }, on = (r, tick) => tick && !(was && was.off.has(r.key));
   if (String(asin).startsWith('cp:')) {
     const cid = asin.slice(3), c = M.cards.camp.find(x => x.cid === cid);
     if (!c) return;
     const r = c.rows[0];
     pkRecOpen({ key: 'ig:' + asin, brand: b, reason: 'stock', reopen, title: c.cn, sub: `Campaign · ${staEsc(staBrandName(b))}`, demo: () => IG.demo,
       why: `<p><b>Campaign safety</b> — every product in it is out of stock or paused for stock: ${c.ps.map(p => staEsc(p.skus[0] || p.asin)).join(', ')}.</p>${r.note ? `<p class="pk-rnote">${staEsc(r.note)}</p>` : ''}`,
-      own: c.block ? [] : [Object.assign(igChange({ card: 'camp', r, p: null }), { on: !!r.tick && !r.blocked, note: r.note })],
-      where: Object.assign({ cids: [cid] }, src), win: 'Window (advertised-product report, 30 d)', d7: 'Last 7 days (search terms)', advertised: [cid], winShort: '30 d',
+      own: c.block ? [] : [Object.assign(igChange({ card: 'camp', r, p: null }), { on: on(r, !!r.tick && !r.blocked), note: r.note })],
+      rows: kept(pkWhereRows(Object.assign({ brand: b, cids: [cid] }, src))), where: Object.assign({ cids: [cid] }, src), win: 'Window (advertised-product report, 30 d)', d7: 'Last 7 days (search terms)', advertised: [cid], winShort: '30 d',
       history: pkHistoryHtml(x => x.kind === 'stock' && x.cid === cid, 'No stock change by Sellora on this campaign yet.'), done: () => { IG_M = null; renderInvGuard(); } });
     return;
   }
@@ -1190,14 +1201,14 @@ function igDrawerOpen(asin) {
   const card = p.card ? (IG_CARDS.find(c => c[0] === p.card) || ['', 'Watch'])[1] : 'No card';
   const c = p.card ? (M.cards[p.card] || []).find(x => x.p === p) : null;
   // the card's own bid changes stay the card's proposals (the where rows carry the state changes)
-  const own = c && !c.block ? c.rows.filter(r => r.act === 'bid').map(r => Object.assign(igChange({ card: p.card, r, p }), { on: igOn(r), note: r.note })) : [];
+  const own = c && !c.block ? c.rows.filter(r => r.act === 'bid').map(r => Object.assign(igChange({ card: p.card, r, p }), { on: on(r, igOn(r)), note: r.note })) : [];
   const stock = p.card === 'oos' || p.card === 'low' ? (p.outNow ? 'out' : 'low') : p.card === 'back' ? 'back' : '';
   const paused = new Set([...igStockPauses(S, b).values()].map(x => `${x.ag}|${x.stock.sku}`));
   const V = p.win || {}, lo7 = sdShift(S.today, -7), hi7 = sdShift(S.today, -1), x7 = S.days(asin, lo7, hi7) || {};
   const win = `${M.set.win} d · ${staShortDay(V.lo)}–${staShortDay(V.hi)}`;
   // Numbers: Amazon's advertised-product report (Where it runs' rows, added up) and PPC & Organic's daily figures, each with its
   // own dates; on the same dates one block (Numbers = Where it runs), else both, said so (pkWinBlocks)
-  const wspec = Object.assign({ brand: b, asins: [asin], stock: c && c.block ? '' : stock, paused }, src), wrows = pkWhereRows(wspec);
+  const wspec = Object.assign({ brand: b, asins: [asin], stock: c && c.block ? '' : stock, paused }, src), wrows = kept(pkWhereRows(wspec));
   const DAY = 'PPC & Organic\'s daily figures', end = (d, hi) => (d && d < hi ? d : hi);
   const fig = x => pkFigs({ c: x.cl != null ? x.cl : x.clicks, sp: x.spend, s: x.adSales, o: x.adO != null ? x.adO : x.adOrders, u: x.adU != null ? x.adU : null });
   const W = pkWinBlocks((src.pack || pkAgPack(b)) ? wrows : null, pkAgSpan(b, src.pack),
@@ -1274,7 +1285,7 @@ function igWire() {
   $('igLegendBtn').addEventListener('click', () => { $('igLegendBody').innerHTML = igLegendHtml(); $('igLegend').classList.remove('hide'); });
   if ($('igRlBtn')) $('igRlBtn').addEventListener('click', () => staRlOpen('invguard'));   // the review list on Inventory Guard's view
   $('igCsv').addEventListener('click', igCsv);
-  $('igBulkBtn').addEventListener('click', async () => { IG.msg = await igBulk(igTicked()); renderInvGuard(); });
+  $('igBulkBtn').addEventListener('click', () => igFile($('igBulkBtn')));
   pane.addEventListener('click', async e => {
     if (e.target.closest('a.pk-asin,[data-pkcopy]')) return;   // the ASIN opens Amazon, the copy button copies: no drawer
     const mk = e.target.closest('[data-igmark]');
@@ -1293,7 +1304,7 @@ function igWire() {
       const list = d.igdo ? igTicked(d.igk, d.igid) : igTicked(d.igk), what = d.igdo || d.igcdo;
       if (!list.length) return;
       if (what === 'apply') igConfirmOpen(list);
-      else if (what === 'review') await igReview(t, list); else { IG.msg = await igBulk(list); renderInvGuard(); }
+      else if (what === 'review') await igReview(t, list); else await igFile(t, list);
       return;
     }
     if (d.igmore) { IG.shown[d.igmore] = (IG.shown[d.igmore] || IG_PAGE) + IG_PAGE; renderInvGuard(); return; }
@@ -1323,7 +1334,7 @@ function igWire() {
     }
     else if (d.igact === 'apply') igConfirmOpen();
     else if (d.igact === 'review') await igReview(t);
-    else if (d.igact === 'bulk') { IG.msg = await igBulk(igTicked()); renderInvGuard(); }
+    else if (d.igact === 'bulk') await igFile(t);
   });
   pane.addEventListener('change', e => {
     if (igBothRoute(e)) return;
