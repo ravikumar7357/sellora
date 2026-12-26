@@ -193,6 +193,19 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
       const w = await mark(A);
       ok('…nor one that somebody ticked for an earlier day', items(st5).length === 0 && /Nothing was marked: 1 was put on/.test(w), [items(st5), w]);
       ok('…while one changed long ago, or taken back, is free', J(A, `[{ status: 'done', doneAt: Date.now() - 20 * 864e5 }, { status: 'removed' }].map(o => { const it = TDY.dlg.H[0].it; ST_RL.items[0] = Object.assign({}, it, { id: 'other' }, o); return tdyFree([it]).length; })`).join() === '1,1');
+      // (Consolidate can pause a twin whose bid was changed lately: that change was there already when the window worked out its own)
+      ok('…and one that was done before the window worked out its changes stops nothing', J(A, `(() => { const it = TDY.dlg.H[0].it; ST_RL.items[0] = Object.assign({}, it, { id: 'old', status: 'done', doneAt: Date.now() - 2 * 864e5 });
+        const seen = tdyLately(), a = tdyFree([it], seen).length; ST_RL.items.unshift(Object.assign({}, it, { id: 'new', status: 'done', doneAt: Date.now() })); return [a, tdyFree([it], seen).length]; })()`).join() === '1,0');
+    }
+    // the same for the file: the window open, and somebody else is quicker
+    for (const [what, other] of [['ticked it for an earlier day', { status: 'done', hand: 1, said: 1, doneAt: Date.now() - 2 * DAY }], ['put it in the file', { status: 'approved' }]]) {
+      const st6 = clone(STOCK), A = await visit(st6, cache);
+      stubDlg(A);
+      press(A, 'tdyMain', '[data-tdyadd]', { tdyadd: 'lower' }); await settle(80);
+      A.run(`ST_RL.items.unshift(Object.assign({}, TDY.dlg.C.go[0].it, { id: 'other' }, ${JSON.stringify(other)}))`);
+      press(A, 'tdyDlg', '[data-tdyok]'); await settle(200);
+      const w = strip(A.els.tdyDlg.innerHTML);
+      ok(`the bulk file: somebody else ${what} meanwhile, so it is not added too`, items(st6).length === 0 && /Nothing was added: 1 was put on the review list, or marked as done, by somebody meanwhile\./.test(w) && !/0 changes added/.test(w), [items(st6), w]);
     }
     // taken back after another bid was seen, and put back on the list: what Sellora proposed, for the file
     {
@@ -286,7 +299,7 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
   console.log('\n== AFTER: PPC History and the result ==');
   {
     const D = await visit(clone(STOCK)), day = n => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
-    same('its status in an export: not seen until Amazon\'s record shows it', J(D, `[{ status: 'exported', hand: 1, exportedAt: Date.now() }, { status: 'exported', exportedAt: Date.now() }, { status: 'done', hand: 1 }, { status: 'done', hand: 1, said: 1 }].map(ppchStatusWord)`), ['Not seen at Amazon', 'In bulk file', 'Seen at Amazon', 'Seen at Amazon']);
+    same('its status in an export is that of the page: done by hand, then seen or not seen', J(D, `[{ status: 'exported', hand: 1, exportedAt: Date.now() }, { status: 'exported', hand: 1, exportedAt: Date.now() - 5 * 864e5 }, { status: 'exported', exportedAt: Date.now() }, { status: 'done', hand: 1 }, { status: 'done', hand: 1, said: 1 }].map(ppchStatusWord)`), ['Done by hand', 'Not seen at Amazon', 'In bulk file', 'Seen at Amazon', 'Done by hand']);
     same('its steps in words', J(D, `['by-hand', 'not-seen'].map(k => PPCH_VERB[k])`), ['Done by hand in Amazon', 'Not found at Amazon, suggested again']);
     const S = J(D, `ppchSums([{ trail: [], x: { status: 'exported', hand: 1 } }, { trail: [], x: { status: 'exported' } }])`);
     ok('counted apart from the files', S.exported === 1 && S.hand === 1 && S.waiting === 2, S);
