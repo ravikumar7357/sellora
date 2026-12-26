@@ -122,6 +122,14 @@ let H = null;
   const when = await txt('#panePpcn .px-when');
   ok('…over them the dates in words and what they are compared with; whose ad figures they are', /^\d.* compared with \d.*Ad figures: Sponsored Products only$/.test(when), when);
 
+  console.log('== the bar\'s two rows ==');
+  // The dates stand on the bar only in the range report. Whenever they do, and only then, the bar is laid out in two rows with a line between (.has-dates).
+  await at(1440);
+  const BAR = `(() => { const b = document.querySelector('#panePpcn .px-toolbar'), d = b.querySelector(':scope > .sx-dates'); return [!!d, b.classList.contains('has-dates'), getComputedStyle(b, '::after').content === '""', getComputedStyle(b.querySelector(':scope > .px-tb')).display === 'contents'].join(); })()`;
+  const bars = [];
+  for (const code of [`PX.mode = 'range'`, `PX.level = 'child'`, `PX.level = 'parent'; PX.brand = 'CPC'`, `PX.brand = 'ALL'; PX.mode = 'cols'; PX.metric = 'rev'; PX.pc = { n: 4, len: 7, end: '', preset: null }`, `PX.mode = 'range'`]) { await set(code); bars.push(await ev(BAR)); }
+  ok('the dates are on the bar and it has two rows, however the table is shown; Columns by date has neither; back again it has both', bars.join(' | ') === ['true,true,true,true', 'true,true,true,true', 'true,true,true,true', 'false,false,false,false', 'true,true,true,true'].join(' | '), bars);
+
   console.log('== the table fits: every ready-made set of columns, at every width ==');
   const SETS = [['Main', `PX.hide = PX_RCOLS.map(x => x[0]).filter(k => !PX_MAIN.includes(k))`]]
     .concat(['all', 'overview', 'ads', 'organic'].map(k => [k, `PX.hide = PX_RCOLS.map(x => x[0]).filter(k => !PX_SETS.find(s => s[0] === '${k}')[2].includes(k))`]))

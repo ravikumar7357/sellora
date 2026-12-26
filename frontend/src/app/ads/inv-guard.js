@@ -524,7 +524,7 @@ function renderInvGuard() {
   $('igDemoNote').innerHTML = IG.demo ? `<b>Demo data</b> — made-up stock, sales and ads, to see the page. Nothing is saved, sent to the review list, put in a file or applied.${IG.demoMsg ? ` <span class="sta-bad">${staEsc(IG.demoMsg)}</span>` : ''} <button type="button" class="sta-linkbtn" data-igdemo="0">Back to real data</button>` : '';
   if (IG.loading && !IG.demo) igLoadScreen(); else adsKit(() => adsLoadOff('invguard'));
   if (IG.loading && !IG.demo) { $('igMain').innerHTML = '<div class="sta-msg">Reading stock, sales and ads from the pages that hold them…</div>'; return; }
-  atgPaint('igTgt', IG.demo ? [] : b === 'ALL' ? IG_BRANDS : [b]);   // the target its raises go by, and the way to change it
+  atgPaint('igTgt', IG.demo ? [] : b === 'ALL' ? IG_BRANDS : [b], { be: false });   // the target its raises go by, and the way to change it
   if (b === 'ALL') { igRenderBoth(S); return; }
   const M = IG_M = igModel(S, b);
   $('igAsOf').innerHTML = igAsOfHtml(S, M);
@@ -971,7 +971,7 @@ function igCardsHtml(M, now, first) {
       + sub('nospend', ' ig-nospend', v.nospend, 'with no ad spend in 7 days <span class="sta-dash">— No recent spend: pausing saves nothing now · show</span>')
       + sub('idle', '', v.idle, `${v.block ? 'waiting for the fix above' : 'with nothing to change'} <span class="sta-dash">— show</span>`)
       + sub('off', '', v.off, 'postponed or removed <span class="sta-dash">— show, to undo</span>');
-    return `<div class="card sta-tcard ig-card ig-k-${k}${open || !any ? '' : ' is-shut'}" data-igcard="${k}">${head}${banner}${body ? `<div class="ig-body">${body}</div>` : ''}</div>`;
+    return `<div class="card sta-tcard ig-card ig-k-${k}${open || !any ? '' : ' is-shut'}${open && all.length ? ' has-bar' : ''}" data-igcard="${k}">${head}${banner}${body ? `<div class="ig-body">${body}</div>` : ''}</div>`;
   }).join('');
 }
 // The filter row: what to show (with counts), ads, cover, selling, actionable only, deal soon, sort.
@@ -1067,9 +1067,9 @@ function igActBar() {
   const list = IG.brand === 'ALL' ? [] : igTicked(), el = $('igSel'), left = staApplySteps().filter(s => !s.ok);
   el.classList.toggle('hide', !(IG.touched && list.length) && !IG.msg);
   el.innerHTML = `<span><b>${staInt(list.length)} ticked</b> <small>in what the filters show</small></span>${IG.msg ? `<span class="rbq-why">${staEsc(IG.msg)}</span><button type="button" class="sta-linkbtn" data-igmsgx="1">OK</button>` : ''}`
-    + `<button type="button" data-igact="apply"${list.length && !left.length ? '' : ' disabled'} title="${staEsc(left.length ? 'Locked — waiting for: ' + left.map(s => s.t + ' (' + s.who + ')').join('; ') : 'Dry run first, then for real, with an undo')}">Apply…</button>`
+    + `<button type="button" data-igact="apply"${list.length && !left.length ? '' : ' disabled'} title="${staEsc(left.length ? 'Locked — waiting for: ' + left.map(s => s.t + ' (' + s.who + ')').join('; ') : 'Dry run first, then for real, with an undo')}">${left.length ? '🔒 ' : ''}Apply…</button>`
     + `<button type="button" class="ghost" data-igact="review"${list.length ? '' : ' disabled'}>Send to review</button><button type="button" class="ghost" data-igact="bulk"${list.length ? '' : ' disabled'}>Download bulk file</button>`
-    + (left.length ? `<small class="ig-locked">Apply locked: ${left.map(s => staEsc(s.s)).join(', ')}</small>` : '');
+    + (left.length ? `<small class="ig-locked">${adsKit(() => pkLockWhy(left))}<span class="pk-lsteps"> Apply locked: ${left.map(s => staEsc(s.s)).join(', ')}</span></small>` : '');
 }
 // The confirm dialog: every change listed, the stock's age for any pause, the dry run first.
 function igConfirmOpen(only) {
@@ -1397,7 +1397,7 @@ function igXlSpec() {
       ['Next 14 days: products running out', sum(M.forecast.map(d => d.out.length)), 'int'], ['Next 14 days: spend at risk', sum(M.forecast.map(d => d.spend)), 'money'],
       ['Next 14 days: sales at risk', sum(M.forecast.map(d => d.sales)), 'money']]
       .concat(IG_CARDS.filter(([k]) => igCardShown(k)).map(([k, t]) => [`Card · ${t}`, V[k].items.length + V[k].nospend.length + V[k].idle.length, 'int'])),
-    note: L.stockNoAsin.length || L.adNoStock.length ? `Not joined, never guessed: ${L.stockNoAsin.length} stock SKUs with no ASIN in Listing Health or Amazon's stock report${L.stockNoAsin.length ? ` (${L.stockNoAsin.join(', ')})` : ''}; ${L.adNoStock.length} SKUs in ads with no stock record${L.adNoStock.length ? ` (${L.adNoStock.join(', ')})` : ''}.` : '',
+    note: staBeXl(IG.demo ? [] : [b], L.stockNoAsin.length || L.adNoStock.length ? `Not joined, never guessed: ${L.stockNoAsin.length} stock SKUs with no ASIN in Listing Health or Amazon's stock report${L.stockNoAsin.length ? ` (${L.stockNoAsin.join(', ')})` : ''}; ${L.adNoStock.length} SKUs in ads with no stock record${L.adNoStock.length ? ` (${L.adNoStock.join(', ')})` : ''}.` : ''),
     sheets: cardSheets.concat([fc, prods]),
   };
 }

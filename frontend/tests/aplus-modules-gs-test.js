@@ -2,7 +2,7 @@
  *   node tests/aplus-modules-gs-test.js
  * The daily read of every A+ document's modules: only GET reads, after 14:00, once a day, the last answer kept when a read fails. */
 const fs = require('fs'), path = require('path');
-const src = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'AplusModules.gs'), 'utf8');
+const src = require('./sellora-old-code.js').read('Pricing-API/AplusModules.gs');
 let pass = 0, fail = 0;
 const ok = (n, c, x) => { if (c) { pass++; console.log('  PASS ' + n); } else { fail++; console.log('  FAIL ' + n + (x ? ' — ' + x : '')); } };
 function world(o) {

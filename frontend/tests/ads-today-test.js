@@ -6,6 +6,8 @@
  *            what is new, a suggestion put away on another page gone from its action;
  *   PAGE     today.js over the real pages' own figures: the money at stake is the Overview's own sum, every action's rows are the
  *            page's it names, the day's list is kept and read back, the menu's count, the buttons;
+ *   READY    the title counts what the bulk file would take, the small line what is left out and why, and the button is Open when that is
+ *            nothing; the order, the money and the number of actions are those of before it was counted; counted after the list is drawn;
  *   FILE     "Add to bulk file": only ticked changes, approved, in the shared review list, and all of them fit Amazon's file;
  *   OTHERS   Search Term Analysis and Inventory Guard: a suggestion put away leaves the list, not the figures;
  *   WORDS    the three pages say Postpone and Remove everywhere, and Remove says that only the suggestion goes.
@@ -17,6 +19,7 @@ const { CACHE, TODAY } = require('./sellora-ads-harness.js');
 const APP = path.join(__dirname, '..', 'src', 'app');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 600) : '')); } };
+const same = (name, a, b) => ok(name, JSON.stringify(a) === JSON.stringify(b), [a, b]);
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const clone = x => JSON.parse(JSON.stringify(x));
 // Everything a person reads or hears of some HTML: its text, its hover texts and its names for a screen reader.
@@ -24,7 +27,7 @@ const said = h => strip(h) + ' ' + [...String(h).matchAll(/ (?:title|aria-label|
 const OLD = /snooz|dismiss/i;   // the two words of before 24 Dec 2026
 
 /* ---------- the page's files in one sandbox ---------- */
-const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/first-screens.js', 'ads/ads-marks.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/placement-decide.js',
+const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/first-screens.js', 'ads/ads-marks.js', 'ads/account-trends.js', 'ads/search-terms.js', 'ads/ngram.js', 'ads/placement.js', 'ads/budgets-calc.js', 'ads/placement-decide.js',
   'ads/ppc-history.js', 'ads/ads-charts.js', 'ads/ads-health.js', 'ads/today-calc.js', 'ads/today.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'ads/product-why.js', 'ads/inv-guard.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 const stub = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : stub()), apply: () => stub() });
@@ -276,6 +279,111 @@ if (require.main === module) (async () => {
     ok('a list over 36 hours old gives no count', O.badge.n === 0, O.badge);
     const one = await start({ store: clone(store), brands: ['SP'], vals: { tdyBrand: 'SP' } });
     ok('one brand picked: its own rows only, and the kept list is left alone', J(one, 'TDY.T.list.every(a => a.brands.join() === "SP")') && !one.writes.includes('history/adstoday') && one.run('TDY.T.stake') < C.run('TDY.T.stake'));
+  }
+
+  console.log('\n== READY: what an action has for the bulk file ==');
+  {
+    const why = (C, id) => J(C, `(a => ({ head: tdyHead(a.K, a.n, a.c), left: tdyLeftOut(a.K, a.c), money: tdyMoneyL(a.K, a.n, a.c), n: a.c.n, m: a.c.m, of: a.c.of }))(TDY.T.list.find(a => a.id === '${id}'))`);
+    const drawn = C => { C.run('TDY.all = true; renderToday()'); return C.els.tdyMain.innerHTML; };
+    const cardOf = (C, id) => (drawn(C).split(/(?=<article )|(?=<div class="tdy-row")/).find(x => x.includes(`data-tdy="${id}"`)) || '');
+    const R = await start({ store: clone(STOCK) });
+    // against the window itself, action by action
+    const off = [];
+    for (const id of ids(R)) {
+      const r = JSON.parse(await R.run(`(async () => { const a = TDY.T.list.find(x => x.id === '${id}'); if (!a.K.file) return 'null'; const w = await tdyChanges(a); return JSON.stringify([a.c.n, w.go.length, a.c.m <= a.c.of, w.no.length > 0, a.c.w !== '' || a.c.m === a.c.of]); })()`));
+      if (r && (r[0] !== r[1] || !r[2] || !r[4])) off.push([id, r]);
+    }
+    ok('each action has as many changes ready as its window ticks', !off.length && R.run('tdyCounted(TDY.T)'), off);
+    ok('counting moves nothing: the same actions in the same order, the same money, the same count of things and money at stake', J(R, `(() => { const s = t => JSON.stringify([t.list.map(a => [a.id, a.n, a.v, a.title, a.tags]), t.stake, t.away]);
+      return s(TDY.T) === s(tdyBuild(tdyRead(), { words: tdyWords, mark: mkOf, hash: mkHash, money: { words: rows => ngDistinct(rows.map(r => r.d)).sp } })); })()`));
+    // (Scale by itself below: which campaigns a search may go to is another page's rule)
+    same('the titles say what is ready…', ids(R).filter(id => id !== 'scale').map(id => why(R, id).head), ['1 bid ready to lower', '3 words ready to block', '5 search terms ready to reduce', '2 campaigns ready to pause', '1 campaign ready to stop', '2 search terms ready to consolidate', '2 placements ready to lower',
+      '1 bid ready to raise']);
+    same('…the small line what is left out, of how many, and why; nothing when all of it is ready', ['burn', 'words', 'lower'].map(id => why(R, id).left),
+      ['10 of 15 search terms left out: protected, or not sure yet', '4 changes ready. 1 of 4 words left out: it sells somewhere', '']);
+    const sc0 = why(R, 'scale');
+    ok('…Scale: the search terms with a campaign to go to, and those without', sc0.m > 0 && sc0.of === 7 && sc0.head === `${sc0.m} search terms ready to scale` && new RegExp(`^${7 - sc0.m} of 7 search terms left out(, \\d of them)?: no ad group to add it to$`).test(sc0.left), sc0);
+    const c = cardOf(R, 'burn');
+    ok('…on the card, under its money, which says that it is of all 15', /5 search terms ready to reduce/.test(strip(c)) && /class="tdy-left">10 of 15 search terms left out: /.test(c) && /\$319 spent in 30 days, all 15 search terms/.test(strip(c)) && /class="tdy-go" data-tdyadd="burn"/.test(c), strip(c));
+    ok('…and nothing is left out: the money is said as before', /\$530 above the range, 30 days ACoS/.test(strip(cardOf(R, 'lower'))), strip(cardOf(R, 'lower')));
+    ok('an action that never had changes for the file says nothing new', J(R, `['sup', 'oos', 'low', 'resume'].every(k => !TDY_KINDS[k].r && tdyLeftTxt({ K: TDY_KINDS[k] }) === '' && tdyLeftHtml({ K: TDY_KINDS[k] }) === '' && tdyHead(TDY_KINDS[k], 3, null) === TDY_KINDS[k].t(3))`)
+      && J(R, `Object.values(TDY_KINDS).every(K => !!K.file === !!K.r && !!K.file === !!K.u)`));
+    press(R, 'tdyMain', '[data-tdyadd]', { tdyadd: 'burn' }); await settle(40);
+    ok('the window has the same title', /^5 search terms ready to reduce No order in 30 days · \$319 spent in 30 days, all 15 search terms/.test(strip(R.els.tdyDlg.innerHTML)), strip(R.els.tdyDlg.innerHTML).slice(0, 160));
+    // something landed late, or changed elsewhere: drawn anew at once, with what it last said until it is counted again
+    const saw = JSON.parse(await R.run(`(async () => { const was = $('tdyMain').innerHTML; TDY.saved = null; TDY.R = null; renderToday(); return JSON.stringify([was === $('tdyMain').innerHTML, tdyCounted(TDY.T), /Counting/.test($('tdyMain').innerHTML)]); })()`));
+    await settle(60);
+    ok('drawn anew while it is open: the same words until it is counted again, no "Counting…" in between', saw.join() === 'true,false,false' && R.run('tdyCounted(TDY.T)'), saw);
+    // all of them added: counted again, nothing left for the file, so no button for it
+    press(R, 'tdyDlg', '[data-tdyok]'); await settle(200);
+    const after = why(R, 'burn'), ac = cardOf(R, 'burn');
+    ok('added to the bulk file: counted again. Nothing ready: titled by what was found, why, and Open in place of "Add to bulk file"', after.n === 0 && after.head === 'Check 15 search terms' && /^Nothing ready for the bulk file\. 10 of 15: protected, or not sure yet$/.test(after.left)
+      && !/Add to bulk file/.test(strip(ac)) && /<a class="tdy-go" href="[^"]*#st[^"]*"[^>]*>Open</.test(ac) && /Postpone Remove/.test(strip(ac)), [after, ac]);
+    ok('…the action keeps its place and its money', ids(R).indexOf('burn') === 2 && act(R, 'burn').v === 319 && ids(R).length === 9, ids(R));
+    // products out of stock that share their campaigns with others: paused by hand in Amazon
+    const shared = clone(STOCK); shared['stock/SP'].m['OLD-01'] = 50; shared['stock/SP'].m['NAP-01'] = 0;
+    const cache = richer(); cache.adGroup.d.SP.rows.filter(x => x.sku === 'NAP-01').forEach(x => cache.adGroup.d.SP.rows.push(Object.assign({}, x, { sku: 'RUN-01', a: 'B0RUNNER01' })));
+    const S = await start({ store: shared, cache }), sc = cardOf(S, 'oosSpend');
+    ok('out of stock, in campaigns with other products: the card says Open, and to pause those ads in Amazon', why(S, 'oosSpend').n === 0 && /^Ads on 1 out-of-stock SKU$/.test(why(S, 'oosSpend').head) && /Nothing ready for the bulk file: other products in the campaign are in stock, so pause these ads in Amazon/.test(strip(sc))
+      && /<a class="tdy-go" href="[^"]*#invguard[^"]*"[^>]*>Open</.test(sc) && !/Add to bulk file/.test(strip(sc)), strip(sc));
+    // campaigns above the range, where no keyword is too expensive
+    const few = richer(); few.adEntities.d.SP.kw = few.adEntities.d.SP.kw.filter(k => k[0] !== 'k5');
+    const F = await start({ store: clone(STOCK), cache: few });
+    ok('a bid that cannot be lowered (Amazon\'s record does not have it) is left out with its reason', why(F, 'lower').n === 0 && /^Nothing ready for the bulk file: /.test(why(F, 'lower').left) && why(F, 'lower').head === 'Bids on 1 campaign', why(F, 'lower'));
+    // opened again: the kept list says what was ready, and one from before they were counted waits
+    const kept = clone(store), D = app({ store: kept, cache: richer() }), real = D.baCall;
+    let go; const gate = new Promise(r => { go = r; });
+    D.baCall = async p => { await gate; return real(p); };
+    D.run(`$('paneToday').classList.remove('hide'); ensureToday();`); await settle(20);
+    const early = strip(cardOf(D, 'burn'));
+    ok('opened again: the kept list says what was ready while the figures are read', D.run('TDY.st') === 'loading' && /5 search terms ready to reduce/.test(early) && /10 of 15 search terms left out/.test(early), early);
+    go(); await settle(200);
+    ok('…and it is not saved again when the count is the same', !D.writes.includes('history/adstoday'), D.writes);
+    const older = clone(store); older['history/adstoday'].list.forEach(x => { delete x.c; if (x.p) x.p = x.p.map(y => y.slice(0, 4)); });
+    const O = app({ store: older, cache: richer() }), r2 = O.baCall;
+    let go2; const gate2 = new Promise(r => { go2 = r; });
+    O.baCall = async p => { await gate2; return r2(p); };
+    O.run(`$('paneToday').classList.remove('hide'); ensureToday();`); await settle(20);
+    const o1 = strip(cardOf(O, 'burn'));
+    ok('a kept list from before they were counted: its titles as they were, "Counting what is ready…"', /Check 15 search terms/.test(o1) && /Counting what is ready…/.test(o1) && /Add to bulk file/.test(o1), o1);
+    go2(); await settle(200);
+    ok('…then counted, and kept for everybody with the count', /5 search terms ready to reduce/.test(strip(cardOf(O, 'burn'))) && O.docs['history/adstoday'].list.every(x => !O.run(`!!TDY_KINDS['${x.i}'].file`) || (Array.isArray(x.c) && x.c.length === 6)), O.docs['history/adstoday'].list);
+    // counted after the page is drawn, and only while it is open
+    const L = app({ store: clone(STOCK), cache: richer() });
+    L.run(`SEEN = []; HTML0 = ''; const real0 = tdyChanges; tdyChanges = async a => { if (!SEEN.length) HTML0 = $('tdyMain').innerHTML; SEEN.push([a.id, !!a.rest]); if (SEEN.length === 3) $('paneToday').classList.add('hide'); return real0(a); }; $('paneToday').classList.remove('hide'); ensureToday();`);
+    await settle(200);
+    const seen = J(L, 'SEEN');
+    ok('the list is on the page before anything is counted, and it is counted a little at a time', /9 things to do/.test(strip(L.run('HTML0'))) && seen.every(x => x[1]), [seen, strip(L.run('HTML0')).slice(0, 80)]);
+    ok('the page is left: the counting stops, and half a count is not kept', seen.length === 3 && !L.writes.includes('history/adstoday') && !L.run('tdyCounted(TDY.T)'), [seen, L.writes]);
+    L.run(`$('paneToday').classList.remove('hide'); ensureToday();`); await settle(200);
+    ok('…back on it: the rest is counted, what was counted is not counted twice', L.run('tdyCounted(TDY.T)') && new Set(J(L, 'SEEN.map(x => x[0])')).size === 9 && J(L, 'SEEN').length <= 10 && L.writes.includes('history/adstoday'), J(L, 'SEEN'));
+    // another page's figures asked for in the middle of it (one model is kept at a time): counted again, and never for ever
+    const again = async n => {
+      const A = app({ store: clone(STOCK), cache: richer() });
+      A.run(`LEFT = ${n}; const real2 = tdyChanges; tdyChanges = async a => { if (a.id === 'burn' && LEFT-- > 0) staModel('CPC', '30'); return real2(a); }; $('paneToday').classList.remove('hide'); ensureToday();`);
+      await settle(300);
+      return A;
+    };
+    const A1 = await again(2), A9 = await again(1e9);
+    ok('the figures were changed under it: it begins again where it was', A1.run('LEFT') < 0 && why(A1, 'burn').head === '5 search terms ready to reduce' && why(A1, 'raise').head === '1 bid ready to raise', A1.run('LEFT'));
+    ok('…and gives up after a few times: those titles as before there was a count, no "Counting…" left', A9.run('LEFT') > 1e9 - 20 && A9.run('tdyCounted(TDY.T)') && !/Counting/.test(drawn(A9)) && /Check 15 search terms/.test(strip(cardOf(A9, 'burn'))) && /1 bid ready to lower/.test(strip(cardOf(A9, 'lower'))), [1e9 - A9.run('LEFT'), strip(drawn(A9)).slice(0, 900)]);
+    // one that cannot be counted
+    const B = app({ store: clone(STOCK), cache: richer() });
+    B.run(`const real1 = tdyChanges; tdyChanges = async a => { if (a.id === 'burn') throw new Error('x'); return real1(a); }; $('paneToday').classList.remove('hide'); ensureToday();`);
+    await settle(200);
+    const bc = strip(cardOf(B, 'burn'));
+    ok('one that could not be counted: as it was before there was a count, the others with theirs', /^Reduce Check 15 search terms|Check 15 search terms/.test(bc) && /Add to bulk file/.test(bc) && !/Counting|left out/.test(bc) && /1 bid ready to lower/.test(strip(cardOf(B, 'lower'))), bc);
+    // the words alone
+    const T = (id, c, n) => J(C, `(K => [tdyHead(K, ${n || 12}, ${JSON.stringify(c)}), tdyLeftOut(K, ${JSON.stringify(c)}), tdyMoneyL(K, ${n || 12}, ${JSON.stringify(c)})])(TDY_KINDS.${id})`);
+    same('bids and pauses together', T('lower', { n: 23, m: 9, of: 12, d: 3, k: 3, w: 'no keyword there is judged too expensive yet' }), ['20 bids ready to lower, 3 to pause', '3 of 12 campaigns left out: no keyword there is judged too expensive yet', 'above the range, 30 days, all 12 campaigns']);
+    same('…only pauses, and more than one reason', T('tacos', { n: 1, m: 1, of: 12, d: 1, k: 8, w: 'a' }), ['1 keyword ready to pause', '11 of 12 products left out, 8 of them: a', 'above their sales, 4 weeks, all 12 products']);
+    same('…two search terms with one change between them', T('burn', { n: 11, m: 12, of: 12, d: 0, k: 0, w: '' }), ['12 search terms ready to reduce', '11 changes ready', 'spent in 30 days']);
+    same('…one SKU with two ads, in two campaigns', T('oosSpend', { n: 1, m: 1, of: 2, d: 0, k: 1, w: 'a' }, 1), ['1 campaign ready to pause', '1 of 2 ads left out: a', 'spent in 30 days']);
+    same('a reason without its brackets and its advice (the window has them)', J(C, `['Protected, or not sure yet: Search Term Analysis says why', 'current bid not read from Amazon yet (open it to type the bid)', "Amazon's keyword and target IDs are not read yet.", 'No target ACoS for Ridhi, so no bid can be judged: set it in Search Term Analysis, Lists and settings', '',
+      'it names placemats, but the campaigns it could go to sell other products', "it names napkins, and Sellora can't tell what the campaigns it could go to sell"].map(tdyWhy)`),
+      ['protected, or not sure yet', 'current bid not read from Amazon yet', "Amazon's keyword and target IDs are not read yet", 'no target ACoS for Ridhi, so no bid can be judged', '', 'no campaign is known to sell the product it names', 'no campaign is known to sell the product it names']);
+    same('a kept count that does not read as it should is no count', J(C, `[[5, 4, 3, 2, 1, 'x'], [5, 4, 3, 2, 1], [5, 4, 3, 2, null, 'x'], [5, -4, 3, 2, 1, 'x'], [5, 4, 3, 2, 1, 7], 'x', null].map(x => !!tdyCountIn(x))`), [true, false, false, false, false, false, false]);
+    ok('put away for one brand: the kept list has the other\'s own count', J(C, `tdyBriefLeft([{ i: 'burn', n: 3, v: 70, b: 'SP,CPC', t: 'x', c: [3, 3, 3, 0, 0, ''], p: [['SP', 1, 20, 'x', [1, 1, 1, 0, 0, '']], ['CPC', 2, 50, 'x', [0, 0, 2, 0, 2, 'why']]] }], 5, (p, k) => (k === 'SP|burn' ? ['snooze', 9] : null))[0].c`).join() === '0,0,2,0,2,why');
   }
 
   console.log('\n== POSTPONE and REMOVE on the page ==');

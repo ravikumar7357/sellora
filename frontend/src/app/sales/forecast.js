@@ -1248,8 +1248,8 @@ async function foRsGo(manual) {
           if (row.onhand != null) { oh[row.sku] = Number(row.onhand) || 0; hasOh = true; }
         });
         const inMap = stockInMap(report.rows);
-        await saveStockDoc(b, map, inMap);
-        if (VI.data) foRsPut(b, { m: map, in: inMap, at: new Date().toISOString(), rs: hasRs ? rs : null, oh: hasOh ? oh : null }, (VI.data && VI.data.stock || {})[b]);
+        await saveStockDoc(b, map, inMap, report.askedAt);
+        if (VI.data) foRsPut(b, { m: map, in: inMap, at: (stockAskedAt(report.askedAt) || new Date()).toISOString(), rs: hasRs ? rs : null, oh: hasOh ? oh : null }, (VI.data && VI.data.stock || {})[b]);
       } catch (e) { failed.push(`${FO_BRAND[b] || b}: ${(e && e.message) || e}`); }
     }
     const end = Date.now();

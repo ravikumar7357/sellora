@@ -155,7 +155,7 @@ function box(files, base, extra) {
     asks.length = 0;
     await Promise.all([C.staPlcLoad(), C.staPlcLoad()]);
     await C.staPlcLoad();
-    ok('Placement asks for its two, once', asks.sort().join() === 'plcRecent,plcSettled' && !!C.ST.plc && !!C.ST.plcr, asks);
+    ok('Placement asks for its two and the nightly budgets, once', asks.sort().join() === 'adBudgets,plcRecent,plcSettled' && !!C.ST.plc && !!C.ST.plcr, asks);
     asks.length = 0;
     await Promise.all([C.staTitlesLoad(), C.staTitlesLoad()]);
     ok('the listing titles: read once, when a page asks for them', asks.join() === 'titles', asks);

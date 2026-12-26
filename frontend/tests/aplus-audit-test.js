@@ -581,7 +581,7 @@ const csvRows = text => text.replace(/^﻿/, '').trim().split('\r\n').map(line =
 
   console.log('== the labels say the backend\'s own schedule ==');
   {
-    const gs = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'ListingMatch.gs'), 'utf8');
+    const gs = require('./sellora-old-code.js').read('Pricing-API/ListingMatch.gs');
     const lmJs = L('listing-match.js'), syncJs = L('listing-sync.js');
     const hours = JSON.parse((gs.match(/var LM_FULL_HOURS = (\[[^\]]*\]);/) || [])[1] || '[]');
     const shown = JSON.parse((lmJs.match(/const LM_FULL_AT = (\[[^\]]*\]);/) || [])[1] || '[]');

@@ -50,7 +50,7 @@
  *   is judged against no target: no Winner, no "under target", Campaign × Product says "no target", and Plan my moves
  *   neither sends nor writes a target or break-even that is not set (r.tgtSet: the 100% loss line is not a target).
  *   THE NO-TARGET WARNING (staTgtWarn): per brand, at the top of the page (not inside the notes), one piece shared with
- *   N-Gram and Placement; "Set a target ACoS" opens Lists & settings on that brand, on its target field (staSetOpen).
+ *   N-Gram and Placement; "Set a target ACoS" opens the Targets box on that brand (tgbOpen, ads/targets-box.js).
  *   COUNTS IN ONE UNIT: "search terms" (one term per brand), "term rows" (a term × its ad group), "patterns" (N-Gram).
  *   Burning money's box, its next-step chips (with their $) and Plan my moves' first line are one sum (staBurnSum) over the
  *   same rows, window and filters; each plan move counts only its rows ready now, and says so.
@@ -466,13 +466,13 @@ function staSetMerge(cur, was, now) {
     const gone = new Set(a.filter(x => !z.includes(x))), there = (cur[k] || []).filter(x => !gone.has(x));
     out[k] = there.concat(z.filter(x => !a.includes(x) && !there.includes(x)));
   });
-  ['fallbackTgt', 'fallbackBe'].forEach(k => { if (!same(was[k], now[k])) out[k] = now[k]; });
+  ['fallbackTgt', 'fallbackBe', 'fallbackTacos'].forEach(k => { if (!same(was[k], now[k])) out[k] = now[k]; });      // (the last: only the Targets box holds it, ads/targets-box.js)
   const wi = was.ig || {}, ni = now.ig || {}, ch = Object.keys(ni).filter(k => !same(wi[k], ni[k]));
   if (ch.length) out.ig = Object.assign({}, cur.ig || {}, Object.fromEntries(ch.map(k => [k, ni[k]])));
   return out;
 }
 async function staSetSaveOver(b, was, now) {
-  if (STS.where !== 'fs') { await staSetSave(b, now); return; }
+  if (STS.where !== 'fs') { await staSetSave(b, Object.assign({}, staSet(b).fallbackTacos > 0 ? { fallbackTacos: staSet(b).fallbackTacos } : {}, now)); return; }      // (Lists & settings does not hold the target TACoS)
   const ref = doc(db, 'adsSettings', b), mine = staMyBrands().includes(b);
   let clean = null, bad = false, shut = false;
   await runTransaction(db, async tx => {
@@ -480,7 +480,8 @@ async function staSetSaveOver(b, was, now) {
     // the other brand's lists, saved by an account of one brand: refused while "One-brand accounts" is on (below, STA_LOCK), as the switch stands at this moment
     if (!mine) { shut = staLockOf(await tx.get(doc(db, 'adsSettings', STA_LOCK_DOC))).on; if (shut) return; }
     const next = snap.exists() ? staSetMerge(Object.assign({}, STA_SET_DEF[b], snap.data()), was, now) : now;
-    bad = next.fallbackTgt > 0 && next.fallbackBe > 0 && next.fallbackBe <= next.fallbackTgt;
+    // (only when one of the two was changed here: two that were saved so long ago, and not touched, do not stop a target TACoS or a word)
+    bad = next.fallbackTgt > 0 && next.fallbackBe > 0 && next.fallbackBe <= next.fallbackTgt && ['fallbackTgt', 'fallbackBe'].some(k => (Number(was[k]) || 0) !== (Number(now[k]) || 0));
     if (bad) return;
     clean = JSON.parse(JSON.stringify(Object.assign({}, next, { up: Date.now(), by: String(ME.email || '') })));
     tx.set(ref, clean);
@@ -682,14 +683,15 @@ async function staLoad_() {
 }
 // PLACEMENT'S OWN REPORTS (22 Dec 2026, Speed): only Placement reads them, so they are not part of the load above, which every
 // page shares (the Overview's Money at stake too): its page asks for them beside it. One that could not be read leaves this
-// undone, so the next opening reads them again.
-const STA_PLC = ['plcSettled', 'plcRecent'];
+// undone, so the next opening reads them again. With them each campaign's budget of every night (ST.bud, 26 Dec 2026): who is out of budget.
+const STA_PLC = ['plcSettled', 'plcRecent', 'adBudgets'];
 let STA_PLC_P = null;
 function staPlcLoad() {
   if (ST.plcIn) return Promise.resolve();
-  if (!STA_PLC_P) STA_PLC_P = Promise.all(STA_PLC.map(staGrab)).then(([ps, pr]) => {
+  if (!STA_PLC_P) STA_PLC_P = Promise.all(STA_PLC.map(staGrab)).then(([ps, pr, bud]) => {
     ST.plc = ps && ps.d ? ps : null;
     ST.plcr = pr && pr.d ? pr : null;
+    ST.bud = bud && bud.d ? bud : null;
     ST.plcIn = STA_PLC.every(n => ST.src[n].ok || !!ST.src[n].off);
   }).finally(() => { STA_PLC_P = null; });
   return STA_PLC_P;
@@ -852,7 +854,7 @@ function staEnt(b) {
   if (b in STA_ENTX) return STA_ENTX[b];
   const E = ST.ent && ST.ent.d && ST.ent.d[b];
   if (!E || !E.kw) return (STA_ENTX[b] = null);
-  const kw = new Map(), tg = new Map(), neg = new Set(), negPh = [], negId = new Map();
+  const kw = new Map(), tg = new Map(), neg = new Set(), negBy = new Map(), negId = new Map();
   (E.kw || []).forEach(k => kw.set(k[1] + '|' + staLow(k[3]) + '|' + staLow(k[4]), { id: String(k[0]), ag: k[1], cid: k[2], bid: k[5], st: k[6], made: k[7] || 0, kind: 'kw' }));
   (E.tg || []).forEach(t => tg.set(t[1] + '|' + staLow(t[3]), { id: String(t[0]), ag: t[1], cid: t[2], bid: t[4], st: t[5], made: t[6] || 0, kind: 'tg' }));
   (E.neg || []).forEach(n => {
@@ -860,9 +862,10 @@ function staEnt(b) {
     const where = n[0] === 'cp' ? 'cp|' + n[2] : 'ag|' + n[3];
     neg.add(where + '|' + staLow(n[4]) + '|' + kind);
     if (n[1]) negId.set(where + '|' + staLow(n[4]) + '|' + kind, String(n[1]));
-    if (kind === 'np') negPh.push({ where, text: staLow(n[4]) });
+    // Phrases kept per place (campaign or ad group), so a term is compared with the phrases of its own place only (staNegAtAmazon).
+    if (kind === 'np') (negBy.get(where) || negBy.set(where, []).get(where)).push(' ' + staNorm(staLow(n[4])) + ' ');
   });
-  return (STA_ENTX[b] = { kw, tg, neg, negPh, negId, cp: E.cp || {}, ag: E.ag || {}, at: E.at || (ST.ent && ST.ent.at) || '' });
+  return (STA_ENTX[b] = { kw, tg, neg, negBy, negId, cp: E.cp || {}, ag: E.ag || {}, at: E.at || (ST.ent && ST.ent.at) || '' });
 }
 // The keyword or target behind a path at Amazon: { id, bid, st, made, kind } (the ad group's default bid when the keyword
 // has none of its own); null when adEntities does not know it.
@@ -886,8 +889,10 @@ function staNegAtAmazon(b, where, term, kind) {
   if (kind === 'na') return E.neg.has(where + '|asin="' + t + '"|na');
   if (kind === 'np') return E.neg.has(where + '|' + t + '|np');
   if (E.neg.has(where + '|' + t + '|nx')) return true;
+  const here = E.negBy.get(where);
+  if (!here) return false;
   const words = ' ' + staNorm(t) + ' ';
-  return E.negPh.some(p => p.where === where && words.includes(' ' + staNorm(p.text) + ' '));
+  return here.some(p => words.includes(p));
 }
 
 /* ================= THE MODEL: every verdict, once per load, brand, list or review-list change ================= */
@@ -2859,8 +2864,8 @@ function staSummary(L) {
 }
 
 /* THE NO-TARGET WARNING, one piece for Search Term Analysis, N-Gram and Placement: per brand with no
- * target ACoS, a banner at the top of the page (never inside the notes), each with "Set a target ACoS" opening Lists &
- * settings on that brand, scrolled to its target field and focused (staSetOpen). what: the page's own words for what stays
+ * target ACoS, a banner at the top of the page (never inside the notes), each with "Set a target ACoS" opening the
+ * Targets box on that brand, on its target ACoS (tgbOpen, ads/targets-box.js). what: the page's own words for what stays
  * off without it (they follow "Until one is set in Lists & settings, "). */
 // unjudged (Search Term Analysis): brand → how many term rows it leaves unjudged ("1,234 term rows not judged: no target"),
 // counted over the whole window (staNoTgtCount); left out on the pages that do not count them.
@@ -3476,7 +3481,7 @@ function staLegend() {
       `One bid line per keyword or target, from the whole target: bid × target ÷ ACoS, at most ±${Math.round(STA.STEP * 100)}% a step, never under $${STA.MIN_BID}. Until Amazon's bids are read, worked from the CPC.`,
       `${STA.COOLDOWN} days after a bid change from Sellora before that bid is judged again.`,
       `<b>Raise</b>: ${STA.SCALE_ORDERS}+ orders, ACoS at or under ${Math.round(STA.SCALE_SHARE * 100)}% of target, ${STA.RAISE_COVER}+ days of FBA stock, and the bid under ${STA.NOT_LIMIT}× the CPC.`,
-      `<b>Add as exact</b>: ${STA.EXACT_ORDERS}+ orders under target and no exact keyword for it on that product yet.`,
+      `<b>Add as exact</b>: ${STA.EXACT_ORDERS}+ orders under target and no exact keyword for it on that product yet. A search that names a product ("placemats") goes only to an ad group that sells it.`,
       `ACoS under ${STA.LOW_ACOS}% with 3+ orders is tagged "Very low ACoS" to look at, and judged like any other.`])
     + L('Competing Paths', [
       'Only paths to the <b>same product</b> (the parent with the most ad sales in the ad group) compete.',
@@ -3618,12 +3623,12 @@ function staOpen(kind, key, row) {
     const asin = kind === 'asinT';
     $('stDlgTitle').textContent = asin ? 'Target this ASIN' : 'Add as exact keyword';
     sub.innerHTML = `"${staEsc(asin ? r.term.toUpperCase() : r.term)}" sold through ${staEsc(staPathLabel(r.kw, r.mt))} in ${where}.`;
-    const cands = staDestinations(r, asin);
+    const cands = staDestinations(r, asin, true);
     STD.cands = cands;
     by.innerHTML = staFigs(r) + `<div class="sta-row2">
       <div class="sta-f"><label for="stExDest">Into ad group</label><select id="stExDest">${cands.length
-        ? cands.map((c, i) => `<option value="${i}">${staEsc(c.cn)} · ${staEsc(c.agn)}</option>`).join('') : '<option value="">No ad group fits</option>'}</select>
-        <small>${asin ? 'Manual product-targeting ad groups' : 'Manual keyword ad groups'} advertising the same product, the most exact-heavy first.</small></div>
+        ? staDestOpts(cands) : '<option value="">No ad group fits</option>'}</select>
+        <small>${asin ? 'Manual product-targeting ad groups' : 'Manual keyword ad groups'} advertising the same product, the most exact-heavy first.${staDestNote(r, asin)}</small></div>
       <div class="sta-f"><label for="stExBid">Starting bid (USD)</label><input id="stExBid" type="number" min="0.02" step="0.01" value="${(r.sugBid || STA.MIN_BID).toFixed(2)}">
         <small>CPC ${staMoney(r.cpc)} +${Math.round(STA.STEP * 100)}%, kept under the ceiling ${staMoney(r.ceil)}.</small></div></div>
       <div id="stDlgChecks" class="sta-checks"></div>`;
@@ -3633,12 +3638,12 @@ function staOpen(kind, key, row) {
     sub.innerHTML = `"${staEsc(r.term)}" is a ${r.noNeg ? staEsc(r.noNeg) : 'main keyword'}: never negated. Its keyword ${staEsc(staPathLabel(r.kw, r.mt))} sells`
       + `${g && g.acos != null ? ' at ' + staPct(g.acos) + ' ACoS' : ''} overall, so its bid stays. Amazon has no bid per search term, so this term gets its own exact keyword at a lower bid,`
       + ` and a negative exact in ${staEsc(r.agn || 'this ad group')} stops this ad group paying the old bid for it.`;
-    const cands = staDestinations(r, false).filter(c => c.ag !== r.ag);
+    const cands = staDestinations(r, false, true).filter(c => c.ag !== r.ag);
     STD.cands = cands;
     by.innerHTML = staFigs(r) + `<div class="sta-row2">
       <div class="sta-f"><label for="stExDest">New exact keyword in</label><select id="stExDest">${cands.length
-        ? cands.map((c, i) => `<option value="${i}">${staEsc(c.cn)} · ${staEsc(c.agn)}</option>`).join('') : '<option value="">No other ad group fits</option>'}</select>
-        <small>Manual keyword ad groups advertising the same product, the most exact-heavy first. Not ${staEsc(r.agn || 'this ad group')}: the negative goes there.</small></div>
+        ? staDestOpts(cands) : '<option value="">No other ad group fits</option>'}</select>
+        <small>Manual keyword ad groups advertising the same product, the most exact-heavy first. Not ${staEsc(r.agn || 'this ad group')}: the negative goes there.${staDestNote(r)}</small></div>
       <div class="sta-f"><label for="stExBid">Its bid (USD)</label><input id="stExBid" type="number" min="0.02" step="0.01" value="${(r.isoBid || STA.MIN_BID).toFixed(2)}">
         <small>${r.o > 0 ? `CPC ${staMoney(r.cpc)} × target ${staPct(r.tgtUse)} ÷ ACoS ${staPct(r.acos)}` : `CPC ${staMoney(r.cpc)} − ${Math.round(STA.STEP * 100)}% (no sales)`}, at most ${Math.round(STA.STEP * 100)}% lower in one step.</small></div></div>
       <div id="stDlgChecks" class="sta-checks"></div>`;
@@ -3670,20 +3675,115 @@ function staOpen(kind, key, row) {
   if (first) first.focus();
 }
 
+/* A NEW WORD GOES TO ITS OWN PRODUCT (25 Dec 2026). An ad group can hold many products, so a search it caught ("round placemats") may be handed
+ * to a campaign of another one (pillow covers) that only shares a product with it. So what the search NAMES is compared with what each ad
+ * group SELLS: a search that names a kind of product goes only to an ad group that sells that kind, or to none, and the page says why. A search
+ * that names none ("gift for mom") goes where it always went.
+ *   names  the kinds whose words are in the search, whole words only ("quilted placemats" names placemats, not quilts), the longer words first
+ *          ("pillow inserts" are not pillow covers)
+ *   sells  the kinds in the titles of its products and in Amazon's product type for them; its own name and its campaign's where a product says none
+ * [the kind, as the page says it; the words for it, in a search and in a title; words that mean it in a search only]. Words for the same thing stand
+ * together, so that a good word is not left out for being called something else ("table mats" are placemats). Every type of STA_TYPES is here. */
+const STA_KINDS = [
+  ['tablecloths', 'tablecloth, table clothe, table cover, table topper', 'table linen'],
+  ['table runners', 'runner, table scarf, dresser scarf', 'table linen'],
+  ['placemats', 'placemat, table mat, dining mat, dinner mat', 'table linen, placement'],
+  ['napkins', 'napkin, serviette', 'table linen'],
+  ['coasters', 'coaster, mug rug'],
+  ['pillow covers', 'pillow, pillow cover, pillow case, cushion, cushion cover, sham, pillow sham'],
+  ['pillow inserts', 'pillow insert, cushion insert, pillow filler, pillow form'],
+  ['seat cushions', 'seat cushion, chair cushion, bench cushion, floor cushion, chair pad'],
+  ['tissue box covers', 'tissue box, tissue cover, tissue holder, tissue case, tissue dispenser, kleenex box, kleenex cover, kleenex holder'],
+  ['quilts', 'quilt, bedspread, coverlet, bed cover', 'comforter, blanket'],
+  ['duvet covers', 'duvet, comforter'],
+  ['blankets', 'blanket'],
+  ['bed sheets', 'bed sheet, sheet set, fitted sheet, flat sheet'],
+  ['curtains', 'curtain, drape, valance, window panel'],
+  ['shower curtains', 'shower curtain'],
+  ['towels', 'towel, dish cloth, wash cloth'],
+  ['aprons', 'apron'],
+  ['oven mitts and pot holders', 'oven mitt, oven glove, pot holder, hot pad'],
+  ['bread baskets', 'bread basket, basket liner'],
+  ['lamp shades', 'lamp shade, light shade'],
+  ['tote bags', 'tote, shopping bag, grocery bag, shoulder bag', 'bag'],
+  ['toiletry bags', 'toiletry bag, cosmetic bag, makeup bag, travel bag, vanity bag, pouch, cosmetic case, makeup case', 'bag'],
+  ['tree skirts', 'tree skirt'],
+  ['stockings', 'stocking'],
+  ['ornaments', 'ornament'],
+  ['dresses', 'dress'],
+  ['photo frames', 'photo frame, picture frame'],
+  ['desk organizers', 'desk organizer'],
+  ['bottle covers', 'bottle cover, bottle sleeve'],
+  ['rugs', 'rug, door mat, bath mat'],
+  ['', 'stocking stuffer'],      // (holds a word from above, and names nothing)
+];
+// A word's key → { all: the kinds it means in a search, own: the kinds it means in a title too }.
+const STA_KINDX = new Map();
+const staKindWords = s => staNorm(s).split(' ').filter(Boolean).map(staSing);
+STA_KINDS.forEach(([kind, both, typed]) => [[both, 'own'], [typed || '', '']].forEach(([list, own]) => list.split(',').forEach(w => {
+  const k = staKindWords(w).join(''), x = k && (STA_KINDX.get(k) || STA_KINDX.set(k, { all: [], own: [] }).get(k));
+  if (x && kind) { x.all.push(kind); if (own) x.own.push(kind); }
+})));
+// The kinds a text names. title: it is a product's title or an ad group's name, not a search.
+function staKindsOf(text, title) {
+  const w = staKindWords(text), hit = [];
+  for (let i = 0; i < w.length; i++) {
+    let k = '', best = null;
+    for (let j = i; j < w.length && j < i + 4; j++) { k += w[j]; const x = STA_KINDX.get(k); if (x) best = { i, j, x }; }
+    if (best) hit.push(best);
+  }
+  const top = hit.filter(h => !hit.some(z => z !== h && z.i <= h.i && z.j >= h.j)).map(h => h.x), sure = top.filter(x => x.own.length);
+  return new Set(title ? sure.flatMap(x => x.own) : (sure.length ? sure : top).flatMap(x => x.all));
+}
+// What each product is, by its ASIN, and what each ad group sells: worked out once, and again when more titles, product types or ad groups are read.
+const STA_SELLS = { src: [], lm: null, asin: new Map(), ag: new Map() };
+function staSells(b, ag, cid) {
+  const D = STA_SELLS, H = typeof HEALTH !== 'undefined' ? HEALTH : {}, L = typeof LM !== 'undefined' && LM.list ? LM : null, types = typeof pxCats === 'function' ? pxCats() : null;
+  const src = [(H.SP || {}).rows, (H.CPC || {}).rows, L && L.v, types, ST.ag, ST.at];
+  if (src.some((x, i) => x !== D.src[i])) Object.assign(D, { src, lm: null, asin: new Map(), ag: new Map() });
+  const key = b + '|' + ag;
+  if (D.ag.has(key)) return D.ag.get(key);
+  // the listing cache (listing/listing-match.js) holds a title and Amazon's product type for every listing
+  if (!D.lm) { D.lm = new Map(); if (L) ['SP', 'CPC'].forEach(x => { if (L.list[x]) L.list[x].forEach(r => { const a = String((r && r.asin) || '').toUpperCase(); if (a) D.lm.set(a, `${D.lm.get(a) || ''} | ${r.pt || ''} | ${r.t || ''}`); }); }); }
+  const of = a => { const A = String(a || '').toUpperCase(); if (!D.asin.has(A)) D.asin.set(A, staKindsOf([staTitle(A), (types || {})[A] || '', D.lm.get(A) || ''].join(' | '), true)); return D.asin.get(A); };
+  const asins = stProductsOf(b, ag).asins, out = new Set(asins.flatMap(a => [...of(a)]));
+  if (!asins.length || asins.some(a => !of(a).size)) staKindsOf(staName(b, ag) + ' | ' + staName(b, cid), true).forEach(k => out.add(k));
+  D.ag.set(key, out);
+  return out;
+}
+// The products' titles and types are on this page: Listing Health's, else the listing cache. Waited for at most a few seconds before words are handed out
+// many at a time; without them the names of the ad groups and campaigns are gone by.
+function staSellsIn() {
+  if ((typeof H_LOADED !== 'undefined' && H_LOADED) || typeof lmEnsure !== 'function' || typeof LM === 'undefined' || (LM.list && (LM.list.SP || LM.list.CPC))) return Promise.resolve();
+  return Promise.race([Promise.resolve(lmSettled()).catch(() => { /* the names, then */ }), new Promise(r => setTimeout(r, 8000))]);
+}
+const staKindTxt = kinds => { const l = [...kinds]; return l.length > 1 ? l.slice(0, -1).join(', ') + ' or ' + l[l.length - 1] : l[0] || ''; };
+
+// The targets of a brand by ad group: how many there are, how many are exact, and the campaign. Counted once for each report.
+const STA_DESTX = new WeakMap();
+function staDestIx(rows) {
+  if (STA_DESTX.has(rows)) return STA_DESTX.get(rows);
+  const X = { exactN: new Map(), allN: new Map(), cidOf: new Map() };
+  rows.forEach(x => {
+    X.allN.set(x.ag, (X.allN.get(x.ag) || 0) + 1);
+    if (/^EXACT$/i.test(x.mt)) X.exactN.set(x.ag, (X.exactN.get(x.ag) || 0) + 1);
+    X.cidOf.set(x.ag, x.cid);
+  });
+  STA_DESTX.set(rows, X);
+  return X;
+}
 // The ad groups a new exact keyword (or ASIN target) for this row can go into: same brand, manual keyword (or product)
-// ad groups advertising the same product; the most exact-heavy and same-campaign first.
-function staDestinations(r, asin) {
+// ad groups advertising the same product; the most exact-heavy and same-campaign first. A search that names a kind of product: only
+// those that sell it (above). byHand: a person picks, so the ones whose products are not known (q) are offered too, last.
+function staDestinations(r, asin, byHand) {
+  return staDestAll(r, asin).filter(c => c.fit || (byHand && c.q)).sort((p, q) => (p.q ? 1 : 0) - (q.q ? 1 : 0)).slice(0, 40);
+}
+function staDestAll(r, asin) {
   const D = (STM.dest || {})[r.brand];
   if (!D) return [];
   const pool = asin ? D.ptAg : D.kwAg;
-  const tg = staTgtsOf(r.brand).rows || [];
-  const exactN = new Map(), allN = new Map(), cidOf = new Map();
-  tg.forEach(x => {
-    allN.set(x.ag, (allN.get(x.ag) || 0) + 1);
-    if (/^EXACT$/i.test(x.mt)) exactN.set(x.ag, (exactN.get(x.ag) || 0) + 1);
-    cidOf.set(x.ag, x.cid);
-  });
-  const infoOf = (STM.agInfo || {})[r.brand] || new Map();
+  const { exactN, allN, cidOf } = staDestIx(staTgtsOf(r.brand).rows || []);
+  const infoOf = (STM.agInfo || {})[r.brand] || new Map(), names = asin ? new Set() : staKindsOf(r.term);
   const out = [];
   pool.forEach(ag => {
     const cid = cidOf.get(ag) || '';
@@ -3691,11 +3791,25 @@ function staDestinations(r, asin) {
     if (ai && ai.pk !== r.ai.pk && !ai.asins.some(a => r.asins.includes(a))) return;
     if (!ai && r.asins.length && !stProductsOf(r.brand, ag).asins.some(a => r.asins.includes(a))) return;
     const share = (exactN.get(ag) || 0) / Math.max(1, allN.get(ag) || 1);
-    const cn = staName(r.brand, cid), agn = staName(r.brand, ag);
-    out.push({ ag, cid, cn, agn, score: share * 10 + (/exact/i.test(cn + ' ' + agn) ? 5 : 0) + (ag === r.ag ? 1 : 0) });
+    const cn = staName(r.brand, cid), agn = staName(r.brand, ag), sells = names.size ? staSells(r.brand, ag, cid) : names;
+    out.push({ ag, cid, cn, agn, score: share * 10 + (/exact/i.test(cn + ' ' + agn) ? 5 : 0) + (ag === r.ag ? 1 : 0),
+      fit: !names.size || [...names].some(k => sells.has(k)), q: names.size > 0 && !sells.size });
   });
-  return out.sort((p, q) => q.score - p.score).slice(0, 40);
+  return out.sort((p, q) => q.score - p.score);
 }
+// Why a search has no ad group to go into, when what it names is the reason; '' when there is none for its product at all. other: not its own ad group.
+function staDestWhy(r, other) {
+  const all = staDestAll(r, false).filter(c => !other || c.ag !== r.ag);
+  if (!all.length || all.some(c => c.fit)) return '';
+  const kind = staKindTxt(staKindsOf(r.term));
+  return all.some(c => c.q) ? `it names ${kind}, and Sellora can't tell what the campaigns it could go to sell` : `it names ${kind}, but the campaigns it could go to sell other products`;
+}
+
+// The same in the "Add as exact" dialog: the ad groups to pick from, the line under them, and what its checks say.
+const staDestOpts = cands => cands.map((c, i) => `<option value="${i}">${staEsc(c.cn)} · ${staEsc(c.agn)}${c.q ? ' (what it sells is not known)' : ''}</option>`).join('');
+const staDestNote = (r, asin) => { const kind = asin ? '' : staKindTxt(staKindsOf(r.term)); return kind ? ` This search names ${staEsc(kind)}, so only ad groups that sell them.` : ''; };
+const staDestNo = r => `This search names ${staEsc(staKindTxt(staKindsOf(r.term)))}, and no manual keyword ad group that shares its product sells them. Make a campaign for them first.`;
+const staDestQ = (r, c) => `Sellora can't tell what ${staEsc(c.agn)} sells: check that it sells ${staEsc(staKindTxt(staKindsOf(r.term)))}.`;
 
 // Work the dialog's checks out again for what is in its fields now, and enable or disable "Add to review list".
 function staDlgCheck() {
@@ -3802,8 +3916,9 @@ function staDlgCheck() {
     STD.dest = c || null;
     STD.bid = Number($('stExBid').value);
     if (!c) bad(asin ? 'No manual product-targeting ad group advertises this product. Create one in the Ads console first.'
-      : 'No manual keyword ad group advertises this product. Create one in the Ads console first.');
+      : staDestWhy(r) ? staDestNo(r) : 'No manual keyword ad group advertises this product. Create one in the Ads console first.');
     else {
+      if (c.q) out.push(staCheck('warn', staDestQ(r, c)));
       const there = (staTgtsOf(r.brand).rows || []).some(x => x.ag === c.ag && (asin ? staLow(x.t).includes(r.tl) : staKey(x.t) === r.tk && /^EXACT$/i.test(x.mt)));
       const queued = ST_RL.items.some(x => (x.status === 'review' || x.status === 'approved' || x.status === 'exported') && x.kind === kind
         && x.brand === r.brand && staLow(x.term) === r.tl && x.dest && x.dest.ag === c.ag);
@@ -3823,8 +3938,9 @@ function staDlgCheck() {
     const c = STD.cands[Number($('stExDest').value)];
     STD.dest = c || null;
     STD.bid = Number($('stExBid').value);
-    if (!c) bad('No other manual keyword ad group advertises this product. Create one (an exact campaign) in the Ads console first — or use "Lower bid anyway" on its keyword.');
+    if (!c) bad(staDestWhy(r, true) ? staDestNo(r) : 'No other manual keyword ad group advertises this product. Create one (an exact campaign) in the Ads console first — or use "Lower bid anyway" on its keyword.');
     else {
+      if (c.q) out.push(staCheck('warn', staDestQ(r, c)));
       const there = (staTgtsOf(r.brand).rows || []).some(x => x.ag === c.ag && staKey(x.t) === r.tk && /^EXACT$/i.test(x.mt));
       if (there) bad(`${staEsc(c.agn)} already has this exact keyword: lower its bid there instead.`);
       else out.push(staCheck('ok', `${staEsc(c.agn)} has no exact keyword for it yet`));
@@ -4267,14 +4383,14 @@ function staQuick(r, M0) {
   }
   if (n === 'exact' || n === 'asinT') {
     const c = staDestinations(r, n === 'asinT')[0];
-    if (!c) return { skip: 'no ad group to add it to' };
+    if (!c) return { skip: (n === 'exact' && staDestWhy(r)) || 'no ad group to add it to' };
     if (staRlOpenFor(x => (x.kind === 'exact' || x.kind === 'asinT') && x.key === r.key)) return { skip: 'already in the review list' };
     if (!r.asin && (r.term.trim().split(/\s+/).length > STA.KW.words || r.term.length > STA.KW.chars)) return { skip: 'too long for a keyword' };
     return { items: [staExactItem(r, n, c, r.sugBid)] };
   }
   if (n === 'iso') {
     const c = staDestinations(r, false).filter(x => x.ag !== r.ag)[0];
-    if (!c) return { skip: 'no other ad group for its own exact keyword' };
+    if (!c) return { skip: staDestWhy(r, true) || 'no other ad group for its own exact keyword' };
     const at = staNegAtAmazon(r.brand, 'ag|' + r.ag, r.term, 'nx');
     if (!at && staDayCount(r.brand) >= STA.DAY_MAX) return { skip: 'day\'s limit reached' };
     return { items: staIsoItems(r, c, r.isoBid, !!at) };
@@ -5465,7 +5581,7 @@ async function staLockSet(on) {
 /* ================= LISTS & SETTINGS ================= */
 let STS_B = 'SP';
 // brand: the brand to open on ('SP' / 'CPC'; else the one picked on this page); focus 'tgt': scrolled to the target ACoS
-// field and focused (the no-target warning's "Set a target ACoS", here, on N-Gram and on Placement).
+// field and focused. (The no-target warnings and "Change" open the Targets box since 26 Dec 2026: tgbOpen, ads/targets-box.js.)
 function staSetOpen(brand, focus) {
   STS_FROM = document.activeElement;
   STS_B = brand === 'SP' || brand === 'CPC' ? brand : $('stBrand').value === 'CPC' ? 'CPC' : 'SP';
@@ -5520,8 +5636,10 @@ function staSetShut() {
 }
 // Tab and Shift+Tab stay inside the open window (24 Dec 2026: they walked out of it, into the page underneath).
 function staSetTab(e) {
-  const box = $('stSet');
-  if (e.key !== 'Tab' || box.classList.contains('hide')) return;
+  if (!$('stSet').classList.contains('hide')) staTabIn($('stSet'), e);
+}
+function staTabIn(box, e) {
+  if (e.key !== 'Tab') return;
   const f = [...box.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')].filter(x => x.getClientRects().length);
   if (!f.length) return;
   const first = f[0], last = f[f.length - 1], at = document.activeElement;
@@ -5549,24 +5667,24 @@ function staSetForm() {
     fallbackTgt: tgt > 0 ? tgt : null, fallbackBe: be > 0 ? be : null,
     ig: typeof igSetRead === 'function' ? igSetRead(staSet(STS_B)) : (staSet(STS_B).ig || null) };     // Inventory Guard's thresholds from their fields
 }
-// Any "Set a target ACoS" button on any page (data-settgt="SP" / "CPC", or "1" for the brand picked).
+// Any "Change" or "Set a target ACoS" button on any page (data-settgt="SP" / "CPC", or "1" for the brand picked): the Targets box (ads/targets-box.js).
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-settgt]');
   if (!b) return;
   e.preventDefault();
-  staSetOpen(b.dataset.settgt, 'tgt');
+  tgbOpen(b.dataset.settgt);
 });
 // The target ACoS choices (UI review, 21 Dec 2026: a typed-in number was hard to get right, so a pick of 14 / 16 / 18 / 20 %).
 // Blank stays the first choice (from break-even); a target saved earlier that is not one of them stays offered, so a save
-// never drops it.
+// never drops it. blank: the first choice in other, shorter words (the Targets box, ads/targets-box.js, whose columns are narrow and say the rest underneath).
 const STA_TGT_CHOICES = [14, 16, 18, 20];
-function staTgtOpts(cur) {
+function staTgtOpts(cur, blank) {
   const v = Number(cur) > 0 ? Number(cur) : null;
   const list = STA_TGT_CHOICES.slice();
   if (v != null && !list.includes(v)) list.push(v);
   list.sort((a, b) => a - b);
-  return `<option value=""${v == null ? ' selected' : ''}>Blank: from break-even</option>`
-    + list.map(n => `<option value="${n}"${n === v ? ' selected' : ''}>${n}%${STA_TGT_CHOICES.includes(n) ? '' : ' (saved earlier)'}</option>`).join('');
+  return `<option value=""${v == null ? ' selected' : ''}>${blank || 'Blank: from break-even'}</option>`
+    + list.map(n => `<option value="${n}"${n === v ? ' selected' : ''}>${n}%${blank || STA_TGT_CHOICES.includes(n) ? '' : ' (saved earlier)'}</option>`).join('');
 }
 function staSetDraw() {
   const b = STS_B, D = STS_DRAFT[b], S = D ? Object.assign({}, staSet(b), D.now) : staSet(b);
@@ -5593,9 +5711,12 @@ function staSetDraw() {
     <div class="sta-f"><label for="stSetBe">Break-even ACoS for ${staEsc(staBrandName(b))} (%)</label>
     <input id="stSetBe" type="number" min="1" max="150" step="1" value="${S.fallbackBe || ''}" placeholder="Blank: target + ${STA_BE_GAP}">
     <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Blank: always the target + ${STA_BE_GAP} points, whatever overhead and salary are in Profit &amp; Margin. Both blank: profit verdicts stay off for this brand.</small>
+    <small id="stSetBeNot" class="hide"></small>
     <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`
     + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '')   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
     + staLockHtml();
+  ['stSetTgt', 'stSetBe'].forEach(id => $(id).addEventListener('input', staSetBeSay));
+  staSetBeSay();
   STS_SHUT = staLockShut(b);
   if (STS_SHUT) $('stSetBody').querySelectorAll('textarea,input,select').forEach(x => { x.disabled = true; Object.assign(x.style, { opacity: '.6', cursor: 'not-allowed' }); });
   const kept = Object.keys(STS_DRAFT).filter(x => x !== b).map(staBrandName);
@@ -5603,6 +5724,21 @@ function staSetDraw() {
   $('stSetNote').textContent = (STS_SHUT ? 'View only. ' + staLockWhy(b) : STS.where === 'local' ? 'The shared lists could not be read. What is saved here stays in this browser, and no page goes by a target from it.' : 'Shared with everyone who has this tab.')
     + (kept.length ? ` What you changed for ${kept.join(' and ')} is kept: Save saves it too.` : '');
   STS_WAS = D ? D.was : staSetForm();
+}
+// Under an empty break-even box: that it is not set, in orange, and what is used for it, following the target picked. Nothing with the target blank
+// too: then no profit verdict is made.
+function staSetBeSay() {
+  const el = $('stSetBeNot'), tgt = Number($('stSetTgt').value), off = tgt > 0 && !(Number($('stSetBe').value) > 0);
+  if (!el) return;
+  el.innerHTML = off ? `<span class="atg-nobe">Break-even not set.</span> ${atgR(tgt + STA_BE_GAP)}% is used until it is typed in: the target + ${STA_BE_GAP} points.` : '';
+  el.classList.toggle('hide', !off);
+}
+// Lists or targets were saved: every page goes by them now. (atgRedraw: the pages of Advertising that renderSt does not draw)
+function staSetSaved() {
+  STS.stamp = (STS.stamp || 0) + 1;
+  STM = null;
+  renderSt();
+  atgRedraw();
 }
 // Save: the brand on view (as before, also with nothing changed in it), then the other one when something was changed for it. A break-even that is
 // not above its target stops everything before the first save, on the brand it is in. A save that fails: said, with what was saved before it.
@@ -5617,7 +5753,7 @@ async function staSetOk() {
     $('stSetBe').focus();
     return;
   }
-  const done = [], after = () => { STS.stamp = (STS.stamp || 0) + 1; STM = null; renderSt(); atgRedraw(); };     // atgRedraw: the pages of Advertising that renderSt does not draw
+  const done = [];
   STS_BUSY = true;
   try {
     for (const x of todo) {
@@ -5627,7 +5763,7 @@ async function staSetOk() {
         if (x.b !== STS_B) STS_B = x.b;
         if (e.shut) delete STS_DRAFT[x.b];
         if (done.length || e.shut) staSetDraw();
-        if (done.length) after();
+        if (done.length) staSetSaved();
         $('stSetNote').innerHTML = `<span class="sta-bad">${staEsc(e.said || saveErrWords(e))} ${done.length ? `${staEsc(done.map(staBrandName).join(' and '))}'s lists are saved, ${staEsc(staBrandName(x.b))}'s are not.` : 'Nothing changed.'}</span>`;
         return;
       }
@@ -5636,7 +5772,7 @@ async function staSetOk() {
     }
   } finally { STS_BUSY = false; }
   $('stSet').classList.add('hide');
-  after();
+  staSetSaved();
   stFoot(`<span>Lists for ${done.map(staBrandName).join(' and ')} saved${STS.where === 'local' ? ' in this browser' : ''}.</span>`);
   staSetShut();
 }
@@ -5702,8 +5838,8 @@ try {
   const z = Number(localStorage.getItem('stSize'));
   if ([25, 50, 100, 250].includes(z)) { ST_SIZE = z; $('stSize').value = String(z); }
 } catch (e) { /* no storage */ }
-// Campaign × Product's target: where it comes from, and Lists & settings on the brand picked (never a typed-in target).
-$('stCpTarget').addEventListener('click', () => staSetOpen($('stBrand').value, 'tgt'));
+// Campaign × Product's target: where it comes from, and the Targets box on the brand picked (never a target typed in on the page).
+$('stCpTarget').addEventListener('click', () => tgbOpen($('stBrand').value));
 ['stFilter', 'stMinSpend'].forEach(id => $(id).addEventListener('input', () => {
   clearTimeout(ST_FT);
   ST_PG = 0;
@@ -5734,7 +5870,7 @@ staBarWire({ pg: 'st', win: 'stWin', pf: 'stPf', chips: 'stChips', note: 'stWinN
   else return false;
   return true;
 } });
-// ("Set a target ACoS" buttons anywhere: the one data-settgt handler, with staSetOpen.)
+// ("Set a target ACoS" buttons anywhere: the one data-settgt handler, which opens the Targets box, ads/targets-box.js.)
 $('stMsg').addEventListener('click', e => { if (e.target.closest('[data-staretry]')) ensureSt(); });
 // "Try again" after a load that failed every try.
 $('stTable').addEventListener('click', e => { if (e.target.closest('[data-staretry]')) ensureSt(); });
@@ -5829,6 +5965,7 @@ $('stSelAdd').addEventListener('click', async () => {
   const added = [];
   const skipped = [];
   $('stSelAdd').disabled = true;
+  await staSellsIn();
   for (const r of [...ST_SEL.values()]) {
     const q = staQuick(r);
     if (q.skip) { skipped.push(`"${r.term}" (${q.skip})`); continue; }
@@ -6700,9 +6837,9 @@ function staXlSpec() {
     if (staPart() === 'tgt') totals.push(['Burning Money: keywords and targets (box)', L.burnTgt.filter(g => g.cat === 'burn').length, 'int'], ['Worth Scaling: keywords and targets (box)', L.scaleTgt.length, 'int']);
     else totals.push(['Burning Money (box)', staBurnSum(L.burn).sp, 'money'], ['Burning Money: term rows (box)', L.burn.length, 'int'],
       ['Worth Scaling: term rows (box)', L.scale.length, 'int'], ['Competing Paths: search terms (box)', L.groups.length, 'int']);
-    note = `Sorted as on screen: ${ST_SORT.k ? `${STA_XL_SORT[ST_SORT.k] || ST_SORT.k}, ${ST_SORT.d > 0 ? 'lowest' : 'highest'} first` : 'the view\'s own order'}. `
+    note = staBeXl(brands, `Sorted as on screen: ${ST_SORT.k ? `${STA_XL_SORT[ST_SORT.k] || ST_SORT.k}, ${ST_SORT.d > 0 ? 'lowest' : 'highest'} first` : 'the view\'s own order'}. `
       + (ST_VIEW === 'all' || ST_VIEW === 'paths' ? 'One row per path (a search term in one ad group), its search term\'s paths together. ' : '')
-      + 'Every row under the filters, not only the page shown.';
+      + 'Every row under the filters, not only the page shown.');
   }
   return { page: 'Search Term Analysis', brand: pick === 'ALL' ? 'All' : staBrandName(pick), from: String(from || '').slice(0, 10), to: String(to || '').slice(0, 10),
     winNote, sources: staXlStSrc().concat(more), filters, totals, note, sheets: [pkSheet(staXlTab(view), cols, R.rows)] };

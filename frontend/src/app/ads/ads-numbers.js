@@ -34,7 +34,7 @@
  *                                of sales and of ad figures in last night's run, red when either is more than 2 days old.
  *
  * Main functions: staBurnSum, staStake, staSmall, staNumbers, staWindowTxt, adsWinOf, staFb, staTgtOf, staNoTgtBrands,
- * staNoTgtCount, atgOf, atgBand, atgLine, atgRedraw, adsBrandTotals, tSalesEnd, tSalesBehind, adsAsOfPaint, adsAsOfTake, adsAsOfHtml, adsPage, adsPager, adsLeft. */
+ * staNoTgtCount, staBeOff, staBeOffHtml, staBeXl, atgOf, atgBand, atgLine, atgRedraw, adsBrandTotals, tSalesEnd, tSalesBehind, adsAsOfPaint, adsAsOfTake, adsAsOfHtml, adsPage, adsPager, adsLeft. */
 
 /* ---------- a page left ---------- */
 // Was this Advertising page left for another screen? It is empty then, and nothing is drawn on it until it opens again
@@ -155,9 +155,9 @@ function staWindowTxt(M) {
 }
 /* ---------- a money tile's window and scope, and why two figures differ (Stage 4) ---------- */
 // The page kit's pieces (core/page-kit.js, first on the page), the loading screen (ads/ads-loading.js) and the dates in words
-// (ads/ads-dates.js), word to the Today page (ads/today.js) and the new cards (ads/ads-cards.js, small-terms.js, results.js): f() drawn with them, or '' where they are not loaded (a bare test sandbox). Any other error still surfaces.
+// (ads/ads-dates.js), word to the Today page (ads/today.js) and the new cards (ads/ads-cards.js, small-terms.js, results.js, amz-changes.js): f() drawn with them, or '' where they are not loaded (a bare test sandbox). Any other error still surfaces.
 function adsKit(f) {
-  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^(pk|adsLoad|adsWhen|adsDays|adsFinal|adsFresh|tdy|crd|adsRange|adsSaleBar|ovc|acal|smt|rsl)\w* is not defined/.test(e.message)) return ''; throw e; }
+  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^(pk|adsLoad|adsWhen|adsDays|adsFinal|adsFresh|tdy|crd|adsRange|adsSaleBar|ovc|acal|smt|rsl|ach)\w* is not defined/.test(e.message)) return ''; throw e; }
 }
 // The page kit's words for a window (pkWinTxt) as the Advertising pages say them: "settled" is "final figures 14 Oct–12 Nov", and
 // "calendar" goes, "23–29 Nov".
@@ -267,7 +267,22 @@ function staFb(b) {
   const tgt = t || Math.max(1, e - STA_BE_GAP), be = Math.max(e || t + STA_BE_GAP, tgt);
   return { tgt, be, setBe: !!e };
 }
-const staFbTxt = b => { const f = staFb(b); return f ? `${Math.round(f.tgt)}% target · ${Math.round(f.be)}% break-even` : 'no target'; };
+const staFbTxt = b => { const f = staFb(b); return f ? `${Math.round(f.tgt)}% target · ${f.setBe ? `${Math.round(f.be)}% break-even` : `<span class="atg-nobe">break-even not set</span> (${Math.round(f.be)}% used)`}` : 'no target'; };
+/* A BREAK-EVEN NOBODY TYPED IN (25 Dec 2026). The box in Lists & settings may stay empty; the pages then judge by the brand's target + STA_BE_GAP
+ * points (staFb), which stands in for the real figure and is not known to be right. So wherever it counts, the page says that it is not set, in
+ * orange, and what is used until it is. Only words: the sum is staFb's, as before.
+ * staBeOff: these brands' ones with a target and an empty box. staBeOffHtml: the words, '' when every box is filled. staBeXl: the same words, each brand
+ * by name, before the note of an Excel file that lists a break-even (its Summary sheet). */
+const staBeOff = brands => (brands || []).filter(b => { const f = staFb(b); return !!f && !f.setBe; });
+function staBeOffSay(brands, named) {
+  const off = staBeOff(brands), be = b => atgR(staFb(b).be) + '%';
+  if (!off.length) return null;
+  const who = named || off.length < brands.length ? ` for ${off.map(adsBrandName).join(' and ')}` : '';
+  const used = off.every(b => be(b) === be(off[0])) ? be(off[0]) : off.map(b => `${adsBrandName(b)} ${be(b)}`).join(', ');
+  return [`Break-even not set${who}:`, `target + ${STA_BE_GAP} points (${used}) is used until it is typed in`];
+}
+const staBeOffHtml = brands => { const x = staBeOffSay(brands); return x ? `<span class="atg-nobe">${x[0]}</span> ${x[1]}` : ''; };
+const staBeXl = (brands, note) => { const x = staBeOffSay(brands, true); return x ? `${x.join(' ')}.${note ? ' ' + note : ''}` : note; };
 // Per brand: the term rows of the window with orders that are not judged for want of a target (r.noTgt). { brand: n }.
 function staNoTgtCount(M) {
   const n = {};
@@ -376,9 +391,45 @@ function atgWords(brands) {
 const atgEach = brands => (brands.some(b => atgOf(b).set) ? brands.map(b => `${adsBrandName(b)} ${atgOf(b).high}%${atgOf(b).set ? '' : ', none saved'}`).join(', ') : '');
 // Why the saved targets are not here: this account may not see them (nothing is broken), or the read failed.
 const atgLostTxt = () => (/permission/i.test(STS.err || '') ? 'Your account can\'t see the brands\' target ACoS' : 'The saved targets could not be read just now');
-/* The line that says which target a page went by, and the way to change it: Lists & settings on that brand (data-settgt, search-terms.js), for
- * whoever may open Search Term Analysis. '' until the targets are read. */
-function atgLine(brands) {
+/* ---------- TARGET TACoS: ad spend held against ALL sales, per brand ---------- */
+/* THE RULE (26 Dec 2026, step 1 of the final Advertising plan; the only place it is written): TACoS, ad spend ÷ all sales, is good up to the brand's
+ * own target TACoS and too high above it. It is typed in the Targets box (ads/targets-box.js) and kept beside the target ACoS, in the same shared
+ * document (adsSettings/{brand}.fallbackTacos).
+ * A BRAND WITH NONE TYPED IN keeps TTG_OLD, the 20% that stood in the code for both brands: its pages say and colour exactly what they did
+ * before, down to the last digit (set: false; each place keeps its own old shades for it).
+ * For totals and products only: a keyword, a search term or a bid has no sales of its own beside the ads', so those stay with the target ACoS.
+ *   one brand                   ttgOf(brand)            { top, set: was it typed in }
+ *   a figure over both brands   ttgBand(brands, salesOf)  the two weighted by each brand's sales in that figure, which is the TACoS the two would
+ *                                                       have together with each exactly on its own target
+ *   the Overview's periods      ttgPer(brands, periods, cut)  the same, over the very days its TACoS adds up
+ * Unread lists, or an old copy in this browser (staFbLost): none typed in. */
+const TTG_OLD = 20;
+function ttgOf(b) {
+  let v = 0;
+  try { v = staFbLost() ? 0 : Number(staSet(b).fallbackTacos); } catch (e) { v = 0; }       // the lists are not on this page
+  return v > 0 ? { top: atgR(v), set: true } : { top: TTG_OLD, set: false };
+}
+function ttgBand(brands, salesOf) {
+  const bs = brands && brands.length ? brands : ['SP', 'CPC'], T = bs.map(ttgOf), set = T.some(x => x.set);
+  if (T.every(x => x.top === T[0].top)) return { top: T[0].top, set };
+  const w = bs.map(b => Math.max(0, Number(salesOf && salesOf(b)) || 0)), all = w.reduce((t, x) => t + x, 0);
+  return { top: atgR(T.reduce((t, x, i) => t + x.top * (all > 0 ? w[i] / all : 1 / bs.length), 0)), set, mixed: true };
+}
+// periods: those of tSeries (placement.js) that have ad figures, days, weeks, months or quarters as T_GRAN stands now; cut: { from, to }, own dates, which
+// cut the first and the last of them. Never today, as there.
+function ttgPer(brands, periods, cut) {
+  const on = new Set(periods), { from, to } = cut || {}, today = sdToday();
+  return ttgBand(brands, b => Object.entries((TREND.d || {})[b] || {}).reduce((t, [day, v]) => t + (v && day < today && !(from && (day < from || day > to)) && on.has(tPeriodKey(day)) ? v[T_I.sales] || 0 : 0), 0));
+}
+// Is a TACoS over it? A typed one is held to a tenth of a percent, which is what the pages show then (atgIs); the old 20 as before.
+const ttgHigh = (v, g) => v != null && isFinite(v) && (g.set ? atgR(v) : v) > g.top;
+// "Ridhi 12%, Cotton Print Club 15%"; a brand without one beside a brand with one: "Cotton Print Club 20%, none saved". '' when none has one.
+const ttgEach = brands => (brands.some(b => ttgOf(b).set) ? brands.map(b => `${adsBrandName(b)} ${ttgOf(b).top}%${ttgOf(b).set ? '' : ', none saved'}`).join(', ') : '');
+
+/* The line that says which target a page went by, and the way to change it: the Targets box (data-settgt, ads/targets-box.js), for
+ * whoever may open Search Term Analysis. '' until the targets are read. It also says when a break-even was never typed in; o.be false: not on
+ * this page, which goes by the target alone. o.tacos: a page that holds a TACoS against its target says that one too, once one is typed in. */
+function atgLine(brands, o) {
   const bs = brands || [];
   if (!atgReady() || !bs.length) return '';
   const on = bs.filter(b => atgOf(b).set), off = bs.filter(b => !atgOf(b).set), names = l => l.map(adsBrandName).join(' and ');
@@ -388,14 +439,15 @@ function atgLine(brands) {
   const said = on.length ? `<b>Target ACoS:</b> ${adsEsc(atgEach(on))}${none ? '. ' : ''}` : '';
   const tip = on.length ? `Good: from ${Math.round(ATG.GROW * 100)}% of the target up to the target (${on.map(b => `${adsBrandName(b)} ${atgTxt(atgOf(b))}`).join(', ')}). Above it: too high. Under it: room to grow.`
     + (bs.length > 1 && !atgSame(bs) ? ' Totals of both brands: the two targets, weighted by each brand\'s ad sales.' : '') : '';
-  return `<span class="atg"${tip ? ` title="${adsEsc(tip)}"` : ''}>${said}${adsEsc(none)}`
-    + (adsCanSt() && !lost ? `<span class="atg-sp"> </span><button type="button" class="atg-set" data-settgt="${off.length ? off[0] : on[0]}" title="Lists &amp; settings: one target for each brand, for every Advertising page">${on.length ? 'Change' : 'Set it'}</button>` : '') + '</span>';
+  const noBe = o && o.be === false ? '' : staBeOffHtml(bs), tac = o && o.tacos ? ttgEach(bs) : '';
+  return `<span class="atg"${tip ? ` title="${adsEsc(tip)}"` : ''}>${said}${adsEsc(none)}${tac ? `. <b>Target TACoS:</b> ${adsEsc(tac)}` : ''}${noBe ? '. ' + noBe : ''}`
+    + (adsCanSt() && !lost ? `<span class="atg-sp"> </span><button type="button" class="atg-set" data-settgt="${off.length ? off[0] : on[0]}" title="Targets: one of each for each brand, for every Advertising page">${on.length ? 'Change' : 'Set it'}</button>` : '') + '</span>';
 }
 // The same line in its own place on a page (index.html).
-function atgPaint(id, brands) {
+function atgPaint(id, brands, o) {
   const el = typeof $ === 'function' ? $(id) : null;
   if (!el) return;
-  const h = atgLine(brands);
+  const h = atgLine(brands, o);
   if (el.atg !== h) { el.atg = h; el.innerHTML = h; }
   el.classList.toggle('hide', !h);
 }

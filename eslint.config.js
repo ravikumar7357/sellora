@@ -1,5 +1,6 @@
 /* Lint for everything WE write in this repo. Not linted: the copy of Pricing-App (frontend/src, frontend/public and the
- * copied frontend/tests) — that code is Pricing-App's, copied byte for byte, and is changed there, not here. */
+ * copied frontend/tests) — that code is Pricing-App's, copied byte for byte, and is changed there, not here.
+ * The page's Advertising, Inventory and Reimbursement files get a check of their own: tools/check-page-code.js. */
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 

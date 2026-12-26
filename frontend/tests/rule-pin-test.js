@@ -9,7 +9,6 @@
  *   node tests/rule-pin-test.js            → the test
  *   node tests/rule-pin-test.js --print    → the counts with the code now (to write new pins after a rule change that is MEANT)
  * Exports mixedPage(files) and ruleCounts(C) for comparing revisions. */
-const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { load } = require('./listing-rules-test.js');
@@ -154,7 +153,7 @@ if (require.main === module) {
   try {
     old = {};
     fs.readdirSync(DIR).filter(f => f.endsWith('.js')).forEach(f => {
-      try { old[f] = cp.execSync(`git show ${BEFORE}:Pricing-App/src/app/listing/${f}`, { cwd: path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps'))), maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); }
+      try { old[f] = require('./sellora-old-code.js').show(BEFORE, `Pricing-App/src/app/listing/${f}`); }
       catch (e) { old[f] = ''; }               // a file that commit did not have (title-fix.js, aplus-audit.js…)
     });
     if (!old['listing-rules.js']) old = null;

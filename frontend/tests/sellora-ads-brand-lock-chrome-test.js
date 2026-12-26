@@ -40,11 +40,13 @@ let H = null;
   const pale = async () => { const off = await ev(`document.getElementById('stSetOk').disabled`); return (await H.measure('#stSet')).filter(x => !/^(textarea|option|select)|\.ui-badge/.test(x.sel) && !(x.sel === 'button#stSetOk' && off) && (x.size < 12 || (x.ratio != null && x.ratio < x.need))).map(x => [x.text, x.sel, x.size, x.ratio, x.color, x.bg]).slice(0, 6); };
   const part = async (name, fn) => { console.log(`== ${name} ==`); try { await fn(); } catch (e) { fail++; console.log(`  FAIL ${name}: stopped — ` + String((e && e.stack) || e).slice(0, 500)); } };
   // Campaigns, Cotton Print Club picked, and the button beside its target
+  // (Change opens the Targets box since 26 Dec 2026, sellora-ads-targets-box-chrome-test.js; Lists & settings opens here on that brand, the keyboard going back to Change)
+  const lists = async () => { await ev(`document.querySelector('#campsTgt [data-settgt]').focus()`); await Hm(`staSetOpen('CPC', 'tgt')`); };
   const fromCampaigns = async () => {
     await open('camp', 9000);
     await ev(`(() => { const s = document.getElementById('campsBrand'); s.value = 'CPC'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await until(`/Cotton Print Club 14%/.test((document.querySelector('#campsTgt') || {}).innerText || '') && !!document.querySelector('#campsTgt [data-settgt]')`, 15000, 'the target line of Campaigns');
-    await click('#campsTgt [data-settgt]');
+    await lists();
     await until(isOpen, 8000, 'Lists & settings open');
     await until(`window.__FB.reads.includes(${JSON.stringify(LOCK)})`, 8000, 'the setting read');
     await sleep(400);
@@ -99,7 +101,7 @@ let H = null;
     await click('#stSetOk');
     await until(isShut, 8000, 'closed after Save');
     ok('…and saved; Cotton Print Club as it was', (await kept('adsSettings/SP')).fallbackTgt === 20 && (await kept('adsSettings/CPC')).fallbackTgt === 14);
-    await click('#campsTgt [data-settgt]');
+    await lists();
     await until(isOpen, 8000, 'open again');
     ok('opened again: view only from the first moment', (await fields())[1] > 8);
     await key('Escape');

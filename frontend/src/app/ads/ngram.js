@@ -738,7 +738,7 @@ function ngSubRow(g, f, nx, cols) {
     const r = ngHarvestRow(nx.r);
     const c = staDestinations(r, false)[0];
     right = `<p>Adds <b>"${staEsc(r.term)}"</b> as its own exact keyword${c ? ` in <b>${staEsc(c.cn)}</b> · ${staEsc(c.agn)}` : ''} at about <b>${staMoney(r.sugBid)}</b> (CPC ${staMoney(r.cpc)} +${Math.round(STA.STEP * 100)}%, under the ceiling ${staMoney(r.ceil)}).</p>`
-      + `<p class="sta-s">${staInt(r.o)} orders at ${staPct(r.acos)} ACoS through ${staEsc(staPathLabel(r.kw, r.mt))}, target ${staPct(r.tgtUse)}.${c ? '' : ' No manual keyword ad group advertises its product yet: the dialog says so.'} Once the new keyword takes the term, Competing Paths suggests the negative on the old path.</p>`;
+      + `<p class="sta-s">${staInt(r.o)} orders at ${staPct(r.acos)} ACoS through ${staEsc(staPathLabel(r.kw, r.mt))}, target ${staPct(r.tgtUse)}.${c ? '' : staDestWhy(r) ? ` Not added by itself: ${staEsc(staDestWhy(r))}.` : ' No manual keyword ad group advertises its product yet: the dialog says so.'} Once the new keyword takes the term, Competing Paths suggests the negative on the old path.</p>`;
   } else if (nx.act === 'st') {
     const any = NG_PLAN_KEYS.some(k => P[k].length);
     right = `<p>${staEsc(nx.text)}.</p>${any ? plan() : ''}<p class="sta-s">"${nx.low ? 'Lower bids where it sells' : 'Open in Search Term Analysis'}" shows its search terms there, each judged on its own.</p>`;
@@ -764,7 +764,7 @@ function ngQuick(g, dayUsed, min) {
   if (nx.act === 'harvest') {
     const r = ngHarvestRow(nx.r);
     const c = staDestinations(r, false)[0];
-    if (!c) return { skip: 'no manual keyword ad group advertises its product' };
+    if (!c) return { skip: staDestWhy(r) || 'no manual keyword ad group advertises its product' };
     if (ngOpenRl(x => x.kind === 'exact' && x.key === r.key)) return { skip: 'already in the review list' };
     return { items: [staExactItem(r, 'exact', c, r.sugBid)] };
   }
@@ -841,9 +841,9 @@ function ngLinkClick(e) {
   return true;
 }
 
-// Lists & settings, on the brand given (a pattern's, or the one picked here), on its target ACoS field.
+// The Targets box (ads/targets-box.js), on the target ACoS of the brand given (a pattern's, or the one picked here).
 function ngSetTarget(brand) {
-  staSetOpen(brand === 'SP' || brand === 'CPC' ? brand : $('ngBrand').value, 'tgt');
+  tgbOpen(brand === 'SP' || brand === 'CPC' ? brand : $('ngBrand').value);
 }
 
 /* ---------- export ---------- */
@@ -1034,7 +1034,7 @@ function ngXlSpec() {
   const sortK = { term: 'N-gram', n: 'Search terms', c: 'Clicks', sp: 'Ad spend', s: 'Ad sales', o: 'Orders', acos: 'ACoS', cvr: 'CVR', ncp: 'Campaigns', conv: 'Converting terms', nos: 'No-order spend' };
   return { page: 'N-Gram Analysis', brand: f.brand === 'ALL' ? 'All' : staBrandName(f.brand), from: String(x.from || '').slice(0, 10), to: String(x.to || '').slice(0, 10),
     winNote: staWindowTxt(M), sources: staXlStSrc(), filters, totals,
-    note: `Sorted as on screen: ${sortK[NGS.sort.k] || NGS.sort.k}, ${NGS.sort.d > 0 ? 'lowest' : 'highest'} first. One row per pattern; patterns share search terms, so their figures overlap — the boxes count each search term once. N-grams of a single search term are left out, as on screen. In the Classification column, Waste is Burning Money and Winner is Worth Scaling.`,
+    note: staBeXl(brands, `Sorted as on screen: ${sortK[NGS.sort.k] || NGS.sort.k}, ${NGS.sort.d > 0 ? 'lowest' : 'highest'} first. One row per pattern; patterns share search terms, so their figures overlap — the boxes count each search term once. N-grams of a single search term are left out, as on screen. In the Classification column, Waste is Burning Money and Winner is Worth Scaling.`),
     sheets: [pkSheet(`${f.size ? f.size + '-word' : 'All'} patterns`, cols, rows)] };
 }
 
@@ -1215,6 +1215,7 @@ $('ngFoot').addEventListener('click', e => {
 $('ngSelAdd').addEventListener('click', async () => {
   const added = [], skipped = [], dayUsed = {};
   $('ngSelAdd').disabled = true;
+  await staSellsIn();
   for (const k of [...NGS.sel.keys()]) {
     const g = ngOf(k);   // the pattern as the model has it now (a change rebuilds it)
     if (!g) continue;

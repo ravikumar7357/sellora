@@ -4,7 +4,6 @@
  * (28 Nov 2026) The 2nd source is the Bestseller keyword scout (Pricing-API/KeywordScout.gs), in place of the Brand Analytics uploads: its
  * tab here is what the real backend file writes for SAMPLE bestsellers (tests/kw-scout-sample.js — this machine cannot reach Amazon).
  * Two listings in our real title format: a Ridhi tablecloth and a Whimsical Corner (CPC) napkin set; their before → after is printed. */
-const cp = require('child_process');
 const path = require('path');
 const { load } = require('./listing-rules-test.js');
 let pass = 0, fail = 0;
@@ -254,9 +253,8 @@ const keysOf = t => String(t).toLowerCase().split(/\s+/).filter(Boolean);
 
   console.log('== titles, bullets and descriptions unchanged ==');
   {
-    const ROOT = path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')));
     let before = null;
-    try { before = cp.execSync('git show 91c70039:Pricing-App/src/app/listing/listing-rules.js', { cwd: (process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); } catch (e) { before = null; }
+    try { before = require('./sellora-old-code.js').show('91c70039', 'Pricing-App/src/app/listing/listing-rules.js'); } catch (e) { before = null; }
     if (!before) ok('(the rules before this change, 91c70039, are not in this checkout — skipped)', true);
     else {
       const A = load({ src: before }), B = load({});
@@ -414,9 +412,8 @@ const keysOf = t => String(t).toLowerCase().split(/\s+/).filter(Boolean);
 
   console.log('== the search-keyword rules themselves are unchanged; the upload code is gone ==');
   {
-    const ROOT = path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')));
     let before = null;
-    try { before = cp.execSync('git show dae39d46:Pricing-App/src/app/listing/listing-rules.js', { cwd: (process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); } catch (e) { before = null; }
+    try { before = require('./sellora-old-code.js').show('dae39d46', 'Pricing-App/src/app/listing/listing-rules.js'); } catch (e) { before = null; }
     if (!before) ok('(the rules before this change, dae39d46, are not in this checkout — skipped)', true);
     else {
       const A = load({ src: before }), B = load({});

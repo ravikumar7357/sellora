@@ -2,9 +2,8 @@
  * Ravi, 26 Nov: two screens saved the same pieces. The rule lets one screen hold a line for 5 minutes.
  * Each rule sentence is played here against made-up holds; the database's own check is run at deploy by rules-tool.js.
  *   node tests/line-hold-rule-test.js      (RULES_FILE=<file> tests another copy) */
-const fs = require('fs'), path = require('path');
-const FILE = process.env.RULES_FILE || path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-App', 'database.rules.next.json');
-const rules = new Function('return (' + fs.readFileSync(FILE, 'utf8') + ')')().rules;
+const TEXT = process.env.RULES_FILE ? require('fs').readFileSync(process.env.RULES_FILE, 'utf8') : require('./sellora-old-code.js').read('Pricing-App/database.rules.next.json');
+const rules = new Function('return (' + TEXT + ')')().rules;
 let pass = 0, fail = 0;
 const ok = (name, cond) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name); } };
 

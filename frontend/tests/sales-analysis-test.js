@@ -3,7 +3,7 @@
  * The table — every view and metric — is the SAME as before this change (a7f61e07): every row, cell and value; Export the same file
  * (all rows). Only the cells' COLOUR and tooltip differ since 19 Dec 2026 (section 7: each month against the same row's month before). The top 15 + "Show other N", Show fewer, search over all rows, the story / cards / charts following brand, view
  * and metric, a card or a bar showing rows outside the top 15. */
-const fs = require('fs'), path = require('path'), cp = require('child_process');
+const fs = require('fs'), path = require('path');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 600) : '')); } };
 const SRC = f => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'sales', f), 'utf8');
@@ -65,7 +65,7 @@ function load(srcText, opts) {
 }
 const NOW = () => load(SRC('sales-analysis.js') + '\n;' + SRC('sales-analysis-insights.js'), { sai: true });
 let OLD = null;
-try { OLD = cp.execSync('git show a7f61e07:Pricing-App/src/app/sales/sales-analysis.js', { cwd: path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps'))), stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); } catch (e) { OLD = null; }
+try { OLD = require('./sellora-old-code.js').show('a7f61e07', 'Pricing-App/src/app/sales/sales-analysis.js'); } catch (e) { OLD = null; }
 const noRowAttr = h => String(h).replace(/<tr data-sa-row="[^"]*">/g, '<tr>');
 // (19 Dec 2026) the month cells without their colour class and tooltip: the old heat-map (sa-hot / sa-warm / sa-mild) and the
 // new up / down marks (sa-up1..3 / sa-dn1..3) are compared in section 7, everything else must stay the same

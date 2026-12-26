@@ -350,7 +350,7 @@ const texts = g => [].concat(g.titles.map(t => t.text), g.bullets.map(b => b.tex
 
   console.log('== 9 · the backend (Pricing-API, in a sandbox) ==');
   {
-    const read = f => fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', f), 'utf8');
+    const read = f => require('./sellora-old-code.js').read('Pricing-API/' + f);
     const props = { AI_MODEL: '', AI_MODEL_FAST: '', CLAUDE_API_KEY: 'k' };
     const LC = new Function('limgSp_', 'setBrand_', 'marketplaceId_', 'pricesForAsins_', 'limgErr_', 'prop_', read('ListingCreate.gs') + '\n;return { lcreateComp_ };')(
       () => ({ code: 200, body: { items: [{ asin: 'B0MIXAAAA1', summaries: [{ itemName: 'Bedsure Tablecloth', brand: 'Bedsure' }], productTypes: [{ productType: 'TABLECLOTH' }], attributes: { material: [{ value: 'Cotton' }], main_product_image_locator: [{}] },

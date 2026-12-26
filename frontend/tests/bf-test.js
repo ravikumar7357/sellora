@@ -5,7 +5,6 @@
  * The four combinations · the row's line · the layout before B / F is unchanged (only the line and the dots are added: compared with
  * the code of commit 43dec5b) · the counts are unchanged · the false errors the sync reads first · after 3 days: no more re-checks,
  * "open a case with Amazon" · the one data door. */
-const cp = require('child_process');
 const { load } = require('./listing-rules-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
@@ -17,7 +16,7 @@ const sizeText = s => s.replace('x', ' x ') + ' Inch';
 const GOOD = (size, color) => `Ridhi Cloth Napkins 100% Cotton ${sizeText(size)} Block Print - ${color}`;
 const LONG = (size, color) => `Ridhi Cloth Napkins 100% Cotton ${sizeText(size)} Block Print Reusable Dinner Napkins for Kitchen Party Wedding - ${color}`;
 const BEFORE = '43dec5b';                 // the last commit before B / F: the layout it drew is the layout to keep
-const git = file => { try { return cp.execSync(`git show ${BEFORE}:Pricing-App/src/app/listing/${file}`, { cwd: (process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), maxBuffer: 1e8 }).toString('utf8'); } catch (e) { return null; } };
+const git = file => { try { return require('./sellora-old-code.js').show(BEFORE, `Pricing-App/src/app/listing/${file}`); } catch (e) { return null; } };
 
 /* One parent PB of 20 napkins. L0–L9 have a title over 75 letters on the shop page (the catalogue title):
  *   L0–L3, L6, L8, L9: our submitted title is long too          → B🔴 F🔴 Our team (7)

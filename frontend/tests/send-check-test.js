@@ -235,7 +235,7 @@ const box = C => C.el('spModalBox').innerHTML;
     const size = Math.max(...docs.map(s => JSON.stringify(s.data).length));
     ok(`Fix all of 246: ${rows.length} rows split over ${docs.length} documents of at most 200 rows (largest ${Math.round(size / 1024)} KB — far under 1 MB)`, rows.length === 492 && docs.length === 3 && docs.every(s => Object.keys(s.data.rows).length <= 200) && size < 300000);
     ok('…named history/listing_<date>_<run>-1, -2, -3, kind "listing" on the document and every row', docs.map(s => s.path.slice(-2)).sort().join() === '-1,-2,-3' && docs.every(s => s.data.kind === 'listing' && s.data.day === day) && rows.every(row => row.kind === 'listing'));
-    const rules = require('fs').readFileSync(require('path').join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-App', 'firestore.rules'), 'utf8');
+    const rules = require('./sellora-old-code.js').read('Pricing-App/firestore.rules');
     const anyTabs = (rules.match(/function canAny\(\)[^]*?hasAny\(\[([^]*?)\]\)/) || [])[1] || '';
     ok('the rule for /history (canAny) lets every listing user write: Listing Health, Listing Rules, Image Manager, Listing Errors — no rule change', /match \/history\/\{doc\} \{\s*allow read, write: if canAny\(\);/.test(rules)
       && ['health', 'lrules', 'img', 'lerr'].every(tab => anyTabs.includes(`'${tab}'`)));

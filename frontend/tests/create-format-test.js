@@ -175,7 +175,7 @@ const TABLE_WORDS = /\b(?:tables?|drapes?|place setting|seats?|plates?|dining|ta
 
   console.log('== 6 · the AI\'s prompt (ListingAI.gs, prompt text only) ==');
   {
-    const gs = require('fs').readFileSync(require('path').join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'ListingAI.gs'), 'utf8');
+    const gs = require('./sellora-old-code.js').read('Pricing-API/ListingAI.gs');
     ok('ListingAI.gs: FORMAT (FACTS.format) — exactly FACTS.format.bullets bullets, FACTS.format.heads, the title order, a shape word only when FACTS.format.shapeWord',
       /FORMAT \(FACTS\.format, 4 Dec 2026\)/.test(gs) && /exactly FACTS\.format\.bullets bullets with exactly FACTS\.format\.heads/.test(gs) && /a shape word ONLY when/.test(gs) && /FACTS\.format\.shapeWord is true/.test(gs));
   }

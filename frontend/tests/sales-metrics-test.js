@@ -24,7 +24,6 @@ const near = (name, got, want, eps) => ok(name, typeof got === 'number' && Math.
 const strip = html => String(html).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..');
 const APP = path.join(ROOT, 'src', 'app');
-const API = path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API');
 const read = p => fs.readFileSync(p, 'utf8');
 
 // A fixed clock inside a sandbox: new Date() and Date.now() read ctx.__now.
@@ -34,7 +33,7 @@ const CLOCK = `(() => { const RD = Date; class FD extends RD { constructor(...a)
 /* =============================== 1. THE BACKEND RULES (Pricing-API, read only) =============================== */
 // One top-level function's source out of an Apps Script file.
 function gsFn(file, name) {
-  const src = read(path.join(API, file));
+  const src = require('./sellora-old-code.js').read('Pricing-API/' + file);
   const at = src.indexOf('function ' + name + '(');
   if (at < 0) throw new Error(name + ' not in ' + file);
   // match the braces (strings and comments skipped)
@@ -126,6 +125,7 @@ function app(nowIso, extra) {
       document: { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null, visibilityState: 'visible', createElement: () => makeEl('x', {}) },
       window: { addEventListener() {} }, TAB_OK: () => true, PNAME: {}, HEALTH: { SP: { rows: [] }, CPC: { rows: [] } }, H_LOADED: true,
       atgReady: () => true, atgOf: () => ({ low: 25, high: 35, set: false }), atgBand: () => ({ low: 25, high: 35, set: false }), atgIs: (v, b) => (v > b.high ? 'high' : v < b.low ? 'low' : 'in'),   // no target ACoS saved (ads/ads-numbers.js: its own test is ads-target-acos-test.js)
+      ttgOf: () => ({ top: 20, set: false }), ttgBand: () => ({ top: 20, set: false }), ttgHigh: (v, g) => v > g.top,   // …and no target TACoS (ads-target-tacos-test.js)
       AUDIT_MANUAL: {}, ME: { email: 'x@example.com', admin: true, tabs: [], brands: [] },
     };
     STUBS.forEach(n => { if (!(n in base)) base[n] = stub(); });

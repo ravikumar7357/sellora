@@ -188,6 +188,14 @@ html.sx-on .sx-help-sec ul{margin:0;padding-left:18px;font-size:13px;line-height
 html.sx-on .sx-help-sec .sx-copy>*{margin:0 0 10px;max-width:100%}
 html.sx-on .sx-help-sec .sx-copy small{display:block;font-size:12.5px;color:var(--muted)}
 
+/* ---- the details panel (core/page-kit.js #pkDrawer) stands over the page's top bar (26 Dec 2026) ----
+ * It was made to lie under it (45 against the bar's 50), so the bar, 92px high on these pages, covered the panel's name and its Close button.
+ * Over the bar and under the menu of a phone (its shade is 55, the menu 60), which still opens over everything; the box that confirms an Apply comes from
+ * the panel, so it stands one over it. On a computer the panel also ends where the left menu begins, in place of going under it in a small window. */
+html.sx-on body.sx-ads #pkDrawer{z-index:52}
+html.sx-on body.sx-ads #pkConf{z-index:53}
+@media (min-width:861px){html.sx-on body.sx-ads #pkDrPanel{width:min(980px,calc(100vw - var(--side-w) - 24px))}}
+
 /* ================================================================ 2. only the page scrolls; column headers pinned under the bar */
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.sta-wrap,.xlwrap,.px-tw,.ag-wrap){max-height:none}
 html.sx-on body.sx-ads .main>[id^="pane"] table.sx-pinned>thead{position:relative;z-index:8;transform:translateY(var(--sx-ty,0px))}
@@ -572,15 +580,27 @@ html.sx-on body.sx-ads .sx-help-now .sx-copy>*{color:var(--ink)}
 html.sx-on body.sx-ads .sx-note-g .sx-copy :is(ol,ul){margin:0;padding-left:20px}
 html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(ol,ul){padding-left:20px}
 
-/* ---- a locked "Apply to Amazon" is not shown (11c.) ----
- * Each rule asks for the page's own mark of a lock (its "waiting for …" line, or the disabled button's reason), so the button is
- * back by itself once the lock is gone, disabled buttons with another reason (nothing ticked) are left alone, and there is
- * nothing here to remove on the day Apply works. */
-html.sx-on body.sx-ads .pk-acts:has(.pk-locked) :is(.pk-apply,.pk-locked),
-html.sx-on body.sx-ads #igSel:has(.ig-locked) :is([data-igact="apply"],.ig-locked),
-html.sx-on body.sx-ads .dp-amz>section:has(.dp-locked) :is([data-dpamz],.dp-locked),
-html.sx-on body.sx-ads .plx-apply[disabled],
-html.sx-on body.sx-ads :is(#stDlgApply,#stRlApply)[disabled][title^="Waiting for"]{display:none !important}
+/* ---- a locked "Apply to Amazon" shows in its place, with its lock (11c.; vishesh, 26 Dec 2026: "you can lock it, but dont hide it") ----
+ * It looks shut, not like the button to press, and beside it stands why in a few plain words (core/page-kit.js pkLockWhy). What each step
+ * waits for, and on whom, is long: behind the page's ⓘ and in the line's tip. Nothing here to remove on the day Apply works. */
+html.sx-on body.sx-ads :is(.pk-apply.is-locked,#igSel [data-igact="apply"],#paneDaypart [data-dpamz],#stDlgApply,#stRlApply)[disabled]{opacity:1;background:var(--soft);color:var(--muted);
+  box-shadow:inset 0 0 0 1px var(--line);cursor:not-allowed}
+html.sx-on body.sx-ads :is(.pk-locked,.ig-locked) .pk-lsteps{display:none}
+html.sx-on body.sx-ads :is(.pk-locked,.ig-locked) .pk-lwhy{font-weight:500}
+html.sx-on body.sx-ads #igSel .ig-locked{flex-basis:100%;color:var(--card)}
+html.sx-on body.sx-ads #plxActBar>.plx-lockwhy{flex:1 0 100%}
+html.sx-on body.sx-ads #igMain .ig-card.has-bar .ig-body .pk-locked{display:none}   /* said once, by the list's own bar */
+@media (min-width:861px){html.sx-on body.sx-ads #igMain .ig-chead>.ig-cact{flex:0 1 620px}}   /* its name, its bar and Hide list still share the line */
+@media (max-width:620px){   /* a phone: the two dialogs' buttons go on to the next line (the last ones stood past the side of the screen) */
+  html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf{flex-wrap:wrap;row-gap:10px}
+  html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf>small{flex:1 1 100%;max-width:none}
+  html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf>.btns{flex:1 1 100%;flex-wrap:wrap}
+}
+/* Placement's Action column holds two small buttons, one over the other: side by side the second one was cut off (a phone's card has room for both) */
+@media (min-width:621px){
+  html.sx-on body.sx-ads .pkg .plx-acts{flex-direction:column;align-items:stretch;gap:2px}
+  html.sx-on body.sx-ads .pkg .plx-acts>.sta-btn{justify-content:center;height:23px;min-height:0;padding:0 10px;font-size:12px;line-height:1;border-radius:8px}
+}
 
 /* ================================================================ 13. MORE ROOM, A LITTLE COLOUR (UI review, 22 Dec 2026: "a bit more empty
  * space and a bit more colours", "more space on the upside")
@@ -682,6 +702,13 @@ html.sx-on body.sx-ads #tBoxes .adx-lt{white-space:normal;line-height:15px}
 html.sx-on body.sx-ads #tBoxes .adx-box .adx-spark{flex:none;margin-top:auto}
 html.sx-on body.sx-ads #tBoxes .adx-note:last-of-type{margin-bottom:8px}
 html.sx-on body.sx-ads #tBoxes .adx-note{white-space:normal}   /* a long caption wraps too */
+/* ---- not final (25 Dec 2026): the newest days' ACoS, ROAS and organic share in grey, in the boxes, the side-by-side table and Ad types; the
+ *      small lines dotted over those days (the dots themselves are the drawing's, ads/ads-charts.js spark). --late (18.) is a real grey: the
+ *      page's muted text is a dark blue, too near the figures' own colour. 4.5:1 on the table's tinted cells too, in light and dark ---- */
+html.sx-on body.sx-ads :is(#tBoxes .adx-v>b.adx-late,#tSide .ts-t tr.ts-late td.ts-now b,.ovt.is-late .ovt-ac b){color:var(--late)}
+html.sx-on body.sx-ads .adx-chip.adx-chip-soft{background:var(--chip);color:var(--chip-ink)}
+html.sx-on body.sx-ads .main .ovt.is-late .ac-w{color:var(--muted)}
+html.sx-on body.sx-ads .ovt.is-late .ac-r{--ac:var(--faint)}
 @media (min-width:1181px) and (max-width:1560px){   /* six in a row on a laptop */
   html.sx-on body.sx-ads #tBoxes .adx-main{gap:12px}
   html.sx-on body.sx-ads #tBoxes .adx-main .adx-l{gap:5px}
@@ -1199,6 +1226,7 @@ html.sx-on body.sx-ads #budBoxes .adx-v{min-height:36px}
 html.sx-on body.sx-ads #budBoxes .adx-chip{white-space:nowrap}
 html.sx-on body.sx-ads #budBoxes .adx-v>b{font-size:var(--sx-kpi-v)}
 html.sx-on body.sx-ads #budBoxes .adx-note{display:block}
+html.sx-on body.sx-ads #budBoxes .bud-out .adx-note{white-space:normal}
 html.sx-on body.sx-ads #budBoxes .adx-note.is-bad{color:var(--bad-ink);font-weight:600}
 html.sx-on body.sx-ads #budBoxes .adx-note.is-good{color:var(--accent-ink);font-weight:600}
 html.sx-on body.sx-ads #budBoxes .adx-ic{background:color-mix(in srgb,var(--c) 15%,var(--card));color:var(--c)}
@@ -1217,8 +1245,10 @@ html.sx-on body.sx-ads #paneBudgets .bud-card{margin-top:var(--sx-gap)}
 html.sx-on body.sx-ads #budTable{width:100%}
 html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:44%;max-width:none;white-space:normal;overflow-wrap:anywhere}
 @media (min-width:481px) and (max-width:1340px){html.sx-on body.sx-ads #budTable :is(td,th){padding-left:8px;padding-right:8px}html.sx-on body.sx-ads #budTable :is(td,th).bud-name{min-width:200px}}
-@media (max-width:480px){html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:150px;min-width:150px}}
-html.sx-on body.sx-ads #budTable .bud-sub{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+@media (max-width:480px){html.sx-on body.sx-ads #budTable :is(td,th).bud-name{width:150px;min-width:150px}
+  html.sx-on body.sx-ads #budTable.sx-cards>tbody>tr>td.bud-name{width:auto;min-width:0;border-right:0;box-shadow:none}html.sx-on body.sx-ads #budTable.sx-cards>tbody>tr>td.bud-name::after{content:none}}
+html.sx-on body.sx-ads #budTable .bud-sub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:4px}
+html.sx-on body.sx-ads #budTable .bud-sub small{font-size:12px;font-weight:400;color:var(--muted)}
 html.sx-on body.sx-ads #budTable .bud-share{min-width:148px}
 html.sx-on body.sx-ads #budTable .bud-use{display:flex;align-items:center;gap:12px}
 html.sx-on body.sx-ads #budTable .bud-use .bud-bar{flex:1 1 auto;min-width:64px}
@@ -1243,9 +1273,16 @@ html.sx-on body.sx-ads #tOob .bud-n{font-size:var(--sx-kpi-v);font-weight:700;le
 html.sx-on body.sx-ads #tOob .bud-n.is-bad{color:var(--bad-ink)}
 html.sx-on body.sx-ads #tOob .bud-of{font-size:13px;color:var(--muted)}
 html.sx-on body.sx-ads #tOob .bud-top{display:flex;flex:1 1 320px;flex-wrap:wrap;gap:6px;min-width:0}
-html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip{max-width:240px;text-decoration:none}
+html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip{max-width:min(100%,300px);text-decoration:none}
 html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip b{color:var(--bad-ink)}
+/* a name too long for its chip loses its middle, not its end (budgets.js budCard) */
+html.sx-on body.sx-ads #tOob .bud-top .bud-nm{display:flex;white-space:pre}
+html.sx-on body.sx-ads #tOob .bud-nm i{flex:none;font-style:normal}
+html.sx-on body.sx-ads #tOob .bud-nm i:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+html.sx-on body.sx-ads #tOob .bud-top .bud-cut b{color:var(--ink)}
+html.sx-on body.sx-ads #tOob .bud-few{align-self:center;font-size:13px;color:var(--muted)}
+@media (max-width:760px){html.sx-on body.sx-ads #tOob .bud-top{flex:1 0 100%}html.sx-on body.sx-ads #tOob .bud-top .adt-sk-chip{width:100%;max-width:100%;height:36px;justify-content:space-between}}
 
 /* ================================================================ 15. SEARCH TERMS AND TARGETING, TWO CARDS (23 Dec 2026: src/app/ads/search-terms.js staParts)
  * Search Term Analysis opens on two cards side by side, each with its five figures. The open one has a blue edge, and the line, the
@@ -1625,14 +1662,14 @@ html.sx-on body.sx-ads .cbl-ask .cb-btns{margin:10px 0 0}
  *   edges  1.5 px; corners 16 on boxes, 20 on cards */
 html.sx-on body.sx-ads{
   --lime:#C9FF49;--lime-hi:#D7FF78;--on-lime:#07143D;--lime-line:#A9DD2C;
-  --bg:#F3F7FE;--card-line:#B4C8EF;--ink:#07143D;--muted:#33497A;--faint:#4A5F8F;--line:#D9E4F7;--soft:#F5F8FF;--hover:#EAF2FE;--glass:rgba(243,247,254,.82);
+  --bg:#F3F7FE;--card-line:#B4C8EF;--ink:#07143D;--muted:#33497A;--faint:#4A5F8F;--late:#58647F;--line:#D9E4F7;--soft:#F5F8FF;--hover:#EAF2FE;--glass:rgba(243,247,254,.82);
   --brand:#1C5DE2;--brand-bg:#E3ECFD;--brand-ink:#1A50C4;--chip:#E7EEFB;--chip-ink:#24386B;--shade:#0B2A66;
   --ring:0 0 0 3px rgba(28,93,226,.24);--ring-line:#1C5DE2;--series-1:#1C5DE2;
   --sh-1:0 1px 2px rgba(11,42,102,.05),0 8px 20px -14px rgba(11,42,102,.28);
   --aur-1:rgba(80,179,255,.16);--aur-2:rgba(28,93,226,.10);--sx-ctl-line:#B4C8EF;--sx-edge:1.5px}
 html.sx-on[data-theme="dark"] body.sx-ads{
   --lime-line:#C9FF49;
-  --bg:#0A1230;--card:#111C44;--card-line:#2A4180;--ink:#EAF0FF;--muted:#AEBEE6;--faint:#98A9D6;--line:#223468;--soft:#0E183C;--hover:#1A2A5C;--input:#0C1638;--raise:#2A3F80;--glass:rgba(10,18,48,.82);
+  --bg:#0A1230;--card:#111C44;--card-line:#2A4180;--ink:#EAF0FF;--muted:#AEBEE6;--faint:#98A9D6;--late:#9CA5BB;--line:#223468;--soft:#0E183C;--hover:#1A2A5C;--input:#0C1638;--raise:#2A3F80;--glass:rgba(10,18,48,.82);
   --brand:#5C8DF5;--brand-bg:#1B2F6B;--brand-ink:#A5C2FF;--on-brand:#07143D;--chip:#1C2C60;--chip-ink:#D3DEFA;--shade:#000;
   --accent-bg:#123D3B;--bad-bg:#3B2140;--act-bg:#3A2A38;--rev-bg:#363632;
   --ring:0 0 0 3px rgba(92,141,245,.34);--ring-line:#5C8DF5;--series-1:#5C8DF5;--sh-1:none;
@@ -1640,7 +1677,7 @@ html.sx-on[data-theme="dark"] body.sx-ads{
 @media (prefers-color-scheme:dark){   /* the same, for a dark computer when nobody has chosen */
   html.sx-on:not([data-theme="light"]) body.sx-ads{
   --lime-line:#C9FF49;
-  --bg:#0A1230;--card:#111C44;--card-line:#2A4180;--ink:#EAF0FF;--muted:#AEBEE6;--faint:#98A9D6;--line:#223468;--soft:#0E183C;--hover:#1A2A5C;--input:#0C1638;--raise:#2A3F80;--glass:rgba(10,18,48,.82);
+  --bg:#0A1230;--card:#111C44;--card-line:#2A4180;--ink:#EAF0FF;--muted:#AEBEE6;--faint:#98A9D6;--late:#9CA5BB;--line:#223468;--soft:#0E183C;--hover:#1A2A5C;--input:#0C1638;--raise:#2A3F80;--glass:rgba(10,18,48,.82);
   --brand:#5C8DF5;--brand-bg:#1B2F6B;--brand-ink:#A5C2FF;--on-brand:#07143D;--chip:#1C2C60;--chip-ink:#D3DEFA;--shade:#000;
   --accent-bg:#123D3B;--bad-bg:#3B2140;--act-bg:#3A2A38;--rev-bg:#363632;
   --ring:0 0 0 3px rgba(92,141,245,.34);--ring-line:#5C8DF5;--series-1:#5C8DF5;--sh-1:none;
@@ -1744,14 +1781,15 @@ html.sx-on :is(body.sx-ads,#panePpcn) .sx-bpill button.on{background:var(--ink);
 html.sx-on body.sx-ads .sx-bar :is(.seg.sx-inl,.sx-inl>.seg){background:var(--chip)}
 html.sx-on body.sx-ads .sx-bar .sx-inl{border-radius:var(--r-ctl)}
 html.sx-on body.sx-ads :is(.sx-fbtn,.sx-more-btn,.sx-act){border-radius:12px}
-/* Product Performance's own bar (ppc-new.js): the same two rows */
-html.sx-on body.sx-ads #panePpcn .px-main>.px-card.px-toolbar:has(>.sx-dates){display:flex;flex-wrap:wrap}
-html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb{display:contents}
-html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb>*{order:6}
-html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb>.sx-pxpill{order:1}
+/* Product Performance's own bar (ppc-new.js): the same two rows. has-dates: the date row is on it (ppc-layout.js ppcnFit). Not :has(>.sx-dates): with
+   that, Chrome checked the whole page again for each cell a table drew, and Search Term Analysis and N-Gram stood still for over a second */
+html.sx-on body.sx-ads #panePpcn .px-main>.px-card.px-toolbar.has-dates{display:flex;flex-wrap:wrap}
+html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates>.px-tb{display:contents}
+html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates>.px-tb>*{order:6}
+html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates>.px-tb>.sx-pxpill{order:1}
 html.sx-on body.sx-ads #panePpcn .px-toolbar>.sx-dates{order:2;flex:1 1 0;min-width:320px;margin:0 0 0 6px;padding:0 0 0 14px;border-top:0;border-left:1px solid var(--line)}
-html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)>.px-tb>.sx-px{order:3}
-html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)::after{content:"";display:block;order:5;flex:1 0 100%;height:0;border-top:1px solid var(--line)}
+html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates>.px-tb>.sx-px{order:3}
+html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates::after{content:"";display:block;order:5;flex:1 0 100%;height:0;border-top:1px solid var(--line)}
 /* a switch of the page in the ⋯ menu (the Overview's Day, Week, Month, Quarter): its name over it */
 html.sx-on body.sx-ads .sx-menu>.sx-menuset{display:flex;flex-wrap:wrap;gap:2px;width:276px;box-sizing:border-box;height:auto;margin:0;padding:4px 6px 8px;background:none;border-radius:0;border-bottom:1px solid var(--line)}
 html.sx-on body.sx-ads .sx-menu>.sx-menuset::before{content:"The charts by";flex:1 0 100%;padding:2px 4px 6px;font-size:12px;font-weight:600;color:var(--muted)}
@@ -1955,7 +1993,7 @@ html.sx-on body.sx-ads #paneDaypart tr.dsc-avg th{white-space:normal;line-height
   html.sx-on body.sx-ads #panePpcn .px-toolbar .sx-px .sx-fbtn{order:8;height:40px}
   html.sx-on body.sx-ads #panePpcn .px-toolbar>.px-tb>.px-search{order:7;flex:1 0 60%;height:40px}
   html.sx-on body.sx-ads #panePpcn .px-toolbar .px-search input{font-size:16px}
-  html.sx-on body.sx-ads #panePpcn .px-toolbar:has(>.sx-dates)::after{content:none}
+  html.sx-on body.sx-ads #panePpcn .px-toolbar.has-dates::after{content:none}
   /* boxes: two a row where the figures have room */
   html.sx-on body.sx-ads .main{--sx-gap:16px;--sx-pad:16px}
   html.sx-on body.sx-ads :is(#stBoxes,#ngBoxes,#budBoxes .adx-boxes){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:12px}
@@ -2173,6 +2211,40 @@ html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
 html.sx-on body.sx-ads .main .atg-line{margin:-4px 2px var(--sx-gap);font-size:13px;line-height:20px;color:var(--muted)}
 html.sx-on body.sx-ads .main .atg-line.hide,html.sx-on body.sx-ads .main .atg-line:empty{display:none}
 html.sx-on body.sx-ads .main .atg-line b{font-weight:600;color:var(--ink)}
+/* a break-even nobody typed in (25 Dec 2026): said in orange, here, on Dayparting and in Lists & settings */
+html.sx-on body.sx-ads .atg-nobe{font-weight:600;color:var(--warn-ink)}
+/* the Targets box (26 Dec 2026, ads/targets-box.js): a name and two brands to a line; on a phone the name stands over its two boxes */
+html.sx-on #tgBox .tgb-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+html.sx-on #tgBox .tgb-h{font-size:14px;font-weight:700;line-height:20px;color:var(--ink)}
+html.sx-on #tgBox .tgb-h small{font-size:12px;font-weight:500;color:var(--muted)}
+html.sx-on #tgBox .tgb-l b{display:block;padding-top:2px;font-size:13.5px;font-weight:600;line-height:18px;color:var(--ink)}
+html.sx-on #tgBox .tgb-l small{display:block;margin-top:2px;font-size:12.5px;line-height:17px;color:var(--muted)}
+html.sx-on #tgBox .tgb-in{position:relative;display:block}
+html.sx-on #tgBox .tgb-in input{padding-right:32px;-moz-appearance:textfield;appearance:textfield}
+html.sx-on #tgBox .tgb-in input::-webkit-inner-spin-button,html.sx-on #tgBox .tgb-in input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+html.sx-on #tgBox .tgb-in i{position:absolute;right:13px;top:0;font-style:normal;font-size:13.5px;line-height:40px;color:var(--muted);pointer-events:none}
+html.sx-on #tgBox :is(input,select)[aria-invalid="true"]{border-color:var(--bad-ink)}
+html.sx-on #tgBox :is(input,select):disabled{opacity:.6;cursor:not-allowed}
+html.sx-on #tgBox .tgb-c small .atg-nobe{font-weight:600;color:var(--warn-ink)}
+html.sx-on #tgBox .tgb-how{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+html.sx-on #tgBox .tgb-how summary{width:max-content;max-width:100%;padding:4px 0;border-radius:6px;font-size:13px;font-weight:600;line-height:20px;color:var(--ink);cursor:pointer}
+html.sx-on #tgBox .tgb-how summary:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on #tgBox .tgb-how table{width:100%;margin-top:6px;border-collapse:collapse;font-size:13px;line-height:18px;color:var(--ink)}
+html.sx-on #tgBox .tgb-how :is(th,td){padding:7px 12px 7px 0;border-bottom:1px solid var(--line);text-align:left}
+html.sx-on #tgBox .tgb-how th{font-size:12px;font-weight:600;color:var(--muted)}
+html.sx-on #tgBox .tgb-how tr:last-child td{border-bottom:0}
+html.sx-on #tgBox .tgb-more{margin:12px 0 0;font-size:13px;line-height:20px;color:var(--muted)}
+@media (max-width:620px){
+  html.sx-on #tgBox .tgb-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+  html.sx-on #tgBox .tgb-grid>span.tgb-h{display:none}
+  html.sx-on #tgBox .tgb-l{grid-column:1/-1;margin-top:8px}
+  html.sx-on #tgBox .tgb-c :is(input,select){height:44px;font-size:16px}   /* 16px: an iPhone does not zoom in on the field */
+  html.sx-on #tgBox .tgb-in i{line-height:44px}
+  html.sx-on #tgBox .sta-mf{flex-wrap:wrap}
+  html.sx-on #tgBox .sta-mf>small{flex:1 1 100%;max-width:none}
+  html.sx-on #tgBox .sta-mf .btns{flex:1 1 100%}
+  html.sx-on #tgBox .sta-mf .btns>button{flex:1 1 0;min-height:44px}
+}
 /* the space before the button is a wide space, not a margin, so on a phone a button on a line of its own starts at the edge. ":is(…, #panePpcn)":
  * Product Performance resets every button in its page */
 html.sx-on body.sx-ads .main .atg-sp{word-spacing:8px}

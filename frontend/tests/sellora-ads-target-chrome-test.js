@@ -3,7 +3,7 @@
  *   1. every Advertising page that judges an ACoS says which target it went by, with Change beside it: readable in light and dark, whole on
  *      a phone, with room for a finger
  *   2. with both brands on screen each campaign is judged by its own brand's target; nothing is told to rise above it
- *   3. Change opens Lists & settings on the target; the pick is saved, and the Overview follows without a reload
+ *   3. Change opens the Targets box on the target; the pick is saved, and the Overview follows without a reload
  *   4. no target saved: 25 to 35%, and each page says so
  * The rule itself, on every figure: ads-target-acos-test.js.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
@@ -77,6 +77,40 @@ let H = null;
     }
   });
 
+  await part('a break-even nobody typed in', async () => {
+    const kept = MODE.store, NOT = /^Target ACoS: Ridhi 18%, Cotton Print Club 14%\. Break-even not set for Ridhi: target \+ 20 points \(38%\) is used until it is typed in Change$/;
+    await go(Object.assign({ 'adsSettings/SP': { fallbackTgt: TGT.SP, fallbackBe: null }, 'adsSettings/CPC': { fallbackTgt: TGT.CPC, fallbackBe: 36 } }, STOCK));
+    const tint = sel => ev(`(() => { const p = document.createElement('p'), e = document.querySelector(${JSON.stringify(sel + ' .atg-nobe')}); if (!e) return false; e.after(p); p.style.color = 'var(--warn-ink)'; const c = getComputedStyle(p).color; p.remove(); return getComputedStyle(e).color === c; })()`);
+    for (const [tab, title, sel] of PAGES) {
+      await open(tab, 9000);
+      const t = await said(sel), says = !['ppcn', 'invguard'].includes(tab);
+      ok(`${title}: ${says ? 'says it, in orange, and what is used' : 'goes by the target alone, so it does not say it'}`, says ? NOT.test(t) && await tint(sel) : /^Target ACoS: Ridhi 18%, Cotton Print Club 14%.* Change$/.test(t) && !/reak-even/.test(t), t);
+      if (!['trends', 'st'].includes(tab)) continue;
+      await size(390, 844, true);
+      await sleep(600);
+      const ph = await ev(`(() => { const W = document.documentElement, e = document.querySelector(${JSON.stringify(sel)}), l = e.getBoundingClientRect(); e.scrollIntoView({ block: 'center' }); return { wide: W.scrollWidth - W.clientWidth, in: l.left >= 0 && l.right <= W.clientWidth + 1, cut: e.scrollWidth > e.clientWidth + 1 }; })()`), light = await pale(sel);
+      await theme('dark');
+      const dark = await pale(sel);
+      await theme('light');
+      ok(`${title} at 390 px: whole, and it can be read, light and dark`, ph.wide <= 1 && ph.in && !ph.cut && !light.length && !dark.length, { ph, light, dark });
+      await size(1440, 900);
+      await sleep(300);
+    }
+    await open('trends', 9000);
+    await said('#tTgt');
+    await click('#tTgt .atg-set');
+    await until(`!!document.getElementById('tgBox') && !document.getElementById('tgBox').classList.contains('hide')`, 8000, 'the Targets box open');
+    const under = () => lineOf('#tgbBeSPN');
+    ok('the Targets box says it under the empty box, in orange', await under() === 'Not set. 38% used: target + 20' && await tint('#tgbBeSPN'), await under());
+    await ev(`(() => { const f = document.getElementById('tgbBeSP'); f.value = '33'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    ok('…and no longer once a number is typed', await under() === '', await under());
+    await click('#tgbOk');
+    await until(`document.getElementById('tgBox').classList.contains('hide')`, 8000, 'closed after Save');
+    await until(`!/reak-even/.test(document.getElementById('tTgt').innerText)`, 8000, 'the Overview without the note').catch(() => {});
+    ok('33% saved: the note is gone from the Overview at once', /^Target ACoS: Ridhi 18%, Cotton Print Club 14% Change$/.test(await lineOf('#tTgt')) && await ev(`window.__FB.STORE.get('adsSettings/SP').fallbackBe`) === 33, await lineOf('#tTgt'));
+    await go(kept);
+  });
+
   await part('each brand by its own target', async () => {
     await open('camp', 9000);
     await until(`!!document.querySelector('#campsTable .ac-cell')`, 15000, 'the ACoS column');
@@ -109,11 +143,11 @@ let H = null;
     await open('trends', 9000);
     await said('#tTgt');
     await click('#tTgt .atg-set');
-    await until(`!document.getElementById('stSet').classList.contains('hide')`, 8000, 'Lists & settings open');
-    ok('opens Lists & settings on Ridhi, on the target, 18% picked', await Hm('STS_B') === 'SP' && await ev(`document.activeElement === document.getElementById('stSetTgt') && document.getElementById('stSetTgt').value === '18'`));
-    await ev(`(() => { const f = document.getElementById('stSetTgt'); f.value = '20'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await click('#stSetOk');
-    await until(`document.getElementById('stSet').classList.contains('hide')`, 8000, 'closed after Save');
+    await until(`!!document.getElementById('tgBox') && !document.getElementById('tgBox').classList.contains('hide')`, 8000, 'the Targets box open');
+    ok('opens the Targets box on Ridhi\'s target, 18% picked', await ev(`document.activeElement === document.getElementById('tgbTgtSP') && document.getElementById('tgbTgtSP').value === '18'`));
+    await ev(`(() => { const f = document.getElementById('tgbTgtSP'); f.value = '20'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await click('#tgbOk');
+    await until(`document.getElementById('tgBox').classList.contains('hide')`, 8000, 'closed after Save');
     await until(`/Ridhi 20%/.test(document.getElementById('tTgt').innerText)`, 8000, 'the Overview says 20%').catch(() => {});
     const t = await lineOf('#tTgt');
     ok('closed after Save: the keyboard is on Change again, not at the top of the page', await ev(`document.activeElement === document.querySelector('#tTgt .atg-set')`), await ev('document.activeElement.outerHTML.slice(0, 120)'));
@@ -121,23 +155,23 @@ let H = null;
     // a colleague saves two words and a limit while the window stands open here; then this person changes only the target
     for (const how of ['Escape', 'Cancel', 'Save']) {
       await click('#tTgt .atg-set');
-      await until(`!document.getElementById('stSet').classList.contains('hide')`, 8000, 'open again');
+      await until(`!!document.getElementById('tgBox') && !document.getElementById('tgBox').classList.contains('hide')`, 8000, 'open again');
       await sleep(300);
       if (how === 'Save') {
         await ev(`(() => { const S = window.__FB.STORE, d = Object.assign({}, S.get('adsSettings/SP')); d.blocked = (d.blocked || []).concat(['plastic', 'vinyl']); d.ig = Object.assign({}, d.ig, { low: 9 }); S.set('adsSettings/SP', d); })()`);
-        await ev(`(() => { const f = document.getElementById('stSetTgt'); f.value = '18'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-        await click('#stSetOk');
-      } else if (how === 'Cancel') await click('#stSetCancel');
-      else await ev(`document.getElementById('stSetTgt').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-      await until(`document.getElementById('stSet').classList.contains('hide')`, 8000, how);
+        await ev(`(() => { const f = document.getElementById('tgbTgtSP'); f.value = '18'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        await click('#tgbOk');
+      } else if (how === 'Cancel') await click('#tgbNo');
+      else await ev(`document.getElementById('tgbTgtSP').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+      await until(`document.getElementById('tgBox').classList.contains('hide')`, 8000, how);
       ok(`${how}: closed, and the keyboard is back on Change`, await ev(`document.activeElement === document.querySelector('#tTgt .atg-set')`), await ev('document.activeElement.outerHTML.slice(0, 120)'));
     }
     const d = await ev(`(() => { const d = window.__FB.STORE.get('adsSettings/SP'); return [d.fallbackTgt, d.blocked.includes('plastic') && d.blocked.includes('vinyl'), d.ig.low]; })()`);
     ok('…the target saved, and the words and the limit the colleague saved meanwhile are still there', JSON.stringify(d) === '[18,true,9]', d);
     await click('#tTgt .atg-set');
-    await until(`!document.getElementById('stSet').classList.contains('hide')`, 8000, 'open once more');
-    await ev(`(() => { const f = document.getElementById('stSetTgt'); f.value = '20'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await click('#stSetOk');
+    await until(`!!document.getElementById('tgBox') && !document.getElementById('tgBox').classList.contains('hide')`, 8000, 'open once more');
+    await ev(`(() => { const f = document.getElementById('tgbTgtSP'); f.value = '20'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await click('#tgbOk');
     await until(`/Ridhi 20%/.test(document.getElementById('tTgt').innerText)`, 8000, '20% again').catch(() => {});
     await open('camp', 9000);
     ok('…and Campaigns too', /Ridhi 20%/.test(await said('#campsTgt')));

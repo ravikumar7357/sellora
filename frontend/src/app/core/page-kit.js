@@ -898,6 +898,10 @@ function pkVerb(list) {
 function pkLocked() {
   try { return typeof staApplySteps === 'function' ? staApplySteps().filter(s => !s.ok) : [{ s: 'the Apply path', t: 'The Apply path', who: 'Sellora' }]; } catch (e) { return [{ s: 'the Apply path', t: 'The Apply path', who: 'Sellora' }]; }
 }
+// Why Apply is locked, in a few plain words beside the button (26 Dec 2026): Sellora cannot do it yet, or only this account may not. What each
+// step waits for, and on whom, comes after it (pk-lsteps: on the Advertising pages behind the page's ⓘ, runtime/ppc-layout.css 12b.).
+const pkLockWhy = locked => `<b class="pk-lwhy">${locked.length === 1 && locked[0].s === 'your Apply right' ? 'Apply is locked for your account. An admin can allow it on the Access page.'
+  : 'Apply is locked: Sellora can\'t change ads at Amazon yet. Use Send to review for now.'}</b>`;
 /**
  * One action bar. spec: { id, list: () => changes (each { act, what, where, now, after, bulkSkip? }), apply(list, dry) →
  * { msg, results: [{ ok, what, would, error }] }, review(list) → msg, bulk(list) → msg, demo: () => bool, size: 'sm' }.
@@ -914,13 +918,14 @@ function pkActionsHtml(id) {
   const noBulk = list.filter(x => x.bulkSkip).length;
   return `<div class="pk-acts${sm ? ' pk-acts-sm' : ''}" data-pkacts="${pkEsc(id)}" role="group" aria-label="Actions">`
     + `<span class="pk-btns">${locked.length
-      ? `<button type="button" class="pk-apply${sm}" data-pkact="apply" data-pkid="${pkEsc(id)}" disabled>🔒 Apply to Amazon</button>`
+      ? `<button type="button" class="pk-apply is-locked${sm}" data-pkact="apply" data-pkid="${pkEsc(id)}" disabled>🔒 Apply to Amazon</button>`
       : `<button type="button" class="pk-apply${sm}" data-pkact="apply" data-pkid="${pkEsc(id)}"${dis}>Apply to Amazon</button>`}`
     + `<button type="button" class="ghost${sm}" data-pkact="review" data-pkid="${pkEsc(id)}"${dis}>Send to review</button>`
     + `<button type="button" class="ghost${sm}" data-pkact="bulk" data-pkid="${pkEsc(id)}"${n && noBulk < n ? '' : ' disabled'}${noBulk ? ` title="${pkEsc(noBulk + ' of these cannot go in the bulk file: ' + (list.find(x => x.bulkSkip) || {}).bulkSkip)}"` : ''}>Add to bulk file</button></span>`
     + `<small class="pk-what">${n ? pkEsc(pkVerb(list)) : 'Nothing ticked'}${noBulk && noBulk < n ? ` · ${noBulk} not in the bulk file` : ''}</small>`
-    + (!locked.length ? '' : s.compact ? `<small class="pk-locked" title="${pkEsc('Waiting for: ' + locked.map(x => x.t + ' — ' + x.who).join('; '))}">🔒 Apply locked: waiting for ${pkEsc(locked[0].s)}${locked.length > 1 ? ` and ${locked.length - 1} more step${locked.length > 2 ? 's' : ''}` : ''}</small>`
-      : `<small class="pk-locked">Apply is locked — waiting for: ${locked.map(x => `${pkEsc(x.s)} (${pkEsc(x.who)})`).join(', ')}</small>`)
+    + (!locked.length ? '' : `<small class="pk-locked" title="${pkEsc('Waiting for: ' + locked.map(x => x.t + ' — ' + x.who).join('; '))}">${pkLockWhy(locked)}<span class="pk-lsteps"> ${s.compact
+      ? `🔒 Apply locked: waiting for ${pkEsc(locked[0].s)}${locked.length > 1 ? ` and ${locked.length - 1} more step${locked.length > 2 ? 's' : ''}` : ''}`
+      : `Apply is locked — waiting for: ${locked.map(x => `${pkEsc(x.s)} (${pkEsc(x.who)})`).join(', ')}`}</span></small>`)
     + '</div>';
 }
 // Redraw every bar of one id on screen (after a tick).

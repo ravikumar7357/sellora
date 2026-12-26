@@ -10,7 +10,6 @@
  * drawn, the CSV, and the speed of a re-filter on 20,000 terms. 26 Nov: the per-campaign evidence before a negative, the
  * popup's campaign table and its ticks, the popup's and the page's Excel files (names, sheets, columns, totals), the bulk
  * file's bytes unchanged by the several-sheet writer, the two kinds of Waste and their filters, and No-order spend. */
-const cp = require('child_process');
 const { setup } = require('./ppc-history-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
@@ -257,8 +256,11 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     const q = C.ngQuick(v, {});
     ok('the selection bar: one negative phrase per no-order campaign (staWordItems)', q.items && q.items.length === 2 && q.items.every(x => x.kind === 'neg' && x.neg.type === 'negativePhrase' && x.neg.level === 'cp' && x.wkey === 'w:SP|vinyl')
       && q.items.map(x => x.cid).sort().join(',') === 'c1,c2', JSON.stringify(q.skip || q.items.map(x => x.cid)));
+    // (25 Dec 2026) a search that names a kind of product goes only to an ad group that sells it: ad group a3 is "Exact napkins"
     const qh = C.ngQuick(byGram(C, 'SP', 'linen'), {});
-    ok('the selection bar: the harvested term as an exact keyword in an ad group of its product', qh.items && qh.items[0].kind === 'exact' && qh.items[0].term === 'linen placemats' && qh.items[0].dest.ag === 'a3', JSON.stringify(qh.skip || qh.items[0].dest));
+    ok('the selection bar: a harvested term that names placemats does not go to a napkin ad group, and why', !qh.items && qh.skip === 'it names placemats, but the campaigns it could go to sell other products', JSON.stringify(qh.skip || qh.items[0].dest));
+    const lr = byGram(C, 'SP', 'linen'), run = Object.assign({}, lr, { _harv: { r: Object.assign({}, h.r, { term: 'linen napkins', tl: 'linen napkins' }) } }), qr = C.ngQuick(run, {});
+    ok('…one that names napkins does, as an exact keyword', qr.items && qr.items[0].kind === 'exact' && qr.items[0].term === 'linen napkins' && qr.items[0].dest.ag === 'a3', JSON.stringify(qr.skip || qr.items[0].dest));
     ok('the day\'s limit: no more than 60 negatives a brand', /day's limit/.test((C.ngQuick(v, { SP: 59 }) || {}).skip || ''));
     ok('a protected pattern is never quick-negated', !!C.ngQuick(ridhi, {}).skip);
   }
@@ -270,8 +272,8 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     const NG_SRC = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app', 'ads', 'ngram.js'), 'utf8');
     const HTML = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'index.html'), 'utf8');
     // 1. ONE TARGET ACoS.
-    ok('1. no hidden default: CP_TARGET_DEFAULT is gone, Campaign × Product has no typed target (stCpTarget opens Lists & settings)', !/const CP_TARGET_DEFAULT|CP_TARGET_DEFAULT[;)]/.test(ST_SRC)
-      && /<button id="stCpTarget"/.test(HTML) && !/localStorage\.(get|set)Item\('stCpTarget'/.test(ST_SRC) && /\$\('stCpTarget'\)\.addEventListener\('click', \(\) => staSetOpen\(/.test(ST_SRC));
+    ok('1. no hidden default: CP_TARGET_DEFAULT is gone, Campaign × Product has no typed target (stCpTarget opens the Targets box)', !/const CP_TARGET_DEFAULT|CP_TARGET_DEFAULT[;)]/.test(ST_SRC)
+      && /<button id="stCpTarget"/.test(HTML) && !/localStorage\.(get|set)Item\('stCpTarget'/.test(ST_SRC) && /\$\('stCpTarget'\)\.addEventListener\('click', \(\) => tgbOpen\(/.test(ST_SRC));
     const T = page({ noTarget: true }), TC = T.C;
     const cpr = o => TC.cpVerdict(Object.assign({ brand: 'SP', st: 'E', stock: 80, cover: 60, c: 120, o: 6, sp: 60, s: 150, be: null, tgt: null }, o));
     ok('1. Campaign × Product with no target: "No target", nothing judged against one', cpr({}).act === 'No target' && cpr({}).v === '' && /^No target ACoS for Ridhi: not judged against a target\./.test(cpr({}).why));
@@ -295,12 +297,12 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     await TC.ensureNgram();
     ok('1. N-Gram with no target: no Winner, no pattern with a target', TC.getNGX().rows.every(x => x.tgt == null && x.base !== 'winner'));
     ok('1. the loss line and the limit of your own brand terms are never a target: N-Gram asks for a term with a target really set (r.tgtSet)', /if \(r\.tgtSet\) held = true;/.test(NG_SRC) && /r\.tgtSet = tgt != null && !brandTerm;/.test(ST_SRC));
-    // The no-target warning: at the top of N-Gram too, and "Set a target ACoS" opens Lists & settings on that brand's target field.
+    // The no-target warning: at the top of N-Gram too, and "Set a target ACoS" opens the Targets box on that brand (26 Dec 2026; ads/targets-box.js, its own test: ads-target-tacos-test.js).
     ok('6. the warning at the top of N-Gram (the same piece), per brand', !T.$('ngTgtWarn').classList.contains('hide') && /data-settgt="SP"/.test(T.$('ngTgtWarn').innerHTML)
       && HTML.indexOf('id="ngTgtWarn"') < HTML.indexOf('id="ngWin"') && HTML.indexOf('id="stTgtWarn"') < HTML.indexOf('id="stWin"'));
     TC.staSetOpen('CPC', 'tgt');
-    ok('6. "Set a target ACoS": Lists & settings opens on that brand, at its target field', !T.$('stSet').classList.contains('hide') && TC.getStsB() === 'CPC'
-      && /if \(focus === 'tgt'\)[\s\S]{0,200}scrollIntoView[\s\S]{0,120}f\.focus\(\)/.test(ST_SRC) && /closest\('\[data-settgt\]'\)[\s\S]{0,120}staSetOpen\(b\.dataset\.settgt, 'tgt'\)/.test(ST_SRC));
+    ok('6. "Set a target ACoS": the Targets box, on that brand; Lists & settings still opens on a brand, at its target field', !T.$('stSet').classList.contains('hide') && TC.getStsB() === 'CPC'
+      && /if \(focus === 'tgt'\)[\s\S]{0,200}scrollIntoView[\s\S]{0,120}f\.focus\(\)/.test(ST_SRC) && /closest\('\[data-settgt\]'\)[\s\S]{0,120}tgbOpen\(b\.dataset\.settgt\)/.test(ST_SRC));
     // 2. COUNTS IN ONE UNIT.
     const P2 = page(), PC = P2.C;
     const L2 = PC.staLists(), B2 = PC.staBurnSum(L2.burn);
@@ -374,7 +376,7 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
   const legacyWords = ws => ws.map(w => Object.assign({}, w, { cps: w.cps.map(x => ({ cid: x.cid, cn: x.cn, sp: x.sp + (x.tsp || 0), s: x.s, o: x.o, n: x.n })) }));
   {
     let old = null;
-    try { old = cp.execSync(`git show ${BEFORE}:Pricing-App/src/app/ads/search-terms.js`, { cwd: (process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), maxBuffer: 1e8 }).toString('utf8'); } catch (e) { old = null; }
+    try { old = require('./sellora-old-code.js').show(BEFORE, 'Pricing-App/src/app/ads/search-terms.js'); } catch (e) { old = null; }
     // placement-decide.js (today's) reads the shared "no target" wording made later in search-terms.js.
     const oldPlus = old && old + "\nconst STA_NOTGT = 'Has orders · not judged (no target)';";
     if (!old) ok('commit ' + BEFORE + ' readable with git', false);
@@ -546,14 +548,16 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     const bohoN = Number((/Wait for more clicks \(~(\d+)\)/.exec(nextOf('boho')) || [])[1]);
     ok(`Needs data: "Wait for more clicks (~N)" (boho ~${bohoN})`, /Wait for more clicks \(~\d+\)/.test(nextOf('cotton')) && bohoN >= 4, strip(nextOf('boho')));
     ok('Mixed: "Watch"', /<span class="sta-hold"[^>]*>Watch</.test(nextOf('floral')));
-    // No target: "Set a target ACoS →" opens Lists & settings on that brand.
+    // No target: "Set a target ACoS →" opens the Targets box on that brand.
     const N = page({ noTarget: true });
     N.$('paneNgram').classList.remove('hide');
     await N.C.ensureNgram();
     const nt = N.$('ngTable').innerHTML, ni = nt.indexOf('"linen"'), nrow = nt.slice(ni, nt.indexOf('</tr>', ni));
     ok('no target: "Set a target ACoS →"', /data-ngact="tgt"[^>]*>Set a target ACoS →</.test(nrow), strip(nrow));
+    let opened = '';
+    globalThis.tgbOpen = b => { opened = b; };
     N.$('ngTable').listeners.click.forEach(f => f({ target: { closest: s => (s === 'button[data-ngact]' ? { dataset: { ngact: 'tgt', k: 'w:SP|linen' } } : null) } }));
-    ok('…and it opens Lists & settings', !N.$('stSet').classList.contains('hide'));
+    ok('…and it opens the Targets box on Ridhi', opened === 'SP');
     const csv = C.ngCsvLines(rows, 10);
     ok('CSV: Next step short, Why the classification reason', csv.some(l => l.startsWith('Ridhi,vinyl,') && /,Negate in 2 campaigns,ACoS 156\.7% over break-even/.test(l)), csv.find(l => l.startsWith('Ridhi,vinyl,')));
   }
@@ -910,7 +914,7 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
 
     // 2. The bulk file's bytes: the same as before the writer took several sheets.
     let old = null;
-    try { old = cp.execSync('git show 7b86904c:Pricing-App/src/app/ads/search-terms.js', { cwd: (process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), maxBuffer: 1e8 }).toString('utf8'); } catch (e) { old = null; }
+    try { old = require('./sellora-old-code.js').show('7b86904c', 'Pricing-App/src/app/ads/search-terms.js'); } catch (e) { old = null; }
     if (!old) ok('commit 7b86904c readable with git', false);
     else {
       const dlo = { files: [], revoked: [], timers: [] }, dln = { files: [], revoked: [], timers: [] };

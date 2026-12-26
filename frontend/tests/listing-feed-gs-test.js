@@ -4,8 +4,8 @@
  * Every value converted with the schema (never the label text), Amazon's check (VALIDATION_PREVIEW) first, nothing sent with a problem,
  * ≤ 20 rows one by one (PATCH / PUT), > 20 one JSON_LISTINGS_FEED, a PUT over an existing SKU only on purpose, the feed's report. */
 const fs = require('fs'), path = require('path');
-const src = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'ListingFeed.gs'), 'utf8');
-const code = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'Code.gs'), 'utf8');
+const src = require('./sellora-old-code.js').read('Pricing-API/ListingFeed.gs');
+const code = require('./sellora-old-code.js').read('Pricing-API/Code.gs');
 let pass = 0, fail = 0;
 const ok = (n, c, x) => { if (c) { pass++; console.log('  PASS ' + n); } else { fail++; console.log('  FAIL ' + n + (x !== undefined ? ' — ' + String(x).slice(0, 900) : '')); } };
 const MK = 'ATVPDKIKX0DER';

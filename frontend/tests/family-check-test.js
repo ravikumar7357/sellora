@@ -7,7 +7,7 @@
  * an empty catalog value · Different theme = Amazon issue · unread = grey, never counted · source + read time on every problem · read on open,
  * in the background (2 at a time, paused while a family is open), "Read again", kept in the saved copy · the list (one family open at a time,
  * Esc, no page jump), ticks + the bar, Removed on purpose / Undo, fixes through sqSendWithCheck, the CSV, fcFamilyReport, other screens. */
-const fs = require('fs'), path = require('path'), cp = require('child_process');
+const fs = require('fs'), path = require('path');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
 const strip = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -511,9 +511,7 @@ const ready = async opts => { const C = setup(opts); await C.fcOpen(); await flu
     ok('family-check.js never writes Listing Health / Image Manager / catalogue / Workspace / planner state', !assigns.length, assigns.join(' | '));
     ok('the only backend calls: ?lfix=cat and ?lfix=get (reads); sends only through sqSendWithCheck', (SRC.match(/baCall\(\{ lfix: '(\w+)'/g) || []).every(m => /'cat'|'get'/.test(m)) && !/imPost|lfix: 'patch'[^]{0,40}baCall/.test(SRC));
     ok('the search waits 200 ms after typing (18 Nov 2026: every Listing search box, results within 300 ms)', /FC_T = setTimeout\(fcDrawAll, 200\)/.test(SRC));
-    const root = path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')));
-    let changed = [];
-    try { changed = cp.execSync('git diff --name-only HEAD -- Pricing-App/src Pricing-App/firestore.rules Pricing-API', { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean); } catch (e) { changed = ['(git not available)']; }
+    const changed = require('./sellora-old-code.js').changed();
     const allowed = ['Pricing-App/src/styles.css', 'Pricing-App/src/app/listing/family-check.js'];
     ok('only this screen\'s file and its CSS changed — no backend, no rules, no other screen', changed.every(f => allowed.includes(f)), changed.join(', '));
     const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8');

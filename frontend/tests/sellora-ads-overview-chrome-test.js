@@ -10,6 +10,8 @@
  *  1b. (23 Dec 2026) six boxes in one row, ROAS, order items, sessions and clicks under More; the side-by-side table: now, before and the
  *      change in one row, nothing cut off or scrolling sideways from a wide window to a phone, readable in dark; a box lights its line;
  *      "Compare with" changes the whole page;
+ *  1c. (25 Dec 2026) figures that are not final yet: ACoS and organic share of 7 days in grey with "not final", the small lines dotted at their
+ *      end, in light and dark, nothing cut off from a laptop to a phone; 30 days keep their colours;
  *   2. a second visit the same day: drawn at once from this browser's own copy, with the same figures; a copy made on an earlier
  *      day is not used; the copy has a name of its own, which no other page reads;
  *   3. a range picked here stays while the visit lasts, one picked on another Ads page does not move the Overview, and a new
@@ -138,6 +140,41 @@ let H = null;
     ok(`${th}: every word and figure of the table can be read (4.5:1, 12 px)`, !low.length, JSON.stringify(low.slice(0, 5)));
   }
   await H.theme('light');
+
+  console.log('== 1c. not final yet ==');
+  const LOOK = `(() => { const at = s => document.querySelector(s), col = e => (e ? getComputedStyle(e).color : ''), p = document.createElement('p'), root = document.getElementById('tBoxes'); root.append(p);
+    const token = v => { p.style.color = 'var(' + v + ')'; return col(p); }, grey = token('--late'), out = { grey, ink: token('--ink'), box: {}, row: {}, dots: {} }; p.remove();
+    for (const k of ['acos', 'organicPct', 'tacos', 'spend']) { const b = at('#tBoxes [data-k="' + k + '"]'), s = b.querySelector('.adx-soft'), r = s && s.getBoundingClientRect();
+      out.box[k] = [col(b.querySelector('.adx-v>b')), (b.querySelector('.adx-chip-soft') || { textContent: '' }).textContent]; out.row[k] = col(at('#tSide tr[data-k="' + k + '"] td.ts-now b'));
+      out.dots[k] = s ? [getComputedStyle(s).strokeDasharray, getComputedStyle(s).stroke !== 'none', r.width > 10] : null; }
+    return out; })()`;
+  await Hm(`tRangePick('7')`);
+  await sleep(600);
+  for (const th of ['light', 'dark']) {
+    await H.theme(th);
+    await sleep(400);
+    const L = await ev(LOOK);
+    ok(`${th}, 7 days: ACoS and organic share in grey with "not final", in the box and in the table; TACoS and ad spend are not`, ['acos', 'organicPct'].every(k => L.box[k].join() === [L.grey, 'not final'].join() && L.row[k] === L.grey) && ['tacos', 'spend'].every(k => L.box[k][0] !== L.grey && !L.box[k][1] && L.row[k] !== L.grey), JSON.stringify(L));
+    ok('…the line of organic share is dotted over those days, that of ad spend is not', !!L.dots.organicPct && L.dots.organicPct[0] !== 'none' && L.dots.organicPct[1] && L.dots.organicPct[2] && !L.dots.spend, JSON.stringify(L.dots));
+    const low = [...await H.measure('#tBoxes [data-k="acos"]'), ...await H.measure('#tBoxes [data-k="organicPct"]'), ...await H.measure('#tSide')].filter(x => x.size < 12 || (x.ratio != null && x.ratio < x.need));
+    ok('…and it can be read (4.5:1, 12 px)', !low.length, JSON.stringify(low.slice(0, 5)));
+  }
+  await H.theme('light');
+  for (const [w, lines] of [[1280, 1], [390, 3]]) {
+    await size(w, 900, w < 500);
+    await sleep(450);
+    const f = await ev(FIT);
+    ok(`${w} px: nothing cut off with the new words, the lines of the table still in one row`, f.boxes === 6 && f.lines === lines && !f.cut.length && f.one && !f.inner.length && !f.card && !f.page, JSON.stringify(f));
+    await ev('window.scrollTo(0, 0)');
+    await sleep(200);
+    await shot('overview-not-final-' + w);
+  }
+  await size(1440, 900);
+  await Hm(`tRangePick('30')`);
+  await sleep(500);
+  const L30 = await ev(LOOK);
+  ok('30 days: "not final" is said, the figures keep their colours', ['acos', 'organicPct'].every(k => L30.box[k][0] !== L30.grey && L30.box[k][1] === 'not final' && L30.row[k] !== L30.grey), JSON.stringify(L30));
+
   const names = () => ev(`[...document.querySelectorAll('#tBoxes .adx-box')].filter(b => b.getClientRects().length).map(b => b.querySelector('.adx-lt') ? b.querySelector('.adx-lt').textContent : 'Sessions').join('|')`);
   ok('the six, in order: Organic share beside All sales', await names() === 'Ad spend|Ad sales|All sales|Organic share|ACoS|TACoS', await names());
   await H.click('#tBoxes .adx-moreb');

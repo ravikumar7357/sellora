@@ -608,7 +608,7 @@ wrong. Every other mail (the approval mails) stays off with `MAIL_OUT=0`.
 |---|---|
 | a job the server runs by itself fails | New Sellora: the job ent failed |
 | it fails again at its next run | New Sellora: the job ent failed twice in a row |
-| a run ends well but gave up on a part (ent, dec, windows, budgets: a report Amazon did not make after 3 tries) | New Sellora: the job dec could not finish everything |
+| a run ends well but gave up on a part (ent, dec, windows, budgets: a report Amazon did not make after 3 tries; changes: a brand whose change history could not be read) | New Sellora: the job dec could not finish everything |
 | the nightly, AmazonMatch, ListingMatch or the ERP copy gives up (as before) | New Sellora: job failed: AmazonMatch |
 | Amazon answers "slow down" (429) more than 10 times in an hour | New Sellora: Amazon said "slow down" 11 times in an hour |
 
@@ -744,6 +744,36 @@ project's folder.
 
 Vishesh runs every migration in the Supabase SQL editor, in number order (each is safe to run twice). 0007 (batch 10)
 makes the test picture bucket `listing-images-test`.
+
+**0021 waits for switch day** ("Live vs Last Year" above). A later number does not need it: run 0022 and 0023 without it.
+
+**A login that can only read** (0023, `sellora_reader`): for looking things up and checking figures by hand. It changes
+nothing. It reads every table of the schema `sellora`, so also the team's email addresses (who may save, who changed or
+asked what). When the file has run, it shows a small table: what the login can read and change, next to what it should say.
+Use the login only when every line says what it should. How to sign in and how to take it out again are in the file.
+
+Only Vishesh sets its password, and the password never goes into a file, a message or the SQL editor: the database keeps the
+text of what was typed there. Supabase gets a hash instead, as psql's `\password` does it. On a Windows PC without psql,
+paste this into PowerShell. It makes a password, shows it once, and puts the line for the SQL editor on the clipboard:
+
+```powershell
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$raw = New-Object byte[] 24; $rng.GetBytes($raw)
+$salt = New-Object byte[] 16; $rng.GetBytes($salt)
+$pass = [BitConverter]::ToString($raw).Replace('-', '').ToLower()
+$utf8 = [Text.Encoding]::UTF8
+$key = New-Object Security.Cryptography.Rfc2898DeriveBytes($utf8.GetBytes($pass), $salt, 4096, [Security.Cryptography.HashAlgorithmName]::SHA256)
+$mac = New-Object Security.Cryptography.HMACSHA256
+$mac.Key = $key.GetBytes(32)
+$stored = [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash($mac.ComputeHash($utf8.GetBytes('Client Key'))))
+$server = [Convert]::ToBase64String($mac.ComputeHash($utf8.GetBytes('Server Key')))
+$hash = 'SCRAM-SHA-256$4096:' + [Convert]::ToBase64String($salt) + '$' + $stored + ':' + $server
+Set-Clipboard "alter role sellora_reader password '$hash';"
+"Password: $pass"
+```
+
+Save the password in a password manager, paste the clipboard into a new query of the SQL editor and run it, then close the
+PowerShell window. The same steps change the password later.
 
 Run `supabase/migrations/0001_foundation.sql` in the Supabase SQL editor. It can be run again safely, and it does not
 touch Sellora-Backend's tables. Backups use Supabase's own, plus the nightly Drive backup that runs today.

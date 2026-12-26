@@ -302,7 +302,7 @@ async function pollReport(createParams, pollParams, onTick) {
   for (let i = 0; i < 32; i++) {                                   // ~8 min ceiling
     await new Promise(resolve => setTimeout(resolve, i === 0 ? 8000 : 15000));
     const polled = await baCall({ ...pollParams, id: created.reportId });
-    if (polled.status === 'done') return polled;
+    if (polled.status === 'done') return created.at ? { ...polled, askedAt: created.at } : polled;   // when Amazon was asked (core/stock-doc.js stockAskedAt)
     if (onTick) onTick(`(${Math.round((i * 15 + 8) / 6) / 10} min)`);
   }
   throw new Error('report took too long');
@@ -344,7 +344,7 @@ $('hGo').onclick = async () => {
         (report.rows || []).forEach(row => {
           if (row.sku) map[row.sku] = row.available || 0;
         });
-        await saveStockDoc(brand, map, stockInMap(report.rows));
+        await saveStockDoc(brand, map, stockInMap(report.rows), report.askedAt);
         return map;
       };
       try {

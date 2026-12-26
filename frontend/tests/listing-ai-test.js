@@ -201,8 +201,8 @@ const patches = (C, apply) => C.calls.filter(c => c.lfix === 'patch' && c.apply 
     ok('every screen draws its ✨ button with the shared aiBtnHtml / aiOptCardHtml (8 places, 13 buttons)', !missing.length, missing.join(' · '));
     const order = fs.readFileSync(path.join(SRC, 'ORDER'), 'utf8').split(/\r?\n/).filter(l => l === 'listing/listing-ai.js');
     ok('listing-ai.js is in ORDER once', order.length === 1);
-    const gs = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'ListingAI.gs'), 'utf8');
-    const code = fs.readFileSync(path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps')), 'Pricing-API', 'Code.gs'), 'utf8');
+    const gs = require('./sellora-old-code.js').read('Pricing-API/ListingAI.gs');
+    const code = require('./sellora-old-code.js').read('Pricing-API/Code.gs');
     ok('the backend: ListingAI.gs answers ?ai=ask with a whitelist of the 9 tasks; Code.gs has the one route line', /function aiAsk_\(p\)/.test(gs) && ['title', 'bullets', 'description', 'kw', 'season', 'aplus_text', 'ip_rewrite', 'error_explain', 'image_check'].every(t => new RegExp(`\\b${t}:\\s+\\{ fast:`).test(gs))
       && (code.match(/aiAsk_\(/g) || []).length === 1 && /if \(p\.ai === 'ask'\) return json_\(aiAsk_\(p\)\);/.test(code));
     ok('…the key is read from Script Properties, sent only as x-api-key, never returned or logged', /'x-api-key': prop_\('CLAUDE_API_KEY'\)/.test(gs) && !/Logger\.log\([^)]*prop_\('CLAUDE_API_KEY'\)\)/.test(gs) && !/key:\s*prop_\('CLAUDE_API_KEY'\)/.test(gs));

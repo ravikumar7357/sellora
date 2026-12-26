@@ -14,6 +14,8 @@
  *   staTgtOf          the brand's own target and break-even ACoS (Lists & settings), never a unit cost.
  *   staModel('ALL')   each ad group's age, launch name and FBA cover, brought together per campaign.
  *   ST_RL             open placement items (In review) and recent ones (cooldown).
+ *   ST.bud            each campaign's budget of every night (adBudgets): who is out of budget is budCamps's answer (ads/budgets-calc.js), the
+ *                     one the Overview and Budgets show.
  *
  * THE RULES (PLX; 19 Nov audit):
  *   0 orders → Lower only when that is unlikely to be chance at the campaign's (or brand's) order rate (the same test as
@@ -21,7 +23,8 @@
  *   1 to MIN_ORDERS−1 orders → Lower only when even 2 more orders at its average order value would leave ACoS above
  *     break-even; otherwise Not enough data ("4 of 10 orders"). Raise always needs MIN_ORDERS.
  *   ACoS ≤ RAISE_SHARE × target → Raise +STEP points (cap MAX_PCT); not when FBA cover < STA.RAISE_COVER days, and not
- *     when the campaign already spends BUDGET_USE of its daily budget (a raise there only moves money between placements).
+ *     when the campaign is out of budget (a raise there only moves money between placements). Nor when its last 7 days' average is BUDGET_USE of
+ *     today's budget or more: held as before, but called "Out of budget" only when Budgets says so (26 Dec 2026).
  *   ACoS > break-even → Lower −STEP points (floor 0); already at 0% → "lower the keyword bids instead" (Search Term Analysis).
  *   Otherwise Keep. New campaigns (under STA.AGE_DAYS days), launch campaigns, paused campaigns, an open review item, a
  *   downloaded change not yet seen at Amazon, or a change in the last COOLDOWN days → no decision (each its own chip).
@@ -50,7 +53,7 @@ const PLX = {
   MAX_PCT: 200,        // Sellora never proposes more than this (Amazon allows 900)
   COOLDOWN: 14,        // days after a change (seen at Amazon) before the next decision: the settled window is days 8–37
   MORE_ORDERS: 2,      // 1–9 orders: lower only if ACoS stays above break-even even with this many more orders
-  BUDGET_USE: 0.9,     // spends this share of its daily budget or more → no raise
+  BUDGET_USE: 0.9,     // used this share of a day's budget or more: that day it ran out (Budgets, the Overview); no raise
   PAGE: 25,            // campaigns per page
 };
 // Amazon's placement names (report) → ours; then each one's API name, bulk-file name and its slot in adEntities' cp row.
@@ -228,6 +231,7 @@ function plxModel(o) {
     const byC = new Map(), T = staTgtOf(b);
     const f0 = Date.parse(pack.from || W.from || ''), t0 = Date.parse(pack.to || W.to || '');
     const winDays = f0 && t0 && t0 >= f0 ? Math.round((t0 - f0) / 86400000) + 1 : 30;
+    const buds = new Map(budCamps({ today: sdToday(), brands: [b], use: PLX.BUDGET_USE, ent: ST.ent, night: ST.bud, tgt: null }).rows.map(x => [x.cid, x]));
     let bc = 0, bo = 0;
     (pack.rows || []).forEach(x => { if (PLX_PK[x.p] !== 'off') { bc += x.c || 0; bo += x.o || 0; } });
     const bRate = bo > 0 && bc > 0 ? { p: bo / bc, w: 'the brand\'s placements' } : null;
@@ -245,6 +249,7 @@ function plxModel(o) {
       c.ent = ent;
       c.state = ent ? ent[1] : '';
       c.budget = ent ? Number(ent[2]) || 0 : 0;
+      c.bud = buds.get(c.cid) || null;                 // out of budget? its budget just cut? (null: no nightly budgets, or it does not run)
       c.strategy = ent ? ent[3] : '';
       c.started = ent ? Number(ent[8]) || 0 : 0;
       const ci = info.get(b + '|' + c.cid) || {};
@@ -367,8 +372,11 @@ function plxDecide(r, c, open, last, now) {
   if (r.acos <= PLX.RAISE_SHARE * tgt) {
     if (c.cover != null && c.cover < STA.RAISE_COVER) return set('hold', `Sells well, but only ${Math.round(c.cover)} days of FBA stock: no raise`);
     if (r.cur != null && r.cur >= PLX.MAX_PCT) return set('cap', `ACoS ${staPct(r.acos)} is well under target, but it is at Sellora's ${PLX.MAX_PCT}% cap`);
+    const first = 'raise the budget first — a higher adjustment would only move money between placements';
+    if (c.bud && c.bud.out) return set('hold', `Sells well, but it used ${Math.round(PLX.BUDGET_USE * 100)}% or more of its $${staInt(c.budget)}/day budget on both of the last two days: ${first}`, null, 'budget');
     if (c.budget > 0 && c.daySp >= PLX.BUDGET_USE * c.budget)
-      return set('hold', `Sells well, but it already spends about ${staMoney0(c.daySp)} of its $${staInt(c.budget)}/day budget: raise the budget first — a higher adjustment would only move money between placements`, null, 'budget');
+      return c.bud && c.bud.cut ? set('hold', `Sells well, but its budget was just cut to $${staInt(c.budget)}/day, and it spent about ${staMoney0(c.daySp)} a day over the last 7 days: no raise`, null, 'cool')
+        : set('hold', `Sells well, but it spent about ${staMoney0(c.daySp)} a day over the last 7 days, close to its $${staInt(c.budget)}/day budget: ${first}`);
     const dyn = c.strategy === 'AUTO_FOR_SALES' && r.pk === 'tos' ? ' · with "up and down" bids Amazon may add up to 100% more on Top of Search' : '';
     return set('raise', `ACoS ${staPct(r.acos)} is at or below 75% of the ${staPct(tgt)} target, with ${staInt(r.o)} orders${dyn}`,
       r.cur == null ? null : Math.min(PLX.MAX_PCT, r.cur + step));
@@ -571,7 +579,9 @@ function plxActBar(P) {
   $('plxActBar').innerHTML = '<span class="af-tabs" role="group" aria-label="Placements by decision" title="Campaign × placement rows by decision, over the campaigns shown: the same rows as the Placement proposals card">'
     + PLX_TABS.map(([k, t]) => chip(k, t, cnt2[k], ' af-tab')).join('') + '</span>'
     + (inWait && fine.length ? '<span class="sta-actl af-fine">Decision</span>' + fine.map(([k, t]) => chip(k, t, n[k])).join('') : '')
-    + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} ${staInt(tick.length)} on this page</button>` : '');
+    + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} ${staInt(tick.length)} on this page</button>` : '')
+    // why the table's Apply buttons are locked, said once over it (each row holds one)
+    + (!ADS_APPLY.on && rows.some(r => r.can && (r.dec === 'raise' || r.dec === 'lower')) ? `<small class="pk-locked plx-lockwhy" title="${staEsc(ADS_APPLY.why)}">${adsKit(() => pkLockWhy(pkLocked()))}</small>` : '');
 }
 
 // Each decision's words and tone (its badge; Download Excel's Decision column).
@@ -641,7 +651,7 @@ function plxTable(P) {
     const nAct = c.rows.filter(r => r.dec === 'raise' || r.dec === 'lower').length;
     const head = `<tr class="sta-grprow plx-camp">
       <td class="sta-stick"><div class="sta-pl"><b>${staEsc(c.cn)}</b>${staCopy(c.cn, 'campaign')}</div>
-        <div class="sta-under">${staBadge(staBrandName(c.brand), 'brand-' + c.brand)}${strat ? staBadge(strat, c.strategy === 'AUTO_FOR_SALES' ? 'warn' : '', c.strategy === 'AUTO_FOR_SALES' ? 'Amazon may raise bids up to 100% on Top of Search, on top of the adjustment' : '') : ''}${c.budget ? `<span class="sta-dash${c.daySp >= PLX.BUDGET_USE * c.budget ? ' sta-bad' : ''}" title="About ${staEsc(staMoney0(c.daySp))} a day spent">$${staInt(c.budget)}/day${c.daySp >= PLX.BUDGET_USE * c.budget ? ' · used up' : ''}</span>` : ''}${c.state && !/enabled/i.test(c.state) ? staBadge(String(c.state).toLowerCase(), 'warn') : ''}</div></td>
+        <div class="sta-under">${staBadge(staBrandName(c.brand), 'brand-' + c.brand)}${strat ? staBadge(strat, c.strategy === 'AUTO_FOR_SALES' ? 'warn' : '', c.strategy === 'AUTO_FOR_SALES' ? 'Amazon may raise bids up to 100% on Top of Search, on top of the adjustment' : '') : ''}${c.budget ? `<span class="sta-dash${c.bud && c.bud.out ? ' sta-bad' : ''}" title="About ${staEsc(staMoney0(c.daySp))} a day spent">$${staInt(c.budget)}/day${c.bud && c.bud.out ? ' · out of budget' : c.bud && c.bud.cut ? ' · budget cut' : ''}</span>` : ''}${c.state && !/enabled/i.test(c.state) ? staBadge(String(c.state).toLowerCase(), 'warn') : ''}</div></td>
       <td colspan="2" class="plx-ctgt"><span class="sta-dash">${staEsc(tgtTxt)}</span>${nAct ? ` · <b>${nAct} change${nAct === 1 ? '' : 's'}</b>` : ''} <button type="button" class="sta-linkbtn pk-dlink" data-plxdr="cp:${staEsc(c.key)}">Details</button></td>
       <td class="num"></td><td class="num"></td>
       ${clicks(c)}<td class="num"><b>${staMoney(c.sp)}</b>${plxRecLine(rec[0], rec[1])}</td><td class="num">${staMoney(c.s)}</td><td class="num">${staInt(c.o)}</td>
@@ -786,7 +796,7 @@ function plxLegend() {
     + L('The decision', [
       `<b>0 orders</b>: Lower only when that is unlikely to be chance at the campaign's order rate (the brand's when the campaign has under ${STA.RATE_ORDERS} orders) and it spent ${staMoney(STA.NOSALE_MIN_SP)} or more — the same test as Search Term Analysis.`,
       `<b>1–${PLX.MIN_ORDERS - 1} orders</b>: Not enough data, unless even ${PLX.MORE_ORDERS} more orders would leave ACoS above break-even — then Lower. Raise needs ${PLX.MIN_ORDERS} orders.`,
-      `<b>Raise +${PLX.STEP} points</b> when ACoS is at or below ${Math.round(PLX.RAISE_SHARE * 100)}% of the target; never over ${PLX.MAX_PCT}%, not with under ${STA.RAISE_COVER} days of FBA stock, and not when the campaign already spends ${Math.round(PLX.BUDGET_USE * 100)}% of its daily budget (raise the budget first).`,
+      `<b>Raise +${PLX.STEP} points</b> when ACoS is at or below ${Math.round(PLX.RAISE_SHARE * 100)}% of the target; never over ${PLX.MAX_PCT}%, not with under ${STA.RAISE_COVER} days of FBA stock, and not when the campaign is out of budget: ${Math.round(PLX.BUDGET_USE * 100)}% or more of that day's own budget used on both of the last two days, as on Budgets (raise the budget first). A campaign whose last 7 days' average is that close to today's budget is held too.`,
       `<b>Lower −${PLX.STEP} points</b> when ACoS is above break-even (never below 0%). Already at 0%: the bids themselves are the lever — "Lower keyword bids" opens Search Term Analysis on that campaign.`,
       '<b>Keep</b> in between.',
       `<b>The luck cut-off</b>: a placement is lowered for 0 orders when that would happen by bad luck under ${Math.round(STA.CHANCE * 100)}% of the time. A negative (N-Gram Analysis, Search Term Analysis) needs under ${Math.round(STA.NEG_CHANCE * 100)}%. On purpose: a lower adjustment is easy to take back, a negative is harder to undo, so it needs more proof.`,
@@ -907,8 +917,8 @@ function plxXlSpec() {
   return { page: 'Placement', brand: pick === 'ALL' ? 'All' : staBrandName(pick),
     from: String((P.settled ? P.from : A && A.first) || '').slice(0, 10), to: String((P.settled ? P.to : A && A.last) || '').slice(0, 10),
     winNote: P.settled ? plxWinTxt(P) : lowWin, sources, filters, totals,
-    note: `Decisions and Campaigns: sorted as on screen (${sortK[PLX_SORT.k] || PLX_SORT.k}, ${PLX_SORT.d < 0 ? 'highest' : 'lowest'} first), every page; judged on the whole campaign before any filter. `
-      + `Placement totals and Spend with no orders: the nightly report, ${lowWin} — a different report from the decisions, so totals differ slightly; not split by campaign, so the filters narrow only Spend with no orders.`,
+    note: staBeXl(pick === 'ALL' ? ['SP', 'CPC'] : [pick], `Decisions and Campaigns: sorted as on screen (${sortK[PLX_SORT.k] || PLX_SORT.k}, ${PLX_SORT.d < 0 ? 'highest' : 'lowest'} first), every page; judged on the whole campaign before any filter. `
+      + `Placement totals and Spend with no orders: the nightly report, ${lowWin} — a different report from the decisions, so totals differ slightly; not split by campaign, so the filters narrow only Spend with no orders.`),
     sheets };
 }
 

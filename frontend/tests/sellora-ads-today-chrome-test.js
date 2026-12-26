@@ -53,8 +53,9 @@ let H = null;
   H = await start();
   const { ev, Hm, until, open, click, key, shot, size, theme, measure, errs, MODE, LOG } = H;
   MODE.store = STORE;
+  await H.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__STOCK_TIME = true;' });
   const store = p => ev(`JSON.stringify(window.__FB.STORE.get(${J(p)}) || null)`).then(JSON.parse);
-  const ready = () => until(`!!document.querySelector('#tdyMain [data-tdyn]') && !document.querySelector('#tdyMain [data-tdyoff][disabled]') && !document.querySelector('#paneToday .adl')`, 20000, 'the Today page ready');
+  const ready = () => until(`!!document.querySelector('#tdyMain [data-tdyn]') && !document.querySelector('#tdyMain [data-tdyoff][disabled]') && !document.querySelector('#paneToday .adl') && window.__H('tdyCounted(TDY.T)')`, 20000, 'the Today page ready');
   const still = async () => { for (let i = 0; i < 20 && await ev(`document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity)`); i++) await sleep(120); };
   const see = () => ev(`(() => { const m = document.getElementById('tdyMain'), n = m.querySelector('[data-tdyn]'); return { n: n ? Number(n.dataset.tdyn) : 0, head: (m.querySelector('.tdy-big') || {}).textContent, menu: document.getElementById('tabToday').dataset.n || '',
     ids: [...m.querySelectorAll('[data-tdy]')].map(e => e.dataset.tdy), away: (m.querySelector('[data-tdychip="away"] b') || {}).textContent, text: m.innerText.replace(/\\s+/g, ' ') }; })()`);
@@ -90,6 +91,32 @@ let H = null;
   await sleep(300);
   ok('…its i says how it is added up', /counted once, with its largest figure/.test(await ev('document.body.innerText')));
   await key('Escape');
+
+  console.log('\n== READY: the title counts what the file would take ==');
+  {
+    const says = () => ev(`JSON.stringify([...document.querySelectorAll('#tdyMain [data-tdy]')].map(e => ({ id: e.dataset.tdy, name: (e.querySelector('.tdy-name') || {}).textContent, left: (e.querySelector('.tdy-left') || {}).textContent || '', go: (e.querySelector('.tdy-go') || {}).textContent, mine: e.dataset.mine || '',
+      at: Math.round(e.getBoundingClientRect().top + window.scrollY), btn: Math.round(e.querySelector('.tdy-btns').getBoundingClientRect().top + window.scrollY) })))`).then(JSON.parse);
+    const want = JSON.parse(await Hm(`JSON.stringify(TDY.T.list.map(a => ({ id: a.id, name: tdyHead(a.K, a.n, a.c), left: a.K.file ? tdyLeftOut(a.K, a.c) : '', add: !!a.K.file && a.c.n > 0 })))`)), a = await says();
+    ok('every action says how many changes are ready, and what is left out', a.length === p.n && a.every((x, i) => x.id === want[i].id && x.name === want[i].name && x.left === want[i].left) && a.some(x => /ready to/.test(x.name)) && a.some(x => /left out: /.test(x.left)), [a, want]);
+    ok('"Add to bulk file" only where something is ready, else Open', a.every((x, i) => x.go === (want[i].add ? 'Add to bulk file' : 'Open')), a.map(x => [x.id, x.go]));
+    // counted once the list is there: the words change where they stand
+    await Hm(`(() => { TDY.N.by.clear(); clearTimeout(TDY.saveT); TDY.saved = null; const real = tdyChanges; window.__REAL = real; let held = true; window.__GO = () => { held = false; };
+      tdyChanges = async x => { while (held) await new Promise(r => setTimeout(r, 20)); return x.id === 'lower' ? { go: [], no: [], per: new Map(x.rows.map(r => [r, 'No keyword there is judged too expensive yet'])) } : real(x); };
+      TDY.T = null; renderToday(); document.querySelectorAll('#tdyMain [data-tdy]').forEach(e => { e.dataset.mine = '1'; }); document.querySelector('#tdyMain [data-tdy="lower"] .tdy-go').focus({ preventScroll: true }); })()`);
+    const b = await says();
+    ok('until it is counted: the titles by what was found, "Counting what is ready…"', b.length === p.n && b.filter(x => want.find(w => w.id === x.id).add).every(x => x.left === 'Counting what is ready…' && x.go === 'Add to bulk file' && !/ready to/.test(x.name)), b);
+    await shot('today-counting', true);
+    await ev('window.__GO()');
+    await ready();
+    const c = await says(), low = c.find(x => x.id === 'lower');
+    ok('…then counted in its place: no card or row is drawn anew, and none moves by more than a line', c.length === p.n && c.every((x, i) => x.mine === '1' && Math.abs(x.at - b[i].at) <= 20 * Math.max(1, i - 2) && (i > 2 || x.btn === b[i].btn)), c.map((x, i) => [x.id, x.mine, x.at - b[i].at, x.btn - b[i].btn]));
+    ok('…one with nothing ready: titled by what was found, why, and Open, which has the keyboard now', /^Bids on \d+ campaign/.test(low.name) && low.left === 'Nothing ready for the bulk file: no keyword there is judged too expensive yet' && low.go === 'Open'
+      && await ev(`document.activeElement.matches('#tdyMain [data-tdy="lower"] a.tdy-go')`), [low, await ev('document.activeElement.outerHTML.slice(0, 200)')]);
+    await shot('today-nothing-ready', true);
+    await Hm(`(() => { tdyChanges = window.__REAL; TDY.N.by.clear(); renderToday(); })()`);
+    await ready();
+    ok('…counted again: as at first', JSON.stringify((await says()).map(x => [x.name, x.left, x.go])) === JSON.stringify(a.map(x => [x.name, x.left, x.go])));
+  }
 
   console.log('\n== KEPT: the day\'s list ==');
   await until(`!!window.__FB.STORE.get('history/adstoday')`, 8000, 'the day\'s list kept');
@@ -149,6 +176,8 @@ let H = null;
   const D = () => ev(`(() => { const d = document.getElementById('tdyDlg'), b = d.querySelector('.modalbox').getBoundingClientRect(); return { on: !d.classList.contains('hide'), text: d.innerText.replace(/\\s+/g, ' '), ticks: d.querySelectorAll('[data-tdytick]').length, ticked: d.querySelectorAll('[data-tdytick]:checked').length,
     in: b.top >= 0 && b.bottom <= innerHeight + 1 && b.left >= 0 && b.right <= innerWidth, focus: d.contains(document.activeElement) }; })()`);
   let d = await D();
+  const said = await ev(`[document.querySelector('#tdyMain [data-tdy="burn"] .tdy-name').textContent, document.getElementById('tdyDlgT').textContent]`), was = await Hm(`TDY.T.list.find(a => a.id === 'burn').c.n`);
+  ok('the window has the title of its card, and ticks as many changes as were counted', said[0] === said[1] && d.ticks === was, [said, d.ticks, was]);
   ok('the window lists the changes, ticked, inside the screen, the focus in it', d.on && d.ticks > 0 && d.ticked === d.ticks && d.in && d.focus && /Nothing changes at Amazon until you upload the file/.test(d.text), d);
   await shot('today-changes');
   await key('Escape');
@@ -257,7 +286,15 @@ let H = null;
   const ph = await ev(`(() => { const W = document.documentElement.clientWidth, P = document.getElementById('paneToday'); return { wide: document.documentElement.scrollWidth - W, off: [...P.querySelectorAll('button, a, .tdy-card, .tdy-row')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > W + 1).map(e => e.className || e.id).slice(0, 5) }; })()`);
   ok('a phone: one card under the other, nothing past the side', ph.wide <= 1 && !ph.off.length, ph);
   ok('…the buttons and chips whole, no word cut', !(await cut('#tdyMain :is(.tdy-btns > *, .tdy-chip)')).length, await cut('#tdyMain :is(.tdy-btns > *, .tdy-chip)'));
+  const narrow = await ev(`[...document.querySelectorAll('#tdyMain .tdy-row .tdy-rt')].map(e => Math.round(e.getBoundingClientRect().width))`);
+  ok('…the words of a row keep their room beside its money', narrow.length >= 2 && Math.min(...narrow) >= 120, narrow);
   await shot('today-390', true);
+  await click('#tdyMain [data-tdyadd="lower"].tdy-go');
+  await until(`!!document.querySelector('#tdyDlg [data-tdyok]') && !document.querySelector('#tdyDlg .tdy-wait')`, 8000, 'the window on a phone');
+  await sleep(200);
+  ok('…the window\'s buttons are all inside the screen, no word cut', !(await cut('#tdyDlg .btns > *')).length && await ev(`(() => { const r = document.getElementById('tdyDlgOk').getBoundingClientRect(); return r.bottom <= innerHeight && document.getElementById('tdyDlgOk').contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`), await cut('#tdyDlg .btns > *'));
+  await shot('today-changes-390');
+  await key('Escape');
   await go('st');
   await until(`[...document.querySelectorAll('#paneSt .sta-cb[data-sel]')].some(x => x.getClientRects().length > 0)`, 15000, 'its rows on a phone');
   await Hm('ST_SEL.set(ST_LAST[0].key, ST_LAST[0]); renderSt()');

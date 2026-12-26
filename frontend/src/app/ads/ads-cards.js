@@ -19,7 +19,7 @@
 if (typeof ADS_PARTS !== 'undefined') ADS_PARTS.trends.push('tDays', 'tFirst', 'tTypes');   // emptied with the Overview when it is left (ads/ads-leave.js)
 if (typeof PK_PAGES !== 'undefined' && PK_PAGES.trends) {
   PK_PAGES.trends.how += ' Sales by day: the days up to the last one picked; sales without ads are all sales less the sales Amazon credits to ads, and a day whose ad figures are not in is drawn whole. '
-    + 'Actions at a Glance is the start of the Today page. Ad types adds up the days that have every brand\'s report, each type as Amazon counts its sales. The mark on the ACoS line stands between 0 and 60%, with the good range shaded: from three quarters of the target ACoS up to the target (Lists & settings; 25 to 35% while a brand has none), and for both brands together the two weighted by their ad sales.';
+    + 'Actions at a Glance is the start of the Today page. Ad types adds up the days that have every brand\'s report, each type as Amazon counts its sales. ACoS, ROAS and organic share of the newest days say "not final", and stand in grey while all the days picked are from the last week: Amazon keeps adding sales to earlier clicks for about a week. The small lines are dotted over those days. The mark on the ACoS line stands between 0 and 60%, with the good range shaded: from three quarters of the target ACoS up to the target (Lists & settings; 25 to 35% while a brand has none), and for both brands together the two weighted by their ad sales.';
   // the kit's own sentence, in this page's words (the kit is every page's, so it is said here and not there)
   PK_PAGES.trends.how = PK_PAGES.trends.how.replace('Money at stake is Search Term Analysis\'s figure for the same settled days', 'Potential Budget Recovery is Search Term Analysis\'s figure for the same 30 days, final figures');
 }
@@ -142,16 +142,16 @@ function ovcPlot(el, M, lit) {
 }
 
 /* ---------- actions at a glance ---------- */
-// The first actions to do: { list: [{ id, n, v, tags }], of: how many Today has (null: not known), when: whose list it is } or null while
+// The first actions to do: { list: [{ id, n, v, tags, c: what is ready }], of: how many Today has (null: not known), when: whose list it is } or null while
 // nothing is ready. The Today page's own list first, so both pages say the same.
 function ovcFirstOf(pick) {
-  const brief = x => ({ id: x.id, n: x.n, v: x.v, tags: x.tags });
+  const brief = x => ({ id: x.id, n: x.n, v: x.v, tags: x.tags, c: tdyReadyOf(x) });
   const T0 = tdyListOf(pick);
   if (T0) return { list: T0.list.map(brief), of: T0.list.length, when: 'as Today shows it now' };
   if (!OVC.asked || OVC.asked === 'busy') return null;
   const kept = atgReady() ? tdyKept(pick) : null;
   if (kept) {
-    const list = tdyBriefLeft(kept.list, kept.when, mkOf).map(x => ({ id: x.i, n: x.n, v: x.v, tags: String(x.t || '').split('|').filter(Boolean).map(t => t.split('~')) }));
+    const list = tdyBriefLeft(kept.list, kept.when, mkOf).map(x => ({ id: x.i, n: x.n, v: x.v, c: tdyCountIn(x.c), tags: String(x.t || '').split('|').filter(Boolean).map(t => t.split('~')) }));
     return { list, of: list.length, when: `Today's list, made ${mkDay(kept.when)} at ${new Date(kept.when).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` };
   }
   // no list yet: what this page's own checks say, by the same rules (the search-term, word and placement actions come once Today is opened)
@@ -173,8 +173,8 @@ function ovcFirst(el) {
   const list = F ? F.list.slice(0, 4) : [];
   const row = x => {
     const K = TDY_KINDS[x.id], why = x.tags && x.tags[0] ? x.tags[0][0] : '', sub = x.id === 'oosSpend' && x.tags[1] ? x.tags[1][0] : why || K.s;
-    return `<li><a class="ovf-a" href="${to}" title="${adsEsc(`${K.s}${x.v >= 0.5 ? ` · ${staMoney0(x.v)} ${K.l}` : ''}`)}"><span class="ovf-ic is-${K.g}">${tdyIc(K.ic)}</span>`
-      + `<span class="ovf-t"><b>${adsEsc(ovcFirstName(K, x.n))}</b><small>${adsEsc(sub)}</small></span><span class="ovf-v">${x.v >= 0.5 ? staMoney0(x.v) : ''}</span></a></li>`;
+    return `<li><a class="ovf-a" href="${to}" title="${adsEsc(`${K.s}${x.v >= 0.5 ? ` · ${staMoney0(x.v)} ${tdyMoneyL(K, x.n, x.c)}` : ''}`)}"><span class="ovf-ic is-${K.g}">${tdyIc(K.ic)}</span>`
+      + `<span class="ovf-t"><b>${adsEsc(ovcFirstName(K, x.n, x.c))}</b><small>${adsEsc(sub)}</small></span><span class="ovf-v">${x.v >= 0.5 ? staMoney0(x.v) : ''}</span></a></li>`;
   };
   const html = `<div class="ovc-h"><h3 class="ui-card-title">Actions at a Glance</h3></div>`
     + (!F ? `<ul class="ovf" aria-busy="true">${'<li><span class="ovf-a"><span class="ovf-ic"></span><span class="ovf-t"><span class="adh-skel"></span></span></span></li>'.repeat(4)}</ul>`
@@ -183,8 +183,9 @@ function ovcFirst(el) {
   if (OVC.first !== html || !el.innerHTML) { OVC.first = html; el.innerHTML = html; }
   return true;
 }
-// An action in one line: "Pause ads on 61 out-of-stock SKUs", "Reduce bids on 41 products"; a title that starts with its own act stays.
-const ovcFirstName = (K, n) => { const t = K.t(n); return /^(Ads|Bids) on /.test(t) ? K.w + ' ' + t.charAt(0).toLowerCase() + t.slice(1) : t; };
+// An action in one line, as Today says it: "9 bids ready to lower", else "Pause ads on 61 out-of-stock SKUs", "Reduce bids on 41 products"; a title that
+// starts with its own act stays.
+const ovcFirstName = (K, n, c) => { const t = tdyHead(K, n, c); return /^(Ads|Bids) on /.test(t) ? K.w + ' ' + t.charAt(0).toLowerCase() + t.slice(1) : t; };
 // The list may have changed (it was read, the checks have run, an action was put away): drawn again when it says something else. Called
 // by the checks themselves too (ads/ads-health.js paint).
 function ovcFirstAgain() {
@@ -212,13 +213,15 @@ function ovcTypes(el, a) {
     return `<tr class="ovt-${k}${none ? ' is-none' : ''}"><th scope="row"><i aria-hidden="true"></i>${name}</th>`
       + `<td class="num" data-l="Ad spend"><b>${none ? '$0' : ovcMoney(x.sp)}</b>${none ? '' : chg(x.sp, y && y.sp, { good: '' })}</td>`
       + `<td class="ovt-sh" data-l="Share of ad spend">${k === 'all' ? '' : `<span class="ovt-bar"><i style="width:${(sha || 0).toFixed(1)}%"></i></span><span>${sha == null ? '—' : sha.toFixed(1) + '%'}</span>`}</td>`
-      + `<td class="num" data-l="Ad sales"><b>${none ? '$0' : ovcMoney(x.s)}</b>${none ? '' : chg(x.s, y && y.s, { good: 'up' })}</td>`
+      + `<td class="num" data-l="Ad sales"><b>${none ? '$0' : ovcMoney(x.s)}</b>${none ? '' : chg(x.s, y && y.s, { good: fin === 'still coming in' ? '' : 'up' })}</td>`
       + `<td class="ovt-ac" data-l="ACoS">${none ? '<span class="muted">not used</span>' : `${adsRange(ac, { band })}<b>${ac == null ? '—' : ac.toFixed(1) + '%'}</b><small class="ac-w${r ? ' is-' + r.k : ''}">${r ? r.t : 'No ad sales'}</small>`}</td></tr>`;
   };
   const short = N.n < N.of ? ` · ${N.n} of ${N.of} days in` : '';
+  // the newest days' ad sales are still coming in: this ACoS is said to be not final, and in grey while all the days are that new (as in the boxes)
+  const fin = adsFinalTxt(N.from, N.to), wait = fin && fin !== 'final figures' ? ' · ACoS not final' : '';
   const how = 'Amazon counts Sponsored Products sales within 7 days of the click, and adds sales after a view for some Brands and Display campaigns. The Overview adds the three up; Search Term Analysis, Campaigns, Placement and Product Performance count Sponsored Products only.';
-  el.innerHTML = `<div class="ovc-h"><div><h3 class="ui-card-title">Ad types</h3><small>${adsEsc(adsDaysTxt(N.from, N.to))}${short}${W ? `, compared with ${adsEsc(adsDaysTxt(was.from, was.to))}` : ''}</small></div><span class="adx-i" title="${adsEsc(how)}">i</span></div>`
-    + `<div class="ovt-wrap"><table class="ovt"><thead><tr><th scope="col">Ad type</th><th scope="col" class="num">Ad spend</th><th scope="col">Share of ad spend</th><th scope="col" class="num">Ad sales</th><th scope="col">ACoS, good range ${atgTxt(band)}</th></tr></thead><tbody>`
+  el.innerHTML = `<div class="ovc-h"><div><h3 class="ui-card-title">Ad types</h3><small>${adsEsc(adsDaysTxt(N.from, N.to))}${short}${W ? `, compared with ${adsEsc(adsDaysTxt(was.from, was.to))}` : ''}${wait}</small></div><span class="adx-i" title="${adsEsc(how)}">i</span></div>`
+    + `<div class="ovt-wrap"><table class="ovt${fin === 'still coming in' ? ' is-late' : ''}"><thead><tr><th scope="col">Ad type</th><th scope="col" class="num">Ad spend</th><th scope="col">Share of ad spend</th><th scope="col" class="num">Ad sales</th><th scope="col">ACoS, good range ${atgTxt(band)}</th></tr></thead><tbody>`
     + CRD_TYPES.map(([k, t]) => row(k, t)).join('') + row('all', 'All ad types') + '</tbody></table></div>';
   return true;
 }

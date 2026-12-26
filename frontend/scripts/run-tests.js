@@ -49,6 +49,7 @@ const KNOWN_FAILING = {
 // Running time of each suite in seconds, from CI's run of 21 Dec 2026 (run 50804928828) on GitHub's runner. Only for the split into shards.
 const SECONDS = {
   'sellora-ads-brand-lock-chrome-test.js': 60, 'ads-brand-lock-test.js': 2,
+  'sellora-ads-targets-box-chrome-test.js': 60, 'ads-target-tacos-test.js': 2,
   'sellora-ads-save-after-chrome-test.js': 60, 'ads-weekly-save-test.js': 15, 'ads-weekly-read-test.js': 15, 'ads-week-save-test.js': 30,
   'ads-night-test.js': 35, 'sellora-ads-night-chrome-test.js': 170, 'ads-small-fixes-test.js': 8, 'sellora-ads-small-fixes-chrome-test.js': 130,
   'sellora-ads-builder-chrome-test.js': 130, 'ads-builder-test.js': 3, 'ads-builder-goals-test.js': 3,
@@ -57,12 +58,13 @@ const SECONDS = {
   'sellora-sidebar-chrome-test.js': 179, 'sellora-dark-chrome-test.js': 121, 'sellora-ads-controls-chrome-test.js': 140, 'sellora-ads-loading-chrome-test.js': 70, 'sellora-plr-chrome-test.js': 52,
   'sellora-ads-clean-chrome-test.js': 95, 'sellora-variation-chrome-test.js': 62, 'sellora-variation-sections-chrome-test.js': 56, 'sellora-variation-states-chrome-test.js': 22, 'sellora-ads-look-chrome-test.js': 40, 'sellora-ads-newlook-chrome-test.js': 90, 'sellora-settings-chrome-test.js': 37, 'sellora-ads-overview-chrome-test.js': 32,
   'sellora-grid-pages-chrome-test.js': 35, 'create-ditto-test.js': 34, 'fix-order-test.js': 31, 'fix-stable-test.js': 30,
-  'sellora-ads-cards-chrome-test.js': 75, 'ads-cards-test.js': 2, 'sellora-ads-target-chrome-test.js': 90, 'ads-target-acos-test.js': 3,
+  'sellora-ads-cards-chrome-test.js': 75, 'ads-cards-test.js': 2, 'sellora-ads-amz-changes-chrome-test.js': 40, 'amz-changes-test.js': 4, 'ads-not-final-test.js': 2, 'sellora-ads-target-chrome-test.js': 90, 'ads-target-acos-test.js': 3,
   'sellora-later-chrome-test.js': 80, 'sellora-later-test.js': 5, 'sellora-login-chrome-test.js': 45, 'sellora-ads-no-unit-costs-chrome-test.js': 150,
   'create-print-method-test.js': 28, 'image-errors-test.js': 28, 'listing-feed-test.js': 27, 'sellora-grid-chrome-test.js': 27,
   'create-sku-seq-test.js': 24, 'sellora-dashboard-chrome-test.js': 22, 'sellora-grid-paging-chrome-test.js': 19,
+  'sellora-ads-details-panel-chrome-test.js': 110,
   'create-template-words-test.js': 18, 'sellora-page-fixes-chrome-test.js': 17, 'sellora-target-acos-chrome-test.js': 14,
-  'sellora-ads-speed-chrome-test.js': 60, 'sellora-ads-products-chrome-test.js': 60, 'sellora-campaigns-chrome-test.js': 14, 'sellora-budgets-chrome-test.js': 60, 'sellora-ads-figures-chrome-test.js': 14, 'smooth-test.js': 13, 'create-hand-edits-test.js': 12, 'create-sku-size-test.js': 12,
+  'sellora-ads-speed-chrome-test.js': 60, 'sellora-ads-big-account-chrome-test.js': 50, 'ads-blocked-words-test.js': 3, 'sellora-ads-products-chrome-test.js': 60, 'sellora-campaigns-chrome-test.js': 14, 'sellora-budgets-chrome-test.js': 60, 'sellora-ads-figures-chrome-test.js': 14, 'smooth-test.js': 13, 'create-hand-edits-test.js': 12, 'create-sku-size-test.js': 12,
   'create-copyfrom-test.js': 11, 'create-family-parent-test.js': 11, 'create-row-text-test.js': 10, 'create-sku-auto-test.js': 9,
   'create-red-test.js': 9, 'create-no-false-errors-test.js': 8, 'create-category-test.js': 8, 'create-rules-test.js': 7, 'flat-file-test.js': 7,
   'create-quality-test.js': 7, 'planner-speed-test.js': 7, 'family-format-test.js': 6, 'create-team-rules-test.js': 6, 'create-size-word-test.js': 6,

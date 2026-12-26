@@ -5,7 +5,7 @@
  * "4 Seater"); round by title, by Amazon's item_shape, by sub-category, and never when the title names another shape; "110x110 Inch"
  * on a round product → "110 Inch" (never the other way); rectangle / non-round unchanged; and the whole sample judged by the rules at
  * HEAD and now — only the round listings' findings change, "Missing size" goes away on them. */
-const fs = require('fs'), path = require('path'), cp = require('child_process');
+const fs = require('fs'), path = require('path');
 const { SAMPLE, CAT, load } = require('./listing-rules-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); } };
@@ -40,7 +40,7 @@ const EXPORT = '\n;globalThis.__R = { hTitleSizes, lrIsRound: typeof lrIsRound =
 const SRC_NOW = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', 'listing-rules.js'), 'utf8');
 // the rules just before the round change (744cef8f), when the history is there — for the check that "round OFF" equals them
 let SRC_BEFORE = '';
-try { SRC_BEFORE = cp.execSync('git show 744cef8f:Pricing-App/src/app/listing/listing-rules.js', { cwd: path.join((process.env.RIDHI_APPS || require('path').join(__dirname, '..', '..', '..', 'ridhi-apps'))), stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) { SRC_BEFORE = ''; }
+try { SRC_BEFORE = require('./sellora-old-code.js').show('744cef8f', 'Pricing-App/src/app/listing/listing-rules.js'); } catch (e) { SRC_BEFORE = ''; }
 const open = src => { const A = load({ src: src + EXPORT }); const R = globalThis.__R; return { A, R }; };
 
 console.log('== the sizes a title holds ==');
