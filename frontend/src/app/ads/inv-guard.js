@@ -326,13 +326,13 @@ const igTicksOut = () => ST_RL.items.filter(x => x.status === 'exported' && igKe
 // Is this very SKU's stock known, from a read of the last IG_STALE_H hours?
 const igSkuKnown = (st, sku) => !!st && sku in (st.m || {}) && igHours(st.at) != null && igHours(st.at) <= IG_STALE_H;
 // Sellora's own stock pauses still standing: the 'stock' items that paused (applied / done / in a file) and no later enable. By product; .ads: the single
-// ads ('ad group|SKU'), so one of two that is turned on again does not hide the other.
+// ads paused by their Ad ID ('ad group|SKU'), so one of two that is turned on again does not hide the other.
 function igStockPauses(S, b) {
   const out = new Map();
   out.ads = new Set();
   S.rl.filter(x => x.kind === 'stock' && x.brand === b && x.stock).sort((x, y) => (x.at || 0) - (y.at || 0)).forEach(x => {
     if (!['applied', 'done', 'exported'].includes(x.status)) return;
-    if (x.stock.act === 'pause-ad') out.ads.add(x.ag + '|' + x.stock.sku);
+    if (x.stock.act === 'pause-ad' && x.stock.adId) out.ads.add(x.ag + '|' + x.stock.sku);
     if (x.stock.act === 'enable-ad') out.ads.delete(x.ag + '|' + x.stock.sku);
     // (a whole campaign that somebody paused in another page's details is not a pause for stock)
     if (/^pause/.test(x.stock.act)) { if (x.stock.act === 'pause-ad' || x.reason === 'stock') out.set(x.stock.asin, x); }

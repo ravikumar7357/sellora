@@ -224,6 +224,8 @@ const card = C => { C.run('TDY.all = true; renderToday()'); return strip(C.els.t
       same('Back in stock: both ads of the SKU that has stock are ticked, the one of the SKU without is not', back(all), [['AG7', 'S7', true, ''], ['AG8', 'S7', true, ''], ['AG7', 'S7B', false, 'This SKU has no stock of its own']]);
       const one = back(all.concat(was('i4', 'AG7', 'S7', 'enable-ad', 'exported')));
       ok('…one of them turned on: the other is still offered', !!one && one.some(r => r[0] === 'AG8' && r[1] === 'S7' && r[2]), one);
+      const hand = l => l.map(x => Object.assign({}, x, { stock: Object.assign({}, x.stock, { adId: undefined }) }));
+      same('…paused without an Ad ID (by hand): as it was, by the last change of the product', back(hand(all.concat(was('i4', 'AG7', 'S7', 'enable-ad')))), null);
     }
     On.run('igDemoSet(true)');
     same('the demo takes no real Ad ID', J(On, `Object.keys(igItem('SP', { act: 'pause-ad', sku: 'S1', cid: 'CP1', ag: 'AG1', known: true }, null, 'oos').stock).includes('adId')`), false);
