@@ -17,8 +17,8 @@ jobs:
       matrix:
         include:
           - { tag: before, ref: 8dc6ca8d59a6da2a0ec5f8421fab267585383e59, typed: 0 }
-          - { tag: after, ref: ea79f1b65204a5276b0d8a0a23f6bf0a83ff20a3, typed: 0 }
-          - { tag: typed, ref: ea79f1b65204a5276b0d8a0a23f6bf0a83ff20a3, typed: 1 }
+          - { tag: after, ref: 69d80bd4215f23e310b7f898608b0bdbb52cc305, typed: 0 }
+          - { tag: typed, ref: 69d80bd4215f23e310b7f898608b0bdbb52cc305, typed: 1 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
