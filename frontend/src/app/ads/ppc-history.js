@@ -37,10 +37,11 @@ const PPCH_VERB = {
   drafted: 'Saved as a draft', 'draft-changed': 'Draft changed', added: 'Added to the review list', edited: 'Changed before approving', approved: 'Approved', unapproved: 'Un-approved', restored: 'Put back on the list',
   removed: 'Removed', 'taken-back': 'Taken back', 'cancelled-download': 'Download cancelled', downloaded: 'Downloaded in a bulk file',
   'downloaded-again': 'Downloaded again', 'seen-at-amazon': 'Seen at Amazon', 'apply-started': 'Apply started',
+  'by-hand': 'Done by hand in Amazon', 'not-seen': 'Not found at Amazon, suggested again',
   'dry-run': 'Tried at Amazon (dry run)', applied: 'Applied at Amazon', 'apply-failed': 'Apply failed', undone: 'Undone',
 };
 // Steps made by Amazon's own record, not a person.
-const PPCH_SYS = new Set(['seen-at-amazon']);
+const PPCH_SYS = new Set(['seen-at-amazon', 'not-seen']);
 // The change types (chips and the filter): key, label, the chip colour Search Term Analysis already has.
 const PPCH_KINDS = [['bid', 'Bid', 'reduce'], ['neg', 'Negative', 'neg'], ['pause', 'Pause', 'pause'], ['kw', 'New keyword', 'exact'], ['plc', 'Placement', 'review'],
   ['stock', 'Stock (Inventory Guard)', 'pause'], ['daypart', 'Dayparting', 'review'], ['launch', 'New campaigns', 'exact']];
@@ -127,7 +128,7 @@ function ppchMoveEvent(from, patch, extra) {
   const x = Object.assign({}, extra);
   const act = x.act || ppchMoveAct(from, patch);
   delete x.act;
-  if (!x.batch && patch && patch.batch) x.batch = patch.batch;
+  if (!x.batch && patch && patch.batch && !patch.hand) x.batch = patch.batch;   // (hand: no file, only one press)
   if (act === 'apply-failed' && patch.err) x.note = String(patch.err).slice(0, 200);
   return ppchEvent(act, x);
 }
@@ -371,7 +372,7 @@ function ppchSums(models) {
   const top = [...by.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0] || null;
   const st = s => models.filter(m => m.x.status === s).length;
   return { n, steps, reached: models.filter(m => m.reached).length, waiting: models.filter(m => PPCH_WAITING.includes(m.x.status)).length,
-    approved: st('approved'), exported: st('exported'), undone: st('undone'), removed: st('removed'), top: top ? { name: top[0], n: top[1] } : null };
+    approved: st('approved'), exported: models.filter(m => m.x.status === 'exported' && !m.x.hand).length, hand: models.filter(m => m.x.status === 'exported' && m.x.hand).length, undone: st('undone'), removed: st('removed'), top: top ? { name: top[0], n: top[1] } : null };
 }
 function ppchFilters() {
   return { brand: $('ppchBrand').value || 'ALL', q: staLow($('ppchFilter').value), person: $('ppchFPerson').value, act: $('ppchFAct').value,
@@ -450,6 +451,7 @@ function ppchDataLine(n) {
     const p = ppchPerson();
     parts.push(`Changes from here are made as ${p ? `<b>${staEsc(p)}</b>` : '<span class="sta-bad">nobody yet</span>'} · <button type="button" class="sta-linkbtn" data-ppchname="person">${p ? 'Change' : 'Set the name'}</button>`);
   }
+  parts.push('What somebody ticked as done by hand, on Today or in the review list, is here too.');
   parts.push('Sellora records the login and device for every change made here.');
   parts.push('<span class="sta-dash">Changes made in the Amazon Ads console are not in this record.</span>');
   $('ppchMsg').innerHTML = parts.map(p => `<span>${p}</span>`).join('');
@@ -460,7 +462,7 @@ function ppchSummary(S) {
   if (!S) { $('ppchSum').innerHTML = ['Changes', 'Reached Amazon', 'Waiting', 'Undone / removed', 'Most active'].map(k => cell(k, '—')).join(''); return; }
   $('ppchSum').innerHTML = cell('Changes', staInt(S.n), 'Changes made from Sellora in this range, after the filters', `${staInt(S.steps)} step${S.steps === 1 ? '' : 's'}`)
     + cell('Reached Amazon', staInt(S.reached), 'Seen in Amazon\'s own record, applied from Sellora, or undone after that', S.n ? `${Math.round(S.reached / S.n * 100)}% of the changes` : 'none yet')
-    + cell('Waiting', staInt(S.waiting), 'Not at Amazon yet: waiting, approved, in a bulk file, being applied, or an apply that failed', `${staInt(S.approved)} approved · ${staInt(S.exported)} in a bulk file`)
+    + cell('Waiting', staInt(S.waiting), 'Not at Amazon yet: waiting, approved, in a bulk file, being applied, or an apply that failed', `${staInt(S.approved)} approved · ${staInt(S.exported)} in a bulk file${S.hand ? ` · ${staInt(S.hand)} done by hand` : ''}`)
     + cell('Undone / removed', staInt(S.undone + S.removed), '', `${staInt(S.undone)} undone · ${staInt(S.removed)} removed`)
     + cell('Most active', S.top ? staEsc(S.top.name) : '—', 'The person with the most steps in these changes', S.top ? `${staInt(S.top.n)} step${S.top.n === 1 ? '' : 's'}` : '');
 }
@@ -503,7 +505,7 @@ function ppchEmpty(cols, loading, total) {
     : `No changes in the last ${PPCH.days} days. Changes made from Search Term Analysis and Placement show here${adsKit(() => achOn()) ? ', and so do changes made at Amazon' : ''}.`;
   return `<tr><td colspan="${cols}" class="muted" style="padding:14px">${staEsc(t)}</td></tr>`;
 }
-const PPCH_DOT = { 'seen-at-amazon': 'ok', applied: 'ok', removed: 'warn', 'taken-back': 'warn', 'cancelled-download': 'warn', undone: 'warn', 'apply-failed': 'bad' };
+const PPCH_DOT = { 'seen-at-amazon': 'ok', applied: 'ok', removed: 'warn', 'taken-back': 'warn', 'not-seen': 'warn', 'cancelled-download': 'warn', undone: 'warn', 'apply-failed': 'bad' };
 // By change: one row per change; a row opens to its steps.
 function ppchDrawItems(items, total, loading) {
   PPCH_LAST = items;

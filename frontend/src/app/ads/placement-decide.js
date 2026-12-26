@@ -193,7 +193,7 @@ function plxModel(o) {
     else if (x.status === 'exported' || x.status === 'done' || x.status === 'applied' || x.status === 'undone') {
       const t = x.status === 'undone' ? x.undoneAt || x.at : x.status === 'applied' ? x.appliedAt || x.at : x.status === 'done' ? x.doneAt || x.exportedAt || x.at : x.exportedAt || x.at;
       const was = last.get(x.key);
-      if (!was || t > was.t) last.set(x.key, { t, st: x.status });
+      if (!was || t > was.t) last.set(x.key, { t, st: x.status, hand: x.hand });
     }
   });
   // Per campaign: youngest age; lowest FBA cover.
@@ -332,7 +332,7 @@ function plxDecide(r, c, open, last, now) {
   const op = open.get(r.key);
   if (op) return set('review', `${staKindName(op)} ${plxPct(op.plc.from)} → ${plxPct(op.plc.to)} is ${op.status === 'failed' ? 'in the review list (apply failed)' : 'in the review list'}`);
   const L = last.get(r.key), DAY = 86400000;
-  if (L && L.st === 'exported') return set('hold', `A change downloaded ${staDay(L.t)} is not seen at Amazon yet: decided again once it is${now - L.t > 3 * DAY ? ' (if it was never uploaded, cancel it in the review list)' : ''}`, null, 'cool');
+  if (L && L.st === 'exported') return set('hold', `A change ${L.hand ? 'made by hand' : 'downloaded'} ${staDay(L.t)} is not seen at Amazon yet: decided again once it is${now - L.t > 3 * DAY && !L.hand ? ' (if it was never uploaded, cancel it in the review list)' : ''}`, null, 'cool');
   if (L && now - L.t < PLX.COOLDOWN * DAY) {
     const d = Math.floor((now - L.t) / DAY);
     return set('hold', `${L.st === 'undone' ? 'Undone' : 'Changed'} ${d ? d + ' day' + (d === 1 ? '' : 's') + ' ago' : 'today'}: waiting for data since the change — next decision from ${staDay(L.t + PLX.COOLDOWN * DAY)}`, null, 'cool');

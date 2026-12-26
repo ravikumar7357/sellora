@@ -2185,6 +2185,25 @@ html.sx-on body.sx-ads #dPlanTable .dp-gap{padding:0}
   html.sx-on body.sx-ads #dPlanTable>tbody>tr>td.dplan:is(.is-on,.is-run)::before{color:inherit}
 }
 
+/* ================================================================ 19b. TODAY: WHAT WAS DONE BY HAND (26 Dec 2026, step 2 of the final plan; ads/today.js)
+ * Done is a fourth button beside Postpone and Remove. A card narrower than 400 px inside has its main button on a line of its own and the three small
+ * ones on the next, as a phone already had; the rows do the same as soon as the four and the money no longer fit beside the words. */
+html.sx-on body.sx-ads .main .tdy-btns .tdy-soft.hide{display:none}
+@container (max-width:400px){
+  html.sx-on body.sx-ads .main .tdy-card .tdy-btns{gap:8px}
+  html.sx-on body.sx-ads .main .tdy-card .tdy-btns .tdy-go{flex:1 0 100%}
+  html.sx-on body.sx-ads .main .tdy-card .tdy-btns .tdy-soft{flex:1;padding:0 8px}
+}
+@media (min-width:1241px) and (max-width:1380px){
+  html.sx-on body.sx-ads .main .tdy-row{grid-template-columns:38px minmax(0,1fr) auto}
+  html.sx-on body.sx-ads .main .tdy-row .tdy-btns{grid-column:2/-1}
+}
+html.sx-on body.sx-ads .tdy-dlg .tdy-hand{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:var(--ink)}
+html.sx-on body.sx-ads .tdy-dlg .tdy-day{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 16px;font-size:13.5px;font-weight:600;color:var(--ink)}
+html.sx-on body.sx-ads .tdy-dlg .tdy-day select{width:auto;min-width:0;max-width:100%;height:38px;margin:0}
+html.sx-on body.sx-ads .tdy-dlg .tdy-dayn{display:block;margin:-8px 0 16px;font-size:12.5px;color:var(--muted)}
+html.sx-on body.sx-ads .tdy-dlg .tdy-swap{margin:0 0 16px;font-size:13px;color:var(--muted)}
+
 /* ================= 20. ONE TARGET ACoS (23 Dec 2026, step 12 of the plan) =================
  * The line that says which target ACoS a page goes by, with the button to change it (ads/ads-numbers.js atgLine): under the boxes it is about.
  * On a phone it wraps, and its button is 44 px high to the finger. */

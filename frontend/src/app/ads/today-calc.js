@@ -42,11 +42,11 @@ const TDY_NOFC = 'FC transfer not known';
 const tdyBids = c => (c.d >= c.n ? `${tdyN(c.n, 'keyword')} ready to pause` : `${tdyN(c.n - c.d, 'bid')} ready to lower${c.d ? `, ${tdyInt(c.d)} to pause` : ''}`);
 /* Each action: g its kind, w the word on its card, ic its picture, hot (a red edge: money going where nothing can come back), kind:
  * 'waste' money being lost · 'gain' ad sales it has now · 'plain' none; stake: part of the money at stake; t(n, X) its title, s its line,
- * only with file: 1: r(c) its title by what is ready (own: it counts the changes themselves, not the rows), u what its rows are, at what is
+ * hand: 1: changes that only a person can make in Amazon, never the file (today.js tdyChanges, by); only with file: 1: r(c) its title by what is ready (own: it counts the changes themselves, not the rows), u what its rows are, at what is
  * counted of a row when that is not the row itself; tags(X) the reasons on its card ([words, 'bad' | '']), l what its money is; file: does it make changes for the bulk file; go: the
  * page to open. X = { rows, top, W: the ACoS range of the rows' brands in words, oos, … }. */
 const TDY_KINDS = {
-  oosSpend: { g: 'down', w: 'Pause', ic: 'pause', hot: 1, kind: 'waste', stake: 1, file: 1, t: n => `Ads on ${tdyN(n, 'out-of-stock SKU')}`, s: 'Still spending with no stock', l: 'spent in 30 days',
+  oosSpend: { g: 'down', w: 'Pause', ic: 'pause', hot: 1, kind: 'waste', stake: 1, file: 1, hand: 1, t: n => `Ads on ${tdyN(n, 'out-of-stock SKU')}`, s: 'Still spending with no stock', l: 'spent in 30 days',
     own: 1, u: 'SKU', at: 'ad', r: c => `${tdyN(c.n, 'campaign')} ready to pause`,
     tags: X => [['Stock 0', 'bad']].concat(X.fcNo ? [[TDY_NOFC, '']] : [], X.oos ? [[`Restock ${X.oos} first`, '']] : []), go: b => ['invguard', { box: 'oos', brand: b }] },
   tacos: { g: 'down', w: 'Reduce', ic: 'down', kind: 'waste', stake: 1, file: 1, t: n => `Bids on ${tdyN(n, 'product')}`, s: 'Ads cost more than the sales', l: 'above their sales, 4 weeks',
@@ -85,7 +85,7 @@ const TDY_KINDS = {
   plcUp: { g: 'up', w: 'Scale', ic: 'up', kind: 'gain', file: 1, t: n => `Raise ${tdyN(n, 'placement')}`, s: 'Well under their target ACoS', l: 'ad sales in 30 days',
     u: 'placement', r: c => `${tdyN(c.m, 'placement')} ready to raise`,
     tags: () => [['Well under target ACoS', 'ok']], go: b => ['plc', { act: 'raise', brand: b }] },
-  resume: { g: 'up', w: 'Scale', ic: 'play', kind: 'gain', t: n => `Turn ${tdyN(n, 'paused ad')} back on`, s: 'They were selling in range, with stock', l: 'ad sales in 30 days',
+  resume: { g: 'up', w: 'Scale', ic: 'play', kind: 'gain', hand: 1, t: n => `Turn ${tdyN(n, 'paused ad')} back on`, s: 'They were selling in range, with stock', l: 'ad sales in 30 days',
     tags: () => [['Was selling in range', 'ok'], ['Stock in hand', '']], go: b => ['st', { view: 'cp', brand: b }] },
 };
 const TDY_ORDER = Object.keys(TDY_KINDS);

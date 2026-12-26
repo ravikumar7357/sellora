@@ -620,6 +620,13 @@ do · $981 at stake", with its count beside its name.
   tick; they go to the shared review list, approved, and "Download bulk file" is that list's own preview. Nothing goes to Amazon. For
   products out of stock only a whole campaign can go in, where every ad in it is out of stock: Amazon's file pauses a product ad by
   its Ad ID, which Sellora does not have yet.
+- **Done** (26 Dec 2026) is for what somebody changed in Amazon without the file: tick it and pick the day (for a bid, on a day
+  the record was read: before or after that reading, because the record shows an earlier change already). It is saved in the same shared
+  review list (`adsActions`, no new table or rule) as a downloaded change is, with `hand: 1`, the person and the day, so no page suggests it
+  again. Amazon's record (`adEntities`, for a product ad `adGroup`, read once or twice a day) then shows it, with the value that was really set
+  there, and PPC History compares the 14 days before with the 14 after. Not in the record 7 days later: it is off again by itself and
+  suggested again. Product ads to pause or turn on are listed there too, which Amazon's file cannot do. The review list has the same for
+  changes that wait there ("Done by hand"). `search-terms.js`, DONE BY HAND; tests: `tests/ads-done-by-hand-test.js`.
 - **Postpone** (7 days) and **Remove** (until there is something new) are one file, `src/app/ads/ads-marks.js`, for Today, Search Term
   Analysis and Inventory Guard. Kept in `history/adsmarks`, so everybody sees the same and no new permission was needed. They take
   a suggestion off a list, never out of a figure. A suggestion put away on one of those pages leaves its action on Today too.
