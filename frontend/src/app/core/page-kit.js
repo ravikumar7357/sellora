@@ -930,6 +930,9 @@ function pkMsg(text, bad) {
   t.innerHTML = `<span>${pkEsc(text)}</span><button type="button" class="sta-linkbtn" data-pktoastx="1">OK</button>`;
   t.classList.toggle('pk-bad', !!bad);
   t.classList.remove('hide');
+  // the bar of the ticked changes stands at the foot too (.sta-selbar): the words go above it, never on its buttons
+  const H = window.innerHeight, bar = [...document.querySelectorAll('.sta-selbar')].filter(b => b.offsetHeight > 0).map(b => b.getBoundingClientRect()).find(r => r.top < H && r.bottom > H - 90);
+  t.style.bottom = bar ? Math.round(H - bar.top + 10) + 'px' : '';
   clearTimeout(PK.toastT);
   PK.toastT = setTimeout(() => t.classList.add('hide'), 12000);
   if (PK.dr) { const el = $('pkDrMsg'); if (el) el.textContent = text; }

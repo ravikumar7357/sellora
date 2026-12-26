@@ -23,7 +23,7 @@ const J = JSON.stringify;
 // An hourly upload of 30 days for Ridhi: a poor hour at night, good ones in the evening.
 const HOURS = [];
 for (let i = 29; i >= 0; i--) for (let h = 0; h < 24; h++) HOURS.push(Object.assign({ d: add(YEST, -i), h, cid: 'c1', cn: 'SP - Runner - Broad', i: 300 }, h === 3 ? { c: 12, sp: 9, s: 0, o: 0, u: 0 } : h === 20 ? { c: 10, sp: 3, s: 90, o: 4, u: 4 } : { c: 10, sp: 5, s: 40, o: 1, u: 1 }));
-const STORE = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 50, 'MAT-01': 4000 }, rsv: { 'RUN-01': [0, 0], 'NAP-01': [0, 0], 'MAT-01': [0, 0] }, n: 3, at: new Date().toISOString() }, 'stock/CPC': { m: { 'CPC-NAVY-18': 0, 'CPC-OLIVE-18': 20 }, rsv: { 'CPC-NAVY-18': [0, 0], 'CPC-OLIVE-18': [0, 0] }, n: 2, at: new Date().toISOString() },
+const STORE = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 50, 'MAT-01': 4000 }, rsv: { 'RUN-01': [0, 0], 'NAP-01': [0, 0], 'MAT-01': [0, 0] }, a: { 'RUN-01': 'B0RUNNER01', 'NAP-01': 'B0NAPKIN01', 'MAT-01': 'B0MAT00001' }, n: 3, at: new Date().toISOString() }, 'stock/CPC': { m: { 'CPC-NAVY-18': 0, 'CPC-OLIVE-18': 20 }, rsv: { 'CPC-NAVY-18': [0, 0], 'CPC-OLIVE-18': [0, 0] }, a: { 'CPC-NAVY-18': 'B0CPCNAVY1', 'CPC-OLIVE-18': 'B0CPCOLIV1' }, n: 2, at: new Date().toISOString() },
   'adsSettings/SP': { fallbackTgt: 18, fallbackBe: 40, brandTerms: ['ridhi'] }, 'adsSettings/CPC': { fallbackTgt: 18, fallbackBe: 40 },
   'adsHourly/SP_0': { brand: 'SP', n: 0, of: 1, uploadedAt: Date.now() - 36e5, trail: [], meta: {}, rows: HOURS } };
 
@@ -106,12 +106,14 @@ let H = null;
     await open('invguard', 20000);
     await ev(`(() => { const s = document.getElementById('igBrand'); s.value = 'SP'; s.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()`);
     await until(`(() => { const b = document.querySelector('#igMain [data-igevery]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); return !!document.querySelector('#igMain [data-iglist]'); })()`, 30000, 'every list');
-    await until(`(() => { const b = document.querySelector('#igMain [data-iglist][aria-expanded="false"]'); if (b) b.click(); return !b; })()`, 15000, 'every list open');
-    await until(`!!document.querySelector('#igMain [data-igtick]')`, 30000, 'a change to tick');
-    await ev(`(() => { const c = [...document.querySelectorAll('#igMain [data-igtick]')].filter(x => !x.disabled)[0]; if (!c.checked) c.click(); return 1; })()`);
+    // …one after the other, until one is open that holds a change to tick
+    await until(`(() => { if (document.querySelector('#igMain [data-igtick]:not([disabled])')) return true; const l = [...document.querySelectorAll('#igMain [data-iglist]')], b = l[(window.__igN = (window.__igN || 0) + 1) % l.length]; if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return false; })()`, 30000, 'a change to tick');
+    await ev(`(() => { const c = [...document.querySelectorAll('#igMain [data-igtick]')].filter(x => !x.disabled)[0]; c.click(); if (!c.checked) { const d = document.querySelector('#igMain [data-igtick="' + CSS.escape(c.dataset.igtick) + '"]'); if (d && !d.checked) d.click(); } return 1; })()`);
     await until(`!!document.querySelector('#igSel:not(.hide) [data-igact="review"]:not([disabled])')`, 8000, 'the bar over the ticked changes');
     await click('#igSel [data-igact="review"]');
     const r = await note('pkToast', { pic: 'undo-inventory-guard' }), n = await open1('stock');
+    const over = await ev(`(() => { const b = [...document.querySelectorAll('.sta-selbar')].find(x => x.offsetHeight > 0), t = document.getElementById('pkToast').getBoundingClientRect(); if (!b) return 'no bar'; const q = b.getBoundingClientRect(); return t.bottom > q.top && t.top < q.bottom && t.right > q.left && t.left < q.right ? [t.top, t.bottom, q.top, q.bottom] : 'above'; })()`);
+    ok('…never over the bar of what is still ticked', typeof over === 'string', over);
     ok('Send to review of the ticked changes: the same, at the foot of the screen', good(r, /^\d+ changes? sent to the review list \(reason: stock\)\./) && n > 0, [r, n]);
     const t = await undo('pkToast');
     ok('…Undo takes them back', /^Taken back: \d+ changes?\./.test(t) && await open1('stock') === 0, [t, await open1('stock')]);
