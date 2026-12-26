@@ -2201,6 +2201,7 @@ html.sx-on body.sx-ads .main .tdy-btns .tdy-soft.hide{display:none}
 html.sx-on body.sx-ads .tdy-dlg .tdy-hand{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:var(--ink)}
 html.sx-on body.sx-ads .tdy-dlg .tdy-day{display:flex;align-items:center;gap:10px;margin:0 0 16px;font-size:13.5px;font-weight:600;color:var(--ink)}
 html.sx-on body.sx-ads .tdy-dlg .tdy-day select{width:auto;max-width:100%;height:38px;margin:0}
+html.sx-on body.sx-ads .tdy-dlg .tdy-dayn{display:block;margin:-8px 0 16px;font-size:12.5px;color:var(--muted)}
 html.sx-on body.sx-ads .tdy-dlg .tdy-swap{margin:0 0 16px;font-size:13px;color:var(--muted)}
 
 /* ================= 20. ONE TARGET ACoS (23 Dec 2026, step 12 of the plan) =================

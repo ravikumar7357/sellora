@@ -23,6 +23,8 @@ const pickDay = (C, n) => C.els.tdyDlg.on.change.forEach(f => f({ target: { clos
 const mark = async C => { press(C, 'tdyDlg', '[data-tdymark]'); await settle(200); return strip(C.els.tdyDlg.innerHTML); };
 const cardOf = (C, id) => { C.run('TDY.all = true; renderToday()'); return C.els.tdyMain.innerHTML.split(/(?=<article )|(?=<div class="tdy-row")/).find(x => x.includes(`data-tdy="${id}"`)) || ''; };
 const btn = (C, id) => (cardOf(C, id).match(/<button[^>]*data-tdyhand="[^"]*"[^>]*>[^<]*<\/button>/) || [''])[0];
+// a record read after all that was done here
+const later = () => new Date(Date.now() + 3600000).toISOString();
 // the window's own scroll box, for the ticks
 const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus() {} }); };
 
@@ -46,7 +48,7 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
     tick(C, 1); tick(C, 3);
     ok('two ticked: the button counts them', /Mark 2 as done/.test(strip(C.els.tdyDlg.innerHTML)));
     const said = await mark(C), saved = items(store);
-    ok('…saved, and it says by whom, what happens next and when the result comes', /^5 search terms ready to reduce|^Check|2 changes marked as done by Asha, \d+ \w+\./.test(said) && /2 changes marked as done by Asha/.test(said) && /looks for them in Amazon's record, which it reads twice a day/.test(said) && /suggested again/.test(said) && /about three weeks/.test(said), said);
+    ok('…saved, and it says by whom, what happens next and when the result comes', /^5 search terms ready to reduce|^Check|2 changes marked as done by Asha, \d+ \w+\./.test(said) && /2 changes marked as done by Asha/.test(said) && /looks for them in Amazon's record, which it reads every day/.test(said) && /suggested again/.test(said) && /about three weeks/.test(said), said);
     ok('…in the shared review list, as on its way to Amazon since now, made by hand, by that person', saved.length === 2 && saved.every(x => x.status === 'exported' && x.hand === 1 && x.tdy === 'burn' && /^h/.test(x.batch) && Math.abs(Date.now() - x.exportedAt) < 60000 && !x.said
       && x.trail.map(e => e.act).join() === 'added,by-hand' && x.trail[1].person === 'Asha' && !x.trail[1].batch), saved);
     ok('…never in the bulk file, nor counted there', C.run(`tdyReady() === 0 && staRlPool().length === 0 && tdyInFile('burn') === 0`));
@@ -99,22 +101,30 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
   {
     const S = await visit(clone(STOCK));
     // E: what the record holds now; → what staHandSeen says of an item
-    const ask = (x, put) => JSON.parse(S.run(`(() => { delete STA_ENTX.SP; const E0 = JSON.stringify(ST.ent.d.SP), D = ST.ent.d.SP; (${put || (() => {})})(D); const E = staEnt('SP'), r = staHandSeen(Object.assign({ brand: 'SP', hand: 1, exportedAt: ${Date.now()} }, ${JSON.stringify(x)}), E); ST.ent.d.SP = JSON.parse(E0); delete STA_ENTX.SP; return JSON.stringify(r); })()`));
+    const ask = (x, put) => JSON.parse(S.run(`(() => { delete STA_ENTX.SP; const E0 = JSON.stringify(ST.ent.d.SP), D = ST.ent.d.SP; (${put || (() => {})})(D); const E = staEnt('SP'), r = staHandSeen(Object.assign({ brand: 'SP', hand: 1, exportedAt: staReadMs(staEnt('SP').at) - 3600000 }, ${JSON.stringify(x)}), E); ST.ent.d.SP = JSON.parse(E0); delete STA_ENTX.SP; return JSON.stringify(r); })()`));
     const bid = { kind: 'bid', ag: 'a5', kw: 'runner costly', mt: 'EXACT', bid: { from: 1.2, to: 0.92, dir: 'down', base: 'bid', cpc: 1 }, what: '$1.20 → $0.92' };
     same('a bid still where it was: not yet', ask(bid), null);
     same('…the very bid Sellora proposed: seen, kept as it was ticked', ask(bid, `D => { D.kw.find(k => k[0] === 'k5')[5] = 0.92; }`), {});
     const other = ask(bid, `D => { D.kw.find(k => k[0] === 'k5')[5] = 0.8; }`);
     ok('…another lower one: seen, and the one Amazon shows is kept', other && other.bid.to === 0.8 && other.bid.from === 1.2 && other.what === '$1.20 → $0.80', other);
+    ok('…with the one Sellora proposed kept beside it', other && other.asked.bid.to === 0.92 && other.asked.what === '$1.20 → $0.92', other);
+    const before = S.run(`staReadMs(staEnt('SP').at) + 60000`);
+    same('…but not from a record read before the change: that is what was there before it (the very bid counts)', [ask(Object.assign({ exportedAt: before }, bid), `D => { D.kw.find(k => k[0] === 'k5')[5] = 1.1; }`),
+      ask(Object.assign({ exportedAt: before }, bid), `D => { D.kw.find(k => k[0] === 'k5')[5] = 0.92; }`)], [null, {}]);
+    same('…a bid with no old one on record: only the very bid', [ask(Object.assign({}, bid, { bid: { from: null, to: 0.92, dir: 'down' } }), `D => { D.kw.find(k => k[0] === 'k5')[5] = 0.8; }`),
+      ask(Object.assign({}, bid, { bid: { from: null, to: 0.92, dir: 'down' } }), `D => { D.kw.find(k => k[0] === 'k5')[5] = 0.92; }`)], [null, {}]);
     same('…a higher one is not a lower bid', ask(bid, `D => { D.kw.find(k => k[0] === 'k5')[5] = 1.5; }`), null);
     same('…nor is a keyword that the record does not hold', ask(bid, `D => { D.kw = D.kw.filter(k => k[0] !== 'k5'); }`), null);
     const up = { kind: 'bid', ag: 'a6', kw: 'winner runner', mt: 'EXACT', bid: { from: 0.4, to: 0.48, dir: 'up' } };
     same('a raised bid the same way round', [ask(up), (ask(up, `D => { D.kw.find(k => k[0] === 'k6')[5] = 0.45; }`) || {}).what, ask(up, `D => { D.kw.find(k => k[0] === 'k6')[5] = 0.3; }`)], [null, '$0.40 → $0.45', null]);
     const pause = { kind: 'pause', ag: 'a5', kw: 'runner costly', mt: 'EXACT' };
     same('a pause: only once it is paused', [ask(pause), ask(pause, `D => { D.kw.find(k => k[0] === 'k5')[6] = 'PAUSED'; }`)], [null, {}]);
+    const gone = `D => { D.kw = D.kw.filter(k => k[0] !== 'k5'); }`;
+    same('…or gone from a later record, where it was when it was ticked: archived. Not where it never was, nor from an older record', [ask(Object.assign({ live: 1 }, pause), gone), ask(pause, gone), ask(Object.assign({ live: 1, exportedAt: before }, pause), gone)], [{}, null, null]);
     const neg = { kind: 'neg', cid: 'c5', ag: 'a5', term: 'runner for dogs', neg: { type: 'negativeExact', level: 'cp' } };
     same('a negative: not yet; for the campaign; for its ad group; a phrase that blocks it; one in another campaign does not count',
       [ask(neg), ask(neg, `D => { D.neg.push(['cp', '1', 'c5', '', 'runner for dogs', 'NEGATIVE_EXACT']); }`), ask(neg, `D => { D.neg.push(['ag', '1', 'c5', 'a5', 'runner for dogs', 'NEGATIVE_EXACT']); }`),
-        ask(neg, `D => { D.neg.push(['cp', '1', 'c5', '', 'for dogs', 'NEGATIVE_PHRASE']); }`), ask(neg, `D => { D.neg.push(['cp', '1', 'c6', '', 'runner for dogs', 'NEGATIVE_EXACT']); }`)], [null, {}, {}, {}, null]);
+        ask(neg, `D => { D.neg.push(['cp', '1', 'c5', '', 'for dogs', 'NEGATIVE_PHRASE']); }`), ask(neg, `D => { D.neg.push(['cp', '1', 'c6', '', 'runner for dogs', 'NEGATIVE_EXACT']); }`)], [null, {}, { asked: { neg: neg.neg }, neg: { type: 'negativeExact', level: 'ag' } }, {}, null]);
     const exact = { kind: 'exact', cid: 'c5', ag: 'a5', term: 'runner for cats', newBid: 0.5, dest: { ag: 'a6', cid: 'c6', cn: 'x', agn: 'y' } }, made = Date.now();
     same('a new exact keyword where Sellora proposed it', [ask(exact), ask(exact, `D => { D.kw.push(['k9', 'a6', 'c6', 'Runner for cats', 'EXACT', 0.5, 'ENABLED', 0]); }`)], [null, {}]);
     const where = ask(exact, `D => { D.kw.push(['k9', 'a7', 'c7', 'runner for cats', 'EXACT', 0.61, 'ENABLED', ${made}]); }`);
@@ -125,6 +135,16 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
     ok('a placement: not yet, as proposed, another lower %', ask(plc, `D => { D.cp.c5[5] = 30; }`) === null && JSON.stringify(ask(plc, `D => { D.cp.c5[5] = 10; }`)) === '{}' && plcMid && plcMid.plc.to === 15 && plcMid.what === 'Rest of Search +30% → +15%', plcMid);
     const cp = act => ({ kind: 'stock', cid: 'c7', stock: { act } });
     same('a campaign paused, or turned on', [ask(cp('pause-cp')), ask(cp('pause-cp'), `D => { D.cp.c7[1] = 'PAUSED'; }`), ask(cp('enable-cp'), `D => { D.cp.c7[1] = 'PAUSED'; }`), ask(cp('enable-cp'))], [null, {}, null, {}]);
+    const noC7 = `D => { delete D.cp.c7; }`;
+    same('…or archived: gone from a later record, where it was when it was ticked', [ask(Object.assign({ live: 1 }, cp('pause-cp')), noC7), ask(cp('pause-cp'), noC7), ask(Object.assign({ live: 1 }, cp('enable-cp')), noC7)], [{}, null, null]);
+    const adSt = (act, st) => S.run(`(() => { const R = pkAgPack('SP').rows; R.push({ ag: 'zz', cid: 'c7', sku: 'X', st: '${st}' }); try { return !!staHandSeen({ brand: 'SP', kind: 'stock', ag: 'zz', stock: { act: '${act}', sku: 'X' }, exportedAt: 1 }, staEnt('SP')); } finally { R.pop(); } })()`);
+    same('a product ad: paused or archived itself, not because its campaign or ad group is; turned on: it runs', ['E', 'a', 'g', 'c', 'A', '?'].map(k => [adSt('pause-ad', k), adSt('enable-ad', k)]),
+      [[false, true], [true, false], [false, false], [false, false], [true, false], [false, false]]);
+  }
+
+  {
+    const S = await visit(clone(STOCK));
+    same('when the record was read: India\'s clock as the backend writes it, or a full time', J(S, `['2026-12-26 06:10', '2026-12-26T00:40:00.000Z', '', null].map(staReadMs)`), [Date.UTC(2026, 11, 26, 0, 40), Date.UTC(2026, 11, 26, 0, 40), 0, 0]);
   }
 
   console.log('\n== BACK: a lower bid by hand, the next visits ==');
@@ -139,6 +159,9 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
     const why = JSON.parse(await wait.run(`tdyChanges(TDY.T.list.find(a => a.id === 'lower')).then(x => JSON.stringify([x.go.length, x.no]))`));
     ok('…its campaign is left out because of that, not because nothing there is too expensive', why[0] === 0 && why[1].some(x => x[0] === 'done by hand, waiting for Amazon\'s record' && x[1] === 1), why);
     const cut = clone(cache); cut.adEntities.d.SP.kw.find(k => k[0] === 'k5')[5] = 0.75;
+    await visit(st, cut);
+    ok('Amazon shows $0.75, but in a record read before the change: not yet', it().status === 'exported');
+    cut.adEntities.at = later();
     const seen = await visit(st, cut);
     ok('Amazon shows $0.75: done, with that bid, by Amazon\'s own record', it().status === 'done' && it().bid.to === 0.75 && it().what === '$1.20 → $0.75' && it().trail[2].act === 'seen-at-amazon' && it().trail[2].sys === true && it().doneAt > 0, it());
     const hold = async X => JSON.parse(await X.run(`tdyChanges(TDY.T.list.find(a => a.id === 'lower')).then(x => JSON.stringify([x.go.length, staModel('ALL', '30').tgRows.find(g => g.kw === 'runner costly' && g.ag === 'a5').hold]))`));
@@ -151,6 +174,29 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
     const L = await visit(late, cache, { me: { email: 'it@example.com' } });
     ok('read again 7 days or more after: off by itself, by nobody\'s name, and nobody is asked for one', late[key].status === 'removed' && late[key].trail[2].act === 'not-seen' && late[key].trail[2].sys === true && !late[key].trail[2].email && !L.run('PPCH_DLG'), late[key]);
     ok('…so it is suggested again', L.run(`TDY.T.list.find(a => a.id === 'lower').c.n`) === 1);
+    // somebody else is quicker: the same change goes in the file while this window is open
+    {
+      const st3 = clone(STOCK), A = await visit(st3, cache);
+      stubDlg(A);
+      await open(A, 'lower');
+      const twin = JSON.parse(A.run(`JSON.stringify(Object.assign({}, TDY.dlg.H[0].it, { id: 'other', status: 'approved' }))`));
+      A.run(`ST_RL.items.unshift(${JSON.stringify(twin)})`);
+      const w = await mark(A);
+      ok('the same change put in the file by somebody else meanwhile: not marked as well, and said', items(st3).length === 0 && /^.*Nothing was marked: 1 is in the review list already, put there by somebody meanwhile\./.test(w) && !/Undo/.test(w), [items(st3), w]);
+    }
+    // taken back after another bid was seen, and put back on the list: what Sellora proposed, for the file
+    {
+      const st4 = clone(st);
+      const B = await visit(st4, cut);
+      Object.assign(st4[key], {});
+      await B.run(`staHandUndo([ST_RL.items[0].id])`);
+      B.els.stRlTable.querySelector = () => null; B.els.stRlSeg.querySelectorAll = () => [];
+      await B.run(`staRlOpen('all')`);
+      B.run(`ST_RL.tab = 'removed'; ST_RL.sel = new Set([ST_RL.items[0].id])`);
+      await B.run(`staRlSet('review')`); await settle(40);
+      const z = items(st4)[0];
+      ok('put back on the list: a suggestion for the file again, with the bid that Sellora proposed', z.status === 'review' && !z.hand && !z.said && !z.batch && z.bid.to === 0.92 && z.what === '$1.20 → $0.92' && J(B, `staRlBulk(ST_RL.items[0]).row.Bid`) === 0.92, z);
+    }
     // made on a day that the record was read after
     const st2 = clone(STOCK), Y = await visit(st2, cache);
     stubDlg(Y);
@@ -162,6 +208,27 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
     ok('…done at once, on that person\'s word, on that day', y.status === 'done' && y.said === 1 && y.bid.to === 1.2 && y.bid.from === null && new Date(y.exportedAt).getDate() === day.getDate() && new Date(y.doneAt).getDate() === day.getDate() && !/looks for/.test(word), [y, word]);
     ok('…and it waits its 14 days from there', (h => h[0] === 0 && /changed/i.test(h[1]))(await hold(Y)), await hold(Y));
     ok('…its chip says by hand, not "seen"', /^Done by hand · \d+ \w+$/.test(strip(Y.run(`staRlChip(ST_RL.items[0])`))), Y.run(`staRlChip(ST_RL.items[0])`));
+    {
+      Y.els.stRlTable.querySelector = () => null; Y.els.stRlSeg.querySelectorAll = () => [];
+      await Y.run(`staRlOpen('all')`);
+      Y.run(`ST_RL.tab = 'done'; staRlDraw(); ST_RL.sel = new Set([ST_RL.items[0].id]); staRlSelTxt()`);
+      const l = strip(Y.els.stRlTable.innerHTML);
+      ok('…never counted as seen, and it can still be taken back there', /Done by hand in Amazon · .* by Asha 1 change (?!·)/.test(l) && Y.run(`staRlTickable(ST_RL.items[0], 'done')`) && Y.els.stRlCancel.textContent === 'Not done after all' && Y.run(`ppchStatusWord(ST_RL.items[0])`) === 'Done by hand', l);
+      await Y.run(`staRlSet('cancel')`); await settle(40);
+      ok('…which takes it off, with what Sellora proposed kept', items(st2)[0].status === 'removed' && items(st2)[0].asked.bid.to === 0.92, items(st2)[0]);
+      Y.run(`staRlClose()`);
+    }
+    // the day that the record was read on is two: after that reading, and before it
+    {
+      const now = Date.now(), at = h => Y.run(`(() => { const E = staEnt('SP'), was = E.at; E.at = new Date(${now} - ${h} * 3600000).toISOString(); try { return JSON.stringify(staHandDays([{ brand: 'SP', kind: 'bid' }])); } finally { E.at = was; } })()`);
+      const L2 = JSON.parse(at(30 / 60)), today = new Date(now).getDate() === new Date(now - 1800000).getDate();
+      const two = L2.filter(d => d.ago === (today ? 0 : 1));
+      ok('a bid, on the day of the last reading: before or after it', L2.length === 8 && two.length === 2 && /, after \d\d:\d\d$/.test(two[0].t) && /, before \d\d:\d\d$/.test(two[1].t) && two[0].at >= two[0].cut && two[1].at < now - 1800000 && two[1].cut === two[1].at, L2);
+      ok('…with no bid or placement in the list, only the days', J(Y, `staHandDays([{ kind: 'neg' }]).map(d => d.v)`).join() === '0,1,2,3,4,5,6');
+      const cut2 = Y.run(`staReadMs(staEnt('SP').at)`) - 60000, x = J(Y, `staHandMake({ v: '0b', at: ${cut2}, cut: ${cut2} }).patch({ brand: 'SP', kind: 'bid', ag: 'a5', kw: 'runner costly', mt: 'EXACT', bid: { from: 1.2, to: 0.92, dir: 'down' }, what: 'x' })`);
+      ok('…"before": the bid in that record is the new one', x.status === 'done' && x.said === 1 && x.bid.to === 1.2 && x.asked.bid.to === 0.92, x);
+      Y.run(`STM = null`);
+    }
     await open(Y, 'burn'); pickDay(Y, 2); tick(Y, 0); await mark(Y);
     ok('…a negative of that day that the record does not show waits like any other', (z => z && z.status === 'exported' && !z.said)(items(st2).find(z => z.kind === 'neg')));
   }
@@ -187,7 +254,7 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
     ok('…ticked there: "Not done after all"', D.els.stRlCancel.textContent === 'Not done after all' && !D.els.stRlCancel.disabled);
     await D.run(`staRlSet('cancel')`); await settle(40);
     ok('…takes it back, in those words', items(st).some(x => x.hand && x.status === 'removed' && x.trail[3].act === 'taken-back' && /by hand: taken back/.test(x.note)));
-    ok('a launch or a dayparting rule is not ticked done here', J(D, `[{ kind: 'launch', status: 'approved' }, { kind: 'daypart', status: 'review' }, { kind: 'stock', status: 'review', stock: { create: {} } }, { kind: 'bid', status: 'done' }, { kind: 'bid', status: 'review' }].map(staHandCan)`).join() === 'false,false,false,false,true');
+    ok('a launch or a dayparting rule is not ticked done here', J(D, `[{ kind: 'launch', status: 'approved' }, { kind: 'daypart', status: 'review' }, { kind: 'stock', status: 'review', stock: { act: 'create', create: {} } }, { kind: 'stock', status: 'review', stock: { act: 'bid' } }, { kind: 'bid', status: 'done' }, { kind: 'bid', status: 'review' }, { kind: 'stock', status: 'review', stock: { act: 'pause-cp' } }].map(staHandCan)`).join() === 'false,false,false,false,false,true,true');
     // a downloaded file is as it was
     ok('a file\'s own words did not change', J(D, `[{ status: 'exported', exportedAt: Date.now() }, { status: 'exported', exportedAt: Date.now() - 5 * 864e5 }, { status: 'done' }].map(x => staRlChip(x).replace(/<[^>]+>/g, ''))`).join('|').replace(/\d+ \w{3}/, 'D') === 'In bulk file · D|Not seen at Amazon · 5 days|Done · seen at Amazon');
     // a campaign paused through the bulk file is seen now
@@ -196,14 +263,20 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
     await visit(st2, cache);
     const still = st2['adsActions/a1'].status;
     cache.adEntities.d.SP.cp.c7[1] = 'PAUSED';
-    await visit(st2, cache);
+    const P = await visit(st2, cache);
     ok('a campaign paused with the bulk file is seen in Amazon\'s record too (it stayed "not seen" for good)', still === 'exported' && st2['adsActions/a1'].status === 'done', [still, st2['adsActions/a1'].status]);
+    const again = J(P, `null`) || JSON.parse(await P.run(`tdyChanges(Object.assign({}, TDY.T.list[0], { id: 'pause', K: TDY_KINDS.pause, rows: [{ b: 'SP', k: 'c7', n: 'x', d: { cid: 'c7', cl: 50, sp: 60 } }] })).then(x => JSON.stringify([x.go.length, x.no]))`));
+    ok('…and is not offered again, though the night\'s list still has it', again[0] === 0 && again[1][0][0] === 'Paused at Amazon since', again);
+    const st5 = clone(STOCK), t40 = Date.now() - 40 * DAY;
+    st5['adsActions/a1'] = Object.assign({}, st2['adsActions/a1'], { status: 'exported', exportedAt: t40, at: t40, doneAt: 0, trail: [] });
+    await visit(st5, cache);
+    ok('…one from 40 days ago counts from its own days, not from today', st5['adsActions/a1'].status === 'done' && st5['adsActions/a1'].doneAt === t40 + DAY, st5['adsActions/a1']);
   }
 
   console.log('\n== AFTER: PPC History and the result ==');
   {
     const D = await visit(clone(STOCK)), day = n => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
-    same('its status in words', J(D, `[{ status: 'exported', hand: 1, exportedAt: Date.now() }, { status: 'exported', exportedAt: Date.now() }, { status: 'done', hand: 1 }].map(ppchStatusWord)`), ['Done by hand', 'In bulk file', 'Seen at Amazon']);
+    same('its status in words', J(D, `[{ status: 'exported', hand: 1, exportedAt: Date.now() }, { status: 'exported', exportedAt: Date.now() }, { status: 'done', hand: 1 }, { status: 'done', hand: 1, said: 1 }].map(ppchStatusWord)`), ['Done by hand', 'In bulk file', 'Seen at Amazon', 'Done by hand']);
     same('its steps in words', J(D, `['by-hand', 'not-seen'].map(k => PPCH_VERB[k])`), ['Done by hand in Amazon', 'Not found at Amazon, suggested again']);
     const S = J(D, `ppchSums([{ trail: [], x: { status: 'exported', hand: 1 } }, { trail: [], x: { status: 'exported' } }])`);
     ok('counted apart from the files', S.exported === 1 && S.hand === 1 && S.waiting === 2, S);
@@ -214,7 +287,18 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
     const pack = { SP: { from, to: day(-1), cp: { c5: ['x', days], c9: ['y', other] } } }, t = Date.now() - 32 * DAY;
     const base = { brand: 'SP', kind: 'bid', cid: 'c5', status: 'done', exportedAt: t, doneAt: t + DAY / 2 };
     const r = ctx.rslAll([Object.assign({ id: 'file' }, base), ], pack, ms => new Date(ms).toISOString().slice(0, 10)).get('file');
-    const h = ctx.rslAll([Object.assign({ id: 'hand', hand: 1 }, base)], pack, ms => new Date(ms).toISOString().slice(0, 10)).get('hand');
+    // (the item as the page saves it: a bid ticked today, seen at the next reading; its times then moved back)
+    const st6 = clone(STOCK), c6 = richer(), V = await visit(st6, c6);
+    stubDlg(V);
+    await open(V, 'lower'); await mark(V);
+    const id6 = Object.keys(st6).find(k => k.startsWith('adsActions/'));
+    st6[id6].exportedAt -= 3600000;
+    c6.adEntities.d.SP.kw.find(k => k[0] === 'k5')[5] = 0.8;
+    c6.adEntities.at = later();
+    await visit(st6, c6);
+    const own = Object.assign({ id: 'hand' }, st6[id6], { exportedAt: t, doneAt: t + DAY / 2 });
+    ok('a change ticked today and seen later has all that a result needs', st6[id6].status === 'done' && st6[id6].bid.to === 0.8 && own.cid === 'c5' && own.brand === 'SP', st6[id6]);
+    const h = ctx.rslAll([own], pack, ms => new Date(ms).toISOString().slice(0, 10)).get('hand');
     ok('its result is worked out as a file\'s: 14 days before against 14 days after', h && h.k === 'worked' && JSON.stringify(h) === JSON.stringify(r), [h, r]);
   }
 })().catch(e => { fail++; console.log('  FAIL the check stopped: ' + (e && e.stack || e)); }).finally(() => { console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); });

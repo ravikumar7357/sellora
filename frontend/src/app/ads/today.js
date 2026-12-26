@@ -389,7 +389,7 @@ const tdyHandable = a => !!(a.K.file || a.K.hand);
 const tdyCanHand = a => { const c = tdyReadyOf(a); return !!a.K.hand || (!!a.K.file && !(c && !c.n)); };
 // Ticked as done by hand and not in Amazon's record yet.
 const tdyHandN = id => ST_RL.items.filter(x => x.tdy === id && x.hand && x.status === 'exported').length;
-const tdyHandTag = a => { const n = tdyHandN(a.id); return n ? `<span class="tdy-tag is-ok" title="Sellora looks for ${n === 1 ? 'it' : 'them'} in Amazon's record, which it reads twice a day">${staInt(n)} done by hand</span>` : ''; };
+const tdyHandTag = a => { const n = tdyHandN(a.id); return n ? `<span class="tdy-tag is-ok" title="Sellora looks for ${n === 1 ? 'it' : 'them'} in Amazon's record, which it reads every day">${staInt(n)} done by hand</span>` : ''; };
 const tdyFileTag = a => { const n = tdyInFile(a.id); return n ? `<button type="button" class="tdy-tag is-ok" data-tdyfile="1" title="Open the bulk file">${staInt(n)} in the bulk file</button>` : ''; };
 const tdyOnWay = a => tdyFileTag(a) + tdyHandTag(a);
 const tdyTags = a => a.tags.map(([t, k]) => `<span class="tdy-tag${k ? ' is-' + staEsc(k) : ''}">${staEsc(t)}</span>`).join('') + tdyOnWay(a);
@@ -428,6 +428,8 @@ function tdyStakeWhy() {
  * person can make in Amazon (the file cannot pause or turn on one product ad: Done lists them) } — each made by the
  * page whose suggestion it is, with all of that page's checks (already waiting, changed lately, protected, the day's limit of negatives).
  * a.rest: waited for before each row (tdyCount). */
+// The same change, whoever made its item: one bid or pause for each keyword, else its kind and place.
+const tdyItemKey = it => (it.kind === 'bid' || it.kind === 'pause' ? 'p|' + it.pathKey : [it.kind, it.key || it.wkey, it.cid, it.ag, it.term].join('|'));
 async function tdyChanges(a) {
   if (/^(scale|combine|burn)$/.test(a.id)) await staSellsIn();      // new keywords among them: each goes to a campaign that sells what it names
   const M = staModel('ALL', '30'), go = [], by = [], no = new Map(), have = new Set(), used = {};
@@ -435,7 +437,7 @@ async function tdyChanges(a) {
   let at = null;           // the row at hand
   const skip = (w, n) => { if (!w) return; no.set(w, (no.get(w) || 0) + (n || 1)); if (at && !per.has(at)) per.set(at, w); };
   const put = items => items.filter(it => {
-    const k = it.kind === 'bid' || it.kind === 'pause' ? 'p|' + it.pathKey : [it.kind, it.key || it.wkey, it.cid, it.ag, it.term].join('|');
+    const k = tdyItemKey(it);
     // (two rows with one change between them: ready for both, or for neither)
     if (have.has(k)) { if (at && per.get(at) !== true) per.set(at, out.get(k) || true); return false; }
     have.add(k);
@@ -481,21 +483,29 @@ async function tdyChanges(a) {
   else if (a.id === 'plcDown' || a.id === 'plcUp') await each(a.rows, r => put([plxItem(r.d)]));
   else if (a.id === 'pause') {
     await each(a.rows, r => {
-      const open = staRlOpenWhy(x => x.key === 'stk:pause-cp:' + r.d.cid);
+      const open = staRlOpenWhy(x => x.key === 'stk:pause-cp:' + r.d.cid), cp = ((staEnt(r.b) || {}).cp || {})[r.d.cid];
       if (open) skip(open);
+      // (this page's own list is the night's; Amazon's record is read twice a day)
+      else if (cp && cp[1] && !/ENABLED/i.test(cp[1])) skip('Paused at Amazon since');
       else put([pkStateItem(r.b, { cid: r.d.cid, cn: r.n }, 'pause-cp', { reason: 'overview', why: `No order in 30 days on ${staInt(r.d.cl)} clicks, ${staMoney0(r.d.sp)} spent` })]);
     });
   } else if (a.id === 'oosSpend') await tdyOos(a, put, skip, per, by);
   else if (a.id === 'resume') {
-    a.rows.forEach(r => tdyAdItem(by, r.b, r.d, r.d, 'enable-ad', 'overview', `${(CP_STATE[r.d.st] || CP_STATE.a).t}. It sold at ${staPct(r.d.sp / r.d.s * 100)} ACoS, and there is stock`));
+    a.rows.forEach(r => skip(tdyAdItem(by, r.b, r.d, r.d, 'enable-ad', 'overview', `${(CP_STATE[r.d.st] || CP_STATE.a).t}. It sold at ${staPct(r.d.sp / r.d.s * 100)} ACoS, and there is stock`)));
   }
   return { go, no: [...no].sort((p, q) => q[1] - p[1]), per, by };
 }
-// A product ad to pause or turn on in Amazon, by a person: into by, unless a change of it is on its way. p: its product (sku, a), x: where (cid, ag, names).
+// A product ad to pause or turn on in Amazon, by a person: into by. p: its product (sku, a), x: where (cid, ag, names, st: why it does not run). → why not, when a change of it is on its way.
 function tdyAdItem(by, b, p, x, act, reason, why) {
   const E = staEnt(b) || {}, cid = String(x.cid || ''), ag = String(x.ag || ''), sku = p.sku || '';
-  if (!cid || !ag || staRlOpenFor(y => y.brand === b && y.ag === ag && (y.stock || {}).act === act && (y.stock.sku || '') === sku)) return;
-  by.push(pkStateItem(b, { cid, ag, sku, asin: String(p.a || '').toUpperCase(), cn: x.cn || ((E.cp || {})[cid] || [cid])[0], agn: x.agn || ((E.ag || {})[ag] || [])[1] || '' }, act, { reason, card: act === 'pause-ad' ? 'oos' : 'back', why }));
+  if (!cid || !ag) return 'Its ad group is not known';
+  const open = staRlOpenWhy(y => y.brand === b && y.ag === ag && (y.stock || {}).act === act && (y.stock.sku || '') === sku);
+  if (open) return open;
+  const it = pkStateItem(b, { cid, ag, sku, asin: String(p.a || '').toUpperCase(), cn: x.cn || ((E.cp || {})[cid] || [cid])[0], agn: x.agn || ((E.ag || {})[ag] || [])[1] || '' }, act, { reason, card: act === 'pause-ad' ? 'oos' : 'back', why });
+  // (what is paused can be the ad group or the campaign that it is in: that is what to turn on)
+  if (act === 'enable-ad' && /^[gc]$/.test(x.st || '')) it.what = `Turn on the ${x.st === 'g' ? 'ad group' : 'campaign'} it is in${sku ? ' · ' + sku : ''}`;
+  by.push(it);
+  return '';
 }
 /* Products out of stock. Amazon's file pauses a product ad only by its Ad ID, which Sellora does not hold, so what goes in is a whole
  * campaign in which every running ad is for a product with no stock — by Inventory Guard's own rules (inv-guard.js, Campaign safety):
@@ -528,11 +538,11 @@ async function tdyOos(a, put, skip, per, by) {
 
 /* ---------- the dialog: what an action would change, and what is behind it ---------- */
 const TDY_LIST = 400;     // changes listed one by one (more are said, and stay ticked)
-// hand: opened to tick what was changed in Amazon (H: its own ticks, none at first; ago: the day picked, in days back; ids: what was saved).
+// hand: opened to tick what was changed in Amazon (H: its own ticks, none at first; day: the one picked, of days (staHandDays); ids: what was saved).
 async function tdyDlgOpen(id, from, hand) {
   const a = TDY.T && TDY.T.list.find(x => x.id === id);
   if (!a) return;
-  const D = TDY.dlg = { a, from, c: tdyReadyOf(a), C: null, busy: false, done: '', hand: !!hand, own: !!hand, H: null, ago: 0, ids: [] };
+  const D = TDY.dlg = { a, from, c: tdyReadyOf(a), C: null, busy: false, done: '', hand: !!hand, own: !!hand, H: null, days: [], day: '', ids: [] };
   tdyDlgDraw();
   $('tdyDlg').classList.remove('hide');
   if (!a.K.file && !D.hand) { D.C = { go: [], no: [] }; tdyDlgDraw(); return; }
@@ -542,6 +552,7 @@ async function tdyDlgOpen(id, from, hand) {
   if (TDY.dlg !== D) return;
   D.C = C;
   D.H = C.go.map(x => x.it).concat(C.by || []).map((it, i, l) => ({ it, on: l.length === 1 }));
+  D.days = staHandDays(D.H.map(x => x.it));
   if (C.per && a.K.file) D.c = tdyCountOf(a, C);
   tdyDlgDraw();
 }
@@ -549,7 +560,9 @@ function tdyDlgClose() {
   const D = TDY.dlg;
   TDY.dlg = null;
   $('tdyDlg').classList.add('hide');
-  try { (D.from && D.from.isConnected ? D.from : document.querySelector(`#tdyMain [data-tdy${D.own ? 'hand' : 'add'}="${D.a.id}"]`)).focus(); } catch (e) { /* it left the list */ }
+  const at = `#tdyMain [data-tdy="${D.a.id}"] `, b = D.from && D.from.isConnected ? D.from : document.querySelector(`#tdyMain [data-tdy${D.own ? 'hand' : 'add'}="${D.a.id}"]`);
+  // (its button can be gone or hidden now: then the action's first one)
+  try { (b && !b.classList.contains('hide') ? b : document.querySelector(at + 'button:not(.hide)')).focus(); } catch (e) { /* it left the list */ }
 }
 function tdyDlgDraw() {
   const D = TDY.dlg;
@@ -560,7 +573,7 @@ function tdyDlgDraw() {
   const a = D.a, C = D.C, all = C ? tdyTicks(D) : [], on = all.filter(x => x.on).length, rows = a.rows.slice(0, 300);
   const [tab, q] = a.K.go(TDY.brand === 'ALL' ? '' : TDY.brand), page = adsKit(() => TAB_OK(tab)) ? tab : '';
   const openBtn = page ? `<a class="ghost tdy-openp" href="${staEsc(pkHref(tab, q))}">Open ${staEsc(TAB_TITLE[tab].replace(/^Advertising · /, ''))}</a>` : '';
-  const day = D.hand && D.ago ? staHandMake(D.ago).at : 0;      // (a day before Amazon's record was read: a bid there is the new one)
+  const day = D.hand ? tdyDay(D) : null;      // (one before Amazon's record was read: a bid there is the new one)
   const line = (x, i) => `<tr><td class="rbq-ck"><input type="checkbox" class="sta-cb" data-tdytick="${i}"${x.on ? ' checked' : ''} aria-label="${staEsc(staKindName(x.it) + ' ' + (x.it.term || x.it.target || ''))}"></td>`
     + `<td><b>${staEsc(staKindName(x.it))}</b><small class="sta-s">${staEsc((day && (staHandSaid(x.it, day) || {}).what) || x.it.what || '')}</small></td><td>${staEsc(x.it.term || x.it.target || x.it.cn || '')}<small class="sta-s">${staEsc(staBrandName(x.it.brand) + ' · ' + ((x.it.dest && x.it.dest.cn) || x.it.cn || ''))}</small></td><td><small>${staEsc(x.it.why || '')}</small></td></tr>`;
   const table = t => `<h4 class="tdy-dh">${t} <span>${staInt(on)} of ${staInt(all.length)} ticked</span><button type="button" class="sta-linkbtn" data-tdytickall="1">${on === all.length ? 'Untick all' : 'Tick all'}</button></h4>`
@@ -572,7 +585,7 @@ function tdyDlgDraw() {
       : `<p class="tdy-none"><b>Nothing here to mark as done right now.</b></p>${left}`)
     : (all.length ? table('For the bulk file') + (all.length > TDY_LIST ? `<p class="sta-dash">${staInt(all.length - TDY_LIST)} more, ticked too: see them in the review list.</p>` : '')
       : '<p class="tdy-none"><b>Nothing here can go in the bulk file right now.</b></p>')
-      + (D.H.length ? '<p class="tdy-swap">Changed some of these in Amazon yourself? <button type="button" class="sta-linkbtn" data-tdyswap="1">Mark them as done</button></p>' : '') + left;
+      + (D.H.length ? '<p class="tdy-swap">Changed some of these in Amazon yourself? <button type="button" class="sta-linkbtn" data-tdyswap="1"' + (D.busy ? ' disabled' : '') + '>Mark them as done</button></p>' : '') + left;
   const what = `<details class="tdy-behind"${a.K.file ? '' : ' open'}><summary>What is behind it: ${staEsc(a.title.charAt(0).toLowerCase() + a.title.slice(1))}</summary><div class="tdy-tw"><table class="xl tdy-tbl"><tbody>`
     + rows.map(r => `<tr><td>${staEsc(r.n || '')}<small class="sta-s">${staEsc(staBrandName(r.b))}</small></td><td class="num">${r.v >= 0.5 ? staMoney0(r.v) : r.days ? tdyN(r.days, 'day') + ' left' : ''}</td></tr>`).join('') + '</tbody></table></div>'
     + (a.rows.length > rows.length ? `<p class="sta-dash">${staInt(a.rows.length - rows.length)} more, smaller.</p>` : '') + '</details>';
@@ -582,15 +595,16 @@ function tdyDlgDraw() {
     + `<div class="sta-mf"><small id="tdyDlgNote" role="status">${D.busy ? 'Saving…' : D.done ? '' : D.hand ? 'This changes nothing at Amazon.' : a.K.file ? 'Nothing changes at Amazon until you upload the file.' : ''}</small><div class="btns">${D.done && D.hand
       ? `${D.ids.length ? '<button type="button" class="ghost" data-tdyunmark="1">Undo</button>' : ''}<button type="button" class="ghost" data-tdyhist="1">See PPC History</button><button type="button" data-tdyx="1">Close</button>`
       : D.done ? `<button type="button" class="ghost" data-tdysnz="1">Postpone it for ${MK_DAYS} days</button><button type="button" data-tdyfile="1">See the bulk file</button>`
-      : D.hand ? `<button type="button" class="ghost" ${D.own ? 'data-tdyx="1">Close' : 'data-tdyswap="1">Back'}</button><button type="button" id="tdyDlgOk" data-tdymark="1"${on && !D.busy ? '' : ' disabled'}>Mark ${on ? staInt(on) + ' ' : ''}as done</button>`
+      : D.hand ? `<button type="button" class="ghost" ${D.own ? 'data-tdyx="1">Close' : `data-tdyswap="1"${D.busy ? ' disabled' : ''}>Back`}</button><button type="button" id="tdyDlgOk" data-tdymark="1"${on && !D.busy ? '' : ' disabled'}>Mark ${on ? staInt(on) + ' ' : ''}as done</button>`
       : `${openBtn}<button type="button" class="ghost" data-tdyx="1">Close</button>${a.K.file ? `<button type="button" id="tdyDlgOk" data-tdyok="1"${on && !D.busy ? '' : ' disabled'}>Add ${staInt(on)} to bulk file</button>` : ''}`}</div></div></div>`;
 }
 // The changes on show: those for the file, or what was done by hand (at most as many as are listed: nobody ticks what they cannot see).
 const tdyTicks = D => (D.hand ? (D.H || []).slice(0, TDY_LIST) : D.C.go);
+const tdyDay = D => D.days.find(x => x.v === D.day) || D.days[0];
 function tdyHandHead(D) {
-  const days = Array.from({ length: STA_HAND_DAYS }, (_, i) => { const t = new Date(); t.setDate(t.getDate() - i); return `<option value="${i}"${i === D.ago ? ' selected' : ''}>${['Today, ', 'Yesterday, '][i] || t.toLocaleDateString('en-GB', { weekday: 'long' }) + ', '}${mkDay(t)}</option>`; });
-  return `<p class="tdy-hand">Tick only what you changed in Amazon yourself. Sellora keeps your name and the day, then looks for each change in Amazon's record, which it reads twice a day.${D.H.some(x => /^(bid|plc)$/.test(x.it.kind)) ? ' A different amount from Sellora\'s is fine: the one Amazon shows is kept.' : ''}</p>`
-    + `<label class="tdy-day">Changed on <select data-tdyday="1">${days.join('')}</select></label>`;
+  const at = tdyDay(D), days = D.days.map(x => `<option value="${x.v}"${x === at ? ' selected' : ''}>${staEsc(x.t)}</option>`);
+  return `<p class="tdy-hand">Tick only what you changed in Amazon yourself. Sellora keeps your name and the day, then looks for each change in Amazon's record, which it reads every day.${D.H.some(x => /^(bid|plc)$/.test(x.it.kind)) ? ' A different amount from Sellora\'s is fine: the one Amazon shows is kept.' : ''}</p>`
+    + `<label class="tdy-day">Changed on <select data-tdyday="1">${days.join('')}</select></label>${D.days.some(x => /b$/.test(x.v)) ? '<small class="tdy-dayn">The time is when Sellora last read Amazon\'s record.</small>' : ''}`;
 }
 /* The ticked changes, saved as made in Amazon by this person on the day picked (search-terms.js, DONE BY HAND). */
 async function tdyMark() {
@@ -600,13 +614,15 @@ async function tdyMark() {
   tdyDlgDraw();
   try {
     await ppchNeedPerson();
-    const h = staHandMake(D.ago), items = on.map(it => Object.assign({}, it, h.patch(it), { tdy: D.a.id, trail: (it.trail || []).concat([ppchEvent('by-hand')]) })), n = items.length, by = mkWho();
+    // one that somebody else put on the list, or ticked, since this window opened: left to them
+    const open = new Set(ST_RL.items.filter(x => STA_OPEN_ST.includes(x.status)).map(tdyItemKey)), free = on.filter(it => !open.has(tdyItemKey(it))), late = on.length - free.length;
+    const h = staHandMake(tdyDay(D)), items = free.map(it => Object.assign({}, it, h.patch(it), { tdy: D.a.id, trail: (it.trail || []).concat([ppchEvent('by-hand')]) })), n = items.length, by = mkWho();
     for (let i = 0; i < n; i += 150) await staRlSaveMany(items.slice(i, i + 150));
-    const said = items.filter(it => it.said).length;
+    const said = items.filter(it => it.said).length, not = !late ? '' : ` ${late === on.length ? 'Nothing was marked: ' : ''}${staInt(late)} ${late === 1 ? 'is' : 'are'} in the review list already, put there by somebody meanwhile.`;
     D.ids = items.map(it => it.id);
-    D.done = `<b>${staInt(n)} change${n === 1 ? '' : 's'} marked as done${by ? ' by ' + staEsc(by) : ''}, ${mkDay(h.at)}.</b> `
-      + (said < n ? `Sellora now looks for ${n === 1 ? 'it' : 'them'} in Amazon's record, which it reads twice a day. If ${n === 1 ? 'it is' : 'one is'} not there after ${STA_HAND_DAYS} days, it is suggested again. ` : '')
-      + `The result, 14 days before against 14 days after, comes on PPC History about three weeks after the change.`;
+    D.done = !n ? not.trim() : `<b>${staInt(n)} change${n === 1 ? '' : 's'} marked as done${by ? ' by ' + staEsc(by) : ''}, ${mkDay(h.at)}.</b> `
+      + (said < n ? `Sellora now looks for ${n === 1 ? 'it' : 'them'} in Amazon's record, which it reads every day. If ${n === 1 ? 'it is' : 'one is'} not there after ${STA_HAND_DAYS} days, it is suggested again. ` : '')
+      + `The result, 14 days before against 14 days after, comes on PPC History about three weeks after the change.${not}`;
   } catch (e) { pkMsg('Could not mark them: ' + saveErrWhy(e), true); }
   D.busy = false;
   STM = null;
@@ -715,7 +731,7 @@ function tdyWire() {
     else if (at('[data-tdyok]')) tdyAdd();
     else if (at('[data-tdymark]')) tdyMark();
     else if (at('[data-tdyunmark]')) tdyUnmark();
-    else if (at('[data-tdyswap]')) { TDY.dlg.hand = !TDY.dlg.hand; tdyDlgDraw(); }
+    else if (at('[data-tdyswap]') && !TDY.dlg.busy) { TDY.dlg.hand = !TDY.dlg.hand; tdyDlgDraw(); }
     else if (at('[data-tdyhist]')) { tdyDlgClose(); showTab('ppch'); }
     else if (at('[data-tdyfile]')) tdyFile();
     else if (at('[data-tdysnz]')) { const id = TDY.dlg.a.id; tdyDlgClose(); if (!TDY.T.list.some(a => a.id === id)) return; tdyOff(id, 'snooze'); }
@@ -723,7 +739,7 @@ function tdyWire() {
   });
   dlg.addEventListener('change', e => {
     const t = e.target.closest('[data-tdytick]'), d = t ? null : e.target.closest('[data-tdyday]');
-    if (d) { TDY.dlg.ago = Number(d.value) || 0; tdyDlgDraw(); }
+    if (d) { TDY.dlg.day = d.value; tdyDlgDraw(); }
     if (!t) return;
     const go = tdyTicks(TDY.dlg), i = t.dataset.tdytick, sc = dlg.querySelector('.tdy-tw').scrollTop;
     go[i].on = t.checked;

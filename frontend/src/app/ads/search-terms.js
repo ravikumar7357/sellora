@@ -4416,7 +4416,7 @@ async function staRlSeen() {
       else if (staHandOver(x)) jobs.push(staRlMove(x, ['exported'], { status: 'removed', removedAt: Date.now(), removedBy: '', note: `Marked as done by hand, not in Amazon's record after ${STA_HAND_DAYS} days` }, { act: 'not-seen' }));
       return;
     }
-    let seen = false;
+    let seen = false, at = Date.now();
     if (x.kind === 'neg') {
       const where = x.neg.level === 'cp' ? 'cp|' + x.cid : 'ag|' + x.ag;
       seen = staNegAtAmazon(x.brand, where, x.term, x.neg.type === 'na' ? 'na' : x.neg.type === 'negativePhrase' ? 'np' : 'nx') === true;
@@ -4432,8 +4432,12 @@ async function staRlSeen() {
     // new campaigns: once Amazon's record holds each of them, by name
     else if (x.kind === 'launch') seen = lnfSeen(x, E);
     else if (x.kind === 'stock' && (x.stock || {}).create) seen = lnfByName(E).has(staLow(x.stock.create.name));
-    else if (x.kind === 'stock' && /-cp$/.test((x.stock || {}).act)) seen = staCpSeen(x, E);      // (a campaign paused or switched on: it stayed "not seen" until 26 Dec 2026)
-    if (seen) jobs.push(staRlMove(x, ['exported'], Object.assign({ status: 'done', doneAt: Date.now() }, x.kind === 'launch' ? { cids: lnfIds(x, E) } : {})));
+    // a campaign paused or switched on (it stayed "not seen" until 26 Dec 2026; one from long before then counts from its own days, not from today)
+    else if (x.kind === 'stock' && /-cp$/.test((x.stock || {}).act)) {
+      seen = staCpSeen(x, E);
+      if (seen && at - (x.exportedAt || at) > STA_HAND_DAYS * 86400000) at = x.exportedAt + 86400000;
+    }
+    if (seen) jobs.push(staRlMove(x, ['exported'], Object.assign({ status: 'done', doneAt: at }, x.kind === 'launch' ? { cids: lnfIds(x, E) } : {})));
   });
   await Promise.all(jobs);
 }
@@ -4442,39 +4446,44 @@ async function staRlSeen() {
  * list). It is a review item like any other, only it starts where a downloaded one is: on its way, so no page suggests it again, looked for in Amazon's record, and compared 14 days
  * before and after once it is there (results-calc.js). What differs:
  *   hand: 1 · exportedAt: when it was made (now, or noon of the day picked) · batch: 'h…', the ticks of one press together, as a file's
- *   any new value counts: a bid lowered to another price than Sellora's is that change, and the price that Amazon shows is the one kept (staHandSeen)
- *   said: 1  made on a day that Amazon's record was read after. A bid or placement there is the new one already, so nothing later can show it: it is done at once, with the value the
- *            record shows, on that person's word (the page says so). Whatever else the record would show and doesn't waits as usual.
+ *   any new value counts: a bid lowered to another price than Sellora's is that change, and the price that Amazon shows is the one kept (staHandSeen), from a record read after the change
+ *   said: 1  made before Amazon's record was last read. A bid or placement there is the new one already, so nothing later can show it: it is done at once, with the value the
+ *            record shows, on that person's word (the page says so, and it is never counted as seen). Whatever else the record would show and doesn't waits as usual.
+ *   asked    what Sellora proposed, where another value was kept: put back on the list, it is proposed as before (staHandOff)
+ *   live: 1  what it pauses was in the record when it was ticked: gone from a later record, it was archived (the record holds only what runs or is paused)
  *   not in the record STA_HAND_DAYS days after: off again, by itself, so the suggestion is back (staHandOver).
- * Main functions: staHandMake, staHandSeen, staHandOver, staHandUndo. */
+ * Main functions: staHandDays, staHandMake, staHandSeen, staHandOver, staHandUndo, staHandOff. */
 const STA_HAND_DAYS = 7;
 const STA_HAND_KINDS = ['neg', 'bid', 'pause', 'exact', 'asinT', 'plc', 'stock'];
 // When a time the backend wrote was, in ms ('2026-12-26 06:10' of India, or a full time); 0 when not known.
-const staReadMs = s => staStamp(s) || Date.parse(s || '') || 0;
+const staReadMs = s => (/\d(Z|[+-]\d\d:?\d\d)$/.test(s || '') ? 0 : staStamp(s)) || Date.parse(s || '') || 0;
 // The product ads of the advertised-products report behind a change (campaign, ad group and SKU).
 const staHandAds = x => ((pkAgPack(x.brand) || {}).rows || []).filter(r => String(r.ag) === String(x.ag) && (x.stock.sku ? r.sku === x.stock.sku : String(r.a || '').toUpperCase() === String(x.stock.asin).toUpperCase()));
 // The record a change is looked for in, and when it was read.
 const staHandRead = x => staReadMs(/-ad$/.test((x.stock || {}).act) ? (pkAgPack(x.brand) || {}).stAt || ST.at : (staEnt(x.brand) || {}).at);
-const staCpSeen = (x, E) => { const c = E.cp[x.cid]; return !!c && /ENABLED/i.test(c[1] || '') === (x.stock.act === 'enable-cp'); };
+const staCpSeen = (x, E) => { const c = E.cp[x.cid]; return !!c && !!c[1] && /ENABLED/i.test(c[1]) === (x.stock.act === 'enable-cp'); };
 const staPlcNow = x => { const c = ((staEnt(x.brand) || {}).cp || {})[x.cid]; return c ? Number(c[x.plc.ix]) || 0 : null; };
 /** Is a change made by hand in Amazon's record? null: not yet; else what to keep with it: {} as it was ticked, or the value that Amazon shows. */
 function staHandSeen(x, E) {
-  const moved = (from, now, up) => now != null && from != null && (up ? now > from + 0.004 : now < from - 0.004);
+  // (a value other than Sellora's counts only from a record read after the change: an older one shows what was there before it)
+  const read = staHandRead(x) > (x.exportedAt || 0);
+  const moved = (from, now, up) => read && now != null && from != null && (up ? now > from + 0.004 : now < from - 0.004);
   if (x.kind === 'bid' && x.bid) {
     const hit = staEntOf(x.brand, x.ag, x.kw, x.mt), now = hit && hit.bid > 0 ? hit.bid : null;
-    if (!moved(x.bid.from, now, x.bid.dir === 'up')) return null;
-    return Math.abs(now - x.bid.to) < 0.005 ? {} : { bid: Object.assign({}, x.bid, { to: now }), what: `${staMoney(x.bid.from)} → ${staMoney(now)}` };
+    if (now != null && Math.abs(now - x.bid.to) < 0.005) return {};
+    return moved(x.bid.from, now, x.bid.dir === 'up') ? { asked: { bid: x.bid, what: x.what || '' }, bid: Object.assign({}, x.bid, { to: now }), what: `${staMoney(x.bid.from)} → ${staMoney(now)}` } : null;
   }
   if (x.kind === 'plc' && x.plc) {
     const now = staPlcNow(x);
-    if (!moved(x.plc.from, now, x.plc.to > x.plc.from)) return null;
-    return now === Number(x.plc.to) ? {} : { plc: Object.assign({}, x.plc, { to: now }), what: `${x.plc.name} ${plxPct(x.plc.from)} → ${plxPct(now)}` };
+    if (now != null && now === Number(x.plc.to)) return {};
+    return moved(x.plc.from, now, x.plc.to > x.plc.from) ? { asked: { plc: x.plc, what: x.what || '' }, plc: Object.assign({}, x.plc, { to: now }), what: `${x.plc.name} ${plxPct(x.plc.from)} → ${plxPct(now)}` } : null;
   }
-  if (x.kind === 'pause') { const hit = staEntOf(x.brand, x.ag, x.kw, x.mt); return hit && !/ENABLED/i.test(hit.st || 'ENABLED') ? {} : null; }
+  if (x.kind === 'pause') { const hit = staEntOf(x.brand, x.ag, x.kw, x.mt); return (hit ? !/ENABLED/i.test(hit.st || 'ENABLED') : x.live && read && E.kw.size + E.tg.size > 0) ? {} : null; }
   if (x.kind === 'neg' && x.neg) {
-    // for the whole campaign or for its ad group: either way the search is blocked there
-    const k = x.neg.type === 'na' ? 'na' : x.neg.type === 'negativePhrase' ? 'np' : 'nx';
-    return [x.cid ? 'cp|' + x.cid : '', x.ag ? 'ag|' + x.ag : ''].some(w => w && staNegAtAmazon(x.brand, w, x.term, k) === true) ? {} : null;
+    // for the whole campaign or for its ad group: either way the search is blocked there (kept with where it is, for its undo)
+    const k = x.neg.type === 'na' ? 'na' : x.neg.type === 'negativePhrase' ? 'np' : 'nx', at = lv => (lv === 'cp' ? x.cid && 'cp|' + x.cid : x.ag && 'ag|' + x.ag);
+    const own = x.neg.level === 'cp' ? 'cp' : 'ag', lv = [own, own === 'cp' ? 'ag' : 'cp'].find(l => at(l) && staNegAtAmazon(x.brand, at(l), x.term, k) === true);
+    return !lv ? null : lv === own ? {} : { asked: { neg: x.neg }, neg: Object.assign({}, x.neg, { level: lv }) };
   }
   if (x.kind === 'exact' || x.kind === 'asinT') {
     const kw = x.kind === 'exact', all = kw ? E.kw : E.tg, tail = kw ? '|' + staLow(x.term) + '|exact' : '|asin="' + staLow(x.term) + '"';
@@ -4483,32 +4492,51 @@ function staHandSeen(x, E) {
     for (const [k, v] of all) {
       if (k.endsWith(tail) && k.length === String(v.ag).length + tail.length && v.made >= x.exportedAt - 86400000) {
         const cn = (E.cp[v.cid] || [])[0] || '', agn = (E.ag[v.ag] || [])[1] || '';
-        return { dest: { ag: v.ag, cid: v.cid, cn, agn }, what: `New ${kw ? 'exact keyword' : 'ASIN target'}${v.bid > 0 ? ' at ' + staMoney(v.bid) : ''} in ${agn || cn || v.ag}` };
+        return { asked: { dest: x.dest || null, what: x.what || '' }, dest: { ag: v.ag, cid: v.cid, cn, agn }, what: `New ${kw ? 'exact keyword' : 'ASIN target'}${v.bid > 0 ? ' at ' + staMoney(v.bid) : ''} in ${agn || cn || v.ag}` };
       }
     }
     return null;
   }
   const act = (x.stock || {}).act || '';
-  if (/-cp$/.test(act)) return staCpSeen(x, E) ? {} : null;
-  if (/-ad$/.test(act)) { const on = act === 'enable-ad', ads = staHandAds(x); return ads.length && ads.every(r => r.st && r.st !== '?' && (r.st === 'E') === on) ? {} : null; }
+  if (/-cp$/.test(act)) return staCpSeen(x, E) || (act === 'pause-cp' && x.live && read && !E.cp[x.cid] && Object.keys(E.cp).length) ? {} : null;
+  // a product ad: E runs; paused or archived itself (a, A). One in a paused campaign or ad group (c, g) says nothing of the ad.
+  if (/-ad$/.test(act)) { const st = act === 'enable-ad' ? 'E' : 'aA', ads = staHandAds(x); return ads.length && ads.every(r => r.st && st.includes(r.st)) ? {} : null; }
   return null;
 }
 // Amazon's record was read again STA_HAND_DAYS days or more after it was made, and still does not show it.
 const staHandOver = x => staHandRead(x) >= (x.exportedAt || 0) + STA_HAND_DAYS * 86400000;
-/** A change that was made before Amazon's record was last read (at: when it was made): what the record shows is the new value then. null: made after it, or nothing a value says. */
-function staHandSaid(x, at) {
-  const end = new Date(at).setHours(23, 59, 0, 0);
-  if (!(staHandRead(x) > end)) return null;
-  const done = { status: 'done', doneAt: end, said: 1 };
+/* The days a change can have been made on, today first: [{ v: its value in a list, ago: days back, t: its name, at: when it counts as made, cut: a record read later than this shows it }].
+ * items: what may be ticked. On a day that Amazon's record of their bids was read, there are two: after that reading, and before it (then the record shows the new bid already). */
+function staHandDays(items) {
+  const now = Date.now(), reads = [...new Set((items || []).filter(x => /^(bid|plc)$/.test(x.kind)).map(staHandRead))].filter(t => t > 0 && t <= now), out = [];
+  for (let i = 0; i < STA_HAND_DAYS; i++) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    const from = new Date(d).setHours(0, 0, 0, 0), noon = i ? new Date(d).setHours(12, 0, 0, 0) : now, end = new Date(d).setHours(23, 59, 59, 999), R = reads.filter(t => t >= from && t <= end).sort((p, q) => p - q);
+    const t = `${['Today', 'Yesterday'][i] || d.toLocaleDateString('en-GB', { weekday: 'long' })}, ${mkDay(d)}`, hm = R.length ? new Date(R[0]).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+    if (!R.length) { out.push({ v: String(i), ago: i, t, at: noon, cut: end }); continue; }
+    out.push({ v: String(i), ago: i, t: `${t}, after ${hm}`, at: i ? Math.max(noon, R[R.length - 1] + 60000) : now, cut: R[R.length - 1] });
+    out.push({ v: i + 'b', ago: i, t: `${t}, before ${hm}`, at: Math.min(noon, R[0] - 60000), cut: Math.min(noon, R[0] - 60000) });
+  }
+  return out;
+}
+/** A change that was made before Amazon's record was last read (day: one of staHandDays): what the record shows is the new value then. null: made after it, or nothing a value says. */
+function staHandSaid(x, day) {
+  if (!(staHandRead(x) > day.cut)) return null;
+  const done = { status: 'done', doneAt: day.at, said: 1, asked: x.kind === 'bid' ? { bid: x.bid, what: x.what || '' } : { plc: x.plc, what: x.what || '' } };
   if (x.kind === 'bid' && x.bid) { const hit = staEntOf(x.brand, x.ag, x.kw, x.mt); return hit && hit.bid > 0 ? Object.assign(done, { bid: { from: null, to: hit.bid, dir: x.bid.dir, base: 'hand' }, what: `Bid now ${staMoney(hit.bid)}` }) : null; }
   if (x.kind === 'plc' && x.plc) { const now = staPlcNow(x); return now == null ? null : Object.assign(done, { plc: Object.assign({}, x.plc, { from: null, to: now }), what: `${x.plc.name} now ${plxPct(now)}` }); }
   return null;
 }
-/** What to save with changes that were made by hand: { patch(x) for each }. ago: days back (0: today). */
-function staHandMake(ago) {
-  const now = Date.now(), at = ago > 0 ? new Date(new Date(now).setDate(new Date(now).getDate() - ago)).setHours(12, 0, 0, 0) : now, me = String(ME.email || ''), batch = 'h' + now.toString(36);
-  return { at, patch: x => Object.assign({ status: 'exported', hand: 1, exportedAt: at, exportedBy: me, batch, batchAt: now, batchBy: me }, ago > 0 ? staHandSaid(x, at) : null) };
+// Is what a change pauses in Amazon's record now?
+const staHandLive = x => (x.kind === 'pause' ? !!staEntOf(x.brand, x.ag, x.kw, x.mt) : /^pause-cp$/.test((x.stock || {}).act) && !!((staEnt(x.brand) || {}).cp || {})[x.cid]);
+/** What to save with changes that were made by hand: { at, patch(x) for each }. day: one of staHandDays; none: just now. */
+function staHandMake(day) {
+  const now = Date.now(), at = day ? day.at : now, me = String(ME.email || ''), batch = 'h' + now.toString(36);
+  return { at, patch: x => Object.assign({ status: 'exported', hand: 1, exportedAt: at, exportedBy: me, batch, batchAt: now, batchBy: me }, staHandLive(x) ? { live: 1 } : null, day ? staHandSaid(x, day) : null) };
 }
+// One that goes back on the list is a suggestion for the file again, with the values that Sellora proposed.
+const staHandOff = x => (x.hand ? Object.assign({ hand: 0, said: 0, live: 0, batch: '', batchAt: 0, batchBy: '', exportedAt: 0, exportedBy: '', doneAt: 0 }, x.asked || null, { asked: null }) : null);
 // Taken back by the person who ticked them (each only while it still stands). → how many.
 async function staHandUndo(ids) {
   let n = 0;
@@ -4580,7 +4608,10 @@ function staRlPool() {
 function staRlBulk(x) {
   try { return staBulkRow(x) || { skip: 'Nothing to write for it.' }; } catch (e) { return { skip: 'Could not be read (' + String((e && e.message) || e).slice(0, 80) + ').' }; }
 }
-const staRlTickable = (x, tab) => tab === 'open' || tab === 'removed' || (tab === 'done' && x.status === 'exported');
+const staRlTickable = (x, tab) => tab === 'open' || tab === 'removed' || (tab === 'done' && staRlOut(x));
+// Out, and not in Amazon's record as such: what can be taken back here (a download never uploaded; one ticked as done by hand).
+const STA_RL_CANCEL = 'For a download that was never uploaded';
+const staRlOut = x => x.status === 'exported' || (x.status === 'done' && !!x.said);
 // Who sent it: the person of its first "added" step (on the shared login, the name given — PPC History), else the old fields.
 const staRlBy = x => { const e = (Array.isArray(x.trail) ? x.trail : []).find(y => y && y.act === 'added'); return (e && (e.person || staWho(e.email))) || x.by || staWho(x.byEmail); };
 // "Raise bid · Search Term Analysis · blue napkins (approved)": another item, in a line.
@@ -4634,10 +4665,10 @@ function staRlDraw() {
       const groups = new Map();
       list.forEach(x => { const k = x.batch || (x.status === 'applied' || x.status === 'applying' ? 'applied' : 'old'); (groups.get(k) || groups.set(k, []).get(k)).push(x); });
       body = [...groups.entries()].sort((p, q) => (q[1][0].batchAt || q[1][0].exportedAt || 0) - (p[1][0].batchAt || p[1][0].exportedAt || 0)).map(([k, xs]) => {
-        const f = xs[0], seen = xs.filter(x => x.status === 'done').length, und = xs.filter(x => x.status === 'undone').length, hand = !!f.hand;
+        const f = xs[0], seen = xs.filter(x => x.status === 'done' && !x.said).length, und = xs.filter(x => x.status === 'undone').length, hand = !!f.hand;
         const head = k === 'old' ? 'Downloaded earlier (before files were kept)' : k === 'applied' ? 'Applied at Amazon from Sellora'
           : `${hand ? 'Done by hand in Amazon' : 'Bulk file'} · ${f.batchAt || f.exportedAt ? STA_DTL.format(f.batchAt || f.exportedAt) : ''} · by ${staEsc((hand && staRlBy(f)) || staWho(f.batchBy || f.exportedBy))}`;
-        return `<tr class="sta-batch"><td></td><td colspan="5"><b>${head}</b> <span class="sta-dash">${xs.length} change${xs.length === 1 ? '' : 's'} · ${seen} seen at Amazon${und ? ` · ${und} undone` : ''}</span></td>
+        return `<tr class="sta-batch"><td></td><td colspan="5"><b>${head}</b> <span class="sta-dash">${xs.length} change${xs.length === 1 ? '' : 's'}${xs.every(x => x.said) ? '' : ` · ${seen} seen at Amazon`}${und ? ` · ${und} undone` : ''}</span></td>
           <td colspan="2" class="sta-batchbtns">${k !== 'old' && k !== 'applied' && !hand ? `<button type="button" class="sta-btn sm" data-rlredl="${staEsc(k)}">Download again</button>` : ''}
           <button type="button" class="sta-btn sm" data-rlundo="${staEsc(k)}" title="A bulk file that puts these changes back as they were">${hand ? 'Undo these' : 'Undo this file'}</button></td></tr>` + xs.map(row).join('');
       }).join('');
@@ -4785,7 +4816,7 @@ function staRlChip(x) {
   return x.status === 'review' ? staBadge('Waiting') : x.status === 'approved' ? staBadge('Approved', 'ok')
     : x.status === 'failed' ? staBadge('Apply failed', 'bad', x.err || '')
     : x.status === 'exported' && x.hand ? (staNotSeen(x) ? staBadge(`Not seen at Amazon · ${age} days`, 'warn', `Marked as done by hand, but Amazon's record does not show it. Was it saved in Amazon? After ${STA_HAND_DAYS} days Sellora suggests it again.`)
-      : staBadge('Done by hand · ' + staDay(x.exportedAt), 'info', 'Sellora looks for it in Amazon\'s record, which it reads twice a day'))
+      : staBadge('Done by hand · ' + staDay(x.exportedAt), 'info', 'Sellora looks for it in Amazon\'s record, which it reads every day'))
     : x.status === 'done' && x.said ? staBadge('Done by hand · ' + staDay(x.exportedAt), 'ok', 'Made before Amazon\'s record was last read, so the value there is the new one')
     : x.status === 'exported' ? (staNotSeen(x) ? staBadge(`Not seen at Amazon · ${age} days`, 'warn', 'Downloaded, but Amazon\'s record does not show it yet. Was the file uploaded? Download again, or cancel it.')
       : staBadge('In bulk file · ' + staDay(x.exportedAt), 'info'))
@@ -4888,9 +4919,10 @@ function staRlSelTxt() {
   $('stRlRemove').disabled = tab !== 'open' || !sel.length;
   if ($('stRlRestore')) $('stRlRestore').disabled = !sel.some(x => x.status === 'removed');
   if ($('stRlCancel')) {
-    const out = sel.filter(x => x.status === 'exported');
+    const out = sel.filter(staRlOut), hand = out.length > 0 && out.every(x => x.hand);
     $('stRlCancel').disabled = !out.length;
-    $('stRlCancel').textContent = out.length && out.every(x => x.hand) ? 'Not done after all' : 'Cancel download';
+    $('stRlCancel').textContent = hand ? 'Not done after all' : 'Cancel download';
+    $('stRlCancel').title = hand ? 'For a change that was not made in Amazon: Sellora suggests it again' : STA_RL_CANCEL;
   }
   if ($('stRlHand')) { const n = sel.filter(staHandCan).length; $('stRlHand').textContent = n ? `Done by hand ${n}` : 'Done by hand'; $('stRlHand').disabled = tab !== 'open' || !n; }
   $('stRlDl').textContent = `Preview bulk file · ${ready} approved`;
@@ -4905,16 +4937,17 @@ function staRlSelTxt() {
 // Approve / un-approve / remove / restore / cancel the ticked items of the view on screen — each a checked move, so a change
 // someone else made meanwhile is reported, never overwritten; a failed save is shown (19 Nov audit). Two changes that clash
 // are never approved together, nor one beside the other already approved or out (4 Dec 2026).
-const staHandCan = x => STA_HAND_KINDS.includes(x.kind) && !(x.stock || {}).create && ['review', 'approved'].includes(x.status);
+// (of Inventory Guard's: campaigns and product ads paused or turned on; its bids are looked for by nothing yet)
+const staHandCan = x => STA_HAND_KINDS.includes(x.kind) && (x.kind !== 'stock' || /-(cp|ad)$/.test((x.stock || {}).act)) && ['review', 'approved'].includes(x.status);
 async function staRlSet(status) {
-  const me = String(ME.email || ''), hand = status === 'hand' ? staHandMake(0) : null;
+  const me = String(ME.email || ''), hand = status === 'hand' ? staHandMake() : null;
   const moves = { approved: [['review'], { status: 'approved', approvedBy: me, approvedAt: Date.now() }],
     review: [['approved', 'removed'], { status: 'review', approvedBy: '', approvedAt: 0, restoredBy: me }],
     removed: [['review', 'approved'], { status: 'removed', removedBy: me, removedAt: Date.now() }],
     cancel: [['exported'], { status: 'removed', removedBy: me, removedAt: Date.now(), note: 'Downloaded, never seen at Amazon: cancelled' }],
     hand: [['review', 'approved'], {}] };
   const [from, patch] = moves[status];
-  let sel = [...ST_RL.sel].map(id => ST_RL.items.find(y => y && y.id === id)).filter(x => x && from.includes(x.status)
+  let sel = [...ST_RL.sel].map(id => ST_RL.items.find(y => y && y.id === id)).filter(x => x && (status === 'cancel' ? staRlOut(x) : from.includes(x.status))
     && (status !== 'review' || ST_RL.tab !== 'open' || x.status === 'approved') && (!hand || staHandCan(x)));
   const fails = [];
   if (status === 'approved') {
@@ -4927,7 +4960,7 @@ async function staRlSet(status) {
   }
   for (const x of sel) {
     const back = status === 'cancel' && x.hand ? { note: 'Marked as done by hand: taken back' } : null;
-    const why = await staRlMove(x, from, Object.assign({}, patch, hand ? hand.patch(x) : back), hand ? { act: 'by-hand' } : back ? { act: 'taken-back' } : undefined);
+    const why = await staRlMove(x, back && x.said ? ['done'] : from, Object.assign({}, patch, hand ? hand.patch(x) : status === 'review' ? staHandOff(x) : back), hand ? { act: 'by-hand' } : back ? { act: 'taken-back' } : undefined);
     if (why) fails.push(`${x.term || x.target}: ${why}`);
   }
   ST_RL.sel = new Set();
