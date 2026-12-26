@@ -30,19 +30,19 @@ const C0 = page(), J = code => JSON.parse(C0.run(`JSON.stringify(${code})`));
   same('a keyword\'s bid', say(row('kw', 'bid', { l: 'blue napkins|E', from: 0.5, to: 1250.6 })), ['bid', 'Raise bid', 'blue napkins (exact)', '$0.50', '$1,250.60', '$0.50 → $1,250.60']);
   same('an automatic target\'s bid', say(row('pt', 'bid', { l: 'loose-match', from: 0.9, to: 0.4 })), ['bid', 'Lower bid', 'Auto · loose-match', '$0.90', '$0.40', '$0.90 → $0.40']);
   same('a bid that was not there before', say(row('kw', 'bid', { l: 'napkins|B', to: 0.4 })), ['bid', 'Set bid', 'napkins (broad)', '', '$0.40', '$0.40']);
-  same('an ad group\'s default bid', say(row('ag', 'bid', { from: 0.9, to: 0.95 })), ['bid', 'Raise default bid', 'Napkins', '$0.90', '$0.95', '$0.90 → $0.95']);
-  same('a campaign\'s daily budget', say(row('cp', 'bud', { from: 20, to: 35 })), ['budget', 'Raise budget', 'SP - Napkins', '$20.00', '$35.00', '$20.00 → $35.00 a day']);
+  same('an ad group\'s default bid', say(row('ag', 'bid', { from: 0.9, to: 0.95 })), ['bid', 'Raise default bid', 'Napkins', '$0.90', '$0.95', 'Default bid $0.90 → $0.95']);
+  same('a campaign\'s daily budget', say(row('cp', 'bud', { from: 20, to: 35 })), ['budget', 'Raise budget', 'SP - Napkins', '$20.00', '$35.00', 'Budget $20.00 → $35.00']);
   same('a placement, each kind, and one Amazon may add', [say(row('cp', 'plc', { l: 'ros', from: 0, to: 15 })), say(row('cp', 'plc', { l: 'new_place', from: 0, to: 15 })), say(row('cp', 'plc', { l: 'top', from: 0, to: 25 })), say(row('cp', 'plc', { l: 'pp', from: 40, to: 0 }))], [['plc', 'Raise placement', 'Rest of Search', '0%', '15%', 'Rest of Search 0% → 15%'], ['plc', 'Raise placement', 'New place', '0%', '15%', 'New place 0% → 15%'], ['plc', 'Raise placement', 'Top of Search', '0%', '25%', 'Top of Search 0% → 25%'], ['plc', 'Lower placement', 'Product Page', '40%', '0%', 'Product Page 40% → 0%']]);
   same('paused, switched on, archived', [say(row('kw', 'st', { l: 'red|P', from: 'ENABLED', to: 'PAUSED' })), say(row('cp', 'st', { from: 'PAUSED', to: 'ENABLED' })), say(row('nk', 'st', { l: 'red|E', from: 'ENABLED', to: 'ARCHIVED' })), say(row('ad', 'st', { from: 'ENABLED', to: 'PAUSED' }))],
-    [['pause', 'Pause keyword', 'red (phrase)', 'Enabled', 'Paused', 'Enabled → Paused'], ['state', 'Enable campaign', 'SP - Napkins', 'Paused', 'Enabled', 'Paused → Enabled'], ['state', 'Archive negative keyword', 'red (exact)', 'Enabled', 'Archived', 'Enabled → Archived'], ['pause', 'Pause product ad', 'Product ad', 'Enabled', 'Paused', 'Enabled → Paused']]);
+    [['pause', 'Pause keyword', 'red (phrase)', 'Enabled', 'Paused', 'Keyword paused'], ['state', 'Enable campaign', 'SP - Napkins', 'Paused', 'Enabled', 'Campaign enabled'], ['state', 'Archive negative keyword', 'red (exact)', 'Enabled', 'Archived', 'Negative keyword archived'], ['pause', 'Pause product ad', 'Product ad', 'Enabled', 'Paused', 'Product ad paused']]);
   same('the bidding strategy, the name, the last day (Amazon\'s day, US Pacific)', [say(row('cp', 'str', { from: 'LEGACY_FOR_SALES', to: 'SOME_NEW_WAY' })), say(row('cp', 'nm', { from: 'Old', to: 'SP - Napkins' })), say(row('cp', 'ed', { to: sec('2027-01-01T05:00:00Z') }))],
-    [['camp', 'Bidding strategy', 'SP - Napkins', 'Down only', 'Some new way', 'Down only → Some new way'], ['camp', 'Rename campaign', 'SP - Napkins', 'Old', 'SP - Napkins', 'Old → SP - Napkins'], ['camp', 'End date', 'SP - Napkins', 'none', '31 Dec 2026', 'none → 31 Dec 2026']]);
+    [['camp', 'Bidding strategy', 'SP - Napkins', 'Down only', 'Some new way', 'Bidding: Down only → Some new way'], ['camp', 'Rename campaign', 'SP - Napkins', 'Old', 'SP - Napkins', 'Name: Old → SP - Napkins'], ['camp', 'End date', 'SP - Napkins', 'none', '31 Dec 2026', 'Ends: none → 31 Dec 2026']]);
   same('a new negative looks as Sellora\'s own does', say(row('nk', 'new', { l: ['paper napkins|P'] })), ['neg', 'Add negative phrase', 'paper napkins', '', '', 'Negative phrase · ad-group level']);
   same('…at campaign level', say(row('nk', 'new', { ag: '', l: ['paper|E'] })).slice(4), ['', 'Negative exact · campaign level']);
   same('…and a blocked product', say(row('nk', 'new', { l: ['asin="B0ABCDEFGH"'] })), ['neg', 'Add negative ASIN target', 'B0ABCDEFGH', '', '', 'Negative ASIN target · ad-group level']);
   const many = it(row('nk', 'new', { l: ['a|E', 'b|E', 'c|P', 'd|E', 'asin zebra|E'] }));
   same('five put in together: one row that names three; the search and the export have them all', [many.m.name, many.m.label, many.m.ch.text, many.m.all, many.m.hay.includes('zebra')],
-    ['Add negatives', 'a (exact), b (exact), c (phrase) and 2 more', '5 negative keywords · ad-group level', 'a (exact), b (exact), c (phrase), d (exact), asin zebra (exact)', true]);
+    ['Add negatives', 'a (exact), b (exact), c (phrase) and 2 more', '5 negatives · ad group', 'a (exact), b (exact), c (phrase), d (exact), asin zebra (exact)', true]);
   same('new keywords, targets, ads, an ad group, a campaign', [row('kw', 'new', { l: ['x|E'] }), row('pt', 'new', { l: ['asin="B0ABCDEFGH"', 'loose-match'] }), row('ad', 'new', { l: ['', ''] }), row('ag', 'new'), row('cp', 'new', { cid: '99' })].map(r => say(r).slice(0, 3)),
     [['kw', 'New keyword', 'x (exact)'], ['kw', 'New targets', 'asin="B0ABCDEFGH", Auto · loose-match'], ['camp', 'New product ads', 'Product ads'], ['camp', 'New ad group', 'Napkins'], ['camp', 'New campaign', 'Campaign 99']]);
   const b = it(row('kw', 'bid', { l: 'blue napkins|E', from: 0.5, to: 0.6 }));
@@ -112,7 +112,7 @@ console.log('== 2. one change in both records is one row ==');
   same('…the one that was sent nearest to it', which({ exportedAt: ms - 2 * D, doneAt: ms + D }, { exportedAt: ms - 3600000, doneAt: ms + D }), [['done', 1], ['done', 2]]);
   same('…not a file that was never uploaded', which({ status: 'exported', exportedAt: ms - 60000, doneAt: 0 }, { status: 'applied', exportedAt: 0, doneAt: 0, applyAt: ms - 9 * 60000, appliedAt: ms }), [['exported', 1], ['applied', 2]]);
   const list = join([item({ kind: 'neg', term: 'b', neg: { type: 'negativeExact', level: 'ag' } })], [row('nk', 'new', { l: ['a|E', 'b|E', 'c|E'] })]);
-  same('a row of many loses only the word Sellora has', [list.items.length, list.items[1].target, list.items[1].what, list.n], [2, 'a (exact), c (exact)', '2 negative keywords · ad-group level', 1]);
+  same('a row of many loses only the word Sellora has', [list.items.length, list.items[1].target, list.items[1].what, list.n], [2, 'a (exact), c (exact)', '2 negatives · ad group', 1]);
   // older than the range
   const old = join([], [bidRow], [item(bid), item(Object.assign({ id: 'other' }, bid, { cid: '12' }))]);
   same('an item older than the range that Amazon made inside it is shown, as Sellora\'s; another old one is not', [old.items.map(x => [x.id, !!x.amz]), old.n], [[[item(bid).id, false]], 0]);
@@ -150,7 +150,7 @@ const HIS = { v: 1, at: '2026-12-22 20:12', err: {}, d: { SP: pack([row('cp', 'b
   const rows = () => [...E.ppchTable.innerHTML.matchAll(/<tr class="ppch-row[^>]*>([\s\S]*?)<\/tr>/g)].map(m => strip(m[1]));
   same('the rows: Sellora\'s two, and the three that nothing in Sellora explains', rows().length, 5);
   ok('…the bid sent from Sellora is there once, as Sellora\'s, a step longer', rows().filter(r => /blue napkins/.test(r)).length === 1 && /Done · seen at Amazon 2 steps/.test(rows().find(r => /blue napkins/.test(r))), rows());
-  ok('…the budget: what, from and to, when, and "Made at Amazon"', rows().some(r => /SP - Napkins .*Raise budget \$20\.00 → \$35\.00 a day Made at Amazon 1 step/.test(r)), rows());
+  ok('…the budget: what, from and to, when, and "Made at Amazon"', rows().some(r => /SP - Napkins .*Raise budget Budget \$20\.00 → \$35\.00 Made at Amazon 1 step/.test(r)), rows());
   ok('…words from Amazon are text, never page code', !/zebra <b>/.test(E.ppchTable.innerHTML));
   same('the title', E.ppchTitle.textContent, 'Every change, from Sellora and at Amazon');
   ok('the line above: how many, as of when, what Amazon does not say; the old sentence is gone', /Sellora's record and Amazon's · last 90 days · 5 changes/.test(txt('ppchMsg')) && /3 made at Amazon, its record as of 22 Dec, \d\d:\d\d ?\. Sponsored Products only; Amazon does not say who made them\./.test(txt('ppchMsg')) && !/are not in this record/.test(txt('ppchMsg')), txt('ppchMsg'));
@@ -163,7 +163,10 @@ const HIS = { v: 1, at: '2026-12-22 20:12', err: {}, d: { SP: pack([row('cp', 'b
   C.run(`PPCH.kind = ''; $('ppchFilter').value = 'zebra'; renderPpch();`);
   same('the search finds a word inside a row of many', rows().length, 1);
   C.run(`PPCH.open.add(PPCH_LAST[0].id); renderPpch();`);
-  ok('…which opens to all of them', /4 added together: a \(exact\), b \(exact\), c \(exact\), zebra &lt;b&gt; \(exact\)/.test(E.ppchTable.innerHTML.replace(/<\/?b>/g, '')), strip(E.ppchTable.innerHTML));
+  ok('…which opens to all of them', /Add negatives, 4 together, in SP - Napkins · Napkins: a \(exact\), b \(exact\), c \(exact\), zebra &lt;b&gt; \(exact\)/.test(E.ppchTable.innerHTML.replace(/<\/?b>/g, '')), strip(E.ppchTable.innerHTML));
+  C.run(`$('ppchFilter').value = ''; PPCH.open.clear(); PPCH.open.add('w1'); PPCH.open.add(ppchAll().find(x => x.budget).id); renderPpch();`);
+  ok('a budget opened: the whole change in a line; Sellora\'s own has none', /Raise budget : Budget \$20\.00 → \$35\.00, in SP - Napkins 1[89] Dec/.test(txt('ppchTable')) && E.ppchTable.innerHTML.split('class="rsl-more"').length === 2, txt('ppchTable'));
+  C.run(`$('ppchFilter').value = 'zebra'; renderPpch();`);
   ok('…and the export has them in full', C.run(`ppchCsvLines('item', PPCH_LAST).join('\\n')`).includes('"a (exact), b (exact), c (exact), zebra <b> (exact)"'));
   C.run(`$('ppchFilter').value = ''; PPCH.view = 'step'; renderPpch();`);
   ok('every step: Amazon\'s own moments among them', /In Amazon's change history/.test(txt('ppchTable')) && /Made at Amazon/.test(txt('ppchTable')));

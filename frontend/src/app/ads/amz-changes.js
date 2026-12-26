@@ -75,9 +75,11 @@ function achLine(pick) {
 }
 // The export's line on where Amazon's rows come from.
 const achSource = () => (ACHS.d ? [['Amazon\'s own record of changes', Object.keys(ACHS.d).filter(b => ACHS.d[b].till).map(b => `${staBrandName(b)} as of ${ppchStamp(ACHS.d[b].till * 1000)}`).join(' · ') + ' · Sponsored Products']] : []);
-// Under an opened row that Amazon's record made of many: every word of it.
+// Under an opened row made at Amazon: the change in full (the table's columns are narrow), and every word of a row of many.
 function achMore(m) {
-  const l = (m.x.amz && m.x.amz.all) || [], n = l.length - ACH_LIST;
-  if (!l.length) return '';
-  return `<div class="rsl-more"><p><b>${staInt(l.length)}</b> added together: ${staEsc(l.slice(0, ACH_LIST).join(', '))}${n > 0 ? ` and ${staInt(n)} more (the export has them)` : ''}</p></div>`;
+  const x = m.x;
+  if (!x.amz) return '';
+  const l = x.amz.all, n = l.length - ACH_LIST, at = [x.cn || 'Campaign ' + x.cid, x.agn].filter(Boolean), what = [at.includes(m.label) ? '' : m.label, x.what === x.amz.name ? '' : x.what].filter(Boolean).join(', ');
+  return `<div class="rsl-more"><p><b>${staEsc(x.amz.name)}</b>${l.length ? `, ${staInt(l.length)} together, in ${staEsc(at.join(' · '))}: ${staEsc(l.slice(0, ACH_LIST).join(', '))}${n > 0 ? ` and ${staInt(n)} more (the export has them)` : ''}`
+    : `${what ? ': ' + staEsc(what) : ''}, in ${staEsc(at.join(' · '))}`}</p></div>`;
 }
