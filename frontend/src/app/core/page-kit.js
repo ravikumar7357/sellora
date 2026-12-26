@@ -909,12 +909,11 @@ function pkRecOpen(o) {
   const id = 'dr:' + o.key;
   const rows = o.rows || (o.where ? pkWhereRows(Object.assign({ brand: o.brand }, o.where)) : []);
   // a state change that is out in a bulk file already: said, and not ticked again
-  const sent = key => { const x = typeof ST_RL !== 'undefined' && ST_RL.items.find(y => y.status === 'exported' && y.brand === o.brand && y.key === key), t = x ? staRlWhy(x) : ''; return t && t.charAt(0).toUpperCase() + t.slice(1); };
-  PK_REC[id] = { o, own: (o.own || []).map(c => { const t = c.item && c.item.kind === 'stock' && sent(c.item.key); return Object.assign({}, c, { on: c.on !== false && !t }, t && !c.note ? { note: t } : {}); }) };
+  const sent = (key, b) => { const x = typeof ST_RL !== 'undefined' && ST_RL.items.find(y => y.status === 'exported' && y.brand === b && y.key === key), t = x ? staRlWhy(x) : ''; return t && t.charAt(0).toUpperCase() + t.slice(1); };
+  PK_REC[id] = { o, own: (o.own || []).map(c => { const t = c.item && c.item.kind === 'stock' && sent(c.item.key, c.item.brand); return Object.assign({}, c, { on: c.on !== false && !t }, t && !c.note ? { note: t } : {}); }) };
   rows.forEach(r => {
-    if (r.fixed != null || r.covered || r.on != null || !r.act || !PK_ACT[r.act.act] || r.act.act === 'none') return;
-    const t = sent(pkStateKey(o.brand, r, r.act.act));
-    if (t) { r.on = false; r.act = Object.assign({}, r.act, { note: t }); }
+    const act = r.pick || (r.act && r.act.act), t = r.fixed == null && !r.covered && PK_ACT[act] && act !== 'none' && sent(pkStateKey(o.brand, r, act), o.brand);
+    if (t) { r.on = false; r.out = true; r.act = Object.assign({}, r.act, { note: t }); }
   });
   const list = () => PK_REC[id].own.filter(c => c.on).concat(pkWhereChanges(id, o.brand, { reason: o.reason || 'details', why: o.whyText || '', stock: o.itemStock }));
   // after a button: the page redraws, and the drawer opens again on what is now true (a change sent is not offered twice)
@@ -1055,7 +1054,7 @@ function pkSaySent(r, done) {
   staSayAdded(pkEsc(msg), staAdded(o.added, { view: o.view || 'all', back: done || null }), bad);
   return msg;
 }
-// Run one button of a bar. "Send to review" says "Saving…" until the changes are in the list, on the button pressed (btn), and takes one press at a time.
+// Run one button of a bar. "Send to review" and "Add to bulk file" say "Saving…" until the changes are in the list, on the button pressed (btn), and take one press at a time.
 async function pkRun(id, what, btn) {
   const s = PK.acts[id];
   if (!s) return '';
@@ -1063,17 +1062,15 @@ async function pkRun(id, what, btn) {
   const list = s.list() || [];
   if (!list.length) return pkMsg('Nothing ticked.', true);
   if (what === 'apply') return pkConfOpen(id, list);
-  if (what === 'review') {
-    if (PK.saving) return '';
-    PK.saving = true;
-  }
-  const saved = what === 'review' && typeof staSaving === 'function' ? staSaving(btn) : () => {};
+  if (PK.saving) return '';
+  PK.saving = true;
+  const saved = typeof staSaving === 'function' ? staSaving(btn) : () => {};
   try {
     const msg = what === 'review' ? await s.review(list) : await s.bulk(list.filter(x => !x.bulkSkip));
     if (s.done) s.done(what);
     return pkSaySent(msg, s.done ? () => s.done('undo') : null);
   } catch (e) { return pkMsg('Could not ' + (what === 'review' ? 'send to review: ' + (typeof saveErrWhy === 'function' ? saveErrWhy(e) : e.message || e) : 'write the bulk file: ' + (e.message || e)), true); } finally {
-    if (what === 'review') PK.saving = false;
+    PK.saving = false;
     saved();
   }
 }
@@ -1204,7 +1201,6 @@ async function pkReviewItems(items) {
 }
 // The bulk file for review items: staBulkRow per item (kinds it does not know say why), one file per brand; each change in it is kept in the review list as downloaded (staFileNow).
 async function pkBulkItems(items, tag) {
-  pkMsg('Saving…');
   const msg = await staFileNow(items, tag || 'changes'), no = /^Not downloaded: ([^]*)\.$/.exec(msg);
   if (no) throw new Error(no[1]);      // (no file: nothing has changed, so the page is not drawn again and what the person ticked stays as it is)
   return msg;
