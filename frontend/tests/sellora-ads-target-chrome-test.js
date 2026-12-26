@@ -77,6 +77,40 @@ let H = null;
     }
   });
 
+  await part('a break-even nobody typed in', async () => {
+    const kept = MODE.store, NOT = /^Target ACoS: Ridhi 18%, Cotton Print Club 14%\. Break-even not set for Ridhi: target \+ 20 points \(38%\) is used until it is typed in Change$/;
+    await go(Object.assign({ 'adsSettings/SP': { fallbackTgt: TGT.SP, fallbackBe: null }, 'adsSettings/CPC': { fallbackTgt: TGT.CPC, fallbackBe: 36 } }, STOCK));
+    const tint = sel => ev(`(() => { const p = document.createElement('p'), e = document.querySelector(${JSON.stringify(sel + ' .atg-nobe')}); if (!e) return false; e.after(p); p.style.color = 'var(--warn-ink)'; const c = getComputedStyle(p).color; p.remove(); return getComputedStyle(e).color === c; })()`);
+    for (const [tab, title, sel] of PAGES) {
+      await open(tab, 9000);
+      const t = await said(sel), says = !['ppcn', 'invguard'].includes(tab);
+      ok(`${title}: ${says ? 'says it, in orange, and what is used' : 'goes by the target alone, so it does not say it'}`, says ? NOT.test(t) && await tint(sel) : /^Target ACoS: Ridhi 18%, Cotton Print Club 14%.* Change$/.test(t) && !/reak-even/.test(t), t);
+      if (!['trends', 'st'].includes(tab)) continue;
+      await size(390, 844, true);
+      await sleep(600);
+      const ph = await ev(`(() => { const W = document.documentElement, e = document.querySelector(${JSON.stringify(sel)}), l = e.getBoundingClientRect(); e.scrollIntoView({ block: 'center' }); return { wide: W.scrollWidth - W.clientWidth, in: l.left >= 0 && l.right <= W.clientWidth + 1, cut: e.scrollWidth > e.clientWidth + 1 }; })()`), light = await pale(sel);
+      await theme('dark');
+      const dark = await pale(sel);
+      await theme('light');
+      ok(`${title} at 390 px: whole, and it can be read, light and dark`, ph.wide <= 1 && ph.in && !ph.cut && !light.length && !dark.length, { ph, light, dark });
+      await size(1440, 900);
+      await sleep(300);
+    }
+    await open('trends', 9000);
+    await said('#tTgt');
+    await click('#tTgt .atg-set');
+    await until(`!document.getElementById('stSet').classList.contains('hide')`, 8000, 'Lists & settings open');
+    const under = () => lineOf('#stSetBeNot');
+    ok('Lists & settings says it under the empty box, in orange', await under() === 'Break-even not set. 38% is used until it is typed in: the target + 20 points.' && await tint('#stSetBeNot'), await under());
+    await ev(`(() => { const f = document.getElementById('stSetBe'); f.value = '33'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    ok('…and no longer once a number is typed', await under() === '', await under());
+    await click('#stSetOk');
+    await until(`document.getElementById('stSet').classList.contains('hide')`, 8000, 'closed after Save');
+    await until(`!/reak-even/.test(document.getElementById('tTgt').innerText)`, 8000, 'the Overview without the note').catch(() => {});
+    ok('33% saved: the note is gone from the Overview at once', /^Target ACoS: Ridhi 18%, Cotton Print Club 14% Change$/.test(await lineOf('#tTgt')) && await ev(`window.__FB.STORE.get('adsSettings/SP').fallbackBe`) === 33, await lineOf('#tTgt'));
+    await go(kept);
+  });
+
   await part('each brand by its own target', async () => {
     await open('camp', 9000);
     await until(`!!document.querySelector('#campsTable .ac-cell')`, 15000, 'the ACoS column');

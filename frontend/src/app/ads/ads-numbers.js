@@ -34,7 +34,7 @@
  *                                of sales and of ad figures in last night's run, red when either is more than 2 days old.
  *
  * Main functions: staBurnSum, staStake, staSmall, staNumbers, staWindowTxt, adsWinOf, staFb, staTgtOf, staNoTgtBrands,
- * staNoTgtCount, atgOf, atgBand, atgLine, atgRedraw, adsBrandTotals, tSalesEnd, tSalesBehind, adsAsOfPaint, adsAsOfTake, adsAsOfHtml, adsPage, adsPager, adsLeft. */
+ * staNoTgtCount, staBeOff, staBeOffHtml, staBeXl, atgOf, atgBand, atgLine, atgRedraw, adsBrandTotals, tSalesEnd, tSalesBehind, adsAsOfPaint, adsAsOfTake, adsAsOfHtml, adsPage, adsPager, adsLeft. */
 
 /* ---------- a page left ---------- */
 // Was this Advertising page left for another screen? It is empty then, and nothing is drawn on it until it opens again
@@ -267,7 +267,22 @@ function staFb(b) {
   const tgt = t || Math.max(1, e - STA_BE_GAP), be = Math.max(e || t + STA_BE_GAP, tgt);
   return { tgt, be, setBe: !!e };
 }
-const staFbTxt = b => { const f = staFb(b); return f ? `${Math.round(f.tgt)}% target · ${Math.round(f.be)}% break-even` : 'no target'; };
+const staFbTxt = b => { const f = staFb(b); return f ? `${Math.round(f.tgt)}% target · ${f.setBe ? `${Math.round(f.be)}% break-even` : `<span class="atg-nobe">break-even not set</span> (${Math.round(f.be)}% used)`}` : 'no target'; };
+/* A BREAK-EVEN NOBODY TYPED IN (25 Dec 2026). The box in Lists & settings may stay empty; the pages then judge by the brand's target + STA_BE_GAP
+ * points (staFb), which stands in for the real figure and is not known to be right. So wherever it counts, the page says that it is not set, in
+ * orange, and what is used until it is. Only words: the sum is staFb's, as before.
+ * staBeOff: these brands' ones with a target and an empty box. staBeOffHtml: the words, '' when every box is filled. staBeXl: the same words, each brand
+ * by name, before the note of an Excel file that lists a break-even (its Summary sheet). */
+const staBeOff = brands => (brands || []).filter(b => { const f = staFb(b); return !!f && !f.setBe; });
+function staBeOffSay(brands, named) {
+  const off = staBeOff(brands), be = b => atgR(staFb(b).be) + '%';
+  if (!off.length) return null;
+  const who = named || off.length < brands.length ? ` for ${off.map(adsBrandName).join(' and ')}` : '';
+  const used = off.every(b => be(b) === be(off[0])) ? be(off[0]) : off.map(b => `${adsBrandName(b)} ${be(b)}`).join(', ');
+  return [`Break-even not set${who}:`, `target + ${STA_BE_GAP} points (${used}) is used until it is typed in`];
+}
+const staBeOffHtml = brands => { const x = staBeOffSay(brands); return x ? `<span class="atg-nobe">${x[0]}</span> ${x[1]}` : ''; };
+const staBeXl = (brands, note) => { const x = staBeOffSay(brands, true); return x ? `${x.join(' ')}.${note ? ' ' + note : ''}` : note; };
 // Per brand: the term rows of the window with orders that are not judged for want of a target (r.noTgt). { brand: n }.
 function staNoTgtCount(M) {
   const n = {};
@@ -377,8 +392,9 @@ const atgEach = brands => (brands.some(b => atgOf(b).set) ? brands.map(b => `${a
 // Why the saved targets are not here: this account may not see them (nothing is broken), or the read failed.
 const atgLostTxt = () => (/permission/i.test(STS.err || '') ? 'Your account can\'t see the brands\' target ACoS' : 'The saved targets could not be read just now');
 /* The line that says which target a page went by, and the way to change it: Lists & settings on that brand (data-settgt, search-terms.js), for
- * whoever may open Search Term Analysis. '' until the targets are read. */
-function atgLine(brands) {
+ * whoever may open Search Term Analysis. '' until the targets are read. It also says when a break-even was never typed in; o.be false: not on
+ * this page, which goes by the target alone. */
+function atgLine(brands, o) {
   const bs = brands || [];
   if (!atgReady() || !bs.length) return '';
   const on = bs.filter(b => atgOf(b).set), off = bs.filter(b => !atgOf(b).set), names = l => l.map(adsBrandName).join(' and ');
@@ -388,14 +404,15 @@ function atgLine(brands) {
   const said = on.length ? `<b>Target ACoS:</b> ${adsEsc(atgEach(on))}${none ? '. ' : ''}` : '';
   const tip = on.length ? `Good: from ${Math.round(ATG.GROW * 100)}% of the target up to the target (${on.map(b => `${adsBrandName(b)} ${atgTxt(atgOf(b))}`).join(', ')}). Above it: too high. Under it: room to grow.`
     + (bs.length > 1 && !atgSame(bs) ? ' Totals of both brands: the two targets, weighted by each brand\'s ad sales.' : '') : '';
-  return `<span class="atg"${tip ? ` title="${adsEsc(tip)}"` : ''}>${said}${adsEsc(none)}`
+  const noBe = o && o.be === false ? '' : staBeOffHtml(bs);
+  return `<span class="atg"${tip ? ` title="${adsEsc(tip)}"` : ''}>${said}${adsEsc(none)}${noBe ? '. ' + noBe : ''}`
     + (adsCanSt() && !lost ? `<span class="atg-sp"> </span><button type="button" class="atg-set" data-settgt="${off.length ? off[0] : on[0]}" title="Lists &amp; settings: one target for each brand, for every Advertising page">${on.length ? 'Change' : 'Set it'}</button>` : '') + '</span>';
 }
 // The same line in its own place on a page (index.html).
-function atgPaint(id, brands) {
+function atgPaint(id, brands, o) {
   const el = typeof $ === 'function' ? $(id) : null;
   if (!el) return;
-  const h = atgLine(brands);
+  const h = atgLine(brands, o);
   if (el.atg !== h) { el.atg = h; el.innerHTML = h; }
   el.classList.toggle('hide', !h);
 }

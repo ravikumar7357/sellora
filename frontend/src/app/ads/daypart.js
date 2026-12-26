@@ -728,7 +728,8 @@ function dpEmptyHtml(b) {
 }
 function dpBoxesHtml(A, L, P) {
   const acos = dpAcos(A.tot);
-  const tgtTxt = L ? `target ${staPct(L.tgt)} · break-even ${staPct(L.be)} (Lists & settings)` : 'no target';
+  const noBe = L && staBeOff([DPX.brand]).length > 0;      // its box in Lists & settings is empty: said, with what is used in its place
+  const tgtHtml = !L ? 'no target' : `target ${staPct(L.tgt)} · ${noBe ? `<span class="atg-nobe">break-even not set</span> (${staPct(L.be)} used: target + ${STA_BE_GAP} points)` : `break-even ${staPct(L.be)} (Lists &amp; settings)`}`;
   const cls = acos == null || !L ? '' : acos <= L.tgt ? 'is-ok' : acos >= L.be ? 'is-bad' : 'is-mid';
   // Window and scope after a money box's label (Stage 4): the period's calendar days and the brand.
   const sc = adsKit(() => pkScope(pkWinTxt('', A.from, A.to), DPX.brand === 'ALL' ? 'both brands' : staBrandName(DPX.brand)));
@@ -737,7 +738,7 @@ function dpBoxesHtml(A, L, P) {
   return '<div class="sta-boxes dp-boxes">'
     + box('sp', 'Ad spend', staMoney0(A.tot.sp), '', `${staShortDay(A.from)} – ${staShortDay(A.to)} · the campaigns in the schedule`, sc)
     + box('s', 'Ad sales', staMoney0(A.tot.s), '', `${staInt(A.tot.o)} orders (7-day) · ${staInt(A.tot.c)} clicks`, sc)
-    + box('acos', 'ACoS', `<span class="dp-acos ${cls}">${staPct(acos)}</span>`, '', dpEsc(tgtTxt))
+    + box('acos', 'ACoS', `<span class="dp-acos ${cls}">${staPct(acos)}</span>`, '', tgtHtml)
     + (DPX.brand === 'ALL' ? box('prop', 'Proposed hour changes', '—', '', 'Each brand\'s own: pick one') : box('prop', 'Proposed hour changes', staInt(P.list.length), P.list.length === 1 ? 'hour' : 'hours', `${staInt(nDn)} down or paused · ${staInt(nUp)} up · last 30 days`))
     + '</div>';
 }
@@ -1273,7 +1274,7 @@ function dpXlSpec() {
       ['Target ACoS', L ? L.tgt : null, 'pct'], ['Break-even ACoS', L ? L.be : null, 'pct'], ['Proposed hour changes', P.list.length, 'int'], ['Proposed: down or paused', P.list.length - nUp, 'int'],
       ['Proposed: up', nUp, 'int'], ['Hours of the week changed in the schedule', Object.keys(cells).length, 'int'],
       ['Increase rules (saved)', rules.filter(r => r.v !== 'P' && r.v > 0).length, 'int'], ['Decrease and pause rules (saved)', rules.filter(r => !(r.v !== 'P' && r.v > 0)).length, 'int']],
-    note: (L ? '' : P.why) || '', sheets,
+    note: staBeXl([b], (L ? '' : P.why) || ''), sheets,
   };
 }
 pkExportReg('daypart', dpXlSpec);

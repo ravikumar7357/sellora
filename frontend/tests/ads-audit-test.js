@@ -425,6 +425,13 @@ if (require.main === module) (async () => {
     const m = /([\d,]+) order items of ([\d,]+) units/.exec(tc);
     ok('Today: 784 order items beside the same read\'s 802 units — never more order items than units', m && m[1] === '784' && m[2] === '802', tc);
     ok('…and the line says the two reads differ while the day runs', /same read of the Orders workbooks \(read 11-29 15:40\)[^"]*571 units then\. The day is still running/.test(card), card.slice(0, 600));
+    // a week that is over (22 to 28 Nov), its two reads differing just the same: the line still says why, and nothing about a day still running
+    C.run(`WDAY.rows.B0A.days = { '2026-11-24': { u: 571, rev: 12000 }, '${today}': { u: 571, rev: 12000 } }; PXN.day.B0A = { '2026-11-24': [784, null, 802], '${today}': [784, null, 802] }`);
+    const boxOn = (lo, hi) => { C.run(`PX.mode = 'range'; PX.dkey = 'custom'; PX.lo = '${lo}'; PX.hi = '${hi}'; PX_MEMO = new Map(); pxRender()`); return (/<div class="px-box"><small>Units[\s\S]*?<\/em>/.exec(C.els.panePpcn.innerHTML) || [''])[0] + C.run(`PX_INFO['t-Units'][1]`); };
+    const over = boxOn('2026-11-22', '2026-11-28'), upTo = boxOn('2026-11-24', today);
+    ok('…a week that is over never says "The day is still running"; dates up to today do', /784 order items of 802 units/.test(strip(over)) && /571 units then\./.test(over) && !/still running/.test(over) && /The day is still running, so the two reads differ until it is over\./.test(upTo), [over.slice(0, 500), upTo.slice(0, 500)]);
+    C.run(`WDAY.rows.B0A.days = { '${today}': { u: 571, rev: 12000 } }; PXN.day.B0A = { '${today}': [784, null, 802] }; PX_MEMO = new Map(); PX.lo = PX.hi = ''`);
+    unitsBox();
     ok('…as the box\'s note does', /<p>The order items and the 802 units beside them come from the same read/.test(C.run(`PX_INFO['t-Units'][1]`)));
     ok('"Today" stays US Pacific and says so', new RegExp(`${C.run(`pxDaysTxt('${today}', '${today}')`).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(today so far\\)`).test(strip(C.els.panePpcn.innerHTML)) && /US Pacific time/.test(C.run(`PX_INFO['t-All sales'][1]`)));
     // DETAILS (3 Dec 2026, the page kit): a recommendation's row opens the drawer — its campaigns, the right action, numbers.

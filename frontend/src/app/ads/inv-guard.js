@@ -524,7 +524,7 @@ function renderInvGuard() {
   $('igDemoNote').innerHTML = IG.demo ? `<b>Demo data</b> — made-up stock, sales and ads, to see the page. Nothing is saved, sent to the review list, put in a file or applied.${IG.demoMsg ? ` <span class="sta-bad">${staEsc(IG.demoMsg)}</span>` : ''} <button type="button" class="sta-linkbtn" data-igdemo="0">Back to real data</button>` : '';
   if (IG.loading && !IG.demo) igLoadScreen(); else adsKit(() => adsLoadOff('invguard'));
   if (IG.loading && !IG.demo) { $('igMain').innerHTML = '<div class="sta-msg">Reading stock, sales and ads from the pages that hold them…</div>'; return; }
-  atgPaint('igTgt', IG.demo ? [] : b === 'ALL' ? IG_BRANDS : [b]);   // the target its raises go by, and the way to change it
+  atgPaint('igTgt', IG.demo ? [] : b === 'ALL' ? IG_BRANDS : [b], { be: false });   // the target its raises go by, and the way to change it
   if (b === 'ALL') { igRenderBoth(S); return; }
   const M = IG_M = igModel(S, b);
   $('igAsOf').innerHTML = igAsOfHtml(S, M);
@@ -1397,7 +1397,7 @@ function igXlSpec() {
       ['Next 14 days: products running out', sum(M.forecast.map(d => d.out.length)), 'int'], ['Next 14 days: spend at risk', sum(M.forecast.map(d => d.spend)), 'money'],
       ['Next 14 days: sales at risk', sum(M.forecast.map(d => d.sales)), 'money']]
       .concat(IG_CARDS.filter(([k]) => igCardShown(k)).map(([k, t]) => [`Card · ${t}`, V[k].items.length + V[k].nospend.length + V[k].idle.length, 'int'])),
-    note: L.stockNoAsin.length || L.adNoStock.length ? `Not joined, never guessed: ${L.stockNoAsin.length} stock SKUs with no ASIN in Listing Health or Amazon's stock report${L.stockNoAsin.length ? ` (${L.stockNoAsin.join(', ')})` : ''}; ${L.adNoStock.length} SKUs in ads with no stock record${L.adNoStock.length ? ` (${L.adNoStock.join(', ')})` : ''}.` : '',
+    note: staBeXl(IG.demo ? [] : [b], L.stockNoAsin.length || L.adNoStock.length ? `Not joined, never guessed: ${L.stockNoAsin.length} stock SKUs with no ASIN in Listing Health or Amazon's stock report${L.stockNoAsin.length ? ` (${L.stockNoAsin.join(', ')})` : ''}; ${L.adNoStock.length} SKUs in ads with no stock record${L.adNoStock.length ? ` (${L.adNoStock.join(', ')})` : ''}.` : ''),
     sheets: cardSheets.concat([fc, prods]),
   };
 }

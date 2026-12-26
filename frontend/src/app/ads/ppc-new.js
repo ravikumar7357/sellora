@@ -2250,7 +2250,7 @@ function pxBoxes(ctx, tot, prv, pp, ser) {
     + box('TACoS', pxPct(tot.tacos), 'ad spend ÷ all sales',
       pxDelta(tot.tacos, P('tacos'), 'pt', 'down'), pxSpark(line(x => x.tacos), 'px-sp-act'),
       `<p>Sponsored Products spend ÷ ALL sales, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${tot.has ? pxMoney(tot.revA != null ? tot.revA : tot.rev) : '—'}. Lower is better.</p>${adTo}`, true)
-    + `</div><p class="atg-line">${atgLine(pxBrands())}</p></div>`;
+    + `</div><p class="atg-line">${atgLine(pxBrands(), { be: false })}</p></div>`;
 }
 // The note of the date row and the custom dates.
 function pxDatesNote(ctx) {

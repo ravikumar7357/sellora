@@ -5596,9 +5596,12 @@ function staSetDraw() {
     <div class="sta-f"><label for="stSetBe">Break-even ACoS for ${staEsc(staBrandName(b))} (%)</label>
     <input id="stSetBe" type="number" min="1" max="150" step="1" value="${S.fallbackBe || ''}" placeholder="Blank: target + ${STA_BE_GAP}">
     <small>Above this a sale loses money. "Above break-even" and placement Lower use it. Blank: always the target + ${STA_BE_GAP} points, whatever overhead and salary are in Profit &amp; Margin. Both blank: profit verdicts stay off for this brand.</small>
+    <small id="stSetBeNot" class="hide"></small>
     <small id="stSetBeErr" class="sta-bad hide">Break-even must be above the target.</small></div></div>`
     + (typeof igSetFieldsHtml === 'function' ? igSetFieldsHtml(S) : '')   // Inventory Guard's thresholds (ads/inv-guard.js), per brand
     + staLockHtml();
+  ['stSetTgt', 'stSetBe'].forEach(id => $(id).addEventListener('input', staSetBeSay));
+  staSetBeSay();
   STS_SHUT = staLockShut(b);
   if (STS_SHUT) $('stSetBody').querySelectorAll('textarea,input,select').forEach(x => { x.disabled = true; Object.assign(x.style, { opacity: '.6', cursor: 'not-allowed' }); });
   const kept = Object.keys(STS_DRAFT).filter(x => x !== b).map(staBrandName);
@@ -5606,6 +5609,14 @@ function staSetDraw() {
   $('stSetNote').textContent = (STS_SHUT ? 'View only. ' + staLockWhy(b) : STS.where === 'local' ? 'The shared lists could not be read. What is saved here stays in this browser, and no page goes by a target from it.' : 'Shared with everyone who has this tab.')
     + (kept.length ? ` What you changed for ${kept.join(' and ')} is kept: Save saves it too.` : '');
   STS_WAS = D ? D.was : staSetForm();
+}
+// Under an empty break-even box: that it is not set, in orange, and what is used for it, following the target picked. Nothing with the target blank
+// too: then no profit verdict is made.
+function staSetBeSay() {
+  const el = $('stSetBeNot'), tgt = Number($('stSetTgt').value), off = tgt > 0 && !(Number($('stSetBe').value) > 0);
+  if (!el) return;
+  el.innerHTML = off ? `<span class="atg-nobe">Break-even not set.</span> ${atgR(tgt + STA_BE_GAP)}% is used until it is typed in: the target + ${STA_BE_GAP} points.` : '';
+  el.classList.toggle('hide', !off);
 }
 // Save: the brand on view (as before, also with nothing changed in it), then the other one when something was changed for it. A break-even that is
 // not above its target stops everything before the first save, on the brand it is in. A save that fails: said, with what was saved before it.
@@ -6703,9 +6714,9 @@ function staXlSpec() {
     if (staPart() === 'tgt') totals.push(['Burning Money: keywords and targets (box)', L.burnTgt.filter(g => g.cat === 'burn').length, 'int'], ['Worth Scaling: keywords and targets (box)', L.scaleTgt.length, 'int']);
     else totals.push(['Burning Money (box)', staBurnSum(L.burn).sp, 'money'], ['Burning Money: term rows (box)', L.burn.length, 'int'],
       ['Worth Scaling: term rows (box)', L.scale.length, 'int'], ['Competing Paths: search terms (box)', L.groups.length, 'int']);
-    note = `Sorted as on screen: ${ST_SORT.k ? `${STA_XL_SORT[ST_SORT.k] || ST_SORT.k}, ${ST_SORT.d > 0 ? 'lowest' : 'highest'} first` : 'the view\'s own order'}. `
+    note = staBeXl(brands, `Sorted as on screen: ${ST_SORT.k ? `${STA_XL_SORT[ST_SORT.k] || ST_SORT.k}, ${ST_SORT.d > 0 ? 'lowest' : 'highest'} first` : 'the view\'s own order'}. `
       + (ST_VIEW === 'all' || ST_VIEW === 'paths' ? 'One row per path (a search term in one ad group), its search term\'s paths together. ' : '')
-      + 'Every row under the filters, not only the page shown.';
+      + 'Every row under the filters, not only the page shown.');
   }
   return { page: 'Search Term Analysis', brand: pick === 'ALL' ? 'All' : staBrandName(pick), from: String(from || '').slice(0, 10), to: String(to || '').slice(0, 10),
     winNote, sources: staXlStSrc().concat(more), filters, totals, note, sheets: [pkSheet(staXlTab(view), cols, R.rows)] };
