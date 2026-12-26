@@ -401,7 +401,7 @@ const atgLostTxt = () => (/permission/i.test(STS.err || '') ? 'Your account can\
  *   one brand                   ttgOf(brand)            { top, set: was it typed in }
  *   a figure over both brands   ttgBand(brands, salesOf)  the two weighted by each brand's sales in that figure, which is the TACoS the two would
  *                                                       have together with each exactly on its own target
- *   the Overview's days         ttgDays(brands, from, to)
+ *   the Overview's periods      ttgPer(brands, periods, cut)  the same, over the very days its TACoS adds up
  * Unread lists, or an old copy in this browser (staFbLost): none typed in. */
 const TTG_OLD = 20;
 function ttgOf(b) {
@@ -415,12 +415,13 @@ function ttgBand(brands, salesOf) {
   const w = bs.map(b => Math.max(0, Number(salesOf && salesOf(b)) || 0)), all = w.reduce((t, x) => t + x, 0);
   return { top: atgR(T.reduce((t, x, i) => t + x.top * (all > 0 ? w[i] / all : 1 / bs.length), 0)), set, mixed: true };
 }
-// Over the days of the Overview's store that have ad figures: a day without them is in no TACoS.
-function ttgDays(brands, from, to) {
-  const a = TREND.adFrom && TREND.adFrom > from ? TREND.adFrom : from, z = TREND.adTo && TREND.adTo < to ? TREND.adTo : to;
-  return ttgBand(brands, b => Object.entries((TREND.d || {})[b] || {}).reduce((t, [day, v]) => t + (v && day >= a && day <= z ? v[T_I.sales] || 0 : 0), 0));
+// periods: those of tSeries (placement.js) that have ad figures, days, weeks, months or quarters as T_GRAN stands now; cut: { from, to }, own dates, which
+// cut the first and the last of them. Never today, as there.
+function ttgPer(brands, periods, cut) {
+  const on = new Set(periods), { from, to } = cut || {}, today = sdToday();
+  return ttgBand(brands, b => Object.entries((TREND.d || {})[b] || {}).reduce((t, [day, v]) => t + (v && day < today && !(from && (day < from || day > to)) && on.has(tPeriodKey(day)) ? v[T_I.sales] || 0 : 0), 0));
 }
-// Is a TACoS over it? A typed one is held to a tenth of a percent, as the pages show it (atgIs); the old 20 as before.
+// Is a TACoS over it? A typed one is held to a tenth of a percent, which is what the pages show then (atgIs); the old 20 as before.
 const ttgHigh = (v, g) => v != null && isFinite(v) && (g.set ? atgR(v) : v) > g.top;
 // "Ridhi 12%, Cotton Print Club 15%"; a brand without one beside a brand with one: "Cotton Print Club 20%, none saved". '' when none has one.
 const ttgEach = brands => (brands.some(b => ttgOf(b).set) ? brands.map(b => `${adsBrandName(b)} ${ttgOf(b).top}%${ttgOf(b).set ? '' : ', none saved'}`).join(', ') : '');

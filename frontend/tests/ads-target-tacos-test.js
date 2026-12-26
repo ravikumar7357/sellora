@@ -1,6 +1,6 @@
 /* OUR OWN TEST (never touched by the sync): A TARGET TACoS FOR EACH BRAND, AND THE TARGETS BOX (26 Dec 2026, step 1 of the final Advertising plan), over
  * the real files in the stand-in pages of ads-audit-test.js and ads-today-test.js. Every figure and target is made up here and added up here again.
- *   1. the rule (ads/ads-numbers.js ttgOf, ttgBand, ttgDays, ttgHigh): 20% until one is typed in; two brands together weighted by their sales
+ *   1. the rule (ads/ads-numbers.js ttgOf, ttgBand, ttgPer, ttgHigh): 20% until one is typed in; two brands together weighted by their sales
  *   2. nothing typed in: the Overview, PPC & Organic and Product Performance say and colour what they did before
  *   3. typed in: the same places go by each brand's own, and say so
  *   4. the Targets box (ads/targets-box.js): both brands side by side, what is used while a box is empty, what cannot be saved, only what was changed
@@ -105,7 +105,18 @@ const TWO = { fallbackTgt: 18, fallbackBe: null, brandTerms: ['cotton print club
     }
     const D = overview(14, 18);
     set(D, Object.assign({ fallbackTacos: 12 }, T20), Object.assign({ fallbackTacos: 16 }, T20));
-    same('days without ad figures have no part in it: their sales do not weigh', J(D, `(() => { for (let i = 1; i < 10; i++) TREND.d.CPC['2026-09-0' + i] = [9e9, 0, 0, 0, 0, 0, 0, 0]; TREND.d.CPC['2026-12-22'] = [9e9, 0, 0, 0, 0, 0, 0, 0]; return ttgDays(['SP', 'CPC'], '2026-09-01', '2026-12-22'); })()`), { top: 13, set: true, mixed: true });
+    const per = (g, from, to) => J(D, `(() => { const was = T_GRAN; T_GRAN = '${g}'; try { const s = tSeries(${from ? `{ from: '${from}', to: '${to}' }` : '{ n: 1e9 }'}); return ttgPer(['SP', 'CPC'], s.keys.filter(k => s.adKnown[k]), ${from ? `{ from: '${from}', to: '${to}' }` : '{}'}).top; } finally { T_GRAN = was; } })()`);
+    D.run(`Object.keys(TREND.d.CPC).filter(d => d >= '2026-12-01').forEach(d => { TREND.d.CPC[d][T_I.sales] = 30000; }); TREND.adFrom = '2026-10-05';`);       // December: the two sell the same; ad figures from 5 October
+    const mix = (from, to) => { let a = 0, b = 0; for (let x = from; x <= to; x = day(x, 1)) { a += 30000; b += x >= '2026-12-01' ? 30000 : 10000; } return Math.round((a * 12 + b * 16) / (a + b) * 10) / 10; };
+    same('over days, weeks and months: weighted by the very periods the TACoS adds up (whole weeks from 11 October; whole months from November; none half read)', [per('day'), per('week'), per('month')], [mix('2026-10-05', YEST), mix('2026-10-11', YEST), mix('2026-11-01', YEST)]);
+    D.run(`TREND.adFrom = '2026-10-01'`);
+    same('…over quarters too, whose names are no dates', [per('quarter'), mix('2026-10-01', YEST) === 14], [mix('2026-10-01', YEST), false]);
+    same('…own dates cut the first and the last period', [per('month', '2026-11-20', '2026-12-05'), per('day', '2026-12-02', '2026-12-08')], [mix('2026-11-20', '2026-12-05'), 14]);
+    same('today\'s sales have no part in it, whatever the period', (D.run(`TREND.d.CPC['2026-12-22'] = [9e9, 0, 0, 0, 0, 0, 0, 0]`), ['day', 'week', 'month', 'quarter'].map(g => per(g))), ['2026-10-01', '2026-10-01', '2026-10-01', '2026-10-01'].map(x => mix(x, YEST)));
+    // the page itself, by quarters: the box, the older box and the chart
+    D.run(`TREND.d.CPC['2026-12-22'] = [30000, 0, 0, 0, 0, 0, 0, 0]; tSetGran('quarter'); $('tSpan').value = '6'; renderTrends()`);
+    const q = mix('2026-10-01', YEST);
+    ok('Quarter on the page: the same target in the box\'s tip and in the chart, weighted by the sales as the tip says', D.els.tBoxes.innerHTML.includes(`${q}% or under is the goal: the target TACoS of both brands, weighted by their sales`) && D.els.tCharts.innerHTML.includes(`TACoS goal under ${q}%`), [q, D.els.tBoxes.innerHTML.match(/[\d.]+% or under is the goal[^"]*/), D.els.tCharts.innerHTML.match(/TACoS goal under [\d.]+%/)]);
   }
 
   console.log('\n== 2 and 3. PPC & Organic and Product Performance ==');
@@ -118,15 +129,26 @@ const TWO = { fallbackTgt: 18, fallbackBe: null, brandTerms: ['cotton print club
     set(C, T20, T20);
     same('PPC & Organic, none typed in: 15% is not red, nothing more in the tip; green to 10, orange to 20, red above', [card(), cls(10), cls(20), cls(20.01)], [['15%', false, ''], ['gd-good', 'gd-good'], ['gd-warn', 'gd-warn'], ['gd-bad', 'gd-bad']]);
     set(C, Object.assign({ fallbackTacos: 12 }, T20), Object.assign({ fallbackTacos: 16 }, T20));
-    same('…12% and 16% typed in: 15% is over the 13% of the two; a product is green up to its own brand\'s, red above it', [card(), cls(12), cls(14), cls(16.2)], [['15%', true, ' The target: 13% or under.'], ['gd-good', 'gd-good'], ['gd-bad', 'gd-good'], ['gd-bad', 'gd-bad']]);
-    ok('…in the grid too: Ridhi\'s 14% red, Cotton Print Club\'s 18% red, under their sales', (C.els.wTable.innerHTML.match(/gd gd-bad">TACoS (14|18)%/g) || []).length === 6, C.els.wTable.innerHTML.slice(0, 600));
+    same('…12% and 16% typed in: 15% is over the 13% of the two; a product is green up to its own brand\'s, red above it', [card(), cls(12), cls(14), cls(16.2)], [['15.0%', true, ' The target: 13% or under.'], ['gd-good', 'gd-good'], ['gd-bad', 'gd-good'], ['gd-bad', 'gd-bad']]);
+    ok('…in the grid too: Ridhi\'s 14% red, Cotton Print Club\'s 18% red, under their sales', (C.els.wTable.innerHTML.match(/gd gd-bad">TACoS (14|18)\.0%/g) || []).length === 6, C.els.wTable.innerHTML.slice(0, 600));
+
+    // what is written is what is judged, at the edge too: 12.04% of $3,000 reads 12.0% and is on a target of 12, 12.3% reads 12.3% and is over it
+    const cell = (spend, metric) => { C.run(`WEEKLY.rows.B0MADE0001.weeks['2026-12-13'].spend = ${spend}; $('wMetric').value = '${metric}'; $('wBrand').value = 'SP'`); const c = card(), h = C.els.wTable.innerHTML; const m = [...h.matchAll(/gd (gd-\w+)">(?:TACoS )?([\d.]+)%/g)].pop(); return [c[0], c[1], m[2], m[1]]; };
+    same('…written with a tenth, so a figure and its colour never contradict each other: 12.04% is on 12%, 12.3% is over it', [cell(361.2, 'sales'), cell(369, 'sales'), cell(369, 'tacos')], [['12.0%', false, '12.0', 'gd-good'], ['12.3%', true, '12.3', 'gd-bad'], ['12.3%', true, '12.3', 'gd-bad']]);
+    set(C, T20, T20);
+    same('…none typed in: whole percents, as before', [cell(369, 'sales'), cell(369, 'tacos'), cell(609, 'tacos')], [['12%', false, '12', 'gd-warn'], ['12%', false, '12', 'gd-warn'], ['20%', false, '20', 'gd-bad']]);
+    C.run(`$('wBrand').value = 'ALL'; $('wMetric').value = 'sales'`);
+    set(C, Object.assign({ fallbackTacos: 12 }, T20), Object.assign({ fallbackTacos: 16 }, T20));
 
     const px = v => J(C, `[pxTacC(${v}, 'SP'), pxTacC(${v}, 'CPC')]`);
     same('Product Performance: by the product\'s own brand, green up to the target and red above it', [px(12), px(14), px(17), px('null')], [['px-pos', 'px-pos'], ['px-neg', 'px-pos'], ['px-neg', 'px-neg'], ['px-dim', 'px-dim']]);
     ok('…and the page says so', C.run('pxTacSay()') === 'TACoS green up to the brand’s target TACoS (Ridhi 12%, Cotton Print Club 16%), red above it', C.run('pxTacSay()'));
     set(C, Object.assign({ fallbackTacos: 12 }, T20), T20);
     same('…one brand without: 15 and 30 for that one, as before, and said', [px(14), px(16), px(30), C.run('pxTacSay()')], [['px-neg', 'px-pos'], ['px-neg', ''], ['px-neg', 'px-neg'], 'TACoS green up to the brand’s target TACoS (Ridhi 12%), red above it; Cotton Print Club, with none typed in: green at 15% or less, red at 30% or more']);
+    const chip = () => J(C, `[PX_FILTERS.tac[0], [[14, 'SP'], [14, 'CPC'], [29.9, 'CPC'], [30, 'CPC'], [null, 'SP']].map(([tacos, brand]) => PX_FILTERS.tac[1]({ tacos, brand }))]`);
+    same('…the quick filter: over the target of the product\'s own brand, the red ones; 30% for the brand without', chip(), ['SP TACoS over target', [true, false, false, true, false]]);
     set(C, T20, T20);
+    same('…none typed in: the filter of before', chip(), ['SP TACoS 30%+', [false, false, false, true, false]]);
     same('…none typed in: the words and the colours of before', [px(15), px(15.1), px(30), C.run('pxTacSay()')], [['px-pos', 'px-pos'], ['', ''], ['px-neg', 'px-neg'], 'TACoS green at 15% or less, red at 30% or more']);
   }
 
@@ -198,6 +220,45 @@ const TWO = { fallbackTgt: 18, fallbackBe: null, brandTerms: ['cotton print club
     await open(A);
     A.run('tgbLists()');
     ok('…with nothing typed: it opens Lists & settings in its place', shut(A) && !A.$('stSet').classList.contains('hide'));
+    await open(A, 'CPC');
+    A.run('tgbLists()');
+    ok('…on the brand the window was opened on', A.run('STS_B') === 'CPC', A.run('STS_B'));
+  }
+  {
+    // figures saved elsewhere that this window would not take: they stay, and stop nothing
+    const docs = { [SP]: Object.assign(clone(ONE), { fallbackBe: 160 }), [CPC]: Object.assign(clone(TWO), { fallbackTgt: 30, fallbackBe: 30 }) }, A = await person(docs);
+    await open(A);
+    ok('a break-even of 160 from Settings: shown, and nothing red about it', A.$('tgbBeSP').value === '160' && under(A, 'tgbBeSP') === '' && A.run('tgbTyped()') === false, under(A, 'tgbBeSP'));
+    A.$('tgbTacSP').value = '12';
+    await save(A);
+    same('…a target TACoS is saved beside it', [shut(A), docs[SP].fallbackTacos, docs[SP].fallbackBe], [true, 12, 160]);
+    await open(A);
+    A.$('tgbBeSP').value = '170';
+    await save(A);
+    ok('…but 170 typed here is not', !shut(A) && under(A, 'tgbBeSP') === 'Type a number from 1 to 150, or leave it empty.', under(A, 'tgbBeSP'));
+    A.run('tgbShut()');
+  }
+  {
+    // while a save is on its way
+    const docs = { [SP]: clone(ONE), [CPC]: clone(TWO) }, A = await person(docs);
+    await open(A);
+    A.$('tgbTacSP').value = '12';
+    const p = A.run('tgbSave()');
+    const during = [A.$('tgbIn').inert, A.$('tgbOk').disabled];
+    A.run('tgbShut()');
+    during.push(shut(A));
+    await p;
+    await settle(4);
+    same('while it saves the boxes are shut and Close waits; then they are open again', [during, shut(A), A.$('tgbIn').inert, docs[SP].fallbackTacos], [[true, true, false], true, false, 12]);
+    // before the shared targets are read
+    const B = boxes(app({ store: docs, files: MORE }));
+    B.run('renderSt = () => {}; atgRedraw = () => {}; staRedrawAds = () => {};');
+    B.run(`tgbOpen('SP')`);
+    const was = [B.$('tgbIn').inert, foot(B)];
+    await B.run('tgbSave()');
+    was.push(shut(B), foot(B));
+    await settle(8);
+    same('opened before the shared targets are read: shut and said, nothing can be saved; then drawn with them', [was, B.$('tgbIn').inert, B.$('tgbTacSP').value, foot(B)], [[true, 'Reading the saved targets…', false, 'The saved targets are still being read. Try again in a moment.'], false, '12', 'Shared with everyone who has this tab.']);
   }
   {
     let no = false;

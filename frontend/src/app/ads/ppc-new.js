@@ -1192,12 +1192,18 @@ const pxAcosHigh = (o, b) => !!o && o.spend >= PX_ACOS_HI.spend && atgIs(o.acos,
 // The brands in view, and the range they are judged by, in words. "over target", or "over 35%" while none has a target.
 const pxBrands = () => (PX.brand === 'ALL' ? adBrands() : [PX.brand]);
 const pxOverTxt = () => { const W = atgWords(pxBrands()); return W.set ? 'over target' : 'over ' + W.top; };
+// The same for TACoS: over the target TACoS of the product's own brand, the red ones of the table; a brand with none typed in: 30% or more, as before.
+function pxTacHigh(o, b) {
+  const g = ttgOf(b || o.brand);
+  return o.tacos != null && (g.set ? ttgHigh(o.tacos, g) : o.tacos >= 30);
+}
+const pxTacOver = () => (pxBrands().some(b => ttgOf(b).set) ? 'over target' : '30%+');
 // The spend above what the target allows.
 const pxOverSp = (o, b) => Math.max(0, o.spend - o.adSales * atgOf(b || o.brand).high / 100);
 const PX_FILTERS = {
   all:  ['All', () => true],
   get cut() { return ['SP ACoS ' + pxOverTxt(), pxAcosHigh]; },
-  tac:  ['SP TACoS 30%+', o => o.tacos != null && o.tacos >= 30],
+  get tac() { return ['SP TACoS ' + pxTacOver(), pxTacHigh]; },
   org:  ['Organic 70%+', o => o.op != null && o.op >= 70],
   fall: ['Falling 30%+', o => o.vp != null && o.vp <= -30],
   grow: ['Growing', o => o.vp != null && o.vp > 0],
@@ -2586,7 +2592,8 @@ function pxRender(focusSel) {
   const cmpI = pxCmp(ctx);
   const chips = '<span class="px-lbl">Quick filters</span>' + pxI('filters', 'Quick filters and Show', `<p>Each chip keeps only the rows that pass one test, judged on <b>${pxEsc(cmpI.d)}</b>; the small number is how many pass.</p><ul>`
     + `<li><b>SP ACoS ${pxOverTxt()}</b> — SP ad spend ÷ SP ad sales is above ${atgEach(pxBrands()) ? `the target ACoS in Lists &amp; settings (${atgEach(pxBrands())})` : atgWords(pxBrands()).top}, on at least $${PX_ACOS_HI.spend} of spend: the same rule as the Recommendation's “spending too much per sale”.</li>`
-    + '<li><b>TACoS 30%+</b> — ad spend is 30% or more of ALL sales.</li>'
+    + (pxTacOver() === '30%+' ? '<li><b>TACoS 30%+</b> — ad spend is 30% or more of ALL sales.</li>'
+      : `<li><b>TACoS over target</b> — ad spend ÷ ALL sales is above the brand’s target TACoS (${pxEsc(ttgEach(pxBrands().filter(b => ttgOf(b).set)))})${pxBrands().some(b => !ttgOf(b).set) ? `; ${pxEsc(pxBrands().filter(b => !ttgOf(b).set).map(adsBrandName).join(' and '))}, with none typed in: 30% or more` : ''}.</li>`)
     + '<li><b>Organic 70%+</b> — 70% or more of sales came without an ad click.</li>'
     + `<li><b>Falling 30%+</b> — sales at least 30% below ${cmpI.p ? '<b>' + pxEsc(cmpI.p) + '</b> (' + cmpI.rel + ')' : 'the days just before (none to compare with now: ' + cmpI.why + ')'}.</li>`
     + `<li><b>Growing</b> — sales above ${cmpI.p ? pxEsc(cmpI.p) : 'the days just before'}.</li></ul>`

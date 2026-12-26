@@ -807,6 +807,8 @@ function wTacBand(v, r) {
   const g = ttgOf(r.brand);
   return g.set ? (ttgHigh(v, g) ? 'gd-bad' : 'gd-good') : v <= 10 ? 'gd-good' : v <= g.top ? 'gd-warn' : 'gd-bad';
 }
+// A TACoS as this page writes it: a whole percent from 10% on, as before; with a tenth once its brand's target is typed in, which it is held to.
+const wTacPct = (v, r) => v.toFixed(v < 10 || ttgOf(r.brand).set ? 1 : 0) + '%';
 // The metric picker: key → title, how to format (money / pct / split), the value from a cell (get), an optional
 // sub-line (sub), a colour band (band) or week-on-week colouring (wow).
 const W_METRIC = {
@@ -814,7 +816,7 @@ const W_METRIC = {
    * was spent on, and reading it off a different metric view means holding two grids in your head. */
   sales:    { t: 'Total sales', money: 1, get: c => c.rev,
               sub: (c, r) => (c.spend != null && c.rev
-                ? { txt: 'TACoS ' + (c.spend / c.rev * 100).toFixed(c.spend / c.rev * 100 < 10 ? 1 : 0) + '%',
+                ? { txt: 'TACoS ' + wTacPct(c.spend / c.rev * 100, r),
                   cls: wTacBand(c.spend / c.rev * 100, r) }
                 : null) },
   spend:    { t: 'Ad spend', money: 1, get: c => c.spend },
@@ -827,7 +829,7 @@ const W_METRIC = {
   // A ratio needs BOTH sides. Showing 0% because the denominator is missing is worse than a dash:
   // it reads as "nothing was spent" when the truth is "we do not know yet".
   tacos:    { t: 'TACoS', pct: 1, get: c => (c.spend != null && c.rev ? c.spend / c.rev * 100 : null),
-              band: wTacBand },
+              band: wTacBand, txt: wTacPct },
   acos:     { t: 'ACoS', pct: 1, get: c => (c.spend != null && c.adSales ? c.spend / c.adSales * 100 : null),
               band: (v, r) => (atgIs(v, atgOf(r.brand)) === 'high' ? 'gd-bad' : 'gd-good') },     // its brand's target (ads/ads-numbers.js)
   cvr:      { t: 'CVR', pct: 1, get: c => (c.u != null && c.sessions ? c.u / c.sessions * 100 : null),
@@ -1058,7 +1060,7 @@ function renderWeekly() {
       }
       if (v == null) return '<td class="num"><span class="muted">—</span></td>';
       const cls = M.band ? ` class="gd ${M.band(v, r)}"` : '';
-      const main = M.band ? `<span${cls}>${fmt(v)}</span>` : fmt(v);
+      const main = M.band ? `<span${cls}>${M.txt ? M.txt(v, r) : fmt(v)}</span>` : fmt(v);
 
       /* Against the week BEFORE, for the metrics where no fixed threshold means anything. A session
        * count of 8,000 is neither good nor bad; 8,000 after 10,000 is. The FIRST column has nothing
@@ -1095,7 +1097,7 @@ function renderWeekly() {
     }
     const totTxt = M.split
       ? (tot == null ? '<span class="muted">—</span>' : `${Math.round(tot)}% / ${Math.round(100 - tot)}%`)
-      : fmt(tot);
+      : M.txt && tot != null ? M.txt(tot, r) : fmt(tot);
 
     // A row with no brand (an old saved row: nothing writes one any more) — tagged, so it is not taken for Ridhi or CPC.
     const unas = !r.brand ? ' <span class="w-unas" title="No brand: counted in All, in neither Ridhi nor CPC">Unassigned</span>' : '';
@@ -1135,7 +1137,7 @@ function renderWeeklyKpis(rows, weeks) {
   const acos = adSales ? Math.round(spend / adSales * 100) : null;
   // the target TACoS of the brands in view, weighted by the week's sales; none typed in: 20%, held against the rounded figure as before
   const goal = ttgBand([...new Set(rows.map(r => r.brand))].filter(b => b === 'SP' || b === 'CPC'), b => rows.reduce((t, r) => t + (r.brand === b ? (r.weeks[last] || {}).rev || 0 : 0), 0));
-  const tacHot = tacos != null && ttgHigh(goal.set ? spend / sales * 100 : tacos, goal);
+  const tacNow = goal.set && sales ? atgR(spend / sales * 100) : tacos, tacHot = tacos != null && ttgHigh(tacNow, goal);      // a typed one: to a tenth, shown and judged
   const cvr = sess ? (units / sess * 100) : null;
   const organicPct = sales ? Math.round((sales - adSales) / sales * 100) : null;
   // Last week's traffic, to say which WAY these moved. A rate on its own does not tell you whether
@@ -1171,7 +1173,7 @@ function renderWeeklyKpis(rows, weeks) {
         <div class="sub" style="color:${done && delta != null && delta < 0 ? 'var(--bad-ink)' : 'inherit'}">${
           !done ? running : delta == null ? '— vs week before' : (delta > 0 ? '+' : '') + delta + '% vs week before'}</div>
         <div class="sub" title="Ad spend ÷ TOTAL sales — what all of the sales cost in advertising.${goal.set ? ` The target: ${goal.top}% or under.` : ''}">TACoS <b style="color:${
-          tacHot ? 'var(--bad-ink)' : 'inherit'}">${tacos == null ? '—' : tacos + '%'}</b></div>
+          tacHot ? 'var(--bad-ink)' : 'inherit'}">${tacos == null ? '—' : (goal.set ? tacNow.toFixed(1) : tacos) + '%'}</b></div>
       </div>
       <div class="metric">
         <div class="v" style="font-size:15px">${money(spend)}</div><div class="l">Ad spend${sc}</div>

@@ -130,10 +130,10 @@ console.log('== 2. the grid and the target band ==');
   ok('…with its label inside, at the top left', /<text class="ck-band-t ck-band-good" x="58\.0" y="37\.0">Target 25–35%<\/text>/.test(b), b);
   ok('…nothing for an empty or upside-down range', pkBand({ lo: 5, hi: 5 }, y, 0, 10, 'x') === '' && pkBand(null, y, 0, 10, 'x') === '');
   const plot = cut(CHARTS.replace(/\n {2}/g, '\n'), 'plot').replace(/^\s*\/\/.*$/gm, '');   // its code, not its comments
-  ok('ACoS & TACoS: the good ACoS range of the brands in view (atgBand, their target ACoS) and their TACoS goal (ttgDays, their target TACoS; 20% until one is typed in) are bands, labelled "Good 12 to 16%" and "TACoS goal under 20%"',
+  ok('ACoS & TACoS: the good ACoS range of the brands in view (atgBand, their target ACoS) and their TACoS goal (ttgPer, their target TACoS; 20% until one is typed in) are bands, labelled "Good 12 to 16%" and "TACoS goal under 20%"',
     /bands: \(band \? \[\{ lo: band\.low, hi: band\.high, t: `Good \$\{atgTxt\(band\)\}`, cls: 'ck-band-good' \}\] : \[\]\)\.concat\(\[\s*\{ lo: 0, hi: goal, t: `TACoS goal under \$\{goal\}%`, cls: 'ck-band-tacos' \}\]\)/.test(plot), plot.slice(-900));
   ok('…in place of the red dashed "Over 35% · high ACoS" line (and the other dashed lines): no refs on that chart', !/refs:/.test(plot) && !/high ACoS/.test(plot) && !/adx-be/.test(plot));
-  ok('…and the legend names the two bands', /Good ACoS \$\{atgTxt\(pctBand\)\}/.test(CHARTS) && /TACoS goal under \$\{goalOfChart\(pctKeys\)\.top\}%/.test(CHARTS) && !/\$\{BAND\.high\}% high<\/span>/.test(CHARTS));
+  ok('…and the legend names the two bands', /Good ACoS \$\{atgTxt\(pctBand\)\}/.test(CHARTS) && /TACoS goal under \$\{pct\.goal\.top\}%/.test(CHARTS) && !/\$\{BAND\.high\}% high<\/span>/.test(CHARTS));
   ok('…a gap still breaks the line (a null starts a new run, never a zero)', /if \(v == null\) \{\s*if \(run\.length\) runs\.push\(run\);\s*run = \[\];\s*\} else run\.push/.test(CHARTS));
   ok('every chart on these pages draws the same faint grid (class ck-gl)', [CHARTS, PPCN, PLC, SRC('sales/live-yoy.js')].every(s => /ck-gl/.test(s)));
   const css = fs.readFileSync(path.join(ROOT, 'src', 'styles.css'), 'utf8');

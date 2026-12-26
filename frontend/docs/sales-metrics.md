@@ -701,7 +701,8 @@ Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can
    Organic / Profit & Margin All = every row, including rows with no brand (fixture: Both $55 ad spend vs Ridhi 30 + CPC 20).
 10. **TACoS has five definitions and three colour bands** (see its rule) — e.g. the PPC & Organic card uses Sponsored Products ÷
     workbook sales, the Overview uses all ad types ÷ Seller Central sales, so the same week need not show the same TACoS. Bands:
-    PPC & Organic good ≤ 10 / warn ≤ 20; Product Performance green ≤ 15 / red ≥ 30; Dashboard and Overview red > 20.
+    PPC & Organic good ≤ 10 / warn ≤ 20; Product Performance green ≤ 15 / red ≥ 30; Dashboard and Overview red > 20. Since
+    26 Dec 2026 these hold on the Advertising pages only for a brand with no target TACoS typed in; with one, all three go by it.
 11. **CVR is two different numbers under one name** — units ÷ sessions (PPC & Organic) vs ad orders ÷ clicks (Overview,
     Placement, Search terms). Fixture: 10 units / 200 sessions = 5 %; 30 ad orders / 400 clicks = 7.5 %.
 12. **Profit & Margin overstates a partly-costed parent's profit.** The parent keeps ALL its children's sales and ad spend but

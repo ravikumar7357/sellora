@@ -5468,7 +5468,7 @@ async function staLockSet(on) {
 /* ================= LISTS & SETTINGS ================= */
 let STS_B = 'SP';
 // brand: the brand to open on ('SP' / 'CPC'; else the one picked on this page); focus 'tgt': scrolled to the target ACoS
-// field and focused (the no-target warning's "Set a target ACoS", here, on N-Gram and on Placement).
+// field and focused. (The no-target warnings and "Change" open the Targets box since 26 Dec 2026: tgbOpen, ads/targets-box.js.)
 function staSetOpen(brand, focus) {
   STS_FROM = document.activeElement;
   STS_B = brand === 'SP' || brand === 'CPC' ? brand : $('stBrand').value === 'CPC' ? 'CPC' : 'SP';
@@ -5563,15 +5563,15 @@ document.addEventListener('click', e => {
 });
 // The target ACoS choices (UI review, 21 Dec 2026: a typed-in number was hard to get right, so a pick of 14 / 16 / 18 / 20 %).
 // Blank stays the first choice (from break-even); a target saved earlier that is not one of them stays offered, so a save
-// never drops it.
+// never drops it. blank: the first choice in other, shorter words (the Targets box, ads/targets-box.js, whose columns are narrow and say the rest underneath).
 const STA_TGT_CHOICES = [14, 16, 18, 20];
-function staTgtOpts(cur) {
+function staTgtOpts(cur, blank) {
   const v = Number(cur) > 0 ? Number(cur) : null;
   const list = STA_TGT_CHOICES.slice();
   if (v != null && !list.includes(v)) list.push(v);
   list.sort((a, b) => a - b);
-  return `<option value=""${v == null ? ' selected' : ''}>Blank: from break-even</option>`
-    + list.map(n => `<option value="${n}"${n === v ? ' selected' : ''}>${n}%${STA_TGT_CHOICES.includes(n) ? '' : ' (saved earlier)'}</option>`).join('');
+  return `<option value=""${v == null ? ' selected' : ''}>${blank || 'Blank: from break-even'}</option>`
+    + list.map(n => `<option value="${n}"${n === v ? ' selected' : ''}>${n}%${blank || STA_TGT_CHOICES.includes(n) ? '' : ' (saved earlier)'}</option>`).join('');
 }
 function staSetDraw() {
   const b = STS_B, D = STS_DRAFT[b], S = D ? Object.assign({}, staSet(b), D.now) : staSet(b);
@@ -5757,7 +5757,7 @@ staBarWire({ pg: 'st', win: 'stWin', pf: 'stPf', chips: 'stChips', note: 'stWinN
   else return false;
   return true;
 } });
-// ("Set a target ACoS" buttons anywhere: the one data-settgt handler, with staSetBack.)
+// ("Set a target ACoS" buttons anywhere: the one data-settgt handler, which opens the Targets box, ads/targets-box.js.)
 $('stMsg').addEventListener('click', e => { if (e.target.closest('[data-staretry]')) ensureSt(); });
 // "Try again" after a load that failed every try.
 $('stTable').addEventListener('click', e => { if (e.target.closest('[data-staretry]')) ensureSt(); });

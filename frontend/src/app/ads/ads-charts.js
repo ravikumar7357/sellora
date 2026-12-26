@@ -30,9 +30,9 @@ const ADSX = (() => {
   // allows. No unit cost is read here (24 Dec 2026): "left after ads" and the products' own break-even, which only a cost can give, are gone.
   // A figure over the brands in view from one day to another: their ranges, weighted by the ad sales of those days.
   const bandIn = (from, to) => atgBand(brandsInView(), b => trendSum([b], from, to).adSales);
-  // The TACoS goal of the brands in view over some days: each brand's own target TACoS, weighted by their sales (ttgDays, ads/ads-numbers.js); 20% until
-  // one is typed in. The TACoS box is red above it, and the ACoS & TACoS chart marks it.
-  const goalIn = (from, to) => ttgDays(brandsInView(), from, to);
+  // The TACoS goal of the brands in view over some periods, those that have ad figures: each brand's own target TACoS, weighted by their sales (ttgPer,
+  // ads/ads-numbers.js); 20% until one is typed in. The TACoS box is red above it, and the ACoS & TACoS chart marks it.
+  const goalOver = (covered, cut) => ttgPer(brandsInView(), covered, cut);
   // A chart narrower than this is hidden or still being laid out (a side panel opening, the window resizing): it waits for
   // the ResizeObserver rather than drawing with a negative plot width.
   const MIN_W = 160;
@@ -370,7 +370,7 @@ const ADSX = (() => {
         ? `<span class="adx-chip adx-chip-soft" title="${adds} still reads ${LATE[b.k]} as they arrive">not final</span>`
         : `<span class="adx-chip" title="${adds} still grows (and ACoS still falls)">still coming in</span>`}</div>`;
       const band = b.k === 'acos' && atgReady() ? bandIn(keys[0], tKeyEnd(keys[keys.length - 1])) : null;
-      const goal = b.k === 'tacos' ? goalIn(keys[0], tKeyEnd(keys[keys.length - 1])) : null, tip = b.tip + (goal ? goalTip(goal) : '');
+      const goal = b.k === 'tacos' ? goalOver(covered, tRange()) : null, tip = b.tip + (goal ? goalTip(goal) : '');
       const hot = v != null && (band ? atgIs(v, band) === 'high' : !!goal && ttgHigh(v, goal));
       // ACoS stands on its own line, with the good range marked, in place of the little line of its days (the plan's step 9)
       const line = pts.map(k => [k, r.get(agg[k])]).filter(x => x[1] != null);
@@ -738,7 +738,7 @@ const ADSX = (() => {
         done[k] = isDone(k);
       });
       return { g: st.g, keys, agg: s.agg, adKnown: s.adKnown, covered, total: sum(keys), adTot: sum(covered), lab, short, done, part,
-        off: st.off || {}, rg };
+        goal: goalOver(covered, rg), off: st.off || {}, rg };
     });
   }
   // A chart's own controls: the period, then how much of it.
@@ -763,16 +763,15 @@ const ADSX = (() => {
 
   // The good range over a chart's periods.
   const bandOfChart = keys => (keys.length ? bandIn(keys[0], tKeyEnd(keys[keys.length - 1])) : bandIn('', ''));
-  const goalOfChart = keys => (keys.length ? goalIn(keys[0], tKeyEnd(keys[keys.length - 1])) : goalIn('', ''));
   // The two line charts' cards, then each one's plot.
   function drawCharts() {
     if (adsLeft('trends')) return;
     chFollow();
     const el = $('tCharts');
-    const pctKeys = seriesOf(CH.pct).keys, pctBand = atgReady() ? bandOfChart(pctKeys) : null;
+    const pct = seriesOf(CH.pct), pctBand = atgReady() ? bandOfChart(pct.keys) : null;
     const pctKey = legendBtn('pct', 'acos', 'ACoS') + legendBtn('pct', 'tacos', 'TACoS')
       + (pctBand ? `<span><i class="ck-band-key ck-band-good"></i>Good ACoS ${atgTxt(pctBand)}</span>` : '')
-      + `<span><i class="ck-band-key ck-band-tacos"></i>TACoS goal under ${goalOfChart(pctKeys).top}%</span>`;
+      + `<span><i class="ck-band-key ck-band-tacos"></i>TACoS goal under ${pct.goal.top}%</span>`;
     el.innerHTML = `<div class="card adx-chart">${chartHead('money', 'Spend &amp; ad sales', legendBtn('money', 'spend', 'Ad spend') + legendBtn('money', 'adsales', 'Ad sales'))}`
       + `<div class="adx-plot" id="${PLOT.money}"></div></div>`
       + `<div class="card adx-chart">${chartHead('pct', 'ACoS &amp; TACoS', pctKey)}<div class="adx-plot" id="${PLOT.pct}"></div></div>`;
@@ -825,7 +824,7 @@ const ADSX = (() => {
       return;
     }
     if (sub) sub.textContent = `${many} · ${whole}`;
-    const band = atgReady() ? bandOfChart(a.keys) : null, goal = goalOfChart(a.keys).top;
+    const band = atgReady() ? bandOfChart(a.keys) : null, goal = a.goal.top;
     lineChart(el, keys, on([
       { c: 'acos', t: 'ACoS', v: vals('acos') },
       { c: 'tacos', t: 'TACoS', v: vals('tacos') }]),

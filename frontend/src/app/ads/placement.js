@@ -975,7 +975,7 @@ function renderTrends() {
   const kpi = (label, val, colour) =>
     `<div class="metric"><div class="v" style="font-size:15px${colour ? ';color:' + colour : ''}">${val}</div><div class="l">${label}</div></div>`;
   const tac = adAny && adTot[T_I.sales] ? adTot[T_I.spend] / adTot[T_I.sales] * 100 : null;
-  const tacHot = tac != null && ttgHigh(tac, ttgDays($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value], keys[0], tKeyEnd(keys[keys.length - 1])));
+  const tacHot = tac != null && ttgHigh(tac, ttgPer(tInView(), covered, tRange()));
   const aco = adAny && adTot[T_I.adSales] ? adTot[T_I.spend] / adTot[T_I.adSales] * 100 : null;
   const ctr = adAny && adTot[T_I.impr] ? adTot[T_I.clicks] / adTot[T_I.impr] * 100 : null;
   const money = v => (v == null ? '—' : '$' + Math.round(v).toLocaleString('en-US'));

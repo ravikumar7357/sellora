@@ -28,7 +28,7 @@ const IDS = ['tgbTgtSP', 'tgbTgtCPC', 'tgbBeSP', 'tgbBeCPC', 'tgbTacSP', 'tgbTac
 let H = null;
 (async () => {
   H = await start();
-  const { ev, Hm, until, click, key, size, theme, open, send, shot, MODE, errs } = H;
+  const { ev, until, click, key, size, theme, open, send, shot, MODE, errs } = H;
   const go = async store => { MODE.store = Object.assign({}, LISTS, store || {}); await H.fresh(); await send('Page.navigate', { url: H.BASE + '/#trends' }); await H.signedIn(); };
   const line = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e && e.getClientRects().length ? e.innerText.replace(/\\s+/g, ' ').trim() : ''; })()`);
   const says = (sel, re, ms) => until(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.getClientRects().length > 0 && ${re}.test(e.innerText.replace(/\\s+/g, ' ')); })()`, ms || 25000, `${sel} to say ${re}`).then(() => true, () => false);
@@ -87,7 +87,7 @@ let H = null;
     ok('it starts on Ridhi\'s target', await at() === 'tgbTgtSP', await at());
     const way = [];
     for (let i = 0; i < 12; i++) { await press('Tab', 9); way.push(await at()); }
-    ok('Tab goes through the six boxes line by line, and round inside the window', way.slice(0, 5).join() === 'tgbTgtCPC,tgbBeSP,tgbBeCPC,tgbTacSP,tgbTacCPC' && way.includes('tgbMore') && way.includes('tgbOk') && way.includes('tgbX') && way.every(Boolean), way);
+    ok('Tab goes through the six boxes line by line, and round inside the window', way.slice(0, 5).join() === 'tgbTgtCPC,tgbBeSP,tgbBeCPC,tgbTacSP,tgbTacCPC' && way.includes('tgbHow') && way.includes('tgbMore') && way.includes('tgbOk') && way.includes('tgbX') && way.every(Boolean), way);
     await key('Escape');
     await until(isShut, 8000, 'Escape');
     ok('Escape shuts it, and the keyboard is on Change again', await ev(`document.activeElement === document.querySelector('#tTgt .atg-set')`), await at());

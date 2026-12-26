@@ -1458,6 +1458,8 @@
       menu.appendChild(b);
       more.appendChild(pop);
     }
+    // last in the menu, whichever came first: the tables' "Rows" item (core/grid.js) joins it when a table is drawn, before this one or after it (26 Dec 2026)
+    else if (menu.lastElementChild !== b && !b.contains(document.activeElement)) menu.appendChild(b);
     const box = q(':scope > .sx-copy', pop);
     const notes = admin ? qa(DEV_NOTES, pane).filter(el => !el.closest('.sx-copy, .sx-drawer') && words(el)) : [];
     const demo = admin && DEMO_BTN[t] ? q(DEMO_BTN[t], pane) : null;
