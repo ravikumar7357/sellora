@@ -272,8 +272,8 @@ function ppchChange(x) {
   else if ((x.kind === 'neg' && x.neg) || x.kind === 'launch') to = x.what || '';
   return { from, to, text: x.what || (from ? from + ' → ' + to : to) };
 }
-const ppchStatusWord = x => (x.status === 'done' && x.said ? 'Done by hand' : { review: 'Waiting', approved: 'Approved', failed: 'Apply failed', applying: 'Applying', done: 'Seen at Amazon',
-  applied: 'Applied', undone: 'Undone', removed: 'Removed' }[x.status] || (x.status === 'exported' ? (staNotSeen(x) ? 'Not seen at Amazon' : x.hand ? 'Done by hand' : 'In bulk file') : x.status || ''));
+const ppchStatusWord = x => ({ review: 'Waiting', approved: 'Approved', failed: 'Apply failed', applying: 'Applying', done: 'Seen at Amazon',
+  applied: 'Applied', undone: 'Undone', removed: 'Removed' }[x.status] || (x.status === 'exported' ? (staNotSeen(x) ? 'Not seen at Amazon' : 'In bulk file') : x.status || ''));
 const ppchChip = x => (x.status === 'applying' ? staBadge('Applying', 'info') : staRlChip(x));
 // One change as the page uses it: the item, its steps, the first and last step, and the text the filter looks in.
 function ppchModel(x) {
@@ -437,8 +437,9 @@ function ppchDataLine(n) {
     const p = ppchPerson();
     parts.push(`Changes from here are made as ${p ? `<b>${staEsc(p)}</b>` : '<span class="sta-bad">nobody yet</span>'} · <button type="button" class="sta-linkbtn" data-ppchname="person">${p ? 'Change' : 'Set the name'}</button>`);
   }
+  parts.push('What somebody ticked as done by hand, on Today or in the review list, is here too.');
   parts.push('Sellora records the login and device for every change made here.');
-  parts.push('<span class="sta-dash">Changes made in the Amazon Ads console are here only when someone marks them as done on Today or in the review list.</span>');
+  parts.push('<span class="sta-dash">Changes made in the Amazon Ads console are not in this record.</span>');
   $('ppchMsg').innerHTML = parts.map(p => `<span>${p}</span>`).join('');
 }
 // The summary strip, in Search Term Analysis's cells.
@@ -446,7 +447,7 @@ function ppchSummary(S) {
   const cell = (k, v, tip, sub) => `<div${tip ? ` title="${staEsc(tip)}"` : ''}><small>${k}</small><b>${v}</b>${sub ? `<em class="sta-sumsub">${sub}</em>` : ''}</div>`;
   if (!S) { $('ppchSum').innerHTML = ['Changes', 'Reached Amazon', 'Waiting', 'Undone / removed', 'Most active'].map(k => cell(k, '—')).join(''); return; }
   $('ppchSum').innerHTML = cell('Changes', staInt(S.n), 'Changes made from Sellora in this range, after the filters', `${staInt(S.steps)} step${S.steps === 1 ? '' : 's'}`)
-    + cell('Reached Amazon', staInt(S.reached), 'Seen in Amazon\'s own record, applied from Sellora, marked as done by hand before that record was read, or undone after that', S.n ? `${Math.round(S.reached / S.n * 100)}% of the changes` : 'none yet')
+    + cell('Reached Amazon', staInt(S.reached), 'Seen in Amazon\'s own record, applied from Sellora, or undone after that', S.n ? `${Math.round(S.reached / S.n * 100)}% of the changes` : 'none yet')
     + cell('Waiting', staInt(S.waiting), 'Not at Amazon yet: waiting, approved, in a bulk file, being applied, or an apply that failed', `${staInt(S.approved)} approved · ${staInt(S.exported)} in a bulk file${S.hand ? ` · ${staInt(S.hand)} done by hand` : ''}`)
     + cell('Undone / removed', staInt(S.undone + S.removed), '', `${staInt(S.undone)} undone · ${staInt(S.removed)} removed`)
     + cell('Most active', S.top ? staEsc(S.top.name) : '—', 'The person with the most steps in these changes', S.top ? `${staInt(S.top.n)} step${S.top.n === 1 ? '' : 's'}` : '');
