@@ -297,8 +297,8 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     ok('"Undo this file": the campaign on again, the old bid, the new campaign paused', F.tag === 'UNDO' && F.rows.length === 3 && row(cp.cid).State === 'enabled' && row(cp.cid).Entity === 'Campaign' && row(bid.cid).Bid === bid.stock.bid.from && row(bid.cid)['Keyword ID'] === bid.stock.bid.id
       && row('CP99').State === 'paused' && row('CP99').Operation === 'Update', F);
     same('…and they say so', st(), 'undone,undone,undone');
-    same('a campaign turned on is paused again, a product ad still cannot go in a file, a bid with no old one on record is left out', W.J(`[{ act: 'enable-cp' }, { act: 'pause-ad' }, { act: 'bid', bid: { to: 1, id: 'k' } }].map(s => igUndoRow({ kind: 'stock', brand: 'SP', cid: 'CP1', stock: s }, staEnt('SP'))).map(u => u.row ? u.row.State : /Ad ID/.test(u.skip) ? 'no Ad ID' : u.skip)`),
-      ['paused', 'no Ad ID', 'the old bid is not on record']);
+    same('a campaign turned on is paused again, a product ad still cannot go in a file, a bid with no old one on record is left out', W.J(`[{ act: 'enable-cp' }, { act: 'pause-ad' }, { act: 'bid', bid: { to: 1, id: 'k' } }].map(s => staUndoRow({ kind: 'stock', brand: 'SP', cid: 'CP1', stock: s })).map(u => u.row ? u.row.State : /Ad ID|no undo/.test(u.skip) ? 'no' : u.skip)`),
+      ['paused', 'no', 'the old bid is not on record']);
     // Download again, days later: a new campaign cannot start on a past day
     W.run(`FILES = []; ST_RL.items.find(x => x.batch === '${batch}' && x.stock.create).bulkRows[0]['Start Date'] = '20200101';`);
     await W.run(`staRedownload('${batch}')`);
