@@ -3008,7 +3008,7 @@ function staNextCell(r, sub) {
   return staNextCell1(r).replace(/<\/td>$/, () => (sub ? '' : staBuild(r)) + staMarkBtns(r) + '</td>');
 }
 function staNextCell1(r) {
-  if (r.status === 'In review') return '<td class="sta-next"><span class="sta-inrl">In the review list</span></td>';
+  if (r.status === 'In review') return `<td class="sta-next"><span class="sta-inrl">${(r.rl || r.rlPath || {}).hand ? 'Done by hand' : 'In the review list'}</span></td>`;
   if (r.status === 'Negated') return `<td class="sta-next"><span class="sta-hold">Hold · ${staEsc(r.negated)}</span></td>`;
   const n = r.next;
   const g = r.type === 'target' ? r : r.tr;
@@ -4005,6 +4005,9 @@ function staLastChange(pathKey) {
 // Is an item matching f still open (waiting, approved, or out in a file and not seen at Amazon yet)?
 const STA_OPEN_ST = ['review', 'approved', 'exported', 'applying'];
 const staRlOpenFor = f => ST_RL.items.some(x => STA_OPEN_ST.includes(x.status) && f(x));
+// … and why no second one is made then ('' when none is open).
+const staRlWhy = x => (x && x.hand ? 'done by hand, waiting for Amazon\'s record' : 'already in the review list');
+const staRlOpenWhy = f => { const x = ST_RL.items.find(y => STA_OPEN_ST.includes(y.status) && f(y)); return x ? staRlWhy(x) : ''; };
 function staClose() {
   $('stDlg').classList.add('hide');
   STD = null;
@@ -4094,6 +4097,7 @@ async function staDlgOk() {
  *     neg: { type, level }, bid: { from, to, dir, base }, dest: { ag, cid, cn, agn }, newBid, what, why, ev,
  *     status: review → approved → exported → done (or removed), by, at, approvedBy, exportedAt }
  *     (draft: a launch the Campaign builder keeps for the team, on none of this list's tabs: ads/launched.js)
+ *     (hand: 1, someone made it in Amazon and ticked it here: DONE BY HAND, below)
  * Firestore adsActions/{id}; in this browser (localStorage) while its rule is not deployed. */
 // view: the page whose items show ('all', or a key of STA_RL_PAGES); tabs: each view's own tab; q: the search; go: a row to mark.
 let ST_RL = { items: [], where: '', stamp: 0, err: '', tab: 'open', sel: new Set(), preview: false, view: 'all', tabs: {}, q: '', go: '' };
@@ -4192,7 +4196,7 @@ async function staRlSaveMany(items) {
 async function staRlMove(x, from, patch, extra) {
   const fromTxt = s => ({ review: 'waiting', approved: 'approved', exported: 'downloaded', done: 'done', removed: 'removed', applied: 'applied' }[s] || s);
   // Only "seen at Amazon" is Amazon's own record; every other step names a person (asked once on a shared login).
-  if (patch.status !== 'done') { try { await ppchNeedPerson(); } catch (e) { return String(e.message || e); } }
+  if (patch.status !== 'done' && !(extra && PPCH_SYS.has(extra.act))) { try { await ppchNeedPerson(); } catch (e) { return String(e.message || e); } }
   if (ST_RL.where !== 'fs') {
     if (!from.includes(x.status)) return `it is ${fromTxt(x.status)} now`;
     const ev = ppchMoveEvent(x.status, patch, extra);
@@ -4347,6 +4351,7 @@ function staKindName(x) {
 // not this page's own (the Today page, ads/today.js).
 function staQuick(r, M0) {
   const M = M0 || staModel();
+  let open = '';
   if (r.type === 'word') {
     if (!r.act) return { skip: 'no change' };
     const it = staWordItems(r, r.cps.filter(c => c.c == null || c.c > 0));   // never a campaign with no click
@@ -4363,13 +4368,13 @@ function staQuick(r, M0) {
     if (!r.asin && (r.term.trim().split(/\s+/).length > 10 || r.term.length > 80)) return { skip: 'too long' };
     if (staNegAtAmazon(r.brand, level === 'cp' ? 'cp|' + r.cid : 'ag|' + r.ag, r.term, r.asin ? 'na' : 'nx')) return { skip: 'already negated' };
     if (staDayCount(r.brand) >= STA.DAY_MAX) return { skip: 'day\'s limit reached' };
-    if (staRlOpenFor(x => x.kind === 'neg' && x.key === r.key)) return { skip: 'already in the review list' };
+    if ((open = staRlOpenWhy(x => x.kind === 'neg' && x.key === r.key))) return { skip: open };
     return { items: [staNegItem(r, type, level)] };
   }
   // The same checks as the dialogs (19 Nov audit: tick-all skipped them): duplicates, the wait after a change, a known bid.
   const g = r.type === 'target' ? r : r.tr;
   if ((n === 'reduce' || n === 'raise') && g && g.sugBid) {
-    if (staRlOpenFor(x => x.pathKey === g.pathKey && (x.kind === 'bid' || x.kind === 'pause'))) return { skip: 'already in the review list' };
+    if ((open = staRlOpenWhy(x => x.pathKey === g.pathKey && (x.kind === 'bid' || x.kind === 'pause')))) return { skip: open };
     if (!(g.ent && g.ent.bid > 0)) return { skip: 'current bid not read from Amazon yet (open it to type the bid)' };
     const last = staLastChange(g.pathKey);
     if (last && Date.now() - last < STA.COOLDOWN * 86400000) return { skip: `bid changed ${staDay(last)}, wait ${STA.COOLDOWN} days` };
@@ -4377,13 +4382,13 @@ function staQuick(r, M0) {
   }
   if (n === 'pause') {
     if (r.noPause) return { skip: r.noPause };
-    if (staRlOpenFor(x => x.pathKey === r.pathKey && (x.kind === 'bid' || x.kind === 'pause'))) return { skip: 'already in the review list' };
+    if ((open = staRlOpenWhy(x => x.pathKey === r.pathKey && (x.kind === 'bid' || x.kind === 'pause')))) return { skip: open };
     return { items: [staItem(r, 'pause', { what: 'Pause', why: r.type === 'target' ? `0 orders in ${staInt(r.c)} clicks · ${staMoney(r.sp)} spent` : 'Duplicate exact keyword' })] };
   }
   if (n === 'exact' || n === 'asinT') {
     const c = staDestinations(r, n === 'asinT')[0];
     if (!c) return { skip: (n === 'exact' && staDestWhy(r)) || 'no ad group to add it to' };
-    if (staRlOpenFor(x => (x.kind === 'exact' || x.kind === 'asinT') && x.key === r.key)) return { skip: 'already in the review list' };
+    if ((open = staRlOpenWhy(x => (x.kind === 'exact' || x.kind === 'asinT') && x.key === r.key))) return { skip: open };
     if (!r.asin && (r.term.trim().split(/\s+/).length > STA.KW.words || r.term.length > STA.KW.chars)) return { skip: 'too long for a keyword' };
     return { items: [staExactItem(r, n, c, r.sugBid)] };
   }
@@ -4405,6 +4410,12 @@ async function staRlSeen() {
     if (x.status !== 'exported') return;
     const E = staEnt(x.brand);
     if (!E) return;
+    if (x.hand) {
+      const p = staHandSeen(x, E);
+      if (p) jobs.push(staRlMove(x, ['exported'], Object.assign({ status: 'done', doneAt: Date.now() }, p)));
+      else if (staHandOver(x)) jobs.push(staRlMove(x, ['exported'], { status: 'removed', removedAt: Date.now(), removedBy: '', note: `Marked as done by hand, not in Amazon's record after ${STA_HAND_DAYS} days` }, { act: 'not-seen' }));
+      return;
+    }
     let seen = false;
     if (x.kind === 'neg') {
       const where = x.neg.level === 'cp' ? 'cp|' + x.cid : 'ag|' + x.ag;
@@ -4421,9 +4432,93 @@ async function staRlSeen() {
     // new campaigns: once Amazon's record holds each of them, by name
     else if (x.kind === 'launch') seen = lnfSeen(x, E);
     else if (x.kind === 'stock' && (x.stock || {}).create) seen = lnfByName(E).has(staLow(x.stock.create.name));
+    else if (x.kind === 'stock' && /-cp$/.test((x.stock || {}).act)) seen = staCpSeen(x, E);      // (a campaign paused or switched on: it stayed "not seen" until 26 Dec 2026)
     if (seen) jobs.push(staRlMove(x, ['exported'], Object.assign({ status: 'done', doneAt: Date.now() }, x.kind === 'launch' ? { cids: lnfIds(x, E) } : {})));
   });
   await Promise.all(jobs);
+}
+
+/* DONE BY HAND (26 Dec 2026, step 2 of the plan "Sellora Advertising: final plan"): a change that somebody made in Amazon and ticked in Sellora (Today's Done, or the review
+ * list). It is a review item like any other, only it starts where a downloaded one is: on its way, so no page suggests it again, looked for in Amazon's record, and compared 14 days
+ * before and after once it is there (results-calc.js). What differs:
+ *   hand: 1 · exportedAt: when it was made (now, or noon of the day picked) · batch: 'h…', the ticks of one press together, as a file's
+ *   any new value counts: a bid lowered to another price than Sellora's is that change, and the price that Amazon shows is the one kept (staHandSeen)
+ *   said: 1  made on a day that Amazon's record was read after. A bid or placement there is the new one already, so nothing later can show it: it is done at once, with the value the
+ *            record shows, on that person's word (the page says so). Whatever else the record would show and doesn't waits as usual.
+ *   not in the record STA_HAND_DAYS days after: off again, by itself, so the suggestion is back (staHandOver).
+ * Main functions: staHandMake, staHandSeen, staHandOver, staHandUndo. */
+const STA_HAND_DAYS = 7;
+const STA_HAND_KINDS = ['neg', 'bid', 'pause', 'exact', 'asinT', 'plc', 'stock'];
+// When a time the backend wrote was, in ms ('2026-12-26 06:10' of India, or a full time); 0 when not known.
+const staReadMs = s => staStamp(s) || Date.parse(s || '') || 0;
+// The product ads of the advertised-products report behind a change (campaign, ad group and SKU).
+const staHandAds = x => ((pkAgPack(x.brand) || {}).rows || []).filter(r => String(r.ag) === String(x.ag) && (x.stock.sku ? r.sku === x.stock.sku : String(r.a || '').toUpperCase() === String(x.stock.asin).toUpperCase()));
+// The record a change is looked for in, and when it was read.
+const staHandRead = x => staReadMs(/-ad$/.test((x.stock || {}).act) ? (pkAgPack(x.brand) || {}).stAt || ST.at : (staEnt(x.brand) || {}).at);
+const staCpSeen = (x, E) => { const c = E.cp[x.cid]; return !!c && /ENABLED/i.test(c[1] || '') === (x.stock.act === 'enable-cp'); };
+const staPlcNow = x => { const c = ((staEnt(x.brand) || {}).cp || {})[x.cid]; return c ? Number(c[x.plc.ix]) || 0 : null; };
+/** Is a change made by hand in Amazon's record? null: not yet; else what to keep with it: {} as it was ticked, or the value that Amazon shows. */
+function staHandSeen(x, E) {
+  const moved = (from, now, up) => now != null && from != null && (up ? now > from + 0.004 : now < from - 0.004);
+  if (x.kind === 'bid' && x.bid) {
+    const hit = staEntOf(x.brand, x.ag, x.kw, x.mt), now = hit && hit.bid > 0 ? hit.bid : null;
+    if (!moved(x.bid.from, now, x.bid.dir === 'up')) return null;
+    return Math.abs(now - x.bid.to) < 0.005 ? {} : { bid: Object.assign({}, x.bid, { to: now }), what: `${staMoney(x.bid.from)} → ${staMoney(now)}` };
+  }
+  if (x.kind === 'plc' && x.plc) {
+    const now = staPlcNow(x);
+    if (!moved(x.plc.from, now, x.plc.to > x.plc.from)) return null;
+    return now === Number(x.plc.to) ? {} : { plc: Object.assign({}, x.plc, { to: now }), what: `${x.plc.name} ${plxPct(x.plc.from)} → ${plxPct(now)}` };
+  }
+  if (x.kind === 'pause') { const hit = staEntOf(x.brand, x.ag, x.kw, x.mt); return hit && !/ENABLED/i.test(hit.st || 'ENABLED') ? {} : null; }
+  if (x.kind === 'neg' && x.neg) {
+    // for the whole campaign or for its ad group: either way the search is blocked there
+    const k = x.neg.type === 'na' ? 'na' : x.neg.type === 'negativePhrase' ? 'np' : 'nx';
+    return [x.cid ? 'cp|' + x.cid : '', x.ag ? 'ag|' + x.ag : ''].some(w => w && staNegAtAmazon(x.brand, w, x.term, k) === true) ? {} : null;
+  }
+  if (x.kind === 'exact' || x.kind === 'asinT') {
+    const kw = x.kind === 'exact', all = kw ? E.kw : E.tg, tail = kw ? '|' + staLow(x.term) + '|exact' : '|asin="' + staLow(x.term) + '"';
+    if (all.has((x.dest || {}).ag + tail)) return {};
+    // added in another ad group than the one Sellora proposed: one made since
+    for (const [k, v] of all) {
+      if (k.endsWith(tail) && k.length === String(v.ag).length + tail.length && v.made >= x.exportedAt - 86400000) {
+        const cn = (E.cp[v.cid] || [])[0] || '', agn = (E.ag[v.ag] || [])[1] || '';
+        return { dest: { ag: v.ag, cid: v.cid, cn, agn }, what: `New ${kw ? 'exact keyword' : 'ASIN target'}${v.bid > 0 ? ' at ' + staMoney(v.bid) : ''} in ${agn || cn || v.ag}` };
+      }
+    }
+    return null;
+  }
+  const act = (x.stock || {}).act || '';
+  if (/-cp$/.test(act)) return staCpSeen(x, E) ? {} : null;
+  if (/-ad$/.test(act)) { const on = act === 'enable-ad', ads = staHandAds(x); return ads.length && ads.every(r => r.st && r.st !== '?' && (r.st === 'E') === on) ? {} : null; }
+  return null;
+}
+// Amazon's record was read again STA_HAND_DAYS days or more after it was made, and still does not show it.
+const staHandOver = x => staHandRead(x) >= (x.exportedAt || 0) + STA_HAND_DAYS * 86400000;
+/** A change that was made before Amazon's record was last read (at: when it was made): what the record shows is the new value then. null: made after it, or nothing a value says. */
+function staHandSaid(x, at) {
+  const end = new Date(at).setHours(23, 59, 0, 0);
+  if (!(staHandRead(x) > end)) return null;
+  const done = { status: 'done', doneAt: end, said: 1 };
+  if (x.kind === 'bid' && x.bid) { const hit = staEntOf(x.brand, x.ag, x.kw, x.mt); return hit && hit.bid > 0 ? Object.assign(done, { bid: { from: null, to: hit.bid, dir: x.bid.dir, base: 'hand' }, what: `Bid now ${staMoney(hit.bid)}` }) : null; }
+  if (x.kind === 'plc' && x.plc) { const now = staPlcNow(x); return now == null ? null : Object.assign(done, { plc: Object.assign({}, x.plc, { from: null, to: now }), what: `${x.plc.name} now ${plxPct(now)}` }); }
+  return null;
+}
+/** What to save with changes that were made by hand: { patch(x) for each }. ago: days back (0: today). */
+function staHandMake(ago) {
+  const now = Date.now(), at = ago > 0 ? new Date(new Date(now).setDate(new Date(now).getDate() - ago)).setHours(12, 0, 0, 0) : now, me = String(ME.email || ''), batch = 'h' + now.toString(36);
+  return { at, patch: x => Object.assign({ status: 'exported', hand: 1, exportedAt: at, exportedBy: me, batch, batchAt: now, batchBy: me }, ago > 0 ? staHandSaid(x, at) : null) };
+}
+// Taken back by the person who ticked them (each only while it still stands). → how many.
+async function staHandUndo(ids) {
+  let n = 0;
+  for (const id of ids) {
+    const x = ST_RL.items.find(y => y.id === id);
+    if (x && x.hand && !(await staRlMove(x, ['exported', 'done'], { status: 'removed', removedBy: String(ME.email || ''), removedAt: Date.now(), note: 'Marked as done by hand: taken back' }, { act: 'taken-back' }))) n++;
+  }
+  STM = null;
+  staRlBadge();
+  return n;
 }
 
 // Open the list on one page's view (that page's own button) or on the view last shown. A page that has not read the list
@@ -4490,7 +4585,7 @@ const staRlTickable = (x, tab) => tab === 'open' || tab === 'removed' || (tab ==
 const staRlBy = x => { const e = (Array.isArray(x.trail) ? x.trail : []).find(y => y && y.act === 'added'); return (e && (e.person || staWho(e.email))) || x.by || staWho(x.byEmail); };
 // "Raise bid · Search Term Analysis · blue napkins (approved)": another item, in a line.
 function staRlLabel(y) {
-  const st = { approved: ' (approved)', exported: ' (in a bulk file)', applying: ' (being applied)', failed: ' (apply failed)' }[y.status] || '';
+  const st = { approved: ' (approved)', exported: y.hand ? ' (done by hand)' : ' (in a bulk file)', applying: ' (being applied)', failed: ' (apply failed)' }[y.status] || '';
   return `${staKindName(y)} · ${staRlPageName(y)} · ${y.term || y.target || y.cn || ''}${st}`;
 }
 // Draw the review list (open / done / removed) of the view on screen, or the bulk-file preview.
@@ -4510,7 +4605,7 @@ function staRlDraw() {
   if ($('stRlBar')) $('stRlBar').classList.remove('hide');
   $('stRlBack').classList.add('hide');
   const showB = (id, on) => { if ($(id)) $(id).classList.toggle('hide', !on); };
-  showB('stRlRemove', tab === 'open'); showB('stRlApprove', tab === 'open'); showB('stRlUnapprove', tab === 'open');
+  showB('stRlRemove', tab === 'open'); showB('stRlApprove', tab === 'open'); showB('stRlUnapprove', tab === 'open'); showB('stRlHand', tab === 'open');
   showB('stRlRestore', tab === 'removed'); showB('stRlCancel', tab === 'done'); showB('stRlDl', tab === 'open'); showB('stRlApply', tab === 'open');
   $('stRlSeg').querySelectorAll('[data-r]').forEach(x => x.classList.toggle('on', x.dataset.r === tab));
   const items = ST_RL.items.filter(x => x && typeof x === 'object');
@@ -4523,7 +4618,7 @@ function staRlDraw() {
   staRlViewsDraw(items);
   const open = items.filter(x => x.status === 'review' || x.status === 'approved');
   const appr = open.filter(x => x.status === 'approved').length;
-  const unseen = items.filter(staNotSeen).length;
+  const unseen = items.filter(x => staNotSeen(x) && !x.hand).length;
   const pn = view === 'all' ? '' : (STA_RL_PAGES.find(p => p[0] === view) || [])[2];
   const vo = pn ? open.filter(x => staRlPage(x) === view) : open, va = vo.filter(x => x.status === 'approved').length;
   $('stRlSub').textContent = (pn ? `${vo.length} change${vo.length === 1 ? '' : 's'} waiting from ${pn}${va ? `, ${va} approved` : ''} · ${open.length} in all`
@@ -4539,12 +4634,12 @@ function staRlDraw() {
       const groups = new Map();
       list.forEach(x => { const k = x.batch || (x.status === 'applied' || x.status === 'applying' ? 'applied' : 'old'); (groups.get(k) || groups.set(k, []).get(k)).push(x); });
       body = [...groups.entries()].sort((p, q) => (q[1][0].batchAt || q[1][0].exportedAt || 0) - (p[1][0].batchAt || p[1][0].exportedAt || 0)).map(([k, xs]) => {
-        const f = xs[0], seen = xs.filter(x => x.status === 'done').length, und = xs.filter(x => x.status === 'undone').length;
+        const f = xs[0], seen = xs.filter(x => x.status === 'done').length, und = xs.filter(x => x.status === 'undone').length, hand = !!f.hand;
         const head = k === 'old' ? 'Downloaded earlier (before files were kept)' : k === 'applied' ? 'Applied at Amazon from Sellora'
-          : `Bulk file · ${f.batchAt || f.exportedAt ? STA_DTL.format(f.batchAt || f.exportedAt) : ''} · by ${staEsc(staWho(f.batchBy || f.exportedBy))}`;
+          : `${hand ? 'Done by hand in Amazon' : 'Bulk file'} · ${f.batchAt || f.exportedAt ? STA_DTL.format(f.batchAt || f.exportedAt) : ''} · by ${staEsc((hand && staRlBy(f)) || staWho(f.batchBy || f.exportedBy))}`;
         return `<tr class="sta-batch"><td></td><td colspan="5"><b>${head}</b> <span class="sta-dash">${xs.length} change${xs.length === 1 ? '' : 's'} · ${seen} seen at Amazon${und ? ` · ${und} undone` : ''}</span></td>
-          <td colspan="2" class="sta-batchbtns">${k !== 'old' && k !== 'applied' ? `<button type="button" class="sta-btn sm" data-rlredl="${staEsc(k)}">Download again</button>` : ''}
-          <button type="button" class="sta-btn sm" data-rlundo="${staEsc(k)}" title="A bulk file that puts these changes back as they were">Undo this file</button></td></tr>` + xs.map(row).join('');
+          <td colspan="2" class="sta-batchbtns">${k !== 'old' && k !== 'applied' && !hand ? `<button type="button" class="sta-btn sm" data-rlredl="${staEsc(k)}">Download again</button>` : ''}
+          <button type="button" class="sta-btn sm" data-rlundo="${staEsc(k)}" title="A bulk file that puts these changes back as they were">${hand ? 'Undo these' : 'Undo this file'}</button></td></tr>` + xs.map(row).join('');
       }).join('');
     } else body = list.map(row).join('');
   } catch (e) { body = list.map(x => staRlPlainRow(x, o, e)).join(''); }
@@ -4689,6 +4784,9 @@ function staRlChip(x) {
   const age = Math.floor((Date.now() - (x.exportedAt || 0)) / 86400000);
   return x.status === 'review' ? staBadge('Waiting') : x.status === 'approved' ? staBadge('Approved', 'ok')
     : x.status === 'failed' ? staBadge('Apply failed', 'bad', x.err || '')
+    : x.status === 'exported' && x.hand ? (staNotSeen(x) ? staBadge(`Not seen at Amazon · ${age} days`, 'warn', `Marked as done by hand, but Amazon's record does not show it. Was it saved in Amazon? After ${STA_HAND_DAYS} days Sellora suggests it again.`)
+      : staBadge('Done by hand · ' + staDay(x.exportedAt), 'info', 'Sellora looks for it in Amazon\'s record, which it reads twice a day'))
+    : x.status === 'done' && x.said ? staBadge('Done by hand · ' + staDay(x.exportedAt), 'ok', 'Made before Amazon\'s record was last read, so the value there is the new one')
     : x.status === 'exported' ? (staNotSeen(x) ? staBadge(`Not seen at Amazon · ${age} days`, 'warn', 'Downloaded, but Amazon\'s record does not show it yet. Was the file uploaded? Download again, or cancel it.')
       : staBadge('In bulk file · ' + staDay(x.exportedAt), 'info'))
     : x.status === 'done' ? staBadge('Done · seen at Amazon', 'ok') : x.status === 'applied' ? staBadge('Applied · ' + staDay(x.appliedAt), 'ok')
@@ -4789,7 +4887,12 @@ function staRlSelTxt() {
   if (!$('stRlRemove').dataset.arm) $('stRlRemove').textContent = sel.length ? `Remove ${sel.length}` : 'Remove';
   $('stRlRemove').disabled = tab !== 'open' || !sel.length;
   if ($('stRlRestore')) $('stRlRestore').disabled = !sel.some(x => x.status === 'removed');
-  if ($('stRlCancel')) $('stRlCancel').disabled = !sel.some(x => x.status === 'exported');
+  if ($('stRlCancel')) {
+    const out = sel.filter(x => x.status === 'exported');
+    $('stRlCancel').disabled = !out.length;
+    $('stRlCancel').textContent = out.length && out.every(x => x.hand) ? 'Not done after all' : 'Cancel download';
+  }
+  if ($('stRlHand')) { const n = sel.filter(staHandCan).length; $('stRlHand').textContent = n ? `Done by hand ${n}` : 'Done by hand'; $('stRlHand').disabled = tab !== 'open' || !n; }
   $('stRlDl').textContent = `Preview bulk file · ${ready} approved`;
   $('stRlDl').disabled = !ready;
   if ($('stRlApply')) {
@@ -4802,15 +4905,17 @@ function staRlSelTxt() {
 // Approve / un-approve / remove / restore / cancel the ticked items of the view on screen — each a checked move, so a change
 // someone else made meanwhile is reported, never overwritten; a failed save is shown (19 Nov audit). Two changes that clash
 // are never approved together, nor one beside the other already approved or out (4 Dec 2026).
+const staHandCan = x => STA_HAND_KINDS.includes(x.kind) && !(x.stock || {}).create && ['review', 'approved'].includes(x.status);
 async function staRlSet(status) {
-  const me = String(ME.email || '');
+  const me = String(ME.email || ''), hand = status === 'hand' ? staHandMake(0) : null;
   const moves = { approved: [['review'], { status: 'approved', approvedBy: me, approvedAt: Date.now() }],
     review: [['approved', 'removed'], { status: 'review', approvedBy: '', approvedAt: 0, restoredBy: me }],
     removed: [['review', 'approved'], { status: 'removed', removedBy: me, removedAt: Date.now() }],
-    cancel: [['exported'], { status: 'removed', removedBy: me, removedAt: Date.now(), note: 'Downloaded, never seen at Amazon: cancelled' }] };
+    cancel: [['exported'], { status: 'removed', removedBy: me, removedAt: Date.now(), note: 'Downloaded, never seen at Amazon: cancelled' }],
+    hand: [['review', 'approved'], {}] };
   const [from, patch] = moves[status];
   let sel = [...ST_RL.sel].map(id => ST_RL.items.find(y => y && y.id === id)).filter(x => x && from.includes(x.status)
-    && (status !== 'review' || ST_RL.tab !== 'open' || x.status === 'approved'));
+    && (status !== 'review' || ST_RL.tab !== 'open' || x.status === 'approved') && (!hand || staHandCan(x)));
   const fails = [];
   if (status === 'approved') {
     const m = staRlClashMap(STA_RL_CLASH_OPEN), ids = new Set(sel.map(x => x.id));
@@ -4821,7 +4926,8 @@ async function staRlSet(status) {
     });
   }
   for (const x of sel) {
-    const why = await staRlMove(x, from, Object.assign({}, patch));
+    const back = status === 'cancel' && x.hand ? { note: 'Marked as done by hand: taken back' } : null;
+    const why = await staRlMove(x, from, Object.assign({}, patch, hand ? hand.patch(x) : back), hand ? { act: 'by-hand' } : back ? { act: 'taken-back' } : undefined);
     if (why) fails.push(`${x.term || x.target}: ${why}`);
   }
   ST_RL.sel = new Set();
@@ -5007,7 +5113,7 @@ function staPreview() {
   $('stRlSeg').classList.add('hide');
   if ($('stRlBar')) $('stRlBar').classList.add('hide');
   $('stRlBack').classList.remove('hide');
-  ['stRlRemove', 'stRlApprove', 'stRlUnapprove', 'stRlRestore', 'stRlCancel', 'stRlApply'].forEach(id => { if ($(id)) $(id).classList.add('hide'); });
+  ['stRlRemove', 'stRlApprove', 'stRlUnapprove', 'stRlHand', 'stRlRestore', 'stRlCancel', 'stRlApply'].forEach(id => { if ($(id)) $(id).classList.add('hide'); });
   $('stRlDl').classList.remove('hide');
   const brands = [...new Set(ready.map(y => y.x.brand))], rowsIn = ys => ys.reduce((t, y) => t + staRowsOf(y.b).length, 0), nRows = rowsIn(ready);
   $('stRlSub').textContent = `${nRows} row${nRows === 1 ? '' : 's'} in ${brands.length} file${brands.length === 1 ? '' : 's'} (${brands.map(staBrandName).join(', ')}), sheet "Sponsored Products Campaigns".`
@@ -6066,6 +6172,7 @@ $('stRlRemove').addEventListener('click', () => {
   staRlSet('removed');
 });
 if ($('stRlUnapprove')) $('stRlUnapprove').addEventListener('click', () => staRlSet('review'));
+if ($('stRlHand')) $('stRlHand').addEventListener('click', () => staRlSet('hand'));
 if ($('stRlRestore')) $('stRlRestore').addEventListener('click', () => staRlSet('review'));
 if ($('stRlCancel')) $('stRlCancel').addEventListener('click', () => staRlSet('cancel'));
 if ($('stRlApply')) $('stRlApply').addEventListener('click', async () => {
