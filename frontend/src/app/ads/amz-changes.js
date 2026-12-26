@@ -64,7 +64,7 @@ function achSay(pick) {
 }
 function achLine(pick) {
   const bs = Object.keys(ACHS.d).filter(b => pick === 'ALL' || b === pick), P = b => ACHS.d[b] || {}, till = bs.map(b => P(b).till || 0).filter(Boolean), low = Math.max(0, ...bs.map(b => P(b).low || 0));
-  const n = ACHS.out ? ACHS.out.items.filter(x => x.amz && (pick === 'ALL' || x.brand === pick)).length : 0;
+  const n = ACHS.out ? ACHS.out.items.filter(x => x.ach && (pick === 'ALL' || x.brand === pick)).length : 0;
   const out = [`<b>${staInt(n)}</b> made at Amazon${till.length ? `, its record as of <b>${staEsc(ppchWhen(Math.min(...till) * 1000))}</b>` : ''}${low * 1000 > PPCH.from + 864e5 ? `, back to ${staEsc(staDay(low * 1000))}` : ''}. Sponsored Products only; Amazon does not say who made them.`];
   bs.forEach(b => {
     const p = P(b), name = staEsc(staBrandName(b));
@@ -77,9 +77,9 @@ function achLine(pick) {
 const achSource = () => (ACHS.d ? [['Amazon\'s own record of changes', Object.keys(ACHS.d).filter(b => ACHS.d[b].till).map(b => `${staBrandName(b)} as of ${ppchStamp(ACHS.d[b].till * 1000)}`).join(' · ') + ' · Sponsored Products']] : []);
 // Under an opened row made at Amazon: the change in full (the table's columns are narrow), and every word of a row of many.
 function achMore(m) {
-  const x = m.x;
-  if (!x.amz) return '';
-  const l = x.amz.all, n = l.length - ACH_LIST, at = [x.cn || 'Campaign ' + x.cid, x.agn].filter(Boolean), what = [at.includes(m.label) ? '' : m.label, x.what === x.amz.name ? '' : x.what].filter(Boolean).join(', ');
-  return `<div class="rsl-more"><p><b>${staEsc(x.amz.name)}</b>${l.length ? `, ${staInt(l.length)} together, in ${staEsc(at.join(' · '))}: ${staEsc(l.slice(0, ACH_LIST).join(', '))}${n > 0 ? ` and ${staInt(n)} more (the export has them)` : ''}`
-    : `${what ? ': ' + staEsc(what) : ''}, in ${staEsc(at.join(' · '))}`}</p></div>`;
+  const a = m.x.ach;
+  if (!a) return '';
+  const more = a.all.length - ACH_LIST, said = [a.thing, a.level, a.from ? a.from + ' → ' + a.to : a.to].filter(Boolean).join(', '), at = a.at.length ? ', in ' + staEsc(a.at.join(' · ')) : '';
+  return `<div class="rsl-more"><p><b>${staEsc(a.name)}</b>${a.n > 1 ? `, ${staInt(a.n)} together` : ''}${said ? (a.n > 1 ? ', ' : ': ') + staEsc(said) : ''}${at}${a.all.length
+    ? `: ${staEsc(a.all.slice(0, ACH_LIST).join(', '))}${more > 0 ? ` and ${staInt(more)} more (the export has them)` : ''}` : ''}</p></div>`;
 }

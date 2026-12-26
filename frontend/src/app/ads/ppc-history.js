@@ -267,11 +267,11 @@ function ppchAll() {
 }
 const ppchKind = x => (x.kind === 'exact' || x.kind === 'asinT' ? 'kw' : x.kind);
 const ppchKindLabel = k => (PPCH_KINDS.find(y => y[0] === k) || [k, k || '—'])[1];
-function ppchKindName(x) { if (x.amz) return x.amz.name; try { return staKindName(x); } catch (e) { return ppchKindLabel(ppchKind(x)); } }
+function ppchKindName(x) { if (x.ach) return x.ach.name; try { return staKindName(x); } catch (e) { return ppchKindLabel(ppchKind(x)); } }
 // What changes, from → to: the words the review list shows (x.what), and the two ends apart for the CSV.
 function ppchChange(x) {
   let from = '', to = '';
-  if (x.amz) return { from: x.amz.from, to: x.amz.to, text: x.what };   // made at Amazon: in Amazon's words already
+  if (x.ach) return { from: x.ach.from, to: x.ach.to, text: x.what };   // made at Amazon: in Amazon's words already
   if (x.kind === 'bid' && x.bid) { from = x.bid.from ? staMoney(x.bid.from) : x.bid.cpc ? 'CPC ' + staMoney(x.bid.cpc) : ''; to = staMoney(x.bid.to); }
   else if (x.kind === 'plc' && x.plc) { from = plxPct(x.plc.from); to = plxPct(x.plc.to); }
   else if (x.kind === 'pause') { from = 'Enabled'; to = 'Paused'; }
@@ -291,13 +291,13 @@ function ppchModel(x) {
   const ch = ppchChange(x);
   return { x, id: x.id, brand: x.brand, kind: ppchKind(x), kindName: ppchKindName(x), label, sub: x.term && x.kind !== 'neg' ? x.target || '' : '',
     trail, last, add, t: last ? last.t : x.at || 0, ch, reached: PPCH_REACHED.includes(x.status),
-    all: ((x.amz && x.amz.all) || []).join(', '),   // the words of a row of many (Amazon's record), for the exports
-    hay: [x.term, x.target, x.kw, x.cn, x.agn, x.what, ch.text, staBrandName(x.brand)].concat((x.amz && x.amz.all) || [], trail.map(e => ppchName(e) + ' ' + (e.email || ''))).join(' ').toLowerCase() };
+    all: ((x.ach && x.ach.all) || []).join(', '),   // the words of a row of many (Amazon's record), for the exports
+    hay: [x.term, x.target, x.kw, x.cn, x.agn, x.what, ch.text, staBrandName(x.brand)].concat(x.ach ? [x.ach.name, x.ach.level, x.ach.from, x.ach.to, ...x.ach.all] : [], trail.map(e => ppchName(e) + ' ' + (e.email || ''))).join(' ').toLowerCase() };
 }
 
 // The status of any change on the page, one made at Amazon (ads/amz-changes.js) too: its word, its chip.
-const ppchStatusOf = x => (x.amz ? 'Made at Amazon' : ppchStatusWord(x));
-const ppchChipOf = x => (x.amz ? staBadge('Made at Amazon', 'info') : ppchChip(x));
+const ppchStatusOf = x => (x.ach ? 'Made at Amazon' : ppchStatusWord(x));
+const ppchChipOf = x => (x.ach ? staBadge('Made at Amazon', 'info') : ppchChip(x));
 
 /* ---------- the product of a change (3 Dec 2026): its ASIN where Sellora knows it, and what its ad group advertises ---------- */
 const PPCH_ASIN_RE = /^(B0[A-Z0-9]{8}|\d{9}[\dX])$/;

@@ -71,7 +71,7 @@ let H = null;
     return ev(`(() => { const e = document.querySelector('${OPEN} .rsl-more'), l = document.querySelector('${OPEN} .ppch-tl'), r = e.getBoundingClientRect(), row = document.querySelector('${OPEN}').getBoundingClientRect(), c = e.closest('.tabulator-tableholder').getBoundingClientRect();
       return { t: e.textContent, left: Math.round(r.left - c.left), right: Math.round(c.right - r.right), inner: e.scrollWidth - e.clientWidth, under: Math.round(l.getBoundingClientRect().top - r.bottom), end: Math.round(row.bottom - l.getBoundingClientRect().bottom) }; })()`);
   };
-  const whole = o => /^Add negatives, 40 together, in SP - Runner - Broad · Runner broad: made up word number 1 \(exact\), .*made up word number 40 \(phrase\)$/.test(o.t) && o.left >= 0 && o.right >= 0 && o.inner <= 1 && o.under >= 0 && o.end >= 0;
+  const whole = o => /^Add negatives, 40 together, ad-group level, in SP - Runner - Broad · Runner broad: made up word number 1 \(exact\), .*made up word number 40 \(phrase\)$/.test(o.t) && o.left >= 0 && o.right >= 0 && o.inner <= 1 && o.under >= 0 && o.end >= 0;
   const o1 = await openIt();
   ok('a row of forty opened: all forty words, inside the table, its step under them', whole(o1), o1);
   { const p = await pale(OPEN); ok('…and they can be read', !p.length, p); }

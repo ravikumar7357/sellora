@@ -52,24 +52,35 @@ function achWord(what, label) {
 
 /* ---------- one of Amazon's rows → a change as the page draws it ---------- */
 /** row: [seconds, what, change, campaignId, adGroupId, id, label, from, to] (changes.ts); labels: the words left of a row of many.
- *  Shaped like a review item (search-terms.js staItem), so the page's filters, export and results take it as it is. */
+ *  Shaped like a review item (search-terms.js staItem), so the page's filters, export and results take it as it is. What only a row made at
+ *  Amazon has is x.ach (not x.amz: that is Amazon's answer to an Apply, on Sellora's own items): its name, from, to, thing, where, level, and
+ *  of a row of many how many (n) and every word (all). */
 function achItem(brand, pack, row, labels) {
-  const [t, what, ch, cid, ag, id, label, from, to] = row, thing = ACH_THING[what] || what, ms = t * 1000;
+  const [t, what, ch, cid, ag, id, label, from, to] = row, ms = t * 1000;
   const cn = (pack.cp || {})[cid] || '', agn = (pack.ag || {})[ag] || '', words = Array.isArray(label) ? labels || label : null;
   const own = what === 'cp' ? cn || 'Campaign ' + cid : what === 'ag' ? agn || 'Ad group ' + ag : what === 'ad' ? 'Product ad' : '';
-  const one = words && words.length === 1 ? words[0] : words ? '' : label, w = achWord(what, one || '');
+  const one = words && words.length === 1 ? words[0] : words ? '' : label, w = achWord(what, one || ''), n = words ? words.length : 1;
+  const asin = what === 'nk' && (/^asin="?([a-z0-9]{10})"?$/i.exec(one || '') || [])[1], thing = asin ? 'negative ASIN target' : ACH_THING[what] || what;
   const x = { id: ['amz', brand, t, what + ch, id || ag || cid].join('-'), brand, kind: 'camp', term: '', target: own || w.t || achCap(thing), kw: '', mt: '', kid: id || '', cid, ag, cn, agn,
-    what: '', status: 'done', by: '', byEmail: '', at: ms, exportedAt: ms, doneAt: ms, amz: { name: '', from: '', to: '', all: [] },
+    what: '', status: 'done', by: '', byEmail: '', at: ms, exportedAt: ms, doneAt: ms, ach: { name: '', from: '', to: '', thing: '', at: [], level: '', n, all: [] },
     trail: [achStep('made-at-amazon', ms)] };
   if (w.m && !words) { x.kw = w.w; x.mt = { E: 'EXACT', P: 'PHRASE', B: 'BROAD' }[w.m]; } else if (what === 'pt' && one) x.kw = one;
+  // in full, for the opened row: the thing, and the campaign and ad group it is in (none for a campaign itself)
+  const plc = ch === 'plc', camp = cn || 'Campaign ' + cid;
+  x.ach.at = what === 'cp' ? (plc ? [camp] : []) : what === 'ag' ? [camp] : [camp, agn || (ag ? 'Ad group ' + ag : '')].filter(Boolean);
   // (txt: what the narrow column "What changes" says, so it names the thing itself: the badge with the name can be cut there)
-  const set = (kind, name, a, z, txt) => { x.kind = kind; x.amz.name = name; x.amz.from = a || ''; x.amz.to = z || ''; x.what = txt || (a ? a + ' → ' + z : z); return x; };
+  const set = (kind, name, a, z, txt) => {
+    x.kind = kind;
+    Object.assign(x.ach, { name, from: a || '', to: z || '', thing: what === 'ad' || n > 1 || x.target === z ? '' : asin ? asin.toUpperCase() : x.target });
+    x.what = txt || (a ? a + ' → ' + z : z);
+    return x;
+  };
   const up = Number(to) > Number(from || 0) ? 'Raise' : 'Lower';
   if (ch === 'st') return set(to === 'PAUSED' ? 'pause' : 'state', ({ PAUSED: 'Pause ', ENABLED: 'Enable ', ARCHIVED: 'Archive ' }[to] || 'Change ') + thing,
     from ? ACH_STATE[from] || achCap(achText(from)) : '', ACH_STATE[to] || achCap(achText(to)), `${achCap(thing)} ${achText(ACH_STATE[to] || to)}`);
   if (ch === 'bid') { x.bid = { from: from || null, to: Number(to), dir: up === 'Raise' ? 'up' : 'down' }; return set('bid', from ? `${up} ${what === 'ag' ? 'default bid' : 'bid'}` : 'Set bid', from ? achUsd(from) : '', achUsd(to), what === 'ag' ? `Default bid ${from ? achUsd(from) + ' → ' : ''}${achUsd(to)}` : ''); }
   if (ch === 'bud') { x.budget = { from: from || null, to: Number(to) }; return set('budget', from ? up + ' budget' : 'Set budget', from ? achUsd(from) : '', achUsd(to), `Budget ${from ? achUsd(from) + ' → ' : ''}${achUsd(to)}`); }
-  if (ch === 'plc') {
+  if (plc) {
     const [pk, name] = ACH_PLACE[label] || ['', label ? achCap(achText(label).replace(/_/g, ' ')) : 'Placement'], pc = v => Math.round(Number(v) || 0) + '%';
     x.target = name; x.plc = { pk, name, from: Number(from) || 0, to: Number(to) };
     return set('plc', up + ' placement', pc(from), pc(to), `${name} ${pc(from)} → ${pc(to)}`);
@@ -79,19 +90,18 @@ function achItem(brand, pack, row, labels) {
   if (ch === 'nm') { x.doneAt = x.exportedAt = 0; return turn('camp', 'Rename ' + thing, 'Name', String(from), String(to)); }   // a new name moves no figure: no result is worked out for it
   if (ch === 'sd' || ch === 'ed') return turn('camp', ch === 'sd' ? 'Start date' : 'End date', ch === 'sd' ? 'Starts' : 'Ends', achDayTxt(from), achDayTxt(to));
   // new things
-  const n = words ? words.length : 1;
   if (words && n > 1) {
     const all = words.map(l => achWord(what, l).t).filter(Boolean);
-    x.amz.all = all;
+    x.ach.all = all;
     x.target = all.length ? all.slice(0, ACH.SHOWN).join(', ') + (n > ACH.SHOWN ? ` and ${n - ACH.SHOWN} more` : '') : achCap(thing) + 's';
   }
   if (what === 'nk') {
-    const asin = n === 1 && (/^asin="?([a-z0-9]{10})"?$/i.exec(one || '') || [])[1];
+    const level = x.ach.level = ag ? 'ad-group level' : 'campaign level';
     if (asin) {
       Object.assign(x, { term: asin.toUpperCase(), kw: '', neg: { type: 'na', level: ag ? 'ag' : 'cp' } });
-      return set('neg', 'Add negative ASIN target', '', '', 'Negative ASIN target · ' + (ag ? 'ad-group level' : 'campaign level'));
+      return set('neg', 'Add negative ASIN target', '', '', 'Negative ASIN target · ' + level);
     }
-    const type = { E: 'negativeExact', P: 'negativePhrase' }[w.m], level = ag ? 'ad-group level' : 'campaign level';
+    const type = { E: 'negativeExact', P: 'negativePhrase' }[w.m];
     if (n === 1) { x.term = w.w; x.target = w.t; }
     if (n === 1 && type) x.neg = { type, level: ag ? 'ag' : 'cp' };
     return set('neg', n > 1 ? 'Add negatives' : type ? 'Add negative ' + (w.m === 'E' ? 'exact' : 'phrase') : 'Add negative', '', '', n > 1 ? `${n} negatives · ${ag ? 'ad group' : 'campaign'}` : (type ? 'Negative ' + (w.m === 'E' ? 'exact' : 'phrase') : 'Negative') + ' · ' + level);

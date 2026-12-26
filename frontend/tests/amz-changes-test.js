@@ -45,6 +45,20 @@ const C0 = page(), J = code => JSON.parse(C0.run(`JSON.stringify(${code})`));
     ['Add negatives', 'a (exact), b (exact), c (phrase) and 2 more', '5 negatives · ad group', 'a (exact), b (exact), c (phrase), d (exact), asin zebra (exact)', true]);
   same('new keywords, targets, ads, an ad group, a campaign', [row('kw', 'new', { l: ['x|E'] }), row('pt', 'new', { l: ['asin="B0ABCDEFGH"', 'loose-match'] }), row('ad', 'new', { l: ['', ''] }), row('ag', 'new'), row('cp', 'new', { cid: '99' })].map(r => say(r).slice(0, 3)),
     [['kw', 'New keyword', 'x (exact)'], ['kw', 'New targets', 'asin="B0ABCDEFGH", Auto · loose-match'], ['camp', 'New product ads', 'Product ads'], ['camp', 'New ad group', 'Napkins'], ['camp', 'New campaign', 'Campaign 99']]);
+  const open = (r, b) => { C0.__r = r; C0.__p = Object.assign(pack([]), b); return strip(C0.run(`achMore(ppchModel(achItem('SP', __p, __r, null)))`)).replace(/ ([:,])/g, '$1'); };
+  same('opened, each says the whole of it once: what, which one, from and to, where', [row('kw', 'bid', { l: 'blue napkins|E', from: 0.5, to: 0.6 }), row('kw', 'bid', { l: 'napkins|B', to: 0.4 }), row('ag', 'bid', { from: 0.9, to: 0.95 }), row('cp', 'bud', { from: 20, to: 35 }), row('cp', 'plc', { l: 'top', from: 0, to: 25 }),
+    row('kw', 'st', { l: 'red|P', from: 'ENABLED', to: 'PAUSED' }), row('ad', 'st', { from: 'PAUSED', to: 'ARCHIVED' }), row('cp', 'str', { from: 'LEGACY_FOR_SALES', to: 'AUTO_FOR_SALES' }), row('cp', 'nm', { from: 'Old', to: 'SP - Napkins' }), row('cp', 'nm', { from: 'Old', to: 'Older' }),
+    row('cp', 'sd', { from: sec('2026-12-30T10:00:00Z'), to: sec('2027-01-01T05:00:00Z') }), row('cp', 'new'), row('ag', 'new'), row('kw', 'new', { l: ['x|E'] })].map(r => open(r)),
+  ['Raise bid: blue napkins (exact), $0.50 → $0.60, in SP - Napkins · Napkins', 'Set bid: napkins (broad), $0.40, in SP - Napkins · Napkins', 'Raise default bid: Napkins, $0.90 → $0.95, in SP - Napkins', 'Raise budget: SP - Napkins, $20.00 → $35.00', 'Raise placement: Top of Search, 0% → 25%, in SP - Napkins',
+    'Pause keyword: red (phrase), Enabled → Paused, in SP - Napkins · Napkins', 'Archive product ad: Paused → Archived, in SP - Napkins · Napkins', 'Bidding strategy: SP - Napkins, Down only → Up and down', 'Rename campaign: Old → SP - Napkins', 'Rename campaign: SP - Napkins, Old → Older',
+    'Start date: SP - Napkins, 30 Dec 2026 → 31 Dec 2026', 'New campaign: SP - Napkins', 'New ad group: Napkins, in SP - Napkins', 'New keyword: x (exact), in SP - Napkins · Napkins']);
+  same('…a negative with its words and its level, also in an ad group of the same name; one with no names', [open(row('nk', 'new', { l: ['paper napkins|P'] }), { ag: { 71: 'paper napkins' } }), open(row('nk', 'new', { ag: '', l: ['paper|E'] })), open(row('nk', 'new', { l: ['asin="B0ABCDEFGH"'] }), { cp: {}, ag: {} })],
+    ['Add negative phrase: paper napkins (phrase), ad-group level, in SP - Napkins · paper napkins', 'Add negative exact: paper (exact), campaign level, in SP - Napkins', 'Add negative ASIN target: B0ABCDEFGH, ad-group level, in Campaign 11 · Ad group 71']);
+  same('…many: how many, where, every word', [open(row('nk', 'new', { ag: '', l: ['a|E', 'b|P'] })), open(row('ad', 'new', { l: ['', ''] }))], ['Add negatives, 2 together, campaign level, in SP - Napkins: a (exact), b (phrase)', 'New product ads, 2 together, in SP - Napkins · Napkins']);
+  same('a blocked product that is archived is no keyword', say(row('nk', 'st', { l: 'asin="B0ABCDEFGH"', from: 'ENABLED', to: 'ARCHIVED' })).filter((_, i) => i === 1 || i === 5), ['Archive negative ASIN target', 'Negative ASIN target archived']);
+  C0.__p = Object.assign(pack([]), { cp: { 11: '<i>cp' }, ag: { 71: '<i>ag' } });
+  ok('…and nothing in it is page code', [row('kw', 'bid', { l: '<i>kw|E', from: 0.5, to: 0.6 }), row('cp', 'nm', { from: '<i>old', to: '<i>new' }), row('cp', 'plc', { l: '<i>top', to: 5 }), row('kw', 'st', { l: '<i>|E', from: '<i>on', to: '<i>off' }), row('nk', 'new', { l: ['<i>a|E', '<i>b|E'] })].every(r => { C0.__r = r; const h = C0.run(`achMore(ppchModel(achItem('SP', __p, __r, null)))`); return /&lt;i&gt;/i.test(h) && !/<i>/i.test(h); }));
+  same('the search finds them by the name of the change, its level and its ends too', [many.m.hay.includes('add negatives'), many.m.hay.includes('ad-group level'), it(row('ad', 'st', { from: 'PAUSED', to: 'ARCHIVED' })).m.hay.includes('paused')], [true, true, true]);
   const b = it(row('kw', 'bid', { l: 'blue napkins|E', from: 0.5, to: 0.6 }));
   same('it was at Amazon the moment it was made: it gets a result, a new name gets none', [b.m.reached, b.m.last, b.w.from, b.w.to, b.w.cids, it(row('cp', 'nm', { from: 'a', to: 'b' })).w], [true, 'made-at-amazon', '2026-12-10', '2026-12-10', ['11'], null]);
 }
@@ -105,7 +119,7 @@ console.log('== 2. one change in both records is one row ==');
   same('…a negative taken back is archived at Amazon', one(item({ kind: 'neg', term: 'p', neg: { type: 'negativeExact', level: 'ag' }, status: 'undone', undoneAt: ms + D }), [row('nk', 'st', { l: 'p|E', from: 'ENABLED', to: 'ARCHIVED', t: T + 86400 }), row('nk', 'new', { l: ['p|E'] })]), [1, [T, T + 86400]]);
   // twice
   const twice = [row('kw', 'bid', { l: 'blue napkins|E', from: 0.5, to: 0.6, t: T + 86400 }), bidRow];
-  same('the same bid set twice: Sellora\'s takes the nearer one, the other stays', join([item(Object.assign({}, bid, { exportedAt: ms, doneAt: ms }))], twice).items.map(x => (x.amz ? x.at / 1000 : 'own')), ['own', T + 86400]);
+  same('the same bid set twice: Sellora\'s takes the nearer one, the other stays', join([item(Object.assign({}, bid, { exportedAt: ms, doneAt: ms }))], twice).items.map(x => (x.ach ? x.at / 1000 : 'own')), ['own', T + 86400]);
   same('two items, one change at Amazon: it is given once', join([item(Object.assign({ id: 'a' }, bid)), item(Object.assign({ id: 'b' }, bid))], [bidRow]).items.map(x => x.trail.length), [2, 1]);
   // two items that look for the same change: the nearer one has it, and one known to be at Amazon goes before a file that may never have been uploaded
   const which = (a, b) => join([item(Object.assign({ id: 'a' }, bid, a)), item(Object.assign({ id: 'b' }, bid, b))], [bidRow]).items.map(x => [x.status, x.trail.length]);
@@ -115,7 +129,7 @@ console.log('== 2. one change in both records is one row ==');
   same('a row of many loses only the word Sellora has', [list.items.length, list.items[1].target, list.items[1].what, list.n], [2, 'a (exact), c (exact)', '2 negatives · ad group', 1]);
   // older than the range
   const old = join([], [bidRow], [item(bid), item(Object.assign({ id: 'other' }, bid, { cid: '12' }))]);
-  same('an item older than the range that Amazon made inside it is shown, as Sellora\'s; another old one is not', [old.items.map(x => [x.id, !!x.amz]), old.n], [[[item(bid).id, false]], 0]);
+  same('an item older than the range that Amazon made inside it is shown, as Sellora\'s; another old one is not', [old.items.map(x => [x.id, !!x.ach]), old.n], [[[item(bid).id, false]], 0]);
   same('…made before the range, neither is', join([], [bidRow], [item(bid)], { from: ms + D }).items.length, 0);
   same('Amazon\'s rows from before the range are not shown', [join([], [bidRow], [], { from: ms + 1 }).n, join([], [bidRow], [], { from: ms }).n], [0, 1]);
   same('the other brand\'s campaign with the same number is another campaign', join([item(Object.assign({}, bid, { brand: 'CPC' }))], [bidRow]).items.length, 2);
@@ -144,7 +158,18 @@ const HIS = { v: 1, at: '2026-12-22 20:12', err: {}, d: { SP: pack([row('cp', 'b
   const before = await draw(null, BASE), none = await draw(null), wrong = await draw({ v: 1, d: {} });
   ok('Amazon\'s record is not there yet: the page is the same as without these files, to the letter', all(before) === all(none) && all(none).length > 4000);
   ok('…also when the backend\'s first night has only begun', all(before) === all(wrong));
-  same('…it was asked for once', asked.filter(x => x === 'adChanges').length, 2);
+  // one that Sellora itself applied carries Amazon's answer (its amz field): it is Sellora's own, closed and opened
+  const kept = OWN.slice();
+  OWN.push(Object.assign({}, OWN[0], { id: 'w3', status: 'applied', appliedAt: ago(12), kw: 'red napkins', target: 'red napkins (exact)', amz: { keywordId: '501' } }));
+  const was = await draw(null, BASE), now3 = await draw(null), on3 = await draw(HIS);
+  const opened = C => { C.run(`PPCH.open.add('w3'); renderPpch();`); return C; };
+  ok('…also with a change that Sellora applied at Amazon itself, closed and opened', all(was) === all(now3) && all(opened(was)) === all(opened(now3)) && /red napkins/.test(was.els.ppchTable.innerHTML));
+  const w3 = strip((/<tr class="ppch-row(?:(?!<\/tr>)[\s\S])*red napkins[\s\S]*?<\/tr>/.exec(opened(on3).els.ppchTable.innerHTML) || [''])[0]);
+  ok('…which stays Sellora\'s when Amazon\'s record is there', /Raise bid .*Applied/.test(w3) && !/Made at Amazon/.test(w3) && !/class="rsl-more"/.test(on3.els.ppchTable.innerHTML), w3);
+  const csv3 = on3.run(`ppchCsvLines('item', PPCH_LAST).filter(l => /red napkins/.test(l)).join('\\n')`);
+  ok('…in the export too', /Applied/.test(csv3) && !/Made at Amazon/.test(csv3), csv3);
+  OWN.length = 0; OWN.push(...kept);
+  same('…it was asked for once a page', asked.filter(x => x === 'adChanges').length, 4);
 
   const C = await draw(HIS), E = C.els, txt = id => strip(E[id].innerHTML), run = c => JSON.parse(C.run(`JSON.stringify(${c})`));
   const rows = () => [...E.ppchTable.innerHTML.matchAll(/<tr class="ppch-row[^>]*>([\s\S]*?)<\/tr>/g)].map(m => strip(m[1]));
@@ -163,9 +188,9 @@ const HIS = { v: 1, at: '2026-12-22 20:12', err: {}, d: { SP: pack([row('cp', 'b
   C.run(`PPCH.kind = ''; $('ppchFilter').value = 'zebra'; renderPpch();`);
   same('the search finds a word inside a row of many', rows().length, 1);
   C.run(`PPCH.open.add(PPCH_LAST[0].id); renderPpch();`);
-  ok('…which opens to all of them', /Add negatives, 4 together, in SP - Napkins · Napkins: a \(exact\), b \(exact\), c \(exact\), zebra &lt;b&gt; \(exact\)/.test(E.ppchTable.innerHTML.replace(/<\/?b>/g, '')), strip(E.ppchTable.innerHTML));
+  ok('…which opens to all of them', /Add negatives, 4 together, ad-group level, in SP - Napkins · Napkins: a \(exact\), b \(exact\), c \(exact\), zebra &lt;b&gt; \(exact\)/.test(E.ppchTable.innerHTML.replace(/<\/?b>/g, '')), strip(E.ppchTable.innerHTML));
   C.run(`$('ppchFilter').value = ''; PPCH.open.clear(); PPCH.open.add('w1'); PPCH.open.add(ppchAll().find(x => x.budget).id); renderPpch();`);
-  ok('a budget opened: the whole change in a line; Sellora\'s own has none', /Raise budget : Budget \$20\.00 → \$35\.00, in SP - Napkins 1[89] Dec/.test(txt('ppchTable')) && E.ppchTable.innerHTML.split('class="rsl-more"').length === 2, txt('ppchTable'));
+  ok('a budget opened: the whole change in a line; Sellora\'s own has none', /Raise budget : SP - Napkins, \$20\.00 → \$35\.00 1[89] Dec/.test(txt('ppchTable')) && E.ppchTable.innerHTML.split('class="rsl-more"').length === 2, txt('ppchTable'));
   C.run(`$('ppchFilter').value = 'zebra'; renderPpch();`);
   ok('…and the export has them in full', C.run(`ppchCsvLines('item', PPCH_LAST).join('\\n')`).includes('"a (exact), b (exact), c (exact), zebra <b> (exact)"'));
   C.run(`$('ppchFilter').value = ''; PPCH.view = 'step'; renderPpch();`);
@@ -175,8 +200,8 @@ const HIS = { v: 1, at: '2026-12-22 20:12', err: {}, d: { SP: pack([row('cp', 'b
   C.run(`PPCH.view = 'item'; $('ppchBrand').value = 'CPC'; renderPpch();`);
   ok('one brand picked: its rows and its count', rows().length === 2 && /1 made at Amazon/.test(txt('ppchMsg')), txt('ppchMsg'));
 
-  C.__long = { x: { amz: { all: Array.from({ length: 3000 }, (_, i) => 'a long made up word ' + i + ' (exact)') } }, label: 'short' };
-  C.run(`__long.all = __long.x.amz.all.join(', ')`);
+  C.__long = { x: { ach: { all: Array.from({ length: 3000 }, (_, i) => 'a long made up word ' + i + ' (exact)') } }, label: 'short' };
+  C.run(`__long.all = __long.x.ach.all.join(', ')`);
   const cell = C.run(`ppchCell(__long)`);
   ok('an Excel cell ends at a whole word and says that there is more', cell.length < 32767 && / \(exact\) … and more, in the CSV$/.test(cell), cell.slice(-60));
 
