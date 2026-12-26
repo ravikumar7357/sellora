@@ -4255,11 +4255,19 @@ async function staRlSave(it, named) {
   }
   ST_RL.stamp++;
 }
+// The details keep their own changes: one that was sent, taken back and is sent again is a new change. The one taken back stays in the history as it was.
+function staRlRenew(it) {
+  const i = ST_RL.items.indexOf(it), first = (it.trail || [])[0];
+  if (i >= 0) ST_RL.items[i] = Object.assign({}, it);
+  ['removedBy', 'removedAt', 'note', 'up'].forEach(k => { delete it[k]; });
+  Object.assign(it, { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), status: 'review', at: Date.now(), trail: [ppchEvent('added', first && first.reason ? { reason: first.reason } : undefined)] });
+}
 // Adds changes one after the other, for the buttons that say it in one line. → { added: the ones that are in the list, msg, bad }. One that is refused stops it: with
 // none in, that is an error like any other; with some in, the line says how many, and Undo takes back those.
 async function staRlAdd(items, tail) {
   const added = [], n = items.length;
   let why = '';
+  items.forEach(it => { if (it.status === 'removed') staRlRenew(it); });
   for (const it of items) { try { await staRlSave(it); added.push(it); } catch (e) { if (!added.length) throw e; why = saveErrWhy(e); break; } }
   return { added, bad: !!why, msg: why ? `${added.length} of ${n} changes sent to the review list${tail || ''}. The others could not be saved: ${why}.` : `${n} change${n === 1 ? '' : 's'} sent to the review list${tail || ''}.` };
 }
@@ -4292,10 +4300,14 @@ async function staRlMove(x, from, patch, extra) {
   if (patch.status !== 'done' && !(extra && PPCH_SYS.has(extra.act))) { try { await ppchNeedPerson(); } catch (e) { return String(e.message || e); } }
   if (ST_RL.where !== 'fs') {
     if (!from.includes(x.status)) return `it is ${fromTxt(x.status)} now`;
-    const ev = ppchMoveEvent(x.status, patch, extra);
+    const ev = ppchMoveEvent(x.status, patch, extra), was = Object.assign({}, x);
     Object.assign(x, patch);
     x.trail = (x.trail || []).concat(ev);
-    try { await staRlSave(x, true); return ''; } catch (e) { return 'could not save: ' + saveErrWhy(e); }
+    try { await staRlSave(x, true); return ''; } catch (e) {
+      Object.keys(x).forEach(k => { delete x[k]; });          // (not stored, so not moved either: it can be tried again)
+      Object.assign(x, was);
+      return 'could not save: ' + saveErrWhy(e);
+    }
   }
   try {
     const ref = doc(db, 'adsActions', x.id);

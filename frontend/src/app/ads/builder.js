@@ -833,7 +833,7 @@ function cbUndoOf(was, old) {
   return { view: 'cbuild',
     move: old ? x => staRlMove(x, ['review'], Object.assign(Object.fromEntries(['cn', 'term', 'target', 'what', 'why', 'ev', 'launch', 'draft', 'at', 'by', 'byEmail'].filter(k => k in old).map(k => [k, old[k]])), { status: 'draft' }), { act: 'taken-back' }) : null,
     back: () => {
-      if (CB.b || !CB.done || !CB.done.review) return;      // (another build was begun meanwhile: that one stays)
+      if (CB.b || (CB.done && !CB.done.review)) return;     // (another build was begun meanwhile: that one stays)
       const d = was.b.id ? lndDraft(was.b.id) : null;
       if (d) was.b.up = d.up;                               // (it was changed by this Undo, not by somebody else)
       Object.assign(CB, { b: was.b, sel: was.sel, done: null, tab: 'build' });

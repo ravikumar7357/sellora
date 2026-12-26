@@ -71,6 +71,18 @@ const item = (id, o) => Object.assign({ id, kind: 'pause', brand: 'SP', status: 
     same('…a second press does nothing', C.moves, 1);
   }
 
+  {
+    // the list is kept in this browser only, and the browser would not store it: nothing was moved, so "Try again" can
+    const C = app({ files: ['core/save-errors.js'] });
+    C.run(`ST_RL.where = 'local'; ST_RL.items = ${JSON.stringify([item('1')])}; renderSt = () => {}; var refuse = true; staRlSave = async it => { if (refuse) throw new Error('this browser would not store it'); };`);
+    const k = C.run('staAdded(ST_RL.items.slice(), {})'), toast = () => C.els.pkToast.innerHTML;
+    await C.run(`staUndoAdd('${k}')`); await settle(10);
+    ok('the browser would not store it: it still waits', /^1 change not taken back: this browser would not store it/.test(strip(toast())) && C.run('ST_RL.items[0].status') === 'review' && !C.run('ST_RL.items[0].removedAt') && C.run('ST_RL.items[0].trail.length') === 0, [toast(), C.run('JSON.stringify(ST_RL.items[0])')]);
+    C.run('refuse = false');
+    await C.run(`staUndoAdd('${k}')`); await settle(10);
+    ok('…and Try again takes it back', /^Taken back: 1 change\./.test(strip(toast())) && C.run('ST_RL.items[0].status') === 'removed', toast());
+  }
+
   console.log('\n== PAGES: N-Gram and Placement ==');
   {
     const C = app({ files: ['core/save-errors.js'] });
@@ -101,7 +113,14 @@ const item = (id, o) => Object.assign({ id, kind: 'pause', brand: 'SP', status: 
     ok('"3 changes sent to the review list." with Undo and the list', /^3 changes sent to the review list\./.test(strip(toast())) && k && listOf(toast()) === 'invguard' && !C.els.pkToast.classList.contains('pk-bad'), toast());
     await C.run(`staUndoAdd('${k}')`); await settle(10);
     ok('…all three off the list again, and the page and the open details are told', C.run(`ST_RL.items.every(x => x.status === 'removed')`) && /^Taken back: 3 changes\./.test(strip(toast())) && C.run('JSON.stringify(dones)') === '["review","undo"]', [toast(), C.run('JSON.stringify(dones)')]);
-    C.run(`ST_RL.items = []; LIST.forEach(x => { x.status = 'review'; }); refuse = 'd2'; dones = [];`);
+    // the details stay open and keep their changes: sent once more, they are new changes that wait, and the ones taken back stay in the history
+    await C.run(`pkRun('x1', 'review')`); await settle(10);
+    const L = JSON.parse(C.run('JSON.stringify(ST_RL.items)')), wait = L.filter(x => x.status === 'review');
+    ok('sent, taken back, sent again: they wait in the list, and the ones taken back are kept', L.length === 6 && wait.length === 3 && new Set(L.map(x => x.id)).size === 6 && L.filter(x => x.status === 'removed').every(x => /^d\d$/.test(x.id))
+      && wait.every(x => !x.removedAt && !x.note && x.trail.length === 1 && x.trail[0].act === 'added'), L.map(x => [x.id, x.status, x.trail.map(t => t.act)]));
+    await C.run(`staUndoAdd('${undoOf(toast())}')`); await settle(10);
+    ok('…and Undo takes those back too', C.run(`ST_RL.items.filter(x => x.status === 'removed').length`) === 6, C.run('JSON.stringify(ST_RL.items.map(x => x.status))'));
+    C.run(`ST_RL.items = []; LIST.forEach((x, i) => { x.id = 'd' + (i + 1); x.status = 'review'; }); refuse = 'd2'; dones = [];`);
     await C.run(`pkRun('x1', 'review')`); await settle(10);
     ok('the second one failed: "1 of 3", why, and Undo for the one that is in', /^1 of 3 changes sent to the review list\. The others could not be saved: .*(internet|reach)/.test(strip(toast())) && undoOf(toast()) && C.els.pkToast.classList.contains('pk-bad'), toast());
     C.run(`ST_RL.items = []; refuse = 'd1';`);
@@ -152,6 +171,12 @@ const item = (id, o) => Object.assign({ id, kind: 'pause', brand: 'SP', status: 
     C.run(`cbStart('SP|${NAP}', '', null, 'best'); CB.b.total = 99;`); await settle(20);
     await C.run(`staUndoAdd('${k2}')`); await settle(30);
     ok('another build was begun meanwhile: that one stays, and the launch is taken back', C.run('CB.b.total') === 99 && C.run(`ST_RL.items.filter(x => x.kind === 'launch' && x.status === 'review').length`) === 0);
+    // "Build another" was pressed, and nothing is begun yet
+    await C.run(`cbDo('review')`); await settle(30);
+    const k3 = undoOf(body());
+    C.run('CB.done = null; CB.b = null; renderBuilder();');
+    await C.run(`staUndoAdd('${k3}')`); await settle(30);
+    same('"Build another" was pressed and none begun: the build is back', C.run('CB.b && CB.b.total'), 99);
   }
   {
     const C = await builder();
