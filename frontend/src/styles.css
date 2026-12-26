@@ -7525,6 +7525,8 @@
   .tdy-v small{font-size:12.5px;color:var(--muted)}
   :is(.tdy-v,.tdy-rv).is-waste b{color:var(--bad-ink)}
   :is(.tdy-v,.tdy-rv).is-gain b{color:var(--accent-ink)}
+  /* what a card leaves out, and why: two lines are kept for it, so that nothing under it moves when it comes */
+  .tdy-card .tdy-left{min-height:36px;margin:6px 0 0;font-size:12.5px;line-height:18px;color:var(--muted)}
   .tdy-tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 16px}
   .tdy-tag,button.tdy-tag{display:inline-flex;align-items:center;min-height:26px;padding:2px 11px;border-radius:var(--r-pill);background:var(--chip);color:var(--chip-ink);font-size:12.5px;font-weight:600}
   .tdy-tag.is-bad{background:var(--bad-bg);color:var(--bad-ink)}
@@ -7552,6 +7554,8 @@
   .tdy-rv{text-align:right}
   .tdy-rv b{display:block;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
   .tdy-rv small{font-size:12px;color:var(--muted)}
+  .tdy-row>.tdy-left{grid-row:2;grid-column:2/4;margin:-6px 0 0;font-size:13px;line-height:1.4;color:var(--muted)}
+  .tdy-row>.tdy-left:empty{display:none}
   .tdy-row .tdy-btns{flex-wrap:nowrap}
   .tdy-row .tdy-btns :is(button,a){min-height:36px;padding:0 14px;font-size:13px}
   .tdy-row.is-away{grid-template-columns:38px minmax(0,1fr) auto}
@@ -7609,7 +7613,10 @@
   @media (max-width:1240px){.tdy-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
     .tdy-row{grid-template-columns:38px minmax(0,1fr) auto}.tdy-row .tdy-btns{grid-column:2/-1}}
   @media (max-width:760px){.tdy-cards{grid-template-columns:minmax(0,1fr)}.tdy-big{font-size:24px}.tdy-big .tdy-st{display:block}.tdy-big .tdy-st i{display:none}.tdy-row{gap:8px 12px}
-    .tdy-row .tdy-btns{grid-column:1/-1;flex-wrap:wrap}.tdy-row .tdy-btns .tdy-go{flex:1 0 100%}.tdy-row .tdy-btns .tdy-soft{flex:1}.tdy-row.is-away{grid-template-columns:38px minmax(0,1fr)}.tdy-sec{flex-wrap:wrap}}
+    .tdy-row .tdy-btns{grid-column:1/-1;flex-wrap:wrap}.tdy-row .tdy-btns .tdy-go{flex:1 0 100%}.tdy-row .tdy-btns .tdy-soft{flex:1}.tdy-row.is-away{grid-template-columns:38px minmax(0,1fr)}.tdy-sec{flex-wrap:wrap}
+    .tdy-rv{max-width:136px}
+    /* the window's buttons, all of them inside the screen: the line over them, the main one on a line of its own */
+    .tdy-dlg .sta-mf{flex-wrap:wrap}.tdy-dlg .sta-mf>small{flex:1 1 100%;max-width:none}.tdy-dlg .sta-mf>small:empty{display:none}.tdy-dlg .sta-mf .btns{flex:1 1 100%;flex-wrap:wrap}.tdy-dlg .sta-mf .btns>*{flex:1 1 auto;justify-content:center}.tdy-dlg .sta-mf .btns>#tdyDlgOk{flex-basis:100%}}
 
   /* ===== REIMBURSEMENT (24 Nov 2026, paneReimb and paneRbclaim, reimb/reimb-overview.js and reimb-claim.js; the shared dialogs in #rbDialogs) =====
      The Advertising pages' look — sta-scope, sta-barcard, sta-box, sta-tcard, sta-chip, sta-modal, the Ad Console's adx-plot —
