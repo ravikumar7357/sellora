@@ -970,7 +970,7 @@ function igItemHtml(k, c, M, locked) {
 // A whole campaign that the bulk file can't take now (its portfolio or end date is not known: search-terms.js staCampRow): why, under the button.
 function igNoFile(live, c) {
   const why = IG.demo ? '' : live.filter(r => /-cp$/.test(r.act)).map(r => staCampRow(c.b || IG.brand, r.cid, r.act === 'pause-cp' ? 'paused' : 'enabled').skip).find(Boolean);
-  return why ? `<small class="ig-dowhat">Not in the bulk file: ${staEsc(why)}.</small>` : '';
+  return why ? `<small class="ig-dowhat">Not in the bulk file: ${staEsc(why.charAt(0).toLowerCase() + why.slice(1))}.</small>` : '';
 }
 // The way to the Campaign builder for a product with stock and no ads (ads/builder-links.js); none in the demo.
 const igBuild = c => (!IG.demo && typeof cblTry === 'function' ? cblTry(() => cblStock(c)) : '');

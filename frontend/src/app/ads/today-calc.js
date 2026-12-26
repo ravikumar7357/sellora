@@ -216,15 +216,15 @@ const tdyMoneyL = (K, n, c) => (c && c.n > 0 && c.m < c.of && K.l && n > 1 ? `${
 
 /* ---------- the list as it is kept for everybody (history/adstoday) ----------
  * Only what the page's first look and the menu's count need: per action i its id, n its count, v its money, b the brands in it,
- * t its tags, c what was ready ([n, m, of, d, k, w], tdyCountOf; not there: not counted); p, for one of both brands: [brand, n, v, t, c] of each alone. */
+ * t its tags, c what was ready ([n, m, of, d, k, w], and h when there is one, tdyCountOf; not there: not counted); p, for one of both brands: [brand, n, v, t, c] of each alone. */
 const tdyTagTxt = tags => tags.map(x => x.join('~')).join('|');
-const tdyCountTxt = c => [c.n, c.m, c.of, c.d, c.k, c.w];
+const tdyCountTxt = c => [c.n, c.m, c.of, c.d, c.k, c.w].concat(c.h ? [c.h] : []);
 const tdyBrief = T => T.list.map(a => Object.assign({ i: a.id, n: a.n, v: Math.round(a.v), b: a.brands.join(','), t: tdyTagTxt(a.tags) }, a.c ? { c: tdyCountTxt(a.c) } : null,
   a.by ? { p: a.by.map(y => [y.b, y.n, Math.round(y.v), tdyTagTxt(y.tags)].concat(a.c && y.c ? [tdyCountTxt(y.c)] : [])) } : null));
 // … and read back; null: a list from before they were counted, or one that does not read as it should
 function tdyCountIn(c) {
-  if (!Array.isArray(c) || c.length !== 6 || !c.slice(0, 5).every(x => Number.isFinite(x) && x >= 0) || typeof c[5] !== 'string') return null;
-  return { n: c[0], m: c[1], of: c[2], d: c[3], k: c[4], w: c[5] };
+  if (!Array.isArray(c) || !(c.length === 6 || c.length === 7) || !c.filter((x, i) => i !== 5).every(x => Number.isFinite(x) && x >= 0) || typeof c[5] !== 'string') return null;
+  return { n: c[0], h: c[6] || 0, m: c[1], of: c[2], d: c[3], k: c[4], w: c[5] };
 }
 // The saved list, less what was put away since it was made: an action goes when every brand in it is; put away for one of two, what the
 // other has in it is left.

@@ -5136,10 +5136,10 @@ async function staPfRead(n) {
   ST.pf = { d: Object.fromEntries(STA_PF_B.map(b => [b, [own[b], (hand || {})[b], ((ST.pf || {}).d || {})[b]].sort((x, y) => at(y) - at(x))[0]]).filter(x => x[1])) };
   if (was !== STA_PF_B.map(now).join()) staPfDraw();
 }
-// What was drawn without them: the pages with search terms, Inventory Guard, and the review list when it is open.
+// What shows whole campaigns and was drawn without them: Today once it has counted such pauses, Inventory Guard, the review list. Nothing else is drawn: who is at a button there stays at it.
 function staPfDraw() {
   const open = id => $(id) && !$(id).classList.contains('hide');
-  if (ST.loaded) staRedrawAds();
+  if (typeof TDY !== 'undefined' && TDY.N && ['pause', 'oosSpend'].some(k => TDY.N.by.has(k))) tdyAfterChange();
   if (open('paneInvguard') && typeof renderInvGuard === 'function' && IG.loaded) adsKit(() => { IG_M = null; renderInvGuard(); });
   if (open('stRl') && ST_RL.where) staRlDraw();
 }

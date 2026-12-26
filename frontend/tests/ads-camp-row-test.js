@@ -144,7 +144,7 @@ const base = (cid, state) => ({ 'Product': 'Sponsored Products', 'Entity': 'Camp
       CARD = () => { IG_M = null; renderInvGuard(); const c = IG_M.cards.camp.find(x => x.cid === 'CP1'); return igItemHtml('camp', c, IG_M, false); };`);
     ok('Inventory Guard\'s card: nothing said while the campaign can go in the file', !/Not in the bulk file/.test(X.run('CARD()')));
     X.run('KEEP = ST.pf; ST.pf = null');
-    ok('…and why, under its button, when it can\'t', /<small class="ig-dowhat">Not in the bulk file: Its portfolio and end date are not read yet: pause it in Campaign Manager, because .*end date\.<\/small>/.test(X.run('CARD()')), X.run('CARD()').slice(-900));
+    ok('…and why, under its button, when it can\'t', /<small class="ig-dowhat">Not in the bulk file: its portfolio and end date are not read yet: pause it in Campaign Manager, because .*end date\.<\/small>/.test(X.run('CARD()')), X.run('CARD()').slice(-900));
     same('a details panel\'s "Add to bulk file" with only such campaigns: no file, which they are, and why', await X.run(`staFileNow([IT('CP1'), IT('CP2')], 'changes')`).then(x => x.replace(/, because.*?end date/g, '')),
       'Not downloaded: Pause campaign Camp CP1: Its portfolio and end date are not read yet: pause it in Campaign Manager; Pause campaign Camp CP2: Its portfolio and end date are not read yet: pause it in Campaign Manager.');
     // the read comes in while the page and the review list stand open
@@ -152,6 +152,9 @@ const base = (cid, state) => ({ 'Product': 'Sponsored Products', 'Entity': 'Camp
     const list = () => strip(X.els.stRlTable.innerHTML), before = /not read yet/.test(list());
     X.run('ST.pf = KEEP; staPfDraw()');
     same('when they come in, the open review list is drawn again with it', [before, /not read yet/.test(list())], [true, false]);
+    X.run(`OTHERS = []; WAS = { st: renderSt, cb: typeof cbAfterChange }; renderSt = () => { OTHERS.push('st'); }; cbAfterChange = () => { OTHERS.push('cb'); }; renderNg = () => { OTHERS.push('ng'); };
+      ['paneSt', 'paneCbuild', 'paneNgram'].forEach(id => $(id).classList.remove('hide')); ST.loaded = true; staPfDraw(); ['paneSt', 'paneCbuild', 'paneNgram'].forEach(id => $(id).classList.add('hide')); renderSt = WAS.st;`);
+    same('no page without whole campaigns is drawn for it: who is at a button there stays at it', J(X, 'OTHERS'), []);
     X.run('ST.pf = null; STA_PF_AT = 0; ASKED = []; baCall = async q => { ASKED.push(q.cache); return { ok: true, data: KEEP }; }');
     await X.run(`staRlOpen('all')`); await settle(40);
     same('the review list opened from a page that reads less (Dayparting): they are read then, and it is drawn again', [J(X, 'ASKED').includes('adPortfolios'), /not read yet/.test(list())], [true, false]);
@@ -181,6 +184,11 @@ const base = (cid, state) => ({ 'Product': 'Sponsored Products', 'Entity': 'Camp
     ok('not known: neither is ready, each says why', !B.pause.go.length && !B.oos.go.some(x => x[0] === 'pause-cp') && [B.pause, B.oos].every(x => x.no.some(w => w === `Its portfolio and end date are not read yet: pause it in Campaign Manager${WHY}`)), [B.pause, B.oos]);
     ok('…the card says so in a few words', /no fresh read of the portfolio and end date, so pause in Amazon/.test(B.card), B.card);
     ok('…and Done lists both, to tick once they are paused in Amazon', B.hand === true && B.pause.by.join() === 'pause-cp,c7' && B.oos.by.some(x => x.join() === 'pause-cp,c8'), [B.hand, B.pause.by, B.oos.by]);
+    // the list as it is kept for everybody, and as the night makes it: it is drawn from there until the figures are in, with the same buttons
+    const K = await start({ store: clone(STOCK), cache: none }), back = J(K, `(() => { const a = TDY.T.list.find(x => x.id === 'pause'), k = tdyBrief(TDY.T).find(x => x.i === 'pause'); return [a.c.h, k.c, tdyCountIn(k.c).h, tdyCanHand(Object.assign({}, a, { c: undefined, was: tdyCountIn(k.c) }))]; })()`);
+    same('…also from the list as it is kept', [back[0], back[1].length, back[2], back[3]], [1, 7, 1, true]);
+    // the read comes in after Today has counted such pauses: counted again. Before that: Today waits for it itself, and nothing is drawn twice
+    same('a read that comes in later: Today counts again only when it had counted them without it', J(K, `(() => { const out = [], N = TDY.N, by = N.by; tdyAfterChange = () => out.push('again'); N.by = new Map([['burn', {}]]); staPfDraw(); out.push('|'); N.by = by; staPfDraw(); return out; })()`), ['|', 'again']);
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);
