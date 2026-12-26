@@ -63,6 +63,7 @@ let H = null;
     // the second press, while the first is still being saved. (It came after the measuring and the picture: on a slow machine the save was over by then, and the press
     // landed on what had moved there, a box of Dayparting that opens its details over every page after it.)
     await tap(p);
+    await sleep(220);                    // its colors have come (they change over a moment)
     const pale = (await H.measure(at)).filter(x => x.text === S && (x.size < 12 || (x.ratio != null && x.ratio < x.need))).map(x => [x.size, x.ratio, x.color, x.bg]);
     if (o && o.pic) await shot(o.pic);
     await until(`!document.querySelector('[data-saving]')`, 20000, 'the save to end');
