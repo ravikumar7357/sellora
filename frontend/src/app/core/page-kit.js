@@ -473,6 +473,65 @@ const pkError = (text, retry) => (text && typeof text === 'object'
   ? pkStateCard('error', Object.assign({}, text, { acts: [text.retry ? ['Try again', text.retry] : null].concat(text.acts || []) }))
   : `<div class="pk-state pk-error" role="alert"><b>Could not load.</b> ${pkEsc(text || '')}${retry ? ` <button type="button" class="sta-btn sm" ${retry}>Try again</button>` : ''}</div>`);
 
+/* ---------- "Try again" (26 Dec 2026): the same on every Advertising page that could not read something ----------
+ * What was read stays on screen, and what was not is said in plain words with this button beside it: before, a page said nothing, or that its figures were not
+ * collected yet, or "reload the page". Nothing at all to show: pkError({ title, why, retry: pkRetry(id, run) }).
+ *   pkRetry(id, run)      the button's attributes; run() reads again and draws the page. Pressed: "Loading…", and once at a time
+ *   pkRetryBtn(id, run)   the button, for a line of words
+ *   pkUnreadWhy(e)        why it could not be read, in words (core/save-errors.js); '' when that is no failure: a cache that is not written yet, or a
+ *                         person without the right to it (the page's own words say those)
+ *   pkUnread(list)        [{ what: 'the ad figures', why }] → "The sales and the ad figures could not be read: …": one sentence for each reason
+ *   pkReadAgain()         the stores every page keeps after one read (Listing Health, the names, the BSR snapshot) may be asked for again when they came empty
+ *                         or could not be read (pkListsBad: which, and why)
+ *   pkAloud(id, words)    read aloud once, not at every filter that draws the same line again */
+const PK_RETRY = new Map(), PK_TRYING = new Set();
+function pkRetry(id, run) { PK_RETRY.set(id, run); return `data-pkretry="${id}"${PK_TRYING.has(id) ? ' disabled data-saving="1"' : ''}`; }
+const pkRetryBtn = (id, run) => `<button type="button" class="sta-btn sm" ${pkRetry(id, run)}>${PK_TRYING.has(id) ? 'Loading…' : 'Try again'}</button>`;
+async function pkTryAgain(id, btn) {
+  const run = PK_RETRY.get(id);
+  if (!run || PK_TRYING.has(id)) return;
+  PK_TRYING.add(id);
+  const back = typeof staSaving === 'function' ? staSaving(btn, 'Loading…') : () => {}, had = !!btn && document.activeElement === btn;
+  try { await run(); } catch (e) { /* the page says what it could not read */ }
+  PK_TRYING.delete(id);
+  back();
+  document.querySelectorAll(`[data-pkretry="${id}"][data-saving]`).forEach(b => { b.disabled = false; b.textContent = 'Try again'; b.removeAttribute('data-saving'); });   // (drawn meanwhile)
+  const now = had && !btn.isConnected ? document.querySelector(`[data-pkretry="${id}"]`) : null;
+  if (now && document.activeElement === document.body) now.focus({ preventScroll: true });                    // (the keyboard stays on it)
+}
+function pkUnreadWhy(e) {
+  const code = String((e && e.code) || ''), m = code + ' ' + String((e && e.message) || (e && e.code ? '' : e) || '');
+  return /nothing cached|permission-denied|insufficient permissions/i.test(m) ? '' : readErrWhy(typeof e === 'string' && /^[a-z-]+$/.test(e) ? { code: e } : e);   // (some keep the bare code)
+}
+function pkUnread(list) {
+  const by = new Map(), and = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
+  (list || []).filter(x => x && x.why).forEach(x => { const l = by.get(x.why) || by.set(x.why, []).get(x.why); if (!l.includes(x.what)) l.push(x.what); });
+  return [...by].map(([why, l]) => { const s = and(l); return `${s[0].toUpperCase()}${s.slice(1)} could not be read: ${why.replace(/\.$/, '')}.`; }).join(' ');
+}
+const PK_ALOUD = new Map();
+function pkAloud(id, words) {
+  const same = PK_ALOUD.get(id) === words;
+  PK_ALOUD.set(id, words);
+  return same || !words ? '' : ' role="alert"';
+}
+// The brands whose Listing Health could not be read, and that no refresh has filled since.
+function pkHealthLost() {
+  try { return Object.keys(H_UNREAD).filter(b => !(HEALTH[b] && HEALTH[b].rows)); } catch (e) { return []; /* not on this page */ }
+}
+// → [{ what, why }] for pkUnread. healthOnly: a page that does not use the BSR snapshot.
+function pkListsBad(healthOnly) {
+  const why = o => pkUnreadWhy(Object.values(o)[0]), L = [], h = pkHealthLost();
+  try { if (h.length) L.push({ what: 'the products of Listing Health', why: pkUnreadWhy(H_UNREAD[h[0]]) }); } catch (e) { /* not on this page */ }
+  try { if (!healthOnly && Object.keys(BSR_UNREAD).length) L.push({ what: 'the BSR snapshot', why: why(BSR_UNREAD) }); } catch (e) { /* the same */ }
+  return L.filter(x => x.why);
+}
+function pkReadAgain() {
+  try { if (pkHealthLost().length) H_LOADED = false; if (Object.keys(BSR_UNREAD).length) BSR_LOADED = false; } catch (e) { /* not on this page */ }
+  try { if (!HEALTH.SP && !HEALTH.CPC) H_LOADED = false; } catch (e) { /* not on this page */ }
+  try { if (!Object.keys(PNAME.SP || {}).length && !Object.keys(PNAME.CPC || {}).length) PNAME_LOADED = false; } catch (e) { /* the same */ }
+  try { if (!(BSR_WEEKS.SP || []).length && !(BSR_WEEKS.CPC || []).length) BSR_LOADED = false; } catch (e) { /* the same */ }
+}
+
 /* ---------- the product ---------- */
 // The picture: the one given, else Image Manager's snapshot (Product Performance loads it), else a lettered tile.
 function pkImg(asin) {
@@ -905,10 +964,35 @@ function pkVerb(list) {
 function pkLocked() {
   try { return typeof staApplySteps === 'function' ? staApplySteps().filter(s => !s.ok) : [{ s: 'the Apply path', t: 'The Apply path', who: 'Sellora' }]; } catch (e) { return [{ s: 'the Apply path', t: 'The Apply path', who: 'Sellora' }]; }
 }
-// Why Apply is locked, in a few plain words beside the button (26 Dec 2026): Sellora cannot do it yet, or only this account may not. What each
-// step waits for, and on whom, comes after it (pk-lsteps: on the Advertising pages behind the page's ⓘ, runtime/ppc-layout.css 12b.).
-const pkLockWhy = locked => `<b class="pk-lwhy">${locked.length === 1 && locked[0].s === 'your Apply right' ? 'Apply is locked for your account. An admin can allow it on the Access page.'
-  : 'Apply is locked: Sellora can\'t change ads at Amazon yet. Use Send to review for now.'}</b>`;
+/* THE LOCKED BUTTON (26 Dec 2026; vishesh: "you can lock it, but dont hide it", then "apply to amazon should appear everywhere"): while Apply is
+ * locked, every place of the Advertising pages that offers a change shows this one button, shut, and beside it these words. How it looks:
+ * runtime/ppc-layout.css 12b. What the lock waits for: ads/search-terms.js staApplySteps, the one place that says so.
+ *   pkLockBtn   the button. attrs: what a page needs on it (its own data-…); cls: ' sm' in a small bar
+ *   pkLockWhy   why, in a few plain words: Sellora cannot do it yet, or only this account may not. use: what to press until then, by its name there
+ *   pkLockTxt   the same with the steps after it (pk-lsteps: on the Advertising pages behind the page's ⓘ), pkLockNote: as a line of its own
+ *   pkLockFace  the same look on a button that stands in index.html (its own words come back once Apply is open) */
+const PK_LOCK_T = '🔒 Apply to Amazon';
+const pkLockBtn = (attrs, cls) => `<button type="button" class="pk-apply is-locked${cls || ''}"${attrs ? ' ' + attrs : ''} disabled>${PK_LOCK_T}</button>`;
+const pkLockWhy = (locked, use = 'Use Send to review for now.') => `<b class="pk-lwhy">${locked.length === 1 && locked[0].s === 'your Apply right' ? 'Apply is locked for your account. An admin can allow it on the Access page.'
+  : `Apply is locked: ${locked.some(x => !x.here) ? 'Sellora can\'t change ads at Amazon yet' : 'it is not ready in this place yet'}.${use ? ' ' + use : ''}`}</b>`;
+const pkLockTip = locked => pkEsc('Waiting for: ' + locked.map(x => x.t + ' — ' + x.who).join('; '));
+const pkLockTxt = (locked, use, steps) => `${pkLockWhy(locked, use)}<span class="pk-lsteps"> ${steps || `Apply is locked — waiting for: ${locked.map(x => `${pkEsc(x.s)} (${pkEsc(x.who)})`).join(', ')}`}</span>`;
+const pkLockNote = (locked, use, steps) => `<small class="pk-locked" title="${pkLockTip(locked)}">${pkLockTxt(locked, use, steps)}</small>`;
+function pkLockFace(b, locked, words) {
+  b.classList.add('pk-apply');
+  b.classList.toggle('is-locked', locked);
+  b.textContent = locked ? PK_LOCK_T : words;
+}
+/* A PLACE WITH NO APPLY OF ITS OWN YET: the bars of ticked rows, the Campaign builder, Today, Dayparting's proposal, and a long list (once over it, not on
+ * each line). Its changes go to the review list, or into the file. So the day the lock opens the button stays shut there, and says so, until Apply is
+ * written for that place: then its pkActions or its own handler takes this one's place. Nothing here can send anything. */
+const PK_NOT_HERE = { s: 'Apply in this place', t: 'Apply is written for this place', who: 'Sellora', here: true };
+// (only the person's own right missing: having it would open nothing here either)
+const pkLockHere = () => { const l = pkLocked(); return l.some(x => x.s !== 'your Apply right') ? l : [PK_NOT_HERE]; };
+// These places are part of the Advertising layout (html.sx-on; their styles are in runtime/ppc-layout.css). A browser that has it switched off keeps the page as it was.
+const pkLockNew = h => { try { return document.documentElement.classList.contains('sx-on') ? h : ''; } catch (e) { return h; } };
+// The button and its words, for a bar or over a list. (Its two parts are items of the bar that holds them: .pk-lockset.)
+const pkLockSet = (use, cls) => pkLockNew(`<span class="pk-lockset">${pkLockBtn('', cls)}${pkLockNote(pkLockHere(), use)}</span>`);
 /**
  * One action bar. spec: { id, list: () => changes (each { act, what, where, now, after, bulkSkip? }), apply(list, dry) →
  * { msg, results: [{ ok, what, would, error }] }, review(list) → msg, bulk(list) → msg, demo: () => bool, size: 'sm' }.
@@ -925,14 +1009,12 @@ function pkActionsHtml(id) {
   const noBulk = list.filter(x => x.bulkSkip).length;
   return `<div class="pk-acts${sm ? ' pk-acts-sm' : ''}" data-pkacts="${pkEsc(id)}" role="group" aria-label="Actions">`
     + `<span class="pk-btns">${locked.length
-      ? `<button type="button" class="pk-apply is-locked${sm}" data-pkact="apply" data-pkid="${pkEsc(id)}" disabled>🔒 Apply to Amazon</button>`
+      ? pkLockBtn(`data-pkact="apply" data-pkid="${pkEsc(id)}"`, sm)
       : `<button type="button" class="pk-apply${sm}" data-pkact="apply" data-pkid="${pkEsc(id)}"${dis}>Apply to Amazon</button>`}`
     + `<button type="button" class="ghost${sm}" data-pkact="review" data-pkid="${pkEsc(id)}"${dis}>Send to review</button>`
     + `<button type="button" class="ghost${sm}" data-pkact="bulk" data-pkid="${pkEsc(id)}"${n && noBulk < n ? '' : ' disabled'}${noBulk ? ` title="${pkEsc(noBulk + ' of these cannot go in the bulk file: ' + (list.find(x => x.bulkSkip) || {}).bulkSkip)}"` : ''}>Add to bulk file</button></span>`
     + `<small class="pk-what">${n ? pkEsc(pkVerb(list)) : 'Nothing ticked'}${noBulk && noBulk < n ? ` · ${noBulk} not in the bulk file` : ''}</small>`
-    + (!locked.length ? '' : `<small class="pk-locked" title="${pkEsc('Waiting for: ' + locked.map(x => x.t + ' — ' + x.who).join('; '))}">${pkLockWhy(locked)}<span class="pk-lsteps"> ${s.compact
-      ? `🔒 Apply locked: waiting for ${pkEsc(locked[0].s)}${locked.length > 1 ? ` and ${locked.length - 1} more step${locked.length > 2 ? 's' : ''}` : ''}`
-      : `Apply is locked — waiting for: ${locked.map(x => `${pkEsc(x.s)} (${pkEsc(x.who)})`).join(', ')}`}</span></small>`)
+    + (!locked.length ? '' : pkLockNote(locked, undefined, s.compact ? `🔒 Apply locked: waiting for ${pkEsc(locked[0].s)}${locked.length > 1 ? ` and ${locked.length - 1} more step${locked.length > 2 ? 's' : ''}` : ''}` : ''))
     + '</div>';
 }
 // Redraw every bar of one id on screen (after a tick).
@@ -940,15 +1022,38 @@ function pkActionsRefresh(id) {
   try { document.querySelectorAll(`[data-pkacts="${id}"]`).forEach(el => { el.outerHTML = pkActionsHtml(id); }); } catch (e) { /* tests */ }
 }
 // A message for the person: in the drawer when it is open, and in the line at the bottom of the screen.
+// The bar of the ticked changes stands at the foot too (.sta-selbar): the words go above it, never on its buttons. Placed again when the bar comes, goes or
+// takes another line while the words stand there (a row ticked after them; on a phone its buttons and why Apply is locked wrap), and as the page scrolls: at
+// the end of its table the bar leaves the foot, and the words go back there.
+function pkMsgPlace() {
+  const t = $('pkToast');
+  if (typeof window === 'undefined' || t.classList.contains('hide')) return;                 // (a test without a page; no words on screen)
+  const bars = [...document.querySelectorAll('.sta-selbar')], H = window.innerHeight;
+  const bar = bars.filter(b => b.offsetHeight > 0).map(b => b.getBoundingClientRect()).find(r => r.top < H && r.bottom > H - t.offsetHeight - 28);
+  t.style.bottom = bar ? Math.round(H - bar.top + 10) + 'px' : '';
+  if (PK.barSee || typeof ResizeObserver !== 'function') return;
+  PK.barSee = new ResizeObserver(pkMsgPlace);
+  bars.forEach(b => PK.barSee.observe(b));
+  window.addEventListener('scroll', pkMsgPlace, { passive: true });
+}
 function pkMsg(text, bad) {
   const t = $('pkToast');
   t.innerHTML = `<span>${pkEsc(text)}</span><button type="button" class="sta-linkbtn" data-pktoastx="1">OK</button>`;
   t.classList.toggle('pk-bad', !!bad);
   t.classList.remove('hide');
+  pkMsgPlace();
   clearTimeout(PK.toastT);
   PK.toastT = setTimeout(() => t.classList.add('hide'), 12000);
   if (PK.dr) { const el = $('pkDrMsg'); if (el) el.textContent = text; }
   return text;
+}
+// What a bar's "Send to review" gives back: its words, or { msg, added: the changes that are in the list now, view, bad }. Then an Undo stands beside the words for 30
+// seconds (search-terms.js staAdded); what it takes back shows on the page, and in the details when they are still open (done).
+function pkSaySent(r, done) {
+  const o = r && typeof r === 'object' ? r : { msg: r }, msg = o.msg || 'Done.', bad = o.bad != null ? !!o.bad : /could not|fail|not /i.test(msg);
+  if (!o.added || !o.added.length || typeof staSayAdded !== 'function') return pkMsg(msg, bad);
+  staSayAdded(pkEsc(msg), staAdded(o.added, { view: o.view || 'all', back: done || null }), bad);
+  return msg;
 }
 // Run one button of a bar. "Send to review" says "Saving…" until the changes are in the list, on the button pressed (btn), and takes one press at a time.
 async function pkRun(id, what, btn) {
@@ -966,7 +1071,7 @@ async function pkRun(id, what, btn) {
   try {
     const msg = what === 'review' ? await s.review(list) : await s.bulk(list.filter(x => !x.bulkSkip));
     if (s.done) s.done(what);
-    return pkMsg(msg || 'Done.', /could not|fail|not /i.test(msg || ''));
+    return pkSaySent(msg, s.done ? () => s.done('undo') : null);
   } catch (e) { return pkMsg('Could not ' + (what === 'review' ? 'send to review: ' + (typeof saveErrWhy === 'function' ? saveErrWhy(e) : e.message || e) : 'write the bulk file: ' + (e.message || e)), true); } finally {
     if (what === 'review') PK.saving = false;
     saved();
@@ -1094,8 +1199,8 @@ function pkWhereChanges(id, b, o) {
 }
 // Send review items to the review list (each saved as Search Term Analysis saves its own).
 async function pkReviewItems(items) {
-  for (const it of items) await staRlSave(it);
-  return `${items.length} change${items.length === 1 ? '' : 's'} sent to the review list.`;
+  const R = await staRlAdd(items);
+  return { msg: R.msg, added: R.added, bad: R.bad };
 }
 // The bulk file for review items: staBulkRow per item (kinds it does not know say why), one file per brand; each change in it is kept in the review list as downloaded (staFileNow).
 async function pkBulkItems(items, tag) {
@@ -1793,6 +1898,8 @@ function pkClick(e) {
     return;
   }
   if (t.closest('[data-pkclose]') || t.closest('#pkDrClose')) { pkDrawerClose(); return; }
+  const again = t.closest('[data-pkretry]');
+  if (again) { pkTryAgain(again.dataset.pkretry, again); return; }
   if (t.closest('[data-pktoastx]')) { $('pkToast').classList.add('hide'); return; }
   const go = t.closest('[data-pkgo]');
   if (go) {

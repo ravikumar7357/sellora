@@ -70,8 +70,9 @@ function page(o) {
   const json = x => JSON.parse(C.run(`JSON.stringify(${x}, (k, v) => (v instanceof Map ? [...v] : v instanceof Set ? [...v] : v))`) || 'null');
   return { C, D, ask, held, ticks, answer, json, run: C.run, html: id => String(C.els[id] ? C.els[id].innerHTML : '') };
 }
+const IG_BAD = `(IG.bad || []).map(([what, e]) => what + ': ' + e.message).join('; ')`;      // what a step could not read, in order
 const flat = v => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().map(k => [k, flat(v[k])]) : Array.isArray(v) ? v.map(flat) : v);
-const guardOf = X => JSON.stringify([X.html('igMain'), X.html('igAsOf'), X.run('IG.err'), ...['SP', 'CPC'].map(b => flat(X.json(`(({ products, cards, boxes, forecast, lost }) => ({ products, cards, boxes, forecast, lost }))(igModel(igSources(), '${b}'))`))), flat(X.json('[WEEKLY.rows, WEEKLY.nAt, WDAY, D_EVENTS, D_PLAN, AGE, STS.SP, STS.CPC, ST_RL.items, TREND, VI.data.stock]'))]);
+const guardOf = X => JSON.stringify([X.html('igMain'), X.html('igAsOf'), X.run(IG_BAD), ...['SP', 'CPC'].map(b => flat(X.json(`(({ products, cards, boxes, forecast, lost }) => ({ products, cards, boxes, forecast, lost }))(igModel(igSources(), '${b}'))`))), flat(X.json('[WEEKLY.rows, WEEKLY.nAt, WDAY, D_EVENTS, D_PLAN, AGE, STS.SP, STS.CPC, ST_RL.items, TREND, VI.data.stock]'))]);
 const guard = async (X, pick) => { X.run('ensureInvGuard()'); const p = X.run('IG.loading'); await X.answer(pick); await p; await turn(20); X.run('renderInvGuard()'); };
 const n = (l, x) => l.filter(y => y === x).length;
 
@@ -94,7 +95,7 @@ const n = (l, x) => l.filter(y => y === x).length;
   Z.run('renderInvGuard()');
   ok('the review list and each brand\'s lists are read once', n(Z.ask, 'adsActions') === 1 && n(Z.ask, 'adsSettings/SP') === 1 && n(Z.ask, 'adsSettings/CPC') === 1, Z.ask);
   const first = guardOf(Z);
-  ok('the page is there: products out of stock with running ads, no error', Z.html('igMain').length > 2000 && Z.run('IG.loaded') === true && Z.run('IG.err || ""') === '' && Z.json(`igModel(igSources(), 'SP').boxes`).oos > 0, [Z.json(`igModel(igSources(), 'SP').boxes`), Z.run('IG.err')]);
+  ok('the page is there: products out of stock with running ads, no error', Z.html('igMain').length > 2000 && Z.run('IG.loaded') === true && Z.run(IG_BAD) === '' && Z.json(`igModel(igSources(), 'SP').boxes`).oos > 0, [Z.json(`igModel(igSources(), 'SP').boxes`), Z.run('IG.err')]);
   {
     const Y = page(), t = Y.run('staLoad()');                 // Search Term Analysis was open before
     await Y.answer();
@@ -123,7 +124,7 @@ const n = (l, x) => l.filter(y => y === x).length;
     Y.C.loadDeals = async () => { throw new Error('made up'); };
     Y.C.loadAgeCache = async () => { throw new Error('made up too'); };
     await guard(Y);
-    ok('named in its own words and order, the rest is there', Y.run('IG.err') === 'the Deal Calendar: made up; Inventory Age: made up too' && Y.run('IG.loaded') === true && Y.json(`igModel(igSources(), 'SP').boxes`).oos > 0, Y.run('IG.err'));
+    ok('named in its own words and order, the rest is there', Y.run(IG_BAD) === 'the Deal Calendar: made up; Inventory Age: made up too' && Y.run('IG.loaded') === false && Y.json(`igModel(igSources(), 'SP').boxes`).oos > 0, Y.run(IG_BAD));
     const W = page({ refuse: (p, k) => p === 'adsActions' && k === 1 });
     await guard(W);
     ok('a review list that could not be read is tried again, and is there', n(W.ask, 'adsActions') === 2 && W.run('ST_RL.where') === 'fs' && W.run('ST_RL.items.length') === 1, [n(W.ask, 'adsActions'), W.run('ST_RL.where')]);

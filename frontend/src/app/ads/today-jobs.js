@@ -147,7 +147,7 @@ function tdjPaint() {
   if (!rows.length) { el.innerHTML = X.off ? `<p class="tdy-na">Biggest keywords: ${mkShowBtn('st', X.off)}</p>` : ''; return; }
   const inHalf = X.list.filter(j => X.half.keys.has(j.k)).length, tip = k => ` title="${staEsc(TJ_TIPS[k])}"`;
   const half = X.half.of < 2 ? '' : `${tdyN(X.half.n, 'keyword or target', 'keywords and targets')} of ${staInt(X.half.of)} ${X.half.n === 1 ? 'takes' : 'take'} half of the ad spend. ${inHalf ? `${staInt(inHalf)} of them ${inHalf === 1 ? 'has' : 'have'} a change here` : 'None of them has a change here'}.`;
-  el.innerHTML = '<div class="tdy-sec"><h3>Biggest keywords, one by one</h3><small>30 days, most money above target first</small></div>'
+  el.innerHTML = '<div class="tdy-sec"><h3>Biggest keywords, one by one</h3><small>30 days, most money above target first</small></div>' + tdyLock()
     + `<div class="card tdj-card"><table class="tdj"><thead><tr><th scope="col">Keyword or target</th><th scope="col">ACoS</th><th scope="col"${tip('small')}>Small searches</th><th scope="col"${tip('bid')}>Bid now and new</th><th scope="col"${tip('above')}>Above target</th><th scope="col"><span class="tdj-sr">What to do</span></th></tr></thead>`
     + `<tbody>${rows.map(tdjRowHtml).join('')}</tbody></table>`
     + `<div class="tdy-more"><span>${staInt(rows.length)} of ${staInt(X.list.length)}${X.off ? ' · ' + mkShowBtn('st', X.off) : ''}</span>${left ? `<button type="button" class="tdy-link" data-tdj="more">Show ${staInt(Math.min(left, TJ.STEP))} more</button>` : rows.length > TJ.SHOW ? '<button type="button" class="tdy-link" data-tdj="less">Show fewer</button>' : ''}</div></div>`

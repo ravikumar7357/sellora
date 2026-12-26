@@ -371,13 +371,15 @@ function tdyHtml(T, live, said) {
   }
   const show = TDY.all ? list.length : TDY_SHOW, cards = list.slice(0, TDY_FIRST), rows = list.slice(TDY_FIRST, Math.max(show, TDY_FIRST));
   const seen = cards.length + rows.length, left = list.length - seen;
-  return head + tgt + chips + note + `<div class="tdy-sec"><h3>Fix these first</h3><small>30 days, most money first</small></div>`
+  return head + tgt + chips + note + `<div class="tdy-sec"><h3>Fix these first</h3><small>30 days, most money first</small></div>${list.some(a => a.K.file) ? tdyLock() : ''}`
     + `<div class="tdy-cards">${cards.map(a => tdyCard(a, live)).join('')}</div>`
     + (list.length > TDY_FIRST ? `<div class="card tdy-rows">${rows.map(a => tdyRow(a, live)).join('')}<div class="tdy-more"><span>${staInt(seen)} of ${staInt(list.length)}</span>`
       + (left ? `<button type="button" class="tdy-link" data-tdyall="1">Show ${staInt(left)} more</button>` : list.length > TDY_SHOW ? '<button type="button" class="tdy-link" data-tdyall="0">Show fewer</button>' : '') + '</div></div>' : '')
     + (live && (!TDY.chip || TDY.chip === 'down') ? '<div id="tdyJobs"></div>' : '') + foot;
 }
 const tdyMoney = a => (a.v >= 0.5 ? staMoney0(a.v) : '');
+// The locked "Apply to Amazon" of a list, once over it (each line has its own Add to bulk file).
+const tdyLock = () => `<div class="tdy-lock">${adsKit(() => pkLockSet('Use Add to bulk file for now.', ' sm'))}</div>`;
 const tdyInFile = id => ST_RL.items.filter(x => x.tdy === id && x.status === 'approved').length;
 // The buttons of an action: its main one (Add to bulk file, or Open when it has none or none is ready), Done, Postpone, Remove.
 function tdyBtns(a, live) {
@@ -630,11 +632,11 @@ function tdyDlgDraw() {
   $('tdyDlg').innerHTML = '<div class="modalbox"><div class="sta-mh"><div>'
     + `<b id="tdyDlgT">${D.hand && !D.done ? 'What did you change in Amazon?' : staEsc(D.one ? tdjName(D.one.g) : tdyHead(a.K, a.n, D.c))}</b><small>${D.one ? staEsc(`${tdjName(D.one.g)} · ${staBrandName(D.one.g.brand)} · ${D.one.g.cn}`) : `${D.hand && !D.done ? staEsc(a.title) + ' · ' : ''}${staEsc(tdySub(a))}${tdyMoney(a) ? ' · ' + tdyMoney(a) + ' ' + staEsc(tdyMoneyL(a.K, a.n, D.c)) : ''}`}</small></div><button type="button" class="sta-x" data-tdyx="1" title="Close" aria-label="Close">✕</button></div>`
     + `<div class="sta-mb">${D.done ? `<p class="tdy-done" role="status">${D.done}</p>` : D.hand ? file : file + what}</div>`
-    + `<div class="sta-mf"><small id="tdyDlgNote" role="status">${D.busy ? 'Saving…' : D.done ? '' : D.hand ? 'This changes nothing at Amazon.' : a.K.file ? 'Nothing changes at Amazon until you upload the file.' : ''}</small><div class="btns">${D.done && D.hand
+    + `<div class="sta-mf"><small id="tdyDlgNote" role="status">${D.busy ? 'Saving…' : D.done ? '' : D.hand ? 'This changes nothing at Amazon.' : a.K.file ? 'Nothing changes at Amazon until you upload the file.' + adsKit(() => pkLockNew(pkLockNote(pkLockHere(), 'Use Add to bulk file for now.'))) : ''}</small><div class="btns">${D.done && D.hand
       ? `${D.ids.length ? '<button type="button" class="ghost" data-tdyunmark="1">Undo</button>' : ''}<button type="button" class="ghost" data-tdyhist="1">See PPC History</button><button type="button" data-tdyx="1">Close</button>`
       : D.done ? `<button type="button" class="ghost" data-tdysnz="1">Postpone it for ${MK_DAYS} days</button><button type="button" data-tdyfile="1">See the bulk file</button>`
       : D.hand ? `<button type="button" class="ghost" ${D.own ? 'data-tdyx="1">Close' : `data-tdyswap="1"${D.busy ? ' disabled' : ''}>Back`}</button><button type="button" id="tdyDlgOk" data-tdymark="1"${on && !D.busy ? '' : ' disabled'}>Mark ${on ? staInt(on) + ' ' : ''}as done</button>`
-      : `${openBtn}<button type="button" class="ghost" data-tdyx="1">Close</button>${a.K.file ? `<button type="button" id="tdyDlgOk" data-tdyok="1"${on && !D.busy ? '' : ' disabled'}>Add ${staInt(on)} to bulk file</button>` : ''}`}</div></div></div>`;
+      : `${openBtn}<button type="button" class="ghost" data-tdyx="1">Close</button>${a.K.file ? `${adsKit(() => pkLockNew(pkLockBtn()))}<button type="button" id="tdyDlgOk" data-tdyok="1"${on && !D.busy ? '' : ' disabled'}>Add ${staInt(on)} to bulk file</button>` : ''}`}</div></div></div>`;
 }
 // The changes on show: those for the file, or what was done by hand (at most as many as are listed: nobody ticks what they cannot see).
 const tdyTicks = D => (D.hand ? (D.H || []).slice(0, TDY_LIST) : D.C.go);

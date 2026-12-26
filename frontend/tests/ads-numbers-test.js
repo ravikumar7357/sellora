@@ -102,7 +102,7 @@ function barFigs(C, id) {
   const unscope = t => t.replace(/ · (?:final figures|calendar|last 30 days|today)[^$]*?(?= (?:i )?\$)/g, '').replace(/ i (?=\$)/g, ' ');
   // Stage 4: the small terms beside Potential Budget Recovery; UI 1: as a chip, "+ $100 not judged" ("each term counted once" is in the tip)
   ok('Search Term Analysis\'s cards, box, chips and target line: the figures as before the move', stTgt.includes(BEFORE.tgt) && stTerm.includes(BEFORE.stake$) && unscope(stBox).startsWith(BEFORE.box)
-    && strip(C.els.stActBar.innerHTML) === BEFORE.chips && strip(C.els.stCpTarget.textContent || '') === BEFORE.line, `${stTerm} | ${stTgt} | ${stBox.slice(0, 80)} | ${strip(C.els.stActBar.innerHTML)} | ${C.els.stCpTarget.textContent}`);
+    && strip(C.els.stActBar.innerHTML.replace(/<span class="pk-lockset">[\s\S]*$/, '')) === BEFORE.chips && strip(C.els.stCpTarget.textContent || '') === BEFORE.line, `${stTerm} | ${stTgt} | ${stBox.slice(0, 80)} | ${strip(C.els.stActBar.innerHTML)} | ${C.els.stCpTarget.textContent}`);
 
   console.log('== 3. the "Data as of" bar ==');
   ok('every Ads page has it, the same', Object.values(seen).every(x => x.asof === ref.asof) && /Data as of Ridhi sales to 29 Nov · ads to 28 Nov Cotton Print Club sales to 29 Nov · ads to 28 Nov/.test(ref.asof), Object.values(seen).map(x => x.asof));

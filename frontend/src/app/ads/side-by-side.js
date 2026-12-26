@@ -51,7 +51,8 @@ function tSideDraw(A, salesEnd) {
   const el = $('tSide');
   if (!el || adsLeft('trends')) return;
   if (!A.keys.length) {
-    el.innerHTML = '<div class="ts-head"><b class="ui-card-title">Compare side by side</b></div><p class="muted ts-none">Nothing stored yet. Press Refresh: sales come back in a couple of minutes, the ad figures take longer.</p>';
+    el.innerHTML = '<div class="ts-head"><b class="ui-card-title">Compare side by side</b></div><p class="muted ts-none">' + (T_STORE_ERR || T_NIGHT_BAD.length ? 'The figures could not be read: the message at the top says why.'
+      : 'Nothing stored yet. Press Refresh: sales come back in a couple of minutes, the ad figures take longer.') + '</p>';
     return;
   }
   const T = tSideRows(A, salesEnd, T_SIDE.flatMap(g => g[1].map(m => m[0]))), list = tCmpList(), cur = tCmp(), words = list.find(x => x[0] === cur)[1];

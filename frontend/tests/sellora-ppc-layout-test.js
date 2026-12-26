@@ -90,7 +90,7 @@ const PIECES = [
   ['the page title', 'id="pageTitle"'], ['the top bar', 'class="topbar"'], ['the Demo data switches', 'data-dpdemo'], ['', 'data-igdemo'],
   ['the notes\' places (22 Dec 2026): a card\'s line under its name', '<div class="tt"><b'], ['', 'sta-warnline'], ['', 'sta-winnote'], ['', 'plx-tags'], ['', 'ig-both'], ['', 'ig-lost'], ['', 'dp-both'], ['', 'dp-empty'],
   ['', 'adh-notes'], ['', 'adh-srcs'], ['', 'adx-cmiss'], ['', 'adx-ch-sub'], ['', 'yoy-sec-sub'], ['', 'camps-split'], ['', 'sta-stat-p'], ['', 'sta-bline'],
-  ['the locked Apply buttons\' marks', 'pk-locked'], ['', 'ig-locked'], ['', 'dp-locked'], ['', 'plx-apply'], ['', "'Waiting for: '"], ['Product Performance\'s view and parent', 'px-view'], ['', 'id="pxPar"'],
+  ['the locked Apply buttons\' marks', 'pk-locked'], ['', 'is-locked'], ['', 'dp-locked'], ['', 'plx-apply'], ['', "'Waiting for: '"], ['Product Performance\'s view and parent', 'px-view'], ['', 'id="pxPar"'],
   ['the page kit\'s explainer', 'data-pkhow'], ['the kit\'s header', 'data-pkhead'], ['the export to Excel', 'pkExportBtn'],
 ];
 PIECES.forEach(([what, s]) => ok(`the page still has ${what || s} (${s})`, SRC.includes(s)));
@@ -107,7 +107,7 @@ const WORDS = [
   ["the no-target sentence (search-terms.js STA_NOTGT)", "const STA_NOTGT = 'Has orders · not judged (no target)'"],
   ['the no-target hold (search-terms.js r.hold)', "r.hold = 'No target ACoS: profit not judged'"],
   ['the banner\'s count, in term rows', 'term row${unjudged[b] === 1 ? \'\' : \'s\'} not judged: no target.'],
-  ["the Overview's nightly lines (placement.js tNightlyWords)", "${behind ? 'Brought in' : 'Up to date —'} nightly run of"], ['', "Nothing new from last night's run"],
+  ["the Overview's nightly lines (placement.js tNightlyWords)", "${behind || miss ? 'Brought in' : 'Up to date —'} nightly run of"], ['', "Nothing new from last night's run"],
   ['…and their error look (account-trends.js tMsg)', "m.className = bad ? 'err' : 'muted'"],
   ['"may be stuck"', 'the nightly job may be stuck'], ['the greyed chips\' words', "'coming soon'"], ['', "'no figures yet'"],
   ["the test site's note (Inventory Guard)", 'This is the test site'],
@@ -183,10 +183,11 @@ console.log('== 5. a locked "Apply to Amazon" shows, with its lock (vishesh, 26 
 {
   const css = layCss.replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = css.split('}').filter(r => /pk-apply|data-igact="apply"|data-dpamz|plx-apply|stDlgApply|stRlApply/.test(r.slice(0, r.lastIndexOf('{'))));
-  ok('no rule hides an Apply button: one gives the shut ones their look', rules.length === 1 && !/display:none/.test(rules.join('')) && /\[disabled\]\{/.test(rules[0]), rules.join(' | '));
+  ok('no rule hides an Apply button; one gives the shut ones their look wherever they stand, one the same in the dark bar of ticked rows', rules.length === 3 && !/display:none|visibility|opacity:0/.test(rules.join(''))
+    && rules.filter(r => /^\s*html\.sx-on body\.sx-ads button\.pk-apply\.is-locked\.is-locked\[disabled\]\{/.test(r)).length === 1 && rules.filter(r => /\.sta-selbar button\.pk-apply\.is-locked/.test(r)).length === 1, rules.join(' | '));
   ok('…nor the script (it only reads the locks, for the ⓘ)', !/pk-apply|data-dpamz|stDlgApply|stRlApply/.test(layJs));
   const kit = fs.readFileSync(path.join(FRONT, 'src', 'app', 'core', 'page-kit.js'), 'utf8');
-  ok('why it is locked stands beside it in a few plain words; the steps it waits for are behind the ⓘ', /const pkLockWhy = locked => `<b class="pk-lwhy">/.test(kit) && /\.pk-lsteps\{display:none\}/.test(css) && /buttons are locked\. They open by themselves once it can/.test(layJs));
+  ok('why it is locked stands beside it in a few plain words; the steps it waits for are behind the ⓘ', /const pkLockWhy = \(locked, use = '[^']+'\) => `<b class="pk-lwhy">/.test(kit) && /\.pk-lsteps\{display:none\}/.test(css) && /buttons are locked\.'/.test(layJs) && /' They wait for: '/.test(layJs) && !/open by themselves once it can/.test(layJs));
 }
 
 console.log('== 6. Product Performance\'s bar with the dates goes by a class (25 Dec 2026, speed) ==');

@@ -3,7 +3,7 @@
  * For every campaign × placement (Top of Search, Rest of Search, Product Page; Off Amazon has no adjustment) it says
  * Raise / Lower / Keep / Not enough data, with the adjustment now and the one proposed, and the evidence; the change goes
  * to the shared review list (Search Term Analysis's: Firestore adsActions) and leaves as an Amazon bulk file row
- * (Entity "Bidding Adjustment"). "Apply now" is drawn but off until Sellora has Amazon edit permission (ADS_APPLY in
+ * (Entity "Bidding Adjustment"). "Apply now" is drawn, locked, until the lock on Apply opens (staApplySteps in
  * search-terms.js); each review item already carries the full call that route will make (api).
  *
  * READS (all loaded by staLoad, Search Term Analysis's loader):
@@ -465,6 +465,13 @@ function plxSpendDiff(P) {
     + (same ? 'Why: two separate Amazon reports, one by campaign placement and one by keyword and target, each totalled by Amazon on its own, so they rarely match to the cent. Sellora shows each as Amazon sent it and moves nothing from one to the other.'
       : 'Why: different days give different totals; each page judges on its own report.') + '</span>';
 }
+// What this page could not read, each with why (core/page-kit.js pkUnread): Placement's own reports, Amazon's record, the nightly totals.
+function plxUnread() {
+  const src = ST.src || {}, of = (n, what) => (src[n] && !src[n].ok && !src[n].off ? { n, what, why: adsKit(() => pkUnreadWhy(src[n].err)) || '' } : null);
+  return [of('plcSettled', 'Amazon\'s 7-day placement reports'), of('plcRecent', 'the last 7 days of placements'), of('adEntities', 'Amazon\'s record of your campaigns'),
+    PLC.fail ? { n: 'placement', what: 'the nightly spend by placement', why: PLC.fail } : null].filter(x => x && x.why);
+}
+const plxNoReport = () => plxUnread().find(x => x.n === 'plcSettled') || null;      // the report every decision is made from
 function plxDataLine(P) {
   const parts = [];
   if (P.settled) parts.push(P.win === '7'
@@ -474,18 +481,20 @@ function plxDataLine(P) {
   if (staFOn()) parts.push('Filters narrow what is shown only: every decision is judged on the whole campaign. Placement figures are per campaign, so they cover every product in it.');
   const dif = plxSpendDiff(P);
   if (dif) parts.push(dif);
-  const src = ST.src || {};
+  const src = ST.src || {}, unread = plxUnread();
   const one = (name, label) => {
     const x = src[name];
     if (!x) return '';
+    if (unread.some(u => u.n === name)) return `<span class="sta-dash">✗ ${label}: could not be read</span>`;     // (its reason is the first line)
     if (x.ok) return `<span class="sta-ok">✓ ${label} ${staEsc(x.at || '')}</span>`;
     if (x.off) return `<span class="sta-dash">${label}: not switched on yet</span>`;
     return `<span class="sta-bad" title="${staEsc(x.err || '')}">✗ ${label}: could not be read</span>`;
   };
   parts.push('Amazon data: ' + [one('plcSettled', '7-day placement reports'), one('adEntities', 'current adjustments'),
     PLC.at ? `<span class="sta-ok">✓ nightly placements ${staEsc(PLC.at)}</span>` : ''].filter(Boolean).join(' · '));
+  if (unread.length && (P.settled || !plxNoReport())) parts.unshift(`<span><span class="sta-bad">${staEsc(pkUnread(unread))}</span> ${pkRetryBtn('plc', ensurePlc)}</span>`);
   const warn = [];
-  if (!P.settled) warn.push('<b>No decisions yet:</b> they need the Ads backend\'s 7-day placement reports, which your Sellora admin switches on. The chart and tables below are from the nightly run.');
+  if (!P.settled && !plxNoReport()) warn.push('<b>No decisions yet:</b> they need the Ads backend\'s 7-day placement reports, which your Sellora admin switches on. The chart and tables below are from the nightly run.');
   if (P.settled && !P.ent) warn.push('Amazon\'s current adjustments are not read yet: decisions show the direction, and cannot go into a bulk file until they are.');
   // No target: the warning at the top of the page says so (staTgtWarn). Not when the lists could not be read: then the line under the filters does.
   const none = staFbLost() ? [] : staNoTgtBrands(P.brands);
@@ -581,7 +590,7 @@ function plxActBar(P) {
     + (inWait && fine.length ? '<span class="sta-actl af-fine">Decision</span>' + fine.map(([k, t]) => chip(k, t, n[k])).join('') : '')
     + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} ${staInt(tick.length)} on this page</button>` : '')
     // why the table's Apply buttons are locked, said once over it (each row holds one)
-    + (!ADS_APPLY.on && rows.some(r => r.can && (r.dec === 'raise' || r.dec === 'lower')) ? `<small class="pk-locked plx-lockwhy" title="${staEsc(ADS_APPLY.why)}">${adsKit(() => pkLockWhy(pkLocked()))}</small>` : '');
+    + (!staApplyOn() && rows.some(r => r.can && (r.dec === 'raise' || r.dec === 'lower')) ? adsKit(() => pkLockNote(pkLocked())) : '');
 }
 
 // Each decision's words and tone (its badge; Download Excel's Decision column).
@@ -599,13 +608,13 @@ function plxDecCell(r) {
     : r.pk === 'off' && r.sp > 0 ? `<a class="sta-btn dim sm" href="${staEsc(plxStHref(r, 'all'))}" data-gost="${staEsc(r.key)}" data-view="all">Its search terms →</a>` : '';
   return `<td class="sta-ev plx-dec${link ? ' has-link' : ''}">${staBadge(B[0], B[1])}${move}<div class="sta-why">${staEsc(r.why || '')}</div>${link}<button type="button" class="sta-linkbtn pk-dlink" data-plxdr="${staEsc(r.key)}">Details</button></td>`;
 }
-// The action cell: Apply now (off until Sellora may change Amazon), Send to review.
+// The action cell: Apply now (until the lock opens, the locked button every page has), Send to review.
 function plxActCell(r) {
   if (r.dec === 'review') return '<td class="plx-actc"><span class="sta-dash">In the review list</span></td>';
   if (!(r.dec === 'raise' || r.dec === 'lower')) return '<td class="plx-actc"><span class="sta-dash">No change proposed</span></td>';
   if (!r.can) return `<td class="plx-actc"><span class="sta-dash" title="Amazon's current adjustment is needed for the bulk file">Needs Amazon's current %</span></td>`;
   return `<td class="plx-actc"><div class="plx-acts">
-      <button type="button" class="sta-btn plx-apply" data-apply="${staEsc(r.key)}"${ADS_APPLY.on ? '' : ' disabled'} title="${staEsc(ADS_APPLY.on ? 'Change it at Amazon now' : ADS_APPLY.why)}">${ADS_APPLY.on ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'}Apply now</button>
+      ${staApplyOn() ? `<button type="button" class="sta-btn plx-apply" data-apply="${staEsc(r.key)}" title="Change it at Amazon now">Apply now</button>` : adsKit(() => pkLockBtn(`data-apply="${staEsc(r.key)}" title="${staEsc(ADS_APPLY.why)}"`, ' sta-btn'))}
       <button type="button" class="sta-btn dim" data-send="${staEsc(r.key)}">Send to review</button></div></td>`;
 }
 
@@ -666,15 +675,16 @@ function plxTable(P) {
       <td class="num">${staMoney(r.s)}</td><td class="num">${staInt(r.o)}</td><td class="num">${num(r.acos, staPct)}</td>
       <td class="num">${num(r.cpc, staMoney)}</td><td class="num">${num(r.cvr, staPct)}</td></tr>`).join('');
   }).join('');
-  const empty = !P.settled
+  const lost = !P.settled && !!plxNoReport();
+  const empty = lost ? pkError({ title: 'Could not load the placement decisions', why: pkUnread(plxUnread()), retry: pkRetry('plc', ensurePlc) }) : !P.settled
     ? 'Placement decisions appear here once the Ads backend sends its 7-day placement reports. Until then, the chart and the two tables below show the nightly 30-day figures.'
     : plxNoneHtml(P) ? plxNoneHtml(P)
     : PLX_ACT || $('plxFilter').value || $('plxPlace').value || staFOn() ? 'Nothing matches these filters.' : 'No Sponsored Products placements in this window.';
-  $('plxTable').innerHTML = head + '<tbody>' + (body || `<tr><td colspan="12" class="muted" style="padding:16px 22px">${empty}</td></tr>`) + '</tbody>';
-  $('plxFoot').innerHTML = camps.length > PLX.PAGE
+  $('plxTable').innerHTML = head + '<tbody>' + (body || `<tr${lost ? ' class="pk-lost"' : ''}><td colspan="12" class="muted" style="padding:16px 22px">${empty}</td></tr>`) + '</tbody>';
+  $('plxFoot').innerHTML = plxNoteHtml() + (camps.length > PLX.PAGE
     ? `<span>${PLX_PG * PLX.PAGE + 1}–${Math.min(camps.length, (PLX_PG + 1) * PLX.PAGE)} of ${staInt(camps.length)} campaigns</span>
        <span class="sta-pages"><button type="button" class="ghost" data-pg="-1"${PLX_PG ? '' : ' disabled'}>← Previous</button><button type="button" class="ghost" data-pg="1"${PLX_PG < pages - 1 ? '' : ' disabled'}>Next →</button></span>`
-    : camps.length ? `<span>${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'}${PLX_ACT ? ' with a matching placement' : ''}</span>` : '';
+    : camps.length ? `<span>${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'}${PLX_ACT ? ' with a matching placement' : ''}</span>` : '');
   staHeadTips('plxTable');
   // Stage 6: the table's frame; UI 3: its totals row, every campaign after the filters (all pages), ACoS / CPC / CVR from the sums
   if (typeof pkTableKit === 'function') pkTableKit('plxTable', { page: 'plc', fit: true, act: ['Action'], picker: 'plxCols', totals: Object.assign(pkSumFigs(camps), { n: camps.length, what: camps.length === 1 ? 'campaign' : 'campaigns' }) });
@@ -743,7 +753,13 @@ function plxDrOpen(key) {
 }
 // Send rows to the review list. Two changes to the same placement never both wait. btn: the button pressed ("Saving…" until every row has answered);
 // one send at a time: a row's button drawn anew meanwhile (another filter) takes no second press.
-let PLX_BUSY = false;
+// What it did stands under the table for 30 seconds, with its Undo (search-terms.js staAdded), also when the table is drawn again.
+let PLX_BUSY = false, PLX_NOTE = { t: 0, text: '', k: '', bad: false };
+const plxNoteHtml = () => (Date.now() - PLX_NOTE.t < STA_UNDO_MS ? `<span class="plx-note${PLX_NOTE.bad ? ' sta-bad' : ''}">${PLX_NOTE.text}${PLX_NOTE.k ? ' ' + staUndoBtns(PLX_NOTE.k) : ''}</span>` : '');
+function plxSay(text, k, bad) {
+  PLX_NOTE = { t: Date.now(), text, k: k || '', bad: !!bad };
+  renderPlx();
+}
 async function plxSend(rows, btn) {
   if (PLX_BUSY) return;
   PLX_BUSY = true;
@@ -751,17 +767,19 @@ async function plxSend(rows, btn) {
   try { await plxSendRows(rows); } finally { PLX_BUSY = false; saved(); }
 }
 async function plxSendRows(rows) {
-  const open = new Set(ST_RL.items.filter(x => x.kind === 'plc' && STA_OPEN_ST.includes(x.status)).map(x => x.key));
-  let n = 0, skip = 0;
+  const open = new Set(ST_RL.items.filter(x => x.kind === 'plc' && STA_OPEN_ST.includes(x.status)).map(x => x.key)), added = [];
+  let skip = 0;
   const errs = [];
   for (const r of rows) {
     if (!r.can || open.has(r.key)) { skip++; continue; }
-    try { await staRlSave(plxItem(r)); n++; open.add(r.key); } catch (e) { skip++; errs.push(saveErrWhy(e)); }
+    const it = plxItem(r);
+    try { await staRlSave(it); added.push(it); open.add(r.key); } catch (e) { skip++; errs.push(saveErrWhy(e)); }
     PLX_SEL.delete(r.key);
   }
   staRlBadge();
-  renderPlx();
-  $('plxFoot').insertAdjacentHTML('afterbegin', `<span class="plx-note">${n ? `${n} change${n === 1 ? '' : 's'} added to the review list` : 'Nothing added'}${skip - errs.length ? ` · ${skip - errs.length} skipped (already waiting, or no current % from Amazon)` : ''}${errs.length ? ` · ${errs.length} could not be saved: ${staEsc(errs[0])}` : ''}${ST_RL.where === 'local' ? ' · kept in this browser until the shared list is switched on' : ''}.</span>`);
+  const n = added.length;
+  plxSay(`${n ? `${n} change${n === 1 ? '' : 's'} added to the review list` : 'Nothing added'}${skip - errs.length ? ` · ${skip - errs.length} skipped (already waiting, or no current % from Amazon)` : ''}${errs.length ? ` · ${errs.length} could not be saved: ${staEsc(errs[0])}` : ''}${ST_RL.where === 'local' ? ' · kept in this browser until the shared list is switched on' : ''}.`,
+    n ? staAdded(added, { view: 'plc', say: plxSay }) : '', !n);
 }
 const plxRowOf = key => (PLX_LAST ? PLX_LAST.rowsAll : []).find(r => r.key === key);
 
@@ -772,6 +790,7 @@ function plxSelBar() {
   const up = sel.filter(r => r.dec === 'raise').length;
   $('plxSelTxt').innerHTML = `<b>${sel.length} selected</b> · ${up} raise, ${sel.length - up} lower`;
   $('plxSelAdd').textContent = `Send ${sel.length} to review`;
+  $('plxSelLock').innerHTML = adsKit(() => pkLockSet());
 }
 
 // The address plxGoSt opens: Search Term Analysis on the brand, the view and the campaign (#st?brand=SP&view=burn&sub=target&q=…).
@@ -814,7 +833,7 @@ function plxLegend() {
       `After a change is seen at Amazon, ${PLX.COOLDOWN} days before the next one ("Recently changed"); a downloaded change not seen at Amazon yet holds it too. After that the reason says how many of the 30 days are after the change.`])
     + L('What happens to a change', [
       '<b>Send to review</b> puts it in the shared review list (the same one as Search Term Analysis). Approved changes download as an Amazon bulk file (Entity "Bidding Adjustment", the new % as a whole number) to upload in the Ads console.',
-      `<b>Apply now</b> is off: ${staEsc(ADS_APPLY.why)} Each change already carries the exact call Sellora will make then (the campaign's three placements, so the other two are not reset).`,
+      `${staApplyOn() ? '<b>Apply now</b> changes it at Amazon.' : `<b>Apply to Amazon</b> is locked. ${staEsc(ADS_APPLY.why.replace(/\.?$/, '.'))}`} Each change already carries the exact call Sellora will make then (the campaign's three placements, so the other two are not reset).`,
       'Bidding strategy matters: with "Dynamic bids · up and down", Amazon may raise a Top of Search bid by up to 100% on top of the adjustment.']);
 }
 

@@ -158,14 +158,15 @@ let H = null;
   await key('Escape');
 
   console.log('== (c) Apply, shut, where it stands outside the panel ==');
+  const LOCKED = '🔒 Apply to Amazon';
   const OWN = sel => ev(`[...document.querySelectorAll(${J(sel)})].filter(e => e.getClientRects().length).map(e => ({ t: e.textContent.trim(), shut: e.disabled, off: e.getBoundingClientRect().right > innerWidth + 0.5 }))`);
   for (const [view, w, h, phone] of [['a computer', 1440, 900, false], ['a phone', 390, 844, true]]) {
     await size(w, h, phone);
     await ready(PAGES.find(p => p[0] === 'plc'));
-    await until(`document.querySelectorAll('.plx-apply').length > 0`, 20000, 'Placement\'s own buttons');
+    await until(`document.querySelectorAll('.plx-acts [data-apply]').length > 0`, 20000, 'Placement\'s own buttons');
     await sleep(500);
-    const b = await OWN('#panePlc .plx-apply'), r = await OWN('#panePlc .plx-acts [data-send]');
-    ok(`Placement, ${view}: "Apply now" shows, shut, in each row that proposes a change, with Send to review whole beside it`, b.length > 0 && b.length === r.length && b.every(x => x.t === 'Apply now' && x.shut && !x.off) && r.every(x => !x.shut && !x.off)
+    const b = await OWN('#panePlc .plx-acts [data-apply]'), r = await OWN('#panePlc .plx-acts [data-send]');
+    ok(`Placement, ${view}: the locked button shows, shut, in each row that proposes a change, with Send to review whole beside it`, b.length > 0 && b.length === r.length && b.every(x => x.t === LOCKED && x.shut && !x.off) && r.every(x => !x.shut && !x.off)
       && await ev(`[...document.querySelectorAll('.plx-acts')].filter(e => e.getClientRects().length).every(e => { const c = (e.closest('.tabulator-cell') || e).getBoundingClientRect(); return [...e.children].every(b => { const r = b.getBoundingClientRect(); return r.right <= c.right + 0.5 && r.bottom <= c.bottom + 0.5 && r.top >= c.top - 0.5; }); })`), { b, r });
     ok('…and why is said once over the table', await ev(`(document.querySelector('#plxActBar .pk-locked') || {}).innerText`) === PLAIN && await shown('#plxActBar .pk-locked') === 1);
     await ready(PAGES.find(p => p[0] === 'invguard'));
@@ -173,28 +174,29 @@ let H = null;
     await sleep(500);
     if (!await shown('#igSel')) { await ev(`(() => { const t = document.querySelector('#igMain [data-igtick]'); if (t) t.click(); })()`); await sleep(500); }
     const s = await OWN('#igSel [data-igact]');
-    ok(`Inventory Guard, ${view}: the bar of the ticked changes has "Apply…" with its lock, shut, and why`, s.length === 3 && s[0].t === '🔒 Apply…' && s[0].shut && s.every(x => !x.off) && await ev(`document.querySelector('#igSel .ig-locked').innerText.trim()`) === PLAIN, s);
+    ok(`Inventory Guard, ${view}: the bar of the ticked changes has the same locked button, shut, and why`, s.length === 3 && s[0].t === LOCKED && s[0].shut && s.every(x => !x.off) && await ev(`document.querySelector('#igSel .pk-locked').innerText.trim()`) === PLAIN, s);
     await ready(PAGES.find(p => p[0] === 'st'));
     await ev(`(document.querySelector('#stTable [data-act]:not([data-act^="mk-"])') || document.querySelector('#paneSt .pkg [data-act]:not([data-act^="mk-"])')).click()`);
     await until(`!document.getElementById('stDlg').classList.contains('hide')`, 5000, 'the change\'s dialog');
     const d = await OWN('#stDlg .btns button');
-    ok(`Search Term Analysis, ${view}: a change's dialog has "Apply at Amazon", shut, and every button on the screen`, d.some(x => x.t === 'Apply at Amazon' && x.shut) && d.some(x => x.t === 'Add to review list') && d.every(x => !x.off) && /Apply at Amazon is locked/.test(await ev(`document.getElementById('stDlgNote').textContent`)), d);
+    ok(`Search Term Analysis, ${view}: a change's dialog has the same locked button, shut, why, and every button on the screen`, d.some(x => x.t === LOCKED && x.shut) && d.some(x => x.t === 'Add to review list') && d.every(x => !x.off) && await ev(`document.getElementById('stDlgNote').innerText.trim()`) === PLAIN.replace('Send to review', 'Add to review list'), d);
     await key('Escape');
     await ev(`document.getElementById('stRlBtn').click()`);
     await until(`!document.getElementById('stRl').classList.contains('hide')`, 5000, 'the review list');
     const l = await OWN('#stRl .btns button');
-    ok(`the review list, ${view}: "Apply approved" shows, shut, and every button is on the screen`, l.some(x => x.t === 'Apply approved' && x.shut) && l.some(x => /^Preview bulk file/.test(x.t)) && l.every(x => !x.off), l);
+    ok(`the review list, ${view}: the same locked button shows, shut, and every button is on the screen`, l.some(x => x.t === LOCKED && x.shut) && l.some(x => /^Preview bulk file/.test(x.t)) && l.every(x => !x.off), l);
     await key('Escape');
   }
   ok('nothing was sent to Amazon', sent() === 0, sent());
 
-  console.log('== (b) Apply switched on: its confirm box stands over the panel ==');
+  // (Every step there, the safety checks too, which only their own changes mark: tests/ads-apply-lock-test.js has that the switch alone opens nothing.)
+  console.log('== (b) Apply open: its confirm box stands over the panel ==');
   await size(1440, 900);
   MODE.store = Object.assign({ 'config/adsApply': { on: true, editor: true, route: true, dryRun: true } }, STOCK);
   await H.send('Page.navigate', { url: 'about:blank' });
   await sleep(150);
   await ready(PAGES.find(p => p[0] === 'st'));
-  await Hm('staApplyCfg()');
+  await Hm('({ d: STA_SAFE.forEach(x => { x.ok = true; }), r: staApplyCfg() }).r');
   await details('[data-stdr]');
   const free = await ev(`(() => { const b = document.querySelector('#pkDrawer .pk-apply'); return { t: b.textContent, shut: b.disabled, why: document.querySelectorAll('#pkDrawer .pk-locked').length }; })()`);
   ok('the button is open and its lock is gone, nothing changed in the layout', free.t === 'Apply to Amazon' && !free.shut && free.why === 0, free);
@@ -212,7 +214,7 @@ let H = null;
   await H.send('Page.navigate', { url: 'about:blank' });
   await sleep(150);
   await ready(PAGES.find(p => p[0] === 'st'));
-  await Hm('staApplyCfg()');
+  await Hm('({ d: STA_SAFE.forEach(x => { x.ok = true; }), r: staApplyCfg() }).r');
   await details('[data-stdr]');
   const mine = await ev(`(() => { const a = document.querySelector('#pkDrawer .pk-acts'); return { shut: a.querySelector('.pk-apply').disabled, why: (a.querySelector('.pk-locked') || {}).innerText }; })()`);
   ok('an account without the Apply right reads that an admin can allow it', mine.shut && String(mine.why).trim() === 'Apply is locked for your account. An admin can allow it on the Access page.', mine);

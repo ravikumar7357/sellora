@@ -186,7 +186,7 @@ if (require.main === module) (async () => {
     C.run('STS.SP.fallbackTgt = T0; STS.stamp++; renderToday();');
     await C.release();
     same('the figures are in: the same lines, now with their buttons', lines(TDY(C)).map(x => x.replace(/, FC transfer not known/, '')), was);
-    ok('…live', J(C, 'TDY.st') === 'ready' && !WAIT(C) && !/disabled/.test(TDY(C).replace(/data-tdychip="\w*" aria-pressed="false" disabled/g, '')));
+    ok('…live', J(C, 'TDY.st') === 'ready' && !WAIT(C) && !/disabled/.test(TDY(C).replace(/data-tdychip="\w*" aria-pressed="false" disabled/g, '').replace(/<button[^>]*pk-apply is-locked[^>]*>/g, '')));
   }
   {
     // the backend never answers about the night's list: the menu's count and the Overview's card go on without it

@@ -54,16 +54,21 @@ let H = null;
   const press = async (sel, o) => {
     await box(sel); await sleep(250);
     const was = await look(sel), p = await box(sel);
+    // what lies where the press goes: the button, or something over it
+    const under = await ev(`(() => { const e = document.elementFromPoint(${p.x}, ${p.y}), b = document.querySelector(${J(sel)}); return !e ? 'nothing' : b && (e === b || b.contains(e)) ? 'the button' : e.tagName + '#' + e.id + '.' + e.className + ' ' + e.textContent.trim().slice(0, 60); })()`);
     await tap(p);
     await sleep(160);
     // (on a wide table the button on screen is the table's own copy, drawn anew from the page's: then the one that says it saves)
     const now = await look(sel) || await look(await pick('[data-saving]', 1000, true).catch(() => sel)), at = (o && o.at) || (now ? '[data-saving]' : sel);
+    // the second press, while the first is still being saved. (It came after the measuring and the picture: on a slow machine the save was over by then, and the press
+    // landed on what had moved there, a box of Dayparting that opens its details over every page after it.)
+    await tap(p);
+    await sleep(220);                    // its colors have come (they change over a moment)
     const pale = (await H.measure(at)).filter(x => x.text === S && (x.size < 12 || (x.ratio != null && x.ratio < x.need))).map(x => [x.size, x.ratio, x.color, x.bg]);
     if (o && o.pic) await shot(o.pic);
-    await tap(p);
     await until(`!document.querySelector('[data-saving]')`, 20000, 'the save to end');
     await sleep(350);
-    return { was, now, pale };
+    return { was, now, pale, under };
   };
   const good = r => !!r.was && !!r.now && !r.was.off && r.was.t !== S && r.now.t === S && r.now.off && r.now.o > 0.95 && !r.pale.length;
   const toast = () => ev(`(() => { const t = document.getElementById('pkToast'); return t && !t.classList.contains('hide') ? t.innerText.replace(/\\s+/g, ' ').trim() : ''; })()`);
@@ -206,6 +211,7 @@ let H = null;
     await ev(`document.querySelectorAll('#dpMain details').forEach(d => { d.open = true; })`);
     const n0 = await saved(`v => v.kind === 'daypart'`), v = await press('[data-dpprop="review"]');
     ok('Send to review of the hourly proposal: the same, each rule once', good(v) && await saved(`v => v.kind === 'daypart'`) > n0 && /sent to the review list/.test(await ev(`document.getElementById('dpPropNote').innerText`)), [v, await ev(`document.getElementById('dpPropNote').innerText`)]);
+    ok('…the page stays where it is, so the second press at the same place opens nothing', await ev(`document.getElementById('pkDrawer').classList.contains('hide')`));
     await slow(0);
   });
 
@@ -223,7 +229,7 @@ let H = null;
     await slow(SLOW);
     const r = await press('#igSel [data-igact="review"]', { pic: 'saving-inventory-guard' });
     ok('the bar\'s Send to review: "Saving…", off, readable', good(r), r);
-    ok('…refused: why, beside it (it said nothing at all before)', /Could not send to review: Sellora could not reach the database/.test(await ev(`document.getElementById('igSel').innerText`)) && await saved(`v => v.kind === 'stock'`) === n0, await ev(`document.getElementById('igSel').innerText`));
+    ok('…refused: why, beside it (it said nothing at all before)', /Could not send to review: Sellora could not reach the database/.test(await ev(`document.getElementById('igSel').innerText`)) && await saved(`v => v.kind === 'stock'`) === n0, await ev(`document.getElementById('igSel').innerText.replace(/\\s+/g, ' ')`));
     await drop(false);
     await press('#igSel [data-igact="review"]');
     ok('…the second time it is sent', await saved(`v => v.kind === 'stock'`) > n0, [n0, await saved(`v => v.kind === 'stock'`)]);

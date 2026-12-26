@@ -42,8 +42,8 @@
  *         name of its card. What changes how the figures read RIGHT NOW comes first there ("Good to know now"), and the ⓘ wears a
  *         small amber dot while there is any. An error, or a page that is still loading, always stays on the page itself.
  *      b. one filter row: saved views, the review list and Data notes are in the ⋯ menu (the ⋯ shows how many changes wait).
- *      c. a locked "Apply to Amazon" button shows in its place, with its lock and why in a few words (hidden until 26 Dec 2026); what it
- *         waits for, step by step, is behind the ⓘ. The lock is the page's own: the buttons open by themselves the day Apply works.
+ *      c. a locked "Apply to Amazon" button shows wherever a page offers a change, with its lock and why in a few words (hidden until
+ *         26 Dec 2026); what it waits for, step by step, is behind the ⓘ. The lock is the page's own (ads/search-terms.js staApplySteps).
  *
  * Off switch: localStorage 'sellora.layout' = 'classic', then reload: the page exactly as before.
  * The page's own values are read (never written) through window.__sxApp, which the build adds at the end of the app's module. */
@@ -137,12 +137,12 @@
   // [selector, n]: the first n parts of a line of parts ("Last 30 days · Sponsored Products · …" → "Last 30 days").
   const PAGES = {
     // Today (step 7, 23 Dec 2026: ads/today.js): brand, the bulk file; no dates (its suggestions have their own 30 days).
-    today: { card: '#paneToday > .pk-controls', brand: ['#tdyBrand'], actions: ['#tdyDl'], review: '#tdyRlBtn', busy: ['#tdyMain .tdy-wait'] },
+    today: { card: '#paneToday > .pk-controls', brand: ['#tdyBrand'], actions: ['#tdyDl'], review: '#tdyRlBtn', apply: true, busy: ['#tdyMain .tdy-wait'] },
     trends: {
       card: '#paneTrends > .pk-controls', brand: ['#tBrand'],
       dates: ['#tRangeSeg^', '#tCustom'], when: '#tWhen', span: '#tSpan',
       // (the new look, 18.: one row. By day, week, month or quarter is for the charts further down: in the ⋯ menu, with Refresh)
-      menu: ['#tGranDay^', '#tRefresh', '#tExport', '#tXl'], under: ['#tMsg'],
+      apply: true, menu: ['#tGranDay^', '#tRefresh', '#tExport', '#tXl'], under: ['#tMsg'],
       now: ['#tHealth .adh-notes', '#paneTrends .adx-cmiss'],
       brief: [['#paneTrends .adx-ch-sub', 1], ['#paneTrends .adx-camp-head .ui-note', 1], ['#tHealth .adh-tt > small', 1]],
       notes: ['#tBoxes .adx-meta', '#paneTrends .adx-cfoot > span', '#tHealth .adh-foot > .adh-rest', '#tHealth .adh-foot > .adh-srcs'],
@@ -174,7 +174,7 @@
     // Campaign builder (PR 20, 23 Dec 2026: ads/builder.js): brand, the dates; its search and product stand over its own table.
     cbuild: {
       card: '#paneCbuild > .pk-controls', brand: ['#cbBrand'], dates: ['#cbWin'], when: '#cbWhen', review: '#cbRlBtn', menu: ['#cbXl'],
-      under: ['#cbMsg'], values: ['#cbBoxes .adx-v > b'],
+      apply: true, under: ['#cbMsg'], values: ['#cbBoxes .adx-v > b'],
     },
     ngram: {
       card: '#paneNgram > .pk-controls', brand: ['#ngBrand'], dates: ['#ngWin'], when: '#ngWhen',
@@ -226,7 +226,7 @@
     },
     // Product Performance draws its whole page again on every click (ppc-new.js), so nothing of it is moved: its own bar is
     // made slim with CSS, and the few pieces added to it are put back after every drawing (ppcnFit).
-    ppcn: { own: true, notes: ['#panePpcn .px-note'], brief: [['#panePpcn .px-recdd .adh-tt > small', 1]], values: ['#panePpcn .px-strip6 b'] },
+    ppcn: { own: true, apply: true, notes: ['#panePpcn .px-note'], brief: [['#panePpcn .px-recdd .adh-tt > small', 1]], values: ['#panePpcn .px-strip6 b'] },
   };
 
   if (typeof module === 'object' && module && module.exports) {
@@ -932,8 +932,8 @@
       const s = sec('Changes at Amazon');
       s.appendChild(mk('p', '', wait.length === 1 && wait[0] === 'your Apply right'
         ? 'The "Apply to Amazon" buttons are locked for your account. An admin can allow it on the Access page.'
-        : 'Sellora cannot change ads at Amazon by itself yet, so the "Apply to Amazon" buttons are locked. They open by themselves once it can.'
-          + (wait.length ? ' It waits for: ' + esc(wait.join(', ')) + '.' : '')));
+        : 'Sellora cannot change ads at Amazon by itself yet, so the "Apply to Amazon" buttons are locked.'
+          + (wait.length ? ' They wait for: ' + esc(wait.join(', ')) + '.' : '')));
       s.appendChild(mk('p', '', 'Until then: send a change to the review list, approve it there, and upload the bulk file in the Amazon Ads console.'));
     }
     const legends = mk('div', 'sx-copy');
@@ -1049,9 +1049,9 @@
   }
 
   /* ---------------------------------------------------------------- 11c. "Apply to Amazon", while it is locked
-   * The page draws its Apply buttons disabled, with what they wait for, until Amazon and Sellora's switch allow them (search-terms.js
+   * The page draws its Apply buttons disabled, with what they wait for, until every step of the lock is done (search-terms.js
    * staApplySteps). They show so, with their lock (the CSS only sets their look); here: is one locked, and what it waits for. */
-  const LOCKED = '.pk-acts .pk-locked, #igSel .ig-locked, .dp-locked, .plx-apply[disabled]';
+  const LOCKED = '.is-locked';
   function lockedApply(t, pane) {
     if (!(PAGES[t] || {}).apply) return null;
     const steps = app('locked');
