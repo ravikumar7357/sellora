@@ -273,9 +273,9 @@ if (require.main === module) (async () => {
       DPX.prop = dpPropose('SP', null, {}, { minSpend: 1.5, lift: 25 });`);
     const rm = await R2.run('dpPropToReview()');
     const its = R2.run(`ST_RL.items.filter(x => x.kind === 'daypart')`);
-    ok('Send to review: the proposal as review items of kind daypart (Mon–Sun 03–04 Paused as one rule)', its.length === 1 && its[0].status === 'review' && its[0].dp.v === 'P' && its[0].dp.days.length === 7 && /1 rule sent/.test(rm), rm);
+    ok('Send to review: the proposal as review items of kind daypart (Mon–Sun 03–04 Paused as one rule)', its.length === 1 && its[0].status === 'review' && its[0].dp.v === 'P' && its[0].dp.days.length === 7 && /1 rule sent/.test(rm.msg) && rm.added.length === 1, rm);
     const again = await R2.run('dpPropToReview()');
-    ok('…not twice', R2.run(`ST_RL.items.filter(x => x.kind === 'daypart').length`) === 1 && /0 rules sent .*1 already there/.test(again), again);
+    ok('…not twice', R2.run(`ST_RL.items.filter(x => x.kind === 'daypart').length`) === 1 && /0 rules sent .*1 already there/.test(again.msg) && !again.added.length, again);
   }
 
   console.log('== 7. wiring ==');

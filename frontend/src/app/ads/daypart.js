@@ -57,7 +57,7 @@ const DP_IDB = { name: 'selloraDaypart', stores: ['hourly', 'sched'] };
 // The page's state. hourly / sched: brand → the upload / the saved schedule; where: 'fs' shared, 'local' this browser, 'mem'
 // this visit only. draft: the schedule being edited (cells, cids) until Save or Discard. sel: the slot of the strip.
 const DPX = { loaded: false, loading: null, where: '', err: '', hourly: {}, sched: {}, brand: 'ALL', period: 30, metric: 'sp',
-  sel: null, draft: null, chip: 'P', drag: false, minSpend: DP.MIN_SPEND, lift: DP.LIFT, up: null, ap: null, wired: false, msg: '', bad: false, busy: '' };   // busy: what is being saved ('save' | 'apply' | 'review' | 'approve' | 'undo' | 'mode:…'), '' = nothing; msg, bad: what the proposal's buttons did
+  sel: null, draft: null, chip: 'P', drag: false, minSpend: DP.MIN_SPEND, lift: DP.LIFT, up: null, ap: null, wired: false, msg: '', bad: false, undo: '', busy: '' };   // busy: what is being saved ('save' | 'apply' | 'review' | 'approve' | 'undo' | 'mode:…'), '' = nothing; msg, bad: what the proposal's buttons did; undo: the note's number, for its Undo (search-terms.js staAdded)
 
 /* ---------- small helpers ---------- */
 // The end of a button's tag and its words: "Saving…" while what it does is on its way (search-terms.js, STA_SAVING).
@@ -823,7 +823,7 @@ function dpPropHtml(b, P) {
     + `<div class="sta-wrap"><table id="dpPropTable" class="xl dp-prop"><thead><tr><th>Weekday</th><th class="num">Hour</th><th>Change</th><th>Finding</th><th class="num">Spend</th><th class="num">Sales</th><th class="num">ACoS</th><th class="num">CVR</th><th class="num">Weekday CVR</th></tr></thead>`
     + `<tbody>${rows || '<tr><td colspan="9" class="muted" style="padding:14px">No hour stands out: nothing to change.</td></tr>'}</tbody></table></div>`
     + `<div class="sta-more"><button type="button" class="sta-btn" data-dpprop="apply"${P.list.length && !lock && !DPX.busy ? '' : ' disabled'}${dpSay('apply', 'Apply to schedule')}</button>`
-    + `<button type="button" class="ghost" data-dpprop="review"${P.list.length && !lock && !DPX.busy ? '' : ' disabled'}${dpSay('review', 'Send to review')}</button><span class="${DPX.bad ? 'sta-bad' : 'sta-dash'}" id="dpPropNote" role="status">${dpEsc(DPX.msg || '')}</span></div></div>`;
+    + `<button type="button" class="ghost" data-dpprop="review"${P.list.length && !lock && !DPX.busy ? '' : ' disabled'}${dpSay('review', 'Send to review')}</button><span class="${DPX.bad ? 'sta-bad' : 'sta-dash'}" id="dpPropNote" role="status">${dpEsc(DPX.msg || '')}${DPX.msg && DPX.undo ? ' ' + staUndoBtns(DPX.undo) : ''}</span></div></div>`;
 }
 // Apply to Amazon: the increases as rules (the button, or what it waits for), the decreases for the hourly job, and the steps.
 function dpAmazonHtml(b) {
@@ -1043,12 +1043,14 @@ function dpDrOpen(dh) {
       const res = await dpApply(l.map(c => c.rule).filter(Boolean), dry);
       return { msg: res.msg, results: (res.results || []).map(r => ({ ok: r.ok, would: r.would, error: r.error })) };
     },
-    review: async l => {
-      let n = 0;
-      for (const c of l) { if (!dpItemFor(c.rule)) { await staRlSave(dpItem(c.rule, 'review', 'proposal')); n++; } }
-      return `${n} rule${n === 1 ? '' : 's'} sent to the review list${n < l.length ? ` (${l.length - n} already there)` : ''}.`;
-    },
+    review: l => dpToReview(l.map(c => c.rule), dpItemFor),
     done: () => renderDaypart(), reopen: () => dpDrOpen(dh), whereEmpty: 'No campaign in the saved schedule.' });
+}
+// The rules that are not on the review list yet (has: is this one?), sent there. → { msg, added, bad } (search-terms.js staRlAdd), in the words of this page.
+async function dpToReview(rules, has) {
+  const go = rules.filter(r => !has(r)), there = rules.length - go.length, tail = there ? ` (${there} already there)` : '';
+  const R = go.length ? await staRlAdd(go.map(r => dpItem(r, 'review', 'proposal'))) : { added: [], bad: false }, n = R.added.length;
+  return { added: R.added, bad: R.bad, view: 'daypart', msg: R.bad ? R.msg.replace(' changes sent', ' rules sent') : `${n} rule${n === 1 ? '' : 's'} sent to the review list${tail}.` };
 }
 async function dpPropToReview() {
   if (DPX.demo) return dpDemoRefuse('Send to review (the shared review list)');
@@ -1057,13 +1059,12 @@ async function dpPropToReview() {
   const cells = {};
   P.list.forEach(x => { cells[dpKey(x.d, x.h)] = x.ch; });
   const rules = dpRules(b, cells, dpTicked(b, dpSched(b)), 'all');
-  let n = 0;
-  for (const r of rules) {
-    if (ST_RL.items.some(x => x.kind === 'daypart' && x.key === 'dp:' + r.key && ['review', 'approved'].includes(x.status))) continue;
-    await staRlSave(dpItem(r, 'review', 'proposal'));
-    n++;
-  }
-  return `${n} rule${n === 1 ? '' : 's'} sent to the review list${n < rules.length ? ` (${rules.length - n} already there)` : ''}.`;
+  return dpToReview(rules, r => ST_RL.items.some(x => x.kind === 'daypart' && x.key === 'dp:' + r.key && ['review', 'approved'].includes(x.status)));
+}
+// What the proposal's "Send to review", or its Undo, did: in the line beside it.
+function dpSayProp(msg, undo, bad) {
+  Object.assign(DPX, { msg, undo: undo || '', bad: !!bad });
+  renderDaypart();
 }
 // Decreases and pauses: approved for the hourly job (saved with the schedule, one trail step); nothing is sent.
 async function dpApprove() {
@@ -1082,12 +1083,14 @@ function dpWire() {
   // it is said where the person is: in the proposal's own line for its two buttons, at the foot of the screen for the others (they had no line).
   const say = async (key, save) => {
     if (DPX.busy) return;
-    Object.assign(DPX, { busy: key, msg: '', bad: false });
+    Object.assign(DPX, { busy: key, msg: '', undo: '', bad: false });
     renderDaypart();
-    let msg = '', bad = false;
-    try { msg = await save(); } catch (e) { msg = saveErrWords(e); bad = true; }
+    let r = '', bad = false;
+    try { r = await save(); } catch (e) { r = saveErrWords(e); bad = true; }
     DPX.busy = '';
-    if (key === 'apply' || key === 'review') Object.assign(DPX, { msg: msg || '', bad }); else if (msg) adsKit(() => pkMsg(msg, bad));
+    const o = r && typeof r === 'object' ? r : { msg: r || '', bad };
+    if (key === 'apply' || key === 'review') return dpSayProp(o.msg, o.added && o.added.length ? staAdded(o.added, { view: o.view, say: dpSayProp }) : '', o.bad);
+    if (o.msg) adsKit(() => pkMsg(o.msg, o.bad));
     renderDaypart();
   };
   $('dpBrand').addEventListener('change', e => { DPX.brand = e.target.value; DPX.draft = null; DPX.sel = null; renderDaypart(); });

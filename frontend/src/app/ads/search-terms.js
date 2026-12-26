@@ -342,31 +342,87 @@ function staSaving(btn, text) {
     if (had && btn.isConnected && !btn.disabled && document.activeElement === document.body) btn.focus({ preventScroll: true });
   };
 }
-// "Added … · Undo": for 30 seconds the footer can take back what was just added (each only while still waiting).
-let STA_JUST = { ids: [], t: 0 };
-function staAddedFoot(items, text) {
-  STA_JUST = { ids: items.map(x => x.id), t: Date.now() };
-  stFoot(`<span class="sta-added">${text} <button type="button" class="sta-linkbtn" data-undoadd="1">Undo</button> · <button type="button" class="sta-linkbtn" data-openrl="1">Open the list</button></span>`);
-  setTimeout(() => { const b = $('stFoot').querySelector('[data-undoadd]'); if (b && Date.now() - STA_JUST.t >= 29000) b.remove(); }, 30000);
-  if (typeof ngAdded === 'function') ngAdded(text);   // the same note on N-Gram Analysis, when the change was made there
+/* UNDO AFTER EVERY "ADD TO REVIEW LIST" (26 Dec 2026), on every Advertising page as it was here and on N-Gram Analysis: where the page says what was added,
+ * "Undo · Open the list" stands beside it for 30 seconds. Undo takes back only what that press added, and each change only while it still waits there.
+ *   A NOTE HAS A NUMBER (STA_ADDS): the page can draw itself anew and give the note its buttons again (staUndoBtns), and a newer note never undoes an older one's.
+ *   WHAT CAME OF IT is said where the note stood (say), else at the foot of the screen (staSayAdded). A change that could not be saved is said so, with the
+ *   reason and "Try again": until then it read "already approved or changed", whatever had happened.
+ * o: { view: the review list's view that "Open the list" opens; say(text, note, bad): where the page writes the answer (HTML; note: '' or the number whose buttons
+ *   belong to it); move(change): another way back than off the list → '' or why not; back(): what the page puts right once something was taken back }. */
+const STA_UNDO_MS = 30000, STA_ADDS = { n: 0, of: new Map() };
+const staUndoOn = k => { const U = STA_ADDS.of.get(k); return !!U && U.ids.length > 0 && Date.now() - U.t < STA_UNDO_MS; };
+function staUndoStart(U) {
+  U.t = Date.now();
+  setTimeout(() => { if (!staUndoOn(U.k)) document.querySelectorAll(`[data-undobox="${U.k}"]`).forEach(x => x.remove()); }, STA_UNDO_MS);
 }
-async function staUndoAdd() {
-  const ids = STA_JUST.ids;
-  STA_JUST = { ids: [], t: 0 };
-  let n = 0;
+function staAdded(items, o) {
+  const k = 'n' + (++STA_ADDS.n), U = Object.assign({ view: 'all' }, o, { k, ids: items.map(x => x.id) });
+  STA_ADDS.of.set(k, U);
+  staUndoStart(U);
+  return k;
+}
+// A note's Undo, while it can be pressed. dot: what stands between it and the button after it.
+function staUndoBtn(k, dot) {
+  const U = STA_ADDS.of.get(k);
+  return staUndoOn(k) ? `<span data-undobox="${k}"><button type="button" class="sta-linkbtn" data-undoadd="${k}">${U.again ? 'Try again' : 'Undo'}</button>${dot || ''}</span>` : '';
+}
+const staUndoBtns = (k, dot) => (STA_ADDS.of.has(k) ? staUndoBtn(k, dot == null ? ' · ' : dot) + `<button type="button" class="sta-linkbtn" data-openrl="${staEsc(STA_ADDS.of.get(k).view)}">Open the list</button>` : '');
+// Takes changes off the list again. → { n: taken back, gone: approved or changed since, left: the ids whose save was refused, why }
+async function staTakeBack(ids, move) {
+  const R = { n: 0, gone: 0, left: [], why: '' }, me = String(ME.email || '');
+  const off = x => staRlMove(x, ['review'], { status: 'removed', removedBy: me, removedAt: Date.now(), note: 'Taken back right after adding' }, { act: 'taken-back' });
   for (const id of ids) {
-    const x = ST_RL.items.find(y => y.id === id);
-    if (x && !(await staRlMove(x, ['review'], { status: 'removed', removedBy: String(ME.email || ''), removedAt: Date.now(), note: 'Taken back right after adding' }, { act: 'taken-back' }))) n++;
+    const x = ST_RL.items.find(y => y && y.id === id), why = x ? await (move || off)(x) : 'it is no longer in the list';
+    if (!why) R.n++; else if (/^(could not save|not saved): /.test(why)) { R.left.push(id); R.why = why.replace(/^(could not save|not saved): /, ''); } else R.gone++;
   }
-  STM = null;
-  renderSt();
-  staRlBadge();
-  stFoot(`<span>${n ? `Taken back: ${n} change${n === 1 ? '' : 's'}.` : 'Nothing taken back — it was already approved or changed.'}</span>`, !n);
+  return R;
 }
-$('stFoot').addEventListener('click', e => {
-  if (e.target.closest('[data-undoadd]')) staUndoAdd();
-  else if (e.target.closest('[data-openrl]')) staRlOpen('st');
+function staTakenTxt(R) {
+  const s = n => `${n} change${n === 1 ? '' : 's'}`;
+  return R.left.length ? `${R.n ? `Taken back: ${s(R.n)}. ` : ''}${s(R.left.length)} not taken back: ${R.why}.`
+    : R.n ? `Taken back: ${s(R.n)}.${R.gone ? ` ${s(R.gone)} not: already approved or changed.` : ''}` : 'Nothing taken back — it was already approved or changed.';
+}
+async function staUndoAdd(k, btn) {
+  const U = STA_ADDS.of.get(k);
+  if (!U || U.busy || !U.ids.length) return;
+  U.busy = true;
+  const saved = staSaving(btn, 'Taking back…'), R = await staTakeBack(U.ids, U.move);
+  U.busy = false;
+  saved();
+  Object.assign(U, { ids: R.left, again: true });
+  if (R.left.length) staUndoStart(U);
+  STM = null;
+  staRlBadge();
+  if (R.n && U.back) U.back();
+  renderSt();
+  staPagesDraw();
+  (U.say || staSayAdded)(staEsc(staTakenTxt(R)), R.left.length ? k : '', !R.n || R.left.length > 0);
+}
+document.addEventListener('click', e => {
+  const at = s => (e.target && e.target.closest ? e.target.closest(s) : null), u = at('[data-undoadd]'), l = u ? null : at('[data-openrl]');
+  if (u) { staUndoAdd(u.dataset.undoadd, u); return; }
+  if (!l) return;
+  if (at('#pkToast')) { $('pkToast').classList.add('hide'); if (pkDrawerIsOpen()) pkDrawerClose(); }     // (both would stand over the list)
+  staRlOpen(l.dataset.openrl);
 });
+// What was added, or what came of its Undo, at the foot of the screen: there as long as the Undo can be pressed. text: HTML.
+function staSayAdded(text, k, bad) {
+  pkMsg('', bad);
+  const t = $('pkToast'), words = t.querySelector ? t.querySelector('span') : null, ok = t.querySelector ? t.querySelector('[data-pktoastx]') : null;
+  if (!words || !ok) { t.innerHTML = `<span>${text}</span>` + (k ? staUndoBtns(k, '') : ''); return; }
+  words.innerHTML = text;
+  if (PK.dr && $('pkDrMsg')) $('pkDrMsg').textContent = words.textContent;
+  if (!k) return;
+  ok.insertAdjacentHTML('beforebegin', staUndoBtns(k, ''));
+  clearTimeout(PK.toastT);
+  PK.toastT = setTimeout(() => t.classList.add('hide'), STA_UNDO_MS);
+}
+// "Added … · Undo" under the table here, and on N-Gram Analysis when the change was made there (staDlgOk's dialog is both pages').
+function staSayFoot(text, k, bad) {
+  stFoot(`<span class="${bad ? '' : 'sta-added'}">${text}${k ? ' ' + staUndoBtns(k) : ''}</span>`, bad);
+  if (typeof ngAdded === 'function') ngAdded(text, k, bad);
+}
+function staAddedFoot(items, text) { staSayFoot(text, staAdded(items, { view: 'st', say: staSayFoot })); }
 // The words a target is shown with: "tablecloth (broad)", "Auto · close-match", 'asin="B0…"'.
 function staPathLabel(kw, mt) {
   const M = String(mt || '').toUpperCase();
@@ -4075,7 +4131,7 @@ async function staDlgApply() {
     staClose();
     STM = null;
     renderSt();
-    stFoot(`<span>${staEsc(msg)} <button type="button" class="sta-linkbtn" data-openrl="1">Open the review list</button></span>`, /failed|not|Nothing/.test(msg));
+    stFoot(`<span>${staEsc(msg)} <button type="button" class="sta-linkbtn" data-openrl="st">Open the review list</button></span>`, /failed|not|Nothing/.test(msg));
   } catch (e) {
     $('stDlgOk').disabled = false;
     staDlgApplyNote();
@@ -4199,6 +4255,22 @@ async function staRlSave(it, named) {
   }
   ST_RL.stamp++;
 }
+// The details keep their own changes: one that was sent, taken back and is sent again is a new change. The one taken back stays in the history as it was.
+function staRlRenew(it) {
+  const i = ST_RL.items.indexOf(it), first = (it.trail || [])[0];
+  if (i >= 0) ST_RL.items[i] = Object.assign({}, it);
+  ['removedBy', 'removedAt', 'note', 'up'].forEach(k => { delete it[k]; });
+  Object.assign(it, { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), status: 'review', at: Date.now(), trail: [ppchEvent('added', first && first.reason ? { reason: first.reason } : undefined)] });
+}
+// Adds changes one after the other, for the buttons that say it in one line. → { added: the ones that are in the list, msg, bad }. One that is refused stops it: with
+// none in, that is an error like any other; with some in, the line says how many, and Undo takes back those.
+async function staRlAdd(items, tail) {
+  const added = [], n = items.length;
+  let why = '';
+  items.forEach(it => { const own = ST_RL.items.find(x => x.id === it.id) || it; if (it.status === 'removed' || own.status === 'removed') staRlRenew(it); });      // (own: the list may have been read again since)
+  for (const it of items) { try { await staRlSave(it); added.push(it); } catch (e) { if (!added.length) throw e; why = saveErrWhy(e); break; } }
+  return { added, bad: !!why, msg: why ? `${added.length} of ${n} changes sent to the review list${tail || ''}. The others could not be saved: ${why}.` : `${n} change${n === 1 ? '' : 's'} sent to the review list${tail || ''}.` };
+}
 // Save many new items at once (the Today page's "Add to bulk file"): one save for the shared list, not one per change.
 async function staRlSaveMany(items) {
   if (!items.length) return;
@@ -4228,10 +4300,14 @@ async function staRlMove(x, from, patch, extra) {
   if (patch.status !== 'done' && !(extra && PPCH_SYS.has(extra.act))) { try { await ppchNeedPerson(); } catch (e) { return String(e.message || e); } }
   if (ST_RL.where !== 'fs') {
     if (!from.includes(x.status)) return `it is ${fromTxt(x.status)} now`;
-    const ev = ppchMoveEvent(x.status, patch, extra);
+    const ev = ppchMoveEvent(x.status, patch, extra), was = Object.assign({}, x);
     Object.assign(x, patch);
     x.trail = (x.trail || []).concat(ev);
-    try { await staRlSave(x, true); return ''; } catch (e) { return 'could not save: ' + saveErrWhy(e); }
+    try { await staRlSave(x, true); return ''; } catch (e) {
+      Object.keys(x).forEach(k => { delete x[k]; });          // (not stored, so not moved either: it can be tried again)
+      Object.assign(x, was);
+      return 'could not save: ' + saveErrWhy(e);
+    }
   }
   try {
     const ref = doc(db, 'adsActions', x.id);
@@ -4598,6 +4674,10 @@ function staRlClose() {
   $('stRl').classList.add('hide');
   ST_RL.go = '';
   staRlBadge();
+  staPagesDraw();
+}
+// The page on screen, drawn again: what it shows as "in review" follows the list. (Search Term Analysis: renderSt)
+function staPagesDraw() {
   const on = id => $(id) && !$(id).classList.contains('hide');
   try {
     if (on('paneInvguard') && typeof renderInvGuard === 'function') renderInvGuard();
