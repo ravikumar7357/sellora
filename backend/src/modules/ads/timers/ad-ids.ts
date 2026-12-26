@@ -76,7 +76,7 @@ export async function aidTick(d: TimerDeps): Promise<JobResult> {
         delete c.err[j.b];
         c.at = nowStamp_(d);
         await cacheWrite_(d, AID_JOB, AID_CACHE, c);                        // before the state: a tick cut off here is done again
-        Object.assign(j, { st: 'done', n });
+        Object.assign(j, { st: 'done', n, one: rows.ad.find(r => r[4] === 'E') || rows.ad[0] });
         wrote.push(j.b);
         await aidSave_(d, st);
       } catch (e) {
@@ -144,11 +144,12 @@ export async function aidReset(d: TimerDeps): Promise<J> {
   return aidState_(d);
 }
 
-/** The state in one line (adsjobs status). */
+/** The state in one line (adsjobs status). It names one ad of each brand, to lay beside a sheet of Amazon's own before anybody relies on the numbers. */
 export function aidSummary(st: J): string {
   const jobs: J[] = st.jobs || [];
   const brand = (j: J) => ' · ' + j.b + (j.st === 'done' ? ' ' + (j.n.on + j.n.off) + ' product ads (' + j.n.on + ' on, ' + j.n.off + ' paused)'
       + (j.n.left ? ', ' + j.n.left + ' left out: no SKU or no usable number' : '')
+      + (j.one ? ', for example ' + j.one[3] + ': Ad ID ' + j.one[0] + ', Ad Group ID ' + j.one[1] + ', Campaign ID ' + j.one[2] : '')
     : j.st === 'gave' ? ' GAVE UP: ' + j.m : ' not read yet');
   return 'pass of ' + (st.day || '—') + ': ' + (st.phase || 'not started') + (st.reset ? ' (fresh pass asked for)' : '') + jobs.map(brand).join('')
     + (st.endedAt ? ' · ended ' + st.endedAt : '') + (!jobs.some(j => j.st === 'gave') && (st.errors || []).length ? ' · last error ' + st.errors[st.errors.length - 1] : '');

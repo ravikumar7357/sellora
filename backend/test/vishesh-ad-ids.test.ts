@@ -128,7 +128,7 @@ test('a brand that fails keeps its last good copy, whole; three tries, then the 
   same([c.d.SP.ad.length, c.d.SP.at, c.d.SP.stale, c.d.CPC.at, c.d.CPC.stale], [3, '2026-12-08 08:00', true, '2026-12-09 08:10', undefined]);
   assert.match(c.err.SP, /^Ads API 500 on \/sp\/productAds\/list/);
   same(st.jobs.map((j: J) => [j.b, j.st]), [['SP', 'gave'], ['CPC', 'done']]);
-  assert.match(aidSummary(st), /SP GAVE UP: Ads API 500 .* · CPC 1 product ads \(1 on, 0 paused\)/);
+  assert.match(aidSummary(st), /SP GAVE UP: Ads API 500 .* · CPC 1 product ads \(1 on, 0 paused\), for example SKU-CPC-1: /);
   // the next morning it is read again, and nothing of the trouble is left
   x.t.clock.set('2026-12-10T02:40:00Z');
   x.amazon.special = () => undefined;
@@ -178,7 +178,9 @@ test('by hand before it is switched on: at any hour, side_ copies only; its line
   const out: string[] = [], run = (l: string[]) => adsByHand(x.t.services, ['adids', '--until-done', '--reset'], { out: y => l.push(y) }, { now: x.t.clock.now, log: x.t.log });
   same(await run(out), 0);
   assert.match(out[0]!, /^adids: SIDE RUN — writes side_ copies only .* Not live: not in MIRROR_SKIP: adIds\.$/);
-  same(out.at(-2), 'tick 1: ok · pass of 2026-12-08: done · SP 3 product ads (2 on, 1 paused) · CPC 1 product ads (1 on, 0 paused) · ended 2026-12-08 06:00 · wrote side_adIds');
+  const line = 'tick 1: ok · pass of 2026-12-08: done · SP 3 product ads (2 on, 1 paused), for example SKU-SP-1: Ad ID 190000000000001, Ad Group ID 171, Campaign ID 151'
+    + ' · CPC 1 product ads (1 on, 0 paused), for example SKU-CPC-1: Ad ID 290000000000001, Ad Group ID 271, Campaign ID 251 · ended 2026-12-08 06:00 · wrote side_adIds';
+  same(out.at(-2), line);
   same(out.at(-1), 'The pass is done.');
   same([await x.read(), Object.keys((await x.read('side_adIds')).d)], [null, ['SP', 'CPC']]);
   x.amazon.special = () => ({ status: 401, json: { code: '401', details: 'Not authorized' } });
@@ -189,7 +191,7 @@ test('by hand before it is switched on: at any hour, side_ copies only; its line
   x.amazon.special = () => undefined;
   const good: string[] = [];
   await run(good);
-  same(good.at(-2), 'tick 1: ok · pass of 2026-12-08: done · SP 3 product ads (2 on, 1 paused) · CPC 1 product ads (1 on, 0 paused) · ended 2026-12-08 06:00 · wrote side_adIds');
+  same(good.at(-2), line);
 });
 
 test('its name in MIRROR_SKIP is the switch; no other timer, and no cache the mirror copies, has that name; the docs give it', () => {

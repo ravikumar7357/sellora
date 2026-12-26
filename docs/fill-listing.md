@@ -367,9 +367,12 @@ login, so nothing new should be asked for. Step 1 shows it.
    only (`side_adIds`), which no page reads, so nothing changes for anybody. Its first line says `SIDE RUN`. It takes under a minute; when an answer fails it waits ten minutes
    and asks again, three times at most. **A good answer** ends like this, with your own numbers:
    ```
-   tick 1: ok · pass of 2026-12-28: done · SP 800 product ads (600 on, 200 paused) · CPC 300 product ads (250 on, 50 paused) · ended 2026-12-28 10:34 · wrote side_adIds
+   tick 1: ok · pass of 2026-12-28: done · SP 800 product ads (600 on, 200 paused), for example MADE-UP-01: Ad ID 111, Ad Group ID 222, Campaign ID 333 · CPC 300 product ads (250 on, 50 paused), for example … · ended 2026-12-28 10:34 · wrote side_adIds
    The pass is done.
    ```
+   **Lay that one ad of each brand beside Amazon's own sheet before step 2:** in Campaign Manager of the brand, *Bulk operations*, download the Sponsored Products campaigns and find the row with
+   Entity *Product Ad* and that Ad ID. Its SKU, Ad Group ID and Campaign ID must be the same. (Amazon's help says that the ids of its bulk sheets are not those of its advertising console, so do not
+   compare with an address or a report there.) Not the same, or no such row: stop here, and say so.
    Stop here, and pass on the whole line, when it says `GAVE UP` (with `REFUSED`: that brand's login may not list the ads) or `left out`.
 2. Add the name to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (the first line does nothing when it is there already):
    ```
