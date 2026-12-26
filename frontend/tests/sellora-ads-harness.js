@@ -209,7 +209,8 @@ export const getDocs = async c => { window.__FB.reads.push(c.path + '/*'); await
 export const getDocsFromServer = async c => { window.__FB.reads.push(c.path + '/*'); return listOf(c); };
 export const serverTimestamp = () => new Date();
 export const onSnapshot = (ref, cb) => { setTimeout(() => { try { cb(ref && ref.id !== undefined && String(ref.path).split('/').length % 2 === 0 ? snapOf(ref.path, STORE.get(ref.path)) : qsnap()); } catch { /* the page's own */ } }, 10); return () => {}; };
-export const runTransaction = async (db, fn) => fn({ get: getDoc, set: (r, v) => setDoc(r, v), update: (r, v) => setDoc(r, v, { merge: true }), delete: r => deleteDoc(r) });
+// (a transaction is over when what it writes is in, and refused when one of its writes is: the page does not wait for the writes inside it itself)
+export const runTransaction = async (db, fn) => { const w = [], is = p => { w.push(p); p.catch(() => {}); }, r = await fn({ get: getDoc, set: (r, v) => is(setDoc(r, v)), update: (r, v) => is(setDoc(r, v, { merge: true })), delete: r => is(deleteDoc(r)) }); await Promise.all(w); return r; };
 `;
 
 /* ---------------- the page: the real build, minus the backend switch ---------------- */
