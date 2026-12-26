@@ -211,6 +211,7 @@ let H = null;
     await ev(`document.querySelectorAll('#dpMain details').forEach(d => { d.open = true; })`);
     const n0 = await saved(`v => v.kind === 'daypart'`), v = await press('[data-dpprop="review"]');
     ok('Send to review of the hourly proposal: the same, each rule once', good(v) && await saved(`v => v.kind === 'daypart'`) > n0 && /sent to the review list/.test(await ev(`document.getElementById('dpPropNote').innerText`)), [v, await ev(`document.getElementById('dpPropNote').innerText`)]);
+    ok('…the page stays where it is, so the second press at the same place opens nothing', await ev(`document.getElementById('pkDrawer').classList.contains('hide')`));
     await slow(0);
   });
 
