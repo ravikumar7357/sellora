@@ -243,7 +243,7 @@ function mkAskSync(typed) {
 }
 function mkAskOk() {
   const A = MK.ask, until = A && A.act === 'snooze' ? mkFrom(A.day) : 0;
-  if (!A || (A.act === 'snooze' && !until)) return;
+  if (!A || (A.act === 'snooze' && !until)) { mkAskSync(); return; }      // (left open past midnight, "Tomorrow" is over: the button says so)
   mkAskClose(true);
   if (A.go) A.go();
   mkPut(A.act, A.list, { until, why: A.why });
@@ -252,7 +252,14 @@ function mkAskClose(done) {
   const A = MK.ask;
   MK.ask = null;
   $('mkAsk').classList.add('hide');
-  try { if (!done && A && A.from && A.from.isConnected) A.from.focus(); } catch (e) { /* drawn anew */ }
+  if (!done && A) mkBack(A.from);
+}
+// The focus back on the button that was pressed; the page can be drawn anew meanwhile: then on the one that says the same.
+function mkBack(b) {
+  try {
+    const same = !b || b.isConnected ? b : [...document.querySelectorAll(`${b.tagName}.${b.classList[0]}`)].find(x => [...b.attributes].every(a => !/^data-/.test(a.name) || x.getAttribute(a.name) === a.value));
+    if (same) same.focus({ preventScroll: true });
+  } catch (e) { /* it is gone */ }
 }
 
 /* ---------- "n postponed or removed · Show": the list, each with its Undo ---------- */

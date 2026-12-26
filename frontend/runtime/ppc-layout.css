@@ -2219,6 +2219,7 @@ html.sx-on body.sx-ads .mk-ask .mk-day{display:flex;align-items:center;gap:10px;
 html.sx-on body.sx-ads .mk-ask .mk-day input{width:auto;height:38px;margin:0}
 html.sx-on body.sx-ads .mk-ask .mk-q>input[type="text"]{width:100%;height:38px;margin:10px 0 0}
 @media (max-width:640px){
+  html.sx-on body.sx-ads .mk-ask button.mk-pick{height:44px;padding:0 15px}
   html.sx-on body.sx-ads .mk-ask .sta-mf{flex-wrap:wrap}
   html.sx-on body.sx-ads .mk-ask .sta-mf>small{flex:1 1 100%;max-width:none}
   html.sx-on body.sx-ads .mk-ask .sta-mf .btns{flex:1 1 100%}
