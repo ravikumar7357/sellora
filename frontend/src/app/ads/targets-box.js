@@ -67,6 +67,7 @@ function tgbDraw(now) {
     + `<details class="tgb-how"><summary id="tgbHow">ACoS and TACoS read together</summary><table><thead><tr><th scope="col">ACoS</th><th scope="col">TACoS</th><th scope="col">What to do</th></tr></thead><tbody>${verdict.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`
     + '<p class="tgb-more">Blocked words and stock limits: <button type="button" class="sta-linkbtn" id="tgbMore" data-tgb="lists">Lists &amp; settings</button></p></div>'
     + '<div class="sta-mf"><small id="tgbNote" role="status"></small><div class="btns"><button type="button" class="ghost" id="tgbNo" data-tgb="x">Cancel</button><button type="button" id="tgbOk" data-tgb="save">Save</button></div></div></div>';
+  $('tgbIn').inert = !STS.where;       // the shared targets are not read yet: shut until they are
   tgbSay();
   tgbNote();
 }
@@ -117,7 +118,7 @@ function tgbOpen(brand) {
   // unread: the shared targets are not read yet (a page still loading), so the boxes stay shut until they are
   const el = tgbEl(), unread = !STS.where, b = brand === 'SP' || brand === 'CPC' ? brand : $('stBrand').value === 'CPC' ? 'CPC' : 'SP';
   if (!tgbShown()) TGB.from = document.activeElement;
-  const fresh = () => { TGB.was = { SP: tgbOf('SP'), CPC: tgbOf('CPC') }; tgbDraw(); $('tgbIn').inert = !STS.where; };
+  const fresh = () => { TGB.was = { SP: tgbOf('SP'), CPC: tgbOf('CPC') }; tgbDraw(); };
   fresh();
   el.classList.remove('hide');
   TGB.at = staLockShut(b) ? ['SP', 'CPC'].find(x => !staLockShut(x)) || b : b;

@@ -480,7 +480,8 @@ async function staSetSaveOver(b, was, now) {
     // the other brand's lists, saved by an account of one brand: refused while "One-brand accounts" is on (below, STA_LOCK), as the switch stands at this moment
     if (!mine) { shut = staLockOf(await tx.get(doc(db, 'adsSettings', STA_LOCK_DOC))).on; if (shut) return; }
     const next = snap.exists() ? staSetMerge(Object.assign({}, STA_SET_DEF[b], snap.data()), was, now) : now;
-    bad = next.fallbackTgt > 0 && next.fallbackBe > 0 && next.fallbackBe <= next.fallbackTgt;
+    // (only when one of the two was changed here: two that were saved so long ago, and not touched, do not stop a target TACoS or a word)
+    bad = next.fallbackTgt > 0 && next.fallbackBe > 0 && next.fallbackBe <= next.fallbackTgt && ['fallbackTgt', 'fallbackBe'].some(k => (Number(was[k]) || 0) !== (Number(now[k]) || 0));
     if (bad) return;
     clean = JSON.parse(JSON.stringify(Object.assign({}, next, { up: Date.now(), by: String(ME.email || '') })));
     tx.set(ref, clean);

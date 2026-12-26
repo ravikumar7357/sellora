@@ -113,7 +113,14 @@ const TWO = { fallbackTgt: 18, fallbackBe: null, brandTerms: ['cotton print club
     same('…over quarters too, whose names are no dates', [per('quarter'), mix('2026-10-01', YEST) === 14], [mix('2026-10-01', YEST), false]);
     same('…own dates cut the first and the last period', [per('month', '2026-11-20', '2026-12-05'), per('day', '2026-12-02', '2026-12-08')], [mix('2026-11-20', '2026-12-05'), 14]);
     same('today\'s sales have no part in it, whatever the period', (D.run(`TREND.d.CPC['2026-12-22'] = [9e9, 0, 0, 0, 0, 0, 0, 0]`), ['day', 'week', 'month', 'quarter'].map(g => per(g))), ['2026-10-01', '2026-10-01', '2026-10-01', '2026-10-01'].map(x => mix(x, YEST)));
-    // the page itself, by quarters: the box, the older box and the chart
+    // the page itself: own dates by month, and weeks of which the first is half read
+    const page = () => [(/([\d.]+)% or under is the goal/.exec(D.els.tBoxes.innerHTML) || [])[1], (/TACoS goal under ([\d.]+)%/.exec(D.els.tCharts.innerHTML) || [])[1]].map(Number);
+    D.run(`TREND.d.CPC['2026-12-22'] = [30000, 0, 0, 0, 0, 0, 0, 0]; tRangePick('30'); $('tSpan').value = 'custom'; $('tFrom').value = '2026-11-20'; $('tTo').value = '2026-12-05'; tSetGran('month'); renderTrends()`);
+    same('own dates by month on the page: the box and the chart by the days between them', [page(), J(D, 'tRange()').from], [[mix('2026-11-20', '2026-12-05'), mix('2026-11-20', '2026-12-05')], '2026-11-20']);
+    D.run(`TREND.adFrom = '2026-10-05'; tSetGran('week'); $('tSpan').value = '26'; renderTrends()`);
+    same('weeks, the first of them half read: not weighed, as its sales are in no TACoS', page()[0], mix('2026-10-11', YEST));
+    D.run(`TREND.adFrom = '2026-10-01'`);
+    // …and by quarters: the box, the older box and the chart
     D.run(`TREND.d.CPC['2026-12-22'] = [30000, 0, 0, 0, 0, 0, 0, 0]; tSetGran('quarter'); $('tSpan').value = '6'; renderTrends()`);
     const q = mix('2026-10-01', YEST);
     ok('Quarter on the page: the same target in the box\'s tip and in the chart, weighted by the sales as the tip says', D.els.tBoxes.innerHTML.includes(`${q}% or under is the goal: the target TACoS of both brands, weighted by their sales`) && D.els.tCharts.innerHTML.includes(`TACoS goal under ${q}%`), [q, D.els.tBoxes.innerHTML.match(/[\d.]+% or under is the goal[^"]*/), D.els.tCharts.innerHTML.match(/TACoS goal under [\d.]+%/)]);
@@ -233,6 +240,10 @@ const TWO = { fallbackTgt: 18, fallbackBe: null, brandTerms: ['cotton print club
     await save(A);
     same('…a target TACoS is saved beside it', [shut(A), docs[SP].fallbackTacos, docs[SP].fallbackBe], [true, 12, 160]);
     await open(A);
+    A.$('tgbTacCPC').value = '13';
+    await save(A);
+    same('…and beside a break-even that is not above its target, saved so long ago', [shut(A), docs[CPC].fallbackTacos, docs[CPC].fallbackTgt, docs[CPC].fallbackBe, foot(A)], [true, 13, 30, 30, 'Shared with everyone who has this tab.']);
+    await open(A);
     A.$('tgbBeSP').value = '170';
     await save(A);
     ok('…but 170 typed here is not', !shut(A) && under(A, 'tgbBeSP') === 'Type a number from 1 to 150, or leave it empty.', under(A, 'tgbBeSP'));
@@ -258,6 +269,11 @@ const TWO = { fallbackTgt: 18, fallbackBe: null, brandTerms: ['cotton print club
     await B.run('tgbSave()');
     was.push(shut(B), foot(B));
     await settle(8);
+    const L = boxes(app({ store: Object.assign({ 'adsSettings/brandLock': { on: true } }, docs), files: MORE, brands: ['CPC'], me: { admin: false } }));
+    L.run('renderSt = () => {}; atgRedraw = () => {}; staRedrawAds = () => {}; atgAgain = () => new Promise(() => {});');       // the switch is read, the targets still are not
+    L.run(`tgbOpen('CPC')`);
+    await settle(8);
+    same('…the same for an account of one brand, when the switch is read first', [/View only/.test(L.$('tgBox').innerHTML), L.$('tgbIn').inert], [true, true]);
     same('opened before the shared targets are read: shut and said, nothing can be saved; then drawn with them', [was, B.$('tgbIn').inert, B.$('tgbTacSP').value, foot(B)], [[true, 'Reading the saved targets…', false, 'The saved targets are still being read. Try again in a moment.'], false, '12', 'Shared with everyone who has this tab.']);
   }
   {
