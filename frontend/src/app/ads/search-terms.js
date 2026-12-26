@@ -682,14 +682,15 @@ async function staLoad_() {
 }
 // PLACEMENT'S OWN REPORTS (22 Dec 2026, Speed): only Placement reads them, so they are not part of the load above, which every
 // page shares (the Overview's Money at stake too): its page asks for them beside it. One that could not be read leaves this
-// undone, so the next opening reads them again.
-const STA_PLC = ['plcSettled', 'plcRecent'];
+// undone, so the next opening reads them again. With them each campaign's budget of every night (ST.bud, 26 Dec 2026): who is out of budget.
+const STA_PLC = ['plcSettled', 'plcRecent', 'adBudgets'];
 let STA_PLC_P = null;
 function staPlcLoad() {
   if (ST.plcIn) return Promise.resolve();
-  if (!STA_PLC_P) STA_PLC_P = Promise.all(STA_PLC.map(staGrab)).then(([ps, pr]) => {
+  if (!STA_PLC_P) STA_PLC_P = Promise.all(STA_PLC.map(staGrab)).then(([ps, pr, bud]) => {
     ST.plc = ps && ps.d ? ps : null;
     ST.plcr = pr && pr.d ? pr : null;
+    ST.bud = bud && bud.d ? bud : null;
     ST.plcIn = STA_PLC.every(n => ST.src[n].ok || !!ST.src[n].off);
   }).finally(() => { STA_PLC_P = null; });
   return STA_PLC_P;
