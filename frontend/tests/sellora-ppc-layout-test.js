@@ -189,5 +189,14 @@ console.log('== 5. a locked "Apply to Amazon" is hidden by the page\'s own marks
   ok('…the script hides none by itself (it only reads the locks, for the ⓘ)', !/pk-apply|data-dpamz|stDlgApply|stRlApply/.test(layJs));
 }
 
+console.log('== 6. Product Performance\'s bar with the dates goes by a class (25 Dec 2026, speed) ==');
+{
+  // As `.px-toolbar:has(>.sx-dates)>.px-tb>*` Chrome checked the whole page again for each cell any table drew: over a second on Search Term Analysis.
+  const css = layCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  ok('no rule asks with :has() whether the bar holds the dates', !/\.px-toolbar[^{},]*:has\(/.test(css));
+  ok('…the rules of its two rows go by .has-dates, as on every other page', (css.match(/\.px-toolbar\.has-dates/g) || []).length === 7);
+  ok('…which is set right where the dates are put on the bar', /bar\.classList\.add\('has-dates'\);[^\n]*\n\s*bar\.appendChild\(row\);/.test(layJs));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
