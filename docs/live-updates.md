@@ -91,6 +91,7 @@ data: {"at":"2026-12-07T10:00:25.000Z"}
 | Budgets, and the Overview's Out of budget card (`ads/budgets.js`) | `cache:adEntities`, `cache:adBudgets`, `cache:tgtRecent` (until the nightly save is there); on the page also `cache:ads`, `cache:matchAds` |
 | Today, and the Campaign builder while its figures load (`ads/night-list.js`) | `cache:adTodayList`, `cache:adReadyWords` (made every night; asked once a visit, not redrawn live) |
 | PPC History's results of changes (`ads/results.js`) | `cache:adCampDays` |
+| A whole campaign in the bulk file: its portfolio and end date (`ads/search-terms.js`, read with its other figures) | `cache:adPortfolios`, or `cache:side_adPortfolios` after a run by hand |
 | Amazon's Ad IDs for the bulk file, on Today and Inventory Guard (`ads/ad-ids.js`) | `cache:adIds` (read once a visit, not redrawn live) |
 | PPC History's changes made at Amazon (`ads/amz-changes.js`) | `cache:adChanges` |
 | PPC vs organic (`ads/ppc-organic.js`) | `cache:adsAsin`, `cache:adsAsinDay`, `cache:dailyAsin`, `cache:sessions`, `cache:weekly` |

@@ -638,7 +638,7 @@ async function ensureSt() {
 // the stock and weekly sales, the review list and the lists. Concurrent callers share one load.
 let STA_LOADING = null;
 function staLoad() {
-  if (ST.loaded && ST.extra) return Promise.resolve();
+  if (ST.loaded && ST.extra) { staPfLoad(); return Promise.resolve(); }      // (a page opened again, "Try again" too: portfolios that could not be read are asked for once more)
   if (!STA_LOADING) STA_LOADING = staLoad_().finally(() => { STA_LOADING = null; });
   return STA_LOADING;
 }
@@ -755,6 +755,7 @@ async function staLoad_() {
         Object.keys(STA_ENTX).forEach(k => delete STA_ENTX[k]);
       }));
       // (the lists read earlier in this visit: newer nightly figures are in, and they are read again with them, as a colleague may have changed them)
+      staPfLoad(true);       // (not waited for: a page draws, and is drawn again when it is in)
       const side = [cpLoadBasics().catch(() => { /* the stock stays unknown */ }), staRlLoad(), STS.where === 'fs' && Date.now() - (STS.at || 0) > 30000 ? atgAgain() : atgLoad(), staApplyCfg().catch(() => { /* Apply stays off */ })];
       jobs.push(...side);
       Promise.all(side).then(() => { STA_SIDE = true; staLoadTick(); }, () => { /* the load itself says it */ });
@@ -4685,6 +4686,7 @@ async function staRlOpen(view) {
   ST_RL.preview = false;
   ST_RL.go = '';
   $('stRl').classList.remove('hide');
+  staPfLoad();       // (a page that reads less, like Dayparting, or one that has stood open for a day)
   if (!ST_RL.where) {
     $('stRlTable').innerHTML = '<tbody><tr><td class="muted" style="padding:14px 22px">Reading the review list…</td></tr></tbody>';
     try { await staRlLoad(); } catch (e) { /* the note says the list is this browser's copy */ }
@@ -5242,6 +5244,59 @@ function staRlGo(id) {
 }
 
 /* ================= THE BULK FILE ================= */
+/* A CAMPAIGN'S OWN ROW (26 Dec 2026): to pause a whole campaign or to turn it on again. By Amazon's help, an Update row of a campaign that is in a portfolio must carry its Portfolio ID,
+ * or the campaign leaves the portfolio, and an empty End Date takes its end date away. So such a row is only written with both, from a read of the last STA_PF_H hours; else it stays
+ * out of the file and says why. Nothing is guessed. Both come from the backend's job ent (cache adPortfolios), which lists every campaign that is on or paused twice a day.
+ * EVERY Campaign Update row is made here: Inventory Guard's, Today's, the Overview's and the details panels' (igBulkRow), their undo, a launch's undo (lnfUndoRows), and the same file
+ * once more (staRedownload). Rows of keywords, targets, ads, negatives and placements are rows of their own and change nothing of the campaign's. */
+const STA_PF = ['adPortfolios', 'side_adPortfolios'];      // (the server's own read; a run by hand, as the Campaigns page)
+const STA_PF_B = ['SP', 'CPC'];
+const STA_PF_H = 26;                                       // hours: one of the day's two reads may fail
+let STA_PF_P = null, STA_PF_AT = 0;
+// Is a brand's copy one to go by?
+const staPfOk = P => !!(P && P.cp && P.end) && Date.now() - staReadMs(P.at) <= STA_PF_H * 3600000;
+/** Reads both into ST.pf, and draws again what shows them. No page waits for it with its own figures. A copy that is good is kept, unless newer data is in (again). Never fails. */
+function staPfLoad(again) {
+  if (STA_PF_P) return again ? STA_PF_P.then(() => staPfLoad(true)) : STA_PF_P;       // (newer data that comes in while it reads is read after it)
+  if (!again && (STA_PF_B.every(b => staPfOk(((ST.pf || {}).d || {})[b])) || Date.now() - STA_PF_AT < 60000)) return Promise.resolve();
+  return (STA_PF_P = staPfRead(0).finally(() => { STA_PF_P = null; STA_PF_AT = Date.now(); }));
+}
+// … for what counts or makes such changes: waited for, 10 seconds at most.
+function staPfWait() {
+  let t = 0;
+  return Promise.race([staPfLoad(), new Promise(r => { t = setTimeout(r, 10000); })]).finally(() => clearTimeout(t));
+}
+async function staPfRead(n) {
+  // (never written: {}. Could not be read: null, and it is asked again as the other reads are)
+  const get = async name => { try { const r = await baCall({ cache: name }); return (r && r.data && r.data.d) || {}; } catch (e) { return /nothing cached/i.test(String((e && e.message) || e)) ? {} : null; } };
+  // The run by hand counts only where the server's own read is not there or is old, and of the two always the newer: a campaign may have been moved in between.
+  const own = await get(STA_PF[0]), hand = !own ? null : STA_PF_B.every(b => staPfOk(own[b])) ? {} : await get(STA_PF[1]);
+  if ((!own || !hand) && n < STA_RETRY_WAITS.length) setTimeout(() => staPfRead(n + 1), STA_RETRY_WAITS[n]);
+  if (!own) return;
+  const at = P => (P && P.cp && P.end && staReadMs(P.at)) || 0, now = b => at(((ST.pf || {}).d || {})[b]), was = STA_PF_B.map(now).join();
+  ST.pf = { d: Object.fromEntries(STA_PF_B.map(b => [b, [own[b], (hand || {})[b], ((ST.pf || {}).d || {})[b]].sort((x, y) => at(y) - at(x))[0]]).filter(x => x[1])) };
+  if (was !== STA_PF_B.map(now).join()) staPfDraw();
+}
+// What shows whole campaigns and was drawn without them: Today once it has counted such pauses, Inventory Guard, the review list. Nothing else is drawn: who is at a button there stays at it.
+function staPfDraw() {
+  const open = id => $(id) && !$(id).classList.contains('hide');
+  if (typeof TDY !== 'undefined' && TDY.N && ['pause', 'oosSpend'].some(k => TDY.N.by.has(k))) tdyAfterChange();
+  if (open('paneInvguard') && typeof renderInvGuard === 'function' && (IG.loaded || IG_M) && !IG.loading) adsKit(() => { IG_M = null; renderInvGuard(); });
+  if (open('stRl') && ST_RL.where) staRlDraw();
+}
+window.addEventListener('sellora-cache', e => { if (e.detail && STA_PF.includes(e.detail.name) && (ST.pf || STA_PF_AT)) { e.detail.handled = true; staPfLoad(true); } });
+/** The row that pauses (state 'paused') or turns on ('enabled') one campaign: { row }, or { skip: why not, hand: 1: a person can do it in Amazon, ended: 1 }. */
+function staCampRow(b, cid, state) {
+  if (!cid) return { skip: 'No campaign ID on record.' };
+  const P = ((ST.pf || {}).d || {})[b] || {}, end = (P.end || {})[cid];
+  const no = why => ({ skip: `${why}: ${state === 'paused' ? 'pause it' : 'turn it on'} in Campaign Manager, because a row without them would take it out of its portfolio or remove its end date`, hand: 1 });
+  if (!P.cp || !P.end || !staReadMs(P.at)) return no('Its portfolio and end date are not read yet');
+  if (!staPfOk(P)) return no(`Its portfolio and end date were read over ${STA_PF_H} hours ago`);
+  if (end == null || (end && !/^\d{4}-\d\d-\d\d$/.test(end))) return no('Its portfolio and end date were not in Amazon\'s last list');
+  if (end && end < sdToday()) return { skip: `It ended on ${staShortDay(end)}: change it in Campaign Manager`, hand: 1, ended: 1 };
+  return { row: Object.assign({ 'Product': 'Sponsored Products', 'Entity': 'Campaign', 'Operation': 'Update', 'Campaign ID': cid, 'State': state },
+    P.cp[cid] ? { 'Portfolio ID': String(P.cp[cid]) } : {}, end ? { 'End Date': end.replace(/-/g, '') } : {}) };
+}
 // { row: { column → value } } for one item, { rows: [...] } for one that is several rows (a new campaign: a launch of the Campaign
 // builder, or Inventory Guard's "Create auto campaign"), or { skip: why it cannot go into a file yet }. staRowsOf: its rows as a list.
 const staRowsOf = b => (!b || b.skip ? [] : b.rows || [b.row]);
@@ -5404,7 +5459,7 @@ function staFileNow(items, tag, name) {
   const same = JSON.stringify(items.map(x => [x.brand, staRlBulk(x)])), was = STA_FILING;
   if (was && was.same === same) return was.run;
   const F = STA_FILING = { same };
-  F.run = (was ? was.run : Promise.resolve()).then(() => staFileMake(items, tag, name || (x => x.what || x.term || x.cn))).catch(e => `Not downloaded: ${saveErrWhy(e).replace(/^not saved: /, '')}.`).finally(() => { if (STA_FILING === F) STA_FILING = null; });
+  F.run = (was ? was.run : Promise.resolve()).then(() => staFileMake(items, tag, name || (x => (/-cp$/.test((x.stock || {}).act) && x.cn ? `${x.what} ${x.cn}` : x.what || x.term || x.cn)))).catch(e => `Not downloaded: ${saveErrWhy(e).replace(/^not saved: /, '')}.`).finally(() => { if (STA_FILING === F) STA_FILING = null; });
   return F.run;
 }
 async function staFileMake(items, tag, name) {
@@ -5420,6 +5475,7 @@ async function staFileMake(items, tag, name) {
   const lost = go.filter(y => y.no), pairs = go.filter(y => !y.no).flatMap(y => staRowsOf(y.b).map(row => ({ x: y.x, row }))), n = pairs.length;
   if (lost.length && !n) return `Not downloaded: ${lost[0].no}.`;
   lost.forEach(y => left.push(`${name(y.x)}: ${y.no}`));
+  if (!n && left.length) return `Not downloaded: ${left.slice(0, 2).join('; ')}${left.length > 2 ? `; and ${left.length - 2} more` : ''}.`;      // (no file, so nothing has changed: the ticks stay)
   let files = 1;
   if (n) {
     try { files = await staBulkFiles(pairs, tag); } catch (e) { return `The file could not be made (${(e && e.message) || e}). Its changes are in the review list, under Downloaded and done: use Download again there.`; }
@@ -5469,13 +5525,17 @@ async function staFileKeep(go) {
 // (who, which device: PPC History) — whatever its status now, so the status itself is left as it is.
 async function staRedownload(batch) {
   const xs = ST_RL.items.filter(x => x.batch === batch);
-  // (new campaigns are written anew: their first day may be over by now, and Amazon takes no past one)
-  const pairs = xs.flatMap(x => (x.kind === 'launch' || (x.stock || {}).create ? staRowsOf(staBulkRow(x)) : x.bulkRows || (x.bulk ? [x.bulk] : staRowsOf(staBulkRow(x)))).map(row => ({ x, row })));
-  if (!pairs.length) return;
+  // (new campaigns are written anew: their first day may be over by now, and Amazon takes no past one. So is a campaign's own row: it may be in another portfolio by now, and a file from
+  // before 26 Dec 2026 has neither that nor its end date)
+  const left = [], anew = x => { const b = staRlBulk(x); if (b.skip) left.push(`${x.cn || x.term || x.target}: ${b.skip}`); return staRowsOf(b); };
+  const pairs = xs.flatMap(x => (x.kind === 'launch' || (x.stock || {}).create || (x.bulk || {})['Entity'] === 'Campaign' ? anew(x) : x.bulkRows || (x.bulk ? [x.bulk] : anew(x))).map(row => ({ x, row })));
+  const say = () => { if (left.length) $('stRlSel').innerHTML = `<span style="color:var(--rev-ink)">${pairs.length ? left.length + ' left out' : 'Not downloaded'} — ${staEsc(left.slice(0, 3).join('; '))}</span>`; };
+  if (!pairs.length) return say();
   try { await ppchNeedPerson(); } catch (e) { $('stRlSel').innerHTML = `<span style="color:var(--rev-ink)">Not downloaded — ${staEsc(e.message || e)}</span>`; return; }
   await staBulkFiles(pairs, 'again');
   const any = ['review', 'approved', 'exported', 'done', 'applying', 'applied', 'failed', 'undone', 'removed'];
   for (const x of new Set(pairs.map(y => y.x))) await staRlMove(x, any, {}, { act: 'downloaded-again', batch });
+  say();
 }
 // The reverse of one change as a bulk row, or { skip }: bid → the old bid; pause → enabled; placement → the old %; a
 // negative → archived (by the ID Amazon's record shows for it); a new keyword or ASIN target → paused; a product ad → on again, or paused.

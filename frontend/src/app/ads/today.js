@@ -396,7 +396,7 @@ function tdyGoBtn(a, live) {
     : can ? `<a class="tdy-go" href="${staEsc(pkHref(tab, q))}" data-tdygo="${a.id}" aria-label="Open: ${nm}">Open</a>` : `<button type="button" class="tdy-go" data-tdyadd="${a.id}"${d} aria-label="See: ${nm}">See them</button>`;
 }
 const tdyHandable = a => !!(a.K.file || a.K.hand);
-const tdyCanHand = a => { const c = tdyReadyOf(a); return !!a.K.hand || (!!a.K.file && !(c && !c.n)); };
+const tdyCanHand = a => { const c = tdyReadyOf(a); return !!a.K.hand || (!!a.K.file && !(c && !c.n && !c.h)); };
 // Ticked as done by hand and not in Amazon's record yet.
 const tdyHandN = id => ST_RL.items.filter(x => x.tdy === id && x.hand && x.status === 'exported').length;
 const tdyHandTag = a => { const n = tdyHandN(a.id); return n ? `<span class="tdy-tag is-ok" title="Sellora looks for ${n === 1 ? 'it' : 'them'} in Amazon's record, which it reads every day">${staInt(n)} done by hand</span>` : ''; };
@@ -443,6 +443,7 @@ const tdyItemKey = it => (it.kind === 'bid' || it.kind === 'pause' ? 'p|' + it.p
 const TDY_AWAY = 'Its keyword was postponed or removed';
 async function tdyChanges(a) {
   if (/^(scale|combine|burn)$/.test(a.id)) await staSellsIn();      // new keywords among them: each goes to a campaign that sells what it names
+  if (/^(pause|oosSpend)$/.test(a.id)) await staPfWait();           // whole campaigns among them: each keeps its portfolio and end date
   const M = staModel('ALL', '30'), go = [], by = [], no = new Map(), have = new Set(), used = {}, seen = tdyLately();
   const per = new Map(), out = new Map();
   let at = null;           // the row at hand
@@ -456,7 +457,7 @@ async function tdyChanges(a) {
     if (have.has(k)) { if (at && per.get(at) !== true) per.set(at, out.get(k) || true); return false; }
     have.add(k);
     const b = staRlBulk(it);
-    if (b.skip) { skip(b.skip); out.set(k, b.skip); return false; }
+    if (b.skip) { skip(b.skip); out.set(k, b.skip); if (b.hand) by.push(it); return false; }      // (hand: a whole campaign that the file can't take now, search-terms.js staCampRow)
     if (at) per.set(at, true);
     return go.push({ it, on: true });
   }).length > 0;
@@ -541,7 +542,10 @@ async function tdyOos(a, put, skip, per, by) {
       if (!ads.length || !ads.every(x => x.sku && empty(x.sku)) || !cp || !/ENABLED/i.test(cp[1] || '') || STA_LAUNCH.test(cp[0] || '')) return;
       const open = staRlOpenWhy(x => x.key === 'stk:pause-cp:' + cid);
       if (open) { skip(open); whole.set(cid, open); }
-      else whole.set(cid, put([pkStateItem(b, { cid, cn: cp[0] }, 'pause-cp', { reason: 'stock', card: 'camp', why: 'Every product it advertises is out of stock' })]));
+      else {
+        const it = pkStateItem(b, { cid, cn: cp[0] }, 'pause-cp', { reason: 'stock', card: 'camp', why: 'Every product it advertises is out of stock' });
+        whole.set(cid, put([it]) || staRlBulk(it).skip || '');
+      }
     });
     const ads = rows.flatMap(r => r.d.ads || []), rest = ads.filter(x => !whole.has(String(x.cid))).length;
     if (rest && !old && rsv) await aidLoad();
@@ -628,7 +632,7 @@ function tdyDlgDraw() {
   $('tdyDlg').innerHTML = '<div class="modalbox"><div class="sta-mh"><div>'
     + `<b id="tdyDlgT">${D.hand && !D.done ? 'What did you change in Amazon?' : staEsc(D.one ? tdjName(D.one.g) : tdyHead(a.K, a.n, D.c))}</b><small>${D.one ? staEsc(`${tdjName(D.one.g)} · ${staBrandName(D.one.g.brand)} · ${D.one.g.cn}`) : `${D.hand && !D.done ? staEsc(a.title) + ' · ' : ''}${staEsc(tdySub(a))}${tdyMoney(a) ? ' · ' + tdyMoney(a) + ' ' + staEsc(tdyMoneyL(a.K, a.n, D.c)) : ''}`}</small></div><button type="button" class="sta-x" data-tdyx="1" title="Close" aria-label="Close">✕</button></div>`
     + `<div class="sta-mb">${D.done ? `<p class="tdy-done" role="status">${D.done}</p>` : D.hand ? file : file + what}</div>`
-    + `<div class="sta-mf"><small id="tdyDlgNote" role="status">${D.busy ? 'Saving…' : D.done ? '' : D.hand ? 'This changes nothing at Amazon.' : a.K.file ? 'Nothing changes at Amazon until you upload the file.' + adsKit(() => pkLockNew(pkLockNote(pkLockHere(), 'Use Add to bulk file for now.'))) : ''}</small><div class="btns">${D.done && D.hand
+    + `<div class="sta-mf"><small id="tdyDlgNote" role="status">${D.busy ? 'Saving…' : D.done ? '' : D.hand ? 'This changes nothing at Amazon.' : a.K.file ? 'Nothing changes at Amazon until you upload the file.' + adsKit(() => pkLockNew(pkLockNote(pkLockHere(), C && !all.length ? '' : 'Use Add to bulk file for now.'))) : ''}</small><div class="btns">${D.done && D.hand
       ? `${D.ids.length ? '<button type="button" class="ghost" data-tdyunmark="1">Undo</button>' : ''}<button type="button" class="ghost" data-tdyhist="1">See PPC History</button><button type="button" data-tdyx="1">Close</button>`
       : D.done ? `<button type="button" class="ghost" data-tdysnz="1">Postpone it for ${MK_DAYS} days</button><button type="button" data-tdyfile="1">See the bulk file</button>`
       : D.hand ? `<button type="button" class="ghost" ${D.own ? 'data-tdyx="1">Close' : `data-tdyswap="1"${D.busy ? ' disabled' : ''}>Back`}</button><button type="button" id="tdyDlgOk" data-tdymark="1"${on && !D.busy ? '' : ' disabled'}>Mark ${on ? staInt(on) + ' ' : ''}as done</button>`

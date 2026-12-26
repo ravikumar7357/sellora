@@ -1485,7 +1485,8 @@ const ADSH = (() => {
     const own = fid === 'pause' ? ds.map(d => {
       // (both brands on screen: each campaign's own brand, so its change goes in that brand's file)
       const x = brandOf(d), rec = ((pkEnt(x) || {}).cp || {})[d.cid], cn = d.name || cnameOf(x, d.cid);
-      return { act: 'pause-cp', item: pkStateItem(x, { cid: d.cid, cn }, 'pause-cp', { reason: 'overview', why: f.title }), what: 'Pause campaign', where: cn,
+      const item = pkStateItem(x, { cid: d.cid, cn }, 'pause-cp', { reason: 'overview', why: f.title });
+      return { act: 'pause-cp', item, bulkSkip: staRlBulk(item).skip || '', what: 'Pause campaign', where: cn,
         now: 'Campaign ' + (rec ? pkState(rec[1]) || 'not read' : 'not read'), after: 'Campaign paused', on: true };
     }) : [];
     const sumOf = k => ds.reduce((t, d) => t + (Number(d[k]) || 0), 0);

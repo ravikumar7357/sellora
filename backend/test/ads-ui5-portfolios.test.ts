@@ -1,7 +1,7 @@
 /* UI 5 (the Campaigns page, 17 Dec 2026): entTick also writes adPortfolios — each brand's portfolio names and which portfolio
  * each campaign sits in — beside adEntities, whose shape stays exactly Apps Script's. Stand-in Amazon and a fake clock
  * (test/ads-13-standin.ts). No real Amazon, Apps Script, database or mail.
- * Covers: both brands; no portfolios; a campaign without a portfolio; pages; a failed call (the last good copy kept, stale,
+ * Covers: both brands; no portfolios; a campaign without a portfolio; every campaign's end date, or none (26 Dec 2026); pages; a failed call (the last good copy kept, stale,
  * with its error; adEntities untouched); campaigns that fail (no names over an old campaign list); the read-only list
  * (POST /portfolios/list is a read, creating or changing a portfolio is not); live and side names. */
 import { test } from 'node:test';
@@ -18,9 +18,9 @@ function lists(b: string): Lists {
   return {
     productAds: [], adGroups: [],
     campaigns: [
-      { campaignId: b + 'C1', name: b + ' one', state: 'ENABLED', portfolioId: b + 'P1', budget: { budget: 10 } },
+      { campaignId: b + 'C1', name: b + ' one', state: 'ENABLED', portfolioId: b + 'P1', budget: { budget: 10 }, endDate: '2027-01-31' },
       { campaignId: b + 'C2', name: b + ' two', state: 'PAUSED', portfolioId: b + 'P2', budget: {} },
-      { campaignId: b + 'C3', name: b + ' three', state: 'ENABLED', budget: {} },
+      { campaignId: b + 'C3', name: b + ' three', state: 'ENABLED', budget: {}, endDate: null },
     ],
   };
 }
@@ -41,11 +41,11 @@ test('adPortfolios: both brands\' names and each campaign\'s portfolio (a campai
   const { amazon, t, docs } = await setup({ live: true });
   const r = await entTick(t.deps(false));
   same(r.details!.wrote, ['adEntities', 'adPortfolios']);
-  same(r.details!.portfolios, { SP: { pf: 3, cp: 2 }, CPC: { pf: 3, cp: 2 } });
+  same(r.details!.portfolios, { SP: { pf: 3, cp: 2, end: 1 }, CPC: { pf: 3, cp: 2, end: 1 } });
   const c = await docs.read('main', PF_CACHE) as J;                                  // live: the real name, in the main store (?cache= reads it there)
   same([c.v, c.at, c.err, Object.keys(c.d)], [1, '2026-12-08 07:30', {}, ['SP', 'CPC']]);
-  same(c.d.SP, { at: '2026-12-08 07:30', pf: { SPP1: 'SP Tablecloths', SPP2: 'SP Pillows', SPP3: 'SP Empty' }, cp: { SPC1: 'SPP1', SPC2: 'SPP2' } });
-  same(c.d.CPC.cp, { CPCC1: 'CPCP1', CPCC2: 'CPCP2' });
+  same(c.d.SP, { at: '2026-12-08 07:30', pf: { SPP1: 'SP Tablecloths', SPP2: 'SP Pillows', SPP3: 'SP Empty' }, cp: { SPC1: 'SPP1', SPC2: 'SPP2' }, end: { SPC1: '2027-01-31', SPC2: '', SPC3: '' } });
+  same([c.d.CPC.cp, c.d.CPC.end], [{ CPCC1: 'CPCP1', CPCC2: 'CPCP2' }, { CPCC1: '2027-01-31', CPCC2: '', CPCC3: '' }]);      // (every campaign has an end date or '': one that is not here was not on the list)
   // adEntities keeps Apps Script's shape: no portfolio anywhere in it
   const e = await docs.read('ads', 'adEntities') as J;
   same(Object.keys(e.d.SP), ['at', 'kw', 'tg', 'neg', 'cp', 'ag', 'n']);
@@ -78,7 +78,7 @@ test('adPortfolios: a failed portfolio call keeps the last good copy (stale) wit
   amazon.lists.CPC!.campaigns = [];                                                  // changed at Amazon: not taken without the names
   const r = await entTick(d);
   const pfs = (r.details as J).portfolios as J;
-  same([pfs.SP, String(pfs.CPC).slice(0, 47)], [{ pf: 3, cp: 2 }, 'FAILED: Ads API 500 on /portfolios/list :: {"co']);
+  same([pfs.SP, String(pfs.CPC).slice(0, 47)], [{ pf: 3, cp: 2, end: 1 }, 'FAILED: Ads API 500 on /portfolios/list :: {"co']);
   const c = await docs.read('main', PF_CACHE) as J;
   same(c.d.CPC, { ...good, stale: true });
   assert.match(c.err.CPC, /^Ads API 500 on \/portfolios\/list :: /);

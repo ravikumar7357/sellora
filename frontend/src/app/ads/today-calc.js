@@ -176,6 +176,7 @@ function tdyBuild(R, o) {
 /* ---------- what is ready ----------
  * A reason as the small line says it: without what stands in brackets or after a colon (the window has it whole). */
 const TDY_WHY = [[/^The campaign has other products in stock/, 'other products in the campaign are in stock, so pause these ads in Amazon'],
+  [/^Its portfolio and end date/, 'no fresh read of the portfolio and end date, so pause in Amazon'],
   [/^it names .* the campaigns it could go to/, 'no campaign is known to sell the product it names']];      // (one reason for every kind of product)
 function tdyWhy(w) {
   const own = TDY_WHY.find(x => x[0].test(w));
@@ -185,7 +186,7 @@ function tdyWhy(w) {
 }
 /** An action's changes in figures. C: { go: [{ it }], per: Map(row, or what is counted of it → true: a change is ready for it, else why not) } (today.js
  *  tdyChanges); b: one brand's part of it.
- *  → { n: changes ready, m: rows with one, of: rows, d: pauses of a keyword or of one product ad among the changes, w: the reason most rows are left out for, k: how many of them } */
+ *  → { n: changes ready, h: changes that only a person can make now, in Amazon, m: rows with one, of: rows, d: pauses of a keyword or of one product ad among the changes, w: the reason most rows are left out for, k: how many of them } */
 function tdyCountOf(a, C, b) {
   const rows = a.rows.filter(r => !b || r.b === b), of = a.K.at ? rows.flatMap(r => (r.d && r.d.ads) || []) : rows, no = new Map();
   let m = 0;
@@ -196,7 +197,8 @@ function tdyCountOf(a, C, b) {
     no.set(w, (no.get(w) || 0) + 1);
   });
   const go = C.go.filter(x => !b || x.it.brand === b), top = [...no].sort((p, q) => q[1] - p[1])[0] || ['', 0];
-  return { n: go.length, m, of: of.length, d: go.filter(x => x.it.kind === 'pause' || (x.it.stock || {}).act === 'pause-ad').length, w: top[0], k: top[1] };
+  const h = (C.by || []).filter(x => !b || x.brand === b).length;
+  return { n: go.length, h, m, of: of.length, d: go.filter(x => x.it.kind === 'pause' || (x.it.stock || {}).act === 'pause-ad').length, w: top[0], k: top[1] };
 }
 // An action's title: by what is ready, and while that is not known, or is nothing, by what was found.
 const tdyHead = (K, n, c) => (c && c.n > 0 && K.r ? K.r(c) : K.t(n));
@@ -214,15 +216,15 @@ const tdyMoneyL = (K, n, c) => (c && c.n > 0 && c.m < c.of && K.l && n > 1 ? `${
 
 /* ---------- the list as it is kept for everybody (history/adstoday) ----------
  * Only what the page's first look and the menu's count need: per action i its id, n its count, v its money, b the brands in it,
- * t its tags, c what was ready ([n, m, of, d, k, w], tdyCountOf; not there: not counted); p, for one of both brands: [brand, n, v, t, c] of each alone. */
+ * t its tags, c what was ready ([n, m, of, d, k, w], and h when there is one, tdyCountOf; not there: not counted); p, for one of both brands: [brand, n, v, t, c] of each alone. */
 const tdyTagTxt = tags => tags.map(x => x.join('~')).join('|');
-const tdyCountTxt = c => [c.n, c.m, c.of, c.d, c.k, c.w];
+const tdyCountTxt = c => [c.n, c.m, c.of, c.d, c.k, c.w].concat(c.h ? [c.h] : []);
 const tdyBrief = T => T.list.map(a => Object.assign({ i: a.id, n: a.n, v: Math.round(a.v), b: a.brands.join(','), t: tdyTagTxt(a.tags) }, a.c ? { c: tdyCountTxt(a.c) } : null,
   a.by ? { p: a.by.map(y => [y.b, y.n, Math.round(y.v), tdyTagTxt(y.tags)].concat(a.c && y.c ? [tdyCountTxt(y.c)] : [])) } : null));
 // … and read back; null: a list from before they were counted, or one that does not read as it should
 function tdyCountIn(c) {
-  if (!Array.isArray(c) || c.length !== 6 || !c.slice(0, 5).every(x => Number.isFinite(x) && x >= 0) || typeof c[5] !== 'string') return null;
-  return { n: c[0], m: c[1], of: c[2], d: c[3], k: c[4], w: c[5] };
+  if (!Array.isArray(c) || !(c.length === 6 || c.length === 7) || !c.filter((x, i) => i !== 5).every(x => Number.isFinite(x) && x >= 0) || typeof c[5] !== 'string') return null;
+  return { n: c[0], h: c[6] || 0, m: c[1], of: c[2], d: c[3], k: c[4], w: c[5] };
 }
 // The saved list, less what was put away since it was made: an action goes when every brand in it is; put away for one of two, what the
 // other has in it is left.
