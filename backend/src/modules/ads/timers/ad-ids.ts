@@ -7,14 +7,14 @@
  * was on the read-only list already (core/amazon/writes.ts, batch 13a). Those letters keep no id, and their cache is compared with Apps Script's,
  * so its shape must not change: that is why the ids have a cache of their own.
  *
- * One cache in the main store: adIds = { v, at, err: { brand: why }, d: { SP: pack, CPC: pack } }, pack =
+ * One cache in the main store: adIds = { v, at, err: { brand: why }, d: { SP: pack, CPC: pack } } (at: the last good read), pack =
  *   { at, ad: [[adId, adGroupId, campaignId, sku, 'E' | 'P'], …], n: { on, off, left }, stale? }      E enabled, P paused, as it stands on the ad itself
  *   left     ads Amazon listed that cannot be used here: no SKU, or an id that is not a plain number. They are counted, never guessed
  * Archived ads are not asked for: they cannot be paused or switched on.
  *
  * WHEN: a pass a day, at the first tick at or after 08:00 India time (an hour after ent's 07:00 read), or after --reset. A brand is read whole in one
  * tick or not at all. One that fails is tried again at the next two ticks; then it is given up for the day and KEEPS its last good copy (stale), the
- * reason in err: never written as empty, never half a list. A login that may not list the ads (401, 403) is asked once. At Amazon's "slow down" the
+ * reason in err: never written as empty, never half a list (Amazon says how many ads there are: fewer than that is not believed). A login that may not list the ads (401, 403) is asked once. At Amazon's "slow down" the
  * tick ends and the other brand is asked first at the next one. State AD_IDS_STATE, lease job:adids. No mail of its own. */
 import type { JobResult } from '../../../core/jobs/runner.ts';
 import type { Brand } from '../../../core/amazon/types.ts';
@@ -44,7 +44,7 @@ export function aidRows_(ads: J[]): { ad: AdRow[]; left: number } {
     const state = String(x.state || '').toUpperCase(), st = state === 'ENABLED' ? 'E' : state === 'PAUSED' ? 'P' : '';
     if (!st) continue;                                                      // only these two were asked for
     const id = id_(x.adId), ag = id_(x.adGroupId), cid = id_(x.campaignId), sku = String(x.sku ?? '').trim();
-    if (!/^\d+$/.test(id) || !ag || !cid || !sku) { left++; continue; }
+    if (![id, ag, cid].every(v => /^\d+$/.test(v)) || !sku) { left++; continue; }
     by.set(id, [id, ag, cid, sku, st]);
   }
   return { ad: [...by.values()], left };
@@ -57,18 +57,18 @@ export async function aidTick(d: TimerDeps): Promise<JobResult> {
   const t0 = d.now(), left = () => DEC_BUDGET_MS - (d.now() - t0), today = todayLocal(d);
   let st: J = await aidState_(d);
   if (st.reset || (st.day !== today && hourLocal(d) >= AID_START_HOUR)) {
-    st = { day: today, phase: 'running', jobs: DEC_BRANDS.map(b => ({ b, st: 'run', t: 0 })), startedAt: nowStamp_(d), startedMs: d.now(), errors: (st.errors || []).slice(-3) };
+    st = { day: today, phase: 'running', jobs: DEC_BRANDS.map(b => ({ b, st: 'run', t: 0 })), startedAt: nowStamp_(d), startedMs: d.now(), errors: [] };
     await aidSave_(d, st);
   }
   if (!st.day || st.phase === 'done') return { rows: 0, details: { day: st.day || '', phase: st.phase || 'idle', note: 'adids: nothing to do (' + (st.phase || 'idle') + ').' } };
-  const wrote: string[] = [];
+  const wrote: string[] = [];                                               // brands read, and brands given up: both write the cache
   let slow = '';
   try {
     for (const j of st.jobs.filter(open_)) {
-      if (d.now() - st.startedMs > DEC_PASS_MAX_H * 3600000) { await aidGive_(d, st, j, 'not finished after ' + DEC_PASS_MAX_H + ' h'); continue; }
+      if (d.now() - st.startedMs > DEC_PASS_MAX_H * 3600000) { await aidGive_(d, st, j, 'not finished after ' + DEC_PASS_MAX_H + ' h', wrote); continue; }
       if (left() <= 60000) break;
       try {
-        const got = await aidRead_(d, j.b, left), rows = aidRows_(got.ads), on = rows.ad.filter(r => r[4] === 'E').length;
+        const rows = aidRows_(await aidRead_(d, j.b, left)), on = rows.ad.filter(r => r[4] === 'E').length;
         // an empty list is not believed: with it every ad would look as if it were gone
         if (!rows.ad.length) throw new Error(rows.left ? 'Amazon named its ' + rows.left + ' product ad(s) without a SKU or a number Sellora can use' : 'Amazon listed no product ad');
         const c = await aidCache_(d), n = { on, off: rows.ad.length - on, left: rows.left };
@@ -76,15 +76,15 @@ export async function aidTick(d: TimerDeps): Promise<JobResult> {
         delete c.err[j.b];
         c.at = nowStamp_(d);
         await cacheWrite_(d, AID_JOB, AID_CACHE, c);                        // before the state: a tick cut off here is done again
-        Object.assign(j, { st: 'done', n, of: got.total });
+        Object.assign(j, { st: 'done', n });
         wrote.push(j.b);
         await aidSave_(d, st);
       } catch (e) {
         const m = msgOf(e), code = Number((/^Ads API (\d{3}) on /.exec(m) || [])[1] || 0);
-        if (code === 401 || code === 403) { await aidGive_(d, st, j, 'REFUSED: Amazon does not let this login list the product ads (' + m.slice(0, 160) + ')'); continue; }
+        if (code === 401 || code === 403) { await aidGive_(d, st, j, 'REFUSED: Amazon does not let this login list the product ads (' + m.slice(0, 160) + ')', wrote); continue; }
         if (code === 429 || /quota|throttl|too many/i.test(m)) { aidErr_(d, st, j.b + ': Amazon asked us to slow down — next tick'); slow = j.b; break; }
         j.t++;
-        if (j.t >= DEC_TRIES) await aidGive_(d, st, j, m.slice(0, 200)); else aidErr_(d, st, j.b + ': ' + m.slice(0, 200));
+        if (j.t >= DEC_TRIES) await aidGive_(d, st, j, m.slice(0, 200), wrote); else aidErr_(d, st, j.b + ': ' + m.slice(0, 200));
       }
     }
     if (slow) st.jobs.sort((p: J, q: J) => Number(p.b === slow) - Number(q.b === slow));
@@ -93,22 +93,23 @@ export async function aidTick(d: TimerDeps): Promise<JobResult> {
     await aidSave_(d, st);
   }
   const gave = st.phase === 'done' ? st.jobs.filter((j: J) => j.st === 'gave') : [];
-  return { rows: wrote.length, details: { day: st.day, phase: st.phase, left: st.jobs.filter(open_).length, wrote: wrote.length ? [AID_CACHE] : [] },
+  return { rows: st.jobs.filter((j: J) => j.st === 'done' && wrote.includes(j.b)).length, details: { day: st.day, phase: st.phase, left: st.jobs.filter(open_).length, wrote: wrote.length ? [AID_CACHE] : [] },
     ...(gave.length ? { failedParts: gave.map((j: J) => j.b + ': ' + j.m) as string[] } : {}) };
 }
 
-/** Every page of one brand's list. total: how many Amazon says there are (null: it did not say). */
-async function aidRead_(d: TimerDeps, brand: Brand, left: () => number): Promise<{ ads: J[]; total: number | null }> {
+/** Every page of one brand's list, whole or an error: an answer without a list, or a list shorter than Amazon itself counts, is no list. */
+async function aidRead_(d: TimerDeps, brand: Brand, left: () => number): Promise<J[]> {
   const [path, mime, key] = AID_LIST, profile = await d.ads.adsProfileId_(brand), ads: J[] = [];
-  let token = '', total: number | null = null;
+  let token = '';
   for (let n = 0; ; n++) {
     if (n && left() <= 0) throw new Error('the list took a whole tick (' + n + ' pages)');
     if (n >= AID_PAGES) throw new Error(path + ' had more than ' + n + ' pages — stopped, so the list is not cut short silently.');
     const r: J = await d.ads.adsCall_<J>(brand, path, 'post', { maxResults: 1000, stateFilter: { include: ['ENABLED', 'PAUSED'] }, ...(token ? { nextToken: token } : {}) }, profile, mime);
-    for (const x of r[key] || []) ads.push(x);
-    if (Number.isFinite(r.totalResults)) total = Number(r.totalResults);
-    const next = String(r.nextToken || '');
-    if (!next) return { ads, total };
+    if (!Array.isArray(r?.[key])) throw new Error('Amazon answered page ' + (n + 1) + ' without a list');
+    for (const x of r[key]) ads.push(x);
+    const next = String(r.nextToken || ''), total = Number(r.totalResults);
+    if (!next && total > ads.length) throw new Error('Amazon listed ' + ads.length + ' product ads and counts ' + total);
+    if (!next) return ads;
     if (next === token) throw new Error(path + ' gave the same page mark twice — stopped, so the list is not cut short silently.');
     token = next;
   }
@@ -121,13 +122,14 @@ async function aidCache_(d: TimerDeps): Promise<J> {
 }
 
 /** The brand is given up for today: its last good copy stays, marked, with the reason. */
-async function aidGive_(d: TimerDeps, st: J, j: J, why: string): Promise<void> {
+async function aidGive_(d: TimerDeps, st: J, j: J, why: string, wrote: string[]): Promise<void> {
   Object.assign(j, { st: 'gave', m: why });
   aidErr_(d, st, j.b + ': ' + why);
   const c = await aidCache_(d);
   c.err[j.b] = why.slice(0, 300);
   if (c.d[j.b]) c.d[j.b].stale = true;
   await cacheWrite_(d, AID_JOB, AID_CACHE, c);
+  wrote.push(j.b);
 }
 const aidErr_ = (d: TimerDeps, st: J, m: string) => { st.errors = [...(st.errors || []), '[' + nowStamp_(d) + '] ' + m].slice(-5); };
 
@@ -146,7 +148,7 @@ export async function aidReset(d: TimerDeps): Promise<J> {
 export function aidSummary(st: J): string {
   const jobs: J[] = st.jobs || [];
   const brand = (j: J) => ' · ' + j.b + (j.st === 'done' ? ' ' + (j.n.on + j.n.off) + ' product ads (' + j.n.on + ' on, ' + j.n.off + ' paused)'
-      + (j.of != null && j.of !== j.n.on + j.n.off + j.n.left ? ', Amazon counts ' + j.of : '') + (j.n.left ? ', ' + j.n.left + ' left out: no SKU or no usable number' : '')
+      + (j.n.left ? ', ' + j.n.left + ' left out: no SKU or no usable number' : '')
     : j.st === 'gave' ? ' GAVE UP: ' + j.m : ' not read yet');
   return 'pass of ' + (st.day || '—') + ': ' + (st.phase || 'not started') + (st.reset ? ' (fresh pass asked for)' : '') + jobs.map(brand).join('')
     + (st.endedAt ? ' · ended ' + st.endedAt : '') + (!jobs.some(j => j.st === 'gave') && (st.errors || []).length ? ' · last error ' + st.errors[st.errors.length - 1] : '');
