@@ -55,7 +55,8 @@ function open(o) {
 const today = async o => { const C = open(o); C.run('$(\'paneToday\').classList.remove(\'hide\'); ensureToday();'); await settle(o.hold ? 40 : 200); return C; };
 const builder = async o => { const C = open(Object.assign({ cache: words() }, o)); C.run('$(\'paneCbuild\').classList.remove(\'hide\'); ensureBuilder();'); await settle(o.hold ? 40 : 200); return C; };
 const TDY = C => C.els.tdyMain.innerHTML, WAIT = C => ((/tdy-wait"[^>]*>([^<]*)</.exec(TDY(C)) || [])[1] || '').replace(/&#39;/g, '\''), lines = h => (h.match(/<article[\s\S]*?<\/article>|<div class="tdy-row"[\s\S]*?<\/div><\/div>/g) || []).map(strip);
-const keep = (C, pick) => J(C, `(() => { TDY.brand = '${pick}'; TDY.R = null; const T = tdyMake(), H = TDY.H; return { day: sdToday(), data: H.at, from: H.win.from, to: H.win.to, na: H.na.length, u: ST.costs ? 1 : 0, s: ADSH.stockReady(), stake: Math.round(T.stake), list: tdyBrief(T) }; })()`);
+const keep = async (C, pick) => JSON.parse(await C.run(`(async () => { TDY.brand = '${pick}'; TDY.R = null; const T = tdyMake(), H = TDY.H; await tdyCount(T); return JSON.stringify({ day: sdToday(), data: H.at, from: H.win.from, to: H.win.to, na: H.na.length, u: ST.costs ? 1 : 0, s: ADSH.stockReady(), stake: Math.round(T.stake), list: tdyBrief(T) }); })()`));
+const keep3 = async C => { const l = []; for (const p of ['ALL', 'SP', 'CPC']) l.push(await keep(C, p)); return l; };
 const inCache = r => ({ adTodayList: r.today, adReadyWords: r.words });
 
 if (require.main === module) (async () => {
@@ -63,24 +64,24 @@ if (require.main === module) (async () => {
   console.log('== SAME: the page\'s own list, line by line ==');
   {
     const C = await today({}), r = await night(richer(), clone(STOCK));
-    for (const pick of ['ALL', 'SP', 'CPC']) same(`Today, ${pick === 'ALL' ? 'both brands' : pick}: the same ${r.today.b[pick].list.length} lines, money at stake and days`, r.today.b[pick], keep(C, pick));
+    for (const pick of ['ALL', 'SP', 'CPC']) same(`Today, ${pick === 'ALL' ? 'both brands' : pick}: the same ${r.today.b[pick].list.length} lines, money at stake and days`, r.today.b[pick], await keep(C, pick));
     ok('…and there is something in it for every kind of line there is a figure for', r.today.b.ALL.list.length >= 9 && new Set(r.today.b.ALL.list.map(x => x.i)).size === r.today.b.ALL.list.length);
     ok('made by this version of the page, for the targets of now, dated from before its figures were read', r.v === V && r.today.v === V && r.today.tg === J(C, 'atgKey()') && Math.abs(Date.now() - r.today.when) < 60e3);
     // put away on Today and on Search Term Analysis: out of both
     const marks = J(C, `(() => { const now = Date.now() - 60000, k = r => mkId('st', r); return { [mkId('today', 'SP|lower')]: ['snooze', now, now + 6e8, 'Asha', 'today', 'SP', 'x', ''], [mkId('today', 'CPC|burn')]: ['dismiss', now, 0, 'Asha', 'today', 'CPC', 'x', 'none'],
       [k(TDY.T.list.find(a => a.id === 'scale').rows[0].at[0][1])]: ['dismiss', now, 0, 'Asha', 'st', 'SP', 'x', ''] }; })()`);
     const store = Object.assign(clone(STOCK), { 'history/adsmarks': { marks, up: 1 } }), M = await today({ store: clone(store) }), m = await night(richer(), clone(store));
-    same('with a line snoozed, one dismissed and a word dismissed on another page: the same', ['ALL', 'SP', 'CPC'].map(p => m.today.b[p]), ['ALL', 'SP', 'CPC'].map(p => keep(M, p)));
+    same('with a line snoozed, one dismissed and a word dismissed on another page: the same', ['ALL', 'SP', 'CPC'].map(p => m.today.b[p]), await keep3(M));
     ok('…and those are out of it', !m.today.b.SP.list.some(x => x.i === 'lower') && m.today.b.ALL.list.find(x => x.i === 'scale').n === r.today.b.ALL.list.find(x => x.i === 'scale').n - 1, m.today.b.ALL.list);
     // other targets, one brand without one
     const tg = Object.assign(clone(STOCK), { 'adsSettings/SP': { fallbackTgt: 18, fallbackBe: 40 }, 'adsSettings/CPC': {} }), T = await today({ store: clone(tg) }), t = await night(richer(), clone(tg));
-    same('with other targets, and one brand that has none: the same', ['ALL', 'SP', 'CPC'].map(p => t.today.b[p]), ['ALL', 'SP', 'CPC'].map(p => keep(T, p)));
+    same('with other targets, and one brand that has none: the same', ['ALL', 'SP', 'CPC'].map(p => t.today.b[p]), await keep3(T));
     ok('…judged by those: another key, another list', t.today.tg !== r.today.tg && JSON.stringify(t.today.b.SP) !== JSON.stringify(r.today.b.SP));
     // every ACoS on and around the edges of the targets (14% and 16%: exactly on it, a hair over, three quarters of it, just under)
     const edge = [14, 14.04, 14.06, 10.5, 10.44, 13.9, 16, 16.04, 16.06, 12, 11.94, 15.99, 35, 25, 24.94], EC = richer(); let en = 0;
     for (const n of ['adGroup', 'srchTerm', 'targeting', 'stSettled', 'tgtSettled', 'stRecent', 'tgtRecent', 'plcSettled']) Object.values((EC[n] || {}).d || {}).forEach(x => (x.rows || []).forEach(r => { if (r.s > 0 && r.sp > 0) { r.s = Math.round(r.sp / edge[en % edge.length] * 1e4) / 100; en++; } }));
     const es = Object.assign(clone(STOCK), { 'adsSettings/SP': { fallbackTgt: 14, fallbackBe: 40 }, 'adsSettings/CPC': { fallbackTgt: 16, fallbackBe: 40 } }), EP = await today({ store: clone(es), cache: clone(EC) }), er = await night(clone(EC), clone(es));
-    same(`${en} figures on the edges of the targets: the same lists`, ['ALL', 'SP', 'CPC'].map(p => er.today.b[p]), ['ALL', 'SP', 'CPC'].map(p => keep(EP, p)));
+    same(`${en} figures on the edges of the targets: the same lists`, ['ALL', 'SP', 'CPC'].map(p => er.today.b[p]), await keep3(EP));
     // the document a person's visit keeps (history/adstoday) against the night's, whole: the targets' key in the very same form
     const bare = clone(STOCK); delete bare['adsSettings/SP']; delete bare['adsSettings/CPC'];
     const none = Object.assign(clone(bare), { 'adsSettings/SP': { brandTerms: ['ridhi'] }, 'adsSettings/CPC': {} }), half = Object.assign(clone(bare), { 'adsSettings/SP': { fallbackTgt: 17.5, fallbackBe: 40 } });
@@ -107,7 +108,7 @@ if (require.main === module) (async () => {
     for (const [now, day, say] of [['2026-12-01T07:55:00Z', '2026-11-30', 'five minutes to midnight on the last of November'], ['2026-12-01T08:05:00Z', '2026-12-01', 'five past midnight, the first of December']]) {
       const at = Date.parse(now); Object.values(C0).forEach(c => { if (c.at) c.at = new Date(at - 2 * HOUR).toISOString(); });
       const C = await today({ now: at, cache: clone(C0), store: clone(S0) }), r = await night(clone(C0), clone(S0), { now: () => at });
-      same(`${say} in California: the same list as the page then`, ['ALL', 'SP', 'CPC'].map(p => r.today.b[p]), ['ALL', 'SP', 'CPC'].map(p => keep(C, p)));
+      same(`${say} in California: the same list as the page then`, ['ALL', 'SP', 'CPC'].map(p => r.today.b[p]), await keep3(C));
       ok(`…its day by Amazon's clock is ${day}`, r.today.b.ALL.day === day && r.today.when === at, r.today.b.ALL.day);
     }
     // the clocks change (1 November 2026, 2 AM in California): no hour is lost or counted twice
@@ -165,7 +166,7 @@ if (require.main === module) (async () => {
     ok('one brand\'s reports did not come: only the other brand\'s lists are made, and none for both together', Object.keys(r.today.b).join() === 'SP' && Object.keys(r.words.b).join() === 'SP', [Object.keys(r.today.b), Object.keys(r.words.b)]);
     const old = richer(); [old.srchTerm, old.stSettled].forEach(c => { c.at = new Date(Date.now() - 40 * HOUR).toISOString(); });
     const o = await night(old, clone(STOCK)), C = await today({ cache: clone(old) });
-    same('search terms from two nights ago: the list is still the page\'s own', o.today.b.ALL, keep(C, 'ALL'));
+    same('search terms from two nights ago: the list is still the page\'s own', o.today.b.ALL, await keep(C, 'ALL'));
     ok('…and no word is called ready', !Object.keys(o.words.b).length);
   }
 
