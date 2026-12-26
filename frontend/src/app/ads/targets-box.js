@@ -162,6 +162,7 @@ async function tgbSave() {
   let stopped = null;
   const on = document.activeElement, boxes = $('tgbIn');
   TGB.busy = boxes.inert = $('tgbOk').disabled = true;
+  $('tgbNote').textContent = STA_SAVING;
   for (const b of todo) {
     // the lists as this page holds them, with the three figures before and after: only what differs is written (staSetMerge)
     const lists = Object.assign({}, staSet(b));
