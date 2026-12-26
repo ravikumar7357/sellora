@@ -240,7 +240,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     W.refuse = () => ++saves > 1;
     const msg = await W.run(`staFileNow(__m, 'stock')`);
     ok('a save that fails half way: the file holds the 150 that are kept, no other', W.items().length === 150 && W.J('FILES[0].rows').length === 150 && W.J('FILES[0].rows').every((r, i) => r['Campaign ID'] === 'C' + i) && W.run('ST_RL.items.length') === 150, [W.items().length, W.J('FILES').length]);
-    ok('…and it says how many were left out, and why', /^150 rows in the bulk file · 250 left out \(Pause campaign: made up: the store is away; .*…\)\./.test(msg), msg);
+    ok('…and it says how many were left out, and why', /^150 rows in the bulk file · 250 left out \(Pause campaign Camp \d+: made up: the store is away; .*…\)\./.test(msg), msg);
     W.refuse = () => false;
     const more = await W.run(`staFileNow(__m, 'stock')`);
     ok('…the next press brings all 400, and every change is there once', /^400 rows in the bulk file\./.test(more) && W.items().length === 400 && new Set(W.items().map(x => x.key)).size === 400 && new Set(W.items().map(x => x.id)).size === 400, [more, W.items().length]);

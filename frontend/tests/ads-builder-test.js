@@ -163,7 +163,7 @@ if (require.main === module) (async () => {
   const half = E.run('ST_RL.items[0].status');
   await E.run(`(() => { const c = ST_RL.items[0].launch.camps[2]; ST.ent.d.SP.cp.new2 = [c.n, 'PAUSED', c.bud, '', 0, 0, 0, 'MANUAL', '']; Object.keys(STA_ENTX).forEach(k => delete STA_ENTX[k]); })(); staRlSeen()`);
   same('done once Amazon\'s record holds every campaign, not two of three', [half, E.run('ST_RL.items[0].status')], ['exported', 'done']);
-  same('Undo while their portfolios and end dates are not read: no half undo, and why', E.json(`staUndoRow(ST_RL.items[0])`).skip.slice(0, 46), 'Its portfolio and end date are not read yet: p');
+  same('Undo while their portfolios and end dates are not read: no half undo, and why', E.json(`staUndoRow(ST_RL.items[0])`).skip.replace(/^.*? - Exact - [^:]*: /, '').slice(0, 46), 'Its portfolio and end date are not read yet: p');
   E.run(`ST.pf = { d: { SP: { at: new Date().toISOString(), cp: {}, end: { new0: '', new1: '', new2: '' } } } }`);
   await E.run(`staUndoBatch(ST_RL.items[0].batch)`);
   await settle();

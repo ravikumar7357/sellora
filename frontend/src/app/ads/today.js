@@ -394,7 +394,7 @@ function tdyGoBtn(a, live) {
     : can ? `<a class="tdy-go" href="${staEsc(pkHref(tab, q))}" data-tdygo="${a.id}" aria-label="Open: ${nm}">Open</a>` : `<button type="button" class="tdy-go" data-tdyadd="${a.id}"${d} aria-label="See: ${nm}">See them</button>`;
 }
 const tdyHandable = a => !!(a.K.file || a.K.hand);
-const tdyCanHand = a => { const c = tdyReadyOf(a); return !!a.K.hand || (!!a.K.file && !(c && !c.n)); };
+const tdyCanHand = a => { const c = tdyReadyOf(a); return !!a.K.hand || (!!a.K.file && !(c && !c.n && !c.h)); };
 // Ticked as done by hand and not in Amazon's record yet.
 const tdyHandN = id => ST_RL.items.filter(x => x.tdy === id && x.hand && x.status === 'exported').length;
 const tdyHandTag = a => { const n = tdyHandN(a.id); return n ? `<span class="tdy-tag is-ok" title="Sellora looks for ${n === 1 ? 'it' : 'them'} in Amazon's record, which it reads every day">${staInt(n)} done by hand</span>` : ''; };
@@ -441,6 +441,7 @@ const tdyItemKey = it => (it.kind === 'bid' || it.kind === 'pause' ? 'p|' + it.p
 const TDY_AWAY = 'Its keyword was postponed or removed';
 async function tdyChanges(a) {
   if (/^(scale|combine|burn)$/.test(a.id)) await staSellsIn();      // new keywords among them: each goes to a campaign that sells what it names
+  if (/^(pause|oosSpend)$/.test(a.id)) await staPfWait();           // whole campaigns among them: each keeps its portfolio and end date
   const M = staModel('ALL', '30'), go = [], by = [], no = new Map(), have = new Set(), used = {}, seen = tdyLately();
   const per = new Map(), out = new Map();
   let at = null;           // the row at hand

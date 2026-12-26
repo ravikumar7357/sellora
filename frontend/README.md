@@ -633,7 +633,7 @@ do · $981 at stake", with its count beside its name.
   from a read of the last 24 hours, or in a launch or ranking campaign, never gets one. On Today a SKU with units in FC transfer (or not known) stays out too; Inventory Guard's cards go by their own rules there, as
   before. A paused ad stops its ad group for other changes only when no other product's ad runs in it. Tests: `tests/ads-ad-ids-test.js`, `tests/sellora-ads-ad-ids-chrome-test.js`.
 - **A whole campaign in the bulk file** (26 Dec 2026, `search-terms.js`, A CAMPAIGN'S OWN ROW): its row holds its Portfolio ID and End Date, because by Amazon's help it leaves its portfolio, or loses its
-  end date, without them. Both come from `adPortfolios` (the backend's `ent`), read in the last 26 hours; not known, the campaign stays out of the file and every page says why (`docs/fill-listing.md`). One
+  end date, without them. Both come from `adPortfolios` (the backend's `ent`), read in the last 26 hours; not known, the campaign stays out of the file and the page says why (`docs/fill-listing.md`). One
   function, `staCampRow`, writes every such row: pause, turn on, undo, a launch's undo, and "Download again", also of a file from before. Tests: `tests/ads-camp-row-test.js`.
 - **Done** (26 Dec 2026) is for what somebody changed in Amazon without the file: tick it and pick the day (for a bid, on a day
   the record was read: before or after that reading, because the record shows an earlier change already). It is saved in the same shared

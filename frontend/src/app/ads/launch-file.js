@@ -159,8 +159,9 @@ const lnfIds = (x, E) => { const m = lnfByName(E); return ((x.launch && x.launch
 function lnfUndoRows(x, E) {
   const ids = lnfIds(x, E).map((id, i) => id || (x.cids || [])[i] || '').filter(id => id && E && E.cp[id]);
   if (!ids.length) return { skip: 'not in Amazon\'s record yet (its ID shows after the next read)' };
-  const rows = ids.map(id => staCampRow(x.brand, id, 'paused')), no = rows.find(r => r.skip);      // (each with its portfolio and end date: search-terms.js. One that can't be: none of them, so no launch is half undone)
-  return no ? { skip: no.skip } : { rows: rows.map(r => r.row) };
+  // (each with its portfolio and end date: search-terms.js. One that has ended runs no more; one that can't be written: none of them, so no launch is half undone)
+  const all = ids.map(id => Object.assign({ id }, staCampRow(x.brand, id, 'paused'))), rows = all.filter(r => !r.ended), no = rows.find(r => r.skip) || (rows.length ? null : all[0]);
+  return no ? { skip: `${E.cp[no.id][0]}: ${no.skip}` } : { rows: rows.map(r => r.row) };
 }
 // Its campaigns, their words and pages, and what they block, for the review list's Details.
 const lnfCampTxt = c => [(c.words || []).map(w => `${staEsc(w.t)} ${staMoney(w.bid)}`), (c.pages || []).map(p => `${staEsc(p.a)} ${staMoney(p.bid)}`), lnfType(c) === 'auto' ? [`bid ${staMoney(c.bid)}`] : [],

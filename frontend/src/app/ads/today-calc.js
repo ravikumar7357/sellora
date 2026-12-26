@@ -58,7 +58,7 @@ const TDY_KINDS = {
   burn: { g: 'down', w: 'Reduce', ic: 'find', kind: 'waste', stake: 1, file: 1, t: n => `Check ${tdyN(n, 'search term')}`, s: 'No order in 30 days', l: 'spent in 30 days',
     u: 'search term', r: c => `${tdyN(c.m, 'search term')} ready to reduce`,
     tags: () => [['No order in 30 days', 'bad']], go: b => ['st', { view: 'burn', brand: b }] },
-  pause: { g: 'down', w: 'Pause', ic: 'pause', hot: 1, kind: 'waste', stake: 1, file: 1, hand: 1, t: n => `Stop ${tdyN(n, 'campaign')}`, s: 'No sale in 30 days', l: 'spent in 30 days',
+  pause: { g: 'down', w: 'Pause', ic: 'pause', hot: 1, kind: 'waste', stake: 1, file: 1, t: n => `Stop ${tdyN(n, 'campaign')}`, s: 'No sale in 30 days', l: 'spent in 30 days',
     u: 'campaign', r: c => `${tdyN(c.m, 'campaign')} ready to stop`,
     tags: () => [['No sale in 30 days', 'bad']], go: b => ['camp', { brand: b }] },
   sup: { g: 'down', w: 'Fix listing', ic: 'fix', hot: 1, kind: 'waste', stake: 1, t: n => `Fix ${tdyN(n, 'listing')}`, s: 'Out of Amazon search, ads still spending', l: 'spent in 30 days',
@@ -186,7 +186,7 @@ function tdyWhy(w) {
 }
 /** An action's changes in figures. C: { go: [{ it }], per: Map(row, or what is counted of it → true: a change is ready for it, else why not) } (today.js
  *  tdyChanges); b: one brand's part of it.
- *  → { n: changes ready, m: rows with one, of: rows, d: pauses of a keyword or of one product ad among the changes, w: the reason most rows are left out for, k: how many of them } */
+ *  → { n: changes ready, h: changes that only a person can make now, in Amazon, m: rows with one, of: rows, d: pauses of a keyword or of one product ad among the changes, w: the reason most rows are left out for, k: how many of them } */
 function tdyCountOf(a, C, b) {
   const rows = a.rows.filter(r => !b || r.b === b), of = a.K.at ? rows.flatMap(r => (r.d && r.d.ads) || []) : rows, no = new Map();
   let m = 0;
@@ -197,7 +197,8 @@ function tdyCountOf(a, C, b) {
     no.set(w, (no.get(w) || 0) + 1);
   });
   const go = C.go.filter(x => !b || x.it.brand === b), top = [...no].sort((p, q) => q[1] - p[1])[0] || ['', 0];
-  return { n: go.length, m, of: of.length, d: go.filter(x => x.it.kind === 'pause' || (x.it.stock || {}).act === 'pause-ad').length, w: top[0], k: top[1] };
+  const h = (C.by || []).filter(x => !b || x.brand === b).length;
+  return { n: go.length, h, m, of: of.length, d: go.filter(x => x.it.kind === 'pause' || (x.it.stock || {}).act === 'pause-ad').length, w: top[0], k: top[1] };
 }
 // An action's title: by what is ready, and while that is not known, or is nothing, by what was found.
 const tdyHead = (K, n, c) => (c && c.n > 0 && K.r ? K.r(c) : K.t(n));

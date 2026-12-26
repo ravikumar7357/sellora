@@ -928,7 +928,7 @@ function igChange(o) {
   const after = r.act === 'bid' ? staMoney(r.bid.to) : r.act === 'create' ? 'A new auto campaign (review first)' : IG_ACT_TXT[r.act].replace(/^(Pause|Enable) (.*)$/, (m, v, w) => w.charAt(0).toUpperCase() + w.slice(1) + (v === 'Pause' ? ' paused' : ' enabled'));
   const b = igBulkRow(it);
   return { act: r.act === 'bid' ? (r.bid.to > r.bid.from ? 'bid-up' : 'bid-down') : r.act, o, item: it, what: it.what, where: `${r.cn || ''}${r.agn ? ' · ' + r.agn : ''}`, now, after,
-    bulkSkip: b && b.skip ? it.stock.noId || (b.hand ? b.skip : 'a product ad needs its Ad ID, which Sellora does not hold yet') : '' };
+    bulkSkip: b && b.skip ? it.stock.noId || (b.hand ? (IG.demo ? '' : b.skip) : 'a product ad needs its Ad ID, which Sellora does not hold yet') : '' };
 }
 // One action bar of the page kit over some ticked rows (an item, or a whole card): Apply (the kit's confirm and shared
 // path), Send to review, Add to bulk file — Demo data refusing all three.
@@ -960,12 +960,17 @@ function igItemHtml(k, c, M, locked) {
   const choose = !live.length && c.rows.some(r => !r.blocked);
   const acts = c.block ? '' : choose
     ? `<button type="button" class="ig-do ghost" data-igchoose="${staEsc(k + '|' + id)}" title="${staEsc((c.rows.find(r => r.note) || {}).note || 'Tick the changes to make')}">Choose changes</button><small class="ig-dowhat">${staEsc((c.rows.find(r => r.note) || {}).note || 'none ticked')}</small>`
-    : igBar(`ig:${k}|${id}`, () => igTicked(k, id), 'sm');
+    : igBar(`ig:${k}|${id}`, () => igTicked(k, id), 'sm') + igNoFile(live, c);
   const head = p ? pkProduct(p.asin, p.skus, p.title, '', { parent: igParent(p.asin) }) : `<div class="ig-ititle" title="${staEsc(c.cn)}"><b>${staEsc(c.cn)}</b></div><div class="ig-isub">Every product in it is out of stock or paused for stock</div>`;
   return `<div class="ig-item" data-igitem="${staEsc(p ? p.asin : 'cp:' + c.cid)}"><div class="ig-imid">${head}`
     + `<div class="ig-isub"><button type="button" class="sta-linkbtn" data-igopen="${staEsc(p ? p.asin : 'cp:' + c.cid)}">Details</button></div>`
     + `<div class="ig-chips">${figs}</div><p class="ig-why">${staEsc(p ? p.why : 'Pause the campaign; "Back in stock" enables it again.')}</p>${rows}</div>`
     + `<div class="ig-iact">${acts}${k === 'ready' ? igBuild(c) : ''}${igMarkBtns(k, c)}</div></div>`;
+}
+// A whole campaign that the bulk file can't take now (its portfolio or end date is not known: search-terms.js staCampRow): why, under the button.
+function igNoFile(live, c) {
+  const why = IG.demo ? '' : live.filter(r => /-cp$/.test(r.act)).map(r => staCampRow(c.b || IG.brand, r.cid, r.act === 'pause-cp' ? 'paused' : 'enabled').skip).find(Boolean);
+  return why ? `<small class="ig-dowhat">Not in the bulk file: ${staEsc(why)}.</small>` : '';
 }
 // The way to the Campaign builder for a product with stock and no ads (ads/builder-links.js); none in the demo.
 const igBuild = c => (!IG.demo && typeof cblTry === 'function' ? cblTry(() => cblStock(c)) : '');
