@@ -50,7 +50,7 @@ const IG_CARDS = [
 const IG_CT = { ad: 'application/vnd.spProductAd.v3+json', cp: 'application/vnd.spCampaign.v3+json', ag: 'application/vnd.spAdGroup.v3+json' };
 // f: the filter row (IG_F_DEF); shown: recommendations shown per card; open: the change lists opened; touched: the person ticked
 // or unticked something (the selection bar shows only then — the default ticks live on each recommendation's own buttons).
-const IG = { brand: 'ALL', q: '', box: '', sort: { k: 'cover', dir: 1 }, ticks: {}, sel: '', fday: -1, msg: '', demo: false, loaded: false, loading: null, err: '',
+const IG = { brand: 'ALL', q: '', box: '', sort: { k: 'cover', dir: 1 }, ticks: {}, sel: '', fday: -1, msg: '', demo: false, loaded: false, loading: null, bad: [],
   f: { ads: '', cover: '', cmin: '', cmax: '', sell: '', act: true, deal: false, sort: 'out', parent: '' }, shown: {}, open: {}, list: '', sub: {}, touched: false };
 let IG_M = null;   // the model of the last draw
 
@@ -487,10 +487,11 @@ function ensureInvGuard() {
   }
   if (!IG.loading && !IG.loaded) {
     IG.step = 0;
+    IG.bad = [];                      // what a step below could not read: said on the page (igUnread)
     IG.loading = (async () => {
       renderInvGuard();
       const step = async (f, what) => {
-        try { await f(); } catch (e) { IG.err = (IG.err ? IG.err + '; ' : '') + what + ': ' + ((e && e.message) || e); }
+        try { await f(); } catch (e) { IG.bad.push([what, e]); }
         IG.step++;
         if (adsKit(() => adsLoadShown('invguard'))) igLoadScreen();
       };
@@ -499,29 +500,63 @@ function ensureInvGuard() {
        * early: Search Term Analysis's load before the stock (both read the weekly store: the stock keeps the one it always had), and the
        * Overview's (its own page may be folding the night into it at that moment). */
       const ahead = f => { const p = Promise.resolve().then(f); p.catch(() => { /* said at its step */ }); return p; };
+      // What an earlier opening could not read is asked for again: these stores keep their answer, the failed one too.
+      const lost = !!D_UNREAD;
+      adsKit(() => pkReadAgain());
       const t0 = Date.now(), listToo = !ST.extra;       // listToo: Search Term Analysis's load is going to read the review list itself
       const deals = ahead(async () => { if (!Object.keys(D_PLAN || {}).length && !Object.keys(D_EVENTS || {}).length) await loadDeals(); });
       const age = ahead(async () => { if ((ME.admin || (ME.tabs || []).includes('age')) && !(AGE.SP && AGE.SP.rows)) await loadAgeCache(); });
-      await step(async () => { if (!H_LOADED) await loadHealthCache(); }, 'Listing Health');
-      await step(() => viLoad(), 'stock');
+      await step(async () => { if (!H_LOADED) await loadHealthCache(); }, 'the products of Listing Health');
+      await step(() => viLoad(!!(VI.data && VI.data.noStock)), 'the stock');
       const terms = ahead(() => staLoad());
       // (W_READING: another page is reading the store at this moment. Waited for: it was used half read)
-      await step(async () => { if (W_READING || (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length)) await loadWeekly(); }, 'PPC & Organic');
-      await step(async () => { if (!W_BUSY && Date.now() - W_NIGHT_RUN > 600000) await wNightly(); }, 'daily units');
-      await step(() => terms, 'Search Term Analysis');
+      await step(async () => { if (W_READING || (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length)) await loadWeekly(); }, 'the weekly figures');
+      await step(async () => { if (!W_BUSY && Date.now() - W_NIGHT_RUN > 600000) await wNightly(); }, 'the units sold by day');
+      await step(() => terms, 'the ads of Search Term Analysis');
       // (these two not a second time when that load has just read them; one it could not read is tried again)
       await step(async () => { if (!listToo || ST_RL.where !== 'fs') await staRlLoad(); }, 'the review list');
       await step(async () => { if (STS.where !== 'fs' || (STS.at || 0) < t0) await staSetFresh(); }, 'Lists & settings');
       await step(async () => { if (!TREND.at && !Object.keys(TREND.d.SP || {}).length) await loadTrends(); }, 'the Overview');
-      await step(() => deals, 'the Deal Calendar');
+      await step(async () => { await deals; if (lost && D_UNREAD) await loadDeals(); }, 'the Deal Calendar');
       await step(() => age, 'Inventory Age');
       IG.loaded = true;
-    })().finally(() => { IG.loading = null; renderInvGuard(); });
+    })().finally(() => {
+      IG.loading = null;
+      if (igUnread().length) IG.loaded = false;      // (asked for again at the next opening, too)
+      renderInvGuard();
+    });
   }
   renderInvGuard();
 }
 
 /* ---------- drawing ---------- */
+/* WHAT THIS PAGE COULD NOT READ (26 Dec 2026), in one line over the lists, with the reason and "Try again". Each load kept its failure to itself, so the lists
+ * were drawn from what was left and nothing said that a part was missing. [{ what, why }]; a person without the right to a part is told nothing, as before. */
+function igUnread() {
+  const why = e => adsKit(() => pkUnreadWhy(e)) || '', L = (IG.bad || []).map(([what, e]) => ({ what, why: why(e) }));
+  L.push(...(adsKit(() => pkListsBad(true)) || []));
+  const no = (VI.data && VI.data.noStock) || {}, gone = (IG.brand === 'ALL' ? IG_BRANDS : [IG.brand]).filter(x => no[x]);
+  if (gone.length) L.push({ what: 'the stock' + (IG.brand === 'ALL' && gone.length === 1 ? ' of ' + staBrandName(gone[0]) : ''), why: why(no[gone[0]]) });
+  const rep = STA_CORE.map(x => x[0]).concat('adEntities').map(n => ST.src[n]).find(x => x && x.err && !x.ok && !x.off);      // (its load keeps a failure to itself)
+  if (rep) L.push({ what: 'the ad reports', why: why(rep.err) });
+  L.push({ what: 'the weekly figures', why: W_UNREAD ? W_UNREAD_WHY : '' });
+  L.push(...W_NIGHT_BAD);
+  if (ST_RL.where === 'local' && ST_RL.err) L.push({ what: 'the review list', why: why(ST_RL.err) });
+  if (STS.where === 'local' && STS.err) L.push({ what: 'Lists & settings', why: why(STS.err) });
+  L.push({ what: 'the Overview\'s figures', why: typeof tHave === 'function' && !tHave() ? T_STORE_ERR : '' }, { what: 'the Deal Calendar', why: D_UNREAD });
+  return L.filter(x => x.why);
+}
+function igUnreadHtml() {
+  const L = IG.demo || IG.loading ? [] : igUnread(), say = L.length ? pkUnread(L) : '', aloud = pkAloud('invguard', say);
+  return say ? `<div class="sta-msg ig-unread"${aloud}><span class="sta-bad">${staEsc(say)}</span> The lists below are made without it. ${pkRetryBtn('invguard', igAgain)}</div>` : '';
+}
+async function igAgain() {
+  if (W_UNREAD || W_NIGHT_BAD.length) W_NIGHT_RUN = 0;
+  if (W_UNREAD) await loadWeekly();
+  IG.loaded = false;
+  ensureInvGuard();
+  await IG.loading;
+}
 function renderInvGuard() {
   if (!$('paneInvguard') || $('paneInvguard').classList.contains('hide')) return;
   const S = igSources(), b = IG.brand;
@@ -540,10 +575,10 @@ function renderInvGuard() {
   if (b === 'ALL') { igRenderBoth(S); return; }
   const M = IG_M = igModel(S, b);
   $('igAsOf').innerHTML = igAsOfHtml(S, M);
-  if (!S.stock[b]) { $('igFilters').innerHTML = ''; $('igMain').innerHTML = igEmptyHtml(S); igActBar(); return; }
+  if (!S.stock[b]) { $('igFilters').innerHTML = ''; $('igMain').innerHTML = igNoStockHtml() || igUnreadHtml() + igEmptyHtml(S); igActBar(); return; }
   $('igFilters').innerHTML = igFiltersHtml(M);
   const now = igNow(M), alone = igTableFirst();
-  $('igMain').innerHTML = igFirstHtml(M, now, igCardsHtml(M, now) + (alone ? igTableHtml(M, S) : ''))
+  $('igMain').innerHTML = igUnreadHtml() + igFirstHtml(M, now, igCardsHtml(M, now) + (alone ? igTableHtml(M, S) : ''))
     + igMoreHtml(M, now) + igForecastFold(igForecastHtml(M)) + (alone ? '' : igProductsFold(M, igTableHtml(M, S))) + igLostHtml(M);
   if (igTableSeen()) igTableKit([['igTable', 'igCols']]);
   igActBar();
@@ -559,7 +594,7 @@ function igRenderBoth(S) {
   const by = {};
   IG_BRANDS.forEach(x => {
     IG.brand = x;
-    if (!S.stock[x]) { asof.push(igAsOfHtml(S, null)); by[x] = { empty: igEmptyHtml(S) }; return; }
+    if (!S.stock[x]) { asof.push(igAsOfHtml(S, null)); by[x] = { empty: igNoStockHtml() || igEmptyHtml(S) }; return; }
     const M = IG_M = igModel(S, x);
     Ms.push(M);
     asof.push(igAsOfHtml(S, M));
@@ -583,7 +618,8 @@ function igRenderBoth(S) {
   $('igAsOf').innerHTML = asof.join('');
   $('igFilters').innerHTML = IG_M ? igFiltersHtml(IG_M) : '';
   const both = o => IG_BRANDS.map(x => sec(x, o[x])).join('');
-  $('igMain').innerHTML = '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
+  const lost = all ? '' : igNoStockHtml();
+  $('igMain').innerHTML = lost || igUnreadHtml() + '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
     + 'Each brand\'s ads change in its own account: a button, a tick or a product\'s details opens that brand.</div>'
     + (all ? igFirstHtml(all, now, IG_BRANDS.map(x => sec(x, by[x].empty || cards[x])).join('')) + igMoreHtml(all, now) + igForecastFold(both(fc)) + (alone ? '' : igProductsFold(all, both(tb)))
       + Ms.map(M => igLostHtml(M)).join('') : IG_BRANDS.map(x => sec(x, by[x].empty)).join(''));
@@ -714,6 +750,11 @@ function igTrend7(T, b, today) {
   let spend = 0, sales = 0, n = 0;
   for (let i = 1; i <= 7; i++) { const v = d[sdShift(today, -i)]; if (v) { spend += v[T_I.spend] || 0; sales += v[T_I.adSales] || 0; n++; } }
   return n ? { spend: Math.round(spend * 100) / 100, sales: Math.round(sales * 100) / 100, n } : null;
+}
+// The stock could not be read: that, not "No stock is saved".
+function igNoStockHtml() {
+  const x = IG.demo ? null : igUnread().find(u => u.what === 'the stock');
+  return x ? pkError({ title: 'Could not load the stock', why: x.why + '.', retry: pkRetry('invguard', igAgain) }) : '';
 }
 function igEmptyHtml(S) {
   const can = ME.admin || ['health', 'age'].some(t => (ME.tabs || []).includes(t));

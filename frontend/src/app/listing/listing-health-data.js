@@ -43,6 +43,7 @@ async function loadHealthCache() {
   for (const brand of ['SP', 'CPC']) {
     try {
       const snap = await getDoc(doc(db, 'health', brand));
+      delete H_UNREAD[brand];
       if (!snap.exists()) continue;
       const data = snap.data();
       const chunks = data.chunks || 0;
@@ -66,6 +67,7 @@ async function loadHealthCache() {
     } catch (e) {
       // Do NOT swallow this. A failed load is exactly what "my data disappeared" looks like, and it
       // used to happen in silence.
+      H_UNREAD[brand] = e;
       hMsg(`Could not load the saved ${BRAND_NAME[brand]} snapshot: ${e.message || e}`, true);
     }
   }
@@ -421,6 +423,7 @@ $('hGo').onclick = async () => {
       rows = rows.map(row => ({ ...row, content: prev[row.asin] || null, checked: prevAt[row.asin] || 0,
         aplus: prevAp[row.asin] ? prevAp[row.asin].v : undefined, aplusAt: prevAp[row.asin] ? prevAp[row.asin].at : 0 }));
 
+      delete H_UNREAD[brand];
       HEALTH[brand] = { rows, at: new Date(), contentAt: HEALTH[brand]?.contentAt || null,
         parentNames: pNames,                    // must survive this reassignment
         parentAplus: HEALTH[brand]?.parentAplus || {}, parentAplusAt: HEALTH[brand]?.parentAplusAt || 0,   // and so must the parents' A+

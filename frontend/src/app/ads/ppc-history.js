@@ -240,10 +240,11 @@ async function ppchLoad() {
     const s = await getDocs(query(collection(db, 'adsActions'), where('at', '>=', from - (adsKit(() => achBack()) || 0)), orderBy('at', 'desc')));
     got = s.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
     PPCH.where = 'fs';
-    PPCH.err = '';
+    PPCH.err = PPCH.fail = '';
   } catch (e) {
     PPCH.where = 'local';
     PPCH.err = readErrWhy(e);
+    PPCH.fail = adsKit(() => pkUnreadWhy(e)) || '';       // '' when it is the database's rule that says no
     let xs = [];
     try { xs = JSON.parse(localStorage.getItem(STA_LOCAL) || '[]'); } catch (x) { xs = []; }
     got = (Array.isArray(xs) ? xs : []).filter(Boolean);
@@ -439,11 +440,14 @@ function ppchPeople(models) {
   const html = '<option value="">Every person</option>' + list.map(n => `<option value="${staEsc(n)}">${staEsc(n)}</option>`).join('');
   if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; sel.value = cur; }
 }
+// "Try again" when the shared record could not be read (a lost connection, not its rule).
+const ppchAgain = () => { PPCH.at = 0; return ensurePpch(); };
 // The data line: what this is, where it is kept, this device and person, and what Sellora records.
 function ppchDataLine(n) {
   const parts = [];
   parts.push(`Sellora's record · last ${staInt(PPCH.days)} days${PPCH.busy ? ' · loading…' : PPCH.at ? ` · <b>${staInt(n)} change${n === 1 ? '' : 's'}</b>` : ''}`);
   if (PPCH.where === 'fs') parts.push('<span class="sta-ok">✓ Shared: everyone with Search Term Analysis sees the same record</span>');
+  else if (PPCH.fail && !n) { /* the table says it, with "Try again" (ppchEmpty) */ } else if (PPCH.fail) parts.unshift(`<span class="sta-bad">The shared record could not be read: ${staEsc(PPCH.fail)}. Below is what this browser has kept.</span> ${adsKit(() => pkRetryBtn('ppch', ppchAgain)) || ''}`);
   else if (PPCH.where === 'local') parts.push(`<span class="sta-bad" title="${staEsc(PPCH.err)}">Kept in this browser only: the shared record needs its database rule (ask your Sellora admin to allow this)</span>`);
   const d = ppchDevice();
   parts.push(`This device: <b>${staEsc(d.name || 'Device ' + ppchDevShort(d.id))}</b> <span class="sta-dash" title="Device id ${staEsc(d.id)}">(id …${staEsc(ppchDevShort(d.id))} · now ${staEsc(d.label)})</span> · <button type="button" class="sta-linkbtn" data-ppchname="dev">${d.name ? 'Rename' : 'Name it'}</button>`);
@@ -499,6 +503,7 @@ function ppchGoBtn(m) {
 const ppchCampCell = x => staPathCell({ cn: x.cn, cid: x.cid, agn: x.agn, kw: x.kw, mt: x.mt }, true);
 // The empty table, in the same quiet line as Search Term Analysis.
 function ppchEmpty(cols, loading, total) {
+  if (!loading && !total && PPCH.fail) return `<tr class="pk-lost"><td colspan="${cols}">${pkError({ title: 'Could not load the changes', why: PPCH.fail + '.', retry: pkRetry('ppch', ppchAgain) })}</td></tr>`;
   const t = loading ? 'Loading Sellora\'s record of ad changes…'
     : total ? 'Nothing matches these filters.'
     : PPCH.where === 'local' ? `Nothing in this browser's copy in the last ${PPCH.days} days. The shared record needs its database rule; until then each browser keeps its own.`

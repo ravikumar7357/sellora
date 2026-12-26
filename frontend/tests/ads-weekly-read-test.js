@@ -18,7 +18,9 @@ const { account, database, open, turn, copy, kept, WEEKS, rnd } = require('./ads
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra) || '').slice(0, 700) : '')); } };
 const SAYS = 'The saved weekly figures did not load, so older ad spend and sessions are missing here. Nothing was saved over them. Reload the page to try again.';
-const BOX = `<div class="px-warn">${SAYS}</div>`;
+// …and Product Performance's own line since 26 Dec 2026: the same words, then why, and "Try again" in place of "Reload the page"
+const LINE = new RegExp('<div class="px-warn"(?: role="alert")?>' + SAYS.replace(' Reload the page to try again.', '').replace(/\./g, '\\.') + ' The reason: [^<]+\\. <button[^>]*data-pkretry="ppcn"[^>]*>Try again</button></div>', 'g');
+const boxes = html => (html.match(LINE) || []).length;
 const offline = () => Object.assign(new Error('Failed to get document because the client is offline.'), { code: 'unavailable' });
 const denied = () => Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
 /** The database's reads with something wrong: bad(path) → an error to throw, 'gone' (the answer is "there is none"), or nothing. A whole collection is 'weeklyrows/*'. */
@@ -57,7 +59,7 @@ const cells = (store, f) => Object.keys(store).filter(p => p.startsWith('weeklyr
     await X.run('ensurePpcn()');
     await turn(20);
     ok(`${name}: not one document is written, the store is as it was`, D.log.length === 0 && JSON.stringify(D.store) === before, D.log.map(x => x.p));
-    ok('…the page is drawn with last night\'s figures, and says once, in words, what is missing', drawn(X) && X.pane().split(BOX).length === 2 && X.pane().replace(BOX, '') === nightOnly, [drawn(X), X.pane().split(BOX).length - 1]);
+    ok('…the page is drawn with last night\'s figures, and says once, in words, what is missing', drawn(X) && boxes(X.pane()) === 1 && X.pane().replace(LINE, '') === nightOnly, [drawn(X), boxes(X.pane()), (X.pane().match(/<div class="px-warn.*?<\/div>/) || [''])[0]]);
     ok('…nothing asks before the tab is closed', !X.asks());
     const Y = open(D, A.caches, { who: 'b' });
     await Y.run('ensurePpcn()');
@@ -106,7 +108,7 @@ const cells = (store, f) => Object.keys(store).filter(p => p.startsWith('weeklyr
       for (let i = 0; i < 400 && !(over && !waits.length); i++) { waits.splice(0).forEach(f => f()); await turn(2); }
       await turn(20);
       ok('…' + (good ? 'then last night goes in and all of it is saved, once' : 'then the page says so, and nothing is written'),
-        over && drawn(X) && (good ? kept(D.store) === whole && D.log.length === 6 && !X.pane().includes('did not load') : JSON.stringify(D.store) === before && X.pane().includes(BOX)), [over, D.log.length]);
+        over && drawn(X) && (good ? kept(D.store) === whole && D.log.length === 6 && !X.pane().includes('did not load') : JSON.stringify(D.store) === before && boxes(X.pane()) === 1), [over, D.log.length]);
     }
   }
 
@@ -130,7 +132,7 @@ const cells = (store, f) => Object.keys(store).filter(p => p.startsWith('weeklyr
         list.splice(n, 1)[0]();
       }
       await Promise.all(runs);
-      if (kept(D.store) !== kept(one.store) || D.log.some(x => x.who === 'a') || !X.pane().includes(BOX) || Y.pane().includes('did not load')) bad.push(s);
+      if (kept(D.store) !== kept(one.store) || D.log.some(x => x.who === 'a') || boxes(X.pane()) !== 1 || Y.pane().includes('did not load')) bad.push(s);
     }
     ok('60 ways of mixing them: the store is the one the other leaves alone, and only the one it failed for is told', !bad.length, bad);
   }
