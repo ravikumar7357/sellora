@@ -279,9 +279,10 @@ function ppchChange(x) {
   else if ((x.kind === 'neg' && x.neg) || x.kind === 'launch') to = x.what || '';
   return { from, to, text: x.what || (from ? from + ' → ' + to : to) };
 }
-const ppchStatusWord = x => (x.amz && 'Made at Amazon') || ({ review: 'Waiting', approved: 'Approved', failed: 'Apply failed', applying: 'Applying', done: 'Seen at Amazon',
+const ppchStatusWord = x => ({ review: 'Waiting', approved: 'Approved', failed: 'Apply failed', applying: 'Applying', done: 'Seen at Amazon',
   applied: 'Applied', undone: 'Undone', removed: 'Removed' }[x.status] || (x.status === 'exported' ? (staNotSeen(x) ? 'Not seen at Amazon' : 'In bulk file') : x.status || ''));
 const ppchChip = x => (x.amz ? staBadge('Made at Amazon', 'info') : x.status === 'applying' ? staBadge('Applying', 'info') : staRlChip(x));
+const ppchStatusOf = x => (x.amz ? 'Made at Amazon' : ppchStatusWord(x));
 // One change as the page uses it: the item, its steps, the first and last step, and the text the filter looks in.
 function ppchModel(x) {
   const trail = ppchTrailOf(x);
@@ -291,7 +292,7 @@ function ppchModel(x) {
   const ch = ppchChange(x);
   return { x, id: x.id, brand: x.brand, kind: ppchKind(x), kindName: ppchKindName(x), label, sub: x.term && x.kind !== 'neg' ? x.target || '' : '',
     trail, last, add, t: last ? last.t : x.at || 0, ch, reached: PPCH_REACHED.includes(x.status),
-    all: ((x.amz && x.amz.all) || []).join(', ').slice(0, 32000),   // the words of a row of many, for the search and the export (a cell holds 32,767)
+    all: ((x.amz && x.amz.all) || []).join(', '),   // the words of a row of many (Amazon's record), for the exports
     hay: [x.term, x.target, x.kw, x.cn, x.agn, x.what, ch.text, staBrandName(x.brand)].concat((x.amz && x.amz.all) || [], trail.map(e => ppchName(e) + ' ' + (e.email || ''))).join(' ').toLowerCase() };
 }
 
@@ -422,6 +423,7 @@ function renderPpch() {
     ppchChips(base.map(m => m.kind));
     ppchDrawItems(items, models.length, loading);
   }
+  adsKit(() => achSay(f.brand));   // the line above and the counts, in words that take in Amazon's changes (ads/amz-changes.js)
 }
 // The person filter's choices: everyone with a step in the range (the one picked stays, even with no step now).
 function ppchPeople(models) {
@@ -436,8 +438,7 @@ function ppchPeople(models) {
 // The data line: what this is, where it is kept, this device and person, and what Sellora records.
 function ppchDataLine(n) {
   const parts = [];
-  const amz = adsKit(() => achLine($('ppchBrand').value || 'ALL'));   // '' until Amazon's own record is there
-  parts.push(`Sellora's record${amz ? ' and Amazon\'s' : ''} · last ${staInt(PPCH.days)} days${PPCH.busy ? ' · loading…' : PPCH.at ? ` · <b>${staInt(n)} change${n === 1 ? '' : 's'}</b>` : ''}`);
+  parts.push(`Sellora's record · last ${staInt(PPCH.days)} days${PPCH.busy ? ' · loading…' : PPCH.at ? ` · <b>${staInt(n)} change${n === 1 ? '' : 's'}</b>` : ''}`);
   if (PPCH.where === 'fs') parts.push('<span class="sta-ok">✓ Shared: everyone with Search Term Analysis sees the same record</span>');
   else if (PPCH.where === 'local') parts.push(`<span class="sta-bad" title="${staEsc(PPCH.err)}">Kept in this browser only: the shared record needs its database rule (ask your Sellora admin to allow this)</span>`);
   const d = ppchDevice();
@@ -447,14 +448,14 @@ function ppchDataLine(n) {
     parts.push(`Changes from here are made as ${p ? `<b>${staEsc(p)}</b>` : '<span class="sta-bad">nobody yet</span>'} · <button type="button" class="sta-linkbtn" data-ppchname="person">${p ? 'Change' : 'Set the name'}</button>`);
   }
   parts.push('Sellora records the login and device for every change made here.');
-  parts.push(amz || '<span class="sta-dash">Changes made in the Amazon Ads console are not in this record.</span>');
+  parts.push('<span class="sta-dash">Changes made in the Amazon Ads console are not in this record.</span>');
   $('ppchMsg').innerHTML = parts.map(p => `<span>${p}</span>`).join('');
 }
 // The summary strip, in Search Term Analysis's cells.
 function ppchSummary(S) {
   const cell = (k, v, tip, sub) => `<div${tip ? ` title="${staEsc(tip)}"` : ''}><small>${k}</small><b>${v}</b>${sub ? `<em class="sta-sumsub">${sub}</em>` : ''}</div>`;
   if (!S) { $('ppchSum').innerHTML = ['Changes', 'Reached Amazon', 'Waiting', 'Undone / removed', 'Most active'].map(k => cell(k, '—')).join(''); return; }
-  $('ppchSum').innerHTML = cell('Changes', staInt(S.n), adsKit(() => achOn()) ? 'Changes made from Sellora and at Amazon in this range, after the filters' : 'Changes made from Sellora in this range, after the filters', `${staInt(S.steps)} step${S.steps === 1 ? '' : 's'}`)
+  $('ppchSum').innerHTML = cell('Changes', staInt(S.n), 'Changes made from Sellora in this range, after the filters', `${staInt(S.steps)} step${S.steps === 1 ? '' : 's'}`)
     + cell('Reached Amazon', staInt(S.reached), 'Seen in Amazon\'s own record, applied from Sellora, or undone after that', S.n ? `${Math.round(S.reached / S.n * 100)}% of the changes` : 'none yet')
     + cell('Waiting', staInt(S.waiting), 'Not at Amazon yet: waiting, approved, in a bulk file, being applied, or an apply that failed', `${staInt(S.approved)} approved · ${staInt(S.exported)} in a bulk file`)
     + cell('Undone / removed', staInt(S.undone + S.removed), '', `${staInt(S.undone)} undone · ${staInt(S.removed)} removed`)
@@ -573,12 +574,12 @@ function ppchCsvLines(view, rows) {
   const line = a => a.map(cell).join(',');
   if (view === 'step') {
     return [line(PPCH_CSV_STEP)].concat(rows.map(({ e, m }) => line([ppchStamp(e.t), ppchName(e), e.email || '', ppchDevOf(e), (e.dev && e.dev.id) || '', ppchVerb(e),
-      staBrandName(m.brand), ppchKindLabel(m.kind), m.kindName, m.all || m.label, m.x.cn || '', m.x.agn || '', m.ch.from, m.ch.to, e.batch || '', ppchStatusWord(m.x), m.id])));
+      staBrandName(m.brand), ppchKindLabel(m.kind), m.kindName, m.all || m.label, m.x.cn || '', m.x.agn || '', m.ch.from, m.ch.to, e.batch || '', ppchStatusOf(m.x), m.id])));
   }
   return [line(PPCH_CSV_ITEM)].concat(rows.map(m => {
     const l = m.last || {}, a = m.add || {};
     return line([ppchStamp(a.t || m.x.at), staBrandName(m.brand), ppchKindLabel(m.kind), m.kindName, m.all || m.label, m.x.cn || '', m.x.agn || '', m.ch.from, m.ch.to, m.ch.text,
-      ppchStatusWord(m.x), ppchName(a), a.email || '', ppchVerb(l), ppchStamp(l.t), ppchName(l), l.email || '', ppchDevOf(l), m.trail.length, m.reached ? 'yes' : 'no', m.id]);
+      ppchStatusOf(m.x), ppchName(a), a.email || '', ppchVerb(l), ppchStamp(l.t), ppchName(l), l.email || '', ppchDevOf(l), m.trail.length, m.reached ? 'yes' : 'no', m.id]);
   }));
 }
 function ppchCsv() {
@@ -595,6 +596,8 @@ function ppchCsv() {
  * the one on screen first — every row (not only the page shown), the CSV's columns and more: the product's ASIN columns first
  * where Sellora knows it (a stock change, an ASIN target), the campaign and ad group, bids and placements as numbers, the day
  * as a date with its time beside it. The Summary: the range's dates, the filters, the summary strip. */
+// What was changed, in one cell: every word of a row of many, as far as an Excel cell holds them (32,767 letters; the CSV has them all).
+const ppchCell = m => (!m.all ? m.label : m.all.length <= 32000 ? m.all : m.all.slice(0, m.all.lastIndexOf(', ', 32000)) + ' … and more, in the CSV');
 const ppchDay = t => (t ? ppchStamp(t).slice(0, 10) : null);
 const ppchTime = t => (t ? ppchStamp(t).slice(11) : null);
 // The numbers of a change: a bid from → to (a new keyword's bid, a stock bid), a placement from → to (in points).
@@ -618,9 +621,9 @@ function ppchXlSpec() {
     ['Placement from', 'pct', x => ppchNums(g(x).x).pf], ['Placement to', 'pct', x => ppchNums(g(x).x).pt]];
   const sItems = pkSheet('By change', lead(m => m).concat([
     ['Added', 'date', m => ppchDay((m.add || {}).t || m.x.at)], ['Added at', 'text', m => ppchTime((m.add || {}).t || m.x.at)], ['Brand', 'text', m => staBrandName(m.brand)],
-    ['Change type', 'text', m => ppchKindLabel(m.kind)], ['Change', 'text', m => m.kindName], ['Search term / target', 'text', m => m.all || m.label], ['Target / keyword', 'text', m => m.sub],
+    ['Change type', 'text', m => ppchKindLabel(m.kind)], ['Change', 'text', m => m.kindName], ['Search term / target', 'text', m => ppchCell(m)], ['Target / keyword', 'text', m => m.sub],
     ['Match type', 'text', m => m.x.mt], ['From', 'text', m => m.ch.from], ['To', 'text', m => m.ch.to]], nums(m => m), [
-    ['What changes', 'text', m => m.ch.text], ['Why', 'text', m => m.x.why], ['Status', 'text', m => ppchStatusWord(m.x)], ['Added by', 'text', m => ppchName(m.add || {})],
+    ['What changes', 'text', m => m.ch.text], ['Why', 'text', m => m.x.why], ['Status', 'text', m => ppchStatusOf(m.x)], ['Added by', 'text', m => ppchName(m.add || {})],
     ['Added by email', 'text', m => (m.add || {}).email], ['Last step', 'text', m => ppchVerb(m.last || {})], ['Last step on', 'date', m => ppchDay((m.last || {}).t)],
     ['Last step at', 'text', m => ppchTime((m.last || {}).t)], ['Last step by', 'text', m => ppchName(m.last || {})], ['Last step by email', 'text', m => (m.last || {}).email],
     ['Last step device', 'text', m => ppchDevOf(m.last || {})], ['Steps', 'int', m => m.trail.length], ['Reached Amazon', 'text', m => (m.reached ? 'yes' : 'no')], ...(adsKit(() => rslXl()) || []),
@@ -629,8 +632,8 @@ function ppchXlSpec() {
     ['When', 'date', s => ppchDay(s.e.t)], ['Time', 'text', s => ppchTime(s.e.t)], ['Person', 'text', s => ppchName(s.e)], ['Email', 'text', s => s.e.email],
     ['Device', 'text', s => ppchDevOf(s.e)], ['Device ID', 'text', s => (s.e.dev && s.e.dev.id) || ''], ['Recorded with', 'text', s => ppchDevBrowser(s.e)],
     ['Action', 'text', s => ppchVerb(s.e)], ['Brand', 'text', s => staBrandName(s.m.brand)], ['Change type', 'text', s => ppchKindLabel(s.m.kind)], ['Change', 'text', s => s.m.kindName],
-    ['Search term / target', 'text', s => s.m.all || s.m.label], ['From', 'text', s => s.m.ch.from], ['To', 'text', s => s.m.ch.to]], nums(s => s.m), [
-    ['Bulk file', 'text', s => s.e.batch], ['Note', 'text', s => s.e.note], ['Status now', 'text', s => ppchStatusWord(s.m.x)], ['Item ID', 'text', s => s.m.id]]), steps);
+    ['Search term / target', 'text', s => ppchCell(s.m)], ['From', 'text', s => s.m.ch.from], ['To', 'text', s => s.m.ch.to]], nums(s => s.m), [
+    ['Bulk file', 'text', s => s.e.batch], ['Note', 'text', s => s.e.note], ['Status now', 'text', s => ppchStatusOf(s.m.x)], ['Item ID', 'text', s => s.m.id]]), steps);
   const S = ppchSums(items), from = ppchDay(PPCH.from), to = ppchDay(Date.now());
   return {
     page: 'PPC History', brand: f.brand === 'ALL' ? 'All' : staBrandName(f.brand), from, to,

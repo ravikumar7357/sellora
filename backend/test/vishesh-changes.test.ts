@@ -48,7 +48,8 @@ class History extends Amazon13 {
       if (x) return new Response(JSON.stringify(x.json), { status: x.status });
       const ids: string[] = body.eventTypes.CAMPAIGN.eventTypeIds;
       assert.ok(ids.length && ids.length <= 10 && body.eventTypes.KEYWORD.parents.length <= 10, 'at most ten campaigns');
-      const all = this.events[brand]!.filter(e => e.timestamp >= body.fromDate && e.timestamp <= body.toDate && ids.includes(e.entityType === 'CAMPAIGN' ? e.entityId : e.metadata.campaignId)),
+      const all = this.events[brand]!.filter(e => e.timestamp >= body.fromDate && e.timestamp <= body.toDate && ids.includes(e.entityType === 'CAMPAIGN' ? e.entityId : e.metadata.campaignId))
+        .sort((a, b) => a.timestamp - b.timestamp),                                    // oldest first, as the question asks
         at = Number(body.nextToken || 0);
       return new Response(JSON.stringify({ events: all.slice(at, at + this.page), ...(at + this.page < all.length ? { nextToken: String(at + this.page) } : {}) }));
     };
@@ -115,12 +116,18 @@ test('Amazon\'s words → rows: bids, state, placement, strategy, names; "ran ou
     [['cp', 'str', '', 'LEGACY', 'MANUAL'], ['cp', 'nm', '', 'a', 'b'], ['ag', 'bid', G1, 0.5, 0.6]]);
   same(r([ev(at, 'CAMPAIGN', C1, 'END_DATE', '', '1798761600000')]).map(y => [y[2], y[7], y[8]]), [['ed', '', 1798761600]]);
   same(r([ev(at, 'CAMPAIGN', C1, 'IN_BUDGET', 'true', 'false'), ev(at, 'CAMPAIGN', C1, 'RULE_BASED_BUDGET_VALUE', '1', '2'), ev(at, 'CAMPAIGN', C1, 'BUDGET_AMOUNT', '5.0', '5')]), []);
+  same(['TOP_OF_SEARCH', 'DETAIL_PAGE', 'REST_OF_SEARCH', 'SOMEWHERE_NEW', ''].map(y => chLabel_('cp', { placementGroupPosition: y })), ['top', 'pp', 'ros', 'somewhere_new', '']);
+  // no state before is new, whatever it starts as (a launch starts paused); told twice, it is one; a product that is blocked is a negative
+  same(r([ev(at, 'CAMPAIGN', C1, 'STATUS', '', 'PAUSED'), ev(at, 'KEYWORD', '9', 'STATUS', '', 'CREATED', k), ev('2026-12-04T10:00:03Z', 'KEYWORD', '9', 'STATUS', '', 'ENABLED', k)]).map(y => [y[1], y[2], y[6]]),
+    [['cp', 'new', ''], ['kw', 'new', ['blue napkins|E']]]);
+  same(r([ev(at, 'PRODUCT_TARGETING', '7', 'STATUS', '', 'CREATED', { campaignId: C1, adGroupId: G1, negativeTargetingType: 'NEGATIVE_PRODUCT', targetingExpression: 'asin="B0ABCDEFGH"' })]).map(y => [y[1], y[2], y[6]]), [['nk', 'new', ['asin="B0ABCDEFGH"']]]);
   // a new keyword: its first bid and "created → enabled" are part of it; a bid a day later is a change
   same(r([ev(at, 'KEYWORD', '9', 'STATUS', '', 'CREATED', k), ev(at, 'KEYWORD', '9', 'BID_AMOUNT', null, '1.2', k), ev('2026-12-04T10:00:05Z', 'KEYWORD', '9', 'STATUS', 'CREATED', 'ENABLED', k),
     ev('2026-12-05T10:00:00Z', 'KEYWORD', '9', 'BID_AMOUNT', '1.2', '1.3', k)]).map(y => [y[2], y[6], y[8]]), [['new', ['blue napkins|E'], ''], ['bid', 'blue napkins|E', 1.3]]);
   // seconds are taken as well as thousandths; an ad group's own campaign when the change names only the ad group; another campaign is counted, not guessed
   same(chRows_([{ ...ev(at, 'AD', '5', 'STATUS', 'ENABLED', 'PAUSED', { adGroupId: G1 }), timestamp: T }], [C1], () => C1).rows, [[T, 'ad', 'st', C1, G1, '5', '', 'ENABLED', 'PAUSED']]);
-  same(chRows_([ev(at, 'CAMPAIGN', 'A0ABC', 'BUDGET_AMOUNT', '1', '2')], [C1]), { rows: [], lost: 1 });
+  same(chRows_([ev(at, 'CAMPAIGN', 'A0ABC', 'BUDGET_AMOUNT', '1', '2')], [C1]), { rows: [], lost: 1, other: 1 });
+  same(chRows_([ev(at, 'AD', '5', 'STATUS', 'ENABLED', 'PAUSED', { adGroupId: 'A9' })], [C1]), { rows: [], lost: 1, other: 0 });
   same([chLabel_('nk', { keyword: 'x|y', negativeTargetingType: 'NEGATIVE_KEYWORD_PHRASE' }), chLabel_('pt', { targetingExpression: 'ASIN="b0abcdefgh"' })], ['x y|P', 'asin="B0ABCDEFGH"']);
 });
 
@@ -140,8 +147,15 @@ test('the next nights read the days since the last whole pass and two more: noth
   x.t.clock.set('2026-12-10T15:00:00Z');
   const n = x.amazon.asked.length;
   await x.ticks();
-  same(x.amazon.asked.slice(n).map(a => a.brand + ' ' + new Date(a.fromDate).toISOString()), ['SP 2026-12-06T15:00:00.000Z', 'CPC 2026-12-06T15:00:00.000Z']);
+  same(x.amazon.asked.slice(n).map(a => a.brand + ' ' + new Date(a.fromDate).toISOString()), ['SP 2026-12-06T14:50:00.000Z', 'CPC 2026-12-06T14:50:00.000Z']);
   same((await x.read()).d.SP.e.map((r: Row) => r[8]), [4, 3, 1, 2]);
+  // a keyword made a second before the moment the next night starts from, its first bid a second after: still one new keyword
+  const y = await setup({ live: true }), k = { campaignId: C1, adGroupId: '7' + C1, keyword: 'blue', keywordType: 'KEYWORD_EXACT' };
+  y.amazon.events.SP = [ev('2026-12-07T14:59:59Z', 'KEYWORD', '9', 'STATUS', '', 'CREATED', k), ev('2026-12-07T15:00:01Z', 'KEYWORD', '9', 'BID_AMOUNT', '', '0.5', k), ev('2026-12-07T15:00:02Z', 'KEYWORD', '9', 'STATUS', 'CREATED', 'ENABLED', k)];
+  await y.ticks();
+  y.t.clock.set('2026-12-09T15:00:00Z');
+  await y.ticks();
+  same((await y.read()).d.SP.e.map((z: Row) => [z[1], z[2]]), [['kw', 'new']]);
   const p: J = { e: [[1000, 'cp', 'bud', 'A', '', 'A', '', 1, 2], [9000, 'cp', 'bud', 'B', '', 'B', '', 1, 2]] };
   chFold_(p, ['A'], 500, [[1500, 'cp', 'bud', 'A', '', 'A', '', 2, 3]], 0);
   same(p.e.map((r: Row) => r[0]), [9000, 1500]);                                     // B was not asked about: it stays
@@ -212,12 +226,37 @@ test('"slow down" ends the tick and uses no try; the next tick goes on where it 
   x.amazon.special = (_b, _x, n) => (n === 2 ? { status: 429, json: { code: '429', details: 'Too Many Requests' } } : undefined);
   await chTick(x.d);
   let st = await chState_(x.d);
-  same([x.amazon.asked.length, st.phase, st.jobs.map((j: J) => [j.b, j.done, j.t])], [2, 'running', [['SP', 10, 0], ['CPC', 0, 0]]]);
+  same([x.amazon.asked.length, st.phase, st.jobs.map((j: J) => [j.b, j.done, j.t])], [2, 'running', [['CPC', 0, 0], ['SP', 10, 0]]]);   // the other brand is next
   same(Object.keys((await x.read()).d.SP.cp).length, 10);                            // what was read is saved
   x.t.clock.t += 10 * MIN;
   await x.ticks();
   st = await chState_(x.d);
   same([st.phase, x.amazon.asked.length, st.jobs.map((j: J) => j.st)], ['done', 7, ['done', 'done']]);
+});
+
+test('a long answer that Amazon cuts off every time gets further each time, and nothing is lost or doubled; the other brand has its turn', async () => {
+  const x = await setup({ live: true });
+  x.amazon.page = 5;
+  x.amazon.events.SP = Array.from({ length: 60 }, (_, i) => ev(new Date(Date.parse('2026-11-01T00:00:00Z') + i * 7 * 3600000).toISOString(), 'CAMPAIGN', i % 2 ? C1 : cid('SP', 2), 'BUDGET_AMOUNT', i, i + 1));
+  let calls = 0;
+  x.amazon.special = () => (++calls > 6 ? { status: 429, json: { code: '429', details: 'Too Many Requests' } } : undefined);
+  let n = 0;
+  for (; n < 20 && (await chState_(x.d)).phase !== 'done'; n++) { calls = 0; await chTick(x.d); x.t.clock.t += 10 * MIN; }
+  const c = await x.read();
+  same([n, c.err, c.d.SP.e.length, new Set(c.d.SP.e.map((y: Row) => y[0])).size, c.d.SP.due], [3, {}, 60, 60, {}]);
+  assert.equal(x.amazon.asked[7]!.brand, 'CPC', 'after "slow down" the other brand is asked first');
+  // the pass is cut off for good half way (six hours are over): the next night goes on, and still nothing is missing
+  const y = await setup({ live: true });
+  Object.assign(y.amazon, { page: 5, events: { SP: x.amazon.events.SP, CPC: [] }, special: () => (++calls > 6 ? { status: 429, json: {} } : undefined) });
+  calls = 0; await chTick(y.d);
+  const half = await y.read();
+  same([half.d.SP.till, Object.values(half.d.SP.due), half.d.SP.e.length > 20 && half.d.SP.e.length < 40], [undefined, [0, 0], true]);
+  y.t.clock.t += 7 * 3600000; calls = 0; await chTick(y.d);
+  assert.match((await y.read()).err.SP, /not finished after 6 h/);
+  y.amazon.special = () => undefined;
+  y.t.clock.set('2026-12-09T15:00:00Z');
+  await y.ticks();
+  same([(await y.read()).err, (await y.read()).d.SP.e.length, (await y.read()).d.SP.due], [{}, 60, {}]);
 });
 
 test('a login that may not read it: told so once, no second request, the other brand goes on; what is held stays', async () => {
@@ -237,23 +276,54 @@ test('a login that may not read it: told so once, no second request, the other b
   x.t.clock.set('2026-12-10T15:00:00Z');
   await x.ticks();
   const g = await x.read();
-  same([g.err, g.d.SP.stale, x.amazon.asked.filter(a => a.brand === 'SP').at(-1)!.fromDate], [{}, undefined, Date.parse('2026-12-06T15:00:00Z')]);
+  same([g.err, g.d.SP.stale, x.amazon.asked.filter(a => a.brand === 'SP').at(-1)!.fromDate], [{}, undefined, Date.parse('2026-12-06T14:50:00Z')]);
 });
 
-test('one request that keeps failing is left out and said; two in a row, or ids Sellora does not know, end the brand\'s pass', async () => {
-  const x = await setup({ live: true, n: 25 });
-  x.amazon.special = (b, body) => (b === 'SP' && body.eventTypes.CAMPAIGN.eventTypeIds.includes(C1) ? { status: 400, json: { code: '400', details: 'bad' } } : undefined);
-  await x.ticks();
+test('a campaign that Amazon cannot answer for is found and left for the next night; every other one is read, and the brand goes on', async () => {
+  const x = await setup({ live: true, n: 45 }), no = [cid('SP', 1), cid('SP', 11)];
+  x.amazon.events.SP = [1, 2, 11, 12, 45].map(n => ev('2026-12-01T10:00:00Z', 'CAMPAIGN', cid('SP', n), 'BUDGET_AMOUNT', 1, 2));
+  x.amazon.special = (b, body) => (b === 'SP' && body.eventTypes.CAMPAIGN.eventTypeIds.some((y: string) => no.includes(y)) ? { status: 400, json: { code: '400', details: 'bad' } } : undefined);
+  await x.ticks(20);
   let c = await x.read(), st = await chState_(x.d);
-  assert.match(c.err.SP, /^10 campaign\(s\) could not be read: Ads API 400 on \/history/);
-  same([x.amazon.asked.filter(a => a.brand === 'SP').length, Object.keys(c.d.SP.cp).length, c.d.SP.till, st.jobs[0].st, c.err.CPC], [5, 15, undefined, 'gave', undefined]);
+  assert.match(c.err.SP, /^2 campaign\(s\) could not be read, they are asked for again: Ads API 400 on \/history/);
+  same([Object.keys(c.d.SP.cp).length, c.d.SP.till, c.d.SP.stale, c.d.SP.due, c.d.SP.e.length, c.err.CPC], [43, s(AT), undefined, { [no[0]!]: 0, [no[1]!]: 0 }, 3, undefined]);
+  assert.match(CHANGES_TIMER.summary(st), /SP 43 of 45 campaigns read, 3 changes since 2026-09-10, 2 left for the next pass: Ads API 400/);
+  // the next night asks for all of their days, for the others only what is new; then it is whole
+  x.amazon.special = () => undefined;
+  x.t.clock.set('2026-12-09T15:00:00Z');
+  const n = x.amazon.asked.length;
+  await x.ticks();
+  c = await x.read();
+  same(x.amazon.asked.slice(n).filter(a => a.brand === 'SP').map(a => [a.eventTypes.CAMPAIGN.eventTypeIds.length, Math.round((a.toDate - a.fromDate) / 86400000)]), [[2, 89], [10, 3], [10, 3], [10, 3], [10, 3], [3, 3]]);
+  same([c.err, c.d.SP.due, c.d.SP.e.length, Object.keys(c.d.SP.cp).length], [{}, {}, 5, 45]);
+  // one that was read before goes on from where it stopped
+  x.amazon.special = (b, body) => (b === 'SP' && body.eventTypes.CAMPAIGN.eventTypeIds.includes(no[0]) ? { status: 500, json: {} } : undefined);
+  x.t.clock.set('2026-12-10T15:00:00Z');
+  await x.ticks(20);
+  same((await x.read()).d.SP.due, { [no[0]!]: s('2026-12-09T15:00:00Z') });
+});
+
+test('Amazon fails for everything, or answers with ids Sellora does not know: the brand is given up for the night, soon', async () => {
+  const x = await setup({ live: true, n: 25 });
+  x.amazon.special = b => (b === 'SP' ? { status: 500, json: { code: '500', details: 'down' } } : undefined);
+  await x.ticks(20);
+  const asked = x.amazon.asked.filter(a => a.brand === 'SP').length;
+  let c = await x.read(), st = await chState_(x.d);
+  same([asked, st.phase, c.d.SP.e, c.d.CPC.till], [12, 'done', [], s(AT)]);
+  assert.match(c.err.SP, /^Ads API 500 on \/history/);
   const y = await setup({ live: true, n: 45 });
   y.amazon.special = b => (b === 'SP' ? { status: 200, json: { events: [ev('2026-12-01T10:00:00Z', 'CAMPAIGN', 'A0XYZ', 'BUDGET_AMOUNT', 1, 2)] } } : undefined);
-  await y.ticks();
+  same(await y.ticks(), 1);
   c = await y.read(); st = await chState_(y.d);
-  same([y.amazon.asked.filter(a => a.brand === 'SP').length, st.phase], [6, 'done']);
+  same(y.amazon.asked.filter(a => a.brand === 'SP').length, 6);
   assert.match(c.err.SP, /ids that are not the ones asked for/);
-  assert.match(CHANGES_TIMER.summary(st), /SP 0 of 45 campaigns read, 0 changes since 2026-09-10 · SP GAVE UP: .* · CPC 45 of 45 campaigns read/);
+  assert.match(CHANGES_TIMER.summary(st), /SP 0 of 45 campaigns read, 0 changes since 2026-09-10, 3 left for the next pass: .* · SP GAVE UP: .* · CPC 45 of 45 campaigns read/);
+  // one change that names nothing Sellora knows is counted, and stops nothing
+  const z = await setup({ live: true });
+  z.amazon.special = b => (b === 'SP' ? { status: 200, json: { events: [ev('2026-12-01T10:00:00Z', 'AD', '5', 'STATUS', 'ENABLED', 'PAUSED', { adGroupId: 'A9' })] } } : undefined);
+  await z.ticks();
+  same([(await z.read()).err, (await z.read()).d.SP.till], [{}, s(AT)]);
+  assert.match(CHANGES_TIMER.summary(await chState_(z.d)), /SP 2 of 2 campaigns read, 0 changes since 2026-09-10, 1 without a campaign Sellora knows/);
 });
 
 test('no list of campaigns yet: nothing is asked, and it says why', async () => {
@@ -261,6 +331,7 @@ test('no list of campaigns yet: nothing is asked, and it says why', async () => 
   await x.write('adEntities', { v: 1, d: { CPC: (x.ent(1) as J).d.CPC } });
   const r = await chTick(x.d);
   same([x.amazon.asked.map(a => a.brand), r.failedParts], [['CPC'], ['SP: no campaign list yet (adEntities)']]);
+  same((await x.read()).err, { SP: 'no campaign list yet (adEntities)' });
 });
 
 test('from Amazon\'s answer to the page: what Sellora sent is found in it and shows once, the rest gets a row of its own', async () => {

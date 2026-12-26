@@ -8,10 +8,12 @@
  * change history", to the second), and Amazon's is not drawn. What nothing in Sellora explains gets a row of its own, "Made at Amazon".
  * ACH_WANT is the ONE PLACE that says what a kind of item looks like in Amazon's record: a new kind of item needs one line there, or its
  * changes show twice.
- *   the same change = the same campaign and ad group, the same thing (by its number, else by its words), the same new value, and within
- *   ACH.NEAR days of when the item was downloaded, applied, ticked or seen (a downloaded file may be uploaded any time after)
+ *   the same change = the same campaign and ad group, the same thing (by its number, else by its words), the same new value, and at the
+ *   right time: from the moment it was downloaded or applied (what was there before is another change) until ACH.NEAR days after Sellora saw
+ *   it at Amazon; a downloaded file may be uploaded any time after. One done by hand: ACH.NEAR days either side of the day that was ticked
  *   the nearest in time is taken, and each of Amazon's changes only once: a bid raised twice to the same figure is two changes
  *   an item that never left Sellora (waiting, approved, removed) explains nothing
+ *   an item older than the range that Amazon made inside it is shown, or the change would stand nowhere
  * A row Amazon made of many (a hundred negatives put in together) loses only the words Sellora has.
  *
  * Main functions: achJoin, achItem, achKey. */
@@ -21,8 +23,9 @@ const achBack = () => ACH.BACK * 864e5;
 const ACH_THING = { cp: 'campaign', ag: 'ad group', ad: 'product ad', kw: 'keyword', nk: 'negative keyword', pt: 'target' };
 const ACH_STATE = { ENABLED: 'Enabled', PAUSED: 'Paused', ARCHIVED: 'Archived' };
 const ACH_STRAT = { LEGACY_FOR_SALES: 'Down only', LEGACY: 'Down only', AUTO_FOR_SALES: 'Up and down', AUTO: 'Up and down', MANUAL: 'Fixed bids', RULE_BASED: 'By a rule' };
-const ACH_PLACE = { top: ['tos', 'Top of Search'], pp: ['pp', 'Product Page'] };
-const ACH_SENT = ['exported', 'applying', 'applied', 'done', 'undone'];
+const ACH_PLACE = { top: ['tos', 'Top of Search'], ros: ['ros', 'Rest of Search'], pp: ['pp', 'Product Page'] };
+const ACH_SENT = ['exported', 'applying', 'applied', 'done', 'undone', 'failed'];   // (an apply that failed for Sellora can have gone through)
+const ACH_MOMENT = 600000;                                 // ms: two clocks
 
 // (made once: a year of changes is thousands of rows)
 const ACH_NF = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -37,7 +40,7 @@ const achStep = (act, t) => ({ t, act, email: '', uid: '', person: 'Amazon recor
 const achText = s => String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim();
 const achTarget = s => achText(s).replace(/["'\s]/g, '').replace(/_/g, '-').replace(/^asin=/, '');
 const achKey = (kw, mt) => (/^(exact|phrase|broad)$/i.test(mt || '') ? achText(kw) + '|' + String(mt)[0].toLowerCase() : achTarget(kw));
-const achLabelKey = (what, label) => (what === 'pt' ? achTarget(label) : achText(label));
+const achLabelKey = label => (/\|[epb]$/i.test(label) ? achText(label) : achTarget(label));
 // A label of the cache → { t: as the page names it, w: the words alone, m: E / P / B }.
 function achWord(what, label) {
   const m = what === 'pt' ? null : /^(.*)\|([EPB])$/.exec(String(label));
@@ -65,7 +68,7 @@ function achItem(brand, pack, row, labels) {
   if (ch === 'bid') { x.bid = { from: from || null, to: Number(to), dir: up === 'Raise' ? 'up' : 'down' }; return set('bid', from ? `${up} ${what === 'ag' ? 'default bid' : 'bid'}` : 'Set bid', from ? achUsd(from) : '', achUsd(to)); }
   if (ch === 'bud') { x.budget = { from: from || null, to: Number(to) }; return set('budget', from ? up + ' budget' : 'Set budget', from ? achUsd(from) : '', achUsd(to), `${from ? achUsd(from) + ' → ' : ''}${achUsd(to)} a day`); }
   if (ch === 'plc') {
-    const [pk, name] = ACH_PLACE[label] || ['', 'Placement'], pc = v => Math.round(Number(v) || 0) + '%';
+    const [pk, name] = ACH_PLACE[label] || ['', label ? achCap(achText(label).replace(/_/g, ' ')) : 'Placement'], pc = v => Math.round(Number(v) || 0) + '%';
     x.target = name; x.plc = { pk, name, from: Number(from) || 0, to: Number(to) };
     return set('plc', up + ' placement', pc(from), pc(to), `${name} ${pc(from)} → ${pc(to)}`);
   }
@@ -80,6 +83,11 @@ function achItem(brand, pack, row, labels) {
     x.target = all.length ? all.slice(0, ACH.SHOWN).join(', ') + (n > ACH.SHOWN ? ` and ${n - ACH.SHOWN} more` : '') : achCap(thing) + 's';
   }
   if (what === 'nk') {
+    const asin = n === 1 && (/^asin="?([a-z0-9]{10})"?$/i.exec(one || '') || [])[1];
+    if (asin) {
+      Object.assign(x, { term: asin.toUpperCase(), kw: '', neg: { type: 'na', level: ag ? 'ag' : 'cp' } });
+      return set('neg', 'Add negative ASIN target', '', '', 'Negative ASIN target · ' + (ag ? 'ad-group level' : 'campaign level'));
+    }
     const type = { E: 'negativeExact', P: 'negativePhrase' }[w.m], level = ag ? 'ad-group level' : 'campaign level';
     if (n === 1) { x.term = w.w; x.target = w.t; }
     if (n === 1 && type) x.neg = { type, level: ag ? 'ag' : 'cp' };
@@ -118,30 +126,33 @@ const ACH_BORN_S = 3600;                                   // seconds: what is p
 function achWhen(x, now) {
   if (!x || !ACH_SENT.includes(x.status)) return null;
   const n = v => (Number(v) > 0 ? Number(v) : 0), D = 864e5, ts = [x.exportedAt, x.applyAt, x.appliedAt, x.doneAt].map(n).filter(Boolean);
+  if (!ts.length && x.status === 'failed') return null;
+  // sent from here (a file, Apply): not before that moment. By hand, or nothing says when it was sent: some days before as well
+  const sent = !x.hand && (n(x.exportedAt) || n(x.applyAt));
   if (!ts.length) ts.push(n(x.at));
-  const made = { a: Math.min(...ts) - ACH.NEAR * D, z: (['exported', 'applying'].includes(x.status) ? Math.max(now, ...ts) : Math.max(...ts)) + ACH.NEAR * D, ref: Math.min(...ts) };
+  const made = { a: sent ? sent - ACH_MOMENT : Math.min(...ts) - ACH.NEAR * D, z: (['exported', 'applying'].includes(x.status) ? Math.max(now, ...ts) : Math.max(...ts)) + ACH.NEAR * D, ref: Math.min(...ts) };
   const u = x.status === 'undone' ? n(x.undoneAt) : 0;
   return { made, back: u ? { a: u - ACH.NEAR * D, z: u + ACH.UNDO * D, ref: u } : null };
 }
 
 /** The page's list: Sellora's items (own), and what Amazon's record adds.
- *  o: { own, more (older items, that explain a change and are not shown), packs: { SP, CPC } (adChanges.d), from, now: ms, trailOf: ppchTrailOf }
+ *  o: { own, more (older items: one is shown only when Amazon made it inside the range), packs: { SP, CPC } (adChanges.d), from, now: ms, trailOf: ppchTrailOf }
  *  → { items: own (a matched one as a copy, a step longer; the item itself is never touched) then Amazon's own, n: how many of those }. */
 function achJoin(o) {
   const packs = o.packs || {}, S = v => String(v == null ? '' : v), low = s => S(s).trim().toLowerCase();
   // 1. what the items ask of Amazon's record
   const asks = [];
-  const ask = (x, shown) => {
+  const ask = x => {
     const when = achWhen(x, o.now), pack = packs[x && x.brand], f = when && pack && ACH_WANT[x.kind];
     const ws = (f && f(x)) || [];
     if (!ws.length) return;
     ws.forEach(w => {
       const named = !w.cid && w.names ? Object.keys(pack.cp || {}).filter(c => low(pack.cp[c]) === low(w.names)) : [w.cid];
-      asks.push({ x, w, pack, cids: named.filter(Boolean).map(S), when, shown, all: ws.length });
+      asks.push({ x, w, pack, cids: named.filter(Boolean).map(S), when, all: ws.length });
     });
   };
-  o.own.forEach(x => ask(x, true));
-  (o.more || []).forEach(x => ask(x, false));
+  const more = o.more || [];
+  o.own.concat(more).forEach(ask);
   asks.sort((p, q) => p.when.made.ref - q.when.made.ref);
   // 2. Amazon's changes in those campaigns, by campaign
   const by = new Map();
@@ -155,11 +166,12 @@ function achJoin(o) {
     const w = a.w;
     if (!w.w.includes(r[1]) || r[2] !== c) return -1;
     if (c !== 'new' && !(Array.isArray(to) ? to.includes(r[8]) : typeof to === 'number' ? Math.abs(Number(r[8]) - to) < 0.005 : S(r[8]) === S(to))) return -1;
-    // (Amazon may name an ad group by its other kind of number: then its campaign and its words decide)
-    if (r[1] !== 'cp' && S(w.ag) !== r[4] && !(w.ag && r[4] && !(a.pack.ag || {})[r[4]])) return -1;
+    const same = !!w.id && S(w.id) === r[5];
+    // (Amazon may name an ad group by its other kind of name, with letters in it: then the campaign and the words decide)
+    if (!same && r[1] !== 'cp' && S(w.ag) !== r[4] && !(w.ag && /\D/.test(r[4]))) return -1;
     if (!w.l) return Array.isArray(r[6]) ? r[6].findIndex((_l, i) => free(r, i)) : free(r) ? 0 : -1;
-    if (Array.isArray(r[6])) return r[6].findIndex((l, i) => achLabelKey(r[1], l) === w.l && free(r, i));
-    return free(r) && ((w.id && S(w.id) === r[5]) || achLabelKey(r[1], r[6]) === w.l) ? 0 : -1;
+    if (Array.isArray(r[6])) return r[6].findIndex((l, i) => achLabelKey(l) === w.l && free(r, i));
+    return free(r) && (same || achLabelKey(r[6]) === w.l) ? 0 : -1;
   };
   const nearest = (a, c, to, win) => {
     let best = null;
@@ -179,17 +191,18 @@ function achJoin(o) {
       if (a.w.born) by.get(a.x.brand + ':' + r[3]).forEach(q => { if (q[2] === 'new' && Math.abs(q[0] - r[0]) <= ACH_BORN_S) used.set(q, true); });
     }
     if (a.when.back && a.w.back != null) { const u = nearest(a, a.w.c === 'new' ? 'st' : a.w.c, a.w.back, a.when.back); if (u) got.push(u); }
-    if (!got.length || !a.shown) return;
+    if (!got.length) return;
     const s = steps.get(a.x) || steps.set(a.x, { t: new Set(), made: 0, all: a.all }).get(a.x);
     if (r) s.made++;
     if (a.w.born && r) s.born = Math.min(s.born || Infinity, r[0] * 1000);      // a launch of ten campaigns is one step, not ten
     got.forEach(q => { if (!(a.w.born && q === r)) s.t.add(q[0] * 1000); });
   });
   // 4. the list
-  const items = o.own.map(x => {
+  const when = s => [...s.t].concat(s.born || []).sort((p, q) => p - q);
+  const items = o.own.concat(more.filter(x => steps.has(x) && when(steps.get(x)).some(t => t >= o.from))).map(x => {
     const s = steps.get(x);
     if (!s) return x;
-    const at = [...s.t].concat(s.born || []).sort((p, q) => p - q), trail = o.trailOf(x).concat(at.map(t => achStep('in-amazon-history', t)));
+    const at = when(s), trail = o.trailOf(x).concat(at.map(t => achStep('in-amazon-history', t)));
     // a file that is out and is in Amazon's record: it is there, whatever the review list has noted so far
     return Object.assign({}, x, { trail }, x.status === 'exported' && s.made === s.all ? { status: 'done', doneAt: at[at.length - 1] } : {});
   });

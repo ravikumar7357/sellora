@@ -331,14 +331,14 @@ the one Sellora already reads the ad reports with; whether it may read this reco
    sudo grep -q '^MIRROR_SKIP=.*adChanges' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,adChanges/' /opt/sellora/.env
    sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
    ```
-   The second line shows it: **`adChanges` must be at its end**.
+   The second line shows it: **`adChanges` must be at its end**. (Nothing shown: there is no such line in the file, so add one by hand.)
 3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
 4. `sudo /opt/sellora/sellora adsjobs status`: `changes` says `LIVE`. Its first pass is at 20:00 that evening; to have it at once:
    `sudo /opt/sellora/sellora adsjobs changes --until-done --reset`. After that PPC History's title reads "Every change, from Sellora and at Amazon".
 
 **One server at a time:** two servers that both have it on ask Amazon the same questions twice. When Sellora moves to another server, take the name out on the old one first.
 
-**When a night fails**, the page keeps what it has and says so in the line above the table; the next night reads what was missed.
+**When a night fails**, for a brand or for a campaign, the page keeps what it has and says so in the line above the table; the next night reads what was missed.
 
 **Kill switch:** take the name out again, look, and restart as in step 3:
 ```

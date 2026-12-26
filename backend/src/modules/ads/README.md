@@ -413,14 +413,16 @@ Read only, two reports a night (six the first evening). No Apps Script function,
 
 ### NEW (26 Dec 2026): what was changed at Amazon, every night: the timer `changes`
 PPC History held only what was done from Sellora. `changes` reads Amazon's own record of changes, so that what was done in Amazon's screens is there too.
-Cache `adChanges`: `{ v, at, err, d: { SP: { at, till, low, cp: { campaignId: name }, ag: { adGroupId: name }, gone, e: [row, …] }, CPC } }`; what a row holds: the head of
+Cache `adChanges`: `{ v, at, err, d: { SP: { at, till, low, cp: { campaignId: name }, ag: { adGroupId: name }, gone, due, e: [row, …] }, CPC } }`; what a row holds: the head of
 `timers/changes.ts`.
 - **Asked by campaign, ten at a time**, with Sellora's own campaign numbers. Asked for a whole brand, Amazon answers with another kind of number, which no list
   of Sellora's has. Sponsored Products only: `adEntities` holds no Sponsored Brands campaign.
 - **The right to view campaigns is enough.** A login that may not read it (401, 403) is asked once a night and said (`REFUSED`); the other brand goes on.
 - **Nothing twice, nothing missed**: a pass that did not finish leaves `till` where it was, so the next one reads from there; days read again are replaced.
-- **Never cut short silently**: an answer that does not end, takes the whole tick, or names campaigns that were not asked for is an error, and the brand keeps its copy
-  (`stale`, the reason in `err`).
+- **An answer cut off** ("slow down", no time left, an error on its third page) is kept as far as it came, and the next question starts there: a long first night gets
+  further with every tick. After a "slow down" the other brand is asked first.
+- **One campaign never holds up the others**: a request that fails is asked again in halves until the campaign that fails is alone. After three tries it waits for the
+  next night (`due`: up to when it was read), and the brand goes on. Three of those one after the other, and the brand is given up for the night (`stale`, the reason in `err`).
 - Left out: what nobody did (a budget that ran out and came back, budget rules) and what a new thing starts with. Things added together in one ad group are one row.
 - **The two records on the page**: `ACH_WANT` in `frontend/src/app/ads/amz-changes-calc.js` says, for each kind of item of `adsActions`, what it looks like in Amazon's
   record. That is how a change sent from Sellora, or ticked as done, shows once. **A new kind of item needs a line there.**

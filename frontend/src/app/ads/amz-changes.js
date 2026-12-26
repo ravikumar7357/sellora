@@ -5,7 +5,7 @@
  * It reads one cache, adChanges (the backend's nightly job `changes`), asked for once PPC History has its own changes, so the page draws as
  * soon as before. UNTIL THE BACKEND HAS SAVED IT, NOTHING HERE SHOWS: not a word, a filter or a row of the page is different.
  * What it cannot say, the page says: Amazon does not tell who made a change, and only Sponsored Products is read.
- * Main functions: achLoad, achAll (ppchAll, ads/ppc-history.js), achOn, achLine, achMore, achSource. */
+ * Main functions: achLoad, achAll (ppchAll, ads/ppc-history.js), achOn, achSay, achMore, achSource. */
 
 const ACHS = { st: 'idle', at: 0, got: 0, d: null, err: {}, p: null, key: '', out: null };
 const ACH_KEEP_MS = 30 * 60000;
@@ -44,7 +44,7 @@ function achWords() {
 function achAll(own) {
   if (PPCH.at) achLoad();
   if (!ACHS.d) return own;
-  // older than the range: they explain a change of Amazon's, and are not shown
+  // older than the range: they explain a change of Amazon's, and show only when that was made inside it
   const old = new Map(PPCH.older.concat(ST_RL.where === PPCH.where ? ST_RL.items : []).filter(Boolean).map(x => [x.id, x]));
   own.forEach(x => old.delete(x.id));
   const more = [...old.values()];
@@ -54,15 +54,21 @@ function achAll(own) {
 }
 
 /* ---------- what the page says ---------- */
-// The last part of the data line. pick: the brand picked, or 'ALL'. '' without Amazon's record: the page keeps its own words.
+/** Once the page is drawn: its line and its counts take in Amazon's changes. pick: the brand picked, or 'ALL'. Without Amazon's record the
+ *  page keeps its own words, whatever they are. */
+function achSay(pick) {
+  if (!ACHS.d) return;
+  const say = (id, pairs) => { const el = $(id); if (el) el.innerHTML = pairs.reduce((h, [a, b]) => h.replace(a, () => b), el.innerHTML); };
+  say('ppchMsg', [['Sellora\'s record ·', 'Sellora\'s record and Amazon\'s ·'], [/<span><span class="sta-dash">Changes made in the Amazon Ads console[^<]*<\/span><\/span>$/, `<span>${achLine(pick)}</span>`]]);
+  say('ppchSum', [['Changes made from Sellora in this range', 'Changes made from Sellora and at Amazon in this range']]);
+}
 function achLine(pick) {
-  if (!ACHS.d) return '';
   const bs = Object.keys(ACHS.d).filter(b => pick === 'ALL' || b === pick), P = b => ACHS.d[b] || {}, till = bs.map(b => P(b).till || 0).filter(Boolean), low = Math.max(0, ...bs.map(b => P(b).low || 0));
   const n = ACHS.out ? ACHS.out.items.filter(x => x.amz && (pick === 'ALL' || x.brand === pick)).length : 0;
   const out = [`<b>${staInt(n)}</b> made at Amazon${till.length ? `, its record as of <b>${staEsc(ppchWhen(Math.min(...till) * 1000))}</b>` : ''}${low * 1000 > PPCH.from + 864e5 ? `, back to ${staEsc(staDay(low * 1000))}` : ''}. Sponsored Products only; Amazon does not say who made them.`];
   bs.forEach(b => {
     const p = P(b), name = staEsc(staBrandName(b));
-    if (ACHS.err[b]) out.push(`<span class="sta-bad" title="${staEsc(ACHS.err[b])}">${name}: Amazon's changes could not be read in full last night${p.till ? ', so newer ones may be missing' : ''}</span>`);
+    if (ACHS.err[b]) out.push(`<span class="sta-bad" title="${staEsc(ACHS.err[b])}">${name}: Amazon's changes could not all be read last night, so some may be missing until the next one</span>`);
     else if (!p.till) out.push(`${name}: Amazon's changes are being read for the first time`);
   });
   return out.join(' ');

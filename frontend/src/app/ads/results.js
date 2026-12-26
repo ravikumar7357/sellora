@@ -16,7 +16,7 @@ if (typeof PK_PAGES !== 'undefined') {
     + `Under ${RSL.CLICKS} clicks before or after, it is not judged. A result comes ${RSL.DAYS + RSL.SETTLE + 1} days after the change, once Amazon has counted the last sales, and does not change after that. Changes made close together in one campaign share one result.`;
 }
 const RSL_DF = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' });      // tPtDay's day, its formatter made once: this runs for every change on the page
-const rslDay = ms => (Number(ms) > 0 ? RSL_DF.format(Number(ms)) : '');
+const rslDay = ms => (ms > 0 && ms < 8.64e15 ? RSL_DF.format(Number(ms)) : '');
 
 /* ---------- reading ---------- */
 function rslLoad(again) {
