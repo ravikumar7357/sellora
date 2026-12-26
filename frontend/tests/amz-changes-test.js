@@ -50,7 +50,7 @@ const C0 = page(), J = code => JSON.parse(C0.run(`JSON.stringify(${code})`));
 
 console.log('== 2. one change in both records is one row ==');
 {
-  const item = (o, t) => Object.assign({ id: 'i' + JSON.stringify(o).length + (o.id || ''), v: 2, brand: 'SP', term: '', target: '', kw: '', mt: '', kid: '', cid: '11', ag: '71', cn: 'SP - Napkins', agn: 'Napkins', what: 'x', status: 'done', at: ago(14), exportedAt: ago(13), doneAt: ago(11.5),
+  const item = o => Object.assign({ id: 'i' + JSON.stringify(o).length + (o.id || ''), v: 2, brand: 'SP', term: '', target: '', kw: '', mt: '', kid: '', cid: '11', ag: '71', cn: 'SP - Napkins', agn: 'Napkins', what: 'x', status: 'done', at: ago(14), exportedAt: ago(13), doneAt: ago(11.5),
     trail: [{ t: ago(14), act: 'added', person: 'Asha' }] }, o);                     // T is 12.4 days ago: between the download and the day it was seen
   const join = (own, e, more, o) => { C0.__o = Object.assign({ own, more: more || [], packs: { SP: pack(e), CPC: Object.assign(pack([]), {}) }, from: ago(90), now }, o); return J('achJoin(Object.assign({ trailOf: ppchTrailOf }, __o))'); };
   const one = (x, r) => { const j = join([x], [].concat(r[0] instanceof Array ? r : [r])); return [j.items.length, (j.items[0].trail || []).filter(s => s.act === 'in-amazon-history').map(s => s.t / 1000)]; };
