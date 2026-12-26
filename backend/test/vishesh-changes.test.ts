@@ -291,15 +291,16 @@ test('from Amazon\'s answer to the page: what Sellora sent is found in it and sh
 test('by hand before it is switched on: at any hour, side_ copies only; its line says what came, or that Amazon refused', async () => {
   const x = await setup({ at: '2026-12-08T05:00:00Z' });                            // 10:30 in India
   x.amazon.events.SP = [ev('2026-12-04T10:00:00Z', 'CAMPAIGN', C1, 'BUDGET_AMOUNT', '20', '1')];
-  const out: string[] = [], run = (l: string[]) => adsByHand(x.t.services, ['changes', '--reset'], { out: y => l.push(y) }, { now: x.t.clock.now, log: x.t.log });
+  const out: string[] = [], run = (l: string[]) => adsByHand(x.t.services, ['changes', '--until-done', '--reset'], { out: y => l.push(y) }, { now: x.t.clock.now, log: x.t.log });
   same(await run(out), 0);
   assert.match(out[0]!, /^changes: SIDE RUN — writes side_ copies only .* Not live: not in MIRROR_SKIP: adChanges\.$/);
-  assert.match(out.at(-1)!, /^tick 1: ok · pass of 2026-12-08: done · SP 2 of 2 campaigns read, 1 changes since 2026-09-10 · CPC 2 of 2 campaigns read, 0 changes since 2026-09-10 · ended 2026-12-08 10:30 · wrote side_adChanges$/);
+  assert.match(out.at(-2)!, /^tick 1: ok · pass of 2026-12-08: done · SP 2 of 2 campaigns read, 1 changes since 2026-09-10 · CPC 2 of 2 campaigns read, 0 changes since 2026-09-10 · ended 2026-12-08 10:30 · wrote side_adChanges$/);
+  same(out.at(-1), 'The pass is done.');
   same([await x.read(), (await x.read('side_adChanges')).d.SP.e.length], [null, 1]);
   x.amazon.special = () => ({ status: 401, json: { code: '401', details: 'Not authorized' } });
   const no: string[] = [];
   await run(no);
-  assert.match(no.at(-1)!, /^tick 1: ok · pass of 2026-12-08: done · SP 0 of 2 campaigns read, .* · SP GAVE UP: REFUSED: Amazon does not let this login read the change history \(Ads API 401 on \/history/);
+  assert.match(no.at(-2)!, /^tick 1: ok · pass of 2026-12-08: done · SP 0 of 2 campaigns read, .* · SP GAVE UP: REFUSED: Amazon does not let this login read the change history \(Ads API 401 on \/history/);
 });
 
 test('its name in MIRROR_SKIP is the switch, and the PPC steps stay as they are; every call is noted as getHistory, asked by the job', async () => {
