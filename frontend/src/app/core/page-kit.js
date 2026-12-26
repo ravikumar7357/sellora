@@ -473,6 +473,65 @@ const pkError = (text, retry) => (text && typeof text === 'object'
   ? pkStateCard('error', Object.assign({}, text, { acts: [text.retry ? ['Try again', text.retry] : null].concat(text.acts || []) }))
   : `<div class="pk-state pk-error" role="alert"><b>Could not load.</b> ${pkEsc(text || '')}${retry ? ` <button type="button" class="sta-btn sm" ${retry}>Try again</button>` : ''}</div>`);
 
+/* ---------- "Try again" (26 Dec 2026): the same on every Advertising page that could not read something ----------
+ * What was read stays on screen, and what was not is said in plain words with this button beside it: before, a page said nothing, or that its figures were not
+ * collected yet, or "reload the page". Nothing at all to show: pkError({ title, why, retry: pkRetry(id, run) }).
+ *   pkRetry(id, run)      the button's attributes; run() reads again and draws the page. Pressed: "Loading…", and once at a time
+ *   pkRetryBtn(id, run)   the button, for a line of words
+ *   pkUnreadWhy(e)        why it could not be read, in words (core/save-errors.js); '' when that is no failure: a cache that is not written yet, or a
+ *                         person without the right to it (the page's own words say those)
+ *   pkUnread(list)        [{ what: 'the ad figures', why }] → "The sales and the ad figures could not be read: …": one sentence for each reason
+ *   pkReadAgain()         the stores every page keeps after one read (Listing Health, the names, the BSR snapshot) may be asked for again when they came empty
+ *                         or could not be read (pkListsBad: which, and why)
+ *   pkAloud(id, words)    read aloud once, not at every filter that draws the same line again */
+const PK_RETRY = new Map(), PK_TRYING = new Set();
+function pkRetry(id, run) { PK_RETRY.set(id, run); return `data-pkretry="${id}"${PK_TRYING.has(id) ? ' disabled data-saving="1"' : ''}`; }
+const pkRetryBtn = (id, run) => `<button type="button" class="sta-btn sm" ${pkRetry(id, run)}>${PK_TRYING.has(id) ? 'Loading…' : 'Try again'}</button>`;
+async function pkTryAgain(id, btn) {
+  const run = PK_RETRY.get(id);
+  if (!run || PK_TRYING.has(id)) return;
+  PK_TRYING.add(id);
+  const back = typeof staSaving === 'function' ? staSaving(btn, 'Loading…') : () => {}, had = !!btn && document.activeElement === btn;
+  try { await run(); } catch (e) { /* the page says what it could not read */ }
+  PK_TRYING.delete(id);
+  back();
+  document.querySelectorAll(`[data-pkretry="${id}"][data-saving]`).forEach(b => { b.disabled = false; b.textContent = 'Try again'; b.removeAttribute('data-saving'); });   // (drawn meanwhile)
+  const now = had && !btn.isConnected ? document.querySelector(`[data-pkretry="${id}"]`) : null;
+  if (now && document.activeElement === document.body) now.focus({ preventScroll: true });                    // (the keyboard stays on it)
+}
+function pkUnreadWhy(e) {
+  const code = String((e && e.code) || ''), m = code + ' ' + String((e && e.message) || (e && e.code ? '' : e) || '');
+  return /nothing cached|permission-denied|insufficient permissions/i.test(m) ? '' : readErrWhy(typeof e === 'string' && /^[a-z-]+$/.test(e) ? { code: e } : e);   // (some keep the bare code)
+}
+function pkUnread(list) {
+  const by = new Map(), and = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
+  (list || []).filter(x => x && x.why).forEach(x => { const l = by.get(x.why) || by.set(x.why, []).get(x.why); if (!l.includes(x.what)) l.push(x.what); });
+  return [...by].map(([why, l]) => { const s = and(l); return `${s[0].toUpperCase()}${s.slice(1)} could not be read: ${why.replace(/\.$/, '')}.`; }).join(' ');
+}
+const PK_ALOUD = new Map();
+function pkAloud(id, words) {
+  const same = PK_ALOUD.get(id) === words;
+  PK_ALOUD.set(id, words);
+  return same || !words ? '' : ' role="alert"';
+}
+// The brands whose Listing Health could not be read, and that no refresh has filled since.
+function pkHealthLost() {
+  try { return Object.keys(H_UNREAD).filter(b => !(HEALTH[b] && HEALTH[b].rows)); } catch (e) { return []; /* not on this page */ }
+}
+// → [{ what, why }] for pkUnread. healthOnly: a page that does not use the BSR snapshot.
+function pkListsBad(healthOnly) {
+  const why = o => pkUnreadWhy(Object.values(o)[0]), L = [], h = pkHealthLost();
+  try { if (h.length) L.push({ what: 'the products of Listing Health', why: pkUnreadWhy(H_UNREAD[h[0]]) }); } catch (e) { /* not on this page */ }
+  try { if (!healthOnly && Object.keys(BSR_UNREAD).length) L.push({ what: 'the BSR snapshot', why: why(BSR_UNREAD) }); } catch (e) { /* the same */ }
+  return L.filter(x => x.why);
+}
+function pkReadAgain() {
+  try { if (pkHealthLost().length) H_LOADED = false; if (Object.keys(BSR_UNREAD).length) BSR_LOADED = false; } catch (e) { /* not on this page */ }
+  try { if (!HEALTH.SP && !HEALTH.CPC) H_LOADED = false; } catch (e) { /* not on this page */ }
+  try { if (!Object.keys(PNAME.SP || {}).length && !Object.keys(PNAME.CPC || {}).length) PNAME_LOADED = false; } catch (e) { /* the same */ }
+  try { if (!(BSR_WEEKS.SP || []).length && !(BSR_WEEKS.CPC || []).length) BSR_LOADED = false; } catch (e) { /* the same */ }
+}
+
 /* ---------- the product ---------- */
 // The picture: the one given, else Image Manager's snapshot (Product Performance loads it), else a lettered tile.
 function pkImg(asin) {
@@ -1835,6 +1894,8 @@ function pkClick(e) {
     return;
   }
   if (t.closest('[data-pkclose]') || t.closest('#pkDrClose')) { pkDrawerClose(); return; }
+  const again = t.closest('[data-pkretry]');
+  if (again) { pkTryAgain(again.dataset.pkretry, again); return; }
   if (t.closest('[data-pktoastx]')) { $('pkToast').classList.add('hide'); return; }
   const go = t.closest('[data-pkgo]');
   if (go) {

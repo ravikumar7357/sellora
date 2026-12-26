@@ -107,7 +107,7 @@ const WORDS = [
   ["the no-target sentence (search-terms.js STA_NOTGT)", "const STA_NOTGT = 'Has orders · not judged (no target)'"],
   ['the no-target hold (search-terms.js r.hold)', "r.hold = 'No target ACoS: profit not judged'"],
   ['the banner\'s count, in term rows', 'term row${unjudged[b] === 1 ? \'\' : \'s\'} not judged: no target.'],
-  ["the Overview's nightly lines (placement.js tNightlyWords)", "${behind ? 'Brought in' : 'Up to date —'} nightly run of"], ['', "Nothing new from last night's run"],
+  ["the Overview's nightly lines (placement.js tNightlyWords)", "${behind || miss ? 'Brought in' : 'Up to date —'} nightly run of"], ['', "Nothing new from last night's run"],
   ['…and their error look (account-trends.js tMsg)', "m.className = bad ? 'err' : 'muted'"],
   ['"may be stuck"', 'the nightly job may be stuck'], ['the greyed chips\' words', "'coming soon'"], ['', "'no figures yet'"],
   ["the test site's note (Inventory Guard)", 'This is the test site'],

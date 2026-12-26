@@ -136,6 +136,9 @@ async function wChunks(n) {
 // and sessions too, and a save over it lost them for good. No store yet (the database says so) is not a failure: the first one can be saved.
 let W_READING = null;
 let W_UNREAD = '';           // what the page says while the store could not be read, else ''
+let W_UNREAD_WHY = '';       // …and why, in words (Product Performance and Inventory Guard, beside "Try again")
+let W_NIGHT_BAD = [];        // what last night's run left unread: [{ what, why }] (core/page-kit.js pkUnread)
+const wNightMiss = (what, e) => { const why = adsKit(() => pkUnreadWhy(e)); if (why && String((e && e.message) || '') !== 'already merged') W_NIGHT_BAD.push({ what, why }); };
 function loadWeekly() {
   if (!W_READING) W_READING = loadWeekly_().finally(() => { W_READING = null; });
   return W_READING;
@@ -172,6 +175,7 @@ async function loadWeekly_() {
   } catch (e) {
     // (an account that may not read it is told nothing, as before)
     if (!e || e.code !== 'permission-denied') W_UNREAD = 'The saved weekly figures did not load, so older ad spend and sessions are missing here. Nothing was saved over them. Reload the page to try again.';
+    W_UNREAD_WHY = W_UNREAD && typeof pkUnreadWhy === 'function' ? pkUnreadWhy(e) : '';
   }
   return loadWeeklyLog();
 }
@@ -280,6 +284,7 @@ async function wNightly() {
   const brands = adBrands();
   let changed = false, at = '', adAt = '';
   const seen = WEEKLY.nAt || (WEEKLY.nAt = {});
+  W_NIGHT_BAD = [];
   /**
    * Fold each cache in ONCE, keyed on the stamp the nightly run wrote on it.
    *
@@ -339,7 +344,7 @@ async function wNightly() {
         });
       });
     });
-  } catch (e) { /* nothing cached yet — the stored snapshot stays on screen */ }
+  } catch (e) { wNightMiss('the sales', e); /* nothing cached yet — the stored snapshot stays on screen */ }
 
   // --- ad spend, ad sales, clicks and ad orders, per ASIN per week ---
   // Impressions are deliberately not carried: this grid has never stored them per ASIN, and the
@@ -378,7 +383,7 @@ async function wNightly() {
         });
       });
     });
-  } catch (e) { /* the ads phase may not have finished — last night's window stays */ }
+  } catch (e) { wNightMiss('the ad figures', e); /* the ads phase may not have finished — last night's window stays */ }
 
   // --- sessions and page views ---
   // A week the nightly run has collected is also marked done, so a later Refresh does not spend
@@ -407,7 +412,7 @@ async function wNightly() {
         });
       });
     });
-  } catch (e) { /* the sessions phase is the slowest — it may simply not have got there yet */ }
+  } catch (e) { wNightMiss('the sessions', e); /* the sessions phase is the slowest — it may simply not have got there yet */ }
 
   // --- the per-day store, for ranges that are not whole weeks ---
   // Read into memory and never saved, so a failure here costs nothing but the daily range: the
@@ -429,7 +434,7 @@ async function wNightly() {
         c.rev = Math.round((v[1] || 0) * 100) / 100;
       });
     }));
-  } catch (e) { WDAY = { rows: {}, from: '', at: '' }; }
+  } catch (e) { wNightMiss('the sales', e); WDAY = { rows: {}, from: '', at: '' }; }
   try {
     const r = await baCall({ cache: 'adsAsinDay' });
     const d = (r.data && r.data.d) || {};
@@ -442,7 +447,7 @@ async function wNightly() {
         c.adSales = Math.round((v[4] || 0) * 100) / 100;
       });
     }));
-  } catch (e) { /* sales-only daily ranges still work; the ad columns just show a dash */ }
+  } catch (e) { wNightMiss('the ad figures', e); /* sales-only daily ranges still work; the ad columns just show a dash */ }
 
   // --- save ---
   if (changed) {

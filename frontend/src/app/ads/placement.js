@@ -80,11 +80,13 @@ async function ensurePlc() {
   if (typeof staRangeAdopt === 'function') staRangeAdopt();
   if (!PLC.loaded || !(ST.loaded && ST.extra && ST.plcIn)) {
     plcMsg('Loading the placements, Amazon\'s record of your campaigns and the review list…');
+    // (26 Dec 2026: a read that fails is no longer "not collected yet". Its reason is said, and it is asked for again at the next opening, or by "Try again".)
     const one = PLC.loaded ? Promise.resolve() : baCall({ cache: 'placement' }).then(r => {
-      PLC = { at: (r.data && r.data.at) || '', d: (r.data && r.data.d) || {}, loaded: true, err: '' };
+      PLC = { at: (r.data && r.data.at) || '', d: (r.data && r.data.d) || {}, loaded: true, err: '', fail: '' };
     }).catch(e => {
-      PLC.loaded = true;
-      PLC.err = 'The nightly run has not collected placement data yet — it asks Amazon overnight and picks the report up on a later wake-up.';
+      PLC.fail = adsKit(() => pkUnreadWhy(e)) || '';
+      PLC.loaded = !PLC.fail;
+      PLC.err = PLC.fail ? '' : 'The nightly run has not collected placement data yet — it asks Amazon overnight and picks the report up on a later wake-up.';
     });
     const load = staLoad().catch(() => { /* the decisions say what is missing */ });
     if (!staHave()) staLoadScreen('plc');
@@ -164,7 +166,8 @@ function renderPlc() {
   // --- nothing collected yet ---
   if (!Object.keys(PLC.d).length) {
     $('plcKpis').innerHTML = '';
-    $('plcChart').innerHTML = `<div class="muted" style="padding:14px 0">${esc(PLC.err || 'No placement data for these brands yet.')}</div>`;
+    $('plcChart').innerHTML = PLC.fail ? adsKit(() => pkError({ title: 'Could not load the spend by placement', why: PLC.fail + '.', retry: pkRetry('plc', ensurePlc) }))
+      : `<div class="muted" style="padding:14px 0">${esc(PLC.err || 'No placement data for these brands yet.')}</div>`;
     $('plcTable').innerHTML = '';
     $('plcWorst').innerHTML = '';
     return;
@@ -433,6 +436,8 @@ async function ensureTrends() {
   // Fold in last night's run before anything else, so the tab is current on arrival rather than one
   // click later. Throttled: flicking between tabs must not re-read the sheets every time.
   if (!T_BUSY && (Date.now() - T_NIGHT_RUN > 600000 || tPtDay(T_NIGHT_RUN) !== today)) await tNightlyShow();
+  // (another page ran it a moment ago, or read the stored figures: what was missing then is said here too)
+  else if (!T_BUSY && tLost() && $('tMsg').className !== 'err') tMsg(tNightlyWords(''), true, true);
   if (T_WAIT) {                    // a run made by another page a moment ago, or a Refresh under way: nothing more to wait for
     tWaitEnd();
     renderTrends();
@@ -462,27 +467,35 @@ async function tNightlyShow() {
   let res;
   try {
     res = await Promise.race([run.then(v => ({ v })), new Promise(r => setTimeout(() => r({ late: true }), T_NIGHT_WAIT))]);
-  } catch (e) { res = { err: String((e && e.message) || e) }; }
+  } catch (e) { res = { err: readErrWhy(e) }; }
   tWaitEnd();                      // whatever came of it: from here the page shows what it has, and says what is missing
-  const stored = TREND.at ? ` Showing what was stored (sales as at ${TREND.at}).` : ' Showing what was stored.';
+  const stored = tStoredTxt();
   if (res.late) {
-    tMsg(`Last night's figures are taking over ${Math.round(T_NIGHT_WAIT / 1000)} seconds to come back from the backend.${stored} They are folded in if they arrive.`, true);
+    tMsg(`Last night's figures are taking over ${Math.round(T_NIGHT_WAIT / 1000)} seconds to come back from the backend.${stored} They are folded in if they arrive.`, true, true);
     renderTrends();
-    run.then(v => { if (!$('paneTrends').classList.contains('hide')) { renderTrends(); tMsg(tNightlyWords(v)); } }, e => tMsg('Last night\'s figures could not be brought in: ' + String((e && e.message) || e) + '.' + stored, true));
+    run.then(v => { if (!$('paneTrends').classList.contains('hide')) { renderTrends(); tMsg(tNightlyWords(v), tLost(), tLost()); } }, e => tMsg('Last night\'s figures could not be brought in: ' + readErrWhy(e) + '.' + stored, true, true));
     return;
   }
   try { renderTrends(); } catch (e) { res = { err: 'the page could not be drawn again: ' + String((e && e.message) || e) }; }
-  if (res.err) tMsg(`Last night's figures could not be brought in: ${res.err}.${stored}`, true);
-  else tMsg(tNightlyWords(res.v), T_NIGHT_ERR.length > 0);
+  if (res.err) tMsg(`Last night's figures could not be brought in: ${res.err}.${stored}`, true, true);
+  else tMsg(tNightlyWords(res.v), tLost(), tLost());
 }
+// What the page shows meanwhile. (26 Dec 2026: it said "Showing what was stored" also with nothing stored, or when that could not be read)
+function tStoredTxt() {
+  return TREND.at ? ` Showing what was stored (sales as at ${TREND.at}).` : tHave() ? ' Showing what was stored.'
+    : T_STORE_ERR ? ` The figures stored before could not be read: ${T_STORE_ERR}.` : ' There is nothing stored to show meanwhile.';
+}
+// Something the page needs could not be read: last night's run, or the figures stored before it.
+const tLost = () => T_NIGHT_ERR.length > 0 || !!T_STORE_ERR;
 // The message after a run: what it brought, and what could not be read.
 function tNightlyWords(from) {
   const amz = T_MATCH.biz || T_MATCH.ads;
-  const miss = T_NIGHT_ERR.length ? ` Could not be read: ${T_NIGHT_ERR.join('; ')}.` : '';
+  const lost = T_STORE_ERR ? [{ what: 'the figures stored before', why: T_STORE_ERR }] : [];
+  const miss = tLost() ? ' ' + (adsKit(() => pkUnread(lost.concat(T_NIGHT_BAD))) || `Could not be read: ${T_NIGHT_ERR.join('; ')}.`) : '';
   const behind = tBehind();
-  return (from ? `${behind ? 'Brought in' : 'Up to date —'} nightly run of ${from}.`
+  return (from ? `${behind || miss ? 'Brought in' : 'Up to date —'} nightly run of ${from}.`
     + (amz ? ` Sales and ads are Amazon's own totals (as at ${amz.at || '?'}) wherever Amazon has published them.` : '')
-    : `Nothing new from last night's run — showing what was stored${TREND.at ? ` (sales as at ${TREND.at})` : ''}.`)
+    : miss ? (lost.length && !tHave() ? '' : tStoredTxt().trim()) : `Nothing new from last night's run — showing what was stored${TREND.at ? ` (sales as at ${TREND.at})` : ''}.`)
     + (behind ? ` Sales data ends ${tDayTxt(behind)} — the nightly job may be stuck.` : '') + miss;
 }
 

@@ -47,13 +47,24 @@ const tSliceKey = (brand, s, e) => `${brand}|${s}|${e}`;
 let T_GRAN = 'week', T_BUSY = false, T_STOP = false;
 
 // Write the Ad Console's message line; bad = true shows it in red (class err), otherwise muted.
-function tMsg(t, bad) {
+// again: something could not be read, so "Try again" stands after the words.
+function tMsg(t, bad, again) {
   const m = $('tMsg');
   m.textContent = t || '';
   m.className = bad ? 'err' : 'muted';
+  if (again) adsKit(() => m.insertAdjacentHTML('beforeend', ' ' + pkRetryBtn('trends', tAgain)));
+}
+// "Try again" on the Overview: the stored figures when they could not be read, then last night's, without the wait of ten minutes between two reads.
+async function tAgain() {
+  if (T_BUSY) return;
+  if (T_STORE_ERR) await loadTrends();
+  if (STS.where === 'local') await staSetFresh().catch(() => { /* the line about the targets says so */ });      // the brands' targets, when they were lost with the rest
+  adsKit(() => ADSX.again());
+  await tNightlyShow();
 }
 
 // Read the cached snapshot from Firestore audit/trends into TREND; nothing stored leaves TREND as it is.
+let T_STORE_ERR = '';           // why the stored figures could not be read, in words, else ''
 async function loadTrends() {
   try {
     const s = await getDoc(doc(db, 'audit', 'trends'));
@@ -68,7 +79,8 @@ async function loadTrends() {
         pending: d.pending || [],
         adDone: d.adDone || {} };
     }
-  } catch (e) { /* nothing stored yet, or no read access */ }
+    T_STORE_ERR = '';
+  } catch (e) { T_STORE_ERR = typeof pkUnreadWhy === 'function' ? pkUnreadWhy(e) : ''; }     // ('' for a person who may not read it: nothing is said, as before)
 }
 // Write the whole of TREND to Firestore audit/trends, stamped with who saved it and when.
 async function saveTrends() {
@@ -121,6 +133,7 @@ function tCopyLoad() {
     if (!c || !tFresh(c)) return false;
     TREND = { d: { SP: c.d.SP || {}, CPC: c.d.CPC || {} }, at: c.at, adAt: c.adAt || '', adFrom: c.adFrom || '', adTo: c.adTo,
       pending: c.pending || [], adDone: c.adDone || {} };
+    T_STORE_ERR = '';              // (this copy was made with the stored figures in it)
     T_COPY = true;
     return true;
   } catch (e) { return false; }
@@ -194,10 +207,13 @@ function tMatchBizDays(b) {
   return out;
 }
 // Read matchBiz and matchAds from the backend. Either may be missing (AmazonMatch not installed, or still filling).
+// → what could not be read: [error]. (Not written yet is none: the snapshot stays as it is.)
 async function tMatchLoad() {
   T_MATCH_AT = Date.now();
-  const read = (name, put) => baCall({ cache: name }).then(r => { if (r && r.data && r.data.d) put(r.data); }, () => { /* not there yet — the snapshot stays as it is */ });
+  const bad = [];
+  const read = (name, put) => baCall({ cache: name }).then(r => { if (r && r.data && r.data.d) put(r.data); }, e => { if (!/nothing cached/i.test(String((e && e.message) || e))) bad.push(e); });
   await Promise.all([read('matchBiz', d => { T_MATCH.biz = d; }), read('matchAds', d => { T_MATCH.ads = d; })]);   // at the same time
+  return bad;
 }
 // LABELS SAY WHAT THEY COUNT (16 Nov 2026). The Ad Console's ad figures are Sponsored Products, Brands and Display added
 // up wherever matchAds holds the day, and Sponsored Products alone where it does not (before matchAds, or before the
@@ -264,8 +280,8 @@ function tMatchApply() {
  * against Amazon-only ad spend and quietly bend TACOS, ACOS and organic share.
  */
 let T_NIGHT_RUN = 0;                            // when this last ran in this session
-// What could not be read on the last run, in plain words ('daily sales: …'); the message line says it (ensureTrends).
-let T_NIGHT_ERR = [];
+// What could not be read on the last run, in plain words ('daily sales: …'), and the same as [{ what, why }] for the message line (tNightlyWords).
+let T_NIGHT_ERR = [], T_NIGHT_BAD = [];
 // The run under way, so a second opening of the tab joins it instead of starting another.
 let T_NIGHT_P = null;
 /* ONE MERGE, NOTHING AWAITED IN IT (30 Nov audit: the Overview's top cards read $3,629,940 / $668,906 / 31.7% while its bar
@@ -286,12 +302,12 @@ async function tNightly_() {
   const brands = tBrands();
   const today = sdToday();                      // the marketplace's day, never the viewer's
   let changed = false, stamp = '';
-  const errs = [];
+  const errs = [], unread = [];
   // A cache the backend has not written yet is not an error ("nothing cached"): what is on screen stays.
   const get = async (p, what) => {
     try { return await baCall(p); } catch (e) {
       const m = String((e && e.message) || e);
-      if (!/nothing cached/i.test(m)) errs.push(`${what}: ${m}`);
+      if (!/nothing cached/i.test(m)) { errs.push(`${what}: ${m}`); unread.push({ what: what.replace(/^(?!the )/, 'the '), why: readErrWhy(e) }); }
       return null;
     }
   };
@@ -300,7 +316,7 @@ async function tNightly_() {
     get({ cache: 'daily' }, 'daily sales'), get({ cache: 'ads' }, 'ad figures'), get({ daily: 'recent', days: 5 }, 'the last five days'),
     // the live ad figures every Advertising page shares (ads/ads-numbers.js adsLiveLoad: one read, at most every 10 minutes)
     typeof adsLiveLoad === 'function' ? adsLiveLoad().catch(() => null) : null,
-    tMatchLoad().catch(e => { errs.push('Amazon\'s own totals: ' + String((e && e.message) || e)); })]);
+    tMatchLoad().catch(e => [e]).then(bad => { if (bad.length) { errs.push('Amazon\'s own totals: ' + String((bad[0] && bad[0].message) || bad[0])); unread.push({ what: 'Amazon\'s own totals', why: readErrWhy(bad[0]) }); } })]);
   // The same two caches are what the "Data as of" bar reads (ads/ads-numbers.js): handed over, not read twice.
   if (rDaily || rAds) adsAsOfTake(rDaily, rAds);
 
@@ -373,6 +389,7 @@ async function tNightly_() {
     if (days.length) tWidenAdWindow(days);
   }
   T_NIGHT_ERR = errs;
+  T_NIGHT_BAD = unread;
 
   // --- save and report ---
   if (changed) {
@@ -381,7 +398,7 @@ async function tNightly_() {
     // read but not write is not an error here — the merge is already on screen either way.
     try { await saveTrends(); } catch (e) { /* read-only account */ }
     // This browser's own copy, only when every source was read: a part merge is never shown first.
-    if (!errs.length && T_MATCH.biz && T_MATCH.ads) tCopySave();
+    if (!errs.length && !T_STORE_ERR && T_MATCH.biz && T_MATCH.ads) tCopySave();
   }
   T_NIGHT_RUN = Date.now();
   return changed ? (stamp || 'last night') : '';

@@ -267,7 +267,7 @@ let H = null;
   await visit('trends', 100);
   await until(`!${loading} && document.getElementById('paneTrends').getClientRects().length > 0 && /\\$/.test(document.getElementById('tBoxes').textContent)`, 20000, 'the page after the failed reads');
   const said = await ev(`document.getElementById('paneTrends').textContent.replace(/\\s+/g, ' ')`);
-  ok('every read failing: the page says so, with the date of what it shows', /could not be brought in|Could not be read|Nothing new from last night/.test(said) && said.includes(OLD_AT.slice(0, 10)), said.slice(0, 500));
+  ok('every read failing: the page says so, with the date of what it shows', /could not be (read|brought in)|Nothing new from last night/.test(said) && said.includes(OLD_AT.slice(0, 10)), said.slice(0, 500));
   MODE.fail = false;
 
   ok('no error in the page', !errs.length, errs.slice(0, 3).join(' | '));

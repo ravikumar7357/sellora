@@ -465,6 +465,13 @@ function plxSpendDiff(P) {
     + (same ? 'Why: two separate Amazon reports, one by campaign placement and one by keyword and target, each totalled by Amazon on its own, so they rarely match to the cent. Sellora shows each as Amazon sent it and moves nothing from one to the other.'
       : 'Why: different days give different totals; each page judges on its own report.') + '</span>';
 }
+// What this page could not read, each with why (core/page-kit.js pkUnread): Placement's own reports, Amazon's record, the nightly totals.
+function plxUnread() {
+  const src = ST.src || {}, of = (n, what) => (src[n] && !src[n].ok && !src[n].off ? { n, what, why: adsKit(() => pkUnreadWhy(src[n].err)) || '' } : null);
+  return [of('plcSettled', 'Amazon\'s 7-day placement reports'), of('plcRecent', 'the last 7 days of placements'), of('adEntities', 'Amazon\'s record of your campaigns'),
+    PLC.fail ? { n: 'placement', what: 'the nightly spend by placement', why: PLC.fail } : null].filter(x => x && x.why);
+}
+const plxNoReport = () => plxUnread().find(x => x.n === 'plcSettled') || null;      // the report every decision is made from
 function plxDataLine(P) {
   const parts = [];
   if (P.settled) parts.push(P.win === '7'
@@ -474,18 +481,20 @@ function plxDataLine(P) {
   if (staFOn()) parts.push('Filters narrow what is shown only: every decision is judged on the whole campaign. Placement figures are per campaign, so they cover every product in it.');
   const dif = plxSpendDiff(P);
   if (dif) parts.push(dif);
-  const src = ST.src || {};
+  const src = ST.src || {}, unread = plxUnread();
   const one = (name, label) => {
     const x = src[name];
     if (!x) return '';
+    if (unread.some(u => u.n === name)) return `<span class="sta-dash">✗ ${label}: could not be read</span>`;     // (its reason is the first line)
     if (x.ok) return `<span class="sta-ok">✓ ${label} ${staEsc(x.at || '')}</span>`;
     if (x.off) return `<span class="sta-dash">${label}: not switched on yet</span>`;
     return `<span class="sta-bad" title="${staEsc(x.err || '')}">✗ ${label}: could not be read</span>`;
   };
   parts.push('Amazon data: ' + [one('plcSettled', '7-day placement reports'), one('adEntities', 'current adjustments'),
     PLC.at ? `<span class="sta-ok">✓ nightly placements ${staEsc(PLC.at)}</span>` : ''].filter(Boolean).join(' · '));
+  if (unread.length && (P.settled || !plxNoReport())) parts.unshift(`<span><span class="sta-bad">${staEsc(pkUnread(unread))}</span> ${pkRetryBtn('plc', ensurePlc)}</span>`);
   const warn = [];
-  if (!P.settled) warn.push('<b>No decisions yet:</b> they need the Ads backend\'s 7-day placement reports, which your Sellora admin switches on. The chart and tables below are from the nightly run.');
+  if (!P.settled && !plxNoReport()) warn.push('<b>No decisions yet:</b> they need the Ads backend\'s 7-day placement reports, which your Sellora admin switches on. The chart and tables below are from the nightly run.');
   if (P.settled && !P.ent) warn.push('Amazon\'s current adjustments are not read yet: decisions show the direction, and cannot go into a bulk file until they are.');
   // No target: the warning at the top of the page says so (staTgtWarn). Not when the lists could not be read: then the line under the filters does.
   const none = staFbLost() ? [] : staNoTgtBrands(P.brands);
@@ -666,11 +675,12 @@ function plxTable(P) {
       <td class="num">${staMoney(r.s)}</td><td class="num">${staInt(r.o)}</td><td class="num">${num(r.acos, staPct)}</td>
       <td class="num">${num(r.cpc, staMoney)}</td><td class="num">${num(r.cvr, staPct)}</td></tr>`).join('');
   }).join('');
-  const empty = !P.settled
+  const lost = !P.settled && !!plxNoReport();
+  const empty = lost ? pkError({ title: 'Could not load the placement decisions', why: pkUnread(plxUnread()), retry: pkRetry('plc', ensurePlc) }) : !P.settled
     ? 'Placement decisions appear here once the Ads backend sends its 7-day placement reports. Until then, the chart and the two tables below show the nightly 30-day figures.'
     : plxNoneHtml(P) ? plxNoneHtml(P)
     : PLX_ACT || $('plxFilter').value || $('plxPlace').value || staFOn() ? 'Nothing matches these filters.' : 'No Sponsored Products placements in this window.';
-  $('plxTable').innerHTML = head + '<tbody>' + (body || `<tr><td colspan="12" class="muted" style="padding:16px 22px">${empty}</td></tr>`) + '</tbody>';
+  $('plxTable').innerHTML = head + '<tbody>' + (body || `<tr${lost ? ' class="pk-lost"' : ''}><td colspan="12" class="muted" style="padding:16px 22px">${empty}</td></tr>`) + '</tbody>';
   $('plxFoot').innerHTML = plxNoteHtml() + (camps.length > PLX.PAGE
     ? `<span>${PLX_PG * PLX.PAGE + 1}–${Math.min(camps.length, (PLX_PG + 1) * PLX.PAGE)} of ${staInt(camps.length)} campaigns</span>
        <span class="sta-pages"><button type="button" class="ghost" data-pg="-1"${PLX_PG ? '' : ' disabled'}>← Previous</button><button type="button" class="ghost" data-pg="1"${PLX_PG < pages - 1 ? '' : ' disabled'}>Next →</button></span>`
