@@ -109,7 +109,7 @@ const push = async (C, act, kw) => { press(C, 'tdyMain', '[data-tdj]', { tdj: ac
     ok('pressed again: not twice', items(st).length === 1);
     await push(D, 'done', 'runner middle');
     const w = strip(D.els.tdyDlg.innerHTML);
-    ok('Done: the window with this one change, ticked, and the day', /^What did you change in Amazon\? runner middle \(phrase\) · Ridhi · SP - Runner - Job 2/.test(w) && /1 of 1 ticked/.test(w) && /Changed on/.test(w) && /Mark 1 as done/.test(w), w);
+    ok('Done: the window with this one change, ticked, and the day', /^What did you change in Amazon\? runner middle \(phrase\) · Ridhi · SP - Runner - Job 2 ✕ Tick only/.test(w) && /1 of 1 ticked/.test(w) && /Changed on/.test(w) && /Mark 1 as done/.test(w), w);
     press(D, 'tdyDlg', '[data-tdymark]'); await settle(200);
     const h = items(st).find(x => x.hand);
     ok('…followed like any change made by hand', h && h.status === 'exported' && h.kw === 'runner middle' && h.tdy === 'lower' && h.trail.map(e => e.act).join() === 'added,by-hand' && /Done by hand/.test(row(D, 'runner middle (phrase)')), [h, strip(row(D, 'runner middle (phrase)'))]);
