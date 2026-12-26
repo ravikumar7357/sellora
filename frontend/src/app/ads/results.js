@@ -15,7 +15,8 @@ if (typeof PK_PAGES !== 'undefined') {
     + `Worked: a lower ACoS without losing sales, or more ad sales without a higher ACoS. Made worse: the other way round. A move counts from ${RSL.MOVE * 100}%, and from more when orders are few, so luck is not read as a result. `
     + `Under ${RSL.CLICKS} clicks before or after, it is not judged. A result comes ${RSL.DAYS + RSL.SETTLE + 1} days after the change, once Amazon has counted the last sales, and does not change after that. Changes made close together in one campaign share one result.`;
 }
-const rslDay = ms => tPtDay(ms);
+const RSL_DF = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' });      // tPtDay's day, its formatter made once: this runs for every change on the page
+const rslDay = ms => (ms > 0 && ms < 8.64e15 ? RSL_DF.format(Number(ms)) : '');
 
 /* ---------- reading ---------- */
 function rslLoad(again) {

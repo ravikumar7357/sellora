@@ -1274,7 +1274,7 @@ function dpXlSpec() {
       ['Target ACoS', L ? L.tgt : null, 'pct'], ['Break-even ACoS', L ? L.be : null, 'pct'], ['Proposed hour changes', P.list.length, 'int'], ['Proposed: down or paused', P.list.length - nUp, 'int'],
       ['Proposed: up', nUp, 'int'], ['Hours of the week changed in the schedule', Object.keys(cells).length, 'int'],
       ['Increase rules (saved)', rules.filter(r => r.v !== 'P' && r.v > 0).length, 'int'], ['Decrease and pause rules (saved)', rules.filter(r => !(r.v !== 'P' && r.v > 0)).length, 'int']],
-    note: (L ? '' : P.why) || '', sheets,
+    note: staBeXl([b], (L ? '' : P.why) || ''), sheets,
   };
 }
 pkExportReg('daypart', dpXlSpec);

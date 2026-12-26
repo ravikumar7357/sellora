@@ -1034,7 +1034,7 @@ function ngXlSpec() {
   const sortK = { term: 'N-gram', n: 'Search terms', c: 'Clicks', sp: 'Ad spend', s: 'Ad sales', o: 'Orders', acos: 'ACoS', cvr: 'CVR', ncp: 'Campaigns', conv: 'Converting terms', nos: 'No-order spend' };
   return { page: 'N-Gram Analysis', brand: f.brand === 'ALL' ? 'All' : staBrandName(f.brand), from: String(x.from || '').slice(0, 10), to: String(x.to || '').slice(0, 10),
     winNote: staWindowTxt(M), sources: staXlStSrc(), filters, totals,
-    note: `Sorted as on screen: ${sortK[NGS.sort.k] || NGS.sort.k}, ${NGS.sort.d > 0 ? 'lowest' : 'highest'} first. One row per pattern; patterns share search terms, so their figures overlap — the boxes count each search term once. N-grams of a single search term are left out, as on screen. In the Classification column, Waste is Burning Money and Winner is Worth Scaling.`,
+    note: staBeXl(brands, `Sorted as on screen: ${sortK[NGS.sort.k] || NGS.sort.k}, ${NGS.sort.d > 0 ? 'lowest' : 'highest'} first. One row per pattern; patterns share search terms, so their figures overlap — the boxes count each search term once. N-grams of a single search term are left out, as on screen. In the Classification column, Waste is Burning Money and Winner is Worth Scaling.`),
     sheets: [pkSheet(`${f.size ? f.size + '-word' : 'All'} patterns`, cols, rows)] };
 }
 

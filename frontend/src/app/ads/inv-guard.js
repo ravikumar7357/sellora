@@ -1397,7 +1397,7 @@ function igXlSpec() {
       ['Next 14 days: products running out', sum(M.forecast.map(d => d.out.length)), 'int'], ['Next 14 days: spend at risk', sum(M.forecast.map(d => d.spend)), 'money'],
       ['Next 14 days: sales at risk', sum(M.forecast.map(d => d.sales)), 'money']]
       .concat(IG_CARDS.filter(([k]) => igCardShown(k)).map(([k, t]) => [`Card · ${t}`, V[k].items.length + V[k].nospend.length + V[k].idle.length, 'int'])),
-    note: L.stockNoAsin.length || L.adNoStock.length ? `Not joined, never guessed: ${L.stockNoAsin.length} stock SKUs with no ASIN in Listing Health or Amazon's stock report${L.stockNoAsin.length ? ` (${L.stockNoAsin.join(', ')})` : ''}; ${L.adNoStock.length} SKUs in ads with no stock record${L.adNoStock.length ? ` (${L.adNoStock.join(', ')})` : ''}.` : '',
+    note: staBeXl(IG.demo ? [] : [b], L.stockNoAsin.length || L.adNoStock.length ? `Not joined, never guessed: ${L.stockNoAsin.length} stock SKUs with no ASIN in Listing Health or Amazon's stock report${L.stockNoAsin.length ? ` (${L.stockNoAsin.join(', ')})` : ''}; ${L.adNoStock.length} SKUs in ads with no stock record${L.adNoStock.length ? ` (${L.adNoStock.join(', ')})` : ''}.` : ''),
     sheets: cardSheets.concat([fc, prods]),
   };
 }

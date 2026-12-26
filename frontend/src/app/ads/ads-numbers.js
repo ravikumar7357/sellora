@@ -34,7 +34,7 @@
  *                                of sales and of ad figures in last night's run, red when either is more than 2 days old.
  *
  * Main functions: staBurnSum, staStake, staSmall, staNumbers, staWindowTxt, adsWinOf, staFb, staTgtOf, staNoTgtBrands,
- * staNoTgtCount, staBeOff, staBeOffHtml, atgOf, atgBand, atgLine, atgRedraw, adsBrandTotals, tSalesEnd, tSalesBehind, adsAsOfPaint, adsAsOfTake, adsAsOfHtml, adsPage, adsPager, adsLeft. */
+ * staNoTgtCount, staBeOff, staBeOffHtml, staBeXl, atgOf, atgBand, atgLine, atgRedraw, adsBrandTotals, tSalesEnd, tSalesBehind, adsAsOfPaint, adsAsOfTake, adsAsOfHtml, adsPage, adsPager, adsLeft. */
 
 /* ---------- a page left ---------- */
 // Was this Advertising page left for another screen? It is empty then, and nothing is drawn on it until it opens again
@@ -155,9 +155,9 @@ function staWindowTxt(M) {
 }
 /* ---------- a money tile's window and scope, and why two figures differ (Stage 4) ---------- */
 // The page kit's pieces (core/page-kit.js, first on the page), the loading screen (ads/ads-loading.js) and the dates in words
-// (ads/ads-dates.js), word to the Today page (ads/today.js) and the new cards (ads/ads-cards.js, small-terms.js, results.js): f() drawn with them, or '' where they are not loaded (a bare test sandbox). Any other error still surfaces.
+// (ads/ads-dates.js), word to the Today page (ads/today.js) and the new cards (ads/ads-cards.js, small-terms.js, results.js, amz-changes.js): f() drawn with them, or '' where they are not loaded (a bare test sandbox). Any other error still surfaces.
 function adsKit(f) {
-  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^(pk|adsLoad|adsWhen|adsDays|adsFinal|adsFresh|tdy|crd|adsRange|adsSaleBar|ovc|acal|smt|rsl)\w* is not defined/.test(e.message)) return ''; throw e; }
+  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^(pk|adsLoad|adsWhen|adsDays|adsFinal|adsFresh|tdy|crd|adsRange|adsSaleBar|ovc|acal|smt|rsl|ach)\w* is not defined/.test(e.message)) return ''; throw e; }
 }
 // The page kit's words for a window (pkWinTxt) as the Advertising pages say them: "settled" is "final figures 14 Oct–12 Nov", and
 // "calendar" goes, "23–29 Nov".
@@ -271,15 +271,18 @@ const staFbTxt = b => { const f = staFb(b); return f ? `${Math.round(f.tgt)}% ta
 /* A BREAK-EVEN NOBODY TYPED IN (25 Dec 2026). The box in Lists & settings may stay empty; the pages then judge by the brand's target + STA_BE_GAP
  * points (staFb), which stands in for the real figure and is not known to be right. So wherever it counts, the page says that it is not set, in
  * orange, and what is used until it is. Only words: the sum is staFb's, as before.
- * staBeOff: these brands' ones with a target and an empty box. staBeOffHtml: the words, '' when every box is filled. */
+ * staBeOff: these brands' ones with a target and an empty box. staBeOffHtml: the words, '' when every box is filled. staBeXl: the same words, each brand
+ * by name, before the note of an Excel file that lists a break-even (its Summary sheet). */
 const staBeOff = brands => (brands || []).filter(b => { const f = staFb(b); return !!f && !f.setBe; });
-function staBeOffHtml(brands) {
+function staBeOffSay(brands, named) {
   const off = staBeOff(brands), be = b => atgR(staFb(b).be) + '%';
-  if (!off.length) return '';
-  const who = off.length < brands.length ? ` for ${off.map(adsBrandName).join(' and ')}` : '';
+  if (!off.length) return null;
+  const who = named || off.length < brands.length ? ` for ${off.map(adsBrandName).join(' and ')}` : '';
   const used = off.every(b => be(b) === be(off[0])) ? be(off[0]) : off.map(b => `${adsBrandName(b)} ${be(b)}`).join(', ');
-  return `<span class="atg-nobe">Break-even not set${who}:</span> target + ${STA_BE_GAP} points (${used}) is used until it is typed in`;
+  return [`Break-even not set${who}:`, `target + ${STA_BE_GAP} points (${used}) is used until it is typed in`];
 }
+const staBeOffHtml = brands => { const x = staBeOffSay(brands); return x ? `<span class="atg-nobe">${x[0]}</span> ${x[1]}` : ''; };
+const staBeXl = (brands, note) => { const x = staBeOffSay(brands, true); return x ? `${x.join(' ')}.${note ? ' ' + note : ''}` : note; };
 // Per brand: the term rows of the window with orders that are not judged for want of a target (r.noTgt). { brand: n }.
 function staNoTgtCount(M) {
   const n = {};

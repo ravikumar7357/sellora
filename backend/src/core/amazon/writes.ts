@@ -12,7 +12,8 @@
  *                         POST /feeds/2021-06-30/documents (createFeedDocument) + /feeds (createFeed) (lfeed:send)
  *   Not SP-API, still a write: the feed upload, a PUT of the feed's JSON to the address Amazon hands out
  *                         (createFeedDocument's `url`) — guardAmazonUpload below (lfeed:send).
- *   Ads writes today:     none — every Ads POST in the code asks for a report or lists (/sp/…/list, /portfolios/list). */
+ *   Ads writes today:     none — every Ads POST in the code asks for a report, lists (/sp/…/list, /portfolios/list) or reads the
+ *                         change history (/history). */
 import { AppError } from '../lib/errors.ts';
 
 /** One listing: /listings/2021-08-01/items/{sellerId}/{sku} (the SKU encoded, as every caller sends it). */
@@ -128,6 +129,9 @@ export const ADS_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegE
   // ListPortfolios: POST /portfolios/list, media type application/vnd.spPortfolio.v3+json — it only lists. Creating or changing
   // a portfolio (POST / PUT /portfolios) stays a write.
   { name: 'listPortfolios', method: 'POST', path: /^\/portfolios\/list(\?|$)/ },
+  // the timer changes (Vishesh, 26 Dec 2026): Amazon's own record of what was changed in the ads. Amazon Ads API "Change history",
+  // POST /history: the POST carries only the question (which campaigns, from when to when). It has no other method and no other path.
+  { name: 'getHistory', method: 'POST', path: /^\/history(\?|$)/ },
 ];
 
 /** The known Ads read this call is, if it is one. */
@@ -158,6 +162,7 @@ const ADS_READ_POSTS: RegExp[] = [
   /^\/(sp|sb|sd)\/[A-Za-z]+\/list(\?|$)/,                            // /sp/campaigns/list … (POST that only lists)
   /^\/(sp|sb|sd)\/[A-Za-z]+\/[A-Za-z]+\/list(\?|$)/,
   /^\/portfolios\/list(\?|$)/,                                      // ListPortfolios (v3): a POST that only lists (UI 5)
+  /^\/history(\?|$)/,                                               // the change history: a POST that only asks (timer changes)
 ];
 
 const pathOnly = (p: string) => { const i = p.indexOf('?'); return i < 0 ? p : p.slice(0, i); };

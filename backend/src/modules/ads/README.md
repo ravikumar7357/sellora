@@ -92,6 +92,7 @@ Apps Script runs five timers for the ads screens. They come here in four parts: 
 | `dec` (AdsDecide.gs `decStart` + `decTick`) | every 10 minutes; a pass a day at the first tick at or after 15:00 India time, or after `--reset` | per brand three SUMMARY reports — search terms (`spSearchTerm`), targets (`spTargeting`), placements (`spCampaigns` by placement) — for two windows: settled (37 to 8 days ago) and recent (the last 7 days) | caches `stSettled`, `stRecent`, `tgtSettled`, `tgtRecent`, `plcSettled`, `plcRecent` (the Ads store, one brand replaced per report); state `DEC_STATE` | SHADOW |
 | `windows` (new, 22 Dec 2026: no Apps Script twin) | every 10 minutes; a pass a day at the first tick at or after 17:00 India time, or after `--reset` | dec's three SUMMARY reports per brand, for the last 14 days and for the last 60 (two parts of 30 days), both ending yesterday (Pacific): 18 reports, at most 6 asked a tick | caches `stD14`, `stD60`, `tgtD14`, `tgtD60`, `plcD14`, `plcD60` (the main store, one brand replaced at a time); state `WINDOWS_STATE` | NEW: LIVE only when its six names are in `MIRROR_SKIP`; no parity (`docs/fill-listing.md`) |
 | `budgets` (new, 23 Dec 2026: no Apps Script twin) | every 10 minutes; a pass a day at the first tick at or after 18:00 India time, or after `--reset` | per brand ONE DAILY report, `spCampaigns` by campaign, with the campaign's daily budget, spend, clicks, orders and sales: the last 9 days up to yesterday (Pacific), 31 days the first time or after missed nights; the first evening also the two 31-day reports before that | cache `adBudgets` (the main store, one brand laid over at a time, 62 days kept) and, from the same reports, `adCampDays` (120 days; not in `writes`, as `adPortfolios`); state `BUDGETS_STATE` | NEW: LIVE only when `adBudgets` is in `MIRROR_SKIP`; no parity (`docs/fill-listing.md`) |
+| `changes` (new, 26 Dec 2026: no Apps Script twin) | every 10 minutes; a pass a day at the first tick at or after 20:00 India time, or after `--reset` | Amazon's change history, `POST /history` (read only), ten campaigns a request: 89 days for a campaign it never read, then the days since the last whole pass and two more. The campaigns come from `adEntities` and `adBudgets` | cache `adChanges` (the main store, one brand laid over at a time, a year kept); state `AD_CHANGES_STATE` | NEW: LIVE only when `adChanges` is in `MIRROR_SKIP` (`docs/fill-listing.md`) |
 | `today` (new, 24 Dec 2026: no Apps Script twin, no Amazon call) | a look every 10 minutes; a run when an ad report is newer than its last lists, none was saved in the last 30 minutes and the last lists are 2 hours old, or the page's code is another version, or after `--reset` | what Sellora keeps: ten ad reports, the stock, the listing cache, and the page's own documents (`core/db/page-docs.ts`) | caches `adTodayList`, `adReadyWords` (the main store); state `TODAY_LIST_STATE` | NEW: LIVE only when both names are in `MIRROR_SKIP` |
 | `weeksave` (new, 25 Dec 2026: no Apps Script twin, no Amazon call) | a look every 10 minutes; a run when `weekly`, `adsAsin` or `sessions` is newer than at its last run and none was saved in the last 20 minutes, or after `--reset`; six tries, then the next report | those three reports and the weekly store (`core/db/page-docs.ts`) | the weekly store itself, `audit/weekly` + `weeklyrows/<n>` (`core/db/weekly-save.ts`), only when LIVE; cache `weekSaved` (a few words about it; side run: `side_weekSaved`); state `WEEK_SAVE_STATE` | NEW: LIVE only when `weekSaved` is in `MIRROR_SKIP` |
 
@@ -161,6 +162,7 @@ Nothing here changes Amazon. Every Amazon call is on the read-only list (`core/a
 | Shopify Admin API `GET /orders.json` (Ridhi's store; core's `shopifyGet_`, which can only GET) | the nightly's shop step (11a) | `test/shopify-readonly.test.ts` |
 | Ads `POST /sp/keywords/list`, `/sp/targets/list`, `/sp/negativeKeywords/list`, `/sp/campaignNegativeKeywords/list`, `/sp/negativeTargets/list`, `/sp/campaignNegativeTargets/list`, `/sp/campaigns/list`, `/sp/adGroups/list` (POSTs that only list) | entTick (13d) | `ADS_KNOWN_READS` (`listSponsoredProducts…`; the first six named in 13d) |
 | Ads `POST /reporting/reports` types `spSearchTerm`, `spTargeting`, `spCampaigns` (SUMMARY; placements = `spCampaigns` by `campaignPlacement`), `GET /reporting/reports/{id}` | decTick (13d); winTick (22 Dec 2026, the 14- and 60-day windows); budTick (23 Dec 2026: `spCampaigns` DAILY by campaign, with `campaignBudgetAmount`) | `ADS_KNOWN_READS`, `ADS_REPORT_TYPES_READ` |
+| Ads `POST /history` (the change history: the POST carries only the question) | chTick (26 Dec 2026) | `ADS_KNOWN_READS` (`getHistory`); `test/vishesh-changes.test.ts` |
 
 The report download links (Ads and SP) are Amazon's own storage, fetched plain with none of our headers, as Apps Script does.
 
@@ -408,6 +410,24 @@ only as it is now, so `budgets` writes it down every night. Cache `adBudgets`:
 Read only, two reports a night (six the first evening). No Apps Script function, so no parity. Code: `timers/budgets.ts`; tests:
 `test/vishesh-budgets.test.ts`, and the page's side in `frontend/tests/sellora-budgets-test.js`. Switching it on:
 `docs/fill-listing.md`.
+
+### NEW (26 Dec 2026): what was changed at Amazon, every night: the timer `changes`
+PPC History held only what was done from Sellora. `changes` reads Amazon's own record of changes, so that what was done in Amazon's screens is there too.
+Cache `adChanges`: `{ v, at, err, d: { SP: { at, till, low, cp: { campaignId: name }, ag: { adGroupId: name }, gone, due, e: [row, …] }, CPC } }`; what a row holds: the head of
+`timers/changes.ts`.
+- **Asked by campaign, ten at a time**, with Sellora's own campaign numbers. Asked for a whole brand, Amazon answers with another kind of number, which no list
+  of Sellora's has. Sponsored Products only: `adEntities` holds no Sponsored Brands campaign.
+- **The right to view campaigns is enough.** A login that may not read it (401, 403) is asked once a night and said (`REFUSED`); the other brand goes on.
+- **Nothing twice, nothing missed**: a pass that did not finish leaves `till` where it was, so the next one reads from there; days read again are replaced.
+- **An answer cut off** ("slow down", no time left, an error on its third page) is kept as far as it came, and the next question starts there: a long first night gets
+  further with every tick. After a "slow down" the other brand is asked first.
+- **One campaign never holds up the others**: a request that fails is asked again in halves until the campaign that fails is alone. After three tries it waits for the
+  next night (`due`: up to when it was read), and the brand goes on. Three of those before anything was read, and the brand is given up for the night (`stale`, the
+  reason in `err`).
+- Left out: what nobody did (a budget that ran out and came back, budget rules) and what a new thing starts with. Things added together in one ad group are one row.
+- **The two records on the page**: `ACH_WANT` in `frontend/src/app/ads/amz-changes-calc.js` says, for each kind of item of `adsActions`, what it looks like in Amazon's
+  record. That is how a change sent from Sellora, or ticked as done, shows once. **A new kind of item needs a line there.**
+Tests: `test/vishesh-changes.test.ts` (with a stand-in for Amazon, through to the page's own file), `frontend/tests/amz-changes-test.js` (the page). Switching it on: `docs/fill-listing.md`.
 
 ### NEW (24 Dec 2026): Today's list and the Campaign builder's ready words, every night: the timer `today`
 Both pages worked their lists out in the browser each time they were opened. `today` makes them once the night's reports are in, so they
