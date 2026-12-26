@@ -155,9 +155,9 @@ function staWindowTxt(M) {
 }
 /* ---------- a money tile's window and scope, and why two figures differ (Stage 4) ---------- */
 // The page kit's pieces (core/page-kit.js, first on the page), the loading screen (ads/ads-loading.js) and the dates in words
-// (ads/ads-dates.js), word to the Today page (ads/today.js) and the new cards (ads/ads-cards.js, small-terms.js, results.js): f() drawn with them, or '' where they are not loaded (a bare test sandbox). Any other error still surfaces.
+// (ads/ads-dates.js), word to the Today page (ads/today.js) and the new cards (ads/ads-cards.js, small-terms.js, results.js, amz-changes.js): f() drawn with them, or '' where they are not loaded (a bare test sandbox). Any other error still surfaces.
 function adsKit(f) {
-  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^(pk|adsLoad|adsWhen|adsDays|adsFinal|adsFresh|tdy|crd|adsRange|adsSaleBar|ovc|acal|smt|rsl)\w* is not defined/.test(e.message)) return ''; throw e; }
+  try { return f(); } catch (e) { if (e && e.name === 'ReferenceError' && /^(pk|adsLoad|adsWhen|adsDays|adsFinal|adsFresh|tdy|crd|adsRange|adsSaleBar|ovc|acal|smt|rsl|ach)\w* is not defined/.test(e.message)) return ''; throw e; }
 }
 // The page kit's words for a window (pkWinTxt) as the Advertising pages say them: "settled" is "final figures 14 Oct–12 Nov", and
 // "calendar" goes, "23–29 Nov".

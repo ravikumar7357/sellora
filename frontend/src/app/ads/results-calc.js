@@ -98,11 +98,18 @@ function rslAll(items, packs, dayOf) {
     const w = rslWhen(x, dayOf);
     if (!w) return;
     ws.push([x, w]);
-    w.cids.forEach(c => { const k = x.brand + ':' + c; (at.get(k) || at.set(k, []).get(k)).push([x.id, w.to]); });
+    new Set(w.cids).forEach(c => { const k = x.brand + ':' + c; (at.get(k) || at.set(k, []).get(k)).push([x.id, w.to]); });
   });
+  // (one campaign: counted in its sorted days; with Amazon's own record on the page a campaign can hold thousands of changes)
+  const sorted = new Map(), first = (l, d) => { let a = 0, z = l.length; while (a < z) { const m = (a + z) >> 1; if (l[m] < d) a = m + 1; else z = m; } return a; };
   ws.forEach(([x, w]) => {
-    const r = rslOf(w, (packs || {})[x.brand]), near = new Set();
-    w.cids.forEach(c => at.get(x.brand + ':' + c).forEach(([id, d]) => { if (id !== x.id && d >= r.days.b[0] && d <= r.days.a[1]) near.add(id); }));
+    const r = rslOf(w, (packs || {})[x.brand]), [a, z] = [r.days.b[0], r.days.a[1]], near = new Set();
+    if (w.cids.length === 1) {
+      const k = x.brand + ':' + w.cids[0], l = sorted.get(k) || sorted.set(k, at.get(k).map(y => y[1]).sort()).get(k);
+      out.set(x.id, Object.assign(r, { n: first(l, z + '~') - first(l, a) - 1, at: w.to }));      // but itself
+      return;
+    }
+    w.cids.forEach(c => at.get(x.brand + ':' + c).forEach(([id, d]) => { if (id !== x.id && d >= a && d <= z) near.add(id); }));
     out.set(x.id, Object.assign(r, { n: near.size, at: w.to }));
   });
   return out;

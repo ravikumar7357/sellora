@@ -294,6 +294,60 @@ To look before switching it on (a side copy only, the page does not change): `su
 **Kill switch:** take `adBudgets` out of `MIRROR_SKIP` and restart as in step 2. The page goes back to the last 7 days' report by
 itself once the last saved night is over two days old, and calls no campaign out of budget then. The nights that are missed cannot be filled in later.
 
+## What was changed at Amazon, every night (from 26 Dec 2026, Vishesh)
+
+PPC History shows every change made from Sellora. Changes made in Amazon's own screens are missing there, and Sellora says so. The timer
+`changes` (`backend/src/modules/ads/timers/changes.ts`) reads Amazon's own record of changes ("Change history", `POST /history`) once a night,
+**read only**, and the page lays it beside Sellora's: bids, budgets, placements, negatives, new keywords and campaigns, what was paused or
+switched on. The first night brings the last 89 days. Old Sellora never had it, so there is nothing to compare it with and nothing for the
+mirror to copy: it can go live on **any day**. **No SQL and no new setting is needed**, and until it is on the page is exactly as it was.
+
+| Cache into `MIRROR_SKIP` | What it holds | When it runs |
+|---|---|---|
+| adChanges | every change Amazon holds for the Sponsored Products campaigns of both brands: when, what, from and to. 89 days at first, then growing to a year (Amazon forgets after 90 days) | a pass a day, from 20:00 India time: about one request for every ten campaigns |
+
+What it cannot tell: **who** made a change (Amazon does not say), and Sponsored Brands and Display (Amazon's record has no Display; Sellora keeps no list of
+the Sponsored Brands campaigns to ask about). A change sent from Sellora, or done by hand and ticked as done, that is also in Amazon's record shows once.
+
+**What the Amazon login needs:** the right to *view* campaigns, in both brands' ad accounts. The right to change them (Editor) is not needed for this. The login is
+the one Sellora already reads the ad reports with; whether it may read this record too is what step 1 shows.
+
+**Switch it on, on the droplet** (any time of day, after the deploy that holds this code):
+
+1. **A look first, always:** `sudo /opt/sellora/sellora adsjobs changes --until-done --reset`. While its name is not in `MIRROR_SKIP` it writes a side
+   copy only (`side_adChanges`), which no page reads, so nothing changes for anybody. Its first line says `SIDE RUN`. It takes a few minutes; with many
+   campaigns it goes on after 10 minutes with a line `tick 2`. **A good answer** ends like this, with your own numbers:
+   ```
+   tick 1: ok · pass of 2026-12-28: done · SP 120 of 120 campaigns read, 800 changes since 2026-09-30 · CPC 90 of 90 campaigns read, 300 changes since 2026-09-30 · ended 2026-12-28 10:34 · wrote side_adChanges
+   The pass is done.
+   ```
+   **A refused one** has these words in it, for one brand or both:
+   ```
+   SP GAVE UP: REFUSED: Amazon does not let this login read the change history (Ads API 401 on /history …)
+   ```
+   Then stop here: whoever manages the users of that brand's ad account gives the login the right to view campaigns, and the same look is run again. Stop as
+   well, and pass on the whole line, when it says `GAVE UP` with other words, or 0 changes for a brand whose bids were changed in the last weeks.
+2. Add the name to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (the first line does nothing when it is there already):
+   ```
+   sudo grep -q '^MIRROR_SKIP=.*adChanges' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,adChanges/' /opt/sellora/.env
+   sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+   ```
+   The second line shows it: **`adChanges` must be at its end**. (Nothing shown: there is no such line in the file, so add one by hand.)
+3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+4. `sudo /opt/sellora/sellora adsjobs status`: `changes` says `LIVE`. Its first pass is at 20:00 that evening; to have it at once:
+   `sudo /opt/sellora/sellora adsjobs changes --until-done --reset`. After that PPC History's title reads "Every change, from Sellora and at Amazon".
+
+**One server at a time:** two servers that both have it on ask Amazon the same questions twice. When Sellora moves to another server, take the name out on the old one first.
+
+**When a night fails**, for a brand or for a campaign, the page keeps what it has and says so in the line above the table; the next night reads what was missed.
+
+**Kill switch:** take the name out again, look, and restart as in step 3:
+```
+sudo sed -i 's/,adChanges//' /opt/sellora/.env
+sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+```
+Nothing is read any more. What was read stays on the page, with the time of the last read beside it.
+
 ## Today's list and the ready words, every night (from 24 Dec 2026, Vishesh)
 
 Advertising's Today page and the Campaign builder work out their lists in the browser, from about 20 reports, each time somebody opens
