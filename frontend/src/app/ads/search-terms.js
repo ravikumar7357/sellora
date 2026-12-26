@@ -4279,7 +4279,7 @@ function staRlRenew(it) {
 async function staRlAdd(items, tail) {
   const added = [], n = items.length;
   let why = '';
-  items.forEach(it => { if (it.status === 'removed') staRlRenew(it); });
+  items.forEach(it => { const own = ST_RL.items.find(x => x.id === it.id) || it; if (it.status === 'removed' || own.status === 'removed') staRlRenew(it); });      // (own: the list may have been read again since)
   for (const it of items) { try { await staRlSave(it); added.push(it); } catch (e) { if (!added.length) throw e; why = saveErrWhy(e); break; } }
   return { added, bad: !!why, msg: why ? `${added.length} of ${n} changes sent to the review list${tail || ''}. The others could not be saved: ${why}.` : `${n} change${n === 1 ? '' : 's'} sent to the review list${tail || ''}.` };
 }
