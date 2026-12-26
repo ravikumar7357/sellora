@@ -272,8 +272,8 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     const NG_SRC = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'app', 'ads', 'ngram.js'), 'utf8');
     const HTML = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'index.html'), 'utf8');
     // 1. ONE TARGET ACoS.
-    ok('1. no hidden default: CP_TARGET_DEFAULT is gone, Campaign × Product has no typed target (stCpTarget opens Lists & settings)', !/const CP_TARGET_DEFAULT|CP_TARGET_DEFAULT[;)]/.test(ST_SRC)
-      && /<button id="stCpTarget"/.test(HTML) && !/localStorage\.(get|set)Item\('stCpTarget'/.test(ST_SRC) && /\$\('stCpTarget'\)\.addEventListener\('click', \(\) => staSetOpen\(/.test(ST_SRC));
+    ok('1. no hidden default: CP_TARGET_DEFAULT is gone, Campaign × Product has no typed target (stCpTarget opens the Targets box)', !/const CP_TARGET_DEFAULT|CP_TARGET_DEFAULT[;)]/.test(ST_SRC)
+      && /<button id="stCpTarget"/.test(HTML) && !/localStorage\.(get|set)Item\('stCpTarget'/.test(ST_SRC) && /\$\('stCpTarget'\)\.addEventListener\('click', \(\) => tgbOpen\(/.test(ST_SRC));
     const T = page({ noTarget: true }), TC = T.C;
     const cpr = o => TC.cpVerdict(Object.assign({ brand: 'SP', st: 'E', stock: 80, cover: 60, c: 120, o: 6, sp: 60, s: 150, be: null, tgt: null }, o));
     ok('1. Campaign × Product with no target: "No target", nothing judged against one', cpr({}).act === 'No target' && cpr({}).v === '' && /^No target ACoS for Ridhi: not judged against a target\./.test(cpr({}).why));
@@ -297,12 +297,12 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     await TC.ensureNgram();
     ok('1. N-Gram with no target: no Winner, no pattern with a target', TC.getNGX().rows.every(x => x.tgt == null && x.base !== 'winner'));
     ok('1. the loss line and the limit of your own brand terms are never a target: N-Gram asks for a term with a target really set (r.tgtSet)', /if \(r\.tgtSet\) held = true;/.test(NG_SRC) && /r\.tgtSet = tgt != null && !brandTerm;/.test(ST_SRC));
-    // The no-target warning: at the top of N-Gram too, and "Set a target ACoS" opens Lists & settings on that brand's target field.
+    // The no-target warning: at the top of N-Gram too, and "Set a target ACoS" opens the Targets box on that brand (26 Dec 2026; ads/targets-box.js, its own test: ads-target-tacos-test.js).
     ok('6. the warning at the top of N-Gram (the same piece), per brand', !T.$('ngTgtWarn').classList.contains('hide') && /data-settgt="SP"/.test(T.$('ngTgtWarn').innerHTML)
       && HTML.indexOf('id="ngTgtWarn"') < HTML.indexOf('id="ngWin"') && HTML.indexOf('id="stTgtWarn"') < HTML.indexOf('id="stWin"'));
     TC.staSetOpen('CPC', 'tgt');
-    ok('6. "Set a target ACoS": Lists & settings opens on that brand, at its target field', !T.$('stSet').classList.contains('hide') && TC.getStsB() === 'CPC'
-      && /if \(focus === 'tgt'\)[\s\S]{0,200}scrollIntoView[\s\S]{0,120}f\.focus\(\)/.test(ST_SRC) && /closest\('\[data-settgt\]'\)[\s\S]{0,120}staSetOpen\(b\.dataset\.settgt, 'tgt'\)/.test(ST_SRC));
+    ok('6. "Set a target ACoS": the Targets box, on that brand; Lists & settings still opens on a brand, at its target field', !T.$('stSet').classList.contains('hide') && TC.getStsB() === 'CPC'
+      && /if \(focus === 'tgt'\)[\s\S]{0,200}scrollIntoView[\s\S]{0,120}f\.focus\(\)/.test(ST_SRC) && /closest\('\[data-settgt\]'\)[\s\S]{0,120}tgbOpen\(b\.dataset\.settgt\)/.test(ST_SRC));
     // 2. COUNTS IN ONE UNIT.
     const P2 = page(), PC = P2.C;
     const L2 = PC.staLists(), B2 = PC.staBurnSum(L2.burn);
@@ -548,14 +548,16 @@ const byGram = (C, b, gram) => C.getNGX().rows.find(g => g.brand === b && g.gram
     const bohoN = Number((/Wait for more clicks \(~(\d+)\)/.exec(nextOf('boho')) || [])[1]);
     ok(`Needs data: "Wait for more clicks (~N)" (boho ~${bohoN})`, /Wait for more clicks \(~\d+\)/.test(nextOf('cotton')) && bohoN >= 4, strip(nextOf('boho')));
     ok('Mixed: "Watch"', /<span class="sta-hold"[^>]*>Watch</.test(nextOf('floral')));
-    // No target: "Set a target ACoS →" opens Lists & settings on that brand.
+    // No target: "Set a target ACoS →" opens the Targets box on that brand.
     const N = page({ noTarget: true });
     N.$('paneNgram').classList.remove('hide');
     await N.C.ensureNgram();
     const nt = N.$('ngTable').innerHTML, ni = nt.indexOf('"linen"'), nrow = nt.slice(ni, nt.indexOf('</tr>', ni));
     ok('no target: "Set a target ACoS →"', /data-ngact="tgt"[^>]*>Set a target ACoS →</.test(nrow), strip(nrow));
+    let opened = '';
+    globalThis.tgbOpen = b => { opened = b; };
     N.$('ngTable').listeners.click.forEach(f => f({ target: { closest: s => (s === 'button[data-ngact]' ? { dataset: { ngact: 'tgt', k: 'w:SP|linen' } } : null) } }));
-    ok('…and it opens Lists & settings', !N.$('stSet').classList.contains('hide'));
+    ok('…and it opens the Targets box on Ridhi', opened === 'SP');
     const csv = C.ngCsvLines(rows, 10);
     ok('CSV: Next step short, Why the classification reason', csv.some(l => l.startsWith('Ridhi,vinyl,') && /,Negate in 2 campaigns,ACoS 156\.7% over break-even/.test(l)), csv.find(l => l.startsWith('Ridhi,vinyl,')));
   }
