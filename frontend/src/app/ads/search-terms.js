@@ -5300,16 +5300,16 @@ async function staDownload() {
  *   A change that is on the list already (the same rows in a file) is moved there, never kept twice: one that waited goes out, one that is out is "downloaded again".
  * Main functions: staFileNow, staFileKeep. */
 let STA_FILING = null;
-/** items: new review items; tag: for the file's name. → what to tell the person. While one file is being saved, a second press for the same changes is that press; one for others waits for it. */
-function staFileNow(items, tag) {
+/** items: new review items; tag: for the file's name; name: what one that is left out is called. → what to tell the person. While one file is being saved, a second press for the same changes is that press; one for others waits for it. */
+function staFileNow(items, tag, name) {
   const same = JSON.stringify(items.map(x => [x.brand, staRlBulk(x)])), was = STA_FILING;
   if (was && was.same === same) return was.run;
   const F = STA_FILING = { same };
-  F.run = (was ? was.run : Promise.resolve()).then(() => staFileMake(items, tag)).catch(e => `Not downloaded: ${saveErrWhy(e).replace(/^not saved: /, '')}.`).finally(() => { if (STA_FILING === F) STA_FILING = null; });
+  F.run = (was ? was.run : Promise.resolve()).then(() => staFileMake(items, tag, name || (x => x.what || x.term || x.cn))).catch(e => `Not downloaded: ${saveErrWhy(e).replace(/^not saved: /, '')}.`).finally(() => { if (STA_FILING === F) STA_FILING = null; });
   return F.run;
 }
-async function staFileMake(items, tag) {
-  const left = [], go = [], name = x => x.what || x.term || x.cn;
+async function staFileMake(items, tag, name) {
+  const left = [], go = [];
   items.forEach(x => { const b = staRlBulk(x); if (b.skip) left.push(`${name(x)}: ${b.skip}`); else go.push({ x, b, no: '' }); });
   if (go.length) {
     if (!ST_RL.where) throw new Error('the review list is still being read — try again in a moment');
