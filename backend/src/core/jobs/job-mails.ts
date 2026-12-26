@@ -37,7 +37,7 @@ const WHAT: Record<string, string> = {
   cacheMirror: 'copies the figures old Sellora makes', erpCopy: 'copies orders, catalog and stock from the ERP', jobRunsTrim: 'clears old lines from the job list',
   lm: 'reads the listings', apm: 'reads the A+ pages', kws: 'looks up keywords', style: 'learns the writing style',
   ent: 'reads the campaigns', match: 'collects the ad totals', matchbiz: 'collects the sales totals', dec: 'collects search terms, targeting and placements',
-  windows: 'collects the 14 and 60 days', budgets: 'saves the campaign budgets', today: 'makes Today\'s list and the ready words', nightly: 'makes the nightly figures',
+  windows: 'collects the 14 and 60 days', budgets: 'saves the campaign budgets', changes: 'reads what was changed at Amazon', today: 'makes Today\'s list and the ready words', nightly: 'makes the nightly figures',
   weeksave: 'saves last night\'s figures before anybody opens a page',
   v2: 'makes the weekly figures', live: 'makes Live vs Last Year', reimbPaid: 'reads the reimbursements', reimbLedger: 'reads the stock ledger', reimbInbound: 'reads the shipments',
   [MAIL_TEST_JOB]: 'a made-up job for this test, no real job failed',

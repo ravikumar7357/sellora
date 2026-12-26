@@ -52,7 +52,7 @@ function adsFinalTxt(from, to) {
 const ADS_USES = {
   trends: ['ads', 'matchBiz', 'matchAds', 'adGroup', 'sessions'], ppcn: ['weekly', 'adsAsin', 'sessions', 'dailyAsin', 'adsAsinDay', 'v2_weekly', 'v2_dailyAsin', 'v2_adsAsin', 'v2_adsAsinDay', 'matchBiz', 'matchAds'],
   today: ['srchTerm', 'targeting', 'adGroup', 'adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'],
-  invguard: ['adGroup', 'adEntities', 'dailyAsin', 'adsAsinDay'], daypart: ['adEntities'], budgets: ['ads', 'matchAds', 'adEntities', 'adBudgets', 'tgtRecent'], ppch: ['adEntities', 'adCampDays'], yoy: [], deals: [],
+  invguard: ['adGroup', 'adEntities', 'dailyAsin', 'adsAsinDay'], daypart: ['adEntities'], budgets: ['ads', 'matchAds', 'adEntities', 'adBudgets', 'tgtRecent'], ppch: ['adEntities', 'adCampDays', 'adChanges'], yoy: [], deals: [],
 };
 const ADS_STA = ['srchTerm', 'targeting', 'adGroup', 'adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent'];
 // (the 14- and 60-day reports count only while one of those windows is picked)
