@@ -506,15 +506,19 @@ function pkAloud(id, words) {
   PK_ALOUD.set(id, words);
   return same || !words ? '' : ' role="alert"';
 }
+// The brands whose Listing Health could not be read, and that no refresh has filled since.
+function pkHealthLost() {
+  try { return Object.keys(H_UNREAD).filter(b => !(HEALTH[b] && HEALTH[b].rows)); } catch (e) { return []; /* not on this page */ }
+}
 // → [{ what, why }] for pkUnread. healthOnly: a page that does not use the BSR snapshot.
 function pkListsBad(healthOnly) {
-  const why = o => pkUnreadWhy(Object.values(o)[0]), L = [];
-  try { if (Object.keys(H_UNREAD).length) L.push({ what: 'the products of Listing Health', why: why(H_UNREAD) }); } catch (e) { /* not on this page */ }
+  const why = o => pkUnreadWhy(Object.values(o)[0]), L = [], h = pkHealthLost();
+  try { if (h.length) L.push({ what: 'the products of Listing Health', why: pkUnreadWhy(H_UNREAD[h[0]]) }); } catch (e) { /* not on this page */ }
   try { if (!healthOnly && Object.keys(BSR_UNREAD).length) L.push({ what: 'the BSR snapshot', why: why(BSR_UNREAD) }); } catch (e) { /* the same */ }
   return L.filter(x => x.why);
 }
 function pkReadAgain() {
-  try { if (Object.keys(H_UNREAD).length) H_LOADED = false; if (Object.keys(BSR_UNREAD).length) BSR_LOADED = false; } catch (e) { /* not on this page */ }
+  try { if (pkHealthLost().length) H_LOADED = false; if (Object.keys(BSR_UNREAD).length) BSR_LOADED = false; } catch (e) { /* not on this page */ }
   try { if (!HEALTH.SP && !HEALTH.CPC) H_LOADED = false; } catch (e) { /* not on this page */ }
   try { if (!Object.keys(PNAME.SP || {}).length && !Object.keys(PNAME.CPC || {}).length) PNAME_LOADED = false; } catch (e) { /* the same */ }
   try { if (!(BSR_WEEKS.SP || []).length && !(BSR_WEEKS.CPC || []).length) BSR_LOADED = false; } catch (e) { /* the same */ }

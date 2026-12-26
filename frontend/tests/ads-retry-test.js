@@ -236,11 +236,13 @@ const down = () => offline();
     await C.again('deals');
     ok('…Try again reads all of it again', C.net.asked.includes('dealrows/1') && !C.els.dMsg.all(), [C.net.asked, C.els.dMsg.all()]);
     // the lists behind its rows
-    C.run(`H_UNREAD.SP = Object.assign(new Error('x'), { code: 'unavailable' }); BSR_UNREAD.SP = H_UNREAD.SP; dSayUnread();`);
+    C.run(`var HWAS = HEALTH.SP; HEALTH.SP = null; H_UNREAD.SP = Object.assign(new Error('x'), { code: 'unavailable' }); BSR_UNREAD.SP = H_UNREAD.SP; dSayUnread();`);
     ok('Listing Health or the BSR snapshot failed: said here too', /^The products of Listing Health and the BSR snapshot could not be read: Sellora could not reach/.test(C.els.dMsg.all()), C.els.dMsg.all());
     C.run('H_LOADED = true; BSR_LOADED = true; pkReadAgain();');
     same('…and both are asked for again', C.run('[H_LOADED, BSR_LOADED].join()'), 'false,false');
-    C.run('delete H_UNREAD.SP; delete BSR_UNREAD.SP; H_LOADED = true; BSR_LOADED = true;');
+    C.run('HEALTH.SP = HWAS; delete BSR_UNREAD.SP; H_LOADED = true; BSR_LOADED = true; pkReadAgain();');
+    ok('…a refresh of Listing Health has filled it since: nothing is said, and it is not read over that', C.run('pkListsBad().length === 0 && H_LOADED === true'));
+    C.run('delete H_UNREAD.SP;');
     C.net.bad = n => (n === 'audit/deals' ? denied() : null);
     C.run('D_ENTRIES = []; DEALS.at = ""; DEALS.recs = [];'); await C.run('ensureDeals()'); await settle(60);
     same('a person who may not read them: nothing is said, as before', C.els.dMsg.all(), '');

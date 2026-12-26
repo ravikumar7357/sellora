@@ -423,7 +423,6 @@ $('hGo').onclick = async () => {
       rows = rows.map(row => ({ ...row, content: prev[row.asin] || null, checked: prevAt[row.asin] || 0,
         aplus: prevAp[row.asin] ? prevAp[row.asin].v : undefined, aplusAt: prevAp[row.asin] ? prevAp[row.asin].at : 0 }));
 
-      delete H_UNREAD[brand];
       HEALTH[brand] = { rows, at: new Date(), contentAt: HEALTH[brand]?.contentAt || null,
         parentNames: pNames,                    // must survive this reassignment
         parentAplus: HEALTH[brand]?.parentAplus || {}, parentAplusAt: HEALTH[brand]?.parentAplusAt || 0,   // and so must the parents' A+
