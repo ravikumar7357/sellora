@@ -83,7 +83,7 @@ let NGS = { size: 1, min: NG.MIN_CLICKS, cls: '', prot: false, sort: { k: 'sp', 
 // The patterns of the model drawn last (rebuilt with the model: a new load, the lists, the review list).
 let NGX = null;
 // The rows of the last draw, every page (the export); the last "Added …" note.
-let NG_LAST = [], NG_NOTE = { t: 0, text: '' };
+let NG_LAST = [], NG_NOTE = { t: 0, text: '', k: '', bad: false };     // (k: the note's number, for its Undo: search-terms.js staAdded)
 
 /* ---------- the patterns, once per model ---------- */
 // Every pattern of every brand in the model, with its figures over the terms not yet negated (plus the tail), what protects
@@ -458,9 +458,9 @@ function ngAfterChange() {
   if ($('paneNgram') && !$('paneNgram').classList.contains('hide')) renderNg();
 }
 // "Added … · Undo" from Search Term Analysis's dialog, when the change was made here.
-function ngAdded(text) {
+function ngAdded(text, k, bad) {
   if (!$('paneNgram') || $('paneNgram').classList.contains('hide')) return;
-  NG_NOTE = { t: Date.now(), text };
+  NG_NOTE = { t: Date.now(), text, k: k || '', bad: !!bad };
   renderNg();
 }
 function renderNg() {
@@ -706,7 +706,7 @@ function ngDraw(rows, f, M, solo) {
 }
 // The footer, with the last "Added …" note for 30 seconds.
 function ngFoot(html) {
-  const note = Date.now() - NG_NOTE.t < 30000 ? `<span class="sta-added">${NG_NOTE.text} <button type="button" class="sta-linkbtn" data-ngundo="1">Undo</button> · <button type="button" class="sta-linkbtn" data-ngrl="1">Open the list</button></span>` : '';
+  const note = Date.now() - NG_NOTE.t < STA_UNDO_MS ? `<span class="${NG_NOTE.bad ? 'sta-bad' : 'sta-added'}">${NG_NOTE.text}${NG_NOTE.k ? ' ' + staUndoBtns(NG_NOTE.k) : ''}</span> ` : '';
   $('ngFoot').innerHTML = note + html;
   $('ngFoot').classList.remove('err');
 }
@@ -1204,8 +1204,6 @@ $('ngTable').addEventListener('change', e => {
   renderNg();
 });
 $('ngFoot').addEventListener('click', e => {
-  if (e.target.closest('[data-ngundo]')) { NG_NOTE = { t: 0, text: '' }; staUndoAdd(); return; }
-  if (e.target.closest('[data-ngrl]')) { staRlOpen('ngram'); return; }
   const b = e.target.closest('[data-pg]');
   if (!b) return;
   NGS.pg = Math.max(0, NGS.pg + (b.dataset.pg === 'next' ? 1 : -1));
@@ -1226,9 +1224,8 @@ $('ngSelAdd').addEventListener('click', async () => {
   STM = null;
   saved();
   const tail = skipped.length ? ` · left out ${skipped.length}: ${staEsc(skipped.slice(0, 4).join(', '))}${skipped.length > 4 ? '…' : ''}` : '';
-  if (added.length) { STA_JUST = { ids: added.map(x => x.id), t: Date.now() }; NG_NOTE = { t: Date.now(), text: `Added ${added.length} change${added.length === 1 ? '' : 's'} to the review list${tail}.` }; }
-  else NG_NOTE = { t: Date.now(), text: `Nothing added${tail}.` };
-  renderNg();
+  if (added.length) ngAdded(`Added ${added.length} change${added.length === 1 ? '' : 's'} to the review list${tail}.`, staAdded(added, { view: 'ngram', say: ngAdded }));
+  else ngAdded(`Nothing added${tail}.`, '', true);
 });
 $('ngSelClear').addEventListener('click', () => { NGS.sel.clear(); renderNg(); });
 $('ngRlBtn').addEventListener('click', () => staRlOpen('ngram'));   // on N-Gram's view; reads the list first when needed

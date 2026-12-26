@@ -304,6 +304,13 @@ let H = null;
   await click('[data-cbdo="review"]');
   await until(`!!document.querySelector('.cb-done')`, 15000, 'sent to review');
   ok('Send to review: said in one line, and no file was made', new RegExp(`^Sent to the review list: ${strong.length} campaigns, ${READY.B0NAPPARNT.length - 1} words\\.$`).test(await txt('.cb-done h3')) && (await ev('window.__files.length')) === 0, await txt('.cb-done h3'));
+  await click('.cb-done [data-undoadd]');      // (its Undo, 26 Dec 2026: off the list, and the build back as it was, to send again)
+  await until(`!document.querySelector('.cb-done') && !!document.querySelector('[data-cbdo="review"]:not([disabled])')`, 15000, 'the build again');
+  eq('Undo: the build is back with the same campaigns, and the launch is off the list', [(await camps()).length, /^Taken back: 1 change\./.test(await txt('#pkToast')), await ev(`[...window.__FB.STORE.entries()].filter(([k]) => /^adsActions\\//.test(k)).map(x => x[1].status)`)], [strong.length, true, ['removed']]);
+  await ev(`(() => { for (const k of [...window.__FB.STORE.keys()]) if (k.startsWith('adsActions/')) window.__FB.STORE.delete(k); return 1; })()`);
+  await Hm(`ST_RL.items = []; ST_RL.stamp++; 1`);
+  await click('[data-cbdo="review"]');
+  await until(`!!document.querySelector('.cb-done')`, 15000, 'sent to review again');
   const docs = () => ev(`JSON.stringify([...window.__FB.STORE.entries()].filter(([k]) => /^adsActions\\//.test(k)).map(x => x[1]))`).then(JSON.parse);
   let A = await docs();
   eq('one item, waiting for a yes', A.map(x => [x.kind, x.status, x.launch.state, x.launch.camps.length]), [['launch', 'review', 'paused', strong.length]]);

@@ -671,10 +671,10 @@ function plxTable(P) {
     : plxNoneHtml(P) ? plxNoneHtml(P)
     : PLX_ACT || $('plxFilter').value || $('plxPlace').value || staFOn() ? 'Nothing matches these filters.' : 'No Sponsored Products placements in this window.';
   $('plxTable').innerHTML = head + '<tbody>' + (body || `<tr><td colspan="12" class="muted" style="padding:16px 22px">${empty}</td></tr>`) + '</tbody>';
-  $('plxFoot').innerHTML = camps.length > PLX.PAGE
+  $('plxFoot').innerHTML = plxNoteHtml() + (camps.length > PLX.PAGE
     ? `<span>${PLX_PG * PLX.PAGE + 1}–${Math.min(camps.length, (PLX_PG + 1) * PLX.PAGE)} of ${staInt(camps.length)} campaigns</span>
        <span class="sta-pages"><button type="button" class="ghost" data-pg="-1"${PLX_PG ? '' : ' disabled'}>← Previous</button><button type="button" class="ghost" data-pg="1"${PLX_PG < pages - 1 ? '' : ' disabled'}>Next →</button></span>`
-    : camps.length ? `<span>${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'}${PLX_ACT ? ' with a matching placement' : ''}</span>` : '';
+    : camps.length ? `<span>${staInt(camps.length)} campaign${camps.length === 1 ? '' : 's'}${PLX_ACT ? ' with a matching placement' : ''}</span>` : '');
   staHeadTips('plxTable');
   // Stage 6: the table's frame; UI 3: its totals row, every campaign after the filters (all pages), ACoS / CPC / CVR from the sums
   if (typeof pkTableKit === 'function') pkTableKit('plxTable', { page: 'plc', fit: true, act: ['Action'], picker: 'plxCols', totals: Object.assign(pkSumFigs(camps), { n: camps.length, what: camps.length === 1 ? 'campaign' : 'campaigns' }) });
@@ -743,7 +743,13 @@ function plxDrOpen(key) {
 }
 // Send rows to the review list. Two changes to the same placement never both wait. btn: the button pressed ("Saving…" until every row has answered);
 // one send at a time: a row's button drawn anew meanwhile (another filter) takes no second press.
-let PLX_BUSY = false;
+// What it did stands under the table for 30 seconds, with its Undo (search-terms.js staAdded), also when the table is drawn again.
+let PLX_BUSY = false, PLX_NOTE = { t: 0, text: '', k: '', bad: false };
+const plxNoteHtml = () => (Date.now() - PLX_NOTE.t < STA_UNDO_MS ? `<span class="plx-note${PLX_NOTE.bad ? ' sta-bad' : ''}">${PLX_NOTE.text}${PLX_NOTE.k ? ' ' + staUndoBtns(PLX_NOTE.k) : ''}</span>` : '');
+function plxSay(text, k, bad) {
+  PLX_NOTE = { t: Date.now(), text, k: k || '', bad: !!bad };
+  renderPlx();
+}
 async function plxSend(rows, btn) {
   if (PLX_BUSY) return;
   PLX_BUSY = true;
@@ -751,17 +757,19 @@ async function plxSend(rows, btn) {
   try { await plxSendRows(rows); } finally { PLX_BUSY = false; saved(); }
 }
 async function plxSendRows(rows) {
-  const open = new Set(ST_RL.items.filter(x => x.kind === 'plc' && STA_OPEN_ST.includes(x.status)).map(x => x.key));
-  let n = 0, skip = 0;
+  const open = new Set(ST_RL.items.filter(x => x.kind === 'plc' && STA_OPEN_ST.includes(x.status)).map(x => x.key)), added = [];
+  let skip = 0;
   const errs = [];
   for (const r of rows) {
     if (!r.can || open.has(r.key)) { skip++; continue; }
-    try { await staRlSave(plxItem(r)); n++; open.add(r.key); } catch (e) { skip++; errs.push(saveErrWhy(e)); }
+    const it = plxItem(r);
+    try { await staRlSave(it); added.push(it); open.add(r.key); } catch (e) { skip++; errs.push(saveErrWhy(e)); }
     PLX_SEL.delete(r.key);
   }
   staRlBadge();
-  renderPlx();
-  $('plxFoot').insertAdjacentHTML('afterbegin', `<span class="plx-note">${n ? `${n} change${n === 1 ? '' : 's'} added to the review list` : 'Nothing added'}${skip - errs.length ? ` · ${skip - errs.length} skipped (already waiting, or no current % from Amazon)` : ''}${errs.length ? ` · ${errs.length} could not be saved: ${staEsc(errs[0])}` : ''}${ST_RL.where === 'local' ? ' · kept in this browser until the shared list is switched on' : ''}.</span>`);
+  const n = added.length;
+  plxSay(`${n ? `${n} change${n === 1 ? '' : 's'} added to the review list` : 'Nothing added'}${skip - errs.length ? ` · ${skip - errs.length} skipped (already waiting, or no current % from Amazon)` : ''}${errs.length ? ` · ${errs.length} could not be saved: ${staEsc(errs[0])}` : ''}${ST_RL.where === 'local' ? ' · kept in this browser until the shared list is switched on' : ''}.`,
+    n ? staAdded(added, { view: 'plc', say: plxSay }) : '', !n);
 }
 const plxRowOf = key => (PLX_LAST ? PLX_LAST.rowsAll : []).find(r => r.key === key);
 

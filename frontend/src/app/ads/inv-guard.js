@@ -433,19 +433,21 @@ function igTicked(k, id) {
 // Send to review: one item per ticked row (the review list and PPC History take them as every other item).
 async function igSend(list) {
   if (IG.demo) return igDemoRefuse('Send to review');
-  let n = 0;
-  for (const o of list) { await staRlSave(igItem(IG.brand, o.r, o.p, o.card, 'review')); n++; }
-  return `${n} change${n === 1 ? '' : 's'} sent to the review list (reason: stock).`;
+  return Object.assign(await staRlAdd(list.map(o => igItem(IG.brand, o.r, o.p, o.card, 'review')), ' (reason: stock)'), { view: 'invguard' });
 }
-// "Send to review" of the bar over every ticked change: "Saving…" on it until they are in, one send at a time; a save that failed is said there too.
-async function igReview(btn) {
+// "Send to review" of the bar over every ticked change: "Saving…" on it until they are in, one send at a time. What it did, with its Undo, is said at the foot of
+// the screen, as for the button of one recommendation; a save that failed is said on the bar.
+async function igReview(btn, list) {
   if (IG.saving) return;
   IG.saving = true;
   const saved = staSaving(btn);
-  try { IG.msg = await igSend(igTicked()); } catch (e) { IG.msg = 'Could not send to review: ' + saveErrWhy(e) + '.'; }
+  let r = '';
+  IG.msg = '';
+  try { r = await igSend(list || igTicked()); } catch (e) { IG.msg = 'Could not send to review: ' + saveErrWhy(e) + '.'; }
   IG.saving = false;
   saved();
   renderInvGuard();
+  if (r) pkSaySent(r, () => { IG_M = null; renderInvGuard(); });
 }
 /**
  * Apply the ticked rows at Amazon through the page kit's shared path (core/page-kit.js pkApplyItems, the Search Term Analysis
@@ -1227,7 +1229,7 @@ function igWire() {
       const list = d.igdo ? igTicked(d.igk, d.igid) : igTicked(d.igk), what = d.igdo || d.igcdo;
       if (!list.length) return;
       if (what === 'apply') igConfirmOpen(list);
-      else { IG.msg = what === 'review' ? await igSend(list) : await igBulk(list); renderInvGuard(); }
+      else if (what === 'review') await igReview(t, list); else { IG.msg = await igBulk(list); renderInvGuard(); }
       return;
     }
     if (d.igmore) { IG.shown[d.igmore] = (IG.shown[d.igmore] || IG_PAGE) + IG_PAGE; renderInvGuard(); return; }
