@@ -20,6 +20,7 @@
 ads/first-screens.js
 ads/cards-calc.js
 ads/hda.js
+ads/targets-box.js
 ads/launch-file.js
 ads/ngram.js
 ads/small-terms.js

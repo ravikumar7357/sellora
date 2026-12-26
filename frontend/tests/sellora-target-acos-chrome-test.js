@@ -27,7 +27,7 @@ let H = null;
   const { ev, Hm, until, click, errs } = H;
   const J = async code => JSON.parse(await Hm(`JSON.stringify(${code})`));
   const opts = () => ev(`[...document.querySelectorAll('#stSetTgt option')].map(o => [o.value, o.textContent, o.selected])`);
-  const boxOpen = () => ev(`!document.getElementById('stSet').classList.contains('hide')`);
+  const boxOpen = () => ev(`!!document.getElementById('tgBox') && !document.getElementById('tgBox').classList.contains('hide')`);
 
   await H.open('ngram');
   console.log('== the choices ==');
@@ -44,15 +44,14 @@ let H = null;
   const before = await J('staNoTgtCount(staModel())');
   ok('term rows with orders not judged before (' + JSON.stringify(before) + ')', before.SP > 0 && before.CPC > 0, JSON.stringify(before));
 
-  // Pick a target for a brand through the box: the line's Set (first brand), then the box's own brand switch (second).
+  // Pick a target for a brand in the Targets box (ads/targets-box.js, 26 Dec 2026: it holds both brands), opened by the line's Set, or by a brand's own.
   const pick = async (b, v) => {
     if (!(await boxOpen())) await click('#paneNgram .sx-tgt button');
-    await until(`!document.getElementById('stSet').classList.contains('hide')`, 5000, 'the box open');
-    if ((await Hm('STS_B')) !== b) { await click(`#stSetSeg [data-b="${b}"]`); await until(`window.__H('STS_B') === ${JSON.stringify(b)}`, 5000, b + ' picked'); }
-    eq(b + ': the target is a choice (a select), on the target', await ev(`(() => { const f = document.getElementById('stSetTgt'); return [f.tagName, document.activeElement === f || ${JSON.stringify(b)} !== 'SP']; })()`), ['SELECT', true]);
-    await ev(`(() => { const f = document.getElementById('stSetTgt'); f.value = ${JSON.stringify(String(v))}; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await click('#stSetOk');
-    await until(`document.getElementById('stSet').classList.contains('hide')`, 8000, 'the box closed after Save');
+    await until(`!!document.getElementById('tgBox') && !document.getElementById('tgBox').classList.contains('hide')`, 5000, 'the box open');
+    eq(b + ': the target is a choice (a select), the keyboard on it', await ev(`(() => { const f = document.getElementById('tgbTgt${b}'); return [f.tagName, document.activeElement === f]; })()`), ['SELECT', true]);
+    await ev(`(() => { const f = document.getElementById('tgbTgt${b}'); f.value = ${JSON.stringify(String(v))}; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await click('#tgbOk');
+    await until(`document.getElementById('tgBox').classList.contains('hide')`, 8000, 'the box closed after Save');
     const saved = await ev(`(window.__FB.STORE.get('adsSettings/${b}') || {}).fallbackTgt`);
     eq(b + ': Save keeps ' + v + ' % as its target', saved, v);
   };
@@ -60,7 +59,7 @@ let H = null;
   console.log('== pick 16 % for Ridhi, 18 % for Cotton Print Club ==');
   await pick('SP', 16);
   await sleep(300);
-  await click('[data-settgt="CPC"]').catch(async () => { await Hm(`staSetOpen('CPC', 'tgt')`); });
+  await click('[data-settgt="CPC"]').catch(async () => { await Hm(`tgbOpen('CPC')`); });
   await pick('CPC', 18);
 
   console.log('== now judged ==');
@@ -70,7 +69,7 @@ let H = null;
   eq('every term row with orders is judged now', await J('staNoTgtCount(staModel())'), { SP: 0, CPC: 0 });
   await until(`!document.querySelector('#paneNgram .sx-tgt:not(.hide)')`, 8000, 'the "Set target ACoS" line gone').then(() => ok('the "Set target ACoS" line is gone', true), e => ok('the "Set target ACoS" line is gone', false, e.message));
 
-  console.log('== the box shows the saved pick ==');
+  console.log('== Lists & settings shows the saved pick ==');
   await Hm(`staSetOpen('SP')`);
   eq('Ridhi: 16 % picked', (await opts()).filter(o => o[2]).map(o => o[0]), ['16']);
   await click('#stSetSeg [data-b="CPC"]');
