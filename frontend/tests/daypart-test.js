@@ -217,16 +217,18 @@ if (require.main === module) (async () => {
     await L.run('staApplyCfg()');
     L.run(`$('paneDaypart').classList.remove('hide'); renderDaypart();`);
     const amz = L.els.dpMain.innerHTML;
-    ok('Apply locked: the button disabled, and every missing step named (Search Term Analysis\'s staApplySteps)', /data-dpamz="1" disabled/.test(amz) && /Apply to Amazon is locked/.test(amz)
-      && /Apply switched on/.test(amz) && !/adsApply/.test(amz) && /Your Apply right \(Access screen\)/.test(amz) && /Amazon lets Sellora edit ads/.test(amz));
+    ok('Apply locked: the shared locked button, why in plain words, and every missing step named (Search Term Analysis\'s staApplySteps)', /class="pk-apply is-locked" data-dpamz="1" disabled>🔒 Apply to Amazon</.test(amz)
+      && /Apply is locked: Sellora can't change ads at Amazon yet\. Set it in Amazon yourself for now/.test(amz)
+      && /Apply switched on/.test(amz) && !/adsApply/.test(amz) && /Your Apply right \(Access screen\)/.test(amz) && /Amazon lets Sellora edit ads/.test(amz) && /The safety checks on the server: 0 of 5 are ready/.test(amz));
     const lr = await L.run(`dpApply(dpRules('SP', dpSched('SP').cells, dpTicked('SP', dpSched('SP')), 'up'), true)`);
     ok('…and dpApply sends nothing', /Apply is not switched on yet/.test(lr.msg) && L.posts.length === 0, lr.msg);
     ok('the steps to set it by hand work with no switch: days, hours (Pacific), %, campaigns', /Sat 01:00 to 03:00|Sat · from 01:00 to 03:00/.test(strip(amz)) || /Days: Sat · from 01:00 to 03:00/.test(amz), strip(amz).slice(strip(amz).indexOf('Set it in Amazon'), strip(amz).indexOf('Set it in Amazon') + 300));
-    // Unlocked: dry run first, then for real.
+    // Unlocked (the safety checks marked built, as only their own changes do): dry run first, then for real.
     const ans = body => ({ ok: true, results: body.calls.map((c, i) => ({ ids: c.ids, ok: true, would: body.dryRun ? 'create 1 rule' : '', amz: body.dryRun ? null : { ruleId: 'R' + (i + 1) } })) });
     const U = app({ cfg: { on: true, dryRun: false, editor: true, route: true }, answer: b => (b.ads === 'undo' ? { ok: true, results: [{ ids: b.calls[0].ids, ok: true }] } : ans(b)) });
     U.run(`DPX.hourly.SP = { key: 'SP', brand: 'SP', uploadedAt: Date.now(), of: 1, trail: [], rows: ${JSON.stringify(sample(() => [5, 2, 4, 1]))} }; DPX.brand = 'SP';
       DPX.sched.SP = { key: 'SP', brand: 'SP', cells: { '5|1': 10, '5|2': 10, '6|1': 10, '6|2': 10, '0|3': -20, '0|4': 'P' }, cids: null, mode: 'review', status: 'saved', trail: [] };`);
+    U.run(`STA_SAFE.forEach(x => { x.ok = true; });`);
     await U.run('staApplyCfg()');
     U.run(`$('paneDaypart').classList.remove('hide'); dpWire(); dpApOpen();`);
     ok('the confirm dialog lists every rule (days, hours, %, campaigns); "Apply for real" waits for the dry run', /Sellora daypart · Ridhi · Sat–Sun 01–03 \+10%/.test(U.els.dpApBody.innerHTML) && /SP - Runner - Broad/.test(U.els.dpApBody.innerHTML)
@@ -255,9 +257,10 @@ if (require.main === module) (async () => {
     U.run('renderDaypart()');
     ok('…and the page says "Waiting for Sellora\'s hourly job (new server)"', /Waiting for Sellora's hourly job \(new server\)/.test(U.els.dpMain.innerHTML));
     // A switch set to dry run only: "Apply for real" stays shut.
-    const Y = app({ cfg: { on: true, dryRun: true }, answer: ans });
+    const Y = app({ cfg: { on: true, dryRun: true, editor: true, route: true }, answer: ans });
     Y.run(`DPX.hourly.SP = { key: 'SP', brand: 'SP', uploadedAt: Date.now(), of: 1, trail: [], rows: ${JSON.stringify(sample(() => [5, 2, 4, 1]))} }; DPX.brand = 'SP';
       DPX.sched.SP = { key: 'SP', brand: 'SP', cells: { '5|1': 10 }, cids: null, mode: 'review', status: 'saved', trail: [] };`);
+    Y.run(`STA_SAFE.forEach(x => { x.ok = true; });`);
     await Y.run('staApplyCfg()');
     Y.run('dpApOpen()');
     await Y.run('dpApRun(true)');

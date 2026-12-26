@@ -299,7 +299,7 @@ if (require.main === module) (async () => {
     ok('…and the menu has its count before the page is ever opened', await (async () => { const N = app({ store }); await N.run('Promise.all([tdySavedLoad(), mkLoad()]).then(tdyBadge)'); return N.badge.n === 9 && N.asked.length === 0; })());
     go();
     await settle(200);
-    ok('…then the live one, buttons on', /^9 things to do/.test(strip(D.els.tdyMain.innerHTML)) && !/ disabled/.test(D.els.tdyMain.innerHTML.replace(/<button[^>]*data-tdychip[^>]*>/g, '')) && !/tdy-wait/.test(D.els.tdyMain.innerHTML));
+    ok('…then the live one, buttons on', /^9 things to do/.test(strip(D.els.tdyMain.innerHTML)) && !/ disabled/.test(D.els.tdyMain.innerHTML.replace(/<button[^>]*(data-tdychip|pk-apply is-locked)[^>]*>/g, '')) && !/tdy-wait/.test(D.els.tdyMain.innerHTML));
     const w = D.writes.filter(x => x === 'history/adstoday').length;
     ok('nothing new in it: not saved again', w === 0, D.writes);
     // an account that may not read the stock never replaces the fuller list

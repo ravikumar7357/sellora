@@ -57,7 +57,7 @@ function lndBlocksHtml(M, L) {
       + (on ? `<ul class="lnd-old">${w.old.map(r => `<li><span>${cbEsc(r.cn || 'Campaign ' + r.cid)}<small>${cbEsc(r.agn || '')}${r.mt ? ' · ' + cbKind(r.mt) : ''}</small></span><em>${cbS(r.o, 'order')} · ${staMoney0(r.sp)}</em></li>`).join('')}</ul>` : '') + '</li>';
   };
   return `<section class="lnd-sec lnd-neg"><h3 class="cb-h">Block in the old campaigns <span class="sta-n">${staInt(L.length)}</span></h3>`
-    + `<p class="cb-dim">These words sell in their new campaign now. Blocked in the old ones, all their clicks go there. The change waits in the review list first.</p><ul class="cb-wl">${L.slice(0, 25).map(row).join('')}</ul>`
+    + `<p class="cb-dim">These words sell in their new campaign now. Blocked in the old ones, all their clicks go there. The change waits in the review list first.</p><div class="lnd-lock">${adsKit(() => pkLockSet('Use Block for now.', ' sm'))}</div><ul class="cb-wl">${L.slice(0, 25).map(row).join('')}</ul>`
     + (L.length > 1 ? `<button type="button" class="ghost" data-lndall="1"${LNDS.busy ? ' disabled' : ''}${LNDS.busy === 'all' ? ' data-saving="1"' : ''}>${LNDS.busy === 'all' ? STA_SAVING : `Block all: ${cbS(n, 'negative')}`}</button>` : '') + '</section>';
 }
 

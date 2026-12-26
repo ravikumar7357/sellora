@@ -203,6 +203,7 @@ if (require.main === module) (async () => {
   console.log('== 4. actions ==');
   const A = app({ cfg: { on: true, dryRun: false, editor: true, route: true }, answer: b => ({ ok: true, results: b.calls.map(c => ({ ids: c.ids, ok: true, would: 'ok' })) }) });
   fixture(A);
+  A.run(`STA_SAFE.forEach(x => { x.ok = true; });`);   // the safety checks marked built, as only their own changes do
   A.run(`IG.brand = 'SP'; IG_M = (() => { PX_MEMO = new Map(); return igModel(igSources(), 'SP'); })();`);
   const list = A.run('igTicked()');
   ok('ticked by default: every row not blocked, protected, flagged or in review', list.length > 5 && list.every(o => !o.r.blocked && o.r.tick));
@@ -226,7 +227,8 @@ if (require.main === module) (async () => {
   fixture(L);
   await L.run('staApplyCfg()');
   L.run(`$('paneInvguard').classList.remove('hide'); IG.loaded = true; renderInvGuard();`);
-  ok('Apply locked: the button disabled, the missing steps shown (never hidden)', /disabled[^>]*title="Locked — waiting for:/.test(L.els.igSel.innerHTML) && /Apply locked: .*the Apply switch/.test(L.els.igSel.innerHTML), strip(L.els.igSel.innerHTML).slice(0, 200));
+  ok('Apply locked: the shared locked button, why, and the missing steps (never hidden)', /<button type="button" class="pk-apply is-locked" data-igact="apply" title="Locked — waiting for:[^"]*" disabled>🔒 Apply to Amazon</.test(L.els.igSel.innerHTML)
+    && /Apply is locked: Sellora can't change ads at Amazon yet\. Use Send to review for now\./.test(L.els.igSel.innerHTML) && /Apply locked: .*the Apply switch/.test(L.els.igSel.innerHTML), strip(L.els.igSel.innerHTML).slice(0, 200));
   ok('…and nothing is sent', /not switched on/.test((await L.run('igApply')(L.run('igTicked()'), true)).msg) && !L.run('posts').length);
   const bulkOf = act => A.run(`igBulkRow(igItem('SP', IG_M.cards.${act === 'create' ? 'ready' : act === 'pause-cp' ? 'camp' : 'oos'}.flatMap(c => c.rows).find(r => r.act === '${act}'), null, 'x'))`);
   ok('bulk file: a campaign row (Campaign · Update · paused)', bulkOf('pause-cp').row.Entity === 'Campaign' && bulkOf('pause-cp').row.State === 'paused');

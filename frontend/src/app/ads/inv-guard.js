@@ -28,8 +28,7 @@
  *   settings   Lists & settings (adsSettings/{brand}, staSet(b).ig, IG_DEF).
  * FRESHNESS: each source's time is in the "data as of" bar; stock older than 24 h, or a source missing, and the cards that need
  * it say so and offer no action. Missing is never zero.
- * NOTHING REACHES AMAZON unless Search Term Analysis's Apply switches allow it (config/adsApply on + the person's adsApply
- * right): the same staApplyCfg / staApplyOn / adsPost, dry run first, every call with expect and undo, every change a review
+ * NOTHING REACHES AMAZON unless the lock on Apply is open (search-terms.js staApplySteps: every step of it): the same staApplyCfg / staApplyOn / adsPost, dry run first, every call with expect and undo, every change a review
  * item (kind 'stock', reason 'stock') with its trail in PPC History. Search Term Analysis's own Apply and Download take these
  * items too (staApiCall / staBulkRow hand kind 'stock' to igApiCall / igBulkRow). Demo data like Dayparting's: made-up stores,
  * nothing saved, sent or applied.
@@ -1079,9 +1078,10 @@ function igActBar() {
   const list = IG.brand === 'ALL' ? [] : igTicked(), el = $('igSel'), left = staApplySteps().filter(s => !s.ok);
   el.classList.toggle('hide', !(IG.touched && list.length) && !IG.msg);
   el.innerHTML = `<span><b>${staInt(list.length)} ticked</b> <small>in what the filters show</small></span>${IG.msg ? `<span class="rbq-why">${staEsc(IG.msg)}</span><button type="button" class="sta-linkbtn" data-igmsgx="1">OK</button>` : ''}`
-    + `<button type="button" data-igact="apply"${list.length && !left.length ? '' : ' disabled'} title="${staEsc(left.length ? 'Locked — waiting for: ' + left.map(s => s.t + ' (' + s.who + ')').join('; ') : 'Dry run first, then for real, with an undo')}">${left.length ? '🔒 ' : ''}Apply…</button>`
+    + (left.length ? adsKit(() => pkLockBtn(`data-igact="apply" title="${staEsc('Locked — waiting for: ' + left.map(s => s.t + ' (' + s.who + ')').join('; '))}"`))
+      : `<button type="button" data-igact="apply"${list.length ? '' : ' disabled'} title="Dry run first, then for real, with an undo">Apply…</button>`)
     + `<button type="button" class="ghost" data-igact="review"${list.length ? '' : ' disabled'}>Send to review</button><button type="button" class="ghost" data-igact="bulk"${list.length ? '' : ' disabled'}>Download bulk file</button>`
-    + (left.length ? `<small class="ig-locked">${adsKit(() => pkLockWhy(left))}<span class="pk-lsteps"> Apply locked: ${left.map(s => staEsc(s.s)).join(', ')}</span></small>` : '');
+    + (left.length ? adsKit(() => pkLockNote(left, undefined, `Apply locked: ${left.map(s => staEsc(s.s)).join(', ')}`)) : '');
 }
 // The confirm dialog: every change listed, the stock's age for any pause, the dry run first.
 function igConfirmOpen(only) {
@@ -1317,7 +1317,7 @@ function igLegendHtml() {
     ['The data — every number from a store another page uses', 'Stock: the Forecast\'s read of the saved stock: fulfillable and inbound per SKU, with its time. FC transfer: Amazon\'s reserved units minus those kept for customer orders, when the stock was read from Amazon\'s FBA inventory; when it is not stored, shown "—", and the cards that need it offer no action. Units, sales, ad spend and ad sales per ASIN: Product Performance\'s own sums (over the nightly per-day caches; 45 days kept). Product ads, their state and 30-day impressions: Search Term Analysis\'s ad-group store (Amazon\'s advertised-product report). Campaigns, bids: the ads entities. Brand 7-day totals: the Overview. Old stock: Inventory Age. Deals: the Deal Calendar. The join SKU ↔ ASIN: Listing Health\'s snapshot, then Amazon\'s own ASIN in the stock report for the SKUs it does not list; rows that do not join are listed, never guessed.'],
     ['The numbers', `Velocity = units in the ${s.win}-day window ÷ its days (Sellora keeps no daily stock history, so days at 0 stock cannot be taken out). Cover = (fulfillable + FC transfer) ÷ velocity; with inbound (shipped + receiving) too. Runs out = today + cover. Spend at risk = the 7-day ad spend ÷ 7 × the days out of stock in the next 7.`],
     ['The cards', `Out of stock & advertised: fulfillable 0, none in FC transfer, a product ad running → pause. In FC transfer: few fulfillable but units in transfer → keep / enable (never paused). Low cover: under ${s.low} days → pause or bids −30% (only where it is the only product); watch under ${s.watch}. Back in stock: Sellora's own stock pauses whose cover is back ≥ ${s.low} days → enable. Ready to advertise: ≥ ${s.ready} fulfillable and 0 impressions in Amazon's 30-day report → enable / create an Auto campaign (review first). Overstock: cover > ${s.over} days → enable, bids +15% only under three quarters of the target. Campaign safety: a running campaign whose every product is out of stock or paused for stock → pause. One product in one card.`],
-    ['Never automatic', `Nothing here changes Amazon by itself. Apply works only with Search Term Analysis's switches (the Apply switch and your Apply right), dry run first, each change with an undo; a pause rests on stock no older than ${IG_STALE_H} hours. Launch / ranking campaigns and changes already in the review list are not pre-ticked; a deal in the next 7 days is flagged.`],
+    ['Never automatic', `Nothing here changes Amazon by itself. Apply works only once its lock opens (the safety checks on the server, the Apply switch, your Apply right), dry run first, each change with an undo; a pause rests on stock no older than ${IG_STALE_H} hours. Launch / ranking campaigns and changes already in the review list are not pre-ticked; a deal in the next 7 days is flagged.`],
     ['Why Sellora remembers stock pauses', 'Every stock change is a review item (kind "stock") in PPC History, so "Back in stock" knows what Sellora paused — and enables only those, never a pause someone made for another reason.'],
   ].map(([t, x]) => `<h4>${t}</h4><p>${staEsc(x)}</p>`).join('');
 }

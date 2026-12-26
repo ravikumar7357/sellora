@@ -589,18 +589,34 @@ html.sx-on body.sx-ads .sx-help-now .sx-copy>*{color:var(--ink)}
 html.sx-on body.sx-ads .sx-note-g .sx-copy :is(ol,ul){margin:0;padding-left:20px}
 html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(ol,ul){padding-left:20px}
 
-/* ---- a locked "Apply to Amazon" shows in its place, with its lock (11c.; vishesh, 26 Dec 2026: "you can lock it, but dont hide it") ----
+/* ---- a locked "Apply to Amazon" shows in its place, with its lock (11c.; vishesh, 26 Dec 2026: "you can lock it, but dont hide it", and then
+ * "apply to amazon should appear everywhere") ---- one look wherever it stands: every locked one is .pk-apply.is-locked (twice below: a bar's own rule for
+ * buttons that are off gives way).
  * It looks shut, not like the button to press, and beside it stands why in a few plain words (core/page-kit.js pkLockWhy). What each step
  * waits for, and on whom, is long: behind the page's ⓘ and in the line's tip. Nothing here to remove on the day Apply works. */
-html.sx-on body.sx-ads :is(.pk-apply.is-locked,#igSel [data-igact="apply"],#paneDaypart [data-dpamz],#stDlgApply,#stRlApply)[disabled]{opacity:1;background:var(--soft);color:var(--muted);
-  box-shadow:inset 0 0 0 1px var(--line);cursor:not-allowed}
-html.sx-on body.sx-ads :is(.pk-locked,.ig-locked) .pk-lsteps{display:none}
-html.sx-on body.sx-ads :is(.pk-locked,.ig-locked) .pk-lwhy{font-weight:500}
-html.sx-on body.sx-ads #igSel .ig-locked{flex-basis:100%;color:var(--card)}
-html.sx-on body.sx-ads #plxActBar>.plx-lockwhy{flex:1 0 100%}
+html.sx-on body.sx-ads button.pk-apply.is-locked.is-locked[disabled]{opacity:1;background:var(--soft);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line);border-color:transparent;cursor:not-allowed;white-space:nowrap}
+html.sx-on body.sx-ads .pk-lsteps{display:none}
+html.sx-on body.sx-ads .pk-lwhy{font-weight:500}
+/* the button and its words as items of the bar that holds them: the button in its row, why on a line under them all (in the bar of ticked rows, as wide as
+ * its buttons, the words take no width of their own). Over a list (Today, the words to block): both on one line, where there is room */
+html.sx-on body.sx-ads .pk-lockset{display:contents}
+html.sx-on body.sx-ads :is(.sta-selbar,.sta-actbar,.sta-more,.cb-foot) .pk-locked{order:9;flex:1 0 100%;margin:0}
+html.sx-on body.sx-ads :is(.tdy-lock,.lnd-lock){display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 2px 12px}
+html.sx-on body.sx-ads :is(.tdy-lock,.lnd-lock):empty{display:none}
+html.sx-on body.sx-ads :is(.tdy-lock,.lnd-lock) .pk-locked{flex:1 1 280px}
+html.sx-on body.sx-ads .lnd-lock{margin:0;padding:8px var(--cb-p)}
+html.sx-on body.sx-ads .sta-actbar .pk-lockset>.pk-apply{margin-left:auto}
+html.sx-on body.sx-ads #tdyDlg .sta-mf{flex-wrap:wrap}   /* why on a line of its own, over the buttons, as in Search Term Analysis's window */
+html.sx-on body.sx-ads #tdyDlg .sta-mf>small{flex:1 1 100%;max-width:none}
+html.sx-on body.sx-ads #tdyDlg .sta-mf>small:empty{display:none}
+html.sx-on body.sx-ads #tdyDlg .sta-mf>.btns{margin-left:auto}
+html.sx-on body.sx-ads #tdyDlgNote .pk-locked{display:block;margin-top:2px}
+html.sx-on body.sx-ads .sta-selbar{flex-wrap:wrap;row-gap:8px}
+html.sx-on body.sx-ads .sta-selbar .pk-locked{contain:inline-size;color:var(--card)}
+html.sx-on body.sx-ads .sta-selbar button.pk-apply.is-locked.is-locked[disabled]{background:color-mix(in srgb,var(--card) 10%,transparent);color:color-mix(in srgb,var(--card) 80%,var(--ink));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--card) 24%,transparent)}   /* the bar is dark: shut there is dim */
 html.sx-on body.sx-ads #igMain .ig-card.has-bar .ig-body .pk-locked{display:none}   /* said once, by the list's own bar */
 @media (min-width:861px){html.sx-on body.sx-ads #igMain .ig-chead>.ig-cact{flex:0 1 620px}}   /* its name, its bar and Hide list still share the line */
-@media (max-width:620px){   /* a phone: the two dialogs' buttons go on to the next line (the last ones stood past the side of the screen) */
+@media (max-width:620px){   /* a phone: the dialogs' buttons go on to the next line (the last ones stood past the side of the screen) */
   html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf{flex-wrap:wrap;row-gap:10px}
   html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf>small{flex:1 1 100%;max-width:none}
   html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf>.btns{flex:1 1 100%;flex-wrap:wrap}

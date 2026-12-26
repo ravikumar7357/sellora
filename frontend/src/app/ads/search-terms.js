@@ -133,8 +133,9 @@ const STA = {
 const STA_STRATEGY_BULK = { LEGACY_FOR_SALES: 'Dynamic bids - down only', AUTO_FOR_SALES: 'Dynamic bids - up and down', MANUAL: 'Fixed bid' };
 // "Apply now" — Sellora making the change at Amazon itself. Off: the Ads login is read-only and the write route
 // (AdsActions.gs, POST ?ads=act, dry-run first) is not built. Every review item already carries what that route needs
-// (IDs, from → to, and for placements the full placementBidding to send). Switch on here, behind the adsApply right.
-const ADS_APPLY = { on: false, why: 'Needs Amazon edit permission for Sellora. Until then: Send to review, then the bulk file.' };
+// (IDs, from → to, and for placements the full placementBidding to send). Opened by the lock alone (staApplySteps below);
+// why: what it still waits for, as staApplyCfg read it last.
+const ADS_APPLY = { why: 'Needs Amazon edit permission for Sellora. Until then: Send to review, then the bulk file.' };
 const STA_BULK_COLS = ['Product', 'Entity', 'Operation', 'Campaign ID', 'Ad Group ID', 'Portfolio ID', 'Ad ID', 'Keyword ID',
   'Product Targeting ID', 'Campaign Name', 'Ad Group Name', 'Start Date', 'End Date', 'Targeting Type', 'State', 'Daily Budget',
   'SKU', 'Ad Group Default Bid', 'Bid', 'Keyword Text', 'Native Language Keyword', 'Native Language Locale', 'Match Type',
@@ -2604,7 +2605,8 @@ function staActBar(rows) {
   const lbl = money ? 'Counts and the money burned, by next step: together they are Burning Money\'s figure'
     : ST_VIEW === 'burn' ? `Counts of ${unit} by next step — not the box's term rows, and no $: their own spend is not Burning Money` : 'Counts by next step';
   bar.innerHTML = `<span class="sta-actl" title="${staEsc(lbl)}">Next step · ${staEsc(unit)}${ST_VIEW === 'burn' && !termRows ? ' <small class="sta-dash">(not term rows)</small>' : ''}</span>` + chip('', 'All', rows.length) + STA_ACTS.filter(([k]) => n[k]).map(([k, t]) => chip(k, t, n[k])).join('')
-    + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} all ${staInt(tick.length)}${tick.length > ST_SIZE ? ' (every page)' : ''}</button>` : '');
+    + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} all ${staInt(tick.length)}${tick.length > ST_SIZE ? ' (every page)' : ''}</button>` : '')
+    + ((ST_ACT ? shown : rows).some(r => staCanTick(r) || staCanLower(r)) ? adsKit(() => pkLockSet('Use the buttons in the table for now.', ' sm')) : '');      // (once over the table, not on each line)
   STA_ACTSHOWN = tick;
 }
 let STA_ACTSHOWN = [];
@@ -3089,6 +3091,11 @@ function staNextCell(r, sub) {
   if (m) return `<td class="sta-next">${mkTxtHtml(m, 'span', 'sta-hold mk-said')}${staBtn('Undo', 'mk-undo', r.key, 'dim sm', 'Back in the list')}</td>`;
   return staNextCell1(r).replace(/<\/td>$/, () => (sub ? '' : staBuild(r)) + staMarkBtns(r) + '</td>');
 }
+// A hold can still be overruled with a lower bid on its keyword: the person decides.
+function staCanLower(r) {
+  const g = r.type === 'target' ? r : r.tr;
+  return !!g && g.cpc > 0 && r.type !== 'word' && r.cat !== 'check' && !g.rl && !(STM && STM.info[r.brand] && STM.info[r.brand].stale) && !(r.status === 'In review' || r.status === 'Negated');
+}
 function staNextCell1(r) {
   if (r.status === 'In review') return `<td class="sta-next"><span class="sta-inrl">${(r.rl || r.rlPath || {}).hand ? 'Done by hand' : 'In the review list'}</span></td>`;
   if (r.status === 'Negated') return `<td class="sta-next"><span class="sta-hold">Hold · ${staEsc(r.negated)}</span></td>`;
@@ -3119,11 +3126,8 @@ function staNextCell1(r) {
     return `<td class="sta-next"><div class="sta-limit"><b>The bid isn't the limit.</b> It is ${x}× the CPC already. Check the campaign's budget and top-of-search placement.</div></td>`;
   }
   if (n === 'lowstock') return `<td class="sta-next"><div class="sta-limit"><b>Low stock.</b> About ${Math.round((r.ln || {}).cover || 0)} days of FBA stock: no raise under ${STA.RAISE_COVER} days.</div></td>`;
-  // A hold can still be overruled with a lower bid on its keyword: the person decides.
-  const canLower = g && g.cpc > 0 && r.type !== 'word' && r.cat !== 'check' && !g.rl && !(STM && STM.info[r.brand] && STM.info[r.brand].stale)
-    && !(r.status === 'In review' || r.status === 'Negated');
   return `<td class="sta-next"><span class="sta-hold">${r.hold ? 'Hold · ' + staEsc(r.hold.replace(/<[^>]+>/g, '')) : 'No change needed'}</span>`
-    + (canLower ? staBtn('Lower bid anyway', 'reduce', g.key, 'dim sm', 'Lower the bid on ' + staPathLabel(g.kw, g.mt) + ' anyway — it moves every search term of that keyword') : '') + '</td>';
+    + (staCanLower(r) ? staBtn('Lower bid anyway', 'reduce', g.key, 'dim sm', 'Lower the bid on ' + staPathLabel(g.kw, g.mt) + ' anyway — it moves every search term of that keyword') : '') + '</td>';
 }
 // Under a row's ACoS, the line Campaigns has (the new look, 23 Dec 2026): the good range marked on it. The figure and its verdict are as they were.
 // The range is the row's own: of the target its verdict went by (the brand's, or the brand-term limit), else its brand's 25 to 35% (atgOf).
@@ -3523,6 +3527,7 @@ function staSelBar() {
   const rows = [...ST_SEL.values()];
   $('stSelTxt').innerHTML = `<b>${staInt(rows.length)} selected</b> · ${staMoney(rows.reduce((t, r) => t + (r.stake || r.burned || 0), 0))} at stake`;
   $('stSelAdd').textContent = `Add ${rows.length} to the review list`;
+  $('stSelLock').innerHTML = adsKit(() => pkLockSet('Use Add to the review list for now.'));
   $('stSelBuild').innerHTML = typeof cblTry === 'function' ? cblTry(() => cblSel(rows)) : '';   // those that are ready, in the Campaign builder
 }
 
@@ -4095,13 +4100,19 @@ function staClose() {
   STD = null;
 }
 
-// What "Apply at Amazon" still waits for, in the order it can happen (each step owned by someone outside this page).
+/* THE LOCK ON APPLY: one answer for every Advertising page. It opens when every step below is done, and not before: no step stands in for another
+ * (until 26 Dec 2026 the switch alone counted for the first two as well).
+ * STA_SAFE: the safety checks on the server that come before Apply. What each one is stands in vishesh's plan for Advertising (a document outside this
+ * repo: rows 1 to 5 of its part E), not here. A check is done when the pull request that builds it sets its ok to true, with its test. No setting, switch or right can do that. */
+const STA_SAFE = [{ e: 1, ok: false }, { e: 2, ok: false }, { e: 3, ok: false }, { e: 4, ok: false }, { e: 5, ok: false }];
+// What Apply still waits for, in the order it can happen (each step owned by someone outside this page).
 function staApplySteps() {
-  const c = ADS_CFG;
+  const c = ADS_CFG, safe = STA_SAFE.filter(x => x.ok === true).length;
   return [
-    { ok: !!(c.editor || c.on), s: 'Amazon edit permission (Editor role on the Ads login)', t: 'Amazon lets Sellora edit ads (the Ads login gets the Editor role)', who: 'Amazon Ads account admin' },
-    { ok: !!(c.route || c.on), s: 'the backend Apply route', t: 'The backend\'s Apply and Undo route', who: 'your Sellora admin' },
-    { ok: !!c.on, s: 'the Apply switch', t: 'Apply switched on', who: 'your Sellora admin' },
+    { ok: c.editor === true, s: 'Amazon edit permission (Editor role on the Ads login)', t: 'Amazon lets Sellora edit ads (the Ads login gets the Editor role)', who: 'Amazon Ads account admin' },
+    { ok: c.route === true, s: 'the backend Apply route', t: 'The backend\'s Apply and Undo route', who: 'your Sellora admin' },
+    { ok: STA_SAFE.length === 5 && safe === 5, s: `the safety checks on the server (${safe} of 5 ready)`, t: `The safety checks on the server: ${safe} of 5 are ready`, who: 'your Sellora admin' },
+    { ok: c.on === true, s: 'the Apply switch', t: 'Apply switched on', who: 'your Sellora admin' },
     { ok: !!(ME.admin || ME.adsApply === true), s: 'your Apply right', t: 'Your Apply right (Access screen)', who: 'an admin' },
   ];
 }
@@ -4110,9 +4121,10 @@ function staDlgApplyNote() {
   const st = staApplySteps(), left = st.filter(s => !s.ok);
   const b = $('stDlgApply');
   b.disabled = !!left.length;
+  adsKit(() => pkLockFace(b, !!left.length, 'Apply at Amazon'));
   b.title = left.length ? 'Waiting for: ' + left.map(s => s.t + ' — ' + s.who).join('; ') : 'Changes this at Amazon now, and keeps an undo';
   $('stDlgNote').innerHTML = left.length
-    ? `<b>Apply at Amazon is locked</b> — waiting for ${left.map(s => staEsc(s.s)).join(', ')}. Until then: add it to the review list, approve, and upload the bulk file.`
+    ? adsKit(() => pkLockNote(left, 'Use Add to review list for now.'))
     : `Apply changes it at Amazon now${ADS_CFG.dryRun ? ' — <b>dry run</b>: Amazon is only asked, nothing changes' : ''}, with an undo in the review list. Or add it to the review list to approve first.`;
 }
 // "Apply at Amazon" from the dialog: the same items as "Add to review list", approved by this person, then applied.
@@ -4796,7 +4808,7 @@ function staRlDraw() {
   let tail = '';
   try {
     tail = staApplyOn() ? `"Apply approved" changes them at Amazon now${ADS_CFG.dryRun ? ' (dry run: nothing changes yet)' : ''}; or download them`
-      : '<b>Apply at Amazon is locked</b> — waiting for ' + staApplySteps().filter(s => !s.ok).map(s => staEsc(s.s) + ' (' + staEsc(s.who) + ')').join(', ') + '. Until then approved changes download';
+      : adsKit(() => pkLockTxt(staApplySteps().filter(s => !s.ok), 'Use the bulk file for now.')) + ' Approved changes download';
   } catch (e) { tail = 'Approved changes download'; }
   note.innerHTML = (ST_RL.where === 'local'
     ? '<b>Kept in this browser only.</b> The shared review list needs its database rule (ask your Sellora admin to allow this). Until then nobody else sees these, and clearing the browser loses them. '
@@ -5037,12 +5049,7 @@ function staRlSelTxt() {
   if ($('stRlHand')) { const n = sel.filter(staHandCan).length; $('stRlHand').textContent = n ? `Done by hand ${n}` : 'Done by hand'; $('stRlHand').disabled = tab !== 'open' || !n; }
   $('stRlDl').textContent = `Preview bulk file · ${ready} approved`;
   $('stRlDl').disabled = !ready;
-  if ($('stRlApply')) {
-    let can = false;
-    try { can = staApplyOn(); } catch (e) { can = false; }
-    $('stRlApply').disabled = !pool.length || !can;
-    $('stRlApply').title = can ? 'Change the approved items of this view at Amazon now' : staApplyWhy();
-  }
+  staRlApplyBtn(pool.length);
   if ($('stRlRestore')) $('stRlRestore').textContent = 'Put back';
   // While changes are being saved the button pressed says so, and none of them takes a press: no file is made from a list that is half approved.
   ['stRlRemove', 'stRlUnapprove', 'stRlHand', 'stRlApprove', 'stRlRestore', 'stRlCancel', 'stRlDl', 'stRlApply'].map(id => $(id)).filter(Boolean).forEach(b => {
@@ -5051,6 +5058,16 @@ function staRlSelTxt() {
     b.disabled = true;
     if (b.id === ST_RL.busy) { b.textContent = STA_SAVING; b.dataset.saving = '1'; }
   });
+}
+// "Apply approved": n changes for it. Locked: shut, as every other one. file: the look at the bulk file, which is about the file (Apply is one step back, in the list).
+function staRlApplyBtn(n, file) {
+  const b = $('stRlApply');
+  if (!b) return;
+  let can = false;
+  try { can = !file && staApplyOn(); } catch (e) { can = false; }
+  b.disabled = !n || !can;
+  adsKit(() => pkLockFace(b, !can, 'Apply approved'));
+  b.title = can ? 'Change the approved items of this view at Amazon now' : staApplyWhy() || 'Go back to the list to apply';
 }
 // Approve / un-approve / remove / restore / cancel the ticked items of the view on screen — each a checked move, so a change
 // someone else made meanwhile is reported, never overwritten; a failed save is shown (19 Nov audit). Two changes that clash
@@ -5272,8 +5289,9 @@ function staPreview() {
   $('stRlSeg').classList.add('hide');
   if ($('stRlBar')) $('stRlBar').classList.add('hide');
   $('stRlBack').classList.remove('hide');
-  ['stRlRemove', 'stRlApprove', 'stRlUnapprove', 'stRlHand', 'stRlRestore', 'stRlCancel', 'stRlApply'].forEach(id => { if ($(id)) $(id).classList.add('hide'); });
-  $('stRlDl').classList.remove('hide');
+  ['stRlRemove', 'stRlApprove', 'stRlUnapprove', 'stRlHand', 'stRlRestore', 'stRlCancel'].forEach(id => { if ($(id)) $(id).classList.add('hide'); });
+  ['stRlDl', 'stRlApply'].forEach(id => { if ($(id)) $(id).classList.remove('hide'); });
+  staRlApplyBtn(0, true);
   const brands = [...new Set(ready.map(y => y.x.brand))], rowsIn = ys => ys.reduce((t, y) => t + staRowsOf(y.b).length, 0), nRows = rowsIn(ready);
   $('stRlSub').textContent = `${nRows} row${nRows === 1 ? '' : 's'} in ${brands.length} file${brands.length === 1 ? '' : 's'} (${brands.map(staBrandName).join(', ')}), sheet "Sponsored Products Campaigns".`
     + (pn ? ` ${pn}'s view.` : '') + (wait.length ? ` ${wait.length} can't go in the file: listed at the bottom.` : '');
@@ -5301,6 +5319,7 @@ function staPreview() {
   note.classList.toggle('warn', ST_RL.where === 'local' || !!clash.length);
   note.innerHTML = (clash.length ? `<b>${clash.length} clashing change${clash.length === 1 ? '' : 's'}.</b> Go back and un-approve or remove one side of each before downloading. ` : '')
     + (ST_RL.where === 'local' ? '<b>This list is kept in this browser only</b> — nobody else has approved or seen it. ' : '')
+    + adsKit(() => pkLockTxt(pkLockHere(), 'Use the file for now.')) + ' '
     + 'Upload each file in its own brand\'s Ads console (Campaign manager → Bulk operations → Upload). Start with a small file and check its upload report; if Amazon rejects the headers, tell the team before uploading more. The file is kept: you can download it again or undo it from "Downloaded and done".';
   $('stRlSel').textContent = wait.length ? `${wait.length} approved change${wait.length === 1 ? '' : 's'} can't go in the file and stay${wait.length === 1 ? 's' : ''} approved.` : '';
   $('stRlDl').textContent = `Download ${brands.length > 1 ? brands.length + ' files' : 'file'} · ${nRows} row${nRows === 1 ? '' : 's'}`;
@@ -5422,8 +5441,8 @@ async function staUndoBatch(batch) {
 /* ================= APPLY AT AMAZON (ready, switched off) =================
  * One function for every "Apply": staApply(items). Each item's Amazon call is built at apply time from what is on record
  * then (staApiCall), with its reverse (staApiUndo) and the value Amazon must still have (expect), so the backend route
- * can refuse a change that is out of date. The switch is a Firestore document (config/adsApply { on, dryRun }) AND the
- * person's adsApply right — no new release to turn it on. Until the backend route exists every call answers
+ * can refuse a change that is out of date. The switch is a Firestore document (config/adsApply { on, dryRun, editor, route }) AND the
+ * person's adsApply right AND the safety checks (STA_SAFE, in the code: staApplySteps above). Until the backend route exists every call answers
  * "not available yet". The backend contract (POST, ads: 'apply'): docs claude/backend-requests-19-nov.md. */
 const ADS_CFG = { read: false, on: false, dryRun: true, at: 0 };
 async function staApplyCfg() {
@@ -5438,11 +5457,10 @@ async function staApplyCfg() {
   } catch (e) { ADS_CFG.on = false; }
   ADS_CFG.read = true;
   ADS_CFG.at = Date.now();
-  ADS_APPLY.on = staApplyOn();
-  if (!ADS_APPLY.on) ADS_APPLY.why = staApplyWhy();
+  if (!staApplyOn()) ADS_APPLY.why = staApplyWhy();
   return ADS_CFG;
 }
-const staApplyOn = () => ADS_CFG.on && (ME.admin || ME.adsApply === true);
+const staApplyOn = () => staApplySteps().every(s => s.ok === true);
 const staApplyWhy = () => { const left = staApplySteps().filter(s => !s.ok); return left.length ? 'Waiting for: ' + left.map(s => s.t + ' — ' + s.who).join('; ') : ''; };
 // The Amazon Ads API call for one item (Sponsored Products v3), or null when an ID it needs is not on record.
 function staApiCall(x) {

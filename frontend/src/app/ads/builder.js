@@ -699,8 +699,8 @@ function cbFootHtml(X) {
   return `<div class="cb-foot"><div class="cb-checks">${X.checks.map(c => `<span class="cb-check is-${c.ok ? 'ok' : c.ok === false ? 'no' : 'ask'}" title="${cbEsc(c.why)}"><i>${cbIc(c.ok ? 'ok' : c.ok === false ? 'no' : 'ask')}</i>${c.t}</span>`).join('')}</div>`
     + `<div class="cb-btns">${may && !tried ? `<button type="button" class="sta-linkbtn" data-cbdo="test"${ok ? '' : ' disabled'} title="One paused campaign of each kind here, with one size and one word or page: upload it first, to see that Amazon takes the file">Small test file</button>` : ''}`
     + `<button type="button" class="ghost" data-cbdraft="1"${CB.busy ? ' disabled' : ''} title="Kept for the whole team, under Launched">${CB.busy === 'draft' ? STA_SAVING : 'Save draft'}</button>`
-    + `<button type="button" class="ghost" data-cbdo="review"${ok ? '' : ' disabled'}>${CB.busy === 'review' ? STA_SAVING : 'Send to review'}</button><button type="button" class="cb-dl" data-cbdo="file"${ok && may ? '' : ' disabled'}>${CB.busy === 'file' ? 'Making the file…' : 'Download bulk file'}</button></div>`
-    + (say.length || !may ? `<p class="cb-saywhy" role="status">${say.map(c => cbEsc(c.why)).concat(may ? [] : [LNF_NO]).join(' ')}</p>` : '') + '</div>';
+    + `${adsKit(() => pkLockNew(pkLockBtn()))}<button type="button" class="ghost" data-cbdo="review"${ok ? '' : ' disabled'}>${CB.busy === 'review' ? STA_SAVING : 'Send to review'}</button><button type="button" class="cb-dl" data-cbdo="file"${ok && may ? '' : ' disabled'}>${CB.busy === 'file' ? 'Making the file…' : 'Download bulk file'}</button></div>`
+    + (say.length || !may ? `<p class="cb-saywhy" role="status">${say.map(c => cbEsc(c.why)).concat(may ? [] : [LNF_NO]).join(' ')}</p>` : '') + adsKit(() => pkLockNew(pkLockNote(pkLockHere()))) + '</div>';
 }
 function cbDoneHtml(D) {
   const li = D.review ? ['Someone approves it in the review list.', 'Then the bulk file is downloaded there, and uploaded at Amazon.']
