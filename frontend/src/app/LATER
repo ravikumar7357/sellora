@@ -39,5 +39,6 @@ ads/budgets-calc.js
 ads/budgets.js
 ads/ads-charts.js
 ads/ads-health.js
+ads/today-jobs.js
 ads/ads-cards.js
 ads/product-why.js

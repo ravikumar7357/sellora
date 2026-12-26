@@ -625,6 +625,10 @@ do · $981 at stake", with its count beside its name.
   there, and PPC History compares the 14 days before with the 14 after. Not in the record 7 days later: it is off again by itself and
   suggested again. Product ads to pause or turn on are listed there too, which Amazon's file cannot do. The review list has the same for
   changes that wait there ("Done by hand"). `search-terms.js`, DONE BY HAND; tests: `tests/ads-done-by-hand-test.js`.
+- **Biggest keywords, one by one** (26 Dec 2026, `src/app/ads/today-jobs.js`) stands under the actions: the bids to lower and the pauses that the
+  cards already hold, one line for each keyword or target, by its spend above the target ACoS. No new rule: the lines are made of what
+  `tdyChanges` gives while it counts. Beside ACoS and orders each says how much went to small searches (its spend less that of its listed
+  search terms), what a click cost in the last 7 days beside the bid, and the highest bid on Top of Search. Tests: `tests/ads-today-jobs-test.js`.
 - **Postpone** (7 days, or until the day picked) and **Remove** (until there is something new) are one file, `src/app/ads/ads-marks.js`, for Today, Search Term
   Analysis and Inventory Guard. Both ask first in a small window (26 Dec 2026): until which day, and why, which can stay empty.
   Kept in `history/adsmarks`, so everybody sees the same and no new permission was needed. They take

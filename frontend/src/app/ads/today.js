@@ -17,6 +17,7 @@
  *                      review list as made by that person on the day picked, looked for in Amazon's record, and compared 14 days before and after like a
  *                      change from the file (search-terms.js, DONE BY HAND). It also lists what no file can do: a product ad paused or turned back on.
  *   Postpone, Remove   ads/ads-marks.js: away until the day picked, or for good (back when it has new rows), with a reason if one was given. Under the Postponed chip, with Undo.
+ * UNDER THE ACTIONS the biggest keywords stand one by one, each with its own buttons (26 Dec 2026, ads/today-jobs.js): the same changes, not new ones.
  * NOTHING GOES TO AMAZON from here: the file is uploaded by a person, as today.
  *
  * THE DAY'S LIST is kept for everybody (history/adstoday: { when, day, by, data, from, to, na, u: 0 (1: judged by unit costs, by the page of before 24 Dec 2026), s: made with the FBA stock, stake, list }), so the page opens on it at once
@@ -36,7 +37,8 @@ PK_PAGES.today = { t: 'Today', q: 'What should I do first?', soon: [],
     + 'The money at stake is the Overview\'s "Spend by Opportunity": what the Recommendation\'s waste suggestions name over the last 30 days, each campaign counted once. The search-term, word and placement actions show their own money over 30 days with final figures (every sale in) and are not added in, because they look at the same spend again. '
     + 'An action is titled by the changes that are ready for the bulk file now, and the small line under it says how much of what it found is left out, and why. Its money is always that of everything it found. '
     + 'Add to bulk file shows the changes first; you tick the ones you want, and they wait in the review list, approved, until you download the file. Postpone takes an action off this list until the day you pick. Remove takes it off this list until it has something new; nothing is deleted. Both can keep a short reason, which everybody sees under Postponed. Nothing changes at Amazon until someone uploads the file. '
-    + `Done is for what you changed in Amazon yourself: tick it, and Sellora keeps your name and the day, looks for the change in Amazon\'s record (read twice a day) and compares the 14 days before it with the 14 days after, on PPC History. A change that is not in the record ${STA_HAND_DAYS} days later is suggested again.` };
+    + `Done is for what you changed in Amazon yourself: tick it, and Sellora keeps your name and the day, looks for the change in Amazon\'s record (read twice a day) and compares the 14 days before it with the 14 days after, on PPC History. A change that is not in the record ${STA_HAND_DAYS} days later is suggested again. `
+    + 'Biggest keywords, one by one: the bids to lower and the pauses of the cards above, one line for each keyword or target, by the money it spent above the target ACoS in 30 days. Small searches is the part of its spend that went to searches with fewer than 3 clicks and no order. Where a click costs more than 1.5 times the bid, look at the placement before you cut the bid.' };
 $('tabToday').onclick = e => { navClick(e, () => showTab('today')); };
 
 const TDY_DOC = ['history', 'adstoday'];
@@ -248,7 +250,8 @@ async function tdyCount(T, on, told) {
     let x = null;
     try {
       const C = await tdyChanges(Object.assign({}, a, { rest }));
-      x = { c: tdyCountOf(a, C), by: a.by ? a.by.map(y => tdyCountOf(a, C, y.b)) : null };
+      // (jobs: the bids and pauses themselves, for the lines of the biggest keywords, today-jobs.js)
+      x = { c: tdyCountOf(a, C), by: a.by ? a.by.map(y => tdyCountOf(a, C, y.b)) : null, jobs: C.go.map(y => y.it).filter(it => it.kind === 'bid' || it.kind === 'pause') };
     } catch (e) {
       if (e === TDY_STOP) return false;
       console.warn('[today] not counted:', a.id, e);
@@ -267,12 +270,14 @@ function tdyCountSoon() {
   N.p = new Promise(r => setTimeout(r, 0)).then(() => (TDY.N === N && tdyOpen() ? tdyCount(TDY.T, () => TDY.N === N && tdyOpen(), tdyCountPaint) : false)).catch(() => false).then(all => {
     N.p = null;
     if (!tdyOpen()) return;                        // (the next opening goes on with it)
-    if (TDY.N === N && all) { tdyCountsOn(TDY.T); tdyKeep(); return; }
+    if (TDY.N === N && all) { tdyCountsOn(TDY.T); tdyKeep(); tdyJobsOn(); return; }
     // stopped on the way, the page still open: again; after a few times what is not counted stays as it was before there was a count
     if (TDY.N.tries++ < 5) { tdyCountSoon(); return; }
     TDY.T.list.filter(a => a.K.file && !TDY.N.by.has(a.id)).forEach(a => { TDY.N.by.set(a.id, null); tdyCountPaint(a.id); });
   });
 }
+// The biggest keywords, under the actions, once these are counted (today-jobs.js).
+const tdyJobsOn = () => { if (typeof tdjPaint === 'function') adsKit(() => tdjPaint()); };
 function tdyCountPaint(id) {
   tdyCountsOn(TDY.T);
   const a = TDY.T.list.find(x => x.id === id), el = $('tdyMain').querySelector(`[data-tdy="${id}"]`);
@@ -337,6 +342,7 @@ function renderToday() {
   tdyBadge();
   if (kept) return;
   tdyKeep();
+  tdyJobsOn();
   tdyCountSoon();
 }
 // The whole page under its bar. live: the figures are in, so the buttons work. said: until then, of when the list is; it stands where the target
@@ -367,7 +373,8 @@ function tdyHtml(T, live, said) {
   return head + tgt + chips + note + `<div class="tdy-sec"><h3>Fix these first</h3><small>30 days, most money first</small></div>`
     + `<div class="tdy-cards">${cards.map(a => tdyCard(a, live)).join('')}</div>`
     + (list.length > TDY_FIRST ? `<div class="card tdy-rows">${rows.map(a => tdyRow(a, live)).join('')}<div class="tdy-more"><span>${staInt(seen)} of ${staInt(list.length)}</span>`
-      + (left ? `<button type="button" class="tdy-link" data-tdyall="1">Show ${staInt(left)} more</button>` : list.length > TDY_SHOW ? '<button type="button" class="tdy-link" data-tdyall="0">Show fewer</button>' : '') + '</div></div>' : '') + foot;
+      + (left ? `<button type="button" class="tdy-link" data-tdyall="1">Show ${staInt(left)} more</button>` : list.length > TDY_SHOW ? '<button type="button" class="tdy-link" data-tdyall="0">Show fewer</button>' : '') + '</div></div>' : '')
+    + (live && (!TDY.chip || TDY.chip === 'down') ? '<div id="tdyJobs"></div>' : '') + foot;
 }
 const tdyMoney = a => (a.v >= 0.5 ? staMoney0(a.v) : '');
 const tdyInFile = id => ST_RL.items.filter(x => x.tdy === id && x.status === 'approved').length;
@@ -539,16 +546,17 @@ async function tdyOos(a, put, skip, per, by) {
 /* ---------- the dialog: what an action would change, and what is behind it ---------- */
 const TDY_LIST = 400;     // changes listed one by one (more are said, and stay ticked)
 // hand: opened to tick what was changed in Amazon (H: its own ticks, none at first; day: the one picked, of days (staHandDays); ids: what was saved).
-async function tdyDlgOpen(id, from, hand) {
-  const a = TDY.T && TDY.T.list.find(x => x.id === id);
+// one: a line of the biggest keywords (today-jobs.js): its change alone, and nothing to work out.
+async function tdyDlgOpen(id, from, hand, one) {
+  const a = (TDY.T && TDY.T.list.find(x => x.id === id)) || (one && TDY_KINDS[id] ? { id, K: TDY_KINDS[id], n: 1, v: 0, rows: [], tags: [], brands: [one.g.brand], title: '' } : null);
   if (!a) return;
-  const D = TDY.dlg = { a, from, c: tdyReadyOf(a), C: null, busy: false, done: '', hand: !!hand, own: !!hand, H: null, days: [], day: '', ids: [] };
+  const D = TDY.dlg = { a, one: one || null, from, c: tdyReadyOf(a), C: null, busy: false, done: '', hand: !!hand, own: !!hand, H: null, days: [], day: '', ids: [] };
   tdyDlgDraw();
   $('tdyDlg').classList.remove('hide');
   if (!a.K.file && !D.hand) { D.C = { go: [], no: [] }; tdyDlgDraw(); return; }
   await new Promise(r => setTimeout(r, 0));   // the dialog first, then the work
   let C;
-  try { C = await tdyChanges(a); } catch (e) { C = { go: [], no: [], err: String((e && e.message) || e) }; }
+  try { C = one ? { go: [{ it: tdjItem(one), on: true }], no: [], by: [] } : await tdyChanges(a); } catch (e) { C = { go: [], no: [], err: String((e && e.message) || e) }; }
   if (TDY.dlg !== D) return;
   D.C = C;
   D.H = C.go.map(x => x.it).concat(C.by || []).map((it, i, l) => ({ it, on: l.length === 1 }));
@@ -590,7 +598,7 @@ function tdyDlgDraw() {
     + rows.map(r => `<tr><td>${staEsc(r.n || '')}<small class="sta-s">${staEsc(staBrandName(r.b))}</small></td><td class="num">${r.v >= 0.5 ? staMoney0(r.v) : r.days ? tdyN(r.days, 'day') + ' left' : ''}</td></tr>`).join('') + '</tbody></table></div>'
     + (a.rows.length > rows.length ? `<p class="sta-dash">${staInt(a.rows.length - rows.length)} more, smaller.</p>` : '') + '</details>';
   $('tdyDlg').innerHTML = '<div class="modalbox"><div class="sta-mh"><div>'
-    + `<b id="tdyDlgT">${D.hand && !D.done ? 'What did you change in Amazon?' : staEsc(tdyHead(a.K, a.n, D.c))}</b><small>${D.hand && !D.done ? staEsc(a.title) + ' · ' : ''}${staEsc(tdySub(a))}${tdyMoney(a) ? ' · ' + tdyMoney(a) + ' ' + staEsc(tdyMoneyL(a.K, a.n, D.c)) : ''}</small></div><button type="button" class="sta-x" data-tdyx="1" title="Close" aria-label="Close">✕</button></div>`
+    + `<b id="tdyDlgT">${D.hand && !D.done ? 'What did you change in Amazon?' : staEsc(D.one ? tdjName(D.one.g) : tdyHead(a.K, a.n, D.c))}</b><small>${D.one ? staEsc(`${tdjName(D.one.g)} · ${staBrandName(D.one.g.brand)} · ${D.one.g.cn}`) : D.hand && !D.done ? staEsc(a.title) + ' · ' : ''}${staEsc(tdySub(a))}${tdyMoney(a) ? ' · ' + tdyMoney(a) + ' ' + staEsc(tdyMoneyL(a.K, a.n, D.c)) : ''}</small></div><button type="button" class="sta-x" data-tdyx="1" title="Close" aria-label="Close">✕</button></div>`
     + `<div class="sta-mb">${D.done ? `<p class="tdy-done" role="status">${D.done}</p>` : D.hand ? file : file + what}</div>`
     + `<div class="sta-mf"><small id="tdyDlgNote" role="status">${D.busy ? 'Saving…' : D.done ? '' : D.hand ? 'This changes nothing at Amazon.' : a.K.file ? 'Nothing changes at Amazon until you upload the file.' : ''}</small><div class="btns">${D.done && D.hand
       ? `${D.ids.length ? '<button type="button" class="ghost" data-tdyunmark="1">Undo</button>' : ''}<button type="button" class="ghost" data-tdyhist="1">See PPC History</button><button type="button" data-tdyx="1">Close</button>`
@@ -606,6 +614,11 @@ function tdyHandHead(D) {
   return `<p class="tdy-hand">Tick only what you changed in Amazon yourself. Sellora keeps your name and the day, then looks for each change in Amazon's record, which it reads every day.${D.H.some(x => /^(bid|plc)$/.test(x.it.kind)) ? ' A different amount from Sellora\'s is fine: the one Amazon shows is kept.' : ''}</p>`
     + `<label class="tdy-day">Changed on <select data-tdyday="1">${days.join('')}</select></label>${D.days.some(x => /b$/.test(x.v)) ? '<small class="tdy-dayn">The time is when Sellora last read Amazon\'s record.</small>' : ''}`;
 }
+// Of some changes, those that nobody put on the list, or ticked, since they were worked out: the others are left to them.
+function tdyFree(items) {
+  const open = new Set(ST_RL.items.filter(x => STA_OPEN_ST.includes(x.status)).map(tdyItemKey));
+  return items.filter(it => !open.has(tdyItemKey(it)));
+}
 /* The ticked changes, saved as made in Amazon by this person on the day picked (search-terms.js, DONE BY HAND). */
 async function tdyMark() {
   const D = TDY.dlg, on = D && D.H ? tdyTicks(D).filter(x => x.on).map(x => x.it) : [];
@@ -614,8 +627,7 @@ async function tdyMark() {
   tdyDlgDraw();
   try {
     await ppchNeedPerson();
-    // one that somebody else put on the list, or ticked, since this window opened: left to them
-    const open = new Set(ST_RL.items.filter(x => STA_OPEN_ST.includes(x.status)).map(tdyItemKey)), free = on.filter(it => !open.has(tdyItemKey(it))), late = on.length - free.length;
+    const free = tdyFree(on), late = on.length - free.length;
     const h = staHandMake(tdyDay(D)), items = free.map(it => Object.assign({}, it, h.patch(it), { tdy: D.a.id, trail: (it.trail || []).concat([ppchEvent('by-hand')]) })), n = items.length, by = mkWho();
     for (let i = 0; i < n; i += 150) await staRlSaveMany(items.slice(i, i + 150));
     const said = items.filter(it => it.said).length, not = !late ? '' : ` ${late === on.length ? 'Nothing was marked: ' : ''}${staInt(late)} ${late === 1 ? 'is' : 'are'} in the review list already, put there by somebody meanwhile.`;
@@ -642,27 +654,31 @@ async function tdyUnmark() {
   tdyAfterChange();
   if (TDY.dlg === D) tdyDlgDraw();
 }
-/* The ticked changes, into the shared review list as approved by this person — the two steps every change has (added, approved). One
- * that clashes with a change already waiting there goes in unapproved, for a person to pick (the review list says why). */
+/* Changes of an action, into the shared review list as approved by this person — the two steps every change has (added, approved). One
+ * that clashes with a change already waiting there goes in unapproved, for a person to pick (the review list says why). → how many clash. */
+async function tdySave(items, id) {
+  const me = String(ME.email || ''), at = Date.now();
+  let clash = 0;
+  await ppchNeedPerson();
+  items.forEach(it => { it.tdy = id; it.status = 'approved'; it.approvedBy = me; it.approvedAt = at; });
+  const was = ST_RL.items;
+  try {
+    ST_RL.items = items.concat(was);
+    const map = staRlClashMap(STA_RL_CLASH_OPEN);
+    items.forEach(it => { if ((map.get(it) || []).length) { it.status = 'review'; delete it.approvedBy; delete it.approvedAt; clash++; } });
+  } finally { ST_RL.items = was; }
+  items.forEach(it => { if (it.status === 'approved') it.trail = (it.trail || []).concat([ppchEvent('approved')]); });
+  for (let i = 0; i < items.length; i += 150) await staRlSaveMany(items.slice(i, i + 150));
+  return clash;
+}
+// The ticked ones of the window.
 async function tdyAdd() {
   const D = TDY.dlg, items = D && D.C ? D.C.go.filter(x => x.on).map(x => x.it) : [];
   if (!items.length || D.busy) return;
   D.busy = true;
   tdyDlgDraw();
-  const me = String(ME.email || ''), at = Date.now();
-  let clash = 0;
   try {
-    await ppchNeedPerson();
-    items.forEach(it => { it.tdy = D.a.id; it.status = 'approved'; it.approvedBy = me; it.approvedAt = at; });
-    const was = ST_RL.items;
-    try {
-      ST_RL.items = items.concat(was);
-      const map = staRlClashMap(STA_RL_CLASH_OPEN);
-      items.forEach(it => { if ((map.get(it) || []).length) { it.status = 'review'; delete it.approvedBy; delete it.approvedAt; clash++; } });
-    } finally { ST_RL.items = was; }
-    items.forEach(it => { if (it.status === 'approved') it.trail = (it.trail || []).concat([ppchEvent('approved')]); });
-    for (let i = 0; i < items.length; i += 150) await staRlSaveMany(items.slice(i, i + 150));
-    const ok = items.length - clash;
+    const clash = await tdySave(items, D.a.id), ok = items.length - clash;
     D.done = `<b>${staInt(ok)} change${ok === 1 ? '' : 's'} added to the bulk file.</b> ${ok ? 'Download it when you are ready, then upload it in Amazon\'s Campaign Manager.' : ''}`
       + (clash ? ` ${staInt(clash)} clash${clash === 1 ? 'es' : ''} with a change already waiting: ${clash === 1 ? 'it is' : 'they are'} in the review list for you to pick.` : '');
   } catch (e) { D.C.err = ''; pkMsg('Could not add them: ' + saveErrWhy(e), true); }
@@ -717,7 +733,8 @@ function tdyWire() {
   $('tdyMain').addEventListener('click', e => {
     const at = s => e.target.closest(s);
     let b;
-    if ((b = at('[data-tdyoff]'))) tdyOff(b.dataset.id, b.dataset.tdyoff, b);
+    if ((b = at('[data-tdj]'))) tdjPress(b);
+    else if ((b = at('[data-tdyoff]'))) tdyOff(b.dataset.id, b.dataset.tdyoff, b);
     else if ((b = at('[data-tdyhand]'))) tdyDlgOpen(b.dataset.tdyhand, b, true);
     else if ((b = at('[data-tdyadd]'))) tdyDlgOpen(b.dataset.tdyadd, b);
     else if ((b = at('[data-tdychip]'))) { TDY.chip = TDY.chip === b.dataset.tdychip ? '' : b.dataset.tdychip; TDY.all = false; renderToday(); tdyFocus(`[data-tdychip="${b.dataset.tdychip}"]`); }

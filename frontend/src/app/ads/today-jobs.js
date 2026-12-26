@@ -1,0 +1,177 @@
+/* ================= ADS · TODAY: THE BIGGEST KEYWORDS, ONE JOB A LINE (26 Dec 2026, step 4 of the plan "Sellora Advertising: final plan") =================
+ * A few keywords and targets take half of the ad spend, and each was one line of hundreds inside a card. This section, under the cards of Today, lists
+ * them one by one: ACoS and orders, how much goes to small searches, the bid now and new, the click price, and the money above the target ACoS, with
+ * Add to bulk file, Done, Postpone and Remove on each.
+ *
+ * NO NEW RULE. A line is a change that a card of this page already holds (today.js tdyChanges, kept while it counts what is ready: TDY.N.by, jobs): a bid
+ * to lower, or a keyword to pause. One keyword is one line, whichever cards name it. Put in the file or ticked as done from here it is the same item in the
+ * shared review list, so the card counts one fewer; put away here, it is put away as on Search Term Analysis.
+ *
+ * THE FIGURES, all of the 30 days with final figures that Search Term Analysis goes by (search-terms.js, staModel):
+ *   above target    ad spend, less ad sales × target ACoS; all of the spend where nothing sold. Lines stand by it, the most first; under TJ.MIN: no line.
+ *   small searches  the keyword's ad spend, less that of its search terms that are listed. The backend lists a search term from 3 clicks or one order on
+ *                   (dec.ts), so what is left went to searches with fewer than 3 clicks and no order. Not known (—) when the two reports are not of the
+ *                   same days, or do not fit each other.
+ *   click price     of the last 7 days from TJ.CLICKS clicks on, else of the 30 days. Over TJ.MORE times the bid, the line says to look at the placement
+ *                   first: a cut of the bid alone does little there.
+ *   Top of Search   the bid with that placement's raise; with "up and down" bids Amazon may double it once more there (its own rule: up to 100%).
+ *   half            the fewest keywords and targets that take half of the ad spend.
+ * Main functions: tdjMake (after the count), tdjPaint, tdjPress; pure: tdjList, tdjHalf, tdjSmall, tdjPrice, tdjTop, tdjAbove. */
+
+const TJ = { SHOW: 8, MAX: 40, MIN: 1, CLICKS: 10, MORE: 1.5 };
+// Which card's change stands on the line when several hold one for the same keyword: the keyword's own verdict before that of one of its searches.
+const TJ_FROM = ['lower', 'tacos', 'burn', 'combine'];
+// its: the changes by keyword (pathKey → { it, id: the action }) as last counted; N: that count (TDY.N); M: the model they were made from; all: every line shown; on: the lines as drawn; busy: being saved
+const TJB = { its: null, N: null, M: null, all: false, on: [], busy: new Set() };
+
+/* ---------- pure (tests/ads-today-jobs-test.js) ---------- */
+// What a keyword's spend is above the target ACoS (tgt: in %, null: none set, then only one with no sales counts).
+const tdjAbove = (g, tgt) => (!(g.s > 0) ? g.sp || 0 : tgt == null ? 0 : Math.max(0, (g.sp || 0) - g.s * tgt / 100));
+// The ad spend of the listed search terms of each keyword and target: Map(its key → $).
+function tdjSmall(rows) {
+  const m = new Map();
+  rows.forEach(r => { if (r.tkey) m.set(r.tkey, (m.get(r.tkey) || 0) + (r.sp || 0)); });
+  return m;
+}
+// The share of its spend that went to small searches, 0 to 1; null: not known. (A cent or two over is rounding; more: the reports do not fit.)
+function tdjShare(sp, listed) {
+  if (!(sp > 0) || listed > sp * 1.01 + 0.05) return null;
+  return Math.max(0, (sp - listed) / sp);
+}
+// { p: the price of a click, w: over which days, x: how many times the bid (only over the last 7 days) }; null: no click.
+function tdjPrice(g, bid) {
+  const r = g.r7, seven = !!r && r.c >= TJ.CLICKS && r.sp > 0;
+  if (!seven && !(g.cpc > 0)) return null;
+  const p = seven ? r.sp / r.c : g.cpc;
+  return { p, w: seven ? '7 days' : '30 days', x: seven && bid > 0 ? p / bid : null };
+}
+// { pct: the raise for Top of Search, dyn: up and down bids, max: the highest bid there }; null: no raise, or the campaign is not known. cp: its row in Amazon's record.
+function tdjTop(cp, bid) {
+  if (!cp || !(bid > 0)) return null;
+  const pct = Number(cp[4]) || 0, dyn = cp[3] === 'AUTO_FOR_SALES';
+  return pct > 0 || dyn ? { pct, dyn, max: bid * (1 + pct / 100) * (dyn ? 2 : 1) } : null;
+}
+// The fewest that take half of the spend: { n, of: all with spend, keys: Set of them }.
+function tdjHalf(gs) {
+  const l = gs.filter(g => g.sp > 0).sort((p, q) => q.sp - p.sp), half = l.reduce((t, g) => t + g.sp, 0) / 2, keys = new Set();
+  let t = 0;
+  for (const g of l) { if (t >= half) break; t += g.sp; keys.add(g.pathKey); }
+  return { n: keys.size, of: l.length, keys };
+}
+// Is it a change that takes money off: a lower bid, or a pause?
+const tdjCut = it => !!it && (it.kind === 'pause' || (it.kind === 'bid' && !!it.bid && it.bid.dir !== 'up'));
+/** The lines, the most money above target first. gs: keywords and targets (staModel tgAll); its: Map(pathKey → { it, id }), the changes that are ready; open: Map(pathKey → item),
+ *  those on their way; o: { tgt(g), cp(g), small(g) → 0..1 or null, off(g): put away }. */
+function tdjList(gs, its, open, o) {
+  const out = [];
+  gs.forEach(g => {
+    const go = its.get(g.pathKey), on = open.get(g.pathKey), it = on || (go && go.it);
+    const tgt = o.tgt(g), above = tdjAbove(g, tgt);
+    // (one put away is asked for first: its card leaves it out too, and the section says how many there are)
+    if (!(above >= TJ.MIN) || (!on && o.off(g)) || !tdjCut(it)) return;
+    const bid = (g.ent && g.ent.bid) || 0;
+    out.push({ k: g.pathKey, g, it, id: on ? on.tdy || '' : go.id, on: on || null, tgt, above, bid, price: tdjPrice(g, bid), top: tdjTop(o.cp(g), bid), small: o.small(g) });
+  });
+  return out.sort((p, q) => q.above - p.above || (p.k < q.k ? -1 : 1));
+}
+
+/* ---------- from the count of today.js ---------- */
+// The changes that the cards hold, once all of them are counted (today.js, tdyCount).
+function tdjMake() {
+  if (!TDY.T || !TDY.N || TJB.N === TDY.N || !tdyCounted(TDY.T)) return;
+  const its = new Map();
+  TJ_FROM.forEach(id => { const x = TDY.N.by.get(id); ((x && x.jobs) || []).forEach(it => { if (it.pathKey && !its.has(it.pathKey)) its.set(it.pathKey, { it, id }); }); });
+  TJB.its = its;
+  TJB.N = TDY.N;
+  TJB.M = staModel('ALL', '30');
+}
+// The lines of the brands picked, as the review list and the marks stand now: { list, half, off: how many are put away }.
+function tdjNow() {
+  const M = TJB.M, bs = tdyBrands(), gs = M.tgAll.filter(g => bs.includes(g.brand) && !g.bad), open = new Map(), fit = {};
+  ST_RL.items.forEach(x => { if (STA_OPEN_ST.includes(x.status) && x.pathKey && (x.kind === 'bid' || x.kind === 'pause')) open.set(x.pathKey, x); });
+  if (!M.tdjSmall) M.tdjSmall = tdjSmall(M.rows);
+  // (both reports of the same final days, or the share is not known)
+  bs.forEach(b => { const p = staTermsOf(b, '30'), q = staTgtsOf(b, '30'); fit[b] = !!(p.settled && q.settled && (p.rows || []).length && p.from && p.from === q.from && p.to === q.to); });
+  let off = 0;
+  const away = g => { if (!staMarkOf(g)) return false; off++; return true; };
+  const list = tdjList(gs, TJB.its, open, { tgt: g => (g.brandTerm ? STA.BRAND_TGT : g.ln.tgt), cp: g => ((staEnt(g.brand) || {}).cp || {})[g.cid],
+    small: g => (fit[g.brand] ? tdjShare(g.sp, M.tdjSmall.get(g.key) || 0) : null), off: away });
+  return { list, half: tdjHalf(gs), off };
+}
+
+/* ---------- drawing ---------- */
+const tdjBid = v => staMoney(v);
+const tdjName = g => staPathLabel(g.kw, g.mt);
+// Where a change stands that is on its way (its own words in the review list: search-terms.js staRlChip).
+function tdjWay(x) {
+  const [t, act] = x.status === 'approved' ? ['In the bulk file', 'data-tdyfile="1" title="Open the bulk file"'] : x.status === 'review' ? ['In the review list', 'data-tdj="list" title="Open the review list"']
+    : [x.hand ? 'Done by hand' : 'Downloaded', ''];
+  return act ? `<button type="button" class="tdy-tag is-ok" ${act}>${t}</button>` : `<span class="tdy-tag is-ok" title="Sellora looks for it in Amazon's record, which it reads every day">${t}</span>`;
+}
+function tdjBidHtml(j) {
+  const it = j.it, p = j.price, t = j.top, much = !!p && p.x != null && p.x > TJ.MORE;
+  const now = it.bid && it.bid.base === 'bid' && it.bid.from > 0 ? it.bid.from : j.bid;      // (a cut can be worked out from the click price: what is shown is the bid)
+  const main = it.kind === 'pause' ? '<b>Pause</b>' : `<b>${now > 0 ? tdjBid(now) + ' → ' : ''}${tdjBid(it.bid.to)}</b>`;
+  const price = !p ? '' : `<small${much ? ' class="tdj-much"' : ''}>Click price ${tdjBid(p.p)}${much ? `, ${p.x.toFixed(1)} times the bid` : p.w === '7 days' ? '' : ' (30 days)'}</small>`;
+  const top = !t ? '' : `<small title="${t.pct ? `The campaign raises bids by ${staInt(t.pct)}% for Top of Search.` : 'The campaign has no raise of its own for Top of Search.'}${t.dyn ? ' It bids up and down, so Amazon may add up to 100% more there.' : ''}">Top of Search${t.pct ? ` +${staInt(t.pct)}%` : ''}${t.dyn ? ', up and down' : ''}: up to ${tdjBid(t.max)}</small>`;
+  const see = much && TAB_OK('plc') ? `<a href="${staEsc(pkHref('plc', { brand: j.g.brand, q: j.g.cn }))}">Look at the placement first</a>` : '';
+  return main + price + top + see;
+}
+function tdjRowHtml(j, i) {
+  const g = j.g, nm = staEsc(`${tdjName(g)}, ${g.cn}`), d = TJB.busy.has(j.k) ? ' disabled' : '', at = act => `data-tdj="${act}" data-i="${i}"`;
+  const btns = j.on ? tdjWay(j.on) : `<button type="button" class="tdy-go" ${at('add')}${d} aria-label="Add to bulk file: ${nm}">Add to bulk file</button>`
+    + `<button type="button" class="tdy-soft" ${at('done')}${d} title="Changed it in Amazon yourself? Sellora follows it" aria-label="Done, changed in Amazon yourself: ${nm}">Done</button>`
+    + mkBtnsHtml(act => at(act) + d).replace(/ this suggestion"/g, `: ${nm}"`);
+  return `<tr data-tdjk="${staEsc(j.k)}"><th scope="row"><span>${staEsc(tdjName(g))}</span><small>${staEsc(staBrandName(g.brand) + ' · ' + g.cn)}</small></th>`
+    + `<td data-l="ACoS"><b>${g.s > 0 ? staPct(g.acos) : 'No sale'}</b><small>${g.o > 0 ? staInt(g.o) + ' order' + (g.o === 1 ? '' : 's') : staInt(g.c) + ' clicks'}</small></td>`
+    + `<td data-l="Small searches"><b>${j.small == null ? '—' : Math.round(j.small * 100) + '%'}</b><small>of its spend</small></td>`
+    + `<td data-l="Bid now and new">${tdjBidHtml(j)}</td>`
+    + `<td data-l="Above target"><b class="tdj-over">${staMoney0(j.above)}</b><small>of ${staMoney0(g.sp)} spent</small></td>`
+    + `<td class="tdj-act"><div class="tdy-btns">${btns}</div></td></tr>`;
+}
+const TJ_TIPS = { small: 'The part of its ad spend that went to searches with fewer than 3 clicks and no order: too small to judge one by one. A lower bid on the keyword is what reduces it',
+  bid: 'The bid now and the one Sellora suggests, what a click cost over the last 7 days, and the highest bid on Top of Search', above: 'Its ad spend, less what the target ACoS allows for its sales' };
+// The section, filled where Today keeps its place (#tdyJobs). Nothing while the changes are being counted for the first time, and nothing when there is no line.
+function tdjPaint() {
+  const el = $('tdyJobs');
+  tdjMake();
+  if (!el || !TJB.its || !TJB.M) return;
+  const X = tdjNow(), top = X.list.slice(0, TJ.MAX), rows = TJB.all ? top : top.slice(0, TJ.SHOW), left = top.length - rows.length;
+  TJB.on = rows;
+  if (!rows.length) { el.innerHTML = ''; return; }
+  const inHalf = X.list.filter(j => X.half.keys.has(j.k)).length, tip = k => ` title="${staEsc(TJ_TIPS[k])}"`;
+  const half = X.half.of < 2 ? '' : `${tdyN(X.half.n, 'keyword or target', 'keywords and targets')} of ${staInt(X.half.of)} ${X.half.n === 1 ? 'takes' : 'take'} half of the ad spend. ${inHalf ? `${staInt(inHalf)} of them ${inHalf === 1 ? 'has' : 'have'} a change here` : 'None of them has a change here'}.`;
+  el.innerHTML = '<div class="tdy-sec"><h3>Biggest keywords, one by one</h3><small>30 days, most money above target first</small></div>'
+    + `<div class="card tdj-card"><table class="tdj"><thead><tr><th scope="col">Keyword or target</th><th scope="col">ACoS</th><th scope="col"${tip('small')}>Small searches</th><th scope="col"${tip('bid')}>Bid now and new</th><th scope="col"${tip('above')}>Above target</th><th scope="col"><span class="tdj-sr">What to do</span></th></tr></thead>`
+    + `<tbody>${rows.map(tdjRowHtml).join('')}</tbody></table>`
+    + `<div class="tdy-more"><span>${staInt(rows.length)} of ${staInt(X.list.length)}${X.off ? ' · ' + mkShowBtn('st', X.off) : ''}</span>${left ? `<button type="button" class="tdy-link" data-tdj="more">Show ${staInt(left)} more</button>` : TJB.all && top.length > TJ.SHOW ? '<button type="button" class="tdy-link" data-tdj="less">Show fewer</button>' : ''}</div></div>`
+    + (half ? `<p class="tdy-na">${half}</p>` : '');
+}
+
+/* ---------- the buttons ---------- */
+function tdjPress(b) {
+  const act = b.dataset.tdj, j = TJB.on[Number(b.dataset.i)];
+  if (act === 'more' || act === 'less') { TJB.all = act === 'more'; tdjPaint(); return; }
+  if (act === 'list') { staRlOpen('all'); return; }
+  if (!j || TJB.busy.has(j.k)) return;
+  if (act === 'done') tdyDlgOpen(j.id, b, true, j);
+  else if (act === 'snooze' || act === 'dismiss') mkAsk(act, [{ page: 'st', key: staMarkKey(j.g), brand: j.g.brand, label: `${tdjName(j.g)} · ${j.g.cn}` }], { from: b });
+  else if (act === 'add') return tdjAdd(j);
+}
+// A copy of a line's change, to be saved: its own id, so that one taken back before keeps its own history.
+const tdjItem = j => Object.assign({}, j.it, { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at: Date.now(), trail: (j.it.trail || []).slice() });
+// Into the bulk file at once: the line already shows the change, so no window comes first.
+async function tdjAdd(j) {
+  TJB.busy.add(j.k);
+  tdjPaint();
+  try {
+    const it = tdjItem(j), nm = `“${tdjName(j.g).slice(0, 60)}”`;
+    if (tdyFree([it]).length) pkMsg((await tdySave([it], j.id)) ? `${nm} clashes with a change already waiting: it is in the review list for you to pick.` : `${nm} added to the bulk file.`);
+    else pkMsg(`${nm} is in the review list already, put there by somebody meanwhile.`);
+  } catch (e) { pkMsg('Could not add it: ' + saveErrWhy(e), true); }
+  TJB.busy.delete(j.k);
+  STM = null;
+  staRlBadge();
+  tdjPaint();
+  tdyAfterChange();
+}

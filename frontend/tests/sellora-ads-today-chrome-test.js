@@ -271,6 +271,40 @@ let H = null;
   ok('taken back: nothing is marked any more', await Hm(`ST_RL.items.filter(x => x.hand && x.status !== 'removed').length`) === 0);
   await ready();
 
+  console.log('\n== BIGGEST: one job a line, under the actions ==');
+  {
+    await go('today');
+    await ready();
+    const jobs = () => ev(`(() => { const s = document.getElementById('tdyJobs'), l = [...s.querySelectorAll('tbody tr')], w = document.documentElement.clientWidth, last = [...document.querySelectorAll('#tdyMain [data-tdy]')].pop(); return { n: l.length, on: s.getClientRects().length > 0, under: !!last && s.getBoundingClientRect().top > last.getBoundingClientRect().bottom,
+      keys: l.map(r => r.dataset.tdjk), over: [...s.querySelectorAll('*')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > w + 1).length, first: l.length ? l[0].innerText.replace(/\\s+/g, ' ') : '', btns: l.length ? [...l[0].querySelectorAll('button')].map(b => b.textContent.trim()) : [] }; })()`);
+    await until(`!!document.querySelector('#tdyJobs tbody tr')`, 8000, 'the biggest keywords').catch(() => { /* said below */ });
+    const g = await jobs();
+    ok('the biggest keywords stand under the actions, each once, with the bid now and new and four buttons', g.n > 0 && g.on && g.under && new Set(g.keys).size === g.n && /(\$\d+\.\d\d → \$\d+\.\d\d|Pause)/.test(g.first) && g.btns.join() === 'Add to bulk file,Done,Postpone,Remove', g);
+    for (const w of [1440, 1100, 900]) {
+      await size(w, 900);
+      await sleep(250);
+      const o = await jobs();
+      ok(`…${w} px wide: nothing past the side, no button's words cut`, !o.over && !(await cut('#tdyJobs :is(.tdy-go, .tdy-soft)')).length, [o.over, await cut('#tdyJobs :is(.tdy-go, .tdy-soft)')]);
+      if (w === 1440) await shot('today-biggest');
+    }
+    await size(1440, 900);
+    await click('#tdyJobs [data-tdj="done"][data-i="0"]');
+    await until(`!!document.querySelector('#tdyDlg [data-tdymark]') && !document.querySelector('#tdyDlg .tdy-wait')`, 8000, 'its Done');
+    d = await D();
+    ok('Done on a line: the window with that one change, ticked', d.on && d.ticks === 1 && d.ticked === 1 && await ev(`document.getElementById('tdyDlgOk').textContent`) === 'Mark 1 as done', d);
+    await key('Escape');
+    ok('…Escape: the focus is back on it', await ev(`document.activeElement.dataset.tdj === 'done'`), await ev('document.activeElement.outerHTML.slice(0, 160)'));
+    const before = await Hm('ST_RL.items.length');
+    await click('#tdyJobs [data-tdj="add"][data-i="0"]');
+    await until(`/In the bulk file|In the review list/.test((document.querySelector('#tdyJobs tbody tr') || {}).innerText || '')`, 8000, 'where it is now').catch(() => { /* said below */ });
+    ok('Add to bulk file: in the shared review list, and the line says where it is', await Hm('ST_RL.items.length') === before + 1 && (await jobs()).keys[0] === g.keys[0], [before, await Hm('ST_RL.items.length'), (await jobs()).first]);
+    // (out again, so that what follows finds the lists as they were)
+    await Hm(`staRlMove(ST_RL.items.find(x => x.pathKey === ${J(g.keys[0])} && x.status !== 'removed'), ['review', 'approved'], { status: 'removed', removedBy: '', removedAt: Date.now() }).then(() => { STM = null; staRlBadge(); tdyAfterChange(); return 1; })`);
+    await sleep(300);
+    await ready();
+    ok('…taken off the list there: its buttons are back', (await jobs()).btns.length === 4, await jobs());
+  }
+
   console.log('\n== OTHERS: Search Term Analysis ==');
   await go('st');
   await until(`!!document.querySelector('#paneSt [data-act="mk-snooze"]')`, 15000, 'its buttons');
@@ -372,6 +406,7 @@ let H = null;
   const narrow = await ev(`[...document.querySelectorAll('#tdyMain .tdy-row .tdy-rt')].map(e => Math.round(e.getBoundingClientRect().width))`);
   ok('…the words of a row keep their room beside its money', narrow.length >= 2 && Math.min(...narrow) >= 120, narrow);
   await shot('today-390', true);
+  ok('…the biggest keywords too, each a block with its figures named', await ev(`(() => { const t = document.querySelector('#tdyJobs tbody tr'), w = document.documentElement.clientWidth; return !!t && getComputedStyle(t).display === 'grid' && [...document.querySelectorAll('#tdyJobs *')].every(e => !e.getClientRects().length || e.getBoundingClientRect().right <= w + 1); })()`) && !(await cut('#tdyJobs :is(.tdy-go, .tdy-soft)')).length, await cut('#tdyJobs :is(.tdy-go, .tdy-soft)'));
   await click('#tdyMain [data-tdyadd="lower"].tdy-go');
   await until(`!!document.querySelector('#tdyDlg [data-tdyok]') && !document.querySelector('#tdyDlg .tdy-wait')`, 8000, 'the window on a phone');
   await sleep(200);
