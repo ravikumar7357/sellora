@@ -480,7 +480,7 @@ async function igBulk(list) {
   IG.msg = 'Saving…';
   igActBar();
   // (each change in its own brand's file: with "Both brands" on screen the button above holds both, and each brand's ads are in an account of its own)
-  const msg = await staFileNow(list.map(o => igItem(o.b || IG.brand, o.r, o.p, o.card, 'review')), 'stock');
+  const msg = await staFileNow(list.map(o => igItem(o.b || IG.brand, o.r, o.p, o.card, 'review')), 'stock', x => x.stock.sku || x.cn);
   IG.msg = '';
   if (!/^Not downloaded/.test(msg)) igTicksOut();
   return msg;
