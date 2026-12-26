@@ -123,6 +123,8 @@ const over = (C, r) => { C.run(`$('paneTrends').classList.remove('hide'); tRange
   same('Actions at a Glance: four actions of Today\'s list in its order, with their money, "4 of 5" and the way to Today', [(h.match(/class="ovf-a"/g) || []).length, [...h.matchAll(/class="ovf-v">([^<]*)</g)].map(m => m[1]), /4 of 5/.test(h), /href="#today"[^>]*>Open Today</.test(h)],
     [4, ['$5,000', '$4,100', '$3,200', '$2,300'], true, true]);
   ok('…each line starts with what to do', [...h.matchAll(/class="ovf-t"><b>([^<]*)</g)].every((m, i) => m[1].length > 5 && /\d/.test(m[1])), [kinds.slice(0, 4), h.slice(0, 200)]);
+  C.run(`TDY.T.list[0].c = { n: 2, m: 2, of: 9, d: 0, k: 7, w: 'x' }; TDY.T.list[1].c = { n: 0, m: 0, of: 9, d: 0, k: 9, w: 'x' }; TDY.T.list[2].was = { n: 30, m: 8, of: 12, d: 2, k: 4, w: 'x' }; ovcFirstAgain();`);
+  same('…and says what is ready for the bulk file, as Today does; nothing ready, or not counted: what was found', [...C.els.tFirst.innerHTML.matchAll(/class="ovf-t"><b>([^<]*)</g)].map(m => m[1]), ['2 campaigns ready to pause', 'Reduce bids on 11 products', '28 bids ready to lower, 2 to pause', 'Check 13 search terms']);
   C.run(`TDY.T.list = []; ovcFirstAgain();`);
   ok('…nothing to do: it says so', strip(C.els.tFirst.innerHTML).includes('Nothing to do in the ads right now'));
   C.run(`TDY.T = null; TDY.st = 'idle'; OVC.asked = 'busy'; ovcFirstAgain();`);
