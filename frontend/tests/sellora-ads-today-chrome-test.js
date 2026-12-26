@@ -354,6 +354,7 @@ let H = null;
   await until(`!!document.querySelector('#tdyDlg [data-tdymark]') && !document.querySelector('#tdyDlg .tdy-wait')`, 8000, 'the window of what was done, on a phone');
   await sleep(200);
   ok('…and those of the window of what was done, with the day', !(await cut('#tdyDlg :is(.btns > *, select)')).length && await ev(`document.getElementById('tdyDlgOk').getBoundingClientRect().bottom <= innerHeight`), await cut('#tdyDlg :is(.btns > *, select)'));
+  ok('…its longest day fits too: nothing to push sideways', await ev(`(() => { const m = document.querySelector('#tdyDlg .sta-mb'); return m.scrollWidth <= m.clientWidth + 1; })()`), await ev(`(() => { const m = document.querySelector('#tdyDlg .sta-mb'); return [m.scrollWidth, m.clientWidth]; })()`));
   await shot('today-done-390');
   await key('Escape');
   await go('st');
