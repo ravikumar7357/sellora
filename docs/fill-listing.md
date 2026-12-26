@@ -365,13 +365,13 @@ login, so nothing new should be asked for. Step 1 shows it.
 **Switch it on, on the droplet** (any time of day, after the deploy that holds this code):
 
 1. **A look first, always:** `sudo /opt/sellora/sellora adsjobs adids --until-done --reset`. While its name is not in `MIRROR_SKIP` it writes a side copy
-   only (`side_adIds`), which no page reads, so nothing changes for anybody. Its first line says `SIDE RUN`. It takes under a minute. **A good answer** ends like this, with
-   your own numbers:
+   only (`side_adIds`), which no page reads, so nothing changes for anybody. Its first line says `SIDE RUN`. It takes under a minute; when an answer fails it waits ten minutes
+   and asks again, three times at most. **A good answer** ends like this, with your own numbers:
    ```
    tick 1: ok · pass of 2026-12-28: done · SP 800 product ads (600 on, 200 paused) · CPC 300 product ads (250 on, 50 paused) · ended 2026-12-28 10:34 · wrote side_adIds
    The pass is done.
    ```
-   Stop here, and pass on the whole line, when it says `GAVE UP` (with `REFUSED`: that brand's login may not list the ads), `left out`, or `Amazon counts` another number.
+   Stop here, and pass on the whole line, when it says `GAVE UP` (with `REFUSED`: that brand's login may not list the ads) or `left out`.
 2. Add the name to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (the first line does nothing when it is there already):
    ```
    sudo grep -q '^MIRROR_SKIP=.*adIds' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,adIds/' /opt/sellora/.env
@@ -379,12 +379,13 @@ login, so nothing new should be asked for. Step 1 shows it.
    ```
    The second line shows it: **`adIds` must be at its end**. (Nothing shown: there is no such line in the file, so add one by hand.)
 3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
-4. `sudo /opt/sellora/sellora adsjobs status`: `adids` says `LIVE`. Its first pass is at 08:00 the next morning (switched on after 08:00: at its next 10-minute tick); to
+4. `sudo /opt/sellora/sellora adsjobs status`: `adids` says `LIVE`. Its first pass is within ten minutes (switched on before 08:00: at 08:00), then every morning; to
    have it at once: `sudo /opt/sellora/sellora adsjobs adids --until-done --reset`.
 
 **One server at a time:** two servers that both have it on ask Amazon the same questions twice. When Sellora moves to another server, take the name out on the old one first.
 
-**When a morning fails** for a brand, it keeps the ids it has, and the next morning reads them again. An Ad ID never changes; what can be a day old is whether the ad is on.
+**When a morning fails** for a brand, it keeps the ids it has, and the next morning reads them again. An Ad ID never changes. What can be a day old, or older after
+such a morning, is the list itself: a new ad is not in it yet, and whether an ad is on is as it was then. The time of the read is kept with it.
 
 **Kill switch:** take the name out again, look, and restart as in step 3:
 ```

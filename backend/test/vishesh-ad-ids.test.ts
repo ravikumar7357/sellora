@@ -10,7 +10,7 @@ import { liveCheck } from '../src/core/jobs/live.ts';
 import { Scheduler } from '../src/core/jobs/scheduler.ts';
 import { moduleJobs } from '../src/modules/index.ts';
 import { adsByHand } from '../src/modules/ads/timers/by-hand.ts';
-import { AID_LIST, aidReset, aidRows_, aidState_, aidSummary, aidTick } from '../src/modules/ads/timers/ad-ids.ts';
+import { AID_LIST, aidRows_, aidState_, aidSummary, aidTick } from '../src/modules/ads/timers/ad-ids.ts';
 import { ADS_TIMERS, AD_IDS_TIMER } from '../src/modules/ads/timers/jobs.ts';
 import { AD_IDS_CACHES, PPC_FROM_AMAZON, ppcMirrorSkipLine } from '../src/modules/ads/timers/ppc-from-amazon.ts';
 import { same } from './ads-standin.ts';
@@ -82,6 +82,19 @@ test('a pass: both brands, every page, only what can be paused or switched on; e
   same(x.t.services.jobMail.sentCount, { logged: 0, sent: 0 });
 });
 
+test('switched on during the day it reads at its next tick; a server that stops between the ids and its own notes reads them again, and nothing is lost', async () => {
+  const x = setup({ live: true, at: '2026-12-08T09:20:00Z' });
+  same([await x.ticks(), pages(x)], [1, ['SP', 'CPC']]);
+  // the state cannot be saved once the first brand's ids are in: that tick is lost, not the brand
+  const y = setup({ live: true }), set = y.d.props.setProperty.bind(y.d.props);
+  y.d.props.setProperty = async (k: string, v: string) => { if (/"st":"done"/.test(v)) throw new Error('the server stopped here'); return set(k, v); };
+  await assert.rejects(aidTick(y.d), /the server stopped here/);
+  same([(await y.read()).d.SP.ad.length, (await aidState_(y.d)).phase], [3, 'running']);
+  y.d.props.setProperty = set;
+  await y.ticks();
+  same([pages(y), Object.keys((await y.read()).d), (await aidState_(y.d)).phase], [['SP', 'CPC', 'SP', 'CPC'], ['SP', 'CPC'], 'done']);
+});
+
 test('once a day: nothing before 08:00, nothing twice, again the next morning; a new state replaces the old one, an ad that is gone is gone', async () => {
   const x = setup({ live: true, at: '2026-12-08T02:20:00Z' });
   same([(await aidTick(x.d)).rows, x.amazon.asked.length], [0, 0]);
@@ -97,9 +110,9 @@ test('once a day: nothing before 08:00, nothing twice, again the next morning; a
 });
 
 test('nothing is guessed: no SKU, an id that is no plain number, a number too long for JavaScript: left out and counted; an ad named twice is kept once', () => {
-  const r = aidRows_([ad('SP', 1), ad('SP', 2, 'ENABLED', { sku: undefined, asin: 'B0MADEUP01' }), ad('SP', 3, 'ENABLED', { adId: 'A0123XYZ' }), ad('SP', 4, 'ENABLED', { adId: 12345678901234567890 }),
-    ad('SP', 5, 'ENABLED', { adId: 555 }), ad('SP', 6, 'ENABLED', { adGroupId: null }), ad('SP', 7, 'ARCHIVED'), ad('SP', 8, 'PROPOSED'), ad('SP', 1, 'PAUSED')]);
-  same([r.left, r.ad.map(y => y[0] + ' ' + y[3] + ' ' + y[4])], [4, ['190000000000001 SKU-SP-1 P', '555 SKU-SP-5 E']]);
+  const r = aidRows_([ad('SP', 1), ad('SP', 2, 'ENABLED', { sku: undefined, asin: 'B0MADEUP01' }), ad('SP', 3, 'ENABLED', { adId: 'A0123XYZ' }), ad('SP', 4, 'ENABLED', { adId: Number('12345678901234567890') }),
+    ad('SP', 5, 'ENABLED', { adId: 555 }), ad('SP', 6, 'ENABLED', { adGroupId: null }), ad('SP', 6, 'ENABLED', { adGroupId: 'AG-X' }), ad('SP', 6, 'ENABLED', { campaignId: 'C01' }), ad('SP', 7, 'ARCHIVED'), ad('SP', 8, 'PROPOSED'), ad('SP', 1, 'PAUSED')]);
+  same([r.left, r.ad.map(y => y[0] + ' ' + y[3] + ' ' + y[4])], [6, ['190000000000001 SKU-SP-1 P', '555 SKU-SP-5 E']]);
 });
 
 test('a brand that fails keeps its last good copy, whole; three tries, then the reason is said and the other brand is not held up', async () => {
@@ -124,12 +137,17 @@ test('a brand that fails keeps its last good copy, whole; three tries, then the 
   same([n.err, n.d.SP.stale, n.d.SP.ad.length], [{}, undefined, 2]);
 });
 
-test('an empty list is not believed, nor one that goes round in a circle; a list that takes the whole tick is not kept in part', async () => {
+test('an empty list is not believed, nor one that stops early or goes round in a circle; a list that takes the whole tick is not kept in part', async () => {
   const x = setup({ live: true });
   await x.ticks();
   const again = async (set: () => void) => { x.t.clock.t += 24 * 60 * MIN; x.amazon.tookMs = 0; x.amazon.special = () => undefined; set(); await x.ticks(); const c = await x.read(); return [c.err.SP, c.d.SP.ad.length, c.d.SP.at]; };
   same(await again(() => { x.amazon.held.SP = []; }), ['Amazon listed no product ad', 3, '2026-12-08 08:00']);
   same(await again(() => { x.amazon.held.SP = [ad('SP', 1, 'ENABLED', { adId: 'A01' })]; }), ['Amazon named its 1 product ad(s) without a SKU or a number Sellora can use', 3, '2026-12-08 08:00']);
+  // the second page comes back empty, as an answer without a list, or as the last one of a list Amazon counts longer
+  const second = (json: J) => () => { x.amazon.page = 1; x.amazon.held.SP = [ad('SP', 1), ad('SP', 2)]; x.amazon.special = (b, body) => (b === 'SP' && body.nextToken ? { status: 200, json } : undefined); };
+  same(await again(second({})), ['Amazon answered page 2 without a list', 3, '2026-12-08 08:00']);
+  same(await again(second({ productAds: [], totalResults: 2 })), ['Amazon listed 1 product ads and counts 2', 3, '2026-12-08 08:00']);
+  x.amazon.page = 1000;
   same((await again(() => { x.amazon.special = b => (b === 'SP' ? { status: 200, json: { productAds: [ad('SP', 1)], nextToken: 'x' } } : undefined); }))[0],
     '/sp/productAds/list gave the same page mark twice — stopped, so the list is not cut short silently.');
   same((await again(() => { x.amazon.page = 1; x.amazon.held.SP = Array.from({ length: 9 }, (_, i) => ad('SP', i + 1)); x.amazon.tookMs = 60000; }))[0], 'the list took a whole tick (5 pages)');
@@ -167,11 +185,11 @@ test('by hand before it is switched on: at any hour, side_ copies only; its line
   const no: string[] = [];
   await run(no);
   assert.match(no.at(-2)!, /^tick 1: ok · pass of 2026-12-08: done · SP GAVE UP: REFUSED: Amazon does not let this login list the product ads \(Ads API 401 /);
-  // Amazon's own count is said only where it is another one
-  x.amazon.special = b => (b === 'SP' ? { status: 200, json: { productAds: [ad('SP', 1)], totalResults: 7 } } : undefined);
-  await aidReset(x.d);
-  await aidTick(x.d);
-  assert.match(aidSummary(await aidState_(x.d)), / · SP 1 product ads \(1 on, 0 paused\), Amazon counts 7 · CPC 1 product ads \(1 on, 0 paused\) · /);
+  // once the login is mended, the good line says nothing of the old trouble
+  x.amazon.special = () => undefined;
+  const good: string[] = [];
+  await run(good);
+  same(good.at(-2), 'tick 1: ok · pass of 2026-12-08: done · SP 3 product ads (2 on, 1 paused) · CPC 1 product ads (1 on, 0 paused) · ended 2026-12-08 06:00 · wrote side_adIds');
 });
 
 test('its name in MIRROR_SKIP is the switch; no other timer, and no cache the mirror copies, has that name; the docs give it', () => {

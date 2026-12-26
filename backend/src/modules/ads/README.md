@@ -435,7 +435,7 @@ Amazon's bulk sheet pauses one product ad only by its **Ad ID**, and nothing in 
 product ads. Both are compared with Apps Script's, so their shape stays. `adids` keeps the ids in a cache of their own, `adIds`:
 `{ v, at, err, d: { SP: { at, ad: [[adId, adGroupId, campaignId, sku, 'E' | 'P'], …], n: { on, off, left }, stale? }, CPC } }` (the head of `timers/ad-ids.ts`).
 - **No new kind of Amazon call**: `POST /sp/productAds/list` was on the read-only list already, for the nightly's letters.
-- **Never half a list**: a brand is read whole in one tick or not at all; an empty list, or one that stops on its way, is not believed. The brand then keeps its last good copy
+- **Never half a list**: a brand is read whole in one tick or not at all; an empty list, one that stops on its way, or one shorter than Amazon's own count, is not believed. The brand then keeps its last good copy
   (`stale`), the reason in `err`.
 - **Never a guess**: an ad without a SKU, or with an id that is not a plain number, is left out and counted (`left`).
 Tests: `test/vishesh-ad-ids.test.ts`. Switching it on: `docs/fill-listing.md`.
