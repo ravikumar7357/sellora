@@ -60,9 +60,11 @@ let H = null;
     await sleep(160);
     // (on a wide table the button on screen is the table's own copy, drawn anew from the page's: then the one that says it saves)
     const now = await look(sel) || await look(await pick('[data-saving]', 1000, true).catch(() => sel)), at = (o && o.at) || (now ? '[data-saving]' : sel);
+    // the second press, while the first is still being saved. (It came after the measuring and the picture: on a slow machine the save was over by then, and the press
+    // landed on what had moved there, a box of Dayparting that opens its details over every page after it.)
+    await tap(p);
     const pale = (await H.measure(at)).filter(x => x.text === S && (x.size < 12 || (x.ratio != null && x.ratio < x.need))).map(x => [x.size, x.ratio, x.color, x.bg]);
     if (o && o.pic) await shot(o.pic);
-    await tap(p);
     await until(`!document.querySelector('[data-saving]')`, 20000, 'the save to end');
     await sleep(350);
     return { was, now, pale, under };
