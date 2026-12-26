@@ -120,6 +120,10 @@ const item = (id, o) => Object.assign({ id, kind: 'pause', brand: 'SP', status: 
       && wait.every(x => !x.removedAt && !x.note && x.trail.length === 1 && x.trail[0].act === 'added'), L.map(x => [x.id, x.status, x.trail.map(t => t.act)]));
     await C.run(`staUndoAdd('${undoOf(toast())}')`); await settle(10);
     ok('…and Undo takes those back too', C.run(`ST_RL.items.filter(x => x.status === 'removed').length`) === 6, C.run('JSON.stringify(ST_RL.items.map(x => x.status))'));
+    // …also when the list was read again in between: the details' copy still says "waiting", the list's own says it was taken back
+    C.run(`LIST.forEach((x, i) => { x.id = 'e' + (i + 1); x.status = 'review'; x.trail = []; }); ST_RL.items = JSON.parse(JSON.stringify(LIST)).map(x => Object.assign(x, { status: 'removed' }));`);
+    await C.run(`pkRun('x1', 'review')`); await settle(10);
+    ok('the list was read again meanwhile: the ones taken back stay as they are', C.run(`ST_RL.items.length`) === 6 && C.run(`['e1', 'e2', 'e3'].every(id => ST_RL.items.find(x => x.id === id).status === 'removed')`), C.run('JSON.stringify(ST_RL.items.map(x => [x.id, x.status]))'));
     C.run(`ST_RL.items = []; LIST.forEach((x, i) => { x.id = 'd' + (i + 1); x.status = 'review'; }); refuse = 'd2'; dones = [];`);
     await C.run(`pkRun('x1', 'review')`); await settle(10);
     ok('the second one failed: "1 of 3", why, and Undo for the one that is in', /^1 of 3 changes sent to the review list\. The others could not be saved: .*(internet|reach)/.test(strip(toast())) && undoOf(toast()) && C.els.pkToast.classList.contains('pk-bad'), toast());
