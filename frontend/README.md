@@ -626,18 +626,12 @@ do · $981 at stake", with its count beside its name.
   tick; they go to the shared review list, approved, and "Download bulk file" is that list's own preview. Nothing goes to Amazon. For
   products out of stock a whole campaign goes in where every ad in it is out of stock. In a campaign with other products too, only the ads of the
   product without stock (26 Dec 2026), each by its **Ad ID**, which is the only way Amazon's file takes one ad: next point.
-- **One product ad in the bulk file** (26 Dec 2026, `src/app/ads/ad-ids.js`; **off** until the backend's timer `adids` is switched on, `docs/fill-listing.md`): Today's
-  "Ads on out-of-stock SKUs", and on Inventory Guard every pause or turning on of a product ad (its cards; from the details through "Send to review"), can go in the file, and "Undo this
-  file" puts the very same ad back. While the list of Ad IDs is not there, lacks the brand or is over 72 hours old, both pages are what they were, to the letter. An ad is found by brand,
-  campaign, ad group and SKU, and only when exactly one is; anything else stays out and says why. The id is written into the change when it is made (`stock.adId`), never later. A SKU whose
-  own stock is not known, stock read over 24 hours ago, units in FC transfer (or not known), and launch campaigns: never a pause. Tests: `tests/ads-ad-ids-test.js`, `tests/sellora-ads-ad-ids-chrome-test.js`.
-- **A file made at once** (26 Dec 2026: "Add to bulk file" in the details of a row, "Download bulk file" on Inventory Guard) is a record too:
-  its changes are first saved in the same shared review list (`adsActions`, no new table or rule) as downloaded, with the person and the time,
-  and then the file comes. So they stand under Downloaded and done with "Download again" and "Undo this file", in PPC History, and are
-  marked done when Amazon's data shows them, like every other bulk file. Not saved: no file, and the page says why. A change that is on the
-  list already is moved on, never written twice. The rows of the file are what they were; with both brands on screen, Inventory Guard now gives
-  a file for each brand (it was one file with both in it, and each brand's ads are in an account of its own). `search-terms.js`, A FILE MADE
-  AT ONCE; tests: `tests/ads-file-record-test.js`, `tests/sellora-ads-file-record-chrome-test.js`.
+- **One product ad in the bulk file** (26 Dec 2026, `src/app/ads/ad-ids.js`; **off** until the backend's timer `adids` is switched on, `docs/fill-listing.md`): the single ads of Today's
+  "Ads on out-of-stock SKUs", and every pause or turning on of a product ad on Inventory Guard's cards (from its details through "Send to review"), can go in the file, and "Undo this
+  file" puts the very same ad back. While the list of Ad IDs is not there, lacks the brand or is over 72 hours old, both pages are what they were. An ad is found by brand, campaign, ad group
+  and SKU, and only when exactly one is; anything else stays out and says why. The id is written into the change when it is made (`stock.adId`), never later. A pause of a SKU whose own stock is not known
+  from a read of the last 24 hours, or in a launch or ranking campaign, never gets one. On Today a SKU with units in FC transfer (or not known) stays out too; Inventory Guard's cards go by their own rules there, as
+  before. A paused ad stops its ad group for other changes only when no other product's ad runs in it. Tests: `tests/ads-ad-ids-test.js`, `tests/sellora-ads-ad-ids-chrome-test.js`.
 - **Done** (26 Dec 2026) is for what somebody changed in Amazon without the file: tick it and pick the day (for a bid, on a day
   the record was read: before or after that reading, because the record shows an earlier change already). It is saved in the same shared
   review list (`adsActions`, no new table or rule) as a downloaded change is, with `hand: 1`, the person and the day, so no page suggests it
@@ -660,6 +654,13 @@ do · $981 at stake", with its count beside its name.
   read, and the menu can count without reading anything else. Whoever opens Today writes it; making it at night is for the new server.
   An action put away since for one of its two brands stands with the other's count and money, and the headline then leaves the money at
   stake out until the figures are in. A list judged by unit costs (`u` not 0: this page made such until 24 Dec 2026) is not opened on.
+- **A file made at once** (26 Dec 2026: "Add to bulk file" in the details of a row, "Download bulk file" on Inventory Guard) is a record too:
+  its changes are first saved in the same shared review list (`adsActions`, no new table or rule) as downloaded, with the person and the time,
+  and then the file comes. So they stand under Downloaded and done with "Download again" and "Undo this file", in PPC History, and are
+  marked done when Amazon's data shows them, like every other bulk file. Not saved: no file, and the page says why. A change that is on the
+  list already is moved on, never written twice. The rows of the file are what they were; with both brands on screen, Inventory Guard now gives
+  a file for each brand (it was one file with both in it, and each brand's ads are in an account of its own). `search-terms.js`, A FILE MADE
+  AT ONCE; tests: `tests/ads-file-record-test.js`, `tests/sellora-ads-file-record-chrome-test.js`.
 - The page adds itself to `TABS`, `TAB_TITLE`, `TAB_INHERIT` (it comes with Search Term Analysis) and `PK_PAGES` from its own file.
 
 `tests/ads-today-test.js` (the sums, the marks, the file), `tests/sellora-ads-today-chrome-test.js` (the page, with real clicks).

@@ -322,7 +322,7 @@ function igBidRows(p, E, ch, agAsins, openKeys, b) {
 // The key of an item on the review list. (A campaign turned on from this page had the key of an ad in it until 26 Dec 2026; now the campaign's own, as everywhere.)
 const igKey = x => (x.kind === 'stock' && x.cid && /-cp$/.test((x.stock || {}).act) ? `stk:${x.stock.act}:${x.cid}` : x.key);
 // The ticks a person set on changes that are out in a file now: gone.
-const igTicksOut = () => ST_RL.items.forEach(x => { if (x.status === 'exported') delete IG.ticks[igKey(x)]; });
+const igTicksOut = () => ST_RL.items.filter(x => x.status === 'exported' && igKey(x) in IG.ticks && delete IG.ticks[igKey(x)]).length;
 // Is this very SKU's stock known, from a read of the last IG_STALE_H hours?
 const igSkuKnown = (st, sku) => !!st && sku in (st.m || {}) && igHours(st.at) != null && igHours(st.at) <= IG_STALE_H;
 // Sellora's own stock pauses still standing: the 'stock' items that paused (applied / done / in a file) and no later enable. By product; .ads: the single
@@ -435,10 +435,9 @@ function igBulkRow(x) {
   if (/^(pause|enable)-ad$/.test(s.act) && s.adId && x.cid && x.ag) return { row: Object.assign(base, { 'Entity': 'Product Ad', 'Operation': 'Update', 'Ad Group ID': x.ag, 'Ad ID': s.adId, 'State': s.act === 'pause-ad' ? 'paused' : 'enabled' }) };
   return { skip: typeof aidWhyNot === 'function' ? aidWhyNot(x) : 'A product ad needs its Ad ID in Amazon\'s bulk sheet, which Sellora\'s record does not hold yet: Apply, or pause it in Campaign Manager.' };
 }
-// The reverse of a stock item as bulk rows (Search Term Analysis's staUndoRow hands kind 'stock' here): the other state, the bid it had, a new campaign paused.
+// The reverse of a stock item as bulk rows (Search Term Analysis's staUndoRow hands kind 'stock' here, but for a product ad): the other state of the campaign, the bid it had, a new campaign paused.
 function igUndoRow(x, E) {
-  const s = x.stock || {}, back = { 'pause-ad': 'enable-ad', 'enable-ad': 'pause-ad', 'pause-cp': 'enable-cp', 'enable-cp': 'pause-cp' }[s.act], as = o => igBulkRow(Object.assign({}, x, { stock: Object.assign({}, s, o) }));
-  if (/-ad$/.test(s.act) && !s.adId) return { skip: 'its Ad ID is not on record' };
+  const s = x.stock || {}, back = { 'pause-cp': 'enable-cp', 'enable-cp': 'pause-cp' }[s.act], as = o => igBulkRow(Object.assign({}, x, { stock: Object.assign({}, s, o) }));
   if (s.create) return lnfUndoRows({ launch: { camps: [{ n: s.create.name }] } }, E);
   if (s.bid) return s.bid.from > 0 ? as({ bid: Object.assign({}, s.bid, { to: s.bid.from }) }) : { skip: 'the old bid is not on record' };
   return back ? as({ act: back }) : { skip: 'no undo for this kind' };
@@ -1123,17 +1122,22 @@ function igDrawerOpen(asin) {
   const S = igSources(), b = IG.brand, M = IG_M;
   // Demo data: Where it runs reads the demo's own product ads and campaign record (the caches hold the real account's)
   const src = S.demo ? { pack: (S.ag || {})[b] || null, ent: S.ent(b) } : {};
-  // after a button: the page, then this panel again, on what is now true (what closing it does stays: back to the review list, when it was opened from there)
-  const again = { done: () => { igTicksOut(); IG_M = null; renderInvGuard(); }, reopen: () => { const shut = PK.dr && PK.dr.o.onClose; igDrawerOpen(asin); if (shut && PK.dr) PK.dr.o.onClose = shut; } };
+  // after a button, once the page is drawn again: this panel too, on what is now true (what closing it does stays: back to the review list, when it was opened from there)
+  const reopen = () => {
+    const shut = PK.dr && PK.dr.o.onClose;
+    if (igTicksOut()) { IG_M = null; renderInvGuard(); }
+    igDrawerOpen(asin);
+    if (shut && PK.dr) PK.dr.o.onClose = shut;
+  };
   if (String(asin).startsWith('cp:')) {
     const cid = asin.slice(3), c = M.cards.camp.find(x => x.cid === cid);
     if (!c) return;
     const r = c.rows[0];
-    pkRecOpen({ key: 'ig:' + asin, brand: b, reason: 'stock', title: c.cn, sub: `Campaign · ${staEsc(staBrandName(b))}`, demo: () => IG.demo,
+    pkRecOpen({ key: 'ig:' + asin, brand: b, reason: 'stock', reopen, title: c.cn, sub: `Campaign · ${staEsc(staBrandName(b))}`, demo: () => IG.demo,
       why: `<p><b>Campaign safety</b> — every product in it is out of stock or paused for stock: ${c.ps.map(p => staEsc(p.skus[0] || p.asin)).join(', ')}.</p>${r.note ? `<p class="pk-rnote">${staEsc(r.note)}</p>` : ''}`,
       own: c.block ? [] : [Object.assign(igChange({ card: 'camp', r, p: null }), { on: !!r.tick && !r.blocked, note: r.note })],
       where: Object.assign({ cids: [cid] }, src), win: 'Window (advertised-product report, 30 d)', d7: 'Last 7 days (search terms)', advertised: [cid], winShort: '30 d',
-      history: pkHistoryHtml(x => x.kind === 'stock' && x.cid === cid, 'No stock change by Sellora on this campaign yet.'), ...again });
+      history: pkHistoryHtml(x => x.kind === 'stock' && x.cid === cid, 'No stock change by Sellora on this campaign yet.'), done: () => { IG_M = null; renderInvGuard(); } });
     return;
   }
   const p = M.products.find(x => x.asin === asin);
@@ -1159,7 +1163,7 @@ function igDrawerOpen(asin) {
   const W = pkWinBlocks((src.pack || pkAgPack(b)) ? wrows : null, pkAgSpan(b, src.pack),
     { src: DAY, what: `${M.set.win} d`, from: V.lo, to: end(V.adTo, V.hi), m: V.sp == null && V.c == null && V.as == null ? null : pkFigs({ c: V.c, sp: V.sp, s: V.as, o: V.o, u: V.au }), why: 'PPC & Organic\'s daily figures are not loaded on this screen',
       na: { i: 'The daily figures hold no impressions', u: 'No ad units for these days' } });
-  pkRecOpen({ key: 'ig:' + asin, brand: b, reason: 'stock', title: p.title || asin, sub: `${staEsc(staBrandName(b))} · ${staEsc(card)}`, demo: () => IG.demo,
+  pkRecOpen({ key: 'ig:' + asin, brand: b, reason: 'stock', reopen, title: p.title || asin, sub: `${staEsc(staBrandName(b))} · ${staEsc(card)}`, demo: () => IG.demo,
     head: pkProduct(asin, p.skus, p.title, '', { parent: igParent(asin) }),
     why: `<p><b>${staEsc(card)}</b> — ${staEsc(p.why || 'Nothing to do now.')}</p>${c && c.block ? `<p class="pk-rnote">No action offered now: ${staEsc(c.block)}.</p>${/old|time is unknown/.test(c.block) ? `<p class="ig-rs">${igRsHtml(true)}</p>` : ''}` : ''}${p.card === 'ready' && c ? igBuild(c) : ''}`,
     own, rows: wrows, where: wspec, win: 'Window (advertised-product report, 30 d)', d7: 'Last 7 days (search terms, its ad group)',
@@ -1173,7 +1177,7 @@ function igDrawerOpen(asin) {
     history: pkHistoryHtml(x => x.kind === 'stock' && x.stock && x.stock.asin === asin, 'No stock change by Sellora for it yet.'),
     // (a product ad sent to the review list from here takes its Ad ID with it, as from the cards: the file is made there)
     review: l => pkReviewItems(l.map(c => (typeof aidPut === 'function' ? aidPut(c.item, igSkuKnown(S.stock[b], (c.item.stock || {}).sku)) : c.item))),
-    ...again });
+    done: () => { IG_M = null; renderInvGuard(); } });
 }
 
 /* ---------- demo data (Dayparting's pattern: made-up stores, nothing saved, sent or applied) ---------- */

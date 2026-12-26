@@ -388,16 +388,14 @@ login, so nothing new should be asked for. Step 1 shows it.
 **What changes on the pages:** Today's "Ads on out-of-stock SKUs" and Inventory Guard's product ads can be added to the bulk file, and "Undo this file" can put them back.
 A change that was put on the review list before the switch has no Ad ID: remove it there and add it again.
 
-**The first such line at Amazon: try one ad, before anybody sends many.** Amazon has not taken a line like this from Sellora yet, and its help says that the ids in its bulk sheets are
-not those of its advertising console. What Sellora reads comes from its API, so look before the first upload:
+**The first such line at Amazon: try one ad, before anybody sends many.** Amazon has not taken a line like this from Sellora yet.
 
-1. In Sellora, open Today, "Ads on out-of-stock SKUs", and tick **one ad only** (a product without stock: nothing is lost while it is off). Add it to the bulk file and download that.
-   The file has one row: Entity *Product Ad*, Operation *Update*, State *paused*, with a Campaign ID, an Ad Group ID and an Ad ID.
-2. In Amazon's Campaign Manager of the same brand, *Bulk operations*, download a sheet of the Sponsored Products campaigns, and find the row of that ad: Entity *Product Ad*, the SKU and the ad
-   group that Sellora named. **Its three numbers must be those of Sellora's file.** Others: stop, upload nothing, cancel the download in the review list, and say so.
-3. Upload Sellora's file in the same place and read Amazon's report: one row, no error. In Campaign Manager that ad, and only that one, is paused.
-4. After the next night Sellora shows it as done (Review list, "Downloaded and done"). *Undo this file* there gives a file that turns the ad on again: worth trying once too, with an ad
-   that has stock again.
+1. Do step 1 above first, with its comparison: the three numbers of one ad of each brand are those of Amazon's own bulk sheet.
+2. In Sellora, open Today, "Ads on out-of-stock SKUs": *Untick all*, tick **one line that says "Pause product ad"** (a product without stock: nothing is lost while it is off), and add it.
+3. Open the *Review list*, tick only that change (the list is shared, and without a tick the file takes everybody's approved changes), then *Preview bulk file*. It must have **one row**, with the SKU and its
+   Ad ID. Download it.
+4. In the Campaign Manager of the same brand, *Bulk operations*, upload that file and read Amazon's report: one row, no error. In Campaign Manager that ad, and only that one, is paused.
+5. After the next night Sellora shows it as done (Review list, "Downloaded and done"). *Undo this file* there gives a file that turns the ad on again: worth trying once too.
 
 **One server at a time:** two servers that both have it on ask Amazon the same questions twice. When Sellora moves to another server, take the name out on the old one first.
 

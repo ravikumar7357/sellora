@@ -5339,6 +5339,7 @@ async function staRedownload(batch) {
 function staUndoRow(x) {
   const base = { 'Product': 'Sponsored Products', 'Campaign ID': x.cid };
   const E = staEnt(x.brand);
+  if (x.kind === 'stock' && !/-ad$/.test((x.stock || {}).act)) return igUndoRow(x, E);      // Inventory Guard's: the campaign's state, the bid (ads/inv-guard.js)
   if (x.kind === 'plc') {
     if (x.plc.from == null) return { skip: 'the old % is not on record' };
     return { row: Object.assign(base, { 'Entity': 'Bidding Adjustment', 'Operation': 'Update', 'Placement': x.plc.bulk, 'Percentage': x.plc.from },
@@ -5369,7 +5370,10 @@ function staUndoRow(x) {
       x.kind === 'exact' ? { 'Entity': 'Keyword', 'Keyword ID': hit.id } : { 'Entity': 'Product Targeting', 'Product Targeting ID': hit.id }) };
   }
   if (x.kind === 'launch') return lnfUndoRows(x, E);   // its campaigns paused
-  if (x.kind === 'stock') return igUndoRow(x, E);      // Inventory Guard's: the campaign's state, the bid (ads/inv-guard.js)
+  if (x.kind === 'stock' && /-ad$/.test((x.stock || {}).act)) {
+    if (!x.stock.adId) return { skip: 'its Ad ID is not on record' };
+    return staBulkRow(Object.assign({}, x, { stock: Object.assign({}, x.stock, { act: x.stock.act === 'pause-ad' ? 'enable-ad' : 'pause-ad' }) }));
+  }
   return { skip: 'no undo for this kind' };
 }
 // "Undo this file": a bulk file that puts every change of one batch back; the items say so once downloaded. Changes not yet
