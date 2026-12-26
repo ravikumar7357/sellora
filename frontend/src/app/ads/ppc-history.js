@@ -281,8 +281,7 @@ function ppchChange(x) {
 }
 const ppchStatusWord = x => ({ review: 'Waiting', approved: 'Approved', failed: 'Apply failed', applying: 'Applying', done: 'Seen at Amazon',
   applied: 'Applied', undone: 'Undone', removed: 'Removed' }[x.status] || (x.status === 'exported' ? (staNotSeen(x) ? 'Not seen at Amazon' : 'In bulk file') : x.status || ''));
-const ppchChip = x => (x.amz ? staBadge('Made at Amazon', 'info') : x.status === 'applying' ? staBadge('Applying', 'info') : staRlChip(x));
-const ppchStatusOf = x => (x.amz ? 'Made at Amazon' : ppchStatusWord(x));
+const ppchChip = x => (x.status === 'applying' ? staBadge('Applying', 'info') : staRlChip(x));
 // One change as the page uses it: the item, its steps, the first and last step, and the text the filter looks in.
 function ppchModel(x) {
   const trail = ppchTrailOf(x);
@@ -295,6 +294,10 @@ function ppchModel(x) {
     all: ((x.amz && x.amz.all) || []).join(', '),   // the words of a row of many (Amazon's record), for the exports
     hay: [x.term, x.target, x.kw, x.cn, x.agn, x.what, ch.text, staBrandName(x.brand)].concat((x.amz && x.amz.all) || [], trail.map(e => ppchName(e) + ' ' + (e.email || ''))).join(' ').toLowerCase() };
 }
+
+// The status of any change on the page, one made at Amazon (ads/amz-changes.js) too: its word, its chip.
+const ppchStatusOf = x => (x.amz ? 'Made at Amazon' : ppchStatusWord(x));
+const ppchChipOf = x => (x.amz ? staBadge('Made at Amazon', 'info') : ppchChip(x));
 
 /* ---------- the product of a change (3 Dec 2026): its ASIN where Sellora knows it, and what its ad group advertises ---------- */
 const PPCH_ASIN_RE = /^(B0[A-Z0-9]{8}|\d{9}[\dX])$/;
@@ -515,7 +518,7 @@ function ppchDrawItems(items, total, loading) {
       <td class="sta-stick"><div class="sta-tc"><div class="sta-term">${caret}${staEsc(m.label || '—')}</div>${m.sub ? `<small class="sta-s">${staEsc(m.sub)}</small>` : ''}${ppchProdHtml(m)}
         <div class="sta-under">${staBadge(staBrandName(m.brand), 'brand-' + m.brand)}${staBadge(m.kindName)}</div></div></td>
       <td class="ppch-what">${m.ch.text ? staEsc(m.ch.text) : staDash}</td>
-      <td>${ppchChip(x)}<small class="sta-s" title="Added ${staEsc(ppchWhen(add.t || x.at))} by ${staEsc(ppchName(add))}">${staInt(m.trail.length)} step${m.trail.length === 1 ? '' : 's'} since ${staEsc(staDay(add.t || x.at))}</small></td>
+      <td>${ppchChipOf(x)}<small class="sta-s" title="Added ${staEsc(ppchWhen(add.t || x.at))} by ${staEsc(ppchName(add))}">${staInt(m.trail.length)} step${m.trail.length === 1 ? '' : 's'} since ${staEsc(staDay(add.t || x.at))}</small></td>
       ${adsKit(() => rslCell(m)) || '<td></td>'}
       <td>${staEsc(ppchVerb(last))}<small class="sta-s ppch-when">${staEsc(ppchWhen(last.t))}</small></td>
       <td>${ppchPerson1(last, true)}</td>
