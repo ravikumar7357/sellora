@@ -1,11 +1,11 @@
 /* OUR OWN TEST (never touched by the sync): ONE PRODUCT AD IN THE BULK FILE (26 Dec 2026, ads/ad-ids.js), without a browser, over the real files and the made-up accounts of
- * tests/ads-today-test.js and tests/inv-guard-test.js. The same in a real browser: sellora-ads-today-chrome-test.js.
+ * tests/ads-today-test.js and tests/inv-guard-test.js. The same in a real browser: sellora-ads-ad-ids-chrome-test.js.
  *   LIST   Amazon's Ad IDs: exactly one ad by brand, campaign, ad group and SKU, or none and why; no list, a brand missing or an old one: as if there were none;
  *   OFF    without the list Today and Inventory Guard are what they were, to the letter;
  *   TODAY  the ads of a product out of stock in a campaign with other products go in the file, one row each; what stays out, and why; Done keeps those;
- *   FILE   review list → file → the same row again → seen at Amazon → the undo file, which turns the very same ad on again;
- *   GUARD  Inventory Guard: its cards, its details and Back in stock; a SKU whose own stock is not known never goes in as a pause;
- *   NIGHT  the server may read the list for Today's counts.
+ *   FILE   review list → file → the same row again → seen at Amazon → the undo file, which turns the very same ad on again; the other changes of a shared ad group go on;
+ *   GUARD  Inventory Guard: its cards, its details and Back in stock, for each ad; a SKU whose own stock is not known, or a launch campaign, never goes in as a pause;
+ *   NIGHT  the server's own run of the page counts the same.
  *   node tests/ads-ad-ids-test.js */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -54,6 +54,13 @@ const card = C => { C.run('TDY.all = true; renderToday()'); return strip(C.els.t
     const y = of('c1', 'g1', 'A-1');
     C.run(`AID.d.SP.at = '${ago(73)}'`);
     same('71 hours old: used. 73 hours old, or without a time: as if it were off', [y, of('c1', 'g1', 'A-1'), J(C, `(AID.d.SP.at = '', aidOf('SP', 'c1', 'g1', 'A-1', 'pause-ad'))`)], [{ id: '41' }, null, null]);
+    const late = app({ globals: { setTimeout: (f, ms) => (ms === 10000 ? setTimeout(f, 30) : ms > 9000 ? 0 : setTimeout(f, 0)) } });
+    late.run('baCall = () => new Promise(r => { ANSWER = r; })');
+    await late.run('aidLoad()');
+    const before = J(late, `aidOf('SP', 'c1', 'g1', 'A-1', 'pause-ad')`);
+    late.run(`ANSWER({ data: { d: { SP: { at: '${ago(1)}', ad: [['41', 'g1', 'c1', 'A-1', 'E']] } } } })`);
+    await settle(5);
+    same('one that does not answer holds no page longer than 10 seconds; an answer that comes later is used', [before, J(late, `aidOf('SP', 'c1', 'g1', 'A-1', 'pause-ad')`)], [null, { id: '41' }]);
     const F = app({ fail: true });
     await F.run('aidLoad()');
     same('a read that fails is no error, only no list', J(F, `aidOf('SP', 'c1', 'g1', 'A-1', 'pause-ad')`), null);
@@ -149,6 +156,28 @@ const card = C => { C.run('TDY.all = true; renderToday()'); return strip(C.els.t
       [{ skip: 'its Ad ID is not on record' }, 'paused']);
   }
 
+  {
+    // the ad group a2 holds NAP-01 (paused) and RUN-01 (it runs): what is done for RUN-01 there goes on
+    const E = await visit({ store: clone(STOCK), cache: shop().cache }), at = 'cid: "c2", ag: "a2"';
+    const clash = (stock, more) => J(E, `(ST_RL.items = [{ id: 'p', kind: 'stock', brand: 'SP', status: 'exported', ${at}, term: 'NAP-01', stock: ${JSON.stringify(stock)} }, { id: 'b', kind: 'bid', brand: 'SP', status: 'approved', ${at}, term: 'w', kw: 'w', mt: 'EXACT', bid: { from: 1, to: 1.2, dir: 'up' } }${more || ''}], staClashOf(ST_RL.items[1]))`);
+    const ad = { act: 'pause-ad', sku: 'NAP-01', adId: '7' };
+    same('a bid raised in the ad group of a paused ad: no clash while another product\'s ad runs in it', clash(ad), '');
+    ok('…a clash when that one is paused too, or for a change from before the Ad IDs', /one pauses a product ad of the ad group/.test(clash(ad, `, { id: 'q', kind: 'stock', brand: 'SP', status: 'review', ${at}, term: 'RUN-01', stock: { act: 'pause-ad', sku: 'RUN-01', adId: '8' } }`)) && /one pauses a product ad/.test(clash({ act: 'pause-ad', sku: 'NAP-01' })));
+    ok('…and two changes of the same ad always do', /both change the same product ad/.test(J(E, `(ST_RL.items = [{ id: 'p', kind: 'stock', brand: 'SP', status: 'approved', ${at}, stock: ${JSON.stringify(ad)} }, { id: 'q', kind: 'stock', brand: 'SP', status: 'approved', ${at}, stock: { act: 'enable-ad', sku: 'NAP-01', adId: '7' } }], staClashOf(ST_RL.items[0]))`)));
+    // its campaign was paused after the upload: the letters say "campaign paused" and nothing of the ad; Amazon's list has the ad's own state
+    const w = shop(), out = (id, h) => ({ v: 2, brand: 'SP', kind: 'stock', reason: 'stock', key: 'k' + id, cid: 'c2', ag: 'a2', term: 'NAP-01', status: 'exported', at: Date.now() - 50 * H, exportedAt: Date.now() - h * H, batch: 'f' + id, stock: { act: 'pause-ad', sku: 'NAP-01', asin: 'B0NAPKIN01', adId: id }, trail: [] });
+    w.cache.adGroup.d.SP.rows.filter(x => x.ag === 'a2').forEach(x => { x.st = 'c'; });
+    w.cache.adIds = { at: ago(2), d: { SP: { at: ago(2), ad: [['71', 'a2', 'c2', 'NAP-01', 'P'], ['72', 'a2', 'c2', 'NAP-02', 'E'], ['73', 'a2', 'c2', 'NAP-03', 'P']] } } };
+    Object.assign(w.store, { 'adsActions/x1': out('71', 30), 'adsActions/x2': out('72', 30), 'adsActions/x3': out('73', 1) });
+    const K = await visit(w);
+    await K.run('aidLoad(true)'); await settle(60);
+    same('seen in Amazon\'s list by its number; not one that still runs, nor in a list from before the file', ['x1', 'x2', 'x3'].map(k => w.store['adsActions/' + k].status), ['done', 'exported', 'exported']);
+    const LC = fs.readFileSync(path.join(APP, 'listing', 'listing-content.js'), 'utf8');
+    E.run(LC.slice(LC.indexOf('const LC_CRC'), LC.indexOf('};', LC.indexOf('const lcColName')) + 2));      // (the sheet's own writer: a zip that is not packed, so its text can be read)
+    const xml = Buffer.from(J(E, `(() => { const r = igBulkRow({ kind: 'stock', cid: '300000000000000021', ag: '300000000000000022', stock: { act: 'pause-ad', sku: 'X', adId: '300000000000000023' } }).row; return Array.from(staXlsx('Sponsored Products Campaigns', [STA_BULK_COLS, STA_BULK_COLS.map(c => r[c] == null ? '' : r[c])])); })()`)).toString('utf8');
+    ok('in the sheet the three numbers are text, every digit there', ['21', '22', '23'].every(n => new RegExp(`t="inlineStr"[^>]*><is><t[^>]*>3000000000000000${n}</t>`).test(xml)), xml.slice(xml.indexOf('<row r="2"'), xml.indexOf('<row r="2"') + 600));
+  }
+
   console.log('\n== GUARD ==');
   {
     const page = async list => {
@@ -170,18 +199,32 @@ const card = C => { C.run('TDY.all = true; renderToday()'); return strip(C.els.t
     same('with it: out of stock and low cover paused, FC transfer and back in stock turned on', [['oos', 'S1'], ['low', 'S2'], ['fc', 'S3'], ['back', 'S7']].map(([k, s]) => J(On, `(r => [r['Ad ID'], r['Ad Group ID'], r['Campaign ID'], r.State])(igBulkRow(igItem('SP', (${pick})('${k}', '${s}').r, null, 'x')).row)`)),
       [['800000000001', 'AG1', 'CP1', 'paused'], ['800000000002', 'AG2', 'CP2', 'paused'], ['800000000003', 'AG2', 'CP2', 'enabled'], ['800000000007', 'AG7', 'CP7', 'enabled']]);
     same('its button counts such an ad in', J(On, `igChange((${pick})('oos', 'S1')).bulkSkip`), '');
-    ok('one that is not in the list: out, with that reason', /not in Amazon's list/.test(J(On, `igBulkRow(igItem('SP', (${pick})('oos', 'S9').r, null, 'oos')).skip`)) && /not in Amazon's list/.test(J(On, `igChange((${pick})('oos', 'S9')).bulkSkip`)));
-    const said = await On.run(`igBulk([(${pick})('oos', 'S1'), (${pick})('oos', 'S9')])`);
-    ok('the file from the card: the one row, and what was left out', /^1 row in the bulk file · 1 left out \(S9: Its Ad ID/.test(said) && J(On, 'FILED[0]').length === 1 && J(On, 'FILED[0][0]')['Ad ID'] === '800000000001', said);
+    ok('one that is not in the list: out, with that reason', /not in Amazon's list/.test(J(On, `igBulkRow(igItem('SP', (${pick})('oos', 'S10').r, null, 'oos')).skip`)) && /not in Amazon's list/.test(J(On, `igChange((${pick})('oos', 'S10')).bulkSkip`)));
+    same('one in a launch campaign stays out, also when a person ticks it', J(On, `igBulkRow(igItem('SP', (${pick})('oos', 'S9').r, null, 'oos'))`), { skip: 'Launch / ranking campaign: left alone' });
+    On.run('ST_RL.items = []');
+    const said = await On.run(`igBulk([(${pick})('oos', 'S1'), (${pick})('oos', 'S10')])`), kept = J(On, 'ST_RL.items');
+    ok('the file from the card: the one row, and what was left out', /^1 row in the bulk file · 1 left out \([^)]*S10: Its Ad ID/.test(said) && J(On, 'FILED[0]').length === 1 && J(On, 'FILED[0][0]')['Ad ID'] === '800000000001', said);
+    ok('…kept in the review list as downloaded, so it has its undo: the same ad on again', kept.length === 1 && kept[0].status === 'exported' && !!kept[0].batch && kept[0].bulk['Ad ID'] === '800000000001' && J(On, 'staUndoRow(ST_RL.items[0]).row').State === 'enabled' && J(On, 'staUndoRow(ST_RL.items[0]).row')['Ad ID'] === '800000000001', kept);
     await On.run(`igSend([(${pick})('oos', 'S1')])`);
     same('Send to review: the item has its Ad ID, so the file can be made there', J(On, 'SENT.pop().stock.adId'), '800000000001');
     // the same product under a second SKU that the stock does not know
-    On.run(`ST.ag.SP.rows.push({ ag: 'AG1', cid: 'CP1', a: 'B0A1', sku: 'S1B', i: 5, c: 1, sp: 1, o: 0, s: 0, st: 'E' }); PX_MEMO = new Map(); IG_M = igModel(igSources(), 'SP');`);
-    same('a SKU whose own stock is not known is never paused through the file, though the list has it', [J(On, `igBulkRow(igItem('SP', (${pick})('oos', 'S1B').r, null, 'oos'))`), J(On, `igBulkRow(igItem('SP', (${pick})('oos', 'S1').r, null, 'oos')).row['Ad ID']`)], [{ skip: 'The stock of this SKU is not known' }, '800000000001']);
+    On.run(`ST_RL.items = []; ST.ag.SP.rows.push({ ag: 'AG1', cid: 'CP1', a: 'B0A1', sku: 'S1B', i: 5, c: 1, sp: 1, o: 0, s: 0, st: 'E' }); PX_MEMO = new Map(); IG_M = igModel(igSources(), 'SP');`);
+    same('a SKU whose own stock is not known is never paused through the file, though the list has it', [J(On, `igBulkRow(igItem('SP', (${pick})('oos', 'S1B').r, null, 'oos'))`), J(On, `igBulkRow(igItem('SP', (${pick})('oos', 'S1').r, null, 'oos')).row['Ad ID']`)], [{ skip: 'The stock of this SKU is not known now' }, '800000000001']);
     On.run(`pkReviewItems = async l => { SENT.push(...l); return ''; }; igDrawerOpen('B0A1');`);
     await On.run(`PK.acts['dr:ig:B0A1'].review(PK.acts['dr:ig:B0A1'].list())`);
-    same('from its details too', J(On, `SENT.filter(x => x.stock.act === 'pause-ad').map(x => [x.stock.sku, x.stock.adId || x.stock.noId])`), [['S1', '800000000001'], ['S1B', 'The stock of this SKU is not known']]);
+    same('from its details too', J(On, `SENT.filter(x => x.stock.act === 'pause-ad').map(x => [x.stock.sku, x.stock.adId || x.stock.noId])`), [['S1', '800000000001'], ['S1B', 'The stock of this SKU is not known now']]);
     same('one that was put on the list without its Ad ID does not get it afterwards', J(On, `igBulkRow({ kind: 'stock', brand: 'SP', cid: 'CP1', ag: 'AG1', stock: { act: 'pause-ad', sku: 'S1' } })`), { skip: 'It was put on the list without its Ad ID: remove it, then add it from Today or Inventory Guard' });
+    {
+      // S7 was paused in two ad groups; its product has 60 units, all of them under S7, none under S7B
+      const B = await page({ at, d: { SP: { at, ad: L.d.SP.ad.concat([ad(8, 'AG8', 'CP8', 'S7', 'P'), ad(9, 'AG7', 'CP7', 'S7B', 'P')]) } } });
+      const was = (id, ag, sku, act, status) => ({ id, kind: 'stock', brand: 'SP', status: status || 'done', at: 1000 + Number(id.slice(1)), cid: 'x', ag, reason: 'stock', key: id, stock: { act, asin: 'B0A7', sku, adId: '1' } });
+      B.run(`ST.ag.SP.rows.push({ ag: 'AG8', cid: 'CP8', a: 'B0A7', sku: 'S7', i: 9, c: 1, sp: 1, o: 0, s: 0, st: 'a' }, { ag: 'AG7', cid: 'CP7', a: 'B0A7', sku: 'S7B', i: 9, c: 1, sp: 1, o: 0, s: 0, st: 'a' }); VI.data.stock.SP.m.S7B = 0; VI.data.stock.SP.rsv.S7B = [0, 0]; VI.data.stock.SP.skuOf.B0A7 = ['S7', 'S7B'];`);
+      const back = l => { B.run(`ST_RL.items = ${JSON.stringify(l)}; PX_MEMO = new Map(); IG_M = igModel(igSources(), 'SP');`); return J(B, `(c => c ? c.rows.map(r => [r.ag, r.sku, r.tick, r.note]) : null)(IG_M.cards.back.find(x => x.p.asin === 'B0A7'))`); };
+      const all = [was('i1', 'AG7', 'S7', 'pause-ad'), was('i2', 'AG8', 'S7', 'pause-ad'), was('i3', 'AG7', 'S7B', 'pause-ad')];
+      same('Back in stock: both ads of the SKU that has stock are ticked, the one of the SKU without is not', back(all), [['AG7', 'S7', true, ''], ['AG8', 'S7', true, ''], ['AG7', 'S7B', false, 'This SKU has no stock of its own']]);
+      const one = back(all.concat(was('i4', 'AG7', 'S7', 'enable-ad', 'exported')));
+      ok('…one of them turned on: the other is still offered', !!one && one.some(r => r[0] === 'AG8' && r[1] === 'S7' && r[2]), one);
+    }
     On.run('igDemoSet(true)');
     same('the demo takes no real Ad ID', J(On, `Object.keys(igItem('SP', { act: 'pause-ad', sku: 'S1', cid: 'CP1', ag: 'AG1', known: true }, null, 'oos').stock).includes('adId')`), false);
   }
@@ -190,6 +233,15 @@ const card = C => { C.run('TDY.all = true; renderToday()'); return strip(C.els.t
   {
     const N = require('../scripts/night-run.js'), back = fs.readFileSync(path.join(__dirname, '..', '..', 'backend', 'src', 'modules', 'ads', 'timers', 'today.ts'), 'utf8');
     ok('the server\'s run of the page may read the list, on both sides', N.CACHES.test('adIds') && new RegExp((/TL_CACHE_OK = \/(.*)\/;/.exec(back) || [])[1] || '^$').test('adIds'));
+  }
+
+  {
+    const { nightRun } = require('../scripts/night-run.js'), z = shop(), text = d => (d === undefined ? null : JSON.stringify(d));
+    z.cache.adIds = listOf(z.cache);
+    const ask = async (what, name) => { const d = z.store['stock/' + name]; return what === 'cache' ? text(z.cache[name]) : what === 'stock' ? text(d ? { ok: true, brand: name, at: d.at, m: d.m, rsv: d.rsv, n: 1 } : { ok: true, brand: name, none: true }) : what === 'doc' ? text(z.store[name]) : text([]); };
+    const r = await nightRun({ front: path.join(__dirname, '..'), ask }), P = await visit(z), has = l => (l.find(x => x.i === 'oosSpend') || {}).c;
+    const list = JSON.parse(P.run('JSON.stringify(tdyBrief(TDY.T))'));
+    ok('the server\'s run of the page counts the same ads as the page', r.asked.includes('cache adIds') && has(list)[3] === nap.length && JSON.stringify(r.today).includes(JSON.stringify(has(list))), [has(list), r.asked.filter(x => /adIds/.test(x))]);
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

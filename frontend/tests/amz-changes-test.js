@@ -96,6 +96,11 @@ console.log('== 2. one change in both records is one row ==');
   both('a new exact keyword, in the campaign it was put in', { kind: 'exact', cid: '12', ag: '72', term: 'blue napkins', newBid: 0.7, dest: { cid: '11', ag: '71' } }, row('kw', 'new', { l: ['blue napkins|E'] }));
   both('a new product target', { kind: 'asinT', cid: '12', ag: '72', term: 'B0ABCDEFGH', newBid: 0.7, dest: { cid: '11', ag: '71' } }, row('pt', 'new', { l: ['asin="B0ABCDEFGH"'] }));
   both('stock: a product ad paused, a campaign switched on, a bid', { kind: 'stock', stock: { act: 'pause-ad', sku: 'X' } }, row('ad', 'st', { from: 'ENABLED', to: 'PAUSED' }));
+  {
+    // two ads of one ad group paused, the other one by somebody else and nearer in time: with its Ad ID ours is laid beside its own
+    const ads = [row('ad', 'st', { id: '99', from: 'ENABLED', to: 'PAUSED' }), Object.assign(row('ad', 'st', { id: '41', from: 'ENABLED', to: 'PAUSED' }), { 0: T + 3600 })], ours = adId => one(item({ kind: 'stock', stock: Object.assign({ act: 'pause-ad', sku: 'X' }, adId ? { adId } : {}), exportedAt: T * 1000 - 60000, doneAt: T * 1000 }), ads);
+    same('a product ad that went out with its Ad ID is only that ad', [ours('41'), ours(''), one(item({ kind: 'stock', stock: { act: 'pause-ad', sku: 'X', adId: '77' } }), ads)], [[2, [T + 3600]], [2, [T]], [3, []]]);
+  }
   both('…', { kind: 'stock', ag: '', stock: { act: 'enable-cp' } }, row('cp', 'st', { from: 'PAUSED', to: 'ENABLED' }));
   both('…', { kind: 'stock', stock: { act: 'bid', bid: { id: '9', kw: 'red', mt: 'BROAD', from: 1, to: 0.3 } } }, row('kw', 'bid', { l: 'red|B', from: 1, to: 0.3 }));
   const born = [row('cp', 'new', { cid: '13' }), row('ag', 'new', { cid: '13', ag: '72', t: T + 60 }), row('ad', 'new', { cid: '13', ag: '72', l: [''], t: T + 90 }), row('kw', 'new', { cid: '13', ag: '72', l: ['a|E', 'b|E'], t: T + 120 })];

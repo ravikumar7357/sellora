@@ -631,6 +631,13 @@ do · $981 at stake", with its count beside its name.
   file" puts the very same ad back. While the list of Ad IDs is not there, lacks the brand or is over 72 hours old, both pages are what they were, to the letter. An ad is found by brand,
   campaign, ad group and SKU, and only when exactly one is; anything else stays out and says why. The id is written into the change when it is made (`stock.adId`), never later. A SKU whose
   own stock is not known, stock read over 24 hours ago, units in FC transfer (or not known), and launch campaigns: never a pause. Tests: `tests/ads-ad-ids-test.js`, `tests/sellora-ads-ad-ids-chrome-test.js`.
+- **A file made at once** (26 Dec 2026: "Add to bulk file" in the details of a row, "Download bulk file" on Inventory Guard) is a record too:
+  its changes are first saved in the same shared review list (`adsActions`, no new table or rule) as downloaded, with the person and the time,
+  and then the file comes. So they stand under Downloaded and done with "Download again" and "Undo this file", in PPC History, and are
+  marked done when Amazon's data shows them, like every other bulk file. Not saved: no file, and the page says why. A change that is on the
+  list already is moved on, never written twice. The rows of the file are what they were; with both brands on screen, Inventory Guard now gives
+  a file for each brand (it was one file with both in it, and each brand's ads are in an account of its own). `search-terms.js`, A FILE MADE
+  AT ONCE; tests: `tests/ads-file-record-test.js`, `tests/sellora-ads-file-record-chrome-test.js`.
 - **Done** (26 Dec 2026) is for what somebody changed in Amazon without the file: tick it and pick the day (for a bid, on a day
   the record was read: before or after that reading, because the record shows an earlier change already). It is saved in the same shared
   review list (`adsActions`, no new table or rule) as a downloaded change is, with `hand: 1`, the person and the day, so no page suggests it

@@ -52,6 +52,7 @@ const SECONDS = {
   'sellora-ads-targets-box-chrome-test.js': 60, 'ads-target-tacos-test.js': 2,
   'sellora-ads-save-after-chrome-test.js': 60, 'ads-weekly-save-test.js': 15, 'ads-weekly-read-test.js': 15, 'ads-week-save-test.js': 30,
   'ads-night-test.js': 35, 'sellora-ads-night-chrome-test.js': 170, 'ads-small-fixes-test.js': 8, 'sellora-ads-small-fixes-chrome-test.js': 130,
+  'sellora-ads-file-record-chrome-test.js': 60, 'ads-file-record-test.js': 1,
   'sellora-ads-builder-chrome-test.js': 130, 'ads-builder-test.js': 3, 'ads-builder-goals-test.js': 3,
   'sellora-ads-builder-links-chrome-test.js': 130, 'sellora-ads-builder-open-chrome-test.js': 140, 'ads-builder-links-test.js': 3,
   'sellora-ads-ad-ids-chrome-test.js': 35, 'ads-ad-ids-test.js': 3,

@@ -4123,6 +4123,13 @@ async function staRlLoad() {
   }
   ST_RL.stamp++;
 }
+// The list for a page that does not read it by itself: read once, however often it is asked for meanwhile. → was it read only now?
+let STA_RL_READ = null;
+function staRlHave() {
+  if (ST_RL.where) return Promise.resolve(false);
+  if (!STA_RL_READ) STA_RL_READ = staRlLoad().then(() => true, () => false).finally(() => { STA_RL_READ = null; });
+  return STA_RL_READ;
+}
 // Live: what anyone else adds, approves, downloads or removes shows here within seconds.
 let STA_RL_LIVE = null, STA_RL_LIVE_T = 0;
 function staRlListen() {
@@ -4433,13 +4440,14 @@ async function staRlSeen() {
     // new campaigns: once Amazon's record holds each of them, by name
     else if (x.kind === 'launch') seen = lnfSeen(x, E);
     else if (x.kind === 'stock' && (x.stock || {}).create) seen = lnfByName(E).has(staLow(x.stock.create.name));
-    // a campaign paused or switched on (it stayed "not seen" until 26 Dec 2026; one from long before then counts from its own days, not from today)
-    else if (x.kind === 'stock' && /-cp$/.test((x.stock || {}).act)) {
-      seen = staCpSeen(x, E);
-      if (seen && at - (x.exportedAt || at) > STA_HAND_DAYS * 86400000) at = x.exportedAt + 86400000;
+    // a campaign paused or switched on, and a bid of Inventory Guard's (they stayed "not seen" until 26 Dec 2026; one from long before then counts from its own days, not from today. One uploaded late since then: from the day it is seen)
+    else if (x.kind === 'stock' && ((x.stock || {}).bid || /-cp$/.test((x.stock || {}).act))) {
+      const w = x.stock.bid, hit = w && staEntOf(x.brand, x.ag, w.kw, w.mt);
+      seen = w ? !!hit && Math.abs((hit.bid || 0) - w.to) < 0.005 : staCpSeen(x, E);
+      if (seen && (x.exportedAt || at) < STA_SEEN_FROM && at - x.exportedAt > STA_HAND_DAYS * 86400000) at = x.exportedAt + 86400000;
     }
     // a product ad paused or switched on through the file (it has its Ad ID, ads/ad-ids.js): by the ads' on/off letters, as one done by hand
-    else if (x.kind === 'stock' && /-ad$/.test((x.stock || {}).act)) seen = !!staHandSeen(x, E);
+    else if (x.kind === 'stock' && /-ad$/.test((x.stock || {}).act)) seen = !!staHandSeen(x, E) || (typeof aidSeen === 'function' && aidSeen(x));
     if (seen) jobs.push(staRlMove(x, ['exported'], Object.assign({ status: 'done', doneAt: at }, x.kind === 'launch' ? { cids: lnfIds(x, E) } : {})));
   });
   await Promise.all(jobs);
@@ -4457,6 +4465,7 @@ async function staRlSeen() {
  *   not in the record STA_HAND_DAYS days after: off again, by itself, so the suggestion is back (staHandOver).
  * Main functions: staHandDays, staHandMake, staHandSeen, staHandOver, staHandUndo, staHandOff. */
 const STA_HAND_DAYS = 7;
+const STA_SEEN_FROM = Date.UTC(2027, 0, 1);     // campaigns paused or turned on, and Inventory Guard's bids, are seen from about this day on
 const STA_HAND_KINDS = ['neg', 'bid', 'pause', 'exact', 'asinT', 'plc', 'stock'];
 // When a time the backend wrote was, in ms ('2026-12-26 06:10' of India, or a full time); 0 when not known.
 const staReadMs = s => (/\d(Z|[+-]\d\d:?\d\d)$/.test(s || '') ? 0 : staStamp(s)) || Date.parse(s || '') || 0;
@@ -4840,6 +4849,19 @@ const STA_RL_NOUN = { t: 'keyword or target', a: 'product ad', c: 'campaign', p:
 // "Add as exact": its term), brand|word. Two launches, or a launch and "Add as exact", with the same word fight: one word has one exact
 // keyword in a brand.
 const staRlWords = x => (x.kind === 'launch' ? ((x.launch || {}).test ? [] : lnfKeys(x.launch)) : x.kind === 'exact' ? [staWordKey(x.term)] : []).map(k => (x.brand || '') + '|' + k);
+// Does another product's ad run in an ad group, one that no open change pauses too?
+const STA_AG_RUN = new WeakMap();        // the rows of a product-ad report → ad group → the SKUs that run in it
+function staAgRuns(b, ag, sku) {
+  const rows = (pkAgPack(b) || {}).rows;
+  if (!rows) return false;
+  if (!STA_AG_RUN.has(rows)) {
+    const m = new Map();
+    rows.forEach(r => { if (r.st === 'E') (m.get(String(r.ag)) || m.set(String(r.ag), new Set()).get(String(r.ag))).add(r.sku); });
+    STA_AG_RUN.set(rows, m);
+  }
+  const off = new Set(ST_RL.items.filter(y => y && (y.stock || {}).act === 'pause-ad' && String(y.ag) === String(ag) && STA_RL_CLASH_OPEN.includes(y.status)).map(y => y.stock.sku).concat(sku));
+  return [...(STA_AG_RUN.get(rows).get(String(ag)) || [])].some(s => !off.has(s));
+}
 // What one item changes at Amazon: keys it sets ('t|' a keyword or target, 'a|' a product ad, 'c|' a campaign's state, 'p|'
 // a placement), the campaign or ad group it stops (a pause), and those it needs running (it raises or adds there).
 function staRlTouch(x) {
@@ -4859,7 +4881,8 @@ function staRlTouch(x) {
     if (s.act === 'pause-cp' || s.act === 'enable-cp') { add(t.set, x.cid ? `c|${b}|${x.cid}` : ''); if (s.act === 'pause-cp') add(t.stop, cp(x.cid)); }
     else if (s.act === 'pause-ad' || s.act === 'enable-ad') {
       add(t.set, x.ag && s.sku ? `a|${b}|${x.ag}|${staLow(s.sku)}` : '');
-      if (s.act === 'pause-ad') add(t.stop, ag(x.ag)); else add(t.live, cp(x.cid));
+      // (one ad paused by its Ad ID stops its ad group only when no other product's ad runs in it)
+      if (s.act === 'pause-ad') { if (!(s.adId && staAgRuns(b, x.ag, s.sku))) add(t.stop, ag(x.ag)); } else add(t.live, cp(x.cid));
     } else if (s.act === 'bid' && s.bid) {
       add(t.set, kw(x.ag, s.bid.kw, s.bid.mt));
       if (up(s.bid.to, s.bid.from)) { add(t.live, cp(x.cid)); add(t.live, ag(x.ag)); }
@@ -4941,7 +4964,7 @@ function staRlSelTxt() {
 // Approve / un-approve / remove / restore / cancel the ticked items of the view on screen — each a checked move, so a change
 // someone else made meanwhile is reported, never overwritten; a failed save is shown (19 Nov audit). Two changes that clash
 // are never approved together, nor one beside the other already approved or out (4 Dec 2026).
-// (of Inventory Guard's: campaigns and product ads paused or turned on; its bids are looked for by nothing yet)
+// (of Inventory Guard's: campaigns and product ads paused or turned on; a bid of its own is looked for only once it went out in a file)
 const staHandCan = x => STA_HAND_KINDS.includes(x.kind) && (x.kind !== 'stock' || /-(cp|ad)$/.test((x.stock || {}).act)) && ['review', 'approved'].includes(x.status);
 async function staRlSet(status) {
   const me = String(ME.email || ''), hand = status === 'hand' ? staHandMake() : null;
@@ -5226,12 +5249,85 @@ async function staDownload() {
   if (fails.length) $('stRlSel').innerHTML = `<span style="color:var(--rev-ink)">${fails.length} left out — ${staEsc(fails.slice(0, 3).join('; '))}</span>`;
   renderSt();
 }
+/* A FILE MADE AT ONCE (26 Dec 2026): "Add to bulk file" in a details panel (core/page-kit.js pkBulkItems) and "Download bulk file" on Inventory Guard (igBulk) give their file at the
+ * press, without this list's preview. Until then they kept nothing of it: no item here, no line on PPC History, no undo. Now every change in such a file is kept first, as one
+ * downloaded from this list is (added, approved and downloaded by this person, one batch), and the file has the rows it always had.
+ *   What could not be saved is not in the file, and the answer says so: no change leaves that nobody can find again.
+ *   A change that is on the list already (the same rows in a file) is moved there, never kept twice: one that waited goes out, one that is out is "downloaded again".
+ * Main functions: staFileNow, staFileKeep. */
+let STA_FILING = null;
+/** items: new review items; tag: for the file's name. → what to tell the person. While one file is being saved, a second press for the same changes is that press; one for others waits for it. */
+function staFileNow(items, tag) {
+  const same = JSON.stringify(items.map(x => [x.brand, staRlBulk(x)])), was = STA_FILING;
+  if (was && was.same === same) return was.run;
+  const F = STA_FILING = { same };
+  F.run = (was ? was.run : Promise.resolve()).then(() => staFileMake(items, tag)).catch(e => `Not downloaded: ${saveErrWhy(e).replace(/^not saved: /, '')}.`).finally(() => { if (STA_FILING === F) STA_FILING = null; });
+  return F.run;
+}
+async function staFileMake(items, tag) {
+  const left = [], go = [], name = x => x.what || x.term || x.cn;
+  items.forEach(x => { const b = staRlBulk(x); if (b.skip) left.push(`${name(x)}: ${b.skip}`); else go.push({ x, b, no: '' }); });
+  if (go.length) {
+    if (!ST_RL.where) throw new Error('the review list is still being read — try again in a moment');
+    await ppchNeedPerson();
+    await staFileKeep(go);
+    STM = null;
+    staRlBadge();
+  }
+  const lost = go.filter(y => y.no), pairs = go.filter(y => !y.no).flatMap(y => staRowsOf(y.b).map(row => ({ x: y.x, row }))), n = pairs.length;
+  if (lost.length && !n) return `Not downloaded: ${lost[0].no}.`;
+  lost.forEach(y => left.push(`${name(y.x)}: ${y.no}`));
+  let files = 1;
+  if (n) {
+    try { files = await staBulkFiles(pairs, tag); } catch (e) { return `The file could not be made (${(e && e.message) || e}). Its changes are in the review list, under Downloaded and done: use Download again there.`; }
+  }
+  return `${n} row${n === 1 ? '' : 's'} in ${files > 1 ? files + ' bulk files, one for each brand' : 'the bulk file'}${left.length ? ` · ${left.length} left out (${left.slice(0, 2).join('; ')}${left.length > 2 ? '…' : ''})` : ''}.`
+    + (n ? ` Kept in the review list${ST_RL.where === 'fs' ? '' : ' (in this browser only)'}, under Downloaded and done.` : '');
+}
+// Keep the changes of a file as downloaded. y.no: why one could not be.
+async function staFileKeep(go) {
+  const me = String(ME.email || ''), at = Date.now(), batch = 'f' + at.toString(36), open = new Map(), fresh = [];
+  const yes = { status: 'approved', approvedBy: me, approvedAt: at }, sent = b => Object.assign({ status: 'exported', exportedAt: at, exportedBy: me, batch, batchAt: at, batchBy: me }, staBulkKeep(b));
+  // the same change: the same rows for the same brand (a new campaign's first day moves on by itself). On the list more than once: the one that got furthest.
+  // One that is out stays with the file it first left in: that one has its undo.
+  const far = x => ['failed', 'review', 'approved', 'exported'].indexOf(x.status);
+  const key = (x, b) => x.brand + JSON.stringify(staRowsOf(b).map(r => Object.assign({}, r, { 'Start Date': '' })));
+  ST_RL.items.forEach(x => {
+    if (!x || x.kind === 'launch' || far(x) < 0) return;
+    const b = staRlBulk(x), k = b.skip ? '' : key(x, b);
+    if (k && !(open.has(k) && far(open.get(k).had) >= far(x))) open.set(k, { had: x });
+  });
+  for (const y of go) {
+    const k = key(y.x, y.b), o = open.get(k);
+    if (o && !o.had) { y.as = o; continue; }               // twice in this file: one change
+    open.set(k, y);
+    if (!o) { fresh.push(y); continue; }
+    const x = o.had, ok = ['approved', 'exported'].includes(x.status), was = JSON.stringify(x);
+    if (x.status === 'exported' && !x.hand) y.no = await staRlMove(x, ['exported'], {}, { act: 'downloaded-again', batch: x.batch });
+    else y.no = await staRlMove(x, [x.status], Object.assign({}, staHandOff(x), ok ? null : yes, sent(y.b)), { act: 'downloaded' });      // (in one save: approved and downloaded, or neither)
+    if (y.no && ST_RL.where !== 'fs') { Object.keys(x).forEach(f => delete x[f]); Object.assign(x, JSON.parse(was)); }      // (this browser would not store it: shown as it was)
+  }
+  for (let i = 0; i < fresh.length; i += 150) {
+    const part = fresh.slice(i, i + 150), its = part.map(y => {
+      const p = sent(y.b);
+      // (an item of its own, not the one the page holds: that one may be sent to review after this)
+      return Object.assign({}, y.x, yes, p, { id: 'a' + at.toString(36) + Math.random().toString(36).slice(2, 8), at,
+        trail: (y.x.trail || []).map(e => Object.assign({}, e, { t: at })).concat([ppchEvent('approved'), ppchMoveEvent('approved', p)]) });
+    });
+    try { await staRlSaveMany(its); } catch (e) {
+      fresh.slice(i).forEach(y => { y.no = saveErrWhy(e); });
+      if (ST_RL.where !== 'fs') ST_RL.items = ST_RL.items.filter(x => !its.includes(x));      // (not stored, so not shown as if it were)
+      break;
+    }
+  }
+  go.forEach(y => { if (y.as) y.no = y.as.no; });
+}
 // The same file again, from the rows kept with each item when it was downloaded. Each item keeps a step "downloaded again"
 // (who, which device: PPC History) — whatever its status now, so the status itself is left as it is.
 async function staRedownload(batch) {
   const xs = ST_RL.items.filter(x => x.batch === batch);
   // (new campaigns are written anew: their first day may be over by now, and Amazon takes no past one)
-  const pairs = xs.flatMap(x => (x.kind === 'launch' ? staRowsOf(staBulkRow(x)) : x.bulkRows || (x.bulk ? [x.bulk] : staRowsOf(staBulkRow(x)))).map(row => ({ x, row })));
+  const pairs = xs.flatMap(x => (x.kind === 'launch' || (x.stock || {}).create ? staRowsOf(staBulkRow(x)) : x.bulkRows || (x.bulk ? [x.bulk] : staRowsOf(staBulkRow(x)))).map(row => ({ x, row })));
   if (!pairs.length) return;
   try { await ppchNeedPerson(); } catch (e) { $('stRlSel').innerHTML = `<span style="color:var(--rev-ink)">Not downloaded — ${staEsc(e.message || e)}</span>`; return; }
   await staBulkFiles(pairs, 'again');
@@ -5273,10 +5369,7 @@ function staUndoRow(x) {
       x.kind === 'exact' ? { 'Entity': 'Keyword', 'Keyword ID': hit.id } : { 'Entity': 'Product Targeting', 'Product Targeting ID': hit.id }) };
   }
   if (x.kind === 'launch') return lnfUndoRows(x, E);   // its campaigns paused
-  if (x.kind === 'stock' && /-ad$/.test((x.stock || {}).act)) {
-    if (!x.stock.adId) return { skip: 'its Ad ID is not on record' };
-    return staBulkRow(Object.assign({}, x, { stock: Object.assign({}, x.stock, { act: x.stock.act === 'pause-ad' ? 'enable-ad' : 'pause-ad' }) }));
-  }
+  if (x.kind === 'stock') return igUndoRow(x, E);      // Inventory Guard's: the campaign's state, the bid (ads/inv-guard.js)
   return { skip: 'no undo for this kind' };
 }
 // "Undo this file": a bulk file that puts every change of one batch back; the items say so once downloaded. Changes not yet

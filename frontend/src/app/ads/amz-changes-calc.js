@@ -128,7 +128,7 @@ const ACH_WANT = {
   asinT: x => x.dest && [{ w: ['pt'], c: 'new', cid: x.dest.cid, ag: x.dest.ag, l: achTarget(x.term), back: ACH_OFF }],
   stock: x => {
     const s = x.stock || {}, a = /^(pause|enable)-(ad|cp)$/.exec(s.act || '');
-    if (a) return achState(x, [a[2]], a[1] === 'enable', a[2] === 'cp' ? { ag: '' } : {});
+    if (a) return achState(x, [a[2]], a[1] === 'enable', a[2] === 'cp' ? { ag: '' } : { id: s.adId });
     return s.bid ? achBid(x, s.bid, s.bid.kw, s.bid.mt, s.bid.id) : s.create ? [{ w: ['cp'], c: 'new', ag: '', names: s.create.name, born: true, back: ACH_OFF }] : [];
   },
   launch: x => ((x.launch && x.launch.camps) || []).map((c, i) => ({ w: ['cp'], c: 'new', ag: '', cid: (x.cids || [])[i], names: c.n, born: true, back: ['PAUSED', 'ARCHIVED'] })),
@@ -179,6 +179,7 @@ function achJoin(o) {
     if (!w.w.includes(r[1]) || r[2] !== c) return -1;
     if (c !== 'new' && !(Array.isArray(to) ? to.includes(r[8]) : typeof to === 'number' ? Math.abs(Number(r[8]) - to) < 0.005 : S(r[8]) === S(to))) return -1;
     const same = !!w.id && S(w.id) === r[5];
+    if (w.id && r[1] === 'ad' && r[5] && !same) return -1;      // an ad has no words: where both numbers are known, only they decide
     // (Amazon may name an ad group by its other kind of name, with letters in it: then the campaign and the words decide)
     if (!same && r[1] !== 'cp' && S(w.ag) !== r[4] && !(w.ag && /\D/.test(r[4]))) return -1;
     if (!w.l) return Array.isArray(r[6]) ? r[6].findIndex((_l, i) => free(r, i)) : free(r) ? 0 : -1;

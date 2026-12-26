@@ -2478,18 +2478,23 @@ function pxDrOpen(fid, idx) {
       ['Days of stock', st.cover != null ? pkDays(st.cover) : pkNa('Pace or stock not known')], ['Sizes at 0 (selling)', `${st.out} of ${st.sold}`]]
       .concat(st.fc > 0 ? [['In FC transfer', pkUnits(st.fc) + ', counted in the days']] : []));
   const keys = new Set(asins);
-  const history = pkHistoryHtml(x => x.brand === b && x.stock && keys.has(String(x.stock.asin || '').toUpperCase()), 'No change by Sellora for this product yet.');
+  const past = () => pkHistoryHtml(x => x.brand === b && x.stock && keys.has(String(x.stock.asin || '').toUpperCase()), 'No change by Sellora for this product yet.'), history = past();
+  // (its changes are kept in the review list, which this page reads only here: drawn again once it is in; where somebody ticked or chose something meanwhile, only the history)
+  let act0 = '';
+  staRlHave().then(late => { if (late && pkDrawerIsOpen(`px:${fid}|${idx}`)) { if (PK.dr.o.act === act0) pxDrOpen(fid, idx); else pkDrawerSet('history', past()); } });
   const why = `<p><b>${pxEsc(f.title)}</b></p><p>${pxEsc(f.act)}</p><p class="pk-dim">${pxEsc(f.why)}</p>`
     + (f.cat === 'Ads' ? '<p><a class="sta-linkbtn" href="#st" data-pkgo="st">Open Search Term Analysis → keyword bids and negatives</a></p>' : '');
   // the product's full listing title (Listing Health's; a family: its first size's). A family's own name (typed in Sellora, e.g.
   // "Hidden Zipp") stood as the title: it is said in the line under it now.
   const own = /^~/.test(String(e0.title || '')) ? '' : String(e0.title || '').trim();
   const name = wTitle(e0.key) || (e0.asins || []).map(a => wTitle(a)).find(Boolean) || String(e0.title || e0.key).replace(/^~\s*/, '');
-  return pkRecOpen({ key: `px:${fid}|${idx}`, brand: b, reason: 'product performance', title: all ? f.title : name,
+  const id = pkRecOpen({ key: `px:${fid}|${idx}`, brand: b, reason: 'product performance', title: all ? f.title : name,
     sub: `${pxEsc(BRAND_NAME[b] || b)} · ${pxEsc(f.cat)} · ${pxEsc(R.dTxt)}${!all && own && own !== name ? ` · family name “${pxEsc(own)}”` : ''}`,
     head: all ? '' : pkProduct(e0.key, e0.sku || '', name, ''), why, rows,
     win: `Window · Amazon's advertised-product report · ${pkSpanTxt(pkAgSpan(b))}`, d7: 'Last 7 days, per ad group', numbers, product, history, whyText: f.title,
     done: () => pxRender(), reopen: () => pxDrOpen(fid, idx), whereEmpty: 'Not in any campaign Sellora has read (the advertised-product report loads with Search Term Analysis or the Ad Console).' });
+  act0 = PK.dr ? PK.dr.o.act : '';
+  return id;
 }
 // The bar.
 function pxRecsCard(ctx) {

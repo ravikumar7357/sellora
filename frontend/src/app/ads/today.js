@@ -557,7 +557,7 @@ async function tdyOos(a, put, skip, per, by) {
         if (one) {
           const cp = E && E.cp ? E.cp[it ? it.cid : ''] : null, sku = r.d.sku;
           const no = said || staRlOpenWhy(y => y.key === 'stk:pause-cp:' + x.cid) || (!(sku in m) ? 'The stock of this SKU is not known' : !empty(sku) ? 'It has stock again, or units on their way back' : !cp ? 'Its campaign is not in Amazon\'s record'
-            : !/ENABLED/i.test(cp[1] || '') ? 'Paused at Amazon since' : STA_LAUNCH.test(cp[0] || '') ? 'Launch / ranking campaign: left alone' : aidPut(it, true).stock.noId || '');
+            : !/ENABLED/i.test(cp[1] || '') ? 'Paused at Amazon since' : STA_LAUNCH.test(cp[0] || '') ? AID_LAUNCH : aidPut(it, true).stock.noId || '');
           if (no) skip(no);
           else if (put([it])) { per.set(x, true); continue; }
           per.set(x, no);
