@@ -373,7 +373,7 @@ html.sx-on body.sx-ads .pkg .pk-lost .pk-state button{white-space:nowrap !import
 @media (max-width:760px){html.sx-on body.sx-ads [data-pkretry]{min-height:44px;padding-inline:16px}}   /* a finger */
 
 /* ---- a save on its way (26 Dec 2026; search-terms.js staSaving): the button pressed says "Saving…", grey and readable, not half gone like a button that is off ---- */
-html.sx-on body.sx-ads button[data-saving]:disabled{opacity:1;background:var(--chip);color:var(--muted);border-color:transparent;box-shadow:none;cursor:progress}
+html.sx-on body.sx-ads button[data-saving]:disabled{opacity:1;background:var(--chip);color:var(--muted);border-color:transparent;box-shadow:none;cursor:progress;transition:none}   /* (at once: half way through the change of color the words were hard to read) */
 /* Dayparting draws itself anew when a save starts and when it has answered: its table is a plain one for a moment, and the browser moved the page by the
  * difference, so a second press on the same place opened a row's details. Here the page stays where it is. */
 html.sx-on body.sx-ads #dpMain{overflow-anchor:none}
