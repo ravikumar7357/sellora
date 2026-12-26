@@ -348,6 +348,54 @@ sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
 ```
 Nothing is read any more. What was read stays on the page, with the time of the last read beside it.
 
+## Amazon's Ad IDs, once a day (from 26 Dec 2026, Vishesh)
+
+Ads on a product that is out of stock can go on spending. A whole campaign can be paused through Sellora's bulk file; **one product ad** can not, because
+Amazon's sheet takes it only by its Ad ID, and Sellora had no Ad IDs. The timer `adids` (`backend/src/modules/ads/timers/ad-ids.ts`) reads them once a day, **read
+only**. Old Sellora never kept them, so there is nothing to compare them with and nothing for the mirror to copy: it can go live on **any day**. **No SQL and no new
+setting is needed**, and until it is on every page is exactly as it was.
+
+| Cache into `MIRROR_SKIP` | What it holds | When it runs |
+|---|---|---|
+| adIds | the Ad ID of every Sponsored Products product ad that is on or paused, with its ad group, campaign and SKU, both brands | a pass a day, from 08:00 India time: one request for every 1,000 ads |
+
+**What the Amazon login needs:** the right to *view* campaigns, in both brands' ad accounts. The nightly reads the same list already (the ads' on/off letters), with the same
+login, so nothing new should be asked for. Step 1 shows it.
+
+**Switch it on, on the droplet** (any time of day, after the deploy that holds this code):
+
+1. **A look first, always:** `sudo /opt/sellora/sellora adsjobs adids --until-done --reset`. While its name is not in `MIRROR_SKIP` it writes a side copy
+   only (`side_adIds`), which no page reads, so nothing changes for anybody. Its first line says `SIDE RUN`. It takes under a minute; when an answer fails it waits ten minutes
+   and asks again, three times at most. **A good answer** ends like this, with your own numbers:
+   ```
+   tick 1: ok · pass of 2026-12-28: done · SP 800 product ads (600 on, 200 paused), for example MADE-UP-01: Ad ID 111, Ad Group ID 222, Campaign ID 333 · CPC 300 product ads (250 on, 50 paused), for example … · ended 2026-12-28 10:34 · wrote side_adIds
+   The pass is done.
+   ```
+   **Lay that one ad of each brand beside Amazon's own sheet before step 2:** in Campaign Manager of the brand, *Bulk operations*, download the Sponsored Products campaigns and find the row with
+   Entity *Product Ad* and that Ad ID. Its SKU, Ad Group ID and Campaign ID must be the same. (Amazon's help says that the ids of its bulk sheets are not those of its advertising console, so do not
+   compare with an address or a report there.) Not the same, or no such row: stop here, and say so.
+   Stop here, and pass on the whole line, when it says `GAVE UP` (with `REFUSED`: that brand's login may not list the ads) or `left out`.
+2. Add the name to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (the first line does nothing when it is there already):
+   ```
+   sudo grep -q '^MIRROR_SKIP=.*adIds' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,adIds/' /opt/sellora/.env
+   sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+   ```
+   The second line shows it: **`adIds` must be at its end**. (Nothing shown: there is no such line in the file, so add one by hand.)
+3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+4. `sudo /opt/sellora/sellora adsjobs status`: `adids` says `LIVE`. Its first pass is within ten minutes (switched on before 08:00: at 08:00), then every morning; to
+   have it at once: `sudo /opt/sellora/sellora adsjobs adids --until-done --reset`.
+
+**One server at a time:** two servers that both have it on ask Amazon the same questions twice. When Sellora moves to another server, take the name out on the old one first.
+
+**When a morning fails** for a brand, it keeps the ids it has, and the next morning reads them again. An Ad ID never changes. What can be a day old, or older after
+such a morning, is the list itself: a new ad is not in it yet, and whether an ad is on is as it was then. The time of the read is kept with it.
+
+**Kill switch:** take the name out again, look, and restart as in step 3:
+```
+sudo sed -i 's/,adIds//' /opt/sellora/.env
+sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+```
+
 ## Today's list and the ready words, every night (from 24 Dec 2026, Vishesh)
 
 Advertising's Today page and the Campaign builder work out their lists in the browser, from about 20 reports, each time somebody opens
