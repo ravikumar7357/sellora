@@ -58,7 +58,7 @@ const TDY_KINDS = {
   burn: { g: 'down', w: 'Reduce', ic: 'find', kind: 'waste', stake: 1, file: 1, t: n => `Check ${tdyN(n, 'search term')}`, s: 'No order in 30 days', l: 'spent in 30 days',
     u: 'search term', r: c => `${tdyN(c.m, 'search term')} ready to reduce`,
     tags: () => [['No order in 30 days', 'bad']], go: b => ['st', { view: 'burn', brand: b }] },
-  pause: { g: 'down', w: 'Pause', ic: 'pause', hot: 1, kind: 'waste', stake: 1, file: 1, t: n => `Stop ${tdyN(n, 'campaign')}`, s: 'No sale in 30 days', l: 'spent in 30 days',
+  pause: { g: 'down', w: 'Pause', ic: 'pause', hot: 1, kind: 'waste', stake: 1, file: 1, hand: 1, t: n => `Stop ${tdyN(n, 'campaign')}`, s: 'No sale in 30 days', l: 'spent in 30 days',
     u: 'campaign', r: c => `${tdyN(c.m, 'campaign')} ready to stop`,
     tags: () => [['No sale in 30 days', 'bad']], go: b => ['camp', { brand: b }] },
   sup: { g: 'down', w: 'Fix listing', ic: 'fix', hot: 1, kind: 'waste', stake: 1, t: n => `Fix ${tdyN(n, 'listing')}`, s: 'Out of Amazon search, ads still spending', l: 'spent in 30 days',
@@ -176,6 +176,7 @@ function tdyBuild(R, o) {
 /* ---------- what is ready ----------
  * A reason as the small line says it: without what stands in brackets or after a colon (the window has it whole). */
 const TDY_WHY = [[/^The campaign has other products in stock/, 'other products in the campaign are in stock, so pause these ads in Amazon'],
+  [/^Its portfolio and end date/, 'no fresh read of the portfolio and end date, so pause in Amazon'],
   [/^it names .* the campaigns it could go to/, 'no campaign is known to sell the product it names']];      // (one reason for every kind of product)
 function tdyWhy(w) {
   const own = TDY_WHY.find(x => x[0].test(w));

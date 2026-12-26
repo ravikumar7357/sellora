@@ -109,6 +109,7 @@ function fixture(C, o) {
   C.run(`IG.brand = 'SP'; VI.data = { stock: { SP: ${JSON.stringify({ m, in: inn, rsv: o.noFc ? null : rsv, at: stockAt, skuOf })} } };
     WDAY = ${JSON.stringify({ rows, from: day(45), at: TODAY + ' 05:12' })}; WEEKLY.rows = ${JSON.stringify(weekly)}; WEEKLY.weeks = [];
     ST.ag = ${JSON.stringify({ SP: { rows: agRows, stAt: TODAY + ' 05:00' } })}; ST.ent = ${JSON.stringify({ at: TODAY + ' 07:00', d: { SP: { kw, tg: [], neg: [], cp, ag } } })};
+    ST.pf = ${JSON.stringify({ at: stockAt, d: { SP: { at: stockAt, pf: {}, cp: { CP1: '700000000000001' }, end: Object.fromEntries(Object.keys(cp).map(id => [id, id === 'CP1' ? '2027-01-31' : ''])) } } })};
     for (const k in STA_ENTX) delete STA_ENTX[k];
     TREND = ${JSON.stringify({ d: { SP: trendD, CPC: {} }, at: TODAY, adAt: '', adFrom: day(60), adTo: day(1), pending: [], adDone: {} })};
     D_EVENTS = {}; D_PLAN = { 'B0P10|2026-11-29': { t: 'LD', v: 20, s: '2026-12-05', d: 3 } };

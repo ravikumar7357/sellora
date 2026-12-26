@@ -418,7 +418,7 @@ function igApiCall(x) {
 // goes in it by its Ad ID (ads/ad-ids.js), and stays out while Sellora does not have that.
 function igBulkRow(x) {
   const s = x.stock || {}, base = { 'Product': 'Sponsored Products', 'Campaign ID': x.cid };
-  if (s.act === 'pause-cp' || s.act === 'enable-cp') return x.cid ? { row: Object.assign(base, { 'Entity': 'Campaign', 'Operation': 'Update', 'State': s.act === 'pause-cp' ? 'paused' : 'enabled' }) } : { skip: 'No campaign ID on record.' };
+  if (s.act === 'pause-cp' || s.act === 'enable-cp') return staCampRow(x.brand, x.cid, s.act === 'pause-cp' ? 'paused' : 'enabled');      // (with its portfolio and end date, or not at all)
   if (s.act === 'bid' && s.bid) {
     const kw = s.bid.kind === 'kw';
     return { row: Object.assign(base, { 'Entity': kw ? 'Keyword' : 'Product Targeting', 'Operation': 'Update', 'Ad Group ID': x.ag, [kw ? 'Keyword ID' : 'Product Targeting ID']: s.bid.id, 'Bid': s.bid.to }) };
@@ -438,7 +438,7 @@ function igBulkRow(x) {
 // The reverse of a stock item as bulk rows (Search Term Analysis's staUndoRow hands kind 'stock' here, but for a product ad): the other state of the campaign, the bid it had, a new campaign paused.
 function igUndoRow(x, E) {
   const s = x.stock || {}, back = { 'pause-cp': 'enable-cp', 'enable-cp': 'pause-cp' }[s.act], as = o => igBulkRow(Object.assign({}, x, { stock: Object.assign({}, s, o) }));
-  if (s.create) return lnfUndoRows({ launch: { camps: [{ n: s.create.name }] } }, E);
+  if (s.create) return lnfUndoRows({ brand: x.brand, launch: { camps: [{ n: s.create.name }] } }, E);
   if (s.bid) return s.bid.from > 0 ? as({ bid: Object.assign({}, s.bid, { to: s.bid.from }) }) : { skip: 'the old bid is not on record' };
   return back ? as({ act: back }) : { skip: 'no undo for this kind' };
 }
@@ -928,7 +928,7 @@ function igChange(o) {
   const after = r.act === 'bid' ? staMoney(r.bid.to) : r.act === 'create' ? 'A new auto campaign (review first)' : IG_ACT_TXT[r.act].replace(/^(Pause|Enable) (.*)$/, (m, v, w) => w.charAt(0).toUpperCase() + w.slice(1) + (v === 'Pause' ? ' paused' : ' enabled'));
   const b = igBulkRow(it);
   return { act: r.act === 'bid' ? (r.bid.to > r.bid.from ? 'bid-up' : 'bid-down') : r.act, o, item: it, what: it.what, where: `${r.cn || ''}${r.agn ? ' · ' + r.agn : ''}`, now, after,
-    bulkSkip: b && b.skip ? it.stock.noId || 'a product ad needs its Ad ID, which Sellora does not hold yet' : '' };
+    bulkSkip: b && b.skip ? it.stock.noId || (b.hand ? b.skip : 'a product ad needs its Ad ID, which Sellora does not hold yet') : '' };
 }
 // One action bar of the page kit over some ticked rows (an item, or a whole card): Apply (the kit's confirm and shared
 // path), Send to review, Add to bulk file — Demo data refusing all three.

@@ -209,7 +209,7 @@ keep them and add only the step's names to the end.
 Good to know:
 
 - **ent** keeps no state: each run reads everything. Once it is live it also writes `adPortfolios` (the Campaigns page's
-  portfolio names) under the real name; the mirror never copied that one (Apps Script has none).
+  portfolio names, and each campaign's portfolio and end date) under the real name; the mirror never copied that one (Apps Script has none).
 - **match** starts its own state, `MATCH_STATE` (the real one; the side run used `side_MATCH_STATE`), from the mirrored
   `matchAds`, and re-reads the last 62 days each day, as Apps Script does. Its report names are Apps Script's (`amm-…`),
   so Amazon mostly answers with the reports it already made.
@@ -408,6 +408,26 @@ sudo sed -i 's/,adIds//' /opt/sellora/.env
 sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
 ```
 Nothing is read any more. The pages go by the last list until it is 72 hours old, then they are as they were before. A change that has its Ad ID already keeps it.
+
+## Whole campaigns in the bulk file: their portfolio and end date (from 26 Dec 2026, Vishesh)
+
+Amazon's help on its bulk sheets says two things about a row that changes **a whole campaign**: a campaign that is in a portfolio leaves it when the row has no Portfolio ID, and an empty End Date takes
+its end date away. Sellora's row to pause a campaign, or to turn one on again, had neither. Since 26 Dec 2026 it has both, from a read of the last 26 hours, and a campaign whose portfolio and end date
+Sellora does not know **stays out of the file**: every page says why, and "Done" on Today and in the review list still takes one that was paused in Amazon by hand. Rows of keywords, targets, product ads,
+negatives and placements are not a campaign's own and stay as they were.
+
+Both come from the timer `ent` (its cache `adPortfolios`; no new Amazon call, no SQL, no new setting). So whole campaigns go in the file:
+
+- **by themselves, every day,** once `ent` is live: step 1 of "PPC from Amazon, one timer at a time" above. Its first run after that is at 07:00 or 19:00 India time;
+- **for the next 26 hours,** after one read by hand. It only reads at Amazon and writes side copies, so nothing else changes:
+  ```
+  sudo /opt/sellora/sellora adsjobs ent
+  ```
+  Its line must end with `wrote side_adEntities, side_adPortfolios`. Then open the page again.
+
+**Before the first such file goes to Amazon,** lay one campaign that is in a portfolio, and one that has an end date, beside Amazon's own sheet (*Bulk operations*, download the Sponsored Products campaigns, the
+rows with Entity *Campaign*): *Portfolio ID* and *End Date* must be the same as in Sellora's file. Then upload a file with that one campaign, read Amazon's report, and look at the campaign in Campaign Manager:
+paused, in the same portfolio, with the same end date. A campaign that somebody moves to another portfolio, or gives another end date, after Sellora's last read would go back to what it was at that read.
 
 ## Today's list and the ready words, every night (from 24 Dec 2026, Vishesh)
 

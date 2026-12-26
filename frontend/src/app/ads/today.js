@@ -454,7 +454,7 @@ async function tdyChanges(a) {
     if (have.has(k)) { if (at && per.get(at) !== true) per.set(at, out.get(k) || true); return false; }
     have.add(k);
     const b = staRlBulk(it);
-    if (b.skip) { skip(b.skip); out.set(k, b.skip); return false; }
+    if (b.skip) { skip(b.skip); out.set(k, b.skip); if (b.hand) by.push(it); return false; }      // (hand: a whole campaign that the file can't take now, search-terms.js staCampRow)
     if (at) per.set(at, true);
     return go.push({ it, on: true });
   }).length > 0;
@@ -539,7 +539,10 @@ async function tdyOos(a, put, skip, per, by) {
       if (!ads.length || !ads.every(x => x.sku && empty(x.sku)) || !cp || !/ENABLED/i.test(cp[1] || '') || STA_LAUNCH.test(cp[0] || '')) return;
       const open = staRlOpenWhy(x => x.key === 'stk:pause-cp:' + cid);
       if (open) { skip(open); whole.set(cid, open); }
-      else whole.set(cid, put([pkStateItem(b, { cid, cn: cp[0] }, 'pause-cp', { reason: 'stock', card: 'camp', why: 'Every product it advertises is out of stock' })]));
+      else {
+        const it = pkStateItem(b, { cid, cn: cp[0] }, 'pause-cp', { reason: 'stock', card: 'camp', why: 'Every product it advertises is out of stock' });
+        whole.set(cid, put([it]) || staRlBulk(it).skip || '');
+      }
     });
     const ads = rows.flatMap(r => r.d.ads || []), rest = ads.filter(x => !whole.has(String(x.cid))).length;
     if (rest && !old && rsv) await aidLoad();

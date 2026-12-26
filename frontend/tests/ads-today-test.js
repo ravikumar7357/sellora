@@ -108,6 +108,7 @@ function richer() {
     G.groups[ag] = { a: [a] };
     [G.names, S.names, C.targeting.d.SP.names, C.tgtSettled.d.SP.names].forEach(n => { n[cid] = name; n[ag] = name + ' group'; });
     E.cp[cid] = [name, 'ENABLED', 30, 'LEGACY_FOR_SALES', 0, 0, 0, 'MANUAL', '20260101'];
+    C.adPortfolios.d.SP.end[cid] = '';
     E.ag[ag] = [cid, name + ' group', 0.75, 'ENABLED'];
   };
   camp('c5', 'a5', 'SP - Runner - Costly', 'RUN-01', 'B0RUNNER01', 40, 900, 800, 700);       // well above the range

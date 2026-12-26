@@ -158,7 +158,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
   {
     // a campaign turned on: one key, on the page (a line for each of its ads) and in every panel; and the ticks of the page
     const W = guard(), P = W.J(`(p => p && p.asin)(IG_M.products.find(p => p.card === 'ready' && !p.ads.length))`);
-    W.run(`['AGX', 'AGY'].forEach(ag => ST.ag.SP.rows.push({ ag, cid: 'CPZ', a: '${P}', sku: 'S5', i: 0, c: 0, sp: 0, o: 0, s: 0, st: 'c' })); IG_M = null; renderInvGuard();`);
+    W.run(`['AGX', 'AGY'].forEach(ag => ST.ag.SP.rows.push({ ag, cid: 'CPZ', a: '${P}', sku: 'S5', i: 0, c: 0, sp: 0, o: 0, s: 0, st: 'c' })); ST.pf.d.SP.end.CPZ = ''; IG_M = null; renderInvGuard();`);
     const on = () => W.J(`Object.values(IG_M.cards).flat().flatMap(c => c.rows).filter(r => r.act === 'enable-cp').map(r => [r.key, !!igOn(r), r.note])`);
     same('a paused campaign with two ads of the product: two lines, one change', on(), [['stk:enable-cp:CPZ', true, ''], ['stk:enable-cp:CPZ', true, '']]);
     // ticked by hand, then a save that fails, then one that works from the panel
@@ -179,7 +179,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
   {
     // "Both brands", the page as it opens: the button above the page holds both brands' changes
     const W = guard();
-    W.run(`VI.data.stock.CPC = JSON.parse(JSON.stringify(VI.data.stock.SP)); ST.ag.CPC = JSON.parse(JSON.stringify(ST.ag.SP)); ST.ent.d.CPC = JSON.parse(JSON.stringify(ST.ent.d.SP)); STS.CPC = Object.assign({}, STS.SP);
+    W.run(`VI.data.stock.CPC = JSON.parse(JSON.stringify(VI.data.stock.SP)); ST.ag.CPC = JSON.parse(JSON.stringify(ST.ag.SP)); ST.ent.d.CPC = JSON.parse(JSON.stringify(ST.ent.d.SP)); ST.pf.d.CPC = JSON.parse(JSON.stringify(ST.pf.d.SP)); STS.CPC = Object.assign({}, STS.SP);
       ST_RL.items = []; IG.brand = 'ALL'; IG.ticks = {}; renderInvGuard(); __real = staBulkFiles; staBulkFiles = async (pairs, tag) => { await __real(pairs, tag); return new Set(pairs.map(p => p.x.brand)).size; };`);
     Object.keys(W.docs).forEach(k => delete W.docs[k]);
     const msg = await W.run('igBulk(igTicked())'), by = b => W.items().filter(x => x.brand === b).map(x => x.key.replace(':' + b + ':', ':')).sort();
@@ -234,7 +234,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
   {
     // 400 changes: saved 150 at a time, and the store goes away after the first 150
     const W = guard();
-    W.run(`__m = Array.from({ length: 400 }, (_, i) => pkStateItem('SP', { cid: 'C' + i, cn: 'Camp ' + i }, 'pause-cp', { reason: 'stock' })); ST_RL.items = []; FILES = [];`);
+    W.run(`__m = Array.from({ length: 400 }, (_, i) => pkStateItem('SP', { cid: 'C' + i, cn: 'Camp ' + i }, 'pause-cp', { reason: 'stock' })); __m.forEach(x => { ST.pf.d.SP.end[x.cid] = ''; }); ST_RL.items = []; FILES = [];`);
     Object.keys(W.docs).forEach(k => delete W.docs[k]);
     let saves = 0;
     W.refuse = () => ++saves > 1;
@@ -283,7 +283,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     put(`D.kw.find(k => k[0] === '${bid.stock.bid.id}')[5] = ${bid.stock.bid.to - 0.02};`);
     await W.run('staRlSeen()');
     ok('another bid there is not this one', one('bid').status === 'exported');
-    put(`D.kw.find(k => k[0] === '${bid.stock.bid.id}')[5] = ${bid.stock.bid.to}; D.cp.CP99 = ['${mk.stock.create.name}', 'ENABLED', 10, '', 0, 0, 0, 'AUTO', 0];`);
+    put(`D.kw.find(k => k[0] === '${bid.stock.bid.id}')[5] = ${bid.stock.bid.to}; D.cp.CP99 = ['${mk.stock.create.name}', 'ENABLED', 10, '', 0, 0, 0, 'AUTO', 0]; ST.pf.d.SP.end.CP99 = '';`);
     await W.run('staRlSeen()');
     same('the bid and the new campaign: seen too', st(), 'done,done,done');
     W.run('IG_M = null; renderInvGuard();');
