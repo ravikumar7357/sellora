@@ -22,8 +22,8 @@
 const TJ = { SHOW: 8, STEP: 20, MIN: 1, CLICKS: 10, MORE: 1.5 };
 // Which card's change stands on the line when several hold one for the same keyword: the keyword's own verdict before that of one of its searches.
 const TJ_FROM = ['lower', 'tacos', 'burn', 'combine'];
-// its: the changes by keyword (pathKey → { it, id: the action }) as last counted; N: that count (TDY.N); M: the model they were made from; n: how many lines are shown; on: the lines as drawn; busy: being saved
-const TJB = { its: null, N: null, M: null, n: TJ.SHOW, on: [], busy: new Set() };
+// its: the changes by keyword (pathKey → { it, id: the action }) as last counted; N: that count (TDY.N); M: the model they were made from; n: how many lines are shown; on: the lines as drawn; busy: being saved; at: where the focus was, { k, act, t }
+const TJB = { its: null, N: null, M: null, n: TJ.SHOW, on: [], busy: new Set(), at: null };
 
 /* ---------- pure (tests/ads-today-jobs-test.js) ---------- */
 // What a keyword's spend is above the target ACoS (tgt: in %, null: none set, then only one with no sales counts).
@@ -122,8 +122,8 @@ function tdjBidHtml(j) {
   const see = much && TAB_OK('plc') ? `<a href="${staEsc(pkHref('plc', { brand: j.g.brand, q: j.g.cn }))}">Look at the placement first</a>` : '';
   return main + price + top + see;
 }
-function tdjRowHtml(j, i) {
-  const g = j.g, nm = staEsc(`${tdjName(g)}, ${g.cn}`), d = TJB.busy.has(j.k) ? ' disabled' : '', at = act => `data-tdj="${act}" data-i="${i}"`;
+function tdjRowHtml(j) {
+  const g = j.g, nm = staEsc(`${tdjName(g)}, ${g.cn}`), d = TJB.busy.has(j.k) ? ' disabled' : '', at = act => `data-tdj="${act}" data-k="${staEsc(j.k)}"`;
   const btns = j.on ? tdjWay(j.on) : `<button type="button" class="tdy-go" ${at('add')}${d} aria-label="Add to bulk file: ${nm}">Add to bulk file</button>`
     + `<button type="button" class="tdy-soft" ${at('done')}${d} title="Changed it in Amazon yourself? Sellora follows it" aria-label="Done, changed in Amazon yourself: ${nm}">Done</button>`
     + mkBtnsHtml(act => at(act) + d).replace(/ this suggestion"/g, () => `: ${nm}"`);      // (a function: a "$&" in a campaign's name is no pattern)
@@ -141,6 +141,7 @@ function tdjPaint() {
   const el = $('tdyJobs');
   tdjMake();
   if (!el || !TJB.its || !TJB.M) return;
+  tdjHeld(el);
   const X = tdjNow(), rows = X.list.slice(0, TJB.n), left = X.list.length - rows.length;
   TJB.on = rows;
   if (!rows.length) { el.innerHTML = X.off ? `<p class="tdy-na">Biggest keywords: ${mkShowBtn('st', X.off)}</p>` : ''; return; }
@@ -151,16 +152,37 @@ function tdjPaint() {
     + `<tbody>${rows.map(tdjRowHtml).join('')}</tbody></table>`
     + `<div class="tdy-more"><span>${staInt(rows.length)} of ${staInt(X.list.length)}${X.off ? ' · ' + mkShowBtn('st', X.off) : ''}</span>${left ? `<button type="button" class="tdy-link" data-tdj="more">Show ${staInt(Math.min(left, TJ.STEP))} more</button>` : rows.length > TJ.SHOW ? '<button type="button" class="tdy-link" data-tdj="less">Show fewer</button>' : ''}</div></div>`
     + (half ? `<p class="tdy-na">${half}</p>` : '');
+  tdjBack();
+}
+// The focus stays on its line when the section is drawn anew: by a change of somebody else, by the count, or by the line's own button (which draws it up to
+// three times: at once, with Today, and after the count). Only where nothing else has the focus meanwhile.
+const TJ_HOLD = 5000;      // ms
+const tdjLoose = () => !document.activeElement || document.activeElement === document.body;
+function tdjHeld(el) {
+  const b = document.activeElement, tr = b && b.closest && el.contains && el.contains(b) ? b.closest('tr[data-tdjk]') : null;
+  if (tr) TJB.at = { k: tr.dataset.tdjk, act: b.dataset.tdj || '', t: Date.now() };
+  else if (!tdjLoose()) TJB.at = null;
+}
+function tdjBack() { if (TJB.at && Date.now() - TJB.at.t < TJ_HOLD && tdjLoose()) tdjFocus(TJB.at.k, TJB.at.act); }
+// On a button of a line: the one that was pressed, else its first. → whether there is one.
+function tdjFocus(k, act) {
+  try {
+    const tr = [...$('tdyJobs').querySelectorAll('tr[data-tdjk]')].find(x => x.dataset.tdjk === k), on = ':not([disabled])';
+    const b = tr && ((act && tr.querySelector(`[data-tdj="${act}"]${on}`)) || tr.querySelector('button' + on));
+    if (!b) return false;
+    b.focus({ preventScroll: true });
+    return true;
+  } catch (e) { return false; /* no focus in a test */ }
 }
 
 /* ---------- the buttons ---------- */
 function tdjPress(b) {
-  const act = b.dataset.tdj, j = TJB.on[Number(b.dataset.i)];
+  const act = b.dataset.tdj, j = TJB.on.find(x => x.k === b.dataset.k);
   if (act === 'more' || act === 'less') {
     const from = TJB.on.length;
     TJB.n = act === 'more' ? TJB.n + TJ.STEP : TJ.SHOW;
     tdjPaint();
-    tdyFocus(act === 'more' ? `[data-tdj][data-i="${from}"]` : '[data-tdj="more"]');      // on the first new line; back on the link
+    if (act === 'less') tdyFocus('[data-tdj="more"]'); else TJB.on.slice(from).some(x => tdjFocus(x.k));      // back on the link; on the first new line that has a button
     return;
   }
   if (act === 'list') { staRlOpen('all'); return; }
@@ -182,6 +204,7 @@ async function tdjAdd(j) {
     else pkMsg(`${nm} was put on the review list, or marked as done, by somebody meanwhile.`);
   } catch (e) { pkMsg('Could not add it: ' + saveErrWhy(e), true); }
   TJB.busy.delete(j.k);
+  if (tdjLoose()) TJB.at = { k: j.k, act: 'add', t: Date.now() };      // (its button was switched off while it was saved, so the focus is nowhere)
   STM = null;
   staRlBadge();
   tdjPaint();

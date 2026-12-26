@@ -288,16 +288,18 @@ let H = null;
       if (w === 1440) await shot('today-biggest');
     }
     await size(1440, 900);
-    await click('#tdyJobs [data-tdj="done"][data-i="0"]');
+    await click('#tdyJobs tbody tr:first-child [data-tdj="done"]');
     await until(`!!document.querySelector('#tdyDlg [data-tdymark]') && !document.querySelector('#tdyDlg .tdy-wait')`, 8000, 'its Done');
     d = await D();
     ok('Done on a line: the window with that one change, ticked', d.on && d.ticks === 1 && d.ticked === 1 && await ev(`document.getElementById('tdyDlgOk').textContent`) === 'Mark 1 as done', d);
     await key('Escape');
     ok('…Escape: the focus is back on it', await ev(`document.activeElement.dataset.tdj === 'done'`), await ev('document.activeElement.outerHTML.slice(0, 160)'));
     const before = await Hm('ST_RL.items.length');
-    await click('#tdyJobs [data-tdj="add"][data-i="0"]');
+    await click('#tdyJobs tbody tr:first-child [data-tdj="add"]');
     await until(`/In the bulk file|In the review list/.test((document.querySelector('#tdyJobs tbody tr') || {}).innerText || '')`, 8000, 'where it is now').catch(() => { /* said below */ });
     ok('Add to bulk file: in the shared review list, and the line says where it is', await Hm('ST_RL.items.length') === before + 1 && (await jobs()).keys[0] === g.keys[0], [before, await Hm('ST_RL.items.length'), (await jobs()).first]);
+    await ready();
+    ok('…the focus stays on that line', await ev(`((document.activeElement.closest && document.activeElement.closest('tr[data-tdjk]')) || { dataset: {} }).dataset.tdjk || ''`) === g.keys[0], await ev('document.activeElement.outerHTML.slice(0, 160)'));
     // (out again, so that what follows finds the lists as they were)
     await Hm(`staRlMove(ST_RL.items.find(x => x.pathKey === ${J(g.keys[0])} && x.status !== 'removed'), ['review', 'approved'], { status: 'removed', removedBy: '', removedAt: Date.now() }).then(() => { STM = null; staRlBadge(); tdyAfterChange(); return 1; })`);
     await sleep(300);

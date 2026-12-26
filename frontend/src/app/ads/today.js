@@ -433,14 +433,15 @@ function tdyStakeWhy() {
 
 /* ---------- an action's changes for the bulk file ----------
  * { go: [{ it: the review item, on }], no: [[why, how many]], per: Map(row → true: a change is ready for it, else why not), by: the items that only a
- * person can make in Amazon (the file cannot pause or turn on one product ad: Done lists them) } — each made by the
+ * person can make in Amazon (the file cannot pause or turn on one product ad: Done lists them), seen: tdyLately at that moment } — each made by the
  * page whose suggestion it is, with all of that page's checks (already waiting, changed lately, protected, the day's limit of negatives).
  * a.rest: waited for before each row (tdyCount). */
 // The same change, whoever made its item: one bid or pause for each keyword, else its kind and place.
 const tdyItemKey = it => (it.kind === 'bid' || it.kind === 'pause' ? 'p|' + it.pathKey : [it.kind, it.key || it.wkey, it.cid, it.ag, it.term].join('|'));
+const TDY_AWAY = 'Its keyword was postponed or removed';
 async function tdyChanges(a) {
   if (/^(scale|combine|burn)$/.test(a.id)) await staSellsIn();      // new keywords among them: each goes to a campaign that sells what it names
-  const M = staModel('ALL', '30'), go = [], by = [], no = new Map(), have = new Set(), used = {};
+  const M = staModel('ALL', '30'), go = [], by = [], no = new Map(), have = new Set(), used = {}, seen = tdyLately();
   const per = new Map(), out = new Map();
   let at = null;           // the row at hand
   const skip = (w, n) => { if (!w) return; no.set(w, (no.get(w) || 0) + (n || 1)); if (at && !per.has(at)) per.set(at, w); };
@@ -449,7 +450,7 @@ async function tdyChanges(a) {
   const put = items => items.filter(it => {
     const k = tdyItemKey(it);
     // (two rows with one change between them: ready for both, or for neither)
-    if (away(it)) { skip('Its keyword was postponed or removed'); return false; }
+    if (away(it)) { skip(TDY_AWAY); return false; }
     if (have.has(k)) { if (at && per.get(at) !== true) per.set(at, out.get(k) || true); return false; }
     have.add(k);
     const b = staRlBulk(it);
@@ -474,6 +475,8 @@ async function tdyChanges(a) {
     // (one of its keywords has a change on its way: that is why, not that none is too expensive)
     const way = mine.length ? null : M.tgRows.find(g => g.brand === r.b && g.rl && inIt(g, r));
     if (way) skip(staRlWhy(way.rl));
+    // (or the ones that are too expensive were put away)
+    else if (!mine.length && M.tgRows.some(g => g.brand === r.b && want(g) && inIt(g, r))) skip(TDY_AWAY);
     else if (!mine.length) skip(staNoTgtBrands([r.b]).length ? `No target ACoS for ${staBrandName(r.b)}, so no bid can be judged: set it in Search Term Analysis, Lists and settings` : want === cut ? 'No keyword there is judged too expensive yet' : 'No bid there can go up yet');
     mine.forEach(g => add(staQuick(g, M)));
   });
@@ -504,7 +507,7 @@ async function tdyChanges(a) {
   else if (a.id === 'resume') {
     a.rows.forEach(r => skip(tdyAdItem(by, r.b, r.d, r.d, 'enable-ad', 'overview', `${(CP_STATE[r.d.st] || CP_STATE.a).t}. It sold at ${staPct(r.d.sp / r.d.s * 100)} ACoS, and there is stock`)));
   }
-  return { go, no: [...no].sort((p, q) => q[1] - p[1]), per, by };
+  return { go, no: [...no].sort((p, q) => q[1] - p[1]), per, by, seen };
 }
 // A product ad to pause or turn on in Amazon, by a person: into by. p: its product (sku, a), x: where (cid, ag, names, st: why it does not run). → why not, when a change of it is on its way.
 function tdyAdItem(by, b, p, x, act, reason, why) {
@@ -572,6 +575,7 @@ function tdyDlgClose() {
   const D = TDY.dlg;
   TDY.dlg = null;
   $('tdyDlg').classList.add('hide');
+  if (D.one && tdjFocus(D.one.k, 'done')) return;
   const at = `#tdyMain [data-tdy="${D.a.id}"] `, b = D.from && D.from.isConnected ? D.from : document.querySelector(`#tdyMain [data-tdy${D.own ? 'hand' : 'add'}="${D.a.id}"]`);
   // (its button can be gone or hidden now: then the action's first one)
   try { (b && !b.classList.contains('hide') ? b : document.querySelector(at + 'button:not(.hide)')).focus(); } catch (e) { /* it left the list */ }
@@ -618,13 +622,19 @@ function tdyHandHead(D) {
   return `<p class="tdy-hand">Tick only what you changed in Amazon yourself. Sellora keeps your name and the day, then looks for each change in Amazon's record, which it reads every day.${D.H.some(x => /^(bid|plc)$/.test(x.it.kind)) ? ' A different amount from Sellora\'s is fine: the one Amazon shows is kept.' : ''}</p>`
     + `<label class="tdy-day">Changed on <select data-tdyday="1">${days.join('')}</select></label>${D.days.some(x => /b$/.test(x.v)) ? '<small class="tdy-dayn">The time is when Sellora last read Amazon\'s record.</small>' : ''}`;
 }
-// Of some changes, those that nobody put on the list, or ticked, since they were worked out: the others are left to them. (One ticked for a day before Amazon's
-// record was read is done at once, so a bid, a pause or a placement that was changed in the last STA.COOLDOWN days counts too.)
-function tdyFree(items) {
+// The bids, pauses and placements changed in the last STA.COOLDOWN days: the ids of their items.
+const tdyLately = () => {
   const since = Date.now() - STA.COOLDOWN * 86400000, t = x => x.doneAt || x.appliedAt || x.exportedAt || 0;
-  const taken = new Set(ST_RL.items.filter(x => STA_OPEN_ST.includes(x.status) || (/^(bid|pause|plc)$/.test(x.kind) && /^(done|applied)$/.test(x.status) && t(x) > since)).map(tdyItemKey));
+  return new Set(ST_RL.items.filter(x => /^(bid|pause|plc)$/.test(x.kind) && /^(done|applied)$/.test(x.status) && t(x) > since).map(x => x.id));
+};
+// Of some changes, those that nobody put on the list, or ticked, since they were worked out: the others are left to them. (One ticked for a day before Amazon's
+// record was read is done at once, so those of tdyLately count too, but for the ones that were there when the changes were worked out: seen.)
+function tdyFree(items, seen) {
+  const late = tdyLately(), taken = new Set(ST_RL.items.filter(x => STA_OPEN_ST.includes(x.status) || (late.has(x.id) && !(seen && seen.has(x.id)))).map(tdyItemKey));
   return items.filter(it => !taken.has(tdyItemKey(it)));
 }
+// What is said of the changes that tdyFree left out. (all: none is left)
+const tdyLate = (n, all, nothing) => (!n ? '' : ` ${all ? nothing + ': ' : ''}${staInt(n)} ${n === 1 ? 'was' : 'were'} put on the review list, or marked as done, by somebody meanwhile.`);
 /* The ticked changes, saved as made in Amazon by this person on the day picked (search-terms.js, DONE BY HAND). */
 async function tdyMark() {
   const D = TDY.dlg, on = D && D.H ? tdyTicks(D).filter(x => x.on).map(x => x.it) : [];
@@ -633,10 +643,10 @@ async function tdyMark() {
   tdyDlgDraw();
   try {
     await ppchNeedPerson();
-    const free = tdyFree(on), late = on.length - free.length;
+    const free = tdyFree(on, D.C.seen), late = on.length - free.length;
     const h = staHandMake(tdyDay(D)), items = free.map(it => Object.assign({}, it, h.patch(it), { tdy: D.a.id, trail: (it.trail || []).concat([ppchEvent('by-hand')]) })), n = items.length, by = mkWho();
     for (let i = 0; i < n; i += 150) await staRlSaveMany(items.slice(i, i + 150));
-    const said = items.filter(it => it.said).length, not = !late ? '' : ` ${late === on.length ? 'Nothing was marked: ' : ''}${staInt(late)} ${late === 1 ? 'was' : 'were'} put on the review list, or marked as done, by somebody meanwhile.`;
+    const said = items.filter(it => it.said).length, not = tdyLate(late, !n, 'Nothing was marked');
     D.ids = items.map(it => it.id);
     D.done = !n ? not.trim() : `<b>${staInt(n)} change${n === 1 ? '' : 's'} marked as done${by ? ' by ' + staEsc(by) : ''}, ${mkDay(h.at)}.</b> `
       + (said < n ? `Sellora now looks for ${n === 1 ? 'it' : 'them'} in Amazon's record, which it reads every day. If ${n === 1 ? 'it is' : 'one is'} not there after ${STA_HAND_DAYS} days, it is suggested again. ` : '')
@@ -661,11 +671,10 @@ async function tdyUnmark() {
   if (TDY.dlg === D) tdyDlgDraw();
 }
 /* Changes of an action, into the shared review list as approved by this person — the two steps every change has (added, approved). One
- * that clashes with a change already waiting there goes in unapproved, for a person to pick (the review list says why). → how many clash. */
+ * that clashes with a change already waiting there goes in unapproved, for a person to pick (the review list says why). → how many clash. (Who is at the page is asked first by the caller, then what somebody else did meanwhile: tdyFree.) */
 async function tdySave(items, id) {
   const me = String(ME.email || ''), at = Date.now();
   let clash = 0;
-  await ppchNeedPerson();
   items.forEach(it => { it.tdy = id; it.status = 'approved'; it.approvedBy = me; it.approvedAt = at; });
   const was = ST_RL.items;
   try {
@@ -679,14 +688,16 @@ async function tdySave(items, id) {
 }
 // The ticked ones of the window.
 async function tdyAdd() {
-  const D = TDY.dlg, items = D && D.C ? D.C.go.filter(x => x.on).map(x => x.it) : [];
-  if (!items.length || D.busy) return;
+  const D = TDY.dlg, on = D && D.C ? D.C.go.filter(x => x.on).map(x => x.it) : [];
+  if (!on.length || D.busy) return;
   D.busy = true;
   tdyDlgDraw();
   try {
+    await ppchNeedPerson();
+    const items = tdyFree(on, D.C.seen), not = tdyLate(on.length - items.length, !items.length, 'Nothing was added');
     const clash = await tdySave(items, D.a.id), ok = items.length - clash;
-    D.done = `<b>${staInt(ok)} change${ok === 1 ? '' : 's'} added to the bulk file.</b> ${ok ? 'Download it when you are ready, then upload it in Amazon\'s Campaign Manager.' : ''}`
-      + (clash ? ` ${staInt(clash)} clash${clash === 1 ? 'es' : ''} with a change already waiting: ${clash === 1 ? 'it is' : 'they are'} in the review list for you to pick.` : '');
+    D.done = !items.length ? not.trim() : `<b>${staInt(ok)} change${ok === 1 ? '' : 's'} added to the bulk file.</b> ${ok ? 'Download it when you are ready, then upload it in Amazon\'s Campaign Manager.' : ''}`
+      + (clash ? ` ${staInt(clash)} clash${clash === 1 ? 'es' : ''} with a change already waiting: ${clash === 1 ? 'it is' : 'they are'} in the review list for you to pick.` : '') + not;
   } catch (e) { D.C.err = ''; pkMsg('Could not add them: ' + saveErrWhy(e), true); }
   D.busy = false;
   STM = null;

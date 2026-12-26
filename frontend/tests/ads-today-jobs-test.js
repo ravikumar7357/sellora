@@ -42,8 +42,8 @@ const visit = async (store, cache, more) => { const C = await start(Object.assig
 const lines = C => J(C, `TJB.on.map(j => ({ k: j.g.kw, above: Math.round(j.above), id: j.id, on: j.on ? j.on.status : '', from: j.bid, to: j.it.bid ? j.it.bid.to : 0, kind: j.it.kind, small: j.small ? Math.round(j.small.v * 100) : null, b: j.g.brand }))`);
 const html = C => { C.els.tdyJobs.innerHTML = ''; C.run('renderToday()'); return C.els.tdyJobs.innerHTML; };
 const row = (C, kw) => (html(C).match(new RegExp(`<tr data-tdjk="[^"]*">(?:(?!</tr>).)*<span>${kw.replace(/[().]/g, '\\$&')}(?:(?!</tr>).)*</tr>`)) || [''])[0];
-const at = (C, kw) => C.run(`TJB.on.findIndex(j => j.g.kw === ${JSON.stringify(kw)})`);
-const push = async (C, act, kw) => { press(C, 'tdyMain', '[data-tdj]', { tdj: act, i: String(at(C, kw)) }); await settle(120); };
+const key = (C, kw) => C.run(`(TJB.on.find(j => j.g.kw === ${JSON.stringify(kw)}) || {}).k`);
+const push = async (C, act, kw) => { press(C, 'tdyMain', '[data-tdj]', { tdj: act, k: key(C, kw) }); await settle(120); };
 
 (async () => {
   console.log('== SUMS ==');
@@ -127,11 +127,11 @@ const push = async (C, act, kw) => { press(C, 'tdyMain', '[data-tdj]', { tdj: ac
     await push(D, 'add', 'runner big');
     ok('pressed again: not twice', items(st).length === 1);
     const S2 = clone(STOCK), D2 = await visit(S2);
-    press(D2, 'tdyMain', '[data-tdj]', { tdj: 'add', i: String(at(D2, 'runner big')) }); press(D2, 'tdyMain', '[data-tdj]', { tdj: 'add', i: String(at(D2, 'runner big')) });
+    press(D2, 'tdyMain', '[data-tdj]', { tdj: 'add', k: key(D2, 'runner big') }); press(D2, 'tdyMain', '[data-tdj]', { tdj: 'add', k: key(D2, 'runner big') });
     await settle(150);
     ok('…nor pressed twice at once', items(S2).length === 1, items(S2).map(x => x.status));
     // the window of its card, for a day before the record was read: done at once, and the line is gone, before and after the next count
-    press(D2, 'tdyMain', '[data-tdj]', { tdj: 'done', i: String(at(D2, 'runner middle')) }); await settle(120);
+    press(D2, 'tdyMain', '[data-tdj]', { tdj: 'done', k: key(D2, 'runner middle') }); await settle(120);
     D2.els.tdyDlg.on.change.forEach(f => f({ target: { closest: s => (s === '[data-tdyday]' ? { value: '2' } : null) } }));
     press(D2, 'tdyDlg', '[data-tdymark]'); await settle(5);
     D2.run('tdjPaint()');
@@ -159,10 +159,37 @@ const push = async (C, act, kw) => { press(C, 'tdyMain', '[data-tdj]', { tdj: ac
     // one that a search's card holds: put away on its line, its card leaves the bid out too
     const com = J(D, `(j => j && [j.k, j.g.kw])(TJB.on.find(j => j.id === 'combine' && j.g.brand === 'SP'))`), of = C2 => C2.run(`tdyChanges(TDY.T.list.find(a => a.id === 'combine')).then(x => JSON.stringify([x.go.map(y => y.it.pathKey), x.no]))`).then(JSON.parse);
     const was = await of(D);
-    press(D, 'tdyMain', '[data-tdj]', { tdj: 'dismiss', i: D.run(`String(TJB.on.findIndex(j => j.k === ${JSON.stringify(com[0])}))`) }); await settle(20);
+    press(D, 'tdyMain', '[data-tdj]', { tdj: 'dismiss', k: com[0] }); await settle(20);
     D.run('mkAskOk()'); await settle(200);
     const now = await of(D);
     ok('a bid that the Consolidate card holds, removed on its line: the card leaves it out too, and says why', was[0].includes(com[0]) && !now[0].includes(com[0]) && now[1].some(x => x[0] === 'Its keyword was postponed or removed'), [com, was, now]);
+    // … and the card whose campaign has no other keyword to lower gives that reason too, not that none is too expensive
+    {
+      const F = await visit(clone(STOCK)), why = () => F.run(`tdyChanges(TDY.T.list.find(a => a.id === 'lower')).then(x => JSON.stringify(Object.fromEntries(x.no)))`).then(JSON.parse);
+      const a = await why();
+      await push(F, 'dismiss', 'runner big'); F.run('mkAskOk()'); await settle(200);
+      const b = await why(), AWAY = 'Its keyword was postponed or removed', NONE = 'No keyword there is judged too expensive yet';
+      ok('one removed on its line: the card of its campaign says so', !a[AWAY] && b[AWAY] === 1 && (b[NONE] || 0) === (a[NONE] || 0), [a, b]);
+    }
+    // the focus stays on the line, however often the section is drawn anew
+    {
+      const F = await visit(clone(STOCK)), at = [], btns = h => [...h.matchAll(/<button ([^>]*)>/g)].map(m => { const a = [...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map(x => ({ name: x[1], value: x[2] })), of = n => (a.find(x => x.name === n) || {}).value;
+        const b = { tagName: 'BUTTON', attributes: a, off: / disabled/.test(m[1]), isConnected: true, classList: (of('class') || '').split(' '), dataset: { tdj: of('data-tdj') }, getAttribute: n => (of(n) === undefined ? null : of(n)), focus() { at.push(of('aria-label') || of('title')); F.document.activeElement = b; } }; return b; });
+      const trs = () => [...F.els.tdyJobs.innerHTML.matchAll(/<tr data-tdjk="([^"]*)">(.*?)<\/tr>/g)].map(m => { const l = btns(m[2]); return { dataset: { tdjk: m[1] }, querySelector: q => l.find(b => !b.off && (!/data-tdj=/.test(q) || q.includes(`[data-tdj="${b.dataset.tdj}"]`))) || null }; });
+      F.els.tdyJobs.querySelectorAll = trs;
+      F.document.querySelectorAll = () => btns(F.els.tdyJobs.innerHTML);
+      F.document.activeElement = null;
+      await push(F, 'add', 'runner big');
+      ok('added to the file: the focus goes to where the line says it is now', at.length > 0 && at.every(x => x === 'Open the bulk file'), at);
+      // a window from a line is open, and the line above goes: Cancel is back on the same keyword, not on the one that took its place
+      const from = btns(row(F, 'runner costly') || row(F, 'runner middle (phrase)')).find(b => b.dataset.tdj === 'snooze'), nm = from.getAttribute('aria-label');
+      F.B = from; from.isConnected = false;
+      F.run(`mkAsk('snooze', [{ page: 'st', key: 'x', brand: 'SP', label: 'x' }], { from: B })`);
+      F.run(`(k => { ST_RL.items.unshift({ id: 'z', kind: 'bid', pathKey: k, status: 'done', doneAt: Date.now(), bid: { from: null, to: 0.6, dir: 'down' } }); ST_RL.items = ST_RL.items.filter(x => x.pathKey !== k || x.id === 'z'); ST_RL.stamp++; STM = null; tdjPaint(); })(TJB.on[0].k)`);
+      at.length = 0;
+      F.run('mkAskClose()');
+      ok('…Cancel after the lines moved: back on the same keyword', at.length === 1 && at[0] === nm && /^Postpone/.test(nm), [nm, at]);
+    }
     // somebody else is quicker
     const n1 = items(st).length, twin = J(D, `Object.assign({}, TJB.on.find(j => j.g.kw === 'runner never sold').it, { id: 'other', status: 'approved' })`);
     D.run(`TJB.on.find(j => j.g.kw === 'runner never sold').on = null; ST_RL.items.unshift(${JSON.stringify(twin)})`);
