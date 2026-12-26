@@ -28,7 +28,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const { nightFiles, nightVersion } = require('./night-version.js');
 
 /* ---------- what it may read ---------- */
-const CACHES = /^(srchTerm|targeting|adGroup|adEntities|adBudgets|(st|tgt|plc)(Settled|Recent)|ads|daily|lmMeta|lmListings_(SP|CPC)_\d+_\d+)$/;
+const CACHES = /^(srchTerm|targeting|adGroup|adEntities|adBudgets|adIds|(st|tgt|plc)(Settled|Recent)|ads|daily|lmMeta|lmListings_(SP|CPC)_\d+_\d+)$/;
 const DOCS = /^(adsSettings\/(SP|CPC)|history\/adsmarks|audit\/(weekly|weeklylog|costs)|weeklyrows\/[\w.-]+|imgsnap\/(SP|CPC)|imgrows\/(SP|CPC)_\d+)$/;   // (imgsnap, imgrows: only on a day the listing cache is over 24 hours old)
 const LISTS = /^(adsActions|weeklyrows)$/;
 // The page reads these too, and the lists do not depend on them: the day's list as people keep it, the "Apply" switch, screens' own things.

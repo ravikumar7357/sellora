@@ -38,16 +38,16 @@ const tdyN = (n, one, many) => `${Number(n).toLocaleString('en-US')} ${n === 1 ?
 const tdyCpKey = r => r.brand + '|' + r.cid;
 // Units on their way between Amazon's warehouses are not known: a SKU at 0 may not be out of stock.
 const TDY_NOFC = 'FC transfer not known';
-// Bids to lower, some of them keywords to pause (c: what is ready, tdyCountOf).
+// Bids to lower, some of them keywords to pause (c: what is ready, tdyCountOf). Products out of stock: whole campaigns to pause, and single ads (d).
 const tdyBids = c => (c.d >= c.n ? `${tdyN(c.n, 'keyword')} ready to pause` : `${tdyN(c.n - c.d, 'bid')} ready to lower${c.d ? `, ${tdyInt(c.d)} to pause` : ''}`);
 /* Each action: g its kind, w the word on its card, ic its picture, hot (a red edge: money going where nothing can come back), kind:
  * 'waste' money being lost · 'gain' ad sales it has now · 'plain' none; stake: part of the money at stake; t(n, X) its title, s its line,
- * hand: 1: changes that only a person can make in Amazon, never the file (today.js tdyChanges, by); only with file: 1: r(c) its title by what is ready (own: it counts the changes themselves, not the rows), u what its rows are, at what is
+ * hand: 1: changes that a person makes in Amazon, where the file cannot (today.js tdyChanges, by); only with file: 1: r(c) its title by what is ready (own: it counts the changes themselves, not the rows), u what its rows are, at what is
  * counted of a row when that is not the row itself; tags(X) the reasons on its card ([words, 'bad' | '']), l what its money is; file: does it make changes for the bulk file; go: the
  * page to open. X = { rows, top, W: the ACoS range of the rows' brands in words, oos, … }. */
 const TDY_KINDS = {
   oosSpend: { g: 'down', w: 'Pause', ic: 'pause', hot: 1, kind: 'waste', stake: 1, file: 1, hand: 1, t: n => `Ads on ${tdyN(n, 'out-of-stock SKU')}`, s: 'Still spending with no stock', l: 'spent in 30 days',
-    own: 1, u: 'SKU', at: 'ad', r: c => `${tdyN(c.n, 'campaign')} ready to pause`,
+    own: 1, u: 'SKU', at: 'ad', r: c => `${[c.n - c.d && tdyN(c.n - c.d, 'campaign'), c.d && tdyN(c.d, 'ad')].filter(Boolean).join(' and ')} ready to pause`,
     tags: X => [['Stock 0', 'bad']].concat(X.fcNo ? [[TDY_NOFC, '']] : [], X.oos ? [[`Restock ${X.oos} first`, '']] : []), go: b => ['invguard', { box: 'oos', brand: b }] },
   tacos: { g: 'down', w: 'Reduce', ic: 'down', kind: 'waste', stake: 1, file: 1, t: n => `Bids on ${tdyN(n, 'product')}`, s: 'Ads cost more than the sales', l: 'above their sales, 4 weeks',
     own: 1, u: 'product', r: tdyBids,
@@ -185,7 +185,7 @@ function tdyWhy(w) {
 }
 /** An action's changes in figures. C: { go: [{ it }], per: Map(row, or what is counted of it → true: a change is ready for it, else why not) } (today.js
  *  tdyChanges); b: one brand's part of it.
- *  → { n: changes ready, m: rows with one, of: rows, d: pauses among the changes, w: the reason most rows are left out for, k: how many of them } */
+ *  → { n: changes ready, m: rows with one, of: rows, d: pauses of a keyword or of one product ad among the changes, w: the reason most rows are left out for, k: how many of them } */
 function tdyCountOf(a, C, b) {
   const rows = a.rows.filter(r => !b || r.b === b), of = a.K.at ? rows.flatMap(r => (r.d && r.d.ads) || []) : rows, no = new Map();
   let m = 0;
@@ -196,7 +196,7 @@ function tdyCountOf(a, C, b) {
     no.set(w, (no.get(w) || 0) + 1);
   });
   const go = C.go.filter(x => !b || x.it.brand === b), top = [...no].sort((p, q) => q[1] - p[1])[0] || ['', 0];
-  return { n: go.length, m, of: of.length, d: go.filter(x => x.it.kind === 'pause').length, w: top[0], k: top[1] };
+  return { n: go.length, m, of: of.length, d: go.filter(x => x.it.kind === 'pause' || (x.it.stock || {}).act === 'pause-ad').length, w: top[0], k: top[1] };
 }
 // An action's title: by what is ready, and while that is not known, or is nothing, by what was found.
 const tdyHead = (K, n, c) => (c && c.n > 0 && K.r ? K.r(c) : K.t(n));

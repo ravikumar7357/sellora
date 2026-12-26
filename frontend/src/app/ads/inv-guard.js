@@ -19,7 +19,8 @@
  *              same days, the same Pacific day, the same attribution. 45 days are kept: a longer window is cut to them.
  *   product    ST.ag[brand].rows — Search Term Analysis's read of the 'adGroup' cache (staLoad): one row per advertised
  *   ads        SKU in an ad group, its 30-day impressions / clicks / spend / sales (Amazon's advertised-product report) and
- *              its state (E running, a ad paused, g ad group paused, c campaign paused, A archived). NO ad id in it.
+ *              its state (E running, a ad paused, g ad group paused, c campaign paused, A archived). No Ad ID in it: that is
+ *              another list, ads/ad-ids.js (26 Dec 2026), which the bulk file needs to pause one product ad.
  *   campaigns  ST.ent through staEnt(brand) — the 'adEntities' cache: campaign name / state / budget, ad group default bid,
  *              keyword and target bids (the ids every Apply call needs).
  *   brand      TREND (the Advertising Overview's store, loadTrends / tNightly): the brand's 7-day ad spend and ad sales.
@@ -203,7 +204,7 @@ function igModel(S, b) {
     if (p.ful === 0 && p.fc === 0 && run.length) why('oos', 'No fulfillable units and none in FC transfer, but its product ads still run.');
     else if (p.ful === 0 && p.fc == null && run.length) why('oos', 'No fulfillable units, its product ads still run. FC transfer is not stored in Sellora: check Seller Central before pausing.');
     else if (p.fc > 0 && coverOf(p.ful, p) < L && coverOf(p.ful + p.fc, p) >= L) why('fc', `Few or no fulfillable units, but ${staInt(p.fc)} in FC transfer coming back within days (covering ${igDays(p.cover)}): keep it advertised.`);
-    else if (paused.has(p.asin) && p.cover != null && p.cover >= L) why('back', `Sellora paused it for stock; it now covers ${igDays(p.cover)}.`);
+    else if ((paused.has(p.asin) || stopped.some(r => paused.ads.has(r.ag + '|' + r.sku))) && p.cover != null && p.cover >= L) why('back', `Sellora paused it for stock; it now covers ${igDays(p.cover)}.`);
     else if (p.cover != null && p.cover > 0 && p.cover < L && run.length) why('low', `Covers ${igDays(p.cover)} at ${igVel(p.v)} a day: under ${L} days.`);
     else if (p.ful >= set.ready && p.imp30 === 0) why('ready', igReadyWhy(p, E));
     else if (p.cover != null && p.cover > set.over && p.v > 0) why('over', `Covers ${igDays(p.cover)}: over ${set.over} days.${p.age && p.age.old ? ` ${staInt(p.age.old)} units are 181+ days old.` : ''}`);
@@ -225,9 +226,11 @@ function igModel(S, b) {
     const key = pkStateKey(b, r, act);
     const protect = cp && STA_LAUNCH.test(cp[0] || '') ? 'Launch / ranking campaign: left alone (Search Term Analysis\'s rule)' : '';
     const inRev = openKeys.has(key) ? 'Already in the review list' : '';
+    // (with Amazon's Ad IDs at hand one ad can go in the file by itself: a SKU that has no stock of its own is not turned on because its product has some)
+    const none = act === 'enable-ad' && !S.demo && typeof aidPack === 'function' && aidPack(b) && igSkuKnown(st, r.sku) && !(st.m[r.sku] > 0) && !(((st.rsv || {})[r.sku] || [])[0] > 0) ? 'This SKU has no stock of its own' : '';
     const deal = act.startsWith('pause') && p.deal ? `Deal starts ${staShortDay(p.deal.split('|')[0])}: check stock before pausing` : '';
-    return { act, asin: p.asin, sku: r.sku, cid: r.cid, ag: r.ag, cn: cp ? cp[0] : r.cid, cpSt: cp ? cp[1] : '', agn: ag ? ag[1] : r.ag, st: r.st, i: r.i, c: r.c, sp: r.sp, s: r.s,
-      key, note: protect || inRev || deal, tick: !protect && !inRev && !deal };
+    return { act, asin: p.asin, sku: r.sku, known: igSkuKnown(st, r.sku), cid: r.cid, ag: r.ag, cn: cp ? cp[0] : r.cid, cpSt: cp ? cp[1] : '', agn: ag ? ag[1] : r.ag, st: r.st, i: r.i, c: r.c, sp: r.sp, s: r.s,
+      key, note: protect || inRev || none || deal, tick: !protect && !inRev && !none && !deal };
   });
   products.forEach(p => {
     const k = p.card;
@@ -319,11 +322,17 @@ function igBidRows(p, E, ch, agAsins, openKeys, b) {
 const igKey = x => (x.kind === 'stock' && x.cid && /-cp$/.test((x.stock || {}).act) ? `stk:${x.stock.act}:${x.cid}` : x.key);
 // The ticks a person set on changes that are out in a file now: gone.
 const igTicksOut = () => ST_RL.items.filter(x => x.status === 'exported' && igKey(x) in IG.ticks && delete IG.ticks[igKey(x)]).length;
-// Sellora's own stock pauses still standing: the 'stock' items that paused (applied / done / in a file) and no later enable.
+// Is this very SKU's stock known, from a read of the last IG_STALE_H hours?
+const igSkuKnown = (st, sku) => !!st && sku in (st.m || {}) && igHours(st.at) != null && igHours(st.at) <= IG_STALE_H;
+// Sellora's own stock pauses still standing: the 'stock' items that paused (applied / done / in a file) and no later enable. By product; .ads: the single
+// ads paused by their Ad ID ('ad group|SKU'), so one of two that is turned on again does not hide the other.
 function igStockPauses(S, b) {
   const out = new Map();
+  out.ads = new Set();
   S.rl.filter(x => x.kind === 'stock' && x.brand === b && x.stock).sort((x, y) => (x.at || 0) - (y.at || 0)).forEach(x => {
     if (!['applied', 'done', 'exported'].includes(x.status)) return;
+    if (x.stock.act === 'pause-ad' && x.stock.adId) out.ads.add(x.ag + '|' + x.stock.sku);
+    if (x.stock.act === 'enable-ad') out.ads.delete(x.ag + '|' + x.stock.sku);
     // (a whole campaign that somebody paused in another page's details is not a pause for stock)
     if (/^pause/.test(x.stock.act)) { if (x.stock.act === 'pause-ad' || x.reason === 'stock') out.set(x.stock.asin, x); }
     else if (/^enable/.test(x.stock.act)) out.delete(x.stock.asin);
@@ -369,11 +378,12 @@ function igItem(b, r, p, card, status) {
   if (r.bid) sk.bid = Object.assign({}, r.bid, { kw: r.kw, mt: r.mt });
   if (r.act === 'create') sk.create = { name: r.cn, budget: M ? M.set.budget : IG_DEF.budget, bid: M ? M.set.bid : IG_DEF.bid, sku: r.sku };
   const words = { 'pause-ad': 'Pause product ad', 'enable-ad': 'Enable product ad', 'pause-cp': 'Pause campaign', 'enable-cp': 'Enable campaign', bid: 'Change bid', create: 'Create auto campaign' };
-  return { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), v: 2, brand: b, kind: 'stock', reason: 'stock', key: r.key,
+  const it = { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), v: 2, brand: b, kind: 'stock', reason: 'stock', key: r.key,
     term: r.sku || r.asin || r.cn, target: r.cn || '', cid: r.cid || '', ag: r.ag || '', cn: r.cn || '', agn: r.agn || '', stock: sk,
     what: r.act === 'bid' ? `Bid ${staMoney(r.bid.from)} → ${staMoney(r.bid.to)} · ${r.kw}` : `${words[r.act]}${r.sku ? ' · ' + r.sku : ''}`,
     why: `${IG_NAME}: ${(IG_CARDS.find(c => c[0] === card) || [card, card])[1]}${p ? ' — ' + p.why : ''}`,
     status: status || 'review', by: staWho(ME.email), byEmail: ME.email || '', at: Date.now(), trail: [ppchEvent('added', { reason: 'stock' })] };
+  return IG.demo || typeof aidPut !== 'function' ? it : aidPut(it, r.known);        // (its Ad ID, for the bulk file)
 }
 // The call at Amazon for a stock item (Search Term Analysis's staApiCall hands kind 'stock' here): every call carries expect
 // (what Sellora saw) and undo. A product ad is found by campaign + ad group + SKU (`find`): the backend must look its id up
@@ -404,7 +414,7 @@ function igApiCall(x) {
   return null;
 }
 // The bulk file row (Search Term Analysis's staBulkRow hands kind 'stock' here; its staBulkFiles writes them). A product ad
-// cannot go in it: Amazon's bulk sheet asks for the Ad ID, which Sellora's record does not hold.
+// goes in it by its Ad ID (ads/ad-ids.js), and stays out while Sellora does not have that.
 function igBulkRow(x) {
   const s = x.stock || {}, base = { 'Product': 'Sponsored Products', 'Campaign ID': x.cid };
   if (s.act === 'pause-cp' || s.act === 'enable-cp') return x.cid ? { row: Object.assign(base, { 'Entity': 'Campaign', 'Operation': 'Update', 'State': s.act === 'pause-cp' ? 'paused' : 'enabled' }) } : { skip: 'No campaign ID on record.' };
@@ -421,7 +431,8 @@ function igBulkRow(x) {
       { 'Product': 'Sponsored Products', 'Entity': 'Ad Group', 'Operation': 'Create', 'Campaign ID': id, 'Ad Group ID': agId, 'Ad Group Name': 'Sellora auto', 'State': 'enabled', 'Ad Group Default Bid': k.bid },
       { 'Product': 'Sponsored Products', 'Entity': 'Product Ad', 'Operation': 'Create', 'Campaign ID': id, 'Ad Group ID': agId, 'SKU': k.sku, 'State': 'enabled' }] };
   }
-  return { skip: 'A product ad needs its Ad ID in Amazon\'s bulk sheet, which Sellora\'s record does not hold yet: Apply, or pause it in Campaign Manager.' };
+  if (/^(pause|enable)-ad$/.test(s.act) && s.adId && x.cid && x.ag) return { row: Object.assign(base, { 'Entity': 'Product Ad', 'Operation': 'Update', 'Ad Group ID': x.ag, 'Ad ID': s.adId, 'State': s.act === 'pause-ad' ? 'paused' : 'enabled' }) };
+  return { skip: typeof aidWhyNot === 'function' ? aidWhyNot(x) : 'A product ad needs its Ad ID in Amazon\'s bulk sheet, which Sellora\'s record does not hold yet: Apply, or pause it in Campaign Manager.' };
 }
 // The reverse of a stock item as bulk rows (Search Term Analysis's staUndoRow hands kind 'stock' here, but for a product ad): the other state of the campaign, the bid it had, a new campaign paused.
 function igUndoRow(x, E) {
@@ -527,6 +538,7 @@ function ensureInvGuard() {
       adsKit(() => pkReadAgain());
       const t0 = Date.now(), listToo = !ST.extra;       // listToo: Search Term Analysis's load is going to read the review list itself
       const deals = ahead(async () => { if (!Object.keys(D_PLAN || {}).length && !Object.keys(D_EVENTS || {}).length) await loadDeals(); });
+      const ids = typeof aidLoad === 'function' ? ahead(() => aidLoad()) : null;       // Amazon's Ad IDs, for the bulk file: not a step, the page does without them
       const age = ahead(async () => { if ((ME.admin || (ME.tabs || []).includes('age')) && !(AGE.SP && AGE.SP.rows)) await loadAgeCache(); });
       await step(async () => { if (!H_LOADED) await loadHealthCache(); }, 'the products of Listing Health');
       await step(() => viLoad(!!(VI.data && VI.data.noStock)), 'the stock');
@@ -541,6 +553,7 @@ function ensureInvGuard() {
       await step(async () => { if (!TREND.at && !Object.keys(TREND.d.SP || {}).length) await loadTrends(); }, 'the Overview');
       await step(async () => { await deals; if (lost && D_UNREAD) await loadDeals(); }, 'the Deal Calendar');
       await step(() => age, 'Inventory Age');
+      await ids;
       IG.loaded = true;
     })().finally(() => {
       IG.loading = null;
@@ -966,7 +979,7 @@ function igRowHtml(r) {
     + `<td class="num">${r.i != null ? staInt(r.i) : '—'}</td><td class="num">${r.sp != null ? staMoney0(r.sp) : '—'}</td><td>${r.note ? `<small class="${r.blocked ? 'sta-bad' : 'sta-dash'}">${staEsc(r.note)}</small>` : ''}</td></tr>`;
 }
 // A ticked row of a card as a change for the page kit's action bar: what, where, now → after, its review item, and why
-// the bulk file cannot carry it (a product ad: no Ad ID).
+// the bulk file cannot carry it (a product ad whose Ad ID Sellora does not have).
 function igChange(o) {
   const r = o.r, it = igItem(IG.brand, r, o.p, o.card, 'review');
   const now = r.act === 'bid' ? staMoney(r.bid.from) : r.act === 'create' ? 'In no campaign' : r.act === 'pause-cp' ? 'Campaign enabled'
@@ -974,7 +987,7 @@ function igChange(o) {
   const after = r.act === 'bid' ? staMoney(r.bid.to) : r.act === 'create' ? 'A new auto campaign (review first)' : IG_ACT_TXT[r.act].replace(/^(Pause|Enable) (.*)$/, (m, v, w) => w.charAt(0).toUpperCase() + w.slice(1) + (v === 'Pause' ? ' paused' : ' enabled'));
   const b = igBulkRow(it);
   return { act: r.act === 'bid' ? (r.bid.to > r.bid.from ? 'bid-up' : 'bid-down') : r.act, o, item: it, what: it.what, where: `${r.cn || ''}${r.agn ? ' · ' + r.agn : ''}`, now, after,
-    bulkSkip: b && b.skip ? 'a product ad needs its Ad ID, which Sellora does not hold yet' : '' };
+    bulkSkip: b && b.skip ? it.stock.noId || 'a product ad needs its Ad ID, which Sellora does not hold yet' : '' };
 }
 // One action bar of the page kit over some ticked rows (an item, or a whole card): Apply (the kit's confirm and shared
 // path), Send to review, Add to bulk file — Demo data refusing all three.
@@ -1203,7 +1216,7 @@ function igDrawerOpen(asin, was) {
   // the card's own bid changes stay the card's proposals (the where rows carry the state changes)
   const own = c && !c.block ? c.rows.filter(r => r.act === 'bid').map(r => Object.assign(igChange({ card: p.card, r, p }), { on: on(r, igOn(r)), note: r.note })) : [];
   const stock = p.card === 'oos' || p.card === 'low' ? (p.outNow ? 'out' : 'low') : p.card === 'back' ? 'back' : '';
-  const paused = new Set([...igStockPauses(S, b).values()].map(x => `${x.ag}|${x.stock.sku}`));
+  const P = igStockPauses(S, b), paused = new Set([...P.values()].map(x => `${x.ag}|${x.stock.sku}`).concat([...P.ads]));
   const V = p.win || {}, lo7 = sdShift(S.today, -7), hi7 = sdShift(S.today, -1), x7 = S.days(asin, lo7, hi7) || {};
   const win = `${M.set.win} d · ${staShortDay(V.lo)}–${staShortDay(V.hi)}`;
   // Numbers: Amazon's advertised-product report (Where it runs' rows, added up) and PPC & Organic's daily figures, each with its
@@ -1226,6 +1239,8 @@ function igDrawerOpen(asin, was) {
       // where to act on the stock itself: its forecast (reorder, lead time) and, overstocked, a deal
       + (IG.demo ? '' : `<p class="ig-dract">${typeof foDrawerOpen === 'function' ? `<button type="button" class="sta-linkbtn" data-igfo="${staEsc(asin)}">Open its forecast (reorder, lead time) →</button>` : ''}${p.card === 'over' ? ' <a class="sta-linkbtn" href="#deals" data-pkgo="deals">Plan a deal →</a>' : ''}</p>`),
     history: pkHistoryHtml(x => x.kind === 'stock' && x.stock && x.stock.asin === asin, 'No stock change by Sellora for it yet.'),
+    // (a product ad sent to the review list from here takes its Ad ID with it, as from the cards: the file is made there)
+    review: l => pkReviewItems(l.map(c => (typeof aidPut === 'function' ? aidPut(c.item, igSkuKnown(S.stock[b], (c.item.stock || {}).sku)) : c.item))),
     done: () => { IG_M = null; renderInvGuard(); } });
 }
 

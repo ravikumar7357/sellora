@@ -4562,6 +4562,8 @@ async function staRlSeen() {
       seen = w ? !!hit && Math.abs((hit.bid || 0) - w.to) < 0.005 : staCpSeen(x, E);
       if (seen && (x.exportedAt || at) < STA_SEEN_FROM && at - x.exportedAt > STA_HAND_DAYS * 86400000) at = x.exportedAt + 86400000;
     }
+    // a product ad paused or switched on through the file (it has its Ad ID, ads/ad-ids.js): by the ads' on/off letters, as one done by hand
+    else if (x.kind === 'stock' && /-ad$/.test((x.stock || {}).act)) seen = !!staHandSeen(x, E) || (typeof aidSeen === 'function' && aidSeen(x));
     if (seen) jobs.push(staRlMove(x, ['exported'], Object.assign({ status: 'done', doneAt: at }, x.kind === 'launch' ? { cids: lnfIds(x, E) } : {})));
   });
   await Promise.all(jobs);
@@ -4967,6 +4969,19 @@ const STA_RL_NOUN = { t: 'keyword or target', a: 'product ad', c: 'campaign', p:
 // "Add as exact": its term), brand|word. Two launches, or a launch and "Add as exact", with the same word fight: one word has one exact
 // keyword in a brand.
 const staRlWords = x => (x.kind === 'launch' ? ((x.launch || {}).test ? [] : lnfKeys(x.launch)) : x.kind === 'exact' ? [staWordKey(x.term)] : []).map(k => (x.brand || '') + '|' + k);
+// Does another product's ad run in an ad group, one that no open change pauses too?
+const STA_AG_RUN = new WeakMap();        // the rows of a product-ad report → ad group → the SKUs that run in it
+function staAgRuns(b, ag, sku) {
+  const rows = (pkAgPack(b) || {}).rows;
+  if (!rows) return false;
+  if (!STA_AG_RUN.has(rows)) {
+    const m = new Map();
+    rows.forEach(r => { if (r.st === 'E') (m.get(String(r.ag)) || m.set(String(r.ag), new Set()).get(String(r.ag))).add(r.sku); });
+    STA_AG_RUN.set(rows, m);
+  }
+  const off = new Set(ST_RL.items.filter(y => y && (y.stock || {}).act === 'pause-ad' && String(y.ag) === String(ag) && STA_RL_CLASH_OPEN.includes(y.status)).map(y => y.stock.sku).concat(sku));
+  return [...(STA_AG_RUN.get(rows).get(String(ag)) || [])].some(s => !off.has(s));
+}
 // What one item changes at Amazon: keys it sets ('t|' a keyword or target, 'a|' a product ad, 'c|' a campaign's state, 'p|'
 // a placement), the campaign or ad group it stops (a pause), and those it needs running (it raises or adds there).
 function staRlTouch(x) {
@@ -4986,7 +5001,8 @@ function staRlTouch(x) {
     if (s.act === 'pause-cp' || s.act === 'enable-cp') { add(t.set, x.cid ? `c|${b}|${x.cid}` : ''); if (s.act === 'pause-cp') add(t.stop, cp(x.cid)); }
     else if (s.act === 'pause-ad' || s.act === 'enable-ad') {
       add(t.set, x.ag && s.sku ? `a|${b}|${x.ag}|${staLow(s.sku)}` : '');
-      if (s.act === 'pause-ad') add(t.stop, ag(x.ag)); else add(t.live, cp(x.cid));
+      // (one ad paused by its Ad ID stops its ad group only when no other product's ad runs in it)
+      if (s.act === 'pause-ad') { if (!(s.adId && staAgRuns(b, x.ag, s.sku))) add(t.stop, ag(x.ag)); } else add(t.live, cp(x.cid));
     } else if (s.act === 'bid' && s.bid) {
       add(t.set, kw(x.ag, s.bid.kw, s.bid.mt));
       if (up(s.bid.to, s.bid.from)) { add(t.live, cp(x.cid)); add(t.live, ag(x.ag)); }
@@ -5287,7 +5303,7 @@ const staFileName = s => String(s == null ? '' : s).replace(/[\\/:*?"<>|\u0000-\
 
 // The bulk-file preview of the view on screen (its ticked approved rows, else all its approved): every row that will
 // download, grouped by the page it came from, one file per brand; then every approved change the file cannot carry, with
-// why (a product ad has no Ad ID in Sellora's record; a schedule applies from Dayparting) — none left out silently (4 Dec
+// why (a product ad whose Ad ID Sellora does not have; a schedule applies from Dayparting) — none left out silently (4 Dec
 // 2026). Clashes hold the download until one side is removed or un-approved.
 function staPreview() {
   const map = staRlClashMap(STA_RL_CLASH_OUT);
@@ -5314,7 +5330,7 @@ function staPreview() {
   }).join('');
   const rowHtml = y => (y.b.rows ? newHtml(y) : oneHtml(y));
   const oneHtml = ({ x, b: { row }, c }) => `<tr${c ? ' class="sta-clash"' : ''}><td></td>${td(staBrandName(x.brand))}${td(row['Entity'])}${td(row['Operation'])}${td((x.dest && x.dest.cn) || x.cn)}${td(row['Ad Group ID'] ? ((x.dest && x.dest.agn) || x.agn || row['Ad Group ID']) : '— (whole campaign)')}`
-    + `<td>${staEsc(row['Keyword Text'] || row['Product Targeting Expression'] || row['Keyword ID'] || row['Product Targeting ID'] || row['Placement'] || (row['Entity'] === 'Campaign' ? `the campaign · ${row['State'] || ''}` : ''))}${c ? `<small class="sta-s sta-clashtxt">Clash: ${staEsc(c)}</small>` : ''}</td>${td(row['Match Type'])}`
+    + `<td>${staEsc(row['Keyword Text'] || row['Product Targeting Expression'] || row['Keyword ID'] || row['Product Targeting ID'] || row['Placement'] || (row['Ad ID'] ? `${x.term} · Ad ID ${row['Ad ID']}` : '') || (row['Entity'] === 'Campaign' ? `the campaign · ${row['State'] || ''}` : ''))}${c ? `<small class="sta-s sta-clashtxt">Clash: ${staEsc(c)}</small>` : ''}</td>${td(row['Match Type'])}`
     + `<td class="num">${row['Bid'] != null ? staMoney(row['Bid']) + (was(x) ? ` <small class="sta-s">was ${staMoney(was(x))}</small>` : '') : row['Percentage'] != null ? staEsc(row['Percentage'] + '%' + (x.plc && x.plc.from != null ? ' (was ' + x.plc.from + '%)' : '')) : ''}</td>${td(row['State'])}</tr>`;
   const head = (t, n, cls) => `<tr class="sta-batch${cls ? ' ' + cls : ''}"><td></td><td colspan="9"><b>${staEsc(t)}</b> <span class="sta-dash">${n}</span></td></tr>`;
   const groups = STA_RL_PAGES.map(([k, , name]) => [name, ready.filter(y => staRlPage(y.x) === k)]).filter(g => g[1].length);
@@ -5462,7 +5478,7 @@ async function staRedownload(batch) {
   for (const x of new Set(pairs.map(y => y.x))) await staRlMove(x, any, {}, { act: 'downloaded-again', batch });
 }
 // The reverse of one change as a bulk row, or { skip }: bid → the old bid; pause → enabled; placement → the old %; a
-// negative → archived (by the ID Amazon's record shows for it); a new keyword or ASIN target → paused.
+// negative → archived (by the ID Amazon's record shows for it); a new keyword or ASIN target → paused; a product ad → on again, or paused.
 function staUndoRow(x) {
   const base = { 'Product': 'Sponsored Products', 'Campaign ID': x.cid };
   const E = staEnt(x.brand);
@@ -5497,6 +5513,10 @@ function staUndoRow(x) {
       x.kind === 'exact' ? { 'Entity': 'Keyword', 'Keyword ID': hit.id } : { 'Entity': 'Product Targeting', 'Product Targeting ID': hit.id }) };
   }
   if (x.kind === 'launch') return lnfUndoRows(x, E);   // its campaigns paused
+  if (x.kind === 'stock' && /-ad$/.test((x.stock || {}).act)) {
+    if (!x.stock.adId) return { skip: 'its Ad ID is not on record' };
+    return staBulkRow(Object.assign({}, x, { stock: Object.assign({}, x.stock, { act: x.stock.act === 'pause-ad' ? 'enable-ad' : 'pause-ad' }) }));
+  }
   return { skip: 'no undo for this kind' };
 }
 // "Undo this file": a bulk file that puts every change of one batch back; the items say so once downloaded. Changes not yet

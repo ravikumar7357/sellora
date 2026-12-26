@@ -385,6 +385,18 @@ login, so nothing new should be asked for. Step 1 shows it.
 4. `sudo /opt/sellora/sellora adsjobs status`: `adids` says `LIVE`. Its first pass is within ten minutes (switched on before 08:00: at 08:00), then every morning; to
    have it at once: `sudo /opt/sellora/sellora adsjobs adids --until-done --reset`.
 
+**What changes on the pages:** Today's "Ads on out-of-stock SKUs" and Inventory Guard's product ads can be added to the bulk file, and "Undo this file" can put them back.
+A change that was put on the review list before the switch has no Ad ID: remove it there and add it again.
+
+**The first such line at Amazon: try one ad, before anybody sends many.** Amazon has not taken a line like this from Sellora yet.
+
+1. Do step 1 above first, with its comparison: the three numbers of one ad of each brand are those of Amazon's own bulk sheet.
+2. In Sellora, open Today, "Ads on out-of-stock SKUs": *Untick all*, tick **one line that says "Pause product ad"** (a product without stock: nothing is lost while it is off), and add it.
+3. Open the *Review list*, tick only that change (the list is shared, and without a tick the file takes everybody's approved changes), then *Preview bulk file*. It must have **one row**, with the SKU and its
+   Ad ID. Download it.
+4. In the Campaign Manager of the same brand, *Bulk operations*, upload that file and read Amazon's report: one row, no error. In Campaign Manager that ad, and only that one, is paused.
+5. After the next night Sellora shows it as done (Review list, "Downloaded and done"). *Undo this file* there gives a file that turns the ad on again: worth trying once too.
+
 **One server at a time:** two servers that both have it on ask Amazon the same questions twice. When Sellora moves to another server, take the name out on the old one first.
 
 **When a morning fails** for a brand, it keeps the ids it has, and the next morning reads them again. An Ad ID never changes. What can be a day old, or older after
@@ -395,6 +407,7 @@ such a morning, is the list itself: a new ad is not in it yet, and whether an ad
 sudo sed -i 's/,adIds//' /opt/sellora/.env
 sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
 ```
+Nothing is read any more. The pages go by the last list until it is 72 hours old, then they are as they were before. A change that has its Ad ID already keeps it.
 
 ## Today's list and the ready words, every night (from 24 Dec 2026, Vishesh)
 

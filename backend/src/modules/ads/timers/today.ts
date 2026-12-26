@@ -34,7 +34,7 @@ export const TL_QUIET_MS = 30 * 60_000;
 export const TL_GAP_MS = 2 * 3600_000;
 export const TL_TRIES = 3;
 /** The caches its process may be handed (frontend/scripts/night-run.js CACHES names the same). */
-export const TL_CACHE_OK = /^(srchTerm|targeting|adGroup|adEntities|adBudgets|(st|tgt|plc)(Settled|Recent)|ads|daily|lmMeta|lmListings_(SP|CPC)_\d+_\d+)$/;
+export const TL_CACHE_OK = /^(srchTerm|targeting|adGroup|adEntities|adBudgets|adIds|(st|tgt|plc)(Settled|Recent)|ads|daily|lmMeta|lmListings_(SP|CPC)_\d+_\d+)$/;
 
 /** What holds it back besides its switch: the page's files are put into the image by the deploy (backend/Dockerfile). */
 export const tlWaiting = (): string[] => (pageDir() ? [] : ['the page\'s files are not in this image (build it with --build-context page=frontend)']);

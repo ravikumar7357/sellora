@@ -438,6 +438,7 @@ product ads. Both are compared with Apps Script's, so their shape stays. `adids`
 - **Never half a list**: a brand is read whole in one tick or not at all; an empty list, one that stops on its way, or one shorter than Amazon's own count, is not believed. The brand then keeps its last good copy
   (`stale`), the reason in `err`.
 - **Never a guess**: an ad without a SKU, or with an id that is not a plain number, is left out and counted (`left`).
+- **Who reads it**: the page's `ads/ad-ids.js`, for Today and Inventory Guard, and the timer `today` (it counts what is ready on Today with the page's own code).
 Tests: `test/vishesh-ad-ids.test.ts`. Switching it on: `docs/fill-listing.md`.
 
 ### NEW (24 Dec 2026): Today's list and the Campaign builder's ready words, every night: the timer `today`
