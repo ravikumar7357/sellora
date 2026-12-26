@@ -571,7 +571,9 @@ function plxActBar(P) {
   $('plxActBar').innerHTML = '<span class="af-tabs" role="group" aria-label="Placements by decision" title="Campaign × placement rows by decision, over the campaigns shown: the same rows as the Placement proposals card">'
     + PLX_TABS.map(([k, t]) => chip(k, t, cnt2[k], ' af-tab')).join('') + '</span>'
     + (inWait && fine.length ? '<span class="sta-actl af-fine">Decision</span>' + fine.map(([k, t]) => chip(k, t, n[k])).join('') : '')
-    + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} ${staInt(tick.length)} on this page</button>` : '');
+    + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} ${staInt(tick.length)} on this page</button>` : '')
+    // why the table's Apply buttons are locked, said once over it (each row holds one)
+    + (!ADS_APPLY.on && rows.some(r => r.can && (r.dec === 'raise' || r.dec === 'lower')) ? `<small class="pk-locked plx-lockwhy" title="${staEsc(ADS_APPLY.why)}">${adsKit(() => pkLockWhy(pkLocked()))}</small>` : '');
 }
 
 // Each decision's words and tone (its badge; Download Excel's Decision column).

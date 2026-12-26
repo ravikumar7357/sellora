@@ -179,14 +179,14 @@ console.log('== 4. Data notes and the same names (UI review, 21 Dec 2026) ==');
   ok('Overview: "Out of stock, still spending" links to Inventory Guard\'s list, a link only (no write)', /class="adt-sk-see" href="#invguard\?box=oos/.test(rd('ads-health.js')));
 }
 
-console.log('== 5. a locked "Apply to Amazon" is hidden by the page\'s own marks only (cleaner pages, 22 Dec 2026) ==');
+console.log('== 5. a locked "Apply to Amazon" shows, with its lock (vishesh, 26 Dec 2026: "you can lock it, but dont hide it") ==');
 {
-  const css = layCss.replace(/\/\*[\s\S]*?\*\//g, ''), i = css.indexOf('.pk-acts:has(.pk-locked)'), rule = css.slice(css.lastIndexOf('}', i) + 1, css.indexOf('}', i) + 1);
-  const sels = rule.slice(0, rule.indexOf('{')).split(/,\s*\n/).map(x => x.trim());
-  ok('every rule that hides an Apply button asks for the lock itself (a "waiting for" line, a disabled button and its reason), so the button is back once the lock is gone',
-    sels.length === 5 && /display:none !important/.test(rule) && sels.every(x => /:has\(\.(?:pk|ig|dp)-locked\)|\[disabled\]/.test(x)), sels.join(' | '));
-  ok('…and no other rule hides one', (css.match(/pk-apply|data-igact="apply"|data-dpamz|plx-apply|stDlgApply|stRlApply/g) || []).length === 6);
-  ok('…the script hides none by itself (it only reads the locks, for the ⓘ)', !/pk-apply|data-dpamz|stDlgApply|stRlApply/.test(layJs));
+  const css = layCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = css.split('}').filter(r => /pk-apply|data-igact="apply"|data-dpamz|plx-apply|stDlgApply|stRlApply/.test(r.slice(0, r.lastIndexOf('{'))));
+  ok('no rule hides an Apply button: one gives the shut ones their look', rules.length === 1 && !/display:none/.test(rules.join('')) && /\[disabled\]\{/.test(rules[0]), rules.join(' | '));
+  ok('…nor the script (it only reads the locks, for the ⓘ)', !/pk-apply|data-dpamz|stDlgApply|stRlApply/.test(layJs));
+  const kit = fs.readFileSync(path.join(FRONT, 'src', 'app', 'core', 'page-kit.js'), 'utf8');
+  ok('why it is locked stands beside it in a few plain words; the steps it waits for are behind the ⓘ', /const pkLockWhy = locked => `<b class="pk-lwhy">/.test(kit) && /\.pk-lsteps\{display:none\}/.test(css) && /buttons are locked\. They open by themselves once it can/.test(layJs));
 }
 
 console.log('== 6. Product Performance\'s bar with the dates goes by a class (25 Dec 2026, speed) ==');
