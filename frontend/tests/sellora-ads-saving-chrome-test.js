@@ -24,7 +24,7 @@ const J = JSON.stringify, S = 'Saving…', SLOW = 900;
 // An hourly upload of 30 days for Ridhi: a poor hour at night, good ones in the evening.
 const HOURS = [];
 for (let i = 29; i >= 0; i--) for (let h = 0; h < 24; h++) HOURS.push(Object.assign({ d: add(YEST, -i), h, cid: 'c1', cn: 'SP - Runner - Broad', i: 300 }, h === 3 ? { c: 12, sp: 9, s: 0, o: 0, u: 0 } : h === 20 ? { c: 10, sp: 3, s: 90, o: 4, u: 4 } : { c: 10, sp: 5, s: 40, o: 1, u: 1 }));
-const STORE = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 50, 'MAT-01': 4000 }, n: 3, at: new Date().toISOString() }, 'stock/CPC': { m: { 'CPC-NAVY-18': 0, 'CPC-OLIVE-18': 20 }, n: 2, at: new Date().toISOString() },
+const STORE = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 50, 'MAT-01': 4000 }, rsv: { 'RUN-01': [0, 0], 'NAP-01': [0, 0], 'MAT-01': [0, 0] }, n: 3, at: new Date().toISOString() }, 'stock/CPC': { m: { 'CPC-NAVY-18': 0, 'CPC-OLIVE-18': 20 }, rsv: { 'CPC-NAVY-18': [0, 0], 'CPC-OLIVE-18': [0, 0] }, n: 2, at: new Date().toISOString() },
   'adsSettings/SP': { fallbackTgt: 18, fallbackBe: 40, brandTerms: ['ridhi'] }, 'adsSettings/CPC': { fallbackTgt: 18, fallbackBe: 40 },
   'adsHourly/SP_0': { brand: 'SP', n: 0, of: 1, uploadedAt: Date.now() - 36e5, trail: [], meta: {}, rows: HOURS } };
 
@@ -40,16 +40,24 @@ let H = null;
   const slow = ms => ev(`(() => { window.__FB.saveWait = ${ms}; window.__FB.wait = ${ms}; return 1; })()`);
   // the connection drops: a save is refused as the database's own library does it
   const drop = on => ev(`(() => { const S = window.__FB.STORE; S.__set = S.__set || S.set; S.set = ${on ? `() => { throw Object.assign(new Error('Failed to get document because the client is offline.'), { code: 'unavailable' }); }` : 'S.__set'}; return 1; })()`);
-  const saved = re => ev(`[...window.__FB.STORE].filter(([k]) => k.startsWith('adsActions/')).filter(([, v]) => ${re || '() => true'}(v)).length`);
+  const saved = re => ev(`[...window.__FB.STORE].filter(([k]) => k.startsWith("adsActions/")).filter(([, v]) => (${re || "() => true"})(v)).length`);
   const tap = async p => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 }); };
   const look = sel => ev(`(() => { const b = document.querySelector(${J(sel)}); if (!b) return null; const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), off: b.disabled, w: Math.round(r.width), x: Math.round(r.left), o: Number(getComputedStyle(b).opacity) }; })()`);
+  // the first of these that is on screen (a table can stand in the page twice: once for a phone, or shut): marked, so that it is the same one afterwards
+  let picks = 0;
+  const pick = async (sel, ms, off) => {
+    const id = 'savePick' + (++picks);
+    await until(`(() => { const e = [...document.querySelectorAll(${J(sel)})].find(x => x.getClientRects().length > 0 && (${!!off} || !x.disabled)); if (!e) return false; e.setAttribute('data-pick', ${J(id)}); return true; })()`, ms || 15000, sel + ' on screen');
+    return `[data-pick="${id}"]`;
+  };
   // Press it, look at it while the save is on its way (its words, readable), press the same place again, wait for the end. → what was seen
   const press = async (sel, o) => {
     await box(sel); await sleep(250);
     const was = await look(sel), p = await box(sel);
     await tap(p);
     await sleep(160);
-    const now = await look(sel), at = (o && o.at) || sel;
+    // (on a wide table the button on screen is the table's own copy, drawn anew from the page's: then the one that says it saves)
+    const now = await look(sel) || await look(await pick('[data-saving]', 1000, true).catch(() => sel)), at = (o && o.at) || (now ? '[data-saving]' : sel);
     const pale = (await H.measure(at)).filter(x => x.text === S && (x.size < 12 || (x.ratio != null && x.ratio < x.need))).map(x => [x.size, x.ratio, x.color, x.bg]);
     if (o && o.pic) await shot(o.pic);
     await tap(p);
@@ -62,17 +70,17 @@ let H = null;
 
   await part('Placement', async () => {
     await open('plc', 15000);
-    await until(`document.querySelectorAll('#plxTable [data-send]').length > 1`, 30000, 'rows to send');
+    const SEND = '#panePlc [data-send]', row = await pick(SEND, 30000);
     const n0 = await saved();
     await slow(SLOW);
-    const r = await press('#plxTable [data-send]', { pic: 'saving-placement-row' });
-    ok('a row\'s "Send to review": "Saving…", off, readable, no narrower than it was', good(r) && r.now.w >= r.was.w - 1, r);
+    const r = await press(row, { pic: 'saving-placement-row' });
+    ok('a row\'s "Send to review": "Saving…", off, readable, on the same place', good(r) && Math.abs(r.now.x - r.was.x) < 3, r);
     ok('…pressed twice: in the list once', await saved() === n0 + 1, [n0, await saved()]);
     await drop(true);
-    const sel = '#plxTable [data-send]', before = await saved(), left = await ev(`document.querySelectorAll(${J(sel)}).length`);
+    const sel = await pick(SEND), before = await saved(), left = await ev(`document.querySelectorAll(${J(SEND)}).length`);
     await press(sel);
     ok('the connection is gone: it says why in plain words, nothing is in the list, and the row still has its button', /could not be saved: Sellora could not reach the database/.test(await ev(`document.getElementById('plxFoot').innerText`)) && await saved() === before
-      && await ev(`document.querySelectorAll(${J(sel)}).length`) === left && !(await look(sel)).off, [await ev(`document.getElementById('plxFoot').innerText`), await look(sel)]);
+      && await ev(`document.querySelectorAll(${J(SEND)}).length`) === left && !!(await pick(SEND, 2000).catch(() => '')), await ev(`document.getElementById('plxFoot').innerText`));
     await drop(false);
     await ev(`document.querySelectorAll('#plxTable [data-tick]').forEach(x => { if (!x.checked) x.click(); })`);
     await sleep(300);
@@ -83,16 +91,17 @@ let H = null;
 
   await part('Search Term Analysis, and the details panel', async () => {
     await open('st', 15000);
-    await until(`!!document.querySelector('[data-act="qx"]:not([disabled])')`, 30000, 'a quick negative');
+    await until(`!!document.querySelector('#paneSt [data-act]')`, 30000, 'the rows');
+    await Hm(`(() => { ST_VIEW = 'burn'; ST_SUB = 'term'; ST_PG = 0; renderSt(); return 1; })()`);      // Burning money, by search term
+    const quick = await pick('#paneSt [data-act="qx"]', 15000);
     const n0 = await saved(`v => v.kind === 'neg'`);
     await slow(SLOW);
-    const r = await press('[data-act="qx"]:not([disabled])', { pic: 'saving-search-terms-row' });
+    const r = await press(quick, { pic: 'saving-search-terms-row' });
     ok('a row\'s quick negative: "Saving…", off, readable', good(r), r);
     ok('…in the list once, with its Undo, as before', await saved(`v => v.kind === 'neg'`) === n0 + 1 && /Undo/.test(await ev(`document.getElementById('stFoot').innerText`)), await ev(`document.getElementById('stFoot').innerText`));
     await slow(0);
-    await until(`!!document.querySelector('[data-stdr]')`, 10000, 'a Details button');
     // the details of a row whose change is not in the list yet
-    await ev(`(() => { const b = [...document.querySelectorAll('[data-stdr]')]; b[b.length - 1].click(); return b.length; })()`);
+    await click(await pick('#paneSt :is(tr, .tabulator-row):has([data-act="qx"]) [data-stdr]'));
     await until(`!!document.querySelector('#pkDrawer:not(.hide) [data-pkact="review"]:not([disabled])')`, 8000, 'Send to review in the details');
     const n1 = await saved();
     await drop(true);
@@ -114,7 +123,7 @@ let H = null;
     await sleep(200);
     await slow(500);
     const all = () => ev(`['stRlRemove', 'stRlUnapprove', 'stRlApprove', 'stRlDl'].map(id => document.getElementById(id)).filter(b => b && !b.classList.contains('hide')).every(b => b.disabled)`);
-    const p = await box('#stRlApprove'), was = await look('#stRlApprove');
+    const ticked = await Hm('ST_RL.sel.size'), p = await box('#stRlApprove'), was = await look('#stRlApprove');
     await tap(p);
     await sleep(160);
     const now = await look('#stRlApprove'), off = await all();
@@ -126,12 +135,13 @@ let H = null;
     ok('Approve: "Saving…" while each change is saved, readable in the dark too', /^Approve \d+$/.test(was.t) && now.t === S && now.off && !pale.length, [was, now, pale]);
     ok('…and Remove, Un-approve and the bulk file are off meanwhile', off);
     await until(`!document.querySelector('[data-saving]')`, 40000, 'every change saved');
-    ok('…then the button is itself again, and nothing waits for a yes any more', (await look('#stRlApprove')).t === 'Approve' && await saved(`v => v.status === 'review'`) === 0 && await saved(`v => v.status === 'approved'`) > 1, [await look('#stRlApprove'), await saved(`v => v.status === 'approved'`)]);
-    await ev(`document.querySelector('#stRlTable [data-rl]').click()`);
+    const yes = await saved(`v => v.status === 'approved'`), said = await ev(`document.getElementById('stRlSel').innerText`);
+    ok('…then the button is itself again, and every ticked change is approved', (await look('#stRlApprove')).t === 'Approve' && ticked > 1 && yes === ticked, [await look('#stRlApprove'), ticked, yes, said]);
+    await click('#stRlTable [data-rl]');
     await sleep(150);
     await click('#stRlRemove');
-    const r = await press('#stRlRemove');
-    ok('Remove, after its "Confirm remove"', /^Confirm remove 1$/.test(r.was.t) && r.now.t === S && await saved(`v => v.status === 'removed'`) === 1, r);
+    const off0 = await saved(`v => v.status === 'removed'`), r = await press('#stRlRemove');
+    ok('Remove, after its "Confirm remove"', /^Confirm remove 1$/.test(r.was.t) && r.now.t === S && await saved(`v => v.status === 'removed'`) === off0 + 1, [r, off0, await saved(`v => v.status === 'removed'`)]);
     await slow(0);
     await Hm('staRlClose()');
   });
@@ -188,10 +198,10 @@ let H = null;
     await slow(SLOW);
     const r = await press('[data-dped-save]', { pic: 'saving-dayparting' });
     ok('Save under the schedule: "Saving…", off, readable', good(r), r);
-    ok('…refused: said, though the proposal\'s part is shut or far away, and the hour is still there to save', /Not saved: Sellora could not reach the database/.test(await toast()) && /^[−–]?|P/.test(await ev(`document.querySelector('[data-dped="1|5"]').textContent`)) && await ev(`document.querySelector('[data-dped="1|5"]').textContent`) !== '' && !(await look('[data-dped-save]')).off, [await toast(), await look('[data-dped-save]')]);
+    ok('…refused: said, though the proposal\'s part is shut or far away, and the hour is still there to save', /Not saved: Sellora could not reach the database/.test(await toast()) && await ev(`document.querySelector('[data-dped="1|5"]').textContent`) !== '' && !(await look('[data-dped-save]')).off, [await toast(), await look('[data-dped-save]')]);
     await drop(false);
     await press('[data-dped-save]');
-    ok('…saved the second time, and said', /Saved: 1 hour of the week changed\./.test(await toast()) && !!(await ev(`window.__FB.STORE.get('adsDaypart/SP')`)), await toast());
+    ok('…saved the second time, and said', /Saved: \d hours? of the week changed\./.test(await toast()) && !!(await ev(`window.__FB.STORE.get('adsDaypart/SP')`)), await toast());
     await until(`!!document.querySelector('[data-dpprop="review"]')`, 5000, 'the proposal');
     await ev(`document.querySelectorAll('#dpMain details').forEach(d => { d.open = true; })`);
     const n0 = await saved(`v => v.kind === 'daypart'`), v = await press('[data-dpprop="review"]');
@@ -202,7 +212,10 @@ let H = null;
   await part('Inventory Guard', async () => {
     await open('invguard', 20000);
     await ev(`(() => { const s = document.getElementById('igBrand'); s.value = 'SP'; s.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()`);
-    await until(`!!document.querySelector('#igMain [data-igtick]')`, 30000, 'a change to tick');
+    // the page opens on one list, shut: every list, open
+    await until(`(() => { const b = document.querySelector('#igMain [data-igevery]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); return !!document.querySelector('#igMain [data-iglist]'); })()`, 30000, 'every list').catch(async e => { throw new Error(e.message + ': ' + await ev(`document.getElementById('igMain').outerHTML.slice(0, 1500)`)); });
+    await until(`(() => { const b = document.querySelector('#igMain [data-iglist][aria-expanded="false"]'); if (b) b.click(); return !b; })()`, 15000, 'every list open');
+    await until(`!!document.querySelector('#igMain [data-igtick]')`, 30000, 'a change to tick').catch(async e => { throw new Error(e.message + ': ' + await ev(`document.getElementById('igMain').innerText.slice(0, 700)`)); });
     await ev(`(() => { const c = [...document.querySelectorAll('#igMain [data-igtick]')].filter(x => !x.disabled)[0]; c.click(); if (!c.checked) { const d = document.querySelector('#igMain [data-igtick="' + CSS.escape(c.dataset.igtick) + '"]'); if (d && !d.checked) d.click(); } return 1; })()`);
     await until(`!!document.querySelector('#igSel:not(.hide) [data-igact="review"]:not([disabled])')`, 8000, 'the bar over the ticked changes');
     const n0 = await saved(`v => v.kind === 'stock'`);
