@@ -57,9 +57,11 @@ const DP_IDB = { name: 'selloraDaypart', stores: ['hourly', 'sched'] };
 // The page's state. hourly / sched: brand → the upload / the saved schedule; where: 'fs' shared, 'local' this browser, 'mem'
 // this visit only. draft: the schedule being edited (cells, cids) until Save or Discard. sel: the slot of the strip.
 const DPX = { loaded: false, loading: null, where: '', err: '', hourly: {}, sched: {}, brand: 'ALL', period: 30, metric: 'sp',
-  sel: null, draft: null, chip: 'P', drag: false, minSpend: DP.MIN_SPEND, lift: DP.LIFT, up: null, ap: null, wired: false, msg: '' };
+  sel: null, draft: null, chip: 'P', drag: false, minSpend: DP.MIN_SPEND, lift: DP.LIFT, up: null, ap: null, wired: false, msg: '', bad: false, busy: '' };   // busy: what is being saved ('save' | 'apply' | 'review' | 'approve' | 'undo' | 'mode:…'), '' = nothing; msg, bad: what the proposal's buttons did
 
 /* ---------- small helpers ---------- */
+// The end of a button's tag and its words: "Saving…" while what it does is on its way (search-terms.js, STA_SAVING).
+const dpSay = (key, words) => (DPX.busy === key ? ` data-saving="1">${STA_SAVING}` : `>${words}`);
 const dpDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 // Monday 0 … Sunday 6, of a marketplace date (yyyy-mm-dd).
 const dpWeekday = d => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7;
@@ -590,7 +592,7 @@ function renderDaypart() {
   // Stage 5: with Demo data on (one brand), Auto opens as a preview — what the hourly job will do; nothing runs or is stored.
   const autoPrev = !!(DPX.demo && DPX.autoPrev && b !== 'ALL'), autoTry = !!(DPX.demo && b !== 'ALL');
   const modeNow = autoPrev ? 'auto' : dpMode(b);
-  $('dpModeSeg').innerHTML = [['observe', 'Observe'], ['review', 'Review'], ['auto', 'Auto']].map(([k, t]) => `<button class="segbtn${modeNow === k ? ' on' : ''}" type="button" data-dpmode="${k}" aria-pressed="${modeNow === k}"${k === 'auto' ? (autoTry ? ' title="Demo data: see what Auto will do. Needs Sellora\'s hourly job on the new server."' : ' disabled title="Needs Sellora\'s hourly job on the new server."') : b === 'ALL' ? ' disabled title="A schedule is one brand\'s: pick Ridhi or Cotton Print Club"' : ''}>${t}${k === 'auto' ? (autoTry ? ' · preview' : ' 🔒') : ''}</button>`).join('');
+  $('dpModeSeg').innerHTML = [['observe', 'Observe'], ['review', 'Review'], ['auto', 'Auto']].map(([k, t]) => `<button class="segbtn${modeNow === k ? ' on' : ''}" type="button" data-dpmode="${k}" aria-pressed="${modeNow === k}"${k === 'auto' ? (autoTry ? ' title="Demo data: see what Auto will do. Needs Sellora\'s hourly job on the new server."' : ' disabled title="Needs Sellora\'s hourly job on the new server."') : b === 'ALL' ? ' disabled title="A schedule is one brand\'s: pick Ridhi or Cotton Print Club"' : DPX.busy ? ' disabled' : ''}${dpSay('mode:' + k, t)}${k === 'auto' ? (autoTry ? ' · preview' : ' 🔒') : ''}</button>`).join('');
   $('dpModeNote').textContent = autoPrev ? 'Auto · demo preview: each hour Sellora\'s job would apply that hour\'s bid change from the schedule below by itself and write it to PPC History. In the demo nothing runs; on real data Auto stays locked.'
     : dpMode(b) === 'observe' ? 'Observe: nothing is changed from here — switch to Review to save, send or apply.' : 'Auto: needs Sellora\'s hourly job on the new server.';
   adsAsOfPaint('dpAsOf', b === 'ALL' ? ['SP', 'CPC'] : [b], b);
@@ -805,11 +807,11 @@ function dpEditorHtml(b) {
     + `<div class="seg dp-chips" role="group" aria-label="Set hours to">${DP_VALS.map(([v, t]) => `<button class="segbtn${String(DPX.chip) === String(v) ? ' on' : ''}" type="button" data-dpchip="${v}" aria-pressed="${String(DPX.chip) === String(v)}">${t}</button>`).join('')}</div></div>`
     + `<div class="dp-wrap"><table class="dp-heat dp-ed${lock ? ' dp-lock' : ''}" aria-label="Schedule editor">${grid}</table></div>`
     + '<div class="dp-edrow"><div class="dp-cps"><b>Campaigns in this schedule</b>'
-    + camps.map(c => `<label class="dp-cp"><input type="checkbox" class="sta-cb" data-dpcp="${dpEsc(c.id)}"${ids.has(c.id) ? ' checked' : ''}${lock ? ' disabled' : ''}> ${dpEsc(c.cn || c.cid)} <small class="sta-dash">${staMoney0(c.sp)} · 30 days${c.cid ? '' : ' · no id in the report'}</small></label>`).join('') + '</div>'
+    + camps.map(c => `<label class="dp-cp"><input type="checkbox" class="sta-cb" data-dpcp="${dpEsc(c.id)}"${ids.has(c.id) ? ' checked' : ''}${lock || DPX.busy ? ' disabled' : ''}> ${dpEsc(c.cn || c.cid)} <small class="sta-dash">${staMoney0(c.sp)} · 30 days${c.cid ? '' : ' · no id in the report'}</small></label>`).join('') + '</div>'
     + `<div class="dp-prev"><b>Preview</b><span>${staInt(n)} hour${n === 1 ? '' : 's'} of the week changed</span><span>${staInt(ids.size)} campaign${ids.size === 1 ? '' : 's'} affected</span>`
     + `<span>Last 30 days in those hours: ${staMoney0(msp)} spend · ${staMoney0(ms)} sales${msp ? ' · ACoS ' + staPct(ms > 0 ? msp / ms * 100 : null) : ''}</span>`
     + `<span class="sta-dash">${last ? `Saved by ${dpEsc(ppchName(last))} · ${dpEsc(ppchDevName(last))} · ${dpEsc(new Date(last.t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'Not saved yet'}</span>`
-    + `<div class="btns"><button type="button" class="ghost" data-dped-discard="1"${dirty ? '' : ' disabled'}>Discard</button><button type="button" class="sta-btn" data-dped-save="1"${dirty && !lock ? '' : ' disabled'}>Save</button></div></div></div></div>`;
+    + `<div class="btns"><button type="button" class="ghost" data-dped-discard="1"${dirty && !DPX.busy ? '' : ' disabled'}>Discard</button><button type="button" class="sta-btn" data-dped-save="1"${dirty && !lock && !DPX.busy ? '' : ' disabled'}${dpSay('save', 'Save')}</button></div></div></div></div>`;
 }
 function dpPropHtml(b, P) {
   const lock = dpMode(b) === 'observe';
@@ -820,8 +822,8 @@ function dpPropHtml(b, P) {
     + (P.why ? `<div class="sta-tgtwarn dp-why" role="note"><div>${dpEsc(P.why)}</div></div>` : '')
     + `<div class="sta-wrap"><table id="dpPropTable" class="xl dp-prop"><thead><tr><th>Weekday</th><th class="num">Hour</th><th>Change</th><th>Finding</th><th class="num">Spend</th><th class="num">Sales</th><th class="num">ACoS</th><th class="num">CVR</th><th class="num">Weekday CVR</th></tr></thead>`
     + `<tbody>${rows || '<tr><td colspan="9" class="muted" style="padding:14px">No hour stands out: nothing to change.</td></tr>'}</tbody></table></div>`
-    + `<div class="sta-more"><button type="button" class="sta-btn" data-dpprop="apply"${P.list.length && !lock ? '' : ' disabled'}>Apply to schedule</button>`
-    + `<button type="button" class="ghost" data-dpprop="review"${P.list.length && !lock ? '' : ' disabled'}>Send to review</button><span class="sta-dash" id="dpPropNote">${dpEsc(DPX.msg || '')}</span></div></div>`;
+    + `<div class="sta-more"><button type="button" class="sta-btn" data-dpprop="apply"${P.list.length && !lock && !DPX.busy ? '' : ' disabled'}${dpSay('apply', 'Apply to schedule')}</button>`
+    + `<button type="button" class="ghost" data-dpprop="review"${P.list.length && !lock && !DPX.busy ? '' : ' disabled'}${dpSay('review', 'Send to review')}</button><span class="${DPX.bad ? 'sta-bad' : 'sta-dash'}" id="dpPropNote" role="status">${dpEsc(DPX.msg || '')}</span></div></div>`;
 }
 // Apply to Amazon: the increases as rules (the button, or what it waits for), the decreases for the hourly job, and the steps.
 function dpAmazonHtml(b) {
@@ -839,7 +841,7 @@ function dpAmazonHtml(b) {
     + `<section><h4>Decreases and pauses → Sellora's hourly job</h4><p class="sta-dash">Amazon's rules can raise a bid but not lower it, so −10%, −20% and Paused wait for Sellora's own hourly job. Nothing is sent.</p>`
     + `${dn.length ? `<ul class="dp-rules">${dn.map(ruleLi).join('')}</ul>` : '<p class="sta-dash">No decreases or pauses in the saved schedule.</p>'}`
     + (appr ? `<div class="dp-wait">${staBadge('Approved', 'ok')} Waiting for Sellora's hourly job (new server) · approved by ${dpEsc(sched.approved.by || '')} ${dpEsc(new Date(sched.approved.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div>` : '')
-    + `<button type="button" class="ghost" data-dpappr="1"${dn.length && !lock ? '' : ' disabled'}>Approve for the hourly job</button></section>`
+    + `<button type="button" class="ghost" data-dpappr="1"${dn.length && !lock && !DPX.busy ? '' : ' disabled'}${dpSay('approve', 'Approve for the hourly job')}</button></section>`
     + `<section><h4>Set it in Amazon (works today)</h4><pre class="dp-steps" id="dpSteps">${dpEsc(dpStepsText(b, up))}</pre><button type="button" class="ghost" data-dpcopy="1"${up.length ? '' : ' disabled'}>Copy</button></section>`
     + '</div></div>';
 }
@@ -883,13 +885,17 @@ async function dpUpFile(file) {
 }
 async function dpUpSave() {
   const U = DPX.up, R = U && U.res;
-  if (!R || !R.ok) return;
+  if (!R || !R.ok || U.busy) return;
+  const saved = staSaving($('dpUpBody').querySelector('[data-dpupsave]'));
+  U.busy = true;
   try {
     await dpSaveHourly(U.brand, R.merge.rows, { file: U.file, from: R.from, to: R.to });
     DPX.brand = U.brand;
     $('dpUpDlg').classList.add('hide');
     renderDaypart();
   } catch (e) { $('dpUpNote').textContent = saveErrWords(e); }
+  U.busy = false;
+  saved();
 }
 // The Apply confirm dialog: every rule (days, hours, %, campaigns), the campaigns Amazon may refuse, the dry run first.
 function dpApOpen() {
@@ -1072,7 +1078,18 @@ function dpWire() {
   if (DPX.wired) return;
   DPX.wired = true;
   const pane = $('paneDaypart');
-  const say = async (p) => { try { DPX.msg = await p; } catch (e) { DPX.msg = saveErrWords(e); } renderDaypart(); };
+  // One save at a time. While it runs, the page is drawn with the button pressed on "Saving…" (DPX.busy) and the schedule takes no change. What came of
+  // it is said where the person is: in the proposal's own line for its two buttons, at the foot of the screen for the others (they had no line).
+  const say = async (key, save) => {
+    if (DPX.busy) return;
+    Object.assign(DPX, { busy: key, msg: '', bad: false });
+    renderDaypart();
+    let msg = '', bad = false;
+    try { msg = await save(); } catch (e) { msg = saveErrWords(e); bad = true; }
+    DPX.busy = '';
+    if (key === 'apply' || key === 'review') Object.assign(DPX, { msg: msg || '', bad }); else if (msg) adsKit(() => pkMsg(msg, bad));
+    renderDaypart();
+  };
   $('dpBrand').addEventListener('change', e => { DPX.brand = e.target.value; DPX.draft = null; DPX.sel = null; renderDaypart(); });
   // Stage 5: the brand, period and measure in the address ("#daypart?brand=ALL&period=14") and the saved views.
   DP_F = (typeof pkFilters === 'function') ? pkFilters('daypart', {
@@ -1104,31 +1121,31 @@ function dpWire() {
     else if (t.dataset.dpm) { DPX.metric = t.dataset.dpm; renderDaypart(); }
     else if (t.dataset.dpmode) {
       if (t.dataset.dpmode === 'auto') { if (DPX.demo && DPX.brand !== 'ALL') { DPX.autoPrev = !DPX.autoPrev; renderDaypart(); } }
-      else { DPX.autoPrev = false; say(dpSaveSched(DPX.brand, { mode: t.dataset.dpmode }, 'mode', { mode: t.dataset.dpmode }).then(() => '')); }
+      else { DPX.autoPrev = false; say('mode:' + t.dataset.dpmode, () => dpSaveSched(DPX.brand, { mode: t.dataset.dpmode }, 'mode', { mode: t.dataset.dpmode }).then(() => '')); }
     }
     else if (t.dataset.dpd != null && t.dataset.dph != null) { DPX.sel = { d: Number(t.dataset.dpd), h: Number(t.dataset.dph) }; renderDaypart(); dpFocusSel(); }
     else if (t.dataset.dpchip != null) { DPX.chip = dpChipVal(t.dataset.dpchip); renderDaypart(); }
-    else if (t.dataset.dpedSave) say(dpSave());
+    else if (t.dataset.dpedSave) say('save', dpSave);
     else if (t.dataset.dpedDiscard) { dpDiscard(); renderDaypart(); }
-    else if (t.dataset.dpprop === 'apply') say(dpPropToSchedule());
-    else if (t.dataset.dpprop === 'review') say(dpPropToReview());
+    else if (t.dataset.dpprop === 'apply') say('apply', dpPropToSchedule);
+    else if (t.dataset.dpprop === 'review') say('review', dpPropToReview);
     else if (t.dataset.dpamz) dpApOpen();
-    else if (t.dataset.dpappr) say(dpApprove());
+    else if (t.dataset.dpappr) say('approve', dpApprove);
     else if (t.dataset.dpcopy) { try { navigator.clipboard.writeText($('dpSteps').textContent); t.textContent = 'Copied'; } catch (x) { t.textContent = 'Select the text and copy it'; } }
-    else if (t.dataset.dpundo) say(dpUndo(t.dataset.dpundo));
+    else if (t.dataset.dpundo) say('undo', () => dpUndo(t.dataset.dpundo));
     else if (t.dataset.dpup) dpUpOpen();
   });
   // The schedule editor: click or drag sets hours to the chip picked.
   pane.addEventListener('pointerdown', e => {
     const c = e.target.closest('[data-dped]');
-    if (!c || dpMode(DPX.brand) === 'observe') return;
+    if (!c || DPX.busy || dpMode(DPX.brand) === 'observe') return;
     DPX.drag = true;
     const [d, h] = c.dataset.dped.split('|').map(Number);
     dpSetCell(d, h, DPX.chip);
     renderDaypart();
   });
   pane.addEventListener('pointerover', e => {
-    if (!DPX.drag) return;
+    if (!DPX.drag || DPX.busy) return;
     const c = e.target.closest('[data-dped]');
     if (!c) return;
     const [d, h] = c.dataset.dped.split('|').map(Number);

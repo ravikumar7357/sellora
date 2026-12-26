@@ -943,19 +943,27 @@ function pkMsg(text, bad) {
   if (PK.dr) { const el = $('pkDrMsg'); if (el) el.textContent = text; }
   return text;
 }
-// Run one button of a bar.
-async function pkRun(id, what) {
+// Run one button of a bar. "Send to review" says "Saving…" until the changes are in the list, on the button pressed (btn), and takes one press at a time.
+async function pkRun(id, what, btn) {
   const s = PK.acts[id];
   if (!s) return '';
   if (s.demo && s.demo()) return pkMsg(`${what === 'apply' ? 'Apply to Amazon' : what === 'review' ? 'Send to review' : 'The bulk file'} is off while the demo is on.`, true);
   const list = s.list() || [];
   if (!list.length) return pkMsg('Nothing ticked.', true);
   if (what === 'apply') return pkConfOpen(id, list);
+  if (what === 'review') {
+    if (PK.saving) return '';
+    PK.saving = true;
+  }
+  const saved = what === 'review' && typeof staSaving === 'function' ? staSaving(btn) : () => {};
   try {
     const msg = what === 'review' ? await s.review(list) : await s.bulk(list.filter(x => !x.bulkSkip));
     if (s.done) s.done(what);
     return pkMsg(msg || 'Done.', /could not|fail|not /i.test(msg || ''));
-  } catch (e) { return pkMsg('Could not ' + (what === 'review' ? 'send to review' : 'write the bulk file') + ': ' + (e.message || e), true); }
+  } catch (e) { return pkMsg('Could not ' + (what === 'review' ? 'send to review: ' + (typeof saveErrWhy === 'function' ? saveErrWhy(e) : e.message || e) : 'write the bulk file: ' + (e.message || e)), true); } finally {
+    if (what === 'review') PK.saving = false;
+    saved();
+  }
 }
 // The confirm: every change listed (product or campaign, now → after), a dry run first, then Apply for real.
 function pkConfOpen(id, list) {
@@ -1794,7 +1802,7 @@ function pkClick(e) {
   const cf = t.closest('[data-pkconf]');
   if (cf) { const k = cf.dataset.pkconf; if (k === 'cancel') pkConfClose(); else pkConfGo(k === 'dry'); return; }
   const a = t.closest('[data-pkact]');
-  if (a && !a.disabled) { pkRun(a.dataset.pkid, a.dataset.pkact); return; }
+  if (a && !a.disabled) { pkRun(a.dataset.pkid, a.dataset.pkact, a); return; }
   const xl = t.closest('[data-pkxl]');
   if (xl) pkExportRun(xl.dataset.pkxl);
 }

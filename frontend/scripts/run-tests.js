@@ -48,13 +48,14 @@ const KNOWN_FAILING = {
 
 // Running time of each suite in seconds, from CI's run of 21 Dec 2026 (run 50804928828) on GitHub's runner. Only for the split into shards.
 const SECONDS = {
+  'ads-saving-test.js': 4, 'sellora-ads-saving-chrome-test.js': 75,
   'sellora-ads-brand-lock-chrome-test.js': 60, 'ads-brand-lock-test.js': 2,
   'sellora-ads-targets-box-chrome-test.js': 60, 'ads-target-tacos-test.js': 2,
   'sellora-ads-save-after-chrome-test.js': 60, 'ads-weekly-save-test.js': 15, 'ads-weekly-read-test.js': 15, 'ads-week-save-test.js': 30,
   'ads-night-test.js': 35, 'sellora-ads-night-chrome-test.js': 170, 'ads-small-fixes-test.js': 8, 'sellora-ads-small-fixes-chrome-test.js': 130,
   'sellora-ads-builder-chrome-test.js': 130, 'ads-builder-test.js': 3, 'ads-builder-goals-test.js': 3,
   'sellora-ads-builder-links-chrome-test.js': 130, 'sellora-ads-builder-open-chrome-test.js': 140, 'ads-builder-links-test.js': 3,
-  'sellora-ads-today-chrome-test.js': 45, 'sellora-ads-first-chrome-test.js': 120, 'ads-today-test.js': 2, 'sellora-ads-two-cards-chrome-test.js': 45, 'sellora-ads-two-cards-test.js': 1,
+  'sellora-ads-today-chrome-test.js': 60, 'sellora-ads-first-chrome-test.js': 120, 'ads-today-test.js': 2, 'ads-done-by-hand-test.js': 3, 'ads-today-jobs-test.js': 3, 'sellora-ads-two-cards-chrome-test.js': 45, 'sellora-ads-two-cards-test.js': 1,
   'sellora-sidebar-chrome-test.js': 179, 'sellora-dark-chrome-test.js': 121, 'sellora-ads-controls-chrome-test.js': 140, 'sellora-ads-loading-chrome-test.js': 70, 'sellora-plr-chrome-test.js': 52,
   'sellora-ads-clean-chrome-test.js': 95, 'sellora-variation-chrome-test.js': 62, 'sellora-variation-sections-chrome-test.js': 56, 'sellora-variation-states-chrome-test.js': 22, 'sellora-ads-look-chrome-test.js': 40, 'sellora-ads-newlook-chrome-test.js': 90, 'sellora-settings-chrome-test.js': 37, 'sellora-ads-overview-chrome-test.js': 32,
   'sellora-grid-pages-chrome-test.js': 35, 'create-ditto-test.js': 34, 'fix-order-test.js': 31, 'fix-stable-test.js': 30,

@@ -128,6 +128,7 @@ ads/ads-charts.js
 ads/ads-health.js
 ads/today-calc.js
 ads/today.js
+ads/today-jobs.js
 ads/night-list.js
 ads/ads-cards.js
 ads/ppc-organic.js

@@ -437,6 +437,16 @@ async function igSend(list) {
   for (const o of list) { await staRlSave(igItem(IG.brand, o.r, o.p, o.card, 'review')); n++; }
   return `${n} change${n === 1 ? '' : 's'} sent to the review list (reason: stock).`;
 }
+// "Send to review" of the bar over every ticked change: "Saving…" on it until they are in, one send at a time; a save that failed is said there too.
+async function igReview(btn) {
+  if (IG.saving) return;
+  IG.saving = true;
+  const saved = staSaving(btn);
+  try { IG.msg = await igSend(igTicked()); } catch (e) { IG.msg = 'Could not send to review: ' + saveErrWhy(e) + '.'; }
+  IG.saving = false;
+  saved();
+  renderInvGuard();
+}
 /**
  * Apply the ticked rows at Amazon through the page kit's shared path (core/page-kit.js pkApplyItems, the Search Term Analysis
  * path every page uses): locked → nothing sent, the missing steps said; else each becomes a review item approved by this
@@ -836,7 +846,7 @@ const igSortVal = {
 // The ticked, actionable rows of one card item.
 const igOn = r => (IG.ticks[r.key] !== undefined ? IG.ticks[r.key] : r.tick);
 const igLive = c => c.rows.filter(r => !r.blocked && igOn(r));
-/* POSTPONE AND REMOVE (23 Dec 2026, ads/ads-marks.js): each recommendation can be put away for 7 days or for good, per product and card
+/* POSTPONE AND REMOVE (23 Dec 2026, ads/ads-marks.js): each recommendation can be put away until a day or for good, per product and card
  * (a product removed as "out of stock" still comes up when it is overstocked). It leaves the card, and the changes ticked on it
  * leave the page's bars and file; the boxes and the table still count it. The Today page reads the same marks. */
 const igMarkKey = (k, c) => `${c.b}|${c.p ? c.p.asin : 'cp:' + c.cid}|${k}`;
@@ -847,11 +857,11 @@ function igMarkBtns(k, c) {
   if (m) return `<div class="mk-btns">${mkTxtHtml(m, 'small')}<button type="button" class="mk-btn" data-igmark="undo" data-id="${id}">Undo</button></div>`;
   return mkBtnsHtml(act => `data-igmark="${act}" data-id="${id}"`);
 }
-function igMark(id, act) {
+function igMark(id, act, from) {
   const [k, b, x] = id.split('|'), c = ((IG_M && IG_M.cards[k]) || []).find(y => y.b === b && String(y.p ? y.p.asin : y.cid) === x);
   if (!c) return;
   if (act === 'undo') { mkUndo([mkId('ig', igMarkKey(k, c))]); return; }
-  mkPut(act, [{ page: 'ig', key: igMarkKey(k, c), brand: c.b, label: `${c.p ? c.p.skus[0] || c.p.asin : c.cn} · ${(IG_CARDS.find(y => y[0] === k) || [])[1]}` }]);
+  mkAsk(act, [{ page: 'ig', key: igMarkKey(k, c), brand: c.b, label: `${c.p ? c.p.skus[0] || c.p.asin : c.cn} · ${(IG_CARDS.find(y => y[0] === k) || [])[1]}` }], { from });
 }
 mkOn(() => { if ($('paneInvguard') && !$('paneInvguard').classList.contains('hide')) renderInvGuard(); });
 // The cards after the filters: { key: { items (actionable, sorted), idle (nothing to do / blocked), off (postponed or removed), block } }.
@@ -1202,7 +1212,7 @@ function igWire() {
   pane.addEventListener('click', async e => {
     if (e.target.closest('a.pk-asin,[data-pkcopy]')) return;   // the ASIN opens Amazon, the copy button copies: no drawer
     const mk = e.target.closest('[data-igmark]');
-    if (mk) { igMark(mk.dataset.id, mk.dataset.igmark); return; }   // Postpone / Remove / Undo: with both brands on screen too
+    if (mk) { igMark(mk.dataset.id, mk.dataset.igmark, mk); return; }   // Postpone / Remove / Undo: with both brands on screen too
     if (igBothRoute(e)) return;
     // the product table's pages (past 25 products)
     const pg = e.target.closest('[data-igpgt] [data-pkpg]');
@@ -1246,7 +1256,7 @@ function igWire() {
       showTab(d.iggo);
     }
     else if (d.igact === 'apply') igConfirmOpen();
-    else if (d.igact === 'review') { IG.msg = await igSend(igTicked()); renderInvGuard(); }
+    else if (d.igact === 'review') await igReview(t);
     else if (d.igact === 'bulk') { IG.msg = await igBulk(igTicked()); renderInvGuard(); }
   });
   pane.addEventListener('change', e => {
