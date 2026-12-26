@@ -42,18 +42,19 @@ const shown = (k, v) => (PCT.includes(k) ? v.toFixed(1) + '%' : k === 'cpc' ? '$
 // The table as it is on the page: its heads, and per measure { name, now, was, chg, tone }.
 function side(C) {
   const h = C.els.tSide.innerHTML, heads = [...h.matchAll(/<th scope="col"[^>]*>([\s\S]*?)<\/th>/g)].map(m => strip(m[1])), rows = {};
-  [...h.matchAll(/<tr data-k="(\w+)"[^>]*>([\s\S]*?)<\/tr>/g)].forEach(([, k, x]) => {
+  [...h.matchAll(/<tr data-k="(\w+)"([^>]*)>([\s\S]*?)<\/tr>/g)].forEach(([, k, at, x]) => {
     const td = [...x.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(m => m[1]);
-    rows[k] = { name: strip((/<th scope="row">([\s\S]*?)<\/th>/.exec(x) || [])[1]), now: strip(td[0]), was: strip(td[1]), chg: strip(td[2]), tone: (/pk-chg-(\w+)/.exec(td[2]) || [])[1] || '', tips: td.map(t => (/title="([^"]*)"/.exec(t) || [])[1] || ''), cells: td.length };
+    rows[k] = { name: strip((/<th scope="row">([\s\S]*?)<\/th>/.exec(x) || [])[1]), now: strip(td[0]), was: strip(td[1]), chg: strip(td[2]), tone: (/pk-chg-(\w+)/.exec(td[2]) || [])[1] || '', tips: td.map(t => (/title="([^"]*)"/.exec(t) || [])[1] || ''), cells: td.length, grey: /\bts-late\b/.test(at) };
   });
   return { h, heads, rows, order: Object.keys(rows), opts: [...h.matchAll(/<option value="(\w*)"( selected)?>([^<]*)</g)].map(m => [m[1], !!m[2], m[3]]) };
 }
 // Is every line right for these two stretches? Its two figures, and a change that is what THEY give. Returns what is wrong.
+// (a line in grey, not final yet, has a grey change too, and so has Ad sales beside it: which lines are grey, and when, is checked by name below and in ads-not-final-test.js)
 const GOOD = { sales: 1, orders: 1, adSales: 1, organic: 1, organicPct: 1, spend: 0, acos: -1, tacos: -1, cpc: -1 };
 function wrong(T, A, B, keys) {
   return (keys || KEYS).filter(k => {
     const a = DEF[k](A), b = DEF[k](B), r = T.rows[k] || {}, d = PCT.includes(k) ? a - b : (a / b - 1) * 100, flat = Math.abs(d) < 0.05;
-    const chg = (flat ? '' : d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + (PCT.includes(k) ? ' pts' : '%'), tone = flat ? 'flat' : !GOOD[k] ? 'neutral' : (d > 0) === (GOOD[k] > 0) ? 'good' : 'bad';
+    const chg = (flat ? '' : d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(1) + (PCT.includes(k) ? ' pts' : '%'), tone = flat ? 'flat' : !GOOD[k] || r.grey || (k === 'adSales' && (T.rows.acos || {}).grey) ? 'neutral' : (d > 0) === (GOOD[k] > 0) ? 'good' : 'bad';
     return !(r.now === shown(k, a) && r.was === shown(k, b) && r.chg === chg && r.tone === tone && r.cells === 3);
   }).map(k => [k, T.rows[k], shown(k, DEF[k](A)), shown(k, DEF[k](B))]);
 }
@@ -77,12 +78,16 @@ console.log('== 1. now, before and the change in one row, on every range ==');
     const T = side(C), bad = wrong(T, sum(a, z), sum(pa, pz));
     ok(`${k}: the nine measures over ${a}..${z} and ${pa}..${pz}, each change worked out from the two figures beside it`, !bad.length, bad);
     ok(`…the columns say so: "${now}" | "${was}" | "Change"`, T.heads.join('|') === ['Measure', now, was, 'Change'].join('|'), T.heads);
+    // ad sales still come in for about a week: grey while all the days are that new, "not final" while some are
+    const grey = KEYS.filter(x => T.rows[x].grey).join(), said = KEYS.filter(x => / not final$/.test(T.rows[x].name)).join();
+    ok(`…organic sales, organic share and ACoS: ${k === 'lm' ? 'as always, every sale is in' : ['y', '7'].includes(k) ? 'in grey, "not final"' : '"not final", in their colours'}`,
+      grey === (['y', '7'].includes(k) ? 'organic,organicPct,acos' : '') && said === (k === 'lm' ? '' : 'organic,organicPct,acos'), [grey, said]);
   }
   C.run(`tRangePick('month')`);
   const T = side(C);
   ok('the lines: All sales, Order items, Ad sales, Organic sales, Organic share under Sales; Ad spend, ACoS, TACoS, Cost per click under Ads', T.order.join() === 'sales,orders,adSales,organic,organicPct,spend,acos,tacos,cpc'
-    && T.order.map(k => T.rows[k].name.replace(/ still coming in$/, '')).join('|') === 'All sales|Order items|Ad sales|Organic sales|Organic share|Ad spend|ACoS|TACoS|Cost per click' && /ts-grp"><th[^>]*>Sales<[\s\S]*data-k="sales"[\s\S]*ts-grp"><th[^>]*>Ads<[\s\S]*data-k="spend"/.test(T.h), T.order.map(k => T.rows[k].name));
-  ok('organic share stands out and carries its bar, now and before', /<tr data-k="organicPct" class="ts-key">/.test(T.h) && (T.h.match(/class="ts-bar"/g) || []).length === 2);
+    && T.order.map(k => T.rows[k].name.replace(/ (still coming in|not final)$/, '')).join('|') === 'All sales|Order items|Ad sales|Organic sales|Organic share|Ad spend|ACoS|TACoS|Cost per click' && /ts-grp"><th[^>]*>Sales<[\s\S]*data-k="sales"[\s\S]*ts-grp"><th[^>]*>Ads<[\s\S]*data-k="spend"/.test(T.h), T.order.map(k => T.rows[k].name));
+  ok('organic share stands out and carries its bar, now and before', /<tr data-k="organicPct" class="ts-key">/.test(T.h) && (C.run(`tRangePick('y')`), /<tr data-k="organicPct" class="ts-key ts-late">/.test(side(C).h)) && (C.run(`tRangePick('month')`), true) && (T.h.match(/class="ts-bar"/g) || []).length === 2);
   const V = sum('2026-12-01', '2026-12-21');
   ok('All sales = ad sales + organic sales; the shares add up', Math.round(DEF.adSales(V) + DEF.organic(V)) === Math.round(DEF.sales(V)) && Math.abs(100 - DEF.organicPct(V) - DEF.adSales(V) / DEF.sales(V) * 100) < 1e-9);
   ok('"still coming in" on the ad sales alone; not on a month that is over', KEYS.filter(k => /still coming in/.test(T.rows[k].name)).join() === 'adSales' && (C.run(`tRangePick('lm')`), !/still coming in/.test(side(C).h)));
