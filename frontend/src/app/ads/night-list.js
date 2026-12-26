@@ -50,20 +50,21 @@ async function niteMake() {
   for (let i = 0; i < 120 && ADSH.read(['SP', 'CPC']).list.some(f => f.st === 'wait'); i++) await new Promise(r => setTimeout(r, 250));
   const head = { v: niteV(), when, at: new Date(when).toISOString(), tg: atgKey() };
   const today = Object.assign({}, head, { b: {} }), words = Object.assign({}, head, { b: {} });
-  ['ALL', 'SP', 'CPC'].forEach(pick => { const x = niteTodayOf(pick); if (x) today.b[pick] = x; });
+  for (const pick of ['ALL', 'SP', 'CPC']) { const x = await niteTodayOf(pick); if (x) today.b[pick] = x; }
   await pxCatFill();             // the products' names, as the builder has them once its page is in
   Object.assign(CB, { brand: 'ALL', win: '30' });
   const M = cbModel();
   ['SP', 'CPC'].forEach(b => { const x = niteWordsOf(M, b); if (x) words.b[b] = x; });
   return { today, words };
 }
-// One pick's list, as Today builds and keeps it; null when a brand of it had no ad figures.
-function niteTodayOf(pick) {
+// One pick's list, as Today builds and keeps it, with what is ready in it counted (tdyCount); null when a brand of it had no ad figures.
+async function niteTodayOf(pick) {
   TDY.brand = pick;
   TDY.R = null;
   const T = tdyMake(), H = TDY.H;
   if (H.wait) throw new Error('a source of the checks did not arrive');
   if (H.gone.length) return null;
+  await tdyCount(T);
   return { day: sdToday(), data: H.at || '', from: H.win ? H.win.from : '', to: H.win ? H.win.to : '', na: H.na.length, u: 0, s: ADSH.stockReady(), stake: Math.round(T.stake), list: tdyBrief(T) };
 }
 // One brand's boxes and ready words; null when it had no search terms or Amazon's list of keywords could not be read (Win would miss words).
