@@ -1,4 +1,4 @@
-/* ================= ADS · WHAT WAS CHANGED AT AMAZON, THE SUMS (26 Dec 2026, step 2 of the Advertising plan) =================
+/* ================= ADS · WHAT WAS CHANGED AT AMAZON, THE SUMS (26 Dec 2026) =================
  * Amazon's own record of ad changes (the cache adChanges, backend/src/modules/ads/timers/changes.ts) made ready for PPC History, and laid
  * beside Sellora's record so that NO CHANGE SHOWS TWICE. Pure: everything comes in, nothing is read or drawn here. On the page:
  * ads/amz-changes.js.

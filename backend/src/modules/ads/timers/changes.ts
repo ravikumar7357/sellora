@@ -1,4 +1,4 @@
-/* AMAZON'S OWN RECORD OF AD CHANGES, READ EVERY NIGHT (26 Dec 2026, Vishesh: the Advertising plan's step 2), so that PPC History also
+/* AMAZON'S OWN RECORD OF AD CHANGES, READ EVERY NIGHT (26 Dec 2026, Vishesh), so that PPC History also
  * shows what was changed in Amazon's own screens. Read only at Amazon. New here: Apps Script never built it, so the mirror never copies it
  * and there is no parity group.
  *

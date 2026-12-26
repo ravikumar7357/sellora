@@ -1,4 +1,4 @@
-/* ================= ADS · WHAT WAS CHANGED AT AMAZON, ON PPC HISTORY (26 Dec 2026, step 2 of the Advertising plan) =================
+/* ================= ADS · WHAT WAS CHANGED AT AMAZON, ON PPC HISTORY (26 Dec 2026) =================
  * PPC History shows every change made from Sellora. With Amazon's own record of changes beside it, it also shows what was changed in
  * Amazon's own screens: bids, budgets, placements, negatives, new keywords, what was paused or switched on. Matching the two records, so
  * that one change is one row: ads/amz-changes-calc.js.
