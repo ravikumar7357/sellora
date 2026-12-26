@@ -143,6 +143,25 @@ let H = null;
   console.log('\n== AWAY: Postpone, Remove, Undo ==');
   const first = p.ids[0], second = p.ids[1];
   await click(`#tdyMain [data-tdyoff="snooze"][data-id="${first}"]`);
+  await sleep(300);
+  // the small window: until which day, and why
+  const Ask = () => ev(`(() => { const m = document.getElementById('mkAsk'), b = m.querySelector('.modalbox').getBoundingClientRect(), d = m.querySelector('[data-mkday]'); return { on: !m.classList.contains('hide'), t: m.innerText.replace(/\\s+/g, ' '), ok: m.querySelector('[data-mkok]').textContent, focus: document.activeElement === m.querySelector('[data-mkok]'),
+    day: d ? d.value : '', on7: [...m.querySelectorAll('[aria-pressed="true"]')].map(x => x.textContent).join(), in: b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth }; })()`);
+  let q = await Ask();
+  ok('Postpone asks until which day, 7 days on at first, and why; Enter is enough', q.on && q.in && q.focus && q.on7 === '7 days' && /^Postpone until \d+ \w+$/.test(q.ok) && /Until when/.test(q.t) && /Why \(can stay empty\)/.test(q.t) && (await see()).n === p.n, q);
+  await shot('today-postpone-ask');
+  await key('Escape');
+  ok('…Escape: nothing happened, the focus back on Postpone', !(await Ask()).on && (await see()).n === p.n && await ev(`document.activeElement.dataset.tdyoff === 'snooze' && document.activeElement.dataset.id === '${first}'`), await ev('document.activeElement.outerHTML.slice(0, 160)'));
+  await click(`#tdyMain [data-tdyoff="snooze"][data-id="${first}"]`);
+  await sleep(200);
+  await click('#mkAsk [data-mkpick]:nth-of-type(2)');
+  await click('#mkAsk [data-mkwhy]:nth-of-type(1)');
+  q = await Ask();
+  ok('another day and a reason, each with one press', q.on7 === '3 days,Waiting for stock' && await ev(`document.querySelector('#mkAsk [data-mkreason]').value`) === 'Waiting for stock' && q.day === await Hm('mkIso(mkIn(3))'), q);
+  await ev(`(() => { const d = document.querySelector('#mkAsk [data-mkday]'); d.value = '2020-01-01'; d.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  ok('…a day that has passed: the button waits', await ev(`document.querySelector('#mkAsk [data-mkok]').disabled`));
+  await click('#mkAsk [data-mkpick]:nth-of-type(3)');
+  await click('#mkAsk [data-mkok]');
   await sleep(400);
   let s = await see();
   ok('Postpone: the card goes, one thing fewer, in the menu too', s.n === p.n - 1 && !s.ids.includes(first) && s.menu === String(p.n - 1) && s.away !== '0', s);
@@ -154,13 +173,16 @@ let H = null;
   s = await see();
   ok('…Undo there: back where it was', s.n === p.n && s.ids[0] === first && s.away === '0', s);
   await click(`#tdyMain [data-tdyoff="dismiss"][data-id="${second}"]`);
+  await sleep(300);
+  await ev(`(() => { const w = document.querySelector('#mkAsk [data-mkreason]'); w.focus(); w.value = 'Agreed with the team'; w.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await key('Enter');
   await sleep(400);
   s = await see();
   ok('Remove: gone', s.n === p.n - 1 && !s.ids.includes(second), s);
   await click('#tdyMain [data-tdychip="away"]');
   await sleep(200);
   s = await see();
-  ok('the Postponed chip lists it, with who and when', /Postponed and removed/.test(s.text) && /Removed on \d+ \w+ by /.test(s.text), s.text.slice(0, 400));
+  ok('the Postponed chip lists it, with who and when', /Postponed and removed/.test(s.text) && /Removed on \d+ \w+ by [^·]+ · Agreed with the team/.test(s.text), s.text.slice(0, 400));
   await shot('today-away');
   const marks = await store('history/adsmarks');
   ok('kept in the shared store, without a name in the key', marks && Object.keys(marks.marks).length >= 2 && Object.keys(marks.marks).every(k => /^today_[0-9a-z]+$/.test(k)), marks);
@@ -258,12 +280,15 @@ let H = null;
   const v0 = await V(), last0 = await Hm('ST_LAST.length'), key0 = await ev(`[...document.querySelectorAll('#paneSt [data-act="mk-snooze"]')].find(e => e.getClientRects().length > 0).dataset.k`);
   ok('Postpone and Remove beside the next step of every row', v0.n > 0 && !v0.foot, v0);
   const cell = await ev(`(() => { const e = [...document.querySelectorAll('#paneSt [data-act="mk-snooze"]')].find(x => x.getClientRects().length > 0), c = e.closest('.pkg-c') || e.closest('td'), b = e.closest('.mk-btns').getBoundingClientRect(), r = c.getBoundingClientRect(); return { words: e.textContent, tip: e.title, in: b.right <= r.right + 1 && b.left >= r.left, w: Math.round(b.width), h: Math.round(r.height) }; })()`);
-  ok('…as two small pictures inside the cell, with their words for a screen reader and on hover', cell.words === 'Postpone' && /leaves its list for 7 days/.test(cell.tip) && cell.in && cell.w <= 60, cell);
+  ok('…as two small pictures inside the cell, with their words for a screen reader and on hover', cell.words === 'Postpone' && /leaves its list until the day you pick/.test(cell.tip) && cell.in && cell.w <= 60, cell);
   const gone = await heard('#paneSt .pkg [data-act="mk-dismiss"]');
   ok('…Remove is heard as "Remove this suggestion", and that nothing is deleted at Amazon', gone[0] === 'Remove this suggestion' && /only the suggestion leaves its list, nothing is deleted at Amazon/.test(gone[1]), gone);
   await shot('today-st');
   const idx = await ev(`(() => { const l = [...document.querySelectorAll('#paneSt [data-act="mk-dismiss"]')], e = l.find(x => x.getClientRects().length > 0); e.id = 'mkTestBtn'; return l.indexOf(e); })()`);
   await click('#mkTestBtn');
+  await sleep(300);
+  ok('…it asks why first, and the row is still there', await ev(`!document.getElementById('mkAsk').classList.contains('hide')`) && await Hm('ST_LAST.length') === last0);
+  await click('#mkAsk [data-mkok]');
   await sleep(500);
   const v1 = await V();
   ok('Remove: the row leaves the list, and the foot says "1 postponed or removed · Show"', await Hm('ST_LAST.length') === last0 - 1 && !await Hm(`ST_LAST.some(r => r.key === ${J(key0)})`) && /1 postponed or removed/.test(v1.foot), [idx, last0, v1]);
@@ -295,6 +320,8 @@ let H = null;
   await Hm('staRlClose()');
   await sleep(300);
   await click('#stSelSnooze');
+  await sleep(300);
+  await click('#mkAsk [data-mkok]');
   await sleep(400);
   ok('…and it works on the ticked ones', await Hm('ST_LAST.length') === last0 - 1);
   await go('today');
@@ -316,13 +343,14 @@ let H = null;
       await shot('today-done-' + th);
       await key('Escape');
     }
-    for (const [sel, what] of [['#paneToday', 'the page'], ['#tdyDlg', 'the window of changes'], ['#mkDlg', 'the list of what was put away']]) {
+    for (const [sel, what] of [['#paneToday', 'the page'], ['#tdyDlg', 'the window of changes'], ['#mkDlg', 'the list of what was put away'], ['#mkAsk', 'the window that asks until when']]) {
       if (sel === '#tdyDlg') { await click('#tdyMain [data-tdyadd="lower"].tdy-go'); await until(`!!document.querySelector('#tdyDlg [data-tdyok]')`, 8000, 'the window'); await sleep(200); }
       if (sel === '#mkDlg') { await Hm(`mkOpen('st')`); await sleep(200); }
+      if (sel === '#mkAsk') { await click('#tdyMain [data-tdyoff="snooze"][data-id="lower"]'); await sleep(300); await shot('today-postpone-' + th); }
       const m = await measure(sel), small = m.filter(x => x.size < 12), low = m.filter(x => x.ratio != null && x.ratio < x.need);
       ok(`${th}, ${what}: ${m.length} pieces of text, none under 12 px, every one 4.5:1`, m.length > 5 && !small.length && !low.length, fmt(small.concat(low)));
       if (sel === '#tdyDlg') { await shot('today-changes-' + th); await key('Escape'); }
-      if (sel === '#mkDlg') { await key('Escape'); }
+      if (sel === '#mkDlg' || sel === '#mkAsk') { await key('Escape'); }
     }
     await ev('window.scrollTo(0, 0)');
     if (th === 'dark') await shot('today-1440-dark', true);
@@ -356,6 +384,11 @@ let H = null;
   ok('…and those of the window of what was done, with the day', !(await cut('#tdyDlg :is(.btns > *, select)')).length && await ev(`document.getElementById('tdyDlgOk').getBoundingClientRect().bottom <= innerHeight`), await cut('#tdyDlg :is(.btns > *, select)'));
   ok('…its longest day fits too: nothing to push sideways', await ev(`(() => { const m = document.querySelector('#tdyDlg .sta-mb'); return m.scrollWidth <= m.clientWidth + 1; })()`), await ev(`(() => { const m = document.querySelector('#tdyDlg .sta-mb'); return [m.scrollWidth, m.clientWidth]; })()`));
   await shot('today-done-390');
+  await key('Escape');
+  await click('#tdyMain [data-tdyoff="snooze"][data-id="lower"]');
+  await sleep(300);
+  ok('the window that asks until when, on a phone: all of it inside the screen, no word cut', !(await cut('#mkAsk :is(button, input)')).length && await ev(`(() => { const b = document.querySelector('#mkAsk .modalbox').getBoundingClientRect(), m = document.querySelector('#mkAsk .sta-mb'); return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && m.scrollWidth <= m.clientWidth + 1; })()`), await cut('#mkAsk :is(button, input)'));
+  await shot('today-postpone-390');
   await key('Escape');
   await go('st');
   await until(`[...document.querySelectorAll('#paneSt .sta-cb[data-sel]')].some(x => x.getClientRects().length > 0)`, 15000, 'its rows on a phone');
