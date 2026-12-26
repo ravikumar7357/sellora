@@ -4146,6 +4146,7 @@ function staRlListen() {
         STM = null;
         if ($('paneSt') && !$('paneSt').classList.contains('hide') && $('stDlg').classList.contains('hide')) renderSt();
         if ($('paneCbuild') && !$('paneCbuild').classList.contains('hide') && typeof cbLive === 'function') cbLive();
+        if (typeof tdyJobsOn === 'function' && tdyOpen()) tdyJobsOn();      // the lines of the biggest keywords say where each change stands
       }, 700);
     };
     STA_RL_LIVE = [query(col, where('status', 'in', STA_OPEN_ST)), query(col, where('at', '>=', since), orderBy('at', 'desc'))]
