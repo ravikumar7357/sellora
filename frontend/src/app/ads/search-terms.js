@@ -2435,7 +2435,7 @@ function staStBar(L) {
 }
 
 /* ---------- Postpone and Remove (23 Dec 2026, ads/ads-marks.js) ----------
- * Every suggestion of this page can be put away for 7 days (Postpone) or for good (Remove): it leaves Burning money, Worth scaling
+ * Every suggestion of this page can be put away until a day (Postpone) or for good (Remove): it leaves Burning money, Worth scaling
  * and Competing paths, and in All terms its next step says so. Kept per suggestion, not per search term: a term put away as
  * "add a negative" still comes up when it becomes worth scaling. The Today page reads the same marks. */
 const staMarkUp = r => r.cat === 'scale' || /^(raise|exact|asinT)$/.test(r.next || '');
@@ -2459,12 +2459,11 @@ function staMarkBtns(r) {
   if (!staMarkCan(r)) return '';
   return mkBtnsHtml(act => `data-act="mk-${act}" data-k="${staEsc(r.key)}"`);
 }
-// Put the rows away (act: 'snooze', 'dismiss'), and say it with an Undo.
-function staMarkRows(rows, act) {
+// Put the rows away (act: 'snooze', 'dismiss'), once the day and the reason are given. from: the button pressed.
+function staMarkRows(rows, act, from) {
   const list = rows.filter(r => r && staMarkCan(r) && !staMarkOf(r));
   if (!list.length) return;
-  list.forEach(r => ST_SEL.delete(r.key));
-  mkPut(act, list.map(r => ({ page: 'st', key: staMarkKey(r), brand: r.brand, label: `${r.type === 'target' ? staPathLabel(r.kw, r.mt) : r.term} · ${r.type === 'word' ? 'word' : r.cn || ''}` })));
+  mkAsk(act, list.map(r => ({ page: 'st', key: staMarkKey(r), brand: r.brand, label: `${r.type === 'target' ? staPathLabel(r.kw, r.mt) : r.term} · ${r.type === 'word' ? 'word' : r.cn || ''}` })), { from, go: () => list.forEach(r => ST_SEL.delete(r.key)) });
 }
 
 /* ---------- the next-step chips ---------- */
@@ -6037,7 +6036,7 @@ $('stTable').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]');
   if (b && /^mk-/.test(b.dataset.act)) {
     const M = staModel(), r = staByKey(M, b.dataset.k) || M.words.find(w => w.key === b.dataset.k);
-    if (r && b.dataset.act === 'mk-undo') mkUndo([mkId('st', staMarkKey(r))]); else if (r) staMarkRows([r], b.dataset.act.slice(3));
+    if (r && b.dataset.act === 'mk-undo') mkUndo([mkId('st', staMarkKey(r))]); else if (r) staMarkRows([r], b.dataset.act.slice(3), b);
     return;
   }
   if (b && (b.dataset.act === 'qx' || b.dataset.act === 'qp')) { staQuickNeg(b.dataset.k, b.dataset.act === 'qp', b); return; }
@@ -6123,7 +6122,7 @@ $('stSelAdd').addEventListener('click', async () => {
 });
 $('stSelClear').addEventListener('click', () => { ST_SEL.clear(); renderSt(); });
 // Every ticked suggestion put away at once.
-['snooze', 'dismiss'].forEach(act => $(act === 'snooze' ? 'stSelSnooze' : 'stSelDismiss').addEventListener('click', () => staMarkRows([...ST_SEL.values()], act)));
+['snooze', 'dismiss'].forEach(act => $(act === 'snooze' ? 'stSelSnooze' : 'stSelDismiss').addEventListener('click', e => staMarkRows([...ST_SEL.values()], act, e.currentTarget)));
 // The dialog.
 $('stDlgBody').addEventListener('input', e => {
   if (e.target.id === 'stBidNew') e.target.dataset.touched = '1';
