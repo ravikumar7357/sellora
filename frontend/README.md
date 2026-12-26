@@ -624,14 +624,19 @@ do · $981 at stake", with its count beside its name.
   money at stake is the Overview's own "Spend by Opportunity": each campaign once.
 - **Add to bulk file** first shows the changes (each made by the page whose suggestion it is: `staQuick`, `ngQuick`, `plxItem`), to
   tick; they go to the shared review list, approved, and "Download bulk file" is that list's own preview. Nothing goes to Amazon. For
-  products out of stock only a whole campaign can go in, where every ad in it is out of stock: Amazon's file pauses a product ad by
-  its Ad ID, which Sellora does not have yet.
+  products out of stock a whole campaign goes in where every ad in it is out of stock. In a campaign with other products too, only the ads of the
+  product without stock (26 Dec 2026), each by its **Ad ID**, which is the only way Amazon's file takes one ad: next point.
+- **One product ad in the bulk file** (26 Dec 2026, `src/app/ads/ad-ids.js`; **off** until the backend's timer `adids` is switched on, `docs/fill-listing.md`): Today's
+  "Ads on out-of-stock SKUs", and on Inventory Guard every pause or turning on of a product ad (its cards; from the details through "Send to review"), can go in the file, and "Undo this
+  file" puts the very same ad back. While the list of Ad IDs is not there, lacks the brand or is over 72 hours old, both pages are what they were, to the letter. An ad is found by brand,
+  campaign, ad group and SKU, and only when exactly one is; anything else stays out and says why. The id is written into the change when it is made (`stock.adId`), never later. A SKU whose
+  own stock is not known, stock read over 24 hours ago, units in FC transfer (or not known), and launch campaigns: never a pause. Tests: `tests/ads-ad-ids-test.js`, `tests/sellora-ads-ad-ids-chrome-test.js`.
 - **Done** (26 Dec 2026) is for what somebody changed in Amazon without the file: tick it and pick the day (for a bid, on a day
   the record was read: before or after that reading, because the record shows an earlier change already). It is saved in the same shared
   review list (`adsActions`, no new table or rule) as a downloaded change is, with `hand: 1`, the person and the day, so no page suggests it
   again. Amazon's record (`adEntities`, for a product ad `adGroup`, read once or twice a day) then shows it, with the value that was really set
   there, and PPC History compares the 14 days before with the 14 after. Not in the record 7 days later: it is off again by itself and
-  suggested again. Product ads to pause or turn on are listed there too, which Amazon's file cannot do. The review list has the same for
+  suggested again. Product ads that the file cannot take (to turn on, or to pause without an Ad ID) are listed there too. The review list has the same for
   changes that wait there ("Done by hand"). `search-terms.js`, DONE BY HAND; tests: `tests/ads-done-by-hand-test.js`.
 - **Biggest keywords, one by one** (26 Dec 2026, `src/app/ads/today-jobs.js`) stands under the actions: the bids to lower and the pauses that the
   cards already hold, one line for each keyword or target, by its spend above the target ACoS. No new rule: the lines are made of what

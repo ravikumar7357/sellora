@@ -433,7 +433,7 @@ function tdyStakeWhy() {
 
 /* ---------- an action's changes for the bulk file ----------
  * { go: [{ it: the review item, on }], no: [[why, how many]], per: Map(row → true: a change is ready for it, else why not), by: the items that only a
- * person can make in Amazon (the file cannot pause or turn on one product ad: Done lists them), seen: tdyLately at that moment } — each made by the
+ * person can make in Amazon (a product ad to turn on, or one to pause whose Ad ID is not known: Done lists them), seen: tdyLately at that moment } — each made by the
  * page whose suggestion it is, with all of that page's checks (already waiting, changed lately, protected, the day's limit of negatives).
  * a.rest: waited for before each row (tdyCount). */
 // The same change, whoever made its item: one bid or pause for each keyword, else its kind and place.
@@ -521,9 +521,10 @@ function tdyAdItem(by, b, p, x, act, reason, why) {
   by.push(it);
   return '';
 }
-/* Products out of stock. Amazon's file pauses a product ad only by its Ad ID, which Sellora does not hold, so what goes in is a whole
- * campaign in which every running ad is for a product with no stock — by Inventory Guard's own rules (inv-guard.js, Campaign safety):
- * the stock read in the last IG_STALE_H hours, its units in FC transfer known and none on the way back, never a launch campaign. (per: of each ad.) */
+/* Products out of stock: a whole campaign in which every running ad is for a product with no stock — by Inventory Guard's own rules (inv-guard.js,
+ * Campaign safety): the stock read in the last IG_STALE_H hours, its units in FC transfer known and none on the way back, never a launch campaign.
+ * In a campaign that has other products too, only the ads of that product, one by one and by the same rules (26 Dec 2026). Amazon's file takes such an ad by
+ * its Ad ID (ads/ad-ids.js); while Sellora has no list of them, those ads are left to a person, as before. (per: of each ad.) */
 async function tdyOos(a, put, skip, per, by) {
   for (const b of a.brands) {
     const rows = a.rows.filter(r => r.b === b);
@@ -541,12 +542,29 @@ async function tdyOos(a, put, skip, per, by) {
       else whole.set(cid, put([pkStateItem(b, { cid, cn: cp[0] }, 'pause-cp', { reason: 'stock', card: 'camp', why: 'Every product it advertises is out of stock' })]));
     });
     const ads = rows.flatMap(r => r.d.ads || []), rest = ads.filter(x => !whole.has(String(x.cid))).length;
+    if (rest && !old && rsv) await aidLoad();
+    const one = rest && !old && rsv && aidPack(b);
     const why = old ? `The stock of ${staBrandName(b)} was read over ${IG_STALE_H} hours ago: refresh Listing Health first` : !rsv ? `The units in FC transfer of ${staBrandName(b)} are not known: check them first`
       : 'The campaign has other products in stock: pause only these ads, in Campaign Manager (Amazon\'s file needs an Ad ID for that, which Sellora does not have yet)';
-    if (rest) skip(why, rest);
+    if (rest && !one) skip(why, rest);
     ads.forEach(x => per.set(x, whole.has(String(x.cid)) ? whole.get(String(x.cid)) || '' : why));
-    // the other ads: paused one by one, by hand
-    rows.forEach(r => (r.d.ads || []).forEach(x => { if (!whole.has(String(x.cid))) tdyAdItem(by, b, r.d, x, 'pause-ad', 'stock', 'Out of stock, and its ads still spend'); }));
+    // the other ads, one by one: into the file with their Ad ID, else paused by hand
+    for (const r of rows) {
+      for (const x of r.d.ads || []) {
+        if (whole.has(String(x.cid))) continue;
+        if (a.rest) await a.rest();
+        const l = [], said = tdyAdItem(l, b, r.d, x, 'pause-ad', 'stock', 'Out of stock, and its ads still spend'), it = l[0];
+        if (one) {
+          const cp = E && E.cp ? E.cp[it ? it.cid : ''] : null, sku = r.d.sku;
+          const no = said || staRlOpenWhy(y => y.key === 'stk:pause-cp:' + x.cid) || (!(sku in m) ? 'The stock of this SKU is not known' : !empty(sku) ? 'It has stock again, or units on their way back' : !cp ? 'Its campaign is not in Amazon\'s record'
+            : !/ENABLED/i.test(cp[1] || '') ? 'Paused at Amazon since' : STA_LAUNCH.test(cp[0] || '') ? 'Launch / ranking campaign: left alone' : aidPut(it, true).stock.noId || '');
+          if (no) skip(no);
+          else if (put([it])) { per.set(x, true); continue; }
+          per.set(x, no);
+        }
+        if (it) by.push(it);
+      }
+    }
   }
 }
 
