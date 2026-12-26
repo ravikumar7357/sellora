@@ -182,7 +182,17 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
       const twin = JSON.parse(A.run(`JSON.stringify(Object.assign({}, TDY.dlg.H[0].it, { id: 'other', status: 'approved' }))`));
       A.run(`ST_RL.items.unshift(${JSON.stringify(twin)})`);
       const w = await mark(A);
-      ok('the same change put in the file by somebody else meanwhile: not marked as well, and said', items(st3).length === 0 && /^.*Nothing was marked: 1 is in the review list already, put there by somebody meanwhile\./.test(w) && !/Undo/.test(w), [items(st3), w]);
+      ok('the same change put in the file by somebody else meanwhile: not marked as well, and said', items(st3).length === 0 && /^.*Nothing was marked: 1 was put on the review list, or marked as done, by somebody meanwhile\./.test(w) && !/Undo/.test(w), [items(st3), w]);
+    }
+    // … or ticks it for a day before the record was read: then it is done at once
+    {
+      const st5 = clone(STOCK), A = await visit(st5, cache);
+      stubDlg(A);
+      await open(A, 'lower');
+      A.run(`ST_RL.items.unshift(Object.assign({}, TDY.dlg.H[0].it, { id: 'other', status: 'done', hand: 1, said: 1, exportedAt: Date.now() - 2 * 864e5, doneAt: Date.now() - 2 * 864e5 }))`);
+      const w = await mark(A);
+      ok('…nor one that somebody ticked for an earlier day', items(st5).length === 0 && /Nothing was marked: 1 was put on/.test(w), [items(st5), w]);
+      ok('…while one changed long ago, or taken back, is free', J(A, `[{ status: 'done', doneAt: Date.now() - 20 * 864e5 }, { status: 'removed' }].map(o => { const it = TDY.dlg.H[0].it; ST_RL.items[0] = Object.assign({}, it, { id: 'other' }, o); return tdyFree([it]).length; })`).join() === '1,1');
     }
     // taken back after another bid was seen, and put back on the list: what Sellora proposed, for the file
     {
