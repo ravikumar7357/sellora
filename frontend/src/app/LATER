@@ -33,7 +33,9 @@ ads/ads-cal.js
 ads/daypart-demo.js
 ads/inv-guard.js
 ads/results-calc.js
+ads/amz-changes-calc.js
 ads/results.js
+ads/amz-changes.js
 ads/campaigns-calc.js
 ads/campaigns.js
 ads/budgets-calc.js
