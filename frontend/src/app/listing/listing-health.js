@@ -36,6 +36,9 @@ const H_APLUS_MAX = 1500;
 let HEALTH = { SP: null, CPC: null };
 let H_LOADED = false;
 const H_UNREAD = {};          // brand → why its snapshot could not be read (the Advertising pages say it: core/page-kit.js pkListsBad)
+// …and nothing has filled it since: a snapshot or a refresh has a time (at), the rows of this browser's ListingMatch copy have none.
+const hLost = b => !!H_UNREAD[b] && !(HEALTH[b] && HEALTH[b].at);
+let H_AGAIN = false;          // the next read is an Advertising page's "Try again" (pkReadAgain): only the brands that are missing
 let H_SORT = { k: 'score', dir: 1 };          // worst first by default
 let H_RENDER = { rows: [], defs: [], val: () => '' };
 let H_VIEW = 'child';         // 'child' = one row per listing, 'parent' = rolled up by parent ASIN

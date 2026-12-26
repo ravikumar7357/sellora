@@ -122,6 +122,8 @@ async function yoyLoad() {
   const btn = $('yoyRefresh');
   btn.disabled = true; btn.textContent = 'Loading…';
   yoyMsg('');
+  YOY_LOST = null;
+  YOY_R_SAID = false;
   if (!Object.keys(YOY).length) adsKit(() => adsLoadOn('yoy'));   // the first time: the loading screen (ads/ads-loading.js), not cards full of "—"
   const errs = [];
   try {
@@ -140,6 +142,7 @@ async function yoyLoad() {
     got.forEach(([b, r]) => { if (r) next[b] = r; });
     YOY = next; YOY_KEY = key; YOY_AT = Date.now();
     yoyRender();
+    YOY_LOST = own ? yoyBad(errs.slice(0, own)) : null;
     if (errs.length) { yoyMsg(yoyBad(errs), true, yoyLoad); YOY_R_SAID = !own; }
   } finally {
     YOY_BUSY = false;
@@ -149,10 +152,11 @@ async function yoyLoad() {
 }
 
 /* The From–To run for both brands. quiet = called from yoyLoad, which shows the errors itself (they are returned). */
-let YOY_R_SAID = false, YOY_R_RUN = 0;             // the line on view is about this run: gone once it is read; an older run says nothing any more
+let YOY_R_SAID = false, YOY_R_RUN = 0;             // the line on view is about this run: gone once it is read; an older run says and draws nothing any more
+let YOY_LOST = null;                               // what yoyLoad said of the brands' own figures: back on view once the run is read
 async function yoyLoadRange(quiet) {
   const from = $('yoyFrom').value, to = $('yoyTo').value;
-  const run = ++YOY_R_RUN, well = () => { if (!quiet && YOY_R_SAID && run === YOY_R_RUN) { YOY_R_SAID = false; yoyMsg(''); } };
+  const run = ++YOY_R_RUN, well = () => { if (!quiet && YOY_R_SAID && run === YOY_R_RUN) { YOY_R_SAID = false; yoyMsg(YOY_LOST || '', !!YOY_LOST, YOY_LOST ? yoyLoad : null); } };
   if (!from || !to || from > to) { if (!quiet) { yoyMsg('Pick a From date on or before the To date.', true); YOY_R_SAID = true; } return []; }
   const day = $('yoyDay').value || sdToday(), mode = $('yoyMode').value;
   const shift = Math.round((Date.parse(day) - Date.parse(yoyLyDay(day, mode))) / 864e5);
@@ -169,12 +173,13 @@ async function yoyLoadRange(quiet) {
     baCall({ live: 'range', brand: b, from, to, shift })
       .then(r => [b, r])
       .catch(e => { errs.push([YOY_BRANDS[b] + '\'s figures day by day', e]); return [b, null]; })));
+  if (run !== YOY_R_RUN) return [];                  // (other dates were picked meanwhile)
   const next = key === YOY_R_KEY ? Object.assign({}, YOY_R) : {};
   got.forEach(([b, r]) => { if (r) next[b] = r; });
   YOY_R = next; YOY_R_KEY = key;
   yoyRenderRange();
   if (!errs.length) well();
-  else if (!quiet && run === YOY_R_RUN) { yoyMsg(yoyBad(errs), true, () => yoyLoadRange(false)); YOY_R_SAID = true; }
+  else if (!quiet) { yoyMsg(yoyBad(errs), true, () => yoyLoadRange(false)); YOY_R_SAID = true; }
   return errs;
 }
 

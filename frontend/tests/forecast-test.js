@@ -437,7 +437,7 @@ console.log('== 15. stock on the way (inbound) ==');
   ok('drawer without inbound data: "Inbound: unknown"', /Inbound: unknown · all SKUs/.test(P.dom.els.foDr.innerHTML) && /<p class="fo-note fo-inb-n is-unknown">Inbound: unknown — /.test(P.dom.els.foDr.innerHTML));
   ok('CSV: on the way, its split, or "unknown"', /,Stock,On the way,On the way: working \/ shipped \/ receiving,/.test(X.foCsvText(rIn).split('\r\n')[0]) && X.foCsvText(rIn).split('\r\n').some(l => /,300,3000,1000 \/ 1500 \/ 500,/.test(l)) && X.foCsvText(rCPC).split('\r\n').some(l => /,300,unknown,,/.test(l)));
   ok('forecastCheck shows it', X.foTrace(now, now, rIn).onTheWay === 3000 && X.foTrace(now, now, rIn).onTheWaySplit.shipped === 1500 && X.foTrace(red, red, rCPC).onTheWay === 'unknown');
-  ok('viLoad keeps the stock document\'s inbound (read only)', /data\.stock\[b\] = \{ m: s\.m \|\| \{\}, in: s\.in && typeof s\.in === 'object' \? s\.in : null,/.test(SRC('app/sales/sales-insight.js')));
+  ok('viLoad keeps the stock document\'s inbound (read only)', /return \{ m: s\.m \|\| \{\}, in: s\.in && typeof s\.in === 'object' \? s\.in : null,/.test(SRC('app/sales/sales-insight.js')));
 }
 
 console.log('== 16. the family total, sizes out, no stock data, the "on the way" note ==');

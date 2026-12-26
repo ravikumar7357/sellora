@@ -506,7 +506,7 @@ function ensureInvGuard() {
       const deals = ahead(async () => { if (!Object.keys(D_PLAN || {}).length && !Object.keys(D_EVENTS || {}).length) await loadDeals(); });
       const age = ahead(async () => { if ((ME.admin || (ME.tabs || []).includes('age')) && !(AGE.SP && AGE.SP.rows)) await loadAgeCache(); });
       await step(async () => { if (!H_LOADED) await loadHealthCache(); }, 'the products of Listing Health');
-      await step(() => viLoad(!!(VI.data && VI.data.noStock)), 'the stock');
+      await step(() => (VI.data && !VI.busy ? viStockAgain() : viLoad()), 'the stock');
       const terms = ahead(() => staLoad());
       // (W_READING: another page is reading the store at this moment. Waited for: it was used half read)
       await step(async () => { if (W_READING || (!WEEKLY.weeks.length && !Object.keys(WEEKLY.rows).length)) await loadWeekly(); }, 'the weekly figures');
@@ -534,7 +534,7 @@ function ensureInvGuard() {
 function igUnread() {
   const why = e => adsKit(() => pkUnreadWhy(e)) || '', L = (IG.bad || []).map(([what, e]) => ({ what, why: why(e) }));
   L.push(...(adsKit(() => pkListsBad(true)) || []));
-  const no = (VI.data && VI.data.noStock) || {}, gone = (IG.brand === 'ALL' ? IG_BRANDS : [IG.brand]).filter(x => no[x]);
+  const no = (VI.data && VI.data.noStock) || {}, gone = (IG.brand === 'ALL' ? IG_BRANDS : [IG.brand]).filter(x => no[x] && viStockLost(x));
   if (gone.length) L.push({ what: 'the stock' + (IG.brand === 'ALL' && gone.length === 1 ? ' of ' + staBrandName(gone[0]) : ''), why: why(no[gone[0]]) });
   const rep = STA_CORE.map(x => x[0]).concat('adEntities').map(n => ST.src[n]).find(x => x && x.err && !x.ok && !x.off);      // (its load keeps a failure to itself)
   if (rep) L.push({ what: 'the ad reports', why: why(rep.err) });
