@@ -492,7 +492,7 @@ function plrDensity(d) {
 function plrSeg(name, list, cur, attr, why) {
   return `<div class="sdx-seg" role="group" aria-label="${name}">` + list.map(([k, t]) => {
     const no = why ? why(k) : '';
-    return `<button type="button" ${attr}="${k}" aria-pressed="${k === cur}"${no ? ` aria-disabled="true" title="${plrEsc(no)}"` : ''}>${plrEsc(t)}</button>`;
+    return `<button type="button" ${attr}="${k}" aria-pressed="${k === cur}"${no ? ` aria-disabled="true" title="${plrEsc(no)}"` : /^vs /.test(t) ? ` title="Compare: ${plrEsc(t)}"` : ''}>${plrEsc(t).replace(/^vs /, '<span class="plr-vs">vs </span>')}</button>`;
   }).join('') + '</div>';
 }
 function plrBarDraw() {

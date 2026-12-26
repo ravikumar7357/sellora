@@ -138,10 +138,20 @@ function vinsMovedHtml(rows, m, o) {
  * MONTHS AS A HEATMAP (Colour study, Size study): soft cyan by daily rate, then Change % · Change · Share · Rank move; a click opens the
  * Breakdown beside it.
  * ================================================================================================================== */
+// How wide the page's letters are drawn on this computer, against Segoe UI (1): Inter is a little wider, a Linux font up to a third
+const VINS_ABC = { c: null, w: 40.5 };
+function vinsLetters() {
+  const b = $('vinsBody'), c = VINS_ABC.c || (VINS_ABC.c = (() => { try { return document.createElement('canvas').getContext('2d'); } catch (e) { return null; } })());
+  if (!b || !c || !c.measureText || typeof getComputedStyle !== 'function') return 1;
+  const s = getComputedStyle(b);
+  c.font = '600 12.5px ' + (s.fontFamily || 'sans-serif');
+  if ('letterSpacing' in c) c.letterSpacing = /px$/.test(s.letterSpacing) ? s.letterSpacing : '0px';
+  return Math.max(1, Math.min(2, c.measureText("Nov'26").width / VINS_ABC.w || 1));
+}
 // How many month columns fit beside the name and the last four columns (8 at most; "Show all months": every one)
-function vinsFit(E, extra) {
-  const all = !!VS.all[VS.sec], cols = all ? E.colsAll : E.cols, panel = VS.sel[VS.sec] && vinsWide() ? 316 : 0;
-  const n = all ? cols.length : Math.max(3, Math.min(VINS_MONTHS, Math.floor((vinsW() - panel - 130 - (extra || 262)) / 52)));
+function vinsFit(E) {
+  const all = !!VS.all[VS.sec], cols = all ? E.colsAll : E.cols, panel = VS.sel[VS.sec] && vinsWide() ? 316 : 0, abc = all ? 1 : vinsLetters();
+  const n = all ? cols.length : Math.max(3, Math.min(VINS_MONTHS, Math.floor((vinsW() - panel - Math.max(120, 110 * abc) - (40 + 185 * abc)) / (10 + 40 * abc))));
   return { all, cols, from: Math.max(0, cols.length - n) };
 }
 const vinsWide = () => { const b = $('vinsBody'); return !!b && b.clientWidth >= 960; };

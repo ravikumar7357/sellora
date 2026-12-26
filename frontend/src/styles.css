@@ -8682,7 +8682,7 @@
   #paneVins .vins-crumb .sdx-link{max-width:300px;overflow:hidden;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
   #paneVins .vins-crumb [aria-current]{color:var(--sx-ink);font-weight:700}
   /* a heatmap cell: a tint of the card, never a solid block (38% at most: the ink reads 4.5:1 or better, light and dark) */
-  #paneVins .vins-heatbox .vins-table th,#paneVins .vins-heatbox .vins-table td{padding-left:6px;padding-right:6px;font-size:12.5px}
+  #paneVins .vins-heatbox .vins-table th,#paneVins .vins-heatbox .vins-table td{padding-left:5px;padding-right:5px;font-size:12.5px}
   #paneVins .vins-hc{--tint:var(--vins-cy);background:color-mix(in srgb,var(--tint) var(--h,0%),var(--sx-card));color:var(--sx-ink)}
   #paneVins .vins-hc.up{--tint:var(--sx-up)} #paneVins .vins-hc.dn{--tint:var(--sx-down)}
   #paneVins .vins-addz{background:var(--sx-up-bg);color:var(--sx-up);font-weight:700}
@@ -9316,6 +9316,7 @@
   }
   @container plrbar (min-width:760px) and (max-width:1036px){
     #panePlaudit .sdx-seg button{padding:0 4px}
+    #panePlaudit #plCmpSeg .plr-vs{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}     /* "previous" for "vs previous": still read aloud, and on hover */
     #panePlaudit:not(.is-wbw) .plr-acts .sdx-btn{padding:0 10px}
     #panePlaudit:not(.is-wbw) .plr-acts .sdx-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
     #panePlaudit.is-wbw .sdx-seg button{padding:0 3px;font-size:12px}

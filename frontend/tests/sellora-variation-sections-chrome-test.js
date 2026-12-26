@@ -49,6 +49,18 @@ let H = null;
   await click('#vinsBody [data-v="all"]');
   ok('"Show all months" shows the older ones', (await all('#vinsT-colorHeat thead th')).length > cols.length);
   await click('#vinsBody [data-v="all"]');
+  // letters 10% wider than this machine draws them (on GitHub that is DejaVu Sans, already wide): the table still fits, the Breakdown open too
+  await ev(`(() => { const s = document.createElement('style'); s.id = 'wideText'; s.textContent = '#paneVins, #paneVins * { letter-spacing: .055em !important; }'; document.head.appendChild(s); })()`);
+  for (const w of [1240, 1366]) for (const [k, id] of [['colour', 'color'], ['size', 'size']]) {
+    await size(w, 900); await sleep(250); await sec('overview'); await sec(k);
+    const fit = () => ev(`(b => ({ months: b.querySelectorAll('thead th').length - 5, over: b.scrollWidth - b.clientWidth }))(document.querySelector('#vinsBody .vins-heatbox'))`), a = await fit();
+    await ev(`document.querySelector('#vinsT-${id}Heat tbody tr[data-v]').click()`); await until(`!!document.getElementById('vinsBreak')`, 5000, 'the Breakdown');
+    const b = await fit();
+    ok(`${w} px with 10% wider letters, ${k} by month: it fits its card, with the Breakdown open too`, [a, b].every(x => x.over <= 1 && x.months >= 3 && x.months <= 8), JSON.stringify([a, b]));
+    await ev(`document.querySelector('#vinsBreak .vins-x').click()`);
+  }
+  await ev(`document.getElementById('wideText').remove()`);
+  await size(1240, 900); await sleep(250); await sec('overview'); await sec('colour');
   await click('#vinsT-colorHeat tbody tr:nth-child(2) .vins-cut');
   const nm = await txt('#vinsT-colorHeat tbody tr:nth-child(2) .vins-cut');
   ok('a row clicked: cyan edge, and the Breakdown opens on the right', await ev(`document.querySelector('#vinsT-colorHeat tr.on') === document.querySelector('#vinsT-colorHeat tbody tr:nth-child(2)')`) && (await txt('#vinsBreak .vins-bk-n')) === nm, await txt('#vinsBreak'));

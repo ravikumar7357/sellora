@@ -78,6 +78,8 @@ and `core/reveal.js` (`rvCount`, `rvAnim`). No library is loaded for it.
   the dates need them (Sellora's own orders). Amazon's monthly ad reports are asked for only on a click ("Read monthly ads").
 - **"—" and why:** orders are known per brand, not per product; ads per product go back 45 days per day, about 13 whole weeks, and whole months for
   about 95 days; sessions exist for whole weeks (26). Each "—" says its reason on hover.
+- **Colour and Size by month** show as many months as fit the card, 8 at most: `vinsFit` measures how wide this computer draws the letters
+  (`vinsLetters`). "Show all months" shows every one and scrolls sideways.
 - **Out of date:** a source older than 24 h (stock 36 h) puts an orange dot on Refresh and one short line in the header; a click lists every source.
 
 ## No Shopify (19 Dec 2026, decided by Vansh — a deliberate change, not "translated")
@@ -148,6 +150,7 @@ column, figure and calculation is as it was. It uses Sales Dashboard's and Varia
 - **The control bar** (sticky, two rows): Snapshot / Week by week · brand · period and its picker · comparison; then listings,
   category, search, and only in Week by week the Metric list (12, in Sales / Advertising), periods shown, colour threshold;
   Change log, Export, Refresh stock & ranks at the right.
+  On a small laptop (a bar under 1036 px) the comparison says "previous" for "vs previous", and the three buttons are icons.
 - **Headline** "How each parent is doing." and one line that says the choices. The dates are written only there.
 - **Account summary:** six big figures with a change chip and a sparkline; "More figures" opens the other 11; "Account by week"
   opens the weekly table in a panel on the right.
