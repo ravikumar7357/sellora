@@ -396,7 +396,7 @@ test('from Amazon\'s answer to the page: what Sellora sent is found in it and sh
   const j = achJoin({ own, packs: (await x.read()).d, from: ms - 30 * 86400000, now: Date.parse(AT), trailOf: (y: J) => y.trail });
   same(j.items.map(y => [y.id.slice(0, 1), y.trail.map((z: J) => z.act + ' ' + (z.t - ms)).join(), y.amz ? y.amz.name + ': ' + y.target + ', ' + y.what : '']), [
     ...['a', 'b', 'c', 'd'].map(id => [id, 'in-amazon-history 0', '']),
-    ['a', 'made-at-amazon 0', 'Add negative exact: plastic (exact), Negative exact · ad-group level'], ['a', 'made-at-amazon 0', 'Raise budget: SP campaign 1, $20.00 → $35.00 a day'],
+    ['a', 'made-at-amazon 0', 'Add negative exact: plastic (exact), Negative exact · ad-group level'], ['a', 'made-at-amazon 0', 'Raise budget: SP campaign 1, Budget $20.00 → $35.00'],
   ]);
 });
 

@@ -62,20 +62,22 @@ function achItem(brand, pack, row, labels) {
     what: '', status: 'done', by: '', byEmail: '', at: ms, exportedAt: ms, doneAt: ms, amz: { name: '', from: '', to: '', all: [] },
     trail: [achStep('made-at-amazon', ms)] };
   if (w.m && !words) { x.kw = w.w; x.mt = { E: 'EXACT', P: 'PHRASE', B: 'BROAD' }[w.m]; } else if (what === 'pt' && one) x.kw = one;
+  // (txt: what the narrow column "What changes" says, so it names the thing itself: the badge with the name can be cut there)
   const set = (kind, name, a, z, txt) => { x.kind = kind; x.amz.name = name; x.amz.from = a || ''; x.amz.to = z || ''; x.what = txt || (a ? a + ' → ' + z : z); return x; };
   const up = Number(to) > Number(from || 0) ? 'Raise' : 'Lower';
   if (ch === 'st') return set(to === 'PAUSED' ? 'pause' : 'state', ({ PAUSED: 'Pause ', ENABLED: 'Enable ', ARCHIVED: 'Archive ' }[to] || 'Change ') + thing,
-    from ? ACH_STATE[from] || achCap(achText(from)) : '', ACH_STATE[to] || achCap(achText(to)));
-  if (ch === 'bid') { x.bid = { from: from || null, to: Number(to), dir: up === 'Raise' ? 'up' : 'down' }; return set('bid', from ? `${up} ${what === 'ag' ? 'default bid' : 'bid'}` : 'Set bid', from ? achUsd(from) : '', achUsd(to)); }
-  if (ch === 'bud') { x.budget = { from: from || null, to: Number(to) }; return set('budget', from ? up + ' budget' : 'Set budget', from ? achUsd(from) : '', achUsd(to), `${from ? achUsd(from) + ' → ' : ''}${achUsd(to)} a day`); }
+    from ? ACH_STATE[from] || achCap(achText(from)) : '', ACH_STATE[to] || achCap(achText(to)), `${achCap(thing)} ${achText(ACH_STATE[to] || to)}`);
+  if (ch === 'bid') { x.bid = { from: from || null, to: Number(to), dir: up === 'Raise' ? 'up' : 'down' }; return set('bid', from ? `${up} ${what === 'ag' ? 'default bid' : 'bid'}` : 'Set bid', from ? achUsd(from) : '', achUsd(to), what === 'ag' ? `Default bid ${from ? achUsd(from) + ' → ' : ''}${achUsd(to)}` : ''); }
+  if (ch === 'bud') { x.budget = { from: from || null, to: Number(to) }; return set('budget', from ? up + ' budget' : 'Set budget', from ? achUsd(from) : '', achUsd(to), `Budget ${from ? achUsd(from) + ' → ' : ''}${achUsd(to)}`); }
   if (ch === 'plc') {
     const [pk, name] = ACH_PLACE[label] || ['', label ? achCap(achText(label).replace(/_/g, ' ')) : 'Placement'], pc = v => Math.round(Number(v) || 0) + '%';
     x.target = name; x.plc = { pk, name, from: Number(from) || 0, to: Number(to) };
     return set('plc', up + ' placement', pc(from), pc(to), `${name} ${pc(from)} → ${pc(to)}`);
   }
-  if (ch === 'str') return set('camp', 'Bidding strategy', from ? ACH_STRAT[from] || achCap(achText(from).replace(/_/g, ' ')) : '', ACH_STRAT[to] || achCap(achText(to).replace(/_/g, ' ')));
-  if (ch === 'nm') { x.doneAt = x.exportedAt = 0; return set('camp', 'Rename ' + thing, String(from), String(to)); }   // a new name moves no figure: no result is worked out for it
-  if (ch === 'sd' || ch === 'ed') return set('camp', ch === 'sd' ? 'Start date' : 'End date', achDayTxt(from), achDayTxt(to));
+  const turn = (kind, name, short, a, z) => set(kind, name, a, z, `${short}: ${a ? a + ' → ' : ''}${z}`), strat = v => (v ? ACH_STRAT[v] || achCap(achText(v).replace(/_/g, ' ')) : '');
+  if (ch === 'str') return turn('camp', 'Bidding strategy', 'Bidding', strat(from), strat(to));
+  if (ch === 'nm') { x.doneAt = x.exportedAt = 0; return turn('camp', 'Rename ' + thing, 'Name', String(from), String(to)); }   // a new name moves no figure: no result is worked out for it
+  if (ch === 'sd' || ch === 'ed') return turn('camp', ch === 'sd' ? 'Start date' : 'End date', ch === 'sd' ? 'Starts' : 'Ends', achDayTxt(from), achDayTxt(to));
   // new things
   const n = words ? words.length : 1;
   if (words && n > 1) {
@@ -92,7 +94,7 @@ function achItem(brand, pack, row, labels) {
     const type = { E: 'negativeExact', P: 'negativePhrase' }[w.m], level = ag ? 'ad-group level' : 'campaign level';
     if (n === 1) { x.term = w.w; x.target = w.t; }
     if (n === 1 && type) x.neg = { type, level: ag ? 'ag' : 'cp' };
-    return set('neg', n > 1 ? 'Add negatives' : type ? 'Add negative ' + (w.m === 'E' ? 'exact' : 'phrase') : 'Add negative', '', '', (n > 1 ? `${n} negative keywords` : type ? 'Negative ' + (w.m === 'E' ? 'exact' : 'phrase') : 'Negative') + ' · ' + level);
+    return set('neg', n > 1 ? 'Add negatives' : type ? 'Add negative ' + (w.m === 'E' ? 'exact' : 'phrase') : 'Add negative', '', '', n > 1 ? `${n} negatives · ${ag ? 'ad group' : 'campaign'}` : (type ? 'Negative ' + (w.m === 'E' ? 'exact' : 'phrase') : 'Negative') + ' · ' + level);
   }
   if (what === 'kw' || what === 'pt') return set('kw', 'New ' + thing + (n > 1 ? 's' : ''), '', '', n > 1 ? `${n} new ${thing}s` : 'New ' + thing);
   return set('camp', 'New ' + thing + (n > 1 ? 's' : ''), '', '', n > 1 ? `${n} new ${thing}s` : 'New ' + thing);

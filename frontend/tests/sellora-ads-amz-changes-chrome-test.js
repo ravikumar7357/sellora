@@ -55,21 +55,23 @@ let H = null;
   const R = await rows();
   ok('five rows: Sellora\'s, and the four that only Amazon knows', R.length === 5 && R.filter(r => /Made at Amazon/.test(r)).length === 4, R);
   ok('…the bid that is in both stands once', R.filter(r => /\$0\.90 → \$0\.75/.test(r)).length === 1, R);
-  ok('…the budget, the placement, the forty negatives, the campaign switched on', [/Raise budget.*\$20\.00 → \$35\.00 a day/, /Top of Search 0% → 25%/, /40 negative keywords/, /Enable campaign.*Paused → Enabled/].every(x => R.some(r => x.test(r))), R);
+  ok('…the budget, the placement, the forty negatives, the campaign switched on', [/Budget \$20\.00 → \$35\.00/, /Top of Search 0% → 25%/, /40 negatives · ad group/, /Campaign enabled/].every(x => R.some(r => x.test(r))), R);
   ok('the line above says what Amazon does not', /4 made at Amazon, its record as of .*Amazon does not say who made them/.test(await txt('#ppchMsg')), await txt('#ppchMsg'));
   ok('the filters have one new choice each', await ev(`['made-at-amazon', 'in-amazon-history'].every(v => document.querySelectorAll('#ppchFAct option[value="' + v + '"]').length === 1) && ['budget', 'state', 'camp'].every(v => document.querySelectorAll('#ppchFKind option[value="' + v + '"]').length === 1)`));
+  const cut = await ev(`[...document.querySelectorAll('#panePpch .pkg .ppch-row .ppch-what')].map(e => { const c = e.closest('.tabulator-cell').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e); return [e.textContent.trim(), Math.round(r.getBoundingClientRect().right - c.right)]; })`);
+  ok('what was changed stands whole in its column', cut.length === 5 && cut.every(x => x[1] <= 0), cut);
   for (const th of ['light', 'dark']) { await theme(th); const p = (await pale('#panePpch .pkg')).concat(await pale('#ppchMsg'), await pale('#ppchActBar')); ok(`${th}: every word can be read`, !p.length, p); await shot('amz-changes-' + th); }
   await theme('light');
   ok('nothing is wider than the window', await wide() <= 0, await wide());
   const OPEN = '#panePpch .pkg .ppch-steps', openIt = async () => {
-    await ev(`(() => { const r = [...document.querySelectorAll('#panePpch .pkg .ppch-row')].find(x => /40 negative keywords/.test(x.textContent)), b = r.querySelector('[data-open]'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); })()`);
+    await ev(`(() => { const r = [...document.querySelectorAll('#panePpch .pkg .ppch-row')].find(x => /40 negatives/.test(x.textContent)), b = r.querySelector('[data-open]'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); })()`);
     await until(`!!document.querySelector('${OPEN} .rsl-more')`, 8000, 'the opened row');
     await ev(`document.querySelector('${OPEN}').scrollIntoView({ block: 'center' })`);
     await sleep(500);
     return ev(`(() => { const e = document.querySelector('${OPEN} .rsl-more'), l = document.querySelector('${OPEN} .ppch-tl'), r = e.getBoundingClientRect(), row = document.querySelector('${OPEN}').getBoundingClientRect(), c = e.closest('.tabulator-tableholder').getBoundingClientRect();
       return { t: e.textContent, left: Math.round(r.left - c.left), right: Math.round(c.right - r.right), inner: e.scrollWidth - e.clientWidth, under: Math.round(l.getBoundingClientRect().top - r.bottom), end: Math.round(row.bottom - l.getBoundingClientRect().bottom) }; })()`);
   };
-  const whole = o => /^40 added together: made up word number 1 \(exact\), .*made up word number 40 \(phrase\)$/.test(o.t) && o.left >= 0 && o.right >= 0 && o.inner <= 1 && o.under >= 0 && o.end >= 0;
+  const whole = o => /^Add negatives, 40 together, in SP - Runner - Broad · Runner broad: made up word number 1 \(exact\), .*made up word number 40 \(phrase\)$/.test(o.t) && o.left >= 0 && o.right >= 0 && o.inner <= 1 && o.under >= 0 && o.end >= 0;
   const o1 = await openIt();
   ok('a row of forty opened: all forty words, inside the table, its step under them', whole(o1), o1);
   { const p = await pale(OPEN); ok('…and they can be read', !p.length, p); }
