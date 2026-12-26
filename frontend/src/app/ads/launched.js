@@ -40,7 +40,8 @@ async function lndBlock(list, which) {
   if (items.length) renderBuilder();
   try {
     if (items.length) await staRlSaveMany(items);
-    pkMsg((items.length ? `${cbS(items.length, 'negative')} sent to the review list.` : '') + (over ? ` ${cbS(over, 'negative')} not sent: the limit is ${STA.DAY_MAX} a day for a brand.` : ''), !items.length);
+    const say = (items.length ? `${cbS(items.length, 'negative')} sent to the review list.` : '') + (over ? ` ${cbS(over, 'negative')} not sent: the limit is ${STA.DAY_MAX} a day for a brand.` : '');
+    if (items.length) staSayAdded(cbEsc(say), staAdded(items, { view: 'cbuild' })); else pkMsg(say, true);
   } catch (e) { pkMsg(`Not sent: ${saveErrWhy(e)}`, true); }
   LNDS.busy = '';
   staRlBadge();

@@ -935,6 +935,14 @@ function pkMsg(text, bad) {
   if (PK.dr) { const el = $('pkDrMsg'); if (el) el.textContent = text; }
   return text;
 }
+// What a bar's "Send to review" gives back: its words, or { msg, added: the changes that are in the list now, view, bad }. Then an Undo stands beside the words for 30
+// seconds (search-terms.js staAdded); what it takes back shows on the page, and in the details when they are still open (done).
+function pkSaySent(r, done) {
+  const o = r && typeof r === 'object' ? r : { msg: r }, msg = o.msg || 'Done.', bad = o.bad != null ? !!o.bad : /could not|fail|not /i.test(msg);
+  if (!o.added || !o.added.length || typeof staSayAdded !== 'function') return pkMsg(msg, bad);
+  staSayAdded(pkEsc(msg), staAdded(o.added, { view: o.view || 'all', back: done || null }), bad);
+  return msg;
+}
 // Run one button of a bar. "Send to review" says "Saving…" until the changes are in the list, on the button pressed (btn), and takes one press at a time.
 async function pkRun(id, what, btn) {
   const s = PK.acts[id];
@@ -951,7 +959,7 @@ async function pkRun(id, what, btn) {
   try {
     const msg = what === 'review' ? await s.review(list) : await s.bulk(list.filter(x => !x.bulkSkip));
     if (s.done) s.done(what);
-    return pkMsg(msg || 'Done.', /could not|fail|not /i.test(msg || ''));
+    return pkSaySent(msg, s.done ? () => s.done('undo') : null);
   } catch (e) { return pkMsg('Could not ' + (what === 'review' ? 'send to review: ' + (typeof saveErrWhy === 'function' ? saveErrWhy(e) : e.message || e) : 'write the bulk file: ' + (e.message || e)), true); } finally {
     if (what === 'review') PK.saving = false;
     saved();
@@ -1078,8 +1086,8 @@ function pkWhereChanges(id, b, o) {
 }
 // Send review items to the review list (each saved as Search Term Analysis saves its own).
 async function pkReviewItems(items) {
-  for (const it of items) await staRlSave(it);
-  return `${items.length} change${items.length === 1 ? '' : 's'} sent to the review list.`;
+  const R = await staRlAdd(items);
+  return { msg: R.msg, added: R.added, bad: R.bad };
 }
 // The bulk file for review items: staBulkRow per item (kinds it does not know say why), one file per brand.
 async function pkBulkItems(items, tag) {
