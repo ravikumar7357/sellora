@@ -47,7 +47,15 @@ const yoyScope = (win, to) => (typeof pkScope === 'function' ? pkScope(to ? pkWi
 const yoyLbl = (t, sc) => (sc ? '<span>' + t + sc + '</span>' : t);
 
 // The message line: grey normally, red when bad.
-function yoyMsg(text, bad) { const m = $('yoyMsg'); m.textContent = text || ''; m.className = bad ? 'err' : 'muted'; }
+// again: what "Try again" after the words reads (core/page-kit.js pkRetryBtn).
+function yoyMsg(text, bad, again) {
+  const m = $('yoyMsg');
+  m.textContent = text || '';
+  m.className = bad ? 'err' : 'muted';
+  if (again) adsKit(() => m.insertAdjacentHTML('beforeend', ' ' + pkRetryBtn('yoy', again)));
+}
+// What could not be read, in words: [[what, error]] → "Ridhi and Cotton Print Club could not be read: …" (the same reason once).
+const yoyBad = errs => adsKit(() => pkUnread(errs.map(([what, e]) => ({ what, why: readErrWhy(e) })))) || 'Could not read ' + errs.map(([what, e]) => what + ': ' + ((e && e.message) || e)).join(' · ');
 
 // Last year's matching day: the same weekday (364 days back — what Amazon's own YoY uses) or the same calendar date.
 function yoyLyDay(day, mode) {
@@ -124,14 +132,15 @@ async function yoyLoad() {
     const got = await Promise.all(Object.keys(YOY_BRANDS).map(b =>
       baCall({ live: 'yoy', brand: b, day, ly })
         .then(r => [b, r])
-        .catch(e => { errs.push(YOY_BRANDS[b] + ': ' + (e.message || e)); return [b, null]; })));
-    errs.push(...(await rangeDone));
+        .catch(e => { errs.push([YOY_BRANDS[b] + '\'s figures', e]); return [b, null]; })));
+    const own = errs.length;
+    errs.push(...(await rangeDone).filter(r => !errs.some(x => r[0].startsWith(x[0]))));      // (a brand that failed is named once)
     // A new day or comparison replaces everything; a refresh of the same one keeps a brand that failed this time.
     const next = key === YOY_KEY ? Object.assign({}, YOY) : {};
     got.forEach(([b, r]) => { if (r) next[b] = r; });
     YOY = next; YOY_KEY = key; YOY_AT = Date.now();
     yoyRender();
-    if (errs.length) yoyMsg('Could not read ' + errs.join(' · '), true);
+    if (errs.length) { yoyMsg(yoyBad(errs), true, yoyLoad); YOY_R_SAID = !own; }
   } finally {
     YOY_BUSY = false;
     adsKit(() => adsLoadOff('yoy'));
@@ -140,9 +149,11 @@ async function yoyLoad() {
 }
 
 /* The From–To run for both brands. quiet = called from yoyLoad, which shows the errors itself (they are returned). */
+let YOY_R_SAID = false, YOY_R_RUN = 0;             // the line on view is about this run: gone once it is read; an older run says nothing any more
 async function yoyLoadRange(quiet) {
   const from = $('yoyFrom').value, to = $('yoyTo').value;
-  if (!from || !to || from > to) { if (!quiet) yoyMsg('Pick a From date on or before the To date.', true); return []; }
+  const run = ++YOY_R_RUN, well = () => { if (!quiet && YOY_R_SAID && run === YOY_R_RUN) { YOY_R_SAID = false; yoyMsg(''); } };
+  if (!from || !to || from > to) { if (!quiet) { yoyMsg('Pick a From date on or before the To date.', true); YOY_R_SAID = true; } return []; }
   const day = $('yoyDay').value || sdToday(), mode = $('yoyMode').value;
   const shift = Math.round((Date.parse(day) - Date.parse(yoyLyDay(day, mode))) / 864e5);
   const key = from + '|' + to + '|' + shift, errs = [];
@@ -150,18 +161,20 @@ async function yoyLoadRange(quiet) {
     const next = {};
     Object.keys(YOY_BRANDS).forEach(b => { next[b] = LiveData.range(YOY_PD, b, from, to, shift); });
     YOY_R = next; YOY_R_KEY = key;
+    well();
     yoyRenderRange();
     return [];
   }
   const got = await Promise.all(Object.keys(YOY_BRANDS).map(b =>
     baCall({ live: 'range', brand: b, from, to, shift })
       .then(r => [b, r])
-      .catch(e => { errs.push(YOY_BRANDS[b] + ' (day by day): ' + (e.message || e)); return [b, null]; })));
+      .catch(e => { errs.push([YOY_BRANDS[b] + '\'s figures day by day', e]); return [b, null]; })));
   const next = key === YOY_R_KEY ? Object.assign({}, YOY_R) : {};
   got.forEach(([b, r]) => { if (r) next[b] = r; });
   YOY_R = next; YOY_R_KEY = key;
   yoyRenderRange();
-  if (!quiet && errs.length) yoyMsg('Could not read ' + errs.join(' · '), true);
+  if (!errs.length) well();
+  else if (!quiet && run === YOY_R_RUN) { yoyMsg(yoyBad(errs), true, () => yoyLoadRange(false)); YOY_R_SAID = true; }
   return errs;
 }
 
@@ -439,9 +452,15 @@ async function yoyLoadHist(force) {
     if (window.LiveData) { try { h = LiveData.hist(YOY_PD || await LiveData.load()); } catch (e) { h = null; } }
     YOY_HIST = h || await baCall({ live: 'hist', day: $('yoyDay').value || sdToday() }); YOY_HIST_ERR = '';
   }
-  catch (e) { YOY_HIST_ERR = String(e.message || e); }
+  catch (e) { YOY_HIST_ERR = readErrWhy(e); }
   finally { YOY_HIST_BUSY = false; }
   yoyRender();
+}
+// The history could not be read: why, and "Try again" (it is not asked for again by itself for ten minutes).
+function yoyHistNote(id, what) {
+  const el = $(id);
+  el.textContent = YOY_HIST_ERR ? `${what} could not be read: ${YOY_HIST_ERR}.` : 'Reading the history…';
+  if (YOY_HIST_ERR) adsKit(() => el.insertAdjacentHTML('beforeend', ' ' + pkRetryBtn('yoy-hist', () => yoyLoadHist(true))));
 }
 function yoyCard(cls, k, v, sub, vcls, title) {
   return `<div class="sd-card ${cls}"${title ? ` title="${title}"` : ''}><div class="lbl">${k}</div><div class="val${vcls ? ' ' + vcls : ''}">${v}</div><div class="sub">${sub || ''}</div></div>`;
@@ -493,8 +512,8 @@ function yoyRenderPeriod(V, tot, lySame, lyDay) {
   if (YOY_PERIOD === 'products') { yoyRenderProducts(); return; }
   const H = YOY_HIST, amzK = V.keys, T = V.day;
   yoyLoadHist();                                     // a no-op unless ten minutes have passed
-  if (YOY_PERIOD === 'events') { if (H && H.d) yoyRenderEvents(V, tot, lySame, lyDay, H); else { $('yoyPnote').textContent = YOY_HIST_ERR ? 'Could not read the history: ' + YOY_HIST_ERR : 'Reading the history…'; $('yoyEvents').innerHTML = ''; } return; }
-  if (!H || !H.d) { $('yoyPnote').textContent = YOY_HIST_ERR ? 'Could not read the history for the period: ' + YOY_HIST_ERR : 'Reading the history…'; $('yoyPAmz').innerHTML = ''; return; }
+  if (YOY_PERIOD === 'events') { if (H && H.d) yoyRenderEvents(V, tot, lySame, lyDay, H); else { yoyHistNote('yoyPnote', 'The history'); $('yoyEvents').innerHTML = ''; } return; }
+  if (!H || !H.d) { yoyHistNote('yoyPnote', 'The history for the period'); $('yoyPAmz').innerHTML = ''; return; }
   const sh = (d, n) => sdShift(d, n);
   const lyDate = d => { const y = Number(d.slice(0, 4)) - 1, md = d.slice(5) === '02-29' ? '02-28' : d.slice(5); return y + '-' + md; };
   const PR = yoyPeriodRange(YOY_PERIOD, T, YOY_PICK[YOY_PERIOD]), start = PR.start, end = PR.end, live = PR.today;
@@ -559,11 +578,12 @@ async function yoyPost(body) {
   try { return JSON.parse(text); } catch (e) { throw new Error('The backend did not answer with data: ' + text.slice(0, 120)); }
 }
 async function yoyLoadProducts(force) {
-  if (YOY_PROD_BUSY || (!force && YOY_PROD && Date.now() - YOY_PROD_AT < 10 * 60 * 1000)) return;
+  // (one that failed waits a minute, or for "Try again": its own redraw asked for it again at once, without end)
+  if (YOY_PROD_BUSY || (!force && (YOY_PROD || YOY_PROD_ERR) && Date.now() - YOY_PROD_AT < (YOY_PROD_ERR ? 1 : 10) * 60 * 1000)) return;
   YOY_PROD_BUSY = true; YOY_PROD_AT = Date.now();
   try { YOY_PROD = await baCall({ live: 'months' }); YOY_PROD_ERR = ''; }
-  catch (e) { YOY_PROD_ERR = String(e.message || e); }
-  finally { YOY_PROD_BUSY = false; }
+  catch (e) { YOY_PROD_ERR = readErrWhy(e); }
+  finally { YOY_PROD_BUSY = false; YOY_PROD_AT = Date.now(); }      // (from its answer: a slow one was asked for again at once)
   if (YOY_PERIOD === 'products') yoyRenderProducts();
 }
 function yoyRenderProducts() {
@@ -572,7 +592,7 @@ function yoyRenderProducts() {
   const host = $('yoyProd');
   if (!window.ProdReport) { host.textContent = 'The report script did not load — reload Sellora.'; return; }
   yoyLoadProducts();
-  if (!YOY_PROD) { host.innerHTML = `<p class="muted">${YOY_PROD_ERR ? 'Could not read the report: ' + YOY_PROD_ERR : 'Reading the report…'}</p>`; return; }
+  if (!YOY_PROD) { host.innerHTML = `<p class="muted">${YOY_PROD_ERR ? `The report could not be read: ${staEsc(YOY_PROD_ERR)}. ${adsKit(() => pkRetryBtn('yoy-prod', () => yoyLoadProducts(true))) || ''}` : 'Reading the report…'}</p>`; return; }
   const stamp = YOY_PROD.at + '|' + YOY_PROD.adsAt + '|' + JSON.stringify(YOY_PROD.building);
   if (stamp === YOY_PROD_DRAWN && host.firstElementChild) return;
   YOY_PROD_DRAWN = stamp;
@@ -593,7 +613,7 @@ let YOY_TREND = 'day';
 function yoyRenderTrend(V, tot, lySame, lyDay) {
   yoyLoadHist();                                     // a no-op unless ten minutes have passed
   const H = YOY_HIST;
-  if (!H || !H.d) { $('yoyTrendNote').textContent = YOY_HIST_ERR ? 'Could not read the history: ' + YOY_HIST_ERR : 'Reading the history…'; ['yoyTrendK', 'yoyTrendChart', 'yoyTrendTable'].forEach(id => { $(id).innerHTML = ''; }); return; }
+  if (!H || !H.d) { yoyHistNote('yoyTrendNote', 'The history'); ['yoyTrendK', 'yoyTrendChart', 'yoyTrendTable'].forEach(id => { $(id).innerHTML = ''; }); return; }
   const amzK = V.keys, T = V.day, sh = (d, n) => sdShift(d, n);
   const lyFrac = T === sdToday() && lyDay.sales > 0 ? lySame.sales / lyDay.sales : 1;
   const Z = () => ({ a: 0, o: 0, haveA: false, spend: 0, adDays: 0 });

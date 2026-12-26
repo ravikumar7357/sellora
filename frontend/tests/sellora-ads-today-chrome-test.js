@@ -53,6 +53,10 @@ let H = null;
 (async () => {
   H = await start();
   const { ev, Hm, until, open, click, key, shot, size, theme, measure, errs, MODE, LOG } = H;
+  // The locked "Apply to Amazon" buttons on screen in one place, each with the reason beside it; "past the side" when one is not whole on the screen.
+  const LOCKED = "🔒 Apply to Amazon · Apply is locked: Sellora can't change ads at Amazon yet. Use Add to bulk file for now.";
+  const locks = sel => ev(`(() => { const on = e => e.getClientRects().length > 0, w = document.documentElement.clientWidth, R = document.querySelector(${JSON.stringify(sel)}), y = [...R.querySelectorAll('.pk-lwhy')].filter(on);
+    return [...R.querySelectorAll('.pk-apply')].filter(on).map((b, i) => [b, y[i]].map(e => (!e ? 'no reason' : e.getBoundingClientRect().right > w + 1 ? 'past the side' : e.innerText.trim())).join(' · ') + (b.disabled && b.matches('.is-locked') ? '' : ' OPEN')); })()`);
   MODE.store = STORE;
   await H.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__STOCK_TIME = true;' });
   const store = p => ev(`JSON.stringify(window.__FB.STORE.get(${J(p)}) || null)`).then(JSON.parse);
@@ -280,6 +284,8 @@ let H = null;
     await until(`!!document.querySelector('#tdyJobs tbody tr')`, 8000, 'the biggest keywords').catch(() => { /* said below */ });
     const g = await jobs();
     ok('the biggest keywords stand under the actions, each once, with the bid now and new and four buttons', g.n > 0 && g.on && g.under && new Set(g.keys).size === g.n && /(\$\d+\.\d\d → \$\d+\.\d\d|Pause)/.test(g.first) && g.btns.join() === 'Add to bulk file,Done,Postpone,Remove', g);
+    // the locked "Apply to Amazon" (26 Dec 2026): once over each list, not on every line (every other place: tests/sellora-ads-apply-everywhere-chrome-test.js)
+    ok('the locked "Apply to Amazon" stands once over the actions and once over the biggest keywords, shut, with why', (await locks('#tdyMain')).join('|') === [LOCKED, LOCKED].join('|') && (await locks('#tdyJobs')).join('|') === LOCKED, [await locks('#tdyMain'), await locks('#tdyJobs')]);
     for (const w of [1440, 1100, 900]) {
       await size(w, 900);
       await sleep(250);
@@ -408,11 +414,13 @@ let H = null;
   const narrow = await ev(`[...document.querySelectorAll('#tdyMain .tdy-row .tdy-rt')].map(e => Math.round(e.getBoundingClientRect().width))`);
   ok('…the words of a row keep their room beside its money', narrow.length >= 2 && Math.min(...narrow) >= 120, narrow);
   await shot('today-390', true);
+  ok('…the locked "Apply to Amazon" over both lists, with why, nothing past the side', (await locks('#tdyMain')).join('|') === [LOCKED, LOCKED].join('|'), await locks('#tdyMain'));
   ok('…the biggest keywords too, each a block with its figures named', await ev(`(() => { const t = document.querySelector('#tdyJobs tbody tr'), w = document.documentElement.clientWidth; return !!t && getComputedStyle(t).display === 'grid' && [...document.querySelectorAll('#tdyJobs *')].every(e => !e.getClientRects().length || e.getBoundingClientRect().right <= w + 1); })()`) && !(await cut('#tdyJobs :is(.tdy-go, .tdy-soft)')).length, await cut('#tdyJobs :is(.tdy-go, .tdy-soft)'));
   await click('#tdyMain [data-tdyadd="lower"].tdy-go');
   await until(`!!document.querySelector('#tdyDlg [data-tdyok]') && !document.querySelector('#tdyDlg .tdy-wait')`, 8000, 'the window on a phone');
   await sleep(200);
   ok('…the window\'s buttons are all inside the screen, no word cut', !(await cut('#tdyDlg .btns > *')).length && await ev(`(() => { const r = document.getElementById('tdyDlgOk').getBoundingClientRect(); return r.bottom <= innerHeight && document.getElementById('tdyDlgOk').contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`), await cut('#tdyDlg .btns > *'));
+  ok('…the locked "Apply to Amazon" and why among them', (await locks('#tdyDlg')).join('|') === LOCKED, await locks('#tdyDlg'));
   await shot('today-changes-390');
   await key('Escape');
   await click('#tdyMain [data-tdyhand="lower"]');

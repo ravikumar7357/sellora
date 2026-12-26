@@ -43,6 +43,7 @@ async function loadHealthCache() {
   for (const brand of ['SP', 'CPC']) {
     try {
       const snap = await getDoc(doc(db, 'health', brand));
+      delete H_UNREAD[brand];
       if (!snap.exists()) continue;
       const data = snap.data();
       const chunks = data.chunks || 0;
@@ -66,6 +67,7 @@ async function loadHealthCache() {
     } catch (e) {
       // Do NOT swallow this. A failed load is exactly what "my data disappeared" looks like, and it
       // used to happen in silence.
+      H_UNREAD[brand] = e;
       hMsg(`Could not load the saved ${BRAND_NAME[brand]} snapshot: ${e.message || e}`, true);
     }
   }

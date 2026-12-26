@@ -83,7 +83,7 @@ let NGS = { size: 1, min: NG.MIN_CLICKS, cls: '', prot: false, sort: { k: 'sp', 
 // The patterns of the model drawn last (rebuilt with the model: a new load, the lists, the review list).
 let NGX = null;
 // The rows of the last draw, every page (the export); the last "Added …" note.
-let NG_LAST = [], NG_NOTE = { t: 0, text: '' };
+let NG_LAST = [], NG_NOTE = { t: 0, text: '', k: '', bad: false };     // (k: the note's number, for its Undo: search-terms.js staAdded)
 
 /* ---------- the patterns, once per model ---------- */
 // Every pattern of every brand in the model, with its figures over the terms not yet negated (plus the tail), what protects
@@ -458,9 +458,9 @@ function ngAfterChange() {
   if ($('paneNgram') && !$('paneNgram').classList.contains('hide')) renderNg();
 }
 // "Added … · Undo" from Search Term Analysis's dialog, when the change was made here.
-function ngAdded(text) {
+function ngAdded(text, k, bad) {
   if (!$('paneNgram') || $('paneNgram').classList.contains('hide')) return;
-  NG_NOTE = { t: Date.now(), text };
+  NG_NOTE = { t: Date.now(), text, k: k || '', bad: !!bad };
   renderNg();
 }
 function renderNg() {
@@ -506,9 +506,9 @@ function renderNg() {
   base.forEach(g => cnt[ngCls(g, f.min)].push(g));
   ngBoxes(cnt, f, M);
   adsKit(() => smtDraw(M, X, f));   // Small search terms (ads/small-terms.js)
-  ngChips(cnt, base.length, nProt);
   const wk = NG_WK_CLS[f.cls];
   const rows = ngSorted(wk ? cnt.waste.filter(g => g.wk === wk) : f.cls ? cnt[f.cls] || [] : base);
+  ngChips(cnt, base.length, nProt, rows.some(g => ['neg', 'harvest'].includes(ngNext(g, f.min).act)));
   NG_LAST = rows;
   $('ngXlsx').classList.toggle('hide', !ngIsWaste(f.cls));
   ngDraw(rows, f, M, ngRows(X, f, true));
@@ -625,13 +625,15 @@ function ngBoxes(cnt, f, M) {
 }
 // Stage 5: the classification is picked in one place, the boxes above (they add up to every pattern); the bar keeps the two
 // kinds of Waste (they add up to the Waste box), Protected only (a flag on any class, with how many) and Rows.
-function ngChips(cnt, all, nProt) {
+// can: a pattern in the table has a change to send.
+function ngChips(cnt, all, nProt, can) {
   const wkChip = (v, t) => `<button type="button" class="sta-chip ng-wk${NGS.cls === v ? ' on' : ''}" data-wk="${v}" aria-pressed="${NGS.cls === v}" title="${staEsc(NG_WK[NG_WK_CLS[v]])}">${t}<span>${staInt(cnt.waste.filter(g => g.wk === NG_WK_CLS[v]).length)}</span></button>`;
   $('ngActBar').innerHTML = `<button type="button" class="sta-chip ng-all${NGS.cls || NGS.prot ? '' : ' on'}" data-ngall="1" aria-pressed="${!NGS.cls && !NGS.prot}">All<span>${staInt(all)}</span></button>`
     + `<span class="sta-actl" title="Pick a classification with the boxes above: ${staInt(all)} patterns in all">Burning Money</span>`
     + `<span class="ng-wks">${wkChip('waste-ns', 'no sales')}${wkChip('waste-be', 'over break-even')}</span>`
     + `<span class="ng-flag"><button type="button" class="sta-chip ng-prot${NGS.prot ? ' on' : ''}" data-prot="1" aria-pressed="${NGS.prot}" title="Brand and sister-brand terms, product words, main keywords, seasonal words, own and sister ASINs: never negated">Protected only<span>${staInt(nProt)}</span></button></span>`
-    + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[25, 50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[25, 50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`
+    + (can ? adsKit(() => pkLockSet('Use the buttons in the table for now.', ' sm')) : '');      // (once over the table, not on each line)
 }
 // N-Gram's own count: its open items (search-terms.js staRlBadge counts every page's).
 function ngRlBadge() {
@@ -706,7 +708,7 @@ function ngDraw(rows, f, M, solo) {
 }
 // The footer, with the last "Added …" note for 30 seconds.
 function ngFoot(html) {
-  const note = Date.now() - NG_NOTE.t < 30000 ? `<span class="sta-added">${NG_NOTE.text} <button type="button" class="sta-linkbtn" data-ngundo="1">Undo</button> · <button type="button" class="sta-linkbtn" data-ngrl="1">Open the list</button></span>` : '';
+  const note = Date.now() - NG_NOTE.t < STA_UNDO_MS ? `<span class="${NG_NOTE.bad ? 'sta-bad' : 'sta-added'}">${NG_NOTE.text}${NG_NOTE.k ? ' ' + staUndoBtns(NG_NOTE.k) : ''}</span> ` : '';
   $('ngFoot').innerHTML = note + html;
   $('ngFoot').classList.remove('err');
 }
@@ -809,6 +811,7 @@ function ngSelBar() {
   if (!rows.length) return;
   $('ngSelTxt').innerHTML = `<b>${staInt(rows.length)} selected</b> · ${staMoney(rows.reduce((t, g) => t + g.sp, 0))} ad spend`;
   $('ngSelAdd').textContent = `Add ${rows.length} to the review list`;
+  $('ngSelLock').innerHTML = adsKit(() => pkLockSet('Use Add to the review list for now.'));
 }
 // Search Term Analysis on a pattern's terms (Lower bids instead) or on one term — with N-Gram's window and its product,
 // campaign and stock filters as they are now (24 Nov: never back to another window; the window in use is kept as the one
@@ -1204,8 +1207,6 @@ $('ngTable').addEventListener('change', e => {
   renderNg();
 });
 $('ngFoot').addEventListener('click', e => {
-  if (e.target.closest('[data-ngundo]')) { NG_NOTE = { t: 0, text: '' }; staUndoAdd(); return; }
-  if (e.target.closest('[data-ngrl]')) { staRlOpen('ngram'); return; }
   const b = e.target.closest('[data-pg]');
   if (!b) return;
   NGS.pg = Math.max(0, NGS.pg + (b.dataset.pg === 'next' ? 1 : -1));
@@ -1226,9 +1227,8 @@ $('ngSelAdd').addEventListener('click', async () => {
   STM = null;
   saved();
   const tail = skipped.length ? ` · left out ${skipped.length}: ${staEsc(skipped.slice(0, 4).join(', '))}${skipped.length > 4 ? '…' : ''}` : '';
-  if (added.length) { STA_JUST = { ids: added.map(x => x.id), t: Date.now() }; NG_NOTE = { t: Date.now(), text: `Added ${added.length} change${added.length === 1 ? '' : 's'} to the review list${tail}.` }; }
-  else NG_NOTE = { t: Date.now(), text: `Nothing added${tail}.` };
-  renderNg();
+  if (added.length) ngAdded(`Added ${added.length} change${added.length === 1 ? '' : 's'} to the review list${tail}.`, staAdded(added, { view: 'ngram', say: ngAdded }));
+  else ngAdded(`Nothing added${tail}.`, '', true);
 });
 $('ngSelClear').addEventListener('click', () => { NGS.sel.clear(); renderNg(); });
 $('ngRlBtn').addEventListener('click', () => staRlOpen('ngram'));   // on N-Gram's view; reads the list first when needed

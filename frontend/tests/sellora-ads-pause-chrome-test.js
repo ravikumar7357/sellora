@@ -10,11 +10,11 @@
  * What it checks:
  *   (a) an admin sees "Pause these" by the chip; it opens a list of exactly the SKUs of the suggestion, grouped by campaign, with
  *       the suggestion's own spend per product ad, per campaign and in total;
- *   (b) with Apply not switched on, Pause is disabled and says why (the steps it waits for), with Inventory Guard as the way to
- *       act today; Esc closes the list; switched on WITHOUT the backend's route (config/adsApply route not true), still disabled,
- *       naming the route;
+ *   (b) with Apply locked, the button of the list is the one locked "Apply to Amazon" of every page, disabled, and says why, with Inventory
+ *       Guard as the way to act today; Esc closes the list; THE SWITCH ALONE (config/adsApply on, editor and route true, the safety checks not
+ *       built): still disabled, naming the safety checks;
  *   (c) an account that is not admin sees no "Pause these" (the chip and its link as before);
- *   (d) config/adsApply { on, route, dryRun }: Pause opens; the confirm lists exactly those product ads (SKU · campaign · ad
+ *   (d) config/adsApply { on, editor, route, dryRun } and the safety checks built: Pause opens; the confirm lists exactly those product ads (SKU · campaign · ad
  *       group) and their count; Cancel sends nothing; "Pause N ads" sends ONE ads:'apply' request with dryRun true to the stand-in,
  *       a PUT /sp/productAds per product ad and no /sp/campaigns call, each a review item (reason stock, card oos, act pause-ad);
  *   (e) every other step sent no ads:'apply' at all;
@@ -79,7 +79,7 @@ let H = null;
     return { rows, totSp: tot ? Number(tot.dataset.sp) : null, totTxt: tot ? tot.textContent.trim() : '', foot: P.querySelector('tfoot').textContent.replace(/\\s+/g, ' ').trim(), footCells: [...P.querySelectorAll('tfoot td')].map(td => td.textContent.trim()),
       head: [...P.querySelectorAll('thead th')].map(th => th.textContent.replace(/\\s+/g, ' ').trim()),
       go: (() => { const b = document.getElementById('tPauseGo'); return { dis: b.disabled, text: b.textContent.trim(), title: b.title }; })(),
-      why: document.getElementById('tPauseWhy').textContent.replace(/\\s+/g, ' ').trim(),
+      why: document.getElementById('tPauseWhy').textContent.replace(/\\s+/g, ' ').trim(), seen: document.getElementById('tPauseWhy').innerText.replace(/\\s+/g, ' ').trim(),
       see: (P.querySelector('#tPauseWhy a.adp-see') || {}).getAttribute ? P.querySelector('#tPauseWhy a.adp-see').getAttribute('href') : null,
       html: P.innerHTML };
   })()`);
@@ -134,10 +134,9 @@ let H = null;
   await H.shot('ads-pause-these-1-list-light');
 
   console.log('== (b) Pause is disabled, and says why ==');
-  ok('Pause is on screen, disabled', P.go.dis === true && P.go.text === 'Pause 5 ads', P.go);
-  ok('its line names what it waits for: the backend\'s route, Apply switched on (and the Editor role)', /^Pausing from Sellora is not switched on yet\./.test(P.why) && /The backend's Apply and Undo route — your Sellora admin/.test(P.why)
-    && /Apply switched on — your Sellora admin/.test(P.why) && /Editor role/.test(P.why), P.why);
-  ok('…the same on the button itself (its title)', /^Pausing from Sellora is not switched on yet\. Waiting for: .*The backend's Apply and Undo route.*Apply switched on/.test(P.go.title), P.go.title);
+  ok('the button is on screen, disabled: the same locked "Apply to Amazon" as on every page', P.go.dis === true && P.go.text === '🔒 Apply to Amazon', P.go);
+  ok('its line says why in a few plain words, the same as on every page', P.seen.startsWith("Apply is locked: Sellora can't change ads at Amazon yet."), P.seen);
+  ok('…the button itself names what it waits for (its title): the Editor role, the route, the safety checks, the switch', /^Waiting for: .*Editor role.*The backend's Apply and Undo route.*The safety checks on the server.*Apply switched on/.test(P.go.title), P.go.title);
   ok('…and offers Inventory Guard ("See these campaigns") as the way to act today', P.see === '#invguard?box=oos' && /To act today: See these campaigns in Inventory Guard/.test(P.why), [P.see, P.why]);
   await click('#tPauseGo');
   ok('a click on the disabled Pause opens nothing', !(await shown('#tPauseConf')));
@@ -184,22 +183,22 @@ let H = null;
   ok('it sees the chip and "See these campaigns" as before, and no "Pause these" (nor its list)', s2.pause === 0 && s2.see, s2);
   eq('(e) nothing was sent: no ads:\'apply\' request', applies().length, 0);
 
-  /* ================= (b) switched on, but no backend route; then (d) the route too ================= */
-  console.log('== (b) Apply switched on but the backend\'s route not live: still disabled ==');
-  H.MODE.store = Object.assign({}, STOCK, { 'config/adsApply': { on: true, dryRun: true } });
+  /* ================= (b) every setting on, the safety checks not built; then (d) those too ================= */
+  console.log('== (b) the switch, the route and the Editor role all on, the safety checks not built: still disabled ==');
+  H.MODE.store = Object.assign({}, STOCK, { 'config/adsApply': { on: true, editor: true, route: true, dryRun: true } });
   await H.fresh();
   await overview();
   await pauseThese();
   await footReady();
   const P2 = await panel();
-  ok('Pause stays disabled while config/adsApply has no route: true (Apply switched on alone is not enough)', P2.go.dis === true, P2.go);
-  ok('…its line names only the route', /not switched on yet\. Waiting for: The backend's Apply and Undo route — your Sellora admin\./.test(P2.why) && !/Apply switched on —/.test(P2.why) && !/Editor role/.test(P2.why), P2.why);
+  ok('the button stays disabled: no setting opens it while the safety checks are not there', P2.go.dis === true && P2.go.text === '🔒 Apply to Amazon', P2.go);
+  ok('…and names only the safety checks', /^Waiting for: The safety checks on the server: 0 of 5 are ready — your Sellora admin$/.test(P2.go.title), P2.go.title);
   await key('Escape');
   eq('(e) nothing was sent: no ads:\'apply\' request', applies().length, 0);
 
-  console.log('== (d) config/adsApply { on, route, dryRun }: Pause, the confirm, Cancel, Confirm ==');
-  // The admin turns the route on (the stand-in's config/adsApply; the page reads its switches again).
-  await Hm(`(() => { window.__FB.STORE.set('config/adsApply', { on: true, route: true, dryRun: true }); ADS_CFG.read = false; return 1; })()`);
+  console.log('== (d) the safety checks there too, a dry run: Pause, the confirm, Cancel, Confirm ==');
+  // Every step there (the five checks are marked in the code, each by the change that builds it), the page reads its settings again.
+  await Hm(`(() => { STA_SAFE.forEach(x => { x.ok = true; }); ADS_CFG.read = false; return 1; })()`);
   await pauseThese();
   await footReady();
   await until(`!document.getElementById('tPauseGo').disabled`, 15000, 'Pause enabled');

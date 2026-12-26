@@ -69,7 +69,7 @@ function setup(opts) {
   // core/page-kit.js first (3 Dec 2026: the Excel writer and the shared drawer / actions moved there, before every page in ORDER).
   // core/save-errors.js before it (16 Dec 2026: a failed save or read is put in words there, right after rights-mirror.js in ORDER).
   const src = L('../core/save-errors.js') + '\n' + L('../core/page-kit.js') + '\n' + (opts.stText ? opts.stText + '\nfunction adsAsOfPaint() {}\nconst ADS_ROWS = 25;' : L('ads-numbers.js') + '\n' + L('ads-marks.js') + '\n' + L('search-terms.js')) + (opts.ngram ? '\n' + (opts.ngText || L('ngram.js')) : '') + (opts.plc ? '\n' + L('placement.js') : '') + '\n' + L('budgets-calc.js') + '\n' + L('placement-decide.js') + '\n' + L('ppc-history.js')
-    + '\n;return { ' + names.concat(opts.names || []).join(', ') + ', ST_RL, PPCH, setJust: v => { STA_JUST = v; } };';
+    + '\n;return { ' + names.concat(opts.names || []).join(', ') + ', ST_RL, PPCH, staAdded: typeof staAdded === "function" ? staAdded : null };';
   const C = new Function(...Object.keys(ctx), src)(...Object.values(ctx));
   C.ST_RL.where = opts.where || 'local';
   return { C, $, els, store, docs, sets, ctx, ME };
@@ -157,8 +157,7 @@ if (require.main === module) (async () => {
     // "Undo" in the footer: taken back.
     const u = C.staNegItem(r, 'negativePhrase', 'cp');
     await C.staRlSave(u);
-    C.setJust({ ids: [u.id], t: Date.now() });
-    await C.staUndoAdd();
+    await C.staUndoAdd(C.staAdded([u]));
     ok('Undo right after adding: "taken-back"', u.status === 'removed' && u.trail.at(-1).act === 'taken-back', acts(u));
     // Download again: one step on each item of the file, the status left as it is.
     const b1 = Object.assign(C.staNegItem(r, 'negativeExact', 'ag'), { status: 'exported', batch: 'fB', bulk: { 'Entity': 'Negative Keyword' } });

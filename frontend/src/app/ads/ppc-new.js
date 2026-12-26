@@ -341,7 +341,7 @@ function pxPrevOf(f, p, pp, adTo) {
 let PXN = { wk: {}, day: {}, acct: {}, miss: [], cov: { oWk: '', oDay: '', ad: '' }, oAt: '', run: 0 };
 // Read the second worker's caches (and the main daily cache) into PXN, all at the same time.
 async function pxExtra() {
-  const brands = adBrands(), wk = {}, day = {}, acct = {}, miss = [];
+  const brands = adBrands(), wk = {}, day = {}, acct = {}, miss = [], bad = [];
   let oAt = '';                                // when the second worker read the order items (v2_dailyAsin's stamp)
   // --- helpers ---
   const put = (store, a, key, i, v) => {
@@ -353,7 +353,7 @@ async function pxExtra() {
     try {
       const r = await baCall({ cache: name });
       fn(r.data || {});
-    } catch (e) { /* that piece shows "—" */ }
+    } catch (e) { const why = adsKit(() => pkUnreadWhy(e)); if (why) bad.push({ what: /^v2_ads/.test(name) ? 'the units sold by ads' : 'the orders', why }); /* that piece shows "—" */ }
   };
   const each = (src, fn) => brands.forEach(b => Object.entries(src[b] || {}).forEach(([a, byK]) =>
     Object.entries(byK || {}).forEach(([k, v]) => fn(a, k, v || [], b))));
@@ -399,7 +399,7 @@ async function pxExtra() {
       Object.entries((d.d || {})[b] || {}).forEach(([k, v]) => { if (v && v[2] != null) o[k] = v[2]; });
     })),
   ]);
-  PXN = { wk, day, acct, miss, cov, oAt, run: Date.now() };
+  PXN = { wk, day, acct, miss, cov, oAt, run: Date.now(), bad };
 }
 /* The account's UNIQUE orders over a plan — never ASIN orders added up (an order holding two sizes is
  * one order). Only for whole brands: a searched list has no unique count to give, so "—". */
@@ -2638,7 +2638,7 @@ function pxRender(focusSel) {
   }
   // --- the warning when the dates cannot be answered ---
   // Say plainly when the dates cannot be answered, rather than showing a column of dashes.
-  let warn = W_UNREAD ? `<div class="px-warn">${pxEsc(W_UNREAD)}</div>` : '';   // the weekly store did not load (ads/ppc-organic.js loadWeekly)
+  let warn = pxUnreadHtml();   // what could not be read, with why and "Try again"
   const nonePlans = cm
     ? ctx.cols.filter(c => c.src === 'none')
     : (ctx.span.src === 'none' ? [ctx.span] : []);
@@ -2675,7 +2675,7 @@ function pxRender(focusSel) {
   const whyIn = whyT && shown.some(e => e.key === PX.why.anchor);
   const whySolo = whyT && !whyIn && !empty ? `<div class="pw-solo">${pwDrawer(ctx)}</div>` : '';
   const table = empty
-    ? `<div class="px-empty">${pxWaiting() ? 'Loading the PPC figures…' : 'No PPC figures stored yet. Open the old view (link at the top right) and press Refresh, or wait for tonight’s run.'}</div>`
+    ? `<div class="px-empty">${pxWaiting() ? 'Loading the PPC figures…' : pxUnreadHtml() ? 'The PPC figures could not be read: the line above says why.' : 'No PPC figures stored yet. Open the old view (link at the top right) and press Refresh, or wait for tonight’s run.'}</div>`
     : `${whySolo}<div class="px-tw${PX.anim ? ' px-swap' : ''}${whyIn ? ' px-tw-open' : ''}">${cm ? pxColTable(shown, ctx) : pxRangeTable(shown, ctx, tot)}</div>${foot}`;
   // The trend chart sits between the dates and the table it summarises: pick the dates, see the shape, read the rows.
   const inView = (PX.q.trim() ? `“${PX.q.trim()}” · ` : '') + (PX.brand === 'ALL' ? 'Both brands' : BRAND_NAME[PX.brand] || PX.brand)
@@ -3330,6 +3330,25 @@ function pxAhead() {
   if (!(T_MATCH.biz || T_MATCH.ads) || due(T_MATCH_AT)) names.push('matchBiz', 'matchAds');
   if (!W_BUSY && due(W_NIGHT_RUN)) names.push('weekly', 'adsAsin', 'sessions', 'dailyAsin', 'adsAsinDay');
   names.forEach(name => Promise.resolve().then(() => baCall({ cache: name })).catch(() => { /* asked for again where it is used */ }));
+}
+/* WHAT THIS PAGE COULD NOT READ (26 Dec 2026): the weekly store (ads/ppc-organic.js loadWeekly), last night's run (wNightly) and the orders and ad units
+ * (pxExtra), in one line with the reason and "Try again". Before, only the weekly store was said ("reload the page"); of the others the page showed "—", or
+ * figures a day older, and no word. Not while it still loads. */
+function pxUnreadHtml() {
+  if (PX.loading) return '';
+  const last = [].concat(adsKit(() => pkListsBad(true)) || [], W_NIGHT_BAD, PXN.bad || []), say = adsKit(() => pkUnread(last));
+  if (!W_UNREAD && !say) { adsKit(() => pkAloud('ppcn', '')); return ''; }
+  const store = W_UNREAD.replace(/ Reload the page to try again\.$/, '') + (W_UNREAD_WHY && !say ? ` The reason: ${W_UNREAD_WHY}.` : '');
+  const words = [W_UNREAD ? store : '', say || ''].filter(Boolean).join(' ');
+  return `<div class="px-warn"${adsKit(() => pkAloud('ppcn', words)) || ''}>${pxEsc(words)} ${(adsKit(() => pkRetryBtn('ppcn', pxAgain)) || '').replace('sta-btn sm', 'px-btn')}</div>`;
+}
+// Its "Try again": what is missing is read again, without the wait of ten minutes between two reads.
+async function pxAgain() {
+  if (W_UNREAD || W_NIGHT_BAD.length || !Object.keys(WDAY.rows).length) W_NIGHT_RUN = 0;     // (last night's run is folded in again after the store)
+  if (W_UNREAD) await loadWeekly();
+  PXN.run = 0;
+  adsKit(() => pkReadAgain());
+  await ensurePpcn();
 }
 // Called when the tab opens: wire once, draw, load Listing Health and the weekly store, read the orders and ad
 // units caches (ten-minute throttle), draw again, start the pictures, then fold in last night's run.
