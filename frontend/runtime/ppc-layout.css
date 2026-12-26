@@ -2224,6 +2224,28 @@ html.sx-on body.sx-ads .tdy-dlg .tdy-day select{width:auto;min-width:0;max-width
 html.sx-on body.sx-ads .tdy-dlg .tdy-dayn{display:block;margin:-8px 0 16px;font-size:12.5px;color:var(--muted)}
 html.sx-on body.sx-ads .tdy-dlg .tdy-swap{margin:0 0 16px;font-size:13px;color:var(--muted)}
 
+/* ================================================================ 19c. POSTPONE AND REMOVE: UNTIL WHEN, AND WHY (26 Dec 2026, step 2 of the final plan; ads/ads-marks.js)
+ * The small window of both buttons, on Today, Search Term Analysis and Inventory Guard: a row of days, a date of one's own, a row of reasons, a line of text. */
+html.sx-on body.sx-ads .modal.mk-ask .modalbox{width:min(520px,100%)}
+html.sx-on body.sx-ads .mk-ask .sta-mh>div{min-width:0;overflow-wrap:anywhere}
+html.sx-on body.sx-ads .mk-ask .mk-q+.mk-q{margin-top:18px}
+html.sx-on body.sx-ads .mk-ask .mk-q>b{display:block;margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--ink)}
+html.sx-on body.sx-ads .mk-ask .mk-q>b span{font-weight:400;color:var(--muted)}
+html.sx-on body.sx-ads .mk-ask .mk-picks{display:flex;flex-wrap:wrap;gap:8px}
+html.sx-on body.sx-ads .mk-ask button.mk-pick{height:34px;margin:0;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;font-weight:500;box-shadow:none}
+html.sx-on body.sx-ads .mk-ask button.mk-pick:hover{background:var(--hover)}
+html.sx-on body.sx-ads .mk-ask button.mk-pick[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-bg);color:var(--brand-ink);font-weight:600}
+html.sx-on body.sx-ads .mk-ask .mk-day{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:13px;color:var(--muted)}
+html.sx-on body.sx-ads .mk-ask .mk-day input{width:auto;height:38px;margin:0}
+html.sx-on body.sx-ads .mk-ask .mk-q>input[type="text"]{width:100%;height:38px;margin:10px 0 0}
+@media (max-width:640px){
+  html.sx-on body.sx-ads .mk-ask button.mk-pick{height:44px;padding:0 15px}
+  html.sx-on body.sx-ads .mk-ask .sta-mf{flex-wrap:wrap}
+  html.sx-on body.sx-ads .mk-ask .sta-mf>small{flex:1 1 100%;max-width:none}
+  html.sx-on body.sx-ads .mk-ask .sta-mf .btns{flex:1 1 100%}
+  html.sx-on body.sx-ads .mk-ask .sta-mf .btns button{flex:1}
+}
+
 /* ================= 20. ONE TARGET ACoS (23 Dec 2026, step 12 of the plan) =================
  * The line that says which target ACoS a page goes by, with the button to change it (ads/ads-numbers.js atgLine): under the boxes it is about.
  * On a phone it wraps, and its button is 44 px high to the finger. */
