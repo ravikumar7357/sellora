@@ -134,8 +134,10 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
     await open(D, 'lower'); await mark(D);
     const it = () => items(st)[0], key = Object.keys(st).find(k => k.startsWith('adsActions/'));
     ok('ticked: a bid from $1.20', it().bid.from === 1.2 && it().bid.to === 0.92 && it().status === 'exported', it());
-    await visit(st, cache);
+    const wait = await visit(st, cache);
     ok('the record as before: it still waits, and is not suggested again', it().status === 'exported');
+    const why = JSON.parse(await wait.run(`tdyChanges(TDY.T.list.find(a => a.id === 'lower')).then(x => JSON.stringify([x.go.length, x.no]))`));
+    ok('…its campaign is left out because of that, not because nothing there is too expensive', why[0] === 0 && why[1].some(x => x[0] === 'done by hand, waiting for Amazon\'s record' && x[1] === 1), why);
     const cut = clone(cache); cut.adEntities.d.SP.kw.find(k => k[0] === 'k5')[5] = 0.75;
     const seen = await visit(st, cut);
     ok('Amazon shows $0.75: done, with that bid, by Amazon\'s own record', it().status === 'done' && it().bid.to === 0.75 && it().what === '$1.20 → $0.75' && it().trail[2].act === 'seen-at-amazon' && it().trail[2].sys === true && it().doneAt > 0, it());

@@ -458,7 +458,10 @@ async function tdyChanges(a) {
   const each = async (rows, f) => { for (const r of rows) { if (a.rest) await a.rest(); at = r; f(r); } at = null; };
   const targets = (rows, inIt, want) => each(rows, r => {
     const mine = M.tgRows.filter(g => g.brand === r.b && want(g) && inIt(g, r) && !staMarkOf(g));
-    if (!mine.length) skip(staNoTgtBrands([r.b]).length ? `No target ACoS for ${staBrandName(r.b)}, so no bid can be judged: set it in Search Term Analysis, Lists and settings` : want === cut ? 'No keyword there is judged too expensive yet' : 'No bid there can go up yet');
+    // (one of its keywords has a change on its way: that is why, not that none is too expensive)
+    const way = mine.length ? null : M.tgRows.find(g => g.brand === r.b && g.rl && inIt(g, r));
+    if (way) skip(staRlWhy(way.rl));
+    else if (!mine.length) skip(staNoTgtBrands([r.b]).length ? `No target ACoS for ${staBrandName(r.b)}, so no bid can be judged: set it in Search Term Analysis, Lists and settings` : want === cut ? 'No keyword there is judged too expensive yet' : 'No bid there can go up yet');
     mine.forEach(g => add(staQuick(g, M)));
   });
   const inCamp = (g, r) => String(g.cid) === String(r.d.cid);
