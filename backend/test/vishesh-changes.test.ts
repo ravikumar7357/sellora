@@ -292,10 +292,10 @@ test('a campaign that Amazon cannot answer for is found and left for the next ni
   x.amazon.events.SP = [1, 2, 11, 12, 45].map(n => ev('2026-12-01T10:00:00Z', 'CAMPAIGN', cid('SP', n), 'BUDGET_AMOUNT', 1, 2));
   x.amazon.special = (b, body) => (b === 'SP' && body.eventTypes.CAMPAIGN.eventTypeIds.some((y: string) => no.includes(y)) ? { status: 400, json: { code: '400', details: 'bad' } } : undefined);
   await x.ticks(20);
-  let c = await x.read(), st = await chState_(x.d);
+  let c = await x.read();
   assert.match(c.err.SP, /^2 campaign\(s\) could not be read, they are asked for again: Ads API 400 on \/history/);
   same([Object.keys(c.d.SP.cp).length, c.d.SP.till, c.d.SP.stale, c.d.SP.due, c.d.SP.e.length, c.err.CPC], [43, s(AT), undefined, { [no[0]!]: 0, [no[1]!]: 0 }, 3, undefined]);
-  assert.match(CHANGES_TIMER.summary(st), /SP 43 of 45 campaigns read, 3 changes since 2026-09-10, 2 left for the next pass: Ads API 400/);
+  assert.match(CHANGES_TIMER.summary(await chState_(x.d)), /SP 43 of 45 campaigns read, 3 changes since 2026-09-10, 2 left for the next pass: Ads API 400/);
   // the next night asks for all of their days, for the others only what is new; then it is whole
   x.amazon.special = () => undefined;
   x.t.clock.set('2026-12-09T15:00:00Z');
