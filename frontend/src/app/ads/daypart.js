@@ -828,7 +828,7 @@ function dpAmazonHtml(b) {
   const sched = dpSched(b), cells = sched.cells || {}, ids = dpTicked(b, sched);
   const up = dpRules(b, cells, ids, 'up'), dn = dpRules(b, cells, ids, 'down');
   const steps = staApplySteps(), left = steps.filter(s => !s.ok), lock = dpMode(b) === 'observe';
-  const applyBtn = `<button type="button" class="sta-btn" data-dpamz="1"${up.length && !left.length && !lock ? '' : ' disabled'}>Apply to Amazon</button>`;
+  const applyBtn = `<button type="button" class="sta-btn" data-dpamz="1"${up.length && !left.length && !lock ? '' : ' disabled'}>${left.length ? '🔒 ' : ''}Apply to Amazon</button>`;
   const missing = left.length ? `<div class="dp-locked"><b>Apply to Amazon is locked</b> — waiting for: <ul>${left.map(s => `<li>${dpEsc(s.t)} — <span class="sta-dash">${dpEsc(s.who)}</span></li>`).join('')}</ul></div>` : '';
   const items = ST_RL.items.filter(x => x.kind === 'daypart' && x.brand === b && ['approved', 'applying', 'applied', 'failed', 'undone'].includes(x.status));
   const appr = sched.status === 'approved' && sched.approved;

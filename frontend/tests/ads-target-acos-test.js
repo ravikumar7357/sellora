@@ -43,7 +43,7 @@ const withTgt = (t, more) => { const s = Object.assign(clone(STOCK), more || {})
     same('both targets, and the way to change them', line(24, 12, ['SP', 'CPC']), 'Target ACoS: Ridhi 24%, Cotton Print Club 12% Change');
     same('one brand without: both said', line(24, 0, ['SP', 'CPC']), 'Target ACoS: Ridhi 24%. Cotton Print Club has no target ACoS yet, so 25 to 35% counts as good Change');
     same('none', line(0, 0, ['SP', 'CPC']), 'Ridhi and Cotton Print Club have no target ACoS yet, so 25 to 35% counts as good Set it');
-    ok('Change opens Lists & settings on a brand', /data-settgt="CPC"/.test(C.run(`atgLine(['CPC'])`)));
+    ok('Change opens the Targets box on a brand', /data-settgt="CPC"/.test(C.run(`atgLine(['CPC'])`)));
     ok('the saved targets could not be read: said, never "no target"', /^The saved targets could not be read just now, so 25 to 35% counts as good$/.test(strip(C.run(`STS.where = 'local'; STS.err = 'denied'; atgLine(['SP'])`))));
   }
 

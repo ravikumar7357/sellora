@@ -42,8 +42,8 @@
  *         name of its card. What changes how the figures read RIGHT NOW comes first there ("Good to know now"), and the ⓘ wears a
  *         small amber dot while there is any. An error, or a page that is still loading, always stays on the page itself.
  *      b. one filter row: saved views, the review list and Data notes are in the ⋯ menu (the ⋯ shows how many changes wait).
- *      c. a locked "Apply to Amazon" button is hidden, with the line on what it waits for (the ⓘ says it). The CSS goes by the
- *         page's own lock, so the buttons are back by themselves the day Apply works: nothing here has to be undone.
+ *      c. a locked "Apply to Amazon" button shows in its place, with its lock and why in a few words (hidden until 26 Dec 2026); what it
+ *         waits for, step by step, is behind the ⓘ. The lock is the page's own: the buttons open by themselves the day Apply works.
  *
  * Off switch: localStorage 'sellora.layout' = 'classic', then reload: the page exactly as before.
  * The page's own values are read (never written) through window.__sxApp, which the build adds at the end of the app's module. */
@@ -926,12 +926,14 @@
     // the report notes, each under its card's name, and the colour legends, as the page last drew them
     const notes = noteCopies([...(C.msgs || []), ...(C.notes || []), ...(C.brief || []).map(selOf)], pane, nowSels(t));
     if (notes.length) { const s = sec('About this report'); notes.forEach(g => s.appendChild(g)); }
-    // 11c. why there is no "Apply to Amazon" button on the page, and what to use until there is
+    // 11c. why the page's "Apply to Amazon" buttons are locked, what they wait for, and what to use until they open
     const wait = lockedApply(t, pane);
     if (wait) {
       const s = sec('Changes at Amazon');
-      s.appendChild(mk('p', '', 'Sellora cannot change ads at Amazon by itself yet, so the "Apply to Amazon" buttons are hidden. They show by themselves once it can.'
-        + (wait.length ? ' It waits for: ' + esc(wait.join(', ')) + '.' : '')));
+      s.appendChild(mk('p', '', wait.length === 1 && wait[0] === 'your Apply right'
+        ? 'The "Apply to Amazon" buttons are locked for your account. An admin can allow it on the Access page.'
+        : 'Sellora cannot change ads at Amazon by itself yet, so the "Apply to Amazon" buttons are locked. They open by themselves once it can.'
+          + (wait.length ? ' It waits for: ' + esc(wait.join(', ')) + '.' : '')));
       s.appendChild(mk('p', '', 'Until then: send a change to the review list, approve it there, and upload the bulk file in the Amazon Ads console.'));
     }
     const legends = mk('div', 'sx-copy');
@@ -1048,7 +1050,7 @@
 
   /* ---------------------------------------------------------------- 11c. "Apply to Amazon", while it is locked
    * The page draws its Apply buttons disabled, with what they wait for, until Amazon and Sellora's switch allow them (search-terms.js
-   * staApplySteps). The CSS hides them in that state only, by the page's own marks; here: is one hidden, and what it waits for. */
+   * staApplySteps). They show so, with their lock (the CSS only sets their look); here: is one locked, and what it waits for. */
   const LOCKED = '.pk-acts .pk-locked, #igSel .ig-locked, .dp-locked, .plx-apply[disabled]';
   function lockedApply(t, pane) {
     if (!(PAGES[t] || {}).apply) return null;
@@ -1458,6 +1460,8 @@
       menu.appendChild(b);
       more.appendChild(pop);
     }
+    // last in the menu, whichever came first: the tables' "Rows" item (core/grid.js) joins it when a table is drawn, before this one or after it (26 Dec 2026)
+    else if (menu.lastElementChild !== b && !b.contains(document.activeElement)) menu.appendChild(b);
     const box = q(':scope > .sx-copy', pop);
     const notes = admin ? qa(DEV_NOTES, pane).filter(el => !el.closest('.sx-copy, .sx-drawer') && words(el)) : [];
     const demo = admin && DEMO_BTN[t] ? q(DEMO_BTN[t], pane) : null;

@@ -157,7 +157,7 @@ let H = null;
     // Data notes is an item of the ⋯ menu since 22 Dec 2026 (cleaner pages: one row of filters)
     ok('an admin (the test account): no "Data notes" button in Dayparting\'s bar itself', !(await seen('#paneDaypart .sx-bar .sx-notes-btn')));
     await click('#paneDaypart .sx-more-btn');
-    ok('…it is in the ⋯ menu', await seen('#paneDaypart .sx-menu .sx-notes-btn'));
+    ok('…it is in the ⋯ menu, the last of it', await seen('#paneDaypart .sx-menu .sx-notes-btn') && await ev(`document.querySelector('#paneDaypart .sx-menu').lastElementChild.matches('.sx-notes-btn')`));
     ok('…and no Demo data button in the bar itself', !(await seen('#paneDaypart .sx-bar-r > #dpDemoBtn')) && !(await demoSeen()));
     await click('#paneDaypart .sx-notes-btn');
     ok('…its pop-up holds the Demo data button', await ev(`(() => { const p = document.querySelector('#paneDaypart .sx-notes-pop'); return !!p && !p.hidden && [...p.querySelectorAll('button')].some(b => /Demo data/.test(b.textContent) && b.getClientRects().length > 0); })()`));
