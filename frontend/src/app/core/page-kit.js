@@ -949,13 +949,18 @@ function pkActionsRefresh(id) {
 }
 // A message for the person: in the drawer when it is open, and in the line at the bottom of the screen.
 // The bar of the ticked changes stands at the foot too (.sta-selbar): the words go above it, never on its buttons. Placed again when the bar comes, goes or
-// takes another line while the words stand there (a row ticked after them; on a phone its buttons and why Apply is locked wrap).
+// takes another line while the words stand there (a row ticked after them; on a phone its buttons and why Apply is locked wrap), and as the page scrolls: at
+// the end of its table the bar leaves the foot, and the words go back there.
 function pkMsgPlace() {
-  if (typeof window === 'undefined') return;                 // (a test without a page)
-  const t = $('pkToast'), bars = [...document.querySelectorAll('.sta-selbar')], H = window.innerHeight;
-  const bar = bars.filter(b => b.offsetHeight > 0).map(b => b.getBoundingClientRect()).find(r => r.top < H && r.bottom > H - 90);
+  const t = $('pkToast');
+  if (typeof window === 'undefined' || t.classList.contains('hide')) return;                 // (a test without a page; no words on screen)
+  const bars = [...document.querySelectorAll('.sta-selbar')], H = window.innerHeight;
+  const bar = bars.filter(b => b.offsetHeight > 0).map(b => b.getBoundingClientRect()).find(r => r.top < H && r.bottom > H - t.offsetHeight - 28);
   t.style.bottom = bar ? Math.round(H - bar.top + 10) + 'px' : '';
-  if (!PK.barSee && typeof ResizeObserver === 'function') { PK.barSee = new ResizeObserver(pkMsgPlace); bars.forEach(b => PK.barSee.observe(b)); }
+  if (PK.barSee || typeof ResizeObserver !== 'function') return;
+  PK.barSee = new ResizeObserver(pkMsgPlace);
+  bars.forEach(b => PK.barSee.observe(b));
+  window.addEventListener('scroll', pkMsgPlace, { passive: true });
 }
 function pkMsg(text, bad) {
   const t = $('pkToast');

@@ -58,6 +58,13 @@ let H = null;
       await Hm(`(pkMsg('1 change postponed'), 1)`); await sleep(150);
       const gap = await ev(`Math.round(document.getElementById('stSelBar').getBoundingClientRect().top - document.getElementById('pkToast').getBoundingClientRect().bottom)`);
       ok(`…a message ("1 change postponed") stands over the bar, not on it: ${view}`, gap >= 4, gap);
+      const on = [];                       // …nor when the page is scrolled and the bar leaves the foot of the screen, at the end of its table
+      for (let i = 0; i <= 12; i++) {
+        await ev(`window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * ${i} / 12)`); await sleep(60);
+        const o = await ev(`(() => { const a = document.getElementById('pkToast').getBoundingClientRect(), b = document.getElementById('stSelBar').getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom ? [Math.round(scrollY), Math.round(a.top), Math.round(b.top)] : 0; })()`);
+        if (o) on.push(o);
+      }
+      ok(`…nor on it anywhere down the page: ${view}`, !on.length, on);
       await ev(`document.querySelector('#pkToast [data-pktoastx]').click()`); } }],
     ['…the window of one change', '#stDlg', 'Use Add to review list for now.', async () => {
       await ev(`[...document.querySelectorAll('#paneSt [data-act][data-k]')].find(b => b.getClientRects().length && !/^(mk-|qx|qp)/.test(b.dataset.act)).click()`); await on('stDlg'); }, { own: true }],
